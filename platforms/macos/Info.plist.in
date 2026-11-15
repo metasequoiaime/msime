@@ -1,0 +1,177 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>app.msime.inputmethod.MetasequoiaIME</string>
+<key>CFBundleDevelopmentRegion</key><string>zh_CN</string>
+<key>CFBundleExecutable</key><string>水杉输入法</string>
+<key>CFBundleName</key><string>Metasequoia IME</string>
+<key>CFBundleDisplayName</key><string>水杉输入法</string>
+<key>CFBundleIconFile</key><string>MSIMEClientInputMethod.icns</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+<key>NSPrincipalClass</key><string>NSApplication</string>
+<key>CFBundleVersion</key><string>${MACOSX_BUNDLE_BUNDLE_VERSION}</string>
+<key>CFBundleShortVersionString</key><string>${MACOSX_BUNDLE_SHORT_VERSION_STRING}</string>
+${MSIME_INPUT_SOURCE_REVISION_PLIST}
+<key>NSMicrophoneUsageDescription</key><string>仅在开始语音输入时录音，用于识别并输入您说出的文字。</string>
+<!-- The macOS 系统识别 provider asks SFSpeechRecognizer for authorization. TCC refuses a request for a
+     protected resource that the bundle has not declared a purpose for, and terminates the process rather
+     than returning denied - so a missing string here does not disable dictation, it takes the whole input
+     method down mid-sentence. Every TCC API the host calls needs its key; info-plist-usage keeps them paired. -->
+<key>NSSpeechRecognitionUsageDescription</key><string>选择 macOS 系统识别时，把录音交给系统语音识别，用于转写您说出的文字。</string>
+<!-- AI 联想可以连本机或局域网里的 http 模型服务（如 LM Studio），哪些地址能用由 src/core/AIEndpointPolicy.h 判断，公网仍然只走 https。macOS 15 起连局域网设备要经过「本地网络」授权，系统按这句话询问；连本机回环地址不会询问。ATS 本来就不拦 IP 地址、无点主机名和 .local，NSAllowsLocalNetworking 把这一点写明，免得以后加 ATS 配置时把它关掉；它不放开任何公网域名。 -->
+<key>NSLocalNetworkUsageDescription</key><string>仅在您把 AI 联想的接口地址设成局域网里的服务（例如另一台电脑上的 LM Studio）时，用来连接那台设备。</string>
+<key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
+<key>LSBackgroundOnly</key><true/>
+<key>LSMinimumSystemVersion</key><string>13.0</string>
+<!-- Sparkle 的 SUFeedURL、SUPublicEDKey 和自动检查只出现在发布包里，由 CMakeLists.txt 的 MSIME_SPARKLE_PLIST_KEYS 填入；开发构建这里是空的。 -->
+${MSIME_SPARKLE_PLIST_KEYS}<!-- macOS 27 上 imklaunchagent 拒绝不是 `<CFBundleIdentifier>_Connection` 形式的连接名（"unrecognized 'InputMethodConnectionName' value"），之后再也不按需拉起输入法：在别的途径启动进程之前，它的模式在输入菜单里一直是灰的。input_method_main.mm 使用从这里读到的名字，info-plist-names 检查它的形式。 -->
+<key>InputMethodConnectionName</key><string>app.msime.inputmethod.MetasequoiaIME_Connection</string>
+<key>InputMethodServerControllerClass</key><string>MSIMEInputController</string>
+<key>InputMethodServerDelegateClass</key><string>MSIMEInputController</string>
+<key>InputMethodServerPreferencesWindowControllerClass</key><string>MSIMEPreferencesWindowController</string>
+<!-- 输入菜单经 HIToolbox 绘制图标，它读的是文件里的页，而不是某一页的 DPI。把 256 点的应用图标放进这个槽位，会被当作图片缩进 16 点的菜单槽而不是模板，于是没法跟随深色模式或高亮菜单行着色。下面十一个输入模式都用这张水杉标志，与其他输入法一样在输入菜单、菜单栏输入源和 Ctrl+空格 切换条上显示品牌；代价是这些地方不再分得清当前是哪个模式，模式靠输入菜单里每一行的名字（水杉全拼、水杉双拼、水杉五笔……）和输入法自己的菜单栏状态项区分。状态项画的大字（中、双、五、粤、注、日、한、越、ཀ、笔、英）仍在 bundle 里，由 InputModeIdentifiers.h 的 MSIMEInputModeGlyphFile 按模式取用，plist 不引用它们。每张都带 16x16 @72dpi 和 32x32 @144dpi 两页，这是苹果自家输入法的配法，图形是纯黑、形状完全由 alpha 通道承载。标志和十一张大字都由 scripts/render_menu_icon.swift 生成，改过旁边的 SVG 之后把这十二张一起重新生成；页数由 info-plist-icons 检查。CFBundleIconFile 仍然是 .icns：那是设置窗口的 Dock 图标，要的是全彩图。 -->
+<key>tsInputMethodIconFileKey</key><string>MSIMEClientInputMethodMenuIcon.tiff</string>
+<!-- 可见模式各自对应系统输入源；仅主模式 Hans 默认启用，其余由用户选择添加。更新登记保留现有启用状态，启动只记录新增模式，不补回用户移除的模式。控制器在模式未加入时回退到主模式，同一主模式仍可使用不同输入方案。 -->
+<key>ComponentInputModeDict</key>
+<dict>
+  <key>tsInputModeListKey</key>
+  <dict>
+    <key>app.msime.inputmethod.MetasequoiaIME.Hans</key>
+    <dict>
+      <key>TISInputSourceID</key><string>app.msime.inputmethod.MetasequoiaIME.Hans</string>
+      <key>TISIntendedLanguage</key><string>zh-Hans</string>
+      <key>tsInputModeCharacterRepertoireKey</key><array><string>Hans</string></array>
+      <key>tsInputModeDefaultStateKey</key><true/>
+      <key>tsInputModeIsVisibleKey</key><true/>
+      <key>tsInputModeMenuIconFileKey</key><string>MSIMEClientInputMethodMenuIcon.tiff</string>
+      <key>tsInputModePaletteIconFileKey</key><string>MSIMEClientInputMethodMenuIcon.tiff</string>
+      <key>tsInputModePrimaryInScriptKey</key><true/>
+      <key>tsInputModeScriptKey</key><string>smSimpChinese</string>
+    </dict>
+    <key>app.msime.inputmethod.MetasequoiaIME.Shuangpin</key>
+    <dict>
+      <key>TISInputSourceID</key><string>app.msime.inputmethod.MetasequoiaIME.Shuangpin</string>
+      <key>TISIntendedLanguage</key><string>zh-Hans</string>
+      <key>tsInputModeCharacterRepertoireKey</key><array><string>Hans</string></array>
+      <key>tsInputModeDefaultStateKey</key><false/>
+      <key>tsInputModeIsVisibleKey</key><true/>
+      <key>tsInputModeMenuIconFileKey</key><string>MSIMEClientInputMethodMenuIcon.tiff</string>
+      <key>tsInputModePaletteIconFileKey</key><string>MSIMEClientInputMethodMenuIcon.tiff</string>
+      <key>tsInputModePrimaryInScriptKey</key><false/>
+      <key>tsInputModeScriptKey</key><string>smSimpChinese</string>
+    </dict>
+    <key>app.msime.inputmethod.MetasequoiaIME.Wubi</key>
+    <dict>
+      <key>TISInputSourceID</key><string>app.msime.inputmethod.MetasequoiaIME.Wubi</string>
+      <key>TISIntendedLanguage</key><string>zh-Hans</string>
+      <key>tsInputModeCharacterRepertoireKey</key><array><string>Hans</string></array>
+      <key>tsInputModeDefaultStateKey</key><false/>
+      <key>tsInputModeIsVisibleKey</key><true/>
+      <key>tsInputModeMenuIconFileKey</key><string>MSIMEClientInputMethodMenuIcon.tiff</string>
+      <key>tsInputModePaletteIconFileKey</key><string>MSIMEClientInputMethodMenuIcon.tiff</string>
+      <key>tsInputModePrimaryInScriptKey</key><false/>
+      <key>tsInputModeScriptKey</key><string>smSimpChinese</string>
+    </dict>
+    <key>app.msime.inputmethod.MetasequoiaIME.Roman</key>
+    <dict>
+      <key>TISInputSourceID</key><string>app.msime.inputmethod.MetasequoiaIME.Roman</string>
+      <key>TISIntendedLanguage</key><string>zh-Hans</string>
+      <key>tsInputModeCharacterRepertoireKey</key><array><string>Latn</string></array>
+      <key>tsInputModeDefaultStateKey</key><false/>
+      <key>tsInputModeIsVisibleKey</key><true/>
+      <key>tsInputModeMenuIconFileKey</key><string>MSIMEClientInputMethodMenuIcon.tiff</string>
+      <key>tsInputModePaletteIconFileKey</key><string>MSIMEClientInputMethodMenuIcon.tiff</string>
+      <key>tsInputModePrimaryInScriptKey</key><false/>
+      <key>tsInputModeScriptKey</key><string>smRoman</string>
+    </dict>
+    <key>app.msime.inputmethod.MetasequoiaIME.Japanese</key>
+    <dict>
+      <key>TISInputSourceID</key><string>app.msime.inputmethod.MetasequoiaIME.Japanese</string>
+      <key>TISIntendedLanguage</key><string>ja</string>
+      <key>tsInputModeCharacterRepertoireKey</key><array><string>Hira</string><string>Kana</string><string>Hani</string></array>
+      <key>tsInputModeDefaultStateKey</key><false/>
+      <key>tsInputModeIsVisibleKey</key><true/>
+      <key>tsInputModeMenuIconFileKey</key><string>MSIMEClientInputMethodMenuIcon.tiff</string>
+      <key>tsInputModePaletteIconFileKey</key><string>MSIMEClientInputMethodMenuIcon.tiff</string>
+      <key>tsInputModePrimaryInScriptKey</key><true/>
+      <key>tsInputModeScriptKey</key><string>smJapanese</string>
+    </dict>
+    <key>app.msime.inputmethod.MetasequoiaIME.Korean</key>
+    <dict>
+      <key>TISInputSourceID</key><string>app.msime.inputmethod.MetasequoiaIME.Korean</string>
+      <key>TISIntendedLanguage</key><string>ko</string>
+      <key>tsInputModeCharacterRepertoireKey</key><array><string>Hang</string></array>
+      <key>tsInputModeDefaultStateKey</key><false/>
+      <key>tsInputModeIsVisibleKey</key><true/>
+      <key>tsInputModeMenuIconFileKey</key><string>MSIMEClientInputMethodMenuIcon.tiff</string>
+      <key>tsInputModePaletteIconFileKey</key><string>MSIMEClientInputMethodMenuIcon.tiff</string>
+      <key>tsInputModePrimaryInScriptKey</key><true/>
+      <key>tsInputModeScriptKey</key><string>smKorean</string>
+    </dict>
+    <key>app.msime.inputmethod.MetasequoiaIME.Cantonese</key>
+    <dict>
+      <key>TISInputSourceID</key><string>app.msime.inputmethod.MetasequoiaIME.Cantonese</string>
+      <key>TISIntendedLanguage</key><string>yue-Hant</string>
+      <key>tsInputModeCharacterRepertoireKey</key><array><string>Hant</string></array>
+      <key>tsInputModeDefaultStateKey</key><false/>
+      <key>tsInputModeIsVisibleKey</key><true/>
+      <key>tsInputModeMenuIconFileKey</key><string>MSIMEClientInputMethodMenuIcon.tiff</string>
+      <key>tsInputModePaletteIconFileKey</key><string>MSIMEClientInputMethodMenuIcon.tiff</string>
+      <key>tsInputModePrimaryInScriptKey</key><true/>
+      <key>tsInputModeScriptKey</key><string>smTradChinese</string>
+    </dict>
+    <key>app.msime.inputmethod.MetasequoiaIME.Zhuyin</key>
+    <dict>
+      <key>TISInputSourceID</key><string>app.msime.inputmethod.MetasequoiaIME.Zhuyin</string>
+      <key>TISIntendedLanguage</key><string>zh-Hant</string>
+      <key>tsInputModeCharacterRepertoireKey</key><array><string>Bopo</string><string>Hant</string></array>
+      <key>tsInputModeDefaultStateKey</key><false/>
+      <key>tsInputModeIsVisibleKey</key><true/>
+      <key>tsInputModeMenuIconFileKey</key><string>MSIMEClientInputMethodMenuIcon.tiff</string>
+      <key>tsInputModePaletteIconFileKey</key><string>MSIMEClientInputMethodMenuIcon.tiff</string>
+      <key>tsInputModePrimaryInScriptKey</key><false/>
+      <key>tsInputModeScriptKey</key><string>smTradChinese</string>
+    </dict>
+    <key>app.msime.inputmethod.MetasequoiaIME.Stroke</key>
+    <dict>
+      <key>TISInputSourceID</key><string>app.msime.inputmethod.MetasequoiaIME.Stroke</string>
+      <key>TISIntendedLanguage</key><string>zh-Hans</string>
+      <key>tsInputModeCharacterRepertoireKey</key><array><string>Hans</string></array>
+      <key>tsInputModeDefaultStateKey</key><false/>
+      <key>tsInputModeIsVisibleKey</key><true/>
+      <key>tsInputModeMenuIconFileKey</key><string>MSIMEClientInputMethodMenuIcon.tiff</string>
+      <key>tsInputModePaletteIconFileKey</key><string>MSIMEClientInputMethodMenuIcon.tiff</string>
+      <key>tsInputModePrimaryInScriptKey</key><false/>
+      <key>tsInputModeScriptKey</key><string>smSimpChinese</string>
+    </dict>
+    <key>app.msime.inputmethod.MetasequoiaIME.Vietnamese</key>
+    <dict>
+      <key>TISInputSourceID</key><string>app.msime.inputmethod.MetasequoiaIME.Vietnamese</string>
+      <key>TISIntendedLanguage</key><string>vi</string>
+      <key>tsInputModeCharacterRepertoireKey</key><array><string>Latn</string></array>
+      <key>tsInputModeDefaultStateKey</key><false/>
+      <key>tsInputModeIsVisibleKey</key><true/>
+      <key>tsInputModeMenuIconFileKey</key><string>MSIMEClientInputMethodMenuIcon.tiff</string>
+      <key>tsInputModePaletteIconFileKey</key><string>MSIMEClientInputMethodMenuIcon.tiff</string>
+      <key>tsInputModePrimaryInScriptKey</key><false/>
+      <key>tsInputModeScriptKey</key><string>smRoman</string>
+    </dict>
+    <!-- 藏语模式：在拉丁键盘上打威利转写（EWTS），写出的是藏文。旧的 Script Manager 没有对应藏文的常用脚本码，苹果自家的泰米尔、阿伊努输入法这类脚本都用 smUnicodeScript，这里照做；字符集写 Tibt，「添加」对话框按 TISIntendedLanguage bo 把它归在「藏语」下。 -->
+    <key>app.msime.inputmethod.MetasequoiaIME.Tibetan</key>
+    <dict>
+      <key>TISInputSourceID</key><string>app.msime.inputmethod.MetasequoiaIME.Tibetan</string>
+      <key>TISIntendedLanguage</key><string>bo</string>
+      <key>tsInputModeCharacterRepertoireKey</key><array><string>Tibt</string></array>
+      <key>tsInputModeDefaultStateKey</key><false/>
+      <key>tsInputModeIsVisibleKey</key><true/>
+      <key>tsInputModeMenuIconFileKey</key><string>MSIMEClientInputMethodMenuIcon.tiff</string>
+      <key>tsInputModePaletteIconFileKey</key><string>MSIMEClientInputMethodMenuIcon.tiff</string>
+      <key>tsInputModePrimaryInScriptKey</key><false/>
+      <key>tsInputModeScriptKey</key><string>smUnicodeScript</string>
+    </dict>
+  </dict>
+  <key>tsVisibleInputModeOrderedArrayKey</key>
+  <array><string>app.msime.inputmethod.MetasequoiaIME.Hans</string><string>app.msime.inputmethod.MetasequoiaIME.Shuangpin</string><string>app.msime.inputmethod.MetasequoiaIME.Wubi</string><string>app.msime.inputmethod.MetasequoiaIME.Cantonese</string><string>app.msime.inputmethod.MetasequoiaIME.Zhuyin</string><string>app.msime.inputmethod.MetasequoiaIME.Japanese</string><string>app.msime.inputmethod.MetasequoiaIME.Korean</string><string>app.msime.inputmethod.MetasequoiaIME.Vietnamese</string><string>app.msime.inputmethod.MetasequoiaIME.Tibetan</string><string>app.msime.inputmethod.MetasequoiaIME.Stroke</string><string>app.msime.inputmethod.MetasequoiaIME.Roman</string></array>
+</dict>
+</dict></plist>

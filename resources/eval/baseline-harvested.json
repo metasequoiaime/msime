@@ -1,0 +1,441 @@
+{
+  "by_syllables": {
+    "10": {
+      "cases": 9,
+      "found": 0.889,
+      "mrr": 0.833,
+      "top1": 0.778,
+      "top1_char_prefix": 0.844,
+      "top5": 0.889,
+      "top9": 0.889
+    },
+    "11": {
+      "cases": 13,
+      "found": 0.769,
+      "mrr": 0.564,
+      "top1": 0.462,
+      "top1_char_prefix": 0.615,
+      "top5": 0.692,
+      "top9": 0.692
+    },
+    "12": {
+      "cases": 6,
+      "found": 1.0,
+      "mrr": 0.917,
+      "top1": 0.833,
+      "top1_char_prefix": 0.847,
+      "top5": 1.0,
+      "top9": 1.0
+    },
+    "13": {
+      "cases": 11,
+      "found": 0.909,
+      "mrr": 0.61,
+      "top1": 0.545,
+      "top1_char_prefix": 0.755,
+      "top5": 0.727,
+      "top9": 0.727
+    },
+    "14": {
+      "cases": 1,
+      "found": 1.0,
+      "mrr": 0.5,
+      "top1": 0.0,
+      "top1_char_prefix": 0.857,
+      "top5": 1.0,
+      "top9": 1.0
+    },
+    "15": {
+      "cases": 4,
+      "found": 0.75,
+      "mrr": 0.5,
+      "top1": 0.25,
+      "top1_char_prefix": 0.783,
+      "top5": 0.75,
+      "top9": 0.75
+    },
+    "16": {
+      "cases": 2,
+      "found": 1.0,
+      "mrr": 1.0,
+      "top1": 1.0,
+      "top1_char_prefix": 1.0,
+      "top5": 1.0,
+      "top9": 1.0
+    },
+    "4": {
+      "cases": 92,
+      "found": 0.924,
+      "mrr": 0.568,
+      "top1": 0.38,
+      "top1_char_prefix": 0.611,
+      "top5": 0.815,
+      "top9": 0.815
+    },
+    "5": {
+      "cases": 35,
+      "found": 0.857,
+      "mrr": 0.68,
+      "top1": 0.6,
+      "top1_char_prefix": 0.754,
+      "top5": 0.771,
+      "top9": 0.8
+    },
+    "6": {
+      "cases": 50,
+      "found": 0.92,
+      "mrr": 0.648,
+      "top1": 0.5,
+      "top1_char_prefix": 0.64,
+      "top5": 0.8,
+      "top9": 0.8
+    },
+    "7": {
+      "cases": 41,
+      "found": 0.732,
+      "mrr": 0.534,
+      "top1": 0.439,
+      "top1_char_prefix": 0.69,
+      "top5": 0.634,
+      "top9": 0.634
+    },
+    "8": {
+      "cases": 27,
+      "found": 0.815,
+      "mrr": 0.722,
+      "top1": 0.63,
+      "top1_char_prefix": 0.75,
+      "top5": 0.815,
+      "top9": 0.815
+    },
+    "9": {
+      "cases": 21,
+      "found": 0.905,
+      "mrr": 0.614,
+      "top1": 0.524,
+      "top1_char_prefix": 0.693,
+      "top5": 0.714,
+      "top9": 0.714
+    }
+  },
+  "by_tag": {
+    "harvested": {
+      "cases": 310,
+      "found": 0.871,
+      "mrr": 0.62,
+      "top1": 0.49,
+      "top1_char_prefix": 0.68,
+      "top5": 0.774,
+      "top9": 0.777
+    },
+    "reported": {
+      "cases": 2,
+      "found": 1.0,
+      "mrr": 1.0,
+      "top1": 1.0,
+      "top1_char_prefix": 1.0,
+      "top5": 1.0,
+      "top9": 1.0
+    }
+  },
+  "cases": 312,
+  "gold_source": {
+    "database": 3,
+    "generated": 269
+  },
+  "overall": {
+    "cases": 312,
+    "found": 0.872,
+    "mrr": 0.623,
+    "top1": 0.494,
+    "top1_char_prefix": 0.682,
+    "top5": 0.776,
+    "top9": 0.779
+  },
+  "sample_failures": [
+    {
+      "gold": "建筑类资质值得托付",
+      "id": "p-0004",
+      "input": "jianzhuleizizhizhidetuofu",
+      "rank": null,
+      "top1": "建筑雷子纸质的托福"
+    },
+    {
+      "gold": "专业建筑总承包资质申请值得托付",
+      "id": "p-0005",
+      "input": "zhuanyejianzhuzongchengbaozizhishenqingzhidetuofu",
+      "rank": 2,
+      "top1": "专业建筑总承包资质申请值得托福"
+    },
+    {
+      "gold": "我们只能等风来",
+      "id": "p-0009",
+      "input": "womenzhinengdengfenglai",
+      "rank": null,
+      "top1": "我们只能等凤来"
+    },
+    {
+      "gold": "阡陌之上",
+      "id": "p-0011",
+      "input": "qianmozhishang",
+      "rank": 3,
+      "top1": "前膜之上"
+    },
+    {
+      "gold": "踏春行人如织",
+      "id": "p-0012",
+      "input": "tachunhangrenruzhi",
+      "rank": null,
+      "top1": "踏春行人入职"
+    },
+    {
+      "gold": "坚持自主开放",
+      "id": "p-0014",
+      "input": "jianchizizhukaifang",
+      "rank": 2,
+      "top1": "坚持自助开放"
+    },
+    {
+      "gold": "并力来攻",
+      "id": "p-0016",
+      "input": "binglilaigong",
+      "rank": 114,
+      "top1": "病例来攻"
+    },
+    {
+      "gold": "夺得马匹逃回",
+      "id": "p-0017",
+      "input": "duodemapitaohui",
+      "rank": null,
+      "top1": "多的马屁逃回"
+    },
+    {
+      "gold": "命战车满道路",
+      "id": "p-0018",
+      "input": "mingzhanchemandaolu",
+      "rank": null,
+      "top1": "名战车慢道路"
+    },
+    {
+      "gold": "将士疲劳",
+      "id": "p-0019",
+      "input": "jiangshipilao",
+      "rank": 867,
+      "top1": "将是疲劳"
+    },
+    {
+      "gold": "没能挺住",
+      "id": "p-0025",
+      "input": "meinengtingzhu",
+      "rank": 2,
+      "top1": "没能停住"
+    },
+    {
+      "gold": "一生只为一人",
+      "id": "p-0027",
+      "input": "yishengzhiweiyiren",
+      "rank": null,
+      "top1": "医生之为一人"
+    },
+    {
+      "gold": "不再言语",
+      "id": "p-0028",
+      "input": "buzaiyanyu",
+      "rank": 2,
+      "top1": "不在言语"
+    },
+    {
+      "gold": "说破英雄惊杀人",
+      "id": "p-0030",
+      "input": "shuopoyingxiongjingsharen",
+      "rank": null,
+      "top1": "说破英雄经啥人"
+    },
+    {
+      "gold": "顿开金锁走蛟龙",
+      "id": "p-0031",
+      "input": "dunkaijinsuozoujiaolong",
+      "rank": null,
+      "top1": "顿开紧锁走角龙"
+    },
+    {
+      "gold": "张飞听得",
+      "id": "p-0034",
+      "input": "zhangfeitingde",
+      "rank": 2,
+      "top1": "张飞听的"
+    },
+    {
+      "gold": "如何肯休",
+      "id": "p-0036",
+      "input": "ruhekenxiu",
+      "rank": null,
+      "top1": "如何肯修"
+    },
+    {
+      "gold": "确保及时施救",
+      "id": "p-0040",
+      "input": "quebaojishishijiu",
+      "rank": 2,
+      "top1": "确保及时十九"
+    },
+    {
+      "gold": "当初在洛阳之时",
+      "id": "p-0041",
+      "input": "dangchuzailuoyangzhishi",
+      "rank": null,
+      "top1": "当初在洛阳只是"
+    },
+    {
+      "gold": "我们纪念五四运动",
+      "id": "p-0045",
+      "input": "womenjinianwusiyundong",
+      "rank": 2,
+      "top1": "我们几年五四运动"
+    },
+    {
+      "gold": "实时视频回传",
+      "id": "p-0048",
+      "input": "shishishipinhuichuan",
+      "rank": 437,
+      "top1": "逝世视频回传"
+    },
+    {
+      "gold": "救灾装备",
+      "id": "p-0049",
+      "input": "jiuzaizhuangbei",
+      "rank": 2,
+      "top1": "就在装备"
+    },
+    {
+      "gold": "约束较少",
+      "id": "p-0050",
+      "input": "yueshujiaoshao",
+      "rank": 2,
+      "top1": "月数较少"
+    },
+    {
+      "gold": "不搞一个模式",
+      "id": "p-0052",
+      "input": "bugaoyigemoshi",
+      "rank": 2,
+      "top1": "不高一个模式"
+    },
+    {
+      "gold": "国美电器大股东黄光裕因客观原因",
+      "id": "p-0054",
+      "input": "guomeidianqidagudonghuangguangyuyinkeguanyuanyin",
+      "rank": null,
+      "top1": "国美电器大股东黄光语音客观原因"
+    },
+    {
+      "gold": "跟着姜维屡次北伐",
+      "id": "p-0055",
+      "input": "genzhejiangweilvcibeifa",
+      "rank": null,
+      "top1": "跟着将为屡次被罚"
+    },
+    {
+      "gold": "是能够给本人带来后盾跟底气",
+      "id": "p-0056",
+      "input": "shinenggougeibenrendailaihoudungendiqi",
+      "rank": null,
+      "top1": "使能够给本人带来后盾跟第七"
+    },
+    {
+      "gold": "部分衣物均属此类",
+      "id": "p-0057",
+      "input": "bufenyiwujunshucilei",
+      "rank": null,
+      "top1": "部分义务均属此类"
+    },
+    {
+      "gold": "分歧基因",
+      "id": "p-0058",
+      "input": "fenqijiyin",
+      "rank": 2,
+      "top1": "分期基因"
+    },
+    {
+      "gold": "他们想过很多办法去避免脚病",
+      "id": "p-0063",
+      "input": "tamenxiangguohenduobanfaqubimianjiaobing",
+      "rank": 3,
+      "top1": "他们想过很多办法去避免交并"
+    },
+    {
+      "gold": "经理们也算过了",
+      "id": "p-0064",
+      "input": "jinglimenyesuanguole",
+      "rank": null,
+      "top1": "经历们也算过了"
+    },
+    {
+      "gold": "主业定义的是你的发展方向",
+      "id": "p-0066",
+      "input": "zhuyedingyideshinidefazhanfangxiang",
+      "rank": 2,
+      "top1": "主页定义的是你的发展方向"
+    },
+    {
+      "gold": "照顾得暖暖的",
+      "id": "p-0068",
+      "input": "zhaogudenuannuande",
+      "rank": 2,
+      "top1": "照顾的暖暖的"
+    },
+    {
+      "gold": "江西疫情响应等级",
+      "id": "p-0070",
+      "input": "jiangxiyiqingxiangyingdengji",
+      "rank": null,
+      "top1": "江西疫情相应登记"
+    },
+    {
+      "gold": "热血兵王",
+      "id": "p-0072",
+      "input": "rexiebingwang",
+      "rank": 3,
+      "top1": "热血病亡"
+    },
+    {
+      "gold": "休想逃全文阅读",
+      "id": "p-0074",
+      "input": "xiuxiangtaoquanwenyuedu",
+      "rank": 108,
+      "top1": "修想逃全文阅读"
+    },
+    {
+      "gold": "我本港岛电影人",
+      "id": "p-0076",
+      "input": "wobengangdaodianyingren",
+      "rank": 3,
+      "top1": "我本刚到电影人"
+    },
+    {
+      "gold": "高举中国特色社会主义伟大旗帜",
+      "id": "p-0077",
+      "input": "gaojuzhongguoteseshehuizhuyiweidaqizhi",
+      "rank": 2,
+      "top1": "高举中国特色社会主义伟大气质"
+    },
+    {
+      "gold": "深入议政",
+      "id": "p-0079",
+      "input": "shenruyizheng",
+      "rank": 2,
+      "top1": "深入一整"
+    },
+    {
+      "gold": "共谋良策",
+      "id": "p-0080",
+      "input": "gongmouliangce",
+      "rank": 3,
+      "top1": "共谋两侧"
+    }
+  ],
+  "top1_source": {
+    "database": 3,
+    "generated": 309
+  }
+}

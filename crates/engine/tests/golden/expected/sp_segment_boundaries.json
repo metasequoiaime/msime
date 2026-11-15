@@ -1,0 +1,48 @@
+{
+ "name": "sp_segment_boundaries",
+ "steps": [
+  {
+   "op": "open",
+   "snapshot": {
+    "scheme": "shuangpin",
+    "local_mode": "none",
+    "preedit": "",
+    "raw_segmentation": "",
+    "normalized_segmentation": "",
+    "editing_text": "",
+    "caret": 0,
+    "dedicated_english": false,
+    "shuangpin_profile": "xiaohe",
+    "candidate_count": 0,
+    "candidates": []
+   }
+  },
+  {
+   "op": "type",
+   "arg": "nihaoma",
+   "result": {
+    "handled": true
+   },
+   "snapshot": {
+    "scheme": "shuangpin",
+    "local_mode": "none",
+    "preedit": "nihaoma",
+    "raw_segmentation": "ni'ha'o'ma",
+    "normalized_segmentation": "ni'ha'o'ma",
+    "editing_text": "nihaoma",
+    "caret": 7,
+    "dedicated_english": false,
+    "shuangpin_profile": "xiaohe",
+    "segment_boundaries": [
+     0,
+     2,
+     4,
+     5,
+     7
+    ],
+    "candidate_count": 0,
+    "candidates": []
+   }
+  }
+ ]
+}

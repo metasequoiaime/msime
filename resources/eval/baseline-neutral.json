@@ -1,0 +1,414 @@
+{
+  "by_syllables": {
+    "10": {
+      "cases": 94,
+      "found": 0.915,
+      "mrr": 0.742,
+      "top1": 0.649,
+      "top1_char_prefix": 0.793,
+      "top5": 0.862,
+      "top9": 0.862
+    },
+    "11": {
+      "cases": 96,
+      "found": 0.833,
+      "mrr": 0.693,
+      "top1": 0.594,
+      "top1_char_prefix": 0.765,
+      "top5": 0.802,
+      "top9": 0.802
+    },
+    "12": {
+      "cases": 53,
+      "found": 0.774,
+      "mrr": 0.664,
+      "top1": 0.604,
+      "top1_char_prefix": 0.78,
+      "top5": 0.736,
+      "top9": 0.736
+    },
+    "13": {
+      "cases": 46,
+      "found": 0.848,
+      "mrr": 0.739,
+      "top1": 0.674,
+      "top1_char_prefix": 0.801,
+      "top5": 0.826,
+      "top9": 0.826
+    },
+    "14": {
+      "cases": 34,
+      "found": 0.824,
+      "mrr": 0.765,
+      "top1": 0.735,
+      "top1_char_prefix": 0.832,
+      "top5": 0.794,
+      "top9": 0.794
+    },
+    "15": {
+      "cases": 28,
+      "found": 0.857,
+      "mrr": 0.68,
+      "top1": 0.643,
+      "top1_char_prefix": 0.771,
+      "top5": 0.714,
+      "top9": 0.714
+    },
+    "16": {
+      "cases": 22,
+      "found": 0.818,
+      "mrr": 0.728,
+      "top1": 0.682,
+      "top1_char_prefix": 0.835,
+      "top5": 0.773,
+      "top9": 0.773
+    },
+    "6": {
+      "cases": 217,
+      "found": 0.903,
+      "mrr": 0.756,
+      "top1": 0.682,
+      "top1_char_prefix": 0.819,
+      "top5": 0.848,
+      "top9": 0.848
+    },
+    "7": {
+      "cases": 178,
+      "found": 0.871,
+      "mrr": 0.723,
+      "top1": 0.646,
+      "top1_char_prefix": 0.802,
+      "top5": 0.809,
+      "top9": 0.809
+    },
+    "8": {
+      "cases": 184,
+      "found": 0.929,
+      "mrr": 0.741,
+      "top1": 0.636,
+      "top1_char_prefix": 0.779,
+      "top5": 0.87,
+      "top9": 0.87
+    },
+    "9": {
+      "cases": 153,
+      "found": 0.876,
+      "mrr": 0.726,
+      "top1": 0.641,
+      "top1_char_prefix": 0.79,
+      "top5": 0.824,
+      "top9": 0.824
+    }
+  },
+  "by_tag": {
+    "harvested": {
+      "cases": 1105,
+      "found": 0.88,
+      "mrr": 0.73,
+      "top1": 0.649,
+      "top1_char_prefix": 0.795,
+      "top5": 0.826,
+      "top9": 0.826
+    }
+  },
+  "cases": 1105,
+  "gold_source": {
+    "database": 1,
+    "generated": 971
+  },
+  "overall": {
+    "cases": 1105,
+    "found": 0.88,
+    "mrr": 0.73,
+    "top1": 0.649,
+    "top1_char_prefix": 0.795,
+    "top5": 0.826,
+    "top9": 0.826
+  },
+  "sample_failures": [
+    {
+      "gold": "一天两次出动",
+      "id": "h-0001",
+      "input": "yitianliangcichudong",
+      "rank": 2,
+      "top1": "一天两次触动"
+    },
+    {
+      "gold": "下达机动命令",
+      "id": "h-0008",
+      "input": "xiadajidongmingling",
+      "rank": 192,
+      "top1": "下达激动命令"
+    },
+    {
+      "gold": "不能视为伪品",
+      "id": "h-0011",
+      "input": "bunengshiweiweipin",
+      "rank": 2,
+      "top1": "不能是为伪品"
+    },
+    {
+      "gold": "两人携手登舟",
+      "id": "h-0014",
+      "input": "liangrenxieshoudengzhou",
+      "rank": 3,
+      "top1": "两人携手登州"
+    },
+    {
+      "gold": "中间包了韭菜",
+      "id": "h-0015",
+      "input": "zhongjianbaolejiucai",
+      "rank": 3,
+      "top1": "中间报了韭菜"
+    },
+    {
+      "gold": "也不那么重要",
+      "id": "h-0018",
+      "input": "yebunamechongyao",
+      "rank": null,
+      "top1": "也不那么冲要"
+    },
+    {
+      "gold": "也成为了泡影",
+      "id": "h-0020",
+      "input": "yechengweilepaoying",
+      "rank": 2,
+      "top1": "也成为了跑赢"
+    },
+    {
+      "gold": "也是练功之道",
+      "id": "h-0021",
+      "input": "yeshiliangongzhidao",
+      "rank": null,
+      "top1": "也是练功知道"
+    },
+    {
+      "gold": "二是规范程序",
+      "id": "h-0022",
+      "input": "ershiguifanchengxu",
+      "rank": 2,
+      "top1": "而是规范程序"
+    },
+    {
+      "gold": "人一下蹦起来",
+      "id": "h-0024",
+      "input": "renyixiabengqilai",
+      "rank": 3,
+      "top1": "忍一下蹦起来"
+    },
+    {
+      "gold": "但却非常重要",
+      "id": "h-0028",
+      "input": "danquefeichangchongyao",
+      "rank": null,
+      "top1": "但却非常冲要"
+    },
+    {
+      "gold": "你更看好哪个",
+      "id": "h-0032",
+      "input": "nigengkanhaonage",
+      "rank": 2,
+      "top1": "你更看好那个"
+    },
+    {
+      "gold": "你的事迹感人",
+      "id": "h-0033",
+      "input": "nideshijiganren",
+      "rank": null,
+      "top1": "你的实际感人"
+    },
+    {
+      "gold": "全车就没电了",
+      "id": "h-0040",
+      "input": "quanchejiumeidianle",
+      "rank": 155,
+      "top1": "全车就没点了"
+    },
+    {
+      "gold": "关注老区发展",
+      "id": "h-0042",
+      "input": "guanzhulaooufazhan",
+      "rank": null,
+      "top1": "关注老藕发展"
+    },
+    {
+      "gold": "再次深表谢意",
+      "id": "h-0043",
+      "input": "zaicishenbiaoxieyi",
+      "rank": 3,
+      "top1": "在此深表协议"
+    },
+    {
+      "gold": "冰川白哪个好",
+      "id": "h-0045",
+      "input": "bingchuanbainagehao",
+      "rank": null,
+      "top1": "冰川白那个好"
+    },
+    {
+      "gold": "出具探伤报告",
+      "id": "h-0047",
+      "input": "chujutanshangbaogao",
+      "rank": 210,
+      "top1": "出局摊上报告"
+    },
+    {
+      "gold": "创新永不过时",
+      "id": "h-0049",
+      "input": "chuangxinyongbuguoshi",
+      "rank": 2,
+      "top1": "创新用不过时"
+    },
+    {
+      "gold": "又将去往何方",
+      "id": "h-0055",
+      "input": "youjiangquwanghefang",
+      "rank": null,
+      "top1": "有奖去往何方"
+    },
+    {
+      "gold": "又是一次抢断",
+      "id": "h-0056",
+      "input": "youshiyiciqiangduan",
+      "rank": 310,
+      "top1": "有时一次抢断"
+    },
+    {
+      "gold": "只要你不告我",
+      "id": "h-0062",
+      "input": "zhiyaonibugaowo",
+      "rank": 3,
+      "top1": "只要你不搞我"
+    },
+    {
+      "gold": "只要轻点鼠标",
+      "id": "h-0063",
+      "input": "zhiyaoqingdianshubiao",
+      "rank": 2,
+      "top1": "只要请点鼠标"
+    },
+    {
+      "gold": "后面哨马探知",
+      "id": "h-0065",
+      "input": "houmianshaomatanzhi",
+      "rank": 2,
+      "top1": "后面哨马弹指"
+    },
+    {
+      "gold": "否则必是丧命",
+      "id": "h-0066",
+      "input": "fouzebishisangming",
+      "rank": 30,
+      "top1": "否则鄙视丧命"
+    },
+    {
+      "gold": "哭得伤心极了",
+      "id": "h-0070",
+      "input": "kudeshangxinjile",
+      "rank": 3,
+      "top1": "哭的伤心极了"
+    },
+    {
+      "gold": "在人群中搜寻",
+      "id": "h-0076",
+      "input": "zairenqunzhongsouxun",
+      "rank": null,
+      "top1": "在人群众搜寻"
+    },
+    {
+      "gold": "堆得乱七八糟",
+      "id": "h-0077",
+      "input": "duideluanqibazao",
+      "rank": 2,
+      "top1": "对的乱七八糟"
+    },
+    {
+      "gold": "多为砖木结构",
+      "id": "h-0078",
+      "input": "duoweizhuanmujiegou",
+      "rank": 2,
+      "top1": "多位砖木结构"
+    },
+    {
+      "gold": "如何打开销路",
+      "id": "h-0085",
+      "input": "ruhedakaixiaolu",
+      "rank": 3,
+      "top1": "如何打开小鹿"
+    },
+    {
+      "gold": "孟获措手不及",
+      "id": "h-0088",
+      "input": "menghuocuoshoubuji",
+      "rank": 2,
+      "top1": "猛火措手不及"
+    },
+    {
+      "gold": "就回总后去了",
+      "id": "h-0095",
+      "input": "jiuhuizonghouqule",
+      "rank": 168,
+      "top1": "就会总后去了"
+    },
+    {
+      "gold": "巩固打私成果",
+      "id": "h-0097",
+      "input": "gonggudasichengguo",
+      "rank": 3,
+      "top1": "巩固大四成果"
+    },
+    {
+      "gold": "差点不敢认了",
+      "id": "h-0098",
+      "input": "chadianbuganrenle",
+      "rank": 2,
+      "top1": "差点不敢忍了"
+    },
+    {
+      "gold": "帮你代取快递",
+      "id": "h-0099",
+      "input": "bangnidaiqukuaidi",
+      "rank": 2,
+      "top1": "帮你带去快递"
+    },
+    {
+      "gold": "年内不得狩猎",
+      "id": "h-0100",
+      "input": "nianneibudeshoulie",
+      "rank": 2,
+      "top1": "年内不得首列"
+    },
+    {
+      "gold": "开启警灯警报",
+      "id": "h-0105",
+      "input": "kaiqijingdengjingbao",
+      "rank": 3,
+      "top1": "开启静等警报"
+    },
+    {
+      "gold": "情侣进展神速",
+      "id": "h-0112",
+      "input": "qinglvjinzhanshensu",
+      "rank": null,
+      "top1": "情侣进展申诉"
+    },
+    {
+      "gold": "我们往哪边走",
+      "id": "h-0114",
+      "input": "womenwangnabianzou",
+      "rank": 2,
+      "top1": "我们往那边走"
+    },
+    {
+      "gold": "我的同桌叫军",
+      "id": "h-0120",
+      "input": "wodetongzhuojiaojun",
+      "rank": null,
+      "top1": "我的同桌叫均"
+    }
+  ],
+  "top1_source": {
+    "database": 1,
+    "generated": 1104
+  }
+}

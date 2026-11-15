@@ -1,0 +1,144 @@
+# Maintainer: Metasequoia IME <metasequoiaime@gmail.com>
+#
+# 把 linux-v$pkgver 发布的 .rpm 重新打包，内容与 msime（源码包）相同，不在本机编译。选 .rpm 而不是 .deb：.deb 用 Debian 的多架构目录 usr/lib/<三元组>/，插件按相对 RUNPATH 找 Host API，挪到 Arch 的 /usr/lib/fcitx5 就断了；.rpm 用 /usr/lib64，Arch 上它本来就是指向 /usr/lib 的符号链接，整体挪进 /usr/lib、把相对路径里的 lib64 改成 lib 即可，其余写死 /usr/lib64 的地方照样经那个链接解析。
+#
+# 本文件在仓库 platforms/linux/packaging/arch/msime-bin/ 下维护，版本号与校验值由 platforms/linux/packaging/arch/render.py 按每次发布的 SHA256SUMS 改写，AUR 上的副本只是它的拷贝。发布里有 x86_64 与 aarch64 两个 .rpm，makepkg 只取本机架构的那个。
+
+pkgname=msime-bin
+_pkgname=msime
+pkgver=0.9.1
+pkgrel=1
+# CPack 生成的 .rpm 的 Release 字段。
+_rpmrel=1
+pkgdesc='Metasequoia IME (水杉输入法): Chinese input method for Fcitx5 and IBus'
+arch=('x86_64' 'aarch64')
+url='https://github.com/metasequoiaime/msime'
+# 本项目代码为 GPL-3.0-only，其中输入引擎（crates/engine、crates/path-trust）是 MPL-2.0；其余是随包的第三方代码与数据，与 rpm/msime.spec 的 License 和 Gentoo ebuild 的 LICENSE 是同一份清单：静态链接的 Rust crate 与打进设置窗口的 npm 包（rust-crates-NOTICES.txt、frontend-npm-NOTICES.txt 逐个列出）、sherpa-onnx 与 ONNX Runtime、nlohmann/json、Wayland 协议代码、手写模型、方言词库、离线释义和 resources/licenses 下的各项数据。许可证文本由 CMake 装在 /usr/share/doc/msime-client，package() 再链进 /usr/share/licenses/$pkgname。
+license=(
+  'GPL-3.0-only'
+  'Apache-2.0'
+  'Apache-2.0 WITH LLVM-exception'
+  'MIT'
+  'BSD-3-Clause'
+  'BSD-2-Clause'
+  'HPND'
+  'LGPL-2.1-or-later'
+  'LGPL-3.0-only'
+  'CC-BY-3.0'
+  'CC-BY-4.0'
+  'CC-BY-SA-4.0'
+  'MPL-2.0'
+  'WTFPL'
+  'Unicode-3.0'
+  'ISC'
+  'Zlib'
+)
+# depends 里：libibus 是 IBus engine 和各个辅助程序链接的库，它不会启动 IBus；procps-ng 是因为 msime-linux-setup 切换词库前用 pgrep 确认宿主进程。输入法框架 ibus 和 fcitx5 有一个就够用，所以都放在 optdepends，不把另一个拉进系统（#6401）。注释不写在数组里面：OBS 自己解析 PKGBUILD 求依赖时会把数组里的注释逐词当成包名。
+depends=(
+  'alsa-lib'
+  'cairo'
+  'dbus'
+  'gdk-pixbuf2'
+  'glib2'
+  'glibc'
+  'gtk3'
+  'gtk4'
+  'harfbuzz'
+  'hicolor-icon-theme'
+  'libgcc'
+  'libibus'
+  'libsoup3'
+  'libstdc++'
+  'libx11'
+  'libxext'
+  'libxfixes'
+  'libxkbcommon'
+  'libxrandr'
+  'pango'
+  'procps-ng'
+  'python'
+  'wayland'
+  'webkit2gtk-4.1'
+)
+optdepends=(
+  'fcitx5: 在 Fcitx5 里使用（与 ibus 有一个即可）'
+  'ibus: 在 IBus 里使用（与 fcitx5 有一个即可）'
+  'python-websockets: 豆包流式语音识别'
+  'libpulse: 用 parec 录音'
+  'pipewire: 用 pw-cat 录音'
+  'alsa-utils: 用 arecord 录音'
+)
+provides=("$_pkgname=$pkgver")
+conflicts=("$_pkgname")
+makedepends=('fcitx5' 'patchelf')
+backup=('etc/xdg/autostart/msime-linux-clipboard.desktop')
+install=msime.install
+# 发布的二进制已经剥离过符号，再剥一遍只会白白改动文件。
+options=('!strip' '!debug')
+source_x86_64=("msime-linux-$pkgver-$_rpmrel.x86_64.rpm::$url/releases/download/linux-v$pkgver/msime-linux-$pkgver-$_rpmrel.x86_64.rpm")
+sha256sums_x86_64=('f2d001a2e2fcb7e754d1cfb58fd07e873a313d1b3cbe0636b9cfb38db96c9c63')
+# 0.9.1 没有 aarch64 的 .rpm，这一行在第一次渲染之前是全零占位，makepkg 校验必然失败，不会被当成真包。
+source_aarch64=("msime-linux-$pkgver-$_rpmrel.aarch64.rpm::$url/releases/download/linux-v$pkgver/msime-linux-$pkgver-$_rpmrel.aarch64.rpm")
+sha256sums_aarch64=('0000000000000000000000000000000000000000000000000000000000000000')
+
+# fakeroot 下 file(1) 会因 SIGSYS 崩溃（file 5.48 + fakeroot 1.37 实测：连 `fakeroot -- file -b /usr/bin/ls`
+# 都报“错误的系统调用”，退出码 159），`file -b "$elf" | grep -q '^ELF'` 因此在 package() 里恒为假：
+# 以它为条件的循环整体跳过，RUNPATH 改写与未解析库核对都不执行，构建照样通过。改用 coreutils 读 ELF 魔数。
+_msime_is_elf() {
+  [[ $(od -An -N4 -tx1 -- "$1" 2>/dev/null | tr -d '[:space:]') == 7f454c46 ]]
+}
+
+package() {
+  # makepkg 已用 bsdtar 解开 .rpm 的载荷。Fedora 的 brp-hardlink 把内容相同的许可证文件做成了跨目录硬链接（/usr/share/doc 与 /usr/share/msime-client 之间），pacman 配了 NoExtract 跳过文档时另一端就丢了，所以复制时拆开硬链接。
+  cp -a --no-preserve=ownership,links "$srcdir/usr" "$pkgdir/"
+  if [[ -d "$srcdir/etc" ]]; then
+    cp -a --no-preserve=ownership,links "$srcdir/etc" "$pkgdir/"
+  fi
+  # Arch 的 /usr/lib64 是 filesystem 包拥有的符号链接，包里不能有这个目录。
+  if [[ -d "$pkgdir/usr/lib64" ]]; then
+    mkdir -p "$pkgdir/usr/lib"
+    cp -a "$pkgdir/usr/lib64/." "$pkgdir/usr/lib/"
+    rm -rf "$pkgdir/usr/lib64"
+  fi
+  # linux-v0.11.0 的启动器只禁用了 WebKit 合成；Arch 的新版 WebKitGTK 在 NVIDIA + Wayland 下还会因 DMA-BUF 的显式同步协议错误退出。新版本的 RPM 已带完整的 NVIDIA 判断，这个兼容补丁只在旧启动器没有该变量时插入第二个规避。
+  local settings_launcher="$pkgdir/usr/bin/msime-linux-settings"
+  if ! grep -q 'WEBKIT_DISABLE_DMABUF_RENDERER' "$settings_launcher"; then
+    sed -i '/^export WEBKIT_DISABLE_COMPOSITING_MODE=/a export WEBKIT_DISABLE_DMABUF_RENDERER=${WEBKIT_DISABLE_DMABUF_RENDERER:-1}' "$settings_launcher"
+  fi
+  # rpmbuild 生成的 build-id 链接归 Fedora 的调试信息机制所有，Arch 上没有意义。
+  rm -rf "$pkgdir/usr/lib/.build-id"
+  # 相对 RUNPATH（$ORIGIN/../lib64/msime-client）和 msime_voice_paths.py 里的相对路径在装好的系统上能经 /usr/lib64 链接解析，但 $pkgdir 里没有这个链接，下面的核对就做不了；直接改成 lib，不再依赖那个链接。
+  local elf runpath
+  while IFS= read -r -d '' elf; do
+    _msime_is_elf "$elf" || continue
+    runpath=$(patchelf --print-rpath "$elf")
+    if [[ $runpath == *lib64* ]]; then
+      patchelf --set-rpath "${runpath//lib64/lib}" "$elf"
+    fi
+  done < <(find "$pkgdir/usr/bin" "$pkgdir/usr/lib" -type f -print0)
+  sed -i 's|\.\./lib64/|../lib/|g' "$pkgdir/usr/bin/msime_voice_paths.py"
+
+  # GPL 之外的许可证（MIT、BSD-3-Clause、CC-BY-SA-4.0 等）在 Arch 上要随包放在 /usr/share/licenses/$pkgname；文本已在 /usr/share/doc/msime-client（与 .deb、.rpm 相同的位置），逐个链过去，不另存一份。
+  install -d "$pkgdir/usr/share/licenses/$pkgname"
+  local notice
+  for notice in "$pkgdir"/usr/share/doc/msime-client/*; do
+    ln -s "/usr/share/doc/msime-client/${notice##*/}" "$pkgdir/usr/share/licenses/$pkgname/${notice##*/}"
+  done
+
+  # 与源码包 package() 相同的核对：插件按 RUNPATH 找到的 Host API 必须是本包里的那份，其余 ELF 也不能有解析不到的库。
+  local resolved
+  resolved=$(ldd "$pkgdir/usr/lib/fcitx5/libmsime-fcitx5.so" | awk '$1 == "libmsime_host_api.so" { print $3 }')
+  echo "libmsime_host_api.so => $resolved"
+  [[ $(realpath -- "$resolved") == "$pkgdir/usr/lib/msime-client/libmsime_host_api.so" ]]
+  local missing=0
+  while IFS= read -r -d '' elf; do
+    if _msime_is_elf "$elf"; then
+      if ldd "$elf" 2>/dev/null | grep -q 'not found'; then
+        echo "unresolved libraries in ${elf#"$pkgdir"}:" >&2
+        ldd "$elf" | grep 'not found' >&2
+        missing=1
+      fi
+    fi
+  done < <(find "$pkgdir/usr/bin" "$pkgdir/usr/lib" -type f -print0)
+  (( missing == 0 ))
+}

@@ -1,0 +1,1455 @@
+#!/usr/bin/env python3
+"""User-session speech service. Audio, credentials and transcripts are never logged."""
+import argparse
+import base64
+import hashlib
+import http.client
+import io
+import json
+import math
+import os
+from pathlib import Path
+import select
+import shutil
+import signal
+import socket
+import socketserver
+import stat
+import struct
+import sys
+import subprocess
+import threading
+import tempfile
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import uuid
+import wave
+
+from msime_provider_runtime import (
+    StoppableUnixStreamServer, disables_ark_seed_thinking, open_server, volcengine_successor_model,
+)
+import msime_crash_capture
+from msime_voice_doubao import normalize_doubao_auth_mode
+import msime_voice_local
+from msime_voice_polish_prompts import PROMPTS
+from msime_voice_provider_catalog import (
+    ASR_PROVIDERS, POLISH_PROVIDERS, DEFAULT_ENDPOINTS, DEFAULT_MODELS, REQUEST_FORMATS,
+    VOLCENGINE_SUCCESSOR_MODELS,
+)
+
+
+RATE = 16000
+MAX_AUDIO = 20 * 1024 * 1024
+MAX_PACTL_OUTPUT = 1024 * 1024
+MAX_PIPEWIRE_OUTPUT = 8 * 1024 * 1024
+MAX_VOLUME_OUTPUT = 4096
+# 整句上传格式由共享 Rust 目录导出；豆包流式与本地识别不进入 HTTP 格式表。
+CHAT_AUDIO = "chat_audio"
+# 百炼限制请求里的音频含 Base64 编码不超过 10 MB；与 client-providers 的 CHAT_AUDIO_MAX_WAV_BYTES 相同，约 218 秒。
+CHAT_AUDIO_MAX_WAV = 7_000_000
+# On-device recognition through the msime-voice-local helper (msime_voice_local.py). It needs no credential: the request names the installed model directory in `asr_model_path`, so a private file entry for it carries only the provider name.
+LOCAL_PROVIDER = "local"
+
+
+def provider_id(value):
+    if not isinstance(value, str) or not value.isascii():
+        raise ValueError("invalid voice provider")
+    return value.lower()
+
+
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def bounded_text(value):
+    if not isinstance(value, str):
+        return ""
+    if any((ord(c) < 32 and c not in "\n\t") or 127 <= ord(c) <= 159 for c in value):
+        return ""
+    value = value.strip()
+    return value.encode()[:4096].decode("utf-8", errors="ignore")
+
+
+def post(config, body, content_type, timeout):
+    request = urllib.request.Request(config["endpoint"], body, headers={
+        "Content-Type": content_type, "Authorization": "Bearer " + config["token"],
+        "User-Agent": "MSIME-Client"})
+    with urllib.request.build_opener(NoRedirect()).open(request, timeout=timeout) as response:
+        raw = response.read(1024 * 1024 + 1)
+    if len(raw) > 1024 * 1024:
+        raise ValueError("response too large")
+    return json.loads(raw)
+
+
+class VoiceRequestError(Exception):
+    def __init__(self, retryable=False):
+        super().__init__("voice request failed")
+        self.retryable = retryable
+
+
+def bounded_post(config, body, content_type, timeout, cancelled=None):
+    # Bound DNS, TLS, upload and slow response bodies together. Anonymous pipes
+    # carry request data; the process command line contains no private values.
+    deadline = time.monotonic() + timeout
+    if cancelled is not None and cancelled.is_set():
+        return None
+    metadata = json.dumps({"config": config, "content_type": content_type,
+                           "timeout": timeout}, ensure_ascii=False).encode("utf-8")
+    if len(metadata) > 131072 or len(body) > MAX_AUDIO + 131072:
+        raise ValueError("voice request too large")
+    payload = metadata + b"\n" + body
+    process = subprocess.Popen(
+        [sys.executable, str(Path(__file__).resolve()), "--http-request"],
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+        env=msime_crash_capture.worker_environment())
+    try:
+        while True:
+            if cancelled is not None and cancelled.is_set():
+                return None
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise VoiceRequestError(retryable=True)
+            try:
+                output, _ = process.communicate(payload, timeout=min(0.1, remaining))
+                break
+            except subprocess.TimeoutExpired:
+                # communicate retains pending input/output across timeout retries.
+                payload = None
+        if cancelled is not None and cancelled.is_set():
+            return None
+        if process.returncode != 0:
+            raise VoiceRequestError(retryable=process.returncode == -signal.SIGALRM)
+        response = json.loads(output)
+        if not response.get("ok"):
+            raise VoiceRequestError(retryable=response.get("retryable") is True)
+        return response["value"]
+    finally:
+        # Cancellation and timeout close sockets and reap the worker immediately.
+        if process.poll() is None:
+            process.kill()
+        process.wait()
+        process.stdin.close()
+        process.stdout.close()
+
+
+def polish_request(config, body, cancelled=None):
+    payload = json.dumps(body, ensure_ascii=False).encode("utf-8")
+    if len(payload) > 131072:
+        raise ValueError("polishing request too large")
+    return bounded_post(config, payload, "application/json", 3, cancelled)
+
+
+def http_request_worker():
+    # Send only a response or a retry classification. Never forward remote
+    # error bodies, URLs, credentials or exception diagnostics to the parent.
+    response = {"ok": False, "retryable": False}
+    try:
+        header = sys.stdin.buffer.readline(131074)
+        if len(header) > 131073 or not header.endswith(b"\n"):
+            return 1
+        request = json.loads(header)
+        timeout = request.get("timeout")
+        if type(timeout) not in (int, float) or timeout not in (3, 15, 60):
+            return 1
+        # Bound the worker even if its parent exits before it can cancel us.
+        # SIGALRM's default action also interrupts blocked native DNS/TLS work.
+        signal.signal(signal.SIGALRM, signal.SIG_DFL)
+        signal.setitimer(signal.ITIMER_REAL, timeout)
+        body = sys.stdin.buffer.read(MAX_AUDIO + 131073)
+        if len(body) > MAX_AUDIO + 131072:
+            return 1
+        result = post(request["config"], body, request["content_type"], timeout)
+        response = {"ok": True, "value": result}
+    except urllib.error.HTTPError as error:
+        response["retryable"] = error.code >= 500
+    except (urllib.error.URLError, TimeoutError, ConnectionError, http.client.HTTPException):
+        response["retryable"] = True
+    except Exception:
+        pass
+    try:
+        sys.stdout.buffer.write(json.dumps(response, ensure_ascii=False, separators=(",", ":")).encode())
+        return 0
+    except Exception:
+        return 1
+
+
+def normalize_voice_language(value):
+    if not isinstance(value, str) or len(value) > 64 or not value.isascii():
+        raise ValueError("invalid recognition language")
+    tag = value.strip().lower().replace("_", "-")
+    if tag in ("", "auto"):
+        return "auto"
+    parts = tag.split("-")
+    if (len(parts[0]) != 2 or not parts[0].isalpha()
+            or any(not 2 <= len(part) <= 8 or not part.isalnum() for part in parts[1:])):
+        raise ValueError("invalid recognition language")
+    # Keep the host's existing Chinese identifier; multipart APIs take the
+    # base ISO language rather than the locale used by desktop controls.
+    return "zh-cn" if parts[0] == "zh" else parts[0]
+
+
+def wav_audio(pcm):
+    buffer = io.BytesIO()
+    with wave.open(buffer, "wb") as wav:
+        wav.setnchannels(1)
+        wav.setsampwidth(2)
+        wav.setframerate(RATE)
+        wav.writeframes(pcm)
+    return buffer.getvalue()
+
+
+def chat_audio(pcm, config):
+    """chat_audio 的请求体：唯一一条 user 消息，内容是录音的 Base64 数据 URL；不带语种，交给模型自动识别。"""
+    if len(pcm) + 44 > CHAT_AUDIO_MAX_WAV:
+        raise ValueError("audio too large")
+    data = "data:audio/wav;base64," + base64.b64encode(wav_audio(pcm)).decode("ascii")
+    body = {"model": config["model"], "stream": False, "messages": [
+        {"role": "user", "content": [{"type": "input_audio", "input_audio": {"data": data}}]}]}
+    return json.dumps(body).encode(), "application/json"
+
+
+def capture_byte_limit(provider):
+    """一次整句上传能带的 PCM 字节数：chat_audio（阿里云百炼）约 218 秒，其余服务是 MAX_AUDIO。录到这里就结束录音并识别，和 macOS、Windows 一样，不让录满后整段被拒。"""
+    if REQUEST_FORMATS.get(provider) == CHAT_AUDIO:
+        return CHAT_AUDIO_MAX_WAV - 44
+    return MAX_AUDIO - 44
+
+
+def request_body(pcm, config, language):
+    if REQUEST_FORMATS.get(config["provider"]) == CHAT_AUDIO:
+        return chat_audio(pcm, config)
+    return multipart(pcm, config, language)
+
+
+def transcript(result):
+    """回答里的文字：multipart 接口在 `text` 等字段，chat_audio 接口在 `choices[0].message.content`。"""
+    choices = result.get("choices")
+    choice = choices[0] if isinstance(choices, list) and choices else None
+    # 明确失败约束整个回复，文字别名不能绕过聊天候选的完成状态。
+    if (result.get("error") is not None or
+            (isinstance(choice, dict) and choice.get("finish_reason") in ("length", "content_filter"))):
+        raise VoiceRequestError()
+    text = result.get("text") or result.get("transcription") or (result.get("result") or {}).get("text")
+    if text is None:
+        message = choice.get("message") if isinstance(choice, dict) else None
+        text = message.get("content") if isinstance(message, dict) else None
+    return bounded_text(text)
+
+
+def multipart(pcm, config, language):
+    if config["provider"] == "siliconflow":
+        pcm = b"\0" * (RATE * 2 // 5) + pcm + b"\0" * (RATE * 2 // 5)
+        pcm = pcm.ljust(RATE * 2, b"\0")
+    if len(pcm) + 44 > MAX_AUDIO:
+        raise ValueError("audio too large")
+    audio = wav_audio(pcm)
+    fields = [("model", config["model"])]
+    if config["provider"] != "siliconflow" and language != "auto":
+        fields.append(("language", "zh" if language == "zh-cn" else language))
+    while True:
+        boundary = "----MSIMEVoice" + uuid.uuid4().hex
+        if boundary.encode() not in audio and all(boundary not in v for _, v in fields):
+            break
+    body = bytearray()
+    for key, value in fields:
+        body.extend((f'--{boundary}\r\nContent-Disposition: form-data; name="{key}"\r\n\r\n{value}\r\n').encode())
+    body.extend((f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="audio.wav"\r\n'
+                 'Content-Type: audio/wav\r\n\r\n').encode())
+    body.extend(audio)
+    body.extend((f'\r\n--{boundary}--\r\n').encode())
+    return bytes(body), "multipart/form-data; boundary=" + boundary
+
+
+def transcribe(pcm, config, language, session):
+    body, content_type = request_body(pcm, config, normalize_voice_language(language))
+    for attempt in range(2 if config["provider"] == "siliconflow" else 1):
+        if session.cancelled.is_set():
+            return ""
+        try:
+            result = bounded_post(config, body, content_type, 60, session.cancelled)
+            if result is None:
+                return ""
+            return transcript(result)
+        except VoiceRequestError as error:
+            if config["provider"] != "siliconflow" or not error.retryable or attempt:
+                raise
+        if session.cancelled.wait(0.4):
+            return ""
+    return ""
+
+
+def polish_prompt(options):
+    # A custom scheme polishes with its slot's text, and an empty slot with the built-in cleanup prompt.
+    preset = options.get("polish_prompt_id") or "cleanup"
+    if preset in ("custom_1", "custom_2", "custom_3"):
+        return options.get("polish_prompt_" + preset) or PROMPTS["cleanup"]
+    return PROMPTS.get(preset, PROMPTS["cleanup"])
+
+
+def polish(text, config, options, cancelled=None):
+    if not config or not (options.get("polish_enabled") or options.get("polish_text")):
+        return text
+    if not matching(config, options, "polish"):
+        return text
+    prompt = polish_prompt(options)
+    if not isinstance(prompt, str) or len(prompt.encode()) > 8192:
+        return text
+    body = {"model": config["model"], "stream": False, "messages": [
+        {"role": "system", "content": prompt},
+        {"role": "user", "content": "<asr_text>\n" + text + "\n</asr_text>"}]}
+    if config["provider"] == "siliconflow":
+        body["enable_thinking"] = False
+    elif config["provider"] == "deepseek" or disables_ark_seed_thinking(
+            config["provider"], config["endpoint"], config["model"]):
+        body["thinking"] = {"type": "disabled"}
+    try:
+        result = polish_request(config, body, cancelled)
+        if result.get("error") is not None:
+            return text
+        choice = result["choices"][0]
+        # 明确截断或过滤的正文不能替换完整转写；缺省状态兼容旧服务。
+        if choice.get("finish_reason") in ("length", "content_filter"):
+            return text
+        return bounded_text(choice["message"]["content"]) or text
+    except Exception:
+        return text
+
+
+def matching(config, options, prefix):
+    requested = options.get(prefix + "_provider")
+    return ((not requested or provider_id(requested) == config["provider"]) and
+            (not options.get(prefix + "_model") or options[prefix + "_model"] == config["model"]))
+
+
+def select_profile(config, options, name):
+    requested = options.get(name + "_provider")
+    requested = provider_id(requested) if requested else None
+    entry = config.get(name)
+    if requested and (entry is None or requested != entry["provider"]):
+        entry = config.get(name + "_profiles", {}).get(requested)
+    return entry if entry and matching(entry, options, name) else None
+
+
+def validate_capture_device(device, allow_empty=False):
+    if device is None:
+        return None
+    if (not isinstance(device, str) or (not allow_empty and not device)
+            or len(device) > 128 or len(device.encode("utf-8")) > 512
+            or any(ord(c) < 32 or 127 <= ord(c) <= 159 for c in device)):
+        raise ValueError("invalid capture device")
+    return device
+
+
+class RecorderMissing(ValueError):
+    """No recorder for the selected capture backend is installed."""
+
+
+def capture_command(backend, device=None):
+    device = validate_capture_device(device)
+    if backend in ("auto", "pulse") and shutil.which("parec"):
+        return ["parec", "--raw", "--format=s16le", "--rate=16000", "--channels=1", "--latency-msec=20"] + (
+            ["--device=" + device] if device else [])
+    if backend in ("auto", "pipewire") and shutil.which("pw-cat"):
+        return ["pw-cat", "--record", "--raw", "--format=s16", "--rate=16000",
+                "--channels=1", "--latency=20ms"] + (
+                    ["--target=" + device] if device else []) + ["-"]
+    if backend in ("auto", "alsa") and shutil.which("arecord"):
+        return ["arecord", "-q", "-t", "raw", "-f", "S16_LE", "-r", "16000", "-c", "1"] + (
+            ["--device=" + device] if device else [])
+    raise RecorderMissing("install parec, pw-cat, or arecord for the selected capture backend")
+
+
+def request_capture_command(options, default_backend, default_device):
+    backend = options.get("capture_backend", "")
+    device = options.get("capture_device", "")
+    if not isinstance(backend, str) or backend not in ("", "auto", "pulse", "pipewire", "alsa"):
+        raise ValueError("invalid capture backend")
+    validate_capture_device(device, allow_empty=True)
+    # A selected backend uses its system default when no device is supplied.
+    # An entirely inherited selection preserves the service's command-line device.
+    return capture_command(backend or default_backend,
+                           device or (default_device if not backend else None))
+
+
+def command(args, data=None, timeout=2, max_output=0):
+    if timeout <= 0 or max_output < 0 or (data is not None and max_output):
+        raise ValueError("invalid command bounds")
+    if not max_output:
+        subprocess.run(args, input=data, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                       timeout=timeout, check=True)
+        return b""
+    deadline = time.monotonic() + timeout
+    process = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                               stderr=subprocess.DEVNULL)
+    output = bytearray()
+    try:
+        os.set_blocking(process.stdout.fileno(), False)
+        while True:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise subprocess.TimeoutExpired(args, timeout)
+            if not select.select([process.stdout], [], [], remaining)[0]:
+                raise subprocess.TimeoutExpired(args, timeout)
+            chunk = os.read(process.stdout.fileno(), min(8192, max_output + 1 - len(output)))
+            if chunk:
+                output.extend(chunk)
+                if len(output) > max_output:
+                    raise ValueError("command output too large")
+                continue
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise subprocess.TimeoutExpired(args, timeout)
+            returncode = process.wait(timeout=remaining)
+            if returncode != 0:
+                raise subprocess.CalledProcessError(returncode, args)
+            return bytes(output)
+    finally:
+        if process.poll() is None:
+            process.kill()
+        process.wait()
+        process.stdout.close()
+
+
+def cue_audio(start):
+    # The installed path is relative to bin so custom prefixes stay relocatable.
+    try:
+        from msime_voice_paths import CUE_DIRECTORY
+        directory = Path(__file__).resolve().parent / CUE_DIRECTORY
+    except ImportError:
+        directory = Path(__file__).resolve().parent / "data" / "voice"
+    try:
+        with (directory / ("start.pcm" if start else "end.pcm")).open("rb") as source:
+            audio = source.read(RATE * 2 * 4 + 1)
+        if audio and len(audio) <= RATE * 2 * 4 and len(audio) % 2 == 0:
+            return audio
+    except OSError:
+        pass
+    # Keep copied standalone scripts usable if their optional assets are absent.
+    frames = RATE // 12
+    return b"".join(struct.pack("<h", int(2500 * math.sin(2 * math.pi * (880 if start else 660) * i / RATE) *
+                                        math.sin(math.pi * i / frames))) for i in range(frames))
+
+
+def local_asr_paths():
+    """The msime-voice-local helper. The build records its installed path relative to bin, beside the host library and the sherpa-onnx runtime it loads from its own directory; MSIME_VOICE_LOCAL_HELPER points a source checkout at a built helper."""
+    override = os.environ.get("MSIME_VOICE_LOCAL_HELPER")
+    if override:
+        return (Path(override),)
+    try:
+        from msime_voice_paths import LOCAL_HELPER
+    except ImportError:
+        return (None,)
+    return (Path(__file__).resolve().parent / LOCAL_HELPER,)
+
+
+def host_library_path():
+    """The installed host library, for the pinyin hotword correction of on-device transcripts. None in a source checkout, where correction is skipped."""
+    try:
+        from msime_voice_paths import HOST_LIBRARY
+    except ImportError:
+        return None
+    return Path(__file__).resolve().parent / HOST_LIBRARY
+
+
+def cue(options, start):
+    if not options.get("sound_enabled", True) or not options.get("start_sound" if start else "end_sound", True):
+        return
+    players = (
+        ["paplay", "--raw", "--format=s16le", "--rate=16000", "--channels=1"],
+        ["pw-cat", "--playback", "--raw", "--format=s16", "--rate=16000", "--channels=1", "-"],
+        ["aplay", "-q", "-t", "raw", "-f", "S16_LE", "-r", "16000", "-c", "1"],
+    )
+    audio = None
+    for args in players:
+        if not shutil.which(args[0]):
+            continue
+        if audio is None:
+            audio = cue_audio(start)
+        try:
+            command(args, audio, timeout=max(2, len(audio) / (RATE * 2) + 1))
+            return
+        except Exception:
+            # An installed client does not imply its audio service is usable.
+            # Try the next native backend; optional cues never abort recording.
+            continue
+
+
+def sink_inputs():
+    return json.loads(command(["pactl", "--format=json", "list", "sink-inputs"], timeout=0.5,
+                              max_output=MAX_PACTL_OUTPUT))
+
+
+def stream_identity(stream):
+    props = stream.get("properties", {})
+    if props.get("object.serial") is not None:
+        return (stream["index"], props["object.serial"])
+    return (stream["index"], props.get("application.process.id"), props.get("application.name"))
+
+
+def pipewire_sink_inputs(wanted=None, session=None, excluded=None, indices=None, failed_indices=None):
+    nodes = json.loads(command(["pw-dump"], timeout=0.5, max_output=MAX_PIPEWIRE_OUTPUT))
+    streams = []
+    for node in nodes:
+        if session is not None and session.stopped.is_set():
+            break
+        if node.get("type") != "PipeWire:Interface:Node":
+            continue
+        index = node.get("id")
+        if type(index) is not int or index < 0:
+            continue
+        if indices is not None and index not in indices:
+            continue
+        try:
+            # A known node with incomplete metadata is unreadable, not gone.
+            # Recovery must retain its journal entry until identity is known.
+            info = node.get("info")
+            props = info.get("props") if isinstance(info, dict) else None
+            if not isinstance(props, dict) or props.get("media.class") is None:
+                raise ValueError("audio node metadata unavailable")
+            if props["media.class"] != "Stream/Output/Audio":
+                continue
+            if props.get("object.serial") is None:
+                raise ValueError("audio node identity unavailable")
+            if wanted is not None and (index, props["object.serial"]) not in wanted:
+                continue
+            if excluded is not None and (index, props["object.serial"]) in excluded:
+                continue
+            # Query current mute state instead of inferring it from the graph.
+            volume = command(["wpctl", "get-volume", str(index)], timeout=0.5,
+                             max_output=MAX_VOLUME_OUTPUT)
+            if not volume.startswith(b"Volume:"):
+                if indices is not None:
+                    raise ValueError()
+                continue
+            streams.append({"index": index, "properties": props,
+                            "mute": b"[MUTED]" in volume})
+        except Exception:
+            if indices is not None:
+                if failed_indices is None:
+                    raise
+                failed_indices.add(index)
+            continue
+        if len(streams) >= (len(wanted) if wanted is not None else len(indices) if indices is not None else 32):
+            break
+    return streams
+
+
+def set_stream_mute(backend, index, muted):
+    args = (["wpctl", "set-mute", str(index), str(int(muted))] if backend == "pipewire" else
+            ["pactl", "set-sink-input-mute", str(index), str(int(muted))])
+    command(args, timeout=0.5)
+
+
+class AudioMuteJournal:
+    """Private recovery metadata only; never store application names or audio."""
+    def __init__(self, path):
+        self.path = path
+        self.entries = {}
+        self.available = True
+        try:
+            self.boot = Path("/proc/sys/kernel/random/boot_id").read_text().strip()
+            descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+            with os.fdopen(descriptor, "rb") as source:
+                info = os.fstat(source.fileno())
+                if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or
+                        info.st_mode & 0o077 or info.st_size > 65536):
+                    raise ValueError()
+                document = json.loads(source.read(65537))
+            if document.get("version") != 1 or not isinstance(document.get("entries"), dict):
+                raise ValueError()
+            entries = document["entries"]
+            if len(entries) > 256:
+                raise ValueError()
+            for key, digest in entries.items():
+                backend, index = key.split(":", 1)
+                if (backend not in ("pulse", "pipewire") or not index.isascii() or not index.isdecimal()
+                        or len(index) > 10 or not isinstance(digest, str) or len(digest) != 64
+                        or any(c not in "0123456789abcdef" for c in digest)):
+                    raise ValueError()
+            self.entries = entries if document.get("boot") == self.boot else {}
+        except FileNotFoundError:
+            if not hasattr(self, "boot"):
+                self.available = False
+        except Exception:
+            # Preserve unreadable metadata and avoid additional unrecoverable mutes.
+            self.available = False
+
+    def fingerprint(self, backend, stream):
+        props = stream.get("properties", {})
+        pid = str(props.get("application.process.id", ""))
+        if not pid.isascii() or not pid.isdecimal() or len(pid) > 10:
+            raise ValueError()
+        # A reused stream index or PID must not restore an unrelated application.
+        process = Path("/proc") / pid
+        owner = process.stat().st_uid
+        start = (process / "stat").read_text().rsplit(")", 1)[1].split()[19]
+        identity = [self.boot, backend, stream_identity(stream), owner, start]
+        return hashlib.sha256(json.dumps(identity, separators=(",", ":")).encode()).hexdigest()
+
+    def persist(self):
+        temporary = None
+        try:
+            with tempfile.NamedTemporaryFile(mode="w", dir=self.path.parent, delete=False) as output:
+                temporary = Path(output.name)
+                json.dump({"version": 1, "boot": self.boot, "entries": self.entries}, output)
+                output.flush()
+                os.fsync(output.fileno())
+            os.replace(temporary, self.path)
+            directory = os.open(self.path.parent, os.O_RDONLY | os.O_DIRECTORY)
+            try:
+                os.fsync(directory)
+            finally:
+                os.close(directory)
+        finally:
+            if temporary is not None:
+                try:
+                    temporary.unlink()
+                except FileNotFoundError:
+                    pass
+
+    def record(self, backend, stream):
+        if not self.available:
+            return False
+        try:
+            key = backend + ":" + str(stream["index"])
+            digest = self.fingerprint(backend, stream)
+        except Exception:
+            # A stream can exit between enumeration and reading /proc. Skip
+            # that stream without disabling recovery for other applications.
+            return False
+        try:
+            # Pending restoration is never overwritten by a new mute operation.
+            if key in self.entries or len(self.entries) >= 256:
+                return False
+            self.entries[key] = digest
+            self.persist()
+            return True
+        except Exception:
+            self.available = False
+            return False
+
+    def recover(self):
+        if not self.available or not self.entries:
+            return
+        for backend in ("pulse", "pipewire"):
+            keys = [key for key in self.entries if key.startswith(backend + ":")]
+            if not keys:
+                continue
+            try:
+                failed_indices = set()
+                streams = (pipewire_sink_inputs(
+                    indices={int(key.split(":")[1]) for key in keys}, failed_indices=failed_indices)
+                    if backend == "pipewire" else sink_inputs())
+                current = {backend + ":" + str(stream["index"]): stream for stream in streams}
+                recovered = {}
+                for key in keys:
+                    # Unreadable is not absent: keep recovery intent for that
+                    # node while independently restoring the available ones.
+                    if int(key.split(":")[1]) in failed_indices:
+                        continue
+                    stream = current.get(key)
+                    try:
+                        if stream is not None and self.fingerprint(backend, stream) == self.entries[key]:
+                            if stream.get("mute"):
+                                set_stream_mute(backend, stream["index"], False)
+                        recovered[key] = self.entries[key]
+                    except Exception:
+                        # Enumeration, identity or restore failures retain the entry.
+                        continue
+                if recovered:
+                    for key in recovered:
+                        del self.entries[key]
+                    try:
+                        self.persist()
+                    except Exception:
+                        # Keep memory conservative even if replace succeeded
+                        # but fsync failed; the next recovery can retry safely.
+                        self.entries.update(recovered)
+            except Exception:
+                continue
+
+
+def mute_audio(enabled, session, muted=None, seen=None):
+    muted = [] if muted is None else muted
+    seen = set() if seen is None else seen
+    if not enabled:
+        return muted
+    streams = None
+    backend = "pulse"
+    if shutil.which("pactl"):
+        try:
+            streams = sink_inputs()
+        except Exception:
+            pass
+    if streams is None and shutil.which("pw-dump") and shutil.which("wpctl"):
+        backend = "pipewire"
+        try:
+            streams = pipewire_sink_inputs(session=session, excluded={identity for backend, identity in seen
+                                                                     if backend == "pipewire"})
+        except Exception:
+            pass
+    if streams is not None:
+        attempted = 0
+        for stream in streams:
+            if session.stopped.is_set() or attempted >= 32:
+                break
+            if len(seen) >= 1024 or len(muted) >= 256:
+                break
+            try:
+                identity = (backend, stream_identity(stream))
+                if identity in seen:
+                    continue
+                attempted += 1
+                if not stream.get("mute"):
+                    journal = getattr(session, "mute_journal", None)
+                    if journal is not None and not journal.record(backend, stream):
+                        seen.add(identity)
+                        continue
+                    set_stream_mute(backend, stream["index"], True)
+                    muted.append(identity)
+                seen.add(identity)
+            except Exception:
+                # A vanished or inaccessible stream must not prevent muting
+                # other applications. Keep any persisted recovery intent:
+                # a failed command may still have reached the audio server.
+                continue
+    return muted
+
+
+class AudioMuteWatch:
+    """Track newly created playback streams without blocking PCM collection."""
+    def __init__(self, session, muted, seen):
+        self.halted = threading.Event()
+        self.session = session
+        self.mute_journal = getattr(session, "mute_journal", None)
+        self.muted = muted
+        self.seen = seen
+        # Existing helpers only require a stopped event with is_set().
+        self.stopped = self
+        self.thread = threading.Thread(target=self.run, daemon=True)
+        self.thread.start()
+
+    def is_set(self):
+        return self.halted.is_set() or self.session.stopped.is_set()
+
+    def run(self):
+        while not self.halted.wait(0.5):
+            if self.is_set():
+                break
+            mute_audio(True, self, self.muted, self.seen)
+
+    def stop(self):
+        self.halted.set()
+        # Join before restoration so no late mute can race the restore pass.
+        self.thread.join()
+
+
+def restore_audio(muted):
+    if not muted:
+        return
+    backends = {backend for backend, _ in muted}
+    if len(backends) > 1:
+        for backend in backends:
+            restore_audio([entry for entry in muted if entry[0] == backend])
+        return
+    try:
+        backend = muted[0][0]
+        streams = (pipewire_sink_inputs(wanted={identity for _, identity in muted})
+                   if backend == "pipewire" else sink_inputs())
+        for stream in streams:
+            try:
+                if stream.get("mute") and (backend, stream_identity(stream)) in muted:
+                    set_stream_mute(backend, stream["index"], False)
+            except Exception:
+                continue
+    except Exception:
+        pass
+
+
+class Session:
+    def __init__(self):
+        self.stopped = threading.Event()
+        self.cancelled = threading.Event()
+        self.finished = threading.Event()
+        self.capture_done = threading.Event()
+
+    def control(self, cancel):
+        if cancel:
+            self.cancelled.set()
+        self.stopped.set()
+
+
+def capture(session, connection, args, seconds, options, on_audio=None, on_tick=None, on_level=None,
+            max_bytes=MAX_AUDIO - 44):
+    pcm = bytearray()
+    recorded = 0
+    pending_sample = b""
+    limit = min(seconds * RATE * 2, max_bytes)
+    process = None
+    muted = []
+    mute_watch = None
+    level_energy = 0
+    level_samples = 0
+    last_level = time.monotonic()
+
+    def append(chunk):
+        nonlocal recorded, pending_sample, level_energy, level_samples, last_level
+        if session.cancelled.is_set():
+            return
+        # Pipe reads can split a 16-bit sample between chunks. Never forward
+        # that partial sample to a streaming recognizer or count it as audio.
+        chunk = (pending_sample + chunk)[:max(0, limit - recorded)]
+        aligned = len(chunk) // 2 * 2
+        pending_sample = chunk[aligned:]
+        chunk = chunk[:aligned]
+        if not chunk:
+            return
+        recorded += len(chunk)
+        if on_level:
+            # Match Windows AudioCallback's RMS floor and visual compression.
+            level_energy += sum(sample * sample for (sample,) in struct.iter_unpack("<h", chunk))
+            level_samples += len(chunk) // 2
+            now = time.monotonic()
+            if now - last_level >= 0.1:
+                rms = math.sqrt(level_energy / level_samples) / 32768
+                on_level(min(1.0, max(0.0, rms - 0.004) * 14.0) ** 0.55)
+                level_energy = level_samples = 0
+                last_level = now
+        if on_audio:
+            on_audio(chunk)
+        else:
+            pcm.extend(chunk)
+
+    try:
+        if session.stopped.is_set():
+            return b"", 0
+        cue(options, True)
+        if session.stopped.is_set():
+            return b"", 0
+        seen_streams = set()
+        if getattr(session, "mute_journal", None) is not None:
+            session.mute_journal.recover()
+        muted = mute_audio(options.get("mute_system_audio", False), session, seen=seen_streams)
+        if options.get("mute_system_audio", False) and not session.stopped.is_set():
+            mute_watch = AudioMuteWatch(session, muted, seen_streams)
+        if session.stopped.is_set():
+            return b"", 0
+        process = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                   stdin=subprocess.DEVNULL)
+        os.set_blocking(process.stdout.fileno(), False)
+        deadline = time.monotonic() + seconds
+        last_audio = time.monotonic()
+        while not session.stopped.is_set() and time.monotonic() < deadline:
+            if on_tick:
+                on_tick()
+                if session.stopped.is_set():
+                    break
+            ready, _, _ = select.select([process.stdout, connection], [], [], 0.1)
+            if connection in ready:
+                session.control(True)
+                break
+            if process.stdout in ready:
+                try:
+                    chunk = os.read(process.stdout.fileno(), 8192)
+                except BlockingIOError:
+                    chunk = None
+                if chunk == b"":
+                    raise ValueError("capture stopped unexpectedly")
+                if chunk:
+                    last_audio = time.monotonic()
+                    append(chunk)
+                    if recorded >= limit:
+                        break
+            # Silence still produces PCM samples. No bytes means a stalled
+            # device or recording process, not a user pausing between words.
+            if time.monotonic() - last_audio >= 5:
+                raise ValueError("capture produced no audio")
+        process.terminate()
+        # Keep buffered audio on normal stop, but never let communicate()
+        # accumulate unbounded output from a stuck process or its descendants.
+        drain_deadline = time.monotonic() + 1
+        while not session.cancelled.is_set() and recorded < limit and time.monotonic() < drain_deadline:
+            if on_tick:
+                on_tick()
+                if session.cancelled.is_set():
+                    break
+            elif select.select([connection], [], [], 0)[0]:
+                session.control(True)
+                break
+            if not select.select([process.stdout], [], [], 0.05)[0]:
+                continue
+            try:
+                chunk = os.read(process.stdout.fileno(), 8192)
+            except BlockingIOError:
+                continue
+            if not chunk:
+                break
+            append(chunk)
+        return (bytes(pcm), recorded) if not session.cancelled.is_set() else (b"", 0)
+    finally:
+        try:
+            if process:
+                try:
+                    if process.poll() is None:
+                        try:
+                            process.terminate()
+                        except ProcessLookupError:
+                            pass
+                        try:
+                            process.wait(timeout=1)
+                        except subprocess.TimeoutExpired:
+                            process.kill()
+                            process.wait()
+                finally:
+                    process.stdout.close()
+        finally:
+            # Process cleanup must not prevent restoring streams we muted.
+            try:
+                try:
+                    if mute_watch:
+                        mute_watch.stop()
+                finally:
+                    restore_audio(muted)
+                    if getattr(session, "mute_journal", None) is not None:
+                        session.mute_journal.recover()
+            finally:
+                try:
+                    cue(options, False)
+                finally:
+                    session.capture_done.set()
+
+
+class Handler(socketserver.StreamRequestHandler):
+    def send(self, generation, text="", ok=True, kind="final"):
+        self.wfile.write(json.dumps({"generation": generation, "text": text, "type": kind,
+                                    "ok": ok}, ensure_ascii=False).encode() + b"\n")
+        self.wfile.flush()
+
+    def dependency_missing(self, generation, detail, reason):
+        # The terminal failure every host already handles (ok:false bound to the generation), naming the missing piece so the service can stay up for requests that do not need it.
+        print("msime-linux-voice-provider: %s unavailable: %s" % (detail, reason), file=sys.stderr, flush=True)
+        self.wfile.write(json.dumps({"generation": generation, "text": "", "type": "final", "ok": False,
+                                    "error": "voice_dependency_missing", "detail": detail}).encode() + b"\n")
+        self.wfile.flush()
+
+    def level(self, generation, value):
+        self.wfile.write(json.dumps({"generation": generation, "type": "level",
+                                    "level": round(value, 4), "ok": True}).encode() + b"\n")
+        self.wfile.flush()
+
+    def status(self, query, generation, phase):
+        # Older hosts interpret unknown event types as terminal results.
+        # Emit status only after explicit capability negotiation.
+        events = query.get("events")
+        if query.get("stream") and isinstance(events, list) and "status" in events:
+            self.wfile.write(json.dumps({"generation": generation, "type": "status",
+                                        "phase": phase, "ok": True}).encode() + b"\n")
+            self.wfile.flush()
+
+    def handle(self):
+        self.request.settimeout(2)
+        pid, uid, _ = struct.unpack("3i", self.request.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))
+        if uid != os.getuid():
+            return
+        session = None
+        generation = 0
+        key = None
+        voice_slot = False
+        recognizer = None
+        try:
+            line = self.rfile.readline(16385)
+            if len(line) > 16384 or not line.endswith(b"\n"):
+                return
+            request = json.loads(line)
+            query = request["query"]
+            if request.get("version") != 1 or not isinstance(query, dict):
+                return
+            kind = request.get("kind")
+            if kind == "credential_test":
+                voice_slot = self.server.voice_slots.acquire(blocking=False)
+                if not voice_slot:
+                    self.wfile.write(json.dumps({"ok": False, "message": "语音服务正忙，请稍后重试。"},
+                                                ensure_ascii=False).encode() + b"\n")
+                    self.wfile.flush()
+                    return
+                self.wfile.write(json.dumps(credential_test(query, self.server),
+                                            ensure_ascii=False).encode() + b"\n")
+                self.wfile.flush()
+                return
+            generation = query["generation"]
+            # Generation zero is the inactive sentinel used by the host. A
+            # control or stream carrying it cannot identify a live lease.
+            if type(generation) is not int or not 0 < generation < 2**64:
+                return
+            key = (pid, generation)
+            if kind in ("voice_stop", "voice_cancel"):
+                with self.server.lock:
+                    current = self.server.sessions.get(key)
+                    if current:
+                        current.control(kind == "voice_cancel")
+                    else:
+                        self.server.pending = {k: v for k, v in self.server.pending.items() if v[0] > time.monotonic()}
+                        if len(self.server.pending) < 64:
+                            old = self.server.pending.get(key)
+                            self.server.pending[key] = (time.monotonic() + 5,
+                                kind == "voice_cancel" or bool(old and old[1]))
+                return
+            if kind != "voice":
+                return
+            options = query.get("options") or {}
+            language = normalize_voice_language(query.get("language", "zh-cn"))
+            if not isinstance(options, dict):
+                self.send(generation, ok=False)
+                return
+            if any(not isinstance(value, (bool, str)) for value in options.values()):
+                self.send(generation, ok=False)
+                return
+            try:
+                capture_args = request_capture_command(options, self.server.capture_backend,
+                                                       self.server.capture_device)
+            except RecorderMissing as error:
+                self.dependency_missing(generation, "recorder", error)
+                return
+            # One validated snapshot owns both recognition and polishing for
+            # this recording, even if the private file changes mid-session.
+            local = bool(options.get("asr_provider")) and provider_id(options["asr_provider"]) == LOCAL_PROVIDER
+            if local:
+                # On-device recognition reads no credential, so it works without the private file; polishing still comes from it when present.
+                try:
+                    config = load_config(self.server.config_path)
+                except FileNotFoundError:
+                    config = {}
+                model_path = options.get("asr_model_path")
+                try:
+                    manifest = msime_voice_local.model_manifest(model_path)
+                except (OSError, ValueError) as error:
+                    print("msime-linux-voice-provider: local model unusable: %s" % error, file=sys.stderr, flush=True)
+                    self.send(generation, ok=False)
+                    return
+                hotwords = msime_voice_local.parse_hotwords(options.get("voice_hotwords"))
+                asr = {"provider": LOCAL_PROVIDER, "model_path": model_path,
+                       "pinyin_hotwords": manifest.get("hotwords") == "pinyin"}
+            else:
+                config = load_config(self.server.config_path)
+                asr = select_profile(config, options, "asr")
+                if asr is None:
+                    self.send(generation, ok=False)
+                    return
+            polish_config = select_profile(config, options, "polish")
+            if asr["provider"] == "doubao":
+                from msime_voice_doubao import websocket_dependency
+                try:
+                    websocket_dependency()
+                except RuntimeError as error:
+                    self.dependency_missing(generation, "websockets", error)
+                    return
+            if (asr["provider"] == "doubao" and options.get("asr_resource_id") and
+                options["asr_resource_id"] != asr["resource_id"]):
+                self.send(generation, ok=False)
+                return
+            # Reserve request-handler capacity for stop/cancel messages while
+            # previous recordings are waiting for network recognition.
+            voice_slot = self.server.voice_slots.acquire(blocking=False)
+            if not voice_slot:
+                self.send(generation, ok=False)
+                return
+            with self.server.lock:
+                if key in self.server.sessions or self.server.closing:
+                    self.send(generation, ok=False)
+                    return
+                session = Session()
+                session.mute_journal = self.server.mute_journal
+                pending = self.server.pending.pop(key, None)
+                if pending and pending[0] > time.monotonic():
+                    session.control(pending[1])
+                self.server.sessions[key] = session
+            if not self.server.microphone.acquire(blocking=False):
+                self.send(generation, ok=False)
+                return
+            try:
+                if asr["provider"] == "doubao" and not session.stopped.is_set():
+                    from msime_voice_doubao import DoubaoStream
+                    recognizer = DoubaoStream(asr, options, session.cancelled)
+                elif local and not session.stopped.is_set():
+                    try:
+                        recognizer = msime_voice_local.LocalStream(
+                            self.server.local_helpers, asr["model_path"], query.get("language", "zh-cn").strip(),
+                            hotwords, session.cancelled)
+                    except msime_voice_local.LocalUnavailable as error:
+                        self.dependency_missing(generation, "local_asr", error)
+                        return
+                last_partial = ""
+
+                def tick():
+                    nonlocal last_partial
+                    if session.cancelled.is_set():
+                        return
+                    if select.select([self.request], [], [], 0)[0]:
+                        session.control(True)
+                        return
+                    text = bounded_text(recognizer.latest())
+                    if query.get("stream") and text and text != last_partial:
+                        self.send(generation, text, kind="partial")
+                        last_partial = text
+                    if recognizer.done.is_set():
+                        session.stopped.set()
+
+                if not session.stopped.is_set():
+                    self.status(query, generation, "recording")
+                events = query.get("events")
+                level_update = (lambda value: self.level(generation, value)) if (
+                    query.get("stream") and isinstance(events, list) and "level" in events) else None
+                pcm, recorded = capture(session, self.request, capture_args, self.server.seconds, options,
+                                        recognizer.feed if recognizer else None, tick if recognizer else None,
+                                        level_update, capture_byte_limit(asr["provider"]))
+            finally:
+                # Also covers recognizer initialization failures before capture().
+                self.server.microphone.release()
+                session.capture_done.set()
+            if session.cancelled.is_set() or recorded < RATE // 4 * 2:
+                self.send(generation)
+                return
+            self.status(query, generation, "recognizing")
+            text = (bounded_text(recognizer.finish(tick)) if recognizer else
+                    transcribe(pcm, asr, language, session))
+            del pcm
+            if local and asr["pinyin_hotwords"] and text and not session.cancelled.is_set():
+                text = bounded_text(self.server.hotword_corrector.correct(text, hotwords)) or text
+            if session.cancelled.is_set():
+                self.send(generation)
+                return
+            if text and query.get("stream") and (options.get("polish_enabled") or options.get("polish_text")):
+                self.send(generation, text, kind="partial")
+            if text:
+                if polish_config and (options.get("polish_enabled") or options.get("polish_text")):
+                    self.status(query, generation, "polishing")
+                text = polish(text, polish_config, options, session.cancelled)
+            self.send(generation, "" if session.cancelled.is_set() else text)
+        except Exception:
+            try:
+                self.send(generation, ok=False)
+            except Exception:
+                pass
+        finally:
+            try:
+                if recognizer:
+                    recognizer.close()
+            except Exception:
+                # Never expose transport errors or let them retain a voice slot.
+                pass
+            finally:
+                try:
+                    if session:
+                        with self.server.lock:
+                            if self.server.sessions.get(key) is session:
+                                self.server.sessions.pop(key, None)
+                        session.finished.set()
+                        session.capture_done.set()
+                finally:
+                    if voice_slot:
+                        self.server.voice_slots.release()
+
+
+def batch_asr_credential_test(config):
+    body, content_type = request_body(b"\0" * RATE * 2, config, "auto")
+    return isinstance(bounded_post(config, body, content_type, 15), dict)
+
+
+def doubao_credential_test(config, options):
+    from msime_voice_doubao import DoubaoStream
+    cancelled = threading.Event()
+    stream = DoubaoStream(config, options, cancelled)
+    try:
+        stream.feed(b"\0" * RATE * 2)
+        stream.finish(lambda: None)
+        return True
+    finally:
+        stream.close()
+
+
+def polish_credential_test(config):
+    body = {"model": config["model"], "stream": False, "max_tokens": 1,
+            "messages": [{"role": "user", "content": "Reply OK"}]}
+    if config["provider"] == "siliconflow":
+        body["enable_thinking"] = False
+    elif config["provider"] == "deepseek" or disables_ark_seed_thinking(
+            config["provider"], config["endpoint"], config["model"]):
+        body["thinking"] = {"type": "disabled"}
+    result = polish_request(config, body)
+    return (isinstance(result, dict) and isinstance(result.get("choices"), list) and
+            bool(result["choices"]))
+
+
+def local_asr_test(options, server):
+    """There is no credential to test for on-device recognition: check that the chosen model is installed and that the helper starts with its runtime."""
+    try:
+        msime_voice_local.model_manifest(options.get("asr_model_path"))
+    except (OSError, ValueError):
+        return {"ok": False, "message": "本地语音模型不可用，请在“语音输入”设置中重新下载。"}
+    try:
+        helper = server.local_helpers.acquire()
+    except msime_voice_local.LocalUnavailable:
+        return {"ok": False, "message": "本地语音识别组件无法加载，请重新安装输入法。"}
+    server.local_helpers.release(helper, True)
+    return {"ok": True, "message": "本地模型和识别组件可用。"}
+
+
+def credential_test(query, server):
+    service = query.get("service")
+    options = query.get("config")
+    if service not in ("voice.asr", "voice.polish") or not isinstance(options, dict):
+        return {"ok": False, "message": "不支持此配置测试。"}
+    if (len(json.dumps(options, ensure_ascii=False).encode("utf-8")) > 12288 or
+            any(not isinstance(value, (bool, str)) for value in options.values())):
+        return {"ok": False, "message": "当前语音选项无效。"}
+    if (service == "voice.asr" and isinstance(options.get("asr_provider"), str)
+            and options["asr_provider"].lower() == LOCAL_PROVIDER):
+        return local_asr_test(options, server)
+    try:
+        config = load_config(server.config_path)
+        name = "asr" if service == "voice.asr" else "polish"
+        selected = select_profile(config, options, name)
+        if selected is None:
+            ok = False
+        elif service == "voice.polish":
+            ok = polish_credential_test(selected)
+        elif selected["provider"] == "doubao":
+            from msime_voice_doubao import WEBSOCKETS_MIN_MAJOR, websocket_dependency
+            try:
+                websocket_dependency()
+            except RuntimeError:
+                return {"ok": False, "message": "豆包语音需要 websockets %d 或更高版本，请安装 python3-websockets 后重试。"
+                        % WEBSOCKETS_MIN_MAJOR}
+            if options.get("asr_resource_id") and options["asr_resource_id"] != selected["resource_id"]:
+                ok = False
+            else:
+                ok = doubao_credential_test(selected, options)
+        else:
+            ok = batch_asr_credential_test(selected)
+    except Exception:
+        ok = False
+    return {"ok": ok, "message": "连接成功，当前配置有效。" if ok else
+            "测试失败，请检查 provider 私有配置、当前选项和网络。"}
+
+
+class Server(StoppableUnixStreamServer):
+    daemon_threads = True
+
+    def process_request(self, request, address):
+        if not self.slots.acquire(blocking=False):
+            self.shutdown_request(request)
+            return
+        try:
+            super().process_request(request, address)
+        except Exception:
+            self.slots.release()
+            raise
+
+    def process_request_thread(self, request, address):
+        try:
+            super().process_request_thread(request, address)
+        finally:
+            self.slots.release()
+
+    def handle_error(self, request, address):
+        pass
+
+
+def load_config(path):
+    # Nonblocking open prevents a replaced FIFO from holding a request slot.
+    # Validate the opened file itself so atomic replacement remains supported.
+    descriptor = os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_CLOEXEC | os.O_NOFOLLOW)
+    with os.fdopen(descriptor, "rb") as source:
+        info = os.fstat(source.fileno())
+        if info.st_uid != os.getuid() or info.st_mode & 0o077 or not stat.S_ISREG(info.st_mode):
+            raise ValueError()
+        raw = source.read(16385)
+        after = os.fstat(source.fileno())
+        identity = lambda value: (value.st_dev, value.st_ino, value.st_size,
+                                  value.st_mtime_ns, value.st_ctime_ns, value.st_mode, value.st_uid)
+        if len(raw) > 16384 or identity(info) != identity(after):
+            raise ValueError()
+    config = json.loads(raw.decode("utf-8"))
+    # On-device recognition needs no entry, so a file may hold only polishing credentials.
+    if not isinstance(config, dict) or not any(isinstance(config.get(name), dict) for name in ("asr", "polish")):
+        raise ValueError()
+    entries = []
+    for name in ("asr", "polish"):
+        default = config.get(name)
+        if default is not None:
+            if not isinstance(default, dict):
+                raise ValueError()
+            default["provider"] = provider_id(default.get("provider"))
+            entries.append((name, default))
+        profiles = config.get(name + "_profiles", {})
+        allowed = ASR_PROVIDERS | {LOCAL_PROVIDER} if name == "asr" else POLISH_PROVIDERS
+        if not isinstance(profiles, dict) or len(profiles) > len(allowed):
+            raise ValueError()
+        normalized = {}
+        for original, entry in profiles.items():
+            provider = provider_id(original)
+            if (provider not in allowed or provider in normalized or not isinstance(entry, dict)
+                    or provider_id(entry.get("provider", provider)) != provider
+                    or (default is not None and default.get("provider") == provider)):
+                raise ValueError()
+            entry["provider"] = provider
+            normalized[provider] = entry
+            entries.append((name, entry))
+        config[name + "_profiles"] = normalized
+    for name, entry in entries:
+        if name == "asr" and entry["provider"] == LOCAL_PROVIDER:
+            # Nothing to authenticate and no endpoint: the model comes with each request.
+            continue
+        if any(not isinstance(entry.get(k), str) or not entry[k].strip() for k in ("provider", "token")):
+            raise ValueError()
+        if entry["provider"] not in (ASR_PROVIDERS if name == "asr" else POLISH_PROVIDERS):
+            raise ValueError()
+        endpoint = entry.get("endpoint", "")
+        if not isinstance(endpoint, str):
+            raise ValueError()
+        endpoint = endpoint.strip(" \t\r\n")
+        if not endpoint:
+            entry["endpoint"] = DEFAULT_ENDPOINTS[name][entry["provider"]]
+        else:
+            entry["endpoint"] = endpoint
+        model = entry.get("model", "")
+        if not isinstance(model, str):
+            raise ValueError()
+        model = model.strip(" \t\r\n")
+        if not model:
+            entry["model"] = DEFAULT_MODELS[name][entry["provider"]]
+        else:
+            entry["model"] = model
+        # 绑在火山方舟下线模型上的润色凭据照偏好读出时的同一张表换成接替模型，matching 才对得上，请求也发接替模型。文件不改写。
+        if name == "polish" and entry["provider"] == "volcengine":
+            entry["model"] = (volcengine_successor_model(
+                VOLCENGINE_SUCCESSOR_MODELS, entry["endpoint"], entry["model"]) or entry["model"])
+        if any(any(ord(character) < 32 or 127 <= ord(character) <= 159
+                   for character in value)
+               for value in (entry["endpoint"], entry["model"])):
+            raise ValueError()
+        doubao = name == "asr" and entry["provider"] == "doubao"
+        if doubao:
+            entry.setdefault("model", "")
+            entry.setdefault("resource_id", "volc.seedasr.sauc.duration")
+            entry.setdefault("app_key", "")
+            for key in ("model", "resource_id", "app_key"):
+                value = entry[key]
+                if isinstance(value, str):
+                    value = value.strip(" \t\r\n")
+                    entry[key] = value
+                if not isinstance(value, str) or len(value) > 512 or any(ord(c) < 33 or ord(c) > 126 for c in value):
+                    raise ValueError()
+            entry["doubao_auth_mode"] = normalize_doubao_auth_mode(entry.get("doubao_auth_mode"))
+            if (not entry["resource_id"] or entry["app_key"].startswith(("<", "FAKESECRET_")) or
+                    (entry["doubao_auth_mode"] == "legacy" and not entry["app_key"])):
+                raise ValueError()
+        elif not isinstance(entry.get("model"), str) or not entry["model"].strip():
+            raise ValueError()
+        # Match the shared Windows/client credential policy for pasted tokens:
+        # normalize only surrounding whitespace before validation and transport.
+        token = entry["token"].strip(" \t\r\n")
+        entry["token"] = token
+        if token.startswith(("<", "FAKESECRET_")) or any(ord(c) < 33 or ord(c) > 126 for c in token):
+            raise ValueError()
+        url = urllib.parse.urlsplit(entry["endpoint"])
+        if url.scheme != ("wss" if doubao else "https") or not url.hostname or url.username or url.password or url.fragment:
+            raise ValueError()
+    return config
+
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("socket", type=Path)
+    parser.add_argument("--config", type=Path, required=True, help="owner-only JSON with asr/polish defaults and optional asr_profiles/polish_profiles")
+    parser.add_argument("--capture", choices=("auto", "pulse", "pipewire", "alsa"), default="auto")
+    parser.add_argument("--capture-device", help="PulseAudio source, PipeWire node name/serial, or ALSA PCM device")
+    parser.add_argument("--max-recording-seconds", type=int, default=300, help="1–600 seconds, default 300")
+    args = parser.parse_args()
+    msime_crash_capture.start("voice-provider")
+    try:
+        try:
+            config = load_config(args.config)
+        except FileNotFoundError:
+            # On-device recognition needs no private file, so the service starts without one; cloud requests fail until the settings page writes it, and every request reads it afresh.
+            config = {}
+        validate_capture_device(args.capture_device)
+        parent = args.socket.parent.stat()
+        if (not args.socket.is_absolute() or parent.st_uid != os.getuid() or parent.st_mode & 0o077 or
+            not stat.S_ISDIR(parent.st_mode) or not 1 <= args.max_recording_seconds <= 600):
+            raise ValueError()
+    except Exception:
+        # Exit status 2 stops systemd restarting the unit, so it is kept for configuration only the user can fix.
+        parser.error("invalid private configuration/socket directory, capture device, or recording limit")
+    # A missing optional package only disables what needs it: batch providers keep working, and each request that needs the missing piece answers voice_dependency_missing. Requests check again, so a recorder installed later is used by the next recording; replacing a websockets package this process already imported takes a service restart.
+    if (config.get("asr") or {}).get("provider") == "doubao" or "doubao" in config.get("asr_profiles", {}):
+        from msime_voice_doubao import websocket_dependency
+        try:
+            websocket_dependency()
+        except RuntimeError as error:
+            print("msime-linux-voice-provider: Doubao unavailable: %s" % error, file=sys.stderr, flush=True)
+    try:
+        capture_args = capture_command(args.capture, args.capture_device)
+    except RecorderMissing as error:
+        capture_args = None
+        print("msime-linux-voice-provider: recording unavailable: %s" % error, file=sys.stderr, flush=True)
+    os.umask(0o077)
+    try:
+        server, service_lock = open_server(Server, args.socket, Handler)
+    except (OSError, ValueError):
+        parser.error("voice service is already running or its socket cannot be recovered")
+    server.mute_journal = AudioMuteJournal(args.socket.with_name(args.socket.name + ".audio-mute.json"))
+    server.mute_journal.recover()
+    server.config_path = args.config.absolute()
+    server.capture_args = capture_args
+    server.capture_backend = args.capture
+    server.capture_device = args.capture_device
+    server.seconds = args.max_recording_seconds
+    server.lock = threading.Lock()
+    server.microphone = threading.BoundedSemaphore(1)
+    server.slots = threading.BoundedSemaphore(8)
+    server.voice_slots = threading.BoundedSemaphore(4)
+    server.sessions = {}
+    server.pending = {}
+    server.closing = False
+    server.local_helpers = msime_voice_local.HelperPool(*local_asr_paths())
+    server.hotword_corrector = msime_voice_local.HotwordCorrector(host_library_path())
+    identity = args.socket.stat() if service_lock is not None else None
+
+    try:
+        server.serve_until_stopped()
+    finally:
+        with server.lock:
+            server.closing = True
+            sessions = list(server.sessions.values())
+            for session in sessions:
+                session.control(True)
+        # All capture and audio restoration commands have their own bounds.
+        # Await their completion rather than abandoning daemon threads after
+        # 20 seconds while a multi-stream audio restoration is still running.
+        for session in sessions:
+            session.capture_done.wait()
+        server.local_helpers.close()
+        server.server_close()
+        if service_lock is not None:
+            try:
+                current = args.socket.stat()
+                if (current.st_dev, current.st_ino) == (identity.st_dev, identity.st_ino):
+                    args.socket.unlink()
+            except FileNotFoundError:
+                pass
+            finally:
+                os.close(service_lock)
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["--http-request"]:
+        msime_crash_capture.start_worker("voice-http")
+        sys.exit(http_request_worker())
+    main()

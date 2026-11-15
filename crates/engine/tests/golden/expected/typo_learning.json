@@ -1,0 +1,321 @@
+{
+ "name": "typo_learning",
+ "steps": [
+  {
+   "op": "open",
+   "snapshot": {
+    "scheme": "quanpin",
+    "local_mode": "none",
+    "preedit": "",
+    "raw_segmentation": "",
+    "normalized_segmentation": "",
+    "editing_text": "",
+    "caret": 0,
+    "dedicated_english": false,
+    "shuangpin_profile": "xiaohe",
+    "candidate_count": 0,
+    "candidates": []
+   }
+  },
+  {
+   "op": "type",
+   "arg": "meiganxi",
+   "result": {
+    "handled": true
+   },
+   "snapshot": {
+    "scheme": "quanpin",
+    "local_mode": "none",
+    "preedit": "meiganxi",
+    "raw_segmentation": "mei'gan'xi",
+    "normalized_segmentation": "mei'gan'xi",
+    "editing_text": "meiganxi",
+    "caret": 8,
+    "dedicated_english": false,
+    "shuangpin_profile": "xiaohe",
+    "segment_boundaries": [
+     0,
+     3,
+     6,
+     8
+    ],
+    "candidate_count": 4,
+    "candidates": [
+     {
+      "word": "没干系",
+      "pinyin": "mei'gan'xi",
+      "canonical_pinyin": "mei'gan'xi",
+      "source": 8,
+      "scheme": "quanpin",
+      "weight": -20723,
+      "sentence_association": true,
+      "sentence_words": [
+       "没",
+       "干",
+       "系"
+      ],
+      "answers_key": true
+     },
+     {
+      "word": "没关系",
+      "pinyin": "mei'gan'xi",
+      "canonical_pinyin": "mei'guan'xi",
+      "source": 8,
+      "scheme": "quanpin",
+      "weight": 6605,
+      "corrected_from": "meiganxi",
+      "sentence_association": true,
+      "sentence_words": [
+       "没",
+       "关系"
+      ],
+      "annotation": "meiganxi",
+      "answers_key": true
+     },
+     {
+      "word": "没",
+      "pinyin": "mei",
+      "canonical_pinyin": "mei",
+      "source": 0,
+      "scheme": "quanpin",
+      "weight": 1000,
+      "answers_key": false
+     },
+     {
+      "word": "美",
+      "pinyin": "mei",
+      "canonical_pinyin": "mei",
+      "source": 0,
+      "scheme": "quanpin",
+      "weight": 900,
+      "answers_key": false
+     }
+    ],
+    "online_query": {
+     "scheme": "quanpin",
+     "query_text": "mei'gan'xi",
+     "cache_key": "meiganxi",
+     "pinyin_segments": [
+      "mei",
+      "gan",
+      "xi"
+     ],
+     "cloud_eligible": true,
+     "ai_eligible": true
+    }
+   }
+  },
+  {
+   "op": "select",
+   "arg": {
+    "word": "没关系"
+   },
+   "result": {
+    "handled": true,
+    "commit": "没关系"
+   },
+   "snapshot": {
+    "scheme": "quanpin",
+    "local_mode": "none",
+    "preedit": "",
+    "raw_segmentation": "",
+    "normalized_segmentation": "",
+    "editing_text": "",
+    "caret": 0,
+    "dedicated_english": false,
+    "shuangpin_profile": "xiaohe",
+    "candidate_count": 0,
+    "candidates": []
+   }
+  },
+  {
+   "op": "dump_journal",
+   "journal": {
+    "personal_bigram": {
+     "columns": [
+      "previous",
+      "word",
+      "count"
+     ],
+     "rows": [
+      [
+       "\u0001",
+       "没",
+       1
+      ],
+      [
+       "没",
+       "关系",
+       1
+      ]
+     ]
+    },
+    "personal_trigram": {
+     "columns": [
+      "earlier",
+      "previous",
+      "word",
+      "count"
+     ],
+     "rows": [
+      [
+       "\u0001",
+       "没",
+       "关系",
+       1
+      ]
+     ]
+    },
+    "pinyin_typo_counts": {
+     "columns": [
+      "typed",
+      "intended",
+      "accepted"
+     ],
+     "rows": [
+      [
+       "gan",
+       "guan",
+       1
+      ]
+     ]
+    },
+    "user_dictionary_operations": {
+     "columns": [
+      "dictionary",
+      "key",
+      "value",
+      "operation",
+      "weight",
+      "display",
+      "user_inserted"
+     ],
+     "rows": [
+      [
+       "pinyin",
+       "mei'guan'xi",
+       "没关系",
+       "upsert",
+       10000,
+       "",
+       1
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "op": "query",
+   "arg": "SELECT key,value FROM tbl_3_m ORDER BY 1,2",
+   "rows": [
+    [
+     "mei'guan'xi",
+     "没关系"
+    ]
+   ]
+  },
+  {
+   "op": "reopen",
+   "snapshot": {
+    "scheme": "quanpin",
+    "local_mode": "none",
+    "preedit": "",
+    "raw_segmentation": "",
+    "normalized_segmentation": "",
+    "editing_text": "",
+    "caret": 0,
+    "dedicated_english": false,
+    "shuangpin_profile": "xiaohe",
+    "candidate_count": 0,
+    "candidates": []
+   }
+  },
+  {
+   "op": "type",
+   "arg": "meiganxi",
+   "result": {
+    "handled": true
+   },
+   "snapshot": {
+    "scheme": "quanpin",
+    "local_mode": "none",
+    "preedit": "meiganxi",
+    "raw_segmentation": "mei'gan'xi",
+    "normalized_segmentation": "mei'gan'xi",
+    "editing_text": "meiganxi",
+    "caret": 8,
+    "dedicated_english": false,
+    "shuangpin_profile": "xiaohe",
+    "segment_boundaries": [
+     0,
+     3,
+     6,
+     8
+    ],
+    "candidate_count": 4,
+    "candidates": [
+     {
+      "word": "没关系",
+      "pinyin": "mei'gan'xi",
+      "canonical_pinyin": "mei'guan'xi",
+      "source": 8,
+      "scheme": "quanpin",
+      "weight": 33587,
+      "sentence_association": true,
+      "sentence_words": [
+       "没关系"
+      ],
+      "answers_key": true,
+      "corrected_from": "meiganxi",
+      "annotation": "meiganxi"
+     },
+     {
+      "word": "没干系",
+      "pinyin": "mei'gan'xi",
+      "canonical_pinyin": "mei'gan'xi",
+      "source": 8,
+      "scheme": "quanpin",
+      "weight": -19780,
+      "sentence_association": true,
+      "sentence_words": [
+       "没",
+       "干",
+       "系"
+      ],
+      "answers_key": true
+     },
+     {
+      "word": "没",
+      "pinyin": "mei",
+      "canonical_pinyin": "mei",
+      "source": 0,
+      "scheme": "quanpin",
+      "weight": 1000,
+      "answers_key": false
+     },
+     {
+      "word": "美",
+      "pinyin": "mei",
+      "canonical_pinyin": "mei",
+      "source": 0,
+      "scheme": "quanpin",
+      "weight": 900,
+      "answers_key": false
+     }
+    ],
+    "online_query": {
+     "scheme": "quanpin",
+     "query_text": "mei'gan'xi",
+     "cache_key": "meiganxi",
+     "pinyin_segments": [
+      "mei",
+      "gan",
+      "xi"
+     ],
+     "cloud_eligible": true,
+     "ai_eligible": true
+    }
+   }
+  }
+ ]
+}

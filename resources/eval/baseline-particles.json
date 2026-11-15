@@ -1,0 +1,219 @@
+{
+  "by_syllables": {
+    "3": {
+      "cases": 103,
+      "found": 1.0,
+      "mrr": 0.852,
+      "top1": 0.757,
+      "top1_char_prefix": 0.848,
+      "top5": 0.951,
+      "top9": 0.971
+    }
+  },
+  "by_tag": {
+    "particle": {
+      "cases": 103,
+      "found": 1.0,
+      "mrr": 0.852,
+      "top1": 0.757,
+      "top1_char_prefix": 0.848,
+      "top5": 0.951,
+      "top9": 0.971
+    }
+  },
+  "cases": 103,
+  "gold_source": {
+    "database": 12,
+    "generated": 91
+  },
+  "overall": {
+    "cases": 103,
+    "found": 1.0,
+    "mrr": 0.852,
+    "top1": 0.757,
+    "top1_char_prefix": 0.848,
+    "top5": 0.951,
+    "top9": 0.971
+  },
+  "sample_failures": [
+    {
+      "gold": "威望啊",
+      "id": "p000",
+      "input": "weiwanga",
+      "rank": 452,
+      "top1": "为王啊"
+    },
+    {
+      "gold": "只会啦",
+      "id": "p005",
+      "input": "zhihuila",
+      "rank": 2,
+      "top1": "只回来"
+    },
+    {
+      "gold": "处理啊",
+      "id": "p006",
+      "input": "chulia",
+      "rank": 6,
+      "top1": "初恋"
+    },
+    {
+      "gold": "信息啊",
+      "id": "p012",
+      "input": "xinxia",
+      "rank": 8,
+      "top1": "心下"
+    },
+    {
+      "gold": "轿车呀",
+      "id": "p013",
+      "input": "jiaocheya",
+      "rank": 2,
+      "top1": "叫车呀"
+    },
+    {
+      "gold": "登录吗",
+      "id": "p016",
+      "input": "dengluma",
+      "rank": 2,
+      "top1": "登录码"
+    },
+    {
+      "gold": "我国啦",
+      "id": "p023",
+      "input": "woguola",
+      "rank": 2,
+      "top1": "我过来"
+    },
+    {
+      "gold": "形成呀",
+      "id": "p031",
+      "input": "xingchengya",
+      "rank": 2,
+      "top1": "行程呀"
+    },
+    {
+      "gold": "关系啊",
+      "id": "p036",
+      "input": "guanxia",
+      "rank": 4,
+      "top1": "管辖"
+    },
+    {
+      "gold": "项目吧",
+      "id": "p038",
+      "input": "xiangmuba",
+      "rank": 2,
+      "top1": "项目把"
+    },
+    {
+      "gold": "一定呀",
+      "id": "p043",
+      "input": "yidingya",
+      "rank": 2,
+      "top1": "一定要"
+    },
+    {
+      "gold": "方式吧",
+      "id": "p044",
+      "input": "fangshiba",
+      "rank": 2,
+      "top1": "方式把"
+    },
+    {
+      "gold": "基本吧",
+      "id": "p050",
+      "input": "jibenba",
+      "rank": 2,
+      "top1": "基本把"
+    },
+    {
+      "gold": "记者吧",
+      "id": "p062",
+      "input": "jizheba",
+      "rank": 2,
+      "top1": "记者把"
+    },
+    {
+      "gold": "今年啦",
+      "id": "p071",
+      "input": "jinnianla",
+      "rank": 2,
+      "top1": "近年来"
+    },
+    {
+      "gold": "世界吧",
+      "id": "p074",
+      "input": "shijieba",
+      "rank": 2,
+      "top1": "世界八大奇迹"
+    },
+    {
+      "gold": "组织啊",
+      "id": "p078",
+      "input": "zuzhia",
+      "rank": 2,
+      "top1": "组织安"
+    },
+    {
+      "gold": "那么呀",
+      "id": "p079",
+      "input": "nameya",
+      "rank": 2,
+      "top1": "那么严"
+    },
+    {
+      "gold": "戒指吧",
+      "id": "p086",
+      "input": "jiezhiba",
+      "rank": 1074,
+      "top1": "接旨吧"
+    },
+    {
+      "gold": "设计啊",
+      "id": "p096",
+      "input": "shejia",
+      "rank": 5,
+      "top1": "佘家"
+    },
+    {
+      "gold": "协商啊",
+      "id": "p102",
+      "input": "xieshanga",
+      "rank": 997,
+      "top1": "写上啊"
+    },
+    {
+      "gold": "所以呀",
+      "id": "p103",
+      "input": "suoyiya",
+      "rank": 2,
+      "top1": "所以要"
+    },
+    {
+      "gold": "大家吧",
+      "id": "p104",
+      "input": "dajiaba",
+      "rank": 2,
+      "top1": "大家把"
+    },
+    {
+      "gold": "控制吗",
+      "id": "p106",
+      "input": "kongzhima",
+      "rank": 2,
+      "top1": "控制码"
+    },
+    {
+      "gold": "下载吧",
+      "id": "p110",
+      "input": "xiazaiba",
+      "rank": 2,
+      "top1": "下载版"
+    }
+  ],
+  "top1_source": {
+    "database": 27,
+    "generated": 76
+  }
+}

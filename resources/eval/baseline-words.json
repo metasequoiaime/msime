@@ -1,0 +1,341 @@
+{
+  "by_syllables": {
+    "2": {
+      "cases": 1860,
+      "found": 0.997,
+      "mrr": 0.796,
+      "top1": 0.687,
+      "top1_char_prefix": 0.716,
+      "top5": 0.942,
+      "top9": 0.992
+    },
+    "3": {
+      "cases": 365,
+      "found": 0.997,
+      "mrr": 0.961,
+      "top1": 0.948,
+      "top1_char_prefix": 0.963,
+      "top5": 0.975,
+      "top9": 0.995
+    },
+    "4": {
+      "cases": 556,
+      "found": 0.957,
+      "mrr": 0.863,
+      "top1": 0.835,
+      "top1_char_prefix": 0.89,
+      "top5": 0.942,
+      "top9": 0.946
+    },
+    "5": {
+      "cases": 10,
+      "found": 0.7,
+      "mrr": 0.315,
+      "top1": 0.2,
+      "top1_char_prefix": 0.56,
+      "top5": 0.7,
+      "top9": 0.7
+    }
+  },
+  "by_tag": {},
+  "cases": 2791,
+  "gold_source": {
+    "database": 2753,
+    "generated": 4
+  },
+  "overall": {
+    "cases": 2791,
+    "found": 0.988,
+    "mrr": 0.829,
+    "top1": 0.749,
+    "top1_char_prefix": 0.782,
+    "top5": 0.946,
+    "top9": 0.982
+  },
+  "sample_failures": [
+    {
+      "gold": "按理",
+      "id": "w-00100",
+      "input": "anli",
+      "rank": 3,
+      "top1": "案例"
+    },
+    {
+      "gold": "岸上",
+      "id": "w-00145",
+      "input": "anshang",
+      "rank": 2,
+      "top1": "安上"
+    },
+    {
+      "gold": "摆渡",
+      "id": "w-00217",
+      "input": "baidu",
+      "rank": 3,
+      "top1": "百度"
+    },
+    {
+      "gold": "败露",
+      "id": "w-00244",
+      "input": "bailu",
+      "rank": 5,
+      "top1": "白鹭"
+    },
+    {
+      "gold": "摆脱",
+      "id": "w-00262",
+      "input": "baituo",
+      "rank": 2,
+      "top1": "拜托"
+    },
+    {
+      "gold": "搬走",
+      "id": "w-00388",
+      "input": "banzou",
+      "rank": 2,
+      "top1": "伴奏"
+    },
+    {
+      "gold": "胞弟",
+      "id": "w-00424",
+      "input": "baodi",
+      "rank": 4,
+      "top1": "保底"
+    },
+    {
+      "gold": "褒奖",
+      "id": "w-00469",
+      "input": "baojiang",
+      "rank": 2,
+      "top1": "包浆"
+    },
+    {
+      "gold": "褒义",
+      "id": "w-00550",
+      "input": "baoyi",
+      "rank": 2,
+      "top1": "报以"
+    },
+    {
+      "gold": "保质",
+      "id": "w-00568",
+      "input": "baozhi",
+      "rank": 3,
+      "top1": "报纸"
+    },
+    {
+      "gold": "把守",
+      "id": "w-00586",
+      "input": "bashou",
+      "rank": 2,
+      "top1": "把手"
+    },
+    {
+      "gold": "备查",
+      "id": "w-00613",
+      "input": "beicha",
+      "rank": 6,
+      "top1": "被查"
+    },
+    {
+      "gold": "杯水车薪",
+      "id": "w-00676",
+      "input": "beishuichexi",
+      "rank": 4,
+      "top1": "被水车系"
+    },
+    {
+      "gold": "本市",
+      "id": "w-00739",
+      "input": "benshi",
+      "rank": 3,
+      "top1": "本事"
+    },
+    {
+      "gold": "本县",
+      "id": "w-00748",
+      "input": "benxian",
+      "rank": 2,
+      "top1": "奔现"
+    },
+    {
+      "gold": "本着",
+      "id": "w-00757",
+      "input": "benzhe",
+      "rank": 2,
+      "top1": "奔着"
+    },
+    {
+      "gold": "彼岸",
+      "id": "w-00766",
+      "input": "bian",
+      "rank": 6,
+      "top1": "变"
+    },
+    {
+      "gold": "贬义",
+      "id": "w-00847",
+      "input": "bianyi",
+      "rank": 3,
+      "top1": "编译"
+    },
+    {
+      "gold": "壁画",
+      "id": "w-00964",
+      "input": "bihua",
+      "rank": 2,
+      "top1": "笔画"
+    },
+    {
+      "gold": "兵力",
+      "id": "w-01045",
+      "input": "bingli",
+      "rank": 4,
+      "top1": "病例"
+    },
+    {
+      "gold": "病员",
+      "id": "w-01090",
+      "input": "bingyuan",
+      "rank": 5,
+      "top1": "病院"
+    },
+    {
+      "gold": "必需",
+      "id": "w-01135",
+      "input": "bixu",
+      "rank": 6,
+      "top1": "必须"
+    },
+    {
+      "gold": "笔直",
+      "id": "w-01162",
+      "input": "bizhi",
+      "rank": 2,
+      "top1": "壁纸"
+    },
+    {
+      "gold": "部队",
+      "id": "w-01288",
+      "input": "budui",
+      "rank": 2,
+      "top1": "不对"
+    },
+    {
+      "gold": "不和",
+      "id": "w-01333",
+      "input": "buhe",
+      "rank": 6,
+      "top1": "不合"
+    },
+    {
+      "gold": "不久",
+      "id": "w-01378",
+      "input": "bujiu",
+      "rank": 2,
+      "top1": "不就"
+    },
+    {
+      "gold": "补缺",
+      "id": "w-01477",
+      "input": "buque",
+      "rank": 6,
+      "top1": "不缺"
+    },
+    {
+      "gold": "哺乳",
+      "id": "w-01486",
+      "input": "buru",
+      "rank": 3,
+      "top1": "不如"
+    },
+    {
+      "gold": "不适",
+      "id": "w-01504",
+      "input": "bushi",
+      "rank": 2,
+      "top1": "不是"
+    },
+    {
+      "gold": "不同见解",
+      "id": "w-01531",
+      "input": "butongjianji",
+      "rank": 4,
+      "top1": "不同剪辑"
+    },
+    {
+      "gold": "不外",
+      "id": "w-01540",
+      "input": "buwai",
+      "rank": 6,
+      "top1": "不歪"
+    },
+    {
+      "gold": "不问",
+      "id": "w-01549",
+      "input": "buwen",
+      "rank": 4,
+      "top1": "不稳"
+    },
+    {
+      "gold": "补写",
+      "id": "w-01567",
+      "input": "buxie",
+      "rank": 6,
+      "top1": "不谢"
+    },
+    {
+      "gold": "不已",
+      "id": "w-01594",
+      "input": "buyi",
+      "rank": 3,
+      "top1": "不易"
+    },
+    {
+      "gold": "不只",
+      "id": "w-01639",
+      "input": "buzhi",
+      "rank": 4,
+      "top1": "不知"
+    },
+    {
+      "gold": "部族",
+      "id": "w-01666",
+      "input": "buzu",
+      "rank": 6,
+      "top1": "不足"
+    },
+    {
+      "gold": "才干",
+      "id": "w-01684",
+      "input": "caigan",
+      "rank": 2,
+      "top1": "才敢"
+    },
+    {
+      "gold": "财力",
+      "id": "w-01702",
+      "input": "caili",
+      "rank": 2,
+      "top1": "彩礼"
+    },
+    {
+      "gold": "财政补贴",
+      "id": "w-01756",
+      "input": "caizhengbuti",
+      "rank": 4,
+      "top1": "财政部体"
+    },
+    {
+      "gold": "才智",
+      "id": "w-01765",
+      "input": "caizhi",
+      "rank": 3,
+      "top1": "材质"
+    }
+  ],
+  "top1_source": {
+    "database": 2697,
+    "generated": 94
+  }
+}

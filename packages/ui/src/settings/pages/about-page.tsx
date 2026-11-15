@@ -1,0 +1,272 @@
+import * as doc from "../document-style";
+import { logo } from "../settings-options";
+import { useSettingsForm } from "../settings-form-context";
+import { GroupList, LinkRow, Row } from "../../core/platform-controls";
+import { MascotIllustration } from "../../core/mascot";
+import { LicenseRows } from "../license-rows";
+import { CantoneseShuangpinCreditRow } from "../cantonese-shuangpin-credit-row";
+import { TelemetryRow, TelemetrySection } from "../telemetry-section";
+import { PrivacyConsentRow } from "../privacy-consent-row";
+import { ScreenCaptureProtectionGroup } from "../screen-capture-protection-row";
+import { CommunityBlockedAuthorsRow } from "../community-blocked-authors-row";
+import { useCommunityBlocks } from "../../community/community-block";
+import { AboutHeroSection, HarmonyAboutHero } from "../about-hero-section";
+import { createAboutSettingsActions } from "../about-settings-actions";
+import { OtherPlatformDownloadRows } from "./download-page";
+import { FeedbackSections } from "./feedback-page";
+import { ActionButton } from "../action-button";
+import { SettingsPageFieldset } from "../settings-page-fieldset";
+import { androidPrivacyUrl, downloadMirrorPrefix, privacyUrl } from "../app-resources";
+import { describeUpdateVersion, mirrorDownloadUrl, updateChannelOf } from "../update-manifest";
+import { SelectRow } from "../select-row";
+import { SystemInfoSection } from "../system-info-section";
+import { schemeTitle } from "../label-helpers";
+import { aboutTabs } from "../about-tabs";
+import { useSettingsTabs } from "../use-settings-tabs";
+import { formatAppVersion } from "../use-app-release-date";
+
+/** 当前运行的版本已是最新时 `useUpdateCheck` 报告的内容。 */
+const latestStatus = "已是最新版本";
+
+/** 桌面关于页按功能分成顶部标签，手机保留直列；鸿蒙沿用自己的品牌头部与法律信息布局。 */
+export function AboutSettingsPage() {
+  const {
+    client,
+    linuxPlatform,
+    macosPlatform,
+    windowsPlatform,
+    mobilePlatform,
+    settingsPlatform,
+    clientHostedPlatform,
+    platformLicenseUrl,
+    desktopDownloadUrl,
+    platformAboutDescription,
+    draft,
+    setDraft,
+    busy,
+    confirmUninstall,
+    page,
+    updateStatus,
+    updateBusy,
+    updateCheckSupported,
+    availableUpdate,
+    updateInstallerDetailsStale,
+    currentAppVersion,
+    appReleaseDate,
+    openExternalUrl,
+    checkForUpdate,
+    installerTrust,
+    chooseDataDirectory,
+    selectPage,
+    host,
+    setError,
+    aboutTab,
+    setAboutTab,
+    showUpdateChannel,
+  } = useSettingsForm();
+  const { onCheckForUpdate, onTelemetryChange, onUpdateChannelChange } = createAboutSettingsActions(
+    {
+      checkForUpdate,
+      chooseDataDirectory,
+      confirmUninstall,
+      selectPage,
+      setDraft,
+    },
+  );
+  // 镜像链接指向记录里的那个安装包名；它可能已从发布里删掉时不给（见 `useUpdateCheck` 的 `installerDetailsStale`）。
+  const mirrorUrl =
+    availableUpdate &&
+    !updateInstallerDetailsStale &&
+    mirrorDownloadUrl(availableUpdate, downloadMirrorPrefix);
+  // 官网下载页只列正式版；测试版和每日构建的安装包只在它们自己的 GitHub 发布页上。
+  const releasePageUrl =
+    availableUpdate && availableUpdate.channel !== "stable"
+      ? availableUpdate.releaseUrl
+      : desktopDownloadUrl;
+  const updateResult = availableUpdate && (
+    <div className={doc.updateResult}>
+      <p>水杉 IME {describeUpdateVersion(availableUpdate)} 已发布。</p>
+      {updateInstallerDetailsStale && (
+        <p>
+          这是之前在后台检查时找到的版本，发布页上的安装包可能已经更新。请点「检查更新」获取当前的安装包和校验值。
+        </p>
+      )}
+      {installerTrust?.warning && <p className={doc.updateWarning}>{installerTrust.warning}</p>}
+      {installerTrust?.verify && (
+        <>
+          <p>
+            下载后请核对 SHA256：<code>{installerTrust.verify.sha256}</code>
+          </p>
+          <p>
+            核对命令：<code>{installerTrust.verify.command}</code>
+          </p>
+        </>
+      )}
+      {/* 国内连 GitHub 发布页常常只有几十 KB/s，镜像是同一个文件，上面的 SHA256 照样适用。 */}
+      {mirrorUrl && (
+        <ActionButton action={() => void openExternalUrl(mirrorUrl)} label="国内镜像下载" />
+      )}
+      <ActionButton
+        action={() => void openExternalUrl(releasePageUrl)}
+        label={releasePageUrl === desktopDownloadUrl ? "前往下载" : "前往发布页"}
+      />
+    </div>
+  );
+  const openPrivacy = () =>
+    void openExternalUrl(clientHostedPlatform && !linuxPlatform ? androidPrivacyUrl : privacyUrl);
+  const harmony = settingsPlatform === "harmony" || settingsPlatform === "hm2";
+  // 「已屏蔽的作者」在触屏宿主上从「我的 › 隐私」进入；桌面和 2in1 没有那一页，放在「许可与隐私」里。
+  const blocks = useCommunityBlocks();
+  const blockedAuthorsRow = blocks && !mobilePlatform;
+  const { tabList, panel } = useSettingsTabs(
+    aboutTabs.filter((tab) => tab.id !== "system" || !harmony),
+    "关于设置分类",
+    !mobilePlatform,
+    aboutTab,
+    setAboutTab,
+  );
+  // 最新版本并入鸿蒙的检查按钮，其余检查结果仍单独显示。
+  const latest = !updateBusy && updateStatus === latestStatus;
+  return (
+    <SettingsPageFieldset disabled={busy} hidden={page !== "about"} ariaLabel="关于">
+      {tabList}
+      {panel(
+        "version",
+        <>
+          <GroupList>
+            {harmony ? (
+              <HarmonyAboutHero
+                version={currentAppVersion}
+                releaseDate={appReleaseDate}
+                platformLabel={settingsPlatform === "hm2" ? "HarmonyOS 2in1" : "HarmonyOS"}
+                update={updateBusy ? "checking" : latest ? "latest" : "idle"}
+                updateStatus={updateBusy || latest ? undefined : updateStatus}
+                onCheckForUpdate={updateCheckSupported ? onCheckForUpdate : undefined}
+              />
+            ) : (
+              <AboutHeroSection logo={logo} description={platformAboutDescription} />
+            )}
+          </GroupList>
+          {(!harmony || updateResult || !mobilePlatform) && (
+            <GroupList title="版本与更新">
+              {!harmony && (
+                <div className={`${doc.linkRow} ${doc.versionRow}`}>
+                  <div>
+                    <div className={doc.linkTitle}>当前版本</div>
+                    <div className={doc.version}>
+                      {formatAppVersion(currentAppVersion, appReleaseDate)}
+                    </div>
+                    {updateStatus && (
+                      <p className={doc.updateStatus} role="status">
+                        {updateStatus}
+                      </p>
+                    )}
+                    {latest && <MascotIllustration scene="updated" size={64} className="mt-2" />}
+                  </div>
+                  {updateCheckSupported && (
+                    <ActionButton
+                      action={onCheckForUpdate}
+                      className={`secondary ${doc.updateButton}`}
+                      disabled={updateBusy}
+                      label={updateBusy ? "正在检查…" : "检查更新"}
+                    />
+                  )}
+                </div>
+              )}
+              {showUpdateChannel && (
+                <SelectRow
+                  title="更新通道"
+                  description={
+                    linuxPlatform
+                      ? "测试版先于正式版推送，每日构建每天从开发分支自动生成、可能不稳定。测试版和每日构建不经包管理器分发，需要从发布页下载安装。"
+                      : "测试版先于正式版推送，每日构建每天从开发分支自动生成、可能不稳定。"
+                  }
+                  value={updateChannelOf(draft.update_channel)}
+                  onChange={(event) => onUpdateChannelChange(updateChannelOf(event.target.value))}
+                >
+                  <option value="stable">稳定版</option>
+                  <option value="beta">测试版</option>
+                  <option value="nightly">每日构建</option>
+                </SelectRow>
+              )}
+              {updateResult}
+              <OtherPlatformDownloadRows />
+            </GroupList>
+          )}
+        </>,
+      )}
+      {!mobilePlatform && panel("feedback", <FeedbackSections />)}
+      {!harmony &&
+        panel(
+          "system",
+          <SystemInfoSection
+            appVersion={currentAppVersion}
+            releaseDate={appReleaseDate}
+            host={host}
+            scheme={schemeTitle(draft.scheme)}
+            copyText={client.copyText}
+            setError={setError}
+          />,
+        )}
+      {panel(
+        "privacy",
+        harmony ? (
+          <>
+            <GroupList title="法律信息">
+              <Row title="隐私政策">
+                <ActionButton
+                  action={openPrivacy}
+                  className={doc.rowButton}
+                  ariaLabel="查看隐私政策"
+                  label="查看"
+                />
+              </Row>
+              <PrivacyConsentRow consent={client.privacyConsent} />
+              <Row title="开源许可">
+                <ActionButton
+                  action={() => void openExternalUrl(platformLicenseUrl)}
+                  className={doc.rowButton}
+                  ariaLabel="查看开源许可"
+                  label="查看"
+                />
+              </Row>
+              <CantoneseShuangpinCreditRow harmony openExternalUrl={openExternalUrl} />
+            </GroupList>
+            <TelemetrySection
+              value={draft?.usage_reporting}
+              onChange={onTelemetryChange}
+              onOpenDetails={() => selectPage("usage-reporting")}
+            />
+            {/* 2in1 没有「我的 › 隐私」，「防止截屏」只能在这里；这一页常驻，设置搜索也靠它找到这一项。 */}
+            <ScreenCaptureProtectionGroup client={client.screenCaptureProtection} />
+            {blockedAuthorsRow && (
+              <GroupList title="社区">
+                <CommunityBlockedAuthorsRow />
+              </GroupList>
+            )}
+          </>
+        ) : (
+          <GroupList title="许可与隐私">
+            <LinkRow
+              title="开源许可协议"
+              external
+              onClick={() => void openExternalUrl(platformLicenseUrl)}
+            />
+            {/* 第三方声明随 macOS 应用资源和 Windows 安装目录提供。 */}
+            {(macosPlatform || windowsPlatform) && (
+              <LicenseRows openThirdPartyLicenses={client.openThirdPartyLicenses} />
+            )}
+            <CantoneseShuangpinCreditRow harmony={false} openExternalUrl={openExternalUrl} />
+            <LinkRow title="隐私政策" external onClick={openPrivacy} />
+            <TelemetryRow
+              value={draft?.usage_reporting}
+              onChange={onTelemetryChange}
+              onOpenDetails={() => selectPage("usage-reporting")}
+            />
+            {blockedAuthorsRow && <CommunityBlockedAuthorsRow />}
+          </GroupList>
+        ),
+      )}
+    </SettingsPageFieldset>
+  );
+}
