@@ -221,6 +221,10 @@ pub enum LocalModelError {
     HttpStatus(u16),
     #[error("local_model_size_mismatch: {0}")]
     SizeMismatch(String),
+    /// 编进二进制的内置模型资源与目录钉的长度/校验值不符：问题在应用包本身（构建机检出污染之类），
+    /// 用户的文件和网络都没有责任；`SizeMismatch` 的其他来源（下载中断、所选文件中途被改）不能共用这个码。
+    #[error("local_model_embedded_mismatch: {0}")]
+    EmbeddedResourceMismatch(String),
     #[error("local_model_checksum_mismatch: {0}")]
     ChecksumMismatch(String),
     #[error("local_model_format_mismatch: {0}")]
@@ -1377,7 +1381,9 @@ pub(crate) fn install_model(
                     .map(|(_, bytes)| *bytes)
                     .ok_or_else(|| LocalModelError::MissingFile(resource.clone()))?;
                 if bytes.len() as u64 != extra.size {
-                    return Err(LocalModelError::SizeMismatch(extra.name.clone()));
+                    // 到这里说明用户的压缩包按长度认出、整份校验、解压全过了，长度对不上的一定是
+                    // 编进二进制的这份资源，不是用户的文件；单独的码让页面能和下载中断、文件被改区分开。
+                    return Err(LocalModelError::EmbeddedResourceMismatch(extra.name.clone()));
                 }
                 if !hex::encode(Sha256::digest(bytes)).eq_ignore_ascii_case(&extra.sha256) {
                     return Err(LocalModelError::ChecksumMismatch(extra.name.clone()));

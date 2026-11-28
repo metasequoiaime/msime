@@ -14,6 +14,12 @@ Status: implemented
 - 本机工作区强制重新检出（删除后 `git checkout`），恢复 LF 字节再编 HAP；词表的 blob 从未变过，提交内容只有 `.gitattributes`。
 - 页面侧 `localModelImportErrorMessage` 补 `local_model_size_mismatch` 的说法：导入的文件按长度认出、整份校验过才可能走到这个码，此时「传输中途断开」必然是撒谎——改为「应用内置的模型数据不完整，请更新输入法后重试」。下载路径的说法（传输中途断开）保持不变，那里它仍然是真话。
 
+**修订（2026-11-28，上游 PR #11967 review 后）**：上面的前提「导入时长度不符一定是内嵌数据的问题」不严格——导入路径上 `SizeMismatch` 还有第二个来源：`LocalFileFetcher::matching_sources` 按长度选中文件之后，复制时还会再核对一次长度，所选文件在这之间被改动（网盘同步之类）同样报这个码，那时「请更新输入法后重试」就把人引错方向。另外各宿主对这个码的处理是**有意归一**的：Windows 原生设置 `ModelErrorMessages.h` 把它归成 `local_model_checksum_mismatch`（有测试断言「导入保留专属校验提示」），上游鸿蒙 `LocalVoiceModelPolicy` 同样映射，Tauri 桌面在 Rust 侧的 `local_model_error_code` 也归一。按 review 意见改为：
+
+- 内嵌资源核对（extra 循环）单独返回新错误变体 `EmbeddedResourceMismatch`，错误码 `local_model_embedded_mismatch`；只有这个码说「应用内置的模型数据不完整，请更新输入法后重试」，下载和导入两条路都说（下载校验全过之后死在内嵌核对也会报这个码，原来的「传输中途断开」在那里同样撒谎）。
+- 导入路径残留的 `local_model_size_mismatch`（复制再核对那处）改成如实描述：「所选文件和选中时大小不符，可能正在被同步或修改，请重新选择后再导入」。
+- 各宿主一起补新码：Tauri 归一函数、Windows `ModelErrorMessages.h`（`error_code` 对未知码原样透传，只需给 `error_message` 加新句子）、上游鸿蒙的 `LocalVoiceModelPolicy`（Android 的同名类只管行状态和操作，不经手错误码，无需改动）；Windows 导入对 `size_mismatch` 的既有归一化保持不动（那条「导入保留专属校验提示」的断言继续有效）。
+
 ## Alternatives considered
 
 - **改目录，把 `bpe.vocab` 钉成 74594 字节 / CRLF 版本的摘要**——最强理由是不动 `.gitattributes` 一行就能让校验通过。否掉：那是把被检出环境污染的字节写进正册，Linux 检出编出来的二进制（69594 字节）反过来又挂；目录钉的必须是仓库里唯一确定的字节（LF blob），不是某台机器检出后的样子。

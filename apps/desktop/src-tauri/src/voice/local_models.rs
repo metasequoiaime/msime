@@ -145,6 +145,9 @@ pub(crate) fn local_model_error_code(error: &LocalModelError) -> &'static str {
         LocalModelError::SizeMismatch(_)
         | LocalModelError::ChecksumMismatch(_)
         | LocalModelError::FormatMismatch(_) => "local_model_checksum_mismatch",
+        // 不能并进上面的校验不符：应用包里编进去的数据坏了（构建机检出污染之类），
+        // 页面要对它说「请更新输入法」，而不是让用户反复重下文件。
+        LocalModelError::EmbeddedResourceMismatch(_) => "local_model_embedded_mismatch",
         LocalModelError::UnsafeArchive(_) | LocalModelError::MissingFile(_) => {
             "local_model_invalid_archive"
         }
