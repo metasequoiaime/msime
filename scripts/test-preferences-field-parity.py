@@ -70,6 +70,8 @@ RUST_ONLY: dict[str, set[str]] = {
         "settings_sync_webdav",
         # macOS 设置应用后台下载更新包（#11681）：共享 Rust 与宿主行为先行；packages/ui 迁移期不加新设置，冻结的 AppKit 回退窗口也不加，开关随 macOS 原生设置迁移接入，期间经 `msime-mcp config apply` 写偏好文档。
         "update_auto_download",
+        # 按键保留英文（#11890）：规则在 client-core 与 View，六个宿主都读；控件只在 Windows、iOS、Android 的原生标点设置里。packages/ui 迁移期只修缺陷、不加新设置，冻结的 AppKit 回退窗口也不加控件，macOS、Linux、HarmonyOS 的入口随各自原生设置迁移接入，期间经偏好文档设置。
+        "preserve_english_punctuation",
 
     },
     "KeybindingPreferences": {
