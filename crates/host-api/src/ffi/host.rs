@@ -59,9 +59,7 @@ pub unsafe extern "C" fn msime_client_touch_return_symbols(
         let request: Request =
             serde_json::from_slice(bytes).map_err(|_| "invalid_touch_return_symbols")?;
         Ok(json!(
-            msime_client_core::preferences::normalize_return_to_letters_symbols(
-                &request.symbols,
-            )
+            msime_client_core::preferences::normalize_return_to_letters_symbols(&request.symbols,)
         ))
     })
 }

@@ -24529,8 +24529,7 @@ fn touch_quick_symbols_use_the_shared_rules_across_the_abi() {
 fn touch_return_symbols_keep_an_empty_list_as_off_across_the_abi() {
     let request = json!({"symbols": ["，", "，", "。", "ab", "\n"]});
     let value = serde_json::to_vec(&request).unwrap();
-    let result =
-        read(unsafe { msime_client_touch_return_symbols(value.as_ptr(), value.len()) });
+    let result = read(unsafe { msime_client_touch_return_symbols(value.as_ptr(), value.len()) });
     assert_eq!(result["ok"], true);
     assert_eq!(result["value"], json!(["，", "。"]));
     let empty = serde_json::to_vec(&json!({"symbols": ["nope"]})).unwrap();
