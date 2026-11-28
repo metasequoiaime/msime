@@ -55,3 +55,5 @@ Status: implemented
 - `MSIMEKeyboardTests/NineKeyKeyboardTests/testKeyboardReleasesTheLeaseWhenItsWindowGoesAwayWithoutDisappearing`（#10910）：键盘放进一个不转发外观回调的容器（`shouldAutomaticallyForwardAppearanceMethods` 为 false）再进窗口，显示、打字、持锁；在窗口里时定时器触发不改变什么；移走容器后控制器收不到任何回调，定时器下一轮放掉锁、停掉自己；再出现后第一个键照常组字。去掉 `maintenanceTick` 里的判断时这条用例失败（锁和定时器两处）。`testKeyboardThatNeverEnteredAWindowKeepsItsSessionOnTheTimer`：从不进窗口的控制器在定时器触发后仍显示、仍在维护。
 - 系统键盘（#10910，模拟器运行）：iPhone 17（iOS 27.0）模拟器，签名构建，`MSIMEKeyboardTestHost` 独立编辑器，临时 XCUITest（没有提交）依次按 Home 回来、切到「设置」回来、结束宿主、20 秒后重新打开宿主打一键、再结束宿主；宿主机上每 0.25 秒对锁文件试一次非阻塞独占 flock。改前结束宿主之后锁一直被持着；改后两次结束宿主分别在 0.5 秒和 2 秒内放锁，诊断日志依次是 `keyboard_window_lost`、`focus_out`、`dictionary_suspended`，重新打开后第一个键出候选。
 - 真机：iPhone XR 上按 #10634 的操作（设置页与试用页之间快速来回切换，同时唤出、收起键盘）做 50 次以上，Console 里不应再出现 `dead10cc`，诊断日志里不应出现上面三条重访信号。
+
+后续：会话改为在 `viewDidLoad` 末尾开着 expiring activity 提前在输入线程上建，持锁比这里定的「只在可见期间」提前一段，由到期放锁兜底，见 [切换到水杉时首帧前的同步工作](2026-11-28-ios-keyboard-switch-latency.md)。

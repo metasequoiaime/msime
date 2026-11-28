@@ -359,8 +359,9 @@ final class NineKeyKeyboardTests: XCTestCase {
     XCTAssertTrue(descendants(controller.view).filter {
       $0.accessibilityLabel == "符号 1" && !($0.superview?.isHidden ?? true)
     }.isEmpty)
-    XCTAssertTrue(try XCTUnwrap(descendants(controller.view).first { $0.accessibilityIdentifier == "symbolLayerRow0" }).isHidden,
-                  "the grid keeps its digits instead of the 123 layer")
+    // #+= 层第一次要画时才建，没建过时不在视图树里，也算没画出来。
+    XCTAssertFalse(descendants(controller.view).contains { $0.accessibilityIdentifier == "symbolLayerRow0" && !$0.isHidden },
+                   "the grid keeps its digits instead of the 123 layer")
     // 数字层上底行的 中/英 键改作句点键，分词键改输入等号。
     XCTAssertEqual(try button("nineKeyMiddleKey", in: controller).configuration?.title, "=")
     XCTAssertEqual(try button("bottomLanguageKey", in: controller).configuration?.title, ".")
@@ -2483,7 +2484,7 @@ final class NineKeyKeyboardTests: XCTestCase {
             let stroke = try button("strokeKeyh", in: controller)
             XCTAssertEqual(shown(stroke), !symbols)
             XCTAssertEqual(shown(try button("nineKey6", in: controller)), symbols)
-            XCTAssertFalse(shown(try button("symbolLayerKey0_0", in: controller)))
+            XCTAssertFalse(descendants(controller.view).contains { $0.accessibilityIdentifier == "symbolLayerKey0_0" && shown($0) })
             if !symbols { XCTAssertGreaterThan(stroke.bounds.height, reference) }
             XCTAssertTrue(shown(try button("nineKeyDelete", in: controller)))
             if !symbols { XCTAssertEqual(try button("nineKeyMiddleKey", in: controller).configuration?.title, "重输") }
@@ -2496,7 +2497,7 @@ final class NineKeyKeyboardTests: XCTestCase {
             XCTAssertTrue(shown(digit), "\(scheme)")
             XCTAssertEqual(digit.configuration?.title, "6", "\(scheme)")
             XCTAssertEqual(digit.bounds.height, reference, accuracy: 0.5, "\(scheme)")
-            XCTAssertFalse(shown(try button("symbolLayerKey0_0", in: controller)), "\(scheme)")
+            XCTAssertFalse(descendants(controller.view).contains { $0.accessibilityIdentifier == "symbolLayerKey0_0" && shown($0) }, "\(scheme)")
           }
           XCTAssertEqual(controller.view.constraints.first { $0.identifier == "keyboardHeight" }?.constant,
                          keyboardHeight, "\(scheme)")
@@ -3080,6 +3081,59 @@ final class NineKeyKeyboardTests: XCTestCase {
     XCTAssertTrue(bridge.suspendDictionarySession())
   }
 
+  /// 键盘在 `viewDidLoad` 末尾提前在输入线程上建会话，`resume` 时接过来，不再在第一帧前同步建（iPhone XR 上约 125 ms）。提前建好的会话同样持着词库租约：接过来之后照常打字，挂起期间偏好变了就丢掉它重建，没接过来就挂起或者桥被释放时都要放掉它的锁（#10634）。
+  func testAPrewarmedSessionIsAdoptedOnResumeAndAlwaysReleased() throws {
+    let state = FileManager.default.temporaryDirectory
+      .appendingPathComponent("msime-prewarmed-\(UUID().uuidString)", isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: state) }
+    let locks = try dictionaryLockFiles(stateRoot: state)
+    func prewarmed(_ bridge: MetasequoiaInputSessionBridge) {
+      bridge.prewarmDictionarySession()
+      // 建会话排在输入线程上；排在它后面的空任务返回时它已经建完。
+      MSIMEInputThread.shared.sync {}
+    }
+    let suspended = MetasequoiaInputSessionBridge(stateRoot: state, startsSuspended: true)
+
+    // 网格是会话状态、不在建会话的选项里：挂起时设下，接过来之后重放到这个会话上。
+    XCTAssertNil(suspended.switchToNineKey().diagnosticText)
+    prewarmed(suspended)
+    XCTAssertTrue(suspended.dictionarySessionSuspended, "a prewarmed session is not the keyboard's until it resumes")
+    XCTAssertTrue(suspended.holdsSession)
+    XCTAssertFalse(locks.allSatisfy(exclusiveLockAvailable), "a prewarmed session holds its dictionary lease")
+    try suspended.resumeDictionarySession()
+    XCTAssertTrue(suspended.resumedPrewarmedSession, "resume created a second session instead of adopting the prewarmed one")
+    var snapshot = suspended.cancel()
+    for digit in "64426" { snapshot = suspended.handleCharacter(String(digit)) }
+    XCTAssertNil(snapshot.diagnosticText)
+    XCTAssertTrue(snapshot.candidates.contains("你好"), "nine-key set before the prewarmed session was adopted did not reach it")
+    _ = suspended.cancel()
+    XCTAssertTrue(suspended.suspendDictionarySession())
+    XCTAssertTrue(locks.allSatisfy(exclusiveLockAvailable), "suspending did not hand the lease back")
+
+    // 提前建好之后偏好变了：选项对不上，丢掉它重新建，不能留着一个没人管的会话。
+    XCTAssertTrue(suspended.setLearningEnabled(false))
+    prewarmed(suspended)
+    XCTAssertTrue(suspended.setLearningEnabled(true))
+    try suspended.resumeDictionarySession()
+    XCTAssertFalse(suspended.resumedPrewarmedSession, "a session prepared with older preferences was adopted")
+    XCTAssertTrue(suspended.suspendDictionarySession())
+    XCTAssertTrue(locks.allSatisfy(exclusiveLockAvailable), "the discarded prewarmed session kept its lease")
+
+    // 键盘一直没出现：挂起放掉它。
+    prewarmed(suspended)
+    XCTAssertTrue(suspended.suspendDictionarySession())
+    XCTAssertFalse(suspended.holdsSession)
+    XCTAssertTrue(locks.allSatisfy(exclusiveLockAvailable), "suspending did not release a session that was never adopted")
+
+    // 桥被释放时也放掉。
+    do {
+      let released = MetasequoiaInputSessionBridge(stateRoot: state, startsSuspended: true)
+      prewarmed(released)
+      XCTAssertFalse(locks.allSatisfy(exclusiveLockAvailable))
+    }
+    XCTAssertTrue(locks.allSatisfy(exclusiveLockAvailable), "releasing the bridge did not release its prewarmed session")
+  }
+
   /// 恢复阶段建会话失败时，下一次按键必须继续显示建会话的原因，不能把它覆盖成泛化的「尚未准备完成」。
   func testResumeFailureKeepsItsDiagnosticForTheNextKey() throws {
     let state = FileManager.default.temporaryDirectory
@@ -3131,7 +3185,7 @@ final class NineKeyKeyboardTests: XCTestCase {
     XCTAssertFalse(bridge.holdsSession)
   }
 
-  /// 键盘控制器在出现之前不持锁、收起之后不再持锁，中间正常打字；收起之后才到的 `viewDidAppear` 不把会话建回来。
+  /// 键盘控制器在 `viewDidLoad` 末尾提前建会话：出现之前开着 expiring activity 持锁，一直不出现就在 `prewarmedSessionLifetime` 之后放掉；出现之后正常打字，收起之后不再持锁；收起之后才到的 `viewDidAppear` 不把会话建回来。
   func testKeyboardHoldsTheDictionaryLeaseOnlyWhileItIsShown() throws {
     let previous = InputSchemePreference.scheme
     defer { InputSchemePreference.scheme = previous }
@@ -3144,17 +3198,35 @@ final class NineKeyKeyboardTests: XCTestCase {
     }
     XCTAssertTrue(locks.allSatisfy(exclusiveLockAvailable), "precondition: another session still holds the shared lease")
 
+    let lifetime = KeyboardViewController.prewarmedSessionLifetime
+    defer { KeyboardViewController.prewarmedSessionLifetime = lifetime }
+    KeyboardViewController.prewarmedSessionLifetime = 0.3
+    func waitUntilReleased() {
+      let released = Date().addingTimeInterval(5)
+      while !locks.allSatisfy(exclusiveLockAvailable) && Date() < released {
+        RunLoop.current.run(until: Date().addingTimeInterval(0.05))
+      }
+    }
+
+    // 建好却一直没出现的键盘：提前建的会话持着租约，到期放掉。
+    let unshown = KeyboardViewController()
+    unshown.loadViewIfNeeded()
+    MSIMEInputThread.shared.sync {}
+    XCTAssertFalse(locks.allSatisfy(exclusiveLockAvailable), "the keyboard did not prewarm its session")
+    waitUntilReleased()
+    XCTAssertTrue(locks.allSatisfy(exclusiveLockAvailable), "a keyboard that never appeared kept its prewarmed session")
+
     let controller = KeyboardViewController()
     controller.loadViewIfNeeded()
     controller.view.frame = CGRect(x: 0, y: 0, width: 414, height: KeyboardViewController.defaultKeyboardHeight)
     controller.applyInputContext(keyboardType: .default, documentIdentifier: UUID())
     controller.view.layoutIfNeeded()
-    XCTAssertTrue(locks.allSatisfy(exclusiveLockAvailable), "the keyboard took the dictionary lease before it appeared")
     let diagnostic = try XCTUnwrap(
       descendants(controller.view).first { $0.accessibilityIdentifier == "diagnosticLabel" } as? UILabel)
     XCTAssertTrue(diagnostic.isHidden, "a keyboard not yet shown reported: \(diagnostic.text ?? "")")
 
     controller.viewWillAppear(false)
+    XCTAssertTrue(controller.session.resumedPrewarmedSession, "the first appearance built its session again")
     XCTAssertFalse(locks.allSatisfy(exclusiveLockAvailable), "a shown keyboard has a session")
     controller.view.layoutIfNeeded()
     for letter in "nihao" {
@@ -3167,6 +3239,9 @@ final class NineKeyKeyboardTests: XCTestCase {
     XCTAssertTrue(try XCTUnwrap(button("candidate-1", in: controller).configuration?.title).contains("你好"))
     controller.viewDidAppear(false)
     XCTAssertTrue(maintenanceTimerRunning(controller), "a shown keyboard runs its two-second dictionary maintenance")
+    // 出现之后过了预建的期限也不放锁。
+    RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+    XCTAssertFalse(locks.allSatisfy(exclusiveLockAvailable), "the prewarm deadline released the session of a shown keyboard")
 
     controller.viewWillDisappear(false)
     XCTAssertTrue(locks.allSatisfy(exclusiveLockAvailable), "the keyboard kept the lease after it was put away")
@@ -4864,8 +4939,9 @@ final class NineKeyKeyboardTests: XCTestCase {
       let expectedLabel = !english && scheme == .stroke ? "切换到笔画"
         : !english && scheme.isMandarinNineKey ? "切换到字母" : "切换到字母键盘"
       XCTAssertEqual(toggle.accessibilityLabel, expectedLabel, context)
-      XCTAssertFalse(shown(try view("symbolLayerRow0", in: controller)), context)
-      XCTAssertFalse(shown(try view("japaneseNineKey", in: controller)), context)
+      // #+= 层和假名九键第一次要画时才建，没建过时不在视图树里，也算没画出来。
+      XCTAssertFalse(descendants(controller.view).contains { $0.accessibilityIdentifier == "symbolLayerRow0" && shown($0) }, context)
+      XCTAssertFalse(descendants(controller.view).contains { $0.accessibilityIdentifier == "japaneseNineKey" && shown($0) }, context)
       XCTAssertTrue(shown(try view("nineKeySidebar", in: controller)), context)
       for digit in 1...9 {
         let key = try button("nineKey\(digit)", in: controller)
@@ -4902,7 +4978,7 @@ final class NineKeyKeyboardTests: XCTestCase {
       XCTAssertEqual(toggle.configuration?.title, moreTitle, "#+= \(context)")
       if scheme == .zhuyin && !english {
         // 大千的 #+= 是共享的每排十键符号行（1–0 一排，有 ; : / - ( ) @），⌫ 在底行，底行的 123 回到数字九宫格。括号和分号的键面跟着「中文标点」换，这里只认不换键面的几个。
-        XCTAssertFalse(shown(try view("symbolLayerRow0", in: controller)), context)
+        XCTAssertFalse(descendants(controller.view).contains { $0.accessibilityIdentifier == "symbolLayerRow0" && shown($0) }, context)
         for symbol in ["1", "0", "@", "-"] {
           XCTAssertNotNil(descendants(controller.view).first { $0.accessibilityLabel == "符号 \(symbol)" && shown($0) },
                           "\(symbol) \(context)")

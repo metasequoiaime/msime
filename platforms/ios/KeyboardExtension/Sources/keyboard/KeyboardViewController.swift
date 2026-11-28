@@ -33,7 +33,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     CGFloat(KeyboardLayoutPreference.heightAdjustment)
   /// 准备引擎选项之前的内存读数。存储属性按声明顺序初始化：前面几个属性（皮肤背景视图、读 App Group 的键盘高度）算进它自己，`keyboard_loaded` 把它记成 `base=`。`session` 到 `viewDidLoad` 才准备，所以与 `session=` 之差除了准备选项（读文档、校验资源），还有其余存储属性和 `loadView` 的开销。
   private let launchMemory = DiagnosticLog.MemorySample.current()
-  /// 这里只准备选项、不建会话：会话一建就在 App Group 里持着词库租约和下载代次的锁，控制器创建时键盘还没出现，也可能永远不出现，进程那时被挂起，iOS 以 0xdead10cc 结束扩展（#10634）。会话在 `viewWillAppear` 里建，在 `viewWillDisappear` 里销毁，锁的持有期不超过键盘的可见期。
+  /// 这里只准备选项、不建会话：会话一建就在 App Group 里持着词库租约和下载代次的锁，控制器创建时键盘还没出现，也可能永远不出现，进程那时被挂起，iOS 以 0xdead10cc 结束扩展（#10634）。会话在 `viewDidLoad` 末尾开着 expiring activity 提前在输入线程上建（`prewarmDictionarySession`），`viewWillAppear` 里接过来，在 `viewWillDisappear` 里销毁；键盘迟迟没出现时到期放掉，系统要挂起扩展之前也先放掉。
   ///
   /// 第一次用到时才准备（`viewDidLoad` 一开始），那时 `hasFullAccess` 已经可信：没有完全访问时 App Group 只读，可写的准备第一步就以 EPERM 失败，键盘打不了字（#10945），所以这时选只读的准备。iOS 在用户切换完全访问时结束扩展进程，进程活着时这个值不变。
   ///
@@ -550,13 +550,13 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
   private var actionDeleteButton: UIButton!
   private var actionGlobeButton: UIButton!
   private var globeWidthConstraint: NSLayoutConstraint?
-  private var japaneseKeys: JapaneseNineKeyView!
+  private var japaneseKeys: JapaneseNineKeyView?
   /// 笔画方案在九键外框里替换 3×3 网格的 2×3 笔画键。
   private var strokeKeys: StrokeKeypadView!
   private weak var japaneseGlobeButton: UIButton?
   private weak var japaneseSpaceButton: UIButton?
   private weak var japaneseReturnButton: UIButton?
-  private var japaneseHeight: NSLayoutConstraint!
+  private var japaneseHeight: NSLayoutConstraint?
   private var nineKeyHeight: NSLayoutConstraint!
   private var nineKeySymbolsButton: UIButton!
   private let punctuationStack = UIStackView()
@@ -708,8 +708,22 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
   private var appearedInWindow = false
   /// 上一次给整棵按键树换装（`applyKeyboardSkin` 里的 `recolor`）时的皮肤和 trait。`viewWillAppear` 和 `viewIsAppearing` 拿它和现在的比，都没变就不再重新换装。
   private var appliedKeySkin: KeyboardTheme?
-  private var appliedKeySkinTraits: UITraitCollection?
-  /// 有按键在窗口外经过 `decorateKey`：阴影色是静态的 CGColor，这时按默认外观解析，要等一次在窗口里的完整换装重新解析。
+  private var appliedKeySkinTraits: KeyColorTraits?
+  /// 按键颜色按其解析的那几项 trait：动态色和换装时解析成 CGColor 的阴影只随明暗、对比度、色域和界面层级变。整份 `UITraitCollection` 拿来比时，键盘从 `viewWillAppear` 到 `viewIsAppearing` 之间宿主补上的无关 trait（尺寸类、布局方向之类）也算变了，第一次出现要在首帧前把整棵按键树多换装一遍（iPhone XR 上每遍约 25-40 ms）。
+  struct KeyColorTraits: Equatable {
+    let style: UIUserInterfaceStyle
+    let contrast: UIAccessibilityContrast
+    let gamut: UIDisplayGamut
+    let level: UIUserInterfaceLevel
+
+    init(_ traits: UITraitCollection) {
+      style = traits.userInterfaceStyle
+      contrast = traits.accessibilityContrast
+      gamut = traits.displayGamut
+      level = traits.userInterfaceLevel
+    }
+  }
+  /// 有按键在窗口外经过 `decorateKey`：阴影色是静态的 CGColor，这时按默认外观解析，要等进了窗口再按真实的 trait 解析一遍（`resolveKeyShadows`）。
   private var keySkinNeedsWindowPass = true
   private var candidatePreeditGapConstraint: NSLayoutConstraint?
   private static let candidateCanvasQueue = DispatchQueue(label: "app.msime.candidate-canvas", qos: .userInitiated)
@@ -1121,6 +1135,24 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     NotificationCenter.default.addObserver(
       self, selector: #selector(noteSessionInBackground), name: .NSExtensionHostDidEnterBackground, object: nil)
     DiagnosticLog.shared.write("keyboard_built \(DiagnosticLog.MemorySample.current().fields)")
+    prewarmDictionarySession()
+  }
+
+  /// 提前建的会话最多等键盘出现这么久，过了还没出现就放掉它的锁；单测改短它。
+  static var prewarmedSessionLifetime: TimeInterval = 5
+
+  /// 在输入线程上提前建引擎会话，与建按键和首次布局并行，`viewWillAppear` 里直接接过来，不再挡在第一帧前面（见 `MetasequoiaInputSessionBridge.prewarmDictionarySession`）。
+  ///
+  /// 会话一建就持着 App Group 里的锁，而控制器建好之后键盘不一定出现（#10634）。所以先开 expiring activity：系统要挂起扩展之前由 `releaseLocksBeforeSuspension` 放锁；过了 `prewarmedSessionLifetime` 还没出现也放掉。
+  private func prewarmDictionarySession() {
+    guard session.dictionarySessionSuspended, !session.initializationFailed else { return }
+    appGroupLockActivity.begin { [weak self] in self?.releaseLocksBeforeSuspension() }
+    session.prewarmDictionarySession()
+    DispatchQueue.main.asyncAfter(deadline: .now() + Self.prewarmedSessionLifetime) { [weak self] in
+      guard let self, !self.isPresented else { return }
+      self.releaseDictionarySession()
+      self.endLockActivityIfReleased()
+    }
   }
 
   override func viewDidAppear(_ animated: Bool) {
@@ -1229,14 +1261,14 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     configureDiagnosticLog()
     DiagnosticLog.shared.write("focus_in \(DiagnosticLog.MemorySample.current().fields)")
     KeyboardUsageReporting.presented(fullAccess: hasFullAccess)
-    // 收起时销毁的会话在这里同步重建，挡在这次出现的第一帧前面；记下耗时，在设备上看它有多重。
+    // 收起时销毁的会话在这里重建：第一次出现接过 `viewDidLoad` 末尾在输入线程上提前建好的那个（`prewarmDictionarySession`），同一个控制器再出现时同步重建，挡在这次出现的第一帧前面；记下耗时和是否接的是预建会话，在设备上看它有多重。
     let rebuildsSession = session.dictionarySessionSuspended
     appGroupLockActivity.begin { [weak self] in self?.releaseLocksBeforeSuspension() }
     let resumeStart = ProcessInfo.processInfo.systemUptime
     do {
       try session.resumeDictionarySession()
       if rebuildsSession {
-        DiagnosticLog.shared.write("dictionary_resumed ms=\(Self.elapsedMilliseconds(since: resumeStart))")
+        DiagnosticLog.shared.write("dictionary_resumed ms=\(Self.elapsedMilliseconds(since: resumeStart)) prewarmed=\(session.resumedPrewarmedSession ? 1 : 0)")
         // 第一次出现之前会话还不在（#10634），`viewDidLoad` 里取到的键面提示表是空的；会话建好了再取一次。以后每次出现重建的会话方案不变，表相同，不重画。
         refreshShuangpinKeyHints()
         updateLetterCaseControls()
@@ -1306,8 +1338,8 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
   /// 到这里视图已经进了窗口、trait 也定了，而第一帧还没画。`viewWillAppear` 时视图通常还不在窗口里：在那里按 trait 和「有按键在窗口外装饰过」判断，`viewDidLoad` 留下的标记会让第一次出现再整棵走一遍，在窗口外走完又把标记留给下一次，每次出现都是完整换装。所以这两项在这里判断，只有确实要补的时候才换装。
   override func viewIsAppearing(_ animated: Bool) {
     super.viewIsAppearing(animated)
-    if keySkinNeedsWindowPass || appliedKeySkin != KeyboardTheme.current || appliedKeySkinTraits != traitCollection {
-      applyKeyboardSkin()
+    if keySkinNeedsWindowPass || appliedKeySkin != KeyboardTheme.current || appliedKeySkinTraits != KeyColorTraits(traitCollection) {
+      applyKeyboardSkin(onlyIfChanged: true)
     }
   }
 
@@ -1608,7 +1640,8 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
   ///
   /// 调用方已经用 `finishComposition` 把组字上屏；还留着组字（个别本地模式和方案的组字不随它结束）时会话拒绝销毁，这时取消剩下的组字再试一次。用户写下的内容已经上屏，取消的只是没上屏的那一截，比扩展连同整个会话被系统结束要好。仍然失败就记一行诊断，真机上据此判断是哪条路径。
   private func releaseDictionarySession() {
-    guard !session.dictionarySessionSuspended else { return }
+    // 挂起时手上还可能有一个提前建好、没交给键盘的会话。
+    guard !session.dictionarySessionSuspended || session.holdsSession else { return }
     let suspendStart = ProcessInfo.processInfo.systemUptime
     // 销毁会话时引擎同步写完选词计数和个人上下文，也在主线程上。
     var released = session.suspendDictionarySession()
@@ -1675,6 +1708,52 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     }
     // 大千注音、14 键和 18 键的各排不在这里建：只有用这几种方案的人用得到，第一次要画它们时由 `ensureAlternateLetterRows` 插到字母行和九键外框之间。
     keyColumn.addArrangedSubview(makeNineKeyLayout())
+    // 假名九键的整块不在这里建：只有用假名九键的人用得到，第一次要画它时由 `ensureJapaneseKeys` 插到九键外框和手写区之间。
+    handwriting.isHidden = true
+    handwriting.onInsert = { [weak self] text in
+      guard let self, inputScheme == .handwriting, isChineseMode else { return }
+      render(session.finishComposition())
+      insertOwnText(ChineseTextConversion.outputString(text, traditional: usesTraditionalOutput), source: .handwriting)
+      playInputClick()
+    }
+    handwriting.onResults = { [weak self] words in
+      guard let self, inputScheme == .handwriting, isChineseMode else { return }
+      handwritingResults = words
+      updateCandidateStrip(preedit: "", candidates: words)
+    }
+    handwriting.canDownload = { [weak self] in self?.hasFullAccess == true }
+    keyColumn.addArrangedSubview(handwriting)
+    // 符号层（#+= 页）和大千的共享符号行也不在这里建：要画它们时由 `ensureSymbolRows` 插到手写区和底行之间。
+    actionRow = makeActionRow()
+    keyColumn.addArrangedSubview(actionRow)
+    installTallReturnKey()
+    installNumberPadColumnSpace()
+    installOneHandSidePad()
+    // 右侧大回车和数字层右列的空格不在任何一行里，单独告诉键区让它们分到相邻键距里靠它们的那一半。
+    root.overlayKeys = [tallReturnKey, numberPadColumnSpace].compactMap { $0 }
+    // 中/英紧挨回车的底行（手机、九键），回车把键帽左边几 pt 让给中/英；别的排法里两者不相邻，不起作用。
+    root.yieldingKey = enterButton
+    root.yieldReceiver = bottomLanguageButton
+    installSplitGaps(in: root)
+    // 分几步拼出来：写成一个长的 + 表达式时，编译器会在类型推断上超时。
+    var standardRows: [UIView] = [numberRow, extraRow]
+    standardRows += letterRowViews
+    standardRowHeights = standardRows.map {
+      ($0, $0.heightAnchor.constraint(equalTo: actionRow.heightAnchor))
+    }
+    // Keep the three keypad rows the same height as the bottom controls.
+    nineKeyHeight = nineKeyContainer.heightAnchor.constraint(
+      equalTo: actionRow.heightAnchor, multiplier: 3, constant: 14)
+    // Extra handwriting space belongs to the canvas, not enlarged Space/Return keys.
+    handwritingActionHeight = actionRow.heightAnchor.constraint(equalToConstant: 44)
+    installGlideTyping(on: root)
+    root.addGestureRecognizer(keyboardCursorPan)
+    updateKeyboardLayout()
+  }
+
+  /// 假名九键的整块（三排假名、标点行和右侧的模式、空白、改行键）第一次要画时才建，插回按键列里原来的位置（九键外框之后、手写区之前）。以前每次出现都建好再藏起来，不用假名九键的人也要为它多建二十来个按键，首帧前的布局和换装也要多走这些按键。
+  private func ensureJapaneseKeys() {
+    guard japaneseKeys == nil else { return }
     let japaneseSymbols = makeKey(title: "123", accessibilityLabel: "切换到数字和符号") { [weak self] in
       self?.countKeyPress(TypingKeyID.layer)
       self?.toggleLayout()
@@ -1708,7 +1787,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     (japaneseReturn as? KeyboardKeyButton)?.pressSoundClass = .enter
     japaneseSpaceButton = japaneseSpace
     japaneseReturnButton = japaneseReturn
-    japaneseKeys = JapaneseNineKeyView(makeKey: { [unowned self] title, label, action in
+    let japaneseKeys = JapaneseNineKeyView(makeKey: { [unowned self] title, label, action in
       makeKey(title: title, accessibilityLabel: label, action: action)
     }, makeDelete: { [unowned self] in makeDeleteKey() },
        sideKeys: [japaneseSpace, japaneseReturn],
@@ -1727,62 +1806,17 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
       playInputClick()
       render(session.cycleKanaVariant())
     }
-    keyColumn.addArrangedSubview(japaneseKeys)
-    handwriting.isHidden = true
-    handwriting.onInsert = { [weak self] text in
-      guard let self, inputScheme == .handwriting, isChineseMode else { return }
-      render(session.finishComposition())
-      insertOwnText(ChineseTextConversion.outputString(text, traditional: usesTraditionalOutput), source: .handwriting)
-      playInputClick()
-    }
-    handwriting.onResults = { [weak self] words in
-      guard let self, inputScheme == .handwriting, isChineseMode else { return }
-      handwritingResults = words
-      updateCandidateStrip(preedit: "", candidates: words)
-    }
-    handwriting.canDownload = { [weak self] in self?.hasFullAccess == true }
-    keyColumn.addArrangedSubview(handwriting)
-    for row in symbolRows {
-      let rowView = makeSymbolRow(row)
-      rowView.isHidden = true
-      symbolRowViews.append(rowView)
-      keyColumn.addArrangedSubview(rowView)
-    }
-    for index in 0..<3 {
-      let rowView = makeSymbolLayerRow(index)
-      rowView.isHidden = true
-      symbolLayerRowViews.append(rowView)
-      keyColumn.addArrangedSubview(rowView)
-    }
-    actionRow = makeActionRow()
-    keyColumn.addArrangedSubview(actionRow)
-    installTallReturnKey()
-    installNumberPadColumnSpace()
-    installOneHandSidePad()
-    // 右侧大回车和数字层右列的空格不在任何一行里，单独告诉键区让它们分到相邻键距里靠它们的那一半。
-    root.overlayKeys = [tallReturnKey, numberPadColumnSpace].compactMap { $0 }
-    // 中/英紧挨回车的底行（手机、九键），回车把键帽左边几 pt 让给中/英；别的排法里两者不相邻，不起作用。
-    root.yieldingKey = enterButton
-    root.yieldReceiver = bottomLanguageButton
-    installSplitGaps(in: root)
-    // 分几步拼出来：写成一个长的 + 表达式时，编译器会在类型推断上超时。
-    var standardRows: [UIView] = [numberRow, extraRow]
-    standardRows += letterRowViews
-    standardRows += symbolRowViews
-    standardRows += symbolLayerRowViews as [UIView]
-    standardRowHeights = standardRows.map {
-      ($0, $0.heightAnchor.constraint(equalTo: actionRow.heightAnchor))
-    }
-    // Keep the three keypad rows the same height as the bottom controls.
-    nineKeyHeight = nineKeyContainer.heightAnchor.constraint(
-      equalTo: actionRow.heightAnchor, multiplier: 3, constant: 14)
+    self.japaneseKeys = japaneseKeys
+    japaneseKeys.isHidden = true
+    keyColumn.insertArrangedSubview(
+      japaneseKeys, at: keyColumn.arrangedSubviews.firstIndex(of: handwriting) ?? keyColumn.arrangedSubviews.count)
     // The kana surface now has a dedicated punctuation row beneath the three kana rows.
     japaneseHeight = japaneseKeys.heightAnchor.constraint(equalToConstant: Self.japaneseKeyBlockHeight)
-    // Extra handwriting space belongs to the canvas, not enlarged Space/Return keys.
-    handwritingActionHeight = actionRow.heightAnchor.constraint(equalToConstant: 44)
-    installGlideTyping(on: root)
-    root.addGestureRecognizer(keyboardCursorPan)
-    updateKeyboardLayout()
+    japaneseKeys.setComposing(hasComposition)
+    updateSpaceKeyTitle()
+    updateReturnKey()
+    // 与 `insertAlternateLetterRows` 相同：建键时按键不在窗口里，阴影色按默认外观解析；键盘开着时才建的键在这里按窗口的 trait 补上。
+    if view.window != nil { Self.resolveShadows(in: japaneseKeys, skin: KeyboardTheme.current) }
   }
 
   /// 顶栏下面的那一行：填满它的按键列，以及单手模式的侧栏；侧栏默认隐藏，由 `applyOneHanded` 显示在按键的另一侧。iPad 单手时这一行里还有空出来那一侧的空白和侧边数字键盘（`installOneHandSidePad` 建它的键），默认也隐藏。这一行总是从左到右排列，因为存储的模式记的就是按键靠哪一侧。
@@ -2183,31 +2217,34 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
   /// 中缝要有自己的宽度，所以原来 `.fillEqually` 的排改成 `.fill` 再给字符键加上等宽约束，不分离时排出来和原来一样。字符键的中缝位置按 `KeyboardSplitLayout.leftKeyCount` 定，是固定的，不随 `;` 等键的显隐移动；底部那一排的中缝在两个空格键之间。
   private func installSplitGaps(in root: UIStackView) {
     let rows = ([numberRowView as UIView?, symbolExtraRowView as UIView?].compactMap { $0 } + letterRowViews + symbolRowViews + symbolLayerRowViews).compactMap { $0 as? UIStackView }
-    for row in rows {
-      // 第三排 ⇧、⌫ 旁边撑空隙的占位格（`installPhoneThirdRowSpacers`）不是字符键，不参与中缝的位置。
-      let characterKeys = row.arrangedSubviews.filter { !($0 is KeyRoutingSpacer) && ($0 as? KeyboardKeyButton)?.isFunctionKey != true }
-      guard !characterKeys.isEmpty else { continue }
-      if row.distribution == .fillEqually {
-        row.distribution = .fill
-        for key in characterKeys.dropFirst() {
-          let width = key.widthAnchor.constraint(equalTo: characterKeys[0].widthAnchor)
-          // `;` 只在微软双拼和粤语双拼下显示：等宽约束低于 required，让 stack view 隐藏它时的零宽约束胜出。
-          if key === microsoftFinalKey { width.priority = .init(999) }
-          width.isActive = true
-        }
-      }
-      insertSplitGap(into: row, after: characterKeys[KeyboardSplitLayout.leftKeyCount(characterKeys.count) - 1], root: root)
-      // 第三排字母：手机键面没有 ，。，按看得见的七个字母另插一段中缝（见 `tabletOnlySplitGap`）。
-      if let comma = letterRowPunctuationKeys.first, characterKeys.contains(where: { $0 === comma }) {
-        tabletOnlySplitGap = splitGaps.last
-        let letters = characterKeys.filter { key in !letterRowPunctuationKeys.contains { $0 === key } }
-        insertSplitGap(into: row, after: letters[KeyboardSplitLayout.leftKeyCount(letters.count) - 1], root: root)
-        phoneOnlySplitGap = splitGaps.last
-      }
-    }
+    for row in rows { installSplitGap(inRow: row, root: root) }
     if let space = spaceButton {
       insertSplitGap(into: actionRow, after: space, root: root)
       actionSplitGap = splitGaps.last
+    }
+  }
+
+  /// 给一排字符键插中缝；`installSplitGaps` 对首屏建的各排调它，后建的符号行由 `ensureSymbolRows` 补上。
+  private func installSplitGap(inRow row: UIStackView, root: UIStackView) {
+    // 第三排 ⇧、⌫ 旁边撑空隙的占位格（`installPhoneThirdRowSpacers`）不是字符键，不参与中缝的位置。
+    let characterKeys = row.arrangedSubviews.filter { !($0 is KeyRoutingSpacer) && ($0 as? KeyboardKeyButton)?.isFunctionKey != true }
+    guard !characterKeys.isEmpty else { return }
+    if row.distribution == .fillEqually {
+      row.distribution = .fill
+      for key in characterKeys.dropFirst() {
+        let width = key.widthAnchor.constraint(equalTo: characterKeys[0].widthAnchor)
+        // `;` 只在微软双拼和粤语双拼下显示：等宽约束低于 required，让 stack view 隐藏它时的零宽约束胜出。
+        if key === microsoftFinalKey { width.priority = .init(999) }
+        width.isActive = true
+      }
+    }
+    insertSplitGap(into: row, after: characterKeys[KeyboardSplitLayout.leftKeyCount(characterKeys.count) - 1], root: root)
+    // 第三排字母：手机键面没有 ，。，按看得见的七个字母另插一段中缝（见 `tabletOnlySplitGap`）。
+    if let comma = letterRowPunctuationKeys.first, characterKeys.contains(where: { $0 === comma }) {
+      tabletOnlySplitGap = splitGaps.last
+      let letters = characterKeys.filter { key in !letterRowPunctuationKeys.contains { $0 === key } }
+      insertSplitGap(into: row, after: letters[KeyboardSplitLayout.leftKeyCount(letters.count) - 1], root: root)
+      phoneOnlySplitGap = splitGaps.last
     }
   }
 
@@ -8216,7 +8253,23 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     }
   }
 
-  /// 把后建的几排按原来的顺序插进按键列（字母行之后、九键外框之前），先藏着，并补上原来在 `installKeyboard` 里给的东西：与底行等高的约束（`updateKeyboardLayout` 末尾按显隐启用）和当前键距（`applyLayoutPreferences` 只在几何变化时才重设）。
+  /// 符号层的三排（`shared` 为 false 时）和大千 #+= 用的每排十键的共享符号行（`shared`）第一次要画时才建，按原来的顺序插在底行之前，建好后一直留着。大多数人打开键盘时用不到它们，以前每次出现都建好四十来个按键再藏起来，首帧前的布局和换装也要多走这些按键。
+  private func ensureSymbolRows(shared: Bool, layer: Bool) {
+    guard let actionRow else { return }
+    if shared && symbolRowViews.isEmpty {
+      let rows = symbolRows.map { makeSymbolRow($0) }
+      symbolRowViews = rows
+      insertAlternateLetterRows(rows, before: symbolLayerRowViews.first ?? actionRow)
+      if let root = keyboardRoot { rows.forEach { installSplitGap(inRow: $0, root: root) } }
+    }
+    if layer && symbolLayerRowViews.isEmpty {
+      symbolLayerRowViews = (0..<3).map { makeSymbolLayerRow($0) }
+      insertAlternateLetterRows(symbolLayerRowViews, before: actionRow)
+      if let root = keyboardRoot { symbolLayerRowViews.forEach { installSplitGap(inRow: $0, root: root) } }
+    }
+  }
+
+  /// 把后建的几排按原来的顺序插到按键列里 `anchor` 之前，先藏着，并补上原来在 `installKeyboard` 里给的东西：与底行等高的约束（`updateKeyboardLayout` 末尾按显隐启用）和当前键距（`applyLayoutPreferences` 只在几何变化时才重设）。
   private func insertAlternateLetterRows(_ rows: [UIView], before anchor: UIView) {
     var index = keyColumn.arrangedSubviews.firstIndex(of: anchor) ?? keyColumn.arrangedSubviews.count
     for row in rows {
@@ -8247,6 +8300,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     // 假名九键的键面（`kanaFace`）只在字母层画假名网格（`kana`）；123 和别的键面一样打开数字九宫格，#+= 是设计稿的符号层，两者都用底行，假名网格自己的数字层不再出现。
     let kanaFace = isChineseMode && inputScheme == .japaneseNineKey && !isInLocalMode
     let kana = kanaFace && !showsSymbols
+    if kana { ensureJapaneseKeys() }
     japaneseKeys?.isHidden = !kana
     japaneseHeight?.constant = Self.japaneseKeyBlockHeight
     japaneseHeight?.isActive = kana
@@ -8283,6 +8337,8 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     let numberPad = numberPadShown
     let nineKeyFrame = (nineKey && !showsSymbols) || strokePad || numberPad
     let symbolLayer = Self.drawsSymbolLayer(symbols: showsSymbols, numberPad: numberPad, dachen: dachen)
+    // 要画的符号行这时才建：赶在下面按分离与否设中缝的显隐之前，新建的行插的中缝才会跟着显示。
+    ensureSymbolRows(shared: showsSymbols && !kana && !nineKeyFrame && !symbolLayer, layer: symbolLayer)
     let letterRowsShown = !(showsSymbols || nineKeyFrame || writes || kana || dachen || fourteenKey)
     letterRowViews.forEach { $0.isHidden = !letterRowsShown }
     keyColumn.spacing = keyColumnSpacing
@@ -9058,7 +9114,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     guard gestureRecognizer.name == "keyboardCursorPan" else { return true }
     guard cursorSwipeEnabled, let root = keyboardRoot as? KeyAreaStackView,
           let touched = touch.view, touched.isDescendant(of: root),
-          !touched.isDescendant(of: japaneseKeys),
+          !(japaneseKeys.map { touched.isDescendant(of: $0) } ?? false),
           // iPad 单手的侧边数字键盘不挂横滑光标，那里的横滑照常是按键。
           !touched.isDescendant(of: oneHandSidePad),
           !root.gapRoutingExclusions.contains(where: { touched.isDescendant(of: $0) }) else { return false }
@@ -11056,7 +11112,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
       configuration.background.backgroundColor = .clear
       configuration.background.cornerRadius = 0
       configuration.background.strokeWidth = 0
-      button.configuration = configuration
+      if button.configuration != configuration { button.configuration = configuration }
       button.layer.shadowOpacity = 0
       return
     }
@@ -11064,7 +11120,8 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     configuration.background.cornerRadius = skin.cornerRadius
     configuration.background.strokeWidth = skin.borderWidth
     configuration.background.strokeColor = skin.borderColor
-    button.configuration = configuration
+    // 同 `recolorKeys`：配置没变就不赋值。
+    if button.configuration != configuration { button.configuration = configuration }
     button.layer.shadowColor = skin.shadowColor.resolvedColor(with: button.traitCollection).cgColor
     button.layer.shadowOpacity = skin.hasShadow ? 1 : 0
     button.layer.shadowRadius = skin.shadowRadius
@@ -11785,8 +11842,10 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
   /// 给键盘换上 `KeyboardTheme.current`。`onlyIfChanged` 时（每次出现由 `viewWillAppear` 调用），皮肤和 trait 都与上一次换装相同、也没有按键在窗口外建过，就跳过重画背景、重走整棵按键树重设每个按键的配置这些重活；按键状态相关的更新（回车、方案键、工具栏、候选条）照常做。视图不在窗口里时只看皮肤：trait 还没定，在窗口外走的一遍也只会留下标记让 `viewIsAppearing` 再走一遍，这两项交给它判断。
   private func applyKeyboardSkin(onlyIfChanged: Bool = false) {
     let skin = KeyboardTheme.current
-    let reskinsKeys = !onlyIfChanged || appliedKeySkin != skin
-      || (view.window != nil && (keySkinNeedsWindowPass || appliedKeySkinTraits != traitCollection))
+    let skinChanged = !onlyIfChanged || appliedKeySkin != skin
+    let needsWindowPass = view.window != nil
+      && (keySkinNeedsWindowPass || appliedKeySkinTraits != KeyColorTraits(traitCollection))
+    let reskinsKeys = skinChanged || needsWindowPass
     if reskinsKeys {
       handwriting.canvas.setNeedsDisplay()
       replyModel.objectWillChange.send()
@@ -11794,7 +11853,12 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     candidatePalette = currentCandidatePalette()
     refreshCandidatePalette()
     candidateButtonStyleRevision &+= 1
-    if reskinsKeys { recolorKeys(skin) }
+    // 皮肤没变、只差在窗口里按真实 trait 解析一遍时，不重设每个按键的配置（配置里的颜色是动态色，自己会跟着 trait 解析），只重新解析阴影这一种静态 CGColor。重设配置是换装里最贵的一步，首次出现时在窗口外和窗口里各走一遍整棵树，iPhone XR 上每遍约 45 ms。
+    if skinChanged {
+      recolorKeys(skin)
+    } else if needsWindowPass {
+      resolveKeyShadows(skin)
+    }
     styleReturnKey()
     updateLanguageModeButton()
     updateSchemeButton()
@@ -11818,6 +11882,21 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     applyCandidateAppearance()
   }
 
+  /// 窗口里的补走：只把 `decorateKey` 按当时 trait 解析的阴影色按现在的 trait 重新解析，按键配置不动。
+  private func resolveKeyShadows(_ skin: KeyboardTheme) {
+    Self.resolveShadows(in: view, skin: skin)
+    appliedKeySkinTraits = KeyColorTraits(traitCollection)
+    keySkinNeedsWindowPass = view.window == nil
+  }
+
+  /// 把 `root` 下面画阴影的按键（`decorateKey` 给的）的阴影色按各自现在的 trait 重新解析。
+  private static func resolveShadows(in root: UIView, skin: KeyboardTheme) {
+    if let button = root as? UIButton, button.layer.shadowOpacity > 0 {
+      button.layer.shadowColor = skin.shadowColor.resolvedColor(with: button.traitCollection).cgColor
+    }
+    root.subviews.forEach { resolveShadows(in: $0, skin: skin) }
+  }
+
   /// 换装里的重活：键盘背景、整棵按键树和回车键的配置。每个按键重设一遍配置，设计皮肤还要重画每个按键表面，键盘图片或花纹的背景整块重画。
   private func recolorKeys(_ skin: KeyboardTheme) {
     // 把背景交给系统底板时不是完全透明，而是铺一层几乎看不出的 `nativeBackgroundFill`，按键之间的空白也带内容（#10173）。只铺这一层不够：#7682 里背后不透明的根视图没让透明按钮收到触摸，所以面板、网格、格子和候选栏各自也铺一层，见 `nativeBackgroundFill`。
@@ -11838,7 +11917,8 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         if configuration.background.strokeWidth > 0, (configuration.background.strokeColor?.cgColor.alpha ?? 0) > 0 {
           configuration.background.strokeColor = skin.accent.withAlphaComponent(0.3)
         }
-        button.configuration = configuration
+        // 设配置会让按键整套重新解析配置、到布局时再应用一遍；刚按当前皮肤建好的按键（首次出现时 `viewDidLoad` 的这一遍）什么也没变，跳过这次赋值。
+        if button.configuration != configuration { button.configuration = configuration }
         if let color = configuration.background.backgroundColor, color.cgColor.alpha > 0 { decorateKey(button) }
       }
       if node.accessibilityIdentifier == "nineKeySidebar" || node.accessibilityIdentifier == "candidateStrip" {
@@ -11862,7 +11942,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
       decorateKey(enter)
     }
     appliedKeySkin = skin
-    appliedKeySkinTraits = traitCollection
+    appliedKeySkinTraits = KeyColorTraits(traitCollection)
     // 在窗口外走完的这一遍，阴影色仍按默认外观解析，下一次出现还要再走。
     keySkinNeedsWindowPass = view.window == nil
     // 在设备上确认出现时重走按键树的次数：皮肤没变时再出现应当一行都没有。
