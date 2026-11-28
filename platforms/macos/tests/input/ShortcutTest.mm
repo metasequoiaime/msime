@@ -374,6 +374,8 @@ static void CheckMenu(NSMenu *menu, id controller) {
 // Plays secure event input, which is window-server state a test cannot turn on. Left at NO it also keeps a test from inheriting the machine's state: a locked screen or another process's password field turns it on for everyone.
 @property(nonatomic) BOOL secureInput;
 @property(nonatomic) NSUInteger paletteCalls;
+// 打开系统字符检视器那一刻客户端已上屏的文字，用来断言先上屏组字、再开面板。
+@property(nonatomic, copy) NSString *committedAtPalette;
 @property(nonatomic) NSUInteger screenKeyboardCalls;
 @property(nonatomic) NSUInteger restartCalls;
 @property(nonatomic) NSUInteger terminationCalls;
@@ -622,7 +624,11 @@ static void TestKeyLatencyIsLoggedWithoutTheKey() {
     if ([self valueForKey:@"session"]) [super prepareSession];
 }
 - (BOOL)secureEventInputActive { return self.secureInput; }
-- (void)showSystemCharacterPalette { ++self.paletteCalls; }
+- (void)showSystemCharacterPalette {
+    ++self.paletteCalls;
+    id client = [self valueForKey:@"activeClient"];
+    self.committedAtPalette = [client respondsToSelector:@selector(committed)] ? [client committed] : nil;
+}
 - (void)showScreenKeyboard:(id)sender { (void)sender; ++self.screenKeyboardCalls; }
 - (void)restartCurrentInputMethod { ++self.restartCalls; }
 - (void)terminateCurrentInputMethod { ++self.terminationCalls; }
@@ -3015,6 +3021,22 @@ static void ForgetSystemInputMode() {
 }
 @end
 
+static NSString *switchContextMode;
+static NSUInteger switchContextReads;
+// Fixed system state for the switched_away diagnostics, so the line does not depend on what the test machine's secure input or frontmost app happen to be.
+static MSIMEInputSourceSwitchContext SyntheticSwitchContext(NSString *mode) {
+    ++switchContextReads;
+    switchContextMode = mode;
+    MSIMEInputSourceSwitchContext context;
+    context.secureInput = true;
+    context.secureInputPID = 4242;
+    context.secureInputOwner = @"org.example.secure-owner";
+    context.frontmostBundle = @"org.example.front";
+    context.modeEnabled = 1;
+    context.modeSelectable = 0;
+    context.msSinceActivation = 7;
+    return context;
+}
 static void DrainMainQueue();
 
 // 系统从 ASCII 恢复输入法时只校准已经选中的模式；排队期间换客户端、失焦和后续激活都不能留下旧请求。
@@ -3100,6 +3122,83 @@ static void TestRestoredInputModeActivation() {
     MSIMERemoveTestPreferenceSuite(defaults, suite);
 }
 
+@interface RestoredAvailableModesController : RestoredInputModeController
+@end
+@implementation RestoredAvailableModesController
+- (MSIMEInputModeAvailability)inputModeAvailability {
+    return +[](NSString *identifier) -> BOOL { return MSIMEIsInputModeID(identifier); };
+}
+@end
+
+// 在 ABC 上从输入菜单直接选「五」、设置里是全拼：激活先于系统的报告时，校准记下「五」，随后的报告成了重复。以前方案留在全拼、菜单栏还被选回「中」，只有到设置里点五笔才生效；现在校准按报告的规则把方案换成五笔，之后的报告不再改动。回到离开时的入口、系统恢复输入源的那段时间照旧不改方案。
+static void TestActivationAdoptsPickedSchemeMode() {
+    NSString *suite = [@"msime.activation-picked-mode." stringByAppendingString:NSUUID.UUID.UUIDString];
+    NSUserDefaults *defaults = [[NSUserDefaults alloc] initWithSuiteName:suite];
+    MSIMEAppearancePreferences *appearance = [[MSIMEAppearancePreferences alloc] initWithDefaults:defaults];
+    appearance.englishMode = NO;
+    appearance.inputModeStatusItem = NO;
+    ModeSelectingClient *client = nil;
+    auto activate = [&](NSString *left, NSString *selected) {
+        appearance.inputScheme = @"quanpin";
+        appearance.englishMode = NO;
+        RestoredAvailableModesController *controller = [RestoredAvailableModesController alloc];
+        [controller setValue:appearance forKey:@"appearance"];
+        [controller setValue:[ShortcutSession new] forKey:@"session"];
+        [controller setValue:@{@"editing_text":@"", @"candidates":@[]} forKey:@"view"];
+        client = [ModeSelectingClient new];
+        [controller setValue:client forKey:@"activeClient"];
+        controller.selectedSource = selected;
+        ForgetSystemInputMode();
+        MSIMESharedSystemInputModeState().left = left;
+        MSIMEFocusedController = controller;
+        return controller;
+    };
+
+    // 离开时在「中」，从 ABC 选「五」。
+    RestoredAvailableModesController *controller = activate(MSIMEChineseInputModeID, MSIMEWubiInputModeID);
+    [controller scheduleSystemInputModeSyncForClient:client];
+    DrainMainQueue();
+    assert([appearance.inputScheme isEqual:@"wubi"] && !appearance.englishMode);
+    assert(client.selectedModes.count == 0);
+    assert([[defaults stringForKey:@"MSIMEClientInputScheme"] isEqual:@"wubi"]);
+    [controller systemDidReportInputMode:MSIMEWubiInputModeID client:client];
+    assert([appearance.inputScheme isEqual:@"wubi"] && client.selectedModes.count == 0);
+
+    // 进程刚启动（离开时的入口未知）就落在「五」上，同样是五笔。
+    controller = activate(nil, MSIMEWubiInputModeID);
+    [controller scheduleSystemInputModeSyncForClient:client];
+    DrainMainQueue();
+    assert([appearance.inputScheme isEqual:@"wubi"] && client.selectedModes.count == 0);
+
+    // 离开时就在「五」、之后在设置里改成了全拼：系统把人送回「五」不是选择，方案留在全拼，菜单栏选回「中」。
+    controller = activate(MSIMEWubiInputModeID, MSIMEWubiInputModeID);
+    [controller scheduleSystemInputModeSyncForClient:client];
+    DrainMainQueue();
+    assert([appearance.inputScheme isEqual:@"quanpin"]);
+    assert([client.selectedModes isEqual:@[MSIMEChineseInputModeID]]);
+
+    // 唤醒、解锁时系统恢复输入源：不改方案。
+    controller = activate(MSIMEChineseInputModeID, MSIMEWubiInputModeID);
+    MSIMEHoldSystemInputModeRestore(MSIMESharedSystemInputModeState());
+    [controller scheduleSystemInputModeSyncForClient:client];
+    DrainMainQueue();
+    assert([appearance.inputScheme isEqual:@"quanpin"]);
+    MSIMESharedSystemInputModeState().restoringUntil = 0;
+
+    // 报告先到、已经被采纳时，校准不再重复处理。
+    controller = activate(MSIMEChineseInputModeID, MSIMEWubiInputModeID);
+    [controller systemDidReportInputMode:MSIMEWubiInputModeID client:client];
+    assert([appearance.inputScheme isEqual:@"wubi"]);
+    appearance.inputScheme = @"quanpin";
+    [controller scheduleSystemInputModeSyncForClient:client];
+    DrainMainQueue();
+    assert([appearance.inputScheme isEqual:@"quanpin"]);
+
+    MSIMEFocusedController = nil;
+    ForgetSystemInputMode();
+    MSIMERemoveTestPreferenceSuite(defaults, suite);
+}
+
 // 系统输入菜单里的模式可用性由测试决定：TestSystemInputModeReport 用真实的 TIS 查询，CI 上「双」没有启用，切回分支在那里分不出修复前后。
 @interface AvailableModesController : ModeController
 @end
@@ -3150,11 +3249,24 @@ static void TestSwitchBackKeepsShuangpin() {
     assert([appearance.inputScheme isEqual:@"shuangpin"]);
     assert([client.selectedModes isEqualToArray:(@[MSIMEShuangpinInputModeID, MSIMEShuangpinInputModeID])]);
 
-    // 切回后先在水杉里按了键，之后报告的「中」是用户的选择。
+    // #11391：切回后立刻打字，切回时的「中」报告排在第一个键后面才到。这份迟到的报告仍按切回处理，设置里的双拼不被改成全拼，菜单栏选回「双」；切回处理过之后再报告「中」才是用户的选择。
     client = switchBack();
     assert(MSIMERecordRestoredSystemInputMode(MSIMESharedSystemInputModeState(), MSIMEShuangpinInputModeID));
     [controller handleEvent:KeypadKey(122, [NSString stringWithFormat:@"%C", (unichar)NSF1FunctionKey], 0, NO) client:client];
     assert(!MSIMESharedSystemInputModeState().switchedIn);
+    assert(MSIMESystemInputModeSwitchedIn(MSIMESharedSystemInputModeState(), NSProcessInfo.processInfo.systemUptime));
+    [controller systemDidReportInputMode:MSIMEChineseInputModeID client:client];
+    assert([appearance.inputScheme isEqual:@"shuangpin"]);
+    assert([client.selectedModes isEqualToArray:@[MSIMEShuangpinInputModeID]]);
+    assert(!MSIMESystemInputModeSwitchedIn(MSIMESharedSystemInputModeState(), NSProcessInfo.processInfo.systemUptime));
+    [controller systemDidReportInputMode:MSIMEChineseInputModeID client:client];
+    assert([appearance.inputScheme isEqual:@"quanpin"]);
+
+    // 切回后按过键、迟到窗口也已经过去，之后报告的「中」是用户在输入菜单里的选择。窗口过去用把截止时间挪到此刻之前来模拟。
+    client = switchBack();
+    assert(MSIMERecordRestoredSystemInputMode(MSIMESharedSystemInputModeState(), MSIMEShuangpinInputModeID));
+    [controller handleEvent:KeypadKey(122, [NSString stringWithFormat:@"%C", (unichar)NSF1FunctionKey], 0, NO) client:client];
+    MSIMESharedSystemInputModeState().switchInLateUntil = NSProcessInfo.processInfo.systemUptime - 1;
     [controller systemDidReportInputMode:MSIMEChineseInputModeID client:client];
     assert([appearance.inputScheme isEqual:@"quanpin"]);
 
@@ -3212,6 +3324,105 @@ static void TestSwitchBackKeepsShuangpin() {
     assert([appearance.inputScheme isEqual:@"shuangpin"]);
 
     MSIMEFocusedController = nil;
+    ForgetSystemInputMode();
+    MSIMERemoveTestPreferenceSuite(defaults, suite);
+}
+
+// 系统输入法列表里只有测试指定的那几个入口，模拟用户只加了「水杉双拼」之类的情形。
+static NSSet<NSString *> *ListedInputModes = nil;
+@interface ListedModesController : ModeController
+@end
+@implementation ListedModesController
+- (MSIMEInputModeAvailability)inputModeAvailability {
+    return +[](NSString *identifier) -> BOOL { return [ListedInputModes containsObject:identifier]; };
+}
+@end
+
+// #11911：系统输入法列表里只加了「水杉双拼」（和「水杉英文」），设置里选的是全拼。重新登录、更新后切进来时系统只能落在「双」上，离开时的入口还不知道，以前这份报告把方案改成双拼；它不是用户的选择，方案留在全拼，菜单栏也不去选一个列表里没有的「中」。在英文和中文之间来回之后再报告「双」也一样。列表里还有别的中文入口时，选「双」仍是用户的选择。
+static void TestOnlyListedShuangpinKeepsSavedScheme() {
+    NSString *suite = [@"msime.only-shuangpin." stringByAppendingString:NSUUID.UUID.UUIDString];
+    NSUserDefaults *defaults = [[NSUserDefaults alloc] initWithSuiteName:suite];
+    MSIMEAppearancePreferences *appearance = [[MSIMEAppearancePreferences alloc] initWithDefaults:defaults];
+    appearance.englishMode = NO;
+    appearance.inputModeStatusItem = NO;
+    ListedModesController *controller = [ListedModesController alloc];
+    [controller setValue:appearance forKey:@"appearance"];
+    [controller setValue:[ShortcutSession new] forKey:@"session"];
+    [controller setValue:@{@"editing_text":@"", @"candidates":@[]} forKey:@"view"];
+    MSIMEFocusedController = controller;
+    auto freshProcess = [&](NSArray<NSString *> *listed) -> ModeSelectingClient * {
+        ListedInputModes = [NSSet setWithArray:listed];
+        appearance.inputScheme = @"quanpin";
+        appearance.englishMode = NO;
+        ForgetSystemInputMode();
+        ModeSelectingClient *client = [ModeSelectingClient new];
+        [controller setValue:client forKey:@"activeClient"];
+        return client;
+    };
+
+    ModeSelectingClient *client = freshProcess(@[MSIMEShuangpinInputModeID, MSIMEEnglishInputModeID]);
+    [controller systemDidReportInputMode:MSIMEShuangpinInputModeID client:client];
+    assert([appearance.inputScheme isEqual:@"quanpin"] && !appearance.englishMode);
+    assert(client.selectedModes.count == 0);
+    assert([[defaults stringForKey:@"MSIMEClientInputScheme"] isEqual:@"quanpin"]);
+
+    // 切到「英」再从输入菜单选回「双」：仍是唯一的中文入口，方案不动。
+    [controller systemDidReportInputMode:MSIMEEnglishInputModeID client:client];
+    assert(appearance.englishMode && [appearance.inputScheme isEqual:@"quanpin"]);
+    [controller systemDidReportInputMode:MSIMEShuangpinInputModeID client:client];
+    assert(!appearance.englishMode && [appearance.inputScheme isEqual:@"quanpin"]);
+
+    // #11963：在「双」上按 Shift 进英文再按 Shift 回中文。菜单栏选「英」，回中文时「水杉全拼」不在列表里，选唯一的中文入口「双」，不停在「英」上；方案仍是全拼。系统随后送来的「双」回执不改方案，也不再触发选择。
+    const NSUInteger beforeToggle = client.selectedModes.count;
+    [controller setEnglishInputMode:YES];
+    assert([client.selectedModes.lastObject isEqual:MSIMEEnglishInputModeID] && client.selectedModes.count == beforeToggle + 1);
+    [controller setEnglishInputMode:NO];
+    assert(!appearance.englishMode && [appearance.inputScheme isEqual:@"quanpin"]);
+    assert([client.selectedModes.lastObject isEqual:MSIMEShuangpinInputModeID] && client.selectedModes.count == beforeToggle + 2);
+    assert([MSIMESharedSystemInputModeState().current isEqualToString:MSIMEShuangpinInputModeID]);
+    [controller systemDidReportInputMode:MSIMEShuangpinInputModeID client:client];
+    assert(!appearance.englishMode && [appearance.inputScheme isEqual:@"quanpin"] && client.selectedModes.count == beforeToggle + 2);
+    assert([[defaults stringForKey:@"MSIMEClientInputScheme"] isEqual:@"quanpin"]);
+    // 同步发回回执的客户端也一样。
+    EchoModeSelectingClient *echoClient = [EchoModeSelectingClient new];
+    echoClient.controller = controller;
+    [controller setValue:echoClient forKey:@"activeClient"];
+    [controller setEnglishInputMode:YES];
+    [controller setEnglishInputMode:NO];
+    assert([echoClient.selectedModes isEqualToArray:(@[MSIMEEnglishInputModeID, MSIMEShuangpinInputModeID])]);
+    assert(!appearance.englishMode && [appearance.inputScheme isEqual:@"quanpin"]);
+    [controller systemDidReportInputMode:MSIMEShuangpinInputModeID client:echoClient];
+    assert([appearance.inputScheme isEqual:@"quanpin"] && echoClient.selectedModes.count == 2);
+    [controller setValue:client forKey:@"activeClient"];
+
+    // 列表里有「水杉全拼」时照旧选「中」。
+    ListedInputModes = [NSSet setWithArray:@[MSIMEChineseInputModeID, MSIMEShuangpinInputModeID, MSIMEEnglishInputModeID]];
+    [controller setEnglishInputMode:YES];
+    [controller setEnglishInputMode:NO];
+    assert([client.selectedModes.lastObject isEqual:MSIMEChineseInputModeID] && [appearance.inputScheme isEqual:@"quanpin"]);
+
+    // 列表里只有「双」和「日」：切到「日」再选回「双」，「日」自己的入口在列表里，但看的是存的中文方案（全拼）的入口，方案回到全拼，不存成双拼。
+    client = freshProcess(@[MSIMEShuangpinInputModeID, MSIMEJapaneseInputModeID, MSIMEEnglishInputModeID]);
+    [controller systemDidReportInputMode:MSIMEShuangpinInputModeID client:client];
+    assert([appearance.inputScheme isEqual:@"quanpin"]);
+    [controller systemDidReportInputMode:MSIMEJapaneseInputModeID client:client];
+    assert([appearance.inputScheme isEqual:@"japanese"] && [appearance.lastChineseScheme isEqual:@"quanpin"]);
+    [controller systemDidReportInputMode:MSIMEShuangpinInputModeID client:client];
+    assert([appearance.inputScheme isEqual:@"quanpin"] && !appearance.englishMode);
+    assert([[defaults stringForKey:@"MSIMEClientInputScheme"] isEqual:@"quanpin"]);
+
+    // 「双」和「五」都在列表里：选「双」是用户在两个入口之间挑的，方案改成双拼。
+    client = freshProcess(@[MSIMEShuangpinInputModeID, MSIMEWubiInputModeID, MSIMEEnglishInputModeID]);
+    [controller systemDidReportInputMode:MSIMEShuangpinInputModeID client:client];
+    assert([appearance.inputScheme isEqual:@"shuangpin"]);
+
+    // 「中」在列表里：选「双」同样是用户的选择。
+    client = freshProcess(@[MSIMEChineseInputModeID, MSIMEShuangpinInputModeID]);
+    [controller systemDidReportInputMode:MSIMEShuangpinInputModeID client:client];
+    assert([appearance.inputScheme isEqual:@"shuangpin"]);
+
+    MSIMEFocusedController = nil;
+    ListedInputModes = nil;
     ForgetSystemInputMode();
     MSIMERemoveTestPreferenceSuite(defaults, suite);
 }
@@ -7230,6 +7441,62 @@ static void TestShiftChordRecoversWithoutFlagsChanged() {
     }
 }
 
+// #11914：按住 Shift / Control 时点了、拖了或滚了鼠标，是一次修饰键点击（游戏里 Shift+点击加选单位、Ctrl+点击强制攻击，编辑器里 Shift+点击扩展选区，Shift+滚轮横向滚动），不是轻点。以前松开时照样切换中英文，英文模式下点一次 Shift+鼠标就进了中文，之后游戏的字母快捷键全被拿去组拼音。
+static MSIMEModifierTap::MouseState gMouse;
+static MSIMEModifierTap::MouseState SyntheticMouse() { return gMouse; }
+
+static void TestModifierTapIgnoresModifierClicks() {
+    for (const unsigned short code : {56, 60, 59, 62}) {
+        const auto flag = code == 56 || code == 60 ? NSEventModifierFlagShift : NSEventModifierFlagControl;
+        auto down = TapEvent(NSEventTypeFlagsChanged, code, flag, 1.0);
+        auto up = TapEvent(NSEventTypeFlagsChanged, code, 0, 1.1);
+        MSIMEModifierTap tap;
+        gHeldKeys.clear();
+        gMouse = {};
+        tap.setKeyHeldProbe(&SyntheticKeyHeld);
+        tap.setMouseProbe(&SyntheticMouse);
+        // 不碰鼠标的单按照常切换；鼠标移动不计入，计数不变。
+        assert(!tap.observe(down, true, true));
+        assert(tap.observe(up, true, true));
+        // 按住期间完成了一次点击（按下和松开都在修饰键松开之前）。
+        tap.reset();
+        assert(!tap.observe(down, true, true));
+        gMouse.events += 2;
+        assert(!tap.observe(up, true, true));
+        // 松开修饰键时鼠标键还按着：拖框选到一半。
+        tap.reset();
+        assert(!tap.observe(down, true, true));
+        gMouse.buttonHeld = true;
+        assert(!tap.observe(up, true, true));
+        // 先按住鼠标再按修饰键，即使松开前鼠标已经抬起也不算轻点。
+        tap.reset();
+        assert(!tap.observe(down, true, true));
+        gMouse.buttonHeld = false;
+        ++gMouse.events;
+        assert(!tap.observe(up, true, true));
+        // 之后不碰鼠标的下一次单按恢复正常，计数从新一轮按下时重新取。
+        assert(!tap.observe(TapEvent(NSEventTypeFlagsChanged, code, flag, 2.0), true, true));
+        assert(tap.observe(TapEvent(NSEventTypeFlagsChanged, code, 0, 2.1), true, true));
+        // reset 保留注入的鼠标替身，否则后面的断言会读到真实计数。
+        tap.reset();
+        gMouse.events += 5;
+        assert(!tap.observe(TapEvent(NSEventTypeFlagsChanged, code, flag, 3.0), true, true));
+        assert(tap.observe(TapEvent(NSEventTypeFlagsChanged, code, 0, 3.1), true, true));
+    }
+    // 双侧 Shift 组成同一轮：第二侧按下不重新取计数，两侧之间的点击仍然取消。
+    MSIMEModifierTap tap;
+    gHeldKeys.clear();
+    gMouse = {};
+    tap.setKeyHeldProbe(&SyntheticKeyHeld);
+    tap.setMouseProbe(&SyntheticMouse);
+    assert(!tap.observe(TapEvent(NSEventTypeFlagsChanged, 56, NSEventModifierFlagShift, 1.0), true, true));
+    gMouse.events += 2;
+    assert(!tap.observe(TapEvent(NSEventTypeFlagsChanged, 60, NSEventModifierFlagShift, 1.1), true, true));
+    assert(!tap.observe(TapEvent(NSEventTypeFlagsChanged, 56, NSEventModifierFlagShift, 1.2), true, true));
+    assert(!tap.observe(TapEvent(NSEventTypeFlagsChanged, 60, 0, 1.3), true, true));
+    gMouse = {};
+}
+
 // 焦点和鼠标监视器是系统边界，用替身驱动真实控制器，CI 无需辅助功能授权。
 @interface EditableShiftController : ModeController
 @property(nonatomic, strong) id focusIdentity;
@@ -7403,6 +7670,96 @@ static void TestShiftTapUppercaseEnglish() {
     [controller setValue:empty forKey:@"view"];
     [controller setEnglishInputMode:YES];
     assert(!type(@"a", 0, 0) && !handled);
+    MSIMERemoveTestPreferenceSuite(defaults, suite);
+}
+
+static CGEventFlags gLeftOptionSessionFlags = 0;
+static CGEventFlags SyntheticLeftOptionSessionFlags(CGEventSourceStateID) { return gLeftOptionSessionFlags; }
+
+// #11859：`keybindings.symbol_panel_left_option_hold` 默认关；打开后按住左 Option 满 400 毫秒先上屏正在组的字再打开面板，只吞掉这次松开。短按、组合键和安全输入期间都把事件交给应用。面板在测试里走系统字符检视器回退（没有 Swift 桥），以 paletteCalls 计数。
+static void TestLeftOptionHoldOpensSymbolPanel() {
+    NSString *suite = [@"msime.left-option-hold." stringByAppendingString:NSUUID.UUID.UUIDString];
+    NSUserDefaults *defaults = [[NSUserDefaults alloc] initWithSuiteName:suite];
+    MSIMEAppearancePreferences *prefs = [[MSIMEAppearancePreferences alloc] initWithDefaults:defaults];
+    ModeController *controller = [ModeController alloc];
+    ShortcutClient *client = [ShortcutClient new];
+    ShortcutSession *session = [ShortcutSession new];
+    NSDictionary *composing = @{@"focused": @YES, @"editing_text": @"ni", @"candidates": @[]};
+    NSDictionary *empty = @{@"focused": @YES, @"editing_text": @"", @"candidates": @[]};
+    session.finishTransition = @{@"handled": @YES, @"commit": @"你", @"view": empty};
+    [controller setValue:prefs forKey:@"appearance"];
+    [controller setValue:client forKey:@"activeClient"];
+    [controller setValue:session forKey:@"session"];
+    [controller setValue:composing forKey:@"view"];
+    [controller setValue:[HiddenCandidatePanel new] forKey:@"panel"];
+    const auto realFlags = MSIMEPhysicalModifierFlagsState;
+    MSIMEPhysicalModifierFlagsState = &SyntheticLeftOptionSessionFlags;
+    const NSEventModifierFlags leftOption = NSEventModifierFlagOption | NX_DEVICELALTKEYMASK;
+    gLeftOptionSessionFlags = (CGEventFlags)leftOption;
+    // 按下的时间戳取在 400 毫秒之前，到期计时器在下一轮 run loop 就触发。
+    auto press = [&](NSEventModifierFlags flags = NSEventModifierFlagOption | NX_DEVICELALTKEYMASK) {
+        return [controller handleEvent:TapEvent(NSEventTypeFlagsChanged, 58, flags, NSProcessInfo.processInfo.systemUptime - 1.0) client:client];
+    };
+    auto release = [&] {
+        return [controller handleEvent:TapEvent(NSEventTypeFlagsChanged, 58, 0, NSProcessInfo.processInfo.systemUptime) client:client];
+    };
+    // 到期计时器已经过点，跑一小段 run loop 就该触发；负向用例只能等一段固定时间。
+    auto settle = [] { [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.1]]; };
+    // 正向用例等到面板真的打开：慢机器上主队列里排着别的测试留下的工作，固定一小段不够。
+    auto waitForPanel = [&](NSUInteger calls) {
+        NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow:5];
+        while (controller.paletteCalls < calls && deadline.timeIntervalSinceNow > 0)
+            [NSRunLoop.mainRunLoop runMode:NSDefaultRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
+    };
+
+    // 出厂默认关：按住多久都只是把事件交给应用。
+    assert(!prefs.symbolPanelLeftOptionHold);
+    assert(!press());
+    settle();
+    assert(!release() && controller.paletteCalls == 0 && client.committed == nil);
+
+    [prefs applySharedInputPreferences:@{@"keybindings": @{@"symbol_panel_left_option_hold": @YES}}];
+    assert(prefs.symbolPanelLeftOptionHold);
+    // 按满：按下交给应用，先上屏组字再开面板，松开被吞掉，下一次松开不再吞。
+    assert(!press());
+    waitForPanel(1);
+    // 开面板的那一刻「你」已经上屏：顺序是先上屏、后开面板。
+    assert(controller.paletteCalls == 1 && [controller.committedAtPalette isEqual:@"你"] && [client.committed isEqual:@"你"]);
+    assert(release());
+    assert(!release());
+
+    // 短按：没到期就松开，交给应用，不开面板。
+    assert(![controller handleEvent:TapEvent(NSEventTypeFlagsChanged, 58, leftOption, NSProcessInfo.processInfo.systemUptime) client:client]);
+    assert(!release());
+    settle();
+    assert(controller.paletteCalls == 1);
+
+    // Option+字母：组合键交给应用，不开面板，松开也交给应用。
+    assert(!press());
+    [controller handleEvent:[NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:leftOption timestamp:0
+                                         windowNumber:0 context:nil characters:@"å" charactersIgnoringModifiers:@"a" isARepeat:NO keyCode:0] client:client];
+    settle();
+    assert(controller.paletteCalls == 1 && !release());
+
+    // 带着 Command 按下左 Option：组合键。右 Option 归语音按住说话，由 LeftOptionHoldTest 覆盖。
+    assert(!press(leftOption | NSEventModifierFlagCommand));
+    settle();
+    assert(controller.paletteCalls == 1 && !release());
+
+    // 安全输入期间不生效。
+    controller.secureInput = YES;
+    assert(!press());
+    settle();
+    assert(controller.paletteCalls == 1 && !release());
+    controller.secureInput = NO;
+
+    // 松开没送到：到期时会话里左 Option 已经抬起，不开面板。
+    gLeftOptionSessionFlags = 0;
+    assert(!press());
+    settle();
+    assert(controller.paletteCalls == 1 && !release());
+
+    MSIMEPhysicalModifierFlagsState = realFlags;
     MSIMERemoveTestPreferenceSuite(defaults, suite);
 }
 
@@ -8996,6 +9353,9 @@ static void TestInputSourceModeReset() {
     MSIMEInputSourceMonitor *monitor = [[MSIMEInputSourceMonitor alloc] initWithCenter:center bundleIdentifier:own
         copySource:CopyMonitoredSource propertyGetter:MonitoredSourceProperty switchedAway:^{ assert(NSThread.isMainThread); ++resets; [prefs resetRememberedInputModes]; }];
     assert(monitor);
+    assert(monitor.switchContextReader == MSIMEInputSourceSwitchContextNow);
+    monitor.switchContextReader = SyntheticSwitchContext;
+    switchContextReads = 0;
     NSString *logRoot = [NSTemporaryDirectory() stringByAppendingPathComponent:[@"msime-source-log-" stringByAppendingString:NSUUID.UUID.UUIDString]];
     assert([NSFileManager.defaultManager createDirectoryAtPath:logRoot withIntermediateDirectories:YES attributes:@{NSFilePosixPermissions: @0700} error:nil]);
     NSString *logPath = [logRoot stringByAppendingPathComponent:@"diagnostic.log"];
@@ -9019,18 +9379,26 @@ static void TestInputSourceModeReset() {
         assert(resets == beforeResets + 1 && !prefs.englishMode && saves == beforeSaves);
     }
     msime_macos_diagnostic_configure(logRoot.fileSystemRepresentation, false);
-    // Only switches away are written, each naming the source that took over: its input source ID, or the bundle when the source has no ID. Unknown sources and this method's own modes write nothing.
+    // The state is read once per switch away, for the last of this method's own modes the selection was on (own.mode above), not for the source that took over.
+    assert(switchContextReads == 3 && [switchContextMode isEqualToString:[own stringByAppendingString:@".mode"]]);
+    // Only switches away are written, each naming the source that took over: its input source ID, or the bundle when the source has no ID. Unknown sources and this method's own modes write nothing. Each switch also records whether secure event input was on and who held it, the frontmost app, whether the mode just left is still enabled and selectable, and how long after activateServer: it happened (#11592); the app bundle identifiers go on a second line so neither line reaches the per-event cap.
     NSString *switchLog = [NSString stringWithContentsOfFile:logPath encoding:NSUTF8StringEncoding error:nil];
     NSArray<NSString *> *switchLines = [[switchLog componentsSeparatedByString:@"\n"] filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"length > 0"]];
-    assert(switchLines.count == 3);
-    assert([switchLines[0] hasSuffix:@"] input_source switched_away to=org.example.other-input"]);
-    assert([switchLines[1] hasSuffix:@"] input_source switched_away to=com.apple.keylayout.US"]);
-    assert([switchLines[2] hasSuffix:[@"] input_source switched_away to=" stringByAppendingString:[own stringByAppendingString:@"-other"]]]);
+    assert(switchLines.count == 6);
+    NSString *context = @" secure=1 secure_pid=4242 mode=mode enabled=1 selectable=0 since_activate_ms=7";
+    NSString *apps = @"] input_source switched_away_apps front=org.example.front secure_owner=org.example.secure-owner";
+    NSArray<NSString *> *targets = @[@"org.example.other-input", @"com.apple.keylayout.US", [own stringByAppendingString:@"-other"]];
+    for (NSUInteger i = 0; i < targets.count; ++i) {
+        NSString *expected = [NSString stringWithFormat:@"] input_source switched_away to=%@%@", targets[i], context];
+        assert([switchLines[2 * i] hasSuffix:expected]);
+        assert([switchLines[2 * i + 1] hasSuffix:apps]);
+    }
     [NSFileManager.defaultManager removeItemAtPath:logRoot error:nil];
     prefs.defaultImeMode = @"english";
     prefs.englishMode = NO;
     [center postNotificationName:notification object:nil];
     assert(prefs.englishMode); // Reset follows the configured default, not hardcoded Chinese.
+    assert(switchContextReads == 3); // With the log off a switch does not read the diagnostic state: nobody records the CGSession and TIS lookups.
     // App scope: switching between this method's own modes keeps each app's choice, and leaving for another source drops every app's choice so the next activation starts from default_ime_mode, as TIP re-activation does in the reference.
     prefs.imeModeScope = @"app";
     prefs.defaultImeMode = @"chinese";
@@ -15595,6 +15963,7 @@ int main(int argc, char **argv) {
     assert(MSIMEShouldRegisterInputSource(2, registerArguments));
     @autoreleasepool {
         [NSApplication sharedApplication];
+        if (argc == 2 && std::string(argv[1]) == "--left-option-hold") { TestLeftOptionHoldOpensSymbolPanel(); return 0; }
         if (argc == 2 && std::string(argv[1]) == "--voice-preference-restore") { TestVoicePreferenceRestore(); return 0; }
         if (argc == 2 && std::string(argv[1]) == "--global-voice-conflicts") { TestGlobalVoiceConflicts(); return 0; }
         if (argc == 2 && std::string(argv[1]) == "--global-voice-polling") { TestGlobalVoicePolling(); return 0; }
@@ -17715,11 +18084,13 @@ int main(int argc, char **argv) {
         @autoreleasepool { TestEditableShiftController(); }
         @autoreleasepool { TestModifierTaps(); }
         @autoreleasepool { TestShiftTapUppercaseEnglish(); }
+        @autoreleasepool { TestLeftOptionHoldOpensSymbolPanel(); }
         @autoreleasepool { TestShiftChordRecoversWithoutFlagsChanged(); }
         @autoreleasepool { TestInputModeStatusItem(); }
         @autoreleasepool { TestInputModeGlyphIconsPreference(); }
         @autoreleasepool { TestModifierTapSurvivesALostRelease(); }
         @autoreleasepool { TestShiftTapRecoversAfterLostReleaseFollowingShiftedKey(); }
+        @autoreleasepool { TestModifierTapIgnoresModifierClicks(); }
         // Caps Lock 的完整真实运行循环由 caps-lock 独立进程覆盖，避免其他窗口留下的通知和计时器污染。
         @autoreleasepool { TestPunctuationAfterCompositionKeepsRawInput(appearance); }
         @autoreleasepool { TestStaleClientDeactivation(); }
@@ -17786,9 +18157,11 @@ int main(int argc, char **argv) {
         @autoreleasepool { TestConsecutiveUppercaseGoesToTheClient(appearance); }
         @autoreleasepool { TestSystemInputModeReport(appearance); }
         @autoreleasepool { TestSwitchBackKeepsShuangpin(); }
+        @autoreleasepool { TestOnlyListedShuangpinKeepsSavedScheme(); }
         @autoreleasepool { TestSwitchInReportKeepsStartingEnglish(); }
         @autoreleasepool { TestOptInSchemeModes(); }
         @autoreleasepool { TestRestoredInputModeActivation(); }
+        @autoreleasepool { TestActivationAdoptsPickedSchemeMode(); }
         @autoreleasepool { TestKeymap(defaults, appearance); }
         @autoreleasepool { TestKeymapPreeditMargins(); }
         Method fontMethod = class_getClassMethod(NSFont.class, @selector(monospacedSystemFontOfSize:weight:));

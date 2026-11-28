@@ -37,6 +37,8 @@ RUST_ONLY: dict[str, set[str]] = {
         "keyboard_reranker_migrated",
         # 快捷符号当前只有 iOS 原生设置页提供编辑，其他宿主保留共享字段，不在 React 设置页重复增加入口。
         "touch_quick_punctuation_symbols",
+        # 「输入后返回主键盘」只在 iOS 原生键盘页提供编辑，其他宿主没有这组符号页，React 设置页不显示。
+        "touch_return_to_letters_symbols",
         # 日语九键连点切换只在 Android 原生输入设置页提供，其他宿主保留共享字段，React 设置页不显示。
         "touch_japanese_toggle_input",
         # 文本编辑触控板仅由 Android 原生设置页呈现，其他宿主保留文档字段，不在 React 页提供无效入口。
@@ -66,11 +68,15 @@ RUST_ONLY: dict[str, set[str]] = {
         "touch_fourteen_key_letter_widths",
         # WebDAV 设置同步连接属于本机凭据配置；原生设置页尚未在六端开放，packages/ui 迁移期不新增设置入口。
         "settings_sync_webdav",
+        # macOS 设置应用后台下载更新包（#11681）：共享 Rust 与宿主行为先行；packages/ui 迁移期不加新设置，冻结的 AppKit 回退窗口也不加，开关随 macOS 原生设置迁移接入，期间经 `msime-mcp config apply` 写偏好文档。
+        "update_auto_download",
 
     },
     "KeybindingPreferences": {
         # 单按 Shift 进入大写英文（#11846）只由 macOS 宿主读取；packages/ui 迁移期只修缺陷、不加新设置，冻结的 AppKit 回退窗口也不加控件，界面随 macOS 原生设置迁移接入。
         "shift_tap_uppercase_english",
+        # 长按左 Option 打开符号面板（#11859）同样只由 macOS 宿主读取，界面随 macOS 原生设置迁移接入。
+        "symbol_panel_left_option_hold",
     },
     "LocalModePreferences": {
         # 组字后按 / 转超级简拼（#10860）只在 Windows 与 iOS 的原生设置页提供开关；packages/ui 只修缺陷、不加新设置，macOS、Linux、HarmonyOS 按默认开，等原生设置迁移时补上。

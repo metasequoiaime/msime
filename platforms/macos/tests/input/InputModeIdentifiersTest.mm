@@ -37,6 +37,10 @@ BOOL Available(NSString *identifier) {
     return [identifier isEqualToString:MSIMEChineseInputModeID] || gEnglishModeEnabled;
 }
 
+// 只有这几个入口加进了系统的输入法列表，用来模拟用户只加了「水杉双拼」之类的情形（#11911）。
+NSSet<NSString *> *gListedModes = nil;
+BOOL Listed(NSString *identifier) { return [gListedModes containsObject:identifier]; }
+
 void require(bool condition, const char *message) {
     if (!condition) {
         std::fprintf(stderr, "%s\n", message);
@@ -281,6 +285,80 @@ int main() {
                     "Only a switch-in report naming the mode left on repeats it.");
         }
         {
+            // #11911：只加了「水杉双拼」、设置里是全拼。系统报告的「双」是唯一可选的中文入口，不说明用户想换方案；方案自己的入口在列表里、还有别的中文入口可选、或报告的是换语言的入口时，报告仍是用户的选择。
+            NSDictionary *full = @{};
+            gListedModes = [NSSet setWithArray:@[MSIMEShuangpinInputModeID, MSIMEEnglishInputModeID]];
+            require(MSIMEReportIsOnlyChineseEntryIn(full, @"quanpin", @"quanpin", MSIMEShuangpinInputModeID, Listed) &&
+                        MSIMEReportIsOnlyChineseEntryIn(full, @"wubi", @"quanpin", MSIMEShuangpinInputModeID, Listed),
+                    "The only listed Chinese entry was taken as a choice to leave a scheme whose own entry is missing.");
+            require(!MSIMEReportIsOnlyChineseEntryIn(full, @"shuangpin", @"quanpin", MSIMEShuangpinInputModeID, Listed) &&
+                        !MSIMEReportIsOnlyChineseEntryIn(full, @"quanpin", @"quanpin", MSIMEEnglishInputModeID, Listed) &&
+                        !MSIMEReportIsOnlyChineseEntryIn(full, @"quanpin", @"quanpin", @"com.apple.keylayout.ABC", Listed) &&
+                        !MSIMEReportIsOnlyChineseEntryIn(full, @"quanpin", @"quanpin", MSIMEShuangpinInputModeID, nullptr),
+                    "A report that is not about leaving the saved scheme was treated as the only Chinese entry.");
+            gListedModes = [NSSet setWithArray:@[MSIMEShuangpinInputModeID, MSIMEChineseInputModeID]];
+            require(!MSIMEReportIsOnlyChineseEntryIn(full, @"quanpin", @"quanpin", MSIMEShuangpinInputModeID, Listed),
+                    "双 picked while 中 is listed was not taken as a choice.");
+            gListedModes = [NSSet setWithArray:@[MSIMEShuangpinInputModeID, MSIMEWubiInputModeID]];
+            require(!MSIMEReportIsOnlyChineseEntryIn(full, @"quanpin", @"quanpin", MSIMEShuangpinInputModeID, Listed),
+                    "双 picked over a listed 五 was not taken as a choice.");
+            gListedModes = [NSSet setWithArray:@[MSIMEShuangpinInputModeID, MSIMEJapaneseInputModeID]];
+            require(!MSIMEReportIsOnlyChineseEntryIn(full, @"quanpin", @"quanpin", MSIMEJapaneseInputModeID, Listed) &&
+                        MSIMEReportIsOnlyChineseEntryIn(full, @"quanpin", @"quanpin", MSIMEShuangpinInputModeID, Listed),
+                    "日 is a language switch, and a listed 日 is not another way to type Chinese.");
+            // 存的是全拼、列表里只有「双」和「日」：在 日 上选回 双 时按存的中文方案（全拼）的入口判断，不按「日」自己的入口；存的中文方案就是双拼时不算。
+            require(MSIMEReportIsOnlyChineseEntryIn(full, @"japanese", @"quanpin", MSIMEShuangpinInputModeID, Listed) &&
+                        MSIMEReportIsOnlyChineseEntryIn(full, @"korean", @"quanpin", MSIMEShuangpinInputModeID, Listed) &&
+                        !MSIMEReportIsOnlyChineseEntryIn(full, @"japanese", @"shuangpin", MSIMEShuangpinInputModeID, Listed),
+                    "Picking 双 from 日 judged the 日 entry instead of the saved Chinese scheme's entry.");
+            gListedModes = [NSSet set];
+            require(!MSIMEReportIsOnlyChineseEntryIn(full, @"quanpin", @"quanpin", MSIMEShuangpinInputModeID, Listed),
+                    "A report the input source list does not reflect yet was taken as the only Chinese entry.");
+            // 五笔版的五笔就是 .Hans：方案自己的入口按本版本 bundle 找，不去找一个不存在的 .Wubi。
+            NSDictionary *wubiModes = @{@"MSIMEEdition": @"wubi", @"ComponentInputModeDict": @{@"tsInputModeListKey": @{
+                MSIMEChineseInputModeID: @{}, MSIMEEnglishInputModeID: @{}}}};
+            gListedModes = [NSSet setWithArray:@[MSIMEChineseInputModeID]];
+            require(!MSIMEReportIsOnlyChineseEntryIn(wubiModes, @"wubi", @"quanpin", MSIMEChineseInputModeID, Listed),
+                    "The wubi edition's own entry was taken as missing.");
+
+            // #11963：中 不在列表里时，从「英」切回中文选唯一可选的中文入口，不让菜单栏停在「英」上；它的回执不被采纳，也不再触发选择。列表里有 中，或者有不止一个中文入口时不变。
+            gListedModes = [NSSet setWithArray:@[MSIMEShuangpinInputModeID, MSIMEEnglishInputModeID, MSIMEJapaneseInputModeID]];
+            require([MSIMEOnlyAvailableChineseInputMode(Listed) isEqualToString:MSIMEShuangpinInputModeID] &&
+                        MSIMEOnlyAvailableChineseInputMode(nullptr) == nil,
+                    "The only listed Chinese entry was not found, or 日 or 英 counted as one.");
+            MSIMESystemInputModeState onlyShuangpin;
+            InputModeRecordingClient *onlyClient = [InputModeRecordingClient new];
+            onlyClient.state = &onlyShuangpin;
+            onlyClient.echoes = YES;
+            MSIMEAdoptReportedInputMode(onlyShuangpin, MSIMEEnglishInputModeID);
+            require(MSIMESelectSystemInputMode(onlyShuangpin, MSIMEChineseInputModeID, onlyClient, Listed) &&
+                        [onlyClient.selected isEqualToArray:@[MSIMEShuangpinInputModeID]] &&
+                        [onlyShuangpin.current isEqualToString:MSIMEShuangpinInputModeID] && !onlyClient.echoAdopted,
+                    "Back from 英 with 中 missing did not select the only listed Chinese entry, or its echo was adopted.");
+            require(!MSIMESelectSystemInputMode(onlyShuangpin, MSIMEChineseInputModeID, onlyClient, Listed) &&
+                        !MSIMEAdoptReportedInputMode(onlyShuangpin, MSIMEShuangpinInputModeID) && onlyClient.selected.count == 1,
+                    "The fallback to the only listed Chinese entry asked the client again.");
+            // 方案自己的入口和 中 都不在：五笔、日文同样落到「双」。
+            MSIMEAdoptReportedInputMode(onlyShuangpin, MSIMEEnglishInputModeID);
+            require(MSIMESelectSystemInputMode(onlyShuangpin, MSIMEWubiInputModeID, onlyClient, Listed) &&
+                        [onlyClient.selected.lastObject isEqualToString:MSIMEShuangpinInputModeID] && onlyClient.selected.count == 2,
+                    "A missing 五 with 中 also missing did not fall back to the only listed Chinese entry.");
+            MSIMEAdoptReportedInputMode(onlyShuangpin, MSIMEEnglishInputModeID);
+            require(MSIMESelectSystemInputMode(onlyShuangpin, MSIMEJapaneseInputModeID, onlyClient, Listed) &&
+                        [onlyClient.selected.lastObject isEqualToString:MSIMEJapaneseInputModeID] && onlyClient.selected.count == 3,
+                    "A listed 日 was replaced by the Chinese fallback.");
+            gListedModes = [NSSet setWithArray:@[MSIMEShuangpinInputModeID, MSIMEWubiInputModeID, MSIMEEnglishInputModeID]];
+            require(!MSIMESelectSystemInputMode(onlyShuangpin, MSIMEChineseInputModeID, onlyClient, Listed) && onlyClient.selected.count == 3 &&
+                        [onlyShuangpin.current isEqualToString:MSIMEJapaneseInputModeID] && MSIMEOnlyAvailableChineseInputMode(Listed) == nil,
+                    "With 双 and 五 both listed, the fallback picked one of them for the user.");
+            gListedModes = [NSSet setWithArray:@[MSIMEChineseInputModeID, MSIMEShuangpinInputModeID, MSIMEEnglishInputModeID]];
+            MSIMEAdoptReportedInputMode(onlyShuangpin, MSIMEEnglishInputModeID);
+            require(MSIMESelectSystemInputMode(onlyShuangpin, MSIMEChineseInputModeID, onlyClient, Listed) &&
+                        [onlyClient.selected.lastObject isEqualToString:MSIMEChineseInputModeID],
+                    "A listed 中 was not selected for quanpin.");
+            gListedModes = nil;
+        }
+        {
             // 报告先于激活校准：切回后第一次报告 中，方案不动，同步把菜单栏重新选回 双；之后在水杉里从 双 切到 中，才改用全拼。
             MSIMESystemInputModeState state;
             InputModeRecordingClient *client = [InputModeRecordingClient new];
@@ -304,6 +382,25 @@ int main() {
             require(MSIMESelectSystemInputMode(state, MSIMEShuangpinInputModeID, client, Available) &&
                         [report(state, MSIMEChineseInputModeID, @"shuangpin") isEqualToString:@"quanpin"],
                     "中 picked after the switch back had been handled did not move to quanpin.");
+        }
+        {
+            // #11391：切进后第一次按键清掉 switchedIn，但 MSIMESwitchInLateReportSeconds 秒内到达的报告仍按切进处理；之后的按键不延长窗口，采纳一份报告或离开水杉都结束它。
+            MSIMESystemInputModeState state;
+            require(MSIMESystemInputModeSwitchedIn(state, 100), "A fresh record was not taken as just switched in.");
+            MSIMENoteSystemInputModeKey(state, 100);
+            require(!state.switchedIn && MSIMESystemInputModeSwitchedIn(state, 100 + MSIMESwitchInLateReportSeconds - 0.5) &&
+                        !MSIMESystemInputModeSwitchedIn(state, 100 + MSIMESwitchInLateReportSeconds),
+                    "The first key after switching in did not leave a short window for a late switch-in report.");
+            MSIMENoteSystemInputModeKey(state, 101);
+            require(!MSIMESystemInputModeSwitchedIn(state, 100 + MSIMESwitchInLateReportSeconds),
+                    "A later key extended the window for a late switch-in report.");
+            MSIMEFinishSystemInputModeSwitchIn(state);
+            require(!MSIMESystemInputModeSwitchedIn(state, 100), "Adopting a report did not end the switch-in window.");
+            MSIMENoteSystemInputModeKey(state, 200);
+            require(!MSIMESystemInputModeSwitchedIn(state, 200), "A key after the switch-in had been handled opened a new window.");
+            MSIMENoteSystemInputModeKey(state, 300);
+            MSIMEResetSystemInputModeState(state);
+            require(state.switchInLateUntil == 0 && MSIMESystemInputModeSwitchedIn(state, 0), "Leaving the input method kept the old window.");
         }
         {
             // 校准记下的 中 被重复报告时不采纳，也不清掉标记：之后滞后的选择仍按切回处理，直到第一次采纳或按键。
