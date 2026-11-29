@@ -16,6 +16,7 @@ use unicode_segmentation::UnicodeSegmentation;
 
 pub mod candidate_color;
 mod clipboard_retention;
+pub mod controls;
 mod document;
 mod patch;
 mod reporting_authority;

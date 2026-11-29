@@ -1011,28 +1011,32 @@ pub unsafe extern "C" fn msime_client_load_preferences(
             "invalid preferences directory encoding",
             "preferences directory must be absolute",
         )?;
-        // 读文件时不持这把锁：同时来的另一次读拿不到上一份，照常整读一遍。
-        let previous = LOADED_PREFERENCES
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .take()
-            .filter(|(cached, _)| cached == directory)
-            .map(|(_, loaded)| loaded);
-        let mut loaded = PreferencesStore::new(directory)
-            .load_reusing(previous)
-            .map_err(|e| e.to_string())?;
-        let unknown_key_paths = loaded.take_unknown_key_paths();
-        if !unknown_key_paths.is_empty() {
-            // 只报告路径，不报告未知键的值；同一份文档的后续轮询会从缓存读取并且不会重复报告。
-            crate::diagnostics::report("unknown preference keys", &unknown_key_paths.join(", "));
-        }
-        let value = serde_json::to_value(&loaded.snapshot).map_err(|e| e.to_string())?;
-        *LOADED_PREFERENCES
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) =
-            Some((directory.to_owned(), loaded));
-        Ok(value)
+        load_preferences_document(directory)
     })
+}
+
+/// `msime_client_load_preferences` 和 `msime_client_preferences_load_json` 共用的读取：复用 [`LOADED_PREFERENCES`]，未知键只报告一次路径。`directory` 已校验为绝对路径。
+pub(crate) fn load_preferences_document(directory: &str) -> Result<Value, String> {
+    // 读文件时不持这把锁：同时来的另一次读拿不到上一份，照常整读一遍。
+    let previous = LOADED_PREFERENCES
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .take()
+        .filter(|(cached, _)| cached == directory)
+        .map(|(_, loaded)| loaded);
+    let mut loaded = PreferencesStore::new(directory)
+        .load_reusing(previous)
+        .map_err(|e| e.to_string())?;
+    let unknown_key_paths = loaded.take_unknown_key_paths();
+    if !unknown_key_paths.is_empty() {
+        // 只报告路径，不报告未知键的值；同一份文档的后续轮询会从缓存读取并且不会重复报告。
+        crate::diagnostics::report("unknown preference keys", &unknown_key_paths.join(", "));
+    }
+    let value = serde_json::to_value(&loaded.snapshot).map_err(|e| e.to_string())?;
+    *LOADED_PREFERENCES
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = Some((directory.to_owned(), loaded));
+    Ok(value)
 }
 
 /// Android 旧布局迁移：在偏好锁内核对原始字段与修订号。
