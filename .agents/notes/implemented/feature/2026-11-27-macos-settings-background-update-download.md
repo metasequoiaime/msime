@@ -29,7 +29,7 @@ Status: implemented
 
 ### 界面入口
 
-开关的界面这次不做。macOS 设置应用的「关于」页是 `packages/ui` 的共享 React 页，迁移期只修缺陷、不加新设置；IMK 进程里的 AppKit 设置窗口是冻结的回退（[五笔入口的迁移边界](../../proposed/feature/2026-11-26-issue-11863-macos-native-migration.md)同样因此没有加行），而且它驱动的是输入法自己的 Sparkle。开关随 macOS 原生设置迁移接入；在那之前可以用 `msime-mcp config apply` 写合并补丁 `{"update_auto_download": true}`。`scripts/test-preferences-field-parity.py` 的 `RUST_ONLY` 记着这一项。
+开关的界面这次不做。macOS 设置应用的「关于」页是 `packages/ui` 的共享 React 页，迁移期只修缺陷、不加新设置；IMK 进程里的 AppKit 设置窗口是冻结的回退（[五笔入口的迁移边界](./2026-11-26-issue-11863-macos-native-migration.md)同样因此没有加行），而且它驱动的是输入法自己的 Sparkle。开关随 macOS 原生设置迁移接入；在那之前可以用 `msime-mcp config apply` 写合并补丁 `{"update_auto_download": true}`。`scripts/test-preferences-field-parity.py` 的 `RUST_ONLY` 记着这一项。
 
 ## Alternatives considered
 

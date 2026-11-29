@@ -9,6 +9,6 @@ let package = Package(
     .library(name: "MSIMESettingsUI", targets: ["MSIMESettingsUI"]),
   ],
   targets: [
-    .target(name: "MSIMESettingsUI", path: ".", exclude: ["Package.swift"], sources: ["store", "components", "pages", "app"]),
+    .target(name: "MSIMESettingsUI", path: ".", exclude: ["Package.swift"], sources: ["store", "preferences", "components", "pages", "app"]),
   ]
 )
