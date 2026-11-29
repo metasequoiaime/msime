@@ -22,7 +22,7 @@ Status: implemented
   - Linux：成对标点分支和跨过都跳过这些键，空格转换不武装。
   - iOS / Android / HarmonyOS：符号键面、字母角标、注音符号面板画 ASCII；iOS 123 层的中文键面对应的键被保留时按键面原样插入（Android、鸿蒙的 123 层本来就按字面上屏）。
   - Windows：Server 经新追加的 Worker 帧 `PreserveEnglishPunctuationChanged`（38，载荷 `"p"` 加键）推给 TIP，旧 TIP 丢掉这个帧照旧出中文标点；TIP 的 `GetPunctuation` 对这些键出键本身，`PairedPunctuationStepOverCandidate` 对键本身答 0，智能标点连按不把它替换成它自己。
-- **设置界面**：iOS「标点」页、Android「表达 › 标点」、Windows「标点 › 更多选项」各加「保留英文的标点」，逐键开关 21 个键，按契约顺序写，全部取消时删掉这个键。macOS 的 AppKit 回退窗口冻结、共享 React 设置页只修缺陷，所以 macOS、Linux、HarmonyOS 没有入口，`scripts/test-preferences-field-parity.py` 的 `RUST_ONLY` 登记原因；迁移前可以直接编辑偏好文档启用。Windows 的 Win7 设置窗口不加。
+- **设置界面**：iOS「标点」页、Android「表达 › 标点」、Windows「标点 › 更多选项」各加「保留英文的标点」，逐键开关 21 个键，按契约顺序写，全部取消时删掉这个键。macOS 的入口在输入菜单「更多设置…」打开的原生设置窗口（`shared/settings-ui` 的「标点」组，键表和这一行出不出现都由 `msime_client_settings_controls` 给出），见 [macOS 原生设置外壳](2026-11-29-macos-native-settings-shell.md)；AppKit 回退窗口冻结、共享 React 设置页只修缺陷，都不加。Linux、HarmonyOS 还没有入口，`scripts/test-preferences-field-parity.py` 的 `RUST_ONLY` 登记原因；迁移前可以直接编辑偏好文档启用。Windows 的 Win7 设置窗口不加。
 
 ## Alternatives considered
 

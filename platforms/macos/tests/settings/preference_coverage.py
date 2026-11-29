@@ -20,6 +20,8 @@ name, because macOS reads a nested item through an Objective-C accessor or the s
 (`AppearancePreferences.mm`'s `merged[@"voice_input"]`) and never spells the Rust `struct.field` path. An
 exempt top-level struct is not descended into: the entry already explains the whole block.
 
+原生设置窗口（`shared/settings-ui`，输入菜单的「更多设置…」）不在扫描范围内：它只替输入法写偏好，设置页能存一个字段，正是这道检查不能当成宿主在读它的情形。
+
 Two deliberate limits, both narrower than "the name appears somewhere":
 
 - 文档注释提到偏好不等于实际读取。`ffi/host.rs` 曾只在说明中提到
