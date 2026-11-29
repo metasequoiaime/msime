@@ -157,9 +157,7 @@ pub unsafe extern "C" fn msime_client_resource_pack_check_grammar_updates(
 ///
 /// 请求为 `{"state_root": "<absolute dir>", "pack": "<id>", "sources": ["https://mirror/", ...], "download_root": "<absolute dir>"}`。
 /// 可选的 `sources` 按用户镜像顺序尝试，跳过空串，其后依次为项目镜像和编译进来的来源地址。
-/// 可选的 `download_root` 放没下完的文件和下载锁，缺省为 `<state_root>/resource-packs`；下载等网络时只持这里的锁，
-/// 模型目录锁只在下载完之后的暂存和发布期间持有。iOS 上联网安装必须提供，且须在 App 自己的容器里，
-/// 不能在 App Group 里（持着共享容器里的文件锁被挂起会被系统以 `0xdead10cc` 结束），缺少时返回 "invalid download root"。
+/// 可选的 `download_root` 放没下完的文件和下载锁，缺省为 `<state_root>/resource-packs`；下载等网络时只持这里的锁，模型目录锁只在下载完之后的暂存和发布期间持有。iOS 上联网安装必须提供，且须在 App 自己的容器里，不能在 App Group 里（持着共享容器里的文件锁被挂起会被系统以 `0xdead10cc` 结束），缺少时返回 "invalid download root"。
 /// 固定资源按锁文件的长度和 SHA-256 校验，下载中断后使用 HTTP Range 续传；会原地替换的
 /// 万象 LTS 则检查响应长度和 `.gram` 格式，并在清单中记录实际摘要。响应值为
 /// `{"path": "<state_root>/resource-packs/<id>"}`。
