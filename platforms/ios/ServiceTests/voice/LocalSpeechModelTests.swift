@@ -294,6 +294,8 @@ final class LocalSpeechModelTests: XCTestCase {
     XCTAssertEqual(LocalSpeechModelStore.message(for: "local_model_network: timed out"),
                    LocalSpeechModelStore.message(for: "local_model_network"))
     XCTAssertTrue(LocalSpeechModelStore.message(for: "local_model_something_new").contains("local_model_something_new"))
+    XCTAssertEqual(LocalSpeechModelStore.message(for: "local_model_embedded_mismatch: bpe.vocab"),
+                   "应用内置的模型数据不完整，请更新或重新安装输入法后重试。")
     XCTAssertEqual(LocalSpeechModelStore.correct("你好", hotwords: []), "你好")
     XCTAssertEqual(LocalSpeechModelStore.hotwords(resources: scratch.appendingPathComponent("missing"), stateRoot: scratch), [])
   }

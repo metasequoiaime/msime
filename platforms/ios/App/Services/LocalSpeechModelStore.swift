@@ -128,6 +128,8 @@ enum LocalSpeechModelStore {
     case "local_model_network": "下载失败，请检查网络，或在下方填写镜像地址后重试。"
     case "local_model_http_status": "下载服务器拒绝了请求，请稍后重试或改用镜像地址。"
     case "local_model_size_mismatch", "local_model_checksum_mismatch": "下载的文件校验失败，请重试。"
+    // The shared installer only reports this after the downloaded or imported files all verified: the vocabulary compiled into the app is what is wrong, so retrying cannot help.
+    case "local_model_embedded_mismatch": "应用内置的模型数据不完整，请更新或重新安装输入法后重试。"
     case "local_model_unsafe_archive": "模型压缩包内容不安全，已拒绝安装。"
     case "local_model_missing_file": "模型压缩包缺少必要文件。"
     case "local_model_import_missing": "所选文件里缺少这个模型需要的文件，请对照列出的文件全部下载后一起选中。"
