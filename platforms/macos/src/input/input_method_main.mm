@@ -14,6 +14,7 @@
 #import "../core/UsageReporting.h"
 #import "../core/ProcessExitGuard.h"
 #import "../core/UpdateController.h"
+#import "../core/NativeSettingsLauncher.h"
 #import "MSIMEClientSession.h"
 #import "../candidate/CandidateSkin.h"
 #import "../voice/VoiceAudioMuter.h"
@@ -26,6 +27,7 @@
 #include <cstdio>
 #include <cstring>
 #include <dlfcn.h>
+#include <objc/message.h>
 
 static bool MSIMEShouldShowPreferences(int argc, const char *argv[]) {
     for (int index = 1; index < argc; ++index) {
@@ -107,8 +109,9 @@ int main(int argc, const char *argv[]) {
             std::printf("%s\n", MSIMEInputSourceIsEnabled(NSBundle.mainBundle.bundleIdentifier) ? "true" : "false");
             return 0;
         }
-        // 走到这里的进程要么是 imklaunchagent 拉起的输入法，要么是独立设置窗口。只有前者的死亡会被系统计数，攒满就整台机器变灰（ProcessExitGuard.h）；尽早装上，后面任何一步失败退出也不计数。
-        const BOOL inputMethodProcess = ![NSProcessInfo.processInfo.arguments containsObject:@"--local-translation-settings"] && !MSIMEShouldShowPreferences(argc, argv);
+        // 走到这里的进程要么是 imklaunchagent 拉起的输入法，要么是独立设置窗口（本地翻译、原生设置或冻结的 AppKit 回退）。只有前者的死亡会被系统计数，攒满就整台机器变灰（ProcessExitGuard.h）；尽早装上，后面任何一步失败退出也不计数。
+        NSString *nativeSettingsPage = MSIMENativeSettingsPageFromArguments(NSProcessInfo.processInfo.arguments);
+        const BOOL inputMethodProcess = ![NSProcessInfo.processInfo.arguments containsObject:@"--local-translation-settings"] && !MSIMEShouldShowPreferences(argc, argv) && !nativeSettingsPage;
         if (inputMethodProcess) {
             MSIMEInstallProcessExitGuard();
             MSIMEUsageReportingSetTerminationExit(MSIMEExitByKill);
@@ -157,6 +160,29 @@ int main(int argc, const char *argv[]) {
             }];
             [MSIMELocalTranslationWindow showForDirectory:reportingDirectory];
             [NSApp run];
+            [NSNotificationCenter.defaultCenter removeObserver:closeObserver];
+            MSIMEUsageReportingStop();
+            return 0;
+        }
+        // 原生设置窗口（shared/settings-ui），从输入菜单的「更多设置…」以新进程打开（NativeSettingsLauncher.h）。与上面的本地翻译窗口一样在 IMKServer、脚本插件、词库同步和设置同步之前返回：这个进程只读写偏好文档，崩溃不影响打字。同一个状态目录上已经开着一个时，窗口桥把页名交给它，本进程直接退出。
+        if (nativeSettingsPage) {
+            if (!reportingDirectory) return 1;
+            MSIMESettingsCrashReportingStart(reportingDirectory);
+            [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
+            Class bridge = NSClassFromString(@"MSIMEBackendWindowBridge");
+            id shared = [bridge respondsToSelector:@selector(shared)] ? [bridge performSelector:@selector(shared)] : nil;
+            SEL show = NSSelectorFromString(@"showNativeSettingsWithPage:stateRoot:enabledInputModes:");
+            if (![shared respondsToSelector:show]) {
+                MSIMEUsageReportingStop();
+                return 1;
+            }
+            NSArray<NSString *> *schemes = MSIMENativeSettingsEnabledSchemes(MSIMEEditionInfo(), MSIMEInputSourceIsEnabled);
+            using MSIMEShowNativeSettings = BOOL (*)(id, SEL, NSString *, NSString *, NSArray<NSString *> *);
+            id closeObserver = [NSNotificationCenter.defaultCenter addObserverForName:NSWindowWillCloseNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *notification) {
+                NSWindow *window = notification.object;
+                if ([window.identifier isEqualToString:@"MSIMENativeSettings"]) [NSApp terminate:nil];
+            }];
+            if (reinterpret_cast<MSIMEShowNativeSettings>(objc_msgSend)(shared, show, nativeSettingsPage.length ? nativeSettingsPage : nil, reportingDirectory, schemes)) [NSApp run];
             [NSNotificationCenter.defaultCenter removeObserver:closeObserver];
             MSIMEUsageReportingStop();
             return 0;

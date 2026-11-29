@@ -26,6 +26,7 @@
 #import "../core/ClientDictionaryRuntime.h"
 #import "../settings/AppearancePreferences.h"
 #import "InputMenu.h"
+#import "../core/NativeSettingsLauncher.h"
 #import "../settings/PreferencesWindowController.h"
 #import "../core/DesktopSettingsLauncher.h"
 #import "../core/DesktopInputSession.h"
@@ -5265,6 +5266,10 @@ static NSUInteger MSIMEAdaptiveHighlightIndex(NSArray<NSDictionary *> *entries, 
     NSMenuItem *settings = [[NSMenuItem alloc] initWithTitle:[MSIMEEditionDisplayName() stringByAppendingString:@"设置…"] action:@selector(showAppearance:) keyEquivalent:@""];
     settings.target = self;
     [menu addItem:settings];
+    // 原生设置窗口（shared/settings-ui）放着设置应用里还没有的设置，迁移期两个设置界面并存；它在独立进程里，见 NativeSettingsLauncher.h。
+    NSMenuItem *nativeSettings = [[NSMenuItem alloc] initWithTitle:@"更多设置…" action:@selector(showNativeSettings:) keyEquivalent:@""];
+    nativeSettings.target = self;
+    [menu addItem:nativeSettings];
     // The reference tray menu ends with 关于, which opens the settings window on its about page. One row does not make the menu too tall, and without it the version and licence notices are only reachable by knowing to open settings and scroll to the last page.
     NSMenuItem *about = [[NSMenuItem alloc] initWithTitle:[NSString stringWithFormat:@"关于%@…", MSIMEEditionDisplayName()] action:@selector(showAbout:) keyEquivalent:@""];
     about.target = self;
@@ -5958,6 +5963,13 @@ static NSUInteger MSIMEAdaptiveHighlightIndex(NSArray<NSDictionary *> *entries, 
     }
     MSIMEOpenDesktopUpdateSettings(NSWorkspace.sharedWorkspace, ^{
         [[MSIMEUpdateController sharedController] checkForUpdates:nil];
+    });
+}
+- (void)showNativeSettings:(id)sender {
+    (void)sender;
+    __weak MSIMEInputController *weakSelf = self;
+    MSIMEOpenNativeSettings(nil, NSBundle.mainBundle.bundleURL, NSWorkspace.sharedWorkspace, ^{
+        [weakSelf presentHUDText:@"无法打开更多设置，请重试" announcement:@"无法打开更多设置，请重试"];
     });
 }
 - (void)showLocalTranslationSettings:(id)sender {

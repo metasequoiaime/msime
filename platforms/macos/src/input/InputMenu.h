@@ -40,6 +40,9 @@ inline NSMenu *CreateMetasequoiaInputMenu(id target, BOOL englishMode, BOOL trad
     update.target = target; update.enabled = YES; [menu addItem:update];
     NSMenuItem *settings = [[NSMenuItem alloc] initWithTitle:[MSIMEEditionDisplayName() stringByAppendingString:@"设置…"] action:@selector(showPreferences:) keyEquivalent:@""];
     settings.target = target; settings.enabled = YES; [menu addItem:settings];
+    // 原生设置窗口（shared/settings-ui）放着设置应用里还没有的设置，迁移期两个设置界面并存。
+    NSMenuItem *nativeSettings = [[NSMenuItem alloc] initWithTitle:@"更多设置…" action:@selector(showNativeSettings:) keyEquivalent:@""];
+    nativeSettings.target = target; nativeSettings.enabled = YES; [menu addItem:nativeSettings];
     NSMenuItem *localTranslation = [[NSMenuItem alloc] initWithTitle:@"本地模型翻译…" action:@selector(showLocalTranslationSettings:) keyEquivalent:@""];
     localTranslation.target = target; localTranslation.enabled = YES; [menu addItem:localTranslation];
     [menu addItem:[NSMenuItem separatorItem]];

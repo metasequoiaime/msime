@@ -17,6 +17,7 @@ void require(bool condition, const char *message)
 
 @interface PreferencesTarget : NSObject
 @property(nonatomic) BOOL preferencesShown;
+@property(nonatomic) BOOL nativeSettingsShown;
 @property(nonatomic) BOOL localTranslationShown;
 @property(nonatomic) BOOL updateCheckStarted;
 @property(nonatomic) BOOL characterPaletteOpened;
@@ -47,6 +48,11 @@ void require(bool condition, const char *message)
 {
     (void)sender;
     self.preferencesShown = YES;
+}
+- (void)showNativeSettings:(id)sender
+{
+    (void)sender;
+    self.nativeSettingsShown = YES;
 }
 
 - (void)checkForUpdates:(id)sender
@@ -104,7 +110,7 @@ int main()
         ApplyMetasequoiaMenuTheme(menu, @{@"theme": @"dark", @"menu_theme": @"invalid"});
         assert([[menu.appearance name] isEqualToString:NSAppearanceNameDarkAqua]);
 
-        require(menu.numberOfItems == 13,
+        require(menu.numberOfItems == 14,
                 "The input menu did not contain input modes, output character sets, character palette, update, and "
                 "settings actions.");
         NSMenuItem *chineseItem = [menu itemAtIndex:0];
@@ -151,10 +157,16 @@ int main()
         require(settingsItem.target == target, "The settings action did not target the input controller.");
         require(settingsItem.enabled, "The settings action was unexpectedly disabled.");
 
+        NSMenuItem *nativeSettingsItem = [menu itemAtIndex:9];
+        require([nativeSettingsItem.title isEqualToString:@"更多设置…"] && nativeSettingsItem.action == @selector(showNativeSettings:) &&
+                    nativeSettingsItem.target == target && nativeSettingsItem.enabled,
+                "「更多设置…」没有紧跟在设置入口后面。");
         [menu performActionForItemAtIndex:9];
+        require(target.nativeSettingsShown, "「更多设置…」没有调用原生设置窗口。");
+        [menu performActionForItemAtIndex:10];
         require(target.localTranslationShown, "本地翻译入口没有调用模型管理窗口。");
-        [menu performActionForItemAtIndex:11];
         [menu performActionForItemAtIndex:12];
+        [menu performActionForItemAtIndex:13];
         require(target.voicePanelShown && target.voiceSettingsShown, "Voice menu actions were not dispatched.");
         [menu performActionForItemAtIndex:1];
         require(target.englishSelected, "The English input mode action was not dispatched.");

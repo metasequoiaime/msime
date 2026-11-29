@@ -66,6 +66,25 @@ final class BackendWindowBridge: NSObject {
       })
     }
   }
+  private var nativeSettings: NativeSettingsWindowController?
+  private var nativeSettingsInstance: NativeSettingsSingleInstance?
+  /// `--native-settings[=<page>]` 进程的窗口（`NativeSettingsWindow.swift`）。同一个状态目录上已经开着一个时把页名转给它、返回 false，调用方随即退出；否则打开窗口、返回 true。`enabledInputModes` 是用户已加进系统输入法列表的方案 id。
+  @objc(showNativeSettingsWithPage:stateRoot:enabledInputModes:)
+  func showNativeSettings(page: String?, stateRoot: String, enabledInputModes: [String]) -> Bool {
+    switch NativeSettingsSingleInstance.claim(stateRoot: stateRoot, page: page, onShow: { [weak self] page in
+      self?.nativeSettings?.present(page: page)
+    }) {
+    case .forwarded:
+      return false
+    case .primary(let instance):
+      nativeSettingsInstance = instance
+    }
+    let host = NativeSettingsHost(stateRoot: stateRoot, platform: "macos", enabledInputModes: enabledInputModes)
+    let controller = NativeSettingsWindowController(host: host, page: page, call: { BackendRustClient.nativeSettingsCall($0, $1) })
+    nativeSettings = controller
+    controller.present(page: page)
+    return true
+  }
   @objc func showCommunityResources(forAccountID accountID: String) { show("resources", accountID: accountID, title: "词包与回复模板", size: NSSize(width: 650, height: 650)) { BackendCommunityResourcesView(accountID: accountID) } }
 
   @discardableResult private func show<Content: View>(_ key: String, accountID: String, title: String, size: NSSize, @ViewBuilder content: () -> Content) -> NSWindowController {

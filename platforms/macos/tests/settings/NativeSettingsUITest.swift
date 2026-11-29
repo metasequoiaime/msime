@@ -1,0 +1,262 @@
+// 原生设置页（shared/settings-ui）的存储、分组和单实例，以及 macOS 后端把三个入口接到 Rust 函数表的那一层。Rust 是替身：存储的测试直接给一个按 msime_client.h 回答的闭包，函数表那一段用 tests/core/FakeRustTable.swift。偏好全是合成值，不碰真正的状态目录。
+import Foundation
+
+private func check(_ condition: @autoclosure () -> Bool, _ message: String, line: UInt = #line) {
+  if !condition() {
+    FileHandle.standardError.write(Data("NativeSettingsUITest:\(line): \(message)\n".utf8))
+    exit(1)
+  }
+}
+
+/// 标点契约 `preserveEnglish` 段的 21 个键，按契约顺序，与 iOS `PreserveEnglishPunctuationList.keys` 相同。
+private let preservable: [(ascii: String, chinese: String)] = [
+  (",", "，"), (".", "。"), ("?", "？"), ("!", "！"), (";", "；"), (":", "："), ("(", "（"), (")", "）"),
+  ("[", "【"), ("]", "】"), ("\\", "、"), ("`", "·"), ("$", "￥"), ("^", "……"), ("_", "——"), ("{", "「"),
+  ("}", "」"), ("\"", "“ ”"), ("'", "‘ ’"), ("<", "《"), (">", "》"),
+]
+
+/// 按 msime_client.h 回答三个入口的偏好文档：补丁按修订号比较，null 删除键，`preserve_english_punctuation` 里有契约以外的键时报校验错误。
+private final class FakeDocument: @unchecked Sendable {
+  private let lock = NSLock()
+  private var revision: UInt64 = 4
+  private var preferences: [String: Any] = ["smart_punctuation": true]
+  private var recorded: [(entry: NativeSettingsEntry, request: [String: Any])] = []
+  var offered = true
+
+  var calls: [(entry: NativeSettingsEntry, request: [String: Any])] { lock.lock(); defer { lock.unlock() }; return recorded }
+  var current: (revision: UInt64, preferences: [String: Any]) { lock.lock(); defer { lock.unlock() }; return (revision, preferences) }
+
+  /// 别的进程写了一次。
+  func externalWrite(_ key: String, _ value: Any?) {
+    lock.lock(); defer { lock.unlock() }
+    preferences[key] = value
+    revision += 1
+  }
+
+  func clearCalls() { lock.lock(); defer { lock.unlock() }; recorded = [] }
+
+  func respond(_ entry: NativeSettingsEntry, _ body: Data) -> Result<Data, NativeSettingsFailure> {
+    lock.lock(); defer { lock.unlock() }
+    let request = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any] ?? [:]
+    recorded.append((entry, request))
+    switch entry {
+    case .preferencesLoad:
+      return .success(snapshot())
+    case .preferencesPatch:
+      guard (request["expected_revision"] as? NSNumber)?.uint64Value == revision else { return .failure(NativeSettingsFailure(code: "conflict")) }
+      var next = preferences
+      for (key, value) in request["patch"] as? [String: Any] ?? [:] {
+        if value is NSNull { next.removeValue(forKey: key) } else { next[key] = value }
+      }
+      if let keys = next["preserve_english_punctuation"] as? [String], !keys.allSatisfy({ key in preservable.contains { $0.ascii == key } }) {
+        return .failure(NativeSettingsFailure(code: "invalid preserve_english_punctuation"))
+      }
+      preferences = next
+      revision += 1
+      return .success(snapshot())
+    case .settingsControls:
+      let object: [String: Any] = [
+        "revision": revision,
+        "controls": [["key": "preserve_english_punctuation", "offered": offered, "enabled": offered]],
+        "preserve_english_keys": preservable.map { ["key": $0.ascii, "ascii": $0.ascii, "chinese": $0.chinese] },
+      ]
+      return .success(try! JSONSerialization.data(withJSONObject: object))
+    }
+  }
+
+  private func snapshot() -> Data {
+    try! JSONSerialization.data(withJSONObject: ["format_version": 1, "revision": revision, "preferences": preferences])
+  }
+}
+
+@MainActor private func store(_ document: FakeDocument) -> PreferenceDocumentStore {
+  PreferenceDocumentStore(host: NativeSettingsHost(stateRoot: "/synthetic/state", platform: "macos", enabledInputModes: ["quanpin", "wubi"]),
+                          call: { document.respond($0, $1) })
+}
+
+@main enum NativeSettingsUITest {
+  @MainActor static func main() async throws {
+    try await testLoadAndRules()
+    try await testPreserveEnglishOrderAndClearing()
+    try await testConflictReplaysOnce()
+    try await testRejectedWriteShowsStoredValue()
+    try await testExternalChangesAndQueuedWrites()
+    testPages()
+    testPatchShape()
+    testInfoTip()
+    testSingleInstance()
+    testRustTable()
+    print("NativeSettingsUITest passed")
+  }
+
+  @MainActor static func testLoadAndRules() async throws {
+    let document = FakeDocument()
+    let settings = store(document)
+    await settings.reload()
+    check(settings.revision == 4 && settings.preferences["smart_punctuation"] as? Bool == true, "the snapshot was not adopted")
+    guard let controls = settings.controls else { return check(false, "the rules were not read") }
+    check(controls.offers(SettingsKey.preserveEnglishPunctuation), "the punctuation row is offered by Rust")
+    check(controls.preserveEnglishKeys.map(\.key) == preservable.map(\.ascii), "the 21 keys keep the contract order")
+    check(controls.preserveEnglishKeys.count == 21, "the contract lists 21 keys")
+    let request = document.calls.first { $0.entry == .settingsControls }?.request ?? [:]
+    check(request["platform"] as? String == "macos" && request["enabled_input_modes"] as? [String] == ["quanpin", "wubi"]
+            && request["preferences_directory"] as? String == "/synthetic/state", "the rules request carries the host")
+  }
+
+  @MainActor static func testPreserveEnglishOrderAndClearing() async throws {
+    let document = FakeDocument()
+    let settings = store(document)
+    await settings.reload()
+    let controls = settings.controls!
+    // 先开后面的键再开前面的，写进去的仍按契约顺序。
+    var selection: [String] = []
+    for key in ["`", ","] {
+      selection = controls.preservedEnglish(selection, setting: key, to: true)
+      let saved = await settings.write(SettingsKey.preserveEnglishPunctuation, selection).value
+      check(saved, "turning on \(key) was saved")
+    }
+    check(document.current.preferences["preserve_english_punctuation"] as? [String] == [",", "`"], "the set is written in contract order")
+    check(settings.value(SettingsKey.preserveEnglishPunctuation) as? [String] == [",", "`"], "the page shows what was written")
+    check(controls.preservedEnglish([",", "`", "unknown"], setting: "x", to: false) == [",", "`"], "keys outside the contract are dropped")
+    // 全部取消时删掉这个键，补丁里是 null。
+    for key in [",", "`"] {
+      selection = controls.preservedEnglish(selection, setting: key, to: false)
+      _ = await settings.write(SettingsKey.preserveEnglishPunctuation, selection.isEmpty ? nil : selection).value
+    }
+    let last = document.calls.last { $0.entry == .preferencesPatch }?.request["patch"] as? [String: Any]
+    check(last?["preserve_english_punctuation"] is NSNull, "clearing every key sends null")
+    check(document.current.preferences["preserve_english_punctuation"] == nil, "clearing every key deletes it from the document")
+    check(settings.value(SettingsKey.preserveEnglishPunctuation) == nil && settings.saveFailure == nil, "the page shows the deleted key")
+  }
+
+  @MainActor static func testConflictReplaysOnce() async throws {
+    let document = FakeDocument()
+    let settings = store(document)
+    await settings.reload()
+    document.externalWrite("smart_punctuation", false)
+    document.clearCalls()
+    let saved = await settings.write(SettingsKey.preserveEnglishPunctuation, ["$"]).value
+    let patches = document.calls.filter { $0.entry == .preferencesPatch }
+    check(saved && patches.count == 2, "a conflict reloads and replays the same patch once")
+    check((patches[0].request["expected_revision"] as? NSNumber)?.uint64Value == 4
+            && (patches[1].request["expected_revision"] as? NSNumber)?.uint64Value == 5, "the replay uses the reloaded revision")
+    check(NSDictionary(dictionary: patches[0].request["patch"] as? [String: Any] ?? [:])
+            .isEqual(to: patches[1].request["patch"] as? [String: Any] ?? [:]), "the replay sends the same patch")
+    check(document.current.preferences["smart_punctuation"] as? Bool == false, "the other process's write survives")
+    check(document.current.preferences["preserve_english_punctuation"] as? [String] == ["$"], "the replayed patch landed")
+  }
+
+  @MainActor static func testRejectedWriteShowsStoredValue() async throws {
+    let document = FakeDocument()
+    let settings = store(document)
+    await settings.reload()
+    let saved = await settings.write(SettingsKey.preserveEnglishPunctuation, ["/"]).value
+    check(!saved, "a key outside the contract is rejected by Rust")
+    check(settings.value(SettingsKey.preserveEnglishPunctuation) == nil, "the control returns to the stored value")
+    check(settings.saveFailure == NativeSettingsSaveFailure.message, "the failure is shown")
+    let retried = await settings.write(SettingsKey.preserveEnglishPunctuation, [","]).value
+    check(retried && settings.saveFailure == nil, "the next successful write clears the failure")
+  }
+
+  @MainActor static func testExternalChangesAndQueuedWrites() async throws {
+    let document = FakeDocument()
+    let settings = store(document)
+    await settings.reload()
+    document.clearCalls()
+    await settings.refreshIfChanged()
+    check(!document.calls.contains { $0.entry == .settingsControls }, "an unchanged revision does not recompute the rules")
+    document.externalWrite("preserve_english_punctuation", ["?"])
+    document.offered = false
+    await settings.refreshIfChanged()
+    check(settings.value(SettingsKey.preserveEnglishPunctuation) as? [String] == ["?"], "another process's change is picked up")
+    check(settings.controls?.offers(SettingsKey.preserveEnglishPunctuation) == false, "the rules are recomputed after a change")
+    document.offered = true
+    // 两次写入排队：第二个用第一个写完的修订号，不撞修订号；排队期间控件已经显示两次改动。
+    document.clearCalls()
+    let first = settings.write(SettingsKey.preserveEnglishPunctuation, ["?", "!"])
+    let second = settings.write("smart_punctuation", false)
+    check(settings.value(SettingsKey.preserveEnglishPunctuation) as? [String] == ["?", "!"]
+            && settings.value("smart_punctuation") as? Bool == false, "queued writes show on the controls at once")
+    let saved = await (first.value, second.value)
+    check(saved.0 && saved.1, "both queued writes were saved")
+    check(document.calls.filter { $0.entry == .preferencesPatch }.count == 2, "queued writes do not conflict with each other")
+    check(document.current.preferences["smart_punctuation"] as? Bool == false
+            && document.current.preferences["preserve_english_punctuation"] as? [String] == ["?", "!"], "both writes landed")
+  }
+
+  static func testPages() {
+    func controls(offered: Bool) -> SettingsControls {
+      SettingsControls.decode(try! JSONSerialization.data(withJSONObject: [
+        "revision": 1,
+        "controls": [["key": "preserve_english_punctuation", "offered": offered, "enabled": offered]],
+        "preserve_english_keys": [] as [Any],
+      ]))!
+    }
+    check(NativeSettingsPage.available(in: controls(offered: true)) == [.punctuation], "an offered row lists its group")
+    check(NativeSettingsPage.available(in: controls(offered: false)).isEmpty, "a group without offered rows is not listed")
+    check(NativeSettingsPage.resolve("punctuation", in: controls(offered: true)) == .punctuation, "a named page opens")
+    check(NativeSettingsPage.resolve("settings:unknown", in: controls(offered: true)) == .punctuation, "an unknown page opens the first group")
+    check(NativeSettingsPage.resolve(nil, in: controls(offered: false)) == nil, "nothing opens when no group is offered")
+  }
+
+  static func testPatchShape() {
+    let nested = PreferenceDocumentStore.patch("quanpin_helpcode.component_filter_backtick", true)
+    check((nested["quanpin_helpcode"] as? [String: Any])?["component_filter_backtick"] as? Bool == true, "a dotted key becomes a nested patch")
+    check(PreferenceDocumentStore.patch("wubi_phrase_placement", nil)["wubi_phrase_placement"] is NSNull, "nil becomes null")
+    let merged = PreferenceDocumentStore.merging(nested, into: ["quanpin_helpcode": ["enabled": true, "schema": "zhengma"], "keep": 1])
+    let helpcode = merged["quanpin_helpcode"] as? [String: Any]
+    check(helpcode?["enabled"] as? Bool == true && helpcode?["schema"] as? String == "zhengma"
+            && helpcode?["component_filter_backtick"] as? Bool == true && merged["keep"] as? Int == 1, "a nested patch keeps sibling fields")
+    check(PreferenceDocumentStore.merging(["list": ["b"]], into: ["list": ["a", "c"]])["list"] as? [String] == ["b"], "arrays are replaced")
+  }
+
+  static func testInfoTip() {
+    check(InfoTip.accessibilityName(subject: "保留英文的标点", text: "说明正文") == "保留英文的标点的说明：说明正文", "the reader name names its subject")
+    check(InfoTip.accessibilityName(subject: nil, text: "说明正文") == "说明：说明正文", "a tip without a subject")
+    let short = InfoBubble.textWidth(for: "短")
+    let long = InfoBubble.textWidth(for: String(repeating: "很长的说明", count: 40))
+    check(short < InfoBubble.maxTextWidth && short > 0, "a short note keeps its own width")
+    // 折行后每行只差不到两个字就到最大宽度。
+    check(long <= InfoBubble.maxTextWidth && long > InfoBubble.maxTextWidth - 2 * InfoBubble.fontSize, "a long note wraps at the maximum width")
+  }
+
+  @MainActor static func testSingleInstance() {
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent("msime-native-settings-\(UUID().uuidString)").path
+    try! FileManager.default.createDirectory(atPath: root, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(atPath: root) }
+    let center = NotificationCenter()
+    var shown: [String?] = []
+    guard case .primary(let instance) = NativeSettingsSingleInstance.claim(stateRoot: root, page: nil, center: center, onShow: { shown.append($0) }) else {
+      return check(false, "the first window holds the lock")
+    }
+    let other = root + "-other"
+    try! FileManager.default.createDirectory(atPath: other, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(atPath: other) }
+    guard case .primary = NativeSettingsSingleInstance.claim(stateRoot: other, page: nil, center: center, onShow: { _ in }) else {
+      return check(false, "another state root has its own window")
+    }
+    guard case .forwarded = NativeSettingsSingleInstance.claim(stateRoot: root, page: "punctuation", center: center, onShow: { _ in }) else {
+      return check(false, "a second window on the same state root hands over")
+    }
+    RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+    check(shown == ["punctuation"], "the page reaches the open window")
+    withExtendedLifetime(instance) {}
+  }
+
+  static func testRustTable() {
+    check(BackendRustClient.nativeSettingsCall(.preferencesLoad, Data()) == .failure(NativeSettingsFailure(code: "rust_client_unavailable")),
+          "no table means rust_client_unavailable")
+    check(BackendRustClient.install(FakeRust.table()), "the fake table is accepted")
+    FakeRust.answer { call in
+      call.entry == "preferences_patch" ? FakeRust.failure("conflict") : FakeRust.ok(["entry": call.entry])
+    }
+    for (entry, name) in [(NativeSettingsEntry.preferencesLoad, "preferences_load"), (.settingsControls, "settings_controls")] {
+      guard case .success(let data) = BackendRustClient.nativeSettingsCall(entry, Data(#"{"preferences_directory":"/synthetic"}"#.utf8)),
+            let value = try? JSONSerialization.jsonObject(with: data) as? [String: String] else { return check(false, "\(name) answered") }
+      check(value["entry"] == name, "\(name) goes to its own table entry")
+    }
+    check(BackendRustClient.nativeSettingsCall(.preferencesPatch, Data("{}".utf8)) == .failure(NativeSettingsFailure(code: "conflict")),
+          "the Rust error code is kept")
+    check(FakeRust.calls.map(\.entry) == ["preferences_load", "settings_controls", "preferences_patch"], "each call reached Rust once")
+  }
+}
