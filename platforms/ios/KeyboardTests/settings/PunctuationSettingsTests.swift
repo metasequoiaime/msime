@@ -93,7 +93,8 @@ final class PunctuationSettingsTests: XCTestCase {
     let backtick = bridge.handlePunctuationWithContext("`", preceding: 0)
     XCTAssertFalse(backtick.isHandled)
     XCTAssertNil(backtick.commitText)
-    XCTAssertEqual(backtick.preserveEnglishPunctuation, "`\\")
+    // 快照按契约顺序（PRESERVABLE_ENGLISH）报告，不按偏好里写的顺序。
+    XCTAssertEqual(backtick.preserveEnglishPunctuation, "\\`")
     XCTAssertFalse(bridge.handlePunctuationWithContext("\\", preceding: 0).isHandled)
     XCTAssertEqual(bridge.handlePunctuationWithContext("^", preceding: 0).commitText, "……")
     XCTAssertEqual(KeyboardViewController.chineseSymbolFace(
