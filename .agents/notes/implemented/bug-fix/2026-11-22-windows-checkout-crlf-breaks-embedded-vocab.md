@@ -20,6 +20,12 @@ Status: implemented
 - 导入路径残留的 `local_model_size_mismatch`（复制再核对那处）改成如实描述：「所选文件和选中时大小不符，可能正在被同步或修改，请重新选择后再导入」。
 - 各宿主一起补新码：Tauri 归一函数、Windows `ModelErrorMessages.h`（`error_code` 对未知码原样透传，只需给 `error_message` 加新句子）、上游鸿蒙的 `LocalVoiceModelPolicy`（Android 的同名类只管行状态和操作，不经手错误码，无需改动）；Windows 导入对 `size_mismatch` 的既有归一化保持不动（那条「导入保留专属校验提示」的断言继续有效）。
 
+**二次修订（2026-11-29，#11967 合并后 review 收尾）**：
+
+- 内嵌资源核对里长度相同、SHA-256 不符的那条分支仍返回 `ChecksumMismatch`——用户看到的还是「下载的文件校验不通过」去重下自己的文件，但此时对不上的只可能是编进二进制的字节被改过。改与长度不符同一个码 `EmbeddedResourceMismatch`，并补一条 fixture 测试（长度钉对、摘要钉错，断言报嵌入式码且目录清空）。
+- iOS 和 Android 的消息表补新码分支：iOS `LocalSpeechModelStore.message`、`LocalSpeechModelsView.importMessage`，Android `ResourcePackService.reason`——不认识这个码会落到兜底，把原始错误码露给用户；统一说「应用内置的模型数据损坏，请更新应用后重试」。iOS/Android 现有测试没有钉这些文案，无需同步。
+- `packages/ui` 导入分支里的 `local_model_size_mismatch` 保留：上游 Tauri 归一后它确实钉不到，但鸿蒙 ArkWeb 路径（我们 fork 的安装形态）把原始码直接交给页面，这个分支在那里是活的。
+
 ## Alternatives considered
 
 - **改目录，把 `bpe.vocab` 钉成 74594 字节 / CRLF 版本的摘要**——最强理由是不动 `.gitattributes` 一行就能让校验通过。否掉：那是把被检出环境污染的字节写进正册，Linux 检出编出来的二进制（69594 字节）反过来又挂；目录钉的必须是仓库里唯一确定的字节（LF blob），不是某台机器检出后的样子。

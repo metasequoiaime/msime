@@ -1162,6 +1162,27 @@ fn a_missing_model_file_fails_the_install() {
 }
 
 #[test]
+fn an_embedded_resource_with_a_wrong_digest_reports_the_embedded_code() {
+    let archive = good_archive();
+    let root = tempfile::tempdir().unwrap();
+    let mut model = fixture_model(&archive);
+    // 长度钉对、摘要钉错：模拟编进二进制的资源被换行转换之类改了字节而长度不变。
+    let vocab = model
+        .extra
+        .iter_mut()
+        .find(|extra| extra.resource.is_some())
+        .expect("the fixture embeds its vocabulary");
+    vocab.sha256 = hex::encode(Sha256::digest(b"embedded bytes corrupted in place"));
+    let fetcher = fetcher_for(&archive, "");
+    let (result, _) = run(root.path(), &model, "", &fetcher, &AtomicBool::new(false));
+    assert!(matches!(
+        result,
+        Err(LocalModelError::EmbeddedResourceMismatch(_))
+    ));
+    assert!(root_entries(root.path()).is_empty());
+}
+
+#[test]
 fn cancelling_stops_the_install_and_cleans_up() {
     let root = tempfile::tempdir().unwrap();
     let archive = good_archive();

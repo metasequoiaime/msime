@@ -1386,7 +1386,9 @@ pub(crate) fn install_model(
                     return Err(LocalModelError::EmbeddedResourceMismatch(extra.name.clone()));
                 }
                 if !hex::encode(Sha256::digest(bytes)).eq_ignore_ascii_case(&extra.sha256) {
-                    return Err(LocalModelError::ChecksumMismatch(extra.name.clone()));
+                    // 长度相同而摘要对不上：同样只可能是编进二进制的字节被改过（换行转换、构建注入之类），
+                    // 与长度不符同一个码，不让用户对着「校验不通过」反复重下自己的文件。
+                    return Err(LocalModelError::EmbeddedResourceMismatch(extra.name.clone()));
                 }
                 #[cfg(unix)]
                 if let Some(model_directory) = model_directory.as_ref() {
