@@ -308,6 +308,20 @@ def check_updater_install_matches_app(script: str) -> None:
     check(label.get("Label") == "app.msime.system-updater" and label.get("ProgramArguments") == [tool], "the updater's launchd job no longer runs app.msime.system-updater from PrivilegedHelperTools")
 
 
+def check_updater_job_attribution() -> None:
+    """系统设置「登录项与扩展」按任务文件的 AssociatedBundleIdentifiers 把助手记在哪个应用名下，没有这个键时只显示 Developer ID 的团队名（#11999）。六个版本共用一个助手和一个任务文件，所以列表必须按版本表的顺序包含每个版本的设置应用和输入法标识，不能只有 full 的。"""
+    table = json.loads((ROOT / "shared/contracts/editions.json").read_text(encoding="utf-8"))
+    expected = [identifier for entry in table["editions"] if (macos := entry["platforms"].get("macos")) is not None
+                for identifier in (macos["settings_bundle_id"], macos["input_method_bundle_id"])]
+    job = plistlib.loads((ROOT / "platforms/macos/resources/system-updater/app.msime.system-updater.plist").read_bytes())
+    check(job.get("AssociatedBundleIdentifiers") == expected,
+          f"the updater's launchd job associates {job.get('AssociatedBundleIdentifiers')!r}, not every edition's settings app and input method {expected!r}")
+    # 打包脚本给每个版本拷的都是这一份，不按版本改写；改成按版本生成时这里要跟着改。
+    package = (ROOT / "platforms/macos/package-release.sh").read_text(encoding="utf-8")
+    check('ditto platforms/macos/resources/system-updater/app.msime.system-updater.plist "$app/Contents/Resources/app.msime.system-updater.plist"' in package,
+          "package-release.sh no longer ships platforms/macos/resources/system-updater/app.msime.system-updater.plist unchanged in every edition")
+
+
 def write_ime_bundle(path: Path, ids: dict, build: str, marker: str, revision: str = "", broken: bool = False) -> None:
     """一个合成的输入法 bundle：Info.plist、可执行文件、权限收紧的资源、框架里的相对链接；broken 时 codesign 桩校验不过它。"""
     (path / "Contents/MacOS").mkdir(parents=True)
@@ -717,6 +731,7 @@ def main() -> int:
     guide = (ROOT / "platforms/macos/scripts/edition_bundle.py").read_text(encoding="utf-8")
     check('"<!-- msime-download-guide -->"' in guide, "the download guide lost the marker msime-web skips it by")
     check_productbuild_retry()
+    check_updater_job_attribution()
     check_installer_package()
     check_core_dictionary_budget()
     check_input_method_supplementary_tables()

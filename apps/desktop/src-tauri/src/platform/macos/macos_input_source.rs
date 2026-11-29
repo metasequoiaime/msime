@@ -2216,6 +2216,38 @@ mod tests {
         assert!(system_updater_version(&job).is_some_and(|version| version >= 1));
     }
 
+    /// 系统设置「登录项与扩展」按 `AssociatedBundleIdentifiers` 把助手记在应用名下，没有时只显示 Developer ID 的团队名（#11999）。六个版本共用一个助手和一个任务文件，所以要列出每个版本的设置应用和输入法，本版本的也在其中。
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn the_shipped_updater_job_is_attributed_to_every_editions_apps() {
+        let job = Path::new(env!("CARGO_MANIFEST_DIR")).join(
+            "../../../platforms/macos/resources/system-updater/app.msime.system-updater.plist",
+        );
+        let output = Command::new("/usr/bin/plutil")
+            .args(["-extract", "AssociatedBundleIdentifiers", "json", "-o", "-"])
+            .arg(&job)
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "the updater's launchd job has no AssociatedBundleIdentifiers"
+        );
+        let associated: Vec<String> = serde_json::from_slice(&output.stdout).unwrap();
+        let expected: Vec<String> = msime_client_core::edition::Edition::all()
+            .iter()
+            .filter_map(|edition| edition.macos())
+            .flat_map(|macos| {
+                [
+                    macos.settings_bundle_id.clone(),
+                    macos.input_method_bundle_id.clone(),
+                ]
+            })
+            .collect();
+        assert_eq!(associated, expected);
+        assert!(associated.contains(&crate::platform::macos::macos_identity().settings_bundle_id));
+        assert!(associated.contains(&input_source_bundle_id().to_owned()));
+    }
+
     #[test]
     fn the_packaged_updater_is_found_beside_the_app_executable_and_only_when_complete() {
         let root = tempdir().unwrap();
