@@ -155,8 +155,11 @@ pub unsafe extern "C" fn msime_client_resource_pack_check_grammar_updates(
 
 /// 下载、校验并发布一个资源包。阻塞到结束：只能在工作线程上调用。
 ///
-/// 请求为 `{"state_root": "<absolute dir>", "pack": "<id>", "sources": ["https://mirror/", ...]}`。
+/// 请求为 `{"state_root": "<absolute dir>", "pack": "<id>", "sources": ["https://mirror/", ...], "download_root": "<absolute dir>"}`。
 /// 可选的 `sources` 按用户镜像顺序尝试，跳过空串，其后依次为项目镜像和编译进来的来源地址。
+/// 可选的 `download_root` 放没下完的文件和下载锁，缺省为 `<state_root>/resource-packs`；下载等网络时只持这里的锁，
+/// 模型目录锁只在下载完之后的暂存和发布期间持有。iOS 上联网安装必须提供，且须在 App 自己的容器里，
+/// 不能在 App Group 里（持着共享容器里的文件锁被挂起会被系统以 `0xdead10cc` 结束），缺少时返回 "invalid download root"。
 /// 固定资源按锁文件的长度和 SHA-256 校验，下载中断后使用 HTTP Range 续传；会原地替换的
 /// 万象 LTS 则检查响应长度和 `.gram` 格式，并在清单中记录实际摘要。响应值为
 /// `{"path": "<state_root>/resource-packs/<id>"}`。
@@ -171,7 +174,7 @@ pub unsafe extern "C" fn msime_client_resource_pack_check_grammar_updates(
 /// 首次进度在任务登记后、任何文件或网络 I/O 前发送，字节数为 0，总量为资源包大小；
 /// 回调可重入 `msime_client_resource_pack_cancel`，取消后返回 "local_model_cancelled"。
 /// 每个资源包同时只允许一个安装、校验、收编或卸载，否则返回 "resource_pack_busy"。
-/// 其他错误为 "resource_pack_unknown"、"invalid resource pack request"、"invalid state root"
+/// 其他错误为 "resource_pack_unknown"、"invalid resource pack request"、"invalid state root"、"invalid download root"
 /// 或 "local_model_*"（network、http_status、size_mismatch、checksum_mismatch、format_mismatch、unsafe_archive、
 /// missing_file、io、invalid_mirror、invalid_root）。
 ///
@@ -194,9 +197,19 @@ pub unsafe extern "C" fn msime_client_resource_pack_install(
             sources: Vec<String>,
             #[serde(default)]
             files: Option<Vec<String>>,
+            download_root: Option<String>,
         }
         let request: InstallRequest = resource_pack_request(request, length)?;
         let state_root = absolute_directory(&request.state_root, "invalid state root")?;
+        let download_root = request
+            .download_root
+            .as_deref()
+            .map(|path| absolute_directory(path, "invalid download root"))
+            .transpose()?;
+        // iOS 的 state_root 在 App Group 里，下载锁不能放在那里（#11975）：联网下载时必须给 App 自己容器里的目录。
+        if cfg!(target_os = "ios") && download_root.is_none() && request.files.is_none() {
+            return Err("invalid download root".into());
+        }
         let pack = known_resource_pack(&request.pack)?;
         let channel = msime_client_core::preferences::UpdateChannel::parse(
             request.channel.as_deref().unwrap_or("stable"),
@@ -253,6 +266,7 @@ pub unsafe extern "C" fn msime_client_resource_pack_install(
             }
             None => resource_packs::install_for_channel(
                 state_root,
+                download_root,
                 pack,
                 channel,
                 &sources,

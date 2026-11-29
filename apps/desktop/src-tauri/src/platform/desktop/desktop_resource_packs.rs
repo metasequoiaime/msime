@@ -269,6 +269,7 @@ async fn install_pack<R: tauri::Runtime>(
         move |progress, cancel| {
             resource_packs::install_for_channel(
                 &root,
+                None,
                 pack,
                 channel,
                 &[mirror.as_str()],

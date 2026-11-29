@@ -768,7 +768,8 @@ char *msime_client_voice_model_setting_check(const uint8_t *request, size_t leng
  * 包 ID：`japanese`、`language-dictionaries`、`handwriting`、`settled-model`、`grammar-model-wanxiang`、`grammar-model-baguwen`、`grammar-model-baguwen-compact`、`offline-glosses`、`voice-runtime`、`wubi`、`rerank-model-small`、`voice-runtime-macos`（锁文件固定了重签的 macOS 运行库之后才有）。请求为 `length` 字节的 JSON（<=16384），响应使用标准封装。`install` 和 `adopt` 是阻塞调用，只能放在工作线程。
  * 错误为 "invalid resource pack request"、"invalid state root"、"invalid source"、"resource_pack_unknown"、"resource_pack_busy"（本进程正在安装、校验、收编或卸载该包）或 "local_model_*"。
  * resource_packs: {state_root} -> [{id, state:"missing"|"installed"|"outdated", size, schemes:[...], import_files:[{name,url,size}]}]，每包一项；size 为下载字节数，import_files 为离线安装所需文件（voice-runtime 使用归档），url 为上游下载地址。
- * resource_pack_install: {state_root, pack, sources?:["https://mirror/", ...], files?:[absolute path]} -> {path}。
+ * resource_pack_install: {state_root, pack, sources?:["https://mirror/", ...], files?:[absolute path], download_root?: absolute dir} -> {path}。
+ * download_root 放未完成文件和下载锁（缺省 <state_root>/resource-packs），等网络时只持这里的锁，模型目录锁只在下载完后的暂存和发布期间持有；iOS 联网安装必须提供 App 自己容器里的目录（不能在 App Group 里），缺少时返回 "invalid download root"。
  * sources 是依次尝试的镜像前缀（最多 8 个，跳过空项），之后尝试项目镜像和来源 URL；固定资源按锁中的大小和 SHA-256 校验，语法模型按官方在线目录的大小和 SHA-256 校验。固定资源未完成文件在下次调用时用 HTTP Range 续传。channel 可选 stable、beta、nightly，语法模型优先选同通道条目，缺失时回退。
  * files（最多 16 个绝对路径）表示改从本地安装，按大小和 SHA-256 匹配而非文件名，忽略 sources，下载阶段改报 "import"；缺文件返回 "local_model_import_missing: <name>"，不可读返回 "local_model_import_unreadable: <detail>"。
  * progress 可为空，在调用线程收到 (context, phase "download"|"import"|"verify"|"done", done, total)，阶段字符串仅在回调期间有效。

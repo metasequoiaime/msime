@@ -36,7 +36,7 @@ App 每次回到前台都发一次 `automatic`（`platforms/ios/App/Sources/Meta
 - **收益**：所有平台上 `resources.lock` 只在复制、`fsync` 和发布期间持有，资源包安装、旧版本回收等别的 `resources.lock` 使用者不再被几分钟的下载挡住。
 - **代价**：文件全部下载完才开始复制，下载好的句柄（含复用的本机文件）在复制前一直开着；下载失败时已经下完的文件随句柄删除，与原来「复制进暂存目录后整个暂存目录被丢掉」的结果相同。
 - **残留风险**：复制和发布阶段（几百 MB 的读、校验、写和 `fsync`）仍持着 App Group 里的 `resources.lock`，恰好在这几秒里被挂起仍可能被结束。要完全堵上，需要 App 在进入后台时用后台任务盖住这一段，这次没有做。
-- **残留**：资源包下载（日文、五笔、多语言词典）在 `local_models::install_files_with` / `install_archive_members_with` 里持着 App Group 里的模型目录锁等网络，是另一条路径，#11973 写明单独跟踪。
+- **残留**：资源包下载（日文、五笔、多语言词典）在 `local_models::install_files_with` / `install_archive_members_with` 里持着 App Group 里的模型目录锁等网络，是另一条路径，由 #11975 修复，见 [资源包下载等网络时不持 App Group 里的模型目录锁](2026-11-29-ios-resource-pack-download-outside-model-lock.md)。
 - **平台差异**：iOS 上 `CheckLock` 不写 `update.lock` 文件，其他平台的锁文件和语义不变。
 
 ## Verification

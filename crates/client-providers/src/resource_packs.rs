@@ -1307,6 +1307,7 @@ pub fn install(
 ) -> Result<PathBuf, LocalModelError> {
     install_for_channel(
         state_root,
+        None,
         pack,
         msime_client_core::preferences::UpdateChannel::Stable,
         mirrors,
@@ -1316,14 +1317,18 @@ pub fn install(
 }
 
 /// 按设置宿主选择的发布通道安装语法模型；其他资源包不受通道影响。
+///
+/// `downloads` 是放没下完的文件和下载锁的目录（见 [`local_models::install_files`]），`None` 时就是 `<state_root>/resource-packs`。iOS 的 state_root 在 App Group 共享容器里，宿主必须给一个 App 自己容器里的目录：下载等网络时持着的下载锁不能在共享容器里，否则 App 一被挂起就被系统以 `0xdead10cc` 结束（#11975）。
 pub fn install_for_channel(
     state_root: &Path,
+    downloads: Option<&Path>,
     pack: ResourcePack,
     channel: msime_client_core::preferences::UpdateChannel,
     mirrors: &[&str],
     progress: &mut dyn FnMut(InstallProgress),
     cancel: &AtomicBool,
 ) -> Result<PathBuf, LocalModelError> {
+    let downloads = downloads.map_or_else(|| root(state_root), Path::to_path_buf);
     // OCR 是用户手动导入的可执行模块，不提供自动下载入口。
     if !pack.pinned() || pack == ResourcePack::AndroidOcrModule {
         return Err(LocalModelError::UnknownModel);
@@ -1385,6 +1390,7 @@ pub fn install_for_channel(
         });
         let result = local_models::install_files_with(
             &root(state_root),
+            &downloads,
             pack.id(),
             std::slice::from_ref(&artifact),
             &manifest,
@@ -1401,12 +1407,15 @@ pub fn install_for_channel(
             });
         });
     }
-    if let Some(result) = install_from_dictionary_updates(state_root, pack, progress, cancel) {
+    if let Some(result) =
+        install_from_dictionary_updates(state_root, &downloads, pack, progress, cancel)
+    {
         return result;
     }
     if let Some(archive) = pack.archive() {
         return local_models::install_archive_members(
             &root(state_root),
+            &downloads,
             pack.id(),
             &archive.archive,
             &archive.members,
@@ -1419,6 +1428,7 @@ pub fn install_for_channel(
     }
     local_models::install_files(
         &root(state_root),
+        &downloads,
         pack.id(),
         &pack.set().artifacts,
         &pack.manifest(),
@@ -1433,6 +1443,7 @@ pub fn install_for_channel(
 /// 这一组的每个文件都找到才这样装，返回安装的结果；缺任何一个、查找时读不了文件或复制没成功，返回 `None`，照常联网下载。取消照常报 [`LocalModelError::Cancelled`]。
 fn install_from_dictionary_updates(
     state_root: &Path,
+    downloads: &Path,
     pack: ResourcePack,
     progress: &mut dyn FnMut(InstallProgress),
     cancel: &AtomicBool,
@@ -1442,6 +1453,7 @@ fn install_from_dictionary_updates(
     }
     install_from_generation_copies(
         state_root,
+        downloads,
         pack.id(),
         &pack.set().artifacts,
         &pack.manifest(),
@@ -1453,6 +1465,7 @@ fn install_from_dictionary_updates(
 /// [`install_from_dictionary_updates`] 的查找和复制，不限定资源包。复制时找到的文件读不了也返回 `None`：词库更新检查会回收用不上的旧版本（见 [`crate::dictionary_updates`] 的 `remove_old_versions`），找到的那个代次可能在查找之后、复制之前被删掉，这时照常联网下载，不让安装失败。
 fn install_from_generation_copies(
     state_root: &Path,
+    downloads: &Path,
     id: &str,
     artifacts: &[crate::resources::Artifact],
     manifest: &Value,
@@ -1479,6 +1492,7 @@ fn install_from_generation_copies(
     };
     match local_models::install_files_with(
         &root(state_root),
+        downloads,
         id,
         artifacts,
         manifest,
@@ -1551,6 +1565,7 @@ pub fn import(
         };
         let result = local_models::install_files_with(
             &root(state_root),
+            &root(state_root),
             pack.id(),
             std::slice::from_ref(&artifact),
             &manifest,
@@ -1580,6 +1595,7 @@ pub fn import(
     let result = match pack.archive() {
         Some(archive) => local_models::install_archive_members_with(
             &root(state_root),
+            &root(state_root),
             pack.id(),
             &archive.archive,
             &archive.members,
@@ -1591,6 +1607,7 @@ pub fn import(
             cancel,
         ),
         None => local_models::install_files_with(
+            &root(state_root),
             &root(state_root),
             pack.id(),
             &pack.set().artifacts,
@@ -2539,6 +2556,7 @@ mod tests {
             let result = fetcher.and_then(|fetcher| {
                 local_models::install_archive_members_with(
                     &root(state.path()),
+                    &root(state.path()),
                     "voice-runtime-macos",
                     &pinned.archive.archive,
                     &pinned.archive.members,
@@ -2703,6 +2721,7 @@ mod tests {
         let mut removed = false;
         let result = install_from_generation_copies(
             state.path(),
+            &root(state.path()),
             "synthetic",
             &artifacts,
             &manifest,
@@ -2722,6 +2741,7 @@ mod tests {
         fs::write(old.join("second.db"), &second).unwrap();
         let installed = install_from_generation_copies(
             state.path(),
+            &root(state.path()),
             "synthetic",
             &artifacts,
             &manifest,
@@ -2737,6 +2757,7 @@ mod tests {
         assert!(matches!(
             install_from_generation_copies(
                 state.path(),
+                &root(state.path()),
                 "synthetic",
                 &artifacts,
                 &manifest,

@@ -45,7 +45,7 @@ enum IOSResourcePacks {
   static func install(_ id: String, stateRoot: URL? = nil, files: [URL]? = nil,
                       progress: @escaping (String, UInt64, UInt64) -> Void) throws {
     var arguments: [String: Any] = ["state_root": root(stateRoot), "pack": id]
-    if let files { arguments["files"] = files.map(\.path) }
+    if let files { arguments["files"] = files.map(\.path) } else { arguments["download_root"] = try downloadRoot().path }
     let request = try requestData(arguments)
     let context = Unmanaged.passRetained(Progress(progress))
     defer { context.release() }
@@ -65,6 +65,12 @@ enum IOSResourcePacks {
   }
 
   static func root(_ override: URL?) -> String { override?.path ?? MetasequoiaInputSessionBridge.sharedStateDirectory }
+
+  /// 没下完的文件和下载锁放在本进程自己容器的 Caches 里，不放 App Group：下载等网络时要持着这把锁，持着共享容器里的文件锁被挂起，系统会以 0xdead10cc 结束 App（#11975）。Caches 不进备份，被系统清掉只是下次从头下载。
+  static func downloadRoot(fileManager: FileManager = .default) throws -> URL {
+    try fileManager.url(for: .cachesDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+      .appendingPathComponent("resource-pack-downloads", isDirectory: true)
+  }
 
   /// 主应用的词库在内嵌扩展里；键盘与测试宿主则在自身 bundle 里。
   static func resourceBundles(in bundle: Bundle = .main) -> [Bundle] {

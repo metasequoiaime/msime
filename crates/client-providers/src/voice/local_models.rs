@@ -22,6 +22,8 @@ use std::time::Duration;
 /// The file that marks a directory as an installed model. Kept in step with `local_model_manifest` in `shared/voice/LocalAsr.cpp`.
 pub const MANIFEST_FILE: &str = "msime-model.json";
 const MODEL_LOCK_FILE: &str = ".models.lock";
+/// 下载目录里的锁：同一个下载目录同时只有一次安装在下载、或把下完的文件搬进暂存目录。和模型目录锁分开，下载等网络时不持模型目录锁（#11975）。
+const DOWNLOAD_LOCK_FILE: &str = ".downloads.lock";
 
 const CATALOG_JSON: &str = include_str!("../../../../resources/local-asr-models.json");
 
@@ -680,6 +682,7 @@ pub(crate) fn check_root(root: &Path) -> Result<(), LocalModelError> {
 /// 等模型根目录的锁时多久看一次取消。取消后最多再等这么久才返回，相对一次安装的耗时可以忽略。
 const MODEL_LOCK_POLL: Duration = Duration::from_millis(50);
 
+/// 一把目录锁：模型目录锁（[`MODEL_LOCK_FILE`]）或下载目录锁（[`DOWNLOAD_LOCK_FILE`]）。Unix 上同时留着取锁时打开的目录句柄，之后的操作都相对它进行。
 struct ModelLock {
     _file: File,
     #[cfg(unix)]
@@ -705,18 +708,31 @@ impl Drop for ModelLock {
 ///
 /// 锁被别的操作占着时一直等到它放开，等待期间每隔 [`MODEL_LOCK_POLL`] 看一次 `cancel`，取消后报 [`LocalModelError::Cancelled`]。原来用阻塞的 `exclusive`：另一个进程或同一进程里另一个模型的下载占着锁时，导入停在「导入中 0%」，「取消导入」和关窗都叫不停它（#10633）。
 fn acquire_model_lock(root: &Path, cancel: &AtomicBool) -> Result<ModelLock, LocalModelError> {
+    acquire_directory_lock(root, MODEL_LOCK_FILE, cancel)
+}
+
+/// 资源包下载阶段的锁（[`DOWNLOAD_LOCK_FILE`]），取法与 [`acquire_model_lock`] 相同。iOS 上 `downloads` 是 App 自己容器里的目录，持着它等网络时被挂起不会触发 `0xdead10cc`。
+fn acquire_download_lock(
+    downloads: &Path,
+    cancel: &AtomicBool,
+) -> Result<ModelLock, LocalModelError> {
+    acquire_directory_lock(downloads, DOWNLOAD_LOCK_FILE, cancel)
+}
+
+fn acquire_directory_lock(
+    root: &Path,
+    name: &str,
+    cancel: &AtomicBool,
+) -> Result<ModelLock, LocalModelError> {
     // `create_dir_all` 会跟随缺失路径成分中的既有符号链接；先检查最近的已存在祖先。
     crate::storage::create_directory_and_check(root)?;
     check_root(root)?;
     #[cfg(unix)]
     let root_directory = crate::storage::open_private_directory(root)?;
     #[cfg(unix)]
-    let lock = crate::file_lock::open_private_lock_file_at_raw(
-        &root_directory,
-        OsStr::new(MODEL_LOCK_FILE),
-    )?;
+    let lock = crate::file_lock::open_private_lock_file_at_raw(&root_directory, OsStr::new(name))?;
     #[cfg(not(unix))]
-    let lock = crate::file_lock::open_private_lock_file(root.join(MODEL_LOCK_FILE))?;
+    let lock = crate::file_lock::open_private_lock_file(root.join(name))?;
     loop {
         check_cancel(cancel)?;
         if crate::file_lock::try_exclusive(&lock)? {
@@ -1620,9 +1636,11 @@ fn publish_by_path(root: &Path, id: &str, staged: &Path) -> Result<PathBuf, Loca
 
 /// 下载一组固定的文件（名称、URL、长度、SHA-256 都来自仓库里审过的锁文件）到 `<root>/<id>`，写入 `manifest` 作为 `msime-model.json` 并整体发布，替换之前的安装。阻塞调用，不要放在 UI 线程。
 ///
-/// `mirrors` 是按顺序尝试的镜像前缀（`https://mirror/` 加原地址的形式，空串跳过），都失败后才用锁文件里的原地址。没下完的文件留在 `<root>/.partial-<id>/` 里，下次安装用 HTTP Range 接着下载；不论从哪个源下载，字节都按锁文件的长度和 SHA-256 校验。
+/// `mirrors` 是按顺序尝试的镜像前缀（`https://mirror/` 加原地址的形式，空串跳过），都失败后才用锁文件里的原地址。没下完的文件留在 `<downloads>/.partial-<id>/` 里，下次安装用 HTTP Range 接着下载；不论从哪个源下载，字节都按锁文件的长度和 SHA-256 校验。`downloads` 通常就是 `root`；iOS 上 `root` 在 App Group 里，宿主另给一个 App 自己容器里的目录（见 [`install_files_with`]）。
+#[allow(clippy::too_many_arguments)]
 pub fn install_files(
     root: &Path,
+    downloads: &Path,
     id: &str,
     files: &[crate::resources::Artifact],
     manifest: &Value,
@@ -1632,6 +1650,7 @@ pub fn install_files(
 ) -> Result<PathBuf, LocalModelError> {
     install_files_with(
         root,
+        downloads,
         id,
         files,
         manifest,
@@ -1657,27 +1676,47 @@ fn check_install(root: &Path, id: &str, mirrors: &[&str]) -> Result<(), LocalMod
     Ok(())
 }
 
-/// 不变量：已经发布的文件永远不会被重新打开写入。输入法会内存映射 msime-japanese.dat，原地改写会让正在使用的映射读到半新半旧的内容甚至触发 SIGBUS；所以新文件一律写进暂存目录，再整体改名替换旧目录，旧文件只被改名和删除，已打开的句柄仍能读到原来的字节。
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn install_files_with(
+/// 下载阶段：取 `downloads` 的下载锁，打开 `<downloads>/.partial-<id>`。这时不碰模型目录，也不持它的锁。
+fn open_downloads(
+    downloads: &Path,
+    id: &str,
+    cancel: &AtomicBool,
+) -> Result<(ModelLock, PartialDirectory), LocalModelError> {
+    let lock = acquire_download_lock(downloads, cancel)?;
+    #[cfg(unix)]
+    let partials = partial_directory_at(downloads, lock.root(), id)?;
+    #[cfg(not(unix))]
+    let partials = partial_directory(downloads, id)?;
+    Ok((lock, partials))
+}
+
+/// 发布阶段：取模型目录锁，清掉这个 id 被中断的安装留下的暂存目录和旧目录，建好 `<root>/.staging-<id>-*/model`。下载目录不是 `root` 时，顺带删掉旧版本留在 `<root>/.partial-<id>` 里、再也不会被续上的部分。
+///
+/// 字段按丢弃顺序排列：暂存目录先删，模型目录锁最后放。
+struct Publishing {
+    _staging: Staging,
+    pack_directory: Option<File>,
+    pack_dir: PathBuf,
+    // 非 Unix 上发布按路径进行，不读锁里的目录句柄，只靠它持锁到结束。
+    #[cfg_attr(not(unix), allow(dead_code))]
+    lock: ModelLock,
+}
+
+fn begin_publishing(
     root: &Path,
     id: &str,
-    files: &[crate::resources::Artifact],
-    manifest: &Value,
-    mirrors: &[&str],
-    fetcher: &dyn Fetcher,
-    progress: &mut dyn FnMut(InstallProgress),
+    partials: &PartialDirectory,
     cancel: &AtomicBool,
-) -> Result<PathBuf, LocalModelError> {
-    check_install(root, id, mirrors)?;
-    let _lock = acquire_model_lock(root, cancel)?;
+) -> Result<Publishing, LocalModelError> {
+    let lock = acquire_model_lock(root, cancel)?;
     #[cfg(unix)]
-    remove_leftovers_at(_lock.root(), id);
+    remove_leftovers_at(lock.root(), id);
     #[cfg(not(unix))]
     remove_leftovers(root, id);
+    remove_stale_root_partials(root, &lock, id, partials);
     let staging_path = root.join(format!(".staging-{}-{}", id, unique_suffix()));
     #[cfg(unix)]
-    let staging = Staging::new_at(staging_path, _lock.root())?;
+    let staging = Staging::new_at(staging_path, lock.root())?;
     #[cfg(not(unix))]
     let staging = Staging::new(staging_path)?;
     staging.create()?;
@@ -1687,24 +1726,66 @@ pub(crate) fn install_files_with(
     let pack_directory = Some(staging.open_child(OsStr::new("model"))?);
     #[cfg(not(unix))]
     let pack_directory = None;
+    Ok(Publishing {
+        _staging: staging,
+        pack_directory,
+        pack_dir,
+        lock,
+    })
+}
+
+/// 续传目录在别处时，`<root>/.partial-<id>` 是改动前的版本留下的（#11975 之前续传目录总在 `root` 下），删掉。按打开的目录判断是不是同一个，不按路径字符串：同一个目录可能写成 `/var/...` 和 `/private/var/...`。
+fn remove_stale_root_partials(
+    root: &Path,
+    lock: &ModelLock,
+    id: &str,
+    partials: &PartialDirectory,
+) {
+    let name = format!(".partial-{id}");
     #[cfg(unix)]
-    let partials = partial_directory_at(root, _lock.root(), id)?;
+    {
+        use std::os::unix::fs::MetadataExt;
+        let Ok(stale) = crate::storage::open_private_directory_at(lock.root(), OsStr::new(&name))
+        else {
+            return;
+        };
+        let (Ok(stale), Ok(current)) = (stale.metadata(), partials.directory.metadata()) else {
+            return;
+        };
+        if (stale.dev(), stale.ino()) != (current.dev(), current.ino()) {
+            let _ = crate::storage::remove_private_tree_at(lock.root(), OsStr::new(&name));
+        }
+        let _ = root;
+    }
     #[cfg(not(unix))]
-    let partials = partial_directory(root, id)?;
+    {
+        let _ = lock;
+        let stale = root.join(&name);
+        if stale != partials.path() && fs::symlink_metadata(&stale).is_ok() {
+            remove_leftover(&stale);
+        }
+    }
+}
+
+/// 不变量：已经发布的文件永远不会被重新打开写入。输入法会内存映射 msime-japanese.dat，原地改写会让正在使用的映射读到半新半旧的内容甚至触发 SIGBUS；所以新文件一律写进暂存目录，再整体改名替换旧目录，旧文件只被改名和删除，已打开的句柄仍能读到原来的字节。
+///
+/// 分两段（#11975）：先只持 `downloads` 的下载锁，把每个文件下载、续传并校验到 `<downloads>/.partial-<id>`；全部下完才取 `root` 的模型目录锁，在锁内建暂存目录、移入文件、写清单并发布。iOS 上 `root` 在 App Group 共享容器里，持着那里的文件锁等网络时 App 一被挂起就会被系统以 `0xdead10cc` 结束，所以宿主把 `downloads` 放在 App 自己的容器里；其他平台 `downloads` 就是 `root`。下载锁始终在模型目录锁之前取，两段之间不放下载锁，搬运时续传文件不会被另一次安装改动。
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn install_files_with(
+    root: &Path,
+    downloads: &Path,
+    id: &str,
+    files: &[crate::resources::Artifact],
+    manifest: &Value,
+    mirrors: &[&str],
+    fetcher: &dyn Fetcher,
+    progress: &mut dyn FnMut(InstallProgress),
+    cancel: &AtomicBool,
+) -> Result<PathBuf, LocalModelError> {
+    check_install(root, id, mirrors)?;
+    let (_download_lock, partials) = open_downloads(downloads, id, cancel)?;
     let result = download_and_publish(
-        root,
-        id,
-        files,
-        manifest,
-        mirrors,
-        fetcher,
-        progress,
-        cancel,
-        #[cfg(unix)]
-        _lock.root(),
-        &pack_dir,
-        pack_directory.as_ref(),
-        &partials,
+        root, id, files, manifest, mirrors, fetcher, progress, cancel, &partials,
     );
     if result.is_err() {
         // 只删空目录：还有没下完的文件时留着它给下次续传。
@@ -1723,9 +1804,6 @@ fn download_and_publish(
     fetcher: &dyn Fetcher,
     progress: &mut dyn FnMut(InstallProgress),
     cancel: &AtomicBool,
-    #[cfg(unix)] root_directory: &File,
-    pack_dir: &Path,
-    pack_directory: Option<&File>,
     partials: &PartialDirectory,
 ) -> Result<PathBuf, LocalModelError> {
     let total = files
@@ -1765,6 +1843,10 @@ fn download_and_publish(
         downloaded_files.push((partial, name));
         offset += file.size;
     }
+    // 下载全部结束才取模型目录锁。
+    let publishing = begin_publishing(root, id, partials, cancel)?;
+    let pack_dir = &publishing.pack_dir;
+    let pack_directory = publishing.pack_directory.as_ref();
     progress(InstallProgress {
         stage: "verify",
         downloaded: total,
@@ -1779,25 +1861,21 @@ fn download_and_publish(
     #[cfg(not(unix))]
     write_manifest(pack_dir, manifest)?;
     check_cancel(cancel)?;
-    // 确认没有取消之后才把下完的文件移进暂存目录：暂存目录在失败时会被整个删掉，所以之后移动或发布失败时要把已经移过去的文件放回 `.partial-<id>`，留给下次用。同在 root 下，改名不复制。
-    let mut moved = 0;
+    // 确认没有取消之后才把下完的文件移进暂存目录：暂存目录在失败时会被整个删掉，所以之后移动或发布失败时要把改名移过去的文件放回 `.partial-<id>`，留给下次用。复制过去的（续传目录在另一个文件系统上）原件还在，不用放回。
+    let mut renamed = Vec::with_capacity(downloaded_files.len());
     let published = downloaded_files
         .iter()
         .try_for_each(|(partial, name)| {
-            move_partial_into_pack(
-                partials,
-                partial.file_name().ok_or(LocalModelError::InvalidRoot)?,
-                pack_dir,
-                name,
-                pack_directory,
-            )?;
-            moved += 1;
+            let partial_name = partial.file_name().ok_or(LocalModelError::InvalidRoot)?;
+            if move_partial_into_pack(partials, partial_name, pack_dir, name, pack_directory)? {
+                renamed.push((partial_name, name));
+            }
             Ok::<(), LocalModelError>(())
         })
         .and_then(|()| {
             #[cfg(unix)]
             {
-                publish_at(root, root_directory, id, pack_dir)
+                publish_at(root, publishing.lock.root(), id, pack_dir)
             }
             #[cfg(not(unix))]
             {
@@ -1807,15 +1885,13 @@ fn download_and_publish(
     let target = match published {
         Ok(target) => target,
         Err(error) => {
-            for (partial, name) in &downloaded_files[..moved] {
-                if let Some(partial_name) = partial.file_name() {
-                    let _ =
-                        move_pack_file_back(partials, name, pack_dir, partial_name, pack_directory);
-                }
+            for (partial_name, name) in &renamed {
+                let _ = move_pack_file_back(partials, name, pack_dir, partial_name, pack_directory);
             }
             return Err(error);
         }
     };
+    drop(publishing);
     partials.remove_tree();
     progress(InstallProgress {
         stage: "done",
@@ -1825,26 +1901,47 @@ fn download_and_publish(
     Ok(target)
 }
 
+/// 把下完的文件放进暂存目录。同一个文件系统上改名、不复制，返回 `true`；改名失败（续传目录和模型目录不在同一个文件系统上，或系统不允许跨容器改名）时复制一份并落盘，原件留在 `.partial-<id>` 里，返回 `false`。
 fn move_partial_into_pack(
     partials: &PartialDirectory,
     partial_name: &OsStr,
     pack_dir: &Path,
     name: &str,
     pack_directory: Option<&File>,
-) -> io::Result<()> {
+) -> io::Result<bool> {
     #[cfg(unix)]
     if let Some(pack_directory) = pack_directory {
-        return rustix::fs::renameat(
+        if rustix::fs::renameat(
             &partials.directory,
             partial_name,
             pack_directory,
             OsStr::new(name),
         )
-        .map_err(io::Error::from);
+        .is_ok()
+        {
+            return Ok(true);
+        }
+        let mut input = partials.open_read(partial_name)?;
+        crate::storage::write_private_file_at_with(
+            pack_directory,
+            OsStr::new(name),
+            |mut output| {
+                io::copy(&mut input, &mut output)?;
+                Ok::<(File, ()), io::Error>((output, ()))
+            },
+        )?;
+        return Ok(false);
     }
     #[cfg(not(unix))]
     let _ = pack_directory;
-    fs::rename(partials.path().join(partial_name), pack_dir.join(name))
+    if fs::rename(partials.path().join(partial_name), pack_dir.join(name)).is_ok() {
+        return Ok(true);
+    }
+    let mut input = partials.open_read(partial_name)?;
+    let mut output = create_private_file(&pack_dir.join(name))?;
+    io::copy(&mut input, &mut output)?;
+    output.sync_all()?;
+    Ok(false)
 }
 
 fn move_pack_file_back(
@@ -1874,10 +1971,11 @@ fn move_adopted_file_at(source: &File, destination: &File, name: &OsStr) -> io::
     rustix::fs::renameat(source, name, destination, name).map_err(io::Error::from)
 }
 
-/// 下载一个固定的上游归档（ZIP，名称、URL、长度、SHA-256 来自锁文件），取出 `members` 列出的成员，作为 `files` 里同名的文件安装到 `<root>/<id>`。每个取出的文件按 `files` 里它自己的长度和 SHA-256 校验，归档本身也先按锁文件校验；归档的下载和 [`install_files`] 一样按 `mirrors` 换源、用 HTTP Range 续传。进度的 `download` 阶段按归档字节计，取出成员时报 `verify`。
+/// 下载一个固定的上游归档（ZIP，名称、URL、长度、SHA-256 来自锁文件），取出 `members` 列出的成员，作为 `files` 里同名的文件安装到 `<root>/<id>`。每个取出的文件按 `files` 里它自己的长度和 SHA-256 校验，归档本身也先按锁文件校验；归档的下载和 [`install_files`] 一样按 `mirrors` 换源、用 HTTP Range 续传到 `<downloads>/.partial-<id>`，下载时不持模型目录锁。进度的 `download` 阶段按归档字节计，取出成员时报 `verify`。
 #[allow(clippy::too_many_arguments)]
 pub fn install_archive_members(
     root: &Path,
+    downloads: &Path,
     id: &str,
     archive: &crate::resources::Artifact,
     members: &[(String, String)],
@@ -1889,6 +1987,7 @@ pub fn install_archive_members(
 ) -> Result<PathBuf, LocalModelError> {
     install_archive_members_with(
         root,
+        downloads,
         id,
         archive,
         members,
@@ -1901,9 +2000,11 @@ pub fn install_archive_members(
     )
 }
 
+/// 两段的分法与 [`install_files_with`] 相同：归档在下载锁下下载到 `<downloads>/.partial-<id>`，取到模型目录锁之后才建暂存目录、从归档里取出成员并发布。
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn install_archive_members_with(
     root: &Path,
+    downloads: &Path,
     id: &str,
     archive: &crate::resources::Artifact,
     members: &[(String, String)],
@@ -1915,43 +2016,9 @@ pub(crate) fn install_archive_members_with(
     cancel: &AtomicBool,
 ) -> Result<PathBuf, LocalModelError> {
     check_install(root, id, mirrors)?;
-    let _lock = acquire_model_lock(root, cancel)?;
-    #[cfg(unix)]
-    remove_leftovers_at(_lock.root(), id);
-    #[cfg(not(unix))]
-    remove_leftovers(root, id);
-    let staging_path = root.join(format!(".staging-{}-{}", id, unique_suffix()));
-    #[cfg(unix)]
-    let staging = Staging::new_at(staging_path, _lock.root())?;
-    #[cfg(not(unix))]
-    let staging = Staging::new(staging_path)?;
-    staging.create()?;
-    let pack_dir = staging.path.join("model");
-    staging.create_child(OsStr::new("model"))?;
-    #[cfg(unix)]
-    let pack_directory = Some(staging.open_child(OsStr::new("model"))?);
-    #[cfg(not(unix))]
-    let pack_directory = None;
-    #[cfg(unix)]
-    let partials = partial_directory_at(root, _lock.root(), id)?;
-    #[cfg(not(unix))]
-    let partials = partial_directory(root, id)?;
+    let (_download_lock, partials) = open_downloads(downloads, id, cancel)?;
     let result = download_and_extract(
-        root,
-        id,
-        archive,
-        members,
-        files,
-        manifest,
-        mirrors,
-        fetcher,
-        progress,
-        cancel,
-        #[cfg(unix)]
-        _lock.root(),
-        &pack_dir,
-        pack_directory.as_ref(),
-        &partials,
+        root, id, archive, members, files, manifest, mirrors, fetcher, progress, cancel, &partials,
     );
     if result.is_err() {
         partials.remove_if_empty();
@@ -1971,13 +2038,8 @@ fn download_and_extract(
     fetcher: &dyn Fetcher,
     progress: &mut dyn FnMut(InstallProgress),
     cancel: &AtomicBool,
-    #[cfg(unix)] root_directory: &File,
-    pack_dir: &Path,
-    pack_directory: Option<&File>,
     partials: &PartialDirectory,
 ) -> Result<PathBuf, LocalModelError> {
-    #[cfg(not(unix))]
-    let _ = pack_directory;
     let total = archive.size;
     let partial = partial_path(partials.path(), archive)?;
     let partial_name = partial.file_name().ok_or(LocalModelError::InvalidRoot)?;
@@ -2000,6 +2062,12 @@ fn download_and_extract(
             }
         },
     )?;
+    // 下载全部结束才取模型目录锁。
+    let publishing = begin_publishing(root, id, partials, cancel)?;
+    let pack_dir = &publishing.pack_dir;
+    let pack_directory = publishing.pack_directory.as_ref();
+    #[cfg(not(unix))]
+    let _ = pack_directory;
     progress(InstallProgress {
         stage: "verify",
         downloaded: total,
@@ -2073,9 +2141,10 @@ fn download_and_extract(
     write_manifest(pack_dir, manifest)?;
     check_cancel(cancel)?;
     #[cfg(unix)]
-    let target = publish_at(root, root_directory, id, pack_dir)?;
+    let target = publish_at(root, publishing.lock.root(), id, pack_dir)?;
     #[cfg(not(unix))]
     let target = publish(root, id, pack_dir)?;
+    drop(publishing);
     // 归档只是来源，取完就删。
     partials.remove_tree();
     progress(InstallProgress {

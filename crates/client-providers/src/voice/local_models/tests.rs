@@ -829,7 +829,7 @@ fn root_entries(root: &Path) -> Vec<String> {
     let mut names: Vec<_> = fs::read_dir(root)
         .unwrap()
         .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
-        .filter(|name| name != MODEL_LOCK_FILE)
+        .filter(|name| name != MODEL_LOCK_FILE && name != DOWNLOAD_LOCK_FILE)
         .collect();
     names.sort();
     names
@@ -1811,6 +1811,7 @@ fn run_pack_from(
     let manifest = serde_json::json!({"pack": id});
     let result = install_files_with(
         root,
+        root,
         id,
         files,
         &manifest,
@@ -1830,6 +1831,7 @@ fn installing_files_rejects_root_replacement_without_touching_the_new_root() {
     let moved = state.path().join("models-moved");
     let fetcher = pack_fetcher("", PACK_B);
     let result = install_files_with(
+        &root,
         &root,
         "pack",
         &pack_files(),
@@ -1914,6 +1916,7 @@ fn removal_refuses_while_an_install_holds_the_model_lock() {
         let fetcher = pack_fetcher("", PACK_B);
         let mut events = Vec::new();
         let result = install_files_with(
+            &root_path,
             &root_path,
             &install_id,
             &files,
@@ -2223,6 +2226,7 @@ fn cancelling_while_verifying_keeps_the_finished_downloads() {
     let cancel = AtomicBool::new(false);
     let manifest = serde_json::json!({"pack": "pack"});
     let result = install_files_with(
+        root.path(),
         root.path(),
         "pack",
         &files,
@@ -2680,6 +2684,7 @@ fn run_archive(
     let mut events = Vec::new();
     let result = install_archive_members_with(
         root,
+        root,
         "runtime",
         &archive,
         &members,
@@ -2993,4 +2998,213 @@ fn real_install_of_the_default_model() {
     assert!(list(root)
         .iter()
         .any(|model| model.id == default_model_id() && model.installed));
+}
+
+/// 每次请求时去取 `root` 里每个 `*.lock` 的独占锁，记下是否都取得到：`root` 代表 iOS 的 App Group，下载等网络时那里不能有被持着的锁（#11975）。
+struct LockProbe<'f> {
+    inner: &'f dyn Fetcher,
+    root: PathBuf,
+    free: Mutex<Vec<bool>>,
+}
+
+impl<'f> LockProbe<'f> {
+    fn new(inner: &'f dyn Fetcher, root: &Path) -> Self {
+        Self {
+            inner,
+            root: root.to_owned(),
+            free: Mutex::new(Vec::new()),
+        }
+    }
+
+    /// 请求过、并且每次请求时 `root` 里的锁都空着。
+    fn always_free(&self) -> bool {
+        let free = self.free.lock().unwrap();
+        !free.is_empty() && free.iter().all(|free| *free)
+    }
+}
+
+impl Fetcher for LockProbe<'_> {
+    fn fetch<'a>(&'a self, url: &str, offset: u64) -> Result<Fetched<'a>, LocalModelError> {
+        let locks: Vec<PathBuf> = fs::read_dir(&self.root)
+            .map(|entries| {
+                entries
+                    .map(|entry| entry.unwrap().path())
+                    .filter(|path| {
+                        path.extension()
+                            .is_some_and(|extension| extension == "lock")
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        let free = locks.iter().all(|lock| {
+            crate::file_lock::try_exclusive(
+                &crate::file_lock::open_private_lock_file(lock).unwrap(),
+            )
+            .unwrap()
+        });
+        self.free.lock().unwrap().push(free);
+        self.inner.fetch(url, offset)
+    }
+}
+
+#[test]
+fn resource_pack_downloads_hold_no_lock_in_the_model_root_while_fetching() {
+    // iOS 的布局：模型目录（App Group）和下载目录（App 自己的容器）分开。第二次安装时模型目录锁文件和已发布的包都已经在了，下载新字节时锁也必须空着。
+    let state = tempfile::tempdir().unwrap();
+    let root = state.path().join("app-group/resource-packs");
+    let downloads = state.path().join("app/resource-pack-downloads");
+    let manifest = serde_json::json!({"pack": "pack"});
+    for b in [PACK_B, b"licence v2".as_slice()] {
+        let files = vec![
+            pack_artifact("a.dat", PACK_A_URL, PACK_A),
+            pack_artifact("b.txt", PACK_B_URL, b),
+        ];
+        let served = pack_fetcher("", b);
+        let probe = LockProbe::new(&served, &root);
+        install_files_with(
+            &root,
+            &downloads,
+            "pack",
+            &files,
+            &manifest,
+            &[],
+            &probe,
+            &mut |_| {},
+            &AtomicBool::new(false),
+        )
+        .unwrap();
+        assert!(probe.always_free());
+        assert_eq!(fs::read(root.join("pack/b.txt")).unwrap(), b);
+    }
+    assert!(root.join(MODEL_LOCK_FILE).exists());
+
+    let archive = zip_bytes(&[("jni/arm64-v8a/liba.so", b"library a")]);
+    let served = MapFetcher::new([(ARCHIVE_PACK_URL.to_owned(), archive.clone())]);
+    let probe = LockProbe::new(&served, &root);
+    install_archive_members_with(
+        &root,
+        &downloads,
+        "runtime",
+        &pack_artifact("runtime.aar", ARCHIVE_PACK_URL, &archive),
+        &[("jni/arm64-v8a/liba.so".to_owned(), "liba.so".to_owned())],
+        &[pack_artifact("liba.so", ARCHIVE_PACK_URL, b"library a")],
+        &serde_json::json!({"pack": "runtime"}),
+        &[],
+        &probe,
+        &mut |_| {},
+        &AtomicBool::new(false),
+    )
+    .unwrap();
+    assert!(probe.always_free());
+    assert_eq!(
+        fs::read(root.join("runtime/liba.so")).unwrap(),
+        b"library a"
+    );
+}
+
+#[test]
+fn the_model_lock_is_free_while_fetching_when_downloads_share_the_root() {
+    // 其他平台下载目录就是模型目录：下载锁在那里持着，模型目录锁仍然空着，删除和收编不被几分钟的下载挡住。
+    let root = tempfile::tempdir().unwrap();
+    let served = pack_fetcher("", PACK_B);
+    let free = Mutex::new(Vec::new());
+    struct ModelLockProbe<'f> {
+        inner: &'f dyn Fetcher,
+        lock: PathBuf,
+        free: &'f Mutex<Vec<bool>>,
+    }
+    impl Fetcher for ModelLockProbe<'_> {
+        fn fetch<'a>(&'a self, url: &str, offset: u64) -> Result<Fetched<'a>, LocalModelError> {
+            let lock = crate::file_lock::open_private_lock_file(&self.lock).unwrap();
+            self.free
+                .lock()
+                .unwrap()
+                .push(crate::file_lock::try_exclusive(&lock).unwrap());
+            self.inner.fetch(url, offset)
+        }
+    }
+    let probe = ModelLockProbe {
+        inner: &served,
+        lock: root.path().join(MODEL_LOCK_FILE),
+        free: &free,
+    };
+    for _ in 0..2 {
+        let (result, _) = run_pack(
+            root.path(),
+            "pack",
+            &pack_files(),
+            "",
+            &probe,
+            &AtomicBool::new(false),
+        );
+        result.unwrap();
+    }
+    let free = free.lock().unwrap();
+    assert_eq!(free.len(), 4);
+    assert!(free.iter().all(|free| *free));
+}
+
+#[test]
+fn downloads_outside_the_root_resume_there_and_leave_nothing_in_the_root() {
+    let state = tempfile::tempdir().unwrap();
+    let root = state.path().join("app-group/resource-packs");
+    let downloads = state.path().join("app/resource-pack-downloads");
+    let files = pack_files();
+    let manifest = serde_json::json!({"pack": "pack"});
+    let install = |fetcher: &dyn Fetcher| {
+        install_files_with(
+            &root,
+            &downloads,
+            "pack",
+            &files,
+            &manifest,
+            &[],
+            fetcher,
+            &mut |_| {},
+            &AtomicBool::new(false),
+        )
+    };
+    let dropping = DroppingFetcher {
+        inner: pack_fetcher("", PACK_B),
+        cut: 10,
+    };
+    assert!(matches!(
+        install(&dropping),
+        Err(LocalModelError::Network(_))
+    ));
+    // 没下完的部分在下载目录里；模型目录连建都没建。
+    let partial = partial_path(&downloads.join(".partial-pack"), &files[0]).unwrap();
+    assert_eq!(fs::read(&partial).unwrap(), &PACK_A[..10]);
+    assert!(!root.exists());
+
+    let fetcher = pack_fetcher("", PACK_B);
+    let installed = install(&fetcher).unwrap();
+    assert_eq!(fetcher.offsets.lock().unwrap()[0], 10);
+    assert_eq!(fs::read(installed.join("a.dat")).unwrap(), PACK_A);
+    assert_eq!(fs::read(installed.join("b.txt")).unwrap(), PACK_B);
+    assert_eq!(root_entries(&root), vec!["pack"]);
+    assert!(root_entries(&downloads).is_empty());
+}
+
+#[test]
+fn a_partial_left_in_the_root_by_an_older_version_is_removed_when_downloads_move() {
+    let state = tempfile::tempdir().unwrap();
+    let root = state.path().join("resource-packs");
+    let downloads = state.path().join("downloads");
+    let files = pack_files();
+    write_partial(&root, "pack", &files[0], &PACK_A[..5]);
+    let fetcher = pack_fetcher("", PACK_B);
+    install_files_with(
+        &root,
+        &downloads,
+        "pack",
+        &files,
+        &serde_json::json!({"pack": "pack"}),
+        &[],
+        &fetcher,
+        &mut |_| {},
+        &AtomicBool::new(false),
+    )
+    .unwrap();
+    assert_eq!(root_entries(&root), vec!["pack"]);
 }
