@@ -2,6 +2,8 @@ import Foundation
 
 /// 偏好文档里原生设置页用到的键，嵌套键用 `.` 连接，与 `crates/client-core/src/preferences/controls.rs` 的常量相同。
 enum SettingsKey {
+  /// 「单按 Shift 切到英文后输出大写」（#11846）：只有 macOS 宿主读，单按 Shift 切换中英文关掉时不可用。
+  static let shiftTapUppercaseEnglish = "keybindings.shift_tap_uppercase_english"
   /// 「保留英文的标点」（#11890）：一组在中文标点下照样输出英文标点的键，全部取消时删掉这个键。
   static let preserveEnglishPunctuation = "preserve_english_punctuation"
 }

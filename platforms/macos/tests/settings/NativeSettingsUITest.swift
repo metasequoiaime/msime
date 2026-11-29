@@ -15,11 +15,14 @@ private let preservable: [(ascii: String, chinese: String)] = [
   ("}", "」"), ("\"", "“ ”"), ("'", "‘ ’"), ("<", "《"), (">", "》"),
 ]
 
-/// 按 msime_client.h 回答三个入口的偏好文档：补丁按修订号比较，null 删除键，`preserve_english_punctuation` 里有契约以外的键时报校验错误。
+/// 按 msime_client.h 回答三个入口的偏好文档：补丁按修订号比较，按 JSON Merge Patch 合并（null 删除键，对象逐字段合并），`preserve_english_punctuation` 里有契约以外的键时报校验错误。「单按 Shift 切到英文后输出大写」一行照 Rust 的规则在 `keybindings.switch_language_shift` 关掉时不可用。
 private final class FakeDocument: @unchecked Sendable {
   private let lock = NSLock()
   private var revision: UInt64 = 4
-  private var preferences: [String: Any] = ["smart_punctuation": true]
+  private var preferences: [String: Any] = [
+    "smart_punctuation": true,
+    "keybindings": ["switch_language_shift": true, "shift_tap_uppercase_english": false, "switch_language_ctrl": false],
+  ]
   private var recorded: [(entry: NativeSettingsEntry, request: [String: Any])] = []
   var offered = true
 
@@ -30,6 +33,13 @@ private final class FakeDocument: @unchecked Sendable {
   func externalWrite(_ key: String, _ value: Any?) {
     lock.lock(); defer { lock.unlock() }
     preferences[key] = value
+    revision += 1
+  }
+
+  /// 别的进程按补丁写了一次，嵌套对象逐字段合并。
+  func externalPatch(_ patch: [String: Any]) {
+    lock.lock(); defer { lock.unlock() }
+    preferences = Self.merge(patch, into: preferences)
     revision += 1
   }
 
@@ -44,10 +54,7 @@ private final class FakeDocument: @unchecked Sendable {
       return .success(snapshot())
     case .preferencesPatch:
       guard (request["expected_revision"] as? NSNumber)?.uint64Value == revision else { return .failure(NativeSettingsFailure(code: "conflict")) }
-      var next = preferences
-      for (key, value) in request["patch"] as? [String: Any] ?? [:] {
-        if value is NSNull { next.removeValue(forKey: key) } else { next[key] = value }
-      }
+      let next = Self.merge(request["patch"] as? [String: Any] ?? [:], into: preferences)
       if let keys = next["preserve_english_punctuation"] as? [String], !keys.allSatisfy({ key in preservable.contains { $0.ascii == key } }) {
         return .failure(NativeSettingsFailure(code: "invalid preserve_english_punctuation"))
       }
@@ -57,11 +64,29 @@ private final class FakeDocument: @unchecked Sendable {
     case .settingsControls:
       let object: [String: Any] = [
         "revision": revision,
-        "controls": [["key": "preserve_english_punctuation", "offered": offered, "enabled": offered]],
+        "controls": [
+          ["key": "keybindings.shift_tap_uppercase_english", "offered": true,
+           "enabled": (preferences["keybindings"] as? [String: Any])?["switch_language_shift"] as? Bool ?? true],
+          ["key": "preserve_english_punctuation", "offered": offered, "enabled": offered],
+        ],
         "preserve_english_keys": preservable.map { ["key": $0.ascii, "ascii": $0.ascii, "chinese": $0.chinese] },
       ]
       return .success(try! JSONSerialization.data(withJSONObject: object))
     }
+  }
+
+  private static func merge(_ patch: [String: Any], into base: [String: Any]) -> [String: Any] {
+    var merged = base
+    for (key, value) in patch {
+      if value is NSNull {
+        merged.removeValue(forKey: key)
+      } else if let nested = value as? [String: Any] {
+        merged[key] = merge(nested, into: base[key] as? [String: Any] ?? [:])
+      } else {
+        merged[key] = value
+      }
+    }
+    return merged
   }
 
   private func snapshot() -> Data {
@@ -81,6 +106,7 @@ private final class FakeDocument: @unchecked Sendable {
     try await testConflictReplaysOnce()
     try await testRejectedWriteShowsStoredValue()
     try await testExternalChangesAndQueuedWrites()
+    try await testShiftTapUppercaseEnglish()
     testPages()
     testPatchShape()
     testInfoTip()
@@ -184,19 +210,57 @@ private final class FakeDocument: @unchecked Sendable {
             && document.current.preferences["preserve_english_punctuation"] as? [String] == ["?", "!"], "both writes landed")
   }
 
+  /// #11846：这一行出不出现、能不能改都照 Rust 给的；改动只写 `keybindings` 里这一个键，别的切换键保留；单按 Shift 切换在别处被关掉后，下一次修订号检查时这一行变灰，但不消失、存着的值不动。
+  @MainActor static func testShiftTapUppercaseEnglish() async throws {
+    let document = FakeDocument()
+    let settings = store(document)
+    await settings.reload()
+    let key = SettingsKey.shiftTapUppercaseEnglish
+    check(key == "keybindings.shift_tap_uppercase_english", "the key matches controls.rs")
+    guard let row = settings.controls?.control(key) else { return check(false, "Rust lists the row") }
+    check(row.offered && row.enabled, "the row is offered and enabled while Shift switches languages")
+    check(settings.value(key) as? Bool == false, "the page reads the stored value")
+    document.clearCalls()
+    let saved = await settings.write(key, true).value
+    check(saved, "turning it on was saved")
+    let patch = document.calls.first { $0.entry == .preferencesPatch }?.request["patch"] as? [String: Any]
+    check(NSDictionary(dictionary: patch ?? [:]).isEqual(to: ["keybindings": ["shift_tap_uppercase_english": true]]), "the patch carries only this key")
+    let keybindings = document.current.preferences["keybindings"] as? [String: Any]
+    check(keybindings?["shift_tap_uppercase_english"] as? Bool == true, "the key landed")
+    check(keybindings?["switch_language_shift"] as? Bool == true && keybindings?["switch_language_ctrl"] as? Bool == false,
+          "the other language switch keys are kept")
+    // 设置应用里把「切换中英文」改成别的键。
+    document.externalPatch(["keybindings": ["switch_language_shift": false, "switch_language_ctrl": true]])
+    await settings.refreshIfChanged()
+    guard let disabled = settings.controls?.control(key) else { return check(false, "the row is still listed") }
+    check(disabled.offered && !disabled.enabled, "without Shift switching the row stays but is disabled")
+    check(NativeSettingsPage.available(in: settings.controls!).contains(.keys), "the keys group stays in the sidebar")
+    check(settings.value(key) as? Bool == true, "the stored value is shown, not reset")
+    document.externalPatch(["keybindings": ["switch_language_shift": true]])
+    await settings.refreshIfChanged()
+    check(settings.controls?.control(key)?.enabled == true, "turning Shift switching back on enables the row again")
+  }
+
   static func testPages() {
-    func controls(offered: Bool) -> SettingsControls {
+    func controls(keys: Bool = true, punctuation: Bool) -> SettingsControls {
       SettingsControls.decode(try! JSONSerialization.data(withJSONObject: [
         "revision": 1,
-        "controls": [["key": "preserve_english_punctuation", "offered": offered, "enabled": offered]],
+        "controls": [
+          ["key": "keybindings.shift_tap_uppercase_english", "offered": keys, "enabled": false],
+          ["key": "preserve_english_punctuation", "offered": punctuation, "enabled": punctuation],
+        ],
         "preserve_english_keys": [] as [Any],
       ]))!
     }
-    check(NativeSettingsPage.available(in: controls(offered: true)) == [.punctuation], "an offered row lists its group")
-    check(NativeSettingsPage.available(in: controls(offered: false)).isEmpty, "a group without offered rows is not listed")
-    check(NativeSettingsPage.resolve("punctuation", in: controls(offered: true)) == .punctuation, "a named page opens")
-    check(NativeSettingsPage.resolve("settings:unknown", in: controls(offered: true)) == .punctuation, "an unknown page opens the first group")
-    check(NativeSettingsPage.resolve(nil, in: controls(offered: false)) == nil, "nothing opens when no group is offered")
+    check(NativeSettingsPage.available(in: controls(punctuation: true)) == [.keys, .punctuation], "groups keep their fixed order")
+    check(NativeSettingsPage.available(in: controls(keys: false, punctuation: true)) == [.punctuation], "an offered row lists its group")
+    check(NativeSettingsPage.available(in: controls(punctuation: false)) == [.keys], "a disabled but offered row still lists its group")
+    check(NativeSettingsPage.available(in: controls(keys: false, punctuation: false)).isEmpty, "a group without offered rows is not listed")
+    check(NativeSettingsPage.resolve("punctuation", in: controls(punctuation: true)) == .punctuation, "a named page opens")
+    check(NativeSettingsPage.resolve("keys", in: controls(punctuation: true)) == .keys, "the keys page opens by name")
+    check(NativeSettingsPage.resolve("settings:unknown", in: controls(punctuation: true)) == .keys, "an unknown page opens the first group")
+    check(NativeSettingsPage.resolve("keys", in: controls(keys: false, punctuation: true)) == .punctuation, "a page that is not offered opens the first group")
+    check(NativeSettingsPage.resolve(nil, in: controls(keys: false, punctuation: false)) == nil, "nothing opens when no group is offered")
   }
 
   static func testPatchShape() {
