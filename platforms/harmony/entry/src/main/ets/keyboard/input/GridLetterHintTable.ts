@@ -55,10 +55,12 @@ export class GridLetterHintTable {
     chinese: boolean,
     cornerQuotes: boolean,
     hollowBrackets: boolean,
+    preserveEnglish: string = "",
   ): string | null {
     const hint: string | null = GridLetterHintTable.hint(letters, eighteen);
     if (hint === null || !chinese) return hint;
-    return ChineseSymbolFaces.face(hint, cornerQuotes, hollowBrackets) ?? hint;
+    // 设成保留英文的键（View 的 `preserve_english_punctuation`，#11890）由 Engine 原样写出 ASCII，角标也画 ASCII。
+    return ChineseSymbolFaces.face(hint, cornerQuotes, hollowBrackets, true, false, preserveEnglish) ?? hint;
   }
 
   static routesThroughEngine(hint: string): boolean {
