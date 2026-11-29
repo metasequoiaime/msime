@@ -37,7 +37,7 @@ int main() {
             @"quanpin_helpcode": @{@"enabled": @YES, @"schema": @"zhengma", @"component_filter_backtick": @YES},
             @"wubi_phrase_placement": @"top",
             @"preserve_english_punctuation": @[@",", @"`"],
-            @"update_auto_download": @NO,
+            @"update_auto_download": @YES,
             @"learning": @YES,
         };
         NSDictionary *overrides = [appearance sharedPreferencesByMerging:@{}];
@@ -59,7 +59,7 @@ int main() {
         expect([merged[@"quanpin_helpcode"][@"component_filter_backtick"] isEqual:@YES], "quanpin_helpcode.component_filter_backtick survived the host's save");
         expect([merged[@"wubi_phrase_placement"] isEqual:@"top"], "wubi_phrase_placement survived the host's save");
         expect([merged[@"preserve_english_punctuation"] isEqual:(@[@",", @"`"])], "preserve_english_punctuation survived the host's save");
-        expect([merged[@"update_auto_download"] isEqual:@NO], "update_auto_download survived the host's save");
+        expect([merged[@"update_auto_download"] isEqual:@YES], "update_auto_download survived the host's save");
         MSIMERemoveTestPreferenceSuite(defaults, suite);
     }
     return failures == 0 ? 0 : 1;
