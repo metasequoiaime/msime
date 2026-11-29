@@ -16,7 +16,7 @@ struct DeveloperOptionsView: View {
   @State private var logEnabled = false
   @State private var logSaveFailed = false
   @State private var exporting = false
-  @State private var exported: DiagnosticBundleFile?
+  @State private var exported: DiagnosticShareFile?
   @State private var confirmsReset = false
   @State private var resetting = false
   @State private var pending: Task<Void, Never>?
@@ -62,7 +62,7 @@ struct DeveloperOptionsView: View {
       Text("所有设置恢复为出厂设置，词库、统计和服务凭据不受影响")
     }
     .sheet(item: $exported) { file in
-      DiagnosticBundleShareView(url: file.url) { completed in
+      DiagnosticShareSheet(url: file.url) { completed in
         exported = nil
         if completed { ToastCenter.shared.show("诊断包已导出") }
       }
@@ -106,7 +106,7 @@ struct DeveloperOptionsView: View {
         ToastCenter.shared.show("诊断包生成失败，请重试")
         return
       }
-      exported = DiagnosticBundleFile(url: url)
+      exported = DiagnosticShareFile(url: url)
     }
   }
 
@@ -132,14 +132,16 @@ struct DeveloperOptionsView: View {
   }
 }
 
-/// 已写好、等待分享的诊断包；分享面板关闭时删除它所在的目录。
-private struct DiagnosticBundleFile: Identifiable {
+/// 已写进私有临时目录、等待分享的诊断文件（诊断包，或诊断日志的快照）；分享面板关闭时删除它所在的目录。
+struct DiagnosticShareFile: Identifiable {
   let url: URL
   var id: String { url.path }
 }
 
-/// 分享诊断包用的系统分享面板。`onFinish` 报告用户是否分享或保存了它。
-private struct DiagnosticBundleShareView: UIViewControllerRepresentable {
+/// 分享诊断文件用的系统分享面板，由调用方包在 `.sheet` 里弹出。`onFinish` 报告用户是否分享或保存了它。
+///
+/// 面板是 sheet 的内容，不是另行 present 的控制器，iPad 上不走 popover，也就不依赖页面里哪一行当锚点。「诊断日志」页原来用 `Form` 行里的 `ShareLink`，在 iPadOS 17.0 的 iPad 上点了没有反应、页面卡住（#11852），现在两处都用它。
+struct DiagnosticShareSheet: UIViewControllerRepresentable {
   let url: URL
   let onFinish: (Bool) -> Void
 
