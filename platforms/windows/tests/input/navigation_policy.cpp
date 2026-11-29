@@ -6,7 +6,17 @@ int main() {
   packet.keycode = 0xBD;
   msime::windows::NavigationBindings bindings{true, false, false, false, false, false, false};
   assert(msime::windows::navigation_action(packet, bindings, false).has_value());
-  assert(!msime::windows::navigation_action(packet, bindings, false, true).has_value());
+  using namespace msime::windows;
+  assert(!navigation_action(packet, bindings, false, scheme::Japanese));
+  packet.keycode = 0xBB;
+  packet.wch = '=';
+  const auto equal = navigation_action(packet, bindings, false, scheme::Japanese);
+  assert(equal && equal->command == MSIME_NEXT_PAGE && equal->reply == NavigationReply::NextPage);
+  for (int other : {scheme::Korean, scheme::Zhuyin, scheme::Vietnamese, scheme::Tibetan})
+    assert(!navigation_action(packet, bindings, false, other));
+  packet.modifiers_down = 1;
+  packet.wch = '+';
+  assert(!navigation_action(packet, bindings, false, scheme::Japanese));
 
   msime::windows::NavigationBindings tab_bindings{};
   tab_bindings.tab = true;
