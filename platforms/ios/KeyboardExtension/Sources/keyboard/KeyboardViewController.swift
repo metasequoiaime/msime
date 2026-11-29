@@ -328,6 +328,12 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
   private var cursorSwipeActive = false
   private var cursorSwipeHadMultipleTouches = false
   private var cursorSwipeDocument: UUID?
+  /// 横滑光标起始的那个键、按下时刻（`UITouch.timestamp`）和按下点（#11989）。手势一开始就取消这个键的触摸，可开始后还要再横移 12pt 才走一步；没走一步就松手（或第二根手指落下）时，把这一下照常当作点按交给这个键，略带横向漂移的快打不再丢字。
+  private weak var cursorSwipeTapKey: KeyboardKeyButton?
+  private var cursorSwipeTapDownTime: TimeInterval = 0
+  private var cursorSwipeTapLocation: CGPoint?
+  /// 这次横滑已经移动过光标，松手不再补点按。
+  private var cursorSwipeMovedCaret = false
   private lazy var keyboardCursorPan: UIPanGestureRecognizer = {
     let pan = UIPanGestureRecognizer(target: self, action: #selector(handleKeyboardCursorPan(_:)))
     pan.name = "keyboardCursorPan"
@@ -2132,17 +2138,47 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
       }
       cursorSwipeActive = true
       cursorSwipeDocument = document
+      cursorSwipeMovedCaret = false
     case .changed:
       guard cursorSwipeActive else { return }
     case .ended, .cancelled, .failed:
+      // 只有手指正常抬起才补点按；文档变了、键盘收起、设置关掉、系统取消时都走 `.cancelled`，一个键也不输入。
+      let typesKey = pan.state == .ended && cursorSwipeReleaseTypesKey
       endKeyboardCursorSwipe(cancelGesture: false)
+      if typesKey { typeCursorSwipeTapKey() }
       return
     default: return
     }
-    handleSpaceCursorMovement(pan.state, at: pan.translation(in: view).x,
-                              velocity: pan.velocity(in: view).x, space: nil)
+    let steps = handleSpaceCursorMovement(pan.state, at: pan.translation(in: view).x,
+                                          velocity: pan.velocity(in: view).x, space: nil)
+    if steps != 0 { cursorSwipeMovedCaret = true }
     if cursorMovement.isActive { updateKeyHitSuppression() }
     else { endKeyboardCursorSwipe() }
+  }
+
+  /// 一次横滑开始后没移动过光标、而且在长按时长内结束：手指只是在按键上带了一点横向漂移，算一次点按。按满长按时长才松手的不补，按键自己在那时会弹长按选项或输入角标，这里不替它猜。
+  static func cursorSwipeReleaseTypesKey(movedCaret: Bool, pressDuration: TimeInterval) -> Bool {
+    !movedCaret && pressDuration.isFinite && pressDuration >= 0
+      && pressDuration < KeyboardKeyButton.cornerHintHoldDelay
+  }
+
+  private var cursorSwipeReleaseTypesKey: Bool {
+    cursorSwipeActive && cursorSwipeTapKey != nil
+      && Self.cursorSwipeReleaseTypesKey(
+        movedCaret: cursorSwipeMovedCaret,
+        pressDuration: ProcessInfo.processInfo.systemUptime - cursorSwipeTapDownTime)
+  }
+
+  /// 执行起始键松手时本该执行的点按：与按键的 `touchesEnded` 一样包在 `releasing` 里，按下时已经响过、振过的这一下不再重复；26 键字母键还拿回按下点，按键位置纠错照常生效。
+  private func typeCursorSwipeTapKey() {
+    let key = cursorSwipeTapKey
+    let location = cursorSwipeTapLocation
+    cursorSwipeTapKey = nil
+    cursorSwipeTapLocation = nil
+    guard let key, key.isDescendant(of: view), !key.isHidden, key.isEnabled else { return }
+    if key.recordsTouchDown { key.touchDownLocation = location }
+    KeyboardKeyButton.releasing(key) { key.sendActions(for: .primaryActionTriggered) }
+    key.touchDownLocation = nil
   }
 
   /// 抬手：把这一笔交给 Engine，回应像轻点字母键那样渲染。Engine 不处理（方案或模式不对、解不出音节）时丢掉这一笔，一个键也不输入。
@@ -9121,10 +9157,13 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     let active = touches.filter { $0.phase != .ended && $0.phase != .cancelled }
     // 事件回调先于起点过滤，空格等功能键的第二指也必须参与单指裁决。
     if active.count > 1 {
+      // 双手快打：第一根手指的横滑刚开始、还没走一步，第二根手指就落下了。第一下仍是点按，先输入它，第二个键照常由自己的触摸输入。
+      let typesKey = cursorSwipeReleaseTypesKey
       cursorSwipeHadMultipleTouches = true
       endKeyboardCursorSwipe(cancelGesture: false)
       gestureRecognizer.isEnabled = false
       gestureRecognizer.isEnabled = cursorSwipeEnabled
+      if typesKey { typeCursorSwipeTapKey() }
       return false
     }
     // 只有新的单指序列才能解锁；第二指抬起后，旧首指继续移动仍不能开始横滑。
@@ -9149,8 +9188,14 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
           return false
         }
         // 九键全拼字母层的 1 打开标点，数字层和双拼的 1 才输入字符。
-        return showsSymbols || inputScheme == .nineKeyShuangpin
+        let receives = showsSymbols || inputScheme == .nineKeyShuangpin
           || !nineKeyGridKeys.contains(where: { $0.button === key && $0.digit == 1 })
+        if receives {
+          cursorSwipeTapKey = key
+          cursorSwipeTapDownTime = touch.timestamp
+          cursorSwipeTapLocation = key.recordsTouchDown ? key.keyArea.map { touch.location(in: $0) } : nil
+        }
+        return receives
       }
       node = current.superview
     }
@@ -9186,13 +9231,16 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
   }
 
   /// 拖动和长按共用步进、文档身份检查与结束清理，慢速编辑始终按字母移动拼音光标。
+  /// 返回这一次走了几步（只有 `.changed` 可能不为零）。
+  @discardableResult
   private func handleSpaceCursorMovement(_ state: UIGestureRecognizer.State, at position: CGFloat,
-                                         velocity: CGFloat, space: UIButton?) {
+                                         velocity: CGFloat, space: UIButton?) -> Int {
     guard let document = KeyboardHostContext.documentIdentifier(for: textDocumentProxy) else {
       cursorMovement.cancel()
       updateSpaceKeyTitle()
-      return
+      return 0
     }
+    var steps = 0
     switch state {
     case .began:
       cursorMovement.begin(at: position, document: document)
@@ -9210,7 +9258,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
       }
       if hapticsEnabled { hapticStrength.impact(keyFeedback) }
     case .changed:
-      let steps = cursorMovement.advance(to: position, document: document)
+      steps = cursorMovement.advance(to: position, document: document)
       if spaceDragEditsComposition && hasComposition {
         moveCompositionCaret(
           by: steps,
@@ -9224,6 +9272,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
       updateSpaceKeyTitle()
     default: break
     }
+    return steps
   }
 
   private func handleSpace() {
