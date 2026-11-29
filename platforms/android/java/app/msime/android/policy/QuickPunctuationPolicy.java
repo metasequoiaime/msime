@@ -1,5 +1,7 @@
 package app.msime.android;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 /** Provides the Apple-compatible quick punctuation menu for the alphabetic keyboard. */
@@ -56,9 +58,11 @@ public final class QuickPunctuationPolicy {
                                       boolean uriPeriodPrimary, String preserveEnglish) {
         List<Entry> entries = entries(dedicatedEnglish, scheme, localMode, uriPeriodPrimary);
         if (entries != CHINESE || preserveEnglish == null || preserveEnglish.isEmpty()) return entries;
-        return entries.stream()
-            .map(entry -> preserveEnglish.indexOf(entry.input()) >= 0
-                ? new Entry(String.valueOf(entry.input()), entry.input()) : entry)
-            .toList();
+        // Stream#toList 要 API 34，minSdk 是 28。
+        List<Entry> faced = new ArrayList<>(entries.size());
+        for (Entry entry : entries)
+            faced.add(preserveEnglish.indexOf(entry.input()) >= 0
+                ? new Entry(String.valueOf(entry.input()), entry.input()) : entry);
+        return Collections.unmodifiableList(faced);
     }
 }
