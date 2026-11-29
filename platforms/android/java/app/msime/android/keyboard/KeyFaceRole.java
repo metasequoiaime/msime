@@ -59,7 +59,7 @@ public enum KeyFaceRole {
     /** 符号栏末尾右上角印 0 的 ！（大回车外框）：自己一组，整栏按最宽的符号判断碰不碰角标时不用为它让位。 */
     SIDE_CORNER(KeyFaceTemplates.SIDE_SYMBOLS, Set.of(KeyFaceSlot.TOP_RIGHT), null),
 
-    // 底行（功能行，以及挪进右侧大回车外框、注音九键两列、#+= 层最后一行的同一批常驻键）：键宽各不相同、能画的字也各不相同，每个键各按自己的字定字号，所以每个键一个角色、一组。这些键在建键行之后还留着用，组不随建键行清空（persistent）。
+    // 底行（功能行，以及挪进右侧大回车外框、注音九键两列、#+= 层最后一行的同一批常驻键）：键宽各不相同、能画的字也各不相同，每个键各按自己的字定字号，所以每个键一个角色、一组。这些键在建键行之后还留着用，组不随建键行清空（{@link Lifetime#BOTTOM_ROW}）。
     /** 符键：「符」，九键双拼组字时「分词」（{@link KeyFaceSpecs#SYMBOL_PANEL}）。 */
     BOTTOM_SYMBOL_PANEL(KeyFaceTemplates.FUNCTIONS, Set.of(), null),
     /** 123 键和这副键盘的层标题（{@link KeyFaceSpecs#LAYER}）。 */
@@ -81,7 +81,21 @@ public enum KeyFaceRole {
     /** 回车（{@link KeyFaceSpecs#RETURN}）。 */
     RETURN(KeyFaceTemplates.RETURN, Set.of(KeyFaceSlot.TOP_RIGHT), null),
     /** 右侧大回车外框里的同一个回车：设计尺寸落在两行键高上，字以同一列的功能键为上限。 */
-    TALL_RETURN(KeyFaceTemplates.TALL_RETURN, Set.of(KeyFaceSlot.TOP_RIGHT), null);
+    TALL_RETURN(KeyFaceTemplates.TALL_RETURN, Set.of(KeyFaceSlot.TOP_RIGHT), null),
+
+    // 键盘之外的面板：键在面板建出来时放进组，建键行、换底行都不动它们（{@link Lifetime#PANEL}）。
+    /** 文本编辑面板的「全选」，右上角「选行」：自己一组，不和面板上别的键共用字号（面板的键另有议题，会改）。 */
+    TEXT_EDIT_SELECT_ALL(KeyFaceTemplates.TEXT_EDIT_SELECT_ALL, Set.of(KeyFaceSlot.TOP_RIGHT), null);
+
+    /** 组活多久，也就是什么时候作废、下次放键进来时重建。 */
+    public enum Lifetime {
+        /** 建键行时作废（{@code ImeKeyFaces.reset}）。 */
+        ROWS,
+        /** 底行的常驻键：建键行后还在用，换了一套控件时才作废（{@code ImeKeyFaces.resetBottomRow}）。 */
+        BOTTOM_ROW,
+        /** 面板的键：面板重建时整组换掉（{@code ImeKeyFaces.attachTextEditSelectAll}）。 */
+        PANEL
+    }
 
     private final KeyFaceTemplate template;
     private final Set<KeyFaceSlot> slots;
@@ -126,9 +140,10 @@ public enum KeyFaceRole {
         return this == NINE_LETTERS || this == NINE_DIGITS || this == NINE_SHUANGPIN;
     }
 
-    /** 底行的角色：组不随建键行清空，换了一套控件时才作废（{@code ImeKeyFaces.resetBottomRow}）。 */
-    public boolean persistent() {
-        return ordinal() >= BOTTOM_SYMBOL_PANEL.ordinal();
+    /** 这个角色的组什么时候作废：面板的角色写明，底行从 {@link #BOTTOM_SYMBOL_PANEL} 起排在后面，其余随键行。 */
+    public Lifetime lifetime() {
+        if (this == TEXT_EDIT_SELECT_ALL) return Lifetime.PANEL;
+        return ordinal() >= BOTTOM_SYMBOL_PANEL.ordinal() ? Lifetime.BOTTOM_ROW : Lifetime.ROWS;
     }
 
     /** 主标签用粗体（回车的「确认」）。 */

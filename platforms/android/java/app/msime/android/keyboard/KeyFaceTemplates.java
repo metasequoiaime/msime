@@ -318,6 +318,25 @@ public final class KeyFaceTemplates {
         return slots;
     }
 
+    /** 文本编辑面板「全选」键的主标签：固定 16 sp，与面板上其他两个字的键相同，不随键高变化。 */
+    static final float TEXT_EDIT_LABEL_SP = 16;
+
+    /**
+     * 文本编辑面板的「全选」键：主标签 {@link #TEXT_EDIT_LABEL_SP}，右上角是提示上滑选行的「选行」（#11111），字号和离上边、右边的距离同字母键角标，但都固定，不随键高变化。角标和居中的「全选」墨迹相碰（隔不开 2 dp）时不画角标，主标签不左移、不缩小。
+     */
+    public static final KeyFaceTemplate TEXT_EDIT_SELECT_ALL = new KeyFaceTemplate("text-edit-select-all",
+        textEditSlots(), KeyboardTypographyPolicy.KEY_CAP_HORIZONTAL_PADDING_DP, 2, 0, false, 0,
+        List.of(KeyFaceTemplate.Strategy.CENTERED));
+
+    private static Map<KeyFaceSlot, KeyFaceTemplate.SlotSpec> textEditSlots() {
+        Map<KeyFaceSlot, KeyFaceTemplate.SlotSpec> slots = new EnumMap<>(KeyFaceSlot.class);
+        slots.put(KeyFaceSlot.MAIN, new KeyFaceTemplate.SlotSpec(TEXT_EDIT_LABEL_SP / REFERENCE_KEY_HEIGHT_DP,
+            TEXT_EDIT_LABEL_SP, TEXT_EDIT_LABEL_SP, 0, 255));
+        slots.put(KeyFaceSlot.TOP_RIGHT, new KeyFaceTemplate.SlotSpec(CORNER.heightRatio(), KeyHintButton.CORNER_HINT_SP,
+            KeyHintButton.CORNER_HINT_SP, CORNER.insetEm(), CORNER.insetXEm(), CORNER.alpha()));
+        return slots;
+    }
+
     private static Map<KeyFaceSlot, KeyFaceTemplate.SlotSpec> nineSlots(KeyFaceTemplate.SlotSpec main, boolean corner,
             boolean bottom) {
         Map<KeyFaceSlot, KeyFaceTemplate.SlotSpec> slots = new EnumMap<>(KeyFaceSlot.class);
