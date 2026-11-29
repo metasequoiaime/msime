@@ -19977,6 +19977,10 @@ group("preserved English keys keep their ASCII faces (contract v7, #11890)", () 
     "a preserved quote ignores the quote style");
   check(ChineseSymbolFaces.face('"', true, false, true, false, preserved) === "『", "other keys keep their faces");
   check(ChineseSymbolFaces.face(",", false, false, true, false, preserved) === "，", "and the comma too");
+  check(GridLetterHintTable.face("ui", false, true, false, false, preserved + "(") === "(",
+    "a preserved key keeps its ASCII corner hint on the 14-key grid");
+  check(GridLetterHintTable.face("op", false, true, false, false, preserved + "(") === "）",
+    "the other grid hints keep their Chinese faces");
 });
 
 group("quote and bracket styles change only the faces and pairs of their own keys", () => {

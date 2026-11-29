@@ -955,7 +955,7 @@ struct KeyboardView {
     keyPopup: (): boolean => this.feedback.keyPopup,
     keyFace: (key: FourteenKey): string => this.compactKeyFace(key),
     hintFace: (key: FourteenKey, eighteen: boolean): string | null => GridLetterHintTable.face(key.letters,
-      eighteen, !this.english, this.cornerQuotes, this.hollowBrackets),
+      eighteen, !this.english, this.cornerQuotes, this.hollowBrackets, this.preserveEnglish),
     showPreview: (finger: number, label: string, rect: HintKeyRect): void => this.showKeyPreview(finger, label, rect),
     hidePreview: (finger: number): void => this.hideKeyPreview(finger),
     showLetter: (letters: string, letter: string): void => this.showEighteenSwipeFace(letters, letter),
@@ -6633,7 +6633,7 @@ struct KeyboardView {
 
   private gridKeyFace(key: FourteenKey, eighteen: boolean): KeyOptions {
     const hint: string | null = GridLetterHintTable.face(key.letters, eighteen, !this.english,
-      this.cornerQuotes, this.hollowBrackets);
+      this.cornerQuotes, this.hollowBrackets, this.preserveEnglish);
     return {
       face: this.compactKeyFace(key),
       label: this.compactKeyDescription(key),
