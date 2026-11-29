@@ -54,6 +54,26 @@ final class DiagnosticLog: @unchecked Sendable {
     return TailRead(size: Int(fileSize), data: data)
   }
 
+  /// `write` rotates once the file passes `maxBytes`, so the live file never holds much more than that; a snapshot keeps at most this much from its end.
+  static let snapshotLimit = 2 * maxBytes
+
+  /// Copies the log at `url` into a new private directory (mode 0700) under `root` as `diagnostic.log` (mode 0600) and returns the copy, for the share sheet to read (#11852).
+  ///
+  /// The share sheet must not get the live file: it sits in the App Group, where any running keyboard keeps appending to it and `write` may rename it to `.1` at any moment, so a share target would read a file that changes or vanishes under it. The read goes through `readTail`, so a symlinked or hard-linked log is refused the same way the page refuses to display it. An empty log has nothing to share and is reported as an error; on failure nothing is left under `root`. The caller removes the directory once the sheet is gone.
+  static func snapshot(from url: URL, into root: URL) throws -> URL {
+    let tail = try readTail(from: url, maximumBytes: snapshotLimit)
+    guard !tail.data.isEmpty else { throw POSIXError(.ENODATA) }
+    let manager = FileManager.default
+    let directory = root.appendingPathComponent("diagnostic-log-\(UUID().uuidString)", isDirectory: true)
+    try manager.createDirectory(at: directory, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+    let copy = directory.appendingPathComponent(fileName)
+    guard manager.createFile(atPath: copy.path, contents: tail.data, attributes: [.posixPermissions: 0o600]) else {
+      try? manager.removeItem(at: directory)
+      throw POSIXError(.EIO)
+    }
+    return copy
+  }
+
   private let lock = NSLock()
   private var file: URL?
 

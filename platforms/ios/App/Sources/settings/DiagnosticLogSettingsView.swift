@@ -10,6 +10,7 @@ struct DiagnosticLogSettingsView: View {
   @State private var size = 0
   @State private var saveFailed = false
   @State private var confirmsClear = false
+  @State private var sharing: DiagnosticShareFile?
 
   private var file: URL? { DiagnosticLog.url(in: MetasequoiaInputSessionBridge.sharedStateDirectory) }
 
@@ -28,7 +29,7 @@ struct DiagnosticLogSettingsView: View {
       Section {
         LabeledContent("大小", value: ByteCountFormatter.string(fromByteCount: Int64(size), countStyle: .file))
         if let file, size > 0 {
-          ShareLink(item: file) { Label("分享日志", systemImage: "square.and.arrow.up") }
+          Button { share(file) } label: { Label("分享日志", systemImage: "square.and.arrow.up") }
             .accessibilityIdentifier("diagnosticLogShare")
           if sizeClass != .regular {
             NavigationLink("查看日志") {
@@ -58,6 +59,11 @@ struct DiagnosticLogSettingsView: View {
     .confirmationDialog("清空诊断日志？", isPresented: $confirmsClear, titleVisibility: .visible) {
       Button("清空", role: .destructive, action: clear)
     }
+    .sheet(item: $sharing) { file in
+      DiagnosticShareSheet(url: file.url) { _ in sharing = nil }
+        .onDisappear { try? FileManager.default.removeItem(at: file.url.deletingLastPathComponent()) }
+        .presentationDetents([.medium, .large])
+    }
     .reloadOnAppearAndActive(reload)
   }
 
@@ -73,6 +79,17 @@ struct DiagnosticLogSettingsView: View {
       saveFailed = !saved
       if !saved { reload() }
     }
+  }
+
+  /// Shares a copy taken now rather than the live file the keyboard keeps appending to and rotating (see `DiagnosticLog.snapshot`), from a sheet like the diagnostic bundle on 开发者选项 (#11852).
+  private func share(_ file: URL) {
+    guard sharing == nil else { return }
+    guard let copy = try? DiagnosticLog.snapshot(from: file, into: FileManager.default.temporaryDirectory) else {
+      reload()
+      ToastCenter.shared.show("读取日志失败，请重试")
+      return
+    }
+    sharing = DiagnosticShareFile(url: copy)
   }
 
   private func clear() {

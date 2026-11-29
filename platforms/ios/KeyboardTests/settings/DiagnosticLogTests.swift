@@ -133,6 +133,50 @@ final class DiagnosticLogTests: XCTestCase {
     XCTAssertEqual(try Data(contentsOf: outside), Data("outside\n".utf8))
   }
 
+  /// The share sheet gets a private copy: a keyboard appending to the live log, or rotating it to `.1`, does not change or remove what is being shared (#11852).
+  func testSnapshotIsAPrivateCopyTheKeyboardCannotChange() throws {
+    let root = state.appendingPathComponent("share-root", isDirectory: true)
+    try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+    log.configure(directory: state.path, enabled: true)
+    log.write("focus_in")
+    log.write("focus_out")
+    let original = try Data(contentsOf: file)
+
+    let copy = try DiagnosticLog.snapshot(from: file, into: root)
+    let second = try DiagnosticLog.snapshot(from: file, into: root)
+
+    XCTAssertEqual(copy.lastPathComponent, DiagnosticLog.fileName)
+    XCTAssertEqual(copy.deletingLastPathComponent().deletingLastPathComponent().standardizedFileURL.path, root.standardizedFileURL.path)
+    XCTAssertNotEqual(copy.deletingLastPathComponent(), second.deletingLastPathComponent())
+    XCTAssertEqual((try FileManager.default.attributesOfItem(atPath: copy.path)[.posixPermissions] as? NSNumber)?.intValue, 0o600)
+    XCTAssertEqual((try FileManager.default.attributesOfItem(atPath: copy.deletingLastPathComponent().path)[.posixPermissions] as? NSNumber)?.intValue, 0o700)
+
+    log.write("memory_warning")
+    try Data(count: DiagnosticLog.maxBytes + 1).write(to: file)
+    log.write("keyboard_loaded")
+    XCTAssertTrue(FileManager.default.fileExists(atPath: file.appendingPathExtension("1").path))
+
+    XCTAssertEqual(try Data(contentsOf: copy), original)
+    XCTAssertEqual(try Data(contentsOf: second), original)
+  }
+
+  /// A log that is missing, empty or hard-linked from elsewhere is not shared, and nothing is left behind in the temporary root.
+  func testSnapshotRefusesWhatThePageWouldNotShow() throws {
+    let root = state.appendingPathComponent("share-root", isDirectory: true)
+    try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+
+    XCTAssertThrowsError(try DiagnosticLog.snapshot(from: file, into: root))
+    FileManager.default.createFile(atPath: file.path, contents: Data())
+    XCTAssertThrowsError(try DiagnosticLog.snapshot(from: file, into: root))
+    try FileManager.default.removeItem(at: file)
+    let outside = state.appendingPathComponent("outside-share.log")
+    try Data("synthetic external log\n".utf8).write(to: outside)
+    try FileManager.default.linkItem(at: outside, to: file)
+    XCTAssertThrowsError(try DiagnosticLog.snapshot(from: file, into: root))
+
+    XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: root.path), [])
+  }
+
   /// The App's switch writes `diagnostic_log.server` and leaves the Windows-only field as stored.
   func testSwitchKeepsTheWindowsField() throws {
     _ = MetasequoiaInputSessionBridge(stateRoot: state)
