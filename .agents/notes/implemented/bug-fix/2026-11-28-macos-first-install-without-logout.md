@@ -21,18 +21,19 @@ Status: implemented
 
 ## Decision
 
-- 安装包结束页（`platforms/macos/resources/installer/{zh-Hans,en}.lproj/conclusion.html.in`）不再要求首次安装注销重登。第二步改成：设置应用的窗口显示安装完成后，直接去系统设置添加，并写明不需要退出登录。
+- 安装包结束页（`platforms/macos/resources/installer/{zh-Hans,en}.lproj/conclusion.html.in`）不再要求首次安装注销重登，改成直接去系统设置添加，并写明第一次安装也不需要退出登录。发布页的下载指引（`platforms/macos/scripts/edition_bundle.py`）同样去掉「请退出登录再重新登录」。这篇叠在 [安装包直接装好输入法](2026-11-28-macos-pkg-installs-input-method.md) 之上：postinstall 以登录用户身份 `lsregister -f`、`--register-input-source`，再按 `refresh_system_input_source_lists` 的顺序刷新「添加」对话框的缓存，正是上面实测过的那几步，所以结束页不再提设置应用的安装窗口。
 - `scripts/test-macos-package-resources.py` 原来要求结束页里有「退出登录」/「Log Out」，现在反过来，结束页里不能出现「重新登录」/「log back in」。
 - platforms/macos/README.md 删掉那条「新 identifier 要到下次登录」的限制，改记这次的复测结果。保留的是「添加」对话框读扩展自己的缓存、要刷新才看得到这一条，它对新 identifier 和已有 identifier 新增的模式同样适用。
 - 设置应用里登记失败时的 `login_required` 流程不改。它只在 `--register-input-source` 确实失败时出现，这时候重新登录让系统按目录重扫，仍然是一个有效的兜底。
 
 ## Alternatives considered
 
-- **把输入法直接放进 pkg 的载荷、在 postinstall 里以用户身份登记（AIME 的做法）。** 最强的理由是装完 pkg 就装好了输入法，不需要再在设置应用里点「立即安装」、再输一次管理员密码。这次没有做，因为它要改掉 pkg 只装设置应用的设计（[只发 pkg](../process/2026-11-02-macos-pkg-only.md)），还牵涉系统更新助手的安装和 Homebrew、MDM 的命令行安装路径。这是一个独立的取舍，不该混在纠正错误提示的这次改动里。注销重登这件事不依赖它，现在的两步流程已经能在同一次登录里完成。
+- **把输入法直接放进 pkg 的载荷、在 postinstall 里以用户身份登记（AIME 的做法）。** 最强的理由是装完 pkg 就装好了输入法，不需要再在设置应用里点「立即安装」、再输一次管理员密码。不在这篇里做：postinstall 装输入法是一个独立的取舍（载荷、更新助手、命令行安装路径），由 [安装包直接装好输入法](2026-11-28-macos-pkg-installs-input-method.md) 处理，它选的是由 postinstall 从设置应用内嵌的那份复制，而不是放进载荷。注销重登这件事不依赖它：不论输入法是 postinstall 装的还是设置应用装的，登记后都在同一次登录里就能添加。
 - **在安装包上加 `onConclusion="RequireLogout"`。** 让系统强制注销，最强的理由是行为确定。没有采用，因为复测已经证明不需要注销，强制注销只会把错误的提示变成错误的流程。
 
 ## Consequences
 
-- 新用户装完 pkg、在设置应用里点「立即安装」之后，直接去系统设置就能添加水杉输入法，不再被要求注销。
+- 新用户装完 pkg 后直接去系统设置就能添加水杉输入法，不再被要求注销。
+- 命令行、Homebrew 和 MDM 安装没有人以用户身份登记输入源，cask 的提示仍写着全新的机器要注销重登一次；这是因为没有登记，不是 identifier 的限制。
 - 这次复测在 macOS 27.2.1 上做的，用的是从没登录过这个 identifier 的会话里新造的 identifier，没有在一台全新的 Mac 或全新的用户账户上从头装一遍正式签名的 pkg。如果有用户在新机器上仍然在「添加」里找不到它，先查扩展的缓存有没有被刷新（`com.apple.Keyboard-Settings.extension/com.apple.IntlDataCache.le.kbdx` 里有没有 `app.msime.inputmethod.MetasequoiaIME`），不要再归因到「macOS 要到下次登录」。
 - `login_required` 的界面文案（`packages/ui/src/account/macos-install-page.tsx`、`packages/ui/src/settings/input-source-startup-notice.tsx`）仍然用「macOS 只在登录时读取新装的输入法」解释原因，这个解释和本次结论不一致，但只在登记真的失败时出现，留待单独处理。

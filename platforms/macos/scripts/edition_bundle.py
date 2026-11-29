@@ -445,8 +445,8 @@ def download_guide(edition_ids: list[str], version: str, download_base: str, hom
         lines.append(row)
     lines += [
         "",
-        "双击下载的安装包，按提示安装（需要管理员密码），输入法随之装好。第一次在这台 Mac 上安装时，请退出登录再重新登录，"
-        "然后到「系统设置」→「键盘」→「文字输入」→「输入法」中添加。`SHA256SUMS` 是这些安装包的 SHA-256 校验值。",
+        "双击下载的安装包，按提示安装（需要管理员密码），输入法随之装好，"
+        "然后到「系统设置」→「键盘」→「文字输入」→「输入法」中添加，第一次安装也不需要退出登录。`SHA256SUMS` 是这些安装包的 SHA-256 校验值。",
     ]
     if not homebrew:
         lines += ["", "这是预览版，Homebrew 只提供正式版。"]

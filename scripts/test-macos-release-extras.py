@@ -669,6 +669,8 @@ class DownloadGuideTests(unittest.TestCase):
         self.assertIn("msime-macos-japanese-1.2.0-universal.pkg", rows[2])
         self.assertNotIn(".dmg", guide)
         self.assertIn("管理员密码", guide)
+        # 首次安装同一次登录里就能添加（.agents/notes/implemented/bug-fix/2026-11-28-macos-first-install-without-logout.md），下载指引不能再叫人注销重登。
+        self.assertNotIn("重新登录", guide)
 
     def test_prerelease_guide_has_no_homebrew_column(self):
         guide = self.guide()
