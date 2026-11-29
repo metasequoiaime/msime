@@ -2025,7 +2025,7 @@ static NSImage *MSIMECandidateLogoImage() {
     NSTimer *_editableShiftMouseTimer;
     // 上屏后联想显示期间的全局鼠标监视器。IMK 在没有预编辑时不报告光标移动，用户在文档里点到别处只能从这里发现。
     id _predictionMouseMonitor;
-    // 联想出现时客户端报告的选区，_predictionSelectionKnown 为 NO 表示应用不报告或还没记下。之后对不上就是光标被挪走了，见 predictionCaretMoved。
+    // 联想出现时客户端报告的选区，_predictionSelectionKnown 为 NO 表示应用不报告或还没记下。之后对不上就是光标被挪走了，见 predictionCaretMoved；只在按键之外比较（点击、松开 Command），按键时不读客户端。
     NSRange _predictionSelection;
     BOOL _predictionSelectionKnown;
     // 单按 Caps Lock 切换中英文：大写锁定打开的那一刻布防，轮询到松开时认定是轻点还是长按。
@@ -2808,12 +2808,9 @@ void MSIMERecordGlobalVoiceCommit(NSString *text) {
     if (_appearance.traditionalOutput && MSIMEScriptConversionApplies(_view))
         sense = MSIMEChineseOutputString(sense, YES, _appearance.traditionalChineseVariant);
     [self discardGlossSensePage];
-    [(id<MSIMETextClient>)sender insertText:sense replacementRange:NSMakeRange(NSNotFound, NSNotFound)];
     // The sense is the output; what was being composed goes away rather than following it out.
     // 文字是宿主自己写进文档的，用 MSIME_CANCEL_AFTER_HOST_COMMIT 丢弃组字：对会话同 MSIME_CANCEL，生命周期里结束原因记 HostCommit。
-    NSDictionary *cancelled = _session ? [_session command:MSIME_CANCEL_AFTER_HOST_COMMIT error:nil] : nil;
-    if (cancelled) [self apply:cancelled];
-    else [self renderCandidates];
+    [self insertHostCommit:sense discardingCompositionForClient:sender];
     return YES;
 }
 
@@ -3179,7 +3176,6 @@ void MSIMERecordGlobalVoiceCommit(NSString *text) {
     // Inserted text follows the traditional-output switch like every other commit (the reference's CandidateTextForOutput); Latin and kana glosses pass through unchanged.
     if (_appearance.traditionalOutput && MSIMEScriptConversionApplies(_view))
         gloss = MSIMEChineseOutputString(gloss, YES, _appearance.traditionalChineseVariant);
-    [(id<MSIMETextClient>)sender insertText:gloss replacementRange:NSMakeRange(NSNotFound, NSNotFound)];
     _armedGlossColumn = 0;
     // The gloss is what the user asked for, so the composition goes away rather than being
     // committed after it: finishing commits the highlighted candidate too, which put the Chinese
@@ -3189,9 +3185,25 @@ void MSIMERecordGlobalVoiceCommit(NSString *text) {
     // The reference commits the sense and clears its state, and the Linux hosts follow it with an
     // explicit MSIME_CANCEL after committing the text.
     // 这里用 MSIME_CANCEL_AFTER_HOST_COMMIT：对会话同 MSIME_CANCEL，生命周期里结束原因记 HostCommit，而不是用户取消。
-    NSDictionary *cancelled = [_session command:MSIME_CANCEL_AFTER_HOST_COMMIT error:nil];
-    if (cancelled) [self apply:cancelled];
+    [self insertHostCommit:gloss discardingCompositionForClient:sender];
     return YES;
+}
+
+// 宿主自己把 `text` 写进文档、丢掉组字（释义列、释义页），会话的结束原因记 HostCommit。
+//
+// 先让会话丢掉组字、收起候选窗，再写文档（#11517）。insertText: 是对客户端的同步调用，IMK 会在里面处理已经排着的下一个键；以前写文档时会话还留着这段组字，下一个字母接进了它，随后的取消又把它连同这个字母一起丢掉，空格则把旧组字的首选也上屏。现在下一个键到的是空着的会话和收起的候选窗；它在回调里写下的组字比这次取消新，取消的视图不再写回。
+- (void)insertHostCommit:(NSString *)text discardingCompositionForClient:(id)sender {
+    NSDictionary *cancelled = _session ? [_session command:MSIME_CANCEL_AFTER_HOST_COMMIT error:nil] : nil;
+    if ([cancelled[@"view"] isKindOfClass:NSDictionary.class]) {
+        _view = cancelled[@"view"];
+        [self renderCandidates];
+    }
+    // _clientHasMarkedText 留着不清：有的客户端在 insertText: 返回后仍保留原来的标记文字，随后 apply: 取消的视图要靠它再写一次空的标记文字把旧组字擦掉，和以前先写文档、再取消时一样。回调里的新组字写标记文字前自己记下这个标志。
+    const uint64_t sequence = _applySequence;
+    [(id<MSIMETextClient>)sender insertText:text replacementRange:NSMakeRange(NSNotFound, NSNotFound)];
+    if (sequence != _applySequence || sender != _activeClient) return;
+    if (cancelled) [self apply:cancelled];
+    else [self renderCandidates];
 }
 
 - (BOOL)commitHighlightedGlossColumn:(NSInteger)column client:(id)sender {
@@ -8420,7 +8432,13 @@ static BOOL MSIMEClaimPreferenceRecovery(NSString *directory) {
         _uppercaseEnglishMode = shiftTap && _appearance.shiftTapUppercaseEnglish && !wasEnglish && _appearance.englishMode;
         return YES;
     }
-    if (event.type != NSEventTypeKeyDown) return NO;
+    if (event.type != NSEventTypeKeyDown) {
+        // 放在这次修饰键变化自己的处理之后：比较光标时排着的键可能先被处理，它们本来就在这次变化之后。
+        if (event.type == NSEventTypeFlagsChanged && (event.keyCode == 54 || event.keyCode == 55) &&
+            !(event.modifierFlags & NSEventModifierFlagCommand) && sender == _activeClient)
+            [self predictionCommandReleased];
+        return NO;
+    }
     [_appearance lockActiveInputMode];
     if ([self dismissPredictionForKey:event client:sender]) return YES;
     if (event.keyCode == 51) {
@@ -9449,7 +9467,20 @@ static BOOL MSIMEClaimPreferenceRecovery(NSString *directory) {
         [self stopPredictionMouseMonitoring];
         return;
     }
-    if (_predictionSelectionKnown && ![self predictionCaretMoved]) return;
+    [self refocusIfPredictionCaretMovedTreatingUnknownAsMoved:YES];
+}
+
+// 松开 Command：菜单接走的快捷键（粘贴、剪切、撤销、全选）不经过输入法，只有这次修饰键变化会到这里，光标可能已经被它挪走。应用不报告选区时无从比较，留着联想，与以前按键时比较的结果一样。
+- (void)predictionCommandReleased {
+    if (!_session || !_activeClient || !MSIMEViewPrediction(_view)) return;
+    [self refocusIfPredictionCaretMovedTreatingUnknownAsMoved:NO];
+}
+
+// 在按键之外比较光标，光标挪走了就重新聚焦。读选区是对客户端的同步调用，IMK 会在里面处理已经排着的键：那个键收掉了联想、开始了组字时这里不再重新聚焦，不然会把它的组字一起丢掉。
+- (void)refocusIfPredictionCaretMovedTreatingUnknownAsMoved:(BOOL)unknownMoved {
+    const uint64_t sequence = _applySequence;
+    if (_predictionSelectionKnown ? ![self predictionCaretMoved] : !unknownMoved) return;
+    if (sequence != _applySequence || !MSIMEViewPrediction(_view)) return;
     [self refocusAfterPredictionCaretMove];
 }
 
@@ -9466,21 +9497,21 @@ static BOOL MSIMEClaimPreferenceRecovery(NSString *directory) {
     [self apply:[_session setFocused:YES error:nil]];
 }
 
-// 上屏后联想和普通候选一样选：点选、1–9 选候选窗上这一页对应的一行、空格选高亮的一行，这些键照常走下面的选词路径（按候选身份上屏）。其余的键先收掉联想，再照没有联想时的规则处理：回车、标点（走中文标点，`, . - = [ ]` 不翻页）、退格和越过这一页的数字照常输入，方向键交给应用。会挪动光标或改动文档的键（见 PredictionKeyMovesCaret）和光标已被挪走时重新聚焦，其余键送 Cancel，保留刚上屏的词序。
+// 上屏后联想和普通候选一样选：点选、1–9 选候选窗上这一页对应的一行、空格选高亮的一行，这些键照常走下面的选词路径（按候选身份上屏）。其余的键先收掉联想，再照没有联想时的规则处理：回车、标点（走中文标点，`, . - = [ ]` 不翻页）、退格和越过这一页的数字照常输入，方向键交给应用。会挪动光标或改动文档的键（见 PredictionKeyMovesCaret）重新聚焦，其余键送 Cancel，保留刚上屏的词序。
 // Esc 只关闭联想、不交给应用；Vim 模式名单里的应用照常收到这次 Esc 并切到英文，联想不能多占一次 Esc。返回 YES 表示这一键已经用完。
+//
+// 这里不读客户端（#11517）。以前每个键先读一次选区，看光标是否被挪走；读选区是对客户端的同步调用，IMK 会在里面处理已经排着的下一个键：它先收掉联想、进了组字，这个键随后的 Cancel 又把那段组字丢掉，或者空格把它当成组字上屏。光标被挪走改在按键之外发现：点击文档之后（predictionClientWasClicked）和松开 Command 之后（predictionCommandReleased）各比一次，挪走了当场重新聚焦，联想也就不在了。
 - (BOOL)dismissPredictionForKey:(NSEvent *)event client:(id)sender {
     if (!_session || sender != _activeClient || !MSIMEViewPrediction(_view)) return NO;
     const NSEventModifierFlags modifiers = event.modifierFlags & (NSEventModifierFlagShift | NSEventModifierFlagControl |
                                                                  NSEventModifierFlagOption | NSEventModifierFlagCommand);
-    // 光标已经离开联想所接的位置时，旧位置的联想不能再被选进新位置。
-    const BOOL caretMoved = [self predictionCaretMoved];
-    if (!caretMoved && !modifiers && _panel.isVisible) {
+    if (!modifiers && _panel.isVisible) {
         if (event.keyCode == 49) return NO;
         const int slot = msime::mac::PhysicalCandidateDigitSlot(event.keyCode);
         if (slot >= 0 && slot <= 8 && MSIMERenderedCandidateIdentity(_panel, slot)) return NO;
     }
-    const BOOL refocus = caretMoved || msime::mac::PredictionKeyMovesCaret(event.keyCode, (modifiers & NSEventModifierFlagCommand) != 0,
-                                                                          (modifiers & NSEventModifierFlagControl) != 0);
+    const BOOL refocus = msime::mac::PredictionKeyMovesCaret(event.keyCode, (modifiers & NSEventModifierFlagCommand) != 0,
+                                                             (modifiers & NSEventModifierFlagControl) != 0);
     NSDictionary *cancelled = refocus ? nil : [_session command:MSIME_CANCEL error:nil];
     if (cancelled) [self apply:cancelled];
     else [self refocusAfterPredictionCaretMove];

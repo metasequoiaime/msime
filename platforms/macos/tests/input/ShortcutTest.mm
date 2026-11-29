@@ -761,6 +761,11 @@ static void TestNextWordPredictionKeysTypeNormally(void) {
         // 取消联想报已处理；Vim 用例里空闲的那次 Esc 也送 Cancel，runtime 对它报未处理，所以那里让 Cancel 落到 nextTransition。
         session.cancelTransition = key.vim ? nil : @{@"handled": @YES, @"commit": NSNull.null, @"view": idle};
         session.nextTransition = @{@"handled": @NO, @"commit": NSNull.null, @"view": idle};
+        // 光标是被菜单接走的快捷键（比如粘贴）挪走的，输入法只看到松开 Command。按键时不读客户端（#11517），选区在松开 Command 时比较。
+        if (key.moveCaret)
+            assert(![controller handleEvent:[NSEvent keyEventWithType:NSEventTypeFlagsChanged location:NSZeroPoint modifierFlags:0 timestamp:0 windowNumber:0
+                                                                context:nil characters:@"" charactersIgnoringModifiers:@"" isARepeat:NO keyCode:55]
+                                     client:client]);
         const BOOL handled = [controller handleEvent:LayoutKey(key.code, key.characters, key.flags) client:client];
         assert(![client.document hasPrefix:@"我想吃饭"]);
         assert(!MSIMEViewPrediction([controller valueForKey:@"view"]) && !panel.visible);
@@ -817,7 +822,7 @@ static void TestNextWordPredictionKeysTypeNormally(void) {
             return [session.calls containsObject:@"focus:1"] && ![session.calls containsObject:cancel];
         });
     }
-    // 联想出现之后光标被挪走（点到了别处）：下一个键重新聚焦，字母照常开始组字。
+    // 联想出现之后光标被挪走：已经重新聚焦，字母照常开始组字，不送 Cancel。
     run({0, @"a", 0, YES, NO}, ^BOOL(ShortcutSession *session, ShortcutClient *, ModeController *, BOOL) {
         return [session.calls containsObject:@"focus:1"] && ![session.calls containsObject:cancel] && session.lastASCII == 'a';
     });
@@ -4091,6 +4096,225 @@ static void TestPauseRerankFinishKeepsKeyOrder() {
             // 重解做完之后、这个键交给会话之前，客户端一次都没被调用，后一个键只能排在它后面。
             assert(finished < committed && committed < nested);
             assert(client.onSynchronousCall == nil);
+            if (MSIMEFocusedController == controller) MSIMEFocusedController = nil;
+        }
+    }
+    MSIMERemoveTestPreferenceSuite(defaults, suite);
+}
+
+// 按到达会话的顺序记下每个键，字母按字符回各自的转换。
+@interface KeyOrderSession : ShortcutSession
+@property(nonatomic, copy) NSDictionary<NSNumber *, NSDictionary *> *typedTransitions;
+@end
+@implementation KeyOrderSession
+- (NSDictionary *)typeASCII:(uint8_t)ascii shift:(BOOL)shift error:(NSError **)error {
+    [self recordCall:[NSString stringWithFormat:@"type:%c", (char)ascii]];
+    NSDictionary *fallback = [super typeASCII:ascii shift:shift error:error];
+    return self.typedTransitions[@(ascii)] ?: fallback;
+}
+@end
+
+static NSDictionary *KeyOrderComposing(NSString *text, NSNumber *generation) {
+    return @{@"focused":@YES, @"session":@1, @"generation":generation, @"editing_text":text, @"preedit":text,
+             @"caret_position":@(text.length),
+             @"candidates":@[@{@"text":@"你好", @"highlighted":@YES, @"translation":@"hello\nbonjour",
+                               @"id":@{@"session":@1, @"generation":generation, @"index":@0}}]};
+}
+
+static NSEvent *KeyOrderKey(unsigned short code, NSString *characters) {
+    return [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0 timestamp:0 windowNumber:0
+                             context:nil characters:characters charactersIgnoringModifiers:characters isARepeat:NO keyCode:code];
+}
+
+// 上屏后联想出现，进入联想的那次 apply: 和真实的上屏回复一样读一次选区；之后的同步调用里才送进排着的键。
+static void KeyOrderEnterPrediction(ModeController *controller, KeyOrderSession *session, KeyOrderClient *client,
+                                    TestCandidatePanel *panel, MSIMEAppearancePreferences *appearance) {
+    NSDictionary *idle = @{@"focused": @YES, @"editing_text": @"", @"candidates": @[], @"scheme": @0};
+    NSDictionary *prediction = @{@"focused": @YES, @"editing_text": @"", @"preedit": @"", @"scheme": @0, @"prediction": @YES,
+        @"session": @1, @"generation": @9, @"candidates": @[
+            @{@"text": @"饭", @"highlighted": @YES, @"id": @{@"session": @1, @"generation": @9, @"index": @0}}]};
+    client.document = @"我想";
+    client.selection = NSMakeRange(2, 0);
+    [controller setValue:appearance forKey:@"appearance"];
+    [controller setValue:session forKey:@"session"];
+    [controller setValue:client forKey:@"activeClient"];
+    [controller setValue:panel forKey:@"panel"];
+    [controller setValue:idle forKey:@"view"];
+    [controller apply:@{@"handled": @YES, @"commit": @"吃", @"view": prediction}];
+    assert(MSIMEViewPrediction([controller valueForKey:@"view"]));
+    // 测试客户端不报告光标矩形，候选窗不会真的画出来；按显示着处理。
+    panel.visible = YES;
+    session.calls = [NSMutableArray array];
+    session.cancelTransition = @{@"handled": @YES, @"commit": NSNull.null, @"view": idle};
+}
+
+// #11517：上屏后联想出现时的第一个键，以前先读一次选区看光标是否被挪走，再收联想。读选区是对客户端的同步调用，排着的下一个键在里面先收掉联想、进了组字；这个键随后的 Cancel 把那段组字丢掉，空格则把它当成组字上屏，方向键交给应用时后一个键已经写进了文档。
+static void TestPredictionDismissKeepsKeyOrder() {
+    NSString *suite = [@"msime.prediction-key-order." stringByAppendingString:NSUUID.UUID.UUIDString];
+    NSUserDefaults *defaults = [[NSUserDefaults alloc] initWithSuiteName:suite];
+    MSIMEAppearancePreferences *appearance = [[MSIMEAppearancePreferences alloc] initWithDefaults:defaults];
+    appearance.englishMode = NO;
+    appearance.fullWidthInput = NO;
+    appearance.smartPunctuation = NO;
+    appearance.pairedPunctuation = NO;
+    NSDictionary *idle = @{@"focused": @YES, @"editing_text": @"", @"candidates": @[], @"scheme": @0};
+    // 字母开始组字、空格选高亮的联想、方向键交给应用。
+    for (NSDictionary *scenario in @[@{@"code":@45, @"characters":@"n"}, @{@"code":@49, @"characters":@" "},
+                                     @{@"code":@123, @"characters":@""}]) {
+        @autoreleasepool {
+            ModeController *controller = [ModeController alloc];
+            KeyOrderSession *session = [KeyOrderSession new];
+            KeyOrderClient *client = [KeyOrderClient new];
+            TestCandidatePanel *panel = [TestCandidatePanel new];
+            KeyOrderEnterPrediction(controller, session, client, panel, appearance);
+            session.typedTransitions = @{@('n'): @{@"handled":@YES, @"commit":NSNull.null, @"view":KeyOrderComposing(@"n", @10)},
+                                         @('w'): @{@"handled":@YES, @"commit":NSNull.null, @"view":KeyOrderComposing(@"nw", @11)}};
+            const unsigned short code = (unsigned short)[scenario[@"code"] unsignedIntegerValue];
+            // 空格时会话选中高亮的联想上屏；方向键落在空闲的会话上，会话不接。
+            session.nextTransition = code == 49 ? @{@"handled":@YES, @"commit":@"饭", @"view":idle}
+                                                : @{@"handled":@NO, @"commit":NSNull.null, @"view":idle};
+            __weak ModeController *weakController = controller;
+            __weak KeyOrderClient *weakClient = client;
+            client.onSynchronousCall = ^{ [weakController handleEvent:KeyOrderKey(13, @"w") client:weakClient]; };
+            const NSUInteger readsBefore = client.documentReads;
+            const BOOL handled = [controller handleEvent:KeyOrderKey(code, scenario[@"characters"]) client:client];
+            const NSUInteger nested = [session.calls indexOfObject:@"type:w"];
+            if (code == 45) {
+                // 先 Cancel、再把 n 交给会话，w 在 n 写标记文字时才到；外层过期的 n 不再盖掉较新的 nw。
+                NSString *cancel = [NSString stringWithFormat:@"command:%u", MSIME_CANCEL];
+                const NSUInteger cancelled = [session.calls indexOfObject:cancel];
+                const NSUInteger typed = [session.calls indexOfObject:@"type:n"];
+                assert(handled && cancelled != NSNotFound && typed != NSNotFound && nested != NSNotFound);
+                assert(cancelled < typed && typed < nested);
+                assert([session.calls indexOfObject:cancel inRange:NSMakeRange(cancelled + 1, session.calls.count - cancelled - 1)] == NSNotFound);
+                assert([client.marked isEqual:@"nw"]);
+            } else if (code == 49) {
+                // 空格选中联想上屏「饭」，w 在上屏时才到，接在「饭」后面。
+                NSString *commit = [NSString stringWithFormat:@"command:%u", MSIME_COMMIT_CANDIDATE];
+                const NSUInteger committed = [session.calls indexOfObject:commit];
+                assert(handled && committed != NSNotFound && nested != NSNotFound && committed < nested);
+                assert([client.document isEqual:@"我想吃饭"] && [client.marked isEqual:@"nw"]);
+            } else {
+                // 方向键重新聚焦后交给应用：这一键答复之前不碰客户端，w 只能排在它后面。
+                assert(!handled && [session.calls containsObject:@"focus:1"] && nested == NSNotFound);
+                assert(client.onSynchronousCall != nil && client.documentReads == readsBefore);
+            }
+            assert(!MSIMEViewPrediction([controller valueForKey:@"view"]));
+            [controller stopPredictionMouseMonitoring];
+            if (MSIMEFocusedController == controller) MSIMEFocusedController = nil;
+        }
+    }
+    MSIMERemoveTestPreferenceSuite(defaults, suite);
+}
+
+static NSEvent *KeyOrderCommandRelease(void) {
+    return [NSEvent keyEventWithType:NSEventTypeFlagsChanged location:NSZeroPoint modifierFlags:0 timestamp:0 windowNumber:0
+                             context:nil characters:@"" charactersIgnoringModifiers:@"" isARepeat:NO keyCode:55];
+}
+
+// 按键时不再读选区，光标被挪走改在按键之外发现：点击文档之后、松开 Command 之后（菜单接走的粘贴这类快捷键到不了输入法）各比一次。比较时排着的键已经收掉联想、开始组字的，不再重新聚焦把它丢掉。
+static void TestPredictionCaretCheckOutsideKeys() {
+    NSString *suite = [@"msime.prediction-caret-check." stringByAppendingString:NSUUID.UUID.UUIDString];
+    NSUserDefaults *defaults = [[NSUserDefaults alloc] initWithSuiteName:suite];
+    MSIMEAppearancePreferences *appearance = [[MSIMEAppearancePreferences alloc] initWithDefaults:defaults];
+    appearance.englishMode = NO;
+    appearance.fullWidthInput = NO;
+    appearance.smartPunctuation = NO;
+    appearance.pairedPunctuation = NO;
+    for (NSUInteger scenario = 0; scenario < 4; ++scenario) {
+        @autoreleasepool {
+            ModeController *controller = [ModeController alloc];
+            KeyOrderSession *session = [KeyOrderSession new];
+            KeyOrderClient *client = [KeyOrderClient new];
+            TestCandidatePanel *panel = [TestCandidatePanel new];
+            KeyOrderEnterPrediction(controller, session, client, panel, appearance);
+            session.typedTransitions = @{@('w'): @{@"handled":@YES, @"commit":NSNull.null, @"view":KeyOrderComposing(@"w", @10)}};
+            // 0：松开 Command 时光标没动，联想留着；1：光标被粘贴挪走，重新聚焦；2、3：点击或松开 Command 之后比较选区时 w 先到了。
+            if (scenario != 0) client.selection = NSMakeRange(0, 0);
+            if (scenario >= 2) {
+                __weak ModeController *weakController = controller;
+                __weak KeyOrderClient *weakClient = client;
+                client.onSynchronousCall = ^{ [weakController handleEvent:KeyOrderKey(13, @"w") client:weakClient]; };
+            }
+            if (scenario == 2) [controller predictionClientWasClicked];
+            else assert(![controller handleEvent:KeyOrderCommandRelease() client:client]);
+            if (scenario == 0) {
+                assert(MSIMEViewPrediction([controller valueForKey:@"view"]) && ![session.calls containsObject:@"focus:1"]);
+            } else if (scenario == 1) {
+                assert(!MSIMEViewPrediction([controller valueForKey:@"view"]) && [session.calls containsObject:@"focus:1"]);
+            } else {
+                assert(client.onSynchronousCall == nil && [session.calls containsObject:@"type:w"]);
+                assert(![session.calls containsObject:@"focus:1"] && [client.marked isEqual:@"w"]);
+            }
+            [controller stopPredictionMouseMonitoring];
+            if (MSIMEFocusedController == controller) MSIMEFocusedController = nil;
+        }
+    }
+    MSIMERemoveTestPreferenceSuite(defaults, suite);
+}
+
+// #11517：释义列（预选的列加回车）和释义页（Ctrl+Enter 的义项加空格）上屏时，宿主自己把释义写进文档、再丢掉组字。以前先 insertText: 再取消：排着的下一个键在写文档时接进了还没丢掉的组字，随后的取消把它连同这个字母一起丢掉。
+static void TestGlossCommitKeepsKeyOrder() {
+    NSString *suite = [@"msime.gloss-key-order." stringByAppendingString:NSUUID.UUID.UUIDString];
+    NSUserDefaults *defaults = [[NSUserDefaults alloc] initWithSuiteName:suite];
+    MSIMEAppearancePreferences *appearance = [[MSIMEAppearancePreferences alloc] initWithDefaults:defaults];
+    appearance.englishMode = NO;
+    appearance.smartPunctuation = NO;
+    appearance.pairedPunctuation = NO;
+    appearance.traditionalOutput = NO;
+    NSDictionary *idle = @{@"focused": @YES, @"editing_text": @"", @"candidates": @[], @"scheme": @0};
+    // 0、1：释义列、释义页，上屏时 w 排着；2、3：同样两种，没有排着的键。测试客户端和有的应用一样，insertText: 之后仍留着旧的标记文字，取消的视图要再把它擦掉。
+    for (NSUInteger scenario = 0; scenario < 4; ++scenario) {
+        @autoreleasepool {
+            const BOOL queued = scenario < 2;
+            ModeController *controller = [ModeController alloc];
+            KeyOrderSession *session = [KeyOrderSession new];
+            KeyOrderClient *client = [KeyOrderClient new];
+            TestCandidatePanel *panel = [TestCandidatePanel new];
+            panel.visible = YES;
+            client.document = @"";
+            client.selection = NSMakeRange(0, 0);
+            client.marked = @"nihao";
+            [controller setValue:appearance forKey:@"appearance"];
+            [controller setValue:session forKey:@"session"];
+            [controller setValue:client forKey:@"activeClient"];
+            [controller setValue:panel forKey:@"panel"];
+            [controller setValue:KeyOrderComposing(@"nihao", @7) forKey:@"view"];
+            [controller setValue:@YES forKey:@"clientHasMarkedText"];
+            session.cancelTransition = @{@"handled":@YES, @"commit":NSNull.null, @"view":idle};
+            session.typedTransitions = @{@('w'): @{@"handled":@YES, @"commit":NSNull.null, @"view":KeyOrderComposing(@"w", @8)}};
+            NSString *expected = nil;
+            NSEvent *commitKey = nil;
+            if (scenario % 2 == 0) {
+                [controller setValue:@1 forKey:@"armedGlossColumn"];
+                expected = @"hello";
+                commitKey = KeyOrderKey(36, @"\r");
+            } else {
+                [controller showGlossSensePage:@[@"hello", @"bonjour"]];
+                panel.visible = YES;
+                expected = @"hello";
+                commitKey = KeyOrderKey(49, @" ");
+            }
+            session.calls = [NSMutableArray array];
+            __weak ModeController *weakController = controller;
+            __weak KeyOrderClient *weakClient = client;
+            if (queued) client.onSynchronousCall = ^{ [weakController handleEvent:KeyOrderKey(13, @"w") client:weakClient]; };
+            assert([controller handleEvent:commitKey client:client]);
+            NSString *cancel = [NSString stringWithFormat:@"command:%u", MSIME_CANCEL_AFTER_HOST_COMMIT];
+            const NSUInteger cancelled = [session.calls indexOfObject:cancel];
+            const NSUInteger nested = [session.calls indexOfObject:@"type:w"];
+            if (!queued) {
+                // 释义写进文档，旧组字的标记文字被擦掉，不留在释义后面。
+                assert(cancelled != NSNotFound && nested == NSNotFound);
+                assert([client.document isEqual:expected] && [client.marked isEqual:@""]);
+                assert(![[controller valueForKey:@"view"][@"editing_text"] length]);
+                if (MSIMEFocusedController == controller) MSIMEFocusedController = nil;
+                continue;
+            }
+            assert(cancelled != NSNotFound && nested != NSNotFound && cancelled < nested);
+            // 释义先写进文档，w 接在它后面组字，外层过期的取消不再把 w 的标记文字清掉。
+            assert([client.document isEqual:expected] && [client.marked isEqual:@"w"]);
+            assert([[controller valueForKey:@"view"][@"editing_text"] isEqual:@"w"]);
             if (MSIMEFocusedController == controller) MSIMEFocusedController = nil;
         }
     }
@@ -16184,6 +16408,9 @@ int main(int argc, char **argv) {
         if (argc == 2 && std::string(argv[1]) == "--nested-commit") {
             TestNestedCommitKeepsTheNewerComposition();
             TestPauseRerankFinishKeepsKeyOrder();
+            TestPredictionDismissKeepsKeyOrder();
+            TestPredictionCaretCheckOutsideKeys();
+            TestGlossCommitKeepsKeyOrder();
             return 0;
         }
         if (argc == 2 && std::string(argv[1]) == "--translation-font-size") {
