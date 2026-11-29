@@ -127,6 +127,9 @@ enum LocalSpeechModelStore {
     case "local_model_install_running": "这个模型正在下载。"
     case "local_model_network": "下载失败，请检查网络，或在下方填写镜像地址后重试。"
     case "local_model_http_status": "下载服务器拒绝了请求，请稍后重试或改用镜像地址。"
+    case "local_model_embedded_mismatch":
+      // 编进应用包的资源与目录钉值不符：用户的文件和网络都没有责任，重下没有用。
+      "应用内置的模型数据损坏，请更新应用后重试。"
     case "local_model_size_mismatch", "local_model_checksum_mismatch": "下载的文件校验失败，请重试。"
     case "local_model_unsafe_archive": "模型压缩包内容不安全，已拒绝安装。"
     case "local_model_missing_file": "模型压缩包缺少必要文件。"

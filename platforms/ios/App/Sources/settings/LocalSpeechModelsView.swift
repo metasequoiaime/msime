@@ -158,6 +158,9 @@ final class LocalSpeechModelManager: ObservableObject {
   static func importMessage(for failure: LocalSpeechModelStore.HostFailure) -> String {
     switch failure.code.split(separator: ":", maxSplits: 1).first.map(String.init) ?? failure.code {
     case "local_model_cancelled": "已取消导入。"
+    case "local_model_embedded_mismatch":
+      // 内嵌资源核对是最后一步，走到这里时所选文件已经整份校验过了，对不上的是应用包里的数据。
+      "应用内置的模型数据损坏，请更新应用后重试。"
     case "local_model_size_mismatch", "local_model_checksum_mismatch":
       "所选文件和模型目录里的校验值不符，可能没下载完整或版本不对，请重新下载后再导入。"
     default: failure.errorDescription ?? failure.code

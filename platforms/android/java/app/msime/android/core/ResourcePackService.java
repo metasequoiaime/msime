@@ -592,6 +592,8 @@ public final class ResourcePackService extends Service {
             case "local_model_import_unreadable" -> "读取所选文件失败，请重新选择";
             case "local_model_network" -> "网络连接失败，请检查网络后重试";
             case "local_model_http_status" -> "下载服务器暂时不可用，请稍后重试";
+            // 编进应用包的资源与目录钉值不符，重下用户的文件没有用。
+            case "local_model_embedded_mismatch" -> "应用内置的模型数据损坏，请更新应用后重试";
             case "local_model_size_mismatch", "local_model_checksum_mismatch", "local_model_unsafe_archive",
                  "local_model_missing_file" -> "下载的文件校验未通过，请重试";
             case "local_model_io" -> "无法写入文件，请检查手机剩余空间";
