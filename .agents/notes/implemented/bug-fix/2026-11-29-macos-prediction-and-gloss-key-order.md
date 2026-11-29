@@ -14,7 +14,7 @@ Status: implemented
 - 收联想时不读客户端。`dismissPredictionForKey:client:` 只按键码决定：空格和候选窗上这一页的数字照常走选词路径，会挪动光标或改动文档的键（`PredictionKeyMovesCaret`）重新聚焦，其余键送 Cancel。收掉联想的那次 `apply:` 落在空闲视图上，没有标记文字要写，候选窗只是收起，不调用客户端。
 - 光标被挪走改在按键之外发现，两处比较：全局鼠标监视器看到点击之后（`predictionClientWasClicked`，原有），以及松开 Command 时（`predictionCommandReleased`，新增）。后者针对菜单接走的快捷键：粘贴、剪切、撤销、全选在应用里由菜单处理，按键到不了输入法，输入法只看得到 Command 的修饰键变化。比较放在这次修饰键变化自己的处理之后，排着的键就算在读选区时先到，也本来就在它之后。应用不报告选区时，松开 Command 不重新聚焦（与以前按键时比较的结果一样），点击照旧按挪走处理。
 - 按键之外的比较（`refocusIfPredictionCaretMovedTreatingUnknownAsMoved:`）读完选区后再看一次：读取期间有键先到、`apply:` 序号变了或联想已经不在，就不再重新聚焦，免得把那个键刚开始的组字丢掉。
-- 释义上屏改走 `insertHostCommit:discardingCompositionForClient:`：先发取消，把取消后的视图记进 `_view` 并收起候选窗，在调用客户端之前把 `_clientHasMarkedText` 记成 NO（与 `MSIMEApplyTransition` 的上屏一致），再 `insertText:`。回调里有键先到时它的 `apply:` 比这次取消新，取消的视图不再写回；没有的话照旧 `apply:` 取消的回复。释义列和释义页共用这一处。
+- 释义上屏改走 `insertHostCommit:discardingCompositionForClient:`：先发取消，把取消后的视图记进 `_view` 并收起候选窗，再 `insertText:`。回调里有键先到时它的 `apply:` 比这次取消新，取消的视图不再写回；没有的话照旧 `apply:` 取消的回复。`_clientHasMarkedText` 在写文档前不清：有的客户端在 `insertText:` 返回后仍留着原来的标记文字（测试用的 `ShortcutClient` 也是这样），随后 `apply:` 取消的视图要凭它再写一次空的标记文字把旧组字擦掉，和以前先写文档、再取消时一样；`MSIMEApplyTransition` 的上屏同样在 `insertText:` 之后总再写一次标记文字。回调里的新组字写标记文字之前自己记下这个标志。释义列和释义页共用这一处。
 
 ## Alternatives considered
 
@@ -28,7 +28,7 @@ Status: implemented
 
 - `TestPredictionDismissKeepsKeyOrder`：联想出现后按 `n`，会话依次收到 Cancel、`n`、`w`，只送一次 Cancel，最后的标记文字是较新的 `nw`；按空格，`MSIME_COMMIT_CANDIDATE` 先于 `w`，文档是「我想吃饭」；按左方向键，重新聚焦、交给应用，答复之前一次都没调用客户端。
 - `TestPredictionCaretCheckOutsideKeys`：松开 Command 时光标没动，联想留着；光标被挪走，重新聚焦；点击之后和松开 Command 之后读选区时 `w` 先到，不再重新聚焦，`w` 的组字留着。
-- `TestGlossCommitKeepsKeyOrder`：预选释义列后按回车、释义页按空格，取消先于 `w`，文档是释义，`w` 的标记文字和视图留着。
+- `TestGlossCommitKeepsKeyOrder`：预选释义列后按回车、释义页按空格，取消先于 `w`，文档是释义，`w` 的标记文字和视图留着；没有排着的键时，客户端在 `insertText:` 之后留着的旧标记文字被擦成空。
 
 `TestNextWordPredictionKeysTypeNormally` 里两条「光标被挪走」的用例改了前置条件：挪动选区之后先送一次松开 Command，再按键。按键时不再读客户端，只挪选区、不给任何信号的情形已经不在这个宿主的检测范围里（见 Consequences），两条用例守的「光标挪走后空格不选旧联想、字母重新聚焦且不送 Cancel」照样断言。
 

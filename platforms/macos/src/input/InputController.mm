@@ -3198,8 +3198,7 @@ void MSIMERecordGlobalVoiceCommit(NSString *text) {
         _view = cancelled[@"view"];
         [self renderCandidates];
     }
-    // 上屏消耗标记文字，在调用客户端之前记下，回调里的新组字自己再记。
-    _clientHasMarkedText = NO;
+    // _clientHasMarkedText 留着不清：有的客户端在 insertText: 返回后仍保留原来的标记文字，随后 apply: 取消的视图要靠它再写一次空的标记文字把旧组字擦掉，和以前先写文档、再取消时一样。回调里的新组字写标记文字前自己记下这个标志。
     const uint64_t sequence = _applySequence;
     [(id<MSIMETextClient>)sender insertText:text replacementRange:NSMakeRange(NSNotFound, NSNotFound)];
     if (sequence != _applySequence || sender != _activeClient) return;

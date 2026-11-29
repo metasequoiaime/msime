@@ -4263,8 +4263,10 @@ static void TestGlossCommitKeepsKeyOrder() {
     appearance.pairedPunctuation = NO;
     appearance.traditionalOutput = NO;
     NSDictionary *idle = @{@"focused": @YES, @"editing_text": @"", @"candidates": @[], @"scheme": @0};
-    for (NSUInteger scenario = 0; scenario < 2; ++scenario) {
+    // 0、1：释义列、释义页，上屏时 w 排着；2、3：同样两种，没有排着的键。测试客户端和有的应用一样，insertText: 之后仍留着旧的标记文字，取消的视图要再把它擦掉。
+    for (NSUInteger scenario = 0; scenario < 4; ++scenario) {
         @autoreleasepool {
+            const BOOL queued = scenario < 2;
             ModeController *controller = [ModeController alloc];
             KeyOrderSession *session = [KeyOrderSession new];
             KeyOrderClient *client = [KeyOrderClient new];
@@ -4272,6 +4274,7 @@ static void TestGlossCommitKeepsKeyOrder() {
             panel.visible = YES;
             client.document = @"";
             client.selection = NSMakeRange(0, 0);
+            client.marked = @"nihao";
             [controller setValue:appearance forKey:@"appearance"];
             [controller setValue:session forKey:@"session"];
             [controller setValue:client forKey:@"activeClient"];
@@ -4282,7 +4285,7 @@ static void TestGlossCommitKeepsKeyOrder() {
             session.typedTransitions = @{@('w'): @{@"handled":@YES, @"commit":NSNull.null, @"view":KeyOrderComposing(@"w", @8)}};
             NSString *expected = nil;
             NSEvent *commitKey = nil;
-            if (scenario == 0) {
+            if (scenario % 2 == 0) {
                 [controller setValue:@1 forKey:@"armedGlossColumn"];
                 expected = @"hello";
                 commitKey = KeyOrderKey(36, @"\r");
@@ -4295,11 +4298,19 @@ static void TestGlossCommitKeepsKeyOrder() {
             session.calls = [NSMutableArray array];
             __weak ModeController *weakController = controller;
             __weak KeyOrderClient *weakClient = client;
-            client.onSynchronousCall = ^{ [weakController handleEvent:KeyOrderKey(13, @"w") client:weakClient]; };
+            if (queued) client.onSynchronousCall = ^{ [weakController handleEvent:KeyOrderKey(13, @"w") client:weakClient]; };
             assert([controller handleEvent:commitKey client:client]);
             NSString *cancel = [NSString stringWithFormat:@"command:%u", MSIME_CANCEL_AFTER_HOST_COMMIT];
             const NSUInteger cancelled = [session.calls indexOfObject:cancel];
             const NSUInteger nested = [session.calls indexOfObject:@"type:w"];
+            if (!queued) {
+                // 释义写进文档，旧组字的标记文字被擦掉，不留在释义后面。
+                assert(cancelled != NSNotFound && nested == NSNotFound);
+                assert([client.document isEqual:expected] && [client.marked isEqual:@""]);
+                assert(![[controller valueForKey:@"view"][@"editing_text"] length]);
+                if (MSIMEFocusedController == controller) MSIMEFocusedController = nil;
+                continue;
+            }
             assert(cancelled != NSNotFound && nested != NSNotFound && cancelled < nested);
             // 释义先写进文档，w 接在它后面组字，外层过期的取消不再把 w 的标记文字清掉。
             assert([client.document isEqual:expected] && [client.marked isEqual:@"w"]);
