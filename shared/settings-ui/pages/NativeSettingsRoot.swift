@@ -2,24 +2,28 @@ import SwiftUI
 
 /// 原生设置窗口的分组。每组列出它包含的偏好键：一组里没有 Rust 说要出现（`offered`）的行时，侧栏里不列这一组。
 enum NativeSettingsPage: String, CaseIterable, Identifiable, Hashable {
+  case keys
   case punctuation
 
   var id: String { rawValue }
 
   var title: String {
     switch self {
+    case .keys: return "按键"
     case .punctuation: return "标点"
     }
   }
 
   var symbol: String {
     switch self {
+    case .keys: return "keyboard"
     case .punctuation: return "quote.opening"
     }
   }
 
   var keys: [String] {
     switch self {
+    case .keys: return [SettingsKey.shiftTapUppercaseEnglish, SettingsKey.symbolPanelLeftOptionHold]
     case .punctuation: return [SettingsKey.preserveEnglishPunctuation]
     }
   }
@@ -96,6 +100,7 @@ struct NativeSettingsRoot: View {
   @ViewBuilder private var detail: some View {
     if let controls = store.controls, let page = navigation.selection {
       switch page {
+      case .keys: KeysPage(store: store, controls: controls)
       case .punctuation: PunctuationPage(store: store, controls: controls)
       }
     } else if let failure = store.loadFailure {
