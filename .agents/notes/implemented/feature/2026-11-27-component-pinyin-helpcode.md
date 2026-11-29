@@ -33,7 +33,7 @@ Issue #11804 请求在全拼输入后按反引号进入部件全拼辅助筛选�
 - 偏好：`HelpcodePreferences::component_filter_backtick`，`#[serde(default, skip_serializing_if = "is_false")]`，只在 `quanpin_helpcode` 里读，`shuangpin_helpcode` 里的同名键不起作用。host-api 在应用偏好变更（`apply_pending`，会重建会话）和首次建会话（`into_engine_options`）两处都直接读 `preferences.quanpin_helpcode.component_filter_backtick`（不经 `helpcode_for_scheme`），所以切到双拼再切回全拼时仍是同一个值。它不依赖 `enabled` 和辅助码表。
 - 选项链：`EngineOptions::component_filter_backtick` → `SessionOptions::component_filter_backtick` → `ImeSession::set_component_filter_backtick` → `apply_request_options`（选项关着时清空 `component_filter_parts`，宿主改写进来的反引号只显示、不筛）。宿主经 host-api 的 C ABI 传偏好文档，不需要新的 C 函数或结构体字段。`crates/engine-capi`（给第三方的 C 库）的选项 JSON 没有加这个键：加键要把 ABI 升到 1.2，属于另一次发版决定。
 - iOS：原生「辅助码」页的全拼一节加「反引号后按部件拼音筛选」开关（`HelpcodeSettingsView.swift`，标识 `quanpin_helpcode.componentFilterBacktick`），合并写入 `quanpin_helpcode` 对象，说明进「?」。和双拼的反引号触发一样，触屏键盘上的反引号直接上屏，要用外接键盘。
-- macOS：AppKit 回退设置窗口冻结、共享 React 设置页只修缺陷，所以这次不加界面。`scripts/test-preferences-field-parity.py` 把它登记在 `HelpcodePreferences` 的 `RUST_ONLY` 里；`platforms/macos/tests/settings/preference_coverage.py` 认为 host-api 读了它，不需要豁免。macOS 用户在界面接入前手动打开：在共享偏好文档（设置应用的 `preferences.json`）的 `quanpin_helpcode` 对象里写 `"component_filter_backtick": true`，输入法在下次读到偏好时重建会话。
+- macOS：AppKit 回退设置窗口冻结、共享 React 设置页只修缺陷，所以开关放进输入菜单「更多设置…」打开的原生设置窗口（[原生设置外壳](./2026-11-29-macos-native-settings-shell.md)），在「输入」组（`shared/settings-ui/pages/InputPage.swift`，标识 `quanpin.componentFilterBacktick`）。这一行出不出现由 Rust `settings_controls` 决定：版本含全拼时出现，与辅助码开关无关。写入是字段级补丁 `{"quanpin_helpcode":{"component_filter_backtick":true}}`，Rust 的 `apply_patch` 对象逐字段合并，同一对象里的 `enabled`、`schema` 不动；说明与 iOS 相同，去掉触屏键盘那一句。React 设置页仍然没有这个开关，`scripts/test-preferences-field-parity.py` 继续把它登记在 `HelpcodePreferences` 的 `RUST_ONLY` 里；`platforms/macos/tests/settings/preference_coverage.py` 认为 host-api 读了它，不需要豁免。
 - 其余平台（Windows、Android、Linux、HarmonyOS）读的是同一份偏好和同一个引擎，打开字段即可用，设置入口随各自的原生设置跟进。
 
 ## Alternatives considered
@@ -52,4 +52,4 @@ Issue #11804 请求在全拼输入后按反引号进入部件全拼辅助筛选�
 - 打开后，全拼组字末尾的反引号不再出「·」；要打「·」先上屏或在拼音不完整时按。筛空时候选栏是空的，结束组字和回车只上屏反引号前的拼音。
 - 部件只认完整读音、不做前缀补全，边打边筛时前几个字母会先筛空；以后要补全最后一个部件，改 `component_filter` 一处即可。
 - `has_active_helpcode` 的含义扩大到部件段，读它的混排和云候选门禁一起生效；以后给它加新用途时要记得部件段也会让它为真。
-- 验证：`msime-engine` 的会话测试覆盖进入、退格、标点入口、触发条件、上屏、学词、云候选和默认关；`quanpin::scheme` 的单测钉住请求字段；第 1 步的筛选单测仍在 `local/chaizi.rs`。iOS 开关只做了 Swift 语法检查，没有在本地编译 App，也没在设备上点过；macOS 没有界面，真实编辑器里的验收（外接键盘打 `` cheng`chong ``）还没做。
+- 验证：`msime-engine` 的会话测试覆盖进入、退格、标点入口、触发条件、上屏、学词、云候选和默认关；`quanpin::scheme` 的单测钉住请求字段；第 1 步的筛选单测仍在 `local/chaizi.rs`。iOS 开关只做了 Swift 语法检查，没有在本地编译 App，也没在设备上点过；macOS 的开关由 `native-settings-ui` 测试钉住：补丁只带这一个字段，存盘后 `enabled` 和 `schema` 不变，没有全拼的版本不列「输入」组；打开开关后在真实编辑器里打 `` cheng`chong `` 的验收还没做。
