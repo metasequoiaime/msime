@@ -30,6 +30,8 @@ inline std::optional<std::wstring> error_message(std::wstring_view code) {
     return L"下载失败：服务器拒绝了请求。请稍后重试，或更换下载镜像。";
   if (code == L"local_model_checksum_mismatch")
     return L"下载的文件校验不通过，已丢弃。请重试；若使用了镜像，请确认镜像内容完整。";
+  if (code == L"local_model_embedded_mismatch")
+    return L"应用内置的模型数据不完整，请更新输入法后重试。";
   if (code == L"local_model_invalid_archive")
     return L"模型文件内容不完整或不安全，已丢弃。请重试。";
   if (code == L"local_model_invalid_mirror")

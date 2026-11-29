@@ -17525,6 +17525,12 @@ group("LocalVoiceModelPolicy", () => {
       "local_model_checksum_mismatch",
     "a size mismatch reads as a failed verification, as on desktop",
   );
+  // 编进应用包的资源对不上是新码，不并进校验不符：责任在应用包，页面要说「请更新输入法」。
+  check(
+    LocalVoiceModelPolicy.errorCode("local_model_embedded_mismatch: x-asr-zh-en-bpe.vocab") ===
+      "local_model_embedded_mismatch",
+    "an embedded-resource mismatch keeps its own code",
+  );
   check(
     LocalVoiceModelPolicy.errorCode("local_model_unsafe_archive: ../x") ===
       "local_model_invalid_archive" &&

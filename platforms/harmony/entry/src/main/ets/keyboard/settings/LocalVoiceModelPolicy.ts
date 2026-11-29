@@ -97,6 +97,9 @@ export class LocalVoiceModelPolicy {
         return head;
       case "local_model_size_mismatch":
         return "local_model_checksum_mismatch";
+      case "local_model_embedded_mismatch":
+        // 编进应用包的资源与目录钉值不符：责任在应用包不在用户的文件，页面单独说「请更新输入法」。
+        return head;
       case "local_model_unsafe_archive":
       case "local_model_missing_file":
         return "local_model_invalid_archive";

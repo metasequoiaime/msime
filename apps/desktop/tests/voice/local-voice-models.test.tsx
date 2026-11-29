@@ -553,6 +553,18 @@ test("import failures have their own wording and fall back to the download ones"
     "重新下载后再导入",
   );
   expect(localModelImportErrorMessage({ code: "local_model_cancelled" })).toBeNull();
+  // 导入路径上长度不符的来源只剩「选中之后、复制之前文件又被改动」一种，内嵌资源对不上
+  // 是单独的 local_model_embedded_mismatch，两者的话术必须分开。
+  expect(localModelImportErrorMessage({ code: "local_model_size_mismatch" })).toBe(
+    "所选文件和选中时大小不符，可能正在被同步或修改，请重新选择后再导入。",
+  );
+  // 内嵌资源核对只在用户的文件按长度认出、整份校验、解压全过之后才可能失败，对不上的是应用包里的数据。
+  expect(localModelImportErrorMessage({ code: "local_model_embedded_mismatch" })).toBe(
+    "应用内置的模型数据不完整，请更新输入法后重试。",
+  );
+  expect(localModelErrorMessage({ code: "local_model_embedded_mismatch" })).toBe(
+    "应用内置的模型数据不完整，请更新输入法后重试。",
+  );
   expect(localModelImportErrorMessage({ code: "local_model_import_unreadable" })).toContain(
     "读取所选文件失败",
   );
