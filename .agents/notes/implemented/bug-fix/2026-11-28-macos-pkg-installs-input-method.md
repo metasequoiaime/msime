@@ -32,7 +32,7 @@ Status: implemented
 
 - [只发 pkg](../process/2026-11-02-macos-pkg-only.md)：部分取代。postinstall「只打开设置应用，不写任何输入法目录、不注册输入源、不结束进程、不改属主」那一条由这篇接管；载荷、组件表、分发文件、签名公证、渠道都不变。那篇在相关笔记里链回这里。
 - [只装系统目录，由 root 更新助手静默替换](2026-11-16-macos-system-directory-install-and-updater.md)：部分重叠。「安装包自己不往 `/Library/LaunchDaemons` 和 `/Library/PrivilegedHelperTools` 写东西」不再成立，助手的契约、安装位置和设置应用的授权安装都不变。那篇在相关笔记里链回这里。
-- [首次安装要重新登录](2026-10-09-macos-first-install-login-required.md)：仍然成立，结束页照旧写明首次安装后注销重登。
+- [首次安装要重新登录](2026-10-09-macos-first-install-login-required.md)：前提已被 [首次安装不需要注销重登](2026-11-28-macos-first-install-without-logout.md) 推翻。postinstall 以用户身份登记、刷新「添加」对话框的缓存，所以图形安装的首次安装在同一次登录里就能添加，结束页不再要求注销；登记失败时输出的「下次登录后出现」和命令行安装的提示仍按重新登录兜底。
 - [首次安装窗口覆盖损坏的 bundle](2026-10-26-macos-first-install-corrupt-bundle.md)：仍然成立，那条路径现在是兜底。
 
 ## Alternatives considered

@@ -23,7 +23,7 @@
     <choice id="@IDENTIFIER@" visible="false">
         <pkg-ref id="@IDENTIFIER@"/>
     </choice>
-    <!-- 不加 onConclusion="RequireLogout"：只有第一次安装需要重新登录，结束页里写明。 -->
+    <!-- 不加 onConclusion="RequireLogout"：首次安装也不需要重新登录（.agents/notes/implemented/bug-fix/2026-11-28-macos-first-install-without-logout.md）。 -->
     <pkg-ref id="@IDENTIFIER@" version="@VERSION@" onConclusion="none">#@COMPONENT@</pkg-ref>
     <!-- 正在运行的设置应用要先退出，否则旧进程继续跑旧代码。must-close 只在 pkg-ref 下生效。 -->
     <pkg-ref id="@IDENTIFIER@">
