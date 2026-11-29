@@ -191,7 +191,7 @@ pub struct Runtime<E: InputEngine = Session> {
     pub(crate) settled_reranker: Option<Box<dyn CandidateScorer>>,
     /// 跑不进逐键预算的设备上，逐键打分器不挂在按键上，停在这里，等宿主停顿时由 [`Runtime::settle_deferred_scorer`] 拿去重解。与 `reranker` 不会同时有。
     pub(crate) deferred_scorer: Option<DeferredScorer>,
-    /// 停顿重解解完以后，延后的打分器留在按键的位置上（`reranker`），直到下一次 [`Runtime::dispatch`] 才放回 `deferred_scorer`，见 [`Runtime::settle_deferred_scorer`]。这时它的包装（每片的时间预算）也放在这里。
+    /// 停顿重解解完以后，延后的打分器留在按键的位置上（`reranker`），直到下一次打字或上屏的 [`Runtime::dispatch`] 才放回 `deferred_scorer`（选读音、移动高亮这类派发不摘，见 `keeps_settled_deferred_scorer`），见 [`Runtime::settle_deferred_scorer`]。这时它的包装（每片的时间预算）也放在这里。
     deferred_mounted: Option<Option<Arc<BudgetedSentenceScorer>>>,
     /// Whether [`Runtime::rerank_settled`] runs the settled model: the product's desktop sentence model switch. On unless a host turns it off, so a caller that attaches a model and says nothing else gets it.
     pub(crate) settled_rerank_enabled: bool,
@@ -429,6 +429,29 @@ pub enum DeferredSettle {
     Done { moved: bool },
     /// 这一片的模型时间用完了，候选还是停顿前的；没有新按键就再调一次。
     Continue { moved: bool },
+}
+
+/// 停顿重解解完后留在按键位置上的模型（[`Runtime::settle_deferred_scorer`]），这一派发是否留着它。
+///
+/// 留着的是不改输入串、不上屏、只在当前组字上操作的派发：九键和 14 键选读音、九宫格筛选、移动高亮和翻页、置顶、删词、固定位置。它们要么不重解，要么重解的还是同一串输入，打过的分都在引擎的备忘里；摘下模型会清掉引擎里按模型解出的整句缓存，接下来的解码按没有模型的顺序排，用户看到首选和次选来回换，下一次停顿才换回来。
+///
+/// 打字、删改、移动光标、滑行和上屏都摘：按键上不跑模型是挂延后模型的原因，上屏后剩下的组字和下一段输入一样要重新打分。
+fn keeps_settled_deferred_scorer(action: &Action) -> bool {
+    matches!(
+        action,
+        Action::ChooseNineKeySpelling(_)
+            | Action::SetNineKeyFilter { .. }
+            | Action::NextPage
+            | Action::PreviousPage
+            | Action::NextCandidate
+            | Action::PreviousCandidate
+            | Action::FirstCandidate
+            | Action::LastCandidate
+            | Action::PinCandidate(_)
+            | Action::RemoveCandidate(_)
+            | Action::FixCandidatePosition(..)
+            | Action::ClearCandidatePosition(_)
+    )
 }
 
 /// 停顿重解开始前的候选视图，见 [`Runtime::publish_settled_view`]。
@@ -1356,7 +1379,7 @@ impl<E: InputEngine> Runtime<E> {
 
     /// 停顿时把延后的打分器（[`Self::set_deferred_scorer`]）挂上，带着它重解当前组字、照逐键时那样排好。一次只花大约 `slice` 的模型时间：
     ///
-    /// - 解完了：候选换成模型排出的样子，返回 [`DeferredSettle::Done`]。打分器留在按键的位置上，到下一次 [`Self::dispatch`] 才放回去：现在摘下会清掉引擎里这个组字的整句缓存，之后才到的云、AI 候选就插不进完整的列表。
+    /// - 解完了：候选换成模型排出的样子，返回 [`DeferredSettle::Done`]。打分器留在按键的位置上，到下一次打字或上屏的 [`Self::dispatch`] 才放回去（选读音、移动高亮、翻页这类不改输入串的派发不摘，候选照模型的顺序）：现在摘下会清掉引擎里这个组字的整句缓存，之后才到的云、AI 候选就插不进完整的列表。
     /// - 模型时间用完还没解完：这次解出的候选不完整，不用；摘下打分器、不带模型再解一遍，候选与停顿前相同，返回 [`DeferredSettle::Continue`]，宿主让排队的输入先走，没有新按键就再调一次。已经打过分的前缀记在引擎的备忘里（同一个包了预算的打分器，见 [`DeferredScorer`]），下一片不再算，每一片都往前推进，停顿之后再停顿也接着用。
     /// - 模型打不了分：同样丢弃未完成的结果，不带模型重解并返回 [`DeferredSettle::Done`]，结束本次停顿；下次停顿可以重试，空分不写入备忘。
     ///
@@ -1419,7 +1442,7 @@ impl<E: InputEngine> Runtime<E> {
                 .as_ref()
                 .is_none_or(|budgeted| !budgeted.exhausted());
         if decoded.is_ok() && complete {
-            // 解完了：打分器留在按键的位置上，直到下一次派发（`unmount_deferred_scorer`）。现在摘下会清掉引擎里这个组字的整句缓存，之后才到的在线行就插不进完整的列表，自成一张只有在线行的表；留着时它插进模型排好的这一张，刷新也照模型的顺序。预算放开，这时再解码（在线行到了要刷新）不该半途停下。
+            // 解完了：打分器留在按键的位置上，直到下一次打字或上屏的派发（`unmount_deferred_scorer`、`keeps_settled_deferred_scorer`）。现在摘下会清掉引擎里这个组字的整句缓存，之后才到的在线行就插不进完整的列表，自成一张只有在线行的表；留着时它插进模型排好的这一张，刷新也照模型的顺序。预算放开，这时再解码（在线行到了要刷新）不该半途停下。
             self.engine.restore_online_rows(&online);
             if let Some(budgeted) = &budgeted {
                 budgeted.unlimit();
@@ -3864,8 +3887,6 @@ impl<E: InputEngine> Runtime<E> {
     }
 
     pub fn dispatch(&mut self, action: Action) -> Result<Transition, RuntimeError> {
-        // 停顿重解解完后留在按键位置上的模型，在下一次派发前放回去：按键照旧不带模型。
-        self.unmount_deferred_scorer();
         // 桌面上只有派发类调用运行脚本插件的候选变换，旁路调用只重放，见 `transform` 模块。
         #[cfg(any(
             target_os = "macos",
@@ -3937,6 +3958,10 @@ impl<E: InputEngine> Runtime<E> {
         // 横排候选里，首选上左右键编辑输入串（→ 到末尾为止），其余候选上左右键移动候选（偏好 `navigation.left_right`）；竖排时左右键只编辑。
         let action = self.caret_edge_candidate_shortcut(action);
         let action = self.home_key_action(action);
+        // 停顿重解解完后留在按键位置上的模型，打字和上屏前放回去：按键照旧不带模型。换读音、筛选、移动高亮和维护候选不改输入串，留着它，候选照模型的顺序（#11819）。要在上面几步把快捷键换成真正的动作之后再判断：横排首选上的 → 是下一候选，不是编辑。
+        if !keeps_settled_deferred_scorer(&action) {
+            self.unmount_deferred_scorer();
+        }
         if let Action::SelectAnyCandidate(id) = &action {
             if id.session != self.session
                 || id.generation != self.generation
