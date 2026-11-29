@@ -17,6 +17,19 @@ pub const PRESERVABLE_ENGLISH_PUNCTUATION: [char; 21] = [
     '\'', '<', '>',
 ];
 
+/// [`PRESERVABLE_ENGLISH_PUNCTUATION`] 每个键在中文标点下原本出的字，下标一一对应：`simple` 段的输出，交替的引号画成「开 闭」，`<` 和 `>` 是不嵌套时的书名号。这是契约的出厂样式，不随引号样式、方头括号样式和顿号开关变化，与 iOS、Windows 原生设置页画的一样；`chinese_outputs_match_the_contract` 测试把它和 `policy.json` 比对。
+pub const PRESERVABLE_ENGLISH_CHINESE: [&str; 21] = [
+    "，", "。", "？", "！", "；", "：", "（", "）", "【", "】", "、", "·", "￥", "……", "——", "「",
+    "」", "“ ”", "‘ ’", "《", "》",
+];
+
+/// 设置页「保留英文的标点」的逐键目录，按契约顺序：每项是键本身和它在中文标点下原本出的字。
+pub fn preservable_english_catalog() -> impl Iterator<Item = (char, &'static str)> {
+    PRESERVABLE_ENGLISH_PUNCTUATION
+        .into_iter()
+        .zip(PRESERVABLE_ENGLISH_CHINESE)
+}
+
 /// `preserve_english_punctuation` 偏好合法：每项正好是一个允许的键，且不重复。
 pub fn preserve_english_keys_valid(keys: &[String]) -> bool {
     let mut seen = Vec::with_capacity(keys.len());
@@ -916,6 +929,40 @@ mod tests {
             .map(|key| key.as_str().expect("key").chars().next().expect("char"))
             .collect();
         assert_eq!(keys, PRESERVABLE_ENGLISH_PUNCTUATION);
+    }
+
+    /// 目录里每个键原本出的字取自契约：`simple` 的输出、`alternating` 的开闭两字、`nested` 不嵌套时的开闭书名号。
+    #[test]
+    fn chinese_outputs_match_the_contract() {
+        let spec: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../shared/contracts/punctuation/policy.json"
+        ))
+        .expect("policy.json");
+        let field = |row: &serde_json::Value, name: &str| -> String {
+            row[name].as_str().expect(name).to_owned()
+        };
+        let mut expected = std::collections::BTreeMap::new();
+        for row in spec["simple"].as_array().expect("simple") {
+            expected.insert(field(row, "input"), field(row, "output"));
+        }
+        for row in spec["alternating"].as_array().expect("alternating") {
+            expected.insert(
+                field(row, "input"),
+                format!("{} {}", field(row, "opening"), field(row, "closing")),
+            );
+        }
+        let nested = &spec["nested"];
+        expected.insert(field(nested, "openingInput"), field(nested, "opening"));
+        expected.insert(field(nested, "closingInput"), field(nested, "closing"));
+        let catalog: Vec<(char, &str)> = preservable_english_catalog().collect();
+        assert_eq!(catalog.len(), PRESERVABLE_ENGLISH_PUNCTUATION.len());
+        for (key, chinese) in catalog {
+            assert_eq!(
+                expected.get(&key.to_string()).map(String::as_str),
+                Some(chinese),
+                "{key}"
+            );
+        }
     }
 
     fn keys(values: &[&str]) -> Vec<String> {
