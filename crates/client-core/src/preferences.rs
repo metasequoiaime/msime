@@ -2213,7 +2213,10 @@ pub struct Preferences {
     #[serde(default = "default_touch_quick_symbols")]
     pub touch_quick_punctuation_symbols: Vec<String>,
     /// 「输入后返回主键盘符号」：在「符」「#+=」等符号键盘上写出这些符号后自动回到字母键盘。单个字素、去重，最多十二项；空列表（缺省）表示关闭。宿主只负责显示与提交。
-    #[serde(default = "default_return_to_letters_symbols", skip_serializing_if = "Vec::is_empty")]
+    #[serde(
+        default = "default_return_to_letters_symbols",
+        skip_serializing_if = "Vec::is_empty"
+    )]
     pub touch_return_to_letters_symbols: Vec<String>,
     /// The optional buttons on the touch keyboard's toolbar, the counterpart of the floating toolbar's component switches. The voice entry stays under `touch_voice_shortcut`.
     #[serde(default)]
@@ -7862,7 +7865,9 @@ mod quick_symbols_tests {
     /// 「输入后返回主键盘符号」与快捷符号共用单字素规则；缺省是空列表（关闭）。
     #[test]
     fn return_to_letters_symbols_are_validated_and_default_to_empty() {
-        assert!(Preferences::default().touch_return_to_letters_symbols.is_empty());
+        assert!(Preferences::default()
+            .touch_return_to_letters_symbols
+            .is_empty());
         // 缺键（这一版之前写的文档）补成缺省的空列表。
         let mut legacy = serde_json::to_value(Preferences::default()).unwrap();
         legacy
