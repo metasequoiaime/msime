@@ -807,6 +807,8 @@ final class MetasequoiaInputSessionBridge: @unchecked Sendable {
     "chinese_english_spacing",
     // 标点页的引号样式、方头括号样式：会话空闲时重建 Engine 换字，View 的 `punctuation_marks` 随之更新键面。
     "quote_style", "bracket_style",
+    // 标点页的「保留英文的标点」（#11890）：同样在会话空闲时重建 Engine，View 的 `punctuation_marks.preserve_english_punctuation` 随之更新键面。全部取消时文档里没有这个键，`next[key] = nil` 把它从会话的偏好里去掉。
+    "preserve_english_punctuation",
     // Whole objects: the app merges single fields into them, and the document's copy is the one it wrote.
     "quanpin", "mixed_input", "multilingual_input", "quanpin_helpcode", "shuangpin_helpcode", "local_modes",
     // 整句联想 on the 输入 page: the session attaches or drops the keyboard sentence model once idle, so turning 增强 off stops it in the keyboard that is already open.
