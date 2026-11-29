@@ -542,6 +542,15 @@ private enum InputBridgeFailure: LocalizedError {
 /// and never keeps Engine pointers or input text outside the returned snapshot.
 final class MetasequoiaInputSessionBridge: @unchecked Sendable {
   private var handle: UInt64 = 0
+  /// 挂起时提前在输入线程上建的会话（`prewarmDictionarySession`）。`request` 是建它时的选项，在主线程上定下；`result` 只在输入线程上读写，主线程经一次排在建会话之后的 `MSIMEInputThread.sync` 取回。
+  private final class PrewarmedSession: @unchecked Sendable {
+    let request: Data
+    var result: Result<UInt64, Error>?
+    init(request: Data) { self.request = request }
+  }
+  private var prewarmed: PrewarmedSession?
+  /// 最近一次建会话是不是接过了提前建好的那个；键盘把它写进 `dictionary_resumed`，真机上据此确认预建生效。
+  private(set) var resumedPrewarmedSession = false
   private final class PendingCharacter {
     var snapshot: MetasequoiaInputSnapshot?
     let completion: (MetasequoiaInputSnapshot) -> Void
@@ -706,6 +715,7 @@ final class MetasequoiaInputSessionBridge: @unchecked Sendable {
   }
 
   deinit {
+    discardPrewarmedSession()
     if handle != 0 { _ = try? Self.decode(msimeClientDestroy(handle)) }
   }
 
@@ -1975,6 +1985,8 @@ final class MetasequoiaInputSessionBridge: @unchecked Sendable {
   // 会话持着的锁不止词库租约：`user_data` 和 `dictionaries` 下各一个 `.msime-dictionary-access.lock` 的共享租约，资源是下载代次时还有 `generations/<代次>.lock` 的共享锁（client-providers 的 `dictionary_updates::lease`），三把都随会话建立而取、随销毁而放。组字没结束时返回 false，会话和锁都还在，调用方要先结束组字再试。
   func suspendDictionarySession() -> Bool {
     flushPendingCharacters()
+    // 提前建的会话还没交给键盘，也持着同样的锁。
+    discardPrewarmedSession()
     guard !suspended else { return true }
     guard !hasComposition else { return false }
     if handle != 0 {
@@ -1989,7 +2001,47 @@ final class MetasequoiaInputSessionBridge: @unchecked Sendable {
   var dictionarySessionSuspended: Bool { suspended }
 
   /// 手上是否真有一个会话（也就持着它的词库租约和代次锁）。不能拿 `!dictionarySessionSuspended` 代替：运行时准备失败时桥没进挂起状态，却从没建过会话，诊断里若按「没挂起」记成持锁，真机上就会把它误当成还有一条持锁路径（#10634）。
-  var holdsSession: Bool { handle != 0 }
+  var holdsSession: Bool { handle != 0 || prewarmed != nil }
+
+  /// 挂起时在输入线程上提前建会话，`resumeDictionarySession` 时直接接过来用。
+  ///
+  /// 建会话要打开各方案的词库、读个人模型，iPhone XR 上约 125 ms，其中大半是等闪存读页，以前全在 `viewWillAppear` 里同步做，挡在第一帧前面。键盘在 `viewDidLoad` 末尾调它，会话与建按键、首次布局并行建好，到 `viewWillAppear` 时只剩取回句柄。输入线程是串行的，之后任何会话调用都排在它后面，不会先于它跑。
+  ///
+  /// 这样建出来的会话和恢复时建的一样持着 App Group 里的锁，调用方要先开好 expiring activity，键盘迟迟没出现时用 `suspendDictionarySession` 放掉（#10634）。恢复时的选项与建它时不同（挂起期间改了偏好），就丢掉它重建；挂起期间记下的网格、全角、标点、AI 凭据和隐私标记照旧在接过来之后重放。没在挂起、已经提前建过或运行时没准备好时什么也不做。
+  func prewarmDictionarySession() {
+    guard suspended, prewarmed == nil, !options.isEmpty else { return }
+    let requested = sessionRequest
+    guard let request = try? Self.sessionRequestData(requested) else { return }
+    let pending = PrewarmedSession(request: request)
+    prewarmed = pending
+    MSIMEInputThread.shared.async {
+      pending.result = Result { try Self.callCreateFocused(requested) }
+    }
+  }
+
+  /// 取走提前建的会话：排在建会话之后同步取回结果，所以它一定已经建完（或失败）。
+  private func takePrewarmedSession() -> PrewarmedSession? {
+    guard let pending = prewarmed else { return nil }
+    prewarmed = nil
+    MSIMEInputThread.shared.sync { _ = pending.result }
+    return pending
+  }
+
+  private func discardPrewarmedSession() {
+    guard let pending = takePrewarmedSession(), case .success(let stale)? = pending.result else { return }
+    _ = try? Self.decode(msimeClientDestroy(stale))
+  }
+
+  /// 建会话用的选项：选中只吃掉部分输入的候选时，让运行时把已选的那一段留在组字里而不是立刻上屏。用户还在打后半截，前半截已经进了文档的话，搜索框会拿半个词去搜，编辑器为它记一次撤销。键盘把它画在候选条的读音前面，两件事必须一起做（scripts/test-phrase-preedit-hosts.py 守的就是这一半状态）。
+  private var sessionRequest: [String: Any] {
+    var requested = engineOptions
+    requested["phrase_preedit"] = true
+    return requested
+  }
+
+  private static func sessionRequestData(_ request: [String: Any]) throws -> Data {
+    try JSONSerialization.data(withJSONObject: request, options: [.sortedKeys])
+  }
 
   // Recreated from the options prepared when this process started. Preparation streams every pinned
   // resource through SHA-256, so repeating it for each presentation would cost far more than the
@@ -2017,15 +2069,22 @@ final class MetasequoiaInputSessionBridge: @unchecked Sendable {
   ///
   /// 九键和 14 键的网格在会话上，所以每条销毁再重建会话的路径都要把它再设一次。词库维护（应用编辑、导出）和快照激活也会重建会话：把重放留给调用方时，键盘出现后第一次刷新个人词库（那时列表也走维护路径），宿主画的还是九键，引擎却已经回到 26 键。
   private func createFocusedSession() throws {
-    // 选中只吃掉部分输入的候选时，让运行时把已选的那一段留在组字里而不是立刻上屏：用户还在打后
-    // 半截，前半截已经进了文档的话，搜索框会拿半个词去搜，编辑器为它记一次撤销。键盘把它画在候选
-    // 条的读音前面，两件事必须一起做（scripts/test-phrase-preedit-hosts.py 守的就是这一半状态）。
-    var requested = engineOptions
-    requested["phrase_preedit"] = true
+    let requested = sessionRequest
     // 新会话的偏好来自建会话的选项，不是上一个会话最后接受的那份；隐私标记也要重新确认。
     appliedPreferences = nil
     privateSessionHandle = 0
-    handle = try Self.callCreateFocused(requested)
+    resumedPrewarmedSession = false
+    if let pending = takePrewarmedSession() {
+      if case .success(let prepared)? = pending.result, (try? Self.sessionRequestData(requested)) == pending.request {
+        handle = prepared
+        resumedPrewarmedSession = true
+      } else {
+        if case .success(let stale)? = pending.result { _ = try? Self.decode(msimeClientDestroy(stale)) }
+        handle = try Self.callCreateFocused(requested)
+      }
+    } else {
+      handle = try Self.callCreateFocused(requested)
+    }
     if keyGrid != .none { _ = dispatch { msimeClientSetKeyGrid(handle, keyGrid.rawValue) } }
     if fullwidth { _ = dispatch { msimeClientSetCharacterWidth(handle, true) } }
     if let chinesePunctuation { _ = dispatch { msimeClientSetChinesePunctuation(handle, chinesePunctuation) } }

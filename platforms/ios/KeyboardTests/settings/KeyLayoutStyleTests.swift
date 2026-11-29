@@ -424,7 +424,8 @@ final class KeyLayoutStyleTests: XCTestCase {
     try button("layoutToggleButton", in: controller).sendActions(for: .primaryActionTriggered)
     try layoutAtRequestedHeight(controller)
     XCTAssertTrue(shown(try button("nineKey1", in: controller)), "123 opens the number pad")
-    XCTAssertFalse(shown(try button("symbolLayerKey0_0", in: controller)))
+    // #+= 层第一次要画时才建，没建过时不在视图树里，也算没画出来。
+    XCTAssertFalse(descendants(controller.view).contains { $0.accessibilityIdentifier == "symbolLayerKey0_0" && shown($0) })
     XCTAssertTrue(shown(try button("spaceKey", in: controller)), "the number pad has a space")
     XCTAssertEqual(try button("layoutToggleButton", in: controller).configuration?.title, "拼音")
     try button("numberPadMoreSymbols", in: controller).sendActions(for: .primaryActionTriggered)
@@ -2495,7 +2496,7 @@ final class KeyLayoutStyleTests: XCTestCase {
     try button("numberPadMoreSymbols", in: controller).sendActions(for: .primaryActionTriggered)
     try layoutAtRequestedHeight(controller)
     XCTAssertFalse(shown(try button("nineKey1", in: controller)))
-    XCTAssertFalse(shown(try view("symbolLayerRow0", in: controller)), "not the design #+= layer")
+    XCTAssertFalse(descendants(controller.view).contains { $0.accessibilityIdentifier == "symbolLayerRow0" && shown($0) }, "not the design #+= layer")
     XCTAssertEqual(toggle.configuration?.title, "123")
     for symbol in ["1", "@", "-"] {
       try XCTUnwrap(descendants(controller.view).first { $0.accessibilityLabel == "符号 \(symbol)" && shown($0) } as? UIButton, symbol)
