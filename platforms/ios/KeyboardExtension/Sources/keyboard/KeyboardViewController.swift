@@ -4534,7 +4534,8 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
       : (Self.chineseSymbolFace(symbol, cornerQuotes: currentCornerQuotes,
                                 hollowBrackets: currentHollowBrackets,
                                 enumerationCommaBackslash: currentEnumerationCommaBackslash,
-                                enumerationCommaSlash: currentEnumerationCommaSlash)
+                                enumerationCommaSlash: currentEnumerationCommaSlash,
+                                preserveEnglish: currentPreserveEnglishPunctuation)
           ?? Self.chineseSymbolFaces[symbol] ?? symbol)
     return SymbolReturnPolicy.faces(symbol: symbol, drawnFace: drawn)
   }
@@ -5975,7 +5976,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     let paired = session.sharedPreferences?["paired_punctuation"] as? Bool ?? true
     // The closing half of a pair the keyboard closed is already to the right of the caret, so its key moves past it rather than writing a second one. Only between compositions: a key pressed mid-spelling commits the spelling with its mark.
     if paired && !hasComposition
-      && !currentPreserveEnglishPunctuation.contains(punctuation)
+      && (inputScheme.isJapanese || !currentPreserveEnglishPunctuation.contains(punctuation))
       && pairedPunctuation.stepOver(ascii: punctuation, editor: editor, following: textDocumentProxy.documentContextAfterInput) {
       clearSmartPunctuationArming()
       textDocumentProxy.adjustTextPosition(byCharacterOffset: 1)
