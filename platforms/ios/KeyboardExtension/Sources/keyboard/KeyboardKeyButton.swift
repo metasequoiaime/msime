@@ -602,7 +602,7 @@ final class KeyboardKeyButton: UIButton {
   }
 
   /// 这个键所在的键区。按键的祖先里最近的 `KeyAreaStackView`；不在键区里（面板、候选栏）时为 nil。
-  private var keyArea: KeyAreaStackView? {
+  var keyArea: KeyAreaStackView? {
     var node = superview
     while let current = node {
       if let area = current as? KeyAreaStackView { return area }

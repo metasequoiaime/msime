@@ -378,6 +378,93 @@ final class KeyboardCursorSwipeTests: XCTestCase {
     XCTAssertFalse(area.suppressesKeyHits)
   }
 
+  /// #11989：快打时手指在字母键上带了 10–20pt 的横向漂移，横滑一开始就取消了按键的触摸，却还没走到一步。松手要把这一下照常输入，不能既不上屏也不移光标。
+  func testAQuickTapThatStartsTheSwipeWithoutMovingTheCaretTypesTheKey() throws {
+    let (controller, document) = try documentKeyboard()
+    let letter = try XCTUnwrap(nodes(controller.view).first { $0.accessibilityLabel == "字母 N" } as? KeyboardKeyButton)
+    let pan = DirectionalPan()
+    pan.name = "keyboardCursorPan"
+    XCTAssertTrue(receivesSwipe(on: letter, controller: controller, pressedAgo: 0.05))
+    try send(.began, at: 10, pan: pan, to: controller)
+    try send(.changed, at: 18, pan: pan, to: controller)
+    try send(.ended, at: 18, pan: pan, to: controller)
+    XCTAssertTrue(document.offsets.isEmpty)
+    XCTAssertEqual(spelling(controller), "n")
+    XCTAssertFalse(try keyArea(controller).suppressesKeyHits)
+  }
+
+  func testASwipeThatMovedTheCaretDoesNotAlsoTypeTheKey() throws {
+    let (controller, document) = try documentKeyboard()
+    let letter = try XCTUnwrap(nodes(controller.view).first { $0.accessibilityLabel == "字母 N" } as? KeyboardKeyButton)
+    let pan = DirectionalPan()
+    pan.name = "keyboardCursorPan"
+    XCTAssertTrue(receivesSwipe(on: letter, controller: controller, pressedAgo: 0.05))
+    try send(.began, at: 10, pan: pan, to: controller)
+    try send(.changed, at: 34, pan: pan, to: controller)
+    try send(.changed, at: 10, pan: pan, to: controller)
+    try send(.ended, at: 10, pan: pan, to: controller)
+    XCTAssertEqual(document.offsets, [2, -2])
+    XCTAssertEqual(spelling(controller), "")
+    XCTAssertTrue(document.insertions.isEmpty)
+  }
+
+  /// 按满长按时长才松手的不补点按；手势被取消（文档变了、系统取消）时也不补；手势没开始时按键自己输入，这里不再输入一次。
+  func testOnlyANormalQuickReleaseOfAnActiveSwipeTypesTheKey() throws {
+    let (controller, document) = try documentKeyboard()
+    let letter = try XCTUnwrap(nodes(controller.view).first { $0.accessibilityLabel == "字母 N" } as? KeyboardKeyButton)
+    let pan = DirectionalPan()
+    pan.name = "keyboardCursorPan"
+    XCTAssertTrue(receivesSwipe(on: letter, controller: controller, pressedAgo: KeyboardKeyButton.cornerHintHoldDelay + 0.1))
+    try send(.began, at: 10, pan: pan, to: controller)
+    try send(.ended, at: 10, pan: pan, to: controller)
+    XCTAssertEqual(spelling(controller), "")
+    XCTAssertTrue(receivesSwipe(on: letter, controller: controller, pressedAgo: 0.05))
+    try send(.began, at: 10, pan: pan, to: controller)
+    try send(.cancelled, at: 10, pan: pan, to: controller)
+    XCTAssertEqual(spelling(controller), "")
+    XCTAssertTrue(receivesSwipe(on: letter, controller: controller, pressedAgo: 0.05))
+    try send(.began, at: 10, pan: pan, to: controller)
+    document.documentIdentifier = UUID()
+    controller.textDidChange(nil)
+    try send(.ended, at: 10, pan: pan, to: controller)
+    XCTAssertEqual(spelling(controller), "")
+    XCTAssertTrue(receivesSwipe(on: letter, controller: controller, pressedAgo: 0.05))
+    try send(.failed, at: 0, pan: pan, to: controller)
+    try send(.ended, at: 0, pan: pan, to: controller)
+    XCTAssertEqual(spelling(controller), "")
+    XCTAssertTrue(document.insertions.isEmpty)
+  }
+
+  /// 双手快打：第一根手指的横滑刚开始、第二根手指就落下，第一下仍输入，而且只输入一次。
+  func testASecondTouchBeforeTheFirstStepTypesTheStartingKeyOnce() throws {
+    let (controller, _) = try documentKeyboard()
+    let letter = try XCTUnwrap(nodes(controller.view).first { $0.accessibilityLabel == "字母 N" } as? KeyboardKeyButton)
+    let pan = DirectionalPan()
+    pan.name = "keyboardCursorPan"
+    XCTAssertTrue(receivesSwipe(on: letter, controller: controller, pressedAgo: 0.05))
+    try send(.began, at: 10, pan: pan, to: controller)
+    let event = TouchEvent()
+    event.touches = [StartingTouch(), StartingTouch()]
+    XCTAssertFalse(receivesEvent(event, pan: pan, controller: controller))
+    XCTAssertEqual(spelling(controller), "n")
+    try send(.cancelled, at: 10, pan: pan, to: controller)
+    XCTAssertEqual(spelling(controller), "n")
+  }
+
+  func testTheReleaseDecisionNeedsNoCaretStepAndAQuickPress() {
+    XCTAssertTrue(KeyboardViewController.cursorSwipeReleaseTypesKey(movedCaret: false, pressDuration: 0.1))
+    XCTAssertFalse(KeyboardViewController.cursorSwipeReleaseTypesKey(movedCaret: true, pressDuration: 0.1))
+    XCTAssertFalse(KeyboardViewController.cursorSwipeReleaseTypesKey(
+      movedCaret: false, pressDuration: KeyboardKeyButton.cornerHintHoldDelay))
+    XCTAssertFalse(KeyboardViewController.cursorSwipeReleaseTypesKey(movedCaret: false, pressDuration: -1))
+    XCTAssertFalse(KeyboardViewController.cursorSwipeReleaseTypesKey(movedCaret: false, pressDuration: .nan))
+  }
+
+  private func spelling(_ controller: KeyboardViewController) -> String {
+    let preedit = nodes(controller.view).first { $0.accessibilityIdentifier == "preeditButton" }
+    return String(preedit?.accessibilityValue?.filter(\.isLetter) ?? "")
+  }
+
   /// 用公开代理协议记录宿主收到的位移，未合入 #9375 时明确跳过依赖的用例。
   private final class Document: NSObject, UITextDocumentProxy {
     var documentIdentifier = UUID()
@@ -429,11 +516,13 @@ final class KeyboardCursorSwipeTests: XCTestCase {
     controller.perform(selector, with: pan)
   }
 
-  private func receivesSwipe(on view: UIView, controller: KeyboardViewController) -> Bool {
+  private func receivesSwipe(on view: UIView, controller: KeyboardViewController,
+                             pressedAgo: TimeInterval? = nil) -> Bool {
     let pan = DirectionalPan()
     pan.name = "keyboardCursorPan"
     let touch = StartingTouch()
     touch.startingView = view
+    if let pressedAgo { touch.timestampValue = ProcessInfo.processInfo.systemUptime - pressedAgo }
     let delegate: UIGestureRecognizerDelegate = controller
     return delegate.gestureRecognizer?(pan, shouldReceive: touch) ?? true
   }
@@ -452,8 +541,15 @@ final class KeyboardCursorSwipeTests: XCTestCase {
     // 夹具持有明确的起点，临时创建的控件也必须保留至本次委托判定完成。
     var startingView: UIView?
     var phaseValue: UITouch.Phase = .began
+    var timestampValue: TimeInterval = 0
     override var view: UIView? { startingView }
     override var phase: UITouch.Phase { phaseValue }
+    override var timestamp: TimeInterval { timestampValue }
+    // 按在起点视图的正中，与真实轻点一样落在这个键上。
+    override func location(in view: UIView?) -> CGPoint {
+      guard let startingView else { return .zero }
+      return startingView.convert(CGPoint(x: startingView.bounds.midX, y: startingView.bounds.midY), to: view)
+    }
   }
 
   private final class DirectionalPan: UIPanGestureRecognizer {
