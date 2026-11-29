@@ -24069,7 +24069,7 @@ fn punctuation_marks_follow_preferences_and_the_view_reports_them() {
     assert_eq!(marks["preserve_english_punctuation"], json!(["\\", "`"]));
     assert_eq!(marks["enumeration_comma_backslash"], false);
     assert_eq!(marks["enumeration_comma_slash"], false);
-    for key in [b'\\', b'`', b'/'] {
+    for key in *b"\\`/" {
         assert_eq!(
             read(msime_client_punctuation_with_context(handle, key, 0))["value"]["handled"],
             false,
@@ -24580,8 +24580,7 @@ fn touch_quick_symbols_use_the_shared_rules_across_the_abi() {
 fn touch_return_symbols_keep_an_empty_list_as_off_across_the_abi() {
     let request = json!({"symbols": ["，", "，", "。", "ab", "\n"]});
     let value = serde_json::to_vec(&request).unwrap();
-    let result =
-        read(unsafe { msime_client_touch_return_symbols(value.as_ptr(), value.len()) });
+    let result = read(unsafe { msime_client_touch_return_symbols(value.as_ptr(), value.len()) });
     assert_eq!(result["ok"], true);
     assert_eq!(result["value"], json!(["，", "。"]));
     let empty = serde_json::to_vec(&json!({"symbols": ["nope"]})).unwrap();
