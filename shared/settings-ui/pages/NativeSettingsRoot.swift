@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// 原生设置窗口的分组。每组列出它包含的偏好键：一组里没有 Rust 说要出现（`offered`）的行时，侧栏里不列这一组。
+/// 原生设置窗口的分组，侧栏按声明顺序列出。每组列出它包含的偏好键：一组里没有 Rust 说要出现（`offered`）的行时，侧栏里不列这一组。
 enum NativeSettingsPage: String, CaseIterable, Identifiable, Hashable {
+  case input
   case keys
   case punctuation
 
@@ -9,6 +10,7 @@ enum NativeSettingsPage: String, CaseIterable, Identifiable, Hashable {
 
   var title: String {
     switch self {
+    case .input: return "输入"
     case .keys: return "按键"
     case .punctuation: return "标点"
     }
@@ -16,6 +18,7 @@ enum NativeSettingsPage: String, CaseIterable, Identifiable, Hashable {
 
   var symbol: String {
     switch self {
+    case .input: return "character.cursor.ibeam"
     case .keys: return "keyboard"
     case .punctuation: return "quote.opening"
     }
@@ -23,6 +26,7 @@ enum NativeSettingsPage: String, CaseIterable, Identifiable, Hashable {
 
   var keys: [String] {
     switch self {
+    case .input: return [SettingsKey.componentFilterBacktick]
     case .keys: return [SettingsKey.shiftTapUppercaseEnglish, SettingsKey.symbolPanelLeftOptionHold]
     case .punctuation: return [SettingsKey.preserveEnglishPunctuation]
     }
@@ -100,6 +104,7 @@ struct NativeSettingsRoot: View {
   @ViewBuilder private var detail: some View {
     if let controls = store.controls, let page = navigation.selection {
       switch page {
+      case .input: InputPage(store: store, controls: controls)
       case .keys: KeysPage(store: store, controls: controls)
       case .punctuation: PunctuationPage(store: store, controls: controls)
       }

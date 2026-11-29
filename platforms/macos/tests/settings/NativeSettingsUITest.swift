@@ -21,10 +21,12 @@ private final class FakeDocument: @unchecked Sendable {
   private var revision: UInt64 = 4
   private var preferences: [String: Any] = [
     "smart_punctuation": true,
+    "quanpin_helpcode": ["enabled": false, "schema": "xiaohe"],
     "keybindings": ["switch_language_shift": true, "shift_tap_uppercase_english": false, "switch_language_ctrl": false],
   ]
   private var recorded: [(entry: NativeSettingsEntry, request: [String: Any])] = []
   var offered = true
+  var backtickOffered = true
 
   var calls: [(entry: NativeSettingsEntry, request: [String: Any])] { lock.lock(); defer { lock.unlock() }; return recorded }
   var current: (revision: UInt64, preferences: [String: Any]) { lock.lock(); defer { lock.unlock() }; return (revision, preferences) }
@@ -65,6 +67,7 @@ private final class FakeDocument: @unchecked Sendable {
       let object: [String: Any] = [
         "revision": revision,
         "controls": [
+          ["key": "quanpin_helpcode.component_filter_backtick", "offered": backtickOffered, "enabled": backtickOffered],
           ["key": "keybindings.shift_tap_uppercase_english", "offered": true,
            "enabled": (preferences["keybindings"] as? [String: Any])?["switch_language_shift"] as? Bool ?? true],
           ["key": "keybindings.symbol_panel_left_option_hold", "offered": true, "enabled": true],
@@ -76,6 +79,7 @@ private final class FakeDocument: @unchecked Sendable {
     }
   }
 
+  /// The same object-recursive merge as Rust `merge_preferences_patch`, written out separately so the test does not check the store against itself.
   private static func merge(_ patch: [String: Any], into base: [String: Any]) -> [String: Any] {
     var merged = base
     for (key, value) in patch {
@@ -109,6 +113,7 @@ private final class FakeDocument: @unchecked Sendable {
     try await testExternalChangesAndQueuedWrites()
     try await testShiftTapUppercaseEnglish()
     try await testLeftOptionHold()
+    try await testComponentFilterBacktick()
     testPages()
     testPatchShape()
     testInfoTip()
@@ -275,11 +280,43 @@ private final class FakeDocument: @unchecked Sendable {
     check(keybindings?["symbol_panel_left_option_hold"] as? Bool == false, "turning it off writes false")
   }
 
+  /// #11804: the switch writes only `quanpin_helpcode.component_filter_backtick`, and the helpcode switch and table in the same object survive both the queued local view and the stored document.
+  @MainActor static func testComponentFilterBacktick() async throws {
+    let document = FakeDocument()
+    let settings = store(document)
+    await settings.reload()
+    check(settings.controls?.offers(SettingsKey.componentFilterBacktick) == true, "the backtick row is offered by Rust")
+    check(settings.value(SettingsKey.componentFilterBacktick) == nil, "a missing key reads as off")
+    document.clearCalls()
+    let pending = settings.write(SettingsKey.componentFilterBacktick, true)
+    let queued = settings.value("quanpin_helpcode") as? [String: Any]
+    check(queued?["enabled"] as? Bool == false && queued?["schema"] as? String == "xiaohe"
+            && queued?["component_filter_backtick"] as? Bool == true, "the queued view keeps enabled and schema")
+    let savedOn = await pending.value
+    check(savedOn, "turning the filter on was saved")
+    let patch = document.calls.first { $0.entry == .preferencesPatch }?.request["patch"] as? [String: Any]
+    check(NSDictionary(dictionary: patch ?? [:]).isEqual(to: ["quanpin_helpcode": ["component_filter_backtick": true]]),
+          "the patch carries only the nested field")
+    let stored = document.current.preferences["quanpin_helpcode"] as? [String: Any]
+    check(stored?["enabled"] as? Bool == false && stored?["schema"] as? String == "xiaohe"
+            && stored?["component_filter_backtick"] as? Bool == true, "the stored object keeps enabled and schema")
+    check(settings.value(SettingsKey.componentFilterBacktick) as? Bool == true, "the page shows what was written")
+    let savedOff = await settings.write(SettingsKey.componentFilterBacktick, false).value
+    check(savedOff, "turning the filter off was saved")
+    let off = document.current.preferences["quanpin_helpcode"] as? [String: Any]
+    check(off?["component_filter_backtick"] as? Bool == false && off?["schema"] as? String == "xiaohe", "turning it off keeps the table")
+    document.backtickOffered = false
+    document.externalWrite("smart_punctuation", false)
+    await settings.refreshIfChanged()
+    check(settings.controls?.offers(SettingsKey.componentFilterBacktick) == false, "an edition without quanpin hides the row")
+  }
+
   static func testPages() {
-    func controls(keys: Bool = true, punctuation: Bool) -> SettingsControls {
+    func controls(keys: Bool = true, punctuation: Bool, backtick: Bool = false) -> SettingsControls {
       SettingsControls.decode(try! JSONSerialization.data(withJSONObject: [
         "revision": 1,
         "controls": [
+          ["key": "quanpin_helpcode.component_filter_backtick", "offered": backtick, "enabled": backtick],
           ["key": "keybindings.shift_tap_uppercase_english", "offered": keys, "enabled": false],
           ["key": "keybindings.symbol_panel_left_option_hold", "offered": keys, "enabled": false],
           ["key": "preserve_english_punctuation", "offered": punctuation, "enabled": punctuation],
@@ -296,6 +333,10 @@ private final class FakeDocument: @unchecked Sendable {
     check(NativeSettingsPage.resolve("settings:unknown", in: controls(punctuation: true)) == .keys, "an unknown page opens the first group")
     check(NativeSettingsPage.resolve("keys", in: controls(keys: false, punctuation: true)) == .punctuation, "a page that is not offered opens the first group")
     check(NativeSettingsPage.resolve(nil, in: controls(keys: false, punctuation: false)) == nil, "nothing opens when no group is offered")
+    check(NativeSettingsPage.available(in: controls(punctuation: true, backtick: true)) == [.input, .keys, .punctuation], "groups keep the sidebar order")
+    check(NativeSettingsPage.available(in: controls(keys: false, punctuation: false, backtick: true)) == [.input], "an edition without Chinese punctuation still lists 输入")
+    check(NativeSettingsPage.resolve("input", in: controls(punctuation: true, backtick: true)) == .input, "the input page opens by name")
+    check(NativeSettingsPage.resolve("input", in: controls(punctuation: true)) == .keys, "a page without offered rows falls back to the first group")
   }
 
   static func testPatchShape() {

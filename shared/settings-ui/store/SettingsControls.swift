@@ -2,6 +2,8 @@ import Foundation
 
 /// 偏好文档里原生设置页用到的键，嵌套键用 `.` 连接，与 `crates/client-core/src/preferences/controls.rs` 的常量相同。
 enum SettingsKey {
+  /// 「反引号后按部件拼音筛选」（#11804）：只在 `quanpin_helpcode` 里读，与辅助码开关和码表无关。
+  static let componentFilterBacktick = "quanpin_helpcode.component_filter_backtick"
   /// 「单按 Shift 切到英文后输出大写」（#11846）：只有 macOS 宿主读，单按 Shift 切换中英文关掉时不可用。
   static let shiftTapUppercaseEnglish = "keybindings.shift_tap_uppercase_english"
   /// 「长按左 Option 打开水杉表情面板」（#11859）：只有 macOS 宿主读，出厂关。
