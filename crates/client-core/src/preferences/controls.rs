@@ -1,6 +1,6 @@
 //! 原生设置页控件的显示与可用规则：哪一行出现（`offered`）、出现时能不能改（`enabled`）。规则只在这里写一份，宿主照结果画，不各自按平台、版本或其他偏好判断；没有出现的行连同「?」一起不画，出现但不能改的行只禁用控件本身，「?」照样能点开。
 
-use super::{InputScheme, Preferences};
+use super::{ChineseScheme, InputScheme, Preferences};
 use crate::edition::Edition;
 use crate::host_surface::HostPlatform;
 use serde::Serialize;
@@ -72,12 +72,12 @@ pub fn settings_controls(preferences: &Preferences, host: &SettingsHost<'_>) -> 
         offered,
         enabled: offered && enabled,
     };
-    // 引擎只给日文方案换日文标点表，其余方案（包括韩文、越南文、藏文）都用中文标点表，保留英文作用在这张表上（`msime_engine` 的 `is_japanese` 分支）。
+    // 保留英文只作用在中文标点表上：引擎给日文方案换日文标点表，韩文、越南文、藏文方案不出中文标点、一律写半角 ASCII（`msime_engine` 的 `uses_chinese_punctuation` 和 `is_japanese` 两个分支），剩下的正好是中文方案。
     let chinese_punctuation_table = host
         .edition
         .input_schemes
         .iter()
-        .any(|scheme| *scheme != InputScheme::Japanese);
+        .any(|scheme| ChineseScheme::of(*scheme).is_some());
     let wubi_enabled = host.edition.offers(InputScheme::Wubi)
         && host.enabled_input_modes.contains(&InputScheme::Wubi);
     ControlsView {
@@ -298,11 +298,22 @@ mod tests {
         }
     }
 
+    /// 中文标点表的方案名单在测试里单独写一份，与引擎 `uses_chinese_punctuation` 为真且不是日文的方案相同，不经 `ChineseScheme::of`。
     #[test]
     fn preserve_english_follows_the_chinese_punctuation_table_in_every_edition() {
+        const CHINESE_TABLE: [&str; 6] = [
+            "quanpin",
+            "shuangpin",
+            "wubi",
+            "cantonese",
+            "zhuyin",
+            "stroke",
+        ];
         for (id, schemes) in contract_editions() {
             let edition = Edition::by_id(&id).expect("edition");
-            let chinese_table = schemes.iter().any(|scheme| scheme != "japanese");
+            let chinese_table = schemes
+                .iter()
+                .any(|scheme| CHINESE_TABLE.contains(&scheme.as_str()));
             for platform in PLATFORMS {
                 let control = view(
                     &Preferences::for_edition(edition),
@@ -316,18 +327,26 @@ mod tests {
                 assert_eq!(control.enabled, chinese_table, "{id} {platform:?}");
             }
         }
-        let japanese = Edition::by_id("japanese").unwrap();
-        assert!(
-            !view(
-                &Preferences::for_edition(japanese),
+        // 日文版换日文标点表，越南文和藏文版不出中文标点，三者都没有这一行；full 和拼音、五笔版有。
+        for (id, offered) in [
+            ("japanese", false),
+            ("vietnamese", false),
+            ("tibetan", false),
+            ("full", true),
+            ("pinyin", true),
+            ("wubi", true),
+        ] {
+            let edition = Edition::by_id(id).unwrap();
+            let control = view(
+                &Preferences::for_edition(edition),
                 HostPlatform::Macos,
-                japanese,
-                &[]
+                edition,
+                &[],
             )
             .control(PRESERVE_ENGLISH_PUNCTUATION)
-            .unwrap()
-            .offered
-        );
+            .unwrap();
+            assert_eq!(control.offered, offered, "{id}");
+        }
     }
 
     #[test]
