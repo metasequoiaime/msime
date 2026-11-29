@@ -594,6 +594,8 @@ public final class ResourcePackService extends Service {
             case "local_model_http_status" -> "下载服务器暂时不可用，请稍后重试";
             case "local_model_size_mismatch", "local_model_checksum_mismatch", "local_model_unsafe_archive",
                  "local_model_missing_file" -> "下载的文件校验未通过，请重试";
+            // 下载或导入的文件全部校验通过之后才会报这个码，坏的是编进安装包的内置数据，重试没用。
+            case "local_model_embedded_mismatch" -> "应用内置的模型数据不完整，请更新或重新安装应用后重试";
             case "local_model_io" -> "无法写入文件，请检查手机剩余空间";
             case "local_model_invalid_mirror" -> "下载镜像地址无效，请检查镜像设置";
             case "local_model_invalid_root", "invalid state root" -> "请先完成首次设置";

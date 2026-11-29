@@ -1071,6 +1071,30 @@ fn a_checksum_mismatch_leaves_nothing_behind() {
 }
 
 #[test]
+fn an_embedded_resource_that_does_not_match_the_catalog_is_reported_as_embedded() {
+    let archive = good_archive();
+    let wrong_length: fn(&mut CatalogExtra) = |extra| extra.size += 1;
+    let wrong_digest: fn(&mut CatalogExtra) = |extra| extra.sha256 = "0".repeat(64);
+    for tamper in [wrong_length, wrong_digest] {
+        let root = tempfile::tempdir().unwrap();
+        let mut model = fixture_model(&archive);
+        let vocab = model
+            .extra
+            .iter_mut()
+            .find(|extra| extra.resource.is_some())
+            .unwrap();
+        tamper(vocab);
+        let fetcher = fetcher_for(&archive, "");
+        let (result, _) = run(root.path(), &model, "", &fetcher, &AtomicBool::new(false));
+        assert!(
+            matches!(&result, Err(LocalModelError::EmbeddedResourceMismatch(name)) if name == "bpe.vocab"),
+            "{result:?}"
+        );
+        assert!(root_entries(root.path()).is_empty());
+    }
+}
+
+#[test]
 fn a_short_or_long_download_is_refused() {
     let root = tempfile::tempdir().unwrap();
     let archive = good_archive();
