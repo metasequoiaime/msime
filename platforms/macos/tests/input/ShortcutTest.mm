@@ -71,7 +71,7 @@ static void CheckMenu(NSMenu *menu, id controller) {
         @"toggleTraditionalOutput:", @"toggleFullWidthInput:", @"toggleChinesePunctuation:", @"toggleCandidateTranslations:", @"",
         @"*", @"*", @"",
         @"toggleFloatingToolbar:", @"showEmoji:", @"showCloudClipboard:", @"showCloudDictionary:", @"showDictionaryGroups:", @"showScreenKeyboard:", @"showHandwriting:",
-        @"showVoicePanel", @"*", @"", @"showAppearance:", @"showAbout:"
+        @"showVoicePanel", @"*", @"", @"showAppearance:", @"showNativeSettings:", @"showAbout:"
     ];
     assert(menu.numberOfItems == (NSInteger)actions.count && !menu.autoenablesItems);
     for (NSUInteger index = 0; index < actions.count; ++index) {
@@ -10378,7 +10378,7 @@ static void TestInputMode(NSUserDefaults *defaults, MSIMEAppearancePreferences *
     TestGlobalVoiceScopeIMKRouting(controller);
     assert([menu itemAtIndex:0].state == NSControlStateValueOn);
     assert([menu itemAtIndex:1].state == NSControlStateValueOff);
-    assert(menu.numberOfItems == 24);
+    assert(menu.numberOfItems == 25);
     assert([[menu itemAtIndex:12].title isEqual:@"悬浮工具栏"]);
     NSArray<NSString *> *toolTitles = @[@"水杉表情面板…", @"云剪贴板…", @"云词库…", @"词库分组…", @"水杉屏幕键盘…", @"手写输入…", @"开始/结束语音输入"];
     NSArray<NSString *> *toolActions = @[@"showEmoji:", @"showCloudClipboard:", @"showCloudDictionary:", @"showDictionaryGroups:", @"showScreenKeyboard:", @"showHandwriting:", @"showVoicePanel"];
@@ -10393,7 +10393,8 @@ static void TestInputMode(NSUserDefaults *defaults, MSIMEAppearancePreferences *
     }
     assert([menu itemAtIndex:21].separatorItem);
     assert([[menu itemAtIndex:22].title isEqual:@"水杉输入法设置…"] && [menu itemAtIndex:22].action == @selector(showAppearance:));
-    assert([[menu itemAtIndex:23].title isEqual:@"关于水杉输入法…"] && [menu itemAtIndex:23].action == @selector(showAbout:));
+    assert([[menu itemAtIndex:23].title isEqual:@"更多设置…"] && [menu itemAtIndex:23].action == NSSelectorFromString(@"showNativeSettings:"));
+    assert([[menu itemAtIndex:24].title isEqual:@"关于水杉输入法…"] && [menu itemAtIndex:24].action == @selector(showAbout:));
     // Simplified output is the off state of the one 繁体输出 toggle.
     const BOOL traditionalOutput = appearance.traditionalOutput;
     appearance.traditionalOutput = NO;

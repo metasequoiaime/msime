@@ -3,7 +3,7 @@ import CMSIMEClient
 import Foundation
 
 enum FakeRust {
-  /// 一次调用：入口名（`account`、`cloud_clipboard`、`cloud_clipboard_source`、`relay_cloud_clipboard`、`cloud_dictionary`、`community`、`client_agent`）和整个请求。
+  /// 一次调用：入口名（`account`、`cloud_clipboard`、`cloud_clipboard_source`、`relay_cloud_clipboard`、`cloud_dictionary`、`community`、`client_agent`、`preferences_load`、`preferences_patch`、`settings_controls`）和整个请求。
   struct Call {
     let entry: String
     let request: [String: Any]
@@ -74,6 +74,9 @@ enum FakeRust {
     table.relay_cloud_clipboard = { FakeRust.handle("relay_cloud_clipboard", $0, $1) }
     table.cloud_dictionary = { FakeRust.handle("cloud_dictionary", $0, $1) }
     table.community = { FakeRust.handle("community", $0, $1) }
+    table.preferences_load = { FakeRust.handle("preferences_load", $0, $1) }
+    table.preferences_patch = { FakeRust.handle("preferences_patch", $0, $1) }
+    table.settings_controls = { FakeRust.handle("settings_controls", $0, $1) }
     return table
   }
 

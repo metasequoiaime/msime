@@ -12,7 +12,7 @@ sources=()
 # find rather than globstar: /bin/bash on macOS is 3.2, which has no globstar, so the recursive pattern silently matched nothing there.
 while IFS= read -r source; do
   if [[ ${source##*/} != Package.swift ]]; then sources+=("$source"); fi
-done < <(find "$root/shared/backend/account" "$root/shared/backend/clients" "$root/shared/backend/content" "$root/shared/backend/storage" "$root/shared/backend-ui" "$root/platforms/macos/src/backend" -type f -name '*.swift' -print | sort)
+done < <(find "$root/shared/backend/account" "$root/shared/backend/clients" "$root/shared/backend/content" "$root/shared/backend/storage" "$root/shared/backend-ui" "$root/shared/settings-ui" "$root/platforms/macos/src/backend" -type f -name '*.swift' -print | sort)
 swift_target=${MSIME_SWIFT_TARGET:-$(uname -m)-apple-macosx${MACOSX_DEPLOYMENT_TARGET:-13.0}}
 # Weak like the backend dylib (build_backend_swift.sh): Translation.framework first ships with macOS 15, and a strong link would stop the harness from loading on an older runner.
 # `-I shared/backend/rust` 与后端 dylib 相同（build_backend_swift.sh），只为 C 头文件的类型，不链接 Rust；Rust 的入口是 FakeRustTable.swift 里的替身函数表。

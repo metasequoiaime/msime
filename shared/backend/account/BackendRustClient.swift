@@ -28,6 +28,7 @@ struct BackendRustClient: @unchecked Sendable {
     case cloudClipboardSource, relayCloudClipboard
     case community, cloudDictionary, aiSkinCancel, aiSkinJob, cloudSync
     case accountSettingsExport, accountSettingsApply, accountIOSSettingsExport, accountIOSSettingsApply
+    case preferencesLoad, preferencesPatch, settingsControls
   }
 
   let table: msime_rust_client
@@ -79,6 +80,9 @@ struct BackendRustClient: @unchecked Sendable {
     case .accountSettingsApply: return table.account_settings_apply
     case .accountIOSSettingsExport: return table.account_ios_settings_export
     case .accountIOSSettingsApply: return table.account_ios_settings_apply
+    case .preferencesLoad: return table.preferences_load
+    case .preferencesPatch: return table.preferences_patch
+    case .settingsControls: return table.settings_controls
     }
   }
 

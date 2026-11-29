@@ -92,6 +92,10 @@ add_executable(desktop-settings-launcher-test tests/settings/DesktopSettingsLaun
 target_compile_options(desktop-settings-launcher-test PRIVATE -fobjc-arc -UNDEBUG -Wall -Wextra -Werror)
 target_link_libraries(desktop-settings-launcher-test PRIVATE "-framework AppKit")
 add_test(NAME desktop-settings-launcher COMMAND desktop-settings-launcher-test)
+add_executable(native-settings-launcher-test tests/settings/NativeSettingsLauncherTest.mm)
+target_compile_options(native-settings-launcher-test PRIVATE -fobjc-arc -UNDEBUG -Wall -Wextra -Werror)
+target_link_libraries(native-settings-launcher-test PRIVATE "-framework AppKit")
+add_test(NAME native-settings-launcher COMMAND native-settings-launcher-test)
 add_executable(shared-keyboard-host-test ../../crates/host-macos/native/keyboard_test.mm)
 target_compile_options(shared-keyboard-host-test PRIVATE -fobjc-arc -UNDEBUG -Wall -Wextra -Werror)
 target_link_libraries(shared-keyboard-host-test PRIVATE "-framework AppKit" "-framework CoreGraphics")
@@ -202,6 +206,7 @@ file(GLOB_RECURSE MSIME_BACKEND_SWIFT CONFIGURE_DEPENDS
   "${CMAKE_CURRENT_SOURCE_DIR}/../../shared/backend/content/*.swift"
   "${CMAKE_CURRENT_SOURCE_DIR}/../../shared/backend/storage/*.swift"
   "${CMAKE_CURRENT_SOURCE_DIR}/../../shared/backend-ui/*.swift"
+  "${CMAKE_CURRENT_SOURCE_DIR}/../../shared/settings-ui/*.swift"
   "${CMAKE_CURRENT_SOURCE_DIR}/../../shared/backend/rust/*"
   "${CMAKE_CURRENT_SOURCE_DIR}/../../crates/host-api/include/msime_client.h"
   "${CMAKE_CURRENT_SOURCE_DIR}/src/backend/*.swift")
@@ -596,6 +601,22 @@ add_custom_command(OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/desktop-cloud-provider-te
 add_custom_target(desktop-cloud-provider-test-build ALL DEPENDS "${CMAKE_CURRENT_BINARY_DIR}/desktop-cloud-provider-test")
 add_test(NAME desktop-cloud-provider COMMAND "${CMAKE_CURRENT_BINARY_DIR}/desktop-cloud-provider-test")
 set_tests_properties(desktop-cloud-provider PROPERTIES TIMEOUT 30)
+# 原生设置页（shared/settings-ui）的存储、分组、单实例，以及后端把三个入口接到 Rust 函数表的那一层；Rust 是替身，存储测试用按 msime_client.h 回答的闭包，函数表用 tests/core/FakeRustTable.swift。
+file(GLOB_RECURSE MSIME_NATIVE_SETTINGS_UI_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/../../shared/settings-ui/*.swift")
+list(FILTER MSIME_NATIVE_SETTINGS_UI_SOURCES EXCLUDE REGEX "/Package\\.swift$")
+set(MSIME_NATIVE_SETTINGS_UI_TEST_SOURCES ${MSIME_BACKEND_RUST_ACCOUNT_SOURCES}
+  src/backend/settings/NativeSettingsRustCall.swift tests/settings/NativeSettingsUITest.swift)
+list(TRANSFORM MSIME_NATIVE_SETTINGS_UI_TEST_SOURCES PREPEND "${CMAKE_CURRENT_SOURCE_DIR}/")
+add_custom_command(OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/native-settings-ui-test"
+  COMMAND "${MSIME_XCRUN}" swiftc -Onone -parse-as-library
+    -target "${CMAKE_HOST_SYSTEM_PROCESSOR}-apple-macosx${CMAKE_OSX_DEPLOYMENT_TARGET}"
+    -I "${CMAKE_CURRENT_SOURCE_DIR}/../../shared/backend/rust"
+    ${MSIME_NATIVE_SETTINGS_UI_SOURCES} ${MSIME_NATIVE_SETTINGS_UI_TEST_SOURCES} -o "${CMAKE_CURRENT_BINARY_DIR}/native-settings-ui-test"
+  DEPENDS ${MSIME_NATIVE_SETTINGS_UI_SOURCES} ${MSIME_NATIVE_SETTINGS_UI_TEST_SOURCES}
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../shared/backend/rust/MSIMERustClient.h" VERBATIM)
+add_custom_target(native-settings-ui-test-build ALL DEPENDS "${CMAKE_CURRENT_BINARY_DIR}/native-settings-ui-test")
+add_test(NAME native-settings-ui COMMAND "${CMAKE_CURRENT_BINARY_DIR}/native-settings-ui-test")
+set_tests_properties(native-settings-ui PROPERTIES TIMEOUT 30)
 # The account backend harness compiles the whole Swift backend with its test entry point, the same source list build_backend_swift.sh links into the dylib, so the script owns the list rather than a second copy here.
 add_custom_command(OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/backend-account-swift-test"
   COMMAND "${CMAKE_CURRENT_SOURCE_DIR}/scripts/test_backend_account_swift.sh" "${CMAKE_CURRENT_BINARY_DIR}/backend-account-swift-test"
@@ -968,6 +989,12 @@ add_executable(quick-phrase-hotkey-preferences-test tests/settings/QuickPhraseHo
 target_compile_options(quick-phrase-hotkey-preferences-test PRIVATE -fobjc-arc -Wall -Wextra -Werror -UNDEBUG)
 target_link_libraries(quick-phrase-hotkey-preferences-test PRIVATE apple-client "-framework AppKit")
 add_test(NAME quick-phrase-hotkey-preferences COMMAND quick-phrase-hotkey-preferences-test)
+
+# 原生设置窗口在另一个进程里写的六个键，输入法进程保存外观时不会从滞后的缓存里改回去（shared/settings-ui）。不建窗口。
+add_executable(native-keys-preserved-test tests/settings/NativeKeysPreservedTest.mm src/settings/AppearancePreferences.mm src/core/BoundedFileReader.mm src/candidate/CandidateSkin.cpp src/candidate/CandidateSkinPreviewView.mm src/candidate/SkinSettingsView.mm src/candidate/CandidateSkinAppearance.mm src/cloud/TranslationSettingsWindow.mm src/core/AISettingsWindow.mm)
+target_compile_options(native-keys-preserved-test PRIVATE -fobjc-arc -Wall -Wextra -Werror -UNDEBUG)
+target_link_libraries(native-keys-preserved-test PRIVATE apple-client "-framework AppKit")
+add_test(NAME native-keys-preserved COMMAND native-keys-preserved-test)
 
 # 候选窗外观的出厂回退值（只读 getter，不建窗口）。回退漂移过一次 `Segoe UI`／字号 16。
 add_executable(candidate-appearance-defaults-test tests/settings/CandidateAppearanceDefaultsTest.mm src/settings/AppearancePreferences.mm src/core/BoundedFileReader.mm src/candidate/CandidateSkin.cpp src/candidate/CandidateSkinPreviewView.mm src/candidate/SkinSettingsView.mm src/candidate/CandidateSkinAppearance.mm)

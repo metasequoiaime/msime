@@ -16,12 +16,17 @@ Status: implemented
 
 界面按 ARCHITECTURE.md 的「macOS 的 AppKit 设置窗口冻结为回退」：规则先放进共享 Rust，macOS 的开关随原生设置迁移接入；冻结的 AppKit 回退窗口和 `packages/ui` 都不加控件。字段在 `scripts/test-preferences-field-parity.py` 的 `RUST_ONLY` 里登记了原因。迁移前可以直接编辑偏好文档打开。
 
+### 设置入口（原生设置迁移 M1）
+
+开关放在输入菜单「更多设置…」打开的原生设置窗口里（`shared/settings-ui/pages/KeysPage.swift`，「按键」组），外壳见 `2026-11-29-macos-native-settings-shell.md`。这一行出不出现、能不能改都由 `client-core` 的 `settings_controls` 决定（`crates/client-core/src/preferences/controls.rs`）：只在 macOS 出现；`keybindings.switch_language_shift` 关掉时 `enabled` 为假，这一行变灰但不消失，开关显示存着的值，标题旁的「?」照样能点开，说明最后一句写着要在设置应用里把「切换中英文」选成 Shift（#10708 的规则）。改动是只含这一个键的字段级补丁 `{"keybindings":{"shift_tap_uppercase_english":<bool>}}`，`keybindings` 里别的切换键逐字段保留；设置应用里改了「切换中英文」以后，窗口在成为 key window 时或下一次每秒的修订号检查时重算规则。
+
 ## Alternatives considered
 
 - **让单按 Shift 进入的英文一律大写，不加开关**：之前的版本就是这样，实现最少，但会改变所有老用户单按 Shift 后的手感，维护者要求默认关闭，放弃。
 - **大写状态下把带 Shift 的组合键都交还应用**：能顺带照顾游戏快捷键，但会让 Shift+标点绕过中文标点与全角规则，而且游戏快捷键是另一件事，拆出去单独处理，放弃。
 - **在共享 React 设置页或 AppKit 回退窗口加开关**：用户马上能找到入口，但两者都在迁移期冻结，不加新设置，放弃。
+- **单按 Shift 切换关掉时把这一行藏起来**：页面更短，不会出现一个点不动的开关。放弃：行会随设置应用里另一个选项忽隐忽现，用户找不到它，也看不到它为什么不能用；ARCHITECTURE.md「设置项说明收进「?」」要求这种情况只禁用控件、「?」照样能点。
 
 ## Consequences
 
-默认设置下行为与改动前一致。打开开关后，单按 Shift 进英文即可直接打出大写字母，再单按 Shift 回中文或从任何其它入口切换都回到普通英文。`ShortcutTest.mm` 的 `TestShiftTapUppercaseEnglish` 覆盖默认关闭、只在中文切英文时生效、大写字母由输入法写入、Shift+标点仍走中文标点、菜单、Control 轻点和英文候选模式都不会进入或保留大写；`crates/client-core/tests/shift_tap_uppercase_english.rs` 覆盖默认值和持久化往返。macOS 的设置界面入口留给原生设置迁移。
+默认设置下行为与改动前一致。打开开关后，单按 Shift 进英文即可直接打出大写字母，再单按 Shift 回中文或从任何其它入口切换都回到普通英文。`ShortcutTest.mm` 的 `TestShiftTapUppercaseEnglish` 覆盖默认关闭、只在中文切英文时生效、大写字母由输入法写入、Shift+标点仍走中文标点、菜单、Control 轻点和英文候选模式都不会进入或保留大写；`crates/client-core/tests/shift_tap_uppercase_english.rs` 覆盖默认值和持久化往返。设置入口由 `native-settings-ui`（`platforms/macos/tests/settings/NativeSettingsUITest.swift` 的 `testShiftTapUppercaseEnglish` 和 `testPages`）覆盖：行的状态照 Rust 给的画，补丁只带这一个键、保留别的切换键，单按 Shift 切换在别处关掉后这一行变灰但仍在、值不被改，「按键」组按固定顺序排在「标点」前面。
