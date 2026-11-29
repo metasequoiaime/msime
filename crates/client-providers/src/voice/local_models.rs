@@ -1380,13 +1380,13 @@ pub(crate) fn install_model(
                     .find(|(name, _)| name == resource)
                     .map(|(_, bytes)| *bytes)
                     .ok_or_else(|| LocalModelError::MissingFile(resource.clone()))?;
-                if bytes.len() as u64 != extra.size {
-                    // 到这里说明用户的压缩包按长度认出、整份校验、解压全过了，长度对不上的一定是
-                    // 编进二进制的这份资源，不是用户的文件；单独的码让页面能和下载中断、文件被改区分开。
-                    return Err(LocalModelError::EmbeddedResourceMismatch(extra.name.clone()));
-                }
-                if !hex::encode(Sha256::digest(bytes)).eq_ignore_ascii_case(&extra.sha256) {
-                    return Err(LocalModelError::ChecksumMismatch(extra.name.clone()));
+                // 到这里说明用户的压缩包按长度认出、整份校验、解压全过了，长度或摘要对不上的一定是编进二进制的这份资源，不是用户的文件；单独的码让页面能和下载中断、文件被改区分开。
+                if bytes.len() as u64 != extra.size
+                    || !hex::encode(Sha256::digest(bytes)).eq_ignore_ascii_case(&extra.sha256)
+                {
+                    return Err(LocalModelError::EmbeddedResourceMismatch(
+                        extra.name.clone(),
+                    ));
                 }
                 #[cfg(unix)]
                 if let Some(model_directory) = model_directory.as_ref() {
