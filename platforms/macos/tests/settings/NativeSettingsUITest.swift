@@ -15,7 +15,7 @@ private let preservable: [(ascii: String, chinese: String)] = [
   ("}", "」"), ("\"", "“ ”"), ("'", "‘ ’"), ("<", "《"), (">", "》"),
 ]
 
-/// 按 msime_client.h 回答三个入口的偏好文档：补丁按修订号比较，按 JSON Merge Patch 合并（null 删除键，对象逐字段合并），`preserve_english_punctuation` 里有契约以外的键时报校验错误。「单按 Shift 切到英文后输出大写」一行照 Rust 的规则在 `keybindings.switch_language_shift` 关掉时不可用。
+/// 按 msime_client.h 回答三个入口的偏好文档：补丁按修订号比较，按 JSON Merge Patch 合并（null 删除键，对象逐字段合并），`preserve_english_punctuation` 里有契约以外的键时报校验错误。「单按 Shift 切到英文后输出大写」一行照 Rust 的规则在 `keybindings.switch_language_shift` 关掉时不可用，「长按左 Option 打开水杉表情面板」一行在 macOS 上总是可用。
 private final class FakeDocument: @unchecked Sendable {
   private let lock = NSLock()
   private var revision: UInt64 = 4
@@ -67,6 +67,7 @@ private final class FakeDocument: @unchecked Sendable {
         "controls": [
           ["key": "keybindings.shift_tap_uppercase_english", "offered": true,
            "enabled": (preferences["keybindings"] as? [String: Any])?["switch_language_shift"] as? Bool ?? true],
+          ["key": "keybindings.symbol_panel_left_option_hold", "offered": true, "enabled": true],
           ["key": "preserve_english_punctuation", "offered": offered, "enabled": offered],
         ],
         "preserve_english_keys": preservable.map { ["key": $0.ascii, "ascii": $0.ascii, "chinese": $0.chinese] },
@@ -107,6 +108,7 @@ private final class FakeDocument: @unchecked Sendable {
     try await testRejectedWriteShowsStoredValue()
     try await testExternalChangesAndQueuedWrites()
     try await testShiftTapUppercaseEnglish()
+    try await testLeftOptionHold()
     testPages()
     testPatchShape()
     testInfoTip()
@@ -241,12 +243,45 @@ private final class FakeDocument: @unchecked Sendable {
     check(settings.controls?.control(key)?.enabled == true, "turning Shift switching back on enables the row again")
   }
 
+  /// #11859：出厂关，文档里没有这个键时按关显示；改动只写 `keybindings` 里这一个键，别的切换键和大写英文开关保留；关掉单按 Shift 切换不影响这一行；关掉时写的是 `false` 而不是删键。
+  @MainActor static func testLeftOptionHold() async throws {
+    let document = FakeDocument()
+    let settings = store(document)
+    await settings.reload()
+    let key = SettingsKey.symbolPanelLeftOptionHold
+    check(key == "keybindings.symbol_panel_left_option_hold", "the key matches controls.rs")
+    check(NativeSettingsPage.keys.keys == [SettingsKey.shiftTapUppercaseEnglish, key], "both rows belong to the keys group, Shift first")
+    guard let row = settings.controls?.control(key) else { return check(false, "Rust lists the row") }
+    check(row.offered && row.enabled, "the row is offered and enabled")
+    check(settings.value(key) == nil, "the fixture starts without the key")
+    check(settings.value(key) as? Bool ?? false == false, "a missing key shows the factory off")
+    document.clearCalls()
+    let saved = await settings.write(key, true).value
+    check(saved, "turning it on was saved")
+    let patch = document.calls.first { $0.entry == .preferencesPatch }?.request["patch"] as? [String: Any]
+    check(NSDictionary(dictionary: patch ?? [:]).isEqual(to: ["keybindings": ["symbol_panel_left_option_hold": true]]), "the patch carries only this key")
+    var keybindings = document.current.preferences["keybindings"] as? [String: Any]
+    check(keybindings?["symbol_panel_left_option_hold"] as? Bool == true, "the key landed")
+    check(keybindings?["switch_language_shift"] as? Bool == true && keybindings?["shift_tap_uppercase_english"] as? Bool == false
+            && keybindings?["switch_language_ctrl"] as? Bool == false, "the other keybindings are kept")
+    document.externalPatch(["keybindings": ["switch_language_shift": false, "switch_language_ctrl": true]])
+    await settings.refreshIfChanged()
+    check(settings.controls?.control(SettingsKey.shiftTapUppercaseEnglish)?.enabled == false, "the Shift row follows Shift switching")
+    check(settings.controls?.control(key)?.enabled == true, "the Option row does not depend on Shift switching")
+    check(settings.value(key) as? Bool == true, "the stored value survives an external change")
+    let cleared = await settings.write(key, false).value
+    check(cleared, "turning it off was saved")
+    keybindings = document.current.preferences["keybindings"] as? [String: Any]
+    check(keybindings?["symbol_panel_left_option_hold"] as? Bool == false, "turning it off writes false")
+  }
+
   static func testPages() {
     func controls(keys: Bool = true, punctuation: Bool) -> SettingsControls {
       SettingsControls.decode(try! JSONSerialization.data(withJSONObject: [
         "revision": 1,
         "controls": [
           ["key": "keybindings.shift_tap_uppercase_english", "offered": keys, "enabled": false],
+          ["key": "keybindings.symbol_panel_left_option_hold", "offered": keys, "enabled": false],
           ["key": "preserve_english_punctuation", "offered": punctuation, "enabled": punctuation],
         ],
         "preserve_english_keys": [] as [Any],

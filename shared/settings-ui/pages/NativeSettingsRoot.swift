@@ -23,7 +23,7 @@ enum NativeSettingsPage: String, CaseIterable, Identifiable, Hashable {
 
   var keys: [String] {
     switch self {
-    case .keys: return [SettingsKey.shiftTapUppercaseEnglish]
+    case .keys: return [SettingsKey.shiftTapUppercaseEnglish, SettingsKey.symbolPanelLeftOptionHold]
     case .punctuation: return [SettingsKey.preserveEnglishPunctuation]
     }
   }
