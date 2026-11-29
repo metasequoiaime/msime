@@ -131,7 +131,7 @@ public final class KeyFaceSpecs {
     /** 语言键（底行的中/英、日语九键左列）：「中」「英」，打开「中英键轮换其他语言」时还有可选方案里其他语言的字（{@link LanguageKeyCyclePolicy#label}）。 */
     public static final KeyFaceSpec<String> LANGUAGE = new TextSpec() {
         @Override public List<String> states(KeyFaceLayout layout) {
-            List<String> faces = new ArrayList<>(List.of("中", "英"));
+            List<String> faces = new ArrayList<>(List.of(LanguageKeyCyclePolicy.CHINESE_FACE, LanguageKeyCyclePolicy.ENGLISH_FACE));
             if (!layout.languageCycles()) return faces;
             for (KeyboardScheme scheme : layout.schemes())
                 if (LanguageKeyCyclePolicy.label(true, scheme, false, layout.schemes()).equals(scheme.glyph())

@@ -793,7 +793,7 @@ final class ImeLayoutRows {
 
     /** 重输：组字时丢掉整串数字和选过的拼音，和搜狗、讯飞九键右列的「重输」在同一个位置。这一格曾经改成「拆分」、重输挪到长按 ⌫，用户照习惯按这里清空却得到一个音节分界，长按 ⌫ 也没人知道；拆分现在是组字时的 1 键「分词」（symbolKey）。长按 ⌫ 清空照旧保留。没在组字时什么也不发生。 */
     private Button nineKeyRewriteKey() {
-        Button rewrite = s.keyboardKey("重输", "重新输入拼音", () -> {
+        Button rewrite = s.keyboardKey(NineKeyCompositionActionPolicy.REWRITE_FACE, "重新输入拼音", () -> {
             if (s.hasEngineComposition()) s.discardComposition();
         });
         KeyboardTypographyPolicy.setKeyTextSize(rewrite, KeyboardTypographyPolicy.NINE_KEY_ACTION_TEXT_SP);
@@ -944,7 +944,7 @@ final class ImeLayoutRows {
         addNineKey(actions, delete);
         s.imeKeyFaces.attachFunction(delete);
         // 右列和拼音九键一样三等分（⌫、拆分、！）、与三行网格逐行对齐；原来 ⌫ 独占两行，看起来像别的键盘拼进来的。笔画不需要拆分，中间这格是「重输」：丢掉已打的整串笔画。
-        Button rewrite = s.keyboardKey("重输", "重新输入笔画", () -> {
+        Button rewrite = s.keyboardKey(NineKeyCompositionActionPolicy.REWRITE_FACE, "重新输入笔画", () -> {
             if (s.hasEngineComposition()) s.discardComposition();
         });
         KeyboardTypographyPolicy.setKeyTextSize(rewrite, KeyboardTypographyPolicy.NINE_KEY_ACTION_TEXT_SP);

@@ -13,6 +13,10 @@ import java.util.List;
  * <p>当前位置按状态判断：英文直输开着算「英」，不管它是从哪个方案切过去的；否则当前方案是其他语言就算那一种，其余算「中」。其他语言之后不会再回到「英」，所以轮换总能回到中文。回到中文时，从中文方案切到英文的直接关掉英文；从其他语言回来的切回进入其他语言之前用的那个中文入口。
  */
 public final class LanguageKeyCyclePolicy {
+    /** 中英键在中文和英文时写的字；轮换到其他语言时写那个方案的字（{@link KeyboardScheme#glyph}）。 */
+    public static final String CHINESE_FACE = "中";
+    public static final String ENGLISH_FACE = "英";
+
     private LanguageKeyCyclePolicy() {}
 
     /** 点一下要做的事。 */
@@ -64,17 +68,17 @@ public final class LanguageKeyCyclePolicy {
     /** 中英键上显示的字：英文直输时是「英」；打开轮换且停在其他语言键盘上时是那个方案的字（あ、한、越、藏）；其余是「中」。 */
     public static String label(boolean cycle, KeyboardScheme selected, boolean english,
             List<KeyboardScheme> available) {
-        if (english) return "英";
+        if (english) return ENGLISH_FACE;
         if (cycle && selected != null && selected.otherLanguage() && !otherLanguages(available, null).isEmpty())
             return selected.glyph();
-        return "中";
+        return CHINESE_FACE;
     }
 
     /** 写「要切到哪里」的键（日语 9 键左列的语言键）的键面：英文是「英」，回到中文是「中」，其他语言是它的字。 */
     public static String targetLabel(Target target) {
-        if (target.kind() == Kind.ENGLISH) return "英";
+        if (target.kind() == Kind.ENGLISH) return ENGLISH_FACE;
         if (target.kind() == Kind.CHINESE_TOGGLE || target.scheme() == null || !target.scheme().otherLanguage())
-            return "中";
+            return CHINESE_FACE;
         return target.scheme().glyph();
     }
 
