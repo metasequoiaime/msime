@@ -102,7 +102,8 @@ jobs:
               #
               # fetch_voice_runtime.py 和它读的 voice-runtime.lock.json 决定打进包里的 sherpa-onnx 运行库,由 platforms/macos/CMakeLists.txt 在构建时调用。build_backend_swift.sh、install.sh 等 macOS 专用脚本在 platforms/macos/scripts/ 下,已由 platforms/macos/* 覆盖。下面格式检查步骤引用的 scripts/format.sh 目前不存在,不再触发构建。
               # fetch_onnxruntime.py 和它读的 onnxruntime-minimal.lock.json 决定 host 库链接的精简 ONNX Runtime(下面「Build the Rust host library」开着 onnx-rerank 编);fetch_rerank_model.py 和 rerank-model.lock.json 决定 CMakeLists.txt 放进 bundle 的两档逐键重排模型。
-              resources/voice-runtime.lock.json|scripts/fetch_voice_runtime.py|resources/opencc.lock.json|resources/licenses/OpenCC-Apache-2.0.txt|scripts/fetch_opencc.py|scripts/download_retry.py|scripts/fetch_onnxruntime.py|resources/onnxruntime-minimal.lock.json|scripts/fetch_rerank_model.py|resources/rerank-model.lock.json)
+              # check-settings-ui-portability.py 是下面 Test 任务里的一步，检查 shared/settings-ui（shared/* 已经覆盖那个目录本身）。
+              resources/voice-runtime.lock.json|scripts/fetch_voice_runtime.py|resources/opencc.lock.json|resources/licenses/OpenCC-Apache-2.0.txt|scripts/fetch_opencc.py|scripts/download_retry.py|scripts/fetch_onnxruntime.py|resources/onnxruntime-minimal.lock.json|scripts/fetch_rerank_model.py|resources/rerank-model.lock.json|scripts/check-settings-ui-portability.py)
                 echo "build=true" >> "$GITHUB_OUTPUT"; echo "构建脚本改动: $path"; exit 0 ;;
             esac
           done <<< "$changed"
@@ -243,6 +244,10 @@ jobs:
       - name: Verify account gloss queue ownership
         if: ${{ matrix.build == 'true' }}
         run: /usr/bin/python3 scripts/test-macos-account-gloss-queue-owner.py
+      # shared/settings-ui 也要能在 macOS 13 上跑、将来编进 iOS；runner 的 SDK 是最新的，用了 macOS 14 才有的 API 照样编得过，所以单独拦一道。
+      - name: Check settings-ui portability
+        if: ${{ matrix.build == 'true' }}
+        run: /usr/bin/python3 scripts/check-settings-ui-portability.py
       # 整句联想「增强」的逐键重排跑在 ONNX Runtime 上：按 resources/onnxruntime-minimal.lock.json 下载核对这台 runner 架构的精简静态库，开着 onnx-rerank 编，与 package-release.sh 的发布构建一致，arm64 与 x86_64 两条腿各自验过链接。
       - name: Build the Rust host library
         if: ${{ matrix.build == 'true' }}
