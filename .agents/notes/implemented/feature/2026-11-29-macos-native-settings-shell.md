@@ -55,4 +55,5 @@ Status: implemented
 - `native-settings-ui`（`tests/settings/NativeSettingsUITest.swift`）：存储的读、写、冲突重放一次、被拒后回到存着的值、外部改动、排队写入；分组和页名；补丁的形状与本地合并；「?」的读屏名称和气泡宽度；单实例的持锁、按状态根区分和转交页名；三个入口经替身函数表各自到达自己的表项，失败码不变。
 - `native-settings-launcher`：`--native-settings[=<page>]` 的解析和生成、启动参数与新进程、启动失败回到主线程、已加进列表的方案（full 与只声明 `.Hans` 的五笔版）。
 - `native-keys-preserved`、`input-menu`、`shortcut`（菜单项顺序）、`preference-coverage`。
+- `scripts/test-macos-native-settings-process.py`：按 `input_method_main.mm` 的源码顺序钉住 `--native-settings` 分支在 Rust 函数表和模式探针之后、AppKit 回退窗口、IMKServer、词库同步和设置同步之前，并且 `ProcessExitGuard` 的判断排除了这个进程。
 - `python3 scripts/check-settings-ui-portability.py`，macOS CI 的「Check settings-ui portability」一步。
