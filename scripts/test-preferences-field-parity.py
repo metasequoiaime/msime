@@ -75,7 +75,7 @@ RUST_ONLY: dict[str, set[str]] = {
 
     },
     "KeybindingPreferences": {
-        # 单按 Shift 进入大写英文（#11846）只由 macOS 宿主读取；packages/ui 迁移期只修缺陷、不加新设置，冻结的 AppKit 回退窗口也不加控件，界面随后放进 macOS 的原生设置窗口（shared/settings-ui）。
+        # 单按 Shift 进入大写英文（#11846）只由 macOS 宿主读取；控件在 macOS 输入菜单「更多设置…」打开的原生设置窗口（shared/settings-ui 的「按键」组）里。packages/ui 迁移期只修缺陷、不加新设置，冻结的 AppKit 回退窗口也不加控件。
         "shift_tap_uppercase_english",
         # 长按左 Option 打开符号面板（#11859）同样只由 macOS 宿主读取，界面随后放进 macOS 的原生设置窗口（shared/settings-ui）。
         "symbol_panel_left_option_hold",
