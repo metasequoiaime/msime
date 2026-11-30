@@ -24,3 +24,4 @@ Status: implemented
 - 目前 Go snapshot processor 尚未调用 `SnapshotStage`，下一切片需要把 host 快照记录转换为 Engine 记录协议并接入该方法。
 - settings-nsgo 已新增 `snapshotContentID`，复用 Go `ResourceSet.Generation` 和按平台缺失按需资源组规则，待 staging 接线时直接提供与 Rust 相同的 `content_id`。
 - Go 已增加 host snapshot 到 Engine record 的纯转换层和 `core/engine.Engine.SnapshotStage` 包装，转换会跳过 header/footer，只向 Engine 交付三类状态记录。实际 staging 调用等待激活 ABI 一起接入。
+- Go 的资源选择支持按运行中会话的目录匹配当前、上一或带代次清单的历史安装。每份清单须与内置版本的基线一致，代次同名但目录不匹配时不选用。这样后台发布新资源不会改写旧会话暂存时应使用的清单。

@@ -1,12 +1,50 @@
 package resources
 
 import (
+	"encoding/hex"
 	"path/filepath"
 	"runtime"
 	"strings"
 
 	"msime/core/base/pathtrust"
 )
+
+// DictionarySetForDirectory 选取这个会话实际使用的目录所属的已安装资源清单。
+// 已经发布过的旧代次仍然可用，后续下载改变当前选择时不会改变它的清单。
+func DictionarySetForDirectory(state string, baseline ResourceSet, path string) (ResourceSet, bool) {
+	if !pathtrust.IsAbs(state) || !pathtrust.IsAbs(path) {
+		return ResourceSet{}, false
+	}
+	installed, ok := languagedictsReadInstalled(state)
+	if !ok {
+		return ResourceSet{}, false
+	}
+	matches := func(selection *languagedictsSelection) bool {
+		if selection == nil || !selection.complete() || !languagedictsValidSelection(selection, baseline) {
+			return false
+		}
+		directory, ok := selectedDirectory(state, *selection.Desktop)
+		return ok && pathtrust.Same(directory, path)
+	}
+	for _, selection := range []*languagedictsSelection{installed.Active, installed.Previous} {
+		if matches(selection) {
+			return *selection.Desktop, true
+		}
+	}
+	generation, ok := pathtrust.FileName(path)
+	if !ok || len(generation) != 64 {
+		return ResourceSet{}, false
+	}
+	if _, err := hex.DecodeString(generation); err != nil {
+		return ResourceSet{}, false
+	}
+	pathToRecord := pathtrust.Join(pathtrust.Join(pathtrust.Join(state, languagedictsUpdatesDirectory), selectedGenerationsDirectory), generation+".json")
+	var selection languagedictsSelection
+	if readDictionaryUpdateDocument(pathToRecord, &selection) && matches(&selection) {
+		return *selection.Desktop, true
+	}
+	return ResourceSet{}, false
+}
 
 // This file is the read side of the dictionary update selection that runtime_resources_ready needs: host-api's dictionary_updates::selected_resources (crates/host-api/src/dictionary_updates.rs:265-273) over client-providers' dictionary_updates::selected and directory (crates/client-providers/src/dictionary_updates.rs:301-312, :422-429). Nothing here writes: dictionary-updates/installed.json (inventory entry dictionary-updates-state) is read by languagedictsReadInstalled, as dictionary_updates::read reads it, and validated by languagedictsValidSelection.
 

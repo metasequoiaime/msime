@@ -81,6 +81,29 @@ func TestSelectedResourcesAreTheActiveValidSelection(t *testing.T) {
 	if _, _, ok := resources.SelectedResources(state, baseline); ok {
 		t.Error("a previous selection was selected")
 	}
+	if actual, ok := resources.DictionarySetForDirectory(state, baseline, directory); !ok {
+		t.Fatal("the running session's previous selection was lost")
+	} else if actualGeneration, err := actual.Generation(); err != nil || actualGeneration != generation {
+		t.Fatalf("previous generation = %q, err = %v, want %q", actualGeneration, err, generation)
+	}
+	var installedRecord map[string]any
+	if err := sjson.Unmarshal(data, &installedRecord); err != nil {
+		t.Fatal(err)
+	}
+	history, err := sjson.Marshal(installedRecord["active"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	languagedictsWrite(t, directory+".json", history)
+	selectedRewrite(func(r map[string]any) { r["active"], r["previous"] = nil, nil })
+	if actual, ok := resources.DictionarySetForDirectory(state, baseline, directory); !ok {
+		t.Fatal("the running session's recorded generation was lost")
+	} else if actualGeneration, err := actual.Generation(); err != nil || actualGeneration != generation {
+		t.Fatalf("historical generation = %q, err = %v, want %q", actualGeneration, err, generation)
+	}
+	if _, ok := resources.DictionarySetForDirectory(state, baseline, filepath.Join(root, generation)); ok {
+		t.Error("accepted a generation with the same name outside the installed directory")
+	}
 	selectedRewrite(func(r map[string]any) {
 		r["active"].(map[string]any)["baseline_generation"] = strings.Repeat("0", 64)
 	})
