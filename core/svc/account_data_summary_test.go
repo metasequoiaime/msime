@@ -91,3 +91,29 @@ func TestAccountDataSummaryWithoutAnonymousIdentityDoesNotUseRust(t *testing.T) 
 		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
 	}
 }
+
+func TestAccountDataSummaryWithoutNetworkDoesNotUseRust(t *testing.T) {
+	directory := t.TempDir()
+	fallback := &accountRustRecorder{}
+	raw := accountRequestCall(&Request{
+		Ctx:    context.Background(),
+		Method: "account",
+		Params: []byte(`{"directory":"` + directory + `","action":{"operation":"data_summary"}}`),
+	}, &Deps{Rust: fallback})
+	if fallback.called || string(raw) != `{"error":"account_unavailable","ok":false}` {
+		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
+	}
+}
+
+func TestAccountDataSummaryWithoutNetworkRejectsInvalidActionBeforeRust(t *testing.T) {
+	directory := t.TempDir()
+	fallback := &accountRustRecorder{}
+	raw := accountRequestCall(&Request{
+		Ctx:    context.Background(),
+		Method: "account",
+		Params: []byte(`{"directory":"` + directory + `","action":{"operation":"data_summary","extra":true}}`),
+	}, &Deps{Rust: fallback})
+	if fallback.called || string(raw) != `{"error":"account_invalid","ok":false}` {
+		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
+	}
+}
