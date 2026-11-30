@@ -12,8 +12,13 @@ const accountTimeOffset = `(?:[Zz]|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])`
 var accountTimeShape = regexp.MustCompile(`^(?:` + accountTimePrefix + accountTimeOffset + `|` + accountTimePrefix + `[.][0-9]+` + accountTimeOffset + `)$`)
 
 func validAccountTimestamp(value string) bool {
+	_, valid := parseAccountTimestamp(value)
+	return valid
+}
+
+func parseAccountTimestamp(value string) (time.Time, bool) {
 	if len(value) > 64 || !accountTimeShape.MatchString(value) {
-		return false
+		return time.Time{}, false
 	}
 	value = value[:10] + "T" + value[11:]
 	if value[len(value)-1] == 'z' {
@@ -25,12 +30,15 @@ func validAccountTimestamp(value string) bool {
 	}
 	parsed, err := time.Parse(time.RFC3339Nano, value)
 	if err != nil {
-		return false
+		return time.Time{}, false
 	}
 	if !leap {
-		return true
+		return parsed, true
 	}
 	// 原库把闰秒映射到前一秒的最后一纳秒，仅接受 UTC 月末；月份和时区转换仍交给标准库。
 	utc := parsed.UTC()
-	return utc.Hour() == 23 && utc.Minute() == 59 && utc.Second() == 59 && utc.Add(time.Second).Day() == 1
+	if utc.Hour() != 23 || utc.Minute() != 59 || utc.Second() != 59 || utc.Add(time.Second).Day() != 1 {
+		return time.Time{}, false
+	}
+	return parsed.Add(time.Second - time.Nanosecond - time.Duration(parsed.Nanosecond())), true
 }
