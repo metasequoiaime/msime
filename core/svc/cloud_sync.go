@@ -46,10 +46,17 @@ func cloudSyncRegister(c *wire.Core, d *Deps) {
 func cloudSync(r *Request, d *Deps) []byte {
 	rust := d.Rust
 	if len(r.Params) == 0 || len(r.Params) > cloudSyncRequestLimit {
-		return cloudSyncRust(r, rust)
+		return Err("cloud_sync_invalid", nil)
 	}
 	var request cloudSyncRequest
-	if sjson.Unmarshal(r.Params, &request) != nil || (request.Action.Operation != "mark_dirty" && request.Action.Operation != "dictionary_reset" && request.Action.Operation != "peek" && request.Action.Operation != "status" && request.Action.Operation != "set_enabled" && request.Action.Operation != "sign_out" && request.Action.Operation != "import_legacy") {
+	if sjson.Unmarshal(r.Params, &request) != nil {
+		return Err("cloud_sync_invalid", nil)
+	}
+	switch request.Action.Operation {
+	case "":
+		return Err("cloud_sync_invalid", nil)
+	case "mark_dirty", "dictionary_reset", "peek", "status", "set_enabled", "sign_out", "import_legacy":
+	default:
 		return cloudSyncRust(r, rust)
 	}
 	if request.Action.Operation == "import_legacy" {
