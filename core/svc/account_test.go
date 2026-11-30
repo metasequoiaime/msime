@@ -288,6 +288,27 @@ func TestAccountLegacyLogoutUsesGoAfterAdoption(t *testing.T) {
 	}
 }
 
+func TestAccountLogoutWithoutNetworkClearsLocalSessionAndDoesNotCallRust(t *testing.T) {
+	directory := t.TempDir()
+	if err := account.NewFileSessionStorage(directory, account.NativeLayout).Save(account.SavedSession{
+		Tokens: account.Tokens{
+			AccessToken: strings.Repeat("a", 64), RefreshToken: strings.Repeat("b", 64), TokenType: "Bearer", ExpiresIn: 3600,
+			User: account.User{ID: "synthetic-user"},
+		},
+		ExpiresAtUnixMS: uint64(time.Now().Add(time.Hour).UnixMilli()),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	fallback := &accountRustRecorder{}
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + directory + `","action":{"operation":"logout","all":true}}`)}, &Deps{Rust: fallback})
+	if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
+		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
+	}
+	if saved, err := account.NewFileSessionStorage(directory, account.NativeLayout).Load(); err != nil || saved != nil {
+		t.Fatalf("local session retained: %#v, err=%v", saved, err)
+	}
+}
+
 func TestAccountDeleteClearsSessionEvenWhenVoiceCleanupIsRateLimited(t *testing.T) {
 	directory := t.TempDir()
 	if err := account.NewFileSessionStorage(directory, account.NativeLayout).Save(account.SavedSession{

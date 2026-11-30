@@ -237,6 +237,13 @@ func accountRequestCallWithHost(r *Request, d *Deps, c *wire.Core) []byte {
 		}
 		return accountEnsureAnonymousWithoutNetwork(*request.Directory)
 	}
+	if d.Network == nil && request.Directory != nil && request.LegacyDirectory == nil && request.SessionStore == nil && operation.Operation == "logout" {
+		var action accountLogoutAction
+		if sjson.Unmarshal(request.Action, &action) != nil || action.Operation != operation.Operation || action.All == nil {
+			return Err(account.Invalid.Code(), nil)
+		}
+		return accountLogoutWithoutNetwork(r.Ctx, *request.Directory)
+	}
 	if operation.Operation == "data_export" && request.Directory != nil && d.Network != nil {
 		return accountDataExportCall(r, d, request)
 	}

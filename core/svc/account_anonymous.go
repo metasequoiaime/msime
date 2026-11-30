@@ -1,6 +1,8 @@
 package svc
 
 import (
+	"context"
+
 	"msime/core/account"
 	"msime/core/base/sjson"
 )
@@ -52,6 +54,14 @@ func accountEnsureAnonymousWithoutNetwork(directory string) []byte {
 	}
 	if saved != nil {
 		return OK(true)
+	}
+	return Err(account.Unavailable.Code(), nil)
+}
+
+func accountLogoutWithoutNetwork(ctx context.Context, directory string) []byte {
+	session := account.NewSession(nil, account.NewFileSessionStorage(directory, account.NativeLayout))
+	if err := session.Forget(ctx); err != nil {
+		return Err(accountAccessTokenError(err), nil)
 	}
 	return Err(account.Unavailable.Code(), nil)
 }
