@@ -268,21 +268,21 @@ func personalDictionaryRequestCall(r *Request, d *Deps) []byte {
 	}
 	var request personalDictionaryRequest
 	if sjson.Unmarshal(r.Params, &request) != nil || len(request.Action) == 0 {
-		return personalDictionaryRust(r, d.Rust)
+		return Err("invalid dictionary buffer", nil)
 	}
 	var operation personalDictionaryAction
 	if json.Unmarshal(request.Action, &operation) != nil {
-		return personalDictionaryRust(r, d.Rust)
+		return Err("invalid dictionary buffer", nil)
 	}
 	if request.Options.Resources == "" || request.Options.UserData == "" || request.Options.Cache == "" || request.Options.Dictionaries == "" {
-		return personalDictionaryRust(r, d.Rust)
+		return Err("invalid dictionary buffer", nil)
 	}
 	paths := request.Options
 	switch operation.Operation {
 	case "list":
 		var action personalDictionaryListAction
 		if json.Unmarshal(request.Action, &action) != nil || action.Limit == 0 || action.Limit > 1000 || action.Offset > 1_000_000 {
-			return personalDictionaryRust(r, d.Rust)
+			return Err("invalid dictionary buffer", nil)
 		}
 		if d.PersonalDictionaryEngine == nil {
 			return Err("engine_unavailable", nil)
@@ -305,7 +305,7 @@ func personalDictionaryRequestCall(r *Request, d *Deps) []byte {
 	case "edit":
 		var action personalDictionaryEditAction
 		if json.Unmarshal(request.Action, &action) != nil || action.Operation != "edit" {
-			return personalDictionaryRust(r, d.Rust)
+			return Err("invalid dictionary buffer", nil)
 		}
 		previous := personalDictionaryEntryToEngine(action.Previous)
 		replacement := personalDictionaryEntryToEngine(action.Replacement)

@@ -210,3 +210,21 @@ func TestPersonalDictionaryResetWithCollectionsUsesGo(t *testing.T) {
 		t.Fatal("reset reached the Rust fallback")
 	}
 }
+
+func TestPersonalDictionaryMalformedGoOwnedRequestsDoNotFallBackToRust(t *testing.T) {
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	fallback := &personalDictionaryRustRecorder{}
+	personalDictionaryRegister(c, &Deps{PersonalDictionaryEngine: personalDictionaryEngineFake{}, Rust: fallback})
+	for _, params := range [][]byte{
+		nil,
+		[]byte(`{"options":{"resources":"/r","user_data":"/u","cache":"/c","dictionaries":"/d"}}`),
+		[]byte(`{"options":{"resources":"/r","user_data":"/u","cache":"/c","dictionaries":"/d"},"action":{"operation":"list","offset":0,"limit":0}}`),
+		[]byte(`{"options":{"resources":"/r","user_data":"/u","cache":"/c","dictionaries":"/d"},"action":{"operation":"edit",}`),
+	} {
+		raw, err := c.Call(context.Background(), "personal_dictionary_request", params)
+		if err != nil || string(raw) != `{"error":"invalid dictionary buffer","ok":false}` || fallback.called {
+			t.Fatalf("params=%s raw=%s err=%v fallback=%v", params, raw, err, fallback.called)
+		}
+	}
+}
