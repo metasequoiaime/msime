@@ -132,38 +132,6 @@ pub extern "C" fn msime_client_list_font_families() -> *mut c_char {
     })
 }
 
-/// Resolve a shared surface route so a native host launches the shared shell by
-/// name instead of hardcoding window labels. Returns the canonical route plus
-/// the panel label, query and geometry, or an error for an unknown route.
-/// # Safety
-/// `value` points to `length` readable UTF-8 bytes. Null is rejected.
-#[no_mangle]
-pub unsafe extern "C" fn msime_client_parse_surface_route(
-    value: *const u8,
-    length: usize,
-) -> *mut c_char {
-    response(|| {
-        if value.is_null() || length > 1024 {
-            return Err("invalid surface route buffer".into());
-        }
-        // SAFETY: guaranteed by the documented caller contract.
-        let bytes = unsafe { std::slice::from_raw_parts(value, length) };
-        let text = std::str::from_utf8(bytes).map_err(|_| "invalid surface route encoding")?;
-        let route = SurfaceRoute::parse(text).map_err(|e| e.to_string())?;
-        let mut document = json!({ "route": route.as_arg(), "surface": route });
-        if let Some(panel) = route.panel() {
-            document["panel"] = json!({
-                "label": panel.label,
-                "query": panel.query,
-                "title": panel.title,
-                "width": panel.width,
-                "height": panel.height,
-            });
-        }
-        Ok(document)
-    })
-}
-
 /// Describe what the named host can do, so the shared UI renders from injected
 /// capabilities instead of sniffing the user agent.
 /// # Safety

@@ -1261,10 +1261,6 @@ char *msime_client_resolve_online_candidates(uint64_t session,
                                              const uint8_t *query,
                                              size_t query_length,
                                              uint8_t source);
-/* Resolve a shared surface route ("settings", "settings:voice", "emoji", ...)
- * so a host launches the shared shell by name. Returns the canonical route and,
- * for panel surfaces, the window label, query and geometry. */
-char *msime_client_parse_surface_route(const uint8_t *value, size_t length);
 /* Convert UTF-8 Simplified Chinese to Traditional Chinese with the shared
  * OpenCC s2t tables (phrase-level, so 头发 -> 頭髮 and 发展 -> 發展). Unlike
  * the JSON calls, returns the converted NUL-terminated text directly because
