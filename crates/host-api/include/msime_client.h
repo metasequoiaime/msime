@@ -825,7 +825,6 @@ char *msime_client_ai_provider_update(const uint8_t *request, size_t length);
  * the trimmed reply text. Error: ai_invalid, ai_test_unavailable or ai_test_invalid, as for
  * msime_client_ai_models. Blocks up to about 15 s: call off the UI thread. The request carries
  * the token and the user's text: never log it or the reply. */
-char *msime_client_ai_test(const uint8_t *request, size_t length);
 // Pure AI descriptor from {config:AI preferences,input:{segmented_pinyin,context,candidate_limit}}.
 // Input <=64KiB. Result contains credentials; never log it. Host must forbid redirects.
 char *msime_client_ai_http_request(const uint8_t *request, size_t length);

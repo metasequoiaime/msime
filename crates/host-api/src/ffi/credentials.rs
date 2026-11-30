@@ -1,4 +1,4 @@
-//! The settings pages' credential checks: the 「测试配置」 buttons, the translation endpoint hint, and the AI page's endpoint check, model listing and polish test.
+//! The settings pages' credential checks: the 「测试配置」 buttons, the translation endpoint hint, and the AI page's endpoint check and model listing.
 //!
 //! Part of the C ABI; see the parent module for what these shims guarantee.
 
@@ -110,7 +110,7 @@ pub unsafe extern "C" fn msime_client_translation_endpoint_issue(
     })
 }
 
-/// The largest `msime_client_ai_models` or `msime_client_ai_test` request: an endpoint, a model and up to three 16 KiB texts (token, prompt, text to polish), with room for JSON escaping.
+/// The largest AI settings request: an endpoint, a model and a token, with room for JSON escaping.
 const AI_SETTINGS_REQUEST_LIMIT: usize = 256 * 1024;
 
 /// The string fields of an AI settings request; a missing or non-string field fails the whole request with `ai_invalid`.
@@ -197,25 +197,6 @@ pub unsafe extern "C" fn msime_client_ai_provider_update(
         provider_update(&request.provider, &request.current)
             .map(|patch| json!(patch))
             .ok_or_else(|| "ai_invalid".to_owned())
-    })
-}
-
-/// The AI page's 「测试」, `{endpoint, model, prompt, token, text}` as the shared page's `aiAssistant.test` sends it, through `ai::settings::test_polish`, the function the Tauri `ai_test` command calls. Value: the reply text. Error: the command's code. Blocks on the network for up to about 15 seconds: call off the UI thread.
-/// # Safety
-/// `request` must point to `length` readable bytes. Null is rejected.
-#[no_mangle]
-pub unsafe extern "C" fn msime_client_ai_test(request: *const u8, length: usize) -> *mut c_char {
-    response(|| {
-        let [endpoint, model, prompt, token, text] = unsafe {
-            ai_settings_request(
-                request,
-                length,
-                ["endpoint", "model", "prompt", "token", "text"],
-            )
-        }?;
-        msime_client_providers::ai::settings::test_polish(&endpoint, &model, &prompt, &token, &text)
-            .map(|reply| json!(reply))
-            .map_err(|error| error.code().to_owned())
     })
 }
 
