@@ -282,7 +282,7 @@ pub struct QuanpinDictionary {
     pinyin_segmentation: String,
     /// Every non-primary correction cut, joined; marking compares against them on every query, cached or not.
     alternative_segmentations: Vec<String>,
-    /// 这次查询的输入是合法全拼、纠错读法整组排在字面读法后面（`SeriesResolution::deferred_corrected_cuts`）；标记之后带纠错标记的行再统一挪到后面，模糊音按字母数重排也挪不回来。
+    /// 这次查询的输入是合法全拼、纠错读法整组排在字面读法后面（`SeriesResolution::deferred_corrected_cuts`）；标记之后带纠错标记的行再统一挪到第二页开头，模糊音按字母数重排也挪不回首页。
     corrected_rows_deferred: bool,
     current_autocorrect_types: u32,
 }
@@ -391,7 +391,7 @@ impl QuanpinDictionary {
             &self.alternative_segmentations,
         );
         if self.corrected_rows_deferred {
-            defer_corrected_rows(&mut result);
+            defer_corrected_rows(&mut result, self.first_page_rows.get());
         }
         result
     }
@@ -1098,7 +1098,7 @@ impl QuanpinDictionary {
                     result,
                 );
             }
-            // 合法全拼输入的纠错读法接在字面读法的全部候选后面，不抢首选也不上首页（#11772）。
+            // 合法全拼输入的纠错读法先接在字面读法的全部候选后面，`query` 标记之后再挪到第二页开头，不抢首选也不上首页（#11772）。
             for cut in &resolution.deferred_corrected_cuts {
                 let rows = self.query_series(raw, &join_segments(cut), cut);
                 append_unique_words(&mut result, rows);
@@ -2471,11 +2471,18 @@ fn yield_stand_in_sentence_to_fuzzy_rows(result: &mut [WordItem]) {
     result[..bucket].sort_by_key(|item| !item.fuzzy);
 }
 
-/// 带纠错标记的行稳定地挪到所有不带标记的行后面，各组内部先后不变。只在输入是合法全拼、纠错读法被延后时调用（#11772）。
-fn defer_corrected_rows(result: &mut [WordItem]) {
-    if result.iter().any(|item| !item.corrected_from.is_empty()) {
-        result.sort_by_key(|item| !item.corrected_from.is_empty());
+/// 带纠错标记的行整组从第二页开头接上（字面行不够一页时接在全部字面行后面），两组内部先后不变。只在输入是合法全拼、纠错读法被延后时调用（#11772）：首页和首选归字面读法，打错了的用户翻一页仍看得到改正。
+fn defer_corrected_rows(result: &mut [WordItem], first_page_rows: usize) {
+    let corrected = |item: &WordItem| !item.corrected_from.is_empty();
+    if !result.iter().any(corrected) {
+        return;
     }
+    // Stable sort keeps each group's order; then the corrected block is rotated back to the seat.
+    result.sort_by_key(corrected);
+    let literal = result.iter().take_while(|item| !corrected(item)).count();
+    let seat = first_page_rows.min(literal);
+    let moved = result.len() - literal;
+    result[seat..].rotate_right(moved);
 }
 
 fn first_correction_cut(pinyin: &str) -> Option<Vec<String>> {

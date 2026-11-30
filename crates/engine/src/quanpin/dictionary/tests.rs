@@ -703,19 +703,21 @@ fn corrections_of_full_pinyin_being_typed_stay_off_the_first_page() {
                 "{raw} 首页出现纠错读法：{:?}",
                 words(&listed)
             );
-            // 纠错读法没有丢，排在字面候选后面并带标记。
+            // 纠错读法没有丢，整组从第二页开头接上并带标记，后面再接其余字面候选。
             let row = position(&listed, corrected);
             assert!(row >= page, "{raw}: {:?}", words(&listed));
             assert_eq!(listed[row].corrected_from, raw);
-            let first_marked = listed
-                .iter()
-                .position(|item| !item.corrected_from.is_empty())
-                .unwrap();
             assert!(
-                listed[first_marked..]
+                !listed[page].corrected_from.is_empty(),
+                "{raw} 第二页开头不是纠错读法：{:?}",
+                words(&listed)
+            );
+            let marked = count_marked(&listed);
+            assert!(
+                listed[page..page + marked]
                     .iter()
                     .all(|item| !item.corrected_from.is_empty()),
-                "{raw} 纠错行后面又出现字面行：{:?}",
+                "{raw} 纠错行没有连成一组：{:?}",
                 words(&listed)
             );
         }

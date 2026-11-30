@@ -36,7 +36,7 @@ pub struct SeriesResolution {
     pub corrected: Vec<String>,
     pub alternative_corrected_cuts: Vec<Vec<String>>,
     pub costlier_corrected_cuts: Vec<Vec<String>>,
-    /// 输入本身是一段正在打的合法全拼时找到的纠错读法（主读法、同成本读法、更贵读法依次排列）。它们不当主键、不进按词频竞争的备选，查询时整组接在字面读法的全部候选后面，不上首页（#11772）。
+    /// 输入本身是一段正在打的合法全拼时找到的纠错读法（主读法、同成本读法、更贵读法依次排列）。它们不当主键、不进按词频竞争的备选，查询时整组从第二页开头接上，不抢首选也不上首页（#11772）。
     pub deferred_corrected_cuts: Vec<Vec<String>>,
     pub segmentation: String,
     pub cache_key: String,
