@@ -86,6 +86,9 @@ func dictionaryCollections(r *Request, d *Deps) []byte {
 	}
 	var operation dictionaryCollectionsOperation
 	if sjson.Unmarshal(request.Action, &operation) != nil || (operation.Operation != "load" && operation.Operation != "import" && operation.Operation != "create" && operation.Operation != "rename" && operation.Operation != "delete" && operation.Operation != "set_enabled" && operation.Operation != "add_words" && operation.Operation != "remove_words" && operation.Operation != "third_party_matches" && operation.Operation != "queue_words" && operation.Operation != "flush") {
+		if sjson.Unmarshal(request.Action, &operation) == nil && operation.Operation != "" {
+			return Err("collections_invalid", nil)
+		}
 		return dictionaryCollectionsRust(r, rust)
 	}
 	// 选项按 Rust `HostOptions` 的完整契约解析：多成员、缺成员、偏好不合法都由 Rust 的入口给出答复，所以解析不了时交回 Rust。
