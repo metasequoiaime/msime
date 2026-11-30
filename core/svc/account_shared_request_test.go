@@ -86,3 +86,23 @@ func TestAccountSharedRequestsUseSavedSessions(t *testing.T) {
 		})
 	}
 }
+
+func TestAccountSharedRequestsWithoutNetworkDoNotCallRust(t *testing.T) {
+	for _, action := range []string{
+		`{"operation":"chat","model":"fixture","messages":[{"role":"user","content":"合成内容"}]}`,
+		`{"operation":"chat_models"}`,
+		`{"operation":"translate","texts":["cat"],"source_lang":"en","target_lang":"zh"}`,
+	} {
+		t.Run(action, func(t *testing.T) {
+			params, err := sjson.Marshal(map[string]any{"directory": t.TempDir(), "action": json.RawMessage(action)})
+			if err != nil {
+				t.Fatal(err)
+			}
+			fallback := &accountRustRecorder{}
+			raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: params}, &Deps{Rust: fallback})
+			if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
+				t.Fatalf("response=%s, rust=%v", raw, fallback.called)
+			}
+		})
+	}
+}

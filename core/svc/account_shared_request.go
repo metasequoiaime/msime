@@ -8,16 +8,64 @@ import (
 	"msime/core/base/sjson"
 )
 
+type accountSharedChatAction struct {
+	_         serde.Serde           `serde:"Chat,deny_unknown_fields"`
+	Operation string                `serde:"operation"`
+	Messages  []account.ChatMessage `serde:"messages"`
+	Model     string                `serde:"model"`
+}
+
+type accountSharedTranslateAction struct {
+	_          serde.Serde `serde:"Translate,deny_unknown_fields"`
+	Operation  string      `serde:"operation"`
+	Texts      []string    `serde:"texts"`
+	SourceLang string      `serde:"source_lang"`
+	TargetLang string      `serde:"target_lang"`
+	TimeoutMS  *uint64     `serde:"timeout_ms,default"`
+}
+
+func accountValidateSharedRequest(raw []byte, operation string) error {
+	switch operation {
+	case "chat":
+		var action accountSharedChatAction
+		if serde.Parse(raw, &action) != nil || action.Operation != operation {
+			return account.Invalid
+		}
+		return account.PrepareChat(action.Messages, action.Model)
+	case "chat_models":
+		var action accountEmptyAction
+		if sjson.Unmarshal(raw, &action) != nil || action.Operation != operation {
+			return account.Invalid
+		}
+		return nil
+	case "translate":
+		var action accountSharedTranslateAction
+		if serde.Parse(raw, &action) != nil || action.Operation != operation {
+			return account.Invalid
+		}
+		timeout := uint64(10000)
+		if action.TimeoutMS != nil {
+			timeout = *action.TimeoutMS
+		}
+		if timeout < 1000 || timeout > 30000 {
+			return account.Invalid
+		}
+		translation := account.TranslateRequest{Texts: action.Texts, SourceLang: action.SourceLang, TargetLang: action.TargetLang}
+		_, failure := account.TranslateRequestBody(translation)
+		if failure.Err != "" {
+			return failure
+		}
+		return nil
+	default:
+		return account.Invalid
+	}
+}
+
 func accountSharedRequestCall(r *Request, d *Deps, request accountRequest, operation string) []byte {
 	var perform func(*account.BackendClient, string) (any, error)
 	switch operation {
 	case "chat":
-		var action struct {
-			_         serde.Serde           `serde:"Chat,deny_unknown_fields"`
-			Operation string                `serde:"operation"`
-			Messages  []account.ChatMessage `serde:"messages"`
-			Model     string                `serde:"model"`
-		}
+		var action accountSharedChatAction
 		if serde.Parse(request.Action, &action) != nil {
 			return Err(account.Invalid.Code(), nil)
 		}
@@ -30,7 +78,7 @@ func accountSharedRequestCall(r *Request, d *Deps, request accountRequest, opera
 		}
 	case "chat_models":
 		var action accountEmptyAction
-		if sjson.Unmarshal(request.Action, &action) != nil {
+		if sjson.Unmarshal(request.Action, &action) != nil || action.Operation != operation {
 			return Err(account.Invalid.Code(), nil)
 		}
 		perform = func(api *account.BackendClient, token string) (any, error) {
@@ -38,14 +86,7 @@ func accountSharedRequestCall(r *Request, d *Deps, request accountRequest, opera
 			return map[string]any{"data": models.Data, "defaultModel": models.DefaultModel}, err
 		}
 	case "translate":
-		var action struct {
-			_          serde.Serde `serde:"Translate,deny_unknown_fields"`
-			Operation  string      `serde:"operation"`
-			Texts      []string    `serde:"texts"`
-			SourceLang string      `serde:"source_lang"`
-			TargetLang string      `serde:"target_lang"`
-			TimeoutMS  *uint64     `serde:"timeout_ms,default"`
-		}
+		var action accountSharedTranslateAction
 		if serde.Parse(request.Action, &action) != nil {
 			return Err(account.Invalid.Code(), nil)
 		}
