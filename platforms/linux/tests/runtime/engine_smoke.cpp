@@ -4350,12 +4350,18 @@ int main(int argc, char **argv) {
         key(IBUS_minus) && seen.preedit == "ー" && seen.candidates.size() == 2 &&
             seen.candidates[0] == "ー" && seen.candidates[1] == "-",
         "Bare Japanese minus did not offer long-vowel and hyphen candidates");
-    const bool settled_commit_8 = key(IBUS_equal);
+    invoke("Reset");
+    // 日语只把 - 留给长音；开着「减号/等号翻页」（默认）时 = 翻到下一页，不提交候选（#12004）。
+    require(key('k') && key('o') && key('u') && seen.lookup_visible,
+            "Japanese kou did not open candidates");
+    const auto japanese_first_page = seen.candidates;
+    const auto japanese_reading = seen.preedit;
+    const bool settled_equal_page = key(IBUS_equal);
     settle_lookup();
-    require(settled_commit_8 && seen.committed == japanese_commit + "ー=" &&
-                !seen.preedit_visible && !seen.lookup_visible,
-            "Japanese equal key paged candidates instead of committing "
-            "punctuation");
+    require(settled_equal_page && seen.candidates != japanese_first_page &&
+                seen.preedit == japanese_reading && seen.lookup_visible &&
+                seen.committed == japanese_commit,
+            "Japanese equal key did not page candidates with minus/equal paging on");
     invoke("Reset");
     invoke("PropertyActivate",
            g_variant_new("(su)", "Scheme/Chinese", PROP_STATE_CHECKED));
