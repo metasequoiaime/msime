@@ -1260,8 +1260,7 @@ mod tests {
             let request = json!({ "session_store": id, "action": { "operation": "create", "prompt": "合成插画" } }).to_string();
             // SAFETY: 缓冲区在调用期间有效，返回的字符串在下面释放。
             let job = unsafe {
-                let raw =
-                    crate::ffi::ai_skin::msime_client_ai_skin_job(request.as_ptr(), request.len());
+                let raw = crate::ffi::ai_skin::ai_skin_job(request.as_ptr(), request.len());
                 let text = CStr::from_ptr(raw).to_str().unwrap().to_owned();
                 msime_client_string_free(raw);
                 serde_json::from_str::<Value>(&text).unwrap()

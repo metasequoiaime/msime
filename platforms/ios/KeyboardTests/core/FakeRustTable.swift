@@ -134,7 +134,6 @@ enum FakeRust {
     table.cloud_dictionary = { FakeRust.handle("cloud_dictionary", $0, $1) }
     table.ai_skin_generate = { FakeRust.handleSkin($0, $1, $2, $3) }
     table.ai_skin_cancel = { FakeRust.handle("ai_skin_cancel", $0, $1) }
-    table.ai_skin_job = { FakeRust.handle("ai_skin_job", $0, $1) }
     table.cloud_sync = { FakeRust.handle("cloud_sync", $0, $1) }
     table.account_ios_settings_export = { FakeRust.handle("ios_settings_export", $0, $1) }
     table.account_ios_settings_apply = { FakeRust.handle("ios_settings_apply", $0, $1) }

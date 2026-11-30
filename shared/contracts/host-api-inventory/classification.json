@@ -161,27 +161,6 @@
    "target": "go:core/skin/aijob",
    "abi_group": null
   },
-  "ai_skin_job": {
-   "group": "D",
-   "area": "ai-skin",
-   "target_kind": "go",
-   "target": "go:core/skin/aijob",
-   "abi_group": null
-  },
-  "ai_skin_plan": {
-   "group": "D",
-   "area": "ai-skin",
-   "target_kind": "go",
-   "target": "go:core/skin/aijob",
-   "abi_group": null
-  },
-  "ai_test": {
-   "group": "D",
-   "area": "ai",
-   "target_kind": "go",
-   "target": "go:core/providers/ai",
-   "abi_group": null
-  },
   "ai_translation_http_request": {
    "group": "B",
    "area": "translation",
@@ -421,13 +400,6 @@
    "abi_group": "G8"
   },
   "community": {
-   "group": "D",
-   "area": "community",
-   "target_kind": "go",
-   "target": "go:core/plugins/community",
-   "abi_group": null
-  },
-  "community_moderation": {
    "group": "D",
    "area": "community",
    "target_kind": "go",
@@ -691,7 +663,7 @@
    "target_kind": "engine",
    "target": "msime_engine_flush_learning",
    "abi_group": "v1",
-   "why": "Flushes the learning of every session on the calling thread without a handle (crates/host-api/include/msime_client.h:1421); the nearest engine function is the per-session v1 flush.",
+   "why": "Flushes the learning of every session on the calling thread without a handle (crates/host-api/include/msime_client.h:1401); the nearest engine function is the per-session v1 flush.",
    "gap": "ABI 1.2 has no process-wide flush (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:184-213); G1 needs one, or hosts flush each input handle"
   },
   "focus": {
@@ -867,13 +839,6 @@
    "target": "go:core/localtranslate",
    "abi_group": null
   },
-  "local_translation_batch": {
-   "group": "D",
-   "area": "local-translation",
-   "target_kind": "go",
-   "target": "go:core/localtranslate",
-   "abi_group": null
-  },
   "local_translation_cancel": {
    "group": "D",
    "area": "local-translation",
@@ -907,13 +872,6 @@
    "area": "local-translation",
    "target_kind": "go",
    "target": "go:core/localtranslate",
-   "abi_group": null
-  },
-  "markdown_to_html": {
-   "group": "D",
-   "area": "notices",
-   "target_kind": "go",
-   "target": "go:core/notices",
    "abi_group": null
   },
   "mcp_install": {
@@ -1065,13 +1023,6 @@
    "target_kind": "codec",
    "target": "codec:TR_NIUTRANS",
    "abi_group": "G3"
-  },
-  "parse_surface_route": {
-   "group": "D",
-   "area": "platform",
-   "target_kind": "go",
-   "target": "go:core/hostsurface",
-   "abi_group": null
   },
   "parse_tencent_translation_response": {
    "group": "B",
@@ -1714,7 +1665,7 @@
    "target_kind": "engine",
    "target": "msime_engine_string_free",
    "abi_group": "v1",
-   "why": "Every returned string is freed with it (crates/host-api/include/msime_client.h:1423); libmsime_engine's v1 free (crates/engine-capi/include/msime_engine.h:384) serves the new JSON results."
+   "why": "Every returned string is freed with it (crates/host-api/include/msime_client.h:1403); libmsime_engine's v1 free (crates/engine-capi/include/msime_engine.h:384) serves the new JSON results."
   },
   "telemetry_begin": {
    "group": "D",
@@ -1956,14 +1907,6 @@
    "abi_group": "G3",
    "gap": "G3 kinds are CLOUD, AI, TRANSLATION and GLOSS (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:228); clear_online needs a VOICE kind"
   },
-  "voice_capture": {
-   "group": "D",
-   "area": "voice",
-   "target_kind": "native",
-   "target": "native:platform-audio-capture",
-   "abi_group": null,
-   "why": "Microphone capture (cpal) leaves the library: macOS reuses the IMK's native recording and the other desktops capture natively (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:69, .agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:700)."
-  },
   "voice_capture_devices": {
    "group": "D",
    "area": "voice",
@@ -2082,14 +2025,6 @@
    "why": "A client of the voice provider socket (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:94)."
   },
   "voice_provider_stream_events": {
-   "group": "D",
-   "area": "voice",
-   "target_kind": "go",
-   "target": "go:core/ipc",
-   "abi_group": null,
-   "why": "A client of the voice provider socket (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:94)."
-  },
-  "voice_provider_stream_feedback": {
    "group": "D",
    "area": "voice",
    "target_kind": "go",

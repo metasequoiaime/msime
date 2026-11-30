@@ -1,4 +1,4 @@
-//! AI 键盘皮肤：`msime_client_ai_skin_generate` 走完整条生成（模型目录、对话出三套设计、三张插画），`msime_client_ai_skin_cancel` 取消进行中的生成，`msime_client_ai_skin_job` 给自己轮询的宿主新建、读取和删除单个插画任务。规则、校验和清理都在 client-services 的 [`BackendAiSkinService`]，与 Tauri 移动端的 `ai_skin_generate` 相同；登录账号优先、没有登录时用本机匿名账号（#8201 的决定 16），Tauri 那边仍只用登录账号。
+//! AI 键盘皮肤：`msime_client_ai_skin_generate` 走完整条生成（模型目录、对话出三套设计、三张插画），`msime_client_ai_skin_cancel` 取消进行中的生成，dispatcher 的 `ai_skin_job` 方法给自己轮询的宿主新建、读取和删除单个插画任务。规则、校验和清理都在 client-services 的 [`BackendAiSkinService`]，与 Tauri 移动端的 `ai_skin_generate` 相同；登录账号优先、没有登录时用本机匿名账号（#8201 的决定 16），Tauri 那边仍只用登录账号。
 //!
 //! 会话按 `directory` 或 `session_store` 选，与 `msime_client_account` 相同：按目录时每个目录一个服务对象，经同一个账号会话对象和同一目录的匿名会话对象认证；注入时用注册时建好的那一个。取消登记表是进程级的一张，按宿主给的请求 id 登记。
 //!
@@ -200,14 +200,10 @@ struct JobRequest {
     action: JobAction,
 }
 
-/// 单个插画任务：新建、读取或删除。请求、返回值和错误码见头文件。
+/// 单个插画任务：新建、读取或删除。请求、返回值和错误码见 dispatcher 契约。
 /// # Safety
 /// `request` 指向 `length` 个可读的 UTF-8 JSON 字节，NULL 被拒绝。
-#[no_mangle]
-pub unsafe extern "C" fn msime_client_ai_skin_job(
-    request: *const u8,
-    length: usize,
-) -> *mut c_char {
+pub(crate) unsafe fn ai_skin_job(request: *const u8, length: usize) -> *mut c_char {
     account_failure_response(|| {
         // SAFETY: 由调用方契约保证；长度先经过上限检查。
         let request: JobRequest = unsafe {
@@ -272,7 +268,7 @@ mod tests {
     fn job(request: Value) -> Value {
         let bytes = request.to_string();
         // SAFETY: 同上。
-        unsafe { text(msime_client_ai_skin_job(bytes.as_ptr(), bytes.len())) }
+        unsafe { text(ai_skin_job(bytes.as_ptr(), bytes.len())) }
     }
 
     #[test]
