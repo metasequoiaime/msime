@@ -396,6 +396,55 @@ fn activation_swaps_all_state_roots_and_consumes_handle() {
 }
 
 #[test]
+fn publication_callback_runs_under_dictionary_maintenance_lease() {
+    use super::publication::msime_client_snapshot_activate_with_publisher;
+    use super::{discard, register, version, DictionaryAccess, Prepared};
+    use std::ffi::CString;
+    use std::path::Path;
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    static LEASE_HELD: AtomicBool = AtomicBool::new(false);
+    unsafe extern "C" fn reject(bytes: *const u8, length: usize) -> i32 {
+        let raw = unsafe { std::slice::from_raw_parts(bytes, length) };
+        if let Ok(value) = serde_json::from_slice::<serde_json::Value>(raw) {
+            let active = &value[0]["roots"];
+            if let (Some(user), Some(dictionaries)) =
+                (active[0]["path"].as_str(), active[2]["path"].as_str())
+            {
+                let lease = DictionaryAccess::try_session(Path::new(user), Path::new(dictionaries));
+                LEASE_HELD.store(matches!(lease, Ok(None)), Ordering::SeqCst);
+            }
+        }
+        0
+    }
+
+    let active = LearningDevice::new();
+    let staged = LearningDevice::new();
+    let expected = version(&active.options).unwrap();
+    let registered = register(Prepared {
+        directory: tempfile::tempdir().unwrap(),
+        active_options: active.options,
+        options: staged.options,
+        source_version: expected.clone(),
+        keep_local_learning: false,
+    })
+    .unwrap();
+    let handle = registered["handle"].as_u64().unwrap();
+    let response = unsafe {
+        CString::from_raw(msime_client_snapshot_activate_with_publisher(
+            handle,
+            expected.as_ptr(),
+            expected.len(),
+            Some(reject),
+        ))
+    };
+    let result: serde_json::Value = serde_json::from_slice(response.as_bytes()).unwrap();
+    assert_eq!(result["error"], "snapshot activation failed");
+    assert!(LEASE_HELD.load(Ordering::SeqCst));
+    assert_eq!(discard(handle).unwrap()["discarded"], true);
+}
+
+#[test]
 fn activation_rejects_live_session_before_swapping() {
     // The registry is process-global; use a distinct fixture handle so this
     // test can run in parallel with the successful activation cases.

@@ -254,13 +254,7 @@ func (p *hostSnapshotProcessor) PrepareSnapshot(ctx context.Context, request svc
 	handle := prepared.Handle
 	return svc.PreparedSnapshot{
 		Activate: func(expectedDigest string) (string, error) {
-			digest := []byte(expectedDigest)
-			ptr, length := bytesArgForSnapshot(digest)
-			raw, err := takeCString(p.host.snapshotActivate(handle, ptr, length), p.host.free)
-			if err != nil {
-				return "", err
-			}
-			if _, err := decodeSnapshotResponse(raw); err != nil {
+			if err := p.activate(handle, expectedDigest); err != nil {
 				return "", err
 			}
 			return p.version(options)
@@ -274,4 +268,21 @@ func (p *hostSnapshotProcessor) PrepareSnapshot(ctx context.Context, request svc
 			return err
 		},
 	}, nil
+}
+
+func (p *hostSnapshotProcessor) activate(handle uint64, expectedDigest string) error {
+	digest := []byte(expectedDigest)
+	ptr, length := bytesArgForSnapshot(digest)
+	var result *byte
+	if p.host.snapshotPublish != nil {
+		result = p.host.snapshotPublish(handle, ptr, length, snapshotPublishCallback())
+	} else {
+		result = p.host.snapshotActivate(handle, ptr, length)
+	}
+	raw, err := takeCString(result, p.host.free)
+	if err != nil {
+		return err
+	}
+	_, err = decodeSnapshotResponse(raw)
+	return err
 }

@@ -10,6 +10,10 @@ Status: implemented
 
 维护访问在取得共享或独占锁时同时打开并保存每个词库根目录句柄，锁文件也相对该句柄打开。激活为所有活动和 staged 根目录建立句柄，并通过 `openat`/`renameat`/`unlinkat` 相对句柄创建备份、枚举和移动条目；回滚与清理沿用这些句柄。路径被替换后，操作仍留在原 inode，替换目录不会被写入。
 
+桌面设置进程调用 `msime_client_snapshot_activate_with_publisher`。Rust 复核源版本、探测暂存代次、合并学习数据并关闭缓存连接，然后在同一份独占维护租约内同步调用 Go。Rust 核对路径与句柄仍指向同一目录，再借出已打开的目录描述符。Go 复制描述符后经既有私有目录接口换入。Windows 通过私有路径接口移动条目，绕开已打开的锁文件和目录根。旧库仍由 Rust 完成换入。
+
+Go 在每个活动根内创建独占的备份目录，保护已存在的快照备份、嵌套词库根和资源根。跨根移动失败时逐条逆序回滚，仅删除已清空的备份。所有数据移入后才换入激活回执。回调失败时准备句柄可丢弃，成功时由 Rust 消耗。待迁移的暂存入口和学习数据合并见 [Go 编排词库快照的目录换入](../../proposed/architecture/2026-11-30-go-snapshot-activation.md)。
+
 ## Alternatives considered
 
 - 每次操作前重新 `canonicalize` 或比较 inode：检查与后续移动之间仍有竞态，不能把锁和修改绑定在同一对象上。
@@ -19,6 +23,8 @@ Status: implemented
 ## Verification
 
 新增目录句柄在根目录替换后仍指向原 inode 的 client-core 回归测试，以及激活期间替换 live user 根目录的 host-api 回归测试。通过 client-core 全量测试、host-api 快照测试、clippy、Rustfmt 和差异检查；再运行仓库 quick 门禁与 Android host 检查。
+
+桌面 Go 测试覆盖 FFI 回调换入、活动根改名、备份路径被替换、跨目录回滚和回滚失败时保存旧数据。Rust 回归验证回调被调用时共享会话取不到租约，回调失败后准备句柄仍能丢弃。
 
 ## Consequences
 

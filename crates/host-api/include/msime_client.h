@@ -362,6 +362,13 @@ char *msime_client_snapshot_prepare(const uint8_t *request, size_t length,
                                      msime_client_snapshot_next next, void *context);
 char *msime_client_snapshot_discard(uint64_t handle);
 char *msime_client_snapshot_activate(uint64_t handle, const uint8_t *expected_version, size_t length);
+/* 回调在独占维护租约内借用 UTF-8 JSON 与 Unix 目录描述符，只在调用期间有效。
+ * JSON 是 [active, staged]，各有 resources 和有序的 roots（用户、缓存、词库）。
+ * root 有 path，Unix 另有 fd。回调返回 1 表示已发布，失败前须回滚。 */
+typedef int32_t (*msime_client_snapshot_publisher)(const uint8_t *json, size_t length);
+char *msime_client_snapshot_activate_with_publisher(
+    uint64_t handle, const uint8_t *expected_version, size_t length,
+    msime_client_snapshot_publisher publish);
 /* The shared preference defaults as a JSON document. A host patching one key of
  * a nested preference object needs that object's other fields: the object itself
  * is optional, its members are not.
