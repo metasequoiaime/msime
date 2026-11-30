@@ -93,9 +93,9 @@ const UNLIMITED_ROWS: usize = i32::MAX as usize;
 /// The budget of fuzzy paths one `fuzzy_candidates` call may query, shared by every prefix length (QD:1691).
 const FUZZY_PATH_BUDGET: usize = 128;
 const FUZZY_ROW_LIMIT: usize = 128;
-// k-best 纠错切分去掉主切分后最多 8 条，再加上完整音节图最多 32 条。
+// k-best 纠错切分最多 9 条（合法全拼输入的纠错读法连主读法一起延后，见 `SeriesResolution::deferred_corrected_cuts`），再加上完整音节图最多 32 条。
 const ALTERNATIVE_SEGMENTATION_SEEN_CAPACITY: usize =
-    AUTOCORRECT_CUT_KBEST - 1 + SYLLABLE_GRAPH_PATH_LIMIT;
+    AUTOCORRECT_CUT_KBEST + SYLLABLE_GRAPH_PATH_LIMIT;
 /// 纠错整句扣掉罚分后每处纠错比字面整句高出这么多，就坐第一条整句后面（第二位），不再排到整句块之后。胜过得更多的（`typo_lead_margin`，50）坐首位。整句块有好几条读法，块后的纠错句在手机候选栏上常常看不到：xianziawodayoduanhua 的「现在我打一段话」高出字面整句很多，却排在三条不成句的读法后面。罚分折扣 0.25（`QUANPIN_TYPO_PENALTY_SCALE`）下，10396 条原句里出纠错整句的 702 条、每处高出的中位数 4.4，超过 20 的 38 条，其中字面整句本来就是原句的只有 2 条（坐第二位不动首选，只把第二条字面读法往后挪一格）；1812 条合法拼音打错集里超过 20 的 503 条。
 pub const TYPO_SECOND_SEAT_MARGIN: f64 = 20.0;
 /// The masks whose lists depend on the typo profile and carry typo sentences.
@@ -282,6 +282,8 @@ pub struct QuanpinDictionary {
     pinyin_segmentation: String,
     /// Every non-primary correction cut, joined; marking compares against them on every query, cached or not.
     alternative_segmentations: Vec<String>,
+    /// 这次查询的输入是合法全拼、纠错读法整组排在字面读法后面（`SeriesResolution::deferred_corrected_cuts`）；标记之后带纠错标记的行再统一挪到后面，模糊音按字母数重排也挪不回来。
+    corrected_rows_deferred: bool,
     current_autocorrect_types: u32,
 }
 
@@ -342,6 +344,7 @@ impl QuanpinDictionary {
             rescoring_context: String::new(),
             pinyin_segmentation: String::new(),
             alternative_segmentations: Vec::new(),
+            corrected_rows_deferred: false,
             current_autocorrect_types: 0,
         };
         dictionary.reset_cache_if_database_changed();
@@ -387,6 +390,9 @@ impl QuanpinDictionary {
             &self.pinyin_segmentation,
             &self.alternative_segmentations,
         );
+        if self.corrected_rows_deferred {
+            defer_corrected_rows(&mut result);
+        }
         result
     }
 
@@ -979,7 +985,7 @@ impl QuanpinDictionary {
         let has_rerankers = !self.rerankers.is_empty() || self.sentence_scorer.0.is_some();
         let context = &self.rescoring_context;
         let pinyin_segmentation = &mut self.pinyin_segmentation;
-        let (resolution_hash, (resolution, marking_alternatives, slot)) =
+        let (resolution_hash, (resolution, marking_alternatives, deferred, slot)) =
             project_cached_resolution_with(
                 &mut self.resolution_cache,
                 raw,
@@ -998,8 +1004,10 @@ impl QuanpinDictionary {
                         .alternative_corrected_cuts
                         .iter()
                         .chain(&resolution.costlier_corrected_cuts)
+                        .chain(&resolution.deferred_corrected_cuts)
                         .map(|cut| join_segments(cut))
                         .collect();
+                    let deferred = !resolution.deferred_corrected_cuts.is_empty();
                     let slot = series_slot_key(
                         &resolution.cache_key,
                         &association,
@@ -1010,10 +1018,11 @@ impl QuanpinDictionary {
                         Cow::Borrowed(_) => None,
                         Cow::Owned(resolution) => Some(resolution),
                     };
-                    (owned, alternatives, slot)
+                    (owned, alternatives, deferred, slot)
                 },
             );
         self.alternative_segmentations = marking_alternatives;
+        self.corrected_rows_deferred = deferred;
         self.drop_personal_scored_results();
         if self.series_cache.contains(&slot) {
             if self.database.database_changed() {
@@ -1089,6 +1098,11 @@ impl QuanpinDictionary {
                     result,
                 );
             }
+            // 合法全拼输入的纠错读法接在字面读法的全部候选后面，不抢首选也不上首页（#11772）。
+            for cut in &resolution.deferred_corrected_cuts {
+                let rows = self.query_series(raw, &join_segments(cut), cut);
+                append_unique_words(&mut result, rows);
+            }
         }
         let (cached, projected) = match cold {
             ColdRows::Transfer => {
@@ -1117,6 +1131,10 @@ impl QuanpinDictionary {
         // 单音节主路径也可能沿完整备选切分组句，需要跟随个人模型失效。
         let personal_scored = segments.len() >= 2
             || resolution.corrected.len() >= 2
+            || resolution
+                .deferred_corrected_cuts
+                .iter()
+                .any(|cut| cut.len() >= 2)
             || alternatives
                 .iter()
                 .any(|path| path.len() >= 2 && is_literal_segmentation(raw, path));
@@ -2343,12 +2361,16 @@ fn alternative_segmentations(
     types: u32,
 ) -> Vec<Vec<String>> {
     let mut alternatives = Vec::new();
-    // Seeding the costlier cuts keeps them out of the frequency-competing tier; they are appended after it.
+    // Seeding the costlier and deferred cuts keeps them out of the frequency-competing tier; they are appended after it.
     let mut seen: [Option<String>; ALTERNATIVE_SEGMENTATION_SEEN_CAPACITY] =
         std::array::from_fn(|_| None);
     let mut seen_length = 0;
     let primary_segmentation = resolution.segmentation.as_str();
-    for cut in &resolution.costlier_corrected_cuts {
+    for cut in resolution
+        .costlier_corrected_cuts
+        .iter()
+        .chain(&resolution.deferred_corrected_cuts)
+    {
         remember_segmentation_key(
             &mut seen,
             &mut seen_length,
@@ -2447,6 +2469,13 @@ fn yield_stand_in_sentence_to_fuzzy_rows(result: &mut [WordItem]) {
     }
     // 稳定排序：模糊行整体挪到前面，各自内部的先后不变。
     result[..bucket].sort_by_key(|item| !item.fuzzy);
+}
+
+/// 带纠错标记的行稳定地挪到所有不带标记的行后面，各组内部先后不变。只在输入是合法全拼、纠错读法被延后时调用（#11772）。
+fn defer_corrected_rows(result: &mut [WordItem]) {
+    if result.iter().any(|item| !item.corrected_from.is_empty()) {
+        result.sort_by_key(|item| !item.corrected_from.is_empty());
+    }
 }
 
 fn first_correction_cut(pinyin: &str) -> Option<Vec<String>> {
