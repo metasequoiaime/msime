@@ -22,17 +22,20 @@ Status: implemented
   - 已经发过正式版的版本号不再打测试版。
   - Android 每个 `X.Y.Z` 只打一个测试版。
   - `--stable-only` 的工作流不接受测试版。
-  - 算出的 tag 已经在远端时失败。
+  - 算出的 tag 已经在远端、并且指向别的提交时失败。同一类 tag 已经指向这次构建的提交时沿用它，不报错也不递增。iOS、macOS、HarmonyOS、脚本 SDK、crate 这些单作业工作流，在打完 tag 之后失败、点了 Re-run 时会重新算 tag，沿用之后发的仍是同一个 tag，`publish-release.sh` 原地覆盖那次的 release；否则测试版会在同一个提交上再打一个 `-beta.N+1`，正式版会报「已经存在」。
   - 版本号不在仓库里的网页引擎和打包工具，发版时必须填 `version`。
   - 下拉选了要发版、ref 却不是 `main` 时失败，不悄悄退回只构建。
   - ref 是 tag 时下拉不起作用，发不发看原来的 `publish` 输入。
 - **tag 由发布作业在发布前打。** 构建全部通过后，发布作业先跑 `scripts/create-release-tag.sh <tag> <提交>`，再照常走 `publish-release.sh` 或 `gh release create --verify-tag`。这个脚本的行为：
+  - 先用 `git ls-remote origin` 查 tag 在不在、指向哪个提交（附注 tag 取 `^{}` 那一行）。不用 `gh api .../commits/<tag>`：tag 不存在时 gh 把 422 的错误正文打到 stdout，看起来就像「指向别的提交」，网络出错时也一样；ls-remote 对不存在的 tag 什么都不列，读不到远端时直接失败。
   - tag 不在时，用 GitHub API 建一个附注 tag 和对应的 ref，与 `git tag -a` 推上去的同一种。
   - tag 已经在、并且指向这个提交时（推 tag 触发的运行都是这样），什么都不做。
   - tag 指向别的提交时失败，从不移动 tag。
   - 它用的是工作流的 `GITHUB_TOKEN`，不是 `RELEASE_PUBLISH_TOKEN`。原因是 `GITHUB_TOKEN` 建的 ref 不产生 push 事件，不会再起一次推 tag 的发布；`scripts/test-release-ref.py` 核对每个这一步都只用 `GITHUB_TOKEN`。
   - 引擎 crate、脚本 SDK 这类先传 crates.io 再建 Release 的工作流，这一步放在上传之前。
 - **C 接口补一次触发。** 推 `msime-engine-capi-v` tag 时，`release-engine-capi.yml` 和 `release-engine-crates.yml` 两个工作流同时被触发，后者把 C 接口传到 crates.io。在 `main` 上手动发 C 接口没有 push 事件，所以 `release-engine-capi.yml` 打好 tag 后，用 `gh workflow run release-engine-crates.yml --ref <tag>` 对这个 tag 手动触发后者，效果与推 tag 相同；`GITHUB_TOKEN` 可以触发 `workflow_dispatch`。`release-engine-crates.yml` 在 `main` 上手动发版时只发引擎；它建 Release 的条件改为按这次发的是引擎还是 C 接口判断，不再看 ref 是不是引擎 tag。
+- **Windows 签名认手动发版。** `platforms/windows/scripts/select-release-signing.sh` 原来只在 ref 是 `windows-v*` tag 时走正式签名。手动发版的 ref 是 `main`，按原来的判断，SignPath 下会发出未签名的包，SimplySign 下直接失败。现在它读 release-ref.py 算出的 `RELEASE_TAG`：要发的 tag 是 `windows-v*`，并且 ref 就是这个 tag、或者是 `main`，才算可信的发版。SignPath 一侧的可信构建策略要是另外按 ref 限制，要在 SignPath 控制台里放行 `main`，这在仓库外，没有核对。
+- **Windows 7 的发版不被后来的运行取消。** 它的 concurrency 按 ref 分组、取消进行中的运行；在 `main` 上选了正式版的运行单独一组，不取消，否则之后在 `main` 上点一次只构建的运行，会把打到一半的发版取消掉。其余工作流本来就是固定的一组、不取消，两次手动发版排队跑，后一次算 tag 时已经能看到前一次打的 `-beta.N`。
 - **推 tag 照旧可用。** 推 tag 的运行没有输入，下拉为空、等于不发布，行为与原来完全相同。`release-pr.sh --tag` 不变。
 
 ## Alternatives considered
@@ -65,7 +68,9 @@ Status: implemented
   - `main` 上正式版、测试版编号递增、不带编号的测试版、已发正式版后拒绝测试版、Android 第二个测试版、tag 已存在、只发正式版的工作流拒绝测试版、不在 `main` 上时失败。
   - 版本号来源、tag 运行忽略下拉。
   - 每个工作流都有下拉、默认不发布，发布前调用 `create-release-tag.sh`，并且只用 `GITHUB_TOKEN`。
-  - `create-release-tag.sh` 对着一个假的 `gh`：tag 不在时建附注 tag，在且相同时不写，指向别处时失败。
+  - 同一个提交上已有 tag 时，重跑沿用它；在真实的 git 远端上读附注 tag 时取 `^{}`。
+  - `create-release-tag.sh` 在真实的 git 远端上查 tag，建 tag 用假的 `gh`：tag 不在时建附注 tag；附注或轻量 tag 在并指向同一提交时不写，并把它取进 checkout；指向别处时失败；远端读不到时失败。
+  - `scripts/test-windows-release-signing.py`：`main` 上的手动发版走 SimplySign 和 SignPath 正式签名；没有 `RELEASE_TAG`、tag 不是 `windows-v`、tag 与 ref 不一致时不签。
 - `actionlint`（与 `quality / Workflow validation` 同一版本 1.7.12）和 `shellcheck` 无报错。
 - 真正在 `main` 上手动发一次版、看 tag 和 Release 是否就位，要合进 `main` 之后实际跑一次才能验证。
 

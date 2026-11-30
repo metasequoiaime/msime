@@ -22,9 +22,10 @@ on:
 permissions:
   contents: read
 
+# 同一 ref 上的新运行取消旧的，免得 PR 连推几次时排队构建；在 main 上用 release 下拉发版的运行单独一组、从不被取消，否则之后在 main 上再点一次只构建的运行，会把打到一半的发版取消掉，留下一个没有 release 的 tag。
 concurrency:
-  group: release-windows7-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  group: release-windows7-${{ github.event.pull_request.number || github.ref }}${{ inputs.release == '正式版' && '-release' || '' }}
+  cancel-in-progress: ${{ inputs.release != '正式版' }}
 
 jobs:
   # 先定下这次发不发布：只有通过 release-ref.py 核对的 windows7-v tag 运行才发布，而且只发 full。

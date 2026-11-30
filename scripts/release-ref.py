@@ -5,7 +5,7 @@
 - ref 是 `refs/tags/<前缀>X.Y.Z`：正式版，发布名 `X.Y.Z`，不是预发布。
 - ref 是 `refs/tags/<前缀>X.Y.Z-beta.N`（N 从 1 起，不带前导零）或兼容旧 tag 的 `<前缀>X.Y.Z-beta`：测试版，发布名带这个后缀，一律是预发布。`--stable-only` 的工作流（crates.io、npm、Windows 7 这类没有测试版通道的）不接受它。
 - tag 运行在构建前核对两件事，任一不符就失败、什么都不发：tag 里的 `X.Y.Z` 等于被打 tag 的提交里的版本号（`--version-file` 或 `--tree-version`；网页引擎和打包工具没有仓库内的版本号，只核对第二条），被打 tag 的提交是 `origin/main` 的祖先。手动输入的 version 不为空时也必须等于它。
-- 在 main 上手动触发、把 release 下拉选成测试版或正式版（环境变量 RELEASE_INPUT）：这次运行自己发版。tag 按版本号算出：正式版 `<前缀>X.Y.Z`，测试版是远端已有的 `-beta.N` 里最大的 N 加一，「测试版（不带编号）」是 `<前缀>X.Y.Z-beta`，规则与 `scripts/release-pr.sh --tag` 相同：已经发过正式版的版本号不再打测试版，Android 每个 X.Y.Z 只打一个测试版，`--stable-only` 的只发正式版，算出的 tag 在远端已经存在时失败。这时 tag 还不存在，由发布作业在发布前调用 `scripts/create-release-tag.sh` 用 GITHUB_TOKEN 打在这次构建的提交上；GITHUB_TOKEN 推的 tag 不产生 push 事件，所以不会再起一次推 tag 的发布。网页引擎和打包工具的版本号不在仓库里，这样发版时必须填 version。
+- 在 main 上手动触发、把 release 下拉选成测试版或正式版（环境变量 RELEASE_INPUT）：这次运行自己发版。tag 按版本号算出：正式版 `<前缀>X.Y.Z`，测试版是远端已有的 `-beta.N` 里最大的 N 加一，「测试版（不带编号）」是 `<前缀>X.Y.Z-beta`，规则与 `scripts/release-pr.sh --tag` 相同：已经发过正式版的版本号不再打测试版，Android 每个 X.Y.Z 只打一个测试版，`--stable-only` 的只发正式版，算出的 tag 在远端已经存在、指向别的提交时失败；同一类 tag 已经指向这次构建的提交时沿用它（重跑打完 tag 后失败的运行），release 原地覆盖。tag 不存在时，由发布作业在发布前调用 `scripts/create-release-tag.sh` 用 GITHUB_TOKEN 打在这次构建的提交上；GITHUB_TOKEN 推的 tag 不产生 push 事件，所以不会再起一次推 tag 的发布。网页引擎和打包工具的版本号不在仓库里，这样发版时必须填 version。
 - 别的 ref（分支、PR、nightly.yml 的复用调用）只构建不发布：版本号取手动输入或仓库内的版本号，发布名就是版本号，tag 为空。release 选了要发版却不在 main 上时失败，不悄悄退回只构建。
 
 发布与否：tag 运行发布，除非手动触发时把 publish 输入设成 false（环境变量 PUBLISH_INPUT；推 tag 的运行没有输入，为空）。在 tag 上手动触发时 release 下拉不起作用，发不发看 publish。别的 ref 只有上面那种 main 上的发版才发布，publish 输入为 true 时只提示一句。
@@ -52,42 +52,68 @@ def is_on_main(commit: str = "HEAD") -> bool:
     return git("merge-base", "--is-ancestor", commit, MAIN, check=False).returncode == 0
 
 
-def remote_tags(prefix: str) -> list[str]:
-    """远端上以 prefix 开头的全部 tag 名（不取本地 tag：checkout 可能没取 tag，也可能是别人留下的）。"""
+def remote_tags(prefix: str) -> dict[str, str]:
+    """远端上以 prefix 开头的全部 tag 和各自指向的提交（附注 tag 取 ^{} 那一行）。不取本地 tag：checkout 可能没取 tag，也可能是别人留下的。"""
     repository = os.environ.get("GITHUB_REPOSITORY", "")
     remote = f"https://github.com/{repository}.git" if repository else "origin"
-    listed = git("ls-remote", "--tags", "--refs", remote, f"refs/tags/{prefix}*", check=False)
+    listed = git("ls-remote", "--tags", remote, f"refs/tags/{prefix}*", check=False)
     if listed.returncode != 0:
         raise ReleaseRefError(f"取不到远端的 {prefix}* tag，无法决定这次发哪个 tag：{listed.stderr.strip()}")
-    return [line.split("refs/tags/", 1)[1] for line in listed.stdout.splitlines() if "refs/tags/" in line]
+    plain: dict[str, str] = {}
+    peeled: dict[str, str] = {}
+    for line in listed.stdout.splitlines():
+        commit, _, ref = line.partition("\t")
+        if not ref.startswith("refs/tags/"):
+            continue
+        name = ref[len("refs/tags/"):]
+        if name.endswith("^{}"):
+            peeled[name[:-3]] = commit
+        else:
+            plain[name] = commit
+    return {name: peeled.get(name, commit) for name, commit in plain.items()}
 
 
-def dispatch_tag(prefix: str, version: str, kind: str, stable_only: bool, existing: list[str]) -> tuple[str, str]:
-    """main 上手动发版时要打的 tag 和它的 -beta 后缀；规则与 scripts/release-pr.sh --tag 相同。"""
+def head_commit() -> str:
+    return git("rev-parse", "HEAD").stdout.strip()
+
+
+def dispatch_tag(prefix: str, version: str, kind: str, stable_only: bool, existing: dict[str, str], head: str) -> tuple[str, str]:
+    """main 上手动发版时要打的 tag 和它的 -beta 后缀；规则与 scripts/release-pr.sh --tag 相同。
+
+    同一个提交上已经有这一类 tag 时沿用它，不再报错也不再递增：重跑一次在打完 tag 之后失败的运行（单作业的工作流重跑时会重新算 tag），发的仍是同一个 tag，publish-release.sh 原地覆盖那次的 release，与对这个 tag 手动重跑相同。
+    """
     stable = prefix + version
     if kind == "stable":
+        if existing.get(stable) == head:
+            return stable, ""
         tag, suffix = stable, ""
     else:
         if stable_only:
             raise ReleaseRefError(f"{prefix}* 只发正式版，release 不能选测试版")
         if stable in existing:
             raise ReleaseRefError(f"{stable} 已经发过正式版，测试版要用还没发过正式版的版本号：先经 PR 把版本号加一合进 main")
-        betas = [t[len(stable):] for t in existing if t.startswith(stable + "-beta")]
-        if prefix == "android-v" and betas:
-            raise ReleaseRefError(f"Android 的预览版通道只比 X.Y.Z，{version} 已经有测试版 {stable}{betas[0]}，再发测试版先改版本号")
+        betas = {t[len(stable):]: commit for t, commit in existing.items() if t.startswith(stable + "-beta")}
+        numbered = {int(m.group(1)): commit for b, commit in betas.items() if (m := re.fullmatch(r"-beta\.([1-9][0-9]*)", b))}
         if kind == "beta-bare":
-            suffix = "-beta"
+            if betas.get("-beta") == head:
+                return stable + "-beta", "-beta"
         else:
-            numbers = [int(m.group(1)) for b in betas if (m := re.fullmatch(r"-beta\.([1-9][0-9]*)", b))]
-            suffix = f"-beta.{max(numbers, default=0) + 1}"
+            on_head = [n for n, commit in numbered.items() if commit == head]
+            if on_head:
+                suffix = f"-beta.{max(on_head)}"
+                return stable + suffix, suffix
+        if prefix == "android-v" and betas:
+            raise ReleaseRefError(f"Android 的预览版通道只比 X.Y.Z，{version} 已经有测试版 {stable}{sorted(betas)[0]}，再发测试版先改版本号")
+        suffix = "-beta" if kind == "beta-bare" else f"-beta.{max(numbered, default=0) + 1}"
         tag = stable + suffix
     if tag in existing:
-        raise ReleaseRefError(f"{tag} 在远端已经存在；要重跑它就对这个 tag 手动触发，不要在 main 上再发一次")
+        raise ReleaseRefError(f"{tag} 在远端已经存在、指向别的提交；要重跑它就对这个 tag 手动触发，不要在 main 上再发一次")
     return tag, suffix
 
 
 def resolve(ref: str, prefix: str, tree_version: str | None, requested: str, publish_input: str,
-            stable_only: bool, on_main=is_on_main, release_input: str = "", existing_tags=remote_tags) -> dict[str, str]:
+            stable_only: bool, on_main=is_on_main, release_input: str = "", existing_tags=remote_tags,
+            head=head_commit) -> dict[str, str]:
     requested = requested.strip()
     if requested and not VERSION.fullmatch(requested):
         raise ReleaseRefError(f"version 必须是 X.Y.Z，不是 {requested!r}")
@@ -108,7 +134,7 @@ def resolve(ref: str, prefix: str, tree_version: str | None, requested: str, pub
             raise ReleaseRefError("这个工作流的版本号不在仓库里，在 main 上发版时要填 version")
         if not on_main():
             raise ReleaseRefError("这次构建的提交不是 origin/main 的祖先；只发布已经合进 main 的提交")
-        tag, suffix = dispatch_tag(prefix, version, kind, stable_only, existing_tags(prefix))
+        tag, suffix = dispatch_tag(prefix, version, kind, stable_only, existing_tags(prefix), head())
         print(f"::notice::在 main 上手动发版：这次构建通过后发布 {tag}，tag 由发布作业打在这次构建的提交上", file=sys.stderr)
         return {"version": version, "release": version + suffix, "tag": tag,
                 "prerelease": "true" if suffix else "false", "publish": "true"}

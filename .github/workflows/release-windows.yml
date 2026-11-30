@@ -51,6 +51,7 @@ jobs:
           PROVIDER: ${{ vars.WINDOWS_SIGNING_PROVIDER }}
           TEST: ${{ inputs.signpath_test }}
           PUBLISH: ${{ steps.version.outputs.publish }}
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
           TOKEN_SET: ${{ secrets.SIGNPATH_TOKEN != '' }}
           ORGANIZATION: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
           PROJECT: ${{ vars.SIGNPATH_PROJECT_SLUG }}

@@ -34,9 +34,15 @@ PREFIXES = {
 }
 
 
+HEAD = "f" * 40
+OTHER = "0" * 40
+
+
 def resolve(ref, tree="1.2.3", requested="", publish="", stable_only=False, on_main=True, release="", tags=(), prefix="android-v"):
+    # tags 是远端已有的 tag：列表里的都指向别的提交，字典给出各自指向的提交（HEAD 是这次构建的提交）。
+    existing = dict(tags) if isinstance(tags, dict) else {t: OTHER for t in tags}
     return MODULE.resolve(ref, prefix, tree, requested, publish, stable_only, on_main=lambda: on_main,
-                          release_input=release, existing_tags=lambda _prefix: list(tags))
+                          release_input=release, existing_tags=lambda _prefix: existing, head=lambda: HEAD)
 
 
 class ResolveTests(unittest.TestCase):
@@ -146,6 +152,20 @@ class DispatchReleaseTests(unittest.TestCase):
             resolve("refs/heads/main", release="正式版", tree=None)
         self.assertEqual(resolve("refs/heads/main", release="正式版", tree=None, requested="0.4.0", prefix="web-engine-v")["tag"], "web-engine-v0.4.0")
 
+    def test_a_rerun_on_the_same_commit_reuses_its_tag(self):
+        # 单作业的工作流重跑时重新算 tag：打完 tag 后失败的那次已经留下的 tag 指向同一个提交，沿用它，不再递增也不报错。
+        self.assertEqual(resolve("refs/heads/main", release="正式版", tags={"android-v1.2.3": HEAD})["tag"], "android-v1.2.3")
+        self.assertEqual(resolve("refs/heads/main", release="测试版", tags={"ios-v1.2.3-beta.1": OTHER, "ios-v1.2.3-beta.2": HEAD}, prefix="ios-v")["tag"], "ios-v1.2.3-beta.2")
+        self.assertEqual(resolve("refs/heads/main", release="测试版", tags={"android-v1.2.3-beta.1": HEAD})["release"], "1.2.3-beta.1")
+        self.assertEqual(resolve("refs/heads/main", release="测试版（不带编号）", tags={"linux-v1.2.3-beta": HEAD}, prefix="linux-v")["tag"], "linux-v1.2.3-beta")
+        # 不带编号的测试版不会被当成要沿用的 -beta.N，反之亦然。
+        self.assertEqual(resolve("refs/heads/main", release="测试版", tags={"linux-v1.2.3-beta": HEAD}, prefix="linux-v")["tag"], "linux-v1.2.3-beta.1")
+        with self.assertRaisesRegex(MODULE.ReleaseRefError, "已经存在"):
+            resolve("refs/heads/main", release="测试版（不带编号）", tags={"linux-v1.2.3-beta": OTHER}, prefix="linux-v")
+        # 正式版已经在这个提交上发过，测试版仍然拒绝。
+        with self.assertRaisesRegex(MODULE.ReleaseRefError, "正式版"):
+            resolve("refs/heads/main", release="测试版", tags={"ios-v1.2.3": HEAD}, prefix="ios-v")
+
     def test_a_tag_run_ignores_the_dropdown_and_unknown_choices_fail(self):
         self.assertEqual(resolve("refs/tags/android-v1.2.3", release="测试版")["tag"], "android-v1.2.3")
         with self.assertRaises(MODULE.ReleaseRefError):
@@ -159,7 +179,7 @@ class GitTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.root)
-        self.env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_") and k not in ("GITHUB_OUTPUT", "PUBLISH_INPUT")}
+        self.env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_") and k not in ("GITHUB_OUTPUT", "PUBLISH_INPUT", "RELEASE_INPUT", "GITHUB_REPOSITORY")}
         self.env.update({"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com", "GIT_COMMITTER_NAME": "t",
                          "GIT_COMMITTER_EMAIL": "t@example.com", "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"})
         origin = self.root / "origin"
@@ -180,9 +200,9 @@ class GitTests(unittest.TestCase):
     def git(self, cwd, *args):
         return subprocess.run(["git", *args], cwd=cwd, env=self.env, check=True, capture_output=True, text=True).stdout
 
-    def run_script(self, clone, ref, *extra):
+    def run_script(self, clone, ref, *extra, release=""):
         output = clone / "github-output"
-        env = dict(self.env, GITHUB_REF=ref, GITHUB_OUTPUT=str(output))
+        env = dict(self.env, GITHUB_REF=ref, GITHUB_OUTPUT=str(output), RELEASE_INPUT=release)
         done = subprocess.run([sys.executable, str(SCRIPT), "--prefix", "android-v", "--version-file", "version.txt", *extra],
                               cwd=clone, env=env, capture_output=True, text=True, timeout=60)
         written = output.read_text() if output.exists() else ""
@@ -212,6 +232,24 @@ class GitTests(unittest.TestCase):
             self.assertIn("origin/main", done.stderr, name)
             self.assertEqual(written, "", name)
 
+    def test_a_dispatch_on_main_reads_the_remote_tags_and_peels_annotated_ones(self):
+        main = self.git(self.origin, "rev-parse", "main").strip()
+        first = self.git(self.origin, "rev-list", "--max-parents=0", "main").strip()
+        self.git(self.origin, "tag", "-a", "-m", "x", "android-v1.2.2", first)
+        clone = self.clone("dispatch", "main")
+        done, written = self.run_script(clone, "refs/heads/main", release="测试版")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("tag=android-v1.2.3-beta.1\n", written)
+        # 那次运行打的附注 tag 指向这个提交：重跑沿用它；Android 不能在别的提交上再打第二个。
+        self.git(self.origin, "tag", "-a", "-m", "x", "android-v1.2.3-beta.1", main)
+        done, written = self.run_script(clone, "refs/heads/main", release="测试版")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("tag=android-v1.2.3-beta.1\n", written)
+        self.git(self.origin, "tag", "-f", "-a", "-m", "x", "android-v1.2.3-beta.1", first)
+        done, _ = self.run_script(clone, "refs/heads/main", release="测试版")
+        self.assertNotEqual(done.returncode, 0)
+        self.assertIn("Android", done.stderr)
+
     def test_a_shallow_clone_of_main_still_passes(self):
         clone = self.clone("shallow-on", "main", "--depth", "1")
         done, _ = self.run_script(clone, "refs/tags/android-v1.2.3")
@@ -220,45 +258,72 @@ class GitTests(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which("bash") and shutil.which("git"), "bash or git is not installed")
 class CreateReleaseTagTests(unittest.TestCase):
-    """create-release-tag.sh 对着一个假的 gh：tag 不在时建附注 tag 和 ref，已在且指向同一个提交时什么都不建，指向别处时失败。"""
+    """create-release-tag.sh 在一个真的 git 远端上查 tag，建 tag 时调用的 gh 是假的：tag 不在时建附注 tag 和 ref，已在且指向同一个提交时（附注或轻量）什么都不建，指向别处时失败，远端读不到时失败而不是当作不存在。"""
 
-    SHA = "a" * 40
-
-    def run_script(self, existing):
-        root = Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, root)
-        log = root / "calls"
-        fake = root / "gh"
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.root)
+        self.env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        self.env.update({"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com", "GIT_COMMITTER_NAME": "t",
+                         "GIT_COMMITTER_EMAIL": "t@example.com", "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"})
+        self.origin = self.root / "origin"
+        self.git(self.root, "init", "-q", "-b", "main", str(self.origin))
+        for name in ("first", "second"):
+            (self.origin / name).write_text(name)
+            self.git(self.origin, "add", name)
+            self.git(self.origin, "commit", "-q", "-m", name)
+        self.first = self.git(self.origin, "rev-parse", "HEAD~1").strip()
+        self.second = self.git(self.origin, "rev-parse", "HEAD").strip()
+        self.clone = self.root / "clone"
+        self.git(self.root, "clone", "-q", "--no-local", self.origin.as_uri(), str(self.clone))
+        self.log = self.root / "calls"
+        bin_dir = self.root / "bin"
+        bin_dir.mkdir()
+        fake = bin_dir / "gh"
+        # 真的 gh 遇到 HTTP 错误时把错误正文打到 stdout；这里只模拟建 tag 的两次 POST。
         fake.write_text("#!/usr/bin/env bash\n"
                         "echo \"$*\" >> \"$LOG\"\n"
                         "case \"$*\" in\n"
-                        "  *commits/refs/tags/*) [[ -n \"$EXISTING\" ]] && echo \"$EXISTING\" || exit 1 ;;\n"
                         "  *git/tags*) echo bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb ;;\n"
                         "esac\n")
         fake.chmod(0o755)
-        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-        env.update(PATH=f"{root}:{env['PATH']}", LOG=str(log), EXISTING=existing)
-        done = subprocess.run(["bash", str(ROOT / "scripts/create-release-tag.sh"), "macos-v1.2.3", self.SHA],
-                              cwd=root, env=env, capture_output=True, text=True, timeout=60)
-        return done, log.read_text() if log.exists() else ""
+        self.env.update(PATH=f"{bin_dir}:{self.env['PATH']}", LOG=str(self.log))
+
+    def git(self, cwd, *args):
+        return subprocess.run(["git", *args], cwd=cwd, env=self.env, check=True, capture_output=True, text=True).stdout
+
+    def run_script(self, target):
+        done = subprocess.run(["bash", str(ROOT / "scripts/create-release-tag.sh"), "macos-v1.2.3", target],
+                              cwd=self.clone, env=self.env, capture_output=True, text=True, timeout=60)
+        return done, self.log.read_text() if self.log.exists() else ""
 
     def test_a_missing_tag_is_created_as_an_annotated_tag(self):
-        done, calls = self.run_script("")
+        done, calls = self.run_script(self.second)
         self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertIn(f"git/tags -f tag=macos-v1.2.3 -f message=macos-v1.2.3 -f object={self.SHA} -f type=commit", calls)
+        self.assertIn(f"git/tags -f tag=macos-v1.2.3 -f message=macos-v1.2.3 -f object={self.second} -f type=commit", calls)
         self.assertIn("git/refs -f ref=refs/tags/macos-v1.2.3 -f sha=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", calls)
 
-    def test_a_tag_on_the_same_commit_is_left_alone(self):
-        done, calls = self.run_script(self.SHA)
-        self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertNotIn("-X POST", calls)
+    def test_a_tag_on_the_same_commit_is_left_alone_and_fetched(self):
+        for kind in (("-a", "-m", "x"), ()):
+            with self.subTest(annotated=bool(kind)):
+                self.git(self.origin, "tag", "-f", *kind, "macos-v1.2.3", self.second)
+                done, calls = self.run_script(self.second)
+                self.assertEqual(done.returncode, 0, done.stderr)
+                self.assertNotIn("-X POST", calls)
+                self.assertEqual(self.git(self.clone, "rev-parse", "macos-v1.2.3^{commit}").strip(), self.second)
 
     def test_a_tag_on_another_commit_is_never_moved(self):
-        done, calls = self.run_script("c" * 40)
+        self.git(self.origin, "tag", "-a", "-m", "x", "macos-v1.2.3", self.first)
+        done, calls = self.run_script(self.second)
         self.assertNotEqual(done.returncode, 0)
         self.assertIn("never moved", done.stderr)
         self.assertNotIn("-X POST", calls)
 
+    def test_an_unreadable_remote_fails_instead_of_creating(self):
+        self.git(self.clone, "remote", "set-url", "origin", (self.root / "gone").as_uri())
+        done, calls = self.run_script(self.second)
+        self.assertNotEqual(done.returncode, 0)
+        self.assertNotIn("-X POST", calls)
 
 class WorkflowTests(unittest.TestCase):
     def test_every_release_workflow_is_tag_triggered_and_resolves_through_the_script(self):
