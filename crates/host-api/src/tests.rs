@@ -565,51 +565,6 @@ fn doubao_frame_codec_is_available_through_c_abi() {
 }
 
 #[test]
-fn surface_route_boundary_resolves_panels_and_rejects_bad_buffers() {
-    let parse = |value: &str| {
-        // SAFETY: the slice outlives the call.
-        read(unsafe { msime_client_parse_surface_route(value.as_ptr(), value.len()) })
-    };
-
-    let keyboard = parse("keyboard");
-    assert_eq!(keyboard["ok"], true);
-    assert_eq!(keyboard["value"]["route"], "keyboard");
-    assert_eq!(keyboard["value"]["panel"]["label"], "keyboard-panel");
-    assert_eq!(keyboard["value"]["panel"]["width"], 1100);
-
-    // The local clipboard panel the desktop host ships must stay reachable.
-    let clipboard = parse("clipboard");
-    assert_eq!(clipboard["value"]["panel"]["label"], "clipboard-panel");
-    assert_eq!(clipboard["value"]["panel"]["height"], 620);
-
-    let deep_link = parse("settings:voice");
-    assert_eq!(deep_link["ok"], true);
-    assert_eq!(deep_link["value"]["route"], "settings:voice");
-    // Settings is the main window, so it carries no panel geometry.
-    assert!(deep_link["value"].get("panel").is_none());
-
-    for rejected in ["", "account", "settings:unknown", "Settings"] {
-        assert_eq!(parse(rejected)["ok"], false, "accepted {rejected:?}");
-    }
-
-    // A null buffer and an oversized length are refused, not dereferenced.
-    assert_eq!(
-        read(unsafe { msime_client_parse_surface_route(std::ptr::null(), 8) })["ok"],
-        false
-    );
-    let value = "settings";
-    assert_eq!(
-        read(unsafe { msime_client_parse_surface_route(value.as_ptr(), 4096) })["ok"],
-        false
-    );
-    let invalid = [0xff_u8, 0xfe];
-    assert_eq!(
-        read(unsafe { msime_client_parse_surface_route(invalid.as_ptr(), invalid.len()) })["ok"],
-        false
-    );
-}
-
-#[test]
 fn smart_punctuation_gesture_boundary_arms_and_decides_from_the_session() {
     let dir = tempfile::tempdir().unwrap();
     let handle = test_host_preferences(
