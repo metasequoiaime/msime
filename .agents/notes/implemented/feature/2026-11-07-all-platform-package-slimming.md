@@ -42,6 +42,6 @@ Windows 现代 full 与 pinyin 安装包省略三组可选资源，原生设置�
 
 ## Consequences
 
-full 与 pinyin 的 Windows 现代安装包以及鸿蒙、Android 的对应瘦包可少带约 222.8 MiB；wubi 版本少带约 63.5 MiB；日文版保留日文主资源。用户第一次选用被省略的方案时，在原生设置的方案组看到对应词库状态和安装入口；需要点击下载或从文件导入，完成后下一次取得焦点即可使用。
+full 与 pinyin 的 Windows 现代安装包以及鸿蒙、Android 的对应瘦包可少带约 222.8 MiB；wubi 版本少带约 63.5 MiB；日文版保留日文主资源。用户第一次选用被省略的方案时，在原生设置的方案组看到对应词库状态和安装入口；需要点击下载或从文件导入，完成后下一次取得焦点即可使用。Windows 原生设置应用此后改为打开窗口和改方案时自动补齐，见 [Windows 设置应用补齐已保存方案需要的词库](../bug-fix/2026-11-30-windows-scheme-pack-autofill.md)。
 
 Windows 原生设备断言定位资源行的状态 `TextBlock`（`resource-pack-<id>-state`）和独立动作，不把装饰用 `Border` 当 UIA 容器。CI 失败截图已经显示内置状态文字，旧断言依赖父容器查找，无法确认这一可见状态；保留内置、移走文件、恢复文件三阶段与下载/导入按钮断言。

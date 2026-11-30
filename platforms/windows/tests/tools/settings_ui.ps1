@@ -119,6 +119,7 @@ $outputPath = (Resolve-Path -LiteralPath $OutputDirectory).Path
 $state = Join-Path ([IO.Path]::GetTempPath()) ('msime-settings-ui-' + [Guid]::NewGuid())
 $oldState = $env:MSIME_CLIENT_STATE_DIR
 $oldHostOptions = $env:MSIME_CLIENT_HOST_OPTIONS
+$oldResourcePackFill = $env:MSIME_SETTINGS_NO_RESOURCE_PACK_FILL
 $pages = @('typing', 'lexicon', 'shortcuts', 'expression', 'voice', 'osk', 'themes', 'candidate', 'toolbar', 'clip', 'ai', 'plugins', 'stats', 'account', 'dev', 'about')
 $process = $null
 # 用仓库许可明确的合成皮肤验证真实设置卡片；颜色块让缺图和旧模式都能被屏幕像素发现。
@@ -1384,6 +1385,8 @@ function Save-Window($element, [string]$file) {
 try {
     New-Item -ItemType Directory -Force $state | Out-Null
     $env:MSIME_CLIENT_STATE_DIR = $state
+    # 切到五笔等方案时设置应用会在后台补下载方案词库（#12011）；这里的合成窗口不联网，也要让后面的五笔码表断言看到「未安装」。
+    $env:MSIME_SETTINGS_NO_RESOURCE_PACK_FILL = '1'
     if ($VoiceHotkeyOnly) {
         if (-not [SettingsWindowProbe]::SetDllDirectory([IO.Path]::GetDirectoryName($programPath))) { throw 'Settings DLL path could not be set' }
         $defaults = [SettingsWindowProbe]::DefaultPreferences() | ConvertFrom-Json
@@ -2263,6 +2266,7 @@ try {
     if ($process -and -not $process.HasExited) { Stop-Process -Id $process.Id -Force }
     [SettingsWindowProbe]::SetDllDirectory($null) | Out-Null
     $env:MSIME_CLIENT_STATE_DIR = $oldState
+    $env:MSIME_SETTINGS_NO_RESOURCE_PACK_FILL = $oldResourcePackFill
     Remove-Item -LiteralPath $state -Recurse -Force -ErrorAction SilentlyContinue
 }
 
