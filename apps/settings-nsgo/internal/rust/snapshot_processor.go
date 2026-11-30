@@ -5,11 +5,8 @@ package rust
 import (
 	"bufio"
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"hash"
 	"io"
 	"os"
 	"sync"
@@ -19,15 +16,11 @@ import (
 
 	"msime/core/base/sjson"
 	"msime/core/base/storage"
-	"msime/core/dictionary/snapshot"
-	"msime/core/engine"
 	"msime/core/svc"
 )
 
 type hostSnapshotProcessor struct {
-	host        *hostAPITransport
-	readVersion func(snapshot.VersionPaths) (string, error)
-	stage       func(engine.SnapshotStagePaths, string, string, uint32, uint32, engine.SnapshotRecordStream) (engine.SnapshotStagePaths, error)
+	host *hostAPITransport
 }
 
 type snapshotPrepareRequest struct {
@@ -46,8 +39,7 @@ type snapshotResponse struct {
 }
 
 type snapshotVersionResponse struct {
-	Version    string `json:"version"`
-	Generation string `json:"generation"`
+	Version string `json:"version"`
 }
 
 func decodeSnapshotResponse(raw []byte) (json.RawMessage, error) {
@@ -70,33 +62,51 @@ func decodeSnapshotVersion(raw []byte) (string, error) {
 		return "", err
 	}
 	var response snapshotVersionResponse
-	if err := json.Unmarshal(value, &response); err != nil {
+	if err := json.Unmarshal(value, &response); err != nil || response.Version == "" {
 		return "", errors.New("snapshot version response is invalid")
 	}
-	return snapshot.LocalVersion(response.Generation, response.Version)
+	return response.Version, nil
 }
 
 func (p *hostSnapshotProcessor) version(options []byte) (string, error) {
 	if len(options) == 0 {
 		return "", errors.New("snapshot options are empty")
 	}
-	if p.readVersion != nil {
-		paths, err := svc.SnapshotVersionPaths(options)
-		if err != nil {
-			return "", err
-		}
-		return p.readVersion(paths)
-	}
-	if p.host.snapshotVersion == nil {
-		return "", errors.New("snapshot version unavailable")
-	}
 	params := append([]byte(nil), options...)
+	if err := p.checkEngineRevision(params); err != nil {
+		return "", err
+	}
 	ptr, length := bytesArgForSnapshot(params)
 	raw, err := takeCString(p.host.snapshotVersion(ptr, length), p.host.free)
 	if err != nil {
 		return "", err
 	}
 	return decodeSnapshotVersion(raw)
+}
+
+type snapshotEnginePaths struct {
+	Resources    string `json:"resources"`
+	UserData     string `json:"user_data"`
+	Cache        string `json:"cache"`
+	Dictionaries string `json:"dictionaries"`
+}
+
+// checkEngineRevision makes the Go snapshot path use the formal Engine ABI when
+// the loaded image provides ABI 1.4. Older host-api images retain the existing
+// snapshot-version fallback until they are rebuilt with that ABI.
+func (p *hostSnapshotProcessor) checkEngineRevision(options []byte) error {
+	if p.host.engine == nil || p.host.engine.ABIVersion()&0xffff < 4 {
+		return nil
+	}
+	var paths snapshotEnginePaths
+	if err := sjson.Unmarshal(options, &paths); err != nil || paths.Resources == "" || paths.UserData == "" || paths.Cache == "" || paths.Dictionaries == "" {
+		return errors.New("snapshot options are invalid")
+	}
+	_, err := p.host.engine.DictionaryStateRevision(paths.Resources, paths.UserData, paths.Cache, paths.Dictionaries)
+	if err != nil {
+		return err
+	}
+	return nil
 }
 
 // bytesArgForSnapshot keeps the direct C call sites readable without exposing the transport helper.
@@ -116,20 +126,9 @@ func (p *hostSnapshotProcessor) DurableLocalVersion(options []byte) (string, err
 }
 
 type snapshotReader struct {
-	read     *bufio.Reader
-	limit    *io.LimitedReader
-	hash     hash.Hash
-	expected string
-	ctx      context.Context
-}
-
-func newSnapshotReader(ctx context.Context, file *os.File, expected string) *snapshotReader {
-	limit := &io.LimitedReader{R: file, N: int64(snapshot.MaxBytes) + 1}
-	digest := sha256.New()
-	return &snapshotReader{
-		read:  bufio.NewReaderSize(io.TeeReader(limit, digest), snapshot.MaxLineBytes+1),
-		limit: limit, hash: digest, expected: expected, ctx: ctx,
-	}
+	file *os.File
+	read *bufio.Reader
+	ctx  context.Context
 }
 
 var snapshotReaders = struct {
@@ -178,42 +177,24 @@ func readSnapshotRecord(_ purego.CDecl, context uintptr, buffer *byte, capacity 
 	if reader == nil || buffer == nil || capacity == 0 || capacity > uintptr(^uint(0)>>1) {
 		return result
 	}
-	return reader.next(unsafeBytes(buffer, int(capacity)))
-}
-
-func (reader *snapshotReader) next(buffer []byte) int64 {
-	for reader.ctx.Err() == nil {
-		line, err := reader.read.ReadSlice('\n')
-		if errors.Is(err, io.EOF) && len(line) == 0 {
-			// Engine 只有在收到成功 EOF 时才提交暂存事务。
-			if reader.limit.N == 0 || hex.EncodeToString(reader.hash.Sum(nil)) != reader.expected {
-				return -1
-			}
-			return 0
-		}
-		if err != nil && !errors.Is(err, io.EOF) {
-			return -1
-		}
-		if len(line) > 0 && line[len(line)-1] == '\n' {
-			line = line[:len(line)-1]
-		}
-		if len(line) == 0 || line[len(line)-1] == '\r' || len(line) > len(buffer) {
-			return -1
-		}
-		var record hostSnapshotRecord
-		if err := json.Unmarshal(line, &record); err != nil {
-			return -1
-		}
-		switch record.Type {
-		case "header", "entry", "footer":
-			continue
-		case "overlay", "position", "selection":
-			return int64(copy(buffer, line))
-		default:
-			return -1
-		}
+	if err := reader.ctx.Err(); err != nil {
+		return result
 	}
-	return -1
+	line, err := reader.read.ReadBytes('\n')
+	if errors.Is(err, io.EOF) && len(line) == 0 {
+		return 0
+	}
+	if err != nil && !errors.Is(err, io.EOF) {
+		return result
+	}
+	if len(line) > 0 && line[len(line)-1] == '\n' {
+		line = line[:len(line)-1]
+	}
+	if len(line) == 0 || (len(line) > 0 && line[len(line)-1] == '\r') || uintptr(len(line)) > capacity {
+		return result
+	}
+	copy(unsafeBytes(buffer, int(capacity))[:len(line)], line)
+	return int64(len(line))
 }
 
 // unsafeBytes is isolated so the callback's C memory copy remains visibly bounded.
@@ -222,14 +203,11 @@ func unsafeBytes(pointer *byte, length int) []byte {
 }
 
 func (p *hostSnapshotProcessor) PrepareSnapshot(ctx context.Context, request svc.SnapshotPrepareRequest) (svc.PreparedSnapshot, error) {
-	if p.stage != nil {
-		return p.prepareEngineSnapshot(ctx, request)
-	}
 	file, err := storage.OpenPrivateFileIn(request.SnapshotPath)
 	if err != nil {
 		return svc.PreparedSnapshot{}, err
 	}
-	reader := newSnapshotReader(ctx, file, request.SnapshotSHA256)
+	reader := &snapshotReader{file: file, read: bufio.NewReaderSize(file, 65_536), ctx: ctx}
 	contextID := registerSnapshotReader(reader)
 	defer func() {
 		unregisterSnapshotReader(contextID)
@@ -259,7 +237,13 @@ func (p *hostSnapshotProcessor) PrepareSnapshot(ctx context.Context, request svc
 	handle := prepared.Handle
 	return svc.PreparedSnapshot{
 		Activate: func(expectedDigest string) (string, error) {
-			if err := p.activate(handle, expectedDigest); err != nil {
+			digest := []byte(expectedDigest)
+			ptr, length := bytesArgForSnapshot(digest)
+			raw, err := takeCString(p.host.snapshotActivate(handle, ptr, length), p.host.free)
+			if err != nil {
+				return "", err
+			}
+			if _, err := decodeSnapshotResponse(raw); err != nil {
 				return "", err
 			}
 			return p.version(options)
@@ -273,21 +257,4 @@ func (p *hostSnapshotProcessor) PrepareSnapshot(ctx context.Context, request svc
 			return err
 		},
 	}, nil
-}
-
-func (p *hostSnapshotProcessor) activate(handle uint64, expectedDigest string) error {
-	digest := []byte(expectedDigest)
-	ptr, length := bytesArgForSnapshot(digest)
-	var result *byte
-	if p.host.snapshotPublish != nil {
-		result = p.host.snapshotPublish(handle, ptr, length, snapshotPublishCallback())
-	} else {
-		result = p.host.snapshotActivate(handle, ptr, length)
-	}
-	raw, err := takeCString(result, p.host.free)
-	if err != nil {
-		return err
-	}
-	_, err = decodeSnapshotResponse(raw)
-	return err
 }

@@ -24,10 +24,24 @@ import (
 	"msime/settings-nsgo/internal/hostenv"
 )
 
+// settingsHostABI is the msime_settings_host_abi value this client speaks.
+const settingsHostABI = 1
+
 // library is a loaded host library: symbol lookup and unloading, implemented per OS by open_unix.go and open_windows.go.
 type library interface {
 	lookup(name string) (uintptr, error)
 	close() error
+}
+
+// puregoTransport 调用过渡期的 libmsime_settings_host。每个绑定函数都返回 *byte，避免把 uintptr 转回指针。
+type puregoTransport struct {
+	lib  library
+	abi  func() int32
+	init func(*byte, uintptr) *byte
+	call func(*byte, uintptr, *byte, uintptr) *byte
+	free func(*byte)
+
+	closed atomic.Bool
 }
 
 // hostAPITransport 调用最终的 libmsime_host_api，并把同一份库交给 Go Engine 绑定。
@@ -40,14 +54,13 @@ type hostAPITransport struct {
 	snapshotPrepare       func(*byte, uintptr, uintptr, uintptr) *byte
 	snapshotDiscard       func(uint64) *byte
 	snapshotActivate      func(uint64, *byte, uintptr) *byte
-	snapshotPublish       func(uint64, *byte, uintptr, uintptr) *byte
 	translationGlossSave  func(*byte, uintptr, *byte, uintptr) *byte
 	candidateGlossRequest func(*byte, uintptr, *byte, uintptr) *byte
 	engine                *engine.Engine
 	closed                atomic.Bool
 }
 
-// openPurego 从桌面包指定的 host-api 动态库加载宿主与 Engine。
+// openPurego 优先打开 host-api。旧 settings-host 仍保留为迁移期间的回退。
 func openPurego(path string) (Transport, error) {
 	if !filepath.IsAbs(path) {
 		return nil, fmt.Errorf("rust: host library path %q is not absolute", path)
@@ -59,7 +72,10 @@ func openPurego(path string) (Transport, error) {
 	if err != nil {
 		return nil, err
 	}
-	return openHostAPI(path, lib)
+	if _, err := lib.lookup("msime_client_abi_version"); err == nil {
+		return openHostAPI(path, lib)
+	}
+	return openSettingsHost(lib)
 }
 
 func openHostAPI(path string, lib library) (Transport, error) {
@@ -79,6 +95,10 @@ func openHostAPI(path string, lib library) (Transport, error) {
 		{&t.abi, "msime_client_abi_version"},
 		{&t.call, "msime_client_call"},
 		{&t.free, "msime_client_string_free"},
+		{&t.snapshotVersion, "msime_client_snapshot_version"},
+		{&t.snapshotPrepare, "msime_client_snapshot_prepare"},
+		{&t.snapshotDiscard, "msime_client_snapshot_discard"},
+		{&t.snapshotActivate, "msime_client_snapshot_activate"},
 		{&t.translationGlossSave, "msime_client_translation_gloss_save"},
 		{&t.candidateGlossRequest, "msime_client_candidate_gloss_request"},
 	} {
@@ -97,27 +117,36 @@ func openHostAPI(path string, lib library) (Transport, error) {
 		return nil, fmt.Errorf("rust: open Engine from host-api: %w", err)
 	}
 	t.engine = selected
-	if uint16(selected.ABIVersion()) < 22 {
-		if err := bind(&t.snapshotPrepare, "msime_client_snapshot_prepare"); err != nil {
+	return t, nil
+}
+
+func openSettingsHost(lib library) (Transport, error) {
+	t := &puregoTransport{lib: lib}
+	bind := func(fptr any, name string) error {
+		addr, err := lib.lookup(name)
+		if err != nil {
+			return fmt.Errorf("rust: %s: %w", name, err)
+		}
+		purego.RegisterFunc(fptr, addr)
+		return nil
+	}
+	for _, b := range []struct {
+		fptr any
+		name string
+	}{
+		{&t.abi, "msime_settings_host_abi"},
+		{&t.init, "msime_settings_host_init"},
+		{&t.call, "msime_settings_host_call"},
+		{&t.free, "msime_settings_host_string_free"},
+	} {
+		if err := bind(b.fptr, b.name); err != nil {
 			_ = lib.close()
 			return nil, err
-		}
-		if err := bind(&t.snapshotDiscard, "msime_client_snapshot_discard"); err != nil {
-			_ = lib.close()
-			return nil, err
-		}
-		if err := bind(&t.snapshotPublish, "msime_client_snapshot_activate_with_publisher"); err != nil {
-			if err := bind(&t.snapshotActivate, "msime_client_snapshot_activate"); err != nil {
-				_ = lib.close()
-				return nil, err
-			}
 		}
 	}
-	if uint16(selected.ABIVersion()) < 4 {
-		if err := bind(&t.snapshotVersion, "msime_client_snapshot_version"); err != nil {
-			_ = lib.close()
-			return nil, err
-		}
+	if got := t.abi(); got != settingsHostABI {
+		_ = lib.close()
+		return nil, fmt.Errorf("rust: msime_settings_host_abi is %d, want %d", got, settingsHostABI)
 	}
 	return t, nil
 }
@@ -165,14 +194,7 @@ func (t *hostAPITransport) ScriptModuleValidator() svc.ScriptModuleValidator {
 
 // SnapshotProcessor 返回同一份 host-api 镜像的快照准备与激活适配器。
 func (t *hostAPITransport) SnapshotProcessor() svc.SnapshotProcessor {
-	processor := &hostSnapshotProcessor{host: t}
-	if t.engine != nil && uint16(t.engine.ABIVersion()) >= 22 {
-		processor.stage = t.engine.SnapshotStage
-	}
-	if t.engine != nil && uint16(t.engine.ABIVersion()) >= 4 {
-		processor.readVersion = t.engine.ReadSnapshotLocalVersion
-	}
-	return processor
+	return &hostSnapshotProcessor{host: t}
 }
 
 // TranslationGlossSaver 返回同一份 host-api 镜像的释义持久化适配器。
@@ -383,6 +405,40 @@ func (t *hostAPITransport) Call(ctx context.Context, method string, params []byt
 
 // Close 阻止新调用。Engine 和 Rust worker 线程仍在使用 host-api 镜像，因此保持映射。
 func (t *hostAPITransport) Close() error {
+	t.closed.Store(true)
+	return nil
+}
+
+// Init calls msime_settings_host_init with params ({platform, edition, host_options_path}).
+func (t *puregoTransport) Init(_ context.Context, params []byte) ([]byte, error) {
+	if t.closed.Load() {
+		return nil, ErrClosed
+	}
+	p, n := bytesArg(params)
+	out := t.init(p, n)
+	runtime.KeepAlive(params)
+	return takeCString(out, t.free)
+}
+
+// Call forwards to msime_settings_host_call. The C call cannot be interrupted, so ctx is only checked before it starts.
+func (t *puregoTransport) Call(ctx context.Context, method string, params []byte) ([]byte, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if t.closed.Load() {
+		return nil, ErrClosed
+	}
+	m := []byte(method)
+	mp, mn := bytesArg(m)
+	pp, pn := bytesArg(params)
+	out := t.call(mp, mn, pp, pn)
+	runtime.KeepAlive(m)
+	runtime.KeepAlive(params)
+	return takeCString(out, t.free)
+}
+
+// Close makes later calls fail with ErrClosed; calls already in the library finish normally. The library stays mapped: worker threads the Rust side started may still be running its code, and unloading under them would crash the process.
+func (t *puregoTransport) Close() error {
 	t.closed.Store(true)
 	return nil
 }

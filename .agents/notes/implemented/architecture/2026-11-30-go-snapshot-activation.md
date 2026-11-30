@@ -31,3 +31,7 @@ Go 与 Engine 的激活边界验证覆盖实际动态库往返、源版本变化
 - [Engine 词库快照暂存 ABI](2026-11-20-engine-snapshot-stage-abi.md) 定义暂存结果与记录流。
 - [快照激活绑定目录句柄](../bug-fix/2026-10-09-snapshot-activation-directory-binding.md) 与 [快照激活回执绑定父目录句柄](../bug-fix/2026-10-10-snapshot-activation-receipt-parent-handle.md) 约束目录与回执的发布时序。
 - [词库快照队列边界](2026-11-20-snapshot-queue-go-boundary.md) 负责请求、入列摘要和状态。
+
+## Superseded
+
+Engine ABI 1.22 的激活门面已由[移除 Engine 快照激活 Rust 门面](../simplification/2026-12-01-remove-engine-snapshot-activation-rust.md)取代。Host API 的激活实现和目录事务继续有效。
