@@ -33,3 +33,14 @@ func accountAnonymousCall(r *Request, d *Deps, request accountRequest, operation
 	}
 	return OK(nil)
 }
+
+func accountVoiceDeleteWithoutNetwork(directory string) []byte {
+	identity, err := account.AnonymousIdentityInDirectory(directory).Saved()
+	if err != nil {
+		return accountDetailedError(err)
+	}
+	if identity == nil {
+		return OK(nil)
+	}
+	return Err(account.Unavailable.Code(), nil)
+}
