@@ -70,8 +70,11 @@ func accountCloudClipboard(r *Request, d *Deps) []byte {
 	if sjson.Unmarshal(request.Action, &action) != nil || !accountCloudClipboardActionValid(action) {
 		return Err(account.Invalid.Code(), nil)
 	}
-	if request.Directory == nil || request.SessionStore != nil || d.Network == nil {
+	if request.Directory == nil || request.SessionStore != nil {
 		return accountCloudClipboardRust(r, d.Rust)
+	}
+	if d.Network == nil {
+		return Err(account.Unavailable.Code(), nil)
 	}
 	if d.E2ECodec == nil && !accountCloudClipboardDirectOperation(action.Operation) {
 		return Err("engine_unavailable", nil)

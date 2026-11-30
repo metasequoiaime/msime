@@ -8,7 +8,7 @@ Status: implemented
 
 ## Decision
 
-Go 将 `delete`、`set_enabled`、`pin`、`set_retention` 和 `clear` 识别为直接账号动作。目录会话、网络服务和账号凭据边界保持不变，这些动作使用没有 Engine 的普通 `account.Session`，调用现有的账号客户端 HTTP 方法。列表、添加、设备管理和重置继续要求 `E2ECodec`，缺少时返回 `engine_unavailable`，不调用 Rust。
+Go 将 `delete`、`set_enabled`、`pin`、`set_retention` 和 `clear` 识别为直接账号动作。目录会话、网络服务和账号凭据边界保持不变，这些动作使用没有 Engine 的普通 `account.Session`，调用现有的账号客户端 HTTP 方法。列表、添加、设备管理和重置继续要求 `E2ECodec`，缺少时返回 `engine_unavailable`，不调用 Rust。目录会话缺少网络服务时由 Go 返回 `account_unavailable`，边界见[账号云剪贴板无网络边界迁到 Go](./2026-12-01-account-cloud-clipboard-no-network.md)。
 
 本片细化了[账号云剪贴板移除桌面 E2E Rust 回退](2026-11-21-account-cloud-clipboard-e2e-fallback-removal.md)的 Engine 边界。原笔记中“目录请求缺少 Engine 直接报错”的规则现在只适用于真正经端到端驱动的动作，移动 `session_store`、旧目录和 WebDAV 来源仍不进入这条 Go 路径。
 
