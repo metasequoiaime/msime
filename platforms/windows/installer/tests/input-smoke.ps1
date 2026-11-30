@@ -52,7 +52,7 @@ try {
     if (-not (Test-Pipe)) { throw "installed Server did not listen on $pipe within 60 seconds" }
     Write-Output "ok: installed Server listens on $pipe"
 
-    # windows-11-arm 的镜像开机后停在 Windows 11 首次登录的隐私设置页（「Choose privacy settings for your device」），这个全屏的 Windows.UI.Core.CoreWindow 一直占着前台，探针的编辑器激活不了。只在一次性的 GitHub Actions runner 上关掉占着前台的 CoreWindow 所在的进程，开发机上不碰。
+    # windows-11-arm 的镜像开机后停在 Windows 11 首次登录的隐私设置页（「Choose privacy settings for your device」），这个全屏的 Windows.UI.Core.CoreWindow 一直占着前台，探针的编辑器激活不了；关掉它之后，前台还会依次落到搜索（SearchHost）和开始菜单（StartMenuExperienceHost）的 CoreWindow 上。只在一次性的 GitHub Actions runner 上，把占着前台的 CoreWindow 所在的进程逐个关掉（最多五次），开发机上不碰。
     if ($env:GITHUB_ACTIONS -eq 'true') {
         Add-Type -Namespace MsimeInputSmoke -Name Foreground -MemberDefinition @'
 [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
