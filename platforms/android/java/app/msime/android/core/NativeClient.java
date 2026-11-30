@@ -111,8 +111,6 @@ public final class NativeClient {
     }
     /** 皮肤试用的结束与崩溃恢复。写偏好，在工作线程调用。 */
     public static String keyboardSkinTrial(String request) { return TextPolicy.utf8(keyboardSkinTrialRaw(utf8(request))); }
-    /** 社区皮肤安装并开始试用。写偏好与两个加锁文件，在工作线程调用。 */
-    public static String communitySkinInstall(String request) { return TextPolicy.utf8(communitySkinInstallRaw(utf8(request))); }
     /** 一个按键音包校验后的文件清单 `{state_root,sound_packs,pack}`。读文件，不在按键路径上调用。 */
     public static String keySoundPack(String request) { return TextPolicy.utf8(keySoundPackRaw(utf8(request))); }
     /** 离线世界时钟 `{directory,action}`；加载、修改和快照统一在工作线程调用。 */
@@ -1207,7 +1205,6 @@ public final class NativeClient {
     private static native byte[] pluginsRaw(byte[] request);
     private static native byte[] communityResourceLibraryRaw(byte[] request);
     private static native byte[] keyboardSkinTrialRaw(byte[] request);
-    private static native byte[] communitySkinInstallRaw(byte[] request);
     private static native byte[] keySoundPackRaw(byte[] request);
     private static native byte[] worldClockRaw(byte[] request);
     private static native byte[] commonPhrasesRaw(byte[] request);

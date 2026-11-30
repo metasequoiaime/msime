@@ -6747,7 +6747,7 @@ fn installing_a_community_skin_is_one_step_so_a_failed_import_ends_its_trial() {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path().to_str().unwrap().to_owned();
     let install = |request: String| {
-        read(unsafe { msime_client_community_skin_install(request.as_ptr(), request.len()) })
+        read(unsafe { crate::ffi::host::community_skin_install(request.as_ptr(), request.len()) })
     };
     let trial = |request: String| {
         read(unsafe { msime_client_keyboard_skin_trial(request.as_ptr(), request.len()) })
@@ -6827,7 +6827,7 @@ fn installing_a_community_skin_is_one_step_so_a_failed_import_ends_its_trial() {
         false
     );
     assert_eq!(
-        read(unsafe { msime_client_community_skin_install(std::ptr::null(), 0) })["ok"],
+        read(unsafe { crate::ffi::host::community_skin_install(std::ptr::null(), 0) })["ok"],
         false
     );
     assert_eq!(

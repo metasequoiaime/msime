@@ -1898,11 +1898,7 @@ struct CommunitySkinInstallResponse {
 /// hands over a design it already has.
 /// # Safety
 /// `request` points to `length` readable UTF-8 JSON bytes. Null is rejected.
-#[no_mangle]
-pub unsafe extern "C" fn msime_client_community_skin_install(
-    request: *const u8,
-    length: usize,
-) -> *mut c_char {
+pub(crate) unsafe fn community_skin_install(request: *const u8, length: usize) -> *mut c_char {
     response(|| {
         if request.is_null() || length > 9_000_000 {
             return Err("community_storage".into());
@@ -1926,7 +1922,7 @@ pub unsafe extern "C" fn msime_client_community_skin_install(
     })
 }
 
-/// 把下载好的社区键盘皮肤装上：先开始试用、再导入皮肤库，导入失败就结束试用、不保留，返回 `{skin, trial}`。`directory` 是状态根目录的绝对路径。`msime_client_community_skin_install` 和 `msime_client_community` 的 `keyboard_skin_install` 共用它；错误是 `keyboard_skin_trial_code` 和 `custom_skin_library_code` 的码。
+/// 把下载好的社区键盘皮肤装上：先开始试用、再导入皮肤库，导入失败就结束试用、不保留，返回 `{skin, trial}`。`directory` 是状态根目录的绝对路径。dispatcher 的 `community_skin_install` 和 `msime_client_community` 的 `keyboard_skin_install` 共用它；错误是 `keyboard_skin_trial_code` 和 `custom_skin_library_code` 的码。
 pub(super) fn install_downloaded_keyboard_skin(
     directory: &Path,
     id: msime_client_core::uuid::Uuid,

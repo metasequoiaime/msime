@@ -1257,9 +1257,6 @@ JNIEXPORT jbyteArray JNICALL Java_app_msime_android_NativeClient_communityResour
 JNIEXPORT jbyteArray JNICALL Java_app_msime_android_NativeClient_keyboardSkinTrialRaw(JNIEnv *env, jclass, jbyteArray request) {
     return bounded_request(env, request, kSkinTrialLimit, msime_client_keyboard_skin_trial);
 }
-JNIEXPORT jbyteArray JNICALL Java_app_msime_android_NativeClient_communitySkinInstallRaw(JNIEnv *env, jclass, jbyteArray request) {
-    return bounded_request(env, request, kCommunitySkinInstallLimit, msime_client_community_skin_install);
-}
 JNIEXPORT jbyteArray JNICALL Java_app_msime_android_NativeClient_keySoundPackRaw(JNIEnv *env, jclass, jbyteArray request) {
     return bounded_request(env, request, kKeySoundPackLimit, msime_client_key_sound_pack);
 }

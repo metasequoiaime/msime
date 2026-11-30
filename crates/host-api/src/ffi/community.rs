@@ -33,7 +33,7 @@ use msime_client_services::skin::community::BackendCommunitySkinService;
 
 /// 请求的上限：发布词包时请求里带着整份词条，加上皮肤预览图的 base64，4 MiB 足够；目录各最多 16 KiB。
 const MAX_REQUEST_BYTES: usize = 4 * 1024 * 1024;
-/// 发布键盘皮肤时设计里可能带着照片背景，入口处放宽到与 `msime_client_community_skin_install` 相同的 9,000,000 字节；解析出操作后，除 `keyboard_skin_publish` 外仍按 [`MAX_REQUEST_BYTES`] 拒绝。
+/// 发布键盘皮肤时设计里可能带着照片背景，入口处放宽到与 dispatcher 的 `community_skin_install` 相同的 9,000,000 字节；解析出操作后，除 `keyboard_skin_publish` 外仍按 [`MAX_REQUEST_BYTES`] 拒绝。
 const MAX_KEYBOARD_SKIN_PUBLISH_BYTES: usize = 9_000_000;
 const MAX_DIRECTORY_BYTES: usize = 16 * 1024;
 
