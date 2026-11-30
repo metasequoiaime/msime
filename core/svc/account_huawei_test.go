@@ -98,3 +98,15 @@ func TestAccountLegacyHuaweiChallengeUsesGoAfterAdoption(t *testing.T) {
 		t.Fatalf("legacy session remains: %v", err)
 	}
 }
+
+func TestAccountHuaweiChallengeWithoutNetworkDoesNotCallRust(t *testing.T) {
+	fallback := &accountRustRecorder{}
+	raw := accountRequestCall(&Request{
+		Ctx:    context.Background(),
+		Method: "account",
+		Params: []byte(`{"directory":"` + t.TempDir() + `","action":{"operation":"huawei_challenge"}}`),
+	}, &Deps{Rust: fallback})
+	if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
+		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
+	}
+}
