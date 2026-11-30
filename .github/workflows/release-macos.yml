@@ -1,10 +1,11 @@
 name: Release macOS
-# 发版就是在 main 上推 macos-vX.Y.Z（正式版）或 macos-vX.Y.Z-beta.N（测试版，prerelease，Sparkle 测试版通道）tag（AGENTS.md「发版」）。推 tag 的运行没有输入，各输入取默认值。在别的 ref 上手动触发只构建；ref 是已有的 tag 时与推送它相同。
+# 发版就是在 main 上推 macos-vX.Y.Z（正式版）或 macos-vX.Y.Z-beta.N（测试版，prerelease，Sparkle 测试版通道）tag（AGENTS.md「发版」）。推 tag 的运行没有输入，各输入取默认值。在 main 上手动触发、把 release 下拉选成测试版或正式版时，这次运行按版本号自己打 tag 并发布，不用再推 tag（scripts/release-ref.py、scripts/create-release-tag.sh）；在别的 ref 上手动触发只构建；ref 是已有的 tag 时与推送它相同。
 on:
   push:
     tags: ['macos-v*']
   workflow_dispatch:
     inputs:
+      release: {description: "在 main 上手动触发时发版：按版本号打 tag（测试版取下一个 -beta.N）、推上去并发布，见 scripts/release-ref.py；在 tag 上手动触发时不起作用，看 publish", required: false, default: 不发布, type: choice, options: [不发布, 测试版, 正式版]}
       version: {description: Semantic version (defaults to platforms/macos/version.txt; on a tag it must equal the tag's version), required: false, type: string}
       build_number: {description: 唯一的 macOS bundle 构建号（缺省由所构建提交的时间算出）, required: false, type: string}
       publish: {description: Publish when the ref is a macos-v tag (a run on any other ref only uploads workflow artifacts), required: false, default: true, type: boolean}
@@ -90,7 +91,7 @@ jobs:
       # The packages keep the plain X.Y.Z (Info.plist, versionName, Tauri, deb and rpm metadata take nothing else); the release name and title carry the tag's -beta.N, if any, and a beta is always published as a prerelease. The in-app update check (crates/client-services/src/update_check.rs) skips it on the stable channel, but on the beta channel it offers -beta.N releases and the background check notifies about them, so a beta release, and a re-run that replaces one in place with a new run ID, reaches every user who chose the beta channel. scripts/release-ref.py checks a macos-v tag against the version file and origin/main before anything is built; a run on any other ref only builds.
       - id: version
         name: Resolve independent macOS version
-        env: {REQUESTED: "${{ inputs.version }}", REQUESTED_BUILD_NUMBER: "${{ inputs.build_number }}", REQUESTED_APPCAST_CHANNEL: "${{ inputs.appcast_channel }}", PUBLISH_INPUT: "${{ inputs.publish }}"}
+        env: {REQUESTED: "${{ inputs.version }}", REQUESTED_BUILD_NUMBER: "${{ inputs.build_number }}", REQUESTED_APPCAST_CHANNEL: "${{ inputs.appcast_channel }}", PUBLISH_INPUT: "${{ inputs.publish }}", RELEASE_INPUT: "${{ inputs.release }}"}
         run: |
           set -euo pipefail
           # release-ref.py appends version, release, tag, prerelease and publish to GITHUB_OUTPUT itself; the steps below read the version as value.
@@ -286,15 +287,20 @@ jobs:
           name: msime-macos-${{ steps.version.outputs.value }}
           path: dist/
           if-no-files-found: error
+      # 在 main 上手动发版（release 下拉）时 tag 还不存在：发布前用 GITHUB_TOKEN 把它打在这次构建的提交上，GITHUB_TOKEN 推的 tag 不会再触发一次推 tag 的发布；推 tag 的运行里它已经在，这一步只核对它指向这个提交（scripts/create-release-tag.sh）。
+      - name: Create the release tag
+        if: ${{ steps.version.outputs.publish == 'true' }}
+        env: {GH_TOKEN: "${{ github.token }}", TAG: "macos-v${{ steps.version.outputs.release }}"}
+        run: bash scripts/create-release-tag.sh "$TAG" "$(git rev-parse HEAD)"
       # Only a run on a release tag that scripts/release-ref.py accepted publishes, and the release goes on that tag's commit (git rev-parse HEAD); a build of any other ref stays a workflow artifact.
       - name: Publish independent macOS release
         if: ${{ steps.version.outputs.publish == 'true' }}
-        # The release goes on the pushed tag; the workflow never creates one. RELEASE_PUBLISH_TOKEN (org secret, a fine-grained token with Contents and Workflows write) publishes it, falling back to GITHUB_TOKEN without the secret, as on a fork. scripts/publish-release.sh never writes the tag ref, not even on a re-run: a ref update made with this token raises a tag push event and would start a second release run.
+        # The release goes on the tag the "Create the release tag" step made sure of: the pushed tag, or for a release dispatched on main the one that step just created. RELEASE_PUBLISH_TOKEN (org secret, a fine-grained token with Contents and Workflows write) publishes it, falling back to GITHUB_TOKEN without the secret, as on a fork. scripts/publish-release.sh never writes the tag ref, not even on a re-run: a ref update made with this token raises a tag push event and would start a second release run.
         env: {GH_TOKEN: "${{ secrets.RELEASE_PUBLISH_TOKEN || github.token }}", VERSION: "${{ steps.version.outputs.value }}", RELEASE: "${{ steps.version.outputs.release }}", PRERELEASE: "${{ steps.version.outputs.prerelease }}", EVERYAPI_RELEASE_NOTES_TOKEN: "${{ secrets.EVERYAPI_RELEASE_NOTES_TOKEN }}", EVERYAPI_RELEASE_NOTES_MODEL: "${{ vars.EVERYAPI_RELEASE_NOTES_MODEL }}"}
         run: |
           tag="macos-v${RELEASE}"
           [[ "$RELEASE" == "$VERSION" ]] || export PRERELEASE=true
-          # The pushed tag already exists, and a re-run for the same version overwrites its release (scripts/publish-release.sh), so the notes start at the release before it rather than at its own tag. A final release starts at the previous final release, a -beta.N one at the latest release of either kind.
+          # The tag already exists by now, and a re-run for the same version overwrites its release (scripts/publish-release.sh), so the notes start at the release before it rather than at its own tag. A final release starts at the previous final release, a -beta.N one at the latest release of either kind.
           stable='^macos-v[0-9]+\.[0-9]+\.[0-9]+$'; [[ "$RELEASE" == "$VERSION" ]] || stable=.
           start=$(git tag --list 'macos-v*' --sort=-v:refname | grep -vxF "$tag" | grep -E "$stable" | head -1 || true)
           python3 scripts/generate-release-notes.py --platform macos --version "$RELEASE" --start-tag "$start" --end-ref "$(git rev-parse HEAD)" --output changes.md

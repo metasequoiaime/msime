@@ -4,12 +4,13 @@ name: Release msime-engine-capi
 #
 # 归档三个：Linux x86_64（glibc，在 Ubuntu 22.04 上构建，需要的 glibc 版本由下面的检查卡住）、macOS universal（arm64 和 x86_64 用 lipo 合成一份，macOS 11 起）、Windows x86_64 MSVC。每个都是 cargo cinstall --release 装出的头文件、共享库与静态库和 .pc，加上许可证、第三方声明和源码位置，由 crates/engine-capi/packaging/package.sh 打包；打完之后解到别的目录，用 crates/engine-capi/tests/c-example.sh --prefix 编译 C 示例并在夹具词库上运行（macOS 上两个架构各跑一遍），过不了的归档不会上传。数据包由 crates/engine-capi/packaging/data-pack.py 按 resources/desktop-dictionary.lock.json 下载并逐个校验，之后 smoke 作业照 README 的「快速上手」，用 pkg-config 和 cc 把 Linux 归档里的示例编出来，在数据包上打字上屏。
 #
-# 改了这个 workflow 或 crates/engine-capi 的 PR 上照样跑全部构建、打包、数据包和 smoke，产物作为 workflow artifact 上传，不建 release，所以 PR 自己的 CI 就证明发布流程能走通。只有 msime-engine-capi-v tag 的运行才建 release，建在这个 tag 上：scripts/release-ref.py 先核对 tag 的版本号等于 Cargo.toml 的、被打 tag 的提交在 origin/main 上，只接受正式版；这个 tag 已经有 release 时失败（发出去的 release 不替换，要修正就改版本号再发）。在别的 ref 上手动触发只构建；ref 是已有的 tag 时与推送它相同。release 从不标为 latest，仓库的「最新发布」留给应用；tag 以 msime-engine-capi-v 开头，应用内的更新检查只认 <平台>-v 前缀（crates/client-services/src/update_check.rs），不会把它当成某个平台的版本。
+# 改了这个 workflow 或 crates/engine-capi 的 PR 上照样跑全部构建、打包、数据包和 smoke，产物作为 workflow artifact 上传，不建 release，所以 PR 自己的 CI 就证明发布流程能走通。只有 msime-engine-capi-v tag 的运行才建 release，建在这个 tag 上：scripts/release-ref.py 先核对 tag 的版本号等于 Cargo.toml 的、被打 tag 的提交在 origin/main 上，只接受正式版；这个 tag 已经有 release 时失败（发出去的 release 不替换，要修正就改版本号再发）。在 main 上手动触发、把 release 下拉选成测试版或正式版时，这次运行按版本号自己打 tag 并发布，不用再推 tag（scripts/release-ref.py、scripts/create-release-tag.sh）；在别的 ref 上手动触发只构建；ref 是已有的 tag 时与推送它相同。release 从不标为 latest，仓库的「最新发布」留给应用；tag 以 msime-engine-capi-v 开头，应用内的更新检查只认 <平台>-v 前缀（crates/client-services/src/update_check.rs），不会把它当成某个平台的版本。
 on:
   push:
     tags: ['msime-engine-capi-v*']
   workflow_dispatch:
     inputs:
+      release: {description: "在 main 上手动触发时发版：按版本号打 tag（测试版取下一个 -beta.N）、推上去并发布，见 scripts/release-ref.py；在 tag 上手动触发时不起作用，看 publish", required: false, default: 不发布, type: choice, options: [不发布, 正式版]}
       publish: {description: "Create the release of the msime-engine-capi-v tag the run is on, with the archives and the data pack (a run on any other ref only uploads workflow artifacts)", required: false, default: true, type: boolean}
   pull_request:
     paths:
@@ -36,6 +37,7 @@ jobs:
       - id: resolve
         env:
           PUBLISH_INPUT: "${{ inputs.publish }}"
+          RELEASE_INPUT: "${{ inputs.release }}"
           GH_TOKEN: "${{ github.token }}"
         run: |
           set -euo pipefail
@@ -233,10 +235,26 @@ jobs:
     needs: [version, build, data, smoke]
     runs-on: depot-ubuntu-24.04
     timeout-minutes: 15
-    permissions: {contents: write}
+    # actions: write 只用来在 main 上手动发版后对新 tag 触发 release-engine-crates.yml。
+    permissions: {contents: write, actions: write}
     steps:
+      # Only for scripts/create-release-tag.sh.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {sparse-checkout: scripts/create-release-tag.sh, sparse-checkout-cone-mode: false, persist-credentials: false}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: {path: dist, merge-multiple: true}
+      # 在 main 上手动发版（release 下拉）时 tag 还不存在：上传和发布前用 GITHUB_TOKEN 把它打在这次构建的提交上，GITHUB_TOKEN 推的 tag 不会再触发一次推 tag 的发布；推 tag 的运行里它已经在，这一步只核对它指向这个提交（scripts/create-release-tag.sh）。
+      - name: Create the release tag
+        id: tag
+        env: {GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}", TAG: "msime-engine-capi-v${{ needs.version.outputs.version }}", SHA: "${{ github.sha }}", REF: "${{ github.ref }}"}
+        run: |
+          set -euo pipefail
+          bash scripts/create-release-tag.sh "$TAG" "$SHA"
+          # 推 C 接口 tag 时 release-engine-crates.yml 也被这次 push 触发、把它传到 crates.io；在 main 上手动发版没有 push 事件，所以对刚打的 tag 手动触发它，与推 tag 相同。
+          if [[ "$REF" != "refs/tags/$TAG" ]]; then
+            gh workflow run release-engine-crates.yml --ref "$TAG"
+            echo "Dispatched release-engine-crates.yml on $TAG for the crates.io upload"
+          fi
       - name: Create the release
         env:
           GH_TOKEN: "${{ github.token }}"
@@ -263,5 +281,5 @@ jobs:
             echo
             echo "库的代码是 MPL-2.0，链接进去的第三方 crate 和编进引擎的数据表保留各自的许可证（归档里的 LICENSE、licenses/、THIRD_PARTY_NOTICES.txt 和 SOURCE.txt）。用法从 [README 的「快速上手」](https://github.com/metasequoiaime/msime/blob/${SHA}/crates/engine-capi/README.md#快速上手) 开始。校验值在 SHA256SUMS。"
           } > "$notes"
-          # The release goes on the pushed tag; --verify-tag refuses to create a tag that is not there.
+          # The release goes on the tag created or checked above; --verify-tag refuses to create a tag that is not there.
           gh release create "msime-engine-capi-v${VERSION}" "${assets[@]}" SHA256SUMS --verify-tag --title "msime-engine-capi ${VERSION}" --notes-file "$notes" --latest=false

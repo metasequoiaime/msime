@@ -1,6 +1,6 @@
 name: Release Web Engine
 
-# 构建网页内置输入法用的引擎包（msime-engine-wasm 的 wasm、加载代码、裁剪后的拼音库和五笔 86 库、整句模型、NOTICE、清单和校验和）以及 npm 包 @msime/web-engine（另带辅助码表和粤语词库）。发版就是在 main 上推 web-engine-vX.Y.Z tag（AGENTS.md「发版」）：scripts/release-ref.py 核对被打 tag 的提交在 origin/main 上（网页引擎的版本号不在仓库里，只取自 tag），通过后发布为这个 tag 的 release 并发布到 npm。只有正式版：npm 的 latest 会被接入方的 ^ 版本范围和不带版本号的 CDN 地址自动取走，带 -beta 的 tag 直接失败。在别的 ref 上手动触发只构建；ref 是已有的 tag 时与推送它相同。
+# 构建网页内置输入法用的引擎包（msime-engine-wasm 的 wasm、加载代码、裁剪后的拼音库和五笔 86 库、整句模型、NOTICE、清单和校验和）以及 npm 包 @msime/web-engine（另带辅助码表和粤语词库）。发版就是在 main 上推 web-engine-vX.Y.Z tag（AGENTS.md「发版」）：scripts/release-ref.py 核对被打 tag 的提交在 origin/main 上（网页引擎的版本号不在仓库里，只取自 tag），通过后发布为这个 tag 的 release 并发布到 npm。只有正式版：npm 的 latest 会被接入方的 ^ 版本范围和不带版本号的 CDN 地址自动取走，带 -beta 的 tag 直接失败。在 main 上手动触发、把 release 下拉选成测试版或正式版时，这次运行按版本号自己打 tag 并发布，不用再推 tag（scripts/release-ref.py、scripts/create-release-tag.sh）；在别的 ref 上手动触发只构建；ref 是已有的 tag 时与推送它相同。
 #
 # TapTapGo 在 data/msime/web-engine.lock.json 里按 sha256 和大小钉住这个 release 的每个文件，构建时下载并逐个校验。因此发布出去的 release 不能删除，附件也不能替换：哪怕只是重新上传同名文件，已经钉住它的每个构建都会校验失败。要修正就发一个新版本号。
 #
@@ -10,6 +10,7 @@ on:
     tags: ['web-engine-v*']
   workflow_dispatch:
     inputs:
+      release: {description: "在 main 上手动触发时发版：按版本号打 tag（测试版取下一个 -beta.N）、推上去并发布，见 scripts/release-ref.py；在 tag 上手动触发时不起作用，看 publish。版本号不在仓库里，发版时要填 version", required: false, default: 不发布, type: choice, options: [不发布, 正式版]}
       version: {description: "Semantic version of a build that is not on a tag; empty takes the highest existing web-engine-v release plus one patch, or 0.1.0 for the first. On a tag it must be empty or equal the tag's version", required: false, default: "", type: string}
       publish: {description: "Publish when the ref is a web-engine-v tag, as its release and to npm (a run on any other ref only uploads workflow artifacts)", required: false, default: true, type: boolean}
       # 门槛按 GitHub 的 ubuntu-24.04 runner 校准：同一份 wasm 在 Apple Silicon 开发机上 p95 约 27-30 ms，在这个 runner 上约 64 ms。100 ms 给共享 runner 的抖动留约 1.5 倍余量，仍能拦下明显的变慢，并低于慢帧熔断的 120 ms（过了那条线模型会被关掉）。
@@ -28,7 +29,7 @@ jobs:
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       # 发布只在 main 上的 web-engine-v tag：从哪个提交发就决定了所有接入方拿到什么，所以必须是合进 main 的提交（AGENTS.md「发版」）。放在构建之前，tag 不对几秒内就失败，不用等构建跑完。
       - id: version
-        env: {REQUESTED: "${{ inputs.version }}", PUBLISH_INPUT: "${{ inputs.publish }}", MAX_P95: "${{ inputs.max_p95_ms || '100' }}", GH_TOKEN: "${{ github.token }}"}
+        env: {REQUESTED: "${{ inputs.version }}", PUBLISH_INPUT: "${{ inputs.publish }}", RELEASE_INPUT: "${{ inputs.release }}", MAX_P95: "${{ inputs.max_p95_ms || '100' }}", GH_TOKEN: "${{ github.token }}"}
         run: |
           set -euo pipefail
           [[ "$MAX_P95" =~ ^[0-9]+(\.[0-9]+)?$ ]] || { echo "max_p95_ms must be a number, got '$MAX_P95'" >&2; exit 1; }
@@ -151,17 +152,26 @@ jobs:
     runs-on: ubuntu-24.04
     permissions: {contents: write}
     steps:
-      # Only for scripts/publish-release.sh, which overwrites a release of the same version.
+      # Only for scripts/create-release-tag.sh and scripts/publish-release.sh, which overwrites a release of the same version.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: {sparse-checkout: scripts/publish-release.sh, sparse-checkout-cone-mode: false, persist-credentials: false}
+        with:
+          sparse-checkout: |
+            scripts/create-release-tag.sh
+            scripts/publish-release.sh
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: {name: "web-engine-${{ needs.build.outputs.version }}", path: dist}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: {name: "web-engine-npm-${{ needs.build.outputs.version }}", path: npm}
-      # 构建的可以是任意 ref 的提交，所以只有 release-ref.py 核对过的 web-engine-v tag 才发布；否则构建一次功能分支就会发出一个公开且不能撤回的 release。
+      # 在 main 上手动发版（release 下拉）时 tag 还不存在：发布前用 GITHUB_TOKEN 把它打在构建的提交上，GITHUB_TOKEN 推的 tag 不会再触发一次推 tag 的发布；推 tag 的运行里它已经在，这一步只核对它指向这个提交（scripts/create-release-tag.sh）。
+      - name: Create the release tag
+        env: {GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}", TAG: "web-engine-v${{ needs.build.outputs.version }}", SOURCE_SHA: "${{ needs.build.outputs.sha }}"}
+        run: bash scripts/create-release-tag.sh "$TAG" "$SOURCE_SHA"
+      # 构建的可以是任意 ref 的提交，所以只有 release-ref.py 核对过的 web-engine-v tag，或 main 上选了正式版的手动发版才发布；否则构建一次功能分支就会发出一个公开且不能撤回的 release。
       # 5. 发布 web-engine-vX.Y.Z，带上 dist/ 里的全部文件。不标为 latest：仓库的最新版本应当仍是客户端的发布。
       - name: Publish web engine release
-        # The release goes on the pushed tag; the workflow never creates one. RELEASE_PUBLISH_TOKEN (org secret, a fine-grained token with Contents and Workflows write) publishes it, falling back to GITHUB_TOKEN without the secret, as on a fork. scripts/publish-release.sh never writes the tag ref, not even on a re-run: a ref update made with this token raises a tag push event and would start a second release run.
+        # The release goes on the tag the "Create the release tag" step made sure of: the pushed tag, or for a release dispatched on main the one that step just created. RELEASE_PUBLISH_TOKEN (org secret, a fine-grained token with Contents and Workflows write) publishes it, falling back to GITHUB_TOKEN without the secret, as on a fork. scripts/publish-release.sh never writes the tag ref, not even on a re-run: a ref update made with this token raises a tag push event and would start a second release run.
         env: {GH_TOKEN: "${{ secrets.RELEASE_PUBLISH_TOKEN || github.token }}", GH_REPO: "${{ github.repository }}", VERSION: "${{ needs.build.outputs.version }}", SOURCE_SHA: "${{ needs.build.outputs.sha }}"}
         run: |
           set -euo pipefail

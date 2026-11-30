@@ -2,7 +2,7 @@ name: Release msime-pack
 
 # 构建脚本插件的作者工具 msime-pack（crates/pack-tool）：macOS universal（arm64 和 x86_64 两份合成一个）、Windows x64、Linux x64（musl 静态链接，不挑发行版的 glibc 版本），在 pack-tool-v tag 上发布为这个 tag 的 release。作者照 docs/plugins.md「从零写一个插件」下载它，不用克隆仓库。
 #
-# 发版就是在 main 上推 pack-tool-vX.Y.Z（正式版）或 pack-tool-vX.Y.Z-beta.N（测试版，prerelease）tag，同各平台的 Release 工作流（AGENTS.md「发版」）。scripts/release-ref.py 核对被打 tag 的提交在 origin/main 上（打包工具的版本号不在仓库里，只取自 tag）。在别的 ref 上手动触发只构建；ref 是已有的 tag 时与推送它相同。tag 以 pack-tool-v 开头，应用内的更新检查只认 <平台>-v 前缀（crates/client-services/src/update_check.rs），不会把它当成某个平台的版本；也从不标为 latest，仓库的「最新发布」留给应用。发出去的 release 不替换：这个 tag 已经有 release 时失败，要修正就推一个新版本号的 tag。
+# 发版就是在 main 上推 pack-tool-vX.Y.Z（正式版）或 pack-tool-vX.Y.Z-beta.N（测试版，prerelease）tag，同各平台的 Release 工作流（AGENTS.md「发版」）。scripts/release-ref.py 核对被打 tag 的提交在 origin/main 上（打包工具的版本号不在仓库里，只取自 tag）。在 main 上手动触发、把 release 下拉选成测试版或正式版时，这次运行按版本号自己打 tag 并发布，不用再推 tag（scripts/release-ref.py、scripts/create-release-tag.sh）；在别的 ref 上手动触发只构建；ref 是已有的 tag 时与推送它相同。tag 以 pack-tool-v 开头，应用内的更新检查只认 <平台>-v 前缀（crates/client-services/src/update_check.rs），不会把它当成某个平台的版本；也从不标为 latest，仓库的「最新发布」留给应用。发出去的 release 不替换：这个 tag 已经有 release 时失败，要修正就推一个新版本号的 tag。
 #
 # macOS 的二进制只有链接器给的 ad-hoc 签名，没有 Developer ID 签名和公证：用浏览器下载的要先去掉隔离属性（xattr -d com.apple.quarantine msime-pack），发布说明里写着。
 on:
@@ -10,6 +10,7 @@ on:
     tags: ['pack-tool-v*']
   workflow_dispatch:
     inputs:
+      release: {description: "在 main 上手动触发时发版：按版本号打 tag（测试版取下一个 -beta.N）、推上去并发布，见 scripts/release-ref.py；在 tag 上手动触发时不起作用，看 publish。版本号不在仓库里，发版时要填 version", required: false, default: 不发布, type: choice, options: [不发布, 测试版, 正式版]}
       version: {description: "Semantic version of a build that is not on a tag; empty takes the highest existing pack-tool-v release plus one patch, or 0.1.0 for the first. On a tag it must be empty or equal the tag's version", required: false, default: "", type: string}
       publish: {description: "Publish when the ref is a pack-tool-v tag (a run on any other ref only uploads workflow artifacts)", required: false, default: true, type: boolean}
 permissions: {contents: read}
@@ -23,7 +24,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {ref: "${{ github.sha }}", persist-credentials: false}
       - id: resolve
-        env: {REQUESTED: "${{ inputs.version }}", PUBLISH_INPUT: "${{ inputs.publish }}", GH_TOKEN: "${{ github.token }}"}
+        env: {REQUESTED: "${{ inputs.version }}", PUBLISH_INPUT: "${{ inputs.publish }}", RELEASE_INPUT: "${{ inputs.release }}", GH_TOKEN: "${{ github.token }}"}
         run: |
           set -euo pipefail
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
@@ -150,8 +151,15 @@ jobs:
     timeout-minutes: 10
     permissions: {contents: write}
     steps:
+      # Only for scripts/create-release-tag.sh.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {sparse-checkout: scripts/create-release-tag.sh, sparse-checkout-cone-mode: false, persist-credentials: false}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: {name: msime-pack-release, path: dist}
+      # 在 main 上手动发版（release 下拉）时 tag 还不存在：发布前用 GITHUB_TOKEN 把它打在构建的提交上，GITHUB_TOKEN 推的 tag 不会再触发一次推 tag 的发布；推 tag 的运行里它已经在，这一步只核对它指向这个提交（scripts/create-release-tag.sh）。
+      - name: Create the release tag
+        env: {GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}", TAG: "pack-tool-v${{ needs.version.outputs.release }}", SHA: "${{ needs.version.outputs.sha }}"}
+        run: bash scripts/create-release-tag.sh "$TAG" "$SHA"
       - name: Create the release
         env:
           GH_TOKEN: "${{ secrets.RELEASE_PUBLISH_TOKEN || github.token }}"
@@ -172,5 +180,5 @@ jobs:
           } > "$notes"
           flags=(--latest=false)
           if [[ "$PRERELEASE" == true ]]; then flags+=(--prerelease); fi
-          # The release goes on the pushed tag; --verify-tag refuses to create a tag that is not there.
+          # The release goes on the tag the step above made sure of; --verify-tag refuses to create a tag that is not there.
           gh release create "$tag" dist/* --verify-tag --title "msime-pack $RELEASE" --notes-file "$notes" "${flags[@]}"

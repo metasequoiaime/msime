@@ -38,7 +38,7 @@
 
 ## 发布前人工确认
 
-六个平台各有独立的发布工作流（`.github/workflows/release-<平台>.yml`），由推送到 `main` 上的平台 tag 触发，版本号取自 `platforms/<平台>/version.txt`，一个平台发版不牵动其余五个。`<平台>-vX.Y.Z` 是正式版；`<平台>-vX.Y.Z-beta.N` 是测试版，自动标为 prerelease；tag 里的版本号与被打 tag 的提交里的 `version.txt` 不一致、或那个提交不在 `main` 上时，工作流在构建前失败（规则见 [AGENTS.md](../AGENTS.md)「发版」）。推 tag 前按下面五条逐项确认。
+六个平台各有独立的发布工作流（`.github/workflows/release-<平台>.yml`），由推送到 `main` 上的平台 tag 触发，也可以在 `main` 上手动触发、把 `release` 下拉选成测试版或正式版，由工作流自己打 tag 发版，版本号取自 `platforms/<平台>/version.txt`，一个平台发版不牵动其余五个。`<平台>-vX.Y.Z` 是正式版；`<平台>-vX.Y.Z-beta.N` 是测试版，自动标为 prerelease；tag 里的版本号与被打 tag 的提交里的 `version.txt` 不一致、或那个提交不在 `main` 上时，工作流在构建前失败（规则见 [AGENTS.md](../AGENTS.md)「发版」）。推 tag 或手动发版前按下面五条逐项确认。
 
 输入引擎的 crate 与 C 接口各有自己的 tag：两者一起改版本号时，先推 `msime-engine-vX.Y.Z`、等它的发布运行成功，再推 `msime-engine-capi-vX.Y.Z`，顺序反过来或同时推，C 接口那次运行会失败（规则见 [AGENTS.md](../AGENTS.md)「发版」）。
 

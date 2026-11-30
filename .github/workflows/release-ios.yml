@@ -1,10 +1,11 @@
 name: Release iOS
-# 发版就是在 main 上推 ios-vX.Y.Z（正式版）或 ios-vX.Y.Z-beta.N（测试版，prerelease）tag（AGENTS.md「发版」）。推 tag 的运行没有输入，各输入取默认值（上传 TestFlight 并送外部组）。在别的 ref 上手动触发只构建；ref 是已有的 tag 时与推送它相同。
+# 发版就是在 main 上推 ios-vX.Y.Z（正式版）或 ios-vX.Y.Z-beta.N（测试版，prerelease）tag（AGENTS.md「发版」）。推 tag 的运行没有输入，各输入取默认值（上传 TestFlight 并送外部组）。在 main 上手动触发、把 release 下拉选成测试版或正式版时，这次运行按版本号自己打 tag 并发布，不用再推 tag（scripts/release-ref.py、scripts/create-release-tag.sh）；在别的 ref 上手动触发只构建；ref 是已有的 tag 时与推送它相同。
 on:
   push:
     tags: ['ios-v*']
   workflow_dispatch:
     inputs:
+      release: {description: "在 main 上手动触发时发版：按版本号打 tag（测试版取下一个 -beta.N）、推上去并发布，见 scripts/release-ref.py；在 tag 上手动触发时不起作用，看 publish", required: false, default: 不发布, type: choice, options: [不发布, 测试版, 正式版]}
       version: {description: Semantic version (defaults to platforms/ios/version.txt; on a tag it must equal the tag's version), required: false, type: string}
       publish: {description: Publish when the ref is an ios-v tag (a run on any other ref only uploads workflow artifacts), required: false, default: true, type: boolean}
       testflight: {description: 签名归档并上传 App Store Connect（内部测试组自动拿到）, required: false, default: true, type: boolean}
@@ -38,7 +39,7 @@ jobs:
       # testflight 和 testflight_external 在推 tag 的运行里没有输入，按手动触发的默认值（true）算。上传和送外部组都在 build job 里、发布之前，推 tag 之后再取消已经来不及，所以推 tag 前把仓库变量 IOS_TAG_TESTFLIGHT_EXTERNAL 设成 false，这次推 tag 的运行就只传内部测试组、不送外部组；不设或设成别的值时照常送。
       - id: version
         name: Resolve independent iOS version
-        env: {REQUESTED: "${{ inputs.version }}", PUBLISH_INPUT: "${{ inputs.publish }}", TESTFLIGHT: "${{ github.event_name == 'push' || inputs.testflight }}", TESTFLIGHT_EXTERNAL: "${{ github.event_name == 'push' && vars.IOS_TAG_TESTFLIGHT_EXTERNAL != 'false' || github.event_name != 'push' && inputs.testflight_external }}"}
+        env: {REQUESTED: "${{ inputs.version }}", PUBLISH_INPUT: "${{ inputs.publish }}", RELEASE_INPUT: "${{ inputs.release }}", TESTFLIGHT: "${{ github.event_name == 'push' || inputs.testflight }}", TESTFLIGHT_EXTERNAL: "${{ github.event_name == 'push' && vars.IOS_TAG_TESTFLIGHT_EXTERNAL != 'false' || github.event_name != 'push' && inputs.testflight_external }}"}
         run: |
           set -euo pipefail
           # release-ref.py appends version, release, tag, prerelease and publish to GITHUB_OUTPUT itself; the steps below read the version as value.
@@ -225,15 +226,20 @@ jobs:
         run: |
           security delete-keychain "$KEYCHAIN" || true
           rm -rf -- "$SIGNING_DIR"
+      # 在 main 上手动发版（release 下拉）时 tag 还不存在：发布前用 GITHUB_TOKEN 把它打在这次构建的提交上，GITHUB_TOKEN 推的 tag 不会再触发一次推 tag 的发布；推 tag 的运行里它已经在，这一步只核对它指向这个提交（scripts/create-release-tag.sh）。
+      - name: Create the release tag
+        if: ${{ steps.version.outputs.publish == 'true' }}
+        env: {GH_TOKEN: "${{ github.token }}", TAG: "ios-v${{ steps.version.outputs.release }}"}
+        run: bash scripts/create-release-tag.sh "$TAG" "$(git rev-parse HEAD)"
       # Only a run on a release tag that scripts/release-ref.py accepted publishes, and the release goes on that tag's commit (git rev-parse HEAD); a build of any other ref stays a workflow artifact.
       - name: Publish independent iOS release
         if: ${{ steps.version.outputs.publish == 'true' }}
-        # The release goes on the pushed tag; the workflow never creates one. RELEASE_PUBLISH_TOKEN (org secret, a fine-grained token with Contents and Workflows write) publishes it, falling back to GITHUB_TOKEN without the secret, as on a fork. scripts/publish-release.sh never writes the tag ref, not even on a re-run: a ref update made with this token raises a tag push event and would start a second release run.
+        # The release goes on the tag the "Create the release tag" step made sure of: the pushed tag, or for a release dispatched on main the one that step just created. RELEASE_PUBLISH_TOKEN (org secret, a fine-grained token with Contents and Workflows write) publishes it, falling back to GITHUB_TOKEN without the secret, as on a fork. scripts/publish-release.sh never writes the tag ref, not even on a re-run: a ref update made with this token raises a tag push event and would start a second release run.
         env: {GH_TOKEN: "${{ secrets.RELEASE_PUBLISH_TOKEN || github.token }}", VERSION: "${{ steps.version.outputs.value }}", RELEASE: "${{ steps.version.outputs.release }}", PRERELEASE: "${{ steps.version.outputs.prerelease }}", EVERYAPI_RELEASE_NOTES_TOKEN: "${{ secrets.EVERYAPI_RELEASE_NOTES_TOKEN }}", EVERYAPI_RELEASE_NOTES_MODEL: "${{ vars.EVERYAPI_RELEASE_NOTES_MODEL }}"}
         run: |
           tag="ios-v${RELEASE}"
           [[ "$RELEASE" == "$VERSION" ]] || export PRERELEASE=true
-          # The pushed tag already exists, and a re-run for the same version overwrites its release (scripts/publish-release.sh), so the notes start at the release before it rather than at its own tag. A final release starts at the previous final release, a -beta.N one at the latest release of either kind.
+          # The tag already exists by now, and a re-run for the same version overwrites its release (scripts/publish-release.sh), so the notes start at the release before it rather than at its own tag. A final release starts at the previous final release, a -beta.N one at the latest release of either kind.
           stable='^ios-v[0-9]+\.[0-9]+\.[0-9]+$'; [[ "$RELEASE" == "$VERSION" ]] || stable=.
           start=$(git tag --list 'ios-v*' --sort=-v:refname | grep -vxF "$tag" | grep -E "$stable" | head -1 || true)
           python3 scripts/generate-release-notes.py --platform ios --version "$RELEASE" --start-tag "$start" --end-ref "$(git rev-parse HEAD)" --output release-notes.md

@@ -78,9 +78,23 @@ gh pr merge <n> --squash --delete-branch
 
 必过检查由仓库的分支规则集定义（2026-10 时是 macOS 15 arm64、macOS 15 x86_64、iOS Simulator、quality / Workflow validation、quality / Dependency review、Android host），以 `gh api repos/metasequoiaime/msime/rulesets` 为准。
 
-## 3. 推 tag 触发发布工作流
+## 3. 推 tag 触发发布工作流（或在 main 上手动发版）
 
-版本号 PR 合入后，在它 squash 出来的那个提交上打 tag 并推送。不要用 `gh release create` 或网页建 tag，也不要在没合进 main 的提交上打：
+另一条路是不推 tag，在 main 上手动触发、用 `release` 下拉发版。
+
+```sh
+gh workflow run release-<os>.yml --ref main -f release=正式版
+```
+
+- `release` 可选：测试版、正式版；Windows、Linux、HarmonyOS 还有「测试版（不带编号）」。
+- `scripts/release-ref.py` 按 main 上的版本号算出 tag，规则与 `release-pr.sh --tag` 相同，测试版取下一个 `-beta.N`。
+- 构建通过后，发布作业用 `GITHUB_TOKEN` 把 tag 打在这次构建的提交上，再发 Release。
+- Windows 走这条路时不用加签名白名单。
+- 网页引擎和打包工具还要 `-f version=X.Y.Z`。
+- 运行的事件是 `workflow_dispatch`，`gh run list --workflow release-<os>.yml --limit 1` 照样拿得到 run id。
+- tag 打在构建开始时 main 的头上，不是某个指定的提交。要发某个特定的合并提交，按下面推 tag。
+
+推 tag：版本号 PR 合入后，在它 squash 出来的那个提交上打 tag 并推送。不要用 `gh release create` 或网页建 tag，也不要在没合进 main 的提交上打：
 
 ```sh
 git fetch -q origin --tags
@@ -96,7 +110,7 @@ gh run watch <id> --exit-status --interval 30        # Android 六个版本并�
 - 推 tag 一次推一个（`scripts/release-pr.sh --tag` 就是这样推的）。一次推上去超过三个 tag 时 GitHub 不为它们产生 push 事件，发布工作流一个都不会启动，也不报错；不要用 `git push --tags`，也不要把几个平台的 tag 写在同一条 `git push` 里。 Windows 正式签名跑在组织的 `windows-signing` runner 组上，它的 workflow 白名单只收具体的 ref、不认 `windows-v*` 通配，所以 `release-pr.sh --tag` 每推一个 `windows-v` tag 就把 `release-windows.yml@refs/tags/<tag>` 加进白名单（只留 main 和最近 5 个 tag），推 Windows tag 的人要有 `admin:org` 权限；手动推 Windows tag 时也要照做，否则签名 job 拿不到 runner。
 - 工作流构建前先核对：tag 里的 `X.Y.Z` 等于这个提交里的版本号，这个提交是 `origin/main` 的祖先。任一不符就失败，什么都不发；这时删掉推错的 tag（`git push origin :refs/tags/<tag>`，本地 `git tag -d <tag>`），改对了再推。GitHub Release 发在推上来的这个 tag 上，工作流不再自己建 tag。
 - 正式版的 tag 是 `<os>-vX.Y.Z`；测试版是 `<os>-vX.Y.Z-beta.N`（`N` 从 1 起，同一版本号每发一次加一；不带编号的 `-beta` 仍被接受，只为兼容旧 tag）。测试版一律是 prerelease，稳定版通道的应用内更新检查不会提供，桌面三平台的测试版、每日构建通道和 Android 的预览版通道提供。**用户要 beta 就打 `-beta.N`**，打在 main 上即可。过渡期例外：用户手上已经装着的 Windows、Linux、HarmonyOS 客户端是 `update_check.rs` 改成认 `-beta.N` 之前的构建，只认不带编号的 `-beta`，所以在那个平台发出第一个包含新解析的正式版之前，测试版打不带编号的 `<os>-vX.Y.Z-beta`（`scripts/release-pr.sh --tag --beta bare <os>`），之后再用 `-beta.N`。Android 的预览版通道只比 `X.Y.Z`（`UpdateApi.pick`），同一个版本号上的第二个测试版不会提供给已经装了第一个的人，正式版也不会，所以 Android 每个 `X.Y.Z` 只打一个测试版 tag，要再发测试版就先改版本号（`release-pr.sh --tag` 会拒绝）。包内版本号是 `X.Y.Z`，所以测试版的 `X.Y.Z` 必须是还没发过正式版的那一版：main 上的 `version.txt` 还等于刚发出的正式版时，先照第 2 步把修订号加一（macOS 0.54.0 之后的测试版就是这样发成 `macos-v0.54.1-beta` 的），再打 `-beta.1`。正式版之后不要再在同一个版本号上打测试版。
-- 以前按分支加的 `-alpha` 已经没有了。只想构建、不发布时，在任意分支上手动触发：`gh workflow run release-<os>.yml --ref <分支>` 只出 workflow artifact，不建 release。对已有 tag 手动触发（`--ref <tag>`）与推送这个 tag 相同，用来重跑一次失败的发布。
+- 以前按分支加的 `-alpha` 已经没有了。只想构建、不发布时，在任意分支上手动触发、`release` 留在默认的「不发布」：`gh workflow run release-<os>.yml --ref <分支>` 只出 workflow artifact，不建 release。对已有 tag 手动触发（`--ref <tag>`）与推送这个 tag 相同，用来重跑一次失败的发布。
 - 推 tag 触发的运行没有输入。iOS 的 TestFlight 上传和送外部组、HarmonyOS 的签名和华为上传都在推 tag 之后马上开始，等它跑起来再取消、改成手动触发已经来不及，所以推 tag 时要用非默认值的，推之前先设仓库变量，这次运行结束后删掉：`gh variable set IOS_TAG_TESTFLIGHT_EXTERNAL --body false`（只传内部测试组、不送外部组）、`gh variable set HARMONY_TAG_APPGALLERY --body none`（也可以是 `upload`、`public-test`）、`gh variable set ANDROID_TAG_PLAY_TRACK --body none`（也可以是 `internal`、`alpha`、`beta`、`production`），删掉用 `gh variable delete <名字>`。对已有 tag 手动触发时直接 `-f testflight_external=false`、`-f appgallery=none`、`-f play_track=none`，不读这些变量。
 - Android 按 `editions.json` 打六个版本（full、wubi、pinyin、japanese、vietnamese、tibetan），任何一个失败整个发布不会发出去（`fail-fast: true`）。签名密钥只在 GitHub 托管 runner 上解码，不要把这个 job 挪到自托管或 Depot。
 - Android 和 macOS 先看这次带进来的词库锁有没有改五笔码表：`git diff <上一个同平台 tag> HEAD -- resources/desktop-dictionary.lock.json` 里 `msime-wubi.db` 那一项的 `sha256` 变了，就是改了。两端的全功能版都不随包带码表，升级后已装的 `wubi` 资源包对不上新锁、随之失效，五笔从键盘里消失，要等用户打开一次设置应用重新取得码表才回来（Android 上还要在弹窗里同意下载）（词库自动更新已下载过同一份码表时从本机复制，不联网）。这种版本要告诉维护者，并在发布说明里写一句「用五笔的朋友升级后请打开一次水杉输入法，按提示下载新的五笔码表」。来龙去脉见 `.agents/notes/implemented/feature/2026-10-28-android-on-demand-wubi.md`。
