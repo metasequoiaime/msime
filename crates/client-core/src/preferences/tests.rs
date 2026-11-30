@@ -10763,6 +10763,36 @@ fn candidate_preedit_area_defaults_on_and_round_trips_independently_of_style() {
     assert!(!restored.show_candidate_preedit_area);
 }
 
+/// 缺字段的旧文档和新装都打开行内预编辑回退（#12025）；关掉后与候选窗口预编辑「不显示」一起存住，恢复默认值时回到开启。
+#[test]
+fn inline_preedit_fallback_defaults_on_and_round_trips() {
+    assert!(Preferences::default().inline_preedit_fallback);
+    let mut value = serde_json::to_value(PreferencesSnapshot::default()).unwrap();
+    value
+        .get_mut("preferences")
+        .and_then(serde_json::Value::as_object_mut)
+        .unwrap()
+        .remove("inline_preedit_fallback");
+    let loaded: PreferencesSnapshot = serde_json::from_value(value).unwrap();
+    assert!(loaded.preferences.inline_preedit_fallback);
+
+    let dir = tempfile::tempdir().unwrap();
+    let store = PreferencesStore::new(dir.path());
+    let mut preferences = loaded.preferences;
+    preferences.candidate_preedit_style = CandidatePreeditStyle::Empty;
+    preferences.inline_preedit_fallback = false;
+    let saved = store.save(0, preferences).unwrap();
+    let stored = store.load().unwrap().preferences;
+    assert!(!stored.inline_preedit_fallback);
+    assert_eq!(stored.candidate_preedit_style, CandidatePreeditStyle::Empty);
+    assert!(
+        saved
+            .preferences
+            .restored_to_defaults()
+            .inline_preedit_fallback
+    );
+}
+
 /// 写一份 `{"format_version": 1, "revision": 5, "preferences": ...}` 到存储的文件，返回写下的字节。
 fn write_document(store: &PreferencesStore, preferences: serde_json::Value) -> Vec<u8> {
     let bytes = serde_json::to_vec_pretty(&serde_json::json!({

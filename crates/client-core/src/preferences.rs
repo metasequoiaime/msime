@@ -1992,6 +1992,9 @@ pub struct Preferences {
     /// Windows 候选窗是否保留预编辑首行；缺字段按开启，`candidate_preedit_style` 仍单独决定首行文字。
     #[serde(default = "enabled_by_default")]
     pub show_candidate_preedit_area: bool,
+    /// Linux Fcitx5：应用不支持行内预编辑（XWayland 应用、部分 JetBrains 前端）时，把正在输入的编码画在候选窗口里，不论 `candidate_preedit_style` 是否为「不显示」。缺字段按开启：看不到自己打的编码比候选窗多一行更糟（#12025）；关掉后回到候选窗口预编辑关闭时不代画的行为（#11164）。韩文等必须内嵌的方案和支持行内预编辑的应用不受影响，其他宿主保留但不读。
+    #[serde(default = "enabled_by_default")]
+    pub inline_preedit_fallback: bool,
     /// Show the current/total page text in Linux candidate panels, independently of preedit. On macOS it also governs the ‹ › page arrows beside that text, so with the logo and the reading hidden too the card loses its top row. Paging by key and wheel is unaffected on both.
     #[serde(default = "enabled_by_default")]
     pub show_candidate_page_number: bool,
@@ -4898,6 +4901,7 @@ impl Default for Preferences {
             candidate_layout: CandidateLayout::default(),
             candidate_preedit_style: CandidatePreeditStyle::default(),
             show_candidate_preedit_area: true,
+            inline_preedit_fallback: true,
             show_candidate_page_number: true,
             show_candidate_status: true,
             tsf_preedit_style: PreeditStyle::default(),

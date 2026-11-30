@@ -156,6 +156,29 @@ test("其他宿主不显示 macOS 数量模式，也不使用保存的自动适�
   expect(screen.getByRole("slider", { name: "每页候选项数量" })).toHaveProperty("value", "5");
 });
 
+// 不支持行内预编辑的应用（XWayland、部分 JetBrains）里画不画编码，只有 Linux 给开关；缺字段按开启（#12025），关掉后存下 false（#11164）。
+test("Linux 预编辑标签提供不支持行内预编辑时的候选窗口回退开关，缺省开启", async () => {
+  const save = await renderAppearance(initial.preferences, "linux");
+  fireEvent.click(screen.getByRole("tab", { name: "预编辑" }));
+  const fallback = screen.getByRole("switch", {
+    name: "不支持行内预编辑的应用里显示编码",
+  }) as HTMLInputElement;
+  expect(fallback.checked).toBe(true);
+  fireEvent.click(fallback);
+  saveSettingsNow();
+  await screen.findByText("已保存");
+  expect(save).toHaveBeenLastCalledWith(
+    expect.any(Number),
+    expect.objectContaining({ inline_preedit_fallback: false }),
+  );
+});
+
+test("macOS 不显示不支持行内预编辑时的回退开关", async () => {
+  await renderAppearance();
+  fireEvent.click(screen.getByRole("tab", { name: "预编辑" }));
+  expect(screen.queryByRole("switch", { name: "不支持行内预编辑的应用里显示编码" })).toBeNull();
+});
+
 test("候选徽标只随 macOS 出现，改动写进同一草稿并保存", async () => {
   const save = await renderAppearance();
   fireEvent.click(screen.getByRole("tab", { name: "窗口样式" }));
