@@ -464,6 +464,7 @@ pub unsafe extern "C" fn msime_client_voice_provider_stream_events(
             callback,
             status_callback,
             None,
+            None,
             context,
         )
     }
