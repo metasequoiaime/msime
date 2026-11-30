@@ -2,7 +2,7 @@
 
 mod batch;
 mod settings;
-pub use batch::{msime_client_local_translation_batch, msime_client_local_translation_query};
+pub use batch::msime_client_local_translation_query;
 pub use settings::msime_client_local_translation_settings;
 
 use crate::*;

@@ -61,25 +61,6 @@ pub(super) fn translate(bytes: &[u8]) -> Result<Value, String> {
     Ok(json!({"translations": translations}))
 }
 
-/// 等待整批候选翻译，返回按原顺序排列的 `translations`。仅限宿主后台线程调用。
-/// # Safety
-/// `request` 必须指向 `length` 个可读字节；JSON 不超过 16 KiB。
-#[no_mangle]
-pub unsafe extern "C" fn msime_client_local_translation_batch(
-    request: *const u8,
-    length: usize,
-) -> *mut c_char {
-    response(|| unsafe {
-        with_bounded_bytes(
-            request,
-            length,
-            16_384,
-            "local_translation_invalid_input",
-            translate,
-        )
-    })
-}
-
 /// 原生宿主的候选查询适配；只取本地推理字段，结果直接用于 apply_translations。
 /// # Safety
 /// `request` 必须指向 `length` 个可读字节，JSON 不超过 16 KiB。

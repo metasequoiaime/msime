@@ -733,7 +733,6 @@ char *msime_client_local_translation_catalog(void);
 char *msime_client_local_translation(const uint8_t *request, size_t length);
 /* 批次请求用 candidates 字符串数组替代 text（1–10 项），共享一个 request_id 和截止时间。
  * 返回 {translations:[...]}，与输入顺序一致。只能在后台线程调用。 */
-char *msime_client_local_translation_batch(const uint8_t *request, size_t length);
 /* translation_query 文档加 request_id，provider 必须是 local；返回 {translations:[{text,translation}]}。
  * 宿主后台线程使用，与单条/批次接口共享取消与截止时间。 */
 char *msime_client_local_translation_query(const uint8_t *request, size_t length);
