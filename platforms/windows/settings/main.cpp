@@ -15211,6 +15211,11 @@ private:
           continue;
       }
       const std::wstring key = L"local_modes." + std::wstring(mode.id);
+      if (mode.id == L"temporary_japanese") {
+        temporary_japanese_row(modes_more, mode, key,
+                               !ism::local_mode_disabled(mode, shift_letter_entry, mention, super_jianpin));
+        continue;
+      }
       // @ 模式决定「@ 地名」可不可用、超级简拼决定「组字后按 / 转超级简拼」可不可用，改它们时重画。
       bool_row(modes_more, 0xE945, std::wstring(mode.title),
                ism::local_mode_description(mode, translation_service), key, mode.default_on,
@@ -15238,6 +15243,53 @@ private:
         number_select_row(frequency, 0xE8EF, L"线性调频步长", L"",
                           L"frequency.linear_step", {1, 2, 3, 4, 5, 6}, 1, L"");
     }
+  }
+
+  // 「临时日语(R 模式)」：没有日文词典时 host-api 把它关掉（`apply_local_mode_resource_gates`），开关却还显示开着，按 Shift+R 什么都不发生（#12010）。词典不可用时在这一行下面说明，并就地给「下载」，与方案页那一行走同一个安装；不自动下载（SchemeResourcePackModel.h 的 `temporary_japanese_hint`）。
+  void temporary_japanese_row(StackPanel const &group, ism::LocalMode const &mode,
+                              std::wstring const &key, bool enabled) {
+    request_sentence_packs();
+    const std::wstring pack = L"japanese";
+    const bool installing = sentence_pack_installing_.count(pack) > 0;
+    const auto hint = msime::settings::scheme_resource::temporary_japanese_hint(
+        sentence_packs_.knowledge, sentence_pack_status(pack), installing);
+    StackPanel below;
+    below.Spacing(6);
+    if (!hint.text.empty()) {
+      auto status = make_text(hint.text, 12, palette_.sub);
+      A11y::SetAutomationId(status, L"temporary-japanese-dictionary-state");
+      below.Children().Append(status);
+    }
+    if (hint.download) {
+      auto download = button_control(L"下载日文词典", [this, pack] { install_sentence_pack(pack, false); }, loaded_);
+      A11y::SetAutomationId(download, L"temporary-japanese-dictionary-download");
+      download.HorizontalAlignment(HorizontalAlignment::Left);
+      below.Children().Append(download);
+    }
+    // 下载失败的说明也画在这里，用户是在这一行点的「下载」。
+    if (const auto error = sentence_pack_errors_.find(pack);
+        error != sentence_pack_errors_.end() && !installing && hint.download) {
+      InfoBar notice;
+      notice.IsOpen(true);
+      notice.IsClosable(false);
+      notice.Severity(InfoBarSeverity::Error);
+      notice.Message(hstring(error->second));
+      A11y::SetLiveSetting(notice, Automation::Peers::AutomationLiveSetting::Assertive);
+      below.Children().Append(notice);
+    }
+    FrameworkElement extra{nullptr};
+    if (below.Children().Size() > 0) {
+      below.Margin(Thickness{0, 6, 0, 0});
+      extra = below;
+    }
+    const std::wstring title(mode.title);
+    add_row(group, 0xE945, title, std::wstring(mode.description),
+            toggle_control(title, document_.Boolean(key, mode.default_on),
+                           [this, key](bool value) {
+                             change([&](PreferencesDocument &doc) { doc.SetBoolean(key, value); }, false);
+                           },
+                           enabled),
+            extra);
   }
 
   // 选择日语、韩语、越南语或藏语时记住被替换的中文方案，切回时回到它；选择中文方案（包括粤拼、注音和笔画）时记住这个方案。在这几种语言之间切换保留记住的方案，因为它们都不是存储接受的中文方案。规则与托盘相同（server_main.cpp 的 store_input_scheme）。

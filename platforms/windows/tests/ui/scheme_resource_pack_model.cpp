@@ -78,4 +78,17 @@ int main() {
   assert(sr::scheme_selection_changed(true, L"japanese", L"quanpin", L"japanese", L"wubi"));
   assert(sr::scheme_selection_changed(false, L"quanpin", L"", L"quanpin", L""));
   assert(!sr::scheme_selection_changed(true, L"japanese", L"wubi", L"japanese", L"wubi"));
+
+  // 临时日语缺日文词典时就地说明并给下载（#12010）；没读回、读失败、已装、随包时不提示，正在下载时只说进度。
+  auto hint = sr::temporary_japanese_hint(sp::Knowledge::known, L"missing", false);
+  assert(hint.download && hint.text.find(L"需要日文词典") != std::wstring_view::npos);
+  assert(sr::temporary_japanese_hint(sp::Knowledge::known, L"outdated", false).download);
+  for (auto state : {L"installed", L"bundled"})
+    assert(sr::temporary_japanese_hint(sp::Knowledge::known, state, false).text.empty());
+  for (auto knowledge : {sp::Knowledge::unknown, sp::Knowledge::failed}) {
+    hint = sr::temporary_japanese_hint(knowledge, L"missing", false);
+    assert(hint.text.empty() && !hint.download);
+  }
+  hint = sr::temporary_japanese_hint(sp::Knowledge::known, L"missing", true);
+  assert(!hint.download && hint.text == L"正在下载和校验日文词典…");
 }
