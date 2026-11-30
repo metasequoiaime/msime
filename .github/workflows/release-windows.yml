@@ -781,6 +781,12 @@ jobs:
           $base = (python platforms/windows/scripts/edition_windows.py field --edition $env:EDITION installer_base_name).Trim()
           if ($LASTEXITCODE -ne 0) { throw 'edition installer name lookup failed' }
           ./platforms/windows/installer/tests/input-smoke.ps1 -Installer "dist/${base}_v$env:VERSION.exe" -Edition $env:EDITION -Probe probe/windows7-tsf-desktop.exe
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: msime-input-smoke-arm64-${{ matrix.edition }}-${{ needs.release.outputs.version }}
+          path: ${{ runner.temp }}/msime-input-smoke-${{ matrix.edition }}/
+          if-no-files-found: ignore
   publish:
     needs: [source, release, coexistence, arm64]
     if: ${{ needs.source.outputs.publish == 'true' && !inputs.signpath_test && !cancelled() && !failure() }}

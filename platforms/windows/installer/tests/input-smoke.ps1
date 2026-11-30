@@ -68,6 +68,20 @@ try {
 } catch {
     $failure = $_.Exception.Message
 } finally {
+    # 失败时留一张桌面截图：前台被谁占着、候选窗有没有出现，日志里看不出来。arm64 作业把这个目录作为产物上传。
+    if ($null -ne $failure) {
+        try {
+            Add-Type -AssemblyName System.Drawing, System.Windows.Forms
+            $screen = [System.Windows.Forms.SystemInformation]::VirtualScreen
+            $bitmap = [System.Drawing.Bitmap]::new($screen.Width, $screen.Height)
+            $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+            $graphics.CopyFromScreen($screen.Left, $screen.Top, 0, 0, $bitmap.Size)
+            $bitmap.Save((Join-Path $logs 'desktop.png'), [System.Drawing.Imaging.ImageFormat]::Png)
+            $graphics.Dispose(); $bitmap.Dispose()
+        } catch {
+            Write-Output "desktop screenshot failed: $($_.Exception.Message)"
+        }
+    }
     Stop-Installed
     $diagnostic = Join-Path $dataDir 'logs\server.log'
     if ($null -ne $failure -and (Test-Path -LiteralPath $diagnostic)) { Write-Output '---- server.log (tail) ----'; Get-Content -LiteralPath $diagnostic -Tail 40 }

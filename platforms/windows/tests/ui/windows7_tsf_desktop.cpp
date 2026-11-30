@@ -256,7 +256,21 @@ struct Editor {
       SendInput(2, alt, sizeof(INPUT));
       activate();
     }
-    wait_for([&] { return GetForegroundWindow() == window; }, "Cannot focus the owned editor session");
+    try {
+      wait_for([&] { return GetForegroundWindow() == window; }, "Cannot focus the owned editor session");
+    } catch (const std::exception&) {
+      // 说明是谁占着前台，便于判断是前台锁、锁屏还是别的窗口。
+      const auto holder = GetForegroundWindow();
+      wchar_t type[128]{};
+      DWORD pid = 0;
+      if (holder) { GetClassNameW(holder, type, 128); GetWindowThreadProcessId(holder, &pid); }
+      SetLastError(0);
+      const auto accepted = SetForegroundWindow(window);
+      std::fprintf(stderr, "Foreground window=%p class=%ls pid=%lu; editor visible=%d; SetForegroundWindow=%d error=%lu\n",
+                   static_cast<void*>(holder), type, static_cast<unsigned long>(pid), IsWindowVisible(window) ? 1 : 0,
+                   accepted ? 1 : 0, static_cast<unsigned long>(GetLastError()));
+      throw;
+    }
   }
   void chinese_mode() const {
     // 只打开本测试编辑器的临时输入状态，不修改产品的英文出厂默认值。
