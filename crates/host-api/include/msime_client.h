@@ -1209,13 +1209,7 @@ typedef void (*msime_client_voice_level_callback)(float level, void *context);
 /* Return true to stop a streaming provider read. The callback runs on the
  * provider worker at least every 100ms and must not throw. */
 typedef bool (*msime_client_voice_cancellation_callback)(void *context);
-char *msime_client_voice_provider_stream_feedback(
-    const uint8_t *query, size_t query_length, const uint8_t *socket_path,
-    size_t socket_length, msime_client_voice_update_callback callback,
-    msime_client_voice_status_callback status_callback,
-    msime_client_voice_level_callback level_callback, void *context);
-/* Cancellable variant used by detached hosts. The legacy feedback entry point
- * remains equivalent to passing a null cancellation callback. */
+/* Cancellable variant used by detached hosts. */
 char *msime_client_voice_provider_stream_feedback_cancelled(
     const uint8_t *query, size_t query_length, const uint8_t *socket_path,
     size_t socket_length, msime_client_voice_update_callback callback,

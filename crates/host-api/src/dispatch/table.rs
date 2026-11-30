@@ -346,7 +346,6 @@ pub(crate) const SESSION_EXPORTS: &[&str] = &[
 pub(crate) const CALLBACK_EXPORTS: &[&str] = &[
     "voice_provider_stream",
     "voice_provider_stream_events",
-    "voice_provider_stream_feedback",
     "voice_provider_stream_feedback_cancelled",
     "skin_image_decode",
     "skin_animation_decode",
