@@ -76,3 +76,15 @@ func TestAccountCloudClipboardDirectActionDoesNotRequireEngineOrRust(t *testing.
 		t.Fatal("account_cloud_clipboard called Rust for a missing E2E engine")
 	}
 }
+
+func TestAccountCloudClipboardWithoutNetworkDoesNotCallRust(t *testing.T) {
+	fallback := &accountRustRecorder{}
+	raw := accountCloudClipboard(&Request{
+		Ctx:    context.Background(),
+		Method: "account_cloud_clipboard",
+		Params: []byte(`{"directory":"/synthetic","action":{"operation":"clear"}}`),
+	}, &Deps{Rust: fallback})
+	if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
+		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
+	}
+}
