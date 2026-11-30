@@ -7048,9 +7048,9 @@
       "encoder": {
         "kind": "NDJSON lines with a footer {type:footer, records, sha256}; receipt is the activation id text",
         "evidence": [
-          "crates/host-api/src/dictionary_snapshot.rs:830-835",
-          "crates/host-api/src/dictionary_snapshot.rs:1196",
-          "crates/host-api/src/dictionary_snapshot.rs:1675-1690"
+          "crates/host-api/src/dictionary_snapshot.rs:833",
+          "crates/host-api/src/dictionary_snapshot.rs:1197",
+          "core/dictionary/snapshot/stage.go:83"
         ]
       },
       "size_bounds": {
@@ -7066,14 +7066,16 @@
         "mode": "exclusive",
         "evidence": [
           "crates/host-api/src/dictionary_snapshot.rs:44-45",
-          "crates/host-api/src/dictionary_snapshot.rs:1430-1460"
+          "crates/host-api/src/dictionary_snapshot.rs:1437-1459"
         ]
       },
       "atomic_write": {
-        "helper": "file_lock::replace_private_file; activation swaps whole directories with rename_private_entry",
+        "helper": "file_lock::replace_private_file / storage.ReplacePrivateFile; directory publication under the Engine maintenance lease",
         "evidence": [
-          "crates/host-api/src/dictionary_snapshot.rs:832",
-          "crates/host-api/src/dictionary_snapshot.rs:1500-1630"
+          "crates/host-api/src/dictionary_snapshot.rs:833",
+          "crates/host-api/src/dictionary_snapshot.rs:1511-1677",
+          "core/dictionary/snapshot/stage.go:83",
+          "core/dictionary/snapshot/activation.go:38-66"
         ]
       },
       "writers": [
@@ -7090,6 +7092,18 @@
             "crates/host-api/src/dictionary_snapshot.rs:1240-1300"
           ],
           "note": "Processes are the hosts whose sources reference dictionary_snapshot (static reference, not a runtime trace)."
+        },
+        {
+          "crate": "Go core/dictionary/snapshot (desktop staging receipt and activation)",
+          "processes": [
+            "macos-nsgo-settings",
+            "windows-nsgo-settings",
+            "linux-nsgo-settings"
+          ],
+          "evidence": [
+            "core/dictionary/snapshot/stage.go:78",
+            "core/dictionary/snapshot/activation.go:38"
+          ]
         }
       ],
       "readers": [
@@ -7121,35 +7135,35 @@
         "reason": "These writers run in processes that have neither Go nor core IPC after the migration (see processes); their writes must stay in that process's language or move into libmsime_engine."
       },
       "call_sites": [
-        "crates/host-api/src/dictionary_snapshot.rs:832",
-        "crates/host-api/src/dictionary_snapshot.rs:1196",
-        "crates/host-api/src/dictionary_snapshot.rs:1299",
-        "crates/host-api/src/dictionary_snapshot.rs:1300",
+        "crates/host-api/src/dictionary_snapshot.rs:833",
+        "crates/host-api/src/dictionary_snapshot.rs:1197",
         "crates/host-api/src/dictionary_snapshot.rs:1305",
         "crates/host-api/src/dictionary_snapshot.rs:1306",
-        "crates/host-api/src/dictionary_snapshot.rs:1324",
-        "crates/host-api/src/dictionary_snapshot.rs:1331",
-        "crates/host-api/src/dictionary_snapshot.rs:1342",
-        "crates/host-api/src/dictionary_snapshot.rs:1344",
-        "crates/host-api/src/dictionary_snapshot.rs:1345",
-        "crates/host-api/src/dictionary_snapshot.rs:1347",
-        "crates/host-api/src/dictionary_snapshot.rs:1356",
-        "crates/host-api/src/dictionary_snapshot.rs:1357",
-        "crates/host-api/src/dictionary_snapshot.rs:1368",
-        "crates/host-api/src/dictionary_snapshot.rs:1442",
-        "crates/host-api/src/dictionary_snapshot.rs:1449",
-        "crates/host-api/src/dictionary_snapshot.rs:1451",
-        "crates/host-api/src/dictionary_snapshot.rs:1453",
+        "crates/host-api/src/dictionary_snapshot.rs:1311",
+        "crates/host-api/src/dictionary_snapshot.rs:1312",
+        "crates/host-api/src/dictionary_snapshot.rs:1330",
+        "crates/host-api/src/dictionary_snapshot.rs:1337",
+        "crates/host-api/src/dictionary_snapshot.rs:1348",
+        "crates/host-api/src/dictionary_snapshot.rs:1350",
+        "crates/host-api/src/dictionary_snapshot.rs:1351",
+        "crates/host-api/src/dictionary_snapshot.rs:1353",
+        "crates/host-api/src/dictionary_snapshot.rs:1362",
+        "crates/host-api/src/dictionary_snapshot.rs:1363",
+        "crates/host-api/src/dictionary_snapshot.rs:1374",
+        "crates/host-api/src/dictionary_snapshot.rs:1475",
         "crates/host-api/src/dictionary_snapshot.rs:1482",
-        "crates/host-api/src/dictionary_snapshot.rs:1513",
-        "crates/host-api/src/dictionary_snapshot.rs:1521",
-        "crates/host-api/src/dictionary_snapshot.rs:1535",
-        "crates/host-api/src/dictionary_snapshot.rs:1549",
-        "crates/host-api/src/dictionary_snapshot.rs:1568",
-        "crates/host-api/src/dictionary_snapshot.rs:1585",
-        "crates/host-api/src/dictionary_snapshot.rs:1606",
-        "crates/host-api/src/dictionary_snapshot.rs:1627",
-        "crates/host-api/src/dictionary_snapshot.rs:1686"
+        "crates/host-api/src/dictionary_snapshot.rs:1484",
+        "crates/host-api/src/dictionary_snapshot.rs:1486",
+        "crates/host-api/src/dictionary_snapshot.rs:1530",
+        "crates/host-api/src/dictionary_snapshot.rs:1561",
+        "crates/host-api/src/dictionary_snapshot.rs:1569",
+        "crates/host-api/src/dictionary_snapshot.rs:1583",
+        "crates/host-api/src/dictionary_snapshot.rs:1597",
+        "crates/host-api/src/dictionary_snapshot.rs:1616",
+        "crates/host-api/src/dictionary_snapshot.rs:1633",
+        "crates/host-api/src/dictionary_snapshot.rs:1654",
+        "crates/host-api/src/dictionary_snapshot.rs:1675",
+        "crates/host-api/src/dictionary_snapshot.rs:1733"
       ]
     },
     {
@@ -7244,8 +7258,8 @@
         "processes": []
       },
       "call_sites": [
-        "crates/host-api/src/dictionary_snapshot.rs:921",
-        "crates/host-api/src/dictionary_snapshot.rs:1035",
+        "crates/host-api/src/dictionary_snapshot.rs:922",
+        "crates/host-api/src/dictionary_snapshot.rs:1036",
         "crates/host-api/src/dictionary_snapshot/habits.rs:194",
         "crates/host-api/src/dictionary_snapshot/habits.rs:367"
       ]
@@ -13340,11 +13354,11 @@
         "crates/client-base/src/storage.rs:882",
         "crates/client-base/src/storage.rs:897",
         "crates/client-base/src/storage.rs:909",
-        "crates/client-base/src/file_lock.rs:180",
-        "crates/client-base/src/file_lock.rs:189",
-        "crates/client-base/src/file_lock.rs:326",
-        "crates/client-base/src/file_lock.rs:334",
-        "crates/client-base/src/file_lock.rs:343",
+        "crates/client-base/src/file_lock.rs:187",
+        "crates/client-base/src/file_lock.rs:196",
+        "crates/client-base/src/file_lock.rs:333",
+        "crates/client-base/src/file_lock.rs:341",
+        "crates/client-base/src/file_lock.rs:350",
         "apps/desktop/src-tauri/src/shared/atomic_file.rs:89",
         "apps/desktop/src-tauri/src/shared/atomic_file.rs:188"
       ]

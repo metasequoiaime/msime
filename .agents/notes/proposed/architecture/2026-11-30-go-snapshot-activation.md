@@ -4,7 +4,7 @@ Status: proposed
 
 ## Problem
 
-Go 负责快照队列、本机版本、交给暂存接口的记录流和实际目录换入。桌面设置进程仍通过 host-api 管理准备句柄、独占维护租约和 Engine 数据迁移，无法只通过 Engine C ABI 完成快照流程。
+Go 负责桌面快照队列、本机版本、经 Engine C ABI 暂存、丢弃和实际目录换入。桌面设置进程仍通过 host-api 持有激活期间的独占维护租约并迁移 Engine 数据，无法只通过 Engine C ABI 完成快照流程。
 
 ## Proposal
 
@@ -12,7 +12,7 @@ Go 从安装版本或已选中的受信资源代次选择清单，将经过完�
 
 换入只移动目录内容，保留租约锁文件和通向嵌套活动根或资源根的目录。每个活动根中创建独占的私有备份，保留相同文件系统内的 rename，并防止上层根换入时搬走一个嵌套根的备份。所有移动成功后才换入激活回执。出错时逐条逆序回滚，失败的回滚保留仍装有旧数据的备份。后续激活不会删去这些旧备份。
 
-桌面目录换入已经经 host-api 回调接入维护租约，见 [词库快照激活绑定目录句柄](../../implemented/bug-fix/2026-10-09-snapshot-activation-directory-binding.md)。完成迁移时由 Engine ABI 提供同一作用域，Go 接管暂存与丢弃的编排。
+桌面端已从 Go 调用 Engine 暂存。临时的 `msime_client_snapshot_publish_staged` 接收已暂存目录，检查源版本并复用 Rust 激活作用域，再交给 Go 换入，见[暂存 ABI](../../implemented/architecture/2026-11-20-engine-snapshot-stage-abi.md)和[词库快照激活绑定目录句柄](../../implemented/bug-fix/2026-10-09-snapshot-activation-directory-binding.md)。最终由 Engine ABI 提供同一作用域，届时删除这个过渡入口。
 
 ## Alternatives considered
 

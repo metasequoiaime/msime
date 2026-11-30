@@ -21,7 +21,6 @@ Status: implemented
 ## Consequences
 
 - Engine C ABI 升到 1.5，Go binding 支持动态和静态装载，cbindgen 头文件和 C 示例通过 macOS 构建机检查。
-- 目前 Go snapshot processor 尚未调用 `SnapshotStage`，下一切片需要把 host 快照记录转换为 Engine 记录协议并接入该方法。
-- settings-nsgo 已新增 `snapshotContentID`，复用 Go `ResourceSet.Generation` 和按平台缺失按需资源组规则，待 staging 接线时直接提供与 Rust 相同的 `content_id`。
-- Go 已增加 host snapshot 到 Engine record 的纯转换层和 `core/engine.Engine.SnapshotStage` 包装，转换会跳过 header/footer，只向 Engine 交付三类状态记录。实际 staging 调用等待激活 ABI 一起接入。
-- Go 的资源选择支持按运行中会话的目录匹配当前、上一或带代次清单的历史安装。每份清单须与内置版本的基线一致，代次同名但目录不匹配时不选用。这样后台发布新资源不会改写旧会话暂存时应使用的清单。
+- 桌面设置进程直接调用 Engine 暂存。Go 选取当前版本的内置资源清单，或会话路径对应的当前、上一或历史更新清单。按实际发货子集验证文件，以完整清单计算 `content_id`。临时目录由 Go 创建和清理，回执先写到暂存用户根。
+- Go 核对进入 Engine 的流和队列完整文件摘要。页眉、页尾和校验用的 `entry` 不交给 Engine。未知词库的合法外来记录占快照记录数，跳过这类记录后仍须核对条数，再向 Engine 报 EOF。
+- 新桌面路径不分配旧 Host API 准备句柄。激活时把暂存根交给 `msime_client_snapshot_publish_staged`，由同一维护租约复核源版本并携带学习数据。Go 回调执行目录换入。下一步把这段激活所需的 Engine 原语移出 Host API，见[目录换入](../../proposed/architecture/2026-11-30-go-snapshot-activation.md)。

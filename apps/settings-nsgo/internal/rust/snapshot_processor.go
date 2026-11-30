@@ -20,12 +20,14 @@ import (
 	"msime/core/base/sjson"
 	"msime/core/base/storage"
 	"msime/core/dictionary/snapshot"
+	"msime/core/engine"
 	"msime/core/svc"
 )
 
 type hostSnapshotProcessor struct {
 	host        *hostAPITransport
 	readVersion func(snapshot.VersionPaths) (string, error)
+	stage       func(engine.SnapshotStagePaths, string, string, uint32, uint32, engine.SnapshotRecordStream) (engine.SnapshotStagePaths, error)
 }
 
 type snapshotPrepareRequest struct {
@@ -220,6 +222,9 @@ func unsafeBytes(pointer *byte, length int) []byte {
 }
 
 func (p *hostSnapshotProcessor) PrepareSnapshot(ctx context.Context, request svc.SnapshotPrepareRequest) (svc.PreparedSnapshot, error) {
+	if p.stage != nil {
+		return p.prepareEngineSnapshot(ctx, request)
+	}
 	file, err := storage.OpenPrivateFileIn(request.SnapshotPath)
 	if err != nil {
 		return svc.PreparedSnapshot{}, err

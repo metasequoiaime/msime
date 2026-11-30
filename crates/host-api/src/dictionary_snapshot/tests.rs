@@ -445,6 +445,82 @@ fn publication_callback_runs_under_dictionary_maintenance_lease() {
 }
 
 #[test]
+fn snapshot_publication_accepts_engine_staging_without_a_host_handle() {
+    use super::publication::msime_client_snapshot_publish_staged;
+    use super::{DictionaryAccess, Path};
+    use std::ffi::CString;
+
+    unsafe extern "C" fn reject(bytes: *const u8, length: usize) -> i32 {
+        let raw = unsafe { std::slice::from_raw_parts(bytes, length) };
+        let value: serde_json::Value = serde_json::from_slice(raw).unwrap();
+        let roots = &value[0]["roots"];
+        let user = Path::new(roots[0]["path"].as_str().unwrap());
+        let dictionaries = Path::new(roots[2]["path"].as_str().unwrap());
+        if matches!(DictionaryAccess::try_session(user, dictionaries), Ok(None)) {
+            -1
+        } else {
+            1
+        }
+    }
+
+    let active = LearningDevice::with_learning();
+    let staging = tempfile::tempdir().unwrap();
+    let content_id = "a".repeat(64);
+    let staged = msime_engine::host::stage_dictionary_state(
+        &active.options,
+        staging.path().join("generation").to_str().unwrap(),
+        &content_id,
+        1,
+        std::iter::empty(),
+    )
+    .unwrap();
+    let expected_version = super::version(&active.options).unwrap();
+    let call = |version: &str| {
+        let request = serde_json::to_vec(&serde_json::json!({
+            "options": active.host,
+            "scratch": staging.path(),
+            "content_id": content_id,
+            "expected_version": version,
+            "keep_local_learning": true,
+        }))
+        .unwrap();
+        let output = unsafe {
+            CString::from_raw(msime_client_snapshot_publish_staged(
+                request.as_ptr(),
+                request.len(),
+                Some(reject),
+            ))
+        };
+        let response: serde_json::Value = serde_json::from_slice(output.as_bytes()).unwrap();
+        response
+    };
+    assert_eq!(call(&"0".repeat(64))["error"], "snapshot source changed");
+    let session = DictionaryAccess::try_session(
+        Path::new(&active.options.user_data),
+        Path::new(&active.options.dictionaries),
+    )
+    .unwrap()
+    .unwrap();
+    assert_eq!(call(&expected_version)["error"], "snapshot access busy");
+    drop(session);
+    assert_eq!(
+        call(&expected_version)["error"],
+        "snapshot activation failed"
+    );
+    assert_eq!(super::version(&active.options).unwrap(), expected_version);
+    let staged_db =
+        rusqlite::Connection::open(Path::new(&staged.user_data).join("msime_user.db")).unwrap();
+    let count: i64 = staged_db
+        .query_row(
+            "SELECT selection_count FROM candidate_selection_state",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(count, 7);
+}
+
+#[test]
 fn activation_rejects_live_session_before_swapping() {
     // The registry is process-global; use a distinct fixture handle so this
     // test can run in parallel with the successful activation cases.

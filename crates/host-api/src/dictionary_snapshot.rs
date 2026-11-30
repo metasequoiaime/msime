@@ -1226,19 +1226,7 @@ fn prepare(
     let root = root
         .canonicalize()
         .map_err(|_| "snapshot staging root unavailable")?;
-    for path in [
-        &options.resources,
-        &options.user_data,
-        &options.cache,
-        &options.dictionaries,
-    ] {
-        let path = Path::new(path)
-            .canonicalize()
-            .map_err(|_| "snapshot path unavailable")?;
-        if root.starts_with(&path) || path.starts_with(&root) {
-            return Err("snapshot staging overlaps active paths");
-        }
-    }
+    validate_staging_root(&root, &options)?;
     // 与 `prepare_host_configuration` 相同的发货规则；内容标识仍按完整清单计算。
     let shipped =
         crate::shipped_specification(specification, Path::new(&options.resources), on_demand);
@@ -1292,6 +1280,23 @@ fn prepare(
         source_version: current,
         keep_local_learning: request.keep_local_learning,
     })
+}
+
+fn validate_staging_root(root: &Path, options: &EngineOptions) -> Result<(), &'static str> {
+    for path in [
+        &options.resources,
+        &options.user_data,
+        &options.cache,
+        &options.dictionaries,
+    ] {
+        let path = Path::new(path)
+            .canonicalize()
+            .map_err(|_| "snapshot path unavailable")?;
+        if root.starts_with(&path) || path.starts_with(root) {
+            return Err("snapshot staging overlaps active paths");
+        }
+    }
+    Ok(())
 }
 
 struct ActivationRoot {
@@ -1409,8 +1414,26 @@ fn activate_with_publisher(
     if prepared.source_version != expected {
         return Err("snapshot source changed");
     }
-    let active = &prepared.active_options;
-    let staged = &prepared.options;
+    activate_staged(
+        &prepared.active_options,
+        &prepared.options,
+        prepared.directory.path(),
+        expected,
+        prepared.keep_local_learning,
+        publish,
+    )?;
+    entries.remove(&handle);
+    Ok(json!({"activated": true}))
+}
+
+fn activate_staged(
+    active: &EngineOptions,
+    staged: &EngineOptions,
+    scratch: &Path,
+    expected: &str,
+    keep_local_learning: bool,
+    publish: impl FnOnce(&[ActivationRoot], &[ActivationRoot], &Path, &Path) -> Result<(), &'static str>,
+) -> Result<(), &'static str> {
     let _access = DictionaryAccess::try_maintenance(
         Path::new(&active.user_data),
         Path::new(&active.dictionaries),
@@ -1431,8 +1454,8 @@ fn activate_with_publisher(
     // 排着的整句联想此刻已经写进旧日志，在同一把锁里把旧的一代学到的东西并进新的一代，再换入：入队到激活之间学到的也带得过去，合并失败时旧的一代原样留着。
     // 用户加的粤语词不论哪种激活都要带过去（云端「应用到本机」、本地备份恢复都一样）：快照装不下它们，新的一代里本来就没有。
     let carried = carry_cantonese_words(active, staged).and_then(|()| {
-        if prepared.keep_local_learning {
-            carry_local_learning(active, staged, prepared.directory.path())
+        if keep_local_learning {
+            carry_local_learning(active, staged, scratch)
         } else {
             Ok(())
         }
@@ -1482,9 +1505,7 @@ fn activate_with_publisher(
         &staged_roots,
         Path::new(&active.resources),
         Path::new(&staged.resources),
-    )?;
-    entries.remove(&handle);
-    Ok(json!({"activated": true}))
+    )
 }
 
 fn publish_on_disk(
