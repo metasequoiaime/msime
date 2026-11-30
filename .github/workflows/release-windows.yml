@@ -327,6 +327,8 @@ jobs:
           Enter-VsDevShell -VsInstallPath $vs -SkipAutomaticLocation -DevCmdArguments "-arch=arm64 -host_arch=amd64 -no_logo -vcvars_ver=$($msvc[0].Name)"
           $cl = (Get-Command cl.exe).Source
           if ($cl -notlike '*\Hostx64\arm64\cl.exe') { throw "the Developer PowerShell put $cl first on PATH" }
+          $env:MSIME_ARM64_CL = $cl
+          $env:MSIME_VCPKG_ROOT = $vcpkg
           & (Join-Path $vcpkg 'vcpkg.exe') install --triplet arm64-windows --overlay-triplets=platforms/windows/triplets --x-manifest-root=platforms/windows "--x-install-root=$(Join-Path $env:RUNNER_TEMP 'msime-deps/arm64-windows')"
           if ($LASTEXITCODE -ne 0) { throw 'vcpkg install failed for arm64-windows' }
       - if: steps.vcpkg-cache.outputs.cache-hit != 'true'
