@@ -267,7 +267,7 @@
    },
    "dispatch": {
     "excluded": "PROCESS_EXPORTS",
-    "line": 384
+    "line": 383
    },
    "caller_processes": [
     "harmony",
@@ -1507,7 +1507,7 @@
    },
    "dispatch": {
     "excluded": "PROCESS_EXPORTS",
-    "line": 379
+    "line": 378
    },
    "caller_processes": [
     "android-ime"
@@ -1708,7 +1708,7 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/candidates.rs",
-    "line": 61,
+    "line": 17,
     "cfg": []
    },
    "dispatch": {
@@ -1778,12 +1778,12 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/candidates.rs",
-    "line": 99,
+    "line": 55,
     "cfg": []
    },
    "dispatch": {
     "excluded": "SESSION_EXPORTS",
-    "line": 280
+    "line": 279
    },
    "caller_processes": [
     "android-ime",
@@ -1863,7 +1863,7 @@
    },
    "dispatch": {
     "excluded": "SESSION_EXPORTS",
-    "line": 281
+    "line": 280
    },
    "caller_processes": [
     "android-ime",
@@ -1942,7 +1942,7 @@
    },
    "dispatch": {
     "excluded": "SESSION_EXPORTS",
-    "line": 282
+    "line": 281
    },
    "caller_processes": [
     "android-ime",
@@ -2016,7 +2016,7 @@
    },
    "dispatch": {
     "excluded": "PROCESS_EXPORTS",
-    "line": 385
+    "line": 384
    },
    "caller_processes": [
     "android-app",
@@ -2205,7 +2205,7 @@
    },
    "dispatch": {
     "excluded": "SESSION_EXPORTS",
-    "line": 283
+    "line": 282
    },
    "caller_processes": [
     "android-ime"
@@ -2343,7 +2343,7 @@
    },
    "dispatch": {
     "excluded": "SESSION_EXPORTS",
-    "line": 284
+    "line": 283
    },
    "caller_processes": [
     "android-ime",
@@ -2485,7 +2485,7 @@
    },
    "dispatch": {
     "excluded": "SESSION_EXPORTS",
-    "line": 285
+    "line": 284
    },
    "caller_processes": [
     "android-ime",
@@ -2547,7 +2547,7 @@
    },
    "dispatch": {
     "excluded": "SESSION_EXPORTS",
-    "line": 286
+    "line": 285
    },
    "caller_processes": [
     "android-ime",
@@ -2616,12 +2616,12 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/candidates.rs",
-    "line": 165,
+    "line": 121,
     "cfg": []
    },
    "dispatch": {
     "excluded": "SESSION_EXPORTS",
-    "line": 287
+    "line": 286
    },
    "caller_processes": [
     "android-ime",
@@ -3225,7 +3225,7 @@
    },
    "dispatch": {
     "excluded": "SESSION_EXPORTS",
-    "line": 288
+    "line": 287
    },
    "caller_processes": [
     "android-ime",
@@ -3371,7 +3371,7 @@
    },
    "dispatch": {
     "excluded": "SESSION_EXPORTS",
-    "line": 289
+    "line": 288
    },
    "caller_processes": [
     "macos-imk"
@@ -3660,7 +3660,7 @@
    },
    "dispatch": {
     "excluded": "PROCESS_EXPORTS",
-    "line": 367
+    "line": 366
    },
    "caller_processes": [
     "android-ime",
@@ -3942,7 +3942,7 @@
    },
    "dispatch": {
     "excluded": "PROCESS_EXPORTS",
-    "line": 380
+    "line": 379
    },
    "caller_processes": [
     "android-ime",
@@ -4110,7 +4110,7 @@
    },
    "dispatch": {
     "excluded": "SESSION_EXPORTS",
-    "line": 290
+    "line": 289
    },
    "caller_processes": [
     "android-ime",
@@ -4671,7 +4671,7 @@
    },
    "dispatch": {
     "excluded": "PROCESS_EXPORTS",
-    "line": 361
+    "line": 360
    },
    "caller_processes": [
     "linux-fcitx5",
@@ -4718,7 +4718,7 @@
    },
    "dispatch": {
     "excluded": "PROCESS_EXPORTS",
-    "line": 362
+    "line": 361
    },
    "caller_processes": [
     "linux-fcitx5",
@@ -4804,7 +4804,7 @@
    },
    "dispatch": {
     "excluded": "PROCESS_EXPORTS",
-    "line": 377
+    "line": 376
    },
    "caller_processes": [
     "android-ime",
@@ -4900,7 +4900,7 @@
    },
    "dispatch": {
     "excluded": "BINARY_EXPORTS",
-    "line": 389
+    "line": 388
    },
    "caller_processes": [
     "android-ime",
@@ -4956,7 +4956,7 @@
    },
    "dispatch": {
     "excluded": "PROCESS_EXPORTS",
-    "line": 376
+    "line": 375
    },
    "caller_processes": [
     "android-ime",
@@ -5128,7 +5128,7 @@
    },
    "dispatch": {
     "excluded": "SESSION_EXPORTS",
-    "line": 291
+    "line": 290
    },
    "caller_processes": [
     "ios-app",
@@ -5355,7 +5355,7 @@
    },
    "dispatch": {
     "excluded": "SESSION_EXPORTS",
-    "line": 292
+    "line": 291
    },
    "caller_processes": [
     "android-ime",
@@ -5429,7 +5429,7 @@
    },
    "dispatch": {
     "excluded": "PROCESS_EXPORTS",
-    "line": 363
+    "line": 362
    },
    "caller_processes": [
     "android-ime"
@@ -5464,7 +5464,7 @@
    },
    "dispatch": {
     "excluded": "SESSION_EXPORTS",
-    "line": 293
+    "line": 292
    },
    "caller_processes": [
     "android-ime",
@@ -5585,7 +5585,7 @@
    },
    "dispatch": {
     "excluded": "SESSION_EXPORTS",
-    "line": 294
+    "line": 293
    },
    "caller_processes": [
     "android-ime",
@@ -5678,7 +5678,7 @@
    },
    "dispatch": {
     "excluded": "PROCESS_EXPORTS",
-    "line": 382
+    "line": 381
    },
    "caller_processes": [
     "harmony"
@@ -5713,7 +5713,7 @@
    },
    "dispatch": {
     "excluded": "SESSION_EXPORTS",
-    "line": 295
+    "line": 294
    },
    "caller_processes": [
     "android-ime"
@@ -5755,7 +5755,7 @@
    },
    "dispatch": {
     "excluded": "SESSION_EXPORTS",
-    "line": 296
+    "line": 295
    },
    "caller_processes": [
     "android-ime",
@@ -6073,7 +6073,7 @@
    },
    "dispatch": {
     "excluded": "SESSION_EXPORTS",
-    "line": 297
+    "line": 296
    },
    "caller_processes": [
     "linux-fcitx5",
@@ -6142,7 +6142,7 @@
    },
    "dispatch": {
     "excluded": "SESSION_EXPORTS",
-    "line": 298
+    "line": 297
    },
    "caller_processes": [
     "macos-imk"
@@ -6843,7 +6843,7 @@
    },
    "dispatch": {
     "excluded": "PROCESS_EXPORTS",
-    "line": 360
+    "line": 359
    },
    "caller_processes": [
     "windows-server"
@@ -7262,7 +7262,7 @@
    },
    "dispatch": {
     "excluded": "SESSION_EXPORTS",
-    "line": 299
+    "line": 298
    },
    "caller_processes": [
     "macos-imk"
@@ -7432,7 +7432,7 @@
    },
    "dispatch": {
     "excluded": "PROCESS_EXPORTS",
-    "line": 381
+    "line": 380
    },
    "caller_processes": [
     "android-ime",
@@ -7635,7 +7635,7 @@
    },
    "dispatch": {
     "excluded": "SESSION_EXPORTS",
-    "line": 300
+    "line": 299
    },
    "caller_processes": [
     "android-ime",
@@ -8239,7 +8239,7 @@
    },
    "dispatch": {
     "excluded": "SESSION_EXPORTS",
-    "line": 301
+    "line": 300
    },
    "caller_processes": [
     "android-ime",
@@ -8384,7 +8384,7 @@
    },
    "dispatch": {
     "excluded": "SESSION_EXPORTS",
-    "line": 302
+    "line": 301
    },
    "caller_processes": [
     "android-ime",
@@ -8431,7 +8431,7 @@
    },
    "dispatch": {
     "excluded": "PROCESS_EXPORTS",
-    "line": 364
+    "line": 363
    },
    "caller_processes": [
     "android-ime",
@@ -8525,7 +8525,7 @@
    },
    "dispatch": {
     "excluded": "PROCESS_EXPORTS",
-    "line": 368
+    "line": 367
    },
    "caller_processes": [
     "android-ime"
@@ -8631,7 +8631,7 @@
    },
    "dispatch": {
     "excluded": "SESSION_EXPORTS",
-    "line": 303
+    "line": 302
    },
    "caller_processes": [
     "ios-app",
@@ -8697,7 +8697,7 @@
    },
    "dispatch": {
     "excluded": "SESSION_EXPORTS",
-    "line": 304
+    "line": 303
    },
    "caller_processes": [
     "linux-fcitx5",
@@ -8752,7 +8752,7 @@
    },
    "dispatch": {
     "excluded": "SESSION_EXPORTS",
-    "line": 305
+    "line": 304
    },
    "caller_processes": [
     "android-ime",
@@ -8922,7 +8922,7 @@
    },
    "dispatch": {
     "excluded": "PROCESS_EXPORTS",
-    "line": 365
+    "line": 364
    },
    "caller_processes": [
     "android-ime",
@@ -8976,7 +8976,7 @@
    },
    "dispatch": {
     "excluded": "PROCESS_EXPORTS",
-    "line": 366
+    "line": 365
    },
    "caller_processes": [
     "linux-fcitx5",
@@ -9153,7 +9153,7 @@
    },
    "dispatch": {
     "excluded": "PROCESS_EXPORTS",
-    "line": 359
+    "line": 358
    },
    "caller_processes": [
     "harmony"
@@ -9188,7 +9188,7 @@
    },
    "dispatch": {
     "excluded": "PROCESS_EXPORTS",
-    "line": 358
+    "line": 357
    },
    "caller_processes": [
     "android-ime"
@@ -9228,7 +9228,7 @@
    },
    "dispatch": {
     "excluded": "SESSION_EXPORTS",
-    "line": 306
+    "line": 305
    },
    "caller_processes": [
     "android-ime",
@@ -9385,7 +9385,7 @@
    },
    "dispatch": {
     "excluded": "SESSION_EXPORTS",
-    "line": 307
+    "line": 306
    },
    "caller_processes": [
     "linux-ibus",
@@ -9436,7 +9436,7 @@
    },
    "dispatch": {
     "excluded": "SESSION_EXPORTS",
-    "line": 308
+    "line": 307
    },
    "caller_processes": [
     "android-ime",
@@ -9570,12 +9570,12 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/candidates.rs",
-    "line": 138,
+    "line": 94,
     "cfg": []
    },
    "dispatch": {
     "excluded": "SESSION_EXPORTS",
-    "line": 309
+    "line": 308
    },
    "caller_processes": [
     "android-ime",
@@ -10363,7 +10363,7 @@
    },
    "dispatch": {
     "excluded": "PROCESS_EXPORTS",
-    "line": 357
+    "line": 356
    },
    "caller_processes": [
     "linux-fcitx5",
@@ -10415,7 +10415,7 @@
    },
    "dispatch": {
     "excluded": "SESSION_EXPORTS",
-    "line": 310
+    "line": 309
    },
    "caller_processes": [
     "android-ime",
@@ -10498,7 +10498,7 @@
    },
    "dispatch": {
     "excluded": "SESSION_EXPORTS",
-    "line": 311
+    "line": 310
    },
    "caller_processes": [
     "android-ime",
@@ -10564,12 +10564,12 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/candidates.rs",
-    "line": 180,
+    "line": 136,
     "cfg": []
    },
    "dispatch": {
     "excluded": "SESSION_EXPORTS",
-    "line": 312
+    "line": 311
    },
    "caller_processes": [
     "android-ime",
@@ -10647,7 +10647,7 @@
    },
    "dispatch": {
     "excluded": "PROCESS_EXPORTS",
-    "line": 372
+    "line": 371
    },
    "caller_processes": [
     "android-app",
@@ -10704,7 +10704,7 @@
    },
    "dispatch": {
     "excluded": "SESSION_EXPORTS",
-    "line": 313
+    "line": 312
    },
    "caller_processes": [
     "linux-fcitx5",
@@ -10768,7 +10768,7 @@
    },
    "dispatch": {
     "excluded": "SESSION_EXPORTS",
-    "line": 314
+    "line": 313
    },
    "caller_processes": [
     "ios-app",
@@ -10811,7 +10811,7 @@
    },
    "dispatch": {
     "excluded": "SESSION_EXPORTS",
-    "line": 315
+    "line": 314
    },
    "caller_processes": [
     "linux-fcitx5",
@@ -10858,7 +10858,7 @@
    },
    "dispatch": {
     "excluded": "SESSION_EXPORTS",
-    "line": 316
+    "line": 315
    },
    "caller_processes": [
     "linux-fcitx5",
@@ -10906,7 +10906,7 @@
    },
    "dispatch": {
     "excluded": "SESSION_EXPORTS",
-    "line": 317
+    "line": 316
    },
    "caller_processes": [
     "android-ime",
@@ -10983,7 +10983,7 @@
    },
    "dispatch": {
     "excluded": "SESSION_EXPORTS",
-    "line": 318
+    "line": 317
    },
    "caller_processes": [
     "android-ime",
@@ -11065,7 +11065,7 @@
    },
    "dispatch": {
     "excluded": "PROCESS_EXPORTS",
-    "line": 356
+    "line": 355
    },
    "caller_processes": [
     "android-app",
@@ -11132,7 +11132,7 @@
    },
    "dispatch": {
     "excluded": "SESSION_EXPORTS",
-    "line": 319
+    "line": 318
    },
    "caller_processes": [
     "macos-imk"
@@ -11171,7 +11171,7 @@
    },
    "dispatch": {
     "excluded": "SESSION_EXPORTS",
-    "line": 320
+    "line": 319
    },
    "caller_processes": [
     "android-ime",
@@ -11245,7 +11245,7 @@
    },
    "dispatch": {
     "excluded": "SESSION_EXPORTS",
-    "line": 321
+    "line": 320
    },
    "caller_processes": [
     "linux-fcitx5",
@@ -11309,7 +11309,7 @@
    },
    "dispatch": {
     "excluded": "SESSION_EXPORTS",
-    "line": 322
+    "line": 321
    },
    "caller_processes": [
     "android-ime",
@@ -11367,7 +11367,7 @@
    },
    "dispatch": {
     "excluded": "SESSION_EXPORTS",
-    "line": 323
+    "line": 322
    },
    "caller_processes": [
     "harmony",
@@ -11433,7 +11433,7 @@
    },
    "dispatch": {
     "excluded": "SESSION_EXPORTS",
-    "line": 324
+    "line": 323
    },
    "caller_processes": [
     "linux-fcitx5",
@@ -11496,7 +11496,7 @@
    },
    "dispatch": {
     "excluded": "SESSION_EXPORTS",
-    "line": 325
+    "line": 324
    },
    "caller_processes": [
     "macos-imk",
@@ -11542,7 +11542,7 @@
    },
    "dispatch": {
     "excluded": "SESSION_EXPORTS",
-    "line": 326
+    "line": 325
    },
    "caller_processes": [
     "android-ime",
@@ -11597,7 +11597,7 @@
    },
    "dispatch": {
     "excluded": "SESSION_EXPORTS",
-    "line": 327
+    "line": 326
    },
    "caller_processes": [
     "harmony",
@@ -11647,7 +11647,7 @@
    },
    "dispatch": {
     "excluded": "SESSION_EXPORTS",
-    "line": 328
+    "line": 327
    },
    "caller_processes": [
     "linux-fcitx5",
@@ -11699,7 +11699,7 @@
    },
    "dispatch": {
     "excluded": "SESSION_EXPORTS",
-    "line": 329
+    "line": 328
    },
    "caller_processes": [
     "android-ime",
@@ -11753,7 +11753,7 @@
    },
    "dispatch": {
     "excluded": "SESSION_EXPORTS",
-    "line": 330
+    "line": 329
    },
    "caller_processes": [
     "linux-fcitx5",
@@ -12033,7 +12033,7 @@
    },
    "dispatch": {
     "excluded": "CALLBACK_EXPORTS",
-    "line": 351
+    "line": 350
    },
    "caller_processes": [
     "linux-fcitx5",
@@ -12181,7 +12181,7 @@
    },
    "dispatch": {
     "excluded": "CALLBACK_EXPORTS",
-    "line": 350
+    "line": 349
    },
    "caller_processes": [
     "linux-fcitx5",
@@ -12501,7 +12501,7 @@
    },
    "dispatch": {
     "excluded": "SESSION_EXPORTS",
-    "line": 331
+    "line": 330
    },
    "caller_processes": [
     "android-ime",
@@ -12544,7 +12544,7 @@
    },
    "dispatch": {
     "excluded": "SESSION_EXPORTS",
-    "line": 332
+    "line": 331
    },
    "caller_processes": [
     "android-ime",
@@ -12587,7 +12587,7 @@
    },
    "dispatch": {
     "excluded": "PROCESS_EXPORTS",
-    "line": 371
+    "line": 370
    },
    "caller_processes": [
     "harmony",
@@ -12643,7 +12643,7 @@
    },
    "dispatch": {
     "excluded": "PROCESS_EXPORTS",
-    "line": 370
+    "line": 369
    },
    "caller_processes": [
     "harmony",
@@ -12738,7 +12738,7 @@
    },
    "dispatch": {
     "excluded": "PROCESS_EXPORTS",
-    "line": 369
+    "line": 368
    },
    "caller_processes": [
     "harmony",
@@ -12944,7 +12944,7 @@
    },
    "dispatch": {
     "excluded": "SESSION_EXPORTS",
-    "line": 333
+    "line": 332
    },
    "caller_processes": [
     "android-ime",
@@ -12991,7 +12991,7 @@
    },
    "dispatch": {
     "excluded": "PROCESS_EXPORTS",
-    "line": 383
+    "line": 382
    },
    "caller_processes": [
     "android-app",
@@ -14207,7 +14207,7 @@
    },
    "dispatch": {
     "excluded": "SESSION_EXPORTS",
-    "line": 334
+    "line": 333
    },
    "caller_processes": [
     "android-ime",
@@ -14454,7 +14454,7 @@
    },
    "dispatch": {
     "excluded": "SESSION_EXPORTS",
-    "line": 335
+    "line": 334
    },
    "caller_processes": [
     "harmony",
@@ -14568,7 +14568,7 @@
    },
    "dispatch": {
     "excluded": "SESSION_EXPORTS",
-    "line": 336
+    "line": 335
    },
    "caller_processes": [
     "harmony",
@@ -14616,7 +14616,7 @@
    },
    "dispatch": {
     "excluded": "SESSION_EXPORTS",
-    "line": 337
+    "line": 336
    },
    "caller_processes": [
     "harmony",
@@ -14970,7 +14970,7 @@
    },
    "dispatch": {
     "excluded": "SESSION_EXPORTS",
-    "line": 338
+    "line": 337
    },
    "caller_processes": [
     "android-ime",
@@ -15105,7 +15105,7 @@
    },
    "dispatch": {
     "excluded": "SESSION_EXPORTS",
-    "line": 339
+    "line": 338
    },
    "caller_processes": [
     "android-ime",
@@ -15297,7 +15297,7 @@
    },
    "dispatch": {
     "excluded": "SESSION_EXPORTS",
-    "line": 340
+    "line": 339
    },
    "caller_processes": [
     "harmony",
@@ -15345,7 +15345,7 @@
    },
    "dispatch": {
     "excluded": "SESSION_EXPORTS",
-    "line": 341
+    "line": 340
    },
    "caller_processes": [
     "harmony",
@@ -16181,7 +16181,7 @@
    },
    "dispatch": {
     "excluded": "CALLBACK_EXPORTS",
-    "line": 347
+    "line": 346
    },
    "caller_processes": [
     "linux-helpers"
@@ -16218,7 +16218,7 @@
    },
    "dispatch": {
     "excluded": "CALLBACK_EXPORTS",
-    "line": 348
+    "line": 347
    },
    "caller_processes": [
     "macos-imk"
@@ -16255,7 +16255,7 @@
    },
    "dispatch": {
     "excluded": "CALLBACK_EXPORTS",
-    "line": 349
+    "line": 348
    },
    "caller_processes": [
     "linux-fcitx5",
@@ -16418,7 +16418,7 @@
    },
    "dispatch": {
     "excluded": "SESSION_EXPORTS",
-    "line": 342
+    "line": 341
    },
    "caller_processes": [
     "harmony",
@@ -16544,7 +16544,7 @@
    },
    "dispatch": {
     "excluded": "PROCESS_EXPORTS",
-    "line": 374
+    "line": 373
    },
    "caller_processes": [
     "windows-panels"
@@ -16585,7 +16585,7 @@
    },
    "dispatch": {
     "excluded": "PROCESS_EXPORTS",
-    "line": 373
+    "line": 372
    },
    "caller_processes": [
     "windows-panels"
@@ -16624,7 +16624,7 @@
    },
    "dispatch": {
     "excluded": "PROCESS_EXPORTS",
-    "line": 375
+    "line": 374
    },
    "caller_processes": [
     "windows-panels"

@@ -8,50 +8,6 @@ use crate::*;
 use msime_engine_runtime::codec::cloud_query;
 use msime_engine_runtime::session::online::OnlineApplied;
 
-/// Apply one provider result returned for a previously copied OnlineQuery.
-/// The query and candidate buffers are UTF-8 and are never retained.
-///
-/// # Safety
-/// The caller must provide readable buffers of the stated lengths, or null pointers only with
-/// zero lengths; buffers are read for the duration of this call and never retained.
-pub(crate) unsafe fn apply_online_candidate(
-    handle: u64,
-    query: *const u8,
-    query_length: usize,
-    candidate: *const u8,
-    candidate_length: usize,
-    source: u8,
-) -> *mut c_char {
-    response(|| {
-        if query.is_null()
-            || candidate.is_null()
-            || query_length > msime_input_runtime::MAX_ONLINE_QUERY_BYTES
-            || candidate_length > 4096
-            || source > 1
-        {
-            return Err(if source > 1 {
-                "invalid online candidate source"
-            } else {
-                "invalid online candidate buffer"
-            }
-            .into());
-        }
-        let query = serde_json::from_slice::<OnlineQuery>(unsafe {
-            std::slice::from_raw_parts(query, query_length)
-        })
-        .map_err(|_| "invalid online query document")?;
-        let candidate =
-            std::str::from_utf8(unsafe { std::slice::from_raw_parts(candidate, candidate_length) })
-                .map_err(|_| "candidate is not UTF-8")?;
-        with_session(handle, |session| {
-            let (input, mut steps) = session.split(None);
-            let OnlineApplied { applied, view } =
-                input.apply_online_candidate(query, candidate, source, &mut steps)?;
-            Ok(json!({ "applied": applied, "view": view }))
-        })
-    })
-}
-
 /// Parse a bounded host-fetched cloud response and apply it to its original query.
 /// Invalid/no-result provider documents leave the current view unchanged.
 ///

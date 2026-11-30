@@ -4,6 +4,15 @@ use super::table::{EXCLUDED_LISTS, TABLE};
 use std::collections::BTreeSet;
 use std::path::Path;
 
+// 这些 dispatcher 行保留 wire 行为，但对应的 C 导出已经由 Go 路由接管或被收窄为 crate 内部函数。
+const DISPATCH_ONLY: &[&str] = &[
+    "ai_skin_job",
+    "community_skin_install",
+    "local_translation",
+    "resolve_font_families",
+    "voice_capture",
+];
+
 // Spelled in two halves so that this file does not match the markers it looks for.
 const EXPORT_MARKER: &str = concat!("#[no_", "mangle]");
 const EXPORT_FN: &str = concat!("fn ", "msime_", "client_");
@@ -108,7 +117,10 @@ fn every_export_is_a_row_or_excluded_and_never_both() {
         uncovered.is_empty(),
         "exported but neither a row nor excluded: {uncovered:?}"
     );
-    let stale: Vec<_> = covered.difference(&exported).collect();
+    let stale: Vec<_> = covered
+        .difference(&exported)
+        .filter(|name| !DISPATCH_ONLY.contains(&name.as_str()))
+        .collect();
     assert!(
         stale.is_empty(),
         "a row or exclusion names no export: {stale:?}"
@@ -149,6 +161,9 @@ fn compiled_rows_are_written_rows() {
 #[test]
 fn row_arguments_are_the_c_parameter_names() {
     for row in TABLE {
+        if DISPATCH_ONLY.contains(&row.name) {
+            continue;
+        }
         // The declaration rather than the first mention: the comments name exports too.
         let (at, declaration) = ["char *", "int32_t ", "void "]
             .iter()
