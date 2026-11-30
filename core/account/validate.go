@@ -126,6 +126,11 @@ func validGoogleLoopbackTarget(target string) bool {
 	return err == nil && number >= 1024
 }
 
+// ValidGoogleLoopbackTarget 校验 Google 回环登录 challenge 的本地回调地址。
+func ValidGoogleLoopbackTarget(target string) bool {
+	return validGoogleLoopbackTarget(target)
+}
+
 func validateChallengeRequest(provider, target string) error {
 	if (provider == "google" || provider == "huawei") && target == "" {
 		return nil

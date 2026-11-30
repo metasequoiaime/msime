@@ -1184,3 +1184,23 @@ func TestAccountAppleChallengeWithoutNetworkDoesNotCallRust(t *testing.T) {
 		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
 	}
 }
+
+func TestAccountGoogleChallengeWithoutNetworkValidatesLoopbackAndDoesNotCallRust(t *testing.T) {
+	for _, action := range []string{
+		`{"operation":"google_challenge"}`,
+		`{"operation":"google_challenge","target":"http://127.0.0.1:1024/callback"}`,
+	} {
+		t.Run(action, func(t *testing.T) {
+			fallback := &accountRustRecorder{}
+			raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + t.TempDir() + `","action":` + action + `}`)}, &Deps{Rust: fallback})
+			if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
+				t.Fatalf("response=%s, rust=%v", raw, fallback.called)
+			}
+		})
+	}
+	fallback := &accountRustRecorder{}
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + t.TempDir() + `","action":{"operation":"google_challenge","target":"bad"}}`)}, &Deps{Rust: fallback})
+	if string(raw) != `{"error":"account_invalid","ok":false}` || fallback.called {
+		t.Fatalf("invalid response=%s, rust=%v", raw, fallback.called)
+	}
+}
