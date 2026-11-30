@@ -1,7 +1,7 @@
 # Builds the Rust half of the Windows client for one architecture and collects it under fixed names in OutputDirectory/<arch>. None of it depends on the edition (editions rename the host DLL afterwards, Build-Client.ps1), so a release builds it once and hands the result to every edition's Build-Client.ps1 -RustOutputs. Without -RustOutputs, Build-Client.ps1 runs this itself for all three architectures. This script never signs or installs.
 #
 # x64: msime_host_api.dll with its import library and PDB, the static-CRT TSF-only msime_host_api_tip.dll variant, msime-mcp.exe and its PDB, and the Tauri panel shell as MSIME.exe and MSIME.pdb. The ordinary x64 host is built with `onnx-rerank`: the minimal ONNX Runtime static library pinned in resources/onnxruntime-minimal.lock.json (scripts/fetch_onnxruntime.py downloads and verifies it, so Python must be on PATH) is linked into it, and the Server's sessions run 整句联想「增强」's keystroke reranker on it when the installer put rerank-model and rerank-model-small beside the Server. The TSF-only variant has the static CRT and no optional reranker feature. x86 collects the same two host variants.
-# arm64: the same set as x64 for the native ARM64 Server, settings window, panels and MCP server that the installer puts on Windows on Arm, plus the TSF-only variant the native half of the Arm64X TIP imports. Everything here links the C runtime statically: the locked ARM64 ONNX Runtime is a /MT build (.github/workflows/onnxruntime-minimal.yml), so the ordinary ARM64 host is static as well. It is built with `onnx-rerank` but without `local-translation`: llama.cpp refuses to build its ARM64 CPU backend with MSVC proper unless GGML_NATIVE probes the build machine, which for a cross build from x64 is the wrong CPU, so the native ARM64 settings report local translation as unavailable. ring assembles its ARM64 code with clang only, so clang must be on PATH.
+# arm64: the same set as x64 for the native ARM64 Server, settings window, panels and MCP server that the installer puts on Windows on Arm, plus the TSF-only variant the native half of the Arm64X TIP imports. Everything here links the C runtime statically: the locked ARM64 ONNX Runtime is a /MT build (.github/workflows/onnxruntime-minimal.yml), so the ordinary ARM64 host is static as well. It is built with `onnx-rerank` and `local-translation` like x64; llama.cpp, the one CMake build in it, goes through cmake/aarch64-windows-clangcl.cmake so that clang-cl (Visual Studio's ClangCL toolset) compiles its ARM64 CPU backend, which ggml refuses to build with MSVC proper without probing the build machine's CPU. ring assembles its ARM64 code with clang only, so clang must be on PATH.
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][ValidateSet('x64', 'x86', 'arm64')][string]$Architecture,
@@ -44,11 +44,15 @@ $previousArm64Flags = $env:CARGO_TARGET_AARCH64_PC_WINDOWS_MSVC_RUSTFLAGS
 $previousVersion = $env:MSIME_VERSION
 $previousPlatformBuild = $env:MSIME_PLATFORM_BUILD
 $previousOrtLocation = $env:ORT_LIB_LOCATION
+$previousArm64CMakeToolchain = $env:CMAKE_TOOLCHAIN_FILE_aarch64_pc_windows_msvc
 Push-Location $RepoRoot
 try {
     $env:CARGO_TARGET_DIR = Join-Path $RepoRoot 'target'
     $env:CARGO_PROFILE_RELEASE_DEBUG = '2'
-    if ($Architecture -eq 'arm64') { $env:CARGO_TARGET_AARCH64_PC_WINDOWS_MSVC_RUSTFLAGS = '-C target-feature=+crt-static' }
+    if ($Architecture -eq 'arm64') {
+        $env:CARGO_TARGET_AARCH64_PC_WINDOWS_MSVC_RUSTFLAGS = '-C target-feature=+crt-static'
+        $env:CMAKE_TOOLCHAIN_FILE_aarch64_pc_windows_msvc = (Join-Path $PSScriptRoot 'cmake/aarch64-windows-clangcl.cmake').Replace('\', '/')
+    }
     $release = Join-Path $env:CARGO_TARGET_DIR "$triple/release"
     New-Item -ItemType Directory -Force -Path $output | Out-Null
     $hostBuild = @('build', '--locked', '--release', '--target', $triple, '-p', 'msime-host-api')
@@ -67,7 +71,7 @@ try {
         if ((Test-Path -LiteralPath $release -PathType Container) -and $ortStamped -ne $ortDigest) {
             Invoke-RustBuild cargo @('clean', '-p', 'ort-sys', '--release', '--target', $triple)
         }
-        $hostBuild += @('--features', $(if ($Architecture -eq 'x64') { 'onnx-rerank,local-translation' } else { 'onnx-rerank' }))
+        $hostBuild += @('--features', 'onnx-rerank,local-translation')
     }
     Invoke-RustBuild cargo $hostBuild
     if ($Architecture -ne 'x86') {
@@ -120,5 +124,6 @@ try {
     $env:MSIME_VERSION = $previousVersion
     $env:MSIME_PLATFORM_BUILD = $previousPlatformBuild
     $env:ORT_LIB_LOCATION = $previousOrtLocation
+    $env:CMAKE_TOOLCHAIN_FILE_aarch64_pc_windows_msvc = $previousArm64CMakeToolchain
     Pop-Location
 }

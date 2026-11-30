@@ -12,6 +12,7 @@ $originalArm64Flags = $env:CARGO_TARGET_AARCH64_PC_WINDOWS_MSVC_RUSTFLAGS
 $originalVersion = $env:MSIME_VERSION
 $originalPlatformBuild = $env:MSIME_PLATFORM_BUILD
 $originalOrtLocation = $env:ORT_LIB_LOCATION
+$originalArm64CMakeToolchain = $env:CMAKE_TOOLCHAIN_FILE_aarch64_pc_windows_msvc
 . (Join-Path $PSScriptRoot 'pe_fixture.ps1')
 try {
     $desktopSymbols = Join-Path $fixture 'target/x86_64-pc-windows-msvc/release/msime_desktop.pdb'
@@ -84,7 +85,7 @@ try {
     [IO.File]::WriteAllText((Join-Path $fixture 'target/windows-full/arm64/server-bin/msime-client-settings.pdb'), 'synthetic ARM64 WinUI symbols')
     function global:Invoke-ClientCommandProbe {
         param([string]$Name, [object[]]$Values)
-        $global:ClientBuildCalls.Add(@{ Name = $Name; Values = $Values; Prefix = $env:CMAKE_PREFIX_PATH; PlatformBuild = $env:MSIME_PLATFORM_BUILD; OrtLocation = $env:ORT_LIB_LOCATION; X64Flags = $env:CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS; X86Flags = $env:CARGO_TARGET_I686_PC_WINDOWS_MSVC_RUSTFLAGS })
+        $global:ClientBuildCalls.Add(@{ Name = $Name; Values = $Values; Prefix = $env:CMAKE_PREFIX_PATH; PlatformBuild = $env:MSIME_PLATFORM_BUILD; OrtLocation = $env:ORT_LIB_LOCATION; Arm64CMakeToolchain = $env:CMAKE_TOOLCHAIN_FILE_aarch64_pc_windows_msvc; X64Flags = $env:CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS; X86Flags = $env:CARGO_TARGET_I686_PC_WINDOWS_MSVC_RUSTFLAGS })
         $global:LASTEXITCODE = if ($global:ClientBuildCalls.Count -eq $global:ClientBuildFailAt) { 19 } else { 0 }
     }
     function global:cargo { Invoke-ClientCommandProbe cargo $args }
@@ -118,7 +119,7 @@ try {
     if ($count -ne 65) { throw "Unexpected build stage count: $count" }
     $calls = $global:ClientBuildCalls
     $rust = Join-Path $fixture 'target/windows-rust'
-    # x64 和 ARM64 的 Server 宿主链接逐键重排（ARM64 不带本地翻译），TSF 另用静态 CRT 且不编入 ONNX Runtime；x86 同样收集静态 CRT 的 TSF 宿主。
+    # x64 和 ARM64 的 Server 宿主都链接逐键重排和本地翻译，TSF 另用静态 CRT 且不编入 ONNX Runtime；x86 同样收集静态 CRT 的 TSF 宿主。
     $ortFetch = $calls[0]
     if ($ortFetch.Name -ne 'python' -or $ortFetch.Values[0] -ne (Join-Path $fixture 'scripts/fetch_onnxruntime.py') -or
         [Array]::IndexOf($ortFetch.Values, 'x86_64-pc-windows-msvc') -ne ([Array]::IndexOf($ortFetch.Values, '--target') + 1)) {
@@ -130,10 +131,18 @@ try {
     }
     if ([Array]::IndexOf($calls[1].Values, 'onnx-rerank,local-translation') -ne ([Array]::IndexOf($calls[1].Values, '--features') + 1) -or
         $calls[1].OrtLocation -ne $global:ClientBuildOrtLocation -or
-        [Array]::IndexOf($calls[22].Values, 'onnx-rerank') -ne ([Array]::IndexOf($calls[22].Values, '--features') + 1) -or
+        [Array]::IndexOf($calls[22].Values, 'onnx-rerank,local-translation') -ne ([Array]::IndexOf($calls[22].Values, '--features') + 1) -or
         $calls[22].OrtLocation -ne $global:ClientBuildOrtLocation -or
         @($calls[11].Values + $calls[15].Values + $calls[17].Values + $calls[31].Values) -contains '--features') {
-        throw 'Only the x64 and ARM64 Server hosts are built with the ONNX rerank backend'
+        throw 'Only the x64 and ARM64 Server hosts are built with the ONNX rerank backend and local translation'
+    }
+    # llama.cpp 的 ARM64 CPU 后端只能用 clang-cl 编：ARM64 的 Rust 构建经工具链文件把 llama-cpp-sys-2 交给 ClangCL 工具集，x64 和 x86 不受影响。
+    $arm64Toolchain = (Join-Path $PSScriptRoot '../../cmake/aarch64-windows-clangcl.cmake')
+    if (-not (Test-Path -LiteralPath $arm64Toolchain -PathType Leaf) -or
+        (Get-Content -LiteralPath $arm64Toolchain -Raw) -notmatch '(?m)^set\(CMAKE_GENERATOR_TOOLSET ClangCL\)$' -or
+        $calls[22].Arm64CMakeToolchain -ne (Resolve-Path -LiteralPath $arm64Toolchain).Path.Replace('\', '/') -or
+        @($calls[0..20] | Where-Object { $_.Arm64CMakeToolchain -ne $originalArm64CMakeToolchain }).Count -ne 0) {
+        throw 'The ARM64 llama.cpp build is not routed to the ClangCL toolchain file'
     }
     if (@($calls | Where-Object { $_.Name -eq 'cargo' -and $_.Values -contains 'clean' }).Count -ne 0) { throw 'ort-sys was cleaned although the stamped library is the locked one' }
     foreach ($rustStep in @(@(1, 'x86_64-pc-windows-msvc', 'x64'), @(15, 'i686-pc-windows-msvc', 'x86'), @(22, 'aarch64-pc-windows-msvc', 'arm64'))) {
@@ -403,7 +412,8 @@ try {
             $env:CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS -ne $originalX64Flags -or
             $env:CARGO_TARGET_I686_PC_WINDOWS_MSVC_RUSTFLAGS -ne $originalX86Flags -or
             $env:CARGO_TARGET_AARCH64_PC_WINDOWS_MSVC_RUSTFLAGS -ne $originalArm64Flags -or $env:MSIME_VERSION -ne $originalVersion -or
-            $env:MSIME_PLATFORM_BUILD -ne $originalPlatformBuild -or $env:ORT_LIB_LOCATION -ne $originalOrtLocation) { throw 'Build leaked caller environment' }
+            $env:MSIME_PLATFORM_BUILD -ne $originalPlatformBuild -or $env:ORT_LIB_LOCATION -ne $originalOrtLocation -or
+            $env:CMAKE_TOOLCHAIN_FILE_aarch64_pc_windows_msvc -ne $originalArm64CMakeToolchain) { throw 'Build leaked caller environment' }
     }
     $global:ClientBuildCalls.Clear()
     $global:ClientBuildFailAt = 0
