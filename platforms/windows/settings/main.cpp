@@ -15196,8 +15196,11 @@ private:
              L"local_modes.shift_letter_entry", true, true);
     // 与共享页的 LocalModesSection 一样，各模式一行带说明的开关，收进紧跟其后的「逐个模式」组的「更多选项」（InputSettingsModel.h 的 local_modes）。总开关关着时 Shift+字母进入的各行变灰，「@ 地名」在 @ 模式关着时变灰，值都不动；没有选翻译服务时指令模式的说明补一句 fy 不会出结果。搜索落到其中一行时展开。
     auto modes_group = add_group(page, L"逐个模式");
+    // 搜索打开的折叠区记成展开，与用户点开的一样：搜索落点只在第一次画页面时有效，之后资源包状态读回等异步重画（「临时日语」那一行进页就读词库状态）不能再把它收起来。
+    if (fold_holds_focus(L"local-modes-more"))
+      local_modes_more_open_ = true;
     auto modes_more = add_fold(
-        modes_group, L"更多选项", local_modes_more_open_ || fold_holds_focus(L"local-modes-more"),
+        modes_group, L"更多选项", local_modes_more_open_,
         [this](bool expanded) { local_modes_more_open_ = expanded; });
     fold_index_ = L"local-modes-more";
     const bool mention = document_.Boolean(L"local_modes.mention", false);
@@ -16157,8 +16160,11 @@ private:
     family(helpcode, shuangpin);
     if (shuangpin)
       helpcode_mode_rows(helpcode);
+    // 与「逐个模式」的折叠区相同：同在「高级选项」标签，搜索打开后记成展开，资源包状态读回后的重画不收起它。
+    if (fold_holds_focus(L"helpcode-more"))
+      helpcode_more_open_ = true;
     auto more = add_fold(
-        helpcode, L"更多选项", helpcode_more_open_ || fold_holds_focus(L"helpcode-more"),
+        helpcode, L"更多选项", helpcode_more_open_,
         [this](bool expanded) { helpcode_more_open_ = expanded; });
     fold_index_ = L"helpcode-more";
     family(more, !shuangpin);
