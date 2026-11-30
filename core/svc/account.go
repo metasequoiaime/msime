@@ -214,6 +214,20 @@ func accountRequestCallWithHost(r *Request, d *Deps, c *wire.Core) []byte {
 		session := account.NewSession(nil, account.NewFileSessionStorage(*request.Directory, account.NativeLayout))
 		return accountTypingUploadStatusCall(session, request.Action)
 	}
+	if d.Network == nil && request.Directory != nil && request.LegacyDirectory == nil && request.SessionStore == nil && operation.Operation == "typing_upload_set" {
+		var action accountTypingUploadSetAction
+		if sjson.Unmarshal(request.Action, &action) != nil || action.Operation != operation.Operation || action.Enabled == nil || !accountTypingUploadRequestValid(action.StatisticsDirectory, action.Day, action.Platform) {
+			return Err(account.Invalid.Code(), nil)
+		}
+		return Err(account.Unavailable.Code(), nil)
+	}
+	if d.Network == nil && request.Directory != nil && request.LegacyDirectory == nil && request.SessionStore == nil && operation.Operation == "typing_upload" {
+		var action accountTypingUploadAction
+		if sjson.Unmarshal(request.Action, &action) != nil || action.Operation != operation.Operation || !accountTypingUploadRequestValid(action.StatisticsDirectory, action.Day, action.Platform) {
+			return Err(account.Invalid.Code(), nil)
+		}
+		return Err(account.Unavailable.Code(), nil)
+	}
 	if d.Network == nil && request.Directory != nil && request.LegacyDirectory == nil && request.SessionStore == nil && operation.Operation == "preferences_put" {
 		if _, _, err := parseAccountPreferencesPutAction(request.Action); err != nil {
 			if err == account.Invalid {

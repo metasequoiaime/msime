@@ -129,6 +129,32 @@ func TestAccountTypingUploadSetRequiresLoginBeforeChangingState(t *testing.T) {
 	}
 }
 
+func TestAccountTypingUploadSetWithoutNetworkDoesNotCallRust(t *testing.T) {
+	statisticsDirectory := t.TempDir()
+	fallback := &accountRustRecorder{}
+	raw := accountRequestCall(&Request{
+		Ctx:    context.Background(),
+		Method: "account",
+		Params: []byte(`{"directory":"` + t.TempDir() + `","action":{"operation":"typing_upload_set","statistics_directory":"` + statisticsDirectory + `","enabled":true,"day":"2026-11-30","platform":"macos"}}`),
+	}, &Deps{Rust: fallback})
+	if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
+		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
+	}
+}
+
+func TestAccountTypingUploadWithoutNetworkDoesNotCallRust(t *testing.T) {
+	statisticsDirectory := t.TempDir()
+	fallback := &accountRustRecorder{}
+	raw := accountRequestCall(&Request{
+		Ctx:    context.Background(),
+		Method: "account",
+		Params: []byte(`{"directory":"` + t.TempDir() + `","action":{"operation":"typing_upload","statistics_directory":"` + statisticsDirectory + `","day":"2026-11-30","platform":"macos"}}`),
+	}, &Deps{Rust: fallback})
+	if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
+		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
+	}
+}
+
 func TestAccountLegacyTypingUploadStatusUsesGoAfterAdoption(t *testing.T) {
 	legacy, directory := t.TempDir(), t.TempDir()
 	statisticsDirectory := t.TempDir()
