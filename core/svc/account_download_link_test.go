@@ -35,14 +35,26 @@ func TestAccountDownloadLinkRequiresSignedInAccount(t *testing.T) {
 	}
 }
 
-func TestAccountDownloadLinkKeepsNoNetworkOnRust(t *testing.T) {
+func TestAccountDownloadLinkWithoutNetworkDoesNotCallRust(t *testing.T) {
 	fallback := &accountRustRecorder{}
 	raw := accountRequestCall(&Request{
 		Ctx:    context.Background(),
 		Method: "account",
 		Params: []byte(`{"directory":"` + t.TempDir() + `","action":{"operation":"download_link","platform":"windows"}}`),
 	}, &Deps{Rust: fallback})
-	if string(raw) != `{"ok":true,"value":{"from":"rust"}}` || !fallback.called {
+	if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
+		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
+	}
+}
+
+func TestAccountDownloadLinkWithoutNetworkStillRejectsInvalidPlatform(t *testing.T) {
+	fallback := &accountRustRecorder{}
+	raw := accountRequestCall(&Request{
+		Ctx:    context.Background(),
+		Method: "account",
+		Params: []byte(`{"directory":"` + t.TempDir() + `","action":{"operation":"download_link","platform":"unknown"}}`),
+	}, &Deps{Rust: fallback})
+	if string(raw) != `{"error":"account_invalid","ok":false}` || fallback.called {
 		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
 	}
 }
