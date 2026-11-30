@@ -85,7 +85,7 @@ func TestHostSnapshotProcessorOwnsPreparedHandleLifecycle(t *testing.T) {
 	host := &hostAPITransport{
 		free: func(*byte) {},
 		snapshotVersion: func(*byte, uintptr) *byte {
-			return response(`{"ok":true,"value":{"version":"local-v1:legacy:` + strings.Repeat("a", 64) + `"}}`)
+			return response(`{"ok":true,"value":{"version":"` + strings.Repeat("a", 64) + `","generation":"legacy"}}`)
 		},
 		snapshotPrepare: func(_ *byte, length uintptr, _ uintptr, _ uintptr) *byte {
 			prepareCalled = length > 0
@@ -101,8 +101,12 @@ func TestHostSnapshotProcessorOwnsPreparedHandleLifecycle(t *testing.T) {
 		},
 	}
 	processor := &hostSnapshotProcessor{host: host}
+	options := []byte(`{"resources":"/synthetic/resources","user_data":"/synthetic/user","cache":"/synthetic/cache","dictionaries":"/synthetic/dictionaries"}`)
+	if got, err := processor.PreviewLocalVersion(options); err != nil || got != "local-v1:legacy:"+strings.Repeat("a", 64) {
+		t.Fatalf("legacy processor version = %q, err = %v", got, err)
+	}
 	prepared, err := processor.PrepareSnapshot(context.Background(), svc.SnapshotPrepareRequest{
-		Options:     []byte(`{"resources":"/synthetic/resources","user_data":"/synthetic/user","cache":"/synthetic/cache","dictionaries":"/synthetic/dictionaries"}`),
+		Options:     options,
 		StagingRoot: "/synthetic/staging", SnapshotPath: path, ExpectedDigest: strings.Repeat("a", 64), EngineRecords: 1,
 	})
 	if err != nil {

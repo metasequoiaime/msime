@@ -8,7 +8,9 @@ Status: implemented
 
 ## Decision
 
-Go 先处理 `snapshot_version` 的请求大小和 JSON 对象校验。缺少 `SnapshotProcessor` 或版本结果不符合 `version:generation:digest` 结构时返回 `snapshot version unavailable`，不调用 Rust。`snapshot_queue process` 在处理 Engine 准备、激活和队列事务时仍可回退 Rust，显式 `MSIME_CORE_ROUTE=snapshot_version=rust` 仍可整方法回退。此决定收窄了[快照队列入口迁到 Go 边界层](2026-11-20-snapshot-queue-go-boundary.md)中关于 `snapshot_version` 的旧过渡边界，队列本身的迁移边界保持不变。
+Go 先处理 `snapshot_version` 的 1 MiB 请求上限和 JSON 对象校验。缺少 `SnapshotProcessor` 或版本结果不符合 `local-v1:<generation>:<digest>` 时返回 `snapshot version unavailable`。正常响应把队列标记拆成 `version`（64 个小写十六进制字符）和 `generation`（激活代次或 `legacy`）。桌面适配器选择版本来源的规则见 [Engine 词库状态修订号 ABI](2026-11-20-engine-dictionary-state-revision-abi.md)。
+
+`snapshot_queue process` 仍调用适配器的快照准备和激活入口。显式 `MSIME_CORE_ROUTE=snapshot_version=rust` 可以选择整方法回退。此决定收窄了[快照队列入口迁到 Go 边界层](2026-11-20-snapshot-queue-go-boundary.md)中关于 `snapshot_version` 的旧过渡边界。
 
 ## Alternatives considered
 

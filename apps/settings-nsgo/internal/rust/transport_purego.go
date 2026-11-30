@@ -95,7 +95,6 @@ func openHostAPI(path string, lib library) (Transport, error) {
 		{&t.abi, "msime_client_abi_version"},
 		{&t.call, "msime_client_call"},
 		{&t.free, "msime_client_string_free"},
-		{&t.snapshotVersion, "msime_client_snapshot_version"},
 		{&t.snapshotPrepare, "msime_client_snapshot_prepare"},
 		{&t.snapshotDiscard, "msime_client_snapshot_discard"},
 		{&t.snapshotActivate, "msime_client_snapshot_activate"},
@@ -117,6 +116,12 @@ func openHostAPI(path string, lib library) (Transport, error) {
 		return nil, fmt.Errorf("rust: open Engine from host-api: %w", err)
 	}
 	t.engine = selected
+	if uint16(selected.ABIVersion()) < 4 {
+		if err := bind(&t.snapshotVersion, "msime_client_snapshot_version"); err != nil {
+			_ = lib.close()
+			return nil, err
+		}
+	}
 	return t, nil
 }
 
@@ -194,7 +199,11 @@ func (t *hostAPITransport) ScriptModuleValidator() svc.ScriptModuleValidator {
 
 // SnapshotProcessor 返回同一份 host-api 镜像的快照准备与激活适配器。
 func (t *hostAPITransport) SnapshotProcessor() svc.SnapshotProcessor {
-	return &hostSnapshotProcessor{host: t}
+	processor := &hostSnapshotProcessor{host: t}
+	if t.engine != nil && uint16(t.engine.ABIVersion()) >= 4 {
+		processor.readVersion = t.engine.ReadSnapshotLocalVersion
+	}
+	return processor
 }
 
 // TranslationGlossSaver 返回同一份 host-api 镜像的释义持久化适配器。

@@ -16,11 +16,13 @@ import (
 
 	"msime/core/base/sjson"
 	"msime/core/base/storage"
+	"msime/core/dictionary/snapshot"
 	"msime/core/svc"
 )
 
 type hostSnapshotProcessor struct {
-	host *hostAPITransport
+	host        *hostAPITransport
+	readVersion func(snapshot.VersionPaths) (string, error)
 }
 
 type snapshotPrepareRequest struct {
@@ -39,7 +41,8 @@ type snapshotResponse struct {
 }
 
 type snapshotVersionResponse struct {
-	Version string `json:"version"`
+	Version    string `json:"version"`
+	Generation string `json:"generation"`
 }
 
 func decodeSnapshotResponse(raw []byte) (json.RawMessage, error) {
@@ -62,51 +65,33 @@ func decodeSnapshotVersion(raw []byte) (string, error) {
 		return "", err
 	}
 	var response snapshotVersionResponse
-	if err := json.Unmarshal(value, &response); err != nil || response.Version == "" {
+	if err := json.Unmarshal(value, &response); err != nil {
 		return "", errors.New("snapshot version response is invalid")
 	}
-	return response.Version, nil
+	return snapshot.LocalVersion(response.Generation, response.Version)
 }
 
 func (p *hostSnapshotProcessor) version(options []byte) (string, error) {
 	if len(options) == 0 {
 		return "", errors.New("snapshot options are empty")
 	}
-	params := append([]byte(nil), options...)
-	if err := p.checkEngineRevision(params); err != nil {
-		return "", err
+	if p.readVersion != nil {
+		paths, err := svc.SnapshotVersionPaths(options)
+		if err != nil {
+			return "", err
+		}
+		return p.readVersion(paths)
 	}
+	if p.host.snapshotVersion == nil {
+		return "", errors.New("snapshot version unavailable")
+	}
+	params := append([]byte(nil), options...)
 	ptr, length := bytesArgForSnapshot(params)
 	raw, err := takeCString(p.host.snapshotVersion(ptr, length), p.host.free)
 	if err != nil {
 		return "", err
 	}
 	return decodeSnapshotVersion(raw)
-}
-
-type snapshotEnginePaths struct {
-	Resources    string `json:"resources"`
-	UserData     string `json:"user_data"`
-	Cache        string `json:"cache"`
-	Dictionaries string `json:"dictionaries"`
-}
-
-// checkEngineRevision makes the Go snapshot path use the formal Engine ABI when
-// the loaded image provides ABI 1.4. Older host-api images retain the existing
-// snapshot-version fallback until they are rebuilt with that ABI.
-func (p *hostSnapshotProcessor) checkEngineRevision(options []byte) error {
-	if p.host.engine == nil || p.host.engine.ABIVersion()&0xffff < 4 {
-		return nil
-	}
-	var paths snapshotEnginePaths
-	if err := sjson.Unmarshal(options, &paths); err != nil || paths.Resources == "" || paths.UserData == "" || paths.Cache == "" || paths.Dictionaries == "" {
-		return errors.New("snapshot options are invalid")
-	}
-	_, err := p.host.engine.DictionaryStateRevision(paths.Resources, paths.UserData, paths.Cache, paths.Dictionaries)
-	if err != nil {
-		return err
-	}
-	return nil
 }
 
 // bytesArgForSnapshot keeps the direct C call sites readable without exposing the transport helper.
