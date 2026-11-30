@@ -24,9 +24,24 @@ type accountQqLinkDeleteAction struct {
 	ID        string `json:"id"`
 }
 
+func accountQqActionValid(operation string, raw []byte) bool {
+	switch operation {
+	case "qq_links":
+		var action accountQqLinksAction
+		return sjson.Unmarshal(raw, &action) == nil && action.Operation == operation
+	case "qq_link_redeem":
+		var action accountQqLinkRedeemAction
+		return sjson.Unmarshal(raw, &action) == nil && action.Operation == operation && account.ValidQqLinkCode(account.NormalizeQqLinkCode(action.Code))
+	case "qq_link_delete":
+		var action accountQqLinkDeleteAction
+		return sjson.Unmarshal(raw, &action) == nil && action.Operation == operation && account.ValidQqLinkID(action.ID)
+	default:
+		return false
+	}
+}
+
 func accountQqLinksCall(ctx context.Context, session *account.Session, raw []byte) []byte {
-	var action accountQqLinksAction
-	if sjson.Unmarshal(raw, &action) != nil || action.Operation != "qq_links" {
+	if !accountQqActionValid("qq_links", raw) {
 		return Err(account.Invalid.Code(), nil)
 	}
 	links, err := session.QQLinks(ctx)
@@ -37,8 +52,11 @@ func accountQqLinksCall(ctx context.Context, session *account.Session, raw []byt
 }
 
 func accountQqLinkRedeemCall(ctx context.Context, session *account.Session, raw []byte) []byte {
+	if !accountQqActionValid("qq_link_redeem", raw) {
+		return Err(account.Invalid.Code(), nil)
+	}
 	var action accountQqLinkRedeemAction
-	if sjson.Unmarshal(raw, &action) != nil || action.Operation != "qq_link_redeem" || !account.ValidQqLinkCode(account.NormalizeQqLinkCode(action.Code)) {
+	if sjson.Unmarshal(raw, &action) != nil {
 		return Err(account.Invalid.Code(), nil)
 	}
 	link, err := session.RedeemQqLink(ctx, action.Code)
@@ -49,8 +67,11 @@ func accountQqLinkRedeemCall(ctx context.Context, session *account.Session, raw 
 }
 
 func accountQqLinkDeleteCall(ctx context.Context, session *account.Session, raw []byte) []byte {
+	if !accountQqActionValid("qq_link_delete", raw) {
+		return Err(account.Invalid.Code(), nil)
+	}
 	var action accountQqLinkDeleteAction
-	if sjson.Unmarshal(raw, &action) != nil || action.Operation != "qq_link_delete" || !account.ValidQqLinkID(action.ID) {
+	if sjson.Unmarshal(raw, &action) != nil {
 		return Err(account.Invalid.Code(), nil)
 	}
 	if err := session.DeleteQqLink(ctx, action.ID); err != nil {
