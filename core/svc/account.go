@@ -223,6 +223,20 @@ func accountRequestCallWithHost(r *Request, d *Deps, c *wire.Core) []byte {
 		}
 		return Err(account.Unavailable.Code(), nil)
 	}
+	if d.Network == nil && request.Directory != nil && request.SessionStore == nil && operation.Operation == "data_delete" {
+		var action accountDataDeleteAction
+		if sjson.Unmarshal(request.Action, &action) != nil || action.Operation != operation.Operation || !account.ValidDataSections(action.Sections) {
+			return Err(account.Invalid.Code(), nil)
+		}
+		return Err(account.Unavailable.Code(), nil)
+	}
+	if d.Network == nil && request.Directory != nil && request.SessionStore == nil && operation.Operation == "data_summary" {
+		var action accountDataSummaryAction
+		if sjson.Unmarshal(request.Action, &action) != nil || action.Operation != operation.Operation {
+			return Err(account.Invalid.Code(), nil)
+		}
+		return Err(account.Unavailable.Code(), nil)
+	}
 	if request.Directory != nil && request.SessionStore == nil && (operation.Operation == "status" || operation.Operation == "forget") {
 		var action accountEmptyAction
 		if sjson.Unmarshal(request.Action, &action) != nil || action.Operation != operation.Operation {

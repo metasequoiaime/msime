@@ -101,3 +101,29 @@ func TestAccountDataDeleteWithoutVoiceDoesNotUseAnonymousSession(t *testing.T) {
 		t.Fatalf("response=%s, requests=%d, rust=%v", raw, requests, fallback.called)
 	}
 }
+
+func TestAccountDataDeleteWithoutNetworkDoesNotUseRust(t *testing.T) {
+	directory := t.TempDir()
+	fallback := &accountRustRecorder{}
+	raw := accountRequestCall(&Request{
+		Ctx:    context.Background(),
+		Method: "account",
+		Params: []byte(`{"directory":"` + directory + `","action":{"operation":"data_delete","sections":["phrases"]}}`),
+	}, &Deps{Rust: fallback})
+	if fallback.called || string(raw) != `{"error":"account_unavailable","ok":false}` {
+		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
+	}
+}
+
+func TestAccountDataDeleteWithoutNetworkRejectsInvalidActionBeforeRust(t *testing.T) {
+	directory := t.TempDir()
+	fallback := &accountRustRecorder{}
+	raw := accountRequestCall(&Request{
+		Ctx:    context.Background(),
+		Method: "account",
+		Params: []byte(`{"directory":"` + directory + `","action":{"operation":"data_delete","sections":[]}}`),
+	}, &Deps{Rust: fallback})
+	if fallback.called || string(raw) != `{"error":"account_invalid","ok":false}` {
+		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
+	}
+}
