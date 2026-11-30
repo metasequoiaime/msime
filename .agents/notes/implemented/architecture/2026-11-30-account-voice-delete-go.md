@@ -8,9 +8,9 @@ Status: implemented
 
 ## Decision
 
-目录模式、没有 `session_store` 和 `legacy_directory` 的 `voice_delete` 由 Go 接管。Go 严格校验空 action，只使用 `anonymous-session.json` 和 `anonymous-account.json`，登录账号存在时也不使用它。先用现有匿名令牌删除 `voice` 分区，服务端要求最近登录或令牌失效时用保存的匿名身份重新登录同一账号，再次删除并保存新匿名会话。
+目录模式的 `voice_delete` 由 Go 接管。Go 严格校验空 action，带 `legacy_directory` 时按账号入口原有约定接管旧登录会话。删除请求使用当前目录的 `anonymous-session.json` 和 `anonymous-account.json`。先用现有匿名令牌删除 `voice` 分区，服务端要求最近登录或令牌失效时用保存的匿名身份重新登录同一账号，再次删除并保存新匿名会话。
 
-本机从未保存匿名身份和会话时按成功处理，不创建匿名账号也不联网。匿名请求和重新登录使用详细账号客户端，限流重试秒数、网络失败和服务端错误码通过原有 wire 错误形状返回。移动 `session_store`、旧目录和显式 `MSIME_CORE_ROUTE=account=rust` 回退保持 Rust owner。
+本机从未保存匿名身份和会话时按成功处理，不创建匿名账号也不联网。匿名请求和重新登录使用详细账号客户端，限流重试秒数、网络失败和服务端错误码通过原有 wire 错误形状返回。移动 `session_store` 和显式 `MSIME_CORE_ROUTE=account=rust` 回退保持 Rust owner。
 
 ## Alternatives considered
 
@@ -20,6 +20,6 @@ Status: implemented
 
 ## Consequences
 
-目录宿主可以在 Go 内完成独立的匿名语音样本清理和失败重试，移动宿主与旧目录仍有明确 Rust 回退。账号删除流程与独立语音删除共享详细请求、身份一致性确认和匿名会话替换规则。
+目录宿主可以在 Go 内完成独立的匿名语音样本清理和失败重试，移动宿主仍有 Rust 回退。账号删除流程与独立语音删除共享详细请求、身份一致性确认和匿名会话替换规则。
 
-验证覆盖匿名旧会话收到 `recent_login_required` 后重新登录并二次删除、请求只使用匿名令牌、无匿名身份时不联网且不调用 Rust。
+验证覆盖匿名旧会话收到 `recent_login_required` 后重新登录并二次删除、带旧目录时接管登录会话且删除请求只使用匿名令牌、无匿名身份时不联网且不调用 Rust。

@@ -2,6 +2,7 @@ package svc
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"net/http"
 	"strings"
@@ -12,7 +13,29 @@ import (
 )
 
 func TestVoiceDeleteUsesAnonymousSessionAndReauthenticates(t *testing.T) {
-	directory := t.TempDir()
+	t.Run("current directory", func(t *testing.T) {
+		testVoiceDeleteReauthentication(t, t.TempDir(), "")
+	})
+	t.Run("legacy directory", func(t *testing.T) {
+		directory, legacy := t.TempDir(), t.TempDir()
+		if err := account.NewFileSessionStorage(legacy, account.NativeLayout).Save(account.SavedSession{
+			Tokens: account.Tokens{
+				AccessToken: strings.Repeat("a", 64), RefreshToken: strings.Repeat("b", 64), TokenType: "Bearer", ExpiresIn: 3600,
+				User: account.User{ID: "synthetic-user"},
+			},
+			ExpiresAtUnixMS: uint64(time.Now().Add(time.Hour).UnixMilli()),
+		}); err != nil {
+			t.Fatal(err)
+		}
+		testVoiceDeleteReauthentication(t, directory, legacy)
+		if saved, err := account.NewFileSessionStorage(directory, account.NativeLayout).Load(); err != nil || saved == nil || saved.Tokens.User.ID != "synthetic-user" {
+			t.Fatalf("adopted session = %#v, err=%v", saved, err)
+		}
+	})
+}
+
+func testVoiceDeleteReauthentication(t *testing.T, directory, legacy string) {
+	t.Helper()
 	if _, err := account.AnonymousIdentityInDirectory(directory).Ensure(); err != nil {
 		t.Fatal(err)
 	}
@@ -55,11 +78,15 @@ func TestVoiceDeleteUsesAnonymousSessionAndReauthenticates(t *testing.T) {
 			w.WriteHeader(http.StatusInternalServerError)
 		}
 	})
+	params := fmt.Appendf(nil, `{"directory":%q,"action":{"operation":"voice_delete"}`, directory)
+	if legacy != "" {
+		params = fmt.Appendf(params, `,"legacy_directory":%q`, legacy)
+	}
 	fallback := &accountRustRecorder{}
 	raw := accountRequestCall(&Request{
 		Ctx:    context.Background(),
 		Method: "account",
-		Params: []byte(`{"directory":"` + directory + `","action":{"operation":"voice_delete"}}`),
+		Params: append(params, '}'),
 	}, &Deps{Network: network, Rust: fallback})
 	if fallback.called || string(raw) != `{"ok":true,"value":null}` || voiceDeleteCalls != 2 {
 		t.Fatalf("response=%s, voice=%d, rust=%v", raw, voiceDeleteCalls, fallback.called)
