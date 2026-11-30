@@ -114,3 +114,27 @@ func TestAccountFeedbackSendsOnlyValidatedFieldsAndImage(t *testing.T) {
 		t.Fatalf("network requests=%d, want 2", requests.Load())
 	}
 }
+
+func TestAccountFeedbackWithoutNetworkDoesNotCallRust(t *testing.T) {
+	fallback := &accountRustRecorder{}
+	raw := accountRequestCall(&Request{
+		Ctx:    context.Background(),
+		Method: "account",
+		Params: []byte(`{"directory":"/synthetic","action":{"operation":"feedback","type":"bug","text":"合成反馈","platform":"macos","app_version":"1.2.3","edition":"full"}}`),
+	}, &Deps{Rust: fallback})
+	if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
+		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
+	}
+}
+
+func TestAccountFeedbackWithoutNetworkRejectsInvalidActionBeforeRust(t *testing.T) {
+	fallback := &accountRustRecorder{}
+	raw := accountRequestCall(&Request{
+		Ctx:    context.Background(),
+		Method: "account",
+		Params: []byte(`{"directory":"/synthetic","action":{"operation":"feedback","type":"bug","text":"","platform":"macos","app_version":"1.2.3","edition":"full"}}`),
+	}, &Deps{Rust: fallback})
+	if string(raw) != `{"error":"account_invalid","ok":false}` || fallback.called {
+		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
+	}
+}
