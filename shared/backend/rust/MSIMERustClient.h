@@ -6,7 +6,7 @@ extern "C" {
 #endif
 
 /* Apple 宿主交给 shared/backend 的 Rust 函数表（#8201 迁移计划 4a）。macOS 的后端 dylib 不链接 Rust 库，输入法可执行文件 dlopen 它以后经 MSIMEInstallRustClient 交来这张表；iOS App 链着 Rust 静态库，直接拿 C 函数填表。Swift 侧只经这张表调用 msime_client_*，所以 shared/backend 的 swift test 和 macOS 的 dylib 都不需要链接 Rust。 */
-#define MSIME_RUST_CLIENT_VERSION 1u
+#define MSIME_RUST_CLIENT_VERSION 2u
 
 /* msime_client_* 里最常见的形状：length 字节的 UTF-8 JSON 请求，返回要用 string_free 释放的 JSON。 */
 typedef char *(*msime_rust_client_json_entry)(const uint8_t *request, size_t length);
@@ -33,7 +33,6 @@ typedef struct msime_rust_client {
   msime_rust_client_json_entry cloud_dictionary;
   char *(*ai_skin_generate)(const uint8_t *request, size_t length, msime_client_ai_skin_progress_callback progress, void *context);
   msime_rust_client_json_entry ai_skin_cancel;
-  msime_rust_client_json_entry ai_skin_job;
   msime_rust_client_json_entry cloud_sync;
   msime_rust_client_json_entry account_settings_export;
   msime_rust_client_json_entry account_settings_apply;
@@ -62,7 +61,6 @@ static inline msime_rust_client msime_rust_client_linked(void) {
       msime_client_cloud_dictionary,
       msime_client_ai_skin_generate,
       msime_client_ai_skin_cancel,
-      msime_client_ai_skin_job,
       msime_client_cloud_sync,
       msime_client_account_settings_export,
       msime_client_account_settings_apply,

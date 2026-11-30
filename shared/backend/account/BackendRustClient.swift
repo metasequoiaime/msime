@@ -26,7 +26,7 @@ struct BackendRustClient: @unchecked Sendable {
   enum Entry: Sendable {
     case clientAgent, account, accountChatCancel, accountGloss, accountCloudClipboard, cloudClipboardE2E
     case cloudClipboardSource, relayCloudClipboard
-    case community, cloudDictionary, aiSkinCancel, aiSkinJob, cloudSync
+    case community, cloudDictionary, aiSkinCancel, cloudSync
     case accountSettingsExport, accountSettingsApply, accountIOSSettingsExport, accountIOSSettingsApply
   }
 
@@ -73,7 +73,6 @@ struct BackendRustClient: @unchecked Sendable {
     case .community: return table.community
     case .cloudDictionary: return table.cloud_dictionary
     case .aiSkinCancel: return table.ai_skin_cancel
-    case .aiSkinJob: return table.ai_skin_job
     case .cloudSync: return table.cloud_sync
     case .accountSettingsExport: return table.account_settings_export
     case .accountSettingsApply: return table.account_settings_apply

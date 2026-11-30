@@ -1,4 +1,4 @@
-//! `msime_client_ai_skin_generate` 和 `msime_client_ai_skin_job` 的失败形状：账号一侧的失败带 `retry_after_seconds`，服务端 503 和没拿到响应各有自己的码，AI 皮肤自己的码不变。不联网。
+//! `msime_client_ai_skin_generate` 和 dispatcher 的 `ai_skin_job` 方法的失败形状：账号一侧的失败带 `retry_after_seconds`，服务端 503 和没拿到响应各有自己的码，AI 皮肤自己的码不变。不联网。
 
 use super::*;
 use msime_client_services::account::AccountFailure;

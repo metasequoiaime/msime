@@ -60,7 +60,7 @@ pub enum AiSkinError {
     Account(#[from] AccountError),
 }
 
-/// 与 [`AiSkinError`] 相同，只是账号一侧的失败是带 HTTP 状态码、服务端错误码、`Retry-After` 和有没有拿到响应的 [`AccountFailure`]：C 接口（`msime_client_ai_skin_generate`、`msime_client_ai_skin_job`）据此报 `retry_after_seconds`，并把 503 和断网分开。Tauri 的 `ai_skin_generate` 经 [`BackendAiSkinService::generate`] 拿到的仍是 [`AiSkinError`]，码不变。
+/// 与 [`AiSkinError`] 相同，只是账号一侧的失败是带 HTTP 状态码、服务端错误码、`Retry-After` 和有没有拿到响应的 [`AccountFailure`]：`msime_client_ai_skin_generate` 据此报 `retry_after_seconds`，并把 503 和断网分开。Tauri 的 `ai_skin_generate` 经 [`BackendAiSkinService::generate`] 拿到的仍是 [`AiSkinError`]，码不变。
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum AiSkinFailure {
     Cancelled,
@@ -449,7 +449,7 @@ impl<A: AccountApi, S: AccountSessionStorage> BackendAiSkinService<A, S> {
         }
     }
 
-    /// 登录账号优先、没有登录时用本机匿名账号 `anonymous` 的服务，与释义的取令牌方式相同；C 的 `msime_client_ai_skin_generate`、`msime_client_ai_skin_job` 用它。一次生成从头到尾留在开始时选中的那个账号上：插画任务归创建它的账号，换了账号就读不到。
+    /// 登录账号优先、没有登录时用本机匿名账号 `anonymous` 的服务，与释义的取令牌方式相同；`msime_client_ai_skin_generate` 和 dispatcher 的 `ai_skin_job` 用它。一次生成从头到尾留在开始时选中的那个账号上：插画任务归创建它的账号，换了账号就读不到。
     pub fn with_anonymous(
         api: A,
         session: Arc<BackendAccountSession<A, S>>,

@@ -1455,9 +1455,6 @@ JNIEXPORT jbyteArray JNICALL Java_app_msime_android_NativeClient_aiSkinGenerateR
 JNIEXPORT jbyteArray JNICALL Java_app_msime_android_NativeClient_aiSkinCancelRaw(JNIEnv *env, jclass, jbyteArray request) {
     return bounded_request(env, request, kCancelRequestLimit, msime_client_ai_skin_cancel);
 }
-JNIEXPORT jbyteArray JNICALL Java_app_msime_android_NativeClient_aiSkinJobRaw(JNIEnv *env, jclass, jbyteArray request) {
-    return bounded_request(env, request, kAiSkinRequestLimit, msime_client_ai_skin_job);
-}
 JNIEXPORT jbyteArray JNICALL Java_app_msime_android_NativeClient_cloudDictionaryRaw(JNIEnv *env, jclass, jbyteArray request) {
     return bounded_request(env, request, kCloudDictionaryRequestLimit, msime_client_cloud_dictionary);
 }
