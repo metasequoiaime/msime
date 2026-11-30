@@ -51,14 +51,39 @@ func TestAccountPhrasesRequireSignedInAccount(t *testing.T) {
 	}
 }
 
-func TestAccountPhrasesKeepsNoNetworkOnRust(t *testing.T) {
+func TestAccountPhrasesWithoutNetworkDoesNotCallRust(t *testing.T) {
 	fallback := &accountRustRecorder{}
 	raw := accountRequestCall(&Request{
 		Ctx:    context.Background(),
 		Method: "account",
 		Params: []byte(`{"directory":"` + t.TempDir() + `","action":{"operation":"phrases_load"}}`),
 	}, &Deps{Rust: fallback})
-	if string(raw) != `{"ok":true,"value":{"from":"rust"}}` || !fallback.called {
+	if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
+		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
+	}
+}
+
+func TestAccountPhrasesWithoutNetworkStillRejectsInvalidAction(t *testing.T) {
+	fallback := &accountRustRecorder{}
+	raw := accountRequestCall(&Request{
+		Ctx:    context.Background(),
+		Method: "account",
+		Params: []byte(`{"directory":"` + t.TempDir() + `","action":{"operation":"phrases_save","revision":-1,"phrases":[]}}`),
+	}, &Deps{Rust: fallback})
+	if string(raw) != `{"error":"account_invalid","ok":false}` || fallback.called {
+		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
+	}
+}
+
+func TestAccountLegacyPhrasesWithoutNetworkDoesNotCallRust(t *testing.T) {
+	fallback := &accountRustRecorder{}
+	legacy, directory := t.TempDir(), t.TempDir()
+	raw := accountRequestCall(&Request{
+		Ctx:    context.Background(),
+		Method: "account",
+		Params: []byte(`{"directory":"` + directory + `","legacy_directory":"` + legacy + `","action":{"operation":"phrases_load"}}`),
+	}, &Deps{Rust: fallback})
+	if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
 		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
 	}
 }
