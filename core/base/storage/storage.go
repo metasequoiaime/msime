@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io/fs"
 	"os"
+	"path/filepath"
 	"syscall"
 	"time"
 
@@ -96,4 +97,17 @@ func retryTransientReplace(replace func() error, sleep func(time.Duration)) erro
 		sleep(delay)
 	}
 	return replace()
+}
+
+// NewStagedFile 创建一个私有暂存文件。
+func NewStagedFile(directory *Directory) (*StagedFile, error) {
+	return newStagedFile(directory, temporaryName())
+}
+
+// NewNamedStagedFile 创建一个独占的私有暂存文件，调用方可以识别上次异常退出留下的文件。
+func NewNamedStagedFile(directory *Directory, name string) (*StagedFile, error) {
+	if filename, ok := pathtrust.FileName(name); !ok || filename != name || !filepath.IsLocal(name) {
+		return nil, &fs.PathError{Op: "stage", Path: name, Err: fs.ErrInvalid}
+	}
+	return newStagedFile(directory, name)
 }

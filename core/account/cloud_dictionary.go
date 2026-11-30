@@ -125,7 +125,7 @@ func (c *BackendClient) CloudDictionary(ctx context.Context, action []byte, toke
 		}
 	case "export":
 		format, _ := cloudDictionaryString(fields["format"])
-		path = "/v1/users/me/dictionaries/" + kind + "/export?format=" + accountPercentEncode(format)
+		path = cloudDictionaryExportPath(kind, format)
 		method, body = http.MethodGet, nil
 		policy.responseLimit, policy.timeout, policy.accept = cloudDictionaryExportLimit, 10*time.Minute, "text/plain"
 	default:

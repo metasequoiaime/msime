@@ -366,13 +366,11 @@ type StagedFile struct {
 	file      *os.File
 }
 
-// NewStagedFile creates a 0600 temporary file in directory.
-func NewStagedFile(directory *Directory) (*StagedFile, error) {
+func newStagedFile(directory *Directory, name string) (*StagedFile, error) {
 	clone, err := directory.Clone()
 	if err != nil {
 		return nil, err
 	}
-	name := temporaryName()
 	var created int
 	err = clone.control(func(fd int) error {
 		var err error
