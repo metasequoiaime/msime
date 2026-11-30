@@ -1,6 +1,6 @@
 name: Release msime-script-sdk
 
-# 把脚本插件的 Rust SDK（crates/script-sdk，crates.io 上的 msime-script-sdk）发到 crates.io。版本号取 crates/script-sdk/Cargo.toml：先经普通 PR 改好版本号合进 main，再在那个提交上推 script-sdk-vX.Y.Z tag（AGENTS.md「发版」）。scripts/release-ref.py 先核对 tag 的版本号等于 Cargo.toml 的、被打 tag 的提交在 origin/main 上，只接受正式版。在别的 ref 上手动触发只做 cargo publish --dry-run（打包并在打包后的源码上编译一遍），tag 的运行才上传，上传后在这个 tag 上建 script-sdk-vX.Y.Z release 记下源码提交。
+# 把脚本插件的 Rust SDK（crates/script-sdk，crates.io 上的 msime-script-sdk）发到 crates.io。版本号取 crates/script-sdk/Cargo.toml：先经普通 PR 改好版本号合进 main，再在那个提交上推 script-sdk-vX.Y.Z tag（AGENTS.md「发版」）。scripts/release-ref.py 先核对 tag 的版本号等于 Cargo.toml 的、被打 tag 的提交在 origin/main 上，只接受正式版。在 main 上手动触发、把 release 下拉选成测试版或正式版时，这次运行按版本号自己打 tag 并发布，不用再推 tag（scripts/release-ref.py、scripts/create-release-tag.sh）；在别的 ref 上手动触发只做 cargo publish --dry-run（打包并在打包后的源码上编译一遍），tag 的运行才上传，上传后在这个 tag 上建 script-sdk-vX.Y.Z release 记下源码提交。
 #
 # crates.io 上发出去的版本不能替换，只能 yank：这个版本已经在 crates.io 上时直接失败，要修正就改版本号再发。上传用 crates.io 的 Trusted Publishing：crates.io 上 msime-script-sdk 只信任这个仓库的这个 workflow 在 crates-io environment 里运行，上传前用 GitHub 的 OIDC 换一个临时令牌，只交给上传那一步，仓库和组织里不存任何 crates.io 令牌；dry-run 不换令牌。release 从不标为 latest，仓库的「最新发布」留给应用；tag 以 script-sdk-v 开头，应用内的更新检查只认 <平台>-v 前缀（crates/client-services/src/update_check.rs），不会把它当成某个平台的版本。
 on:
@@ -8,6 +8,7 @@ on:
     tags: ['script-sdk-v*']
   workflow_dispatch:
     inputs:
+      release: {description: "在 main 上手动触发时发版：按版本号打 tag（测试版取下一个 -beta.N）、推上去并发布，见 scripts/release-ref.py；在 tag 上手动触发时不起作用，看 publish", required: false, default: 不发布, type: choice, options: [不发布, 正式版]}
       publish: {description: "On a script-sdk-v tag, upload to crates.io and create its release (a run on any other ref only does cargo publish --dry-run)", required: false, default: true, type: boolean}
 permissions: {contents: read}
 concurrency: {group: release-script-sdk, cancel-in-progress: false}
@@ -25,7 +26,7 @@ jobs:
         run: rustup toolchain install
       - id: version
         name: Read the version and check crates.io
-        env: {PUBLISH_INPUT: "${{ inputs.publish }}"}
+        env: {PUBLISH_INPUT: "${{ inputs.publish }}", RELEASE_INPUT: "${{ inputs.release }}"}
         run: |
           set -euo pipefail
           version=$(cargo metadata --no-deps --format-version 1 --manifest-path crates/script-sdk/Cargo.toml | jq -r '.packages[] | select(.name == "msime-script-sdk") | .version')
@@ -37,6 +38,11 @@ jobs:
           [[ "$status" == 404 ]] || { echo "crates.io answered $status for msime-script-sdk $version" >&2; exit 1; }
       - name: Dry run
         run: cargo publish -p msime-script-sdk --locked --dry-run
+      # 在 main 上手动发版（release 下拉）时 tag 还不存在：上传和发布前用 GITHUB_TOKEN 把它打在这次构建的提交上，GITHUB_TOKEN 推的 tag 不会再触发一次推 tag 的发布；推 tag 的运行里它已经在，这一步只核对它指向这个提交（scripts/create-release-tag.sh）。
+      - name: Create the release tag
+        if: ${{ steps.version.outputs.publish == 'true' }}
+        env: {GH_TOKEN: "${{ github.token }}", TAG: "${{ steps.version.outputs.tag }}"}
+        run: bash scripts/create-release-tag.sh "$TAG" "$(git rev-parse HEAD)"
       - id: auth
         name: Get a temporary crates.io token
         if: ${{ steps.version.outputs.publish == 'true' }}
@@ -60,5 +66,5 @@ jobs:
             echo
             echo "水杉输入法桌面脚本插件的 Rust SDK（no_std、零依赖、MIT），附 C 头文件 msime_script.h。用法见 [docs/plugins.md 的「从零写一个插件」](https://github.com/metasequoiaime/msime/blob/$SHA/docs/plugins.md)。源码是提交 $SHA。"
           } > "$notes"
-          # The release goes on the pushed tag; --verify-tag refuses to create a tag that is not there.
+          # The release goes on the tag created or checked above; --verify-tag refuses to create a tag that is not there.
           gh release create "script-sdk-v$VERSION" --verify-tag --title "msime-script-sdk $VERSION" --notes-file "$notes" --latest=false

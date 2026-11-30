@@ -1,11 +1,12 @@
 name: Release Windows 7
 
-# 发版就是在 main 上推 windows7-vX.Y.Z tag（AGENTS.md「发版」）。Windows 7 只有正式版，没有测试版通道，带 -beta 的 tag 直接失败。scripts/release-ref.py 在构建前核对 tag 与 platforms/windows/version-win7.txt 一致、提交在 origin/main 上。推 tag 的运行没有输入，按默认值只打 full。在别的 ref 上手动触发只构建；ref 是已有的 tag 时与推送它相同。
+# 发版就是在 main 上推 windows7-vX.Y.Z tag（AGENTS.md「发版」）。Windows 7 只有正式版，没有测试版通道，带 -beta 的 tag 直接失败。scripts/release-ref.py 在构建前核对 tag 与 platforms/windows/version-win7.txt 一致、提交在 origin/main 上。推 tag 的运行没有输入，按默认值只打 full。在 main 上手动触发、把 release 下拉选成测试版或正式版时，这次运行按版本号自己打 tag 并发布，不用再推 tag（scripts/release-ref.py、scripts/create-release-tag.sh）；在别的 ref 上手动触发只构建；ref 是已有的 tag 时与推送它相同。
 on:
   push:
     tags: ['windows7-v*']
   workflow_dispatch:
     inputs:
+      release: {description: "在 main 上手动触发时发版：按版本号打 tag（测试版取下一个 -beta.N）、推上去并发布，见 scripts/release-ref.py；在 tag 上手动触发时不起作用，看 publish", required: false, default: 不发布, type: choice, options: [不发布, 正式版]}
       edition:
         description: '要构建的 Windows 版本'
         required: false
@@ -21,9 +22,10 @@ on:
 permissions:
   contents: read
 
+# 同一 ref 上的新运行取消旧的，免得 PR 连推几次时排队构建；在 main 上用 release 下拉发版的运行单独一组、从不被取消，否则之后在 main 上再点一次只构建的运行，会把打到一半的发版取消掉，留下一个没有 release 的 tag。
 concurrency:
-  group: release-windows7-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  group: release-windows7-${{ github.event.pull_request.number || github.ref }}${{ inputs.release == '正式版' && '-release' || '' }}
+  cancel-in-progress: ${{ inputs.release != '正式版' }}
 
 jobs:
   # 先定下这次发不发布：只有通过 release-ref.py 核对的 windows7-v tag 运行才发布，而且只发 full。
@@ -39,6 +41,7 @@ jobs:
       - id: resolve
         env:
           PUBLISH_INPUT: ${{ inputs.publish }}
+          RELEASE_INPUT: "${{ inputs.release }}"
           EDITION: ${{ github.event.inputs.edition || 'full' }}
         run: |
           set -euo pipefail
@@ -436,6 +439,11 @@ jobs:
           [[ ${#files[@]} -eq 4 ]] || { echo "安装包 artifact 文件数量错误：${#files[@]}" >&2; exit 1; }
           for file in "${files[@]}"; do cp -- "$file" "dist/$(basename -- "$file")"; done
 
+      # 在 main 上手动发版（release 下拉）时 tag 还不存在：发布前用 GITHUB_TOKEN 把它打在这次构建的提交上，GITHUB_TOKEN 推的 tag 不会再触发一次推 tag 的发布；推 tag 的运行里它已经在，这一步只核对它指向这个提交（scripts/create-release-tag.sh）。
+      - name: Create the release tag
+        shell: bash
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: bash scripts/create-release-tag.sh "windows7-v$(tr -d '\r\n' < platforms/windows/version-win7.txt)" "$(git rev-parse HEAD)"
       - name: 校验并发布 Win7 安装包
         shell: bash
         env:

@@ -1,10 +1,11 @@
 name: Release Android
-# 发版就是在 main 上推 android-vX.Y.Z（正式版）或 android-vX.Y.Z-beta.N（测试版，prerelease）tag（AGENTS.md「发版」）；scripts/release-ref.py 在 source job 里核对 tag 与 platforms/android/version.txt 一致、提交在 origin/main 上，再决定发布名和是否发布。推 tag 的运行没有输入，下面各输入取默认值。在别的 ref 上手动触发只构建、上传 workflow artifact；ref 是已有的 tag 时与推送它相同。
+# 发版就是在 main 上推 android-vX.Y.Z（正式版）或 android-vX.Y.Z-beta.N（测试版，prerelease）tag（AGENTS.md「发版」）；scripts/release-ref.py 在 source job 里核对 tag 与 platforms/android/version.txt 一致、提交在 origin/main 上，再决定发布名和是否发布。推 tag 的运行没有输入，下面各输入取默认值。在 main 上手动触发、把 release 下拉选成测试版或正式版时，这次运行按版本号自己打 tag 并发布，不用再推 tag（scripts/release-ref.py、scripts/create-release-tag.sh）；在别的 ref 上手动触发只构建、上传 workflow artifact；ref 是已有的 tag 时与推送它相同。
 on:
   push:
     tags: ['android-v*']
   workflow_dispatch:
     inputs:
+      release: {description: "在 main 上手动触发时发版：按版本号打 tag（测试版取下一个 -beta.N）、推上去并发布，见 scripts/release-ref.py；在 tag 上手动触发时不起作用，看 publish", required: false, default: 不发布, type: choice, options: [不发布, 测试版, 正式版]}
       full_device_tests: {description: 执行完整设备回归；nightly 开启，普通发布使用短冒烟, required: false, default: false, type: boolean}
       version: {description: Semantic version (defaults to platforms/android/version.txt; on a tag it must equal the tag's version), required: false, type: string}
       publish: {description: Publish when the ref is an android-v tag (a run on any other ref only uploads workflow artifacts), required: false, default: true, type: boolean}
@@ -32,7 +33,7 @@ jobs:
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       # The packages keep the plain X.Y.Z (versionName takes nothing else); the release name and title carry the tag's -beta.N, and a beta is always published as a prerelease, which the stable update channel skips. A run on anything but an android-v tag only builds.
       - id: version
-        env: {REQUESTED: "${{ inputs.version }}", PUBLISH_INPUT: "${{ inputs.publish }}"}
+        env: {REQUESTED: "${{ inputs.version }}", PUBLISH_INPUT: "${{ inputs.publish }}", RELEASE_INPUT: "${{ inputs.release }}"}
         run: python3 scripts/release-ref.py --prefix android-v --version-file platforms/android/version.txt --requested "$REQUESTED"
     outputs:
       sha: ${{ steps.commit.outputs.sha }}
@@ -182,8 +183,12 @@ jobs:
           pattern: msime-android-*-${{ needs.release.outputs.version }}
           path: dist
           merge-multiple: true
+      # 在 main 上手动发版（release 下拉）时 tag 还不存在：发布前用 GITHUB_TOKEN 把它打在这次构建的提交上，GITHUB_TOKEN 推的 tag 不会再触发一次推 tag 的发布；推 tag 的运行里它已经在，这一步只核对它指向这个提交（scripts/create-release-tag.sh）。
+      - name: Create the release tag
+        env: {GH_TOKEN: "${{ github.token }}", TAG: "android-v${{ needs.source.outputs.release }}"}
+        run: bash scripts/create-release-tag.sh "$TAG" "$(git rev-parse HEAD)"
       - name: Publish independent Android release
-        # The release goes on the pushed tag; the workflow never creates one. RELEASE_PUBLISH_TOKEN (org secret, a fine-grained token with Contents and Workflows write) publishes it, falling back to GITHUB_TOKEN without the secret, as on a fork. scripts/publish-release.sh never writes the tag ref, not even on a re-run: a ref update made with this token raises a tag push event and would start a second release run.
+        # The release goes on the tag the "Create the release tag" step made sure of: the pushed tag, or for a release dispatched on main the one that step just created. RELEASE_PUBLISH_TOKEN (org secret, a fine-grained token with Contents and Workflows write) publishes it, falling back to GITHUB_TOKEN without the secret, as on a fork. scripts/publish-release.sh never writes the tag ref, not even on a re-run: a ref update made with this token raises a tag push event and would start a second release run.
         env: {GH_TOKEN: "${{ secrets.RELEASE_PUBLISH_TOKEN || github.token }}", VERSION: "${{ needs.source.outputs.version }}", RELEASE: "${{ needs.source.outputs.release }}", PRERELEASE: "${{ needs.source.outputs.prerelease }}", EVERYAPI_RELEASE_NOTES_TOKEN: "${{ secrets.EVERYAPI_RELEASE_NOTES_TOKEN }}", EVERYAPI_RELEASE_NOTES_MODEL: "${{ vars.EVERYAPI_RELEASE_NOTES_MODEL }}"}
         run: |
           # 每个版本的 APK 都要在，也不能多：少一个就不发，免得版本页上缺了某个版本的包。
@@ -200,7 +205,7 @@ jobs:
           # 0.2.0 到 0.4.2 的应用内更新只认与 APK 同名的 <apk>.sha256，地址按新版本自己的 tag 拼（releases/download/<tag>/<apk>.sha256），缺了就拒绝更新；滚动 release 接不住这个地址，所以每个 APK 仍附一行 sha256sum 输出，什么时候撤掉由维护者看读 SHA256SUMS 的安装够多了再定，见 .agents/notes/implemented/process/2026-10-20-android-release-page-sha256sums.md。
           (cd dist && for apk in *.apk; do sha256sum "$apk" > "$apk.sha256"; done)
           tag="android-v${RELEASE}"
-          # The pushed tag already exists, and a re-run for the same version overwrites its release (scripts/publish-release.sh), so the notes start at the release before it rather than at its own tag. A final release starts at the previous final release, a -beta.N one at the latest release of either kind.
+          # The tag already exists by now, and a re-run for the same version overwrites its release (scripts/publish-release.sh), so the notes start at the release before it rather than at its own tag. A final release starts at the previous final release, a -beta.N one at the latest release of either kind.
           stable='^android-v[0-9]+\.[0-9]+\.[0-9]+$'; [[ "$PRERELEASE" != true ]] || stable=.
           start=$(git tag --list 'android-v*' --sort=-v:refname | grep -vxF "$tag" | grep -E "$stable" | head -1 || true)
           python3 scripts/generate-release-notes.py --platform android --version "$RELEASE" --start-tag "$start" --end-ref "$(git rev-parse HEAD)" --output changes.md

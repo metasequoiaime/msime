@@ -1,10 +1,11 @@
 name: Release Windows
-# 发版就是在 main 上推 windows-vX.Y.Z（正式版）或 windows-vX.Y.Z-beta.N（测试版，prerelease）tag（AGENTS.md「发版」）。推 tag 的运行没有输入，各输入取默认值（editions 为 full）。在别的 ref 上手动触发只构建；ref 是已有的 tag 时与推送它相同。
+# 发版就是在 main 上推 windows-vX.Y.Z（正式版）或 windows-vX.Y.Z-beta.N（测试版，prerelease）tag（AGENTS.md「发版」）。推 tag 的运行没有输入，各输入取默认值（editions 为 full）。在 main 上手动触发、把 release 下拉选成测试版或正式版时，这次运行按版本号自己打 tag 并发布，不用再推 tag（scripts/release-ref.py、scripts/create-release-tag.sh）；在别的 ref 上手动触发只构建；ref 是已有的 tag 时与推送它相同。
 on:
   push:
     tags: ['windows-v*']
   workflow_dispatch:
     inputs:
+      release: {description: "在 main 上手动触发时发版：按版本号打 tag（测试版取下一个 -beta.N）、推上去并发布，见 scripts/release-ref.py；在 tag 上手动触发时不起作用，看 publish。这个平台已装的旧客户端只认不带编号的 -beta，第一个认 -beta.N 的正式版发出之前测试版选不带编号的", required: false, default: 不发布, type: choice, options: [不发布, 测试版, 测试版（不带编号）, 正式版]}
       version: {description: Semantic version (defaults to platforms/windows/version.txt; on a tag it must equal the tag's version), required: false, type: string}
       publish: {description: Publish when the ref is a windows-v tag (a run on any other ref only uploads workflow artifacts), required: false, default: true, type: boolean}
       editions: {description: 发布范围（full 节省签名额度，all 发布全部独立版本）, required: false, default: full, type: choice, options: [full, all]}
@@ -34,7 +35,7 @@ jobs:
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       # Build-Client.ps1 stamps the version into the Tauri and Server metadata, which take three numeric components only; release-ref.py accepts nothing else. The release name and title carry the tag's -beta.N, if any, and a beta is always published as a prerelease. The in-app update check (crates/client-services/src/update_check.rs) skips it on the stable channel, but on the beta channel it offers -beta.N releases and the background check notifies about them, so a beta release, and a re-run that replaces one in place with a new run ID, reaches every user who chose the beta channel. scripts/release-ref.py checks a windows-v tag against the version file and origin/main before anything is built; a run on any other ref only builds.
       - id: version
-        env: {REQUESTED: "${{ inputs.version }}", PUBLISH_INPUT: "${{ inputs.publish }}"}
+        env: {REQUESTED: "${{ inputs.version }}", PUBLISH_INPUT: "${{ inputs.publish }}", RELEASE_INPUT: "${{ inputs.release }}"}
         run: python3 scripts/release-ref.py --prefix windows-v --version-file platforms/windows/version.txt --requested "$REQUESTED"
       # 推 tag 的运行没有输入，editions 按默认值 full 算。
       - id: editions
@@ -50,6 +51,7 @@ jobs:
           PROVIDER: ${{ vars.WINDOWS_SIGNING_PROVIDER }}
           TEST: ${{ inputs.signpath_test }}
           PUBLISH: ${{ steps.version.outputs.publish }}
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
           TOKEN_SET: ${{ secrets.SIGNPATH_TOKEN != '' }}
           ORGANIZATION: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
           PROJECT: ${{ vars.SIGNPATH_PROJECT_SLUG }}
@@ -757,9 +759,14 @@ jobs:
           pattern: msime-symbols-windows-*-${{ needs.release.outputs.version }}
           path: dist
           merge-multiple: true
+      # 在 main 上手动发版（release 下拉）时 tag 还不存在：发布前用 GITHUB_TOKEN 把它打在这次构建的提交上，GITHUB_TOKEN 推的 tag 不会再触发一次推 tag 的发布；推 tag 的运行里它已经在，这一步只核对它指向这个提交（scripts/create-release-tag.sh）。
+      - name: Create the release tag
+        shell: bash
+        env: {GH_TOKEN: "${{ github.token }}", TAG: "windows-v${{ needs.release.outputs.release }}"}
+        run: bash scripts/create-release-tag.sh "$TAG" "$(git rev-parse HEAD)"
       - name: Publish independent Windows release
         shell: bash
-        # The release goes on the pushed tag; the workflow never creates one. RELEASE_PUBLISH_TOKEN (org secret, a fine-grained token with Contents and Workflows write) publishes it, falling back to GITHUB_TOKEN without the secret, as on a fork. scripts/publish-release.sh never writes the tag ref, not even on a re-run: a ref update made with this token raises a tag push event and would start a second release run.
+        # The release goes on the tag the "Create the release tag" step made sure of: the pushed tag, or for a release dispatched on main the one that step just created. RELEASE_PUBLISH_TOKEN (org secret, a fine-grained token with Contents and Workflows write) publishes it, falling back to GITHUB_TOKEN without the secret, as on a fork. scripts/publish-release.sh never writes the tag ref, not even on a re-run: a ref update made with this token raises a tag push event and would start a second release run.
         env: {EDITIONS: "${{ needs.source.outputs.editions }}", GH_TOKEN: "${{ secrets.RELEASE_PUBLISH_TOKEN || github.token }}", VERSION: "${{ needs.release.outputs.version }}", RELEASE: "${{ needs.release.outputs.release }}", PRERELEASE: "${{ needs.source.outputs.prerelease }}", EVERYAPI_RELEASE_NOTES_TOKEN: "${{ secrets.EVERYAPI_RELEASE_NOTES_TOKEN }}", EVERYAPI_RELEASE_NOTES_MODEL: "${{ vars.EVERYAPI_RELEASE_NOTES_MODEL }}"}
         run: |
           # 每个版本的安装程序和符号包都要在，也不能多：少一个就什么都不发，免得版本页上缺了某个版本的包，或者发出去的版本没有符号可查。
@@ -782,7 +789,7 @@ jobs:
           done
           tag="windows-v${RELEASE}"
           [[ "$RELEASE" == "$VERSION" ]] || export PRERELEASE=true
-          # The pushed tag already exists, and a re-run for the same version overwrites its release (scripts/publish-release.sh), so the notes start at the release before it rather than at its own tag. A final release starts at the previous final release, a -beta.N one at the latest release of either kind.
+          # The tag already exists by now, and a re-run for the same version overwrites its release (scripts/publish-release.sh), so the notes start at the release before it rather than at its own tag. A final release starts at the previous final release, a -beta.N one at the latest release of either kind.
           stable='^windows-v[0-9]+\.[0-9]+\.[0-9]+$'; [[ "$RELEASE" == "$VERSION" ]] || stable=.
           start=$(git tag --list 'windows-v*' --sort=-v:refname | grep -vxF "$tag" | grep -E "$stable" | head -1 || true)
           python3 scripts/generate-release-notes.py --platform windows --version "$RELEASE" --start-tag "$start" --end-ref "$(git rev-parse HEAD)" --output changes.md

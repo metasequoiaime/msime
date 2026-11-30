@@ -1,10 +1,11 @@
 name: Release Linux
-# 发版就是在 main 上推 linux-vX.Y.Z（正式版）或 linux-vX.Y.Z-beta.N（测试版，prerelease）tag（AGENTS.md「发版」）。推 tag 的运行没有输入，各输入取默认值（带 legacy 包）。在别的 ref 上手动触发只构建；ref 是已有的 tag 时与推送它相同。
+# 发版就是在 main 上推 linux-vX.Y.Z（正式版）或 linux-vX.Y.Z-beta.N（测试版，prerelease）tag（AGENTS.md「发版」）。推 tag 的运行没有输入，各输入取默认值（带 legacy 包）。在 main 上手动触发、把 release 下拉选成测试版或正式版时，这次运行按版本号自己打 tag 并发布，不用再推 tag（scripts/release-ref.py、scripts/create-release-tag.sh）；在别的 ref 上手动触发只构建；ref 是已有的 tag 时与推送它相同。
 on:
   push:
     tags: ['linux-v*']
   workflow_dispatch:
     inputs:
+      release: {description: "在 main 上手动触发时发版：按版本号打 tag（测试版取下一个 -beta.N）、推上去并发布，见 scripts/release-ref.py；在 tag 上手动触发时不起作用，看 publish。这个平台已装的旧客户端只认不带编号的 -beta，第一个认 -beta.N 的正式版发出之前测试版选不带编号的", required: false, default: 不发布, type: choice, options: [不发布, 测试版, 测试版（不带编号）, 正式版]}
       version: {description: Semantic version (defaults to platforms/linux/version.txt; on a tag it must equal the tag's version), required: false, type: string}
       publish: {description: Publish when the ref is a linux-v tag (a run on any other ref only uploads workflow artifacts), required: false, default: true, type: boolean}
       legacy: {description: "Also build the IBus-only legacy .deb for glibc 2.28 systems (Debian 10, UOS 20) and attach it as msime-linux-legacy_VERSION_ARCH.deb", required: false, default: true, type: boolean}
@@ -33,7 +34,7 @@ jobs:
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           if [[ -f platforms/linux/packaging/make-source-tarballs.sh && -f platforms/linux/packaging/render-definitions.sh ]]; then echo "packaging=true" >> "$GITHUB_OUTPUT"; else echo "packaging=false" >> "$GITHUB_OUTPUT"; echo "::notice::$(git rev-parse --short HEAD) has no platforms/linux/packaging scripts; skipping distro source tarballs and package definitions"; fi
       - id: version
-        env: {REQUESTED: "${{ inputs.version }}", PUBLISH_INPUT: "${{ inputs.publish }}"}
+        env: {REQUESTED: "${{ inputs.version }}", PUBLISH_INPUT: "${{ inputs.publish }}", RELEASE_INPUT: "${{ inputs.release }}"}
         run: python3 scripts/release-ref.py --prefix linux-v --version-file platforms/linux/version.txt --requested "$REQUESTED"
     outputs:
       sha: ${{ steps.commit.outputs.sha }}
@@ -342,7 +343,7 @@ jobs:
           (cd "$dist" && shopt -s nullglob && files=( *.deb *.rpm *.tar.gz *.pkg.tar.zst ) && (( ${#files[@]} > 0 )) && rm -f SHA256SUMS && sha256sum -- "${files[@]}" > SHA256SUMS)
           tag="linux-v${RELEASE}"
           [[ "$RELEASE" == "$VERSION" ]] || PRERELEASE=true
-          # The pushed tag already exists, and a re-run for the same version overwrites its release (scripts/publish-release.sh), so the notes start at the release before it rather than at its own tag. A final release starts at the previous final release, a -beta.N one at the latest release of either kind.
+          # The tag already exists by now, and a re-run for the same version overwrites its release (scripts/publish-release.sh), so the notes start at the release before it rather than at its own tag. A final release starts at the previous final release, a -beta.N one at the latest release of either kind.
           stable='^linux-v[0-9]+\.[0-9]+\.[0-9]+$'; [[ "$RELEASE" == "$VERSION" ]] || stable=.
           start=$(git tag --list 'linux-v*' --sort=-v:refname | grep -vxF "$tag" | grep -E "$stable" | head -1 || true)
           python3 scripts/generate-release-notes.py --platform linux --version "$RELEASE" --start-tag "$start" --end-ref "$(git rev-parse HEAD)" --output changes.md
@@ -359,9 +360,13 @@ jobs:
         if: ${{ needs.source.outputs.packaging == 'true' && needs.source.outputs.prerelease != 'true' }}
         env: {GH_TOKEN: "${{ secrets.RELEASE_PUBLISH_TOKEN || github.token }}", VERSION: "${{ needs.deb.outputs.version }}"}
         run: bash platforms/linux/packaging/publish-sources.sh dist "$VERSION"
+      # 在 main 上手动发版（release 下拉）时 tag 还不存在：发布前用 GITHUB_TOKEN 把它打在这次构建的提交上，GITHUB_TOKEN 推的 tag 不会再触发一次推 tag 的发布；推 tag 的运行里它已经在，这一步只核对它指向这个提交（scripts/create-release-tag.sh）。
+      - name: Create the release tag
+        env: {GH_TOKEN: "${{ github.token }}", TAG: "${{ steps.page.outputs.tag }}"}
+        run: bash scripts/create-release-tag.sh "$TAG" "$(git rev-parse HEAD)"
       # The build takes the dispatched commit, so publishing has to be asked for rather than implied. Without the gate a build of a feature branch cuts a real public release.
       - name: Publish independent Linux release
-        # The release goes on the pushed tag; the workflow never creates one. RELEASE_PUBLISH_TOKEN (org secret, a fine-grained token with Contents and Workflows write) publishes it, falling back to GITHUB_TOKEN without the secret, as on a fork. scripts/publish-release.sh never writes the tag ref, not even on a re-run: a ref update made with this token raises a tag push event and would start a second release run.
+        # The release goes on the tag the "Create the release tag" step made sure of: the pushed tag, or for a release dispatched on main the one that step just created. RELEASE_PUBLISH_TOKEN (org secret, a fine-grained token with Contents and Workflows write) publishes it, falling back to GITHUB_TOKEN without the secret, as on a fork. scripts/publish-release.sh never writes the tag ref, not even on a re-run: a ref update made with this token raises a tag push event and would start a second release run.
         env: {GH_TOKEN: "${{ secrets.RELEASE_PUBLISH_TOKEN || github.token }}", TAG: "${{ steps.page.outputs.tag }}", RELEASE: "${{ needs.deb.outputs.release }}", PRERELEASE: "${{ steps.page.outputs.prerelease }}"}
         # 重跑旧版本时 publish-release.sh 会删掉发布页上不在这份清单里的资产，包括以前和安装包放在一起的源码包。
         run: |
