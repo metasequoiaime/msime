@@ -58,17 +58,24 @@ func cloudDictionary(r *Request, d *Deps) []byte {
 	if call.LegacyDirectory != nil && (len(*call.LegacyDirectory) > 16*1024 || !pathtrust.IsAbs(*call.LegacyDirectory)) {
 		return Err("invalid_cloud_dictionary", nil)
 	}
-	if len(call.Options) != 0 && !cloudDictionaryOptionsObject(call.Options) {
-		return Err("invalid_cloud_dictionary", nil)
-	}
 	if call.SnapshotDir != nil && (len(*call.SnapshotDir) > 16*1024 || !pathtrust.IsAbs(*call.SnapshotDir)) {
 		return Err("invalid_cloud_dictionary", nil)
 	}
-	if call.LegacyDirectory != nil && (len(*call.LegacyDirectory) > 16*1024 || !pathtrust.IsAbs(*call.LegacyDirectory)) {
+	var operation struct {
+		Operation string `json:"operation"`
+	}
+	if sjson.Unmarshal(call.Action, &operation) != nil {
 		return Err("invalid_cloud_dictionary", nil)
 	}
+	optionsAbsent := len(call.Options) == 0 || operation.Operation == "export_file" && string(bytes.TrimSpace(call.Options)) == "null"
+	if !optionsAbsent && !cloudDictionaryOptionsObject(call.Options) {
+		return Err("invalid_cloud_dictionary", nil)
+	}
+	if operation.Operation == "export_file" {
+		return cloudDictionaryExportFile(r, d, call)
+	}
 	if !cloudDictionaryActionValid(call.Action) {
-		if cloudDictionarySnapshotOperation(call.Action) {
+		if cloudDictionarySnapshotOperation(operation.Operation) {
 			return cloudDictionaryRust(r, d.Rust)
 		}
 		return Err("invalid_cloud_dictionary", nil)
@@ -89,7 +96,7 @@ func cloudDictionary(r *Request, d *Deps) []byte {
 	if err != nil {
 		return Err(accountCloudDictionaryCode(err), nil)
 	}
-	if cloudDictionaryIsExport(call.Action) {
+	if operation.Operation == "export" {
 		if len(value) == 0 || bytes.Contains(value, []byte{0}) || !utf8.Valid(value) {
 			return Err(account.Unavailable.Code(), nil)
 		}
@@ -112,26 +119,13 @@ func cloudDictionaryOptionsObject(raw json.RawMessage) bool {
 	return sjson.Unmarshal(raw, &value) == nil && value != nil
 }
 
-func cloudDictionarySnapshotOperation(raw []byte) bool {
-	var operation struct {
-		Operation string `json:"operation"`
-	}
-	if sjson.Unmarshal(raw, &operation) != nil {
-		return false
-	}
-	switch operation.Operation {
-	case "snapshot_preview", "snapshot_export", "snapshot_restore_preview", "snapshot_restore", "snapshot_restore_native", "snapshot_restore_cancel", "snapshot_choose_restore", "snapshot_enqueue", "snapshot_status", "snapshot_cancel", "snapshot_export_file", "export_file", "snapshot_restore_preview_file", "snapshot_restore_file":
+func cloudDictionarySnapshotOperation(operation string) bool {
+	switch operation {
+	case "snapshot_preview", "snapshot_export", "snapshot_restore_preview", "snapshot_restore", "snapshot_restore_native", "snapshot_restore_cancel", "snapshot_choose_restore", "snapshot_enqueue", "snapshot_status", "snapshot_cancel", "snapshot_export_file", "snapshot_restore_preview_file", "snapshot_restore_file":
 		return true
 	default:
 		return false
 	}
-}
-
-func cloudDictionaryIsExport(raw []byte) bool {
-	var action struct {
-		Operation string `json:"operation"`
-	}
-	return sjson.Unmarshal(raw, &action) == nil && action.Operation == "export"
 }
 
 func cloudDictionaryRust(r *Request, rust router.Caller) []byte {
@@ -270,7 +264,7 @@ func cloudDictionaryActionValid(raw []byte) bool {
 		return validKind && formatOK && valueOK && value != "" && (format == "standard" || format == "windows" || kind == "pinyin" && format == "hans")
 	case "export":
 		format, formatOK := stringValue("format", 16)
-		return validKind && formatOK && (format == "standard" || format == "windows")
+		return kindOK && formatOK && account.ValidCloudDictionaryExport(kind, format)
 	default:
 		return false
 	}

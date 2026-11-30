@@ -215,9 +215,8 @@ type StagedFile struct {
 	file      *os.File
 }
 
-// NewStagedFile creates a temporary file in directory.
-func NewStagedFile(directory *Directory) (*StagedFile, error) {
-	path := directory.join(temporaryName())
+func newStagedFile(directory *Directory, name string) (*StagedFile, error) {
+	path := directory.join(name)
 	file, err := openWindows(path, windows.GENERIC_READ|windows.GENERIC_WRITE, windows.CREATE_NEW)
 	if err != nil {
 		return nil, err
