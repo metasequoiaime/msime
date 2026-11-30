@@ -101,6 +101,11 @@ func validateProviderTarget(provider, target string) error {
 	return Invalid
 }
 
+// ValidRequestCode 校验账号验证码申请的 provider 和 target 字段边界。
+func ValidRequestCode(provider, target string) bool {
+	return validateProviderTarget(provider, target) == nil
+}
+
 func lowerAlphaNumeric(value string) bool {
 	for i := range len(value) {
 		if b := value[i]; !(b >= 'a' && b <= 'z' || b >= '0' && b <= '9') {
