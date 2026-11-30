@@ -76,6 +76,11 @@ func validAppleWebApp(value string) bool {
 	return true
 }
 
+// ValidAppleWebApp 校验 Apple Web 登录使用的应用标识。
+func ValidAppleWebApp(value string) bool {
+	return validAppleWebApp(value)
+}
+
 func validateAppleWebChallenge(challenge AppleWebChallenge) error {
 	value := challenge.AuthorizationURL
 	if challenge.ExpiresIn == 0 || !text.IsBoundedText(value, 4096) || !strings.HasPrefix(value, "https://appleid.apple.com/") {
