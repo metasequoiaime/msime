@@ -52,6 +52,27 @@ try {
     if (-not (Test-Pipe)) { throw "installed Server did not listen on $pipe within 60 seconds" }
     Write-Output "ok: installed Server listens on $pipe"
 
+    # windows-11-arm 的镜像开机后停在 Windows 11 首次登录的隐私设置页（「Choose privacy settings for your device」），这个全屏的 Windows.UI.Core.CoreWindow 一直占着前台，探针的编辑器激活不了。只在一次性的 GitHub Actions runner 上关掉占着前台的 CoreWindow 所在的进程，开发机上不碰。
+    if ($env:GITHUB_ACTIONS -eq 'true') {
+        Add-Type -Namespace MsimeInputSmoke -Name Foreground -MemberDefinition @'
+[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+[DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr window, System.Text.StringBuilder name, int size);
+'@
+        for ($attempt = 0; $attempt -lt 5; $attempt++) {
+            $holder = [MsimeInputSmoke.Foreground]::GetForegroundWindow()
+            if ($holder -eq [IntPtr]::Zero) { break }
+            $type = [Text.StringBuilder]::new(256)
+            [void][MsimeInputSmoke.Foreground]::GetClassName($holder, $type, $type.Capacity)
+            if ($type.ToString() -ne 'Windows.UI.Core.CoreWindow') { break }
+            $owner = 0
+            [void][MsimeInputSmoke.Foreground]::GetWindowThreadProcessId($holder, [ref]$owner)
+            $process = Get-Process -Id $owner -ErrorAction SilentlyContinue
+            Write-Output "closing the full-screen $($type) of $($process.ProcessName) ($owner) that holds the foreground"
+            Stop-Process -Id $owner -Force -ErrorAction SilentlyContinue
+            Start-Sleep -Seconds 2
+        }
+    }
     $stdout = Join-Path $logs 'probe.out'
     $stderr = Join-Path $logs 'probe.err'
     $probeProcess = Start-Process -FilePath $Probe -ArgumentList '--desktop', '--own-editor' -RedirectStandardOutput $stdout -RedirectStandardError $stderr -PassThru
