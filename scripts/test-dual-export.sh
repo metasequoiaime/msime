@@ -93,7 +93,7 @@ if sys.argv[2].endswith('-linux-android'):
 if not names:
     raise SystemExit('empty client baseline')
 # 桌面 Go 快照在维护租约内接管文件发布时新增的 ABI。
-names.add('msime_client_snapshot_activate_with_publisher')
+names.update({'msime_client_snapshot_activate_with_publisher', 'msime_client_snapshot_publish_staged'})
 (root / 'client.expected').write_text(''.join(n + '\n' for n in sorted(names)))
 PY
 # 在耗时编译之前捕获固定基线；其它 worktree 的远程同步不得改变本次比较已取到的期望值。

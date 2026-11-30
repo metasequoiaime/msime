@@ -41,6 +41,7 @@ type hostAPITransport struct {
 	snapshotDiscard       func(uint64) *byte
 	snapshotActivate      func(uint64, *byte, uintptr) *byte
 	snapshotPublish       func(uint64, *byte, uintptr, uintptr) *byte
+	snapshotPublishStaged func(*byte, uintptr, uintptr) *byte
 	translationGlossSave  func(*byte, uintptr, *byte, uintptr) *byte
 	candidateGlossRequest func(*byte, uintptr, *byte, uintptr) *byte
 	engine                *engine.Engine
@@ -79,8 +80,6 @@ func openHostAPI(path string, lib library) (Transport, error) {
 		{&t.abi, "msime_client_abi_version"},
 		{&t.call, "msime_client_call"},
 		{&t.free, "msime_client_string_free"},
-		{&t.snapshotPrepare, "msime_client_snapshot_prepare"},
-		{&t.snapshotDiscard, "msime_client_snapshot_discard"},
 		{&t.translationGlossSave, "msime_client_translation_gloss_save"},
 		{&t.candidateGlossRequest, "msime_client_candidate_gloss_request"},
 	} {
@@ -93,10 +92,20 @@ func openHostAPI(path string, lib library) (Transport, error) {
 		_ = lib.close()
 		return nil, fmt.Errorf("rust: msime_client_abi_version is %d, want 3", got)
 	}
-	if err := bind(&t.snapshotPublish, "msime_client_snapshot_activate_with_publisher"); err != nil {
-		if err := bind(&t.snapshotActivate, "msime_client_snapshot_activate"); err != nil {
+	if bind(&t.snapshotPublishStaged, "msime_client_snapshot_publish_staged") != nil {
+		if err := bind(&t.snapshotPrepare, "msime_client_snapshot_prepare"); err != nil {
 			_ = lib.close()
 			return nil, err
+		}
+		if err := bind(&t.snapshotDiscard, "msime_client_snapshot_discard"); err != nil {
+			_ = lib.close()
+			return nil, err
+		}
+		if err := bind(&t.snapshotPublish, "msime_client_snapshot_activate_with_publisher"); err != nil {
+			if err := bind(&t.snapshotActivate, "msime_client_snapshot_activate"); err != nil {
+				_ = lib.close()
+				return nil, err
+			}
 		}
 	}
 	selected, err := engine.Open(path)
@@ -158,6 +167,9 @@ func (t *hostAPITransport) ScriptModuleValidator() svc.ScriptModuleValidator {
 // SnapshotProcessor 返回同一份 host-api 镜像的快照准备与激活适配器。
 func (t *hostAPITransport) SnapshotProcessor() svc.SnapshotProcessor {
 	processor := &hostSnapshotProcessor{host: t}
+	if t.snapshotPublishStaged != nil {
+		processor.stage = t.engine.SnapshotStage
+	}
 	if t.engine != nil && uint16(t.engine.ABIVersion()) >= 4 {
 		processor.readVersion = t.engine.ReadSnapshotLocalVersion
 	}

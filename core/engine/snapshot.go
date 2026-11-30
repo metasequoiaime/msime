@@ -4,10 +4,10 @@ import msimeengine "msime/engine-go"
 
 // SnapshotStagePaths 是 Engine 暂存代次返回的四个根目录。
 type SnapshotStagePaths struct {
-	Resources    string
-	UserData     string
-	Cache        string
-	Dictionaries string
+	Resources    string `json:"resources"`
+	UserData     string `json:"user_data"`
+	Cache        string `json:"cache"`
+	Dictionaries string `json:"dictionaries"`
 }
 
 // SnapshotRecordStream 向 Engine 交付一行已经转换的状态记录。

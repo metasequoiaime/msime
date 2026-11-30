@@ -186,20 +186,8 @@ func (s *languagedictsSelection) complete() bool {
 // languagedictsReadInstalled is dictionary_updates::read::<Installed> (dictionary_updates.rs:314-323) of <state>/dictionary-updates/installed.json: no symbolic link at any level, a private regular file, at most 2 MiB, JSON that reads as the record.
 func languagedictsReadInstalled(state string) (*languagedictsInstalled, bool) {
 	path := pathtrust.Join(pathtrust.Join(state, languagedictsUpdatesDirectory), languagedictsInstalledFile)
-	if pathtrust.RejectSymlinkedComponents(path) != nil {
-		return nil, false
-	}
-	file, err := storage.OpenPrivateFile(path)
-	if err != nil {
-		return nil, false
-	}
-	defer file.Close()
-	data, err := io.ReadAll(io.LimitReader(file, languagedictsDocumentLimit+1))
-	if err != nil || len(data) > languagedictsDocumentLimit {
-		return nil, false
-	}
 	var installed languagedictsInstalled
-	if sjson.Unmarshal(data, &installed) != nil {
+	if !readDictionaryUpdateDocument(path, &installed) {
 		return nil, false
 	}
 	for _, s := range []*languagedictsSelection{installed.Active, installed.Previous} {
@@ -208,6 +196,19 @@ func languagedictsReadInstalled(state string) (*languagedictsInstalled, bool) {
 		}
 	}
 	return &installed, true
+}
+
+func readDictionaryUpdateDocument(path string, value any) bool {
+	if pathtrust.RejectSymlinkedComponents(path) != nil {
+		return false
+	}
+	file, err := storage.OpenPrivateFile(path)
+	if err != nil {
+		return false
+	}
+	defer file.Close()
+	data, err := io.ReadAll(io.LimitReader(file, languagedictsDocumentLimit+1))
+	return err == nil && len(data) <= languagedictsDocumentLimit && sjson.Unmarshal(data, value) == nil
 }
 
 // BundledResources is dictionary_updates::bundled_resources (dictionary_updates.rs:431-440): the bundled resources directory of the first of the update record's active and previous selections that is valid for baseline; false without a record, or when neither selection is valid.

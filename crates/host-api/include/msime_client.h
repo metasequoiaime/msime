@@ -369,6 +369,10 @@ typedef int32_t (*msime_client_snapshot_publisher)(const uint8_t *json, size_t l
 char *msime_client_snapshot_activate_with_publisher(
     uint64_t handle, const uint8_t *expected_version, size_t length,
     msime_client_snapshot_publisher publish);
+/* 激活由 Engine 暂存的代次，调用方持有并清理 scratch。
+ * request: {options,scratch,content_id,expected_version,keep_local_learning}。 */
+char *msime_client_snapshot_publish_staged(const uint8_t *request, size_t length,
+                                          msime_client_snapshot_publisher publish);
 /* The shared preference defaults as a JSON document. A host patching one key of
  * a nested preference object needs that object's other fields: the object itself
  * is optional, its members are not.

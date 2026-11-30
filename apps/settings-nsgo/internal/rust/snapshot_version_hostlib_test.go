@@ -22,8 +22,8 @@ func TestHostLibraryBindsSnapshotPublisher(t *testing.T) {
 	}
 	defer transport.Close()
 	host, ok := transport.(*hostAPITransport)
-	if !ok || host.snapshotPublish == nil || host.snapshotActivate != nil {
-		t.Fatal("the desktop transport did not select the Go snapshot publisher")
+	if !ok || host.snapshotPublishStaged == nil || host.snapshotPrepare != nil || host.snapshotActivate != nil {
+		t.Fatal("the desktop transport did not select Go staging and publication")
 	}
 }
 

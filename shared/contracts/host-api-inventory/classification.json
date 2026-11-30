@@ -1687,6 +1687,13 @@
    "target": "msime_engine_snapshot_stage",
    "abi_group": "G8"
   },
+  "snapshot_publish_staged": {
+   "group": "B",
+   "area": "snapshot",
+   "target_kind": "go",
+   "target": "go:core/dictionary/snapshot",
+   "abi_group": null
+  },
   "snapshot_queue": {
    "group": "D",
    "area": "snapshot",
