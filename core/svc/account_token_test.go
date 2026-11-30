@@ -56,6 +56,33 @@ func TestEnsureAnonymousAccountUsesAnExistingSessionWithoutNetwork(t *testing.T)
 	}
 }
 
+func TestAccountEnsureAnonymousWithoutNetworkUsesExistingSession(t *testing.T) {
+	directory := t.TempDir()
+	if err := account.NewAnonymousSessionStorage(directory).Save(account.SavedSession{
+		Tokens: account.Tokens{
+			AccessToken: strings.Repeat("c", 64), RefreshToken: strings.Repeat("d", 64), TokenType: "Bearer", ExpiresIn: 900,
+			User: account.User{ID: "anonymous-user"},
+		},
+		ExpiresAtUnixMS: uint64(time.Now().Add(time.Hour).UnixMilli()),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	fallback := &accountRustRecorder{}
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + directory + `","action":{"operation":"ensure_anonymous"}}`)}, &Deps{Rust: fallback})
+	if string(raw) != `{"ok":true,"value":true}` || fallback.called {
+		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
+	}
+}
+
+func TestAccountEnsureAnonymousWithoutNetworkWithoutSessionReturnsUnavailable(t *testing.T) {
+	directory := t.TempDir()
+	fallback := &accountRustRecorder{}
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + directory + `","action":{"operation":"ensure_anonymous"}}`)}, &Deps{Rust: fallback})
+	if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
+		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
+	}
+}
+
 func TestAccountAccessTokenRejectsMobileStoreAndMissingDirectory(t *testing.T) {
 	network := netx.NewService(netx.Options{})
 	defer network.Close()
