@@ -8,7 +8,7 @@ Status: implemented
 
 ## Decision
 
-桌面 `darwin`、`linux` 和 `windows` 默认由 Go 处理目录模式的 `ensure_anonymous_account`。处理器保留 4096 字节目录上限、绝对路径检查和已有匿名会话不联网的行为，网络和会话注册复用 `core/account.EnsureAnonymousAccountWith`。带 `session_store` 的移动入口以及带自定义 User-Agent 的 `ensure_anonymous_account_with_agent` 继续由 Rust 处理。
+桌面 `darwin`、`linux` 和 `windows` 默认由 Go 处理目录模式的 `ensure_anonymous_account`。处理器保留 4096 字节目录上限、绝对路径检查和已有匿名会话不联网的行为，网络和会话注册复用 `core/account.EnsureAnonymousAccountWith`。带 `session_store` 的移动入口由 Rust 处理。自定义 User-Agent 的桌面入口见 [桌面自定义 User-Agent 匿名注册迁到 Go](2026-11-18-anonymous-account-agent-go-route.md)。账号主入口的 `ensure_anonymous` 目录模式也使用同一 Go 注册流程。传入 `legacy_directory` 时，只在当前目录处理匿名身份和会话，旧目录里的登录会话保留原位。
 
 ## Alternatives considered
 
@@ -20,4 +20,4 @@ Status: implemented
 
 ## Verification
 
-svc 测试用合成匿名会话确认已有会话不触网，router 测试覆盖桌面默认 Go、相对目录错误和逐方法 Rust 回退。提交前运行 Go race、vet、Windows 交叉编译、路由生成、`git diff --check` 和 `pnpm run verify-notes`。
+svc 测试用合成匿名会话确认已有会话不触网，带旧目录时也不移动其中的登录会话。router 测试覆盖桌面默认 Go、相对目录错误和逐方法 Rust 回退。提交前运行 Go race、vet、Windows 交叉编译、路由生成、`git diff --check` 和 `pnpm run verify-notes`。

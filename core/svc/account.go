@@ -108,14 +108,6 @@ type accountPreferencesUploadAction struct {
 	PreferencesDirectory string `json:"preferences_directory"`
 }
 
-type accountPreferencesApplyAction struct {
-	_                    sjson.DenyUnknownFields
-	Operation            string              `json:"operation"`
-	PreferencesDirectory string              `json:"preferences_directory"`
-	UserID               string              `json:"user_id"`
-	Preferences          account.Preferences `json:"preferences"`
-}
-
 type accountGoogleChallengeAction struct {
 	_         sjson.DenyUnknownFields
 	Operation string  `json:"operation"`
@@ -200,6 +192,10 @@ func accountRequestCallWithHost(r *Request, d *Deps, c *wire.Core) []byte {
 			return accountVoiceContributionCall(r, d, request)
 		case "preferences_put":
 			return accountPreferencesPutCall(r, d, request)
+		case "preferences_apply":
+			return accountPreferencesApplyCall(r, d, request)
+		case "ensure_anonymous", "voice_delete":
+			return accountAnonymousCall(r, d, request, operation.Operation)
 		case "diagnostics_upload":
 			return accountDiagnosticsUploadCall(r, d, request)
 		case "diagnostics_state", "diagnostics_regenerate_token", "diagnostics_delete":
@@ -564,7 +560,7 @@ func accountRequestCallWithHost(r *Request, d *Deps, c *wire.Core) []byte {
 	if request.SessionStore != nil || request.Directory == nil || request.LegacyDirectory != nil && !legacyProfile && !legacyProviders && !legacyPreferenceSchema && !legacyPreferencesLoad && !legacyPreferencesUpload && !legacyLogout && !legacyDelete && !legacyAccountDelete && !legacyDataDelete && !legacyDataSummary && !legacyRename && !legacyRemoveAvatar && !legacyGoogleCancel && !legacyGoogleLogin && !legacyAppleChallenge && !legacyGoogleChallenge && !legacyGoogleCodeLogin && !legacyGoogleTokenLogin && !legacyHuaweiChallenge && !legacyHuaweiLogin && !legacyAppleLogin && !legacyRequestCode && !legacyLogin && !legacyAppleWebStart && !legacyAppleWebLogin && !legacyAvatar && !legacyUploadAvatar && !legacySessionsList && !legacySessionRevoke && !legacyQqLinks && !legacyQqLinkRedeem && !legacyQqLinkDelete && !legacyDownloadLink && !legacyPhrasesLoad && !legacyPhrasesSave && !legacyTypingUploadStatus && !legacyTypingUploadSet && !legacyTypingUpload || d.Network == nil {
 		return accountRust(r, d.Rust)
 	}
-	if operation.Operation != "status" && operation.Operation != "providers" && operation.Operation != "profile" && operation.Operation != "request_code" && operation.Operation != "login" && operation.Operation != "logout" && operation.Operation != "delete" && operation.Operation != "account_delete" && operation.Operation != "voice_delete" && operation.Operation != "data_delete" && operation.Operation != "data_summary" && operation.Operation != "forget" && operation.Operation != "preferences_schema" && operation.Operation != "preferences_load" && operation.Operation != "preferences_upload" && operation.Operation != "preferences_apply" && operation.Operation != "rename" && operation.Operation != "remove_avatar" && operation.Operation != "avatar" && operation.Operation != "upload_avatar" && operation.Operation != "apple_challenge" && operation.Operation != "apple_login" && operation.Operation != "apple_web_start" && operation.Operation != "apple_web_login" && operation.Operation != "google_challenge" && operation.Operation != "google_code_login" && operation.Operation != "google_token_login" && operation.Operation != "google_cancel" && operation.Operation != "google_login" && operation.Operation != "huawei_challenge" && operation.Operation != "huawei_login" && operation.Operation != "ensure_anonymous" && operation.Operation != "typing_upload_status" && operation.Operation != "typing_upload_set" && operation.Operation != "typing_upload" && operation.Operation != "qq_links" && operation.Operation != "qq_link_redeem" && operation.Operation != "qq_link_delete" && operation.Operation != "download_link" && operation.Operation != "phrases_load" && operation.Operation != "phrases_save" && operation.Operation != "sessions_list" && operation.Operation != "session_revoke" {
+	if operation.Operation != "status" && operation.Operation != "providers" && operation.Operation != "profile" && operation.Operation != "request_code" && operation.Operation != "login" && operation.Operation != "logout" && operation.Operation != "delete" && operation.Operation != "account_delete" && operation.Operation != "data_delete" && operation.Operation != "data_summary" && operation.Operation != "forget" && operation.Operation != "preferences_schema" && operation.Operation != "preferences_load" && operation.Operation != "preferences_upload" && operation.Operation != "rename" && operation.Operation != "remove_avatar" && operation.Operation != "avatar" && operation.Operation != "upload_avatar" && operation.Operation != "apple_challenge" && operation.Operation != "apple_login" && operation.Operation != "apple_web_start" && operation.Operation != "apple_web_login" && operation.Operation != "google_challenge" && operation.Operation != "google_code_login" && operation.Operation != "google_token_login" && operation.Operation != "google_cancel" && operation.Operation != "google_login" && operation.Operation != "huawei_challenge" && operation.Operation != "huawei_login" && operation.Operation != "typing_upload_status" && operation.Operation != "typing_upload_set" && operation.Operation != "typing_upload" && operation.Operation != "qq_links" && operation.Operation != "qq_link_redeem" && operation.Operation != "qq_link_delete" && operation.Operation != "download_link" && operation.Operation != "phrases_load" && operation.Operation != "phrases_save" && operation.Operation != "sessions_list" && operation.Operation != "session_revoke" {
 		return accountRust(r, d.Rust)
 	}
 	api, err := newAccountClient(d.Network, request.ClientAgent)
@@ -572,16 +568,6 @@ func accountRequestCallWithHost(r *Request, d *Deps, c *wire.Core) []byte {
 		return Err(accountAccessTokenError(err), nil)
 	}
 	defer api.Close()
-	if operation.Operation == "ensure_anonymous" {
-		var action accountEmptyAction
-		if sjson.Unmarshal(request.Action, &action) != nil || action.Operation != operation.Operation {
-			return Err(account.Invalid.Code(), nil)
-		}
-		if err := account.EnsureAnonymousAccountWith(r.Ctx, api, *request.Directory); err != nil {
-			return Err(accountAccessTokenError(err), nil)
-		}
-		return OK(true)
-	}
 	session := account.NewSession(api, account.NewFileSessionStorage(*request.Directory, account.NativeLayout))
 	var openBrowser func(string) error
 	if c != nil {
@@ -605,17 +591,6 @@ func accountRequestCallWithHost(r *Request, d *Deps, c *wire.Core) []byte {
 		anonymous := account.NewSession(api, account.NewAnonymousSessionStorage(*request.Directory))
 		voiceErr := anonymous.DeleteAnonymousVoiceSamples(r.Ctx, account.AnonymousIdentityInDirectory(*request.Directory))
 		return OK(map[string]any{"voice_samples": accountVoiceSamplesResult(voiceErr)})
-	}
-	if operation.Operation == "voice_delete" {
-		var action accountEmptyAction
-		if sjson.Unmarshal(request.Action, &action) != nil || action.Operation != operation.Operation {
-			return Err(account.Invalid.Code(), nil)
-		}
-		anonymous := account.NewSession(api, account.NewAnonymousSessionStorage(*request.Directory))
-		if err := anonymous.DeleteAnonymousVoiceSamples(r.Ctx, account.AnonymousIdentityInDirectory(*request.Directory)); err != nil {
-			return accountDetailedError(err)
-		}
-		return OK(nil)
 	}
 	if operation.Operation == "data_delete" {
 		var action accountDataDeleteAction
@@ -744,26 +719,6 @@ func accountOperationCall(ctx context.Context, session *account.Session, operati
 			return Err(accountPreferencesErrorCode(err), nil)
 		}
 		return OK(preferences)
-	case "preferences_apply":
-		var action accountPreferencesApplyAction
-		if sjson.Unmarshal(raw, &action) != nil || action.Operation != operation || !accountPreferencesDirectoryValid(action.PreferencesDirectory) {
-			return Err(account.Invalid.Code(), nil)
-		}
-		store := prefs.NewPreferencesStore(action.PreferencesDirectory)
-		revision, next, err := session.PrepareDesktopSettingsApply(ctx, store, store.Edition(), action.UserID, action.Preferences)
-		if err != nil {
-			return Err(accountPreferencesErrorCode(err), nil)
-		}
-		saved, err := store.Save(revision, next)
-		if err != nil {
-			return Err(accountPreferencesStoreError(err), nil)
-		}
-		if !saved.Preferences.ClipboardHistory {
-			if err := store.ClearDisabledClipboardHistory(); err != nil {
-				return Err("storage", nil)
-			}
-		}
-		return OK(saved)
 	case "request_code":
 		var action accountRequestCodeAction
 		if sjson.Unmarshal(raw, &action) != nil || action.Operation != operation {

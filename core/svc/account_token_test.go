@@ -2,6 +2,8 @@ package svc
 
 import (
 	"context"
+	"fmt"
+	"net/http"
 	"strings"
 	"testing"
 	"time"
@@ -68,5 +70,40 @@ func TestAccountAccessTokenRejectsMobileStoreAndMissingDirectory(t *testing.T) {
 		if string(raw) != `{"error":"account_invalid","ok":false}` {
 			t.Fatalf("params %s: got %s", params, raw)
 		}
+	}
+}
+
+func TestAccountLegacyEnsureAnonymousLeavesSignedInSessionInLegacyDirectory(t *testing.T) {
+	directory, legacy := t.TempDir(), t.TempDir()
+	saved := account.SavedSession{Tokens: account.Tokens{
+		AccessToken: strings.Repeat("a", 64), RefreshToken: strings.Repeat("b", 64), TokenType: "Bearer", ExpiresIn: 3600,
+		User: account.User{ID: "synthetic-user"},
+	}, ExpiresAtUnixMS: uint64(time.Now().Add(time.Hour).UnixMilli())}
+	legacyStore := account.NewFileSessionStorage(legacy, account.NativeLayout)
+	if err := legacyStore.Save(saved); err != nil {
+		t.Fatal(err)
+	}
+	saved.Tokens.User.ID = "anonymous-user"
+	if err := account.NewAnonymousSessionStorage(directory).Save(saved); err != nil {
+		t.Fatal(err)
+	}
+	network := pluginInstallTestNetwork(t, func(w http.ResponseWriter, r *http.Request) {
+		t.Errorf("unexpected request with an existing anonymous session: %s %s", r.Method, r.URL.Path)
+		w.WriteHeader(http.StatusInternalServerError)
+	})
+	fallback := &accountRustRecorder{}
+	raw := accountRequestCall(&Request{
+		Ctx:    context.Background(),
+		Method: "account",
+		Params: fmt.Appendf(nil, `{"directory":%q,"legacy_directory":%q,"action":{"operation":"ensure_anonymous"}}`, directory, legacy),
+	}, &Deps{Network: network, Rust: fallback})
+	if fallback.called || string(raw) != `{"ok":true,"value":true}` {
+		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
+	}
+	if old, err := legacyStore.Load(); err != nil || old == nil || old.Tokens.User.ID != "synthetic-user" {
+		t.Fatalf("signed-in session moved during anonymous registration: %v", err)
+	}
+	if current, err := account.NewFileSessionStorage(directory, account.NativeLayout).Load(); err != nil || current != nil {
+		t.Fatalf("unexpected signed-in session at current directory: %v", err)
 	}
 }
