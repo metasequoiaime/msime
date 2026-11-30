@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 「输入」组。现在只有「反引号后按部件拼音筛选」（#11804）：写 `quanpin_helpcode.component_filter_backtick`，补丁只带这一个字段，同一对象里的辅助码开关和码表不动。缺键读作关，Rust 存盘时也不把关写进文档。
+/// 「输入」组：每个方案或功能一节，各节自己按 Rust 的 `offered` 决定出不出现。「反引号后按部件拼音筛选」（#11804）写 `quanpin_helpcode.component_filter_backtick`，补丁只带这一个字段，同一对象里的辅助码开关和码表不动，缺键读作关，Rust 存盘时也不把关写进文档；五笔自造词位置（#11863）的节放在 `WubiPhrasePlacementSection`。
 struct InputPage: View {
   @ObservedObject var store: PreferenceDocumentStore
   let controls: SettingsControls
@@ -18,6 +18,7 @@ struct InputPage: View {
             .accessibilityIdentifier("quanpin.componentFilterBacktick")
         }
       }
+      WubiPhrasePlacementSection(store: store, controls: controls)
       if let failure = store.saveFailure {
         Section { Text(failure).foregroundStyle(.red) }
       }

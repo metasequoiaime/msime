@@ -15,7 +15,7 @@ Status: proposed
 - #11890 `preserve_english_punctuation`
 - #11681 `update_auto_download`
 
-这六个入口不能加进冻结的 AppKit 回退或 `packages/ui`。`docs/ARCHITECTURE.md` 的「macOS 的 AppKit 设置窗口冻结为回退」一段写明「不加新功能」，PR #11902 就是因此被关闭的（见 [#11863 迁移边界](../feature/2026-11-26-issue-11863-macos-native-migration.md)）。
+这六个入口不能加进冻结的 AppKit 回退或 `packages/ui`。`docs/ARCHITECTURE.md` 的「macOS 的 AppKit 设置窗口冻结为回退」一段写明「不加新功能」，PR #11902 就是因此被关闭的（见 [#11863 迁移边界](../../implemented/feature/2026-11-26-issue-11863-macos-native-migration.md)）。
 
 容器接管 `app.msime.macos` 是整个迁移里风险最大的一步，因为下面这些都绑在同一个 bundle id 上：
 
@@ -115,14 +115,14 @@ PR2 搭外壳，同时交付 #11890：
   - 新增 `scripts/check-settings-ui-portability.py`：最低版本为 13 期间，禁止在 `#if` 外直接 import UIKit 或 AppKit，禁止两参数 `onChange` 和 `ContentUnavailableView`。
   - `preference_coverage.py` 和 `test-preferences-field-parity.py` 的注释改指 `shared/settings-ui`。
 
-PR3 到 PR7 每个 PR 一个 issue：#11804、#11846、#11859、#11863、#11681。PR6 合并时，把 [#11863 迁移边界](../feature/2026-11-26-issue-11863-macos-native-migration.md)移到 implemented。PR7 删掉 `preference_coverage.py:48` 的 NOT_APPLICABLE 项，「?」文案写明该设置只在设置应用窗口打开期间生效。
+PR3 到 PR7 每个 PR 一个 issue：#11804、#11846、#11859、#11863、#11681。PR6 合并时，把 [#11863 迁移边界](../../implemented/feature/2026-11-26-issue-11863-macos-native-migration.md)移到 implemented。PR7 删掉 `preference_coverage.py:48` 的 NOT_APPLICABLE 项，「?」文案写明该设置只在设置应用窗口打开期间生效。
 
 所有文案采用桌面用语，去掉 iOS 上关于触屏键盘的说明，例如 `HelpcodeSettingsView.swift:356-359` 的反引号提示。
 
 ### 已有 note 审计
 
 - [全原生界面](./2026-11-03-all-native-ui.md)：部分重叠。本 note 修订其中 macOS 一步的顺序，两篇互链，那篇的决定不改。
-- [#11863 迁移边界](../feature/2026-11-26-issue-11863-macos-native-migration.md)：被 M1 PR6 吸收，PR6 合并时移到 implemented。
+- [#11863 迁移边界](../../implemented/feature/2026-11-26-issue-11863-macos-native-migration.md)：被 M1 PR6 吸收，PR6 合并时移到 implemented。
 - [桌面离线翻译](../../implemented/feature/2026-11-05-embedded-desktop-translation.md)：先例，互链。
 - [macOS 设置应用后台下载更新](../../implemented/feature/2026-11-27-macos-settings-background-update-download.md)：部分重叠。那篇只做了 Sparkle 一侧，开关的界面留给原生设置迁移。本 note 把开关提前到 M1 PR7，Sparkle 一侧仍归 Tauri 负责，直到 M6。
 

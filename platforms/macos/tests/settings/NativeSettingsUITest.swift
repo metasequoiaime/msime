@@ -119,6 +119,7 @@ private final class FakeDocument: @unchecked Sendable {
     testInfoTip()
     testSingleInstance()
     testRustTable()
+    await NativeSettingsWubiPlacementTest.run()
     print("NativeSettingsUITest passed")
   }
 
