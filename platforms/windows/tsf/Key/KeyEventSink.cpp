@@ -1711,6 +1711,7 @@ void CMetasequoiaIME::_ApplyDeferredPreservedKeyProjection(REFGUID preservedKey)
     switch (_pCompositionProcessorEngine->GetPreservedKeyAction(preservedKey))
     {
     case CCompositionProcessorEngine::PreservedKeyAction::ToggleImeMode:
+    {
         FanyUtils::RefreshPunctuationLockFromConfig();
         // 中日英循环从中文去日文时中英开关和标点不动（CCompositionProcessorEngine::OnPreservedKey 同一条规则），组字照样结束。
         const int cycleTarget = _pCompositionProcessorEngine->TrilingualCycleTarget(
@@ -1731,6 +1732,7 @@ void CMetasequoiaIME::_ApplyDeferredPreservedKeyProjection(REFGUID preservedKey)
         _deferredProjectedPhraseActive = false;
         _deferredProjectedKoreanHanjaListOpen = false;
         break;
+    }
     case CCompositionProcessorEngine::PreservedKeyAction::ToggleDoubleSingleByteMode:
         _deferredProjectedDoubleSingleByteOpen = !_deferredProjectedDoubleSingleByteOpen;
         break;
