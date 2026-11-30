@@ -21236,67 +21236,6 @@ fn update_background_abi_is_off_in_dev_builds_and_pending_reads_the_record() {
     }
 }
 
-#[test]
-fn community_moderation_abi_lists_reasons_builds_reports_and_words_refusals() {
-    use crate::ffi::moderation::msime_client_community_moderation;
-    let reasons = reporting_call(
-        msime_client_community_moderation,
-        json!({"operation": "reasons"}),
-    );
-    assert_eq!(
-        reasons["value"],
-        json!([
-            "侵权/抄袭",
-            "色情低俗",
-            "违法违规",
-            "垃圾广告",
-            "恶意插件",
-            "其他"
-        ])
-    );
-
-    let report = reporting_call(
-        msime_client_community_moderation,
-        json!({"operation": "report", "kind": "candidate-skins", "item_id": "10000000-0000-4000-8000-000000000001", "reason": "垃圾广告", "detail": "  spam link  "}),
-    );
-    assert_eq!(report["ok"], true, "{report}");
-    assert_eq!(report["value"]["path"], "/v1/community/reports");
-    assert_eq!(
-        report["value"]["body"],
-        json!({"kind": "candidate-skins", "item_id": "10000000-0000-4000-8000-000000000001", "reason": "垃圾广告", "detail": "spam link"})
-    );
-    for bad in [
-        json!({"operation": "report", "kind": "skins", "item_id": "10000000-0000-4000-8000-000000000001", "reason": "不喜欢"}),
-        json!({"operation": "report", "kind": "skins", "item_id": "not-a-uuid", "reason": "其他"}),
-        json!({"operation": "report", "kind": "skins", "item_id": "10000000-0000-4000-8000-000000000001", "reason": "其他", "detail": "x".repeat(1001)}),
-    ] {
-        let refused = reporting_call(msime_client_community_moderation, bad);
-        assert_eq!(refused["error"], "community_invalid", "{refused}");
-    }
-
-    let error = |status: u16, code: &str| {
-        reporting_call(
-            msime_client_community_moderation,
-            json!({"operation": "error", "status": status, "body": json!({"error": {"code": code, "message": code}}).to_string()}),
-        )["value"]
-            .clone()
-    };
-    let blocked = error(422, "blocked_content");
-    assert_eq!(blocked["code"], "account_blocked_content");
-    assert_eq!(
-        blocked["message"],
-        "内容包含不允许发布的词语，请修改后再提交"
-    );
-    assert_eq!(blocked["retry"], false);
-    let screening = error(503, "screening_unavailable");
-    assert_eq!(screening["code"], "account_screening_unavailable");
-    assert_eq!(screening["message"], "审核服务暂时不可用，请稍后重试");
-    assert_eq!(screening["retry"], true);
-    assert_eq!(error(403, "account_banned")["code"], "account_banned");
-    let generic = error(404, "not_found");
-    assert_eq!(generic["code"], "account_unavailable");
-    assert!(generic["message"].is_null());
-}
 
 /// 合成的桌面词库锁：`msime-pinyin.db` 与 `msime-english.db` 是可以复制进代次的 SQLite 小库，另有日文词典与两份 Mozc 许可文本这一组 macOS 按需下载的文件。文件写在 `resources` 里，清单按实际内容计算长度与 SHA-256。
 pub(crate) fn synthetic_desktop_lock(resources: &Path) -> ResourceSet {
