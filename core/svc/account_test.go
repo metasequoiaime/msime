@@ -1230,3 +1230,22 @@ func TestAccountAppleLoginWithoutNetworkValidatesAndDoesNotCallRust(t *testing.T
 		t.Fatalf("invalid response=%s, rust=%v", raw, fallback.called)
 	}
 }
+
+func TestAccountGoogleTokenLoginWithoutNetworkValidatesAndDoesNotCallRust(t *testing.T) {
+	for _, purpose := range []string{"", "link"} {
+		fallback := &accountRustRecorder{}
+		action := `{"operation":"google_token_login","challenge_id":"synthetic-challenge","id_token":"synthetic-token"}`
+		if purpose != "" {
+			action = `{"operation":"google_token_login","challenge_id":"synthetic-challenge","id_token":"synthetic-token","purpose":"` + purpose + `"}`
+		}
+		raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + t.TempDir() + `","action":` + action + `}`)}, &Deps{Rust: fallback})
+		if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
+			t.Fatalf("purpose=%q response=%s, rust=%v", purpose, raw, fallback.called)
+		}
+	}
+	fallback := &accountRustRecorder{}
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + t.TempDir() + `","action":{"operation":"google_token_login","challenge_id":"","id_token":""}}`)}, &Deps{Rust: fallback})
+	if string(raw) != `{"error":"account_invalid","ok":false}` || fallback.called {
+		t.Fatalf("invalid response=%s, rust=%v", raw, fallback.called)
+	}
+}
