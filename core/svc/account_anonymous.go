@@ -44,3 +44,14 @@ func accountVoiceDeleteWithoutNetwork(directory string) []byte {
 	}
 	return Err(account.Unavailable.Code(), nil)
 }
+
+func accountEnsureAnonymousWithoutNetwork(directory string) []byte {
+	saved, err := account.NewAnonymousSessionStorage(directory).Load()
+	if err != nil {
+		return accountDetailedError(err)
+	}
+	if saved != nil {
+		return OK(true)
+	}
+	return Err(account.Unavailable.Code(), nil)
+}

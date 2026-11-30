@@ -8,7 +8,7 @@ Status: implemented
 
 ## Decision
 
-目录模式的 `ensure_anonymous` 默认由 Go 处理，复用 `EnsureAnonymousAccountWith` 和目录匿名会话布局。移动 `session_store`、旧会话目录、平台客户端和其他账号专属操作继续回 Rust。成功返回 `true`，与 Rust account action 保持一致。
+目录模式的 `ensure_anonymous` 默认由 Go 处理，复用 `EnsureAnonymousAccountWith` 和目录匿名会话布局。移动 `session_store`、旧会话目录、平台客户端和其他账号专属操作继续回 Rust。成功返回 `true`，与 Rust account action 保持一致。无网络目录请求在已有有效匿名会话时直接返回 `true`，没有会话时返回 `account_unavailable`，边界见[账号匿名会话无网络边界迁到 Go](./2026-12-01-account-ensure-anonymous-no-network.md)。
 
 ## Alternatives considered
 
