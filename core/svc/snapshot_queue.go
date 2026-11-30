@@ -235,7 +235,7 @@ func snapshotQueueProcess(r *Request, processor SnapshotProcessor, action snapsh
 		return Err(snapshotQueueErrorCode(err), nil)
 	}
 	metadata, err := snapshot.Inspect(path)
-	if err != nil {
+	if err != nil || metadata.FileSHA256 != request.FileSHA256 {
 		if failErr := worker.Fail(request.ID); failErr != nil {
 			return Err(snapshotQueueErrorCode(failErr), nil)
 		}
@@ -247,6 +247,7 @@ func snapshotQueueProcess(r *Request, processor SnapshotProcessor, action snapsh
 	}
 	prepared, err := processor.PrepareSnapshot(r.Ctx, SnapshotPrepareRequest{
 		Options: action.Options, StagingRoot: action.StagingRoot, SnapshotPath: path,
+		SnapshotSHA256: request.FileSHA256,
 		ExpectedDigest: strings.Split(request.ExpectedLocalVersion, ":")[2], EngineRecords: metadata.EngineRecords,
 		ActivationID: request.ID.String(), KeepLocalLearning: request.KeepsLocalLearning(),
 	})
