@@ -649,7 +649,7 @@
    "target_kind": "engine",
    "target": "msime_engine_flush_learning",
    "abi_group": "v1",
-   "why": "Flushes the learning of every session on the calling thread without a handle (crates/host-api/include/msime_client.h:1401); the nearest engine function is the per-session v1 flush.",
+   "why": "Flushes the learning of every session on the calling thread without a handle (crates/host-api/include/msime_client.h:1389); the nearest engine function is the per-session v1 flush.",
    "gap": "ABI 1.2 has no process-wide flush (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:184-213); G1 needs one, or hosts flush each input handle"
   },
   "focus": {
@@ -1219,13 +1219,6 @@
    "target": "go:core/theme",
    "abi_group": null
   },
-  "resolve_font_families": {
-   "group": "D",
-   "area": "platform",
-   "target_kind": "go",
-   "target": "go:core/platform",
-   "abi_group": null
-  },
   "resolve_online_candidates": {
    "group": "A",
    "area": "online",
@@ -1651,7 +1644,7 @@
    "target_kind": "engine",
    "target": "msime_engine_string_free",
    "abi_group": "v1",
-   "why": "Every returned string is freed with it (crates/host-api/include/msime_client.h:1403); libmsime_engine's v1 free (crates/engine-capi/include/msime_engine.h:384) serves the new JSON results."
+   "why": "Every returned string is freed with it (crates/host-api/include/msime_client.h:1391); libmsime_engine's v1 free (crates/engine-capi/include/msime_engine.h:384) serves the new JSON results."
   },
   "telemetry_begin": {
    "group": "D",

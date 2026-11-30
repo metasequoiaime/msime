@@ -1252,10 +1252,6 @@ char *msime_client_simplified_to_traditional(const uint8_t *text, size_t length)
  * 附加词表在第一次用到时解析。Free with string_free. */
 char *msime_client_convert_to_traditional(const uint8_t *text, size_t length,
                                           uint32_t variant);
-/* Display-only font aliases. Input: JSON array, at most 33 names / 32 KiB.
- * Returns the standard response with an array value. Free with string_free.
- * Resolution failure retains the corresponding original family name. */
-char *msime_client_resolve_font_families(const uint8_t *value, size_t length);
 /* Installed font family names, the catalog the shared app's 刷新字体列表 reads.
  * Returns the standard response with a sorted array of distinct names, each
  * non-empty, at most 128 UTF-8 bytes and free of control characters; error

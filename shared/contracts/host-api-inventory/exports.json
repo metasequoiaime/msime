@@ -31,23 +31,23 @@
   ]
  },
  "totals": {
-  "header_functions": 290,
+  "header_functions": 289,
   "header_inline_helpers": 2,
   "header_types": 17,
-  "rust_no_mangle_exports": 290,
-  "exports": 290,
+  "rust_no_mangle_exports": 289,
+  "exports": 289,
   "declared_not_exported": [],
   "exported_not_declared": [],
   "by_group": {
    "A": 69,
    "B": 65,
    "C": 21,
-   "D": 135
+   "D": 134
   },
   "by_target_kind": {
    "engine": 111,
    "codec": 27,
-   "go": 144,
+   "go": 143,
    "native": 8
   },
   "no_caller": 1,
@@ -68,7 +68,7 @@
    "android-main": 94,
    "android-app": 31,
    "harmony": 150,
-   "nsgo-settings": 83,
+   "nsgo-settings": 82,
    "tauri": 16
   },
   "android_jni_entries": 186,
@@ -434,7 +434,7 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/host.rs",
-    "line": 344,
+    "line": 340,
     "cfg": []
    },
    "dispatch": {
@@ -602,7 +602,7 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/host.rs",
-    "line": 2653,
+    "line": 2649,
     "cfg": []
    },
    "dispatch": {
@@ -728,7 +728,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1375,
+   "header_line": 1371,
    "signature": "char *msime_client_account_harmony_settings_apply(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -763,7 +763,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1373,
+   "header_line": 1369,
    "signature": "char *msime_client_account_harmony_settings_export(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -798,7 +798,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1371,
+   "header_line": 1367,
    "signature": "char *msime_client_account_ios_settings_apply(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -834,7 +834,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1369,
+   "header_line": 1365,
    "signature": "char *msime_client_account_ios_settings_export(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -929,7 +929,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1367,
+   "header_line": 1363,
    "signature": "char *msime_client_account_settings_apply(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -972,7 +972,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1365,
+   "header_line": 1361,
    "signature": "char *msime_client_account_settings_export(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -1661,7 +1661,7 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/host.rs",
-    "line": 611,
+    "line": 607,
     "cfg": []
    },
    "dispatch": {
@@ -2006,7 +2006,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1399,
+   "header_line": 1395,
    "signature": "char *msime_client_call(const uint8_t *method, size_t method_length, const uint8_t *params, size_t params_length)",
    "exported_by_rust": true,
    "rust": {
@@ -2239,7 +2239,7 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/host.rs",
-    "line": 1710,
+    "line": 1706,
     "cfg": []
    },
    "dispatch": {
@@ -2280,7 +2280,7 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/host.rs",
-    "line": 2474,
+    "line": 2470,
     "cfg": []
    },
    "dispatch": {
@@ -2441,7 +2441,7 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/host.rs",
-    "line": 1013,
+    "line": 1009,
     "cfg": []
    },
    "dispatch": {
@@ -2860,7 +2860,7 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/host.rs",
-    "line": 2936,
+    "line": 2932,
     "cfg": []
    },
    "dispatch": {
@@ -2938,7 +2938,7 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/host.rs",
-    "line": 2896,
+    "line": 2892,
     "cfg": []
    },
    "dispatch": {
@@ -3156,7 +3156,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1390,
+   "header_line": 1386,
    "signature": "char *msime_client_cloud_sync(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -3361,7 +3361,7 @@
    "signal_group": "A",
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1283,
+   "header_line": 1279,
    "signature": "bool msime_client_commit_sound(uint64_t session)",
    "exported_by_rust": true,
    "rust": {
@@ -3401,7 +3401,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1359,
+   "header_line": 1355,
    "signature": "char *msime_client_common_phrases(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -3553,7 +3553,7 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/host.rs",
-    "line": 2056,
+    "line": 2052,
     "cfg": []
    },
    "dispatch": {
@@ -3780,7 +3780,7 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/host.rs",
-    "line": 1800,
+    "line": 1796,
     "cfg": []
    },
    "dispatch": {
@@ -3980,7 +3980,7 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/host.rs",
-    "line": 395,
+    "line": 391,
     "cfg": []
    },
    "dispatch": {
@@ -4049,7 +4049,7 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/host.rs",
-    "line": 2579,
+    "line": 2575,
     "cfg": []
    },
    "dispatch": {
@@ -4100,7 +4100,7 @@
    "signal_group": "A",
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1391,
+   "header_line": 1387,
    "signature": "char *msime_client_destroy(uint64_t session)",
    "exported_by_rust": true,
    "rust": {
@@ -4187,7 +4187,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1363,
+   "header_line": 1359,
    "signature": "char *msime_client_diagnostic_bundle(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -4325,7 +4325,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1361,
+   "header_line": 1357,
    "signature": "char *msime_client_dictionary_collections(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -4487,7 +4487,7 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/host.rs",
-    "line": 2119,
+    "line": 2115,
     "cfg": []
    },
    "dispatch": {
@@ -5214,7 +5214,7 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/host.rs",
-    "line": 305,
+    "line": 301,
     "cfg": []
    },
    "dispatch": {
@@ -5306,7 +5306,7 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/host.rs",
-    "line": 698,
+    "line": 694,
     "cfg": []
    },
    "dispatch": {
@@ -5415,11 +5415,11 @@
    "target_kind": "engine",
    "abi_group": "v1",
    "ambiguous": true,
-   "why": "Flushes the learning of every session on the calling thread without a handle (crates/host-api/include/msime_client.h:1401); the nearest engine function is the per-session v1 flush.",
+   "why": "Flushes the learning of every session on the calling thread without a handle (crates/host-api/include/msime_client.h:1389); the nearest engine function is the per-session v1 flush.",
    "signal_group": null,
    "gap": "ABI 1.2 has no process-wide flush (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:184-213); G1 needs one, or hosts flush each input handle",
    "declared_in_header": true,
-   "header_line": 1393,
+   "header_line": 1389,
    "signature": "char *msime_client_flush_all(void)",
    "exported_by_rust": true,
    "rust": {
@@ -5932,7 +5932,7 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/host.rs",
-    "line": 1391,
+    "line": 1387,
     "cfg": []
    },
    "dispatch": {
@@ -5971,12 +5971,12 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1269,
+   "header_line": 1265,
    "signature": "char *msime_client_host_capabilities(const uint8_t *platform, size_t length)",
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/host.rs",
-    "line": 140,
+    "line": 136,
     "cfg": []
    },
    "dispatch": {
@@ -6024,7 +6024,7 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/host.rs",
-    "line": 727,
+    "line": 723,
     "cfg": []
    },
    "dispatch": {
@@ -6063,7 +6063,7 @@
    "signal_group": "A",
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1312,
+   "header_line": 1308,
    "signature": "uint32_t msime_client_key(uint64_t session, uint32_t key)",
    "exported_by_rust": true,
    "rust": {
@@ -6132,7 +6132,7 @@
    "signal_group": "A",
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1282,
+   "header_line": 1278,
    "signature": "bool msime_client_key_sound(uint64_t session, uint32_t key_class)",
    "exported_by_rust": true,
    "rust": {
@@ -6172,7 +6172,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1327,
+   "header_line": 1323,
    "signature": "char *msime_client_key_sound_pack(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -6232,7 +6232,7 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/host.rs",
-    "line": 1833,
+    "line": 1829,
     "cfg": []
    },
    "dispatch": {
@@ -6273,7 +6273,7 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/host.rs",
-    "line": 1977,
+    "line": 1973,
     "cfg": []
    },
    "dispatch": {
@@ -6381,12 +6381,12 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1266,
+   "header_line": 1262,
    "signature": "char *msime_client_list_font_families(void)",
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/host.rs",
-    "line": 127,
+    "line": 123,
     "cfg": []
    },
    "dispatch": {
@@ -6430,7 +6430,7 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/host.rs",
-    "line": 2170,
+    "line": 2166,
     "cfg": []
    },
    "dispatch": {
@@ -6469,7 +6469,7 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/host.rs",
-    "line": 872,
+    "line": 868,
     "cfg": []
    },
    "dispatch": {
@@ -6903,7 +6903,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1273,
+   "header_line": 1269,
    "signature": "char *msime_client_mcp_install(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -6944,7 +6944,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1271,
+   "header_line": 1267,
    "signature": "char *msime_client_mcp_status(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -6993,7 +6993,7 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/host.rs",
-    "line": 915,
+    "line": 911,
     "cfg": []
    },
    "dispatch": {
@@ -7040,7 +7040,7 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/host.rs",
-    "line": 2267,
+    "line": 2263,
     "cfg": []
    },
    "dispatch": {
@@ -7100,7 +7100,7 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/host.rs",
-    "line": 423,
+    "line": 419,
     "cfg": []
    },
    "dispatch": {
@@ -7252,7 +7252,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1329,
+   "header_line": 1325,
    "signature": "char *msime_client_music_pack(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -7287,7 +7287,7 @@
    "signal_group": "A",
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1284,
+   "header_line": 1280,
    "signature": "bool msime_client_music_set_active(uint64_t session, bool active)",
    "exported_by_rust": true,
    "rust": {
@@ -7332,7 +7332,7 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/host.rs",
-    "line": 836,
+    "line": 832,
     "cfg": []
    },
    "dispatch": {
@@ -8132,7 +8132,7 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/host.rs",
-    "line": 3204,
+    "line": 3200,
     "cfg": []
    },
    "dispatch": {
@@ -8199,7 +8199,7 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/host.rs",
-    "line": 3391,
+    "line": 3387,
     "cfg": []
    },
    "dispatch": {
@@ -8234,7 +8234,7 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/host.rs",
-    "line": 3353,
+    "line": 3349,
     "cfg": []
    },
    "dispatch": {
@@ -8338,7 +8338,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1348,
+   "header_line": 1344,
    "signature": "char *msime_client_plugins(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -8461,7 +8461,7 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/host.rs",
-    "line": 161,
+    "line": 157,
     "cfg": []
    },
    "dispatch": {
@@ -8845,7 +8845,7 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/host.rs",
-    "line": 3252,
+    "line": 3248,
     "cfg": []
    },
    "dispatch": {
@@ -8917,7 +8917,7 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/host.rs",
-    "line": 2996,
+    "line": 2992,
     "cfg": []
    },
    "dispatch": {
@@ -8952,7 +8952,7 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/host.rs",
-    "line": 251,
+    "line": 247,
     "cfg": []
    },
    "dispatch": {
@@ -9006,7 +9006,7 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/host.rs",
-    "line": 259,
+    "line": 255,
     "cfg": []
    },
    "dispatch": {
@@ -9049,7 +9049,7 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/host.rs",
-    "line": 2755,
+    "line": 2751,
     "cfg": []
    },
    "dispatch": {
@@ -9132,7 +9132,7 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/host.rs",
-    "line": 2814,
+    "line": 2810,
     "cfg": []
    },
    "dispatch": {
@@ -9335,7 +9335,7 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/host.rs",
-    "line": 2509,
+    "line": 2505,
     "cfg": []
    },
    "dispatch": {
@@ -9375,7 +9375,7 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/host.rs",
-    "line": 3009,
+    "line": 3005,
     "cfg": []
    },
    "dispatch": {
@@ -9542,7 +9542,7 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/host.rs",
-    "line": 637,
+    "line": 633,
     "cfg": []
    },
    "dispatch": {
@@ -9587,42 +9587,6 @@
      "platforms/android/verify-native.sh:79"
     ]
    }
-  },
-  {
-   "name": "msime_client_resolve_font_families",
-   "group": "D",
-   "area": "platform",
-   "target": "go:core/platform",
-   "target_kind": "go",
-   "abi_group": null,
-   "ambiguous": false,
-   "why": null,
-   "signal_group": null,
-   "gap": null,
-   "declared_in_header": true,
-   "header_line": 1258,
-   "signature": "char *msime_client_resolve_font_families(const uint8_t *value, size_t length)",
-   "exported_by_rust": true,
-   "rust": {
-    "file": "crates/host-api/src/ffi/host.rs",
-    "line": 105,
-    "cfg": []
-   },
-   "dispatch": {
-    "method": "resolve_font_families",
-    "line": 200
-   },
-   "caller_processes": [
-    "nsgo-settings"
-   ],
-   "no_caller": false,
-   "callers": {
-    "nsgo-settings": [
-     "apps/settings-nsgo/internal/pages/appearance/page.go:212 (msime_client_call method)",
-     "apps/settings-nsgo/internal/pages/appearance/page.go:227 (msime_client_call method)"
-    ]
-   },
-   "other_references": {}
   },
   {
    "name": "msime_client_resolve_online_candidates",
@@ -9719,7 +9683,7 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/host.rs",
-    "line": 544,
+    "line": 540,
     "cfg": []
    },
    "dispatch": {
@@ -10250,7 +10214,7 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/host.rs",
-    "line": 664,
+    "line": 660,
     "cfg": []
    },
    "dispatch": {
@@ -10293,7 +10257,7 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/host.rs",
-    "line": 3080,
+    "line": 3076,
     "cfg": []
    },
    "dispatch": {
@@ -10424,7 +10388,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1318,
+   "header_line": 1314,
    "signature": "bool msime_client_scripts_enable(bool on)",
    "exported_by_rust": true,
    "rust": {
@@ -10798,7 +10762,7 @@
    "signal_group": "A",
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1314,
+   "header_line": 1310,
    "signature": "bool msime_client_set_active(uint64_t session, bool active)",
    "exported_by_rust": true,
    "rust": {
@@ -11159,7 +11123,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1276,
+   "header_line": 1272,
    "signature": "void msime_client_set_diagnostic_sink(msime_client_diagnostic_sink sink)",
    "exported_by_rust": true,
    "rust": {
@@ -11339,7 +11303,7 @@
    "signal_group": "A",
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1313,
+   "header_line": 1309,
    "signature": "uint32_t msime_client_set_field_traits(uint64_t session, uint32_t traits)",
    "exported_by_rust": true,
    "rust": {
@@ -11527,7 +11491,7 @@
    "signal_group": "A",
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1311,
+   "header_line": 1307,
    "signature": "uint32_t msime_client_set_lifecycle(uint64_t session, uint32_t flags)",
    "exported_by_rust": true,
    "rust": {
@@ -11954,7 +11918,7 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/host.rs",
-    "line": 779,
+    "line": 775,
     "cfg": []
    },
    "dispatch": {
@@ -12017,7 +11981,7 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/host.rs",
-    "line": 808,
+    "line": 804,
     "cfg": []
    },
    "dispatch": {
@@ -12175,7 +12139,7 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/host.rs",
-    "line": 1367,
+    "line": 1363,
     "cfg": []
    },
    "dispatch": {
@@ -12240,7 +12204,7 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/host.rs",
-    "line": 1654,
+    "line": 1650,
     "cfg": []
    },
    "dispatch": {
@@ -12326,7 +12290,7 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/host.rs",
-    "line": 1617,
+    "line": 1613,
     "cfg": []
    },
    "dispatch": {
@@ -12381,7 +12345,7 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/host.rs",
-    "line": 1427,
+    "line": 1423,
     "cfg": []
    },
    "dispatch": {
@@ -12454,7 +12418,7 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/host.rs",
-    "line": 1527,
+    "line": 1523,
     "cfg": []
    },
    "dispatch": {
@@ -12518,7 +12482,7 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/host.rs",
-    "line": 1471,
+    "line": 1467,
     "cfg": []
    },
    "dispatch": {
@@ -12561,7 +12525,7 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/host.rs",
-    "line": 1583,
+    "line": 1579,
     "cfg": []
    },
    "dispatch": {
@@ -13081,11 +13045,11 @@
    "target_kind": "engine",
    "abi_group": "v1",
    "ambiguous": true,
-   "why": "Every returned string is freed with it (crates/host-api/include/msime_client.h:1403); libmsime_engine's v1 free (crates/engine-capi/include/msime_engine.h:384) serves the new JSON results.",
+   "why": "Every returned string is freed with it (crates/host-api/include/msime_client.h:1391); libmsime_engine's v1 free (crates/engine-capi/include/msime_engine.h:384) serves the new JSON results.",
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1395,
+   "header_line": 1391,
    "signature": "void msime_client_string_free(char *value)",
    "exported_by_rust": true,
    "rust": {
@@ -14114,7 +14078,7 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/host.rs",
-    "line": 404,
+    "line": 400,
     "cfg": []
    },
    "dispatch": {
@@ -14158,7 +14122,7 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/host.rs",
-    "line": 496,
+    "line": 492,
     "cfg": []
    },
    "dispatch": {
@@ -14247,7 +14211,7 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/host.rs",
-    "line": 976,
+    "line": 972,
     "cfg": []
    },
    "dispatch": {
@@ -14614,7 +14578,7 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/host.rs",
-    "line": 2969,
+    "line": 2965,
     "cfg": []
    },
    "dispatch": {
@@ -14662,7 +14626,7 @@
    "signal_group": "A",
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1323,
+   "header_line": 1319,
    "signature": "uint32_t msime_client_typing_effect(uint64_t session, uint32_t event)",
    "exported_by_rust": true,
    "rust": {
@@ -14710,7 +14674,7 @@
    "signal_group": "A",
    "gap": "ABI 1.2 has no call that returns the resolved typing effect (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:247-251); hosts read it from the resolved output",
    "declared_in_header": true,
-   "header_line": 1325,
+   "header_line": 1321,
    "signature": "char *msime_client_typing_effect_settings(uint64_t session)",
    "exported_by_rust": true,
    "rust": {
@@ -14762,7 +14726,7 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/host.rs",
-    "line": 1069,
+    "line": 1065,
     "cfg": []
    },
    "dispatch": {
@@ -14885,7 +14849,7 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/host.rs",
-    "line": 1340,
+    "line": 1336,
     "cfg": []
    },
    "dispatch": {
@@ -15279,7 +15243,7 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/host.rs",
-    "line": 3291,
+    "line": 3287,
     "cfg": []
    },
    "dispatch": {
@@ -15330,7 +15294,7 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/host.rs",
-    "line": 3142,
+    "line": 3138,
     "cfg": []
    },
    "dispatch": {
@@ -15634,7 +15598,7 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/voice.rs",
-    "line": 722,
+    "line": 723,
     "cfg": []
    },
    "dispatch": {
@@ -15699,7 +15663,7 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/voice.rs",
-    "line": 662,
+    "line": 663,
     "cfg": []
    },
    "dispatch": {
@@ -15777,7 +15741,7 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/voice.rs",
-    "line": 960,
+    "line": 961,
     "cfg": []
    },
    "dispatch": {
@@ -15831,7 +15795,7 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/voice.rs",
-    "line": 850,
+    "line": 851,
     "cfg": []
    },
    "dispatch": {
@@ -15887,7 +15851,7 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/voice.rs",
-    "line": 994,
+    "line": 995,
     "cfg": []
    },
    "dispatch": {
@@ -15939,7 +15903,7 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/voice.rs",
-    "line": 823,
+    "line": 824,
     "cfg": []
    },
    "dispatch": {
@@ -15996,7 +15960,7 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/voice.rs",
-    "line": 1028,
+    "line": 1029,
     "cfg": []
    },
    "dispatch": {
@@ -16036,7 +16000,7 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/voice.rs",
-    "line": 758,
+    "line": 759,
     "cfg": []
    },
    "dispatch": {
@@ -16090,7 +16054,7 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/voice.rs",
-    "line": 571,
+    "line": 572,
     "cfg": [
      "#[cfg(unix)]"
     ]
@@ -16233,7 +16197,7 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/voice.rs",
-    "line": 594,
+    "line": 595,
     "cfg": [
      "#[cfg(unix)]"
     ]
@@ -16352,7 +16316,7 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/voice.rs",
-    "line": 479,
+    "line": 480,
     "cfg": [
      "#[cfg(unix)]"
     ]
@@ -16446,7 +16410,7 @@
    "exported_by_rust": true,
    "rust": {
     "file": "crates/host-api/src/ffi/voice.rs",
-    "line": 791,
+    "line": 792,
     "cfg": []
    },
    "dispatch": {
@@ -16757,7 +16721,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1350,
+   "header_line": 1346,
    "signature": "char *msime_client_world_clock(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -16812,7 +16776,7 @@
   },
   {
    "name": "msime_client_diagnostic_sink",
-   "header_line": 1275
+   "header_line": 1271
   },
   {
    "name": "msime_client_focus_lease",
@@ -18625,7 +18589,6 @@
     "msime_client_plugins",
     "msime_client_relay_cloud_clipboard",
     "msime_client_resolve_app_theme",
-    "msime_client_resolve_font_families",
     "msime_client_resolve_theme",
     "msime_client_resource_pack_cancel",
     "msime_client_resource_pack_check_grammar_updates",
