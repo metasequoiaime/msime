@@ -6,14 +6,10 @@ import (
 	"image"
 	"image/jpeg"
 	"image/png"
-	"mime"
 	"mime/multipart"
-	"net/http"
-	"net/textproto"
 	"os"
 	"strconv"
 	"strings"
-	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -22,8 +18,6 @@ import (
 	"msime/core/base/sjson"
 	"msime/core/base/text"
 )
-
-const maxFeedbackRequestBytes = 4 * 1024 * 1024
 
 type FeedbackInput struct {
 	Kind        string
@@ -35,10 +29,7 @@ type FeedbackInput struct {
 	Screenshots []string
 }
 
-type Feedback struct {
-	body        []byte
-	contentType string
-}
+type Feedback struct{ form accountMultipart }
 
 type FeedbackReceipt struct {
 	_      serde.Serde `serde:"AccountFeedbackReceipt"`
@@ -95,7 +86,7 @@ func PrepareFeedback(input FeedbackInput) (Feedback, error) {
 	if err := form.Close(); err != nil {
 		return Feedback{}, Invalid
 	}
-	return Feedback{body: body.Bytes(), contentType: form.FormDataContentType()}, nil
+	return Feedback{form: accountMultipart{body: body.Bytes(), contentType: form.FormDataContentType()}}, nil
 }
 
 func validFeedbackKind(kind string) bool {
@@ -166,44 +157,12 @@ func readFeedbackScreenshot(path string) (AvatarImage, error) {
 	return screenshot, nil
 }
 
-func writeAccountMultipartPart(form *multipart.Writer, name, filename, contentType string, data []byte) error {
-	fields := map[string]string{"name": name}
-	if filename != "" {
-		fields["filename"] = filename
-	}
-	header := make(textproto.MIMEHeader)
-	header.Set("Content-Disposition", mime.FormatMediaType("form-data", fields))
-	header.Set("Content-Type", contentType)
-	part, err := form.CreatePart(header)
-	if err != nil {
-		return err
-	}
-	_, err = part.Write(data)
-	return err
-}
-
 func (c *BackendClient) SendFeedback(ctx context.Context, feedback Feedback, token string) (FeedbackReceipt, error) {
-	if !text.IsLowerHex(token, 64) || feedback.contentType == "" {
-		return FeedbackReceipt{}, Invalid
-	}
-	policy := jsonPolicy()
-	policy.requestLimit = maxFeedbackRequestBytes
-	policy.timeout = 60 * time.Second
-	request, err := c.prepare(ctx, http.MethodPost, "/v1/feedback", &token, feedback.body, policy)
+	receipt, err := sendAccountMultipart[FeedbackReceipt](ctx, c, "/v1/feedback", token, feedback.form)
 	if err != nil {
 		return FeedbackReceipt{}, err
 	}
-	request.Header.Set("Content-Type", feedback.contentType)
-	response, err := c.send(request, policy.timeout)
-	if err != nil {
-		return FeedbackReceipt{}, err
-	}
-	body, err := readDetailedResponse(response, policy.responseLimit)
-	if err != nil {
-		return FeedbackReceipt{}, err
-	}
-	var receipt FeedbackReceipt
-	if serde.Parse(body, &receipt) != nil || !text.IsBoundedASCIIIdentifier(receipt.ID, 64) || !text.IsBoundedText(receipt.Status, 32) {
+	if !text.IsBoundedASCIIIdentifier(receipt.ID, 64) || !text.IsBoundedText(receipt.Status, 32) {
 		return FeedbackReceipt{}, Unavailable
 	}
 	return receipt, nil
