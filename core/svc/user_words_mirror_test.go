@@ -103,3 +103,13 @@ func TestUserWordsMirrorReportsMissingEngineWithoutRustFallback(t *testing.T) {
 		t.Fatalf("answer=%s rust=%v", answer, fallback.called("user_words_mirror"))
 	}
 }
+
+func TestUserWordsMirrorRejectsMalformedRequestsWithoutRustFallback(t *testing.T) {
+	fallback := &remainingRustFake{}
+	for _, params := range [][]byte{nil, []byte(`{}`), []byte(`{"operation":"publish","directory":"/state","options":{}}`)} {
+		answer := userWordsMirrorCall(&Request{Ctx: context.Background(), Method: "user_words_mirror", Params: params}, &Deps{Rust: fallback})
+		if string(answer) != `{"error":"invalid_user_words_mirror","ok":false}` || fallback.called("user_words_mirror") {
+			t.Fatalf("params=%s answer=%s rust=%v", params, answer, fallback.called("user_words_mirror"))
+		}
+	}
+}

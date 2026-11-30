@@ -90,11 +90,11 @@ func userWordsMirrorCall(r *Request, d *Deps) []byte {
 	}
 	var request userWordsMirrorRequest
 	if json.Unmarshal(r.Params, &request) != nil || request.Operation == "" || request.Directory == "" {
-		return rustJSONBoundary(r, d.Rust, userWordsMirrorRequestLimit, "invalid_user_words_mirror")
+		return Err("invalid_user_words_mirror", nil)
 	}
 	paths, err := userwords.ParsePaths(request.Options)
 	if err != nil {
-		return rustJSONBoundary(r, d.Rust, userWordsMirrorRequestLimit, "invalid_user_words_mirror")
+		return Err("invalid_user_words_mirror", nil)
 	}
 	if d.PersonalDictionaryEngine == nil {
 		return Err("engine_unavailable", nil)
