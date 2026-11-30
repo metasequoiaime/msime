@@ -584,12 +584,16 @@ func accountRequestCallWithHost(r *Request, d *Deps, c *wire.Core) []byte {
 			return err
 		}
 	}
-	if operation.Operation == "account_delete" {
+	if operation.Operation == "delete" || operation.Operation == "account_delete" {
 		var action accountEmptyAction
 		if sjson.Unmarshal(request.Action, &action) != nil || action.Operation != operation.Operation {
 			return Err(account.Invalid.Code(), nil)
 		}
-		if err := session.DeleteAccountDetailed(r.Ctx); err != nil {
+		if operation.Operation == "delete" {
+			if err := session.DeleteAccount(r.Ctx); err != nil {
+				return Err(accountAccessTokenError(err), nil)
+			}
+		} else if err := session.DeleteAccountDetailed(r.Ctx); err != nil {
 			return accountDetailedError(err)
 		}
 		anonymous := account.NewSession(api, account.NewAnonymousSessionStorage(*request.Directory))
@@ -900,15 +904,6 @@ func accountOperationCall(ctx context.Context, session *account.Session, operati
 			return Err(account.Invalid.Code(), nil)
 		}
 		if err := session.Logout(ctx, *action.All); err != nil {
-			return Err(accountAccessTokenError(err), nil)
-		}
-		return OK(nil)
-	case "delete":
-		var action accountEmptyAction
-		if sjson.Unmarshal(raw, &action) != nil || action.Operation != operation {
-			return Err(account.Invalid.Code(), nil)
-		}
-		if err := session.DeleteAccount(ctx); err != nil {
 			return Err(accountAccessTokenError(err), nil)
 		}
 		return OK(nil)
