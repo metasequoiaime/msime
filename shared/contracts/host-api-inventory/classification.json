@@ -413,13 +413,6 @@
    "target": "go:core/plugins/community",
    "abi_group": null
   },
-  "community_skin_install": {
-   "group": "D",
-   "area": "community",
-   "target_kind": "go",
-   "target": "go:core/skin/community",
-   "abi_group": null
-  },
   "convert_to_traditional": {
    "group": "B",
    "area": "text",

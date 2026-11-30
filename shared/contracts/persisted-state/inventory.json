@@ -8796,14 +8796,14 @@
             "platforms/harmony/native/client_napi.cpp:646",
             "platforms/ios/SharedUI/candidate/ExternalCandidateSkin.swift:6",
             "platforms/windows/settings/win7/SettingsWindow.cpp:720",
-            "platforms/android/native/client_jni.cpp:1261",
+            "core/svc/community_skin_install.go:38",
             "platforms/windows/settings/SkinDeleteModel.h:7",
             "platforms/windows/settings/main.cpp:9274",
             "apps/desktop/src-tauri/src/platform/desktop/desktop_skin_delete.rs:1",
             "platforms/harmony/native/client_napi.cpp:651",
             "platforms/harmony/entry/src/main/ets/pages/Settings.ets:424"
           ],
-          "note": "Processes are the hosts whose sources reference msime_client_skin_import, msime_client_community_skin_install, msime_client_skin_delete, msime_client_candidate_skin_editor (static reference, not a runtime trace)."
+          "note": "Processes are the hosts whose sources reference msime_client_skin_import, community_skin_install, msime_client_skin_delete, msime_client_candidate_skin_editor (static reference, not a runtime trace)."
         }
       ],
       "readers": [
