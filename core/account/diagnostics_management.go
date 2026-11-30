@@ -94,10 +94,14 @@ func (c *BackendClient) DiagnosticsRegenerateToken(ctx context.Context, token st
 	if err != nil {
 		return "", err
 	}
-	if !strings.HasPrefix(result.Token, "msk_") || len(result.Token) > 128 || !text.IsASCIIGraphic(result.Token) {
+	if !validDiagnosticToken(result.Token) {
 		return "", Failure{Err: Unavailable}
 	}
 	return result.Token, nil
+}
+
+func validDiagnosticToken(value string) bool {
+	return strings.HasPrefix(value, "msk_") && len(value) <= 128 && text.IsASCIIGraphic(value)
 }
 
 func (c *BackendClient) DiagnosticsDelete(ctx context.Context, token string) error {

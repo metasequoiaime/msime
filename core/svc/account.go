@@ -200,6 +200,8 @@ func accountRequestCallWithHost(r *Request, d *Deps, c *wire.Core) []byte {
 			return accountVoiceContributionCall(r, d, request)
 		case "preferences_put":
 			return accountPreferencesPutCall(r, d, request)
+		case "diagnostics_upload":
+			return accountDiagnosticsUploadCall(r, d, request)
 		case "diagnostics_state", "diagnostics_regenerate_token", "diagnostics_delete":
 			return accountDiagnosticsManagementCall(r, d, request)
 		}

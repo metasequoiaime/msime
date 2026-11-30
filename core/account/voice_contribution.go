@@ -6,7 +6,6 @@ import (
 	"encoding/base64"
 	"encoding/binary"
 	"mime/multipart"
-	"regexp"
 	"strings"
 	"unicode/utf8"
 
@@ -20,8 +19,6 @@ const (
 	maxVoiceEncodedBytes = (maxVoiceAudioBytes + 2) / 3 * 4
 	maxVoicePayloadBytes = 16 * 1024
 )
-
-var diagnosticLabelPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$`)
 
 type VoiceContribution struct {
 	form           accountMultipart
