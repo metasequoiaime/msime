@@ -818,13 +818,6 @@
    "abi_group": "G7",
    "why": "Processes without Go (TIP, iOS keyboard, HarmonyOS) read preferences through the library (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:316); Go processes use go:core/prefs, the schema owner (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:312)."
   },
-  "local_translation": {
-   "group": "D",
-   "area": "local-translation",
-   "target_kind": "go",
-   "target": "go:core/localtranslate",
-   "abi_group": null
-  },
   "local_translation_cancel": {
    "group": "D",
    "area": "local-translation",
