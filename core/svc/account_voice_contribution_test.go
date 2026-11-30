@@ -95,3 +95,33 @@ func TestVoiceContributionUsesAnonymousAccountAndWAVDuration(t *testing.T) {
 		t.Fatalf("calls=%d, want 1", calls.Load())
 	}
 }
+
+func TestVoiceContributionWithoutNetworkDoesNotCallRust(t *testing.T) {
+	fallback := &accountRustRecorder{}
+	params, err := sjson.Marshal(map[string]any{
+		"directory": "/synthetic",
+		"action": map[string]string{
+			"operation": "voice_contribution", "language": "zh-CN", "provider": "synthetic",
+			"transcript": "合成文本", "app_version": "1.2.3", "audio": base64.StdEncoding.EncodeToString(credentialSilentWAV()),
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: params}, &Deps{Rust: fallback})
+	if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
+		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
+	}
+}
+
+func TestVoiceContributionWithoutNetworkRejectsInvalidAudioBeforeRust(t *testing.T) {
+	fallback := &accountRustRecorder{}
+	raw := accountRequestCall(&Request{
+		Ctx:    context.Background(),
+		Method: "account",
+		Params: []byte(`{"directory":"/synthetic","action":{"operation":"voice_contribution","language":"zh-CN","provider":"synthetic","transcript":"合成文本","app_version":"1.2.3","audio":"bad"}}`),
+	}, &Deps{Rust: fallback})
+	if string(raw) != `{"error":"account_invalid","ok":false}` || fallback.called {
+		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
+	}
+}
