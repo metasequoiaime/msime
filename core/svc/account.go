@@ -187,6 +187,12 @@ func accountRequestCallWithHost(r *Request, d *Deps, c *wire.Core) []byte {
 	if operation.Purpose != nil && *operation.Purpose != "login" && *operation.Purpose != "link" {
 		return accountRust(r, d.Rust)
 	}
+	if d.Network == nil && request.Directory != nil && request.LegacyDirectory == nil && request.SessionStore == nil && operation.Operation == "feedback" {
+		if _, err := accountPreparedFeedback(request.Action); err != nil {
+			return accountDetailedError(err)
+		}
+		return Err(account.Unavailable.Code(), nil)
+	}
 	if operation.Operation == "data_export" && request.Directory != nil && d.Network != nil {
 		return accountDataExportCall(r, d, request)
 	}

@@ -5,20 +5,22 @@ import (
 	"msime/core/base/serde"
 )
 
-func accountFeedbackCall(r *Request, d *Deps, request accountRequest) []byte {
-	var action struct {
-		_           serde.Serde        `serde:"Feedback,deny_unknown_fields"`
-		Operation   string             `serde:"operation"`
-		Kind        string             `serde:"type"`
-		Text        string             `serde:"text"`
-		Platform    string             `serde:"platform"`
-		AppVersion  string             `serde:"app_version"`
-		Edition     string             `serde:"edition"`
-		Diagnostics *map[string]string `serde:"diagnostics,default"`
-		Screenshots *[]string          `serde:"screenshots,default"`
-	}
-	if serde.Parse(request.Action, &action) != nil {
-		return Err(account.Invalid.Code(), nil)
+type accountFeedbackAction struct {
+	_           serde.Serde        `serde:"Feedback,deny_unknown_fields"`
+	Operation   string             `serde:"operation"`
+	Kind        string             `serde:"type"`
+	Text        string             `serde:"text"`
+	Platform    string             `serde:"platform"`
+	AppVersion  string             `serde:"app_version"`
+	Edition     string             `serde:"edition"`
+	Diagnostics *map[string]string `serde:"diagnostics,default"`
+	Screenshots *[]string          `serde:"screenshots,default"`
+}
+
+func accountFeedbackInput(raw []byte) (account.FeedbackInput, error) {
+	var action accountFeedbackAction
+	if serde.Parse(raw, &action) != nil || action.Operation != "feedback" {
+		return account.FeedbackInput{}, account.Invalid
 	}
 	input := account.FeedbackInput{
 		Kind: action.Kind, Text: action.Text, Platform: action.Platform,
@@ -30,7 +32,19 @@ func accountFeedbackCall(r *Request, d *Deps, request accountRequest) []byte {
 	if action.Screenshots != nil {
 		input.Screenshots = *action.Screenshots
 	}
-	feedback, err := account.PrepareFeedback(input)
+	return input, nil
+}
+
+func accountPreparedFeedback(raw []byte) (account.Feedback, error) {
+	input, err := accountFeedbackInput(raw)
+	if err != nil {
+		return account.Feedback{}, err
+	}
+	return account.PrepareFeedback(input)
+}
+
+func accountFeedbackCall(r *Request, d *Deps, request accountRequest) []byte {
+	feedback, err := accountPreparedFeedback(request.Action)
 	if err != nil {
 		return accountDetailedError(err)
 	}
