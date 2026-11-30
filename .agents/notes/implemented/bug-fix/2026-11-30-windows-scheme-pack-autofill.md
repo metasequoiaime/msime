@@ -13,7 +13,7 @@ macOS 和 Linux 不受影响：共享设置应用启动时跑 `apps/desktop/src-
 Windows 原生设置应用照 `needed_packs` 的规则自动补齐方案词库，不再只靠用户点按钮。
 
 - **规则在 `SchemeResourcePackModel.h` 的 `packs_to_fill`**：当前方案是日文时要日文词典；当前方案或 `last_chinese_scheme` 是五笔时要五笔码表，是粤拼、注音、笔画时要语言词库。只要本版本提供该方案（`edition_offers_scheme`，版本表 `input_schemes`）、且读回的状态不是 `installed` 或 `bundled`（`available`）。`outdated` 照样补，与桌面「不是 Installed 就装」相同。`last_chinese_scheme` 读到 `japanese` 这种坏值时不据此下载日文词典。
-- **什么时候补**：设置窗口打开时、在设置里改方案（`select_scheme`）之后、窗口重新激活时发现别处（托盘、同步）改了 `scheme` 或 `last_chinese_scheme`。三处都只调用 `request_saved_scheme_packs` 打标记并读一次资源包状态；`refresh_sentence_packs` 最后一次读成功后才由 `fill_saved_scheme_packs` 决定装哪些，读回之前不知道装没装，不能当成没装去下载（#10839）。标记用一次就清掉，安装失败或被取消不在这里重试，失败说明照旧画在方案页那一行上。正在装的包不重复发起。
+- **什么时候补**：设置窗口打开时、在设置里改方案（`select_scheme`）之后、以及设置窗口换上一份重新读到的文档、而这份文档的 `scheme` 或 `last_chinese_scheme` 与之前不同时（`scheme_selection_changed`）。换文档有两条路：窗口重新激活时发现别处（托盘、同步）存了新的修订号，和窗口自己调用 `reload_document`（账号页应用云端设置、导入设置文件、读设置失败后点「重试」）。后者换上文档后修订号已经是新的，重新激活时不会再发现变化，所以 `reload_document` 自己比较、自己补；窗口打开时那次传 `false`，词库在界面建好后另外补。这几处都只调用 `request_saved_scheme_packs` 打标记并读一次资源包状态；`refresh_sentence_packs` 最后一次读成功后才由 `fill_saved_scheme_packs` 决定装哪些，读回之前不知道装没装，不能当成没装去下载（#10839）。标记用一次就清掉，安装失败或被取消不在这里重试，失败说明照旧画在方案页那一行上。正在装的包不重复发起。
 - **安装走原来的 `install_sentence_pack(id, false)`**：同一个下载镜像、更新通道、进度、取消和失败说明，方案页那一行显示「正在下载和校验词库…」和「取消」。
 - **临时日语和日文混输不触发下载**：它们改的是 `local_modes.temporary_japanese`、`mixed_input.japanese`、`multilingual_input.languages`，不改 `scheme`，与 `needed_packs` 的注释一致。没选日文方案的人只是顺手打几个日文，不该替他们下 60 多 MiB。
 - **共享契约不动**：`LanguageDictionaries::serve` 的返回值和引擎的退化行为不改，其他平台不受影响。
@@ -35,5 +35,5 @@ Windows 原生设置应用照 `needed_packs` 的规则自动补齐方案词库�
 
 ## Verification
 
-- `platforms/windows/tests/ui/scheme_resource_pack_model.cpp`：日文、五笔、`last_chinese_scheme` 为五笔、全拼、临时日语（`scheme` 仍为全拼）、粤拼等语言方案、已安装和随包的跳过、过期的照补、本版本不提供的方案不下载。本机用 `clang++ -std=c++17 -Wall -Wextra -Werror` 编译运行通过。
+- `platforms/windows/tests/ui/scheme_resource_pack_model.cpp`：日文、五笔、`last_chinese_scheme` 为五笔、全拼、临时日语（`scheme` 仍为全拼）、粤拼等语言方案、已安装和随包的跳过、过期的照补、本版本不提供的方案不下载；`scheme_selection_changed` 在方案或记住的中文方案变了、或之前没读到文档时要补，两项都没变时不补。本机用 `clang++ -std=c++17 -Wall -Wextra -Werror` 编译运行通过。
 - `main.cpp` 的接线只能在 Windows 上编译；本机不能构建 Windows 宿主，交给 CI 的 Windows 编译和原生设置作业。没有 Windows 桌面，未在真机上验证自动下载。

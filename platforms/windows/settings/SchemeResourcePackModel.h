@@ -57,6 +57,16 @@ std::vector<std::wstring_view> packs_to_fill(std::wstring_view scheme,
   return needed;
 }
 
+// 设置窗口换上一份重新读到的设置文档（窗口重新激活、账号页应用云端设置、导入设置文件）后，是否要重新补齐方案词库：`packs_to_fill` 只看 `scheme` 和 `last_chinese_scheme`，两项都没变就不用再读一次资源包状态。之前没读到过文档（`was_loaded` 为假）时一律要补，窗口打开时那次补齐还没有文档可依据。
+constexpr bool scheme_selection_changed(bool was_loaded,
+                                        std::wstring_view old_scheme,
+                                        std::wstring_view old_last_chinese_scheme,
+                                        std::wstring_view new_scheme,
+                                        std::wstring_view new_last_chinese_scheme) {
+  return !was_loaded || old_scheme != new_scheme ||
+         old_last_chinese_scheme != new_last_chinese_scheme;
+}
+
 // 只把完整随包的一组视为内置；不把一个旧文件当成整组可用。
 template <typename Exists>
 bool bundled(Pack const &pack, Exists exists) {

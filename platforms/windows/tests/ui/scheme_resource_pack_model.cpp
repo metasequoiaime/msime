@@ -72,4 +72,10 @@ int main() {
   // 本版本不提供的方案（比如文档从别的版本同步过来）不下载。
   const auto pinyin_only = [](std::wstring_view scheme) { return scheme == L"quanpin" || scheme == L"shuangpin"; };
   assert(sr::packs_to_fill(L"japanese", L"wubi", pinyin_only, nothing).empty());
+
+  // 重新读到的设置文档（应用云端设置、导入设置文件、重新激活窗口）换了方案或记住的中文方案时才重新补齐。
+  assert(sr::scheme_selection_changed(true, L"quanpin", L"", L"japanese", L"quanpin"));
+  assert(sr::scheme_selection_changed(true, L"japanese", L"quanpin", L"japanese", L"wubi"));
+  assert(sr::scheme_selection_changed(false, L"quanpin", L"", L"quanpin", L""));
+  assert(!sr::scheme_selection_changed(true, L"japanese", L"wubi", L"japanese", L"wubi"));
 }

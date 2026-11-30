@@ -3509,7 +3509,7 @@ struct MainWindow : WindowT<MainWindow> {
     // Windows 11 上整个窗口铺 Mica，侧栏和标题栏透出它；Windows 10 不支持 Mica，`build_shell` 改铺不透明的窗口底色。
     mica_ = Microsoft::UI::Composition::SystemBackdrops::MicaController::IsSupported();
     if (mica_) SystemBackdrop(Microsoft::UI::Xaml::Media::MicaBackdrop());
-    reload_document();
+    reload_document(false);
     load_catalog();
     system_dark_ = system_dark();
     input_method_ = input_method_state();
@@ -3578,15 +3578,23 @@ struct MainWindow : WindowT<MainWindow> {
 private:
   // ---- Document and palette ----
 
-  void reload_document() {
+  // `fill_scheme_packs` 为真时，换上的文档与之前的 `scheme` 或 `last_chinese_scheme` 不同（或之前没读到过文档）就补齐方案词库：账号页应用了云端设置、导入了设置文件、读设置失败后点了「重试」，都会换掉方案，而重新激活窗口时看到的修订号已经是这一份，不会再补（#12011）。窗口打开时传假，词库在界面建好后另外补。
+  void reload_document(bool fill_scheme_packs = true) {
     PreferencesDocument fresh;
     std::wstring error;
     if (fresh.Load(error)) {
+      const bool scheme_changed = msime::settings::scheme_resource::scheme_selection_changed(
+          loaded_, document_.String(L"scheme", MSIME_EDITION_DEFAULT_SCHEME_W),
+          document_.String(L"last_chinese_scheme", L""),
+          fresh.String(L"scheme", MSIME_EDITION_DEFAULT_SCHEME_W),
+          fresh.String(L"last_chinese_scheme", L""));
       document_ = std::move(fresh);
       discard_unsaved_edit();
       synchronize_cloud_clipboard_configuration();
       loaded_ = true;
       load_error_.clear();
+      if (fill_scheme_packs && scheme_changed)
+        request_saved_scheme_packs();
     } else if (!loaded_) {
       document_ = std::move(fresh);
       discard_unsaved_edit();
@@ -3772,11 +3780,11 @@ private:
     if (fresh.Load(error) &&
         (!loaded_ || fresh.revision() != document_.revision())) {
       // 托盘或同步换了方案：照设置里改方案一样补齐词库。
-      scheme_changed =
-          !loaded_ ||
-          fresh.String(L"scheme", MSIME_EDITION_DEFAULT_SCHEME_W) !=
-              document_.String(L"scheme", MSIME_EDITION_DEFAULT_SCHEME_W) ||
-          fresh.String(L"last_chinese_scheme", L"") != document_.String(L"last_chinese_scheme", L"");
+      scheme_changed = msime::settings::scheme_resource::scheme_selection_changed(
+          loaded_, document_.String(L"scheme", MSIME_EDITION_DEFAULT_SCHEME_W),
+          document_.String(L"last_chinese_scheme", L""),
+          fresh.String(L"scheme", MSIME_EDITION_DEFAULT_SCHEME_W),
+          fresh.String(L"last_chinese_scheme", L""));
       // 写盘失败后保留着的修改还没存下，别处却已经存了新的修订号：与保存时遇到的冲突一样，以别处的设置为准并说明。
       if (pending_save_failures_ > 0) {
         discard_unsaved_edit();
