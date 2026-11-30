@@ -575,7 +575,6 @@ char *msime_client_community_resource_library(const uint8_t *request, size_t len
  * refuses; {operation:"artwork",artwork} says whether a returned image is one
  * this client will show. The instruction and the parser must not be separated:
  * the prompt names the exact document the parser accepts. */
-char *msime_client_ai_skin_plan(const uint8_t *request, size_t length);
 /* Absolute staged engine resources; returns {profile,sourceCommit} from the
  * packaged msime-dictionary-manifest.json. Two fields only: the page is asking what
  * dictionary is installed and where it came from, not for journal modes or
