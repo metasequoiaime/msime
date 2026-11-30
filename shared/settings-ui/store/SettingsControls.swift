@@ -10,6 +10,8 @@ enum SettingsKey {
   static let symbolPanelLeftOptionHold = "keybindings.symbol_panel_left_option_hold"
   /// 「保留英文的标点」（#11890）：一组在中文标点下照样输出英文标点的键，全部取消时删掉这个键。
   static let preserveEnglishPunctuation = "preserve_english_punctuation"
+  /// 「自动下载更新」（#11681）：设置应用的 Sparkle 在设置窗口开着时每天检查并在后台下载，关闭时删掉这个键。
+  static let updateAutoDownload = "update_auto_download"
 }
 
 /// `msime_client_settings_controls` 的结果：每一行出不出现（`offered`）、出现时能不能改（`enabled`），以及「保留英文的标点」可选的 21 个键。规则只在 Rust 里写一份，这里照着画，不按平台、版本或其他偏好自己判断。

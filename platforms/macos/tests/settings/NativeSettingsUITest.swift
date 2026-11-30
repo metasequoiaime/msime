@@ -72,6 +72,7 @@ private final class FakeDocument: @unchecked Sendable {
            "enabled": (preferences["keybindings"] as? [String: Any])?["switch_language_shift"] as? Bool ?? true],
           ["key": "keybindings.symbol_panel_left_option_hold", "offered": true, "enabled": true],
           ["key": "preserve_english_punctuation", "offered": offered, "enabled": offered],
+          ["key": "update_auto_download", "offered": offered, "enabled": offered],
         ],
         "preserve_english_keys": preservable.map { ["key": $0.ascii, "ascii": $0.ascii, "chinese": $0.chinese] },
       ]
@@ -114,6 +115,7 @@ private final class FakeDocument: @unchecked Sendable {
     try await testShiftTapUppercaseEnglish()
     try await testLeftOptionHold()
     try await testComponentFilterBacktick()
+    try await testUpdateAutoDownload()
     testPages()
     testPatchShape()
     testInfoTip()
@@ -312,8 +314,35 @@ private final class FakeDocument: @unchecked Sendable {
     check(settings.controls?.offers(SettingsKey.componentFilterBacktick) == false, "an edition without quanpin hides the row")
   }
 
+  @MainActor static func testUpdateAutoDownload() async throws {
+    let document = FakeDocument()
+    let settings = store(document)
+    await settings.reload()
+    let page = UpdatesPage(store: settings, controls: settings.controls!)
+    check(settings.controls?.offers(SettingsKey.updateAutoDownload) == true, "the updates row is offered by Rust")
+    check(!page.autoDownload.wrappedValue, "a document without the key shows the switch off")
+    document.clearCalls()
+    page.autoDownload.wrappedValue = true
+    check(page.autoDownload.wrappedValue, "the switch shows the change before the write lands")
+    // The binding drops the write's task; writes run one after another, so awaiting a later one waits for it.
+    _ = await settings.write("smart_punctuation", true).value
+    let on = document.calls.first { $0.entry == .preferencesPatch }?.request["patch"] as? [String: Any]
+    check(on?.count == 1 && on?["update_auto_download"] as? Bool == true, "turning it on sends only this key as true")
+    check(document.current.preferences["update_auto_download"] as? Bool == true, "turning it on writes true")
+    document.clearCalls()
+    page.autoDownload.wrappedValue = false
+    _ = await settings.write("smart_punctuation", true).value
+    let off = document.calls.first { $0.entry == .preferencesPatch }?.request["patch"] as? [String: Any]
+    check(off?["update_auto_download"] is NSNull, "turning it off sends null, the way Rust leaves the default out of the document")
+    check(document.current.preferences["update_auto_download"] == nil && !page.autoDownload.wrappedValue, "turning it off deletes the key")
+    document.externalWrite("update_auto_download", true)
+    await settings.refreshIfChanged()
+    check(page.autoDownload.wrappedValue, "another process turning it on shows on the switch")
+    check(UpdatesPage.autoDownloadInfo.contains("设置窗口开着时生效"), "the note says it only works while the settings window is open")
+  }
+
   static func testPages() {
-    func controls(keys: Bool = true, punctuation: Bool, backtick: Bool = false) -> SettingsControls {
+    func controls(keys: Bool = true, punctuation: Bool, backtick: Bool = false, updates: Bool = false) -> SettingsControls {
       SettingsControls.decode(try! JSONSerialization.data(withJSONObject: [
         "revision": 1,
         "controls": [
@@ -321,6 +350,7 @@ private final class FakeDocument: @unchecked Sendable {
           ["key": "keybindings.shift_tap_uppercase_english", "offered": keys, "enabled": false],
           ["key": "keybindings.symbol_panel_left_option_hold", "offered": keys, "enabled": false],
           ["key": "preserve_english_punctuation", "offered": punctuation, "enabled": punctuation],
+          ["key": "update_auto_download", "offered": updates, "enabled": true],
         ],
         "preserve_english_keys": [] as [Any],
       ]))!
@@ -338,6 +368,10 @@ private final class FakeDocument: @unchecked Sendable {
     check(NativeSettingsPage.available(in: controls(keys: false, punctuation: false, backtick: true)) == [.input], "an edition without Chinese punctuation still lists 输入")
     check(NativeSettingsPage.resolve("input", in: controls(punctuation: true, backtick: true)) == .input, "the input page opens by name")
     check(NativeSettingsPage.resolve("input", in: controls(punctuation: true)) == .keys, "a page without offered rows falls back to the first group")
+    check(NativeSettingsPage.available(in: controls(punctuation: true, updates: true)) == [.keys, .punctuation, .updates], "the updates group follows punctuation")
+    check(NativeSettingsPage.available(in: controls(keys: false, punctuation: false, updates: true)) == [.updates], "the updates group stands on its own row")
+    check(NativeSettingsPage.resolve("updates", in: controls(punctuation: true, updates: true)) == .updates, "the updates page opens by name")
+    check(NativeSettingsPage.resolve("updates", in: controls(keys: false, punctuation: true)) == .punctuation, "an updates page Rust does not offer falls back to the first group")
   }
 
   static func testPatchShape() {

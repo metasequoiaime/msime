@@ -5,6 +5,7 @@ enum NativeSettingsPage: String, CaseIterable, Identifiable, Hashable {
   case input
   case keys
   case punctuation
+  case updates
 
   var id: String { rawValue }
 
@@ -13,6 +14,7 @@ enum NativeSettingsPage: String, CaseIterable, Identifiable, Hashable {
     case .input: return "输入"
     case .keys: return "按键"
     case .punctuation: return "标点"
+    case .updates: return "更新"
     }
   }
 
@@ -21,6 +23,7 @@ enum NativeSettingsPage: String, CaseIterable, Identifiable, Hashable {
     case .input: return "character.cursor.ibeam"
     case .keys: return "keyboard"
     case .punctuation: return "quote.opening"
+    case .updates: return "arrow.down.circle"
     }
   }
 
@@ -29,6 +32,7 @@ enum NativeSettingsPage: String, CaseIterable, Identifiable, Hashable {
     case .input: return [SettingsKey.componentFilterBacktick, SettingsKey.wubiPhrasePlacement]
     case .keys: return [SettingsKey.shiftTapUppercaseEnglish, SettingsKey.symbolPanelLeftOptionHold]
     case .punctuation: return [SettingsKey.preserveEnglishPunctuation]
+    case .updates: return [SettingsKey.updateAutoDownload]
     }
   }
 
@@ -107,6 +111,7 @@ struct NativeSettingsRoot: View {
       case .input: InputPage(store: store, controls: controls)
       case .keys: KeysPage(store: store, controls: controls)
       case .punctuation: PunctuationPage(store: store, controls: controls)
+      case .updates: UpdatesPage(store: store, controls: controls)
       }
     } else if let failure = store.loadFailure {
       VStack(spacing: 12) {
