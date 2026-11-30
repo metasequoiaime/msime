@@ -43,6 +43,10 @@
     <PlatformToolset>v143</PlatformToolset>
     <CharacterSet>Unicode</CharacterSet>
   </PropertyGroup>
+  <!-- ARM64 用安装里缺省的工具集：Visual Studio 2026 的 v143 只装了 x64，ARM64 的编译器和库在它自己的 v145 里（Build-Client.ps1 的原生 ARM64 设置窗口）。x64 照旧固定 v143。 -->
+  <PropertyGroup Condition="'$(Platform)'=='ARM64'" Label="Configuration">
+    <PlatformToolset>$(DefaultPlatformToolset)</PlatformToolset>
+  </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
   <ImportGroup Label="ExtensionSettings" />
   <ImportGroup Label="Shared" />
