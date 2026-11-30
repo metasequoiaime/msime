@@ -6,15 +6,28 @@ import (
 	"msime/core/base/text"
 )
 
-func accountDiagnosticsManagementCall(r *Request, d *Deps, request accountRequest) []byte {
-	var action struct {
-		_         serde.Serde `serde:"DiagnosticsManagement,deny_unknown_fields"`
-		Operation string      `serde:"operation"`
-		UserID    string      `serde:"user_id"`
+type accountDiagnosticsManagementAction struct {
+	_         serde.Serde `serde:"DiagnosticsManagement,deny_unknown_fields"`
+	Operation string      `serde:"operation"`
+	UserID    string      `serde:"user_id"`
+}
+
+func accountValidateDiagnosticsManagement(raw []byte) error {
+	var action accountDiagnosticsManagementAction
+	if serde.Parse(raw, &action) != nil ||
+		(action.Operation != "diagnostics_state" && action.Operation != "diagnostics_regenerate_token" && action.Operation != "diagnostics_delete") ||
+		action.UserID == "" || !text.IsBoundedText(action.UserID, 128) {
+		return account.Invalid
 	}
-	if serde.Parse(request.Action, &action) != nil || action.UserID == "" || !text.IsBoundedText(action.UserID, 128) {
+	return nil
+}
+
+func accountDiagnosticsManagementCall(r *Request, d *Deps, request accountRequest) []byte {
+	if err := accountValidateDiagnosticsManagement(request.Action); err != nil {
 		return Err(account.Invalid.Code(), nil)
 	}
+	var action accountDiagnosticsManagementAction
+	_ = serde.Parse(request.Action, &action)
 	directory := *request.Directory
 	if request.LegacyDirectory != nil {
 		account.AdoptLegacyAccountSession(*request.LegacyDirectory, directory)
