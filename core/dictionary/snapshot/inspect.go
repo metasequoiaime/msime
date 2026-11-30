@@ -72,11 +72,12 @@ func Inspect(path string) (Metadata, error) {
 		return Metadata{}, errors.New("snapshot file unavailable")
 	}
 	defer file.Close()
-	return inspectReader(file)
+	return InspectReader(file)
 }
 
-func inspectReader(input io.Reader) (Metadata, error) {
-	reader := bufio.NewReaderSize(input, MaxLineBytes)
+// InspectReader 校验快照正文，可直接读取已打开的暂存文件。
+func InspectReader(input io.Reader) (Metadata, error) {
+	reader := bufio.NewReaderSize(input, MaxLineBytes+1)
 	bodyHash := sha256.New()
 	fileHash := sha256.New()
 	var total uint64
@@ -91,7 +92,7 @@ func inspectReader(input io.Reader) (Metadata, error) {
 		positionSlot: make(map[string]struct{}), selections: make(map[string]struct{}),
 	}
 	for {
-		line, readErr := reader.ReadBytes('\n')
+		line, readErr := reader.ReadSlice('\n')
 		if len(line) == 0 && errors.Is(readErr, io.EOF) {
 			break
 		}
