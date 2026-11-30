@@ -68,12 +68,16 @@ func cloudDictionary(r *Request, d *Deps) []byte {
 		return Err("invalid_cloud_dictionary", nil)
 	}
 	fileExport := operation.Operation == "export_file" || operation.Operation == "snapshot_export_file"
-	optionsAbsent := len(call.Options) == 0 || fileExport && string(bytes.TrimSpace(call.Options)) == "null"
+	fileRestore := operation.Operation == "snapshot_restore_preview_file" || operation.Operation == "snapshot_restore_file"
+	optionsAbsent := len(call.Options) == 0 || (fileExport || fileRestore) && string(bytes.TrimSpace(call.Options)) == "null"
 	if !optionsAbsent && !cloudDictionaryOptionsObject(call.Options) {
 		return Err("invalid_cloud_dictionary", nil)
 	}
 	if fileExport {
 		return cloudDictionaryExportFile(r, d, call, operation.Operation)
+	}
+	if fileRestore {
+		return cloudDictionaryRestoreFile(r, d, call, operation.Operation)
 	}
 	if !cloudDictionaryActionValid(call.Action) {
 		if cloudDictionarySnapshotOperation(operation.Operation) {
@@ -81,18 +85,11 @@ func cloudDictionary(r *Request, d *Deps) []byte {
 		}
 		return Err("invalid_cloud_dictionary", nil)
 	}
-	if call.LegacyDirectory != nil {
-		account.AdoptLegacyAccountSession(*call.LegacyDirectory, *call.Directory)
-	}
-	if d.Network == nil {
-		return Err(account.Unavailable.Code(), nil)
-	}
-	api, err := account.NewClient(d.Network)
+	session, closeSession, err := call.openSession(d)
 	if err != nil {
 		return Err(accountCloudDictionaryCode(err), nil)
 	}
-	defer api.Close()
-	session := account.NewSession(api, account.NewFileSessionStorage(*call.Directory, account.NativeLayout))
+	defer closeSession()
 	value, err := session.CloudDictionary(r.Ctx, call.Action)
 	if err != nil {
 		return Err(accountCloudDictionaryCode(err), nil)
@@ -115,6 +112,21 @@ func cloudDictionary(r *Request, d *Deps) []byte {
 	return OK(json.RawMessage(value))
 }
 
+func (call cloudDictionaryCall) openSession(d *Deps) (*account.Session, func() error, error) {
+	if call.LegacyDirectory != nil {
+		account.AdoptLegacyAccountSession(*call.LegacyDirectory, *call.Directory)
+	}
+	if d.Network == nil {
+		return nil, nil, account.Unavailable
+	}
+	api, err := account.NewClient(d.Network)
+	if err != nil {
+		return nil, nil, err
+	}
+	session := account.NewSession(api, account.NewFileSessionStorage(*call.Directory, account.NativeLayout))
+	return session, api.Close, nil
+}
+
 func cloudDictionaryOptionsObject(raw json.RawMessage) bool {
 	var value map[string]any
 	return sjson.Unmarshal(raw, &value) == nil && value != nil
@@ -122,7 +134,7 @@ func cloudDictionaryOptionsObject(raw json.RawMessage) bool {
 
 func cloudDictionarySnapshotOperation(operation string) bool {
 	switch operation {
-	case "snapshot_preview", "snapshot_export", "snapshot_restore_preview", "snapshot_restore", "snapshot_restore_native", "snapshot_restore_cancel", "snapshot_choose_restore", "snapshot_enqueue", "snapshot_status", "snapshot_cancel", "snapshot_restore_preview_file", "snapshot_restore_file":
+	case "snapshot_preview", "snapshot_export", "snapshot_restore_preview", "snapshot_restore", "snapshot_restore_native", "snapshot_restore_cancel", "snapshot_choose_restore", "snapshot_enqueue", "snapshot_status", "snapshot_cancel":
 		return true
 	default:
 		return false
