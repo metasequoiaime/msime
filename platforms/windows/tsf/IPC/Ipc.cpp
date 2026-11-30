@@ -554,7 +554,8 @@ bool WritePipeHello(HANDLE hPipeHandle, UINT pipeRole)
                       FanyImeProtocol::OrderedPreferences |
                                        FanyImeProtocol::KeyboardCompositionCancel |
                                        FanyImeProtocol::GameHostCandidate | FanyImeProtocol::FieldTraits |
-                                       FanyImeProtocol::QuickPhraseCursor | FanyImeProtocol::JapaneseToggleShortcut);
+                                       FanyImeProtocol::QuickPhraseCursor | FanyImeProtocol::JapaneseToggleShortcut |
+                                       FanyImeProtocol::TrilingualCycle);
         BOOL ret = WriteFile(hPipeHandle, &hello, sizeof(hello), &bytesWritten, NULL);
         // Never authorize keys from merely writing a hello. An old Server
         // without negotiation times out into the existing raw-input fallback.
@@ -967,6 +968,12 @@ bool SupportsJapaneseToggleShortcut()
 {
     return hPipe && hPipe != INVALID_HANDLE_VALUE &&
            (negotiatedServerCapabilities & FanyImeProtocol::JapaneseToggleShortcut) != 0;
+}
+
+bool SupportsTrilingualCycle()
+{
+    return hPipe && hPipe != INVALID_HANDLE_VALUE &&
+           (negotiatedServerCapabilities & FanyImeProtocol::TrilingualCycle) != 0;
 }
 
 void Global::ResetForcedOverlayAnchor()

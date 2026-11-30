@@ -4,7 +4,7 @@
 // 中日英循环切换在 macOS 这一侧只做两件事：把控制器的状态翻译成
 // `msime_client_language_cycle` 的入参，把它的答复翻译回控制器要执行的动作。
 // 循环顺序本身不在这里：它在 `crates/client-core/src/language_cycle.rs`，
-// 由四个宿主共用同一份（目前只有 macOS 接上，见 `.agents/notes/implemented/feature/2026-10-21-trilingual-cycle.md`）。
+// 由四个宿主共用同一份（目前接上的是 macOS 和 Windows，Windows 一侧在 `platforms/windows/common/TrilingualCycle.h`，见 `.agents/notes/implemented/feature/2026-10-21-trilingual-cycle.md`）。
 namespace msime::mac::cycle
 {
 // `msime_client_language_cycle` 的 mode：0 中文、1 日文、2 英文。

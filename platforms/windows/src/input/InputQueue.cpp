@@ -34,12 +34,14 @@ std::optional<PendingReply> InputState::toggle_character_set(
 std::optional<PendingReply>
 InputState::toggle_japanese(const FocusLease &lease,
                             const FanyImeNamedpipeData &packet, bool enabled,
-                            const std::function<bool()> &persist) {
+                            const std::function<bool()> &persist,
+                            bool follows_input_mode) {
   check_thread();
   auto *owner = session(lease.transport);
   if (!owner)
     return std::nullopt;
-  return owner->toggle_japanese(lease, packet, enabled, persist);
+  return owner->toggle_japanese(lease, packet, enabled, persist,
+                                follows_input_mode);
 }
 std::optional<nlohmann::json>
 InputState::candidate_action(const FocusLease &lease, uint64_t session,
@@ -82,6 +84,10 @@ InputState::InputState(FocusGate &gate, size_t clients, std::string options)
       document.value("preferences", nlohmann::json::object())
           .value("keybindings", nlohmann::json::object())
           .value("toggle_japanese_ctrl_shift_j", false);
+  trilingual_cycle_enabled_ =
+      document.value("preferences", nlohmann::json::object())
+          .value("keybindings", nlohmann::json::object())
+          .value("trilingual_cycle", false);
 }
 InputState::~InputState() { shutdown(); }
 void InputState::shutdown() noexcept {
@@ -472,12 +478,16 @@ void InputState::publish_preferences(const PreferenceSnapshot &snapshot) {
   const bool japanese_toggle_shortcut =
       document.value("keybindings", nlohmann::json::object())
           .value("toggle_japanese_ctrl_shift_j", false);
+  const bool trilingual_cycle =
+      document.value("keybindings", nlohmann::json::object())
+          .value("trilingual_cycle", false);
   preferences_ = snapshot;
   navigation_ = navigation;
   word_character_ = word;
   tsf_preedit_style_ = style;
   character_set_shortcut_enabled_ = character_set_shortcut;
   japanese_toggle_shortcut_enabled_ = japanese_toggle_shortcut;
+  trilingual_cycle_enabled_ = trilingual_cycle;
   for (auto &[id, client] : clients_) {
     (void)id;
     if (client.session)

@@ -551,15 +551,20 @@ bool store_input_scheme(const std::filesystem::path &directory,
     return false;
   }
 }
-// Ctrl+Shift+J 的目标从存储算出，请求只保留完成通知和发起窗口。
+// 换方案的三种按键请求：Ctrl+Shift+J 在中文和日语之间来回，中日英循环去日语或回中文（方向由 TIP 定，见 FanyImeProtocol::TrilingualCycle）。
+enum class SchemeSwitch { ToggleJapanese, CycleToJapanese, CycleToChinese };
+// Ctrl+Shift+J 和中日英循环的目标从存储算出，请求只保留完成通知、发起窗口和是哪一种请求。
 struct JapaneseToggleRequest {
   std::shared_ptr<std::promise<std::optional<msime::windows::PreferenceSnapshot>>> completion;
   uintptr_t foreground = reinterpret_cast<uintptr_t>(GetForegroundWindow());
+  SchemeSwitch kind = SchemeSwitch::ToggleJapanese;
 };
 // Ctrl+Shift+J：从存储读出偏好，按 Engine 实际运行的方案算出目标和要记的 last_chinese_scheme（scheme::japanese_toggle_write），带 revision 写回，和 store_input_scheme 一样维护 last_chinese_scheme。在工作线程上运行，读和写之间别的界面写进去的新修订会让保存失败，这一次按键就不切换，不会覆盖别人的写入。成功时返回写进去的方案，不切换或失败时为空。
+// 中日英循环用同一条路，只是目标按 TIP 给的方向由 scheme::trilingual_cycle_write 算出。
 std::optional<std::string> toggle_japanese_scheme(
     const std::filesystem::path &directory,
-    msime::windows::scheme::LanguageDictionaryPresence installed) {
+    msime::windows::scheme::LanguageDictionaryPresence installed,
+    SchemeSwitch kind = SchemeSwitch::ToggleJapanese) {
   try {
     const auto root = directory.u8string();
     auto loaded = msime::host_api::own_string(
@@ -573,15 +578,21 @@ std::optional<std::string> toggle_japanese_scheme(
     auto snapshot = response.at("value");
     const auto revision = snapshot.at("revision").get<uint64_t>();
     auto &preferences = snapshot.at("preferences");
-    const auto write = msime::windows::scheme::japanese_toggle_write(
-        preferences.value("scheme", std::string("quanpin")),
-        preferences.value("last_chinese_scheme", std::string("quanpin")),
-        installed);
+    const auto stored_scheme = preferences.value("scheme", std::string("quanpin"));
+    const auto last_chinese =
+        preferences.value("last_chinese_scheme", std::string("quanpin"));
+    const auto write =
+        kind == SchemeSwitch::ToggleJapanese
+            ? msime::windows::scheme::japanese_toggle_write(stored_scheme, last_chinese, installed)
+            : msime::windows::scheme::trilingual_cycle_write(
+                  stored_scheme, last_chinese, installed,
+                  kind == SchemeSwitch::CycleToJapanese);
     if (write.scheme < 0)
       return std::nullopt;
     const std::string next(msime::windows::scheme::scheme_name(write.scheme));
-    preferences["last_chinese_scheme"] = std::string(
-        msime::windows::scheme::scheme_name(write.last_chinese_scheme));
+    if (write.last_chinese_scheme >= 0)
+      preferences["last_chinese_scheme"] = std::string(
+          msime::windows::scheme::scheme_name(write.last_chinese_scheme));
     preferences["scheme"] = next;
     const auto serialized = snapshot.dump();
     auto saved = msime::host_api::own_string(
@@ -1244,7 +1255,7 @@ int wmain(int argc, wchar_t **argv) {
          tray_preferences_mutex, wake_preferences, &hud_feedback](const JapaneseToggleRequest &request) {
           const auto foreground = request.foreground;
           const auto scheme =
-              toggle_japanese_scheme(directory, language_dictionaries);
+              toggle_japanese_scheme(directory, language_dictionaries, request.kind);
           if (!scheme) {
             request.completion->set_value(std::nullopt);
             return;
@@ -1311,7 +1322,8 @@ int wmain(int argc, wchar_t **argv) {
                       FanyImeProtocol::OrderedPreferences |
                       FanyImeProtocol::GameHostCandidate |
                       FanyImeProtocol::FieldTraits |
-                      FanyImeProtocol::QuickPhraseCursor | FanyImeProtocol::JapaneseToggleShortcut)
+                      FanyImeProtocol::QuickPhraseCursor | FanyImeProtocol::JapaneseToggleShortcut |
+                      FanyImeProtocol::TrilingualCycle)
                    : (FanyImeProtocol::RequiredCapabilities |
                       FanyImeProtocol::CandidateContinuation |
                       FanyImeProtocol::UiLessCandidates |
@@ -1515,6 +1527,16 @@ int wmain(int argc, wchar_t **argv) {
                     auto completion = std::make_shared<std::promise<std::optional<PreferenceSnapshot>>>();
                     auto result = completion->get_future().share();
                     if (!japanese_toggles.submit(JapaneseToggleRequest{completion})) return false;
+                    return result;
+                  },
+                  // 中日英循环和 Ctrl+Shift+J 共用一个工作线程：两者都只写方案，一次只有一个在路上。
+                  [&japanese_toggles](bool toward_japanese) -> PreferenceChange {
+                    auto completion = std::make_shared<std::promise<std::optional<PreferenceSnapshot>>>();
+                    auto result = completion->get_future().share();
+                    JapaneseToggleRequest request{completion};
+                    request.kind = toward_japanese ? SchemeSwitch::CycleToJapanese
+                                                   : SchemeSwitch::CycleToChinese;
+                    if (!japanese_toggles.submit(request)) return false;
                     return result;
                   })
             : preview_key_handler(config),

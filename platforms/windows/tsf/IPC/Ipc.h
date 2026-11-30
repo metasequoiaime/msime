@@ -42,6 +42,8 @@ bool SupportsQuickPhraseCursor();
 bool SupportsCharacterSetShortcut();
 // Server 处理 Ctrl+Shift+J 中日切换（协商到 FanyImeProtocol::JapaneseToggleShortcut）。
 bool SupportsJapaneseToggleShortcut();
+// Server 处理中日英循环换方案的请求（协商到 FanyImeProtocol::TrilingualCycle）。
+bool SupportsTrilingualCycle();
 bool SupportsGroupedPanelKeys();
 bool SupportsOrderedPreferences();
 bool SupportsGameHostCandidate();

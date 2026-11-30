@@ -938,8 +938,8 @@ impl HostCapabilities {
                 platform,
                 HostPlatform::Windows | HostPlatform::Linux
             ),
-            // 目前只有 macOS 把「切换中英文」这一组快捷键接进了循环；Windows 的 TIP 与 Server 之间要新开一条协议，Linux 的两个引擎各自处理切换，都留给后续改动，等接上时再在这里加上自己。
-            trilingual_cycle: platform == HostPlatform::Macos,
+            // macOS 和 Windows 把「切换中英文」这一组快捷键接进了循环；Windows 的 TIP 自己换中英开关，换方案经 TIP 与 Server 之间的 `FanyImeProtocol::TrilingualCycle` 请求交给 Server 写偏好。Linux 的两个引擎各自处理切换，留给后续改动，等接上时再在这里加上自己。
+            trilingual_cycle: matches!(platform, HostPlatform::Macos | HostPlatform::Windows),
             // macOS（`AppearancePreferences.mm` 的 `-navigationEnabled:`）、Windows（`NavigationPolicy.h` 的 `preference_navigation`）和 HarmonyOS（`KeyboardSession.ets`）把 Tab 和 PageUp/PageDown 两组翻页键固定为开，其余宿主照旧读偏好。
             tab_page_paging_switches: !matches!(
                 platform,

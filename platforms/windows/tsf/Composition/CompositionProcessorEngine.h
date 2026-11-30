@@ -8,6 +8,7 @@
 #include "Define.h"
 #include "../EngineSessionAdapter.h"
 #include "../KeyCompositionState.h"
+#include <cstdint>
 #include <memory>
 
 class CCompositionProcessorEngine
@@ -110,6 +111,10 @@ class CCompositionProcessorEngine
     void OnPreservedKey(ITfContext *pContext, REFGUID rguid, _Out_ BOOL *pIsEaten, _In_ ITfThreadMgr *pThreadMgr,
                         TfClientId tfClientId, BOOL *pNeedToggleIMEMode, BOOL isPrevalidated = FALSE,
                         BOOL notifyServer = TRUE);
+    // 中日英循环在上一次 OnPreservedKey 里定下的换方案请求（FanyImeProtocol::TrilingualCycleToJapanese / TrilingualCycleToChinese），没有时为 0。取一次就清掉，由 CMetasequoiaIME::_DispatchPreservedKey 发给 Server。
+    std::uint32_t TakeTrilingualCycleRequest();
+    // 按下「切换中英文」那一刻中日英循环的目标模式（common/TrilingualCycle.h 的 cycle::Mode 编号：0 中文、1 日文、2 英文），-1 表示这一键不循环、照旧二态切换：开关关着、本版本不同时提供中文方案和日语、Server 没协商到 TrilingualCycle 或不可用（`serverAvailable` 为假）。
+    int TrilingualCycleTarget(BOOL open, bool composing, bool serverAvailable) const;
 
     // Toggle IME Mode
     void ToggleIMEMode(_In_ ITfThreadMgr *pThreadMgr, TfClientId tfClientId);
@@ -315,6 +320,7 @@ class CCompositionProcessorEngine
     BOOL _defendConfiguredImeMode;
     BOOL _hasPendingImeModeAfterCompositionCommit;
     BOOL _pendingImeModeAfterCompositionCommit;
+    std::uint32_t _trilingualCycleRequest = 0;
 
     // Configuration data
     BOOL _isWildcard : 1;

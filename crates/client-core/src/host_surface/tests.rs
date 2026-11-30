@@ -378,10 +378,10 @@ fn capabilities_describe_each_host() {
     ] {
         assert!(!HostCapabilities::for_platform(platform).japanese_toggle_shortcut);
     }
-    // 中日英循环目前只有 macOS 接上：Windows 的 TIP 和 Server 之间还要新开一条协议，Linux 的两个引擎各自处理切换。
+    // 中日英循环接上了 macOS 和 Windows（Windows 经 TIP 与 Server 之间的 TrilingualCycle 请求换方案）；Linux 的两个引擎各自处理切换，还没接。
     assert!(HostCapabilities::for_platform(HostPlatform::Macos).trilingual_cycle);
+    assert!(HostCapabilities::for_platform(HostPlatform::Windows).trilingual_cycle);
     for platform in [
-        HostPlatform::Windows,
         HostPlatform::Linux,
         HostPlatform::Android,
         HostPlatform::Ios,
