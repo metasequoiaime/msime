@@ -284,9 +284,8 @@
      "platforms/linux/src/core/ClientEngine.cpp:9606"
     ],
     "nsgo-settings": [
-     "apps/settings-nsgo/internal/rust/transport_purego.go:111",
-     "apps/settings-nsgo/internal/rust/transport_purego.go:76",
-     "apps/settings-nsgo/internal/rust/transport_purego.go:96"
+     "apps/settings-nsgo/internal/rust/transport_purego.go:79",
+     "apps/settings-nsgo/internal/rust/transport_purego.go:94"
     ],
     "windows-server": [
      "platforms/windows/src/ipc/ServerSession.cpp:74"
@@ -2175,7 +2174,7 @@
     "nsgo-settings": [
      "apps/settings-nsgo/internal/rust/transport_ios.go:46",
      "apps/settings-nsgo/internal/rust/transport_ios.go:48",
-     "apps/settings-nsgo/internal/rust/transport_purego.go:97"
+     "apps/settings-nsgo/internal/rust/transport_purego.go:80"
     ]
    },
    "other_references": {
@@ -2299,7 +2298,7 @@
      "shared/apple/MSIMEClientSession.mm:320"
     ],
     "nsgo-settings": [
-     "apps/settings-nsgo/internal/rust/transport_purego.go:102"
+     "apps/settings-nsgo/internal/rust/transport_purego.go:85"
     ],
     "windows-server": [
      "platforms/windows/src/candidate/TranslationWorker.cpp:977"
@@ -6023,7 +6022,7 @@
    },
    "other_references": {
     "tests": [
-     "scripts/test-dual-export.sh:95"
+     "scripts/test-dual-export.sh:92"
     ]
    }
   },
@@ -12993,7 +12992,7 @@
      "shared/apple/MSIMEClientSession.mm:490"
     ],
     "nsgo-settings": [
-     "apps/settings-nsgo/internal/rust/transport_purego.go:114"
+     "apps/settings-nsgo/internal/rust/transport_purego.go:97"
     ]
    },
    "other_references": {
@@ -13032,10 +13031,14 @@
    "no_caller": false,
    "callers": {
     "nsgo-settings": [
-     "apps/settings-nsgo/internal/rust/transport_purego.go:113"
+     "apps/settings-nsgo/internal/rust/transport_purego.go:96"
     ]
    },
-   "other_references": {}
+   "other_references": {
+    "tests": [
+     "scripts/test-dual-export.sh:96"
+    ]
+   }
   },
   {
    "name": "msime_client_snapshot_discard",
@@ -13083,7 +13086,7 @@
      "shared/apple/MSIMEClientSession.mm:463"
     ],
     "nsgo-settings": [
-     "apps/settings-nsgo/internal/rust/transport_purego.go:100"
+     "apps/settings-nsgo/internal/rust/transport_purego.go:83"
     ]
    },
    "other_references": {
@@ -13179,7 +13182,7 @@
      "shared/apple/MSIMEClientSession.mm:555"
     ],
     "nsgo-settings": [
-     "apps/settings-nsgo/internal/rust/transport_purego.go:99"
+     "apps/settings-nsgo/internal/rust/transport_purego.go:82"
     ]
    },
    "other_references": {
@@ -13326,7 +13329,7 @@
      "shared/apple/MSIMEClientSession.mm:451"
     ],
     "nsgo-settings": [
-     "apps/settings-nsgo/internal/rust/transport_purego.go:126"
+     "apps/settings-nsgo/internal/rust/transport_purego.go:109"
     ]
    },
    "other_references": {
@@ -13555,7 +13558,7 @@
     ],
     "nsgo-settings": [
      "apps/settings-nsgo/internal/rust/transport_ios.go:50",
-     "apps/settings-nsgo/internal/rust/transport_purego.go:98"
+     "apps/settings-nsgo/internal/rust/transport_purego.go:81"
     ],
     "windows-panels": [
      "platforms/common/HostApiString.h:12",
@@ -14795,7 +14798,7 @@
      "platforms/linux/src/core/ClientEngine.cpp:2396"
     ],
     "nsgo-settings": [
-     "apps/settings-nsgo/internal/rust/transport_purego.go:101"
+     "apps/settings-nsgo/internal/rust/transport_purego.go:84"
     ],
     "windows-server": [
      "platforms/windows/src/candidate/TranslationWorker.cpp:607"

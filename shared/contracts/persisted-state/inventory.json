@@ -9184,7 +9184,7 @@
             "apps/desktop/src-tauri/src/lib.rs:5550",
             "apps/desktop/src-tauri/src/voice/local_models.rs:158",
             "crates/settings-host/src/registry.rs:77",
-            "crates/settings-host/src/lib.rs:42",
+            "crates/settings-host/src/lib.rs:37",
             "crates/settings-host/src/desktop_voice.rs:4"
           ],
           "note": "Processes are the hosts whose sources reference msime_client_voice_local_model_install, msime_client_voice_local_model_remove, desktop_voice|voice_local_model (static reference, not a runtime trace)."

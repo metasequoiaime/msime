@@ -1,5 +1,6 @@
 use super::*;
 use msime_client_core::preferences::PreferencesStore;
+use serde_json::Value;
 
 fn platform_name() -> &'static str {
     if cfg!(target_os = "macos") {
@@ -229,38 +230,6 @@ fn vocabulary_and_skins_read_from_the_given_directory() {
         ),
         json!({"ok": false, "error": "storage"})
     );
-}
-
-#[test]
-fn the_c_entry_points_forward_to_the_dispatcher() {
-    assert_eq!(msime_settings_host_abi(), 1);
-    let request = json!({ "platform": platform_name() }).to_string();
-    let read = |raw: *mut c_char| -> Value {
-        assert!(!raw.is_null());
-        // SAFETY: a non-null result of this library, released once below.
-        let text = unsafe { std::ffi::CStr::from_ptr(raw) }
-            .to_str()
-            .unwrap()
-            .to_owned();
-        // SAFETY: the pointer came from this library.
-        unsafe { msime_settings_host_string_free(raw) };
-        envelope(&text)
-    };
-    // SAFETY: the buffer outlives the call and the length matches it.
-    let initialized = read(unsafe { msime_settings_host_init(request.as_ptr(), request.len()) });
-    assert_eq!(initialized["value"]["settings_host"], 1);
-    // SAFETY: as above.
-    let refused = read(unsafe { msime_settings_host_init(std::ptr::null(), 4) });
-    assert_eq!(refused["error"], "dispatch_invalid_params");
-    let method = b"settings.builtin_shuangpin_table";
-    let params = br#"{"name":"custom"}"#;
-    // SAFETY: as above.
-    let answer = read(unsafe {
-        msime_settings_host_call(method.as_ptr(), method.len(), params.as_ptr(), params.len())
-    });
-    assert_eq!(answer, json!({"ok": true, "value": null}));
-    // SAFETY: null is accepted.
-    unsafe { msime_settings_host_string_free(std::ptr::null_mut()) };
 }
 
 #[test]

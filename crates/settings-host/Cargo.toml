@@ -1,18 +1,14 @@
 [package]
 name = "msime-settings-host"
-description = "The library the NSGo desktop settings app loads: the generic dispatcher of msime-host-api plus the settings.* and platform methods only the desktop settings process needs."
+description = "Rust reference implementation of desktop settings methods for msime-host-bridge."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
 rust-version.workspace = true
 
-# cdylib is what the settings app loads through purego (`msime_settings_host_*` are its only bindings); rlib lets `msime-host-bridge` link the same methods for the Go integration tests.
-[lib]
-crate-type = ["cdylib", "rlib"]
-
 [features]
-# The dispatcher's `debug.*` methods in the library itself, so the purego smoke test of the settings app can exercise jobs, progress, cancellation and host calls through the four C entry points. Never enabled for a shipped library.
+# 对照进程启用分发器的 `debug.*` 方法，用于任务、进度、取消和宿主调用测试。
 dispatch-test = ["msime-host-api/dispatch-test"]
 
 [dependencies]

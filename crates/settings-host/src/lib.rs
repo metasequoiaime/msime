@@ -1,9 +1,4 @@
-//! The library the NSGo desktop settings app loads (macOS, Windows, Linux): the generic dispatcher of `msime-host-api` behind four C entry points, plus the `settings.*` and platform methods only the desktop settings process needs.
-//!
-//! The app binds exactly these four names, never re-exported symbols of the rlib inside: `msime_settings_host_abi`, `msime_settings_host_init`, `msime_settings_host_call` and `msime_settings_host_string_free`. It calls init once before anything else, then `dispatch.describe` through call.
-
-// The workspace denies unsafe code; this crate is a C ABI the settings app loads, so every pointer it accepts crosses a boundary the compiler cannot check.
-#![allow(unsafe_code)]
+//! Rust 对照测试用的桌面设置宿主，由 `msime-host-bridge` 静态链接。
 
 mod registry;
 mod settings;
@@ -45,13 +40,12 @@ use msime_client_core::edition::Edition;
 use msime_client_core::host_surface::HostPlatform;
 use msime_host_api::dispatch;
 use serde::Deserialize;
-use serde_json::{json, Value};
-use std::ffi::{c_char, CString};
+use serde_json::json;
 use std::path::{Path, PathBuf};
 use std::sync::{OnceLock, PoisonError, RwLock};
 
-/// The version of these four entry points.
-pub const SETTINGS_HOST_ABI: i32 = 1;
+/// 对照测试的 `dispatch.describe` 设置宿主版本。
+const SETTINGS_HOST_ABI: i32 = 1;
 
 /// What the settings app told init about the process it runs in.
 #[derive(Clone, Debug)]
@@ -151,77 +145,6 @@ pub fn init(request: &[u8]) -> String {
             "platform": request.platform,
         }))
     })
-}
-
-/// # Safety
-/// `pointer` is null with a zero `length`, or points to `length` readable bytes.
-unsafe fn bytes<'a>(pointer: *const u8, length: usize) -> Option<&'a [u8]> {
-    if length == 0 {
-        Some(&[])
-    } else if pointer.is_null() {
-        None
-    } else {
-        // SAFETY: guaranteed by the caller.
-        Some(unsafe { std::slice::from_raw_parts(pointer, length) })
-    }
-}
-
-fn into_c(envelope: String) -> *mut c_char {
-    // JSON escapes embedded NUL bytes.
-    CString::new(envelope)
-        .unwrap_or_else(|_| {
-            CString::new(dispatch::envelope_err(
-                "internal runtime failure",
-                Value::Null,
-            ))
-            .expect("JSON contains no NUL")
-        })
-        .into_raw()
-}
-
-/// The version of these entry points: 1.
-#[no_mangle]
-pub extern "C" fn msime_settings_host_abi() -> i32 {
-    SETTINGS_HOST_ABI
-}
-
-/// Initialize the settings host: `{platform, edition?, host_options_path?}` as UTF-8 JSON. Returns an envelope freed with `msime_settings_host_string_free`. Call it before anything else; calling it again replaces the params.
-///
-/// # Safety
-/// `json` points to `length` readable bytes, or is null with a zero length.
-#[no_mangle]
-pub unsafe extern "C" fn msime_settings_host_init(json: *const u8, length: usize) -> *mut c_char {
-    // SAFETY: guaranteed by the documented caller contract.
-    let envelope = match unsafe { bytes(json, length) } {
-        Some(request) => init(request),
-        None => dispatch::invalid_params("settings_host.init", "request pointer is null"),
-    };
-    into_c(envelope)
-}
-
-/// `msime_client_call` of host-api: the same method names, params and envelopes.
-///
-/// # Safety
-/// As `msime_client_call`: `method` points to `method_length` readable bytes; `params` to `params_length` readable bytes, or is null with a zero length.
-#[no_mangle]
-pub unsafe extern "C" fn msime_settings_host_call(
-    method: *const u8,
-    method_length: usize,
-    params: *const u8,
-    params_length: usize,
-) -> *mut c_char {
-    // SAFETY: forwarded under the same caller contract.
-    unsafe { dispatch::msime_client_call(method, method_length, params, params_length) }
-}
-
-/// Release a string returned by `msime_settings_host_init` or `msime_settings_host_call`.
-///
-/// # Safety
-/// `value` is null or a still-owned pointer returned by this library.
-#[no_mangle]
-pub unsafe extern "C" fn msime_settings_host_string_free(value: *mut c_char) {
-    // SAFETY: forwarded under the same caller contract.
-    unsafe { msime_host_api::msime_client_string_free(value) }
 }
 
 #[cfg(test)]

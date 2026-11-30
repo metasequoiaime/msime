@@ -21,3 +21,5 @@ Status: implemented
 ## Verification
 
 根模块 Engine、svc、router 测试和 vet 通过。settings-nsgo 的 hostenv、platform、Rust transport 测试和 vet 通过。远端 macOS 构建的真实 `libmsime_host_api.dylib` 通过 `TestHostLibrary`，其中 `settings.builtin_shuangpin_table` 走 Go transport 并取得 Engine 结果。包装脚本和 Linux CMake 已切换到 host-api，Windows 真机验收仍待补。
+
+桌面动态库回退随后由[退役旧桌面设置动态库](../simplification/2026-11-30-retire-settings-host-library.md)撤销，Rust bridge 继续用于对照。

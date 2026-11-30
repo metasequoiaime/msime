@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 比较实际链接产物：引擎导出必须完整，客户端与设置导出必须保持 P1 基线。
+# 比较实际链接产物：引擎导出必须完整，客户端导出必须保留 P1 基线。
 set -euo pipefail
 cd "$(dirname "$0")/.."
 host=$(timeout 60 rustc -vV | sed -n 's/^host: //p')
@@ -71,7 +71,6 @@ symbols() {
 }
 # 基线取固定提交的声明，不能拿被测分支自己的清单当期望。
 timeout 60 git show 4384f7f2:crates/host-api/include/msime_client.h >"$scratch/client.h"
-timeout 60 git show 4384f7f2:crates/settings-host/src/lib.rs >"$scratch/settings.rs"
 timeout 60 git show 4384f7f2:crates/host-api/src/ffi.rs >"$scratch/ffi.rs"
 # 头文件按目标区分 Windows 与 Unix 的导出；预处理固定基线后再读声明，不能把 Windows 专属函数要求到 Linux 上。
 cpp_args=()
@@ -80,42 +79,32 @@ timeout 60 "${CLANG:-clang}" -E -P -x c "${cpp_args[@]}" "$scratch/client.h" >"$
 timeout 60 python3 - "$scratch" "$target" <<'PY'
 import pathlib, re, sys
 root = pathlib.Path(sys.argv[1])
-for stem, family in [('client', 'msime_client_'), ('settings', 'msime_settings_host_')]:
-    suffix = '.rs' if stem == 'settings' else '.h'
-    text = (root / ('client-preprocessed.h' if stem == 'client' else stem + suffix)).read_text()
-    pattern = r'\bfn\s+(' + family + r'[a-z_0-9]+)\s*\(' if stem == 'settings' else r'\b(' + family + r'[a-z_0-9]+)\s*\('
-    names = set(re.findall(pattern, text))
-    # static inline 便利函数没有动态导出。
-    for line in text.splitlines():
-        if 'static inline' in line:
-            names.difference_update(re.findall(r'\b(' + family + r'[a-z_0-9]+)\s*\(', line))
-    if stem == 'client' and sys.argv[2].endswith('-linux-android'):
-        # 固定基线的 ffi.rs:1067 已排除 Android 手写模块，头文件只说明由 ML Kit 提供，没有相应预处理条件。
-        assert '#[cfg(not(target_os = "android"))]\npub mod handwriting;' in (root / 'ffi.rs').read_text()
-        names.remove('msime_client_handwriting')
-    if not names:
-        raise SystemExit('empty baseline: ' + stem)
-    (root / (stem + '.expected')).write_text(''.join(n + '\n' for n in sorted(names)))
+text = (root / 'client-preprocessed.h').read_text()
+pattern = r'\b(msime_client_[a-z_0-9]+)\s*\('
+names = set(re.findall(pattern, text))
+# static inline 便利函数没有动态导出。
+for line in text.splitlines():
+    if 'static inline' in line:
+        names.difference_update(re.findall(pattern, line))
+if sys.argv[2].endswith('-linux-android'):
+    # 固定基线的 ffi.rs:1067 已排除 Android 手写模块，头文件只说明由 ML Kit 提供，没有相应预处理条件。
+    assert '#[cfg(not(target_os = "android"))]\npub mod handwriting;' in (root / 'ffi.rs').read_text()
+    names.remove('msime_client_handwriting')
+if not names:
+    raise SystemExit('empty client baseline')
+# 桌面 Go 快照在维护租约内接管文件发布时新增的 ABI。
+names.add('msime_client_snapshot_activate_with_publisher')
+(root / 'client.expected').write_text(''.join(n + '\n' for n in sorted(names)))
 PY
 # 在耗时编译之前捕获固定基线；其它 worktree 的远程同步不得改变本次比较已取到的期望值。
-packages=(-p msime-host-api -p msime-engine-capi)
-case "$target" in *-apple-ios|*-linux-android) ;; *) packages+=(-p msime-settings-host) ;; esac
-timeout "$limit" env CARGO_PROFILE_DEV_STRIP=none CARGO_PROFILE_RELEASE_STRIP=none cargo build "${target_args[@]}" "${profile_args[@]}" "${feature_args[@]}" "${packages[@]}"
+timeout "$limit" env CARGO_PROFILE_DEV_STRIP=none CARGO_PROFILE_RELEASE_STRIP=none cargo build "${target_args[@]}" "${profile_args[@]}" "${feature_args[@]}" -p msime-host-api -p msime-engine-capi
 artifacts=("$root/${prefix}msime_host_api.$extension" "$root/libmsime_host_api.a")
 engine="$root/${prefix}msime_engine_capi.$extension"
-settings="$root/${prefix}msime_settings_host.$extension"
-case "$target" in
-  *-apple-ios)
-    # iOS 产品静态链接；settings-host 只声明 cdylib/rlib，没有可供 iOS 验证的 archive，也不属于 iOS 产品。
-    artifacts=("$root/libmsime_host_api.a")
-    engine="$root/libmsime_engine_capi.a"
-    settings=
-    ;;
-  *-linux-android)
-    # Android 的 NSGo 设置经宿主通道和 JNI 调 host-api，产品不包含桌面 settings-host 库。
-    settings=
-    ;;
-esac
+if [[ "$target" == *-apple-ios ]]; then
+  # iOS 产品只链接静态库。
+  artifacts=("$root/libmsime_host_api.a")
+  engine="$root/libmsime_engine_capi.a"
+fi
 symbols "$engine" msime_engine_ "$scratch/engine.expected"
 for artifact in "${artifacts[@]}"; do
   symbols "$artifact" msime_engine_ "$scratch/engine.actual"
@@ -123,15 +112,4 @@ for artifact in "${artifacts[@]}"; do
   symbols "$artifact" msime_client_ "$scratch/client.actual"
   diff -u "$scratch/client.expected" "$scratch/client.actual"
   echo "PASS $artifact"
-done
-if [ -z "$settings" ]; then
-  echo "settings-host is a desktop transition library; no mobile product library is declared"
-  exit 0
-fi
-symbols "$settings" msime_engine_ "$scratch/settings.engine"
-echo "Transitional settings-host engine exports: $(wc -l <"$scratch/settings.engine")"
-for family in client settings; do
-  case "$family" in client) name=msime_client_ ;; settings) name=msime_settings_host_ ;; esac
-  symbols "$settings" "$name" "$scratch/$family.actual"
-  diff -u "$scratch/$family.expected" "$scratch/$family.actual"
 done
