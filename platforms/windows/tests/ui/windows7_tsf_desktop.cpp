@@ -233,14 +233,30 @@ struct Editor {
       return edit != nullptr;
     }, "The owned Notepad Edit control was not created");
   }
-  void foreground() {
+  void activate() const {
     const auto foreground_thread = GetWindowThreadProcessId(GetForegroundWindow(), nullptr);
     const auto current_thread = GetCurrentThreadId();
     const bool attached = foreground_thread && foreground_thread != current_thread &&
                           AttachThreadInput(current_thread, foreground_thread, TRUE);
     ShowWindow(window, SW_RESTORE); SetForegroundWindow(window); BringWindowToTop(window);
     if (attached) AttachThreadInput(current_thread, foreground_thread, FALSE);
-    wait_for([&] { return GetForegroundWindow() == window; }, "Cannot focus the owned Notepad session");
+  }
+  void foreground() const {
+    activate();
+    const auto deadline = GetTickCount64() + 2000;
+    while (GetForegroundWindow() != window && GetTickCount64() < deadline) {
+      pump(); MsgWaitForMultipleObjects(0, nullptr, FALSE, 20, QS_ALLINPUT);
+    }
+    if (GetForegroundWindow() != window) {
+      // A probe started by a script without a window of its own (the CI runner's input smoke) is held back by the foreground lock. A synthetic Alt press and release, sent before the editor is in front so it never reaches the editor's menu handling, releases the lock for the next SetForegroundWindow.
+      INPUT alt[2]{};
+      alt[0].type = alt[1].type = INPUT_KEYBOARD;
+      alt[0].ki.wVk = alt[1].ki.wVk = VK_MENU;
+      alt[1].ki.dwFlags = KEYEVENTF_KEYUP;
+      SendInput(2, alt, sizeof(INPUT));
+      activate();
+    }
+    wait_for([&] { return GetForegroundWindow() == window; }, "Cannot focus the owned editor session");
   }
   void chinese_mode() const {
     // 只打开本测试编辑器的临时输入状态，不修改产品的英文出厂默认值。
