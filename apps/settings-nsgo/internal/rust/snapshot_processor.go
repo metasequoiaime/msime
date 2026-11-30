@@ -5,8 +5,11 @@ package rust
 import (
 	"bufio"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"hash"
 	"io"
 	"os"
 	"sync"
@@ -111,9 +114,20 @@ func (p *hostSnapshotProcessor) DurableLocalVersion(options []byte) (string, err
 }
 
 type snapshotReader struct {
-	file *os.File
-	read *bufio.Reader
-	ctx  context.Context
+	read     *bufio.Reader
+	limit    *io.LimitedReader
+	hash     hash.Hash
+	expected string
+	ctx      context.Context
+}
+
+func newSnapshotReader(ctx context.Context, file *os.File, expected string) *snapshotReader {
+	limit := &io.LimitedReader{R: file, N: int64(snapshot.MaxBytes) + 1}
+	digest := sha256.New()
+	return &snapshotReader{
+		read:  bufio.NewReaderSize(io.TeeReader(limit, digest), snapshot.MaxLineBytes+1),
+		limit: limit, hash: digest, expected: expected, ctx: ctx,
+	}
 }
 
 var snapshotReaders = struct {
@@ -162,24 +176,42 @@ func readSnapshotRecord(_ purego.CDecl, context uintptr, buffer *byte, capacity 
 	if reader == nil || buffer == nil || capacity == 0 || capacity > uintptr(^uint(0)>>1) {
 		return result
 	}
-	if err := reader.ctx.Err(); err != nil {
-		return result
+	return reader.next(unsafeBytes(buffer, int(capacity)))
+}
+
+func (reader *snapshotReader) next(buffer []byte) int64 {
+	for reader.ctx.Err() == nil {
+		line, err := reader.read.ReadSlice('\n')
+		if errors.Is(err, io.EOF) && len(line) == 0 {
+			// Engine 只有在收到成功 EOF 时才提交暂存事务。
+			if reader.limit.N == 0 || hex.EncodeToString(reader.hash.Sum(nil)) != reader.expected {
+				return -1
+			}
+			return 0
+		}
+		if err != nil && !errors.Is(err, io.EOF) {
+			return -1
+		}
+		if len(line) > 0 && line[len(line)-1] == '\n' {
+			line = line[:len(line)-1]
+		}
+		if len(line) == 0 || line[len(line)-1] == '\r' || len(line) > len(buffer) {
+			return -1
+		}
+		var record hostSnapshotRecord
+		if err := json.Unmarshal(line, &record); err != nil {
+			return -1
+		}
+		switch record.Type {
+		case "header", "entry", "footer":
+			continue
+		case "overlay", "position", "selection":
+			return int64(copy(buffer, line))
+		default:
+			return -1
+		}
 	}
-	line, err := reader.read.ReadBytes('\n')
-	if errors.Is(err, io.EOF) && len(line) == 0 {
-		return 0
-	}
-	if err != nil && !errors.Is(err, io.EOF) {
-		return result
-	}
-	if len(line) > 0 && line[len(line)-1] == '\n' {
-		line = line[:len(line)-1]
-	}
-	if len(line) == 0 || (len(line) > 0 && line[len(line)-1] == '\r') || uintptr(len(line)) > capacity {
-		return result
-	}
-	copy(unsafeBytes(buffer, int(capacity))[:len(line)], line)
-	return int64(len(line))
+	return -1
 }
 
 // unsafeBytes is isolated so the callback's C memory copy remains visibly bounded.
@@ -192,7 +224,7 @@ func (p *hostSnapshotProcessor) PrepareSnapshot(ctx context.Context, request svc
 	if err != nil {
 		return svc.PreparedSnapshot{}, err
 	}
-	reader := &snapshotReader{file: file, read: bufio.NewReaderSize(file, 65_536), ctx: ctx}
+	reader := newSnapshotReader(ctx, file, request.SnapshotSHA256)
 	contextID := registerSnapshotReader(reader)
 	defer func() {
 		unregisterSnapshotReader(contextID)

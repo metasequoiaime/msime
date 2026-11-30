@@ -36,6 +36,7 @@ func (snapshotQueueProcessorFake) PrepareSnapshot(context.Context, SnapshotPrepa
 type snapshotQueueProcessFake struct {
 	version   string
 	next      string
+	fileSHA   string
 	prepared  bool
 	activated bool
 }
@@ -43,7 +44,7 @@ type snapshotQueueProcessFake struct {
 func (f *snapshotQueueProcessFake) PreviewLocalVersion([]byte) (string, error) { return f.version, nil }
 func (f *snapshotQueueProcessFake) DurableLocalVersion([]byte) (string, error) { return f.version, nil }
 func (f *snapshotQueueProcessFake) PrepareSnapshot(_ context.Context, request SnapshotPrepareRequest) (PreparedSnapshot, error) {
-	if request.EngineRecords != 1 || request.ExpectedDigest != strings.Split(f.version, ":")[2] {
+	if request.EngineRecords != 1 || request.ExpectedDigest != strings.Split(f.version, ":")[2] || request.SnapshotSHA256 != f.fileSHA {
 		return PreparedSnapshot{}, errors.New("unexpected prepare request")
 	}
 	f.prepared = true
@@ -198,13 +199,25 @@ func TestSnapshotQueueGoBoundaryProcessesIdleQueueWithoutEngineWork(t *testing.T
 }
 
 func TestSnapshotQueueGoBoundaryProcessesQueuedSnapshot(t *testing.T) {
+	testSnapshotQueueProcess(t, false)
+}
+
+func TestSnapshotQueueGoBoundaryRejectsReplacedQueuedSnapshot(t *testing.T) {
+	testSnapshotQueueProcess(t, true)
+}
+
+func testSnapshotQueueProcess(t *testing.T, replace bool) {
+	t.Helper()
 	directory := t.TempDir()
 	source := filepath.Join(t.TempDir(), "snapshot.ndjson")
 	body := "{" + `"type":"header","format":"msime-dictionary-snapshot","version":1,"revision":7` + "}\n"
 	body += "{" + `"type":"entry","data":{"id":"fixture","kind":"quick","code":"test","word":"合成","weight":1,"revision":1,"updated_at":"2026-09-01T00:00:00Z"}` + "}\n"
 	body += "{" + `"type":"overlay","deleted":false,"data":{"id":"fixture","kind":"quick","code":"test","word":"合成","weight":1,"revision":1,"updated_at":"2026-09-01T00:00:00Z"}` + "}\n"
-	bodyDigest := sha256.Sum256([]byte(body))
-	content := []byte(body + `{"type":"footer","records":3,"sha256":"` + hex.EncodeToString(bodyDigest[:]) + `"}` + "\n")
+	makeSnapshot := func(body string) []byte {
+		digest := sha256.Sum256([]byte(body))
+		return []byte(body + `{"type":"footer","records":3,"sha256":"` + hex.EncodeToString(digest[:]) + `"}` + "\n")
+	}
+	content := makeSnapshot(body)
 	if err := os.WriteFile(source, content, 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -218,15 +231,40 @@ func TestSnapshotQueueGoBoundaryProcessesQueuedSnapshot(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(directory, "state.json"), stateData, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := snapshot.Enqueue(directory, source, "account-synthetic", 7, version, hex.EncodeToString(fileDigest[:]), true); err != nil {
+	fileSHA := hex.EncodeToString(fileDigest[:])
+	enqueued, err := snapshot.Enqueue(directory, source, "account-synthetic", 7, version, fileSHA, true)
+	if err != nil {
 		t.Fatal(err)
 	}
-	processor := &snapshotQueueProcessFake{version: version, next: next}
+	if replace {
+		replacement := makeSnapshot(strings.ReplaceAll(body, "合成", "替换"))
+		queuedPath, err := snapshot.SnapshotPath(directory, enqueued.Request.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(queuedPath, replacement, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := snapshot.Inspect(queuedPath); err != nil {
+			t.Fatalf("replacement is not a well-formed snapshot: %v", err)
+		}
+	}
+	processor := &snapshotQueueProcessFake{version: version, next: next, fileSHA: fileSHA}
 	c := wire.New(wire.Options{})
 	defer c.Close()
 	snapshotQueueRegister(c, &Deps{SnapshotProcessor: processor})
 	staging := filepath.Join(t.TempDir(), "staging")
-	raw, err := c.Call(context.Background(), "snapshot_queue", []byte(`{"operation":"process","directory":"`+directory+`","staging_root":"`+staging+`","options":{},"account_id":"account-synthetic"}`))
+	payload, err := sjson.Marshal(map[string]any{"operation": "process", "directory": directory, "staging_root": staging, "options": map[string]any{}, "account_id": "account-synthetic"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := c.Call(context.Background(), "snapshot_queue", payload)
+	if replace {
+		if err != nil || !strings.Contains(string(raw), `"status":"failed"`) || processor.prepared || processor.activated {
+			t.Fatalf("response = %s, err=%v, prepared=%v, activated=%v", raw, err, processor.prepared, processor.activated)
+		}
+		return
+	}
 	if err != nil || !strings.Contains(string(raw), `"status":"applied"`) || !processor.prepared || !processor.activated {
 		t.Fatalf("response = %s, err=%v, prepared=%v, activated=%v", raw, err, processor.prepared, processor.activated)
 	}

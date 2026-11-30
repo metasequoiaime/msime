@@ -105,6 +105,7 @@ type SnapshotPrepareRequest struct {
 	Options           []byte
 	StagingRoot       string
 	SnapshotPath      string
+	SnapshotSHA256    string
 	ExpectedDigest    string
 	EngineRecords     int
 	ActivationID      string
