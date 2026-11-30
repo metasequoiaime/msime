@@ -302,6 +302,15 @@ func (dictionaryCollectionsRustFake) Call(context.Context, string, []byte) ([]by
 	return []byte(`{"ok":true,"value":{"from":"rust"}}`), nil
 }
 
+type dictionaryCollectionsRustRecorder struct {
+	called bool
+}
+
+func (r *dictionaryCollectionsRustRecorder) Call(context.Context, string, []byte) ([]byte, error) {
+	r.called = true
+	return []byte(`{"ok":true,"value":{"from":"rust"}}`), nil
+}
+
 func TestDictionaryCollectionsImportTextUsesGo(t *testing.T) {
 	directory := t.TempDir()
 	c := wire.New(wire.Options{})
@@ -344,13 +353,17 @@ func TestDictionaryCollectionsImportHansUsesGoEngine(t *testing.T) {
 	}
 }
 
-func TestDictionaryCollectionsImportHansKeepsRustWithoutEngine(t *testing.T) {
+func TestDictionaryCollectionsImportHansReportsUnavailableWithoutEngine(t *testing.T) {
+	directory := t.TempDir()
 	c := wire.New(wire.Options{})
 	defer c.Close()
-	dictionaryCollectionsRegister(c, &Deps{Rust: dictionaryCollectionsRustFake{}})
-	raw, err := c.Call(context.Background(), "dictionary_collections", []byte(`{"options":{"api_version":1,"preferences_directory":"/state"},"action":{"operation":"import","name":"汉字词库","kind":"pinyin","format":"hans","text":"你好"}}`))
-	if err != nil || string(raw) != `{"ok":true,"value":{"from":"rust"}}` {
-		t.Fatalf("hans fallback = %s, err=%v", raw, err)
+	fallback := &dictionaryCollectionsRustRecorder{}
+	dictionaryCollectionsRegister(c, &Deps{Rust: fallback})
+	raw, err := c.Call(context.Background(), "dictionary_collections", dictionaryCollectionsRequestJSON(t, directory, map[string]any{
+		"operation": "import", "name": "汉字词库", "kind": "pinyin", "format": "hans", "text": "你好",
+	}))
+	if err != nil || string(raw) != `{"error":"engine_unavailable","ok":false}` || fallback.called {
+		t.Fatalf("hans response = %s, err=%v, fallback=%v", raw, err, fallback.called)
 	}
 }
 
@@ -360,13 +373,17 @@ func (dictionaryCollectionsPartialHansEngineFake) DictionaryHansEntries([]byte, 
 	return json.RawMessage(`{"entries":[{"kind":"pinyin","key":"ni'hao","value":"你好","weight":10000}]}`), nil
 }
 
-func TestDictionaryCollectionsImportHansKeepsRustForPartialEngineResult(t *testing.T) {
+func TestDictionaryCollectionsImportHansReportsEngineErrorForPartialResult(t *testing.T) {
+	directory := t.TempDir()
 	c := wire.New(wire.Options{})
 	defer c.Close()
-	dictionaryCollectionsRegister(c, &Deps{DictionaryHansEngine: dictionaryCollectionsPartialHansEngineFake{}, Rust: dictionaryCollectionsRustFake{}})
-	raw, err := c.Call(context.Background(), "dictionary_collections", []byte(`{"options":{"api_version":1,"preferences_directory":"/state"},"action":{"operation":"import","name":"汉字词库","kind":"pinyin","format":"hans","text":"你好\n世界"}}`))
-	if err != nil || string(raw) != `{"ok":true,"value":{"from":"rust"}}` {
-		t.Fatalf("partial hans fallback = %s, err=%v", raw, err)
+	fallback := &dictionaryCollectionsRustRecorder{}
+	dictionaryCollectionsRegister(c, &Deps{DictionaryHansEngine: dictionaryCollectionsPartialHansEngineFake{}, Rust: fallback})
+	raw, err := c.Call(context.Background(), "dictionary_collections", dictionaryCollectionsRequestJSON(t, directory, map[string]any{
+		"operation": "import", "name": "汉字词库", "kind": "pinyin", "format": "hans", "text": "你好\n世界",
+	}))
+	if err != nil || string(raw) != `{"error":"engine_error","ok":false}` || fallback.called {
+		t.Fatalf("partial hans response = %s, err=%v, fallback=%v", raw, err, fallback.called)
 	}
 }
 
