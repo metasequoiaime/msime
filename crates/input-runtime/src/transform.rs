@@ -411,10 +411,7 @@ mod desktop {
         fn plugin_row_annotation(&self, seat: usize) -> Option<String> {
             let text = self.cached.candidates.get(seat)?;
             let trigger = self.cached.candidate_codes.get(seat)?;
-            let title = self
-                .engine
-                .plugin_command_title(trigger)
-                .unwrap_or_default();
+            let title = self.engine.plugin_command_title(trigger)?;
             let note = self
                 .plugins
                 .command_notes

@@ -7,6 +7,7 @@ mod candidates;
 mod cantonese_learning;
 mod caret_edit;
 mod chain;
+mod clipboard_commands;
 mod clock;
 mod commit;
 mod component_filter;
@@ -40,9 +41,10 @@ use crate::ordering::CandidateScorer;
 use crate::pinyin::glide::{GlideKeyboard, GlidePoint};
 use crate::touch::{KeyGeometry, KeyTouch, TouchTuning};
 use crate::types::{
-    CandidateEdge, CandidateSource, Command, CommandTableEntry, CommandTranslationQuery,
-    FrequencyAdjustmentOptions, KeyResult, LocalInputMode, MentionEntry, OnlineQuery,
-    PluginCommand, PluginCommandQuery, QuickPhraseEntry, SchemeType, WordItem,
+    CandidateEdge, CandidateSource, ClipboardCommandQuery, ClipboardCommandRow, Command,
+    CommandTableEntry, CommandTranslationQuery, FrequencyAdjustmentOptions, KeyResult,
+    LocalInputMode, MentionEntry, OnlineQuery, PluginCommand, PluginCommandQuery, QuickPhraseEntry,
+    SchemeType, WordItem,
 };
 use crate::user_dictionary::journal::{release_thread_journal, JournalUse};
 use crate::user_dictionary::ngram_store::{flush_journal, note_settled};
@@ -1142,6 +1144,38 @@ impl Session {
             self.candidates_may_change();
         }
         applied
+    }
+
+    /// 内置剪贴板 `/` 指令需要宿主查历史的查询；见 `InputSession::clipboard_command_query`。
+    pub fn clipboard_command_query(&self) -> Option<ClipboardCommandQuery> {
+        if self.nine_key.active() {
+            return None;
+        }
+        self.input.clipboard_command_query()
+    }
+
+    /// 将宿主筛选好的剪贴板行写进会话；过期的查询返回 false。
+    pub fn apply_clipboard_command_rows(
+        &mut self,
+        query: &ClipboardCommandQuery,
+        rows: &[ClipboardCommandRow],
+    ) -> bool {
+        if self.nine_key.active() {
+            return false;
+        }
+        let applied = self.input.apply_clipboard_command_rows(query, rows);
+        if applied {
+            self.candidates_may_change();
+        }
+        applied
+    }
+
+    /// 第 `index` 条候选对应的剪贴板完整原文，供上屏及选中核对使用。
+    pub fn clipboard_commit_text(&self, index: usize) -> Option<&str> {
+        if self.nine_key.active() {
+            return None;
+        }
+        self.input.clipboard_commit_text(index)
     }
 
     /// Whether the rows now show; false (not an error) for a stale query.

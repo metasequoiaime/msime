@@ -83,6 +83,10 @@ impl InputSession {
         let Some(candidate) = self.candidates().get(index) else {
             return KeyResult::unhandled();
         };
+        // 剪贴板预览行末尾可能带省略号，不参与以词定字取首尾字。
+        if self.clipboard_commit_text(index).is_some() {
+            return KeyResult::handled();
+        }
         let mut character = edge.character(&candidate.word).to_owned();
         if character.is_empty() {
             return KeyResult::unhandled();
@@ -238,9 +242,13 @@ impl InputSession {
         };
         if self.local_mode != LocalInputMode::None {
             let text = self
-                .candidates()
-                .get(index)
-                .map(|item| item.word.to_string());
+                .clipboard_commit_text(index)
+                .map(str::to_owned)
+                .or_else(|| {
+                    self.candidates()
+                        .get(index)
+                        .map(|item| item.word.to_string())
+                });
             let diagnostic = self
                 .ranking_index(index)
                 .and_then(|learn_index| self.learn_candidate(learn_index));

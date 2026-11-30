@@ -13,8 +13,10 @@ use msime_client_core::host_surface::{
     offered_input_schemes, HostCapabilities, HostPlatform, SurfaceRoute,
 };
 use msime_client_services::dictionary::access::DictionaryAccess;
+use std::rc::Rc;
 /// 按用户的设置打一串键看候选，给 `msime-mcp candidates` 用。
 pub mod candidate_preview;
+mod clipboard_command;
 pub mod clipboard_history;
 pub mod cloud_clipboard;
 pub mod cloud_dictionary;
@@ -376,6 +378,8 @@ struct HostSession {
     settled_model_loading: Option<SettledModelSlot>,
     /// 生命周期核心的状态，只由 `msime_client_set_lifecycle` 设上。为 `None` 时（移动端宿主从不调用它）不推导任何事件，transition JSON 逐字节不变。
     lifecycle: Option<Box<lifecycle::LifecycleState>>,
+    /// 内置剪贴板 `/` 指令的状态与隐私门控，和 `HostClipboardProvider` 共用。
+    clipboard_command: Rc<RefCell<clipboard_command::ClipboardCommandState>>,
     /// 文档带 `read_only_state`（宿主对共享状态目录没有写权限，见 [`read_only_state`]）：不学习、回车也不学英文词，偏好变了重建 Engine 时也不打开它们；置顶、删除、固定排位和取消固定都拒绝。
     read_only_state: bool,
     // Declared after runtime so the Engine is dropped before releasing access.
@@ -1519,6 +1523,10 @@ impl HostSession {
             &requested_preferences.plugins,
             &self.plugin_roots,
         ));
+        self.clipboard_command.borrow_mut().set_preferences(
+            requested_preferences.clipboard_history,
+            requested_preferences.clipboard_history_limit,
+        );
         self.requested_settled = true;
         let fallback = self.apply_pending()?;
         Ok(self.preferences_response(fallback))

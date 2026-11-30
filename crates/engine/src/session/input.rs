@@ -125,6 +125,8 @@ pub(super) struct InputSession {
     pub uppercase_passthrough: bool,
     /// 插件指令行的缓存：（问的是哪一份本地预编辑串，插件给的行）。只有一槽，预编辑串一变就清掉，所以 `/uuid` 退成 `/uui` 再打回 `/uuid` 会重新问插件；预编辑串不变时（方向键、翻页、列表重建）行一直在，不再问。0 行也缓存成空表。
     pub plugin_rows: Option<(String, Vec<WordItem>)>,
+    /// 内置剪贴板 `/` 指令缓存：（本地预编辑串，Vec<(候选窗预览行, 选中上屏的完整原文)>）。同样只有一槽，预编辑串变化时清掉以重新读取剪贴板历史。
+    pub clipboard_rows: Option<(String, Vec<(WordItem, String)>)>,
     pub online_requests: OnlineRequestGuard,
     pub cloud_candidates_enabled: bool,
     pub chain: CommitChain,
@@ -260,6 +262,7 @@ impl InputSession {
             local_candidates: Vec::new(),
             uppercase_passthrough: false,
             plugin_rows: None,
+            clipboard_rows: None,
             date_time_menu_page: None,
             online_requests: OnlineRequestGuard::new(),
             // 宿主创建会话后显式打开；测试和嵌入式引擎默认保持离线。
@@ -1554,8 +1557,9 @@ impl InputSession {
     /// Replaces the `/` mode's command table, refreshing the list on screen when that mode is open.
     pub fn set_command_table(&mut self, table: &[CommandTableEntry]) -> Option<String> {
         self.queries.set_command_table(table);
-        // 表变了，生效的插件指令可能跟着变：缓存的行不再可信。
+        // 表变了，生效的插件指令和让位给自定义指令的内置剪贴板指令都可能跟着变：缓存不再可信。
         self.plugin_rows = None;
+        self.clipboard_rows = None;
         (self.local_mode == LocalInputMode::Command)
             .then(|| self.update_local_candidates())
             .flatten()
@@ -1565,6 +1569,7 @@ impl InputSession {
     pub fn set_plugin_commands(&mut self, commands: &[PluginCommand]) -> Option<String> {
         self.queries.set_plugin_commands(commands);
         self.plugin_rows = None;
+        self.clipboard_rows = None;
         (self.local_mode == LocalInputMode::Command)
             .then(|| self.update_local_candidates())
             .flatten()
@@ -1813,6 +1818,7 @@ impl InputSession {
         self.jianpin_slash_chain = CommitChain::default();
         self.local_candidates.clear();
         self.plugin_rows = None;
+        self.clipboard_rows = None;
         self.dedicated_english_preedit.clear();
         self.dedicated_english_candidates.clear();
         self.mixed_candidates.clear();
@@ -2349,6 +2355,7 @@ impl InputSession {
         self.local_preedit = (letter as char).to_string();
         self.local_candidates.clear();
         self.plugin_rows = None;
+        self.clipboard_rows = None;
         self.chain.reset();
         // The command and mention lists are worth showing before a letter narrows them.
         if matches!(mode, LocalInputMode::Command | LocalInputMode::Mention) {

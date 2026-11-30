@@ -628,6 +628,25 @@ impl Session {
         self.inner.apply_plugin_command_rows(query, rows)
     }
 
+    /// 内置剪贴板指令需要宿主查询历史的那一次。
+    pub fn clipboard_command_query(&self) -> Option<crate::ClipboardCommandQuery> {
+        self.inner.clipboard_command_query()
+    }
+
+    /// 将宿主筛选好的剪贴板行放到 `/` 列表前面；过期的查询返回 false。
+    pub fn apply_clipboard_command_rows(
+        &mut self,
+        query: &crate::ClipboardCommandQuery,
+        rows: &[crate::ClipboardCommandRow],
+    ) -> bool {
+        self.inner.apply_clipboard_command_rows(query, rows)
+    }
+
+    /// 第 `index` 条候选对应的剪贴板完整原文。
+    pub fn clipboard_commit_text(&self, index: usize) -> Option<&str> {
+        self.inner.clipboard_commit_text(index)
+    }
+
     /// False for an unavailable query or a source other than 0 (cloud) and 1 (AI).
     pub fn apply_online_candidate(
         &mut self,
