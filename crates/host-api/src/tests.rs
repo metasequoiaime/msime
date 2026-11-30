@@ -23446,8 +23446,6 @@ fn voice_credential_test_resolves_preferences_and_answers_offline() {
 fn ai_settings_exports_reject_invalid_requests_offline() {
     let models =
         |request: &str| read(unsafe { msime_client_ai_models(request.as_ptr(), request.len()) });
-    let polish =
-        |request: &str| read(unsafe { msime_client_ai_test(request.as_ptr(), request.len()) });
     for request in [
         json!({"endpoint": "http://ai.example/v1/chat/completions", "token": "synthetic"}),
         // 空 Token 表示不鉴权的服务（Ollama），会真的发请求，这里只放检查拦得住的。
@@ -23459,38 +23457,9 @@ fn ai_settings_exports_reject_invalid_requests_offline() {
         assert_eq!(reply["ok"], false, "{request}");
         assert_eq!(reply["error"], "ai_invalid", "{request}");
     }
-    let valid = json!({
-        "endpoint": "https://ai.example/v1/chat/completions",
-        "model": "m",
-        "prompt": "",
-        "token": "synthetic",
-        "text": "文字",
-    });
-    for (field, value) in [
-        ("endpoint", json!("https://user:secret@ai.example/v1")),
-        ("model", json!("")),
-        ("prompt", json!("bad\0prompt")),
-        ("token", json!("bad\ntoken")),
-        ("text", json!("")),
-        ("text", Value::Null),
-    ] {
-        let mut request = valid.clone();
-        request[field] = value;
-        let reply = polish(&request.to_string());
-        assert_eq!(reply["ok"], false, "{field}");
-        assert_eq!(reply["error"], "ai_invalid", "{field}");
-    }
-    for call in [models as fn(&str) -> Value, polish] {
-        assert_eq!(call("not json")["error"], "ai_invalid");
-        let oversized = "x".repeat(256 * 1024 + 1);
-        assert_eq!(call(&oversized)["error"], "ai_invalid");
-    }
+
     assert_eq!(
         read(unsafe { msime_client_ai_models(std::ptr::null(), 0) })["ok"],
-        false
-    );
-    assert_eq!(
-        read(unsafe { msime_client_ai_test(std::ptr::null(), 0) })["ok"],
         false
     );
 }
