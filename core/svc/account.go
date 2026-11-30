@@ -196,6 +196,8 @@ func accountRequestCallWithHost(r *Request, d *Deps, c *wire.Core) []byte {
 			return accountSharedRequestCall(r, d, request, operation.Operation)
 		case "preferences_put":
 			return accountPreferencesPutCall(r, d, request)
+		case "diagnostics_state", "diagnostics_regenerate_token", "diagnostics_delete":
+			return accountDiagnosticsManagementCall(r, d, request)
 		}
 	}
 	if d.Network == nil && request.Directory != nil && request.LegacyDirectory == nil && request.SessionStore == nil && operation.Operation == "typing_upload_status" {
