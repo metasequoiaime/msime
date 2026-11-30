@@ -1367,10 +1367,6 @@ JNIEXPORT jbyteArray JNICALL Java_app_msime_android_NativeClient_sessionStoreReg
     if (!session_store_registered(result)) msime::android::session_store_release(context);
     return response(env, result);
 }
-// Value 是这个 id 是否曾经注册。最后一次进行中的调用结束时 Rust 调用 release，放掉 Java 对象的全局引用，可能就在本次调用里。
-JNIEXPORT jbyteArray JNICALL Java_app_msime_android_NativeClient_sessionStoreUnregisterRaw(JNIEnv *env, jclass, jlong sessionStore) {
-    return response(env, msime_client_session_store_unregister(sessionStore > 0 ? static_cast<uint64_t>(sessionStore) : 0));
-}
 // 下面这些都会阻塞网络或读写文件，只在工作线程上调用；会话存储的回调可能在本线程上发生，也可能在 Rust 自己的线程上。
 JNIEXPORT jbyteArray JNICALL Java_app_msime_android_NativeClient_clientAgentRaw(JNIEnv *env, jclass, jbyteArray request) {
     return bounded_request(env, request, kClientAgentRequestLimit, msime_client_client_agent);

@@ -103,7 +103,6 @@ final class RustSessionStoreTests: XCTestCase {
       anonymousIdentity: .localStore(directory: root, fileName: BackendAnonymousAccount.identityFileName),
       accountLock: lock, anonymousLock: lock)
     let id = try BackendRustSessionStore(layout: layout, keychain: keychain.calls, backgroundActivity: nil).register(with: client, clientAgent: agent).get()
-    defer { _ = client.unregister(id) }
 
     func status() async throws -> String? {
       let value = try await client.call(.account, ["session_store": id, "action": ["operation": "status"]])

@@ -77,7 +77,6 @@ enum BackendRustSessionStoreTest {
     check(token["access_token"] as? String == String(repeating: "e", count: 64) && token["anonymous"] as? Bool == true,
           "anonymous access_token \(token)")
 
-    check(client.unregister(id) == .success(true), "unregister")
     print("BackendRustSessionStoreTest: ok")
   }
 }

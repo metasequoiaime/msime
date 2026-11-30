@@ -6,7 +6,6 @@
 // 只检查 dylib 收不收这张表，表里的函数不会被调用，这里不链接 Rust 宿主库。
 static void MSIMETestStringFree(char *) {}
 static char *MSIMETestRegister(const msime_client_session_store *) { return nullptr; }
-static char *MSIMETestUnregister(uint64_t) { return nullptr; }
 
 int main(int argc, const char *argv[]) {
     @autoreleasepool {
@@ -42,7 +41,6 @@ int main(int argc, const char *argv[]) {
         table.size = sizeof(msime_rust_client);
         table.string_free = MSIMETestStringFree;
         table.session_store_register = MSIMETestRegister;
-        table.session_store_unregister = MSIMETestUnregister;
         assert(install(&table));
         msime_rust_client newer = table;
         newer.version = MSIME_RUST_CLIENT_VERSION + 1;
