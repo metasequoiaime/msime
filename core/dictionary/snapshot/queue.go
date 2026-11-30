@@ -135,15 +135,8 @@ func isLowerHex(value string, length int) bool {
 }
 
 func validLocalVersion(value string) bool {
-	fields := strings.Split(value, ":")
-	if len(fields) != 3 || !isLowerHex(fields[2], 64) {
-		return false
-	}
-	if fields[1] == "legacy" {
-		return true
-	}
-	id, err := uuid.Parse(fields[1])
-	return err == nil && id != uuid.Nil() && id.String() == fields[1]
+	_, _, valid := SplitLocalVersion(value)
+	return valid
 }
 
 func existingDirectory(path string) (*storage.Directory, error) {
