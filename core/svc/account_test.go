@@ -1144,3 +1144,15 @@ func TestAccountRejectsInvalidSourceBeforeFallback(t *testing.T) {
 		}
 	}
 }
+
+func TestAccountGoogleCancelWithoutNetworkDoesNotCallRust(t *testing.T) {
+	fallback := &accountRustRecorder{}
+	raw := accountRequestCall(&Request{
+		Ctx:    context.Background(),
+		Method: "account",
+		Params: []byte(`{"directory":"` + t.TempDir() + `","action":{"operation":"google_cancel"}}`),
+	}, &Deps{Rust: fallback})
+	if string(raw) != `{"ok":true,"value":null}` || fallback.called {
+		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
+	}
+}
