@@ -21,6 +21,8 @@ param(
     [string]$Tsf64ReleaseDirectory = '',
     # Build-Client.ps1 的 Arm64X TIP 和它原生那一半导入的 ARM64 宿主 DLL；安装器只在 Windows on Arm 上用它们代替 64 位 TIP。
     [string]$TsfArm64ReleaseDirectory = '',
+    # Build-Client.ps1 -Arm64Dependencies 编出的原生 ARM64 Server 一侧（缺省 target/windows-<edition>/arm64/server-bin），暂存到 server_exe_arm64，安装器在 Windows on Arm 上用它代替 server_exe 里的 x64 程序。目录不存在时不暂存，Windows on Arm 上照旧装 x64 的 Server；设置 MSIME_REQUIRE_ARM64_SERVER=1 时缺了就失败（发布构建）。
+    [string]$ServerArm64ReleaseDirectory = '',
     # THIRD_PARTY_NOTICES.txt used to sit next to the tip's sources. In the consolidated repository
     # the notice covers the whole product and lives at the root, one level above windows/, so where
     # to read it is no longer answered by where the tip is.
@@ -174,6 +176,15 @@ $werHelperName = 'MetasequoiaImeCrashWer.dll'
 $tsf32WerHelper = Join-Path (Split-Path -Parent $tsf32Release) $werHelperName
 $tsf64WerHelper = Join-Path (Split-Path -Parent $tsf64Release) $werHelperName
 $tsfArm64WerHelper = Join-Path $tsfArm64Directory $werHelperName
+$serverArm64Release = $null
+if ($Windows7Architecture -eq '') {
+    $serverArm64Candidate = Join-Path $RepoRoot $(if ($ServerArm64ReleaseDirectory) { $ServerArm64ReleaseDirectory } else { "$editionBuild/arm64/server-bin" })
+    if (Test-Path -LiteralPath $serverArm64Candidate -PathType Container) {
+        $serverArm64Release = $serverArm64Candidate
+    } elseif ($ServerArm64ReleaseDirectory -or $env:MSIME_REQUIRE_ARM64_SERVER -eq '1') {
+        throw "缺少原生 ARM64 的 Server 输出目录，请用 Build-Client.ps1 -Arm64Dependencies 构建：$serverArm64Candidate"
+    }
+}
 $tsf32Host = Join-Path (Split-Path -Parent $tsf32Release) $hostDllName
 $tsf64Host = Join-Path (Split-Path -Parent $tsf64Release) $hostDllName
 $tsf32TipHost = Join-Path (Split-Path -Parent $tsf32Release) $tipHostDllName
@@ -293,6 +304,23 @@ $missingServerPdb = @(
 if ($Windows7Architecture -eq '' -and $missingServerPdb.Count -gt 0) {
     throw "Server Release 缺少同名 PDB：$($missingServerPdb -join ', ')"
 }
+# 原生 ARM64 的 Server 一侧要与 x64 那一份对得上：同一组入口程序、各自的同名 PDB、版本表里名字的宿主 DLL，以及完整的本地语音识别运行时。在替换任何旧暂存之前检查。
+$voiceRuntimeLibraries = @('sherpa-onnx-c-api.dll', 'onnxruntime.dll', 'onnxruntime_providers_shared.dll')
+if ($null -ne $serverArm64Release) {
+    foreach ($name in @('MetasequoiaImeServer.exe', 'MetasequoiaImeWatchdog.exe', 'msime-client-prepare.exe', 'msime-mcp.exe',
+            'msime-client-settings.exe', 'MSIME.exe', 'msime-client-panels.exe', $hostDllName) + $voiceRuntimeLibraries) {
+        Assert-PathExists -LiteralPath (Join-Path $serverArm64Release $name) -Description "ARM64 Server 输出里的 $name"
+    }
+    $missingArm64Pdb = @(
+        Get-ChildItem -LiteralPath $serverArm64Release -Recurse -File -Filter '*.exe' |
+            Where-Object { -not (Test-PackageTestArtifact -BaseName $_.BaseName) -and $windowsAppSdkExecutables -notcontains $_.BaseName } |
+            Where-Object { -not (Test-Path -LiteralPath (Join-Path $_.DirectoryName "$($_.BaseName).pdb")) } |
+            ForEach-Object { Join-Path $_.DirectoryName "$($_.BaseName).pdb" }
+    )
+    if ($missingArm64Pdb.Count -gt 0) {
+        throw "ARM64 Server 输出缺少同名 PDB：$($missingArm64Pdb -join ', ')"
+    }
+}
 Assert-PathExists -LiteralPath $appIcon -Description '应用图标'
 Assert-PathExists -LiteralPath $thirdPartyNotices -Description '第三方声明 THIRD_PARTY_NOTICES.txt'
 Assert-PathExists -LiteralPath $license -Description '许可证 LICENSE'
@@ -338,7 +366,6 @@ if 'weight' not in names or pk != ['word', 'display']:
 }
 
 # On-device speech recognition. The Server loads sherpa-onnx-c-api.dll with LoadLibrary from its own directory, and onnxruntime.dll and its provider bridge resolve beside it, so all three ride in server_exe. Build-Client.ps1 stages them into the Server output; a separately fetched runtime directory is the fallback. The set is all or nothing: a partial one would install a recognizer that fails at first use, so it is refused here, before any previous staging is replaced. With none of them the package installs without local recognition, and a dictation set to the local provider says the component cannot be loaded.
-$voiceRuntimeLibraries = @('sherpa-onnx-c-api.dll', 'onnxruntime.dll', 'onnxruntime_providers_shared.dll')
 $voiceRuntimeSource = if ([IO.Path]::IsPathRooted($VoiceRuntimeDirectory)) {
     $VoiceRuntimeDirectory
 } else { Join-Path $RepoRoot $VoiceRuntimeDirectory }
@@ -354,7 +381,7 @@ foreach ($candidate in @($serverRelease, $voiceRuntimeSource)) {
     break
 }
 # The runtime ships under Apache-2.0 (sherpa-onnx) and MIT (ONNX Runtime), both of which require their license to travel with the binaries. Collect-Notices.ps1 writes those sections; a notice file without them (an older collection, a hand-supplied one) would ship the DLLs unlicensed, so it is refused here, before any previous staging is replaced.
-if ($null -ne $voiceRuntimeFrom) {
+if ($null -ne $voiceRuntimeFrom -or $null -ne $serverArm64Release) {
     $noticeText = [IO.File]::ReadAllText($thirdPartyNotices)
     $missingVoiceNotices = @(@('sherpa-onnx', 'ONNX Runtime') | Where-Object { -not $noticeText.Contains($_) })
     if ($missingVoiceNotices.Count -gt 0) {
@@ -649,6 +676,19 @@ foreach ($name in @('MetasequoiaImeTsf.dll', 'MetasequoiaImeTsf.pdb', $werHelper
 $editionMarker = Join-Path $targetServer 'edition.json'
 [IO.File]::WriteAllText($editionMarker, "{`"edition`": `"$Edition`"}`n", [Text.UTF8Encoding]::new($false))
 
+# 原生 ARM64 的 Server 一侧只放与架构有关的程序文件：资源、词库、插件包、模型和 edition.json 都在 server_exe 里，安装器在 Windows on Arm 上照样从那里装，只把 server_exe 里的 EXE 和 DLL 换成这里的（msime_setup.iss）。同 x64 一样去掉测试程序，宿主 DLL 的 PDB 不暂存（Collect-Symbols.ps1 从构建输出取它）；它的宿主 DLL 就叫版本表里的名字，留在这里，因为 tsf_dll\64 那一份是 x64 的。
+$targetServerArm64 = Join-Path $PackageDirectory 'server_exe_arm64'
+if (Test-Path -LiteralPath $targetServerArm64) { Remove-Item -LiteralPath $targetServerArm64 -Recurse -Force }
+if ($null -ne $serverArm64Release) {
+    Copy-DirectoryContents -Source $serverArm64Release -Destination $targetServerArm64
+    Get-ChildItem -LiteralPath $targetServerArm64 -Recurse -File |
+        Where-Object {
+            ($_.Extension -in @('.exe', '.pdb') -and (Test-PackageTestArtifact -BaseName $_.BaseName)) -or
+            $_.Name -in @('MetasequoiaImeTsf.dll', 'MetasequoiaImeTsf.pdb', $werHelperName, 'MetasequoiaImeCrashWer.pdb', 'msime_host_api.pdb')
+        } |
+        Remove-Item -Force
+}
+
 Reset-Directory -LiteralPath $targetTsf
 $targetTsf32 = Join-Path $targetTsf '32'
 $targetTsf64 = Join-Path $targetTsf '64'
@@ -713,9 +753,11 @@ $updatedIss = $updatedIss.TrimEnd("`r", "`n") + "`r`n"
 
 $serverBinaryCount = @(Get-ChildItem -LiteralPath $targetServer -Recurse -File -Include '*.exe', '*.dll').Count
 $tsfBinaryCount = @(Get-ChildItem -LiteralPath $targetTsf -Recurse -File -Include '*.exe', '*.dll').Count
+$stagedRoots = @($targetServer, $targetTsf) + @($(if (Test-Path -LiteralPath $targetServerArm64) { $targetServerArm64 }))
 $symbolCount = @(
-    Get-ChildItem -LiteralPath $targetServer, $targetTsf -Recurse -File -Filter '*.pdb'
+    Get-ChildItem -LiteralPath $stagedRoots -Recurse -File -Filter '*.pdb'
 ).Count
+$serverArm64Label = if (Test-Path -LiteralPath $targetServerArm64) { "ARM64 Server EXE/DLL：$(@(Get-ChildItem -LiteralPath $targetServerArm64 -Recurse -File -Include '*.exe', '*.dll').Count) 个" } else { '没有原生 ARM64 Server，Windows on Arm 上装 x64 的' }
 $modeLabel = if ($Light) { '轻量' } else { '完整' }
 Write-Host "安装文件准备完成（$modeLabel）：$PackageDirectory"
-Write-Host "版本：$TargetVersion；Server EXE/DLL：$serverBinaryCount 个；TSF EXE/DLL：$tsfBinaryCount 个；PDB：$symbolCount 个。"
+Write-Host "版本：$TargetVersion；Server EXE/DLL：$serverBinaryCount 个；$serverArm64Label；TSF EXE/DLL：$tsfBinaryCount 个；PDB：$symbolCount 个。"

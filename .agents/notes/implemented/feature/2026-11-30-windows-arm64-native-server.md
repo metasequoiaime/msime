@@ -1,0 +1,39 @@
+# Agent Note: Windows on Arm 装原生 ARM64 的 Server 一侧
+
+Status: implemented
+
+## Problem
+
+#11810：Windows on Arm 上只有 64 位 TIP 是原生的（Arm64X，原生 ARM64 进程加载 ARM64 那一半，模拟的 x64 进程加载 ARM64EC 那一半），Server、看门狗、准备程序、WinUI 设置窗口、原生面板、Tauri 面板外壳和 MCP 服务都是 x64，在 Prism 转译下运行。每一次按键都要经 TIP 的管道到 Server，引擎、候选窗绘制和逐键重排都在 Server 里，转译的开销落在打字的路径上；设置窗口和面板启动也慢。维护者在 issue 里同意由同一个安装包按系统架构装原生 ARM64 的一份。
+
+## Decision
+
+同一个安装包同时带 x64 和 ARM64 的 Server 一侧，安装器按机器选：
+
+- **构建**：`Build-RustOutputs.ps1 -Architecture arm64` 产出和 x64 同一组 Rust 产物：开 `onnx-rerank` 的普通宿主（`msime_host_api.dll` 和导入库）、只给 TIP 的 `msime_host_api_tip.dll`、`msime-mcp.exe` 和 Tauri 面板外壳 `MSIME.exe`。全部静态链接 C 运行库：锁里的 ARM64 ONNX Runtime 是 /MT 构建（[逐键重排后端](../architecture/2026-11-01-onnx-rerank-backend.md)）。Arm64X TIP 原生那一半改为导入 `msime_host_api_tip.dll`，与 x64 TIP 导入 TSF 宿主一致，名字照旧是 `<host>_arm64.dll`。`Build-Client.ps1 -Arm64Dependencies <arm64-windows 前缀>` 在 `target/windows-<edition>/arm64/server` 里以 `-A ARM64` 编 Server、看门狗和准备程序，以 `/p:Platform=ARM64` 编 WinUI 设置（`MSIME.Settings.vcxproj` 加了 ARM64 配置），以 `-A ARM64` 编原生面板，连同普通宿主（版本表里的名字）、vcpkg 的 ARM64 运行时 DLL 和 `windows-arm64` 的 sherpa-onnx 运行时一起放进 `arm64/server-bin`，PE 检查要求它们全是 ARM64。不给 `-Arm64Dependencies` 时不构建这一侧，本机构建照旧。
+- **暂存**：`Prepare-PackageFiles.ps1` 在 `arm64/server-bin` 存在时（或用 `-ServerArm64ReleaseDirectory` 指定）把它暂存成 `server_exe_arm64`：只有程序文件，资源、词库、插件包、模型和 `edition.json` 只在 `server_exe` 里一份。入口程序、同名 PDB、宿主 DLL 和完整的语音运行时缺一个就在替换旧暂存之前拒绝。`MSIME_REQUIRE_ARM64_SERVER=1` 时缺了这一侧就失败；`release-windows.yml` 和 `Package-SimplySign.ps1`（`-Arm64Dependencies` 为必填）打的发布包总带它。
+- **安装**：`msime_setup.iss` 在包里有 `server_exe_arm64` 时定义 `HasArm64Server`。在 `IsArm64` 的机器上，`server_exe` 那一条按文件调用 `ServerFileForThisMachine`，跳过全部 `.exe` 和 `.dll`；`tsf_dll\64` 装进 Server 目录的 x64 宿主和运行时 DLL 也跳过；随后 `server_exe_arm64` 那一条装原生 ARM64 的程序，两边都有的非程序文件（设置窗口的资源索引等）由它覆盖成 ARM64 构建的那一份。`ArchitecturesAllowed=x64compatible` 和 64 位安装模式不变，x64 机器上装的东西与以前逐字节相同。VC 运行库的缺失提示在 Windows on Arm 上改为 ARM64 版和 `vc_redist.arm64.exe` 直链；检查的仍是 System32 里那三个 DLL 的版本。
+- **签名与符号**：SignPath 认定规则把 `server_exe_arm64` 下有 PDB 的 EXE 和那里的宿主 DLL 算作本项目的二进制（`signpath/msime-payload.xml` 加了两条 `min-matches="0"` 的 include，项目里同名的 artifact configuration 要照样贴回）；SimplySign 和本机测试签名把 `server_exe_arm64` 一起签。`Collect-Symbols.ps1` 把 ARM64 程序的 PDB 放在 `server/arm64`，普通 ARM64 宿主的 PDB 放在 `host-server/arm64`；`host/arm64` 仍是 TIP 那一份。
+- **验收**：`release-windows.yml` 的 arm64 作业（`windows-11-arm`）在 `install-smoke.ps1` 里要求 Server 目录的每个 EXE 和 DLL 都是 ARM64（或 Arm64X），然后用 `input-smoke.ps1` 再装一次，以 `--production` 启动装好的 Server、等它的主管道出现，运行发布作业在 ARM64 Server 构建树里编出的 `windows7-tsf-desktop.exe --desktop --own-editor`：探针起一个自己的编辑器进程（顶层窗口里一个 Edit 控件，Windows 11 的 System32 记事本可能只是商店版的启动器，没有 Edit 控件），激活本版本的 TIP，用真实虚拟键打 `nihao`，等 Server 的候选窗出现，按空格后核对上屏的「你好」。
+
+### 本地翻译暂不进 ARM64 Server
+
+ARM64 普通宿主只开 `onnx-rerank`，不开 `local-translation`。llama.cpp 的 ggml 在 MSVC（不是 clang-cl）编 ARM 后端时要求 `GGML_NATIVE=ON`，也就是按构建机的 CPU 探测指令集；从 x64 构建机交叉编译 ARM64 时探测到的是 x64，`llama-cpp-sys-2` 又对非 Linux 目标固定 `GGML_NATIVE=OFF`，配置直接失败。原生 ARM64 的设置窗口因此报本地翻译不可用（`local_translation.rs` 的 `available` 为假），Windows on Arm 上原来经转译可用的本地翻译在这个版本里没有了。要补回它，得让 `llama-cpp-sys-2` 用 clang-cl（VS 的 ClangCL 工具集）编 ARM64，单独验证后再开。
+
+## Alternatives considered
+
+- **ARM64 单独出一个安装包** — 每个包只带一种架构，安装器和 x64 完全一样简单，包也小一些。否掉：维护者要的是同一个安装包；分开以后应用内更新、winget、Scoop、Chocolatey 和发布页都要按架构分两份，更新检查（`update_background_request` 不带架构）也要改，而 TIP 已经是两种架构共用一个包的做法。
+- **把 `server_exe` 拆成数据和 x64 程序两个目录** — 安装脚本可以按目录选架构，不需要按文件的 Check。否掉：签名、符号、SimplySign、SignPath、安装验收和打包测试都按 `server_exe/<程序>` 认文件，拆开要同时改一整串脚本和 SignPath 的线上配置；按扩展名跳过 x64 程序只要一个函数。
+- **ARM64 Server 继续用动态 CRT、给它单独编一份 /MD 的 ONNX Runtime** — 与 x64 一致。否掉：锁里已经有为 ARM64 宿主编好、核对过的 /MT 库，重编一份要再走一次 `onnxruntime-minimal.yml` 和发布；宿主 DLL 静态链接 CRT 对 Server 没有影响，它与 Server 之间只经 C 接口传数据、各自释放各自的内存。
+- **Windows on Arm 上装 Arm64EC 的 Server** — Arm64EC 能和 x64 的依赖混用，迁移面小。否掉：Server 的依赖（vcpkg、WinUI、sherpa-onnx）都有原生 ARM64 构建，Arm64EC 只在必须加载 x64 插件时才有意义，而 Server 不加载任何 x64 代码。
+
+## Consequences
+
+- **收益**：Windows on Arm 上打字路径（TIP 原生那一半、ARM64 宿主、Server 的引擎和逐键重排）全程原生，设置窗口、面板和 MCP 服务也是原生的。x64 机器上的安装结果不变：只有 `HasArm64Server` 时多出的 Check 在非 ARM 机器上恒为真。
+- **代价与已知上限**：安装包多带一整套 ARM64 程序（设置窗口自带的 Windows App SDK 运行时占大头）；发布的 rust 作业多编一次 ARM64 的 MCP 和 Tauri，release 作业多编一棵 ARM64 的 Server 树和一份 WinUI。Windows on Arm 上没有本地翻译，见上一节。VC 运行库检查只看版本，不看 System32 里那三个 DLL 是不是 ARM64 能加载的；用户只装过 x64 的 VC 运行库时，安装器可能判为已装而 Server 起不来，遇到这类报告要把检查加上机器类型。SignPath 的线上 artifact configuration 要和仓库里的 `msime-payload.xml` 一起改，否则 SignPath 路线的发布不签 ARM64 的程序。
+
+## Verification
+
+- `platforms/windows/tests/tools/build_client.ps1`：不带 `-Arm64Dependencies` 时调用次序只多了 ARM64 的 Rust 产物；带上时核对 ARM64 Server 树的配置（`-A ARM64`、arm64 前缀、宿主导入库、`server-bin` 输出、UIAccess 与 x64 一致）、设置窗口的 `Platform=ARM64`、面板、语音运行时、运行时 DLL 的 PE 检查，非 full 版本的 ARM64 导入库改名，以及 x64 程序混进 `server-bin` 时被拒。
+- `platforms/windows/installer/tests/package-files.ps1`：没有 ARM64 输出时不暂存 `server_exe_arm64`、要求它时拒绝；缺 PDB 或语音运行时在替换旧暂存前拒绝；暂存结果不含测试程序和宿主 PDB，资源只在 `server_exe`；输出消失后下一次暂存不留旧的。`signpath-payload.ps1` 核对 ARM64 程序和宿主 DLL 进签名请求、上游二进制不进。`scripts/test-windows-editions.py` 的 ISPP 子集加了 `DirExists`，六个版本照常展开。
+- 原生构建、打包和 Windows on Arm 上的装卸与打字由 `release-windows.yml` 在 Windows runner 上验证（PR 上不跑这个工作流，在分支上手动触发只构建）。

@@ -58,6 +58,21 @@
 #else
 #define MyOutputSuffix ""
 #endif
+; Prepare-PackageFiles.ps1 暂存了原生 ARM64 的 Server 一侧（Build-Client.ps1 -Arm64Dependencies）时，Windows on Arm 上 Server 目录的 EXE 和 DLL 全部换成 server_exe_arm64 里的，见 [Files] 的 Server 一节。没有它时（本机不带 ARM64 依赖的构建）Windows on Arm 上照旧装 x64 的，在模拟下运行。
+#ifndef Windows7Architecture
+; 与下面按 FindFirst 枚举资源一样，相对的 MySourceRoot 按本脚本所在目录解析。
+#if DirExists(MySourceRoot + "\server_exe_arm64")
+#define HasArm64Server
+#endif
+#endif
+; 写在安装条目末尾的条件。条目用行尾的反斜杠续行，中间不能插 #ifdef，所以按有没有 ARM64 Server 定义成不同的文本。
+#ifdef HasArm64Server
+#define ServerX64Check "; Check: ServerFileForThisMachine"
+#define ServerSharedCheck "; Check: not IsArm64"
+#else
+#define ServerX64Check ""
+#define ServerSharedCheck ""
+#endif
 
 [Setup]
 AppId={#MyEditionAppId}
@@ -166,7 +181,7 @@ Source: "{#MySourceRoot}\tsf_dll\64\MetasequoiaImeTsf.dll"; \
 
 #endif
 
-; Windows on Arm 上 64 位 TIP 换成 Arm64X 的那一份：原生 ARM64 进程（资源管理器、Edge、记事本等）和模拟运行的 x64 进程共用同一个 InprocServer32 路径，x64 TIP 只能被后者加载。它原生的那一半导入同目录的 ARM64 宿主 DLL，ARM64EC 那一半导入上面装进同一目录的 x64 宿主 DLL。Server 和其余程序仍是 x64，在模拟下运行。
+; Windows on Arm 上 64 位 TIP 换成 Arm64X 的那一份：原生 ARM64 进程（资源管理器、Edge、记事本等）和模拟运行的 x64 进程共用同一个 InprocServer32 路径，x64 TIP 只能被后者加载。它原生的那一半导入同目录的 ARM64 宿主 DLL，ARM64EC 那一半导入上面装进同一目录的 x64 宿主 DLL。Server 和其余程序在包里带着原生 ARM64 的那一份时也换成它，见下面的 Server 一节。
 #ifndef Windows7Architecture
 Source: "{#MySourceRoot}\tsf_dll\arm64\*.dll"; \
     Excludes: "MetasequoiaImeTsf.dll"; \
@@ -179,12 +194,12 @@ Source: "{#MySourceRoot}\tsf_dll\arm64\MetasequoiaImeTsf.dll"; \
 
 #endif
 
-; Server、设置窗口和 MCP 服务需要与 64 位 TIP 相同的 x64 宿主 DLL 和运行时 DLL。Prepare-PackageFiles.ps1 只把它们暂存在 tsf_dll\64 下，而 Inno 对同一个源文件无论有几条安装条目都只存一份，所以包里只有一份。
+; Server、设置窗口和 MCP 服务需要与 64 位 TIP 相同的 x64 宿主 DLL 和运行时 DLL。Prepare-PackageFiles.ps1 只把它们暂存在 tsf_dll\64 下，而 Inno 对同一个源文件无论有几条安装条目都只存一份，所以包里只有一份。Windows on Arm 上装原生 ARM64 的 Server 时，它的宿主和运行时 DLL 在 server_exe_arm64 里，这一份不装。
 #ifndef Windows7X86
 Source: "{#MySourceRoot}\tsf_dll\64\*.dll"; \
     Excludes: "MetasequoiaImeTsf.dll"; \
     DestDir: "{autopf}\{#MyEditionInstallDir}\server"; \
-    Flags: ignoreversion
+    Flags: ignoreversion{#ServerSharedCheck}
 
 #endif
 
@@ -192,8 +207,16 @@ Source: "{#MySourceRoot}\tsf_dll\64\*.dll"; \
 Source: "{#MySourceRoot}\server_exe\*"; \
     Excludes: "*.pdb,*.ilk,resources\*"; \
     DestDir: "{autopf}\{#MyEditionInstallDir}\server"; \
-    Flags: ignoreversion recursesubdirs createallsubdirs
+    Flags: ignoreversion recursesubdirs createallsubdirs{#ServerX64Check}
 
+; Windows on Arm 上 Server 一侧换成原生 ARM64：server_exe_arm64 是同一组程序的 ARM64 构建（Server、看门狗、准备程序、设置窗口及其 Windows App SDK、原生面板、Tauri 面板外壳、MCP 服务、宿主 DLL、vcpkg 运行时和语音识别运行时）。上一条在这台机器上跳过 server_exe 里的全部 EXE 和 DLL，资源和数据照样从 server_exe 装；两边都有的非程序文件（设置窗口的资源索引等）由这一条随后覆盖成 ARM64 构建的那一份。
+#ifdef HasArm64Server
+Source: "{#MySourceRoot}\server_exe_arm64\*"; \
+    Excludes: "*.pdb,*.ilk"; \
+    DestDir: "{autopf}\{#MyEditionInstallDir}\server"; \
+    Flags: ignoreversion recursesubdirs createallsubdirs; Check: IsArm64
+
+#endif
 
 ; 资源锁只允许平面目录中的已校验文件。逐项写入编译时摘要，不按时间戳猜测内容相同。Win7 包用的 Inno 6.2.2 的预处理器没有 GetSHA256OfFile，改用 SHA-1，ResourceNeedsReplacement 按同一个版本条件选对应的运行时函数；这里只判断内容是否相同，不作安全校验。
 #define ResourceFindHandle
@@ -275,8 +298,10 @@ const
     'https://developer.microsoft.com/zh-cn/microsoft-edge/webview2';
   VCRuntimeDownloadUrl =
     'https://learn.microsoft.com/zh-cn/cpp/windows/latest-supported-vc-redist?view=msvc-170';
-  VCRuntimeDirectDownloadUrl =
+  VCRuntimeX64DownloadUrl =
     'https://aka.ms/vc14/vc_redist.x64.exe';
+  VCRuntimeArm64DownloadUrl =
+    'https://aka.ms/vc14/vc_redist.arm64.exe';
 
 var
   VersionDirName: String;
@@ -315,6 +340,38 @@ end;
 
 #include "VcRuntimePrerequisite.iss"
 
+{ Server 一侧要的 VC 运行库的架构：Windows on Arm 上装原生 ARM64 的 Server 时是 ARM64，否则是 x64。TIP 静态链接 C 运行库，不需要它。 }
+function VCRuntimeArchitecture: String;
+begin
+  Result := 'x64';
+#ifdef HasArm64Server
+  if IsArm64 then
+    Result := 'ARM64';
+#endif
+end;
+
+function VCRuntimeDirectDownloadUrl: String;
+begin
+  if VCRuntimeArchitecture = 'ARM64' then
+    Result := VCRuntimeArm64DownloadUrl
+  else
+    Result := VCRuntimeX64DownloadUrl;
+end;
+
+#ifdef HasArm64Server
+{ server_exe 的安装条目逐个文件调用它：Windows on Arm 上 x64 的 EXE 和 DLL 由 server_exe_arm64 那一条装原生 ARM64 的，其余文件（资源、词库、插件包、模型、edition.json）照样装。 }
+function ServerFileForThisMachine: Boolean;
+var
+  Extension: String;
+begin
+  Result := True;
+  if not IsArm64 then
+    exit;
+  Extension := Lowercase(ExtractFileExt(CurrentFileName));
+  Result := (Extension <> '.exe') and (Extension <> '.dll');
+end;
+#endif
+
 procedure OpenDownloadPage(const Url: String);
 var
   ErrorCode: Integer;
@@ -349,7 +406,7 @@ begin
   VCRuntimeStatus := ReadVCRuntimeVersion;
   if NeedsVCRuntime then
     Log('Prerequisite missing, incomplete, or too old: Visual C++ ' +
-      VCRuntimeMinimumVersion + '+ Redistributable (x64); files: ' + VCRuntimeStatus)
+      VCRuntimeMinimumVersion + '+ Redistributable (' + VCRuntimeArchitecture + '); files: ' + VCRuntimeStatus)
   else
     Log('Visual C++ runtime found: ' + VCRuntimeStatus);
 
@@ -360,7 +417,7 @@ begin
   if NeedsVCRuntime then
   begin
     Prompt := Prompt + #13#10 +
-      '● Visual C++ ' + VCRuntimeMinimumVersion + ' 或更新的可再发行组件包（x64）' + #13#10 +
+      '● Visual C++ ' + VCRuntimeMinimumVersion + ' 或更新的可再发行组件包（' + VCRuntimeArchitecture + '）' + #13#10 +
       '   当前版本过旧时，Windows Server 2022 切换输入法可能导致资源管理器退出。' + #13#10 +
       '   文件检查：' + VCRuntimeStatus + #13#10 +
       '   注册表显示“已安装”不代表这三个 DLL 文件完整；请在“已安装的应用”中对 Visual C++ 项选择“修改”→“修复”。' + #13#10 +

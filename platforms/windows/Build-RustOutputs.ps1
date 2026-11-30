@@ -1,7 +1,7 @@
 # Builds the Rust half of the Windows client for one architecture and collects it under fixed names in OutputDirectory/<arch>. None of it depends on the edition (editions rename the host DLL afterwards, Build-Client.ps1), so a release builds it once and hands the result to every edition's Build-Client.ps1 -RustOutputs. Without -RustOutputs, Build-Client.ps1 runs this itself for all three architectures. This script never signs or installs.
 #
-# x64: msime_host_api.dll with its import library and PDB, the static-CRT TSF-only msime_host_api_tip.dll variant, msime-mcp.exe and its PDB, and the Tauri panel shell as MSIME.exe and MSIME.pdb. The ordinary x64 host is built with `onnx-rerank`: the minimal ONNX Runtime static library pinned in resources/onnxruntime-minimal.lock.json (scripts/fetch_onnxruntime.py downloads and verifies it, so Python must be on PATH) is linked into it, and the Server's sessions run 整句联想「增强」's keystroke reranker on it when the installer put rerank-model and rerank-model-small beside the Server. The TSF-only variant has the static CRT and no optional reranker feature. x86 collects the same two host variants; arm64 keeps its existing static-CRT host.
-# arm64: the host DLL and PDB, with the C runtime linked statically like the TIP, for the native half of the Arm64X TIP. ring assembles its ARM64 code with clang only, so clang must be on PATH.
+# x64: msime_host_api.dll with its import library and PDB, the static-CRT TSF-only msime_host_api_tip.dll variant, msime-mcp.exe and its PDB, and the Tauri panel shell as MSIME.exe and MSIME.pdb. The ordinary x64 host is built with `onnx-rerank`: the minimal ONNX Runtime static library pinned in resources/onnxruntime-minimal.lock.json (scripts/fetch_onnxruntime.py downloads and verifies it, so Python must be on PATH) is linked into it, and the Server's sessions run 整句联想「增强」's keystroke reranker on it when the installer put rerank-model and rerank-model-small beside the Server. The TSF-only variant has the static CRT and no optional reranker feature. x86 collects the same two host variants.
+# arm64: the same set as x64 for the native ARM64 Server, settings window, panels and MCP server that the installer puts on Windows on Arm, plus the TSF-only variant the native half of the Arm64X TIP imports. Everything here links the C runtime statically: the locked ARM64 ONNX Runtime is a /MT build (.github/workflows/onnxruntime-minimal.yml), so the ordinary ARM64 host is static as well. It is built with `onnx-rerank` but without `local-translation`: llama.cpp refuses to build its ARM64 CPU backend with MSVC proper unless GGML_NATIVE probes the build machine, which for a cross build from x64 is the wrong CPU, so the native ARM64 settings report local translation as unavailable. ring assembles its ARM64 code with clang only, so clang must be on PATH.
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][ValidateSet('x64', 'x86', 'arm64')][string]$Architecture,
@@ -52,8 +52,8 @@ try {
     $release = Join-Path $env:CARGO_TARGET_DIR "$triple/release"
     New-Item -ItemType Directory -Force -Path $output | Out-Null
     $hostBuild = @('build', '--locked', '--release', '--target', $triple, '-p', 'msime-host-api')
-    if ($Architecture -eq 'x64') {
-        # The minimal ONNX Runtime for 整句联想「增强」's keystroke reranker (.agents/notes/implemented/architecture/2026-11-01-onnx-rerank-backend.md). The x64 library is built against the DLL C runtime (/MD) like this host. The script prints the directory ORT_LIB_LOCATION names; its progress goes to stderr.
+    if ($Architecture -ne 'x86') {
+        # The minimal ONNX Runtime for 整句联想「增强」's keystroke reranker (.agents/notes/implemented/architecture/2026-11-01-onnx-rerank-backend.md). The x64 library is built against the DLL C runtime (/MD) like the x64 host, the ARM64 one against the static C runtime (/MT) like the ARM64 host. The script prints the directory ORT_LIB_LOCATION names; its progress goes to stderr.
         $ortLocation = @(& python (Join-Path $RepoRoot 'scripts/fetch_onnxruntime.py') --target $triple)
         if ($LASTEXITCODE -ne 0) { throw "Client build command failed: python ($LASTEXITCODE)" }
         if ($ortLocation.Count -lt 1 -or [string]::IsNullOrWhiteSpace([string]$ortLocation[-1])) { throw "fetch_onnxruntime.py printed no library directory for $triple" }
@@ -67,17 +67,16 @@ try {
         if ((Test-Path -LiteralPath $release -PathType Container) -and $ortStamped -ne $ortDigest) {
             Invoke-RustBuild cargo @('clean', '-p', 'ort-sys', '--release', '--target', $triple)
         }
-        $hostBuild += @('--features', 'onnx-rerank,local-translation')
+        $hostBuild += @('--features', $(if ($Architecture -eq 'x64') { 'onnx-rerank,local-translation' } else { 'onnx-rerank' }))
     }
     Invoke-RustBuild cargo $hostBuild
-    if ($Architecture -eq 'x64') {
+    if ($Architecture -ne 'x86') {
         [IO.File]::WriteAllText($ortStamp, "$ortDigest`n")
     }
     # Take the host and its PDB now: the MCP and desktop builds below share this target directory and can rebuild host-api, rewriting the PDB under the same name. The copy keeps the file name the DLL records; Collect-Symbols.ps1 packs it.
-    $hostFiles = @('msime_host_api.dll', 'msime_host_api.pdb')
-    if ($Architecture -ne 'arm64') { $hostFiles += 'msime_host_api.dll.lib' }
+    $hostFiles = @('msime_host_api.dll', 'msime_host_api.pdb', 'msime_host_api.dll.lib')
     Invoke-RustBuild cmake (@('-E', 'copy_if_different') + @($hostFiles | ForEach-Object { Join-Path $release $_ }) + @($output))
-    if ($Architecture -eq 'x64') {
+    if ($Architecture -ne 'x86') {
         # msime-mcp --version 和 MCP 握手报告的版本（crates/mcp-server/build.rs）；没给 TargetVersion 时它读 platforms/windows/version.txt。
         if ($TargetVersion -ne '') { $env:MSIME_VERSION = $TargetVersion }
         Invoke-RustBuild cargo @('build', '--locked', '--release', '--target', $triple, '-p', 'msime-mcp-server', '--bin', 'msime-mcp')
@@ -86,7 +85,8 @@ try {
         Invoke-RustBuild cmake @('-E', 'copy_if_different', $mcpPdb, (Join-Path $output 'msime-mcp.pdb'))
 
         Invoke-RustBuild pnpm @('install', '--frozen-lockfile')
-        Invoke-RustBuild pnpm @('--filter', '@msime/desktop', 'typecheck')
+        # The frontend is the same for both architectures; the x64 build checks it once.
+        if ($Architecture -eq 'x64') { Invoke-RustBuild pnpm @('--filter', '@msime/desktop', 'typecheck') }
         $desktopBuild = @('--filter', '@msime/desktop', 'tauri', 'build', '--no-bundle', '--target', $triple)
         if ($TargetVersion -ne '') {
             # Pass a file rather than inline JSON: pnpm is a .cmd shim on Windows, and PowerShell hands batch files their arguments without escaping the embedded quotes.
@@ -101,18 +101,16 @@ try {
         $desktopPdb = Get-SinglePdb $release @('msime_desktop.pdb', 'msime-desktop.pdb') 'Tauri desktop'
         Invoke-RustBuild cmake @('-E', 'copy_if_different', $desktopPdb, (Join-Path $output 'MSIME.pdb'))
     }
-    if ($Architecture -ne 'arm64') {
-        # TSF 会进入第三方编辑器进程，不能让其中的动态 CRT 与编辑器自己的同名运行库复用。TSF 明确关闭逐键重排，因此这份隔离宿主不编入 ONNX Runtime；Server 和设置窗口继续使用上面的普通宿主。
-        if ($Architecture -eq 'x64') {
-            $env:CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS = '-C target-feature=+crt-static'
-        } else {
-            $env:CARGO_TARGET_I686_PC_WINDOWS_MSVC_RUSTFLAGS = '-C target-feature=+crt-static'
-        }
-        Invoke-RustBuild cargo @('build', '--locked', '--release', '--target', $triple, '-p', 'msime-host-api')
-        Invoke-RustBuild cmake @('-E', 'copy_if_different', (Join-Path $release 'msime_host_api.dll'), (Join-Path $output 'msime_host_api_tip.dll'))
-        Invoke-RustBuild cmake @('-E', 'copy_if_different', (Join-Path $release 'msime_host_api.pdb'), (Join-Path $output 'msime_host_api_tip.pdb'))
-        Invoke-RustBuild cmake @('-E', 'copy_if_different', (Join-Path $release 'msime_host_api.dll.lib'), (Join-Path $output 'msime_host_api_tip.dll.lib'))
+    # TSF 会进入第三方编辑器进程，不能让其中的动态 CRT 与编辑器自己的同名运行库复用。TSF 明确关闭逐键重排，因此这份隔离宿主不编入 ONNX Runtime；Server 和设置窗口继续使用上面的普通宿主。ARM64 的普通宿主本来就静态链接 CRT，这份 TSF 宿主和它的区别只在不带逐键重排。
+    if ($Architecture -eq 'x64') {
+        $env:CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS = '-C target-feature=+crt-static'
+    } elseif ($Architecture -eq 'x86') {
+        $env:CARGO_TARGET_I686_PC_WINDOWS_MSVC_RUSTFLAGS = '-C target-feature=+crt-static'
     }
+    Invoke-RustBuild cargo @('build', '--locked', '--release', '--target', $triple, '-p', 'msime-host-api')
+    Invoke-RustBuild cmake @('-E', 'copy_if_different', (Join-Path $release 'msime_host_api.dll'), (Join-Path $output 'msime_host_api_tip.dll'))
+    Invoke-RustBuild cmake @('-E', 'copy_if_different', (Join-Path $release 'msime_host_api.pdb'), (Join-Path $output 'msime_host_api_tip.pdb'))
+    Invoke-RustBuild cmake @('-E', 'copy_if_different', (Join-Path $release 'msime_host_api.dll.lib'), (Join-Path $output 'msime_host_api_tip.dll.lib'))
 } finally {
     $env:CARGO_TARGET_DIR = $previousTarget
     $env:CARGO_PROFILE_RELEASE_DEBUG = $previousDebug

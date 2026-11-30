@@ -87,6 +87,8 @@ foreach ($directory in $directories) {
         throw "签名目录不存在，请先运行 Prepare-PackageFiles.ps1：$directory"
     }
 }
+# 原生 ARM64 的 Server 一侧只在构建带了它时存在。
+if (Test-Path -LiteralPath (Join-Path $root 'server_exe_arm64') -PathType Container) { $directories += Join-Path $root 'server_exe_arm64' }
 $targets = @(
     foreach ($directory in $directories) {
         Get-ChildItem -LiteralPath $directory -Recurse -File |

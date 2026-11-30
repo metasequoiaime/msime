@@ -5,7 +5,7 @@
 .DESCRIPTION
     release-windows.yml 的 SignPath 路径调用这里，是 Sign-PackageBinaries-SimplySign.ps1 的 CI 对应物，但签的范围不同：SignPath Foundation 只允许项目签自己的代码，所以 Windows App SDK、ONNX Runtime、sherpa-onnx 和 vcpkg 构建的 DLL 保持上游发布时的样子，不提交。
 
-    本项目的二进制按两条规则认定：server_exe 下有同名 PDB 的 EXE（Prepare-PackageFiles.ps1 要求除 Windows App SDK 自带的可执行文件以外，每个 Server EXE 都带 PDB，并把 PDB 一起暂存进来，所以有 PDB 就是这次构建编出来的），以及 tsf_dll 下各架构的 TIP、WER helper、普通宿主 DLL 和静态 CRT TSF 宿主 DLL（名字取自 shared/contracts/editions.json 加 `_tip` 后缀）。server_exe 里没有本项目的 DLL。
+    本项目的二进制按两条规则认定：server_exe 和 server_exe_arm64 下有同名 PDB 的 EXE（Prepare-PackageFiles.ps1 要求除 Windows App SDK 自带的可执行文件以外，每个 Server EXE 都带 PDB，并把 PDB 一起暂存进来，所以有 PDB 就是这次构建编出来的），以及 tsf_dll 下各架构的 TIP、WER helper、普通宿主 DLL 和静态 CRT TSF 宿主 DLL（名字取自 shared/contracts/editions.json 加 `_tip` 后缀）。server_exe 里没有本项目的 DLL；server_exe_arm64（原生 ARM64 的 Server 一侧，只在构建带了它时存在）另有 ARM64 的普通宿主 DLL，它不在 tsf_dll 里。
 
     Stage 把这些文件按相对 installer 目录的路径复制到 <Directory>/<Edition>/ 下，各版本的暂存目录合起来就是一次签名请求的 artifact，路径与 signpath/msime-payload.xml 对应。Restore 在编译安装包的 job 里运行，那里的暂存包不带 PDB，所以它不再按 PDB 认定，而是取回 SignPath 为本版本返回的每个文件：签名状态不是 Valid 就失败，TIP、WER helper、宿主 DLL 和几个 Server 入口缺一个也失败，再覆盖暂存包里的原文件。
 
@@ -36,6 +36,10 @@ $tsfDirectory = Join-Path $PackageRoot 'tsf_dll'
 foreach ($required in @($serverDirectory, $tsfDirectory)) {
     if (-not (Test-Path -LiteralPath $required -PathType Container)) { throw "暂存目录不存在，请先运行 Prepare-PackageFiles.ps1：$required" }
 }
+$serverArm64Directory = Join-Path $PackageRoot 'server_exe_arm64'
+$serverDirectories = [Collections.Generic.List[object]]::new()
+$serverDirectories.Add(@('server_exe', $serverDirectory))
+if (Test-Path -LiteralPath $serverArm64Directory -PathType Container) { $serverDirectories.Add(@('server_exe_arm64', $serverArm64Directory)) }
 $editionRoot = Join-Path $Directory $Edition
 $required = @(
     'server_exe/MetasequoiaImeServer.exe', 'server_exe/MetasequoiaImeWatchdog.exe', 'server_exe/msime-mcp.exe', 'server_exe/msime-client-settings.exe'
@@ -49,13 +53,19 @@ $required = @(
     'tsf_dll/arm64/MetasequoiaImeTsf.dll'
     'tsf_dll/arm64/MetasequoiaImeCrashWer.dll'
     "tsf_dll/arm64/$arm64HostDllName"
+    if ($serverDirectories.Count -gt 1) {
+        foreach ($exe in @('MetasequoiaImeServer.exe', 'MetasequoiaImeWatchdog.exe', 'msime-mcp.exe', 'msime-client-settings.exe', 'msime-client-panels.exe')) { "server_exe_arm64/$exe" }
+        "server_exe_arm64/$hostDllName"
+    }
 )
 $files = if ($Mode -eq 'Stage') {
     @(
-        Get-ChildItem -LiteralPath $serverDirectory -File -Filter '*.exe' |
-            Where-Object { Test-Path -LiteralPath (Join-Path $_.DirectoryName "$($_.BaseName).pdb") -PathType Leaf } |
-            ForEach-Object { "server_exe/$($_.Name)" }
-        $required | Where-Object { $_ -like 'tsf_dll/*' }
+        foreach ($server in $serverDirectories) {
+            Get-ChildItem -LiteralPath $server[1] -File -Filter '*.exe' |
+                Where-Object { Test-Path -LiteralPath (Join-Path $_.DirectoryName "$($_.BaseName).pdb") -PathType Leaf } |
+                ForEach-Object { "$($server[0])/$($_.Name)" }
+        }
+        $required | Where-Object { $_ -like 'tsf_dll/*' -or $_ -like 'server_exe_arm64/*.dll' }
     ) | Sort-Object -Unique
 } else {
     if (-not (Test-Path -LiteralPath $editionRoot -PathType Container)) { throw "SignPath 返回的 artifact 里没有 $Edition" }
@@ -82,7 +92,7 @@ if ($Mode -eq 'Stage') {
     # 其余 PE 文件保持上游原样，列出来连同它们现有的签名状态留作发布记录。
     $submitted = @($files | ForEach-Object { (Join-Path $PackageRoot $_) -replace '/', '\' })
     Write-Host '不提交、保持上游原样的 PE 文件：'
-    Get-ChildItem -LiteralPath $serverDirectory, $tsfDirectory -Recurse -File -Include '*.exe', '*.dll' |
+    Get-ChildItem -LiteralPath (@($serverDirectories | ForEach-Object { $_[1] }) + $tsfDirectory) -Recurse -File -Include '*.exe', '*.dll' |
         Where-Object { ($_.FullName -replace '/', '\') -notin $submitted } |
         ForEach-Object { Write-Host ('  {0}  [{1}]' -f $_.FullName.Substring($PackageRoot.Length + 1), (Get-AuthenticodeSignature -LiteralPath $_.FullName).Status) }
 } else {

@@ -11,6 +11,8 @@
 param(
     [Parameter(Mandatory)][string]$X64Dependencies,
     [Parameter(Mandatory)][string]$X86Dependencies,
+    # vcpkg 的 arm64-windows 前缀：发布安装包在 Windows on Arm 上装原生 ARM64 的 Server 一侧（Build-Client.ps1 -Arm64Dependencies），与 release-windows.yml 打的包相同。
+    [Parameter(Mandatory)][string]$Arm64Dependencies,
     [Parameter(Mandatory)][ValidatePattern('^(0|[1-9][0-9]{0,4})\.(0|[1-9][0-9]{0,4})\.(0|[1-9][0-9]{0,4})$')][string]$TargetVersion,
     [Parameter(Mandatory)][string]$NoticesDirectory,
     [string]$DesktopResourcesDirectory = 'target/desktop-resources',
@@ -53,7 +55,7 @@ $editionEntry = @($editionTable.editions | Where-Object { $_.id -ceq $Edition -a
 if ($editionEntry.Count -ne 1) { throw "版本 $Edition 在 shared/contracts/editions.json 里没有 Windows 标识" }
 $editionBuild = "target/windows-$Edition"
 $stageArgs = @{
-    RepoRoot=$RepoRoot; X64Dependencies=$X64Dependencies; X86Dependencies=$X86Dependencies
+    RepoRoot=$RepoRoot; X64Dependencies=$X64Dependencies; X86Dependencies=$X86Dependencies; Arm64Dependencies=$Arm64Dependencies
     Generator=$Generator; TargetVersion=$TargetVersion; Edition=$Edition; ServerUiAccess=$true
 }
 $prepareArgs = @{
@@ -63,6 +65,7 @@ $prepareArgs = @{
     Tsf32ReleaseDirectory="$editionBuild/x86/bin"
     Tsf64ReleaseDirectory="$editionBuild/x64/bin"
     TsfArm64ReleaseDirectory="$editionBuild/arm64/bin"
+    ServerArm64ReleaseDirectory="$editionBuild/arm64/server-bin"
     DesktopExecutable="$editionBuild/x64/bin/msime-client-settings.exe"
 }
 $signArgs = @{ PackageRoot=$PSScriptRoot; CertificateThumbprint=$CertificateThumbprint; TimestampUrl=$TimestampUrl; SignToolPath=$SignToolPath }

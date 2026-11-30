@@ -153,17 +153,67 @@ struct InputProfile {
   }
   ~InputProfile() { restore(); if (client_id != TF_CLIENTID_NULL) thread_manager->Deactivate(); }
 };
+// 由 --own-editor 启动的编辑器进程：一个顶层窗口里放一个 Edit 控件，和 Win7 记事本一样经 IMM/CUAS 接 TSF。Windows 11 的 System32\notepad.exe 可能只是拉起商店版记事本，那里没有 Edit 控件，现代 Windows 上的安装验收（installer/tests/install-smoke.ps1）因此用它。
+LRESULT CALLBACK owned_editor_proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam) {
+  switch (message) {
+  case WM_CREATE: {
+    const auto edit = CreateWindowExW(0, L"Edit", L"", WS_CHILD | WS_VISIBLE | ES_MULTILINE | ES_AUTOVSCROLL,
+                                      0, 0, 0, 0, window, nullptr, GetModuleHandleW(nullptr), nullptr);
+    return edit ? 0 : -1;
+  }
+  case WM_SIZE: {
+    if (const auto edit = FindWindowExW(window, nullptr, L"Edit", nullptr))
+      MoveWindow(edit, 0, 0, LOWORD(lparam), HIWORD(lparam), TRUE);
+    return 0;
+  }
+  case WM_SETFOCUS:
+    if (const auto edit = FindWindowExW(window, nullptr, L"Edit", nullptr)) SetFocus(edit);
+    return 0;
+  case WM_DESTROY:
+    PostQuitMessage(0);
+    return 0;
+  default:
+    return DefWindowProcW(window, message, wparam, lparam);
+  }
+}
+int run_owned_editor() {
+  WNDCLASSW type{};
+  type.lpfnWndProc = owned_editor_proc;
+  type.hInstance = GetModuleHandleW(nullptr);
+  type.lpszClassName = L"MsimeTsfDesktopProbeEditor";
+  if (!RegisterClassW(&type)) return 1;
+  const auto window = CreateWindowExW(0, type.lpszClassName, L"MSIME TSF probe editor", WS_OVERLAPPEDWINDOW,
+                                      CW_USEDEFAULT, CW_USEDEFAULT, 640, 360, nullptr, nullptr, type.hInstance, nullptr);
+  if (!window) return 1;
+  ShowWindow(window, SW_SHOWNORMAL);
+  UpdateWindow(window);
+  MSG message{};
+  while (GetMessageW(&message, nullptr, 0, 0) > 0) {
+    TranslateMessage(&message); DispatchMessageW(&message);
+  }
+  return 0;
+}
 struct Editor {
   PROCESS_INFORMATION process{};
   HWND window = nullptr, edit = nullptr;
-  Editor() {
-    wchar_t system[MAX_PATH]{};
-    require(GetSystemDirectoryW(system, MAX_PATH) != 0, "System directory unavailable");
-    const auto executable = std::wstring(system) + L"\\notepad.exe";
-    auto command = L"\"" + executable + L"\"";
+  explicit Editor(bool owned) {
+    std::wstring executable;
+    std::wstring arguments;
+    if (owned) {
+      wchar_t self[MAX_PATH]{};
+      const auto length = GetModuleFileNameW(nullptr, self, MAX_PATH);
+      require(length != 0 && length < MAX_PATH, "Probe executable path unavailable");
+      executable = self;
+      arguments = L" --editor";
+    } else {
+      wchar_t system[MAX_PATH]{};
+      require(GetSystemDirectoryW(system, MAX_PATH) != 0, "System directory unavailable");
+      executable = std::wstring(system) + L"\\notepad.exe";
+    }
+    auto command = L"\"" + executable + L"\"" + arguments;
     STARTUPINFOW startup{}; startup.cb = sizeof(startup);
     require(CreateProcessW(executable.c_str(), command.data(), nullptr, nullptr, FALSE, 0, nullptr,
-                           nullptr, &startup, &process) != FALSE, "Cannot start a new synthetic Notepad session");
+                           nullptr, &startup, &process) != FALSE, "Cannot start a new synthetic editor session");
   }
   static BOOL CALLBACK find_window(HWND candidate, LPARAM data) {
     auto& self = *reinterpret_cast<Editor*>(data);
@@ -231,8 +281,10 @@ void press(HWND target, WORD key) {
 }
 }
 int main(int count, char** arguments) {
-  if (count != 2 || std::string(arguments[1]) != "--desktop") {
-    std::puts("Use --desktop in a disposable interactive Windows session with this edition installed.");
+  if (count == 2 && std::string(arguments[1]) == "--editor") return run_owned_editor();
+  const bool owned_editor = count == 3 && std::string(arguments[2]) == "--own-editor";
+  if (count < 2 || count > 3 || std::string(arguments[1]) != "--desktop" || (count == 3 && !owned_editor)) {
+    std::puts("Use --desktop [--own-editor] in a disposable interactive Windows session with this edition installed.");
     return 2;
   }
   try {
@@ -242,7 +294,7 @@ int main(int count, char** arguments) {
     verify_product_transport();
     ComSession com;
     InputProfile profile;
-    Editor editor; editor.ready(); editor.foreground();
+    Editor editor(owned_editor); editor.ready(); editor.foreground();
     require(editor.text().empty(), "The new Notepad document must be empty");
     profile.activate(editor.window);
     Sleep(1000); pump();
@@ -265,8 +317,8 @@ int main(int count, char** arguments) {
     press(editor.window, VK_SPACE);
     wait_for([&] { return editor.text() == L"\u4f60\u597d"; }, "TSF candidate selection did not commit the expected synthetic Chinese text");
     require(profile.restore(), "Cannot restore the original desktop input profile");
-    std::printf("PASS %u-bit system Notepad: registered TIP, real keys, visible candidates and Chinese commit\n",
-                static_cast<unsigned>(sizeof(void*) * 8));
+    std::printf("PASS %u-bit %s: registered TIP, real keys, visible candidates and Chinese commit\n",
+                static_cast<unsigned>(sizeof(void*) * 8), owned_editor ? "owned editor" : "system Notepad");
     return 0;
   } catch (const std::exception& error) {
     std::fprintf(stderr, "%s\n", error.what()); return 1;
