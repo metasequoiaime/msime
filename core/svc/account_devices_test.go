@@ -49,14 +49,26 @@ func TestAccountDevicesRequireSignedInAccount(t *testing.T) {
 	}
 }
 
-func TestAccountDevicesKeepsNoNetworkOnRust(t *testing.T) {
+func TestAccountDevicesWithoutNetworkDoesNotCallRust(t *testing.T) {
 	fallback := &accountRustRecorder{}
 	raw := accountRequestCall(&Request{
 		Ctx:    context.Background(),
 		Method: "account",
 		Params: []byte(`{"directory":"` + t.TempDir() + `","action":{"operation":"sessions_list"}}`),
 	}, &Deps{Rust: fallback})
-	if string(raw) != `{"ok":true,"value":{"from":"rust"}}` || !fallback.called {
+	if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
+		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
+	}
+}
+
+func TestAccountDevicesWithoutNetworkStillRejectsInvalidAction(t *testing.T) {
+	fallback := &accountRustRecorder{}
+	raw := accountRequestCall(&Request{
+		Ctx:    context.Background(),
+		Method: "account",
+		Params: []byte(`{"directory":"` + t.TempDir() + `","action":{"operation":"session_revoke","id":"short"}}`),
+	}, &Deps{Rust: fallback})
+	if string(raw) != `{"error":"account_invalid","ok":false}` || fallback.called {
 		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
 	}
 }
