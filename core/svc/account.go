@@ -223,6 +223,13 @@ func accountRequestCallWithHost(r *Request, d *Deps, c *wire.Core) []byte {
 		}
 		return Err(account.Unavailable.Code(), nil)
 	}
+	if d.Network == nil && request.Directory != nil && request.LegacyDirectory == nil && request.SessionStore == nil && operation.Operation == "voice_delete" {
+		var action accountEmptyAction
+		if sjson.Unmarshal(request.Action, &action) != nil || action.Operation != operation.Operation {
+			return Err(account.Invalid.Code(), nil)
+		}
+		return accountVoiceDeleteWithoutNetwork(*request.Directory)
+	}
 	if operation.Operation == "data_export" && request.Directory != nil && d.Network != nil {
 		return accountDataExportCall(r, d, request)
 	}

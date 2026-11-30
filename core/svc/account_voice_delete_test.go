@@ -112,3 +112,32 @@ func TestVoiceDeleteWithoutAnonymousIdentityDoesNotUseRust(t *testing.T) {
 		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
 	}
 }
+
+func TestVoiceDeleteWithoutNetworkAndIdentityDoesNotCallRust(t *testing.T) {
+	directory := t.TempDir()
+	fallback := &accountRustRecorder{}
+	raw := accountRequestCall(&Request{
+		Ctx:    context.Background(),
+		Method: "account",
+		Params: []byte(`{"directory":"` + directory + `","action":{"operation":"voice_delete"}}`),
+	}, &Deps{Rust: fallback})
+	if string(raw) != `{"ok":true,"value":null}` || fallback.called {
+		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
+	}
+}
+
+func TestVoiceDeleteWithoutNetworkWithIdentityReturnsUnavailable(t *testing.T) {
+	directory := t.TempDir()
+	if _, err := account.AnonymousIdentityInDirectory(directory).Ensure(); err != nil {
+		t.Fatal(err)
+	}
+	fallback := &accountRustRecorder{}
+	raw := accountRequestCall(&Request{
+		Ctx:    context.Background(),
+		Method: "account",
+		Params: []byte(`{"directory":"` + directory + `","action":{"operation":"voice_delete"}}`),
+	}, &Deps{Rust: fallback})
+	if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
+		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
+	}
+}
