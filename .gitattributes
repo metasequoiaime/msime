@@ -32,8 +32,7 @@ resources/licenses/onnxruntime-MIT.txt text eol=lf
 resources/licenses/onnxruntime-ThirdPartyNotices.txt text eol=lf
 resources/licenses/PaddleOCR-Apache-2.0.txt text eol=lf
 
-# GitHub 语言统计默认归入 Rust，主要语言仅按扩展名覆盖。
-* linguist-language=Rust
+# 按文件类型统计语言，对需要指定归属的扩展名保留覆盖。
 *.cpp linguist-language=C++
 *.h linguist-language=C++
 *.hpp linguist-language=C++
