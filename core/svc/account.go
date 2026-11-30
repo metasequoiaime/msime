@@ -596,6 +596,13 @@ func accountRequestCallWithHost(r *Request, d *Deps, c *wire.Core) []byte {
 		}
 		return Err(account.Unavailable.Code(), nil)
 	}
+	if d.Network == nil && request.Directory != nil && request.SessionStore == nil && operation.Operation == "preferences_load" {
+		var action accountEmptyAction
+		if sjson.Unmarshal(request.Action, &action) != nil || action.Operation != operation.Operation {
+			return Err(account.Invalid.Code(), nil)
+		}
+		return Err(account.Unavailable.Code(), nil)
+	}
 
 	if request.SessionStore != nil || request.Directory == nil || request.LegacyDirectory != nil && !legacyProfile && !legacyProviders && !legacyPreferenceSchema && !legacyPreferencesLoad && !legacyPreferencesUpload && !legacyLogout && !legacyDelete && !legacyAccountDelete && !legacyDataDelete && !legacyDataSummary && !legacyRename && !legacyRemoveAvatar && !legacyGoogleCancel && !legacyGoogleLogin && !legacyAppleChallenge && !legacyGoogleChallenge && !legacyGoogleCodeLogin && !legacyGoogleTokenLogin && !legacyHuaweiChallenge && !legacyHuaweiLogin && !legacyAppleLogin && !legacyRequestCode && !legacyLogin && !legacyAppleWebStart && !legacyAppleWebLogin && !legacyAvatar && !legacyUploadAvatar && !legacySessionsList && !legacySessionRevoke && !legacyQqLinks && !legacyQqLinkRedeem && !legacyQqLinkDelete && !legacyDownloadLink && !legacyPhrasesLoad && !legacyPhrasesSave && !legacyTypingUploadStatus && !legacyTypingUploadSet && !legacyTypingUpload || d.Network == nil {
 		return accountRust(r, d.Rust)
