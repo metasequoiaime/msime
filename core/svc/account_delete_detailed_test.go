@@ -89,6 +89,22 @@ func TestAccountDetailedDeleteUsesGoAndCleansAnonymousVoiceSamples(t *testing.T)
 	}
 }
 
+func TestAccountDeleteWithoutNetworkDoesNotCallRust(t *testing.T) {
+	for _, operation := range []string{"delete", "account_delete"} {
+		t.Run(operation, func(t *testing.T) {
+			fallback := &accountRustRecorder{}
+			raw := accountRequestCall(&Request{
+				Ctx:    context.Background(),
+				Method: "account",
+				Params: []byte(`{"directory":"` + t.TempDir() + `","action":{"operation":"` + operation + `"}}`),
+			}, &Deps{Rust: fallback})
+			if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
+				t.Fatalf("response=%s, rust=%v", raw, fallback.called)
+			}
+		})
+	}
+}
+
 func TestAccountDetailedDeleteFailureKeepsSessionAndSkipsVoiceCleanup(t *testing.T) {
 	directory := t.TempDir()
 	if err := account.NewFileSessionStorage(directory, account.NativeLayout).Save(account.SavedSession{
