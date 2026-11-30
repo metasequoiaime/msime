@@ -1131,20 +1131,15 @@ func TestAccountUnsupportedOperationFallsBackToRust(t *testing.T) {
 	}
 }
 
-func TestAccountLinkPurposeFallsBackToRust(t *testing.T) {
-	fallback := wire.New(wire.Options{})
-	defer fallback.Close()
-	method := wire.Method{Name: "account", Shape: wire.ShapeBuf, Args: []wire.Arg{{Name: "request", Enc: wire.EncJSON}}}
-	fallback.Handle(method, func(context.Context, json.RawMessage) (any, error) {
-		return map[string]string{"owner": "rust"}, nil
-	})
+func TestAccountLinkPurposeWithoutNetworkDoesNotCallRust(t *testing.T) {
+	fallback := &accountRustRecorder{}
 	raw := accountRequestCall(&Request{
 		Ctx:    context.Background(),
 		Method: "account",
 		Params: []byte(`{"directory":"/synthetic","action":{"operation":"request_code","provider":"email","target":"user@example.com","purpose":"link"}}`),
 	}, &Deps{Rust: fallback})
-	if string(raw) != `{"ok":true,"value":{"owner":"rust"}}` {
-		t.Fatalf("response=%s", raw)
+	if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
+		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
 	}
 }
 
@@ -1284,6 +1279,31 @@ func TestAccountAppleWebLoginWithoutNetworkValidatesAndDoesNotCallRust(t *testin
 	for _, action := range []string{
 		`{"operation":"apple_web_login","grant":"","code_verifier":"` + strings.Repeat("b", 43) + `"}`,
 		`{"operation":"apple_web_login","grant":"` + strings.Repeat("g", 42) + `A","code_verifier":"short"}`,
+	} {
+		fallback := &accountRustRecorder{}
+		raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + t.TempDir() + `","action":` + action + `}`)}, &Deps{Rust: fallback})
+		if string(raw) != `{"error":"account_invalid","ok":false}` || fallback.called {
+			t.Fatalf("invalid action=%s response=%s, rust=%v", action, raw, fallback.called)
+		}
+	}
+}
+
+func TestAccountRequestCodeWithoutNetworkValidatesAndDoesNotCallRust(t *testing.T) {
+	for _, action := range []string{
+		`{"operation":"request_code","provider":"email","target":"person@example.test"}`,
+		`{"operation":"request_code","provider":"phone","target":"+8613800000000","purpose":"login"}`,
+		`{"operation":"request_code","provider":"email","target":"person@example.test","purpose":"link"}`,
+	} {
+		fallback := &accountRustRecorder{}
+		raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + t.TempDir() + `","action":` + action + `}`)}, &Deps{Rust: fallback})
+		if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
+			t.Fatalf("action=%s response=%s, rust=%v", action, raw, fallback.called)
+		}
+	}
+	for _, action := range []string{
+		`{"operation":"request_code","provider":"unknown","target":"x"}`,
+		`{"operation":"request_code","provider":"email","target":""}`,
+		`{"operation":"request_code","provider":"phone","target":"+8613800000000","purpose":"link"}`,
 	} {
 		fallback := &accountRustRecorder{}
 		raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + t.TempDir() + `","action":` + action + `}`)}, &Deps{Rust: fallback})
