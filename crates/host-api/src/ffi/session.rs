@@ -338,23 +338,6 @@ pub extern "C" fn msime_client_voice_cancel(handle: u64) -> *mut c_char {
     })
 }
 
-/// Capture a bounded PCM16-compatible sample buffer from the default input device. The returned JSON contains only the samples for this call; callers must transport them immediately and must not log or persist them.
-#[no_mangle]
-pub extern "C" fn msime_client_voice_capture(milliseconds: u32) -> *mut c_char {
-    response(|| {
-        if !(1..=60_000).contains(&milliseconds) {
-            return Err("invalid voice capture duration".into());
-        }
-        let samples = crate::voice_capture::capture_audio(milliseconds);
-        if samples.is_empty() {
-            return Err("voice capture unavailable".into());
-        }
-        Ok(
-            json!({ "sample_rate": crate::voice_capture::SAMPLE_RATE, "channels": 1, "samples": samples }),
-        )
-    })
-}
-
 /// The microphones the settings page offers under 「可用录音设备」, the listing the Tauri settings shell's `list_voice_capture_devices` gives on Windows: value `[{backend:"windows", id, label}]`, `id` being `wasapi:` and the WASAPI endpoint id as four lowercase hex digits per UTF-16 unit, at most 128 entries, `[]` when no capture endpoint is available. Other targets fail with "voice capture devices unavailable": their hosts list devices their own way. Enumerates through COM: call off the UI thread. Ids and labels may identify the user's hardware: never log them.
 #[no_mangle]
 pub extern "C" fn msime_client_voice_capture_devices() -> *mut c_char {
