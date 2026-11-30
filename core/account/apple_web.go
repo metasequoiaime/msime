@@ -51,6 +51,11 @@ func validCodeVerifier(value string) bool {
 	return true
 }
 
+// ValidAppleWebLogin 校验 Apple Web 登录完成请求中的授权码和 PKCE verifier。
+func ValidAppleWebLogin(grant, verifier string) bool {
+	return validBase64URLToken(grant) && validCodeVerifier(verifier)
+}
+
 func validBase64URLToken(value string) bool {
 	if len(value) != 43 {
 		return false

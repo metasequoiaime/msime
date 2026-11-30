@@ -1268,3 +1268,27 @@ func TestAccountAppleWebStartWithoutNetworkValidatesAndDoesNotCallRust(t *testin
 		t.Fatalf("invalid response=%s, rust=%v", raw, fallback.called)
 	}
 }
+
+func TestAccountAppleWebLoginWithoutNetworkValidatesAndDoesNotCallRust(t *testing.T) {
+	for _, purpose := range []string{"", "login", "link"} {
+		fallback := &accountRustRecorder{}
+		action := `{"operation":"apple_web_login","grant":"` + strings.Repeat("g", 42) + `A","code_verifier":"` + strings.Repeat("b", 43) + `"}`
+		if purpose != "" {
+			action = `{"operation":"apple_web_login","grant":"` + strings.Repeat("g", 42) + `A","code_verifier":"` + strings.Repeat("b", 43) + `","purpose":"` + purpose + `"}`
+		}
+		raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + t.TempDir() + `","action":` + action + `}`)}, &Deps{Rust: fallback})
+		if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
+			t.Fatalf("purpose=%q response=%s, rust=%v", purpose, raw, fallback.called)
+		}
+	}
+	for _, action := range []string{
+		`{"operation":"apple_web_login","grant":"","code_verifier":"` + strings.Repeat("b", 43) + `"}`,
+		`{"operation":"apple_web_login","grant":"` + strings.Repeat("g", 42) + `A","code_verifier":"short"}`,
+	} {
+		fallback := &accountRustRecorder{}
+		raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + t.TempDir() + `","action":` + action + `}`)}, &Deps{Rust: fallback})
+		if string(raw) != `{"error":"account_invalid","ok":false}` || fallback.called {
+			t.Fatalf("invalid action=%s response=%s, rust=%v", action, raw, fallback.called)
+		}
+	}
+}

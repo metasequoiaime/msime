@@ -326,6 +326,13 @@ func accountRequestCallWithHost(r *Request, d *Deps, c *wire.Core) []byte {
 		}
 		return Err(account.Unavailable.Code(), nil)
 	}
+	if d.Network == nil && request.Directory != nil && request.LegacyDirectory == nil && request.SessionStore == nil && operation.Operation == "apple_web_login" {
+		var action accountAppleWebLoginAction
+		if sjson.Unmarshal(request.Action, &action) != nil || action.Operation != operation.Operation || action.Purpose != "" && action.Purpose != "login" && action.Purpose != "link" || !account.ValidAppleWebLogin(action.Grant, action.CodeVerifier) {
+			return Err(account.Invalid.Code(), nil)
+		}
+		return Err(account.Unavailable.Code(), nil)
+	}
 	if operation.Operation == "data_export" && request.Directory != nil && d.Network != nil {
 		return accountDataExportCall(r, d, request)
 	}
