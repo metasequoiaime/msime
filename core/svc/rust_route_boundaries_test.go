@@ -73,7 +73,7 @@ func TestRemainingRustRoutesUseGoBoundaries(t *testing.T) {
 	defer c.Close()
 	rustRouteBoundariesRegister(c, &Deps{Rust: fake})
 	for _, method := range []string{
-		"ai_skin_cancel", "ai_skin_job", "community", "user_words_mirror",
+		"ai_skin_cancel", "ai_skin_job", "community",
 	} {
 		raw, err := c.Call(context.Background(), method, []byte(`{}`))
 		if err != nil || string(raw) != `{"ok":true,"value":{"from":"rust"}}` {
@@ -143,7 +143,7 @@ func TestRemainingRustRoutesReportUnavailableWithoutFallback(t *testing.T) {
 	defer c.Close()
 	rustRouteBoundariesRegister(c, &Deps{})
 	for _, method := range []string{
-		"ai_skin_cancel", "ai_skin_job", "community", "user_words_mirror",
+		"ai_skin_cancel", "ai_skin_job", "community",
 	} {
 		raw, err := c.Call(context.Background(), method, []byte(`{}`))
 		if err != nil || string(raw) != `{"error":"host_unavailable","ok":false}` {
