@@ -30,15 +30,17 @@ type cloudDictionaryCall struct {
 func init() { addArea("cloud_dictionary", cloudDictionaryRegister) }
 
 func cloudDictionaryRegister(c *wire.Core, d *Deps) {
+	snapshots := newCloudSnapshotApplications()
+	c.OnClose(snapshots.close)
 	Handle(c, Spec{
 		Name:  "cloud_dictionary",
 		Flags: FlagJobAllowed | FlagAcceptsStore,
 		Shape: wire.ShapeBuf,
 		Args:  []wire.Arg{{Name: "request", Enc: wire.EncJSON}},
-	}, func(r *Request) []byte { return cloudDictionary(r, d) })
+	}, func(r *Request) []byte { return cloudDictionary(r, d, snapshots) })
 }
 
-func cloudDictionary(r *Request, d *Deps) []byte {
+func cloudDictionary(r *Request, d *Deps, snapshots *cloudSnapshotApplications) []byte {
 	if len(r.Params) == 0 || len(r.Params) > cloudDictionaryGoRequestLimit {
 		return cloudDictionaryRust(r, d.Rust)
 	}
@@ -78,6 +80,12 @@ func cloudDictionary(r *Request, d *Deps) []byte {
 	}
 	if fileRestore {
 		return cloudDictionaryRestoreFile(r, d, call, operation.Operation)
+	}
+	switch operation.Operation {
+	case "snapshot_preview", "snapshot_enqueue", "snapshot_status", "snapshot_cancel":
+		if d.SnapshotProcessor != nil && d.AcquireMaintenanceLease != nil {
+			return snapshots.call(r, d, call, operation.Operation)
+		}
 	}
 	if !cloudDictionaryActionValid(call.Action) {
 		if cloudDictionarySnapshotOperation(operation.Operation) {

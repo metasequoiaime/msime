@@ -58,14 +58,17 @@ func (s *Session) exportCloudDictionaryFile(ctx context.Context, stagingPath, de
 	}
 	defer target.Close()
 
-	if created, err := storage.CreateDirectoryAndCheck(stagingPath); err != nil || !created {
-		return 0, Unavailable
+	staging := target
+	if !pathtrust.Same(parent, stagingPath) {
+		if created, err := storage.CreateDirectoryAndCheck(stagingPath); err != nil || !created {
+			return 0, Unavailable
+		}
+		staging, err = storage.OpenPrivateDirectory(stagingPath)
+		if err != nil {
+			return 0, Unavailable
+		}
+		defer staging.Close()
 	}
-	staging, err := storage.OpenPrivateDirectory(stagingPath)
-	if err != nil {
-		return 0, Unavailable
-	}
-	defer staging.Close()
 	cleanCloudDictionaryExports(staging, name, time.Now())
 	scratch, err := newCloudDictionaryStage(staging)
 	if err != nil {
@@ -79,17 +82,21 @@ func (s *Session) exportCloudDictionaryFile(ctx context.Context, stagingPath, de
 	if err != nil {
 		return 0, err
 	}
-	if _, err := scratch.File().Seek(0, io.SeekStart); err != nil {
-		return 0, Unavailable
-	}
-	cleanCloudDictionaryExports(target, name, time.Now())
-	output, err := newCloudDictionaryStage(target)
-	if err != nil {
-		return 0, Unavailable
-	}
-	defer output.Discard()
-	if _, err := io.CopyN(output.File(), scratch.File(), count); err != nil {
-		return 0, Unavailable
+	// 同一目录可以直接发布已校验的暂存文件，不必再复制一份完整快照。
+	output := scratch
+	if staging != target {
+		if _, err := scratch.File().Seek(0, io.SeekStart); err != nil {
+			return 0, Unavailable
+		}
+		cleanCloudDictionaryExports(target, name, time.Now())
+		output, err = newCloudDictionaryStage(target)
+		if err != nil {
+			return 0, Unavailable
+		}
+		defer output.Discard()
+		if _, err := io.CopyN(output.File(), scratch.File(), count); err != nil {
+			return 0, Unavailable
+		}
 	}
 	err = s.storage.WithRefreshLock(ctx, func() error {
 		return s.WithGeneration(generation, &user, func() error {

@@ -260,6 +260,7 @@ func (s *Session) WithGeneration(generation uint64, expectedUserID *string, oper
 type SessionIdentity struct {
 	UserID     string
 	Generation uint64
+	SessionID  uuid.UUID
 }
 
 // WithCurrentIdentity 在会话互斥锁内读取当前身份并执行本地操作；未登录时交回 nil，回调不得再次调用本会话。
@@ -272,6 +273,16 @@ func (s *Session) WithCurrentIdentity(operation func(*SessionIdentity) error) er
 	var identity *SessionIdentity
 	if saved := s.state.saved; saved != nil {
 		identity = &SessionIdentity{UserID: saved.Tokens.User.ID, Generation: s.state.generation}
+		if saved.SessionID != nil {
+			identity.SessionID = *saved.SessionID
+		}
 	}
 	return operation(identity)
+}
+
+// WithLockedCurrentIdentity 在刷新锁下核对当前登录，回调可以原子提交依赖该登录的文件变更。
+func (s *Session) WithLockedCurrentIdentity(ctx context.Context, operation func(*SessionIdentity) error) error {
+	return s.storage.WithRefreshLock(ctx, func() error {
+		return s.WithCurrentIdentity(operation)
+	})
 }
