@@ -179,6 +179,20 @@ func TestDictionaryCollectionsThirdPartyMatchesUsesGo(t *testing.T) {
 	}
 }
 
+func TestDictionaryCollectionsUnknownOperationIsRejectedWithoutRust(t *testing.T) {
+	directory := t.TempDir()
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	fallback := &dictionaryCollectionsRustRecorder{}
+	dictionaryCollectionsRegister(c, &Deps{Rust: fallback})
+	raw, err := c.Call(context.Background(), "dictionary_collections", dictionaryCollectionsRequestJSON(t, directory, map[string]any{
+		"operation": "future_operation",
+	}))
+	if err != nil || string(raw) != `{"error":"collections_invalid","ok":false}` || fallback.called {
+		t.Fatalf("unknown operation = %s, err=%v, fallback=%v", raw, err, fallback.called)
+	}
+}
+
 func TestDictionaryCollectionsQueueWordsUsesGo(t *testing.T) {
 	directory := t.TempDir()
 	c := wire.New(wire.Options{})
