@@ -57,7 +57,7 @@ with tempfile.TemporaryDirectory() as scratch:
     # 装出去的那份由打包时的 patchShebangs 改写；这里测的是脚本内容。
     body = launcher.replace("@MSIME_SETTINGS_SYSTEM_CONFIG@", str(system_config))
     # The NSGo settings app's host library, configured by CMake when the package ships the app; the NSGo cases at the end create it.
-    nsgo_library = scratch / "lib/libmsime_settings_host.so"
+    nsgo_library = scratch / "lib/libmsime_host_api.so"
     assert "nsgo_library='@MSIME_SETTINGS_HOST_LIBRARY@'" in body
     body = body.replace("@MSIME_SETTINGS_HOST_LIBRARY@", str(nsgo_library))
     # NVIDIA 驱动的两个探测位置换成临时目录里的路径，测试按需创建它们来模拟装了或没装驱动，不依赖运行测试的机器有没有 NVIDIA。
@@ -230,7 +230,7 @@ with tempfile.TemporaryDirectory() as scratch:
         assert opened(list(arguments)) == f"tauri|{forwarded}", arguments
 
     # The library the launcher hands over wins over one from the caller's environment.
-    environment["MSIME_HOST_LIBRARY"] = "/elsewhere/libmsime_settings_host.so"
+    environment["MSIME_HOST_LIBRARY"] = "/elsewhere/libmsime_host_api.so"
     assert opened([]) == f"nsgo||{nsgo_library}"
     environment.pop("MSIME_HOST_LIBRARY")
 
