@@ -142,6 +142,7 @@ try {
     $arm64Toolchain = (Join-Path $PSScriptRoot '../../cmake/aarch64-windows-clangcl.cmake')
     if (-not (Test-Path -LiteralPath $arm64Toolchain -PathType Leaf) -or
         (Get-Content -LiteralPath $arm64Toolchain -Raw) -notmatch '(?m)^set\(CMAKE_GENERATOR_TOOLSET ClangCL\)$' -or
+        (Get-Content -LiteralPath $arm64Toolchain -Raw) -notmatch '(?m)^set\(CMAKE_MSVC_RUNTIME_LIBRARY MultiThreaded\)$' -or
         $calls[22].Arm64CMakeToolchain -ne (Resolve-Path -LiteralPath $arm64Toolchain).Path.Replace('\', '/') -or
         $calls[22].Arm64CxxFlags -ne '/EHsc' -or $calls[22].LlamaStaticCrt -ne '1' -or
         @($calls[0..20] | Where-Object { $_.Arm64CMakeToolchain -ne $originalArm64CMakeToolchain -or $_.Arm64CxxFlags -ne $originalArm64CxxFlags -or $_.LlamaStaticCrt -ne $originalLlamaStaticCrt }).Count -ne 0) {

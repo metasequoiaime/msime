@@ -6,3 +6,6 @@
 set(CMAKE_SYSTEM_NAME Windows)
 set(CMAKE_SYSTEM_PROCESSOR ARM64)
 set(CMAKE_GENERATOR_TOOLSET ClangCL)
+
+# The ARM64 host links the static C runtime (Build-RustOutputs.ps1). llama.cpp's CMake policies select the runtime through CMAKE_MSVC_RUNTIME_LIBRARY, whose default is the DLL runtime, and that wins over the -MT cmake-rs puts into CMAKE_CXX_FLAGS for LLAMA_STATIC_CRT=1.
+set(CMAKE_MSVC_RUNTIME_LIBRARY MultiThreaded)
