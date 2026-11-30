@@ -145,3 +145,8 @@ func validateLoginRequest(challenge, credential string) error {
 	}
 	return nil
 }
+
+// ValidLoginRequest 校验账号登录请求的 challenge 和凭据字段边界。
+func ValidLoginRequest(challenge, credential string) bool {
+	return validateLoginRequest(challenge, credential) == nil
+}
