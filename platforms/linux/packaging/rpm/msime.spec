@@ -247,7 +247,12 @@ fi
 %{_datadir}/fcitx5/inputmethod/msime.conf
 %{_datadir}/ibus/component/msime-linux.xml
 %{_datadir}/applications/msime-linux.desktop
+%{_datadir}/applications/ibus-setup-msime-linux.desktop
 %{_datadir}/icons/hicolor/*/apps/msime-linux.*
+# GNOME Shell 指针扩展；没装 gnome-shell 的构建环境里这两级目录无主，和下面的 systemd 目录一样由本包共同拥有。
+%dir %{_datadir}/gnome-shell
+%dir %{_datadir}/gnome-shell/extensions
+%{_datadir}/gnome-shell/extensions/msime-pointer@msime/
 # openSUSE 的 systemd 不拥有 /usr/share/systemd/user（它的用户单元在 /usr/lib/systemd/user），构建检查要求包里用到的目录都有归属；多个包共同拥有目录是允许的，Fedora 上也无害。
 %dir %{_datadir}/systemd
 %dir %{_datadir}/systemd/user
