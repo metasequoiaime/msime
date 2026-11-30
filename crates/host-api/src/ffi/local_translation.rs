@@ -222,8 +222,7 @@ pub extern "C" fn msime_client_local_translation_catalog() -> *mut c_char {
 /// 等待后台队列完成一条翻译；宿主只能在工作线程调用。没有模型或运行库时直接报错。
 /// # Safety
 /// `request` 必须指向 `length` 个可读字节；请求不超过 16 KiB。
-#[no_mangle]
-pub unsafe extern "C" fn msime_client_local_translation(
+pub(crate) unsafe fn local_translation(
     request: *const u8,
     length: usize,
 ) -> *mut c_char {
@@ -309,7 +308,7 @@ mod tests {
         .unwrap();
         // 安全：请求字节保持存活；响应由该 ABI 分配，解析后立即归还。
         let result = unsafe {
-            let response = msime_client_local_translation(request.as_ptr(), request.len());
+            let response = local_translation(request.as_ptr(), request.len());
             let value: Value =
                 serde_json::from_str(std::ffi::CStr::from_ptr(response).to_str().unwrap()).unwrap();
             msime_client_string_free(response);

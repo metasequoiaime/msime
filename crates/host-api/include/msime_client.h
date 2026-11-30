@@ -722,7 +722,6 @@ char *msime_client_resource_packs(const uint8_t *request, size_t length);
  * 取消函数可在输入线程调用，传原始 UTF-8 请求 ID；NULL/0 取消所有任务并卸载模型。
  * 缺模型、未编译运行库或推理失败均报 local_translation_*，不回退联网。 */
 char *msime_client_local_translation_catalog(void);
-char *msime_client_local_translation(const uint8_t *request, size_t length);
 /* 批次请求用 candidates 字符串数组替代 text（1–10 项），共享一个 request_id 和截止时间。
  * 返回 {translations:[...]}，与输入顺序一致。只能在后台线程调用。 */
 /* translation_query 文档加 request_id，provider 必须是 local；返回 {translations:[{text,translation}]}。
