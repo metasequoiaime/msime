@@ -214,6 +214,15 @@ func accountRequestCallWithHost(r *Request, d *Deps, c *wire.Core) []byte {
 		session := account.NewSession(nil, account.NewFileSessionStorage(*request.Directory, account.NativeLayout))
 		return accountTypingUploadStatusCall(session, request.Action)
 	}
+	if d.Network == nil && request.Directory != nil && request.LegacyDirectory == nil && request.SessionStore == nil && operation.Operation == "preferences_put" {
+		if _, _, err := parseAccountPreferencesPutAction(request.Action); err != nil {
+			if err == account.Invalid {
+				return Err(account.Invalid.Code(), nil)
+			}
+			return accountDetailedError(err)
+		}
+		return Err(account.Unavailable.Code(), nil)
+	}
 	if request.Directory != nil && request.SessionStore == nil && (operation.Operation == "status" || operation.Operation == "forget") {
 		var action accountEmptyAction
 		if sjson.Unmarshal(request.Action, &action) != nil || action.Operation != operation.Operation {
