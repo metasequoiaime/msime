@@ -100,3 +100,18 @@ func TestAccountDataExportPublishesOnlyCompleteArchive(t *testing.T) {
 		})
 	}
 }
+
+func TestAccountDataExportWithoutNetworkDoesNotCallRust(t *testing.T) {
+	fallback := &accountRustRecorder{}
+	params, err := sjson.Marshal(map[string]any{
+		"directory": t.TempDir(),
+		"action":    map[string]string{"operation": "data_export", "destination": filepath.Join(t.TempDir(), "export.zip")},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: params}, &Deps{Rust: fallback})
+	if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
+		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
+	}
+}

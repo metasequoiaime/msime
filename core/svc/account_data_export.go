@@ -7,15 +7,15 @@ import (
 )
 
 func accountDataExportCall(r *Request, d *Deps, request accountRequest) []byte {
+	if err := accountValidateDataExport(request.Action); err != nil {
+		return Err(account.Invalid.Code(), nil)
+	}
 	var action struct {
 		_           sjson.DenyUnknownFields
 		Operation   string `json:"operation"`
 		Destination string `json:"destination"`
 	}
-	if sjson.Unmarshal(request.Action, &action) != nil || action.Operation != "data_export" ||
-		len(action.Destination) > 16384 || !pathtrust.IsAbs(action.Destination) {
-		return Err(account.Invalid.Code(), nil)
-	}
+	_ = sjson.Unmarshal(request.Action, &action)
 	if request.LegacyDirectory != nil {
 		account.AdoptLegacyAccountSession(*request.LegacyDirectory, *request.Directory)
 	}
@@ -30,4 +30,17 @@ func accountDataExportCall(r *Request, d *Deps, request accountRequest) []byte {
 		return accountDetailedError(err)
 	}
 	return OK(exported)
+}
+
+func accountValidateDataExport(raw []byte) error {
+	var action struct {
+		_           sjson.DenyUnknownFields
+		Operation   string `json:"operation"`
+		Destination string `json:"destination"`
+	}
+	if sjson.Unmarshal(raw, &action) != nil || action.Operation != "data_export" ||
+		len(action.Destination) > 16384 || !pathtrust.IsAbs(action.Destination) {
+		return account.Invalid
+	}
+	return nil
 }

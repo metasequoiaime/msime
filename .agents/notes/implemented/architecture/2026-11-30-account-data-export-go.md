@@ -21,4 +21,4 @@ Status: implemented
 
 云端数据汇总和导出共用登录代次、令牌刷新和详细错误边界，见[云端数据汇总接入 Go](2026-11-30-account-data-summary-go.md)。导出只读取 ZIP 的中央目录，不解压云端内容。发布前再次检查本地会话，避免已经退出的账号覆盖目标文件。
 
-本地 HTTPS 测试验证成功替换、建议文件名回退、截断 ZIP、下载期间退出和限流重试秒数。
+本地 HTTPS 测试验证成功替换、建议文件名回退、截断 ZIP、下载期间退出和限流重试秒数。目录请求缺少网络服务时由 Go 校验后返回 `account_unavailable`，边界见[云端数据导出无网络边界迁到 Go](./2026-12-01-account-data-export-no-network.md)。
