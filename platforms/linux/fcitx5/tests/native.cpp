@@ -4783,10 +4783,27 @@ int main(int argc, char **argv) {
       const auto savedPreferences = state->preferences_;
       state->preferences_["tsf_preedit_style"] = "raw";
       state->preferences_["candidate_preedit_style"] = "empty";
+      // 缺字段按开：应用不支持行内预编辑时，候选窗口预编辑关着也照样代画正在输入的编码（#12025）。
+      state->preferences_.erase("inline_preedit_fallback");
+      state->render();
+      require(ic.inputPanel().preedit().toString() == "n",
+              "the inline preedit fallback is on by default for clients without inline support");
+      state->preferences_["inline_preedit_fallback"] = true;
+      state->render();
+      require(ic.inputPanel().preedit().toString() == "n",
+              "the inline preedit fallback draws the panel preedit even with candidate preedit hidden");
+      state->preferences_["inline_preedit_fallback"] = false;
       state->render();
       require(ic.inputPanel().preedit().empty(),
-              "hidden candidate preedit does not fall back to a panel preedit "
+              "with the fallback off, hidden candidate preedit does not fall back to a panel preedit "
               "for clients without inline support");
+      // 支持客户端预编辑的应用不受这个开关影响：编码只进客户端预编辑，面板不重复画。
+      state->preferences_["inline_preedit_fallback"] = true;
+      ic.setCapabilityFlags(fcitx::CapabilityFlag::Preedit);
+      state->render();
+      require(ic.inputPanel().preedit().empty() && ic.inputPanel().clientPreedit().toString() == "n",
+              "the fallback leaves clients with inline support on client preedit");
+      ic.setCapabilityFlags(fcitx::CapabilityFlag::NoFlag);
       state->preferences_ = savedPreferences;
       state->render();
       require(ic.inputPanel().preedit().toString() == "n",

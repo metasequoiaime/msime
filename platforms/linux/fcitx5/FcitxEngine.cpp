@@ -8939,12 +8939,9 @@ void FcitxState::render() {
       preedit.setCursor(static_cast<int>(composed.text.size()));
     if (ic_.capabilityFlags().test(fcitx::CapabilityFlag::Preedit))
       ic_.inputPanel().setClientPreedit(preedit);
-    else if (alwaysInline ||
-             preferences_.value("candidate_preedit_style",
-                                std::string("pinyin")) != "empty")
-      // 不支持客户端预编辑的编辑器只能由 Fcitx5
-      // 的候选面板代画。候选窗口预编辑关闭时，
-      // 不能把行内预编辑样式偷偷回退成候选窗顶端的一行；韩文等必须内嵌的方案仍例外。
+    else if (alwaysInline || preferences_.value("inline_preedit_fallback", true) ||
+             preferences_.value("candidate_preedit_style", std::string("pinyin")) != "empty")
+      // 不支持客户端预编辑的编辑器（XWayland 应用、部分 JetBrains 前端）只能由 Fcitx5 的候选面板代画。`inline_preedit_fallback` 默认开：看不到自己打的编码比候选窗多一行更糟（#12025）；关掉后候选窗口预编辑为「不显示」时不再代画（#11164）。韩文等必须内嵌的方案始终代画。
       ic_.inputPanel().setPreedit(preedit);
   }
   // 整页只剩云占位席位时没有可画的候选，照旧不打开候选窗（CandidateSources.h）。

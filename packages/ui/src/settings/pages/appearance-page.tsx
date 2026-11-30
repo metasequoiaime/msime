@@ -299,6 +299,17 @@ export function AppearanceSettingsPage() {
         showShuangpinPreedit={shuangpinPreeditHere}
         onChange={appearanceActions.onPreferencesChange}
       />
+      {/* 只有 Fcitx5 宿主读它：IBus 不支持行内预编辑的应用由 IBus 面板自己画编码，不看候选窗口预编辑。 */}
+      {host?.platform === "linux" && (
+        <SwitchRow
+          title="不支持行内预编辑的应用里显示编码"
+          description="Steam 等 XWayland 应用和部分 JetBrains IDE 不能在输入框里显示正在输入的编码。打开时把编码画在候选窗口顶部，不论「候选窗口预编辑」是否关闭；关闭后这类应用里只看得到候选。仅 Fcitx5 生效。"
+          checked={draft.inline_preedit_fallback !== false}
+          onChange={(inline_preedit_fallback) =>
+            appearanceActions.onPreferencesChange({ inline_preedit_fallback })
+          }
+        />
+      )}
       {host?.platform === "macos" && (
         <SwitchRow
           title="显示候选状态和装饰"

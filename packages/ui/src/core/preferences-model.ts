@@ -243,6 +243,8 @@ export type Preferences = PunctuationPreferences &
     candidate_layout?: "horizontal" | "vertical";
     /** Windows 候选窗是否保留预编辑首行；缺字段按开启，文字样式仍由 `candidate_preedit_style` 决定。 */
     show_candidate_preedit_area?: boolean;
+    /** Linux Fcitx5：应用不支持行内预编辑时把正在输入的编码画在候选窗口里，不论候选窗口预编辑是否关闭；缺字段按开启（#12025）。 */
+    inline_preedit_fallback?: boolean;
     show_candidate_page_number?: boolean;
     /** macOS 候选窗首行的输入状态文字和枝叶装饰，缺省显示。 */
     show_candidate_status?: boolean;
