@@ -1223,13 +1223,6 @@ char *msime_client_voice_provider_stop(const uint8_t *socket_path,
                                        size_t socket_length,
                                        uint64_t generation);
 #endif
-/* Apply a UTF-8 cloud (source=0) or AI (source=1) result for a copied query. */
-char *msime_client_apply_online_candidate(uint64_t session,
-                                           const uint8_t *query,
-                                           size_t query_length,
-                                           const uint8_t *candidate,
-                                           size_t candidate_length,
-                                           uint8_t source);
 /* Apply a JSON array of UTF-8 strings for one source (cloud=0, AI=1).
  * Buffers are borrowed for the call; at most 16384 bytes each. */
 char *msime_client_apply_online_candidates(uint64_t session,

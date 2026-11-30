@@ -72,7 +72,7 @@ The HostOptions document is `{"api_version": 1, "resources": <root>/resources, "
 | `grid_helpcode` | `{op, letter?}` (no letter sends 0) | `msime_client_grid_helpcode` |
 | `online_query` | optional name (default `current`) | `msime_client_online_query`; an `ok` non-null value is kept, as compact JSON, under the name |
 | `apply_online_candidates` | `{source, candidates, query?}` | `msime_client_apply_online_candidates` with the kept query and the compact candidate array |
-| `apply_online_candidate` | `{source, candidate, query?}` | `msime_client_apply_online_candidate` |
+| `apply_online_candidate` | `{source, candidate, query?}` | `msime_client_apply_online_candidates` with a one-item array |
 | `apply_cloud_response` | `{body, query?}` | `msime_client_apply_cloud_response` |
 | `clear_online_candidates` | `{source}` | `msime_client_clear_online_candidates` |
 | `resolve_online_candidates` | `{source, query?}` | `msime_client_resolve_online_candidates` |

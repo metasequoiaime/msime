@@ -462,14 +462,15 @@ impl Replay {
             "apply_online_candidate" => {
                 let query = self.query(arg);
                 let candidate = arg["candidate"].as_str().expect("candidate");
+                let candidates = json!([candidate]).to_string();
                 // SAFETY: both buffers outlive the synchronous call.
                 take(unsafe {
-                    host::msime_client_apply_online_candidate(
+                    host::msime_client_apply_online_candidates(
                         handle,
                         query.as_ptr(),
                         query.len(),
-                        candidate.as_ptr(),
-                        candidate.len(),
+                        candidates.as_ptr(),
+                        candidates.len(),
                         source(&arg["source"]),
                     )
                 })

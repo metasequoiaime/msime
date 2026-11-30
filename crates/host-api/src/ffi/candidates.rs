@@ -8,14 +8,13 @@ use crate::*;
 use msime_engine_runtime::codec::cloud_query;
 use msime_engine_runtime::session::online::OnlineApplied;
 
-/// Apply a provider result returned for a previously copied OnlineQuery.
+/// Apply one provider result returned for a previously copied OnlineQuery.
 /// The query and candidate buffers are UTF-8 and are never retained.
 ///
 /// # Safety
 /// The caller must provide readable buffers of the stated lengths, or null pointers only with
 /// zero lengths; buffers are read for the duration of this call and never retained.
-#[no_mangle]
-pub unsafe extern "C" fn msime_client_apply_online_candidate(
+pub(crate) unsafe fn apply_online_candidate(
     handle: u64,
     query: *const u8,
     query_length: usize,
