@@ -101,11 +101,7 @@ pub unsafe extern "C" fn msime_client_convert_to_traditional(
 /// # Safety
 /// `value` points to `length` readable bytes containing a JSON string array.
 /// The returned response must be released with `msime_client_string_free`.
-#[no_mangle]
-pub unsafe extern "C" fn msime_client_resolve_font_families(
-    value: *const u8,
-    length: usize,
-) -> *mut c_char {
+pub(crate) unsafe fn resolve_font_families(value: *const u8, length: usize) -> *mut c_char {
     response(|| {
         if value.is_null() || length > 32 * 1024 {
             return Err("font_family".into());
