@@ -1029,6 +1029,22 @@ func TestAccountLegacyUploadAvatarUsesGoAfterAdoption(t *testing.T) {
 	}
 }
 
+func TestAccountUploadAvatarWithoutNetworkValidatesLocallyAndDoesNotCallRust(t *testing.T) {
+	imagePath := filepath.Join(t.TempDir(), "synthetic.png")
+	if err := os.WriteFile(imagePath, []byte("\x89PNG\r\n\x1a\nsynthetic"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	fallback := &accountRustRecorder{}
+	raw := accountRequestCall(&Request{
+		Ctx:    context.Background(),
+		Method: "account",
+		Params: []byte(`{"directory":"` + t.TempDir() + `","action":{"operation":"upload_avatar","path":"` + imagePath + `"}}`),
+	}, &Deps{Rust: fallback})
+	if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
+		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
+	}
+}
+
 func TestAccountForgetWithoutNetworkDoesNotUseRust(t *testing.T) {
 	directory := t.TempDir()
 	fallback := &accountRustRecorder{}
