@@ -19,9 +19,21 @@ type accountPhrasesSaveAction struct {
 	Phrases   *[]account.Phrase `json:"phrases"`
 }
 
+func accountPhrasesActionValid(operation string, raw []byte) bool {
+	switch operation {
+	case "phrases_load":
+		var action accountPhrasesLoadAction
+		return sjson.Unmarshal(raw, &action) == nil && action.Operation == operation
+	case "phrases_save":
+		var action accountPhrasesSaveAction
+		return sjson.Unmarshal(raw, &action) == nil && action.Operation == operation && action.Revision >= 0 && action.Phrases != nil && account.ValidPhrases(*action.Phrases)
+	default:
+		return false
+	}
+}
+
 func accountPhrasesLoadCall(ctx context.Context, session *account.Session, raw []byte) []byte {
-	var action accountPhrasesLoadAction
-	if sjson.Unmarshal(raw, &action) != nil || action.Operation != "phrases_load" {
+	if !accountPhrasesActionValid("phrases_load", raw) {
 		return Err(account.Invalid.Code(), nil)
 	}
 	phrases, err := session.Phrases(ctx)
@@ -32,8 +44,11 @@ func accountPhrasesLoadCall(ctx context.Context, session *account.Session, raw [
 }
 
 func accountPhrasesSaveCall(ctx context.Context, session *account.Session, raw []byte) []byte {
+	if !accountPhrasesActionValid("phrases_save", raw) {
+		return Err(account.Invalid.Code(), nil)
+	}
 	var action accountPhrasesSaveAction
-	if sjson.Unmarshal(raw, &action) != nil || action.Operation != "phrases_save" || action.Revision < 0 || action.Phrases == nil || !account.ValidPhrases(*action.Phrases) {
+	if sjson.Unmarshal(raw, &action) != nil {
 		return Err(account.Invalid.Code(), nil)
 	}
 	phrases, err := session.PutPhrases(ctx, account.Phrases{Revision: action.Revision, Phrases: *action.Phrases})
