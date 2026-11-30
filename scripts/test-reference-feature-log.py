@@ -184,9 +184,12 @@ REVIEWED_COMMITS: dict[str, str] = {
         "platforms/windows/tsf/IME/MetasequoiaIMEBaseStructure.h."
     ),
     "feat(japanese): 日语模式禁用 -/= 翻页并用 - 打长音符": (
-        "platforms/windows/src/input/PunctuationPolicy.h (no -/= paging in the Japanese scheme) and "
-        "EditPolicy.h (the minus key goes to the Engine as the long-vowel mark); covered by "
-        "platforms/windows/tests/input/japanese_keys.cpp."
+        "platforms/windows/src/input/EditPolicy.h (the minus key goes to the Engine as the long-vowel "
+        "mark, and no host pages on it in the Japanese scheme); covered by "
+        "platforms/windows/tests/input/japanese_keys.cpp. The '=' half is deliberately reversed (#12004): "
+        "'=' pages forward under navigation.minus_equal on every host, unlike the reference's "
+        "IsJapaneseDisabledPagingKey - see "
+        ".agents/notes/implemented/feature/2026-11-30-japanese-equal-key-pages.md."
     ),
     "feat(ipc): reserve dedicated voice control pipe": (
         "platforms/windows/src/voice/VoiceControllerListener.h listens on FanyImeVoiceControlNamedPipe."

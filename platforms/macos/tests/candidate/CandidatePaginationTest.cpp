@@ -20,6 +20,7 @@ int main() {
     require(ClassifyControllerKey(kVK_ANSI_LeftBracket, true, CandidatePageShortcut::Brackets, '[', true) == ControllerKeyAction::Character, "modified bracket passthrough");
     require(ClassifyControllerKey(kVK_ANSI_LeftBracket, true, CandidatePageShortcut::Brackets, '[', false) == ControllerKeyAction::MoveCandidatePageUp, "physical bracket page up");
     require(ClassifyControllerKey(kVK_ANSI_Minus, true, CandidatePageShortcut::MinusEqual, '-', false, true) == ControllerKeyAction::Character, "Japanese minus passthrough");
+    require(ClassifyControllerKey(kVK_ANSI_Equal, true, CandidatePageShortcut::MinusEqual, '=', false, true) == ControllerKeyAction::MoveCandidatePageDown, "Japanese equal pages forward (#12004)");
     require(ClassifyControllerKey(kVK_ANSI_Equal, true, CandidatePageShortcut::MinusEqual, '+', false) == ControllerKeyAction::Character, "Unicode plus passthrough");
     require(ClassifyControllerKey(0, true, CandidatePageShortcut::Brackets, '[', false) == ControllerKeyAction::Character, "wrong physical bracket rejected");
     require(msime::mac::IsJapaneseMinusEqualInput(3, false, '-') && msime::mac::IsJapaneseMinusEqualInput(3, false, '='), "direct Japanese scheme punctuation");
@@ -31,6 +32,14 @@ int main() {
     require(msime::mac::IsJapaneseMinusEqualKey(0, true, 0, '-') &&
                 !msime::mac::IsJapaneseMinusEqualKey(0, false, 27, '-'),
             "temporary Japanese keeps character fallback and ordinary input keeps paging");
+    // 日语只把 - 留给长音，= 按「减号/等号翻页」翻页（#12004）。
+    require(msime::mac::IsJapaneseLongVowelKey(3, false, 27, 'x') && msime::mac::IsJapaneseLongVowelKey(0, true, 27, '-'),
+            "the physical minus is the Japanese long-vowel key in the scheme and in temporary Japanese");
+    require(!msime::mac::IsJapaneseLongVowelKey(3, false, 24, '=') && !msime::mac::IsJapaneseLongVowelKey(0, true, 24, '='),
+            "the physical equal key is free to page in Japanese");
+    require(msime::mac::IsJapaneseLongVowelKey(3, false, 0, '-') && !msime::mac::IsJapaneseLongVowelKey(3, false, 0, '='),
+            "synthetic events keep the character fallback for minus only");
+    require(!msime::mac::IsJapaneseLongVowelKey(0, false, 27, '-'), "outside Japanese the minus key keeps paging");
     require(msime::mac::PhysicalCandidateDigitSlot(18) == 0 && msime::mac::PhysicalCandidateDigitSlot(25) == 8, "physical number row mapping");
     require(msime::mac::PhysicalCandidateDigitSlot(83) == 0 && msime::mac::PhysicalCandidateDigitSlot(92) == 8, "keypad digit mapping");
     require(msime::mac::PhysicalCandidateDigitSlot(29) == 9 && msime::mac::PhysicalCandidateDigitSlot(82) == 9, "the 0 keys name the tenth slot");

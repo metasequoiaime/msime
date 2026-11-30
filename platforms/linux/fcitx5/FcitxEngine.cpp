@@ -9175,7 +9175,7 @@ bool FcitxState::expandedKey(fcitx::KeyEvent &event) {
       closeExpanded();
       return true;
     default: {
-      // 字符翻页键（- =、[ ]、, .）按「翻页方式」里打开的那几组，缺省与普通候选窗的翻页相同（- = 和 , . 开、[ ] 关）。它们是拼写输入时不算翻页；日语（方案或临时日文）的 - = 是长音和等号，以词定字占着的那一组也不翻页（macOS 的 IsJapaneseMinusEqualKey、wordCharacterClaimsEvent）。
+      // 字符翻页键（- =、[ ]、, .）按「翻页方式」里打开的那几组，缺省与普通候选窗的翻页相同（- = 和 , . 开、[ ] 关）。它们是拼写输入时不算翻页；日语（方案或临时日文）的 - 是长音，以词定字占着的那一组也不翻页（macOS 的 IsJapaneseLongVowelKey、wordCharacterClaimsEvent）。日语的 = 照常按开关翻页（#12004）。
       const bool minus_equal = sym == FcitxKey_minus || sym == FcitxKey_equal;
       const bool brackets = sym == FcitxKey_bracketleft || sym == FcitxKey_bracketright;
       const char *binding = minus_equal ? "minus_equal" : brackets ? "brackets"
@@ -9185,7 +9185,7 @@ bool FcitxState::expandedKey(fcitx::KeyEvent &event) {
       const bool word_character = word_character_enabled_ && msime::linux_host::strict_json_value(view_, "scheme", 0u) != 3 &&
           (word_character_minus_equal_ ? minus_equal : brackets);
       const auto spelled = static_cast<char32_t>(fcitx::Key::keySymToUnicode(sym));
-      if (binding && navigation_.value(binding, !brackets) && !(minus_equal && japanese) && !word_character &&
+      if (binding && navigation_.value(binding, !brackets) && !(sym == FcitxKey_minus && japanese) && !word_character &&
           !msime::linux_host::engine_spelling(view_, spelled))
         move = sym == FcitxKey_minus || sym == FcitxKey_bracketleft || sym == FcitxKey_comma ? Move::PageUp : Move::PageDown;
       break;
@@ -10367,7 +10367,8 @@ bool FcitxState::key(fcitx::KeyEvent &event) {
           (sym == FcitxKey_comma && navigation_.value("comma_period", true)) ||
           (sym == FcitxKey_bracketleft && navigation_.value("brackets", false)))
         return command(MSIME_PREVIOUS_PAGE);
-      if ((sym == FcitxKey_equal && !japanese && navigation_.value("minus_equal", true)) ||
+      // 日语只把 - 留给长音；= 和其他方案一样按「减号/等号翻页」翻到下一页（#12004）。
+      if ((sym == FcitxKey_equal && navigation_.value("minus_equal", true)) ||
           (sym == FcitxKey_period && navigation_.value("comma_period", true)) ||
           (sym == FcitxKey_bracketright && navigation_.value("brackets", false)))
         return command(MSIME_NEXT_PAGE);
