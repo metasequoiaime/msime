@@ -541,7 +541,7 @@ impl TranslationDocument<'_> {
 }
 
 /// Build the default HTTPS cloud URL for a copied eligible query. The host
-/// performs the request and later calls `msime_client_apply_online_candidate`.
+/// performs the request and later calls the batch online-candidate entry with one result.
 ///
 /// # Safety
 /// `query` must point to a readable UTF-8 JSON buffer of `query_length` bytes,

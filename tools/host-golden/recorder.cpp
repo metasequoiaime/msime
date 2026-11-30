@@ -480,8 +480,10 @@ class Replay {
         }
         if (op == "apply_online_candidate") {
             const std::string q = query(arg);
-            const std::string candidate = arg["candidate"].get<std::string>();
-            return take(msime_client_apply_online_candidate(h, bytes(q), q.size(), bytes(candidate), candidate.size(), source(arg["source"])));
+            json candidates = json::array();
+            candidates.push_back(arg["candidate"]);
+            const std::string encoded = candidates.dump();
+            return take(msime_client_apply_online_candidates(h, bytes(q), q.size(), bytes(encoded), encoded.size(), source(arg["source"])));
         }
         if (op == "apply_cloud_response") {
             const std::string q = query(arg);

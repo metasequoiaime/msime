@@ -204,13 +204,6 @@
    "target": "msime_engine_input_apply_online",
    "abi_group": "G3"
   },
-  "apply_online_candidate": {
-   "group": "A",
-   "area": "online",
-   "target_kind": "engine",
-   "target": "msime_engine_input_apply_online",
-   "abi_group": "G3"
-  },
   "apply_online_candidates": {
    "group": "A",
    "area": "online",

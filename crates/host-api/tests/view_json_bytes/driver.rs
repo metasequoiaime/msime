@@ -743,22 +743,16 @@ impl Driver {
                     };
                     if self.arm == Arm::Host {
                         let payload = if op == "apply_online_candidate" {
-                            arg["candidate"].as_str().unwrap().to_owned()
+                            let mut candidates = Vec::new();
+                            candidates.push(arg["candidate"].clone());
+                            serde_json::to_string(&candidates).unwrap()
                         } else if op == "apply_cloud_response" {
                             arg["body"].as_str().unwrap().to_owned()
                         } else {
                             arg["candidates"].to_string()
                         };
                         host_ok(match op {
-                            "apply_online_candidate" => host::msime_client_apply_online_candidate(
-                                h,
-                                text.as_ptr(),
-                                text.len(),
-                                payload.as_ptr(),
-                                payload.len(),
-                                source as u8,
-                            ),
-                            "apply_online_candidates" => {
+                            "apply_online_candidate" | "apply_online_candidates" => {
                                 host::msime_client_apply_online_candidates(
                                     h,
                                     text.as_ptr(),

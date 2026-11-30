@@ -11683,7 +11683,7 @@ fn cloud_response_boundary_guards_identity_permission_and_buffers() {
     assert!(!before["candidates"].as_array().unwrap().is_empty());
     for candidate in ["", "bad\nvalue"] {
         let result = read(unsafe {
-            msime_client_apply_online_candidate(
+            crate::ffi::candidates::apply_online_candidate(
                 handle,
                 query.as_ptr(),
                 query.len(),
@@ -11767,7 +11767,7 @@ fn cloud_candidate_requires_an_existing_local_candidate_page() {
     assert_eq!(candidates[0]["text"], "☁");
     let candidate = "你好";
     let result = read(unsafe {
-        msime_client_apply_online_candidate(
+        crate::ffi::candidates::apply_online_candidate(
             handle,
             query.as_ptr(),
             query.len(),
@@ -11798,7 +11798,7 @@ fn single_online_candidate_rejects_unknown_source() {
     let query = read(msime_client_online_query(handle))["value"].to_string();
     let candidate = "合成候选";
     let result = read(unsafe {
-        msime_client_apply_online_candidate(
+        crate::ffi::candidates::apply_online_candidate(
             handle,
             query.as_ptr(),
             query.len(),
@@ -11854,7 +11854,7 @@ fn direct_cloud_callbacks_follow_a_pending_disable() {
         } else {
             let candidate = "云候选";
             read(unsafe {
-                msime_client_apply_online_candidate(
+                crate::ffi::candidates::apply_online_candidate(
                     handle,
                     query.as_ptr(),
                     query.len(),
@@ -12538,7 +12538,7 @@ fn ai_queries_and_delivery_follow_pending_preferences() {
         } else {
             let candidate = "合成候选".as_bytes();
             read(unsafe {
-                msime_client_apply_online_candidate(
+                crate::ffi::candidates::apply_online_candidate(
                     handle,
                     query.as_ptr(),
                     query.len(),
@@ -24856,7 +24856,7 @@ fn english_online_host_builds_explicit_requests_and_revokes_them_immediately() {
         let query_bytes = serde_json::to_vec(&query).unwrap();
         let candidate = b"accessibility";
         let applied = read(unsafe {
-            msime_client_apply_online_candidate(
+            crate::ffi::candidates::apply_online_candidate(
                 handle,
                 query_bytes.as_ptr(),
                 query_bytes.len(),
@@ -24882,7 +24882,7 @@ fn english_online_host_builds_explicit_requests_and_revokes_them_immediately() {
             .any(|row| row["text"] == "accessibility"));
         assert_eq!(
             read(unsafe {
-                msime_client_apply_online_candidate(
+                crate::ffi::candidates::apply_online_candidate(
                     handle,
                     query_bytes.as_ptr(),
                     query_bytes.len(),
@@ -24902,7 +24902,7 @@ fn english_online_host_builds_explicit_requests_and_revokes_them_immediately() {
         let query_bytes = serde_json::to_vec(&query).unwrap();
         assert_eq!(
             read(unsafe {
-                msime_client_apply_online_candidate(
+                crate::ffi::candidates::apply_online_candidate(
                     handle,
                     query_bytes.as_ptr(),
                     query_bytes.len(),
