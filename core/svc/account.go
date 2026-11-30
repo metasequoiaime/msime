@@ -108,6 +108,14 @@ type accountPreferencesUploadAction struct {
 	PreferencesDirectory string `json:"preferences_directory"`
 }
 
+type accountPreferencesApplyAction struct {
+	_                    sjson.DenyUnknownFields
+	Operation            string              `json:"operation"`
+	PreferencesDirectory string              `json:"preferences_directory"`
+	UserID               string              `json:"user_id"`
+	Preferences          account.Preferences `json:"preferences"`
+}
+
 type accountGoogleChallengeAction struct {
 	_         sjson.DenyUnknownFields
 	Operation string  `json:"operation"`
@@ -633,6 +641,13 @@ func accountRequestCallWithHost(r *Request, d *Deps, c *wire.Core) []byte {
 	}
 	if d.Network == nil && request.Directory != nil && request.SessionStore == nil && operation.Operation == "preferences_upload" {
 		var action accountPreferencesUploadAction
+		if sjson.Unmarshal(request.Action, &action) != nil || action.Operation != operation.Operation || !accountPreferencesDirectoryValid(action.PreferencesDirectory) {
+			return Err(account.Invalid.Code(), nil)
+		}
+		return Err(account.Unavailable.Code(), nil)
+	}
+	if d.Network == nil && request.Directory != nil && request.SessionStore == nil && operation.Operation == "preferences_apply" {
+		var action accountPreferencesApplyAction
 		if sjson.Unmarshal(request.Action, &action) != nil || action.Operation != operation.Operation || !accountPreferencesDirectoryValid(action.PreferencesDirectory) {
 			return Err(account.Invalid.Code(), nil)
 		}
