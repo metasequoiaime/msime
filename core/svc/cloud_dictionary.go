@@ -42,7 +42,7 @@ func cloudDictionaryRegister(c *wire.Core, d *Deps) {
 
 func cloudDictionary(r *Request, d *Deps, snapshots *cloudSnapshotApplications) []byte {
 	if len(r.Params) == 0 || len(r.Params) > cloudDictionaryGoRequestLimit {
-		return cloudDictionaryRust(r, d.Rust)
+		return Err("invalid_cloud_dictionary", nil)
 	}
 	var call cloudDictionaryCall
 	if sjson.Unmarshal(r.Params, &call) != nil || len(call.Action) == 0 || string(call.Action) == "null" {

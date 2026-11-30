@@ -1,6 +1,7 @@
 package svc
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"net/http"
@@ -45,6 +46,17 @@ func TestCloudDictionaryBoundaryValidatesBeforeNetwork(t *testing.T) {
 		if after != before {
 			t.Fatalf("invalid input reached Rust: %s", input)
 		}
+	}
+}
+
+func TestCloudDictionaryOversizedRequestDoesNotFallBackToRust(t *testing.T) {
+	fake := &remainingRustFake{}
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	cloudDictionaryRegister(c, &Deps{Rust: fake})
+	got, err := c.Call(context.Background(), "cloud_dictionary", bytes.Repeat([]byte("x"), cloudDictionaryGoRequestLimit+1))
+	if err != nil || string(got) != `{"error":"invalid_cloud_dictionary","ok":false}` || fake.called("cloud_dictionary") {
+		t.Fatalf("oversized request = %s, err=%v rust=%v", got, err, fake.called("cloud_dictionary"))
 	}
 }
 
