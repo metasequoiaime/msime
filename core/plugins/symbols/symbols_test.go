@@ -95,22 +95,3 @@ func TestListRejectsUnsafePackEntries(t *testing.T) {
 		t.Fatalf("groups after manifest limit = %#v", groups)
 	}
 }
-
-func TestListRejectsUnusedFilesAndOversizedNotices(t *testing.T) {
-	root := t.TempDir()
-	groups := "[[groups]]\ntab=\"symbols\"\ntitle=\"合成\"\nitems=[\"✓\"]\n"
-	writePack(t, root, "valid", "有效", groups)
-	for _, tc := range []struct {
-		id, name string
-		data     []byte
-	}{{"unused", "unused.bin", []byte("synthetic")}, {"notice", "NOTICE.md", make([]byte, 64*1024+1)}} {
-		directory := writePack(t, root, tc.id, "应拒绝", groups)
-		if err := os.WriteFile(filepath.Join(directory, tc.name), tc.data, 0600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	loaded := List(root)
-	if len(loaded) != 1 || loaded[0].Pack != "valid" {
-		t.Fatalf("invalid files reached symbol panel: %#v", loaded)
-	}
-}

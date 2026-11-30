@@ -12,7 +12,7 @@ Status: implemented
 
 Go 在 `core/plugins/symbols` 中读取 `<plugins>/symbol_set/<id>/plugin.toml`，按 Rust 的数据包契约校验清单和目录，再返回 `PluginSymbolGroup` 的同形 JSON。包按清单名和 id 排序，组保留清单顺序。缺少 `plugins` 时返回空数组，相对插件路径和相对资源路径拒绝请求。
 
-清单读取复用[插件包快照加载器](2026-11-22-plugin-source-import-go.md)，从打开的目录读取，和安装共用文件及内容校验；目录、普通文件、符号链接、硬链接和清单大小沿用共享存储规则。未知字段、权限、组数量、项目数量、标题、关键词和项目文本的限制与 Rust 保持一致。普通 Engine 表情查询继续使用注入的 `EmojiCatalogEngine`，未注入时返回 `host_unavailable`。
+清单读取通过 `storage.OpenPrivateFileIn` 和有界读取完成，目录、普通文件、符号链接、硬链接和清单大小沿用共享存储规则。未知字段、权限、组数量、项目数量、标题、关键词和项目文本的限制与 Rust 保持一致。普通 Engine 表情查询继续使用注入的 `EmojiCatalogEngine`，未注入时返回 `host_unavailable`。
 
 ## Alternatives considered
 
@@ -22,5 +22,5 @@ Go 在 `core/plugins/symbols` 中读取 `<plugins>/symbol_set/<id>/plugin.toml`�
 ## Consequences
 
 - `emoji_catalog_request` 的插件符号组查询在 Go 路由中完成，不需要 Engine 资源目录或 Rust host-api。
-- Go 的查询与导入共用同一份清单和内容契约，Rust 尚未删除的实现通过共享夹具及实库对照检查。
+- Go 和 Rust 各自保留同一份清单契约，未来修改插件格式时必须同步两侧校验和测试。
 - 这只迁移了插件符号组查询，其他插件操作以及尚未迁移的 Rust 路由仍然保留，整体 Rust 核心迁移尚未完成。
