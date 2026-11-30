@@ -136,17 +136,17 @@ func dictionaryCollections(r *Request, d *Deps) []byte {
 				return Err("collections_invalid", nil)
 			}
 			if d.DictionaryHansEngine == nil {
-				return dictionaryCollectionsRust(r, rust)
+				return Err("engine_unavailable", nil)
 			}
 			value, err := d.DictionaryHansEngine.DictionaryHansEntries([]byte(*action.Text), options.Resources)
 			if err != nil {
-				return dictionaryCollectionsRust(r, rust)
+				return Err("engine_error", map[string]string{"detail": err.Error()})
 			}
 			var result struct {
 				Entries []collections.Word `json:"entries"`
 			}
 			if sjson.Unmarshal(value, &result) != nil || len(result.Entries) == 0 || dictionaryCollectionsHansRows(*action.Text) != len(result.Entries) {
-				return dictionaryCollectionsRust(r, rust)
+				return Err("engine_error", nil)
 			}
 			view, err := collections.ImportHans(directory, action.ID, dictionaryCollectionsOptional(action.Name), result.Entries)
 			if err != nil {
