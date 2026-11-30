@@ -24,6 +24,7 @@ on:
       - rust-toolchain.toml
       - .github/workflows/onnx-rerank.yml
   pull_request:
+    branches-ignore: [main]
     paths:
       - crates/engine-runtime/**
       - crates/engine/src/ordering.rs

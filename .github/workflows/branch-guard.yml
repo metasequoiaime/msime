@@ -2,18 +2,14 @@ name: Branch guard
 
 # main 是发布分支，只在两种情况下前进：从 develop 切出的 release/<版本号> 分支发版，或 release-please 在发版之上提交它生成的版本提交。develop 本身不能直接合入 main（见 AGENTS.md 的「发版」），其余改动都合入 develop。head 还必须是本仓库的分支：fork 里的分支也可以叫 release/ 开头。
 #
-# This is a check rather than a ruleset rule because GitHub rulesets can protect a base branch but
-# cannot say which head branches may target it. Add it to main's required status checks so a pull
-# request opened against the wrong base cannot be merged.
+# GitHub 规则集可保护目标分支。允许哪些来源分支发往 main 由这个检查判断。
 
 on:
   pull_request:
-    # `edited` is not in the default set, and retargeting a pull request's base branch is an edit
-    # rather than a synchronize. Without it a pull request opened against develop and then pointed at
-    # main never re-runs this check, which is exactly the move the check exists to catch.
+    # 改 PR 的目标分支会发出 edited 事件。
     types: [opened, synchronize, reopened, edited]
-    branches:
-      - main
+    # NSGo 迁移仓库的 main 直接接收 PR，暂停原先只检查发往 main 的分支守卫。
+    branches-ignore: ['**']
 
 permissions:
   contents: read

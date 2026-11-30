@@ -6,6 +6,7 @@ name: Pull request triage
 
 on:
   pull_request_target:
+    branches-ignore: [main]
     types: [opened, edited, synchronize, reopened, ready_for_review]
 
 concurrency:
