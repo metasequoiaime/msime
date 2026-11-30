@@ -363,21 +363,18 @@ pub unsafe extern "C" fn msime_client_session_store_register(
     })
 }
 
-/// 注销一个 store。Value 是这个 id 是否曾经注册。进行中的调用照常结束，最后一个结束时调用 `release`。
-#[no_mangle]
-pub extern "C" fn msime_client_session_store_unregister(session_store: u64) -> *mut c_char {
-    response(|| {
-        // 先出表、放开表锁，再取消进行中的 Google 登录；`entry` 最后在这里 drop，那时不持有任何锁。
-        let entry = stores().remove(&session_store);
-        Ok(Value::Bool(match entry {
-            Some(entry) => {
-                entry.account.cancel_google_sign_in();
-                drop(entry);
-                true
-            }
-            None => false,
-        }))
-    })
+#[cfg(test)]
+fn unregister_store(session_store: u64) -> bool {
+    // 先出表、放开表锁，再取消进行中的 Google 登录；`entry` 最后在这里 drop，那时不持有任何锁。
+    let entry = stores().remove(&session_store);
+    match entry {
+        Some(entry) => {
+            entry.account.cancel_google_sign_in();
+            drop(entry);
+            true
+        }
+        None => false,
+    }
 }
 
 #[cfg(test)]
@@ -542,7 +539,7 @@ pub(crate) mod tests {
     }
 
     pub(crate) fn unregister(id: u64) -> Value {
-        read(msime_client_session_store_unregister(id))
+        json!({ "ok": true, "value": unregister_store(id) })
     }
 
     /// 一份未过期的合成会话，按 Native 布局编码。

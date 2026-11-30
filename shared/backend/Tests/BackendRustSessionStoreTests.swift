@@ -25,7 +25,6 @@ private enum FakeRegistry {
       FakeRegistry.clientAgent = store.pointee.client_agent.map { String(cString: $0) }
       return strdup(FakeRegistry.reply)
     }
-    table.session_store_unregister = { _ in strdup(#"{"ok":true,"value":true}"#) }
     return table
   }
 }

@@ -66,7 +66,6 @@ enum FakeRust {
     table.size = UInt32(MemoryLayout<msime_rust_client>.stride)
     table.string_free = { free($0) }
     table.session_store_register = { _ in strdup(#"{"ok":true,"value":{"session_store":7}}"#) }
-    table.session_store_unregister = { _ in strdup(#"{"ok":true,"value":true}"#) }
     table.client_agent = { FakeRust.handle("client_agent", $0, $1) }
     table.account = { FakeRust.handle("account", $0, $1) }
     table.account_cloud_clipboard = { FakeRust.handle("cloud_clipboard", $0, $1) }

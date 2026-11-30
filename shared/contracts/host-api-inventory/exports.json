@@ -31,26 +31,26 @@
   ]
  },
  "totals": {
-  "header_functions": 289,
+  "header_functions": 288,
   "header_inline_helpers": 2,
   "header_types": 17,
-  "rust_no_mangle_exports": 289,
-  "exports": 289,
+  "rust_no_mangle_exports": 288,
+  "exports": 288,
   "declared_not_exported": [],
   "exported_not_declared": [],
   "by_group": {
    "A": 69,
    "B": 65,
    "C": 21,
-   "D": 134
+   "D": 133
   },
   "by_target_kind": {
    "engine": 111,
    "codec": 27,
-   "go": 143,
+   "go": 142,
    "native": 8
   },
-  "no_caller": 1,
+  "no_caller": 0,
   "per_process": {
    "macos-imk": 134,
    "macos-imk-swift-backend": 11,
@@ -71,10 +71,10 @@
    "nsgo-settings": 82,
    "tauri": 16
   },
-  "android_jni_entries": 186,
+  "android_jni_entries": 185,
   "android_jni_maps": {
    "engine-jni-shim": 46,
-   "core": 125,
+   "core": 124,
    "native-only": 15
   }
  },
@@ -267,7 +267,7 @@
    },
    "dispatch": {
     "excluded": "PROCESS_EXPORTS",
-    "line": 385
+    "line": 384
    },
    "caller_processes": [
     "harmony",
@@ -313,7 +313,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 195,
+   "header_line": 193,
    "signature": "char *msime_client_account(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -340,13 +340,13 @@
    "no_caller": false,
    "callers": {
     "android-app": [
-     "platforms/android/java/app/msime/android/account/AccountStore.java:111 -> platforms/android/native/client_jni.cpp:1381"
+     "platforms/android/java/app/msime/android/account/AccountStore.java:111 -> platforms/android/native/client_jni.cpp:1377"
     ],
     "android-ime": [
-     "platforms/android/java/app/msime/android/account/AccountStore.java:111 -> platforms/android/native/client_jni.cpp:1381"
+     "platforms/android/java/app/msime/android/account/AccountStore.java:111 -> platforms/android/native/client_jni.cpp:1377"
     ],
     "android-main": [
-     "platforms/android/java/app/msime/android/account/AccountStore.java:111 -> platforms/android/native/client_jni.cpp:1381"
+     "platforms/android/java/app/msime/android/account/AccountStore.java:111 -> platforms/android/native/client_jni.cpp:1377"
     ],
     "harmony": [
      "platforms/harmony/native/client_napi.cpp:687",
@@ -429,7 +429,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 105,
+   "header_line": 103,
    "signature": "char *msime_client_account_access_token(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -450,13 +450,13 @@
    "no_caller": false,
    "callers": {
     "android-app": [
-     "platforms/android/java/app/msime/android/account/AccountStore.java:124 -> platforms/android/native/client_jni.cpp:1384"
+     "platforms/android/java/app/msime/android/account/AccountStore.java:124 -> platforms/android/native/client_jni.cpp:1380"
     ],
     "android-ime": [
-     "platforms/android/java/app/msime/android/account/AccountStore.java:124 -> platforms/android/native/client_jni.cpp:1384"
+     "platforms/android/java/app/msime/android/account/AccountStore.java:124 -> platforms/android/native/client_jni.cpp:1380"
     ],
     "android-main": [
-     "platforms/android/java/app/msime/android/account/AccountStore.java:124 -> platforms/android/native/client_jni.cpp:1384"
+     "platforms/android/java/app/msime/android/account/AccountStore.java:124 -> platforms/android/native/client_jni.cpp:1380"
     ],
     "windows-server": [
      "platforms/windows/src/candidate/TranslationWorker.cpp:377"
@@ -486,7 +486,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 205,
+   "header_line": 203,
    "signature": "char *msime_client_account_chat_cancel(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -508,13 +508,13 @@
    "no_caller": false,
    "callers": {
     "android-app": [
-     "platforms/android/java/app/msime/android/account/RustAccount.java:204 -> platforms/android/native/client_jni.cpp:1432"
+     "platforms/android/java/app/msime/android/account/RustAccount.java:204 -> platforms/android/native/client_jni.cpp:1428"
     ],
     "android-ime": [
-     "platforms/android/java/app/msime/android/account/RustAccount.java:204 -> platforms/android/native/client_jni.cpp:1432"
+     "platforms/android/java/app/msime/android/account/RustAccount.java:204 -> platforms/android/native/client_jni.cpp:1428"
     ],
     "android-main": [
-     "platforms/android/java/app/msime/android/account/RustAccount.java:204 -> platforms/android/native/client_jni.cpp:1432"
+     "platforms/android/java/app/msime/android/account/RustAccount.java:204 -> platforms/android/native/client_jni.cpp:1428"
     ],
     "ios-app": [
      "platforms/ios/App/Sources/keyboard/KeyboardChatModel.swift:95 (via shared/backend/rust/MSIMERustClient.h)",
@@ -542,7 +542,7 @@
    "signal_group": null,
    "gap": "codec provider AI_CHAT is not in the G3 provider list (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:237-238); decision 10 adds it",
    "declared_in_header": true,
-   "header_line": 203,
+   "header_line": 201,
    "signature": "char *msime_client_account_chat_stream(const uint8_t *request, size_t length, msime_client_account_chat_delta_callback on_delta, void *context)",
    "exported_by_rust": true,
    "rust": {
@@ -564,13 +564,13 @@
    "no_caller": false,
    "callers": {
     "android-app": [
-     "platforms/android/java/app/msime/android/account/RustAccount.java:142 -> platforms/android/native/client_jni.cpp:1423"
+     "platforms/android/java/app/msime/android/account/RustAccount.java:142 -> platforms/android/native/client_jni.cpp:1419"
     ],
     "android-ime": [
-     "platforms/android/java/app/msime/android/account/RustAccount.java:142 -> platforms/android/native/client_jni.cpp:1423"
+     "platforms/android/java/app/msime/android/account/RustAccount.java:142 -> platforms/android/native/client_jni.cpp:1419"
     ],
     "android-main": [
-     "platforms/android/java/app/msime/android/account/RustAccount.java:142 -> platforms/android/native/client_jni.cpp:1423"
+     "platforms/android/java/app/msime/android/account/RustAccount.java:142 -> platforms/android/native/client_jni.cpp:1419"
     ],
     "ios-app": [
      "platforms/ios/App/Sources/keyboard/KeyboardChatModel.swift:95 (via shared/backend/rust/MSIMERustClient.h)"
@@ -597,7 +597,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 108,
+   "header_line": 106,
    "signature": "char *msime_client_account_cloud_clipboard(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -624,13 +624,13 @@
    "no_caller": false,
    "callers": {
     "android-app": [
-     "platforms/android/java/app/msime/android/account/RustAccount.java:122 -> platforms/android/native/client_jni.cpp:1387"
+     "platforms/android/java/app/msime/android/account/RustAccount.java:122 -> platforms/android/native/client_jni.cpp:1383"
     ],
     "android-ime": [
-     "platforms/android/java/app/msime/android/account/RustAccount.java:122 -> platforms/android/native/client_jni.cpp:1387"
+     "platforms/android/java/app/msime/android/account/RustAccount.java:122 -> platforms/android/native/client_jni.cpp:1383"
     ],
     "android-main": [
-     "platforms/android/java/app/msime/android/account/RustAccount.java:122 -> platforms/android/native/client_jni.cpp:1387"
+     "platforms/android/java/app/msime/android/account/RustAccount.java:122 -> platforms/android/native/client_jni.cpp:1383"
     ],
     "harmony": [
      "platforms/harmony/native/client_napi.cpp:699"
@@ -673,7 +673,7 @@
    "signal_group": null,
    "gap": "codec provider ACCOUNT_GLOSS is not in the G3 provider list (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:237-238); decision 10 adds it",
    "declared_in_header": true,
-   "header_line": 207,
+   "header_line": 205,
    "signature": "char *msime_client_account_gloss(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -693,7 +693,7 @@
    "no_caller": false,
    "callers": {
     "android-ime": [
-     "platforms/android/java/app/msime/android/voice/BackendTranslationClient.java:116 -> platforms/android/native/client_jni.cpp:1436"
+     "platforms/android/java/app/msime/android/voice/BackendTranslationClient.java:116 -> platforms/android/native/client_jni.cpp:1432"
     ],
     "ios-keyboard": [
      "platforms/ios/KeyboardExtension/Sources/candidate/CandidateTranslationStore.swift:225"
@@ -728,7 +728,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1371,
+   "header_line": 1369,
    "signature": "char *msime_client_account_harmony_settings_apply(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -763,7 +763,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1369,
+   "header_line": 1367,
    "signature": "char *msime_client_account_harmony_settings_export(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -798,7 +798,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1367,
+   "header_line": 1365,
    "signature": "char *msime_client_account_ios_settings_apply(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -834,7 +834,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1365,
+   "header_line": 1363,
    "signature": "char *msime_client_account_ios_settings_export(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -869,7 +869,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 197,
+   "header_line": 195,
    "signature": "char *msime_client_account_name(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -892,10 +892,10 @@
    "no_caller": false,
    "callers": {
     "android-app": [
-     "platforms/android/java/app/msime/android/account/AccountNamePolicy.java:17 -> platforms/android/native/client_jni.cpp:1378"
+     "platforms/android/java/app/msime/android/account/AccountNamePolicy.java:17 -> platforms/android/native/client_jni.cpp:1374"
     ],
     "android-main": [
-     "platforms/android/java/app/msime/android/account/AccountNamePolicy.java:17 -> platforms/android/native/client_jni.cpp:1378"
+     "platforms/android/java/app/msime/android/account/AccountNamePolicy.java:17 -> platforms/android/native/client_jni.cpp:1374"
     ],
     "harmony": [
      "platforms/harmony/native/client_napi.cpp:351"
@@ -929,7 +929,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1363,
+   "header_line": 1361,
    "signature": "char *msime_client_account_settings_apply(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -972,7 +972,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1361,
+   "header_line": 1359,
    "signature": "char *msime_client_account_settings_export(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -1017,7 +1017,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 797,
+   "header_line": 795,
    "signature": "char *msime_client_ai_endpoint_check(const uint8_t *endpoint, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -1094,7 +1094,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 821,
+   "header_line": 819,
    "signature": "char *msime_client_ai_http_request(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -1134,7 +1134,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 805,
+   "header_line": 803,
    "signature": "char *msime_client_ai_models(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -1174,7 +1174,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 807,
+   "header_line": 805,
    "signature": "char *msime_client_ai_provider_catalog(void)",
    "exported_by_rust": true,
    "rust": {
@@ -1214,7 +1214,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 811,
+   "header_line": 809,
    "signature": "char *msime_client_ai_provider_update(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -1253,7 +1253,7 @@
    "signal_group": "A",
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1047,
+   "header_line": 1045,
    "signature": "char *msime_client_ai_request_for_query(uint64_t session, const uint8_t *query, size_t query_length)",
    "exported_by_rust": true,
    "rust": {
@@ -1316,7 +1316,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 222,
+   "header_line": 220,
    "signature": "char *msime_client_ai_skin_cancel(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -1340,13 +1340,13 @@
    "no_caller": false,
    "callers": {
     "android-app": [
-     "platforms/android/java/app/msime/android/account/RustAccount.java:205 -> platforms/android/native/client_jni.cpp:1452"
+     "platforms/android/java/app/msime/android/account/RustAccount.java:205 -> platforms/android/native/client_jni.cpp:1448"
     ],
     "android-ime": [
-     "platforms/android/java/app/msime/android/account/RustAccount.java:205 -> platforms/android/native/client_jni.cpp:1452"
+     "platforms/android/java/app/msime/android/account/RustAccount.java:205 -> platforms/android/native/client_jni.cpp:1448"
     ],
     "android-main": [
-     "platforms/android/java/app/msime/android/account/RustAccount.java:205 -> platforms/android/native/client_jni.cpp:1452"
+     "platforms/android/java/app/msime/android/account/RustAccount.java:205 -> platforms/android/native/client_jni.cpp:1448"
     ],
     "harmony": [
      "platforms/harmony/native/client_napi.cpp:353"
@@ -1379,7 +1379,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 220,
+   "header_line": 218,
    "signature": "char *msime_client_ai_skin_generate(const uint8_t *request, size_t length, msime_client_ai_skin_progress_callback progress, void *context)",
    "exported_by_rust": true,
    "rust": {
@@ -1402,13 +1402,13 @@
    "no_caller": false,
    "callers": {
     "android-app": [
-     "platforms/android/java/app/msime/android/account/RustAccount.java:186 -> platforms/android/native/client_jni.cpp:1443"
+     "platforms/android/java/app/msime/android/account/RustAccount.java:186 -> platforms/android/native/client_jni.cpp:1439"
     ],
     "android-ime": [
-     "platforms/android/java/app/msime/android/account/RustAccount.java:186 -> platforms/android/native/client_jni.cpp:1443"
+     "platforms/android/java/app/msime/android/account/RustAccount.java:186 -> platforms/android/native/client_jni.cpp:1439"
     ],
     "android-main": [
-     "platforms/android/java/app/msime/android/account/RustAccount.java:186 -> platforms/android/native/client_jni.cpp:1443"
+     "platforms/android/java/app/msime/android/account/RustAccount.java:186 -> platforms/android/native/client_jni.cpp:1439"
     ],
     "harmony": [
      "platforms/harmony/native/client_napi.cpp:828"
@@ -1438,7 +1438,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 771,
+   "header_line": 769,
    "signature": "char *msime_client_ai_translation_http_request(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -1497,7 +1497,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 773,
+   "header_line": 771,
    "signature": "bool msime_client_ai_translation_reply_failed(const uint8_t *body, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -1507,7 +1507,7 @@
    },
    "dispatch": {
     "excluded": "PROCESS_EXPORTS",
-    "line": 380
+    "line": 379
    },
    "caller_processes": [
     "android-ime"
@@ -1536,7 +1536,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 760,
+   "header_line": 758,
    "signature": "char *msime_client_aliyun_translation(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -1579,7 +1579,7 @@
    "signal_group": "A",
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1022,
+   "header_line": 1020,
    "signature": "char *msime_client_all_candidates(uint64_t session)",
    "exported_by_rust": true,
    "rust": {
@@ -1656,7 +1656,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 390,
+   "header_line": 388,
    "signature": "char *msime_client_app_theme_catalog(void)",
    "exported_by_rust": true,
    "rust": {
@@ -1703,7 +1703,7 @@
    "signal_group": "A",
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1068,
+   "header_line": 1066,
    "signature": "char *msime_client_apply_cloud_response(uint64_t session, const uint8_t *query, size_t query_length, const uint8_t *body, size_t body_length)",
    "exported_by_rust": true,
    "rust": {
@@ -1773,7 +1773,7 @@
    "signal_group": "A",
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1228,
+   "header_line": 1226,
    "signature": "char *msime_client_apply_online_candidates(uint64_t session, const uint8_t *query, size_t query_length, const uint8_t *candidates, size_t candidates_length, uint8_t source)",
    "exported_by_rust": true,
    "rust": {
@@ -1853,7 +1853,7 @@
    "signal_group": "A",
    "gap": null,
    "declared_in_header": true,
-   "header_line": 847,
+   "header_line": 845,
    "signature": "char *msime_client_apply_translations(uint64_t session, uint64_t generation, const uint8_t *translations, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -1932,7 +1932,7 @@
    "signal_group": "A",
    "gap": null,
    "declared_in_header": true,
-   "header_line": 935,
+   "header_line": 933,
    "signature": "char *msime_client_balance_paired_punctuation_after_auto_close(uint64_t session, uint8_t opening)",
    "exported_by_rust": true,
    "rust": {
@@ -2006,7 +2006,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1395,
+   "header_line": 1393,
    "signature": "char *msime_client_call(const uint8_t *method, size_t method_length, const uint8_t *params, size_t params_length)",
    "exported_by_rust": true,
    "rust": {
@@ -2016,7 +2016,7 @@
    },
    "dispatch": {
     "excluded": "PROCESS_EXPORTS",
-    "line": 386
+    "line": 385
    },
    "caller_processes": [
     "android-app",
@@ -2030,9 +2030,9 @@
      "platforms/android/java/app/msime/android/core/NativeClient.java:740",
      "platforms/android/java/app/msime/android/core/NativeClient.java:743",
      "platforms/android/java/app/msime/android/core/NativeClient.java:746",
-     "platforms/android/java/app/msime/android/home/NsgoHostHandlers.java:235 -> platforms/android/native/client_jni.cpp:1394",
-     "platforms/android/java/app/msime/android/home/NsgoHostHandlers.java:276 -> platforms/android/native/client_jni.cpp:1394",
-     "platforms/android/java/app/msime/android/home/NsgoHostHandlers.java:282 -> platforms/android/native/client_jni.cpp:1394"
+     "platforms/android/java/app/msime/android/home/NsgoHostHandlers.java:235 -> platforms/android/native/client_jni.cpp:1390",
+     "platforms/android/java/app/msime/android/home/NsgoHostHandlers.java:276 -> platforms/android/native/client_jni.cpp:1390",
+     "platforms/android/java/app/msime/android/home/NsgoHostHandlers.java:282 -> platforms/android/native/client_jni.cpp:1390"
     ],
     "android-ime": [
      "platforms/android/java/app/msime/android/core/NativeClient.java:740",
@@ -2077,7 +2077,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 388,
+   "header_line": 386,
    "signature": "char *msime_client_candidate_color_update(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -2121,7 +2121,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 852,
+   "header_line": 850,
    "signature": "char *msime_client_candidate_gloss_request(const uint8_t *request, size_t request_length, const uint8_t *resources, size_t resources_length)",
    "exported_by_rust": true,
    "rust": {
@@ -2195,7 +2195,7 @@
    "signal_group": "A",
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1024,
+   "header_line": 1022,
    "signature": "char *msime_client_candidate_range(uint64_t session, size_t start, size_t count)",
    "exported_by_rust": true,
    "rust": {
@@ -2234,7 +2234,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 527,
+   "header_line": 525,
    "signature": "char *msime_client_candidate_skin_editor(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -2275,7 +2275,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 586,
+   "header_line": 584,
    "signature": "char *msime_client_capture_clipboard_history(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -2333,7 +2333,7 @@
    "signal_group": "A",
    "gap": null,
    "declared_in_header": true,
-   "header_line": 916,
+   "header_line": 914,
    "signature": "char *msime_client_character(uint64_t session, uint8_t ascii, bool shift)",
    "exported_by_rust": true,
    "rust": {
@@ -2436,7 +2436,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 419,
+   "header_line": 417,
    "signature": "char *msime_client_check_toggle_hotkey(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -2475,7 +2475,7 @@
    "signal_group": "A",
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1002,
+   "header_line": 1000,
    "signature": "char *msime_client_choose_nine_key_spelling(uint64_t session, uint64_t generation, size_t index)",
    "exported_by_rust": true,
    "rust": {
@@ -2537,7 +2537,7 @@
    "signal_group": "A",
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1000,
+   "header_line": 998,
    "signature": "char *msime_client_clear_candidate_position(uint64_t session, uint64_t generation, size_t index)",
    "exported_by_rust": true,
    "rust": {
@@ -2611,7 +2611,7 @@
    "signal_group": "A",
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1235,
+   "header_line": 1233,
    "signature": "char *msime_client_clear_online_candidates(uint64_t session, uint8_t source)",
    "exported_by_rust": true,
    "rust": {
@@ -2669,7 +2669,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 103,
+   "header_line": 101,
    "signature": "char *msime_client_client_agent(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -2697,13 +2697,13 @@
    "no_caller": false,
    "callers": {
     "android-app": [
-     "platforms/android/java/app/msime/android/account/AccountStore.java:96 -> platforms/android/native/client_jni.cpp:1375"
+     "platforms/android/java/app/msime/android/account/AccountStore.java:96 -> platforms/android/native/client_jni.cpp:1371"
     ],
     "android-ime": [
-     "platforms/android/java/app/msime/android/account/AccountStore.java:96 -> platforms/android/native/client_jni.cpp:1375"
+     "platforms/android/java/app/msime/android/account/AccountStore.java:96 -> platforms/android/native/client_jni.cpp:1371"
     ],
     "android-main": [
-     "platforms/android/java/app/msime/android/account/AccountStore.java:96 -> platforms/android/native/client_jni.cpp:1375"
+     "platforms/android/java/app/msime/android/account/AccountStore.java:96 -> platforms/android/native/client_jni.cpp:1371"
     ],
     "harmony": [
      "platforms/harmony/native/client_napi.cpp:349"
@@ -2759,7 +2759,7 @@
    "signal_group": null,
    "gap": "codec provider CLIPBOARD_E2E is not in the G3 provider list (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:237-238); decision 10 adds it",
    "declared_in_header": true,
-   "header_line": 1095,
+   "header_line": 1093,
    "signature": "char *msime_client_cloud_clipboard_e2e(const uint8_t *request, size_t request_length)",
    "exported_by_rust": true,
    "rust": {
@@ -2810,7 +2810,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1089,
+   "header_line": 1087,
    "signature": "char *msime_client_cloud_clipboard_provider_request(const uint8_t *request, size_t request_length, const uint8_t *socket_path, size_t socket_length)",
    "exported_by_rust": true,
    "rust": {
@@ -2855,7 +2855,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 110,
+   "header_line": 108,
    "signature": "char *msime_client_cloud_clipboard_source(const uint8_t *directory, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -2933,7 +2933,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 116,
+   "header_line": 114,
    "signature": "char *msime_client_cloud_clipboard_webdav_probe(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -3008,7 +3008,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 227,
+   "header_line": 225,
    "signature": "char *msime_client_cloud_dictionary(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -3060,7 +3060,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1083,
+   "header_line": 1081,
    "signature": "char *msime_client_cloud_dictionary_provider_request(const uint8_t *request, size_t request_length, const uint8_t *socket_path, size_t socket_length)",
    "exported_by_rust": true,
    "rust": {
@@ -3101,7 +3101,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1065,
+   "header_line": 1063,
    "signature": "char *msime_client_cloud_request_url(const uint8_t *query, size_t query_length)",
    "exported_by_rust": true,
    "rust": {
@@ -3156,7 +3156,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1386,
+   "header_line": 1384,
    "signature": "char *msime_client_cloud_sync(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -3178,16 +3178,16 @@
    "no_caller": false,
    "callers": {
     "android-app": [
-     "platforms/android/java/app/msime/android/account/RustCloudSync.java:272 -> platforms/android/native/client_jni.cpp:1462",
-     "platforms/android/java/app/msime/android/account/SyncSignals.java:129 -> platforms/android/native/client_jni.cpp:1462"
+     "platforms/android/java/app/msime/android/account/RustCloudSync.java:272 -> platforms/android/native/client_jni.cpp:1458",
+     "platforms/android/java/app/msime/android/account/SyncSignals.java:129 -> platforms/android/native/client_jni.cpp:1458"
     ],
     "android-ime": [
-     "platforms/android/java/app/msime/android/account/RustCloudSync.java:272 -> platforms/android/native/client_jni.cpp:1462",
-     "platforms/android/java/app/msime/android/account/SyncSignals.java:129 -> platforms/android/native/client_jni.cpp:1462"
+     "platforms/android/java/app/msime/android/account/RustCloudSync.java:272 -> platforms/android/native/client_jni.cpp:1458",
+     "platforms/android/java/app/msime/android/account/SyncSignals.java:129 -> platforms/android/native/client_jni.cpp:1458"
     ],
     "android-main": [
-     "platforms/android/java/app/msime/android/account/RustCloudSync.java:272 -> platforms/android/native/client_jni.cpp:1462",
-     "platforms/android/java/app/msime/android/account/SyncSignals.java:129 -> platforms/android/native/client_jni.cpp:1462"
+     "platforms/android/java/app/msime/android/account/RustCloudSync.java:272 -> platforms/android/native/client_jni.cpp:1458",
+     "platforms/android/java/app/msime/android/account/SyncSignals.java:129 -> platforms/android/native/client_jni.cpp:1458"
     ],
     "ios-app": [
      "platforms/ios/App/Sources/account/CloudSync.swift:67 (via shared/backend/rust/MSIMERustClient.h)",
@@ -3215,7 +3215,7 @@
    "signal_group": "A",
    "gap": null,
    "declared_in_header": true,
-   "header_line": 973,
+   "header_line": 971,
    "signature": "char *msime_client_command(uint64_t session, uint32_t command)",
    "exported_by_rust": true,
    "rust": {
@@ -3361,7 +3361,7 @@
    "signal_group": "A",
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1279,
+   "header_line": 1277,
    "signature": "bool msime_client_commit_sound(uint64_t session)",
    "exported_by_rust": true,
    "rust": {
@@ -3401,7 +3401,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1355,
+   "header_line": 1353,
    "signature": "char *msime_client_common_phrases(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -3464,7 +3464,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 216,
+   "header_line": 214,
    "signature": "char *msime_client_community(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -3489,13 +3489,13 @@
    "no_caller": false,
    "callers": {
     "android-app": [
-     "platforms/android/java/app/msime/android/account/RustAccount.java:111 -> platforms/android/native/client_jni.cpp:1439"
+     "platforms/android/java/app/msime/android/account/RustAccount.java:111 -> platforms/android/native/client_jni.cpp:1435"
     ],
     "android-ime": [
-     "platforms/android/java/app/msime/android/account/RustAccount.java:111 -> platforms/android/native/client_jni.cpp:1439"
+     "platforms/android/java/app/msime/android/account/RustAccount.java:111 -> platforms/android/native/client_jni.cpp:1435"
     ],
     "android-main": [
-     "platforms/android/java/app/msime/android/account/RustAccount.java:111 -> platforms/android/native/client_jni.cpp:1439"
+     "platforms/android/java/app/msime/android/account/RustAccount.java:111 -> platforms/android/native/client_jni.cpp:1435"
     ],
     "harmony": [
      "platforms/harmony/native/client_napi.cpp:691"
@@ -3548,7 +3548,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 567,
+   "header_line": 565,
    "signature": "char *msime_client_community_resource_library(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -3594,7 +3594,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1253,
+   "header_line": 1251,
    "signature": "char *msime_client_convert_to_traditional(const uint8_t *text, size_t length, uint32_t variant)",
    "exported_by_rust": true,
    "rust": {
@@ -3650,7 +3650,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 263,
+   "header_line": 261,
    "signature": "char *msime_client_create(const uint8_t *options, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -3740,7 +3740,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 932,
+   "header_line": 930,
    "signature": "char *msime_client_cross_commit_spacing(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -3775,7 +3775,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 542,
+   "header_line": 540,
    "signature": "char *msime_client_custom_skin_library(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -3826,7 +3826,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 755,
+   "header_line": 753,
    "signature": "char *msime_client_custom_translation_http_request(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -3889,7 +3889,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 758,
+   "header_line": 756,
    "signature": "char *msime_client_custom_translation_plan(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -3932,7 +3932,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 839,
+   "header_line": 837,
    "signature": "bool msime_client_custom_translation_reply_failed(const uint8_t *body, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -3942,7 +3942,7 @@
    },
    "dispatch": {
     "excluded": "PROCESS_EXPORTS",
-    "line": 381
+    "line": 380
    },
    "caller_processes": [
     "android-ime",
@@ -3975,7 +3975,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 365,
+   "header_line": 363,
    "signature": "char *msime_client_default_preferences(void)",
    "exported_by_rust": true,
    "rust": {
@@ -4044,7 +4044,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 588,
+   "header_line": 586,
    "signature": "char *msime_client_desktop_clipboard_history(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -4100,7 +4100,7 @@
    "signal_group": "A",
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1387,
+   "header_line": 1385,
    "signature": "char *msime_client_destroy(uint64_t session)",
    "exported_by_rust": true,
    "rust": {
@@ -4187,7 +4187,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1359,
+   "header_line": 1357,
    "signature": "char *msime_client_diagnostic_bundle(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -4230,7 +4230,7 @@
    "signal_group": null,
    "gap": "其他写动作、同步与五笔查码适配器的剩余契约差异仍待迁移。 未迁移动作仍经 core/svc/dictionary.go:55。",
    "declared_in_header": true,
-   "header_line": 297,
+   "header_line": 295,
    "signature": "char *msime_client_dictionary(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -4325,7 +4325,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1357,
+   "header_line": 1355,
    "signature": "char *msime_client_dictionary_collections(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -4392,7 +4392,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 327,
+   "header_line": 325,
    "signature": "char *msime_client_dictionary_hans_entries(const uint8_t *text, size_t text_length, const uint8_t *resources, size_t resources_length)",
    "exported_by_rust": true,
    "rust": {
@@ -4439,7 +4439,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 332,
+   "header_line": 330,
    "signature": "char *msime_client_dictionary_import_entries(const uint8_t *request, size_t request_length, const uint8_t *resources, size_t resources_length)",
    "exported_by_rust": true,
    "rust": {
@@ -4482,7 +4482,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 580,
+   "header_line": 578,
    "signature": "char *msime_client_dictionary_manifest(const uint8_t *resources, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -4521,7 +4521,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 330,
+   "header_line": 328,
    "signature": "char *msime_client_dictionary_scel_text(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -4585,7 +4585,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 118,
+   "header_line": 116,
    "signature": "char *msime_client_dictionary_sync(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -4661,7 +4661,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 120,
+   "header_line": 118,
    "signature": "char *msime_client_dictionary_sync_start(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -4708,7 +4708,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 122,
+   "header_line": 120,
    "signature": "bool msime_client_dictionary_sync_stop(uint32_t timeout_ms)",
    "exported_by_rust": true,
    "rust": {
@@ -4755,7 +4755,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 325,
+   "header_line": 323,
    "signature": "char *msime_client_dictionary_validate(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -4794,7 +4794,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1180,
+   "header_line": 1178,
    "signature": "bool msime_client_doubao_audio_frame(int32_t sequence, const uint8_t *pcm, size_t pcm_length, bool final_chunk, uint8_t *output, size_t output_capacity, size_t *output_length)",
    "exported_by_rust": true,
    "rust": {
@@ -4804,7 +4804,7 @@
    },
    "dispatch": {
     "excluded": "PROCESS_EXPORTS",
-    "line": 378
+    "line": 377
    },
    "caller_processes": [
     "android-ime",
@@ -4851,7 +4851,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1159,
+   "header_line": 1157,
    "signature": "char *msime_client_doubao_auth_headers(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -4890,7 +4890,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1170,
+   "header_line": 1168,
    "signature": "char *msime_client_doubao_decode_frame(const uint8_t *frame, size_t frame_length)",
    "exported_by_rust": true,
    "rust": {
@@ -4900,7 +4900,7 @@
    },
    "dispatch": {
     "excluded": "BINARY_EXPORTS",
-    "line": 390
+    "line": 389
    },
    "caller_processes": [
     "android-ime",
@@ -4946,7 +4946,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1174,
+   "header_line": 1172,
    "signature": "bool msime_client_doubao_start_frame(bool enable_itn, bool enable_punc, bool enable_ddc, const uint8_t *boosting_table_id, size_t boosting_table_id_length, uint8_t *output, size_t output_capacity, size_t *output_length)",
    "exported_by_rust": true,
    "rust": {
@@ -4956,7 +4956,7 @@
    },
    "dispatch": {
     "excluded": "PROCESS_EXPORTS",
-    "line": 377
+    "line": 376
    },
    "caller_processes": [
     "android-ime",
@@ -5003,7 +5003,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1151,
+   "header_line": 1149,
    "signature": "char *msime_client_emoji_catalog_request(const uint8_t *query, size_t query_length, const uint8_t *resources, size_t resources_length)",
    "exported_by_rust": true,
    "rust": {
@@ -5081,7 +5081,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1135,
+   "header_line": 1133,
    "signature": "char *msime_client_emoji_provider_request(const uint8_t *query, size_t query_length, const uint8_t *socket_path, size_t socket_length)",
    "exported_by_rust": true,
    "rust": {
@@ -5118,7 +5118,7 @@
    "signal_group": "A",
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1031,
+   "header_line": 1029,
    "signature": "char *msime_client_english_completions(uint64_t session, const uint8_t *prefix, size_t prefix_length, size_t limit)",
    "exported_by_rust": true,
    "rust": {
@@ -5161,7 +5161,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 875,
+   "header_line": 873,
    "signature": "char *msime_client_english_completions_request(const uint8_t *request, size_t request_length, const uint8_t *resources, size_t resources_length)",
    "exported_by_rust": true,
    "rust": {
@@ -5209,7 +5209,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 99,
+   "header_line": 97,
    "signature": "char *msime_client_ensure_anonymous_account(const uint8_t *directory, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -5244,7 +5244,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 101,
+   "header_line": 99,
    "signature": "char *msime_client_ensure_anonymous_account_with_agent(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -5301,7 +5301,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 372,
+   "header_line": 370,
    "signature": "char *msime_client_export_settings(const uint8_t *directory, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -5345,7 +5345,7 @@
    "signal_group": "A",
    "gap": null,
    "declared_in_header": true,
-   "header_line": 997,
+   "header_line": 995,
    "signature": "char *msime_client_fix_candidate_position(uint64_t session, uint64_t generation, size_t index, uint8_t position)",
    "exported_by_rust": true,
    "rust": {
@@ -5419,7 +5419,7 @@
    "signal_group": null,
    "gap": "ABI 1.2 has no process-wide flush (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:184-213); G1 needs one, or hosts flush each input handle",
    "declared_in_header": true,
-   "header_line": 1389,
+   "header_line": 1387,
    "signature": "char *msime_client_flush_all(void)",
    "exported_by_rust": true,
    "rust": {
@@ -5454,7 +5454,7 @@
    "signal_group": "A",
    "gap": null,
    "declared_in_header": true,
-   "header_line": 610,
+   "header_line": 608,
    "signature": "char *msime_client_focus(uint64_t session, bool focused)",
    "exported_by_rust": true,
    "rust": {
@@ -5540,7 +5540,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 837,
+   "header_line": 835,
    "signature": "char *msime_client_format_translation_gloss(const uint8_t *text, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -5575,7 +5575,7 @@
    "signal_group": "A",
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1012,
+   "header_line": 1010,
    "signature": "char *msime_client_glide(uint64_t session, const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -5633,7 +5633,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 865,
+   "header_line": 863,
    "signature": "char *msime_client_gloss_breakdown_request(const uint8_t *request, size_t request_length, const uint8_t *resources, size_t resources_length)",
    "exported_by_rust": true,
    "rust": {
@@ -5668,7 +5668,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 161,
+   "header_line": 159,
    "signature": "char *msime_client_google_loopback(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -5678,7 +5678,7 @@
    },
    "dispatch": {
     "excluded": "PROCESS_EXPORTS",
-    "line": 383
+    "line": 382
    },
    "caller_processes": [
     "harmony"
@@ -5703,7 +5703,7 @@
    "signal_group": "A",
    "gap": null,
    "declared_in_header": true,
-   "header_line": 900,
+   "header_line": 898,
    "signature": "char *msime_client_grid_helpcode(uint64_t session, uint8_t op, uint8_t letter)",
    "exported_by_rust": true,
    "rust": {
@@ -5745,7 +5745,7 @@
    "signal_group": "A",
    "gap": null,
    "declared_in_header": true,
-   "header_line": 897,
+   "header_line": 895,
    "signature": "char *msime_client_grid_key(uint64_t session, uint8_t letter)",
    "exported_by_rust": true,
    "rust": {
@@ -5849,7 +5849,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1129,
+   "header_line": 1127,
    "signature": "char *msime_client_handwriting_local_request(const uint8_t *query, size_t query_length, const uint8_t *model_path, size_t model_length)",
    "exported_by_rust": true,
    "rust": {
@@ -5886,7 +5886,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1123,
+   "header_line": 1121,
    "signature": "char *msime_client_handwriting_provider_request(const uint8_t *query, size_t query_length, const uint8_t *socket_path, size_t socket_length)",
    "exported_by_rust": true,
    "rust": {
@@ -5927,7 +5927,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 480,
+   "header_line": 478,
    "signature": "char *msime_client_helpcode_schemas(const uint8_t *resources, size_t length, const uint8_t *state_root, size_t state_root_length)",
    "exported_by_rust": true,
    "rust": {
@@ -5971,7 +5971,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1265,
+   "header_line": 1263,
    "signature": "char *msime_client_host_capabilities(const uint8_t *platform, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -6019,7 +6019,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 374,
+   "header_line": 372,
    "signature": "char *msime_client_import_settings(const uint8_t *directory, size_t directory_length, uint64_t expected_revision, const uint8_t *document, size_t document_length)",
    "exported_by_rust": true,
    "rust": {
@@ -6063,7 +6063,7 @@
    "signal_group": "A",
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1308,
+   "header_line": 1306,
    "signature": "uint32_t msime_client_key(uint64_t session, uint32_t key)",
    "exported_by_rust": true,
    "rust": {
@@ -6132,7 +6132,7 @@
    "signal_group": "A",
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1278,
+   "header_line": 1276,
    "signature": "bool msime_client_key_sound(uint64_t session, uint32_t key_class)",
    "exported_by_rust": true,
    "rust": {
@@ -6172,7 +6172,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1323,
+   "header_line": 1321,
    "signature": "char *msime_client_key_sound_pack(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -6227,7 +6227,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 548,
+   "header_line": 546,
    "signature": "char *msime_client_keyboard_skin_design(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -6268,7 +6268,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 561,
+   "header_line": 559,
    "signature": "char *msime_client_keyboard_skin_trial(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -6307,7 +6307,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 908,
+   "header_line": 906,
    "signature": "char *msime_client_language_cycle(bool enabled, uint8_t mode, uint8_t scheme, int8_t last_chinese_scheme, bool has_composition)",
    "exported_by_rust": true,
    "rust": {
@@ -6346,7 +6346,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 831,
+   "header_line": 829,
    "signature": "char *msime_client_learned_translation_request(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -6381,7 +6381,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1262,
+   "header_line": 1260,
    "signature": "char *msime_client_list_font_families(void)",
    "exported_by_rust": true,
    "rust": {
@@ -6425,7 +6425,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 582,
+   "header_line": 580,
    "signature": "char *msime_client_load_clipboard_history(const uint8_t *directory, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -6464,7 +6464,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 407,
+   "header_line": 405,
    "signature": "char *msime_client_load_preferences(const uint8_t *directory, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -6625,7 +6625,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 727,
+   "header_line": 725,
    "signature": "char *msime_client_local_translation(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -6660,7 +6660,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 737,
+   "header_line": 735,
    "signature": "void msime_client_local_translation_cancel(const uint8_t *request_id, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -6715,7 +6715,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 726,
+   "header_line": 724,
    "signature": "char *msime_client_local_translation_catalog(void)",
    "exported_by_rust": true,
    "rust": {
@@ -6763,7 +6763,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 732,
+   "header_line": 730,
    "signature": "char *msime_client_local_translation_query(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -6816,7 +6816,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 736,
+   "header_line": 734,
    "signature": "char *msime_client_local_translation_settings(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -6868,7 +6868,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 739,
+   "header_line": 737,
    "signature": "void msime_client_local_translation_shutdown(void)",
    "exported_by_rust": true,
    "rust": {
@@ -6903,7 +6903,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1269,
+   "header_line": 1267,
    "signature": "char *msime_client_mcp_install(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -6944,7 +6944,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1267,
+   "header_line": 1265,
    "signature": "char *msime_client_mcp_status(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -6988,7 +6988,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 413,
+   "header_line": 411,
    "signature": "char *msime_client_migrate_android_key_layout(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -7035,7 +7035,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 590,
+   "header_line": 588,
    "signature": "char *msime_client_mobile_clipboard_history(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -7095,7 +7095,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 381,
+   "header_line": 379,
    "signature": "char *msime_client_mobile_voice_configuration(const uint8_t *directory, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -7143,7 +7143,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 633,
+   "header_line": 631,
    "signature": "char *msime_client_mobile_voice_policy(const uint8_t *provider, size_t provider_length, const uint8_t *auth_mode, size_t auth_mode_length)",
    "exported_by_rust": true,
    "rust": {
@@ -7178,7 +7178,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 630,
+   "header_line": 628,
    "signature": "char *msime_client_mobile_voice_polish_status(bool enabled, bool configured, bool has_token)",
    "exported_by_rust": true,
    "rust": {
@@ -7213,7 +7213,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 625,
+   "header_line": 623,
    "signature": "char *msime_client_mobile_voice_status(const uint8_t *provider, size_t provider_length, bool resolved, bool platform_available, bool model_ready, bool runtime_ready)",
    "exported_by_rust": true,
    "rust": {
@@ -7252,7 +7252,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1325,
+   "header_line": 1323,
    "signature": "char *msime_client_music_pack(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -7287,7 +7287,7 @@
    "signal_group": "A",
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1280,
+   "header_line": 1278,
    "signature": "bool msime_client_music_set_active(uint64_t session, bool active)",
    "exported_by_rust": true,
    "rust": {
@@ -7327,7 +7327,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 398,
+   "header_line": 396,
    "signature": "char *msime_client_nine_key_shuangpin_layout(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -7398,7 +7398,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 767,
+   "header_line": 765,
    "signature": "char *msime_client_niutrans_translation_http_request(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -7457,7 +7457,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 840,
+   "header_line": 838,
    "signature": "bool msime_client_niutrans_translation_reply_failed(const uint8_t *body, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -7467,7 +7467,7 @@
    },
    "dispatch": {
     "excluded": "PROCESS_EXPORTS",
-    "line": 382
+    "line": 381
    },
    "caller_processes": [
     "android-ime",
@@ -7500,7 +7500,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 145,
+   "header_line": 143,
    "signature": "char *msime_client_notice_dismiss(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -7555,7 +7555,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 143,
+   "header_line": 141,
    "signature": "char *msime_client_notices(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -7610,7 +7610,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1077,
+   "header_line": 1075,
    "signature": "char *msime_client_online_provider_request(const uint8_t *query, size_t query_length, const uint8_t *socket_path, size_t socket_length)",
    "exported_by_rust": true,
    "rust": {
@@ -7660,7 +7660,7 @@
    "signal_group": "A",
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1043,
+   "header_line": 1041,
    "signature": "char *msime_client_online_query(uint64_t session)",
    "exported_by_rust": true,
    "rust": {
@@ -7745,7 +7745,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 823,
+   "header_line": 821,
    "signature": "char *msime_client_parse_ai_response(const uint8_t *body, size_t length, uint8_t limit)",
    "exported_by_rust": true,
    "rust": {
@@ -7797,7 +7797,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 772,
+   "header_line": 770,
    "signature": "char *msime_client_parse_ai_translation_response(const uint8_t *body, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -7856,7 +7856,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 843,
+   "header_line": 841,
    "signature": "char *msime_client_parse_custom_translation_response(const uint8_t *body, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -7915,7 +7915,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 835,
+   "header_line": 833,
    "signature": "char *msime_client_parse_niutrans_translation_response(const uint8_t *body, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -7974,7 +7974,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 833,
+   "header_line": 831,
    "signature": "char *msime_client_parse_tencent_translation_response(const uint8_t *body, size_t length, size_t expected)",
    "exported_by_rust": true,
    "rust": {
@@ -8034,7 +8034,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 535,
+   "header_line": 533,
    "signature": "char *msime_client_personal_dictionary_request(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -8087,7 +8087,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 337,
+   "header_line": 335,
    "signature": "char *msime_client_personal_dictionary_sync(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -8127,7 +8127,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 468,
+   "header_line": 466,
    "signature": "char *msime_client_personal_wordbook_add(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -8194,7 +8194,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 476,
+   "header_line": 474,
    "signature": "char *msime_client_personal_wordbook_drain(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -8229,7 +8229,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 474,
+   "header_line": 472,
    "signature": "char *msime_client_personal_wordbook_merge(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -8264,7 +8264,7 @@
    "signal_group": "A",
    "gap": null,
    "declared_in_header": true,
-   "header_line": 994,
+   "header_line": 992,
    "signature": "char *msime_client_pin_candidate(uint64_t session, uint64_t generation, size_t index)",
    "exported_by_rust": true,
    "rust": {
@@ -8338,7 +8338,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1344,
+   "header_line": 1342,
    "signature": "char *msime_client_plugins(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -8409,7 +8409,7 @@
    "signal_group": "A",
    "gap": null,
    "declared_in_header": true,
-   "header_line": 988,
+   "header_line": 986,
    "signature": "char *msime_client_poll_settled_rerank(uint64_t session, uint64_t token, bool accept)",
    "exported_by_rust": true,
    "rust": {
@@ -8550,7 +8550,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 265,
+   "header_line": 263,
    "signature": "char *msime_client_prepare_session(const uint8_t *options, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -8589,7 +8589,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 861,
+   "header_line": 859,
    "signature": "char *msime_client_pronunciation_request(const uint8_t *request, size_t request_length, const uint8_t *resources, size_t resources_length)",
    "exported_by_rust": true,
    "rust": {
@@ -8656,7 +8656,7 @@
    "signal_group": "A",
    "gap": null,
    "declared_in_header": true,
-   "header_line": 924,
+   "header_line": 922,
    "signature": "char *msime_client_punctuation(uint64_t session, uint8_t ascii)",
    "exported_by_rust": true,
    "rust": {
@@ -8722,7 +8722,7 @@
    "signal_group": "A",
    "gap": null,
    "declared_in_header": true,
-   "header_line": 940,
+   "header_line": 938,
    "signature": "char *msime_client_punctuation_ascii(uint64_t session, uint8_t ascii)",
    "exported_by_rust": true,
    "rust": {
@@ -8777,7 +8777,7 @@
    "signal_group": "A",
    "gap": null,
    "declared_in_header": true,
-   "header_line": 928,
+   "header_line": 926,
    "signature": "char *msime_client_punctuation_with_context(uint64_t session, uint8_t ascii, uint32_t preceding)",
    "exported_by_rust": true,
    "rust": {
@@ -8840,7 +8840,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 470,
+   "header_line": 468,
    "signature": "char *msime_client_read_aloud_text(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -8912,7 +8912,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 596,
+   "header_line": 594,
    "signature": "char *msime_client_recover_preferences(const uint8_t *directory, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -9044,7 +9044,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 112,
+   "header_line": 110,
    "signature": "char *msime_client_relay_cloud_clipboard(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -9127,7 +9127,7 @@
    "signal_group": null,
    "gap": "codec provider CLIPBOARD_RELAY is not in the G3 provider list (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:237-238); decision 10 adds it",
    "declared_in_header": true,
-   "header_line": 114,
+   "header_line": 112,
    "signature": "char *msime_client_relay_cloud_clipboard_exchange(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -9178,7 +9178,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 616,
+   "header_line": 614,
    "signature": "void msime_client_release_gloss_caches(void)",
    "exported_by_rust": true,
    "rust": {
@@ -9213,7 +9213,7 @@
    "signal_group": null,
    "gap": "v1 release_caches (crates/engine-capi/include/msime_engine.h:420) must also cover the plugin tables that move into engine-runtime, or ABI 1.2 needs its own call",
    "declared_in_header": true,
-   "header_line": 614,
+   "header_line": 612,
    "signature": "void msime_client_release_process_cache(void)",
    "exported_by_rust": true,
    "rust": {
@@ -9253,7 +9253,7 @@
    "signal_group": "A",
    "gap": null,
    "declared_in_header": true,
-   "header_line": 995,
+   "header_line": 993,
    "signature": "char *msime_client_remove_candidate(uint64_t session, uint64_t generation, size_t index)",
    "exported_by_rust": true,
    "rust": {
@@ -9330,7 +9330,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 584,
+   "header_line": 582,
    "signature": "char *msime_client_remove_clipboard_history(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -9370,7 +9370,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 598,
+   "header_line": 596,
    "signature": "char *msime_client_repair_preferences(const uint8_t *directory, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -9410,7 +9410,7 @@
    "signal_group": "A",
    "gap": null,
    "declared_in_header": true,
-   "header_line": 980,
+   "header_line": 978,
    "signature": "char *msime_client_rerank_settled(uint64_t session)",
    "exported_by_rust": true,
    "rust": {
@@ -9461,7 +9461,7 @@
    "signal_group": "A",
    "gap": null,
    "declared_in_header": true,
-   "header_line": 612,
+   "header_line": 610,
    "signature": "char *msime_client_reset_cache(uint64_t session)",
    "exported_by_rust": true,
    "rust": {
@@ -9537,7 +9537,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 392,
+   "header_line": 390,
    "signature": "char *msime_client_resolve_app_theme(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -9600,7 +9600,7 @@
    "signal_group": "A",
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1237,
+   "header_line": 1235,
    "signature": "char *msime_client_resolve_online_candidates(uint64_t session, const uint8_t *query, size_t query_length, uint8_t source)",
    "exported_by_rust": true,
    "rust": {
@@ -9678,7 +9678,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 385,
+   "header_line": 383,
    "signature": "char *msime_client_resolve_theme(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -9781,7 +9781,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 749,
+   "header_line": 747,
    "signature": "char *msime_client_resource_pack_adopt(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -9800,10 +9800,10 @@
    "no_caller": false,
    "callers": {
     "android-ime": [
-     "platforms/android/java/app/msime/android/core/ResourcePacks.java:226 -> platforms/android/native/client_jni.cpp:1472"
+     "platforms/android/java/app/msime/android/core/ResourcePacks.java:226 -> platforms/android/native/client_jni.cpp:1468"
     ],
     "android-main": [
-     "platforms/android/java/app/msime/android/core/ResourcePacks.java:226 -> platforms/android/native/client_jni.cpp:1472"
+     "platforms/android/java/app/msime/android/core/ResourcePacks.java:226 -> platforms/android/native/client_jni.cpp:1468"
     ]
    },
    "other_references": {
@@ -9824,7 +9824,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 745,
+   "header_line": 743,
    "signature": "void msime_client_resource_pack_cancel(const uint8_t *pack, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -9850,10 +9850,10 @@
    "no_caller": false,
    "callers": {
     "android-ime": [
-     "platforms/android/java/app/msime/android/core/ResourcePacks.java:192 -> platforms/android/native/client_jni.cpp:1506"
+     "platforms/android/java/app/msime/android/core/ResourcePacks.java:192 -> platforms/android/native/client_jni.cpp:1502"
     ],
     "android-main": [
-     "platforms/android/java/app/msime/android/core/ResourcePacks.java:192 -> platforms/android/native/client_jni.cpp:1506"
+     "platforms/android/java/app/msime/android/core/ResourcePacks.java:192 -> platforms/android/native/client_jni.cpp:1502"
     ],
     "harmony": [
      "platforms/harmony/native/client_napi.cpp:1176"
@@ -9903,7 +9903,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 741,
+   "header_line": 739,
    "signature": "char *msime_client_resource_pack_check_grammar_updates(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -9943,7 +9943,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 742,
+   "header_line": 740,
    "signature": "char *msime_client_resource_pack_install(const uint8_t *request, size_t length, msime_client_resource_pack_progress_callback progress, void *context)",
    "exported_by_rust": true,
    "rust": {
@@ -9969,10 +9969,10 @@
    "no_caller": false,
    "callers": {
     "android-ime": [
-     "platforms/android/java/app/msime/android/core/ResourcePacks.java:179 -> platforms/android/native/client_jni.cpp:1479"
+     "platforms/android/java/app/msime/android/core/ResourcePacks.java:179 -> platforms/android/native/client_jni.cpp:1475"
     ],
     "android-main": [
-     "platforms/android/java/app/msime/android/core/ResourcePacks.java:179 -> platforms/android/native/client_jni.cpp:1479"
+     "platforms/android/java/app/msime/android/core/ResourcePacks.java:179 -> platforms/android/native/client_jni.cpp:1475"
     ],
     "harmony": [
      "platforms/harmony/native/client_napi.cpp:1108"
@@ -10024,7 +10024,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 746,
+   "header_line": 744,
    "signature": "char *msime_client_resource_pack_remove(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -10049,10 +10049,10 @@
    "no_caller": false,
    "callers": {
     "android-ime": [
-     "platforms/android/java/app/msime/android/core/ResourcePacks.java:205 -> platforms/android/native/client_jni.cpp:1475"
+     "platforms/android/java/app/msime/android/core/ResourcePacks.java:205 -> platforms/android/native/client_jni.cpp:1471"
     ],
     "android-main": [
-     "platforms/android/java/app/msime/android/core/ResourcePacks.java:205 -> platforms/android/native/client_jni.cpp:1475"
+     "platforms/android/java/app/msime/android/core/ResourcePacks.java:205 -> platforms/android/native/client_jni.cpp:1471"
     ],
     "harmony": [
      "platforms/harmony/native/client_napi.cpp:428"
@@ -10099,7 +10099,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 748,
+   "header_line": 746,
    "signature": "char *msime_client_resource_pack_verify(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -10117,7 +10117,7 @@
    "no_caller": false,
    "callers": {
     "android-ime": [
-     "platforms/android/java/app/msime/android/ocr/OcrRuntime.java:31 -> platforms/android/native/client_jni.cpp:1469"
+     "platforms/android/java/app/msime/android/ocr/OcrRuntime.java:31 -> platforms/android/native/client_jni.cpp:1465"
     ]
    },
    "other_references": {}
@@ -10134,7 +10134,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 718,
+   "header_line": 716,
    "signature": "char *msime_client_resource_packs(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -10159,10 +10159,10 @@
    "no_caller": false,
    "callers": {
     "android-ime": [
-     "platforms/android/java/app/msime/android/core/ResourcePacks.java:78 -> platforms/android/native/client_jni.cpp:1466"
+     "platforms/android/java/app/msime/android/core/ResourcePacks.java:78 -> platforms/android/native/client_jni.cpp:1462"
     ],
     "android-main": [
-     "platforms/android/java/app/msime/android/core/ResourcePacks.java:78 -> platforms/android/native/client_jni.cpp:1466"
+     "platforms/android/java/app/msime/android/core/ResourcePacks.java:78 -> platforms/android/native/client_jni.cpp:1462"
     ],
     "harmony": [
      "platforms/harmony/native/client_napi.cpp:427"
@@ -10209,7 +10209,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 369,
+   "header_line": 367,
    "signature": "char *msime_client_restore_default_preferences(const uint8_t *directory, size_t length, uint64_t expected_revision)",
    "exported_by_rust": true,
    "rust": {
@@ -10252,7 +10252,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 604,
+   "header_line": 602,
    "signature": "char *msime_client_save_preferences(const uint8_t *directory, size_t directory_length, uint64_t expected_revision, const uint8_t *snapshot, size_t snapshot_length)",
    "exported_by_rust": true,
    "rust": {
@@ -10388,7 +10388,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1314,
+   "header_line": 1312,
    "signature": "bool msime_client_scripts_enable(bool on)",
    "exported_by_rust": true,
    "rust": {
@@ -10440,7 +10440,7 @@
    "signal_group": "A",
    "gap": null,
    "declared_in_header": true,
-   "header_line": 990,
+   "header_line": 988,
    "signature": "char *msime_client_select(uint64_t session, uint64_t generation, size_t index)",
    "exported_by_rust": true,
    "rust": {
@@ -10523,7 +10523,7 @@
    "signal_group": "A",
    "gap": null,
    "declared_in_header": true,
-   "header_line": 993,
+   "header_line": 991,
    "signature": "char *msime_client_select_any_candidate(uint64_t session, uint64_t generation, size_t index)",
    "exported_by_rust": true,
    "rust": {
@@ -10594,7 +10594,7 @@
    "signal_group": "A",
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1019,
+   "header_line": 1017,
    "signature": "char *msime_client_select_edge(uint64_t session, uint64_t generation, size_t index, uint8_t edge)",
    "exported_by_rust": true,
    "rust": {
@@ -10718,39 +10718,6 @@
    }
   },
   {
-   "name": "msime_client_session_store_unregister",
-   "group": "D",
-   "area": "account",
-   "target": "go:core/account/storage",
-   "target_kind": "go",
-   "abi_group": null,
-   "ambiguous": false,
-   "why": null,
-   "signal_group": null,
-   "gap": null,
-   "declared_in_header": true,
-   "header_line": 97,
-   "signature": "char *msime_client_session_store_unregister(uint64_t session_store)",
-   "exported_by_rust": true,
-   "rust": {
-    "file": "crates/host-api/src/ffi/session_store.rs",
-    "line": 368,
-    "cfg": []
-   },
-   "dispatch": {
-    "excluded": "PROCESS_EXPORTS",
-    "line": 373
-   },
-   "caller_processes": [],
-   "no_caller": true,
-   "callers": {},
-   "other_references": {
-    "build": [
-     "platforms/android/verify-native.sh:79"
-    ]
-   }
-  },
-  {
    "name": "msime_client_set_active",
    "group": "A",
    "area": "keystroke",
@@ -10762,7 +10729,7 @@
    "signal_group": "A",
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1310,
+   "header_line": 1308,
    "signature": "bool msime_client_set_active(uint64_t session, bool active)",
    "exported_by_rust": true,
    "rust": {
@@ -10826,7 +10793,7 @@
    "signal_group": "A",
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1053,
+   "header_line": 1051,
    "signature": "char *msime_client_set_ai_credential(uint64_t session, const uint8_t *token, size_t token_length)",
    "exported_by_rust": true,
    "rust": {
@@ -10869,7 +10836,7 @@
    "signal_group": "A",
    "gap": null,
    "declared_in_header": true,
-   "header_line": 915,
+   "header_line": 913,
    "signature": "char *msime_client_set_candidate_page_size(uint64_t session, uint8_t size)",
    "exported_by_rust": true,
    "rust": {
@@ -10916,7 +10883,7 @@
    "signal_group": "A",
    "gap": null,
    "declared_in_header": true,
-   "header_line": 911,
+   "header_line": 909,
    "signature": "char *msime_client_set_caps_lock(uint64_t session, bool enabled)",
    "exported_by_rust": true,
    "rust": {
@@ -10964,7 +10931,7 @@
    "signal_group": "A",
    "gap": null,
    "declared_in_header": true,
-   "header_line": 885,
+   "header_line": 883,
    "signature": "char *msime_client_set_character_width(uint64_t session, bool fullwidth)",
    "exported_by_rust": true,
    "rust": {
@@ -11041,7 +11008,7 @@
    "signal_group": "A",
    "gap": null,
    "declared_in_header": true,
-   "header_line": 881,
+   "header_line": 879,
    "signature": "char *msime_client_set_chinese_punctuation(uint64_t session, bool enabled)",
    "exported_by_rust": true,
    "rust": {
@@ -11123,7 +11090,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1272,
+   "header_line": 1270,
    "signature": "void msime_client_set_diagnostic_sink(msime_client_diagnostic_sink sink)",
    "exported_by_rust": true,
    "rust": {
@@ -11190,7 +11157,7 @@
    "signal_group": "A",
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1029,
+   "header_line": 1027,
    "signature": "char *msime_client_set_display_page(uint64_t session, uint64_t generation, const size_t *indices, size_t count)",
    "exported_by_rust": true,
    "rust": {
@@ -11229,7 +11196,7 @@
    "signal_group": "A",
    "gap": null,
    "declared_in_header": true,
-   "header_line": 886,
+   "header_line": 884,
    "signature": "char *msime_client_set_english_mode(uint64_t session, bool enabled)",
    "exported_by_rust": true,
    "rust": {
@@ -11303,7 +11270,7 @@
    "signal_group": "A",
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1309,
+   "header_line": 1307,
    "signature": "uint32_t msime_client_set_field_traits(uint64_t session, uint32_t traits)",
    "exported_by_rust": true,
    "rust": {
@@ -11367,7 +11334,7 @@
    "signal_group": "A",
    "gap": null,
    "declared_in_header": true,
-   "header_line": 918,
+   "header_line": 916,
    "signature": "char *msime_client_set_key_geometry(uint64_t session, const uint8_t *json, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -11425,7 +11392,7 @@
    "signal_group": "A",
    "gap": null,
    "declared_in_header": true,
-   "header_line": 893,
+   "header_line": 891,
    "signature": "char *msime_client_set_key_grid(uint64_t session, uint8_t grid)",
    "exported_by_rust": true,
    "rust": {
@@ -11491,7 +11458,7 @@
    "signal_group": "A",
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1307,
+   "header_line": 1305,
    "signature": "uint32_t msime_client_set_lifecycle(uint64_t session, uint32_t flags)",
    "exported_by_rust": true,
    "rust": {
@@ -11554,7 +11521,7 @@
    "signal_group": "A",
    "gap": null,
    "declared_in_header": true,
-   "header_line": 884,
+   "header_line": 882,
    "signature": "char *msime_client_set_multilingual_output(uint64_t session, bool traditional)",
    "exported_by_rust": true,
    "rust": {
@@ -11600,7 +11567,7 @@
    "signal_group": "A",
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1006,
+   "header_line": 1004,
    "signature": "char *msime_client_set_nine_key_filter(uint64_t session, bool single_character, const uint8_t *strokes, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -11655,7 +11622,7 @@
    "signal_group": "A",
    "gap": null,
    "declared_in_header": true,
-   "header_line": 890,
+   "header_line": 888,
    "signature": "char *msime_client_set_nine_key_mode(uint64_t session, bool enabled)",
    "exported_by_rust": true,
    "rust": {
@@ -11705,7 +11672,7 @@
    "signal_group": "A",
    "gap": null,
    "declared_in_header": true,
-   "header_line": 912,
+   "header_line": 910,
    "signature": "char *msime_client_set_paired_punctuation(uint64_t session, bool enabled)",
    "exported_by_rust": true,
    "rust": {
@@ -11757,7 +11724,7 @@
    "signal_group": "A",
    "gap": null,
    "declared_in_header": true,
-   "header_line": 902,
+   "header_line": 900,
    "signature": "char *msime_client_set_private_session(uint64_t session, bool enabled)",
    "exported_by_rust": true,
    "rust": {
@@ -11811,7 +11778,7 @@
    "signal_group": "A",
    "gap": null,
    "declared_in_header": true,
-   "header_line": 913,
+   "header_line": 911,
    "signature": "char *msime_client_set_punctuation_lock(uint64_t session, uint8_t lock)",
    "exported_by_rust": true,
    "rust": {
@@ -11863,7 +11830,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 307,
+   "header_line": 305,
    "signature": "char *msime_client_settings_dictionary(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -11913,7 +11880,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 394,
+   "header_line": 392,
    "signature": "char *msime_client_shuangpin_key_hints(const uint8_t *profile, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -11976,7 +11943,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 396,
+   "header_line": 394,
    "signature": "char *msime_client_shuangpin_zero_initials(const uint8_t *profile, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -12023,7 +11990,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1248,
+   "header_line": 1246,
    "signature": "char *msime_client_simplified_to_traditional(const uint8_t *text, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -12091,7 +12058,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 510,
+   "header_line": 508,
    "signature": "int32_t msime_client_skin_animation_decode(const uint8_t *bytes, size_t length, msime_client_skin_animation_callback on_frame, void *context)",
    "exported_by_rust": true,
    "rust": {
@@ -12134,7 +12101,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 478,
+   "header_line": 476,
    "signature": "char *msime_client_skin_catalog(const uint8_t *directory, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -12199,7 +12166,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 525,
+   "header_line": 523,
    "signature": "char *msime_client_skin_delete(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -12239,7 +12206,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 498,
+   "header_line": 496,
    "signature": "int32_t msime_client_skin_image_decode(const uint8_t *bytes, size_t length, msime_client_skin_image_callback on_frame, void *context)",
    "exported_by_rust": true,
    "rust": {
@@ -12285,7 +12252,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 523,
+   "header_line": 521,
    "signature": "char *msime_client_skin_import(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -12340,7 +12307,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 482,
+   "header_line": 480,
    "signature": "char *msime_client_skin_package(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -12413,7 +12380,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 516,
+   "header_line": 514,
    "signature": "char *msime_client_skin_resource(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -12477,7 +12444,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 489,
+   "header_line": 487,
    "signature": "char *msime_client_skin_toolbar_image_layout(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -12520,7 +12487,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 519,
+   "header_line": 517,
    "signature": "char *msime_client_skin_toolbar_stylesheet(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -12559,7 +12526,7 @@
    "signal_group": "A",
    "gap": null,
    "declared_in_header": true,
-   "header_line": 321,
+   "header_line": 319,
    "signature": "char *msime_client_smart_punctuation_arm(uint64_t handle, const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -12602,7 +12569,7 @@
    "signal_group": "A",
    "gap": null,
    "declared_in_header": true,
-   "header_line": 322,
+   "header_line": 320,
    "signature": "char *msime_client_smart_punctuation_decide(uint64_t handle, const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -12645,7 +12612,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 360,
+   "header_line": 358,
    "signature": "char *msime_client_snapshot_activate(uint64_t handle, const uint8_t *expected_version, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -12701,7 +12668,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 359,
+   "header_line": 357,
    "signature": "char *msime_client_snapshot_discard(uint64_t handle)",
    "exported_by_rust": true,
    "rust": {
@@ -12756,7 +12723,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 347,
+   "header_line": 345,
    "signature": "char *msime_client_snapshot_inspect(const uint8_t *path, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -12796,7 +12763,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 357,
+   "header_line": 355,
    "signature": "char *msime_client_snapshot_prepare(const uint8_t *request, size_t length, msime_client_snapshot_next next, void *context)",
    "exported_by_rust": true,
    "rust": {
@@ -12852,7 +12819,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 356,
+   "header_line": 354,
    "signature": "char *msime_client_snapshot_queue(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -12873,13 +12840,13 @@
    "no_caller": false,
    "callers": {
     "android-app": [
-     "platforms/android/java/app/msime/android/dictionary/DictionarySnapshotQueue.java:136 -> platforms/android/native/client_jni.cpp:1459"
+     "platforms/android/java/app/msime/android/dictionary/DictionarySnapshotQueue.java:136 -> platforms/android/native/client_jni.cpp:1455"
     ],
     "android-ime": [
-     "platforms/android/java/app/msime/android/dictionary/DictionarySnapshotQueue.java:136 -> platforms/android/native/client_jni.cpp:1459"
+     "platforms/android/java/app/msime/android/dictionary/DictionarySnapshotQueue.java:136 -> platforms/android/native/client_jni.cpp:1455"
     ],
     "android-main": [
-     "platforms/android/java/app/msime/android/dictionary/DictionarySnapshotQueue.java:136 -> platforms/android/native/client_jni.cpp:1459"
+     "platforms/android/java/app/msime/android/dictionary/DictionarySnapshotQueue.java:136 -> platforms/android/native/client_jni.cpp:1455"
     ],
     "harmony": [
      "platforms/harmony/native/client_napi.cpp:298"
@@ -12907,7 +12874,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 352,
+   "header_line": 350,
    "signature": "char *msime_client_snapshot_restore(const uint8_t *request, size_t request_length, const uint8_t *path, size_t path_length)",
    "exported_by_rust": true,
    "rust": {
@@ -12942,7 +12909,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 345,
+   "header_line": 343,
    "signature": "char *msime_client_snapshot_version(const uint8_t *options, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -13002,7 +12969,7 @@
    "signal_group": "A",
    "gap": null,
    "declared_in_header": true,
-   "header_line": 982,
+   "header_line": 980,
    "signature": "char *msime_client_start_settled_rerank(uint64_t session)",
    "exported_by_rust": true,
    "rust": {
@@ -13049,7 +13016,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1391,
+   "header_line": 1389,
    "signature": "void msime_client_string_free(char *value)",
    "exported_by_rust": true,
    "rust": {
@@ -13059,7 +13026,7 @@
    },
    "dispatch": {
     "excluded": "PROCESS_EXPORTS",
-    "line": 384
+    "line": 383
    },
    "caller_processes": [
     "android-app",
@@ -13294,7 +13261,7 @@
    "signal_group": null,
    "gap": "the Windows TIP calls it and has no Go: G6 needs a consent check before spool writes (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:89)",
    "declared_in_header": true,
-   "header_line": 134,
+   "header_line": 132,
    "signature": "char *msime_client_telemetry_begin(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -13405,7 +13372,7 @@
    "signal_group": null,
    "gap": "the Windows TIP calls it and has no Go (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:89)",
    "declared_in_header": true,
-   "header_line": 138,
+   "header_line": 136,
    "signature": "char *msime_client_telemetry_clear(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -13526,7 +13493,7 @@
    "signal_group": null,
    "gap": "the Windows TIP calls it and has no Go; decision 12 puts the consent check inside the library before spool writes (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:701)",
    "declared_in_header": true,
-   "header_line": 141,
+   "header_line": 139,
    "signature": "char *msime_client_telemetry_consent(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -13645,7 +13612,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 135,
+   "header_line": 133,
    "signature": "char *msime_client_telemetry_end(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -13741,7 +13708,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 137,
+   "header_line": 135,
    "signature": "char *msime_client_telemetry_flush(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -13835,7 +13802,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 136,
+   "header_line": 134,
    "signature": "char *msime_client_telemetry_record_crash(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -13931,7 +13898,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 764,
+   "header_line": 762,
    "signature": "char *msime_client_tencent_translation_http_request(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -13990,7 +13957,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 782,
+   "header_line": 780,
    "signature": "char *msime_client_test_api_credential(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -14034,7 +14001,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 784,
+   "header_line": 782,
    "signature": "char *msime_client_test_voice_credential(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -14073,7 +14040,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 367,
+   "header_line": 365,
    "signature": "char *msime_client_text_trackpad_options(void)",
    "exported_by_rust": true,
    "rust": {
@@ -14117,7 +14084,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 383,
+   "header_line": 381,
    "signature": "char *msime_client_theme_catalog(void)",
    "exported_by_rust": true,
    "rust": {
@@ -14206,7 +14173,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 415,
+   "header_line": 413,
    "signature": "char *msime_client_toggle_hotkey_chords(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -14265,7 +14232,7 @@
    "signal_group": "A",
    "gap": null,
    "declared_in_header": true,
-   "header_line": 920,
+   "header_line": 918,
    "signature": "char *msime_client_touch_character(uint64_t session, uint8_t ascii, bool shift, uint32_t geometry_id, float x, float y)",
    "exported_by_rust": true,
    "rust": {
@@ -14323,7 +14290,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 400,
+   "header_line": 398,
    "signature": "char *msime_client_touch_quick_symbols(const uint8_t *value, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -14367,7 +14334,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 790,
+   "header_line": 788,
    "signature": "char *msime_client_translation_endpoint_issue(const uint8_t *endpoint, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -14416,7 +14383,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1100,
+   "header_line": 1098,
    "signature": "char *msime_client_translation_gloss_save(const uint8_t *request, size_t request_length, const uint8_t *user_data, size_t user_data_length)",
    "exported_by_rust": true,
    "rust": {
@@ -14467,7 +14434,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1116,
+   "header_line": 1114,
    "signature": "char *msime_client_translation_provider_request(const uint8_t *query, size_t query_length, const uint8_t *socket_path, size_t socket_length)",
    "exported_by_rust": true,
    "rust": {
@@ -14512,7 +14479,7 @@
    "signal_group": "A",
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1060,
+   "header_line": 1058,
    "signature": "char *msime_client_translation_query(uint64_t session)",
    "exported_by_rust": true,
    "rust": {
@@ -14573,7 +14540,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 594,
+   "header_line": 592,
    "signature": "char *msime_client_try_load_preferences(const uint8_t *directory, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -14626,7 +14593,7 @@
    "signal_group": "A",
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1319,
+   "header_line": 1317,
    "signature": "uint32_t msime_client_typing_effect(uint64_t session, uint32_t event)",
    "exported_by_rust": true,
    "rust": {
@@ -14674,7 +14641,7 @@
    "signal_group": "A",
    "gap": "ABI 1.2 has no call that returns the resolved typing effect (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:247-251); hosts read it from the resolved output",
    "declared_in_header": true,
-   "header_line": 1321,
+   "header_line": 1319,
    "signature": "char *msime_client_typing_effect_settings(uint64_t session)",
    "exported_by_rust": true,
    "rust": {
@@ -14721,7 +14688,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 435,
+   "header_line": 433,
    "signature": "char *msime_client_typing_statistics(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -14844,7 +14811,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 440,
+   "header_line": 438,
    "signature": "int32_t msime_client_typing_statistics_enabled(const uint8_t *directory, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -14910,7 +14877,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 149,
+   "header_line": 147,
    "signature": "char *msime_client_update_background_check(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -14945,7 +14912,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 147,
+   "header_line": 145,
    "signature": "char *msime_client_update_check(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -14989,7 +14956,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 151,
+   "header_line": 149,
    "signature": "char *msime_client_update_pending(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -15028,7 +14995,7 @@
    "signal_group": "A",
    "gap": null,
    "declared_in_header": true,
-   "header_line": 608,
+   "header_line": 606,
    "signature": "char *msime_client_update_preferences(uint64_t session, const uint8_t *snapshot, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -15123,7 +15090,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 124,
+   "header_line": 122,
    "signature": "char *msime_client_user_words_mirror(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -15163,7 +15130,7 @@
    "signal_group": "A",
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1037,
+   "header_line": 1035,
    "signature": "char *msime_client_view(uint64_t session)",
    "exported_by_rust": true,
    "rust": {
@@ -15238,7 +15205,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 472,
+   "header_line": 470,
    "signature": "int32_t msime_client_vocabulary_due_count(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -15289,7 +15256,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 464,
+   "header_line": 462,
    "signature": "char *msime_client_vocabulary_review(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -15355,7 +15322,7 @@
    "signal_group": "A",
    "gap": null,
    "declared_in_header": true,
-   "header_line": 679,
+   "header_line": 677,
    "signature": "char *msime_client_voice_apply(uint64_t session, uint64_t generation, const uint8_t *text, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -15403,7 +15370,7 @@
    "signal_group": "A",
    "gap": "G3 kinds are CLOUD, AI, TRANSLATION and GLOSS (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:228); clear_online needs a VOICE kind",
    "declared_in_header": true,
-   "header_line": 657,
+   "header_line": 655,
    "signature": "char *msime_client_voice_cancel(uint64_t session)",
    "exported_by_rust": true,
    "rust": {
@@ -15450,7 +15417,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 664,
+   "header_line": 662,
    "signature": "char *msime_client_voice_capture_devices(void)",
    "exported_by_rust": true,
    "rust": {
@@ -15499,7 +15466,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 649,
+   "header_line": 647,
    "signature": "char *msime_client_voice_credential_issue(const uint8_t *provider, size_t provider_length, const uint8_t *value, size_t value_length)",
    "exported_by_rust": true,
    "rust": {
@@ -15546,7 +15513,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 646,
+   "header_line": 644,
    "signature": "char *msime_client_voice_endpoint_issue(const uint8_t *endpoint, size_t length, bool websocket)",
    "exported_by_rust": true,
    "rust": {
@@ -15593,7 +15560,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 692,
+   "header_line": 690,
    "signature": "char *msime_client_voice_hotword_correct(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -15658,7 +15625,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 691,
+   "header_line": 689,
    "signature": "char *msime_client_voice_hotwords(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -15736,7 +15703,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 701,
+   "header_line": 699,
    "signature": "char *msime_client_voice_local_model_cancel(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -15757,7 +15724,7 @@
    "no_caller": false,
    "callers": {
     "android-main": [
-     "platforms/android/java/app/msime/android/core/LocalVoiceModels.java:95 -> platforms/android/native/client_jni.cpp:1550"
+     "platforms/android/java/app/msime/android/core/LocalVoiceModels.java:95 -> platforms/android/native/client_jni.cpp:1546"
     ],
     "harmony": [
      "platforms/harmony/native/client_napi.cpp:426"
@@ -15790,7 +15757,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 698,
+   "header_line": 696,
    "signature": "char *msime_client_voice_local_model_install( const uint8_t *request, size_t length, msime_client_voice_local_model_progress_callback progress, void *context)",
    "exported_by_rust": true,
    "rust": {
@@ -15812,7 +15779,7 @@
    "no_caller": false,
    "callers": {
     "android-main": [
-     "platforms/android/java/app/msime/android/core/LocalVoiceModels.java:86 -> platforms/android/native/client_jni.cpp:1523"
+     "platforms/android/java/app/msime/android/core/LocalVoiceModels.java:86 -> platforms/android/native/client_jni.cpp:1519"
     ],
     "harmony": [
      "platforms/harmony/native/client_napi.cpp:1000"
@@ -15846,7 +15813,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 702,
+   "header_line": 700,
    "signature": "char *msime_client_voice_local_model_remove(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -15868,7 +15835,7 @@
    "no_caller": false,
    "callers": {
     "android-main": [
-     "platforms/android/java/app/msime/android/core/LocalVoiceModels.java:104 -> platforms/android/native/client_jni.cpp:1553"
+     "platforms/android/java/app/msime/android/core/LocalVoiceModels.java:104 -> platforms/android/native/client_jni.cpp:1549"
     ],
     "harmony": [
      "platforms/harmony/native/client_napi.cpp:1193"
@@ -15898,7 +15865,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 697,
+   "header_line": 695,
    "signature": "char *msime_client_voice_local_models(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -15920,7 +15887,7 @@
    "no_caller": false,
    "callers": {
     "android-main": [
-     "platforms/android/java/app/msime/android/core/LocalVoiceModels.java:41 -> platforms/android/native/client_jni.cpp:1519"
+     "platforms/android/java/app/msime/android/core/LocalVoiceModels.java:41 -> platforms/android/native/client_jni.cpp:1515"
     ],
     "harmony": [
      "platforms/harmony/native/client_napi.cpp:425"
@@ -15955,7 +15922,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 703,
+   "header_line": 701,
    "signature": "char *msime_client_voice_model_setting_check(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -15995,7 +15962,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 694,
+   "header_line": 692,
    "signature": "char *msime_client_voice_normalize_numbers(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -16049,7 +16016,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1218,
+   "header_line": 1216,
    "signature": "char *msime_client_voice_provider_cancel(const uint8_t *socket_path, size_t socket_length, uint64_t generation)",
    "exported_by_rust": true,
    "rust": {
@@ -16096,7 +16063,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 621,
+   "header_line": 619,
    "signature": "char *msime_client_voice_provider_catalog(void)",
    "exported_by_rust": true,
    "rust": {
@@ -16151,7 +16118,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1163,
+   "header_line": 1161,
    "signature": "char *msime_client_voice_provider_request(const uint8_t *query, size_t query_length, const uint8_t *socket_path, size_t socket_length)",
    "exported_by_rust": true,
    "rust": {
@@ -16192,7 +16159,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1222,
+   "header_line": 1220,
    "signature": "char *msime_client_voice_provider_stop(const uint8_t *socket_path, size_t socket_length, uint64_t generation)",
    "exported_by_rust": true,
    "rust": {
@@ -16237,7 +16204,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1191,
+   "header_line": 1189,
    "signature": "char *msime_client_voice_provider_stream( const uint8_t *query, size_t query_length, const uint8_t *socket_path, size_t socket_length, msime_client_voice_update_callback callback, void *context)",
    "exported_by_rust": true,
    "rust": {
@@ -16274,7 +16241,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1198,
+   "header_line": 1196,
    "signature": "char *msime_client_voice_provider_stream_events( const uint8_t *query, size_t query_length, const uint8_t *socket_path, size_t socket_length, msime_client_voice_update_callback callback, msime_client_voice_status_callback status_callback, void *context)",
    "exported_by_rust": true,
    "rust": {
@@ -16311,7 +16278,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1210,
+   "header_line": 1208,
    "signature": "char *msime_client_voice_provider_stream_feedback_cancelled( const uint8_t *query, size_t query_length, const uint8_t *socket_path, size_t socket_length, msime_client_voice_update_callback callback, msime_client_voice_status_callback status_callback, msime_client_voice_level_callback level_callback, msime_client_voice_cancellation_callback cancellation_callback, void *context)",
    "exported_by_rust": true,
    "rust": {
@@ -16357,7 +16324,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 641,
+   "header_line": 639,
    "signature": "char *msime_client_voice_provider_update(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -16405,7 +16372,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 696,
+   "header_line": 694,
    "signature": "char *msime_client_voice_punctuation(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -16476,7 +16443,7 @@
    "signal_group": "A",
    "gap": "G3 kinds are CLOUD, AI, TRANSLATION and GLOSS (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:228); there is no call that opens a voice generation",
    "declared_in_header": true,
-   "header_line": 656,
+   "header_line": 654,
    "signature": "char *msime_client_voice_start(uint64_t session)",
    "exported_by_rust": true,
    "rust": {
@@ -16519,7 +16486,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 655,
+   "header_line": 653,
    "signature": "char *msime_client_voice_websocket_endpoint(const uint8_t *endpoint, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -16562,7 +16529,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1113,
+   "header_line": 1111,
    "signature": "char *msime_client_windows_handwriting(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -16602,7 +16569,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 675,
+   "header_line": 673,
    "signature": "char *msime_client_windows_voice_session_control(uint64_t handle, uint32_t operation)",
    "exported_by_rust": true,
    "rust": {
@@ -16612,7 +16579,7 @@
    },
    "dispatch": {
     "excluded": "PROCESS_EXPORTS",
-    "line": 375
+    "line": 374
    },
    "caller_processes": [
     "windows-panels"
@@ -16643,7 +16610,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 674,
+   "header_line": 672,
    "signature": "char *msime_client_windows_voice_session_create(void)",
    "exported_by_rust": true,
    "rust": {
@@ -16653,7 +16620,7 @@
    },
    "dispatch": {
     "excluded": "PROCESS_EXPORTS",
-    "line": 374
+    "line": 373
    },
    "caller_processes": [
     "windows-panels"
@@ -16682,7 +16649,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 676,
+   "header_line": 674,
    "signature": "char *msime_client_windows_voice_session_recognize(uint64_t handle, const uint8_t *language, size_t length, void (*progress)(const uint8_t *, size_t, void *), void *context)",
    "exported_by_rust": true,
    "rust": {
@@ -16692,7 +16659,7 @@
    },
    "dispatch": {
     "excluded": "PROCESS_EXPORTS",
-    "line": 376
+    "line": 375
    },
    "caller_processes": [
     "windows-panels"
@@ -16721,7 +16688,7 @@
    "signal_group": null,
    "gap": null,
    "declared_in_header": true,
-   "header_line": 1346,
+   "header_line": 1344,
    "signature": "char *msime_client_world_clock(const uint8_t *request, size_t length)",
    "exported_by_rust": true,
    "rust": {
@@ -16768,15 +16735,15 @@
  "header_types": [
   {
    "name": "msime_client_account_chat_delta_callback",
-   "header_line": 202
+   "header_line": 200
   },
   {
    "name": "msime_client_ai_skin_progress_callback",
-   "header_line": 218
+   "header_line": 216
   },
   {
    "name": "msime_client_diagnostic_sink",
-   "header_line": 1271
+   "header_line": 1269
   },
   {
    "name": "msime_client_focus_lease",
@@ -16792,7 +16759,7 @@
   },
   {
    "name": "msime_client_resource_pack_progress_callback",
-   "header_line": 716
+   "header_line": 714
   },
   {
    "name": "msime_client_session_item",
@@ -16804,35 +16771,35 @@
   },
   {
    "name": "msime_client_skin_animation_callback",
-   "header_line": 507
+   "header_line": 505
   },
   {
    "name": "msime_client_skin_image_callback",
-   "header_line": 496
+   "header_line": 494
   },
   {
    "name": "msime_client_snapshot_next",
-   "header_line": 344
+   "header_line": 342
   },
   {
    "name": "msime_client_voice_cancellation_callback",
-   "header_line": 1208
+   "header_line": 1206
   },
   {
    "name": "msime_client_voice_level_callback",
-   "header_line": 1205
+   "header_line": 1203
   },
   {
    "name": "msime_client_voice_local_model_progress_callback",
-   "header_line": 689
+   "header_line": 687
   },
   {
    "name": "msime_client_voice_status_callback",
-   "header_line": 1197
+   "header_line": 1195
   },
   {
    "name": "msime_client_voice_update_callback",
-   "header_line": 1185
+   "header_line": 1183
   }
  ],
  "swift_function_table": {
@@ -16857,7 +16824,6 @@
    "msime_client_community",
    "msime_client_relay_cloud_clipboard",
    "msime_client_session_store_register",
-   "msime_client_session_store_unregister",
    "msime_client_string_free"
   ],
   "processes": [
@@ -21438,21 +21404,8 @@
    }
   },
   {
-   "entry": "Java_app_msime_android_NativeClient_sessionStoreUnregisterRaw",
-   "line": 1371,
-   "java_method": "sessionStoreUnregisterRaw",
-   "exports": [
-    "msime_client_session_store_unregister"
-   ],
-   "targets": [
-    "go:core/account/storage"
-   ],
-   "maps_to": "core:session_store_unregister",
-   "java_callers": {}
-  },
-  {
    "entry": "Java_app_msime_android_NativeClient_clientAgentRaw",
-   "line": 1375,
+   "line": 1371,
    "java_method": "clientAgentRaw",
    "exports": [
     "msime_client_client_agent"
@@ -21475,7 +21428,7 @@
   },
   {
    "entry": "Java_app_msime_android_NativeClient_accountNameRaw",
-   "line": 1378,
+   "line": 1374,
    "java_method": "accountNameRaw",
    "exports": [
     "msime_client_account_name"
@@ -21495,7 +21448,7 @@
   },
   {
    "entry": "Java_app_msime_android_NativeClient_accountRaw",
-   "line": 1381,
+   "line": 1377,
    "java_method": "accountRaw",
    "exports": [
     "msime_client_account"
@@ -21518,7 +21471,7 @@
   },
   {
    "entry": "Java_app_msime_android_NativeClient_accountAccessTokenRaw",
-   "line": 1384,
+   "line": 1380,
    "java_method": "accountAccessTokenRaw",
    "exports": [
     "msime_client_account_access_token"
@@ -21541,7 +21494,7 @@
   },
   {
    "entry": "Java_app_msime_android_NativeClient_accountCloudClipboardRaw",
-   "line": 1387,
+   "line": 1383,
    "java_method": "accountCloudClipboardRaw",
    "exports": [
     "msime_client_account_cloud_clipboard"
@@ -21564,7 +21517,7 @@
   },
   {
    "entry": "Java_app_msime_android_NativeClient_callRaw",
-   "line": 1394,
+   "line": 1390,
    "java_method": "callRaw",
    "exports": [
     "msime_client_call"
@@ -21583,7 +21536,7 @@
   },
   {
    "entry": "Java_app_msime_android_NativeClient_accountChatStreamRaw",
-   "line": 1423,
+   "line": 1419,
    "java_method": "accountChatStreamRaw",
    "exports": [
     "msime_client_account_chat_stream"
@@ -21606,7 +21559,7 @@
   },
   {
    "entry": "Java_app_msime_android_NativeClient_accountChatCancelRaw",
-   "line": 1432,
+   "line": 1428,
    "java_method": "accountChatCancelRaw",
    "exports": [
     "msime_client_account_chat_cancel"
@@ -21629,7 +21582,7 @@
   },
   {
    "entry": "Java_app_msime_android_NativeClient_accountGlossRaw",
-   "line": 1436,
+   "line": 1432,
    "java_method": "accountGlossRaw",
    "exports": [
     "msime_client_account_gloss"
@@ -21646,7 +21599,7 @@
   },
   {
    "entry": "Java_app_msime_android_NativeClient_communityRaw",
-   "line": 1439,
+   "line": 1435,
    "java_method": "communityRaw",
    "exports": [
     "msime_client_community"
@@ -21669,7 +21622,7 @@
   },
   {
    "entry": "Java_app_msime_android_NativeClient_aiSkinGenerateRaw",
-   "line": 1443,
+   "line": 1439,
    "java_method": "aiSkinGenerateRaw",
    "exports": [
     "msime_client_ai_skin_generate"
@@ -21692,7 +21645,7 @@
   },
   {
    "entry": "Java_app_msime_android_NativeClient_aiSkinCancelRaw",
-   "line": 1452,
+   "line": 1448,
    "java_method": "aiSkinCancelRaw",
    "exports": [
     "msime_client_ai_skin_cancel"
@@ -21715,7 +21668,7 @@
   },
   {
    "entry": "Java_app_msime_android_NativeClient_cloudDictionaryRaw",
-   "line": 1455,
+   "line": 1451,
    "java_method": "cloudDictionaryRaw",
    "exports": [
     "msime_client_cloud_dictionary"
@@ -21728,7 +21681,7 @@
   },
   {
    "entry": "Java_app_msime_android_NativeClient_snapshotQueueRaw",
-   "line": 1459,
+   "line": 1455,
    "java_method": "snapshotQueueRaw",
    "exports": [
     "msime_client_snapshot_queue"
@@ -21751,7 +21704,7 @@
   },
   {
    "entry": "Java_app_msime_android_NativeClient_cloudSyncRaw",
-   "line": 1462,
+   "line": 1458,
    "java_method": "cloudSyncRaw",
    "exports": [
     "msime_client_cloud_sync"
@@ -21777,7 +21730,7 @@
   },
   {
    "entry": "Java_app_msime_android_NativeClient_resourcePacksRaw",
-   "line": 1466,
+   "line": 1462,
    "java_method": "resourcePacksRaw",
    "exports": [
     "msime_client_resource_packs"
@@ -21797,7 +21750,7 @@
   },
   {
    "entry": "Java_app_msime_android_NativeClient_resourcePackVerifyRaw",
-   "line": 1469,
+   "line": 1465,
    "java_method": "resourcePackVerifyRaw",
    "exports": [
     "msime_client_resource_pack_verify"
@@ -21814,7 +21767,7 @@
   },
   {
    "entry": "Java_app_msime_android_NativeClient_resourcePackAdoptRaw",
-   "line": 1472,
+   "line": 1468,
    "java_method": "resourcePackAdoptRaw",
    "exports": [
     "msime_client_resource_pack_adopt"
@@ -21834,7 +21787,7 @@
   },
   {
    "entry": "Java_app_msime_android_NativeClient_resourcePackRemoveRaw",
-   "line": 1475,
+   "line": 1471,
    "java_method": "resourcePackRemoveRaw",
    "exports": [
     "msime_client_resource_pack_remove"
@@ -21854,7 +21807,7 @@
   },
   {
    "entry": "Java_app_msime_android_NativeClient_resourcePackInstallRaw",
-   "line": 1479,
+   "line": 1475,
    "java_method": "resourcePackInstallRaw",
    "exports": [
     "msime_client_resource_pack_install"
@@ -21874,7 +21827,7 @@
   },
   {
    "entry": "Java_app_msime_android_NativeClient_resourcePackCancelRaw",
-   "line": 1506,
+   "line": 1502,
    "java_method": "resourcePackCancelRaw",
    "exports": [
     "msime_client_resource_pack_cancel"
@@ -21894,7 +21847,7 @@
   },
   {
    "entry": "Java_app_msime_android_NativeClient_voiceLocalModelsRaw",
-   "line": 1519,
+   "line": 1515,
    "java_method": "voiceLocalModelsRaw",
    "exports": [
     "msime_client_voice_local_models"
@@ -21911,7 +21864,7 @@
   },
   {
    "entry": "Java_app_msime_android_NativeClient_voiceLocalModelInstallRaw",
-   "line": 1523,
+   "line": 1519,
    "java_method": "voiceLocalModelInstallRaw",
    "exports": [
     "msime_client_voice_local_model_install"
@@ -21928,7 +21881,7 @@
   },
   {
    "entry": "Java_app_msime_android_NativeClient_voiceLocalModelCancelRaw",
-   "line": 1550,
+   "line": 1546,
    "java_method": "voiceLocalModelCancelRaw",
    "exports": [
     "msime_client_voice_local_model_cancel"
@@ -21945,7 +21898,7 @@
   },
   {
    "entry": "Java_app_msime_android_NativeClient_voiceLocalModelRemoveRaw",
-   "line": 1553,
+   "line": 1549,
    "java_method": "voiceLocalModelRemoveRaw",
    "exports": [
     "msime_client_voice_local_model_remove"
@@ -21962,7 +21915,7 @@
   },
   {
    "entry": "Java_app_msime_android_NativeClient_localSpeechRuntimeRaw",
-   "line": 1557,
+   "line": 1553,
    "java_method": "localSpeechRuntimeRaw",
    "exports": [],
    "targets": [],
@@ -21978,7 +21931,7 @@
   },
   {
    "entry": "Java_app_msime_android_NativeClient_localSpeechAvailableRaw",
-   "line": 1560,
+   "line": 1556,
    "java_method": "localSpeechAvailableRaw",
    "exports": [],
    "targets": [],
@@ -21997,7 +21950,7 @@
   },
   {
    "entry": "Java_app_msime_android_NativeClient_localSpeechCreateRaw",
-   "line": 1563,
+   "line": 1559,
    "java_method": "localSpeechCreateRaw",
    "exports": [],
    "targets": [],
@@ -22013,7 +21966,7 @@
   },
   {
    "entry": "Java_app_msime_android_NativeClient_localSpeechStartRaw",
-   "line": 1581,
+   "line": 1577,
    "java_method": "localSpeechStartRaw",
    "exports": [],
    "targets": [],
@@ -22029,7 +21982,7 @@
   },
   {
    "entry": "Java_app_msime_android_NativeClient_localSpeechAcceptRaw",
-   "line": 1619,
+   "line": 1615,
    "java_method": "localSpeechAcceptRaw",
    "exports": [],
    "targets": [],
@@ -22045,7 +21998,7 @@
   },
   {
    "entry": "Java_app_msime_android_NativeClient_localSpeechSpeakingRaw",
-   "line": 1643,
+   "line": 1639,
    "java_method": "localSpeechSpeakingRaw",
    "exports": [],
    "targets": [],
@@ -22061,7 +22014,7 @@
   },
   {
    "entry": "Java_app_msime_android_NativeClient_localSpeechFinishRaw",
-   "line": 1648,
+   "line": 1644,
    "java_method": "localSpeechFinishRaw",
    "exports": [],
    "targets": [],
@@ -22077,7 +22030,7 @@
   },
   {
    "entry": "Java_app_msime_android_NativeClient_localSpeechCancelRaw",
-   "line": 1662,
+   "line": 1658,
    "java_method": "localSpeechCancelRaw",
    "exports": [],
    "targets": [],
@@ -22093,7 +22046,7 @@
   },
   {
    "entry": "Java_app_msime_android_NativeClient_localSpeechDestroyRaw",
-   "line": 1665,
+   "line": 1661,
    "java_method": "localSpeechDestroyRaw",
    "exports": [],
    "targets": [],
@@ -22109,7 +22062,7 @@
   },
   {
    "entry": "Java_app_msime_android_NativeClient_localSpeechReleaseRaw",
-   "line": 1677,
+   "line": 1673,
    "java_method": "localSpeechReleaseRaw",
    "exports": [],
    "targets": [],

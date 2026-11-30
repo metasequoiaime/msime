@@ -33,7 +33,6 @@ private enum FakeAccountRust {
       FakeAccountRust.lock.lock(); FakeAccountRust.registrations.append(agent); FakeAccountRust.lock.unlock()
       return strdup(#"{"ok":true,"value":{"session_store":9}}"#)
     }
-    table.session_store_unregister = { _ in strdup(#"{"ok":true,"value":true}"#) }
     table.client_agent = { bytes, length in
       let body = bytes.flatMap { (try? JSONSerialization.jsonObject(with: Data(bytes: $0, count: length))) as? [String: Any] } ?? [:]
       FakeAccountRust.lock.lock(); defer { FakeAccountRust.lock.unlock() }

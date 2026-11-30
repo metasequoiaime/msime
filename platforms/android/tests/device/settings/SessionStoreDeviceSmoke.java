@@ -16,7 +16,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
- * 经安装产品里真实的 libmsime_android.so 核对 #8201 新加的账号与云端 JNI 入口：NativeClient.SessionStore 注册给 Rust 以后，Rust 经它读出一份合成的 Native 布局会话，status 和 access_token 认得它；存储方法抛出的异常在 JNI 一侧变成 account_storage，不抛给调用方；注销以后同一个 id 不再可用。其余入口各发一个空请求，按各自的「请求不合法」码确认 JNI 名字连到了对的 Rust 函数。不联网，合成会话没有过期，不会去刷新。
+ * 经安装产品里真实的 libmsime_android.so 核对 #8201 新加的账号与云端 JNI 入口：NativeClient.SessionStore 注册给 Rust 以后，Rust 经它读出一份合成的 Native 布局会话，status 和 access_token 认得它；存储方法抛出的异常在 JNI 一侧变成 account_storage，不抛给调用方。其余入口各发一个空请求，按各自的「请求不合法」码确认 JNI 名字连到了对的 Rust 函数。不联网，合成会话没有过期，不会去刷新。
  *
  * <p>迁移计划 5b 起产品经 AccountStore 注册：它的存储适配器把 Java 原来写的 v2 会话（AndroidKeyStore 加密的 SharedPreferences）原样交给 Rust，匿名身份「不存在才写」，云剪贴板密钥串是 CloudClipboardKeystore 的那个文件，删除是同步的但不等它的锁；AccountStore 只在主进程里注册一次，`:ime` 进程名和第二次注册都在碰 Rust 之前就拒绝。
  *
@@ -78,21 +78,11 @@ public final class SessionStoreDeviceSmoke extends Instrumentation {
         expectError(call("accountRaw", new JSONObject().put("session_store", broken)
             .put("action", new JSONObject().put("operation", "status"))), "account_storage");
         check(throwing.loads > 0, "the throwing store was never asked");
-        check(value(callRaw("sessionStoreUnregisterRaw", new Class<?>[] {long.class}, broken)).getBoolean("value"),
-            "unregister of the throwing store");
-
         // 含 NUL 的 client_agent 在 JNI 里就拒绝，免得 Rust 读到 NUL 停下、把前半段当成合法的。
         expectError(callRaw("sessionStoreRegisterRaw", new Class<?>[] {storeType, byte[].class},
             proxy(new MemoryStore(false)), (agent + "\0garbage").getBytes(StandardCharsets.UTF_8)), "invalid_session_store");
         expectError(callRaw("sessionStoreRegisterRaw", new Class<?>[] {storeType, byte[].class}, null, null),
             "invalid_session_store");
-
-        JSONObject unregistered = value(callRaw("sessionStoreUnregisterRaw", new Class<?>[] {long.class}, id));
-        check(unregistered.getBoolean("value"), "unregister of a registered store");
-        check(!value(callRaw("sessionStoreUnregisterRaw", new Class<?>[] {long.class}, id)).getBoolean("value"),
-            "a second unregister");
-        expectError(call("accountRaw", new JSONObject().put("session_store", id)
-            .put("action", new JSONObject().put("operation", "status"))), "account_invalid");
 
         accountStoreAdapter();
         accountStoreKeystore();
@@ -556,8 +546,6 @@ public final class SessionStoreDeviceSmoke extends Instrumentation {
         expectError(call("accountCloudClipboardRaw", new JSONObject().put("session_store", empty)
             .put("action", new JSONObject().put("operation", "set_retention").put("days", 3))), "invalid_cloud_clipboard");
 
-        check(value(callRaw("sessionStoreUnregisterRaw", new Class<?>[] {long.class}, empty)).getBoolean("value"),
-            "unregister of the empty store");
     }
 
     /**
@@ -588,9 +576,6 @@ public final class SessionStoreDeviceSmoke extends Instrumentation {
             check(expected.getJSONObject("user").getString("id")
                     .equals(status.getJSONObject("value").getJSONObject("user").getString("id")),
                 "Rust did not read the Java v2 session through the product adapter: " + status);
-            callRaw("sessionStoreUnregisterRaw", new Class<?>[] {long.class}, id);
-            id = 0;
-
             save.invoke(v2, new JSONObject(document)
                 .put("expires_at_unix_ms", System.currentTimeMillis() + 3_600_000L).toString());
             id = registerProductAdapter(adapter);
@@ -616,7 +601,6 @@ public final class SessionStoreDeviceSmoke extends Instrumentation {
                 check(load.invoke(adapter, 4) == null, "a removed identity reads as absent");
             }
         } finally {
-            if (id > 0) callRaw("sessionStoreUnregisterRaw", new Class<?>[] {long.class}, id);
             clear.invoke(v2);
         }
     }

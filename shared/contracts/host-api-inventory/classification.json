@@ -1333,13 +1333,6 @@
    "target": "go:core/account/storage",
    "abi_group": null
   },
-  "session_store_unregister": {
-   "group": "D",
-   "area": "account",
-   "target_kind": "go",
-   "target": "go:core/account/storage",
-   "abi_group": null
-  },
   "set_active": {
    "group": "A",
    "area": "keystroke",

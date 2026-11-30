@@ -370,7 +370,6 @@ pub(crate) const PROCESS_EXPORTS: &[&str] = &[
     "snapshot_discard",
     "snapshot_activate",
     "session_store_register",
-    "session_store_unregister",
     "windows_voice_session_create",
     "windows_voice_session_control",
     "windows_voice_session_recognize",

@@ -32,11 +32,11 @@ struct BackendRustClient: @unchecked Sendable {
 
   let table: msime_rust_client
 
-  /// 版本、大小不对，或者缺了必需的三个函数（`string_free`、`session_store_register`、`session_store_unregister`）时为 nil。
+  /// 版本、大小不对，或者缺了必需的两个函数（`string_free`、`session_store_register`）时为 nil。
   init?(table: msime_rust_client) {
     // 宿主填的是 C 的 sizeof，含结尾的填充，对应 Swift 的 stride；size 不含结尾填充，结构体末尾一旦有填充两边就对不上。
     guard table.version == MSIME_RUST_CLIENT_VERSION, Int(table.size) == MemoryLayout<msime_rust_client>.stride,
-          table.string_free != nil, table.session_store_register != nil, table.session_store_unregister != nil else { return nil }
+          table.string_free != nil, table.session_store_register != nil else { return nil }
     self.table = table
   }
 
@@ -232,14 +232,4 @@ struct BackendRustClient: @unchecked Sendable {
     }
   }
 
-  /// `msime_client_session_store_unregister`：成功时是这个 id 是否曾经注册。
-  func unregister(_ id: UInt64) -> Result<Bool, Failure> {
-    guard let unregister = table.session_store_unregister else { return .failure(.unavailable) }
-    return take(unregister(id)).flatMap { value in
-      guard let registered = (try? JSONSerialization.jsonObject(with: value, options: [.fragmentsAllowed])) as? Bool else {
-        return .failure(.invalidResponse)
-      }
-      return .success(registered)
-    }
-  }
 }

@@ -32,7 +32,6 @@ private enum FakeRust {
       free(value)
     }
     table.session_store_register = { _ in FakeRust.reply(#"{"ok":true,"value":{"session_store":7}}"#) }
-    table.session_store_unregister = { _ in FakeRust.reply(#"{"ok":true,"value":true}"#) }
     table.account = { request, length in
       FakeRust.record(request, length)
       return FakeRust.reply(#"{"ok":true,"value":{"user":{"id":"synthetic-user"}}}"#)
