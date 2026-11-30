@@ -1,0 +1,116 @@
+package svc
+
+import (
+	"bytes"
+	"context"
+	"image"
+	"image/png"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"msime/core/account"
+	"msime/core/base/sjson"
+)
+
+func TestAccountFeedbackSendsOnlyValidatedFieldsAndImage(t *testing.T) {
+	directory := t.TempDir()
+	token := strings.Repeat("e", 64)
+	if err := account.NewAnonymousSessionStorage(directory).Save(account.SavedSession{
+		Tokens: account.Tokens{
+			AccessToken: token, RefreshToken: strings.Repeat("f", 64), TokenType: "Bearer", ExpiresIn: 3600,
+			User: account.User{ID: "synthetic-anonymous", DisplayName: "合成用户", CreatedAt: "2026-01-01T00:00:00Z"},
+		},
+		ExpiresAtUnixMS: uint64(time.Now().Add(time.Hour).UnixMilli()),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	var picture bytes.Buffer
+	if err := png.Encode(&picture, image.NewRGBA(image.Rect(0, 0, 1, 1))); err != nil {
+		t.Fatal(err)
+	}
+	screenshot := filepath.Join(t.TempDir(), "synthetic.png")
+	if err := os.WriteFile(screenshot, picture.Bytes(), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var requests atomic.Int32
+	network := pluginInstallTestNetwork(t, func(w http.ResponseWriter, r *http.Request) {
+		attempt := requests.Add(1)
+		if r.Method != http.MethodPost || r.URL.Path != "/v1/feedback" ||
+			r.Header.Get("Authorization") != "Bearer "+token || r.Header.Get("Accept") != "application/json" {
+			t.Error("unexpected feedback HTTP request")
+		}
+		form, err := r.MultipartReader()
+		if err != nil {
+			t.Error(err)
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		payload, err := form.NextPart()
+		if err != nil {
+			t.Error(err)
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		data, err := io.ReadAll(payload)
+		if err != nil || payload.FormName() != "payload" || payload.Header.Get("Content-Type") != "application/json" ||
+			string(data) != `{"type":"bug","text":"合成反馈","platform":"macos","app_version":"1.2.3","edition":"full","diagnostics":{"device":"合成 设备"}}` {
+			t.Error("feedback payload was not normalized")
+		}
+		attachment, err := form.NextPart()
+		if err != nil {
+			t.Error(err)
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		data, err = io.ReadAll(attachment)
+		if err != nil || attachment.FormName() != "screenshots" || attachment.FileName() != "screenshot-1.png" ||
+			attachment.Header.Get("Content-Type") != "image/png" || !bytes.Equal(data, picture.Bytes()) {
+			t.Error("feedback image changed or was misidentified")
+		}
+		if _, err := form.NextPart(); err != io.EOF {
+			t.Error("unexpected extra feedback part")
+		}
+		if attempt == 2 {
+			w.Header().Set("Retry-After", "17")
+			w.WriteHeader(http.StatusTooManyRequests)
+			return
+		}
+		_, _ = io.WriteString(w, `{"id":"synthetic-feedback","status":"accepted"}`)
+	})
+	action := map[string]any{
+		"operation": "feedback", "type": "bug", "text": "  合成反馈\n", "platform": "macos",
+		"app_version": "1.2.3", "edition": "full",
+		"diagnostics": map[string]string{"device": "合成\t设备", "extra": "合成丢弃字段"},
+		"screenshots": []string{screenshot},
+	}
+	for _, want := range [][]byte{
+		[]byte(`{"ok":true,"value":{"id":"synthetic-feedback","status":"accepted"}}`),
+		Err("account_rate_limited", map[string]int{"retry_after_seconds": 17}),
+		Err("account_too_large", nil),
+	} {
+		if requests.Load() == 2 {
+			if err := os.Truncate(screenshot, account.MaxAvatarUploadBytes+1); err != nil {
+				t.Fatal(err)
+			}
+		}
+		params, err := sjson.Marshal(map[string]any{"directory": directory, "action": action})
+		if err != nil {
+			t.Fatal(err)
+		}
+		fallback := &accountRustRecorder{}
+		response := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: params},
+			&Deps{Network: network, Rust: fallback})
+		if fallback.called || !bytes.Equal(response, want) {
+			t.Fatalf("response=%s, want=%s, rust=%v", response, want, fallback.called)
+		}
+	}
+	if requests.Load() != 2 {
+		t.Fatalf("network requests=%d, want 2", requests.Load())
+	}
+}
