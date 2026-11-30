@@ -93,3 +93,22 @@ func TestAccountDiagnosticsManagementStaysWithSnapshotOwner(t *testing.T) {
 		}
 	}
 }
+
+func TestAccountDiagnosticsManagementWithoutNetworkDoesNotCallRust(t *testing.T) {
+	for _, operation := range []string{"diagnostics_state", "diagnostics_regenerate_token", "diagnostics_delete"} {
+		t.Run(operation, func(t *testing.T) {
+			fallback := &accountRustRecorder{}
+			params, err := sjson.Marshal(map[string]any{
+				"directory": t.TempDir(),
+				"action":    map[string]string{"operation": operation, "user_id": "synthetic-user"},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: params}, &Deps{Rust: fallback})
+			if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
+				t.Fatalf("response=%s, rust=%v", raw, fallback.called)
+			}
+		})
+	}
+}
