@@ -13,6 +13,8 @@ $originalVersion = $env:MSIME_VERSION
 $originalPlatformBuild = $env:MSIME_PLATFORM_BUILD
 $originalOrtLocation = $env:ORT_LIB_LOCATION
 $originalArm64CMakeToolchain = $env:CMAKE_TOOLCHAIN_FILE_aarch64_pc_windows_msvc
+$originalArm64CxxFlags = $env:CXXFLAGS_aarch64_pc_windows_msvc
+$originalLlamaStaticCrt = $env:LLAMA_STATIC_CRT
 . (Join-Path $PSScriptRoot 'pe_fixture.ps1')
 try {
     $desktopSymbols = Join-Path $fixture 'target/x86_64-pc-windows-msvc/release/msime_desktop.pdb'
@@ -85,7 +87,7 @@ try {
     [IO.File]::WriteAllText((Join-Path $fixture 'target/windows-full/arm64/server-bin/msime-client-settings.pdb'), 'synthetic ARM64 WinUI symbols')
     function global:Invoke-ClientCommandProbe {
         param([string]$Name, [object[]]$Values)
-        $global:ClientBuildCalls.Add(@{ Name = $Name; Values = $Values; Prefix = $env:CMAKE_PREFIX_PATH; PlatformBuild = $env:MSIME_PLATFORM_BUILD; OrtLocation = $env:ORT_LIB_LOCATION; Arm64CMakeToolchain = $env:CMAKE_TOOLCHAIN_FILE_aarch64_pc_windows_msvc; X64Flags = $env:CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS; X86Flags = $env:CARGO_TARGET_I686_PC_WINDOWS_MSVC_RUSTFLAGS })
+        $global:ClientBuildCalls.Add(@{ Name = $Name; Values = $Values; Prefix = $env:CMAKE_PREFIX_PATH; PlatformBuild = $env:MSIME_PLATFORM_BUILD; OrtLocation = $env:ORT_LIB_LOCATION; Arm64CMakeToolchain = $env:CMAKE_TOOLCHAIN_FILE_aarch64_pc_windows_msvc; Arm64CxxFlags = $env:CXXFLAGS_aarch64_pc_windows_msvc; LlamaStaticCrt = $env:LLAMA_STATIC_CRT; X64Flags = $env:CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS; X86Flags = $env:CARGO_TARGET_I686_PC_WINDOWS_MSVC_RUSTFLAGS })
         $global:LASTEXITCODE = if ($global:ClientBuildCalls.Count -eq $global:ClientBuildFailAt) { 19 } else { 0 }
     }
     function global:cargo { Invoke-ClientCommandProbe cargo $args }
@@ -141,7 +143,8 @@ try {
     if (-not (Test-Path -LiteralPath $arm64Toolchain -PathType Leaf) -or
         (Get-Content -LiteralPath $arm64Toolchain -Raw) -notmatch '(?m)^set\(CMAKE_GENERATOR_TOOLSET ClangCL\)$' -or
         $calls[22].Arm64CMakeToolchain -ne (Resolve-Path -LiteralPath $arm64Toolchain).Path.Replace('\', '/') -or
-        @($calls[0..20] | Where-Object { $_.Arm64CMakeToolchain -ne $originalArm64CMakeToolchain }).Count -ne 0) {
+        $calls[22].Arm64CxxFlags -ne '/EHsc' -or $calls[22].LlamaStaticCrt -ne '1' -or
+        @($calls[0..20] | Where-Object { $_.Arm64CMakeToolchain -ne $originalArm64CMakeToolchain -or $_.Arm64CxxFlags -ne $originalArm64CxxFlags -or $_.LlamaStaticCrt -ne $originalLlamaStaticCrt }).Count -ne 0) {
         throw 'The ARM64 llama.cpp build is not routed to the ClangCL toolchain file'
     }
     if (@($calls | Where-Object { $_.Name -eq 'cargo' -and $_.Values -contains 'clean' }).Count -ne 0) { throw 'ort-sys was cleaned although the stamped library is the locked one' }
@@ -413,7 +416,8 @@ try {
             $env:CARGO_TARGET_I686_PC_WINDOWS_MSVC_RUSTFLAGS -ne $originalX86Flags -or
             $env:CARGO_TARGET_AARCH64_PC_WINDOWS_MSVC_RUSTFLAGS -ne $originalArm64Flags -or $env:MSIME_VERSION -ne $originalVersion -or
             $env:MSIME_PLATFORM_BUILD -ne $originalPlatformBuild -or $env:ORT_LIB_LOCATION -ne $originalOrtLocation -or
-            $env:CMAKE_TOOLCHAIN_FILE_aarch64_pc_windows_msvc -ne $originalArm64CMakeToolchain) { throw 'Build leaked caller environment' }
+            $env:CMAKE_TOOLCHAIN_FILE_aarch64_pc_windows_msvc -ne $originalArm64CMakeToolchain -or
+            $env:CXXFLAGS_aarch64_pc_windows_msvc -ne $originalArm64CxxFlags -or $env:LLAMA_STATIC_CRT -ne $originalLlamaStaticCrt) { throw 'Build leaked caller environment' }
     }
     $global:ClientBuildCalls.Clear()
     $global:ClientBuildFailAt = 0

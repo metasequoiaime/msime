@@ -45,6 +45,8 @@ $previousVersion = $env:MSIME_VERSION
 $previousPlatformBuild = $env:MSIME_PLATFORM_BUILD
 $previousOrtLocation = $env:ORT_LIB_LOCATION
 $previousArm64CMakeToolchain = $env:CMAKE_TOOLCHAIN_FILE_aarch64_pc_windows_msvc
+$previousArm64CxxFlags = $env:CXXFLAGS_aarch64_pc_windows_msvc
+$previousLlamaStaticCrt = $env:LLAMA_STATIC_CRT
 Push-Location $RepoRoot
 try {
     $env:CARGO_TARGET_DIR = Join-Path $RepoRoot 'target'
@@ -52,6 +54,9 @@ try {
     if ($Architecture -eq 'arm64') {
         $env:CARGO_TARGET_AARCH64_PC_WINDOWS_MSVC_RUSTFLAGS = '-C target-feature=+crt-static'
         $env:CMAKE_TOOLCHAIN_FILE_aarch64_pc_windows_msvc = (Join-Path $PSScriptRoot 'cmake/aarch64-windows-clangcl.cmake').Replace('\', '/')
+        # cmake-rs hands CMake cc's flags as CMAKE_CXX_FLAGS, which drop CMake's default /EHsc; cl.exe under MSBuild still defaults to C++ exceptions, the ClangCL toolset does not, and llama.cpp uses them. llama-cpp-sys-2 builds with /MD unless LLAMA_STATIC_CRT=1, and this host links the static CRT.
+        $env:CXXFLAGS_aarch64_pc_windows_msvc = '/EHsc'
+        $env:LLAMA_STATIC_CRT = '1'
     }
     $release = Join-Path $env:CARGO_TARGET_DIR "$triple/release"
     New-Item -ItemType Directory -Force -Path $output | Out-Null
@@ -125,5 +130,7 @@ try {
     $env:MSIME_PLATFORM_BUILD = $previousPlatformBuild
     $env:ORT_LIB_LOCATION = $previousOrtLocation
     $env:CMAKE_TOOLCHAIN_FILE_aarch64_pc_windows_msvc = $previousArm64CMakeToolchain
+    $env:CXXFLAGS_aarch64_pc_windows_msvc = $previousArm64CxxFlags
+    $env:LLAMA_STATIC_CRT = $previousLlamaStaticCrt
     Pop-Location
 }
