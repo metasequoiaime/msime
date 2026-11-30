@@ -5,6 +5,7 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -33,50 +34,62 @@ func ValidCloudDictionaryExport(kind, format string) bool {
 }
 
 func (s *Session) ExportCloudDictionary(ctx context.Context, kind, format, stagingPath, destination string) (CloudDictionaryExport, error) {
+	if !ValidCloudDictionaryExport(kind, format) {
+		return CloudDictionaryExport{}, Invalid
+	}
+	count, err := s.exportCloudDictionaryFile(ctx, stagingPath, destination, func(api *BackendClient, token string, file *os.File) (int64, error) {
+		return api.downloadCloudDictionary(ctx, kind, format, token, file)
+	})
+	if err != nil {
+		return CloudDictionaryExport{}, err
+	}
+	return CloudDictionaryExport{Path: destination, Filename: "dictionary-" + kind + ".tsv", Bytes: count}, nil
+}
+
+func (s *Session) exportCloudDictionaryFile(ctx context.Context, stagingPath, destination string, download func(*BackendClient, string, *os.File) (int64, error)) (int64, error) {
 	parent, _ := pathtrust.Parent(destination)
 	name, named := pathtrust.FileName(destination)
-	if !ValidCloudDictionaryExport(kind, format) || !pathtrust.IsAbs(parent) ||
-		!named || !pathtrust.IsAbs(stagingPath) {
-		return CloudDictionaryExport{}, Invalid
+	if !pathtrust.IsAbs(parent) || !named || !pathtrust.IsAbs(stagingPath) {
+		return 0, Invalid
 	}
 	target, err := storage.OpenPrivateDirectory(parent)
 	if err != nil {
-		return CloudDictionaryExport{}, Invalid
+		return 0, Invalid
 	}
 	defer target.Close()
 
 	if created, err := storage.CreateDirectoryAndCheck(stagingPath); err != nil || !created {
-		return CloudDictionaryExport{}, Unavailable
+		return 0, Unavailable
 	}
 	staging, err := storage.OpenPrivateDirectory(stagingPath)
 	if err != nil {
-		return CloudDictionaryExport{}, Unavailable
+		return 0, Unavailable
 	}
 	defer staging.Close()
 	cleanCloudDictionaryExports(staging, name, time.Now())
 	scratch, err := newCloudDictionaryStage(staging)
 	if err != nil {
-		return CloudDictionaryExport{}, Unavailable
+		return 0, Unavailable
 	}
 	defer scratch.Discard()
 
 	user, count, generation, err := authenticatedWithUserAt(ctx, s, nil, true, func(api *BackendClient, token string) (int64, error) {
-		return api.downloadCloudDictionary(ctx, kind, format, token, scratch.File())
+		return download(api, token, scratch.File())
 	})
 	if err != nil {
-		return CloudDictionaryExport{}, err
+		return 0, err
 	}
 	if _, err := scratch.File().Seek(0, io.SeekStart); err != nil {
-		return CloudDictionaryExport{}, Unavailable
+		return 0, Unavailable
 	}
 	cleanCloudDictionaryExports(target, name, time.Now())
 	output, err := newCloudDictionaryStage(target)
 	if err != nil {
-		return CloudDictionaryExport{}, Unavailable
+		return 0, Unavailable
 	}
 	defer output.Discard()
 	if _, err := io.CopyN(output.File(), scratch.File(), count); err != nil {
-		return CloudDictionaryExport{}, Unavailable
+		return 0, Unavailable
 	}
 	err = s.storage.WithRefreshLock(ctx, func() error {
 		return s.WithGeneration(generation, &user, func() error {
@@ -90,9 +103,9 @@ func (s *Session) ExportCloudDictionary(ctx context.Context, kind, format, stagi
 		})
 	})
 	if err != nil {
-		return CloudDictionaryExport{}, err
+		return 0, err
 	}
-	return CloudDictionaryExport{Path: destination, Filename: "dictionary-" + kind + ".tsv", Bytes: count}, nil
+	return count, nil
 }
 
 func newCloudDictionaryStage(directory *storage.Directory) (*storage.StagedFile, error) {
@@ -121,24 +134,33 @@ func cleanCloudDictionaryExports(directory *storage.Directory, destinationName s
 }
 
 func (c *BackendClient) downloadCloudDictionary(ctx context.Context, kind, format, token string, output io.Writer) (int64, error) {
-	policy := requestPolicy{accept: "text/plain", timeout: 10 * time.Minute}
-	request, err := c.prepare(ctx, http.MethodGet, cloudDictionaryExportPath(kind, format), &token, nil, policy)
+	policy := requestPolicy{accept: "text/plain", timeout: 10 * time.Minute, responseLimit: cloudDictionaryExportLimit}
+	body, err := c.openCloudDictionaryDownload(ctx, cloudDictionaryExportPath(kind, format), token, policy)
 	if err != nil {
 		return 0, err
+	}
+	defer body.Close()
+	return copyCloudDictionaryExport(output, body, cloudDictionaryExportLimit)
+}
+
+func (c *BackendClient) openCloudDictionaryDownload(ctx context.Context, path, token string, policy requestPolicy) (io.ReadCloser, error) {
+	request, err := c.prepare(ctx, http.MethodGet, path, &token, nil, policy)
+	if err != nil {
+		return nil, err
 	}
 	response, err := c.send(request, policy.timeout)
 	if err != nil {
-		return 0, Unavailable
+		return nil, Unavailable
 	}
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
 		_, err := readDetailedResponse(response, 0)
-		return 0, err
+		return nil, err
 	}
-	defer response.Body.Close()
-	if response.ContentLength > cloudDictionaryExportLimit {
-		return 0, Unavailable
+	if response.ContentLength > int64(policy.responseLimit) {
+		_ = response.Body.Close()
+		return nil, Unavailable
 	}
-	return copyCloudDictionaryExport(output, response.Body, cloudDictionaryExportLimit)
+	return response.Body, nil
 }
 
 func copyCloudDictionaryExport(target io.Writer, source io.Reader, maximum int64) (int64, error) {

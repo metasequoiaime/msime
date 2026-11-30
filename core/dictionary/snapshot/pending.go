@@ -132,7 +132,7 @@ func appendSnapshotFooter(body []byte, learning int) ([]byte, error) {
 
 // queueLearningFile 校验写好的快照再发布成待合并的文件（`publish_learning_queue`）。
 func queueLearningFile(preferencesDirectory string, body []byte, learning int) (map[string]any, error) {
-	if _, err := inspectReader(bytes.NewReader(body)); err != nil {
+	if _, err := InspectReader(bytes.NewReader(body)); err != nil {
 		return nil, err
 	}
 	if err := storage.ReplacePrivateFile(filepath.Join(preferencesDirectory, pendingLearningName), body); err != nil {

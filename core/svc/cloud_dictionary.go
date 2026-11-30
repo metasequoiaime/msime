@@ -67,12 +67,13 @@ func cloudDictionary(r *Request, d *Deps) []byte {
 	if sjson.Unmarshal(call.Action, &operation) != nil {
 		return Err("invalid_cloud_dictionary", nil)
 	}
-	optionsAbsent := len(call.Options) == 0 || operation.Operation == "export_file" && string(bytes.TrimSpace(call.Options)) == "null"
+	fileExport := operation.Operation == "export_file" || operation.Operation == "snapshot_export_file"
+	optionsAbsent := len(call.Options) == 0 || fileExport && string(bytes.TrimSpace(call.Options)) == "null"
 	if !optionsAbsent && !cloudDictionaryOptionsObject(call.Options) {
 		return Err("invalid_cloud_dictionary", nil)
 	}
-	if operation.Operation == "export_file" {
-		return cloudDictionaryExportFile(r, d, call)
+	if fileExport {
+		return cloudDictionaryExportFile(r, d, call, operation.Operation)
 	}
 	if !cloudDictionaryActionValid(call.Action) {
 		if cloudDictionarySnapshotOperation(operation.Operation) {
@@ -121,7 +122,7 @@ func cloudDictionaryOptionsObject(raw json.RawMessage) bool {
 
 func cloudDictionarySnapshotOperation(operation string) bool {
 	switch operation {
-	case "snapshot_preview", "snapshot_export", "snapshot_restore_preview", "snapshot_restore", "snapshot_restore_native", "snapshot_restore_cancel", "snapshot_choose_restore", "snapshot_enqueue", "snapshot_status", "snapshot_cancel", "snapshot_export_file", "snapshot_restore_preview_file", "snapshot_restore_file":
+	case "snapshot_preview", "snapshot_export", "snapshot_restore_preview", "snapshot_restore", "snapshot_restore_native", "snapshot_restore_cancel", "snapshot_choose_restore", "snapshot_enqueue", "snapshot_status", "snapshot_cancel", "snapshot_restore_preview_file", "snapshot_restore_file":
 		return true
 	default:
 		return false

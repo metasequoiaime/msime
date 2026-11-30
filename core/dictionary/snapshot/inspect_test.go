@@ -44,3 +44,10 @@ func TestInspectValidatesEnvelopeAndReturnsDigests(t *testing.T) {
 		t.Fatal("tampered overlay should fail")
 	}
 }
+
+func TestInspectReaderStopsAtOverlongLine(t *testing.T) {
+	source := strings.NewReader(strings.Repeat("x", 3*MaxLineBytes))
+	if _, err := InspectReader(source); err == nil || source.Len() != 2*MaxLineBytes-1 {
+		t.Fatalf("read %d bytes, err=%v", 3*MaxLineBytes-source.Len(), err)
+	}
+}
