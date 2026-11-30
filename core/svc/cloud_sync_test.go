@@ -209,3 +209,16 @@ func (f *cloudSyncRustRecorder) Call(context.Context, string, []byte) ([]byte, e
 	f.called = true
 	return []byte(`{"ok":true,"value":{"from":"rust"}}`), nil
 }
+
+func TestCloudSyncMalformedBoundaryDoesNotFallBackToRust(t *testing.T) {
+	fallback := &cloudSyncRustRecorder{}
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	cloudSyncRegister(c, &Deps{Rust: fallback})
+	for _, params := range [][]byte{nil, []byte(`{}`), []byte(`{"state_directory":"/state","action":`)} {
+		raw, err := c.Call(context.Background(), "cloud_sync", params)
+		if err != nil || string(raw) != `{"error":"cloud_sync_invalid","ok":false}` || fallback.called {
+			t.Fatalf("params=%s raw=%s err=%v fallback=%v", params, raw, err, fallback.called)
+		}
+	}
+}
