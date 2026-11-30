@@ -317,8 +317,16 @@ jobs:
           $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
           $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.ARM64 -property installationPath
           if (-not $vs) { throw 'no Visual Studio with the ARM64 build tools' }
+          # The default toolset of the installation can be one without ARM64 tools as well (14.44 on the Depot image), so name the newest MSVC version that has the ARM64 compiler and libraries.
+          $msvc = @(Get-ChildItem -LiteralPath (Join-Path $vs 'VC\Tools\MSVC') -Directory | Where-Object {
+              (Test-Path -LiteralPath (Join-Path $_.FullName 'bin\Hostx64\arm64\cl.exe')) -and (Test-Path -LiteralPath (Join-Path $_.FullName 'lib\arm64\msvcrt.lib'))
+            } | Sort-Object { [version]$_.Name } | Select-Object -Last 1)
+          if ($msvc.Count -ne 1) { throw 'no MSVC version with the ARM64 compiler and libraries' }
+          Write-Output "MSVC for arm64-windows: $($msvc[0].Name)"
           Import-Module (Join-Path $vs 'Common7\Tools\Microsoft.VisualStudio.DevShell.dll')
-          Enter-VsDevShell -VsInstallPath $vs -SkipAutomaticLocation -DevCmdArguments '-arch=arm64 -host_arch=amd64 -no_logo'
+          Enter-VsDevShell -VsInstallPath $vs -SkipAutomaticLocation -DevCmdArguments "-arch=arm64 -host_arch=amd64 -no_logo -vcvars_ver=$($msvc[0].Name)"
+          $cl = (Get-Command cl.exe).Source
+          if ($cl -notlike '*\Hostx64\arm64\cl.exe') { throw "the Developer PowerShell put $cl first on PATH" }
           & (Join-Path $vcpkg 'vcpkg.exe') install --triplet arm64-windows --overlay-triplets=platforms/windows/triplets --x-manifest-root=platforms/windows "--x-install-root=$(Join-Path $env:RUNNER_TEMP 'msime-deps/arm64-windows')"
           if ($LASTEXITCODE -ne 0) { throw 'vcpkg install failed for arm64-windows' }
       - if: steps.vcpkg-cache.outputs.cache-hit != 'true'
