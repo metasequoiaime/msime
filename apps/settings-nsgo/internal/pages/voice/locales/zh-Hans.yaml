@@ -1,0 +1,283 @@
+title:
+  message: 语音输入
+  description: The page's title in the navigation and its header.
+keywords:
+  message: 语音 识别 听写 麦克风 录音 豆包 本地模型 润色 快捷键
+  description: Space-separated words settings search also finds the page by.
+tabsLabel: 语音输入设置分类
+tabInput: 识别与输入
+tabRecording: 录音行为
+serviceConfig: 服务配置
+openSubview: "打开{title}"
+moreOptions: 更多选项
+custom: 自定义…
+customModel: 自定义模型
+open: 打开
+openFailed: "无法打开链接：{reason}"
+checking: 正在检查…
+checkFailed: "无法检查：{reason}"
+tooLong: 内容太长
+unreadable: 内容含有无法识别的字符
+endpointInvalid: 接口地址无效
+credentialInvalid: 凭据不能含有控制字符，长度不超过 16 KB；豆包凭据只能使用英文字母、数字和符号
+switchFailed: "无法切换服务：{reason}"
+switchMismatch: 返回的服务与所选不一致
+cancel: 取消
+remove: 删除
+save: 保存
+clear: 清除
+
+recognitionGroup: 识别
+voiceInput: 语音输入
+voiceInputHelp: 使用语音识别将录音转换为文字。
+asrProvider: 识别服务
+systemMacOS: macOS 系统识别
+systemWindows: Windows 系统识别
+systemAndroid: Android 系统识别
+localModel: 本地模型（离线）
+localUnavailable: 本地模型（当前平台不可用）
+systemUnavailable: 系统识别（当前平台不可用）
+providerUnavailable: "{provider}（当前平台不可用）"
+language: 识别语言
+languageCode: 语言代码
+languageSystemHelp: 选择明确的语言代码，例如 zh-CN、en-US；可用语言由系统决定。
+autoPunctuation: 自动添加标点
+autoPunctuationHelp: 只对豆包生效；其他识别服务的标点用「语音标点」处理。
+streamPreedit: 边说边显示
+streamPreeditHelp: 识别服务支持时显示实时识别片段。
+statusModelChosen: 已选模型
+statusNoModel: 未选模型
+statusFilled: 已填写
+statusEmpty: 未填写
+statusIncomplete: 未填写完整
+
+localIntroModels: 录音和识别都在这台设备上完成，音频不会离开本机，也不需要任何 API Key。下载一个模型并点击“使用”即可生效；下载只会连接 GitHub 或你配置的镜像。你的用户词库会作为热词提高专有名词的识别率。可选的文本润色仍会调用你配置的云服务。
+localIntroPath: 录音和识别都在这台机器上完成，音频不会离开本机，也不需要任何 API Key。需要一个已安装模型目录（包含 msime-model.json）的绝对路径，填在「本地模型目录」里；模型越大越准也越慢，首次识别要等模型载入。可选的文本润色仍会调用你配置的云服务。
+systemIntro: 在目标应用中启用水杉输入法，使用键盘内的语音入口录音。不需要识别 API Key；首次使用需授予麦克风和语音识别权限。服务可用性及是否联网由系统决定，可选文本润色仍使用你配置的云服务。
+systemIntroWindows: 用下方语音快捷键或悬浮工具栏开始语音输入，由 Windows 自带的语音识别在这台电脑上完成识别，音频不会离开本机，也不需要识别 API Key。需要先在 Windows 设置 › 时间和语言 › 语言和区域 中为识别语言安装“语音识别”。可选文本润色仍使用你配置的云服务。
+androidIntro: 键盘的语音入口按这里配置的服务商录音并转写；没有配置可用的服务商时回退到设备自带的系统语音识别，不需要任何 API Key。本地模型、豆包和系统语音识别在键盘里聆听，识别结果直接插入当前输入框；上传式服务商的结果会回到键盘，确认后才插入。
+androidSystemIntro: 从键盘的语音入口调用设备上的系统语音识别服务，在键盘里聆听，识别结果直接插入当前输入框。
+iosGroup: iOS 应用语音
+iosIntro: 在应用内点「开始 iOS 语音」录音，识别结果回到当前页面，确认后再使用。
+iosVoice: 应用内语音
+iosVoiceButton: 开始 iOS 语音
+macosIntro: 请在要输入的应用里，用下方语音快捷键或输入法悬浮工具栏开始语音输入；识别结果直接输入到该应用。
+panelGroup: 语音面板
+openPanel: 打开语音输入
+openPanelHelp: 在本机录音，音频发送给所选的识别服务转写。
+openPanelHelpLinux: 录音和识别由已配置的语音服务完成。
+openPanelFailed: "无法打开语音输入：{reason}"
+linuxIntro: 语音需要单独运行的语音服务：录音、模型和凭据都由它负责，服务未运行时无法录音。
+
+asrServiceGroup: 识别服务
+asrConfigGroup: 识别服务配置
+asrService: 识别服务
+documentation: "{label}接入说明与 API Key"
+asrModel: 识别模型
+asrModelHelp: 由语音服务选择对应模型。
+asrEndpoint: 识别接口地址
+endpointDefaultHelp: 留空使用当前服务的默认地址。
+doubaoAppKey: Doubao App Key
+doubaoAppKeyHelp: 旧版控制台鉴权使用。
+doubaoAPIKey: Doubao API Key
+asrToken: 识别 API Token
+localOnlyHelp: 仅保存在本机设置中。
+doubaoResourceID: Doubao 资源 ID
+doubaoResourceIDHelp: 仅豆包识别使用。
+doubaoAuth: 豆包鉴权方式
+doubaoAuthHelp: 新版控制台使用单 API Key；旧版使用 App ID + Access Token。
+doubaoAuthHelpLinux: 语音服务必须与此模式匹配。
+doubaoAuthAPIKey: 新版 API Key
+doubaoAuthLegacy: 旧版 App ID + Access Token
+streamEndpoint: 流式接口
+streamEndpointHelp: 整句流式边录边传、说完返回整句，服务方称准确率更高并推荐用于输入法；双向流式返回增量结果，边说边显示刷新更频繁。
+streamEndpointHelpLinux: 整句流式边录边传、说完返回整句，服务方称准确率更高并推荐用于输入法；双向流式返回增量结果，边说边显示刷新更频繁。保存凭据后生效；地址留空时语音服务使用双向流式。
+customEndpoint: 自定义地址
+customEndpointAddress: 自定义接口地址
+doubaoEndpointDefaultHelp: 留空使用豆包的默认地址。
+doubaoOptionsHelp: 豆包的数字格式化、语义顺滑和热词表随识别请求发送给豆包。
+doubaoOptionsHelpLinux: 豆包的数字格式化、语义顺滑和热词表由语音服务应用。
+doubaoItn: 数字格式化
+doubaoPunc: 标点预测
+doubaoDdc: 语义顺滑
+doubaoBoosting: 热词表 ID
+test: 测试配置
+testing: 测试中…
+testFailed: "无法测试：{reason}"
+testAsr: 测试语音识别配置
+testDoubao: 测试豆包识别配置
+testAsrHelp: 测试会向当前服务发送一秒合成静音，不使用麦克风；服务可能计入 API 用量。测试使用已保存的设置。
+testPolish: 测试语音润色配置
+
+modelsTitle: 本地识别模型
+modelsHelp: 模型下载到本机后完全离线运行，录音不会上传。点击“使用”后生效。
+modelsLoading: 正在读取模型列表…
+modelsHotwords: "用户词库中的 {count} 个词会作为热词"
+modelInUse: 正在使用
+modelRecommended: 推荐
+modelStreaming: 流式
+modelMeta: "语言：{languages} · 下载 {download} · 占用磁盘 {disk} · 运行内存约 {memory}"
+modelLicense: "许可：{spdx}。{notice}"
+modelLicenseTerms: "条款：{terms}"
+modelImportHelp: 不联网安装：先下载下面列出的文件，再点“从文件导入”一起选中。文件改过名也能认出。
+licenseSource: 许可来源
+licenseSourceOf: "{title}的许可来源"
+importFile: "{name}（{size}）"
+use: 使用
+inUse: 使用中
+importFromFiles: 从文件导入
+modelDownloaded: "「{title}」已下载。"
+modelImported: "「{title}」已导入。"
+modelDownloadCancelled: "已取消下载「{title}」。"
+modelImportCancelled: "已取消导入「{title}」。"
+modelImportPickFailed: "无法选择文件：{reason}"
+modelRemoveTitle: 删除本地模型
+modelRemoveMessage: "确定删除「{title}」？需要时可以重新下载。"
+modelRemoveInUseMessage: "「{title}」正在使用。删除后本地识别将不可用，直到选择其他模型。确定删除？"
+modelErrorNetwork: 下载失败：无法连接下载服务器。请检查网络，或设置下载镜像后再试。
+modelErrorHTTP: 下载失败：服务器拒绝了请求。请稍后重试，或更换下载镜像。
+modelErrorChecksum: 下载的文件校验不通过，已丢弃。请重试；若使用了镜像，请确认镜像内容完整。
+modelErrorArchive: 模型文件内容不完整或不安全，已丢弃。请重试。
+modelErrorMirror: 下载镜像地址无效，必须以 https:// 开头。
+modelErrorIO: 无法写入模型文件，请确认磁盘空间充足。
+modelErrorBusy: 该模型正在下载，请等待完成或先取消。
+modelErrorUnknown: 未知的模型。
+modelErrorRoot: 无法访问模型存放目录。
+modelErrorOther: 操作失败，请重试。
+modelErrorImportMissing: 所选文件里缺少这个模型需要的文件，请对照列出的文件全部下载后一起选中。
+modelErrorImportUnreadable: 读取所选文件失败，请确认文件仍在原处、已完整下载到本机后重新选择。
+modelErrorImportChecksum: 所选文件和模型目录里的校验值不符，可能没下载完整或版本不对，请重新下载后再导入。
+modelErrorImportArchive: 所选的模型压缩包内容不完整或不安全，已丢弃。请重新下载后再导入。
+modelErrorImportBusy: 该模型正在安装，请等待完成或先取消。
+sizeUnknown: 未知
+langZh: 中文
+langEn: 英语
+langJa: 日语
+langKo: 韩语
+langYue: 粤语
+listSeparator: 、
+stageDownload: 下载中
+stageImport: 导入中
+stageVerify: 校验中
+stageExtract: 解压中
+stageDone: 完成
+stagePreparing: 准备中
+mirrorTitle: 模型下载镜像
+mirrorHelp: 可选。以 https:// 开头的加速前缀，下载地址为“镜像/原始地址”；留空时先走本项目镜像 dl.msime.app，再直连 GitHub。
+modelPath: 本地模型目录
+modelPathHelp: 已安装模型所在文件夹的绝对路径（包含 msime-model.json）。
+modelPathInvalid: 模型目录必须是绝对路径
+runtimeTitle: 本地语音运行库
+runtimeHelp: 本地识别需要它。
+
+credentialAsr: 识别
+credentialPolish: 润色
+credentialTitle: "{name}凭据"
+credentialHelp: 保存后只写入用户配置目录的 voice-provider.json，由语音服务读取。
+credentialFileInvalid: 现有 voice-provider.json 无效，语音服务不会启动；请修复或删除该文件
+credentialNotSaved: 尚未保存
+credentialMismatch: 已保存的凭据与上方模型或豆包设置不一致；保存后改为绑定当前设置
+credentialSaved: 已保存，留空则保留原凭据
+credentialEndpoint: 接口地址
+credentialDoubaoEndpointHelp: 留空时语音服务使用双向流式。
+credentialToken: "{name} API Token"
+credentialActions: "{name}凭据操作"
+saveCredential: "保存{name}凭据"
+clearCredential: "清除{name}凭据"
+credentialSavedNotice: 凭据已保存，语音服务下次请求时生效。
+credentialServiceNotUpdated: 凭据已保存，但未能更新语音服务，请运行 systemctl --user enable --now msime-linux-voice.socket。
+credentialClearedNotice: 凭据已清除。
+credentialSaveFailed: "无法保存凭据：{reason}"
+
+polishGroup: 文本润色
+polishGroupHelp: 识别结果可交给用户管理的服务润色。
+polishEnable: 启用润色
+polishProvider: 服务提供商
+polishService: 文本润色
+polishModel: 模型
+polishEndpoint: 润色接口地址
+polishToken: 润色 API Token
+polishThinking: 思考强度
+polishThinkingHelp: 仅 DeepSeek 生效。开启后润色更细致，但上屏前要多等几秒到几十秒，超过 30 秒直接上屏原文。
+thinkingOff: 关闭
+thinkingLow: 低
+thinkingHigh: 高
+thinkingMax: 最高
+polishPrompt: 润色方案
+polishPromptText: 润色提示词
+polishPromptCustomHelp: 这一段会保存到所选的自定义方案；留空时使用内置的「精炼整理」提示词。
+polishPromptPresetHelp: 内置方案的完整提示词；要改写请选择自定义方案。
+customOne: 自定义一
+customTwo: 自定义二
+customThree: 自定义三
+
+hotkeysGroup: 语音快捷键
+hotkeysHelpLinux: 在当前输入上下文中生效。长按快捷键录音，松开结束；按住期间按空格锁定录音，Escape 取消。Ctrl+F9 按一次开始、再按一次结束，也能结束锁定的录音。没有 provider 时快捷键不会拦截编辑器输入。
+hotkeysHelpMacOS: 输入法启用时按住修饰键快捷键录音，松开结束；组合键先按 Control。按住期间按空格锁定，Escape 取消。修饰键快捷键由输入法自身接收，不需要额外授权；Ctrl+F9 在输入法会话之外接收，需要在「系统设置 › 隐私与安全性 › 输入监控」中允许本输入法，否则按下没有任何反应。首次授权后请重新按键。
+hotkeysHelpWindows: 输入法运行时全局生效。长按快捷键录音，松开结束；按住期间按空格锁定录音，锁定后再按一次快捷键或点 ✓ 结束，Escape 或 ✗ 取消。Ctrl+F9 按一次开始、再按一次结束。
+hotkeysHelpOther: 输入法运行时全局生效，用于开始和结束语音录音。
+holdMacOS: 按住录音
+holdDesktop: 长按录音
+holdOther: 切换语音
+holdNone: 不使用
+spaceLock: 空格锁定语音
+spaceLockDesktop: 长按录音时按空格锁定
+ctrlF9: Ctrl+F9 切换语音
+toggleGroup: 自定义语音快捷键
+toggleHelp: 选好修饰键和按键即完成重绑，「清除」解绑；写法与冲突判定与保存时相同，冲突时不会保存。
+toggleVoice: 语音输入开始／结束
+hotkeyConflict: "与「{owner}」相同，请换一个组合键"
+hotkeyInvalid: 无法识别的组合键
+hotkeyCheckFailed: 无法检查快捷键，请稍后重试
+hotkeyNeedsModifier: 请再选一个修饰键，单独的字母、数字或标点键会占用打字
+
+resultGroup: 识别结果
+commitMode: 结果提交策略
+commitModeHelp: 由当前桌面宿主决定如何把识别结果交给前台窗口。
+commitModeHelpMacOS: 系统按键和 Command-V 粘贴需要系统事件权限；不可用时回退到输入法会话，粘贴会替换剪贴板内容。
+commitTsf: 输入法会话
+commitSendInput: 系统按键
+commitPaste: 剪贴板粘贴
+punctuation: 语音标点
+punctuationHelp: 对所有识别服务和 AI 润色后的结果生效，下一次识别起作用。
+punctuationAuto: 智能添加
+punctuationOmitTrailing: 省略句末标点
+punctuationOmitAll: 省略所有标点
+punctuationSpace: 空格代替标点
+
+recordingGroup: 录音行为
+recordingHelp: 录音期间的提示音与静音由输入法在本机处理。
+recordingHelpLinux: 这些选项会随请求传给用户管理的语音服务，不包含凭据。
+sound: 语音提示音
+muteSystemAudio: 录音时静音其他声音
+cueGroup: 提示音
+startSound: 开始录音提示音
+endSound: 结束录音提示音
+
+devicesGroup: 录音设备
+devicesHelp: 保存后从下一次录音生效，不打断当前录音。
+microphone: 麦克风
+microphoneHelp: 从下一次录音生效。选中的麦克风拔掉后无法录音，改回系统默认设备即可。
+systemDefaultDevice: 系统默认设备
+foreignDevice: 系统默认设备（已忽略其他平台的录音设置）
+storedDeviceMissing: 已选的麦克风（未连接）
+storedDeviceLoading: 已选的麦克风（读取中…）
+devicesReadFailedDefault: 无法读取设备列表，可以先用系统默认设备
+devicesReadFailed: 无法读取设备列表，可重试或手动填写
+devicesRefreshHint: 点击刷新读取可用录音设备
+devicesChooseHint: 选择设备后从下一次录音生效
+devicesNone: 未发现设备，可手动填写设备名称或使用默认设备
+captureBackend: 录音后端
+systemDefault: 系统默认
+serviceDefault: 沿用服务设置
+backendAuto: 自动选择
+backendUnavailable: "{backend}（此平台不可用）"
+readDevices: 读取录音设备
+refreshDevices: 刷新设备
+reading: 读取中…
+availableDevices: 可用录音设备
+deviceWithBackend: "{label} ({backend})"
+deviceName: 麦克风设备
+deviceHelp: 刷新列表并选择麦克风。留空使用系统默认设备。
+deviceHelpWindows: 刷新列表并选择麦克风，保存其端点标识而非设备序号。留空使用系统默认设备；已选设备不可用时录音失败，不切换到其他麦克风。
+deviceHelpLinux: 填写 PulseAudio source、PipeWire 节点名称或序号、ALSA PCM 名称。选择后端后留空使用系统默认设备；沿用服务设置时留空使用服务设备。

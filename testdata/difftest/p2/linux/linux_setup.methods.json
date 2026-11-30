@@ -1,0 +1,13 @@
+{
+  "family": "linux_setup",
+  "goos": "linux",
+  "methods": [
+    "linux.dictionary_downloads",
+    "linux.open_fcitx5_configtool",
+    "linux.open_input_method_settings",
+    "linux.restart_input_method",
+    "linux.run_dictionary_update",
+    "linux.run_setup",
+    "linux.setup_status"
+  ]
+}

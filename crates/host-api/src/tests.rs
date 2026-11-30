@@ -1046,6 +1046,9 @@ fn traditional_variant_conversion_boundary_selects_the_configuration() {
         unsafe { msime_client_string_free(raw) };
         Some(text)
     };
+    assert_eq!(convert("吃".as_bytes(), 0).as_deref(), Some("喫"));
+    assert_eq!(convert("吃".as_bytes(), 1).as_deref(), Some("吃"));
+    assert_eq!(convert("吃".as_bytes(), 2).as_deref(), Some("吃"));
     assert_eq!(
         convert("软件里面".as_bytes(), 0).as_deref(),
         Some("軟件裏面")
@@ -9148,10 +9151,10 @@ fn enhanced_mounts_the_runtime_reranker_without_the_engine_layer() {
 #[test]
 fn the_session_scorer_primes_the_context_off_the_keystroke() {
     use msime_input_runtime::CandidateScorer as _;
-    let fixtures =
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../onnx-rerank/tests/fixtures");
+    let fixtures = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../engine-runtime/tests/fixtures/onnx");
     let load = || {
-        msime_onnx_rerank::OnnxScorer::load_file(
+        msime_engine_runtime::onnx::OnnxScorer::load_file(
             &fixtures.join("lm_step.ort"),
             &std::fs::read_to_string(fixtures.join("model.json")).unwrap(),
             &std::fs::read_to_string(fixtures.join("vocab.json")).unwrap(),
@@ -9201,15 +9204,15 @@ fn only_a_pausing_host_defers_a_model_too_slow_for_keys() {
     const { assert!(ffi::PAUSE_RERANK_LIMIT_MS > ffi::KEYSTROKE_RERANK_LIMIT_MS) };
 }
 
-/// 随包资源目录旁边有 `rerank-model/` 时，「增强」的逐键重排用它（ONNX Runtime 后端）；再装了 `rerank-model-small/` 时按自测速度在两者之间选；ONNX 模型都读不了就退回随包的句子模型。用 `crates/onnx-rerank` 测试用的小模型，两个目录里放同一份图，只把小模型 `model.json` 的 `context_chars` 改成 48，好从 `context_length`（上文字数加 16）看出挂的是哪一个：大的是 80，小的是 64。
+/// 随包资源目录旁边有 `rerank-model/` 时，「增强」的逐键重排用它（ONNX Runtime 后端）；再装了 `rerank-model-small/` 时按自测速度在两者之间选；ONNX 模型都读不了就退回随包的句子模型。用 engine-runtime 的 ONNX 测试用的小模型（`crates/engine-runtime/tests/fixtures/onnx`），两个目录里放同一份图，只把小模型 `model.json` 的 `context_chars` 改成 48，好从 `context_length`（上文字数加 16）看出挂的是哪一个：大的是 80，小的是 64。
 ///
 /// 模型放在资源目录的兄弟目录里而不是资源目录里：资源目录要与词库锁逐项相符，多一个目录校验就失败（最后一段断言这一点）。`resources` 换成下载的词库代次时按 `bundle`（随包资源目录）找模型。
 #[cfg(feature = "onnx-rerank")]
 #[test]
 fn keyboard_reranker_prefers_the_onnx_model_when_one_is_installed() {
     use msime_input_runtime::CandidateScorer as _;
-    let fixtures =
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../onnx-rerank/tests/fixtures");
+    let fixtures = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../engine-runtime/tests/fixtures/onnx");
     let install = |directory: &std::path::Path, context_chars: u64| {
         std::fs::create_dir(directory).unwrap();
         for name in ["lm_step.ort", "vocab.json"] {
@@ -9631,12 +9634,12 @@ fn sentence_pool_follows_the_measured_page() {
     }
 }
 
-/// Android 发布包不带 ONNX 重排模型，「增强」打开时由设置应用下载 `rerank-model-small` 资源包。随包资源目录旁边没有模型时，逐键重排用状态目录下装好的这个资源包；没装、或装的与锁不一致（过期）时不算，退回随包的句子模型。用 `crates/onnx-rerank` 测试用的小模型冒充资源包里的文件（`installed_file` 只核对清单与锁，不重算摘要），`context_chars` 改成 48，挂上的 `context_length` 是 64。
+/// Android 发布包不带 ONNX 重排模型，「增强」打开时由设置应用下载 `rerank-model-small` 资源包。随包资源目录旁边没有模型时，逐键重排用状态目录下装好的这个资源包；没装、或装的与锁不一致（过期）时不算，退回随包的句子模型。用 engine-runtime 的 ONNX 测试用的小模型（`crates/engine-runtime/tests/fixtures/onnx`）冒充资源包里的文件（`installed_file` 只核对清单与锁，不重算摘要），`context_chars` 改成 48，挂上的 `context_length` 是 64。
 #[cfg(feature = "onnx-rerank")]
 #[test]
 fn keyboard_reranker_uses_the_downloaded_small_model_pack() {
-    let fixtures =
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../onnx-rerank/tests/fixtures");
+    let fixtures = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../engine-runtime/tests/fixtures/onnx");
     let bundle = tempfile::tempdir().unwrap();
     let resources = bundle.path().join("resources");
     std::fs::create_dir(&resources).unwrap();
@@ -9727,7 +9730,7 @@ fn a_rerank_model_pack_installed_after_the_session_opened_is_attached_on_focus()
             let sessions = sessions.borrow();
             let session = sessions.get(&handle).unwrap();
             (
-                session.keyboard_reranker_source.clone(),
+                session.rerank.keyboard_reranker_source.clone(),
                 session.runtime.has_reranker(),
             )
         })
@@ -9736,8 +9739,8 @@ fn a_rerank_model_pack_installed_after_the_session_opened_is_attached_on_focus()
     assert_eq!(read(msime_client_focus(handle, true))["ok"], true);
     assert_eq!(observed(), (None, false));
 
-    let fixtures =
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../onnx-rerank/tests/fixtures");
+    let fixtures = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../engine-runtime/tests/fixtures/onnx");
     let pack = publish_resource_pack(&state, ResourcePack::RerankModelSmall, &[]);
     for name in ["lm_step.ort", "model.json", "vocab.json"] {
         std::fs::copy(fixtures.join(name), pack.join(name)).unwrap();
@@ -9749,12 +9752,13 @@ fn a_rerank_model_pack_installed_after_the_session_opened_is_attached_on_focus()
     assert_eq!(read(msime_client_destroy(handle))["ok"], true);
 }
 
-/// 逐键重排器在后台挂（`HostSession::keyboard_reranker_loading`）：等它挂完，再像下一次按键之后那样走一遍 `apply_pending` 把它换上。
+/// 逐键重排器在后台挂（`SessionRerank::keyboard_reranker_loading`）：等它挂完，再像下一次按键之后那样走一遍 `apply_pending` 把它换上。
 fn settle_keyboard_reranker(handle: u64) {
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
     loop {
         let loaded = SESSIONS.with(|sessions| {
             sessions.borrow()[&handle]
+                .rerank
                 .keyboard_reranker_loading
                 .as_ref()
                 .is_none_or(|slot| slot.lock().unwrap().is_some())
@@ -9827,7 +9831,7 @@ fn keyboard_reranker_follows_the_keyboard_model_switch() {
     // 会话建立时不等模型加载：逐键重排器在后台挂，挂好之前 runtime 上什么都没挂（#10743）。
     SESSIONS.with(|sessions| {
         let session = &sessions.borrow()[&handle];
-        assert!(session.keyboard_reranker_loading.is_some());
+        assert!(session.rerank.keyboard_reranker_loading.is_some());
         assert!(!session.runtime.has_reranker());
     });
     assert!(
@@ -21413,6 +21417,8 @@ fn wubi_reads_the_bundled_table_then_the_downloaded_pack_and_falls_back_without_
         on_demand,
         cfg!(any(
             target_os = "macos",
+            target_os = "windows",
+            target_os = "linux",
             target_os = "android",
             target_os = "ios",
             target_env = "ohos"
@@ -22346,8 +22352,8 @@ fn a_settled_model_installed_after_the_session_opened_is_picked_up_on_focus() {
             let sessions = sessions.borrow();
             let session = sessions.get(&handle).unwrap();
             (
-                session.settled_model.clone(),
-                session.settled_model_loading.is_some(),
+                session.rerank.settled_model.clone(),
+                session.rerank.settled_model_loading.is_some(),
                 session.resources_pending,
             )
         })
@@ -22368,10 +22374,14 @@ fn a_settled_model_installed_after_the_session_opened_is_picked_up_on_focus() {
         let mut sessions = sessions.borrow_mut();
         let session = sessions.get_mut(&handle).unwrap();
         session.refresh_resource_packs();
-        assert_eq!(session.settled_model.as_ref(), Some(&installed));
+        assert_eq!(session.rerank.settled_model.as_ref(), Some(&installed));
         assert!(!session.resources_pending, "the Engine is not rebuilt");
-        let slot = session.settled_model_loading.take().expect("loading");
-        session.settled_model = None;
+        let slot = session
+            .rerank
+            .settled_model_loading
+            .take()
+            .expect("loading");
+        session.rerank.settled_model = None;
         slot
     });
     // 后台线程把加载结果放进槽里；这里的文件不是合法模型，所以结果是 `None`。
@@ -22410,7 +22420,7 @@ fn a_settled_model_installed_after_the_session_opened_is_picked_up_on_focus() {
         let mut sessions = sessions.borrow_mut();
         let session = sessions.get_mut(&handle).unwrap();
         session.refresh_resource_packs();
-        assert!(session.settled_model_loading.is_none());
+        assert!(session.rerank.settled_model_loading.is_none());
     });
     assert_eq!(read(msime_client_destroy(handle))["ok"], true);
 }
@@ -23654,6 +23664,7 @@ fn voice_capture_device_export_lists_wasapi_endpoints_on_windows_only() {
     }
 }
 
+mod engine_options;
 mod fuzzy_single;
 mod initial_learning;
 mod lifecycle_traces;

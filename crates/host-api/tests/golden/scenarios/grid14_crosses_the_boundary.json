@@ -1,0 +1,96 @@
+{
+ "name": "grid14_crosses_the_boundary",
+ "source": "crates/host-api/src/tests.rs:fourteen_key_grid_crosses_the_host_boundary",
+ "surface": "touch",
+ "fixture": {
+  "databases": {},
+  "files": {
+   "resources/msime-wubi.db": ""
+  }
+ },
+ "options": {
+  "preferences": {
+   "default_ime_mode": "chinese"
+  }
+ },
+ "steps": [
+  {
+   "op": "focus",
+   "arg": true
+  },
+  {
+   "op": "set_key_grid",
+   "arg": 255
+  },
+  {
+   "op": "set_key_grid",
+   "arg": 2
+  },
+  {
+   "op": "char",
+   "arg": "q"
+  },
+  {
+   "op": "grid_key",
+   "arg": "n"
+  },
+  {
+   "op": "command",
+   "arg": "cancel"
+  },
+  {
+   "op": "grid_key",
+   "arg": "n"
+  },
+  {
+   "op": "choose_nine_key_spelling",
+   "arg": {
+    "index": 0
+   }
+  },
+  {
+   "op": "set_key_grid",
+   "arg": 0
+  },
+  {
+   "op": "command",
+   "arg": "cancel"
+  },
+  {
+   "op": "set_key_grid",
+   "arg": 0
+  },
+  {
+   "op": "set_nine_key_mode",
+   "arg": true
+  },
+  {
+   "op": "char",
+   "arg": "n"
+  },
+  {
+   "op": "command",
+   "arg": "cancel"
+  },
+  {
+   "op": "char",
+   "arg": "6"
+  },
+  {
+   "op": "command",
+   "arg": "cancel"
+  },
+  {
+   "op": "grid_key",
+   "arg": "n"
+  },
+  {
+   "op": "set_key_grid",
+   "arg": 2
+  },
+  {
+   "op": "set_nine_key_mode",
+   "arg": false
+  }
+ ]
+}

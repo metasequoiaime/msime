@@ -25,7 +25,7 @@ use std::cell::Cell;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
-use std::time::{Duration, Instant, SystemTime};
+use std::time::{Duration, Instant};
 
 #[cfg(not(any(target_os = "ios", target_os = "android", target_env = "ohos")))]
 mod decode;
@@ -154,17 +154,8 @@ impl PluginRoots {
     }
 }
 
-/// What a pack's manifest looked like when its settings were taken: its modification time, length and (on Unix) inode, or `None` when there was none. Importing a pack again writes a new manifest and removing it takes the manifest away, so a changed stamp is how a session notices either without reading the pack.
-pub(crate) type PackStamp = Option<(Option<SystemTime>, u64, u64)>;
-
-pub(crate) fn stamp(path: Option<PathBuf>) -> PackStamp {
-    let metadata = std::fs::symlink_metadata(path?).ok()?;
-    #[cfg(unix)]
-    let inode = std::os::unix::fs::MetadataExt::ino(&metadata);
-    #[cfg(not(unix))]
-    let inode = 0;
-    Some((metadata.modified().ok(), metadata.len(), inode))
-}
+/// File stamps (a manifest's modification time, length and inode) live in engine-runtime, which the script plugins there use as well; the process has one implementation.
+pub(crate) use msime_engine_runtime::support::stamp::{stamp, PackStamp};
 
 /// The stamps of the packs the settings play from, taken only for a pack in use, so changing a pack nobody plays reloads nothing.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

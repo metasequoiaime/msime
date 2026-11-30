@@ -1,0 +1,6 @@
+// Package macos is the macOS host side of the settings app's macos.* methods and of the macOS settings.host_paths resolver, ported from crates/settings-host (macos_shell.rs, macos_input.rs, macos_apps.rs, macos_translation.rs) and the host-macos functions they reach (crates/host-macos/src/lib.rs:699-740, native/file_picker.mm:97-127).
+//
+// It reaches the system the way the Rust code does: child processes (/usr/bin/open, /usr/bin/defaults, /usr/bin/plutil and the installed input method's --enabled-input-modes probe) through a Runner, so tests replace every one of them and assert the argv; and Foundation and AppKit through purego and purego/objc, without cgo, for the bundle lookups. None of the Objective-C calls needs the AppKit main thread, which NSGo owns in the settings process: NSBundle, NSFileManager and NSWorkspace's application lookup are called off the main thread exactly as settings-host calls them from its dispatcher threads (macos_apps.rs:3).
+//
+// The envelopes, params and registration are core/svc's (macos_settings_darwin.go); this package answers with Go values. Everything but this file builds on darwin only, as settings-host registers these modules only there (crates/settings-host/src/registry.rs:57-65).
+package macos

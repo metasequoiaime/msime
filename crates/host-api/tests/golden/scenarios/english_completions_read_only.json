@@ -1,0 +1,53 @@
+{
+ "name": "english_completions_read_only",
+ "source": "crates/host-api/src/tests.rs:english_completion_boundary_is_read_only_and_case_insensitive",
+ "surface": "desktop",
+ "fixture": {
+  "databases": {
+   "msime-pinyin.db": "CREATE TABLE tbl_2_n(key TEXT,jp TEXT,value TEXT,weight INTEGER);INSERT INTO tbl_2_n VALUES('ni''hao','nh','本地',100),('ni''hao','nh','拟好',80);CREATE TABLE tbl_2_z(key TEXT,jp TEXT,value TEXT,weight INTEGER);INSERT INTO tbl_2_z VALUES('zheng''fu','zf','政府',100),('zheng''fu','zf','正负',80);CREATE TABLE wubi86(key TEXT,value TEXT,weight INTEGER);CREATE TABLE quick_parases(key TEXT,value TEXT,weight INTEGER);CREATE INDEX idx_quick_parases_key_weight ON quick_parases(key,weight DESC);",
+   "msime-english.db": "CREATE TABLE english_words(word TEXT,display TEXT,weight INTEGER);INSERT INTO english_words VALUES('hello','hello',1000),('help','help',900),('helmet','helmet',500),('world','world',800),('word','word',700);"
+  },
+  "files": {
+   "resources/msime-wubi.db": ""
+  }
+ },
+ "options": {
+  "preferences": {
+   "default_ime_mode": "chinese"
+  }
+ },
+ "steps": [
+  {
+   "op": "focus",
+   "arg": true
+  },
+  {
+   "op": "english_completions",
+   "arg": {
+    "prefix": "he",
+    "limit": 5
+   }
+  },
+  {
+   "op": "english_completions",
+   "arg": {
+    "prefix": "HEL",
+    "limit": 2
+   }
+  },
+  {
+   "op": "english_completions",
+   "arg": {
+    "prefix": "wor",
+    "limit": 0
+   }
+  },
+  {
+   "op": "english_completions",
+   "arg": {
+    "prefix": "zz",
+    "limit": 3
+   }
+  }
+ ]
+}

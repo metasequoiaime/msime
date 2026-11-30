@@ -1,0 +1,55 @@
+{
+ "name": "nk_choose_spelling",
+ "source": "crates/host-api/src/tests.rs:nine_key_mode_and_spelling_identity_cross_the_host_boundary",
+ "surface": "touch",
+ "fixture": {
+  "databases": {},
+  "files": {
+   "resources/msime-wubi.db": ""
+  }
+ },
+ "options": {
+  "preferences": {
+   "default_ime_mode": "chinese"
+  }
+ },
+ "steps": [
+  {
+   "op": "focus",
+   "arg": true
+  },
+  {
+   "op": "set_nine_key_mode",
+   "arg": true
+  },
+  {
+   "op": "char",
+   "arg": "6"
+  },
+  {
+   "op": "choose_nine_key_spelling",
+   "arg": {
+    "index": 0,
+    "stale": true
+   }
+  },
+  {
+   "op": "choose_nine_key_spelling",
+   "arg": {
+    "index": 0
+   }
+  },
+  {
+   "op": "set_nine_key_mode",
+   "arg": false
+  },
+  {
+   "op": "command",
+   "arg": "cancel"
+  },
+  {
+   "op": "set_nine_key_mode",
+   "arg": false
+  }
+ ]
+}

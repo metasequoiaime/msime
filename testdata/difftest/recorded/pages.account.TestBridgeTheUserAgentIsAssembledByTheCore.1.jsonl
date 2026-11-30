@@ -1,0 +1,4 @@
+{"session":"pages.account.TestBridgeTheUserAgentIsAssembledByTheCore.1","platform":"darwin","env":{"APPDATA":"{{tmp:0}}/001/AppData","HOME":"{{tmp:0}}/001","LOCALAPPDATA":"{{tmp:0}}/001/LocalAppData","XDG_CONFIG_HOME":"{{tmp:0}}/001/config","XDG_DATA_HOME":"{{tmp:0}}/001/data"}}
+{"seed":"{{tmp:0}}","mode":"0700","dir":true}
+{"seed":"{{tmp:0}}/001","mode":"0775","dir":true}
+{"step":1,"method":"client_agent","params":{"edition":"full","platform":"macos","system":"macOS 15.1","version":"0.1.0"},"envelope":{"ok":true,"value":"msime-macos/0.1.0 (unknown; macOS 15.1; edition=full)"}}

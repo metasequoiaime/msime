@@ -1,0 +1,22 @@
+{"session":"conversion.2","platform":"linux","env":{"HOME":"{{home}}"}}
+{"seed":"{{home}}","mode":"0700","dir":true}
+{"step":1,"method":"simplified_to_traditional","params":7,"envelope":{"detail":"text must be a string","error":"dispatch_invalid_params","method":"simplified_to_traditional","ok":false}}
+{"step":2,"method":"simplified_to_traditional","params":null,"envelope":{"detail":"text must be a string","error":"dispatch_invalid_params","method":"simplified_to_traditional","ok":false}}
+{"step":3,"method":"simplified_to_traditional","params":["p2corpus"],"envelope":{"detail":"text must be a string","error":"dispatch_invalid_params","method":"simplified_to_traditional","ok":false}}
+{"step":4,"method":"simplified_to_traditional","params":{},"envelope":{"detail":"text must be a string","error":"dispatch_invalid_params","method":"simplified_to_traditional","ok":false}}
+{"step":5,"method":"convert_to_traditional","params":"p2corpus","envelope":{"detail":"params must be an object","error":"dispatch_invalid_params","method":"convert_to_traditional","ok":false}}
+{"step":6,"method":"convert_to_traditional","params":7,"envelope":{"detail":"params must be an object","error":"dispatch_invalid_params","method":"convert_to_traditional","ok":false}}
+{"step":7,"method":"convert_to_traditional","params":true,"envelope":{"detail":"params must be an object","error":"dispatch_invalid_params","method":"convert_to_traditional","ok":false}}
+{"step":8,"method":"convert_to_traditional","params":["p2corpus"],"envelope":{"detail":"params must be an object","error":"dispatch_invalid_params","method":"convert_to_traditional","ok":false}}
+{"step":9,"method":"convert_to_traditional","params":{"p2corpus_unknown":"x","text":"p2corpus-relative","variant":1},"envelope":{"detail":"unknown key p2corpus_unknown","error":"dispatch_invalid_params","method":"convert_to_traditional","ok":false}}
+{"step":10,"method":"convert_to_traditional","params":{"variant":1},"envelope":{"detail":"missing key text","error":"dispatch_invalid_params","method":"convert_to_traditional","ok":false}}
+{"step":11,"method":"convert_to_traditional","params":{"text":"p2corpus-relative"},"envelope":{"detail":"missing key variant","error":"dispatch_invalid_params","method":"convert_to_traditional","ok":false}}
+{"step":12,"method":"convert_to_traditional","params":{"text":7,"variant":1},"envelope":{"detail":"text must be a string","error":"dispatch_invalid_params","method":"convert_to_traditional","ok":false}}
+{"step":13,"method":"convert_to_traditional","params":{"text":null,"variant":1},"envelope":{"detail":"text must be a string","error":"dispatch_invalid_params","method":"convert_to_traditional","ok":false}}
+{"step":14,"method":"convert_to_traditional","params":{"text":["p2corpus"],"variant":1},"envelope":{"detail":"text must be a string","error":"dispatch_invalid_params","method":"convert_to_traditional","ok":false}}
+{"step":15,"method":"convert_to_traditional","params":{"text":{},"variant":1},"envelope":{"detail":"text must be a string","error":"dispatch_invalid_params","method":"convert_to_traditional","ok":false}}
+{"step":16,"method":"convert_to_traditional","params":{"text":"p2corpus-relative","variant":"p2corpus"},"envelope":{"detail":"variant must be an integer from 0 to 4294967295","error":"dispatch_invalid_params","method":"convert_to_traditional","ok":false}}
+{"step":17,"method":"convert_to_traditional","params":{"text":"p2corpus-relative","variant":-1},"envelope":{"detail":"variant must be an integer from 0 to 4294967295","error":"dispatch_invalid_params","method":"convert_to_traditional","ok":false}}
+{"step":18,"method":"convert_to_traditional","params":{"text":"p2corpus-relative","variant":9007199254740992},"envelope":{"detail":"variant must be an integer from 0 to 4294967295","error":"dispatch_invalid_params","method":"convert_to_traditional","ok":false}}
+{"step":19,"method":"convert_to_traditional","params":{"text":"p2corpus-relative","variant":1.5},"envelope":{"detail":"variant must be an integer from 0 to 4294967295","error":"dispatch_invalid_params","method":"convert_to_traditional","ok":false}}
+{"step":20,"method":"convert_to_traditional","params":{"text":"汉","variant":3},"envelope":{"error":"invalid","ok":false}}

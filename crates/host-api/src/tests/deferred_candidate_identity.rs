@@ -23,7 +23,7 @@ fn unchanged_deferred_candidates_publish_selectable_fresh_ids() {
     SESSIONS.with(|sessions| {
         let mut sessions = sessions.borrow_mut();
         let session = sessions.get_mut(&handle).unwrap();
-        session.keyboard_reranker_loading = None;
+        session.rerank.keyboard_reranker_loading = None;
         session
             .runtime
             .set_deferred_scorer(Some(Box::new(UnchangedScorer)));

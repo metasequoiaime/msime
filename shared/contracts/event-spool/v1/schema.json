@@ -1,0 +1,159 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://msime.app/contracts/event-spool/v1/schema.json",
+  "title": "Event spool v1 line",
+  "description": "One line of a segment in <spool>/v1/ready/. A line, with its newline, is at most 32768 bytes. See README.md; engine-runtime's spool::parse_line implements these rules and is checked against cases.json.",
+  "oneOf": [
+    { "$ref": "#/$defs/typing_selections" },
+    { "$ref": "#/$defs/typing_efficiency" },
+    { "$ref": "#/$defs/telemetry_active" },
+    { "$ref": "#/$defs/telemetry_crash" },
+    { "$ref": "#/$defs/spool_dropped" }
+  ],
+  "$defs": {
+    "ts": {
+      "description": "Unix milliseconds when the record was made, on the recording process's clock.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "count": { "type": "integer", "minimum": 0, "maximum": 18446744073709551615 },
+    "consent_epoch": {
+      "description": "The usage_reporting_consent epoch the telemetry line was written under: a UUID v4, lowercase and hyphenated.",
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "platform": { "enum": ["windows", "macos", "linux", "android", "ios", "harmony"] },
+    "version": {
+      "description": "1 to 64 characters, no control characters, no leading or trailing whitespace.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "typing_selections": {
+      "type": "object",
+      "required": ["kind", "ts", "payload"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "const": "typing_selections" },
+        "ts": { "$ref": "#/$defs/ts" },
+        "payload": {
+          "type": "object",
+          "required": ["ranks"],
+          "additionalProperties": false,
+          "properties": {
+            "ranks": {
+              "description": "ranks[i] counts selections from the candidate at one-based position i + 1; ranks[9] counts every position past 9. At least one is non-zero.",
+              "type": "array",
+              "minItems": 10,
+              "maxItems": 10,
+              "items": { "$ref": "#/$defs/count" },
+              "contains": { "type": "integer", "minimum": 1 }
+            }
+          }
+        }
+      }
+    },
+    "typing_efficiency": {
+      "type": "object",
+      "required": ["kind", "ts", "payload"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "const": "typing_efficiency" },
+        "ts": { "$ref": "#/$defs/ts" },
+        "payload": {
+          "type": "object",
+          "required": ["commits"],
+          "additionalProperties": false,
+          "properties": {
+            "commits": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 256,
+              "items": {
+                "type": "object",
+                "required": ["typed_keys", "spelled_keys", "sentence", "prediction"],
+                "additionalProperties": false,
+                "properties": {
+                  "typed_keys": { "$ref": "#/$defs/count" },
+                  "spelled_keys": { "$ref": "#/$defs/count" },
+                  "sentence": { "type": "boolean" },
+                  "prediction": { "type": "boolean" }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "telemetry_active": {
+      "type": "object",
+      "required": ["kind", "ts", "consent_epoch", "payload"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "const": "telemetry_active" },
+        "ts": { "$ref": "#/$defs/ts" },
+        "consent_epoch": { "$ref": "#/$defs/consent_epoch" },
+        "payload": {
+          "type": "object",
+          "required": ["platform", "version"],
+          "additionalProperties": false,
+          "properties": {
+            "platform": { "$ref": "#/$defs/platform" },
+            "version": { "$ref": "#/$defs/version" }
+          }
+        }
+      }
+    },
+    "telemetry_crash": {
+      "type": "object",
+      "required": ["kind", "ts", "consent_epoch", "payload"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "const": "telemetry_crash" },
+        "ts": { "$ref": "#/$defs/ts" },
+        "consent_epoch": { "$ref": "#/$defs/consent_epoch" },
+        "payload": {
+          "type": "object",
+          "required": ["platform", "version", "component", "message", "stack"],
+          "additionalProperties": false,
+          "properties": {
+            "platform": { "$ref": "#/$defs/platform" },
+            "version": { "$ref": "#/$defs/version" },
+            "component": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$" },
+            "message": {
+              "description": "1 to 1000 Unicode scalar values, not only whitespace. Paths are removed by the consumer (clean_message).",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            },
+            "stack": {
+              "description": "At most 12288 UTF-8 bytes. Paths are removed by the consumer (clean_stack).",
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "spool_dropped": {
+      "type": "object",
+      "required": ["kind", "ts", "payload"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "const": "spool_dropped" },
+        "ts": { "$ref": "#/$defs/ts" },
+        "payload": {
+          "description": "What was lost before this segment; at least one is non-zero.",
+          "type": "object",
+          "required": ["records", "segments", "bytes"],
+          "additionalProperties": false,
+          "properties": {
+            "records": { "$ref": "#/$defs/count" },
+            "segments": { "$ref": "#/$defs/count" },
+            "bytes": { "$ref": "#/$defs/count" }
+          }
+        }
+      }
+    }
+  }
+}

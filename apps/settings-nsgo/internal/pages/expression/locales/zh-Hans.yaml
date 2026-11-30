@@ -1,0 +1,185 @@
+title:
+  message: 标点与翻译
+  description: The page's title in the navigation and its header.
+keywords:
+  message: 标点 引号 括号 顿号 智能标点 翻译 释义 读音 腾讯云 小牛 DeepL DeepLX 离线翻译
+  description: Space-separated words settings search also finds the page by.
+tabPunctuation: 标点设置
+tabGloss: 候选释义
+tabProviders: 翻译服务
+moreOptions: 更多选项
+punctuationGroup: 标点
+punctuationMode: 标点
+punctuationModeHelp: 中文模式下使用的标点。选中文标点或英文标点时，可用快捷键或工具栏临时切换，切到英文模式时用英文标点；选「始终」时不能临时切换
+modeChinese: 中文标点
+modeEnglish: 英文标点
+modeAlwaysChinese: 始终中文标点（英文模式也用）
+modeAlwaysEnglish: 始终英文标点
+quoteStyle: 引号样式
+quoteStyleHelp: "中文标点下 ' 键和 Shift+' 键输出的引号。直角引号：' 出「」，Shift+' 出『』"
+quoteCurly: 弯引号 “ ” ‘ ’
+quoteCorner: 直角引号 「 」『 』
+quoteCornerTraditional: 繁体输出时用直角引号
+paired: 成对标点自动补全
+pairedHelp: 输入左侧符号时自动补全右侧符号，并将光标置于中间
+bracketStyle: 方头括号样式
+bracketStyleHelp: 中文标点下 [ ] 键输出的括号
+bracketSolid: 实心 【 】
+bracketHollow: 空心 〖 〗
+commaBackslash: "顿号自定义 \\"
+commaBackslashHelp: "中文标点下 \\ 键输出顿号「、」；至少保留一个顿号键"
+commaSlash: 顿号自定义 /
+commaSlashHelp: 中文标点下 / 键输出顿号「、」；没有组字时 / 仍打开命令模式，其余位置出顿号
+smart: 智能标点
+smartHelp: "中文标点模式下，字母或数字后的 , . : 自动使用英文标点"
+smartInert: 数字后直出和字母后直出都已关闭，这一条暂不生效，打开下面其中一项，或关掉再打开智能标点
+smartRepeat: 重复标点转中文
+smartRepeatHelp: 智能标点输出英文标点后，2 秒内再次输入同一标点时替换为中文标点
+smartSpace: 中文标点后按空格转换
+smartSpaceHelp: 刚输入中文标点后按空格，转换为对应英文标点
+smartDigit: 数字后直出
+smartDigitHelp: 数字后输入逗号、句点或冒号时保留 ASCII 标点
+smartLetter: 字母后直出
+smartLetterHelp: 字母后输入逗号、句点或冒号时保留 ASCII 标点
+capsLock: 大写锁定时使用英文标点
+capsLockHelp: 大写锁定打开时，中文输入下的标点使用英文标点；正在组字或固定中文标点时不变
+languageGroup: 多语言与释义
+englishGloss: 显示英文释义
+englishGlossHelp: 在候选词后面标出它的英文意思，中文候选给英文、英文候选给中文。释义来自随键盘打包的离线词库，不联网。
+englishSuggestions: 英文建议
+englishSuggestionsHelp: 英文 26 键直接输入时，在候选栏显示当前单词的补全建议；关闭后仍可正常输入英文。
+translationGroup: 候选词翻译
+candidateTranslation: 候选词翻译
+candidateTranslationHelp: 为当前候选请求翻译结果并显示在候选行
+scope: 翻译范围
+scopeHelp: 仅当前高亮：只翻译高亮的候选，高亮移动时译文跟着走；离线英文释义不受影响
+scopeHighlighted: 仅当前高亮
+scopeAll: 全部
+target: 目标语言
+secondary: 第二种语言
+secondaryHelp: 候选词下方可同时显示第二种释义
+secondaryNone: 不显示第二种语言
+savedLanguage: "{language}（已保存）"
+langEn: 英语
+langFr: 法语
+langJa: 日语
+langEs: 西班牙语
+langRu: 俄语
+langDe: 德语
+langKo: 韩语
+showPos: 显示词性
+showPosHelp: 显示译文中的 n.、v. 等词性标记，关闭后仅显示释义
+singleSense: 只显示单条释义
+singleSenseHelp: 每个候选只显示第一条译文释义；Ctrl+Enter 仍可选择全部释义上屏
+pronunciation: 显示读音
+pronunciationHelpRomaji: 在释义后面标出怎么读：英文释义给音标，日文和韩文释义给罗马音，法、西、俄、德语释义给国际音标。音标和韩文罗马音来自随输入法打包的离线词表，日文罗马音由系统生成，都不联网。需要先打开释义。
+pronunciationHelpDownload: 给释义标出读音：英文给音标，日文和韩文给罗马音，法、西、俄、德语给国际音标。读音来自离线读音词典，下载一次后查词不联网。需要先打开释义。
+pronunciationHelpBundled: 给释义标出读音：英文给音标，日文和韩文给罗马音，法、西、俄、德语给国际音标。读音来自随输入法打包的离线词表，不联网。需要先打开释义。
+packPronunciations: 离线英文音标词典
+packPronunciationsNote: 英文读音需要它
+packTargetPronunciations: 离线外语读音词典
+packTargetPronunciationsNote: 法、日、西、俄、德、韩语释义的读音需要它
+packFailed: "操作失败：{reason}"
+account: 使用水杉账号翻译候选词
+accountHelp: 当前页的中文候选词会发送到 api.msime.app；匿名账号在 Linux 安装后的用户初始化中自动注册；不开启则不联网翻译
+onDeviceMissing: "整句候选暂时没有翻译：macOS 还没有下载「中文（简体）→ {languages}」翻译语言。"
+onDeviceHelp: 离线词库只收词语，「现在几点了」这样的整句要靠系统在本机翻译，不联网。请在 系统设置 > 通用 > 语言与地区 > 翻译语言 中下载，然后回到输入框继续输入即可生效。也可以在下方选择一个在线翻译服务。
+onDeviceOpen: 打开语言与地区
+onDeviceOpenFailed: 无法打开系统设置，请手动前往 系统设置 > 通用 > 语言与地区 > 翻译语言。
+languageSeparator: 、
+aiNoticeGroup: 高情商回复
+aiNotice: 高情商回复
+aiNoticeHelp: 复制对方的话，点键盘工具栏上的回复，点“粘贴”后选择回复风格。支持帮你回、帮润色和换一句，点选回复插入聊天输入框。
+aiNoticeOpen: 配置键盘 AI
+serviceGroup: 翻译服务
+service: 翻译服务
+serviceOff: 关闭
+serviceSystem: 离线翻译（不联网）
+serviceSystemHelp: 离线翻译用随输入法打包的离线词库，macOS 26 起词库查不到的候选再由系统在本机翻译，都不联网；选择在线服务后由该服务翻译
+serviceDictionary: 不使用在线服务
+serviceDictionaryHelp: 不联网，候选只显示离线词库查得到的释义：英文来自「显示英文释义」，其他语言要装有对应的离线词库；选择在线服务后由该服务翻译
+serviceAIHelp: 复用「AI 与云联想」页当前服务商的接口地址、Token 与模型，无需在此重复填写；AI 模型逐条生成释义，成本与延迟高于专用翻译服务
+serviceTencent: 腾讯云机器翻译
+serviceNiuTrans: 小牛翻译（NiuTrans）
+serviceCustom: 自定义（DeepLX 或 DeepL API）
+serviceAI: AI 辅助
+serviceAccount: 水杉账号（候选词发送到 api.msime.app）
+aiGroup: 复用 AI 辅助配置
+aiSummary: 当前服务商与模型
+aiUnconfigured: 未配置
+aiNotReady: 请先在「AI 与云联想」页面填写接口地址、Token 和模型
+aiTest: 测试 AI 辅助配置
+tencentGroup: 腾讯云机器翻译
+tencentHelp: 需要填入你自己的腾讯云 API 凭据。
+secretID: SecretId
+secretKey: SecretKey
+region: 地域
+regionPlaceholder: ap-guangzhou
+tencentTest: 测试腾讯云翻译配置
+tencentMissingSystem: 未填写腾讯云凭据，填好之前候选仍用离线翻译。请填入 SecretId 与 SecretKey，或在上面的翻译服务中改选其他服务。
+tencentMissingDictionary: 未填写腾讯云凭据，填好之前不会请求在线翻译。请填入 SecretId 与 SecretKey，或在上面的翻译服务中改选其他服务。
+tencentMissing: 未填写腾讯云凭据，候选词翻译不会有任何结果。请填入 SecretId 与 SecretKey，或在上面的翻译服务中改选其他服务。
+issueTooLong: 凭据过长。
+issueSecretID: SecretId 只能包含字母、数字、下划线和连字符。
+issueSecretKey: SecretKey 不能包含控制字符。
+issueRegionTooLong: 地域过长。
+issueRegion: 地域只能包含字母、数字和连字符。
+linuxTencentTitle: 在线翻译服务
+linuxTencentHelp: 由用户管理的 Linux provider 服务负责网络请求和凭据。凭据只写入用户配置目录的 tencent-provider.json，由 provider 服务读取，不进入共享设置。
+linuxTencentUnavailable: 候选词翻译开启后，provider 从用户配置目录的 tencent-provider.json 读取腾讯云凭据；设置页不保存不会生效的 SecretId 或 SecretKey。
+linuxTencentInvalid: 现有 tencent-provider.json 无效，provider 服务不会发出翻译请求；请修复或删除该文件。
+linuxTencentStored: 腾讯云凭据已保存；SecretId 和 SecretKey 留空则保留原值。
+niutransGroup: 小牛翻译
+niutransHelp: 使用 App ID 和 API Key 为候选词提供逐条翻译。
+appID: App ID
+apiKey: API Key
+niutransTest: 测试 NiuTrans 配置
+customGroup: 自定义服务
+customHelp: 填写自建的 DeepLX 兼容 HTTPS 服务；也可以填 DeepL 官方 API 地址（https://api-free.deepl.com/v2/translate 或 https://api.deepl.com/v2/translate），并在 API Key 里填 DeepL 的 Auth Key。使用 DeepL 时，需要翻译的候选词会发送到 DeepL，按 DeepL 的数据政策处理。
+customEndpoint: 翻译 Endpoint
+customEndpointPlaceholder: https://example.com/translate
+customDeepLKey: DeepL 官方 API 需要填写 Auth Key；留空时不会发出翻译请求。
+customTest: 测试自定义翻译配置
+localGroup: 本地模型翻译
+localGroupHelp: 用本机运行的 PLaMo 翻译模型翻译候选，不联网。打开后其他翻译服务停用。
+localEnable: 启用本地翻译
+localTarget: 目标语言
+localUnsupported: 当前目标语言不受此模型支持，请重新选择
+localModel: 翻译模型
+localModelHelp: Built with PLaMo，模型来源与许可见 Hugging Face 上的 pfnet/plamo-3-translate-0.8b-GGUF。
+localSource: 来源与许可
+localSourceOpen: 查看
+localImport: 从文件导入…
+localImportFilter: GGUF 模型
+localRemoveTitle: 删除本地翻译模型？
+localRemoveMessage: 删除后需重新下载或导入才能离线翻译。
+localRemove: 删除
+localCancel: 取消
+localUnavailable: 此构建未包含本地推理库
+localChecksum: 模型校验失败，请重新下载或导入
+localConflict: 设置已在其他窗口更新，请重新选择
+localFailed: 操作失败，请重试
+localTrial: 试译
+localTrialHelp: 用本地模型翻译一句话，看看效果；最多 256 个字。
+localTrialPlaceholder: 输入一句中文
+localTrialRun: 翻译
+localTrialStop: 停止
+localTrialCancelled: 已停止。
+localTrialInvalid: 请输入不超过 256 个字、不含控制字符的一句话。
+localTrialNeedsModel: 请先下载或导入模型。
+packSize: "约 {size}"
+phaseDownload: 下载中
+phaseImport: 导入中
+phaseVerify: 校验中
+phaseDone: 完成
+phasePreparing: 准备中
+packErrorConsent: 需要先同意隐私政策才能联网。可在「我的 › 隐私」中查看并同意。
+packErrorNetwork: 下载失败：无法连接下载服务器。请检查网络，或设置下载镜像后再试。
+packErrorHTTP: 下载失败：服务器拒绝了请求。请稍后重试，或更换下载镜像。
+packErrorChecksum: 下载的文件校验不通过，已丢弃。请重试；若使用了镜像，请确认镜像内容完整。
+packErrorArchive: 模型文件内容不完整或不安全，已丢弃。请重试。
+packErrorMirror: 下载镜像地址无效，必须以 https:// 开头。
+packErrorIO: 无法写入模型文件，请确认磁盘空间充足。
+packErrorUnknown: 未知的模型。
+packErrorRoot: 无法访问模型存放目录。
+packErrorOther: 操作失败，请重试。

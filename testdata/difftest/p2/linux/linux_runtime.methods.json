@@ -1,0 +1,21 @@
+{
+  "family": "linux_runtime",
+  "goos": "linux",
+  "methods": [
+    "account",
+    "candidate_skin_editor",
+    "community",
+    "community_skin_install",
+    "import_settings",
+    "linux.data_directory_move",
+    "linux.data_directory_status",
+    "recover_preferences",
+    "repair_preferences",
+    "restore_default_preferences",
+    "save_preferences",
+    "settings.save_preferences",
+    "skin.catalog",
+    "skin_delete",
+    "skin_import"
+  ]
+}

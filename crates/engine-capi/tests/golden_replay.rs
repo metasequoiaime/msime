@@ -42,6 +42,10 @@ use serde_json::{json, Map, Value};
 /// 完整运行至少要经 C ABI 回放的场景数。落地时（2026-10-29）是 201，ABI 1.1 补上调频、混排、本地模式开关、`candidate_key`、`validate_entry` 和五笔混输的运行时开关后是 240；ABI 承载的选项或 op 变多时上调，不能为了让失败通过而下调。
 const REPLAYED_FLOOR: usize = 240;
 
+// G1–G3 的回放保持独立，旧 v1 的输入、断言和覆盖门槛继续原样执行。
+#[path = "golden_replay_input/mod.rs"]
+mod input_replay;
+
 /// Differences printed per scenario before the rest is summarised as a count.
 const MAX_DIFFS_PER_SCENARIO: usize = 40;
 

@@ -1,0 +1,1133 @@
+{
+  "inputs": [
+    {
+      "op": "preferences",
+      "body": "{\"revision\":3,\"settings\":{\"input.enabled\":true,\"input.limit\":8,\"input.scale\":1.0,\"input.name\":\"合成值\",\"platform.future.unknown\":\"preserved\"}}"
+    },
+    {
+      "op": "preferences",
+      "body": "{\"revision\":0,\"settings\":{}}"
+    },
+    {
+      "op": "preferences",
+      "body": "[3,{\"input.scale\":1.0}]"
+    },
+    {
+      "op": "preferences",
+      "body": "{\"revision\":-1,\"settings\":{}}"
+    },
+    {
+      "op": "preferences",
+      "body": "{\"revision\":3,\"revision\":4,\"settings\":{}}"
+    },
+    {
+      "op": "preferences",
+      "body": "{\"revision\":3,\"settings\":{},\"settings\":{}}"
+    },
+    {
+      "op": "preferences",
+      "body": "{\"revision\":3,\"settings\":{\"input.enabled\":false,\"input.enabled\":true}}"
+    },
+    {
+      "op": "preferences",
+      "body": "{\"revision\":3,\"settings\":{\"input.enabled\":{},\"input.enabled\":true}}"
+    },
+    {
+      "op": "preferences",
+      "body": "{\"revision\":3,\"settings\":{\"input.enabled\":true,\"input.enabled\":{}}}"
+    },
+    {
+      "op": "preferences",
+      "body": "{\"revision\":3,\"settings\":{\"x\":null}}"
+    },
+    {
+      "op": "preferences",
+      "body": "{\"revision\":3,\"settings\":{\"x\":[]}}"
+    },
+    {
+      "op": "preferences",
+      "body": "{\"revision\":3,\"settings\":{\"x\":{}}}"
+    },
+    {
+      "op": "preferences",
+      "body": "{\"revision\":3,\"settings\":{\"x\":18446744073709551615}}"
+    },
+    {
+      "op": "preferences",
+      "body": "{\"revision\":3,\"settings\":{\"x\":-0,\"y\":1.0}}"
+    },
+    {
+      "op": "preferences",
+      "body": "{\"revision\":3,\"settings\":{\"\":true}}"
+    },
+    {
+      "op": "preferences",
+      "body": "{\"revision\":3,\"settings\":{\"Upper.Key\":true}}"
+    },
+    {
+      "op": "preferences",
+      "body": "{\"revision\":3,\"settings\":{\"bad key\":true}}"
+    },
+    {
+      "op": "preferences",
+      "body": "{\"revision\":3,\"settings\":{\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\":true}}"
+    },
+    {
+      "op": "preferences",
+      "body": "{\"revision\":3,\"settings\":{\"x\":\"\\n\"}}"
+    },
+    {
+      "op": "preferences",
+      "body": "{\"revision\":3,\"settings\":{},\"unknown\":1,\"unknown\":2}"
+    },
+    {
+      "op": "preferences",
+      "body": "{\"revision\":3,\"settings\":null}"
+    },
+    {
+      "op": "preferences",
+      "body": "{\"settings\":{}}"
+    },
+    {
+      "op": "schema",
+      "body": "{\"fields\":{\"input.enabled\":{\"type\":\"boolean\"},\"input.limit\":{\"type\":\"integer\"},\"input.scale\":{\"type\":\"number\"},\"input.name\":{\"type\":\"string\"}},\"maximum_bytes\":1048576,\"update_mode\":\"replace\",\"revision_required\":true}"
+    },
+    {
+      "op": "schema",
+      "body": "{\"fields\":{\"input.enabled\":{\"type\":\"boolean\"},\"input.limit\":{\"type\":\"integer\"},\"input.scale\":{\"type\":\"number\"},\"input.name\":{\"type\":\"string\"}},\"maximumBytes\":1048576,\"updateMode\":\"replace\",\"revisionRequired\":true}"
+    },
+    {
+      "op": "schema",
+      "body": "{\"fields\":{\"input.enabled\":{\"type\":\"boolean\"},\"input.limit\":{\"type\":\"integer\"},\"input.scale\":{\"type\":\"number\"},\"input.name\":{\"type\":\"string\"}},\"maximum_bytes\":1048576,\"maximumBytes\":1048576,\"update_mode\":\"replace\",\"revision_required\":true}"
+    },
+    {
+      "op": "schema",
+      "body": "{\"fields\":{\"input.enabled\":{\"type\":\"boolean\"},\"input.limit\":{\"type\":\"integer\"},\"input.scale\":{\"type\":\"number\"},\"input.name\":{\"type\":\"string\"}},\"maximum_bytes\":0,\"update_mode\":\"replace\",\"revision_required\":true}"
+    },
+    {
+      "op": "schema",
+      "body": "{\"fields\":{\"input.enabled\":{\"type\":\"boolean\"},\"input.limit\":{\"type\":\"integer\"},\"input.scale\":{\"type\":\"number\"},\"input.name\":{\"type\":\"string\"}},\"maximum_bytes\":1048577,\"update_mode\":\"replace\",\"revision_required\":true}"
+    },
+    {
+      "op": "schema",
+      "body": "{\"fields\":{\"input.enabled\":{\"type\":\"boolean\"},\"input.limit\":{\"type\":\"integer\"},\"input.scale\":{\"type\":\"number\"},\"input.name\":{\"type\":\"string\"}},\"maximum_bytes\":18446744073709551615,\"update_mode\":\"replace\",\"revision_required\":true}"
+    },
+    {
+      "op": "schema",
+      "body": "{\"fields\":{\"input.enabled\":{\"type\":\"boolean\"},\"input.limit\":{\"type\":\"integer\"},\"input.scale\":{\"type\":\"number\"},\"input.name\":{\"type\":\"string\"}},\"maximum_bytes\":1.0,\"update_mode\":\"replace\",\"revision_required\":true}"
+    },
+    {
+      "op": "schema",
+      "body": "{\"fields\":{\"input.enabled\":{\"type\":\"boolean\"},\"input.limit\":{\"type\":\"integer\"},\"input.scale\":{\"type\":\"number\"},\"input.name\":{\"type\":\"string\"}},\"maximum_bytes\":1048576,\"update_mode\":\"merge\",\"revision_required\":true}"
+    },
+    {
+      "op": "schema",
+      "body": "{\"fields\":{\"input.enabled\":{\"type\":\"boolean\"},\"input.limit\":{\"type\":\"integer\"},\"input.scale\":{\"type\":\"number\"},\"input.name\":{\"type\":\"string\"}},\"maximum_bytes\":1048576,\"update_mode\":\"replace\",\"revision_required\":false}"
+    },
+    {
+      "op": "schema",
+      "body": "{\"fields\":{\"input.enabled\":{\"type\":\"object\"},\"input.limit\":{\"type\":\"integer\"},\"input.scale\":{\"type\":\"number\"},\"input.name\":{\"type\":\"string\"}},\"maximum_bytes\":1048576,\"update_mode\":\"replace\",\"revision_required\":true}"
+    },
+    {
+      "op": "schema",
+      "body": "[{\"x\":{\"type\":\"boolean\"}},1048576,\"replace\",true]"
+    },
+    {
+      "op": "schema",
+      "body": "{\"fields\":{},\"maximum_bytes\":1,\"update_mode\":\"replace\",\"revision_required\":true}"
+    },
+    {
+      "op": "merge",
+      "body": "{\"revision\":3,\"settings\":{\"input.enabled\":true,\"input.limit\":8,\"input.scale\":1.0,\"input.name\":\"合成值\",\"platform.future.unknown\":\"preserved\"}}",
+      "replacing": "{}",
+      "schema": "{\"fields\":{\"input.enabled\":{\"type\":\"boolean\"},\"input.limit\":{\"type\":\"integer\"},\"input.scale\":{\"type\":\"number\"},\"input.name\":{\"type\":\"string\"}},\"maximum_bytes\":1048576,\"update_mode\":\"replace\",\"revision_required\":true}"
+    },
+    {
+      "op": "merge",
+      "body": "{\"revision\":3,\"settings\":{\"input.enabled\":true,\"input.limit\":8,\"input.scale\":1.0,\"input.name\":\"合成值\",\"platform.future.unknown\":\"preserved\"}}",
+      "replacing": "{\"input.enabled\":false}",
+      "schema": "{\"fields\":{\"input.enabled\":{\"type\":\"boolean\"},\"input.limit\":{\"type\":\"integer\"},\"input.scale\":{\"type\":\"number\"},\"input.name\":{\"type\":\"string\"}},\"maximum_bytes\":1048576,\"update_mode\":\"replace\",\"revision_required\":true}"
+    },
+    {
+      "op": "merge",
+      "body": "{\"revision\":3,\"settings\":{\"input.enabled\":true,\"input.limit\":8,\"input.scale\":1.0,\"input.name\":\"合成值\",\"platform.future.unknown\":\"preserved\"}}",
+      "replacing": "{\"input.scale\":8}",
+      "schema": "{\"fields\":{\"input.enabled\":{\"type\":\"boolean\"},\"input.limit\":{\"type\":\"integer\"},\"input.scale\":{\"type\":\"number\"},\"input.name\":{\"type\":\"string\"}},\"maximum_bytes\":1048576,\"update_mode\":\"replace\",\"revision_required\":true}"
+    },
+    {
+      "op": "merge",
+      "body": "{\"revision\":3,\"settings\":{\"input.enabled\":true,\"input.limit\":8,\"input.scale\":1.0,\"input.name\":\"合成值\",\"platform.future.unknown\":\"preserved\"}}",
+      "replacing": "{\"input.limit\":1.0}",
+      "schema": "{\"fields\":{\"input.enabled\":{\"type\":\"boolean\"},\"input.limit\":{\"type\":\"integer\"},\"input.scale\":{\"type\":\"number\"},\"input.name\":{\"type\":\"string\"}},\"maximum_bytes\":1048576,\"update_mode\":\"replace\",\"revision_required\":true}"
+    },
+    {
+      "op": "merge",
+      "body": "{\"revision\":3,\"settings\":{\"input.enabled\":true,\"input.limit\":8,\"input.scale\":1.0,\"input.name\":\"合成值\",\"platform.future.unknown\":\"preserved\"}}",
+      "replacing": "{\"input.limit\":false}",
+      "schema": "{\"fields\":{\"input.enabled\":{\"type\":\"boolean\"},\"input.limit\":{\"type\":\"integer\"},\"input.scale\":{\"type\":\"number\"},\"input.name\":{\"type\":\"string\"}},\"maximum_bytes\":1048576,\"update_mode\":\"replace\",\"revision_required\":true}"
+    },
+    {
+      "op": "merge",
+      "body": "{\"revision\":3,\"settings\":{\"input.enabled\":true,\"input.limit\":8,\"input.scale\":1.0,\"input.name\":\"合成值\",\"platform.future.unknown\":\"preserved\"}}",
+      "replacing": "{\"input.name\":\"\"}",
+      "schema": "{\"fields\":{\"input.enabled\":{\"type\":\"boolean\"},\"input.limit\":{\"type\":\"integer\"},\"input.scale\":{\"type\":\"number\"},\"input.name\":{\"type\":\"string\"}},\"maximum_bytes\":1048576,\"update_mode\":\"replace\",\"revision_required\":true}"
+    },
+    {
+      "op": "merge",
+      "body": "{\"revision\":3,\"settings\":{\"input.enabled\":true,\"input.limit\":8,\"input.scale\":1.0,\"input.name\":\"合成值\",\"platform.future.unknown\":\"preserved\"}}",
+      "replacing": "{\"input.unknown\":true}",
+      "schema": "{\"fields\":{\"input.enabled\":{\"type\":\"boolean\"},\"input.limit\":{\"type\":\"integer\"},\"input.scale\":{\"type\":\"number\"},\"input.name\":{\"type\":\"string\"}},\"maximum_bytes\":1048576,\"update_mode\":\"replace\",\"revision_required\":true}"
+    },
+    {
+      "op": "merge",
+      "body": "{\"revision\":3,\"settings\":{\"input.enabled\":true,\"input.limit\":8,\"input.scale\":1.0,\"input.name\":\"合成值\",\"platform.future.unknown\":\"preserved\"}}",
+      "replacing": "{\"input.name\":\"\\n\"}",
+      "schema": "{\"fields\":{\"input.enabled\":{\"type\":\"boolean\"},\"input.limit\":{\"type\":\"integer\"},\"input.scale\":{\"type\":\"number\"},\"input.name\":{\"type\":\"string\"}},\"maximum_bytes\":1048576,\"update_mode\":\"replace\",\"revision_required\":true}"
+    },
+    {
+      "op": "merge",
+      "body": "{\"revision\":3,\"settings\":{\"input.enabled\":true,\"input.limit\":8,\"input.scale\":1.0,\"input.name\":\"合成值\",\"platform.future.unknown\":\"preserved\"}}",
+      "replacing": "{\"input.name\":null}",
+      "schema": "{\"fields\":{\"input.enabled\":{\"type\":\"boolean\"},\"input.limit\":{\"type\":\"integer\"},\"input.scale\":{\"type\":\"number\"},\"input.name\":{\"type\":\"string\"}},\"maximum_bytes\":1048576,\"update_mode\":\"replace\",\"revision_required\":true}"
+    },
+    {
+      "op": "merge",
+      "body": "{\"revision\":3,\"settings\":{\"input.enabled\":true,\"input.limit\":8,\"input.scale\":1.0,\"input.name\":\"合成值\",\"platform.future.unknown\":\"preserved\"}}",
+      "replacing": "{\"input.name\":\"<>&中😀\"}",
+      "schema": "{\"fields\":{\"input.enabled\":{\"type\":\"boolean\"},\"input.limit\":{\"type\":\"integer\"},\"input.scale\":{\"type\":\"number\"},\"input.name\":{\"type\":\"string\"}},\"maximum_bytes\":1,\"update_mode\":\"replace\",\"revision_required\":true}"
+    },
+    {
+      "op": "merge",
+      "body": "{\"revision\":3,\"settings\":{\"input.enabled\":true,\"input.limit\":8,\"input.scale\":1.0,\"input.name\":\"合成值\",\"platform.future.unknown\":\"preserved\"}}",
+      "replacing": "{\"input.name\":\"<>&中😀\"}",
+      "schema": "{\"fields\":{\"input.enabled\":{\"type\":\"boolean\"},\"input.limit\":{\"type\":\"integer\"},\"input.scale\":{\"type\":\"number\"},\"input.name\":{\"type\":\"string\"}},\"maximum_bytes\":2,\"update_mode\":\"replace\",\"revision_required\":true}"
+    },
+    {
+      "op": "merge",
+      "body": "{\"revision\":3,\"settings\":{\"input.enabled\":true,\"input.limit\":8,\"input.scale\":1.0,\"input.name\":\"合成值\",\"platform.future.unknown\":\"preserved\"}}",
+      "replacing": "{\"input.name\":\"<>&中😀\"}",
+      "schema": "{\"fields\":{\"input.enabled\":{\"type\":\"boolean\"},\"input.limit\":{\"type\":\"integer\"},\"input.scale\":{\"type\":\"number\"},\"input.name\":{\"type\":\"string\"}},\"maximum_bytes\":199,\"update_mode\":\"replace\",\"revision_required\":true}"
+    },
+    {
+      "op": "merge",
+      "body": "{\"revision\":3,\"settings\":{\"input.enabled\":true,\"input.limit\":8,\"input.scale\":1.0,\"input.name\":\"合成值\",\"platform.future.unknown\":\"preserved\"}}",
+      "replacing": "{\"input.name\":\"<>&中😀\"}",
+      "schema": "{\"fields\":{\"input.enabled\":{\"type\":\"boolean\"},\"input.limit\":{\"type\":\"integer\"},\"input.scale\":{\"type\":\"number\"},\"input.name\":{\"type\":\"string\"}},\"maximum_bytes\":200,\"update_mode\":\"replace\",\"revision_required\":true}"
+    },
+    {
+      "op": "merge",
+      "body": "{\"revision\":3,\"settings\":{\"input.enabled\":true,\"input.limit\":8,\"input.scale\":1.0,\"input.name\":\"合成值\",\"platform.future.unknown\":\"preserved\"}}",
+      "replacing": "{\"input.name\":\"<>&中😀\"}",
+      "schema": "{\"fields\":{\"input.enabled\":{\"type\":\"boolean\"},\"input.limit\":{\"type\":\"integer\"},\"input.scale\":{\"type\":\"number\"},\"input.name\":{\"type\":\"string\"}},\"maximum_bytes\":1048576,\"update_mode\":\"replace\",\"revision_required\":true}"
+    },
+    {
+      "op": "preferences",
+      "body": "{\"revision\":3,\"settings\":{\"key.0\":true,\"key.1\":true,\"key.10\":true,\"key.100\":true,\"key.101\":true,\"key.102\":true,\"key.103\":true,\"key.104\":true,\"key.105\":true,\"key.106\":true,\"key.107\":true,\"key.108\":true,\"key.109\":true,\"key.11\":true,\"key.110\":true,\"key.111\":true,\"key.112\":true,\"key.113\":true,\"key.114\":true,\"key.115\":true,\"key.116\":true,\"key.117\":true,\"key.118\":true,\"key.119\":true,\"key.12\":true,\"key.120\":true,\"key.121\":true,\"key.122\":true,\"key.123\":true,\"key.124\":true,\"key.125\":true,\"key.126\":true,\"key.127\":true,\"key.128\":true,\"key.129\":true,\"key.13\":true,\"key.130\":true,\"key.131\":true,\"key.132\":true,\"key.133\":true,\"key.134\":true,\"key.135\":true,\"key.136\":true,\"key.137\":true,\"key.138\":true,\"key.139\":true,\"key.14\":true,\"key.140\":true,\"key.141\":true,\"key.142\":true,\"key.143\":true,\"key.144\":true,\"key.145\":true,\"key.146\":true,\"key.147\":true,\"key.148\":true,\"key.149\":true,\"key.15\":true,\"key.150\":true,\"key.151\":true,\"key.152\":true,\"key.153\":true,\"key.154\":true,\"key.155\":true,\"key.156\":true,\"key.157\":true,\"key.158\":true,\"key.159\":true,\"key.16\":true,\"key.160\":true,\"key.161\":true,\"key.162\":true,\"key.163\":true,\"key.164\":true,\"key.165\":true,\"key.166\":true,\"key.167\":true,\"key.168\":true,\"key.169\":true,\"key.17\":true,\"key.170\":true,\"key.171\":true,\"key.172\":true,\"key.173\":true,\"key.174\":true,\"key.175\":true,\"key.176\":true,\"key.177\":true,\"key.178\":true,\"key.179\":true,\"key.18\":true,\"key.180\":true,\"key.181\":true,\"key.182\":true,\"key.183\":true,\"key.184\":true,\"key.185\":true,\"key.186\":true,\"key.187\":true,\"key.188\":true,\"key.189\":true,\"key.19\":true,\"key.190\":true,\"key.191\":true,\"key.192\":true,\"key.193\":true,\"key.194\":true,\"key.195\":true,\"key.196\":true,\"key.197\":true,\"key.198\":true,\"key.199\":true,\"key.2\":true,\"key.20\":true,\"key.200\":true,\"key.201\":true,\"key.202\":true,\"key.203\":true,\"key.204\":true,\"key.205\":true,\"key.206\":true,\"key.207\":true,\"key.208\":true,\"key.209\":true,\"key.21\":true,\"key.210\":true,\"key.211\":true,\"key.212\":true,\"key.213\":true,\"key.214\":true,\"key.215\":true,\"key.216\":true,\"key.217\":true,\"key.218\":true,\"key.219\":true,\"key.22\":true,\"key.220\":true,\"key.221\":true,\"key.222\":true,\"key.223\":true,\"key.224\":true,\"key.225\":true,\"key.226\":true,\"key.227\":true,\"key.228\":true,\"key.229\":true,\"key.23\":true,\"key.230\":true,\"key.231\":true,\"key.232\":true,\"key.233\":true,\"key.234\":true,\"key.235\":true,\"key.236\":true,\"key.237\":true,\"key.238\":true,\"key.239\":true,\"key.24\":true,\"key.240\":true,\"key.241\":true,\"key.242\":true,\"key.243\":true,\"key.244\":true,\"key.245\":true,\"key.246\":true,\"key.247\":true,\"key.248\":true,\"key.249\":true,\"key.25\":true,\"key.250\":true,\"key.251\":true,\"key.252\":true,\"key.253\":true,\"key.254\":true,\"key.255\":true,\"key.256\":true,\"key.257\":true,\"key.258\":true,\"key.259\":true,\"key.26\":true,\"key.260\":true,\"key.261\":true,\"key.262\":true,\"key.263\":true,\"key.264\":true,\"key.265\":true,\"key.266\":true,\"key.267\":true,\"key.268\":true,\"key.269\":true,\"key.27\":true,\"key.270\":true,\"key.271\":true,\"key.272\":true,\"key.273\":true,\"key.274\":true,\"key.275\":true,\"key.276\":true,\"key.277\":true,\"key.278\":true,\"key.279\":true,\"key.28\":true,\"key.280\":true,\"key.281\":true,\"key.282\":true,\"key.283\":true,\"key.284\":true,\"key.285\":true,\"key.286\":true,\"key.287\":true,\"key.288\":true,\"key.289\":true,\"key.29\":true,\"key.290\":true,\"key.291\":true,\"key.292\":true,\"key.293\":true,\"key.294\":true,\"key.295\":true,\"key.296\":true,\"key.297\":true,\"key.298\":true,\"key.299\":true,\"key.3\":true,\"key.30\":true,\"key.300\":true,\"key.301\":true,\"key.302\":true,\"key.303\":true,\"key.304\":true,\"key.305\":true,\"key.306\":true,\"key.307\":true,\"key.308\":true,\"key.309\":true,\"key.31\":true,\"key.310\":true,\"key.311\":true,\"key.312\":true,\"key.313\":true,\"key.314\":true,\"key.315\":true,\"key.316\":true,\"key.317\":true,\"key.318\":true,\"key.319\":true,\"key.32\":true,\"key.320\":true,\"key.321\":true,\"key.322\":true,\"key.323\":true,\"key.324\":true,\"key.325\":true,\"key.326\":true,\"key.327\":true,\"key.328\":true,\"key.329\":true,\"key.33\":true,\"key.330\":true,\"key.331\":true,\"key.332\":true,\"key.333\":true,\"key.334\":true,\"key.335\":true,\"key.336\":true,\"key.337\":true,\"key.338\":true,\"key.339\":true,\"key.34\":true,\"key.340\":true,\"key.341\":true,\"key.342\":true,\"key.343\":true,\"key.344\":true,\"key.345\":true,\"key.346\":true,\"key.347\":true,\"key.348\":true,\"key.349\":true,\"key.35\":true,\"key.350\":true,\"key.351\":true,\"key.352\":true,\"key.353\":true,\"key.354\":true,\"key.355\":true,\"key.356\":true,\"key.357\":true,\"key.358\":true,\"key.359\":true,\"key.36\":true,\"key.360\":true,\"key.361\":true,\"key.362\":true,\"key.363\":true,\"key.364\":true,\"key.365\":true,\"key.366\":true,\"key.367\":true,\"key.368\":true,\"key.369\":true,\"key.37\":true,\"key.370\":true,\"key.371\":true,\"key.372\":true,\"key.373\":true,\"key.374\":true,\"key.375\":true,\"key.376\":true,\"key.377\":true,\"key.378\":true,\"key.379\":true,\"key.38\":true,\"key.380\":true,\"key.381\":true,\"key.382\":true,\"key.383\":true,\"key.384\":true,\"key.385\":true,\"key.386\":true,\"key.387\":true,\"key.388\":true,\"key.389\":true,\"key.39\":true,\"key.390\":true,\"key.391\":true,\"key.392\":true,\"key.393\":true,\"key.394\":true,\"key.395\":true,\"key.396\":true,\"key.397\":true,\"key.398\":true,\"key.399\":true,\"key.4\":true,\"key.40\":true,\"key.400\":true,\"key.401\":true,\"key.402\":true,\"key.403\":true,\"key.404\":true,\"key.405\":true,\"key.406\":true,\"key.407\":true,\"key.408\":true,\"key.409\":true,\"key.41\":true,\"key.410\":true,\"key.411\":true,\"key.412\":true,\"key.413\":true,\"key.414\":true,\"key.415\":true,\"key.416\":true,\"key.417\":true,\"key.418\":true,\"key.419\":true,\"key.42\":true,\"key.420\":true,\"key.421\":true,\"key.422\":true,\"key.423\":true,\"key.424\":true,\"key.425\":true,\"key.426\":true,\"key.427\":true,\"key.428\":true,\"key.429\":true,\"key.43\":true,\"key.430\":true,\"key.431\":true,\"key.432\":true,\"key.433\":true,\"key.434\":true,\"key.435\":true,\"key.436\":true,\"key.437\":true,\"key.438\":true,\"key.439\":true,\"key.44\":true,\"key.440\":true,\"key.441\":true,\"key.442\":true,\"key.443\":true,\"key.444\":true,\"key.445\":true,\"key.446\":true,\"key.447\":true,\"key.448\":true,\"key.449\":true,\"key.45\":true,\"key.450\":true,\"key.451\":true,\"key.452\":true,\"key.453\":true,\"key.454\":true,\"key.455\":true,\"key.456\":true,\"key.457\":true,\"key.458\":true,\"key.459\":true,\"key.46\":true,\"key.460\":true,\"key.461\":true,\"key.462\":true,\"key.463\":true,\"key.464\":true,\"key.465\":true,\"key.466\":true,\"key.467\":true,\"key.468\":true,\"key.469\":true,\"key.47\":true,\"key.470\":true,\"key.471\":true,\"key.472\":true,\"key.473\":true,\"key.474\":true,\"key.475\":true,\"key.476\":true,\"key.477\":true,\"key.478\":true,\"key.479\":true,\"key.48\":true,\"key.480\":true,\"key.481\":true,\"key.482\":true,\"key.483\":true,\"key.484\":true,\"key.485\":true,\"key.486\":true,\"key.487\":true,\"key.488\":true,\"key.489\":true,\"key.49\":true,\"key.490\":true,\"key.491\":true,\"key.492\":true,\"key.493\":true,\"key.494\":true,\"key.495\":true,\"key.496\":true,\"key.497\":true,\"key.498\":true,\"key.499\":true,\"key.5\":true,\"key.50\":true,\"key.500\":true,\"key.501\":true,\"key.502\":true,\"key.503\":true,\"key.504\":true,\"key.505\":true,\"key.506\":true,\"key.507\":true,\"key.508\":true,\"key.509\":true,\"key.51\":true,\"key.510\":true,\"key.511\":true,\"key.52\":true,\"key.53\":true,\"key.54\":true,\"key.55\":true,\"key.56\":true,\"key.57\":true,\"key.58\":true,\"key.59\":true,\"key.6\":true,\"key.60\":true,\"key.61\":true,\"key.62\":true,\"key.63\":true,\"key.64\":true,\"key.65\":true,\"key.66\":true,\"key.67\":true,\"key.68\":true,\"key.69\":true,\"key.7\":true,\"key.70\":true,\"key.71\":true,\"key.72\":true,\"key.73\":true,\"key.74\":true,\"key.75\":true,\"key.76\":true,\"key.77\":true,\"key.78\":true,\"key.79\":true,\"key.8\":true,\"key.80\":true,\"key.81\":true,\"key.82\":true,\"key.83\":true,\"key.84\":true,\"key.85\":true,\"key.86\":true,\"key.87\":true,\"key.88\":true,\"key.89\":true,\"key.9\":true,\"key.90\":true,\"key.91\":true,\"key.92\":true,\"key.93\":true,\"key.94\":true,\"key.95\":true,\"key.96\":true,\"key.97\":true,\"key.98\":true,\"key.99\":true}}"
+    },
+    {
+      "op": "preferences",
+      "body": "{\"revision\":3,\"settings\":{\"key.0\":true,\"key.1\":true,\"key.10\":true,\"key.100\":true,\"key.101\":true,\"key.102\":true,\"key.103\":true,\"key.104\":true,\"key.105\":true,\"key.106\":true,\"key.107\":true,\"key.108\":true,\"key.109\":true,\"key.11\":true,\"key.110\":true,\"key.111\":true,\"key.112\":true,\"key.113\":true,\"key.114\":true,\"key.115\":true,\"key.116\":true,\"key.117\":true,\"key.118\":true,\"key.119\":true,\"key.12\":true,\"key.120\":true,\"key.121\":true,\"key.122\":true,\"key.123\":true,\"key.124\":true,\"key.125\":true,\"key.126\":true,\"key.127\":true,\"key.128\":true,\"key.129\":true,\"key.13\":true,\"key.130\":true,\"key.131\":true,\"key.132\":true,\"key.133\":true,\"key.134\":true,\"key.135\":true,\"key.136\":true,\"key.137\":true,\"key.138\":true,\"key.139\":true,\"key.14\":true,\"key.140\":true,\"key.141\":true,\"key.142\":true,\"key.143\":true,\"key.144\":true,\"key.145\":true,\"key.146\":true,\"key.147\":true,\"key.148\":true,\"key.149\":true,\"key.15\":true,\"key.150\":true,\"key.151\":true,\"key.152\":true,\"key.153\":true,\"key.154\":true,\"key.155\":true,\"key.156\":true,\"key.157\":true,\"key.158\":true,\"key.159\":true,\"key.16\":true,\"key.160\":true,\"key.161\":true,\"key.162\":true,\"key.163\":true,\"key.164\":true,\"key.165\":true,\"key.166\":true,\"key.167\":true,\"key.168\":true,\"key.169\":true,\"key.17\":true,\"key.170\":true,\"key.171\":true,\"key.172\":true,\"key.173\":true,\"key.174\":true,\"key.175\":true,\"key.176\":true,\"key.177\":true,\"key.178\":true,\"key.179\":true,\"key.18\":true,\"key.180\":true,\"key.181\":true,\"key.182\":true,\"key.183\":true,\"key.184\":true,\"key.185\":true,\"key.186\":true,\"key.187\":true,\"key.188\":true,\"key.189\":true,\"key.19\":true,\"key.190\":true,\"key.191\":true,\"key.192\":true,\"key.193\":true,\"key.194\":true,\"key.195\":true,\"key.196\":true,\"key.197\":true,\"key.198\":true,\"key.199\":true,\"key.2\":true,\"key.20\":true,\"key.200\":true,\"key.201\":true,\"key.202\":true,\"key.203\":true,\"key.204\":true,\"key.205\":true,\"key.206\":true,\"key.207\":true,\"key.208\":true,\"key.209\":true,\"key.21\":true,\"key.210\":true,\"key.211\":true,\"key.212\":true,\"key.213\":true,\"key.214\":true,\"key.215\":true,\"key.216\":true,\"key.217\":true,\"key.218\":true,\"key.219\":true,\"key.22\":true,\"key.220\":true,\"key.221\":true,\"key.222\":true,\"key.223\":true,\"key.224\":true,\"key.225\":true,\"key.226\":true,\"key.227\":true,\"key.228\":true,\"key.229\":true,\"key.23\":true,\"key.230\":true,\"key.231\":true,\"key.232\":true,\"key.233\":true,\"key.234\":true,\"key.235\":true,\"key.236\":true,\"key.237\":true,\"key.238\":true,\"key.239\":true,\"key.24\":true,\"key.240\":true,\"key.241\":true,\"key.242\":true,\"key.243\":true,\"key.244\":true,\"key.245\":true,\"key.246\":true,\"key.247\":true,\"key.248\":true,\"key.249\":true,\"key.25\":true,\"key.250\":true,\"key.251\":true,\"key.252\":true,\"key.253\":true,\"key.254\":true,\"key.255\":true,\"key.256\":true,\"key.257\":true,\"key.258\":true,\"key.259\":true,\"key.26\":true,\"key.260\":true,\"key.261\":true,\"key.262\":true,\"key.263\":true,\"key.264\":true,\"key.265\":true,\"key.266\":true,\"key.267\":true,\"key.268\":true,\"key.269\":true,\"key.27\":true,\"key.270\":true,\"key.271\":true,\"key.272\":true,\"key.273\":true,\"key.274\":true,\"key.275\":true,\"key.276\":true,\"key.277\":true,\"key.278\":true,\"key.279\":true,\"key.28\":true,\"key.280\":true,\"key.281\":true,\"key.282\":true,\"key.283\":true,\"key.284\":true,\"key.285\":true,\"key.286\":true,\"key.287\":true,\"key.288\":true,\"key.289\":true,\"key.29\":true,\"key.290\":true,\"key.291\":true,\"key.292\":true,\"key.293\":true,\"key.294\":true,\"key.295\":true,\"key.296\":true,\"key.297\":true,\"key.298\":true,\"key.299\":true,\"key.3\":true,\"key.30\":true,\"key.300\":true,\"key.301\":true,\"key.302\":true,\"key.303\":true,\"key.304\":true,\"key.305\":true,\"key.306\":true,\"key.307\":true,\"key.308\":true,\"key.309\":true,\"key.31\":true,\"key.310\":true,\"key.311\":true,\"key.312\":true,\"key.313\":true,\"key.314\":true,\"key.315\":true,\"key.316\":true,\"key.317\":true,\"key.318\":true,\"key.319\":true,\"key.32\":true,\"key.320\":true,\"key.321\":true,\"key.322\":true,\"key.323\":true,\"key.324\":true,\"key.325\":true,\"key.326\":true,\"key.327\":true,\"key.328\":true,\"key.329\":true,\"key.33\":true,\"key.330\":true,\"key.331\":true,\"key.332\":true,\"key.333\":true,\"key.334\":true,\"key.335\":true,\"key.336\":true,\"key.337\":true,\"key.338\":true,\"key.339\":true,\"key.34\":true,\"key.340\":true,\"key.341\":true,\"key.342\":true,\"key.343\":true,\"key.344\":true,\"key.345\":true,\"key.346\":true,\"key.347\":true,\"key.348\":true,\"key.349\":true,\"key.35\":true,\"key.350\":true,\"key.351\":true,\"key.352\":true,\"key.353\":true,\"key.354\":true,\"key.355\":true,\"key.356\":true,\"key.357\":true,\"key.358\":true,\"key.359\":true,\"key.36\":true,\"key.360\":true,\"key.361\":true,\"key.362\":true,\"key.363\":true,\"key.364\":true,\"key.365\":true,\"key.366\":true,\"key.367\":true,\"key.368\":true,\"key.369\":true,\"key.37\":true,\"key.370\":true,\"key.371\":true,\"key.372\":true,\"key.373\":true,\"key.374\":true,\"key.375\":true,\"key.376\":true,\"key.377\":true,\"key.378\":true,\"key.379\":true,\"key.38\":true,\"key.380\":true,\"key.381\":true,\"key.382\":true,\"key.383\":true,\"key.384\":true,\"key.385\":true,\"key.386\":true,\"key.387\":true,\"key.388\":true,\"key.389\":true,\"key.39\":true,\"key.390\":true,\"key.391\":true,\"key.392\":true,\"key.393\":true,\"key.394\":true,\"key.395\":true,\"key.396\":true,\"key.397\":true,\"key.398\":true,\"key.399\":true,\"key.4\":true,\"key.40\":true,\"key.400\":true,\"key.401\":true,\"key.402\":true,\"key.403\":true,\"key.404\":true,\"key.405\":true,\"key.406\":true,\"key.407\":true,\"key.408\":true,\"key.409\":true,\"key.41\":true,\"key.410\":true,\"key.411\":true,\"key.412\":true,\"key.413\":true,\"key.414\":true,\"key.415\":true,\"key.416\":true,\"key.417\":true,\"key.418\":true,\"key.419\":true,\"key.42\":true,\"key.420\":true,\"key.421\":true,\"key.422\":true,\"key.423\":true,\"key.424\":true,\"key.425\":true,\"key.426\":true,\"key.427\":true,\"key.428\":true,\"key.429\":true,\"key.43\":true,\"key.430\":true,\"key.431\":true,\"key.432\":true,\"key.433\":true,\"key.434\":true,\"key.435\":true,\"key.436\":true,\"key.437\":true,\"key.438\":true,\"key.439\":true,\"key.44\":true,\"key.440\":true,\"key.441\":true,\"key.442\":true,\"key.443\":true,\"key.444\":true,\"key.445\":true,\"key.446\":true,\"key.447\":true,\"key.448\":true,\"key.449\":true,\"key.45\":true,\"key.450\":true,\"key.451\":true,\"key.452\":true,\"key.453\":true,\"key.454\":true,\"key.455\":true,\"key.456\":true,\"key.457\":true,\"key.458\":true,\"key.459\":true,\"key.46\":true,\"key.460\":true,\"key.461\":true,\"key.462\":true,\"key.463\":true,\"key.464\":true,\"key.465\":true,\"key.466\":true,\"key.467\":true,\"key.468\":true,\"key.469\":true,\"key.47\":true,\"key.470\":true,\"key.471\":true,\"key.472\":true,\"key.473\":true,\"key.474\":true,\"key.475\":true,\"key.476\":true,\"key.477\":true,\"key.478\":true,\"key.479\":true,\"key.48\":true,\"key.480\":true,\"key.481\":true,\"key.482\":true,\"key.483\":true,\"key.484\":true,\"key.485\":true,\"key.486\":true,\"key.487\":true,\"key.488\":true,\"key.489\":true,\"key.49\":true,\"key.490\":true,\"key.491\":true,\"key.492\":true,\"key.493\":true,\"key.494\":true,\"key.495\":true,\"key.496\":true,\"key.497\":true,\"key.498\":true,\"key.499\":true,\"key.5\":true,\"key.50\":true,\"key.500\":true,\"key.501\":true,\"key.502\":true,\"key.503\":true,\"key.504\":true,\"key.505\":true,\"key.506\":true,\"key.507\":true,\"key.508\":true,\"key.509\":true,\"key.51\":true,\"key.510\":true,\"key.511\":true,\"key.512\":true,\"key.52\":true,\"key.53\":true,\"key.54\":true,\"key.55\":true,\"key.56\":true,\"key.57\":true,\"key.58\":true,\"key.59\":true,\"key.6\":true,\"key.60\":true,\"key.61\":true,\"key.62\":true,\"key.63\":true,\"key.64\":true,\"key.65\":true,\"key.66\":true,\"key.67\":true,\"key.68\":true,\"key.69\":true,\"key.7\":true,\"key.70\":true,\"key.71\":true,\"key.72\":true,\"key.73\":true,\"key.74\":true,\"key.75\":true,\"key.76\":true,\"key.77\":true,\"key.78\":true,\"key.79\":true,\"key.8\":true,\"key.80\":true,\"key.81\":true,\"key.82\":true,\"key.83\":true,\"key.84\":true,\"key.85\":true,\"key.86\":true,\"key.87\":true,\"key.88\":true,\"key.89\":true,\"key.9\":true,\"key.90\":true,\"key.91\":true,\"key.92\":true,\"key.93\":true,\"key.94\":true,\"key.95\":true,\"key.96\":true,\"key.97\":true,\"key.98\":true,\"key.99\":true}}"
+    },
+    {
+      "op": "schema_page",
+      "body": "{\"fields\":{\"input.enabled\":{\"type\":\"boolean\"},\"input.limit\":{\"type\":\"integer\"},\"input.scale\":{\"type\":\"number\"},\"input.name\":{\"type\":\"string\"}},\"maximum_bytes\":1048576,\"update_mode\":\"replace\",\"revision_required\":true}"
+    },
+    {
+      "op": "schema_page",
+      "body": "{\"fields\":{\"input.enabled\":{\"type\":\"boolean\"},\"input.limit\":{\"type\":\"integer\"},\"input.scale\":{\"type\":\"number\"},\"input.name\":{\"type\":\"string\"}},\"maximumBytes\":1048576,\"updateMode\":\"replace\",\"revisionRequired\":true}"
+    },
+    {
+      "op": "schema_page",
+      "body": "{\"fields\":{},\"maximum_bytes\":0,\"update_mode\":\"\",\"revision_required\":false}"
+    }
+  ],
+  "output": [
+    {
+      "value": {
+        "revision": 3,
+        "settings": {
+          "input.enabled": true,
+          "input.limit": 8,
+          "input.name": "合成值",
+          "input.scale": 1.0,
+          "platform.future.unknown": "preserved"
+        }
+      }
+    },
+    {
+      "value": {
+        "revision": 0,
+        "settings": {}
+      }
+    },
+    {
+      "value": {
+        "revision": 3,
+        "settings": {
+          "input.scale": 1.0
+        }
+      }
+    },
+    {
+      "error": "account_unavailable"
+    },
+    {
+      "decode_error": true
+    },
+    {
+      "decode_error": true
+    },
+    {
+      "value": {
+        "revision": 3,
+        "settings": {
+          "input.enabled": true
+        }
+      }
+    },
+    {
+      "decode_error": true
+    },
+    {
+      "decode_error": true
+    },
+    {
+      "decode_error": true
+    },
+    {
+      "decode_error": true
+    },
+    {
+      "decode_error": true
+    },
+    {
+      "value": {
+        "revision": 3,
+        "settings": {
+          "x": 1.8446744073709552e+19
+        }
+      }
+    },
+    {
+      "value": {
+        "revision": 3,
+        "settings": {
+          "x": -0.0,
+          "y": 1.0
+        }
+      }
+    },
+    {
+      "error": "account_unavailable"
+    },
+    {
+      "value": {
+        "revision": 3,
+        "settings": {
+          "Upper.Key": true
+        }
+      }
+    },
+    {
+      "error": "account_unavailable"
+    },
+    {
+      "error": "account_unavailable"
+    },
+    {
+      "error": "account_unavailable"
+    },
+    {
+      "value": {
+        "revision": 3,
+        "settings": {}
+      }
+    },
+    {
+      "decode_error": true
+    },
+    {
+      "decode_error": true
+    },
+    {
+      "value": {
+        "fields": {
+          "input.enabled": {
+            "type": "boolean"
+          },
+          "input.limit": {
+            "type": "integer"
+          },
+          "input.name": {
+            "type": "string"
+          },
+          "input.scale": {
+            "type": "number"
+          }
+        },
+        "maximum_bytes": 1048576,
+        "revision_required": true,
+        "update_mode": "replace"
+      }
+    },
+    {
+      "value": {
+        "fields": {
+          "input.enabled": {
+            "type": "boolean"
+          },
+          "input.limit": {
+            "type": "integer"
+          },
+          "input.name": {
+            "type": "string"
+          },
+          "input.scale": {
+            "type": "number"
+          }
+        },
+        "maximum_bytes": 1048576,
+        "revision_required": true,
+        "update_mode": "replace"
+      }
+    },
+    {
+      "decode_error": true
+    },
+    {
+      "error": "account_unavailable"
+    },
+    {
+      "error": "account_unavailable"
+    },
+    {
+      "error": "account_unavailable"
+    },
+    {
+      "decode_error": true
+    },
+    {
+      "error": "account_unavailable"
+    },
+    {
+      "error": "account_unavailable"
+    },
+    {
+      "error": "account_unavailable"
+    },
+    {
+      "value": {
+        "fields": {
+          "x": {
+            "type": "boolean"
+          }
+        },
+        "maximum_bytes": 1048576,
+        "revision_required": true,
+        "update_mode": "replace"
+      }
+    },
+    {
+      "value": {
+        "fields": {},
+        "maximum_bytes": 1,
+        "revision_required": true,
+        "update_mode": "replace"
+      }
+    },
+    {
+      "value": {
+        "revision": 3,
+        "settings": {
+          "input.enabled": true,
+          "input.limit": 8,
+          "input.name": "合成值",
+          "input.scale": 1.0,
+          "platform.future.unknown": "preserved"
+        }
+      }
+    },
+    {
+      "value": {
+        "revision": 3,
+        "settings": {
+          "input.enabled": false,
+          "input.limit": 8,
+          "input.name": "合成值",
+          "input.scale": 1.0,
+          "platform.future.unknown": "preserved"
+        }
+      }
+    },
+    {
+      "value": {
+        "revision": 3,
+        "settings": {
+          "input.enabled": true,
+          "input.limit": 8,
+          "input.name": "合成值",
+          "input.scale": 8,
+          "platform.future.unknown": "preserved"
+        }
+      }
+    },
+    {
+      "error": "account_invalid"
+    },
+    {
+      "error": "account_invalid"
+    },
+    {
+      "value": {
+        "revision": 3,
+        "settings": {
+          "input.enabled": true,
+          "input.limit": 8,
+          "input.name": "",
+          "input.scale": 1.0,
+          "platform.future.unknown": "preserved"
+        }
+      }
+    },
+    {
+      "error": "account_invalid"
+    },
+    {
+      "error": "account_unavailable"
+    },
+    {
+      "decode_error": true
+    },
+    {
+      "error": "account_invalid"
+    },
+    {
+      "error": "account_invalid"
+    },
+    {
+      "value": {
+        "revision": 3,
+        "settings": {
+          "input.enabled": true,
+          "input.limit": 8,
+          "input.name": "<>&中😀",
+          "input.scale": 1.0,
+          "platform.future.unknown": "preserved"
+        }
+      }
+    },
+    {
+      "value": {
+        "revision": 3,
+        "settings": {
+          "input.enabled": true,
+          "input.limit": 8,
+          "input.name": "<>&中😀",
+          "input.scale": 1.0,
+          "platform.future.unknown": "preserved"
+        }
+      }
+    },
+    {
+      "value": {
+        "revision": 3,
+        "settings": {
+          "input.enabled": true,
+          "input.limit": 8,
+          "input.name": "<>&中😀",
+          "input.scale": 1.0,
+          "platform.future.unknown": "preserved"
+        }
+      }
+    },
+    {
+      "value": {
+        "revision": 3,
+        "settings": {
+          "key.0": true,
+          "key.1": true,
+          "key.10": true,
+          "key.100": true,
+          "key.101": true,
+          "key.102": true,
+          "key.103": true,
+          "key.104": true,
+          "key.105": true,
+          "key.106": true,
+          "key.107": true,
+          "key.108": true,
+          "key.109": true,
+          "key.11": true,
+          "key.110": true,
+          "key.111": true,
+          "key.112": true,
+          "key.113": true,
+          "key.114": true,
+          "key.115": true,
+          "key.116": true,
+          "key.117": true,
+          "key.118": true,
+          "key.119": true,
+          "key.12": true,
+          "key.120": true,
+          "key.121": true,
+          "key.122": true,
+          "key.123": true,
+          "key.124": true,
+          "key.125": true,
+          "key.126": true,
+          "key.127": true,
+          "key.128": true,
+          "key.129": true,
+          "key.13": true,
+          "key.130": true,
+          "key.131": true,
+          "key.132": true,
+          "key.133": true,
+          "key.134": true,
+          "key.135": true,
+          "key.136": true,
+          "key.137": true,
+          "key.138": true,
+          "key.139": true,
+          "key.14": true,
+          "key.140": true,
+          "key.141": true,
+          "key.142": true,
+          "key.143": true,
+          "key.144": true,
+          "key.145": true,
+          "key.146": true,
+          "key.147": true,
+          "key.148": true,
+          "key.149": true,
+          "key.15": true,
+          "key.150": true,
+          "key.151": true,
+          "key.152": true,
+          "key.153": true,
+          "key.154": true,
+          "key.155": true,
+          "key.156": true,
+          "key.157": true,
+          "key.158": true,
+          "key.159": true,
+          "key.16": true,
+          "key.160": true,
+          "key.161": true,
+          "key.162": true,
+          "key.163": true,
+          "key.164": true,
+          "key.165": true,
+          "key.166": true,
+          "key.167": true,
+          "key.168": true,
+          "key.169": true,
+          "key.17": true,
+          "key.170": true,
+          "key.171": true,
+          "key.172": true,
+          "key.173": true,
+          "key.174": true,
+          "key.175": true,
+          "key.176": true,
+          "key.177": true,
+          "key.178": true,
+          "key.179": true,
+          "key.18": true,
+          "key.180": true,
+          "key.181": true,
+          "key.182": true,
+          "key.183": true,
+          "key.184": true,
+          "key.185": true,
+          "key.186": true,
+          "key.187": true,
+          "key.188": true,
+          "key.189": true,
+          "key.19": true,
+          "key.190": true,
+          "key.191": true,
+          "key.192": true,
+          "key.193": true,
+          "key.194": true,
+          "key.195": true,
+          "key.196": true,
+          "key.197": true,
+          "key.198": true,
+          "key.199": true,
+          "key.2": true,
+          "key.20": true,
+          "key.200": true,
+          "key.201": true,
+          "key.202": true,
+          "key.203": true,
+          "key.204": true,
+          "key.205": true,
+          "key.206": true,
+          "key.207": true,
+          "key.208": true,
+          "key.209": true,
+          "key.21": true,
+          "key.210": true,
+          "key.211": true,
+          "key.212": true,
+          "key.213": true,
+          "key.214": true,
+          "key.215": true,
+          "key.216": true,
+          "key.217": true,
+          "key.218": true,
+          "key.219": true,
+          "key.22": true,
+          "key.220": true,
+          "key.221": true,
+          "key.222": true,
+          "key.223": true,
+          "key.224": true,
+          "key.225": true,
+          "key.226": true,
+          "key.227": true,
+          "key.228": true,
+          "key.229": true,
+          "key.23": true,
+          "key.230": true,
+          "key.231": true,
+          "key.232": true,
+          "key.233": true,
+          "key.234": true,
+          "key.235": true,
+          "key.236": true,
+          "key.237": true,
+          "key.238": true,
+          "key.239": true,
+          "key.24": true,
+          "key.240": true,
+          "key.241": true,
+          "key.242": true,
+          "key.243": true,
+          "key.244": true,
+          "key.245": true,
+          "key.246": true,
+          "key.247": true,
+          "key.248": true,
+          "key.249": true,
+          "key.25": true,
+          "key.250": true,
+          "key.251": true,
+          "key.252": true,
+          "key.253": true,
+          "key.254": true,
+          "key.255": true,
+          "key.256": true,
+          "key.257": true,
+          "key.258": true,
+          "key.259": true,
+          "key.26": true,
+          "key.260": true,
+          "key.261": true,
+          "key.262": true,
+          "key.263": true,
+          "key.264": true,
+          "key.265": true,
+          "key.266": true,
+          "key.267": true,
+          "key.268": true,
+          "key.269": true,
+          "key.27": true,
+          "key.270": true,
+          "key.271": true,
+          "key.272": true,
+          "key.273": true,
+          "key.274": true,
+          "key.275": true,
+          "key.276": true,
+          "key.277": true,
+          "key.278": true,
+          "key.279": true,
+          "key.28": true,
+          "key.280": true,
+          "key.281": true,
+          "key.282": true,
+          "key.283": true,
+          "key.284": true,
+          "key.285": true,
+          "key.286": true,
+          "key.287": true,
+          "key.288": true,
+          "key.289": true,
+          "key.29": true,
+          "key.290": true,
+          "key.291": true,
+          "key.292": true,
+          "key.293": true,
+          "key.294": true,
+          "key.295": true,
+          "key.296": true,
+          "key.297": true,
+          "key.298": true,
+          "key.299": true,
+          "key.3": true,
+          "key.30": true,
+          "key.300": true,
+          "key.301": true,
+          "key.302": true,
+          "key.303": true,
+          "key.304": true,
+          "key.305": true,
+          "key.306": true,
+          "key.307": true,
+          "key.308": true,
+          "key.309": true,
+          "key.31": true,
+          "key.310": true,
+          "key.311": true,
+          "key.312": true,
+          "key.313": true,
+          "key.314": true,
+          "key.315": true,
+          "key.316": true,
+          "key.317": true,
+          "key.318": true,
+          "key.319": true,
+          "key.32": true,
+          "key.320": true,
+          "key.321": true,
+          "key.322": true,
+          "key.323": true,
+          "key.324": true,
+          "key.325": true,
+          "key.326": true,
+          "key.327": true,
+          "key.328": true,
+          "key.329": true,
+          "key.33": true,
+          "key.330": true,
+          "key.331": true,
+          "key.332": true,
+          "key.333": true,
+          "key.334": true,
+          "key.335": true,
+          "key.336": true,
+          "key.337": true,
+          "key.338": true,
+          "key.339": true,
+          "key.34": true,
+          "key.340": true,
+          "key.341": true,
+          "key.342": true,
+          "key.343": true,
+          "key.344": true,
+          "key.345": true,
+          "key.346": true,
+          "key.347": true,
+          "key.348": true,
+          "key.349": true,
+          "key.35": true,
+          "key.350": true,
+          "key.351": true,
+          "key.352": true,
+          "key.353": true,
+          "key.354": true,
+          "key.355": true,
+          "key.356": true,
+          "key.357": true,
+          "key.358": true,
+          "key.359": true,
+          "key.36": true,
+          "key.360": true,
+          "key.361": true,
+          "key.362": true,
+          "key.363": true,
+          "key.364": true,
+          "key.365": true,
+          "key.366": true,
+          "key.367": true,
+          "key.368": true,
+          "key.369": true,
+          "key.37": true,
+          "key.370": true,
+          "key.371": true,
+          "key.372": true,
+          "key.373": true,
+          "key.374": true,
+          "key.375": true,
+          "key.376": true,
+          "key.377": true,
+          "key.378": true,
+          "key.379": true,
+          "key.38": true,
+          "key.380": true,
+          "key.381": true,
+          "key.382": true,
+          "key.383": true,
+          "key.384": true,
+          "key.385": true,
+          "key.386": true,
+          "key.387": true,
+          "key.388": true,
+          "key.389": true,
+          "key.39": true,
+          "key.390": true,
+          "key.391": true,
+          "key.392": true,
+          "key.393": true,
+          "key.394": true,
+          "key.395": true,
+          "key.396": true,
+          "key.397": true,
+          "key.398": true,
+          "key.399": true,
+          "key.4": true,
+          "key.40": true,
+          "key.400": true,
+          "key.401": true,
+          "key.402": true,
+          "key.403": true,
+          "key.404": true,
+          "key.405": true,
+          "key.406": true,
+          "key.407": true,
+          "key.408": true,
+          "key.409": true,
+          "key.41": true,
+          "key.410": true,
+          "key.411": true,
+          "key.412": true,
+          "key.413": true,
+          "key.414": true,
+          "key.415": true,
+          "key.416": true,
+          "key.417": true,
+          "key.418": true,
+          "key.419": true,
+          "key.42": true,
+          "key.420": true,
+          "key.421": true,
+          "key.422": true,
+          "key.423": true,
+          "key.424": true,
+          "key.425": true,
+          "key.426": true,
+          "key.427": true,
+          "key.428": true,
+          "key.429": true,
+          "key.43": true,
+          "key.430": true,
+          "key.431": true,
+          "key.432": true,
+          "key.433": true,
+          "key.434": true,
+          "key.435": true,
+          "key.436": true,
+          "key.437": true,
+          "key.438": true,
+          "key.439": true,
+          "key.44": true,
+          "key.440": true,
+          "key.441": true,
+          "key.442": true,
+          "key.443": true,
+          "key.444": true,
+          "key.445": true,
+          "key.446": true,
+          "key.447": true,
+          "key.448": true,
+          "key.449": true,
+          "key.45": true,
+          "key.450": true,
+          "key.451": true,
+          "key.452": true,
+          "key.453": true,
+          "key.454": true,
+          "key.455": true,
+          "key.456": true,
+          "key.457": true,
+          "key.458": true,
+          "key.459": true,
+          "key.46": true,
+          "key.460": true,
+          "key.461": true,
+          "key.462": true,
+          "key.463": true,
+          "key.464": true,
+          "key.465": true,
+          "key.466": true,
+          "key.467": true,
+          "key.468": true,
+          "key.469": true,
+          "key.47": true,
+          "key.470": true,
+          "key.471": true,
+          "key.472": true,
+          "key.473": true,
+          "key.474": true,
+          "key.475": true,
+          "key.476": true,
+          "key.477": true,
+          "key.478": true,
+          "key.479": true,
+          "key.48": true,
+          "key.480": true,
+          "key.481": true,
+          "key.482": true,
+          "key.483": true,
+          "key.484": true,
+          "key.485": true,
+          "key.486": true,
+          "key.487": true,
+          "key.488": true,
+          "key.489": true,
+          "key.49": true,
+          "key.490": true,
+          "key.491": true,
+          "key.492": true,
+          "key.493": true,
+          "key.494": true,
+          "key.495": true,
+          "key.496": true,
+          "key.497": true,
+          "key.498": true,
+          "key.499": true,
+          "key.5": true,
+          "key.50": true,
+          "key.500": true,
+          "key.501": true,
+          "key.502": true,
+          "key.503": true,
+          "key.504": true,
+          "key.505": true,
+          "key.506": true,
+          "key.507": true,
+          "key.508": true,
+          "key.509": true,
+          "key.51": true,
+          "key.510": true,
+          "key.511": true,
+          "key.52": true,
+          "key.53": true,
+          "key.54": true,
+          "key.55": true,
+          "key.56": true,
+          "key.57": true,
+          "key.58": true,
+          "key.59": true,
+          "key.6": true,
+          "key.60": true,
+          "key.61": true,
+          "key.62": true,
+          "key.63": true,
+          "key.64": true,
+          "key.65": true,
+          "key.66": true,
+          "key.67": true,
+          "key.68": true,
+          "key.69": true,
+          "key.7": true,
+          "key.70": true,
+          "key.71": true,
+          "key.72": true,
+          "key.73": true,
+          "key.74": true,
+          "key.75": true,
+          "key.76": true,
+          "key.77": true,
+          "key.78": true,
+          "key.79": true,
+          "key.8": true,
+          "key.80": true,
+          "key.81": true,
+          "key.82": true,
+          "key.83": true,
+          "key.84": true,
+          "key.85": true,
+          "key.86": true,
+          "key.87": true,
+          "key.88": true,
+          "key.89": true,
+          "key.9": true,
+          "key.90": true,
+          "key.91": true,
+          "key.92": true,
+          "key.93": true,
+          "key.94": true,
+          "key.95": true,
+          "key.96": true,
+          "key.97": true,
+          "key.98": true,
+          "key.99": true
+        }
+      }
+    },
+    {
+      "error": "account_unavailable"
+    },
+    {
+      "value": {
+        "fields": {
+          "input.enabled": {
+            "type": "boolean"
+          },
+          "input.limit": {
+            "type": "integer"
+          },
+          "input.name": {
+            "type": "string"
+          },
+          "input.scale": {
+            "type": "number"
+          }
+        },
+        "maximumBytes": 1048576,
+        "revisionRequired": true,
+        "updateMode": "replace"
+      }
+    },
+    {
+      "value": {
+        "fields": {
+          "input.enabled": {
+            "type": "boolean"
+          },
+          "input.limit": {
+            "type": "integer"
+          },
+          "input.name": {
+            "type": "string"
+          },
+          "input.scale": {
+            "type": "number"
+          }
+        },
+        "maximumBytes": 1048576,
+        "revisionRequired": true,
+        "updateMode": "replace"
+      }
+    },
+    {
+      "value": {
+        "fields": {},
+        "maximumBytes": 0,
+        "revisionRequired": false,
+        "updateMode": ""
+      }
+    }
+  ],
+  "sources": {
+    "crates/client-core/src/preferences.rs": "9e4fee994a3397241f6f486e712c3ddc0747e548f2024cdb253997c32d3ad929",
+    "crates/client-services/src/account.rs": "399fd21d8ba08bb33c774140dde67da82fb7216aa7a0e675fb25786b28b54c6d",
+    "crates/client-services/src/account/page.rs": "08d9943521b4a44f078e9da5aef64ee754dcffb13270be99880755888ecca4a4",
+    "crates/client-services/src/account/validate.rs": "1995cb122f151d78eafc6f742be1be42ea33fa9be8065f30f25a8c6feb955969",
+    "tools/netx-golden/account_preferences.rs": "8f1377f0779dc8ee66e1079ed15ee37d94599e74ea453290cdec245cf84e28ba"
+  },
+  "native": {
+    "linux": {
+      "oracle": "6b53c96a16cc3399b05e0625644c3da70a6b0e4580acd6524d646fb83218b87a",
+      "services_rlib": "49bf7c7d77258dae8ece96094d6f426f85322e823fad7597478f000c1e665af6"
+    },
+    "darwin": {
+      "oracle": "9032ccd8066c4bcad3ff5492834bd02e04079a274f3ed1ca799e981465961578",
+      "services_rlib": "4b9503a8c8d877a36594b008d63f24cee25dc3d3740a061e2ffba9b0c6a9aa11"
+    }
+  }
+}

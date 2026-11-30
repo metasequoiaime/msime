@@ -155,7 +155,7 @@ unsafe fn roots(paths: &msime_engine_paths) -> Outcome<[PathBuf; 3]> {
 ///
 /// # Safety
 /// `paths` 按 `struct_size` 约定可读，四个字段的字符串指向各自长度的可读字节。
-unsafe fn runtime_paths(paths: *const msime_engine_paths) -> Outcome<RuntimePaths> {
+pub(crate) unsafe fn runtime_paths(paths: *const msime_engine_paths) -> Outcome<RuntimePaths> {
     // SAFETY: 调用方的前提。
     let paths = unsafe { read_sized(paths, "paths") }?;
     // SAFETY: 同上。
@@ -245,7 +245,7 @@ unsafe fn prepare(
 }
 
 /// 方案位集合：第 n 位是序号为 n 的方案（`MSIME_ENGINE_SCHEME_*`）。空集合和不认识的位都不合法。
-fn scheme_set(schemes: u32) -> Outcome<SchemeSet> {
+pub(crate) fn scheme_set(schemes: u32) -> Outcome<SchemeSet> {
     if schemes == 0 {
         return Err(Failure::invalid("schemes must name at least one scheme"));
     }

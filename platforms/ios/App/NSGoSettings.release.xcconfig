@@ -1,0 +1,2 @@
+#include? "../Pods/Target Support Files/Pods-MSIMEApp/Pods-MSIMEApp.release.xcconfig"
+#include "NSGoSettings.xcconfig"

@@ -1,0 +1,134 @@
+package svc
+
+import (
+	"context"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"msime/core/account"
+)
+
+func TestAccountDetailedDeleteUsesGoAndCleansAnonymousVoiceSamples(t *testing.T) {
+	directory := t.TempDir()
+	if err := account.NewFileSessionStorage(directory, account.NativeLayout).Save(account.SavedSession{
+		Tokens: account.Tokens{
+			AccessToken: strings.Repeat("a", 64), RefreshToken: strings.Repeat("b", 64), TokenType: "Bearer", ExpiresIn: 3600,
+			User: account.User{ID: "signed-in-user", DisplayName: "Synthetic User", CreatedAt: "2026-01-01T00:00:00Z"},
+		},
+		ExpiresAtUnixMS: uint64(time.Now().Add(time.Hour).UnixMilli()),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := account.AnonymousIdentityInDirectory(directory).Ensure(); err != nil {
+		t.Fatal(err)
+	}
+	if err := account.NewAnonymousSessionStorage(directory).Save(account.SavedSession{
+		Tokens: account.Tokens{
+			AccessToken: strings.Repeat("e", 64), RefreshToken: strings.Repeat("f", 64), TokenType: "Bearer", ExpiresIn: 3600,
+			User: account.User{ID: "anonymous-user", DisplayName: "Anonymous User", CreatedAt: "2026-01-01T00:00:00Z"},
+		},
+		ExpiresAtUnixMS: uint64(time.Now().Add(time.Hour).UnixMilli()),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	deleteCalls, voiceDeleteCalls := 0, 0
+	network := pluginInstallTestNetwork(t, func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/v1/users/me":
+			if r.Method != http.MethodDelete || r.Header.Get("Authorization") != "Bearer "+strings.Repeat("a", 64) {
+				t.Errorf("unexpected account delete: %s %q", r.Method, r.Header.Get("Authorization"))
+			}
+			deleteCalls++
+			w.WriteHeader(http.StatusNoContent)
+		case "/v1/users/me/data":
+			body, _ := io.ReadAll(r.Body)
+			if string(body) != `{"sections":["voice"]}` {
+				t.Errorf("unexpected voice delete body: %q", body)
+			}
+			voiceDeleteCalls++
+			if voiceDeleteCalls == 1 {
+				if r.Header.Get("Authorization") != "Bearer "+strings.Repeat("e", 64) {
+					t.Errorf("unexpected stale anonymous token: %q", r.Header.Get("Authorization"))
+				}
+				w.WriteHeader(http.StatusForbidden)
+				_, _ = io.WriteString(w, `{"error":{"code":"recent_login_required"}}`)
+				return
+			}
+			if r.Header.Get("Authorization") != "Bearer "+strings.Repeat("c", 64) {
+				t.Errorf("unexpected refreshed anonymous token: %q", r.Header.Get("Authorization"))
+			}
+			w.WriteHeader(http.StatusNoContent)
+		case "/v1/auth/challenges":
+			_, _ = io.WriteString(w, `{"challenge_id":"anonymous-challenge","expires_in":300}`)
+		case "/v1/auth/login":
+			_, _ = io.WriteString(w, `{"access_token":"`+strings.Repeat("c", 64)+`","refresh_token":"`+strings.Repeat("d", 64)+`","token_type":"Bearer","expires_in":3600,"user":{"id":"anonymous-user","display_name":"Anonymous User","created_at":"2026-01-01T00:00:00Z"}}`)
+		default:
+			t.Errorf("unexpected delete request: %s %s", r.Method, r.URL.Path)
+			w.WriteHeader(http.StatusInternalServerError)
+		}
+	})
+	fallback := &accountRustRecorder{}
+	raw := accountRequestCall(&Request{
+		Ctx:    context.Background(),
+		Method: "account",
+		Params: []byte(`{"directory":"` + directory + `","action":{"operation":"account_delete"}}`),
+	}, &Deps{Network: network, Rust: fallback})
+	if fallback.called || string(raw) != `{"ok":true,"value":{"voice_samples":{"ok":true}}}` || deleteCalls != 1 || voiceDeleteCalls != 2 {
+		t.Fatalf("response=%s, delete=%d, voice=%d, rust=%v", raw, deleteCalls, voiceDeleteCalls, fallback.called)
+	}
+	if _, err := os.Stat(filepath.Join(directory, account.AccountSessionFile)); !os.IsNotExist(err) {
+		t.Fatalf("account session remains: %v", err)
+	}
+	if saved, err := account.NewAnonymousSessionStorage(directory).Load(); err != nil || saved == nil || saved.Tokens.AccessToken != strings.Repeat("c", 64) {
+		t.Fatalf("anonymous session = %#v, err=%v", saved, err)
+	}
+}
+
+func TestAccountDetailedDeleteFailureKeepsSessionAndSkipsVoiceCleanup(t *testing.T) {
+	directory := t.TempDir()
+	if err := account.NewFileSessionStorage(directory, account.NativeLayout).Save(account.SavedSession{
+		Tokens: account.Tokens{
+			AccessToken: strings.Repeat("a", 64), RefreshToken: strings.Repeat("b", 64), TokenType: "Bearer", ExpiresIn: 3600,
+			User: account.User{ID: "signed-in-user", DisplayName: "Synthetic User", CreatedAt: "2026-01-01T00:00:00Z"},
+		},
+		ExpiresAtUnixMS: uint64(time.Now().Add(time.Hour).UnixMilli()),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	voiceDeleteCalls := 0
+	network := pluginInstallTestNetwork(t, func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/v1/users/me":
+			if r.Method != http.MethodDelete || r.Header.Get("Authorization") != "Bearer "+strings.Repeat("a", 64) {
+				t.Errorf("unexpected account delete: %s %q", r.Method, r.Header.Get("Authorization"))
+			}
+			w.Header().Set("Retry-After", "12")
+			w.WriteHeader(http.StatusForbidden)
+			_, _ = io.WriteString(w, `{"error":{"code":"recent_login_required"}}`)
+		case "/v1/users/me/data":
+			voiceDeleteCalls++
+			t.Errorf("voice cleanup ran after account deletion failed")
+			w.WriteHeader(http.StatusInternalServerError)
+		default:
+			t.Errorf("unexpected delete request: %s %s", r.Method, r.URL.Path)
+			w.WriteHeader(http.StatusInternalServerError)
+		}
+	})
+	fallback := &accountRustRecorder{}
+	raw := accountRequestCall(&Request{
+		Ctx:    context.Background(),
+		Method: "account",
+		Params: []byte(`{"directory":"` + directory + `","action":{"operation":"account_delete"}}`),
+	}, &Deps{Network: network, Rust: fallback})
+	if fallback.called || string(raw) != `{"error":"account_recent_login_required","ok":false,"retry_after_seconds":12}` || voiceDeleteCalls != 0 {
+		t.Fatalf("response=%s, voice=%d, rust=%v", raw, voiceDeleteCalls, fallback.called)
+	}
+	if saved, err := account.NewFileSessionStorage(directory, account.NativeLayout).Load(); err != nil || saved == nil || saved.Tokens.AccessToken != strings.Repeat("a", 64) {
+		t.Fatalf("account session = %#v, err=%v", saved, err)
+	}
+}

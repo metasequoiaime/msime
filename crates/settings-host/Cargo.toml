@@ -1,0 +1,44 @@
+[package]
+name = "msime-settings-host"
+description = "The library the NSGo desktop settings app loads: the generic dispatcher of msime-host-api plus the settings.* and platform methods only the desktop settings process needs."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+# cdylib is what the settings app loads through purego (`msime_settings_host_*` are its only bindings); rlib lets `msime-host-bridge` link the same methods for the Go integration tests.
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[features]
+# The dispatcher's `debug.*` methods in the library itself, so the purego smoke test of the settings app can exercise jobs, progress, cancellation and host calls through the four C entry points. Never enabled for a shipped library.
+dispatch-test = ["msime-host-api/dispatch-test"]
+
+[dependencies]
+msime-host-api = { path = "../host-api" }
+msime-client-core = { path = "../client-core" }
+msime-client-services = { path = "../client-services" }
+msime-client-providers = { path = "../client-providers" }
+serde.workspace = true
+serde_json.workspace = true
+
+# The embedded offline translation model is part of the desktop settings surface (`local_translation*`), as it is of the macOS release build of host-api. On Windows only the MSVC build carries it, as `Build-RustOutputs.ps1` enables it: llama.cpp's ggml libraries do not link with the MinGW toolchain, and `platforms/windows/build-cross.sh` builds host-api without it for the same reason, so a windows-gnu library simply describes no `local_translation*` methods.
+[target.'cfg(any(target_os = "macos", all(target_os = "windows", target_env = "msvc"), all(target_os = "linux", not(target_env = "ohos"))))'.dependencies]
+msime-host-api = { path = "../host-api", features = ["local-translation"] }
+
+# `linux.open_url` checks a URL with the WHATWG parser, as the Tauri shell's `external_url_is_safe` does through reqwest's re-export of the same crate (the version msime-client-core already uses).
+[target.'cfg(all(target_os = "linux", not(target_env = "ohos")))'.dependencies]
+url = "2.5"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+msime-host-macos = { path = "../host-macos" }
+
+[target.'cfg(windows)'.dependencies]
+msime-host-windows = { path = "../host-windows" }
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

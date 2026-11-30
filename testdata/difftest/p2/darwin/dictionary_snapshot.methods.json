@@ -1,0 +1,7 @@
+{
+  "family": "dictionary_snapshot",
+  "goos": "darwin",
+  "methods": [
+    "dictionary"
+  ]
+}

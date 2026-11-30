@@ -14,6 +14,9 @@ if os.environ.get("MSIME_ISOLATED_LINUX_TEST") != "1":
     sys.exit("Run only in the dedicated Linux test container")
 
 binary, library, resources = sys.argv[1:]
+dictionary_environment = dict(os.environ)
+# 原基准验证出厂的旧宿主入口；不继承开发者另行选择的 Core 通道。
+dictionary_environment.pop("MSIME_CORE_SOCKET", None)
 host = ctypes.CDLL(library)
 for name in ("msime_client_prepare_host", "msime_client_create"):
     function = getattr(host, name)
@@ -42,7 +45,7 @@ with tempfile.TemporaryDirectory(prefix="msime-dictionary-cli-") as directory:
 
     def request(action, success=True):
         encoded = json.dumps({"options": options, "action": action}).encode()
-        result = subprocess.run([binary], input=encoded, capture_output=True, timeout=20)
+        result = subprocess.run([binary], input=encoded, capture_output=True, timeout=20, env=dictionary_environment)
         assert result.returncode == (0 if success else 1), "Wrong management exit status"
         assert not result.stderr, "Unexpected management stderr"
         document = json.loads(result.stdout)
@@ -126,6 +129,6 @@ with tempfile.TemporaryDirectory(prefix="msime-dictionary-cli-") as directory:
                    for line in pinyin_export()), "Export kept a deleted bundled word"
 
 for invalid, status in [(b"", 2), (b"x" * 65537, 2), (b"{", 1)]:
-    result = subprocess.run([binary], input=invalid, capture_output=True, timeout=10)
+    result = subprocess.run([binary], input=invalid, capture_output=True, timeout=10, env=dictionary_environment)
     assert result.returncode == status and not result.stderr, "Invalid request boundary failed"
 print("Linux dictionary CLI list/edit/retry/busy/bounds/pinyin-search/bundled-entry acceptance passed")

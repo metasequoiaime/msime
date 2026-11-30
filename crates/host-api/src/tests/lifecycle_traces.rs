@@ -22,13 +22,10 @@ fn record(handle: u64, flags: u32) -> Trace {
     let sink = trace.clone();
     SESSIONS.with(|sessions| {
         let mut sessions = sessions.borrow_mut();
-        let state = sessions
-            .get_mut(&handle)
-            .unwrap()
-            .lifecycle
-            .as_deref_mut()
-            .unwrap();
-        state.probe = Some(Box::new(move |event| sink.borrow_mut().push(*event)));
+        let session = sessions.get_mut(&handle).unwrap();
+        // 探针挂在会话上，交给生命周期的内置消费者：会话要已经选择加入。
+        session.input.lifecycle.as_deref().unwrap();
+        session.lifecycle_probe = Some(Box::new(move |event| sink.borrow_mut().push(*event)));
     });
     trace
 }
@@ -1019,13 +1016,10 @@ fn a_panicking_consumer_never_reaches_the_commit() {
     record(handle, FEEDBACK);
     SESSIONS.with(|sessions| {
         let mut sessions = sessions.borrow_mut();
-        let state = sessions
-            .get_mut(&handle)
-            .unwrap()
-            .lifecycle
-            .as_deref_mut()
-            .unwrap();
-        state.probe = Some(Box::new(|_| panic!("a consumer that always fails")));
+        let session = sessions.get_mut(&handle).unwrap();
+        // 探针挂在会话上，交给生命周期的内置消费者：会话要已经选择加入。
+        session.input.lifecycle.as_deref().unwrap();
+        session.lifecycle_probe = Some(Box::new(|_| panic!("a consumer that always fails")));
     });
     for (index, key) in b"nihao".iter().enumerate() {
         assert_eq!(

@@ -1,0 +1,38 @@
+{
+ "name": "page_edges_without_candidates",
+ "source": "crates/host-api/src/tests.rs:candidate_page_edge_commands_reach_runtime",
+ "surface": "desktop",
+ "fixture": {
+  "databases": {},
+  "files": {
+   "resources/msime-wubi.db": ""
+  }
+ },
+ "options": {
+  "preferences": {
+   "default_ime_mode": "chinese"
+  }
+ },
+ "steps": [
+  {
+   "op": "focus",
+   "arg": true
+  },
+  {
+   "op": "type",
+   "arg": "nihao"
+  },
+  {
+   "op": "command",
+   "arg": "first_candidate"
+  },
+  {
+   "op": "command",
+   "arg": "last_candidate"
+  },
+  {
+   "op": "command",
+   "arg": "next_page"
+  }
+ ]
+}

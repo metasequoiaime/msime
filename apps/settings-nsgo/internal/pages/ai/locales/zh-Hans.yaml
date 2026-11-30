@@ -1,0 +1,94 @@
+title:
+  message: AI 辅助
+  description: The page's title in the navigation and its header.
+keywords:
+  message: AI 大模型 联想 润色 接口 Token 模型 代理 MCP 助手
+  description: Space-separated words settings search also finds the page by.
+tabAssistance: 输入辅助
+tabConnection: 连接助手
+serviceGroup: 服务
+enable: 启用 AI 辅助
+enableHelpIos: 为键盘 AI 联想、回复与润色提供共享配置
+enableHelpAndroid: 为拼音联想和 Android 选中文字润色提供共享配置
+enableHelpDesktop: 为拼音联想提供共享配置
+provider: 服务提供商
+endpoint: 接口地址
+endpointPlaceholder: https://example.com/v1/chat/completions
+endpointRequired: 请填写服务提供商给出的完整接口地址
+token: API Token
+tokenServiceAddress: "服务地址：{address}"
+tokenNeedsEndpoint: 请先填写有效的接口地址
+linuxTokenHelp: 保存后只写入用户配置目录的 ai-provider.json，由 provider 服务读取。
+linuxTokenInvalid: 现有 ai-provider.json 无效，provider 服务不会发出任何 AI 请求；请修复或删除该文件
+linuxTokenUnsaved: 尚未保存
+linuxTokenMatches: 已保存，留空则保留原凭据
+linuxTokenMismatch: "已保存的凭据绑定 {endpoint}（{model}），与上方设置不一致；保存后改为绑定当前接口和模型"
+linuxProviderStatus: 在用户配置目录的 ai-provider.json 中配置
+linuxProviderHelp: AI 请求由用户管理的 AI 服务完成。凭据不保存在共享设置中；请在用户配置目录的 ai-provider.json 中配置，并使其中的 provider、接口地址和模型与本组的设置一致。
+documentation: 接入说明与 API Key
+documentationOpen: 查看
+documentationLabel: "{provider} 接入说明与 API Key"
+documentationFailed: "无法打开接入说明：{reason}"
+model: 模型
+modelCustom: 自定义…
+modelCustomTitle: 自定义模型
+thinking: 思考强度
+thinkingHelp: 开启后候选更准，但要多等几秒到几十秒。
+thinkingDisabled: 关闭
+thinkingLow: 低
+thinkingHigh: 高
+thinkingMax: 最高
+serviceModels: 服务模型
+serviceModelsHelp: 可从服务获取模型，也可直接填写模型名称。
+modelsFetch: 获取模型列表
+modelsFetching: 获取中…
+modelsFetched: "已获取 {count} 个可用模型。"
+modelsFailed: 获取模型失败，请检查地址、密钥和网络。
+modelsNeedToken: 请先填写 API Token，或使用已保存的密钥。
+prompt: 自定义提示词
+promptContent: 提示词内容
+promptHelp: 留空使用内置提示词；填写后完整替换，请要求只输出 JSON 格式的候选。
+promptSlot: "当前使用槽位{slot}。"
+slotTwo: 二
+slotThree: 三
+test: 测试 AI 辅助配置
+suggestGroup: 联想
+candidateLimit: 候选数量
+candidateLimitHelp: 每次 AI 联想给出的候选个数，1 到 10
+networkGroup: 网络
+networkHelp: 设置页、账号与社区、更新检查、词库与模型下载、AI 与语音的配置检测都按这里联网。本机与局域网地址以及任何明文 http 地址始终直连，不经过代理。输入法打字时发出的云候选与候选翻译由各平台宿主自己的网络栈发送，只跟随系统代理。
+proxy: 代理
+proxyHelp: 跟随系统代理；或直接连接；或用下面的 HTTP 代理（公司、校园网和网络受限地区常用）。
+proxySystem: 跟随系统代理
+proxyNone: 直接连接
+proxyCustom: 使用自定义 HTTP 代理
+proxyServer: 代理地址
+proxyServerHelp: 形如 127.0.0.1:7890，也可以写 http://127.0.0.1:7890；留空时等同于「跟随系统代理」。
+proxyServerPlaceholder: 127.0.0.1:7890
+proxyTooLong: 代理地址过长。
+proxyCharacters: 代理地址不能包含控制字符、反斜杠或 # 片段。
+proxyShape: 请填写 host:port 形式的代理地址，例如 127.0.0.1:7890。
+proxyScheme: 代理只支持 http:// 或 https:// 地址。
+proxyCredentials: 代理地址不能带用户名或密码。
+proxyPort: 请写出有效代理端口，例如 127.0.0.1:7890。
+proxyPath: 代理地址不能带路径。
+proxyQuery: 代理地址不能带查询参数。
+toolsGroup: 测试工具
+polish: AI 润色测试
+polishHelp: 仅在点击发送时请求当前配置；测试文字不会写入日志。
+polishPlaceholder: 输入一段待润色文字
+polishSend: 发送并润色
+polishSending: 发送中…
+polishDone: 已完成
+polishNeedsText: 请先输入待润色文字。
+polishNeedsToken: 请先填写 API Token。
+polishFailed: AI 请求失败，请检查地址、模型、密钥和网络。
+polishCopy: 复制结果
+polishCopied: 已复制
+englishGroup: 英文补全与纠错
+englishOnline: 英文模式也请求 AI / 云候选
+englishOnlineHelp: 开启后，英文模式和临时英文会在停顿时把当前字母串与前文发送给已启用的 AI 或自定义云候选服务。默认关闭；内置 Google 拼音服务不支持英文。
+chatGroup: AI 对话
+chatEntry: AI 对话
+chatEntryHelp: 与 AI 对话，结果可以直接用于输入
+openPage: 打开

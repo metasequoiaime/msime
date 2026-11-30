@@ -1,0 +1,465 @@
+{
+ "name": "punct_explicit_routes",
+ "steps": [
+  {
+   "op": "create",
+   "response": {
+    "ok": true,
+    "value": "$VIEW"
+   },
+   "view": {
+    "answered_by_pinyin_fallback": false,
+    "candidate_list_open": false,
+    "candidates": [],
+    "caret_position": 0,
+    "character_width": "Halfwidth",
+    "chinese_text": true,
+    "conversion": "",
+    "conversion_focus_end": 0,
+    "conversion_focus_start": 0,
+    "dedicated_english": false,
+    "display_reading": "",
+    "editing_text": "",
+    "focused": false,
+    "generation": 0,
+    "grid_composing": false,
+    "key_grid": "none",
+    "local_mode": "none",
+    "microsoft_shuangpin": false,
+    "nine_key": false,
+    "nine_key_reading": "",
+    "nine_key_single_character": false,
+    "nine_key_spellings": [],
+    "nine_key_strokes": "",
+    "page": 0,
+    "page_count": 0,
+    "page_size": 6,
+    "preedit": "",
+    "preedit_caret": 0,
+    "punctuation_marks": {
+     "brackets": "solid",
+     "enumeration_comma_backslash": true,
+     "enumeration_comma_slash": false,
+     "quotes": "curly"
+    },
+    "reading": "",
+    "scheme": 0,
+    "script_conversion": true,
+    "session": 0,
+    "shuangpin_profile": "xiaohe",
+    "spelling_symbols": "",
+    "touch_keyboard_layout": "twenty_six_key"
+   }
+  },
+  {
+   "op": "focus",
+   "response": {
+    "ok": true,
+    "value": {
+     "commit": null,
+     "commit_context": null,
+     "diagnostic": null,
+     "handled": false
+    }
+   },
+   "view": {
+    "answered_by_pinyin_fallback": false,
+    "candidate_list_open": false,
+    "candidates": [],
+    "caret_position": 0,
+    "character_width": "Halfwidth",
+    "chinese_text": true,
+    "conversion": "",
+    "conversion_focus_end": 0,
+    "conversion_focus_start": 0,
+    "dedicated_english": false,
+    "display_reading": "",
+    "editing_text": "",
+    "focused": true,
+    "generation": 1,
+    "grid_composing": false,
+    "key_grid": "none",
+    "local_mode": "none",
+    "microsoft_shuangpin": false,
+    "nine_key": false,
+    "nine_key_reading": "",
+    "nine_key_single_character": false,
+    "nine_key_spellings": [],
+    "nine_key_strokes": "",
+    "page": 0,
+    "page_count": 0,
+    "page_size": 6,
+    "preedit": "",
+    "preedit_caret": 0,
+    "punctuation_marks": {
+     "brackets": "solid",
+     "enumeration_comma_backslash": true,
+     "enumeration_comma_slash": false,
+     "quotes": "curly"
+    },
+    "reading": "",
+    "scheme": 0,
+    "script_conversion": true,
+    "session": 0,
+    "shuangpin_profile": "xiaohe",
+    "spelling_symbols": "",
+    "touch_keyboard_layout": "twenty_six_key"
+   }
+  },
+  {
+   "op": "type",
+   "response": [
+    {
+     "ok": true,
+     "value": {
+      "commit": null,
+      "commit_context": null,
+      "diagnostic": null,
+      "handled": true
+     }
+    },
+    {
+     "ok": true,
+     "value": {
+      "commit": null,
+      "commit_context": null,
+      "diagnostic": null,
+      "handled": true
+     }
+    },
+    {
+     "ok": true,
+     "value": {
+      "commit": null,
+      "commit_context": null,
+      "diagnostic": null,
+      "handled": true
+     }
+    },
+    {
+     "ok": true,
+     "value": {
+      "commit": null,
+      "commit_context": null,
+      "diagnostic": null,
+      "handled": true
+     }
+    },
+    {
+     "ok": true,
+     "value": {
+      "commit": null,
+      "commit_context": null,
+      "diagnostic": null,
+      "handled": true
+     }
+    }
+   ],
+   "view": {
+    "answered_by_pinyin_fallback": false,
+    "candidate_list_open": false,
+    "candidates": [
+     {
+      "annotation": "",
+      "code": "ni'hao",
+      "corrected": false,
+      "fixed_position": 0,
+      "highlighted": true,
+      "id": {
+       "generation": 6,
+       "index": 0,
+       "session": 0
+      },
+      "source": 0,
+      "text": "本地"
+     },
+     {
+      "annotation": "",
+      "code": "ni'hao",
+      "corrected": false,
+      "fixed_position": 0,
+      "highlighted": false,
+      "id": {
+       "generation": 6,
+       "index": 1,
+       "session": 0
+      },
+      "source": 0,
+      "text": "拟好"
+     }
+    ],
+    "caret_position": 5,
+    "character_width": "Halfwidth",
+    "chinese_text": true,
+    "conversion": "",
+    "conversion_focus_end": 0,
+    "conversion_focus_start": 0,
+    "dedicated_english": false,
+    "display_reading": "",
+    "editing_text": "nihao",
+    "focused": true,
+    "generation": 6,
+    "grid_composing": false,
+    "key_grid": "none",
+    "local_mode": "none",
+    "microsoft_shuangpin": false,
+    "nine_key": false,
+    "nine_key_reading": "",
+    "nine_key_single_character": false,
+    "nine_key_spellings": [],
+    "nine_key_strokes": "",
+    "page": 0,
+    "page_count": 1,
+    "page_size": 6,
+    "preedit": "ni'hao",
+    "preedit_caret": 6,
+    "punctuation_marks": {
+     "brackets": "solid",
+     "enumeration_comma_backslash": true,
+     "enumeration_comma_slash": false,
+     "quotes": "curly"
+    },
+    "reading": "",
+    "scheme": 0,
+    "script_conversion": true,
+    "session": 0,
+    "shuangpin_profile": "xiaohe",
+    "spelling_symbols": "@#$%&",
+    "touch_keyboard_layout": "twenty_six_key"
+   }
+  },
+  {
+   "op": "punctuation",
+   "response": {
+    "ok": true,
+    "value": {
+     "commit": "本地，",
+     "commit_context": {
+      "local_mode": "none",
+      "scheme": 0,
+      "script_conversion": true,
+      "typing_statistics": true
+     },
+     "diagnostic": null,
+     "handled": true
+    }
+   },
+   "view": {
+    "answered_by_pinyin_fallback": false,
+    "candidate_list_open": false,
+    "candidates": [],
+    "caret_position": 0,
+    "character_width": "Halfwidth",
+    "chinese_text": true,
+    "conversion": "",
+    "conversion_focus_end": 0,
+    "conversion_focus_start": 0,
+    "dedicated_english": false,
+    "display_reading": "",
+    "editing_text": "",
+    "focused": true,
+    "generation": 7,
+    "grid_composing": false,
+    "key_grid": "none",
+    "local_mode": "none",
+    "microsoft_shuangpin": false,
+    "nine_key": false,
+    "nine_key_reading": "",
+    "nine_key_single_character": false,
+    "nine_key_spellings": [],
+    "nine_key_strokes": "",
+    "page": 0,
+    "page_count": 0,
+    "page_size": 6,
+    "preedit": "",
+    "preedit_caret": 0,
+    "punctuation_marks": {
+     "brackets": "solid",
+     "enumeration_comma_backslash": true,
+     "enumeration_comma_slash": false,
+     "quotes": "curly"
+    },
+    "reading": "",
+    "scheme": 0,
+    "script_conversion": true,
+    "session": 0,
+    "shuangpin_profile": "xiaohe",
+    "spelling_symbols": "",
+    "touch_keyboard_layout": "twenty_six_key"
+   }
+  },
+  {
+   "op": "punctuation",
+   "response": {
+    "ok": true,
+    "value": {
+     "commit": "；",
+     "commit_context": {
+      "local_mode": "none",
+      "scheme": 0,
+      "script_conversion": true,
+      "typing_statistics": true
+     },
+     "diagnostic": null,
+     "handled": true
+    }
+   },
+   "view": {
+    "answered_by_pinyin_fallback": false,
+    "candidate_list_open": false,
+    "candidates": [],
+    "caret_position": 0,
+    "character_width": "Halfwidth",
+    "chinese_text": true,
+    "conversion": "",
+    "conversion_focus_end": 0,
+    "conversion_focus_start": 0,
+    "dedicated_english": false,
+    "display_reading": "",
+    "editing_text": "",
+    "focused": true,
+    "generation": 8,
+    "grid_composing": false,
+    "key_grid": "none",
+    "local_mode": "none",
+    "microsoft_shuangpin": false,
+    "nine_key": false,
+    "nine_key_reading": "",
+    "nine_key_single_character": false,
+    "nine_key_spellings": [],
+    "nine_key_strokes": "",
+    "page": 0,
+    "page_count": 0,
+    "page_size": 6,
+    "preedit": "",
+    "preedit_caret": 0,
+    "punctuation_marks": {
+     "brackets": "solid",
+     "enumeration_comma_backslash": true,
+     "enumeration_comma_slash": false,
+     "quotes": "curly"
+    },
+    "reading": "",
+    "scheme": 0,
+    "script_conversion": true,
+    "session": 0,
+    "shuangpin_profile": "xiaohe",
+    "spelling_symbols": "",
+    "touch_keyboard_layout": "twenty_six_key"
+   }
+  },
+  {
+   "op": "punctuation_ascii",
+   "response": {
+    "ok": true,
+    "value": {
+     "commit": null,
+     "commit_context": null,
+     "diagnostic": null,
+     "handled": false
+    }
+   },
+   "view": {
+    "answered_by_pinyin_fallback": false,
+    "candidate_list_open": false,
+    "candidates": [],
+    "caret_position": 0,
+    "character_width": "Halfwidth",
+    "chinese_text": true,
+    "conversion": "",
+    "conversion_focus_end": 0,
+    "conversion_focus_start": 0,
+    "dedicated_english": false,
+    "display_reading": "",
+    "editing_text": "",
+    "focused": true,
+    "generation": 9,
+    "grid_composing": false,
+    "key_grid": "none",
+    "local_mode": "none",
+    "microsoft_shuangpin": false,
+    "nine_key": false,
+    "nine_key_reading": "",
+    "nine_key_single_character": false,
+    "nine_key_spellings": [],
+    "nine_key_strokes": "",
+    "page": 0,
+    "page_count": 0,
+    "page_size": 6,
+    "preedit": "",
+    "preedit_caret": 0,
+    "punctuation_marks": {
+     "brackets": "solid",
+     "enumeration_comma_backslash": true,
+     "enumeration_comma_slash": false,
+     "quotes": "curly"
+    },
+    "reading": "",
+    "scheme": 0,
+    "script_conversion": true,
+    "session": 0,
+    "shuangpin_profile": "xiaohe",
+    "spelling_symbols": "",
+    "touch_keyboard_layout": "twenty_six_key"
+   }
+  },
+  {
+   "op": "punctuation",
+   "response": {
+    "error": "punctuation action requires an ASCII punctuation character",
+    "ok": false
+   },
+   "view": {
+    "answered_by_pinyin_fallback": false,
+    "candidate_list_open": false,
+    "candidates": [],
+    "caret_position": 0,
+    "character_width": "Halfwidth",
+    "chinese_text": true,
+    "conversion": "",
+    "conversion_focus_end": 0,
+    "conversion_focus_start": 0,
+    "dedicated_english": false,
+    "display_reading": "",
+    "editing_text": "",
+    "focused": true,
+    "generation": 9,
+    "grid_composing": false,
+    "key_grid": "none",
+    "local_mode": "none",
+    "microsoft_shuangpin": false,
+    "nine_key": false,
+    "nine_key_reading": "",
+    "nine_key_single_character": false,
+    "nine_key_spellings": [],
+    "nine_key_strokes": "",
+    "page": 0,
+    "page_count": 0,
+    "page_size": 6,
+    "preedit": "",
+    "preedit_caret": 0,
+    "punctuation_marks": {
+     "brackets": "solid",
+     "enumeration_comma_backslash": true,
+     "enumeration_comma_slash": false,
+     "quotes": "curly"
+    },
+    "reading": "",
+    "scheme": 0,
+    "script_conversion": true,
+    "session": 0,
+    "shuangpin_profile": "xiaohe",
+    "spelling_symbols": "",
+    "touch_keyboard_layout": "twenty_six_key"
+   }
+  },
+  {
+   "op": "destroy",
+   "response": {
+    "ok": true,
+    "value": null
+   },
+   "view": null
+  }
+ ]
+}

@@ -1,0 +1,34 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//go:build cgo && (msime_engine_static || ios)
+
+package msimeengine
+
+/*
+#cgo CFLAGS: -I${SRCDIR}/../include
+#include <stddef.h>
+#include <stdint.h>
+#include <string.h>
+#include "msime_engine.h"
+typedef struct { const char *name; void *address; } msime_engine_go_emoji_catalog_symbol;
+#define MSIME_ENGINE_GO_EMOJI_CATALOG_SYMBOL(function) { #function, (void *)&function }
+static const msime_engine_go_emoji_catalog_symbol msime_engine_go_emoji_catalog_symbols[] = {
+    MSIME_ENGINE_GO_EMOJI_CATALOG_SYMBOL(msime_engine_emoji_catalog),
+};
+static void *msime_engine_go_emoji_catalog_lookup(const char *name, size_t length) {
+    for (size_t i = 0; i < sizeof msime_engine_go_emoji_catalog_symbols / sizeof msime_engine_go_emoji_catalog_symbols[0]; i++) {
+        const msime_engine_go_emoji_catalog_symbol *symbol = &msime_engine_go_emoji_catalog_symbols[i];
+        if (strlen(symbol->name) == length && memcmp(symbol->name, name, length) == 0) return symbol->address;
+    }
+    return NULL;
+}
+*/
+import "C"
+
+import "unsafe"
+
+func init() {
+	registerLinkedTable(func(name string) unsafe.Pointer {
+		return C.msime_engine_go_emoji_catalog_lookup((*C.char)(unsafe.Pointer(unsafe.StringData(name))), C.size_t(len(name)))
+	})
+}

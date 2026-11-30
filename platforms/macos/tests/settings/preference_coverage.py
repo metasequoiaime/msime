@@ -92,7 +92,7 @@ NOT_APPLICABLE = {
     # 下面几条是嵌套子字段。父结构整体不适用时门禁不下降，所以这里列出的是父结构仍在 macOS 被读、但这一项本身不读的字段。
     "keybindings.switch_language_ctrl_space": "Ctrl+Space 换语言只在 Linux 提供：共享设置页按 `linux` 决定是否写这个字段（`packages/ui/src/settings/input-mode-shortcuts-model.ts` 的 `languageSwitchPatch`），macOS 走 Ctrl+Alt+Space 与 Caps Lock，不读这一项",
     "keybindings.toggle_japanese_ctrl_shift_j": "由 `HostCapabilities::japanese_toggle_shortcut` 门控，macOS 为 false（`crates/client-core/src/host_surface.rs`：macOS 把「日」声明成系统输入模式，用 Ctrl+空格和地球键轮换，不需要这个组合键），设置页不显示这一项",
-    "wubi_candidate_selection.second_key": "由共享运行时经 `WubiCandidateSelectionPreferences::slot` 消费（`crates/input-runtime/src/runtime.rs` 的 `set_wubi_candidate_selection` / `candidate_for_slot`）；宿主不直接拼字段名，所以按名匹配看不见它",
+    "wubi_candidate_selection.second_key": "由共享运行时经 `WubiCandidateSelectionPreferences::slot` 消费（`crates/engine-runtime/src/runtime.rs` 的 `set_wubi_candidate_selection` / `candidate_for_slot`）；宿主不直接拼字段名，所以按名匹配看不见它",
     "wubi_candidate_selection.third_key": "同上：与 `second_key` 一起交给 `slot()` 决定第二、第三候选的取词键",
     "plugins.plugin_order": "仅设置页保存的插件卡片展示顺序；macOS 共享设置页自己读取并写回该字段，输入法宿主不需要用它决定插件加载或运行顺序",
     "voice_input.pause_millis": "只有触屏键盘点按开始的本地识别按停顿结束录音（鸿蒙读共享文档，iOS 主 App 读共享文档，Android 在本机设置里）；macOS 的语音由按住或再按快捷键结束，没有停顿自动结束，共享设置页只在报告 `voice_pause_settings` 的鸿蒙手机和平板上给出此滑块",
@@ -183,7 +183,11 @@ def main() -> int:
         return 2
     root = Path(sys.argv[1])
 
-    source = (root / "crates/client-core/src/preferences.rs").read_text(encoding="utf-8")
+    # The nested typing preference structs live in engine-runtime's `prefs::types` and client-core re-exports them; `Preferences` itself stays in client-core.
+    source = "\n".join(
+        (root / path).read_text(encoding="utf-8")
+        for path in ("crates/client-core/src/preferences.rs", "crates/engine-runtime/src/prefs/types.rs")
+    )
     structs = struct_fields(source)
     preferences = structs.get("Preferences")
     if not preferences:
@@ -197,7 +201,8 @@ def main() -> int:
     def read(*directories: str) -> str:
         text = []
         for directory in directories:
-            for path in (root / directory).rglob("*"):
+            base = root / directory
+            for path in [base] if base.is_file() else base.rglob("*"):
                 # A field named only in a test is not a field the host acts on. Counting those made a
                 # test about the touch keyboard - written for another platform, in a crate this scan
                 # reaches - look like macOS consuming a preference it has no surface for, and the entry
@@ -208,8 +213,12 @@ def main() -> int:
                     text.append(strip_doc_comments(path.read_text(encoding="utf-8", errors="ignore")))
         return "\n".join(text)
 
-    # The host may read a preference itself, or leave it to the shared runtime it drives.
-    reachable = read("platforms/macos/src", "crates/input-runtime/src", "crates/host-api/src")
+    # 宿主可自行读取偏好，也可交给共享运行时。只扫描实际运行时及从 host-api 搬来的选项映射；不能把定义全部偏好字段的 prefs/types.rs 当成读取方。
+    runtime = [
+        f"crates/engine-runtime/src/{name}"
+        for name in ("lib.rs", "runtime.rs", "runtime", "engine.rs", "types.rs", "transform.rs", "multilingual.rs", "glide_selection.rs", "session/options.rs", "session/state.rs")
+    ]
+    reachable = read("platforms/macos/src", *runtime, "crates/input-runtime/src", "crates/host-api/src")
 
     # 递归到每个嵌套结构体。字段按名字核对（与顶层同一口径）：宿主读嵌套项时用的是 Objective-C 访问器或
     # 共享文档里的 JSON 键（`AppearancePreferences.mm` 的 `merged[@"voice_input"]`），不会拼出 Rust 的

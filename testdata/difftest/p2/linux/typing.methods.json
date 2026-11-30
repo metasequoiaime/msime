@@ -1,0 +1,7 @@
+{
+  "family": "typing",
+  "goos": "linux",
+  "methods": [
+    "typing_statistics"
+  ]
+}

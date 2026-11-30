@@ -1,0 +1,10 @@
+{
+  "family": "skins",
+  "goos": "darwin",
+  "methods": [
+    "settings.read_skin_stylesheet",
+    "skin.catalog",
+    "skin_delete",
+    "skin_import"
+  ]
+}

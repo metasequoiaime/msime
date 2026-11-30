@@ -1,0 +1,57 @@
+{
+ "name": "online_cloud_empty_and_oversized_batch",
+ "source": "crates/host-api/src/tests.rs:clearing_online_source_removes_its_rows_without_empty_batch_protocol",
+ "surface": "desktop",
+ "fixture": {
+  "databases": {
+   "msime-pinyin.db": "CREATE TABLE tbl_2_n(key TEXT,jp TEXT,value TEXT,weight INTEGER);INSERT INTO tbl_2_n VALUES('ni''hao','nh','本地',100),('ni''hao','nh','拟好',80);CREATE TABLE tbl_2_z(key TEXT,jp TEXT,value TEXT,weight INTEGER);INSERT INTO tbl_2_z VALUES('zheng''fu','zf','政府',100),('zheng''fu','zf','正负',80);CREATE TABLE wubi86(key TEXT,value TEXT,weight INTEGER);CREATE TABLE quick_parases(key TEXT,value TEXT,weight INTEGER);CREATE INDEX idx_quick_parases_key_weight ON quick_parases(key,weight DESC);"
+  },
+  "files": {
+   "resources/msime-wubi.db": ""
+  }
+ },
+ "options": {
+  "preferences": {
+   "default_ime_mode": "chinese",
+   "cloud_candidates": true
+  }
+ },
+ "steps": [
+  {
+   "op": "focus",
+   "arg": true
+  },
+  {
+   "op": "type",
+   "arg": "nihao"
+  },
+  {
+   "op": "online_query"
+  },
+  {
+   "op": "apply_online_candidates",
+   "arg": {
+    "source": "cloud",
+    "candidates": []
+   }
+  },
+  {
+   "op": "apply_online_candidates",
+   "arg": {
+    "source": "cloud",
+    "candidates": [
+     "一",
+     "二",
+     "三",
+     "四",
+     "五",
+     "六",
+     "七",
+     "八",
+     "九",
+     "十"
+    ]
+   }
+  }
+ ]
+}

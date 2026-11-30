@@ -1,0 +1,169 @@
+package svc
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"msime/core/account"
+	"msime/core/wire"
+)
+
+func TestCloudDictionaryBoundaryValidatesBeforeNetwork(t *testing.T) {
+	fake := &remainingRustFake{}
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	cloudDictionaryRegister(c, &Deps{Rust: fake})
+
+	valid := []byte(`{"directory":"/tmp/synthetic-account","action":{"operation":"list","kind":"pinyin","offset":0,"search":""}}`)
+	raw, err := c.Call(context.Background(), "cloud_dictionary", valid)
+	if err != nil || string(raw) != `{"error":"account_unavailable","ok":false}` || fake.called("cloud_dictionary") {
+		t.Fatalf("valid request without network = %s, err=%v", raw, err)
+	}
+
+	for _, input := range []string{
+		`{"directory":"/tmp/synthetic-account","action":{"operation":"list","kind":"klingon","offset":0,"search":""}}`,
+		`{"directory":"relative","action":{"operation":"list","kind":"pinyin","offset":0,"search":""}}`,
+		`{"directory":"/tmp/synthetic-account","action":{"operation":"list","kind":"pinyin","offset":0,"search":"","extra":true}}`,
+		`{"directory":"/tmp/synthetic-account","action":{"operation":"rank","text":"nih","kind":"pinyin","scheme":"shuangpin","profile":"unknown","limit":10,"code":"ni","word":"你","revision":0,"mode":"pin","linear_step":1,"trigger_count":1,"force_top":false}}`,
+	} {
+		fake.mu.Lock()
+		before := len(fake.calls)
+		fake.mu.Unlock()
+		got, err := c.Call(context.Background(), "cloud_dictionary", []byte(input))
+		if err != nil || string(got) != `{"error":"invalid_cloud_dictionary","ok":false}` {
+			t.Fatalf("invalid input %s = %s, err=%v", input, got, err)
+		}
+		fake.mu.Lock()
+		after := len(fake.calls)
+		fake.mu.Unlock()
+		if after != before {
+			t.Fatalf("invalid input reached Rust: %s", input)
+		}
+	}
+}
+
+func TestCloudDictionaryBoundaryKeepsSessionStoreAndSnapshotOnRust(t *testing.T) {
+	fake := &remainingRustFake{}
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	cloudDictionaryRegister(c, &Deps{Rust: fake})
+	for _, input := range []map[string]any{
+		{"session_store": uint64(7), "action": map[string]any{"operation": "list", "kind": "pinyin", "offset": 0, "search": ""}},
+		{"directory": "/tmp/synthetic-account", "options": map[string]any{"resources": "/synthetic/resources"}, "snapshot_directory": "/tmp/synthetic-snapshots", "action": map[string]any{"operation": "snapshot_status"}},
+	} {
+		raw, err := json.Marshal(input)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := c.Call(context.Background(), "cloud_dictionary", raw)
+		if err != nil || string(got) != `{"ok":true,"value":{"from":"rust"}}` {
+			t.Fatalf("wrapper %s = %s, err=%v", raw, got, err)
+		}
+	}
+}
+
+func TestCloudDictionaryBoundaryRoutesLegacyAndOptionalWrappersToGo(t *testing.T) {
+	fake := &remainingRustFake{}
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	cloudDictionaryRegister(c, &Deps{Rust: fake})
+	for _, input := range []string{
+		`{"directory":"/tmp/synthetic-account","legacy_directory":"/tmp/synthetic-legacy","action":{"operation":"list","kind":"pinyin","offset":0,"search":""}}`,
+		`{"directory":"/tmp/synthetic-account","options":{},"action":{"operation":"list","kind":"pinyin","offset":0,"search":""}}`,
+		`{"directory":"/tmp/synthetic-account","snapshot_directory":"/tmp/synthetic-snapshots","action":{"operation":"list","kind":"pinyin","offset":0,"search":""}}`,
+	} {
+		got, err := c.Call(context.Background(), "cloud_dictionary", []byte(input))
+		if err != nil || string(got) != `{"error":"account_unavailable","ok":false}` {
+			t.Fatalf("Go wrapper path %s = %s, err=%v", input, got, err)
+		}
+		if fake.called("cloud_dictionary") {
+			t.Fatalf("Go wrapper path reached Rust: %s", input)
+		}
+	}
+}
+
+func TestCloudDictionaryBoundaryRejectsInvalidOptionalWrappersWithoutRust(t *testing.T) {
+	fake := &remainingRustFake{}
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	cloudDictionaryRegister(c, &Deps{Rust: fake})
+	for _, input := range []string{
+		`{"action":{"operation":"list","kind":"pinyin","offset":0,"search":""}}`,
+		`{"directory":"/tmp/synthetic-account","options":null,"action":{"operation":"list","kind":"pinyin","offset":0,"search":""}}`,
+		`{"directory":"/tmp/synthetic-account","options":[],"action":{"operation":"list","kind":"pinyin","offset":0,"search":""}}`,
+		`{"directory":"/tmp/synthetic-account","snapshot_directory":"relative","action":{"operation":"list","kind":"pinyin","offset":0,"search":""}}`,
+	} {
+		got, err := c.Call(context.Background(), "cloud_dictionary", []byte(input))
+		if err != nil || string(got) != `{"error":"invalid_cloud_dictionary","ok":false}` {
+			t.Fatalf("invalid wrapper %s = %s, err=%v", input, got, err)
+		}
+		if fake.called("cloud_dictionary") {
+			t.Fatalf("invalid wrapper reached Rust: %s", input)
+		}
+	}
+}
+
+func TestCloudDictionaryWithoutNetworkDoesNotCallRust(t *testing.T) {
+	fallback := wire.New(wire.Options{})
+	defer fallback.Close()
+	method := wire.Method{Name: "cloud_dictionary", Shape: wire.ShapeBuf, Args: []wire.Arg{{Name: "request", Enc: wire.EncJSON}}}
+	called := false
+	fallback.Handle(method, func(context.Context, json.RawMessage) (any, error) {
+		called = true
+		return map[string]string{"owner": "rust"}, nil
+	})
+	raw := cloudDictionary(&Request{
+		Ctx:    context.Background(),
+		Method: "cloud_dictionary",
+		Params: []byte(`{"directory":"/synthetic","action":{"operation":"changes","after":0,"limit":1}}`),
+	}, &Deps{Rust: fallback})
+	if string(raw) != `{"error":"account_unavailable","ok":false}` {
+		t.Fatalf("response=%s", raw)
+	}
+	if called {
+		t.Fatal("cloud_dictionary called Rust after network fallback removal")
+	}
+}
+
+func TestCloudDictionaryLegacyDirectoryUsesGoAfterAdoption(t *testing.T) {
+	legacy, directory := t.TempDir(), t.TempDir()
+	if err := account.NewFileSessionStorage(legacy, account.NativeLayout).Save(account.SavedSession{
+		Tokens: account.Tokens{
+			AccessToken:  strings.Repeat("a", 64),
+			RefreshToken: strings.Repeat("b", 64),
+			TokenType:    "Bearer",
+			ExpiresIn:    3600,
+			User:         account.User{ID: "legacy-user", DisplayName: "旧合成用户", CreatedAt: "2026-01-01T00:00:00Z"},
+		},
+		ExpiresAtUnixMS: uint64(time.Now().Add(time.Hour).UnixMilli()),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	network := pluginInstallTestNetwork(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.RequestURI() != "/v1/users/me/dictionaries/pinyin?q=&offset=0&limit=100" || r.Header.Get("Authorization") != "Bearer "+strings.Repeat("a", 64) {
+			t.Errorf("unexpected cloud dictionary request: method=%s uri=%s authorization=%q", r.Method, r.URL.RequestURI(), r.Header.Get("Authorization"))
+		}
+		_, _ = w.Write([]byte(`{"entries":[],"has_more":false}`))
+	})
+	fallback := &accountRustRecorder{}
+	raw := cloudDictionary(&Request{
+		Ctx:    context.Background(),
+		Method: "cloud_dictionary",
+		Params: []byte(`{"directory":"` + directory + `","legacy_directory":"` + legacy + `","action":{"operation":"list","kind":"pinyin","offset":0,"search":""}}`),
+	}, &Deps{Network: network, Rust: fallback})
+	if fallback.called || !json.Valid(raw) || !strings.Contains(string(raw), `"entries"`) {
+		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
+	}
+	if _, err := os.Stat(filepath.Join(directory, account.AccountSessionFile)); err != nil {
+		t.Fatalf("new session missing: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(legacy, account.AccountSessionFile)); err == nil {
+		t.Fatal("legacy session unexpectedly remains")
+	}
+}

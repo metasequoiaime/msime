@@ -1,0 +1,130 @@
+title:
+  message: 屏幕键盘
+  description: The page's title in the navigation and its header.
+keywords:
+  message: 屏幕键盘 软键盘 触屏键盘 键盘高度 按键间距 行间距 工具栏 按键音 快捷符号 触控板
+  description: Space-separated words settings search also finds the page by.
+groupKeyboard: 屏幕键盘
+openKeyboard: 打开屏幕键盘
+openKeyboardHelp: 使用鼠标或触控方式输入文字与快捷按键
+openKeyboardButton: 打开
+openKeyboardFailed:
+  message: "无法打开屏幕键盘：{reason}"
+  description: Shown when the screen keyboard panel could not be opened; reason is the error.
+groupSize: 尺寸
+sizeHelp: 只改变触屏键位的外观，不改变输入方案。
+sizeHelpDrag: 也可以直接在上方预览上左右拖动调节键距、上下拖动调节行距。
+height: 键盘高度
+keySpacing: 按键间距
+rowSpacing: 行间距
+dp:
+  message: "{value} dp"
+  description: A length in density-independent pixels, such as "+12 dp" or "6.0 dp"; value is the number as written.
+percent:
+  message: "{value}%"
+  description: A percentage, such as "25%".
+reset: 恢复默认
+resetHelp:
+  message: "{subjects}回到默认"
+  description: What 恢复默认 does; subjects names the reset settings, such as 高度、间距和工具栏按钮.
+resetButton: 恢复默认
+resetTitle: 恢复屏幕键盘默认值
+resetMessage:
+  message: "{subjects}都会回到默认。"
+  description: The confirmation's text; subjects names the reset settings.
+resetConfirm: 恢复
+resetCancel: 取消
+resetDone: 屏幕键盘设置已恢复默认。
+resetFailed:
+  message: "无法恢复默认：{reason}"
+  description: Shown when the defaults could not be read; reason is the error.
+subjectHeight: 高度
+subjectSpacing: 间距
+subjectVoice: 顶部语音入口
+subjectToolbar: 工具栏按钮
+subjectFallback: 屏幕键盘设置
+subjectSeparator:
+  message: 、
+  description: The separator between all but the last of the reset settings' names.
+subjectJoin:
+  message: "{head}和{last}"
+  description: The reset settings' names, the last joined to the others; head is the others separated by subjectSeparator.
+groupToolbar: 工具栏
+voiceShortcut: 顶部语音入口
+voiceShortcutHelp: 在键盘顶部显示一个语音按钮，点按开始语音输入
+toolbarButtons: 工具栏按钮
+toolbarButtonsHelp: 勾选要显示在键盘顶部工具栏的功能；未勾选的仍在「更多」里
+toolbarItemLabel:
+  message: "工具栏：{name}"
+  description: What assistive technology reads for a toolbar button's checkbox; name is the button.
+toolbarLayout: 键盘设置
+toolbarEmoji: 表情
+toolbarSkin: 切换皮肤
+toolbarClipboard: 剪贴板历史
+toolbarAi: AI 润色
+toolbarCharacterSet: 简繁切换
+toolbarFullwidth: 全角 / 半角
+toolbarPunctuation: 中英文标点
+groupLayout: 布局
+shuangpinKeyHints: 双拼键位提示
+shuangpinKeyHintsHelp: 双拼方案和粤语双拼的 26 键键盘在字母键底部显示这个键代表的声母和韵母；关闭后键面只留字母。
+quanpinShift: 组字时保留 Shift
+quanpinShiftHelp: 全拼 26 键组字时左下角保留 ⇧，点一下再输字母即辅助码；默认开启，关闭后这一键改为「分词」，用来断开音节。
+split: 分离式键盘
+splitHelp: 默认仅在大屏横屏时生效：26 键和韩文键盘分成左右两半，方便双手握持时用拇指输入；右半边也有 G 和 V
+splitPortrait: 竖屏也分离
+splitPortraitHelp: 平板或折叠屏内屏竖放时也分离；回到窄外屏后自动使用完整键盘
+splitThreshold: 分离启用宽度
+splitGap: 分离中间空隙
+oneHanded: 大屏单手时侧边显示数字键盘
+oneHandedHelp: 单手模式下用九键打字时，空出来的一侧显示数字键盘。只在平板、折叠屏展开和 iPad 全宽键盘上生效，分离式和浮动键盘不变。
+keyLayout: 按键布局
+keyLayoutHelp: 各类键盘的底行样式、键位和顶部数字行
+tablet: iPad
+tabletHelp: 全尺寸键盘的数字行与 Tab 键、组字时 Tab 打开全部候选和单手时的侧边数字键盘
+openPage: 打开
+groupGestures: 手势
+nineKeySwipe: 九键滑动输入数字
+nineKeySwipeHelp: 沿所选方向滑动输入数字，反方向弹出字母。
+swipeOff: 关闭
+swipeUp: 上滑
+swipeDown: 下滑
+groupFeedback: 按键反馈
+soundPack: 音效
+soundPackHelp: 按键音用哪个音效包；按键音的开关在系统键盘设置页里。
+soundPackMissing:
+  message: "{id}（未找到）"
+  description: The selected key sound pack when it is not installed on this device; id is its id.
+groupQuickSymbols: 快捷符号
+quickSymbols: 快捷符号
+quickSymbolsHelp: 修改列表后，手机 26 键轻点输入第一项、长按选择；九键快捷栏按顺序显示。最多 12 个字符，留空恢复默认逗号与句号。
+quickSymbolsPlaceholder: ，。？！、；：
+quickSymbolsFailed:
+  message: "无法保存快捷符号：{reason}"
+  description: Shown when the quick symbols could not be normalized; reason is the error.
+groupTrackpad: 文本编辑触控板
+trackpadNotReady: 触控板设置尚未就绪，请返回后重试。
+trackpadEnabled: 优先使用触控板
+trackpadEnabledHelp: 打开文本编辑时显示触控板，可在面板中切回方向键
+trackpadHold: 按住工具临时打开
+trackpadHoldHelp: 按住工具栏的文本编辑按钮打开触控板，松手返回之前的面板
+trackpadHorizontal: 水平移动距离
+trackpadHorizontalHelp: 距离越小，左右移动字符越快
+trackpadVertical: 垂直移动距离
+trackpadVerticalHelp: 距离越小，上下移动行越快
+trackpadTapSelection: 双击选词与三击选行
+trackpadTapSelectionHelp: 编辑器提供足够文字时生效；长按后拖动也可延伸选区
+trackpadHaptics: 逐步振动
+trackpadHapticsHelp: 跟随键盘振动开关和强度
+trackpadTrail: 显示移动轨迹
+trackpadMagnifier: 光标文字放大镜
+trackpadMagnifierHelp: 显示光标附近文字；密码使用掩码，编辑器不提供文字时显示提示
+groupAppearance: 外观
+appearance: 屏幕键盘外观
+appearanceHelp: 主题与明暗外观在「主题」页的「高级」中设置
+appearanceHelpFollow: 屏幕键盘跟随「主题」页的颜色模式和主题
+deviceSettings: 更多键盘设置
+deviceSettingsHelp: 按键音与振动的开关、滑动输入符号、滑行输入、浮动键盘这类只存在这台设备上的选项，在系统自带的键盘设置页里。
+deviceSettingsFailed:
+  message: "无法打开键盘设置页：{reason}"
+  description: Shown when the host's own keyboard page could not be opened; reason is the error.

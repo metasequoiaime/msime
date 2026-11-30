@@ -1,0 +1,157 @@
+package svc
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"sync"
+	"testing"
+	"time"
+
+	"msime/core/wire"
+)
+
+type remainingRustFake struct {
+	mu    sync.Mutex
+	calls []string
+}
+
+func (f *remainingRustFake) Call(_ context.Context, method string, _ []byte) ([]byte, error) {
+	f.mu.Lock()
+	f.calls = append(f.calls, method)
+	f.mu.Unlock()
+	return []byte(`{"ok":true,"value":{"from":"rust"}}`), nil
+}
+
+func (f *remainingRustFake) called(method string) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, call := range f.calls {
+		if call == method {
+			return true
+		}
+	}
+	return false
+}
+
+func remainingJobResult(t *testing.T, c *wire.Core, method string, params any) []byte {
+	t.Helper()
+	rawParams, err := json.Marshal(params)
+	if err != nil {
+		t.Fatal(err)
+	}
+	started, err := c.Call(context.Background(), "job.start", []byte(fmt.Sprintf(`{"method":%q,"params":%s}`, method, rawParams)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var envelope struct {
+		Value struct {
+			Job uint64 `json:"job"`
+		} `json:"value"`
+	}
+	if err := json.Unmarshal(started, &envelope); err != nil || envelope.Value.Job == 0 {
+		t.Fatalf("job.start %s = %s, err=%v", method, started, err)
+	}
+	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); {
+		result, err := c.Call(context.Background(), "job.result", []byte(fmt.Sprintf(`{"job":%d}`, envelope.Value.Job)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.Contains(result, []byte(`"error":"dispatch_job_pending"`)) {
+			return result
+		}
+		time.Sleep(time.Millisecond)
+	}
+	t.Fatalf("job.result %s remained pending", method)
+	return nil
+}
+
+func TestRemainingRustRoutesUseGoBoundaries(t *testing.T) {
+	fake := &remainingRustFake{}
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	rustRouteBoundariesRegister(c, &Deps{Rust: fake})
+	for _, method := range []string{
+		"ai_skin_cancel", "ai_skin_job", "community", "user_words_mirror",
+	} {
+		raw, err := c.Call(context.Background(), method, []byte(`{}`))
+		if err != nil || string(raw) != `{"ok":true,"value":{"from":"rust"}}` {
+			t.Fatalf("%s = %s, err=%v", method, raw, err)
+		}
+		if !fake.called(method) {
+			t.Fatalf("%s did not reach the Rust fallback", method)
+		}
+	}
+	for _, method := range []string{"ai_skin_generate", "dictionary_sync"} {
+		result := remainingJobResult(t, c, method, map[string]any{})
+		if !bytes.Contains(result, []byte(`"ok":true`)) {
+			t.Fatalf("job.result %s = %s", method, result)
+		}
+		if !fake.called(method) {
+			t.Fatalf("%s did not reach the Rust fallback", method)
+		}
+	}
+}
+
+func TestRemainingRustRoutesRejectInvalidBuffersBeforeFallback(t *testing.T) {
+	fake := &remainingRustFake{}
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	rustRouteBoundariesRegister(c, &Deps{Rust: fake})
+	cases := []struct {
+		method string
+		input  []byte
+		want   string
+	}{
+		{"ai_skin_cancel", []byte("[]"), `{"error":"ai_skin_invalid","ok":false}`},
+		{"community", []byte("[]"), `{"error":"community_invalid","ok":false}`},
+		{"dictionary_sync", []byte("[]"), `{"error":"invalid_dictionary_sync","ok":false}`},
+		{"user_words_mirror", []byte("[]"), `{"error":"invalid_user_words_mirror","ok":false}`},
+	}
+	for _, test := range cases {
+		var raw []byte
+		var err error
+		if test.method == "dictionary_sync" {
+			raw = remainingJobResult(t, c, test.method, json.RawMessage(test.input))
+		} else {
+			raw, err = c.Call(context.Background(), test.method, test.input)
+		}
+		want := test.want
+		if test.method == "dictionary_sync" {
+			want = `{"ok":true,"value":` + test.want + `}`
+		}
+		if err != nil || string(raw) != want {
+			t.Fatalf("%s = %s, err=%v", test.method, raw, err)
+		}
+		if fake.called(test.method) {
+			t.Fatalf("%s sent invalid input to the Rust fallback", test.method)
+		}
+	}
+	tooLarge := bytes.Repeat([]byte{'x'}, communityRequestLimit+1)
+	raw, err := c.Call(context.Background(), "community", tooLarge)
+	if err != nil || string(raw) != `{"error":"community_storage","ok":false}` {
+		t.Fatalf("community oversized = %s, err=%v", raw, err)
+	}
+	if fake.called("community") {
+		t.Fatal("community oversized input reached the Rust fallback")
+	}
+}
+
+func TestRemainingRustRoutesReportUnavailableWithoutFallback(t *testing.T) {
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	rustRouteBoundariesRegister(c, &Deps{})
+	for _, method := range []string{
+		"ai_skin_cancel", "ai_skin_job", "community", "user_words_mirror",
+	} {
+		raw, err := c.Call(context.Background(), method, []byte(`{}`))
+		if err != nil || string(raw) != `{"error":"host_unavailable","ok":false}` {
+			t.Fatalf("%s = %s, err=%v", method, raw, err)
+		}
+	}
+	raw := remainingJobResult(t, c, "dictionary_sync", map[string]any{})
+	if string(raw) != `{"ok":true,"value":{"error":"host_unavailable","ok":false}}` {
+		t.Fatalf("dictionary_sync = %s", raw)
+	}
+}

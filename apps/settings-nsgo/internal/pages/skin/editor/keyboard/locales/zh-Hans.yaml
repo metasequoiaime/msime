@@ -1,0 +1,6 @@
+libraryFull: 最多保存 12 套皮肤，请先删除不需要的设计。
+libraryInvalidName: 请输入皮肤名称。
+libraryDuplicateName: 已经有同名皮肤，请换一个名称。
+libraryNotFound: 这套皮肤已在其他窗口中变更，请重新打开图库。
+libraryFormat: 皮肤图库无法读取，原文件已保留。
+libraryFailed: 皮肤图库保存失败，请检查设备可用空间后重试。

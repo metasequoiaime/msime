@@ -1,0 +1,36 @@
+{
+ "name": "rt_wubi_fifth_letter_stays_with_mixed",
+ "source": "crates/engine-runtime/src/tests.rs:wubi_fifth_letter_stays_in_the_composition_only_when_top_commit_is_off_and_mixed_is_on",
+ "surface": "desktop",
+ "fixture": {
+  "databases": {
+   "msime-pinyin.db": "CREATE TABLE tbl_1_n(key TEXT,jp TEXT,value TEXT,weight INTEGER);INSERT INTO tbl_1_n VALUES('ni','n','你',3000000);CREATE TABLE tbl_1_d(key TEXT,jp TEXT,value TEXT,weight INTEGER);INSERT INTO tbl_1_d VALUES('duo','d','多',1500000);CREATE TABLE wubi86(key TEXT,value TEXT,weight INTEGER);INSERT INTO wubi86 VALUES('qq','多',20),('wq','你',10),('w','人',20),('wqiy','你们',30),('aaaa','工',50),('aaaa','式',10),('aa','式',40),('a','工',60);CREATE TABLE quick_parases(key TEXT,value TEXT,weight INTEGER);"
+  },
+  "files": {
+   "resources/msime-wubi.db": ""
+  }
+ },
+ "options": {
+  "preferences": {
+   "default_ime_mode": "chinese",
+   "scheme": "wubi",
+   "wubi_mixed_pinyin": true,
+   "wubi_auto_commit_unique": false,
+   "wubi_fifth_code_top_commit": false
+  }
+ },
+ "steps": [
+  {
+   "op": "focus",
+   "arg": true
+  },
+  {
+   "op": "type",
+   "arg": "aaaan"
+  },
+  {
+   "op": "command",
+   "arg": "cancel"
+  }
+ ]
+}

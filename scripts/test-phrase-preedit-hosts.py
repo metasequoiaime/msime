@@ -70,7 +70,7 @@ def mentions(roots: list[str], needle: str) -> list[str]:
 
 
 def main() -> int:
-    if not (ROOT / "crates/input-runtime/src/runtime.rs").is_file():
+    if not (ROOT / "crates/engine-runtime/src/runtime.rs").is_file():
         print("skipped: the runtime is not present")
         return 0
     failures: list[str] = []

@@ -1,0 +1,36 @@
+tab:
+  message: AI 皮肤
+  description: The AI skin tab's title on the 主题 page.
+title: AI 皮肤抽卡
+lead: 一次抽出三张原创皮肤，遇到喜欢的就留下。
+faceDown: 等待揭晓
+draw: 抽三张皮肤
+drawAgain: 再抽三张
+drawLabel: 抽三张皮肤
+note: AI 随机搭配插画、键帽造型与材质。抽到的皮肤可以继续编辑、保存或分享。
+progress: "主题插画已完成 {completed}/3，可能需要几分钟…"
+cancel: 取消
+cancelledNow: 已取消生成
+invalid: AI 返回的皮肤设计或插画格式无效，请重新抽取。
+cancelled: 已取消这次抽卡。
+busy: 已有一次抽卡正在进行，请稍候。
+unauthorized: 请先登录，再来抽取皮肤。
+rateLimited: 请求过于频繁，请稍后再试。
+unavailable: AI 皮肤暂时不可用，请稍后重试。
+use: 使用这款皮肤
+useAndEdit: 使用并继续编辑
+save: 保存到我的皮肤
+saved: 已保存
+savedNotice: 已保存到“我的皮肤”。
+publish: 发布到社区
+previewOf: "{name} 键盘预览"
+publishTitle: 发布到社区
+publishLabel: 发布 AI 皮肤
+agreement: 我拥有发布所用素材的权利，并同意其他用户免费下载使用
+categoryLabel: 发布分类
+publicWarning: 发布后插画背景将公开，请勿包含私人或敏感资料。
+publishPublic: 公开发布
+invalidFields: 请填写有效的名称和设计说明。
+publishFailedCode: "发布失败：{code}"
+publishFailed: 暂时无法发布皮肤，请稍后重试。
+published: 已发布到社区。

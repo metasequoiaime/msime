@@ -1,0 +1,2490 @@
+{
+  "format": 1,
+  "reqwest": "0.12.28",
+  "sha256": {
+    "core_rlib": "0d0be938dcad6b735882c980692e9e28fac6656f97aff7169760c66e0cffa47d",
+    "network_source": "4e6c557dd0bfb0c4c349f8dc542e65d8d2a0901adc5971b12e9b90de83534d9b",
+    "oracle": "d094e09dfad2bff1804e93543c6d1f08aaa89130b3cd89d7c4548b9c37a1319e",
+    "proxy_source": "3e62ea474d698bce3a719e7356765d7501781212eb2fdb43b105e8a9bf9d32e9",
+    "reqwest_rlib": "66120986e997e7bc99e6000f09b72acfd4f2493bf205e83abebaebe878c82123",
+    "source": "1b4c68684112172d56dc840ab468901fddd060e2499b26f35e11d50b6e664bf4"
+  },
+  "records": [
+    {
+      "input": {
+        "id": "default-headers",
+        "url": "$HTTP_ORIGIN/start",
+        "method": "GET",
+        "profile": {
+          "endpoint": "",
+          "user_agent": "",
+          "redirect_limit": 0,
+          "https_only": false,
+          "total_timeout_ms": 2000
+        },
+        "mode": "none",
+        "server": "",
+        "trust_tls": false,
+        "ca_as_leaf": false,
+        "encoded": false
+      },
+      "result": {
+        "error": "",
+        "status": 200,
+        "body": "synthetic-response",
+        "requests": [
+          {
+            "at": "origin",
+            "method": "GET",
+            "host": "$HTTP_AUTHORITY",
+            "target": "/start",
+            "raw_target": "/start",
+            "headers": {
+              "Accept": [
+                "*/*"
+              ]
+            },
+            "body": ""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "id": "profile-agent",
+        "url": "$HTTP_ORIGIN/start",
+        "method": "GET",
+        "profile": {
+          "endpoint": "",
+          "user_agent": "Synthetic/Profile",
+          "redirect_limit": 0,
+          "https_only": false,
+          "total_timeout_ms": 2000
+        },
+        "mode": "none",
+        "server": "",
+        "trust_tls": false,
+        "ca_as_leaf": false,
+        "encoded": false
+      },
+      "result": {
+        "error": "",
+        "status": 200,
+        "body": "synthetic-response",
+        "requests": [
+          {
+            "at": "origin",
+            "method": "GET",
+            "host": "$HTTP_AUTHORITY",
+            "target": "/start",
+            "raw_target": "/start",
+            "headers": {
+              "Accept": [
+                "*/*"
+              ],
+              "User-Agent": [
+                "Synthetic/Profile"
+              ]
+            },
+            "body": ""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "id": "header-overrides",
+        "url": "$HTTP_ORIGIN/start",
+        "method": "GET",
+        "headers": {
+          "Accept": "application/json",
+          "User-Agent": "Synthetic/Caller"
+        },
+        "profile": {
+          "endpoint": "",
+          "user_agent": "Synthetic/Profile",
+          "redirect_limit": 0,
+          "https_only": false,
+          "total_timeout_ms": 2000
+        },
+        "mode": "none",
+        "server": "",
+        "trust_tls": false,
+        "ca_as_leaf": false,
+        "encoded": false
+      },
+      "result": {
+        "error": "",
+        "status": 200,
+        "body": "synthetic-response",
+        "requests": [
+          {
+            "at": "origin",
+            "method": "GET",
+            "host": "$HTTP_AUTHORITY",
+            "target": "/start",
+            "raw_target": "/start",
+            "headers": {
+              "Accept": [
+                "application/json"
+              ],
+              "User-Agent": [
+                "Synthetic/Caller"
+              ]
+            },
+            "body": ""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "id": "encoded-body-remains-raw",
+        "url": "$HTTP_ORIGIN/start",
+        "method": "GET",
+        "profile": {
+          "endpoint": "",
+          "user_agent": "",
+          "redirect_limit": 0,
+          "https_only": false,
+          "total_timeout_ms": 2000
+        },
+        "mode": "none",
+        "server": "",
+        "trust_tls": false,
+        "ca_as_leaf": false,
+        "encoded": true
+      },
+      "result": {
+        "error": "",
+        "status": 200,
+        "body": "synthetic-response",
+        "requests": [
+          {
+            "at": "origin",
+            "method": "GET",
+            "host": "$HTTP_AUTHORITY",
+            "target": "/start",
+            "raw_target": "/start",
+            "headers": {
+              "Accept": [
+                "*/*"
+              ]
+            },
+            "body": ""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "id": "json-post",
+        "url": "$HTTP_ORIGIN/start",
+        "method": "POST",
+        "body": "{\"text\":\"synthetic\"}",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "profile": {
+          "endpoint": "",
+          "user_agent": "",
+          "redirect_limit": 0,
+          "https_only": false,
+          "total_timeout_ms": 2000
+        },
+        "mode": "none",
+        "server": "",
+        "trust_tls": false,
+        "ca_as_leaf": false,
+        "encoded": false
+      },
+      "result": {
+        "error": "",
+        "status": 200,
+        "body": "synthetic-response",
+        "requests": [
+          {
+            "at": "origin",
+            "method": "POST",
+            "host": "$HTTP_AUTHORITY",
+            "target": "/start",
+            "raw_target": "/start",
+            "headers": {
+              "Accept": [
+                "*/*"
+              ],
+              "Content-Length": [
+                "20"
+              ],
+              "Content-Type": [
+                "application/json"
+              ]
+            },
+            "body": "{\"text\":\"synthetic\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "id": "explicit-empty-get-body",
+        "url": "$HTTP_ORIGIN/start",
+        "method": "GET",
+        "body": "",
+        "profile": {
+          "endpoint": "",
+          "user_agent": "",
+          "redirect_limit": 0,
+          "https_only": false,
+          "total_timeout_ms": 2000
+        },
+        "mode": "none",
+        "server": "",
+        "trust_tls": false,
+        "ca_as_leaf": false,
+        "encoded": false
+      },
+      "result": {
+        "error": "",
+        "status": 200,
+        "body": "synthetic-response",
+        "requests": [
+          {
+            "at": "origin",
+            "method": "GET",
+            "host": "$HTTP_AUTHORITY",
+            "target": "/start",
+            "raw_target": "/start",
+            "headers": {
+              "Accept": [
+                "*/*"
+              ],
+              "Content-Length": [
+                "0"
+              ]
+            },
+            "body": ""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "id": "post-redirect-301",
+        "url": "$HTTP_ORIGIN/start",
+        "method": "POST",
+        "body": "synthetic-body",
+        "headers": {
+          "Content-Encoding": "synthetic",
+          "Content-Type": "application/synthetic"
+        },
+        "profile": {
+          "endpoint": "",
+          "user_agent": "",
+          "redirect_limit": 2,
+          "https_only": false,
+          "total_timeout_ms": 2000
+        },
+        "mode": "none",
+        "server": "",
+        "trust_tls": false,
+        "ca_as_leaf": false,
+        "encoded": false,
+        "steps": [
+          {
+            "status": 301,
+            "location": "$HTTP_ORIGIN/final"
+          }
+        ]
+      },
+      "result": {
+        "error": "",
+        "status": 200,
+        "body": "synthetic-response",
+        "requests": [
+          {
+            "at": "origin",
+            "method": "POST",
+            "host": "$HTTP_AUTHORITY",
+            "target": "/start",
+            "raw_target": "/start",
+            "headers": {
+              "Accept": [
+                "*/*"
+              ],
+              "Content-Encoding": [
+                "synthetic"
+              ],
+              "Content-Length": [
+                "14"
+              ],
+              "Content-Type": [
+                "application/synthetic"
+              ]
+            },
+            "body": "synthetic-body"
+          },
+          {
+            "at": "origin",
+            "method": "GET",
+            "host": "$HTTP_AUTHORITY",
+            "target": "/final",
+            "raw_target": "/final",
+            "headers": {
+              "Accept": [
+                "*/*"
+              ],
+              "Referer": [
+                "$HTTP_ORIGIN/start"
+              ]
+            },
+            "body": ""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "id": "post-redirect-302",
+        "url": "$HTTP_ORIGIN/start",
+        "method": "POST",
+        "body": "synthetic-body",
+        "headers": {
+          "Content-Encoding": "synthetic",
+          "Content-Type": "application/synthetic"
+        },
+        "profile": {
+          "endpoint": "",
+          "user_agent": "",
+          "redirect_limit": 2,
+          "https_only": false,
+          "total_timeout_ms": 2000
+        },
+        "mode": "none",
+        "server": "",
+        "trust_tls": false,
+        "ca_as_leaf": false,
+        "encoded": false,
+        "steps": [
+          {
+            "status": 302,
+            "location": "$HTTP_ORIGIN/final"
+          }
+        ]
+      },
+      "result": {
+        "error": "",
+        "status": 200,
+        "body": "synthetic-response",
+        "requests": [
+          {
+            "at": "origin",
+            "method": "POST",
+            "host": "$HTTP_AUTHORITY",
+            "target": "/start",
+            "raw_target": "/start",
+            "headers": {
+              "Accept": [
+                "*/*"
+              ],
+              "Content-Encoding": [
+                "synthetic"
+              ],
+              "Content-Length": [
+                "14"
+              ],
+              "Content-Type": [
+                "application/synthetic"
+              ]
+            },
+            "body": "synthetic-body"
+          },
+          {
+            "at": "origin",
+            "method": "GET",
+            "host": "$HTTP_AUTHORITY",
+            "target": "/final",
+            "raw_target": "/final",
+            "headers": {
+              "Accept": [
+                "*/*"
+              ],
+              "Referer": [
+                "$HTTP_ORIGIN/start"
+              ]
+            },
+            "body": ""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "id": "post-redirect-303",
+        "url": "$HTTP_ORIGIN/start",
+        "method": "POST",
+        "body": "synthetic-body",
+        "headers": {
+          "Content-Encoding": "synthetic",
+          "Content-Type": "application/synthetic"
+        },
+        "profile": {
+          "endpoint": "",
+          "user_agent": "",
+          "redirect_limit": 2,
+          "https_only": false,
+          "total_timeout_ms": 2000
+        },
+        "mode": "none",
+        "server": "",
+        "trust_tls": false,
+        "ca_as_leaf": false,
+        "encoded": false,
+        "steps": [
+          {
+            "status": 303,
+            "location": "$HTTP_ORIGIN/final"
+          }
+        ]
+      },
+      "result": {
+        "error": "",
+        "status": 200,
+        "body": "synthetic-response",
+        "requests": [
+          {
+            "at": "origin",
+            "method": "POST",
+            "host": "$HTTP_AUTHORITY",
+            "target": "/start",
+            "raw_target": "/start",
+            "headers": {
+              "Accept": [
+                "*/*"
+              ],
+              "Content-Encoding": [
+                "synthetic"
+              ],
+              "Content-Length": [
+                "14"
+              ],
+              "Content-Type": [
+                "application/synthetic"
+              ]
+            },
+            "body": "synthetic-body"
+          },
+          {
+            "at": "origin",
+            "method": "GET",
+            "host": "$HTTP_AUTHORITY",
+            "target": "/final",
+            "raw_target": "/final",
+            "headers": {
+              "Accept": [
+                "*/*"
+              ],
+              "Referer": [
+                "$HTTP_ORIGIN/start"
+              ]
+            },
+            "body": ""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "id": "post-redirect-307",
+        "url": "$HTTP_ORIGIN/start",
+        "method": "POST",
+        "body": "synthetic-body",
+        "headers": {
+          "Content-Encoding": "synthetic",
+          "Content-Type": "application/synthetic"
+        },
+        "profile": {
+          "endpoint": "",
+          "user_agent": "",
+          "redirect_limit": 2,
+          "https_only": false,
+          "total_timeout_ms": 2000
+        },
+        "mode": "none",
+        "server": "",
+        "trust_tls": false,
+        "ca_as_leaf": false,
+        "encoded": false,
+        "steps": [
+          {
+            "status": 307,
+            "location": "$HTTP_ORIGIN/final"
+          }
+        ]
+      },
+      "result": {
+        "error": "",
+        "status": 200,
+        "body": "synthetic-response",
+        "requests": [
+          {
+            "at": "origin",
+            "method": "POST",
+            "host": "$HTTP_AUTHORITY",
+            "target": "/start",
+            "raw_target": "/start",
+            "headers": {
+              "Accept": [
+                "*/*"
+              ],
+              "Content-Encoding": [
+                "synthetic"
+              ],
+              "Content-Length": [
+                "14"
+              ],
+              "Content-Type": [
+                "application/synthetic"
+              ]
+            },
+            "body": "synthetic-body"
+          },
+          {
+            "at": "origin",
+            "method": "POST",
+            "host": "$HTTP_AUTHORITY",
+            "target": "/final",
+            "raw_target": "/final",
+            "headers": {
+              "Accept": [
+                "*/*"
+              ],
+              "Content-Encoding": [
+                "synthetic"
+              ],
+              "Content-Length": [
+                "14"
+              ],
+              "Content-Type": [
+                "application/synthetic"
+              ],
+              "Referer": [
+                "$HTTP_ORIGIN/start"
+              ]
+            },
+            "body": "synthetic-body"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "id": "post-redirect-308",
+        "url": "$HTTP_ORIGIN/start",
+        "method": "POST",
+        "body": "synthetic-body",
+        "headers": {
+          "Content-Encoding": "synthetic",
+          "Content-Type": "application/synthetic"
+        },
+        "profile": {
+          "endpoint": "",
+          "user_agent": "",
+          "redirect_limit": 2,
+          "https_only": false,
+          "total_timeout_ms": 2000
+        },
+        "mode": "none",
+        "server": "",
+        "trust_tls": false,
+        "ca_as_leaf": false,
+        "encoded": false,
+        "steps": [
+          {
+            "status": 308,
+            "location": "$HTTP_ORIGIN/final"
+          }
+        ]
+      },
+      "result": {
+        "error": "",
+        "status": 200,
+        "body": "synthetic-response",
+        "requests": [
+          {
+            "at": "origin",
+            "method": "POST",
+            "host": "$HTTP_AUTHORITY",
+            "target": "/start",
+            "raw_target": "/start",
+            "headers": {
+              "Accept": [
+                "*/*"
+              ],
+              "Content-Encoding": [
+                "synthetic"
+              ],
+              "Content-Length": [
+                "14"
+              ],
+              "Content-Type": [
+                "application/synthetic"
+              ]
+            },
+            "body": "synthetic-body"
+          },
+          {
+            "at": "origin",
+            "method": "POST",
+            "host": "$HTTP_AUTHORITY",
+            "target": "/final",
+            "raw_target": "/final",
+            "headers": {
+              "Accept": [
+                "*/*"
+              ],
+              "Content-Encoding": [
+                "synthetic"
+              ],
+              "Content-Length": [
+                "14"
+              ],
+              "Content-Type": [
+                "application/synthetic"
+              ],
+              "Referer": [
+                "$HTTP_ORIGIN/start"
+              ]
+            },
+            "body": "synthetic-body"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "id": "head-303",
+        "url": "$HTTP_ORIGIN/start",
+        "method": "HEAD",
+        "profile": {
+          "endpoint": "",
+          "user_agent": "",
+          "redirect_limit": 2,
+          "https_only": false,
+          "total_timeout_ms": 2000
+        },
+        "mode": "none",
+        "server": "",
+        "trust_tls": false,
+        "ca_as_leaf": false,
+        "encoded": false,
+        "steps": [
+          {
+            "status": 303,
+            "location": "$HTTP_ORIGIN/final"
+          }
+        ]
+      },
+      "result": {
+        "error": "",
+        "status": 200,
+        "body": "",
+        "requests": [
+          {
+            "at": "origin",
+            "method": "HEAD",
+            "host": "$HTTP_AUTHORITY",
+            "target": "/start",
+            "raw_target": "/start",
+            "headers": {
+              "Accept": [
+                "*/*"
+              ]
+            },
+            "body": ""
+          },
+          {
+            "at": "origin",
+            "method": "HEAD",
+            "host": "$HTTP_AUTHORITY",
+            "target": "/final",
+            "raw_target": "/final",
+            "headers": {
+              "Accept": [
+                "*/*"
+              ],
+              "Referer": [
+                "$HTTP_ORIGIN/start"
+              ]
+            },
+            "body": ""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "id": "credential-redirect-stops",
+        "url": "$HTTP_ORIGIN/start",
+        "method": "GET",
+        "headers": {
+          "Authorization": "Bearer synthetic"
+        },
+        "profile": {
+          "endpoint": "",
+          "user_agent": "",
+          "redirect_limit": 0,
+          "https_only": false,
+          "total_timeout_ms": 2000
+        },
+        "mode": "none",
+        "server": "",
+        "trust_tls": false,
+        "ca_as_leaf": false,
+        "encoded": false,
+        "steps": [
+          {
+            "status": 302,
+            "location": "$HTTP_ORIGIN/trap"
+          }
+        ]
+      },
+      "result": {
+        "error": "",
+        "status": 302,
+        "body": "",
+        "requests": [
+          {
+            "at": "origin",
+            "method": "GET",
+            "host": "$HTTP_AUTHORITY",
+            "target": "/start",
+            "raw_target": "/start",
+            "headers": {
+              "Accept": [
+                "*/*"
+              ],
+              "Authorization": [
+                "Bearer synthetic"
+              ]
+            },
+            "body": ""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "id": "exactly-two-hops",
+        "url": "$HTTP_ORIGIN/start",
+        "method": "GET",
+        "profile": {
+          "endpoint": "",
+          "user_agent": "",
+          "redirect_limit": 2,
+          "https_only": false,
+          "total_timeout_ms": 2000
+        },
+        "mode": "none",
+        "server": "",
+        "trust_tls": false,
+        "ca_as_leaf": false,
+        "encoded": false,
+        "steps": [
+          {
+            "status": 302,
+            "location": "$HTTP_ORIGIN/second"
+          },
+          {
+            "status": 302,
+            "location": "$HTTP_ORIGIN/final"
+          }
+        ]
+      },
+      "result": {
+        "error": "",
+        "status": 200,
+        "body": "synthetic-response",
+        "requests": [
+          {
+            "at": "origin",
+            "method": "GET",
+            "host": "$HTTP_AUTHORITY",
+            "target": "/start",
+            "raw_target": "/start",
+            "headers": {
+              "Accept": [
+                "*/*"
+              ]
+            },
+            "body": ""
+          },
+          {
+            "at": "origin",
+            "method": "GET",
+            "host": "$HTTP_AUTHORITY",
+            "target": "/second",
+            "raw_target": "/second",
+            "headers": {
+              "Accept": [
+                "*/*"
+              ],
+              "Referer": [
+                "$HTTP_ORIGIN/start"
+              ]
+            },
+            "body": ""
+          },
+          {
+            "at": "origin",
+            "method": "GET",
+            "host": "$HTTP_AUTHORITY",
+            "target": "/final",
+            "raw_target": "/final",
+            "headers": {
+              "Accept": [
+                "*/*"
+              ],
+              "Referer": [
+                "$HTTP_ORIGIN/second"
+              ]
+            },
+            "body": ""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "id": "third-hop-refused",
+        "url": "$HTTP_ORIGIN/start",
+        "method": "GET",
+        "profile": {
+          "endpoint": "",
+          "user_agent": "",
+          "redirect_limit": 2,
+          "https_only": false,
+          "total_timeout_ms": 2000
+        },
+        "mode": "none",
+        "server": "",
+        "trust_tls": false,
+        "ca_as_leaf": false,
+        "encoded": false,
+        "steps": [
+          {
+            "status": 302,
+            "location": "$HTTP_ORIGIN/second"
+          },
+          {
+            "status": 302,
+            "location": "$HTTP_ORIGIN/third"
+          },
+          {
+            "status": 302,
+            "location": "$HTTP_ORIGIN/trap"
+          }
+        ]
+      },
+      "result": {
+        "error": "send",
+        "status": null,
+        "body": "",
+        "requests": [
+          {
+            "at": "origin",
+            "method": "GET",
+            "host": "$HTTP_AUTHORITY",
+            "target": "/start",
+            "raw_target": "/start",
+            "headers": {
+              "Accept": [
+                "*/*"
+              ]
+            },
+            "body": ""
+          },
+          {
+            "at": "origin",
+            "method": "GET",
+            "host": "$HTTP_AUTHORITY",
+            "target": "/second",
+            "raw_target": "/second",
+            "headers": {
+              "Accept": [
+                "*/*"
+              ],
+              "Referer": [
+                "$HTTP_ORIGIN/start"
+              ]
+            },
+            "body": ""
+          },
+          {
+            "at": "origin",
+            "method": "GET",
+            "host": "$HTTP_AUTHORITY",
+            "target": "/third",
+            "raw_target": "/third",
+            "headers": {
+              "Accept": [
+                "*/*"
+              ],
+              "Referer": [
+                "$HTTP_ORIGIN/second"
+              ]
+            },
+            "body": ""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "id": "redirect-invalid-location",
+        "url": "$HTTP_ORIGIN/start",
+        "method": "GET",
+        "profile": {
+          "endpoint": "",
+          "user_agent": "",
+          "redirect_limit": 2,
+          "https_only": false,
+          "total_timeout_ms": 2000
+        },
+        "mode": "none",
+        "server": "",
+        "trust_tls": false,
+        "ca_as_leaf": false,
+        "encoded": false,
+        "steps": [
+          {
+            "status": 302,
+            "location": "http://%zz/invalid"
+          }
+        ]
+      },
+      "result": {
+        "error": "",
+        "status": 302,
+        "body": "",
+        "requests": [
+          {
+            "at": "origin",
+            "method": "GET",
+            "host": "$HTTP_AUTHORITY",
+            "target": "/start",
+            "raw_target": "/start",
+            "headers": {
+              "Accept": [
+                "*/*"
+              ]
+            },
+            "body": ""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "id": "redirect-unsupported-scheme",
+        "url": "$HTTP_ORIGIN/start",
+        "method": "GET",
+        "profile": {
+          "endpoint": "",
+          "user_agent": "",
+          "redirect_limit": 2,
+          "https_only": false,
+          "total_timeout_ms": 2000
+        },
+        "mode": "none",
+        "server": "",
+        "trust_tls": false,
+        "ca_as_leaf": false,
+        "encoded": false,
+        "steps": [
+          {
+            "status": 302,
+            "location": "ftp://origin.synthetic/trap"
+          }
+        ]
+      },
+      "result": {
+        "error": "send",
+        "status": null,
+        "body": "",
+        "requests": [
+          {
+            "at": "origin",
+            "method": "GET",
+            "host": "$HTTP_AUTHORITY",
+            "target": "/start",
+            "raw_target": "/start",
+            "headers": {
+              "Accept": [
+                "*/*"
+              ]
+            },
+            "body": ""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "id": "referer-updated-per-hop",
+        "url": "$HTTP_ORIGIN/start",
+        "method": "GET",
+        "headers": {
+          "Referer": "https://initial.synthetic/"
+        },
+        "profile": {
+          "endpoint": "",
+          "user_agent": "",
+          "redirect_limit": 2,
+          "https_only": false,
+          "total_timeout_ms": 2000
+        },
+        "mode": "none",
+        "server": "",
+        "trust_tls": false,
+        "ca_as_leaf": false,
+        "encoded": false,
+        "steps": [
+          {
+            "status": 302,
+            "location": "$HTTP_ORIGIN/second"
+          },
+          {
+            "status": 302,
+            "location": "$HTTP_ORIGIN/final"
+          }
+        ]
+      },
+      "result": {
+        "error": "",
+        "status": 200,
+        "body": "synthetic-response",
+        "requests": [
+          {
+            "at": "origin",
+            "method": "GET",
+            "host": "$HTTP_AUTHORITY",
+            "target": "/start",
+            "raw_target": "/start",
+            "headers": {
+              "Accept": [
+                "*/*"
+              ],
+              "Referer": [
+                "https://initial.synthetic/"
+              ]
+            },
+            "body": ""
+          },
+          {
+            "at": "origin",
+            "method": "GET",
+            "host": "$HTTP_AUTHORITY",
+            "target": "/second",
+            "raw_target": "/second",
+            "headers": {
+              "Accept": [
+                "*/*"
+              ],
+              "Referer": [
+                "$HTTP_ORIGIN/start"
+              ]
+            },
+            "body": ""
+          },
+          {
+            "at": "origin",
+            "method": "GET",
+            "host": "$HTTP_AUTHORITY",
+            "target": "/final",
+            "raw_target": "/final",
+            "headers": {
+              "Accept": [
+                "*/*"
+              ],
+              "Referer": [
+                "$HTTP_ORIGIN/second"
+              ]
+            },
+            "body": ""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "id": "trusted-tls",
+        "url": "$PUBLIC_TLS/start",
+        "method": "GET",
+        "profile": {
+          "endpoint": "",
+          "user_agent": "",
+          "redirect_limit": 0,
+          "https_only": true,
+          "total_timeout_ms": 2000
+        },
+        "mode": "none",
+        "server": "",
+        "trust_tls": true,
+        "ca_as_leaf": false,
+        "encoded": false
+      },
+      "result": {
+        "error": "",
+        "status": 200,
+        "body": "synthetic-response",
+        "requests": [
+          {
+            "at": "origin",
+            "method": "GET",
+            "host": "$TLS_AUTHORITY",
+            "target": "/start",
+            "raw_target": "/start",
+            "headers": {
+              "Accept": [
+                "*/*"
+              ]
+            },
+            "body": ""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "id": "untrusted-tls",
+        "url": "$PUBLIC_TLS/start",
+        "method": "GET",
+        "profile": {
+          "endpoint": "",
+          "user_agent": "",
+          "redirect_limit": 0,
+          "https_only": false,
+          "total_timeout_ms": 2000
+        },
+        "mode": "none",
+        "server": "",
+        "trust_tls": false,
+        "ca_as_leaf": false,
+        "encoded": false
+      },
+      "result": {
+        "error": "send",
+        "status": null,
+        "body": "",
+        "requests": []
+      }
+    },
+    {
+      "input": {
+        "id": "ca-as-tls-leaf",
+        "url": "$PUBLIC_TLS/start",
+        "method": "GET",
+        "profile": {
+          "endpoint": "",
+          "user_agent": "",
+          "redirect_limit": 0,
+          "https_only": false,
+          "total_timeout_ms": 2000
+        },
+        "mode": "none",
+        "server": "",
+        "trust_tls": true,
+        "ca_as_leaf": true,
+        "encoded": false
+      },
+      "result": {
+        "error": "send",
+        "status": null,
+        "body": "",
+        "requests": []
+      }
+    },
+    {
+      "input": {
+        "id": "https-only-initial-http",
+        "url": "$HTTP_ORIGIN/start",
+        "method": "GET",
+        "profile": {
+          "endpoint": "",
+          "user_agent": "",
+          "redirect_limit": 0,
+          "https_only": true,
+          "total_timeout_ms": 2000
+        },
+        "mode": "none",
+        "server": "",
+        "trust_tls": false,
+        "ca_as_leaf": false,
+        "encoded": false
+      },
+      "result": {
+        "error": "send",
+        "status": null,
+        "body": "",
+        "requests": []
+      }
+    },
+    {
+      "input": {
+        "id": "https-only-fixed-http",
+        "url": "$HTTP_ORIGIN/start",
+        "method": "GET",
+        "profile": {
+          "endpoint": "$HTTP_ORIGIN",
+          "user_agent": "",
+          "redirect_limit": 0,
+          "https_only": true,
+          "total_timeout_ms": 2000
+        },
+        "mode": "none",
+        "server": "",
+        "trust_tls": false,
+        "ca_as_leaf": false,
+        "encoded": false
+      },
+      "result": {
+        "error": "send",
+        "status": null,
+        "body": "",
+        "requests": []
+      }
+    },
+    {
+      "input": {
+        "id": "https-only-downgrade",
+        "url": "$PUBLIC_TLS/start",
+        "method": "GET",
+        "profile": {
+          "endpoint": "",
+          "user_agent": "",
+          "redirect_limit": 2,
+          "https_only": true,
+          "total_timeout_ms": 2000
+        },
+        "mode": "none",
+        "server": "",
+        "trust_tls": true,
+        "ca_as_leaf": false,
+        "encoded": false,
+        "steps": [
+          {
+            "status": 302,
+            "location": "$HTTP_ORIGIN/trap"
+          }
+        ]
+      },
+      "result": {
+        "error": "send",
+        "status": null,
+        "body": "",
+        "requests": [
+          {
+            "at": "origin",
+            "method": "GET",
+            "host": "$TLS_AUTHORITY",
+            "target": "/start",
+            "raw_target": "/start",
+            "headers": {
+              "Accept": [
+                "*/*"
+              ]
+            },
+            "body": ""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "id": "sensitive-redirect-subdomain",
+        "url": "$PUBLIC_TLS/start",
+        "method": "GET",
+        "headers": {
+          "Authorization": "Bearer synthetic",
+          "Cookie": "synthetic=value",
+          "Cookie2": "synthetic=value",
+          "Proxy-Authorization": "Basic c3ludGhldGljOnByb3h5",
+          "WWW-Authenticate": "Synthetic"
+        },
+        "profile": {
+          "endpoint": "",
+          "user_agent": "",
+          "redirect_limit": 3,
+          "https_only": false,
+          "total_timeout_ms": 2000
+        },
+        "mode": "none",
+        "server": "",
+        "trust_tls": true,
+        "ca_as_leaf": false,
+        "encoded": false,
+        "steps": [
+          {
+            "status": 302,
+            "location": "$CHILD_TLS/final"
+          }
+        ]
+      },
+      "result": {
+        "error": "",
+        "status": 200,
+        "body": "synthetic-response",
+        "requests": [
+          {
+            "at": "origin",
+            "method": "GET",
+            "host": "$TLS_AUTHORITY",
+            "target": "/start",
+            "raw_target": "/start",
+            "headers": {
+              "Accept": [
+                "*/*"
+              ],
+              "Authorization": [
+                "Bearer synthetic"
+              ],
+              "Cookie": [
+                "synthetic=value"
+              ],
+              "Cookie2": [
+                "synthetic=value"
+              ],
+              "Proxy-Authorization": [
+                "Basic c3ludGhldGljOnByb3h5"
+              ],
+              "Www-Authenticate": [
+                "Synthetic"
+              ]
+            },
+            "body": ""
+          },
+          {
+            "at": "origin",
+            "method": "GET",
+            "host": "$CHILD_AUTHORITY",
+            "target": "/final",
+            "raw_target": "/final",
+            "headers": {
+              "Accept": [
+                "*/*"
+              ],
+              "Referer": [
+                "$PUBLIC_TLS/start"
+              ]
+            },
+            "body": ""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "id": "sensitive-redirect-port",
+        "url": "$PUBLIC_TLS/start",
+        "method": "GET",
+        "headers": {
+          "Authorization": "Bearer synthetic",
+          "Cookie": "synthetic=value",
+          "Cookie2": "synthetic=value",
+          "Proxy-Authorization": "Basic c3ludGhldGljOnByb3h5",
+          "WWW-Authenticate": "Synthetic"
+        },
+        "profile": {
+          "endpoint": "",
+          "user_agent": "",
+          "redirect_limit": 3,
+          "https_only": false,
+          "total_timeout_ms": 2000
+        },
+        "mode": "none",
+        "server": "",
+        "trust_tls": true,
+        "ca_as_leaf": false,
+        "encoded": false,
+        "steps": [
+          {
+            "status": 302,
+            "location": "$OTHER_PORT_TLS/final"
+          }
+        ]
+      },
+      "result": {
+        "error": "",
+        "status": 200,
+        "body": "synthetic-response",
+        "requests": [
+          {
+            "at": "origin",
+            "method": "GET",
+            "host": "$TLS_AUTHORITY",
+            "target": "/start",
+            "raw_target": "/start",
+            "headers": {
+              "Accept": [
+                "*/*"
+              ],
+              "Authorization": [
+                "Bearer synthetic"
+              ],
+              "Cookie": [
+                "synthetic=value"
+              ],
+              "Cookie2": [
+                "synthetic=value"
+              ],
+              "Proxy-Authorization": [
+                "Basic c3ludGhldGljOnByb3h5"
+              ],
+              "Www-Authenticate": [
+                "Synthetic"
+              ]
+            },
+            "body": ""
+          },
+          {
+            "at": "origin",
+            "method": "GET",
+            "host": "$OTHER_PORT_AUTHORITY",
+            "target": "/final",
+            "raw_target": "/final",
+            "headers": {
+              "Accept": [
+                "*/*"
+              ],
+              "Referer": [
+                "$PUBLIC_TLS/start"
+              ]
+            },
+            "body": ""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "id": "sensitive-redirect-return",
+        "url": "$PUBLIC_TLS/start",
+        "method": "GET",
+        "headers": {
+          "Authorization": "Bearer synthetic",
+          "Cookie": "synthetic=value",
+          "Cookie2": "synthetic=value",
+          "Proxy-Authorization": "Basic c3ludGhldGljOnByb3h5",
+          "WWW-Authenticate": "Synthetic"
+        },
+        "profile": {
+          "endpoint": "",
+          "user_agent": "",
+          "redirect_limit": 3,
+          "https_only": false,
+          "total_timeout_ms": 2000
+        },
+        "mode": "none",
+        "server": "",
+        "trust_tls": true,
+        "ca_as_leaf": false,
+        "encoded": false,
+        "steps": [
+          {
+            "status": 302,
+            "location": "$OTHER_TLS/second"
+          },
+          {
+            "status": 302,
+            "location": "$PUBLIC_TLS/final"
+          }
+        ]
+      },
+      "result": {
+        "error": "",
+        "status": 200,
+        "body": "synthetic-response",
+        "requests": [
+          {
+            "at": "origin",
+            "method": "GET",
+            "host": "$TLS_AUTHORITY",
+            "target": "/start",
+            "raw_target": "/start",
+            "headers": {
+              "Accept": [
+                "*/*"
+              ],
+              "Authorization": [
+                "Bearer synthetic"
+              ],
+              "Cookie": [
+                "synthetic=value"
+              ],
+              "Cookie2": [
+                "synthetic=value"
+              ],
+              "Proxy-Authorization": [
+                "Basic c3ludGhldGljOnByb3h5"
+              ],
+              "Www-Authenticate": [
+                "Synthetic"
+              ]
+            },
+            "body": ""
+          },
+          {
+            "at": "origin",
+            "method": "GET",
+            "host": "$OTHER_AUTHORITY",
+            "target": "/second",
+            "raw_target": "/second",
+            "headers": {
+              "Accept": [
+                "*/*"
+              ],
+              "Referer": [
+                "$PUBLIC_TLS/start"
+              ]
+            },
+            "body": ""
+          },
+          {
+            "at": "origin",
+            "method": "GET",
+            "host": "$TLS_AUTHORITY",
+            "target": "/final",
+            "raw_target": "/final",
+            "headers": {
+              "Accept": [
+                "*/*"
+              ],
+              "Referer": [
+                "$OTHER_TLS/second"
+              ]
+            },
+            "body": ""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "id": "required-generic-unavailable",
+        "url": "$HTTP_ORIGIN/start",
+        "method": "GET",
+        "profile": {
+          "endpoint": "",
+          "user_agent": "",
+          "redirect_limit": 0,
+          "https_only": false,
+          "total_timeout_ms": 2000
+        },
+        "mode": "custom_required",
+        "server": "",
+        "trust_tls": false,
+        "ca_as_leaf": false,
+        "encoded": false
+      },
+      "result": {
+        "error": "build",
+        "status": null,
+        "body": "",
+        "requests": []
+      }
+    },
+    {
+      "input": {
+        "id": "required-fixed-local-direct",
+        "url": "$HTTP_ORIGIN/start",
+        "method": "GET",
+        "profile": {
+          "endpoint": "$HTTP_ORIGIN",
+          "user_agent": "",
+          "redirect_limit": 0,
+          "https_only": false,
+          "total_timeout_ms": 2000
+        },
+        "mode": "custom_required",
+        "server": "",
+        "trust_tls": false,
+        "ca_as_leaf": false,
+        "encoded": false
+      },
+      "result": {
+        "error": "",
+        "status": 200,
+        "body": "synthetic-response",
+        "requests": [
+          {
+            "at": "origin",
+            "method": "GET",
+            "host": "$HTTP_AUTHORITY",
+            "target": "/start",
+            "raw_target": "/start",
+            "headers": {
+              "Accept": [
+                "*/*"
+              ]
+            },
+            "body": ""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "id": "system-generic-http-proxy",
+        "url": "$HTTP_ORIGIN/start",
+        "method": "GET",
+        "profile": {
+          "endpoint": "",
+          "user_agent": "",
+          "redirect_limit": 0,
+          "https_only": false,
+          "total_timeout_ms": 2000
+        },
+        "mode": "system",
+        "server": "",
+        "environment": {
+          "HTTP_PROXY": "$PROXY"
+        },
+        "trust_tls": false,
+        "ca_as_leaf": false,
+        "encoded": false
+      },
+      "result": {
+        "error": "",
+        "status": 200,
+        "body": "proxied",
+        "requests": [
+          {
+            "at": "proxy",
+            "method": "GET",
+            "host": "$HTTP_AUTHORITY",
+            "target": "/start",
+            "raw_target": "$HTTP_ORIGIN/start",
+            "headers": {
+              "Accept": [
+                "*/*"
+              ]
+            },
+            "body": ""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "id": "system-fixed-local-direct",
+        "url": "$HTTP_ORIGIN/start",
+        "method": "GET",
+        "profile": {
+          "endpoint": "$HTTP_ORIGIN",
+          "user_agent": "",
+          "redirect_limit": 0,
+          "https_only": false,
+          "total_timeout_ms": 2000
+        },
+        "mode": "system",
+        "server": "",
+        "environment": {
+          "HTTP_PROXY": "$PROXY"
+        },
+        "trust_tls": false,
+        "ca_as_leaf": false,
+        "encoded": false
+      },
+      "result": {
+        "error": "",
+        "status": 200,
+        "body": "synthetic-response",
+        "requests": [
+          {
+            "at": "origin",
+            "method": "GET",
+            "host": "$HTTP_AUTHORITY",
+            "target": "/start",
+            "raw_target": "/start",
+            "headers": {
+              "Accept": [
+                "*/*"
+              ]
+            },
+            "body": ""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "id": "custom-plain-direct",
+        "url": "$HTTP_ORIGIN/start",
+        "method": "GET",
+        "profile": {
+          "endpoint": "",
+          "user_agent": "",
+          "redirect_limit": 0,
+          "https_only": false,
+          "total_timeout_ms": 2000
+        },
+        "mode": "custom",
+        "server": "$PROXY",
+        "trust_tls": false,
+        "ca_as_leaf": false,
+        "encoded": false
+      },
+      "result": {
+        "error": "",
+        "status": 200,
+        "body": "synthetic-response",
+        "requests": [
+          {
+            "at": "origin",
+            "method": "GET",
+            "host": "$HTTP_AUTHORITY",
+            "target": "/start",
+            "raw_target": "/start",
+            "headers": {
+              "Accept": [
+                "*/*"
+              ]
+            },
+            "body": ""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "id": "custom-invalid-falls-to-system",
+        "url": "$HTTP_ORIGIN/start",
+        "method": "GET",
+        "profile": {
+          "endpoint": "",
+          "user_agent": "",
+          "redirect_limit": 0,
+          "https_only": false,
+          "total_timeout_ms": 2000
+        },
+        "mode": "custom",
+        "server": "invalid synthetic proxy",
+        "environment": {
+          "HTTP_PROXY": "$PROXY"
+        },
+        "trust_tls": false,
+        "ca_as_leaf": false,
+        "encoded": false
+      },
+      "result": {
+        "error": "",
+        "status": 200,
+        "body": "proxied",
+        "requests": [
+          {
+            "at": "proxy",
+            "method": "GET",
+            "host": "$HTTP_AUTHORITY",
+            "target": "/start",
+            "raw_target": "$HTTP_ORIGIN/start",
+            "headers": {
+              "Accept": [
+                "*/*"
+              ]
+            },
+            "body": ""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "id": "system-cgi-direct",
+        "url": "$HTTP_ORIGIN/start",
+        "method": "GET",
+        "profile": {
+          "endpoint": "",
+          "user_agent": "",
+          "redirect_limit": 0,
+          "https_only": false,
+          "total_timeout_ms": 2000
+        },
+        "mode": "system",
+        "server": "",
+        "environment": {
+          "HTTP_PROXY": "$PROXY",
+          "REQUEST_METHOD": "GET"
+        },
+        "trust_tls": false,
+        "ca_as_leaf": false,
+        "encoded": false
+      },
+      "result": {
+        "error": "",
+        "status": 200,
+        "body": "synthetic-response",
+        "requests": [
+          {
+            "at": "origin",
+            "method": "GET",
+            "host": "$HTTP_AUTHORITY",
+            "target": "/start",
+            "raw_target": "/start",
+            "headers": {
+              "Accept": [
+                "*/*"
+              ]
+            },
+            "body": ""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "id": "system-http-proxy-basic-auth",
+        "url": "$HTTP_ORIGIN/start",
+        "method": "GET",
+        "headers": {
+          "Authorization": "Bearer synthetic-origin"
+        },
+        "profile": {
+          "endpoint": "",
+          "user_agent": "",
+          "redirect_limit": 0,
+          "https_only": false,
+          "total_timeout_ms": 2000
+        },
+        "mode": "system",
+        "server": "",
+        "environment": {
+          "HTTP_PROXY": "$AUTH_PROXY"
+        },
+        "trust_tls": false,
+        "ca_as_leaf": false,
+        "encoded": false
+      },
+      "result": {
+        "error": "",
+        "status": 200,
+        "body": "proxied",
+        "requests": [
+          {
+            "at": "proxy",
+            "method": "GET",
+            "host": "$HTTP_AUTHORITY",
+            "target": "/start",
+            "raw_target": "$HTTP_ORIGIN/start",
+            "headers": {
+              "Accept": [
+                "*/*"
+              ],
+              "Authorization": [
+                "Bearer synthetic-origin"
+              ],
+              "Proxy-Authorization": [
+                "Basic c3ludGhldGljOnByb3h5"
+              ]
+            },
+            "body": ""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "id": "explicit-empty-head-body",
+        "url": "$HTTP_ORIGIN/start",
+        "method": "HEAD",
+        "body": "",
+        "profile": {
+          "endpoint": "",
+          "user_agent": "",
+          "redirect_limit": 0,
+          "https_only": false,
+          "total_timeout_ms": 2000
+        },
+        "mode": "none",
+        "server": "",
+        "trust_tls": false,
+        "ca_as_leaf": false,
+        "encoded": false
+      },
+      "result": {
+        "error": "",
+        "status": 200,
+        "body": "",
+        "requests": [
+          {
+            "at": "origin",
+            "method": "HEAD",
+            "host": "$HTTP_AUTHORITY",
+            "target": "/start",
+            "raw_target": "/start",
+            "headers": {
+              "Accept": [
+                "*/*"
+              ],
+              "Content-Length": [
+                "0"
+              ]
+            },
+            "body": ""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "id": "explicit-empty-get-redirect",
+        "url": "$HTTP_ORIGIN/start",
+        "method": "GET",
+        "body": "",
+        "profile": {
+          "endpoint": "",
+          "user_agent": "",
+          "redirect_limit": 1,
+          "https_only": false,
+          "total_timeout_ms": 2000
+        },
+        "mode": "none",
+        "server": "",
+        "trust_tls": false,
+        "ca_as_leaf": false,
+        "encoded": false,
+        "steps": [
+          {
+            "status": 302,
+            "location": "$HTTP_ORIGIN/final"
+          }
+        ]
+      },
+      "result": {
+        "error": "",
+        "status": 200,
+        "body": "synthetic-response",
+        "requests": [
+          {
+            "at": "origin",
+            "method": "GET",
+            "host": "$HTTP_AUTHORITY",
+            "target": "/start",
+            "raw_target": "/start",
+            "headers": {
+              "Accept": [
+                "*/*"
+              ],
+              "Content-Length": [
+                "0"
+              ]
+            },
+            "body": ""
+          },
+          {
+            "at": "origin",
+            "method": "GET",
+            "host": "$HTTP_AUTHORITY",
+            "target": "/final",
+            "raw_target": "/final",
+            "headers": {
+              "Accept": [
+                "*/*"
+              ],
+              "Content-Length": [
+                "0"
+              ],
+              "Referer": [
+                "$HTTP_ORIGIN/start"
+              ]
+            },
+            "body": ""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "id": "referer-downgrade",
+        "url": "$PUBLIC_TLS/start",
+        "method": "GET",
+        "headers": {
+          "Referer": "https://initial.synthetic/"
+        },
+        "profile": {
+          "endpoint": "",
+          "user_agent": "",
+          "redirect_limit": 1,
+          "https_only": false,
+          "total_timeout_ms": 2000
+        },
+        "mode": "none",
+        "server": "",
+        "trust_tls": true,
+        "ca_as_leaf": false,
+        "encoded": false,
+        "steps": [
+          {
+            "status": 302,
+            "location": "$HTTP_ORIGIN/final"
+          }
+        ]
+      },
+      "result": {
+        "error": "",
+        "status": 200,
+        "body": "synthetic-response",
+        "requests": [
+          {
+            "at": "origin",
+            "method": "GET",
+            "host": "$TLS_AUTHORITY",
+            "target": "/start",
+            "raw_target": "/start",
+            "headers": {
+              "Accept": [
+                "*/*"
+              ],
+              "Referer": [
+                "https://initial.synthetic/"
+              ]
+            },
+            "body": ""
+          },
+          {
+            "at": "origin",
+            "method": "GET",
+            "host": "$HTTP_AUTHORITY",
+            "target": "/final",
+            "raw_target": "/final",
+            "headers": {
+              "Accept": [
+                "*/*"
+              ],
+              "Referer": [
+                "https://initial.synthetic/"
+              ]
+            },
+            "body": ""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "id": "redirect-host-space",
+        "url": "$HTTP_ORIGIN/start",
+        "method": "GET",
+        "profile": {
+          "endpoint": "",
+          "user_agent": "",
+          "redirect_limit": 1,
+          "https_only": false,
+          "total_timeout_ms": 2000
+        },
+        "mode": "none",
+        "server": "",
+        "trust_tls": false,
+        "ca_as_leaf": false,
+        "encoded": false,
+        "steps": [
+          {
+            "status": 302,
+            "location": "http://invalid host.synthetic/path"
+          }
+        ]
+      },
+      "result": {
+        "error": "",
+        "status": 302,
+        "body": "",
+        "requests": [
+          {
+            "at": "origin",
+            "method": "GET",
+            "host": "$HTTP_AUTHORITY",
+            "target": "/start",
+            "raw_target": "/start",
+            "headers": {
+              "Accept": [
+                "*/*"
+              ]
+            },
+            "body": ""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "id": "redirect-relative-invalid-percent",
+        "url": "$HTTP_ORIGIN/start",
+        "method": "GET",
+        "profile": {
+          "endpoint": "",
+          "user_agent": "",
+          "redirect_limit": 1,
+          "https_only": false,
+          "total_timeout_ms": 2000
+        },
+        "mode": "none",
+        "server": "",
+        "trust_tls": false,
+        "ca_as_leaf": false,
+        "encoded": false,
+        "steps": [
+          {
+            "status": 302,
+            "location": "/%zz"
+          }
+        ]
+      },
+      "result": {
+        "error": "",
+        "status": 400,
+        "body": "400 Bad Request",
+        "requests": [
+          {
+            "at": "origin",
+            "method": "GET",
+            "host": "$HTTP_AUTHORITY",
+            "target": "/start",
+            "raw_target": "/start",
+            "headers": {
+              "Accept": [
+                "*/*"
+              ]
+            },
+            "body": ""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "id": "redirect-relative-backslash",
+        "url": "$HTTP_ORIGIN/start",
+        "method": "GET",
+        "profile": {
+          "endpoint": "",
+          "user_agent": "",
+          "redirect_limit": 1,
+          "https_only": false,
+          "total_timeout_ms": 2000
+        },
+        "mode": "none",
+        "server": "",
+        "trust_tls": false,
+        "ca_as_leaf": false,
+        "encoded": false,
+        "steps": [
+          {
+            "status": 302,
+            "location": "/a\\b"
+          }
+        ]
+      },
+      "result": {
+        "error": "",
+        "status": 200,
+        "body": "synthetic-response",
+        "requests": [
+          {
+            "at": "origin",
+            "method": "GET",
+            "host": "$HTTP_AUTHORITY",
+            "target": "/start",
+            "raw_target": "/start",
+            "headers": {
+              "Accept": [
+                "*/*"
+              ]
+            },
+            "body": ""
+          },
+          {
+            "at": "origin",
+            "method": "GET",
+            "host": "$HTTP_AUTHORITY",
+            "target": "/a/b",
+            "raw_target": "/a/b",
+            "headers": {
+              "Accept": [
+                "*/*"
+              ],
+              "Referer": [
+                "$HTTP_ORIGIN/start"
+              ]
+            },
+            "body": ""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "id": "redirect-relative-caret",
+        "url": "$HTTP_ORIGIN/start",
+        "method": "GET",
+        "profile": {
+          "endpoint": "",
+          "user_agent": "",
+          "redirect_limit": 1,
+          "https_only": false,
+          "total_timeout_ms": 2000
+        },
+        "mode": "none",
+        "server": "",
+        "trust_tls": false,
+        "ca_as_leaf": false,
+        "encoded": false,
+        "steps": [
+          {
+            "status": 302,
+            "location": "/a^b"
+          }
+        ]
+      },
+      "result": {
+        "error": "",
+        "status": 200,
+        "body": "synthetic-response",
+        "requests": [
+          {
+            "at": "origin",
+            "method": "GET",
+            "host": "$HTTP_AUTHORITY",
+            "target": "/start",
+            "raw_target": "/start",
+            "headers": {
+              "Accept": [
+                "*/*"
+              ]
+            },
+            "body": ""
+          },
+          {
+            "at": "origin",
+            "method": "GET",
+            "host": "$HTTP_AUTHORITY",
+            "target": "/a%5Eb",
+            "raw_target": "/a^b",
+            "headers": {
+              "Accept": [
+                "*/*"
+              ],
+              "Referer": [
+                "$HTTP_ORIGIN/start"
+              ]
+            },
+            "body": ""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "id": "redirect-url-credentials",
+        "url": "$HTTP_ORIGIN/start",
+        "method": "GET",
+        "profile": {
+          "endpoint": "",
+          "user_agent": "",
+          "redirect_limit": 1,
+          "https_only": false,
+          "total_timeout_ms": 2000
+        },
+        "mode": "none",
+        "server": "",
+        "trust_tls": false,
+        "ca_as_leaf": false,
+        "encoded": false,
+        "steps": [
+          {
+            "status": 302,
+            "location": "http://synthetic:redirect@$HTTP_AUTHORITY/final"
+          }
+        ]
+      },
+      "result": {
+        "error": "",
+        "status": 200,
+        "body": "synthetic-response",
+        "requests": [
+          {
+            "at": "origin",
+            "method": "GET",
+            "host": "$HTTP_AUTHORITY",
+            "target": "/start",
+            "raw_target": "/start",
+            "headers": {
+              "Accept": [
+                "*/*"
+              ]
+            },
+            "body": ""
+          },
+          {
+            "at": "origin",
+            "method": "GET",
+            "host": "$HTTP_AUTHORITY",
+            "target": "/final",
+            "raw_target": "/final",
+            "headers": {
+              "Accept": [
+                "*/*"
+              ],
+              "Referer": [
+                "$HTTP_ORIGIN/start"
+              ]
+            },
+            "body": ""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "id": "redirect-fragment",
+        "url": "$HTTP_ORIGIN/start",
+        "method": "GET",
+        "profile": {
+          "endpoint": "",
+          "user_agent": "",
+          "redirect_limit": 1,
+          "https_only": false,
+          "total_timeout_ms": 2000
+        },
+        "mode": "none",
+        "server": "",
+        "trust_tls": false,
+        "ca_as_leaf": false,
+        "encoded": false,
+        "steps": [
+          {
+            "status": 302,
+            "location": "$HTTP_ORIGIN/final#synthetic-fragment"
+          }
+        ]
+      },
+      "result": {
+        "error": "",
+        "status": 200,
+        "body": "synthetic-response",
+        "requests": [
+          {
+            "at": "origin",
+            "method": "GET",
+            "host": "$HTTP_AUTHORITY",
+            "target": "/start",
+            "raw_target": "/start",
+            "headers": {
+              "Accept": [
+                "*/*"
+              ]
+            },
+            "body": ""
+          },
+          {
+            "at": "origin",
+            "method": "GET",
+            "host": "$HTTP_AUTHORITY",
+            "target": "/final",
+            "raw_target": "/final",
+            "headers": {
+              "Accept": [
+                "*/*"
+              ],
+              "Referer": [
+                "$HTTP_ORIGIN/start"
+              ]
+            },
+            "body": ""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "id": "system-proxy-relative-caret",
+        "url": "$HTTP_ORIGIN/start",
+        "method": "GET",
+        "profile": {
+          "endpoint": "",
+          "user_agent": "",
+          "redirect_limit": 1,
+          "https_only": false,
+          "total_timeout_ms": 2000
+        },
+        "mode": "system",
+        "server": "",
+        "environment": {
+          "HTTP_PROXY": "$PROXY"
+        },
+        "trust_tls": false,
+        "ca_as_leaf": false,
+        "encoded": false,
+        "steps": [
+          {
+            "status": 302,
+            "location": "/a^b"
+          }
+        ]
+      },
+      "result": {
+        "error": "",
+        "status": 200,
+        "body": "proxied",
+        "requests": [
+          {
+            "at": "proxy",
+            "method": "GET",
+            "host": "$HTTP_AUTHORITY",
+            "target": "/start",
+            "raw_target": "$HTTP_ORIGIN/start",
+            "headers": {
+              "Accept": [
+                "*/*"
+              ]
+            },
+            "body": ""
+          },
+          {
+            "at": "proxy",
+            "method": "GET",
+            "host": "$HTTP_AUTHORITY",
+            "target": "/a%5Eb",
+            "raw_target": "$HTTP_ORIGIN/a^b",
+            "headers": {
+              "Accept": [
+                "*/*"
+              ],
+              "Referer": [
+                "$HTTP_ORIGIN/start"
+              ]
+            },
+            "body": ""
+          }
+        ]
+      }
+    }
+  ],
+  "native_confirmations": {
+    "linux": {
+      "core_rlib": "0d0be938dcad6b735882c980692e9e28fac6656f97aff7169760c66e0cffa47d",
+      "network_source": "4e6c557dd0bfb0c4c349f8dc542e65d8d2a0901adc5971b12e9b90de83534d9b",
+      "oracle": "d094e09dfad2bff1804e93543c6d1f08aaa89130b3cd89d7c4548b9c37a1319e",
+      "proxy_source": "3e62ea474d698bce3a719e7356765d7501781212eb2fdb43b105e8a9bf9d32e9",
+      "reqwest_rlib": "66120986e997e7bc99e6000f09b72acfd4f2493bf205e83abebaebe878c82123",
+      "source": "1b4c68684112172d56dc840ab468901fddd060e2499b26f35e11d50b6e664bf4"
+    },
+    "darwin": {
+      "core_rlib": "f5998ffcb8ef648b20ff715e3963f877dcaf2015b5e25693e4105af433be8742",
+      "network_source": "4e6c557dd0bfb0c4c349f8dc542e65d8d2a0901adc5971b12e9b90de83534d9b",
+      "oracle": "54bcbc9570936e59d5f2e50e86e09c28622398c091f3fbb90c925e84e3f4cca1",
+      "proxy_source": "3e62ea474d698bce3a719e7356765d7501781212eb2fdb43b105e8a9bf9d32e9",
+      "reqwest_rlib": "bac9574dba3ecd2baecdc6e6bed617d3788cb48e36c1dfaccf43c030b982216f",
+      "source": "1b4c68684112172d56dc840ab468901fddd060e2499b26f35e11d50b6e664bf4"
+    }
+  }
+}

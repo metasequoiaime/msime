@@ -1,0 +1,3 @@
+{"session":"rust.TestBridgeProgressCoalesces.1","platform":"darwin","env":{"HOME":"{{home}}"}}
+{"seed":"{{home}}","mode":"0700","dir":true}
+{"step":1,"method":"job.start","params":{"method":"debug.progress","params":{"delay_ms":0,"steps":50}},"envelope":{"ok":true,"value":{"cancellable":true,"job":"{{job:1}}"}}}

@@ -4,6 +4,9 @@
 
 use crate::*;
 use msime_client_core::is_bounded_text;
+use msime_engine_runtime::session::online::{
+    PendingOnlineQuery, PendingTranslation, TranslationRows,
+};
 
 #[cfg(any(unix, test))]
 fn online_candidate_response(candidates: Vec<(String, u8)>) -> Value {
@@ -23,15 +26,19 @@ pub extern "C" fn msime_client_view(handle: u64) -> *mut c_char {
 pub extern "C" fn msime_client_online_query(handle: u64) -> *mut c_char {
     response(|| {
         with_session(handle, |session| {
-            let Some(query) = session.runtime.online_query().map_err(|e| e.to_string())? else {
+            // engine-runtime gives the runtime query, the cloud switch and the AI config; the cloud request descriptor is composed here from the provider settings.
+            let Some(PendingOnlineQuery {
+                mut query,
+                mut cloud_candidates,
+                ai_assistant,
+            }) = session.input.pending_online_query()?
+            else {
                 return Ok(Value::Null);
             };
-            let mut query = query;
             let preferences = session
                 .requested
                 .as_ref()
                 .map_or(&session.applied, |snapshot| &snapshot.preferences);
-            let mut cloud_candidates = session.cloud_candidates_enabled();
             if query.cloud_eligible && cloud_candidates {
                 query.cloud_request = if query.mode == msime_engine::OnlineInputMode::English {
                     msime_client_core::cloud::candidates::build_english_request(
@@ -57,7 +64,7 @@ pub extern "C" fn msime_client_online_query(handle: u64) -> *mut c_char {
             let mut value = serde_json::to_value(query).map_err(|e| e.to_string())?;
             value["cloud_candidates"] = Value::Bool(cloud_candidates);
             value["ai_assistant"] =
-                serde_json::to_value(session.ai_provider_config()).map_err(|e| e.to_string())?;
+                serde_json::to_value(ai_assistant).map_err(|e| e.to_string())?;
             Ok(value)
         })
     })
@@ -98,7 +105,7 @@ pub unsafe extern "C" fn msime_client_ai_request_for_query(
             // can lag the pending preferences this call is meant to follow.
             let mut config = preferences.ai_assistant.clone();
             config.candidate_limit = host_ai_candidate_limit(config.candidate_limit);
-            if let Some(credential) = &session.ai_credential {
+            if let Some(credential) = session.ai_credential() {
                 if credential.endpoint == config.endpoint {
                     if let Some(origin) =
                         msime_client_providers::ai::endpoint::credential_origin(&config.endpoint)
@@ -155,28 +162,7 @@ pub unsafe extern "C" fn msime_client_set_ai_credential(
             Some(text.to_owned())
         };
         with_session(handle, |session| {
-            let next_credential = token.map(|token| {
-                let preferences = session
-                    .requested
-                    .as_ref()
-                    .map(|snapshot| &snapshot.preferences)
-                    .unwrap_or(&session.applied);
-                SessionAiCredential {
-                    endpoint: preferences.ai_assistant.endpoint.clone(),
-                    token,
-                }
-            });
-            let pending = session.lifecycle_begin(lifecycle::Call::SideChannel);
-            if next_credential != session.ai_credential && !session.runtime.is_idle() {
-                // 凭据改变时，旧 AI 行与旧在线查询一起失效；同一凭据的重复同步不碰当前组字。
-                let cleared = session
-                    .runtime
-                    .clear_online_candidates(1)
-                    .map_err(|e| e.to_string());
-                session.lifecycle_on_error(pending, cleared)?;
-            }
-            session.ai_credential = next_credential;
-            session.lifecycle_settle(pending);
+            session.set_ai_credential(token)?;
             Ok(Value::Bool(true))
         })
     })
@@ -317,115 +303,84 @@ fn selected_translation_services(
 pub extern "C" fn msime_client_translation_query(handle: u64) -> *mut c_char {
     response(|| {
         with_session(handle, |session| {
-            // Provider settings can change while Engine preferences wait for
-            // composition to finish. Query with the newest validated settings.
+            // engine-runtime decides what the page asks for (the `/fy` text, or the page's candidates split by the translation scope, with the target languages); the services, their credentials and the query documents are composed here.
+            let Some(pending) = session.input.pending_translation() else {
+                return Ok(Value::Null);
+            };
+            // Provider settings can change while Engine preferences wait for composition to finish. Query with the newest validated settings.
             let preferences = session
                 .requested
                 .as_ref()
                 .map(|snapshot| &snapshot.preferences)
                 .unwrap_or(&session.applied);
-            // The offline English gloss rides this same query, so it has to be
-            // reachable with online translation off: it is a packaged
-            // dictionary lookup and never leaves the machine.
-            let mut target_languages = vec![preferences.translation_target_language];
-            if let Some(secondary) = preferences.translation_secondary_language {
-                if !target_languages.contains(&secondary) {
-                    target_languages.push(secondary);
+            let page = match pending {
+                // `/fy` asks the selected service whatever the gloss switches say: it is the user's explicit request, a single English text translated into Chinese that comes back as a row which commits it. Nothing else rides it, so no offline dictionary is consulted and nothing is persisted.
+                PendingTranslation::Command(command) => {
+                    // The hosted account only glosses Chinese candidates, so `/fy` needs a service of the user's own.
+                    let services =
+                        selected_translation_services(preferences, true, session.ai_credential())?;
+                    if matches!(
+                        services.provider,
+                        TranslationService::Off | TranslationService::Account
+                    ) {
+                        return Ok(Value::Null);
+                    }
+                    return Ok(json!({
+                        "generation": command.generation,
+                        "state_root": matches!(services.provider, TranslationService::Local).then_some(session.state_root.as_deref()).flatten(),
+                        "sentence": true,
+                        "target_language": "zh",
+                        "target_languages": ["zh"],
+                        "candidates": [{"text": command.text, "online_gloss": false}],
+                        "provider": services.provider,
+                        "translation_account": false,
+                        "custom_translation": services.custom_translation,
+                        "tencent_tmt": services.tencent_tmt,
+                        "niutrans": services.niutrans,
+                        "ai_assistant": services.ai_assistant,
+                        "english_gloss": false,
+                        "resources": Value::Null,
+                        "user_data": Value::Null,
+                    }));
                 }
-            }
-            let english_gloss = preferences.candidate_english_gloss
-                && target_languages.iter().any(|language| {
-                    matches!(
-                        language,
-                        msime_client_core::preferences::TranslationTargetLanguage::En
-                    )
-                });
-            // `/fy` asks the selected service whatever the gloss switches say: it is the user's explicit request, a single English text translated into Chinese that comes back as a row which commits it. Nothing else rides it, so no offline dictionary is consulted and nothing is persisted.
-            if let Some(command) = session.runtime.command_translation() {
-                // The hosted account only glosses Chinese candidates, so `/fy` needs a service of the user's own.
-                let services = selected_translation_services(
-                    preferences,
-                    true,
-                    session.ai_credential.as_ref(),
-                )?;
-                if matches!(
-                    services.provider,
-                    TranslationService::Off | TranslationService::Account
-                ) {
-                    return Ok(Value::Null);
-                }
-                return Ok(json!({
-                    "generation": command.generation,
-                    "state_root": matches!(services.provider, TranslationService::Local).then_some(session.state_root.as_deref()).flatten(),
-                    "sentence": true,
-                    "target_language": "zh",
-                    "target_languages": ["zh"],
-                    "candidates": [{"text": command.text, "online_gloss": false}],
-                    "provider": services.provider,
-                    "translation_account": false,
-                    "custom_translation": services.custom_translation,
-                    "tencent_tmt": services.tencent_tmt,
-                    "niutrans": services.niutrans,
-                    "ai_assistant": services.ai_assistant,
-                    "english_gloss": false,
-                    "resources": Value::Null,
-                    "user_data": Value::Null,
-                }));
-            }
-            // 离线词典随包或在下载的离线释义包里时才查；不受候选词翻译开关影响时，要查的语言只看离线释义开关。
-            let offline_languages_requested =
-                preferences.candidate_translations || preferences.candidate_english_gloss;
-            if !offline_languages_requested && !english_gloss {
-                return Ok(Value::Null);
-            }
-            let Some(candidates_view) = session.runtime.translation_candidates() else {
-                return Ok(Value::Null);
+                PendingTranslation::Page(page) => page,
             };
-            // 只有显示释义的方案才请求释义：Windows 不为日文候选请求释义，而韩文的汉字候选和中文一样带释义：훈음 由宿主自己画出，与这里的回答无关，翻译或释义画在它下面一行。按引擎当前的本地模式判断，临时日文组字同样不请求。网址模式也不请求：网址可能带着私密路径和参数，不能发给翻译服务。
-            // 当前页有脚本插件的行（来源 14）时整页都不请求：插件的文字不能交给释义服务、用户的翻译服务，也不查离线释义，免得它经释义写回学到的词库。回答和页面按下标对齐，所以不逐行剔除；这时页上只有插件行，至多还有一行原样的兜底行，整页不请求没有损失。
-            // 这两条判断归 `Runtime::page_requests_translations`，「仅当前高亮」给高亮行留译文那一行也用它。
-            if !session.runtime.page_requests_translations() {
-                return Ok(Value::Null);
-            }
             let document = TranslationDocument {
                 preferences,
-                target_languages: &target_languages,
-                english_gloss,
+                target_languages: &page.target_languages,
+                english_gloss: page.english_gloss,
                 resources: &session.options.resources,
                 user_data: &session.options.user_data,
                 state_root: session.state_root.as_deref(),
-                ai_credential: session.ai_credential.as_ref(),
-                generation: candidates_view.generation,
+                ai_credential: session.ai_credential(),
+                generation: page.generation,
             };
-            if !crate::translation_scope_highlighted(preferences) {
-                return Ok(document
-                    .build(
-                        &candidates_view.candidates,
-                        preferences.candidate_translations,
-                        true,
-                    )?
-                    .unwrap_or(Value::Null));
-            }
-            // 「仅当前高亮」：候选词翻译只问高亮的那一个，离线释义开关要的释义另成一份不带服务的 `gloss_query`，覆盖整页。
-            let highlighted = candidates_view
-                .highlighted
-                .and_then(|position| candidates_view.candidates.get(position))
-                .map(std::slice::from_ref)
-                .unwrap_or_default();
-            let scoped = if highlighted.is_empty() {
-                None
-            } else {
-                document.build(highlighted, true, true)?
-            };
-            let glosses = document.build(&candidates_view.candidates, false, false)?;
-            Ok(match (scoped, glosses) {
-                (Some(mut scoped), Some(glosses)) => {
-                    scoped["gloss_query"] = glosses;
-                    scoped
+            match page.rows {
+                TranslationRows::All {
+                    candidates,
+                    translate,
+                } => Ok(document
+                    .build(&candidates, translate, true)?
+                    .unwrap_or(Value::Null)),
+                // 「仅当前高亮」：候选词翻译只问高亮的那一个，离线释义开关要的释义另成一份不带服务的 `gloss_query`，覆盖整页。
+                TranslationRows::Highlighted { highlighted, gloss } => {
+                    let scoped = match &highlighted {
+                        Some(candidate) => {
+                            document.build(std::slice::from_ref(candidate), true, true)?
+                        }
+                        None => None,
+                    };
+                    let glosses = document.build(&gloss, false, false)?;
+                    Ok(match (scoped, glosses) {
+                        (Some(mut scoped), Some(glosses)) => {
+                            scoped["gloss_query"] = glosses;
+                            scoped
+                        }
+                        (Some(query), None) | (None, Some(query)) => query,
+                        (None, None) => Value::Null,
+                    })
                 }
-                (Some(query), None) | (None, Some(query)) => query,
-                (None, None) => Value::Null,
-            })
+            }
         })
     })
 }
@@ -604,7 +559,7 @@ pub unsafe extern "C" fn msime_client_cloud_request_url(
             std::slice::from_raw_parts(query, query_length)
         })
         .map_err(|_| "invalid online query document")?;
-        let url = msime_input_runtime::cloud_request_url(&query)
+        let url = msime_engine_runtime::codec::cloud_query::cloud_request_url(&query)
             .ok_or_else(|| "cloud query is not eligible".to_owned())?;
         Ok(json!(url))
     })

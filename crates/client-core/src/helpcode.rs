@@ -1,5 +1,6 @@
 //! Discovery metadata for user supplied helper-code tables.
 
+pub use msime_engine_runtime::prefs::types::{custom_schema_stem, is_custom_schema};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 
@@ -19,29 +20,6 @@ pub struct CustomHelpcodeSchema {
 /// Return the directory in which user supplied helper-code tables live.
 pub fn custom_helpcode_directory(resources: &Path) -> PathBuf {
     resources.join("helpcodes").join("custom")
-}
-
-/// Validate and extract the file stem from a custom schema identifier.
-///
-/// The check deliberately mirrors Engine's boundary: the identifier must stay a single file name
-/// below `helpcodes/custom`, so path traversal and platform-specific filename separators are not
-/// accepted.
-pub fn custom_schema_stem(schema: &str) -> Option<&str> {
-    let stem = schema.strip_prefix("custom/")?;
-    if stem.is_empty()
-        || stem.starts_with('.')
-        || stem
-            .chars()
-            .any(|character| character.is_control() || "/\\:*?\"<>|".contains(character))
-    {
-        return None;
-    }
-    Some(stem)
-}
-
-/// Whether `schema` names a syntactically valid custom table.
-pub fn is_custom_schema(schema: &str) -> bool {
-    custom_schema_stem(schema).is_some()
 }
 
 /// 查找可用的自定义表：优先精确小写扩展名，再按字典序尝试其余大小写变体。

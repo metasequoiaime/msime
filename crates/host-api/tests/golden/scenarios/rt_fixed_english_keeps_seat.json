@@ -1,0 +1,60 @@
+{
+ "name": "rt_fixed_english_keeps_seat",
+ "source": "crates/engine-runtime/src/tests.rs:fixed_english_candidate_keeps_its_seat_when_online_candidates_arrive",
+ "surface": "desktop",
+ "fixture": {
+  "databases": {
+   "msime-pinyin.db": "CREATE TABLE tbl_2_n(key TEXT,jp TEXT,value TEXT,weight INTEGER);INSERT INTO tbl_2_n VALUES('ni''hao','nh','本地',100),('ni''hao','nh','拟好',80);CREATE TABLE tbl_2_z(key TEXT,jp TEXT,value TEXT,weight INTEGER);INSERT INTO tbl_2_z VALUES('zheng''fu','zf','政府',100),('zheng''fu','zf','正负',80);CREATE TABLE wubi86(key TEXT,value TEXT,weight INTEGER);CREATE TABLE quick_parases(key TEXT,value TEXT,weight INTEGER);CREATE INDEX idx_quick_parases_key_weight ON quick_parases(key,weight DESC);",
+   "msime-english.db": "CREATE TABLE english_words(word TEXT,display TEXT,weight INTEGER);INSERT INTO english_words VALUES('nihao','nihao',100),('nihaos','nihaos',90),('nihaoly','nihaoly',80);"
+  },
+  "files": {
+   "resources/msime-wubi.db": ""
+  }
+ },
+ "options": {
+  "preferences": {
+   "default_ime_mode": "chinese",
+   "cloud_candidates": true,
+   "mixed_input": {
+    "english": true
+   }
+  }
+ },
+ "steps": [
+  {
+   "op": "focus",
+   "arg": true
+  },
+  {
+   "op": "type",
+   "arg": "nihao"
+  },
+  {
+   "op": "fix_position",
+   "arg": {
+    "text": "nihao",
+    "position": 1
+   }
+  },
+  {
+   "op": "command",
+   "arg": "cancel"
+  },
+  {
+   "op": "type",
+   "arg": "nihao"
+  },
+  {
+   "op": "online_query"
+  },
+  {
+   "op": "apply_online_candidates",
+   "arg": {
+    "source": "cloud",
+    "candidates": [
+     "云"
+    ]
+   }
+  }
+ ]
+}

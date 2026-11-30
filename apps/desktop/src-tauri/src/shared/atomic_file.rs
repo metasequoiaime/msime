@@ -142,8 +142,8 @@ pub(crate) fn open_private_fd(directory: &OwnedFd, name: &OsStr) -> io::Result<F
 /// Remove a private file relative to its opened parent directory. Opening the
 /// parent with `O_NOFOLLOW` keeps a concurrent replacement of the final
 /// directory component from redirecting cleanup through a symlink.
-// 移动端的快照临时文件改用 host-api 的 snapshot_files（#8201 的决定 3），剩下的调用方只有 Linux 的 provider 凭据。
-#[cfg(any(target_os = "linux", test))]
+// 移动端的快照临时文件改用 host-api 的 snapshot_files（#8201 的决定 3），Linux 的 provider 凭据连同它们的删除移到了 client-providers 的 `credentials_file`，这里只剩测试在用。
+#[cfg(test)]
 pub(crate) fn remove_private(path: &Path) -> io::Result<()> {
     #[cfg(unix)]
     {
@@ -160,7 +160,7 @@ pub(crate) fn remove_private(path: &Path) -> io::Result<()> {
     }
 }
 
-#[cfg(all(unix, any(target_os = "linux", test)))]
+#[cfg(all(unix, test))]
 pub(crate) fn remove_private_at(directory: &OwnedFd, name: &OsStr) -> io::Result<()> {
     rustix::fs::unlinkat(directory, name, rustix::fs::AtFlags::empty()).map_err(Into::into)
 }

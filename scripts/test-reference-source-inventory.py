@@ -79,7 +79,7 @@ ANSWERED_BY: dict[str, str] = {
     "candidate_view_model": "platforms/windows/src/candidate/CandidatePresentation.h",
     "candidate_size_estimator": "platforms/windows/src/candidate/CandidateCardSize.h",
     "candidate_wheel_paging": "platforms/windows/src/candidate/CandidateWheel.h",
-    "candidate_selection_policy": "crates/input-runtime/src/runtime.rs",
+    "candidate_selection_policy": "crates/engine-runtime/src/runtime.rs",
     "candidate_skin_catalog": "crates/client-services/src/skin/catalog.rs",
     "floating_toolbar_presenter": "platforms/windows/src/candidate/FloatingToolbarWindow.cpp",
     "tray_menu_presenter": "platforms/windows/src/candidate/TrayMenuWindow.cpp",

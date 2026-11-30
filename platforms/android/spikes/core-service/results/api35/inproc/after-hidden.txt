@@ -1,0 +1,57 @@
+### after-hidden 2026-11-16T01:22:44+0900 emulator-5592
+MemTotal:        2531992 kB
+MemFree:          677652 kB
+MemAvailable:    1435028 kB
+Buffers:            8800 kB
+Cached:           944888 kB
+## app.msime.spike.coreservice:ime pid=21219 oom_score_adj=200
+Applications Memory Usage (in Kilobytes):
+Uptime: 13028541 Realtime: 13028541
+
+** MEMINFO in pid 21219 [app.msime.spike.coreservice:ime] **
+                   Pss  Private  Private  SwapPss      Rss     Heap     Heap     Heap
+                 Total    Dirty    Clean    Dirty    Total     Size    Alloc     Free
+                ------   ------   ------   ------   ------   ------   ------   ------
+  Native Heap     4799     4752        8      132     5584    15368     7524     3449
+  Dalvik Heap      498      456        8      294      888     4111     2056     2055
+ Dalvik Other    10739     8124        0        9    13676                           
+        Stack      536      536        0        0      540                           
+       Ashmem       22        0        0        0      336                           
+    Other dev       13        0        8        0      308                           
+     .so mmap     9767      780     7132       50    29520                           
+    .jar mmap     4813        0      712        0    40524                           
+    .apk mmap      424        0      156        0     1640                           
+    .dex mmap       39        0        0        0      812                           
+    .oat mmap       80        0        0        0     1580                           
+    .art mmap    10679     7796     1684      347    21380                           
+   Other mmap    17613        4    16280        1    19532                           
+      Unknown     1378     1328       28        1     1844                           
+        TOTAL    62234    23776    26016      834   138164    19479     9580     5504
+ 
+ App Summary
+                       Pss(KB)                        Rss(KB)
+                        ------                         ------
+           Java Heap:     9936                          22268
+         Native Heap:     4752                           5584
+                Code:     8836                          79328
+               Stack:      536                            540
+            Graphics:        0                              0
+       Private Other:    25732
+              System:    12442
+             Unknown:                                   30444
+ 
+           TOTAL PSS:    62234            TOTAL RSS:   138164       TOTAL SWAP PSS:      834
+ 
+ Objects
+               Views:       22         ViewRootImpl:        1
+         AppContexts:        5           Activities:        0
+              Assets:       23        AssetManagers:        0
+       Local Binders:       14        Proxy Binders:       39
+       Parcel memory:        4         Parcel count:       16
+    Death Recipients:        0             WebViews:        0
+ 
+ SQL
+         MEMORY_USED:        0
+  PAGECACHE_OVERFLOW:        0          MALLOC_SIZE:        0
+ 
+## app.msime.spike.coreservice: not running

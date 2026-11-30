@@ -516,21 +516,9 @@ pub unsafe extern "C" fn msime_client_mobile_voice_configuration(
     })
 }
 
-/// 本库编译到的宿主平台。主题目录按它列出主题、会话按它截断每页候选数：这些接口不带平台参数，而每个原生宿主链接的都是为自己的平台编出的库。
+/// 本库编译到的宿主平台。主题目录按它列出主题、会话按它截断每页候选数：这些接口不带平台参数，而每个原生宿主链接的都是为自己的平台编出的库。判断只有一份，在 engine-runtime 的 `platform::compiled_platform`。
 pub(crate) fn compiled_platform() -> HostPlatform {
-    if cfg!(target_os = "ios") {
-        HostPlatform::Ios
-    } else if cfg!(target_os = "android") {
-        HostPlatform::Android
-    } else if cfg!(target_env = "ohos") {
-        HostPlatform::Harmony
-    } else if cfg!(target_os = "macos") {
-        HostPlatform::Macos
-    } else if cfg!(windows) {
-        HostPlatform::Windows
-    } else {
-        HostPlatform::Linux
-    }
+    HostPlatform::from(msime_engine_runtime::platform::compiled_platform())
 }
 
 /// 全局主题选择器：本平台提供的主题 id，按选择器顺序，带标题和调色板，以及默认 id。

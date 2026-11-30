@@ -1,0 +1,61 @@
+appName:
+  message: 水杉输入法设置
+  description: The app's name, which its packages list it under.
+connecting: 正在连接输入法核心…
+connectFailed: 无法连接输入法核心
+connectFailedDetail:
+  message: "{reason}"
+  description: The technical reason the Rust core could not be reached, shown under connectFailed.
+retry: 重试
+openLegacy: 打开旧版设置
+legacyNote: 这一页还在旧版设置中。
+legacyUnavailable: 本平台暂时无法从这里打开旧版设置。
+legacyFailed: "无法打开旧版设置：{reason}"
+groupTyping: 打字
+groupInputMethods: 输入方式
+groupAppearance: 外观
+groupTools: 工具
+groupData: 数据
+groupSupport: 支持
+groupMobile:
+  message: 本机
+  description: The phone-only pages (common phrases, contacts, backup, devices, app icon) as a group of the mobile list.
+toggleSidebar: 显示或隐藏侧栏
+resizeSidebar: 调整侧栏宽度
+searchPlaceholder: 搜索设置
+searchEmpty: 没有找到相关设置
+back: 返回
+helpLabel:
+  message: "{title}的说明"
+  description: The accessibility label of the ? button beside a setting's title.
+conflictTitle: 设置已在别处更改
+conflictReapply: 重新应用我的修改
+conflictDiscard: 放弃我的修改
+saveFailed: "保存失败：{reason}"
+loadFailed: "无法读取设置：{reason}"
+choose: 选择…
+notChosen: 未选择
+show: 显示
+hide: 隐藏
+moveUp: 上移
+moveDown: 下移
+moveUpItem: "上移{item}"
+moveDownItem: "下移{item}"
+dragItem: "拖动以调整{item}的位置"
+packDownload: 下载
+packUpdate: 更新
+packRemove: 删除
+packCancel: 取消
+packInstalled: 已安装
+packNotInstalled: 未安装
+packUpdateAvailable: 有更新
+packProgress: "{percent, number, percent}"
+hotkeyNone: 未设置
+hotkeyKey: 按键
+hotkeyClear: 清除
+hotkeyCtrl: Ctrl
+hotkeyAlt: Alt
+hotkeyShift: Shift
+hotkeyCommand: Command
+hotkeyWin: Win
+hotkeySuper: Super

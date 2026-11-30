@@ -44,6 +44,10 @@ endif()
 set(CPACK_DEBIAN_PACKAGE_DEPENDS "${MSIME_DEBIAN_INPUT_FRAMEWORK}, python3 (>= ${MSIME_PYTHON_MIN_VERSION}), procps")
 # Voice runtime: Doubao streaming needs the websockets sync client from 15.0 on, recording needs one of parec, pw-cat or arecord. Recommends rather than Depends, because the voice service starts without them and only the requests that need them fail.
 set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "python3-websockets (>= 15), pulseaudio-utils | pipewire-bin | alsa-utils")
+# The NSGo settings app loads GTK 4.14 or newer, with Pango and Cairo, through dlopen, so dpkg-shlibdeps sees none of it. Recommends rather than Depends: on an older GTK (debian bookworm has 4.8) the app hands every launch to the Tauri shell, which needs nothing from it.
+if(MSIME_SETTINGS_NSGO_BINARY)
+  string(APPEND CPACK_DEBIAN_PACKAGE_RECOMMENDS ", libgtk-4-1 (>= 4.14)")
+endif()
 # Fcitx5 不进 Recommends：apt 默认安装推荐包，那样 IBus 系统会被拉进整个 Fcitx5。插件条目声明了 `core:5.0.20` 依赖，旧版 Fcitx5 在依赖检查时就拒绝加载它，不会 dlopen。dpkg-shlibdeps 从插件推出的 libfcitx5* 由 package-container.sh 重新打包时从 Depends 里去掉：插件只由 Fcitx5 加载，那时这些库一定在。
 set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
 get_filename_component(MSIME_HOST_LIBRARY_DIR "${MSIME_HOST_LIBRARY}" DIRECTORY)
@@ -69,6 +73,10 @@ else()
 endif()
 # The same voice runtime as the .deb Recommends, in Fedora's package names; a rich dependency expresses the alternatives.
 set(CPACK_RPM_PACKAGE_RECOMMENDS "python3-websockets >= 15, (pulseaudio-utils or pipewire-utils or alsa-utils)")
+# The GTK the NSGo settings app loads, as the .deb Recommends.
+if(MSIME_SETTINGS_NSGO_BINARY)
+  string(APPEND CPACK_RPM_PACKAGE_RECOMMENDS ", gtk4 >= 4.14")
+endif()
 # The host library and the sherpa-onnx runtime ship in the package's private directory, as CPACK_DEBIAN_PACKAGE_SHLIBDEPS_PRIVATE_DIRS says for the .deb: nothing may require them from the system, and the package must not advertise them as system libraries either. The libFcitx5* the addon links are left out of the automatic Requires for the reason package-container.sh drops them from the .deb: only Fcitx5 loads the addon, and then they are there; requiring them would pull Fcitx5 into an IBus system (#6401).
 # payload 与 .deb 一样用 xz 9 级，而不是 rpmbuild 默认的 zstd；CPACK_RPM_COMPRESSION_TYPE 设为 xz 只能得到 7 级。payload 字符串里不带 T 时 rpm 单线程压缩，xz -9 所需的 674 MiB 内存就不会再乘以核数。
 set(CPACK_RPM_SPEC_MORE_DEFINE "%global __requires_exclude ^lib(${MSIME_HOST_LIBRARY_STEM}|sherpa-onnx-c-api|onnxruntime|Fcitx5[A-Za-z]+)\\\\.so.*$

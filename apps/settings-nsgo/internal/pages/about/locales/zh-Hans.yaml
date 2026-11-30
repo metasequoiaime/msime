@@ -1,0 +1,90 @@
+title:
+  message: 关于
+  description: The page's title in the navigation and its header.
+keywords:
+  message: 关于 版本 更新 检查更新 系统信息 许可 隐私 使用统计 下载
+  description: Space-separated words settings search also finds the page by.
+tabVersion: 版本更新
+tabFeedback: 帮助与反馈
+tabSystem: 系统信息
+tabPrivacy: 许可与隐私
+eyebrow: Metasequoia IME
+product: 水杉 IME
+aboutMacOS: 为现代 macOS 桌面体验打造的开放中文输入法。
+aboutLinux: 为 Linux 桌面输入体验打造的开放中文输入法。
+aboutWindows: 为现代 Windows 桌面体验打造的开放中文输入法。
+aboutIOS: 为 iPhone 与 iPad 触屏输入体验打造的开放中文输入法。
+aboutAndroid: 为 Android 触屏输入体验打造的开放中文输入法。
+versionGroup: 版本与更新
+currentVersion: 当前版本
+released: "{date} 发布"
+checkUpdate: 检查更新
+checking: 正在检查…
+checkUpdateMacOSHelp: 自动更新由水杉输入法应用完成，检查更新会在旧版设置里打开。
+latest: 已是最新版本
+noRelease: 暂无可用发行版
+found: "发现新版本 {version}"
+checkFailed: 检查失败，请稍后重试
+legacyFailed: "无法打开自动更新：{reason}"
+channel: 更新通道
+channelHelp: 测试版先于正式版推送，每日构建每天从开发分支自动生成、可能不稳定。
+channelHelpLinux: 测试版和每日构建不经包管理器分发，需要从发布页下载安装。
+channelStable: 稳定版
+channelBeta: 测试版
+channelNightly: 每日构建
+versionBeta: "测试版 {version}"
+versionNightly: "每日构建 {version}"
+versionNightlyRun: "每日构建 {version}（构建 {run}）"
+released2: "水杉 IME {version} 已发布。"
+staleHelp: 这是之前在后台检查时找到的版本，发布页上的安装包可能已经更新。请点「检查更新」获取当前的安装包和校验值。
+newRelease: 新版本
+sha256: "SHA256：{sha}"
+verifyCommand: "核对命令：{command}"
+mirror: 国内镜像下载
+toDownload: 前往下载
+toRelease: 前往发布页
+unsignedLinux: 该软件包未签名，请务必核对下面的校验值。
+unsignedLinuxNoDigest: 该软件包未签名。请从发行页一并下载 SHA256SUMS，放在软件包同一目录后运行 sha256sum -c SHA256SUMS --ignore-missing 核对。
+unsignedWindows: 该版本未经代码签名，SmartScreen 会拦截，且 uiAccess 失效（候选窗口无法浮在以管理员身份运行的程序之上）。
+unsignedWindowsNoDigest: "请从发行页一并下载 {name}.sha256，用 Get-FileHash .\\{name} -Algorithm SHA256 核对。"
+unsignedWindowsVerify: 请务必核对下面的校验值。
+versionPlaceholder: <版本>
+otherPlatforms: 其他平台下载
+otherPlatformsHelp: 在水杉输入法官网的下载页获取其他平台的版本。
+history: 历史版本
+historyHelp: 各版本的更新说明与安装包。
+open: 打开
+openFailed: 无法打开外部链接，请稍后重试。
+systemGroup: 系统信息
+fieldVersion: 应用版本
+fieldSystem: 系统
+fieldKernel: 内核
+fieldDesktop: 桌面环境
+fieldFramework: 输入法框架
+fieldDevice: 设备型号
+fieldArch: 处理器架构
+fieldScheme: 输入方案
+systemTitle: 水杉 IME 系统信息
+copySystem: 复制系统信息
+copySystemHelp: 反馈问题时贴进去，方便排查；不含账号和输入内容。
+copy: 复制
+copied: 已复制
+privacyGroup: 许可与隐私
+license: 开源许可协议
+copyright: 许可与版权
+copyrightHelp: 水杉 IME 以 GPL-3.0 发布；第三方组件许可随应用资源提供。
+copyrightValue: © 2026 Metasequoia IME
+cantonese: 粤语双拼键位方案
+cantoneseValue: 陳澍鋒设计
+cantoneseCredit: 粤语双拼的键位方案由陳澍鋒（swithinchan）设计，即他的「粵語雙拼（自然碼兼容版）」，经他在 #9799 提议收入水杉输入法。水杉输入法的粤语双拼按同一套键位独立编写，不含方案仓库里的文件。
+cantoneseRepository: 查看方案仓库
+close: 关闭
+view: 查看
+privacy: 隐私政策
+telemetry: 匿名使用统计
+telemetryHelp: 不含输入内容、候选和剪贴板；关闭后不再发送。
+telemetryDetails: 发送哪些内容
+blockedAuthors: 已屏蔽的作者
+blockedAuthorsHelp: 社区里不显示这些作者的作品。
+noticesLabel: 公告
+dismissNotice: "关闭公告「{title}」"

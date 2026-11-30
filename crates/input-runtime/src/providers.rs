@@ -3,57 +3,11 @@
 //! keystroke path.
 
 use super::*;
-use msime_engine::SchemeType;
-
-/// 兼容只读取 GET 地址的宿主；完整 HTTP 请求由在线查询中的描述符提供。
-pub fn cloud_request_url(query: &OnlineQuery) -> Option<String> {
-    if !cloud_query_allowed(query) {
-        return None;
-    }
-    if let Some(request) = &query.cloud_request {
-        return (request.validate()
-            && request.method == msime_client_core::cloud::candidates::CloudHttpMethod::Get)
-            .then(|| request.url.clone());
-    }
-    msime_client_core::cloud::candidates::build_google_url(
-        &query.query_text,
-        SchemeType::from_u8(query.scheme) == Some(SchemeType::JapaneseRomaji),
-    )
-}
-
-/// Whether a cloud provider may answer `query`: the query asks for cloud candidates and its scheme is one a cloud provider converts. Korean syllables, for one, are already the text, so a query claiming eligibility for them is refused, as is one naming a scheme the Engine does not have.
-fn cloud_query_allowed(query: &OnlineQuery) -> bool {
-    query.cloud_eligible
-        && query.cloud_candidates
-        && if query.mode == msime_engine::OnlineInputMode::English {
-            query
-                .cloud_request
-                .as_ref()
-                .is_some_and(|request| request.validate())
-        } else {
-            SchemeType::from_u8(query.scheme).is_some_and(SchemeType::cloud_eligible)
-        }
-}
-
-/// 按共享描述符解析宿主取得的响应，旧查询仍按 Google 格式处理。
-pub fn cloud_candidate_from_response(
-    query: OnlineQuery,
-    response: &[u8],
-) -> Option<OnlineCandidate> {
-    if !cloud_query_allowed(&query) {
-        return None;
-    }
-    let text = if let Some(request) = &query.cloud_request {
-        msime_client_core::cloud::candidates::parse_response(request, response)?
-    } else {
-        msime_client_core::cloud::candidates::parse_google_response(response)?
-    };
-    Some(OnlineCandidate {
-        query,
-        text,
-        source: 0,
-    })
-}
+// 云候选查询的三个 sans-IO 函数在 engine-runtime（P1C-26），本机 socket 传输解析内联云响应时用它；`provider_tests.rs` 经 `use super::*` 也拿到它们。
+#[cfg(any(unix, test))]
+use msime_engine_runtime::codec::cloud_query::cloud_candidate_from_response;
+#[cfg(test)]
+use msime_engine_runtime::codec::cloud_query::cloud_request_url;
 
 /// Linux adapter for a user-owned provider over a local Unix socket.
 /// Credentials and network policy remain in the socket service; only a
@@ -87,9 +41,9 @@ fn write_request(stream: &mut UnixStream, request: &str) -> std::io::Result<()> 
 #[cfg(unix)]
 fn valid_ai_provider_endpoint(provider: &str, endpoint: &str) -> bool {
     !provider.is_empty()
-        && msime_client_core::is_bounded_text(provider, 64)
+        && msime_engine_runtime::text::is_bounded_text(provider, 64)
         && !endpoint.is_empty()
-        && msime_client_core::is_bounded_text(endpoint, 2048)
+        && msime_engine_runtime::text::is_bounded_text(endpoint, 2048)
 }
 
 #[cfg(unix)]
@@ -246,6 +200,10 @@ fn read_voice_provider_line_with(
 #[path = "provider_voice_line_tests.rs"]
 mod voice_line_tests;
 
+#[cfg(test)]
+#[path = "provider_tests.rs"]
+mod tests;
+
 #[cfg(unix)]
 enum VoiceCancellation<'a> {
     Atomic(&'a AtomicBool),
@@ -301,13 +259,13 @@ impl UnixSocketProvider {
 
     /// Accept one cloud and up to the configured number of AI suggestions.
     pub fn query_candidates(&self, mut query: OnlineQuery) -> Option<Vec<(String, u8)>> {
-        if !msime_client_core::is_bounded_text_with_options(&query.ai_context, 1024, true)
-            || !msime_client_core::is_bounded_text(&query.query_text, 4096)
-            || !msime_client_core::is_bounded_text(&query.identity, 4096)
-            || !msime_client_core::is_bounded_text(&query.cache_key, 4096)
+        if !msime_engine_runtime::text::is_bounded_text_with_options(&query.ai_context, 1024, true)
+            || !msime_engine_runtime::text::is_bounded_text(&query.query_text, 4096)
+            || !msime_engine_runtime::text::is_bounded_text(&query.identity, 4096)
+            || !msime_engine_runtime::text::is_bounded_text(&query.cache_key, 4096)
             || query.pinyin_segments.len() > 128
             || query.pinyin_segments.iter().any(|segment| {
-                segment.is_empty() || !msime_client_core::is_bounded_text(segment, 32)
+                segment.is_empty() || !msime_engine_runtime::text::is_bounded_text(segment, 32)
             })
         {
             return None;
@@ -394,7 +352,7 @@ impl UnixSocketProvider {
         let mut candidates = Vec::new();
         for reply in replies {
             if reply.text.is_empty()
-                || !msime_client_core::is_bounded_text(&reply.text, 4096)
+                || !msime_engine_runtime::text::is_bounded_text(&reply.text, 4096)
                 || reply.source > 1
             {
                 return None;
@@ -431,7 +389,7 @@ impl UnixSocketProvider {
             || query.candidates.len() > candidate_limit
             || query.candidates.iter().any(|text| {
                 text.is_empty()
-                    || !msime_client_core::is_bounded_text(text, 4096)
+                    || !msime_engine_runtime::text::is_bounded_text(text, 4096)
                     || (query.sentence && text.chars().count() > MAX_SENTENCE_CHARS)
             })
         {
@@ -463,9 +421,9 @@ impl UnixSocketProvider {
         let reply: Reply = serde_json::from_str(&line).ok()?;
         if reply.translations.len() > candidate_limit
             || reply.translations.iter().any(|item| {
-                !msime_client_core::is_bounded_text(&item.text, 4096)
+                !msime_engine_runtime::text::is_bounded_text(&item.text, 4096)
                     || item.translation.is_empty()
-                    || !msime_client_core::is_bounded_text(&item.translation, 4096)
+                    || !msime_engine_runtime::text::is_bounded_text(&item.translation, 4096)
                     || !query.candidates.contains(&item.text)
             })
         {
@@ -509,7 +467,10 @@ impl UnixSocketProvider {
         let result = serde_json::from_str::<CredentialTestResult>(&line).ok()?;
         (!result.message.is_empty()
             && result.message.len() <= 1024
-            && !msime_client_core::has_disallowed_control_with_options(&result.message, false))
+            && !msime_engine_runtime::text::has_disallowed_control_with_options(
+                &result.message,
+                false,
+            ))
         .then_some(result)
     }
 
@@ -545,10 +506,9 @@ impl UnixSocketProvider {
         let reply: Reply = serde_json::from_str(&line).ok()?;
         (reply.models.len() <= 128
             && !reply.models.is_empty()
-            && reply
-                .models
-                .iter()
-                .all(|model| !model.is_empty() && msime_client_core::is_bounded_text(model, 256)))
+            && reply.models.iter().all(|model| {
+                !model.is_empty() && msime_engine_runtime::text::is_bounded_text(model, 256)
+            }))
         .then_some(reply.models)
     }
 
@@ -568,10 +528,10 @@ impl UnixSocketProvider {
     ) -> Option<String> {
         if !valid_ai_provider_endpoint(provider, endpoint)
             || model.is_empty()
-            || !msime_client_core::is_bounded_text(model, 256)
+            || !msime_engine_runtime::text::is_bounded_text(model, 256)
             || text.trim().is_empty()
-            || !msime_client_core::is_bounded_text_with_options(text, 8192, true)
-            || !msime_client_core::is_bounded_text_with_options(prompt, 8192, true)
+            || !msime_engine_runtime::text::is_bounded_text_with_options(text, 8192, true)
+            || !msime_engine_runtime::text::is_bounded_text_with_options(prompt, 8192, true)
         {
             return None;
         }
@@ -605,7 +565,7 @@ impl UnixSocketProvider {
         let polished = reply.text.trim();
         (!polished.is_empty()
             && polished.len() <= 16_384
-            && !msime_client_core::has_disallowed_control_with_allowed(polished, &['\n']))
+            && !msime_engine_runtime::text::has_disallowed_control_with_allowed(polished, &['\n']))
         .then(|| polished.to_owned())
     }
 
@@ -613,7 +573,7 @@ impl UnixSocketProvider {
     /// The Linux panel owns ink capture and presentation; this service owns
     /// model selection and any platform-specific recognizer integration.
     pub fn handwriting(&self, query: HandwritingQuery) -> Option<Vec<String>> {
-        if !msime_client_core::is_bounded_text(&query.language, 64)
+        if !msime_engine_runtime::text::is_bounded_text(&query.language, 64)
             || query.strokes.is_empty()
             || query.strokes.len() > 32
             || query.strokes.iter().any(|stroke| {
@@ -644,7 +604,8 @@ impl UnixSocketProvider {
         let reply: Reply = serde_json::from_str(&line).ok()?;
         if reply.candidates.len() > 12
             || reply.candidates.iter().any(|candidate| {
-                candidate.is_empty() || !msime_client_core::is_bounded_text(candidate, 4096)
+                candidate.is_empty()
+                    || !msime_engine_runtime::text::is_bounded_text(candidate, 4096)
             })
         {
             return None;
@@ -657,8 +618,8 @@ impl UnixSocketProvider {
     /// Search the user-owned emoji catalog. Results stay outside the IBus
     /// session and can be rendered by any desktop panel toolkit.
     pub fn emoji(&self, query: EmojiPanelQuery) -> Option<Vec<EmojiPanelItem>> {
-        if !msime_client_core::is_bounded_text(&query.search, 256)
-            || !msime_client_core::is_bounded_text(&query.category, 128)
+        if !msime_engine_runtime::text::is_bounded_text(&query.search, 256)
+            || !msime_engine_runtime::text::is_bounded_text(&query.category, 128)
             || !(1..=96).contains(&query.limit)
         {
             return None;
@@ -682,8 +643,8 @@ impl UnixSocketProvider {
         if reply.items.len() > 96
             || reply.items.iter().any(|item| {
                 item.text.is_empty()
-                    || !msime_client_core::is_bounded_text(&item.text, 64)
-                    || !msime_client_core::is_bounded_text(&item.annotation, 256)
+                    || !msime_engine_runtime::text::is_bounded_text(&item.text, 64)
+                    || !msime_engine_runtime::text::is_bounded_text(&item.annotation, 256)
             })
         {
             return None;
@@ -871,7 +832,7 @@ impl UnixSocketProvider {
         missing_dependency: &mut Option<&'static str>,
     ) -> Option<String> {
         if generation == 0
-            || !msime_client_core::is_bounded_text(language, 64)
+            || !msime_engine_runtime::text::is_bounded_text(language, 64)
             || cancelled.as_mut().is_some_and(|value| value.is_cancelled())
         {
             return None;
@@ -934,7 +895,7 @@ impl UnixSocketProvider {
                 None => return None,
             }
             let text = value.get("text").and_then(Value::as_str).unwrap_or("");
-            if !msime_client_core::is_bounded_text_with_options(text, 4096, true) {
+            if !msime_engine_runtime::text::is_bounded_text_with_options(text, 4096, true) {
                 return None;
             }
             let kind = value

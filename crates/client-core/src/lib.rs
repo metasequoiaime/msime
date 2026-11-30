@@ -30,9 +30,9 @@ pub use msime_client_base::chinese_conversion;
 pub mod clipboard;
 pub mod cloud;
 pub mod edition;
-#[doc(hidden)]
-pub mod endpoint;
 pub use msime_client_base::file_lock;
+#[doc(hidden)]
+pub use msime_engine_runtime::endpoint;
 pub mod helpcode;
 pub mod host_surface;
 pub mod ios_keyboard;

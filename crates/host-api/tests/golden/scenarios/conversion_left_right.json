@@ -1,0 +1,50 @@
+{
+ "name": "conversion_left_right",
+ "source": "crates/host-api/src/tests.rs:left_right_navigation_preference_reaches_real_sessions_and_live_updates",
+ "surface": "desktop",
+ "fixture": {
+  "databases": {
+   "msime-pinyin.db": "CREATE TABLE tbl_1_w(key TEXT,jp TEXT,value TEXT,weight INTEGER);INSERT INTO tbl_1_w VALUES('wo','w','我',1000);CREATE TABLE tbl_1_h(key TEXT,jp TEXT,value TEXT,weight INTEGER);INSERT INTO tbl_1_h VALUES('hao','h','好',1000),('huo','h','火',300);CREATE TABLE tbl_1_x(key TEXT,jp TEXT,value TEXT,weight INTEGER);INSERT INTO tbl_1_x VALUES('xian','x','现',1000);CREATE TABLE tbl_1_c(key TEXT,jp TEXT,value TEXT,weight INTEGER);INSERT INTO tbl_1_c VALUES('chi','c','吃',1000);CREATE TABLE tbl_2_c(key TEXT,jp TEXT,value TEXT,weight INTEGER);INSERT INTO tbl_2_c VALUES('chi''huo','ch','吃货',500);CREATE TABLE tbl_1_g(key TEXT,jp TEXT,value TEXT,weight INTEGER);INSERT INTO tbl_1_g VALUES('guo','g','锅',1000);CREATE TABLE tbl_2_h(key TEXT,jp TEXT,value TEXT,weight INTEGER);INSERT INTO tbl_2_h VALUES('huo''guo','hg','火锅',5000);CREATE TABLE wubi86(key TEXT,value TEXT,weight INTEGER);"
+  },
+  "files": {
+   "resources/msime-wubi.db": ""
+  }
+ },
+ "options": {
+  "preferences": {
+   "default_ime_mode": "chinese"
+  }
+ },
+ "steps": [
+  {
+   "op": "focus",
+   "arg": true
+  },
+  {
+   "op": "type",
+   "arg": "wohaochihuoguo"
+  },
+  {
+   "op": "command",
+   "arg": "conversion_left"
+  },
+  {
+   "op": "command",
+   "arg": "conversion_left"
+  },
+  {
+   "op": "command",
+   "arg": "conversion_right"
+  },
+  {
+   "op": "select",
+   "arg": {
+    "index": 0
+   }
+  },
+  {
+   "op": "command",
+   "arg": "commit_raw"
+  }
+ ]
+}

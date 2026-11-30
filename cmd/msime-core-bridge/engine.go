@@ -1,0 +1,62 @@
+package main
+
+import (
+	"errors"
+	"io"
+	"time"
+
+	"msime/core/engine"
+	"msime/core/platform/linux"
+	"msime/core/svc"
+	msimeengine "msime/engine-go"
+)
+
+const engineEnvLibrary = "MSIME_ENGINE_LIB"
+
+type engineProviders struct {
+	voiceHotwords      svc.VoiceHotwordsEngine
+	dictionaryRequest  svc.DictionaryRequestEngine
+	dictionaryMutation svc.DictionaryMutationEngine
+	maintenance        func(string, string, time.Duration) (io.Closer, error)
+}
+
+// 只有启动环境显式指定的库才会加载；显式空值或无效路径同样是启动失败，不猜测其他库路径。
+func engineOpen(lookupEnv func(string) (string, bool)) (engineProviders, error) {
+	path, set := lookupEnv(engineEnvLibrary)
+	if !set {
+		return engineProviders{}, nil
+	}
+	selected, err := engine.Open(path)
+	if err != nil {
+		return engineProviders{}, err
+	}
+	return engineProviders{
+		voiceHotwords:      &engineVoiceHotwords{selected: selected},
+		dictionaryRequest:  selected,
+		dictionaryMutation: selected,
+		maintenance: func(userData, dictionaries string, timeout time.Duration) (io.Closer, error) {
+			lease, err := selected.AcquireMaintenanceLease(userData, dictionaries, timeout)
+			if err != nil {
+				if errors.Is(err, msimeengine.StatusBusy) {
+					return nil, errors.Join(linux.DataDirLeaseBusy, err)
+				}
+				return nil, err
+			}
+			return lease, nil
+		},
+	}, nil
+}
+
+type engineVoiceHotwords struct{ selected *engine.Engine }
+
+func (adapter *engineVoiceHotwords) UserDictionaryList(resources, userData, cache, dictionaries string, offset, limit uint32) ([]svc.VoiceDictionaryEntry, bool, error) {
+	entries, more, err := adapter.selected.UserDictionaryList(resources, userData, cache, dictionaries, offset, limit)
+	if err != nil {
+		return nil, false, err
+	}
+	result := make([]svc.VoiceDictionaryEntry, len(entries))
+	for i, entry := range entries {
+		result[i] = svc.VoiceDictionaryEntry{Kind: entry.Kind, Key: entry.Key, Value: entry.Value, Weight: entry.Weight}
+	}
+	return result, more, nil
+}

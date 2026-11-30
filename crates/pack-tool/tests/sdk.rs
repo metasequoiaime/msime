@@ -10,11 +10,11 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
-use msime_script_runtime::abi::{
+use msime_engine_runtime::scripts::abi::{
     self, candidate_field, command_field, commit_field, composition_field, event_field, log_level,
     scalar_values as values, status,
 };
-use msime_script_runtime::Hook;
+use msime_engine_runtime::scripts::Hook;
 
 /// SDK crate 里的文件，路径相对 `crates/script-sdk`。
 fn sdk(name: &str) -> String {

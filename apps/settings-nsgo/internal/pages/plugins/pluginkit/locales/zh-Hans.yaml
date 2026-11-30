@@ -1,0 +1,68 @@
+kindSound: 音效包
+kindMusic: 音乐包
+kindCommandTable: 指令表
+kindEffect: 特效包
+kindPhraseTable: 短语表
+kindHelpcode: 辅助码表
+kindWordbook: 单词本
+kindSymbolSet: 符号集
+kindScript: 脚本插件
+kindMelody: 音效包·旋律
+kindUnknown: 插件
+reason: "（{detail}）"
+errInvalid: "插件不符合要求{reason}。"
+errArchive: "压缩包无法读取{reason}。"
+errUnsupportedSource: 只能导入插件文件夹或 .zip 文件。
+errReserved: 这个 id 属于内置插件，不能覆盖或删除。
+errStorage: 插件目录不可用，请检查数据目录的权限。
+errExists: 本机已经有一个同样 id 的插件，没有覆盖它。
+errNotEditable: "这个插件不能在设置页编辑{reason}。"
+errScriptMemory: 启用后会超出输入法留给脚本插件的内存（64 MiB），先停用别的脚本插件再试。
+errScriptLimit: 最多同时启用 8 个脚本插件，先停用一个再试。
+errScriptChanged: 这个插件的内容在你打开之后变了，页面已经重新读取，请看过现在的内容再试。
+errGrantsFormat: 授权文件是更新版本的水杉输入法写的，这个版本不能修改它。
+errGrantInvalid: "授权不符合要求{reason}。"
+errScriptMissing: "找不到这个脚本插件{reason}。"
+errSettingInvalid: "设置没有保存：值不符合插件的要求{reason}。"
+errSettingsFormat: 设置文件是更新版本的水杉输入法写的，这个版本不能修改它。
+errDataStorage: 插件的数据读写失败，请检查数据目录的权限。
+errMentionInvalid: "名单有误{reason}。"
+errMentionFormat: 名单文件无法读取；保存会用新的名单替换它。
+errMentionStorage: 名单文件不可用，请检查数据目录的权限。
+groupRead: 读文字
+groupChange: 改文字
+groupKeep: 记住数据
+capReadCompositionTitle: 读取正在输入的内容
+capReadCompositionText: 能看到你正在打的拼音或编码、组字时显示的文字，以及每次按下的字符。
+capReadCommitTitle: 读取输入的文字
+capReadCommitText: 能看到你选中的候选和最终输入到应用里的文字。
+capReadCandidatesTitle: 读取候选词
+capReadCandidatesText: 能看到候选窗口里当前一页的候选，最多 20 个。
+capRewriteCommitTitle: 修改输入的文字
+capRewriteCommitText: 能在文字输入到应用之前改写它，例如在中英文之间加空格。
+capRerankTitle: 调整候选顺序
+capRerankText: 能把候选词往前或往后排。
+capAnnotateTitle: 给候选加注释
+capAnnotateText: 能在候选旁边显示一小段说明。
+capFilterTitle: 隐藏候选
+capFilterText: 能把某些候选移到末尾并隐藏起来。
+capInsertTitle: 添加候选
+capInsertText: 能往候选窗口里加入它给出的词，每次最多 3 个，例如表情联想、缩写展开。这些候选标着插件来源，选中时原样输入，不进入词库、不计入打字统计。
+capPersistTitle: 长期保存数据
+capPersistText: 插件能把读到的文字长期记在这台电脑上，包括你在不同应用里打过的字。这份数据存在你的用户目录里，没有加密，同一用户下的其他程序能读到它。卸载插件或撤销这一项时删除。只给你信得过的插件。
+capProvideCommandsTitle: 提供 / 指令
+capProvideCommandsText: 你在 / 指令里输入它声明的触发词（例如 /uuid）之后打的字母会交给这个插件，它据此给出候选；给出的候选只取决于这些字母和随机数，带不走你之前打过的内容。你按序号、点选、按空格选中某一行，或者打标点结束输入时，高亮的那一行会输入；在有的系统上，按快捷键或 Tab 等键、用菜单或工具栏结束输入时也会输入这一行。按回车时只输入你打的原文（例如 /uuid），点到别的窗口时插件给出的行不会输入。它看不到你平时打的字、其他指令和别的插件的内容；它给出的文字不进入词库、不计入打字统计、不会作为上文发给 AI 候选，也不会拿去查释义或翻译。
+capProvideCommandsExtendedText: 你在 / 指令里输入它声明的触发词（例如 /uuid）之后打的字母以及数字和运算符号会交给这个插件，它据此给出候选；给出的候选只取决于这些字符和随机数，带不走你之前打过的内容。你按序号、点选、按空格选中某一行，或者打标点结束输入时，高亮的那一行会输入；在有的系统上，按快捷键或 Tab 等键、用菜单或工具栏结束输入时也会输入这一行。按回车时只输入你打的原文（例如 /uuid），点到别的窗口时插件给出的行不会输入。它看不到你平时打的字、其他指令和别的插件的内容；它给出的文字不进入词库、不计入打字统计、不会作为上文发给 AI 候选，也不会拿去查释义或翻译。
+stale: 已更新，需要重新授权
+staleBuiltin: 已随输入法更新，需要重新授权
+markerUngranted: 未授权
+markerDisabled: 未启用
+markerHealthDisabled: 已被输入法停用
+markerOverLimit: 已启用 · 超过 8 个，不运行
+markerRunning: "已启用 · 第 {position} 位"
+riskMacOS: 在 macOS 上，以你的身份运行的其他程序可以不经过这个页面，直接写入授权，让脚本插件读取或改写你输入的文字。只安装你信任的脚本插件。
+riskWindows: 在 Windows 上，以你的身份运行的其他程序可以不经过这个页面，直接写入授权，让脚本插件读取或改写你输入的文字。只安装你信任的脚本插件。以管理员身份运行的窗口里不会运行脚本插件。
+riskLinux: 在 Linux 上，以你的身份运行的其他程序可以不经过这个页面，直接写入授权，让脚本插件读取或改写你输入的文字。只安装你信任的脚本插件。
+dataDeletedSized: "插件已存的数据（{size}）会被删除，不能恢复。"
+dataDeleted: 插件存下的数据会被删除，不能恢复。
+noCapabilities: 不申请任何能力

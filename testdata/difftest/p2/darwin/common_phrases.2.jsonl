@@ -1,0 +1,6 @@
+{"session":"common_phrases.2","platform":"darwin","env":{"HOME":"{{home}}"}}
+{"seed":"{{home}}","mode":"0700","dir":true}
+{"seed":"{{home}}/state","mode":"0700","dir":true}
+{"seed":"{{home}}/state/CommonPhrases.json","mode":"0600","text":"{broken"}
+{"step":1,"method":"common_phrases","params":{"action":{"operation":"load"},"directory":"{{home}}/state"},"envelope":{"error":"common_phrases_corrupt","ok":false}}
+{"step":2,"method":"common_phrases","params":{"action":{"operation":"add","text":"写不进损坏文件的正文"},"directory":"{{home}}/state"},"envelope":{"error":"common_phrases_corrupt","ok":false}}

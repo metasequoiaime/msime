@@ -6,9 +6,13 @@ Status: implemented
 
 共享扫描器保留皮肤声明的布局，却未补齐 `msime-windows` 基底的出厂几何。`canvas` 未声明内边距与高亮圆角时，Linux 画成 12 DIP 和直角，来源为 5 DIP 和 4 DIP；`microsoft` 与 `willow_green` 的排列默认也丢失。直接在 `SkinSummary.geometry` 补值会污染编辑器的“未声明”语义，且简单合并两张排列表会让基底的排列默认压过皮肤的公共声明。
 
+Go catalog 之前只保留了皮肤自己的基础版式字段，使用 `base = "fluent"`、`base = "canvas"` 等出厂基底时 `resolvedLayout` 仍为空，Go 路由返回的数据因此缺少绘制所需的继承结果。
+
 ## Decision
 
 固定 `msime-windows` 默认分支 `develop@a60e2948dbba29f32bec58ee4bf44d68ce953a0b`，内嵌八份出厂清单，由共享解析器生成可选的 `resolvedLayout`。只对 Windows 外观基底与 `canvas` 提供，保留其余主题的宿主默认。每种排列依次叠加出厂公共、出厂排列、皮肤公共、皮肤排列；em 留到宿主按实际字号换算，显式零值与 `false` 照常覆盖。原始字段继续服务编辑器，绘制路径选用解析结果。Windows 与 Linux 的 catalog 消费者直接接入该结果；Android、iOS 和 HarmonyOS 通过共享主题响应的可选 `candidate_layout` 接入，网页 SDK 优先使用 catalog 原样携带的 `resolvedLayout`；没有宿主桥时从同一共享解析器的出厂镜像取得版式，再叠加包的原始声明。只有实际绘制当前排列与明暗的包才输出该字段，旧主题响应不增加空字段，用户配置保持现有优先级。
+
+Go catalog 使用 Rust 生成并提交的 `packages/web-engine/tools/factory-layouts.json` 镜像作为编译期布局表。扫描器解析公共、横排和竖排几何，按出厂公共、出厂排列、皮肤公共、皮肤排列的顺序覆盖，并把原始声明和 `resolvedLayout` 同时保留。`base = "canvas"` 使用表中的 Canvas 几何和 `fluent` 开关，未覆盖的高级图片、背景和动画清单仍请求 Rust 扫描器。
 
 macOS 原生候选窗消费 `resolvedLayout` 的 padding、item gap、extra height、number scale/inset/gap、横排最小格宽、选中条尺寸，测量与绘制使用同一份几何；旧包没有结果时继续使用既有 macOS 默认。
 
@@ -87,6 +91,7 @@ macOS 隐藏预编辑后始终不留行距能维持此前原生卡片的紧凑�
 
 ## Testing
 
+- Go catalog 覆盖出厂基底、`canvas` 的 Fluent 开关继承、公共与横竖排四层覆盖、em 长度、显式零值与原始声明保留；`go test ./core/skin/catalog`、race、vet、笔记校验和差异检查通过。Go 使用编译期 JSON 镜像，不读取工作树中的 Rust 清单。
 - `cargo test -p msime-client-services --locked`：1254 项单测通过、1 项忽略，另有 4 项集成测试通过；clippy 通过。新增测试覆盖只给实际绘制的包输出布局、em、零值、false 与 host catalog 往返。
 - `node --test packages/web-engine/test/*.test.mjs` 和 `candidates.browser.mjs`：43 项单测及 Chrome 浏览器检查通过，包括八种出厂基底、原始公共值覆盖出厂排列、包排列最后覆盖、现有解析结果优先、无效声明回退和全局主题默认；另有字体名称的 UTF-8 字节上限与注入边界、实际字体栈、computed style、方向切换、清除旧变量、深浅阴影档位、显式关闭翻页、三角标记、预编辑四边距、贴角及零圆角、横排行对齐、隐藏预编辑间距和收紧宽度。序号边缘偏移、实际行高、预编辑到候选的最终距离以及换行后缩放时的外角重算另以 DOM 矩形核对。横排翻页标记的 DOM 矩形断言先复现错误的下方槽位，改成右侧窄列后通过。Canvas 阴影像素检查先复现外侧阴影被裁掉，再在修正后通过；同一截图确认越界挂件仍被裁掉。
 - 共享出厂布局的 7 项 Rust 测试通过，包括重新生成网页镜像后的逐字段比对；无写入开关时对提交文件的校验也通过。正常校验在编译时内嵌镜像，设备单测不读取构建机的源码路径，只有显式生成开关才写回源码。浏览器核对无 catalog 时的微软 em 几何、160px 卡片下限、普通阴影、杨柳青横竖排差异及原始零值热切换。Canvas 行距检查直接量预编辑与候选组间的最终距离，避免把 margin 的中间实现值误作对外版式。

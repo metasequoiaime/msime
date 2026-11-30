@@ -1,0 +1,312 @@
+         1794757788.490  1622  1639 I ActivityManager: Start proc 19640:app.msime.spike.coreservice:hog/u0a77 for activity app.msime.spike.coreservice/.HogActivity
+         1794757789.512 19640 19659 I CoreSpike: {"event":"hog_begin","t":6637083,"pid":19640,"avail_mb":1457,"threshold_mb":216,"total_mb":1936,"target_mb":400}
+         1794757792.920 19640 19659 I CoreSpike: {"event":"hog_hold","t":6640491,"pid":19640,"allocated_mb":1048,"avail_mb":398,"low_memory":false,"ramp_ms":3408}
+         1794757812.922 19640 19659 I CoreSpike: {"event":"hog_end","t":6660493,"pid":19640,"allocated_mb":1048,"avail_mb":399}
+         1794757812.951  1622 15700 I ActivityManager: Process app.msime.spike.coreservice:hog (pid 19640) has died: fore TOP 
+         1794757812.951  1622 15700 I am_proc_died: [0,19640,app.msime.spike.coreservice:hog,0,2]
+         1794757936.908  1622  1639 I ActivityManager: Start proc 19799:app.msime.spike.coreservice:hog/u0a77 for activity app.msime.spike.coreservice/.HogActivity
+         1794757937.462 19799 19819 I CoreSpike: {"event":"hog_begin","t":6785033,"pid":19799,"avail_mb":1467,"threshold_mb":216,"total_mb":1936,"target_mb":300}
+         1794757940.694 19799 19819 I CoreSpike: {"event":"hog_hold","t":6787992,"pid":19799,"allocated_mb":1160,"avail_mb":298,"low_memory":false,"ramp_ms":3079}
+         1794757960.722 19799 19819 I CoreSpike: {"event":"hog_end","t":6808293,"pid":19799,"allocated_mb":1160,"avail_mb":296}
+         1794757960.754  1622 16509 I ActivityManager: Process app.msime.spike.coreservice:hog (pid 19799) has died: fore TOP 
+         1794757960.754  1622 16509 I am_proc_died: [0,19799,app.msime.spike.coreservice:hog,0,2]
+         1794758084.320  1622  1639 I ActivityManager: Start proc 19955:app.msime.spike.coreservice:hog/u0a77 for activity app.msime.spike.coreservice/.HogActivity
+         1794758084.402 19955 19975 I CoreSpike: {"event":"hog_begin","t":6931973,"pid":19955,"avail_mb":1468,"threshold_mb":216,"total_mb":1936,"target_mb":250}
+               6932.914     0     0 I lowmemorykiller: Killing 'putmethod.latin' (21603) (tgid 21603), adj 902,
+               6932.915     0     0 I lowmemorykiller: Killing 'd.process.acore' (21681) (tgid 21681), adj 900,
+         1794758085.210  1622 16509 I ActivityManager: Process com.android.inputmethod.latin (pid 21603) has died: cch+2CEM 
+         1794758085.210  1622 16509 I am_proc_died: [0,21603,com.android.inputmethod.latin,902,18]
+         1794758085.246 19955 19975 I CoreSpike: {"event":"hog_hold","t":6932817,"pid":19955,"allocated_mb":1220,"avail_mb":249,"low_memory":false,"ramp_ms":844}
+         1794758085.250  1622  4296 I ActivityManager: Process android.process.acore (pid 21681) has died: cch  CEM 
+         1794758085.250  1622  4296 I am_proc_died: [0,21681,android.process.acore,900,18]
+         1794758105.248 19955 19975 I CoreSpike: {"event":"hog_end","t":6952819,"pid":19955,"allocated_mb":1220,"avail_mb":252}
+         1794758105.301  1622  4296 I ActivityManager: Process app.msime.spike.coreservice:hog (pid 19955) has died: fore TOP 
+         1794758105.301  1622  4296 I am_proc_died: [0,19955,app.msime.spike.coreservice:hog,0,2]
+         1794758230.986  1622  1639 I ActivityManager: Start proc 20099:app.msime.spike.coreservice:hog/u0a77 for activity app.msime.spike.coreservice/.HogActivity
+         1794758231.043 20099 20119 I CoreSpike: {"event":"hog_begin","t":7078614,"pid":20099,"avail_mb":1500,"threshold_mb":216,"total_mb":1936,"target_mb":200}
+         1794758231.771 20099 20119 I CoreSpike: {"event":"hog_hold","t":7079342,"pid":20099,"allocated_mb":1292,"avail_mb":196,"low_memory":true,"ramp_ms":728}
+               7079.486     0     0 I lowmemorykiller: Killing 'ike.coreservice' (21653) (tgid 21653), adj 700,
+               7079.486     0     0 I lowmemorykiller: Killing 'Jit thread pool' (21666) (tgid 21653), adj 700,
+               7079.486     0     0 I lowmemorykiller: Killing 'Signal Catcher' (21667) (tgid 21653), adj 700,
+               7079.486     0     0 I lowmemorykiller: Killing 'ADB-JDWP Connec' (21668) (tgid 21653), adj 700,
+               7079.486     0     0 I lowmemorykiller: Killing 'ReferenceQueueD' (21669) (tgid 21653), adj 700,
+               7079.486     0     0 I lowmemorykiller: Killing 'FinalizerWatchd' (21671) (tgid 21653), adj 700,
+               7079.486     0     0 I lowmemorykiller: Killing 'HeapTaskDaemon' (21672) (tgid 21653), adj 700,
+               7079.486     0     0 I lowmemorykiller: Killing 'Binder:21653_1' (21673) (tgid 21653), adj 700,
+               7079.486     0     0 I lowmemorykiller: Killing 'Binder:21653_2' (21674) (tgid 21653), adj 700,
+               7079.486     0     0 I lowmemorykiller: Killing 'Binder:21653_3' (21677) (tgid 21653), adj 700,
+               7079.486     0     0 I lowmemorykiller: Killing 'Binder:21653_4' (21678) (tgid 21653), adj 700,
+               7079.486     0     0 I lowmemorykiller: Killing 'Profile Saver' (21679) (tgid 21653), adj 700,
+               7079.486     0     0 I lowmemorykiller: Killing 'magnifier pixel' (21697) (tgid 21653), adj 700,
+               7079.487     0     0 I lowmemorykiller: Killing 'RenderThread' (21699) (tgid 21653), adj 700,
+               7079.487     0     0 I lowmemorykiller: Killing 'queued-work-loo' (21751) (tgid 21653), adj 700,
+         1794758231.834  1622  1760 I ActivityManager: Process app.msime.spike.coreservice (pid 21653) has died: prev LAST
+         1794758231.834  1622  1760 I am_proc_died: [0,21653,app.msime.spike.coreservice,700,14]
+         1794758251.775 20099 20119 I CoreSpike: {"event":"hog_end","t":7099346,"pid":20099,"allocated_mb":1292,"avail_mb":218}
+         1794758251.833  1622 14669 I ActivityManager: Process app.msime.spike.coreservice:hog (pid 20099) has died: fore TOP 
+         1794758251.833  1622 14669 I am_proc_died: [0,20099,app.msime.spike.coreservice:hog,0,2]
+         1794758377.833  1622  1639 I ActivityManager: Start proc 20260:app.msime.spike.coreservice:hog/u0a77 for activity app.msime.spike.coreservice/.HogActivity
+         1794758377.870 20260 20280 I CoreSpike: {"event":"hog_begin","t":7225441,"pid":20260,"avail_mb":1520,"threshold_mb":216,"total_mb":1936,"target_mb":150}
+               7226.261     0     0 I lowmemorykiller: Killing 'coreservice:ime' (21630) (tgid 21630), adj 200,
+               7226.294     0     0 I lowmemorykiller: Killing 'droid.launcher3' (21418) (tgid 21418), adj 100,
+         1794758378.612  1622 21386 I ActivityManager: Process app.msime.spike.coreservice:ime (pid 21630) has died: prcp IMPB
+         1794758378.612  1622 21386 I am_proc_died: [0,21630,app.msime.spike.coreservice:ime,200,6]
+         1794758378.628  1622 21386 W ActivityManager: Scheduling restart of crashed service app.msime.spike.coreservice/.InProcessImeService in 1000ms
+         1794758378.629 20260 20280 I CoreSpike: {"event":"hog_hold","t":7226172,"pid":20260,"allocated_mb":1400,"avail_mb":147,"low_memory":true,"ramp_ms":748}
+         1794758378.631  1622  1759 I ActivityManager: Process com.android.launcher3 (pid 21418) has died: vis  BFGS
+         1794758378.631  1622  1759 I am_proc_died: [0,21418,com.android.launcher3,100,4]
+         1794758378.631  1622  1759 W ActivityManager: Scheduling restart of crashed service com.android.launcher3/.notification.NotificationListener in 10996ms
+         1794758379.636  1622  1639 I ActivityManager: Start proc 20286:app.msime.spike.coreservice:ime/u0a77 for service app.msime.spike.coreservice/.InProcessImeService
+         1794758379.749 20286 20286 I CoreSpike: {"event":"ime_create","t":7227320,"pid":20286,"variant":"inproc"}
+               7227.458     0     0 I lowmemorykiller: Killing 'coreservice:ime' (20286) (tgid 20286), adj 200,
+         1794758379.791  1622 17829 I ActivityManager: Process app.msime.spike.coreservice:ime (pid 20286) has died: prcp IMPB
+         1794758379.791  1622 17829 I am_proc_died: [0,20286,app.msime.spike.coreservice:ime,200,6]
+         1794758379.791  1622 17829 W ActivityManager: Scheduling restart of crashed service app.msime.spike.coreservice/.InProcessImeService in 19837ms
+         1794758398.634 20260 20280 I CoreSpike: {"event":"hog_end","t":7246205,"pid":20260,"allocated_mb":1400,"avail_mb":167}
+         1794758398.714  1622 17829 I ActivityManager: Process app.msime.spike.coreservice:hog (pid 20260) has died: fore TOP 
+         1794758398.714  1622 17829 I am_proc_died: [0,20260,app.msime.spike.coreservice:hog,0,2]
+         1794758398.922  1622  1639 I ActivityManager: Start proc 20361:app.msime.spike.coreservice:ime/u0a77 for service app.msime.spike.coreservice/.InProcessImeService
+         1794758399.009 20361 20361 I CoreSpike: {"event":"ime_create","t":7246580,"pid":20361,"variant":"inproc"}
+         1794758399.231 20361 20378 I CoreSpike: {"event":"inproc_go_ready","t":7246802,"pid":20361,"load_and_start_ms":216,"go":{"abi":65537,"dictionary":"\/data\/user\/0\/app.msime.spike.coreservice\/files\/user\/dictionaries\/spike-v1","go":"go1.26.0","goarch":"arm64","gomaxprocs":4,"goos":"android","ok":true,"open_us":56,"pid":20361,"prepare_us":178224,"socket":"","version":"0.1.2"}}
+         1794758399.326 20361 20377 I CoreSpike: {"event":"ime_engine_ready","t":7246897,"pid":20361,"variant":"inproc","open_ms":317,"generation":"\/data\/user\/0\/app.msime.spike.coreservice\/files\/user\/dictionaries\/spike-v1"}
+         1794758524.466  1622  1639 I ActivityManager: Start proc 20490:app.msime.spike.coreservice:hog/u0a77 for activity app.msime.spike.coreservice/.HogActivity
+         1794758524.498 20490 20508 I CoreSpike: {"event":"hog_begin","t":7372069,"pid":20490,"avail_mb":1542,"threshold_mb":216,"total_mb":1936,"target_mb":400}
+         1794758525.097 20490 20508 I CoreSpike: {"event":"hog_hold","t":7372667,"pid":20490,"allocated_mb":1132,"avail_mb":399,"low_memory":false,"ramp_ms":598}
+         1794758545.104 20490 20508 I CoreSpike: {"event":"hog_end","t":7392674,"pid":20490,"allocated_mb":1132,"avail_mb":396}
+         1794758545.174  1622  1634 I ActivityManager: Process app.msime.spike.coreservice:hog (pid 20490) has died: fore TOP 
+         1794758545.174  1622  1634 I am_proc_died: [0,20490,app.msime.spike.coreservice:hog,0,2]
+         1794758670.999  1622  1639 I ActivityManager: Start proc 20652:app.msime.spike.coreservice:hog/u0a77 for activity app.msime.spike.coreservice/.HogActivity
+         1794758671.017 20652 20671 I CoreSpike: {"event":"hog_begin","t":7518588,"pid":20652,"avail_mb":1544,"threshold_mb":216,"total_mb":1936,"target_mb":300}
+         1794758671.619 20652 20671 I CoreSpike: {"event":"hog_hold","t":7519189,"pid":20652,"allocated_mb":1236,"avail_mb":296,"low_memory":false,"ramp_ms":602}
+         1794758691.629 20652 20671 I CoreSpike: {"event":"hog_end","t":7539200,"pid":20652,"allocated_mb":1236,"avail_mb":294}
+         1794758691.684  1622 17829 I ActivityManager: Process app.msime.spike.coreservice:hog (pid 20652) has died: fore TOP 
+         1794758691.684  1622 17829 I am_proc_died: [0,20652,app.msime.spike.coreservice:hog,0,2]
+         1794758817.511  1622  1639 I ActivityManager: Start proc 20809:app.msime.spike.coreservice:hog/u0a77 for activity app.msime.spike.coreservice/.HogActivity
+         1794758817.575 20809 20829 I CoreSpike: {"event":"hog_begin","t":7665146,"pid":20809,"avail_mb":1546,"threshold_mb":216,"total_mb":1936,"target_mb":250}
+         1794758818.488 20809 20829 I CoreSpike: {"event":"hog_hold","t":7666059,"pid":20809,"allocated_mb":1284,"avail_mb":250,"low_memory":false,"ramp_ms":913}
+         1794758838.496 20809 20829 I CoreSpike: {"event":"hog_end","t":7686066,"pid":20809,"allocated_mb":1284,"avail_mb":249}
+         1794758838.560  1622 16688 I ActivityManager: Process app.msime.spike.coreservice:hog (pid 20809) has died: fore TOP 
+         1794758838.560  1622 16688 I am_proc_died: [0,20809,app.msime.spike.coreservice:hog,0,2]
+         1794758963.998  1622  1639 I ActivityManager: Start proc 20964:app.msime.spike.coreservice:hog/u0a77 for activity app.msime.spike.coreservice/.HogActivity
+         1794758964.057 20964 20984 I CoreSpike: {"event":"hog_begin","t":7811628,"pid":20964,"avail_mb":1546,"threshold_mb":216,"total_mb":1936,"target_mb":200}
+         1794758964.728 20964 20984 I CoreSpike: {"event":"hog_hold","t":7812292,"pid":20964,"allocated_mb":1336,"avail_mb":198,"low_memory":true,"ramp_ms":667}
+         1794758984.737 20964 20984 I CoreSpike: {"event":"hog_end","t":7832308,"pid":20964,"allocated_mb":1336,"avail_mb":196}
+         1794758984.790  1622  2148 I ActivityManager: Process app.msime.spike.coreservice:hog (pid 20964) has died: fore TOP 
+         1794758984.790  1622  2148 I am_proc_died: [0,20964,app.msime.spike.coreservice:hog,0,2]
+         1794759110.522  1622  1639 I ActivityManager: Start proc 21118:app.msime.spike.coreservice:hog/u0a77 for activity app.msime.spike.coreservice/.HogActivity
+         1794759110.578 21118 21138 I CoreSpike: {"event":"hog_begin","t":7958149,"pid":21118,"avail_mb":1546,"threshold_mb":216,"total_mb":1936,"target_mb":150}
+               7959.065     0     0 I lowmemorykiller: Killing 'coreservice:ime' (20361) (tgid 20361), adj 200,
+               7959.085     0     0 I lowmemorykiller: Killing 'droid.launcher3' (20326) (tgid 20326), adj 100,
+               7959.089     0     0 I lowmemorykiller: Killing 'id.ext.services' (1893) (tgid 1893), adj 100,
+               7959.089     0     0 I lowmemorykiller: Killing 'android.smspush' (2184) (tgid 2184), adj 100,
+         1794759111.429  1622  1633 I ActivityManager: Process app.msime.spike.coreservice:ime (pid 20361) has died: prcp IMPB
+         1794759111.432  1622  1633 I am_proc_died: [0,20361,app.msime.spike.coreservice:ime,200,6]
+         1794759111.456  1622  1633 W ActivityManager: Scheduling restart of crashed service app.msime.spike.coreservice/.InProcessImeService in 1000ms
+         1794759111.477  1622  2612 I ActivityManager: Process com.android.launcher3 (pid 20326) has died: vis  BFGS
+         1794759111.477  1622  2612 I am_proc_died: [0,20326,com.android.launcher3,100,4]
+         1794759111.478  1622  2612 W ActivityManager: Scheduling restart of crashed service com.android.launcher3/.notification.NotificationListener in 10976ms
+         1794759111.496  1622 16080 I ActivityManager: Process android.ext.services (pid 1893) has died: vis  BFGS
+         1794759111.496  1622 16080 I am_proc_died: [0,1893,android.ext.services,100,4]
+         1794759111.496  1622 16080 W ActivityManager: Scheduling restart of crashed service android.ext.services/.notification.Assistant in 20958ms
+         1794759111.501  1622  1759 I ActivityManager: Process com.android.smspush (pid 2184) has died: vis  IMPF
+         1794759111.501  1622  1759 I am_proc_died: [0,2184,com.android.smspush,100,5]
+         1794759111.501  1622  1759 W ActivityManager: Scheduling restart of crashed service com.android.smspush/.WapPushManager in 30953ms
+         1794759111.542 21118 21138 I CoreSpike: {"event":"hog_hold","t":7959075,"pid":21118,"allocated_mb":1424,"avail_mb":149,"low_memory":true,"ramp_ms":959}
+         1794759112.474  1622  1639 I ActivityManager: Start proc 21146:app.msime.spike.coreservice:ime/u0a77 for service app.msime.spike.coreservice/.InProcessImeService
+         1794759112.655 21146 21146 I CoreSpike: {"event":"ime_create","t":7960225,"pid":21146,"variant":"inproc"}
+               7960.367     0     0 I lowmemorykiller: Killing 'coreservice:ime' (21146) (tgid 21146), adj 200,
+               7960.367     0     0 I lowmemorykiller: Killing 'Jit thread pool' (21151) (tgid 21146), adj 200,
+         1794759112.684  1622 16688 I ActivityManager: Process app.msime.spike.coreservice:ime (pid 21146) has died: prcp IMPB
+         1794759112.684  1622 16688 I am_proc_died: [0,21146,app.msime.spike.coreservice:ime,200,6]
+         1794759112.684  1622 16688 W ActivityManager: Scheduling restart of crashed service app.msime.spike.coreservice/.InProcessImeService in 39770ms
+               7970.349     0     0 I lowmemorykiller: Killing 'droid.launcher3' (21173) (tgid 21173), adj 100,
+         1794759122.684  1622  2027 I ActivityManager: Process com.android.launcher3 (pid 21173) has died: vis  BFGS
+         1794759122.684  1622  2027 I am_proc_died: [0,21173,com.android.launcher3,100,4]
+         1794759122.685  1622  2027 W ActivityManager: Scheduling restart of crashed service com.android.launcher3/.notification.NotificationListener in 43904ms
+         1794759131.552 21118 21138 I CoreSpike: {"event":"hog_end","t":7979121,"pid":21118,"allocated_mb":1424,"avail_mb":152}
+         1794759131.632  1622  1633 I ActivityManager: Process app.msime.spike.coreservice:hog (pid 21118) has died: fore TOP 
+         1794759131.632  1622  1633 I am_proc_died: [0,21118,app.msime.spike.coreservice:hog,0,2]
+         1794759131.865  1622  1639 I ActivityManager: Start proc 21225:app.msime.spike.coreservice:ime/u0a77 for service app.msime.spike.coreservice/.InProcessImeService
+         1794759131.925 21225 21225 I CoreSpike: {"event":"ime_create","t":7979496,"pid":21225,"variant":"inproc"}
+         1794759132.193 21225 21242 I CoreSpike: {"event":"inproc_go_ready","t":7979764,"pid":21225,"load_and_start_ms":267,"go":{"abi":65537,"dictionary":"\/data\/user\/0\/app.msime.spike.coreservice\/files\/user\/dictionaries\/spike-v1","go":"go1.26.0","goarch":"arm64","gomaxprocs":4,"goos":"android","ok":true,"open_us":105,"pid":21225,"prepare_us":155589,"socket":"","version":"0.1.2"}}
+         1794759132.225 21225 21241 I CoreSpike: {"event":"ime_engine_ready","t":7979796,"pid":21225,"variant":"inproc","open_ms":300,"generation":"\/data\/user\/0\/app.msime.spike.coreservice\/files\/user\/dictionaries\/spike-v1"}
+         1794759257.175  1622  1639 I ActivityManager: Start proc 21403:app.msime.spike.coreservice:hog/u0a77 for activity app.msime.spike.coreservice/.HogActivity
+         1794759257.314 21403 21422 I CoreSpike: {"event":"hog_begin","t":8104885,"pid":21403,"avail_mb":1540,"threshold_mb":216,"total_mb":1936,"target_mb":400}
+         1794759258.263 21403 21422 I CoreSpike: {"event":"hog_hold","t":8105833,"pid":21403,"allocated_mb":1132,"avail_mb":396,"low_memory":false,"ramp_ms":948}
+         1794759278.264 21403 21422 I CoreSpike: {"event":"hog_end","t":8125835,"pid":21403,"allocated_mb":1132,"avail_mb":394}
+         1794759278.324  1622 21140 I ActivityManager: Process app.msime.spike.coreservice:hog (pid 21403) has died: fore TOP 
+         1794759278.324  1622 21140 I am_proc_died: [0,21403,app.msime.spike.coreservice:hog,0,2]
+         1794759403.732  1622  1639 I ActivityManager: Start proc 21546:app.msime.spike.coreservice:hog/u0a77 for activity app.msime.spike.coreservice/.HogActivity
+         1794759403.814 21546 21565 I CoreSpike: {"event":"hog_begin","t":8251385,"pid":21546,"avail_mb":1543,"threshold_mb":216,"total_mb":1936,"target_mb":300}
+         1794759404.789 21546 21565 I CoreSpike: {"event":"hog_hold","t":8252360,"pid":21546,"allocated_mb":1232,"avail_mb":298,"low_memory":false,"ramp_ms":975}
+         1794759424.794 21546 21565 I CoreSpike: {"event":"hog_end","t":8272365,"pid":21546,"allocated_mb":1232,"avail_mb":296}
+         1794759424.864  1622  1634 I ActivityManager: Process app.msime.spike.coreservice:hog (pid 21546) has died: fore TOP 
+         1794759424.864  1622  1634 I am_proc_died: [0,21546,app.msime.spike.coreservice:hog,0,2]
+         1794759550.433  1622  1639 I ActivityManager: Start proc 21698:app.msime.spike.coreservice:hog/u0a77 for activity app.msime.spike.coreservice/.HogActivity
+         1794759550.493 21698 21718 I CoreSpike: {"event":"hog_begin","t":8398064,"pid":21698,"avail_mb":1545,"threshold_mb":216,"total_mb":1936,"target_mb":250}
+         1794759551.446 21698 21718 I CoreSpike: {"event":"hog_hold","t":8399017,"pid":21698,"allocated_mb":1284,"avail_mb":248,"low_memory":false,"ramp_ms":953}
+         1794759571.456 21698 21718 I CoreSpike: {"event":"hog_end","t":8419026,"pid":21698,"allocated_mb":1284,"avail_mb":248}
+         1794759571.529  1622  1634 I ActivityManager: Process app.msime.spike.coreservice:hog (pid 21698) has died: fore TOP 
+         1794759571.529  1622  1634 I am_proc_died: [0,21698,app.msime.spike.coreservice:hog,0,2]
+         1794759699.840  1622  1639 I ActivityManager: Start proc 21851:app.msime.spike.coreservice:hog/u0a77 for activity app.msime.spike.coreservice/.HogActivity
+         1794759701.267 21851 21871 I CoreSpike: {"event":"hog_begin","t":8548832,"pid":21851,"avail_mb":1545,"threshold_mb":216,"total_mb":1936,"target_mb":200}
+         1794759708.083 21851 21871 I CoreSpike: {"event":"hog_hold","t":8555653,"pid":21851,"allocated_mb":1336,"avail_mb":197,"low_memory":true,"ramp_ms":6815}
+         1794759728.095 21851 21871 I CoreSpike: {"event":"hog_end","t":8575666,"pid":21851,"allocated_mb":1336,"avail_mb":195}
+         1794759728.183  1622 20285 I ActivityManager: Process app.msime.spike.coreservice:hog (pid 21851) has died: fore TOP 
+         1794759728.183  1622 20285 I am_proc_died: [0,21851,app.msime.spike.coreservice:hog,0,2]
+         1794759852.677  1622  1639 I ActivityManager: Start proc 22015:app.msime.spike.coreservice:hog/u0a77 for activity app.msime.spike.coreservice/.HogActivity
+         1794759852.858 22015 22034 I CoreSpike: {"event":"hog_begin","t":8700429,"pid":22015,"avail_mb":1545,"threshold_mb":216,"total_mb":1936,"target_mb":150}
+               8702.751     0     0 I lowmemorykiller: Killing 'coreservice:ime' (21225) (tgid 21225), adj 200,
+         1794759855.082  1622 15702 I ActivityManager: Process app.msime.spike.coreservice:ime (pid 21225) has died: prcp IMPB
+         1794759855.082  1622 15702 I am_proc_died: [0,21225,app.msime.spike.coreservice:ime,200,6]
+         1794759855.086  1622 15702 W ActivityManager: Scheduling restart of crashed service app.msime.spike.coreservice/.InProcessImeService in 1000ms
+               8702.848     0     0 I lowmemorykiller: Killing 'droid.launcher3' (21200) (tgid 21200), adj 100,
+               8702.848     0     0 I lowmemorykiller: Killing 'id.ext.services' (21250) (tgid 21250), adj 100,
+         1794759855.188  1622 20121 I ActivityManager: Process android.ext.services (pid 21250) has died: vis  BFGS
+         1794759855.193  1622 20121 I am_proc_died: [0,21250,android.ext.services,100,4]
+         1794759855.194  1622 20121 W ActivityManager: Scheduling restart of crashed service android.ext.services/.notification.Assistant in 10892ms
+               8702.919     0     0 I lowmemorykiller: Killing 'android.smspush' (21294) (tgid 21294), adj 100,
+         1794759855.219  1622  1759 I ActivityManager: Process com.android.launcher3 (pid 21200) has died: vis  BFGS
+         1794759855.219  1622  1759 I am_proc_died: [0,21200,com.android.launcher3,100,4]
+         1794759855.219  1622  1759 W ActivityManager: Scheduling restart of crashed service com.android.launcher3/.notification.NotificationListener in 20867ms
+         1794759855.261  1622 20121 I ActivityManager: Process com.android.smspush (pid 21294) has died: vis  IMPF
+         1794759855.261  1622 20121 I am_proc_died: [0,21294,com.android.smspush,100,5]
+         1794759855.261  1622 20121 W ActivityManager: Scheduling restart of crashed service com.android.smspush/.WapPushManager in 30825ms
+         1794759855.269 22015 22034 I CoreSpike: {"event":"hog_hold","t":8702814,"pid":22015,"allocated_mb":1420,"avail_mb":149,"low_memory":true,"ramp_ms":2403}
+         1794759856.130  1622  1639 I ActivityManager: Start proc 22039:app.msime.spike.coreservice:ime/u0a77 for service app.msime.spike.coreservice/.InProcessImeService
+         1794759856.522 22039 22039 I CoreSpike: {"event":"ime_create","t":8704093,"pid":22039,"variant":"inproc"}
+               8704.260     0     0 I lowmemorykiller: Killing 'coreservice:ime' (22039) (tgid 22039), adj 200,
+         1794759856.601  1622 20121 I ActivityManager: Process app.msime.spike.coreservice:ime (pid 22039) has died: prcp IMPB
+         1794759856.601  1622 20121 I am_proc_died: [0,22039,app.msime.spike.coreservice:ime,200,6]
+         1794759856.601  1622 20121 W ActivityManager: Scheduling restart of crashed service app.msime.spike.coreservice/.InProcessImeService in 39485ms
+               8717.851     0     0 I lowmemorykiller: Killing 'id.ext.services' (22074) (tgid 22074), adj 100,
+         1794759870.150  1622 21386 I ActivityManager: Process android.ext.services (pid 22074) has died: vis  BFGS
+         1794759870.150  1622 21386 I am_proc_died: [0,22074,android.ext.services,100,4]
+         1794759870.150  1622 21386 W ActivityManager: Scheduling restart of crashed service android.ext.services/.notification.Assistant in 43568ms
+         1794759875.276 22015 22034 I CoreSpike: {"event":"hog_end","t":8722843,"pid":22015,"allocated_mb":1420,"avail_mb":155}
+         1794759875.313  1622  2379 I ActivityManager: Process app.msime.spike.coreservice:hog (pid 22015) has died: fore TOP 
+         1794759875.313  1622  2379 I am_proc_died: [0,22015,app.msime.spike.coreservice:hog,0,2]
+         1794759876.496  1622  1639 I ActivityManager: Start proc 22127:app.msime.spike.coreservice:ime/u0a77 for service app.msime.spike.coreservice/.InProcessImeService
+         1794759876.734 22127 22127 I CoreSpike: {"event":"ime_create","t":8724305,"pid":22127,"variant":"inproc"}
+         1794759877.340 22127 22145 I CoreSpike: {"event":"inproc_go_ready","t":8724911,"pid":22127,"load_and_start_ms":601,"go":{"abi":65537,"dictionary":"\/data\/user\/0\/app.msime.spike.coreservice\/files\/user\/dictionaries\/spike-v1","go":"go1.26.0","goarch":"arm64","gomaxprocs":4,"goos":"android","ok":true,"open_us":68,"pid":22127,"prepare_us":455367,"socket":"","version":"0.1.2"}}
+         1794759878.220 22127 22144 I CoreSpike: {"event":"ime_engine_ready","t":8725791,"pid":22127,"variant":"inproc","open_ms":1486,"generation":"\/data\/user\/0\/app.msime.spike.coreservice\/files\/user\/dictionaries\/spike-v1"}
+         1794760000.556  1622  1639 I ActivityManager: Start proc 22290:app.msime.spike.coreservice:hog/u0a77 for activity app.msime.spike.coreservice/.HogActivity
+         1794760000.863 22290 22310 I CoreSpike: {"event":"hog_begin","t":8848434,"pid":22290,"avail_mb":1540,"threshold_mb":216,"total_mb":1936,"target_mb":400}
+         1794760003.191 22290 22310 I CoreSpike: {"event":"hog_hold","t":8850761,"pid":22290,"allocated_mb":1132,"avail_mb":397,"low_memory":false,"ramp_ms":2327}
+         1794760023.202 22290 22310 I CoreSpike: {"event":"hog_end","t":8870773,"pid":22290,"allocated_mb":1132,"avail_mb":395}
+         1794760023.283  1622  1760 I ActivityManager: Process app.msime.spike.coreservice:hog (pid 22290) has died: fore TOP 
+         1794760023.283  1622  1760 I am_proc_died: [0,22290,app.msime.spike.coreservice:hog,0,2]
+         1794760147.544  1622  1639 I ActivityManager: Start proc 22448:app.msime.spike.coreservice:hog/u0a77 for activity app.msime.spike.coreservice/.HogActivity
+         1794760147.621 22448 22467 I CoreSpike: {"event":"hog_begin","t":8995191,"pid":22448,"avail_mb":1543,"threshold_mb":216,"total_mb":1936,"target_mb":300}
+         1794760149.089 22448 22467 I CoreSpike: {"event":"hog_hold","t":8996660,"pid":22448,"allocated_mb":1232,"avail_mb":298,"low_memory":false,"ramp_ms":1468}
+         1794760169.090 22448 22467 I CoreSpike: {"event":"hog_end","t":9016661,"pid":22448,"allocated_mb":1232,"avail_mb":296}
+         1794760169.143  1622  1760 I ActivityManager: Process app.msime.spike.coreservice:hog (pid 22448) has died: fore TOP 
+         1794760169.143  1622  1760 I am_proc_died: [0,22448,app.msime.spike.coreservice:hog,0,2]
+         1794760294.209  1622  1639 I ActivityManager: Start proc 22603:app.msime.spike.coreservice:hog/u0a77 for activity app.msime.spike.coreservice/.HogActivity
+         1794760294.283 22603 22622 I CoreSpike: {"event":"hog_begin","t":9141854,"pid":22603,"avail_mb":1545,"threshold_mb":216,"total_mb":1936,"target_mb":250}
+         1794760295.123 22603 22622 I CoreSpike: {"event":"hog_hold","t":9142694,"pid":22603,"allocated_mb":1284,"avail_mb":248,"low_memory":false,"ramp_ms":840}
+         1794760315.127 22603 22622 I CoreSpike: {"event":"hog_end","t":9162698,"pid":22603,"allocated_mb":1284,"avail_mb":246}
+         1794760315.163  1622  1760 I ActivityManager: Process app.msime.spike.coreservice:hog (pid 22603) has died: fore TOP 
+         1794760315.163  1622  1760 I am_proc_died: [0,22603,app.msime.spike.coreservice:hog,0,2]
+         1794760441.032  1622  1639 I ActivityManager: Start proc 22755:app.msime.spike.coreservice:hog/u0a77 for activity app.msime.spike.coreservice/.HogActivity
+         1794760441.125 22755 22774 I CoreSpike: {"event":"hog_begin","t":9288696,"pid":22755,"avail_mb":1543,"threshold_mb":216,"total_mb":1936,"target_mb":200}
+         1794760442.278 22755 22774 I CoreSpike: {"event":"hog_hold","t":9289848,"pid":22755,"allocated_mb":1336,"avail_mb":196,"low_memory":true,"ramp_ms":1153}
+         1794760462.289 22755 22774 I CoreSpike: {"event":"hog_end","t":9309860,"pid":22755,"allocated_mb":1336,"avail_mb":194}
+         1794760462.370  1622  2612 I ActivityManager: Process app.msime.spike.coreservice:hog (pid 22755) has died: fore TOP 
+         1794760462.370  1622  2612 I am_proc_died: [0,22755,app.msime.spike.coreservice:hog,0,2]
+         1794760587.683  1622  1639 I ActivityManager: Start proc 22901:app.msime.spike.coreservice:hog/u0a77 for activity app.msime.spike.coreservice/.HogActivity
+         1794760587.724 22901 22920 I CoreSpike: {"event":"hog_begin","t":9435294,"pid":22901,"avail_mb":1544,"threshold_mb":216,"total_mb":1936,"target_mb":150}
+         1794760588.368 22901 22920 I CoreSpike: {"event":"hog_hold","t":9435939,"pid":22901,"allocated_mb":1384,"avail_mb":148,"low_memory":true,"ramp_ms":644}
+               9436.088     0     0 I lowmemorykiller: Killing 'coreservice:ime' (22127) (tgid 22127), adj 200,
+         1794760588.400  1622  2027 I ActivityManager: Process app.msime.spike.coreservice:ime (pid 22127) has died: prcp IMPB
+         1794760588.400  1622  2027 I am_proc_died: [0,22127,app.msime.spike.coreservice:ime,200,6]
+         1794760588.402  1622  2027 W ActivityManager: Scheduling restart of crashed service app.msime.spike.coreservice/.InProcessImeService in 1000ms
+         1794760589.419  1622  1639 I ActivityManager: Start proc 22924:app.msime.spike.coreservice:ime/u0a77 for service app.msime.spike.coreservice/.InProcessImeService
+         1794760589.498 22924 22924 I CoreSpike: {"event":"ime_create","t":9437068,"pid":22924,"variant":"inproc"}
+               9437.248     0     0 I lowmemorykiller: Killing 'coreservice:ime' (22924) (tgid 22924), adj 200,
+               9437.248     0     0 I lowmemorykiller: Killing 'Jit thread pool' (22929) (tgid 22924), adj 200,
+               9437.248     0     0 I lowmemorykiller: Killing 'Signal Catcher' (22930) (tgid 22924), adj 200,
+               9437.248     0     0 I lowmemorykiller: Killing 'ADB-JDWP Connec' (22931) (tgid 22924), adj 200,
+               9437.248     0     0 I lowmemorykiller: Killing 'ReferenceQueueD' (22932) (tgid 22924), adj 200,
+               9437.248     0     0 I lowmemorykiller: Killing 'FinalizerDaemon' (22933) (tgid 22924), adj 200,
+               9437.248     0     0 I lowmemorykiller: Killing 'FinalizerWatchd' (22934) (tgid 22924), adj 200,
+               9437.248     0     0 I lowmemorykiller: Killing 'HeapTaskDaemon' (22935) (tgid 22924), adj 200,
+               9437.248     0     0 I lowmemorykiller: Killing 'Binder:22924_1' (22936) (tgid 22924), adj 200,
+               9437.248     0     0 I lowmemorykiller: Killing 'Binder:22924_2' (22937) (tgid 22924), adj 200,
+               9437.248     0     0 I lowmemorykiller: Killing 'Binder:22924_3' (22938) (tgid 22924), adj 200,
+               9437.248     0     0 I lowmemorykiller: Killing 'Binder:22924_4' (22939) (tgid 22924), adj 200,
+               9437.248     0     0 I lowmemorykiller: Killing 'Profile Saver' (22940) (tgid 22924), adj 200,
+               9437.248     0     0 I lowmemorykiller: Killing 'go-core' (22942) (tgid 22924), adj 200,
+               9437.248     0     0 I lowmemorykiller: Killing 'go-core' (22944) (tgid 22924), adj 200,
+               9437.248     0     0 I lowmemorykiller: Killing 'go-core' (22948) (tgid 22924), adj 200,
+         1794760589.570  1622  2027 I ActivityManager: Process app.msime.spike.coreservice:ime (pid 22924) has died: prcp IMPB
+         1794760589.570  1622  2027 I am_proc_died: [0,22924,app.msime.spike.coreservice:ime,200,6]
+         1794760589.570  1622  2027 W ActivityManager: Scheduling restart of crashed service app.msime.spike.coreservice/.InProcessImeService in 4000ms
+         1794760593.584  1622  1639 I ActivityManager: Start proc 22963:app.msime.spike.coreservice:ime/u0a77 for service app.msime.spike.coreservice/.InProcessImeService
+         1794760593.637 22963 22963 I CoreSpike: {"event":"ime_create","t":9441208,"pid":22963,"variant":"inproc"}
+               9441.363     0     0 I lowmemorykiller: Killing 'coreservice:ime' (22963) (tgid 22963), adj 200,
+               9441.363     0     0 I lowmemorykiller: Killing 'Jit thread pool' (22968) (tgid 22963), adj 200,
+         1794760593.705  1622  2027 I ActivityManager: Process app.msime.spike.coreservice:ime (pid 22963) has died: prcp IMPB
+         1794760593.705  1622  2027 I am_proc_died: [0,22963,app.msime.spike.coreservice:ime,200,6]
+         1794760593.705  1622  2027 W ActivityManager: Scheduling restart of crashed service app.msime.spike.coreservice/.InProcessImeService in 16000ms
+         1794760608.370 22901 22920 I CoreSpike: {"event":"hog_end","t":9455941,"pid":22901,"allocated_mb":1384,"avail_mb":163}
+         1794760608.442  1622  2027 I ActivityManager: Process app.msime.spike.coreservice:hog (pid 22901) has died: fore TOP 
+         1794760608.442  1622  2027 I am_proc_died: [0,22901,app.msime.spike.coreservice:hog,0,2]
+         1794760608.570  1622  1639 I ActivityManager: Start proc 23001:app.msime.spike.coreservice:ime/u0a77 for service app.msime.spike.coreservice/.InProcessImeService
+         1794760608.772 23001 23001 I CoreSpike: {"event":"ime_create","t":9456343,"pid":23001,"variant":"inproc"}
+         1794760609.086 23001 23019 I CoreSpike: {"event":"inproc_go_ready","t":9456657,"pid":23001,"load_and_start_ms":312,"go":{"abi":65537,"dictionary":"\/data\/user\/0\/app.msime.spike.coreservice\/files\/user\/dictionaries\/spike-v1","go":"go1.26.0","goarch":"arm64","gomaxprocs":4,"goos":"android","ok":true,"open_us":50,"pid":23001,"prepare_us":238259,"socket":"","version":"0.1.2"}}
+         1794760609.301 23001 23018 I CoreSpike: {"event":"ime_engine_ready","t":9456872,"pid":23001,"variant":"inproc","open_ms":529,"generation":"\/data\/user\/0\/app.msime.spike.coreservice\/files\/user\/dictionaries\/spike-v1"}
+         1794760734.438  1622  1639 I ActivityManager: Start proc 23129:app.msime.spike.coreservice:hog/u0a77 for activity app.msime.spike.coreservice/.HogActivity
+         1794760734.496 23129 23148 I CoreSpike: {"event":"hog_begin","t":9582067,"pid":23129,"avail_mb":1543,"threshold_mb":216,"total_mb":1936,"target_mb":400}
+         1794760735.126 23129 23148 I CoreSpike: {"event":"hog_hold","t":9582697,"pid":23129,"allocated_mb":1132,"avail_mb":399,"low_memory":false,"ramp_ms":630}
+         1794760755.133 23129 23148 I CoreSpike: {"event":"hog_end","t":9602704,"pid":23129,"allocated_mb":1132,"avail_mb":397}
+         1794760755.202  1622  2027 I ActivityManager: Process app.msime.spike.coreservice:hog (pid 23129) has died: fore TOP 
+         1794760755.202  1622  2027 I am_proc_died: [0,23129,app.msime.spike.coreservice:hog,0,2]
+         1794760881.097  1622  1639 I ActivityManager: Start proc 23286:app.msime.spike.coreservice:hog/u0a77 for activity app.msime.spike.coreservice/.HogActivity
+         1794760881.136 23286 23306 I CoreSpike: {"event":"hog_begin","t":9728707,"pid":23286,"avail_mb":1544,"threshold_mb":216,"total_mb":1936,"target_mb":300}
+         1794760881.649 23286 23306 I CoreSpike: {"event":"hog_hold","t":9729220,"pid":23286,"allocated_mb":1236,"avail_mb":296,"low_memory":false,"ramp_ms":513}
+         1794760901.661 23286 23306 I CoreSpike: {"event":"hog_end","t":9749231,"pid":23286,"allocated_mb":1236,"avail_mb":294}
+         1794760901.732  1622  2027 I ActivityManager: Process app.msime.spike.coreservice:hog (pid 23286) has died: fore TOP 
+         1794760901.732  1622  2027 I am_proc_died: [0,23286,app.msime.spike.coreservice:hog,0,2]
+         1794761027.906  1622  1639 I ActivityManager: Start proc 23445:app.msime.spike.coreservice:hog/u0a77 for activity app.msime.spike.coreservice/.HogActivity
+         1794761027.954 23445 23465 I CoreSpike: {"event":"hog_begin","t":9875525,"pid":23445,"avail_mb":1544,"threshold_mb":216,"total_mb":1936,"target_mb":250}
+         1794761028.489 23445 23465 I CoreSpike: {"event":"hog_hold","t":9876060,"pid":23445,"allocated_mb":1284,"avail_mb":247,"low_memory":false,"ramp_ms":535}
+         1794761048.499 23445 23465 I CoreSpike: {"event":"hog_end","t":9896069,"pid":23445,"allocated_mb":1284,"avail_mb":245}
+         1794761048.592  1622  2027 I ActivityManager: Process app.msime.spike.coreservice:hog (pid 23445) has died: fore TOP 
+         1794761048.592  1622  2027 I am_proc_died: [0,23445,app.msime.spike.coreservice:hog,0,2]
+         1794761174.482  1622  1639 I ActivityManager: Start proc 23600:app.msime.spike.coreservice:hog/u0a77 for activity app.msime.spike.coreservice/.HogActivity
+         1794761174.540 23600 23619 I CoreSpike: {"event":"hog_begin","t":10022111,"pid":23600,"avail_mb":1543,"threshold_mb":216,"total_mb":1936,"target_mb":200}
+         1794761175.115 23600 23619 I CoreSpike: {"event":"hog_hold","t":10022686,"pid":23600,"allocated_mb":1336,"avail_mb":195,"low_memory":true,"ramp_ms":575}
+         1794761195.117 23600 23619 I CoreSpike: {"event":"hog_end","t":10042688,"pid":23600,"allocated_mb":1336,"avail_mb":194}
+         1794761195.181  1622  2027 I ActivityManager: Process app.msime.spike.coreservice:hog (pid 23600) has died: fore TOP 
+         1794761195.181  1622  2027 I am_proc_died: [0,23600,app.msime.spike.coreservice:hog,0,2]
+         1794761321.081  1622  1639 I ActivityManager: Start proc 23751:app.msime.spike.coreservice:hog/u0a77 for activity app.msime.spike.coreservice/.HogActivity
+         1794761321.129 23751 23771 I CoreSpike: {"event":"hog_begin","t":10168700,"pid":23751,"avail_mb":1544,"threshold_mb":216,"total_mb":1936,"target_mb":150}
+         1794761321.780 23751 23771 I CoreSpike: {"event":"hog_hold","t":10169351,"pid":23751,"allocated_mb":1384,"avail_mb":148,"low_memory":true,"ramp_ms":651}
+              10169.489     0     0 I lowmemorykiller: Killing 'coreservice:ime' (23001) (tgid 23001), adj 200,
+              10169.497     0     0 I lowmemorykiller: Killing 'droid.launcher3' (22101) (tgid 22101), adj 100,
+              10169.497     0     0 I lowmemorykiller: Killing 'id.ext.services' (22205) (tgid 22205), adj 100,
+         1794761321.815  1622  2027 I ActivityManager: Process android.ext.services (pid 22205) has died: vis  BFGS
+         1794761321.815  1622  2027 I am_proc_died: [0,22205,android.ext.services,100,4]
+         1794761321.817  1622  2027 W ActivityManager: Scheduling restart of crashed service android.ext.services/.notification.Assistant in 1000ms
+         1794761321.835  1622 16509 I ActivityManager: Process app.msime.spike.coreservice:ime (pid 23001) has died: prcp IMPB
+         1794761321.835  1622 16509 I am_proc_died: [0,23001,app.msime.spike.coreservice:ime,200,6]
+         1794761321.835  1622 16509 W ActivityManager: Scheduling restart of crashed service app.msime.spike.coreservice/.InProcessImeService in 10982ms
+         1794761321.850  1622  1634 I ActivityManager: Process com.android.launcher3 (pid 22101) has died: vis  BFGS
+         1794761321.850  1622  1634 I am_proc_died: [0,22101,com.android.launcher3,100,4]
+         1794761321.850  1622  1634 W ActivityManager: Scheduling restart of crashed service com.android.launcher3/.notification.NotificationListener in 20967ms
+         1794761332.839  1622  1639 I ActivityManager: Start proc 23802:app.msime.spike.coreservice:ime/u0a77 for service app.msime.spike.coreservice/.InProcessImeService
+         1794761332.874 23802 23802 I CoreSpike: {"event":"ime_create","t":10180445,"pid":23802,"variant":"inproc"}
+         1794761332.961 23802 23819 I CoreSpike: {"event":"inproc_go_ready","t":10180532,"pid":23802,"load_and_start_ms":86,"go":{"abi":65537,"dictionary":"\/data\/user\/0\/app.msime.spike.coreservice\/files\/user\/dictionaries\/spike-v1","go":"go1.26.0","goarch":"arm64","gomaxprocs":4,"goos":"android","ok":true,"open_us":65,"pid":23802,"prepare_us":57994,"socket":"","version":"0.1.2"}}
+              10180.690     0     0 I lowmemorykiller: Killing 'coreservice:ime' (23802) (tgid 23802), adj 200,
+              10180.690     0     0 I lowmemorykiller: Killing 'ime-engine-open' (23818) (tgid 23802), adj 200,
+         1794761333.005  1622  1634 I ActivityManager: Process app.msime.spike.coreservice:ime (pid 23802) has died: prcp IMPB
+         1794761333.005  1622  1634 I am_proc_died: [0,23802,app.msime.spike.coreservice:ime,200,6]
+         1794761333.005  1622  1634 W ActivityManager: Scheduling restart of crashed service app.msime.spike.coreservice/.InProcessImeService in 43928ms
+         1794761341.781 23751 23771 I CoreSpike: {"event":"hog_end","t":10189352,"pid":23751,"allocated_mb":1384,"avail_mb":182}
+         1794761341.820  1622  1759 I ActivityManager: Process app.msime.spike.coreservice:hog (pid 23751) has died: fore TOP 
+         1794761341.820  1622  1759 I am_proc_died: [0,23751,app.msime.spike.coreservice:hog,0,2]
+         1794761342.126  1622  1639 I ActivityManager: Start proc 23860:app.msime.spike.coreservice:ime/u0a77 for service app.msime.spike.coreservice/.InProcessImeService
+         1794761342.254 23860 23860 I CoreSpike: {"event":"ime_create","t":10189825,"pid":23860,"variant":"inproc"}
+         1794761342.303 23860 23877 I CoreSpike: {"event":"inproc_go_ready","t":10189873,"pid":23860,"load_and_start_ms":47,"go":{"abi":65537,"dictionary":"\/data\/user\/0\/app.msime.spike.coreservice\/files\/user\/dictionaries\/spike-v1","go":"go1.26.0","goarch":"arm64","gomaxprocs":4,"goos":"android","ok":true,"open_us":148,"pid":23860,"prepare_us":29144,"socket":"","version":"0.1.2"}}
+         1794761342.421 23860 23876 I CoreSpike: {"event":"ime_engine_ready","t":10189992,"pid":23860,"variant":"inproc","open_ms":167,"generation":"\/data\/user\/0\/app.msime.spike.coreservice\/files\/user\/dictionaries\/spike-v1"}

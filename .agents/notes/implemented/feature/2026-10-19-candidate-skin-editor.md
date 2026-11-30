@@ -79,3 +79,5 @@ Status: implemented
 - `apps/desktop/tests/settings/candidate-skin-editor.test.tsx`：能力决定标签、保存交给宿主的内容、「立即使用」、替换前确认、错误显示、Windows 外观向宿主取配色、复制已安装皮肤、预览的明暗说明与动效按钮。
 - Rust：`client-services` 的 `skin::candidate_editor` 测试、`host_surface` 能力测试、host-api 的 `msime_client_candidate_skin_editor` 测试、Tauri 命令测试；HarmonyOS 的 `platforms/harmony/tests/run.sh` 与 `scripts/test-harmony-bridge-parity.py`。
 - 浏览器里以合成宿主打开设置页，在浅色和深色下截图检查了标签、贴顶预览、竖排预览、配色与对比度、图片和动效各组以及保存后的状态。
+
+桌面 Go 核心负责模板读取、静态图片和动画草稿的检查与保存，少见的 JPEG 编码仍由原安装器校验。见[候选皮肤编辑器复用 Go 目录扫描和安装](2026-11-20-candidate-skin-editor-go-route.md)。

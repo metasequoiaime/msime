@@ -168,7 +168,7 @@ fn onnx_scorer(
 ) -> Result<Box<dyn CandidateScorer>, Box<dyn std::error::Error>> {
     let read = |name: &str| std::fs::read_to_string(directory.join(name));
     let model = std::fs::read(directory.join("lm_step.ort"))?;
-    Ok(Box::new(msime_onnx_rerank::OnnxScorer::load(
+    Ok(Box::new(msime_engine_runtime::onnx::OnnxScorer::load(
         &model,
         &read("model.json")?,
         &read("vocab.json")?,

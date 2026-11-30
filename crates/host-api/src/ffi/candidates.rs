@@ -5,6 +5,8 @@
 //! Part of the C ABI; see the parent module for what these shims guarantee.
 
 use crate::*;
+use msime_engine_runtime::codec::cloud_query;
+use msime_engine_runtime::session::online::OnlineApplied;
 
 /// Apply a provider result returned for a previously copied OnlineQuery.
 /// The query and candidate buffers are UTF-8 and are never retained.
@@ -43,20 +45,9 @@ pub unsafe extern "C" fn msime_client_apply_online_candidate(
             std::str::from_utf8(unsafe { std::slice::from_raw_parts(candidate, candidate_length) })
                 .map_err(|_| "candidate is not UTF-8")?;
         with_session(handle, |session| {
-            if source == 0 && !session.cloud_query_is_current(&query) {
-                return Ok(json!({"applied":false,"view":session.runtime.view()}));
-            }
-            if source == 1 && !session.ai_query_is_current(&query) {
-                return Ok(json!({"applied":false,"view":session.runtime.view()}));
-            }
-            let pending = session.lifecycle_begin(lifecycle::Call::SideChannel);
-            let applied = session
-                .runtime
-                .apply_online_candidate_owned(query, candidate, source)
-                .map_err(|e| e.to_string());
-            let applied = session.lifecycle_on_error(pending, applied)?;
-            let view = session.runtime.view();
-            session.lifecycle_view(pending, &view);
+            let (input, mut steps) = session.split(None);
+            let OnlineApplied { applied, view } =
+                input.apply_online_candidate(query, candidate, source, &mut steps)?;
             Ok(json!({ "applied": applied, "view": view }))
         })
     })
@@ -88,31 +79,14 @@ pub unsafe extern "C" fn msime_client_apply_cloud_response(
         })
         .map_err(|_| "invalid online query document")?;
         let current_cloud_query = query.clone();
-        let candidate = msime_input_runtime::cloud_candidate_from_response(query, unsafe {
+        // Parsed before the session is looked up: the codec records the answer in the process-wide cloud cache whether or not the session is still there.
+        let candidate = cloud_query::cloud_candidate_from_response(query, unsafe {
             std::slice::from_raw_parts(body, body_length)
         });
         with_session(handle, |session| {
-            let pending = session.lifecycle_begin(lifecycle::Call::SideChannel);
-            let applied = if session.cloud_query_is_current(&current_cloud_query) {
-                if let Some(candidate) = candidate {
-                    let OnlineCandidate {
-                        query,
-                        text,
-                        source,
-                    } = candidate;
-                    let applied = session
-                        .runtime
-                        .apply_online_candidate_owned(query, &text, source)
-                        .map_err(|e| e.to_string());
-                    session.lifecycle_on_error(pending, applied)?
-                } else {
-                    false
-                }
-            } else {
-                false
-            };
-            let view = session.runtime.view();
-            session.lifecycle_view(pending, &view);
+            let (input, mut steps) = session.split(None);
+            let OnlineApplied { applied, view } =
+                input.apply_cloud_response(&current_cloud_query, candidate, &mut steps)?;
             Ok(json!({ "applied": applied, "view": view }))
         })
     })
@@ -149,20 +123,9 @@ pub unsafe extern "C" fn msime_client_apply_online_candidates(
         })
         .map_err(|_| "invalid online candidates document")?;
         with_session(handle, |session| {
-            if source == 0 && !session.cloud_query_is_current(&query) {
-                return Ok(json!({"applied":false,"view":session.runtime.view()}));
-            }
-            if source == 1 && !session.ai_query_is_current(&query) {
-                return Ok(json!({"applied":false,"view":session.runtime.view()}));
-            }
-            let pending = session.lifecycle_begin(lifecycle::Call::SideChannel);
-            let applied = session
-                .runtime
-                .apply_online_candidates_owned(query, &candidates, source)
-                .map_err(|e| e.to_string());
-            let applied = session.lifecycle_on_error(pending, applied)?;
-            let view = session.runtime.view();
-            session.lifecycle_view(pending, &view);
+            let (input, mut steps) = session.split(None);
+            let OnlineApplied { applied, view } =
+                input.apply_online_candidates(query, &candidates, source, &mut steps)?;
             Ok(json!({ "applied": applied, "view": view }))
         })
     })
@@ -192,7 +155,8 @@ pub unsafe extern "C" fn msime_client_resolve_online_candidates(
         })
         .map_err(|_| "invalid online query document")?;
         with_session(handle, |session| {
-            Ok(json!({"applied":false,"view":session.runtime.view()}))
+            let OnlineApplied { applied, view } = session.resolve_online_candidates();
+            Ok(json!({ "applied": applied, "view": view }))
         })
     })
 }
@@ -205,14 +169,8 @@ pub extern "C" fn msime_client_clear_online_candidates(handle: u64, source: u8) 
             return Err("invalid online candidate source".into());
         }
         with_session(handle, |session| {
-            let pending = session.lifecycle_begin(lifecycle::Call::SideChannel);
-            let cleared = session
-                .runtime
-                .clear_online_candidates(source)
-                .map_err(|e| e.to_string());
-            session.lifecycle_on_error(pending, cleared)?;
-            let view = session.runtime.view();
-            session.lifecycle_view(pending, &view);
+            let (input, mut steps) = session.split(None);
+            let view = input.clear_online_candidates(source, &mut steps)?;
             Ok(json!({ "applied": true, "view": view }))
         })
     })

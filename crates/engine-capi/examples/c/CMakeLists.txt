@@ -25,6 +25,18 @@ endif()
 add_executable(msime_engine_example example.c)
 set_target_properties(msime_engine_example PROPERTIES C_STANDARD 99 C_STANDARD_REQUIRED ON)
 
+# 完整头文件也必须能被 C++ 使用；只有 C 工具链的示例用户仍可照常构建。
+include(CheckLanguage)
+check_language(CXX)
+if(CMAKE_CXX_COMPILER)
+  enable_language(CXX)
+  add_library(msime_engine_header_cpp OBJECT header.cpp)
+  target_include_directories(msime_engine_header_cpp PRIVATE "${MSIME_ENGINE_PREFIX}/include")
+  target_compile_features(msime_engine_header_cpp PRIVATE cxx_std_17)
+else()
+  message(STATUS "没有 C++ 编译器，跳过 C++17 头文件编译检查")
+endif()
+
 # `-framework X` 这样的两段参数在 CMake 的列表里被拆开了，链接前合回一项。
 function(msime_join_frameworks out)
   set(result "")

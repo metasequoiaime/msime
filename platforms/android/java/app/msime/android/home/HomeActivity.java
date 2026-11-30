@@ -378,6 +378,17 @@ public final class HomeActivity extends AppCompatActivity {
     }
 
     /**
+     * 开发者选项里的「新版设置」开着、这一页有 NSGo 版本时，在 NsgoSettingsActivity 里打开它并返回 true（{@link NsgoSettings}）；{@link SettingsNavigator#push} 压栈前先问这里，所以页面内入口、设置首页搜索和深链都走同一条路。NSGo 交回来的页面（`native.open_legacy`）带着 {@link NsgoSettings#ARG_LEGACY}，留在 Java 里打开，不再转回去；没有打包 libnsgo.so 的 APK（x86_64，或构建时没有 NSGo 的 AAR）开关开着也照旧打开 Java 页。
+     */
+    boolean openInNsgo(PageId page, @Nullable Bundle args) {
+        if (args != null && args.getBoolean(NsgoSettings.ARG_LEGACY, false)) return false;
+        String route = NsgoSettings.route(page);
+        if (route == null || !NsgoSettings.enabled(this)) return false;
+        NsgoSettings.start(this, route);
+        return true;
+    }
+
+    /**
      * 开屏只在这台设备第一次打开时放：之后每次启动都放一遍，2.8 秒就成了每次打开都要等的时间。
      *
      * <p>A device that already finished onboarding is not on its first launch either, which keeps an update from greeting existing users with a splash they never had.

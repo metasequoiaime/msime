@@ -327,18 +327,19 @@ fn onnx_scorer(
     directory: &Path,
     threads: usize,
 ) -> Result<Box<dyn msime_input_runtime::CandidateScorer>, Box<dyn std::error::Error>> {
+    use msime_engine_runtime::onnx::{OnnxScorer, SharedOnnxScorer};
     let read = |name: &str| std::fs::read_to_string(directory.join(name));
     let model = std::fs::read(directory.join("lm_step.ort"))?;
     // 与宿主（host-api）挂的同一种共用包装，引擎拼整句时给前缀打分的耗时也算在每键里。
-    Ok(Box::new(msime_onnx_rerank::SharedOnnxScorer::new(
-        std::sync::Arc::new(std::sync::Mutex::new(msime_onnx_rerank::OnnxScorer::load(
+    Ok(Box::new(SharedOnnxScorer::new(std::sync::Arc::new(
+        std::sync::Mutex::new(OnnxScorer::load(
             &model,
             &read("model.json")?,
             &read("vocab.json")?,
             threads,
             true,
-        )?)),
-    )))
+        )?),
+    ))))
 }
 
 #[cfg(not(feature = "onnx-rerank"))]

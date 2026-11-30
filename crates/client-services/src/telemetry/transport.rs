@@ -101,6 +101,8 @@ mod tests {
                     Err(error) => panic!("{error}"),
                 }
             };
+            // macOS 的 accept 继承监听器的非阻塞状态；后续 read_exact 必须按阻塞模式等待请求，而不是碰巧已有字节才通过。
+            stream.set_nonblocking(false).unwrap();
             stream
                 .set_read_timeout(Some(Duration::from_secs(5)))
                 .unwrap();

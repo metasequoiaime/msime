@@ -1,0 +1,37 @@
+title:
+  message: AI 对话
+  description: The page's title in the navigation and its header.
+keywords:
+  message: 聊天 对话 AI 试用键盘 EveryAPI
+  description: Space-separated words settings search also finds the page by.
+heading: 边聊天，边试键盘
+headingHelp: 使用共享账号与 EveryAPI 对话：登录账号优先，没有登录时用本机匿名账号。对话内容只用于本次请求，不会写入输入统计。
+headingTouch: 打几个字试试键盘
+newConversation: 新对话
+newTitle: 开始新对话
+newMessage: 当前消息将被清空。
+newConfirm: 开始
+cancel: 取消
+login: 登录使用 AI
+loginTouchTitle: 登录后边聊边试键盘
+loginTouchText: 用水杉账号登录，打几个字发给 AI，看看候选、皮肤和手感。
+emptyTitle: 试试你的输入方案和键盘皮肤
+emptyText: 发一条消息，看看水杉键盘在不同编辑器中的表现。对话内容只用于本次请求，不会写入输入统计。
+emptyTouchTitle: 打几个字试试键盘
+emptyTouchText: 发给 AI，看看候选、皮肤和手感。对话只用于这次请求，不计入输入统计。
+pending: 正在回复…
+retry: 重试
+composerLabel: 聊天消息
+placeholder: 输入消息，试试键盘
+placeholderTouch: 打几个字试试
+send: 发送
+stop: 停止
+footer: 最多保留最近 14 条消息
+jump: 回到最新
+tooLong: 消息过长，请精简后再发送。
+errorUnauthorized: 登录后即可与 AI 对话。
+errorInvalid: 消息或模型无效，请检查后重试。
+errorRateLimited: 操作过于频繁，请稍后再试。
+errorUnavailable: 聊天服务暂不可用，请稍后重试。
+errorNetwork: 连接失败，请检查网络后重试。
+noAccount: 这台设备还没有账号存储，暂时无法对话。

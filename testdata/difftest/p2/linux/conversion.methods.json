@@ -1,0 +1,8 @@
+{
+  "family": "conversion",
+  "goos": "linux",
+  "methods": [
+    "convert_to_traditional",
+    "simplified_to_traditional"
+  ]
+}

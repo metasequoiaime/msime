@@ -1,0 +1,5 @@
+{"session":"pages.account.TestBridgeTheNicknameRuleIsTheCores.1","platform":"darwin","env":{"APPDATA":"{{tmp:0}}/001/AppData","HOME":"{{tmp:0}}/001","LOCALAPPDATA":"{{tmp:0}}/001/LocalAppData","XDG_CONFIG_HOME":"{{tmp:0}}/001/config","XDG_DATA_HOME":"{{tmp:0}}/001/data"}}
+{"seed":"{{tmp:0}}","mode":"0700","dir":true}
+{"seed":"{{tmp:0}}/001","mode":"0775","dir":true}
+{"step":1,"method":"account_name","params":{"id":"","name":"  小鹿 "},"envelope":{"ok":true,"value":{"maximum_chars":64,"maximum_utf16_units":128,"normalized":"小鹿","preferred":"小鹿","valid":true}}}
+{"step":2,"method":"account_name","params":{"id":"","name":"a\nb"},"envelope":{"ok":true,"value":{"maximum_chars":64,"maximum_utf16_units":128,"normalized":"a\nb","preferred":"a\nb","valid":false}}}

@@ -1,0 +1,201 @@
+package svc
+
+import (
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"strings"
+
+	"msime/core/base/pathtrust"
+	"msime/core/base/serde"
+	"msime/core/base/sjson"
+	"msime/core/plugins"
+	"msime/core/skin/catalog"
+	"msime/core/skin/editor"
+	"uuid"
+)
+
+type communityRequest struct {
+	_                  serde.Serde     `serde:"CommunityRequest,deny_unknown_fields"`
+	Directory          *string         `serde:"directory,default"`
+	SessionStore       *uint64         `serde:"session_store,default"`
+	LegacyDirectory    *string         `serde:"legacy_directory,default"`
+	SkinsDirectory     *string         `serde:"skins_directory,default"`
+	StateRoot          *string         `serde:"state_root,default"`
+	ExcludeAIGenerated bool            `serde:"exclude_ai_generated,default"`
+	Action             json.RawMessage `serde:"action"`
+}
+
+type communityIDAction struct {
+	_         serde.Serde `serde:"CommunityItemID,deny_unknown_fields"`
+	Operation string      `serde:"operation"`
+	ID        string      `serde:"id"`
+}
+
+type communityRateAction struct {
+	_         serde.Serde `serde:"CommunityItemRating,deny_unknown_fields"`
+	Operation string      `serde:"operation"`
+	ID        string      `serde:"id"`
+	Stars     uint8       `serde:"stars"`
+}
+
+type communityPackPreview struct {
+	_          serde.Serde `serde:"CandidateSkinPackPreview,deny_unknown_fields"`
+	Operation  string      `serde:"operation"`
+	SkinID     string      `serde:"skin_id"`
+	Visibility *string     `serde:"visibility,default"`
+}
+
+type communityAddPreview struct {
+	_         serde.Serde `serde:"CandidateSkinAddPreview,deny_unknown_fields"`
+	Operation string      `serde:"operation"`
+	SkinID    string      `serde:"skin_id"`
+	Image     string      `serde:"image"`
+}
+
+type communityAddLicense struct {
+	_         serde.Serde `serde:"CandidateSkinAddLicense,deny_unknown_fields"`
+	Operation string      `serde:"operation"`
+	SkinID    string      `serde:"skin_id"`
+	Assets    string      `serde:"assets"`
+}
+
+func communityCall(r *Request, d *Deps) []byte {
+	if len(r.Params) == 0 || len(r.Params) > communityRequestLimit {
+		return Err("community_storage", nil)
+	}
+	var probe struct {
+		Action struct {
+			Operation string `json:"operation"`
+		} `json:"action"`
+	}
+	if sjson.Unmarshal(r.Params, &probe) != nil {
+		return rustJSONBoundary(r, d.Rust, communityRequestLimit, "community_invalid")
+	}
+	operation := probe.Action.Operation
+	remote := isCandidateRemoteOperation(operation) || isCommunityModerationOperation(operation) || isCommunityResourceOperation(operation) || isCommunityPluginOperation(operation)
+	switch operation {
+	case "candidate_skin_pack_preview", "candidate_skin_add_preview", "candidate_skin_add_license", "plugin_pack_preview":
+	default:
+		if !remote {
+			return rustJSONBoundary(r, d.Rust, communityRequestLimit, "community_invalid")
+		}
+	}
+	var request communityRequest
+	if err := serde.Parse(r.Params, &request); err != nil {
+		return Err("community_invalid", nil)
+	}
+	if request.SessionStore != nil {
+		return rustJSONBoundary(r, d.Rust, communityRequestLimit, "community_invalid")
+	}
+	requireSkins := !remote && operation != "plugin_pack_preview" || operation == "candidate_skin_install" || operation == "candidate_skin_unpublish" ||
+		operation == "candidate_skin_publish" || operation == "candidate_skin_sync"
+	if len(r.Params) > 4<<20 || !communityValidDirectories(request, requireSkins) {
+		return Err("community_invalid", nil)
+	}
+	if operation == "plugin_install" {
+		var action communityPluginInstallAction
+		if serde.Parse(request.Action, &action) != nil || request.StateRoot == nil {
+			return Err("community_invalid", nil)
+		}
+		if _, err := uuid.Parse(action.ID); err != nil {
+			return Err("community_invalid", nil)
+		}
+		if action.Kind == plugins.Script && d.ScriptModuleValidator == nil {
+			return rustJSONBoundary(r, d.Rust, communityRequestLimit, "community_invalid")
+		}
+	}
+	var packed *plugins.PackedPlugin
+	if operation == "plugin_pack_preview" || operation == "plugin_publish" {
+		var err error
+		packed, err = communityPreparePlugin(request, operation, plugins.Reader{ScriptValidator: d.ScriptModuleValidator})
+		if errors.Is(err, plugins.ErrNeedsNative) {
+			return rustJSONBoundary(r, d.Rust, communityRequestLimit, "community_invalid")
+		}
+		if err != nil {
+			return communityFailureResponse(err)
+		}
+		if operation == "plugin_pack_preview" {
+			return OK(packed.Preview)
+		}
+	}
+	if remote {
+		return communityRemote(r, d, request, operation, packed)
+	}
+	root := *request.SkinsDirectory
+	var value any
+	var err error
+	switch probe.Action.Operation {
+	case "candidate_skin_pack_preview":
+		value, err = communityPreviewPackage(root, request.Action)
+	case "candidate_skin_add_preview":
+		err = communityRepairPreview(root, request.Action)
+	case "candidate_skin_add_license":
+		err = communityRepairLicense(root, request.Action)
+	}
+	if errors.Is(err, editor.ErrNeedsNative) {
+		return rustJSONBoundary(r, d.Rust, communityRequestLimit, "community_invalid")
+	}
+	if err != nil {
+		return candidateSkinError(err)
+	}
+	if value == nil {
+		return communitySkinCatalog(root)
+	}
+	return OK(value)
+}
+
+func communitySkinCatalog(root string) []byte {
+	scanned := catalog.Scan(root)
+	return OK(map[string]any{"directory": root, "packages": scanned.Packages, "issues": scanned.Issues})
+}
+
+func communityPreviewPackage(root string, raw []byte) (editor.PackPreview, error) {
+	var preview communityPackPreview
+	if serde.Parse(raw, &preview) != nil {
+		return editor.PackPreview{}, &editor.Failure{Code: "community_invalid"}
+	}
+	private := false
+	if preview.Visibility != nil {
+		switch *preview.Visibility {
+		case "private":
+			private = true
+		case "public":
+		default:
+			return editor.PackPreview{}, &editor.Failure{Code: "community_invalid"}
+		}
+	}
+	return editor.PreviewPackage(root, preview.SkinID, private)
+}
+
+func communityRepairPreview(root string, raw []byte) error {
+	var preview communityAddPreview
+	if serde.Parse(raw, &preview) != nil || strings.ContainsAny(preview.Image, "\r\n") {
+		return &editor.Failure{Code: "community_invalid"}
+	}
+	data, err := base64.StdEncoding.Strict().DecodeString(preview.Image)
+	if err != nil {
+		return &editor.Failure{Code: "community_invalid"}
+	}
+	return editor.AddPreview(root, preview.SkinID, data)
+}
+
+func communityRepairLicense(root string, raw []byte) error {
+	var license communityAddLicense
+	if serde.Parse(raw, &license) != nil {
+		return &editor.Failure{Code: "community_invalid"}
+	}
+	return editor.AddLicense(root, license.SkinID, license.Assets)
+}
+
+func communityValidDirectories(request communityRequest, requireSkins bool) bool {
+	if request.Directory == nil || requireSkins && request.SkinsDirectory == nil {
+		return false
+	}
+	for _, directory := range []*string{request.Directory, request.SkinsDirectory, request.LegacyDirectory, request.StateRoot} {
+		if directory != nil && (len(*directory) > 16<<10 || !pathtrust.IsAbs(*directory)) {
+			return false
+		}
+	}
+	return true
+}

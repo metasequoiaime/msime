@@ -1,0 +1,4737 @@
+{
+  "inputs": [
+    {
+      "op": "upload",
+      "edition": "full",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "quanpin",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "full",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "shuangpin",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "full",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "wubi",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "full",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "japanese",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "full",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "korean",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "full",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "cantonese",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "full",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "zhuyin",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "full",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "vietnamese",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "full",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "tibetan",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "full",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "stroke",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "full",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "future-scheme",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "full",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": true,
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "full",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": 3,
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "full",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "full",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "quanpin",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "full",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "shuangpin",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "full",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "wubi",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "full",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "japanese",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "full",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "korean",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "full",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "cantonese",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "full",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "zhuyin",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "full",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "vietnamese",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "full",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "tibetan",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "full",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "stroke",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "full",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "future-scheme",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "full",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": true,
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "full",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": 3,
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "full",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "pinyin",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "quanpin",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "pinyin",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "shuangpin",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "pinyin",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "wubi",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "pinyin",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "japanese",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "pinyin",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "korean",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "pinyin",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "cantonese",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "pinyin",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "zhuyin",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "pinyin",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "vietnamese",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "pinyin",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "tibetan",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "pinyin",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "stroke",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "pinyin",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "future-scheme",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "pinyin",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": true,
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "pinyin",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": 3,
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "pinyin",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "pinyin",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "quanpin",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "pinyin",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "shuangpin",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "pinyin",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "wubi",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "pinyin",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "japanese",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "pinyin",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "korean",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "pinyin",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "cantonese",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "pinyin",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "zhuyin",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "pinyin",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "vietnamese",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "pinyin",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "tibetan",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "pinyin",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "stroke",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "pinyin",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "future-scheme",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "pinyin",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": true,
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "pinyin",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": 3,
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "pinyin",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "wubi",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "quanpin",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "wubi",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "shuangpin",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "wubi",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "wubi",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "wubi",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "japanese",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "wubi",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "korean",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "wubi",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "cantonese",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "wubi",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "zhuyin",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "wubi",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "vietnamese",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "wubi",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "tibetan",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "wubi",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "stroke",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "wubi",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "future-scheme",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "wubi",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": true,
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "wubi",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": 3,
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "wubi",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "wubi",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "quanpin",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "wubi",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "shuangpin",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "wubi",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "wubi",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "wubi",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "japanese",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "wubi",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "korean",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "wubi",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "cantonese",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "wubi",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "zhuyin",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "wubi",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "vietnamese",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "wubi",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "tibetan",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "wubi",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "stroke",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "wubi",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "future-scheme",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "wubi",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": true,
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "wubi",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": 3,
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "wubi",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "japanese",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "quanpin",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "japanese",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "shuangpin",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "japanese",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "wubi",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "japanese",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "japanese",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "japanese",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "korean",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "japanese",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "cantonese",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "japanese",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "zhuyin",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "japanese",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "vietnamese",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "japanese",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "tibetan",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "japanese",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "stroke",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "japanese",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "future-scheme",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "japanese",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": true,
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "japanese",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": 3,
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "japanese",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "japanese",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "quanpin",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "japanese",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "shuangpin",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "japanese",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "wubi",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "japanese",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "japanese",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "japanese",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "korean",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "japanese",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "cantonese",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "japanese",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "zhuyin",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "japanese",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "vietnamese",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "japanese",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "tibetan",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "japanese",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "stroke",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "japanese",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "future-scheme",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "japanese",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": true,
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "japanese",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": 3,
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "japanese",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "vietnamese",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "quanpin",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "vietnamese",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "shuangpin",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "vietnamese",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "wubi",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "vietnamese",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "japanese",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "vietnamese",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "korean",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "vietnamese",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "cantonese",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "vietnamese",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "zhuyin",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "vietnamese",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "vietnamese",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "vietnamese",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "tibetan",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "vietnamese",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "stroke",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "vietnamese",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "future-scheme",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "vietnamese",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": true,
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "vietnamese",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": 3,
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "vietnamese",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "vietnamese",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "quanpin",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "vietnamese",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "shuangpin",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "vietnamese",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "wubi",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "vietnamese",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "japanese",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "vietnamese",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "korean",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "vietnamese",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "cantonese",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "vietnamese",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "zhuyin",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "vietnamese",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "vietnamese",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "vietnamese",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "tibetan",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "vietnamese",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "stroke",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "vietnamese",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "future-scheme",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "vietnamese",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": true,
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "vietnamese",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": 3,
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "vietnamese",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "tibetan",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "quanpin",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "tibetan",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "shuangpin",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "tibetan",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "wubi",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "tibetan",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "japanese",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "tibetan",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "korean",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "tibetan",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "cantonese",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "tibetan",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "zhuyin",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "tibetan",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "vietnamese",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "tibetan",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "tibetan",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "tibetan",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "stroke",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "tibetan",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "future-scheme",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "tibetan",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": true,
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "tibetan",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": 3,
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "tibetan",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "tibetan",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "quanpin",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "tibetan",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "shuangpin",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "tibetan",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "wubi",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "tibetan",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "japanese",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "tibetan",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "korean",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "tibetan",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "cantonese",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "tibetan",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "zhuyin",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "tibetan",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "vietnamese",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "tibetan",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "tibetan",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "tibetan",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "stroke",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "tibetan",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "future-scheme",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "tibetan",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": true,
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "tibetan",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": 3,
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "tibetan",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": null,
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "quanpin",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": null,
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "shuangpin",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": null,
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "wubi",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": null,
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "japanese",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": null,
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "korean",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": null,
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "cantonese",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": null,
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "zhuyin",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": null,
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "vietnamese",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": null,
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "tibetan",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": null,
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "stroke",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": null,
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "future-scheme",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": null,
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": true,
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": null,
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": 3,
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": null,
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": null,
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "quanpin",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": null,
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "shuangpin",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": null,
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "wubi",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": null,
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "japanese",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": null,
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "korean",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": null,
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "cantonese",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": null,
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "zhuyin",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": null,
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "vietnamese",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": null,
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "tibetan",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": null,
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "stroke",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": null,
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "future-scheme",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": null,
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": true,
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": null,
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": 3,
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": null,
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "unknown-synthetic-edition",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "quanpin",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "unknown-synthetic-edition",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "shuangpin",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "unknown-synthetic-edition",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "wubi",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "unknown-synthetic-edition",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "japanese",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "unknown-synthetic-edition",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "korean",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "unknown-synthetic-edition",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "cantonese",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "unknown-synthetic-edition",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "zhuyin",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "unknown-synthetic-edition",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "vietnamese",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "unknown-synthetic-edition",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "tibetan",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "unknown-synthetic-edition",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "stroke",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "unknown-synthetic-edition",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "future-scheme",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "unknown-synthetic-edition",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": true,
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "unknown-synthetic-edition",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": 3,
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "upload",
+      "edition": "unknown-synthetic-edition",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "unknown-synthetic-edition",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "quanpin",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "unknown-synthetic-edition",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "shuangpin",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "unknown-synthetic-edition",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "wubi",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "unknown-synthetic-edition",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "japanese",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "unknown-synthetic-edition",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "korean",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "unknown-synthetic-edition",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "cantonese",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "unknown-synthetic-edition",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "zhuyin",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "unknown-synthetic-edition",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "vietnamese",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "unknown-synthetic-edition",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "tibetan",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "unknown-synthetic-edition",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "stroke",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "unknown-synthetic-edition",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "future-scheme",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "unknown-synthetic-edition",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": true,
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "unknown-synthetic-edition",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": 3,
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "op": "download",
+      "edition": "unknown-synthetic-edition",
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    }
+  ],
+  "output": [
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "quanpin",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "shuangpin",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "wubi",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "japanese",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "korean",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "cantonese",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "zhuyin",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "vietnamese",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "tibetan",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "stroke",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "future-scheme",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": true,
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": 3,
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "quanpin",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "shuangpin",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "wubi",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "japanese",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "korean",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "cantonese",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "zhuyin",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "vietnamese",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "tibetan",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "stroke",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "future-scheme",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": true,
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": 3,
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "quanpin",
+        "input.shuangpin_schema": "xiaohe",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "shuangpin",
+        "input.shuangpin_schema": "xiaohe",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "future-scheme",
+        "input.shuangpin_schema": "xiaohe",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": true,
+        "input.shuangpin_schema": "xiaohe",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": 3,
+        "input.shuangpin_schema": "xiaohe",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "quanpin",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "shuangpin",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": "future-scheme",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": true,
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.schema": 3,
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98",
+        "platform.android.keyboard_layout": "nine_key",
+        "platform.harmony.keyboard_layout": "nine_key",
+        "platform.ios.keyboard_layout": "nine_key",
+        "platform.ios.nine_key": true
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    },
+    {
+      "settings": {
+        "future.remote.setting": "preserved",
+        "input.shuangpin_schema": "xiaohe",
+        "input.wubi_schema": "wubi98"
+      }
+    }
+  ],
+  "sources": {
+    "crates/client-core/src/edition.rs": "36cf7e00cc7cbfd12c0e670356dd9eefc5c054257add2cd92e38526e114983eb",
+    "shared/contracts/editions.json": "837f958c4778a6014371c0c56c6a482cd5f0ef544b9602248183f1d6bfbf9f4d",
+    "tools/netx-golden/account_settings.rs": "b157a2f43c957c080762d3e678d7cca9043d0671d1d5e21829140257b2cb9ead"
+  },
+  "native": {
+    "linux": {
+      "core_rlib": "0d0be938dcad6b735882c980692e9e28fac6656f97aff7169760c66e0cffa47d",
+      "oracle": "94a797b3125eda7f02d5489eb3791c8b23380c0b6874ebfb25465aa7b3ed1d34"
+    },
+    "darwin": {
+      "core_rlib": "caec872cae542f85f6ece968de95b6fb13870a1148e4ffd30628f2dc60fa4c34",
+      "oracle": "e12c4171ad1eb414cee4e1048a87a0110e0e3f1c3cf19fc3590e3a84c39da80c"
+    }
+  }
+}

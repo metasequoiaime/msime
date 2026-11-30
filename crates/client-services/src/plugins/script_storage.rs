@@ -1,6 +1,6 @@
 //! 脚本插件的持久存储（能力 `persist_data`）在磁盘上的一侧：每个插件一个文件 `<plugins root>/script-data/<id>.bin`，最多 `limits::MAX_STORAGE_BYTES` 字节，0600 权限，整份原子替换。只在桌面编译。
 //!
-//! - **谁写**：输入法进程把存储缓冲（`msime_script_runtime::Storage`）在失焦、会话结束和后台定时刷新时交给后台线程，由那里调 [`write`]。按键路径上不碰文件。
+//! - **谁写**：输入法进程把存储缓冲（`msime_engine_runtime::scripts::Storage`）在失焦、会话结束和后台定时刷新时交给后台线程，由那里调 [`write`]。按键路径上不碰文件。
 //! - **写之前在锁里核对**：持有插件目录的写锁（`import::lock_plugin_root`，跨进程，和授权、导入、删包同一把），授权文件里这个插件还授予着 `persist_data`、设置文件里的存储代次还是缓冲读进来时的那个，才写；否则拒绝（[`Written::Refused`]），由调用方把缓冲清掉。清除数据、卸载、撤销 `persist_data` 都在同一把锁里删文件、把代次加 1（[`clear_locked`]），所以输入法进程不会把已经清掉的数据写回去。
 //! - **读**不加锁：写入方整份原子替换。文件不在、读不出、是链接或超过上限时按空的处理：截断会交给插件一段它没写过的字节。
 //! - 跨进程（IBus 和 Fcitx5 同时在跑）以最后写盘的为准。
@@ -9,7 +9,7 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use msime_script_runtime::{limits, Capability};
+use msime_engine_runtime::scripts::{limits, Capability};
 
 use super::import::{lock_plugin_root, RootWrites};
 use super::script_grants::{self, ScriptGrantError};

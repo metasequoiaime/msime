@@ -1,0 +1,30 @@
+title:
+  message: 联系人
+  description: The page's title in the navigation and its header.
+keywords:
+  message: 联系人 电话本 导入 @ 名单 手机号
+  description: Space-separated words settings search also finds the page by.
+group: 联系人
+groupHelp: 名单供输入法本地匹配，数据只保存在本机。导入会替换本机已保存的名单。
+loading: 正在读取联系人名单…
+loadFailed: 联系人名单读取失败，请稍后重试。
+saved:
+  message: "已保存 {count} 个联系人"
+  description: How many entries the mention list holds; count is the number.
+import: 导入联系人
+importHelp: 首次点击时才申请读取联系人权限。
+importButton: 导入
+refresh: 刷新联系人
+refreshHelp: 重新读取电话本并替换本机名单。
+refreshButton: 刷新
+clear: 清空联系人
+clearHelp: 删除已导入的联系人，不影响系统电话本。
+clearButton: 清空
+denied: 没有联系人权限，未导入电话本
+readFailed: 读取联系人失败，请稍后重试
+imported:
+  message: "已导入 {count} 个联系人"
+  description: After an import; count is how many contacts were saved.
+saveFailed: 联系人名单保存失败，请稍后重试
+cleared: 已清空联系人
+clearFailed: 联系人名单清空失败，请稍后重试

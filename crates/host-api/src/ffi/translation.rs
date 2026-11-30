@@ -4,6 +4,7 @@
 
 use crate::*;
 use msime_client_core::is_bounded_text;
+use msime_engine_runtime::session::online::OnlineApplied;
 
 fn traditional_retry_inputs(
     candidates: &[(String, u8)],
@@ -526,15 +527,14 @@ pub unsafe extern "C" fn msime_client_apply_translations(
             return Err("translation entries exceed limits".into());
         }
         with_session(handle, |session| {
-            let pending = session.lifecycle_begin(lifecycle::Call::SideChannel);
-            let applied = session.runtime.apply_translation_answers(
+            let (input, mut steps) = session.split(None);
+            let OnlineApplied { applied, view } = input.apply_translations(
                 generation,
                 values
                     .into_iter()
                     .map(|item| (item.text, item.translation, item.gloss)),
+                &mut steps,
             );
-            let view = session.runtime.view();
-            session.lifecycle_view(pending, &view);
             Ok(json!({"applied": applied, "view": view}))
         })
     })

@@ -1,0 +1,582 @@
+[
+ {
+  "id": "WP0-R",
+  "title": "Rust dispatch foundation: msime_client_call, jobs, events, host RPC, settings-host and host-bridge skeletons",
+  "owns": [
+   "crates/host-api/src/dispatch/",
+   "crates/host-api/src/lib.rs (only the line `pub mod dispatch;`)",
+   "crates/host-api/Cargo.toml (only the new `dispatch-test` feature)",
+   "crates/host-api/include/msime_client.h (only the appended msime_client_call section)",
+   "crates/host-bridge/",
+   "crates/settings-host/Cargo.toml",
+   "crates/settings-host/src/lib.rs",
+   "crates/settings-host/src/registry.rs",
+   "crates/settings-host/src/settings.rs",
+   "crates/settings-host/src/{macos_shell,macos_input,macos_apps,macos_translation,macos_quiesce,windows_shell,linux_shell,linux_runtime,linux_credentials,linux_dictionary,linux_setup,linux_data_directory,desktop_voice,desktop_monitor}.rs (empty skeletons, transferred after merge)",
+   "crates/client-services/src/lib.rs (only mod lines for linux_runtime_options, linux_setup, linux_data_directory, desktop_monitor)",
+   "crates/client-services/src/{linux_runtime_options,linux_setup,linux_data_directory,desktop_monitor}.rs (empty, transferred)",
+   "crates/client-providers/src/lib.rs (only mod line for credentials_file)",
+   "crates/client-providers/src/credentials_file.rs (empty, transferred)",
+   "crates/host-macos/src/lib.rs (only mod line for global_voice)",
+   "crates/host-macos/src/global_voice.rs (empty, transferred)",
+   "Cargo.toml (workspace members/default-members)",
+   "Cargo.lock"
+  ],
+  "depends": [],
+  "prompt_brief": "Implement wire contract v1 exactly as section 2.6 of the design. Add `pub mod dispatch;` to crates/host-api/src/lib.rs with the public surface: register(Method), Origin{Builtin<HostApiExt<SettingsHost}, Flags{JOB_REQUIRED,JOB_ALLOWED,CANCELLABLE,ACCEPTS_STORE,WRITES_PREFERENCES}, Request{params,job:Option<&JobCtx>}, JobCtx{id,is_cancelled,progress,delta,emit}, envelope_ok/envelope_err, catch (panic-safe, yields 'internal runtime failure'), emit_event, host_call/host_serves, add_post_hook. Export #[no_mangle] msime_client_call. table.rs has one line per export with its own #[cfg], shape (buf/void/multi), per-arg enc (json/text/opt_text/u64/i32/bool), ret, job, cancel, store and writes_preferences. Write an explicit excluded list (session-handle-first exports, the 6 unadapted callback exports, and the process-global list in section 2.6). The parity test compares by text, the way src/tests.rs:15886-15908 does: Rust #[no_mangle] exports plus call must equal table plus excluded, with no hard-coded counts. Jobs: 8 workers, queue 64, result retention of 128 entries / 15 min / 128 MiB total, dispatch_job_pending while running, and the cancel map with action.operation detection and client_agent copying. Events: ring of 1024, per-job progress coalescing, any enqueue wakes events.poll, dropped flag. events.watch polls revision and mtime once a second. host.serve, host.reply and host_call with a 20 s default timeout. Under feature dispatch-test, add debug.echo, debug.progress, debug.host_call and debug.cancel_probe. Reject empty ids for resource_pack_cancel and local_translation_cancel. Map -1 to {ok:false,error:'invalid'} for typing_statistics_enabled and vocabulary_due_count. Do not install a diagnostic sink. Create the crate settings-host (cdylib, #![allow(unsafe_code)], deps: host-api with local-translation on desktop, client-core, client-services, client-providers, serde_json, host-macos on macos, host-windows on windows). It exports msime_settings_host_abi, _init, _call and _string_free; registry.rs provides register_desktop; settings.rs provides settings.host_capabilities, settings.restored_draft, settings.save_preferences (no Linux hook yet), settings.read_skin_stylesheet, settings.validate_shuangpin_custom_profile, settings.builtin_shuangpin_table, settings.export_personal_vocabulary and settings.oobe_status. Create crates/host-bridge (JSON lines over stdio, thread pool, exit on EOF, feature dispatch-test). Create every empty skeleton file listed in owns, with its mod line behind the right cfg, so later packages never touch shared lib.rs or Cargo files. Private experiment: no push, no PR, no issue. Cargo only through rbuild because the local disk is under 50 GB.",
+  "verify": [
+   "rbuild cargo test -p msime-host-api dispatch",
+   "rbuild cargo test -p msime-host-api --features dispatch-test dispatch",
+   "rbuild cargo test -p msime-host-bridge --features dispatch-test",
+   "rbuild cargo test -p msime-settings-host",
+   "rbuild cargo clippy -p msime-host-api -p msime-host-bridge -p msime-settings-host --all-targets -- -D warnings",
+   "rbuild cargo check -p msime-settings-host --target x86_64-pc-windows-gnu",
+   "rbuild --pull target/debug/libmsime_settings_host.dylib -- cargo build -p msime-settings-host && nm -gU target/debug/libmsime_settings_host.dylib | grep -E '_msime_settings_host_(abi|init|call|string_free)$'"
+  ],
+  "done": [
+   "Text-based parity test passes on macOS, Linux and Windows targets with no hard-coded counts",
+   "debug.progress coalesces progress, job.result returns dispatch_job_pending before done and dispatch_unknown_job after it is taken, and the cancel map is covered by table-driven tests using debug.* only",
+   "events.poll returns dropped:true when after is older than the oldest event, and returns within 100 ms when a host.call is enqueued during a 25 s wait",
+   "host_call returns host_unavailable for an op nobody serves and host_timeout after the deadline",
+   "A u64 param equal to 2^53 is rejected with dispatch_invalid_params; empty cancel ids are rejected",
+   "A panic inside a handler yields {ok:false,error:'internal runtime failure'}",
+   "settings-host exports its four symbols on macOS (nm) and the Windows gnu target checks"
+  ]
+ },
+ {
+  "id": "WP0-G",
+  "title": "Go app foundation: module, transports, client, shell, widgets, page frames, handwriting end-to-end page",
+  "owns": [
+   "apps/settings-nsgo/go.mod",
+   "apps/settings-nsgo/go.sum",
+   "apps/settings-nsgo/nsgo.yaml",
+   "apps/settings-nsgo/.gitignore",
+   "apps/settings-nsgo/main.go",
+   "apps/settings-nsgo/locales/",
+   "apps/settings-nsgo/internal/rust/",
+   "apps/settings-nsgo/internal/hostenv/",
+   "apps/settings-nsgo/internal/instance/",
+   "apps/settings-nsgo/internal/prefs/",
+   "apps/settings-nsgo/internal/caps/",
+   "apps/settings-nsgo/internal/shell/",
+   "apps/settings-nsgo/internal/widgets/{row,switchrow,selectrow,sliderrow,textrow,secretrow,colorrow,filerow,banner,packrow,hotkey,reorder}/",
+   "apps/settings-nsgo/internal/theme/theme.go",
+   "apps/settings-nsgo/internal/platform/{native.go,platform.go,preflight_other.go}",
+   "apps/settings-nsgo/internal/platform/{shell_macos.go,shell_windows.go,shell_desktoplinux.go,preflight_desktoplinux.go,shell_ios.go,shell_android.go} (initial versions, transferred to P-* after merge)",
+   "apps/settings-nsgo/internal/legacy/",
+   "apps/settings-nsgo/internal/pages/all/",
+   "apps/settings-nsgo/internal/pages/input/{frame.go,locales/}",
+   "apps/settings-nsgo/internal/pages/skin/{frame.go,locales/}",
+   "apps/settings-nsgo/internal/pages/community/{frame.go,locales/}",
+   "apps/settings-nsgo/internal/pages/handwriting/",
+   "apps/settings-nsgo/internal/pages/<every other page package>/{page.go,locales/} (initial legacy.Fallback versions, transferred)"
+  ],
+  "depends": [
+   "WP0-R"
+  ],
+  "prompt_brief": "Build apps/settings-nsgo per sections 2.3, 2.4, 2.5 and 2.7. go.mod: go 1.26.0, nsgo pinned to v0.0.0-20261114081444-3f45b10448ad, purego v0.11.2, and `tool github.com/nsgo-dev/nsgo/cmd/nsgo`. nsgo.yaml: i18n.source zh-Hans, build.output out, build.installers false. Transports: transport_purego.go binds msime_settings_host_{abi,init,call,string_free} and returns *byte, never uintptr, so vet passes; open_unix.go uses purego.Dlopen; open_windows.go uses syscall.LoadDLL plus purego.RegisterFunc; transport_ios.go uses cgo against crates/host-api/include and leaves symbols for the app link; transport_hostchannel.go binds to the root scope, posts to it, uses CallHostTimeout with timeout wait_ms+15s for events.poll and 120 s otherwise, and also selects on ctx.Done; transport_stdio.go is used only when MSIME_HOST_BRIDGE is set. The Client API is as in section 2.4. Call and Wait return ErrGraphGoroutine on the graph goroutine. Pump: a dedicated goroutine long-polls; host.call events are handled on their own goroutines and replied with host.reply. Mobile session_store is injected into store:true methods. hostenv reads --route= then MSIME_CLIENT_ROUTE, MSIME_CLIENT_HOST_OPTIONS, MSIME_HOST_LIBRARY and settings.host_paths. instance does AF_UNIX forwarding, then Router and cx.MainWindow().Focus(). Shell: SidebarShell on desktop with 6 groups, merged pages and sub-page parents from settings-page-registry.ts; on iOS/Android an embedded base.Nav stack, no TabShell. widgets/row implements the '?' rule with ui.HoverCard{Trigger: ui.IconButton}, pin on click on desktop, group-title '?', only the control disabled. Page frames input, skin and community expose RegisterTab registries. Each page package gets its own locales catalog generated by `go tool nsgo i18n` (no custom merge tool). Every page package starts as legacy.Fallback(id). shell_macos.go (//go:build darwin && !ios) implements OpenPanel, OpenLegacy, OpenURL and OpenDirectory by launching the Tauri app; the other OS shell files report those capabilities as unavailable so the UI hides the buttons. Use explicit //go:build lines (linux && !android, darwin && !ios). The handwriting page has the board theme select and 'open recognition board' (desktop only); the wait-time, stroke-width and colour controls are HarmonyOS-only MobileKeyboardFeedback in React and are not shared preferences, so they are not ported, using load_preferences, settings.save_preferences, events.watch and settings.host_capabilities. Private experiment: no push, no PR, no issue, no upload.",
+  "verify": [
+   "cd apps/settings-nsgo && GOTOOLCHAIN=go1.26.0 CGO_ENABLED=0 go vet ./... && GOTOOLCHAIN=go1.26.0 CGO_ENABLED=0 go test ./...",
+   "cd apps/settings-nsgo && for t in windows/amd64 linux/amd64 android/arm64; do GOOS=${t%/*} GOARCH=${t#*/} GOTOOLCHAIN=go1.26.0 CGO_ENABLED=0 go build ./... || exit 1; done",
+   "cd apps/settings-nsgo && GOTOOLCHAIN=go1.26.0 GOOS=darwin GOARCH=arm64 CGO_ENABLED=1 go build -tags ios,nsgoembed ./internal/...",
+   "cd apps/settings-nsgo && sum() { find . -name catalog_gen.go -exec shasum {} + | sort | shasum; } && before=$(sum) && for d in $(find . -name zh-Hans.yaml -exec dirname {} \\; | sort); do GOTOOLCHAIN=go1.26.0 go tool nsgo i18n $d || exit 1; done && test \"$before\" = \"$(sum)\"",
+   "rbuild --pull target/debug/msime-host-bridge -- cargo build -p msime-host-bridge --features dispatch-test && cd apps/settings-nsgo && MSIME_HOST_BRIDGE=$PWD/../../target/debug/msime-host-bridge GOTOOLCHAIN=go1.26.0 CGO_ENABLED=0 go test -tags bridge ./...",
+   "cd apps/settings-nsgo && GOTOOLCHAIN=go1.26.0 go tool nsgo build -target macos_arm64 && open -n --env MSIME_HOST_LIBRARY=<pulled dylib> --env MSIME_CLIENT_HOST_OPTIONS=<abs> -a out/<app> --args --route=settings:handwriting"
+  ],
+  "done": [
+   "All Go gates pass: vet, test, 3 CGO=0 cross builds, Catalyst compile, catalogs stable",
+   "The bridge-tagged tests cover a job round trip, progress coalescing, cancel, events.poll dropped recovery, and host.call to host.reply",
+   "Handwriting page: choosing the board theme (handwriting_theme) bumps the revision by 1 and writes the right value (re-scoped from 'moving a slider': the React page's recognition delay, stroke colour and stroke width are MobileKeyboardFeedback, rendered only for HarmonyOS in packages/ui/src/settings/handwriting-settings-section.tsx, and Android and iOS keep them outside the shared preferences document, so the desktop page has no shared-preference slider; the first page package with one, such as the candidate window page, carries the slider end-to-end check through prefs.Store and settings.save_preferences); an external write triggers preferences.changed and the UI refreshes; a conflict shows the banner; '?' opens, has the right label and stays pressable when the row is disabled",
+   "Route aliases settings:mcp->ai and settings:feedback->about work on desktop; an unknown route falls back to settings",
+   "Calling Client.Call on the graph goroutine returns ErrGraphGoroutine (nsgotest)",
+   "On macOS the NSGo handwriting page reads and writes the shared preferences and Tauri shows the same value (settings.host_paths answers from the HostOptions document by default; P-mac may install a stricter resolver)"
+  ]
+ },
+ {
+  "id": "WP1",
+  "title": "Input schemes, shuangpin/nine-key/helpcode/wubi editors, scheme resource packs",
+  "owns": [
+   "apps/settings-nsgo/internal/pages/input/scheme/",
+   "crates/host-api/src/dispatch/ext/input.rs",
+   "crates/settings-host/src/macos_input.rs"
+  ],
+  "depends": [
+   "WP0-R",
+   "WP0-G"
+  ],
+  "prompt_brief": "Port the input page's scheme tab and its sub-pages (custom shuangpin key editor, nine-key shuangpin, helpcode page, wubi lookup, scheme resource packs) from packages/ui/src/settings/pages/input-page.tsx, input-tabs.ts, input-scheme-settings-content.tsx, pages/helpcode-page.tsx and settings/{shuangpin,nine,helpcode,wubi,custom,resource}-*. Register the tab through input.RegisterTab. Methods: resource_packs; job resource_pack_install, cancellable via resource_pack_cancel; resource_pack_remove; job resource_pack_check_grammar_updates; settings.validate_shuangpin_custom_profile; settings.builtin_shuangpin_table; nine_key_shuangpin_layout; shuangpin_key_hints; shuangpin_zero_initials; helpcode_schemas; settings_dictionary with the wubi_codes action; macos.enabled_input_modes and macos.shuangpin_keymap_legacy, implemented in settings-host/src/macos_input.rs via register_desktop. Use widgets/packrow for downloads. Respect the '?' rule. Private experiment: no push, no PR, no issue.",
+  "verify": [
+   "cd apps/settings-nsgo && GOTOOLCHAIN=go1.26.0 CGO_ENABLED=0 go vet ./... && GOTOOLCHAIN=go1.26.0 CGO_ENABLED=0 go test ./internal/pages/input/...",
+   "cd apps/settings-nsgo && MSIME_HOST_BRIDGE=$PWD/../../target/debug/msime-host-bridge GOTOOLCHAIN=go1.26.0 CGO_ENABLED=0 go test -tags bridge ./internal/pages/input/scheme/...",
+   "rbuild cargo test -p msime-host-api dispatch::ext::input",
+   "rbuild cargo clippy -p msime-host-api -p msime-settings-host --all-targets -- -D warnings"
+  ],
+  "done": [
+   "Switching the shuangpin scheme writes the correct preference",
+   "Custom key conflicts show the issues Rust returns, in the offending cells",
+   "Resource-pack install progress reaches 100% and cancel works",
+   "'Restore built-in table' equals settings.builtin_shuangpin_table",
+   "The rust.CheckMethods test passes for every method this package uses"
+  ]
+ },
+ {
+  "id": "WP2",
+  "title": "Input habits tabs (mode, selection, candidates, output, advanced) and shortcuts",
+  "owns": [
+   "apps/settings-nsgo/internal/pages/input/habits/",
+   "apps/settings-nsgo/internal/pages/shortcuts/",
+   "crates/settings-host/src/macos_apps.rs"
+  ],
+  "depends": [
+   "WP0-R",
+   "WP0-G"
+  ],
+  "prompt_brief": "Port the input page's mode, selection/paging, candidates/association, output and advanced tabs (fuzzy pinyin, quick modes, app exceptions, Vim) and the shortcuts page from settings/{fuzzy,app-input-mode-rules,keybinding,shortcuts,mixed,learning,frequency,candidate-paging,select}-* and pages/shortcuts-page.tsx. Register the tabs through input.RegisterTab. The hotkey recorder uses widgets/hotkey with check_toggle_hotkey and toggle_hotkey_chords; lone-modifier toggles use a select. For app exceptions on macOS, pick the .app with core.Scope.PickFiles, then call macos.application_info {path} -> {bundle_identifier, display_name}, implemented in settings-host/src/macos_apps.rs with host_macos::bundle_identifier_at and display_name_at. Never use pick_application: it requires the AppKit main thread. Private experiment.",
+  "verify": [
+   "cd apps/settings-nsgo && GOTOOLCHAIN=go1.26.0 CGO_ENABLED=0 go vet ./... && GOTOOLCHAIN=go1.26.0 CGO_ENABLED=0 go test ./internal/pages/input/habits/... ./internal/pages/shortcuts/...",
+   "cd apps/settings-nsgo && MSIME_HOST_BRIDGE=$PWD/../../target/debug/msime-host-bridge GOTOOLCHAIN=go1.26.0 CGO_ENABLED=0 go test -tags bridge ./internal/pages/input/habits/... ./internal/pages/shortcuts/...",
+   "rbuild cargo clippy -p msime-settings-host --all-targets -- -D warnings"
+  ],
+  "done": [
+   "Recording yields chords like ctrl+shift+KeyJ, and conflicts show the owner",
+   "Fuzzy-pinyin toggles write correctly",
+   "On macOS, adding and removing an app exception stores the bundle id"
+  ]
+ },
+ {
+  "id": "WP3",
+  "title": "Expression (punctuation, translation, sentence/grammar models), AI, MCP, chat; Linux credentials move",
+  "owns": [
+   "apps/settings-nsgo/internal/pages/{expression,ai,mcp,chat}/",
+   "crates/host-api/src/dispatch/ext/providers.rs",
+   "crates/settings-host/src/{linux_credentials,macos_translation}.rs",
+   "crates/client-providers/src/credentials_file.rs",
+   "apps/desktop/src-tauri/src/platform/linux/linux_provider_credentials.rs"
+  ],
+  "depends": [
+   "WP0-R",
+   "WP0-G"
+  ],
+  "prompt_brief": "Port pages expression, ai, mcp and chat (pages/{expression,ai,mcp}-page.tsx, expression-tabs.ts, ai-tabs.ts, settings/{punctuation,translation,tencent,niutrans,sentence,ai,mcp,credential,endpoint,provider,secret}-*, packages/ui/src/chat/*). Methods: translation_endpoint_issue, ai_endpoint_check, ai_provider_catalog, ai_provider_update; jobs test_api_credential, ai_models, ai_test and mcp_install; mcp_status; job account_chat_stream with job.delta, cancelled via account_chat_cancel; account with action.operation chat_models; jobs local_translation, local_translation_batch and local_translation_query; local_translation_catalog; local_translation_settings. macOS: macos.on_device_translation_languages and macos.open_translation_language_settings. Linux: linux.provider_credentials_status, linux.save_*_credential and linux.clear_*_credential, plus socket variants of test_api_credential, ai_models and ai_test. Move the credential file logic from the Tauri linux_provider_credentials.rs into client-providers credentials_file.rs (mode 0600) and leave the Tauri module as a thin caller. Do not touch Tauri lib.rs. Secrets never echo back. Private experiment.",
+  "verify": [
+   "cd apps/settings-nsgo && GOTOOLCHAIN=go1.26.0 CGO_ENABLED=0 go vet ./... && GOTOOLCHAIN=go1.26.0 CGO_ENABLED=0 go test ./internal/pages/expression/... ./internal/pages/ai/... ./internal/pages/mcp/... ./internal/pages/chat/...",
+   "rbuild cargo test -p msime-client-providers credentials_file",
+   "rbuild cargo test -p msime-host-api dispatch::ext::providers",
+   "rbuild cargo clippy -p msime-client-providers -p msime-host-api -p msime-settings-host --all-targets -- -D warnings",
+   "rbuild scripts/verify-local.sh --quick"
+  ],
+  "done": [
+   "Secret fields never show plaintext",
+   "A credential test longer than 30 s runs as a job without blocking the UI and can be cancelled",
+   "Chat streaming can be stopped",
+   "The Linux credential file is 0600, and the Tauri Linux credential behaviour is unchanged"
+  ]
+ },
+ {
+  "id": "WP4",
+  "title": "Appearance, floating toolbar, skin local/theme tabs, app theme",
+  "owns": [
+   "apps/settings-nsgo/internal/pages/{appearance,floatingtoolbar}/",
+   "apps/settings-nsgo/internal/pages/skin/{local,theme}/",
+   "apps/settings-nsgo/internal/widgets/{candidatepreview,toolbarpreview,fontpicker}/",
+   "apps/settings-nsgo/internal/theme/apptheme.go",
+   "crates/host-api/src/dispatch/ext/skin.rs"
+  ],
+  "depends": [
+   "WP0-R",
+   "WP0-G"
+  ],
+  "prompt_brief": "Port pages appearance and floating-toolbar, and the skin page's light/dark, custom theme and local skins tabs (register them through skin.RegisterTab), from pages/{appearance,floating-toolbar,skin}-page.tsx, candidate-tabs.ts, desktop-skin-tabs.ts, settings/{candidate,floating,preedit,window,theme,skin}-* and packages/ui/src/{candidate,theme}/*. Methods: skin_catalog, skin_delete, skin_resource, skin_toolbar_stylesheet, settings.read_skin_stylesheet, job skin_import, resolve_theme, theme_catalog, app_theme_catalog, resolve_app_theme, candidate_color_update, list_font_families, resolve_font_families. The candidate preview uses core.View and core.Text; nine-slice images use core.Canvas with DrawImageFrom; APNG shows only the first frame on Windows and Linux. apptheme.go drives the app's own colours from the user's app_theme preference through resolve_app_theme. The Linux skin catalog is republished by P-lin's post-hooks, so do not call it here. Private experiment.",
+  "verify": [
+   "cd apps/settings-nsgo && GOTOOLCHAIN=go1.26.0 CGO_ENABLED=0 go vet ./... && GOTOOLCHAIN=go1.26.0 CGO_ENABLED=0 go test ./internal/pages/appearance/... ./internal/pages/floatingtoolbar/... ./internal/pages/skin/local/... ./internal/pages/skin/theme/... ./internal/widgets/... ./internal/theme/...",
+   "rbuild cargo test -p msime-host-api dispatch::ext::skin"
+  ],
+  "done": [
+   "Switching skins changes the preview according to resolve_theme",
+   "An unavailable font catalog shows the unsupported state",
+   "The app theme follows the app_theme preference and dark mode"
+  ]
+ },
+ {
+  "id": "WP5",
+  "title": "Skin editor, keyboard skin designer, AI skin, community skins",
+  "owns": [
+   "apps/settings-nsgo/internal/pages/skin/{editor,ai,community}/",
+   "apps/settings-nsgo/internal/pages/community/skins/"
+  ],
+  "depends": [
+   "WP0-R",
+   "WP0-G",
+   "WP4"
+  ],
+  "prompt_brief": "Port the candidate skin editor, touch keyboard skin designer, AI skin and community skins from packages/ui/src/skin/*, community/{candidate-skin-*,community-candidate-skin-*,community-skin-*} and keyboard/{touch-keyboard-skin-*,ai-skin-generation.tsx,use-ai-skin-generation.ts,touch-skin-*}. Register skin tabs via skin.RegisterTab and the community tab via community.RegisterTab. Methods: candidate_skin_editor, custom_skin_library, keyboard_skin_design, keyboard_skin_trial, skin_package; job ai_skin_generate, cancelled via ai_skin_cancel with request_id, result up to about 30 MiB; ai_skin_job; ai_skin_plan; community with the candidate_skin_* and skin_* operations; job community_skin_install. On mobile, session_store is injected automatically. Reuse widgets/candidatepreview. Private experiment.",
+  "verify": [
+   "cd apps/settings-nsgo && GOTOOLCHAIN=go1.26.0 CGO_ENABLED=0 go vet ./... && GOTOOLCHAIN=go1.26.0 CGO_ENABLED=0 go test ./internal/pages/skin/editor/... ./internal/pages/skin/ai/... ./internal/pages/skin/community/... ./internal/pages/community/skins/..."
+  ],
+  "done": [
+   "A newly created skin appears in the local list",
+   "AI generation can be cancelled",
+   "Publish-dialog validation matches the Rust error codes (recorded transport)"
+  ]
+ },
+ {
+  "id": "WP6",
+  "title": "Screen keyboard, key feedback, touch layouts, key layout styles (Android), tablet (iOS)",
+  "owns": [
+   "apps/settings-nsgo/internal/pages/{screenkeyboard,keylayoutstyles,tablet}/",
+   "apps/settings-nsgo/internal/widgets/keyboardpreview/"
+  ],
+  "depends": [
+   "WP0-R",
+   "WP0-G"
+  ],
+  "prompt_brief": "Port pages/screen-keyboard-page.tsx, settings/{screen,touch,mobile}-*, keyboard/{screen-keyboard-preview.tsx,keyboard-layouts.ts,touch-key-layout-styles.ts}, Android KeyLayoutStylesPage.java and iOS TabletSettingsView. Methods: key_sound_pack, music_pack, text_trackpad_options, touch_quick_symbols, and migrate_android_key_layout (Android only). Open the keyboard panel through the platform shell's OpenPanel('keyboard'). Reordering uses widgets/reorder (drag plus up/down buttons). Hide desktop-only items on mobile. Private experiment.",
+  "verify": [
+   "cd apps/settings-nsgo && GOTOOLCHAIN=go1.26.0 CGO_ENABLED=0 go vet ./... && GOTOOLCHAIN=go1.26.0 CGO_ENABLED=0 go test ./internal/pages/screenkeyboard/... ./internal/pages/keylayoutstyles/... ./internal/pages/tablet/... ./internal/widgets/keyboardpreview/..."
+  ],
+  "done": [
+   "Sidebar order can be changed by drag and by buttons, and the result is persisted",
+   "Desktop-only items are hidden on mobile"
+  ]
+ },
+ {
+  "id": "WP7",
+  "title": "Voice page, local models, capture devices",
+  "owns": [
+   "apps/settings-nsgo/internal/pages/voice/",
+   "crates/settings-host/src/desktop_voice.rs"
+  ],
+  "depends": [
+   "WP0-R",
+   "WP0-G"
+  ],
+  "prompt_brief": "Port pages/voice-page.tsx, voice-settings-content.tsx, settings/{voice,doubao,polish,model,local}-* and packages/ui/src/voice/*. Methods: voice_provider_catalog, voice_provider_update, voice_endpoint_issue, voice_credential_issue, voice_model_setting_check, job test_voice_credential, voice_local_models, job voice_local_model_install (cancelled via voice_local_model_cancel, request shape per msime_client.h:710), voice_local_model_remove, job voice_local_model_import (pick the directory with core.Scope.PickFiles, never host_macos::pick_voice_model_directory), voice_hotwords. Capture devices: voice_capture_devices on Windows; desktop.voice_capture_devices on macOS and Linux, in settings-host/src/desktop_voice.rs (macOS through host_macos::voice_capture_devices, Linux ported from Tauri linux_audio_devices.rs without editing that file). Push-to-talk reuses widgets/hotkey; downloads use widgets/packrow. Private experiment.",
+  "verify": [
+   "cd apps/settings-nsgo && GOTOOLCHAIN=go1.26.0 CGO_ENABLED=0 go vet ./... && GOTOOLCHAIN=go1.26.0 CGO_ENABLED=0 go test ./internal/pages/voice/...",
+   "rbuild cargo clippy -p msime-settings-host --all-targets -- -D warnings"
+  ],
+  "done": [
+   "Model downloads can be cancelled",
+   "Fields are cleared on provider switch the same way Rust does it",
+   "Capture devices are listed on macOS"
+  ]
+ },
+ {
+  "id": "WP8",
+  "title": "Dictionary (browse, manage, cloud, sync) and vocabulary",
+  "owns": [
+   "apps/settings-nsgo/internal/pages/{dictionary,vocabulary}/",
+   "crates/host-api/src/dispatch/ext/dictionary.rs",
+   "crates/settings-host/src/{macos_quiesce,linux_dictionary}.rs"
+  ],
+  "depends": [
+   "WP0-R",
+   "WP0-G"
+  ],
+  "prompt_brief": "Port pages/dictionary-page.tsx, dictionary-tabs.ts, settings/dictionary-* and packages/ui/src/dictionary/*; locate the vocabulary React page with grep. Methods: job settings_dictionary (browse, list, edit, import, export and the other actions), dictionary_scel_text, job dictionary_sync, job cloud_dictionary, job dictionary_collections, vocabulary_review, settings.export_personal_vocabulary, personal_wordbook_add, read_aloud_text. In settings-host, register desktop overrides for the settings_dictionary write actions: macOS writes the quiesce lease and calls host_macos::quiesce_input_sessions (no main-thread requirement); Linux needs no write override (dictionary.settings and dictionary.sync already hold the IBus and Fcitx5 hosts off through the shared quiesce lease) and adds linux.read_aloud through spd-say. linux.dictionary_downloads and job linux.run_dictionary_update moved to WP12: both run msime-linux-setup through the runner WP12 moves into client-services, and only account/linux-setup-page.tsx calls them. Import and export go through PickFiles and SaveFile. Private experiment.",
+  "verify": [
+   "cd apps/settings-nsgo && GOTOOLCHAIN=go1.26.0 CGO_ENABLED=0 go vet ./... && GOTOOLCHAIN=go1.26.0 CGO_ENABLED=0 go test ./internal/pages/dictionary/... ./internal/pages/vocabulary/...",
+   "rbuild cargo test -p msime-host-api dispatch::ext::dictionary",
+   "rbuild cargo clippy -p msime-host-api -p msime-settings-host --all-targets -- -D warnings"
+  ],
+  "done": [
+   "The paged table supports edit and delete",
+   "Import and export work through the native pickers",
+   "On macOS, the IME releases dictionary sessions during writes",
+   "Read-aloud is hidden where unavailable"
+  ]
+ },
+ {
+  "id": "WP9",
+  "title": "Clipboard settings/history and typing statistics",
+  "owns": [
+   "apps/settings-nsgo/internal/pages/{tools,typingstats}/",
+   "apps/settings-nsgo/internal/widgets/{chart,heatmap}/"
+  ],
+  "depends": [
+   "WP0-R",
+   "WP0-G"
+  ],
+  "prompt_brief": "Port pages/tools-page.tsx and settings/{clipboard,statistics,typing,cloud}-*. Methods: desktop_clipboard_history, mobile_clipboard_history, load_clipboard_history and remove_clipboard_history (Linux), account_cloud_clipboard, relay_cloud_clipboard, cloud_clipboard_webdav_probe, typing_statistics, and account with the typing_upload* operations. Subscribe to clipboard_history.changed via events.watch {clipboard_directory}. Charts are built on base/plot. On mobile, call native.authenticate before entering statistics or clipboard history. Capture itself is WP14's job. Private experiment.",
+  "verify": [
+   "cd apps/settings-nsgo && GOTOOLCHAIN=go1.26.0 CGO_ENABLED=0 go vet ./... && GOTOOLCHAIN=go1.26.0 CGO_ENABLED=0 go test ./internal/pages/tools/... ./internal/pages/typingstats/... ./internal/widgets/chart/... ./internal/widgets/heatmap/..."
+  ],
+  "done": [
+   "Heatmap and trend data match typing_statistics",
+   "Pin, delete and copy work",
+   "The mobile authentication gate is enforced"
+  ]
+ },
+ {
+  "id": "WP10",
+  "title": "Plugins and community plugins",
+  "owns": [
+   "apps/settings-nsgo/internal/pages/plugins/",
+   "apps/settings-nsgo/internal/pages/community/plugins/"
+  ],
+  "depends": [
+   "WP0-R",
+   "WP0-G"
+  ],
+  "prompt_brief": "Port pages/plugins-page.tsx, settings/plugin-* and community/community-plugin-*. Methods: all plugins operations (catalog, import, remove, authoring_*, mentions, script_*, reorder) and community with the plugin_* operations. Register the community tab via community.RegisterTab. Reordering uses widgets/reorder. Script grants go through a confirmation dialog. Private experiment.",
+  "verify": [
+   "cd apps/settings-nsgo && GOTOOLCHAIN=go1.26.0 CGO_ENABLED=0 go vet ./... && GOTOOLCHAIN=go1.26.0 CGO_ENABLED=0 go test ./internal/pages/plugins/... ./internal/pages/community/plugins/..."
+  ],
+  "done": [
+   "The script grant dialog works",
+   "Drag-reorder is persisted",
+   "Bulk add in the plugin editor works"
+  ]
+ },
+ {
+  "id": "WP11",
+  "title": "Account, community home and resources, privacy, blocked authors; Google login via host.call",
+  "owns": [
+   "apps/settings-nsgo/internal/pages/{account,blockedauthors,privacy}/",
+   "apps/settings-nsgo/internal/pages/community/{home,resources}/",
+   "crates/host-api/src/dispatch/ext/account.rs",
+   "crates/host-api/src/ffi/account.rs (only the non-Windows open_browser at lines 351-356)"
+  ],
+  "depends": [
+   "WP0-R",
+   "WP0-G"
+  ],
+  "prompt_brief": "Port packages/ui/src/account/* (except the macOS install, Linux setup and onboarding pages), settings/settings-account-page.tsx, community/{community-resource-*,community-block*,community-report*} and pages/{blocked-authors,privacy}-page.tsx. Methods: account (request_code, login, job google_login, preferences_*, qq_link*, sessions_list and so on, always with the operation inside action), account_name, client_agent, community with the resource_*, report and block* operations, community_resource_library. Desktop uses directory mode with settings.host_paths.account_directory; mobile uses the injected session_store. Change the non-Windows open_browser in ffi/account.rs: when dispatch::host_serves(\"open_url\") is true, call dispatch::host_call(\"open_url\", {url}); otherwise keep Err(Unavailable). The Go side does ServeHost(\"open_url\") with cx.OpenURL. Show retry_after_seconds. Private experiment.",
+  "verify": [
+   "cd apps/settings-nsgo && GOTOOLCHAIN=go1.26.0 CGO_ENABLED=0 go vet ./... && GOTOOLCHAIN=go1.26.0 CGO_ENABLED=0 go test ./internal/pages/account/... ./internal/pages/blockedauthors/... ./internal/pages/privacy/... ./internal/pages/community/home/... ./internal/pages/community/resources/...",
+   "rbuild cargo test -p msime-host-api --features dispatch-test account",
+   "rbuild cargo clippy -p msime-host-api --all-targets -- -D warnings"
+  ],
+  "done": [
+   "Email-code login request shapes are correct (recorded transport)",
+   "google_login on macOS and Linux emits host.call open_url when served, and is unchanged when not served",
+   "google_login cancel reaches the same session (client_agent copied)",
+   "retry_after_seconds is displayed"
+  ]
+ },
+ {
+  "id": "WP12",
+  "title": "Support pages, Linux setup and data directory (macOS install flows stay legacy)",
+  "owns": [
+   "apps/settings-nsgo/internal/pages/{developer,about,feedback,help,usagereporting,download}/",
+   "crates/host-api/src/dispatch/ext/support.rs",
+   "crates/settings-host/src/{linux_setup,linux_data_directory}.rs",
+   "crates/client-services/src/{linux_setup,linux_data_directory}.rs",
+   "apps/desktop/src-tauri/src/platform/linux/{linux_setup,linux_data_directory}.rs"
+  ],
+  "depends": [
+   "WP0-R",
+   "WP0-G"
+  ],
+  "prompt_brief": "Port pages/{developer,about,feedback,usage-reporting,download}-page.tsx, help-settings-page.tsx, about-tabs.ts, settings/{about,feedback,diagnostic,platform}-* and account/linux-setup-page.tsx. Methods: notices, notice_dismiss, job update_check, update_pending, telemetry_consent, diagnostic_bundle, account with the feedback and diagnostics_upload operations, markdown_to_html, export_settings and import_settings (document is text), settings.oobe_status, linux.setup_status, job linux.run_setup emitting linux_setup.stage and linux_setup.output through JobCtx.emit, linux.dictionary_downloads (msime-linux-setup --list-downloads --json, as linux_dictionary_downloads), job linux.run_dictionary_update (--update --download with the same stage and output events, then the runtime_resources_ready recheck and the dictionary-outdated marker removal of run_linux_dictionary_update; moved here from WP8), linux.open_fcitx5_configtool, linux.data_directory_status, and job linux.data_directory_move (stop the IME first). Move the Tauri linux_setup.rs and linux_data_directory.rs logic into client-services and leave the Tauri modules as thin callers; do not touch Tauri lib.rs. macOS install/uninstall/OOBE repair, the macOS data directory and Sparkle updates use legacy.Fallback, because they need the AppKit main thread or the Tauri bundle. Private experiment.",
+  "verify": [
+   "cd apps/settings-nsgo && GOTOOLCHAIN=go1.26.0 CGO_ENABLED=0 go vet ./... && GOTOOLCHAIN=go1.26.0 CGO_ENABLED=0 go test ./internal/pages/developer/... ./internal/pages/about/... ./internal/pages/feedback/... ./internal/pages/help/... ./internal/pages/usagereporting/... ./internal/pages/download/...",
+   "rbuild cargo test -p msime-client-services linux_",
+   "rbuild cargo clippy -p msime-client-services -p msime-settings-host --all-targets -- -D warnings",
+   "rbuild scripts/verify-local.sh --quick"
+  ],
+  "done": [
+   "An update check longer than 30 s does not block the UI",
+   "Linux setup output streams line by line",
+   "The data directory move stops the IME first",
+   "Tauri Linux setup behaviour is unchanged",
+   "macOS install pages open legacy settings"
+  ]
+ },
+ {
+  "id": "WP13",
+  "title": "Mobile-only settings pages: phrases, contacts, backup, devices, app icon",
+  "owns": [
+   "apps/settings-nsgo/internal/pages/{phrases,contacts,backup,devices,appicon}/"
+  ],
+  "depends": [
+   "WP0-R",
+   "WP0-G"
+  ],
+  "prompt_brief": "Port iOS CommonPhrasesSettingsView and AppIconSettingsView, and Android PhrasesPage, ContactsPage, BackupPage and DevicesPage. Methods: common_phrases, account with the sessions_list, session_revoke and phrases_* operations (session_store injected), plugins for the mention import. Native calls: native.pick_contacts, native.backup_export, native.backup_import, native.set_app_icon. home and try-keyboard are out of scope; route them to native.open_legacy. Private experiment.",
+  "verify": [
+   "cd apps/settings-nsgo && GOTOOLCHAIN=go1.26.0 CGO_ENABLED=0 go vet ./... && GOTOOLCHAIN=go1.26.0 CGO_ENABLED=0 go test ./internal/pages/phrases/... ./internal/pages/contacts/... ./internal/pages/backup/... ./internal/pages/devices/... ./internal/pages/appicon/...",
+   "cd apps/settings-nsgo && GOOS=android GOARCH=arm64 GOTOOLCHAIN=go1.26.0 CGO_ENABLED=0 go build ./..."
+  ],
+  "done": [
+   "nsgotest.Host tests cover every native.* call these pages make",
+   "Phrase CRUD round-trips through common_phrases"
+  ]
+ },
+ {
+  "id": "WP14",
+  "title": "Desktop resident duties: clipboard capture/limit and macOS global voice while NSGo settings is open",
+  "owns": [
+   "crates/settings-host/src/desktop_monitor.rs",
+   "crates/client-services/src/desktop_monitor.rs",
+   "crates/host-macos/src/global_voice.rs",
+   "apps/desktop/src-tauri/src/platform/desktop/desktop_preferences_monitor.rs",
+   "apps/desktop/src-tauri/src/platform/macos/macos_input_source.rs"
+  ],
+  "depends": [
+   "WP0-R"
+  ],
+  "prompt_brief": "Move the Tauri-independent part of desktop_preferences_monitor.rs (clipboard capture on macOS and Linux, enforcing clipboard_history_limit, reacting to preference changes) into client-services desktop_monitor.rs. Move configure_global_voice and its helpers from macos_input_source.rs:407 into host-macos global_voice.rs. Make the Tauri modules thin callers without touching lib.rs. In settings-host, add desktop.monitor_start and desktop.monitor_stop: a background thread runs the same monitor and emits clipboard_history.changed through dispatch::emit_event; on macOS it calls global_voice when voice_input.enabled or voice_input.hotkey_global changes. Go starts it at Open on desktop. Private experiment.",
+  "verify": [
+   "rbuild cargo test -p msime-client-services desktop_monitor",
+   "rbuild cargo test -p msime-host-macos",
+   "rbuild cargo clippy -p msime-client-services -p msime-host-macos -p msime-settings-host --all-targets -- -D warnings",
+   "rbuild scripts/verify-local.sh --quick"
+  ],
+  "done": [
+   "With only NSGo settings open on macOS, copying text adds a history entry and the limit is enforced",
+   "Toggling global voice in NSGo configures the LaunchAgent like Tauri does",
+   "Tauri behaviour is unchanged"
+  ]
+ },
+ {
+  "id": "P-mac",
+  "title": "macOS integration: launcher switch, packaging, host paths",
+  "owns": [
+   "platforms/macos/src/core/DesktopSettingsLauncher.h",
+   "platforms/macos/tests/settings/DesktopSettingsLauncherTest.mm",
+   "apps/settings-nsgo/internal/platform/shell_macos.go",
+   "apps/settings-nsgo/packaging/macos/",
+   "crates/settings-host/src/macos_shell.rs"
+  ],
+  "depends": [
+   "WP0-R",
+   "WP0-G"
+  ],
+  "prompt_brief": "In MSIMEOpenDesktopRouteWithContext, when the route starts with 'settings' and the IME defaults key MSIMESettingsHost == nsgo (domain from EditionIdentity.h), launch the NSGo app: found by bundle id during the prototype, later at Contents/Helpers/<Name>.app. Keep --route=, MSIME_CLIENT_HOST_OPTIONS, createsNewApplicationInstance and activates unchanged; fall back to Tauri, then AppKit. packaging/macos/bundle.sh copies libmsime_settings_host.dylib and msime-mcp into the NSGo app and re-signs the whole bundle (nsgo already ad-hoc signed it at build.go:615); release builds need the same Team ID because the hardened entitlements lack disable-library-validation. In settings-host macos_shell.rs, implement settings.host_paths for macOS (port the default runtime-options and account directory logic from Tauri platform/macos/macos_launch.rs and macos_account.rs without editing them), open a directory, and open input source settings. Extend shell_macos.go. Private experiment.",
+  "verify": [
+   "rbuild cmake --build <macos build dir> --target DesktopSettingsLauncherTest && rbuild ctest -R desktop-settings-launcher",
+   "cd apps/settings-nsgo && GOTOOLCHAIN=go1.26.0 go tool nsgo build -target macos_arm64 && packaging/macos/bundle.sh out/<app> <pulled dylib> && codesign --verify --deep out/<app>",
+   "log stream --predicate 'eventMessage CONTAINS \"desktop_route_\"'"
+  ],
+  "done": [
+   "Three test cases: settings route with the switch on goes to NSGo; a panel route goes to Tauri; missing NSGo falls back to Tauri",
+   "The bundle verifies after re-sign, and the dylib loads",
+   "A second launch focuses the first window and navigates it"
+  ]
+ },
+ {
+  "id": "P-win",
+  "title": "Windows integration: packaging, state directory, launch via MSIME_CLIENT_SETTINGS_COMMAND",
+  "owns": [
+   "apps/settings-nsgo/internal/platform/shell_windows.go",
+   "apps/settings-nsgo/packaging/windows/",
+   "crates/settings-host/src/windows_shell.rs"
+  ],
+  "depends": [
+   "WP0-R",
+   "WP0-G"
+  ],
+  "prompt_brief": "Build with `go tool nsgo build -target windows_x64` (never a bare go build: nsgo injects the -X metadata). packaging/windows places msime_settings_host.dll and msime-mcp.exe beside the exe. settings-host windows_shell.rs implements settings.host_paths through msime_host_windows state directory resolution. The route arrives via MSIME_CLIENT_ROUTE (ShellSurfaces.h:156-205). The prototype switch is `setx MSIME_CLIENT_SETTINGS_COMMAND <abs exe>`, with no C++ change. The second instance calls AllowSetForegroundWindow on the first instance's pid. Private experiment; runtime checks are on real Windows only, never Wine.",
+  "verify": [
+   "cd apps/settings-nsgo && GOTOOLCHAIN=go1.26.0 go tool nsgo build -target windows_x64 && file out/*.exe",
+   "rbuild --pull target/x86_64-pc-windows-gnu/debug/msime_settings_host.dll -- cargo build -p msime-settings-host --target x86_64-pc-windows-gnu",
+   "rbuild cargo clippy -p msime-settings-host --target x86_64-pc-windows-gnu -- -D warnings"
+  ],
+  "done": [
+   "The exe is a PE32+ GUI binary",
+   "On real Windows, tray->settings and tray->theme open NSGo while emoji still opens MSIME.exe"
+  ]
+ },
+ {
+  "id": "P-lin",
+  "title": "Linux integration: launcher template, GTK preflight, runtime-options sync move and post-hooks",
+  "owns": [
+   "platforms/linux/data/msime-linux-settings.in",
+   "platforms/linux/CMakeLists.txt",
+   "platforms/linux/cmake/packaging.cmake",
+   "platforms/linux/package-container.sh",
+   "platforms/linux/tests/core/settings_launcher_contract.py",
+   "apps/settings-nsgo/internal/platform/{shell_desktoplinux.go,preflight_desktoplinux.go}",
+   "apps/settings-nsgo/packaging/linux/",
+   "crates/settings-host/src/{linux_shell,linux_runtime}.rs",
+   "crates/client-services/src/linux_runtime_options.rs",
+   "apps/desktop/src-tauri/src/lib.rs"
+  ],
+  "depends": [
+   "WP0-R",
+   "WP0-G"
+  ],
+  "prompt_brief": "Template: parse --route=* and --sync-omarchy-theme out of \"$@\" (hosts pass --route= as a remaining argument), then exec msime-linux-settings-nsgo with MSIME_HOST_LIBRARY exported when the effective route is settings or settings:* or there is no route at all, the marker ${XDG_CONFIG_HOME:-$HOME/.config}/msime-client/settings-nsgo exists, and the binary is executable; otherwise keep the current Tauri exec. Preflight: purego-probe GTK>=4.14 plus GLib, GObject, GIO, Pango, PangoCairo and Cairo using the soname candidates of $N/internal/platform/linux/gtk.go:44-70; on failure syscall.Exec msime-linux-desktop with the same argv. Move sync_runtime_options (lib.rs:1928) with read/write and skin catalog publishing into client-services linux_runtime_options.rs, and have Tauri call it at lib.rs:1528 and 1669. In settings-host linux_runtime.rs, add post-hooks: save_preferences gets sync plus TooLarge rollback; restore_default_preferences, import_settings, recover_preferences, repair_preferences and account preferences_apply get sync; skin_import, skin_delete and community_skin_install republish the catalog. linux_shell.rs implements settings.host_paths and open directory/URL. Add GTK 4.14 as Recommends. Private experiment.",
+  "verify": [
+   "python3 platforms/linux/tests/core/settings_launcher_contract.py",
+   "rbuild cargo test -p msime-client-services linux_runtime_options",
+   "rbuild cargo clippy -p msime-client-services -p msime-settings-host --all-targets -- -D warnings",
+   "rbuild scripts/verify-local.sh --quick",
+   "cd apps/settings-nsgo && GOTOOLCHAIN=go1.26.0 go tool nsgo build -target linux_x64"
+  ],
+  "done": [
+   "Contract test: '--panel about' and a bare launch go to NSGo; '--route=emoji' as a bare argument, '--sync-omarchy-theme' and switch-off go to Tauri",
+   "Saving in NSGo updates runtime-options.json, and an oversized document rolls back",
+   "On debian bookworm (GTK<4.14) the binary execs back to Tauri",
+   "The IBus menu's settings item opens NSGo"
+  ]
+ },
+ {
+  "id": "P-ios",
+  "title": "iOS integration: embed xcframework in MSIMEApp, NSGoHost singleton, native.* handlers",
+  "owns": [
+   "platforms/ios/project.yml (MSIMEApp target only)",
+   "platforms/ios/App/Sources/MetasequoiaImeApp.swift",
+   "platforms/ios/App/Sources/app/SettingsRouter.swift",
+   "platforms/ios/App/Sources/app/NSGoSettingsView.swift",
+   "platforms/ios/App/Sources/app/NSGoHost.swift",
+   "platforms/ios/App/Sources/settings/DeveloperOptionsView.swift",
+   "apps/settings-nsgo/internal/platform/shell_ios.go",
+   "apps/settings-nsgo/packaging/ios/"
+  ],
+  "depends": [
+   "WP0-R",
+   "WP0-G"
+  ],
+  "prompt_brief": "Build locally with `go tool nsgo build -embed -target ios` into apps/settings-nsgo/out/ (Studio has no Go; rbuild syncs out/). Link the static xcframework into MSIMEApp only; libmsime_host_api.a stays before $(inherited) and -lsqlite3 (project.yml:221). NSGoHost is a singleton that calls NSGoStart() on the main thread only when the switch is on, and owns one NSGoView for the app lifetime. NSGoSettingsView is a UIViewRepresentable wrapping that view; it replaces the settings tab root in MainTabView. Host params: route, preferences_directory, resources, session_store (after BackendRustAccount.registerShared), platform, edition. SettingsRouter.handle sends the 'route' event. Implement native.session_store, open_ime_settings, ime_status, authenticate, set_app_icon, open_legacy and close in Swift. The switch lives in DeveloperOptionsView or launch argument -msimeNSGoSettings YES. Private experiment.",
+  "verify": [
+   "cd apps/settings-nsgo && GOTOOLCHAIN=go1.26.0 go tool nsgo build -embed -target ios",
+   "rbuild sh -c 'cd platforms/ios && xcodegen && ./build-app.sh <resources> simulator'",
+   "rbuild xcodebuild test -project platforms/ios/MSIME.xcodeproj -scheme MSIMEClientTests -destination 'platform=iOS Simulator,name=<device>'",
+   "nm -g <go c-archive> | grep ' T _msime_client_' && exit 1 || true"
+  ],
+  "done": [
+   "Preferences written by NSGo are visible in native pages and the keyboard",
+   "Only one Rust copy is linked (no msime_client_* definitions in the Go archive)",
+   "Switching tabs does not restart the Go app",
+   "With the switch off, NSGoStart is never called"
+  ]
+ },
+ {
+  "id": "P-and",
+  "title": "Android integration: NsgoSettingsActivity, msime.call JNI bridge, AAR unpacking, packaging",
+  "owns": [
+   "platforms/android/gradle-app/app/build.gradle.kts",
+   "platforms/android/AndroidManifest.xml",
+   "platforms/android/assets/nsgo/",
+   "platforms/android/java/app/msime/android/home/HomeActivity.java",
+   "platforms/android/java/app/msime/android/home/NsgoSettingsActivity.java",
+   "platforms/android/java/app/msime/android/home/NsgoHostHandlers.java",
+   "platforms/android/java/app/msime/android/home/DeveloperPage.java",
+   "platforms/android/java/app/msime/android/core/NativeClient.java",
+   "platforms/android/native/client_jni.cpp",
+   "platforms/android/check-host.sh",
+   "platforms/android/verify-native.sh",
+   "apps/settings-nsgo/internal/platform/shell_android.go",
+   "apps/settings-nsgo/packaging/android/"
+  ],
+  "depends": [
+   "WP0-R",
+   "WP0-G"
+  ],
+  "prompt_brief": "Build locally with `go tool nsgo build -embed -target android_arm64` into out/. packaging/android/unpack.sh extracts libnsgo.so into target/android/jniLibs/arm64-v8a, classes.jar once, and the AAR assets into platforms/android/assets/nsgo/. Merge dev.oneo.nsgo.FileProvider (authorities ${applicationId}.nsgo.files) into AndroidManifest.xml. Set useLegacyPackaging=true. Add libnsgo.so to verify-native.sh's 16 KB alignment check. NsgoSettingsActivity runs in the main process (exported=false, configChanges) and forwards onActivityResult, onRequestPermissionsResult, onBackPressed and onDestroy->view.stop() to NsgoView. NsgoHostHandlers registers msime.call: on the UI thread it submits to an 8-thread pool and always replies in try/finally with NativeClient.callRaw(method, params bytes) as a String, plus native.session_store (AccountStore in the main process), open_ime_settings, show_ime_picker, ime_status, authenticate, open_legacy, close, backup_export, backup_import and pick_contacts. Add one JNI entry callRaw forwarding to msime_client_call, and update check-host.sh's expectations. HomeActivity routes settings PageIds to NsgoSettingsActivity when the DeveloperPage switch (app-private SharedPreferences) is on. Private experiment.",
+  "verify": [
+   "platforms/android/check-host.sh",
+   "rbuild sh -c 'MSIME_ANDROID_ABIS=arm64-v8a platforms/android/build-apk.sh <resources>' with --pull of the APK, then unzip -l <apk> | grep lib/arm64-v8a/libnsgo.so",
+   "adb -s <msime-api35> install -r <apk>; change a preference in NSGo; adb logcat shows the :ime process applying it within 1 s",
+   "platforms/android/tests/device/smoke.sh"
+  ],
+  "done": [
+   "The account page reads the KeyStore-backed session (proves the main-process path)",
+   "PickFiles and SaveFile return results (activity forwarding)",
+   "No duplicate classes; libnsgo.so passes the alignment check",
+   "A Java exception in callRaw still produces a reply and Go does not hang"
+  ]
+ }
+]

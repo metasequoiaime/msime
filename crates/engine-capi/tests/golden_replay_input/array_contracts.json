@@ -1,0 +1,6536 @@
+{
+  "bridge_wubi_unique_four_code": {
+    "steps[12].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "wqab",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "合成乙"
+        },
+        {
+          "annotation": "",
+          "code": "wqab",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "合成丙"
+        }
+      ],
+      "input": []
+    }
+  },
+  "english_minimum_prefix": {
+    "steps[2].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "ninja",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 4,
+          "word": "Ninja"
+        }
+      ],
+      "input": []
+    }
+  },
+  "english_mixed_candidates": {
+    "steps[1].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 4,
+          "word": "Ni"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "倪"
+        },
+        {
+          "annotation": "",
+          "code": "ninja",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 4,
+          "word": "Ninja"
+        },
+        {
+          "annotation": "",
+          "code": "nimbus",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 4,
+          "word": "Nimbus"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 4,
+          "word": "Ni"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "倪"
+        }
+      ]
+    }
+  },
+  "local_unicode_shuangpin_switch": {
+    "steps[2].view.candidates": {
+      "core": [],
+      "input": [
+        {
+          "annotation": "",
+          "code": "U",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 9,
+          "word": "U"
+        }
+      ]
+    }
+  },
+  "mixed_expressive_missing_kaomoji_table": {
+    "steps[1].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 4,
+          "word": "Ni"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "倪"
+        },
+        {
+          "annotation": "",
+          "code": "ninja",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 4,
+          "word": "Ninja"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 6,
+          "word": "😀"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 6,
+          "word": "😁"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 4,
+          "word": "Ni"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "倪"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 6,
+          "word": "😀"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 6,
+          "word": "😁"
+        }
+      ]
+    }
+  },
+  "mixed_expressive_missing_others_db": {
+    "steps[1].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 4,
+          "word": "Ni"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "倪"
+        },
+        {
+          "annotation": "",
+          "code": "ninja",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 4,
+          "word": "Ninja"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 4,
+          "word": "Ni"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "倪"
+        }
+      ]
+    }
+  },
+  "nine_key_learning_and_management": {
+    "steps[10].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 1,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "米"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你好"
+        },
+        {
+          "annotation": "",
+          "code": "ogham",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 4,
+          "word": "ogham"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 1,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "米"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你好"
+        }
+      ]
+    },
+    "steps[11].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 1,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "米"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你好"
+        },
+        {
+          "annotation": "",
+          "code": "ogham",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 4,
+          "word": "ogham"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 1,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "米"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你好"
+        }
+      ]
+    },
+    "steps[12].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 1,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "米"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你好"
+        },
+        {
+          "annotation": "",
+          "code": "ogham",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 4,
+          "word": "ogham"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 1,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "米"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你好"
+        }
+      ]
+    },
+    "steps[13].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 1,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "米"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你好"
+        },
+        {
+          "annotation": "",
+          "code": "ogham",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 4,
+          "word": "ogham"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 1,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "米"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你好"
+        }
+      ]
+    },
+    "steps[14].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 1,
+          "source": 0,
+          "word": "米"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你好"
+        },
+        {
+          "annotation": "",
+          "code": "ogham",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 4,
+          "word": "ogham"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 1,
+          "source": 0,
+          "word": "米"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你好"
+        }
+      ]
+    },
+    "steps[15].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 1,
+          "source": 0,
+          "word": "米"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你好"
+        },
+        {
+          "annotation": "",
+          "code": "ogham",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 4,
+          "word": "ogham"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 1,
+          "source": 0,
+          "word": "米"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你好"
+        }
+      ]
+    },
+    "steps[18].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 1,
+          "source": 0,
+          "word": "米"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你好"
+        },
+        {
+          "annotation": "",
+          "code": "ogham",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 4,
+          "word": "ogham"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 1,
+          "source": 0,
+          "word": "米"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你好"
+        }
+      ]
+    },
+    "steps[21].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 1,
+          "source": 0,
+          "word": "米"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你好"
+        },
+        {
+          "annotation": "",
+          "code": "ogham",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 4,
+          "word": "ogham"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 1,
+          "source": 0,
+          "word": "米"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你好"
+        }
+      ]
+    },
+    "steps[22].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "米"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你好"
+        },
+        {
+          "annotation": "",
+          "code": "ogham",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 4,
+          "word": "ogham"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "米"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你好"
+        }
+      ]
+    },
+    "steps[2].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "米"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你好"
+        },
+        {
+          "annotation": "",
+          "code": "ogham",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 4,
+          "word": "ogham"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "米"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你好"
+        }
+      ]
+    },
+    "steps[7].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 1,
+          "source": 0,
+          "word": "米"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你好"
+        },
+        {
+          "annotation": "",
+          "code": "ogham",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 4,
+          "word": "ogham"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 1,
+          "source": 0,
+          "word": "米"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你好"
+        }
+      ]
+    },
+    "steps[8].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 1,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "米"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你好"
+        },
+        {
+          "annotation": "",
+          "code": "ogham",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 4,
+          "word": "ogham"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 1,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "米"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你好"
+        }
+      ]
+    },
+    "steps[9].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 1,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "米"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你好"
+        },
+        {
+          "annotation": "",
+          "code": "ogham",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 4,
+          "word": "ogham"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 1,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "米"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你好"
+        }
+      ]
+    }
+  },
+  "nine_key_learning_disabled": {
+    "steps[2].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "米"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你好"
+        },
+        {
+          "annotation": "",
+          "code": "ogham",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 4,
+          "word": "ogham"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "米"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你好"
+        }
+      ]
+    },
+    "steps[6].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "米"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你好"
+        },
+        {
+          "annotation": "",
+          "code": "ogham",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 4,
+          "word": "ogham"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "米"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你好"
+        }
+      ]
+    },
+    "steps[7].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "米"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你好"
+        },
+        {
+          "annotation": "",
+          "code": "ogham",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 4,
+          "word": "ogham"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "米"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你好"
+        }
+      ]
+    }
+  },
+  "nine_key_session": {
+    "steps[10].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "米"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你好"
+        },
+        {
+          "annotation": "",
+          "code": "ogham",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 4,
+          "word": "ogham"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "米"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你好"
+        }
+      ]
+    },
+    "steps[11].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "米"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你好"
+        },
+        {
+          "annotation": "",
+          "code": "ogham",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 4,
+          "word": "ogham"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "米"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你好"
+        }
+      ]
+    },
+    "steps[20].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "米"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你好"
+        },
+        {
+          "annotation": "",
+          "code": "ogham",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 4,
+          "word": "ogham"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "米"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你好"
+        }
+      ]
+    },
+    "steps[26].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "米"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你好"
+        },
+        {
+          "annotation": "",
+          "code": "ogham",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 4,
+          "word": "ogham"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "米"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你好"
+        }
+      ]
+    },
+    "steps[28].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "米"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你好"
+        },
+        {
+          "annotation": "",
+          "code": "ogham",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 4,
+          "word": "ogham"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "米"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你好"
+        }
+      ]
+    },
+    "steps[30].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "米"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你好"
+        },
+        {
+          "annotation": "",
+          "code": "ogham",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 4,
+          "word": "ogham"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "米"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你好"
+        }
+      ]
+    },
+    "steps[31].view.candidates": {
+      "core": [],
+      "input": [
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "米"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你好"
+        }
+      ]
+    },
+    "steps[31].view.nine_key_spellings": {
+      "core": [],
+      "input": [
+        "ni",
+        "mi",
+        "min",
+        "niu",
+        "nin",
+        "mie",
+        "nie",
+        "miu",
+        "nian",
+        "mian",
+        "ming",
+        "miao",
+        "ning",
+        "niao",
+        "niang",
+        "o",
+        "M",
+        "N",
+        "O",
+        "6"
+      ]
+    },
+    "steps[32].view.candidates": {
+      "core": [],
+      "input": [
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "米"
+        }
+      ]
+    },
+    "steps[32].view.nine_key_spellings": {
+      "core": [],
+      "input": [
+        "ni",
+        "min",
+        "nin",
+        "ming",
+        "ning",
+        "mi",
+        "o",
+        "M",
+        "N",
+        "O",
+        "6"
+      ]
+    },
+    "steps[33].view.candidates": {
+      "core": [],
+      "input": [
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "米"
+        }
+      ]
+    },
+    "steps[33].view.nine_key_spellings": {
+      "core": [],
+      "input": [
+        "ni",
+        "min",
+        "nin",
+        "ming",
+        "ning",
+        "mi",
+        "o",
+        "M",
+        "N",
+        "O",
+        "6"
+      ]
+    },
+    "steps[34].view.candidates": {
+      "core": [],
+      "input": [
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "米"
+        }
+      ]
+    },
+    "steps[34].view.nine_key_spellings": {
+      "core": [],
+      "input": [
+        "ni",
+        "min",
+        "nin",
+        "ming",
+        "ning",
+        "mi",
+        "o",
+        "M",
+        "N",
+        "O",
+        "6"
+      ]
+    },
+    "steps[35].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "n",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "米"
+        }
+      ]
+    },
+    "steps[35].view.nine_key_spellings": {
+      "core": [],
+      "input": [
+        "ni",
+        "min",
+        "nin",
+        "ming",
+        "ning",
+        "mi",
+        "o",
+        "M",
+        "N",
+        "O",
+        "6"
+      ]
+    },
+    "steps[9].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "米"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你好"
+        },
+        {
+          "annotation": "",
+          "code": "ogham",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 4,
+          "word": "ogham"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "米"
+        },
+        {
+          "annotation": "",
+          "code": "64",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你好"
+        }
+      ]
+    }
+  },
+  "online_autocorrected_cache": {
+    "steps[1].view.candidates": {
+      "core": [
+        {
+          "annotation": "abg",
+          "code": "ang",
+          "corrected": true,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "昂"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "abg",
+          "code": "ang",
+          "corrected": true,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "昂"
+        },
+        {
+          "annotation": "",
+          "code": "abg",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 15,
+          "word": "☁"
+        }
+      ]
+    },
+    "steps[4].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "ang",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "昂"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "ang",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "昂"
+        },
+        {
+          "annotation": "",
+          "code": "ang",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 15,
+          "word": "☁"
+        }
+      ]
+    }
+  },
+  "online_cloud_and_ai_slots": {
+    "steps[1].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "倪"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 15,
+          "word": "☁"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "倪"
+        }
+      ]
+    },
+    "steps[4].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "倪"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 3,
+          "word": "尼"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 15,
+          "word": "☁"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "倪"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 3,
+          "word": "尼"
+        }
+      ]
+    }
+  },
+  "online_japanese_cloud_only": {
+    "steps[1].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "ka",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "か"
+        },
+        {
+          "annotation": "",
+          "code": "ka",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "カ"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "ka",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "か"
+        },
+        {
+          "annotation": "",
+          "code": "ka",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 15,
+          "word": "☁"
+        },
+        {
+          "annotation": "",
+          "code": "ka",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "カ"
+        }
+      ]
+    }
+  },
+  "online_learning_rules": {
+    "steps[10].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "di",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "的"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "di",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "的"
+        },
+        {
+          "annotation": "",
+          "code": "dique",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 15,
+          "word": "☁"
+        }
+      ]
+    },
+    "steps[14].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "nve",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "虐"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "nve",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "虐"
+        },
+        {
+          "annotation": "",
+          "code": "nuedai",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 15,
+          "word": "☁"
+        }
+      ]
+    },
+    "steps[18].view.candidates": {
+      "core": [],
+      "input": [
+        {
+          "annotation": "",
+          "code": "zhi",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 15,
+          "word": "☁"
+        }
+      ]
+    },
+    "steps[22].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "a",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "昂"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "a",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "昂"
+        },
+        {
+          "annotation": "",
+          "code": "agu",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 15,
+          "word": "☁"
+        }
+      ]
+    },
+    "steps[2].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "ni'hao",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你好"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "倪"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "ni'hao",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你好"
+        },
+        {
+          "annotation": "",
+          "code": "nihao",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 15,
+          "word": "☁"
+        },
+        {
+          "annotation": "",
+          "code": "ni'hao",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "倪好"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "倪"
+        }
+      ]
+    },
+    "steps[3].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "ni'hao",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你好"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "倪"
+        },
+        {
+          "annotation": "",
+          "code": "nihao",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 3,
+          "word": "您好"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "ni'hao",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你好"
+        },
+        {
+          "annotation": "",
+          "code": "nihao",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 15,
+          "word": "☁"
+        },
+        {
+          "annotation": "",
+          "code": "ni'hao",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "倪好"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "倪"
+        },
+        {
+          "annotation": "",
+          "code": "nihao",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 3,
+          "word": "您好"
+        }
+      ]
+    },
+    "steps[6].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "ni'hao",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你好"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "倪"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "ni'hao",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你好"
+        },
+        {
+          "annotation": "",
+          "code": "nihao",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 15,
+          "word": "☁"
+        },
+        {
+          "annotation": "",
+          "code": "ni'hao",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "倪好"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "倪"
+        }
+      ]
+    },
+    "steps[7].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "ni'hao",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你好"
+        },
+        {
+          "annotation": "",
+          "code": "nihao",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 2,
+          "word": "倪好"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "倪"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "ni'hao",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你好"
+        },
+        {
+          "annotation": "",
+          "code": "nihao",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 15,
+          "word": "☁"
+        },
+        {
+          "annotation": "",
+          "code": "ni'hao",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "倪好"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "倪"
+        }
+      ]
+    }
+  },
+  "online_mixed_english_ai_first": {
+    "steps[3].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 2,
+          "word": "泥"
+        },
+        {
+          "annotation": "",
+          "code": "ninja",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 4,
+          "word": "Ninja"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "倪"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 3,
+          "word": "拟"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 2,
+          "word": "泥"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "倪"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 3,
+          "word": "拟"
+        }
+      ]
+    }
+  },
+  "online_mixed_english_slots": {
+    "steps[2].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 2,
+          "word": "泥"
+        },
+        {
+          "annotation": "",
+          "code": "ninja",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 4,
+          "word": "Ninja"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "倪"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 2,
+          "word": "泥"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "倪"
+        }
+      ]
+    },
+    "steps[3].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 2,
+          "word": "泥"
+        },
+        {
+          "annotation": "",
+          "code": "ninja",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 4,
+          "word": "Ninja"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "倪"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 3,
+          "word": "拟"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 2,
+          "word": "泥"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "倪"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 3,
+          "word": "拟"
+        }
+      ]
+    }
+  },
+  "online_quanpin_slots": {
+    "steps[1].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "倪"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 15,
+          "word": "☁"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "倪"
+        }
+      ]
+    },
+    "steps[5].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "倪"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 3,
+          "word": "拟"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 15,
+          "word": "☁"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "倪"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 3,
+          "word": "拟"
+        }
+      ]
+    }
+  },
+  "online_repeated_composition": {
+    "steps[1].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "倪"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 15,
+          "word": "☁"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "倪"
+        }
+      ]
+    },
+    "steps[3].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "倪"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 15,
+          "word": "☁"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "倪"
+        }
+      ]
+    }
+  },
+  "online_rows_across_compositions": {
+    "steps[1].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "ni'hao",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你好"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "倪"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "ni'hao",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你好"
+        },
+        {
+          "annotation": "",
+          "code": "nihao",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 15,
+          "word": "☁"
+        },
+        {
+          "annotation": "",
+          "code": "ni'hao",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "倪好"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "倪"
+        }
+      ]
+    },
+    "steps[2].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "ni'hao",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你好"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "倪"
+        },
+        {
+          "annotation": "",
+          "code": "nihao",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 3,
+          "word": "您好"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "ni'hao",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你好"
+        },
+        {
+          "annotation": "",
+          "code": "nihao",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 15,
+          "word": "☁"
+        },
+        {
+          "annotation": "",
+          "code": "ni'hao",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "倪好"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "倪"
+        },
+        {
+          "annotation": "",
+          "code": "nihao",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 3,
+          "word": "您好"
+        }
+      ]
+    },
+    "steps[4].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "ni'hao",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你好"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "倪"
+        },
+        {
+          "annotation": "",
+          "code": "nihao",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 3,
+          "word": "您好"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "ni'hao",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你好"
+        },
+        {
+          "annotation": "",
+          "code": "nihao",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 15,
+          "word": "☁"
+        },
+        {
+          "annotation": "",
+          "code": "ni'hao",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "倪好"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "倪"
+        },
+        {
+          "annotation": "",
+          "code": "nihao",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 3,
+          "word": "您好"
+        }
+      ]
+    },
+    "steps[5].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "ni'hao",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你好"
+        },
+        {
+          "annotation": "",
+          "code": "nihao",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 2,
+          "word": "倪好"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "倪"
+        },
+        {
+          "annotation": "",
+          "code": "nihao",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 3,
+          "word": "您好"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "ni'hao",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你好"
+        },
+        {
+          "annotation": "",
+          "code": "nihao",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 15,
+          "word": "☁"
+        },
+        {
+          "annotation": "",
+          "code": "ni'hao",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "倪好"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "倪"
+        },
+        {
+          "annotation": "",
+          "code": "nihao",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 3,
+          "word": "您好"
+        }
+      ]
+    },
+    "steps[7].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "di",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "的"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "di",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "的"
+        },
+        {
+          "annotation": "",
+          "code": "dique",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 15,
+          "word": "☁"
+        }
+      ]
+    },
+    "steps[8].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "di",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "的"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "di",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "的"
+        },
+        {
+          "annotation": "",
+          "code": "dique",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 15,
+          "word": "☁"
+        }
+      ]
+    }
+  },
+  "online_shuangpin": {
+    "steps[1].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "倪"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 15,
+          "word": "☁"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "倪"
+        }
+      ]
+    },
+    "steps[2].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "倪"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 3,
+          "word": "拟"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 15,
+          "word": "☁"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "倪"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 3,
+          "word": "拟"
+        }
+      ]
+    }
+  },
+  "personal_context_break_edge_selection": {
+    "steps[3].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "ni'hao",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你好"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "甲"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "乙"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "丙"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "ni'hao",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你好"
+        },
+        {
+          "annotation": "",
+          "code": "ni'hao",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "甲子"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "甲"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "乙"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "丙"
+        },
+        {
+          "annotation": "",
+          "code": "ni'hao",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "甲丑"
+        }
+      ]
+    }
+  },
+  "personal_context_sentence_commit": {
+    "steps[1].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "ni'hao'hao",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "你好子"
+        },
+        {
+          "annotation": "",
+          "code": "ni'hao",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你好"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "甲"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "乙"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "丙"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "ni'hao'hao",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "你好子"
+        },
+        {
+          "annotation": "",
+          "code": "ni'hao'hao",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "你好丑"
+        },
+        {
+          "annotation": "",
+          "code": "ni'hao'hao",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "你好寅"
+        },
+        {
+          "annotation": "",
+          "code": "ni'hao",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你好"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "甲"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "乙"
+        }
+      ]
+    }
+  },
+  "qp_backspace_raw_cancel_switch": {
+    "steps[7].view.candidates": {
+      "core": [],
+      "input": [
+        {
+          "annotation": "(AE)",
+          "code": "ni'hao",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你好"
+        },
+        {
+          "annotation": "(CE)",
+          "code": "ni'hao",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "拟好"
+        },
+        {
+          "annotation": "",
+          "code": "ni'hao",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "𠀀方案𠮷"
+        },
+        {
+          "annotation": "",
+          "code": "ni'hao",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "C语言 2"
+        },
+        {
+          "annotation": "",
+          "code": "ni'hao",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "GitHub"
+        }
+      ]
+    }
+  },
+  "qp_paging_and_page_selection": {
+    "steps[9].view.candidates": {
+      "core": [],
+      "input": [
+        {
+          "annotation": "",
+          "code": "xi'te'le",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "西特乐"
+        },
+        {
+          "annotation": "",
+          "code": "xi",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "西"
+        }
+      ]
+    }
+  },
+  "remove_english_mixed": {
+    "steps[1].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "hello",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 4,
+          "word": "hello"
+        },
+        {
+          "annotation": "",
+          "code": "help",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 4,
+          "word": "help"
+        }
+      ],
+      "input": []
+    }
+  },
+  "remove_english_mixed_after_pin": {
+    "steps[1].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "hello",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 4,
+          "word": "hello"
+        },
+        {
+          "annotation": "",
+          "code": "help",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 4,
+          "word": "help"
+        }
+      ],
+      "input": []
+    }
+  },
+  "ri_english_fixed_slot_mixed": {
+    "steps[1].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "hello",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 4,
+          "word": "hello"
+        },
+        {
+          "annotation": "",
+          "code": "help",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 4,
+          "word": "help"
+        }
+      ],
+      "input": []
+    }
+  },
+  "ri_finish_helpcode_dedicated_english": {
+    "steps[1].view.candidates": {
+      "core": [
+        {
+          "annotation": "(AA)",
+          "code": "ni'ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "你你"
+        },
+        {
+          "annotation": "(AA)",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "(CC)",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "拟"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "(AA)",
+          "code": "ni'ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "你你"
+        },
+        {
+          "annotation": "(AA)",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "(CC)",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "拟"
+        },
+        {
+          "annotation": "(AC)",
+          "code": "ni'ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "你拟"
+        },
+        {
+          "annotation": "(CA)",
+          "code": "ni'ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "拟你"
+        },
+        {
+          "annotation": "(CC)",
+          "code": "ni'ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "拟拟"
+        }
+      ]
+    }
+  },
+  "ri_live_punctuation_toggle": {
+    "steps[5].view.candidates": {
+      "core": [
+        {
+          "annotation": "(AA)",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "(CC)",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "拟"
+        }
+      ],
+      "input": []
+    }
+  },
+  "ri_local_mode_markers": {
+    "steps[17].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "Eka",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 9,
+          "word": "Eka"
+        }
+      ],
+      "input": []
+    },
+    "steps[18].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "Eka",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 9,
+          "word": "Eka"
+        }
+      ],
+      "input": []
+    },
+    "steps[19].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "Ea",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 9,
+          "word": "Ea"
+        }
+      ],
+      "input": []
+    },
+    "steps[20].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "Eka",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 9,
+          "word": "Eka"
+        }
+      ],
+      "input": []
+    },
+    "steps[24].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "Mka",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 9,
+          "word": "Mka"
+        }
+      ],
+      "input": []
+    },
+    "steps[25].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "Mka",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 9,
+          "word": "Mka"
+        }
+      ],
+      "input": []
+    },
+    "steps[26].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "Ma",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 9,
+          "word": "Ma"
+        }
+      ],
+      "input": []
+    },
+    "steps[27].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "Mka",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 9,
+          "word": "Mka"
+        }
+      ],
+      "input": []
+    }
+  },
+  "ri_microsoft_semicolon_editing": {
+    "steps[11].view.candidates": {
+      "core": [
+        {
+          "annotation": "(aA)",
+          "code": "n",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "(cC)",
+          "code": "n",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "拟"
+        }
+      ],
+      "input": []
+    },
+    "steps[13].view.candidates": {
+      "core": [
+        {
+          "annotation": "(aA)",
+          "code": "nin",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "你你"
+        },
+        {
+          "annotation": "(aA)",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "(cC)",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "拟"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "(aA)",
+          "code": "nin",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "你你"
+        },
+        {
+          "annotation": "(aA)",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "(cC)",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "拟"
+        },
+        {
+          "annotation": "(aC)",
+          "code": "nin",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "你拟"
+        },
+        {
+          "annotation": "(cA)",
+          "code": "nin",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "拟你"
+        },
+        {
+          "annotation": "(cC)",
+          "code": "nin",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "拟拟"
+        }
+      ]
+    },
+    "steps[16].view.candidates": {
+      "core": [
+        {
+          "annotation": "(aA)",
+          "code": "nin",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "你你"
+        },
+        {
+          "annotation": "(aA)",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "(cC)",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "拟"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "(aA)",
+          "code": "nin",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "你你"
+        },
+        {
+          "annotation": "(aA)",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "(cC)",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "拟"
+        },
+        {
+          "annotation": "(aC)",
+          "code": "nin",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "你拟"
+        },
+        {
+          "annotation": "(cA)",
+          "code": "nin",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "拟你"
+        },
+        {
+          "annotation": "(cC)",
+          "code": "nin",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "拟拟"
+        }
+      ]
+    },
+    "steps[17].view.candidates": {
+      "core": [
+        {
+          "annotation": "(aA)",
+          "code": "nin",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "你你"
+        },
+        {
+          "annotation": "(aA)",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "(cC)",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "拟"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "(aA)",
+          "code": "nin",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "你你"
+        },
+        {
+          "annotation": "(aA)",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "(cC)",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "拟"
+        },
+        {
+          "annotation": "(aC)",
+          "code": "nin",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "你拟"
+        },
+        {
+          "annotation": "(cA)",
+          "code": "nin",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "拟你"
+        },
+        {
+          "annotation": "(cC)",
+          "code": "nin",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "拟拟"
+        }
+      ]
+    },
+    "steps[24].view.candidates": {
+      "core": [
+        {
+          "annotation": "(aA)",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "(cC)",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "拟"
+        }
+      ],
+      "input": []
+    }
+  },
+  "ri_mixed_english_pin": {
+    "steps[1].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "hello",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 4,
+          "word": "hello"
+        },
+        {
+          "annotation": "",
+          "code": "help",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 4,
+          "word": "help"
+        }
+      ],
+      "input": []
+    }
+  },
+  "ri_partial_selection_caret": {
+    "steps[1].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "ni'hao",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "你好"
+        },
+        {
+          "annotation": "(AA)",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "(CC)",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "拟"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "ni'hao",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "你好"
+        },
+        {
+          "annotation": "(AA)",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "(CC)",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "拟"
+        },
+        {
+          "annotation": "",
+          "code": "ni'hao",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "拟好"
+        }
+      ]
+    },
+    "steps[2].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "ni'hao",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "你好"
+        },
+        {
+          "annotation": "(AA)",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "(CC)",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "拟"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "ni'hao",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "你好"
+        },
+        {
+          "annotation": "(AA)",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "(CC)",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "拟"
+        },
+        {
+          "annotation": "",
+          "code": "ni'hao",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "拟好"
+        }
+      ]
+    }
+  },
+  "ri_raw_edit_japanese": {
+    "steps[5].view.candidates": {
+      "core": [],
+      "input": [
+        {
+          "annotation": "",
+          "code": "ka",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "か"
+        },
+        {
+          "annotation": "",
+          "code": "ka",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "カ"
+        }
+      ]
+    }
+  },
+  "ri_session_a_resources": {
+    "steps[1].view.candidates": {
+      "core": [
+        {
+          "annotation": "(AA)",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "(CC)",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "拟"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "(AA)",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 15,
+          "word": "☁"
+        },
+        {
+          "annotation": "(CC)",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "拟"
+        }
+      ]
+    },
+    "steps[5].view.candidates": {
+      "core": [
+        {
+          "annotation": "(CC)",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "拟"
+        },
+        {
+          "annotation": "(AA)",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "(CC)",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "拟"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 2,
+          "word": "本会话建议"
+        },
+        {
+          "annotation": "(AA)",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        }
+      ]
+    }
+  },
+  "ri_xiaohe_semicolon_rejected": {
+    "steps[2].view.candidates": {
+      "core": [
+        {
+          "annotation": "(aA)",
+          "code": "n",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "(cC)",
+          "code": "n",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "拟"
+        }
+      ],
+      "input": []
+    }
+  },
+  "segmentation_contract": {
+    "steps[3].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "xian'xian'xian'xian'xian",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "__primary_xian_1____primary_xian_1____primary_xian_1____primary_xian_1____primary_xian_1__"
+        },
+        {
+          "annotation": "",
+          "code": "xian",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "__primary_xian_1__"
+        },
+        {
+          "annotation": "",
+          "code": "xian",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "__primary_xian_2__"
+        },
+        {
+          "annotation": "",
+          "code": "xian",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "__primary_xian_3__"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "xian'xian'xian'xian'xian",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "__primary_xian_1____primary_xian_1____primary_xian_1____primary_xian_1____primary_xian_1__"
+        },
+        {
+          "annotation": "",
+          "code": "xian'xian'xian'xian'xian",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "__primary_xian_2____primary_xian_1____primary_xian_1____primary_xian_1____primary_xian_1__"
+        },
+        {
+          "annotation": "",
+          "code": "xian'xian'xian'xian'xian",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "__primary_xian_1____primary_xian_1____primary_xian_2____primary_xian_1____primary_xian_1__"
+        },
+        {
+          "annotation": "",
+          "code": "xian",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "__primary_xian_1__"
+        },
+        {
+          "annotation": "",
+          "code": "xian",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "__primary_xian_2__"
+        },
+        {
+          "annotation": "",
+          "code": "xian",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "__primary_xian_3__"
+        }
+      ]
+    },
+    "steps[5].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "xian'xian'xian'xian",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "__primary_xian_1____primary_xian_1____primary_xian_1____primary_xian_1__"
+        },
+        {
+          "annotation": "",
+          "code": "xian",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "__primary_xian_1__"
+        },
+        {
+          "annotation": "",
+          "code": "xian",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "__primary_xian_2__"
+        },
+        {
+          "annotation": "",
+          "code": "xian",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "__primary_xian_3__"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "xian'xian'xian'xian",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "__primary_xian_1____primary_xian_1____primary_xian_1____primary_xian_1__"
+        },
+        {
+          "annotation": "",
+          "code": "xian'xian'xian'xian",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "__primary_xian_1____primary_xian_2____primary_xian_1____primary_xian_1__"
+        },
+        {
+          "annotation": "",
+          "code": "xian'xian'xian'xian",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "__primary_xian_1____primary_xian_1____primary_xian_1____primary_xian_2__"
+        },
+        {
+          "annotation": "",
+          "code": "xian",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "__primary_xian_1__"
+        },
+        {
+          "annotation": "",
+          "code": "xian",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "__primary_xian_2__"
+        },
+        {
+          "annotation": "",
+          "code": "xian",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "__primary_xian_3__"
+        }
+      ]
+    }
+  },
+  "sp_xiaohe_delimited_no_helpcode": {
+    "steps[1].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "uiu",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "使使"
+        },
+        {
+          "annotation": "",
+          "code": "ui",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "使"
+        },
+        {
+          "annotation": "",
+          "code": "ui",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "是"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "uiu",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "使使"
+        },
+        {
+          "annotation": "",
+          "code": "ui",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "使"
+        },
+        {
+          "annotation": "",
+          "code": "ui",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "是"
+        },
+        {
+          "annotation": "",
+          "code": "uiu",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "使是"
+        },
+        {
+          "annotation": "",
+          "code": "uiu",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "是使"
+        },
+        {
+          "annotation": "",
+          "code": "uiu",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "是是"
+        }
+      ]
+    },
+    "steps[3].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "uiu",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "使使"
+        },
+        {
+          "annotation": "",
+          "code": "ui",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "使"
+        },
+        {
+          "annotation": "",
+          "code": "ui",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "是"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "uiu",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "使使"
+        },
+        {
+          "annotation": "",
+          "code": "ui",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "使"
+        },
+        {
+          "annotation": "",
+          "code": "ui",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "是"
+        },
+        {
+          "annotation": "",
+          "code": "uiu",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "使是"
+        },
+        {
+          "annotation": "",
+          "code": "uiu",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "是使"
+        },
+        {
+          "annotation": "",
+          "code": "uiu",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "是是"
+        }
+      ]
+    }
+  },
+  "sp_xiaohe_trailing_helpcode": {
+    "steps[1].view.candidates": {
+      "core": [
+        {
+          "annotation": "(uC)",
+          "code": "ui",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "是"
+        },
+        {
+          "annotation": "(aA)",
+          "code": "uiu",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "使使"
+        },
+        {
+          "annotation": "(aB)",
+          "code": "ui",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "使"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "(uC)",
+          "code": "ui",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "是"
+        },
+        {
+          "annotation": "(aA)",
+          "code": "uiu",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "使使"
+        },
+        {
+          "annotation": "(aB)",
+          "code": "ui",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "使"
+        },
+        {
+          "annotation": "(aU)",
+          "code": "uiu",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "使是"
+        },
+        {
+          "annotation": "(uA)",
+          "code": "uiu",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "是使"
+        },
+        {
+          "annotation": "(uU)",
+          "code": "uiu",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "是是"
+        }
+      ]
+    },
+    "steps[3].view.candidates": {
+      "core": [
+        {
+          "annotation": "(aA)",
+          "code": "uiu",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "使使"
+        },
+        {
+          "annotation": "(aB)",
+          "code": "ui",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "使"
+        },
+        {
+          "annotation": "(uC)",
+          "code": "ui",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "是"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "(aA)",
+          "code": "uiu",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "使使"
+        },
+        {
+          "annotation": "(aB)",
+          "code": "ui",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "使"
+        },
+        {
+          "annotation": "(uC)",
+          "code": "ui",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "是"
+        },
+        {
+          "annotation": "(aU)",
+          "code": "uiu",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "使是"
+        },
+        {
+          "annotation": "(uA)",
+          "code": "uiu",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "是使"
+        },
+        {
+          "annotation": "(uU)",
+          "code": "uiu",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "是是"
+        }
+      ]
+    }
+  },
+  "temp_english_mode": {
+    "steps[14].view.candidates": {
+      "core": [],
+      "input": [
+        {
+          "annotation": "",
+          "code": "Y",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 9,
+          "word": "Y"
+        }
+      ]
+    }
+  },
+  "temp_japanese_enter": {
+    "steps[2].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "ka",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "か"
+        },
+        {
+          "annotation": "",
+          "code": "ka",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "カ"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "Rka",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 9,
+          "word": "Rka"
+        }
+      ]
+    }
+  },
+  "temp_japanese_from_shuangpin": {
+    "steps[2].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "ka",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "か"
+        },
+        {
+          "annotation": "",
+          "code": "ka",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "カ"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "Rka",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 9,
+          "word": "Rka"
+        }
+      ]
+    }
+  },
+  "temp_japanese_mode": {
+    "steps[4].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "ka",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "か"
+        },
+        {
+          "annotation": "",
+          "code": "ka",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "カ"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "Rka",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 9,
+          "word": "Rka"
+        }
+      ]
+    }
+  },
+  "typo_gating_mask_all": {
+    "steps[1].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "mei'gan'xi",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "没干系"
+        },
+        {
+          "annotation": "meiganxi",
+          "code": "mei'gan'xi",
+          "corrected": true,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "没关系"
+        },
+        {
+          "annotation": "",
+          "code": "mei",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "没"
+        },
+        {
+          "annotation": "",
+          "code": "mei",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "美"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "mei'gan'xi",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "没干系"
+        },
+        {
+          "annotation": "meiganxi",
+          "code": "mei'gan'xi",
+          "corrected": true,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "没关系"
+        },
+        {
+          "annotation": "",
+          "code": "mei'gan'xi",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "美干系"
+        },
+        {
+          "annotation": "",
+          "code": "mei",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "没"
+        },
+        {
+          "annotation": "",
+          "code": "mei",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "美"
+        }
+      ]
+    },
+    "steps[3].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "mei'guan'xi",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "没关系"
+        },
+        {
+          "annotation": "",
+          "code": "mei",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "没"
+        },
+        {
+          "annotation": "",
+          "code": "mei",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "美"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "mei'guan'xi",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "没关系"
+        },
+        {
+          "annotation": "",
+          "code": "mei'guan'xi",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "美关系"
+        },
+        {
+          "annotation": "",
+          "code": "mei",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "没"
+        },
+        {
+          "annotation": "",
+          "code": "mei",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "美"
+        }
+      ]
+    }
+  },
+  "typo_gating_mask_off": {
+    "steps[1].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "mei'gan'xi",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "没干系"
+        },
+        {
+          "annotation": "",
+          "code": "mei",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "没"
+        },
+        {
+          "annotation": "",
+          "code": "mei",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "美"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "mei'gan'xi",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "没干系"
+        },
+        {
+          "annotation": "",
+          "code": "mei'gan'xi",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "美干系"
+        },
+        {
+          "annotation": "",
+          "code": "mei",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "没"
+        },
+        {
+          "annotation": "",
+          "code": "mei",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "美"
+        }
+      ]
+    },
+    "steps[3].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "mei'guan'xi",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "没关系"
+        },
+        {
+          "annotation": "",
+          "code": "mei",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "没"
+        },
+        {
+          "annotation": "",
+          "code": "mei",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "美"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "mei'guan'xi",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "没关系"
+        },
+        {
+          "annotation": "",
+          "code": "mei'guan'xi",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "美关系"
+        },
+        {
+          "annotation": "",
+          "code": "mei",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "没"
+        },
+        {
+          "annotation": "",
+          "code": "mei",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "美"
+        }
+      ]
+    }
+  },
+  "typo_gating_mask_table": {
+    "steps[1].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "mei'gan'xi",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "没干系"
+        },
+        {
+          "annotation": "meiganxi",
+          "code": "mei'gan'xi",
+          "corrected": true,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "没关系"
+        },
+        {
+          "annotation": "",
+          "code": "mei",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "没"
+        },
+        {
+          "annotation": "",
+          "code": "mei",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "美"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "mei'gan'xi",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "没干系"
+        },
+        {
+          "annotation": "meiganxi",
+          "code": "mei'gan'xi",
+          "corrected": true,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "没关系"
+        },
+        {
+          "annotation": "",
+          "code": "mei'gan'xi",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "美干系"
+        },
+        {
+          "annotation": "",
+          "code": "mei",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "没"
+        },
+        {
+          "annotation": "",
+          "code": "mei",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "美"
+        }
+      ]
+    },
+    "steps[3].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "mei'guan'xi",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "没关系"
+        },
+        {
+          "annotation": "",
+          "code": "mei",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "没"
+        },
+        {
+          "annotation": "",
+          "code": "mei",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "美"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "mei'guan'xi",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "没关系"
+        },
+        {
+          "annotation": "",
+          "code": "mei'guan'xi",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "美关系"
+        },
+        {
+          "annotation": "",
+          "code": "mei",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "没"
+        },
+        {
+          "annotation": "",
+          "code": "mei",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "美"
+        }
+      ]
+    }
+  },
+  "typo_gating_shuangpin": {
+    "steps[1].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "mwgjxi",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "没干系"
+        },
+        {
+          "annotation": "",
+          "code": "mw",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "没"
+        },
+        {
+          "annotation": "",
+          "code": "mw",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "美"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "mwgjxi",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "没干系"
+        },
+        {
+          "annotation": "",
+          "code": "mwgjxi",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "美干系"
+        },
+        {
+          "annotation": "",
+          "code": "mw",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "没"
+        },
+        {
+          "annotation": "",
+          "code": "mw",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "美"
+        }
+      ]
+    }
+  },
+  "typo_learning": {
+    "steps[1].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "mei'gan'xi",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "没干系"
+        },
+        {
+          "annotation": "meiganxi",
+          "code": "mei'gan'xi",
+          "corrected": true,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "没关系"
+        },
+        {
+          "annotation": "",
+          "code": "mei",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "没"
+        },
+        {
+          "annotation": "",
+          "code": "mei",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "美"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "mei'gan'xi",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "没干系"
+        },
+        {
+          "annotation": "meiganxi",
+          "code": "mei'gan'xi",
+          "corrected": true,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "没关系"
+        },
+        {
+          "annotation": "",
+          "code": "mei'gan'xi",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "美干系"
+        },
+        {
+          "annotation": "",
+          "code": "mei",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "没"
+        },
+        {
+          "annotation": "",
+          "code": "mei",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "美"
+        }
+      ]
+    },
+    "steps[6].view.candidates": {
+      "core": [
+        {
+          "annotation": "meiganxi",
+          "code": "mei'gan'xi",
+          "corrected": true,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "没关系"
+        },
+        {
+          "annotation": "",
+          "code": "mei'gan'xi",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "没干系"
+        },
+        {
+          "annotation": "",
+          "code": "mei",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "没"
+        },
+        {
+          "annotation": "",
+          "code": "mei",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "美"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "meiganxi",
+          "code": "mei'gan'xi",
+          "corrected": true,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "没关系"
+        },
+        {
+          "annotation": "",
+          "code": "mei'gan'xi",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "没干系"
+        },
+        {
+          "annotation": "",
+          "code": "mei'gan'xi",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "美干系"
+        },
+        {
+          "annotation": "",
+          "code": "mei",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "没"
+        },
+        {
+          "annotation": "",
+          "code": "mei",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "美"
+        }
+      ]
+    }
+  },
+  "typo_learning_disabled": {
+    "steps[1].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "mei'gan'xi",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "没干系"
+        },
+        {
+          "annotation": "meiganxi",
+          "code": "mei'gan'xi",
+          "corrected": true,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "没关系"
+        },
+        {
+          "annotation": "",
+          "code": "mei",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "没"
+        },
+        {
+          "annotation": "",
+          "code": "mei",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "美"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "mei'gan'xi",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "没干系"
+        },
+        {
+          "annotation": "meiganxi",
+          "code": "mei'gan'xi",
+          "corrected": true,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "没关系"
+        },
+        {
+          "annotation": "",
+          "code": "mei'gan'xi",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "美干系"
+        },
+        {
+          "annotation": "",
+          "code": "mei",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "没"
+        },
+        {
+          "annotation": "",
+          "code": "mei",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "美"
+        }
+      ]
+    }
+  },
+  "typo_noisy_channel": {
+    "steps[1].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "mei'gan'xi",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "没干系"
+        },
+        {
+          "annotation": "",
+          "code": "mei",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "没"
+        },
+        {
+          "annotation": "",
+          "code": "mei",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "美"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "mei'gan'xi",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "没干系"
+        },
+        {
+          "annotation": "",
+          "code": "mei'gan'xi",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "美干系"
+        },
+        {
+          "annotation": "",
+          "code": "mei",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "没"
+        },
+        {
+          "annotation": "",
+          "code": "mei",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "美"
+        }
+      ]
+    }
+  },
+  "typo_upgrade_survival": {
+    "steps[10].journal.user_dictionary_operations.rows": {
+      "core": [
+        [
+          "pinyin",
+          "mei'guan'xi",
+          "没关系",
+          "upsert",
+          10000,
+          "",
+          1
+        ]
+      ],
+      "input": [
+        [
+          "english",
+          "shabg",
+          "shabg",
+          "upsert",
+          10,
+          "shabg",
+          1
+        ],
+        [
+          "pinyin",
+          "mei'guan'xi",
+          "没关系",
+          "upsert",
+          10000,
+          "",
+          1
+        ]
+      ]
+    },
+    "steps[10].view.candidates": {
+      "core": [
+        {
+          "annotation": "meiganxi",
+          "code": "mei'gan'xi",
+          "corrected": true,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "没关系"
+        },
+        {
+          "annotation": "",
+          "code": "mei'gan'xi",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "没干系"
+        },
+        {
+          "annotation": "",
+          "code": "mei",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "没"
+        },
+        {
+          "annotation": "",
+          "code": "mei",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "美"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "meiganxi",
+          "code": "mei'gan'xi",
+          "corrected": true,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "没关系"
+        },
+        {
+          "annotation": "",
+          "code": "mei'gan'xi",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "没干系"
+        },
+        {
+          "annotation": "",
+          "code": "mei'gan'xi",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "美干系"
+        },
+        {
+          "annotation": "",
+          "code": "mei",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "没"
+        },
+        {
+          "annotation": "",
+          "code": "mei",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "美"
+        }
+      ]
+    },
+    "steps[1].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "mei'gan'xi",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "没干系"
+        },
+        {
+          "annotation": "meiganxi",
+          "code": "mei'gan'xi",
+          "corrected": true,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "没关系"
+        },
+        {
+          "annotation": "",
+          "code": "mei",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "没"
+        },
+        {
+          "annotation": "",
+          "code": "mei",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "美"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "mei'gan'xi",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "没干系"
+        },
+        {
+          "annotation": "meiganxi",
+          "code": "mei'gan'xi",
+          "corrected": true,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "没关系"
+        },
+        {
+          "annotation": "",
+          "code": "mei'gan'xi",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "美干系"
+        },
+        {
+          "annotation": "",
+          "code": "mei",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "没"
+        },
+        {
+          "annotation": "",
+          "code": "mei",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "美"
+        }
+      ]
+    },
+    "steps[5].journal.user_dictionary_operations.rows": {
+      "core": [
+        [
+          "pinyin",
+          "mei'guan'xi",
+          "没关系",
+          "upsert",
+          10000,
+          "",
+          1
+        ]
+      ],
+      "input": [
+        [
+          "english",
+          "shabg",
+          "shabg",
+          "upsert",
+          10,
+          "shabg",
+          1
+        ],
+        [
+          "pinyin",
+          "mei'guan'xi",
+          "没关系",
+          "upsert",
+          10000,
+          "",
+          1
+        ]
+      ]
+    },
+    "steps[9].view.candidates": {
+      "core": [
+        {
+          "annotation": "meiganxi",
+          "code": "mei'gan'xi",
+          "corrected": true,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "没关系"
+        },
+        {
+          "annotation": "",
+          "code": "mei'gan'xi",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "没干系"
+        },
+        {
+          "annotation": "",
+          "code": "mei",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "没"
+        },
+        {
+          "annotation": "",
+          "code": "mei",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "美"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "meiganxi",
+          "code": "mei'gan'xi",
+          "corrected": true,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "没关系"
+        },
+        {
+          "annotation": "",
+          "code": "mei'gan'xi",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "没干系"
+        },
+        {
+          "annotation": "",
+          "code": "mei'gan'xi",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 8,
+          "word": "美干系"
+        },
+        {
+          "annotation": "",
+          "code": "mei",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "没"
+        },
+        {
+          "annotation": "",
+          "code": "mei",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "美"
+        }
+      ]
+    }
+  },
+  "wubi_mixed_live_toggle": {
+    "steps[2].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "ni'ha",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你好"
+        },
+        {
+          "annotation": "",
+          "code": "ni'ha",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "拟好"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        }
+      ],
+      "input": []
+    },
+    "steps[4].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "ni'ha",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你好"
+        },
+        {
+          "annotation": "",
+          "code": "ni'ha",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "拟好"
+        },
+        {
+          "annotation": "",
+          "code": "ni",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        }
+      ],
+      "input": []
+    }
+  },
+  "wubi_mixed_matched_code": {
+    "steps[4].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "wqaa",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "众人"
+        }
+      ],
+      "input": []
+    }
+  },
+  "wubi_select_and_gates": {
+    "steps[6].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "wqbb",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "父子"
+        }
+      ],
+      "input": []
+    },
+    "steps[7].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "wqbb",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "父子"
+        }
+      ],
+      "input": []
+    }
+  },
+  "zh_bpmf_enter_commits_converted": {
+    "steps[4].view.candidates": {
+      "core": [],
+      "input": [
+        {
+          "annotation": "",
+          "code": "",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你好"
+        },
+        {
+          "annotation": "",
+          "code": "",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "好"
+        },
+        {
+          "annotation": "",
+          "code": "",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "郝"
+        }
+      ]
+    }
+  },
+  "zh_bpmf_list_digit_zero_composes": {
+    "steps[3].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "台"
+        },
+        {
+          "annotation": "",
+          "code": "",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "臺"
+        }
+      ],
+      "input": []
+    },
+    "steps[8].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "臺灣"
+        },
+        {
+          "annotation": "",
+          "code": "",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "台灣"
+        },
+        {
+          "annotation": "",
+          "code": "",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "彎"
+        },
+        {
+          "annotation": "",
+          "code": "",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "灣"
+        }
+      ],
+      "input": [
+        {
+          "annotation": "",
+          "code": "",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "台"
+        },
+        {
+          "annotation": "",
+          "code": "",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "臺"
+        }
+      ]
+    }
+  },
+  "zh_bpmf_list_select_no_commit": {
+    "steps[10].view.candidates": {
+      "core": [],
+      "input": [
+        {
+          "annotation": "",
+          "code": "",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你好"
+        },
+        {
+          "annotation": "",
+          "code": "",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "好"
+        },
+        {
+          "annotation": "",
+          "code": "",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "郝"
+        }
+      ]
+    }
+  },
+  "zh_bpmf_space_opens_list": {
+    "steps[3].view.candidates": {
+      "core": [
+        {
+          "annotation": "",
+          "code": "",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "你"
+        },
+        {
+          "annotation": "",
+          "code": "",
+          "corrected": false,
+          "fixed_position": 0,
+          "source": 0,
+          "word": "妳"
+        }
+      ],
+      "input": []
+    }
+  }
+}

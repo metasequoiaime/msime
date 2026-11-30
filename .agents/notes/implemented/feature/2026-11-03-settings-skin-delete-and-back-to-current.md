@@ -26,6 +26,10 @@ Status: implemented
 - Tauri 加一条薄命令 `delete_skin`（`platform/desktop/desktop_skin_delete.rs`），根目录和偏好都取宿主自己的状态，删完走 `rescan_skin_catalog`，Linux 上随之把新目录发布给 IBus 和 Fcitx5 宿主。
 - Windows WinUI 设置经 C ABI 调 `msime_client_skin_delete`，皮肤根目录是状态目录下的 `skins`，偏好目录是同一个状态目录，与读写偏好用的是同一个。
 
+### Go core 迁移
+
+`skin_delete` 在 macOS、Linux、Windows 和 Android 的 Go router 中接管基础皮肤包。Go 复用 `prefs.PreferencesStore` 读取两个自定义主题槽位，按 `candidate-skin-sync.json` 的包键保留 `synced` 结果，并通过共享存储目录 API 先重命名到 `.removed-<id>` 再删除。目录中存在动画、工具栏、背景、canvas 等 Go 扫描器未覆盖字段时，在删除前回退 Rust，避免删除完成后无法产生完整目录响应；`MSIME_CORE_ROUTE=skin_delete=rust` 仍可逐方法回退。iOS、HarmonyOS 和复杂清单继续使用原有 Rust host-api 路径。
+
 ### 界面
 
 - `SettingsClient.deleteSkin` 可选，没有它的宿主（HarmonyOS 等）卡片上没有「删除」。`ExternalSkinCard` 只多一个 `onDelete`，按钮与「发布到社区」同样式。
@@ -51,6 +55,8 @@ Status: implemented
 
 - **收益**：macOS、Linux 的共享设置和 Windows 原生设置都能删掉不要的外部皮肤、一下回到在用的那张；MCP 和三个宿主共用一条删除规则，同步语义与 MCP 删除、在磁盘上手动删文件夹完全相同。
 - **代价**：`packages/ui` 在冻结期多了一个 hook 和两个按钮；它们迁到原生时要在 macOS、Linux 各做一遍。删除在用的皮肤要多点一次（确认后才被告知先关开关）。
+- Go core 迁移减少了桌面和 Android 删除请求的 Rust 跨进程调用，但基础 manifest 之外的皮肤仍保留 Rust 扫描和删除路径，迁移期间需要维护两套实现的锁与错误码一致性。
 - **Testing**：`candidate_sync` 单测覆盖三种槽位情况的拒绝（偏好和同步状态都不动）、偏好读不出来时什么都不删、未选中时删除并保留同步状态、内置 id 和已删除的码；host-api 单测经 C ABI 走一遍拒绝、删除、重扫回复和非法请求；Tauri 的 `delete_skin_at` 单测；MCP stdio 测试照旧通过（拒绝提示里仍有槽位名），MCP 单测核对偏好读不出来时说的是偏好而不是皮肤文件夹；vitest 覆盖没有删除能力时不画按钮、确认后删除并重扫、取消不删、`candidate_skin_in_use` 的两种说法（卡片没显示「使用中」时要说删完选回原来的主题，显示时不说）和「回到当前」的可点状态与滚动；`windows-skin-delete-model` 覆盖 Windows 的文案和可点判断，但 CI 只在 Windows GNU 交叉编译作业里编译它、不运行（现有 Windows ctest 的 `-R` 过滤都匹配不到 `windows-*-model`，`windows-about-page-model` 等同样如此），断言要在 Windows 本机跑过才算验证。WinUI 页面本身只能在 Windows CI 编译，界面和真机验收留给设备轮。
+- Go 迁移补充 `core/skin/sync` 的合成目录删除测试、`core/svc` 的真实 Go 路由测试和偏好损坏错误边界测试，已运行 Go race、vet、Windows 目标编译与笔记校验。
 
 翻页时导航行上下不跳由[主题轮播卡片统一高度](../bug-fix/2026-11-09-theme-carousel-uniform-height.md)保证。

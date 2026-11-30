@@ -6,6 +6,7 @@
 # Usage: platforms/linux/package-container.sh [VERSION]
 #   VERSION defaults to platforms/linux/version.txt, the version release-linux.yml tags as linux-vVERSION. It becomes both the package version and the version the desktop binary reports, so the in-app update check compares like with like.
 #   MSIME_PACKAGE_DESKTOP=0 packages without the Tauri desktop binary (no settings window); the default requires it.
+#   MSIME_PACKAGE_SETTINGS_NSGO=1 还会打包 NSGo 设置应用（内部原型，默认关闭）：apps/settings-nsgo/packaging/linux/build.sh 先在这个主机上构建它，因为容器没有 Go，应用加载与产品其它部分相同的 libmsime_host_api.so。它需要桌面二进制，在 GTK 低于 4.14 时回退到该二进制，并且只对创建了 ~/.config/<client>/settings-nsgo 的用户打开设置。
 #   MSIME_RELEASE_DATE=YYYY-MM-DD 是设置应用关于页显示的发布日期（apps/desktop/src-tauri/build.rs），缺省取 HEAD 的提交日期。
 #   CARGO_BUILD_JOBS and CMAKE_BUILD_PARALLEL_LEVEL are passed through when set, to bound memory on a shared Docker VM.
 #   MSIME_BUILD_RUN 设置时原样传进容器：release-linux.yml 把它设成 github.run_id，编进 msime-client-services 作为本构建的运行 ID（update_check::BUILD_RUN），应用内检查更新据此比较同一版本号的构建；本机打包不设，构建没有运行 ID，只比版本号。
@@ -69,12 +70,22 @@ case "$format" in
   rpm) build_root="$repo_root/target/linux-package-rpm" ;;
   *) echo "MSIME_PACKAGE_FORMAT must be deb or rpm: $format" >&2; exit 2 ;;
 esac
+settings_nsgo="${MSIME_PACKAGE_SETTINGS_NSGO:-0}"
+[[ "$settings_nsgo" == 0 || "$settings_nsgo" == 1 ]] || { echo "MSIME_PACKAGE_SETTINGS_NSGO must be 0 or 1: $settings_nsgo" >&2; exit 2; }
+if [ "$settings_nsgo" = 1 ] && [ "$desktop" != 1 ]; then
+  echo "MSIME_PACKAGE_SETTINGS_NSGO=1 needs the Tauri desktop binary the NSGo settings app falls back to; drop MSIME_PACKAGE_DESKTOP=0" >&2
+  exit 2
+fi
 if [ "$desktop" = 1 ] && [ ! -f apps/desktop/dist/index.html ]; then
   echo "apps/desktop/dist is missing; run 'pnpm install --frozen-lockfile && pnpm --filter @msime/desktop build' first, or set MSIME_PACKAGE_DESKTOP=0" >&2
   exit 2
 fi
 
 mkdir -p "$build_root"
+# Built here, before the container, for the container's architecture (this host's): the container has no Go toolchain.
+if [ "$settings_nsgo" = 1 ]; then
+  bash apps/settings-nsgo/packaging/linux/build.sh "$(uname -m)" >/dev/null
+fi
 # Third-party notices of the statically linked Rust crates and the bundled npm packages. The npm walk runs here because the container has no node_modules of its own; the crate walk runs in the container after the builds that resolve those crates. Cleared first so a desktop-less run cannot pick up an earlier frontend notice.
 rm -rf "$build_root/notices"
 mkdir -p "$build_root/notices"
@@ -107,6 +118,7 @@ docker run --rm --init \
   -e MSIME_VERSION="$version" \
   -e MSIME_RELEASE_DATE="$release_date" \
   -e MSIME_PACKAGE_DESKTOP="$desktop" \
+  -e MSIME_PACKAGE_SETTINGS_NSGO="$settings_nsgo" \
   -e MSIME_PACKAGE_FORMAT="$format" \
   -e MSIME_PACKAGE_EDITIONS="$editions" \
   -e MSIME_PACKAGE_TESTS_ONLY="$tests_only" \
@@ -144,6 +156,11 @@ docker run --rm --init \
         cargo build --release --locked -p msime-desktop --bin msime-desktop --features tauri/custom-protocol
       desktop_args=(-DMSIME_DESKTOP_BINARY=/build/cargo/release/msime-desktop -DMSIME_FRONTEND_NOTICES=/build/notices/frontend-npm-NOTICES.txt)
       crate_roots+=(msime-desktop:tauri/custom-protocol)
+    fi
+    # The NSGo settings app, built on the host by apps/settings-nsgo/packaging/linux/build.sh, and the library it loads; the launcher exports the installed library as MSIME_HOST_LIBRARY.
+    if [ "$MSIME_PACKAGE_SETTINGS_NSGO" = 1 ]; then
+      [ -x apps/settings-nsgo/out/linux/msime-linux-settings-nsgo ] || { echo "apps/settings-nsgo/out/linux/msime-linux-settings-nsgo is missing" >&2; exit 2; }
+      desktop_args+=(-DMSIME_SETTINGS_NSGO_BINARY=/source/apps/settings-nsgo/out/linux/msime-linux-settings-nsgo -DMSIME_SETTINGS_NSGO_HOST_LIBRARY=/build/cargo/release/libmsime_host_api.so)
     fi
     python3 platforms/linux/collect-notices.py cargo /build/notices/rust-crates-NOTICES.txt "${crate_roots[@]}"
     # The sherpa-onnx runtime msime-voice-local loads for on-device recognition, pinned by resources/voice-runtime.lock.json for the architecture of this container.
@@ -185,6 +202,8 @@ docker run --rm --init \
     ln /build/cargo/release/libmsime_host_api.so /build/cargo/release/msime-mcp /build/symbol-inputs/
     if [ "$MSIME_PACKAGE_DESKTOP" = 1 ]; then
       ln /build/cargo/release/msime-desktop /build/symbol-inputs/
+    fi
+    if [ "$MSIME_PACKAGE_SETTINGS_NSGO" = 1 ]; then
     fi
     IFS=, read -r -a editions <<<"$MSIME_PACKAGE_EDITIONS"
     for edition in "${editions[@]}"; do

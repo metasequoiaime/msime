@@ -1,0 +1,46 @@
+//! Prints, for each input line, url 2.5.8's result: ERR, or href|scheme|host_str|port|port_or_known_default|username|password|path|query|fragment|cannot_be_a_base|the URL after set_username(""), set_password(None), set_query(None), set_fragment(None) (preferences.rs diagnostic_endpoint). Strings are hex; an Option is "-" for None or "+" and the hex value.
+use std::io::{BufRead, Write};
+use url::Url;
+
+fn unhex(s: &str) -> String {
+    let b: Vec<u8> = (0..s.len()).step_by(2).map(|i| u8::from_str_radix(&s[i..i + 2], 16).unwrap()).collect();
+    String::from_utf8(b).unwrap()
+}
+fn hex(s: &str) -> String {
+    s.bytes().map(|b| format!("{b:02x}")).collect()
+}
+fn opt(o: Option<&str>) -> String {
+    match o { Some(v) => format!("+{}", hex(v)), None => "-".into() }
+}
+
+fn main() {
+    let stdin = std::io::stdin();
+    let mut out = std::io::stdout().lock();
+    for line in stdin.lock().lines() {
+        let line = line.unwrap();
+        let mut parts = line.split('\t');
+        let input_hex = parts.next().unwrap();
+        let base_hex = parts.next().unwrap();
+        write!(out, "{input_hex}\t{base_hex}\t").unwrap();
+        let input = unhex(input_hex);
+        let base = Some(base_hex).filter(|s| *s != "-").map(unhex);
+        let res = match &base {
+            Some(b) => match Url::parse(b) { Ok(b) => b.join(&input), Err(e) => Err(e) },
+            None => Url::parse(&input),
+        };
+        match res {
+            Err(_) => writeln!(out, "ERR").unwrap(),
+            Ok(u) => {
+                let mut r = u.clone();
+                let _ = r.set_username("");
+                let _ = r.set_password(None);
+                r.set_query(None);
+                r.set_fragment(None);
+                writeln!(out, "{}|{}|{}|{:?}|{:?}|{}|{}|{}|{}|{}|{}|{}",
+                    hex(u.as_str()), u.scheme(), opt(u.host_str()), u.port(), u.port_or_known_default(),
+                    hex(u.username()), opt(u.password()), hex(u.path()), opt(u.query()), opt(u.fragment()),
+                    u.cannot_be_a_base(), hex(r.as_str())).unwrap();
+            }
+        }
+    }
+}

@@ -41,6 +41,7 @@ area/shared:
           - crates/client-providers/**
           - crates/client-services/**
           - crates/engine/**
+          - crates/engine-runtime/**
           - crates/host-api/**
           - crates/input-runtime/**
           - crates/mcp-server/**

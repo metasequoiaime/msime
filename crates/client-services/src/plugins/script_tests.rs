@@ -5,7 +5,7 @@
 use super::script_grants::{self, ScriptGrantError, ScriptGrants};
 use super::script_pack::{self, ScriptPack};
 use super::*;
-use msime_script_runtime::{limits, Capability, CapabilitySet, Hook, HookSet};
+use msime_engine_runtime::scripts::{limits, Capability, CapabilitySet, Hook, HookSet};
 use tempfile::tempdir;
 
 const I32: u8 = 0x7f;

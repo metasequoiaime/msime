@@ -1,6 +1,6 @@
 # 云剪贴板端到端加密协议（v1）
 
-云剪贴板的文字只在设备上加密和解密，服务端只保存密文。用户不需要设置或记住任何口令：每台设备有自己的密钥对，账号下的剪贴板密钥由已有设备在用户点「允许」后转交给新设备。这份文档是服务端（msime-cloud）、Rust 驱动（`crates/client-core/src/cloud/clipboard_e2e.rs`）和各平台客户端共同的契约，自建中继也按这份实现。设计取舍见 [决策笔记](../.agents/notes/implemented/feature/2026-10-11-cloud-clipboard-e2e.md)。
+云剪贴板的文字只在设备上加密和解密，服务端只保存密文。用户不需要设置或记住任何口令：每台设备有自己的密钥对，账号下的剪贴板密钥由已有设备在用户点「允许」后转交给新设备。这份文档是服务端（msime-cloud）、Rust 驱动（`crates/engine-runtime/src/codec/clipboard_e2e.rs`）和各平台客户端共同的契约，自建中继也按这份实现。设计取舍见 [决策笔记](../.agents/notes/implemented/feature/2026-10-11-cloud-clipboard-e2e.md)。
 
 ## 威胁模型
 
@@ -120,6 +120,8 @@
 ## 客户端驱动
 
 流程逻辑只在 Rust 里实现一份，采用 sans-IO 的形式：Rust 决定下一步发什么请求，宿主负责把请求发出去并把结果交回。C ABI 入口是 `msime_client_cloud_clipboard_e2e(request, length)`，Android 经 JNI、HarmonyOS 经 NAPI、Apple 平台经宿主注入的闭包调用同一个函数；桌面端在 Rust 里直接驱动。
+
+私有 Go core 迁移中，驱动实现在 engine-runtime 的可选 `clipboard-codec` 特性里，原 `client-core::cloud` 路径重导出同一实现。新的 Engine ABI 1.3 经 `msime_engine_e2e_drive` 执行同一格式的步骤，经 `msime_engine_e2e_keystore` 检查密钥串有效性和保存身份冲突；两者都不做 I/O。前者最多接受 16 MiB 的外层 JSON，以容纳 2 MiB HTTP 正文转义后的膨胀；宿主仍单独执行原 HTTP 上限。旧 `msime_client_cloud_clipboard_e2e` 的格式和 2 MiB 上限保持不变。
 
 ### 输入
 

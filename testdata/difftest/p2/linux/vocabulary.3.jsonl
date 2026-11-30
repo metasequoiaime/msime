@@ -1,0 +1,7 @@
+{"session":"vocabulary.3","platform":"linux","env":{"HOME":"{{home}}"}}
+{"seed":"{{home}}","mode":"0700","dir":true}
+{"seed":"{{home}}/state","mode":"0700","dir":true}
+{"seed":"{{home}}/state/vocabulary-wordbooks","mode":"0700","dir":true}
+{"seed":"{{home}}/state/vocabulary-wordbooks/index.json","mode":"0600","text":"{\"books\":[{\"id\":\"personal\",\"name\":\"生词本\",\"personal\":true}]}"}
+{"seed":"{{home}}/state/vocabulary-wordbooks/personal.json","mode":"0600","text":"not a word book"}
+{"step":1,"method":"settings.export_personal_vocabulary","params":{"directory":"{{home}}/state"},"envelope":{"error":"storage","ok":false}}

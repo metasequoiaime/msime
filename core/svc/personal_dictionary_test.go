@@ -1,0 +1,212 @@
+package svc
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"msime/core/dictionary/personal"
+	"msime/core/wire"
+)
+
+type personalDictionaryEngineFake struct{}
+
+func (personalDictionaryEngineFake) UserDictionaryList(string, string, string, string, uint32, uint32) ([]PersonalDictionaryEntry, bool, error) {
+	return []PersonalDictionaryEntry{{Kind: "pinyin", Key: "ni'hao", Value: "你好", Weight: 10}}, false, nil
+}
+func (personalDictionaryEngineFake) UserDictionaryEdit(string, string, string, string, *PersonalDictionaryEntry, *PersonalDictionaryEntry, string) error {
+	return nil
+}
+func (personalDictionaryEngineFake) UserDictionaryReset(string, string, string, string) error {
+	return nil
+}
+
+func TestPersonalDictionaryDesktopListUsesEngine(t *testing.T) {
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	personalDictionaryRegister(c, &Deps{PersonalDictionaryEngine: personalDictionaryEngineFake{}})
+	raw, err := c.Call(context.Background(), "personal_dictionary_request", []byte(`{"options":{"resources":"/r","user_data":"/u","cache":"/c","dictionaries":"/d"},"action":{"operation":"list","offset":0,"limit":10}}`))
+	if err != nil || string(raw) != `{"ok":true,"value":{"entries":[{"kind":"pinyin","key":"ni'hao","value":"你好","weight":10,"source":"user"}],"has_more":false}}` {
+		t.Fatalf("response = %s, err=%v", raw, err)
+	}
+}
+
+func TestPersonalDictionaryFilteredListUsesEngine(t *testing.T) {
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	personalDictionaryRegister(c, &Deps{PersonalDictionaryEngine: personalDictionaryEngineFake{}})
+	raw, err := c.Call(context.Background(), "personal_dictionary_request", []byte(`{"options":{"resources":"/r","user_data":"/u","cache":"/c","dictionaries":"/d"},"action":{"operation":"list","offset":0,"limit":10,"kind":"pinyin","query":"ni","user_only":true}}`))
+	if err != nil || string(raw) != `{"ok":true,"value":{"entries":[{"kind":"pinyin","key":"ni'hao","value":"你好","weight":10,"source":"user"}],"has_more":false}}` {
+		t.Fatalf("response = %s, err=%v", raw, err)
+	}
+}
+
+func TestPersonalDictionaryUnsupportedActionFallsBack(t *testing.T) {
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	personalDictionaryRegister(c, &Deps{PersonalDictionaryEngine: personalDictionaryEngineFake{}, Rust: personalDictionaryRustFake{}})
+	raw, err := c.Call(context.Background(), "personal_dictionary_request", []byte(`{"options":{"resources":"/r","user_data":"/u","cache":"/c","dictionaries":"/d"},"action":{"operation":"browse"}}`))
+	if err != nil || string(raw) != `{"ok":true,"value":{"from":"rust"}}` {
+		t.Fatalf("response = %s, err=%v", raw, err)
+	}
+}
+
+func TestPersonalDictionaryEngineOwnedActionReportsUnavailableWithoutEngine(t *testing.T) {
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	fallback := &personalDictionaryRustRecorder{}
+	personalDictionaryRegister(c, &Deps{Rust: fallback})
+	for _, action := range []string{
+		`{"operation":"list","offset":0,"limit":10}`,
+		`{"operation":"edit","previous":{"kind":"pinyin","key":"ni'hao","value":"你好","weight":10},"replacement":null,"request_id":"synthetic-request"}`,
+		`{"operation":"reset"}`,
+	} {
+		raw, err := c.Call(context.Background(), "personal_dictionary_request", []byte(`{"options":{"resources":"/r","user_data":"/u","cache":"/c","dictionaries":"/d"},"action":`+action+`}`))
+		if err != nil || string(raw) != `{"error":"engine_unavailable","ok":false}` {
+			t.Fatalf("action %s = %s, err=%v", action, raw, err)
+		}
+	}
+	if fallback.called {
+		t.Fatal("Engine-owned action reached the Rust fallback")
+	}
+}
+
+func TestPersonalDictionarySyncKeepsEngineQueueBehindGoBoundary(t *testing.T) {
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	personalDictionaryRegister(c, &Deps{Rust: personalDictionaryRustFake{}})
+	raw, err := c.Call(context.Background(), "personal_dictionary_sync", []byte(`{"options":{},"action":{"operation":"sync"}}`))
+	if err != nil || string(raw) != `{"ok":true,"value":{"from":"rust"}}` {
+		t.Fatalf("response = %s, err=%v", raw, err)
+	}
+	tooLarge := make([]byte, personalDictionaryRequestLimit+1)
+	raw, err = c.Call(context.Background(), "personal_dictionary_sync", tooLarge)
+	if err != nil || string(raw) != `{"error":"invalid dictionary buffer","ok":false}` {
+		t.Fatalf("oversized response = %s, err=%v", raw, err)
+	}
+}
+
+func TestPersonalDictionarySyncReportsUnavailableWithoutRust(t *testing.T) {
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	personalDictionaryRegister(c, &Deps{})
+	raw, err := c.Call(context.Background(), "personal_dictionary_sync", []byte(`{"options":{},"action":{"operation":"sync"}}`))
+	if err != nil || string(raw) != `{"error":"host_unavailable","ok":false}` {
+		t.Fatalf("response = %s, err=%v", raw, err)
+	}
+}
+
+func TestPersonalDictionarySyncRefreshesIdleQueueInGo(t *testing.T) {
+	directory := t.TempDir()
+	options := dictionaryTestOptions(t)
+	options["preferences_directory"] = directory
+	params, err := json.Marshal(options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	fallback := &personalDictionaryRustRecorder{}
+	personalDictionaryRegister(c, &Deps{PersonalDictionaryEngine: personalDictionaryEngineFake{}, Rust: fallback})
+	raw, err := c.Call(context.Background(), "personal_dictionary_sync", params)
+	if err != nil || string(raw) != `{"ok":true,"value":{"applied_count":0,"failed_count":0,"pending_count":0,"snapshot_error":null,"synchronized":true}}` {
+		t.Fatalf("response = %s, err=%v", raw, err)
+	}
+	if fallback.called {
+		t.Fatal("idle sync reached Rust")
+	}
+	data, err := os.ReadFile(filepath.Join(directory, "PersonalDictionary", "sync.json"))
+	if err != nil || len(data) == 0 {
+		t.Fatalf("sync state = %s, err=%v", data, err)
+	}
+}
+
+func TestPersonalDictionarySyncAppliesPendingQueueWithGoEngine(t *testing.T) {
+	directory := t.TempDir()
+	store := personal.New(filepath.Join(directory, "PersonalDictionary"))
+	if err := store.Enqueue(nil, &personal.Word{Kind: "pinyin", Key: "ni'hao", Value: "你好", Weight: 10}, "synthetic-request"); err != nil {
+		t.Fatal(err)
+	}
+	options := dictionaryTestOptions(t)
+	options["preferences_directory"] = directory
+	params, err := json.Marshal(options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fallback := &personalDictionaryRustRecorder{}
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	personalDictionaryRegister(c, &Deps{
+		PersonalDictionaryEngine: personalDictionaryEngineFake{},
+		AcquireMaintenanceLease: func(string, string, time.Duration) (io.Closer, error) {
+			return io.NopCloser(strings.NewReader("")), nil
+		},
+		Rust: fallback,
+	})
+	raw, err := c.Call(context.Background(), "personal_dictionary_sync", params)
+	if err != nil || string(raw) != `{"ok":true,"value":{"applied_count":1,"failed_count":0,"pending_count":0,"snapshot_error":null,"synchronized":true}}` {
+		t.Fatalf("response = %s, err=%v", raw, err)
+	}
+	if fallback.called {
+		t.Fatal("pending sync reached Rust")
+	}
+	state, err := store.Read()
+	if err != nil || state.Requests[0].Status != "applied" {
+		t.Fatalf("state = %#v, err=%v", state, err)
+	}
+}
+
+func TestPersonalDictionarySyncKeepsPendingQueueOnRustWithoutMaintenanceLease(t *testing.T) {
+	directory := t.TempDir()
+	store := personal.New(filepath.Join(directory, "PersonalDictionary"))
+	if err := store.Enqueue(nil, &personal.Word{Kind: "pinyin", Key: "ni'hao", Value: "你好", Weight: 10}, "synthetic-request"); err != nil {
+		t.Fatal(err)
+	}
+	options := dictionaryTestOptions(t)
+	options["preferences_directory"] = directory
+	params, err := json.Marshal(options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fallback := &personalDictionaryRustRecorder{}
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	personalDictionaryRegister(c, &Deps{PersonalDictionaryEngine: personalDictionaryEngineFake{}, Rust: fallback})
+	raw, err := c.Call(context.Background(), "personal_dictionary_sync", params)
+	if err != nil || string(raw) != `{"ok":true,"value":{"from":"rust"}}` || !fallback.called {
+		t.Fatalf("response = %s, err=%v, fallback=%v", raw, err, fallback.called)
+	}
+}
+
+type personalDictionaryRustFake struct{}
+
+func (personalDictionaryRustFake) Call(context.Context, string, []byte) ([]byte, error) {
+	return []byte(`{"ok":true,"value":{"from":"rust"}}`), nil
+}
+
+type personalDictionaryRustRecorder struct{ called bool }
+
+func (f *personalDictionaryRustRecorder) Call(context.Context, string, []byte) ([]byte, error) {
+	f.called = true
+	return []byte(`{"ok":true,"value":{"from":"rust"}}`), nil
+}
+
+func TestPersonalDictionaryResetWithCollectionsUsesGo(t *testing.T) {
+	directory := t.TempDir()
+	fallback := &personalDictionaryRustRecorder{}
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	personalDictionaryRegister(c, &Deps{PersonalDictionaryEngine: personalDictionaryEngineFake{}, Rust: fallback})
+	raw, err := c.Call(context.Background(), "personal_dictionary_request", []byte(`{"options":{"resources":"/r","user_data":"/u","cache":"/c","dictionaries":"/d","preferences_directory":"`+directory+`"},"action":{"operation":"reset"}}`))
+	if err != nil || string(raw) != `{"ok":true,"value":{"collections_requeued":0,"reset":true}}` {
+		t.Fatalf("reset = %s, err=%v", raw, err)
+	}
+	if fallback.called {
+		t.Fatal("reset reached the Rust fallback")
+	}
+}

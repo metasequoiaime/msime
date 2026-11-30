@@ -1,0 +1,9 @@
+{
+  "family": "linux_shell",
+  "goos": "linux",
+  "methods": [
+    "linux.open_directory",
+    "linux.open_url",
+    "linux.read_aloud"
+  ]
+}

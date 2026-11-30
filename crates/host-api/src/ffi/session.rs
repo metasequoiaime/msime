@@ -3,6 +3,7 @@
 //! Part of the C ABI; see the parent module for what these shims guarantee.
 
 use crate::*;
+use msime_engine_runtime::session::focus::NewSession;
 
 /// # Safety
 /// `options` must point to `length` readable bytes for this call. Null is rejected.
@@ -37,31 +38,17 @@ pub(crate) fn create_session(bytes: &[u8], usage: SessionUse) -> Result<Value, S
         return Err("unsupported host API version".into());
     }
     options.preferences.validate().map_err(|e| e.to_string())?;
-    let page_size = host_page_size(options.preferences.candidate_page_size);
     let applied = options.preferences.clone();
-    let ai_provider_cache = {
-        let ai = &applied.ai_assistant;
-        ai.enabled.then(|| AiAssistantProviderConfig {
-            enabled: true,
-            provider: ai.provider.clone(),
-            model: ai.model.clone(),
-            endpoint: ai.endpoint.clone(),
-            candidate_limit: host_ai_candidate_limit(ai.candidate_limit),
-            thinking: ai.thinking.clone(),
-            prompt_id: ai.prompt_id.clone(),
-            prompt_custom_1: ai.prompt_custom_1.clone(),
-            prompt_custom_2: ai.prompt_custom_2.clone(),
-            prompt_custom_3: ai.prompt_custom_3.clone(),
-        })
-    };
     // Taken before the options are consumed, and kept separate from the engine's own paths.
-    let sentence_model_path = options.sentence_model.clone();
-    let recorded_settled_model = options.settled_model.clone();
+    let rerank_options = SessionRerankOptions {
+        sentence_model: options.sentence_model.clone(),
+        keyboard_reranker_allowed: options.keyboard_reranker != Some(false),
+        pause_rerank: options.pause_rerank == Some(true),
+        rerank_models: options.rerank_models.clone(),
+        settled_model: options.settled_model.clone(),
+    };
     let phrase_preedit = options.phrase_preedit.unwrap_or(false);
     let statistics_recorded_elsewhere = options.selection_statistics == Some(false);
-    let keyboard_reranker_allowed = options.keyboard_reranker != Some(false);
-    let recorded_rerank_models = options.rerank_models.clone();
-    let pause_rerank = options.pause_rerank == Some(true);
     // 聚焦时据此重新查找按需下载的资源包，见 `HostSession::refresh_resource_packs`。
     let state_root = absolute_state_root(options.preferences_directory.as_deref());
     let recorded_language_dictionaries = options
@@ -105,152 +92,54 @@ pub(crate) fn create_session(bytes: &[u8], usage: SessionUse) -> Result<Value, S
         session_dictionary_access(&options, read_only_state).map_err(str::to_owned)?;
     let generation_lease =
         session_generation_lease(&options, state_root.as_deref(), read_only_state);
-    let mut engine = Session::new(&options).map_err(|e| e.to_string())?;
-    // 设置宿主据此判断下载的词库代次是否已经生效。写不进状态目录（例如 iOS 键盘没有完全访问）时设置页退回原来的判断，不影响输入，所以不让会话因此失败；只读宿主干脆不写。
-    if let Some(state) = state_root
-        .as_deref()
-        .filter(|_| usage == SessionUse::Input && !read_only_state)
-    {
-        let _ = msime_client_providers::dictionary_updates::record_loaded(
-            state,
-            std::path::Path::new(&options.resources),
-        );
-    }
-    // Gate on the scheme actually run, as `apply_pending` does, so a preferred scheme that fell back to Quanpin starts in the same mode a rebuild would give it.
-    let default_key_grid = layout_key_grid(SchemeType::from_u8(options.scheme), &applied);
-    if default_key_grid.is_some() {
-        engine
-            .set_key_grid(default_key_grid)
-            .map_err(|e| e.to_string())?;
-    }
-    // Places in `@` mode start off in every engine, so the session carries the preference over itself, as `apply_pending` does on a rebuild.
-    engine
-        .set_mention_places(applied.local_modes.mention_places)
-        .map_err(|e| e.to_string())?;
-    // 默认输入状态 says which state a new focus session starts in, and the
-    // host applies it as its own English passthrough - letters go straight
-    // to the document, with no session involved. It is not the Engine's
-    // dedicated English mode, which keeps a session and answers with
-    // English word candidates. Seeding one from the other left a session
-    // that could never reach Chinese: the host's toggle only flips
-    // passthrough, so the "Chinese" half of it was English candidates, and
-    // nothing on the way back clears a mode the user never turned on.
-    // Dedicated English starts off and is only ever set by the menu row or
-    // the hotkey that owns it.
-    let mut runtime =
-        Runtime::new_with_touch_layout(engine, page_size, applied.touch_keyboard_layout)
-            .map_err(|e| e.to_string())?;
-    runtime.set_english_first_page_count(applied.mixed_input.first_page_count);
-    runtime
-        .set_english_online_candidates_enabled(applied.english_online_candidates)
-        .map_err(|e| e.to_string())?;
-    runtime
-        .set_cloud_candidates_enabled(applied.cloud_candidates)
-        .map_err(|e| e.to_string())?;
-    runtime.set_translation_scope_highlighted(crate::translation_scope_highlighted(&applied));
-    runtime.set_phrase_preedit(phrase_preedit);
-    runtime.set_backspace_reverts_selection(applied.backspace_reverts_selection);
-    runtime.set_escape_keeps_selected_word(applied.escape_keeps_selected_word);
-    runtime.set_left_right_navigation(applied.navigation.left_right);
-    runtime.set_vertical_candidates(crate::host_vertical_candidates(applied.candidate_layout));
-    runtime.set_wubi_auto_commit_unique(applied.wubi_auto_commit_unique);
-    runtime.set_wubi_fifth_code_top_commit(applied.wubi_fifth_code_top_commit);
-    runtime.set_wubi_candidate_selection(applied.wubi_candidate_selection.clone());
-    runtime.set_second_third_candidate(applied.second_third_candidate);
-    runtime.set_punctuation_marks(msime_client_core::punctuation::punctuation_marks(&applied));
-    runtime.set_multilingual_output(
-        applied.traditional_chinese_output,
-        applied.traditional_chinese_variant,
-    );
-    // 开关开着时逐键重排器在后台挂，挂好后由 `apply_pending` 在输入空闲时换上，见 `HostSession::keyboard_reranker_loading`；关着时照旧当场放开。
-    let keyboard_reranker_loading = if keyboard_reranker_allowed
-        && keyboard_reranker_enabled(&applied.sentence_association, edition)
-    {
-        Some(crate::load_keyboard_reranker(
-            &options.resources,
-            options.helpcode_fallback_resources.as_deref(),
-            recorded_rerank_models.as_deref(),
-            plugin_roots.builtin_sounds.as_deref(),
-            state_root.as_deref(),
-            sentence_model_path.as_deref(),
-            pause_rerank,
-        ))
-    } else {
-        runtime.set_candidate_scorer(keyboard_reranker(
-            false,
-            &options.resources,
-            options.helpcode_fallback_resources.as_deref(),
-            recorded_rerank_models.as_deref(),
-            plugin_roots.builtin_sounds.as_deref(),
-            state_root.as_deref(),
-            sentence_model_path.as_deref(),
-        ));
-        None
-    };
-    let keyboard_reranker_source = crate::ffi::onnx_rerank_source(
-        &options.resources,
-        options.helpcode_fallback_resources.as_deref(),
-        recorded_rerank_models.as_deref(),
-        plugin_roots.builtin_sounds.as_deref(),
-        state_root.as_deref(),
-    );
-
-    // The settled model is optional and independent: a resource set that ships only the small
-    // one behaves exactly as before, and one that ships both gets the fast model per keystroke
-    // and the large one when typing stops.
-    // 随包的模型优先，没有时用已下载的 `settled-model` 资源包；会话打开后才装好的由 `refresh_resource_packs` 接上。
-    let settled_model = settled_model_file(
-        &options.resources,
-        recorded_settled_model.as_deref(),
-        state_root.as_deref(),
-    );
-    let settled_reranker = settled_model
-        .as_deref()
-        .and_then(std::path::Path::to_str)
-        .and_then(|path| sentence_model_settled(&options.resources, Some(path)))
-        .map(Reranker::new);
-    let settled_model_attached = settled_reranker.is_some();
-    runtime.set_settled_reranker(settled_reranker);
-    // Loaded whenever it is installed, run only while the desktop model preference is on; `apply_pending` follows later changes of the switch.
-    runtime.set_settled_rerank_enabled(applied.sentence_association.neural_desktop);
+    let (input, view) = InputSession::new(
+        NewSession {
+            options,
+            applied: crate::typing_preferences(&applied),
+            edition: crate::edition_typing(edition),
+            phrase_preedit,
+            read_only_state,
+            quick_phrase_candidates: quick_phrase_candidates_requested,
+            korean_romaja: korean_romaja_requested,
+            rerank: rerank_options,
+            onnx_source: crate::ffi::onnx_rerank_source,
+            sound_packs: plugin_roots.builtin_sounds.as_deref(),
+            state_root: state_root.as_deref(),
+        },
+        |options| {
+            // 设置宿主据此判断下载的词库代次是否已经生效。写不进状态目录（例如 iOS 键盘没有完全访问）时设置页退回原来的判断，不影响输入，所以不让会话因此失败；只读宿主干脆不写。
+            if let Some(state) = state_root
+                .as_deref()
+                .filter(|_| usage == SessionUse::Input && !read_only_state)
+            {
+                let _ = msime_client_providers::dictionary_updates::record_loaded(
+                    state,
+                    std::path::Path::new(&options.resources),
+                );
+            }
+        },
+        |resources, recorded| settled_model_file(resources, recorded, state_root.as_deref()),
+    )?;
     // 开关开着的输入会话写一行模型接上没有，诊断日志据此分得清没装、读不了和宿主没给状态目录（#10341）。
     if usage == SessionUse::Input && applied.sentence_association.neural_desktop {
         crate::report_settled_model(
-            &options.resources,
+            &input.options.resources,
             state_root.as_deref(),
-            settled_model.as_deref(),
-            settled_model_attached,
+            input.rerank.settled_model.as_deref(),
+            input.rerank.settled_model_attached,
         );
     }
 
-    let view = runtime.view();
     let output = serde_json::to_value(&view).map_err(|e| e.to_string())?;
     SESSIONS.with(|sessions| {
         sessions.borrow_mut().insert(
             view.session,
             HostSession {
-                runtime,
-                options,
-                quick_phrase_candidates_requested,
-                korean_romaja_requested,
-                edition,
+                input,
                 applied,
                 requested: None,
-                requested_settled: false,
-                preferences_pending: false,
-                punctuation_override: None,
-                paired_punctuation_override: None,
-                punctuation_lock_override: None,
-                english_mode: false,
-                caps_lock: false,
-                page_size_override: None,
-                key_grid_override: None,
-                statistics_private: false,
                 preview: usage == SessionUse::Preview,
                 statistics_recorded_elsewhere,
-                ai_credential: None,
-                ai_provider_cache,
-                voice: VoiceSessionState::default(),
                 pending_selections: Default::default(),
                 pending_efficiency: Default::default(),
                 statistics_enabled: None,
@@ -259,19 +148,8 @@ pub(crate) fn create_session(bytes: &[u8], usage: SessionUse) -> Result<Value, S
                 plugin_tables,
                 state_root,
                 recorded_language_dictionaries,
-                resources_pending: false,
-                recorded_sentence_model: sentence_model_path,
-                keyboard_reranker_source,
-                keyboard_reranker_loading,
-                keyboard_reranker_allowed,
-                pause_rerank,
-                recorded_rerank_models,
-                recorded_settled_model,
-                settled_model,
-                settled_model_attached,
-                settled_model_loading: None,
-                lifecycle: None,
-                read_only_state,
+                #[cfg(test)]
+                lifecycle_probe: None,
                 _dictionary_access: dictionary_access,
                 _generation_lease: generation_lease,
             },
@@ -397,7 +275,7 @@ pub(crate) const FLUSHES_TYPING_STATISTICS_INLINE_ON_DESTROY: bool = !cfg!(any(
 pub(crate) fn focus_session(handle: u64, focused: bool) -> Result<Value, String> {
     with_session(handle, |session| {
         // 在换插件表之前采样：换表会刷新打开着的 `/` 列表，这也算这次 focus 的变化。
-        let pending = session.lifecycle_begin(lifecycle::Call::Focus(focused));
+        let pending = session.input.focus_begin(focused);
         // Focus-out is where a host's field ends, so selections counted in it are handed to the process's statistics batch here rather than waiting for a batch to fill, and `flush_typing_statistics` writes that batch right after. The same goes for the engine's delayed context learning: the iOS keyboard extension and the Android IME process can be killed without ever destroying their sessions, and the engine no longer writes that queue at process exit.
         if !focused {
             session.flush_selections();
@@ -407,18 +285,13 @@ pub(crate) fn focus_session(handle: u64, focused: bool) -> Result<Value, String>
             session.refresh_plugin_tables();
             // 脚本插件：在本次 focus 的任何事件之前丢弃上一个字段的实例，授权文件或包变了就重读。
             session.lifecycle_focus_in();
-            // 设置应用可能刚下载好日文、粤拼、注音、笔画的资源包或落定重排模型；Engine 重建和模型加载在随后的 `complete_transition` 里空闲时进行。
+            // 设置应用可能刚下载好日文、粤拼、注音、笔画的资源包或落定重排模型；Engine 重建和模型加载在随后的 `focus_finish` 里空闲时进行。
             session.refresh_resource_packs();
             // The settings page may have imported the pack in use again, or removed it, since this session last looked.
             session.sound.restamp();
         }
-        let result = session.runtime.focus(focused).map_err(|e| e.to_string());
-        // 失焦先取消组字再刷新，刷新失败时组字已经没了：照样发 end、hidden 和 focus_out。
-        let result = session.lifecycle_on_error(pending, result)?;
-        let facts = session.runtime.facts();
-        let mut result = session.complete_transition(result);
-        // 失焦上屏不可改写、也不出声；focus_in/focus_out 排在组字结束之后，所以 focus_in 也在上面的重读之后。focus 的回复不带 `feedback`。
-        session.lifecycle_after(pending, facts, &mut result);
+        let (input, mut steps) = session.split(None);
+        let result = input.focus_finish(pending, focused, &mut steps)?;
         serde_json::to_value(result).map_err(|e| e.to_string())
     })
 }
@@ -449,10 +322,7 @@ pub extern "C" fn msime_client_release_gloss_caches() {
 pub extern "C" fn msime_client_voice_start(handle: u64) -> *mut c_char {
     response(|| {
         with_session(handle, |session| {
-            let generation = session.voice.start();
-            if generation == 0 {
-                return Err("voice generation exhausted".into());
-            }
+            let generation = session.voice_start().ok_or("voice generation exhausted")?;
             Ok(json!(generation))
         })
     })
@@ -462,7 +332,7 @@ pub extern "C" fn msime_client_voice_start(handle: u64) -> *mut c_char {
 pub extern "C" fn msime_client_voice_cancel(handle: u64) -> *mut c_char {
     response(|| {
         with_session(handle, |session| {
-            session.voice.cancel();
+            session.voice_cancel();
             Ok(Value::Null)
         })
     })
@@ -523,8 +393,7 @@ pub unsafe extern "C" fn msime_client_voice_apply(
             .map_err(|_| "voice text is not UTF-8")?;
         with_session(handle, |session| {
             Ok(session
-                .voice
-                .apply(generation, text)
+                .voice_apply(generation, text)
                 .map(Value::String)
                 .unwrap_or(Value::Null))
         })

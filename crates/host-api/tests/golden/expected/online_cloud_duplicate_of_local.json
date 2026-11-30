@@ -1,0 +1,484 @@
+{
+ "name": "online_cloud_duplicate_of_local",
+ "steps": [
+  {
+   "op": "create",
+   "response": {
+    "ok": true,
+    "value": "$VIEW"
+   },
+   "view": {
+    "answered_by_pinyin_fallback": false,
+    "candidate_list_open": false,
+    "candidates": [],
+    "caret_position": 0,
+    "character_width": "Halfwidth",
+    "chinese_text": true,
+    "conversion": "",
+    "conversion_focus_end": 0,
+    "conversion_focus_start": 0,
+    "dedicated_english": false,
+    "display_reading": "",
+    "editing_text": "",
+    "focused": false,
+    "generation": 1,
+    "grid_composing": false,
+    "key_grid": "none",
+    "local_mode": "none",
+    "microsoft_shuangpin": false,
+    "nine_key": false,
+    "nine_key_reading": "",
+    "nine_key_single_character": false,
+    "nine_key_spellings": [],
+    "nine_key_strokes": "",
+    "page": 0,
+    "page_count": 0,
+    "page_size": 6,
+    "preedit": "",
+    "preedit_caret": 0,
+    "punctuation_marks": {
+     "brackets": "solid",
+     "enumeration_comma_backslash": true,
+     "enumeration_comma_slash": false,
+     "quotes": "curly"
+    },
+    "reading": "",
+    "scheme": 0,
+    "script_conversion": true,
+    "session": 0,
+    "shuangpin_profile": "xiaohe",
+    "spelling_symbols": "",
+    "touch_keyboard_layout": "twenty_six_key"
+   }
+  },
+  {
+   "op": "focus",
+   "response": {
+    "ok": true,
+    "value": {
+     "commit": null,
+     "commit_context": null,
+     "diagnostic": null,
+     "handled": false
+    }
+   },
+   "view": {
+    "answered_by_pinyin_fallback": false,
+    "candidate_list_open": false,
+    "candidates": [],
+    "caret_position": 0,
+    "character_width": "Halfwidth",
+    "chinese_text": true,
+    "conversion": "",
+    "conversion_focus_end": 0,
+    "conversion_focus_start": 0,
+    "dedicated_english": false,
+    "display_reading": "",
+    "editing_text": "",
+    "focused": true,
+    "generation": 2,
+    "grid_composing": false,
+    "key_grid": "none",
+    "local_mode": "none",
+    "microsoft_shuangpin": false,
+    "nine_key": false,
+    "nine_key_reading": "",
+    "nine_key_single_character": false,
+    "nine_key_spellings": [],
+    "nine_key_strokes": "",
+    "page": 0,
+    "page_count": 0,
+    "page_size": 6,
+    "preedit": "",
+    "preedit_caret": 0,
+    "punctuation_marks": {
+     "brackets": "solid",
+     "enumeration_comma_backslash": true,
+     "enumeration_comma_slash": false,
+     "quotes": "curly"
+    },
+    "reading": "",
+    "scheme": 0,
+    "script_conversion": true,
+    "session": 0,
+    "shuangpin_profile": "xiaohe",
+    "spelling_symbols": "",
+    "touch_keyboard_layout": "twenty_six_key"
+   }
+  },
+  {
+   "op": "type",
+   "response": [
+    {
+     "ok": true,
+     "value": {
+      "commit": null,
+      "commit_context": null,
+      "diagnostic": null,
+      "handled": true
+     }
+    },
+    {
+     "ok": true,
+     "value": {
+      "commit": null,
+      "commit_context": null,
+      "diagnostic": null,
+      "handled": true
+     }
+    },
+    {
+     "ok": true,
+     "value": {
+      "commit": null,
+      "commit_context": null,
+      "diagnostic": null,
+      "handled": true
+     }
+    },
+    {
+     "ok": true,
+     "value": {
+      "commit": null,
+      "commit_context": null,
+      "diagnostic": null,
+      "handled": true
+     }
+    },
+    {
+     "ok": true,
+     "value": {
+      "commit": null,
+      "commit_context": null,
+      "diagnostic": null,
+      "handled": true
+     }
+    }
+   ],
+   "view": {
+    "answered_by_pinyin_fallback": false,
+    "candidate_list_open": false,
+    "candidates": [
+     {
+      "annotation": "",
+      "code": "ni'hao",
+      "corrected": false,
+      "fixed_position": 0,
+      "highlighted": true,
+      "id": {
+       "generation": 7,
+       "index": 0,
+       "session": 0
+      },
+      "source": 0,
+      "text": "本地"
+     },
+     {
+      "annotation": "",
+      "code": "nihao",
+      "corrected": false,
+      "fixed_position": 0,
+      "highlighted": false,
+      "id": {
+       "generation": 7,
+       "index": 1,
+       "session": 0
+      },
+      "source": 15,
+      "text": "☁"
+     },
+     {
+      "annotation": "",
+      "code": "ni'hao",
+      "corrected": false,
+      "fixed_position": 0,
+      "highlighted": false,
+      "id": {
+       "generation": 7,
+       "index": 2,
+       "session": 0
+      },
+      "source": 0,
+      "text": "拟好"
+     }
+    ],
+    "caret_position": 5,
+    "character_width": "Halfwidth",
+    "chinese_text": true,
+    "conversion": "",
+    "conversion_focus_end": 0,
+    "conversion_focus_start": 0,
+    "dedicated_english": false,
+    "display_reading": "",
+    "editing_text": "nihao",
+    "focused": true,
+    "generation": 7,
+    "grid_composing": false,
+    "key_grid": "none",
+    "local_mode": "none",
+    "microsoft_shuangpin": false,
+    "nine_key": false,
+    "nine_key_reading": "",
+    "nine_key_single_character": false,
+    "nine_key_spellings": [],
+    "nine_key_strokes": "",
+    "page": 0,
+    "page_count": 1,
+    "page_size": 6,
+    "preedit": "ni'hao",
+    "preedit_caret": 6,
+    "punctuation_marks": {
+     "brackets": "solid",
+     "enumeration_comma_backslash": true,
+     "enumeration_comma_slash": false,
+     "quotes": "curly"
+    },
+    "reading": "",
+    "scheme": 0,
+    "script_conversion": true,
+    "session": 0,
+    "shuangpin_profile": "xiaohe",
+    "spelling_symbols": "@#$%&",
+    "touch_keyboard_layout": "twenty_six_key"
+   }
+  },
+  {
+   "op": "online_query",
+   "response": {
+    "ok": true,
+    "value": {
+     "ai_assistant": {
+      "candidate_limit": 3,
+      "enabled": true,
+      "endpoint": "https://api.deepseek.com/chat/completions",
+      "model": "deepseek-v4-flash",
+      "prompt_custom_1": "",
+      "prompt_custom_2": "",
+      "prompt_custom_3": "",
+      "prompt_id": "custom_1",
+      "provider": "deepseek",
+      "thinking": "disabled"
+     },
+     "ai_eligible": true,
+     "cache_key": "nihao",
+     "cloud_candidates": true,
+     "cloud_eligible": true,
+     "cloud_request": {
+      "body_utf8": "",
+      "cache_enabled": true,
+      "cache_key": "457e18c22bbd2cacceb62fac1e7de55e1c58e3bd168f6fd0c929b4bf67f0ef59",
+      "connect_timeout_ms": 2000,
+      "headers": {
+       "Accept": "application/json"
+      },
+      "max_response_bytes": 262144,
+      "method": "GET",
+      "provider_id": "558385f66ebd4c1b7915ee1dd38944f0973501160befe63c1ea095f30ba538d9",
+      "response_format": "google",
+      "response_path": "data.0",
+      "timeout_ms": 2000,
+      "url": "https://inputtools.google.com/request?text=ni%27hao&itc=zh-t-i0-pinyin&num=1&ie=utf-8&oe=utf-8"
+     },
+     "generation": 6,
+     "identity": "0:nihao",
+     "pinyin_segments": [
+      "ni",
+      "hao"
+     ],
+     "query_text": "ni'hao",
+     "scheme": 0,
+     "session_id": 0
+    }
+   },
+   "view": {
+    "answered_by_pinyin_fallback": false,
+    "candidate_list_open": false,
+    "candidates": [
+     {
+      "annotation": "",
+      "code": "ni'hao",
+      "corrected": false,
+      "fixed_position": 0,
+      "highlighted": true,
+      "id": {
+       "generation": 7,
+       "index": 0,
+       "session": 0
+      },
+      "source": 0,
+      "text": "本地"
+     },
+     {
+      "annotation": "",
+      "code": "nihao",
+      "corrected": false,
+      "fixed_position": 0,
+      "highlighted": false,
+      "id": {
+       "generation": 7,
+       "index": 1,
+       "session": 0
+      },
+      "source": 15,
+      "text": "☁"
+     },
+     {
+      "annotation": "",
+      "code": "ni'hao",
+      "corrected": false,
+      "fixed_position": 0,
+      "highlighted": false,
+      "id": {
+       "generation": 7,
+       "index": 2,
+       "session": 0
+      },
+      "source": 0,
+      "text": "拟好"
+     }
+    ],
+    "caret_position": 5,
+    "character_width": "Halfwidth",
+    "chinese_text": true,
+    "conversion": "",
+    "conversion_focus_end": 0,
+    "conversion_focus_start": 0,
+    "dedicated_english": false,
+    "display_reading": "",
+    "editing_text": "nihao",
+    "focused": true,
+    "generation": 7,
+    "grid_composing": false,
+    "key_grid": "none",
+    "local_mode": "none",
+    "microsoft_shuangpin": false,
+    "nine_key": false,
+    "nine_key_reading": "",
+    "nine_key_single_character": false,
+    "nine_key_spellings": [],
+    "nine_key_strokes": "",
+    "page": 0,
+    "page_count": 1,
+    "page_size": 6,
+    "preedit": "ni'hao",
+    "preedit_caret": 6,
+    "punctuation_marks": {
+     "brackets": "solid",
+     "enumeration_comma_backslash": true,
+     "enumeration_comma_slash": false,
+     "quotes": "curly"
+    },
+    "reading": "",
+    "scheme": 0,
+    "script_conversion": true,
+    "session": 0,
+    "shuangpin_profile": "xiaohe",
+    "spelling_symbols": "@#$%&",
+    "touch_keyboard_layout": "twenty_six_key"
+   }
+  },
+  {
+   "op": "apply_online_candidates",
+   "response": {
+    "ok": true,
+    "value": {
+     "applied": false
+    }
+   },
+   "view": {
+    "answered_by_pinyin_fallback": false,
+    "candidate_list_open": false,
+    "candidates": [
+     {
+      "annotation": "",
+      "code": "ni'hao",
+      "corrected": false,
+      "fixed_position": 0,
+      "highlighted": true,
+      "id": {
+       "generation": 7,
+       "index": 0,
+       "session": 0
+      },
+      "source": 0,
+      "text": "本地"
+     },
+     {
+      "annotation": "",
+      "code": "nihao",
+      "corrected": false,
+      "fixed_position": 0,
+      "highlighted": false,
+      "id": {
+       "generation": 7,
+       "index": 1,
+       "session": 0
+      },
+      "source": 15,
+      "text": "☁"
+     },
+     {
+      "annotation": "",
+      "code": "ni'hao",
+      "corrected": false,
+      "fixed_position": 0,
+      "highlighted": false,
+      "id": {
+       "generation": 7,
+       "index": 2,
+       "session": 0
+      },
+      "source": 0,
+      "text": "拟好"
+     }
+    ],
+    "caret_position": 5,
+    "character_width": "Halfwidth",
+    "chinese_text": true,
+    "conversion": "",
+    "conversion_focus_end": 0,
+    "conversion_focus_start": 0,
+    "dedicated_english": false,
+    "display_reading": "",
+    "editing_text": "nihao",
+    "focused": true,
+    "generation": 7,
+    "grid_composing": false,
+    "key_grid": "none",
+    "local_mode": "none",
+    "microsoft_shuangpin": false,
+    "nine_key": false,
+    "nine_key_reading": "",
+    "nine_key_single_character": false,
+    "nine_key_spellings": [],
+    "nine_key_strokes": "",
+    "page": 0,
+    "page_count": 1,
+    "page_size": 6,
+    "preedit": "ni'hao",
+    "preedit_caret": 6,
+    "punctuation_marks": {
+     "brackets": "solid",
+     "enumeration_comma_backslash": true,
+     "enumeration_comma_slash": false,
+     "quotes": "curly"
+    },
+    "reading": "",
+    "scheme": 0,
+    "script_conversion": true,
+    "session": 0,
+    "shuangpin_profile": "xiaohe",
+    "spelling_symbols": "@#$%&",
+    "touch_keyboard_layout": "twenty_six_key"
+   }
+  },
+  {
+   "op": "destroy",
+   "response": {
+    "ok": true,
+    "value": null
+   },
+   "view": null
+  }
+ ]
+}

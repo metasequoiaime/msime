@@ -1,0 +1,7 @@
+{
+  "family": "typing",
+  "goos": "darwin",
+  "methods": [
+    "typing_statistics"
+  ]
+}

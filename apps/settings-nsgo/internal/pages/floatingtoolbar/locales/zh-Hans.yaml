@@ -1,0 +1,48 @@
+title:
+  message: 悬浮工具栏
+  description: The page's title in the navigation and its header.
+keywords:
+  message: 工具栏 状态栏 悬浮 按钮 自动隐藏 阴影 大小
+  description: Space-separated words settings search also finds the page by.
+preview: 悬浮工具栏预览
+menuNoticeGnome: Linux 不显示悬浮工具栏窗口。当前是 GNOME 桌面，IBus 在输入源菜单里只列出输入模式和设置，没有「工具栏」子菜单，这一页的设置在当前桌面不生效。
+menuNoticeButtons: Linux 不显示悬浮工具栏窗口，工具栏以输入法菜单里的「工具栏」子菜单呈现，工具栏大小不适用；下方的按钮选择和显示开关仍然生效。GNOME 桌面下的 IBus 只在输入源菜单列出输入模式和设置，没有这个子菜单。
+menuNoticeSwitch: Linux 不显示悬浮工具栏窗口，工具栏以输入法菜单里的「工具栏」子菜单呈现，工具栏大小不适用；下方的显示开关仍然生效。GNOME 桌面下的 IBus 只在输入源菜单列出输入模式和设置，没有这个子菜单。
+windowNoticeGnome: Linux 在 X11 上显示悬浮工具栏，Wayland 桌面经 Xwayland 显示，在 Wayland 桌面上离开输入框时工具栏随之收起。使用 xwayland-satellite 的桌面不显示悬浮窗口。当前是 GNOME 桌面，IBus 的输入源菜单里没有「工具栏」子菜单，没有 Xwayland 时就没有工具栏；工具栏只能在这一页打开或关闭，也可以用设置按钮右键菜单里的「隐藏悬浮状态栏」关掉。
+windowNotice: Linux 在 X11 上显示悬浮工具栏，Wayland 桌面经 Xwayland 显示，在 Wayland 桌面上离开输入框时工具栏随之收起。使用 xwayland-satellite 的桌面不显示悬浮窗口。显示不出来时，工具栏以输入法菜单里的「工具栏」子菜单呈现，下方的按钮选择和显示开关同样生效。
+groupDisplay: 显示
+enabledDesktop: 在桌面显示悬浮工具栏
+enabledDesktopHelp: 快速访问输入法状态与常用功能
+enabledMenu: 在输入法菜单显示工具栏
+enabledMenuHelp: 「工具栏」子菜单：IBus 在面板的属性菜单里，Fcitx5 在托盘的状态区菜单里，需要桌面提供托盘
+enabledMenuGnome: 当前 GNOME 桌面的输入源菜单没有「工具栏」子菜单，这个开关在这里不生效
+autoHide: 自动隐藏工具栏
+autoHideHelp: 工具栏显示一段时间无交互后淡出隐藏；鼠标悬停不隐藏，切换中英等状态变化时重新显示
+autoHideDelay: 自动隐藏延时
+autoHideDelayHelp: 工具栏显示多久后开始淡出（秒）
+seconds: "{value} 秒"
+shadow: 工具栏阴影
+shadowHelp: 在工具栏周围显示与候选窗一致的柔和阴影
+groupButtons: 按钮
+buttonsHelpDesktop: 勾选要显示在悬浮工具栏上的按钮
+buttonsHelpGnome: 勾选工具栏要列出的按钮，当前 GNOME 桌面不生效
+buttonsHelpMenu: 勾选要显示在「工具栏」子菜单里的按钮
+buttonEnglishMode: 中英文切换
+buttonInputScheme: 切换输入方案
+buttonFullwidth: 全角 / 半角
+buttonPunctuation: 中英文标点
+buttonCharacterSet: 简繁切换
+buttonEmoji: 表情与符号
+buttonHandwriting: 手写识别板
+buttonScreenKeyboard: 屏幕键盘
+buttonVoice: 语音输入
+buttonSettings: 设置
+groupSize: 尺寸
+size: 工具栏大小
+sizeHelp: 按钮和图标一起放大或缩小，不改变系统显示缩放
+sizeCustom: "自定义（缩放 {scale}%，图标 {icon}）"
+sizePercent: "{value}%"
+colors: 颜色与明暗
+colorsFollow: 悬浮工具栏跟随「主题」页的颜色模式和主题
+colorsOwn: 悬浮工具栏的明暗在「主题」页设置
+colorsOpen: 打开

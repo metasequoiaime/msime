@@ -1,0 +1,8 @@
+go 1.27.0
+
+use (
+	.
+	./apps/settings-nsgo
+	./crates/engine-capi/examples/nsgo
+	./crates/engine-capi/go
+)

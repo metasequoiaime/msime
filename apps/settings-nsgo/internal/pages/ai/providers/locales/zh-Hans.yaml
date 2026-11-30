@@ -1,0 +1,22 @@
+secretStored: 已保存，输入新值即可替换
+secretEmpty: 未填写
+secretClear: 清除
+secretClearLabel: "清除{title}"
+testButton: 测试配置
+testCancel: 取消测试
+testCancelled: 已取消测试。
+testFailed: 无法连接 provider，请确认服务已启动。
+saveCredential: 保存凭据
+clearCredential: 清除凭据
+credentialSaved: 凭据已保存，provider 服务下次请求时生效。
+credentialCleared: 凭据已清除。
+errorInvalidEndpoint: 接口地址必须是完整的 https:// 地址，或本机、局域网的 http:// 地址，且不能包含用户名、密码或 # 片段。
+errorInvalidModel: 请先填写模型。
+errorInvalidProvider: 请先选择服务商。
+errorInvalidSecret: 凭据只能包含可见的 ASCII 字符，且不能是示例占位值。
+errorTokenRequired: 请填写凭据。
+errorInvalidRegion: 地域只能包含小写字母、数字和连字符，例如 ap-guangzhou。
+errorTooManyProfiles: 已保存的 AI 服务商过多，请先清除不再使用的凭据。
+errorExisting: 现有配置文件不是仅限当前用户读写的有效 JSON，请修复或删除后重试。
+errorLocation: 无法确定用户配置目录，请检查 HOME 或 XDG_CONFIG_HOME。
+errorStorage: 无法写入凭据文件，请检查用户配置目录的权限。

@@ -1,0 +1,19 @@
+{"session":"linux_setup.2","platform":"linux","env":{"HOME":"{{home}}","MSIME_CLIENT_HOST_OPTIONS":"{{home}}/state/runtime-options.json","PATH":"{{home}}/bin:/usr/bin:/bin"}}
+{"seed":"{{home}}","mode":"0700","dir":true}
+{"seed":"{{home}}/bin","mode":"0700","dir":true}
+{"seed":"{{home}}/bin/msime-linux-setup","mode":"0700","text":"#!/bin/sh\n# p2corpus stand-in for a failing msime-linux-setup.\necho 'msime-setup-stage: \"verify\"'\necho 'the lock file is damaged'\nexit 3\n"}
+{"step":1,"method":"linux.setup_status","params":null,"envelope":{"ok":true,"value":{"dictionaryOutdated":false,"directoryOccupied":false,"notes":[],"prepared":false,"registration":null,"setupAvailable":true,"stateDirectory":"{{home}}/state"}}}
+{"step":2,"method":"linux.dictionary_downloads","params":null,"envelope":{"error":"setup_failed","ok":false}}
+{"step":3,"method":"job.start","params":{"method":"linux.dictionary_downloads","params":null},"envelope":{"ok":true,"value":{"cancellable":false,"job":"{{job:1}}"}}}
+{"step":4,"method":"job.result","params":{"job":"{{job@3}}"},"envelope":{"ok":true,"value":{"error":"setup_failed","ok":false}}}
+{"step":5,"method":"job.start","params":{"method":"linux.run_dictionary_update","params":null},"envelope":{"ok":true,"value":{"cancellable":false,"job":"{{job:2}}"}}}
+{"step":6,"method":"job.result","params":{"job":"{{job@5}}"},"envelope":{"ok":true,"value":{"error":"setup_unavailable","ok":false}}}
+{"step":7,"method":"job.start","params":{"method":"linux.run_setup","params":{"cloud_candidates":true,"download":true}},"envelope":{"ok":true,"value":{"cancellable":false,"job":"{{job:3}}"}}}
+{"step":8,"method":"job.result","params":{"job":"{{job@7}}"},"envelope":{"ok":true,"value":{"error":"setup_failed","ok":false}}}
+{"step":9,"method":"linux.setup_status","params":{},"envelope":{"ok":true,"value":{"dictionaryOutdated":false,"directoryOccupied":false,"notes":[],"prepared":false,"registration":null,"setupAvailable":true,"stateDirectory":"{{home}}/state"}}}
+{"step":10,"method":"job.start","params":{"method":"linux.run_setup","params":{}},"envelope":{"ok":true,"value":{"cancellable":false,"job":"{{job:4}}"}}}
+{"step":11,"method":"job.result","params":{"job":"{{job@10}}"},"envelope":{"ok":true,"value":{"error":"setup_failed","ok":false}}}
+{"step":12,"method":"job.start","params":{"method":"linux.run_dictionary_update","params":null},"envelope":{"ok":true,"value":{"cancellable":false,"job":"{{job:5}}"}}}
+{"step":13,"method":"job.result","params":{"job":"{{job@12}}"},"envelope":{"ok":true,"value":{"error":"setup_unavailable","ok":false}}}
+{"step":14,"method":"linux.setup_status","params":null,"envelope":{"ok":true,"value":{"dictionaryOutdated":false,"directoryOccupied":false,"notes":[],"prepared":false,"registration":null,"setupAvailable":true,"stateDirectory":"{{home}}/state"}}}
+{"step":15,"method":"settings.oobe_status","params":{"directory":"{{home}}/state"},"envelope":{"ok":true,"value":{"onboarding_seen":null,"preferences_saved":true,"resources_ready":false,"system_current":null,"system_enabled":null}}}

@@ -1,0 +1,60 @@
+{
+ "name": "nk_filters",
+ "source": "crates/host-api/src/tests.rs:nine_key_filters_cross_the_host_boundary",
+ "surface": "touch",
+ "fixture": {
+  "databases": {},
+  "files": {
+   "resources/msime-wubi.db": ""
+  }
+ },
+ "options": {
+  "preferences": {
+   "default_ime_mode": "chinese"
+  }
+ },
+ "steps": [
+  {
+   "op": "focus",
+   "arg": true
+  },
+  {
+   "op": "set_nine_key_mode",
+   "arg": true
+  },
+  {
+   "op": "set_nine_key_filter",
+   "arg": {
+    "single_character": true
+   }
+  },
+  {
+   "op": "char",
+   "arg": "6"
+  },
+  {
+   "op": "set_nine_key_filter",
+   "arg": {
+    "single_character": true
+   }
+  },
+  {
+   "op": "set_nine_key_filter",
+   "arg": {
+    "single_character": false,
+    "strokes": "q"
+   }
+  },
+  {
+   "op": "set_nine_key_filter",
+   "arg": {
+    "single_character": false,
+    "strokes": "hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh"
+   }
+  },
+  {
+   "op": "command",
+   "arg": "cancel"
+  }
+ ]
+}

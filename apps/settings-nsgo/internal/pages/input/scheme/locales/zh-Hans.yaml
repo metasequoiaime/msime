@@ -1,0 +1,433 @@
+tabTitle:
+  message: 输入方案
+  description: The input page's scheme tab.
+schemeGroup: 方案
+inputLanguage: 输入语言
+modeChinese: 中文
+modeJapanese: 日文
+modeKorean: 韩文
+modeVietnamese: 越南文
+modeTibetan: 藏文
+unsupportedModes:
+  message: "此平台暂不支持{modes}"
+  description: Under the input language or Chinese scheme row, the modes or schemes this host lacks, joined with 、.
+unsupportedFallback:
+  message: "此平台暂不支持{mode}，已回退到{scheme}"
+  description: The saved input language is not offered here, so the core runs the remembered Chinese scheme instead.
+fallbackOnly:
+  message: "已回退到{scheme}"
+  description: The saved Chinese scheme is not offered here, so the core runs another one.
+fallbackAfter:
+  message: "{note}，已回退到{scheme}"
+  description: The unsupported schemes note followed by the scheme the core runs instead.
+listSeparator:
+  message: 、
+  description: Joins names in a list, as in 粤拼、注音.
+chineseScheme: 中文方案
+schemeQuanpin: 全拼
+schemeShuangpin: 双拼
+schemeWubi: 五笔
+schemeCantonese: 粤拼
+schemeZhuyin: 注音
+schemeStroke: 笔画
+schemeJapanese: 日语
+schemeKorean: 韩语
+schemeVietnamese: 越南语
+schemeTibetan: 藏文
+shuangpinProfile: 双拼方案
+profileXiaohe: 小鹤双拼
+profileZiranma: 自然码双拼
+profileShoudao: 首道双拼
+profileMicrosoft: 微软双拼
+profileSmartAbc: 智能 ABC 双拼
+profileCustom: 自定义双拼
+editCustomKeys: 编辑自定义键位
+editCustomKeysHelp: 改键、导入或导出这张双拼表。
+edit: 编辑
+keymapHint: 输入时显示双拼键位提示
+keymapHintHelp: 双拼输入时显示当前方案的键位图，完成上屏后自动隐藏。
+keymapHintHelpLinux: 双拼输入时显示当前方案的键位图，完成上屏后自动隐藏。Linux 只为 X11 应用显示：Wayland 桌面上 IBus 不显示，Fcitx5 只为经 Xwayland 运行的应用显示。
+shuangpinPreedit: 双拼预编辑
+shuangpinPreeditHelp: 保留原始双拼按键、在原始按键之间按音节加分隔符，或显示展开后的拼音分词。
+cantonesePreeditHelp: 保留原始粤语双拼按键，或显示展开后的粤拼。与普通话双拼共用这一项。
+preeditRaw: 原始按键
+preeditSeparated: 双拼分隔
+preeditPinyin: 拼音分词
+preeditJyutping: 粤拼分词
+wubiProfile: 五笔方案
+wubi86: 86 五笔
+wubi98: 98 五笔
+wubiXsj: 新世纪五笔
+japaneseScheme: 日语方案
+japaneseRomaji: 罗马音
+japaneseHelp: 直接输入罗马音，提供平假名、片假名及日语词库候选
+koreanScheme: 韩语方案
+koreanLayout: 韩语布局
+koreanDubeolsik: 两套式
+koreanRomaja: 罗马字
+koreanSchemeHelp: 按两套式（두벌식）键位输入韩文字母，自动拼成音节，标点为半角
+koreanLayoutHelp: 默认两套式，可切换为罗马字。罗马字用 x 输入声母 ㅇ（xa → 아，hangug → 한국），Shift+G/D/B/J/S 输入紧音；退格删除当前拼写的最后一个拉丁字母，标点为半角
+cantoneseScheme: 粤拼方案
+cantoneseJyutping: 粤拼
+cantoneseShuangpin: 粤语双拼
+cantoneseJyutpingHelp: 按不带声调的粤拼输入，用 ' 分隔音节，数字键选词，候选为繁体字词
+cantoneseShuangpinHelp: 两键一个音节，第一键是声母、第二键是韵母，ing 和 ik 在 ; 键上；从第一键起按双拼解释，与粤拼同形的码（如 oi）也按双拼。数字键选词，候选为繁体字词
+zhuyinKeyboard: 注音键盘
+zhuyinDachen: 大千
+zhuyinHelp: 按大千键位输入注音符号，空格为一声，6 3 4 7 为二、三、四声和轻声，候选为繁体字词
+strokeScheme: 笔画方案
+strokeHspnz: 横竖撇点折
+strokeHelp: 按 h s p n z 依次输入横、竖、撇、点、折，x 代替不确定的一笔，数字键选词，候选为笔顺以此开头的单字
+vietnameseScheme: 越南语方案
+vietnameseHelp: Telex 用字母、VNI 用数字标注声调和变音，Esc 恢复原始按键
+toneStyle: 声调位置
+toneModern: 新式 hoà
+toneClassic: 旧式 hòa
+toneStyleHelp: 新式把声调标在主元音上（hoà），旧式按传统位置标注（hòa）
+tibetanScheme: 藏文方案
+tibetanEwts: 威利转写
+tibetanHelp: 按 EWTS 威利转写输入，区分大小写；空格加音节点 ་ 上屏，/ 加垂符 ། 上屏，回车只上屏藏文，Esc 恢复原始按键
+wubiMixedPinyin: 五笔拼音混输
+wubiMixedPinyinHelp: 五笔候选之后接着列出同一串字母的全拼候选，五笔编码打不出时直接出拼音候选。
+wubiCodeHint: 候选显示剩余编码
+wubiCodeHintHelp: 在候选后面标出还要再打哪几个字母才能单独打出它。已经打完整码的候选不标。
+wubiQuickSelect: 五笔快捷选词
+wubiQuickSelectHelp: 组字时用两个标点选当前页第 2、3 候选；候选不足时仍输入标点。
+wubiSecondKey: 第 2 候选键
+wubiThirdKey: 第 3 候选键
+wubiSelectionKeys: 自定义选词键
+wubiSelectionKeysHelp: 使用两个不同的英文标点；请选择未用于翻页或以词定字的键。
+wubiSelectionKeysInvalid: 请输入两个不同的单个英文标点。
+wubiSaveKeys: 保存选词键
+wubiZWildcard: z 键通配
+wubiZWildcardHelp: 开启后 z 可匹配码表中该位置的任意字母（含首位），常用于首码不确定时起头；同时停用 z 引导的临时拼音反查。
+wubiFifthCode: 第五码将首选上屏
+wubiFifthCodeHelp: 完整四码后再敲字母时上屏首选，并把该字母留作下一组开头；关闭只在拼音混输开启时生效，这个字母并入混输串。混输关闭时仍按顶字上屏，不会丢字。
+wubiAutoCommit: 五笔四码唯一候选自动上屏
+wubiAutoCommitHelp: 五笔输入达到四码且只有一个候选时，自动提交该候选。关闭后这个词留在候选列表里，用空格或数字键选它。
+wubiLookupGroup: 五笔查码
+wubiLookupField: 查汉字的五笔编码
+wubiLookupHelp: 输入或粘贴汉字，列出每个字的 86、98 和新世纪五笔编码，简码在前、全码在后。打字时也能查：五笔拼音混输关闭时先按 z 再打拼音，候选后面标着它的五笔编码。
+wubiLookupPlaceholder: 例如：水杉输入法
+wubiLookupButton: 查码
+wubiLookupFailed: 查码失败，请稍后重试。
+wubiLookupEmpty: 没有可以查的汉字。
+wubiLookupText: 文字
+wubiLookupCurrent:
+  message: "{column}（当前）"
+  description: The column of the Wubi version in use in the lookup results.
+wubiLookupTruncated:
+  message: "字太多，只列出了前 {count} 个不同的字。"
+  description: The lookup listed only the first characters; count is how many.
+menuEntries: 菜单栏入口
+menuEntriesComplete:
+  message: "输入法菜单里已经有{product}的全部入口。"
+  description: Every mode of the input method is in the macOS input menu; product is the edition's name.
+menuEntriesCurrentMissing:
+  message: "菜单栏里还没有「{name}」，到「{language}」下添加后才能从菜单栏切过去。"
+  description: The current scheme's macOS input mode is missing; language is where System Settings lists it.
+menuEntriesMissing:
+  message: "还有 {count} 个入口没加进输入法菜单。"
+  description: How many modes of the input method are missing from the macOS input menu.
+menuEntriesHelp: macOS 只能手动添加：点「打开键盘设置」，在「输入法」一行点「编辑…」，再点左下角「+」，在左栏按下面的语言找。
+menuEntriesOpen: 打开键盘设置
+menuEntriesShow:
+  message: "查看全部 {count} 个入口"
+  description: Expands the list of missing macOS input modes.
+menuEntriesOpenFailed: 无法打开系统设置，请手动前往「系统设置 › 键盘 › 文字输入 › 输入法」。
+productName: 水杉输入法
+modeHans: 水杉全拼
+modeShuangpin: 水杉双拼
+modeWubi: 水杉五笔
+modeCantonese: 水杉粤语
+modeZhuyin: 水杉注音
+modeJapaneseEntry: 水杉日语
+modeKoreanEntry: 水杉韩语
+modeVietnameseEntry: 水杉越南语
+modeTibetanEntry: 水杉藏语
+modeStroke: 水杉笔画
+modeRoman: 水杉英文
+languageSimplified: 简体中文
+languageCantonese: 粤语
+languageTraditional: 繁体中文
+languageJapanese: 日语
+languageKorean: 韩语
+languageVietnamese: 越南语
+languageTibetan: 藏语
+packJapanese: 日文词库
+packLanguageDictionaries: 粤语、注音与笔画词库
+packHandwriting: 手写模型
+packSettledModel: 桌面神经联想模型
+packGrammarWanxiang: 语法模型·万象
+packGrammarBaguwen: 语法模型·八股文
+packGrammarBaguwenCompact: 语法模型·八股文（紧凑）
+packGrammarBaishuang: 语法模型·白霜（实验）
+packWubi: 五笔码表
+packVoiceRuntimeMacos: 本地语音识别运行库
+packPronunciations: 离线英文音标词典
+packTargetPronunciations: 离线外语读音词典
+packHelp: 下载后切换一次输入框即可使用
+packSize:
+  message: "约 {size}"
+  description: A pack's download size, such as 约 12 MB.
+packSizeUnknown: 未知
+stageDownload: 下载中
+stageImport: 导入中
+stageVerify: 校验中
+stageExtract: 解压中
+stageDone: 完成
+stagePrepare: 准备中
+packRemoveTitle:
+  message: "删除{pack}"
+  description: The title of the confirmation before removing a downloaded pack.
+packRemoveMessage: 删除后，用到它的输入方案要重新下载才能使用。
+packRemoveConfirm: 删除
+cancel: 取消
+errorNetwork: 下载失败：无法连接下载服务器。请检查网络，或设置下载镜像后再试。
+errorHttpStatus: 下载失败：服务器拒绝了请求。请稍后重试，或更换下载镜像。
+errorChecksum: 下载的文件校验不通过，已丢弃。请重试；若使用了镜像，请确认镜像内容完整。
+errorArchive: 模型文件内容不完整或不安全，已丢弃。请重试。
+errorMirror: 下载镜像地址无效，必须以 https:// 开头。
+errorIO: 无法写入模型文件，请确认磁盘空间充足。
+errorBusy: 该模型正在下载，请等待完成或先取消。
+errorUnknownPack: 未知的模型。
+errorRoot: 无法访问模型存放目录。
+errorRetry: 操作失败，请重试。
+mirror: 下载镜像
+mirrorHelp: 无法连接 GitHub 时，可以填写一个镜像前缀，再重新下载
+mirrorPlaceholder: https://
+mirrorInvalid: 镜像必须是 https:// 开头的地址，不能带空白、查询参数或账号。
+helpcodeGroup: 辅助码
+helpcodeShiftNote: 全拼或双拼组字时，按 Shift 再输入的字母作为辅助码交给输入引擎，用于缩小候选。五笔、日语、韩语、粤拼、注音、笔画、越南语、藏文和快捷模式不使用辅助码。
+helpcodeMore: 更多选项
+familyQuanpin: 全拼
+familyShuangpin: 双拼
+helpcodeEnabled:
+  message: "{family}辅助码"
+  description: Turns the helpcode of a family (全拼 or 双拼) on.
+helpcodeSchema:
+  message: "{family}辅助码方案"
+  description: The helpcode table a family uses.
+schemaLantian: 蓝天小雨点
+schemaZiranma: 自然码
+schemaShouyou20: 首右2.0
+schemaShouyouPlus: 首右plus
+schemaXiaohe: 小鹤
+schemaJiajia: 加加
+schemaWubi86: 五笔 86
+packOption:
+  message: "{name}（插件）"
+  description: A helpcode table plugin offered as a helpcode scheme.
+packOptionMissing:
+  message: "{id}（插件，未找到）"
+  description: The chosen helpcode table plugin is no longer installed.
+helpcodeTrigger:
+  message: "{family}辅助码触发键"
+  description: The punctuation that starts a helpcode for a family.
+helpcodeTriggerHelp: 组字末尾按所选标点，再输入一到两个辅助码字母。Shift 加字母仍可使用；微软双拼的分号优先补全韵母。
+triggerShift: Shift + 字母
+helpcodeShowDesktop:
+  message: "在候选窗口中显示{family}辅助码"
+  description: Shows a family's helpcodes in the desktop candidate window.
+helpcodeShowMobile:
+  message: "在候选栏中显示{family}辅助码"
+  description: Shows a family's helpcodes in the phone candidate bar.
+helpcodeStrict:
+  message: "{family}一码严格筛选"
+  description: Makes a one-letter helpcode exclude non-matching candidates.
+helpcodeStrictHelp: 关闭时一码只把匹配项前移；打开后排除辅助码不匹配的候选。两码本来就是严格筛选。
+modeManualTab:
+  message: "{family}手动辅助码（Tab）"
+  description: Shuangpin helpcode entered only after Tab.
+modeManualTabHelp: 按 Tab 后才输入辅助码；关闭后恢复其它触发设置
+modeDirect:
+  message: "{family}末尾直接辅助码"
+  description: Shuangpin helpcode right after a full syllable.
+modeDirectHelp: 完整音节后直接接辅助码；打开时末尾间接触发不生效
+modeTriggerSemicolon:
+  message: "{family}末尾间接触发（分号）"
+  description: Shuangpin helpcode after a semicolon.
+modeTriggerSemicolonHelp: 完整音节后按分号，再输入一到两个辅助码字母；微软双拼的分号优先补全韵母
+modeTriggerBacktick:
+  message: "{family}末尾间接触发（反引号）"
+  description: Shuangpin helpcode after a backtick.
+modeTriggerBacktickHelp: 完整音节后按反引号，再输入一到两个辅助码字母
+modeTriggerUppercase:
+  message: "{family}末尾间接触发（大写字母）"
+  description: Shuangpin helpcode as uppercase letters.
+modeTriggerUppercaseHelp: 完整音节后输入大写字母作为辅助码
+modeMidSentence:
+  message: "{family}句中间接辅助码"
+  description: Shuangpin helpcode marking a syllable mid-sentence.
+modeMidSentenceHelp: 触发键把它前面的音节标上辅助码，约束带进整句，后面还能接着打
+modeMidBacktick:
+  message: "{family}句中触发键（反引号）"
+  description: The backtick marks a mid-sentence helpcode.
+modeMidBacktickHelp: 用反引号在句中标记辅助码
+modeMidSemicolon:
+  message: "{family}句中触发键（分号）"
+  description: The semicolon marks a mid-sentence helpcode.
+modeMidSemicolonHelp: 用分号在句中标记辅助码；微软双拼的分号优先补全韵母
+modeMidUppercase:
+  message: "{family}句中触发键（大写字母）"
+  description: An uppercase letter marks a mid-sentence helpcode.
+modeMidUppercaseHelp: 完整音节后输入大写字母在句中标记辅助码
+modeDirectHelpcode:
+  message: "{family}逐音节直接辅助码"
+  description: Per-syllable helpcode without a leading key.
+modeDirectHelpcodeHelp: 不要引导键，逐音节接辅码；三码自动识别，四码单独敲时直接定字
+modeDirectSlash:
+  message: "{family}逐音节直接（/ 结束）"
+  description: A slash ends a per-syllable helpcode.
+modeDirectSlashHelp: 用 / 结束一位或两位辅码
+modeDirectUppercase:
+  message: "{family}逐音节直接（第二码大写结束）"
+  description: An uppercase second code ends a per-syllable helpcode.
+modeDirectUppercaseHelp: 第二位辅码敲大写来结束一段
+touchSchemes: 输入方案
+touchSchemesHelp: 开启的方案会显示在键盘快捷切换中，至少保留一种。点击名称设为当前方案。
+touchSelect:
+  message: "设为当前输入方案 {scheme}"
+  description: The accessibility label of the button that makes a touch keyboard scheme the current one.
+touchShow:
+  message: "显示输入方案 {scheme}"
+  description: The accessibility label of the switch that shows a touch keyboard scheme.
+touchCurrent: 当前
+touchQuanpin: 全拼 26 键
+touchNineKey: 全拼 9 键
+touchXiaohe: 小鹤双拼
+touchZiranma: 自然码双拼
+touchMicrosoft: 微软双拼
+touchShoudao: 首道双拼
+touchJapaneseNineKey: 日语 9 键
+touchJapanese: 日语 26 键
+touchHandwriting: 手写
+touchKorean: 韩语 26 键
+touchCantonese: 粤拼 26 键
+touchZhuyin: 大千注音
+touchVietnamese: 越南语 26 键
+touchTibetan: 藏文 26 键
+touchStroke: 笔画
+touchZhuyinNineKey: 注音 9 键
+touchFourteenKey: 全拼 14 键
+touchNineKeyShuangpin: 九键双拼
+touchEighteenKey: 全拼 18 键
+touchCantoneseShuangpin: 粤语双拼
+nineKeyGroup: 九键双拼
+nineKeyProfile: 九键双拼方案
+nineKeyMigala3: 米旮旯 3
+nineKeyMigala2: 米旮旯 2
+nineKeyGushi2Low: 辜氏 2 低重码
+nineKeyCustom: 自定义九键双拼
+nineKeyCustomKeys: 自定义键位
+nineKeyCustomKeysHelp: 从内置方案开始编辑，或导入、导出数字键位表。
+nineKeyEdit: 编辑自定义九键双拼
+editorBack: 输入
+editorBackLabel: 返回输入
+letterEditorTitle: 自定义双拼
+letterEditorIntro: 自己安排 zh、ch、sh、33 个韵母和 12 个零声母音节的键位。表要能用才能保存，合不合法与输入法实际运行时的判定相同。
+nineEditorIntro: 安排 23 个声母、33 个韵母和 12 个零声母音节的数字键位。每个音节用两个数字，允许多个音节共用编码。
+editorStartGroup: 起点与文件
+editorTemplate: 从内置方案开始
+editorTemplateHelp: 用它的键位填满整张表，再改动想换的键。
+editorTemplateSelect: 内置方案
+editorFill: 填入
+editorFiles: 导入与导出
+editorFilesHelp: JSON 键位表，只在本机读写，不会上传。导入的表要能用才会替换现在的草稿。
+editorImport: 导入 JSON
+editorExport: 导出 JSON
+partInitials: 声母
+partFinals: 韵母
+partZeroInitials: 零声母
+letterInitialsNote: 单字母声母固定在自己的字母键上，这里只排 zh、ch、sh，各一个字母键，不能放在单字母声母的键上。
+letterFinalsNote: 每个韵母一个键，可以是字母或 ;，ü 写作 v。同一个键上的韵母不能和同一个声母拼出两个音节。
+letterZeroNote: 没有声母的音节各用两个键，第一个是字母，第二个是字母或 ;，不能和别的音节的编码相同。
+nineInitialsNote: 每个声母使用一个 0–9 的数字，同一数字可以对应多个声母。
+nineFinalsNote: 每个韵母使用一个 0–9 的数字，ü 写作 v。
+nineZeroNote: 每个零声母音节使用两个 0–9 的数字，可以与其他音节共用编码。
+editorCell:
+  message: "{part} {unit}"
+  description: The accessibility label of one key cell, such as 韵母 ang.
+editorSaveGroup: 保存
+editorSaveKeys: 保存键位
+editorSaveAndUse:
+  message: "保存并选用{title}"
+  description: Saves the table and switches to the custom scheme.
+editorSave: 保存
+editorSaveUse: 保存并选用
+editorChecking: 正在检查键位…
+editorFixFirst: 改好上面标出的问题后才能保存。
+editorUsable: 这张表可以用。
+editorUnchanged: 没有改动。
+editorCheckFailed: 无法校验键位表，改动任意一个键后会重新校验。
+editorFailed: 操作失败，请稍后重试。
+editorReplaceTitle: 换成内置方案
+editorReplaceMessage: 现在填的键位会被这个内置方案的键位替换。
+editorReplace: 替换
+editorNoTable: 这个方案没有可用的键位表。
+editorBuiltinFailed: 无法读取内置方案的键位，请稍后重试。
+editorFilled:
+  message: "已填入{title}的键位，改动想换的键后保存。"
+  description: A built-in scheme's keys replaced the draft.
+editorNotImported:
+  message: "没有导入：{reason}"
+  description: An imported table was refused; reason says why.
+editorUnreadable: 无法读取所选文件，请重新选择。
+editorTooLarge: 文件太大，不像是键位表。
+editorImportCheckFailed: 无法校验导入的键位表，请稍后重试。
+editorImported:
+  message: "已导入 {name}，保存后生效。"
+  description: An imported table replaced the draft.
+editorExported:
+  message: "已导出到 {path}"
+  description: Where the exported table was saved.
+editorExportedHere: 已导出键位表。
+editorExportCancelled: 已取消导出。
+editorExportFailed: 无法写入所选位置，键位表未导出。
+editorSaved: 已保存。
+editorSavedAndUsed:
+  message: "已保存，并已选用{title}。"
+  description: The table was saved and the custom scheme switched on.
+editorDiscardTitle: 放弃改动
+editorDiscardMessage: 还没有保存的键位改动会丢失。
+editorDiscard: 放弃
+parseNotJSON: 文件不是有效的 JSON。
+parseNotObject: 文件里应当是一个包含 initials、finals、zero_initials 的对象。
+parseUnknownPart:
+  message: "文件里有不认识的部分「{part}」，只能有 initials、finals、zero_initials。"
+  description: An imported table has a member besides the three parts.
+parsePartNotObject:
+  message: "「{part}」应当是从单位到键的对象。"
+  description: A part of an imported table is not an object.
+parseKeyNotString:
+  message: "「{part}」里 {unit} 的键应当是字符串。"
+  description: A key of an imported table is not a string.
+problemUnknownUnit:
+  message: "{part}里没有「{unit}」这一项。"
+  description: The table names a unit the part does not have.
+problemDuplicateUnit:
+  message: "{part}「{unit}」写了两次。"
+  description: The table names a unit twice.
+problemMissingUnit:
+  message: "{part}「{unit}」还没有指定键。"
+  description: A unit of the table has no key yet.
+problemZeroKey:
+  message: "零声母「{unit}」的编码「{key}」不能用：要两个键，第一个是字母，第二个是字母或 ;。"
+  description: A zero-initial code is malformed.
+problemInitialKey:
+  message: "声母「{unit}」的键「{key}」不能用：要一个字母。"
+  description: An initial's key is not a letter.
+problemFinalKey:
+  message: "韵母「{unit}」的键「{key}」不能用：要一个字母或 ;。"
+  description: A final's key is not a letter or ;.
+problemInitialTaken:
+  message: "声母「{unit}」不能放在 {key} 键上：这个键已经是单字母声母或另一个声母的键。"
+  description: An initial's key is already a single-letter initial's.
+problemAmbiguous:
+  message: "编码「{code}」既是「{first}」又是「{second}」，两个音节不能用同一个编码。"
+  description: Two syllables share a code.
+problemNineKey:
+  message: "{part}「{unit}」的键「{key}」不能用：要{rule}。"
+  description: A nine-key table's key is malformed; rule says what it must be.
+nineRuleOne: 一个 0–9 的数字
+nineRuleTwo: 两个 0–9 的数字

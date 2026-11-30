@@ -1,0 +1,1390 @@
+package router
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"msime/core/wire"
+)
+
+// rustCore is a stand-in for the Rust core: a wire.Core with plain ids, which records the methods it is called with and can hold the forwarder's long polls at a gate.
+type rustCore struct {
+	*wire.Core
+
+	mu     sync.Mutex
+	calls  []string
+	sent   []string
+	gate   chan struct{} // while non-nil, long polls wait for it to close
+	failEv bool          // events.poll answers a failed envelope
+}
+
+func newRust(opts wire.Options) *rustCore {
+	if opts.Platform == "" {
+		opts.Platform = "test"
+	}
+	c := &rustCore{Core: wire.New(opts)}
+	c.Handle(wire.Method{Name: "echo"}, func(_ context.Context, p json.RawMessage) (any, error) {
+		return map[string]any{"from": "rust", "params": p}, nil
+	})
+	c.HandleJob(wire.Method{Name: "work"}, func(j *wire.Job, _ json.RawMessage) (any, error) {
+		j.Progress(1)
+		return "rust work", nil
+	})
+	return c
+}
+
+func (c *rustCore) Call(ctx context.Context, method string, params []byte) ([]byte, error) {
+	c.mu.Lock()
+	c.calls = append(c.calls, method)
+	gate, fail := c.gate, c.failEv
+	c.mu.Unlock()
+	if method == "events.poll" {
+		if fail {
+			return wire.EncodeErr(wire.Fail("dispatch_excluded", nil)), nil
+		}
+		if gate != nil && bytes.Contains(params, []byte(fmt.Sprintf(`"wait_ms":%d`, wire.MaxPollWaitMS))) {
+			select {
+			case <-gate:
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			}
+		}
+	}
+	return c.Core.Call(ctx, method, params)
+}
+
+func (c *rustCore) Send(method string, params []byte) {
+	c.mu.Lock()
+	c.sent = append(c.sent, method)
+	c.mu.Unlock()
+}
+
+func (c *rustCore) called(method string) int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	n := 0
+	for _, m := range c.calls {
+		if m == method {
+			n++
+		}
+	}
+	return n
+}
+
+func newRouter(t *testing.T, rust Fallback, opts Options) *Router {
+	t.Helper()
+	r, err := phase2FirstRustFixtureNew(rust, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = r.Close() })
+	return r
+}
+
+func callRaw(t *testing.T, r *Router, method string, params any) []byte {
+	t.Helper()
+	var raw []byte
+	if params != nil {
+		var err error
+		if raw, err = json.Marshal(params); err != nil {
+			t.Fatal(err)
+		}
+	}
+	out, err := r.Call(context.Background(), method, raw)
+	if err != nil {
+		t.Fatalf("%s: %v", method, err)
+	}
+	return out
+}
+
+func value[T any](t *testing.T, r *Router, method string, params any) T {
+	t.Helper()
+	raw := callRaw(t, r, method, params)
+	e, err := wire.ParseEnvelope(raw)
+	if err != nil || !e.OK {
+		t.Fatalf("%s(%v) = %s (%v)", method, params, raw, err)
+	}
+	var v T
+	if err := json.Unmarshal(e.Value, &v); err != nil {
+		t.Fatalf("%s: %v", method, err)
+	}
+	return v
+}
+
+func pollR(t *testing.T, r *Router, after uint64, waitMS int) wire.Poll {
+	t.Helper()
+	return value[wire.Poll](t, r, "events.poll", map[string]any{"after": after, "max": wire.MaxPollEvents, "wait_ms": waitMS})
+}
+
+type started struct {
+	Job         uint64 `json:"job"`
+	Cancellable bool   `json:"cancellable"`
+}
+
+func TestGeneratedTableRoutesOnlyFirstPureMethodsToGo(t *testing.T) {
+	g := Generated()
+	if len(g) < 200 {
+		t.Fatalf("the generated table lists %d methods", len(g))
+	}
+	for name, rt := range g {
+		if phase2CatalogGoMethods[name] {
+			if rt.State != Go || len(rt.GOOS) != 4 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "android" {
+				t.Errorf("%s route = %+v", name, rt)
+			}
+		} else if phase2ThemeGoMethods[name] {
+			if rt.State != Go || len(rt.GOOS) != 4 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "android" {
+				t.Errorf("%s route = %+v", name, rt)
+			}
+		} else if phase2ClipboardGoMethods[name] || phase2MobileVoiceGoMethods[name] || phase2AndroidProviderGoMethods[name] || phase2AndroidPurePolicyGoMethods[name] || phase2AndroidHTTPGoMethods[name] || phase2AndroidIdentityGoMethods[name] {
+			if rt.State != Go || len(rt.GOOS) != 4 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "android" {
+				t.Errorf("%s route = %+v", name, rt)
+			}
+		} else if phase2AIModelsGoMethods[name] || phase2AITestGoMethods[name] || phase2ProvidersAIModelsGoMethods[name] || phase2ProvidersAITestGoMethods[name] || phase2ProvidersCredentialGoMethods[name] || phase2AccountChatGoMethods[name] {
+			if rt.State != Go || len(rt.GOOS) != 2 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "windows" {
+				t.Errorf("%s route = %+v", name, rt)
+			}
+		} else if name == "account" {
+			if rt.State != Go || len(rt.GOOS) != 4 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "ohos" {
+				t.Errorf("%s route = %+v", name, rt)
+			}
+		} else if phase2DesktopGoMethods[name] {
+			if rt.State != Go || len(rt.GOOS) != 3 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" {
+				t.Errorf("%s route = %+v", name, rt)
+			}
+		} else if phase2InputResourcePacksGoMethods[name] {
+			if rt.State != Go || len(rt.GOOS) != 2 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" {
+				t.Errorf("%s route = %+v", name, rt)
+			}
+		} else if phase2DesktopClipboardGoMethods[name] {
+			if rt.State != Go || len(rt.GOOS) != 2 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" {
+				t.Errorf("%s route = %+v", name, rt)
+			}
+		} else if phase2DesktopHandwritingGoMethods[name] {
+			if rt.State != Go || len(rt.GOOS) != 2 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" {
+				t.Errorf("%s route = %+v", name, rt)
+			}
+		} else if phase2DesktopAllHandwritingGoMethods[name] {
+			if rt.State != Go || len(rt.GOOS) != 3 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" {
+				t.Errorf("%s route = %+v", name, rt)
+			}
+		} else if phase2EngineGoMethods[name] {
+			if rt.State != Go || len(rt.GOOS) != 3 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" {
+				t.Errorf("%s route = %+v", name, rt)
+			}
+		} else if phase2AndroidPureGoMethods[name] || phase2AndroidPrefsGoMethods[name] {
+			if rt.State != Go || len(rt.GOOS) != 3 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "android" {
+				t.Errorf("%s route = %+v", name, rt)
+			}
+		} else if phase2FirstGoMethods[name] {
+			if rt.State != Go || len(rt.GOOS) != 2 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" {
+				t.Errorf("%s route = %+v", name, rt)
+			}
+		} else if phase2LinuxGoMethods[name] || phase2LinuxCredentialGoMethods[name] {
+			if rt.State != Go || len(rt.GOOS) != 1 || rt.GOOS[0] != "linux" {
+				t.Errorf("%s route = %+v", name, rt)
+			}
+		} else if phase2MacGoMethods[name] {
+			if rt.State != Go || len(rt.GOOS) != 1 || rt.GOOS[0] != "darwin" {
+				t.Errorf("%s route = %+v", name, rt)
+			}
+		} else if phase2WindowsGoMethods[name] {
+			if rt.State != Go || len(rt.GOOS) != 1 || rt.GOOS[0] != "windows" {
+				t.Errorf("%s route = %+v", name, rt)
+			}
+		} else if phase2DarwinAndroidGoMethods[name] {
+			if rt.State != Go || len(rt.GOOS) != 2 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "android" {
+				t.Errorf("%s route = %+v", name, rt)
+			}
+		} else if phase2AndroidGoMethods[name] {
+			if rt.State != Go || len(rt.GOOS) != 1 || rt.GOOS[0] != "android" {
+				t.Errorf("%s route = %+v", name, rt)
+			}
+		} else if phase2HarmonyGoMethods[name] {
+			if rt.State != Go || len(rt.GOOS) != 1 || rt.GOOS[0] != "ohos" {
+				t.Errorf("%s route = %+v", name, rt)
+			}
+		} else if phase2IOSAccountSettingsGoMethods[name] {
+			if rt.State != Go || len(rt.GOOS) != 1 || rt.GOOS[0] != "ios" {
+				t.Errorf("%s route = %+v", name, rt)
+			}
+		} else if phase2AndroidAccountSettingsGoMethods[name] {
+			if rt.State != Go || len(rt.GOOS) != 1 || rt.GOOS[0] != "android" {
+				t.Errorf("%s route = %+v", name, rt)
+			}
+		} else if phase2AllPlatformGoMethods[name] {
+			if rt.State != Go || len(rt.GOOS) != 4 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "android" {
+				t.Errorf("%s route = %+v", name, rt)
+			}
+		} else if phase2CloudSyncGoMethods[name] {
+			if rt.State != Go || len(rt.GOOS) != 6 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "android" || rt.GOOS[4] != "ios" || rt.GOOS[5] != "ohos" {
+				t.Errorf("%s route = %+v", name, rt)
+			}
+		} else if phase2DictionaryGoMethods[name] {
+			if rt.State != Go || len(rt.GOOS) != 6 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "android" || rt.GOOS[4] != "ios" || rt.GOOS[5] != "ohos" {
+				t.Errorf("%s route = %+v", name, rt)
+			}
+		} else if phase2PluginsGoMethods[name] {
+			if rt.State != Go || len(rt.GOOS) != 6 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "android" || rt.GOOS[4] != "ios" || rt.GOOS[5] != "ohos" {
+				t.Errorf("%s route = %+v", name, rt)
+			}
+		} else if phase2EventsGoMethods[name] {
+			if rt.State != Go || len(rt.GOOS) != 6 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "android" || rt.GOOS[4] != "ios" || rt.GOOS[5] != "ohos" {
+				t.Errorf("%s route = %+v", name, rt)
+			}
+		} else if phase2CrossPlatformGoMethods[name] {
+			if rt.State != Go || len(rt.GOOS) != 6 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "android" || rt.GOOS[4] != "ios" || rt.GOOS[5] != "ohos" {
+				t.Errorf("%s route = %+v", name, rt)
+			}
+		} else if phase2DesktopSaveGoMethods[name] {
+			if rt.State != Go || len(rt.GOOS) != 3 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" {
+				t.Errorf("%s route = %+v", name, rt)
+			}
+		} else if rt.State != Rust {
+			t.Errorf("%s unexpectedly routes %s", name, rt.State)
+		}
+	}
+	for name := range phase2FirstGoMethods {
+		if _, ok := g[name]; !ok {
+			t.Errorf("missing first Go route %s", name)
+		}
+	}
+	for name := range phase2AIModelsGoMethods {
+		if _, ok := g[name]; !ok {
+			t.Errorf("missing AI models Go route %s", name)
+		}
+	}
+	for name := range phase2AITestGoMethods {
+		if _, ok := g[name]; !ok {
+			t.Errorf("missing AI test Go route %s", name)
+		}
+	}
+	for name := range phase2ProvidersAIModelsGoMethods {
+		if _, ok := g[name]; !ok {
+			t.Errorf("missing providers AI models Go route %s", name)
+		}
+	}
+	for name := range phase2ProvidersAITestGoMethods {
+		if _, ok := g[name]; !ok {
+			t.Errorf("missing providers AI test Go route %s", name)
+		}
+	}
+	for name := range phase2ProvidersCredentialGoMethods {
+		if _, ok := g[name]; !ok {
+			t.Errorf("missing providers credential Go route %s", name)
+		}
+	}
+	for name := range phase2AccountChatGoMethods {
+		if _, ok := g[name]; !ok {
+			t.Errorf("missing account chat Go route %s", name)
+		}
+	}
+	for name := range phase2DesktopGoMethods {
+		if _, ok := g[name]; !ok {
+			t.Errorf("missing desktop Go route %s", name)
+		}
+	}
+	for name := range phase2InputResourcePacksGoMethods {
+		if _, ok := g[name]; !ok {
+			t.Errorf("missing input resource pack Go route %s", name)
+		}
+	}
+	for name := range phase2DesktopClipboardGoMethods {
+		if _, ok := g[name]; !ok {
+			t.Errorf("missing desktop clipboard Go route %s", name)
+		}
+	}
+	for name := range phase2ClipboardGoMethods {
+		if _, ok := g[name]; !ok {
+			t.Errorf("missing clipboard Go route %s", name)
+		}
+	}
+	for name := range phase2ThemeGoMethods {
+		if _, ok := g[name]; !ok {
+			t.Errorf("missing theme Go route %s", name)
+		}
+	}
+	for name := range phase2EngineGoMethods {
+		if _, ok := g[name]; !ok {
+			t.Errorf("missing Engine Go route %s", name)
+		}
+	}
+	for name := range phase2LinuxGoMethods {
+		if _, ok := g[name]; !ok {
+			t.Errorf("missing Linux Go route %s", name)
+		}
+	}
+	for name := range phase2LinuxCredentialGoMethods {
+		if _, ok := g[name]; !ok {
+			t.Errorf("missing Linux credential Go route %s", name)
+		}
+	}
+	for name := range phase2MacGoMethods {
+		if _, ok := g[name]; !ok {
+			t.Errorf("missing macOS Go route %s", name)
+		}
+	}
+	for name := range phase2WindowsGoMethods {
+		if _, ok := g[name]; !ok {
+			t.Errorf("missing Windows Go route %s", name)
+		}
+	}
+	for name := range phase2DarwinAndroidGoMethods {
+		if _, ok := g[name]; !ok {
+			t.Errorf("missing darwin and Android Go route %s", name)
+		}
+	}
+	for name := range phase2AndroidGoMethods {
+		if _, ok := g[name]; !ok {
+			t.Errorf("missing Android Go route %s", name)
+		}
+	}
+	for name := range phase2HarmonyGoMethods {
+		if _, ok := g[name]; !ok {
+			t.Errorf("missing HarmonyOS Go route %s", name)
+		}
+	}
+	for name := range phase2IOSAccountSettingsGoMethods {
+		if _, ok := g[name]; !ok {
+			t.Errorf("missing iOS account settings Go route %s", name)
+		}
+	}
+	for name := range phase2AndroidAccountSettingsGoMethods {
+		if _, ok := g[name]; !ok {
+			t.Errorf("missing Android account settings Go route %s", name)
+		}
+	}
+	for name := range phase2AllPlatformGoMethods {
+		if _, ok := g[name]; !ok {
+			t.Errorf("missing all-platform Go route %s", name)
+		}
+	}
+	for name := range phase2CloudSyncGoMethods {
+		if _, ok := g[name]; !ok {
+			t.Errorf("missing cloud sync Go route %s", name)
+		}
+	}
+	for name := range phase2DictionaryGoMethods {
+		if _, ok := g[name]; !ok {
+			t.Errorf("missing dictionary Go route %s", name)
+		}
+	}
+	for name := range phase2PluginsGoMethods {
+		if _, ok := g[name]; !ok {
+			t.Errorf("missing plugins Go route %s", name)
+		}
+	}
+	for name := range phase2EventsGoMethods {
+		if _, ok := g[name]; !ok {
+			t.Errorf("missing events Go route %s", name)
+		}
+	}
+	for name := range phase2CrossPlatformGoMethods {
+		if _, ok := g[name]; !ok {
+			t.Errorf("missing cross-platform Go route %s", name)
+		}
+	}
+}
+
+var phase2FirstGoMethods = map[string]bool{
+	"desktop.monitor_start": true, "desktop.monitor_stop": true, "desktop.voice_capture_devices": true, "desktop.voice_model_root": true, "voice_capture_devices": true,
+}
+
+var phase2AndroidPureGoMethods = map[string]bool{
+	"host_capabilities": true, "parse_surface_route": true, "read_aloud_text": true, "translation_endpoint_issue": true,
+	"voice_credential_issue": true, "voice_endpoint_issue": true, "voice_normalize_numbers": true, "voice_punctuation": true,
+}
+
+var phase2AndroidPrefsGoMethods = map[string]bool{
+	"check_toggle_hotkey": true, "default_preferences": true, "text_trackpad_options": true, "toggle_hotkey_chords": true, "touch_quick_symbols": true,
+}
+
+var phase2EngineGoMethods = map[string]bool{
+	"settings.builtin_shuangpin_table": true, "settings.validate_shuangpin_custom_profile": true,
+}
+
+var phase2AIModelsGoMethods = map[string]bool{"ai_models": true}
+
+var phase2AITestGoMethods = map[string]bool{"ai_test": true}
+
+var phase2ProvidersAIModelsGoMethods = map[string]bool{"providers.ai_models": true}
+
+var phase2ProvidersAITestGoMethods = map[string]bool{"providers.ai_test": true}
+
+var phase2ProvidersCredentialGoMethods = map[string]bool{"providers.test_api_credential": true, "test_api_credential": true, "test_voice_credential": true}
+
+var phase2AccountChatGoMethods = map[string]bool{"account_chat_cancel": true, "account_chat_stream": true}
+
+var phase2DesktopGoMethods = map[string]bool{
+	"account": true, "account_cloud_clipboard": true, "cloud_clipboard_e2e": true, "cloud_clipboard_source": true, "export_settings": true, "import_settings": true, "load_preferences": true, "recover_preferences": true, "repair_preferences": true, "restore_default_preferences": true, "save_preferences": true, "settings.export_personal_vocabulary": true, "settings.host_capabilities": true, "settings.host_paths": true, "settings.oobe_status": true, "settings.read_skin_stylesheet": true, "settings.restored_draft": true, "telemetry_consent": true, "try_load_preferences": true,
+	"support.app_info": true, "account_access_token": true, "ensure_anonymous_account": true, "ensure_anonymous_account_with_agent": true, "local_translation": true, "local_translation_batch": true, "local_translation_cancel": true, "local_translation_catalog": true, "local_translation_query": true, "local_translation_settings": true, "ai_skin_plan": true, "helpcode_schemas": true, "notice_dismiss": true, "telemetry_begin": true, "telemetry_clear": true, "telemetry_end": true, "telemetry_flush": true, "telemetry_record_crash": true, "update_check": true,
+	"dictionary_validate": true, "settings_dictionary": true, "personal_dictionary_request": true, "personal_dictionary_sync": true, "candidate_skin_editor": true, "dictionary.settings": true,
+}
+
+var phase2InputResourcePacksGoMethods = map[string]bool{"input.resource_packs": true}
+
+var phase2DesktopClipboardGoMethods = map[string]bool{
+	"desktop_clipboard_history": true,
+}
+
+var phase2DesktopHandwritingGoMethods = map[string]bool{
+	"handwriting_local_request": true,
+}
+
+var phase2DesktopAllHandwritingGoMethods = map[string]bool{"handwriting": true}
+
+var phase2MobileVoiceGoMethods = map[string]bool{
+	"mobile_voice_policy": true, "mobile_voice_polish_status": true, "mobile_voice_status": true,
+}
+
+var phase2ClipboardGoMethods = map[string]bool{
+	"capture_clipboard_history": true, "load_clipboard_history": true, "remove_clipboard_history": true,
+}
+
+var phase2AndroidProviderGoMethods = map[string]bool{
+	"ai_endpoint_check": true, "ai_provider_update": true, "doubao_auth_headers": true, "format_translation_gloss": true, "parse_ai_response": true, "parse_ai_translation_response": true, "parse_custom_translation_response": true, "parse_niutrans_translation_response": true, "parse_tencent_translation_response": true, "voice_model_setting_check": true, "voice_provider_update": true, "voice_websocket_endpoint": true,
+}
+
+var phase2AndroidPurePolicyGoMethods = map[string]bool{
+	"candidate_color_update": true, "cloud_request_url": true, "cross_commit_spacing": true, "custom_translation_plan": true, "language_cycle": true,
+}
+
+var phase2AndroidHTTPGoMethods = map[string]bool{
+	"ai_http_request": true, "ai_translation_http_request": true, "aliyun_translation": true, "custom_translation_http_request": true, "niutrans_translation_http_request": true, "tencent_translation_http_request": true,
+}
+
+var phase2AndroidIdentityGoMethods = map[string]bool{
+	"account_name": true, "client_agent": true,
+}
+
+var phase2ThemeGoMethods = map[string]bool{
+	"app_theme_catalog": true, "resolve_app_theme": true, "resolve_theme": true, "skin_resource": true, "skin_toolbar_image_layout": true, "skin_toolbar_stylesheet": true, "theme_catalog": true,
+}
+
+var phase2CatalogGoMethods = map[string]bool{
+	"ai_provider_catalog": true, "voice_provider_catalog": true,
+}
+
+var phase2LinuxGoMethods = map[string]bool{
+	"update_background_check":   true,
+	"linux.data_directory_move": true, "linux.data_directory_status": true, "linux.dictionary_downloads": true, "linux.open_directory": true, "linux.open_fcitx5_configtool": true, "linux.open_input_method_settings": true, "linux.open_url": true, "linux.read_aloud": true,
+	"linux.restart_input_method": true, "linux.run_dictionary_update": true, "linux.run_setup": true, "linux.setup_status": true, "cloud_clipboard_provider_request": true, "cloud_dictionary_provider_request": true, "emoji_provider_request": true, "handwriting_provider_request": true, "online_provider_request": true, "translation_provider_request": true, "update_pending": true, "voice_provider_cancel": true, "voice_provider_request": true, "voice_provider_stop": true,
+}
+
+var phase2LinuxCredentialGoMethods = map[string]bool{
+	"linux.clear_ai_credential": true, "linux.clear_tencent_credential": true, "linux.clear_voice_credential": true,
+	"linux.provider_credentials_status": true, "linux.save_ai_credential": true, "linux.save_tencent_credential": true, "linux.save_voice_credential": true,
+}
+
+var phase2MacGoMethods = map[string]bool{
+	"dictionary.sync": true, "macos.application_info": true, "macos.application_names": true, "macos.enabled_input_modes": true, "macos.on_device_translation_languages": true, "macos.open_directory": true, "macos.open_input_source_settings": true, "macos.open_translation_language_settings": true, "macos.shuangpin_keymap_legacy": true,
+}
+
+var phase2WindowsGoMethods = map[string]bool{
+	"windows.open_directory": true, "windows.restart_input_method": true, "windows.shell_context": true,
+}
+
+var phase2AndroidGoMethods = map[string]bool{
+	"list_font_families": true, "migrate_android_key_layout": true, "mobile_clipboard_history": true, "personal_wordbook_drain": true, "personal_wordbook_merge": true, "mobile_voice_configuration": true, "mobile_voice_policy": true, "mobile_voice_polish_status": true, "mobile_voice_status": true, "resolve_font_families": true,
+}
+
+var phase2DarwinAndroidGoMethods = map[string]bool{"common_phrases": true}
+
+var phase2HarmonyGoMethods = map[string]bool{
+	"account_harmony_settings_export": true, "account_harmony_settings_apply": true,
+}
+
+var phase2IOSAccountSettingsGoMethods = map[string]bool{
+	"account_ios_settings_export": true, "account_ios_settings_apply": true,
+}
+
+var phase2AndroidAccountSettingsGoMethods = map[string]bool{
+	"account_settings_export": true, "account_settings_apply": true,
+}
+
+var phase2AllPlatformGoMethods = map[string]bool{
+	"cloud_clipboard_webdav_probe":        true,
+	"community_moderation":                true,
+	"community_resource_library":          true,
+	"community_skin_install":              true,
+	"dictionary_collections":              true,
+	"custom_skin_library":                 true,
+	"snapshot_inspect":                    true,
+	"snapshot_queue":                      true,
+	"snapshot_version":                    true,
+	"diagnostic_bundle":                   true,
+	"skin.catalog":                        true,
+	"skin_catalog":                        true,
+	"skin_delete":                         true,
+	"skin_import":                         true,
+	"skin_package":                        true,
+	"dictionary_scel_text":                true,
+	"markdown_to_html":                    true,
+	"notices":                             true,
+	"personal_wordbook_add":               true,
+	"shuangpin_key_hints":                 true,
+	"shuangpin_zero_initials":             true,
+	"voice_hotword_correct":               true,
+	"voice_hotwords":                      true,
+	"voice_local_model_remove":            true,
+	"voice_local_model_cancel":            true,
+	"voice_local_model_install":           true,
+	"resource_pack_cancel":                true,
+	"resource_pack_remove":                true,
+	"resource_pack_adopt":                 true,
+	"resource_pack_check_grammar_updates": true,
+	"resource_pack_install":               true,
+	"resource_packs":                      true,
+	"resource_pack_verify":                true,
+	"world_clock":                         true,
+	"dictionary_manifest":                 true,
+	"mcp_status":                          true,
+	"mcp_install":                         true,
+	"account_gloss":                       true,
+	"nine_key_shuangpin_layout":           true,
+	"voice_local_models":                  true,
+	"keyboard_skin_design":                true,
+	"keyboard_skin_trial":                 true,
+	"key_sound_pack":                      true,
+	"music_pack":                          true,
+	"convert_to_traditional":              true,
+	"simplified_to_traditional":           true,
+	"typing_statistics":                   true,
+	"typing_statistics_enabled":           true,
+	"vocabulary_due_count":                true,
+	"vocabulary_review":                   true,
+	"vocabulary.review":                   true,
+}
+
+var phase2CloudSyncGoMethods = map[string]bool{"cloud_sync": true}
+
+var phase2DictionaryGoMethods = map[string]bool{"dictionary": true}
+
+var phase2PluginsGoMethods = map[string]bool{"plugins": true}
+
+var phase2EventsGoMethods = map[string]bool{"events.watch": true, "events.unwatch": true}
+
+var phase2CrossPlatformGoMethods = map[string]bool{
+	"ai_skin_cancel":                 true,
+	"ai_skin_generate":               true,
+	"ai_skin_job":                    true,
+	"cloud_dictionary":               true,
+	"community":                      true,
+	"debug.cancel_probe":             true,
+	"debug.echo":                     true,
+	"debug.host_call":                true,
+	"debug.progress":                 true,
+	"dictionary_sync":                true,
+	"relay_cloud_clipboard":          true,
+	"relay_cloud_clipboard_exchange": true,
+	"snapshot_restore":               true,
+	"user_words_mirror":              true,
+}
+
+var phase2DesktopSaveGoMethods = map[string]bool{
+	"candidate_gloss_request": true, "dictionary_hans_entries": true, "dictionary_import_entries": true, "emoji_catalog_request": true, "english_completions_request": true, "gloss_breakdown_request": true, "handwriting_local_request": true, "learned_translation_request": true, "pronunciation_request": true, "settings.save_preferences": true, "translation_gloss_save": true,
+}
+
+// 既有合成 fixture 只注册每例关心的 echo/work 等方法，明确覆盖本批生产默认路由为 Rust；每例 Options 和环境变量仍优先，missing-handler 负例仍检查它们指定的未注册方法。生产默认的真实 svc 注册由外部包 phase2_first_routes_test.go 独立验证。
+func phase2FirstRustFixtureNew(fallback Fallback, opts Options) (*Router, error) {
+	routes := make(map[string]State, len(opts.Routes)+len(phase2FirstGoMethods)+len(phase2AndroidPureGoMethods)+len(phase2AndroidPrefsGoMethods)+len(phase2AndroidGoMethods)+len(phase2DarwinAndroidGoMethods)+len(phase2HarmonyGoMethods)+len(phase2IOSAccountSettingsGoMethods)+len(phase2AndroidAccountSettingsGoMethods)+len(phase2AllPlatformGoMethods)+len(phase2CrossPlatformGoMethods)+len(phase2CloudSyncGoMethods)+len(phase2DictionaryGoMethods)+len(phase2PluginsGoMethods)+len(phase2EventsGoMethods)+len(phase2EngineGoMethods)+len(phase2DesktopGoMethods)+len(phase2InputResourcePacksGoMethods)+len(phase2DesktopClipboardGoMethods)+len(phase2DesktopHandwritingGoMethods)+len(phase2DesktopAllHandwritingGoMethods)+len(phase2ClipboardGoMethods)+len(phase2MobileVoiceGoMethods)+len(phase2AndroidProviderGoMethods)+len(phase2AndroidPurePolicyGoMethods)+len(phase2AndroidHTTPGoMethods)+len(phase2AndroidIdentityGoMethods)+len(phase2ThemeGoMethods)+len(phase2CatalogGoMethods)+len(phase2LinuxGoMethods)+len(phase2LinuxCredentialGoMethods)+len(phase2MacGoMethods)+len(phase2WindowsGoMethods)+len(phase2DesktopSaveGoMethods))
+	for name := range phase2FirstGoMethods {
+		if _, ok := generated[name]; ok {
+			routes[name] = Rust
+		}
+	}
+	for name := range phase2AndroidPureGoMethods {
+		if _, ok := generated[name]; ok {
+			routes[name] = Rust
+		}
+	}
+	for name := range phase2AndroidPrefsGoMethods {
+		if _, ok := generated[name]; ok {
+			routes[name] = Rust
+		}
+	}
+	for name := range phase2AndroidGoMethods {
+		if _, ok := generated[name]; ok {
+			routes[name] = Rust
+		}
+	}
+	for name := range phase2DarwinAndroidGoMethods {
+		if _, ok := generated[name]; ok {
+			routes[name] = Rust
+		}
+	}
+	for name := range phase2HarmonyGoMethods {
+		if _, ok := generated[name]; ok {
+			routes[name] = Rust
+		}
+	}
+	for name := range phase2IOSAccountSettingsGoMethods {
+		if _, ok := generated[name]; ok {
+			routes[name] = Rust
+		}
+	}
+	for name := range phase2AndroidAccountSettingsGoMethods {
+		if _, ok := generated[name]; ok {
+			routes[name] = Rust
+		}
+	}
+	for name := range phase2AllPlatformGoMethods {
+		if _, ok := generated[name]; ok {
+			routes[name] = Rust
+		}
+	}
+	for name := range phase2CrossPlatformGoMethods {
+		if _, ok := generated[name]; ok {
+			routes[name] = Rust
+		}
+	}
+	for name := range phase2CloudSyncGoMethods {
+		if _, ok := generated[name]; ok {
+			routes[name] = Rust
+		}
+	}
+	for name := range phase2DictionaryGoMethods {
+		if _, ok := generated[name]; ok {
+			routes[name] = Rust
+		}
+	}
+	for name := range phase2PluginsGoMethods {
+		if _, ok := generated[name]; ok {
+			routes[name] = Rust
+		}
+	}
+	for name := range phase2EventsGoMethods {
+		if _, ok := generated[name]; ok {
+			routes[name] = Rust
+		}
+	}
+	for name := range phase2EngineGoMethods {
+		if _, ok := generated[name]; ok {
+			routes[name] = Rust
+		}
+	}
+	for name := range phase2AIModelsGoMethods {
+		if _, ok := generated[name]; ok {
+			routes[name] = Rust
+		}
+	}
+	for name := range phase2AITestGoMethods {
+		if _, ok := generated[name]; ok {
+			routes[name] = Rust
+		}
+	}
+	for name := range phase2ProvidersAIModelsGoMethods {
+		if _, ok := generated[name]; ok {
+			routes[name] = Rust
+		}
+	}
+	for name := range phase2ProvidersAITestGoMethods {
+		if _, ok := generated[name]; ok {
+			routes[name] = Rust
+		}
+	}
+	for name := range phase2ProvidersCredentialGoMethods {
+		if _, ok := generated[name]; ok {
+			routes[name] = Rust
+		}
+	}
+	for name := range phase2AccountChatGoMethods {
+		if _, ok := generated[name]; ok {
+			routes[name] = Rust
+		}
+	}
+	for name := range phase2DesktopGoMethods {
+		if _, ok := generated[name]; ok {
+			routes[name] = Rust
+		}
+	}
+	for name := range phase2InputResourcePacksGoMethods {
+		if _, ok := generated[name]; ok {
+			routes[name] = Rust
+		}
+	}
+	for name := range phase2DesktopClipboardGoMethods {
+		if _, ok := generated[name]; ok {
+			routes[name] = Rust
+		}
+	}
+	for name := range phase2DesktopHandwritingGoMethods {
+		if _, ok := generated[name]; ok {
+			routes[name] = Rust
+		}
+	}
+	for name := range phase2DesktopAllHandwritingGoMethods {
+		if _, ok := generated[name]; ok {
+			routes[name] = Rust
+		}
+	}
+	for name := range phase2MobileVoiceGoMethods {
+		if _, ok := generated[name]; ok {
+			routes[name] = Rust
+		}
+	}
+	for name := range phase2ClipboardGoMethods {
+		if _, ok := generated[name]; ok {
+			routes[name] = Rust
+		}
+	}
+	for name := range phase2AndroidProviderGoMethods {
+		if _, ok := generated[name]; ok {
+			routes[name] = Rust
+		}
+	}
+	for name := range phase2AndroidPurePolicyGoMethods {
+		if _, ok := generated[name]; ok {
+			routes[name] = Rust
+		}
+	}
+	for name := range phase2AndroidHTTPGoMethods {
+		if _, ok := generated[name]; ok {
+			routes[name] = Rust
+		}
+	}
+	for name := range phase2AndroidIdentityGoMethods {
+		if _, ok := generated[name]; ok {
+			routes[name] = Rust
+		}
+	}
+	for name := range phase2ThemeGoMethods {
+		if _, ok := generated[name]; ok {
+			routes[name] = Rust
+		}
+	}
+	for name := range phase2CatalogGoMethods {
+		if _, ok := generated[name]; ok {
+			routes[name] = Rust
+		}
+	}
+	for name := range phase2LinuxGoMethods {
+		if _, ok := generated[name]; ok {
+			routes[name] = Rust
+		}
+	}
+	for name := range phase2LinuxCredentialGoMethods {
+		if _, ok := generated[name]; ok {
+			routes[name] = Rust
+		}
+	}
+	for name := range phase2MacGoMethods {
+		if _, ok := generated[name]; ok {
+			routes[name] = Rust
+		}
+	}
+	for name := range phase2WindowsGoMethods {
+		if _, ok := generated[name]; ok {
+			routes[name] = Rust
+		}
+	}
+	for name := range phase2DesktopSaveGoMethods {
+		if _, ok := generated[name]; ok {
+			routes[name] = Rust
+		}
+	}
+	for name, state := range opts.Routes {
+		routes[name] = state
+	}
+	opts.Routes = routes
+	return New(fallback, opts)
+}
+
+func TestAllRustIsAPassThrough(t *testing.T) {
+	rust := newRust(wire.Options{})
+	r := newRouter(t, rust, Options{})
+	want, _ := rust.Core.Call(context.Background(), "dispatch.describe", nil)
+	if got := callRaw(t, r, "dispatch.describe", nil); !bytes.Equal(got, want) {
+		t.Fatalf("describe through the router = %s, want the fallback's %s", got, want)
+	}
+	if got := value[map[string]any](t, r, "echo", "x"); got["from"] != "rust" {
+		t.Fatalf("echo = %v", got)
+	}
+	head := pollR(t, r, 0, 0)
+	s := value[started](t, r, "job.start", map[string]any{"method": "work"})
+	if s.Job&GoTag != 0 || !s.Cancellable {
+		t.Fatalf("job.start = %+v", s)
+	}
+	var seen []wire.Event
+	after := head.Next
+	for len(seen) < 2 {
+		p := pollR(t, r, after, 5000)
+		seen = append(seen, p.Events...)
+		after = p.Next
+	}
+	if seen[0].Type != wire.EventJobProgress || seen[0].Job != s.Job || seen[1].Type != wire.EventJobDone || seen[1].Job != s.Job {
+		t.Fatalf("job events = %+v", seen)
+	}
+	if got := callRaw(t, r, "job.result", map[string]uint64{"job": s.Job}); string(got) != `{"ok":true,"value":{"ok":true,"value":"rust work"}}` {
+		t.Fatalf("job.result = %s", got)
+	}
+	value[any](t, r, "host.serve", map[string]any{"ops": []string{"open_url"}})
+	if !rust.Serves("open_url") || !r.core.Serves("open_url") {
+		t.Fatal("host.serve did not reach both cores")
+	}
+	value[any](t, r, "host.unserve", map[string]any{"ops": []string{"open_url"}})
+	if rust.Serves("open_url") || r.core.Serves("open_url") {
+		t.Fatal("host.unserve did not reach both cores")
+	}
+	// Malformed adapter params still get the fallback's own answer.
+	if got := callRaw(t, r, "job.result", "nonsense"); !bytes.Contains(got, []byte(wire.CodeInvalidParams)) || rust.called("job.result") != 2 {
+		t.Fatalf("malformed job.result = %s", got)
+	}
+	if rust.called("echo") != 1 || rust.called("dispatch.describe") != 1 {
+		t.Fatalf("fallback calls = %v", rust.calls)
+	}
+}
+
+func TestRustHostCallReachesTheCallerThroughTheGoRing(t *testing.T) {
+	rust := newRust(wire.Options{})
+	r := newRouter(t, rust, Options{})
+	head := pollR(t, r, 0, 0)
+	value[any](t, r, "host.serve", map[string]any{"ops": []string{"pick"}})
+	go func() {
+		p := pollR(t, r, head.Next, 5000)
+		var d struct {
+			Call uint64 `json:"call"`
+		}
+		_ = json.Unmarshal(p.Events[0].Data, &d)
+		value[any](t, r, "host.reply", map[string]any{"call": d.Call, "result": "picked"})
+	}()
+	got, err := rust.HostCall(context.Background(), "pick", nil, 5*time.Second)
+	if err != nil || string(got) != `"picked"` {
+		t.Fatalf("Rust host call = %s, %v", got, err)
+	}
+}
+
+func TestGoRouteIsServedByGoAndTheEnvForcesItBack(t *testing.T) {
+	register := func(c *wire.Core) {
+		c.Handle(wire.Method{Name: "echo", Args: []wire.Arg{{Name: "text", Enc: wire.EncText}}}, func(_ context.Context, p json.RawMessage) (any, error) {
+			return map[string]any{"from": "go", "params": p}, nil
+		})
+		c.HandleJob(wire.Method{Name: "work"}, func(j *wire.Job, _ json.RawMessage) (any, error) {
+			j.Progress(2)
+			return "go work", nil
+		})
+		c.Handle(wire.Method{Name: "go_only"}, func(context.Context, json.RawMessage) (any, error) { return 1, nil })
+	}
+	routes := map[string]State{"echo": Go, "work": Go, "go_only": Go}
+	rust := newRust(wire.Options{})
+	r := newRouter(t, rust, Options{Register: register, Routes: routes})
+	if r.State("echo") != Go || r.State("account") != Rust || r.State("never_heard_of") != Rust {
+		t.Fatalf("states: echo %s, account %s", r.State("echo"), r.State("account"))
+	}
+	if got := value[map[string]any](t, r, "echo", "x"); got["from"] != "go" {
+		t.Fatalf("echo routed go = %v", got)
+	}
+	if rust.called("echo") != 0 {
+		t.Fatal("a go method reached the fallback")
+	}
+	d := value[wire.Describe](t, r, "dispatch.describe", nil)
+	if d.ABI != wire.ABI || d.Dispatch != wire.Dispatch || d.Platform != "test" {
+		t.Fatalf("merged describe header = %+v", d)
+	}
+	var names []string
+	for _, m := range d.Methods {
+		names = append(names, m.Name)
+		if m.Name == "echo" && (len(m.Args) != 1 || m.Args[0].Name != "text") {
+			t.Errorf("echo is described by %+v, want the Go description", m)
+		}
+	}
+	if !strings.Contains(strings.Join(names, " "), "echo events.poll go_only host.reply") {
+		t.Errorf("merged methods = %v", names)
+	}
+	head := pollR(t, r, 0, 0)
+	s := value[started](t, r, "job.start", map[string]any{"method": "work"})
+	if s.Job&GoTag == 0 {
+		t.Fatalf("a Go job's id %d carries no tag", s.Job)
+	}
+	for after := head.Next; ; {
+		p := pollR(t, r, after, 5000)
+		after = p.Next
+		if len(p.Events) > 0 && p.Events[len(p.Events)-1].Type == wire.EventJobDone {
+			break
+		}
+	}
+	if got := callRaw(t, r, "job.result", map[string]uint64{"job": s.Job}); string(got) != `{"ok":true,"value":{"ok":true,"value":"go work"}}` {
+		t.Fatalf("Go job.result = %s", got)
+	}
+	if rust.called("job.start") != 0 || rust.called("job.result") != 0 {
+		t.Fatal("a Go job reached the fallback")
+	}
+
+	t.Setenv(EnvRoute, "echo=rust, work = rust")
+	forced := newRouter(t, newRust(wire.Options{}), Options{Register: register, Routes: routes})
+	if got := value[map[string]any](t, forced, "echo", "x"); got["from"] != "rust" {
+		t.Fatalf("echo forced back to rust = %v", got)
+	}
+	if s := value[started](t, forced, "job.start", map[string]any{"method": "work"}); s.Job&GoTag != 0 {
+		t.Fatalf("work forced back to rust started Go job %d", s.Job)
+	}
+	if forced.State("go_only") != Go {
+		t.Fatal("the env changed a method it does not name")
+	}
+}
+
+func TestRoutesAreChecked(t *testing.T) {
+	rust := newRust(wire.Options{})
+	if _, err := phase2FirstRustFixtureNew(rust, Options{Routes: map[string]State{"echo": Go}}); err == nil || !strings.Contains(err.Error(), "no handler") {
+		t.Fatalf("go route without a handler: %v", err)
+	}
+	if _, err := phase2FirstRustFixtureNew(rust, Options{Routes: map[string]State{"echo": "fast"}}); err == nil {
+		t.Fatal("an unknown state was accepted")
+	}
+	for _, env := range []string{"echo", "=rust", "echo=later"} {
+		t.Setenv(EnvRoute, env)
+		if _, err := phase2FirstRustFixtureNew(rust, Options{}); err == nil {
+			t.Errorf("%s=%q was accepted", EnvRoute, env)
+		}
+	}
+	t.Setenv(EnvRoute, "echo=go")
+	if _, err := phase2FirstRustFixtureNew(rust, Options{}); err == nil {
+		t.Fatal("the env sent a method without a Go handler to Go")
+	}
+	if _, err := phase2FirstRustFixtureNew(nil, Options{}); err == nil {
+		t.Fatal("a nil fallback was accepted")
+	}
+	if got, err := ParseEnv(" a=rust,,b=shadow "); err != nil || got["a"] != Rust || got["b"] != Shadow || len(got) != 2 {
+		t.Fatalf("ParseEnv = %v, %v", got, err)
+	}
+}
+
+func TestFailedConstructionClosesTheRegisteredCore(t *testing.T) {
+	for _, environment := range []string{"echo=later", ""} {
+		t.Run(environment, func(t *testing.T) {
+			t.Setenv(EnvRoute, environment)
+			fallback := wire.New(wire.Options{})
+			defer fallback.Close()
+			var owned *wire.Core
+			closed := 0
+			_, err := phase2FirstRustFixtureNew(fallback, Options{Routes: map[string]State{"echo": Go}, Register: func(core *wire.Core) {
+				owned = core
+				core.OnClose(func() { closed++ })
+			}})
+			if err == nil {
+				t.Fatal("invalid route construction succeeded")
+			}
+			if owned == nil || closed != 1 {
+				t.Fatal("registered owner was not closed on construction error", closed)
+			}
+			if _, err := owned.Call(context.Background(), "dispatch.describe", nil); !errors.Is(err, wire.ErrClosed) {
+				t.Fatal("failed construction retained a callable core", err)
+			}
+			if _, err := fallback.Call(context.Background(), "dispatch.describe", nil); err != nil {
+				t.Fatal("constructor took ownership of the caller's fallback on failure", err)
+			}
+		})
+	}
+}
+
+func TestShadowAnswersWithRustAndReportsADifference(t *testing.T) {
+	var mu sync.Mutex
+	var mismatches []Mismatch
+	rust := newRust(wire.Options{})
+	r := newRouter(t, rust, Options{
+		Register: func(c *wire.Core) {
+			c.Handle(wire.Method{Name: "echo"}, func(_ context.Context, p json.RawMessage) (any, error) {
+				if string(p) == `"same"` {
+					return map[string]any{"params": "same", "from": "rust"}, nil
+				}
+				return map[string]any{"from": "go", "params": p}, nil
+			})
+		},
+		Routes:     map[string]State{"echo": Shadow},
+		OnMismatch: func(m Mismatch) { mu.Lock(); mismatches = append(mismatches, m); mu.Unlock() },
+	})
+	if got := value[map[string]any](t, r, "echo", "same"); got["from"] != "rust" {
+		t.Fatalf("shadow echo = %v", got)
+	}
+	if got := value[map[string]any](t, r, "echo", "differs"); got["from"] != "rust" {
+		t.Fatalf("shadow echo = %v", got)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(mismatches) != 1 || mismatches[0].Method != "echo" || !bytes.Contains(mismatches[0].Go, []byte(`"go"`)) {
+		t.Fatalf("mismatches = %+v", mismatches)
+	}
+	// describe stays Rust's for a shadowed method.
+	want, _ := rust.Core.Call(context.Background(), "dispatch.describe", nil)
+	if got := callRaw(t, r, "dispatch.describe", nil); !bytes.Equal(got, want) {
+		t.Fatalf("describe with a shadowed method = %s", got)
+	}
+}
+
+// eventSource reads an event's data as {src, i}.
+type eventSource struct {
+	Src string `json:"src"`
+	I   int    `json:"i"`
+}
+
+// readAll polls r from after until it has n events of the given sources, failing on any dropped poll, and checks that each source's events arrive in order with none missing and sequence numbers strictly growing.
+func readAll(t *testing.T, r *Router, after uint64, want map[string]int) {
+	t.Helper()
+	next := map[string]int{}
+	total, n := 0, 0
+	for _, c := range want {
+		n += c
+	}
+	var lastSeq uint64
+	deadline := time.Now().Add(60 * time.Second)
+	for total < n {
+		if time.Now().After(deadline) {
+			t.Fatalf("read %d of %d events: %v", total, n, next)
+		}
+		p := pollR(t, r, after, 1000)
+		if p.Dropped {
+			t.Fatalf("dropped after %d events", total)
+		}
+		for _, ev := range p.Events {
+			if ev.Seq <= lastSeq {
+				t.Fatalf("seq %d after %d", ev.Seq, lastSeq)
+			}
+			lastSeq = ev.Seq
+			var d eventSource
+			if err := json.Unmarshal(ev.Data, &d); err != nil {
+				t.Fatalf("event %s: %v", ev.Data, err)
+			}
+			if d.I != next[d.Src] {
+				t.Fatalf("%s: event %d arrived when %d was due", d.Src, d.I, next[d.Src])
+			}
+			next[d.Src]++
+			total++
+		}
+		after = p.Next
+	}
+	for src, c := range want {
+		if next[src] != c {
+			t.Fatalf("%s: %d events, want %d", src, next[src], c)
+		}
+	}
+}
+
+func TestTenThousandRustEventsArriveInOrder(t *testing.T) {
+	const n = 10000
+	rust := newRust(wire.Options{RingCapacity: 2 * n})
+	var goCore *wire.Core
+	r := newRouter(t, rust, Options{RingCapacity: 3 * n, Register: func(c *wire.Core) { goCore = c }})
+	head := pollR(t, r, 0, 0)
+	var wg sync.WaitGroup
+	wg.Go(func() {
+		for i := range n {
+			rust.Emit("rust", eventSource{"rust", i})
+		}
+	})
+	wg.Go(func() {
+		for i := range n / 4 {
+			goCore.Emit("go", eventSource{"go", i})
+		}
+	})
+	readAll(t, r, head.Next, map[string]int{"rust": n, "go": n / 4})
+	wg.Wait()
+}
+
+func TestTenThousandRustEventsWithDefaultRings(t *testing.T) {
+	// Default capacities on both rings: the emitter waits whenever it is 512 events ahead of the reader, which the forwarder and a reader keeping up never let either ring overflow.
+	const n = 10000
+	rust := newRust(wire.Options{})
+	r := newRouter(t, rust, Options{})
+	head := pollR(t, r, 0, 0)
+	progress := make(chan int, n)
+	failed := make(chan string, 1)
+	go func() {
+		after, got := head.Next, 0
+		for got < n {
+			p := pollR(t, r, after, 1000)
+			if p.Dropped {
+				failed <- fmt.Sprintf("dropped after %d events", got)
+				return
+			}
+			for _, ev := range p.Events {
+				var d eventSource
+				_ = json.Unmarshal(ev.Data, &d)
+				if d.I != got {
+					failed <- fmt.Sprintf("event %d arrived when %d was due", d.I, got)
+					return
+				}
+				got++
+				progress <- got
+			}
+			after = p.Next
+		}
+	}()
+	readUpTo := 0
+	wait := func() {
+		select {
+		case readUpTo = <-progress:
+		case msg := <-failed:
+			t.Fatal(msg)
+		case <-time.After(60 * time.Second):
+			t.Fatalf("the reader stopped at %d", readUpTo)
+		}
+	}
+	for i := range n {
+		for i-readUpTo >= 512 {
+			wait()
+		}
+		rust.Emit("rust", eventSource{"rust", i})
+	}
+	for readUpTo < n {
+		wait()
+	}
+}
+
+func TestRustLossIsReportedAsDropped(t *testing.T) {
+	rust := newRust(wire.Options{RingCapacity: 8})
+	rust.Emit("stale", eventSource{"stale", 0})
+	gate := make(chan struct{})
+	rust.mu.Lock()
+	rust.gate = gate
+	rust.mu.Unlock()
+	r := newRouter(t, rust, Options{})
+	head := pollR(t, r, 0, 0)
+	if len(head.Events) != 1 || head.Events[0].Type != "stale" || head.Dropped {
+		t.Fatalf("the first poll from the start = %+v, want the one event the Rust ring held", head)
+	}
+	// The forwarder now waits at the gate while the Rust ring overflows.
+	for i := range 50 {
+		rust.Emit("rust", eventSource{"rust", i})
+	}
+	close(gate)
+	var got []int
+	dropped := false
+	after := head.Next
+	for len(got) < 8 {
+		p := pollR(t, r, after, 5000)
+		dropped = dropped || p.Dropped
+		for _, ev := range p.Events {
+			var d eventSource
+			_ = json.Unmarshal(ev.Data, &d)
+			got = append(got, d.I)
+		}
+		after = p.Next
+	}
+	if !dropped {
+		t.Fatal("the Rust ring's loss was not reported")
+	}
+	for k, i := range got {
+		if i != 42+k {
+			t.Fatalf("after the loss got %v, want 42..49", got)
+		}
+	}
+	if p := pollR(t, r, after, 0); p.Dropped {
+		t.Fatalf("the loss was reported again: %+v", p)
+	}
+}
+
+// drain polls through call from after without waiting until a poll returns less than a full batch, and returns every event and whether any poll was dropped.
+func drain(t *testing.T, call func(context.Context, string, []byte) ([]byte, error), after uint64) ([]wire.Event, bool) {
+	t.Helper()
+	var events []wire.Event
+	dropped := false
+	for {
+		params, _ := json.Marshal(map[string]any{"after": after, "max": wire.MaxPollEvents, "wait_ms": 0})
+		raw, err := call(context.Background(), "events.poll", params)
+		if err != nil {
+			t.Fatal(err)
+		}
+		e, err := wire.ParseEnvelope(raw)
+		if err != nil || !e.OK {
+			t.Fatalf("events.poll = %s (%v)", raw, err)
+		}
+		var p wire.Poll
+		if err := json.Unmarshal(e.Value, &p); err != nil {
+			t.Fatal(err)
+		}
+		events = append(events, p.Events...)
+		dropped = dropped || p.Dropped
+		after = p.Next
+		if len(p.Events) < wire.MaxPollEvents {
+			return events, dropped
+		}
+	}
+}
+
+// TestAPollFromTheStartSeesWhatTheRustRingHeld is msime-core-bridge's case: it stands in for crates/host-bridge, whose ring starts with the process, so a raw protocol client polling from 0 must get the events the Rust core emitted before its first poll, over more than one batch, and a loss the Rust ring had before that poll, as the Rust core itself answers them.
+func TestAPollFromTheStartSeesWhatTheRustRingHeld(t *testing.T) {
+	for _, c := range []struct {
+		name     string
+		capacity int
+		n        int
+		dropped  bool
+	}{
+		{"held", 0, 600, false},
+		{"overflowed", 300, 700, true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			rust := newRust(wire.Options{RingCapacity: c.capacity})
+			for i := range c.n {
+				rust.Emit("early", eventSource{"early", i})
+			}
+			want, wantDropped := drain(t, rust.Core.Call, 0)
+			if wantDropped != c.dropped {
+				t.Fatalf("the Rust ring answers dropped %v", wantDropped)
+			}
+			r := newRouter(t, rust, Options{})
+			got, gotDropped := drain(t, r.Call, 0)
+			if gotDropped != wantDropped || len(got) != len(want) {
+				t.Fatalf("through the router: %d events, dropped %v; the Rust ring: %d events, dropped %v", len(got), gotDropped, len(want), wantDropped)
+			}
+			for k := range want {
+				if got[k].Type != want[k].Type || !bytes.Equal(got[k].Data, want[k].Data) {
+					t.Fatalf("event %d through the router = %+v, the Rust ring's = %+v", k, got[k], want[k])
+				}
+			}
+			rust.Emit("late", eventSource{"late", 0})
+			if p := pollR(t, r, got[len(got)-1].Seq, 5000); len(p.Events) != 1 || p.Events[0].Type != "late" {
+				t.Fatalf("after the held events = %+v, want the late one", p)
+			}
+		})
+	}
+}
+
+// TestAClientReadingTheHeadSkipsWhatTheRustRingHeld is the settings client's case: it reads the head of the ring before its pump starts (apps/settings-nsgo/internal/rust/client.go head, mirrored here), so the events another caller left in the Rust core never reach its pump.
+func TestAClientReadingTheHeadSkipsWhatTheRustRingHeld(t *testing.T) {
+	rust := newRust(wire.Options{})
+	for i := range 300 {
+		rust.Emit("stale", eventSource{"stale", i})
+	}
+	r := newRouter(t, rust, Options{})
+	var head uint64
+	for {
+		p := pollR(t, r, head, 0)
+		advanced := p.Next > head
+		if advanced || p.Dropped {
+			head = p.Next
+		}
+		if len(p.Events) < wire.MaxPollEvents || !advanced {
+			break
+		}
+	}
+	rust.Emit("fresh", eventSource{"fresh", 0})
+	p := pollR(t, r, head, 5000)
+	if p.Dropped || len(p.Events) != 1 || p.Events[0].Type != "fresh" {
+		t.Fatalf("the pump's first poll from the head = %+v, want only the fresh event", p)
+	}
+}
+
+// failingPoll fails the failAt-th events.poll it is called with, once.
+type failingPoll struct {
+	*rustCore
+	mu     sync.Mutex
+	polls  int
+	failAt int
+}
+
+func (f *failingPoll) Call(ctx context.Context, method string, params []byte) ([]byte, error) {
+	if method == "events.poll" {
+		f.mu.Lock()
+		f.polls++
+		fail := f.polls == f.failAt
+		f.mu.Unlock()
+		if fail {
+			return wire.EncodeErr(wire.Fail("dispatch_excluded", nil)), nil
+		}
+	}
+	return f.rustCore.Call(ctx, method, params)
+}
+
+func TestACopyThatFailsHalfwayGoesOnWithoutRepeating(t *testing.T) {
+	rust := newRust(wire.Options{})
+	for i := range 300 {
+		rust.Emit("early", eventSource{"early", i})
+	}
+	r := newRouter(t, &failingPoll{rustCore: rust, failAt: 2}, Options{})
+	if got := callRaw(t, r, "events.poll", map[string]any{"after": 0}); !bytes.Contains(got, []byte("dispatch_excluded")) {
+		t.Fatalf("a poll whose copy failed halfway = %s", got)
+	}
+	got, dropped := drain(t, r.Call, 0)
+	if dropped || len(got) != 300 {
+		t.Fatalf("after the retried copy: %d events, dropped %v", len(got), dropped)
+	}
+	for k, ev := range got {
+		var d eventSource
+		if err := json.Unmarshal(ev.Data, &d); err != nil || d.I != k {
+			t.Fatalf("event %d = %s", k, ev.Data)
+		}
+	}
+}
+
+func TestAFailedFirstPollIsAnsweredAndRetried(t *testing.T) {
+	rust := newRust(wire.Options{})
+	rust.failEv = true
+	r := newRouter(t, rust, Options{})
+	if got := callRaw(t, r, "events.poll", map[string]any{"after": 0}); !bytes.Contains(got, []byte("dispatch_excluded")) {
+		t.Fatalf("first poll = %s", got)
+	}
+	rust.mu.Lock()
+	rust.failEv = false
+	rust.mu.Unlock()
+	head := pollR(t, r, 0, 0)
+	rust.Emit("e", eventSource{"e", 0})
+	if p := pollR(t, r, head.Next, 5000); len(p.Events) != 1 {
+		t.Fatalf("after a retried start = %+v", p)
+	}
+}
+
+func TestSendRoutesWithoutWaiting(t *testing.T) {
+	rust := newRust(wire.Options{})
+	r := newRouter(t, rust, Options{})
+	value[any](t, r, "host.serve", map[string]any{"ops": []string{"open_url"}})
+	r.Send("host.unserve", []byte(`{"ops":["open_url"]}`))
+	if r.core.Serves("open_url") {
+		t.Fatal("Send did not withdraw the op from the Go core")
+	}
+	r.Send("events.unwatch", []byte(`{"watch":1}`))
+	rust.mu.Lock()
+	sent := strings.Join(rust.sent, " ")
+	rust.mu.Unlock()
+	if sent != "host.unserve events.unwatch" {
+		t.Fatalf("sent to the fallback: %s", sent)
+	}
+}
+
+func TestSendWithoutASenderCallsOnAGoroutine(t *testing.T) {
+	rust := newRust(wire.Options{})
+	r := newRouter(t, struct{ Fallback }{rust}, Options{})
+	value[any](t, r, "host.serve", map[string]any{"ops": []string{"open_url"}})
+	r.Send("host.unserve", []byte(`{"ops":["open_url"]}`))
+	deadline := time.Now().Add(5 * time.Second)
+	for rust.Serves("open_url") {
+		if time.Now().After(deadline) {
+			t.Fatal("the fallback never got host.unserve")
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
+
+func TestCloseStopsTheForwarderAndClosesBoth(t *testing.T) {
+	rust := newRust(wire.Options{})
+	r, err := phase2FirstRustFixtureNew(rust, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pollR(t, r, 0, 0)
+	waiting := make(chan error, 1)
+	go func() {
+		_, err := r.Call(context.Background(), "events.poll", []byte(`{"after":0,"wait_ms":25000}`))
+		waiting <- err
+	}()
+	time.Sleep(20 * time.Millisecond)
+	if err := r.Close(); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-waiting:
+	case <-time.After(5 * time.Second):
+		t.Fatal("a waiting poll outlived Close")
+	}
+	if _, err := r.Call(context.Background(), "events.poll", []byte(`{"after":0}`)); !errors.Is(err, wire.ErrClosed) {
+		t.Fatalf("poll after Close: %v", err)
+	}
+	if _, err := rust.Core.Call(context.Background(), "echo", nil); !errors.Is(err, wire.ErrClosed) {
+		t.Fatalf("the fallback is still open: %v", err)
+	}
+}

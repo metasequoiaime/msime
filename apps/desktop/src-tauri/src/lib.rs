@@ -1925,6 +1925,7 @@ impl From<RuntimeOptionsError> for CommandError {
     }
 }
 
+/// Republish `preferences` and the installed skin catalog into the runtime options the Linux hosts read. The file work is `msime_client_services::linux_runtime_options::sync`, which the settings host's post hooks call too; this keeps the copy of the document this process holds in step with what it wrote.
 fn sync_runtime_options(
     runtime: &RuntimeOptionsState,
     preferences: &Preferences,
@@ -1935,7 +1936,6 @@ fn sync_runtime_options(
             return Ok(());
         };
         // The Linux hosts draw an installed skin from the catalog in this document, and no other writer keeps it current: publish it with every save so a user who picks one sees its colours without ever rescanning.
-        #[cfg(target_os = "linux")]
         let catalog = runtime
             .skins
             .as_deref()
@@ -1944,32 +1944,12 @@ fn sync_runtime_options(
             .document
             .lock()
             .map_err(|_| std::io::Error::other("runtime options lock poisoned"))?;
-        // Another settings process or the host may have updated endpoints and
-        // resource paths since this panel started. Preserve that document.
-        let mut current = read_runtime_options(path)?;
-        #[cfg_attr(not(target_os = "linux"), allow(unused_mut))]
-        let mut host_preferences = serde_json::to_value(preferences)
-            .map_err(|error| std::io::Error::other(error.to_string()))?;
-        // The IBus and Fcitx5 hosts never draw the screen keyboard, and the settings app's own keyboard reads the preference store, so the base64 photo of the custom theme's keyboard design stays out of their copy: a few hundred KiB of it would put the whole document past what they read.
-        #[cfg(target_os = "linux")]
-        if let Some(design) = host_preferences
-            .pointer_mut("/custom_theme/keyboard")
-            .and_then(Value::as_object_mut)
-        {
-            design.remove("photo");
-        }
-        current["preferences"] = host_preferences;
-        #[cfg(target_os = "linux")]
-        let bytes = match &catalog {
-            Some((root, catalog)) => linux_runtime_options::runtime_options_with_skin_catalog(
-                &mut current,
-                root,
-                catalog,
-            )?,
-            None => linux_runtime_options::runtime_options_bytes(&current)?,
-        };
-        shared::atomic_file::write(path, &bytes)?;
-        *document = current;
+        // Another settings process or the host may have updated endpoints and resource paths since this panel started: the sync rewrites the document as it is on disk, not this copy.
+        *document = linux_runtime_options::sync(
+            path,
+            catalog.as_ref().map(|(root, catalog)| (*root, catalog)),
+            preferences,
+        )?;
     }
     #[cfg(not(target_os = "linux"))]
     {
@@ -1978,14 +1958,17 @@ fn sync_runtime_options(
     Ok(())
 }
 
-// 宿主读的上限、皮肤目录的裁剪和「没变就不写」与 MCP 服务共用 `skin::linux_runtime_options`，这里只做文件读写。
+// 读写、宿主读的上限、皮肤目录的裁剪和「没变就不写」都在 client-services 的 `linux_runtime_options`（文档规则仍是与 MCP 服务共用的 `skin::linux_runtime_options`），设置宿主的 post hook 调同一份，这里只维护本进程持有的那份文档。
 #[cfg(target_os = "linux")]
-use msime_client_services::skin::linux_runtime_options;
+use msime_client_services::linux_runtime_options;
 
 #[cfg(target_os = "linux")]
-impl From<linux_runtime_options::TooLarge> for RuntimeOptionsError {
-    fn from(_: linux_runtime_options::TooLarge) -> Self {
-        Self::TooLarge
+impl From<linux_runtime_options::RuntimeOptionsError> for RuntimeOptionsError {
+    fn from(value: linux_runtime_options::RuntimeOptionsError) -> Self {
+        match value {
+            linux_runtime_options::RuntimeOptionsError::Io(error) => Self::Io(error),
+            linux_runtime_options::RuntimeOptionsError::TooLarge => Self::TooLarge,
+        }
     }
 }
 
@@ -2002,17 +1985,10 @@ fn publish_candidate_skin_catalog(
         .document
         .lock()
         .map_err(|_| std::io::Error::other("runtime options lock poisoned"))?;
-    let mut current = match read_runtime_options(path) {
-        Ok(current) => current,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
-        Err(error) => return Err(error.into()),
-    };
     // A rescan that finds what was already published leaves the file alone, so the hosts watching it do not reload for nothing.
-    if let Some(bytes) = linux_runtime_options::republish_skin_catalog(&mut current, root, catalog)?
-    {
-        shared::atomic_file::write(path, &bytes)?;
+    if let Some(current) = linux_runtime_options::publish_skin_catalog(path, root, catalog)? {
+        *document = current;
     }
-    *document = current;
     Ok(())
 }
 

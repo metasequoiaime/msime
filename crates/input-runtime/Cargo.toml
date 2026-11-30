@@ -8,22 +8,19 @@ repository.workspace = true
 rust-version.workspace = true
 
 [dependencies]
+# 运行时本体在 msime-engine-runtime，这里原样 re-export；本 crate 只剩 providers.rs 的本机 socket 传输和测量用的 examples。
+msime-engine-runtime = { path = "../engine-runtime" }
 msime-engine = { path = "../engine" }
-msime-client-core = { path = "../client-core" }
 msime-path-trust = { path = "../path-trust" }
 rustix = { workspace = true, features = ["process"] }
-# The model and its reference implementation live upstream, where other input methods
-# can use them too. Pinned by commit: this is a build input, not a moving target.
-chinese-ime-lm = "0.2"
-# 只给 `rerank_latency` 的 `--onnx-model` 用：量 ONNX Runtime 模型后端在真实运行时里每次按键的代价。要链接精简构建的 ONNX Runtime（见 `msime-onnx-rerank` 的 `runtime` 特性），默认不编。
-msime-onnx-rerank = { path = "../onnx-rerank", features = ["runtime"], optional = true }
 serde.workspace = true
 serde_json.workspace = true
-thiserror.workspace = true
 
 [dev-dependencies]
+# 只给 examples/ 用：它们读 client-core 的 `Preferences`、`ResourceStore` 等，P1 里 examples 仍留在本 crate（P1D-08），不进产品构建。
+msime-client-core = { path = "../client-core" }
 msime-path-trust = { path = "../path-trust", features = ["test-support"] }
-# Writes the msime-cantonese.db fixture and reads the journal back in the Cantonese tests.
+# 只给 examples/ 用：`convert_eval` 直接写用户日志里的纠错计数，`next_word_eval` 只读打开词库。
 rusqlite.workspace = true
 tempfile.workspace = true
 # 只给 `convert_eval` 和 `rerank_latency` 合成触屏误触：固定种子的 PCG 流加均匀采样，跨平台、跨版本按同一种子出同样的键。两者已在 Cargo.lock 里，不带默认特性，不拉系统随机源。
@@ -31,7 +28,8 @@ rand = { version = "0.10.2", default-features = false }
 rand_pcg = "0.10.2"
 
 [features]
-onnx-rerank = ["dep:msime-onnx-rerank"]
+# 只给 examples 的 `--onnx-model` 用（`rerank_latency`、`convert_eval`、`next_word_eval`）：量 ONNX Runtime 模型后端在真实运行时里每次按键的代价。要链接精简构建的 ONNX Runtime（见 msime-engine-runtime 的 `onnx` 特性），默认不编。
+onnx-rerank = ["msime-engine-runtime/onnx"]
 
 [lints]
 workspace = true

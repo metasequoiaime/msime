@@ -56,6 +56,10 @@ with tempfile.TemporaryDirectory() as scratch:
     # 首行换成 /bin/sh：模板的 `#!/usr/bin/env sh` 在没有 FHS 布局的环境（Nix 构建沙箱）里找不到 env，
     # 装出去的那份由打包时的 patchShebangs 改写；这里测的是脚本内容。
     body = launcher.replace("@MSIME_SETTINGS_SYSTEM_CONFIG@", str(system_config))
+    # The NSGo settings app's host library, configured by CMake when the package ships the app; the NSGo cases at the end create it.
+    nsgo_library = scratch / "lib/libmsime_settings_host.so"
+    assert "nsgo_library='@MSIME_SETTINGS_HOST_LIBRARY@'" in body
+    body = body.replace("@MSIME_SETTINGS_HOST_LIBRARY@", str(nsgo_library))
     # NVIDIA 驱动的两个探测位置换成临时目录里的路径，测试按需创建它们来模拟装了或没装驱动，不依赖运行测试的机器有没有 NVIDIA。
     nvidia_markers = "/proc/driver/nvidia/version /sys/module/nvidia"
     assert f"for nvidia_marker in {nvidia_markers}; do" in body
@@ -175,5 +179,79 @@ with tempfile.TemporaryDirectory() as scratch:
     check_overrides("1")
     nvidia_module.rmdir()
     check_overrides("<unset>")
+
+    # The NSGo settings app takes the settings (a bare launch, settings and settings:<category>, whether from --panel or from a host's own --route argument) once the marker exists and the package installed the app and its host library; every other surface, the Omarchy theme sync and a launch without any of the three stay with the Tauri shell.
+    desktop_binary.write_text('#!/bin/sh\nprintf "tauri|%s" "$*"\n')
+    nsgo_binary = scratch / "bin/msime-linux-settings-nsgo"
+    nsgo_binary.write_text('#!/bin/sh\nprintf "nsgo|%s|%s" "$*" "$MSIME_HOST_LIBRARY"\n')
+    nsgo_binary.chmod(0o755)
+    nsgo_library.parent.mkdir()
+    nsgo_library.write_bytes(b"")
+    marker = scratch / "config/msime-client/settings-nsgo"
+    environment.pop("MSIME_HOST_LIBRARY", None)
+
+    def opened(arguments: list[str]) -> str:
+        return subprocess.run(
+            [str(script), *arguments],
+            env=environment,
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout
+
+    to_nsgo = {
+        (): "",
+        ("--panel", "about"): "--route=settings:about",
+        ("--panel", "settings"): "--route=settings",
+        ("--panel", "account"): "--route=settings:account",
+        ("--route=settings",): "--route=settings",
+        ("--route=settings:skin",): "--route=settings:skin",
+        ("--route=",): "--route=",
+    }
+    to_tauri = {
+        ("--route=emoji",): "--route=emoji",
+        ("--panel", "handwriting"): "--route=handwriting",
+        ("--sync-omarchy-theme",): "--sync-omarchy-theme",
+        ("--route=settings", "--sync-omarchy-theme"): "--route=settings --sync-omarchy-theme",
+        # The first route counts, as both shells read it: --panel's comes first.
+        ("--panel", "voice", "--route=settings"): "--route=voice --route=settings",
+        ("--route=keyboard", "--route=settings"): "--route=keyboard --route=settings",
+    }
+
+    # Switched off: no marker, so everything stays with the Tauri shell.
+    for arguments, forwarded in {**to_nsgo, **to_tauri}.items():
+        assert opened(list(arguments)) == f"tauri|{forwarded}", arguments
+
+    marker.parent.mkdir(parents=True, exist_ok=True)
+    marker.write_text("")
+    for arguments, forwarded in to_nsgo.items():
+        assert opened(list(arguments)) == f"nsgo|{forwarded}|{nsgo_library}", arguments
+    for arguments, forwarded in to_tauri.items():
+        assert opened(list(arguments)) == f"tauri|{forwarded}", arguments
+
+    # The library the launcher hands over wins over one from the caller's environment.
+    environment["MSIME_HOST_LIBRARY"] = "/elsewhere/libmsime_settings_host.so"
+    assert opened([]) == f"nsgo||{nsgo_library}"
+    environment.pop("MSIME_HOST_LIBRARY")
+
+    # Installed without the app's host library, or without an executable app: the Tauri shell.
+    nsgo_library.unlink()
+    assert opened([]) == "tauri|"
+    nsgo_library.write_bytes(b"")
+    nsgo_binary.chmod(0o644)
+    assert opened(["--panel", "about"]) == "tauri|--route=settings:about"
+    nsgo_binary.chmod(0o755)
+    # A package configured without the NSGo app substitutes an empty library path.
+    unconfigured = scratch / "bin/msime-linux-settings-unconfigured"
+    configured = f"nsgo_library='{nsgo_library}'"
+    assert configured in script.read_text()
+    unconfigured.write_text(script.read_text().replace(configured, "nsgo_library=''"))
+    unconfigured.chmod(0o755)
+    assert (
+        subprocess.run([str(unconfigured)], env=environment, check=True, capture_output=True, text=True).stdout
+        == "tauri|"
+    )
+    marker.unlink()
+    assert opened([]) == "tauri|"
 
 print("settings launcher contract: ok")

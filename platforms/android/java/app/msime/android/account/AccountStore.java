@@ -59,6 +59,11 @@ public final class AccountStore {
         }
     }
 
+    /** {@link #id} for the NSGo settings' native.session_store, which lives in the home package: the one store this process registers, so the Go settings' account calls share the sessions of every other page. */
+    public static long sessionStore(Context context) throws Failure {
+        return id(context);
+    }
+
     /**
      * 注册一次。`processName` 不是本应用的主进程，或本进程已经注册过时抛出 {@link IllegalStateException}，不碰 Rust；注册本身失败时抛 {@link Failure}。
      *

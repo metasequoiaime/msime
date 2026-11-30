@@ -97,6 +97,12 @@ int main(int argc, char **argv) {
     CHECK("prepare_runtime", msime_engine_prepare_runtime(&paths, content_id, strlen(content_id), &dictionaries));
     paths.dictionaries = borrow(dictionaries);
 
+    /* 1.4 ABI：修订号由 Engine 计算，调用方不直接打开词库日志。 */
+    char *dictionary_revision = NULL;
+    CHECK("dictionary_state_revision", msime_engine_dictionary_state_revision(&paths, &dictionary_revision));
+    printf("dictionary revision: %s\n", dictionary_revision);
+    msime_engine_string_free(dictionary_revision);
+
     /* 2. 建会话。 */
     char options[4096] = "{\"version\":1,\"scheme\":\"quanpin\",\"paths\":{\"resources\":";
     append_json_string(options, sizeof options, resources);

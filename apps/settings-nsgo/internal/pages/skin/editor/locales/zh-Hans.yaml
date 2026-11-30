@@ -1,0 +1,291 @@
+tab:
+  message: 制作皮肤
+  description: The candidate skin editor tab's title on the 主题 page.
+keyboardTab:
+  message: 键盘皮肤
+  description: The touch keyboard skin designer tab's title on the 主题 page.
+themesFailed: 无法读取主题目录，请重试。
+cancel: 取消
+livePreview: 实时预览
+previewLayout: 预览的候选排列
+horizontal: 横排
+vertical: 竖排
+playMotion: 播放动效
+modeLight: 浅色
+modeDark: 深色
+previewOf: "{mode}预览"
+previewFixed: "底色是{mode}主题，这款皮肤只用在{mode}模式。"
+previewUnchecked: "没有勾选{mode}模式，{mode}模式下不使用这款皮肤。"
+reducedMotion: 系统开启了「减少动态效果」，预览不播放动效；各平台的候选窗同样不会播放。
+startGroup: 起点
+startFrom: 从这里开始
+startHelp: 载入会用它的配色和设置重新填写下面的内容。
+sourceBlank: 空白皮肤
+sourceTheme: "内置主题：{name}"
+sourceLook: "Windows 外观：{name}"
+sourceSkin: "复制已安装的皮肤：{name}"
+load: 载入
+loading: 正在读取…
+replaceStartTitle: 换一个起点？
+replaceStartMessage: 当前的修改还没有保存，换一个起点会丢掉它们。
+replaceStart: 换起点
+lookFailed: 无法读取这个外观的配色，请重试。
+skinFailed: 无法读取这款皮肤，请刷新本地皮肤后重试。
+copyName: "{name} 副本"
+copyNotice: 已复制这款皮肤的配色、图片和动效；编辑器不支持的布局细节（内边距、字体、阴影等）不会带过来。
+copyCanvas: 原皮肤用的是全贴图（canvas）底，编辑器不支持贴图面板，只保留了配色。
+basicsGroup: 基本信息
+name: 名称
+nameHelp: 显示在本地皮肤的卡片上。
+namePlaceholder: 例如：秋日暖阳
+id: 皮肤 ID
+idHelpDerived: 按名称自动生成；也可以自己改。
+idHelpEdited: 皮肤文件夹的名字，只能用小写英文字母、数字和 . _ -。
+idReplaces: "本地已有 ID 为“{id}”的皮肤「{name}」，保存时会先问你是否替换它。"
+description: 说明
+descriptionLabel: 皮肤说明
+base: 底色
+baseHelp: 没设的颜色和圆角跟随它。
+slotLight: 浅色皮肤，用在浅色模式
+slotDark: 深色皮肤，用在深色模式
+slotBoth: 跟随明暗，浅色、深色模式都能用
+layouts: 候选排列
+layoutsHelp: 皮肤用在哪些候选排列下。
+modes: 明暗模式
+modesHelp: 皮肤用在哪些明暗模式下，每种都有自己的配色。
+modesFixed: "底色「{base}」是{mode}主题，皮肤只用在{mode}模式。"
+colorsGroup: 配色
+editingMode: 正在编辑
+editingModeHelp: 浅色和深色模式各有一套配色。
+colorTitle: "{color}（{mode}）"
+colorSurface: 窗口底色
+colorText: 候选文字
+colorNumber: 候选编号
+colorTranslation: 释义文字
+colorAccent: 强调色
+colorSelected: 选中背景
+colorHover: 悬停背景
+colorBorder: 边框
+selectedBar: 选中竖条
+selectedBarHelp: 选中的候选前画一条强调色竖条。
+contrastOK: 文字对比度都不低于 4.5:1。
+contrastLow: "有 {count} 组文字对比度低于 4.5:1，可能看不清。"
+contrastLabel: "{mode}配色的文字对比度"
+contrastPair: "{text} / {place}"
+contrastRatio: "{ratio}:1"
+contrastRatioLow: "{ratio}:1 偏低"
+windowGroup: 窗口
+customRadius: 自定义圆角
+customRadiusHelp: 关闭时用输入法自己的圆角。「候选窗口」页设了圆角时以那里为准。
+radius: 圆角
+minWidth: 最小宽度
+minWidthHelp: 候选少时窗口也不会比它窄；0 表示随内容。
+pixels: "{value} px"
+backgroundGroup: 背景图
+backgroundName: 背景图
+backgroundHelp: 画在窗口底色之上、候选之下，按窗口圆角裁剪，浅色和深色模式共用。PNG、JPEG、GIF 或 WebP，不超过 1 MB。上面的文字对比度不计背景图，换图后请看预览确认文字清楚。
+image: 图片
+imageInfo: "{file} · {width}×{height} · {kb} KB"
+imageAnimated: " · 动图"
+remove: 移除
+removeLabel: "移除{image}"
+pickImage: 选择图片
+pickLabel: "选择{image}"
+replaceImage: 更换图片
+replaceLabel: "更换{image}"
+fit: 填充方式
+fitCover: 铺满（裁掉多余部分）
+fitContain: 完整显示
+fitStretch: 拉伸
+opacity: 不透明度
+decorationGroup: 装饰图
+decorationName: 装饰图
+decorationHelp: 候选窗上方的一张小图，例如吉祥物，底部压在窗口上沿。可以是 APNG 动图。
+topInset: 顶部留白
+topInsetHelp: 窗口上方给装饰图留的高度。
+decorationWidth: 装饰图宽度
+align: 对齐
+alignLeft: 靠左
+alignCenter: 居中
+alignRight: 靠右
+idleMotion: 待机动效
+idleMotionHelp: 候选窗在屏幕上时装饰图的轻微动作。
+schemaTwo: 打开后皮肤写成第 2 版清单，较早版本的输入法读不了它。
+motionStill: 不动
+motionFloat: 上下浮动
+motionSway: 左右摇摆
+motionBreathe: 呼吸
+motionBounce: 轻跳
+motionPeriod: 动效周期
+seconds: "{value} 秒"
+motionGroup: 候选窗动效
+motionEnabled: 启用动效
+motionEnabledHelp: 候选窗出现、消失和选中时的动画。
+motionEnter: 出现
+motionExit: 消失
+motionSelection: 选中
+presetNone: 无
+presetFade: 淡入淡出
+presetFadeScale: 淡入并缩放
+presetSlideUp: 上滑
+presetSpring: 弹性
+presetGlow: 闪光
+duration: 时长
+stagger: 逐行间隔
+staggerHelp: 出现时每行候选比上一行晚多久。
+milliseconds: "{value} 毫秒"
+saveGroup: 保存
+problemsTitle: 保存之前还要改这些：
+save: 保存皮肤
+saveChanges: 保存修改
+saving: 正在保存…
+saved: "已保存「{name}」，它已出现在「本地皮肤」中。"
+replaced: "已替换「{name}」，它已出现在「本地皮肤」中。"
+savedInUse: "正在使用：{slot}。"
+useNow: 立即使用
+showLocal: 在本地皮肤中查看
+replaceTitle: 替换已有的皮肤？
+replaceMessage: "本地已有 ID 为“{id}”的皮肤。保存会整体替换它，原来的配色和图片都不再保留。"
+replaceMessageNamed: "本地已有 ID 为“{id}”的皮肤「{name}」。保存会整体替换它，原来的配色和图片都不再保留。"
+replaceConfirm: 替换
+problemIDEmpty: 请填写皮肤 ID。
+problemIDLong: 皮肤 ID 最多 64 个字符。
+problemIDChars: 皮肤 ID 只能用小写英文字母、数字和 . _ -，并以字母或数字开头。
+problemIDReserved: "“{id}”是内置主题或外观的名字，请换一个 ID。"
+problemNameEmpty: 请给皮肤起个名字。
+problemNameLong: 名称太长了：最多 80 个字节（约 26 个汉字）。
+problemDescription: 说明太长了：最多 500 个字节（约 166 个汉字）。
+problemLayouts: 至少选择一种候选排列（横排或竖排）。
+problemModes: 至少选择一种明暗模式（浅色或深色）。
+problemImageLarge: "图片「{file}」超过 1 MB，请换一张小一些的。"
+problemImageSide: "图片「{file}」的边长超过 2048 像素，请换一张小一些的。"
+problemImagesTotal: 背景图和装饰图合计太大：连同自动生成的预览图不能超过 2 MB。
+imageUnsupported: 只支持 PNG、JPEG、GIF 和 WebP 图片。
+imageUndecodable: 这张图片无法解码，可能已损坏。
+imageAnimatedTooLarge: 动图超过 1 MB 或边长超过 2048 像素，请先压缩后再选。
+imageCannotShrink: 无法压缩这张图片。
+imageStillTooLarge: 这张图片太大，缩小后仍超过 1 MB，请换一张。
+imageFailed: 无法读取这张图片，请换一张再试。
+reasonName: 名称不能为空，最多 80 个字节。
+reasonDescription: 说明最多 500 个字节。
+reasonSupports: 至少要选一种候选排列和一种明暗模式。
+reasonMinWidth: 最小宽度要在 0 到 1000 之间。
+reasonRadius: 圆角要在 0 到 32 之间。
+reasonDecoration: 装饰图的设置无效：顶部留白和宽度都要大于 0，并且要选一张图片。
+reasonDecorationMotion: 装饰图的待机动效无效：周期要在 1200 到 8000 毫秒之间。
+reasonBackground: 背景图的设置无效：不透明度要在 0 到 1 之间。
+reasonColors: 有颜色的写法无效，请用 #RRGGBB 或 #RRGGBBAA。
+reasonAnimation: 动效设置无效：时长 40–600 毫秒，逐行间隔 0–80 毫秒。
+reasonDimensions: 图片太大：每边最多 2048 像素，全部图片合计最多 800 万像素。
+reasonFrames: 动图最多 120 帧。
+reasonImage: 有图片读不出来或超过大小上限。
+reasonID: 皮肤 ID 不可用。
+reasonUnknown: "清单里有无效的设置（{reason}）。"
+saveID: 皮肤 ID 不可用：只能用小写英文字母、数字和 . _ -，以字母或数字开头，也不能与内置主题重名。
+savePackage: 皮肤没有通过校验：包里的图片要和清单引用的完全一致，并带一张 PNG 或 JPEG 预览图。
+savePackageDetail: "皮肤没有通过校验：{reason}"
+saveFileType: 图片格式不受支持：只能用 PNG、JPEG、GIF 和 WebP，预览图须为 PNG 或 JPEG。
+saveFilePath: 图片的文件名或数量不符合要求。
+saveTooLarge: 图片太大：每张最多 1 MB、每边最多 2048 像素，合计最多 2 MB，预览图最多 256 KB。
+saveImageInvalid: 有图片已损坏或无法解码，请换一张再试。
+saveExists: 本地已有同 ID 的皮肤。
+saveStorage: 无法写入皮肤目录，请检查数据目录的权限后重试。
+savePreview: 无法生成预览图，请重试。
+saveFailed: 保存失败，请重试。
+keyboardDesigner: 自定义皮肤编辑器
+keyboardTitle: 自定义皮肤
+keyboardAutosave: 修改后自动保存，键盘随即换上
+keyboardPreview: 自定义键盘预览
+undo: 撤销
+undoLabel: 撤销设计
+redo: 重做
+redoLabel: 重做
+saveDesign: 保存设计
+useSkin: 使用皮肤
+inUse: 正在使用
+aiEntry: AI 皮肤抽卡
+aiEntryLabel: AI 皮肤抽卡
+categories: 皮肤编辑分类
+catBackground: 背景
+catKeys: 按键
+catText: 文本
+catDesign: 设计
+catMine: 我的
+presetsGroup: 预设
+backdropLabel: "背景预设 {name}"
+colorGroup: 颜色
+backgroundColor: 背景颜色
+gradientStart: 渐变起始色
+gradient: 渐变背景
+gradientEnd: 渐变结束色
+gradientHorizontal: 横向渐变
+photoGroup: 照片壁纸
+photo: 照片
+photoHelp: 用自己的照片做键盘背景
+photoSet: 已设为键盘背景
+choosePhoto: 选择照片
+replacePhoto: 更换照片
+choosePhotoLabel: 选择皮肤照片
+photoFailed: 无法读取或压缩这张照片，请换一张再试。
+photoPosition: 照片位置
+photoShade: 压暗照片
+patternGroup: 纹理
+pattern: 背景纹理
+patternPlain: 纯色
+patternDots: 网点
+patternGrid: 网格
+patternWaves: 波纹
+patternStrength: 纹理强度
+keyColor: 键帽颜色
+actionColor: 功能键颜色
+borderColor: 边框颜色
+shapeGroup: 造型
+keyShape: 键帽造型
+keyMaterial: 键帽材质
+shapeRounded: 圆角
+shapeCapsule: 胶囊
+shapeTicket: 票券
+shapePebble: 卵石
+materialFlat: 哑光
+materialRaised: 立体
+materialGlass: 玻璃
+materialPaper: 纸张
+keyOpacity: 键帽不透明度
+keyRadius: 圆角
+keyBorder: 边框
+keyShadow: 阴影
+textGroup: 文字
+monospaced: 等宽字形
+keyText: 按键文字
+accentColor: 提示与工具栏
+lowContrast: 部分文字与背景对比度偏低，建议调整配色。
+optimizeContrast: 优化文字对比度
+templatesGroup: 模板
+templateLabel: "皮肤模板 {name}"
+resetDesign: 重置我的皮肤
+mineGroup: "我的皮肤 · {count}/{limit}"
+libraryLoading: 正在读取…
+libraryEmpty: 还没有命名保存的皮肤。调整满意后，点击“保存设计”。
+applySavedLabel: "应用已保存皮肤 {name}"
+savedLoaded: 已载入设计；点击“使用皮肤”后会应用到键盘。
+update: 更新
+updateLabel: "用当前设计更新 {name}"
+rename: 重命名
+renameLabel: "重命名 {name}"
+delete: 删除
+deleteLabel: "删除 {name}"
+defaultDesignName: "我的设计 {number}"
+saveDesignTitle: 保存我的皮肤
+renameTitle: 重命名皮肤
+designName: 皮肤名称
+confirmSave: 确认保存
+confirmRename: 确认重命名
+nameRequired: 请输入皮肤名称。
+designSaved: 设计已保存到我的皮肤，键盘已换上它。
+designRenamed: 皮肤名称已更新。
+updateQuestion: "用当前设计更新“{name}”？"
+deleteQuestion: "删除“{name}”？"
+confirmUpdate: 确认更新
+confirmDelete: 确认删除
+designUpdated: 已用当前设计更新这套皮肤。
+designDeleted: 已删除这套皮肤。

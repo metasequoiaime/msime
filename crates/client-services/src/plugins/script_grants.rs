@@ -17,7 +17,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use msime_script_runtime::{limits, Capability, CapabilitySet};
+use msime_engine_runtime::scripts::{limits, Capability, CapabilitySet};
 use serde::{Deserialize, Serialize};
 
 use super::import::{lock_plugin_root, RootWrites};
@@ -173,14 +173,13 @@ pub fn set(
         return Err(ScriptGrantError::Changed);
     }
     // 授权的必须是一个能运行的模块：和导入时同一份 ABI 校验，只编译，不执行。
-    msime_script_runtime::validate(&installed.wasm, installed.pack.declaration()).map_err(
-        |error| {
+    msime_engine_runtime::scripts::validate(&installed.wasm, installed.pack.declaration())
+        .map_err(|error| {
             ScriptGrantError::Invalid(format!(
                 "{} 不是有效的脚本模块：{error}",
                 installed.pack.module
             ))
-        },
-    )?;
+        })?;
     if let Some(extra) = granted
         .iter()
         .find(|capability| !installed.pack.permissions.contains(*capability))

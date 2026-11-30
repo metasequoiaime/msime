@@ -1,0 +1,4 @@
+{"session":"rust.TestBridgeJobResultIsPendingUntilDone.1","platform":"darwin","env":{"HOME":"{{home}}"}}
+{"seed":"{{home}}","mode":"0700","dir":true}
+{"step":1,"method":"job.start","params":{"method":"debug.progress","params":{"delay_ms":300,"steps":3}},"envelope":{"ok":true,"value":{"cancellable":true,"job":"{{job:1}}"}}}
+{"step":2,"method":"job.result","params":{"job":"{{job@1}}"},"envelope":{"ok":true,"value":{"ok":true,"value":{"steps":3}}}}

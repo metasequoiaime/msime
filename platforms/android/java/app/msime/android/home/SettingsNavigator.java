@@ -48,6 +48,8 @@ public final class SettingsNavigator {
         FragmentManager manager = home.getSupportFragmentManager();
         // 保存状态之后不能再提交导航；这时 Activity 已不在前台，用户也点不到任何入口，丢掉这次请求比崩溃好。
         if (manager.isStateSaved() || home.isFinishing()) return;
+        // 开发者选项「新版设置」开着时，有 NSGo 版本的页面交给 NsgoSettingsActivity（HomeActivity#openInNsgo、NsgoSettings）。
+        if (home.openInNsgo(page, args)) return;
         // 皮肤和词库的完整列表是社区 tab 的分类：再压一份就和底部那一格重复了。切过去时 HomeActivity 清空栈，再选中对应分类。
         CommunityRequest.Kind community = communityTabKind(page, args);
         if (community != null) {

@@ -1,0 +1,7 @@
+{
+  "family": "vocabulary",
+  "goos": "linux",
+  "methods": [
+    "settings.export_personal_vocabulary"
+  ]
+}

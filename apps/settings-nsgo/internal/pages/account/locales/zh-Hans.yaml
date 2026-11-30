@@ -1,0 +1,169 @@
+title:
+  message: 账号与同步
+  description: The page's title in the navigation and its header.
+keywords: 账号 登录 邮箱 手机号 Google 头像 昵称 设置同步 QQ 群助手 退出登录 注销
+loading: 正在读取账号状态…
+noAccount: 这台设备没有账号服务。
+waitSeconds: "{n} 秒"
+waitMinutes: "{n} 分钟"
+waitHours: "{n} 小时"
+errInvalid: 填写的内容无效，请检查后重试。
+errEmailDomain: 该邮箱域名暂不支持邮箱验证码，请改用常用邮箱或手机号。
+errAvatarInvalid: 请选择 1 MiB 以内的 PNG 或 JPEG 图片。
+errUnauthorized: 登录已失效，请重新登录。
+errConflict: 云端设置已被其他设备更新，请刷新后重新确认。
+errRateLimited: 操作过于频繁，请稍后再试。
+errRateLimitedFor: "操作过于频繁，请约 {wait}后再试。"
+errStorage: 无法安全读取登录状态，请检查设备安全设置。
+errCancelled: 操作已取消，请重试。
+errNetwork: 网络连接失败，请检查网络后重试。
+errRecentLogin: 需要重新登录后再注销：请先退出登录，重新登录后再试。
+errUnavailable: 账号服务暂不可用，请稍后再试。
+openURLFailed: 无法打开网页，请稍后重试。
+openPanelFailed: 无法打开面板，请重试。
+signedIn: 登录成功。
+signedOut: 已退出登录。
+signedOutAll: 已退出所有设备。
+deleted: 账号已注销。
+deletedVoiceKept: 账号已注销，但这台设备匿名账号名下的语音样本这次没能删除。
+clearedExpired: 已清除失效登录状态。
+welcome: 欢迎来到水杉
+emailSignIn: 邮箱登录
+phoneSignIn: 手机号登录
+mark: 杉
+codeHelp: 我们会发送一个 6 位验证码完成登录。
+welcomeHelp: 登录后在设备之间同步词库，还可以发布你的候选窗口皮肤。
+welcomeHelpSync: 登录后在设备之间同步设置和词库，还可以发布你的候选窗口皮肤。
+welcomeHelpMobile: 登录，分享你的键盘设计。
+google: 使用 Google 登录
+googleWaiting: 正在等待浏览器完成 Google 登录…
+googleCancel: 取消 Google 登录
+noProviders: 当前没有可用的验证码登录方式，请稍后重试。
+providersLoading: 正在加载登录方式…
+providersFailed: 登录方式加载失败，请重试。
+refreshProviders: 刷新登录方式
+clearExpired: 清除失效登录状态
+emailTarget: 邮箱地址
+phoneTarget: 手机号（含国家区号）
+requestCode: 获取验证码
+resendIn: "{seconds} 秒后可重新发送"
+codeSent: 验证码已发送，请查收。
+codeLabel: 6 位验证码
+signInButton: 登录
+signingIn: 正在登录…
+codeExpired: 验证码已过期，请重新获取
+codePrivate: 验证码只用于本次登录，请勿向他人透露。
+cancel: 取消
+consentAgree: 我已阅读并同意
+consentLabel: 我已阅读并同意《用户协议》和《隐私政策》
+consentAnd: 和
+termsDoc: 《用户协议》
+privacyDoc: 《隐私政策》
+consentPrompt: 请先阅读并勾选同意《用户协议》和《隐私政策》
+signedInNote: 水杉账号已登录
+editProfile: 编辑个人资料
+editTitle: 编辑资料
+changeAvatar: 更换头像
+avatarHelp: 点头像可更换，支持 1 MiB 以内的 PNG 或 JPEG。
+removeAvatar: 移除头像
+avatarUpdated: 头像已更新。
+avatarRemoved: 已移除头像。
+namePlaceholder: 你的昵称
+defaultName: 水杉用户
+nameTagline: 在水杉，留下你的名字
+nickname: 社区昵称
+nameAria: 编辑社区昵称
+nameHelp: 昵称会显示在社区作品中，已发布的作品也会同步更新。
+nameEmpty: 取一个喜欢的名字，让大家记住你。
+nameInvalid: 请勿使用换行或控制字符。
+nameInvalidMax: "昵称最多 {max} 个字符，请勿使用换行或控制字符。"
+nameChecking: 正在检查昵称…
+nameUnavailable: 昵称校验暂不可用，请稍后重试。
+renamed: 昵称已更新。
+saveProfile: 保存修改
+saveNickname: 保存昵称
+accountInfo: 账号信息
+accountActions: 账号操作
+accountID: 账号 ID
+copyID: 复制账号 ID
+copied: 已复制
+email: 邮箱
+methods: 登录方式
+methodsLoading: 正在读取
+joined: 加入水杉
+back: ‹ 返回
+signOut: 退出登录
+signOutAll: 退出所有设备
+relogin: 重新登录
+deleteAccount: 注销账号
+confirm: 确认
+confirmLogout: 确认退出登录
+confirmLogoutMessage: 退出登录后，云端功能和社区发布都需要重新登录才能使用。
+confirmLogoutAll: 确认退出所有设备
+confirmLogoutAllMessage: 退出所有设备后，所有设备都需要重新登录。
+confirmRelogin: 确认重新登录
+confirmReloginMessage: 清除本机登录状态后需要重新登录。
+confirmDelete: 确认注销账号
+confirmDeleteMessage: 注销账号将删除已发布皮肤、评分及其他云端账号数据，无法撤销。
+accountGroup: 账号
+thisDevice: 这台设备
+thisDeviceHelp: 退出后，设置同步、云词库、云剪贴板和发布作品都需要重新登录才能使用。
+allDevices: 所有设备
+allDevicesHelp: 所有已登录的设备都需要重新登录。
+deleteHelp: 删除账号及已发布的作品、评分等云端数据，无法撤销。
+syncTitle: 设置同步
+syncHelp: 同步输入方案、繁体输出、双拼和五笔版本、词库学习、调频、标点和语法模型，以及快捷短语混输、符号模式、日期菜单、第二三候选和 AI 候选翻译。凭据、联网授权及输入内容不会随设置上传。
+syncHelpWindows: 同步输入方案、繁体输出、双拼和五笔版本、词库学习、调频、标点和语法模型。凭据、联网授权及输入内容不会随设置上传。
+syncRevision: "云端版本：{revision}"
+syncRefresh: 刷新云端设置
+syncUpload: 上传本机设置
+syncApply: 下载并应用云端设置
+syncUploaded: 本机设置已上传。
+syncApplied: 已应用云端设置。
+syncConfirmUploadTitle: 确认上传本机设置
+syncConfirmUpload: 将更新云端对应设置，并保留其他平台专属设置。版本冲突时不会自动覆盖。
+syncConfirmUploadButton: 确认上传
+syncConfirmApplyTitle: 确认应用云端设置
+syncConfirmApply: 将替换本机对应设置，不会下载词库或开启数据上传。
+syncConfirmApplyButton: 确认应用
+working: 正在处理…
+retry: 重试
+qqTitle: 绑定 QQ 群助手
+qqTitleBound: QQ 群助手
+qqHelpForm: 在水杉输入法的 QQ 群里 @机器人 发 /bind，把收到的 8 位绑定码填在这里。绑定后发 /stats 能看到你的打字数据（先在「打字统计」页打开「上传到云端」）；机器人在群里的回复所有人都看得到。
+qqHelpBound: 已绑定。在 QQ 群里 @机器人 发 /stats 就能看到你的打字数据（先在「打字统计」页打开「上传到云端」）；机器人在群里的回复所有人都看得到。
+qqCode: 绑定码
+qqCodePlaceholder: 8 位数字
+qqBind: 绑定
+qqBindOther: 绑定其他 QQ
+qqUnbind: 解绑
+qqBoundAt: "绑定于 {time}"
+qqListLabel: 已绑定的 QQ 群友
+qqBound: 绑定成功。
+qqUnbound: 已解绑。
+qqInvalid: 绑定码是 8 位数字，请检查后重试。
+qqNotFound: 绑定码不对或已过期（10 分钟内有效，只能用一次）。请在 QQ 群里重新发 /bind 拿一个新的。
+qqLimit: 这个账号已经绑定了 10 个 QQ 群友，先解绑一个再试。
+qqRateLimited: 尝试次数太多，请一小时后再试。
+qqRateLimitedFor: "尝试次数太多，请约 {wait}后再试。"
+cloudGroup: 云端
+cloudClipboard: 云剪贴板
+cloudDictionary: 云词库
+contentGroup: 我的内容
+localDesigns: 我的设计
+localDesignsHelp: 保存在本机的键盘皮肤，不会因登录账号而上传。
+openDesigner: 打开设计器
+publishedSkins: 我发布的皮肤
+publishedDictionary: 我发布的词库
+publishedReply: 我发布的回复模板
+savedDictionary: 收藏的词库
+savedReply: 收藏的回复模板
+toolsGroup: 工具
+otherPlatforms: 其他平台下载
+syncGroup: 同步
+generalGroup: 通用
+privacy: 隐私
+privacyValue: 本地优先
+devices: 我的设备
+feedback: 帮助与反馈
+about: 关于

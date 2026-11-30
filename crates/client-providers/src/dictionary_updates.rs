@@ -97,41 +97,9 @@ pub fn record_loaded(state: &Path, resources: &Path) -> Result<(), UpdateError> 
     write(&path, &Loaded { resources })
 }
 
-/// 会话占用一个下载代次的凭证：持有期间这个版本的 `generations/<代次>.lock` 上有一把共享锁，[`check`] 回收旧版本时取不到独占锁就不删它。锁文件只建不换：清单 `<代次>.json` 重装同一版本时会被整份替换，锁在它上面会落到旧文件上。
-#[must_use]
-pub struct GenerationLease {
-    _lock: file_lock::ScopedFileLock,
-}
-
-/// 输入宿主建会话时调用，凭证跟着会话一起结束。会话的资源不是下载代次（随包资源、鸿蒙键盘自己的镜像）或者锁文件建不了时为 `None`，不影响建会话。
-pub fn lease(state: &Path, resources: &Path) -> Option<GenerationLease> {
-    let generations = std::fs::canonicalize(root(state).join("generations")).ok()?;
-    let resources = std::fs::canonicalize(resources).ok()?;
-    let name = resources.file_name()?.to_str()?;
-    if resources.parent()? != generations || !is_generation(name) {
-        return None;
-    }
-    let file = file_lock::open_private_lock_file(generations.join(format!("{name}.lock"))).ok()?;
-    Some(GenerationLease {
-        _lock: file_lock::ScopedFileLock::try_shared(file).ok()??,
-    })
-}
-
-/// [`lease`]，但只读打开已有的 `<代次>.lock`，不建：给对状态目录没有写权限的输入宿主用（iOS 键盘没有完全访问）。锁文件是装这个代次的 App 建的；不在时为 `None`，调用方不能在没有凭证的情况下用这个代次。
-pub fn lease_read_only(state: &Path, resources: &Path) -> Option<GenerationLease> {
-    let generations = std::fs::canonicalize(root(state).join("generations")).ok()?;
-    let resources = std::fs::canonicalize(resources).ok()?;
-    let name = resources.file_name()?.to_str()?;
-    if resources.parent()? != generations || !is_generation(name) {
-        return None;
-    }
-    let file =
-        file_lock::open_existing_lock_file_read_only(generations.join(format!("{name}.lock")))
-            .ok()?;
-    Some(GenerationLease {
-        _lock: file_lock::ScopedFileLock::try_shared(file).ok()??,
-    })
-}
+use msime_engine_runtime::support::generation::is_generation;
+/// 会话占用一个下载代次的凭证和取凭证的两个函数在 engine-runtime 的 `support::generation`（P1C-29 搬去，G1 会话也用它们），这里在原来的路径上 re-export：锁的是同一个 `generations/<代次>.lock`、同一种锁，`remove_old_versions` 取独占锁时照样被会话持着的共享锁挡住。
+pub use msime_engine_runtime::support::generation::{lease, lease_read_only, GenerationLease};
 
 /// `resources` 是不是 `state` 下的一个下载代次（[`lease`] 会去锁它的那种目录）。
 pub fn is_downloaded_generation(state: &Path, resources: &Path) -> bool {
@@ -146,10 +114,6 @@ pub fn is_downloaded_generation(state: &Path, resources: &Path) -> bool {
             .file_name()
             .and_then(|name| name.to_str())
             .is_some_and(is_generation)
-}
-
-fn is_generation(name: &str) -> bool {
-    name.len() == 64 && name.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
 /// 删掉再也用不上的旧版本，持着 `update.lock` 调用。每个版本是 `generations/` 下的清单 `<桌面代次>.json`，加上它指向的桌面代次和语言代次目录。留下：当前选择和可回退的上一个（`installed.json`）、输入法最近一次加载的（`loaded.json`，也照顾还没有占用凭证的旧版输入法进程）、以及有会话持着 [`GenerationLease`] 的。其余版本先逐个取独占锁，取到之后不会再有会话开始用它，再删目录、校验标记、清单和锁文件；同一个语言代次被留下的版本引用时不删。目录删不掉（Windows 上有文件正被打开）时清单留着，下次再试。没有清单指向的代次目录（例如下载完却因关掉开关没有发布的那一代）不在这里删，留着下次发布时直接用。失败都只是少删，不影响检查结果。
@@ -299,7 +263,7 @@ pub struct UpdateStatus {
 }
 
 fn root(state: &Path) -> PathBuf {
-    state.join("dictionary-updates")
+    msime_engine_runtime::support::generation::root(state)
 }
 fn store(state: &Path) -> ResourceStore {
     ResourceStore::new(root(state).join("generations"))

@@ -1,0 +1,27 @@
+{"session":"desktop.1","platform":"darwin","env":{"HOME":"{{home}}"}}
+{"seed":"{{home}}","mode":"0700","dir":true}
+{"step":1,"method":"desktop.voice_capture_devices","params":{"p2corpus":1},"envelope":{"detail":"takes no params","error":"dispatch_invalid_params","method":"desktop.voice_capture_devices","ok":false}}
+{"step":2,"method":"desktop.voice_capture_devices","params":[],"envelope":{"detail":"takes no params","error":"dispatch_invalid_params","method":"desktop.voice_capture_devices","ok":false}}
+{"step":3,"method":"desktop.voice_capture_devices","params":7,"envelope":{"detail":"takes no params","error":"dispatch_invalid_params","method":"desktop.voice_capture_devices","ok":false}}
+{"step":4,"method":"desktop.voice_capture_devices","params":"p2corpus","envelope":{"detail":"takes no params","error":"dispatch_invalid_params","method":"desktop.voice_capture_devices","ok":false}}
+{"step":5,"method":"desktop.voice_capture_devices","params":true,"envelope":{"detail":"takes no params","error":"dispatch_invalid_params","method":"desktop.voice_capture_devices","ok":false}}
+{"step":6,"method":"desktop.monitor_start","params":"p2corpus","envelope":{"detail":"params must be an object","error":"dispatch_invalid_params","method":"desktop.monitor_start","ok":false}}
+{"step":7,"method":"desktop.monitor_start","params":7,"envelope":{"detail":"params must be an object","error":"dispatch_invalid_params","method":"desktop.monitor_start","ok":false}}
+{"step":8,"method":"desktop.monitor_start","params":true,"envelope":{"detail":"params must be an object","error":"dispatch_invalid_params","method":"desktop.monitor_start","ok":false}}
+{"step":9,"method":"desktop.monitor_start","params":[],"envelope":{"detail":"params must be an object","error":"dispatch_invalid_params","method":"desktop.monitor_start","ok":false}}
+{"step":10,"method":"desktop.monitor_start","params":{"preferences_directory":7},"envelope":{"detail":"invalid type: integer `7`, expected a string","error":"dispatch_invalid_params","method":"desktop.monitor_start","ok":false}}
+{"step":11,"method":"desktop.monitor_start","params":{"preferences_directory":{}},"envelope":{"detail":"invalid type: map, expected a string","error":"dispatch_invalid_params","method":"desktop.monitor_start","ok":false}}
+{"step":12,"method":"desktop.monitor_stop","params":{"p2corpus":1},"envelope":{"detail":"monitor_stop takes no params","error":"dispatch_invalid_params","method":"desktop.monitor_stop","ok":false}}
+{"step":13,"method":"desktop.monitor_stop","params":[],"envelope":{"detail":"monitor_stop takes no params","error":"dispatch_invalid_params","method":"desktop.monitor_stop","ok":false}}
+{"step":14,"method":"desktop.monitor_stop","params":7,"envelope":{"detail":"monitor_stop takes no params","error":"dispatch_invalid_params","method":"desktop.monitor_stop","ok":false}}
+{"step":15,"method":"desktop.monitor_stop","params":"p2corpus","envelope":{"detail":"monitor_stop takes no params","error":"dispatch_invalid_params","method":"desktop.monitor_stop","ok":false}}
+{"step":16,"method":"desktop.monitor_stop","params":true,"envelope":{"detail":"monitor_stop takes no params","error":"dispatch_invalid_params","method":"desktop.monitor_stop","ok":false}}
+{"step":17,"method":"desktop.monitor_stop","params":null,"envelope":{"ok":true,"value":{"stopped":false}}}
+{"step":18,"method":"desktop.monitor_stop","params":{},"envelope":{"ok":true,"value":{"stopped":false}}}
+{"step":19,"method":"desktop.monitor_start","params":{"preferences_directory":"relative"},"envelope":{"detail":"preferences_directory must be absolute","error":"dispatch_invalid_params","method":"desktop.monitor_start","ok":false}}
+{"step":20,"method":"desktop.monitor_start","params":{"preferences_directory":""},"envelope":{"detail":"preferences_directory must be absolute","error":"dispatch_invalid_params","method":"desktop.monitor_start","ok":false}}
+{"step":21,"method":"desktop.monitor_start","params":{"preferences_directory":7},"envelope":{"detail":"invalid type: integer `7`, expected a string","error":"dispatch_invalid_params","method":"desktop.monitor_start","ok":false}}
+{"step":22,"method":"desktop.monitor_start","params":{"other":1,"preferences_directory":null},"envelope":{"detail":"unknown field `other`, expected `preferences_directory`","error":"dispatch_invalid_params","method":"desktop.monitor_start","ok":false}}
+{"step":23,"method":"desktop.monitor_start","params":{"other":1},"envelope":{"detail":"unknown field `other`, expected `preferences_directory`","error":"dispatch_invalid_params","method":"desktop.monitor_start","ok":false}}
+{"step":24,"method":"desktop.monitor_start","params":["{{home}}/state"],"envelope":{"detail":"params must be an object","error":"dispatch_invalid_params","method":"desktop.monitor_start","ok":false}}
+{"step":25,"method":"desktop.monitor_start","params":"x","envelope":{"detail":"params must be an object","error":"dispatch_invalid_params","method":"desktop.monitor_start","ok":false}}

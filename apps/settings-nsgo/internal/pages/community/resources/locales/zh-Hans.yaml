@@ -1,0 +1,91 @@
+dictionaryTab: 词库
+replyTab: 回复模板
+kindDictionary: 词库
+kindReply: 回复模板
+statusForbidden: 没有权限执行此操作。
+statusUnauthorized: 请先登录后执行此操作。
+statusNotFound: 作品不存在或已下架。
+statusCancelled: 账号状态已变化，请重新加载。
+statusStorage: 无法安全保存本地模板，请稍后重试。
+statusConflict: 作品状态已变化或已达到发布上限，请刷新后重试。
+statusRateLimited: 请求过于频繁，请稍后再试。
+statusInvalid: 内容无效，请修改后重试。
+libraryFormat: 本地模板库无法读取，请检查后重试。
+unavailable: 社区暂时不可用，请稍后重试。
+mineTitle: "我的{kind}作品"
+savedTitle: "收藏的{kind}"
+dictionaryHeadline: 好词，随手可得
+replyHeadline: 找到舒服的表达
+dictionaryNote: 把常用词带进云词库，让输入更顺手
+replyNote: 收藏喜欢的语气，给每次回应一点灵感
+scopeLabel: "{kind}范围"
+scopeAll: 全部
+scopeSaved: 收藏
+scopeMine: 我的作品
+publishOpen: 发布作品
+empty: "这里还没有{kind}作品。"
+search: "搜索{kind}"
+loading: 正在读取社区…
+mine: 我的作品
+removedSuffix: " · 已下架"
+removed: 已下架
+dictionaryIcon: 字
+replyIcon: 话
+dictionaryFallback: 共享词条
+replyFallback: 回复模板
+openLabel: "查看{kind} {name}"
+cardMetrics: "☆ {rating} · {saves} 人收藏"
+detailNote: "{author} · v{revision}"
+detailMetrics: "{saves} 人收藏 · {rating} · {count} 人评分"
+detailLoading: 正在读取作品…
+entriesHeading: "词条预览 · {count} 条"
+importHelp: 本机导入只更新当前设备；云端导入会合并到账号云词库。版本发生变化时云端导入会停止并要求重新查看。
+promptHeading: 提示词预览
+applyLocal: 导入这版词库到本机
+applyCloud: 导入这版词库到云端
+appliedCloud: "已导入云端词库，新增或更新 {count} 个词条。"
+appliedLocal: "已导入本机词库，应用 {count} 个词条。"
+storeReply: 添加到高情商回复键盘
+removeReply: 从本机高情商回复键盘移除
+replyStored: 已添加到高情商回复键盘；只有点按生成时才会发送文字。
+replyRemoved: 已从本机高情商回复键盘移除，社区收藏保留。
+save: 收藏，关注后续更新
+unsave: 取消收藏
+editOpen: 编辑并发布新版本
+unpublish: 下架作品
+unpublishMessage: "下架后其他用户无法获取此作品，已有本地回复模板和云词库副本不会被删除。确定下架“{name}”吗？"
+ratingHelp: 我的评分（可重新选择）
+publishTitle: "发布{kind}"
+updateTitle: 更新作品
+nameLabel: 作品名称
+nameAria: 社区作品名称
+descriptionLabel: 作品说明
+descriptionAria: 社区作品说明
+agreement: 我拥有发布所用内容的权利，并同意其他用户查看和使用
+promptLabel: 回复提示词
+promptAria: 社区回复提示词
+entryKindAria: 社区词条类型
+entryPinyin: 拼音
+entryWubi: 五笔
+entryQuick: 快捷短语
+entryEnglish: 英文
+entryCode: 编码
+entryCodeAria: 社区词条编码
+entryWord: 词语
+entryWordAria: 社区词条文字
+entryWeight: 权重
+entryWeightAria: 社区词条权重
+addEntry: 添加词条
+removeEntry: 移除
+entryCount: "待发布词条 {count}/{max}"
+entryCountAria: "待发布词条 {count}/{max}"
+entryLine: "{word} · {code} · {weight}"
+entryInvalid: "词条不能为空、不能重复，权重必须为非负整数，且最多 {max} 条。"
+invalidUpdate: 请填写有效的作品信息。
+invalidPublication: 请填写有效内容并确认拥有公开发布所需的权利。
+publicWarning: 发布内容会公开展示。请勿包含 API Key、私人聊天内容或其他个人资料；发布后可在“我的作品”中下架。
+sourceNote: 只发布你自己整理的词条。从搜狗细胞词库等第三方词库导入的词不能发布：它们的整理成果属于原作者，公开分享可能侵犯原作者的权利。
+publishSubmit: 公开发布
+publishUpdate: 发布新版本
+publishing: 正在发布…
+cancel: 取消

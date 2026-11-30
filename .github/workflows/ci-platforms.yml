@@ -80,7 +80,7 @@ jobs:
                 android_device=true; android_device_api28=true; android_device_api35=true ;;
             esac
             case "$path" in
-              plugins/*|docs/script-plugin-template/*|crates/script-sdk/*|crates/script-runtime/*|crates/pack-tool/*|scripts/build-script-plugins.sh|scripts/test-script-plugins.sh|scripts/test-script-plugin-data.py|scripts/build-official-plugins.sh|resources/licenses/Unicode-License-V3.txt|resources/character-glosses.lock.json)
+              plugins/*|docs/script-plugin-template/*|crates/script-sdk/*|crates/engine-runtime/src/scripts/*|crates/engine-runtime/Cargo.toml|crates/pack-tool/*|scripts/build-script-plugins.sh|scripts/test-script-plugins.sh|scripts/test-script-plugin-data.py|scripts/build-official-plugins.sh|resources/licenses/Unicode-License-V3.txt|resources/character-glosses.lock.json)
                 plugins=true ;;
             esac
             # 引擎的 C 接口（crates/engine-capi）只在引擎、它依赖的 path-trust、它自己、工作区清单与工具链、它用的声明收集脚本或本 workflow 变了时才编，见下面的 engine-capi 作业。
@@ -113,7 +113,7 @@ jobs:
             esac
             # 这些共享层直接持有 Android 的沙箱文件、资源、JNI 会话或输入运行时；最低 API 的设备回归仍要在合并后的 push 上跑。
             case "$path" in
-              crates/client-base/*|crates/client-core/*|crates/client-providers/*|crates/client-services/*|crates/input-runtime/*|crates/host-api/*|shared/contracts/*|resources/*|.github/workflows/ci-platforms.yml)
+              crates/engine-runtime/*|crates/client-base/*|crates/client-core/*|crates/client-providers/*|crates/client-services/*|crates/input-runtime/*|crates/host-api/*|shared/contracts/*|resources/*|.github/workflows/ci-platforms.yml)
                 android=true; android_device_api28=true; android_device_api35=true ;;
             esac
             # 其他共享改动保留一台 API 35 设备做端到端冒烟，避免每个共享 crate 都再启动 API 28 模拟器。
@@ -420,9 +420,9 @@ jobs:
           MSIME_EVAL_RESOURCES="$PWD/$dir" cargo test --locked -p msime-dict-builder --bin msime-dict-build -- --exact syllable_frequency::tests::shipped_table_is_rebuilt_from_the_locked_dictionary | tee "$RUNNER_TEMP/syllable-frequency.log"
           grep -q 'test result: ok. 1 passed' "$RUNNER_TEMP/syllable-frequency.log"
       # msime-input-runtime 的单元测试此前也没有作业运行：Linux 资源集成作业设了 MSIME_SKIP_RUST_TESTS，跳过了容器里的 cargo test。2026-11-03 #10758 让粤语按学习开关调频时漏改了这里的一条用例，develop 一直红到发 macOS 0.58.0 前才被发现（#10820）。它与引擎同一套触发条件，接在引擎测试后面复用同一份编译缓存。
-      - name: Unit tests for msime-input-runtime
+      - name: Unit tests for msime-input-runtime and msime-engine-runtime
         if: ${{ needs.changes.outputs.engine == 'true' }}
-        run: cargo test --locked -p msime-input-runtime
+        run: cargo test --locked -p msime-input-runtime -p msime-engine-runtime
       # msime-client-core 的偏好单测此前只在 Android 设备作业（build-core-test.sh）里整套运行，只改桌面或 macOS 的 PR 不触发它。2026-11-05 #10809 给 VoiceInput 加了 hotkey_global，没登记进 NOT_CREDENTIALS，every_credential_like_preference_field_is_listed 在它的 PR 上没跑，合入后每个跑设备验收的 PR 都红在这一条。偏好测试只读写临时目录，不依赖设备，所以跟着共享路径在这里跑一遍。
       - name: Preference unit tests for msime-client-core
         if: ${{ needs.changes.outputs.engine == 'true' }}
@@ -430,13 +430,15 @@ jobs:
       # msime 自己经 path 依赖用引擎的源码，crates.io 上的采用方拿到的是按 include 白名单打出来的包；新加的数据文件漏进白名单、或者 README 里的路径在包里不存在，我们这边照常编过，只有下载包的人编不过。所以每个改了引擎的 PR 都把三个发布的 crate 按发布时的方式打包，并在打包后的源码上各编一遍。用 cargo package 不用 cargo publish --dry-run：后者遇到 crates.io 上已有的版本会失败，而版本号只在发版时才改。
       - name: Published crates build from their packages
         if: ${{ needs.changes.outputs.engine == 'true' }}
-        run: cargo package --locked -p msime-path-trust -p msime-engine -p msime-engine-capi
+        # Go 核心迁移的 P1 期间不打包 msime-engine-capi：它依赖还没发布、许可证翻转之前仍是 GPL-3.0-only 的 msime-engine-runtime，cargo package 解析不了（设计 10.3 节「engine-capi 的发布」）。
+        run: cargo package --locked -p msime-path-trust -p msime-engine
       # 三个发布到 crates.io 的 crate 的文档由 docs.rs 渲染，坏掉的 intra-doc 链接在那里就是点不开的链接或原样的方括号，而 cargo test 和 clippy 都不跑 rustdoc 的检查，此前积下的 10 个警告（链到私有项、没转义的方括号、裸 URL）就是这样一直没人发现。所以按 docs.rs 的方式只给这三个 crate 生成文档，并把 rustdoc 的警告当错误。链到私有项的那类警告只在不加 --document-private-items 时出现，这里也不加，和 docs.rs 一致。
       - name: Published crates document without rustdoc warnings
         if: ${{ needs.changes.outputs.engine == 'true' }}
         env:
           RUSTDOCFLAGS: -D warnings
-        run: cargo doc --no-deps --locked -p msime-path-trust -p msime-engine -p msime-engine-capi
+        # msime-engine-capi 在 P1 期间不发布，理由同上一步，所以也不在这里生成文档。
+        run: cargo doc --no-deps --locked -p msime-path-trust -p msime-engine
       - name: Engine unchanged
         if: ${{ needs.changes.outputs.engine != 'true' }}
         run: echo 'No engine or shared changes; engine tests skipped.'
@@ -558,7 +560,8 @@ jobs:
           # 安装 rust-toolchain.toml 钉住的工具链，再给它加上 wasm 目标。
           rustup toolchain install
           rustup target add wasm32-unknown-unknown
-          cargo test --locked -p msime-script-runtime
+          # 沙箱在 msime-engine-runtime 的 `scripts` 特性里；它的测试用 WAT 写模块，要 `scripts-test-support`，只跑 `scripts` 模块的那些。
+          cargo test --locked -p msime-engine-runtime --features scripts-test-support scripts
           # SDK 之外，命令行退出码、包校验和事件夹具也有独立集成测试。
           cargo test --locked -p msime-pack-tool
           bash scripts/test-script-plugins.sh

@@ -546,6 +546,7 @@ macOS 发布包可以不内置运行库，改为资源包 `voice-runtime-macos` 
 
 - Rust：`Cargo.lock`，当前 578 个 package 条目（含本 workspace 自身的成员）。`cargo audit` 是 `scripts/verify-local.sh` 完整版的一个阶段，也是 `cargo-audit.yml` workflow 的一步，漏洞视为失败；被接受的 `unmaintained` / `unsound` 公告逐条记在 [`.cargo/audit.toml`](../.cargo/audit.toml) 里，每条都写明引入链和接受理由。
 - Node：`pnpm-lock.yaml`。
+- Go：各模块的 `go.mod` 和 `go.sum`。Go 核心使用 `golang.org/x/image/webp` v0.45.0（上游提交 `3ebddc7c54bd879f8d84d11db82892726f5192fd`）解码候选皮肤的 WebP 动画帧，与 NSGo 设置模块采用相同版本。许可证是 [BSD-3-Clause](../resources/licenses/golang-x-image-BSD-3-Clause.txt)。源码分发保留该文件，包含此依赖的二进制分发随附其版权声明、条件和免责声明。
 - iOS：`platforms/ios/Podfile.lock`。
 
 ## 通知文件在哪

@@ -399,58 +399,37 @@ fn home_input_methods() -> Result<PathBuf, InstallError> {
     Ok(home.join("Library/Input Methods"))
 }
 
+// The installed bundle is located by `msime_host_macos::global_voice`, a dependency on macOS only, so the lookup and everything that starts from the installed bundle compile on macOS alone; this module still builds on other platforms for the tests of its pure parts.
+#[cfg(target_os = "macos")]
 pub(crate) fn installed_bundle_path() -> Result<PathBuf, InstallError> {
     installed_bundle_path_in(&home_input_methods()?, Path::new(SYSTEM_INPUT_METHODS))
 }
 
-/// 设置窗口不承担全局监听；只通知已安装且声明该能力的原生宿主注册或撤销后台项。
+/// 设置窗口不承担全局监听；只通知已安装且声明该能力的原生宿主注册或撤销后台项。The work is `msime_host_macos::global_voice::configure_global_voice`, which the settings host of the NSGo settings app runs too.
+#[cfg(target_os = "macos")]
 pub(crate) fn configure_global_voice(enabled: bool) -> Result<(), String> {
-    let bundle = installed_bundle_path().map_err(|_| "input_method_missing")?;
-    if !bundle
-        .join("Contents/Library/LaunchAgents/app.msime.global-voice.plist")
-        .is_file()
-    {
-        return Err("input_method_update_required".into());
-    }
-    let executable = bundle
-        .join("Contents/MacOS")
-        .join(input_source_executable());
-    let child = std::process::Command::new(executable)
-        .args([
-            "--configure-global-voice",
-            if enabled { "enable" } else { "disable" },
-        ])
-        .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .spawn()
-        .map_err(|_| "input_method_start_failed")?;
-    // 原生 helper 的登记与拉起各有十秒预算，父进程保留五秒收尾余量。
-    super::super::desktop::global_voice_setup::wait_for_background_setup(
-        child,
-        super::super::desktop::global_voice_setup::BACKGROUND_SETUP_TIMEOUT,
+    msime_host_macos::global_voice::configure_global_voice(
+        crate::platform::macos::macos_identity(),
+        enabled,
     )
 }
 
+#[cfg(target_os = "macos")]
 fn installed_bundle_path_in(
     user_input_methods: &Path,
     system_input_methods: &Path,
 ) -> Result<PathBuf, InstallError> {
-    let user = user_input_methods.join(input_source_bundle_name());
-    let system = system_input_methods.join(input_source_bundle_name());
-    for bundle in [&user, &system] {
-        crate::shared::atomic_file::check_directory_ancestors(bundle.parent().unwrap())
-            .map_err(|_| InstallError::InvalidBundle)?;
-        match fs::symlink_metadata(bundle) {
-            Ok(metadata) if metadata.is_dir() && !metadata.file_type().is_symlink() => {
-                return Ok(bundle.to_path_buf());
-            }
-            Ok(_) => return Err(InstallError::InvalidBundle),
-            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
-            Err(_) => return Err(InstallError::Io),
-        }
-    }
-    Ok(user)
+    use msime_host_macos::global_voice::{self, InstalledBundleError};
+    global_voice::installed_bundle_path_in(
+        user_input_methods,
+        system_input_methods,
+        input_source_bundle_name(),
+    )
+    .map_err(|error| match error {
+        InstalledBundleError::HomeUnavailable => InstallError::HomeUnavailable,
+        InstalledBundleError::InvalidBundle => InstallError::InvalidBundle,
+        InstalledBundleError::Io => InstallError::Io,
+    })
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -713,6 +692,7 @@ const REGISTRY_PROBE_PAUSE: std::time::Duration = std::time::Duration::from_secs
 /// 本登录会话的输入源注册表里有没有已装的输入法：跑一次已装 bundle 的 `--input-source-registered`，它只读。查不到时隔一会儿再查，几次都查不到才是 `Some(false)`；没装、bundle 不对、跑不起来或超时都是 `None`。
 ///
 /// 首次安装后同一个登录会话里再打开设置应用，已装版本与内嵌版本相同，启动检查报 `up_to_date`，单看这一点分不出「登记好了等用户添加」和「这次登录看不到它、要重新登录」，状态请求用它来区分。
+#[cfg(target_os = "macos")]
 pub(crate) fn input_source_registered() -> Option<bool> {
     let bundle = installed_bundle_path().ok()?;
     validate_bundle(&bundle).ok()?;
@@ -1178,6 +1158,7 @@ where
 /// Only the bundle inside a packaged app's own `Contents/Resources` is considered - never a `target/macos` build, nor the copy tauri-build places next to a `cargo run` binary - so running a development build does not replace the input method a developer has installed. `SourceUnavailable` means the resource directory is not a packaged app's, or that build carries no input method at all.
 ///
 /// With `defer_first_install`, a machine that has never had this input method is left as it is and reported as `Refresh::Deferred`.
+#[cfg(target_os = "macos")]
 pub(crate) fn ensure_current(
     resource_directory: &Path,
     defer_first_install: bool,
@@ -1196,6 +1177,7 @@ pub(crate) fn ensure_current(
 }
 
 /// The settings page's 「修复输入源」: like `ensure_current` it installs a missing copy, replaces an older one and never downgrades, but it also reinstalls a copy of the same version. A readable version says nothing about the rest of the bundle - a cleaner tool or a partial copy can leave the Info.plist intact and the executable, framework or signature broken - and the old 「安装 / 更新」 button this replaces overwrote such a copy.
+#[cfg(target_os = "macos")]
 pub(crate) fn repair(resource_directory: &Path) -> Result<RefreshOutcome, InstallError> {
     if !is_packaged_resource_directory(resource_directory) {
         return Err(InstallError::SourceUnavailable);
@@ -1211,6 +1193,7 @@ pub(crate) fn repair(resource_directory: &Path) -> Result<RefreshOutcome, Instal
 }
 
 /// 首次安装页显式选择范围；已安装副本继续沿用其位置，避免生成第二份。
+#[cfg(target_os = "macos")]
 pub(crate) fn first_install(
     resource_directory: &Path,
     scope: InstallationScope,
@@ -1241,6 +1224,7 @@ fn any_product_bundle_beside(target: &Path) -> bool {
 }
 
 /// 用户和系统目录均未安装时才显示首次安装窗口；这里只读检查，不请求授权。
+#[cfg(target_os = "macos")]
 pub(crate) fn first_install_pending(resource_directory: &Path) -> bool {
     installed_bundle_path()
         .map(|target| first_install_pending_for(resource_directory, &target))
@@ -1288,6 +1272,7 @@ fn input_method_in_input_source_list(json: &[u8]) -> Option<bool> {
 }
 
 /// Whether System Settings still shows this input method, so an uninstall has to wait for the user to remove it there. `None` when no list can be read.
+#[cfg(target_os = "macos")]
 pub(crate) fn input_method_listed() -> Option<bool> {
     input_method_enabled_from_installed_bundle().or_else(|| {
         preferred_input_source_list(ENABLED_INPUT_SOURCE_LISTS.iter().map(|(domain, key)| {
@@ -1360,6 +1345,7 @@ fn enabled_modes_in_input_source_list(json: &[u8]) -> Option<Vec<String>> {
 /// macOS 27 不允许进程启用键盘输入模式（`TISEnableInputSource` 返回 noErr 而状态不变），粤、注、越这几个按需模式只能由用户自己在系统设置里添加，设置页靠它告诉用户哪几个还没加。
 ///
 /// 先问已装的输入法（`--enabled-input-modes`，它查 TIS）：偏好列表只记用户在系统设置里亲手加的模式，随输入法一起默认启用的中、双、五、日、韩、英只有一条不带 `Input Mode` 的 bundle 记录（macOS 27.0 上实测），单看偏好列表会把它们全报成没加。问不到（还没装、旧版输入法不认识这个参数、超时）才退回偏好列表。
+#[cfg(target_os = "macos")]
 pub(crate) fn enabled_input_modes() -> Option<Vec<String>> {
     let mut modes =
         enabled_modes_from_installed_bundle().or_else(enabled_modes_in_preference_lists)?;
@@ -1372,6 +1358,7 @@ pub(crate) fn enabled_input_modes() -> Option<Vec<String>> {
 const ENABLED_MODES_PROBE_MAX_BYTES: usize = 16 * 1024;
 
 /// 跑已装 bundle 的 `--enabled-input-modes`，它只读。没装、bundle 不对、跑不起来、超时或退出码不是 0 都是 `None`。
+#[cfg(target_os = "macos")]
 fn enabled_modes_from_installed_bundle() -> Option<Vec<String>> {
     let bundle = installed_bundle_path().ok()?;
     validate_bundle(&bundle).ok()?;
@@ -1388,6 +1375,7 @@ fn enabled_modes_from_installed_bundle() -> Option<Vec<String>> {
 }
 
 /// 跑已装 bundle 的 `--input-source-enabled`，读取 TIS 当前的顶层输入源状态。系统设置刚移除输入源时，`defaults export` 可能还返回旧的偏好缓存；TIS 是设置页实际展示的状态，所以卸载判定优先用它。
+#[cfg(target_os = "macos")]
 fn input_method_enabled_from_installed_bundle() -> Option<bool> {
     let bundle = installed_bundle_path().ok()?;
     validate_bundle(&bundle).ok()?;
@@ -1507,6 +1495,7 @@ mod tests {
         bundle
     }
 
+    #[cfg(target_os = "macos")]
     #[test]
     fn system_installation_is_selected_without_creating_a_user_copy() {
         let root = tempdir().unwrap();
@@ -1523,6 +1512,7 @@ mod tests {
         assert!(!user.exists());
     }
 
+    #[cfg(target_os = "macos")]
     #[test]
     fn user_installation_stays_preferred_when_both_locations_exist() {
         let root = tempdir().unwrap();
@@ -1543,6 +1533,7 @@ mod tests {
         assert!(system_bundle.is_dir());
     }
 
+    #[cfg(target_os = "macos")]
     #[test]
     fn missing_installations_default_to_the_user_location() {
         let root = tempdir().unwrap();
@@ -1555,6 +1546,7 @@ mod tests {
         assert!(!user.exists() && !system.exists());
     }
 
+    #[cfg(target_os = "macos")]
     #[test]
     fn installation_lookup_refuses_a_symlinked_user_bundle() {
         let root = tempdir().unwrap();
@@ -2405,8 +2397,11 @@ mod tests {
         assert!(!is_packaged_resource_directory(Path::new(
             "/Users/dev/Other.app/Resources"
         )));
-        let result = ensure_current(Path::new("/Users/dev/msime/target/debug"), true);
-        assert!(matches!(result, Err(InstallError::SourceUnavailable)));
+        #[cfg(target_os = "macos")]
+        {
+            let result = ensure_current(Path::new("/Users/dev/msime/target/debug"), true);
+            assert!(matches!(result, Err(InstallError::SourceUnavailable)));
+        }
     }
 
     #[test]

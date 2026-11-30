@@ -11,7 +11,7 @@ private func msimeDeveloperRestoreDefaultPreferences(_ directory: UnsafePointer<
 @_silgen_name("msime_client_string_free")
 private func msimeDeveloperStringFree(_ value: UnsafeMutablePointer<CChar>?)
 
-/// 开发者选项，对应 Android 的 `DeveloperPage`，但不含其中的 MCP 上传、「显示调试信息」和「日志级别」：iOS 没有支撑这几项的后端或键盘能力。「调试」一组放键盘诊断日志的开关及其页面；「数据」一组导出诊断包、恢复出厂设置。
+/// 开发者选项，对应 Android 的 `DeveloperPage`，但不含其中的 MCP 上传、「显示调试信息」和「日志级别」：iOS 没有支撑这几项的后端或键盘能力。「调试」一组放键盘诊断日志的开关及其页面；「实验」一组是 NSGo 设置的开关（`NSGoHost`），只在链接了 NSGo 设置的构建里出现；「数据」一组导出诊断包、恢复出厂设置。
 struct DeveloperOptionsView: View {
   @State private var logEnabled = false
   @State private var logSaveFailed = false
@@ -21,6 +21,7 @@ struct DeveloperOptionsView: View {
   @State private var resetting = false
   @State private var pending: Task<Void, Never>?
   @State private var lifecycle = OperationGeneration()
+  @ObservedObject private var nsgo = NSGoHost.shared
 
   var body: some View {
     ScrollView {
@@ -35,6 +36,14 @@ struct DeveloperOptionsView: View {
           }
           .buttonStyle(PressFillButtonStyle())
           .accessibilityIdentifier("diagnosticLogLink")
+        }
+
+        if NSGoHost.isLinked {
+          DesignGroup(title: "实验") {
+            DesignToggleRow(title: "NSGo 设置", info: "首页的设置换成 NSGo 版本，仅供内部测试。关闭后回到原来的设置。",
+                            isOn: nsgoBinding)
+              .accessibilityIdentifier("developerNSGoSettingsToggle")
+          }
         }
 
         DesignGroup(title: "数据") {
@@ -84,6 +93,11 @@ struct DeveloperOptionsView: View {
       logSaveFailed = !saved
       if !saved { reload() }
     }
+  }
+
+  /// The NSGo settings' switch (`NSGoHost.switchKey`). It reads what is in effect, so with the launch argument given it stays as the argument has it for this run.
+  private var nsgoBinding: Binding<Bool> {
+    Binding(get: { nsgo.isEnabled }, set: { nsgo.setEnabled($0) })
   }
 
   private func reload() {

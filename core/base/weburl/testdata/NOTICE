@@ -1,0 +1,5 @@
+urltestdata.json, setters_tests.json and expected_failures.txt are copied unchanged from the tests directory of the Rust url crate 2.5.8 (https://github.com/servo/rust-url), the version msime's Cargo.lock pins, so the Go tests run the same cases rust-url runs.
+
+urltestdata.json and setters_tests.json come from the web-platform-tests project (https://github.com/web-platform-tests/wpt, url/resources, revision befe66343e5f21dc464c8c772c6d20695936714f as their first entries record) and are available under the 3-Clause BSD License: Copyright 2019 web-platform-tests contributors.
+
+expected_failures.txt is part of rust-url, licensed under the Apache License 2.0 or the MIT license at your option: Copyright (c) 2013-2025 The rust-url developers.

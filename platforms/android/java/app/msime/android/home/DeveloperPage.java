@@ -251,6 +251,13 @@ public final class DeveloperPage extends ReloadingDetailPage {
         GroupCard.Row levelRow = debug.nav("日志级别", null, levelLabel(level),
             snapshot == null ? null : () -> showLevelSheet(level)).help("只影响系统日志（logcat），导出的诊断包不受它影响");
         levelRow.setEnabled(loggingEnabled && snapshot != null);
+        // 内部试验：只在带着 libnsgo.so 的 APK（带着 NSGo AAR 构建的 arm64-v8a）里出现；开关只存在应用私有的 SharedPreferences，不同步，默认关。
+        Context context = requireContext();
+        if (NsgoSettings.available(context)) {
+            debug.toggle("新版设置", null, NsgoSettings.switchedOn(context),
+                on -> NsgoSettings.setEnabled(requireContext(), on))
+                .help("打开后设置页改用 NSGo 实现的新界面，还没迁过去的页面仍打开现在这一版；关闭即恢复。内部试验");
+        }
 
         GroupCard data = GroupCard.add(sectionColumn(target, "数据"), "数据");
         data.nav("默认导出文件夹", exportDirectoryName, null, () -> pickExportDirectory(false))

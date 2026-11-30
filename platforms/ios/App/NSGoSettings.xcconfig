@@ -1,0 +1,2 @@
+// MSIMEApp's link to the NSGo settings (App/Sources/app/NSGoHost.swift), an opt-in experiment. apps/settings-nsgo/packaging/ios/build.sh stages the Go archive and writes the file included here, which puts its module on the Swift include path, links it and names its resources for the "Copy NSGo settings resources" phase. Without that file the include adds nothing: `canImport(msimesettingsnsgo)` is false, the app builds without the NSGo settings and the developer page hides their switch.
+#include? "../../../apps/settings-nsgo/out/ios/nsgo.xcconfig"

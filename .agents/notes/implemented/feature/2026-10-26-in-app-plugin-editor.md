@@ -10,12 +10,14 @@ Status: implemented
 
 设置页的「插件」页有「新建插件」：选类型，填名字、作者、许可证（默认 `CC0-1.0`）、版本（默认 `1.0.0`）和内容表，保存即安装，然后打开这个包的详情；用户插件目录里这四种包的详情有「编辑」，读出原内容，保存时整包替换。
 
-规则只有一份，在 client-services：
+既有 Rust 路径的规则集中在 client-services：
 
 - `plugins::authoring` 定义编辑器与宿主交换的 `AuthoredPack`（通用字段加与 `kind` 对应的恰好一个内容字段），`load` 从已安装的包读出它，`save` 把它写成 `plugin.toml`（单词本另写 `words.tsv`）。
 - `save` 不自己校验内容，而是交给 `import::install_staged`：这是从 `import_inner` 抽出来的同一段流程，拿插件根目录写锁、清扫残留、建暂存目录，由调用方往暂存目录里放文件，再跑 `check_staged` 并整包替换。导入和编辑器因此共用写锁、校验和替换，编辑器保存的包与从磁盘导入的包按同一套规则检查。
 - `id` 为 null 时在写锁里生成 `my-` 加 8 位小写十六进制随机数，被占用就换一个；这个形状同时满足单词本更严的 id 规则。`replace` 为假而同 id 已装时是新失败码 `plugin_exists`；读不了的包（内置或官方 id、四种以外的类型、没装或载入失败）是 `plugin_not_editable`。
 - 替换时原包里的 `.txt`、`.md` 说明文件原样带进新包：社区装来的 CC-BY 包改过内容之后，许可证全文和署名不会因为保存而消失。
+
+Go 迁移后，`authoring_load` 的读取归 `core/plugins.LoadAuthored`，`authoring_save` 的严格模型、TOML / TSV 生成和内容校验归 `core/plugins`，锁与安装由 Go 服务层共用导入实现。保留随机 id、拒绝覆盖和说明文件保留规则；显式 Rust 路由仍可对照，完整应答及文件字节基准见[编辑器读写迁移](../simplification/2026-11-22-plugins-authoring-load-wordbook-go.md)。
 
 宿主只是垫片：桌面外壳的 `load_authored_plugin_pack`、`save_authored_plugin_pack` 命令，以及 `msime_client_plugins` 的 `authoring_load`、`authoring_save` 操作（Windows 原生设置应用和鸿蒙插件页用它，鸿蒙的桥白名单加上这两项）。`msime_client_plugins` 的请求上限从 2 MiB 提到 8 MiB，容得下一本 4 MiB 词表的 JSON。
 

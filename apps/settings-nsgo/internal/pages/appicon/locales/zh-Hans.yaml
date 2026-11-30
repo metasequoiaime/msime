@@ -1,0 +1,32 @@
+title:
+  message: 应用图标
+  description: The page's title in the navigation and its header.
+keywords:
+  message: 应用图标 App 图标 主屏幕 换图标 原版 杉林 晴空 暮紫 朱砂
+  description: Space-separated words settings search also finds the page by.
+heading: 让水杉，带上你的颜色
+headingHelp: 挑选喜欢的图标，点一下换到主屏幕。
+headingHelpConfirm: 更换后，系统可能会显示确认提示。随时可以切回原版。
+unsupported: 当前设备暂不支持更换 App 图标。
+classic: 原版
+classicDetail: 经典黑白，简洁如初
+forest: 杉林
+forestDetail: 杉叶青绿，沉静自然
+sky: 晴空
+skyDetail: 清透蓝调，轻盈明亮
+dusk: 暮紫
+duskDetail: 晚霞淡紫，温柔入夜
+vermilion: 朱砂
+vermilionDetail: 朱红印记，纸上东方
+inUse: 使用中
+use: 使用此图标
+changing: 更换中
+notChosen: 未选择
+cardLabel:
+  message: "{title}，{detail}，{state}"
+  description: What assistive technology reads for an icon card; title is the icon's name, detail its line and state whether it is in use.
+failedTitle: 暂时无法更换图标
+failed:
+  message: "图标未能更换，请稍后重试。\n{reason}"
+  description: Why the icon did not change; reason is the system's description of the error.
+ok: 好

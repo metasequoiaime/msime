@@ -13,6 +13,8 @@ use std::sync::mpsc::{self, Receiver};
 use std::thread;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+mod refresh_generation;
+
 fn token(byte: u8) -> String {
     std::iter::repeat_n(char::from(byte), 64).collect()
 }

@@ -1,0 +1,7 @@
+name: msime-engine-nsgo
+id: dev.nsgo.msime-engine-example
+version: 0.1.0
+
+dev:
+  target: native
+  hot_reload: false

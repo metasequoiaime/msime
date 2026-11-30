@@ -1,0 +1,728 @@
+{
+  "format": 1,
+  "sha256": {
+    "crates/client-services/src/account/google.rs": "f0cbc843e81da0603d23430a0deee47cfa6b61f55a6e5f052ea4e239df99109c",
+    "crates/client-services/src/account/google_callback.html": "918cd650ad5ca1aabed14d67ebdd10c71c680af412922ad0085486ddf147d28b",
+    "tools/netx-golden/account_google.rs": "762b3000713817a3c2940526e841e79c189e35735d19a27514a71bb16ded4b77"
+  },
+  "native_confirmations": {
+    "linux": {
+      "oracle": "efbd933f7a9f0d066d6e17c31d76bc7dcff3d6cf9341db14c99a99e9c174e836",
+      "services_rlib": "49bf7c7d77258dae8ece96094d6f426f85322e823fad7597478f000c1e665af6"
+    },
+    "darwin": {
+      "oracle": "19101f0c1b2e94359b50150fcccb128e2e9af16c146c04694e3f21ce7d497d5e",
+      "services_rlib": "4b9503a8c8d877a36594b008d63f24cee25dc3d3740a061e2ffba9b0c6a9aa11"
+    }
+  },
+  "inputs": [
+    {
+      "op": "plan",
+      "url": "https://accounts.google.com/o/oauth2/v2/auth?redirect_uri=http%3A%2F%2F127.0.0.1%3A54321%2Fcallback&state=synthetic-state",
+      "target": "http://127.0.0.1:54321/callback",
+      "expires": 0
+    },
+    {
+      "op": "plan",
+      "url": "https://accounts.google.com/o/oauth2/v2/auth?redirect_uri=http%3A%2F%2F127.0.0.1%3A54321%2Fcallback&state=synthetic-state",
+      "target": "http://127.0.0.1:54321/callback",
+      "expires": 1
+    },
+    {
+      "op": "plan",
+      "url": "https://accounts.google.com/o/oauth2/v2/auth?redirect_uri=http%3A%2F%2F127.0.0.1%3A54321%2Fcallback&state=synthetic-state",
+      "target": "http://127.0.0.1:54321/callback",
+      "expires": 29
+    },
+    {
+      "op": "plan",
+      "url": "https://accounts.google.com/o/oauth2/v2/auth?redirect_uri=http%3A%2F%2F127.0.0.1%3A54321%2Fcallback&state=synthetic-state",
+      "target": "http://127.0.0.1:54321/callback",
+      "expires": 30
+    },
+    {
+      "op": "plan",
+      "url": "https://accounts.google.com/o/oauth2/v2/auth?redirect_uri=http%3A%2F%2F127.0.0.1%3A54321%2Fcallback&state=synthetic-state",
+      "target": "http://127.0.0.1:54321/callback",
+      "expires": 31
+    },
+    {
+      "op": "plan",
+      "url": "https://accounts.google.com/o/oauth2/v2/auth?redirect_uri=http%3A%2F%2F127.0.0.1%3A54321%2Fcallback&state=synthetic-state",
+      "target": "http://127.0.0.1:54321/callback",
+      "expires": 300
+    },
+    {
+      "op": "plan",
+      "url": "https://accounts.google.com/o/oauth2/v2/auth?redirect_uri=http%3A%2F%2F127.0.0.1%3A54321%2Fcallback&state=synthetic-state",
+      "target": "http://127.0.0.1:54321/callback",
+      "expires": 330
+    },
+    {
+      "op": "plan",
+      "url": "https://accounts.google.com/o/oauth2/v2/auth?redirect_uri=http%3A%2F%2F127.0.0.1%3A54321%2Fcallback&state=synthetic-state",
+      "target": "http://127.0.0.1:54321/callback",
+      "expires": 331
+    },
+    {
+      "op": "plan",
+      "url": "https://accounts.google.com/o/oauth2/v2/auth?redirect_uri=http%3A%2F%2F127.0.0.1%3A54321%2Fcallback&state=synthetic-state",
+      "target": "http://127.0.0.1:54321/callback",
+      "expires": 3600
+    },
+    {
+      "op": "plan",
+      "url": "https://accounts.google.com/o/oauth2/v2/auth?redirect_uri=http%3A%2F%2F127.0.0.1%3A54321%2Fcallback&state=synthetic-state",
+      "target": "http://127.0.0.1:54321/callback",
+      "expires": 18446744073709551615
+    },
+    {
+      "op": "plan",
+      "url": "https://accounts.google.com/o/oauth2/v2/auth?redirect_uri=http%3A%2F%2F127.0.0.1%3A54321%2Fcallback&state=synthetic-state",
+      "target": "http://127.0.0.1:54321/callback",
+      "expires": 600
+    },
+    {
+      "op": "plan",
+      "url": "https://accounts.google.com/o/oauth2/v2/auth?redirect_uri=http%3A%2F%2F%5B%3A%3A1%5D%3A54321%2Fcallback&state=synthetic-state",
+      "target": "http://[::1]:54321/callback",
+      "expires": 600
+    },
+    {
+      "op": "plan",
+      "url": "https://accounts.google.com/o/oauth2/v2/auth?redirect_uri=http%3A%2F%2F127.0.0.1%3A1024%2Fcallback&state=synthetic-state",
+      "target": "http://127.0.0.1:1024/callback",
+      "expires": 600
+    },
+    {
+      "op": "plan",
+      "url": "https://accounts.google.com/o/oauth2/v2/auth?redirect_uri=http%3A%2F%2F127.0.0.1%3A65535%2Fcallback&state=synthetic-state",
+      "target": "http://127.0.0.1:65535/callback",
+      "expires": 600
+    },
+    {
+      "op": "plan",
+      "url": "https://accounts.google.com/o/oauth2/v2/auth?redirect_uri=http%3A%2F%2F127.0.0.1%3A1023%2Fcallback&state=synthetic-state",
+      "target": "http://127.0.0.1:1023/callback",
+      "expires": 600
+    },
+    {
+      "op": "plan",
+      "url": "https://accounts.google.com/o/oauth2/v2/auth?redirect_uri=http%3A%2F%2F127.0.0.1%3A65536%2Fcallback&state=synthetic-state",
+      "target": "http://127.0.0.1:65536/callback",
+      "expires": 600
+    },
+    {
+      "op": "plan",
+      "url": "https://accounts.google.com/o/oauth2/v2/auth?redirect_uri=http%3A%2F%2F127.0.0.1%3A054321%2Fcallback&state=synthetic-state",
+      "target": "http://127.0.0.1:054321/callback",
+      "expires": 600
+    },
+    {
+      "op": "plan",
+      "url": "https://accounts.google.com/o/oauth2/v2/auth?redirect_uri=http%3A%2F%2Flocalhost%3A54321%2Fcallback&state=synthetic-state",
+      "target": "http://localhost:54321/callback",
+      "expires": 600
+    },
+    {
+      "op": "plan",
+      "url": "https://accounts.google.com/o/oauth2/v2/auth?redirect_uri=http%3A%2F%2F127.0.0.1%3A54321%2Fcallback%2F&state=synthetic-state",
+      "target": "http://127.0.0.1:54321/callback/",
+      "expires": 600
+    },
+    {
+      "op": "plan",
+      "url": "https://accounts.google.com/o/oauth2/v2/auth?redirect_uri=http%3A%2F%2F127.0.0.1%3A54321%2Fcallback%3F&state=synthetic-state",
+      "target": "http://127.0.0.1:54321/callback?",
+      "expires": 600
+    },
+    {
+      "op": "plan",
+      "url": "https://accounts.google.com/o/oauth2/v2/auth?redirect_uri=https%3A%2F%2F127.0.0.1%3A54321%2Fcallback&state=synthetic-state",
+      "target": "https://127.0.0.1:54321/callback",
+      "expires": 600
+    },
+    {
+      "op": "plan",
+      "url": "https://accounts.google.com/o/oauth2/v2/auth?redirect_uri=http%3A%2F%2F127.0.0.1%3A54321%2Fcallback&state=",
+      "target": "http://127.0.0.1:54321/callback",
+      "expires": 600
+    },
+    {
+      "op": "plan",
+      "url": "https://accounts.google.com/o/oauth2/v2/auth?redirect_uri=http%3A%2F%2F127.0.0.1%3A54321%2Fcallback&state=synthetic-state",
+      "target": "http://127.0.0.1:54321/callback",
+      "expires": 600
+    },
+    {
+      "op": "plan",
+      "url": "https://accounts.google.com/o/oauth2/v2/auth?redirect_uri=http%3A%2F%2F127.0.0.1%3A54321%2Fcallback&state=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "target": "http://127.0.0.1:54321/callback",
+      "expires": 600
+    },
+    {
+      "op": "plan",
+      "url": "https://accounts.google.com/o/oauth2/v2/auth?redirect_uri=http%3A%2F%2F127.0.0.1%3A54321%2Fcallback&state=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "target": "http://127.0.0.1:54321/callback",
+      "expires": 600
+    },
+    {
+      "op": "plan",
+      "url": "https://accounts.google.com/o/oauth2/v2/auth?redirect_uri=http%3A%2F%2F127.0.0.1%3A54321%2Fcallback&state=a+b",
+      "target": "http://127.0.0.1:54321/callback",
+      "expires": 600
+    },
+    {
+      "op": "plan",
+      "url": "https://accounts.google.com/o/oauth2/v2/auth?redirect_uri=http%3A%2F%2F127.0.0.1%3A54321%2Fcallback&state=a%2Bb",
+      "target": "http://127.0.0.1:54321/callback",
+      "expires": 600
+    },
+    {
+      "op": "plan",
+      "url": "https://accounts.google.com/o/oauth2/v2/auth?redirect_uri=http%3A%2F%2F127.0.0.1%3A54321%2Fcallback&state=a%2Fb",
+      "target": "http://127.0.0.1:54321/callback",
+      "expires": 600
+    },
+    {
+      "op": "plan",
+      "url": "https://accounts.google.com/o/oauth2/v2/auth?redirect_uri=http%3A%2F%2F127.0.0.1%3A54321%2Fcallback&state=%00",
+      "target": "http://127.0.0.1:54321/callback",
+      "expires": 600
+    },
+    {
+      "op": "plan",
+      "url": "https://accounts.google.com/o/oauth2/v2/auth?redirect_uri=http%3A%2F%2F127.0.0.1%3A54321%2Fcallback&state=%E4%B8%AD%E6%96%87",
+      "target": "http://127.0.0.1:54321/callback",
+      "expires": 600
+    },
+    {
+      "op": "plan",
+      "url": "https://accounts.google.com/o/oauth2/v2/auth?redirect_uri=http%3A%2F%2F127.0.0.1%3A54321%2Fcallback&state=synthetic-state#",
+      "target": "http://127.0.0.1:54321/callback",
+      "expires": 600
+    },
+    {
+      "op": "plan",
+      "url": "https://accounts.google.com/o/oauth2/v2/auth?redirect_uri=http%3A%2F%2F127.0.0.1%3A54321%2Fcallback&state=synthetic-state#fragment",
+      "target": "http://127.0.0.1:54321/callback",
+      "expires": 600
+    },
+    {
+      "op": "plan",
+      "url": "https://accounts.google.com/o/oauth2/v2/auth?redirect_uri=http%3A%2F%2F127.0.0.1%3A54321%2Fcallback&state=synthetic-state&state=other",
+      "target": "http://127.0.0.1:54321/callback",
+      "expires": 600
+    },
+    {
+      "op": "plan",
+      "url": "https://accounts.google.com/o/oauth2/v2/auth?redirect_uri=http%3A%2F%2F127.0.0.1%3A54321%2Fcallback&state=synthetic-state&redirect_uri=http%3A%2F%2F127.0.0.1%3A54321%2Fcallback",
+      "target": "http://127.0.0.1:54321/callback",
+      "expires": 600
+    },
+    {
+      "op": "plan",
+      "url": "https://other.example/o/oauth2/v2/auth?redirect_uri=http%3A%2F%2F127.0.0.1%3A54321%2Fcallback&state=synthetic-state",
+      "target": "http://127.0.0.1:54321/callback",
+      "expires": 600
+    },
+    {
+      "op": "plan",
+      "url": "https://accounts.google.com:443/o/oauth2/v2/auth?redirect_uri=http%3A%2F%2F127.0.0.1%3A54321%2Fcallback&state=synthetic-state",
+      "target": "http://127.0.0.1:54321/callback",
+      "expires": 600
+    },
+    {
+      "op": "plan",
+      "url": "https://accounts.google.com:444/o/oauth2/v2/auth?redirect_uri=http%3A%2F%2F127.0.0.1%3A54321%2Fcallback&state=synthetic-state",
+      "target": "http://127.0.0.1:54321/callback",
+      "expires": 600
+    },
+    {
+      "op": "plan",
+      "url": "HTTPS://accounts.google.com/o/oauth2/v2/auth?redirect_uri=http%3A%2F%2F127.0.0.1%3A54321%2Fcallback&state=synthetic-state",
+      "target": "http://127.0.0.1:54321/callback",
+      "expires": 600
+    },
+    {
+      "op": "plan",
+      "url": "https://accounts.google.com/other?redirect_uri=http%3A%2F%2F127.0.0.1%3A54321%2Fcallback&state=synthetic-state",
+      "target": "http://127.0.0.1:54321/callback",
+      "expires": 600
+    },
+    {
+      "op": "plan",
+      "url": "https://accounts.google.com/x/../o/oauth2/v2/auth?redirect_uri=http%3A%2F%2F127.0.0.1%3A54321%2Fcallback&state=synthetic-state",
+      "target": "http://127.0.0.1:54321/callback",
+      "expires": 600
+    },
+    {
+      "op": "plan",
+      "url": "https://accounts.google.com/o/oauth2/v2/auth?redirect_uri=http%3A%2F%2F127.0.0.1%3A54321%2Fcallback&state=synthetic-state&padding=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "target": "http://127.0.0.1:54321/callback",
+      "expires": 600
+    },
+    {
+      "op": "plan",
+      "url": "https://accounts.google.com/o/oauth2/v2/auth?redirect_uri=http%3A%2F%2F127.0.0.1%3A54321%2Fcallback&state=a%FFb",
+      "target": "http://127.0.0.1:54321/callback",
+      "expires": 600
+    },
+    {
+      "op": "plan",
+      "url": "https://accounts.google.com/o/oauth2/v2/auth?redirect_uri=http%3A%2F%2F127.0.0.1%3A54321%2Fcallback&state=a%2Bb",
+      "target": "http://127.0.0.1:54321/callback",
+      "expires": 600
+    },
+    {
+      "op": "plan",
+      "url": "https://accounts.google.com/o/oauth2/v2/auth?redirect_uri=http%3A%2F%2F127.0.0.1%3A54321%2Fcallback&state=a+b",
+      "target": "http://127.0.0.1:54321/callback",
+      "expires": 600
+    },
+    {
+      "op": "plan",
+      "url": "https://accounts.google.com/o/oauth2/v2/auth?redirect_uri=http%3A%2F%2F127.0.0.1%3A54321%2Fcallback&state=a%ZZb",
+      "target": "http://127.0.0.1:54321/callback",
+      "expires": 600
+    },
+    {
+      "op": "plan",
+      "url": "https://accounts.google.com/o/oauth2/v2/auth?redirect_uri=http%3A%2F%2F127.0.0.1%3A54321%2Fcallback&state=a;b",
+      "target": "http://127.0.0.1:54321/callback",
+      "expires": 600
+    },
+    {
+      "op": "reply",
+      "expires": 0,
+      "method": "GET",
+      "uri": "/favicon.ico",
+      "state": "synthetic-state"
+    },
+    {
+      "op": "reply",
+      "expires": 0,
+      "method": "GET",
+      "uri": "/callback",
+      "state": "synthetic-state"
+    },
+    {
+      "op": "reply",
+      "expires": 0,
+      "method": "GET",
+      "uri": "/callback?state=other&code=discarded",
+      "state": "synthetic-state"
+    },
+    {
+      "op": "reply",
+      "expires": 0,
+      "method": "GET",
+      "uri": "/callback?state=synthetic-state&code=4%2F0Asynthetic",
+      "state": "synthetic-state"
+    },
+    {
+      "op": "reply",
+      "expires": 0,
+      "method": "GET",
+      "uri": "/x/../callback?state=synthetic-state&code=code",
+      "state": "synthetic-state"
+    },
+    {
+      "op": "reply",
+      "expires": 0,
+      "method": "GET",
+      "uri": "/callback?state=synthetic-state&error=access_denied",
+      "state": "synthetic-state"
+    },
+    {
+      "op": "reply",
+      "expires": 0,
+      "method": "GET",
+      "uri": "/callback?state=synthetic-state&error=&code=code",
+      "state": "synthetic-state"
+    },
+    {
+      "op": "reply",
+      "expires": 0,
+      "method": "GET",
+      "uri": "/callback?state=synthetic-state&error=a&error=b",
+      "state": "synthetic-state"
+    },
+    {
+      "op": "reply",
+      "expires": 0,
+      "method": "GET",
+      "uri": "/callback?state=synthetic-state&code=",
+      "state": "synthetic-state"
+    },
+    {
+      "op": "reply",
+      "expires": 0,
+      "method": "GET",
+      "uri": "/callback?state=synthetic-state&code=a&code=b",
+      "state": "synthetic-state"
+    },
+    {
+      "op": "reply",
+      "expires": 0,
+      "method": "GET",
+      "uri": "/callback?state=synthetic-state&state=synthetic-state&code=code",
+      "state": "synthetic-state"
+    },
+    {
+      "op": "reply",
+      "expires": 0,
+      "method": "GET",
+      "uri": "/callback?state=synthetic-state&code=a+b",
+      "state": "synthetic-state"
+    },
+    {
+      "op": "reply",
+      "expires": 0,
+      "method": "GET",
+      "uri": "/callback?state=synthetic-state&code=a%2Bb",
+      "state": "synthetic-state"
+    },
+    {
+      "op": "reply",
+      "expires": 0,
+      "method": "GET",
+      "uri": "/callback?state=synthetic-state&code=a%FFb",
+      "state": "synthetic-state"
+    },
+    {
+      "op": "reply",
+      "expires": 0,
+      "method": "GET",
+      "uri": "/callback?state=synthetic-state&code=a%00b",
+      "state": "synthetic-state"
+    },
+    {
+      "op": "reply",
+      "expires": 0,
+      "method": "GET",
+      "uri": "/callback?state=synthetic-state&code=a%ZZb",
+      "state": "synthetic-state"
+    },
+    {
+      "op": "reply",
+      "expires": 0,
+      "method": "GET",
+      "uri": "/callback?state=synthetic-state&code=a;b",
+      "state": "synthetic-state"
+    },
+    {
+      "op": "reply",
+      "expires": 0,
+      "method": "GET",
+      "uri": "/callback?state=synthetic-state&code=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "state": "synthetic-state"
+    },
+    {
+      "op": "reply",
+      "expires": 0,
+      "method": "GET",
+      "uri": "/callback?state=synthetic-state&code=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "state": "synthetic-state"
+    },
+    {
+      "op": "reply",
+      "expires": 0,
+      "method": "GET",
+      "uri": "//callback?state=synthetic-state&code=code",
+      "state": "synthetic-state"
+    },
+    {
+      "op": "reply",
+      "expires": 0,
+      "method": "POST",
+      "uri": "/callback?state=synthetic-state&code=code",
+      "state": "synthetic-state"
+    }
+  ],
+  "output": [
+    {
+      "error": "account_unavailable"
+    },
+    {
+      "error": "account_unavailable"
+    },
+    {
+      "error": "account_unavailable"
+    },
+    {
+      "error": "account_unavailable"
+    },
+    {
+      "state": "synthetic-state",
+      "wait": 1
+    },
+    {
+      "state": "synthetic-state",
+      "wait": 270
+    },
+    {
+      "state": "synthetic-state",
+      "wait": 300
+    },
+    {
+      "state": "synthetic-state",
+      "wait": 300
+    },
+    {
+      "state": "synthetic-state",
+      "wait": 300
+    },
+    {
+      "state": "synthetic-state",
+      "wait": 300
+    },
+    {
+      "state": "synthetic-state",
+      "wait": 300
+    },
+    {
+      "state": "synthetic-state",
+      "wait": 300
+    },
+    {
+      "state": "synthetic-state",
+      "wait": 300
+    },
+    {
+      "state": "synthetic-state",
+      "wait": 300
+    },
+    {
+      "error": "account_unavailable"
+    },
+    {
+      "error": "account_unavailable"
+    },
+    {
+      "error": "account_unavailable"
+    },
+    {
+      "error": "account_unavailable"
+    },
+    {
+      "error": "account_unavailable"
+    },
+    {
+      "error": "account_unavailable"
+    },
+    {
+      "error": "account_unavailable"
+    },
+    {
+      "error": "account_unavailable"
+    },
+    {
+      "state": "synthetic-state",
+      "wait": 300
+    },
+    {
+      "state": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "wait": 300
+    },
+    {
+      "error": "account_unavailable"
+    },
+    {
+      "error": "account_unavailable"
+    },
+    {
+      "state": "a+b",
+      "wait": 300
+    },
+    {
+      "state": "a/b",
+      "wait": 300
+    },
+    {
+      "error": "account_unavailable"
+    },
+    {
+      "error": "account_unavailable"
+    },
+    {
+      "error": "account_unavailable"
+    },
+    {
+      "error": "account_unavailable"
+    },
+    {
+      "error": "account_unavailable"
+    },
+    {
+      "error": "account_unavailable"
+    },
+    {
+      "error": "account_unavailable"
+    },
+    {
+      "error": "account_unavailable"
+    },
+    {
+      "error": "account_unavailable"
+    },
+    {
+      "error": "account_unavailable"
+    },
+    {
+      "state": "synthetic-state",
+      "wait": 300
+    },
+    {
+      "state": "synthetic-state",
+      "wait": 300
+    },
+    {
+      "error": "account_unavailable"
+    },
+    {
+      "error": "account_unavailable"
+    },
+    {
+      "state": "a+b",
+      "wait": 300
+    },
+    {
+      "error": "account_unavailable"
+    },
+    {
+      "state": "a%ZZb",
+      "wait": 300
+    },
+    {
+      "state": "a;b",
+      "wait": 300
+    },
+    {
+      "outcome": {
+        "ignored": true
+      },
+      "response": "HTTP/1.1 404 Not Found\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: 3447\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n<!doctype html>\n<html lang=\"zh-CN\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<meta name=\"color-scheme\" content=\"light dark\">\n<title>页面不存在 · 水杉输入法</title>\n<style>\n:root {\n  --bg: #f4f5f2;\n  --card: #ffffff;\n  --text: #1d1d1f;\n  --sub: #6b6f68;\n  --hair: rgba(0, 0, 0, 0.08);\n  --shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 12px 32px rgba(0, 0, 0, 0.06);\n  --success: #3a8a2e;\n  --neutral: #6b6f68;\n  --warning: #c2570c;\n}\n@media (prefers-color-scheme: dark) {\n  :root {\n    --bg: #161716;\n    --card: #222322;\n    --text: #f2f3f0;\n    --sub: #a3a79f;\n    --hair: rgba(255, 255, 255, 0.08);\n    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 32px rgba(0, 0, 0, 0.35);\n    --success: #a8df8e;\n    --neutral: #a3a79f;\n    --warning: #f5a05f;\n  }\n}\n* { box-sizing: border-box; }\nhtml, body { height: 100%; margin: 0; }\nbody {\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  padding: 24px;\n  background: var(--bg);\n  color: var(--text);\n  font: 15px/1.6 -apple-system, BlinkMacSystemFont, \"PingFang SC\", \"Microsoft YaHei\", \"Noto Sans SC\", system-ui, sans-serif;\n  -webkit-font-smoothing: antialiased;\n}\nmain {\n  width: 100%;\n  max-width: 400px;\n  padding: 40px 32px 28px;\n  border: 1px solid var(--hair);\n  border-radius: 20px;\n  background: var(--card);\n  box-shadow: var(--shadow);\n  text-align: center;\n  animation: rise 0.36s cubic-bezier(0.2, 0.8, 0.2, 1) both;\n}\n.mark {\n  position: relative;\n  width: 64px;\n  height: 64px;\n  margin: 0 auto 24px;\n}\n.mark > svg { display: block; width: 64px; height: 64px; }\n.status {\n  position: absolute;\n  right: -10px;\n  bottom: -6px;\n  display: grid;\n  place-items: center;\n  width: 28px;\n  height: 28px;\n  border: 3px solid var(--card);\n  border-radius: 50%;\n  background: var(--tone);\n}\n.status svg {\n  width: 14px;\n  height: 14px;\n  fill: none;\n  stroke: var(--card);\n  stroke-width: 2.4;\n  stroke-linecap: round;\n  stroke-linejoin: round;\n}\n.success { --tone: var(--success); }\n.neutral { --tone: var(--neutral); }\n.warning { --tone: var(--warning); }\nh1 {\n  margin: 0 0 8px;\n  font-size: 20px;\n  font-weight: 600;\n  letter-spacing: 0.01em;\n}\np { margin: 0; color: var(--sub); }\n.return {\n  display: block;\n  margin-top: 24px;\n  padding: 12px 16px;\n  border-radius: 12px;\n  background: var(--tone);\n  color: var(--card);\n  font-weight: 600;\n  text-decoration: none;\n}\n.return:active { opacity: 0.8; }\nfooter {\n  margin-top: 28px;\n  padding-top: 16px;\n  border-top: 1px solid var(--hair);\n  color: var(--sub);\n  font-size: 13px;\n}\n@keyframes rise {\n  from { opacity: 0; transform: translateY(8px); }\n  to { opacity: 1; transform: none; }\n}\n@media (prefers-reduced-motion: reduce) {\n  main { animation: none; }\n}\n</style>\n</head>\n<body>\n<main class=\"neutral\">\n  <div class=\"mark\">\n    <svg viewBox=\"0 0 110 110\" aria-hidden=\"true\">\n      <rect x=\"5\" y=\"5\" width=\"100\" height=\"100\" rx=\"22\" fill=\"#252525\" stroke=\"#A8DF8E\" stroke-width=\"5\"/>\n      <path d=\"M70.7787 22.2L39.1201 34.3382L70.7787 43.4418L39.1201 58.6144C69.0496 63.672 97.1824 67.8192 37.4 87\" fill=\"none\" stroke=\"#FFFFFF\" stroke-width=\"8\" stroke-linecap=\"round\"/>\n    </svg>\n    <span class=\"status\" aria-hidden=\"true\"><svg viewBox=\"0 0 16 16\"><path d=\"M4 8h8\"/></svg></span>\n  </div>\n  <h1>页面不存在</h1>\n  <p>这个地址只用于接收 Google 登录的回调。</p>\n  \n  <footer>可以关闭此页面了</footer>\n</main>\n</body>\n</html>\n"
+    },
+    {
+      "outcome": {
+        "ignored": true
+      },
+      "response": "HTTP/1.1 404 Not Found\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: 3447\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n<!doctype html>\n<html lang=\"zh-CN\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<meta name=\"color-scheme\" content=\"light dark\">\n<title>页面不存在 · 水杉输入法</title>\n<style>\n:root {\n  --bg: #f4f5f2;\n  --card: #ffffff;\n  --text: #1d1d1f;\n  --sub: #6b6f68;\n  --hair: rgba(0, 0, 0, 0.08);\n  --shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 12px 32px rgba(0, 0, 0, 0.06);\n  --success: #3a8a2e;\n  --neutral: #6b6f68;\n  --warning: #c2570c;\n}\n@media (prefers-color-scheme: dark) {\n  :root {\n    --bg: #161716;\n    --card: #222322;\n    --text: #f2f3f0;\n    --sub: #a3a79f;\n    --hair: rgba(255, 255, 255, 0.08);\n    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 32px rgba(0, 0, 0, 0.35);\n    --success: #a8df8e;\n    --neutral: #a3a79f;\n    --warning: #f5a05f;\n  }\n}\n* { box-sizing: border-box; }\nhtml, body { height: 100%; margin: 0; }\nbody {\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  padding: 24px;\n  background: var(--bg);\n  color: var(--text);\n  font: 15px/1.6 -apple-system, BlinkMacSystemFont, \"PingFang SC\", \"Microsoft YaHei\", \"Noto Sans SC\", system-ui, sans-serif;\n  -webkit-font-smoothing: antialiased;\n}\nmain {\n  width: 100%;\n  max-width: 400px;\n  padding: 40px 32px 28px;\n  border: 1px solid var(--hair);\n  border-radius: 20px;\n  background: var(--card);\n  box-shadow: var(--shadow);\n  text-align: center;\n  animation: rise 0.36s cubic-bezier(0.2, 0.8, 0.2, 1) both;\n}\n.mark {\n  position: relative;\n  width: 64px;\n  height: 64px;\n  margin: 0 auto 24px;\n}\n.mark > svg { display: block; width: 64px; height: 64px; }\n.status {\n  position: absolute;\n  right: -10px;\n  bottom: -6px;\n  display: grid;\n  place-items: center;\n  width: 28px;\n  height: 28px;\n  border: 3px solid var(--card);\n  border-radius: 50%;\n  background: var(--tone);\n}\n.status svg {\n  width: 14px;\n  height: 14px;\n  fill: none;\n  stroke: var(--card);\n  stroke-width: 2.4;\n  stroke-linecap: round;\n  stroke-linejoin: round;\n}\n.success { --tone: var(--success); }\n.neutral { --tone: var(--neutral); }\n.warning { --tone: var(--warning); }\nh1 {\n  margin: 0 0 8px;\n  font-size: 20px;\n  font-weight: 600;\n  letter-spacing: 0.01em;\n}\np { margin: 0; color: var(--sub); }\n.return {\n  display: block;\n  margin-top: 24px;\n  padding: 12px 16px;\n  border-radius: 12px;\n  background: var(--tone);\n  color: var(--card);\n  font-weight: 600;\n  text-decoration: none;\n}\n.return:active { opacity: 0.8; }\nfooter {\n  margin-top: 28px;\n  padding-top: 16px;\n  border-top: 1px solid var(--hair);\n  color: var(--sub);\n  font-size: 13px;\n}\n@keyframes rise {\n  from { opacity: 0; transform: translateY(8px); }\n  to { opacity: 1; transform: none; }\n}\n@media (prefers-reduced-motion: reduce) {\n  main { animation: none; }\n}\n</style>\n</head>\n<body>\n<main class=\"neutral\">\n  <div class=\"mark\">\n    <svg viewBox=\"0 0 110 110\" aria-hidden=\"true\">\n      <rect x=\"5\" y=\"5\" width=\"100\" height=\"100\" rx=\"22\" fill=\"#252525\" stroke=\"#A8DF8E\" stroke-width=\"5\"/>\n      <path d=\"M70.7787 22.2L39.1201 34.3382L70.7787 43.4418L39.1201 58.6144C69.0496 63.672 97.1824 67.8192 37.4 87\" fill=\"none\" stroke=\"#FFFFFF\" stroke-width=\"8\" stroke-linecap=\"round\"/>\n    </svg>\n    <span class=\"status\" aria-hidden=\"true\"><svg viewBox=\"0 0 16 16\"><path d=\"M4 8h8\"/></svg></span>\n  </div>\n  <h1>页面不存在</h1>\n  <p>这个地址只用于接收 Google 登录的回调。</p>\n  \n  <footer>可以关闭此页面了</footer>\n</main>\n</body>\n</html>\n"
+    },
+    {
+      "outcome": {
+        "ignored": true
+      },
+      "response": "HTTP/1.1 404 Not Found\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: 3447\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n<!doctype html>\n<html lang=\"zh-CN\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<meta name=\"color-scheme\" content=\"light dark\">\n<title>页面不存在 · 水杉输入法</title>\n<style>\n:root {\n  --bg: #f4f5f2;\n  --card: #ffffff;\n  --text: #1d1d1f;\n  --sub: #6b6f68;\n  --hair: rgba(0, 0, 0, 0.08);\n  --shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 12px 32px rgba(0, 0, 0, 0.06);\n  --success: #3a8a2e;\n  --neutral: #6b6f68;\n  --warning: #c2570c;\n}\n@media (prefers-color-scheme: dark) {\n  :root {\n    --bg: #161716;\n    --card: #222322;\n    --text: #f2f3f0;\n    --sub: #a3a79f;\n    --hair: rgba(255, 255, 255, 0.08);\n    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 32px rgba(0, 0, 0, 0.35);\n    --success: #a8df8e;\n    --neutral: #a3a79f;\n    --warning: #f5a05f;\n  }\n}\n* { box-sizing: border-box; }\nhtml, body { height: 100%; margin: 0; }\nbody {\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  padding: 24px;\n  background: var(--bg);\n  color: var(--text);\n  font: 15px/1.6 -apple-system, BlinkMacSystemFont, \"PingFang SC\", \"Microsoft YaHei\", \"Noto Sans SC\", system-ui, sans-serif;\n  -webkit-font-smoothing: antialiased;\n}\nmain {\n  width: 100%;\n  max-width: 400px;\n  padding: 40px 32px 28px;\n  border: 1px solid var(--hair);\n  border-radius: 20px;\n  background: var(--card);\n  box-shadow: var(--shadow);\n  text-align: center;\n  animation: rise 0.36s cubic-bezier(0.2, 0.8, 0.2, 1) both;\n}\n.mark {\n  position: relative;\n  width: 64px;\n  height: 64px;\n  margin: 0 auto 24px;\n}\n.mark > svg { display: block; width: 64px; height: 64px; }\n.status {\n  position: absolute;\n  right: -10px;\n  bottom: -6px;\n  display: grid;\n  place-items: center;\n  width: 28px;\n  height: 28px;\n  border: 3px solid var(--card);\n  border-radius: 50%;\n  background: var(--tone);\n}\n.status svg {\n  width: 14px;\n  height: 14px;\n  fill: none;\n  stroke: var(--card);\n  stroke-width: 2.4;\n  stroke-linecap: round;\n  stroke-linejoin: round;\n}\n.success { --tone: var(--success); }\n.neutral { --tone: var(--neutral); }\n.warning { --tone: var(--warning); }\nh1 {\n  margin: 0 0 8px;\n  font-size: 20px;\n  font-weight: 600;\n  letter-spacing: 0.01em;\n}\np { margin: 0; color: var(--sub); }\n.return {\n  display: block;\n  margin-top: 24px;\n  padding: 12px 16px;\n  border-radius: 12px;\n  background: var(--tone);\n  color: var(--card);\n  font-weight: 600;\n  text-decoration: none;\n}\n.return:active { opacity: 0.8; }\nfooter {\n  margin-top: 28px;\n  padding-top: 16px;\n  border-top: 1px solid var(--hair);\n  color: var(--sub);\n  font-size: 13px;\n}\n@keyframes rise {\n  from { opacity: 0; transform: translateY(8px); }\n  to { opacity: 1; transform: none; }\n}\n@media (prefers-reduced-motion: reduce) {\n  main { animation: none; }\n}\n</style>\n</head>\n<body>\n<main class=\"neutral\">\n  <div class=\"mark\">\n    <svg viewBox=\"0 0 110 110\" aria-hidden=\"true\">\n      <rect x=\"5\" y=\"5\" width=\"100\" height=\"100\" rx=\"22\" fill=\"#252525\" stroke=\"#A8DF8E\" stroke-width=\"5\"/>\n      <path d=\"M70.7787 22.2L39.1201 34.3382L70.7787 43.4418L39.1201 58.6144C69.0496 63.672 97.1824 67.8192 37.4 87\" fill=\"none\" stroke=\"#FFFFFF\" stroke-width=\"8\" stroke-linecap=\"round\"/>\n    </svg>\n    <span class=\"status\" aria-hidden=\"true\"><svg viewBox=\"0 0 16 16\"><path d=\"M4 8h8\"/></svg></span>\n  </div>\n  <h1>页面不存在</h1>\n  <p>这个地址只用于接收 Google 登录的回调。</p>\n  \n  <footer>可以关闭此页面了</footer>\n</main>\n</body>\n</html>\n"
+    },
+    {
+      "outcome": {
+        "code": "4/0Asynthetic"
+      },
+      "response": "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: 3474\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n<!doctype html>\n<html lang=\"zh-CN\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<meta name=\"color-scheme\" content=\"light dark\">\n<title>已收到 Google 授权 · 水杉输入法</title>\n<style>\n:root {\n  --bg: #f4f5f2;\n  --card: #ffffff;\n  --text: #1d1d1f;\n  --sub: #6b6f68;\n  --hair: rgba(0, 0, 0, 0.08);\n  --shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 12px 32px rgba(0, 0, 0, 0.06);\n  --success: #3a8a2e;\n  --neutral: #6b6f68;\n  --warning: #c2570c;\n}\n@media (prefers-color-scheme: dark) {\n  :root {\n    --bg: #161716;\n    --card: #222322;\n    --text: #f2f3f0;\n    --sub: #a3a79f;\n    --hair: rgba(255, 255, 255, 0.08);\n    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 32px rgba(0, 0, 0, 0.35);\n    --success: #a8df8e;\n    --neutral: #a3a79f;\n    --warning: #f5a05f;\n  }\n}\n* { box-sizing: border-box; }\nhtml, body { height: 100%; margin: 0; }\nbody {\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  padding: 24px;\n  background: var(--bg);\n  color: var(--text);\n  font: 15px/1.6 -apple-system, BlinkMacSystemFont, \"PingFang SC\", \"Microsoft YaHei\", \"Noto Sans SC\", system-ui, sans-serif;\n  -webkit-font-smoothing: antialiased;\n}\nmain {\n  width: 100%;\n  max-width: 400px;\n  padding: 40px 32px 28px;\n  border: 1px solid var(--hair);\n  border-radius: 20px;\n  background: var(--card);\n  box-shadow: var(--shadow);\n  text-align: center;\n  animation: rise 0.36s cubic-bezier(0.2, 0.8, 0.2, 1) both;\n}\n.mark {\n  position: relative;\n  width: 64px;\n  height: 64px;\n  margin: 0 auto 24px;\n}\n.mark > svg { display: block; width: 64px; height: 64px; }\n.status {\n  position: absolute;\n  right: -10px;\n  bottom: -6px;\n  display: grid;\n  place-items: center;\n  width: 28px;\n  height: 28px;\n  border: 3px solid var(--card);\n  border-radius: 50%;\n  background: var(--tone);\n}\n.status svg {\n  width: 14px;\n  height: 14px;\n  fill: none;\n  stroke: var(--card);\n  stroke-width: 2.4;\n  stroke-linecap: round;\n  stroke-linejoin: round;\n}\n.success { --tone: var(--success); }\n.neutral { --tone: var(--neutral); }\n.warning { --tone: var(--warning); }\nh1 {\n  margin: 0 0 8px;\n  font-size: 20px;\n  font-weight: 600;\n  letter-spacing: 0.01em;\n}\np { margin: 0; color: var(--sub); }\n.return {\n  display: block;\n  margin-top: 24px;\n  padding: 12px 16px;\n  border-radius: 12px;\n  background: var(--tone);\n  color: var(--card);\n  font-weight: 600;\n  text-decoration: none;\n}\n.return:active { opacity: 0.8; }\nfooter {\n  margin-top: 28px;\n  padding-top: 16px;\n  border-top: 1px solid var(--hair);\n  color: var(--sub);\n  font-size: 13px;\n}\n@keyframes rise {\n  from { opacity: 0; transform: translateY(8px); }\n  to { opacity: 1; transform: none; }\n}\n@media (prefers-reduced-motion: reduce) {\n  main { animation: none; }\n}\n</style>\n</head>\n<body>\n<main class=\"success\">\n  <div class=\"mark\">\n    <svg viewBox=\"0 0 110 110\" aria-hidden=\"true\">\n      <rect x=\"5\" y=\"5\" width=\"100\" height=\"100\" rx=\"22\" fill=\"#252525\" stroke=\"#A8DF8E\" stroke-width=\"5\"/>\n      <path d=\"M70.7787 22.2L39.1201 34.3382L70.7787 43.4418L39.1201 58.6144C69.0496 63.672 97.1824 67.8192 37.4 87\" fill=\"none\" stroke=\"#FFFFFF\" stroke-width=\"8\" stroke-linecap=\"round\"/>\n    </svg>\n    <span class=\"status\" aria-hidden=\"true\"><svg viewBox=\"0 0 16 16\"><path d=\"M3.5 8.5l3 3 6-7\"/></svg></span>\n  </div>\n  <h1>已收到 Google 授权</h1>\n  <p>请回到水杉输入法，登录会在那里完成。</p>\n  \n  <footer>可以关闭此页面了</footer>\n</main>\n</body>\n</html>\n"
+    },
+    {
+      "outcome": {
+        "code": "code"
+      },
+      "response": "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: 3474\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n<!doctype html>\n<html lang=\"zh-CN\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<meta name=\"color-scheme\" content=\"light dark\">\n<title>已收到 Google 授权 · 水杉输入法</title>\n<style>\n:root {\n  --bg: #f4f5f2;\n  --card: #ffffff;\n  --text: #1d1d1f;\n  --sub: #6b6f68;\n  --hair: rgba(0, 0, 0, 0.08);\n  --shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 12px 32px rgba(0, 0, 0, 0.06);\n  --success: #3a8a2e;\n  --neutral: #6b6f68;\n  --warning: #c2570c;\n}\n@media (prefers-color-scheme: dark) {\n  :root {\n    --bg: #161716;\n    --card: #222322;\n    --text: #f2f3f0;\n    --sub: #a3a79f;\n    --hair: rgba(255, 255, 255, 0.08);\n    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 32px rgba(0, 0, 0, 0.35);\n    --success: #a8df8e;\n    --neutral: #a3a79f;\n    --warning: #f5a05f;\n  }\n}\n* { box-sizing: border-box; }\nhtml, body { height: 100%; margin: 0; }\nbody {\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  padding: 24px;\n  background: var(--bg);\n  color: var(--text);\n  font: 15px/1.6 -apple-system, BlinkMacSystemFont, \"PingFang SC\", \"Microsoft YaHei\", \"Noto Sans SC\", system-ui, sans-serif;\n  -webkit-font-smoothing: antialiased;\n}\nmain {\n  width: 100%;\n  max-width: 400px;\n  padding: 40px 32px 28px;\n  border: 1px solid var(--hair);\n  border-radius: 20px;\n  background: var(--card);\n  box-shadow: var(--shadow);\n  text-align: center;\n  animation: rise 0.36s cubic-bezier(0.2, 0.8, 0.2, 1) both;\n}\n.mark {\n  position: relative;\n  width: 64px;\n  height: 64px;\n  margin: 0 auto 24px;\n}\n.mark > svg { display: block; width: 64px; height: 64px; }\n.status {\n  position: absolute;\n  right: -10px;\n  bottom: -6px;\n  display: grid;\n  place-items: center;\n  width: 28px;\n  height: 28px;\n  border: 3px solid var(--card);\n  border-radius: 50%;\n  background: var(--tone);\n}\n.status svg {\n  width: 14px;\n  height: 14px;\n  fill: none;\n  stroke: var(--card);\n  stroke-width: 2.4;\n  stroke-linecap: round;\n  stroke-linejoin: round;\n}\n.success { --tone: var(--success); }\n.neutral { --tone: var(--neutral); }\n.warning { --tone: var(--warning); }\nh1 {\n  margin: 0 0 8px;\n  font-size: 20px;\n  font-weight: 600;\n  letter-spacing: 0.01em;\n}\np { margin: 0; color: var(--sub); }\n.return {\n  display: block;\n  margin-top: 24px;\n  padding: 12px 16px;\n  border-radius: 12px;\n  background: var(--tone);\n  color: var(--card);\n  font-weight: 600;\n  text-decoration: none;\n}\n.return:active { opacity: 0.8; }\nfooter {\n  margin-top: 28px;\n  padding-top: 16px;\n  border-top: 1px solid var(--hair);\n  color: var(--sub);\n  font-size: 13px;\n}\n@keyframes rise {\n  from { opacity: 0; transform: translateY(8px); }\n  to { opacity: 1; transform: none; }\n}\n@media (prefers-reduced-motion: reduce) {\n  main { animation: none; }\n}\n</style>\n</head>\n<body>\n<main class=\"success\">\n  <div class=\"mark\">\n    <svg viewBox=\"0 0 110 110\" aria-hidden=\"true\">\n      <rect x=\"5\" y=\"5\" width=\"100\" height=\"100\" rx=\"22\" fill=\"#252525\" stroke=\"#A8DF8E\" stroke-width=\"5\"/>\n      <path d=\"M70.7787 22.2L39.1201 34.3382L70.7787 43.4418L39.1201 58.6144C69.0496 63.672 97.1824 67.8192 37.4 87\" fill=\"none\" stroke=\"#FFFFFF\" stroke-width=\"8\" stroke-linecap=\"round\"/>\n    </svg>\n    <span class=\"status\" aria-hidden=\"true\"><svg viewBox=\"0 0 16 16\"><path d=\"M3.5 8.5l3 3 6-7\"/></svg></span>\n  </div>\n  <h1>已收到 Google 授权</h1>\n  <p>请回到水杉输入法，登录会在那里完成。</p>\n  \n  <footer>可以关闭此页面了</footer>\n</main>\n</body>\n</html>\n"
+    },
+    {
+      "outcome": {
+        "error": "account_cancelled"
+      },
+      "response": "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: 3467\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n<!doctype html>\n<html lang=\"zh-CN\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<meta name=\"color-scheme\" content=\"light dark\">\n<title>已取消 Google 登录 · 水杉输入法</title>\n<style>\n:root {\n  --bg: #f4f5f2;\n  --card: #ffffff;\n  --text: #1d1d1f;\n  --sub: #6b6f68;\n  --hair: rgba(0, 0, 0, 0.08);\n  --shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 12px 32px rgba(0, 0, 0, 0.06);\n  --success: #3a8a2e;\n  --neutral: #6b6f68;\n  --warning: #c2570c;\n}\n@media (prefers-color-scheme: dark) {\n  :root {\n    --bg: #161716;\n    --card: #222322;\n    --text: #f2f3f0;\n    --sub: #a3a79f;\n    --hair: rgba(255, 255, 255, 0.08);\n    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 32px rgba(0, 0, 0, 0.35);\n    --success: #a8df8e;\n    --neutral: #a3a79f;\n    --warning: #f5a05f;\n  }\n}\n* { box-sizing: border-box; }\nhtml, body { height: 100%; margin: 0; }\nbody {\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  padding: 24px;\n  background: var(--bg);\n  color: var(--text);\n  font: 15px/1.6 -apple-system, BlinkMacSystemFont, \"PingFang SC\", \"Microsoft YaHei\", \"Noto Sans SC\", system-ui, sans-serif;\n  -webkit-font-smoothing: antialiased;\n}\nmain {\n  width: 100%;\n  max-width: 400px;\n  padding: 40px 32px 28px;\n  border: 1px solid var(--hair);\n  border-radius: 20px;\n  background: var(--card);\n  box-shadow: var(--shadow);\n  text-align: center;\n  animation: rise 0.36s cubic-bezier(0.2, 0.8, 0.2, 1) both;\n}\n.mark {\n  position: relative;\n  width: 64px;\n  height: 64px;\n  margin: 0 auto 24px;\n}\n.mark > svg { display: block; width: 64px; height: 64px; }\n.status {\n  position: absolute;\n  right: -10px;\n  bottom: -6px;\n  display: grid;\n  place-items: center;\n  width: 28px;\n  height: 28px;\n  border: 3px solid var(--card);\n  border-radius: 50%;\n  background: var(--tone);\n}\n.status svg {\n  width: 14px;\n  height: 14px;\n  fill: none;\n  stroke: var(--card);\n  stroke-width: 2.4;\n  stroke-linecap: round;\n  stroke-linejoin: round;\n}\n.success { --tone: var(--success); }\n.neutral { --tone: var(--neutral); }\n.warning { --tone: var(--warning); }\nh1 {\n  margin: 0 0 8px;\n  font-size: 20px;\n  font-weight: 600;\n  letter-spacing: 0.01em;\n}\np { margin: 0; color: var(--sub); }\n.return {\n  display: block;\n  margin-top: 24px;\n  padding: 12px 16px;\n  border-radius: 12px;\n  background: var(--tone);\n  color: var(--card);\n  font-weight: 600;\n  text-decoration: none;\n}\n.return:active { opacity: 0.8; }\nfooter {\n  margin-top: 28px;\n  padding-top: 16px;\n  border-top: 1px solid var(--hair);\n  color: var(--sub);\n  font-size: 13px;\n}\n@keyframes rise {\n  from { opacity: 0; transform: translateY(8px); }\n  to { opacity: 1; transform: none; }\n}\n@media (prefers-reduced-motion: reduce) {\n  main { animation: none; }\n}\n</style>\n</head>\n<body>\n<main class=\"neutral\">\n  <div class=\"mark\">\n    <svg viewBox=\"0 0 110 110\" aria-hidden=\"true\">\n      <rect x=\"5\" y=\"5\" width=\"100\" height=\"100\" rx=\"22\" fill=\"#252525\" stroke=\"#A8DF8E\" stroke-width=\"5\"/>\n      <path d=\"M70.7787 22.2L39.1201 34.3382L70.7787 43.4418L39.1201 58.6144C69.0496 63.672 97.1824 67.8192 37.4 87\" fill=\"none\" stroke=\"#FFFFFF\" stroke-width=\"8\" stroke-linecap=\"round\"/>\n    </svg>\n    <span class=\"status\" aria-hidden=\"true\"><svg viewBox=\"0 0 16 16\"><path d=\"M4 8h8\"/></svg></span>\n  </div>\n  <h1>已取消 Google 登录</h1>\n  <p>请回到水杉输入法，需要时可以重新登录。</p>\n  \n  <footer>可以关闭此页面了</footer>\n</main>\n</body>\n</html>\n"
+    },
+    {
+      "outcome": {
+        "error": "account_cancelled"
+      },
+      "response": "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: 3467\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n<!doctype html>\n<html lang=\"zh-CN\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<meta name=\"color-scheme\" content=\"light dark\">\n<title>已取消 Google 登录 · 水杉输入法</title>\n<style>\n:root {\n  --bg: #f4f5f2;\n  --card: #ffffff;\n  --text: #1d1d1f;\n  --sub: #6b6f68;\n  --hair: rgba(0, 0, 0, 0.08);\n  --shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 12px 32px rgba(0, 0, 0, 0.06);\n  --success: #3a8a2e;\n  --neutral: #6b6f68;\n  --warning: #c2570c;\n}\n@media (prefers-color-scheme: dark) {\n  :root {\n    --bg: #161716;\n    --card: #222322;\n    --text: #f2f3f0;\n    --sub: #a3a79f;\n    --hair: rgba(255, 255, 255, 0.08);\n    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 32px rgba(0, 0, 0, 0.35);\n    --success: #a8df8e;\n    --neutral: #a3a79f;\n    --warning: #f5a05f;\n  }\n}\n* { box-sizing: border-box; }\nhtml, body { height: 100%; margin: 0; }\nbody {\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  padding: 24px;\n  background: var(--bg);\n  color: var(--text);\n  font: 15px/1.6 -apple-system, BlinkMacSystemFont, \"PingFang SC\", \"Microsoft YaHei\", \"Noto Sans SC\", system-ui, sans-serif;\n  -webkit-font-smoothing: antialiased;\n}\nmain {\n  width: 100%;\n  max-width: 400px;\n  padding: 40px 32px 28px;\n  border: 1px solid var(--hair);\n  border-radius: 20px;\n  background: var(--card);\n  box-shadow: var(--shadow);\n  text-align: center;\n  animation: rise 0.36s cubic-bezier(0.2, 0.8, 0.2, 1) both;\n}\n.mark {\n  position: relative;\n  width: 64px;\n  height: 64px;\n  margin: 0 auto 24px;\n}\n.mark > svg { display: block; width: 64px; height: 64px; }\n.status {\n  position: absolute;\n  right: -10px;\n  bottom: -6px;\n  display: grid;\n  place-items: center;\n  width: 28px;\n  height: 28px;\n  border: 3px solid var(--card);\n  border-radius: 50%;\n  background: var(--tone);\n}\n.status svg {\n  width: 14px;\n  height: 14px;\n  fill: none;\n  stroke: var(--card);\n  stroke-width: 2.4;\n  stroke-linecap: round;\n  stroke-linejoin: round;\n}\n.success { --tone: var(--success); }\n.neutral { --tone: var(--neutral); }\n.warning { --tone: var(--warning); }\nh1 {\n  margin: 0 0 8px;\n  font-size: 20px;\n  font-weight: 600;\n  letter-spacing: 0.01em;\n}\np { margin: 0; color: var(--sub); }\n.return {\n  display: block;\n  margin-top: 24px;\n  padding: 12px 16px;\n  border-radius: 12px;\n  background: var(--tone);\n  color: var(--card);\n  font-weight: 600;\n  text-decoration: none;\n}\n.return:active { opacity: 0.8; }\nfooter {\n  margin-top: 28px;\n  padding-top: 16px;\n  border-top: 1px solid var(--hair);\n  color: var(--sub);\n  font-size: 13px;\n}\n@keyframes rise {\n  from { opacity: 0; transform: translateY(8px); }\n  to { opacity: 1; transform: none; }\n}\n@media (prefers-reduced-motion: reduce) {\n  main { animation: none; }\n}\n</style>\n</head>\n<body>\n<main class=\"neutral\">\n  <div class=\"mark\">\n    <svg viewBox=\"0 0 110 110\" aria-hidden=\"true\">\n      <rect x=\"5\" y=\"5\" width=\"100\" height=\"100\" rx=\"22\" fill=\"#252525\" stroke=\"#A8DF8E\" stroke-width=\"5\"/>\n      <path d=\"M70.7787 22.2L39.1201 34.3382L70.7787 43.4418L39.1201 58.6144C69.0496 63.672 97.1824 67.8192 37.4 87\" fill=\"none\" stroke=\"#FFFFFF\" stroke-width=\"8\" stroke-linecap=\"round\"/>\n    </svg>\n    <span class=\"status\" aria-hidden=\"true\"><svg viewBox=\"0 0 16 16\"><path d=\"M4 8h8\"/></svg></span>\n  </div>\n  <h1>已取消 Google 登录</h1>\n  <p>请回到水杉输入法，需要时可以重新登录。</p>\n  \n  <footer>可以关闭此页面了</footer>\n</main>\n</body>\n</html>\n"
+    },
+    {
+      "outcome": {
+        "error": "account_cancelled"
+      },
+      "response": "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: 3467\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n<!doctype html>\n<html lang=\"zh-CN\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<meta name=\"color-scheme\" content=\"light dark\">\n<title>已取消 Google 登录 · 水杉输入法</title>\n<style>\n:root {\n  --bg: #f4f5f2;\n  --card: #ffffff;\n  --text: #1d1d1f;\n  --sub: #6b6f68;\n  --hair: rgba(0, 0, 0, 0.08);\n  --shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 12px 32px rgba(0, 0, 0, 0.06);\n  --success: #3a8a2e;\n  --neutral: #6b6f68;\n  --warning: #c2570c;\n}\n@media (prefers-color-scheme: dark) {\n  :root {\n    --bg: #161716;\n    --card: #222322;\n    --text: #f2f3f0;\n    --sub: #a3a79f;\n    --hair: rgba(255, 255, 255, 0.08);\n    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 32px rgba(0, 0, 0, 0.35);\n    --success: #a8df8e;\n    --neutral: #a3a79f;\n    --warning: #f5a05f;\n  }\n}\n* { box-sizing: border-box; }\nhtml, body { height: 100%; margin: 0; }\nbody {\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  padding: 24px;\n  background: var(--bg);\n  color: var(--text);\n  font: 15px/1.6 -apple-system, BlinkMacSystemFont, \"PingFang SC\", \"Microsoft YaHei\", \"Noto Sans SC\", system-ui, sans-serif;\n  -webkit-font-smoothing: antialiased;\n}\nmain {\n  width: 100%;\n  max-width: 400px;\n  padding: 40px 32px 28px;\n  border: 1px solid var(--hair);\n  border-radius: 20px;\n  background: var(--card);\n  box-shadow: var(--shadow);\n  text-align: center;\n  animation: rise 0.36s cubic-bezier(0.2, 0.8, 0.2, 1) both;\n}\n.mark {\n  position: relative;\n  width: 64px;\n  height: 64px;\n  margin: 0 auto 24px;\n}\n.mark > svg { display: block; width: 64px; height: 64px; }\n.status {\n  position: absolute;\n  right: -10px;\n  bottom: -6px;\n  display: grid;\n  place-items: center;\n  width: 28px;\n  height: 28px;\n  border: 3px solid var(--card);\n  border-radius: 50%;\n  background: var(--tone);\n}\n.status svg {\n  width: 14px;\n  height: 14px;\n  fill: none;\n  stroke: var(--card);\n  stroke-width: 2.4;\n  stroke-linecap: round;\n  stroke-linejoin: round;\n}\n.success { --tone: var(--success); }\n.neutral { --tone: var(--neutral); }\n.warning { --tone: var(--warning); }\nh1 {\n  margin: 0 0 8px;\n  font-size: 20px;\n  font-weight: 600;\n  letter-spacing: 0.01em;\n}\np { margin: 0; color: var(--sub); }\n.return {\n  display: block;\n  margin-top: 24px;\n  padding: 12px 16px;\n  border-radius: 12px;\n  background: var(--tone);\n  color: var(--card);\n  font-weight: 600;\n  text-decoration: none;\n}\n.return:active { opacity: 0.8; }\nfooter {\n  margin-top: 28px;\n  padding-top: 16px;\n  border-top: 1px solid var(--hair);\n  color: var(--sub);\n  font-size: 13px;\n}\n@keyframes rise {\n  from { opacity: 0; transform: translateY(8px); }\n  to { opacity: 1; transform: none; }\n}\n@media (prefers-reduced-motion: reduce) {\n  main { animation: none; }\n}\n</style>\n</head>\n<body>\n<main class=\"neutral\">\n  <div class=\"mark\">\n    <svg viewBox=\"0 0 110 110\" aria-hidden=\"true\">\n      <rect x=\"5\" y=\"5\" width=\"100\" height=\"100\" rx=\"22\" fill=\"#252525\" stroke=\"#A8DF8E\" stroke-width=\"5\"/>\n      <path d=\"M70.7787 22.2L39.1201 34.3382L70.7787 43.4418L39.1201 58.6144C69.0496 63.672 97.1824 67.8192 37.4 87\" fill=\"none\" stroke=\"#FFFFFF\" stroke-width=\"8\" stroke-linecap=\"round\"/>\n    </svg>\n    <span class=\"status\" aria-hidden=\"true\"><svg viewBox=\"0 0 16 16\"><path d=\"M4 8h8\"/></svg></span>\n  </div>\n  <h1>已取消 Google 登录</h1>\n  <p>请回到水杉输入法，需要时可以重新登录。</p>\n  \n  <footer>可以关闭此页面了</footer>\n</main>\n</body>\n</html>\n"
+    },
+    {
+      "outcome": {
+        "error": "account_unavailable"
+      },
+      "response": "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: 3457\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n<!doctype html>\n<html lang=\"zh-CN\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<meta name=\"color-scheme\" content=\"light dark\">\n<title>Google 登录未完成 · 水杉输入法</title>\n<style>\n:root {\n  --bg: #f4f5f2;\n  --card: #ffffff;\n  --text: #1d1d1f;\n  --sub: #6b6f68;\n  --hair: rgba(0, 0, 0, 0.08);\n  --shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 12px 32px rgba(0, 0, 0, 0.06);\n  --success: #3a8a2e;\n  --neutral: #6b6f68;\n  --warning: #c2570c;\n}\n@media (prefers-color-scheme: dark) {\n  :root {\n    --bg: #161716;\n    --card: #222322;\n    --text: #f2f3f0;\n    --sub: #a3a79f;\n    --hair: rgba(255, 255, 255, 0.08);\n    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 32px rgba(0, 0, 0, 0.35);\n    --success: #a8df8e;\n    --neutral: #a3a79f;\n    --warning: #f5a05f;\n  }\n}\n* { box-sizing: border-box; }\nhtml, body { height: 100%; margin: 0; }\nbody {\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  padding: 24px;\n  background: var(--bg);\n  color: var(--text);\n  font: 15px/1.6 -apple-system, BlinkMacSystemFont, \"PingFang SC\", \"Microsoft YaHei\", \"Noto Sans SC\", system-ui, sans-serif;\n  -webkit-font-smoothing: antialiased;\n}\nmain {\n  width: 100%;\n  max-width: 400px;\n  padding: 40px 32px 28px;\n  border: 1px solid var(--hair);\n  border-radius: 20px;\n  background: var(--card);\n  box-shadow: var(--shadow);\n  text-align: center;\n  animation: rise 0.36s cubic-bezier(0.2, 0.8, 0.2, 1) both;\n}\n.mark {\n  position: relative;\n  width: 64px;\n  height: 64px;\n  margin: 0 auto 24px;\n}\n.mark > svg { display: block; width: 64px; height: 64px; }\n.status {\n  position: absolute;\n  right: -10px;\n  bottom: -6px;\n  display: grid;\n  place-items: center;\n  width: 28px;\n  height: 28px;\n  border: 3px solid var(--card);\n  border-radius: 50%;\n  background: var(--tone);\n}\n.status svg {\n  width: 14px;\n  height: 14px;\n  fill: none;\n  stroke: var(--card);\n  stroke-width: 2.4;\n  stroke-linecap: round;\n  stroke-linejoin: round;\n}\n.success { --tone: var(--success); }\n.neutral { --tone: var(--neutral); }\n.warning { --tone: var(--warning); }\nh1 {\n  margin: 0 0 8px;\n  font-size: 20px;\n  font-weight: 600;\n  letter-spacing: 0.01em;\n}\np { margin: 0; color: var(--sub); }\n.return {\n  display: block;\n  margin-top: 24px;\n  padding: 12px 16px;\n  border-radius: 12px;\n  background: var(--tone);\n  color: var(--card);\n  font-weight: 600;\n  text-decoration: none;\n}\n.return:active { opacity: 0.8; }\nfooter {\n  margin-top: 28px;\n  padding-top: 16px;\n  border-top: 1px solid var(--hair);\n  color: var(--sub);\n  font-size: 13px;\n}\n@keyframes rise {\n  from { opacity: 0; transform: translateY(8px); }\n  to { opacity: 1; transform: none; }\n}\n@media (prefers-reduced-motion: reduce) {\n  main { animation: none; }\n}\n</style>\n</head>\n<body>\n<main class=\"warning\">\n  <div class=\"mark\">\n    <svg viewBox=\"0 0 110 110\" aria-hidden=\"true\">\n      <rect x=\"5\" y=\"5\" width=\"100\" height=\"100\" rx=\"22\" fill=\"#252525\" stroke=\"#A8DF8E\" stroke-width=\"5\"/>\n      <path d=\"M70.7787 22.2L39.1201 34.3382L70.7787 43.4418L39.1201 58.6144C69.0496 63.672 97.1824 67.8192 37.4 87\" fill=\"none\" stroke=\"#FFFFFF\" stroke-width=\"8\" stroke-linecap=\"round\"/>\n    </svg>\n    <span class=\"status\" aria-hidden=\"true\"><svg viewBox=\"0 0 16 16\"><path d=\"M8 3.5v5.5M8 12.25v.25\"/></svg></span>\n  </div>\n  <h1>Google 登录未完成</h1>\n  <p>请回到水杉输入法重试。</p>\n  \n  <footer>可以关闭此页面了</footer>\n</main>\n</body>\n</html>\n"
+    },
+    {
+      "outcome": {
+        "error": "account_unavailable"
+      },
+      "response": "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: 3457\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n<!doctype html>\n<html lang=\"zh-CN\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<meta name=\"color-scheme\" content=\"light dark\">\n<title>Google 登录未完成 · 水杉输入法</title>\n<style>\n:root {\n  --bg: #f4f5f2;\n  --card: #ffffff;\n  --text: #1d1d1f;\n  --sub: #6b6f68;\n  --hair: rgba(0, 0, 0, 0.08);\n  --shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 12px 32px rgba(0, 0, 0, 0.06);\n  --success: #3a8a2e;\n  --neutral: #6b6f68;\n  --warning: #c2570c;\n}\n@media (prefers-color-scheme: dark) {\n  :root {\n    --bg: #161716;\n    --card: #222322;\n    --text: #f2f3f0;\n    --sub: #a3a79f;\n    --hair: rgba(255, 255, 255, 0.08);\n    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 32px rgba(0, 0, 0, 0.35);\n    --success: #a8df8e;\n    --neutral: #a3a79f;\n    --warning: #f5a05f;\n  }\n}\n* { box-sizing: border-box; }\nhtml, body { height: 100%; margin: 0; }\nbody {\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  padding: 24px;\n  background: var(--bg);\n  color: var(--text);\n  font: 15px/1.6 -apple-system, BlinkMacSystemFont, \"PingFang SC\", \"Microsoft YaHei\", \"Noto Sans SC\", system-ui, sans-serif;\n  -webkit-font-smoothing: antialiased;\n}\nmain {\n  width: 100%;\n  max-width: 400px;\n  padding: 40px 32px 28px;\n  border: 1px solid var(--hair);\n  border-radius: 20px;\n  background: var(--card);\n  box-shadow: var(--shadow);\n  text-align: center;\n  animation: rise 0.36s cubic-bezier(0.2, 0.8, 0.2, 1) both;\n}\n.mark {\n  position: relative;\n  width: 64px;\n  height: 64px;\n  margin: 0 auto 24px;\n}\n.mark > svg { display: block; width: 64px; height: 64px; }\n.status {\n  position: absolute;\n  right: -10px;\n  bottom: -6px;\n  display: grid;\n  place-items: center;\n  width: 28px;\n  height: 28px;\n  border: 3px solid var(--card);\n  border-radius: 50%;\n  background: var(--tone);\n}\n.status svg {\n  width: 14px;\n  height: 14px;\n  fill: none;\n  stroke: var(--card);\n  stroke-width: 2.4;\n  stroke-linecap: round;\n  stroke-linejoin: round;\n}\n.success { --tone: var(--success); }\n.neutral { --tone: var(--neutral); }\n.warning { --tone: var(--warning); }\nh1 {\n  margin: 0 0 8px;\n  font-size: 20px;\n  font-weight: 600;\n  letter-spacing: 0.01em;\n}\np { margin: 0; color: var(--sub); }\n.return {\n  display: block;\n  margin-top: 24px;\n  padding: 12px 16px;\n  border-radius: 12px;\n  background: var(--tone);\n  color: var(--card);\n  font-weight: 600;\n  text-decoration: none;\n}\n.return:active { opacity: 0.8; }\nfooter {\n  margin-top: 28px;\n  padding-top: 16px;\n  border-top: 1px solid var(--hair);\n  color: var(--sub);\n  font-size: 13px;\n}\n@keyframes rise {\n  from { opacity: 0; transform: translateY(8px); }\n  to { opacity: 1; transform: none; }\n}\n@media (prefers-reduced-motion: reduce) {\n  main { animation: none; }\n}\n</style>\n</head>\n<body>\n<main class=\"warning\">\n  <div class=\"mark\">\n    <svg viewBox=\"0 0 110 110\" aria-hidden=\"true\">\n      <rect x=\"5\" y=\"5\" width=\"100\" height=\"100\" rx=\"22\" fill=\"#252525\" stroke=\"#A8DF8E\" stroke-width=\"5\"/>\n      <path d=\"M70.7787 22.2L39.1201 34.3382L70.7787 43.4418L39.1201 58.6144C69.0496 63.672 97.1824 67.8192 37.4 87\" fill=\"none\" stroke=\"#FFFFFF\" stroke-width=\"8\" stroke-linecap=\"round\"/>\n    </svg>\n    <span class=\"status\" aria-hidden=\"true\"><svg viewBox=\"0 0 16 16\"><path d=\"M8 3.5v5.5M8 12.25v.25\"/></svg></span>\n  </div>\n  <h1>Google 登录未完成</h1>\n  <p>请回到水杉输入法重试。</p>\n  \n  <footer>可以关闭此页面了</footer>\n</main>\n</body>\n</html>\n"
+    },
+    {
+      "outcome": {
+        "ignored": true
+      },
+      "response": "HTTP/1.1 404 Not Found\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: 3447\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n<!doctype html>\n<html lang=\"zh-CN\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<meta name=\"color-scheme\" content=\"light dark\">\n<title>页面不存在 · 水杉输入法</title>\n<style>\n:root {\n  --bg: #f4f5f2;\n  --card: #ffffff;\n  --text: #1d1d1f;\n  --sub: #6b6f68;\n  --hair: rgba(0, 0, 0, 0.08);\n  --shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 12px 32px rgba(0, 0, 0, 0.06);\n  --success: #3a8a2e;\n  --neutral: #6b6f68;\n  --warning: #c2570c;\n}\n@media (prefers-color-scheme: dark) {\n  :root {\n    --bg: #161716;\n    --card: #222322;\n    --text: #f2f3f0;\n    --sub: #a3a79f;\n    --hair: rgba(255, 255, 255, 0.08);\n    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 32px rgba(0, 0, 0, 0.35);\n    --success: #a8df8e;\n    --neutral: #a3a79f;\n    --warning: #f5a05f;\n  }\n}\n* { box-sizing: border-box; }\nhtml, body { height: 100%; margin: 0; }\nbody {\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  padding: 24px;\n  background: var(--bg);\n  color: var(--text);\n  font: 15px/1.6 -apple-system, BlinkMacSystemFont, \"PingFang SC\", \"Microsoft YaHei\", \"Noto Sans SC\", system-ui, sans-serif;\n  -webkit-font-smoothing: antialiased;\n}\nmain {\n  width: 100%;\n  max-width: 400px;\n  padding: 40px 32px 28px;\n  border: 1px solid var(--hair);\n  border-radius: 20px;\n  background: var(--card);\n  box-shadow: var(--shadow);\n  text-align: center;\n  animation: rise 0.36s cubic-bezier(0.2, 0.8, 0.2, 1) both;\n}\n.mark {\n  position: relative;\n  width: 64px;\n  height: 64px;\n  margin: 0 auto 24px;\n}\n.mark > svg { display: block; width: 64px; height: 64px; }\n.status {\n  position: absolute;\n  right: -10px;\n  bottom: -6px;\n  display: grid;\n  place-items: center;\n  width: 28px;\n  height: 28px;\n  border: 3px solid var(--card);\n  border-radius: 50%;\n  background: var(--tone);\n}\n.status svg {\n  width: 14px;\n  height: 14px;\n  fill: none;\n  stroke: var(--card);\n  stroke-width: 2.4;\n  stroke-linecap: round;\n  stroke-linejoin: round;\n}\n.success { --tone: var(--success); }\n.neutral { --tone: var(--neutral); }\n.warning { --tone: var(--warning); }\nh1 {\n  margin: 0 0 8px;\n  font-size: 20px;\n  font-weight: 600;\n  letter-spacing: 0.01em;\n}\np { margin: 0; color: var(--sub); }\n.return {\n  display: block;\n  margin-top: 24px;\n  padding: 12px 16px;\n  border-radius: 12px;\n  background: var(--tone);\n  color: var(--card);\n  font-weight: 600;\n  text-decoration: none;\n}\n.return:active { opacity: 0.8; }\nfooter {\n  margin-top: 28px;\n  padding-top: 16px;\n  border-top: 1px solid var(--hair);\n  color: var(--sub);\n  font-size: 13px;\n}\n@keyframes rise {\n  from { opacity: 0; transform: translateY(8px); }\n  to { opacity: 1; transform: none; }\n}\n@media (prefers-reduced-motion: reduce) {\n  main { animation: none; }\n}\n</style>\n</head>\n<body>\n<main class=\"neutral\">\n  <div class=\"mark\">\n    <svg viewBox=\"0 0 110 110\" aria-hidden=\"true\">\n      <rect x=\"5\" y=\"5\" width=\"100\" height=\"100\" rx=\"22\" fill=\"#252525\" stroke=\"#A8DF8E\" stroke-width=\"5\"/>\n      <path d=\"M70.7787 22.2L39.1201 34.3382L70.7787 43.4418L39.1201 58.6144C69.0496 63.672 97.1824 67.8192 37.4 87\" fill=\"none\" stroke=\"#FFFFFF\" stroke-width=\"8\" stroke-linecap=\"round\"/>\n    </svg>\n    <span class=\"status\" aria-hidden=\"true\"><svg viewBox=\"0 0 16 16\"><path d=\"M4 8h8\"/></svg></span>\n  </div>\n  <h1>页面不存在</h1>\n  <p>这个地址只用于接收 Google 登录的回调。</p>\n  \n  <footer>可以关闭此页面了</footer>\n</main>\n</body>\n</html>\n"
+    },
+    {
+      "outcome": {
+        "error": "account_unavailable"
+      },
+      "response": "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: 3457\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n<!doctype html>\n<html lang=\"zh-CN\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<meta name=\"color-scheme\" content=\"light dark\">\n<title>Google 登录未完成 · 水杉输入法</title>\n<style>\n:root {\n  --bg: #f4f5f2;\n  --card: #ffffff;\n  --text: #1d1d1f;\n  --sub: #6b6f68;\n  --hair: rgba(0, 0, 0, 0.08);\n  --shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 12px 32px rgba(0, 0, 0, 0.06);\n  --success: #3a8a2e;\n  --neutral: #6b6f68;\n  --warning: #c2570c;\n}\n@media (prefers-color-scheme: dark) {\n  :root {\n    --bg: #161716;\n    --card: #222322;\n    --text: #f2f3f0;\n    --sub: #a3a79f;\n    --hair: rgba(255, 255, 255, 0.08);\n    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 32px rgba(0, 0, 0, 0.35);\n    --success: #a8df8e;\n    --neutral: #a3a79f;\n    --warning: #f5a05f;\n  }\n}\n* { box-sizing: border-box; }\nhtml, body { height: 100%; margin: 0; }\nbody {\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  padding: 24px;\n  background: var(--bg);\n  color: var(--text);\n  font: 15px/1.6 -apple-system, BlinkMacSystemFont, \"PingFang SC\", \"Microsoft YaHei\", \"Noto Sans SC\", system-ui, sans-serif;\n  -webkit-font-smoothing: antialiased;\n}\nmain {\n  width: 100%;\n  max-width: 400px;\n  padding: 40px 32px 28px;\n  border: 1px solid var(--hair);\n  border-radius: 20px;\n  background: var(--card);\n  box-shadow: var(--shadow);\n  text-align: center;\n  animation: rise 0.36s cubic-bezier(0.2, 0.8, 0.2, 1) both;\n}\n.mark {\n  position: relative;\n  width: 64px;\n  height: 64px;\n  margin: 0 auto 24px;\n}\n.mark > svg { display: block; width: 64px; height: 64px; }\n.status {\n  position: absolute;\n  right: -10px;\n  bottom: -6px;\n  display: grid;\n  place-items: center;\n  width: 28px;\n  height: 28px;\n  border: 3px solid var(--card);\n  border-radius: 50%;\n  background: var(--tone);\n}\n.status svg {\n  width: 14px;\n  height: 14px;\n  fill: none;\n  stroke: var(--card);\n  stroke-width: 2.4;\n  stroke-linecap: round;\n  stroke-linejoin: round;\n}\n.success { --tone: var(--success); }\n.neutral { --tone: var(--neutral); }\n.warning { --tone: var(--warning); }\nh1 {\n  margin: 0 0 8px;\n  font-size: 20px;\n  font-weight: 600;\n  letter-spacing: 0.01em;\n}\np { margin: 0; color: var(--sub); }\n.return {\n  display: block;\n  margin-top: 24px;\n  padding: 12px 16px;\n  border-radius: 12px;\n  background: var(--tone);\n  color: var(--card);\n  font-weight: 600;\n  text-decoration: none;\n}\n.return:active { opacity: 0.8; }\nfooter {\n  margin-top: 28px;\n  padding-top: 16px;\n  border-top: 1px solid var(--hair);\n  color: var(--sub);\n  font-size: 13px;\n}\n@keyframes rise {\n  from { opacity: 0; transform: translateY(8px); }\n  to { opacity: 1; transform: none; }\n}\n@media (prefers-reduced-motion: reduce) {\n  main { animation: none; }\n}\n</style>\n</head>\n<body>\n<main class=\"warning\">\n  <div class=\"mark\">\n    <svg viewBox=\"0 0 110 110\" aria-hidden=\"true\">\n      <rect x=\"5\" y=\"5\" width=\"100\" height=\"100\" rx=\"22\" fill=\"#252525\" stroke=\"#A8DF8E\" stroke-width=\"5\"/>\n      <path d=\"M70.7787 22.2L39.1201 34.3382L70.7787 43.4418L39.1201 58.6144C69.0496 63.672 97.1824 67.8192 37.4 87\" fill=\"none\" stroke=\"#FFFFFF\" stroke-width=\"8\" stroke-linecap=\"round\"/>\n    </svg>\n    <span class=\"status\" aria-hidden=\"true\"><svg viewBox=\"0 0 16 16\"><path d=\"M8 3.5v5.5M8 12.25v.25\"/></svg></span>\n  </div>\n  <h1>Google 登录未完成</h1>\n  <p>请回到水杉输入法重试。</p>\n  \n  <footer>可以关闭此页面了</footer>\n</main>\n</body>\n</html>\n"
+    },
+    {
+      "outcome": {
+        "code": "a+b"
+      },
+      "response": "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: 3474\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n<!doctype html>\n<html lang=\"zh-CN\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<meta name=\"color-scheme\" content=\"light dark\">\n<title>已收到 Google 授权 · 水杉输入法</title>\n<style>\n:root {\n  --bg: #f4f5f2;\n  --card: #ffffff;\n  --text: #1d1d1f;\n  --sub: #6b6f68;\n  --hair: rgba(0, 0, 0, 0.08);\n  --shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 12px 32px rgba(0, 0, 0, 0.06);\n  --success: #3a8a2e;\n  --neutral: #6b6f68;\n  --warning: #c2570c;\n}\n@media (prefers-color-scheme: dark) {\n  :root {\n    --bg: #161716;\n    --card: #222322;\n    --text: #f2f3f0;\n    --sub: #a3a79f;\n    --hair: rgba(255, 255, 255, 0.08);\n    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 32px rgba(0, 0, 0, 0.35);\n    --success: #a8df8e;\n    --neutral: #a3a79f;\n    --warning: #f5a05f;\n  }\n}\n* { box-sizing: border-box; }\nhtml, body { height: 100%; margin: 0; }\nbody {\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  padding: 24px;\n  background: var(--bg);\n  color: var(--text);\n  font: 15px/1.6 -apple-system, BlinkMacSystemFont, \"PingFang SC\", \"Microsoft YaHei\", \"Noto Sans SC\", system-ui, sans-serif;\n  -webkit-font-smoothing: antialiased;\n}\nmain {\n  width: 100%;\n  max-width: 400px;\n  padding: 40px 32px 28px;\n  border: 1px solid var(--hair);\n  border-radius: 20px;\n  background: var(--card);\n  box-shadow: var(--shadow);\n  text-align: center;\n  animation: rise 0.36s cubic-bezier(0.2, 0.8, 0.2, 1) both;\n}\n.mark {\n  position: relative;\n  width: 64px;\n  height: 64px;\n  margin: 0 auto 24px;\n}\n.mark > svg { display: block; width: 64px; height: 64px; }\n.status {\n  position: absolute;\n  right: -10px;\n  bottom: -6px;\n  display: grid;\n  place-items: center;\n  width: 28px;\n  height: 28px;\n  border: 3px solid var(--card);\n  border-radius: 50%;\n  background: var(--tone);\n}\n.status svg {\n  width: 14px;\n  height: 14px;\n  fill: none;\n  stroke: var(--card);\n  stroke-width: 2.4;\n  stroke-linecap: round;\n  stroke-linejoin: round;\n}\n.success { --tone: var(--success); }\n.neutral { --tone: var(--neutral); }\n.warning { --tone: var(--warning); }\nh1 {\n  margin: 0 0 8px;\n  font-size: 20px;\n  font-weight: 600;\n  letter-spacing: 0.01em;\n}\np { margin: 0; color: var(--sub); }\n.return {\n  display: block;\n  margin-top: 24px;\n  padding: 12px 16px;\n  border-radius: 12px;\n  background: var(--tone);\n  color: var(--card);\n  font-weight: 600;\n  text-decoration: none;\n}\n.return:active { opacity: 0.8; }\nfooter {\n  margin-top: 28px;\n  padding-top: 16px;\n  border-top: 1px solid var(--hair);\n  color: var(--sub);\n  font-size: 13px;\n}\n@keyframes rise {\n  from { opacity: 0; transform: translateY(8px); }\n  to { opacity: 1; transform: none; }\n}\n@media (prefers-reduced-motion: reduce) {\n  main { animation: none; }\n}\n</style>\n</head>\n<body>\n<main class=\"success\">\n  <div class=\"mark\">\n    <svg viewBox=\"0 0 110 110\" aria-hidden=\"true\">\n      <rect x=\"5\" y=\"5\" width=\"100\" height=\"100\" rx=\"22\" fill=\"#252525\" stroke=\"#A8DF8E\" stroke-width=\"5\"/>\n      <path d=\"M70.7787 22.2L39.1201 34.3382L70.7787 43.4418L39.1201 58.6144C69.0496 63.672 97.1824 67.8192 37.4 87\" fill=\"none\" stroke=\"#FFFFFF\" stroke-width=\"8\" stroke-linecap=\"round\"/>\n    </svg>\n    <span class=\"status\" aria-hidden=\"true\"><svg viewBox=\"0 0 16 16\"><path d=\"M3.5 8.5l3 3 6-7\"/></svg></span>\n  </div>\n  <h1>已收到 Google 授权</h1>\n  <p>请回到水杉输入法，登录会在那里完成。</p>\n  \n  <footer>可以关闭此页面了</footer>\n</main>\n</body>\n</html>\n"
+    },
+    {
+      "outcome": {
+        "error": "account_unavailable"
+      },
+      "response": "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: 3457\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n<!doctype html>\n<html lang=\"zh-CN\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<meta name=\"color-scheme\" content=\"light dark\">\n<title>Google 登录未完成 · 水杉输入法</title>\n<style>\n:root {\n  --bg: #f4f5f2;\n  --card: #ffffff;\n  --text: #1d1d1f;\n  --sub: #6b6f68;\n  --hair: rgba(0, 0, 0, 0.08);\n  --shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 12px 32px rgba(0, 0, 0, 0.06);\n  --success: #3a8a2e;\n  --neutral: #6b6f68;\n  --warning: #c2570c;\n}\n@media (prefers-color-scheme: dark) {\n  :root {\n    --bg: #161716;\n    --card: #222322;\n    --text: #f2f3f0;\n    --sub: #a3a79f;\n    --hair: rgba(255, 255, 255, 0.08);\n    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 32px rgba(0, 0, 0, 0.35);\n    --success: #a8df8e;\n    --neutral: #a3a79f;\n    --warning: #f5a05f;\n  }\n}\n* { box-sizing: border-box; }\nhtml, body { height: 100%; margin: 0; }\nbody {\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  padding: 24px;\n  background: var(--bg);\n  color: var(--text);\n  font: 15px/1.6 -apple-system, BlinkMacSystemFont, \"PingFang SC\", \"Microsoft YaHei\", \"Noto Sans SC\", system-ui, sans-serif;\n  -webkit-font-smoothing: antialiased;\n}\nmain {\n  width: 100%;\n  max-width: 400px;\n  padding: 40px 32px 28px;\n  border: 1px solid var(--hair);\n  border-radius: 20px;\n  background: var(--card);\n  box-shadow: var(--shadow);\n  text-align: center;\n  animation: rise 0.36s cubic-bezier(0.2, 0.8, 0.2, 1) both;\n}\n.mark {\n  position: relative;\n  width: 64px;\n  height: 64px;\n  margin: 0 auto 24px;\n}\n.mark > svg { display: block; width: 64px; height: 64px; }\n.status {\n  position: absolute;\n  right: -10px;\n  bottom: -6px;\n  display: grid;\n  place-items: center;\n  width: 28px;\n  height: 28px;\n  border: 3px solid var(--card);\n  border-radius: 50%;\n  background: var(--tone);\n}\n.status svg {\n  width: 14px;\n  height: 14px;\n  fill: none;\n  stroke: var(--card);\n  stroke-width: 2.4;\n  stroke-linecap: round;\n  stroke-linejoin: round;\n}\n.success { --tone: var(--success); }\n.neutral { --tone: var(--neutral); }\n.warning { --tone: var(--warning); }\nh1 {\n  margin: 0 0 8px;\n  font-size: 20px;\n  font-weight: 600;\n  letter-spacing: 0.01em;\n}\np { margin: 0; color: var(--sub); }\n.return {\n  display: block;\n  margin-top: 24px;\n  padding: 12px 16px;\n  border-radius: 12px;\n  background: var(--tone);\n  color: var(--card);\n  font-weight: 600;\n  text-decoration: none;\n}\n.return:active { opacity: 0.8; }\nfooter {\n  margin-top: 28px;\n  padding-top: 16px;\n  border-top: 1px solid var(--hair);\n  color: var(--sub);\n  font-size: 13px;\n}\n@keyframes rise {\n  from { opacity: 0; transform: translateY(8px); }\n  to { opacity: 1; transform: none; }\n}\n@media (prefers-reduced-motion: reduce) {\n  main { animation: none; }\n}\n</style>\n</head>\n<body>\n<main class=\"warning\">\n  <div class=\"mark\">\n    <svg viewBox=\"0 0 110 110\" aria-hidden=\"true\">\n      <rect x=\"5\" y=\"5\" width=\"100\" height=\"100\" rx=\"22\" fill=\"#252525\" stroke=\"#A8DF8E\" stroke-width=\"5\"/>\n      <path d=\"M70.7787 22.2L39.1201 34.3382L70.7787 43.4418L39.1201 58.6144C69.0496 63.672 97.1824 67.8192 37.4 87\" fill=\"none\" stroke=\"#FFFFFF\" stroke-width=\"8\" stroke-linecap=\"round\"/>\n    </svg>\n    <span class=\"status\" aria-hidden=\"true\"><svg viewBox=\"0 0 16 16\"><path d=\"M8 3.5v5.5M8 12.25v.25\"/></svg></span>\n  </div>\n  <h1>Google 登录未完成</h1>\n  <p>请回到水杉输入法重试。</p>\n  \n  <footer>可以关闭此页面了</footer>\n</main>\n</body>\n</html>\n"
+    },
+    {
+      "outcome": {
+        "error": "account_unavailable"
+      },
+      "response": "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: 3457\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n<!doctype html>\n<html lang=\"zh-CN\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<meta name=\"color-scheme\" content=\"light dark\">\n<title>Google 登录未完成 · 水杉输入法</title>\n<style>\n:root {\n  --bg: #f4f5f2;\n  --card: #ffffff;\n  --text: #1d1d1f;\n  --sub: #6b6f68;\n  --hair: rgba(0, 0, 0, 0.08);\n  --shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 12px 32px rgba(0, 0, 0, 0.06);\n  --success: #3a8a2e;\n  --neutral: #6b6f68;\n  --warning: #c2570c;\n}\n@media (prefers-color-scheme: dark) {\n  :root {\n    --bg: #161716;\n    --card: #222322;\n    --text: #f2f3f0;\n    --sub: #a3a79f;\n    --hair: rgba(255, 255, 255, 0.08);\n    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 32px rgba(0, 0, 0, 0.35);\n    --success: #a8df8e;\n    --neutral: #a3a79f;\n    --warning: #f5a05f;\n  }\n}\n* { box-sizing: border-box; }\nhtml, body { height: 100%; margin: 0; }\nbody {\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  padding: 24px;\n  background: var(--bg);\n  color: var(--text);\n  font: 15px/1.6 -apple-system, BlinkMacSystemFont, \"PingFang SC\", \"Microsoft YaHei\", \"Noto Sans SC\", system-ui, sans-serif;\n  -webkit-font-smoothing: antialiased;\n}\nmain {\n  width: 100%;\n  max-width: 400px;\n  padding: 40px 32px 28px;\n  border: 1px solid var(--hair);\n  border-radius: 20px;\n  background: var(--card);\n  box-shadow: var(--shadow);\n  text-align: center;\n  animation: rise 0.36s cubic-bezier(0.2, 0.8, 0.2, 1) both;\n}\n.mark {\n  position: relative;\n  width: 64px;\n  height: 64px;\n  margin: 0 auto 24px;\n}\n.mark > svg { display: block; width: 64px; height: 64px; }\n.status {\n  position: absolute;\n  right: -10px;\n  bottom: -6px;\n  display: grid;\n  place-items: center;\n  width: 28px;\n  height: 28px;\n  border: 3px solid var(--card);\n  border-radius: 50%;\n  background: var(--tone);\n}\n.status svg {\n  width: 14px;\n  height: 14px;\n  fill: none;\n  stroke: var(--card);\n  stroke-width: 2.4;\n  stroke-linecap: round;\n  stroke-linejoin: round;\n}\n.success { --tone: var(--success); }\n.neutral { --tone: var(--neutral); }\n.warning { --tone: var(--warning); }\nh1 {\n  margin: 0 0 8px;\n  font-size: 20px;\n  font-weight: 600;\n  letter-spacing: 0.01em;\n}\np { margin: 0; color: var(--sub); }\n.return {\n  display: block;\n  margin-top: 24px;\n  padding: 12px 16px;\n  border-radius: 12px;\n  background: var(--tone);\n  color: var(--card);\n  font-weight: 600;\n  text-decoration: none;\n}\n.return:active { opacity: 0.8; }\nfooter {\n  margin-top: 28px;\n  padding-top: 16px;\n  border-top: 1px solid var(--hair);\n  color: var(--sub);\n  font-size: 13px;\n}\n@keyframes rise {\n  from { opacity: 0; transform: translateY(8px); }\n  to { opacity: 1; transform: none; }\n}\n@media (prefers-reduced-motion: reduce) {\n  main { animation: none; }\n}\n</style>\n</head>\n<body>\n<main class=\"warning\">\n  <div class=\"mark\">\n    <svg viewBox=\"0 0 110 110\" aria-hidden=\"true\">\n      <rect x=\"5\" y=\"5\" width=\"100\" height=\"100\" rx=\"22\" fill=\"#252525\" stroke=\"#A8DF8E\" stroke-width=\"5\"/>\n      <path d=\"M70.7787 22.2L39.1201 34.3382L70.7787 43.4418L39.1201 58.6144C69.0496 63.672 97.1824 67.8192 37.4 87\" fill=\"none\" stroke=\"#FFFFFF\" stroke-width=\"8\" stroke-linecap=\"round\"/>\n    </svg>\n    <span class=\"status\" aria-hidden=\"true\"><svg viewBox=\"0 0 16 16\"><path d=\"M8 3.5v5.5M8 12.25v.25\"/></svg></span>\n  </div>\n  <h1>Google 登录未完成</h1>\n  <p>请回到水杉输入法重试。</p>\n  \n  <footer>可以关闭此页面了</footer>\n</main>\n</body>\n</html>\n"
+    },
+    {
+      "outcome": {
+        "code": "a%ZZb"
+      },
+      "response": "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: 3474\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n<!doctype html>\n<html lang=\"zh-CN\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<meta name=\"color-scheme\" content=\"light dark\">\n<title>已收到 Google 授权 · 水杉输入法</title>\n<style>\n:root {\n  --bg: #f4f5f2;\n  --card: #ffffff;\n  --text: #1d1d1f;\n  --sub: #6b6f68;\n  --hair: rgba(0, 0, 0, 0.08);\n  --shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 12px 32px rgba(0, 0, 0, 0.06);\n  --success: #3a8a2e;\n  --neutral: #6b6f68;\n  --warning: #c2570c;\n}\n@media (prefers-color-scheme: dark) {\n  :root {\n    --bg: #161716;\n    --card: #222322;\n    --text: #f2f3f0;\n    --sub: #a3a79f;\n    --hair: rgba(255, 255, 255, 0.08);\n    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 32px rgba(0, 0, 0, 0.35);\n    --success: #a8df8e;\n    --neutral: #a3a79f;\n    --warning: #f5a05f;\n  }\n}\n* { box-sizing: border-box; }\nhtml, body { height: 100%; margin: 0; }\nbody {\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  padding: 24px;\n  background: var(--bg);\n  color: var(--text);\n  font: 15px/1.6 -apple-system, BlinkMacSystemFont, \"PingFang SC\", \"Microsoft YaHei\", \"Noto Sans SC\", system-ui, sans-serif;\n  -webkit-font-smoothing: antialiased;\n}\nmain {\n  width: 100%;\n  max-width: 400px;\n  padding: 40px 32px 28px;\n  border: 1px solid var(--hair);\n  border-radius: 20px;\n  background: var(--card);\n  box-shadow: var(--shadow);\n  text-align: center;\n  animation: rise 0.36s cubic-bezier(0.2, 0.8, 0.2, 1) both;\n}\n.mark {\n  position: relative;\n  width: 64px;\n  height: 64px;\n  margin: 0 auto 24px;\n}\n.mark > svg { display: block; width: 64px; height: 64px; }\n.status {\n  position: absolute;\n  right: -10px;\n  bottom: -6px;\n  display: grid;\n  place-items: center;\n  width: 28px;\n  height: 28px;\n  border: 3px solid var(--card);\n  border-radius: 50%;\n  background: var(--tone);\n}\n.status svg {\n  width: 14px;\n  height: 14px;\n  fill: none;\n  stroke: var(--card);\n  stroke-width: 2.4;\n  stroke-linecap: round;\n  stroke-linejoin: round;\n}\n.success { --tone: var(--success); }\n.neutral { --tone: var(--neutral); }\n.warning { --tone: var(--warning); }\nh1 {\n  margin: 0 0 8px;\n  font-size: 20px;\n  font-weight: 600;\n  letter-spacing: 0.01em;\n}\np { margin: 0; color: var(--sub); }\n.return {\n  display: block;\n  margin-top: 24px;\n  padding: 12px 16px;\n  border-radius: 12px;\n  background: var(--tone);\n  color: var(--card);\n  font-weight: 600;\n  text-decoration: none;\n}\n.return:active { opacity: 0.8; }\nfooter {\n  margin-top: 28px;\n  padding-top: 16px;\n  border-top: 1px solid var(--hair);\n  color: var(--sub);\n  font-size: 13px;\n}\n@keyframes rise {\n  from { opacity: 0; transform: translateY(8px); }\n  to { opacity: 1; transform: none; }\n}\n@media (prefers-reduced-motion: reduce) {\n  main { animation: none; }\n}\n</style>\n</head>\n<body>\n<main class=\"success\">\n  <div class=\"mark\">\n    <svg viewBox=\"0 0 110 110\" aria-hidden=\"true\">\n      <rect x=\"5\" y=\"5\" width=\"100\" height=\"100\" rx=\"22\" fill=\"#252525\" stroke=\"#A8DF8E\" stroke-width=\"5\"/>\n      <path d=\"M70.7787 22.2L39.1201 34.3382L70.7787 43.4418L39.1201 58.6144C69.0496 63.672 97.1824 67.8192 37.4 87\" fill=\"none\" stroke=\"#FFFFFF\" stroke-width=\"8\" stroke-linecap=\"round\"/>\n    </svg>\n    <span class=\"status\" aria-hidden=\"true\"><svg viewBox=\"0 0 16 16\"><path d=\"M3.5 8.5l3 3 6-7\"/></svg></span>\n  </div>\n  <h1>已收到 Google 授权</h1>\n  <p>请回到水杉输入法，登录会在那里完成。</p>\n  \n  <footer>可以关闭此页面了</footer>\n</main>\n</body>\n</html>\n"
+    },
+    {
+      "outcome": {
+        "code": "a;b"
+      },
+      "response": "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: 3474\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n<!doctype html>\n<html lang=\"zh-CN\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<meta name=\"color-scheme\" content=\"light dark\">\n<title>已收到 Google 授权 · 水杉输入法</title>\n<style>\n:root {\n  --bg: #f4f5f2;\n  --card: #ffffff;\n  --text: #1d1d1f;\n  --sub: #6b6f68;\n  --hair: rgba(0, 0, 0, 0.08);\n  --shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 12px 32px rgba(0, 0, 0, 0.06);\n  --success: #3a8a2e;\n  --neutral: #6b6f68;\n  --warning: #c2570c;\n}\n@media (prefers-color-scheme: dark) {\n  :root {\n    --bg: #161716;\n    --card: #222322;\n    --text: #f2f3f0;\n    --sub: #a3a79f;\n    --hair: rgba(255, 255, 255, 0.08);\n    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 32px rgba(0, 0, 0, 0.35);\n    --success: #a8df8e;\n    --neutral: #a3a79f;\n    --warning: #f5a05f;\n  }\n}\n* { box-sizing: border-box; }\nhtml, body { height: 100%; margin: 0; }\nbody {\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  padding: 24px;\n  background: var(--bg);\n  color: var(--text);\n  font: 15px/1.6 -apple-system, BlinkMacSystemFont, \"PingFang SC\", \"Microsoft YaHei\", \"Noto Sans SC\", system-ui, sans-serif;\n  -webkit-font-smoothing: antialiased;\n}\nmain {\n  width: 100%;\n  max-width: 400px;\n  padding: 40px 32px 28px;\n  border: 1px solid var(--hair);\n  border-radius: 20px;\n  background: var(--card);\n  box-shadow: var(--shadow);\n  text-align: center;\n  animation: rise 0.36s cubic-bezier(0.2, 0.8, 0.2, 1) both;\n}\n.mark {\n  position: relative;\n  width: 64px;\n  height: 64px;\n  margin: 0 auto 24px;\n}\n.mark > svg { display: block; width: 64px; height: 64px; }\n.status {\n  position: absolute;\n  right: -10px;\n  bottom: -6px;\n  display: grid;\n  place-items: center;\n  width: 28px;\n  height: 28px;\n  border: 3px solid var(--card);\n  border-radius: 50%;\n  background: var(--tone);\n}\n.status svg {\n  width: 14px;\n  height: 14px;\n  fill: none;\n  stroke: var(--card);\n  stroke-width: 2.4;\n  stroke-linecap: round;\n  stroke-linejoin: round;\n}\n.success { --tone: var(--success); }\n.neutral { --tone: var(--neutral); }\n.warning { --tone: var(--warning); }\nh1 {\n  margin: 0 0 8px;\n  font-size: 20px;\n  font-weight: 600;\n  letter-spacing: 0.01em;\n}\np { margin: 0; color: var(--sub); }\n.return {\n  display: block;\n  margin-top: 24px;\n  padding: 12px 16px;\n  border-radius: 12px;\n  background: var(--tone);\n  color: var(--card);\n  font-weight: 600;\n  text-decoration: none;\n}\n.return:active { opacity: 0.8; }\nfooter {\n  margin-top: 28px;\n  padding-top: 16px;\n  border-top: 1px solid var(--hair);\n  color: var(--sub);\n  font-size: 13px;\n}\n@keyframes rise {\n  from { opacity: 0; transform: translateY(8px); }\n  to { opacity: 1; transform: none; }\n}\n@media (prefers-reduced-motion: reduce) {\n  main { animation: none; }\n}\n</style>\n</head>\n<body>\n<main class=\"success\">\n  <div class=\"mark\">\n    <svg viewBox=\"0 0 110 110\" aria-hidden=\"true\">\n      <rect x=\"5\" y=\"5\" width=\"100\" height=\"100\" rx=\"22\" fill=\"#252525\" stroke=\"#A8DF8E\" stroke-width=\"5\"/>\n      <path d=\"M70.7787 22.2L39.1201 34.3382L70.7787 43.4418L39.1201 58.6144C69.0496 63.672 97.1824 67.8192 37.4 87\" fill=\"none\" stroke=\"#FFFFFF\" stroke-width=\"8\" stroke-linecap=\"round\"/>\n    </svg>\n    <span class=\"status\" aria-hidden=\"true\"><svg viewBox=\"0 0 16 16\"><path d=\"M3.5 8.5l3 3 6-7\"/></svg></span>\n  </div>\n  <h1>已收到 Google 授权</h1>\n  <p>请回到水杉输入法，登录会在那里完成。</p>\n  \n  <footer>可以关闭此页面了</footer>\n</main>\n</body>\n</html>\n"
+    },
+    {
+      "outcome": {
+        "code": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "response": "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: 3474\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n<!doctype html>\n<html lang=\"zh-CN\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<meta name=\"color-scheme\" content=\"light dark\">\n<title>已收到 Google 授权 · 水杉输入法</title>\n<style>\n:root {\n  --bg: #f4f5f2;\n  --card: #ffffff;\n  --text: #1d1d1f;\n  --sub: #6b6f68;\n  --hair: rgba(0, 0, 0, 0.08);\n  --shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 12px 32px rgba(0, 0, 0, 0.06);\n  --success: #3a8a2e;\n  --neutral: #6b6f68;\n  --warning: #c2570c;\n}\n@media (prefers-color-scheme: dark) {\n  :root {\n    --bg: #161716;\n    --card: #222322;\n    --text: #f2f3f0;\n    --sub: #a3a79f;\n    --hair: rgba(255, 255, 255, 0.08);\n    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 32px rgba(0, 0, 0, 0.35);\n    --success: #a8df8e;\n    --neutral: #a3a79f;\n    --warning: #f5a05f;\n  }\n}\n* { box-sizing: border-box; }\nhtml, body { height: 100%; margin: 0; }\nbody {\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  padding: 24px;\n  background: var(--bg);\n  color: var(--text);\n  font: 15px/1.6 -apple-system, BlinkMacSystemFont, \"PingFang SC\", \"Microsoft YaHei\", \"Noto Sans SC\", system-ui, sans-serif;\n  -webkit-font-smoothing: antialiased;\n}\nmain {\n  width: 100%;\n  max-width: 400px;\n  padding: 40px 32px 28px;\n  border: 1px solid var(--hair);\n  border-radius: 20px;\n  background: var(--card);\n  box-shadow: var(--shadow);\n  text-align: center;\n  animation: rise 0.36s cubic-bezier(0.2, 0.8, 0.2, 1) both;\n}\n.mark {\n  position: relative;\n  width: 64px;\n  height: 64px;\n  margin: 0 auto 24px;\n}\n.mark > svg { display: block; width: 64px; height: 64px; }\n.status {\n  position: absolute;\n  right: -10px;\n  bottom: -6px;\n  display: grid;\n  place-items: center;\n  width: 28px;\n  height: 28px;\n  border: 3px solid var(--card);\n  border-radius: 50%;\n  background: var(--tone);\n}\n.status svg {\n  width: 14px;\n  height: 14px;\n  fill: none;\n  stroke: var(--card);\n  stroke-width: 2.4;\n  stroke-linecap: round;\n  stroke-linejoin: round;\n}\n.success { --tone: var(--success); }\n.neutral { --tone: var(--neutral); }\n.warning { --tone: var(--warning); }\nh1 {\n  margin: 0 0 8px;\n  font-size: 20px;\n  font-weight: 600;\n  letter-spacing: 0.01em;\n}\np { margin: 0; color: var(--sub); }\n.return {\n  display: block;\n  margin-top: 24px;\n  padding: 12px 16px;\n  border-radius: 12px;\n  background: var(--tone);\n  color: var(--card);\n  font-weight: 600;\n  text-decoration: none;\n}\n.return:active { opacity: 0.8; }\nfooter {\n  margin-top: 28px;\n  padding-top: 16px;\n  border-top: 1px solid var(--hair);\n  color: var(--sub);\n  font-size: 13px;\n}\n@keyframes rise {\n  from { opacity: 0; transform: translateY(8px); }\n  to { opacity: 1; transform: none; }\n}\n@media (prefers-reduced-motion: reduce) {\n  main { animation: none; }\n}\n</style>\n</head>\n<body>\n<main class=\"success\">\n  <div class=\"mark\">\n    <svg viewBox=\"0 0 110 110\" aria-hidden=\"true\">\n      <rect x=\"5\" y=\"5\" width=\"100\" height=\"100\" rx=\"22\" fill=\"#252525\" stroke=\"#A8DF8E\" stroke-width=\"5\"/>\n      <path d=\"M70.7787 22.2L39.1201 34.3382L70.7787 43.4418L39.1201 58.6144C69.0496 63.672 97.1824 67.8192 37.4 87\" fill=\"none\" stroke=\"#FFFFFF\" stroke-width=\"8\" stroke-linecap=\"round\"/>\n    </svg>\n    <span class=\"status\" aria-hidden=\"true\"><svg viewBox=\"0 0 16 16\"><path d=\"M3.5 8.5l3 3 6-7\"/></svg></span>\n  </div>\n  <h1>已收到 Google 授权</h1>\n  <p>请回到水杉输入法，登录会在那里完成。</p>\n  \n  <footer>可以关闭此页面了</footer>\n</main>\n</body>\n</html>\n"
+    },
+    {
+      "outcome": {
+        "error": "account_unavailable"
+      },
+      "response": "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: 3457\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n<!doctype html>\n<html lang=\"zh-CN\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<meta name=\"color-scheme\" content=\"light dark\">\n<title>Google 登录未完成 · 水杉输入法</title>\n<style>\n:root {\n  --bg: #f4f5f2;\n  --card: #ffffff;\n  --text: #1d1d1f;\n  --sub: #6b6f68;\n  --hair: rgba(0, 0, 0, 0.08);\n  --shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 12px 32px rgba(0, 0, 0, 0.06);\n  --success: #3a8a2e;\n  --neutral: #6b6f68;\n  --warning: #c2570c;\n}\n@media (prefers-color-scheme: dark) {\n  :root {\n    --bg: #161716;\n    --card: #222322;\n    --text: #f2f3f0;\n    --sub: #a3a79f;\n    --hair: rgba(255, 255, 255, 0.08);\n    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 32px rgba(0, 0, 0, 0.35);\n    --success: #a8df8e;\n    --neutral: #a3a79f;\n    --warning: #f5a05f;\n  }\n}\n* { box-sizing: border-box; }\nhtml, body { height: 100%; margin: 0; }\nbody {\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  padding: 24px;\n  background: var(--bg);\n  color: var(--text);\n  font: 15px/1.6 -apple-system, BlinkMacSystemFont, \"PingFang SC\", \"Microsoft YaHei\", \"Noto Sans SC\", system-ui, sans-serif;\n  -webkit-font-smoothing: antialiased;\n}\nmain {\n  width: 100%;\n  max-width: 400px;\n  padding: 40px 32px 28px;\n  border: 1px solid var(--hair);\n  border-radius: 20px;\n  background: var(--card);\n  box-shadow: var(--shadow);\n  text-align: center;\n  animation: rise 0.36s cubic-bezier(0.2, 0.8, 0.2, 1) both;\n}\n.mark {\n  position: relative;\n  width: 64px;\n  height: 64px;\n  margin: 0 auto 24px;\n}\n.mark > svg { display: block; width: 64px; height: 64px; }\n.status {\n  position: absolute;\n  right: -10px;\n  bottom: -6px;\n  display: grid;\n  place-items: center;\n  width: 28px;\n  height: 28px;\n  border: 3px solid var(--card);\n  border-radius: 50%;\n  background: var(--tone);\n}\n.status svg {\n  width: 14px;\n  height: 14px;\n  fill: none;\n  stroke: var(--card);\n  stroke-width: 2.4;\n  stroke-linecap: round;\n  stroke-linejoin: round;\n}\n.success { --tone: var(--success); }\n.neutral { --tone: var(--neutral); }\n.warning { --tone: var(--warning); }\nh1 {\n  margin: 0 0 8px;\n  font-size: 20px;\n  font-weight: 600;\n  letter-spacing: 0.01em;\n}\np { margin: 0; color: var(--sub); }\n.return {\n  display: block;\n  margin-top: 24px;\n  padding: 12px 16px;\n  border-radius: 12px;\n  background: var(--tone);\n  color: var(--card);\n  font-weight: 600;\n  text-decoration: none;\n}\n.return:active { opacity: 0.8; }\nfooter {\n  margin-top: 28px;\n  padding-top: 16px;\n  border-top: 1px solid var(--hair);\n  color: var(--sub);\n  font-size: 13px;\n}\n@keyframes rise {\n  from { opacity: 0; transform: translateY(8px); }\n  to { opacity: 1; transform: none; }\n}\n@media (prefers-reduced-motion: reduce) {\n  main { animation: none; }\n}\n</style>\n</head>\n<body>\n<main class=\"warning\">\n  <div class=\"mark\">\n    <svg viewBox=\"0 0 110 110\" aria-hidden=\"true\">\n      <rect x=\"5\" y=\"5\" width=\"100\" height=\"100\" rx=\"22\" fill=\"#252525\" stroke=\"#A8DF8E\" stroke-width=\"5\"/>\n      <path d=\"M70.7787 22.2L39.1201 34.3382L70.7787 43.4418L39.1201 58.6144C69.0496 63.672 97.1824 67.8192 37.4 87\" fill=\"none\" stroke=\"#FFFFFF\" stroke-width=\"8\" stroke-linecap=\"round\"/>\n    </svg>\n    <span class=\"status\" aria-hidden=\"true\"><svg viewBox=\"0 0 16 16\"><path d=\"M8 3.5v5.5M8 12.25v.25\"/></svg></span>\n  </div>\n  <h1>Google 登录未完成</h1>\n  <p>请回到水杉输入法重试。</p>\n  \n  <footer>可以关闭此页面了</footer>\n</main>\n</body>\n</html>\n"
+    },
+    {
+      "outcome": {
+        "ignored": true
+      },
+      "response": "HTTP/1.1 404 Not Found\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: 3447\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n<!doctype html>\n<html lang=\"zh-CN\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<meta name=\"color-scheme\" content=\"light dark\">\n<title>页面不存在 · 水杉输入法</title>\n<style>\n:root {\n  --bg: #f4f5f2;\n  --card: #ffffff;\n  --text: #1d1d1f;\n  --sub: #6b6f68;\n  --hair: rgba(0, 0, 0, 0.08);\n  --shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 12px 32px rgba(0, 0, 0, 0.06);\n  --success: #3a8a2e;\n  --neutral: #6b6f68;\n  --warning: #c2570c;\n}\n@media (prefers-color-scheme: dark) {\n  :root {\n    --bg: #161716;\n    --card: #222322;\n    --text: #f2f3f0;\n    --sub: #a3a79f;\n    --hair: rgba(255, 255, 255, 0.08);\n    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 32px rgba(0, 0, 0, 0.35);\n    --success: #a8df8e;\n    --neutral: #a3a79f;\n    --warning: #f5a05f;\n  }\n}\n* { box-sizing: border-box; }\nhtml, body { height: 100%; margin: 0; }\nbody {\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  padding: 24px;\n  background: var(--bg);\n  color: var(--text);\n  font: 15px/1.6 -apple-system, BlinkMacSystemFont, \"PingFang SC\", \"Microsoft YaHei\", \"Noto Sans SC\", system-ui, sans-serif;\n  -webkit-font-smoothing: antialiased;\n}\nmain {\n  width: 100%;\n  max-width: 400px;\n  padding: 40px 32px 28px;\n  border: 1px solid var(--hair);\n  border-radius: 20px;\n  background: var(--card);\n  box-shadow: var(--shadow);\n  text-align: center;\n  animation: rise 0.36s cubic-bezier(0.2, 0.8, 0.2, 1) both;\n}\n.mark {\n  position: relative;\n  width: 64px;\n  height: 64px;\n  margin: 0 auto 24px;\n}\n.mark > svg { display: block; width: 64px; height: 64px; }\n.status {\n  position: absolute;\n  right: -10px;\n  bottom: -6px;\n  display: grid;\n  place-items: center;\n  width: 28px;\n  height: 28px;\n  border: 3px solid var(--card);\n  border-radius: 50%;\n  background: var(--tone);\n}\n.status svg {\n  width: 14px;\n  height: 14px;\n  fill: none;\n  stroke: var(--card);\n  stroke-width: 2.4;\n  stroke-linecap: round;\n  stroke-linejoin: round;\n}\n.success { --tone: var(--success); }\n.neutral { --tone: var(--neutral); }\n.warning { --tone: var(--warning); }\nh1 {\n  margin: 0 0 8px;\n  font-size: 20px;\n  font-weight: 600;\n  letter-spacing: 0.01em;\n}\np { margin: 0; color: var(--sub); }\n.return {\n  display: block;\n  margin-top: 24px;\n  padding: 12px 16px;\n  border-radius: 12px;\n  background: var(--tone);\n  color: var(--card);\n  font-weight: 600;\n  text-decoration: none;\n}\n.return:active { opacity: 0.8; }\nfooter {\n  margin-top: 28px;\n  padding-top: 16px;\n  border-top: 1px solid var(--hair);\n  color: var(--sub);\n  font-size: 13px;\n}\n@keyframes rise {\n  from { opacity: 0; transform: translateY(8px); }\n  to { opacity: 1; transform: none; }\n}\n@media (prefers-reduced-motion: reduce) {\n  main { animation: none; }\n}\n</style>\n</head>\n<body>\n<main class=\"neutral\">\n  <div class=\"mark\">\n    <svg viewBox=\"0 0 110 110\" aria-hidden=\"true\">\n      <rect x=\"5\" y=\"5\" width=\"100\" height=\"100\" rx=\"22\" fill=\"#252525\" stroke=\"#A8DF8E\" stroke-width=\"5\"/>\n      <path d=\"M70.7787 22.2L39.1201 34.3382L70.7787 43.4418L39.1201 58.6144C69.0496 63.672 97.1824 67.8192 37.4 87\" fill=\"none\" stroke=\"#FFFFFF\" stroke-width=\"8\" stroke-linecap=\"round\"/>\n    </svg>\n    <span class=\"status\" aria-hidden=\"true\"><svg viewBox=\"0 0 16 16\"><path d=\"M4 8h8\"/></svg></span>\n  </div>\n  <h1>页面不存在</h1>\n  <p>这个地址只用于接收 Google 登录的回调。</p>\n  \n  <footer>可以关闭此页面了</footer>\n</main>\n</body>\n</html>\n"
+    },
+    {
+      "outcome": {
+        "ignored": true
+      },
+      "response": "HTTP/1.1 404 Not Found\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: 3447\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n<!doctype html>\n<html lang=\"zh-CN\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<meta name=\"color-scheme\" content=\"light dark\">\n<title>页面不存在 · 水杉输入法</title>\n<style>\n:root {\n  --bg: #f4f5f2;\n  --card: #ffffff;\n  --text: #1d1d1f;\n  --sub: #6b6f68;\n  --hair: rgba(0, 0, 0, 0.08);\n  --shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 12px 32px rgba(0, 0, 0, 0.06);\n  --success: #3a8a2e;\n  --neutral: #6b6f68;\n  --warning: #c2570c;\n}\n@media (prefers-color-scheme: dark) {\n  :root {\n    --bg: #161716;\n    --card: #222322;\n    --text: #f2f3f0;\n    --sub: #a3a79f;\n    --hair: rgba(255, 255, 255, 0.08);\n    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 32px rgba(0, 0, 0, 0.35);\n    --success: #a8df8e;\n    --neutral: #a3a79f;\n    --warning: #f5a05f;\n  }\n}\n* { box-sizing: border-box; }\nhtml, body { height: 100%; margin: 0; }\nbody {\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  padding: 24px;\n  background: var(--bg);\n  color: var(--text);\n  font: 15px/1.6 -apple-system, BlinkMacSystemFont, \"PingFang SC\", \"Microsoft YaHei\", \"Noto Sans SC\", system-ui, sans-serif;\n  -webkit-font-smoothing: antialiased;\n}\nmain {\n  width: 100%;\n  max-width: 400px;\n  padding: 40px 32px 28px;\n  border: 1px solid var(--hair);\n  border-radius: 20px;\n  background: var(--card);\n  box-shadow: var(--shadow);\n  text-align: center;\n  animation: rise 0.36s cubic-bezier(0.2, 0.8, 0.2, 1) both;\n}\n.mark {\n  position: relative;\n  width: 64px;\n  height: 64px;\n  margin: 0 auto 24px;\n}\n.mark > svg { display: block; width: 64px; height: 64px; }\n.status {\n  position: absolute;\n  right: -10px;\n  bottom: -6px;\n  display: grid;\n  place-items: center;\n  width: 28px;\n  height: 28px;\n  border: 3px solid var(--card);\n  border-radius: 50%;\n  background: var(--tone);\n}\n.status svg {\n  width: 14px;\n  height: 14px;\n  fill: none;\n  stroke: var(--card);\n  stroke-width: 2.4;\n  stroke-linecap: round;\n  stroke-linejoin: round;\n}\n.success { --tone: var(--success); }\n.neutral { --tone: var(--neutral); }\n.warning { --tone: var(--warning); }\nh1 {\n  margin: 0 0 8px;\n  font-size: 20px;\n  font-weight: 600;\n  letter-spacing: 0.01em;\n}\np { margin: 0; color: var(--sub); }\n.return {\n  display: block;\n  margin-top: 24px;\n  padding: 12px 16px;\n  border-radius: 12px;\n  background: var(--tone);\n  color: var(--card);\n  font-weight: 600;\n  text-decoration: none;\n}\n.return:active { opacity: 0.8; }\nfooter {\n  margin-top: 28px;\n  padding-top: 16px;\n  border-top: 1px solid var(--hair);\n  color: var(--sub);\n  font-size: 13px;\n}\n@keyframes rise {\n  from { opacity: 0; transform: translateY(8px); }\n  to { opacity: 1; transform: none; }\n}\n@media (prefers-reduced-motion: reduce) {\n  main { animation: none; }\n}\n</style>\n</head>\n<body>\n<main class=\"neutral\">\n  <div class=\"mark\">\n    <svg viewBox=\"0 0 110 110\" aria-hidden=\"true\">\n      <rect x=\"5\" y=\"5\" width=\"100\" height=\"100\" rx=\"22\" fill=\"#252525\" stroke=\"#A8DF8E\" stroke-width=\"5\"/>\n      <path d=\"M70.7787 22.2L39.1201 34.3382L70.7787 43.4418L39.1201 58.6144C69.0496 63.672 97.1824 67.8192 37.4 87\" fill=\"none\" stroke=\"#FFFFFF\" stroke-width=\"8\" stroke-linecap=\"round\"/>\n    </svg>\n    <span class=\"status\" aria-hidden=\"true\"><svg viewBox=\"0 0 16 16\"><path d=\"M4 8h8\"/></svg></span>\n  </div>\n  <h1>页面不存在</h1>\n  <p>这个地址只用于接收 Google 登录的回调。</p>\n  \n  <footer>可以关闭此页面了</footer>\n</main>\n</body>\n</html>\n"
+    }
+  ]
+}

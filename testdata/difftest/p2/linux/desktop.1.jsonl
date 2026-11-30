@@ -1,0 +1,7 @@
+{"session":"desktop.1","platform":"linux","env":{"HOME":"{{home}}"}}
+{"seed":"{{home}}","mode":"0700","dir":true}
+{"step":1,"method":"desktop.voice_capture_devices","params":{"p2corpus":1},"envelope":{"detail":"takes no params","error":"dispatch_invalid_params","method":"desktop.voice_capture_devices","ok":false}}
+{"step":2,"method":"desktop.voice_capture_devices","params":[],"envelope":{"detail":"takes no params","error":"dispatch_invalid_params","method":"desktop.voice_capture_devices","ok":false}}
+{"step":3,"method":"desktop.voice_capture_devices","params":7,"envelope":{"detail":"takes no params","error":"dispatch_invalid_params","method":"desktop.voice_capture_devices","ok":false}}
+{"step":4,"method":"desktop.voice_capture_devices","params":"p2corpus","envelope":{"detail":"takes no params","error":"dispatch_invalid_params","method":"desktop.voice_capture_devices","ok":false}}
+{"step":5,"method":"desktop.voice_capture_devices","params":true,"envelope":{"detail":"takes no params","error":"dispatch_invalid_params","method":"desktop.voice_capture_devices","ok":false}}

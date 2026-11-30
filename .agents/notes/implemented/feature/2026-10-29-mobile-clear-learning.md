@@ -62,3 +62,12 @@ iOS 经 `msime_client_prepare_host` 解析出与键盘相同的词库路径（�
 - iOS：`ClearLearningTests`（键盘会话开着时是忙，销毁会话以后清掉自造词；文案）。
 - `scripts/test-mobile-clear-learning.py`：两端相同的文案逐字一致、两端都先确认再在主线程之外清除、鸿蒙的设置页没有 `resetLearnedData`。
 - 没有在 Android 模拟器和 iOS 模拟器上跑过：本机盘只剩几 GB，编译机经 SSH 起不了模拟器。合并前要在 Android 模拟器上点一次（`AGENTS.md` 对改了文件读写的要求），iOS 的 `ClearLearningTests` 要在模拟器上跑一次。
+
+## 本轮追加：Go 接管 reset 后的集合重排
+
+- `core/dictionary/collections.RequeueEnabledAfterReset` 现在复用集合锁、集合文件和 outbox 校验，清空 `preexisting.json`，重新排入仍启用集合的词，并在目录不存在时保持幂等且不创建目录。
+- `personal_dictionary_request` 的 `reset` 先调用 Go Engine，再由 Go 完成集合重排。重排失败仍返回 `reset:true`、`collections_requeued:null` 和稳定的 `collections_error`，与 Rust 契约一致。
+
+本轮验证：集合重排普通测试、`go test -race`、`go vet`、`pnpm run verify-notes` 和 `git diff --check`。`core/svc` 测试仍受本机 Homebrew Go 1.27.4 自带 `golang.org/x/text/unicode/norm` 缺少生成文件阻断。
+
+- Go `snapshot.DiscardPendingLearning` 同步删除待合并输入记录、认领文件、失败计数和两组输入习惯文件，失败时在 Engine reset 前返回 `learned-data reset rejected`。

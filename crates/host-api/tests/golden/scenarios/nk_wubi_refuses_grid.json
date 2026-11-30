@@ -1,0 +1,46 @@
+{
+ "name": "nk_wubi_refuses_grid",
+ "source": "crates/host-api/src/tests.rs:nine_key_mode_follows_only_the_scheme_the_grid_spells",
+ "surface": "touch",
+ "fixture": {
+  "databases": {
+   "msime-pinyin.db": "CREATE TABLE tbl_1_n(key TEXT,jp TEXT,value TEXT,weight INTEGER);INSERT INTO tbl_1_n VALUES('ni','n','你',3000000);CREATE TABLE tbl_1_d(key TEXT,jp TEXT,value TEXT,weight INTEGER);INSERT INTO tbl_1_d VALUES('duo','d','多',1500000);CREATE TABLE wubi86(key TEXT,value TEXT,weight INTEGER);INSERT INTO wubi86 VALUES('qq','多',20),('wq','你',10),('w','人',20),('wqiy','你们',30),('aaaa','工',50),('aaaa','式',10),('aa','式',40),('a','工',60);CREATE TABLE quick_parases(key TEXT,value TEXT,weight INTEGER);"
+  },
+  "files": {
+   "resources/msime-wubi.db": ""
+  }
+ },
+ "options": {
+  "preferences": {
+   "default_ime_mode": "chinese",
+   "scheme": "wubi",
+   "touch_keyboard_layout": "nine_key"
+  }
+ },
+ "steps": [
+  {
+   "op": "focus",
+   "arg": true
+  },
+  {
+   "op": "set_nine_key_mode",
+   "arg": true
+  },
+  {
+   "op": "set_key_grid",
+   "arg": 1
+  },
+  {
+   "op": "set_key_grid",
+   "arg": 3
+  },
+  {
+   "op": "type",
+   "arg": "wq"
+  },
+  {
+   "op": "command",
+   "arg": "cancel"
+  }
+ ]
+}

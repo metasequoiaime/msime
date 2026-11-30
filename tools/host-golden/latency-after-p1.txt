@@ -1,0 +1,24 @@
+P1 退出测量，采用无编译插入的相邻配对第 2 组；下方保留 harness 的历史基线标题，以 commit 字段为准。
+host-level latency baseline (design 2026-11-15-nsgo-go-core.md section 7 item 10), recorded before P1 through today's msime_client_*
+command: tools/host-golden/latency.sh <verified-resources>  (recorder: host_golden_recorder latency <copy> <state> resources/eval/sentences-nine-key-v1.tsv --warmup 5)
+commit: 428269af61813a9b07fa974c4829d8d3576e364e
+library: libmsime_host_api, cargo build --release --locked -p msime-host-api, default features (no onnx-rerank: the keyboard model is the bundled sentence-model.safetensors, the model latency-3 measured)
+resource lock: resources/desktop-dictionary.lock.json source_commit=24852caa38e76f316cac69fd3fdba0d428d4d249
+machine: Mac13,1, Apple M1 Max, macOS 27.2.1
+load before: 5.58 20.84 36.22
+rustc: rustc 1.97.1 (8bab26f4f 2026-07-14)
+session: msime_client_prepare_host on the copied resources, then preferences scheme quanpin, default_ime_mode chinese, learning false; msime_client_set_key_grid(1) nine-key; cases alternate which arm types first; one msime_client_command(CANCEL) before each case
+
+msime: keyboard reranker bundled model: <copied-resources>/sentence-model.safetensors (page 10.4 ms, limit 15.0 ms)
+81 cases, 1791 keystrokes per arm, 5 warm-up cases discarded
+milliseconds per keystroke (msime_client_character + msime_client_string_free, nine-key grid):
+  keyboard model off   mean    3.90  p50    3.94  p95    7.59  p99    9.00  max   11.88
+  keyboard model on    mean    5.96  p50    4.98  p95   13.54  p99   17.95  max   22.80
+slowest keystroke by case (keyboard model on):
+     22.80  nk-071 (woyebuzhidaonishuodeshishenme)
+     22.04  nk-070 (wohaiyiweiniyijinghuidaojiale)
+     21.31  nk-020 (wanfanxiangchishenme)
+     21.29  nk-059 (zhecikaoshidetimuyoudiannan)
+     19.82  nk-060 (nikebukeyibangwonayixia)
+
+load after: 5.68 19.64 35.34

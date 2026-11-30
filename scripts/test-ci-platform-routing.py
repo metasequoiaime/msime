@@ -75,6 +75,15 @@ class CIPlatformRouting(unittest.TestCase):
         self.assertEqual("true", route("ci-macos.yml", "crates/engine/src/lib.rs")["build"])
         self.assertEqual("true", route("ci-ios.yml", "crates/engine/src/lib.rs")["build"])
 
+    def test_engine_runtime_routes_like_client_base(self):
+        # 文本谓词和 OpenCC 转换从 client-base 搬进了 engine-runtime，触发范围要跟着代码走；engine-runtime 还会进引擎的 C 接口，所以多触发 engine-capi 作业（`crates/engine*`）。
+        for workflow in ("ci-platforms.yml", "ci-macos.yml", "ci-ios.yml"):
+            with self.subTest(workflow=workflow):
+                expected = route(workflow, "crates/client-base/src/lib.rs")
+                if workflow == "ci-platforms.yml":
+                    expected["engine_capi"] = "true"
+                self.assertEqual(expected, route(workflow, "crates/engine-runtime/src/lib.rs"))
+
     def test_platform_only_changes_do_not_build_other_hosts(self):
         for directory, (native, macos, ios) in PLATFORM_ROUTES.items():
             path = f"platforms/{directory}/src/example.txt"

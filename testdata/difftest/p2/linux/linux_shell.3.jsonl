@@ -1,0 +1,7 @@
+{"session":"linux_shell.3","platform":"linux","env":{"HOME":"{{home}}","PATH":"{{home}}/empty"}}
+{"seed":"{{home}}","mode":"0700","dir":true}
+{"step":1,"method":"linux.read_aloud","params":{"text":"apple"},"envelope":{"error":"read_aloud_unavailable","ok":false}}
+{"step":2,"method":"linux.read_aloud","params":{"text":"Hello world"},"envelope":{"error":"read_aloud_unavailable","ok":false}}
+{"step":3,"method":"linux.read_aloud","params":{"text":"苹果"},"envelope":{"error":"read_aloud_not_english","ok":false}}
+{"step":4,"method":"linux.read_aloud","params":{"text":""},"envelope":{"error":"read_aloud_not_english","ok":false}}
+{"step":5,"method":"linux.read_aloud","params":{"text":"apple 苹果"},"envelope":{"error":"read_aloud_not_english","ok":false}}

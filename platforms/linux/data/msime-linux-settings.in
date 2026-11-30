@@ -76,6 +76,35 @@ else
   [ -n "${WEBKIT_DISABLE_COMPOSITING_MODE:-}" ] || unset WEBKIT_DISABLE_COMPOSITING_MODE
   [ -n "${WEBKIT_DISABLE_DMABUF_RENDERER:-}" ] || unset WEBKIT_DISABLE_DMABUF_RENDERER
 fi
+# The NSGo settings app opens the settings (a bare launch, settings and settings:<category>) once the user has turned it on with the marker file below and the package installed it with its host library. Every other surface, the Omarchy theme sync and every launch without the marker stay with the Tauri shell, and so does a desktop whose GTK is older than 4.14: the NSGo app checks that itself and replaces itself with the Tauri shell, arguments unchanged. The input method hosts put --route=<route> among the remaining arguments, so the route is looked for there too; the first route counts, as both shells read it.
+effective_route=$route
+route_found=${route:+1}
+sync_theme=
+for argument in "$@"; do
+  case "$argument" in
+    --route=*)
+      if [ -z "$route_found" ]; then
+        effective_route=${argument#--route=}
+        route_found=1
+      fi
+      ;;
+    --sync-omarchy-theme) sync_theme=1 ;;
+  esac
+done
+nsgo_binary=$launcher_dir/msime-linux-settings-nsgo
+nsgo_library='@MSIME_SETTINGS_HOST_LIBRARY@'
+nsgo_marker=${XDG_CONFIG_HOME:-$HOME/.config}/msime-client/settings-nsgo
+if [ -z "$sync_theme" ] && [ -n "$nsgo_library" ] && [ -r "$nsgo_library" ] && [ -x "$nsgo_binary" ] && [ -e "$nsgo_marker" ]; then
+  case "$effective_route" in
+    ''|settings|settings:*)
+      export MSIME_HOST_LIBRARY="$nsgo_library"
+      if [ -n "$route" ]; then
+        exec "$nsgo_binary" "--route=$route" "$@"
+      fi
+      exec "$nsgo_binary" "$@"
+      ;;
+  esac
+fi
 if [ -n "$route" ]; then
   exec "$launcher_dir/msime-linux-desktop" "--route=$route" "$@"
 fi

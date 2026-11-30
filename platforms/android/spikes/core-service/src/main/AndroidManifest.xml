@@ -1,0 +1,24 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:label="Core spike" android:allowBackup="false">
+        <!-- Typing target and launcher entry; runs in the main process. -->
+        <activity android:name=".EditorActivity" android:exported="true" android:windowSoftInputMode="stateVisible|adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <!-- Memory pressure for the kill-rate runs, in its own process so it can end itself. -->
+        <activity android:name=".HogActivity" android:process=":hog" android:exported="true" android:excludeFromRecents="true" android:taskAffinity="app.msime.spike.coreservice.hog" />
+        <!-- Variant core: the IME binds CoreService in :core with BIND_AUTO_CREATE (design 1.2). -->
+        <service android:name=".CoreImeService" android:process=":ime" android:label="Spike core" android:exported="true" android:permission="android.permission.BIND_INPUT_METHOD">
+            <intent-filter><action android:name="android.view.InputMethod" /></intent-filter>
+            <meta-data android:name="android.view.im" android:resource="@xml/method" />
+        </service>
+        <service android:name=".CoreService" android:process=":core" android:exported="false" />
+        <!-- Variant in-:ime: the IME loads libmsime_core.so itself. -->
+        <service android:name=".InProcessImeService" android:process=":ime" android:label="Spike in-ime" android:exported="true" android:permission="android.permission.BIND_INPUT_METHOD">
+            <intent-filter><action android:name="android.view.InputMethod" /></intent-filter>
+            <meta-data android:name="android.view.im" android:resource="@xml/method" />
+        </service>
+    </application>
+</manifest>

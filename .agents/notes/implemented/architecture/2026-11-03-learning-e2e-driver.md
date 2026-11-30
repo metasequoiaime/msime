@@ -8,7 +8,7 @@ Status: implemented
 
 ## Decision
 
-`crates/client-core/src/cloud/learning_e2e.rs` 是 learning 域自己的一套：密钥串、封装、反向核对码、信封和驱动状态机。它与 `clipboard_e2e.rs` 共用的只是与域无关的部分，剪贴板把这些改成 `pub(crate)` 或原样导出，行为不变：
+`crates/engine-runtime/src/codec/learning_e2e.rs` 是 learning 域自己的一套：密钥串、封装、反向核对码、信封和驱动状态机。它与 `clipboard_e2e.rs` 共用的只是与域无关的部分，剪贴板把这些改成 `pub(crate)` 或原样导出，行为不变：
 
 - 设备编号 `device_id`、核对码的显示形式 `grouped_digits`（剪贴板的 `verification_code` 改为调它，输出逐字节相同，由剪贴板已有的已知答案测试兜住）。
 - `random`、`hkdf32`、`decode_exact`、`sanitize_device_name`。
@@ -42,6 +42,6 @@ C ABI `msime_client_cloud_clipboard_e2e` 改为调 `cloud::e2e_drive_json`，按
 
 ## Verification
 
-- `cargo test -p msime-client-core --lib cloud::learning_e2e`：已知答案（由 pyca/cryptography 加手写 HChaCha20 算出，先复现了剪贴板已发布的密文）、篡改附加数据里的 `key_id`、`device_id`、`generation` 时解不开、伪造批准者时反向核对码对不上、补齐和 gzip 的边界、按 msime-cloud 语义写的内存服务端上的设备流程；另一个进程换掉待核对的密钥后旧画面上的选择不生效、登记被删的设备报等待批准且不发批准请求、换钥提示在重新被允许之前每次都回报。
-- `cargo test -p msime-client-core --lib cloud::clipboard_e2e` 与 `cargo test -p msime-host-api --lib cloud_clipboard`：剪贴板行为不变，C ABI 按 `domain` 分派。
+- `cargo test -p msime-engine-runtime --features clipboard-codec --lib codec::learning_e2e`：已知答案（由 pyca/cryptography 加手写 HChaCha20 算出，先复现了剪贴板已发布的密文）、篡改附加数据里的 `key_id`、`device_id`、`generation` 时解不开、伪造批准者时反向核对码对不上、补齐和 gzip 的边界、按 msime-cloud 语义写的内存服务端上的设备流程；另一个进程换掉待核对的密钥后旧画面上的选择不生效、登记被删的设备报等待批准且不发批准请求、换钥提示在重新被允许之前每次都回报。
+- `cargo test -p msime-engine-runtime --features clipboard-codec --lib codec::clipboard_e2e` 与 `cargo test -p msime-host-api --lib cloud_clipboard`：剪贴板行为不变，C ABI 按 `domain` 分派。
 - 相关：[云剪贴板端到端加密](../feature/2026-10-11-cloud-clipboard-e2e.md)（被复用的原语的出处）。

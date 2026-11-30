@@ -1,0 +1,68 @@
+tab:
+  message: 本地皮肤
+  description: The tab's title on the 主题 page.
+themesGroup: 主题与皮肤
+themesHelpDesktop: 选择候选窗口和悬浮工具栏使用的主题；明暗预览仅影响当前卡片，不修改设置。
+themesHelpLinux: 选择候选窗口使用的主题；明暗预览仅影响当前卡片，不修改设置。
+themesHelpMobile: 选择候选栏和键盘使用的主题；明暗预览仅影响当前卡片，不修改设置。
+carousel: 主题与皮肤
+descSystem: 候选窗口、悬浮工具栏与键盘使用平台自带配色
+descSystemCandidate: 候选窗口与键盘使用平台自带配色
+descNative: iOS 自带键盘的样子，跟随系统明暗，不跟季节
+descCustom: 外部皮肤、候选颜色与自定义键盘
+descDark: 深色候选窗口、悬浮工具栏与键盘
+descLight: 浅色候选窗口、悬浮工具栏与键盘
+descDarkCandidate: 深色候选窗口与键盘
+descLightCandidate: 浅色候选窗口与键盘
+customTitle: 我的皮肤
+inUse: 使用中
+previewLight: 预览浅色
+previewDark: 预览深色
+use: "使用{name}"
+delete: 删除
+deleteLabel: "删除{name}"
+basedOn: "基于 {base}"
+unsupported: "当前布局或明暗模式不受支持（{layouts}，{modes}）"
+slotLight: 浅色皮肤，用在浅色模式
+slotDark: 深色皮肤，用在深色模式
+slotBoth: 跟随明暗，浅色、深色模式都能用
+imageFailed: 皮肤图片加载失败，保留基础预览。可刷新皮肤重试。
+stylesheetUnsupported: 当前宿主不支持外部工具栏样式。
+stylesheetFailed: 工具栏样式加载失败，保留基础预览。可刷新皮肤重试。
+imageToolbarUnsupported: 图片工具栏在设置预览中按基础样式显示，输入法里照常绘制。
+notices: 皮肤提示
+summaryLight: 浅色模式
+summaryDark: 深色模式
+summaryUses: "{mode}用「{name}」"
+summaryNone: "{mode}不用皮肤"
+deleteTitle: 删除皮肤
+deleteMessage: "「{name}」的皮肤文件夹会从这台电脑上删掉，无法恢复。开着皮肤云端同步时，同步过的私人副本会在下次同步时一起从云端删掉；已经公开发布到社区的不受影响。"
+deleteConfirm: 删除
+cancel: 取消
+deleted: "已删除「{name}」。"
+deletedSynced: "已删除「{name}」。云端皮肤库里的私人副本会在下次同步时一起删掉。"
+deleteInUse: "「{name}」正在使用，先关掉它的开关再删除。"
+deleteInSlot: "自定义主题里还留着「{name}」，切回自定义主题时会用上它。先打开再关掉它的开关，把它从自定义主题里取下，再删除。这样做会换成自定义主题，删完再选回原来的主题。"
+deleteMissing: "「{name}」已经不在皮肤目录里了。"
+deletePackage: "「{name}」不是普通的皮肤文件夹，请打开皮肤目录手动删除。"
+deleteFailed: "没能删除「{name}」，请稍后重试。"
+directoryGroup: 本地皮肤
+external: 外部皮肤
+externalHelp: 把包含 skin.toml 的皮肤文件夹复制到下面的目录，回到这个窗口时会自动列出。
+externalHelpImport: 点“导入皮肤”，选中包含 skin.toml 的皮肤文件夹。文件夹名只能用小写字母、数字和 . _ -，同名皮肤会被替换。
+scanning: 正在读取皮肤目录。
+notScanned: 尚未扫描。点击“刷新皮肤”读取皮肤目录。
+noSkins: 没有发现外部皮肤。
+openDirectory: 打开目录
+opening: 正在打开…
+import: 导入皮肤
+importing: 正在导入…
+refresh: 刷新皮肤
+refreshing: 正在扫描…
+openFailed: 无法打开皮肤目录，请重试。
+importFailed: 导入皮肤失败，请重试。
+importNoPath: 这个文件夹无法直接读取，请选择本机磁盘上的皮肤文件夹。
+scanFailed: 读取皮肤目录失败，请重试。
+scanFailedKept: 读取皮肤目录失败，请重试。仍显示上次扫描结果。
+issues: "已忽略 {count} 个无效皮肤目录"
+issue: "{folder}：{reason}"

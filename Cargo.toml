@@ -1,8 +1,9 @@
 [workspace]
-members = ["crates/path-trust", "crates/client-base", "crates/client-core", "crates/client-providers", "crates/client-services", "crates/engine", "crates/engine-capi", "crates/engine-wasm", "crates/input-runtime", "crates/onnx-rerank", "crates/local-translation", "crates/host-api", "crates/host-windows", "crates/host-macos", "crates/mcp-server", "crates/dict-builder", "crates/backend-engine", "crates/pack-tool", "crates/script-runtime", "crates/script-sdk", "crates/clipboard-relay", "apps/desktop/src-tauri"]
+members = ["crates/path-trust", "crates/client-base", "crates/client-core", "crates/client-providers", "crates/client-services", "crates/engine", "crates/engine-runtime", "crates/engine-capi", "crates/engine-wasm", "crates/input-runtime", "crates/local-translation", "crates/host-api", "crates/host-windows", "crates/host-macos", "crates/mcp-server", "crates/dict-builder", "crates/backend-engine", "crates/pack-tool", "crates/script-sdk", "crates/clipboard-relay", "crates/settings-host", "crates/host-bridge", "crates/spike-dual-export", "apps/desktop/src-tauri"]
 # Everything except the desktop app: a bare `cargo test` should cover the
 # libraries, and msime-desktop needs a built frontend and a packaged platform
 # bundle before its build script will run.
+# msime-settings-host and msime-host-bridge are left out as well: the settings host builds host-api with `local-translation`, which compiles llama.cpp, and both serve only the NSGo settings app and its tests. The dispatcher and its parity test live in host-api and run here.
 default-members = [
     "crates/path-trust",
     "crates/client-base",
@@ -10,15 +11,14 @@ default-members = [
     "crates/client-providers",
     "crates/client-services",
     "crates/engine",
+    "crates/engine-runtime",
     "crates/engine-capi",
     "crates/engine-wasm",
     "crates/input-runtime",
-    "crates/onnx-rerank",
     "crates/host-api",
     "crates/host-windows",
     "crates/host-macos",
     "crates/mcp-server",
-    "crates/script-runtime",
 ]
 resolver = "2"
 
@@ -103,8 +103,8 @@ opt-level = 3
 [profile.dev.package.symphonia-codec-vorbis]
 opt-level = 3
 
-# 脚本插件在按键路径上由 wasmi 解释执行（每个钩子都在会话线程上同步跑完），而本机安装的输入法是 dev 构建（见上）。不优化的解释器每条指令慢一个数量级以上，会把 fuel 预算对应的耗时推出按键延迟的预算；libm 也加上，解释器的浮点指令会调到它。只优化这几个包，工作区自己的 crate 照样编得快。
-[profile.dev.package.msime-script-runtime]
+# 脚本插件在按键路径上由 wasmi 解释执行（每个钩子都在会话线程上同步跑完），而本机安装的输入法是 dev 构建（见上）。不优化的解释器每条指令慢一个数量级以上，会把 fuel 预算对应的耗时推出按键延迟的预算；libm 也加上，解释器的浮点指令会调到它。解释器外面的那层（import、配额、快照复位）在 msime-engine-runtime 的 `scripts` 模块里，每个键都要经过它，所以整个 msime-engine-runtime 也优化；其余工作区 crate 照样编得快。
+[profile.dev.package.msime-engine-runtime]
 opt-level = 3
 
 # wasmi 的解释器按条指令尾调用下一条的处理函数，靠 LLVM 把它们优化成跳转（构建脚本在 opt-level 2、3 时选这条路）。打开 debug-assertions 时处理函数里的断言让这一步失效，每执行一条指令栈就深一层：dev 构建里一个死循环的 `candidates` 钩子（125 000 fuel）要 2 到 4 MiB 的原生栈，Windows Server 工作线程默认只有 1 MiB。关掉断言后和 release 一样，256 KiB 的栈跑满任何一个钩子的配额，`tests::a_hook_running_out_of_fuel_fits_a_small_native_stack` 守着它。

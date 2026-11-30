@@ -1,0 +1,14 @@
+serial=emulator-5596
+fingerprint=Android/sdk_phone_arm64/generic_arm64:9/PSR1.210301.009.B6/9767327:userdebug/test-keys
+sdk=28
+MemTotal:        1982896 kB
+MemFree:           95352 kB
+MemAvailable:    1355444 kB
+Filename				Type		Size	Used	Priority
+[dalvik.vm.heapgrowthlimit]: [48m]
+[dalvik.vm.heapsize]: [512m]
+[init.svc.lmkd]: [running]
+[ro.boottime.lmkd]: [1062575167]
+[ro.kernel.qemu.dalvik.vm.heapsize]: [512m]
+spike=    versionName=0.0.1
+product=    versionName=0.7.4

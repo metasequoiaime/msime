@@ -1,0 +1,10 @@
+title:
+  message: 已屏蔽的作者
+  description: The page's title in the navigation and its header.
+loading: 正在读取…
+signInRequired: 登录水杉账号后才能屏蔽作者。
+loadError: 暂时无法读取已屏蔽的作者，请重试。
+retry: 重试
+empty: 没有屏蔽任何作者。在社区作品详情里点「屏蔽作者」，就不会再看到这位作者的作品。
+unblock: 取消屏蔽
+unblockLabel: "取消屏蔽 {name}"

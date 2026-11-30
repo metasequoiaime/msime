@@ -5,7 +5,7 @@
 
     python3 scripts/generate_plugin_architecture.py
 
-内容取自 docs/plugins.md 和 crates/host-api、crates/script-runtime、crates/client-services/src/plugins 的代码，两者不一致时以代码为准，改了生命周期顺序、钩子、能力或限制要同步改这里。
+内容取自 docs/plugins.md 和 crates/host-api、crates/engine-runtime/src/scripts、crates/client-services/src/plugins 的代码，两者不一致时以代码为准，改了生命周期顺序、钩子、能力或限制要同步改这里。
 """
 
 import html
@@ -174,8 +174,8 @@ def architecture():
     o.append(label(555, 230, "模块", "middle"))
     o.append(f'<path d="M180,185 Q560,172 950,185" class="agr" fill="none" marker-end="url(#{mg})"/>')
     o.append(label(560, 168, "FEEDBACK：同一批事件也驱动内置按键音 / 特效 / 音乐", "middle", "lblg"))
-    o.append(box(20, 352, 250, 118, "rt", "crates/input-runtime", ["transform.rs 两个注入点：", "· CandidateTransform", "· CommandProvider", "runtime 本身不知道脚本存在"]))
-    o.append(box(290, 352, 400, 118, "scr", "crates/script-runtime（沙箱）", ["wasmi 2.0.0 解释器 · core wasm · 无 WASI / JIT", "abi.rs：能力、钩子、字段编号、返回码（只追加）", "module.rs：compile / validate，双向最小权限", "instance.rs：fuel 配额 · 内存上限 · 快照复位"]))
+    o.append(box(20, 352, 250, 118, "rt", "crates/engine-runtime", ["transform.rs 两个注入点：", "· CandidateTransform", "· CommandProvider", "runtime 本身不知道脚本存在"]))
+    o.append(box(290, 352, 400, 118, "scr", "engine-runtime::scripts（沙箱）", ["wasmi 2.0.0 解释器 · core wasm · 无 WASI / JIT", "abi.rs：能力、钩子、字段编号、返回码（只追加）", "module.rs：compile / validate，双向最小权限", "instance.rs：fuel 配额 · 内存上限 · 快照复位"]))
     o.append(box(710, 352, 390, 118, "dat", "client-services/src/plugins", ["9 种 kind 的清单解析与校验", "import：staging → 校验 → rename 整包替换", "script_pack / script_grants / script_commands", "community：社区分享，复用同一套校验"]))
     o.append(arrow(200, 352, 372, 297, mo, "ao"))
     o.append(label(214, 330, "经 trait 回调", "start", "lblo"))
@@ -213,9 +213,9 @@ def sequence():
     lanes = [
         ("宿主外壳", "platforms/*", "host"),
         ("host-api", "lib.rs / lifecycle.rs", "core"),
-        ("input-runtime", "Runtime", "rt"),
+        ("engine-runtime", "Runtime", "rt"),
         ("ScriptSet", "scripts/set.rs", "scr"),
-        ("wasm 实例", "script-runtime", "scr"),
+        ("wasm 实例", "engine-runtime::scripts", "scr"),
     ]
     lx = [100, 320, 545, 775, 1005]
     msgs = [
@@ -594,7 +594,7 @@ BODY = r"""
 <summary>给开发者：模块分层、时序和代码位置<span>点开查看技术细节</span></summary>
 <div class="devbody">
 <h3>模块分层</h3>
-<p class="note">依赖单向：client-services 管文件与规则，script-runtime 管执行，host-api 把两者接到输入会话上；runtime 只认识两个 trait，wasmi 类型不出现在其他 crate 的签名里。</p>
+<p class="note">依赖单向：client-services 管文件与规则，engine-runtime 的 scripts 模块管执行，host-api 把两者接到输入会话上；runtime 只认识两个 trait，wasmi 类型不出现在其他 crate 的签名里。</p>
 <div class="svgbox">@@ARCH@@</div>
 <h3>一次按键的调用时序</h3>
 <p class="note">实线是调用，虚线是返回，橙色是脚本链路。顺序见 <code>host-api/src/lib.rs:2855</code> 与 <code>lifecycle.rs</code> 的 <code>after_rewriting</code>。runtime 在 <code>before_commit</code> 之前已按原文记下引擎学习和 AI 上文，改写不回灌。</p>
@@ -634,8 +634,8 @@ BODY = r"""
 <tr><td><code>crates/host-api/src/lifecycle.rs</code></td><td>事件推导（derive_selection / before_commit_event / derive_rest）与内置 FEEDBACK 消费者</td></tr>
 <tr><td><code>crates/host-api/src/scripts/set.rs</code> · <code>process.rs</code></td><td>会话级插件集合与投递；进程级模块缓存、熔断、健康文件、panic 开关</td></tr>
 <tr><td><code>crates/host-api/src/plugin_tables.rs</code> · <code>key_sound</code></td><td>数据包读进 EngineOptions；音效与音乐</td></tr>
-<tr><td><code>crates/input-runtime/src/transform.rs</code></td><td>CandidateTransform、CommandProvider 两个注入点</td></tr>
-<tr><td><code>crates/script-runtime/src/</code> abi · module · instance · limits</td><td>ABI v1 契约、编译与校验、实例与 import、各项上限</td></tr>
+<tr><td><code>crates/engine-runtime/src/transform.rs</code></td><td>CandidateTransform、CommandProvider 两个注入点</td></tr>
+<tr><td><code>crates/engine-runtime/src/scripts/</code> abi · module · instance · limits</td><td>ABI v1 契约、编译与校验、实例与 import、各项上限</td></tr>
 <tr><td><code>crates/pack-tool</code></td><td>msime-pack validate / hash / run / new / build / pack</td></tr>
 <tr><td><code>crates/script-sdk</code></td><td>脚本插件的 Rust SDK msime-script-sdk（no_std、无依赖）和 C 头文件</td></tr>
 <tr><td><code>plugins/official-packs.json</code> · <code>plugins/script</code> · <code>docs/script-plugin-template</code></td><td>官方包哈希锁、可用脚本插件源码、作者模板</td></tr>

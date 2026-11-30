@@ -1,0 +1,7 @@
+{
+  "family": "vocabulary",
+  "goos": "darwin",
+  "methods": [
+    "settings.export_personal_vocabulary"
+  ]
+}

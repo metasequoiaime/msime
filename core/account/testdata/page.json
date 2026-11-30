@@ -1,0 +1,883 @@
+{
+  "format": 1,
+  "sha256": {
+    "crates/client-services/src/account/avatar.rs": "aa498fd0937f2954a6bbfde65bfd2039e3e797e795ce002773e3885cb41e65f8",
+    "crates/client-services/src/account/name.rs": "b200f96dc14bcca413060ee8176c608218b96aca3de3467a61c8b8ea53657c93",
+    "crates/client-services/src/account/page.rs": "08d9943521b4a44f078e9da5aef64ee754dcffb13270be99880755888ecca4a4",
+    "tools/netx-golden/account_page.rs": "75f3710b52e4698b515380b30dc04716fce2416f4fe6ffbde7c681836be7db26"
+  },
+  "native_confirmations": {
+    "linux": {
+      "oracle": "f9ad1798231979ee5c284c37ddd62a718589864961c8f74f6b08a5dfe39a95ce",
+      "services_rlib": "49bf7c7d77258dae8ece96094d6f426f85322e823fad7597478f000c1e665af6"
+    },
+    "darwin": {
+      "oracle": "e8c70c3ef74a52692f56945976c256216e6ff0c290a9b00faf5730048c605333",
+      "services_rlib": "4b9503a8c8d877a36594b008d63f24cee25dc3d3740a061e2ffba9b0c6a9aa11"
+    }
+  },
+  "inputs": [
+    {
+      "op": "name",
+      "id": "abcdef123"
+    },
+    {
+      "op": "name",
+      "id": "äéa中😀bXYZ"
+    },
+    {
+      "op": "name"
+    },
+    {
+      "op": "name",
+      "name": " ﻿　",
+      "id": "abcdef123"
+    },
+    {
+      "op": "name",
+      "name": " ﻿　",
+      "id": "äéa中😀bXYZ"
+    },
+    {
+      "op": "name",
+      "name": " ﻿　"
+    },
+    {
+      "op": "name",
+      "name": "  合成昵称  ",
+      "id": "abcdef123"
+    },
+    {
+      "op": "name",
+      "name": "  合成昵称  ",
+      "id": "äéa中😀bXYZ"
+    },
+    {
+      "op": "name",
+      "name": "  合成昵称  "
+    },
+    {
+      "op": "name",
+      "name": "",
+      "id": "abcdef123"
+    },
+    {
+      "op": "name",
+      "name": "",
+      "id": "äéa中😀bXYZ"
+    },
+    {
+      "op": "name",
+      "name": ""
+    },
+    {
+      "op": "name",
+      "name": "first\nsecond",
+      "id": "abcdef123"
+    },
+    {
+      "op": "name",
+      "name": "first\nsecond",
+      "id": "äéa中😀bXYZ"
+    },
+    {
+      "op": "name",
+      "name": "first\nsecond"
+    },
+    {
+      "op": "name",
+      "name": "中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中",
+      "id": "abcdef123"
+    },
+    {
+      "op": "name",
+      "name": "中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中",
+      "id": "äéa中😀bXYZ"
+    },
+    {
+      "op": "name",
+      "name": "中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中"
+    },
+    {
+      "op": "name",
+      "name": "中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中",
+      "id": "abcdef123"
+    },
+    {
+      "op": "name",
+      "name": "中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中",
+      "id": "äéa中😀bXYZ"
+    },
+    {
+      "op": "name",
+      "name": "中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中"
+    },
+    {
+      "op": "name",
+      "name": "😀合成",
+      "id": "abcdef123"
+    },
+    {
+      "op": "name",
+      "name": "😀合成",
+      "id": "äéa中😀bXYZ"
+    },
+    {
+      "op": "name",
+      "name": "😀合成"
+    },
+    {
+      "op": "name",
+      "name": "﻿合成昵称﻿",
+      "id": "abcdef123"
+    },
+    {
+      "op": "name",
+      "name": "﻿合成昵称﻿",
+      "id": "äéa中😀bXYZ"
+    },
+    {
+      "op": "name",
+      "name": "﻿合成昵称﻿"
+    },
+    {
+      "op": "status",
+      "value": null
+    },
+    {
+      "op": "user",
+      "value": {
+        "id": "abc123synthetic",
+        "display_name": "合成昵称",
+        "created_at": "synthetic-date",
+        "email": ""
+      }
+    },
+    {
+      "op": "status",
+      "value": {
+        "id": "abc123synthetic",
+        "display_name": "合成昵称",
+        "created_at": "synthetic-date",
+        "email": ""
+      }
+    },
+    {
+      "op": "user",
+      "value": {
+        "id": "abc123synthetic",
+        "display_name": "﻿ ",
+        "created_at": "synthetic-date",
+        "email": "person@example.test"
+      }
+    },
+    {
+      "op": "status",
+      "value": {
+        "id": "abc123synthetic",
+        "display_name": "﻿ ",
+        "created_at": "synthetic-date",
+        "email": "person@example.test"
+      }
+    },
+    {
+      "op": "profile",
+      "value": {
+        "user": {
+          "id": "abc123synthetic",
+          "display_name": "﻿ ",
+          "created_at": "synthetic-date",
+          "email": "person@example.test"
+        },
+        "identities": [
+          {
+            "provider": "email",
+            "subject": "synthetic"
+          },
+          {
+            "provider": "email",
+            "subject": "duplicate"
+          },
+          {
+            "provider": "google",
+            "subject": "synthetic"
+          },
+          {
+            "provider": "future-provider",
+            "subject": "synthetic"
+          }
+        ]
+      }
+    },
+    {
+      "op": "user",
+      "value": {
+        "id": "abc123synthetic",
+        "display_name": "﻿ ",
+        "created_at": "synthetic-date",
+        "email": "person@example.test",
+        "avatar_url": "https://media.msime.app/a"
+      }
+    },
+    {
+      "op": "status",
+      "value": {
+        "id": "abc123synthetic",
+        "display_name": "﻿ ",
+        "created_at": "synthetic-date",
+        "email": "person@example.test",
+        "avatar_url": "https://media.msime.app/a"
+      }
+    },
+    {
+      "op": "profile",
+      "value": {
+        "user": {
+          "id": "abc123synthetic",
+          "display_name": "﻿ ",
+          "created_at": "synthetic-date",
+          "email": "person@example.test",
+          "avatar_url": "https://media.msime.app/a"
+        },
+        "identities": [
+          {
+            "provider": "email",
+            "subject": "synthetic"
+          },
+          {
+            "provider": "email",
+            "subject": "duplicate"
+          },
+          {
+            "provider": "google",
+            "subject": "synthetic"
+          },
+          {
+            "provider": "future-provider",
+            "subject": "synthetic"
+          }
+        ]
+      }
+    },
+    {
+      "op": "user",
+      "value": {
+        "id": "abc123synthetic",
+        "display_name": "﻿ ",
+        "created_at": "synthetic-date",
+        "email": "person@example.test",
+        "avatar_url": "https://lh3.googleusercontent.com/a"
+      }
+    },
+    {
+      "op": "status",
+      "value": {
+        "id": "abc123synthetic",
+        "display_name": "﻿ ",
+        "created_at": "synthetic-date",
+        "email": "person@example.test",
+        "avatar_url": "https://lh3.googleusercontent.com/a"
+      }
+    },
+    {
+      "op": "profile",
+      "value": {
+        "user": {
+          "id": "abc123synthetic",
+          "display_name": "﻿ ",
+          "created_at": "synthetic-date",
+          "email": "person@example.test",
+          "avatar_url": "https://lh3.googleusercontent.com/a"
+        },
+        "identities": [
+          {
+            "provider": "email",
+            "subject": "synthetic"
+          },
+          {
+            "provider": "email",
+            "subject": "duplicate"
+          },
+          {
+            "provider": "google",
+            "subject": "synthetic"
+          },
+          {
+            "provider": "future-provider",
+            "subject": "synthetic"
+          }
+        ]
+      }
+    },
+    {
+      "op": "user",
+      "value": {
+        "id": "abc123synthetic",
+        "display_name": "﻿ ",
+        "created_at": "synthetic-date",
+        "email": "person@example.test",
+        "avatar_url": "https://other.example/a"
+      }
+    },
+    {
+      "op": "status",
+      "value": {
+        "id": "abc123synthetic",
+        "display_name": "﻿ ",
+        "created_at": "synthetic-date",
+        "email": "person@example.test",
+        "avatar_url": "https://other.example/a"
+      }
+    },
+    {
+      "op": "profile",
+      "value": {
+        "user": {
+          "id": "abc123synthetic",
+          "display_name": "﻿ ",
+          "created_at": "synthetic-date",
+          "email": "person@example.test",
+          "avatar_url": "https://other.example/a"
+        },
+        "identities": [
+          {
+            "provider": "email",
+            "subject": "synthetic"
+          },
+          {
+            "provider": "email",
+            "subject": "duplicate"
+          },
+          {
+            "provider": "google",
+            "subject": "synthetic"
+          },
+          {
+            "provider": "future-provider",
+            "subject": "synthetic"
+          }
+        ]
+      }
+    },
+    {
+      "op": "profile",
+      "value": {
+        "user": {
+          "id": "abc123synthetic",
+          "display_name": "合成昵称",
+          "created_at": "synthetic-date"
+        },
+        "identities": []
+      }
+    },
+    {
+      "op": "providers",
+      "value": {}
+    },
+    {
+      "op": "providers_without_apple",
+      "value": {}
+    },
+    {
+      "op": "providers",
+      "value": {
+        "email": true,
+        "sms": true
+      }
+    },
+    {
+      "op": "providers_without_apple",
+      "value": {
+        "email": true,
+        "sms": true
+      }
+    },
+    {
+      "op": "providers",
+      "value": {
+        "apple": false,
+        "apple_web": true,
+        "google": true,
+        "huawei": true,
+        "phone": false,
+        "sms": true
+      }
+    },
+    {
+      "op": "providers_without_apple",
+      "value": {
+        "apple": false,
+        "apple_web": true,
+        "google": true,
+        "huawei": true,
+        "phone": false,
+        "sms": true
+      }
+    },
+    {
+      "op": "providers",
+      "value": {
+        "unknown": true
+      }
+    },
+    {
+      "op": "providers_without_apple",
+      "value": {
+        "unknown": true
+      }
+    },
+    {
+      "op": "challenge",
+      "value": {
+        "challenge_id": "synthetic-challenge",
+        "expires_in": 18446744073709551615,
+        "nonce": "synthetic-secret",
+        "authorization_url": "synthetic-secret"
+      }
+    }
+  ],
+  "output": [
+    {
+      "maximum_chars": 64,
+      "maximum_utf16_units": 128,
+      "normalized": "",
+      "preferred": "水杉小鹿·ABCDEF",
+      "valid": false
+    },
+    {
+      "maximum_chars": 64,
+      "maximum_utf16_units": 128,
+      "normalized": "",
+      "preferred": "水杉小鹿·äéA中😀B",
+      "valid": false
+    },
+    {
+      "maximum_chars": 64,
+      "maximum_utf16_units": 128,
+      "normalized": "",
+      "preferred": "水杉小鹿·",
+      "valid": false
+    },
+    {
+      "maximum_chars": 64,
+      "maximum_utf16_units": 128,
+      "normalized": "",
+      "preferred": "水杉小鹿·ABCDEF",
+      "valid": false
+    },
+    {
+      "maximum_chars": 64,
+      "maximum_utf16_units": 128,
+      "normalized": "",
+      "preferred": "水杉小鹿·äéA中😀B",
+      "valid": false
+    },
+    {
+      "maximum_chars": 64,
+      "maximum_utf16_units": 128,
+      "normalized": "",
+      "preferred": "水杉小鹿·",
+      "valid": false
+    },
+    {
+      "maximum_chars": 64,
+      "maximum_utf16_units": 128,
+      "normalized": "合成昵称",
+      "preferred": "合成昵称",
+      "valid": true
+    },
+    {
+      "maximum_chars": 64,
+      "maximum_utf16_units": 128,
+      "normalized": "合成昵称",
+      "preferred": "合成昵称",
+      "valid": true
+    },
+    {
+      "maximum_chars": 64,
+      "maximum_utf16_units": 128,
+      "normalized": "合成昵称",
+      "preferred": "合成昵称",
+      "valid": true
+    },
+    {
+      "maximum_chars": 64,
+      "maximum_utf16_units": 128,
+      "normalized": "",
+      "preferred": "",
+      "valid": false
+    },
+    {
+      "maximum_chars": 64,
+      "maximum_utf16_units": 128,
+      "normalized": "",
+      "preferred": "",
+      "valid": false
+    },
+    {
+      "maximum_chars": 64,
+      "maximum_utf16_units": 128,
+      "normalized": "",
+      "preferred": "",
+      "valid": false
+    },
+    {
+      "maximum_chars": 64,
+      "maximum_utf16_units": 128,
+      "normalized": "first\nsecond",
+      "preferred": "first\nsecond",
+      "valid": false
+    },
+    {
+      "maximum_chars": 64,
+      "maximum_utf16_units": 128,
+      "normalized": "first\nsecond",
+      "preferred": "first\nsecond",
+      "valid": false
+    },
+    {
+      "maximum_chars": 64,
+      "maximum_utf16_units": 128,
+      "normalized": "first\nsecond",
+      "preferred": "first\nsecond",
+      "valid": false
+    },
+    {
+      "maximum_chars": 64,
+      "maximum_utf16_units": 128,
+      "normalized": "中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中",
+      "preferred": "中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中",
+      "valid": true
+    },
+    {
+      "maximum_chars": 64,
+      "maximum_utf16_units": 128,
+      "normalized": "中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中",
+      "preferred": "中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中",
+      "valid": true
+    },
+    {
+      "maximum_chars": 64,
+      "maximum_utf16_units": 128,
+      "normalized": "中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中",
+      "preferred": "中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中",
+      "valid": true
+    },
+    {
+      "maximum_chars": 64,
+      "maximum_utf16_units": 128,
+      "normalized": "中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中",
+      "preferred": "中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中",
+      "valid": false
+    },
+    {
+      "maximum_chars": 64,
+      "maximum_utf16_units": 128,
+      "normalized": "中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中",
+      "preferred": "中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中",
+      "valid": false
+    },
+    {
+      "maximum_chars": 64,
+      "maximum_utf16_units": 128,
+      "normalized": "中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中",
+      "preferred": "中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中",
+      "valid": false
+    },
+    {
+      "maximum_chars": 64,
+      "maximum_utf16_units": 128,
+      "normalized": "😀合成",
+      "preferred": "😀合成",
+      "valid": true
+    },
+    {
+      "maximum_chars": 64,
+      "maximum_utf16_units": 128,
+      "normalized": "😀合成",
+      "preferred": "😀合成",
+      "valid": true
+    },
+    {
+      "maximum_chars": 64,
+      "maximum_utf16_units": 128,
+      "normalized": "😀合成",
+      "preferred": "😀合成",
+      "valid": true
+    },
+    {
+      "maximum_chars": 64,
+      "maximum_utf16_units": 128,
+      "normalized": "合成昵称",
+      "preferred": "合成昵称",
+      "valid": true
+    },
+    {
+      "maximum_chars": 64,
+      "maximum_utf16_units": 128,
+      "normalized": "合成昵称",
+      "preferred": "合成昵称",
+      "valid": true
+    },
+    {
+      "maximum_chars": 64,
+      "maximum_utf16_units": 128,
+      "normalized": "合成昵称",
+      "preferred": "合成昵称",
+      "valid": true
+    },
+    {
+      "user": null
+    },
+    {
+      "createdAt": "synthetic-date",
+      "displayName": "合成昵称",
+      "email": "",
+      "id": "abc123synthetic",
+      "preferredName": "合成昵称"
+    },
+    {
+      "user": {
+        "createdAt": "synthetic-date",
+        "displayName": "合成昵称",
+        "email": "",
+        "id": "abc123synthetic",
+        "preferredName": "合成昵称"
+      }
+    },
+    {
+      "createdAt": "synthetic-date",
+      "displayName": "﻿ ",
+      "email": "person@example.test",
+      "id": "abc123synthetic",
+      "preferredName": "水杉小鹿·ABC123"
+    },
+    {
+      "user": {
+        "createdAt": "synthetic-date",
+        "displayName": "﻿ ",
+        "email": "person@example.test",
+        "id": "abc123synthetic",
+        "preferredName": "水杉小鹿·ABC123"
+      }
+    },
+    {
+      "providerNames": {
+        "apple": "Apple",
+        "email": "邮箱",
+        "future-provider": "future-provider",
+        "google": "Google",
+        "huawei": "华为账号",
+        "phone": "手机号",
+        "sms": "手机号"
+      },
+      "providers": [
+        "email",
+        "google",
+        "future-provider"
+      ],
+      "user": {
+        "createdAt": "synthetic-date",
+        "displayName": "﻿ ",
+        "email": "person@example.test",
+        "id": "abc123synthetic",
+        "preferredName": "水杉小鹿·ABC123"
+      }
+    },
+    {
+      "avatarUploaded": true,
+      "avatarUrl": "https://media.msime.app/a",
+      "createdAt": "synthetic-date",
+      "displayName": "﻿ ",
+      "email": "person@example.test",
+      "id": "abc123synthetic",
+      "preferredName": "水杉小鹿·ABC123"
+    },
+    {
+      "user": {
+        "avatarUploaded": true,
+        "avatarUrl": "https://media.msime.app/a",
+        "createdAt": "synthetic-date",
+        "displayName": "﻿ ",
+        "email": "person@example.test",
+        "id": "abc123synthetic",
+        "preferredName": "水杉小鹿·ABC123"
+      }
+    },
+    {
+      "providerNames": {
+        "apple": "Apple",
+        "email": "邮箱",
+        "future-provider": "future-provider",
+        "google": "Google",
+        "huawei": "华为账号",
+        "phone": "手机号",
+        "sms": "手机号"
+      },
+      "providers": [
+        "email",
+        "google",
+        "future-provider"
+      ],
+      "user": {
+        "avatarUploaded": true,
+        "avatarUrl": "https://media.msime.app/a",
+        "createdAt": "synthetic-date",
+        "displayName": "﻿ ",
+        "email": "person@example.test",
+        "id": "abc123synthetic",
+        "preferredName": "水杉小鹿·ABC123"
+      }
+    },
+    {
+      "avatarUrl": "https://lh3.googleusercontent.com/a",
+      "createdAt": "synthetic-date",
+      "displayName": "﻿ ",
+      "email": "person@example.test",
+      "id": "abc123synthetic",
+      "preferredName": "水杉小鹿·ABC123"
+    },
+    {
+      "user": {
+        "avatarUrl": "https://lh3.googleusercontent.com/a",
+        "createdAt": "synthetic-date",
+        "displayName": "﻿ ",
+        "email": "person@example.test",
+        "id": "abc123synthetic",
+        "preferredName": "水杉小鹿·ABC123"
+      }
+    },
+    {
+      "providerNames": {
+        "apple": "Apple",
+        "email": "邮箱",
+        "future-provider": "future-provider",
+        "google": "Google",
+        "huawei": "华为账号",
+        "phone": "手机号",
+        "sms": "手机号"
+      },
+      "providers": [
+        "email",
+        "google",
+        "future-provider"
+      ],
+      "user": {
+        "avatarUrl": "https://lh3.googleusercontent.com/a",
+        "createdAt": "synthetic-date",
+        "displayName": "﻿ ",
+        "email": "person@example.test",
+        "id": "abc123synthetic",
+        "preferredName": "水杉小鹿·ABC123"
+      }
+    },
+    {
+      "createdAt": "synthetic-date",
+      "displayName": "﻿ ",
+      "email": "person@example.test",
+      "id": "abc123synthetic",
+      "preferredName": "水杉小鹿·ABC123"
+    },
+    {
+      "user": {
+        "createdAt": "synthetic-date",
+        "displayName": "﻿ ",
+        "email": "person@example.test",
+        "id": "abc123synthetic",
+        "preferredName": "水杉小鹿·ABC123"
+      }
+    },
+    {
+      "providerNames": {
+        "apple": "Apple",
+        "email": "邮箱",
+        "future-provider": "future-provider",
+        "google": "Google",
+        "huawei": "华为账号",
+        "phone": "手机号",
+        "sms": "手机号"
+      },
+      "providers": [
+        "email",
+        "google",
+        "future-provider"
+      ],
+      "user": {
+        "createdAt": "synthetic-date",
+        "displayName": "﻿ ",
+        "email": "person@example.test",
+        "id": "abc123synthetic",
+        "preferredName": "水杉小鹿·ABC123"
+      }
+    },
+    {
+      "providerNames": {
+        "apple": "Apple",
+        "email": "邮箱",
+        "google": "Google",
+        "huawei": "华为账号",
+        "phone": "手机号",
+        "sms": "手机号"
+      },
+      "providers": [],
+      "user": {
+        "createdAt": "synthetic-date",
+        "displayName": "合成昵称",
+        "id": "abc123synthetic",
+        "preferredName": "合成昵称"
+      }
+    },
+    {
+      "apple": false,
+      "apple_web": false,
+      "email": false,
+      "google": false,
+      "huawei": false,
+      "phone": false
+    },
+    {
+      "email": false,
+      "phone": false
+    },
+    {
+      "apple": false,
+      "apple_web": false,
+      "email": true,
+      "google": false,
+      "huawei": false,
+      "phone": true
+    },
+    {
+      "email": true,
+      "phone": true
+    },
+    {
+      "apple": false,
+      "apple_web": true,
+      "email": false,
+      "google": true,
+      "huawei": true,
+      "phone": true
+    },
+    {
+      "email": false,
+      "phone": true
+    },
+    {
+      "apple": false,
+      "apple_web": false,
+      "email": false,
+      "google": false,
+      "huawei": false,
+      "phone": false
+    },
+    {
+      "email": false,
+      "phone": false
+    },
+    {
+      "challengeId": "synthetic-challenge",
+      "expiresIn": 18446744073709551615
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+unsupported: 当前宿主未接入系统字体列表，请输入完整字体名。
+loading: 正在读取字体列表。
+failed: 读取字体列表失败，可重试或手动输入。
+empty: 系统字体列表为空，可手动输入。
+invalid: 字体名不能为空、不能含控制字符，最长 128 字节。
+refresh: 刷新
+refreshLabel: 刷新字体列表
+browse: "{title}可用字体"
+available: "{title}可用字体"
+noMatch: 没有匹配的字体，可继续手动输入。
+truncated: "显示前 {count} 项，请输入名称缩小范围。"

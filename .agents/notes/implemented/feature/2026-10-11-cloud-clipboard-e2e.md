@@ -14,7 +14,7 @@ Status: implemented
 - **换钥只封装给本机**：移除设备、重置都生成新的 `K`，服务端删掉全部条目和旧封装（最多 50 条、本来就是临时内容，不做重新加密）。新密钥不封装给设备列表里标着「已批准」的其他设备，因为这个标志来自服务端，服务端可以把自己的设备也标成已批准；其他设备要重新点一次「允许」。
 - **唯一模式**：不保留明文路径。服务端上线时删掉全部明文条目，此后拒收 `text`；旧客户端的云剪贴板显示加载失败或上传失败，直到升级。
 - **去重和搜索**：去重用 `HMAC(由 K 派生的去重密钥, 明文)`，服务端只比较标签；搜索移到客户端，在解密后的最多 50 条上做。明文长度上限仍是 4000 个 UTF-16 单元，密文字段上限 16384 个字符。
-- **流程只写一份，sans-IO**：`crates/client-core/src/cloud/clipboard_e2e.rs` 既有原语，也有驱动：驱动决定下一步发哪个请求（取密钥状态、登记本机、建钥、解封装、列出并解密、上传、批准、换钥），宿主只负责带凭据发请求、把状态码和正文交回、保存驱动交回的密钥串。C ABI 是 `msime_client_cloud_clipboard_e2e`，Android 经 JNI、HarmonyOS 经 NAPI、Apple 平台由宿主把它注入 `shared/backend`（那个 SPM 包不链接 Rust 库）、桌面端在 Rust 里用 `run` 直接驱动。各宿主原有的列表解析几乎不用改：驱动交回的列表与旧接口的明文形状相同，只多了 `e2e` 状态。
+- **流程只写一份，sans-IO**：`crates/engine-runtime/src/codec/clipboard_e2e.rs` 既有原语，也有驱动：驱动决定下一步发哪个请求（取密钥状态、登记本机、建钥、解封装、列出并解密、上传、批准、换钥），宿主只负责带凭据发请求、把状态码和正文交回、保存驱动交回的密钥串。C ABI 是 `msime_client_cloud_clipboard_e2e`，Android 经 JNI、HarmonyOS 经 NAPI、Apple 平台由宿主把它注入 `shared/backend`（那个 SPM 包不链接 Rust 库）、桌面端在 Rust 里用 `run` 直接驱动。各宿主原有的列表解析几乎不用改：驱动交回的列表与旧接口的明文形状相同，只多了 `e2e` 状态。
 - **上传只在明确换钥时重试**：上传失败的响应必须同时是 HTTP 409 和 `clipboard_key_conflict`，驱动才重新取钥、重传；仍受四轮密钥读取上限约束。中继在 50 条全部置顶时返回的 `409 clipboard_full` 立即保留原状态码和错误码交给宿主；未知冲突码和无法解析的 409 也直接失败，后者沿用 `http_409`。仅凭 HTTP 409 重试会把容量不足误报成密钥冲突，并白发多轮请求。
 - **一台设备一份密钥串**：存在与账号会话相同的安全存储里（位置见协议文档的表），输入法进程、设置进程和 Tauri 设置页共用；否则同一台设备会登记成几台、要批准几次。保存不替换另一个设备身份，并发的第一次使用由后到的一方改用存着的身份重来；批准方不显示、并顺手删掉被同名设备盖住的旧登记，见 [同一台设备显示成多条待批准](../bug-fix/2026-10-27-cloud-clipboard-duplicate-approvals.md)。Tauri 移动端经平台插件的 `loadCloudClipboardKeystore` / `saveCloudClipboardKeystore` 读写原生那一份。退出登录时与会话一起删除。
 - **Swift 密钥读写绑定登录**：每次操作把驱动绑定到发起时的 `userID` / `sessionID`。读写密钥串时取得账号已有的跨进程刷新锁，重读持久化会话并在 actor 同一同步段里校验、读写；网络请求不持锁。驱动每步及下一次发送前再核对会话，令牌刷新保持绑定，退出或同账号重新登录后旧操作取消。iOS App、键盘扩展、macOS 原生回退页与共享面板 provider 都传入这份绑定。
@@ -44,7 +44,7 @@ Status: implemented
 
 ## Verification
 
-协议层：`crates/client-core/src/cloud/clipboard_e2e_tests.rs` 用按协议文档实现的内存服务端跑两到三台设备的完整流程（首台建钥、待批准、批准后读到旧条目、去重、搜索、移除后换钥并锁住被移除设备、待批准设备重置接管、拒绝、两台新设备并发建钥只留一把、上传途中换钥后重传、关闭时不建任何东西、服务端伪造公钥拿不到封装、给错封装仍是待批准、解不开的条目只计数），另有一组已知答案向量：由独立实现（libsodium 的 X25519 与 XChaCha20-Poly1305、pyca/cryptography 的 HKDF）按文档算出，与 Rust 输出逐字节一致，锁住线上格式。`crates/host-api/src/tests.rs` 覆盖 C ABI 入口。
+协议层：`crates/engine-runtime/src/codec/clipboard_e2e_tests.rs` 用按协议文档实现的内存服务端跑两到三台设备的完整流程（首台建钥、待批准、批准后读到旧条目、去重、搜索、移除后换钥并锁住被移除设备、待批准设备重置接管、拒绝、两台新设备并发建钥只留一把、上传途中换钥后重传、关闭时不建任何东西、服务端伪造公钥拿不到封装、给错封装仍是待批准、解不开的条目只计数），另有一组已知答案向量：由独立实现（libsodium 的 X25519 与 XChaCha20-Poly1305、pyca/cryptography 的 HKDF）按文档算出，与 Rust 输出逐字节一致，锁住线上格式。`crates/host-api/src/tests.rs` 覆盖 C ABI 入口。
 
 上传冲突回归覆盖 `clipboard_full`、未知冲突码和非 JSON 的 HTTP 409，要求当前步骤直接结束且保留原错误及密钥串；原有上传中换钥测试继续验证真正的密钥冲突仍能恢复。`msime-clipboard-relay/tests/flow.rs` 通过真实回环 HTTP 中继填满并置顶 50 条，再经 `RelayClipboard::add` 确认超限报 `clipboard_full`、已置顶条目不丢失，重复条目仍可更新并排到最前。新增回归先在旧驱动上失败，再验证修复。
 

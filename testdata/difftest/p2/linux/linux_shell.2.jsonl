@@ -1,0 +1,9 @@
+{"session":"linux_shell.2","platform":"linux","env":{"HOME":"{{home}}","PATH":"{{home}}/bin"}}
+{"seed":"{{home}}","mode":"0700","dir":true}
+{"seed":"{{home}}/bin","mode":"0700","dir":true}
+{"seed":"{{home}}/bin/spd-say","mode":"0700","text":"#!/bin/sh\n# p2corpus stand-in for speech-dispatcher's spd-say: says nothing.\nexit 0\n"}
+{"step":1,"method":"linux.read_aloud","params":{"text":"apple"},"envelope":{"ok":true,"value":null}}
+{"step":2,"method":"linux.read_aloud","params":{"text":"Hello world"},"envelope":{"ok":true,"value":null}}
+{"step":3,"method":"linux.read_aloud","params":{"text":"苹果"},"envelope":{"error":"read_aloud_not_english","ok":false}}
+{"step":4,"method":"linux.read_aloud","params":{"text":""},"envelope":{"error":"read_aloud_not_english","ok":false}}
+{"step":5,"method":"linux.read_aloud","params":{"text":"apple 苹果"},"envelope":{"error":"read_aloud_not_english","ok":false}}

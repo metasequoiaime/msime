@@ -1,0 +1,110 @@
+title:
+  message: 候选窗口
+  description: The page's title in the navigation and its header.
+keywords:
+  message: 候选 候选栏 字体 字号 预编辑 排列 每页 页码 圆角 不透明度 大小 内边距 徽标
+  description: Space-separated words settings search also finds the page by.
+tabLayout: 布局
+tabFont: 字体与大小
+tabStyle: 窗口样式
+tabPreedit: 预编辑
+tabsLabel: 候选窗口设置
+groupLayout: 布局
+groupFont: 字体与大小
+groupStyle: 窗口样式
+groupPreedit: 预编辑
+groupLayoutAndFont: 布局与字体
+moreOptions: 更多选项
+previewDesktop: 候选窗口预览
+previewMobile: 候选栏预览
+previewHelp: 固定样例随当前设置草稿变化，不代表实际输入候选。
+limitGnomeShell: GNOME Shell 自己绘制 IBus 候选窗口并跟随 Shell 主题，这里的候选字体、颜色、皮肤、整体大小、圆角、内边距、不透明度和水杉 logo 在当前桌面都不会生效。
+limitFcitxTheme: Fcitx5 正在使用你在 Fcitx5 配置中选择的经典界面主题，或者设置了 MSIME_FCITX5_THEME_AUTOGENERATE=0 停止更新水杉主题，这里的候选颜色和皮肤不会写进候选窗，圆角、内边距、不透明度和水杉 logo 也不会生效，整体大小只缩放字号；字体仍然生效。把主题改回 Fcitx5 默认主题、在这里换一个全局主题，或去掉这个环境变量后重启 Fcitx5，即可让这些设置生效。
+limitKimpanel: Fcitx5 的候选窗口由桌面的 Kimpanel 绘制，使用桌面自己的字体和主题，这里的候选字体、颜色、皮肤、整体大小、圆角、内边距、不透明度和水杉 logo 都不会生效。
+limitIbusPanel: IBus 的候选窗口由桌面的输入法面板绘制，只接收候选字体和颜色：整体大小只缩放字号，这里的圆角、内边距、不透明度、水杉 logo 和皮肤的装饰图在 IBus 下不会生效。
+layout: 候选项排列方式
+layoutHorizontal: 横向
+layoutVertical: 纵向
+countMode: 候选词数量模式
+countAdaptive: 自动适应
+countFixed: 固定数量
+maxWidth: 候选词框最大宽度
+columns: 每行候选词列数
+pageSize: 每页候选项数量
+points: "{value}pt"
+percent: "{value}%"
+expand: 展开候选
+expandHelp: 横排候选窗按 Tab、↓ 或点展开按钮，把后面几页候选排成多行一起显示；竖排候选窗不受影响。
+expandButton: 显示展开键
+expandButtonHelp: 独立于页码和翻页按钮显示；关闭后仍可按 Tab 或 ↓ 展开候选。
+pageNumber: 显示页码
+pageNumberArrows: 显示页码和翻页按钮
+pageNumberHelpLinux: 关闭后候选窗不再显示页码和 ‹ ›（IBus 面板自带的翻页箭头不受影响），仍可用键盘翻页；鼠标滚轮是否翻页见「输入 › 选词与翻页」。
+pageNumberHelpArrows: 关闭后候选窗不再显示「1 / 3」和 ‹ ›，仍可用键盘翻页；鼠标滚轮翻页默认关闭，需要时在「输入 › 选词与翻页」里打开。
+pageNumberHelp: 显示候选列表的当前页与总页数；关闭后仍可正常翻页。
+appLogo: 显示水杉 logo
+appLogoHelp: 在候选窗和悬浮工具栏左端显示水杉图标。
+followCursor: 跟随光标
+followCursorHelp: 关闭后保持首次出现的位置，直到候选窗口消失。
+fontPreset: 候选字体
+presetDefault: 默认
+presetSong: 宋体
+presetHei: 黑体
+presetKai: 楷体
+presetYuan: 圆体
+presetCustom: 自定义…
+presetCustomStatus: "当前为自定义字体 {family}，可在下方修改"
+presetWindowsNote: Windows 没有自带圆体
+mainFont: 主字体
+englishFont: 英文字体
+englishFontHelpWindows: 优先用于候选和预编辑；缺字时使用主字体，不限英文输入模式。保存后自动应用。
+englishFontHelp: 优先用于候选和预编辑；缺字时使用主字体，不限英文输入模式。未设置时跟随候选主字体。
+fontUnsupported: 当前宿主的候选窗口不支持自定义字体或字号。
+fontSize: 字号
+preeditFontSize: 预编辑字号
+translationFontSize: 译文字号
+translationDefault: 默认（12 点）
+scale: 整体大小
+scaleHelp: 字号与窗口尺寸一起缩放
+scaleTouch: 候选栏大小
+scaleTouchHelp: 候选字和工具栏一起缩放，按键大小不变
+fitContent: 收紧窗口宽度
+fitContentHelp: 严格按文字所需的宽度绘制候选窗，不垫出厂最小宽度；皮肤的 fit_content 打开时始终收紧
+opacity: 不透明度
+opacityHelp: 文字和焦点高亮保持不透明
+opacityGlassHelp: 系统液态玻璃的不透明度由 macOS 管理；自定义主题可单独调整
+followSystem: 跟随系统
+cornerRadius: 圆角大小
+cornerRadiusHelp: 设置后覆盖皮肤自带的圆角
+padding: 内边距
+paddingHelp: 调小后候选离窗口边缘更近，窗口更紧凑；设置后覆盖皮肤自带的内边距
+followSkin: 跟随皮肤
+followSkinLayout: 跟随皮肤与窗口布局
+geometryHelp: 设置后覆盖皮肤与窗口布局
+geometryPaddingHorizontal: 窗口水平内边距
+geometryPaddingVertical: 窗口垂直内边距
+geometryItemPaddingHorizontal: 候选项水平内边距
+geometryItemPaddingVertical: 候选项垂直内边距
+geometryItemCornerRadius: 候选项圆角
+geometryItemSpacing: 候选项间距
+followSkinLabel: "{title}跟随皮肤"
+fixedBadge: 固定候选徽标
+fixedBadgeHelp: 为手动固定的候选词显示角标，便于辨认
+fixedBadgeStyle: 固定候选徽标样式
+badgePaperclip: 回形针 📎
+badgePushpin: 图钉 📌
+badgeDot: 圆点 ·
+aiBadgeStyle: AI 联想候选徽标样式
+aiBadgeStyleHelp: AI 联想候选词末尾的来源角标：机器人 🤖 或小鲸鱼 🐳
+badgeRobot: 机器人 🤖
+badgeWhale: 小鲸鱼 🐳
+candidatePreedit: 候选窗口预编辑
+shuangpinPreedit: 双拼预编辑
+shuangpinPreeditHelp: 仅在双拼和粤语双拼下生效；选择保留原始双拼按键、在原始按键之间按音节加分隔符，或显示展开后的拼音分词。粤语双拼展开的是粤拼，不按音节分隔：选双拼分隔时它显示原始按键。
+inlinePreedit: 行内预编辑
+preeditRaw: 原始按键
+preeditSeparated: 双拼分隔
+preeditPinyin: 拼音分词
+preeditEmpty: 不显示
+showStatus: 显示候选状态和装饰
+showStatusHelp: 在拼音预编辑旁显示输入方案、中英文、简繁状态和水杉枝叶装饰。

@@ -1,0 +1,171 @@
+title:
+  message: 维护与诊断
+  description: The page's title in the navigation and its header.
+keywords:
+  message: 维护 诊断 日志 重启 输入法服务 命令行 数据目录 卸载 首次配置 词库更新 导出设置 导入设置
+  description: Space-separated words settings search also finds the page by.
+serviceGroup: 输入法服务
+serviceHelpMacOS: 输入源没装或比应用随附的旧时先装上随附的版本（已装的更新时保留不动），再重新注册并启用它；输入法从输入法菜单里消失或切换不过去时使用。系统目录安装会请求管理员权限，需要在旧版设置里完成。
+serviceHelpLinux: 重启 IBus 输入法服务；使用 Fcitx5 时重载水杉插件，关闭并重建所有输入会话，不影响其他输入法。
+serviceHelpWindows: 请求受监督的输入法服务重新启动。
+repair: 修复输入源
+repairButton: 在旧版设置中修复
+restart: 立即重启输入法服务
+restartButton: 重启
+restartRequestedLinux: 已请求重启输入法服务。
+restartRequested: 已发送重启请求。
+restartFailed: 重启输入法服务失败，请稍后重试。
+legacyFailed: "无法打开旧版设置：{reason}"
+logsGroup: 诊断日志
+logLinux: 输入法宿主日志
+logMacOS: 输入法日志
+logWindows: Server 端日志
+logLinuxHelp: 排查 IBus 或 Fcitx5 宿主的焦点切换、设置应用和菜单保存问题时开启。记录焦点进出、偏好应用、菜单保存、词库维护时释放会话的结果和操作失败的阶段，限量轮转，不记录按键、输入内容或候选文本。文件是数据目录下的 diagnostic.log，两个宿主写进同一个文件，复现后打开它所在的目录并发送。
+logMacOSHelp: 排查按键延迟、候选窗口位置、焦点切换和设置加载失败时开启。记录焦点进出，偏好加载、应用、保存的结果，超过 8 毫秒的按键处理耗时，候选窗口的显示位置与隐藏原因，以及输入统计写入失败的类别，限量轮转，不记录按键、输入内容或候选文本。文件是应用支持目录下的 diagnostic.log，复现后在 Finder 中打开它所在的目录并发送。
+logWindowsHelp: 排查 Server 启动和通信问题时开启。记录 Server 启停原因和各组件是否就绪，限量轮转，不记录按键、输入内容或候选文本。文件是数据目录下的 logs\server.log，TSF 端日志也写进这个文件，复现后可直接发送。
+logFile: 日志文件
+logFileHelp: 打开日志文件所在的目录。
+showInFinder: 在 Finder 中显示
+showInFiles: 在文件管理器中显示
+openLogDirectory: 打开日志目录
+logOpenFailedMacOS: 无法在 Finder 中显示诊断日志，请稍后重试。
+logOpenFailedLinux: 无法在文件管理器中显示诊断日志，可能是文件管理器不可用。
+logOpenFailed: 无法打开日志目录，可能是文件管理器不可用。
+logTSF: TSF 端日志
+logTSFHelp: 排查应用内预编辑和输入延迟时开启。日志在内存中限量缓冲，并通过独立管道批量汇总，不记录按键、输入内容或候选文本。
+cliGroup: 命令行工具
+cliCandidates: 命令行查询候选
+cliCandidatesHelp: "允许终端里的 {command} 命令按你现在的输入方案、设置和词库，输出一串拼音或按键会给出的候选，供编写测试和演示程序使用。词库里有你打过的词，任何能运行这个命令的程序都能借此读到它们，不用时请保持关闭；关闭时命令会提示并以错误码退出。"
+dataGroup: 数据目录
+dataGroupHelp: 词库、学习记录、皮肤、剪贴板历史和设置共用此位置。可移动到其他磁盘。
+dataGroupHelpLinux: 输入法入口配置和在线服务、语音服务的凭据固定保存在 ~/.config/msime-client，不随数据移动。
+currentDirectory: 当前目录
+reading: 正在读取…
+defaultSuffix: （默认）
+choose: 选择位置…
+moving: 正在移动…
+changeInLegacy: 在旧版设置中更改
+moveTitle: 移动输入法数据？
+moveMessage: "词库、学习记录、皮肤、剪贴板历史和设置将移动到“{target}”。移动期间输入法会短暂退出；完成后设置窗口会关闭。"
+moveConfirm: 移动
+cancel: 取消
+movedRetained: "数据已切换到新目录；旧目录不属于水杉输入法，已为安全起见保留。{restart}设置窗口即将关闭。"
+moved: "数据已移动。{restart}设置窗口即将关闭，请重新打开后继续使用。"
+restartNote: 输入法未能自动重启，请手动重启输入法后再继续输入。
+statusFailed: 无法读取当前数据目录。
+pickerFailed: "无法打开目录选择器：{reason}"
+notEmpty: 请选择空文件夹；现有文件不会被覆盖。
+invalidTarget: 该位置不能作为数据目录，请选择其他空文件夹。
+busy: 输入法仍在使用数据目录，请稍后重试。
+moveFailed: 移动失败，仍在使用原目录，原有数据未被删除。
+uninstallGroup: 卸载
+uninstall: 卸载水杉输入法
+uninstallHelp: 卸载输入源并按需删除用户数据，需要在旧版设置里完成。
+openLegacy: 在旧版设置中打开
+fileGroup: 设置文件
+export: 导出设置
+exportHelp: 把已保存的设置换算成设置文件，不含语音、AI 辅助和翻译服务的配置与密钥、诊断日志、使用统计和剪贴板历史开关。
+exportButton: 导出…
+import: 导入设置
+importHelp: 本机的服务配置与密钥、诊断日志、使用统计和剪贴板历史开关保持不变；文件里的方案本版本不提供时保留本机的方案。
+importButton: 导入…
+exported: "设置已导出到 {path}。"
+exportedHere: 设置已导出。
+exportFailedRead: 导出设置未能完成：无法读取当前设置。
+exportFailedWrite: 导出设置未能完成：无法写入所选位置。
+imported: 设置已导入并立即生效。本机的服务配置与密钥、诊断日志、使用统计和剪贴板历史开关保持不变。
+importUnreadable: 无法导入这个文件：读取失败，或者文件太大，不是水杉输入法导出的设置文件。
+importInvalid: 无法导入这个文件：它不是水杉输入法导出的设置文件。
+importMacOS: 无法导入这个文件：它是 macOS 版设置窗口导出的文件，其中的设置 Windows 版无法读取。
+importUnsupported: 无法导入这个文件：文件里的设置无法识别，可能来自更新版本的水杉输入法，或者已经被改动过。
+importConflict: 设置没有导入：设置刚在其他窗口中更新过，已重新读取当前设置，请再导入一次。
+importFailed: 设置没有导入：无法写入设置，请稍后重试。原有设置保持不变。
+settingsFileName: 水杉输入法设置.json
+setupGroup: 首次配置与词库
+setupGroupHelp: 拼音切分、候选排序和词频学习都在本机完成；配置文件、凭据和学习数据只保存在本机。
+setupPrepared: 已完成首次配置
+setupPreparedIn: "配置目录：{directory}"
+setupFirst: 准备词库和配置
+setupFirstHelp: "首次使用需要校验词库，并在 {directory} 创建输入法配置。也可以在终端运行 {command} 完成同样的配置。"
+setupOutdated: 词库需要更新
+setupOutdatedHelp: "已安装的词库早于当前版本，输入法暂时继续使用旧词库。立即更新会取回新词库并切换，用户词库会一并迁移。也可以在终端运行 {command} --update --download。"
+setupRepair: 运行资源需要修复
+setupRepairHelp: "将重新校验并取回当前版本的词库，保留已有偏好和用户词库。也可以在终端运行 {command} --update --download。"
+optionDownload: 词库不完整时从固定地址下载（首次约 320 MB）
+optionCloud: 启用云候选
+optionCloudHelp: 输入过程中把正在输入的拼写通过 HTTPS 发送给 Google 的 input-tools 服务（inputtools.google.com），换回一条额外候选。已上屏的文本、词库内容和学习到的词频都不会发送。默认不启用，之后可在设置里更改。
+start: 开始配置
+startAgain: 重新配置
+update: 立即更新
+repairNow: 立即修复
+retry: 重试
+runningSetup: 正在配置
+runningUpdate: 正在更新
+progressStatus: "{percent}% · {stage}"
+stageStart: 正在启动配置…
+stageVerify: 正在校验词库…
+stageDownload: 正在下载词库…
+stagePrepare: 正在准备输入法配置…
+stageServices: 正在启用后台服务…
+stageRegister: 正在加入输入法列表…
+stageUpdate: 正在切换到新词库，输入会短暂暂停…
+doneSetup: 配置完成
+doneUpdate: 词库已更新
+doneUpdateHelp: 已切换到当前版本的词库，用户词库已一并迁移，新的输入即使用新词库。
+setupNotDone: 配置没有完成
+updateNotDone: 更新没有完成
+setupUnavailable: "找不到 {command}，请确认安装完整，或在终端运行 {command}。"
+setupDirectoryExists: 配置目录已存在但不完整。请先移走它，再重新配置。
+setupOccupied: "{directory} 已存在但缺少 runtime-options.json。请先移走这个目录，再重新打开设置。"
+setupRunning: 配置已在进行中。
+setupTimeout: 配置超时，请检查网络后重试。
+resourcesNotReady: "运行资源仍未通过校验，修复没有生效。请展开下面的「显示详细输出」查看原因，或在终端运行 {command} --update --download。"
+setupFailed: 配置未完成，请展开下面的「显示详细输出」查看原因。
+output: 显示详细输出
+manual: 手动下载词库
+manualHelp: 可复制链接交给浏览器或其他下载工具。将全部文件按原名放入保存目录，取消自动下载后点击「开始配置」，安装器会核对文件大小和 SHA-256。
+manualLoading: 正在读取下载清单…
+manualFailed: "未能读取下载清单。可在终端运行 {command} --list-downloads 查看；自动配置仍可使用。"
+manualRetry: 重试读取
+manualDirectory: "保存目录：{directory}"
+copyDirectory: 复制保存目录
+copyAll: 复制全部原地址
+copied: "已复制{what}"
+whatDirectory: 保存目录
+whatAll: 原地址
+fileSize: "{size} 字节"
+fileSHA: "SHA-256：{sha}"
+fileURL: "原地址：{url}"
+fileNoURL: 原地址：本安装包未提供下载地址
+fileMirror: "国内镜像：{url}"
+copyURL: 复制原地址
+copyMirror: 复制国内镜像
+listTitle: 输入法列表
+fcitxAdded: 已加入 Fcitx5 输入法组
+fcitxAddedHelp: "用 Fcitx5 的输入法切换快捷键（默认是 Ctrl+空格）切换到{name}即可开始输入。"
+ibusAdded: 已加入输入源列表
+ibusAddedHelp: "在桌面的输入源里切换到{ibus}即可开始输入（GNOME 默认是 Super+空格）。"
+fcitxManual: "把{name}加入 Fcitx5 输入法组"
+manualSteps: 没能自动加入，请手动添加：
+fcitxStep1: 点「打开 Fcitx5 配置」。
+fcitxStep2: "在右侧「可用输入法」里找到{fcitx5}，把它移到左侧的当前输入法组。"
+fcitxStep3: "点「应用」，再用 Ctrl+空格 切换到{name}。"
+ibusManual: "把{name}加入输入源"
+ibusStep1: 在终端运行 ibus restart，让 IBus 读到新装的输入法。
+ibusStep2: "在系统设置的键盘或输入源里添加{ibus}。"
+ibusStep3: 用桌面的输入源切换快捷键切换到它。
+noFramework: 启动 Fcitx5 或 IBus 后加入输入法列表
+noFrameworkHelp: "没有检测到正在运行的 Fcitx5 或 IBus，输入法列表没有改动。启动其中一个后，在终端运行 {command} --register 自动加入，或按下面的方法手动添加："
+unknownList: 加入输入法列表
+unknownListHelp: "{name}还不在输入法列表里时，按正在使用的输入法框架手动添加："
+bothFcitx: "Fcitx5：用 fcitx5-configtool 把{fcitx5}加入当前输入法组。"
+bothIBus: "IBus：执行 ibus restart，再在系统设置的输入源里添加{ibus}。"
+openFcitx: 打开 Fcitx5 配置
+openFcitxFailed: 无法打开 Fcitx5 配置，请在应用列表里打开「Fcitx 5 配置」。
+copyIBus: 复制 ibus restart
+ibusCopied: 已复制 ibus restart
+bannerFirst: 尚未完成首次配置
+bannerFirstText: 输入法需要先校验词库并创建配置才能使用。
+bannerOutdated: 词库需要更新
+bannerOutdatedText: 已安装的词库早于当前版本，输入法暂时继续使用旧词库。
+bannerGo: 前往维护与诊断

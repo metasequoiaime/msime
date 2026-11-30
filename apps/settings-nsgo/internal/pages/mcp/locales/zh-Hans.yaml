@@ -1,0 +1,64 @@
+title:
+  message: AI 助手
+  description: The page's title in the navigation and its header.
+keywords:
+  message: MCP Claude Codex Cursor 助手 连接 命令行
+  description: Space-separated words settings search also finds the page by.
+group: 连接 AI 助手
+groupHelp: MCP（Model Context Protocol）让 AI 助手通过本机服务调用水杉输入法的功能，除了把皮肤发布到社区之外不联网。连接后，助手可以管理快捷短语和设置、制作、切换和删除候选窗口皮肤、读取打字统计和已安装皮肤，并用你在设置里登录的账号把皮肤发布到社区（助手自己不登录）；遇到卡顿或候选窗口问题时，也能读取诊断日志帮助排查。助手能否修改内容由下面两个开关决定，默认都开；复制的命令、配置和一键写入都带上开着的权限。两个都关时只读，除了开关诊断日志不改动任何设置。
+assistantLabel: AI 助手
+loadFailed: 无法读取 MCP 服务器的状态。
+notInitialized: 输入法尚未完成初始化，完成设置向导后即可连接。
+tabTerminal: 命令行
+tabOther: 其他
+cliNote: "在终端运行下面的命令，然后重新启动 {name}："
+removeNote: 之前添加过的，先运行这条：
+copyCommand: 复制命令
+copyRemove: 复制移除命令
+copyInstructions: 复制说明
+copyConfig: 复制配置
+copied: 已复制
+terminalNote: 不注册 MCP 也可以：能在终端里运行命令的助手（Claude Code、Codex 等）直接调用同一组工具，权限开关相同，不用重启助手。把下面这段话告诉助手，或放进项目的 AGENTS.md / CLAUDE.md：
+jsonNote: 粘贴到任意支持 MCP 的助手的配置中：
+clientNote: "写入 {path}，重新启动 {name} 后生效。"
+clientConnected: "写入 {path}（已连接），重新启动 {name} 后生效。"
+staleNotice: "{name} 现在的配置指向 Nix store 里某一版的服务器程序，系统升级或垃圾回收后会失效。点「更新 {name}」改成 {command}，按下面的权限写入。"
+flagsNotice: "下面的权限和 {name} 现在的配置不同。点「更新 {name}」写入。"
+write: "写入 {name}"
+update: "更新 {name}"
+writing: 正在写入…
+unchanged: "{name} 已经连接，无需改动。"
+updated: "已更新 {name} 的配置。重新启动 {name} 后生效。"
+added: "已写入 {name} 的配置。重新启动 {name} 后生效。"
+allowWrite: 允许修改设置
+allowWriteHelp: 修改快捷短语和设置、制作、切换和删除候选窗口皮肤，用设置里登录的账号把皮肤发布到社区
+allowRead: 允许读取词库
+allowReadHelp: 读取用户词库、查看编码的候选；与上一项同时开启才能增删、调整和导入词
+trustNote: 只在你信任该助手时保留这两项权限，用不上就关掉。
+server: "服务器程序 {command}"
+serverMissing: "服务器程序 {command}（未找到，请重新安装输入法）"
+grantTitle: "允许 {name} 中的助手使用这些权限？"
+grantMessage: "写入后，{name} 里的 AI 助手可以{abilities}。只在你信任它时允许；之后关掉开关再更新即可收回。"
+grantWrite: 修改设置和快捷短语、制作、切换和删除候选窗口皮肤，用你在设置里登录的账号把皮肤发布到社区
+grantRead: 读取你的用户词库、查看编码的候选
+grantBoth: 增删、调整和导入词
+grantSeparator: ；
+grantConfirm: 允许并写入
+replaceTitle: "替换 {name} 中的 msime？"
+replaceMessage: "{name} 的配置里已有另一个名为 msime 的服务器。替换后，它原来的命令和参数（包括手动加上的 --allow-write）会被这里的设置覆盖。"
+replaceConfirm: 替换
+cancel: 取消
+failClientMissing: "没有找到 {name} 的配置目录。请先安装并打开一次 {name}。"
+failConfigInvalid: "{name} 的配置文件不是有效的 JSON，已保持原样。请先修正该文件。"
+failServerMissing: 没有找到 msime-mcp，请重新安装输入法。
+failOptionsMissing: 输入法尚未完成初始化，请先完成设置向导。
+failWrite: "无法写入 {name} 的配置文件。"
+instructionsIntro: "这是给终端或 AI 助手使用的命令。通常不需要修改路径：复制整行到终端，按回车运行。\n\n1. 先查看可用的工具和参数："
+instructionsTools: " tools\n   （不知道工具名时，先运行这一条。）\n\n2. 调用一个工具："
+instructionsWindowsCall: 把 JSON 参数以 UTF-8 写进一个文件，再运行
+instructionsQuote: "，参数中有单引号时改为写进 UTF-8 文件并传 "
+instructionsJSON: "\n   参数是 JSON 对象，命令会输出 JSON。\n\n3. 排查输入法问题（卡顿、候选窗口不见了）："
+instructionsDiagnose: " prompt diagnose\n\n命令中的权限参数由下方开关决定；修改开关后，请重新复制命令。如果要配置 Claude Code 或 Codex，请切换到对应页签，使用那里的一键安装命令。"
+toolName: 工具名
+filePath: 文件路径
+jsonArguments: JSON 参数

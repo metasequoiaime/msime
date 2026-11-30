@@ -1,0 +1,211 @@
+package svc
+
+import (
+	"bytes"
+	"context"
+	"testing"
+
+	"msime/core/netx"
+	"msime/core/wire"
+)
+
+func TestCloudSyncMarkDirtyUsesGo(t *testing.T) {
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	cloudSyncRegister(c, &Deps{})
+	raw, err := c.Call(context.Background(), "cloud_sync", []byte(`{"state_directory":"`+t.TempDir()+`","action":{"operation":"mark_dirty","section":"settings"}}`))
+	if err != nil || string(raw) != `{"ok":true,"value":{"marked":false}}` {
+		t.Fatalf("response=%s err=%v", raw, err)
+	}
+}
+
+func TestCloudSyncStatusFallsBackToRust(t *testing.T) {
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	cloudSyncRegister(c, &Deps{Rust: cloudSyncRustFake{}})
+	raw, err := c.Call(context.Background(), "cloud_sync", []byte(`{"state_directory":"/state","action":{"operation":"status"}}`))
+	if err != nil || string(raw) != `{"ok":true,"value":{"from":"rust"}}` {
+		t.Fatalf("response=%s err=%v", raw, err)
+	}
+}
+
+func TestCloudSyncLocalStateDoesNotNeedNetworkClient(t *testing.T) {
+	network := &netx.Service{}
+	if err := network.Close(); err != nil {
+		t.Fatal(err)
+	}
+	fallback := &cloudSyncRustRecorder{}
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	cloudSyncRegister(c, &Deps{Network: network, Rust: fallback})
+	raw, err := c.Call(context.Background(), "cloud_sync", []byte(`{"directory":"`+t.TempDir()+`","state_directory":"`+t.TempDir()+`","action":{"operation":"status"}}`))
+	if err != nil || fallback.called || !bytes.Contains(raw, []byte(`"status_line":"云同步已关闭"`)) {
+		t.Fatalf("response=%s err=%v rust=%v", raw, err, fallback.called)
+	}
+}
+
+func TestCloudSyncStatusUsesGoForDirectorySession(t *testing.T) {
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	cloudSyncRegister(c, &Deps{Network: &netx.Service{}, Rust: cloudSyncRustFake{}})
+	raw, err := c.Call(context.Background(), "cloud_sync", []byte(`{"directory":"`+t.TempDir()+`","state_directory":"`+t.TempDir()+`","action":{"operation":"status"}}`))
+	if err != nil || !bytes.Contains(raw, []byte(`"status_line":"云同步已关闭"`)) {
+		t.Fatalf("response=%s err=%v", raw, err)
+	}
+}
+
+func TestCloudSyncDirectoryStateUsesGoForLegacyDirectorySession(t *testing.T) {
+	for _, operation := range []string{"status", "set_enabled", "sign_out"} {
+		fallback := &cloudSyncRustRecorder{}
+		c := wire.New(wire.Options{})
+		stateDirectory := t.TempDir()
+		params := `{"directory":"` + t.TempDir() + `","legacy_directory":"` + t.TempDir() + `","state_directory":"` + stateDirectory + `","action":{"operation":"` + operation + `"`
+		if operation == "set_enabled" {
+			params += `,"enabled":false`
+		}
+		params += `}}`
+		cloudSyncRegister(c, &Deps{Network: &netx.Service{}, Rust: fallback})
+		raw, err := c.Call(context.Background(), "cloud_sync", []byte(params))
+		c.Close()
+		if err != nil || fallback.called || bytes.Contains(raw, []byte(`"from":"rust"`)) {
+			t.Fatalf("operation=%s response=%s err=%v rust=%v", operation, raw, err, fallback.called)
+		}
+	}
+}
+
+func TestCloudSyncRejectsInvalidLegacyDirectoryWithoutRust(t *testing.T) {
+	fallback := &cloudSyncRustRecorder{}
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	cloudSyncRegister(c, &Deps{Rust: fallback})
+	raw, err := c.Call(context.Background(), "cloud_sync", []byte(`{"directory":"/synthetic/current","legacy_directory":"relative","state_directory":"/synthetic/state","action":{"operation":"status"}}`))
+	if err != nil || string(raw) != `{"error":"cloud_sync_invalid","ok":false}` || fallback.called {
+		t.Fatalf("response=%s err=%v rust=%v", raw, err, fallback.called)
+	}
+}
+
+func TestCloudSyncRunKeepsLegacyDirectoryOnRust(t *testing.T) {
+	fallback := &cloudSyncRustRecorder{}
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	cloudSyncRegister(c, &Deps{Rust: fallback})
+	raw, err := c.Call(context.Background(), "cloud_sync", []byte(`{"directory":"/synthetic/current","legacy_directory":"/synthetic/legacy","state_directory":"/synthetic/state","action":{"operation":"run","trigger":"manual","capabilities":{"settings":true,"skins":false,"phrases":false,"dictionary":false}}}`))
+	if err != nil || string(raw) != `{"ok":true,"value":{"from":"rust"}}` || !fallback.called {
+		t.Fatalf("response=%s err=%v rust=%v", raw, err, fallback.called)
+	}
+}
+
+func TestCloudSyncDirectoryStateWithoutNetworkDoesNotUseRust(t *testing.T) {
+	for _, operation := range []string{"status", "set_enabled", "sign_out"} {
+		fallback := &cloudSyncRustRecorder{}
+		c := wire.New(wire.Options{})
+		stateDirectory := t.TempDir()
+		params := `{"directory":"` + t.TempDir() + `","state_directory":"` + stateDirectory + `","action":{"operation":"` + operation + `"`
+		if operation == "set_enabled" {
+			params += `,"enabled":false`
+		}
+		params += `}}`
+		raw, err := func() ([]byte, error) {
+			defer c.Close()
+			cloudSyncRegister(c, &Deps{Rust: fallback})
+			return c.Call(context.Background(), "cloud_sync", []byte(params))
+		}()
+		if err != nil || fallback.called || bytes.Contains(raw, []byte(`"from":"rust"`)) {
+			t.Fatalf("operation=%s response=%s err=%v rust=%v", operation, raw, err, fallback.called)
+		}
+	}
+}
+
+func TestCloudSyncSetEnabledUsesGoForDirectorySession(t *testing.T) {
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	cloudSyncRegister(c, &Deps{Network: &netx.Service{}, Rust: cloudSyncRustFake{}})
+	raw, err := c.Call(context.Background(), "cloud_sync", []byte(`{"directory":"`+t.TempDir()+`","state_directory":"`+t.TempDir()+`","action":{"operation":"set_enabled","enabled":false}}`))
+	if err != nil || !bytes.Contains(raw, []byte(`"enabled":false`)) {
+		t.Fatalf("response=%s err=%v", raw, err)
+	}
+}
+
+func TestCloudSyncSignOutUsesGoForDirectorySession(t *testing.T) {
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	cloudSyncRegister(c, &Deps{Network: &netx.Service{}, Rust: cloudSyncRustFake{}})
+	raw, err := c.Call(context.Background(), "cloud_sync", []byte(`{"directory":"`+t.TempDir()+`","state_directory":"`+t.TempDir()+`","action":{"operation":"sign_out"}}`))
+	if err != nil || !bytes.Contains(raw, []byte(`"snapshots_cancelled":true`)) {
+		t.Fatalf("response=%s err=%v", raw, err)
+	}
+}
+
+func TestCloudSyncImportIOSLegacyUsesGo(t *testing.T) {
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	cloudSyncRegister(c, &Deps{Rust: cloudSyncRustFake{}})
+	stateDirectory := t.TempDir()
+	raw, err := c.Call(context.Background(), "cloud_sync", []byte(`{"state_directory":"`+stateDirectory+`","action":{"operation":"import_legacy","ios_v1":{"version":1,"enabled":true,"accountID":"account-synthetic","cursors":{"settings":"7","phrases":"8"},"generations":{"settings":3,"phrases":4},"cleans":{"settings":2,"phrases":3},"unheldPhrases":["synthetic phrase"],"lastAttempt":"2026-11-21T01:02:03Z"}}}`))
+	if err != nil || !bytes.Contains(raw, []byte(`"imported":true`)) || !bytes.Contains(raw, []byte(`"account_id":"account-synthetic"`)) {
+		t.Fatalf("response=%s err=%v", raw, err)
+	}
+}
+
+func TestCloudSyncImportIOSLegacyKeepsAndroidOnRust(t *testing.T) {
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	cloudSyncRegister(c, &Deps{Rust: cloudSyncRustFake{}})
+	raw, err := c.Call(context.Background(), "cloud_sync", []byte(`{"state_directory":"`+t.TempDir()+`","action":{"operation":"import_legacy","ios_v1":{"version":1},"android":{}}}`))
+	if err != nil || string(raw) != `{"ok":true,"value":{"from":"rust"}}` {
+		t.Fatalf("response=%s err=%v", raw, err)
+	}
+}
+
+func TestCloudSyncImportIOSLegacyReturnsImportedFalseForUnreadableRecord(t *testing.T) {
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	cloudSyncRegister(c, &Deps{Rust: cloudSyncRustFake{}})
+	raw, err := c.Call(context.Background(), "cloud_sync", []byte(`{"state_directory":"`+t.TempDir()+`","action":{"operation":"import_legacy","ios_v1":{"version":2}}}`))
+	if err != nil || !bytes.Contains(raw, []byte(`"imported":false`)) || bytes.Contains(raw, []byte(`"from":"rust"`)) {
+		t.Fatalf("response=%s err=%v", raw, err)
+	}
+}
+
+func TestCloudSyncDictionaryResetUsesGoWithoutSnapshotQueue(t *testing.T) {
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	cloudSyncRegister(c, &Deps{})
+	raw, err := c.Call(context.Background(), "cloud_sync", []byte(`{"state_directory":"`+t.TempDir()+`","action":{"operation":"dictionary_reset"}}`))
+	if err != nil || string(raw) != `{"ok":true,"value":{"marked":false}}` {
+		t.Fatalf("response=%s err=%v", raw, err)
+	}
+}
+
+func TestCloudSyncDictionaryResetWithSnapshotQueueUsesGo(t *testing.T) {
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	cloudSyncRegister(c, &Deps{Rust: cloudSyncRustFake{}})
+	raw, err := c.Call(context.Background(), "cloud_sync", []byte(`{"state_directory":"`+t.TempDir()+`","snapshot_queue_directory":"`+t.TempDir()+`","action":{"operation":"dictionary_reset"}}`))
+	if err != nil || string(raw) != `{"ok":true,"value":{"marked":false}}` {
+		t.Fatalf("response=%s err=%v", raw, err)
+	}
+}
+
+func TestCloudSyncPeekUsesGo(t *testing.T) {
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	cloudSyncRegister(c, &Deps{})
+	raw, err := c.Call(context.Background(), "cloud_sync", []byte(`{"state_directory":"`+t.TempDir()+`","action":{"operation":"peek"}}`))
+	if err != nil || !bytes.Contains(raw, []byte(`"status_line":"云同步已关闭"`)) {
+		t.Fatalf("response=%s err=%v", raw, err)
+	}
+}
+
+type cloudSyncRustFake struct{}
+
+func (cloudSyncRustFake) Call(context.Context, string, []byte) ([]byte, error) {
+	return []byte(`{"ok":true,"value":{"from":"rust"}}`), nil
+}
+
+type cloudSyncRustRecorder struct{ called bool }
+
+func (f *cloudSyncRustRecorder) Call(context.Context, string, []byte) ([]byte, error) {
+	f.called = true
+	return []byte(`{"ok":true,"value":{"from":"rust"}}`), nil
+}

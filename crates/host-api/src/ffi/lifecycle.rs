@@ -87,30 +87,17 @@ fn with_host_session<T: Copy>(
 #[no_mangle]
 pub extern "C" fn msime_client_set_lifecycle(handle: u64, flags: u32) -> u32 {
     with_host_session(handle, 0, |session| {
-        let accepted = match session.lifecycle.as_deref_mut() {
-            Some(state) => state.set_flags(&session.sound, flags),
-            None => {
-                let mut state = lifecycle::LifecycleState::new(handle, flags);
-                state.bind_scripts(
-                    session.plugin_roots.installed.clone(),
-                    session.plugin_roots.builtin_packs.clone(),
-                    &session.options.user_data,
-                );
-                // 脚本插件的候选变换和插件指令的提供者挂在 runtime 上，只在派发类调用里运行；移动端什么都不挂。
-                state.attach_scripts(&mut session.runtime);
-                let accepted = state.flags();
-                session.lifecycle = Some(Box::new(state));
-                // 选择加入之前聚焦过的会话，插件指令不等下一次聚焦。
-                session.refresh_plugin_commands();
-                accepted
-            }
-        };
-        // 上屏只能观察时候选变换停下，不运行也不重放。
-        crate::scripts::observe_only(
-            &mut session.runtime,
-            accepted & lifecycle::COMMIT_OBSERVE_ONLY != 0,
-        );
-        accepted
+        let (input, mut steps) = session.split(None);
+        let plugin_roots = steps.plugin_roots;
+        // 第一次选择加入时记下脚本插件的位置：授权和包经本库在 client-services 之上的 `ScriptStore` 读，这一步留在宿主。
+        input.set_lifecycle(handle, flags, &mut steps, |state, user_data| {
+            lifecycle::bind_scripts(
+                state,
+                plugin_roots.installed.clone(),
+                plugin_roots.builtin_packs.clone(),
+                user_data,
+            )
+        })
     })
 }
 
@@ -124,10 +111,8 @@ pub extern "C" fn msime_client_scripts_enable(on: bool) -> bool {
 #[no_mangle]
 pub extern "C" fn msime_client_key(handle: u64, key: u32) -> u32 {
     with_host_session(handle, 0, |session| {
-        session
-            .lifecycle
-            .as_deref_mut()
-            .map_or(0, |state| state.key(&session.sound, key))
+        let (input, mut steps) = session.split(None);
+        input.lifecycle_key(&mut steps, key)
     })
 }
 
@@ -135,10 +120,8 @@ pub extern "C" fn msime_client_key(handle: u64, key: u32) -> u32 {
 #[no_mangle]
 pub extern "C" fn msime_client_set_field_traits(handle: u64, traits: u32) -> u32 {
     with_host_session(handle, 0, |session| {
-        session
-            .lifecycle
-            .as_deref_mut()
-            .map_or(0, |state| state.set_traits(&session.sound, traits))
+        let (input, mut steps) = session.split(None);
+        input.lifecycle_set_traits(&mut steps, traits)
     })
 }
 
@@ -146,10 +129,8 @@ pub extern "C" fn msime_client_set_field_traits(handle: u64, traits: u32) -> u32
 #[no_mangle]
 pub extern "C" fn msime_client_set_active(handle: u64, active: bool) -> bool {
     with_host_session(handle, false, |session| {
-        session.lifecycle.as_deref_mut().is_some_and(|state| {
-            state.set_active(&session.sound, active);
-            true
-        })
+        let (input, mut steps) = session.split(None);
+        input.lifecycle_set_active(&mut steps, active)
     })
 }
 

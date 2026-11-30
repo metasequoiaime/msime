@@ -24,16 +24,9 @@ if [[ ! -f "$android_jar" ]]; then
 fi
 output_dir=$(mktemp -d)
 trap 'rm -f "$output_dir/manifest.apk" "$output_dir/resources.zip" "$output_dir/jni-callbacks/jni-callbacks-test"; find "$output_dir" -name "*.class" -delete; find "$output_dir" -depth -type d -empty -delete' EXIT
-# Command 9 was unmapped when this guard was added; it is now Action::Finish in
-# crates/host-api/src/ffi/input.rs, and the declined-punctuation path needs it.
-# What must not come back is the literal, which is how the unmapped call got in.
+# 命令 9 的 Finish 语义由 engine-runtime 的共享命令行为测试覆盖；Android 保留具名常量，避免未映射的裸数字调用再次出现。
 if rg -n 'NativeClient\.command\([^,]+, 9\)' "$repo_root/platforms/android/java/app/msime/android/core/MSIMEInputService.java"; then
   echo "Android input service must name command 9 (FINISH_COMPOSITION_COMMAND), not inline it" >&2
-  exit 1
-fi
-if ! rg -q 'msime_client_command' "$repo_root/crates/host-api/src/ffi/input.rs" \
-  || ! rg -q '^\s*9 => Action::Finish,' "$repo_root/crates/host-api/src/ffi/input.rs"; then
-  echo "Shared host command 9 is no longer Action::Finish; FINISH_COMPOSITION_COMMAND is stale" >&2
   exit 1
 fi
 # Japanese kana variants are Engine state, not a host-maintained lookup table. Keep the named
@@ -41,11 +34,6 @@ fi
 # turn the visible 小゛゜ key into a no-op.
 if rg -n 'command\(10\)' "$repo_root/platforms/android/java/app/msime/android/core/MSIMEInputService.java"; then
   echo "Android input service must name command 10 (CYCLE_KANA_VARIANT_COMMAND), not inline it" >&2
-  exit 1
-fi
-if ! rg -q '^\s*10 => Action::Command\(Command::CycleKanaVariant\),' \
-    "$repo_root/crates/host-api/src/ffi/input.rs"; then
-  echo "Shared host command 10 is no longer CycleKanaVariant; Android command is stale" >&2
   exit 1
 fi
 if rg -n 'VariantGroup|showJapaneseVariants' \
@@ -428,9 +416,8 @@ if ! rg -q 'StrokeInputPolicy\.active' \
   echo "Android must mark the Stroke composition's reading through StrokeInputPolicy" >&2
   exit 1
 fi
-# The Hanja command is shared command 16 at both ends: the header's MSIME_CONVERT_HANJA, the FFI's ConvertHanja and this host's named constant must agree, and the service reaches it by name so a renumbering cannot leave a bare 16 behind.
+# 命令 16 的 ConvertHanja 语义由共享命令行为测试覆盖；头文件编号和 Android 具名常量仍须一致，服务也必须按名称调用。
 if ! rg -q 'MSIME_CONVERT_HANJA = 16,' "$repo_root/crates/host-api/include/msime_client.h" \
-  || ! rg -q '^\s*16 => Action::Command\(Command::ConvertHanja\),' "$repo_root/crates/host-api/src/ffi/input.rs" \
   || ! rg -q 'CONVERT_HANJA_COMMAND = 16;' \
     "$repo_root/platforms/android/java/app/msime/android/policy/KoreanInputPolicy.java"; then
   echo "Android CONVERT_HANJA_COMMAND no longer matches the shared Host API command 16" >&2
@@ -456,9 +443,7 @@ if ! rg -q 'HardwareKeyPolicy\.commandFor' \
   exit 1
 fi
 if ! rg -q 'KEYCODE_FORWARD_DEL.*-> 8' \
-    "$repo_root/platforms/android/java/app/msime/android/policy/HardwareKeyPolicy.java" \
-    || ! rg -q '^\s*8 => Action::Command\(Command::DeleteForward\),' \
-    "$repo_root/crates/host-api/src/ffi/input.rs"; then
+    "$repo_root/platforms/android/java/app/msime/android/policy/HardwareKeyPolicy.java"; then
   echo "Android forward-delete mapping no longer matches the shared Host API" >&2
   exit 1
 fi
@@ -1072,16 +1057,14 @@ if ! rg -q 'clipboardAction\(header, "插入"' \
   echo "Android clipboard multi-selection must insert 1 to 4 records in ordinal order with badges (#10411)" >&2
   exit 1
 fi
-# 长按全文预览的「详情」排在「插入」左边，详情页返回时回到这个预览（#9963）。返回到哪一级由 ClipboardDetailPolicySmoke 覆盖；接线在 PopupWindow 和面板里，JVM 冒烟碰不到，这里钉住：预览先加「详情」再加「插入」，本机记录的预览把详情交给 Origin.PREVIEW，返回经 reopensPreview 决定是否重开预览，顶栏和底部操作行的两个「返回」都按来源给读屏说明。
+# 长按全文预览的「详情」排在「插入」左边，详情页返回时回到这个预览（#9963）。返回到哪一级由 ClipboardDetailPolicySmoke 覆盖；接线在 PopupWindow 和面板里，JVM 冒烟碰不到，这里钉住：预览先加「详情」再加「插入」，本机记录的预览把详情交给 Origin.PREVIEW，返回经 reopensPreview 决定是否重开预览。详情页的顶部栏及其触摸命中由 ToolbarEdgesDeviceSmoke 覆盖。
 if ! rg -U -q 'addAction\(actions, "详情",[^\n]*\n\s*if \(insert != null\) addAction\(actions, "插入"' \
     "$repo_root/platforms/android/java/app/msime/android/clipboard/ClipboardTextPreview.java" \
   || ! rg -q 'openClipboardDetail\(item, ClipboardDetailPolicy\.Origin\.PREVIEW\)' \
     "$repo_root/platforms/android/java/app/msime/android/core/ImePanels.java" \
   || ! rg -A 10 'private void returnFromClipboardDetail\(' \
     "$repo_root/platforms/android/java/app/msime/android/core/ImePanels.java" \
-    | rg_q_stdin 'ClipboardDetailPolicy\.reopensPreview\(' \
-  || [ "$(rg -c 'ClipboardDetailPolicy\.backDescription\(clipboardDetailOrigin\)' \
-    "$repo_root/platforms/android/java/app/msime/android/core/ImePanels.java")" != 2 ]; then
+    | rg_q_stdin 'ClipboardDetailPolicy\.reopensPreview\('; then
   echo "Android clipboard full-text preview must offer 详情 left of 插入 and return to the preview (#9963)" >&2
   exit 1
 fi
@@ -1201,11 +1184,12 @@ if ! rg -q '@Override public void onTrimMemory\(int level\)' \
   echo "Android IME must release process-level model caches on memory pressure" >&2
   exit 1
 fi
-# Simplified/Traditional output is the shared OpenCC s2t tables, phrase-level, and the same
-# conversion Windows and Linux use. This host converted one character at a time through
-# android.icu.Transliterator, which turns 头发 into 頭發 and is silently unavailable below API 29.
-if ! rg -q 'NativeClient::simplifiedToTraditional' \
+# 简繁输出使用共享的词级 OpenCC 表，并通过 Android 设置页提供 s2tw 和 s2twp 变体。旧实现按字符调用
+# android.icu.Transliterator，会把「头发」变成「頭發」，且在 API 29 以下不可用。
+if ! rg -q 'NativeClient\.convertToTraditional' \
     "$repo_root/platforms/android/java/app/msime/android/core/AndroidChineseTextConversion.java" \
+  || ! rg -q 'traditionalVariantCode' \
+    "$repo_root/platforms/android/java/app/msime/android/policy/ChineseOutputPolicy.java" \
   || rg -q '^import android\.icu\.text\.Transliterator' "$repo_root/platforms/android/java"; then
   echo "Android Simplified/Traditional output must use the shared converter" >&2
   exit 1
@@ -1973,6 +1957,84 @@ if ! rg -q 'ScreenCaptureProtection\.apply\(imeWindow == null \? null : imeWindo
   echo "The Android input method window must follow the screen capture protection setting in applyLocalSettings" >&2
   exit 1
 fi
+# NSGo 设置（内部试验，.agents/notes/proposed/architecture/2026-11-15-nsgo-settings-migration.md 第 3 节）：每个 msime.call 恰好回答一次（NsgoCalls）、Go 客户端声明过的 host op 和偏好监听由谁撤回（NsgoHostLedger，op 在全进程按持有数计）、两边的路由表（NsgoRoutes）都是纯 Java，由 NsgoCallsSmoke、NsgoHostLedgerSmoke 和 NsgoRoutesSmoke 在 JVM 里测行为。NsgoSettingsActivity 和 NsgoHostHandlers 编译要 NSGo 的 classes.jar 和 androidx，只有 Gradle 编得到，JVM 冒烟碰不到，这里钉住接线：msime.call 经 JNI 的 callRaw 进 msime_client_call，Java 声明、C++ 实现和 verify-native.sh 的两份导出清单要一起在；每个 msime.call 都交给八线程池、经 NsgoCalls.submit 和 NsgoCalls.answer 回答，op 和监听都记在 NsgoHostLedger 里（不另记一份），detach 经 ledger.close() 撤回剩下的。Activity 不导出、跑在主进程（AndroidKeyStore 注册的会话存储只在主进程），开关默认关，存在应用私有的 SharedPreferences；AAR 清单里的 FileProvider 手工合进来，authority 与 dev.oneo.nsgo.FileProvider.authority 拼出的一致；这两项随 ${msimeNsgo} 启用，Gradle 只在带着 NSGo 设置构建时（nsgoEnabled）拆 AAR、编译这两个类、打包 libnsgo.so，此时 useLegacyPackaging 打开、不 strip 它，不带时把 libnsgo.so 排除在包外；Java 页只经 NsgoSettings 按类名找这个 Activity。路由表两边都要真实存在：Java 一侧是 PageId 的成员，NSGo 一侧是 apps/settings-nsgo 注册过的页面；开发者选项不转过去，「新版设置」开关就在那一页。
+nsgo_activity="$android_java/home/NsgoSettingsActivity.java"
+nsgo_handlers="$android_java/home/NsgoHostHandlers.java"
+nsgo_settings="$android_java/home/NsgoSettings.java"
+nsgo_routes="$android_java/home/NsgoRoutes.java"
+nsgo_manifest="$repo_root/platforms/android/AndroidManifest.xml"
+nsgo_gradle="$repo_root/platforms/android/gradle-app/app/build.gradle.kts"
+nsgo_call=$(sed -n '/^    private void call(String method, String params, NsgoCalls.Answer answer) {$/,/^    }$/p' "$nsgo_handlers")
+if ! rg -qF 'private static native byte[] callRaw(byte[] method, byte[] params);' "$android_java/core/NativeClient.java" \
+  || ! rg -qF 'Java_app_msime_android_NativeClient_callRaw(JNIEnv *env, jclass, jbyteArray method, jbyteArray params)' "$repo_root/platforms/android/native/client_jni.cpp" \
+  || ! rg -q 'char \*result = msime_client_call\(' "$repo_root/platforms/android/native/client_jni.cpp" \
+  || ! rg -qF 'msime_client_read_aloud_text msime_client_call; do' "$repo_root/platforms/android/verify-native.sh" \
+  || ! rg -qF 'readAloudTextRaw callRaw; do' "$repo_root/platforms/android/verify-native.sh" \
+  || ! rg -qF 'nsgo="$library_dir/libnsgo.so"' "$repo_root/platforms/android/verify-native.sh"; then
+  echo "Android msime.call must cross JNI as NativeClient.callRaw into msime_client_call, with both in verify-native.sh's export lists and libnsgo.so in its alignment check" >&2
+  exit 1
+fi
+if ! rg -qF 'view.handle("msime.call", this::msimeCall);' "$nsgo_handlers" \
+  || ! rg -qF 'NsgoCalls.submit(calls, () -> call(method, body, answer), answer);' "$nsgo_handlers" \
+  || ! rg -qF 'String envelope = NsgoCalls.answer(method, () -> forwarded(method, params), answer);' <<< "$nsgo_call" \
+  || ! rg -qF 'Executors.newFixedThreadPool(CALL_THREADS,' "$nsgo_handlers" \
+  || ! rg -q 'static final int CALL_THREADS = 8;' "$nsgo_handlers" \
+  || ! rg -qF 'private final NsgoHostLedger ledger = new NsgoHostLedger(NsgoHostLedger.PROCESS);' "$nsgo_handlers" \
+  || rg -q 'static final Map<String, Integer>|synchronized \(lock\)' "$nsgo_handlers" \
+  || ! rg -qF 'NsgoHostLedger.Teardown left = ledger.close();' "$nsgo_handlers" \
+  || ! rg -qF 'forward("host.unserve", opsParams(left.unserve()));' "$nsgo_handlers" \
+  || ! rg -qF 'for (long watch : left.unwatch()) forward("events.unwatch", "{\"watch\":" + watch + "}");' "$nsgo_handlers"; then
+  echo "NsgoHostHandlers must hand every msime.call to its eight workers through NsgoCalls, which answers it exactly once, and follow and withdraw what the Go client declared through its NsgoHostLedger" >&2
+  exit 1
+fi
+for name in native.session_store native.open_ime_settings native.show_ime_picker native.ime_status native.authenticate native.open_legacy native.close native.backup_export native.backup_import native.pick_contacts native.common_phrases_seed native.common_phrases_changed native.signed_out native.migrate_key_layout; do
+  rg -qF "view.handle(\"$name\"" "$nsgo_handlers" || { echo "NsgoHostHandlers does not answer $name" >&2; exit 1; }
+  rg -qF "= \"$name\"" "$repo_root/apps/settings-nsgo/internal/platform/native.go" || { echo "$name is not a host call of apps/settings-nsgo/internal/platform/native.go" >&2; exit 1; }
+done
+nsgo_activity_entry=$(rg -o '<activity android:name="app\.msime\.android\.home\.NsgoSettingsActivity"[^>]*/>' "$nsgo_manifest" || true)
+if [[ -z $nsgo_activity_entry ]] || ! rg -qF 'android:exported="false"' <<< "$nsgo_activity_entry" || rg -qF 'android:process=' <<< "$nsgo_activity_entry" \
+  || ! rg -qF 'android:enabled="${msimeNsgo}"' <<< "$nsgo_activity_entry" \
+  || ! rg -qF 'android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|locale|layoutDirection"' <<< "$nsgo_activity_entry" \
+  || ! rg -qU 'android:name="dev\.oneo\.nsgo\.FileProvider"\n\s+android:authorities="\$\{applicationId\}\.nsgo\.files"\n\s+android:enabled="\$\{msimeNsgo\}"\n\s+android:exported="false"\n\s+android:grantUriPermissions="true" />' "$nsgo_manifest" \
+  || ! rg -qF 'manifestPlaceholders["msimeNsgo"] = nsgoEnabled.toString()' "$nsgo_gradle" \
+  || ! rg -qF 'jniLibs.useLegacyPackaging = true' "$nsgo_gradle" \
+  || ! rg -qF 'jniLibs.keepDebugSymbols += "**/libnsgo.so"' "$nsgo_gradle" \
+  || ! rg -qF 'jniLibs.excludes += "**/libnsgo.so"' "$nsgo_gradle" \
+  || ! rg -qF 'tasks.withType<JavaCompile>().configureEach { exclude(nsgoSources) }' "$nsgo_gradle" \
+  || ! rg -qF 'if (nsgoEnabled) implementation(files(nsgoClasses).builtBy(unpackNsgo))' "$nsgo_gradle" \
+  || ! rg -qF 'if (nsgoEnabled && name == "preBuild") dependsOn(unpackNsgo)' "$nsgo_gradle" \
+  || ! rg -qF 'return store(context).getBoolean(SWITCH_KEY, false);' "$nsgo_settings" \
+  || ! rg -qF 'private static final String ACTIVITY = "app.msime.android.home.NsgoSettingsActivity";' "$nsgo_settings" \
+  || rg -l 'NsgoSettingsActivity(\.[A-Za-z_]|::|>)|new NsgoSettingsActivity\b' "$android_java" | rg -v '/home/Nsgo(SettingsActivity|HostHandlers)\.java$' >/dev/null \
+  || ! rg -qF 'if (home.openInNsgo(page, args)) return;' "$android_java/home/SettingsNavigator.java" \
+  || ! rg -qF 'view.stop();' "$nsgo_activity" || ! rg -qF 'handlers.detach();' "$nsgo_activity" \
+  || ! rg -qF 'view.activityResult(request, result, data);' "$nsgo_activity" \
+  || ! rg -qF 'view.permissionResult(request, permissions, results);' "$nsgo_activity" \
+  || ! rg -qF 'if (!view.back()) super.onBackPressed();' "$nsgo_activity"; then
+  echo "NsgoSettingsActivity must be an unexported main-process activity handling its configuration changes, forwarding results, back and its end to NsgoView, behind an opt-in switch that is off by default and reached only by name through NsgoSettings, with NSGo's FileProvider merged, both enabled only in APKs built with the NSGo settings, and libnsgo.so packaged extracted and unstripped in those and left out of every other" >&2
+  exit 1
+fi
+nsgo_sources=$(sed -n 's/^val nsgoSources = listOf(\(.*\))$/\1/p' "$nsgo_gradle" | tr -d '" ' | tr ',' '\n' | LC_ALL=C sort)
+if [[ $nsgo_sources != "$(printf '%s\n' app/msime/android/home/NsgoHostHandlers.java app/msime/android/home/NsgoSettingsActivity.java)" ]] \
+  || [[ $(rg -l '^import dev\.oneo\.nsgo\.' "$repo_root/platforms/android/java" | sed "s#^$repo_root/platforms/android/java/##" | LC_ALL=C sort) != "$nsgo_sources" ]]; then
+  echo "Only the Java sources build.gradle.kts leaves out without the NSGo settings (nsgoSources) may import dev.oneo.nsgo" >&2
+  exit 1
+fi
+nsgo_page_ids=$(rg -o --no-filename '^const ID = "[a-z0-9-]+"' "$repo_root/apps/settings-nsgo/internal/pages" | sed 's/^const ID = "\(.*\)"$/\1/' | LC_ALL=C sort -u)
+nsgo_route_pages=$(rg -o --no-filename '^\s+route\("[A-Z_]+", "[a-z0-9-]+"\);' "$nsgo_routes" | sed 's/.*route("\([A-Z_]*\)", "\(.*\)");/\1 \2/')
+nsgo_legacy_pages=$(rg -o --no-filename '^\s+legacy\("[a-z0-9-]+", "[A-Z_]+"\);' "$nsgo_routes" | sed 's/.*legacy("\(.*\)", "\([A-Z_]*\)");/\2 \1/')
+[[ -n $nsgo_route_pages && -n $nsgo_legacy_pages && -n $nsgo_page_ids ]] || { echo "The NSGo route tables or the NSGo page registry could not be read" >&2; exit 1; }
+while read -r page id; do
+  rg -q "^    ${page}\(\"" "$android_java/home/PageId.java" || { echo "NsgoRoutes maps $page, which is not a PageId" >&2; exit 1; }
+  grep -qxF "$id" <<< "$nsgo_page_ids" || { echo "NsgoRoutes maps $page to settings:$id, which apps/settings-nsgo does not register" >&2; exit 1; }
+done <<< "$nsgo_route_pages"$'\n'"$nsgo_legacy_pages"
+if grep -q '^DEVELOPER ' <<< "$nsgo_route_pages"; then
+  echo "开发者选项 must stay a Java page under the NSGo switch: the switch itself lives there" >&2
+  exit 1
+fi
+while read -r page id; do
+  grep -qx "[A-Z_]* $id" <<< "$nsgo_legacy_pages" || { echo "settings:$id has no Java page native.open_legacy can hand back to" >&2; exit 1; }
+done <<< "$nsgo_route_pages"
 # 登录前的明示同意（.agents/notes/implemented/bug-fix/2026-10-27-login-privacy-consent.md）：勾选规则由 LoginConsentPolicySmoke 覆盖，接线在 LoginSheet 里，JVM 冒烟碰不到，这里钉住：面板上不再有「登录即表示同意」；每一个发请求的登录操作（经 begin 进入忙碌状态的 Apple、Google、发送验证码和验证码登录）都在同一行先过 confirmConsent；Google、Apple 和邮箱验证码的登录流程只从 LoginSheet 发起，新入口不能绕过面板；文字与提示和共享设置页 login-consent.tsx 的一字不差。
 login_sheet="$repo_root/platforms/android/java/app/msime/android/home/LoginSheet.java"
 login_consent="$repo_root/platforms/android/java/app/msime/android/home/LoginConsentPolicy.java"
@@ -2056,6 +2118,9 @@ javac --release 17 -Xlint:all -Werror -cp "$android_jar" -d "$output_dir" \
   "$repo_root/platforms/android/java/app/msime/android/home/KeyLayoutStylesPolicy.java" \
   "$repo_root/platforms/android/java/app/msime/android/home/ReorderPolicy.java" \
   "$repo_root/platforms/android/java/app/msime/android/home/SettingsSearchAnchorPolicy.java" \
+  "$repo_root/platforms/android/java/app/msime/android/home/NsgoRoutes.java" \
+  "$repo_root/platforms/android/java/app/msime/android/home/NsgoHostLedger.java" \
+  "$repo_root/platforms/android/java/app/msime/android/home/NsgoCalls.java" \
   "$repo_root/platforms/android/gradle-app/ocr-module/src/main/java/app/msime/ocr/module/OcrPipeline.java" \
   "${test_sources[@]}"
 # 可选 OCR 模块的前后处理只用 Java 标准库，跟宿主的纯 Java 模型一起编译，由 tests/ocr/OcrPipelineSmoke.java 覆盖；模块里调用 ONNX Runtime 和 Android 图形接口的 OcrModule 只由 Gradle 编译。

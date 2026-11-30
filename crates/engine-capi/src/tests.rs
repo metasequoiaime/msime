@@ -354,6 +354,192 @@ fn library_version_follows_the_abi() {
 }
 
 #[test]
+fn wubi_codes_use_the_engine_owned_tables() {
+    let fixture = Fixture::new();
+    let connection = Connection::open(Path::new(&fixture.resources).join("msime-wubi.db"))
+        .expect("wubi database");
+    connection
+        .execute_batch(
+            "CREATE TABLE wubi86(key TEXT,value TEXT,weight INTEGER);
+             CREATE TABLE wubi98(key TEXT,value TEXT,weight INTEGER);
+             CREATE TABLE wubixsj(key TEXT,value TEXT,weight INTEGER);
+             INSERT INTO wubi86 VALUES('ab','合成',10),('a','合',20);
+             INSERT INTO wubi98 VALUES('cd','合成',10),('c','合',20);
+             INSERT INTO wubixsj VALUES('ef','合成',10);",
+        )
+        .expect("wubi tables");
+    let text = "合成";
+    let mut output = ptr::null_mut();
+    // SAFETY: fixture paths and text stay alive for the duration of the call.
+    let status = unsafe {
+        msime_engine_wubi_codes(
+            &fixture.paths(),
+            text.as_ptr().cast(),
+            text.len(),
+            &mut output,
+        )
+    };
+    assert_eq!(status, MSIME_ENGINE_OK, "{}", last_error());
+    let value: serde_json::Value = serde_json::from_str(&take_string(output)).expect("JSON");
+    assert_eq!(value["phrase"]["wubi86"], serde_json::json!(["ab"]));
+    assert_eq!(value["phrase"]["wubi98"], serde_json::json!(["cd"]));
+    assert_eq!(value["phrase"]["wubixsj"], serde_json::json!(["ef"]));
+    assert_eq!(value["characters"][0]["text"], "合");
+}
+
+/// `msime_client.h` 里一个枚举值（`NAME = 12`）或宏（`#define NAME 0x80u`）的数值。
+fn host_constant(header: &str, name: &str) -> u32 {
+    let defined = format!("#define {name} ");
+    let enumerated = format!("{name} = ");
+    let text = header
+        .lines()
+        .find_map(|line| line.trim().strip_prefix(defined.as_str()))
+        .or_else(|| {
+            header
+                .split(enumerated.as_str())
+                .nth(1)
+                .and_then(|rest| rest.split([',', '\n', ' ']).next())
+        })
+        .unwrap_or_else(|| panic!("msime_client.h has no {name}"))
+        .trim()
+        .trim_end_matches('u');
+    match text.strip_prefix("0x") {
+        Some(hex) => u32::from_str_radix(hex, 16),
+        None => text.parse(),
+    }
+    .unwrap_or_else(|_| panic!("{name} = {text} is not a number"))
+}
+
+/// ABI 1.2 的输入命令、生命周期位、按键位和字段属性位沿用宿主层的编号（README 的「ABI 1.2」）：逐个对照 host-api 的头文件，任何一边改号都在这里失败。
+#[test]
+fn abi_1_2_numbers_follow_the_host_contract() {
+    let header = include_str!("../../host-api/include/msime_client.h");
+    for (name, value) in [
+        ("MSIME_BACKSPACE", MSIME_ENGINE_INPUT_COMMAND_BACKSPACE),
+        (
+            "MSIME_COMMIT_CANDIDATE",
+            MSIME_ENGINE_INPUT_COMMAND_COMMIT_CANDIDATE,
+        ),
+        ("MSIME_COMMIT_RAW", MSIME_ENGINE_INPUT_COMMAND_COMMIT_RAW),
+        ("MSIME_CANCEL", MSIME_ENGINE_INPUT_COMMAND_CANCEL),
+        ("MSIME_MOVE_LEFT", MSIME_ENGINE_INPUT_COMMAND_MOVE_LEFT),
+        ("MSIME_MOVE_RIGHT", MSIME_ENGINE_INPUT_COMMAND_MOVE_RIGHT),
+        ("MSIME_MOVE_HOME", MSIME_ENGINE_INPUT_COMMAND_MOVE_HOME),
+        ("MSIME_MOVE_END", MSIME_ENGINE_INPUT_COMMAND_MOVE_END),
+        (
+            "MSIME_DELETE_FORWARD",
+            MSIME_ENGINE_INPUT_COMMAND_DELETE_FORWARD,
+        ),
+        (
+            "MSIME_FINISH_COMPOSITION",
+            MSIME_ENGINE_INPUT_COMMAND_FINISH_COMPOSITION,
+        ),
+        (
+            "MSIME_CYCLE_KANA_VARIANT",
+            MSIME_ENGINE_INPUT_COMMAND_CYCLE_KANA_VARIANT,
+        ),
+        (
+            "MSIME_COMMIT_READING",
+            MSIME_ENGINE_INPUT_COMMAND_COMMIT_READING,
+        ),
+        (
+            "MSIME_BACKSPACE_SEGMENT",
+            MSIME_ENGINE_INPUT_COMMAND_BACKSPACE_SEGMENT,
+        ),
+        (
+            "MSIME_MOVE_LEFT_SEGMENT",
+            MSIME_ENGINE_INPUT_COMMAND_MOVE_LEFT_SEGMENT,
+        ),
+        (
+            "MSIME_MOVE_RIGHT_SEGMENT",
+            MSIME_ENGINE_INPUT_COMMAND_MOVE_RIGHT_SEGMENT,
+        ),
+        (
+            "MSIME_COMMIT_RAW_WITHOUT_LEARNING",
+            MSIME_ENGINE_INPUT_COMMAND_COMMIT_RAW_WITHOUT_LEARNING,
+        ),
+        (
+            "MSIME_OPEN_CANDIDATE_LIST",
+            MSIME_ENGINE_INPUT_COMMAND_OPEN_CANDIDATE_LIST,
+        ),
+        (
+            "MSIME_CONVERT_HANJA",
+            MSIME_ENGINE_INPUT_COMMAND_OPEN_CANDIDATE_LIST,
+        ),
+        (
+            "MSIME_CONVERSION_LEFT",
+            MSIME_ENGINE_INPUT_COMMAND_CONVERSION_LEFT,
+        ),
+        (
+            "MSIME_CONVERSION_RIGHT",
+            MSIME_ENGINE_INPUT_COMMAND_CONVERSION_RIGHT,
+        ),
+        (
+            "MSIME_CANCEL_AFTER_HOST_COMMIT",
+            MSIME_ENGINE_INPUT_COMMAND_CANCEL_AFTER_HOST_COMMIT,
+        ),
+        (
+            "MSIME_FINISH_ON_FOCUS_LOSS",
+            MSIME_ENGINE_INPUT_COMMAND_FINISH_ON_FOCUS_LOSS,
+        ),
+        ("MSIME_NEXT_PAGE", MSIME_ENGINE_INPUT_COMMAND_NEXT_PAGE),
+        (
+            "MSIME_PREVIOUS_PAGE",
+            MSIME_ENGINE_INPUT_COMMAND_PREVIOUS_PAGE,
+        ),
+        (
+            "MSIME_NEXT_CANDIDATE",
+            MSIME_ENGINE_INPUT_COMMAND_NEXT_CANDIDATE,
+        ),
+        (
+            "MSIME_PREVIOUS_CANDIDATE",
+            MSIME_ENGINE_INPUT_COMMAND_PREVIOUS_CANDIDATE,
+        ),
+        (
+            "MSIME_FIRST_CANDIDATE",
+            MSIME_ENGINE_INPUT_COMMAND_FIRST_CANDIDATE,
+        ),
+        (
+            "MSIME_LAST_CANDIDATE",
+            MSIME_ENGINE_INPUT_COMMAND_LAST_CANDIDATE,
+        ),
+        (
+            "MSIME_FIRST_CANDIDATE_OR_HOME",
+            MSIME_ENGINE_INPUT_COMMAND_FIRST_CANDIDATE_OR_HOME,
+        ),
+        ("MSIME_FIRST_HAN", MSIME_ENGINE_EDGE_FIRST_HAN),
+        ("MSIME_LAST_HAN", MSIME_ENGINE_EDGE_LAST_HAN),
+        ("MSIME_LIFECYCLE_FEEDBACK", MSIME_ENGINE_LIFECYCLE_FEEDBACK),
+        (
+            "MSIME_LIFECYCLE_COMMIT_OBSERVE_ONLY",
+            MSIME_ENGINE_LIFECYCLE_COMMIT_OBSERVE_ONLY,
+        ),
+        (
+            "MSIME_LIFECYCLE_HOST_HOLDS_PIECES",
+            MSIME_ENGINE_LIFECYCLE_HOST_HOLDS_PIECES,
+        ),
+        ("MSIME_KEY_POINTER", MSIME_ENGINE_PRESS_POINTER),
+        ("MSIME_KEY_REPEAT", MSIME_ENGINE_PRESS_REPEAT),
+        ("MSIME_KEY_PASSTHROUGH", MSIME_ENGINE_PRESS_PASSTHROUGH),
+        ("MSIME_TRAIT_SECURE", MSIME_ENGINE_TRAIT_SECURE),
+        ("MSIME_TRAIT_PRIVATE", MSIME_ENGINE_TRAIT_PRIVATE),
+        (
+            "MSIME_TRAIT_NO_SPELLCHECK",
+            MSIME_ENGINE_TRAIT_NO_SPELLCHECK,
+        ),
+        ("MSIME_TRAIT_FULLSCREEN", MSIME_ENGINE_TRAIT_FULLSCREEN),
+        ("MSIME_TRAIT_VOICE_ACTIVE", MSIME_ENGINE_TRAIT_VOICE_ACTIVE),
+        ("MSIME_TRAIT_HOST_ENGLISH", MSIME_ENGINE_TRAIT_HOST_ENGLISH),
+        ("MSIME_TRAIT_ELEVATED", MSIME_ENGINE_TRAIT_ELEVATED),
+        ("MSIME_TRAIT_KNOWN", MSIME_ENGINE_TRAIT_KNOWN),
+    ] {
+        assert_eq!(host_constant(header, name), value, "{name}");
+    }
+    assert_eq!(MSIME_ENGINE_WRONG_THREAD, MSIME_ENGINE_NULL + 1);
+    assert_eq!((MSIME_ENGINE_ABI_MAJOR, MSIME_ENGINE_ABI_MINOR), (1, 21));
+}
+
+#[test]
 fn version_is_a_static_c_string() {
     // SAFETY: 静态的 NUL 结尾字符串。
     let version = unsafe { CStr::from_ptr(msime_engine_version()) };

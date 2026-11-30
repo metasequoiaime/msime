@@ -3,6 +3,7 @@
 //! Part of the C ABI; see the parent module for what these shims guarantee.
 
 use crate::*;
+use msime_engine_runtime::session::actions;
 
 /// Native presentation override; changes wait for the current composition to end.
 #[no_mangle]
@@ -11,17 +12,8 @@ pub extern "C" fn msime_client_set_candidate_page_size(handle: u64, size: u8) ->
         if !(1..=msime_client_core::preferences::MAX_CANDIDATE_PAGE_SIZE).contains(&size) {
             return Err("candidate page size must be between 1 and 10".into());
         }
-        let applied = host_page_size(size);
         with_session(handle, |session| {
-            if session.runtime.is_idle() {
-                session
-                    .runtime
-                    .set_page_size(applied)
-                    .map_err(|e| e.to_string())?;
-            }
-            session.page_size_override = Some(size);
-            let view = session.runtime.view();
-            Ok(json!({"deferred": view.page_size != usize::from(applied), "view": view}))
+            session.input.set_candidate_page_size(size)
         })
     })
 }
@@ -35,13 +27,7 @@ pub extern "C" fn msime_client_set_multilingual_output(
 ) -> *mut c_char {
     response(|| {
         with_session(handle, |session| {
-            let preferences = session
-                .requested
-                .as_ref()
-                .map_or(&session.applied, |snapshot| &snapshot.preferences);
-            session
-                .runtime
-                .set_multilingual_output(traditional, preferences.traditional_chinese_variant);
+            session.input.set_multilingual_output(traditional);
             serialized_runtime_view(session)
         })
     })
@@ -52,18 +38,8 @@ pub extern "C" fn msime_client_set_multilingual_output(
 pub extern "C" fn msime_client_set_chinese_punctuation(handle: u64, enabled: bool) -> *mut c_char {
     response(|| {
         with_session(handle, |session| {
-            let lock = session
-                .punctuation_lock_override
-                .unwrap_or_else(|| punctuation_lock_code(session.applied.punctuation_lock));
-            // 没有组字时会刷新视图，暂存着词段时也算：按旁路调用推导。
-            let pending = session.lifecycle_begin(lifecycle::Call::SideChannel);
-            let switched = session
-                .runtime
-                .set_chinese_punctuation_enabled(engine_chinese_punctuation(enabled, lock))
-                .map_err(|e| e.to_string());
-            session.lifecycle_on_error(pending, switched)?;
-            session.punctuation_override = Some(enabled);
-            session.lifecycle_settle(pending);
+            let (input, mut steps) = session.split(None);
+            input.set_chinese_punctuation(enabled, &mut steps)?;
             serialized_runtime_view(session)
         })
     })
@@ -73,11 +49,7 @@ pub extern "C" fn msime_client_set_chinese_punctuation(handle: u64, enabled: boo
 pub extern "C" fn msime_client_set_paired_punctuation(handle: u64, enabled: bool) -> *mut c_char {
     response(|| {
         with_session(handle, |session| {
-            session
-                .runtime
-                .set_paired_punctuation_enabled(enabled)
-                .map_err(|e| e.to_string())?;
-            session.paired_punctuation_override = Some(enabled);
+            session.input.set_paired_punctuation(enabled)?;
             serialized_runtime_view(session)
         })
     })
@@ -87,21 +59,8 @@ pub extern "C" fn msime_client_set_paired_punctuation(handle: u64, enabled: bool
 pub extern "C" fn msime_client_set_punctuation_lock(handle: u64, lock: u8) -> *mut c_char {
     response(|| {
         with_session(handle, |session| {
-            // 同 `msime_client_set_chinese_punctuation`：按旁路调用推导。
-            let pending = session.lifecycle_begin(lifecycle::Call::SideChannel);
-            let locked = session
-                .runtime
-                .set_punctuation_lock(lock)
-                .map_err(|e| e.to_string());
-            session.lifecycle_on_error(pending, locked)?;
-            session.punctuation_lock_override = Some(lock);
-            let engine_enabled = session.live_engine_chinese_punctuation();
-            let switched = session
-                .runtime
-                .set_chinese_punctuation_enabled(engine_enabled)
-                .map_err(|e| e.to_string());
-            session.lifecycle_on_error(pending, switched)?;
-            session.lifecycle_settle(pending);
+            let (input, mut steps) = session.split(None);
+            input.set_punctuation_lock(lock, &mut steps)?;
             serialized_runtime_view(session)
         })
     })
@@ -111,15 +70,8 @@ pub extern "C" fn msime_client_set_punctuation_lock(handle: u64, lock: u8) -> *m
 pub extern "C" fn msime_client_set_english_mode(handle: u64, enabled: bool) -> *mut c_char {
     response(|| {
         with_session(handle, |session| {
-            // 切换专用英文会丢掉正在打的组字（IBus 的 Ctrl+Shift+E 不先上屏就调这里）：按旁路调用推导，组字的 end 和候选的 hidden 才不会丢。
-            let pending = session.lifecycle_begin(lifecycle::Call::SideChannel);
-            let switched = session
-                .runtime
-                .set_dedicated_english(enabled)
-                .map_err(|e| e.to_string());
-            session.lifecycle_on_error(pending, switched)?;
-            session.english_mode = enabled;
-            session.lifecycle_settle(pending);
+            let (input, mut steps) = session.split(None);
+            input.set_english_mode(enabled, &mut steps)?;
             serialized_runtime_view(session)
         })
     })
@@ -204,12 +156,12 @@ pub extern "C" fn msime_client_language_cycle(
     })
 }
 
-/// 宿主报告大写锁定状态。偏好 `caps_lock_ascii_punctuation` 打开时，大写锁定期间没有组字的标点按英文标点输出（见 `HostSession::caps_lock_punctuation`）。不是持久化的偏好，换会话后由宿主重新报告。
+/// 宿主报告大写锁定状态，见 `InputSession::set_caps_lock`。
 #[no_mangle]
 pub extern "C" fn msime_client_set_caps_lock(handle: u64, enabled: bool) -> *mut c_char {
     response(|| {
         with_session(handle, |session| {
-            session.caps_lock = enabled;
+            session.input.set_caps_lock(enabled);
             Ok(Value::Bool(enabled))
         })
     })
@@ -220,14 +172,7 @@ pub extern "C" fn msime_client_set_caps_lock(handle: u64, enabled: bool) -> *mut
 pub extern "C" fn msime_client_set_private_session(handle: u64, enabled: bool) -> *mut c_char {
     response(|| {
         with_session(handle, |session| {
-            let changed = session.statistics_private != enabled;
-            session.statistics_private = enabled;
-            if changed {
-                session
-                    .runtime
-                    .set_prediction_allowed(!enabled)
-                    .map_err(|error| error.to_string())?;
-            }
+            session.input.set_private_session(enabled)?;
             Ok(Value::Bool(enabled))
         })
     })
@@ -238,11 +183,7 @@ pub extern "C" fn msime_client_set_private_session(handle: u64, enabled: bool) -
 pub extern "C" fn msime_client_set_nine_key_mode(handle: u64, enabled: bool) -> *mut c_char {
     response(|| {
         with_session(handle, |session| {
-            session
-                .runtime
-                .set_nine_key_enabled(enabled)
-                .map_err(|e| e.to_string())?;
-            session.key_grid_override = Some(enabled.then_some(KeyGrid::NineKey));
+            session.input.set_nine_key_mode(enabled)?;
             serialized_runtime_view(session)
         })
     })
@@ -253,23 +194,7 @@ pub extern "C" fn msime_client_set_nine_key_mode(handle: u64, enabled: bool) -> 
 pub extern "C" fn msime_client_set_key_grid(handle: u64, grid: u8) -> *mut c_char {
     response(|| {
         with_session(handle, |session| {
-            let grid = match grid {
-                0 => None,
-                1 => Some(KeyGrid::NineKey),
-                2 if session.options.scheme == crate::scheme_code(InputScheme::Shuangpin) => {
-                    Some(crate::fourteen_key_shuangpin_grid(&session.applied))
-                }
-                2 => Some(KeyGrid::FourteenKey),
-                3 => Some(crate::nine_key_shuangpin_grid(&session.applied).0),
-                4 => Some(KeyGrid::EighteenKey),
-                5 => Some(crate::eighteen_key_shuangpin_grid(&session.applied)),
-                _ => return Err("unknown key grid".into()),
-            };
-            session
-                .runtime
-                .set_key_grid(grid)
-                .map_err(|e| e.to_string())?;
-            session.key_grid_override = Some(grid);
+            session.input.set_key_grid(grid)?;
             serialized_runtime_view(session)
         })
     })
@@ -279,11 +204,7 @@ pub extern "C" fn msime_client_set_key_grid(handle: u64, grid: u8) -> *mut c_cha
 pub extern "C" fn msime_client_set_character_width(handle: u64, fullwidth: bool) -> *mut c_char {
     response(|| {
         with_session(handle, |session| {
-            session.runtime.set_character_width(if fullwidth {
-                CharacterWidth::Fullwidth
-            } else {
-                CharacterWidth::Halfwidth
-            });
+            session.input.set_character_width(fullwidth);
             serialized_runtime_view(session)
         })
     })
@@ -291,17 +212,8 @@ pub extern "C" fn msime_client_set_character_width(handle: u64, fullwidth: bool)
 
 #[no_mangle]
 pub extern "C" fn msime_client_character(handle: u64, ascii: u8, shift: bool) -> *mut c_char {
-    dispatch(
-        handle,
-        Action::Character {
-            value: ascii,
-            shift,
-        },
-    )
+    dispatch(handle, actions::character(ascii, shift))
 }
-
-/// 键位几何 JSON 的字节上限：26 个字母键加 `;` 和分离键盘的几个重复键，远不到这么多。
-const KEY_GEOMETRY_LIMIT: usize = 16 * 1024;
 
 /// 触屏宿主注册 26 键的字母键几何（只在布局变化时调用），形状见 `msime_client.h`。空串或 `id` 为 0 清除几何。不合格的 JSON 整份拒绝，原来的几何不变。
 ///
@@ -313,7 +225,7 @@ pub unsafe extern "C" fn msime_client_set_key_geometry(
     json: *const u8,
     length: usize,
 ) -> *mut c_char {
-    if length > KEY_GEOMETRY_LIMIT || (length > 0 && json.is_null()) {
+    if length > actions::KEY_GEOMETRY_LIMIT || (length > 0 && json.is_null()) {
         return response(|| Err("invalid key geometry".into()));
     }
     let bytes = if length == 0 {
@@ -322,13 +234,13 @@ pub unsafe extern "C" fn msime_client_set_key_geometry(
         // SAFETY：由调用方契约保证。
         unsafe { std::slice::from_raw_parts(json, length) }
     };
-    let geometry = match msime_engine::touch::KeyGeometry::from_json(bytes) {
+    let geometry = match actions::key_geometry(bytes) {
         Ok(geometry) => geometry,
         Err(error) => return response(|| Err(error)),
     };
     response(|| {
         with_session(handle, |session| {
-            session.runtime.set_key_geometry(geometry);
+            session.input.set_key_geometry(geometry);
             serialized_runtime_view(session)
         })
     })
@@ -346,19 +258,12 @@ pub extern "C" fn msime_client_touch_character(
 ) -> *mut c_char {
     // 会话不存在时这一步什么也不做，下面的派发照常报错。
     let _ = with_session(handle, |session| {
-        let touch = session.runtime.key_touch(ascii, geometry_id, x, y);
-        session.runtime.set_key_touch(touch);
+        session.input.begin_key_touch(ascii, geometry_id, x, y);
         Ok(())
     });
-    let view = dispatch(
-        handle,
-        Action::Character {
-            value: ascii,
-            shift,
-        },
-    );
+    let view = dispatch(handle, actions::character(ascii, shift));
     let _ = with_session(handle, |session| {
-        session.runtime.set_key_touch(None);
+        session.input.end_key_touch();
         Ok(())
     });
     view
@@ -367,76 +272,30 @@ pub extern "C" fn msime_client_touch_character(
 /// 14 键的一键：`letter` 是这一组里的任一小写字母（宿主约定送首字母）。不在 14 键下、或不是 `a`–`z` 时 handled=false，会话不变。
 #[no_mangle]
 pub extern "C" fn msime_client_grid_key(handle: u64, letter: u8) -> *mut c_char {
-    dispatch(handle, Action::GridKey(letter))
+    dispatch(handle, actions::grid_key(letter))
 }
 
 /// 十四／十八键网格辅助码：`op` 为 0 放下分隔符、1 追加确定字母 `letter`、2 清除、3 追加 `letter` 所在键的整组，见头文件。其他 `op` 报错。
 #[no_mangle]
 pub extern "C" fn msime_client_grid_helpcode(handle: u64, op: u8, letter: u8) -> *mut c_char {
-    let op = match op {
-        0 => GridHelpcodeOp::Begin,
-        1 => GridHelpcodeOp::Exact(letter),
-        2 => GridHelpcodeOp::Clear,
-        3 => GridHelpcodeOp::Group(letter),
-        _ => return response(|| Err("invalid grid helpcode operation".into())),
-    };
-    dispatch(handle, Action::GridHelpcode(op))
+    match actions::grid_helpcode(op, letter) {
+        Some(action) => dispatch(handle, action),
+        None => response(|| Err("invalid grid helpcode operation".into())),
+    }
 }
 
 #[no_mangle]
 pub extern "C" fn msime_client_command(handle: u64, command: u32) -> *mut c_char {
-    let action = match command {
-        0 => Action::Command(Command::Backspace),
-        1 => Action::SelectHighlighted,
-        2 => Action::Command(Command::CommitRaw),
-        3 => Action::Command(Command::Cancel),
-        4 => Action::Command(Command::MoveLeft),
-        5 => Action::Command(Command::MoveRight),
-        6 => Action::Command(Command::MoveHome),
-        7 => Action::Command(Command::MoveEnd),
-        8 => Action::Command(Command::DeleteForward),
-        9 => Action::Finish,
-        10 => Action::Command(Command::CycleKanaVariant),
-        11 => Action::Command(Command::CommitReading),
-        12 => Action::SegmentBackspace,
-        13 => Action::SegmentMoveLeft,
-        14 => Action::SegmentMoveRight,
-        15 => Action::Command(Command::CommitRawWithoutLearning),
-        16 => Action::Command(Command::ConvertHanja),
-        17 => Action::Command(Command::ConversionLeft),
-        18 => Action::Command(Command::ConversionRight),
-        // 宿主已经自己写入了文本：对会话同 Cancel，生命周期里结束原因记 HostCommit。
-        lifecycle::COMMAND_CANCEL_AFTER_HOST_COMMIT => {
-            return dispatch_call(
-                handle,
-                Action::Command(Command::Cancel),
-                Some(lifecycle::InputClass::HostCommit),
-            )
-        }
-        // 焦点即将离开，宿主替用户结束组字：对会话同 Finish（高亮的是脚本插件行时改为原样上屏，见 `Action::FinishOnFocusLoss`），上屏来源记 FocusLoss，不出声不画。
-        lifecycle::COMMAND_FINISH_ON_FOCUS_LOSS => {
-            return dispatch_call(
-                handle,
-                Action::FinishOnFocusLoss,
-                Some(lifecycle::InputClass::FocusLoss),
-            )
-        }
-        100 => Action::NextPage,
-        101 => Action::PreviousPage,
-        102 => Action::NextCandidate,
-        103 => Action::PreviousCandidate,
-        104 => Action::FirstCandidate,
-        105 => Action::LastCandidate,
-        106 => Action::FirstCandidateOrHome,
-        _ => return response(|| Err("unknown input command".into())),
-    };
-    dispatch(handle, action)
+    match actions::command(command) {
+        Some((action, class)) => dispatch_call(handle, action, class),
+        None => response(|| Err("unknown input command".into())),
+    }
 }
 
 /// Explicit native punctuation route, even when a local mode consumes characters.
 #[no_mangle]
 pub extern "C" fn msime_client_punctuation(handle: u64, ascii: u8) -> *mut c_char {
-    dispatch(handle, Action::Punctuation(ascii))
+    dispatch(handle, actions::punctuation(ascii))
 }
 
 /// Resolve punctuation using the platform editor's immediately preceding
@@ -448,16 +307,9 @@ pub extern "C" fn msime_client_punctuation_with_context(
     ascii: u8,
     preceding: u32,
 ) -> *mut c_char {
-    if !ascii.is_ascii_punctuation() {
-        return response(|| Err("invalid punctuation".into()));
-    }
-    let preceding = if preceding == 0 {
-        None
-    } else {
-        match char::from_u32(preceding) {
-            Some(value) => Some(value),
-            None => return response(|| Err("invalid preceding character".into())),
-        }
+    let preceding = match actions::punctuation_preceding(ascii, preceding) {
+        Ok(preceding) => preceding,
+        Err(error) => return response(|| Err(error.into())),
     };
     let action = SESSIONS.with(|sessions| {
         let sessions = sessions
@@ -466,11 +318,7 @@ pub extern "C" fn msime_client_punctuation_with_context(
         let session = sessions
             .get(&handle)
             .ok_or_else(|| "unknown session or wrong thread".to_owned())?;
-        let route = punctuation_route(session.punctuation_context(ascii, preceding));
-        Ok(match route {
-            PunctuationRoute::Engine => Action::Punctuation(ascii),
-            PunctuationRoute::Ascii => Action::PunctuationAscii(ascii),
-        })
+        Ok(session.input.punctuation_with_context(ascii, preceding))
     });
     match action {
         Ok(action) => dispatch(handle, action),
@@ -694,9 +542,8 @@ pub extern "C" fn msime_client_balance_paired_punctuation_after_auto_close(
     response(|| {
         with_session(handle, |session| {
             session
-                .runtime
-                .balance_paired_punctuation_after_auto_close(opening)
-                .map_err(|e| e.to_string())?;
+                .input
+                .balance_paired_punctuation_after_auto_close(opening)?;
             serialized_runtime_view(session)
         })
     })
@@ -707,7 +554,7 @@ pub extern "C" fn msime_client_balance_paired_punctuation_after_auto_close(
 /// apply its own surrounding-text policy without changing the shared table.
 #[no_mangle]
 pub extern "C" fn msime_client_punctuation_ascii(handle: u64, ascii: u8) -> *mut c_char {
-    dispatch(handle, Action::PunctuationAscii(ascii))
+    dispatch(handle, actions::punctuation_ascii(ascii))
 }
 
 /// Re-rank the visible candidates with the settled model, after the host's typing pause elapses.
@@ -724,11 +571,12 @@ pub extern "C" fn msime_client_punctuation_ascii(handle: u64, ascii: u8) -> *mut
 pub extern "C" fn msime_client_rerank_settled(handle: u64) -> *mut c_char {
     response(|| {
         with_session(handle, |session| {
-            let pending = session.lifecycle_begin(lifecycle::Call::SideChannel);
-            let moved = session.runtime.rerank_settled();
-            if moved {
+            let side_channel = super::settled::sample_side_channel(session);
+            let outcome =
+                msime_engine_runtime::settled::rerank_settled(&mut session.runtime, side_channel);
+            if outcome.view_changed {
                 let view = session.runtime.view();
-                session.lifecycle_view(pending, &view);
+                session.lifecycle_view(outcome.side_channel.flatten(), &view);
                 Ok(serde_json::json!({"moved": true, "view": view}))
             } else {
                 Ok(serde_json::json!({"moved": false}))
@@ -739,14 +587,7 @@ pub extern "C" fn msime_client_rerank_settled(handle: u64) -> *mut c_char {
 
 #[no_mangle]
 pub extern "C" fn msime_client_select(handle: u64, generation: u64, index: usize) -> *mut c_char {
-    dispatch(
-        handle,
-        Action::Select(CandidateId {
-            session: handle,
-            generation,
-            index,
-        }),
-    )
+    dispatch(handle, actions::select(handle, generation, index))
 }
 
 /// Select any candidate returned by `msime_client_all_candidates` for the exact
@@ -759,11 +600,7 @@ pub extern "C" fn msime_client_select_any_candidate(
 ) -> *mut c_char {
     dispatch(
         handle,
-        Action::SelectAnyCandidate(CandidateId {
-            session: handle,
-            generation,
-            index,
-        }),
+        actions::select_any_candidate(handle, generation, index),
     )
 }
 
@@ -773,14 +610,7 @@ pub extern "C" fn msime_client_pin_candidate(
     generation: u64,
     index: usize,
 ) -> *mut c_char {
-    dispatch(
-        handle,
-        Action::PinCandidate(CandidateId {
-            session: handle,
-            generation,
-            index,
-        }),
-    )
+    dispatch(handle, actions::pin_candidate(handle, generation, index))
 }
 
 #[no_mangle]
@@ -789,14 +619,7 @@ pub extern "C" fn msime_client_remove_candidate(
     generation: u64,
     index: usize,
 ) -> *mut c_char {
-    dispatch(
-        handle,
-        Action::RemoveCandidate(CandidateId {
-            session: handle,
-            generation,
-            index,
-        }),
-    )
+    dispatch(handle, actions::remove_candidate(handle, generation, index))
 }
 
 #[no_mangle]
@@ -806,20 +629,10 @@ pub extern "C" fn msime_client_fix_candidate_position(
     index: usize,
     position: u8,
 ) -> *mut c_char {
-    if !(1..=5).contains(&position) {
-        return response(|| Err("candidate position must be between 1 and 5".into()));
+    match actions::fix_candidate_position(handle, generation, index, position) {
+        Ok(action) => dispatch(handle, action),
+        Err(error) => response(|| Err(error.into())),
     }
-    dispatch(
-        handle,
-        Action::FixCandidatePosition(
-            CandidateId {
-                session: handle,
-                generation,
-                index,
-            },
-            position,
-        ),
-    )
 }
 
 #[no_mangle]
@@ -830,11 +643,7 @@ pub extern "C" fn msime_client_clear_candidate_position(
 ) -> *mut c_char {
     dispatch(
         handle,
-        Action::ClearCandidatePosition(CandidateId {
-            session: handle,
-            generation,
-            index,
-        }),
+        actions::clear_candidate_position(handle, generation, index),
     )
 }
 
@@ -847,11 +656,7 @@ pub extern "C" fn msime_client_choose_nine_key_spelling(
 ) -> *mut c_char {
     dispatch(
         handle,
-        Action::ChooseNineKeySpelling(NineKeySpellingId {
-            session: handle,
-            generation,
-            index,
-        }),
+        actions::choose_nine_key_spelling(handle, generation, index),
     )
 }
 
@@ -972,11 +777,7 @@ fn glide_action(bytes: &[u8]) -> Result<Action, String> {
 /// Copy every cached Engine candidate only when a host opens an expanded panel.
 #[no_mangle]
 pub extern "C" fn msime_client_all_candidates(handle: u64) -> *mut c_char {
-    response(|| {
-        with_session(handle, |session| {
-            serde_json::to_value(session.runtime.all_candidates()).map_err(|e| e.to_string())
-        })
-    })
+    response(|| with_session(handle, |session| session.input.all_candidates_value()))
 }
 
 /// 座位 `start` 起最多 `count` 行候选，身份与 `msime_client_all_candidates` 同一座位的那一行相同；每键重画的横向候选条只取它建得出来的这一批。
@@ -989,8 +790,7 @@ pub extern "C" fn msime_client_candidate_range(
 ) -> *mut c_char {
     response(|| {
         with_session(handle, |session| {
-            serde_json::to_value(session.runtime.candidate_range(start, count))
-                .map_err(|e| e.to_string())
+            session.input.candidate_range_value(start, count)
         })
     })
 }

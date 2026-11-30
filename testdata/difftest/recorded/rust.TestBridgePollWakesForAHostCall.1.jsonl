@@ -1,0 +1,5 @@
+{"session":"rust.TestBridgePollWakesForAHostCall.1","platform":"darwin","env":{"HOME":"{{home}}"}}
+{"seed":"{{home}}","mode":"0700","dir":true}
+{"step":1,"method":"host.serve","params":{"ops":["open_url"]},"envelope":{"ok":true,"value":null}}
+{"step":2,"method":"debug.host_call","params":{"data":{"url":"https://example.invalid/"},"op":"open_url","timeout_ms":5000},"envelope":{"ok":true,"value":{"opened":true}}}
+{"step":3,"method":"host.reply","params":{"call":"{{call#1}}","result":{"opened":true}},"envelope":{"ok":true,"value":null}}

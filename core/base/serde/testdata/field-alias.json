@@ -1,0 +1,454 @@
+{
+  "inputs": [
+    {
+      "deny": false,
+      "body": "{\"value\":7}"
+    },
+    {
+      "deny": true,
+      "body": "{\"value\":7}"
+    },
+    {
+      "deny": false,
+      "body": "{\"camelValue\":7,\"flag\":true,\"label\":\"synthetic\"}"
+    },
+    {
+      "deny": true,
+      "body": "{\"camelValue\":7,\"flag\":true,\"label\":\"synthetic\"}"
+    },
+    {
+      "deny": false,
+      "body": "{\"alt_value\":7,\"name\":null}"
+    },
+    {
+      "deny": true,
+      "body": "{\"alt_value\":7,\"name\":null}"
+    },
+    {
+      "deny": false,
+      "body": "{\"value\":7,\"camelValue\":8}"
+    },
+    {
+      "deny": true,
+      "body": "{\"value\":7,\"camelValue\":8}"
+    },
+    {
+      "deny": false,
+      "body": "{\"camelValue\":7,\"value\":8}"
+    },
+    {
+      "deny": true,
+      "body": "{\"camelValue\":7,\"value\":8}"
+    },
+    {
+      "deny": false,
+      "body": "{\"alt_value\":7,\"camelValue\":8}"
+    },
+    {
+      "deny": true,
+      "body": "{\"alt_value\":7,\"camelValue\":8}"
+    },
+    {
+      "deny": false,
+      "body": "{\"camelValue\":7,\"camelValue\":8}"
+    },
+    {
+      "deny": true,
+      "body": "{\"camelValue\":7,\"camelValue\":8}"
+    },
+    {
+      "deny": false,
+      "body": "{\"value\":7,\"enabled\":false,\"flag\":true}"
+    },
+    {
+      "deny": true,
+      "body": "{\"value\":7,\"enabled\":false,\"flag\":true}"
+    },
+    {
+      "deny": false,
+      "body": "{\"value\":7,\"label\":null,\"name\":null}"
+    },
+    {
+      "deny": true,
+      "body": "{\"value\":7,\"label\":null,\"name\":null}"
+    },
+    {
+      "deny": false,
+      "body": "{}"
+    },
+    {
+      "deny": true,
+      "body": "{}"
+    },
+    {
+      "deny": false,
+      "body": "{\"flag\":true}"
+    },
+    {
+      "deny": true,
+      "body": "{\"flag\":true}"
+    },
+    {
+      "deny": false,
+      "body": "{\"value\":7,\"unknown\":true}"
+    },
+    {
+      "deny": true,
+      "body": "{\"value\":7,\"unknown\":true}"
+    },
+    {
+      "deny": false,
+      "body": "{\"value\":7,\"unknown\":true,\"unknown\":false}"
+    },
+    {
+      "deny": true,
+      "body": "{\"value\":7,\"unknown\":true,\"unknown\":false}"
+    },
+    {
+      "deny": false,
+      "body": "{\"value\":7,\"label\":3}"
+    },
+    {
+      "deny": true,
+      "body": "{\"value\":7,\"label\":3}"
+    },
+    {
+      "deny": false,
+      "body": "{\"value\":7,\"flag\":null}"
+    },
+    {
+      "deny": true,
+      "body": "{\"value\":7,\"flag\":null}"
+    },
+    {
+      "deny": false,
+      "body": "{\"camelValue\":null}"
+    },
+    {
+      "deny": true,
+      "body": "{\"camelValue\":null}"
+    },
+    {
+      "deny": false,
+      "body": "{\"value\":18446744073709551615}"
+    },
+    {
+      "deny": true,
+      "body": "{\"value\":18446744073709551615}"
+    },
+    {
+      "deny": false,
+      "body": "{\"value\":18446744073709551616}"
+    },
+    {
+      "deny": true,
+      "body": "{\"value\":18446744073709551616}"
+    },
+    {
+      "deny": false,
+      "body": "[7,true,null]"
+    },
+    {
+      "deny": true,
+      "body": "[7,true,null]"
+    },
+    {
+      "deny": false,
+      "body": "[7]"
+    },
+    {
+      "deny": true,
+      "body": "[7]"
+    },
+    {
+      "deny": false,
+      "body": "[7,false]"
+    },
+    {
+      "deny": true,
+      "body": "[7,false]"
+    },
+    {
+      "deny": false,
+      "body": "[7,false,null,0]"
+    },
+    {
+      "deny": true,
+      "body": "[7,false,null,0]"
+    },
+    {
+      "deny": false,
+      "body": "null"
+    },
+    {
+      "deny": true,
+      "body": "null"
+    },
+    {
+      "deny": false,
+      "body": "\"synthetic\""
+    },
+    {
+      "deny": true,
+      "body": "\"synthetic\""
+    },
+    {
+      "deny": false,
+      "body": "{\n  \"value\": 7,\n  \"camelValue\": 8\n}"
+    },
+    {
+      "deny": true,
+      "body": "{\n  \"value\": 7,\n  \"camelValue\": 8\n}"
+    },
+    {
+      "deny": false,
+      "body": "{\"cam\\u0065lValue\":7}"
+    },
+    {
+      "deny": true,
+      "body": "{\"cam\\u0065lValue\":7}"
+    },
+    {
+      "deny": false,
+      "body": "{\"CamelValue\":7}"
+    },
+    {
+      "deny": true,
+      "body": "{\"CamelValue\":7}"
+    }
+  ],
+  "output": [
+    {
+      "value": {
+        "enabled": false,
+        "name": null,
+        "value": 7
+      }
+    },
+    {
+      "value": {
+        "enabled": false,
+        "name": null,
+        "value": 7
+      }
+    },
+    {
+      "value": {
+        "enabled": true,
+        "name": "synthetic",
+        "value": 7
+      }
+    },
+    {
+      "value": {
+        "enabled": true,
+        "name": "synthetic",
+        "value": 7
+      }
+    },
+    {
+      "value": {
+        "enabled": false,
+        "name": null,
+        "value": 7
+      }
+    },
+    {
+      "value": {
+        "enabled": false,
+        "name": null,
+        "value": 7
+      }
+    },
+    {
+      "error": "duplicate field `value` at line 1 column 23"
+    },
+    {
+      "error": "duplicate field `value` at line 1 column 23"
+    },
+    {
+      "error": "duplicate field `value` at line 1 column 23"
+    },
+    {
+      "error": "duplicate field `value` at line 1 column 23"
+    },
+    {
+      "error": "duplicate field `value` at line 1 column 27"
+    },
+    {
+      "error": "duplicate field `value` at line 1 column 27"
+    },
+    {
+      "error": "duplicate field `value` at line 1 column 28"
+    },
+    {
+      "error": "duplicate field `value` at line 1 column 28"
+    },
+    {
+      "error": "duplicate field `enabled` at line 1 column 33"
+    },
+    {
+      "error": "duplicate field `enabled` at line 1 column 33"
+    },
+    {
+      "error": "duplicate field `name` at line 1 column 30"
+    },
+    {
+      "error": "duplicate field `name` at line 1 column 30"
+    },
+    {
+      "error": "missing field `value` at line 1 column 2"
+    },
+    {
+      "error": "missing field `value` at line 1 column 2"
+    },
+    {
+      "error": "missing field `value` at line 1 column 13"
+    },
+    {
+      "error": "missing field `value` at line 1 column 13"
+    },
+    {
+      "value": {
+        "enabled": false,
+        "name": null,
+        "value": 7
+      }
+    },
+    {
+      "error": "unknown field `unknown`, expected one of `alt_value`, `camelValue`, `value`, `enabled`, `flag`, `label`, `name` at line 1 column 20"
+    },
+    {
+      "value": {
+        "enabled": false,
+        "name": null,
+        "value": 7
+      }
+    },
+    {
+      "error": "unknown field `unknown`, expected one of `alt_value`, `camelValue`, `value`, `enabled`, `flag`, `label`, `name` at line 1 column 20"
+    },
+    {
+      "error": "invalid type: integer `3`, expected a string at line 1 column 20"
+    },
+    {
+      "error": "invalid type: integer `3`, expected a string at line 1 column 20"
+    },
+    {
+      "error": "invalid type: null, expected a boolean at line 1 column 22"
+    },
+    {
+      "error": "invalid type: null, expected a boolean at line 1 column 22"
+    },
+    {
+      "error": "invalid type: null, expected u64 at line 1 column 18"
+    },
+    {
+      "error": "invalid type: null, expected u64 at line 1 column 18"
+    },
+    {
+      "value": {
+        "enabled": false,
+        "name": null,
+        "value": 18446744073709551615
+      }
+    },
+    {
+      "value": {
+        "enabled": false,
+        "name": null,
+        "value": 18446744073709551615
+      }
+    },
+    {
+      "error": "invalid type: floating point `1.8446744073709552e+19`, expected u64 at line 1 column 29"
+    },
+    {
+      "error": "invalid type: floating point `1.8446744073709552e+19`, expected u64 at line 1 column 29"
+    },
+    {
+      "value": {
+        "enabled": true,
+        "name": null,
+        "value": 7
+      }
+    },
+    {
+      "value": {
+        "enabled": true,
+        "name": null,
+        "value": 7
+      }
+    },
+    {
+      "error": "invalid length 2, expected struct Plain with 3 elements at line 1 column 3"
+    },
+    {
+      "error": "invalid length 2, expected struct Strict with 3 elements at line 1 column 3"
+    },
+    {
+      "error": "invalid length 2, expected struct Plain with 3 elements at line 1 column 9"
+    },
+    {
+      "error": "invalid length 2, expected struct Strict with 3 elements at line 1 column 9"
+    },
+    {
+      "error": "trailing characters at line 1 column 15"
+    },
+    {
+      "error": "trailing characters at line 1 column 15"
+    },
+    {
+      "error": "invalid type: null, expected struct Plain at line 1 column 4"
+    },
+    {
+      "error": "invalid type: null, expected struct Strict at line 1 column 4"
+    },
+    {
+      "error": "invalid type: string \"synthetic\", expected struct Plain at line 1 column 11"
+    },
+    {
+      "error": "invalid type: string \"synthetic\", expected struct Strict at line 1 column 11"
+    },
+    {
+      "error": "duplicate field `value` at line 3 column 14"
+    },
+    {
+      "error": "duplicate field `value` at line 3 column 14"
+    },
+    {
+      "value": {
+        "enabled": false,
+        "name": null,
+        "value": 7
+      }
+    },
+    {
+      "value": {
+        "enabled": false,
+        "name": null,
+        "value": 7
+      }
+    },
+    {
+      "error": "missing field `value` at line 1 column 16"
+    },
+    {
+      "error": "unknown field `CamelValue`, expected one of `alt_value`, `camelValue`, `value`, `enabled`, `flag`, `label`, `name` at line 1 column 13"
+    }
+  ],
+  "sources": {
+    "Cargo.lock": "66cc2e4ef01e6d8c540c9bf4a449d17a3eba2a421f6090ae362142005a8b32c4",
+    "tools/netx-golden/serde_alias.rs": "e616f5a3d7e3dfd13f639f50c6f59cf9b42dbb751a1c804c64ea3fcf1693b91c"
+  },
+  "native": {
+    "linux": {
+      "oracle": "06e7d6252b608a13a9369126f0f882f57f88025a533717fb51f79f62f815c9cf",
+      "serde_rlib": "8fa2c1c175c628f04a14c0d5c4b53322255a13154ec317fcd827512833a857eb"
+    },
+    "darwin": {
+      "oracle": "5aa660831bcb606379cd4a5535fa327e349b719de1643869bdc6f27bf2e9d48f",
+      "serde_rlib": "e1f08455f1d77bb09fcc5e83e6481edf97d91a2d46ae9158dd089cb1fc7b7d30"
+    }
+  }
+}

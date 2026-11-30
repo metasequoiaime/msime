@@ -1,0 +1,41 @@
+{
+ "name": "spacing_multilingual_commit_on",
+ "source": "crates/host-api/src/tests.rs:chinese_english_spacing_follows_the_switch_and_the_commit_mode",
+ "surface": "desktop",
+ "fixture": {
+  "databases": {
+   "msime-pinyin.db": "CREATE TABLE tbl_2_w(key TEXT,jp TEXT,value TEXT,weight INTEGER);INSERT INTO tbl_2_w VALUES('wang''luo','wl','网络',100);",
+   "msime-english.db": "CREATE TABLE english_words(word TEXT,display TEXT,weight INTEGER);INSERT INTO english_words VALUES('hello','hello',100);"
+  },
+  "files": {
+   "resources/msime-wubi.db": ""
+  }
+ },
+ "options": {
+  "preferences": {
+   "default_ime_mode": "chinese",
+   "chinese_english_spacing": true,
+   "multilingual_input": {
+    "enabled": true,
+    "languages": [
+     "chinese",
+     "english"
+    ]
+   }
+  }
+ },
+ "steps": [
+  {
+   "op": "focus",
+   "arg": true
+  },
+  {
+   "op": "type",
+   "arg": "hellowangluo"
+  },
+  {
+   "op": "command",
+   "arg": "commit_candidate"
+  }
+ ]
+}

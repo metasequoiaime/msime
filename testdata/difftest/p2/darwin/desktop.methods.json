@@ -1,0 +1,9 @@
+{
+  "family": "desktop",
+  "goos": "darwin",
+  "methods": [
+    "desktop.monitor_start",
+    "desktop.monitor_stop",
+    "desktop.voice_capture_devices"
+  ]
+}

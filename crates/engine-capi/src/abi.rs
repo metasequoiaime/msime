@@ -2,7 +2,7 @@
 
 use std::borrow::Cow;
 use std::cell::RefCell;
-use std::ffi::{c_char, CString};
+use std::ffi::{c_char, c_void, CString};
 use std::mem::{size_of, MaybeUninit};
 
 use msime_engine::EngineError;
@@ -122,6 +122,224 @@ pub struct msime_engine_paths {
     pub dictionaries: msime_engine_str,
 }
 
+// ---- ABI 1.2 ----
+//
+// 下面的类型 1.2 才有，收发规则同上（`struct_size` 打头，库按 min(调用方大小, 库内大小) 读写）；它们最初的布局就是各自的底线，`struct_size` 比它小时是 `MSIME_ENGINE_INVALID_ARGUMENT`。函数清单见 README 的「ABI 1.2」一节。
+
+/// 一个输入句柄（ABI 1.2），`msime_engine_input_new` 建、`msime_engine_input_free` 放。不透明，只经指针使用。句柄绑定创建它的线程：从别的线程调用它的任何函数都返回 `MSIME_ENGINE_WRONG_THREAD`，同一线程上的重入调用返回 `MSIME_ENGINE_BUSY`。
+pub struct msime_engine_input {
+    _opaque: [u8; 0],
+}
+
+/// 一份词库访问租约（ABI 1.2），`msime_engine_lease_acquire` 取、`msime_engine_lease_release` 还。不透明，只经指针使用。租约是进程级对象，不绑定线程。
+pub struct msime_engine_lease {
+    _opaque: [u8; 0],
+}
+
+/// ABI 1.21：独占词库维护窗口，由 open 创建、close 释放。
+#[repr(C)]
+pub struct msime_engine_dictionary_writer {
+    _opaque: [u8; 0],
+}
+
+/// 一次按键（ABI 1.2），交给 `msime_engine_input_key`。各字段用到哪些由 `kind`（`MSIME_ENGINE_INPUT_KEY_*`）决定，用不到的填 0。
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+pub struct msime_engine_key_event {
+    pub struct_size: u32,
+    /// `MSIME_ENGINE_INPUT_KEY_*`。
+    pub kind: u32,
+    /// 字符或标点的 Unicode 标量（UTF-32）。
+    pub codepoint: u32,
+    /// `MSIME_ENGINE_INPUT_KEY_SHIFT` 等修饰键位。
+    pub modifiers: u32,
+    /// `PRESS` 的按键字：`MSIME_ENGINE_KEY_CLASS_*` 与 `MSIME_ENGINE_PRESS_*` 的组合，同 `msime_client_key` 的 `key`。
+    pub press: u32,
+    /// 非零：这一键时大写锁定开着。库在处理这一键之前按它设好会话的大写锁定状态，同 `MSIME_ENGINE_INPUT_MODE_CAPS_LOCK`。
+    pub caps_lock: u32,
+    /// `PUNCT`：光标前的那个 Unicode 标量，0 表示拿不到。
+    pub context_before: u32,
+    /// `TOUCH`：落点所在的那份按键几何的 id。
+    pub geometry_id: u32,
+    /// `TOUCH`：按下点，与注册的几何同一个坐标系。
+    pub x: f32,
+    pub y: f32,
+}
+
+/// 一次按键、命令、选择或焦点调用的结果（ABI 1.2），对应 `msime_client_*` 派发类调用回复的 transition JSON。字符串借自句柄，到同一句柄的下一次调用为止有效。视图本身不在这里：`status` 带 `MSIME_ENGINE_INPUT_VIEW_CHANGED` 时用 `msime_engine_input_view` 读。
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+pub struct msime_engine_input_result {
+    pub struct_size: u32,
+    /// `MSIME_ENGINE_INPUT_HANDLED`、`_ALLOWS_FALLBACK`、`_VIEW_CHANGED`、`_HAS_COMMIT`、`_HAS_CURSOR_SUFFIX`、`_COUNTS_AS_TYPING`、`_COMMIT_SCRIPT_CONVERSION`、`_HAS_DIAGNOSTIC` 的组合。
+    pub status: u32,
+    /// 调用之后的候选代次（View.generation），选择类调用原样交回。
+    pub generation: u64,
+    /// 组字光标在 `preedit` 里的位置，按 Unicode 标量计（View.preedit_caret）。
+    pub caret: u32,
+    /// 这次选中的候选在整代候选里的位置，从 1 数；没有选择时 0。
+    pub selected_position: u32,
+    /// 上屏效率记下的那一行的排位，从 1 数；不计效率时 0。
+    pub efficiency_rank: u32,
+    /// 上屏文本末尾有几个字符（Unicode 标量）是接在选中文本后面的尾巴：结束组字的标点、顶字时打出的那个键。
+    pub tail_chars: u32,
+    /// FEEDBACK 下该出的声音：位 0-7 是 `MSIME_ENGINE_SOUND_CUE_*`，`KEY` 时位 8-15 是按键类别。
+    pub sound_cue: u32,
+    /// FEEDBACK 下这次调用的打字特效，位布局同 `msime_engine_input_typing_effect` 的回答（transition JSON 的 `feedback.typing_effect`）；没有时 0。
+    pub typing_effect: u32,
+    /// `MSIME_ENGINE_COMMIT_SOURCE_*`，只在 `HAS_COMMIT` 时有意义。
+    pub commit_source: u32,
+    /// 上屏时的方案，`MSIME_ENGINE_SCHEME_*`（`commit_context.scheme`），只在 `HAS_COMMIT` 时有意义。
+    pub commit_scheme: u32,
+    /// 上屏时的本地模式，`MSIME_ENGINE_LOCAL_MODE_*`（`commit_context.local_mode`），只在 `HAS_COMMIT` 时有意义。
+    pub commit_local_mode: u32,
+    /// 不回 transition 的那几个调用的回答：`TRAITS` 是现在生效的属性，`ACTIVATE`/`DEACTIVATE` 是 1 表示会话已选择加入生命周期；G3 的 apply/clear 是 applied 的 0/1；其余为 0。
+    pub answer: u32,
+    pub commit: msime_engine_str,
+    /// 快捷短语指定的光标后文本，只在 `HAS_CURSOR_SUFFIX` 时有意义。
+    pub commit_cursor_suffix: msime_engine_str,
+    /// 调用之后给用户看的组字（View.preedit）。
+    pub preedit: msime_engine_str,
+    /// 诊断文字，只在 `HAS_DIAGNOSTIC` 时有意义。
+    pub diagnostic: msime_engine_str,
+}
+
+/// 句柄当前的视图（ABI 1.2），`msime_engine_input_view` 填写；字符串借自句柄，到同一句柄的下一次调用为止有效。这里只有画组字区和候选窗的热路径字段，完整的 View（候选的译文、`nine_key_spellings`、标点样式等）用 `msime_engine_input_view_json` 取，它与 `msime_client_view` 逐字节相同。
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+pub struct msime_engine_input_view_data {
+    pub struct_size: u32,
+    /// `MSIME_ENGINE_VIEW_*` 的组合。
+    pub flags: u32,
+    /// 候选代次，选择和取候选时原样交回。
+    pub generation: u64,
+    /// `MSIME_ENGINE_SCHEME_*`。
+    pub scheme: u32,
+    /// `MSIME_ENGINE_LOCAL_MODE_*`。
+    pub local_mode: u32,
+    /// `MSIME_ENGINE_KEY_GRID_*`（View.key_grid）。
+    pub key_grid: u32,
+    /// 组字光标在 `editing_text` 里的字节偏移（View.caret_position）。
+    pub caret_byte: u32,
+    /// 组字光标在 `preedit` 里的位置，按 Unicode 标量计（View.preedit_caret）。
+    pub preedit_caret: u32,
+    /// 整句改字的光标与那一段的结尾，按 `conversion` 的 Unicode 标量计。
+    pub conversion_focus_start: u32,
+    pub conversion_focus_end: u32,
+    /// 当前页、每页行数、总页数（View.page、page_size、page_count）。
+    pub page: u32,
+    pub page_size: u32,
+    pub page_count: u32,
+    /// 这一页的行数，`msime_engine_input_candidate` 的 `row` 小于它。
+    pub candidate_count: u32,
+    /// 高亮行在这一页里的行号，没有时 `MSIME_ENGINE_NO_ROW`。
+    pub highlighted: u32,
+    pub preedit: msime_engine_str,
+    /// 按键原文（ASCII），`caret_byte` 指向它。
+    pub editing_text: msime_engine_str,
+    pub phrase_prefix: msime_engine_str,
+    pub reading: msime_engine_str,
+    pub display_reading: msime_engine_str,
+    pub conversion: msime_engine_str,
+    pub caret_edit_prefix: msime_engine_str,
+    pub spelling_symbols: msime_engine_str,
+    pub nine_key_reading: msime_engine_str,
+    pub nine_key_strokes: msime_engine_str,
+    pub grid_helpcode_display: msime_engine_str,
+}
+
+/// 当前页的一行候选（ABI 1.2），`msime_engine_input_candidate` 填写，字符串的有效期同 `msime_engine_input_view_data`。
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+pub struct msime_engine_input_candidate_data {
+    pub struct_size: u32,
+    /// `MSIME_ENGINE_INPUT_CANDIDATE_*` 的组合。
+    pub flags: u32,
+    /// 这一行所属的代次（Candidate.id.generation）。
+    pub generation: u64,
+    /// 这一行在页里的行号（就是传进来的那个）。
+    pub row: u32,
+    /// 这一行在整代候选里的座位（Candidate.id.index），交给 `msime_engine_input_select` 的 `index`。
+    pub seat: u32,
+    /// `MSIME_ENGINE_SOURCE_*`。
+    pub source: u32,
+    /// 用户固定的位置 1..=5，没固定时 0。
+    pub fixed_position: u32,
+    pub text: msime_engine_str,
+    pub code: msime_engine_str,
+    pub annotation: msime_engine_str,
+    /// 候选译文，没有时为空串。
+    pub translation: msime_engine_str,
+    /// 脚本插件给这一行加的注释，没有时为空串。
+    pub script_annotation: msime_engine_str,
+}
+
+/// 一次焦点类调用（ABI 1.2），交给 `msime_engine_input_focus`。
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+pub struct msime_engine_field {
+    pub struct_size: u32,
+    /// `MSIME_ENGINE_FOCUS`、`_BLUR`、`_ACTIVATE`、`_DEACTIVATE` 或 `_TRAITS`。
+    pub op: u32,
+    /// `TRAITS` 时的字段属性，`MSIME_ENGINE_TRAIT_*` 的组合；其余 op 不读。
+    pub traits: u32,
+}
+
+/// 停顿重排的一步（ABI 1.2），`msime_engine_input_settled_start`、`_settled_poll`、`_settled_rerank` 填写，对应 `msime_client_*_settled_rerank` 回复的 JSON（msime_client.h:985-999）。
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+pub struct msime_engine_settled_result {
+    pub struct_size: u32,
+    /// `MSIME_ENGINE_SETTLED_*`。
+    pub status: u32,
+    /// `PENDING` 时轮询用的令牌；其余为 0。
+    pub token: u64,
+    /// 候选顺序变了（非零）。
+    pub moved: u32,
+    /// 当前组字和配置已经评过分（非零）。
+    pub current: u32,
+    /// 这一步交回了新的视图（回复 JSON 里有 `view`），用 `msime_engine_input_view` 读。
+    pub view_changed: u32,
+    /// 把结构体补齐到 8 字节的倍数，库写 0。
+    pub padding: u32,
+}
+
+/// 读回一个插件的持久存储（`persist_data`）：把内容写进 `buffer`（容量 `capacity`，库给足存储上限），长度写进 `*len`，存储代次写进 `*epoch`。返回 `MSIME_ENGINE_STORAGE_SAVED` 表示读到了（没有存储时长度为 0），`MSIME_ENGINE_STORAGE_FAILED` 时按空的处理。只在句柄的线程上调用。
+pub type msime_engine_storage_read = Option<
+    unsafe extern "C" fn(
+        context: *mut c_void,
+        plugin_id: *const c_char,
+        plugin_id_len: usize,
+        buffer: *mut u8,
+        capacity: usize,
+        len: *mut usize,
+        epoch: *mut u64,
+    ) -> i32,
+>;
+
+/// 把一个插件的持久存储整份换成 `bytes`（`len` 为 0 时删掉）。`epoch` 是成功读回时拿到的代次，宿主在插件目录的锁里核对授权和代次再写。返回 `MSIME_ENGINE_STORAGE_SAVED`、`_REFUSED` 或 `_FAILED`。只在句柄的 owner 线程、显式 flush、失焦、替换或释放的安全点调用，不在按键路径或后台线程调用；异线程的 flush 只登记统计刷新。`REFUSED` 清空插件缓冲，`FAILED` 保留脏缓冲供重试，不把输入内容写进诊断。
+pub type msime_engine_storage_write = Option<
+    unsafe extern "C" fn(
+        context: *mut c_void,
+        plugin_id: *const c_char,
+        plugin_id_len: usize,
+        epoch: u64,
+        bytes: *const u8,
+        len: usize,
+    ) -> i32,
+>;
+
+/// 脚本插件持久存储的回调（ABI 1.2），交给 `msime_engine_input_scripts_set`。授权和存储代次由宿主（Go）管，库不读授权文件（设计 10.3 节 G5）。库在 `msime_engine_input_scripts_set` 期间复制这个结构体；`context` 和两个回调要一直有效，直到成功释放句柄或成功 `scripts_set` 替换。`STORAGE` 失败后句柄和旧上下文仍有效，宿主必须保留 worker 和旧上下文以重试；只有返回 `OK` 才能销毁旧上下文。回调内重入 free、set 或 flush 返回 `BUSY`，回调不得 panic 或跨语言展开。
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+pub struct msime_engine_script_storage {
+    pub struct_size: u32,
+    /// 原样交给两个回调，库不碰它。
+    pub context: *mut c_void,
+    pub read: msime_engine_storage_read,
+    pub write: msime_engine_storage_write,
+}
+
 /// 按 `struct_size` 收发的结构体。
 pub(crate) trait Sized1: Copy {
     /// ABI 1.0 布局的大小；调用方给的 `struct_size` 不能比它小。在 1.0 之后追加字段时把它固定成 1.0 最后一个字段的结束偏移，不要跟着 `size_of` 变。
@@ -139,7 +357,14 @@ sized1!(
     msime_engine_result,
     msime_engine_state,
     msime_engine_candidate,
-    msime_engine_paths
+    msime_engine_paths,
+    msime_engine_key_event,
+    msime_engine_input_result,
+    msime_engine_input_view_data,
+    msime_engine_input_candidate_data,
+    msime_engine_field,
+    msime_engine_settled_result,
+    msime_engine_script_storage
 );
 
 // 输出结构体按字节整块复制，所以不能有填充：填充字节的值是未定义的。每个断言都是字段大小之和。
@@ -148,6 +373,10 @@ const _: () = {
     assert!(size_of::<msime_engine_result>() == 4 * 4 + 8 + 2 * word);
     assert!(size_of::<msime_engine_state>() == 4 * 2 + 8 + 4 * 6 + 4 * word);
     assert!(size_of::<msime_engine_candidate>() == 4 * 6 + 4 * word);
+    assert!(size_of::<msime_engine_input_result>() == 4 * 2 + 8 + 4 * 10 + 4 * word);
+    assert!(size_of::<msime_engine_input_view_data>() == 4 * 2 + 8 + 4 * 12 + 11 * word);
+    assert!(size_of::<msime_engine_input_candidate_data>() == 4 * 2 + 8 + 4 * 4 + 5 * word);
+    assert!(size_of::<msime_engine_settled_result>() == 4 * 2 + 8 + 4 * 4);
 };
 
 /// 失败的状态码和说明文字。

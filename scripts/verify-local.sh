@@ -142,14 +142,14 @@ compare() {
 # ---- scope ----
 # 以前每次 push 都要等所有平台阶段跑完，于是只改了 crates/dict-builder 的 push 也得为 Linux 容器构建、Android 和 HarmonyOS 检查以及 Windows 测试付出时间。现在 --quick 会算出改动涉及哪些文件，只有其中某个文件属于某个平台阶段的输入时才跑那个阶段。改动是以下几部分的并集：分支离开 origin/develop 以来的全部改动（`origin/develop...HEAD`）、HEAD 离开其上游以来的提交、git 经 stdin 交给 pre-push 钩子的范围（在 .githooks/pre-push 下运行时才有；经 rbuild 运行时 stdin 为空），以及工作树里已修改、已暂存或未跟踪的一切，因为各阶段构建的就是这些。让跳过变得安全的是 origin/develop 这一部分：只有整个分支的改动都触及不到某个阶段时才跳过它，因此从不依赖之前某次 push 已经验证过（那次 push 可能跑在没有 docker、NDK 或 hvigor 的机器上，可能带了 --no-verify，也可能是在已推送的分支上手动跑的 --quick）。在 pre-merge-commit 下，合并进来的文件已暂存，因此经工作树这一部分进入。其中任何一项算不出来时，所有阶段都跑。
 #
-# 错在跳过的那一边代价最大，所以除非确知不需要，否则一个文件就会让这次运行变成「全部跑」：本脚本和契约运行器、已知失败基线、钩子、workspace 和各包的清单与锁文件、任何 CMake 文件、shared/ 和 platforms/common/（每个宿主都编译的 C/C++ 头文件和源文件）、每个原生宿主都链接的 crate（path-trust、client-base、client-core、client-providers、client-services、engine、input-runtime、host-api），以及各版本的资源锁和它们的生成器（resources/components/、resources/editions/、scripts/editions.py：client-core 内嵌了版本锁，Windows、macOS、Linux、Android 和桌面端的打包与暂存也都读它们），这些全都会触发全部阶段，任何删除或重命名、以及下表不认识的任何路径也一样。platforms/、resources/、scripts/ 或 tools/ 下的文件还会触及每一个在自己目录树里点到它名字的区域（见下面的 scope_named_by）：macOS 的 CMake 构建会从 platforms/linux 和 platforms/windows 拷贝文件，HarmonyOS 构建会编译 platforms/windows/third_party/miniaudio，各平台构建会运行 scripts/fetch_voice_runtime.py，核心 crate 用 include_str!/include_bytes! 内嵌资源文件并在运行时解析，所以被其中某个 crate 点名的资源会触发全部阶段。注释行和 Markdown 里出现的名字不算，否则文件头注释引用的文件就会触及一切。crates/engine-wasm 只触及 wasm 目标检查，因为构建它的一切（engine、path-trust、各清单）本来就会触发全部阶段；flake.nix 和 flake.lock 触及 Linux 阶段，那些阶段构建的正是 platforms/linux/nix 下 Nix 打包所包装的东西。.github 只触及 workflow lint：没有哪个平台阶段从它构建，而读取发布 workflow 的契约检查（test-macos-package-resources.py、test-windows-editions.py）总是运行。总是运行的阶段是契约检查、Rust workspace 检查和共享的 Apple 桥接层，它们要么开销小，要么横跨所有区域。
+# 错在跳过的那一边代价最大，所以除非确知不需要，否则一个文件就会让这次运行变成「全部跑」：本脚本和契约运行器、已知失败基线、钩子、workspace 和各包的清单与锁文件、任何 CMake 文件、shared/ 和 platforms/common/（每个宿主都编译的 C/C++ 头文件和源文件）、每个原生宿主都链接的 crate（path-trust、engine-runtime、client-base、client-core、client-providers、client-services、engine、input-runtime、host-api），以及各版本的资源锁和它们的生成器（resources/components/、resources/editions/、scripts/editions.py：client-core 内嵌了版本锁，Windows、macOS、Linux、Android 和桌面端的打包与暂存也都读它们），这些全都会触发全部阶段，任何删除或重命名、以及下表不认识的任何路径也一样。platforms/、resources/、scripts/ 或 tools/ 下的文件还会触及每一个在自己目录树里点到它名字的区域（见下面的 scope_named_by）：macOS 的 CMake 构建会从 platforms/linux 和 platforms/windows 拷贝文件，HarmonyOS 构建会编译 platforms/windows/third_party/miniaudio，各平台构建会运行 scripts/fetch_voice_runtime.py，核心 crate 用 include_str!/include_bytes! 内嵌资源文件并在运行时解析，所以被其中某个 crate 点名的资源会触发全部阶段。注释行和 Markdown 里出现的名字不算，否则文件头注释引用的文件就会触及一切。crates/engine-wasm 只触及 wasm 目标检查，因为构建它的一切（engine、path-trust、各清单）本来就会触发全部阶段；flake.nix 和 flake.lock 触及 Linux 阶段，那些阶段构建的正是 platforms/linux/nix 下 Nix 打包所包装的东西。.github 只触及 workflow lint：没有哪个平台阶段从它构建，而读取发布 workflow 的契约检查（test-macos-package-resources.py、test-windows-editions.py）总是运行。总是运行的阶段是契约检查、Rust workspace 检查和共享的 Apple 桥接层，它们要么开销小，要么横跨所有区域。
 scope_all=1
 scope_why="full run"
 scope_areas=" "
 scope_count=0
 
 # The trees each area builds from, as area:pathspec, searched by scope_named_by for files one tree takes from another.
-scope_trees="linux:platforms/linux macos:platforms/macos windows:platforms/windows android:platforms/android harmony:platforms/harmony harmony:apps/harmony desktop:apps/desktop desktop:packages/ui harmony:packages/ui windows:crates/host-windows desktop:crates/host-windows macos:crates/host-macos desktop:crates/host-macos windows:scripts/test-windows-*.py harmony:scripts/test-harmony-*.py android:scripts/test-android-*.py all:shared all:platforms/common all:crates/path-trust all:crates/client-base all:crates/client-core all:crates/client-providers all:crates/client-services all:crates/engine all:crates/input-runtime all:crates/host-api wasm:crates/engine-wasm"
+scope_trees="linux:platforms/linux macos:platforms/macos windows:platforms/windows android:platforms/android harmony:platforms/harmony harmony:apps/harmony desktop:apps/desktop desktop:packages/ui harmony:packages/ui windows:crates/host-windows desktop:crates/host-windows macos:crates/host-macos desktop:crates/host-macos windows:scripts/test-windows-*.py harmony:scripts/test-harmony-*.py android:scripts/test-android-*.py all:shared all:platforms/common all:crates/path-trust all:crates/client-base all:crates/client-core all:crates/client-providers all:crates/client-services all:crates/engine all:crates/engine-runtime all:crates/input-runtime all:crates/host-api wasm:crates/engine-wasm"
 
 # What a tree names $1 by, one "<kind><TAB><text>" per line: F for the file itself, D for one of its directories, which counts only where the name is not followed by a deeper path (a directory handed to an include path, a copy or a define, as in `audios"`), and M for a Python module under scripts/, which counts in an import. A path under platforms/<os>/ is looked for without the platforms/ prefix, since sibling hosts reach it as ../<os>/...; directories are taken no shallower than platforms/<os>/<dir>, resources/<dir> and the like, because shallower ones name whole hosts.
 scope_needles() {
@@ -212,7 +212,7 @@ scope_classify() {
       Cargo.toml | Cargo.lock | rust-toolchain.toml | .cargo/* | \
       package.json | pnpm-lock.yaml | pnpm-workspace.yaml | vite.config.ts | .gitignore | .gitattributes | \
       CMakeLists.txt | */CMakeLists.txt | *.cmake | shared/* | platforms/common/* | \
-      crates/path-trust/* | crates/client-base/* | crates/client-core/* | crates/client-providers/* | crates/client-services/* | crates/engine/* | crates/input-runtime/* | crates/host-api/* | \
+      crates/path-trust/* | crates/client-base/* | crates/client-core/* | crates/client-providers/* | crates/client-services/* | crates/engine/* | crates/engine-runtime/* | crates/input-runtime/* | crates/host-api/* | \
       resources/components/* | resources/editions/* | resources/opencc.lock.json | scripts/fetch_opencc.py | scripts/download_retry.py | scripts/editions.py)
       echo all ;;
     crates/engine-wasm/*) echo wasm ;;
@@ -1001,12 +1001,15 @@ fi
 # msime-clipboard-relay 也不在 default-members 里，其他地方都不跑它的测试；它的端到端测试在 127.0.0.1 上起参考中继，用真正的客户端驱动连它。
 # msime-pack-tool 的 run、sdk、validate 各有集成测试；构建插件工具不能代替执行它们。
 # 词库构建器不在 `default-members` 中，工作区编译也不能替代它的词库生成与校验测试。
-for package in msime-path-trust msime-client-base msime-client-core msime-client-providers msime-client-services msime-engine msime-engine-wasm msime-host-api msime-input-runtime msime-host-windows \
-  msime-host-macos msime-mcp-server msime-clipboard-relay msime-script-runtime msime-pack-tool msime-dict-builder msime-desktop; do
+for package in msime-path-trust msime-engine-runtime msime-client-base msime-client-core msime-client-providers msime-client-services msime-engine msime-engine-wasm msime-host-api msime-input-runtime msime-host-windows \
+  msime-host-macos msime-mcp-server msime-clipboard-relay msime-pack-tool msime-dict-builder msime-desktop; do
   # A package that does not build produces no failing test names, which reads as "at baseline" - which is
   # how msime-desktop went unbuildable on macOS without anything noticing. Say so instead.
   status=0 build_failed=0
-  cargo test -p "$package" --no-fail-fast > "$collected.$package" 2>&1 || status=$?
+  # 脚本插件的沙箱在 msime-engine-runtime 的 `scripts` 特性里，它的测试用 WAT 写模块，要 `scripts-test-support`。
+  features=()
+  [ "$package" = msime-engine-runtime ] && features=(--features scripts-test-support)
+  cargo test -p "$package" ${features[@]+"${features[@]}"} --no-fail-fast > "$collected.$package" 2>&1 || status=$?
   if grep -qE "^error: (could not compile|linking with)" "$collected.$package"; then
     grep -E "^error: (could not compile|linking with)" "$collected.$package" | head -1
     fail "$package build"
@@ -1053,9 +1056,11 @@ note "clippy: first-party crates"
 # before its Tauri build script will run, which makes "clippy failed" and
 # "frontend not built" indistinguishable on a developer machine.
 clippy_failed=""
-for crate in msime-path-trust msime-client-base msime-client-core msime-client-providers msime-client-services msime-engine msime-engine-wasm msime-host-api msime-host-macos \
-             msime-host-windows msime-input-runtime msime-mcp-server msime-script-runtime msime-script-sdk msime-pack-tool msime-dict-builder msime-clipboard-relay; do
-  cargo clippy -p "$crate" --all-targets -- -D warnings >/dev/null 2>&1 ||
+for crate in msime-path-trust msime-engine-runtime msime-client-base msime-client-core msime-client-providers msime-client-services msime-engine msime-engine-wasm msime-host-api msime-host-macos \
+             msime-host-windows msime-input-runtime msime-mcp-server msime-script-sdk msime-pack-tool msime-dict-builder msime-clipboard-relay; do
+  features=()
+  [ "$crate" = msime-engine-runtime ] && features=(--features scripts-test-support)
+  cargo clippy -p "$crate" --all-targets ${features[@]+"${features[@]}"} -- -D warnings >/dev/null 2>&1 ||
     clippy_failed="$clippy_failed  $crate"$'\n'
 done
 if [ -n "$clippy_failed" ]; then

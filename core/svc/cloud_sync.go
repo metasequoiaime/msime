@@ -1,0 +1,177 @@
+package svc
+
+import (
+	"context"
+	"encoding/json"
+	"msime/core/account"
+	"msime/core/base/pathtrust"
+	"msime/core/base/sjson"
+	"msime/core/cloudsync"
+	"msime/core/router"
+	"msime/core/wire"
+	"time"
+)
+
+const cloudSyncRequestLimit = 4 * 1024 * 1024
+
+type cloudSyncRequest struct {
+	sjson.DenyUnknownFields
+	Directory              *string         `json:"directory"`
+	LegacyDirectory        *string         `json:"legacy_directory"`
+	SessionStore           *uint64         `json:"session_store"`
+	StateDirectory         string          `json:"state_directory"`
+	SnapshotQueueDirectory string          `json:"snapshot_queue_directory,omitzero"`
+	Action                 cloudSyncAction `json:"action"`
+}
+
+type cloudSyncAction struct {
+	Operation string          `json:"operation"`
+	Section   string          `json:"section"`
+	Enabled   *bool           `json:"enabled"`
+	IosV1     json.RawMessage `json:"ios_v1"`
+	Android   json.RawMessage `json:"android"`
+}
+
+func init() { addArea("cloud_sync", cloudSyncRegister) }
+
+func cloudSyncRegister(c *wire.Core, d *Deps) {
+	Handle(c, Spec{
+		Name:  "cloud_sync",
+		Flags: FlagJobAllowed,
+		Shape: wire.ShapeBuf,
+		Args:  []wire.Arg{{Name: "request", Enc: wire.EncJSON}},
+	}, func(r *Request) []byte { return cloudSync(r, d) })
+}
+
+func cloudSync(r *Request, d *Deps) []byte {
+	rust := d.Rust
+	if len(r.Params) == 0 || len(r.Params) > cloudSyncRequestLimit {
+		return cloudSyncRust(r, rust)
+	}
+	var request cloudSyncRequest
+	if sjson.Unmarshal(r.Params, &request) != nil || (request.Action.Operation != "mark_dirty" && request.Action.Operation != "dictionary_reset" && request.Action.Operation != "peek" && request.Action.Operation != "status" && request.Action.Operation != "set_enabled" && request.Action.Operation != "sign_out" && request.Action.Operation != "import_legacy") {
+		return cloudSyncRust(r, rust)
+	}
+	if request.Action.Operation == "import_legacy" {
+		if len(request.Action.IosV1) == 0 || string(request.Action.IosV1) == "null" || len(request.Action.Android) != 0 {
+			return cloudSyncRust(r, rust)
+		}
+		var record map[string]any
+		if sjson.Unmarshal(request.Action.IosV1, &record) != nil || record == nil {
+			return cloudSyncRust(r, rust)
+		}
+		value, err := cloudsync.ImportIOSLegacy(request.StateDirectory, record, cloudSyncNow(d))
+		if err != nil {
+			return Err(err.Error(), nil)
+		}
+		return OK(value)
+	}
+	if request.Action.Operation == "status" || request.Action.Operation == "set_enabled" || request.Action.Operation == "sign_out" {
+		if cloudSyncDirectorySessionValid(&request) {
+			return cloudSyncAccountState(r, &request, d)
+		}
+		if request.Directory != nil && request.SessionStore == nil && request.LegacyDirectory != nil {
+			return Err("cloud_sync_invalid", nil)
+		}
+		return cloudSyncRust(r, rust)
+	}
+	if request.Action.Operation == "peek" {
+		value, err := cloudsync.Peek(request.StateDirectory)
+		if err != nil {
+			return Err(err.Error(), nil)
+		}
+		return OK(value)
+	}
+	if request.Action.Operation == "dictionary_reset" {
+		var marked bool
+		var err error
+		if request.SnapshotQueueDirectory == "" {
+			marked, err = cloudsync.ResetDictionary(request.StateDirectory)
+		} else {
+			marked, err = cloudsync.ResetDictionaryWithSnapshot(request.StateDirectory, request.SnapshotQueueDirectory)
+		}
+		if err != nil {
+			return Err(err.Error(), nil)
+		}
+		return OK(map[string]bool{"marked": marked})
+	}
+	marked, err := cloudsync.MarkDirty(request.StateDirectory, request.Action.Section)
+	if err != nil {
+		return Err(err.Error(), nil)
+	}
+	return OK(map[string]bool{"marked": marked})
+}
+
+func cloudSyncAccountState(r *Request, request *cloudSyncRequest, d *Deps) []byte {
+	// 这三个操作只读本地会话身份和状态文件，不需要创建账号 HTTP 客户端。
+	if request.LegacyDirectory != nil {
+		account.AdoptLegacyAccountSession(*request.LegacyDirectory, *request.Directory)
+	}
+	session := account.NewSession(nil, account.NewFileSessionStorage(*request.Directory, account.NativeLayout))
+	var userID string
+	var signedIn bool
+	if err := session.WithCurrentIdentity(func(identity *account.SessionIdentity) error {
+		if identity != nil {
+			userID = identity.UserID
+			signedIn = true
+		}
+		return nil
+	}); err != nil {
+		return cloudSyncRust(r, d.Rust)
+	}
+	var identity *string
+	if signedIn {
+		identity = &userID
+	}
+	now := cloudSyncNow(d)
+	if request.Action.Operation == "status" {
+		value, err := cloudsync.Status(request.StateDirectory, identity, now)
+		if err != nil {
+			return Err(err.Error(), nil)
+		}
+		return OK(value)
+	}
+	if request.Action.Operation == "sign_out" {
+		value, err := cloudsync.SignOut(request.StateDirectory, request.SnapshotQueueDirectory, now)
+		if err != nil {
+			return Err(err.Error(), nil)
+		}
+		return OK(value)
+	}
+	if request.Action.Enabled == nil {
+		return cloudSyncRust(r, d.Rust)
+	}
+	value, err := cloudsync.SetEnabled(request.StateDirectory, identity, *request.Action.Enabled, now)
+	if err != nil {
+		return Err(err.Error(), nil)
+	}
+	return OK(value)
+}
+
+func cloudSyncDirectorySessionValid(request *cloudSyncRequest) bool {
+	if request.Directory == nil || request.SessionStore != nil || len(*request.Directory) > 16*1024 || !pathtrust.IsAbs(*request.Directory) {
+		return false
+	}
+	if request.LegacyDirectory != nil && (len(*request.LegacyDirectory) > 16*1024 || !pathtrust.IsAbs(*request.LegacyDirectory)) {
+		return false
+	}
+	return true
+}
+
+func cloudSyncNow(d *Deps) time.Time {
+	if d.Now != nil {
+		return d.Now()
+	}
+	return time.Now()
+}
+
+func cloudSyncRust(r *Request, rust router.Caller) []byte {
+	if rust == nil {
+		return Err(wire.CodeHostUnavailable, nil)
+	}
+	answer, err := rust.Call(context.WithoutCancel(r.Ctx), r.Method, r.Params)
+	if err != nil {
+		return Err(wire.CodeHostUnavailable, nil)
+	}
+	return answer
+}

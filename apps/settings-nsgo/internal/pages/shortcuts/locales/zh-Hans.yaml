@@ -1,0 +1,80 @@
+title:
+  message: 快捷键
+  description: The page's title in the navigation and its header.
+keywords:
+  message: 快捷键 热键 组合键 切换 中英文 翻页 数字键 按键
+  description: Space-separated words settings search also finds the page by.
+tabsLabel: 按键设置分类
+tabSettings: 按键设置
+tabReference: 按键速查
+moreOptions: 更多选项
+intro: 输入法快捷键仅在对应输入状态或候选窗口显示时生效。翻页方式和以词定字在「输入 › 选词与翻页」中设置。
+introMobile: 输入法快捷键仅在对应输入状态或候选栏显示时生效。翻页方式和以词定字在「输入 › 选词与翻页」中设置。
+
+modeGroup: 输入模式切换
+modeGroupHelp: 在当前输入上下文中切换中英文模式；未选用或关闭的快捷键会交给应用处理。
+languageSwitch: 切换中英文
+languageSwitchHelpLinux: Ctrl+Space 未选用或关闭后水杉不处理此组合键；若 IBus 或 Fcitx5 配置了同名全局快捷键，需在框架设置中另行关闭。
+singleControl: 单击 Control
+singleCtrl: 单击 Ctrl
+notUsed: 不使用
+shiftEditable: 仅在可编辑焦点时单按 Shift 切换
+shiftEditableHelp: 默认关闭。开启后需在系统设置的「隐私与安全性 › 辅助功能」中授权水杉输入法；未授权或无法确认当前焦点可编辑时，单按 Shift 不切换中英文。部分应用可能不支持焦点确认。
+capsLock: 单按 Caps Lock 切换中英文
+capsLockHelp: 轻点 Caps Lock（300 毫秒内松开）切换中英文，不打开大写锁定；按住更久照常打开大写锁定，大写锁定开着时按一下照常关掉。
+capsLockHelpMacos: 若在系统设置 › 键盘 › 文字输入中打开了「使用大写锁定键切换 ABC」，系统会先截走轻点，请把它关掉。部分外接键盘不报告 Caps Lock 是否按住，第一次在这类键盘上轻点时，系统会请求「输入监控」授权：允许后轻点才能切换，不允许时轻点照常打开大写锁定。
+capsLockHelpLinux: 只在 X11 会话中可用；Wayland 会话里大写锁定由桌面环境掌管，轻点照常打开大写锁定。
+japaneseToggle: Ctrl+Shift+J 在中文和日语之间切换
+japaneseToggleHelp: 中文方案下按它切到日语，在日语里再按回到上次的中文方案；英文模式下交给应用。关着时这个组合键交给应用；浏览器里它是开发者工具或下载页的快捷键，打开后在浏览器里会被输入法占用。
+trilingual: 中英日循环切换
+trilingualHelp: 打开后上面的「切换中英文」快捷键按 中文 → 日文 → 英文 → 中文 依次切换，正在组字时先把已经打出来的原始字母上屏。英文模式下再按切换键回到中文；关着时这一组快捷键仍只在中文和英文之间切换。
+characterSet: Ctrl+Shift+F 切换繁体输出
+characterSetMacos: Control+Shift+F 切换繁体输出
+fullwidthChord: "{chord} 切换全半角"
+fullwidthChordHelp: 关掉后这个组合键交给应用处理；工具栏的全半角开关不受影响。
+windowsCtrlSpace: Ctrl+Space（由 Windows 管理）
+windowsCtrlSpaceHelp: 此处不控制。要修改或关闭，打开「设置 › 时间和语言 › 输入 › 高级键盘设置 › 输入语言热键」，选中「中文（简体）输入法 - 输入法 / 非输入法切换」，点「更改按键顺序」后关闭它或改成不常用的组合。不同 Windows 版本的名称可能略有差异；未立即生效时请重新登录或重启电脑。
+
+hotkeysGroup: 切换热键
+hotkeysHelp: 选好修饰键和按键即完成重绑，「清除」解绑；写法与冲突判定与保存时相同，冲突时不会保存。
+hotkeyConflict: "与「{owner}」相同，请换一个组合键"
+hotkeyInvalid: 无法识别的组合键
+hotkeyCheckFailed: 无法检查快捷键，请稍后重试
+hotkeyNeedsModifier: 请再选一个修饰键，单独的字母、数字或标点键会占用打字
+ownerEnglishCandidates: 中英切换（英文候选模式）
+ownerFullWidth: 全角 / 半角切换
+ownerPunctuation: 中英文标点切换
+ownerVoiceInput: 语音输入开始／结束
+ownerShiftSpace: Shift+Space 中英文切换
+ownerCtrlSpace: Ctrl+Space 中英文切换
+ownerCtrlAltSpace: Ctrl+Alt+Space 中英文切换
+ownerCharacterSet: Ctrl+Shift+F 简繁切换
+ownerJapanese: Ctrl+Shift+J 中日切换
+ownerFullwidthChord: Option+Shift+H 全角 / 半角切换
+ownerScreenKeyboard: 屏幕键盘快捷键
+ownerVoiceHotkey: 语音输入快捷键
+ownerMaintenance: macOS 维护快捷键
+
+candidateGroup: 候选操作
+candidateGroupHelp: 输入和选取候选词时使用。
+numberRow: 数字键选词
+numberRowHelp: 关闭后，候选窗口显示时数字键仍交给当前应用。
+
+referenceGroup: 按键速查
+refSelect: 选择候选
+refSelectChordDigits: Space 或 1–9
+refPaging: 向前 / 向后翻页
+refWheel: 候选窗口翻页
+refWheelMobile: 候选栏翻页
+refWheelChord: 鼠标滚轮
+refArrows: 移动候选项
+refLeftRight: 移动候选项（横排候选，首选上先编辑输入串）
+refWordCharacter: 以词定字（上屏首字 / 末字）
+refHome: 移动到候选列表首项 / 末项（页码随之切换；已在首项时 Home 把光标移到输入串开头）
+refHomeMobile: 移动到候选列表首项 / 末项（页码随之切换）
+refEdit: 编辑输入串
+refSyllable: 按音节移动输入串光标
+refCommit: 提交原始输入 / 取消输入
+panelKeyboard: 打开屏幕键盘
+panelNote: 桌面环境转发 Super 组合键时可从当前输入上下文打开面板。
+panelNoteMacos: 可从当前输入上下文使用 Command 组合键打开面板。

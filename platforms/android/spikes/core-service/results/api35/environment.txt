@@ -1,0 +1,22 @@
+serial=emulator-5592
+fingerprint=google/sdk_gphone64_arm64/emu64a:15/AE3A.240806.043/12960925:userdebug/dev-keys
+sdk=35
+MemTotal:        2531992 kB
+MemFree:          903460 kB
+MemAvailable:    1548216 kB
+Filename				Type		Size		Used		Priority
+/dev/block/zram0                        partition	1898988		389880		-2
+[dalvik.vm.heapgrowthlimit]: [192m]
+[dalvik.vm.heapsize]: [576m]
+[init.svc.lmkd]: [running]
+[init.svc_debug_pid.lmkd]: [157]
+[lmkd.reinit]: []
+[persist.device_config.aconfig_flags.lmkd_native.thrashing_limit_critical]: [300]
+[persist.device_config.lmkd_native.thrashing_limit_critical]: [300]
+[persist.sys.lmk.reportkills]: [true]
+[ro.boot.dalvik.vm.heapsize]: [576m]
+[ro.boottime.lmkd]: [4981814210]
+[sys.lmk.minfree_levels]: [18432:0,23040:100,27648:200,32256:250,55296:900,80640:950]
+[sys.lmk.reportkills]: [1]
+spike=    versionName=0.0.1
+product=    versionName=0.7.4

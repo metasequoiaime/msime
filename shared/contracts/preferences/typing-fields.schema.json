@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://msime.app/contracts/preferences/typing-fields.schema.json",
+  "title": "Typing preference fields",
+  "description": "The top-level preference keys the per-key code reads. engine-runtime generates TypingPreferences from it; the Go track generates its reader from it. See README.md.",
+  "type": "object",
+  "required": ["version", "fields"],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "description": "Bumped whenever an entry is added, removed or changes its type, default or read migrations.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "fields": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/field" }
+    }
+  },
+  "$defs": {
+    "field": {
+      "type": "object",
+      "required": ["key", "type", "opaque", "default", "engine_option", "surfaces", "read_migrations"],
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "description": "A top-level field of client-core's Preferences.",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "type": {
+          "description": "For a typed entry the Rust type of the field: a primitive, or a path under msime_engine_runtime, optionally inside Option<> or Vec<>. For an opaque entry serde_json::Value.",
+          "type": "string",
+          "pattern": "^(bool|u8|u16|u32|u64|usize|i8|i16|i32|i64|f32|f64|String|serde_json::Value|((Option|Vec)<)?msime_engine_runtime(::[A-Za-z_][A-Za-z0-9_]*)+>?)$"
+        },
+        "opaque": {
+          "description": "True when engine-runtime keeps the field as its JSON value and only compares it; the host keeps interpreting it.",
+          "type": "boolean"
+        },
+        "default": { "$ref": "#/$defs/default" },
+        "engine_option": {
+          "description": "The EngineOptions field (or fields) the key feeds, or null when it feeds none.",
+          "type": ["null", "string", "array"],
+          "pattern": "^[a-z][a-z0-9_]*$",
+          "minItems": 2,
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" }
+        },
+        "surfaces": {
+          "description": "Where the per-key code reads the key.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": ["engine_options", "session", "punctuation", "online", "translation", "commit", "response", "spool"]
+          }
+        },
+        "read_migrations": {
+          "description": "The read-time migrations, by name, that can change this key when a document is read.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" }
+        }
+      }
+    },
+    "default": {
+      "description": "The factory value: default, replaced by by_edition[edition id] when present, then by by_platform[platform] when present.",
+      "type": "object",
+      "required": ["default"],
+      "additionalProperties": false,
+      "properties": {
+        "default": {
+          "description": "The JSON value of the field in Preferences::default() on macOS."
+        },
+        "by_edition": {
+          "type": "object",
+          "propertyNames": { "pattern": "^[a-z][a-z0-9-]*$" }
+        },
+        "by_platform": {
+          "type": "object",
+          "propertyNames": { "enum": ["windows", "macos", "linux", "android", "ios", "harmony"] }
+        }
+      }
+    }
+  }
+}

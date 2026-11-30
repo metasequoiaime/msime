@@ -8,6 +8,9 @@ use msime_client_core::{endpoint, preferences, resources, translation};
 
 pub mod ai;
 pub mod credential;
+/// Linux 的服务凭据文件，从 Tauri 的 `linux_provider_credentials` 下沉，Tauri 和设置宿主共用。测试在其他 Unix 宿主上也编译它，开发机上就能跑这些检查。
+#[cfg(any(all(target_os = "linux", not(target_env = "ohos")), all(test, unix)))]
+pub mod credentials_file;
 pub mod dictionary_updates;
 pub mod proxy;
 pub mod resource_packs;

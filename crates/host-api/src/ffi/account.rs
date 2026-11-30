@@ -348,10 +348,16 @@ fn open_browser(url: &str) -> Result<(), AccountError> {
         .ok_or(AccountError::Unavailable)
 }
 
-/// 只有 Windows 的原生设置窗口经这里登录 Google；其他宿主各有自己的浏览器入口（鸿蒙用 `msime_client_google_loopback`）。
+/// Elsewhere the settings app calling through `msime_client_call` opens the browser: when it declared `open_url` with `host.serve` (the NSGo settings on macOS and Linux), the link goes to it as a host call. A failed or late reply is `Unavailable`, and so is an undeclared op, at once and without waiting, as before (HarmonyOS signs in through `msime_client_google_loopback` instead).
 #[cfg(not(windows))]
-fn open_browser(_url: &str) -> Result<(), AccountError> {
-    Err(AccountError::Unavailable)
+pub(crate) fn open_browser(url: &str) -> Result<(), AccountError> {
+    use crate::dispatch::{host_call, host_serves, DEFAULT_HOST_CALL_TIMEOUT};
+    if !host_serves("open_url") {
+        return Err(AccountError::Unavailable);
+    }
+    host_call("open_url", json!({ "url": url }), DEFAULT_HOST_CALL_TIMEOUT)
+        .map(|_| ())
+        .map_err(|_| AccountError::Unavailable)
 }
 
 /// 偏好存储的保存错误，与共享应用的 `CommandError::from(PreferencesError)` 对同一错误给的码相同：修订号不符是 `conflict`，其余是 `storage`（应用后的偏好已经校验过，校验类错误不会出现）。

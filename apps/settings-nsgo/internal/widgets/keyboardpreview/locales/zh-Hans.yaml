@@ -1,0 +1,12 @@
+previewLabel:
+  message: 屏幕键盘完整布局预览
+  description: What assistive technology reads for the keyboard picture.
+dragLabel:
+  message: 拖动预览调整键盘间距
+  description: What assistive technology reads for the keyboard picture that can be dragged to change the key and row spacing.
+desktopTitle:
+  message: Touch keyboard
+  description: The caption drawn at the top left of the desktop screen keyboard picture, as the desktop panel draws it; kept in English like the panel.
+touchTitle:
+  message: 水杉 IME
+  description: The caption drawn at the top left of the touch keyboard picture.

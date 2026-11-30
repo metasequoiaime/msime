@@ -728,6 +728,27 @@ public final class NativeClient {
     /** 社区操作（{@code msime_client_community}），请求带 {@code session_store}。阻塞网络，放在工作线程上。 */
     static String community(String request) { return TextPolicy.utf8(communityRaw(utf8(request))); }
 
+    /** The longest method name {@code msime_client_call} accepts, in UTF-8 bytes. */
+    public static final int CALL_METHOD_LIMIT = 128;
+    /** The largest params {@link #call} hands over; the same bound callRaw checks in JNI. */
+    public static final int CALL_PARAMS_LIMIT = 32 * 1024 * 1024;
+
+    /**
+     * The generic dispatch ({@code msime_client_call}) the NSGo settings reach through the msime.call host channel: method is a dispatcher method name, params its UTF-8 JSON ("" or null being JSON null), and the answer the dispatcher's envelope, {@code {"ok":true,"value":...}} or {@code {"ok":false,"error":...}}. Blocks for as long as the method does (events.poll waits up to 25 s), so call it on a worker, never the UI thread. A method name outside 1 to 128 bytes or params over {@link #CALL_PARAMS_LIMIT} throw IllegalArgumentException, as does a native answer of no envelope at all, which only an allocation failure produces.
+     */
+    public static String call(String method, String params) {
+        byte[] name = method == null ? new byte[0] : utf8(method);
+        if (name.length == 0 || name.length > CALL_METHOD_LIMIT)
+            throw new IllegalArgumentException("msime_client_call method must be 1 to 128 bytes");
+        byte[] body = params == null || params.isEmpty() ? null : utf8(params);
+        if (body != null && body.length > CALL_PARAMS_LIMIT)
+            throw new IllegalArgumentException("msime_client_call params exceed 32 MiB");
+        byte[] envelope = callRaw(name, body);
+        if (envelope == null || envelope.length == 0)
+            throw new IllegalStateException("msime_client_call returned no envelope for " + method);
+        return TextPolicy.utf8(envelope);
+    }
+
     /** 云剪贴板的账号路径（{@code msime_client_account_cloud_clipboard}），请求带 {@code session_store}。阻塞网络，放在工作线程上。 */
     static String accountCloudClipboard(String request) { return TextPolicy.utf8(accountCloudClipboardRaw(utf8(request))); }
 
@@ -791,6 +812,11 @@ public final class NativeClient {
     /** 小牛翻译的请求描述器：请求 {@code {config:{enabled,app_id,apikey},text,source_language,target_language,timestamp}}（timestamp 是毫秒数字符串），value 带 {@code body_utf8}，要原样发送。不做 I/O。 */
     public static String niutransTranslationHttpRequest(String requestJson) {
         return TextPolicy.utf8(niutransTranslationHttpRequestRaw(utf8(requestJson)));
+    }
+
+    /** 阿里云机器翻译的共享目录、校验、签名和解析，不记录请求或响应。 */
+    public static String aliyunTranslation(String requestJson) {
+        return TextPolicy.utf8(aliyunTranslationRaw(utf8(requestJson)));
     }
 
     /** 腾讯云机器翻译的签名描述器：请求 {@code {config:{enabled,secret_id,secret_key,region},texts,source_language,target_language,timestamp}}（timestamp 是秒），value 带签过名的 {@code body_utf8}，要逐字节原样发送。不做 I/O。 */
@@ -915,6 +941,13 @@ public final class NativeClient {
     public static String simplifiedToTraditional(String text) {
         if (text == null || text.isEmpty()) return text;
         byte[] converted = simplifiedToTraditionalRaw(text.getBytes(StandardCharsets.UTF_8));
+        return converted == null ? null : TextPolicy.utf8(converted);
+    }
+
+    /** 按共享偏好的 OpenCC 变体转换文本；未知编号由 host-api 拒绝，调用方保留原文。 */
+    public static String convertToTraditional(String text, int variant) {
+        if (text == null || text.isEmpty()) return text;
+        byte[] converted = convertToTraditionalRaw(text.getBytes(StandardCharsets.UTF_8), variant);
         return converted == null ? null : TextPolicy.utf8(converted);
     }
 
@@ -1229,6 +1262,7 @@ public final class NativeClient {
     private static native byte[] voiceWebSocketEndpointRaw(byte[] endpoint);
     private static native byte[] voiceProviderUpdateRaw(byte[] request);
     private static native byte[] simplifiedToTraditionalRaw(byte[] text);
+    private static native byte[] convertToTraditionalRaw(byte[] text, int variant);
     private static native byte[] resetCacheRaw(long session);
     private static native byte[] startSettledRerankRaw(long session);
     private static native byte[] pollSettledRerankRaw(long session, long token, boolean accept);
@@ -1290,6 +1324,7 @@ public final class NativeClient {
     private static native byte[] testVoiceCredentialRaw(byte[] request);
     private static native byte[] customTranslationHttpRequestRaw(byte[] request);
     private static native byte[] niutransTranslationHttpRequestRaw(byte[] request);
+    private static native byte[] aliyunTranslationRaw(byte[] request);
     private static native byte[] tencentTranslationHttpRequestRaw(byte[] request);
     private static native byte[] parseCustomTranslationResponseRaw(byte[] body);
     private static native byte[] parseNiuTransTranslationResponseRaw(byte[] body);
@@ -1325,6 +1360,7 @@ public final class NativeClient {
     private static native byte[] accountChatCancelRaw(byte[] request);
     private static native byte[] accountGlossRaw(byte[] request);
     private static native byte[] communityRaw(byte[] request);
+    private static native byte[] callRaw(byte[] method, byte[] params);
     private static native byte[] aiSkinGenerateRaw(byte[] request, AiSkinProgress listener);
     private static native byte[] aiSkinCancelRaw(byte[] request);
     private static native byte[] aiSkinJobRaw(byte[] request);

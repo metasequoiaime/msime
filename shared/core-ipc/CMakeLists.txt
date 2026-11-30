@@ -1,0 +1,7 @@
+find_package(Threads REQUIRED)
+add_library(msime-unix-core-client STATIC UnixCoreClient.cpp)
+target_compile_features(msime-unix-core-client PUBLIC cxx_std_17)
+target_include_directories(msime-unix-core-client PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(msime-unix-core-client PUBLIC nlohmann_json::nlohmann_json Threads::Threads)
+target_compile_options(msime-unix-core-client PRIVATE -Wall -Wextra -Werror)
+set_target_properties(msime-unix-core-client PROPERTIES POSITION_INDEPENDENT_CODE ON)

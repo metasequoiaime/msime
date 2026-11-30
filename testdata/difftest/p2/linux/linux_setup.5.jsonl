@@ -1,0 +1,50 @@
+{"session":"linux_setup.5","platform":"linux","env":{"HOME":"{{home}}","PATH":"{{home}}/empty"}}
+{"seed":"{{home}}","mode":"0700","dir":true}
+{"step":1,"method":"linux.setup_status","params":{"p2corpus":1},"envelope":{"detail":"takes no params","error":"dispatch_invalid_params","method":"linux.setup_status","ok":false}}
+{"step":2,"method":"linux.setup_status","params":[],"envelope":{"detail":"takes no params","error":"dispatch_invalid_params","method":"linux.setup_status","ok":false}}
+{"step":3,"method":"linux.setup_status","params":7,"envelope":{"detail":"takes no params","error":"dispatch_invalid_params","method":"linux.setup_status","ok":false}}
+{"step":4,"method":"linux.setup_status","params":"p2corpus","envelope":{"detail":"takes no params","error":"dispatch_invalid_params","method":"linux.setup_status","ok":false}}
+{"step":5,"method":"linux.setup_status","params":true,"envelope":{"detail":"takes no params","error":"dispatch_invalid_params","method":"linux.setup_status","ok":false}}
+{"step":6,"method":"linux.run_setup","params":"p2corpus","envelope":{"error":"dispatch_requires_job","method":"linux.run_setup","ok":false}}
+{"step":7,"method":"linux.run_setup","params":7,"envelope":{"error":"dispatch_requires_job","method":"linux.run_setup","ok":false}}
+{"step":8,"method":"linux.run_setup","params":true,"envelope":{"error":"dispatch_requires_job","method":"linux.run_setup","ok":false}}
+{"step":9,"method":"linux.run_setup","params":[],"envelope":{"error":"dispatch_requires_job","method":"linux.run_setup","ok":false}}
+{"step":10,"method":"linux.run_setup","params":{"cloud_candidates":false,"download":0},"envelope":{"error":"dispatch_requires_job","method":"linux.run_setup","ok":false}}
+{"step":11,"method":"linux.run_setup","params":{"cloud_candidates":false,"download":"p2corpus"},"envelope":{"error":"dispatch_requires_job","method":"linux.run_setup","ok":false}}
+{"step":12,"method":"linux.run_setup","params":{"cloud_candidates":0,"download":false},"envelope":{"error":"dispatch_requires_job","method":"linux.run_setup","ok":false}}
+{"step":13,"method":"linux.run_setup","params":{"cloud_candidates":"p2corpus","download":false},"envelope":{"error":"dispatch_requires_job","method":"linux.run_setup","ok":false}}
+{"step":14,"method":"linux.run_dictionary_update","params":{"p2corpus":1},"envelope":{"error":"dispatch_requires_job","method":"linux.run_dictionary_update","ok":false}}
+{"step":15,"method":"linux.run_dictionary_update","params":[],"envelope":{"error":"dispatch_requires_job","method":"linux.run_dictionary_update","ok":false}}
+{"step":16,"method":"linux.run_dictionary_update","params":7,"envelope":{"error":"dispatch_requires_job","method":"linux.run_dictionary_update","ok":false}}
+{"step":17,"method":"linux.run_dictionary_update","params":"p2corpus","envelope":{"error":"dispatch_requires_job","method":"linux.run_dictionary_update","ok":false}}
+{"step":18,"method":"linux.run_dictionary_update","params":true,"envelope":{"error":"dispatch_requires_job","method":"linux.run_dictionary_update","ok":false}}
+{"step":19,"method":"linux.dictionary_downloads","params":{"p2corpus":1},"envelope":{"detail":"takes no params","error":"dispatch_invalid_params","method":"linux.dictionary_downloads","ok":false}}
+{"step":20,"method":"linux.dictionary_downloads","params":[],"envelope":{"detail":"takes no params","error":"dispatch_invalid_params","method":"linux.dictionary_downloads","ok":false}}
+{"step":21,"method":"linux.dictionary_downloads","params":7,"envelope":{"detail":"takes no params","error":"dispatch_invalid_params","method":"linux.dictionary_downloads","ok":false}}
+{"step":22,"method":"linux.dictionary_downloads","params":"p2corpus","envelope":{"detail":"takes no params","error":"dispatch_invalid_params","method":"linux.dictionary_downloads","ok":false}}
+{"step":23,"method":"linux.dictionary_downloads","params":true,"envelope":{"detail":"takes no params","error":"dispatch_invalid_params","method":"linux.dictionary_downloads","ok":false}}
+{"step":24,"method":"linux.open_fcitx5_configtool","params":{"p2corpus":1},"envelope":{"detail":"takes no params","error":"dispatch_invalid_params","method":"linux.open_fcitx5_configtool","ok":false}}
+{"step":25,"method":"linux.open_fcitx5_configtool","params":[],"envelope":{"detail":"takes no params","error":"dispatch_invalid_params","method":"linux.open_fcitx5_configtool","ok":false}}
+{"step":26,"method":"linux.open_fcitx5_configtool","params":7,"envelope":{"detail":"takes no params","error":"dispatch_invalid_params","method":"linux.open_fcitx5_configtool","ok":false}}
+{"step":27,"method":"linux.open_fcitx5_configtool","params":"p2corpus","envelope":{"detail":"takes no params","error":"dispatch_invalid_params","method":"linux.open_fcitx5_configtool","ok":false}}
+{"step":28,"method":"linux.open_fcitx5_configtool","params":true,"envelope":{"detail":"takes no params","error":"dispatch_invalid_params","method":"linux.open_fcitx5_configtool","ok":false}}
+{"step":29,"method":"linux.open_input_method_settings","params":{"p2corpus":1},"envelope":{"detail":"takes no params","error":"dispatch_invalid_params","method":"linux.open_input_method_settings","ok":false}}
+{"step":30,"method":"linux.open_input_method_settings","params":[],"envelope":{"detail":"takes no params","error":"dispatch_invalid_params","method":"linux.open_input_method_settings","ok":false}}
+{"step":31,"method":"linux.open_input_method_settings","params":7,"envelope":{"detail":"takes no params","error":"dispatch_invalid_params","method":"linux.open_input_method_settings","ok":false}}
+{"step":32,"method":"linux.open_input_method_settings","params":"p2corpus","envelope":{"detail":"takes no params","error":"dispatch_invalid_params","method":"linux.open_input_method_settings","ok":false}}
+{"step":33,"method":"linux.open_input_method_settings","params":true,"envelope":{"detail":"takes no params","error":"dispatch_invalid_params","method":"linux.open_input_method_settings","ok":false}}
+{"step":34,"method":"linux.restart_input_method","params":{"p2corpus":1},"envelope":{"detail":"takes no params","error":"dispatch_invalid_params","method":"linux.restart_input_method","ok":false}}
+{"step":35,"method":"linux.restart_input_method","params":[],"envelope":{"detail":"takes no params","error":"dispatch_invalid_params","method":"linux.restart_input_method","ok":false}}
+{"step":36,"method":"linux.restart_input_method","params":7,"envelope":{"detail":"takes no params","error":"dispatch_invalid_params","method":"linux.restart_input_method","ok":false}}
+{"step":37,"method":"linux.restart_input_method","params":"p2corpus","envelope":{"detail":"takes no params","error":"dispatch_invalid_params","method":"linux.restart_input_method","ok":false}}
+{"step":38,"method":"linux.restart_input_method","params":true,"envelope":{"detail":"takes no params","error":"dispatch_invalid_params","method":"linux.restart_input_method","ok":false}}
+{"step":39,"method":"linux.run_setup","params":{"cloud_candidates":false,"download":false},"envelope":{"error":"dispatch_requires_job","method":"linux.run_setup","ok":false}}
+{"step":40,"method":"linux.run_dictionary_update","params":null,"envelope":{"error":"dispatch_requires_job","method":"linux.run_dictionary_update","ok":false}}
+{"step":41,"method":"linux.run_setup","params":{"download":false,"other":1},"envelope":{"error":"dispatch_requires_job","method":"linux.run_setup","ok":false}}
+{"step":42,"method":"job.start","params":{"method":"linux.run_setup","params":{"download":"yes"}},"envelope":{"ok":true,"value":{"cancellable":false,"job":"{{job:1}}"}}}
+{"step":43,"method":"job.result","params":{"job":"{{job@42}}"},"envelope":{"ok":true,"value":{"detail":"invalid type: string \"yes\", expected a boolean at line 1 column 17","error":"dispatch_invalid_params","method":"linux.run_setup","ok":false}}}
+{"step":44,"method":"job.start","params":{"method":"linux.run_dictionary_update","params":{"x":1}},"envelope":{"ok":true,"value":{"cancellable":false,"job":"{{job:2}}"}}}
+{"step":45,"method":"job.result","params":{"job":"{{job@44}}"},"envelope":{"ok":true,"value":{"detail":"takes no params","error":"dispatch_invalid_params","method":"linux.run_dictionary_update","ok":false}}}
+{"step":46,"method":"job.start","params":{"method":"linux.dictionary_downloads","params":[]},"envelope":{"ok":true,"value":{"cancellable":false,"job":"{{job:3}}"}}}
+{"step":47,"method":"job.result","params":{"job":"{{job@46}}"},"envelope":{"ok":true,"value":{"detail":"takes no params","error":"dispatch_invalid_params","method":"linux.dictionary_downloads","ok":false}}}
+{"step":48,"method":"linux.setup_status","params":null,"envelope":{"ok":true,"value":{"dictionaryOutdated":false,"directoryOccupied":false,"notes":[],"prepared":false,"registration":null,"setupAvailable":false,"stateDirectory":"{{home}}/.config/msime-client"}}}

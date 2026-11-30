@@ -1266,3 +1266,9 @@ IBus 与 Fcitx5 也保留 Backspace 长按的物理按键所有权：若首次�
 字典导入沿用 Windows 固定提交 `6e03f577` 的全拼规则：普通字典和个人字典的 Pinyin 词条在 Host API 中调用固定 Engine 的全拼切分，并按词条汉字数解决无分隔拼音歧义，例如两字词 `西安` 的 `xian` 规范化为 `xi'an`。无效音节、非法 apostrophe 或无法匹配词长的行会被跳过并报告；Wubi、快捷短语和英文导入不经过该规范化。规范化只发生在带 Engine 选项的实际导入请求中，Linux IBus 不复制输入算法。
 
 X11 的传统装饰图启用 `candidate_overlay_*` 后，复用原生候选窗口按当前页和真实高亮绘制图内词，保留简繁转换并独立控制云／AI 来源标注。图片解码成功才接管，长词最小字号后仍完整单行，窗口放不进工作区时保留桌面面板。关闭声明、失效、菜单和隐藏会清理文字；无配色的 system 包沿用当前明暗的 Linux 原生颜色。其他 Wayland、IBus 和第三方 UI 的静态回退范围不变。专项入口为 `fcitx5-decoration-overlay-{horizontal,vertical}-scale{1,2}`，需要已验证词库、Xvfb、D-Bus 和真实 GTK 编辑器，与原生 canvas 用例共用隔离环境。
+
+### 原生 Go Core 通道
+
+开发构建可显式启动 [`cmd/msime-core`](../../cmd/msime-core/README.md)，将 `MSIME_CORE_SOCKET` 传给 NSGo 设置应用或 `msime-linux-dictionary`。词库命令保持原 stdin 请求和成功／失败退出码；选中 socket 后不在服务拒绝或连接失败时重放 Rust 事务。共享 C++ 客户端的线程、期限和验证命令见 [`shared/core-ipc`](../../shared/core-ipc/README.md)。
+
+此接线不等于默认安装包已经切换：服务分发与激活、两个原生 IME、剩余词库动作和其他辅助进程仍需迁移，旧入口与链接暂时保留。

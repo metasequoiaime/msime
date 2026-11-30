@@ -580,7 +580,7 @@ fn onnx_scorer(
     files: &OnnxModelFiles,
     settings: OnnxSettings,
 ) -> Result<Box<dyn msime_input_runtime::CandidateScorer>, Box<dyn std::error::Error>> {
-    let mut scorer = msime_onnx_rerank::OnnxScorer::load(
+    let mut scorer = msime_engine_runtime::onnx::OnnxScorer::load(
         &files.model,
         &files.info,
         &files.vocabulary,
@@ -592,7 +592,7 @@ fn onnx_scorer(
         scorer.set_sentence_pool(paths);
     }
     // 与宿主（host-api）挂的同一种共用包装：逐键重排、拼整句时给前缀打分、上屏后在后台编码上文，三处共用一个模型。
-    Ok(Box::new(msime_onnx_rerank::SharedOnnxScorer::new(
+    Ok(Box::new(msime_engine_runtime::onnx::SharedOnnxScorer::new(
         std::sync::Arc::new(std::sync::Mutex::new(scorer)),
     )))
 }

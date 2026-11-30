@@ -1,0 +1,98 @@
+title:
+  message: 常用语
+  description: The page's title in the navigation and its header.
+keywords:
+  message: 常用语 短语 分类 默认展开 备注 社区短语包
+  description: Space-separated words settings search also finds the page by.
+loading: 正在读取常用语…
+loadFailed: 常用语读取失败，请稍后重试。
+retry: 重试
+categoriesGroup:
+  message: "分类（{count}/{max}）"
+  description: The title of the group of phrase categories; count is how many there are and max how many there may be.
+categoriesHelp: 分类只在本机使用，不随云同步。删除分类会保留常用语，并将它们移为未分类。
+expanded: 默认展开
+expandedHelp: 每次打开键盘常用语面板时使用。选择不展开时，点分类标题再查看内容。
+expandAll: 全部
+expandNone: 不展开
+uncategorized: 未分类
+renameCategory: 改名
+renameCategoryLabel:
+  message: "修改常用语分类 {name} 的名称"
+  description: What assistive technology reads for a category's rename button; name is the category.
+deleteCategory: 删除
+deleteCategoryLabel:
+  message: "删除常用语分类 {name}"
+  description: What assistive technology reads for a category's delete button; name is the category.
+addCategory: 添加分类
+addCategoryHelp:
+  message: "最多 {max} 个分类，名称最多 {chars} 字"
+  description: The help of the row adding a category; max is how many categories there may be and chars how long a name may be.
+newCategory: 新建
+editCategoryTitle: 修改分类名称
+categoryRule:
+  message: "名称最多 {chars} 字，不能与已有分类或全部、未分类、不展开重名"
+  description: The input limit of a category name, shown in its dialog; chars is the longest a name may be.
+categoryName: 分类名称
+categoryNameLabel: 常用语分类名称
+phrasesGroup: 常用语
+phrasesHelpTap: 在键盘「常用语」面板中，点一下即可发送。
+phrasesHelpEdit: 点「修改」可以改一条常用语的正文和备注。
+emptyFull: 还没有常用语。添加以后，在键盘的「常用语」面板里点一下就能发送。
+emptyShort: 还没有常用语。
+noteStatus:
+  message: "备注：{note}"
+  description: A phrase's note under its text; note is what the user wrote.
+phraseCategoryLabel:
+  message: "设置常用语分类 {text}"
+  description: What assistive technology reads for a phrase's category picker; text is the phrase.
+edit: 修改
+editLabel:
+  message: "修改常用语 {text}"
+  description: What assistive technology reads for a phrase's edit button; text is the phrase.
+delete: 删除
+deleteLabel:
+  message: "删除常用语 {text}"
+  description: What assistive technology reads for a phrase's delete button; text is the phrase.
+addPhrase: 添加常用语
+add: 添加
+browsePacks: 浏览社区短语包
+browsePacksHelp: 别人分享的短语包，添加后出现在这里。
+browse: 浏览
+editPhraseTitle: 修改常用语
+textRule:
+  message: "正文与备注各最多 {max} 字，备注仅本机显示，不会插入"
+  description: The input limits in the phrase dialog on Android; max is the longest text or note.
+textRuleShort:
+  message: "可以换行，最多 {max} 字"
+  description: The input limit in the phrase dialog on iOS; max is the longest text.
+textPlaceholder: 输入常用语
+textLabel: 常用语正文
+notePlaceholder: 备注（可选，清空即可删除）
+noteLabel: 常用语备注
+textOver:
+  message: "最多 {max} 字，已超出 {over} 字。"
+  description: Shown while the text is too long; max is the limit and over how many characters past it.
+textInvalid: 不能为空，除换行外不能包含控制字符。
+noteOver:
+  message: "备注最多 {max} 字，已超出 {over} 字。"
+  description: Shown while the note is too long; max is the limit and over how many characters past it.
+noteInvalid: 备注不能包含换行以外的控制字符。
+save: 保存
+cancel: 取消
+deleteTitle: 删除这条常用语？
+added: 已添加
+edited: 已修改
+deleted: 已删除
+failCategoryInvalid: 分类名称须为 1–20 字，不能包含控制字符或使用全部、未分类、不展开。
+failCategoryDuplicate: 已经有同名分类了。
+failCategoryLimit: 最多可以设置 6 个分类，请先删除一些分类。
+failNoteInvalid: 备注最多 1000 字，仅支持普通文字和换行。
+failInvalid: 常用语不能为空，最多 1000 字。
+failDuplicate: 已经有这条常用语了。
+failLimit: 常用语已达上限（自己添加的最多 200 条），请先删掉一些。
+failTooLarge: 常用语太多，存不下了，请先删掉一些。
+failNotFound: 这条常用语已经不在了，列表已刷新。
+failCorrupt: 常用语文件已损坏，为避免丢失没有改动它。
+failUnavailable: 词库还没准备好，请先完成首次设置。
+failGeneric: 常用语保存失败，请稍后重试。

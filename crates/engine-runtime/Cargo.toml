@@ -1,0 +1,79 @@
+[package]
+name = "msime-engine-runtime"
+description = "The input runtime that goes into libmsime_engine with the engine: per-key orchestration, session lifecycle, reranking, script plugins, sans-IO codecs, text predicates and OpenCC Simplified-to-Traditional conversion."
+version.workspace = true
+edition.workspace = true
+# 过渡期沿用工作区的 GPL-3.0-only：外部作者的存活行重写完、核验为 0 之后才改为 MPL-2.0（设计 10.1 节问题 1，P1D-07）。
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+# 每一项的版本要求都照抄今天用它的那个 crate，所以 Cargo.lock 不因本 crate 多出任何包。初始依赖已于 2026-11-16 批准（工作包 P1C-01），之后的模块依赖调整单独确认并继续复用锁定包。
+[dependencies]
+msime-engine = { path = "../engine" }
+msime-path-trust = { path = "../path-trust" }
+# 整句重排模型，与 input-runtime 用的是同一份。
+chinese-ime-lm = "0.2"
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+sha2.workspace = true
+# 云候选的配置身份和缓存键是 SHA-256 的小写十六进制，与 client-core 用的是同一份 hex 0.4。
+hex = "0.4"
+# 云剪贴板与输入习惯同步的 sans-IO 驱动共用原有锁定库；2026-11-18 已确认这些模块依赖。
+chacha20poly1305 = { version = "0.11", default-features = false, features = ["alloc"], optional = true }
+x25519-dalek = { version = "3", default-features = false, features = ["static_secrets", "zeroize"], optional = true }
+hkdf = { version = "0.13", optional = true }
+hmac = { version = "0.13", optional = true }
+base64 = { version = "0.23", optional = true }
+getrandom = { version = "=0.4.3", optional = true }
+flate2 = { version = "1", optional = true }
+# 云候选编解码器只校验地址的形状，不联网；与 client-core 用的是同一份 url 2.5。
+url = "2.5"
+# 整句模型的进程缓存（SENTENCE_MODELS），与 host-api 用的是同一份。
+lru = "0.19"
+# ONNX Runtime 的 Rust 绑定，`onnx` 特性打开时才编：要链接按模型算子清单精简构建的 ONNX Runtime（`ORT_LIB_LOCATION`）。只读 ORT 格式模型、只用 CPU，所以关掉默认特性（下载预编译库、ndarray、tracing），API 级别对齐精简构建所用的 ONNX Runtime 1.24。
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "api-24"], optional = true }
+
+[target.'cfg(unix)'.dependencies]
+libc.workspace = true
+rustix = { workspace = true, features = ["fs"] }
+
+# 硬链接数检查（`has_single_link`）在 Windows 上要它；与 client-base 和引擎用的是同一版。
+[target.'cfg(windows)'.dependencies]
+winapi-util = "0.1.11"
+
+# 脚本插件的解释器只在会运行脚本的桌面目标上编译：macOS、Windows 和非 ohos 的 Linux，并且还要打开 `scripts` 特性。规格与并入前的脚本运行时那份相同：纯解释执行，不开默认特性。
+[target.'cfg(any(target_os = "macos", target_os = "windows", all(target_os = "linux", not(target_env = "ohos"))))'.dependencies]
+wasmi = { version = "2.0.0", default-features = false, features = ["std", "stable", "validate", "auto-dispatch", "extra-checks"], optional = true }
+# 已解析脚本命令复用现有锁定库取得本地时间；仅桌面 scripts 构建启用。
+time = { version = "=0.3.55", features = ["local-offset"], optional = true }
+
+[dev-dependencies]
+msime-path-trust = { path = "../path-trust", features = ["test-support"] }
+rusqlite.workspace = true
+tempfile.workspace = true
+
+[features]
+# 链接 ONNX Runtime 的逐键重排后端（`onnx::OnnxScorer`、`onnx::SharedOnnxScorer`）。默认关闭：ort 要在构建时找到按模型算子清单精简构建的 ONNX Runtime 静态库（`ORT_LIB_LOCATION`），没有它时 `onnx` 模块只编译不依赖原生库的前缀簿记、`ModelInfo` 和 `Vocabulary`。
+# 注意：ort-sys 的构建脚本把 `ORT_LIB_LOCATION` 里的静态库复制进它自己的输出目录，之后换了那里的库文件也不会重新复制。换库（比如换了算子清单重编）之后先 `cargo clean -p ort-sys`，不然链进去的还是旧库，加载新模型时报找不到算子的实现。
+onnx = ["dep:ort"]
+scripts = ["dep:wasmi", "dep:getrandom", "dep:time"]
+# 旧宿主的云剪贴板入口同时按 domain 分派输入习惯同步，两者共享私有密码学辅助函数、HTTP 形状与身份冲突结果。
+clipboard-codec = ["dep:chacha20poly1305", "dep:x25519-dalek", "dep:hkdf", "dep:hmac", "dep:base64", "dep:getrandom", "dep:flate2"]
+# 只给依赖本 crate 的测试用：打开 wasmi 的 `wat` 特性，脚本测试直接编译 WAT 文本。产品构建从不打开它。
+scripts-test-support = ["scripts", "wasmi/wat"]
+# 供依赖 crate 的测试复用，正常产品构建不启用。
+test-support = []
+
+[[example]]
+name = "calibrate"
+required-features = ["onnx"]
+
+[[example]]
+name = "footprint"
+required-features = ["onnx"]
+
+[lints]
+workspace = true

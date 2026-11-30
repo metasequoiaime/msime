@@ -19,10 +19,14 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 UI = ROOT / "packages/ui/src/index.tsx"
 RUST = ROOT / "crates/client-core/src/preferences.rs"
+# 打字字段用到的偏好类型由 P1C-06 搬到 engine-runtime，client-core 原样接回；两份源码合起来才是完整的偏好结构。
+RUST_TYPES = ROOT / "crates/engine-runtime/src/prefs/types.rs"
 
 # Rust fields with no control on the settings page, and why.
 RUST_ONLY: dict[str, set[str]] = {
     "Preferences": {
+        # 阿里云翻译只在 Android 原生翻译设置页提供；packages/ui 不新增设置入口。
+        "aliyun_translation",
         # 嵌入式翻译只接三个桌面的原生入口；AGENTS.md 禁止向 React 新增设置，入口随同草稿 PR 接线。
         "local_translation",
         # 智能标点默认开的一次性迁移标记，不是设置：读入时由 client-core 设上，保存时只增不减，设置页不显示也不写它。
@@ -331,7 +335,7 @@ def main() -> int:
     # packages/ui/src. Build the same type index used for reachable pairs so
     # those imported declarations are available for the top-level comparison.
     ts = {name: set(ts_members(body)) for name, body in page_bodies.items()}
-    rust_source = RUST.read_text(encoding="utf-8")
+    rust_source = "\n".join(path.read_text(encoding="utf-8") for path in (RUST, RUST_TYPES))
     rust = rust_structs(rust_source)
     if "Preferences" not in ts or "Preferences" not in rust:
         print("Preferences type not found; the parser needs updating", file=sys.stderr)

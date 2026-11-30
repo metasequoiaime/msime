@@ -299,10 +299,10 @@ pub fn pack_directory(
 /// 定义在 `preferences`（`PluginPreferences::effect_style` 的类型），从这里导回。
 pub use crate::preferences::EffectStyle;
 
-/// A combo starts over after the keyboard has been quiet this long, as a melody does.
-pub const COMBO_IDLE_RESET_MILLIS: u64 = sound_pack::MELODY_IDLE_RESET_MILLIS;
-/// Combo counts that move it up a tier, lowest first.
-pub const COMBO_MILESTONES: [u32; 4] = [10, 25, 50, 100];
+/// The combo's idle reset and tier milestones, defined beside the combo arithmetic in `msime_engine_runtime::typing_effect`.
+pub use msime_engine_runtime::typing_effect::{COMBO_IDLE_RESET_MILLIS, COMBO_MILESTONES};
+// A combo starts over after the keyboard has been quiet as long as a melody does.
+const _: () = assert!(COMBO_IDLE_RESET_MILLIS == sound_pack::MELODY_IDLE_RESET_MILLIS);
 
 /// One loadable pack.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -745,7 +745,7 @@ fn load_directory_with(directory: &Path, data_files: DataFiles) -> Result<Plugin
         script_pack::parse_permissions(table)?
     } else {
         refuse_permissions(table)?;
-        msime_script_runtime::CapabilitySet::EMPTY
+        msime_engine_runtime::scripts::CapabilitySet::EMPTY
     };
     #[cfg(not(any(
         target_os = "macos",

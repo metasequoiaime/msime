@@ -1,9 +1,8 @@
 //! 搬移 Linux 数据目录，期间让输入宿主不碰它。
 //!
-//! 租约和 `QuiescedHosts`（它让租约在一次设置页操作的多个请求之间一直挂着）与 macOS 和 MCP 服务端共用（`msime_client_services::dictionary::quiesce`；`is_lease_file` 在这里重新导出）。只属于 Linux 的是长时间让出：搬移数据目录时，IBus 和 Fcitx5 宿主在整个拷贝期间都不碰用户目录，租约挂着，独占词库锁也同时持有（`hold_hosts_off`）。
+//! 租约和 `QuiescedHosts`（它让租约在一次设置页操作的多个请求之间一直挂着）与 macOS 和 MCP 服务端共用（`msime_client_services::dictionary::quiesce`）。只属于 Linux 的是长时间让出：搬移数据目录时，IBus 和 Fcitx5 宿主在整个拷贝期间都不碰用户目录，租约挂着，独占词库锁也同时持有（`hold_hosts_off`）。搬移本身和它跳过的租约文件（`is_lease_file`）在 `msime_client_services::linux_data_directory` 里。
 
 use msime_client_services::dictionary::access::DictionaryAccess;
-pub(crate) use msime_client_services::dictionary::quiesce::is_lease_file;
 use msime_client_services::dictionary::quiesce::{Lease, RETRY_BUDGET, RETRY_INTERVAL};
 use std::path::Path;
 use std::time::{Duration, Instant};

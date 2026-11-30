@@ -1,0 +1,80 @@
+title:
+  message: 按键布局样式
+  description: The page's title in the navigation and its header.
+keywords:
+  message: 按键布局 底行 长空格 表情键 右侧大回车 数字行 九键左侧符号 数字键盘 中英键 字母键宽度
+  description: Space-separated words settings search also finds the page by.
+kindLabel: 键盘类型
+kindTwentySix: 26 键
+kindFourteen: 14/18 键
+kindNine: 9 键
+previewLabel: 所选样式下的整块键盘预览
+styleLabel:
+  message: "{kind}底行样式"
+  description: What assistive technology reads for the row of style chips; kind is the keyboard type, such as 26 键.
+styleStandard: 标准
+styleCommaPeriod: 逗号句号
+styleNinePunctuation: 底栏带标点
+styleLongSpace: 长空格
+styleEmoji: 表情键
+styleTallReturn: 右侧大回车
+noteLongSpace: 符号键移到工具栏。
+noteEmoji: 长按 123 打开符号。
+noteTallReturn: 回车竖占两行，符号键在左下角。
+symbolFirst: 26 键「符」与「123」互换
+symbolFirstHelp: 符 排在 123 左边；长空格和表情键样式没有 符，不受影响。
+languageLeft: 中/英键放在空格左边
+languageLeftHelp: 中/英 排到空格左边，逗号、句号仍紧挨空格。
+letterWidths: 字母键宽度
+letterWidthsHelp: 「宽窄」让单字母键窄一些、双字母键宽一些，第二排两端留空；点在空白里算最靠边的键。
+widthEqual: 等宽
+widthVaried: 宽窄
+nineSidebar: 九键左侧符号
+digitSidebar: 数字键盘左侧符号
+nineSidebarNote: 拼音九键、九键双拼和笔画共用，多于一屏时上下滑动。
+digitSidebarNote: 所有九宫格数字键盘共用，#+= 固定在最后。
+summaryMore:
+  message: " 等 {count} 个"
+  description: The tail of a sidebar table's summary after its first four symbols; count is how many it has.
+edit: 编辑
+numberPad: 数字键盘
+numberPadHelp: 九宫格数字键盘里空格的位置；右侧大回车不受影响。
+spaceRightColumn: 空格在右列
+spaceAfterZero: 空格在 0 右边
+spaceBeforeZero: 空格在 0 左边
+numberRow: 顶部数字行
+numberRowHelp: 在 26 键、14 键和 18 键上方加一行 1 到 0；横屏时不显示。
+order: 当前顺序
+empty: 当前没有符号。至少加入一个，或点「恢复默认」。
+itemLabel:
+  message: "符号：{symbol}"
+  description: How a symbol of the table is named to assistive technology and in the move buttons.
+deleteItem:
+  message: "删除 {symbol}"
+  description: What assistive technology reads for a symbol's delete button.
+restore: 恢复默认符号
+restoreButton: 恢复默认
+add: 添加符号
+addHelp:
+  message: "从常用符号中选择，最多 {max} 个"
+  description: The help of adding a common symbol; max is how many a table holds.
+addButton: 添加
+addItem:
+  message: "添加 {symbol}"
+  description: What assistive technology reads for a common symbol's button.
+type: 输入符号
+typeHelp:
+  message: "一项最多 {max} 个字符，如 …… 或 :-)"
+  description: The help of typing a symbol; max is how many characters one may have.
+typePlaceholder: 符号
+typeLabel: 要加入符号栏的符号
+typeButton: 加入
+typeInvalid:
+  message: "一项最多 {max} 个字符，不含空格，不能与已有的重复"
+  description: Shown under the field while the typed symbol cannot be added; max is how many characters one may have.
+invalidEmpty: 至少保留一个符号
+invalidTooMany:
+  message: "最多 {max} 个，合起来不超过 {chars} 个字符"
+  description: Shown while the table is too long to save; max is how many symbols and chars how many characters it may have.
+save: 保存
+cancel: 取消

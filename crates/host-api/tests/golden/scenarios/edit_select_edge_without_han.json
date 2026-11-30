@@ -1,0 +1,33 @@
+{
+ "name": "edit_select_edge_without_han",
+ "source": "crates/host-api/src/tests.rs:cloud_seat_survives_idle_preference_rebuild",
+ "surface": "desktop",
+ "fixture": {
+  "databases": {},
+  "files": {
+   "resources/msime-wubi.db": ""
+  }
+ },
+ "options": {
+  "preferences": {
+   "default_ime_mode": "chinese"
+  }
+ },
+ "steps": [
+  {
+   "op": "focus",
+   "arg": true
+  },
+  {
+   "op": "type",
+   "arg": "abc"
+  },
+  {
+   "op": "select_edge",
+   "arg": {
+    "index": 0,
+    "edge": "first"
+   }
+  }
+ ]
+}

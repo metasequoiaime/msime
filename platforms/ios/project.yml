@@ -236,12 +236,31 @@ targets:
         # show them.
         Debug:
           SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) DEBUG
+    # The NSGo settings (the opt-in replacement of the 首页 tab's settings, App/Sources/app/NSGoHost.swift) come only with a staged Go archive: apps/settings-nsgo/packaging/ios/build.sh writes apps/settings-nsgo/out/ios/nsgo.xcconfig, which this file includes when it is there. It links the archive as a static library, only in the app (the keyboard extension never shows them); the archive references msime_client_call and msime_client_string_free and defines neither, so they resolve to libmsime_host_api.a and the app keeps one copy of the Rust core. Without it the app builds as before.
+    configFiles:
+      Debug: App/NSGoSettings.debug.xcconfig
+      Release: App/NSGoSettings.release.xcconfig
     # 把发布日期写进已生成的 Info.plist（MSIMEReleaseDate），「关于」页读它。以 Info.plist 为输入，排在 Info.plist 生成之后、签名之前；日期随提交变化而不随文件变化，所以每次构建都跑。
     postBuildScripts:
       - name: Stamp release date
         script: bash "$SRCROOT/scripts/stamp-release-date.sh"
         inputFiles:
           - $(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)
+        basedOnDependencyAnalysis: false
+      # NSGo looks for its resources beside the executable under this name. MSIME_NSGO_RESOURCES comes from the staged nsgo.xcconfig; a build without it removes a copy an earlier build left in the bundle, so the app never carries resources without the archive.
+      - name: Copy NSGo settings resources
+        script: |
+          destination="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/msime-settings-nsgoResources"
+          if [ -z "${MSIME_NSGO_RESOURCES:-}" ]; then
+            rm -rf "$destination"
+            exit 0
+          fi
+          if [ ! -d "$MSIME_NSGO_RESOURCES" ]; then
+            echo "error: $MSIME_NSGO_RESOURCES is missing; rerun apps/settings-nsgo/packaging/ios/build.sh" >&2
+            exit 1
+          fi
+          rm -rf "$destination"
+          cp -R "$MSIME_NSGO_RESOURCES" "$destination"
         basedOnDependencyAnalysis: false
     dependencies:
       - target: MSIMEKeyboardExtension
@@ -423,6 +442,8 @@ targets:
       # 插件页的目录、标记、偏好写法和编辑器规则，以及社区插件的翻页，PluginCatalogTests 与 PluginEditorModelTests 直接测它们。
       # 设置搜索结果带着命中的关键词打开页面的规则，SettingsSearchAnchorTests 直接测它。
       - path: App/Sources/app/SettingsSearchAnchor.swift
+      # The routes the NSGo settings and the app exchange, and when a route reaches the app (NSGoRoutesTests).
+      - path: App/Sources/app/NSGoRoutes.swift
       - path: App/Sources/plugins/PluginCatalog.swift
       - path: App/Sources/plugins/PluginEditorModel.swift
       - path: App/Services/CommunityPluginAPI.swift

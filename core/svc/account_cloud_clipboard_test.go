@@ -1,0 +1,78 @@
+package svc
+
+import (
+	"context"
+	"encoding/json"
+	"testing"
+
+	"msime/core/netx"
+	"msime/core/wire"
+)
+
+func TestAccountCloudClipboardRejectsInvalidActionBeforeFallback(t *testing.T) {
+	for _, params := range []string{
+		`{}`,
+		`{"directory":"/synthetic","session_store":7,"action":{"operation":"list"}}`,
+		`{"directory":"relative","action":{"operation":"list"}}`,
+		`{"directory":"/synthetic","action":{"operation":"delete","id":"bad"}}`,
+		`{"directory":"/synthetic","action":{"operation":"set_retention","days":2}}`,
+		`{"directory":"/synthetic","action":{"operation":"add"}}`,
+	} {
+		raw := accountCloudClipboard(&Request{Ctx: context.Background(), Method: "account_cloud_clipboard", Params: []byte(params)}, &Deps{})
+		if string(raw) != `{"error":"account_invalid","ok":false}` {
+			t.Fatalf("params=%s response=%s", params, raw)
+		}
+	}
+}
+
+func TestAccountCloudClipboardKeepsSessionStoreOnRust(t *testing.T) {
+	fallback := wire.New(wire.Options{})
+	defer fallback.Close()
+	method := wire.Method{Name: "account_cloud_clipboard", Shape: wire.ShapeBuf, Args: []wire.Arg{{Name: "request", Enc: wire.EncJSON}}}
+	fallback.Handle(method, func(context.Context, json.RawMessage) (any, error) {
+		return map[string]string{"owner": "rust"}, nil
+	})
+	raw := accountCloudClipboard(&Request{
+		Ctx:    context.Background(),
+		Method: "account_cloud_clipboard",
+		Params: []byte(`{"session_store":7,"action":{"operation":"set_enabled","enabled":false}}`),
+	}, &Deps{Rust: fallback})
+	if string(raw) != `{"ok":true,"value":{"owner":"rust"}}` {
+		t.Fatalf("response=%s", raw)
+	}
+}
+
+func TestAccountCloudClipboardDirectActionDoesNotRequireEngineOrRust(t *testing.T) {
+	fallback := wire.New(wire.Options{})
+	defer fallback.Close()
+	method := wire.Method{Name: "account_cloud_clipboard", Shape: wire.ShapeBuf, Args: []wire.Arg{{Name: "request", Enc: wire.EncJSON}}}
+	called := false
+	fallback.Handle(method, func(context.Context, json.RawMessage) (any, error) {
+		called = true
+		return map[string]string{"owner": "rust"}, nil
+	})
+	network := netx.NewService(netx.Options{SystemProxy: func() (string, string, string) { return "", "", "" }})
+	defer network.Close()
+	raw := accountCloudClipboard(&Request{
+		Ctx:    context.Background(),
+		Method: "account_cloud_clipboard",
+		Params: []byte(`{"directory":"/synthetic","action":{"operation":"clear"}}`),
+	}, &Deps{Network: network, Rust: fallback})
+	if string(raw) != `{"error":"account_unauthorized","ok":false}` {
+		t.Fatalf("response=%s", raw)
+	}
+	if called {
+		t.Fatal("account_cloud_clipboard called Rust for a direct account action")
+	}
+	raw = accountCloudClipboard(&Request{
+		Ctx:    context.Background(),
+		Method: "account_cloud_clipboard",
+		Params: []byte(`{"directory":"/synthetic","action":{"operation":"list","search":""}}`),
+	}, &Deps{Network: network, Rust: fallback})
+	if string(raw) != `{"error":"engine_unavailable","ok":false}` {
+		t.Fatalf("E2E action response=%s", raw)
+	}
+	if called {
+		t.Fatal("account_cloud_clipboard called Rust for a missing E2E engine")
+	}
+}

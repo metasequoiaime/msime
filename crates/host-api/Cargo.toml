@@ -13,8 +13,10 @@ crate-type = ["cdylib", "staticlib", "rlib"]
 [features]
 local-translation = ["dep:msime-local-translation"]
 telemetry-loopback = ["msime-client-services/telemetry-loopback"]
-# 随包资源目录旁边有 `rerank-model/`（`lm_step.ort`、`model.json`、`vocab.json`）时，整句联想「增强」的逐键重排改用它，没有或读不了时照旧用随包的句子模型。
-onnx-rerank = ["dep:msime-onnx-rerank"]
+# 随包资源目录旁边有 `rerank-model/`（`lm_step.ort`、`model.json`、`vocab.json`）时，整句联想「增强」的逐键重排改用它，没有或读不了时照旧用随包的句子模型。ONNX Runtime 后端在 msime-engine-runtime 的 `onnx` 特性里：要链接按模型算子清单精简构建的 ONNX Runtime（`ORT_LIB_LOCATION`）。特性名各平台的构建脚本都在用，保持不变。
+onnx-rerank = ["msime-engine-runtime/onnx", "msime-engine-capi/onnx"]
+# `debug.echo`, `debug.progress`, `debug.host_call` and `debug.cancel_probe` in the generic dispatcher (`dispatch`), for testing jobs, events, cancellation and host calls end to end; never in a shipped build.
+dispatch-test = []
 
 [dependencies]
 msime-client-core = { path = "../client-core" }
@@ -22,18 +24,18 @@ msime-client-providers = { path = "../client-providers" }
 msime-client-services = { path = "../client-services" }
 msime-path-trust = { path = "../path-trust" }
 msime-engine = { path = "../engine" }
+# 过渡期宿主带出同一份引擎 E2E codec，Go 与旧宿主的密码学实现不分叉。
+msime-engine-capi = { path = "../engine-capi", features = ["clipboard-codec"] }
+msime-engine-runtime = { path = "../engine-runtime" }
 msime-input-runtime = { path = "../input-runtime" }
 base64 = "0.23"
 hex = "0.4"
-lru = "0.19"
 serde.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true
 sha2.workspace = true
 time = { workspace = true, features = ["local-offset"] }
 libc.workspace = true
-# 按键重排的 ONNX Runtime 模型后端，`onnx-rerank` 特性打开时才编：要链接按模型算子清单精简构建的 ONNX Runtime（`ORT_LIB_LOCATION`），见 `crates/onnx-rerank`。
-msime-onnx-rerank = { path = "../onnx-rerank", features = ["runtime"], optional = true }
 
 # Desktop hosts only; the mobile hosts do this natively. OpenHarmony reports target_os = "linux" and has no ALSA to link.
 #
@@ -46,20 +48,22 @@ rubato = "5"
 kira = { version = "0.12.5", default-features = false, features = ["cpal", "wav", "pcm", "ogg", "vorbis"] }
 symphonia = { version = "0.6.1", default-features = false, features = ["wav", "pcm", "ogg", "vorbis"] }
 
-# 脚本插件的解释器和 ABI v1 校验（`scripts`），只在会运行脚本的桌面目标上编译：macOS、Windows 和非 ohos 的 Linux。iOS、Android、HarmonyOS 和 wasm32 的产物里没有它；Windows TIP 加载的是同一份 DLL，代码在但从不执行，因为 TIP 从不调用 `msime_client_scripts_enable`。
+# 脚本插件的解释器和 ABI v1 校验（msime-engine-runtime 的 `scripts` 特性），只在会运行脚本的桌面目标上编译：macOS、Windows 和非 ohos 的 Linux。iOS、Android、HarmonyOS 和 wasm32 的产物里没有它；Windows TIP 加载的是同一份 DLL，代码在但从不执行，因为 TIP 从不调用 `msime_client_scripts_enable`。
 [target.'cfg(any(target_os = "macos", target_os = "windows", all(target_os = "linux", not(target_env = "ohos"))))'.dependencies]
-msime-script-runtime = { path = "../script-runtime" }
+msime-engine-runtime = { path = "../engine-runtime", features = ["scripts"] }
+msime-engine-capi = { path = "../engine-capi", features = ["scripts"] }
 msime-local-translation = { path = "../local-translation", features = ["runtime"], optional = true }
 
 [dev-dependencies]
 msime-path-trust = { path = "../path-trust", features = ["test-support"] }
+msime-engine-runtime = { path = "../engine-runtime", features = ["test-support"] }
 # 账号测试把目录模式的客户端连到本机假服务端，核对发出去的 User-Agent（`ffi::account::client_agent_tests`）。
 msime-client-services = { path = "../client-services", features = ["test-support"] }
 rusqlite.workspace = true
 
-# 脚本插件的测试用 WAT 写模块（`test-support` 打开 wasmi 的 `wat` 特性），仓库不提交 `.wasm`。
+# 脚本插件的测试用 WAT 写模块（`scripts-test-support` 打开 wasmi 的 `wat` 特性），仓库不提交 `.wasm`。
 [target.'cfg(any(target_os = "macos", target_os = "windows", all(target_os = "linux", not(target_env = "ohos"))))'.dev-dependencies]
-msime-script-runtime = { path = "../script-runtime", features = ["test-support"] }
+msime-engine-runtime = { path = "../engine-runtime", features = ["scripts-test-support"] }
 
 [target.'cfg(windows)'.dependencies]
 # The clipboard read behind 从系统剪贴板同步 (`clipboard_history::windows_clipboard_text`): the same privacy-marker check the Tauri shell and the Server's capture use.

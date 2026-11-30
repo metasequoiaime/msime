@@ -18,6 +18,7 @@ msime-client-base = { path = "../client-base" }
 msime-client-core = { path = "../client-core" }
 # 词库访问租约（`dictionary::access`）的锁在引擎里，这里只包一层。依赖本 crate 的 host-api、桌面设置应用、mcp-server 本来就链接引擎，只有 pack-tool 因此多编一份引擎。
 msime-engine = { path = "../engine" }
+msime-engine-runtime = { path = "../engine-runtime" }
 msime-path-trust = { path = "../path-trust" }
 serde.workspace = true
 serde_json.workspace = true
@@ -54,9 +55,9 @@ msime-path-trust = { path = "../path-trust", features = ["test-support"] }
 # 皮肤社区包的测试往 PNG 里插填充块时用它算块的 CRC（`skin::candidate_community` 的测试）。
 flate2 = "1"
 
-# 脚本插件（`kind = "script"`）只在桌面存在：macOS、Windows 和非 ohos 的 Linux。清单解析和导入时用它校验模块（只编译，不执行）；移动端和 wasm32 上不引用它，`PluginKind::Script` 也不存在。
+# 脚本插件（`kind = "script"`）只在桌面存在：macOS、Windows 和非 ohos 的 Linux。清单解析和导入时用 msime-engine-runtime 的 `scripts` 特性校验模块（只编译，不执行）；移动端和 wasm32 上不引用它，`PluginKind::Script` 也不存在。
 [target.'cfg(any(target_os = "macos", target_os = "windows", all(target_os = "linux", not(target_env = "ohos"))))'.dependencies]
-msime-script-runtime = { path = "../script-runtime" }
+msime-engine-runtime = { path = "../engine-runtime", features = ["scripts"] }
 
 [target.'cfg(unix)'.dependencies]
 rustix = { workspace = true, features = ["fs", "process"] }

@@ -1,6 +1,6 @@
 //! 脚本插件经 C ABI 的行为：运行条件和隐私门控、按授权的文本、每次 focus 重建实例、每插件配额、按轮的 fuel、熔断与健康文件、panic 总开关、后台编译线程、不投递的事件，以及两个修改类钩子（改写上屏、候选的重排、隐藏和注释）。
 //!
-//! 模块用 WAT 写（`msime-script-runtime` 的 `test-support`），编译好直接放进进程缓存，哈希每个测试各不相同；只有后台编译线程那一例从磁盘上的包走完整路径，模块按字节手写。脚本经 `log` 把看到的东西写出来：级别是事件类型或 import 的返回码，文本是读到的文本。测试线程有自己的进程开关和 panic 总开关，互不影响。
+//! 模块用 WAT 写（`msime-engine-runtime` 的 `scripts-test-support`），编译好直接放进进程缓存，哈希每个测试各不相同；只有后台编译线程那一例从磁盘上的包走完整路径，模块按字节手写。脚本经 `log` 把看到的东西写出来：级别是事件类型或 import 的返回码，文本是读到的文本。测试线程有自己的进程开关和 panic 总开关，互不影响。
 
 use super::*;
 use crate::lifecycle::{
@@ -12,11 +12,11 @@ use crate::scripts::{
     TEST_SWITCH,
 };
 use msime_client_services::plugins::{import, script_grants, script_settings, MANIFEST_FILE};
-use msime_input_runtime::{CandidateOps, TransformRow};
-use msime_script_runtime::abi::{commit_field, event_field};
-use msime_script_runtime::{
+use msime_engine_runtime::scripts::abi::{commit_field, event_field};
+use msime_engine_runtime::scripts::{
     abi::status, compile_text, Capability, CapabilitySet, Declaration, Hook, HookSet,
 };
+use msime_input_runtime::{CandidateOps, TransformRow};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -2084,8 +2084,8 @@ fn observe_only_dispatches_neither_run_nor_replay_the_transform() {
 #[test]
 fn the_abi_scalar_tables_are_the_lifecycle_discriminants() {
     use crate::lifecycle::{CommitOrigin, EndReason, InputClass, LocalModeClass};
+    use msime_engine_runtime::scripts::abi::scalar_values as values;
     use msime_input_runtime::{SelectionHow, SelectionOutcome, SelectionRetraction};
-    use msime_script_runtime::abi::scalar_values as values;
 
     fn check(table: &[(&'static str, u8)], pairs: &[(&'static str, u8)]) {
         assert_eq!(table, pairs);
@@ -2245,7 +2245,7 @@ fn the_abi_scalar_tables_are_the_lifecycle_discriminants() {
             assert_eq!(LocalModeClass::of(name), mode, "{name}");
         }
         assert_eq!(
-            msime_script_runtime::abi::local_mode_allows_text(mode as u8),
+            msime_engine_runtime::scripts::abi::local_mode_allows_text(mode as u8),
             allows_text(mode),
             "{name}"
         );
@@ -3726,7 +3726,7 @@ fn a_command_gets_the_local_time_to_the_minute() {
     );
     opt_in(&fixture, TRAIT_KNOWN);
     crate::scripts::TEST_LOCAL_TIME.with(|time| {
-        time.set(Some(Some(msime_script_runtime::LocalTime {
+        time.set(Some(Some(msime_engine_runtime::scripts::LocalTime {
             date: 20261028,
             minute: 9 * 60 + 5,
             weekday: 3,
@@ -3856,7 +3856,7 @@ fn storage_is_written_on_focus_loss_and_cleared_or_revoked_from_the_settings_pag
 fn the_engine_and_the_runtime_agree_on_the_extended_argument_symbols() {
     assert_eq!(
         msime_engine::EXTENDED_ARGUMENT_SYMBOLS,
-        msime_script_runtime::abi::EXTENDED_ARGUMENT_SYMBOLS
+        msime_engine_runtime::scripts::abi::EXTENDED_ARGUMENT_SYMBOLS
     );
     for byte in 0..=u8::MAX {
         let text = [byte];
@@ -3865,12 +3865,12 @@ fn the_engine_and_the_runtime_agree_on_the_extended_argument_symbols() {
         };
         assert_eq!(
             msime_engine::valid_plugin_argument(text, true),
-            msime_script_runtime::abi::valid_command_argument(text, true),
+            msime_engine_runtime::scripts::abi::valid_command_argument(text, true),
             "{byte}"
         );
         assert_eq!(
             msime_engine::valid_plugin_argument(text, false),
-            msime_script_runtime::abi::valid_command_argument(text, false),
+            msime_engine_runtime::scripts::abi::valid_command_argument(text, false),
             "{byte}"
         );
     }

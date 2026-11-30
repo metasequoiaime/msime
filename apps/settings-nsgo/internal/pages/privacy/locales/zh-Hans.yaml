@@ -1,0 +1,24 @@
+title:
+  message: 隐私
+  description: The page's title in the navigation and its header.
+dataGroup: 你的数据
+typingStays: 打的字留在手机上
+typingStaysHelp: 输入在本机处理。「云联想」默认关闭，打开后才会把正在打的拼音发给 Google 输入工具。
+voiceAndAI: 语音和 AI 对话只在用的时候发出
+voiceAndAIHelp: 只有你使用时，才把这一次的录音或文字发给你选的服务。
+voice: 语音只在用的时候发出
+voiceHelp: 只有你使用时，才把这一次的录音发给你选的服务。
+noAutoUpload: 皮肤、词库和统计不会自动上传
+noAutoUploadHelp: 只有你点「上传本机设置」或主动发布作品时才会上传。
+usageGroup: 匿名使用统计
+usageReporting: 匿名使用统计
+usageReportingHelp: 不含输入内容、候选和剪贴板；关闭后不再发送。
+usageDetails: 发送哪些内容
+communityGroup: 社区
+blocked: 已屏蔽的作者
+blockedHelp: 社区里不显示这些作者的作品。
+signInFirst: 登录后可用
+signIn: 去登录
+open: 查看
+policy: 完整隐私政策
+openFailed: 无法打开网页，请稍后重试。

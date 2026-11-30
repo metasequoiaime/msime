@@ -1,6 +1,6 @@
 //! `msime-pack run`：金样输出（fuel 是固定值）、退出码、夹具和 `--grant` 的错误，以及经命令行从真实的包走完整路径。
 //!
-//! 模块用 WAT 写（`msime-script-runtime` 的 `test-support`），和 host-api 的脚本插件测试一样；走命令行的那几例要一个真的 `.wasm` 文件，按字节手写。仓库不提交 `.wasm`。fuel 的数值取决于 wasmi 的计量，升级 wasmi 时这里的金样会跟着变，那正是要看的东西。
+//! 模块用 WAT 写（`msime-engine-runtime` 的 `scripts-test-support`），和 host-api 的脚本插件测试一样；走命令行的那几例要一个真的 `.wasm` 文件，按字节手写。仓库不提交 `.wasm`。fuel 的数值取决于 wasmi 的计量，升级 wasmi 时这里的金样会跟着变，那正是要看的东西。
 
 #![cfg(any(
     target_os = "macos",
@@ -15,11 +15,11 @@ use std::process::Command;
 
 use std::sync::Arc;
 
-use msime_pack_tool::run::{parse_fixture, run_module, run_module_with, GrantSpec};
-use msime_pack_tool::{run, EXIT_INVALID, EXIT_OK, EXIT_USAGE};
-use msime_script_runtime::{
+use msime_engine_runtime::scripts::{
     compile_text, Capability, CapabilitySet, Declaration, Hook, Resources, Storage,
 };
+use msime_pack_tool::run::{parse_fixture, run_module, run_module_with, GrantSpec};
+use msime_pack_tool::{run, EXIT_INVALID, EXIT_OK, EXIT_USAGE};
 
 /// 改写类插件：`before_commit` 读 body、记下来、请求改写；每个事件记下这个实例见过几个事件（个位数）。`msime_init` 记一行 `init`。
 const REWRITER: &str = r#"(module

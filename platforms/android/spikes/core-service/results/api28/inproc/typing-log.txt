@@ -1,0 +1,30 @@
+--------- beginning of main
+         1794757111.842 21630 21630 I CoreSpike: {"event":"ime_keys","t":5959412,"pid":21630,"calibrated":true,"dx":0,"dy":0,"keys":{"q":[54,1651],"w":[162,1651],"e":[270,1651],"r":[378,1651],"t":[486,1651],"y":[594,1651],"u":[702,1651],"i":[810,1651],"o":[918,1651],"p":[1026,1651],"a":[60,1787],"s":[180,1787],"d":[300,1787],"f":[420,1787],"g":[540,1787],"h":[660,1787],"j":[780,1787],"k":[900,1787],"l":[1020,1787],"z":[67,1923],"x":[202,1923],"c":[337,1923],"v":[472,1923],"b":[607,1923],"n":[742,1923],"m":[877,1923],"backspace":[1012,1923],"space":[540,2059]}}
+--------- beginning of system
+         1794757113.239 21630 21630 I CoreSpike: {"event":"ime_hide","t":5960810,"pid":21630,"variant":"inproc"}
+         1794757113.325 21630 21630 I CoreSpike: {"event":"ime_trim","t":5960896,"pid":21630,"variant":"inproc","level":20}
+         1794757173.668 21630 21630 I CoreSpike: {"event":"ime_show","t":6021239,"pid":21630,"variant":"inproc"}
+         1794757241.481 21630 21630 I CoreSpike: {"event":"ime_typing","t":6089052,"pid":21630,"variant":"inproc","keys":200,"commits":27,"mean_key_us":15834}
+         1794757270.956 21630 21659 I CoreSpike: {"event":"inproc_ping","t":6118527,"pid":21630,"reply":{"engine_us":279,"entries":20,"go_heap_inuse":1073152,"go_num_gc":0,"go_stack_inuse":360448,"go_sys":11100176,"goroutines":1,"id":50,"ok":true,"pid":21630,"pings":50,"rtt_us":508}}
+         1794757274.747 21630 21630 I CoreSpike: {"event":"ime_typing","t":6122318,"pid":21630,"variant":"inproc","keys":400,"commits":53,"mean_key_us":9945}
+         1794757298.471 21630 21630 I CoreSpike: {"event":"ime_typing","t":6146041,"pid":21630,"variant":"inproc","keys":600,"commits":80,"mean_key_us":7110}
+         1794757318.610 21630 21659 I CoreSpike: {"event":"inproc_ping","t":6166181,"pid":21630,"reply":{"engine_us":454,"entries":20,"go_heap_inuse":1605632,"go_num_gc":0,"go_stack_inuse":360448,"go_sys":11100176,"goroutines":1,"id":100,"ok":true,"pid":21630,"pings":100,"rtt_us":1530}}
+         1794757332.995 21630 21630 I CoreSpike: {"event":"ime_typing","t":6180566,"pid":21630,"variant":"inproc","keys":800,"commits":107,"mean_key_us":6057}
+         1794757373.000 21630 21630 I CoreSpike: {"event":"ime_typing","t":6220571,"pid":21630,"variant":"inproc","keys":1000,"commits":134,"mean_key_us":5394}
+         1794757412.833 21630 21659 I CoreSpike: {"event":"inproc_ping","t":6260404,"pid":21630,"reply":{"engine_us":308,"entries":20,"go_heap_inuse":2154496,"go_num_gc":0,"go_stack_inuse":360448,"go_sys":11100176,"goroutines":1,"id":150,"ok":true,"pid":21630,"pings":150,"rtt_us":458}}
+         1794757435.083 21630 21630 I CoreSpike: {"event":"ime_typing","t":6282654,"pid":21630,"variant":"inproc","keys":1200,"commits":161,"mean_key_us":5438}
+         1794757474.701 21630 21630 I CoreSpike: {"event":"ime_typing","t":6322272,"pid":21630,"variant":"inproc","keys":1400,"commits":188,"mean_key_us":5143}
+         1794757480.289 21630 21659 I CoreSpike: {"event":"inproc_ping","t":6327860,"pid":21630,"reply":{"engine_us":361,"entries":20,"go_heap_inuse":2678784,"go_num_gc":0,"go_stack_inuse":360448,"go_sys":11100176,"goroutines":1,"id":200,"ok":true,"pid":21630,"pings":200,"rtt_us":485}}
+         1794757491.135 21630 21630 I CoreSpike: {"event":"ime_typing","t":6338706,"pid":21630,"variant":"inproc","keys":1600,"commits":215,"mean_key_us":4636}
+         1794757515.186 21630 21630 I CoreSpike: {"event":"ime_typing","t":6362757,"pid":21630,"variant":"inproc","keys":1800,"commits":242,"mean_key_us":4256}
+         1794757521.865 21630 21659 I CoreSpike: {"event":"inproc_ping","t":6369436,"pid":21630,"reply":{"engine_us":293,"entries":20,"go_heap_inuse":876544,"go_num_gc":1,"go_stack_inuse":393216,"go_sys":11436048,"goroutines":1,"id":250,"ok":true,"pid":21630,"pings":250,"rtt_us":422}}
+         1794757545.596 21630 21630 I CoreSpike: {"event":"ime_typing","t":6393166,"pid":21630,"variant":"inproc","keys":2000,"commits":269,"mean_key_us":4038}
+         1794757568.654 21630 21630 I CoreSpike: {"event":"ime_typing","t":6416225,"pid":21630,"variant":"inproc","keys":2200,"commits":296,"mean_key_us":3806}
+         1794757569.492 21630 21659 I CoreSpike: {"event":"inproc_ping","t":6417063,"pid":21630,"reply":{"engine_us":294,"entries":20,"go_heap_inuse":1384448,"go_num_gc":1,"go_stack_inuse":393216,"go_sys":11436048,"goroutines":1,"id":300,"ok":true,"pid":21630,"pings":300,"rtt_us":440}}
+         1794757589.670 21630 21630 I CoreSpike: {"event":"ime_typing","t":6437241,"pid":21630,"variant":"inproc","keys":2400,"commits":322,"mean_key_us":3635}
+         1794757606.221 21630 21659 I CoreSpike: {"event":"inproc_ping","t":6453792,"pid":21630,"reply":{"engine_us":285,"entries":20,"go_heap_inuse":1875968,"go_num_gc":1,"go_stack_inuse":393216,"go_sys":11436048,"goroutines":1,"id":350,"ok":true,"pid":21630,"pings":350,"rtt_us":406}}
+         1794757607.722 21630 21630 I CoreSpike: {"event":"ime_typing","t":6455293,"pid":21630,"variant":"inproc","keys":2600,"commits":349,"mean_key_us":3420}
+         1794757631.006 21630 21630 I CoreSpike: {"event":"ime_typing","t":6478577,"pid":21630,"variant":"inproc","keys":2800,"commits":376,"mean_key_us":3286}
+         1794757669.685 21630 21659 I CoreSpike: {"event":"inproc_ping","t":6517256,"pid":21630,"reply":{"engine_us":308,"entries":20,"go_heap_inuse":925696,"go_num_gc":2,"go_stack_inuse":393216,"go_sys":11501584,"goroutines":1,"id":400,"ok":true,"pid":21630,"pings":400,"rtt_us":430}}
+         1794757685.477 21630 21630 I CoreSpike: {"event":"ime_typing","t":6533048,"pid":21630,"variant":"inproc","keys":3000,"commits":403,"mean_key_us":3347}
+         1794757753.399 21630 21630 I CoreSpike: {"event":"ime_typing","t":6600970,"pid":21630,"variant":"inproc","keys":3200,"commits":430,"mean_key_us":3417}

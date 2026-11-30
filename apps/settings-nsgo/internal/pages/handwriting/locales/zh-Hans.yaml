@@ -1,0 +1,31 @@
+title:
+  message: 手写输入
+  description: The page's title in the navigation and its header.
+keywords:
+  message: 手写 识别 笔迹 识别板
+  description: Space-separated words settings search also finds the page by.
+boardGroup: 手写识别板
+openBoard: 打开手写识别板
+openBoardButton: 打开
+openBoardHelp: 使用鼠标或触控方式手写输入，自动识别候选汉字。
+openBoardHelpMacOS: 从这里打开可识别并复制文字。要直接输入到应用，请在目标应用中从输入法悬浮工具栏或菜单打开手写板。
+openBoardFailed: "无法打开手写识别板：{reason}"
+boardUnavailable: 本平台暂时无法从设置打开手写识别板，请从输入法的悬浮工具栏或菜单打开。
+appearanceGroup: 外观
+boardTheme: 手写识别板主题
+boardThemeHelp: 覆盖手写识别板的明暗外观。
+themeFollow: 跟随颜色模式
+themeDark: 深色
+themeLight: 浅色
+iosGroup: iOS 键盘手写
+iosHelp: 请在 iOS 系统键盘设置中启用水杉键盘，并在键盘内切换到“手写”输入方案。首次使用会按需下载中文识别模型；需要开启“允许完全访问”才能下载模型，下载后可离线识别。
+iosPrivacy: 首次在键盘中使用手写时下载中文模型，需要完全访问权限。下载后可离线识别，笔迹和识别结果不会上传。Google ML Kit 会发送性能及使用统计。
+androidGroup: Android 键盘手写
+androidHelp: 请在 Android 系统输入法设置中启用水杉键盘，再从键盘方案切换到“手写”。首次使用时按需下载 Google ML Kit 中文手写模型；模型就绪后可离线识别。
+androidPrivacy: 首次在 Android 键盘中切换到手写时，可能需要下载 Google ML Kit 中文手写模型。模型下载完成后可离线识别；笔迹和识别结果只用于当前输入，不会上传。Google ML Kit 可能发送性能及使用统计。
+iosSystemSettings: 系统键盘设置
+androidSystemSettings: 系统输入法设置
+openSystemSettings: 打开
+sdkPrivacy: 隐私
+sdkPrivacyHelp: Google ML Kit 的服务条款与数据说明。
+sdkPrivacyOpen: 查看

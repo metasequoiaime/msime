@@ -1,0 +1,7 @@
+{"session":"pages.account.TestBridgeAFreshAccountDirectoryIsSignedOutAndHasNoBlocks.1","platform":"darwin","env":{"APPDATA":"{{tmp:0}}/001/AppData","HOME":"{{tmp:0}}/001","LOCALAPPDATA":"{{tmp:0}}/001/LocalAppData","XDG_CONFIG_HOME":"{{tmp:0}}/001/config","XDG_DATA_HOME":"{{tmp:0}}/001/data"}}
+{"seed":"{{tmp:0}}","mode":"0700","dir":true}
+{"seed":"{{tmp:0}}/001","mode":"0775","dir":true}
+{"seed":"{{tmp:0}}/002","mode":"0775","dir":true}
+{"step":1,"method":"account","params":{"action":{"operation":"status"},"directory":"{{tmp:0}}/002"},"envelope":{"ok":true,"value":{"user":null}}}
+{"step":2,"method":"community","params":{"action":{"operation":"block_list"},"directory":"{{tmp:0}}/002"},"envelope":{"error":"community_unauthorized","ok":false}}
+{"step":3,"method":"community_resource_library","params":{"action":{"operation":"load"},"file":"{{tmp:0}}/003/CommunityLibrary.json"},"envelope":{"ok":true,"value":[]}}

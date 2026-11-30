@@ -1,0 +1,58 @@
+{
+  "zeta": 26,
+  "alpha": "first <in> the alphabet & last",
+  "Mixed-Case": true,
+  "nested": {
+    "b": 1e+21,
+    "a": [
+      3,
+      -1,
+      2
+    ]
+  },
+  "absent": null,
+  "present": " ",
+  "mode": "dark_mode",
+  "modes": [
+    "light",
+    "dark_mode"
+  ],
+  "bytes": [
+    0,
+    1,
+    127,
+    128,
+    255
+  ],
+  "fixed": [
+    222,
+    173,
+    190,
+    239
+  ],
+  "empty_list": [],
+  "empty_map": {},
+  "empty_struct": {},
+  "inners": [
+    {
+      "b": 0.1,
+      "a": []
+    },
+    {
+      "b": -0.0,
+      "a": [
+        -2147483648,
+        2147483647
+      ]
+    }
+  ],
+  "one": 1.0,
+  "small": 0.1,
+  "values": [
+    true,
+    -3,
+    1.0,
+    "x"
+  ],
+  "text": "tab\there"
+}

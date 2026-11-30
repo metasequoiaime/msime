@@ -26,10 +26,18 @@ final class SettingsRouter: ObservableObject {
   }
 
   /// 路由一个链接并返回它所属的 tab；本应用不认识的 host 返回 nil。`voice` 和 `voice-session` 返回设置 tab，调用方继续为它们弹出录音页或语音会话页。
+  ///
+  /// The NSGo settings, when they are on (`NSGoHost`), take settings links in place of the SwiftUI stack: the page goes to them as a `route` event, or into their launch while they start.
+  @MainActor
   func handle(_ url: URL) -> AppNavigation.Tab? {
     switch url.host {
     case "settings":
-      if let page = Self.settingsPage(in: url) { settingsPage = page }
+      let page = Self.settingsPage(in: url)
+      if NSGoHost.shared.isEnabled && NSGoHost.shared.phase != .closed {
+        NSGoHost.shared.route(NSGoRoutes.route(for: page))
+      } else if let page {
+        settingsPage = page
+      }
       return .settings
     case "feedback":
       accountRoute = .feedback

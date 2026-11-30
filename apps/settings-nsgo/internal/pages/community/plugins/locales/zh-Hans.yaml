@@ -1,0 +1,88 @@
+tab:
+  message: 插件
+  description: The 社区 page's tab of plugin packs.
+title: 社区插件
+help: 音效、音乐、指令表、特效、短语表、辅助码表、单词本与符号集，安装后在「我的插件」中选用
+helpScripts: 音效、音乐、指令表、特效、短语表、辅助码表、单词本、符号集与脚本插件，安装后在「我的插件」中选用；脚本插件经管理员审核后才会出现，安装后要授权才会运行
+helpTouch: "{kinds}，安装后在「我的插件」中选用；这台设备用不上的类型不在这里列出"
+search: 搜索插件
+scope: 插件范围
+scopeAll: 全部插件
+scopeMine: 我的作品
+publishOpen: 发布我的插件
+kindFilter: 插件类型
+kindAll: 全部
+emptyPageFiltered: 前面的插件这台设备都不能安装，点「加载更多」继续查找。
+emptyPage: 前面的插件这台设备都不能安装，点「加载更多」查看更早发布的插件。
+emptyMine: 你还没有发布过插件。
+emptyFiltered: 没有匹配的插件。
+emptyPublish: 社区里还没有插件，安装或制作插件后可以点「发布我的插件」分享出来。
+empty: 社区里还没有插件。
+loading: 正在读取插件…
+mine: 我的作品
+removedSuffix: " · 已下架"
+reviewSuffix: " · 审核中"
+mineReviewing: 我的作品 · 审核中
+requests: "申请：{capabilities}"
+openLabel: "查看插件 {name}"
+detailLoading: 正在读取插件详情…
+reviewNote: 脚本插件要经过管理员审核，通过后才会出现在社区里；审核前只有你自己看得到。
+license: "授权 {license}"
+installed: 已安装到插件目录，可在「我的插件」中选用。
+installedScript: 已安装，但还不会运行：要在「我的插件 → 脚本插件（实验）」里启用并授权。
+replaceLabel: 确认替换插件
+replaceMessage: "已安装同 id 的{kind}“{id}”，安装会整体替换它。"
+replace: 替换安装
+cancel: 取消
+install: 一键安装
+installing: 正在安装…
+unpublish: 下架这个插件
+unpublishMessage: "下架后其他用户无法再下载，下载数和评分会清空；已安装的插件会保留。确定下架“{name}”吗？"
+unpublished: 已下架这个插件；其他用户将无法再下载。已安装的插件会保留。
+ratingHelp: 我的评分（安装后可评，可重新选择）
+capabilitiesLabel: 脚本插件申请的能力
+capabilitiesIntro: 安装后不会运行，要在脚本插件页授权。授权时你可以只勾选其中一部分能力，也可以随时撤销。
+capabilitiesNone: 这个插件不申请任何能力：它只能知道发生了什么事件，看不到也改不了你打的字。
+capabilitiesUnknown: 这个插件申请了这个版本的输入法还不认识的能力，安装会失败，请先更新输入法。
+unknownCapability: "未知能力 {name}"
+flaggedCapability: "注意：{title} —— {text}"
+capability: "{title} —— {text}"
+rateForbidden: 下载后才能评分，且不能给自己的作品评分。
+publishConflict: 发布信息已变更，或已达到发布上限（最多 20 个、合计 32 MB）。
+statusConflict: 作品状态已变化，请刷新后重试。
+publishRateLimited: 每小时最多发布 10 次，请稍后再试。
+statusRateLimited: 请求过于频繁，请稍后再试。
+publishInvalid: 服务器未接受这个插件：请确认名称、说明和包内容符合发布要求。
+statusInvalid: 内容无效，请修改后重试。
+statusUnauthorized: 请先登录后执行此操作。
+statusNotFound: 作品不存在或已下架。
+statusCancelled: 账号状态已变化，请重新加载。
+statusStorage: 无法安全读取登录状态，请检查设备安全设置。
+tooLarge: 插件压缩后不能超过 8 MB。
+checksum: 下载的插件已损坏，请重试。
+mismatch: 下载的插件与作品信息不符，已停止安装。
+scriptUnsupported: 服务器暂时还不接受脚本插件，可能尚未更新，请稍后再试。数据类插件不受影响。
+storage: 无法读写插件目录，请检查数据目录的权限。
+unavailable: 社区暂时不可用，请稍后重试。
+localFailed: 读取本地插件失败，请重试。
+submittedForReview: 已提交审核。脚本插件要经过管理员审核，通过后才会出现在社区里；审核前只有你自己在「我的作品」里看得到。
+published: 已发布到社区。
+localLoading: 正在读取本地插件…
+nothingToPublish: 还没有可发布的插件。内置插件不能发布，请先在「我的插件」中导入自己的音效包、音乐包、指令表、特效包、短语表、辅助码表、单词本或符号集。
+nothingToPublishScripts: 还没有可发布的插件。内置插件不能发布，请先在「我的插件」中导入自己的音效包、音乐包、指令表、特效包、短语表、辅助码表、单词本、符号集或脚本插件。
+nameWithID: "{name}（{id}）"
+publishPlugin: 发布插件
+checking: 正在检查插件…
+files: "{count} 个文件"
+agreementData: 我拥有插件中音频与文字的发布权利，并同意其他用户按包内授权免费下载使用
+agreementScript: 我拥有插件中代码与文字的发布权利，并同意其他用户按包内授权免费下载使用
+name: 名称
+nameLabel: 发布插件名称
+description: 说明
+descriptionLabel: 发布插件说明
+publishWarning: 上传的是插件目录中的全部文件（不含隐藏文件），压缩后不超过 8 MB；每个账号最多发布 20 个、合计 32 MB，每小时最多发布 10 次。其他用户下载后会按原样安装。
+scriptReviewWarning: 脚本插件要经过管理员审核，通过后才会出现在社区里；审核前只有你自己在「我的作品」里看得到。其他用户安装后也不会自动运行，要在脚本插件页逐项授权。
+publishing: 正在发布…
+submitReview: 提交审核
+publishPublic: 公开发布
+publishTitle: 发布插件

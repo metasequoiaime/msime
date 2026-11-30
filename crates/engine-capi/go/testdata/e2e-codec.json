@@ -1,0 +1,2866 @@
+{
+  "format": 1,
+  "inputs": [
+    {
+      "kind": "valid",
+      "domain": "clipboard",
+      "value": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+    },
+    {
+      "kind": "valid",
+      "domain": "clipboard",
+      "value": "v1.BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc"
+    },
+    {
+      "kind": "valid",
+      "domain": "clipboard",
+      "value": ""
+    },
+    {
+      "kind": "valid",
+      "domain": "clipboard",
+      "value": "v1."
+    },
+    {
+      "kind": "valid",
+      "domain": "clipboard",
+      "value": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE."
+    },
+    {
+      "kind": "valid",
+      "domain": "clipboard",
+      "value": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE.invalid"
+    },
+    {
+      "kind": "valid",
+      "domain": "clipboard",
+      "value": "v2.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+    },
+    {
+      "kind": "valid",
+      "domain": "clipboard",
+      "value": "合成非法密钥串"
+    },
+    {
+      "kind": "other_identity",
+      "domain": "clipboard",
+      "value": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+      "stored": null
+    },
+    {
+      "kind": "other_identity",
+      "domain": "clipboard",
+      "value": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+      "stored": ""
+    },
+    {
+      "kind": "other_identity",
+      "domain": "clipboard",
+      "value": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+      "stored": "invalid"
+    },
+    {
+      "kind": "other_identity",
+      "domain": "clipboard",
+      "value": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+      "stored": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+    },
+    {
+      "kind": "other_identity",
+      "domain": "clipboard",
+      "value": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+      "stored": "v1.BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc"
+    },
+    {
+      "kind": "other_identity",
+      "domain": "clipboard",
+      "value": "",
+      "stored": null
+    },
+    {
+      "kind": "other_identity",
+      "domain": "clipboard",
+      "value": "",
+      "stored": ""
+    },
+    {
+      "kind": "other_identity",
+      "domain": "clipboard",
+      "value": "",
+      "stored": "invalid"
+    },
+    {
+      "kind": "other_identity",
+      "domain": "clipboard",
+      "value": "",
+      "stored": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+    },
+    {
+      "kind": "other_identity",
+      "domain": "clipboard",
+      "value": "",
+      "stored": "v1.BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc"
+    },
+    {
+      "kind": "other_identity",
+      "domain": "clipboard",
+      "value": "v1.BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc",
+      "stored": null
+    },
+    {
+      "kind": "other_identity",
+      "domain": "clipboard",
+      "value": "v1.BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc",
+      "stored": ""
+    },
+    {
+      "kind": "other_identity",
+      "domain": "clipboard",
+      "value": "v1.BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc",
+      "stored": "invalid"
+    },
+    {
+      "kind": "other_identity",
+      "domain": "clipboard",
+      "value": "v1.BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc",
+      "stored": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+    },
+    {
+      "kind": "other_identity",
+      "domain": "clipboard",
+      "value": "v1.BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc",
+      "stored": "v1.BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"start\":{\"op\":\"status\"},\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"device_name\":\"合成设备\\n名称\"}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"start\":{\"op\":\"reset\"},\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"device_name\":\"合成设备\\n名称\"}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"start\":{\"op\":\"approve\",\"device_id\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"device_name\":\"合成设备\\n名称\"}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"start\":{\"op\":\"reject\",\"device_id\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"device_name\":\"合成设备\\n名称\"}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"start\":{\"op\":\"remove\",\"device_id\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"device_name\":\"合成设备\\n名称\"}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"start\":{\"op\":\"list\",\"search\":\"\"},\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"device_name\":\"合成设备\\n名称\"}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"start\":{\"op\":\"list\",\"search\":\"合成查询\"},\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"device_name\":\"合成设备\\n名称\"}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"start\":{\"op\":\"list\",\"search\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"},\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"device_name\":\"合成设备\\n名称\"}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"start\":{\"op\":\"list\",\"search\":\"\\u0000\"},\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"device_name\":\"合成设备\\n名称\"}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"start\":{\"op\":\"add\",\"text\":\"合成剪贴板\"},\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"device_name\":\"合成设备\\n名称\"}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"start\":{\"op\":\"add\",\"text\":\"\"},\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"device_name\":\"合成设备\\n名称\"}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"start\":{\"op\":\"add\",\"text\":\" \"},\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"device_name\":\"合成设备\\n名称\"}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"start\":{\"op\":\"add\",\"text\":\"\\u0000\"},\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"device_name\":\"合成设备\\n名称\"}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"start\":{\"op\":\"add\",\"text\":\"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀\"},\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"device_name\":\"合成设备\\n名称\"}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"start\":{\"op\":\"add\",\"text\":\"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀\"},\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"device_name\":\"合成设备\\n名称\"}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"start\":{\"op\":\"unknown\"},\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\"}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"start\":{\"op\":\"status\"},\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"unknown\":true}"
+    },
+    {
+      "kind": "valid",
+      "domain": "learning",
+      "value": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+    },
+    {
+      "kind": "valid",
+      "domain": "learning",
+      "value": "v1.BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc"
+    },
+    {
+      "kind": "valid",
+      "domain": "learning",
+      "value": ""
+    },
+    {
+      "kind": "valid",
+      "domain": "learning",
+      "value": "v1."
+    },
+    {
+      "kind": "valid",
+      "domain": "learning",
+      "value": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE."
+    },
+    {
+      "kind": "valid",
+      "domain": "learning",
+      "value": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE.invalid"
+    },
+    {
+      "kind": "valid",
+      "domain": "learning",
+      "value": "v2.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+    },
+    {
+      "kind": "valid",
+      "domain": "learning",
+      "value": "合成非法密钥串"
+    },
+    {
+      "kind": "other_identity",
+      "domain": "learning",
+      "value": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+      "stored": null
+    },
+    {
+      "kind": "other_identity",
+      "domain": "learning",
+      "value": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+      "stored": ""
+    },
+    {
+      "kind": "other_identity",
+      "domain": "learning",
+      "value": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+      "stored": "invalid"
+    },
+    {
+      "kind": "other_identity",
+      "domain": "learning",
+      "value": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+      "stored": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+    },
+    {
+      "kind": "other_identity",
+      "domain": "learning",
+      "value": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+      "stored": "v1.BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc"
+    },
+    {
+      "kind": "other_identity",
+      "domain": "learning",
+      "value": "",
+      "stored": null
+    },
+    {
+      "kind": "other_identity",
+      "domain": "learning",
+      "value": "",
+      "stored": ""
+    },
+    {
+      "kind": "other_identity",
+      "domain": "learning",
+      "value": "",
+      "stored": "invalid"
+    },
+    {
+      "kind": "other_identity",
+      "domain": "learning",
+      "value": "",
+      "stored": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+    },
+    {
+      "kind": "other_identity",
+      "domain": "learning",
+      "value": "",
+      "stored": "v1.BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc"
+    },
+    {
+      "kind": "other_identity",
+      "domain": "learning",
+      "value": "v1.BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc",
+      "stored": null
+    },
+    {
+      "kind": "other_identity",
+      "domain": "learning",
+      "value": "v1.BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc",
+      "stored": ""
+    },
+    {
+      "kind": "other_identity",
+      "domain": "learning",
+      "value": "v1.BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc",
+      "stored": "invalid"
+    },
+    {
+      "kind": "other_identity",
+      "domain": "learning",
+      "value": "v1.BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc",
+      "stored": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+    },
+    {
+      "kind": "other_identity",
+      "domain": "learning",
+      "value": "v1.BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc",
+      "stored": "v1.BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"learning\",\"start\":{\"op\":\"status\"},\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"device_name\":\"合成设备\\n名称\"}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"learning\",\"start\":{\"op\":\"reset\"},\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"device_name\":\"合成设备\\n名称\"}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"learning\",\"start\":{\"op\":\"approve\",\"device_id\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"device_name\":\"合成设备\\n名称\"}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"learning\",\"start\":{\"op\":\"reject\",\"device_id\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"device_name\":\"合成设备\\n名称\"}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"learning\",\"start\":{\"op\":\"remove\",\"device_id\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"device_name\":\"合成设备\\n名称\"}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"learning\",\"start\":{\"op\":\"disable\"},\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"device_name\":\"合成设备\\n名称\"}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"learning\",\"start\":{\"op\":\"confirm\",\"key_id\":\"cccccccccccccccccccccccccccccccc\",\"approver_device_id\":\"dddddddddddddddddddddddddddddddd\"},\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"device_name\":\"合成设备\\n名称\"}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"learning\",\"start\":{\"op\":\"deny\",\"key_id\":\"cccccccccccccccccccccccccccccccc\",\"approver_device_id\":\"dddddddddddddddddddddddddddddddd\"},\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"device_name\":\"合成设备\\n名称\"}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"learning\",\"start\":{\"op\":\"unknown\"},\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\"}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"learning\",\"start\":{\"op\":\"status\"},\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"unknown\":true}"
+    },
+    {
+      "kind": "drive",
+      "payload": "not json"
+    },
+    {
+      "kind": "drive",
+      "payload": "null"
+    },
+    {
+      "kind": "drive",
+      "payload": "[]"
+    },
+    {
+      "kind": "drive",
+      "payload": "{}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"unknown\",\"start\":{\"op\":\"status\"}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":false}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"start\":{},\"start\":{\"op\":\"unknown\"}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"resume\":{\"device_name\":\"合成设备名称\",\"key_rounds\":1,\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"op\":\"status\"},\"phase\":{\"phase\":\"keys\"},\"pruned\":false,\"registered\":false},\"response\":{\"status\":403,\"body\":\"{\\\"error\\\":{\\\"code\\\":\\\"synthetic_denied\\\"}}\"}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"resume\":{\"device_name\":\"合成设备名称\",\"key_rounds\":1,\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"op\":\"status\"},\"phase\":{\"phase\":\"keys\"},\"pruned\":false,\"registered\":false},\"response\":{\"status\":200,\"body\":\"{}\"}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"resume\":{\"device_name\":\"合成设备名称\",\"key_rounds\":1,\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"op\":\"status\"},\"phase\":{\"phase\":\"keys\"},\"pruned\":false,\"registered\":false},\"response\":{\"status\":200,\"body\":\"invalid\"}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"resume\":{\"device_name\":\"合成设备名称\",\"key_rounds\":1,\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"op\":\"status\"},\"phase\":{\"phase\":\"keys\"},\"pruned\":false,\"registered\":false},\"response\":{\"status\":200,\"body\":\"{\\\"enabled\\\":false,\\\"key_id\\\":null,\\\"wrap\\\":null,\\\"devices\\\":[]}\"}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"resume\":{\"device_name\":\"合成设备名称\",\"key_rounds\":1,\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"op\":\"status\"},\"phase\":{\"phase\":\"register\"},\"pruned\":false,\"registered\":false},\"response\":{\"status\":204}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"resume\":{\"device_name\":\"合成设备名称\",\"key_rounds\":1,\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"op\":\"status\"},\"phase\":{\"phase\":\"changed\"},\"pruned\":false,\"registered\":false},\"response\":{\"status\":204}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"resume\":{\"device_name\":\"合成设备名称\",\"key_rounds\":1,\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"op\":\"status\"},\"phase\":{\"phase\":\"create_key\",\"key\":\"AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI\",\"finish\":false},\"pruned\":false,\"registered\":false},\"response\":{\"status\":204}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"resume\":{\"device_name\":\"合成设备名称\",\"key_rounds\":1,\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"op\":\"status\"},\"phase\":{\"phase\":\"prune\",\"remaining\":[]},\"pruned\":false,\"registered\":false},\"response\":{\"status\":204}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"resume\":{\"device_name\":\"合成设备名称\",\"key_rounds\":1,\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"op\":\"reset\"},\"phase\":{\"phase\":\"keys\"},\"pruned\":false,\"registered\":false},\"response\":{\"status\":403,\"body\":\"{\\\"error\\\":{\\\"code\\\":\\\"synthetic_denied\\\"}}\"}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"resume\":{\"device_name\":\"合成设备名称\",\"key_rounds\":1,\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"op\":\"reset\"},\"phase\":{\"phase\":\"keys\"},\"pruned\":false,\"registered\":false},\"response\":{\"status\":200,\"body\":\"{}\"}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"resume\":{\"device_name\":\"合成设备名称\",\"key_rounds\":1,\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"op\":\"reset\"},\"phase\":{\"phase\":\"keys\"},\"pruned\":false,\"registered\":false},\"response\":{\"status\":200,\"body\":\"invalid\"}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"resume\":{\"device_name\":\"合成设备名称\",\"key_rounds\":1,\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"op\":\"reset\"},\"phase\":{\"phase\":\"keys\"},\"pruned\":false,\"registered\":false},\"response\":{\"status\":200,\"body\":\"{\\\"enabled\\\":false,\\\"key_id\\\":null,\\\"wrap\\\":null,\\\"devices\\\":[]}\"}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"resume\":{\"device_name\":\"合成设备名称\",\"key_rounds\":1,\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"op\":\"reset\"},\"phase\":{\"phase\":\"register\"},\"pruned\":false,\"registered\":false},\"response\":{\"status\":204}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"resume\":{\"device_name\":\"合成设备名称\",\"key_rounds\":1,\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"op\":\"reset\"},\"phase\":{\"phase\":\"changed\"},\"pruned\":false,\"registered\":false},\"response\":{\"status\":204}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"resume\":{\"device_name\":\"合成设备名称\",\"key_rounds\":1,\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"op\":\"reset\"},\"phase\":{\"phase\":\"create_key\",\"key\":\"AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI\",\"finish\":false},\"pruned\":false,\"registered\":false},\"response\":{\"status\":204}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"resume\":{\"device_name\":\"合成设备名称\",\"key_rounds\":1,\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"op\":\"reset\"},\"phase\":{\"phase\":\"prune\",\"remaining\":[]},\"pruned\":false,\"registered\":false},\"response\":{\"status\":204}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"resume\":{\"device_name\":\"合成设备名称\",\"key_rounds\":1,\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"device_id\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"op\":\"approve\"},\"phase\":{\"phase\":\"keys\"},\"pruned\":false,\"registered\":false},\"response\":{\"status\":403,\"body\":\"{\\\"error\\\":{\\\"code\\\":\\\"synthetic_denied\\\"}}\"}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"resume\":{\"device_name\":\"合成设备名称\",\"key_rounds\":1,\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"device_id\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"op\":\"approve\"},\"phase\":{\"phase\":\"keys\"},\"pruned\":false,\"registered\":false},\"response\":{\"status\":200,\"body\":\"{}\"}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"resume\":{\"device_name\":\"合成设备名称\",\"key_rounds\":1,\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"device_id\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"op\":\"approve\"},\"phase\":{\"phase\":\"keys\"},\"pruned\":false,\"registered\":false},\"response\":{\"status\":200,\"body\":\"invalid\"}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"resume\":{\"device_name\":\"合成设备名称\",\"key_rounds\":1,\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"device_id\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"op\":\"approve\"},\"phase\":{\"phase\":\"keys\"},\"pruned\":false,\"registered\":false},\"response\":{\"status\":200,\"body\":\"{\\\"enabled\\\":false,\\\"key_id\\\":null,\\\"wrap\\\":null,\\\"devices\\\":[]}\"}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"resume\":{\"device_name\":\"合成设备名称\",\"key_rounds\":1,\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"device_id\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"op\":\"approve\"},\"phase\":{\"phase\":\"register\"},\"pruned\":false,\"registered\":false},\"response\":{\"status\":204}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"resume\":{\"device_name\":\"合成设备名称\",\"key_rounds\":1,\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"device_id\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"op\":\"approve\"},\"phase\":{\"phase\":\"changed\"},\"pruned\":false,\"registered\":false},\"response\":{\"status\":204}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"resume\":{\"device_name\":\"合成设备名称\",\"key_rounds\":1,\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"device_id\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"op\":\"approve\"},\"phase\":{\"phase\":\"create_key\",\"key\":\"AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI\",\"finish\":false},\"pruned\":false,\"registered\":false},\"response\":{\"status\":204}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"resume\":{\"device_name\":\"合成设备名称\",\"key_rounds\":1,\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"device_id\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"op\":\"approve\"},\"phase\":{\"phase\":\"prune\",\"remaining\":[]},\"pruned\":false,\"registered\":false},\"response\":{\"status\":204}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"resume\":{\"device_name\":\"合成设备名称\",\"key_rounds\":0,\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"device_id\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"op\":\"reject\"},\"phase\":{\"phase\":\"changed\"},\"pruned\":false,\"registered\":false},\"response\":{\"status\":403,\"body\":\"{\\\"error\\\":{\\\"code\\\":\\\"synthetic_denied\\\"}}\"}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"resume\":{\"device_name\":\"合成设备名称\",\"key_rounds\":0,\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"device_id\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"op\":\"reject\"},\"phase\":{\"phase\":\"changed\"},\"pruned\":false,\"registered\":false},\"response\":{\"status\":200,\"body\":\"{}\"}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"resume\":{\"device_name\":\"合成设备名称\",\"key_rounds\":0,\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"device_id\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"op\":\"reject\"},\"phase\":{\"phase\":\"changed\"},\"pruned\":false,\"registered\":false},\"response\":{\"status\":200,\"body\":\"invalid\"}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"resume\":{\"device_name\":\"合成设备名称\",\"key_rounds\":0,\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"device_id\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"op\":\"reject\"},\"phase\":{\"phase\":\"keys\"},\"pruned\":false,\"registered\":false},\"response\":{\"status\":200,\"body\":\"{\\\"enabled\\\":false,\\\"key_id\\\":null,\\\"wrap\\\":null,\\\"devices\\\":[]}\"}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"resume\":{\"device_name\":\"合成设备名称\",\"key_rounds\":0,\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"device_id\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"op\":\"reject\"},\"phase\":{\"phase\":\"register\"},\"pruned\":false,\"registered\":false},\"response\":{\"status\":204}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"resume\":{\"device_name\":\"合成设备名称\",\"key_rounds\":0,\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"device_id\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"op\":\"reject\"},\"phase\":{\"phase\":\"changed\"},\"pruned\":false,\"registered\":false},\"response\":{\"status\":204}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"resume\":{\"device_name\":\"合成设备名称\",\"key_rounds\":0,\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"device_id\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"op\":\"reject\"},\"phase\":{\"phase\":\"create_key\",\"key\":\"AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI\",\"finish\":false},\"pruned\":false,\"registered\":false},\"response\":{\"status\":204}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"resume\":{\"device_name\":\"合成设备名称\",\"key_rounds\":0,\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"device_id\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"op\":\"reject\"},\"phase\":{\"phase\":\"prune\",\"remaining\":[]},\"pruned\":false,\"registered\":false},\"response\":{\"status\":204}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"resume\":{\"device_name\":\"合成设备名称\",\"key_rounds\":1,\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"device_id\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"op\":\"remove\"},\"phase\":{\"phase\":\"keys\"},\"pruned\":false,\"registered\":false},\"response\":{\"status\":403,\"body\":\"{\\\"error\\\":{\\\"code\\\":\\\"synthetic_denied\\\"}}\"}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"resume\":{\"device_name\":\"合成设备名称\",\"key_rounds\":1,\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"device_id\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"op\":\"remove\"},\"phase\":{\"phase\":\"keys\"},\"pruned\":false,\"registered\":false},\"response\":{\"status\":200,\"body\":\"{}\"}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"resume\":{\"device_name\":\"合成设备名称\",\"key_rounds\":1,\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"device_id\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"op\":\"remove\"},\"phase\":{\"phase\":\"keys\"},\"pruned\":false,\"registered\":false},\"response\":{\"status\":200,\"body\":\"invalid\"}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"resume\":{\"device_name\":\"合成设备名称\",\"key_rounds\":1,\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"device_id\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"op\":\"remove\"},\"phase\":{\"phase\":\"keys\"},\"pruned\":false,\"registered\":false},\"response\":{\"status\":200,\"body\":\"{\\\"enabled\\\":false,\\\"key_id\\\":null,\\\"wrap\\\":null,\\\"devices\\\":[]}\"}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"resume\":{\"device_name\":\"合成设备名称\",\"key_rounds\":1,\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"device_id\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"op\":\"remove\"},\"phase\":{\"phase\":\"register\"},\"pruned\":false,\"registered\":false},\"response\":{\"status\":204}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"resume\":{\"device_name\":\"合成设备名称\",\"key_rounds\":1,\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"device_id\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"op\":\"remove\"},\"phase\":{\"phase\":\"changed\"},\"pruned\":false,\"registered\":false},\"response\":{\"status\":204}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"resume\":{\"device_name\":\"合成设备名称\",\"key_rounds\":1,\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"device_id\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"op\":\"remove\"},\"phase\":{\"phase\":\"create_key\",\"key\":\"AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI\",\"finish\":false},\"pruned\":false,\"registered\":false},\"response\":{\"status\":204}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"resume\":{\"device_name\":\"合成设备名称\",\"key_rounds\":1,\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"device_id\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"op\":\"remove\"},\"phase\":{\"phase\":\"prune\",\"remaining\":[]},\"pruned\":false,\"registered\":false},\"response\":{\"status\":204}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"resume\":{\"device_name\":\"合成设备名称\",\"key_rounds\":1,\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"op\":\"list\",\"search\":\"\"},\"phase\":{\"phase\":\"keys\"},\"pruned\":false,\"registered\":false},\"response\":{\"status\":403,\"body\":\"{\\\"error\\\":{\\\"code\\\":\\\"synthetic_denied\\\"}}\"}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"resume\":{\"device_name\":\"合成设备名称\",\"key_rounds\":1,\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"op\":\"list\",\"search\":\"\"},\"phase\":{\"phase\":\"keys\"},\"pruned\":false,\"registered\":false},\"response\":{\"status\":200,\"body\":\"{}\"}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"resume\":{\"device_name\":\"合成设备名称\",\"key_rounds\":1,\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"op\":\"list\",\"search\":\"\"},\"phase\":{\"phase\":\"keys\"},\"pruned\":false,\"registered\":false},\"response\":{\"status\":200,\"body\":\"invalid\"}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"resume\":{\"device_name\":\"合成设备名称\",\"key_rounds\":1,\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"op\":\"list\",\"search\":\"\"},\"phase\":{\"phase\":\"keys\"},\"pruned\":false,\"registered\":false},\"response\":{\"status\":200,\"body\":\"{\\\"enabled\\\":false,\\\"key_id\\\":null,\\\"wrap\\\":null,\\\"devices\\\":[]}\"}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"resume\":{\"device_name\":\"合成设备名称\",\"key_rounds\":1,\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"op\":\"list\",\"search\":\"\"},\"phase\":{\"phase\":\"register\"},\"pruned\":false,\"registered\":false},\"response\":{\"status\":204}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"resume\":{\"device_name\":\"合成设备名称\",\"key_rounds\":1,\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"op\":\"list\",\"search\":\"\"},\"phase\":{\"phase\":\"changed\"},\"pruned\":false,\"registered\":false},\"response\":{\"status\":204}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"resume\":{\"device_name\":\"合成设备名称\",\"key_rounds\":1,\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"op\":\"list\",\"search\":\"\"},\"phase\":{\"phase\":\"create_key\",\"key\":\"AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI\",\"finish\":false},\"pruned\":false,\"registered\":false},\"response\":{\"status\":204}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"resume\":{\"device_name\":\"合成设备名称\",\"key_rounds\":1,\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"op\":\"list\",\"search\":\"\"},\"phase\":{\"phase\":\"prune\",\"remaining\":[]},\"pruned\":false,\"registered\":false},\"response\":{\"status\":204}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"resume\":{\"device_name\":\"合成设备名称\",\"key_rounds\":1,\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"op\":\"list\",\"search\":\"合成查询\"},\"phase\":{\"phase\":\"keys\"},\"pruned\":false,\"registered\":false},\"response\":{\"status\":403,\"body\":\"{\\\"error\\\":{\\\"code\\\":\\\"synthetic_denied\\\"}}\"}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"resume\":{\"device_name\":\"合成设备名称\",\"key_rounds\":1,\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"op\":\"list\",\"search\":\"合成查询\"},\"phase\":{\"phase\":\"keys\"},\"pruned\":false,\"registered\":false},\"response\":{\"status\":200,\"body\":\"{}\"}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"resume\":{\"device_name\":\"合成设备名称\",\"key_rounds\":1,\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"op\":\"list\",\"search\":\"合成查询\"},\"phase\":{\"phase\":\"keys\"},\"pruned\":false,\"registered\":false},\"response\":{\"status\":200,\"body\":\"invalid\"}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"resume\":{\"device_name\":\"合成设备名称\",\"key_rounds\":1,\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"op\":\"list\",\"search\":\"合成查询\"},\"phase\":{\"phase\":\"keys\"},\"pruned\":false,\"registered\":false},\"response\":{\"status\":200,\"body\":\"{\\\"enabled\\\":false,\\\"key_id\\\":null,\\\"wrap\\\":null,\\\"devices\\\":[]}\"}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"resume\":{\"device_name\":\"合成设备名称\",\"key_rounds\":1,\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"op\":\"list\",\"search\":\"合成查询\"},\"phase\":{\"phase\":\"register\"},\"pruned\":false,\"registered\":false},\"response\":{\"status\":204}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"resume\":{\"device_name\":\"合成设备名称\",\"key_rounds\":1,\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"op\":\"list\",\"search\":\"合成查询\"},\"phase\":{\"phase\":\"changed\"},\"pruned\":false,\"registered\":false},\"response\":{\"status\":204}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"resume\":{\"device_name\":\"合成设备名称\",\"key_rounds\":1,\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"op\":\"list\",\"search\":\"合成查询\"},\"phase\":{\"phase\":\"create_key\",\"key\":\"AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI\",\"finish\":false},\"pruned\":false,\"registered\":false},\"response\":{\"status\":204}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"resume\":{\"device_name\":\"合成设备名称\",\"key_rounds\":1,\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"op\":\"list\",\"search\":\"合成查询\"},\"phase\":{\"phase\":\"prune\",\"remaining\":[]},\"pruned\":false,\"registered\":false},\"response\":{\"status\":204}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"resume\":{\"device_name\":\"合成设备名称\",\"key_rounds\":1,\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"op\":\"add\",\"text\":\"合成剪贴板\"},\"phase\":{\"phase\":\"keys\"},\"pruned\":false,\"registered\":false},\"response\":{\"status\":403,\"body\":\"{\\\"error\\\":{\\\"code\\\":\\\"synthetic_denied\\\"}}\"}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"resume\":{\"device_name\":\"合成设备名称\",\"key_rounds\":1,\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"op\":\"add\",\"text\":\"合成剪贴板\"},\"phase\":{\"phase\":\"keys\"},\"pruned\":false,\"registered\":false},\"response\":{\"status\":200,\"body\":\"{}\"}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"resume\":{\"device_name\":\"合成设备名称\",\"key_rounds\":1,\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"op\":\"add\",\"text\":\"合成剪贴板\"},\"phase\":{\"phase\":\"keys\"},\"pruned\":false,\"registered\":false},\"response\":{\"status\":200,\"body\":\"invalid\"}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"resume\":{\"device_name\":\"合成设备名称\",\"key_rounds\":1,\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"op\":\"add\",\"text\":\"合成剪贴板\"},\"phase\":{\"phase\":\"keys\"},\"pruned\":false,\"registered\":false},\"response\":{\"status\":200,\"body\":\"{\\\"enabled\\\":false,\\\"key_id\\\":null,\\\"wrap\\\":null,\\\"devices\\\":[]}\"}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"resume\":{\"device_name\":\"合成设备名称\",\"key_rounds\":1,\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"op\":\"add\",\"text\":\"合成剪贴板\"},\"phase\":{\"phase\":\"register\"},\"pruned\":false,\"registered\":false},\"response\":{\"status\":204}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"resume\":{\"device_name\":\"合成设备名称\",\"key_rounds\":1,\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"op\":\"add\",\"text\":\"合成剪贴板\"},\"phase\":{\"phase\":\"changed\"},\"pruned\":false,\"registered\":false},\"response\":{\"status\":204}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"resume\":{\"device_name\":\"合成设备名称\",\"key_rounds\":1,\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"op\":\"add\",\"text\":\"合成剪贴板\"},\"phase\":{\"phase\":\"create_key\",\"key\":\"AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI\",\"finish\":false},\"pruned\":false,\"registered\":false},\"response\":{\"status\":204}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"resume\":{\"device_name\":\"合成设备名称\",\"key_rounds\":1,\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"op\":\"add\",\"text\":\"合成剪贴板\"},\"phase\":{\"phase\":\"prune\",\"remaining\":[]},\"pruned\":false,\"registered\":false},\"response\":{\"status\":204}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"resume\":{\"device_name\":\"合成设备名称\",\"key_rounds\":1,\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"op\":\"add\",\"text\":\"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀\"},\"phase\":{\"phase\":\"keys\"},\"pruned\":false,\"registered\":false},\"response\":{\"status\":403,\"body\":\"{\\\"error\\\":{\\\"code\\\":\\\"synthetic_denied\\\"}}\"}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"resume\":{\"device_name\":\"合成设备名称\",\"key_rounds\":1,\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"op\":\"add\",\"text\":\"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀\"},\"phase\":{\"phase\":\"keys\"},\"pruned\":false,\"registered\":false},\"response\":{\"status\":200,\"body\":\"{}\"}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"resume\":{\"device_name\":\"合成设备名称\",\"key_rounds\":1,\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"op\":\"add\",\"text\":\"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀\"},\"phase\":{\"phase\":\"keys\"},\"pruned\":false,\"registered\":false},\"response\":{\"status\":200,\"body\":\"invalid\"}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"resume\":{\"device_name\":\"合成设备名称\",\"key_rounds\":1,\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"op\":\"add\",\"text\":\"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀\"},\"phase\":{\"phase\":\"keys\"},\"pruned\":false,\"registered\":false},\"response\":{\"status\":200,\"body\":\"{\\\"enabled\\\":false,\\\"key_id\\\":null,\\\"wrap\\\":null,\\\"devices\\\":[]}\"}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"resume\":{\"device_name\":\"合成设备名称\",\"key_rounds\":1,\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"op\":\"add\",\"text\":\"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀\"},\"phase\":{\"phase\":\"register\"},\"pruned\":false,\"registered\":false},\"response\":{\"status\":204}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"resume\":{\"device_name\":\"合成设备名称\",\"key_rounds\":1,\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"op\":\"add\",\"text\":\"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀\"},\"phase\":{\"phase\":\"changed\"},\"pruned\":false,\"registered\":false},\"response\":{\"status\":204}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"resume\":{\"device_name\":\"合成设备名称\",\"key_rounds\":1,\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"op\":\"add\",\"text\":\"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀\"},\"phase\":{\"phase\":\"create_key\",\"key\":\"AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI\",\"finish\":false},\"pruned\":false,\"registered\":false},\"response\":{\"status\":204}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"resume\":{\"device_name\":\"合成设备名称\",\"key_rounds\":1,\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"op\":\"add\",\"text\":\"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀\"},\"phase\":{\"phase\":\"prune\",\"remaining\":[]},\"pruned\":false,\"registered\":false},\"response\":{\"status\":204}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"learning\",\"resume\":{\"device_name\":\"合成设备名称\",\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"op\":\"status\"},\"phase\":{\"phase\":\"state\"},\"registered\":false,\"state_rounds\":1},\"response\":{\"status\":403,\"body\":\"{\\\"error\\\":{\\\"code\\\":\\\"synthetic_denied\\\"}}\"}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"learning\",\"resume\":{\"device_name\":\"合成设备名称\",\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"op\":\"status\"},\"phase\":{\"phase\":\"state\"},\"registered\":false,\"state_rounds\":1},\"response\":{\"status\":200,\"body\":\"{}\"}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"learning\",\"resume\":{\"device_name\":\"合成设备名称\",\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"op\":\"status\"},\"phase\":{\"phase\":\"state\"},\"registered\":false,\"state_rounds\":1},\"response\":{\"status\":200,\"body\":\"invalid\"}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"learning\",\"resume\":{\"device_name\":\"合成设备名称\",\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"op\":\"reset\"},\"phase\":{\"phase\":\"state\"},\"registered\":false,\"state_rounds\":1},\"response\":{\"status\":403,\"body\":\"{\\\"error\\\":{\\\"code\\\":\\\"synthetic_denied\\\"}}\"}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"learning\",\"resume\":{\"device_name\":\"合成设备名称\",\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"op\":\"reset\"},\"phase\":{\"phase\":\"state\"},\"registered\":false,\"state_rounds\":1},\"response\":{\"status\":200,\"body\":\"{}\"}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"learning\",\"resume\":{\"device_name\":\"合成设备名称\",\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"op\":\"reset\"},\"phase\":{\"phase\":\"state\"},\"registered\":false,\"state_rounds\":1},\"response\":{\"status\":200,\"body\":\"invalid\"}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"learning\",\"resume\":{\"device_name\":\"合成设备名称\",\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"device_id\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"op\":\"approve\"},\"phase\":{\"phase\":\"state\"},\"registered\":false,\"state_rounds\":1},\"response\":{\"status\":403,\"body\":\"{\\\"error\\\":{\\\"code\\\":\\\"synthetic_denied\\\"}}\"}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"learning\",\"resume\":{\"device_name\":\"合成设备名称\",\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"device_id\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"op\":\"approve\"},\"phase\":{\"phase\":\"state\"},\"registered\":false,\"state_rounds\":1},\"response\":{\"status\":200,\"body\":\"{}\"}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"learning\",\"resume\":{\"device_name\":\"合成设备名称\",\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"device_id\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"op\":\"approve\"},\"phase\":{\"phase\":\"state\"},\"registered\":false,\"state_rounds\":1},\"response\":{\"status\":200,\"body\":\"invalid\"}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"learning\",\"resume\":{\"device_name\":\"合成设备名称\",\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"device_id\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"op\":\"reject\"},\"phase\":{\"phase\":\"changed\"},\"registered\":false,\"state_rounds\":0},\"response\":{\"status\":403,\"body\":\"{\\\"error\\\":{\\\"code\\\":\\\"synthetic_denied\\\"}}\"}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"learning\",\"resume\":{\"device_name\":\"合成设备名称\",\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"device_id\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"op\":\"reject\"},\"phase\":{\"phase\":\"changed\"},\"registered\":false,\"state_rounds\":0},\"response\":{\"status\":200,\"body\":\"{}\"}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"learning\",\"resume\":{\"device_name\":\"合成设备名称\",\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"device_id\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"op\":\"reject\"},\"phase\":{\"phase\":\"changed\"},\"registered\":false,\"state_rounds\":0},\"response\":{\"status\":200,\"body\":\"invalid\"}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"learning\",\"resume\":{\"device_name\":\"合成设备名称\",\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"device_id\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"op\":\"remove\"},\"phase\":{\"phase\":\"state\"},\"registered\":false,\"state_rounds\":1},\"response\":{\"status\":403,\"body\":\"{\\\"error\\\":{\\\"code\\\":\\\"synthetic_denied\\\"}}\"}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"learning\",\"resume\":{\"device_name\":\"合成设备名称\",\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"device_id\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"op\":\"remove\"},\"phase\":{\"phase\":\"state\"},\"registered\":false,\"state_rounds\":1},\"response\":{\"status\":200,\"body\":\"{}\"}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"learning\",\"resume\":{\"device_name\":\"合成设备名称\",\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"device_id\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"op\":\"remove\"},\"phase\":{\"phase\":\"state\"},\"registered\":false,\"state_rounds\":1},\"response\":{\"status\":200,\"body\":\"invalid\"}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"learning\",\"resume\":{\"device_name\":\"合成设备名称\",\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"op\":\"disable\"},\"phase\":{\"phase\":\"disable\"},\"registered\":false,\"state_rounds\":0},\"response\":{\"status\":403,\"body\":\"{\\\"error\\\":{\\\"code\\\":\\\"synthetic_denied\\\"}}\"}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"learning\",\"resume\":{\"device_name\":\"合成设备名称\",\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"op\":\"disable\"},\"phase\":{\"phase\":\"disable\"},\"registered\":false,\"state_rounds\":0},\"response\":{\"status\":200,\"body\":\"{}\"}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"learning\",\"resume\":{\"device_name\":\"合成设备名称\",\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"op\":\"disable\"},\"phase\":{\"phase\":\"disable\"},\"registered\":false,\"state_rounds\":0},\"response\":{\"status\":200,\"body\":\"invalid\"}}"
+    },
+    {
+      "kind": "drive",
+      "payload": "{\"domain\":\"clipboard\",\"resume\":{\"device_name\":\"合成设备名称\",\"key_rounds\":1,\"keystore\":\"v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\",\"operation\":{\"op\":\"status\"},\"phase\":{\"phase\":\"keys\"},\"pruned\":false,\"registered\":false},\"response\":{\"status\":200,\"body\":\"\"}}",
+      "body_quotes": 600000
+    }
+  ],
+  "results": [
+    {
+      "value": true
+    },
+    {
+      "value": true
+    },
+    {
+      "value": false
+    },
+    {
+      "value": false
+    },
+    {
+      "value": false
+    },
+    {
+      "value": false
+    },
+    {
+      "value": false
+    },
+    {
+      "value": false
+    },
+    {
+      "value": null
+    },
+    {
+      "value": null
+    },
+    {
+      "value": null
+    },
+    {
+      "value": null
+    },
+    {
+      "value": "v1.BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc"
+    },
+    {
+      "value": null
+    },
+    {
+      "value": null
+    },
+    {
+      "value": null
+    },
+    {
+      "value": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+    },
+    {
+      "value": "v1.BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc"
+    },
+    {
+      "value": null
+    },
+    {
+      "value": null
+    },
+    {
+      "value": null
+    },
+    {
+      "value": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+    },
+    {
+      "value": null
+    },
+    {
+      "value": {
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+        "request": {
+          "body": null,
+          "method": "GET",
+          "path": "/v1/users/me/clipboard/keys?device_id=1a92f23852dc908d97316a3b13578281"
+        },
+        "state": {
+          "device_name": "合成设备名称",
+          "key_rounds": 1,
+          "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "operation": {
+            "op": "status"
+          },
+          "phase": {
+            "phase": "keys"
+          },
+          "pruned": false,
+          "registered": false
+        }
+      }
+    },
+    {
+      "value": {
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+        "request": {
+          "body": null,
+          "method": "GET",
+          "path": "/v1/users/me/clipboard/keys?device_id=1a92f23852dc908d97316a3b13578281"
+        },
+        "state": {
+          "device_name": "合成设备名称",
+          "key_rounds": 1,
+          "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "operation": {
+            "op": "reset"
+          },
+          "phase": {
+            "phase": "keys"
+          },
+          "pruned": false,
+          "registered": false
+        }
+      }
+    },
+    {
+      "value": {
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+        "request": {
+          "body": null,
+          "method": "GET",
+          "path": "/v1/users/me/clipboard/keys?device_id=1a92f23852dc908d97316a3b13578281"
+        },
+        "state": {
+          "device_name": "合成设备名称",
+          "key_rounds": 1,
+          "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "operation": {
+            "device_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "op": "approve"
+          },
+          "phase": {
+            "phase": "keys"
+          },
+          "pruned": false,
+          "registered": false
+        }
+      }
+    },
+    {
+      "value": {
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+        "request": {
+          "body": null,
+          "method": "DELETE",
+          "path": "/v1/users/me/clipboard/devices/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        "state": {
+          "device_name": "合成设备名称",
+          "key_rounds": 0,
+          "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "operation": {
+            "device_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "op": "reject"
+          },
+          "phase": {
+            "phase": "changed"
+          },
+          "pruned": false,
+          "registered": false
+        }
+      }
+    },
+    {
+      "value": {
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+        "request": {
+          "body": null,
+          "method": "GET",
+          "path": "/v1/users/me/clipboard/keys?device_id=1a92f23852dc908d97316a3b13578281"
+        },
+        "state": {
+          "device_name": "合成设备名称",
+          "key_rounds": 1,
+          "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "operation": {
+            "device_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "op": "remove"
+          },
+          "phase": {
+            "phase": "keys"
+          },
+          "pruned": false,
+          "registered": false
+        }
+      }
+    },
+    {
+      "value": {
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+        "request": {
+          "body": null,
+          "method": "GET",
+          "path": "/v1/users/me/clipboard/keys?device_id=1a92f23852dc908d97316a3b13578281"
+        },
+        "state": {
+          "device_name": "合成设备名称",
+          "key_rounds": 1,
+          "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "operation": {
+            "op": "list",
+            "search": ""
+          },
+          "phase": {
+            "phase": "keys"
+          },
+          "pruned": false,
+          "registered": false
+        }
+      }
+    },
+    {
+      "value": {
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+        "request": {
+          "body": null,
+          "method": "GET",
+          "path": "/v1/users/me/clipboard/keys?device_id=1a92f23852dc908d97316a3b13578281"
+        },
+        "state": {
+          "device_name": "合成设备名称",
+          "key_rounds": 1,
+          "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "operation": {
+            "op": "list",
+            "search": "合成查询"
+          },
+          "phase": {
+            "phase": "keys"
+          },
+          "pruned": false,
+          "registered": false
+        }
+      }
+    },
+    {
+      "value": {
+        "error": {
+          "code": "invalid_search",
+          "status": 0
+        },
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+      }
+    },
+    {
+      "value": {
+        "error": {
+          "code": "invalid_search",
+          "status": 0
+        },
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+      }
+    },
+    {
+      "value": {
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+        "request": {
+          "body": null,
+          "method": "GET",
+          "path": "/v1/users/me/clipboard/keys?device_id=1a92f23852dc908d97316a3b13578281"
+        },
+        "state": {
+          "device_name": "合成设备名称",
+          "key_rounds": 1,
+          "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "operation": {
+            "op": "add",
+            "text": "合成剪贴板"
+          },
+          "phase": {
+            "phase": "keys"
+          },
+          "pruned": false,
+          "registered": false
+        }
+      }
+    },
+    {
+      "value": {
+        "error": {
+          "code": "invalid_clipboard_text",
+          "status": 0
+        },
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+      }
+    },
+    {
+      "value": {
+        "error": {
+          "code": "invalid_clipboard_text",
+          "status": 0
+        },
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+      }
+    },
+    {
+      "value": {
+        "error": {
+          "code": "invalid_clipboard_text",
+          "status": 0
+        },
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+      }
+    },
+    {
+      "value": {
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+        "request": {
+          "body": null,
+          "method": "GET",
+          "path": "/v1/users/me/clipboard/keys?device_id=1a92f23852dc908d97316a3b13578281"
+        },
+        "state": {
+          "device_name": "合成设备名称",
+          "key_rounds": 1,
+          "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "operation": {
+            "op": "add",
+            "text": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+          },
+          "phase": {
+            "phase": "keys"
+          },
+          "pruned": false,
+          "registered": false
+        }
+      }
+    },
+    {
+      "value": {
+        "error": {
+          "code": "invalid_clipboard_text",
+          "status": 0
+        },
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+      }
+    },
+    {
+      "error": "invalid cloud clipboard e2e request"
+    },
+    {
+      "error": "invalid cloud clipboard e2e request"
+    },
+    {
+      "value": true
+    },
+    {
+      "value": true
+    },
+    {
+      "value": false
+    },
+    {
+      "value": false
+    },
+    {
+      "value": false
+    },
+    {
+      "value": false
+    },
+    {
+      "value": false
+    },
+    {
+      "value": false
+    },
+    {
+      "value": null
+    },
+    {
+      "value": null
+    },
+    {
+      "value": null
+    },
+    {
+      "value": null
+    },
+    {
+      "value": "v1.BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc"
+    },
+    {
+      "value": null
+    },
+    {
+      "value": null
+    },
+    {
+      "value": null
+    },
+    {
+      "value": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+    },
+    {
+      "value": "v1.BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc"
+    },
+    {
+      "value": null
+    },
+    {
+      "value": null
+    },
+    {
+      "value": null
+    },
+    {
+      "value": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+    },
+    {
+      "value": null
+    },
+    {
+      "value": {
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+        "request": {
+          "body": null,
+          "method": "GET",
+          "path": "/v1/users/me/learning?device_id=1a92f23852dc908d97316a3b13578281"
+        },
+        "state": {
+          "device_name": "合成设备名称",
+          "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "operation": {
+            "op": "status"
+          },
+          "phase": {
+            "phase": "state"
+          },
+          "registered": false,
+          "state_rounds": 1
+        }
+      }
+    },
+    {
+      "value": {
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+        "request": {
+          "body": null,
+          "method": "GET",
+          "path": "/v1/users/me/learning?device_id=1a92f23852dc908d97316a3b13578281"
+        },
+        "state": {
+          "device_name": "合成设备名称",
+          "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "operation": {
+            "op": "reset"
+          },
+          "phase": {
+            "phase": "state"
+          },
+          "registered": false,
+          "state_rounds": 1
+        }
+      }
+    },
+    {
+      "value": {
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+        "request": {
+          "body": null,
+          "method": "GET",
+          "path": "/v1/users/me/learning?device_id=1a92f23852dc908d97316a3b13578281"
+        },
+        "state": {
+          "device_name": "合成设备名称",
+          "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "operation": {
+            "device_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "op": "approve"
+          },
+          "phase": {
+            "phase": "state"
+          },
+          "registered": false,
+          "state_rounds": 1
+        }
+      }
+    },
+    {
+      "value": {
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+        "request": {
+          "body": null,
+          "method": "DELETE",
+          "path": "/v1/users/me/learning/devices/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        "state": {
+          "device_name": "合成设备名称",
+          "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "operation": {
+            "device_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "op": "reject"
+          },
+          "phase": {
+            "phase": "changed"
+          },
+          "registered": false,
+          "state_rounds": 0
+        }
+      }
+    },
+    {
+      "value": {
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+        "request": {
+          "body": null,
+          "method": "GET",
+          "path": "/v1/users/me/learning?device_id=1a92f23852dc908d97316a3b13578281"
+        },
+        "state": {
+          "device_name": "合成设备名称",
+          "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "operation": {
+            "device_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "op": "remove"
+          },
+          "phase": {
+            "phase": "state"
+          },
+          "registered": false,
+          "state_rounds": 1
+        }
+      }
+    },
+    {
+      "value": {
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+        "request": {
+          "body": null,
+          "method": "DELETE",
+          "path": "/v1/users/me/learning/devices/1a92f23852dc908d97316a3b13578281"
+        },
+        "state": {
+          "device_name": "合成设备名称",
+          "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "operation": {
+            "op": "disable"
+          },
+          "phase": {
+            "phase": "disable"
+          },
+          "registered": false,
+          "state_rounds": 0
+        }
+      }
+    },
+    {
+      "value": {
+        "error": {
+          "code": "invalid_state",
+          "status": 0
+        },
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+      }
+    },
+    {
+      "value": {
+        "error": {
+          "code": "invalid_state",
+          "status": 0
+        },
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+      }
+    },
+    {
+      "error": "invalid learning e2e request"
+    },
+    {
+      "error": "invalid learning e2e request"
+    },
+    {
+      "error": "invalid cloud clipboard e2e request"
+    },
+    {
+      "error": "invalid cloud clipboard e2e request"
+    },
+    {
+      "error": "invalid cloud clipboard e2e request"
+    },
+    {
+      "error": "invalid cloud clipboard e2e request"
+    },
+    {
+      "error": "invalid e2e domain"
+    },
+    {
+      "error": "invalid e2e domain"
+    },
+    {
+      "error": "invalid cloud clipboard e2e request"
+    },
+    {
+      "value": {
+        "error": {
+          "code": "synthetic_denied",
+          "status": 403
+        },
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+      }
+    },
+    {
+      "value": {
+        "error": {
+          "code": "invalid_response",
+          "status": 0
+        },
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+      }
+    },
+    {
+      "value": {
+        "error": {
+          "code": "invalid_response",
+          "status": 0
+        },
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+      }
+    },
+    {
+      "value": {
+        "done": {
+          "code": "2394 0449 2387 6915",
+          "device_id": "1a92f23852dc908d97316a3b13578281",
+          "devices": [],
+          "enabled": false,
+          "status": "disabled"
+        },
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+      }
+    },
+    {
+      "value": {
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+        "request": {
+          "body": null,
+          "method": "GET",
+          "path": "/v1/users/me/clipboard/keys?device_id=1a92f23852dc908d97316a3b13578281"
+        },
+        "state": {
+          "device_name": "合成设备名称",
+          "key_rounds": 2,
+          "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "operation": {
+            "op": "status"
+          },
+          "phase": {
+            "phase": "keys"
+          },
+          "pruned": false,
+          "registered": false
+        }
+      }
+    },
+    {
+      "value": {
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+        "request": {
+          "body": null,
+          "method": "GET",
+          "path": "/v1/users/me/clipboard/keys?device_id=1a92f23852dc908d97316a3b13578281"
+        },
+        "state": {
+          "device_name": "合成设备名称",
+          "key_rounds": 1,
+          "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "operation": {
+            "op": "status"
+          },
+          "phase": {
+            "phase": "final"
+          },
+          "pruned": false,
+          "registered": false
+        }
+      }
+    },
+    {
+      "value": {
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE.adbf2e90f1a25f07c0ed00dab2fe0111.AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI",
+        "request": {
+          "body": null,
+          "method": "GET",
+          "path": "/v1/users/me/clipboard/keys?device_id=1a92f23852dc908d97316a3b13578281"
+        },
+        "state": {
+          "device_name": "合成设备名称",
+          "key_rounds": 2,
+          "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE.adbf2e90f1a25f07c0ed00dab2fe0111.AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI",
+          "operation": {
+            "op": "status"
+          },
+          "phase": {
+            "phase": "keys"
+          },
+          "pruned": false,
+          "registered": false
+        }
+      }
+    },
+    {
+      "value": {
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+        "request": {
+          "body": null,
+          "method": "GET",
+          "path": "/v1/users/me/clipboard/keys?device_id=1a92f23852dc908d97316a3b13578281"
+        },
+        "state": {
+          "device_name": "合成设备名称",
+          "key_rounds": 1,
+          "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "operation": {
+            "op": "status"
+          },
+          "phase": {
+            "phase": "final"
+          },
+          "pruned": false,
+          "registered": false
+        }
+      }
+    },
+    {
+      "value": {
+        "error": {
+          "code": "synthetic_denied",
+          "status": 403
+        },
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+      }
+    },
+    {
+      "value": {
+        "error": {
+          "code": "invalid_response",
+          "status": 0
+        },
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+      }
+    },
+    {
+      "value": {
+        "error": {
+          "code": "invalid_response",
+          "status": 0
+        },
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+      }
+    },
+    {
+      "value": {
+        "error": {
+          "code": "clipboard_sync_disabled",
+          "status": 403
+        },
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+      }
+    },
+    {
+      "value": {
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+        "request": {
+          "body": null,
+          "method": "GET",
+          "path": "/v1/users/me/clipboard/keys?device_id=1a92f23852dc908d97316a3b13578281"
+        },
+        "state": {
+          "device_name": "合成设备名称",
+          "key_rounds": 2,
+          "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "operation": {
+            "op": "reset"
+          },
+          "phase": {
+            "phase": "keys"
+          },
+          "pruned": false,
+          "registered": false
+        }
+      }
+    },
+    {
+      "value": {
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+        "request": {
+          "body": null,
+          "method": "GET",
+          "path": "/v1/users/me/clipboard/keys?device_id=1a92f23852dc908d97316a3b13578281"
+        },
+        "state": {
+          "device_name": "合成设备名称",
+          "key_rounds": 1,
+          "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "operation": {
+            "op": "reset"
+          },
+          "phase": {
+            "phase": "final"
+          },
+          "pruned": false,
+          "registered": false
+        }
+      }
+    },
+    {
+      "value": {
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE.adbf2e90f1a25f07c0ed00dab2fe0111.AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI",
+        "request": {
+          "body": null,
+          "method": "GET",
+          "path": "/v1/users/me/clipboard/keys?device_id=1a92f23852dc908d97316a3b13578281"
+        },
+        "state": {
+          "device_name": "合成设备名称",
+          "key_rounds": 2,
+          "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE.adbf2e90f1a25f07c0ed00dab2fe0111.AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI",
+          "operation": {
+            "op": "reset"
+          },
+          "phase": {
+            "phase": "keys"
+          },
+          "pruned": false,
+          "registered": false
+        }
+      }
+    },
+    {
+      "value": {
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+        "request": {
+          "body": null,
+          "method": "GET",
+          "path": "/v1/users/me/clipboard/keys?device_id=1a92f23852dc908d97316a3b13578281"
+        },
+        "state": {
+          "device_name": "合成设备名称",
+          "key_rounds": 1,
+          "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "operation": {
+            "op": "reset"
+          },
+          "phase": {
+            "phase": "final"
+          },
+          "pruned": false,
+          "registered": false
+        }
+      }
+    },
+    {
+      "value": {
+        "error": {
+          "code": "synthetic_denied",
+          "status": 403
+        },
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+      }
+    },
+    {
+      "value": {
+        "error": {
+          "code": "invalid_response",
+          "status": 0
+        },
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+      }
+    },
+    {
+      "value": {
+        "error": {
+          "code": "invalid_response",
+          "status": 0
+        },
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+      }
+    },
+    {
+      "value": {
+        "error": {
+          "code": "clipboard_sync_disabled",
+          "status": 403
+        },
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+      }
+    },
+    {
+      "value": {
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+        "request": {
+          "body": null,
+          "method": "GET",
+          "path": "/v1/users/me/clipboard/keys?device_id=1a92f23852dc908d97316a3b13578281"
+        },
+        "state": {
+          "device_name": "合成设备名称",
+          "key_rounds": 2,
+          "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "operation": {
+            "device_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "op": "approve"
+          },
+          "phase": {
+            "phase": "keys"
+          },
+          "pruned": false,
+          "registered": false
+        }
+      }
+    },
+    {
+      "value": {
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+        "request": {
+          "body": null,
+          "method": "GET",
+          "path": "/v1/users/me/clipboard/keys?device_id=1a92f23852dc908d97316a3b13578281"
+        },
+        "state": {
+          "device_name": "合成设备名称",
+          "key_rounds": 1,
+          "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "operation": {
+            "device_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "op": "approve"
+          },
+          "phase": {
+            "phase": "final"
+          },
+          "pruned": false,
+          "registered": false
+        }
+      }
+    },
+    {
+      "value": {
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE.adbf2e90f1a25f07c0ed00dab2fe0111.AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI",
+        "request": {
+          "body": null,
+          "method": "GET",
+          "path": "/v1/users/me/clipboard/keys?device_id=1a92f23852dc908d97316a3b13578281"
+        },
+        "state": {
+          "device_name": "合成设备名称",
+          "key_rounds": 2,
+          "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE.adbf2e90f1a25f07c0ed00dab2fe0111.AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI",
+          "operation": {
+            "device_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "op": "approve"
+          },
+          "phase": {
+            "phase": "keys"
+          },
+          "pruned": false,
+          "registered": false
+        }
+      }
+    },
+    {
+      "value": {
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+        "request": {
+          "body": null,
+          "method": "GET",
+          "path": "/v1/users/me/clipboard/keys?device_id=1a92f23852dc908d97316a3b13578281"
+        },
+        "state": {
+          "device_name": "合成设备名称",
+          "key_rounds": 1,
+          "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "operation": {
+            "device_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "op": "approve"
+          },
+          "phase": {
+            "phase": "final"
+          },
+          "pruned": false,
+          "registered": false
+        }
+      }
+    },
+    {
+      "value": {
+        "error": {
+          "code": "synthetic_denied",
+          "status": 403
+        },
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+      }
+    },
+    {
+      "value": {
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+        "request": {
+          "body": null,
+          "method": "GET",
+          "path": "/v1/users/me/clipboard/keys?device_id=1a92f23852dc908d97316a3b13578281"
+        },
+        "state": {
+          "device_name": "合成设备名称",
+          "key_rounds": 0,
+          "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "operation": {
+            "device_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "op": "reject"
+          },
+          "phase": {
+            "phase": "final"
+          },
+          "pruned": false,
+          "registered": false
+        }
+      }
+    },
+    {
+      "value": {
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+        "request": {
+          "body": null,
+          "method": "GET",
+          "path": "/v1/users/me/clipboard/keys?device_id=1a92f23852dc908d97316a3b13578281"
+        },
+        "state": {
+          "device_name": "合成设备名称",
+          "key_rounds": 0,
+          "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "operation": {
+            "device_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "op": "reject"
+          },
+          "phase": {
+            "phase": "final"
+          },
+          "pruned": false,
+          "registered": false
+        }
+      }
+    },
+    {
+      "value": {
+        "error": {
+          "code": "clipboard_sync_disabled",
+          "status": 403
+        },
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+      }
+    },
+    {
+      "value": {
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+        "request": {
+          "body": null,
+          "method": "GET",
+          "path": "/v1/users/me/clipboard/keys?device_id=1a92f23852dc908d97316a3b13578281"
+        },
+        "state": {
+          "device_name": "合成设备名称",
+          "key_rounds": 1,
+          "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "operation": {
+            "device_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "op": "reject"
+          },
+          "phase": {
+            "phase": "keys"
+          },
+          "pruned": false,
+          "registered": false
+        }
+      }
+    },
+    {
+      "value": {
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+        "request": {
+          "body": null,
+          "method": "GET",
+          "path": "/v1/users/me/clipboard/keys?device_id=1a92f23852dc908d97316a3b13578281"
+        },
+        "state": {
+          "device_name": "合成设备名称",
+          "key_rounds": 0,
+          "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "operation": {
+            "device_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "op": "reject"
+          },
+          "phase": {
+            "phase": "final"
+          },
+          "pruned": false,
+          "registered": false
+        }
+      }
+    },
+    {
+      "value": {
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE.adbf2e90f1a25f07c0ed00dab2fe0111.AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI",
+        "request": {
+          "body": null,
+          "method": "GET",
+          "path": "/v1/users/me/clipboard/keys?device_id=1a92f23852dc908d97316a3b13578281"
+        },
+        "state": {
+          "device_name": "合成设备名称",
+          "key_rounds": 1,
+          "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE.adbf2e90f1a25f07c0ed00dab2fe0111.AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI",
+          "operation": {
+            "device_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "op": "reject"
+          },
+          "phase": {
+            "phase": "keys"
+          },
+          "pruned": false,
+          "registered": false
+        }
+      }
+    },
+    {
+      "value": {
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+        "request": {
+          "body": null,
+          "method": "GET",
+          "path": "/v1/users/me/clipboard/keys?device_id=1a92f23852dc908d97316a3b13578281"
+        },
+        "state": {
+          "device_name": "合成设备名称",
+          "key_rounds": 0,
+          "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "operation": {
+            "device_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "op": "reject"
+          },
+          "phase": {
+            "phase": "final"
+          },
+          "pruned": false,
+          "registered": false
+        }
+      }
+    },
+    {
+      "value": {
+        "error": {
+          "code": "synthetic_denied",
+          "status": 403
+        },
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+      }
+    },
+    {
+      "value": {
+        "error": {
+          "code": "invalid_response",
+          "status": 0
+        },
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+      }
+    },
+    {
+      "value": {
+        "error": {
+          "code": "invalid_response",
+          "status": 0
+        },
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+      }
+    },
+    {
+      "value": {
+        "error": {
+          "code": "clipboard_sync_disabled",
+          "status": 403
+        },
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+      }
+    },
+    {
+      "value": {
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+        "request": {
+          "body": null,
+          "method": "GET",
+          "path": "/v1/users/me/clipboard/keys?device_id=1a92f23852dc908d97316a3b13578281"
+        },
+        "state": {
+          "device_name": "合成设备名称",
+          "key_rounds": 2,
+          "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "operation": {
+            "device_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "op": "remove"
+          },
+          "phase": {
+            "phase": "keys"
+          },
+          "pruned": false,
+          "registered": false
+        }
+      }
+    },
+    {
+      "value": {
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+        "request": {
+          "body": null,
+          "method": "GET",
+          "path": "/v1/users/me/clipboard/keys?device_id=1a92f23852dc908d97316a3b13578281"
+        },
+        "state": {
+          "device_name": "合成设备名称",
+          "key_rounds": 1,
+          "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "operation": {
+            "device_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "op": "remove"
+          },
+          "phase": {
+            "phase": "final"
+          },
+          "pruned": false,
+          "registered": false
+        }
+      }
+    },
+    {
+      "value": {
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE.adbf2e90f1a25f07c0ed00dab2fe0111.AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI",
+        "request": {
+          "body": null,
+          "method": "GET",
+          "path": "/v1/users/me/clipboard/keys?device_id=1a92f23852dc908d97316a3b13578281"
+        },
+        "state": {
+          "device_name": "合成设备名称",
+          "key_rounds": 2,
+          "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE.adbf2e90f1a25f07c0ed00dab2fe0111.AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI",
+          "operation": {
+            "device_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "op": "remove"
+          },
+          "phase": {
+            "phase": "keys"
+          },
+          "pruned": false,
+          "registered": false
+        }
+      }
+    },
+    {
+      "value": {
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+        "request": {
+          "body": null,
+          "method": "GET",
+          "path": "/v1/users/me/clipboard/keys?device_id=1a92f23852dc908d97316a3b13578281"
+        },
+        "state": {
+          "device_name": "合成设备名称",
+          "key_rounds": 1,
+          "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "operation": {
+            "device_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "op": "remove"
+          },
+          "phase": {
+            "phase": "final"
+          },
+          "pruned": false,
+          "registered": false
+        }
+      }
+    },
+    {
+      "value": {
+        "error": {
+          "code": "synthetic_denied",
+          "status": 403
+        },
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+      }
+    },
+    {
+      "value": {
+        "error": {
+          "code": "invalid_response",
+          "status": 0
+        },
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+      }
+    },
+    {
+      "value": {
+        "error": {
+          "code": "invalid_response",
+          "status": 0
+        },
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+      }
+    },
+    {
+      "value": {
+        "done": {
+          "e2e": {
+            "code": "2394 0449 2387 6915",
+            "pending_devices": 0,
+            "status": "disabled",
+            "undecryptable": 0
+          },
+          "enabled": false,
+          "items": [],
+          "retention_days": 0
+        },
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+      }
+    },
+    {
+      "value": {
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+        "request": {
+          "body": null,
+          "method": "GET",
+          "path": "/v1/users/me/clipboard/keys?device_id=1a92f23852dc908d97316a3b13578281"
+        },
+        "state": {
+          "device_name": "合成设备名称",
+          "key_rounds": 2,
+          "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "operation": {
+            "op": "list",
+            "search": ""
+          },
+          "phase": {
+            "phase": "keys"
+          },
+          "pruned": false,
+          "registered": false
+        }
+      }
+    },
+    {
+      "value": {
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+        "request": {
+          "body": null,
+          "method": "GET",
+          "path": "/v1/users/me/clipboard/keys?device_id=1a92f23852dc908d97316a3b13578281"
+        },
+        "state": {
+          "device_name": "合成设备名称",
+          "key_rounds": 1,
+          "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "operation": {
+            "op": "list",
+            "search": ""
+          },
+          "phase": {
+            "phase": "final"
+          },
+          "pruned": false,
+          "registered": false
+        }
+      }
+    },
+    {
+      "value": {
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE.adbf2e90f1a25f07c0ed00dab2fe0111.AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI",
+        "request": {
+          "body": null,
+          "method": "GET",
+          "path": "/v1/users/me/clipboard/keys?device_id=1a92f23852dc908d97316a3b13578281"
+        },
+        "state": {
+          "device_name": "合成设备名称",
+          "key_rounds": 2,
+          "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE.adbf2e90f1a25f07c0ed00dab2fe0111.AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI",
+          "operation": {
+            "op": "list",
+            "search": ""
+          },
+          "phase": {
+            "phase": "keys"
+          },
+          "pruned": false,
+          "registered": false
+        }
+      }
+    },
+    {
+      "value": {
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+        "request": {
+          "body": null,
+          "method": "GET",
+          "path": "/v1/users/me/clipboard/keys?device_id=1a92f23852dc908d97316a3b13578281"
+        },
+        "state": {
+          "device_name": "合成设备名称",
+          "key_rounds": 1,
+          "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "operation": {
+            "op": "list",
+            "search": ""
+          },
+          "phase": {
+            "phase": "final"
+          },
+          "pruned": false,
+          "registered": false
+        }
+      }
+    },
+    {
+      "value": {
+        "error": {
+          "code": "synthetic_denied",
+          "status": 403
+        },
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+      }
+    },
+    {
+      "value": {
+        "error": {
+          "code": "invalid_response",
+          "status": 0
+        },
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+      }
+    },
+    {
+      "value": {
+        "error": {
+          "code": "invalid_response",
+          "status": 0
+        },
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+      }
+    },
+    {
+      "value": {
+        "done": {
+          "e2e": {
+            "code": "2394 0449 2387 6915",
+            "pending_devices": 0,
+            "status": "disabled",
+            "undecryptable": 0
+          },
+          "enabled": false,
+          "items": [],
+          "retention_days": 0
+        },
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+      }
+    },
+    {
+      "value": {
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+        "request": {
+          "body": null,
+          "method": "GET",
+          "path": "/v1/users/me/clipboard/keys?device_id=1a92f23852dc908d97316a3b13578281"
+        },
+        "state": {
+          "device_name": "合成设备名称",
+          "key_rounds": 2,
+          "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "operation": {
+            "op": "list",
+            "search": "合成查询"
+          },
+          "phase": {
+            "phase": "keys"
+          },
+          "pruned": false,
+          "registered": false
+        }
+      }
+    },
+    {
+      "value": {
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+        "request": {
+          "body": null,
+          "method": "GET",
+          "path": "/v1/users/me/clipboard/keys?device_id=1a92f23852dc908d97316a3b13578281"
+        },
+        "state": {
+          "device_name": "合成设备名称",
+          "key_rounds": 1,
+          "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "operation": {
+            "op": "list",
+            "search": "合成查询"
+          },
+          "phase": {
+            "phase": "final"
+          },
+          "pruned": false,
+          "registered": false
+        }
+      }
+    },
+    {
+      "value": {
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE.adbf2e90f1a25f07c0ed00dab2fe0111.AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI",
+        "request": {
+          "body": null,
+          "method": "GET",
+          "path": "/v1/users/me/clipboard/keys?device_id=1a92f23852dc908d97316a3b13578281"
+        },
+        "state": {
+          "device_name": "合成设备名称",
+          "key_rounds": 2,
+          "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE.adbf2e90f1a25f07c0ed00dab2fe0111.AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI",
+          "operation": {
+            "op": "list",
+            "search": "合成查询"
+          },
+          "phase": {
+            "phase": "keys"
+          },
+          "pruned": false,
+          "registered": false
+        }
+      }
+    },
+    {
+      "value": {
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+        "request": {
+          "body": null,
+          "method": "GET",
+          "path": "/v1/users/me/clipboard/keys?device_id=1a92f23852dc908d97316a3b13578281"
+        },
+        "state": {
+          "device_name": "合成设备名称",
+          "key_rounds": 1,
+          "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "operation": {
+            "op": "list",
+            "search": "合成查询"
+          },
+          "phase": {
+            "phase": "final"
+          },
+          "pruned": false,
+          "registered": false
+        }
+      }
+    },
+    {
+      "value": {
+        "error": {
+          "code": "synthetic_denied",
+          "status": 403
+        },
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+      }
+    },
+    {
+      "value": {
+        "error": {
+          "code": "invalid_response",
+          "status": 0
+        },
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+      }
+    },
+    {
+      "value": {
+        "error": {
+          "code": "invalid_response",
+          "status": 0
+        },
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+      }
+    },
+    {
+      "value": {
+        "error": {
+          "code": "clipboard_sync_disabled",
+          "status": 403
+        },
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+      }
+    },
+    {
+      "value": {
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+        "request": {
+          "body": null,
+          "method": "GET",
+          "path": "/v1/users/me/clipboard/keys?device_id=1a92f23852dc908d97316a3b13578281"
+        },
+        "state": {
+          "device_name": "合成设备名称",
+          "key_rounds": 2,
+          "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "operation": {
+            "op": "add",
+            "text": "合成剪贴板"
+          },
+          "phase": {
+            "phase": "keys"
+          },
+          "pruned": false,
+          "registered": false
+        }
+      }
+    },
+    {
+      "value": {
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+        "request": {
+          "body": null,
+          "method": "GET",
+          "path": "/v1/users/me/clipboard/keys?device_id=1a92f23852dc908d97316a3b13578281"
+        },
+        "state": {
+          "device_name": "合成设备名称",
+          "key_rounds": 1,
+          "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "operation": {
+            "op": "add",
+            "text": "合成剪贴板"
+          },
+          "phase": {
+            "phase": "final"
+          },
+          "pruned": false,
+          "registered": false
+        }
+      }
+    },
+    {
+      "value": {
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE.adbf2e90f1a25f07c0ed00dab2fe0111.AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI",
+        "request": {
+          "body": null,
+          "method": "GET",
+          "path": "/v1/users/me/clipboard/keys?device_id=1a92f23852dc908d97316a3b13578281"
+        },
+        "state": {
+          "device_name": "合成设备名称",
+          "key_rounds": 2,
+          "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE.adbf2e90f1a25f07c0ed00dab2fe0111.AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI",
+          "operation": {
+            "op": "add",
+            "text": "合成剪贴板"
+          },
+          "phase": {
+            "phase": "keys"
+          },
+          "pruned": false,
+          "registered": false
+        }
+      }
+    },
+    {
+      "value": {
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+        "request": {
+          "body": null,
+          "method": "GET",
+          "path": "/v1/users/me/clipboard/keys?device_id=1a92f23852dc908d97316a3b13578281"
+        },
+        "state": {
+          "device_name": "合成设备名称",
+          "key_rounds": 1,
+          "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "operation": {
+            "op": "add",
+            "text": "合成剪贴板"
+          },
+          "phase": {
+            "phase": "final"
+          },
+          "pruned": false,
+          "registered": false
+        }
+      }
+    },
+    {
+      "value": {
+        "error": {
+          "code": "synthetic_denied",
+          "status": 403
+        },
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+      }
+    },
+    {
+      "value": {
+        "error": {
+          "code": "invalid_response",
+          "status": 0
+        },
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+      }
+    },
+    {
+      "value": {
+        "error": {
+          "code": "invalid_response",
+          "status": 0
+        },
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+      }
+    },
+    {
+      "value": {
+        "error": {
+          "code": "clipboard_sync_disabled",
+          "status": 403
+        },
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+      }
+    },
+    {
+      "value": {
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+        "request": {
+          "body": null,
+          "method": "GET",
+          "path": "/v1/users/me/clipboard/keys?device_id=1a92f23852dc908d97316a3b13578281"
+        },
+        "state": {
+          "device_name": "合成设备名称",
+          "key_rounds": 2,
+          "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "operation": {
+            "op": "add",
+            "text": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+          },
+          "phase": {
+            "phase": "keys"
+          },
+          "pruned": false,
+          "registered": false
+        }
+      }
+    },
+    {
+      "value": {
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+        "request": {
+          "body": null,
+          "method": "GET",
+          "path": "/v1/users/me/clipboard/keys?device_id=1a92f23852dc908d97316a3b13578281"
+        },
+        "state": {
+          "device_name": "合成设备名称",
+          "key_rounds": 1,
+          "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "operation": {
+            "op": "add",
+            "text": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+          },
+          "phase": {
+            "phase": "final"
+          },
+          "pruned": false,
+          "registered": false
+        }
+      }
+    },
+    {
+      "value": {
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE.adbf2e90f1a25f07c0ed00dab2fe0111.AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI",
+        "request": {
+          "body": null,
+          "method": "GET",
+          "path": "/v1/users/me/clipboard/keys?device_id=1a92f23852dc908d97316a3b13578281"
+        },
+        "state": {
+          "device_name": "合成设备名称",
+          "key_rounds": 2,
+          "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE.adbf2e90f1a25f07c0ed00dab2fe0111.AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI",
+          "operation": {
+            "op": "add",
+            "text": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+          },
+          "phase": {
+            "phase": "keys"
+          },
+          "pruned": false,
+          "registered": false
+        }
+      }
+    },
+    {
+      "value": {
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+        "request": {
+          "body": null,
+          "method": "GET",
+          "path": "/v1/users/me/clipboard/keys?device_id=1a92f23852dc908d97316a3b13578281"
+        },
+        "state": {
+          "device_name": "合成设备名称",
+          "key_rounds": 1,
+          "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "operation": {
+            "op": "add",
+            "text": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+          },
+          "phase": {
+            "phase": "final"
+          },
+          "pruned": false,
+          "registered": false
+        }
+      }
+    },
+    {
+      "value": {
+        "error": {
+          "code": "synthetic_denied",
+          "status": 403
+        },
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+      }
+    },
+    {
+      "value": {
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+        "request": {
+          "body": "{\"name\":\"合成设备名称\",\"public_key\":\"pOCSkrZRwni5dyxWn1-puxPZBrRqtoyd-dwrRAn4ogk\"}",
+          "method": "PUT",
+          "path": "/v1/users/me/learning/devices/1a92f23852dc908d97316a3b13578281"
+        },
+        "state": {
+          "device_name": "合成设备名称",
+          "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "operation": {
+            "op": "status"
+          },
+          "phase": {
+            "phase": "register"
+          },
+          "registered": true,
+          "state_rounds": 1
+        }
+      }
+    },
+    {
+      "value": {
+        "error": {
+          "code": "invalid_response",
+          "status": 0
+        },
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+      }
+    },
+    {
+      "value": {
+        "error": {
+          "code": "synthetic_denied",
+          "status": 403
+        },
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+      }
+    },
+    {
+      "value": {
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+        "request": {
+          "body": "{\"name\":\"合成设备名称\",\"public_key\":\"pOCSkrZRwni5dyxWn1-puxPZBrRqtoyd-dwrRAn4ogk\"}",
+          "method": "PUT",
+          "path": "/v1/users/me/learning/devices/1a92f23852dc908d97316a3b13578281"
+        },
+        "state": {
+          "device_name": "合成设备名称",
+          "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "operation": {
+            "op": "reset"
+          },
+          "phase": {
+            "phase": "register"
+          },
+          "registered": true,
+          "state_rounds": 1
+        }
+      }
+    },
+    {
+      "value": {
+        "error": {
+          "code": "invalid_response",
+          "status": 0
+        },
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+      }
+    },
+    {
+      "value": {
+        "error": {
+          "code": "synthetic_denied",
+          "status": 403
+        },
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+      }
+    },
+    {
+      "value": {
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+        "request": {
+          "body": "{\"name\":\"合成设备名称\",\"public_key\":\"pOCSkrZRwni5dyxWn1-puxPZBrRqtoyd-dwrRAn4ogk\"}",
+          "method": "PUT",
+          "path": "/v1/users/me/learning/devices/1a92f23852dc908d97316a3b13578281"
+        },
+        "state": {
+          "device_name": "合成设备名称",
+          "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "operation": {
+            "device_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "op": "approve"
+          },
+          "phase": {
+            "phase": "register"
+          },
+          "registered": true,
+          "state_rounds": 1
+        }
+      }
+    },
+    {
+      "value": {
+        "error": {
+          "code": "invalid_response",
+          "status": 0
+        },
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+      }
+    },
+    {
+      "value": {
+        "error": {
+          "code": "synthetic_denied",
+          "status": 403
+        },
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+      }
+    },
+    {
+      "value": {
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+        "request": {
+          "body": null,
+          "method": "GET",
+          "path": "/v1/users/me/learning?device_id=1a92f23852dc908d97316a3b13578281"
+        },
+        "state": {
+          "device_name": "合成设备名称",
+          "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "operation": {
+            "device_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "op": "reject"
+          },
+          "phase": {
+            "approved": null,
+            "phase": "final"
+          },
+          "registered": false,
+          "state_rounds": 0
+        }
+      }
+    },
+    {
+      "value": {
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+        "request": {
+          "body": null,
+          "method": "GET",
+          "path": "/v1/users/me/learning?device_id=1a92f23852dc908d97316a3b13578281"
+        },
+        "state": {
+          "device_name": "合成设备名称",
+          "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "operation": {
+            "device_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "op": "reject"
+          },
+          "phase": {
+            "approved": null,
+            "phase": "final"
+          },
+          "registered": false,
+          "state_rounds": 0
+        }
+      }
+    },
+    {
+      "value": {
+        "error": {
+          "code": "synthetic_denied",
+          "status": 403
+        },
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+      }
+    },
+    {
+      "value": {
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+        "request": {
+          "body": "{\"name\":\"合成设备名称\",\"public_key\":\"pOCSkrZRwni5dyxWn1-puxPZBrRqtoyd-dwrRAn4ogk\"}",
+          "method": "PUT",
+          "path": "/v1/users/me/learning/devices/1a92f23852dc908d97316a3b13578281"
+        },
+        "state": {
+          "device_name": "合成设备名称",
+          "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "operation": {
+            "device_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "op": "remove"
+          },
+          "phase": {
+            "phase": "register"
+          },
+          "registered": true,
+          "state_rounds": 1
+        }
+      }
+    },
+    {
+      "value": {
+        "error": {
+          "code": "invalid_response",
+          "status": 0
+        },
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+      }
+    },
+    {
+      "value": {
+        "error": {
+          "code": "synthetic_denied",
+          "status": 403
+        },
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+      }
+    },
+    {
+      "value": {
+        "done": {
+          "code": "3799 5882 9735 3363",
+          "device_id": "1a92f23852dc908d97316a3b13578281",
+          "status": "disabled"
+        },
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+      }
+    },
+    {
+      "value": {
+        "done": {
+          "code": "3799 5882 9735 3363",
+          "device_id": "1a92f23852dc908d97316a3b13578281",
+          "status": "disabled"
+        },
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+      }
+    },
+    {
+      "value": {
+        "done": {
+          "code": "2394 0449 2387 6915",
+          "device_id": "1a92f23852dc908d97316a3b13578281",
+          "devices": [],
+          "enabled": false,
+          "status": "disabled"
+        },
+        "keystore": "v1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+      }
+    }
+  ],
+  "native_confirmations": {
+    "linux": {
+      "msime_client_services": "49bf7c7d77258dae8ece96094d6f426f85322e823fad7597478f000c1e665af6",
+      "serde": "8fa2c1c175c628f04a14c0d5c4b53322255a13154ec317fcd827512833a857eb",
+      "serde_json": "0a3cd0cb817b82f04813865dc8934fd71ace3b87d1d3e1b980d95742d175bac7",
+      "msime_client_core": "0d0be938dcad6b735882c980692e9e28fac6656f97aff7169760c66e0cffa47d",
+      "oracle": "e2e1fcc74942cb3ddd8c69c9f49b21e721bc0cad313a2a0fce717eba698d4c67"
+    },
+    "darwin": {
+      "msime_client_services": "4b9503a8c8d877a36594b008d63f24cee25dc3d3740a061e2ffba9b0c6a9aa11",
+      "serde": "e1f08455f1d77bb09fcc5e83e6481edf97d91a2d46ae9158dd089cb1fc7b7d30",
+      "serde_json": "a16d13ac968da25508b9b6d64703de188f5653a7139906ed0a5b436201ac80c9",
+      "msime_client_core": "caec872cae542f85f6ece968de95b6fb13870a1148e4ffd30628f2dc60fa4c34",
+      "oracle": "302d1b56bb8782b71a1f7e427ed2214aaebeaa641c5bbb48cabba7ba57c5cfeb"
+    }
+  },
+  "sha256": {
+    "tools/netx-golden/e2e_codec.rs": "60a798d3e330ee4a977161256b49ca99b50a476dd75aee096bd4a0b6b391d6fd"
+  }
+}

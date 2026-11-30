@@ -1,0 +1,25 @@
+title:
+  message: 发送哪些内容
+  description: The page's title in the navigation and its header.
+keywords:
+  message: 匿名 使用统计 遥测 隐私 上报
+  description: Space-separated words settings search also finds the page by.
+sendGroup: 发送什么
+sendActive: 每天最多一条活跃记录
+sendSession: 输入法进程结束或崩溃后一条会话记录
+sendCrash: 崩溃时另带错误摘要和调用栈
+sendCrashHelp: 模块路径只保留文件名。
+containsGroup: 每条包含
+containsEvent: 随机事件 id、类型、平台和版本号
+containsInstall: 本机随机生成的安装 id
+excludesGroup: 不包含
+excludesInput: 输入内容、候选和剪贴板
+excludesAccount: 账号、设备硬件和用户目录信息
+otherGroup: 其他
+otherDefault: 默认开启
+otherDefaultHelp: 可随时在「关于」里关闭。
+otherRetry: 发送失败时
+otherRetryHelp: 在本机最多保留 64 条，稍后重试。
+otherOff: 关闭后
+otherOffHelp: 不再发送，并清空尚未发送的记录。
+otherEndpoint: 发送地址

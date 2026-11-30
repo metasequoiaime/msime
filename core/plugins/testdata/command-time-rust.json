@@ -1,0 +1,1982 @@
+[
+  {
+    "december": null,
+    "format": "% ",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%!",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%\"",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%#",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%$",
+    "september": null
+  },
+  {
+    "december": "%",
+    "format": "%%",
+    "september": "%"
+  },
+  {
+    "december": null,
+    "format": "%&",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%'",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%(",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%)",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%*",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%+",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%,",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%-",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%.",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%/",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%0",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%1",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%2",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%3",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%4",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%5",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%6",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%7",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%8",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%9",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%:",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%;",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%<",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%=",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%>",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%?",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%@",
+    "september": null
+  },
+  {
+    "december": "Wednesday",
+    "format": "%A",
+    "september": "Wednesday"
+  },
+  {
+    "december": "December",
+    "format": "%B",
+    "september": "September"
+  },
+  {
+    "december": "20",
+    "format": "%C",
+    "september": "20"
+  },
+  {
+    "december": "12/30/26",
+    "format": "%D",
+    "september": "09/30/26"
+  },
+  {
+    "december": null,
+    "format": "%E",
+    "september": null
+  },
+  {
+    "december": "2026-12-30",
+    "format": "%F",
+    "september": "2026-09-30"
+  },
+  {
+    "december": "2026",
+    "format": "%G",
+    "september": "2026"
+  },
+  {
+    "december": "23",
+    "format": "%H",
+    "september": "23"
+  },
+  {
+    "december": "11",
+    "format": "%I",
+    "september": "11"
+  },
+  {
+    "december": null,
+    "format": "%J",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%K",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%L",
+    "september": null
+  },
+  {
+    "december": "59",
+    "format": "%M",
+    "september": "59"
+  },
+  {
+    "december": null,
+    "format": "%N",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%O",
+    "september": null
+  },
+  {
+    "december": "pm",
+    "format": "%P",
+    "september": "pm"
+  },
+  {
+    "december": null,
+    "format": "%Q",
+    "september": null
+  },
+  {
+    "december": "23:59",
+    "format": "%R",
+    "september": "23:59"
+  },
+  {
+    "december": "59",
+    "format": "%S",
+    "september": "59"
+  },
+  {
+    "december": "23:59:59",
+    "format": "%T",
+    "september": "23:59:59"
+  },
+  {
+    "december": "52",
+    "format": "%U",
+    "september": "39"
+  },
+  {
+    "december": "53",
+    "format": "%V",
+    "september": "40"
+  },
+  {
+    "december": "52",
+    "format": "%W",
+    "september": "39"
+  },
+  {
+    "december": "23:59:59",
+    "format": "%X",
+    "september": "23:59:59"
+  },
+  {
+    "december": "2026",
+    "format": "%Y",
+    "september": "2026"
+  },
+  {
+    "december": null,
+    "format": "%Z",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%[",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%\\",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%]",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%^",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%_",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%`",
+    "september": null
+  },
+  {
+    "december": "Wed",
+    "format": "%a",
+    "september": "Wed"
+  },
+  {
+    "december": "Dec",
+    "format": "%b",
+    "september": "Sep"
+  },
+  {
+    "december": "Wed Dec 30 23:59:59 2026",
+    "format": "%c",
+    "september": "Wed Sep 30 23:59:59 2026"
+  },
+  {
+    "december": "30",
+    "format": "%d",
+    "september": "30"
+  },
+  {
+    "december": "30",
+    "format": "%e",
+    "september": "30"
+  },
+  {
+    "december": null,
+    "format": "%f",
+    "september": null
+  },
+  {
+    "december": "26",
+    "format": "%g",
+    "september": "26"
+  },
+  {
+    "december": "Dec",
+    "format": "%h",
+    "september": "Sep"
+  },
+  {
+    "december": null,
+    "format": "%i",
+    "september": null
+  },
+  {
+    "december": "364",
+    "format": "%j",
+    "september": "273"
+  },
+  {
+    "december": "23",
+    "format": "%k",
+    "september": "23"
+  },
+  {
+    "december": "11",
+    "format": "%l",
+    "september": "11"
+  },
+  {
+    "december": "12",
+    "format": "%m",
+    "september": "09"
+  },
+  {
+    "december": "\n",
+    "format": "%n",
+    "september": "\n"
+  },
+  {
+    "december": null,
+    "format": "%o",
+    "september": null
+  },
+  {
+    "december": "PM",
+    "format": "%p",
+    "september": "PM"
+  },
+  {
+    "december": null,
+    "format": "%q",
+    "september": null
+  },
+  {
+    "december": "11:59:59 PM",
+    "format": "%r",
+    "september": "11:59:59 PM"
+  },
+  {
+    "december": null,
+    "format": "%s",
+    "september": null
+  },
+  {
+    "december": "\t",
+    "format": "%t",
+    "september": "\t"
+  },
+  {
+    "december": "3",
+    "format": "%u",
+    "september": "3"
+  },
+  {
+    "december": null,
+    "format": "%v",
+    "september": null
+  },
+  {
+    "december": "4",
+    "format": "%w",
+    "september": "4"
+  },
+  {
+    "december": "12/30/26",
+    "format": "%x",
+    "september": "09/30/26"
+  },
+  {
+    "december": "26",
+    "format": "%y",
+    "september": "26"
+  },
+  {
+    "december": null,
+    "format": "%z",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%{",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%|",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%}",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%~",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%_ ",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%_!",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%_\"",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%_#",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%_$",
+    "september": null
+  },
+  {
+    "december": "%",
+    "format": "%_%",
+    "september": "%"
+  },
+  {
+    "december": null,
+    "format": "%_&",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%_'",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%_(",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%_)",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%_*",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%_+",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%_,",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%_-",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%_.",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%_/",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%_0",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%_1",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%_2",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%_3",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%_4",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%_5",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%_6",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%_7",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%_8",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%_9",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%_:",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%_;",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%_<",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%_=",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%_>",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%_?",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%_@",
+    "september": null
+  },
+  {
+    "december": "Wednesday",
+    "format": "%_A",
+    "september": "Wednesday"
+  },
+  {
+    "december": "December",
+    "format": "%_B",
+    "september": "September"
+  },
+  {
+    "december": "20",
+    "format": "%_C",
+    "september": "20"
+  },
+  {
+    "december": "12/30/26",
+    "format": "%_D",
+    "september": "09/30/26"
+  },
+  {
+    "december": null,
+    "format": "%_E",
+    "september": null
+  },
+  {
+    "december": "2026-12-30",
+    "format": "%_F",
+    "september": "2026-09-30"
+  },
+  {
+    "december": "2026",
+    "format": "%_G",
+    "september": "2026"
+  },
+  {
+    "december": "23",
+    "format": "%_H",
+    "september": "23"
+  },
+  {
+    "december": "11",
+    "format": "%_I",
+    "september": "11"
+  },
+  {
+    "december": null,
+    "format": "%_J",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%_K",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%_L",
+    "september": null
+  },
+  {
+    "december": "59",
+    "format": "%_M",
+    "september": "59"
+  },
+  {
+    "december": null,
+    "format": "%_N",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%_O",
+    "september": null
+  },
+  {
+    "december": "pm",
+    "format": "%_P",
+    "september": "pm"
+  },
+  {
+    "december": null,
+    "format": "%_Q",
+    "september": null
+  },
+  {
+    "december": "23:59",
+    "format": "%_R",
+    "september": "23:59"
+  },
+  {
+    "december": "59",
+    "format": "%_S",
+    "september": "59"
+  },
+  {
+    "december": "23:59:59",
+    "format": "%_T",
+    "september": "23:59:59"
+  },
+  {
+    "december": "52",
+    "format": "%_U",
+    "september": "39"
+  },
+  {
+    "december": "53",
+    "format": "%_V",
+    "september": "40"
+  },
+  {
+    "december": "52",
+    "format": "%_W",
+    "september": "39"
+  },
+  {
+    "december": "23:59:59",
+    "format": "%_X",
+    "september": "23:59:59"
+  },
+  {
+    "december": "2026",
+    "format": "%_Y",
+    "september": "2026"
+  },
+  {
+    "december": null,
+    "format": "%_Z",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%_[",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%_\\",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%_]",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%_^",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%__",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%_`",
+    "september": null
+  },
+  {
+    "december": "Wed",
+    "format": "%_a",
+    "september": "Wed"
+  },
+  {
+    "december": "Dec",
+    "format": "%_b",
+    "september": "Sep"
+  },
+  {
+    "december": "Wed Dec 30 23:59:59 2026",
+    "format": "%_c",
+    "september": "Wed Sep 30 23:59:59 2026"
+  },
+  {
+    "december": "30",
+    "format": "%_d",
+    "september": "30"
+  },
+  {
+    "december": "30",
+    "format": "%_e",
+    "september": "30"
+  },
+  {
+    "december": null,
+    "format": "%_f",
+    "september": null
+  },
+  {
+    "december": "26",
+    "format": "%_g",
+    "september": "26"
+  },
+  {
+    "december": "Dec",
+    "format": "%_h",
+    "september": "Sep"
+  },
+  {
+    "december": null,
+    "format": "%_i",
+    "september": null
+  },
+  {
+    "december": "364",
+    "format": "%_j",
+    "september": "273"
+  },
+  {
+    "december": "23",
+    "format": "%_k",
+    "september": "23"
+  },
+  {
+    "december": "11",
+    "format": "%_l",
+    "september": "11"
+  },
+  {
+    "december": "12",
+    "format": "%_m",
+    "september": " 9"
+  },
+  {
+    "december": "\n",
+    "format": "%_n",
+    "september": "\n"
+  },
+  {
+    "december": null,
+    "format": "%_o",
+    "september": null
+  },
+  {
+    "december": "PM",
+    "format": "%_p",
+    "september": "PM"
+  },
+  {
+    "december": null,
+    "format": "%_q",
+    "september": null
+  },
+  {
+    "december": "11:59:59 PM",
+    "format": "%_r",
+    "september": "11:59:59 PM"
+  },
+  {
+    "december": null,
+    "format": "%_s",
+    "september": null
+  },
+  {
+    "december": "\t",
+    "format": "%_t",
+    "september": "\t"
+  },
+  {
+    "december": "3",
+    "format": "%_u",
+    "september": "3"
+  },
+  {
+    "december": null,
+    "format": "%_v",
+    "september": null
+  },
+  {
+    "december": "4",
+    "format": "%_w",
+    "september": "4"
+  },
+  {
+    "december": "12/30/26",
+    "format": "%_x",
+    "september": "09/30/26"
+  },
+  {
+    "december": "26",
+    "format": "%_y",
+    "september": "26"
+  },
+  {
+    "december": null,
+    "format": "%_z",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%_{",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%_|",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%_}",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%_~",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%- ",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%-!",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%-\"",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%-#",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%-$",
+    "september": null
+  },
+  {
+    "december": "%",
+    "format": "%-%",
+    "september": "%"
+  },
+  {
+    "december": null,
+    "format": "%-&",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%-'",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%-(",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%-)",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%-*",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%-+",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%-,",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%--",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%-.",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%-/",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%-0",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%-1",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%-2",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%-3",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%-4",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%-5",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%-6",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%-7",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%-8",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%-9",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%-:",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%-;",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%-<",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%-=",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%->",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%-?",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%-@",
+    "september": null
+  },
+  {
+    "december": "Wednesday",
+    "format": "%-A",
+    "september": "Wednesday"
+  },
+  {
+    "december": "December",
+    "format": "%-B",
+    "september": "September"
+  },
+  {
+    "december": "20",
+    "format": "%-C",
+    "september": "20"
+  },
+  {
+    "december": "12/30/26",
+    "format": "%-D",
+    "september": "09/30/26"
+  },
+  {
+    "december": null,
+    "format": "%-E",
+    "september": null
+  },
+  {
+    "december": "2026-12-30",
+    "format": "%-F",
+    "september": "2026-09-30"
+  },
+  {
+    "december": "2026",
+    "format": "%-G",
+    "september": "2026"
+  },
+  {
+    "december": "23",
+    "format": "%-H",
+    "september": "23"
+  },
+  {
+    "december": "11",
+    "format": "%-I",
+    "september": "11"
+  },
+  {
+    "december": null,
+    "format": "%-J",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%-K",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%-L",
+    "september": null
+  },
+  {
+    "december": "59",
+    "format": "%-M",
+    "september": "59"
+  },
+  {
+    "december": null,
+    "format": "%-N",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%-O",
+    "september": null
+  },
+  {
+    "december": "pm",
+    "format": "%-P",
+    "september": "pm"
+  },
+  {
+    "december": null,
+    "format": "%-Q",
+    "september": null
+  },
+  {
+    "december": "23:59",
+    "format": "%-R",
+    "september": "23:59"
+  },
+  {
+    "december": "59",
+    "format": "%-S",
+    "september": "59"
+  },
+  {
+    "december": "23:59:59",
+    "format": "%-T",
+    "september": "23:59:59"
+  },
+  {
+    "december": "52",
+    "format": "%-U",
+    "september": "39"
+  },
+  {
+    "december": "53",
+    "format": "%-V",
+    "september": "40"
+  },
+  {
+    "december": "52",
+    "format": "%-W",
+    "september": "39"
+  },
+  {
+    "december": "23:59:59",
+    "format": "%-X",
+    "september": "23:59:59"
+  },
+  {
+    "december": "2026",
+    "format": "%-Y",
+    "september": "2026"
+  },
+  {
+    "december": null,
+    "format": "%-Z",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%-[",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%-\\",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%-]",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%-^",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%-_",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%-`",
+    "september": null
+  },
+  {
+    "december": "Wed",
+    "format": "%-a",
+    "september": "Wed"
+  },
+  {
+    "december": "Dec",
+    "format": "%-b",
+    "september": "Sep"
+  },
+  {
+    "december": "Wed Dec 30 23:59:59 2026",
+    "format": "%-c",
+    "september": "Wed Sep 30 23:59:59 2026"
+  },
+  {
+    "december": "30",
+    "format": "%-d",
+    "september": "30"
+  },
+  {
+    "december": "30",
+    "format": "%-e",
+    "september": "30"
+  },
+  {
+    "december": null,
+    "format": "%-f",
+    "september": null
+  },
+  {
+    "december": "26",
+    "format": "%-g",
+    "september": "26"
+  },
+  {
+    "december": "Dec",
+    "format": "%-h",
+    "september": "Sep"
+  },
+  {
+    "december": null,
+    "format": "%-i",
+    "september": null
+  },
+  {
+    "december": "364",
+    "format": "%-j",
+    "september": "273"
+  },
+  {
+    "december": "23",
+    "format": "%-k",
+    "september": "23"
+  },
+  {
+    "december": "11",
+    "format": "%-l",
+    "september": "11"
+  },
+  {
+    "december": "12",
+    "format": "%-m",
+    "september": "9"
+  },
+  {
+    "december": "\n",
+    "format": "%-n",
+    "september": "\n"
+  },
+  {
+    "december": null,
+    "format": "%-o",
+    "september": null
+  },
+  {
+    "december": "PM",
+    "format": "%-p",
+    "september": "PM"
+  },
+  {
+    "december": null,
+    "format": "%-q",
+    "september": null
+  },
+  {
+    "december": "11:59:59 PM",
+    "format": "%-r",
+    "september": "11:59:59 PM"
+  },
+  {
+    "december": null,
+    "format": "%-s",
+    "september": null
+  },
+  {
+    "december": "\t",
+    "format": "%-t",
+    "september": "\t"
+  },
+  {
+    "december": "3",
+    "format": "%-u",
+    "september": "3"
+  },
+  {
+    "december": null,
+    "format": "%-v",
+    "september": null
+  },
+  {
+    "december": "4",
+    "format": "%-w",
+    "september": "4"
+  },
+  {
+    "december": "12/30/26",
+    "format": "%-x",
+    "september": "09/30/26"
+  },
+  {
+    "december": "26",
+    "format": "%-y",
+    "september": "26"
+  },
+  {
+    "december": null,
+    "format": "%-z",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%-{",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%-|",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%-}",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%-~",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%0 ",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%0!",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%0\"",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%0#",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%0$",
+    "september": null
+  },
+  {
+    "december": "%",
+    "format": "%0%",
+    "september": "%"
+  },
+  {
+    "december": null,
+    "format": "%0&",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%0'",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%0(",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%0)",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%0*",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%0+",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%0,",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%0-",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%0.",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%0/",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%00",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%01",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%02",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%03",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%04",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%05",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%06",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%07",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%08",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%09",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%0:",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%0;",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%0<",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%0=",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%0>",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%0?",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%0@",
+    "september": null
+  },
+  {
+    "december": "Wednesday",
+    "format": "%0A",
+    "september": "Wednesday"
+  },
+  {
+    "december": "December",
+    "format": "%0B",
+    "september": "September"
+  },
+  {
+    "december": "20",
+    "format": "%0C",
+    "september": "20"
+  },
+  {
+    "december": "12/30/26",
+    "format": "%0D",
+    "september": "09/30/26"
+  },
+  {
+    "december": null,
+    "format": "%0E",
+    "september": null
+  },
+  {
+    "december": "2026-12-30",
+    "format": "%0F",
+    "september": "2026-09-30"
+  },
+  {
+    "december": "2026",
+    "format": "%0G",
+    "september": "2026"
+  },
+  {
+    "december": "23",
+    "format": "%0H",
+    "september": "23"
+  },
+  {
+    "december": "11",
+    "format": "%0I",
+    "september": "11"
+  },
+  {
+    "december": null,
+    "format": "%0J",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%0K",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%0L",
+    "september": null
+  },
+  {
+    "december": "59",
+    "format": "%0M",
+    "september": "59"
+  },
+  {
+    "december": null,
+    "format": "%0N",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%0O",
+    "september": null
+  },
+  {
+    "december": "pm",
+    "format": "%0P",
+    "september": "pm"
+  },
+  {
+    "december": null,
+    "format": "%0Q",
+    "september": null
+  },
+  {
+    "december": "23:59",
+    "format": "%0R",
+    "september": "23:59"
+  },
+  {
+    "december": "59",
+    "format": "%0S",
+    "september": "59"
+  },
+  {
+    "december": "23:59:59",
+    "format": "%0T",
+    "september": "23:59:59"
+  },
+  {
+    "december": "52",
+    "format": "%0U",
+    "september": "39"
+  },
+  {
+    "december": "53",
+    "format": "%0V",
+    "september": "40"
+  },
+  {
+    "december": "52",
+    "format": "%0W",
+    "september": "39"
+  },
+  {
+    "december": "23:59:59",
+    "format": "%0X",
+    "september": "23:59:59"
+  },
+  {
+    "december": "2026",
+    "format": "%0Y",
+    "september": "2026"
+  },
+  {
+    "december": null,
+    "format": "%0Z",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%0[",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%0\\",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%0]",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%0^",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%0_",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%0`",
+    "september": null
+  },
+  {
+    "december": "Wed",
+    "format": "%0a",
+    "september": "Wed"
+  },
+  {
+    "december": "Dec",
+    "format": "%0b",
+    "september": "Sep"
+  },
+  {
+    "december": "Wed Dec 30 23:59:59 2026",
+    "format": "%0c",
+    "september": "Wed Sep 30 23:59:59 2026"
+  },
+  {
+    "december": "30",
+    "format": "%0d",
+    "september": "30"
+  },
+  {
+    "december": "30",
+    "format": "%0e",
+    "september": "30"
+  },
+  {
+    "december": null,
+    "format": "%0f",
+    "september": null
+  },
+  {
+    "december": "26",
+    "format": "%0g",
+    "september": "26"
+  },
+  {
+    "december": "Dec",
+    "format": "%0h",
+    "september": "Sep"
+  },
+  {
+    "december": null,
+    "format": "%0i",
+    "september": null
+  },
+  {
+    "december": "364",
+    "format": "%0j",
+    "september": "273"
+  },
+  {
+    "december": "23",
+    "format": "%0k",
+    "september": "23"
+  },
+  {
+    "december": "11",
+    "format": "%0l",
+    "september": "11"
+  },
+  {
+    "december": "12",
+    "format": "%0m",
+    "september": "09"
+  },
+  {
+    "december": "\n",
+    "format": "%0n",
+    "september": "\n"
+  },
+  {
+    "december": null,
+    "format": "%0o",
+    "september": null
+  },
+  {
+    "december": "PM",
+    "format": "%0p",
+    "september": "PM"
+  },
+  {
+    "december": null,
+    "format": "%0q",
+    "september": null
+  },
+  {
+    "december": "11:59:59 PM",
+    "format": "%0r",
+    "september": "11:59:59 PM"
+  },
+  {
+    "december": null,
+    "format": "%0s",
+    "september": null
+  },
+  {
+    "december": "\t",
+    "format": "%0t",
+    "september": "\t"
+  },
+  {
+    "december": "3",
+    "format": "%0u",
+    "september": "3"
+  },
+  {
+    "december": null,
+    "format": "%0v",
+    "september": null
+  },
+  {
+    "december": "4",
+    "format": "%0w",
+    "september": "4"
+  },
+  {
+    "december": "12/30/26",
+    "format": "%0x",
+    "september": "09/30/26"
+  },
+  {
+    "december": "26",
+    "format": "%0y",
+    "september": "26"
+  },
+  {
+    "december": null,
+    "format": "%0z",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%0{",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%0|",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%0}",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%0~",
+    "september": null
+  },
+  {
+    "december": "",
+    "format": "",
+    "september": ""
+  },
+  {
+    "december": "plain合成",
+    "format": "plain合成",
+    "september": "plain合成"
+  },
+  {
+    "december": null,
+    "format": "%",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%_",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%-",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%0",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%00d",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%_-d",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%10d",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%:z",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%Ec",
+    "september": null
+  },
+  {
+    "december": null,
+    "format": "%Od",
+    "september": null
+  },
+  {
+    "december": "2026/12/30 23:59:59",
+    "format": "%Y/%m/%d %H:%M:%S",
+    "september": "2026/09/30 23:59:59"
+  },
+  {
+    "december": "December 12 Wednesday 4 3 52 52 53",
+    "format": "%B %-m %A %w %u %U %W %V",
+    "september": "September 9 Wednesday 4 3 39 39 40"
+  },
+  {
+    "december": "%literal",
+    "format": "%%literal",
+    "september": "%literal"
+  },
+  {
+    "december": null,
+    "format": "%.3f",
+    "september": null
+  }
+]

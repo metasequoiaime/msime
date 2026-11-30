@@ -1,0 +1,3 @@
+# The NSGo settings AAR's assets, unpacked by apps/settings-nsgo/packaging/android/unpack.sh for each build.
+*
+!.gitignore

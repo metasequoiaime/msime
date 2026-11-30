@@ -9,6 +9,7 @@ rust-version.workspace = true
 
 [dependencies]
 msime-client-base = { path = "../client-base" }
+msime-engine-runtime = { path = "../engine-runtime", features = ["clipboard-codec"] }
 msime-path-trust = { path = "../path-trust" }
 serde.workspace = true
 serde_json.workspace = true

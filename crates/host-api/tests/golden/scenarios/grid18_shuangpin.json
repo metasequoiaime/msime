@@ -1,0 +1,42 @@
+{
+ "name": "grid18_shuangpin",
+ "source": "crates/host-api/src/tests.rs:eighteen_key_shuangpin_grid_commits_without_replacing_hardware_letters",
+ "surface": "touch",
+ "fixture": {
+  "databases": {
+   "msime-pinyin.db": "CREATE TABLE tbl_1_n(key TEXT,jp TEXT,value TEXT,weight INTEGER);INSERT INTO tbl_1_n VALUES('ni','n','你',100);CREATE TABLE tbl_1_b(key TEXT,jp TEXT,value TEXT,weight INTEGER);INSERT INTO tbl_1_b VALUES('bo','b','波',90);CREATE TABLE tbl_1_h(key TEXT,jp TEXT,value TEXT,weight INTEGER);INSERT INTO tbl_1_h VALUES('hao','h','好',100);CREATE TABLE tbl_2_n(key TEXT,jp TEXT,value TEXT,weight INTEGER);INSERT INTO tbl_2_n VALUES('ni''hao','nh','你好',200);CREATE TABLE tbl_2_b(key TEXT,jp TEXT,value TEXT,weight INTEGER);INSERT INTO tbl_2_b VALUES('bo''hao','bh','波好',150);"
+  },
+  "files": {
+   "resources/msime-wubi.db": ""
+  }
+ },
+ "options": {
+  "preferences": {
+   "default_ime_mode": "chinese",
+   "scheme": "shuangpin",
+   "learning": false
+  }
+ },
+ "steps": [
+  {
+   "op": "focus",
+   "arg": true
+  },
+  {
+   "op": "set_key_grid",
+   "arg": 5
+  },
+  {
+   "op": "grid_key",
+   "arg": "nihc"
+  },
+  {
+   "op": "command",
+   "arg": "commit_candidate"
+  },
+  {
+   "op": "set_key_grid",
+   "arg": 4
+  }
+ ]
+}

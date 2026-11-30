@@ -1,6 +1,8 @@
 //! Integrations shared by the three desktop hosts.
 
-#[cfg(any(target_os = "linux", target_os = "macos", test))]
+// Only the macOS data-directory move uses these helpers now; the Linux move lives in `msime_client_services::linux_data_directory`. Test builds elsewhere keep the module so its tests still run.
+#[cfg(any(target_os = "macos", test))]
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub(crate) mod desktop_data_directory;
 
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]

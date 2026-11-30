@@ -54,6 +54,8 @@ pub struct BackendAccountSession<A: AccountApi, S: AccountSessionStorage> {
     state: Mutex<SessionState>,
     /// Cancel flag of the Google browser sign-in in progress, if any. It lives outside `state` because the sign-in waits on the browser for minutes without holding the session lock.
     google_sign_in: Mutex<Option<Arc<AtomicBool>>>,
+    #[cfg(test)]
+    saved_at_unix_ms: Option<u64>,
 }
 
 impl<A: AccountApi, S: AccountSessionStorage> BackendAccountSession<A, S> {
@@ -68,7 +70,30 @@ impl<A: AccountApi, S: AccountSessionStorage> BackendAccountSession<A, S> {
                 refresh: None,
             }),
             google_sign_in: Mutex::new(None),
+            #[cfg(test)]
+            saved_at_unix_ms: None,
         }
+    }
+
+    fn saved_session(
+        &self,
+        tokens: AccountTokens,
+        session_id: Option<uuid::Uuid>,
+    ) -> Result<SavedAccountSession, AccountError> {
+        let now = unix_ms()?;
+        // 升级回归显式指定两次签发时刻；正式构建始终使用系统时钟，不包含测试字段。
+        #[cfg(test)]
+        let now = self.saved_at_unix_ms.unwrap_or(now);
+        let duration = tokens
+            .expires_in
+            .checked_mul(1000)
+            .ok_or(AccountError::Unavailable)?;
+        let expires_at_unix_ms = now.checked_add(duration).ok_or(AccountError::Unavailable)?;
+        Ok(SavedAccountSession {
+            tokens,
+            expires_at_unix_ms,
+            session_id,
+        })
     }
 
     fn lock(&self) -> Result<MutexGuard<'_, SessionState>, AccountError> {
@@ -93,15 +118,24 @@ impl<A: AccountApi, S: AccountSessionStorage> BackendAccountSession<A, S> {
         Ok(next)
     }
 
-    /// A store other processes share is read every time: another process may have refreshed, signed out or switched accounts, and the copy held here would then be stale. A refresh from a stale copy presents a refresh token the backend has already rotated, and the backend answers that by revoking the session for every process.
+    // 先失效旧登录的代次，再发布外部快照；代次耗尽时不能让旧票据授权新登录。
+    fn install_stored_locked(
+        state: &mut SessionState,
+        stored: Option<SavedAccountSession>,
+    ) -> Result<(), AccountError> {
+        if state.loaded && !same_login_option(state.saved.as_ref(), stored.as_ref()) {
+            Self::next_generation(state)?;
+        }
+        state.saved = stored;
+        state.loaded = true;
+        Ok(())
+    }
+
+    /// 共享存储每次都重读：其他进程可能已经刷新、退出或换号，不能拿已轮换的旧令牌刷新并导致服务端撤销整个会话。
     fn load_locked(&self, state: &mut SessionState) -> Result<(), AccountError> {
         if !state.loaded || self.storage.shared_across_processes() {
             let stored = self.stored()?;
-            if state.loaded && !same_login_option(state.saved.as_ref(), stored.as_ref()) {
-                Self::next_generation(state)?;
-            }
-            state.saved = stored;
-            state.loaded = true;
+            Self::install_stored_locked(state, stored)?;
         }
         Ok(())
     }
@@ -485,7 +519,7 @@ impl<A: AccountApi, S: AccountSessionStorage> BackendAccountSession<A, S> {
         if tokens.user.id != user_id {
             return Err(AccountError::Unavailable.into());
         }
-        let value = saved_session(tokens, Some(uuid::Uuid::new_v4()))?;
+        let value = self.saved_session(tokens, Some(uuid::Uuid::new_v4()))?;
         let user = value.tokens.user.clone();
         self.storage
             .with_refresh_lock(|| {
@@ -552,7 +586,7 @@ impl<A: AccountApi, S: AccountSessionStorage> BackendAccountSession<A, S> {
         };
         let tokens = exchange()?;
         validate_tokens(&tokens)?;
-        let value = saved_session(tokens, Some(uuid::Uuid::new_v4()))?;
+        let value = self.saved_session(tokens, Some(uuid::Uuid::new_v4()))?;
         let user = value.tokens.user.clone();
         self.storage.with_refresh_lock(|| {
             let mut state = self.lock()?;
@@ -639,24 +673,20 @@ impl<A: AccountApi, S: AccountSessionStorage> BackendAccountSession<A, S> {
             match stored {
                 // Another process signed out while this one waited for the lock.
                 None => {
-                    state.saved = None;
-                    state.loaded = true;
+                    Self::install_stored_locked(&mut state, None)?;
                     return Err(AccountError::Unauthorized);
                 }
                 // Another process refreshed while this one waited; refreshing from the token it already spent would revoke the session.
                 Some(stored) if stored.tokens.refresh_token != expected => {
                     let changed = !same_login_option(state.saved.as_ref(), Some(&stored));
                     if changed {
-                        state.saved = Some(stored);
-                        state.loaded = true;
-                        Self::next_generation(&mut state)?;
+                        Self::install_stored_locked(&mut state, Some(stored))?;
                         return Err(AccountError::Cancelled);
                     }
                     let usable = usable_session(&stored, rejected_token);
                     let access_token = stored.tokens.access_token.clone();
                     refresh_token = stored.tokens.refresh_token.clone();
-                    state.saved = Some(stored);
-                    state.loaded = true;
+                    Self::install_stored_locked(&mut state, Some(stored))?;
                     if usable {
                         return Ok(access_token);
                     }
@@ -678,13 +708,12 @@ impl<A: AccountApi, S: AccountSessionStorage> BackendAccountSession<A, S> {
         match api_result {
             Ok(tokens) => {
                 validate_tokens(&tokens)?;
-                let value = saved_session(tokens, session_id)?;
+                let value = self.saved_session(tokens, session_id)?;
                 if shared {
                     // A writer that does not take the lock can still change the store. Tokens for a session that is no longer the stored one are discarded rather than resurrecting it.
                     match self.stored()? {
                         None => {
-                            state.saved = None;
-                            state.loaded = true;
+                            Self::install_stored_locked(&mut state, None)?;
                             return Err(AccountError::Unauthorized);
                         }
                         Some(current)
@@ -692,8 +721,7 @@ impl<A: AccountApi, S: AccountSessionStorage> BackendAccountSession<A, S> {
                                 || current.tokens.user.id != value.tokens.user.id
                                 || current.session_id != session_id =>
                         {
-                            state.saved = Some(current);
-                            state.loaded = true;
+                            Self::install_stored_locked(&mut state, Some(current))?;
                             return Err(AccountError::Cancelled);
                         }
                         Some(_) => {}
@@ -712,15 +740,12 @@ impl<A: AccountApi, S: AccountSessionStorage> BackendAccountSession<A, S> {
                         if stored.tokens.refresh_token != refresh_token {
                             let changed = !same_login_option(state.saved.as_ref(), Some(&stored));
                             if changed {
-                                state.saved = Some(stored);
-                                state.loaded = true;
-                                Self::next_generation(&mut state)?;
+                                Self::install_stored_locked(&mut state, Some(stored))?;
                                 return Err(AccountError::Cancelled);
                             }
                             let usable = usable_session(&stored, rejected_token);
                             let access_token = stored.tokens.access_token.clone();
-                            state.saved = Some(stored);
-                            state.loaded = true;
+                            Self::install_stored_locked(&mut state, Some(stored))?;
                             return if usable {
                                 Ok(access_token)
                             } else {
@@ -1610,23 +1635,6 @@ where
         return Err(AccountError::Cancelled);
     }
     Ok(result)
-}
-
-fn saved_session(
-    tokens: AccountTokens,
-    session_id: Option<uuid::Uuid>,
-) -> Result<SavedAccountSession, AccountError> {
-    let now = unix_ms()?;
-    let duration = tokens
-        .expires_in
-        .checked_mul(1000)
-        .ok_or(AccountError::Unavailable)?;
-    let expires_at_unix_ms = now.checked_add(duration).ok_or(AccountError::Unavailable)?;
-    Ok(SavedAccountSession {
-        tokens,
-        expires_at_unix_ms,
-        session_id,
-    })
 }
 
 fn same_login_option(a: Option<&SavedAccountSession>, b: Option<&SavedAccountSession>) -> bool {

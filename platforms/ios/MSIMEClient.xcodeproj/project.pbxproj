@@ -74,8 +74,10 @@
 		0E74D6F92942AB8DE4807808 /* KeyboardFormFactor.swift in Sources */ = {isa = PBXBuildFile; fileRef = D27FEBB5B52158F2A8914726 /* KeyboardFormFactor.swift */; };
 		0EB04D78B25BD8723F06E5C5 /* KeyboardViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33592DBFB8317D57E3C2CA80 /* KeyboardViewController.swift */; };
 		0ED28788A9BF98E5503B89B0 /* TranslationProviderPreference.swift in Sources */ = {isa = PBXBuildFile; fileRef = 67826B857915C6E65F366518 /* TranslationProviderPreference.swift */; };
+		0EF8FD43F81136FA58E493EC /* NSGoHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = F799F068BD931B440390F6C5 /* NSGoHost.swift */; };
 		0F0B520A7A4EC72B5E5B9443 /* TypingStatistics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7AEC648B8DF5B836576B34E5 /* TypingStatistics.swift */; };
 		0F74A3176835C404943C068A /* CompositionBoundaryPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7AFB5521ABA30309C3B646AD /* CompositionBoundaryPolicy.swift */; };
+		0FD6C8623D79CD3646D227E0 /* NSGoRoutesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 657746BE2F78249E993ED7E8 /* NSGoRoutesTests.swift */; };
 		102551B9550B78FC37C5348A /* NineKeySidebarSettingsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8E0101E5D14B1A430D7408D /* NineKeySidebarSettingsTests.swift */; };
 		10316464DE4159326820A0B9 /* SmartPunctuationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABDA10E9E20C074236EA1C68 /* SmartPunctuationTests.swift */; };
 		10EB21800E7977637495953A /* CommunityPluginAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE605673DBDDC12056B7CE1D /* CommunityPluginAPI.swift */; };
@@ -368,6 +370,7 @@
 		4A0645B6136F0211BAAE5DAE /* KeyboardSkinPickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 056A372D26C6B68B89E7825B /* KeyboardSkinPickerView.swift */; };
 		4A3D8A5DB0BC8EA77F3ACD9C /* CandidateCanvasAssets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17741BB1CD90F04310170CA8 /* CandidateCanvasAssets.swift */; };
 		4A5C7A2A829DF9FAA747DA35 /* CommunitySkinTrialView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 554DF108CE1D88971DE22972 /* CommunitySkinTrialView.swift */; };
+		4A6643F2F4EAF1D4A9139FDE /* NSGoSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2163A018B26E41AC9584C94 /* NSGoSettingsView.swift */; };
 		4A7176EE2AA629371EDA664E /* CandidateOptionsSettingsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92FBA11810BAA522AC091061 /* CandidateOptionsSettingsTests.swift */; };
 		4ADD9D6348BCCB39A462BDCB /* InlineCompositionPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FE4C0D423F2A501E473C686 /* InlineCompositionPolicy.swift */; };
 		4ADED59E0D67638DBECF5F09 /* PluginCatalogTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C3EF2C59FF419B89F55D31F /* PluginCatalogTests.swift */; };
@@ -641,6 +644,7 @@
 		85B42AA26418B805D10DD115 /* CloudClipboardDriver.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD9FA2AA31325228FFBDEEEE /* CloudClipboardDriver.swift */; };
 		85D64D42F86088B57B1B7914 /* WubiCodeLookup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34AE1AF5AE90D3D2B58E439D /* WubiCodeLookup.swift */; };
 		85DB438FEA114E4745AD6581 /* CloudClipboardRelayPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC74B616257D0FF716CA70FD /* CloudClipboardRelayPolicy.swift */; };
+		85E89A69F16FD26DFAD449C6 /* NSGoRoutes.swift in Sources */ = {isa = PBXBuildFile; fileRef = F513697F6E39BB30C1A28011 /* NSGoRoutes.swift */; };
 		85F967CC4D41CDC34E69E8EF /* sentence-model-Apache-2.0.txt in Resources */ = {isa = PBXBuildFile; fileRef = 0146BFD678E30F01D26C80F8 /* sentence-model-Apache-2.0.txt */; };
 		860E4B67446CCF79E5EDE19F /* SharedNumberTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA4E6A847043CEAF3C238278 /* SharedNumberTests.swift */; };
 		86239A5E5A3CDB20E901C5D3 /* CommunityValidation.swift in Sources */ = {isa = PBXBuildFile; fileRef = F80CA053F64086B87190448F /* CommunityValidation.swift */; };
@@ -782,6 +786,7 @@
 		A6936000AE808C10884548E1 /* InputSchemeLabels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60243E75D7C3BED247FAF7EE /* InputSchemeLabels.swift */; };
 		A6CB7430F61D117869E35A66 /* KeyboardCloudClipboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6EE5D92375F4741B1A2E3BDA /* KeyboardCloudClipboard.swift */; };
 		A715BF899458080A91A3E7D5 /* KeyboardCursorSwipeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C30CB2AE35E87F5DE80C72DE /* KeyboardCursorSwipeTests.swift */; };
+		A7292A7CF6DE0294A587CF4E /* NSGoRoutes.swift in Sources */ = {isa = PBXBuildFile; fileRef = F513697F6E39BB30C1A28011 /* NSGoRoutes.swift */; };
 		A79E61EBD45B2E225AB73170 /* KeyboardUsageReporting.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5C089971B5D38E645D6A81A /* KeyboardUsageReporting.swift */; };
 		A7B10E28B237CAD6582D06F7 /* SpaceVoicePanelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EED3E1167B76EB91F1811E3 /* SpaceVoicePanelTests.swift */; };
 		A801B56779A10DAFFB19E8E6 /* VoicePolishServiceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA710F5959A43A89A98870EE /* VoicePolishServiceView.swift */; };
@@ -1494,6 +1499,9 @@
 		64399A092FAAF3062A589BC5 /* VoicePolishPresetCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoicePolishPresetCatalog.swift; sourceTree = "<group>"; };
 		64BB65376FD7113B8AD828FB /* MetasequoiaInputSessionBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MetasequoiaInputSessionBridge.swift; sourceTree = "<group>"; };
 		652B32C59D45791D371669AB /* PromotionText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PromotionText.swift; sourceTree = "<group>"; };
+		657746BE2F78249E993ED7E8 /* NSGoRoutesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NSGoRoutesTests.swift; sourceTree = "<group>"; };
+		0D60E7075604327CD62BC24E /* NSGoSettings.debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = NSGoSettings.debug.xcconfig; sourceTree = "<group>"; };
+		B2B50EA2E8CA740A92E55A23 /* NSGoSettings.release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = NSGoSettings.release.xcconfig; sourceTree = "<group>"; };
 		675D27886F866501B2C02D1A /* AppIconSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppIconSettingsView.swift; sourceTree = "<group>"; };
 		67826B857915C6E65F366518 /* TranslationProviderPreference.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranslationProviderPreference.swift; sourceTree = "<group>"; };
 		685BE6AFE6198B61D33EB140 /* KeyboardSkinTrialTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardSkinTrialTests.swift; sourceTree = "<group>"; };
@@ -1820,13 +1828,16 @@
 		F0CE1B2A79B2393496CDEF85 /* GlobalTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlobalTheme.swift; sourceTree = "<group>"; };
 		F1ED59A26CD1D48229C6FCE0 /* msime-engine-dictionary-NOTICE.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = "msime-engine-dictionary-NOTICE.md"; sourceTree = "<group>"; };
 		F2134ADB15FD507683C832FF /* SkinCommunityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SkinCommunityTests.swift; sourceTree = "<group>"; };
+		F2163A018B26E41AC9584C94 /* NSGoSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NSGoSettingsView.swift; sourceTree = "<group>"; };
 		F21D593F5C1B1CFF5F5472C3 /* CommunityBlockedAuthorsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommunityBlockedAuthorsView.swift; sourceTree = "<group>"; };
 		F3223CD85934FCF0DF98B2D0 /* ClipboardHistoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardHistoryTests.swift; sourceTree = "<group>"; };
 		F3A4C31464531A1674DE5675 /* librime-octagram-BSD-3-Clause.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "librime-octagram-BSD-3-Clause.txt"; sourceTree = "<group>"; };
 		F4F0B158DC06CDC79157E149 /* sound-packs */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "sound-packs"; path = "../../target/ios/sound-packs"; sourceTree = SOURCE_ROOT; };
+		F513697F6E39BB30C1A28011 /* NSGoRoutes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NSGoRoutes.swift; sourceTree = "<group>"; };
 		F5267A642A062ED2B0D892A6 /* KeySoundPackPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeySoundPackPolicy.swift; sourceTree = "<group>"; };
 		F63EAB6A92E9F05D12FA4811 /* rime-wubi86-jidian-Apache-2.0.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "rime-wubi86-jidian-Apache-2.0.txt"; sourceTree = "<group>"; };
 		F6DAB2E686FB2D17A3C176F4 /* CloudDictionaryApplyView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudDictionaryApplyView.swift; sourceTree = "<group>"; };
+		F799F068BD931B440390F6C5 /* NSGoHost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NSGoHost.swift; sourceTree = "<group>"; };
 		F7C36B0249387E896711FACF /* HelpcodeChoicePolicyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HelpcodeChoicePolicyTests.swift; sourceTree = "<group>"; };
 		F80CA053F64086B87190448F /* CommunityValidation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommunityValidation.swift; sourceTree = "<group>"; };
 		F982C925445372025F6E0BC2 /* LongEnglishCandidateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LongEnglishCandidateTests.swift; sourceTree = "<group>"; };
@@ -2207,6 +2218,7 @@
 				8D91196B66808B1D5F14A605 /* MorePanelFoldTests.swift */,
 				1B319A3B9AD9C40C9B02A70B /* NineKeyKeyboardTests.swift */,
 				C8E0101E5D14B1A430D7408D /* NineKeySidebarSettingsTests.swift */,
+				657746BE2F78249E993ED7E8 /* NSGoRoutesTests.swift */,
 				48AB1E7A5D30BF8A8B9B3AD6 /* OneHandModeTests.swift */,
 				9193DB05DC287621A66825EB /* PersonalDictionaryHansImportTests.swift */,
 				216D8833B005F351FF4DEA8D /* PersonalDictionaryScelImportTests.swift */,
@@ -2491,6 +2503,9 @@
 				460A90066E261D34294ABDB8 /* DesignKit.swift */,
 				7366C2C553E793581CBB1B69 /* IOSRustAccount.swift */,
 				3111E1460F4C7D4E41011912 /* NoticeBanner.swift */,
+				F799F068BD931B440390F6C5 /* NSGoHost.swift */,
+				F513697F6E39BB30C1A28011 /* NSGoRoutes.swift */,
+				F2163A018B26E41AC9584C94 /* NSGoSettingsView.swift */,
 				DD631D4EDB5CF38EF5EAC720 /* OnboardingView.swift */,
 				63D9E02FC594E5917E0DCD63 /* SettingsDesign.swift */,
 				6E06A207F69CEF1302DBE9E4 /* SettingsRouter.swift */,
@@ -2686,6 +2701,7 @@
 				0FF1B59E7410EFA9CD6BC0C3 /* stickers */,
 				D4E8C4583A1D77988CA29610 /* wordbooks */,
 				4064D6679B1513092857E478 /* ai-endpoint */,
+				F08C2843DA494B47F3C54D9A /* App */,
 				009DD9AB7F0BE71A005EF3E3 /* backend */,
 				47F926116D64E29111FDF6F6 /* backend-ui */,
 				208C6AE8B03301167575E550 /* EngineResources */,
@@ -2960,6 +2976,15 @@
 			path = dictionary;
 			sourceTree = "<group>";
 		};
+		F08C2843DA494B47F3C54D9A /* App */ = {
+			isa = PBXGroup;
+			children = (
+				0D60E7075604327CD62BC24E /* NSGoSettings.debug.xcconfig */,
+				B2B50EA2E8CA740A92E55A23 /* NSGoSettings.release.xcconfig */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
 		F19345D3A38528A43B829790 /* KeyboardTestHost */ = {
 			isa = PBXGroup;
 			children = (
@@ -3061,6 +3086,7 @@
 				8C59C4D36C83E1356D0166F1 /* Embed Foundation Extensions */,
 				B0963B4600A70857BDA24483 /* Embed Frameworks */,
 				1261C1093F1558E416A98720 /* Stamp release date */,
+				D30755266308E3F53281C3EB /* Copy NSGo settings resources */,
 			);
 			buildRules = (
 			);
@@ -3382,6 +3408,25 @@
 			shellPath = /bin/sh;
 			shellScript = "bash \"$SRCROOT/scripts/stamp-release-date.sh\"";
 		};
+		D30755266308E3F53281C3EB /* Copy NSGo settings resources */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Copy NSGo settings resources";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "destination=\"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/msime-settings-nsgoResources\"\nif [ -z \"${MSIME_NSGO_RESOURCES:-}\" ]; then\n  rm -rf \"$destination\"\n  exit 0\nfi\nif [ ! -d \"$MSIME_NSGO_RESOURCES\" ]; then\n  echo \"error: $MSIME_NSGO_RESOURCES is missing; rerun apps/settings-nsgo/packaging/ios/build.sh\" >&2\n  exit 1\nfi\nrm -rf \"$destination\"\ncp -R \"$MSIME_NSGO_RESOURCES\" \"$destination\"\n";
+		};
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -3681,6 +3726,8 @@
 				3779D525B9020247AB817BDF /* MetasequoiaInputSessionBridge.swift in Sources */,
 				FF1818EC41EBBEF4FB50232F /* MetasequoiaTheme.swift in Sources */,
 				0197A005AD149E2B2AE79D9B /* MorePanelFoldTests.swift in Sources */,
+				85E89A69F16FD26DFAD449C6 /* NSGoRoutes.swift in Sources */,
+				0FD6C8623D79CD3646D227E0 /* NSGoRoutesTests.swift in Sources */,
 				2D57808EFA5CE226199A1AB7 /* NextWordPredictionPreference.swift in Sources */,
 				D32B682349AB8AB97334061E /* NextWordPredictionTests.swift in Sources */,
 				E091B0A3BCEA0BA797F0657F /* NineKeyKeyboardTests.swift in Sources */,
@@ -4467,6 +4514,9 @@
 				76E0714F0583DF3A437D73AE /* MetasequoiaImeApp.swift in Sources */,
 				9444AEA990CC78F76BFD5054 /* MetasequoiaInputSessionBridge.swift in Sources */,
 				9804D17EE0E0071706ACD3C2 /* MetasequoiaTheme.swift in Sources */,
+				0EF8FD43F81136FA58E493EC /* NSGoHost.swift in Sources */,
+				A7292A7CF6DE0294A587CF4E /* NSGoRoutes.swift in Sources */,
+				4A6643F2F4EAF1D4A9139FDE /* NSGoSettingsView.swift in Sources */,
 				56800239675F17C082423585 /* NextWordPredictionPreference.swift in Sources */,
 				B4E11ED8C2CD129F40E3566C /* NineKeyShuangpinLayout.swift in Sources */,
 				EDD4972E84452235F9833CBE /* NineKeyShuangpinSettingsView.swift in Sources */,
@@ -4807,6 +4857,7 @@
 		};
 		5AF12B4B57CD48C3EB29BDB6 /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = B2B50EA2E8CA740A92E55A23 /* NSGoSettings.release.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "AppIconForest AppIconSky AppIconDusk AppIconVermilion";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
@@ -5067,6 +5118,7 @@
 		};
 		BE4BB53300377418DB6E2313 /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = 0D60E7075604327CD62BC24E /* NSGoSettings.debug.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "AppIconForest AppIconSky AppIconDusk AppIconVermilion";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;

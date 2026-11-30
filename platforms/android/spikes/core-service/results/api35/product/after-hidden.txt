@@ -1,0 +1,67 @@
+### after-hidden 2026-11-16T02:34:32+0900 emulator-5592
+MemTotal:        2531992 kB
+MemFree:         1313316 kB
+MemAvailable:    1635848 kB
+Buffers:            4476 kB
+Cached:           510688 kB
+## app.msime.android:ime pid=17244 oom_score_adj=200
+Applications Memory Usage (in Kilobytes):
+Uptime: 17335854 Realtime: 17335854
+
+** MEMINFO in pid 17244 [app.msime.android:ime] **
+                   Pss  Private  Private  SwapPss      Rss     Heap     Heap     Heap
+                 Total    Dirty    Clean    Dirty    Total     Size    Alloc     Free
+                ------   ------   ------   ------   ------   ------   ------   ------
+  Native Heap     1427     1388        0     2178     1936    13316     6496     2197
+  Dalvik Heap     1188     1152        0     1529     1524     5051     2526     2525
+ Dalvik Other      809      752        0      440      904                           
+        Stack      160      160        0      484      164                           
+       Ashmem       13        0        0        0      132                           
+    Other dev        4        0        4        0      180                           
+     .so mmap      756       32        4      144    11040                           
+    .jar mmap     1766        0      120        0    16872                           
+    .apk mmap    17046       12    17012     1008    17144                           
+    .dex mmap      282        0      232        4      876                           
+    .oat mmap      529        0        0        0     6088                           
+    .art mmap     2380     1372       72     1569    12004                           
+   Other mmap       42        8        0        1      380                           
+      Unknown      123       92        4      357      480                           
+        TOTAL    34239     4968    17448     7714    69724    18367     9022     4722
+ 
+ App Summary
+                       Pss(KB)                        Rss(KB)
+                        ------                         ------
+           Java Heap:     2596                          13528
+         Native Heap:     1388                           1936
+                Code:    17412                          52132
+               Stack:      160                            164
+            Graphics:        0                              0
+       Private Other:      860
+              System:    11823
+             Unknown:                                    1964
+ 
+           TOTAL PSS:    34239            TOTAL RSS:    69724       TOTAL SWAP PSS:     7714
+ 
+ Objects
+               Views:       22         ViewRootImpl:        1
+         AppContexts:        5           Activities:        0
+              Assets:       23        AssetManagers:        0
+       Local Binders:       17        Proxy Binders:       44
+       Parcel memory:        5         Parcel count:       21
+    Death Recipients:        0             WebViews:        0
+ 
+ SQL
+         MEMORY_USED:      258
+  PAGECACHE_OVERFLOW:       71          MALLOC_SIZE:       46
+ 
+ DATABASES
+      pgsz     dbsz   Lookaside(b) cache hits cache misses cache size  Dbname
+PER CONNECTION STATS
+         4       96            123     7    37     9  /data/user/0/app.msime.android/no_backup/androidx.work.workdb
+         4        8                    0     0     0    (attached) temp
+         4       96             32     2    15     3  /data/user/0/app.msime.android/no_backup/androidx.work.workdb (2)
+POOL STATS
+     cache hits  cache misses    cache size  Dbname
+             11            73            84  /data/user/0/app.msime.android/no_backup/androidx.work.workdb
+## app.msime.android: not running
+## app.msime.spike.coreservice: not running

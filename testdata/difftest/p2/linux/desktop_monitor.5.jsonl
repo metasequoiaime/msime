@@ -1,0 +1,9 @@
+{"session":"desktop_monitor.5","platform":"linux","env":{"HOME":"{{home}}"}}
+{"seed":"{{home}}","mode":"0700","dir":true}
+{"step":1,"method":"desktop.monitor_start","params":true,"envelope":{"detail":"params must be an object","error":"dispatch_invalid_params","method":"desktop.monitor_start","ok":false}}
+{"step":2,"method":"desktop.monitor_start","params":[],"envelope":{"detail":"params must be an object","error":"dispatch_invalid_params","method":"desktop.monitor_start","ok":false}}
+{"step":3,"method":"desktop.monitor_start","params":"path","envelope":{"detail":"params must be an object","error":"dispatch_invalid_params","method":"desktop.monitor_start","ok":false}}
+{"step":4,"method":"desktop.monitor_start","params":{"preferences_directory":"relative"},"envelope":{"detail":"preferences_directory must be absolute","error":"dispatch_invalid_params","method":"desktop.monitor_start","ok":false}}
+{"step":5,"method":"desktop.monitor_start","params":{"preferences_directory":12},"envelope":{"detail":"invalid type: integer `12`, expected a string","error":"dispatch_invalid_params","method":"desktop.monitor_start","ok":false}}
+{"step":6,"method":"desktop.monitor_start","params":{"a_unknown":true},"envelope":{"detail":"unknown field `a_unknown`, expected `preferences_directory`","error":"dispatch_invalid_params","method":"desktop.monitor_start","ok":false}}
+{"step":7,"method":"desktop.monitor_stop","params":{"unexpected":true},"envelope":{"detail":"monitor_stop takes no params","error":"dispatch_invalid_params","method":"desktop.monitor_stop","ok":false}}

@@ -114,7 +114,52 @@ interface InjectedExecOperations {
     @get:Inject val execOperations: ExecOperations
 }
 val execOperations = objects.newInstance<InjectedExecOperations>().execOperations
+
+// NSGo 设置（内部试验，开发者选项「新版设置」默认关）：Go 应用由 `go tool nsgo build -embed -target android_arm64` 在有 Go 的机器上打成 AAR（apps/settings-nsgo/packaging/android/build.sh，输出在 apps/settings-nsgo/out/，rbuild 会同步它）。AAR 不直接当依赖：NSGo 每个 ABI 一个 AAR，清单强制 extractNativeLibs，又只有 arm64 一份，所以由 unpack.sh 拆开——libnsgo.so 进 target/android/jniLibs/arm64-v8a（build-native.sh 每次清空那个目录，所以拆包在 Gradle 里做，排在它之后），classes.jar 进 target/android/nsgo，assets 进 platforms/android/assets/nsgo，FileProvider 那一项手工合进 AndroidManifest.xml，unpack.sh 核对 AAR 清单没变。
+//
+// 只有带着 NSGo 设置构建的 APK（nsgoEnabled）才有这些：-PmsimeNsgo=true（或环境变量 ORG_GRADLE_PROJECT_msimeNsgo=true）明确要它，这时缺 AAR 或 ABI 里没有 arm64-v8a 就构建失败并说明怎么办，而不是打出一个点了「新版设置」就崩的包；-PmsimeNsgo=false 不要它；都没给时有 AAR 且 ABI 里有 arm64-v8a 就带上。不带时不拆包，NsgoSettingsActivity 和 NsgoHostHandlers（要 classes.jar）不编译，清单里那两项（${msimeNsgo}）停用，libnsgo.so 不打包，所以 NsgoSettings.available 为假、开发者选项里没有这个开关；CI、没有 Go 的机器和只打 x86_64 的模拟器包照常构建。
+val nsgoRoot = hostRoot.resolve("../../apps/settings-nsgo")
+val nsgoClasses = hostRoot.resolve("../../target/android/nsgo/classes.jar")
+val nsgoAssets = hostRoot.resolve("assets/nsgo")
+val nsgoAars = fileTree(nsgoRoot.resolve("out")) { include("msime-settings-nsgo-*-android_arm64/msime-settings-nsgo.aar") }
+val nsgoRequest = (findProperty("msimeNsgo") as String?)?.trim()?.takeIf { it.isNotEmpty() }
+check(nsgoRequest == null || nsgoRequest == "true" || nsgoRequest == "false") {
+    "msimeNsgo supports true and false, got '$nsgoRequest'"
+}
+check(nsgoRequest != "true" || "arm64-v8a" in nativeAbis) {
+    "msimeNsgo=true needs arm64-v8a in msimeAbis: the NSGo settings' libnsgo.so is built for arm64-v8a only, got $nativeAbis"
+}
+val nsgoEnabled = when (nsgoRequest) {
+    "true" -> true
+    "false" -> false
+    else -> "arm64-v8a" in nativeAbis && !nsgoAars.isEmpty
+}
+// 编译要 dev.oneo.nsgo 的只有这两个类，其余 Java 页经 NsgoSettings 按类名找 NsgoSettingsActivity。
+val nsgoSources = listOf("app/msime/android/home/NsgoSettingsActivity.java", "app/msime/android/home/NsgoHostHandlers.java")
+val unpackNsgo = tasks.register("unpackNsgo") {
+    val aars = nsgoAars
+    val script = nsgoRoot.resolve("packaging/android/unpack.sh")
+    inputs.files(aars)
+    inputs.file(script)
+    inputs.file(hostRoot.resolve("AndroidManifest.xml"))
+    outputs.file(nativeLibraryRoot.resolve("arm64-v8a/libnsgo.so"))
+    outputs.file(nsgoClasses)
+    outputs.dir(nsgoAssets)
+    // build-native.sh 清空 jniLibs 时也带走了 libnsgo.so，而 Gradle 的输出快照看不出这是谁删的。
+    outputs.upToDateWhen { nativeLibraryRoot.resolve("arm64-v8a/libnsgo.so").isFile && nsgoClasses.isFile }
+    doLast {
+        val found = aars.files.sorted()
+        if (found.size != 1) {
+            throw GradleException(
+                "The NSGo settings need exactly one apps/settings-nsgo/out/msime-settings-nsgo-*-android_arm64/msime-settings-nsgo.aar, found ${found.size}; " +
+                    "build it with apps/settings-nsgo/packaging/android/build.sh (Go 1.26) and remove stale versions",
+            )
+        }
+        execOperations.exec { commandLine("bash", script.absolutePath, found.single().absolutePath) }
+    }
+}
 val verifyNativeArtifacts = tasks.register("verifyNativeArtifacts") {
+    if (nsgoEnabled) dependsOn(unpackNsgo)
     inputs.file(hostRoot.resolve("verify-native.sh"))
     inputs.dir(nativeLibraryRoot)
     outputs.upToDateWhen { false }
@@ -127,7 +172,8 @@ val verifyNativeArtifacts = tasks.register("verifyNativeArtifacts") {
             val stdout = ByteArrayOutputStream()
             val stderr = ByteArrayOutputStream()
             val result = execOperations.exec {
-                commandLine("bash", hostRoot.resolve("verify-native.sh").absolutePath, llvmReadelf.absolutePath, libraryDir.absolutePath, abi)
+                commandLine(listOf("bash", hostRoot.resolve("verify-native.sh").absolutePath, llvmReadelf.absolutePath, libraryDir.absolutePath, abi) +
+                    if (nsgoEnabled && abi == "arm64-v8a") listOf("--require-nsgo") else emptyList())
                 standardOutput = stdout
                 errorOutput = stderr
                 isIgnoreExitValue = true
@@ -147,6 +193,12 @@ val verifyNativeArtifacts = tasks.register("verifyNativeArtifacts") {
 // 此被迫准备一整套 `.so`；所有 APK/AAB 的 assemble/install 路径都会经过 `*JniLibFolders`。
 tasks.configureEach {
     if (name.endsWith("JniLibFolders")) dependsOn(verifyNativeArtifacts)
+    // Java 编译要 classes.jar，资源合并要 NSGo 的 assets：拆包排在 preBuild 前面，所有变体的编译、资源和打包都在它之后。
+    if (nsgoEnabled && name == "preBuild") dependsOn(unpackNsgo)
+}
+// 不带 NSGo 设置时，那两个类不进 javac；源码留在原处，仓库里的各项源码检查照样覆盖它们。
+if (!nsgoEnabled) {
+    tasks.withType<JavaCompile>().configureEach { exclude(nsgoSources) }
 }
 
 // 分发渠道：默认 github（GitHub release 上的 APK，靠应用内更新），build-apk.sh 在 MSIME_ANDROID_DISTRIBUTION=play 时转交 -PmsimeDistribution=play，打上传 Google Play 的 AAB。Play 渠道写进 BuildConfig 的 `DISTRIBUTION`，宿主据此关掉自更新、不下载可执行的资源包；release 再叠加 platforms/android/distribution/play/AndroidManifest.xml，删掉只为自更新声明的权限。Play 的政策不允许上架的应用绕过 Play 更新自己，也不允许从别处下载可执行代码，见 .agents/notes/implemented/process/2026-10-23-android-google-play-distribution.md。
@@ -175,6 +227,8 @@ android {
         // 宿主经反射读它（AppVersionPolicy.playDistribution），理由同上。
         buildConfigField("String", "DISTRIBUTION", "\"$distribution\"")
         ndk { abiFilters += nativeAbis }
+        // AndroidManifest.xml 里 NsgoSettingsActivity 和 NSGo 的 FileProvider 的 android:enabled：没带 NSGo 设置时两项停用，系统不会实例化那个不存在的 FileProvider。
+        manifestPlaceholders["msimeNsgo"] = nsgoEnabled.toString()
     }
 
     sourceSets.getByName("main") {
@@ -182,7 +236,8 @@ android {
         java.setSrcDirs(listOf(hostRoot.resolve("java")))
         res.setSrcDirs(listOf(hostRoot.resolve("res")))
         // The verified dictionary and the native licence notices are staged by build-apk.sh.
-        assets.setSrcDirs(listOf(hostRoot.resolve("../../target/android/host-assets")))
+        // NSGo 的 assets 与宿主自己的平铺在 APK 的 assets 根下（NsgoView 按 AAR 里的相对路径读），同名时资源合并直接失败。
+        assets.setSrcDirs(listOf(hostRoot.resolve("../../target/android/host-assets")) + if (nsgoEnabled) listOf(nsgoAssets) else emptyList())
         jniLibs.setSrcDirs(listOf(hostRoot.resolve("../../target/android/jniLibs")))
     }
     if (distribution == "play") {
@@ -234,7 +289,16 @@ android {
     }
 
     packaging {
-        jniLibs.useLegacyPackaging = false
+        if (nsgoEnabled) {
+            // NsgoView 用 ProcessBuilder 从 nativeLibraryDir 执行 libnsgo.so，安装时必须把它解压出来（NSGo AAR 清单的 extractNativeLibs="true"）；这一项对所有库生效，APK 里的 .so 因此改为压缩存放。
+            jniLibs.useLegacyPackaging = true
+            // libnsgo.so 是 Go 链接的可执行文件，不交给 AGP 的 llvm-strip：去掉的段落 Go 运行时自己要读（符号表、pclntab 之外的调试段与 build id 也不该被改写）。
+            jniLibs.keepDebugSymbols += "**/libnsgo.so"
+        } else {
+            jniLibs.useLegacyPackaging = false
+            // 之前带着 NSGo 设置的构建留在 jniLibs 里的 libnsgo.so 不进这个包：NsgoSettings.available 凭它判断 NsgoSettingsActivity 在不在。
+            jniLibs.excludes += "**/libnsgo.so"
+        }
     }
 
     // lint 在这里只做 API 级别的门禁：CI 编译完各版本后跑 lintFullRelease，宿主调用了高于 minSdk 的 API 时 NewApi 让它失败。javac 按 compileSdk 编译看不出来，D8 也只补齐其中一部分调用；0.2.0 就这样带上了 Path.of（API 34），Android 9 到 12 的设备准备词库时全部 NoSuchMethodError。其余 lint 检查不在这里把关。各版本只有资源不同，Java 全在 main，lint full 一个版本即可。
@@ -262,4 +326,6 @@ dependencies {
     implementation("androidx.credentials:credentials:1.6.0")
     implementation("androidx.credentials:credentials-play-services-auth:1.6.0")
     implementation("com.google.android.libraries.identity.googleid:googleid:1.2.1")
+    // NSGo 设置的 Java 运行时（dev.oneo.nsgo.*，NsgoView 与 FileProvider），从 AAR 拆出；由 unpackNsgo 生成。
+    if (nsgoEnabled) implementation(files(nsgoClasses).builtBy(unpackNsgo))
 }

@@ -1,0 +1,1469 @@
+{
+  "version": 2,
+  "fields": [
+    {
+      "key": "ai_assistant",
+      "type": "msime_engine_runtime::prefs::types::AiAssistantPreferences",
+      "opaque": false,
+      "default": {
+        "default": {
+          "candidate_limit": 3,
+          "enabled": true,
+          "endpoint": "https://api.deepseek.com/chat/completions",
+          "endpoints": {},
+          "model": "deepseek-v4-flash",
+          "models": {},
+          "prompt_custom_1": "",
+          "prompt_custom_2": "",
+          "prompt_custom_3": "",
+          "prompt_id": "custom_1",
+          "provider": "deepseek",
+          "thinking": "disabled",
+          "token": "",
+          "tokens": {}
+        },
+        "by_platform": {
+          "linux": {
+            "candidate_limit": 3,
+            "enabled": false,
+            "endpoint": "",
+            "endpoints": {},
+            "model": "",
+            "models": {},
+            "prompt_custom_1": "",
+            "prompt_custom_2": "",
+            "prompt_custom_3": "",
+            "prompt_id": "custom_1",
+            "provider": "deepseek",
+            "thinking": "disabled",
+            "token": "",
+            "tokens": {}
+          },
+          "android": {
+            "candidate_limit": 3,
+            "enabled": false,
+            "endpoint": "",
+            "endpoints": {},
+            "model": "",
+            "models": {},
+            "prompt_custom_1": "",
+            "prompt_custom_2": "",
+            "prompt_custom_3": "",
+            "prompt_id": "custom_1",
+            "provider": "deepseek",
+            "thinking": "disabled",
+            "token": "",
+            "tokens": {}
+          },
+          "ios": {
+            "candidate_limit": 3,
+            "enabled": false,
+            "endpoint": "",
+            "endpoints": {},
+            "model": "",
+            "models": {},
+            "prompt_custom_1": "",
+            "prompt_custom_2": "",
+            "prompt_custom_3": "",
+            "prompt_id": "custom_1",
+            "provider": "deepseek",
+            "thinking": "disabled",
+            "token": "",
+            "tokens": {}
+          },
+          "harmony": {
+            "candidate_limit": 3,
+            "enabled": false,
+            "endpoint": "",
+            "endpoints": {},
+            "model": "",
+            "models": {},
+            "prompt_custom_1": "",
+            "prompt_custom_2": "",
+            "prompt_custom_3": "",
+            "prompt_id": "custom_1",
+            "provider": "deepseek",
+            "thinking": "disabled",
+            "token": "",
+            "tokens": {}
+          }
+        }
+      },
+      "engine_option": null,
+      "surfaces": [
+        "session",
+        "online",
+        "translation"
+      ],
+      "read_migrations": [
+        "retire_unavailable_volcengine_models"
+      ]
+    },
+    {
+      "key": "sentence_association",
+      "type": "msime_engine_runtime::prefs::types::SentenceAssociationPreferences",
+      "opaque": false,
+      "default": {
+        "default": {
+          "grammar_model": "none",
+          "neural_desktop": false,
+          "neural_keyboard": true,
+          "show_next_on_duplicate": false,
+          "word_lattice": true
+        }
+      },
+      "engine_option": "sentence_association",
+      "surfaces": [
+        "engine_options",
+        "session"
+      ],
+      "read_migrations": [
+        "settle_keyboard_reranker_default"
+      ]
+    },
+    {
+      "key": "next_word_prediction",
+      "type": "bool",
+      "opaque": false,
+      "default": {
+        "default": false
+      },
+      "engine_option": "next_word_prediction",
+      "surfaces": [
+        "engine_options"
+      ],
+      "read_migrations": []
+    },
+    {
+      "key": "custom_translation",
+      "type": "serde_json::Value",
+      "opaque": true,
+      "default": {
+        "default": {
+          "api_key": "",
+          "enabled": false,
+          "endpoint": ""
+        }
+      },
+      "engine_option": null,
+      "surfaces": [
+        "translation"
+      ],
+      "read_migrations": []
+    },
+    {
+      "key": "local_translation",
+      "type": "serde_json::Value",
+      "opaque": true,
+      "default": {
+        "default": {
+          "enabled": false,
+          "target_language": "en"
+        }
+      },
+      "engine_option": null,
+      "surfaces": [
+        "session",
+        "translation"
+      ],
+      "read_migrations": []
+    },
+    {
+      "key": "tencent_tmt",
+      "type": "serde_json::Value",
+      "opaque": true,
+      "default": {
+        "default": {
+          "enabled": true,
+          "region": "ap-guangzhou",
+          "secret_id": "",
+          "secret_key": ""
+        }
+      },
+      "engine_option": null,
+      "surfaces": [
+        "translation"
+      ],
+      "read_migrations": [
+        "settle_translation_ai_selection"
+      ]
+    },
+    {
+      "key": "niutrans",
+      "type": "serde_json::Value",
+      "opaque": true,
+      "default": {
+        "default": {
+          "apikey": "",
+          "app_id": "",
+          "enabled": false
+        }
+      },
+      "engine_option": null,
+      "surfaces": [
+        "translation"
+      ],
+      "read_migrations": []
+    },
+    {
+      "key": "floating_toolbar",
+      "type": "serde_json::Value",
+      "opaque": true,
+      "default": {
+        "default": {
+          "auto_hide": false,
+          "auto_hide_delay": 5,
+          "character_set": true,
+          "emoji": false,
+          "enabled": true,
+          "english_mode": true,
+          "font_size": 24,
+          "fullwidth": true,
+          "handwriting": false,
+          "input_scheme": true,
+          "punctuation": true,
+          "scale_percent": 100,
+          "screen_keyboard": false,
+          "settings": true,
+          "shadow": true,
+          "voice": false
+        }
+      },
+      "engine_option": null,
+      "surfaces": [
+        "response"
+      ],
+      "read_migrations": []
+    },
+    {
+      "key": "candidate_layout",
+      "type": "msime_engine_runtime::prefs::types::CandidateLayout",
+      "opaque": false,
+      "default": {
+        "default": "vertical"
+      },
+      "engine_option": null,
+      "surfaces": [
+        "session"
+      ],
+      "read_migrations": []
+    },
+    {
+      "key": "scheme",
+      "type": "msime_engine_runtime::prefs::types::InputScheme",
+      "opaque": false,
+      "default": {
+        "default": "quanpin",
+        "by_edition": {
+          "japanese": "japanese",
+          "tibetan": "tibetan",
+          "vietnamese": "vietnamese",
+          "wubi": "wubi"
+        }
+      },
+      "engine_option": "scheme",
+      "surfaces": [
+        "engine_options",
+        "response"
+      ],
+      "read_migrations": []
+    },
+    {
+      "key": "wubi_code_hint",
+      "type": "bool",
+      "opaque": false,
+      "default": {
+        "default": true
+      },
+      "engine_option": "wubi_reverse_code",
+      "surfaces": [
+        "engine_options"
+      ],
+      "read_migrations": []
+    },
+    {
+      "key": "wubi_auto_commit_unique",
+      "type": "bool",
+      "opaque": false,
+      "default": {
+        "default": true
+      },
+      "engine_option": null,
+      "surfaces": [
+        "session"
+      ],
+      "read_migrations": []
+    },
+    {
+      "key": "wubi_z_wildcard",
+      "type": "bool",
+      "opaque": false,
+      "default": {
+        "default": false
+      },
+      "engine_option": "wubi_z_wildcard",
+      "surfaces": [
+        "engine_options"
+      ],
+      "read_migrations": []
+    },
+    {
+      "key": "wubi_fifth_code_top_commit",
+      "type": "bool",
+      "opaque": false,
+      "default": {
+        "default": true
+      },
+      "engine_option": null,
+      "surfaces": [
+        "session"
+      ],
+      "read_migrations": []
+    },
+    {
+      "key": "wubi_mixed_pinyin",
+      "type": "bool",
+      "opaque": false,
+      "default": {
+        "default": false,
+        "by_edition": {
+          "wubi": true
+        }
+      },
+      "engine_option": "wubi_mixed_pinyin",
+      "surfaces": [
+        "engine_options"
+      ],
+      "read_migrations": []
+    },
+    {
+      "key": "wubi_profile",
+      "type": "msime_engine_runtime::prefs::types::WubiProfile",
+      "opaque": false,
+      "default": {
+        "default": "wubi86"
+      },
+      "engine_option": "wubi_profile",
+      "surfaces": [
+        "engine_options"
+      ],
+      "read_migrations": [
+        "settle_newer_values_on_read"
+      ]
+    },
+    {
+      "key": "touch_keyboard_layout",
+      "type": "msime_engine_runtime::prefs::types::TouchKeyboardLayout",
+      "opaque": false,
+      "default": {
+        "default": "twenty_six_key"
+      },
+      "engine_option": null,
+      "surfaces": [
+        "engine_options",
+        "session"
+      ],
+      "read_migrations": []
+    },
+    {
+      "key": "touch_shuangpin_layout",
+      "type": "msime_engine_runtime::prefs::types::TouchShuangpinLayout",
+      "opaque": false,
+      "default": {
+        "default": "twenty_six_key"
+      },
+      "engine_option": null,
+      "surfaces": [
+        "engine_options",
+        "session"
+      ],
+      "read_migrations": []
+    },
+    {
+      "key": "touch_wubi_layout",
+      "type": "msime_engine_runtime::prefs::types::TouchWubiLayout",
+      "opaque": false,
+      "default": {
+        "default": "twenty_six_key"
+      },
+      "engine_option": null,
+      "surfaces": [
+        "engine_options",
+        "session"
+      ],
+      "read_migrations": []
+    },
+    {
+      "key": "touch_keyboard_schemes",
+      "type": "msime_engine_runtime::prefs::types::TouchKeyboardSchemePreferences",
+      "opaque": false,
+      "default": {
+        "default": {
+          "enabled": [
+            "quanpin",
+            "nine_key",
+            "xiaohe",
+            "ziranma",
+            "microsoft",
+            "shoudao",
+            "wubi",
+            "handwriting"
+          ]
+        },
+        "by_edition": {
+          "japanese": {
+            "enabled": [
+              "japanese_nine_key",
+              "japanese"
+            ]
+          },
+          "pinyin": {
+            "enabled": [
+              "quanpin",
+              "nine_key",
+              "xiaohe",
+              "ziranma",
+              "microsoft",
+              "shoudao",
+              "handwriting"
+            ]
+          },
+          "tibetan": {
+            "enabled": [
+              "tibetan"
+            ]
+          },
+          "vietnamese": {
+            "enabled": [
+              "vietnamese"
+            ]
+          },
+          "wubi": {
+            "enabled": [
+              "wubi",
+              "handwriting"
+            ]
+          }
+        }
+      },
+      "engine_option": "force_cantonese_shuangpin",
+      "surfaces": [
+        "engine_options",
+        "session"
+      ],
+      "read_migrations": []
+    },
+    {
+      "key": "last_chinese_scheme",
+      "type": "Option<msime_engine_runtime::prefs::types::ChineseScheme>",
+      "opaque": false,
+      "default": {
+        "default": null,
+        "by_edition": {
+          "wubi": "wubi"
+        }
+      },
+      "engine_option": "scheme",
+      "surfaces": [
+        "engine_options"
+      ],
+      "read_migrations": []
+    },
+    {
+      "key": "shuangpin_profile",
+      "type": "msime_engine_runtime::prefs::types::ShuangpinProfile",
+      "opaque": false,
+      "default": {
+        "default": "xiaohe"
+      },
+      "engine_option": [
+        "shuangpin_profile",
+        "shuangpin_custom_profile"
+      ],
+      "surfaces": [
+        "engine_options"
+      ],
+      "read_migrations": []
+    },
+    {
+      "key": "shuangpin_custom_profile",
+      "type": "msime_engine_runtime::prefs::types::ShuangpinCustomProfile",
+      "opaque": false,
+      "default": {
+        "default": {
+          "finals": {},
+          "initials": {},
+          "zero_initials": {}
+        }
+      },
+      "engine_option": "shuangpin_custom_profile",
+      "surfaces": [
+        "engine_options"
+      ],
+      "read_migrations": []
+    },
+    {
+      "key": "nine_key_shuangpin_profile",
+      "type": "msime_engine_runtime::prefs::types::NineKeyShuangpinProfile",
+      "opaque": false,
+      "default": {
+        "default": "migala3"
+      },
+      "engine_option": null,
+      "surfaces": [
+        "engine_options"
+      ],
+      "read_migrations": []
+    },
+    {
+      "key": "nine_key_shuangpin_custom_profile",
+      "type": "msime_engine_runtime::prefs::types::ShuangpinCustomProfile",
+      "opaque": false,
+      "default": {
+        "default": {
+          "finals": {},
+          "initials": {},
+          "zero_initials": {}
+        }
+      },
+      "engine_option": null,
+      "surfaces": [
+        "engine_options"
+      ],
+      "read_migrations": []
+    },
+    {
+      "key": "shuangpin_preedit_uses_raw",
+      "type": "bool",
+      "opaque": false,
+      "default": {
+        "default": true
+      },
+      "engine_option": "shuangpin_preedit_uses_raw",
+      "surfaces": [
+        "engine_options"
+      ],
+      "read_migrations": []
+    },
+    {
+      "key": "shuangpin_preedit_separated",
+      "type": "bool",
+      "opaque": false,
+      "default": {
+        "default": false
+      },
+      "engine_option": "shuangpin_preedit_separated",
+      "surfaces": [
+        "engine_options"
+      ],
+      "read_migrations": []
+    },
+    {
+      "key": "vietnamese",
+      "type": "msime_engine_runtime::prefs::types::VietnamesePreferences",
+      "opaque": false,
+      "default": {
+        "default": {
+          "input_method": "telex",
+          "tone_style": "modern"
+        }
+      },
+      "engine_option": [
+        "vietnamese_input_method",
+        "vietnamese_tone_style"
+      ],
+      "surfaces": [
+        "engine_options"
+      ],
+      "read_migrations": []
+    },
+    {
+      "key": "korean",
+      "type": "msime_engine_runtime::prefs::types::KoreanPreferences",
+      "opaque": false,
+      "default": {
+        "default": {
+          "layout": "dubeolsik"
+        }
+      },
+      "engine_option": "korean_layout",
+      "surfaces": [
+        "engine_options"
+      ],
+      "read_migrations": [
+        "settle_newer_values_on_read"
+      ]
+    },
+    {
+      "key": "cantonese",
+      "type": "msime_engine_runtime::prefs::types::CantonesePreferences",
+      "opaque": false,
+      "default": {
+        "default": {
+          "input_method": "jyutping"
+        }
+      },
+      "engine_option": "force_cantonese_shuangpin",
+      "surfaces": [
+        "engine_options"
+      ],
+      "read_migrations": [
+        "settle_newer_values_on_read"
+      ]
+    },
+    {
+      "key": "single_character_only",
+      "type": "bool",
+      "opaque": false,
+      "default": {
+        "default": false
+      },
+      "engine_option": "single_character_only",
+      "surfaces": [
+        "engine_options"
+      ],
+      "read_migrations": []
+    },
+    {
+      "key": "caret_edit_suffix",
+      "type": "bool",
+      "opaque": false,
+      "default": {
+        "default": false
+      },
+      "engine_option": "caret_edit_suffix",
+      "surfaces": [
+        "engine_options"
+      ],
+      "read_migrations": []
+    },
+    {
+      "key": "candidate_page_size",
+      "type": "u8",
+      "opaque": false,
+      "default": {
+        "default": 6
+      },
+      "engine_option": "first_page_rows",
+      "surfaces": [
+        "engine_options",
+        "session"
+      ],
+      "read_migrations": []
+    },
+    {
+      "key": "learning",
+      "type": "bool",
+      "opaque": false,
+      "default": {
+        "default": true
+      },
+      "engine_option": "learning",
+      "surfaces": [
+        "engine_options"
+      ],
+      "read_migrations": []
+    },
+    {
+      "key": "enter_learns_english_word",
+      "type": "bool",
+      "opaque": false,
+      "default": {
+        "default": true
+      },
+      "engine_option": "learn_english_on_enter",
+      "surfaces": [
+        "engine_options"
+      ],
+      "read_migrations": []
+    },
+    {
+      "key": "quanpin",
+      "type": "msime_engine_runtime::prefs::types::QuanpinPreferences",
+      "opaque": false,
+      "default": {
+        "default": {
+          "autocorrect_neighbor": true,
+          "autocorrect_transposition": true
+        }
+      },
+      "engine_option": [
+        "autocorrect_transposition",
+        "autocorrect_neighbor"
+      ],
+      "surfaces": [
+        "engine_options"
+      ],
+      "read_migrations": []
+    },
+    {
+      "key": "fuzzy_pinyin",
+      "type": "msime_engine_runtime::prefs::types::FuzzyPinyinPreferences",
+      "opaque": false,
+      "default": {
+        "default": {
+          "enabled": false,
+          "rules": []
+        }
+      },
+      "engine_option": "fuzzy_pinyin_rules",
+      "surfaces": [
+        "engine_options"
+      ],
+      "read_migrations": []
+    },
+    {
+      "key": "quanpin_helpcode",
+      "type": "msime_engine_runtime::prefs::types::HelpcodePreferences",
+      "opaque": false,
+      "default": {
+        "default": {
+          "enabled": true,
+          "schema": "ziranma",
+          "show_in_candidate_window": false,
+          "trigger_key": ""
+        }
+      },
+      "engine_option": [
+        "helpcode",
+        "strict_quanpin_helpcode",
+        "show_helpcode",
+        "shuangpin_helpcode_modes",
+        "grid_helpcode",
+        "helpcode_schema",
+        "helpcode_trigger_key"
+      ],
+      "surfaces": [
+        "engine_options"
+      ],
+      "read_migrations": []
+    },
+    {
+      "key": "shuangpin_helpcode",
+      "type": "msime_engine_runtime::prefs::types::HelpcodePreferences",
+      "opaque": false,
+      "default": {
+        "default": {
+          "enabled": false,
+          "schema": "lantian",
+          "show_in_candidate_window": true,
+          "trigger_key": ""
+        }
+      },
+      "engine_option": [
+        "helpcode",
+        "strict_quanpin_helpcode",
+        "show_helpcode",
+        "shuangpin_helpcode_modes",
+        "grid_helpcode",
+        "helpcode_schema",
+        "helpcode_trigger_key"
+      ],
+      "surfaces": [
+        "engine_options"
+      ],
+      "read_migrations": []
+    },
+    {
+      "key": "traditional_chinese_output",
+      "type": "bool",
+      "opaque": false,
+      "default": {
+        "default": false
+      },
+      "engine_option": [
+        "chaizi_traditional_output",
+        "corner_quotes"
+      ],
+      "surfaces": [
+        "engine_options",
+        "session"
+      ],
+      "read_migrations": []
+    },
+    {
+      "key": "traditional_chinese_variant",
+      "type": "msime_engine_runtime::chinese_conversion::TraditionalVariant",
+      "opaque": false,
+      "default": {
+        "default": "s2t"
+      },
+      "engine_option": null,
+      "surfaces": [
+        "session",
+        "punctuation"
+      ],
+      "read_migrations": [
+        "traditional_variant_read_settle"
+      ]
+    },
+    {
+      "key": "cantonese_simplified_output",
+      "type": "bool",
+      "opaque": false,
+      "default": {
+        "default": false
+      },
+      "engine_option": "cantonese_output_conversion",
+      "surfaces": [
+        "engine_options"
+      ],
+      "read_migrations": []
+    },
+    {
+      "key": "chinese_english_spacing",
+      "type": "bool",
+      "opaque": false,
+      "default": {
+        "default": false
+      },
+      "engine_option": null,
+      "surfaces": [
+        "commit"
+      ],
+      "read_migrations": []
+    },
+    {
+      "key": "chinese_punctuation",
+      "type": "bool",
+      "opaque": false,
+      "default": {
+        "default": true
+      },
+      "engine_option": "chinese_punctuation",
+      "surfaces": [
+        "engine_options",
+        "punctuation"
+      ],
+      "read_migrations": []
+    },
+    {
+      "key": "smart_punctuation",
+      "type": "bool",
+      "opaque": false,
+      "default": {
+        "default": true
+      },
+      "engine_option": null,
+      "surfaces": [
+        "punctuation"
+      ],
+      "read_migrations": [
+        "settle_smart_punctuation_default"
+      ]
+    },
+    {
+      "key": "smart_punctuation_repeat",
+      "type": "bool",
+      "opaque": false,
+      "default": {
+        "default": true
+      },
+      "engine_option": null,
+      "surfaces": [
+        "punctuation"
+      ],
+      "read_migrations": [
+        "settle_smart_punctuation_default"
+      ]
+    },
+    {
+      "key": "smart_punctuation_space_convert",
+      "type": "bool",
+      "opaque": false,
+      "default": {
+        "default": false
+      },
+      "engine_option": null,
+      "surfaces": [
+        "punctuation"
+      ],
+      "read_migrations": []
+    },
+    {
+      "key": "smart_punctuation_direct_digit",
+      "type": "bool",
+      "opaque": false,
+      "default": {
+        "default": true
+      },
+      "engine_option": null,
+      "surfaces": [
+        "punctuation"
+      ],
+      "read_migrations": [
+        "settle_smart_punctuation_default"
+      ]
+    },
+    {
+      "key": "smart_punctuation_direct_letter",
+      "type": "bool",
+      "opaque": false,
+      "default": {
+        "default": true
+      },
+      "engine_option": null,
+      "surfaces": [
+        "punctuation"
+      ],
+      "read_migrations": [
+        "settle_smart_punctuation_default"
+      ]
+    },
+    {
+      "key": "paired_punctuation",
+      "type": "bool",
+      "opaque": false,
+      "default": {
+        "default": true
+      },
+      "engine_option": "paired_punctuation",
+      "surfaces": [
+        "engine_options"
+      ],
+      "read_migrations": []
+    },
+    {
+      "key": "punctuation_lock",
+      "type": "msime_engine_runtime::prefs::types::PunctuationLock",
+      "opaque": false,
+      "default": {
+        "default": "follow"
+      },
+      "engine_option": [
+        "punctuation_lock",
+        "chinese_punctuation"
+      ],
+      "surfaces": [
+        "engine_options",
+        "punctuation"
+      ],
+      "read_migrations": []
+    },
+    {
+      "key": "caps_lock_ascii_punctuation",
+      "type": "bool",
+      "opaque": false,
+      "default": {
+        "default": false
+      },
+      "engine_option": null,
+      "surfaces": [
+        "punctuation"
+      ],
+      "read_migrations": []
+    },
+    {
+      "key": "quote_style",
+      "type": "msime_engine_runtime::prefs::types::QuoteStyle",
+      "opaque": false,
+      "default": {
+        "default": "curly"
+      },
+      "engine_option": "corner_quotes",
+      "surfaces": [
+        "engine_options"
+      ],
+      "read_migrations": []
+    },
+    {
+      "key": "bracket_style",
+      "type": "msime_engine_runtime::prefs::types::BracketStyle",
+      "opaque": false,
+      "default": {
+        "default": "solid"
+      },
+      "engine_option": "hollow_brackets",
+      "surfaces": [
+        "engine_options"
+      ],
+      "read_migrations": []
+    },
+    {
+      "key": "enumeration_comma_backslash",
+      "type": "bool",
+      "opaque": false,
+      "default": {
+        "default": true
+      },
+      "engine_option": "enumeration_comma_backslash",
+      "surfaces": [
+        "engine_options"
+      ],
+      "read_migrations": []
+    },
+    {
+      "key": "enumeration_comma_slash",
+      "type": "bool",
+      "opaque": false,
+      "default": {
+        "default": false
+      },
+      "engine_option": "enumeration_comma_slash",
+      "surfaces": [
+        "engine_options"
+      ],
+      "read_migrations": []
+    },
+    {
+      "key": "navigation",
+      "type": "msime_engine_runtime::prefs::types::NavigationPreferences",
+      "opaque": false,
+      "default": {
+        "default": {
+          "arrows": true,
+          "brackets": false,
+          "comma_period": true,
+          "left_right": true,
+          "minus_equal": true,
+          "page_up_down": true,
+          "tab": true
+        }
+      },
+      "engine_option": null,
+      "surfaces": [
+        "session"
+      ],
+      "read_migrations": []
+    },
+    {
+      "key": "second_third_candidate",
+      "type": "msime_engine_runtime::prefs::types::SecondThirdCandidatePreferences",
+      "opaque": false,
+      "default": {
+        "default": {
+          "enabled": false,
+          "keys": "semicolon_quote"
+        }
+      },
+      "engine_option": null,
+      "surfaces": [
+        "session"
+      ],
+      "read_migrations": []
+    },
+    {
+      "key": "wubi_candidate_selection",
+      "type": "msime_engine_runtime::prefs::types::WubiCandidateSelectionPreferences",
+      "opaque": false,
+      "default": {
+        "default": {
+          "enabled": false,
+          "second_key": ";",
+          "third_key": "'"
+        }
+      },
+      "engine_option": null,
+      "surfaces": [
+        "session"
+      ],
+      "read_migrations": []
+    },
+    {
+      "key": "backspace_reverts_selection",
+      "type": "bool",
+      "opaque": false,
+      "default": {
+        "default": true
+      },
+      "engine_option": null,
+      "surfaces": [
+        "session"
+      ],
+      "read_migrations": []
+    },
+    {
+      "key": "escape_keeps_selected_word",
+      "type": "bool",
+      "opaque": false,
+      "default": {
+        "default": false
+      },
+      "engine_option": null,
+      "surfaces": [
+        "session"
+      ],
+      "read_migrations": []
+    },
+    {
+      "key": "frequency",
+      "type": "msime_engine_runtime::prefs::types::FrequencyPreferences",
+      "opaque": false,
+      "default": {
+        "default": {
+          "linear_step": 1,
+          "mode": "promote",
+          "trigger_count": 1
+        }
+      },
+      "engine_option": [
+        "frequency_mode",
+        "frequency_trigger_count",
+        "frequency_linear_step"
+      ],
+      "surfaces": [
+        "engine_options"
+      ],
+      "read_migrations": []
+    },
+    {
+      "key": "mixed_input",
+      "type": "msime_engine_runtime::prefs::types::MixedInputPreferences",
+      "opaque": false,
+      "default": {
+        "default": {
+          "emoji": true,
+          "english": true,
+          "kaomoji": false,
+          "minimum_prefix": 5,
+          "quick_phrase": false
+        },
+        "by_platform": {
+          "linux": {
+            "emoji": false,
+            "english": true,
+            "kaomoji": false,
+            "minimum_prefix": 5,
+            "quick_phrase": false
+          },
+          "android": {
+            "emoji": false,
+            "english": true,
+            "kaomoji": false,
+            "minimum_prefix": 5,
+            "quick_phrase": false
+          },
+          "ios": {
+            "emoji": false,
+            "english": true,
+            "kaomoji": false,
+            "minimum_prefix": 5,
+            "quick_phrase": false
+          },
+          "harmony": {
+            "emoji": false,
+            "english": true,
+            "kaomoji": false,
+            "minimum_prefix": 5,
+            "quick_phrase": false
+          }
+        }
+      },
+      "engine_option": [
+        "mixed_candidates",
+        "mixed_english",
+        "english_minimum_prefix",
+        "english_first_page_count",
+        "mixed_emoji",
+        "mixed_kaomoji",
+        "mixed_symbols",
+        "mixed_japanese",
+        "quick_phrase_candidates",
+        "quick_phrase_frequency"
+      ],
+      "surfaces": [
+        "engine_options",
+        "session"
+      ],
+      "read_migrations": []
+    },
+    {
+      "key": "multilingual_input",
+      "type": "msime_engine_runtime::prefs::types::MultilingualInputPreferences",
+      "opaque": false,
+      "default": {
+        "default": {
+          "enabled": false,
+          "languages": [
+            "chinese",
+            "english",
+            "japanese"
+          ]
+        }
+      },
+      "engine_option": "multilingual_languages",
+      "surfaces": [
+        "engine_options"
+      ],
+      "read_migrations": []
+    },
+    {
+      "key": "local_modes",
+      "type": "msime_engine_runtime::prefs::types::LocalModePreferences",
+      "opaque": false,
+      "default": {
+        "default": {
+          "command": false,
+          "date_time": true,
+          "emoji": true,
+          "expression": false,
+          "kaomoji": true,
+          "mention": false,
+          "mention_places": false,
+          "quick_phrase": true,
+          "shift_letter_entry": true,
+          "super_jianpin": true,
+          "temporary_english": true,
+          "temporary_japanese": true,
+          "unicode": true
+        }
+      },
+      "engine_option": [
+        "local_unicode",
+        "local_date_time",
+        "local_date_time_inline",
+        "local_date_time_menu",
+        "local_quick_phrase",
+        "local_emoji",
+        "local_kaomoji",
+        "local_super_jianpin",
+        "local_super_jianpin_slash",
+        "local_temporary_english",
+        "local_temporary_japanese",
+        "local_expression",
+        "local_command",
+        "local_mention",
+        "local_chaizi",
+        "local_symbol",
+        "local_shift_letter_entry"
+      ],
+      "surfaces": [
+        "engine_options",
+        "session"
+      ],
+      "read_migrations": []
+    },
+    {
+      "key": "plugins",
+      "type": "serde_json::Value",
+      "opaque": true,
+      "default": {
+        "default": {
+          "achievements": {
+            "enabled": false
+          },
+          "combo_counter": false,
+          "combo_tier_sound": false,
+          "command_tables": [],
+          "commit_sound": {
+            "enabled": false
+          },
+          "effect_intensity": 50,
+          "effect_style": "off",
+          "key_sound": {
+            "enabled": false,
+            "mode": "keys",
+            "pack": "default",
+            "volume": 50
+          },
+          "melody": {
+            "pack": "twinkle"
+          },
+          "music": {
+            "enabled": false,
+            "pack": "",
+            "volume": 30
+          }
+        }
+      },
+      "engine_option": [
+        "command_table",
+        "mention_entries",
+        "quick_phrase_table",
+        "helpcode_table"
+      ],
+      "surfaces": [
+        "engine_options",
+        "session"
+      ],
+      "read_migrations": []
+    },
+    {
+      "key": "cloud_candidates",
+      "type": "bool",
+      "opaque": false,
+      "default": {
+        "default": false
+      },
+      "engine_option": null,
+      "surfaces": [
+        "engine_options",
+        "session",
+        "online"
+      ],
+      "read_migrations": []
+    },
+    {
+      "key": "cloud_candidate_provider",
+      "type": "msime_engine_runtime::codec::cloud_candidates::CloudCandidatePreferences",
+      "opaque": false,
+      "default": {
+        "default": {
+          "body_template": "{\"query\":\"{query}\"}",
+          "cache_enabled": true,
+          "endpoint": "",
+          "headers_json": "{}",
+          "method": "GET",
+          "response_format": "candidates",
+          "response_path": "data.0",
+          "source": "google",
+          "timeout_ms": 2000
+        }
+      },
+      "engine_option": null,
+      "surfaces": [
+        "session",
+        "online"
+      ],
+      "read_migrations": []
+    },
+    {
+      "key": "candidate_translations",
+      "type": "bool",
+      "opaque": false,
+      "default": {
+        "default": false
+      },
+      "engine_option": null,
+      "surfaces": [
+        "translation"
+      ],
+      "read_migrations": []
+    },
+    {
+      "key": "candidate_translation_scope",
+      "type": "msime_engine_runtime::prefs::types::CandidateTranslationScope",
+      "opaque": false,
+      "default": {
+        "default": "highlighted"
+      },
+      "engine_option": null,
+      "surfaces": [
+        "translation"
+      ],
+      "read_migrations": []
+    },
+    {
+      "key": "candidate_english_gloss",
+      "type": "bool",
+      "opaque": false,
+      "default": {
+        "default": false
+      },
+      "engine_option": null,
+      "surfaces": [
+        "translation"
+      ],
+      "read_migrations": []
+    },
+    {
+      "key": "candidate_pronunciation",
+      "type": "bool",
+      "opaque": false,
+      "default": {
+        "default": false
+      },
+      "engine_option": null,
+      "surfaces": [
+        "translation"
+      ],
+      "read_migrations": []
+    },
+    {
+      "key": "english_online_candidates",
+      "type": "bool",
+      "opaque": false,
+      "default": {
+        "default": false
+      },
+      "engine_option": null,
+      "surfaces": [
+        "engine_options",
+        "session",
+        "online"
+      ],
+      "read_migrations": []
+    },
+    {
+      "key": "translation_target_language",
+      "type": "msime_engine_runtime::prefs::types::TranslationTargetLanguage",
+      "opaque": false,
+      "default": {
+        "default": "en"
+      },
+      "engine_option": null,
+      "surfaces": [
+        "translation"
+      ],
+      "read_migrations": []
+    },
+    {
+      "key": "translation_secondary_language",
+      "type": "Option<msime_engine_runtime::prefs::types::TranslationTargetLanguage>",
+      "opaque": false,
+      "default": {
+        "default": null
+      },
+      "engine_option": null,
+      "surfaces": [
+        "translation"
+      ],
+      "read_migrations": []
+    },
+    {
+      "key": "translation_account",
+      "type": "bool",
+      "opaque": false,
+      "default": {
+        "default": false
+      },
+      "engine_option": null,
+      "surfaces": [
+        "translation"
+      ],
+      "read_migrations": []
+    },
+    {
+      "key": "translation_ai",
+      "type": "bool",
+      "opaque": false,
+      "default": {
+        "default": false
+      },
+      "engine_option": null,
+      "surfaces": [
+        "translation"
+      ],
+      "read_migrations": [
+        "settle_translation_ai_selection"
+      ]
+    },
+    {
+      "key": "usage_reporting",
+      "type": "bool",
+      "opaque": false,
+      "default": {
+        "default": true
+      },
+      "engine_option": null,
+      "surfaces": [
+        "spool"
+      ],
+      "read_migrations": []
+    },
+    {
+      "key": "usage_reporting_consent",
+      "type": "serde_json::Value",
+      "opaque": true,
+      "default": {
+        "default": null
+      },
+      "engine_option": null,
+      "surfaces": [
+        "session",
+        "spool"
+      ],
+      "read_migrations": []
+    }
+  ]
+}

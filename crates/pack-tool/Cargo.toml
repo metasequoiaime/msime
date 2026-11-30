@@ -25,16 +25,16 @@ toml.workspace = true
 # `pack` 写确定的、不压缩的 zip。和 client-services 读写插件包用的是同一个 crate、同一个版本，不新增第三方 crate；只写 stored 条目，不要 deflate。
 zip = { version = "9.0", default-features = false }
 
-# `run` 用输入法进程里同一个沙箱运行时执行脚本插件。只在桌面编译，条件与 client-services、host-api 引用它的那段相同。
+# `run` 用输入法进程里同一个沙箱运行时（msime-engine-runtime 的 `scripts` 特性）执行脚本插件。只在桌面编译，条件与 client-services、host-api 引用它的那段相同。
 [target.'cfg(any(target_os = "macos", target_os = "windows", all(target_os = "linux", not(target_env = "ohos"))))'.dependencies]
-msime-script-runtime = { path = "../script-runtime" }
+msime-engine-runtime = { path = "../engine-runtime", features = ["scripts"] }
 
 [dev-dependencies]
 tempfile.workspace = true
 
-# 测试用 WAT 写模块（`test-support` 导出 `compile_text`），和 host-api 的脚本插件测试一样；仓库不提交 `.wasm`。
+# 测试用 WAT 写模块（`scripts-test-support` 导出 `compile_text`），和 host-api 的脚本插件测试一样；仓库不提交 `.wasm`。
 [target.'cfg(any(target_os = "macos", target_os = "windows", all(target_os = "linux", not(target_env = "ohos"))))'.dev-dependencies]
-msime-script-runtime = { path = "../script-runtime", features = ["test-support"] }
+msime-engine-runtime = { path = "../engine-runtime", features = ["scripts-test-support"] }
 
 [lints]
 workspace = true

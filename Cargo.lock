@@ -3088,9 +3088,9 @@ name = "msime-client-base"
 version = "0.1.0"
 dependencies = [
  "libc",
+ "msime-engine-runtime",
  "msime-path-trust",
  "rustix",
- "serde",
  "serde_json",
  "tempfile",
  "uuid",
@@ -3112,6 +3112,7 @@ dependencies = [
  "jiff",
  "md-5",
  "msime-client-base",
+ "msime-engine-runtime",
  "msime-path-trust",
  "reqwest 0.12.28",
  "rustix",
@@ -3141,6 +3142,7 @@ dependencies = [
  "libc",
  "msime-client-base",
  "msime-client-core",
+ "msime-engine-runtime",
  "msime-path-trust",
  "pinyin",
  "reqwest 0.12.28",
@@ -3173,8 +3175,8 @@ dependencies = [
  "msime-client-base",
  "msime-client-core",
  "msime-engine",
+ "msime-engine-runtime",
  "msime-path-trust",
- "msime-script-runtime",
  "png 0.18.1",
  "pulldown-cmark",
  "quick-xml",
@@ -3301,10 +3303,42 @@ name = "msime-engine-capi"
 version = "0.1.2"
 dependencies = [
  "msime-engine",
+ "msime-engine-runtime",
  "rusqlite",
  "serde",
  "serde_json",
  "tempfile",
+]
+
+[[package]]
+name = "msime-engine-runtime"
+version = "0.1.0"
+dependencies = [
+ "base64 0.23.1",
+ "chacha20poly1305",
+ "chinese-ime-lm",
+ "flate2",
+ "getrandom 0.4.3",
+ "hex",
+ "hkdf",
+ "hmac",
+ "libc",
+ "lru",
+ "msime-engine",
+ "msime-path-trust",
+ "ort",
+ "rusqlite",
+ "rustix",
+ "serde",
+ "serde_json",
+ "sha2 0.11.1",
+ "tempfile",
+ "thiserror 2.0.21",
+ "time",
+ "url",
+ "wasmi",
+ "winapi-util",
+ "x25519-dalek",
 ]
 
 [[package]]
@@ -3328,17 +3362,16 @@ dependencies = [
  "hex",
  "kira",
  "libc",
- "lru",
  "msime-client-core",
  "msime-client-providers",
  "msime-client-services",
  "msime-engine",
+ "msime-engine-capi",
+ "msime-engine-runtime",
  "msime-host-windows",
  "msime-input-runtime",
  "msime-local-translation",
- "msime-onnx-rerank",
  "msime-path-trust",
- "msime-script-runtime",
  "rubato",
  "rusqlite",
  "rustix",
@@ -3349,6 +3382,16 @@ dependencies = [
  "tempfile",
  "time",
  "windows",
+]
+
+[[package]]
+name = "msime-host-bridge"
+version = "0.1.0"
+dependencies = [
+ "msime-host-api",
+ "msime-settings-host",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -3379,10 +3422,9 @@ dependencies = [
 name = "msime-input-runtime"
 version = "0.1.0"
 dependencies = [
- "chinese-ime-lm",
  "msime-client-core",
  "msime-engine",
- "msime-onnx-rerank",
+ "msime-engine-runtime",
  "msime-path-trust",
  "rand 0.10.3",
  "rand_pcg",
@@ -3391,7 +3433,6 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
- "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -3425,23 +3466,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "msime-onnx-rerank"
-version = "0.1.0"
-dependencies = [
- "msime-engine",
- "ort",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
-]
-
-[[package]]
 name = "msime-pack-tool"
 version = "0.1.0"
 dependencies = [
  "msime-client-base",
  "msime-client-services",
- "msime-script-runtime",
+ "msime-engine-runtime",
  "serde",
  "serde_json",
  "tempfile",
@@ -3458,15 +3488,24 @@ dependencies = [
 ]
 
 [[package]]
-name = "msime-script-runtime"
-version = "0.1.0"
-dependencies = [
- "wasmi",
-]
-
-[[package]]
 name = "msime-script-sdk"
 version = "0.1.0"
+
+[[package]]
+name = "msime-settings-host"
+version = "0.1.0"
+dependencies = [
+ "msime-client-core",
+ "msime-client-providers",
+ "msime-client-services",
+ "msime-host-api",
+ "msime-host-macos",
+ "msime-host-windows",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "url",
+]
 
 [[package]]
 name = "muda"
@@ -4395,9 +4434,9 @@ dependencies = [
 
 [[package]]
 name = "quinn-proto"
-version = "0.11.18"
+version = "0.11.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a9746dbde176634f4f2f1faf2404e30a31b2bc1e9cafb5329c95d8177a18c9fc"
+checksum = "0e750cca55fe4f0439a15d0bb529da9651e79993e8e72c61a899a36d462befbe"
 dependencies = [
  "bytes",
  "getrandom 0.4.3",
@@ -4417,16 +4456,16 @@ dependencies = [
 
 [[package]]
 name = "quinn-udp"
-version = "0.5.15"
+version = "0.5.16"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "35a133f956daabe89a61a685c2649f13d82d5aa4bd5d12d1277e1072a21c0694"
+checksum = "af66907df18639dcf4db56ca65490cabc4b27a97dbadd96f2926cca73298f016"
 dependencies = [
  "cfg_aliases",
  "libc",
  "once_cell",
  "socket2",
  "tracing",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -5355,6 +5394,13 @@ dependencies = [
  "gobject-sys",
  "libc",
  "system-deps",
+]
+
+[[package]]
+name = "spike-dual-export"
+version = "0.0.0"
+dependencies = [
+ "msime-engine-capi",
 ]
 
 [[package]]

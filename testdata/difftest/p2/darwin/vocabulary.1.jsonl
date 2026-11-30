@@ -1,0 +1,9 @@
+{"session":"vocabulary.1","platform":"darwin","env":{"HOME":"{{home}}"}}
+{"seed":"{{home}}","mode":"0700","dir":true}
+{"step":1,"method":"settings.export_personal_vocabulary","params":{"directory":"{{home}}/state"},"envelope":{"ok":true,"value":null}}
+{"step":2,"method":"personal_wordbook_add","params":{"candidate":"apple","directory":"{{home}}/state","gloss":"n. 苹果","pronunciation":"ˈæp.əl"},"envelope":{"ok":true,"value":{"notice":"已加入生词本","outcome":"added"}}}
+{"step":3,"method":"personal_wordbook_add","params":{"candidate":"banana","directory":"{{home}}/state","gloss":"n. 香蕉","pronunciation":""},"envelope":{"ok":true,"value":{"notice":"已加入生词本","outcome":"added"}}}
+{"step":4,"method":"personal_wordbook_add","params":{"candidate":"comma,quote\"","directory":"{{home}}/state","gloss":"带逗号和引号的词","pronunciation":""},"envelope":{"ok":true,"value":{"notice":"已加入生词本","outcome":"added"}}}
+{"step":5,"method":"personal_wordbook_add","params":{"candidate":"apple","directory":"{{home}}/state","gloss":"n. 苹果；苹果树","pronunciation":""},"envelope":{"ok":true,"value":{"notice":"已在生词本里","outcome":"already_present"}}}
+{"step":6,"method":"settings.export_personal_vocabulary","params":{"directory":"{{home}}/state"},"envelope":{"ok":true,"value":"# 水杉输入法生词本：词,读音,释义\nn. 苹果,ˈæp.əl,apple\nn. 香蕉,,banana\n带逗号和引号的词,,\"comma,quote\"\"\"\n"}}
+{"step":7,"method":"settings.export_personal_vocabulary","params":{"directory":"{{home}}/missing"},"envelope":{"ok":true,"value":null}}

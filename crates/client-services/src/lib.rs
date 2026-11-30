@@ -20,6 +20,13 @@ pub mod clipboard_relay;
 pub mod clipboard_webdav;
 pub mod common_phrases;
 pub mod community;
+/// 桌面偏好监视里与 Tauri 无关的部分（剪贴板捕获、`clipboard_history_limit` 的执行），从 Tauri 的 `desktop_preferences_monitor` 下沉，Tauri 和设置宿主共用。
+#[cfg(any(
+    target_os = "macos",
+    target_os = "windows",
+    all(target_os = "linux", not(target_env = "ohos"))
+))]
+pub mod desktop_monitor;
 pub mod diagnostics;
 pub mod dictionary;
 /// 「我的词条」经用户的 WebDAV 网盘同步：把 `cloud::dictionary_sync` 的协议核心接到网盘上，密钥串是云剪贴板端到端加密的另一个实例。
@@ -28,6 +35,24 @@ pub mod dictionary_webdav;
 pub mod dictionary_webdav_scheduler;
 /// 先于登记到达的取消，流式对话和 AI 皮肤的请求登记表共用。
 mod early_cancels;
+/// Linux 数据目录的搬迁，从 Tauri 的 `linux_data_directory` 下沉，Tauri 和设置宿主共用。它只用 POSIX 文件接口，测试构建在 macOS 上也编译它，CI 和本机的 macOS 测试由此覆盖这份逻辑。
+#[cfg(any(
+    all(target_os = "linux", not(target_env = "ohos")),
+    all(test, target_os = "macos")
+))]
+pub mod linux_data_directory;
+/// Linux 的 `runtime-options.json` 与已保存偏好的同步（`sync_runtime_options`），从 Tauri 下沉，Tauri 和设置宿主共用。与 `linux_data_directory` 一样只用 POSIX 文件接口，测试构建在 macOS 上也编译它。
+#[cfg(any(
+    all(target_os = "linux", not(target_env = "ohos")),
+    all(test, target_os = "macos")
+))]
+pub mod linux_runtime_options;
+/// Linux 输入法框架的安装与状态，从 Tauri 的 `linux_setup` 下沉，Tauri 和设置宿主共用。与 `linux_data_directory` 一样，测试构建在 macOS 上也编译它。
+#[cfg(any(
+    all(target_os = "linux", not(target_env = "ohos")),
+    all(test, target_os = "macos")
+))]
+pub mod linux_setup;
 pub mod notices;
 pub mod plugins;
 pub mod proxy;

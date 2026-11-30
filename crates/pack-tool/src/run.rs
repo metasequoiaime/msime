@@ -1,6 +1,6 @@
 //! `msime-pack run`：按夹具里的事件运行一个脚本插件，每个事件输出一行 JSON。
 //!
-//! 读包、校验和编译走的是导入和输入法进程用的同一份代码（`plugins::load_script_source`、`msime_script_runtime::compile`），执行走的是同一个 `ScriptInstance`：按授权和本地模式复制文本、授权与清单取交集、`before_commit` 和 `command` 在快照上运行、每轮和每个钩子的 fuel 配额、修改类 import 的返回码，全都不是这里重写的。这里只做输入法进程里 `scripts::ScriptSet` 对一个插件做的那几件事：第一次需要投递时实例化（受本轮初始化预算约束），每次聚焦在任何事件之前、失焦在 `focus_out` 之后丢弃实例，trap 之后这次聚焦里不再重建，本轮配额用完时跳过、运行到一半被截断时同样不再重建，这一次用掉的不到本钩子上限的一半时不算失败（达到一半时 runtime 报 fuel 耗尽，和其余失败一样），同一轮里重建的实例接着用这一轮剩下的三份配额，初始化失败之后停用。
+//! 读包、校验和编译走的是导入和输入法进程用的同一份代码（`plugins::load_script_source`、`msime_engine_runtime::scripts::compile`），执行走的是同一个 `ScriptInstance`：按授权和本地模式复制文本、授权与清单取交集、`before_commit` 和 `command` 在快照上运行、每轮和每个钩子的 fuel 配额、修改类 import 的返回码，全都不是这里重写的。这里只做输入法进程里 `scripts::ScriptSet` 对一个插件做的那几件事：第一次需要投递时实例化（受本轮初始化预算约束），每次聚焦在任何事件之前、失焦在 `focus_out` 之后丢弃实例，trap 之后这次聚焦里不再重建，本轮配额用完时跳过、运行到一半被截断时同样不再重建，这一次用掉的不到本钩子上限的一半时不算失败（达到一半时 runtime 报 fuel 耗尽，和其余失败一样），同一轮里重建的实例接着用这一轮剩下的三份配额，初始化失败之后停用。
 //!
 //! 和输入法进程不同的地方（夹具表达不了，或者故意更严）：字段永远是普通字段（属性已确认、不是 SECURE、PRIVATE 或 ELEVATED）；不做按次数和按墙钟的熔断，每次失败都报告；进程内存总账不检查，一个插件总放得下。
 //!
@@ -11,8 +11,8 @@ use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 use msime_client_services::plugins::{self, script_pack, ReservedIds};
-use msime_script_runtime::abi::{self, scalar_values as values, status};
-use msime_script_runtime::{
+use msime_engine_runtime::scripts::abi::{self, scalar_values as values, status};
+use msime_engine_runtime::scripts::{
     limits, CandidateRow, Candidates, Capability, CapabilitySet, CommandEvent, CommitTexts,
     Composition, DebugSinks, Event, Failure, Hook, InitFailure, LocalTime, Outcome, Resources,
     Scalars, ScriptInstance, ScriptModule, Storage,
@@ -856,18 +856,19 @@ pub fn command(
             return EXIT_INVALID;
         }
     };
-    let module = match msime_script_runtime::compile(&loaded.wasm, loaded.pack.declaration()) {
-        Ok(module) => module,
-        Err(error) => {
-            let _ = writeln!(
-                err,
-                "error {}: plugin_invalid: {} 不是有效的脚本模块：{error}",
-                pack.display(),
-                loaded.pack.module
-            );
-            return EXIT_INVALID;
-        }
-    };
+    let module =
+        match msime_engine_runtime::scripts::compile(&loaded.wasm, loaded.pack.declaration()) {
+            Ok(module) => module,
+            Err(error) => {
+                let _ = writeln!(
+                    err,
+                    "error {}: plugin_invalid: {} 不是有效的脚本模块：{error}",
+                    pack.display(),
+                    loaded.pack.module
+                );
+                return EXIT_INVALID;
+            }
+        };
     let grants = match grant.resolve(loaded.pack.permissions) {
         Ok(grants) => grants,
         Err(message) => {

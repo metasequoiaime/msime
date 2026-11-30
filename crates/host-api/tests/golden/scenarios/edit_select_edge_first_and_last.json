@@ -1,0 +1,57 @@
+{
+ "name": "edit_select_edge_first_and_last",
+ "source": "crates/host-api/src/tests.rs:cloud_seat_survives_idle_preference_rebuild",
+ "surface": "desktop",
+ "fixture": {
+  "databases": {
+   "msime-pinyin.db": "CREATE TABLE tbl_1_n(key TEXT,jp TEXT,value TEXT,weight INTEGER);INSERT INTO tbl_1_n VALUES('ni','n','你',1000),('ni','n','呢',900),('ni','n','尼',800),('ni','n','泥',700),('ni','n','逆',600),('ni','n','拟',500),('ni','n','腻',400),('ni','n','妮',300),('ni','n','倪',200),('ni','n','霓',100);CREATE TABLE tbl_1_h(key TEXT,jp TEXT,value TEXT,weight INTEGER);INSERT INTO tbl_1_h VALUES('hao','h','好',1000),('hao','h','号',800),('hao','h','毫',600),('hao','h','豪',400);CREATE TABLE tbl_2_n(key TEXT,jp TEXT,value TEXT,weight INTEGER);INSERT INTO tbl_2_n VALUES('ni''hao','nh','你好',2000),('ni''hao','nh','拟好',800);CREATE TABLE tbl_1_w(key TEXT,jp TEXT,value TEXT,weight INTEGER);INSERT INTO tbl_1_w VALUES('wo','w','我',1000);CREATE TABLE tbl_1_m(key TEXT,jp TEXT,value TEXT,weight INTEGER);INSERT INTO tbl_1_m VALUES('men','m','们',800);CREATE TABLE tbl_2_w(key TEXT,jp TEXT,value TEXT,weight INTEGER);INSERT INTO tbl_2_w VALUES('wo''men','wm','我们',1500);CREATE TABLE tbl_1_z(key TEXT,jp TEXT,value TEXT,weight INTEGER);INSERT INTO tbl_1_z VALUES('zhong','z','中',1000);CREATE TABLE tbl_1_g(key TEXT,jp TEXT,value TEXT,weight INTEGER);INSERT INTO tbl_1_g VALUES('guo','g','国',1000);CREATE TABLE tbl_1_r(key TEXT,jp TEXT,value TEXT,weight INTEGER);INSERT INTO tbl_1_r VALUES('ren','r','人',1000);CREATE TABLE tbl_2_z(key TEXT,jp TEXT,value TEXT,weight INTEGER);INSERT INTO tbl_2_z VALUES('zhong''guo','zg','中国',3000);CREATE TABLE tbl_3_z(key TEXT,jp TEXT,value TEXT,weight INTEGER);INSERT INTO tbl_3_z VALUES('zhong''guo''ren','zgr','中国人',2500);CREATE TABLE wubi86(key TEXT,value TEXT,weight INTEGER);CREATE TABLE quick_parases(key TEXT,value TEXT,weight INTEGER);CREATE INDEX idx_quick_parases_key_weight ON quick_parases(key,weight DESC);"
+  },
+  "files": {
+   "resources/msime-wubi.db": ""
+  }
+ },
+ "options": {
+  "preferences": {
+   "default_ime_mode": "chinese"
+  }
+ },
+ "steps": [
+  {
+   "op": "focus",
+   "arg": true
+  },
+  {
+   "op": "type",
+   "arg": "nihao"
+  },
+  {
+   "op": "select_edge",
+   "arg": {
+    "index": 0,
+    "edge": "first"
+   }
+  },
+  {
+   "op": "type",
+   "arg": "nihao"
+  },
+  {
+   "op": "select_edge",
+   "arg": {
+    "index": 0,
+    "edge": "last"
+   }
+  },
+  {
+   "op": "type",
+   "arg": "nihao"
+  },
+  {
+   "op": "select_edge",
+   "arg": {
+    "index": 0,
+    "edge": 2
+   }
+  }
+ ]
+}

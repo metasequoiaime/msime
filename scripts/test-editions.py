@@ -63,6 +63,7 @@ ENGINE_TYPES = ROOT / "crates/engine/src/types.rs"
 # 写中文的方案，与 client-core 的 `ChineseScheme::of` 是同一组。非英文离线释义按中文候选查，手写模型只认汉字，所以只有提供其中任何一个方案的版本才有这两个功能。
 CHINESE_SCHEMES = {"quanpin", "shuangpin", "wubi", "cantonese", "zhuyin", "stroke"}
 CLIENT_PREFERENCES = ROOT / "crates/client-core/src/preferences.rs"
+ENGINE_RUNTIME_PREFERENCES = ROOT / "crates/engine-runtime/src/prefs/types.rs"
 # 只对中文方案有意义的功能：必须等于版本是否提供中文方案。
 CHINESE_FEATURES = ["offline_glosses", "handwriting"]
 # 功能开关和它依赖的资源组件。
@@ -381,7 +382,8 @@ def check_main_dictionary_rule(errors: list[str]) -> None:
 
 def check_chinese_scheme_rule(errors: list[str]) -> None:
     """`CHINESE_SCHEMES` 抄自 client-core 的 `ChineseScheme::of`：那边改了而这里没跟上时，离线释义和手写开关查的就不是宿主判断中文方案用的那条规则。"""
-    text = CLIENT_PREFERENCES.read_text(encoding="utf-8")
+    # ChineseScheme moved to engine-runtime with the typing preference types; client-core re-exports it.
+    text = CLIENT_PREFERENCES.read_text(encoding="utf-8") + "\n" + ENGINE_RUNTIME_PREFERENCES.read_text(encoding="utf-8")
     match = re.search(r"pub fn of\(scheme: InputScheme\) -> Option<Self> \{(.*?)\n    \}", text, re.S)
     if not match:
         errors.append(f"{CLIENT_PREFERENCES.relative_to(ROOT)}: ChineseScheme::of not found")

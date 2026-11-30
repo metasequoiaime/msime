@@ -1,0 +1,85 @@
+{
+ "name": "nk_mode_follows_preferences",
+ "source": "crates/host-api/src/tests.rs:nine_key_mode_and_spelling_identity_cross_the_host_boundary",
+ "surface": "touch",
+ "fixture": {
+  "databases": {},
+  "files": {
+   "resources/msime-wubi.db": ""
+  }
+ },
+ "options": {
+  "preferences": {
+   "default_ime_mode": "chinese"
+  }
+ },
+ "steps": [
+  {
+   "op": "focus",
+   "arg": true
+  },
+  {
+   "op": "update_preferences",
+   "arg": {
+    "revision": 1,
+    "patch": {
+     "candidate_page_size": 4,
+     "touch_keyboard_layout": "nine_key"
+    }
+   }
+  },
+  {
+   "op": "update_preferences",
+   "arg": {
+    "revision": 2,
+    "patch": {
+     "learning": false
+    }
+   }
+  },
+  {
+   "op": "update_preferences",
+   "arg": {
+    "revision": 3,
+    "patch": {
+     "touch_keyboard_layout": "twenty_six_key"
+    }
+   }
+  },
+  {
+   "op": "update_preferences",
+   "arg": {
+    "revision": 4,
+    "patch": {
+     "touch_keyboard_layout": "handwriting"
+    }
+   }
+  },
+  {
+   "op": "set_nine_key_mode",
+   "arg": true
+  },
+  {
+   "op": "update_preferences",
+   "arg": {
+    "revision": 5,
+    "patch": {
+     "candidate_page_size": 3
+    }
+   }
+  },
+  {
+   "op": "update_preferences",
+   "arg": {
+    "revision": 6,
+    "patch": {
+     "scheme": "wubi"
+    }
+   }
+  },
+  {
+   "op": "set_nine_key_mode",
+   "arg": true
+  }
+ ]
+}

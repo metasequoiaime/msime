@@ -1,0 +1,38 @@
+{
+ "name": "qp_empty_dictionary",
+ "source": "crates/host-api/src/tests.rs:nine_key_filters_cross_the_host_boundary",
+ "surface": "desktop",
+ "fixture": {
+  "databases": {},
+  "files": {
+   "resources/msime-wubi.db": ""
+  }
+ },
+ "options": {
+  "preferences": {
+   "default_ime_mode": "chinese"
+  }
+ },
+ "steps": [
+  {
+   "op": "focus",
+   "arg": true
+  },
+  {
+   "op": "type",
+   "arg": "nihao"
+  },
+  {
+   "op": "command",
+   "arg": "commit_candidate"
+  },
+  {
+   "op": "type",
+   "arg": "abc"
+  },
+  {
+   "op": "command",
+   "arg": "commit_raw"
+  }
+ ]
+}

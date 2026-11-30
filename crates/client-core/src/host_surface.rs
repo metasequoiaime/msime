@@ -131,6 +131,35 @@ impl HostPlatform {
     }
 }
 
+/// engine-runtime 的平台枚举（按键路径和 typing-fields.json 的 `by_platform` 用它）与这里一一对应。
+impl From<msime_engine_runtime::platform::Platform> for HostPlatform {
+    fn from(platform: msime_engine_runtime::platform::Platform) -> Self {
+        use msime_engine_runtime::platform::Platform;
+        match platform {
+            Platform::Windows => HostPlatform::Windows,
+            Platform::Macos => HostPlatform::Macos,
+            Platform::Linux => HostPlatform::Linux,
+            Platform::Android => HostPlatform::Android,
+            Platform::Ios => HostPlatform::Ios,
+            Platform::Harmony => HostPlatform::Harmony,
+        }
+    }
+}
+
+impl From<HostPlatform> for msime_engine_runtime::platform::Platform {
+    fn from(platform: HostPlatform) -> Self {
+        use msime_engine_runtime::platform::Platform;
+        match platform {
+            HostPlatform::Windows => Platform::Windows,
+            HostPlatform::Macos => Platform::Macos,
+            HostPlatform::Linux => Platform::Linux,
+            HostPlatform::Android => Platform::Android,
+            HostPlatform::Ios => Platform::Ios,
+            HostPlatform::Harmony => Platform::Harmony,
+        }
+    }
+}
+
 /// Why a Linux desktop's candidate panel ignores the candidate font, colour and skin settings. The Linux hosts do not draw the candidate list: IBus hands it to whichever panel the desktop runs and Fcitx5 to whichever user interface it loaded, and some of those draw it their own way.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -698,10 +727,10 @@ impl HostCapabilities {
                 platform,
                 HostPlatform::Macos | HostPlatform::Windows | HostPlatform::Linux
             ),
-            // Linux 的 IBus / Fcitx5 与 macOS 的 IMK 宿主把变体交给 `msime_client_convert_to_traditional`。
+            // Linux、macOS 与 Android 宿主把变体交给 `msime_client_convert_to_traditional`。
             traditional_chinese_variants: matches!(
                 platform,
-                HostPlatform::Linux | HostPlatform::Macos
+                HostPlatform::Linux | HostPlatform::Macos | HostPlatform::Android
             ),
             // The iOS strip scales its composition line by `candidate_preedit_font_size`.
             candidate_preedit_font: matches!(
@@ -1291,3 +1320,38 @@ impl SurfaceRoute {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod platform_tests {
+    use super::HostPlatform;
+    use msime_engine_runtime::platform::Platform;
+
+    /// engine-runtime 的 `Platform` 与 `HostPlatform` 一一对应：两个方向的转换互逆，serde 名字相同，按键路径读的两个答案（每页候选上限、是否显示上屏后联想）对每个平台都相同。
+    #[test]
+    fn engine_runtime_platform_agrees_with_host_platform() {
+        for platform in Platform::ALL {
+            let host = HostPlatform::from(platform);
+            assert_eq!(Platform::from(host), platform);
+            assert_eq!(host.as_str(), platform.as_str());
+            assert_eq!(
+                serde_json::to_value(host).unwrap(),
+                serde_json::to_value(platform).unwrap()
+            );
+            assert_eq!(
+                host.max_candidate_page_size(),
+                platform.max_candidate_page_size(),
+                "{platform:?}"
+            );
+            assert_eq!(
+                host.shows_next_word_prediction(),
+                platform.shows_next_word_prediction(),
+                "{platform:?}"
+            );
+        }
+        let all: std::collections::BTreeSet<_> = Platform::ALL
+            .into_iter()
+            .map(|platform| HostPlatform::from(platform).as_str())
+            .collect();
+        assert_eq!(all.len(), 6, "every HostPlatform variant has a Platform");
+    }
+}

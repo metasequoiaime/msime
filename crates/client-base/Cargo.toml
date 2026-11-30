@@ -1,6 +1,6 @@
 [package]
 name = "msime-client-base"
-description = "Foundation of the client crates: private-file storage, file locking, bounded reads, text predicates, calendar days and OpenCC Simplified-to-Traditional conversion."
+description = "Foundation of the client crates: private-file storage, file locking, bounded reads and calendar days, re-exporting the text predicates and OpenCC Simplified-to-Traditional conversion of msime-engine-runtime."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -12,8 +12,9 @@ rust-version.workspace = true
 test-support = []
 
 [dependencies]
+# 文本谓词和 OpenCC 简繁转换（`text`、`chinese_conversion`）在这里，本 crate 原样 re-export。
+msime-engine-runtime = { path = "../engine-runtime" }
 msime-path-trust = { path = "../path-trust" }
-serde.workspace = true
 tempfile.workspace = true
 
 [dev-dependencies]

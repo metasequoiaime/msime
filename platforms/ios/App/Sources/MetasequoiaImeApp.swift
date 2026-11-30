@@ -297,6 +297,9 @@ private struct TabReselectionObserver: UIViewControllerRepresentable {
 private struct MainTabView: View {
   @ObservedObject var navigation: AppNavigation
   @ObservedObject var router: SettingsRouter
+  @ObservedObject private var nsgo = NSGoHost.shared
+  /// The SwiftUI page the NSGo settings handed back (`native.open_legacy`), shown in a sheet over the tabs.
+  @State private var nsgoLegacyPage: NSGoLegacyPage?
   @Environment(\.horizontalSizeClass) private var widthClass
   var body: some View {
     // On iOS 26 and later the system draws this as the floating glass pill; earlier releases keep the classic bar.
@@ -345,6 +348,39 @@ private struct MainTabView: View {
     }
     // 全屏而不是 sheet：左上角要留给指向系统「◀︎ 返回」的气泡，页面自己带「完成」。
     .fullScreenCover(isPresented: $navigation.opensVoiceSession) { VoiceSessionView() }
+    .sheet(item: $nsgoLegacyPage) { page in
+      // A sheet sits above the environment objects set on the tabs, so its pages get them here.
+      NSGoLegacySheet(page: page) { nsgoLegacyPage = nil }
+        .environmentObject(navigation)
+        .environmentObject(router)
+    }
+    .onChange(of: nsgo.legacyRequest) { _, request in
+      guard let request else { return }
+      nsgo.legacyRequest = nil
+      openLegacy(request.target)
+    }
+    // Pressing 首页 again while it shows brings the NSGo settings back to their root list, as it pops the SwiftUI stack.
+    .onChange(of: navigation.settingsReselection) { _, _ in
+      if showsNSGoSettings { nsgo.route("settings") }
+    }
+  }
+
+  /// The 首页 tab shows the NSGo settings while their switch is on, unless they closed themselves in this run.
+  private var showsNSGoSettings: Bool { nsgo.isEnabled && nsgo.phase != .closed }
+
+  /// Carries out a route the NSGo settings handed back: a page of another tab there, any other page in a sheet.
+  private func openLegacy(_ target: NSGoLegacyTarget) {
+    switch target {
+    case .sheet(let page):
+      nsgoLegacyPage = page
+    case .tab(let tab):
+      nsgoLegacyPage = nil
+      navigation.tab = tab
+    case .account(let route):
+      nsgoLegacyPage = nil
+      router.accountRoute = route
+      navigation.tab = .account
+    }
   }
 
   /// 键盘长按空格时还没有语音会话。从别的应用跳过来时盖上语音会话页，告诉用户回去说话；用户正在水杉 App 自己的输入框里打字时（App 本来就在前台）不用离开，也不切标签页，直接开好会话，只有失败时才盖上页面说明原因。
@@ -365,7 +401,9 @@ private struct MainTabView: View {
 
   // Both idiom and width class: a Max-size iPhone turned sideways is regular width but stays a phone, and an iPad in a narrow Split View or Slide Over pane gets the phone's stack.
   @ViewBuilder private var settingsTab: some View {
-    if UIDevice.current.userInterfaceIdiom == .pad && widthClass == .regular {
+    if showsNSGoSettings {
+      NSGoSettingsView(host: nsgo)
+    } else if UIDevice.current.userInterfaceIdiom == .pad && widthClass == .regular {
       // 侧栏没有手机那条推入的栈可以按状态收起，重选时仍整体重建，与深链接一样。
       TabletSettingsView().id(navigation.settingsRoot).id(navigation.settingsReselection)
     }

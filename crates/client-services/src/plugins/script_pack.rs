@@ -29,16 +29,16 @@
 //! ```
 //!
 //! - 清单必须写 `schema_version = 2`；其余 8 种类型仍只认 1，所以不认识 script 的旧客户端在版本检查处就会拒绝它。
-//! - `permissions` 只认 `msime_script_runtime::Capability` 的白名单，不能重复，依赖必须一起申请（改写上屏要 `read_commit`，三种候选变换要 `read_candidates`），`rewrite_commit` 和 `read_composition` 不能同时申请。申请了就必须在模块里用到，反过来也一样，这一条由模块校验检查。
+//! - `permissions` 只认 `msime_engine_runtime::scripts::Capability` 的白名单，不能重复，依赖必须一起申请（改写上屏要 `read_commit`，三种候选变换要 `read_candidates`），`rewrite_commit` 和 `read_composition` 不能同时申请。申请了就必须在模块里用到，反过来也一样，这一条由模块校验检查。
 //! - `[script]` 只有 5 个键：`abi` 必须是 1；`module` 点名包里的一个平铺 `.wasm` 文件，1 字节到 256 KiB，和辅助码表一样按数据文件走同一份文件检查；`hooks` 是非空、不重复的钩子名数组，只有声明过的钩子才会投递；`memory_pages` 可选，1 到 64，默认 16；`commands` 可选，见下一条。
 //! - `[[script.commands]]` 1 到 4 条，每条只有 `trigger` 和 `title`。触发词 2 到 16 个小写 ASCII 字母，不等于、也不和任何内置触发词（[`BUILTIN_COMMAND_TRIGGERS`]）互为前缀，同一清单里的触发词不重复、不互为前缀；标题 1 到 8 个字符，不含插件文本禁用的字符（`abi::has_forbidden_plugin_char`），首尾不是空白，不等于内置指令的标题（[`BUILTIN_COMMAND_TITLES`]）。声明了 `commands` 就必须申请 `provide_commands` 并声明 `command` 钩子，反过来也一样。和别的插件、用户指令表之间的冲突在这里查不了，由输入法按「用户指令表赢、插件先到先得」决定哪条生效。
 //! - `[[script.commands]]` 每条另有可选的 `arguments`：`"letters"`（默认）时触发词后面只接受小写字母，`"extended"` 时另外接受数字和 `abi::EXTENDED_ARGUMENT_SYMBOLS`。
 //! - `[[script.settings]]` 1 到 16 项，用户在授权页插件详情里设置，见 [`ScriptSetting`]；值存在 `script-settings.json`，不进内容哈希，改设置不必重新授权。读值不需要能力。
 //! - `[script].data` 1 到 4 个随包只读数据文件，平铺的 `.bin` 文件名，单个 1 字节到 4 MiB、合计不超过 8 MiB，按数据文件走同一份文件检查（存在、非空、算进 16 个文件），不能和模块同名；内容由作者自己编码，宿主只按偏移给原始字节。读它不需要能力。
-//! - 载入时模块按 ABI v1 校验，只编译，不执行；导入时（`import`、`validate`）和输入法进程加载时用的是 `msime_script_runtime` 的同一份校验。
+//! - 载入时模块按 ABI v1 校验，只编译，不执行；导入时（`import`、`validate`）和输入法进程加载时用的是 `msime_engine_runtime::scripts` 的同一份校验。
 //! - 内容哈希是 `sha256("msime-script\0" ‖ len ‖ plugin.toml ‖ len ‖ 模块 ‖ len ‖ data_1 ‖ …)`，`len` 是后面那段的字节数，按 8 字节小端写入；数据文件按清单顺序追加，没有数据文件时什么都不追加，哈希和加数据文件之前逐字节相同（已有授权、官方包锁定的哈希都不变）。说明文件不计入。授权（`script_grants`）绑定在这个哈希上，包的清单、模块或数据一变，授权全部作废。
 
-use msime_script_runtime::{
+use msime_engine_runtime::scripts::{
     abi, limits, Capability, CapabilityRuleError, CapabilitySet, Declaration, Hook, HookSet,
 };
 use serde::{Serialize, Serializer};
@@ -334,7 +334,7 @@ fn valid_setting_text(text: &str, max_length: usize) -> bool {
 }
 
 impl ScriptPack {
-    /// 交给 `msime_script_runtime::compile`/`validate` 的声明。
+    /// 交给 `msime_engine_runtime::scripts::compile`/`validate` 的声明。
     pub fn declaration(&self) -> Declaration {
         Declaration {
             capabilities: self.permissions,
@@ -874,7 +874,7 @@ pub(super) fn read(
         pack.module_bytes = Some(ModuleBytes(wasm));
         pack.data_contents = Some(data.into_iter().map(ModuleBytes).collect());
     } else {
-        msime_script_runtime::validate(&wasm, pack.declaration())
+        msime_engine_runtime::scripts::validate(&wasm, pack.declaration())
             .map_err(|error| format!("{} 不是有效的脚本模块：{error}", pack.module))?;
     }
     Ok(pack)
@@ -905,7 +905,7 @@ pub fn content_hash_with_data(manifest: &[u8], wasm: &[u8], data: &[Vec<u8>]) ->
 pub struct LoadedScript {
     pub id: String,
     pub pack: ScriptPack,
-    /// 模块字节，和 `pack.content_hash` 出自同一次读取。还没有校验过：交给 `msime_script_runtime::compile`，它就是导入时那份校验。
+    /// 模块字节，和 `pack.content_hash` 出自同一次读取。还没有校验过：交给 `msime_engine_runtime::scripts::compile`，它就是导入时那份校验。
     pub wasm: Vec<u8>,
     /// 数据文件的字节，按清单 `[script].data` 的顺序，和 `pack.content_hash` 出自同一次读取。没有数据文件时为空。
     pub data: Vec<Vec<u8>>,

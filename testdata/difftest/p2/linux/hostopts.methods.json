@@ -1,0 +1,11 @@
+{
+  "family": "hostopts",
+  "goos": "linux",
+  "methods": [
+    "desktop.voice_model_root",
+    "host_capabilities",
+    "settings.host_capabilities",
+    "settings.host_paths",
+    "settings.oobe_status"
+  ]
+}

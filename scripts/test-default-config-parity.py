@@ -12,7 +12,8 @@ CORE_PREFERENCES = ROOT / "crates/client-core/src/preferences.rs"
 WINDOWS_DEFAULTS = ROOT / "platforms/windows/installer/config.default.toml"
 REFERENCE_CONFIG = "installer/default_config/config.default.toml"
 
-core_source = CORE_PREFERENCES.read_text(encoding="utf-8")
+# The typing preference types and their defaults moved to engine-runtime; client-core re-exports them.
+core_source = CORE_PREFERENCES.read_text(encoding="utf-8") + "\n" + (ROOT / "crates/engine-runtime/src/prefs/types.rs").read_text(encoding="utf-8")
 mixed_input_default = re.search(
     r"impl Default for MixedInputPreferences\s*\{.*?minimum_prefix:\s*(\w+)",
     core_source,

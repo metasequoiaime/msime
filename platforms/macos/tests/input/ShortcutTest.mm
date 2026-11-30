@@ -8035,8 +8035,11 @@ static void TestSmartPunctuationVersionNumberThroughRealSession() {
 // 使用真实 Rust 会话走原生按键入口，覆盖减号翻页开关的两种状态。
 static void TestTemporaryJapaneseLongVowelThroughRealSession(BOOL paging) {
     // 复用引擎 golden 的微型模型，让真实 Host API 保持临时日文可用，不依赖本机安装的词库。
-    NSString *fixturePath = [[@(__FILE__).stringByDeletingLastPathComponent
-        stringByAppendingPathComponent:@"../../../../crates/engine/tests/golden/scenarios/ri_japanese_model_a.json"] stringByStandardizingPath];
+    // 远程编译后可在本地图形会话读取同一仓库的夹具；未指定时沿用编译路径，不改变 ctest 的默认前置条件。
+    NSString *repository = NSProcessInfo.processInfo.environment[@"MSIME_HOST_TEST_REPO"];
+    NSString *fixturePath = repository.length
+        ? [repository stringByAppendingPathComponent:@"crates/engine/tests/golden/scenarios/ri_japanese_model_a.json"]
+        : [[@(__FILE__).stringByDeletingLastPathComponent stringByAppendingPathComponent:@"../../../../crates/engine/tests/golden/scenarios/ri_japanese_model_a.json"] stringByStandardizingPath];
     NSData *fixtureData = [NSData dataWithContentsOfFile:fixturePath];
     assert(fixtureData);
     NSDictionary *fixture = [NSJSONSerialization JSONObjectWithData:fixtureData options:0 error:nil];

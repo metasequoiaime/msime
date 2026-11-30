@@ -1,12 +1,12 @@
 name: ONNX rerank backend
 
-# 按键重排的 ONNX Runtime 后端（crates/onnx-rerank 的 `runtime` 特性、host-api 与 input-runtime 的 `onnx-rerank` 特性）默认不编，别的 CI 作业都不开这些特性，所以 scorer.rs 对 `ort` 的用法、它对 CandidateScorer 的实现、host-api 里挂载与分档的代码和 golden 测试原本在哪个 runner 上都不会被编译。这里在 Linux x86_64 上开着这些特性跑 clippy，再链接精简构建的 ONNX Runtime 跑 golden 测试和 host-api 的挂载测试。静态库用 tools/onnxruntime-minimal/build.sh 现编，按 ONNX Runtime 版本、算子清单和构建脚本缓存：它们不变就不重编。
+# 按键重排的 ONNX Runtime 后端（engine-runtime 的 `onnx` 特性、host-api 与 input-runtime 的 `onnx-rerank` 特性）默认不编，别的 CI 作业都不开这些特性，所以 engine-runtime 的 onnx/scorer.rs 对 `ort` 的用法、它对 CandidateScorer 的实现、engine-runtime rerank/ 里挂载与分档的代码和 golden 测试原本在哪个 runner 上都不会被编译。这里在 Linux x86_64 上开着这些特性跑 clippy，再链接精简构建的 ONNX Runtime 跑 golden 测试和 host-api 的挂载测试。静态库用 tools/onnxruntime-minimal/build.sh 现编，按 ONNX Runtime 版本、算子清单和构建脚本缓存：它们不变就不重编。
 on:
   push:
     branches:
       - develop
     paths:
-      - crates/onnx-rerank/**
+      - crates/engine-runtime/**
       - crates/engine/src/ordering.rs
       - crates/engine/Cargo.toml
       - crates/input-runtime/**
@@ -25,7 +25,7 @@ on:
       - .github/workflows/onnx-rerank.yml
   pull_request:
     paths:
-      - crates/onnx-rerank/**
+      - crates/engine-runtime/**
       - crates/engine/src/ordering.rs
       - crates/engine/Cargo.toml
       - crates/input-runtime/**
@@ -87,7 +87,7 @@ jobs:
           rustup toolchain install
       # 不链接原生库也能做的那一半：ort-sys 没找到 ONNX Runtime 时把报错推迟到链接，clippy 照常类型检查开着特性的全部代码（含测试和 rerank_latency 示例）。
       - name: Clippy with the ONNX backend features
-        run: cargo clippy --locked -p msime-onnx-rerank -p msime-input-runtime -p msime-host-api --all-targets --features msime-onnx-rerank/runtime,msime-input-runtime/onnx-rerank,msime-host-api/onnx-rerank -- -D warnings
+        run: cargo clippy --locked -p msime-engine-runtime -p msime-input-runtime -p msime-host-api --all-targets --features msime-engine-runtime/onnx,msime-input-runtime/onnx-rerank,msime-host-api/onnx-rerank -- -D warnings
       - name: Restore the minimal ONNX Runtime
         id: ort-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -115,13 +115,13 @@ jobs:
           path: target/onnxruntime-minimal/out/linux-x86_64/libonnxruntime.a.gz
           if-no-files-found: error
           retention-days: 14
-      # golden.rs：小模型逐键打分与 ONNX Runtime 的 Python 包一致、复用缓存与从头算一致；host-api：装了模型挂它、按自测在大小两档之间选、都坏了退回随包的句子模型。
+      # onnx_golden.rs：小模型逐键打分与 ONNX Runtime 的 Python 包一致、复用缓存与从头算一致；host-api：装了模型挂它、按自测在大小两档之间选、都坏了退回随包的句子模型。
       - name: Golden and mounting tests against ONNX Runtime
         run: |
           set -euo pipefail
           export ORT_LIB_LOCATION="$ORT_WORK/out/linux-x86_64"
           test -f "$ORT_LIB_LOCATION/libonnxruntime.a"
-          cargo test --locked -p msime-onnx-rerank --features runtime
+          cargo test --locked -p msime-engine-runtime --features onnx
           cargo test --locked -p msime-host-api --features onnx-rerank --lib keyboard_reranker
 
   # Windows 的发布（Build-RustOutputs.ps1）给 x64 宿主开着 onnx-rerank，链接锁里发布的 x86_64-pc-windows-msvc 精简库（/MD）。上面的 Linux 作业现编自己的库，碰不到 MSVC 的链接和这一份发布的库；这里用 fetch_onnxruntime.py 按锁下载核对它，跑同样的 golden 和挂载测试。只编 x64：x86 和 arm64 的宿主只给 TIP 加载，TIP 的会话不挂逐键重排，不开这个特性。
@@ -163,7 +163,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'fetch_onnxruntime.py failed' }
           $env:ORT_LIB_LOCATION = $location[-1]
           if (-not (Test-Path -LiteralPath (Join-Path $env:ORT_LIB_LOCATION 'onnxruntime.lib') -PathType Leaf)) { throw "no onnxruntime.lib in $env:ORT_LIB_LOCATION" }
-          cargo test --locked -p msime-onnx-rerank --features runtime
-          if ($LASTEXITCODE -ne 0) { throw 'msime-onnx-rerank tests failed' }
+          cargo test --locked -p msime-engine-runtime --features onnx
+          if ($LASTEXITCODE -ne 0) { throw 'msime-engine-runtime onnx tests failed' }
           cargo test --locked -p msime-host-api --features onnx-rerank --lib keyboard_reranker
           if ($LASTEXITCODE -ne 0) { throw 'host-api keyboard_reranker tests failed' }

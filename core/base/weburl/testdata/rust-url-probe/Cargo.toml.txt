@@ -1,0 +1,11 @@
+# Generates ../rust-url-2.5.8-outputs.tsv: reads lines of hex(input) TAB hex(base) or "-" on stdin (cut -f1,2 of the outputs file: every urltestdata.json case and every string literal of weburl_callers_test.go) and prints each line followed by rust-url's view of it. The files carry a .txt suffix so no tool takes them for part of msime's workspace: copy Cargo.toml.txt to Cargo.toml and main.rs.txt to src/main.rs in a scratch directory together with msime's Cargo.lock, so url 2.5.8, idna 1.1.0, idna_adapter 1.2.2 and the ICU 2.3.0 crates are the versions msime uses: cargo run --release --offline < inputs.tsv > rust-url-2.5.8-outputs.tsv
+[package]
+name = "weburl-probe"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+url = "=2.5.8"
+
+[workspace]

@@ -1422,9 +1422,9 @@ name = "msime-client-base"
 version = "0.1.0"
 dependencies = [
  "libc",
+ "msime-engine-runtime",
  "msime-path-trust",
  "rustix",
- "serde",
  "tempfile",
  "winapi-util",
 ]
@@ -1436,6 +1436,7 @@ dependencies = [
  "base64 0.23.1",
  "chacha20poly1305",
  "chrono",
+ "flate2",
  "getrandom 0.4.3",
  "hex",
  "hkdf",
@@ -1443,6 +1444,7 @@ dependencies = [
  "jiff",
  "md-5",
  "msime-client-base",
+ "msime-engine-runtime",
  "msime-path-trust",
  "rustix",
  "serde",
@@ -1471,6 +1473,7 @@ dependencies = [
  "libc",
  "msime-client-base",
  "msime-client-core",
+ "msime-engine-runtime",
  "msime-path-trust",
  "pinyin",
  "reqwest",
@@ -1501,8 +1504,8 @@ dependencies = [
  "msime-client-base",
  "msime-client-core",
  "msime-engine",
+ "msime-engine-runtime",
  "msime-path-trust",
- "msime-script-runtime",
  "png",
  "pulldown-cmark",
  "quick-xml",
@@ -1551,6 +1554,36 @@ dependencies = [
 ]
 
 [[package]]
+name = "msime-engine-capi"
+version = "0.1.2"
+dependencies = [
+ "msime-engine",
+ "msime-engine-runtime",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "msime-engine-runtime"
+version = "0.1.0"
+dependencies = [
+ "chinese-ime-lm",
+ "hex",
+ "libc",
+ "lru",
+ "msime-engine",
+ "msime-path-trust",
+ "rustix",
+ "serde",
+ "serde_json",
+ "sha2",
+ "thiserror 2.0.21",
+ "url",
+ "wasmi",
+ "winapi-util",
+]
+
+[[package]]
 name = "msime-fuzz"
 version = "0.0.0"
 dependencies = [
@@ -1572,15 +1605,15 @@ dependencies = [
  "hex",
  "kira",
  "libc",
- "lru",
  "msime-client-core",
  "msime-client-providers",
  "msime-client-services",
  "msime-engine",
+ "msime-engine-capi",
+ "msime-engine-runtime",
  "msime-host-windows",
  "msime-input-runtime",
  "msime-path-trust",
- "msime-script-runtime",
  "rubato",
  "rustix",
  "serde",
@@ -1608,14 +1641,12 @@ dependencies = [
 name = "msime-input-runtime"
 version = "0.1.0"
 dependencies = [
- "chinese-ime-lm",
- "msime-client-core",
  "msime-engine",
+ "msime-engine-runtime",
  "msime-path-trust",
  "rustix",
  "serde",
  "serde_json",
- "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -1623,13 +1654,6 @@ name = "msime-path-trust"
 version = "0.1.0"
 dependencies = [
  "libc",
-]
-
-[[package]]
-name = "msime-script-runtime"
-version = "0.1.0"
-dependencies = [
- "wasmi",
 ]
 
 [[package]]

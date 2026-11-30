@@ -7,7 +7,7 @@
 
 use std::path::Path;
 
-use msime_script_runtime::{limits, Capability, CapabilitySet};
+use msime_engine_runtime::scripts::{limits, Capability, CapabilitySet};
 use serde::Serialize;
 
 use super::script_grants::ScriptGrants;

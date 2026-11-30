@@ -30,7 +30,7 @@ for name in sorted(symbols):
 print("Host API header exports verified")
 PY
 if [[ ${MSIME_SKIP_RUST_TESTS:-0} != 1 ]]; then
-  cargo test -p msime-client-base -p msime-client-core -p msime-client-providers -p msime-client-services -p msime-input-runtime -p msime-host-api --locked
+  cargo test -p msime-engine-runtime -p msime-client-base -p msime-client-core -p msime-client-providers -p msime-client-services -p msime-input-runtime -p msime-host-api --locked
 fi
 if [[ ${MSIME_TEST_FCITX5:-0} == 1 ]]; then
   bash platforms/linux/tests/tools/fcitx5-container.sh

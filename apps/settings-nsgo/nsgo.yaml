@@ -1,0 +1,10 @@
+name: msime-settings-nsgo
+id: app.msime.settings-nsgo
+version: 0.1.0
+
+i18n:
+  source: zh-Hans
+
+build:
+  output: out
+  installers: false

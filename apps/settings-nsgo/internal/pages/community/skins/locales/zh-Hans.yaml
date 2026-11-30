@@ -1,0 +1,47 @@
+tab:
+  message: 皮肤
+  description: The skin gallery tab's title on the 社区 page.
+title: 换个心情，从键盘开始
+note: 发现创作者的配色与巧思，找到你的那一款
+mineTitle: 你的公开设计
+mineNote: 管理你发布到社区的皮肤
+search: 搜索皮肤设计
+scope: 社区皮肤范围
+scopeAll: 全部皮肤
+scopeMine: 我的作品
+publishOpen: 发布我的设计
+categoryFilter: 键盘皮肤分类
+empty: 暂时没有匹配的皮肤。
+emptyMine: 还没有已发布的皮肤。
+emptyMinePage: 当前页没有你的作品，请继续加载查看更多。
+loading: 正在读取社区皮肤…
+mine: 我的作品
+removedSuffix: " · 已下架"
+openLabel: "查看皮肤 {name}"
+previewOf: "{name} 键盘预览"
+detailLoading: 正在读取皮肤详情…
+download: 下载并试用
+trialLabel: 皮肤试用
+trying: "正在试用：{name}"
+restore: 恢复原皮肤
+keep: 保留使用
+trialStarted: 已下载并开始试用；关闭此页会恢复原皮肤。
+kept: 已保留这款皮肤。
+restored: 已恢复试用前的皮肤。
+changeCategory: 修改分类
+categoryChanged: "已改为「{category}」分类。"
+unpublish: 下架这款皮肤
+unpublishMessage: "下架后其他用户无法再下载，已下载的本地皮肤会保留。确定下架“{name}”吗？"
+unpublished: 已下架这款皮肤；其他用户将无法再下载，已有本地副本不会受影响。
+ratingHelp: 我的评分（下载后可评，可重新选择）
+publishTitle: 发布我的皮肤
+libraryLoading: 正在读取我的皮肤…
+noDesigns: 还没有命名保存的皮肤，请先在“设计我的皮肤”中保存一款。
+chooseDesign: 发布设计
+agreement: 我拥有发布所用素材的权利，并同意其他用户免费下载使用
+publishCategory: 发布分类
+publicWarning: 发布后设计及照片壁纸将公开。请勿包含私人照片或敏感信息；发布成功后可在“我的作品”中下架。
+invalidPublication: 请填写有效名称和说明，并确认拥有公开发布所需的素材权利。
+cancel: 取消
+publishSubmit: 公开发布
+published: 已发布到社区。

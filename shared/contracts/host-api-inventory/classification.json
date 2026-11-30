@@ -1,0 +1,2178 @@
+{
+ "about": "Hand-maintained judgement for scripts/gen-host-api-inventory.py: per export (name without the msime_client_ prefix) its group (A session/keystroke, B engine-backed session-free, C host preparation/resources, D service), feature area, ABI 1.2 target and, where the code alone does not decide it, why with file:line citations. gap names what ABI 1.2 (design section 2.4) does not yet cover.",
+ "exports": {
+  "abi_version": {
+   "group": "B",
+   "area": "process",
+   "target_kind": "engine",
+   "target": "msime_engine_abi_version",
+   "abi_group": "v1",
+   "why": "Hosts check the host ABI before anything else; after the move they check libmsime_engine's own version (crates/engine-capi/include/msime_engine.h:372) and the Go core reports wire abi through dispatch.describe (crates/host-api/src/dispatch/table.rs:361)."
+  },
+  "account": {
+   "group": "D",
+   "area": "account",
+   "target_kind": "go",
+   "target": "go:core/account/client",
+   "abi_group": null
+  },
+  "account_access_token": {
+   "group": "D",
+   "area": "account",
+   "target_kind": "go",
+   "target": "go:core/account/session",
+   "abi_group": null
+  },
+  "account_chat_cancel": {
+   "group": "D",
+   "area": "ai-chat",
+   "target_kind": "go",
+   "target": "go:core/account/chat",
+   "abi_group": null
+  },
+  "account_chat_stream": {
+   "group": "B",
+   "area": "ai-chat",
+   "target_kind": "codec",
+   "target": "codec:AI_CHAT",
+   "abi_group": "G3",
+   "why": "Decision 10 (a) puts AI chat request construction and response parsing into the sans-IO codec of libmsime_engine, with transport in Swift or Go (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:699); the streaming transport and cancel stay in go:core/account/chat.",
+   "gap": "codec provider AI_CHAT is not in the G3 provider list (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:237-238); decision 10 adds it"
+  },
+  "account_cloud_clipboard": {
+   "group": "D",
+   "area": "cloud-clipboard",
+   "target_kind": "go",
+   "target": "go:core/cloud/clipboardlog",
+   "abi_group": null
+  },
+  "account_gloss": {
+   "group": "B",
+   "area": "gloss",
+   "target_kind": "codec",
+   "target": "codec:ACCOUNT_GLOSS",
+   "abi_group": "G3",
+   "why": "Account-backed candidate gloss runs inside the iOS keyboard extension (platforms/ios/KeyboardExtension/Sources/candidate/CandidateTranslationStore.swift:1); decision 10 (a) moves its request and response handling into the codec (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:699).",
+   "gap": "codec provider ACCOUNT_GLOSS is not in the G3 provider list (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:237-238); decision 10 adds it"
+  },
+  "account_harmony_settings_apply": {
+   "group": "D",
+   "area": "settings-sync",
+   "target_kind": "go",
+   "target": "go:core/account/cloudsync",
+   "abi_group": null
+  },
+  "account_harmony_settings_export": {
+   "group": "D",
+   "area": "settings-sync",
+   "target_kind": "go",
+   "target": "go:core/account/cloudsync",
+   "abi_group": null
+  },
+  "account_ios_settings_apply": {
+   "group": "D",
+   "area": "settings-sync",
+   "target_kind": "go",
+   "target": "go:core/account/cloudsync",
+   "abi_group": null
+  },
+  "account_ios_settings_export": {
+   "group": "D",
+   "area": "settings-sync",
+   "target_kind": "go",
+   "target": "go:core/account/cloudsync",
+   "abi_group": null
+  },
+  "account_name": {
+   "group": "D",
+   "area": "account",
+   "target_kind": "go",
+   "target": "go:core/account/client",
+   "abi_group": null
+  },
+  "account_settings_apply": {
+   "group": "D",
+   "area": "settings-sync",
+   "target_kind": "go",
+   "target": "go:core/account/cloudsync",
+   "abi_group": null
+  },
+  "account_settings_export": {
+   "group": "D",
+   "area": "settings-sync",
+   "target_kind": "go",
+   "target": "go:core/account/cloudsync",
+   "abi_group": null
+  },
+  "ai_endpoint_check": {
+   "group": "B",
+   "area": "ai",
+   "target_kind": "codec",
+   "target": "codec:AI",
+   "abi_group": "G3",
+   "why": "Endpoint policy is part of building an AI request, and the iOS keyboard extension, which has no Go, calls it before every AI candidate request (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:98)."
+  },
+  "ai_http_request": {
+   "group": "B",
+   "area": "ai",
+   "target_kind": "codec",
+   "target": "codec:AI",
+   "abi_group": "G3"
+  },
+  "ai_models": {
+   "group": "D",
+   "area": "ai",
+   "target_kind": "go",
+   "target": "go:core/providers/ai",
+   "abi_group": null
+  },
+  "ai_provider_catalog": {
+   "group": "D",
+   "area": "ai",
+   "target_kind": "go",
+   "target": "go:core/providers/ai",
+   "abi_group": null
+  },
+  "ai_provider_update": {
+   "group": "D",
+   "area": "ai",
+   "target_kind": "go",
+   "target": "go:core/providers/ai",
+   "abi_group": null
+  },
+  "ai_request_for_query": {
+   "group": "A",
+   "area": "online",
+   "target_kind": "engine",
+   "target": "msime_engine_input_pending_query",
+   "abi_group": "G3"
+  },
+  "ai_skin_cancel": {
+   "group": "D",
+   "area": "ai-skin",
+   "target_kind": "go",
+   "target": "go:core/skin/aijob",
+   "abi_group": null
+  },
+  "ai_skin_generate": {
+   "group": "D",
+   "area": "ai-skin",
+   "target_kind": "go",
+   "target": "go:core/skin/aijob",
+   "abi_group": null
+  },
+  "ai_skin_job": {
+   "group": "D",
+   "area": "ai-skin",
+   "target_kind": "go",
+   "target": "go:core/skin/aijob",
+   "abi_group": null
+  },
+  "ai_skin_plan": {
+   "group": "D",
+   "area": "ai-skin",
+   "target_kind": "go",
+   "target": "go:core/skin/aijob",
+   "abi_group": null
+  },
+  "ai_test": {
+   "group": "D",
+   "area": "ai",
+   "target_kind": "go",
+   "target": "go:core/providers/ai",
+   "abi_group": null
+  },
+  "ai_translation_http_request": {
+   "group": "B",
+   "area": "translation",
+   "target_kind": "codec",
+   "target": "codec:TR_AI",
+   "abi_group": "G3"
+  },
+  "ai_translation_reply_failed": {
+   "group": "B",
+   "area": "translation",
+   "target_kind": "codec",
+   "target": "codec:TR_AI",
+   "abi_group": "G3"
+  },
+  "aliyun_translation": {
+   "group": "B",
+   "area": "translation",
+   "target_kind": "codec",
+   "target": "codec:TR_ALIYUN",
+   "abi_group": "G3",
+   "why": "The export signs and sends in one call; the ACS3 signing and parsing go to the codec (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:237) and the HTTP to go:core/providers/translation."
+  },
+  "all_candidates": {
+   "group": "A",
+   "area": "keystroke",
+   "target_kind": "engine",
+   "target": "msime_engine_input_candidates_json",
+   "abi_group": "G1"
+  },
+  "app_theme_catalog": {
+   "group": "C",
+   "area": "theme",
+   "target_kind": "go",
+   "target": "go:core/theme",
+   "abi_group": null
+  },
+  "apply_cloud_response": {
+   "group": "A",
+   "area": "online",
+   "target_kind": "engine",
+   "target": "msime_engine_input_apply_online",
+   "abi_group": "G3"
+  },
+  "apply_online_candidate": {
+   "group": "A",
+   "area": "online",
+   "target_kind": "engine",
+   "target": "msime_engine_input_apply_online",
+   "abi_group": "G3"
+  },
+  "apply_online_candidates": {
+   "group": "A",
+   "area": "online",
+   "target_kind": "engine",
+   "target": "msime_engine_input_apply_online",
+   "abi_group": "G3"
+  },
+  "apply_translations": {
+   "group": "A",
+   "area": "online",
+   "target_kind": "engine",
+   "target": "msime_engine_input_apply_online",
+   "abi_group": "G3"
+  },
+  "balance_paired_punctuation_after_auto_close": {
+   "group": "A",
+   "area": "keystroke",
+   "target_kind": "engine",
+   "target": "msime_engine_input_balance_paired",
+   "abi_group": "G2"
+  },
+  "call": {
+   "group": "D",
+   "area": "process",
+   "target_kind": "go",
+   "target": "go:core/svc",
+   "abi_group": null,
+   "why": "The JSON dispatcher is the seam the settings app uses (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:523); its replacement is the Go method table, which answers dispatch.describe the same way."
+  },
+  "candidate_color_update": {
+   "group": "D",
+   "area": "theme",
+   "target_kind": "go",
+   "target": "go:core/theme",
+   "abi_group": null
+  },
+  "candidate_gloss_request": {
+   "group": "B",
+   "area": "gloss",
+   "target_kind": "engine",
+   "target": "msime_engine_gloss_request",
+   "abi_group": "G8"
+  },
+  "candidate_range": {
+   "group": "A",
+   "area": "keystroke",
+   "target_kind": "engine",
+   "target": "msime_engine_input_candidates_json",
+   "abi_group": "G1"
+  },
+  "candidate_skin_editor": {
+   "group": "D",
+   "area": "skin",
+   "target_kind": "go",
+   "target": "go:core/skin/library",
+   "abi_group": null
+  },
+  "capture_clipboard_history": {
+   "group": "D",
+   "area": "clipboard-history",
+   "target_kind": "go",
+   "target": "go:core/clipboard/history",
+   "abi_group": null
+  },
+  "character": {
+   "group": "A",
+   "area": "keystroke",
+   "target_kind": "engine",
+   "target": "msime_engine_input_key",
+   "abi_group": "G1"
+  },
+  "check_toggle_hotkey": {
+   "group": "D",
+   "area": "preferences",
+   "target_kind": "go",
+   "target": "go:core/keychord",
+   "abi_group": null
+  },
+  "choose_nine_key_spelling": {
+   "group": "A",
+   "area": "keystroke",
+   "target_kind": "engine",
+   "target": "msime_engine_input_nine_key",
+   "abi_group": "G2"
+  },
+  "clear_candidate_position": {
+   "group": "A",
+   "area": "keystroke",
+   "target_kind": "engine",
+   "target": "msime_engine_input_select",
+   "abi_group": "G1"
+  },
+  "clear_online_candidates": {
+   "group": "A",
+   "area": "online",
+   "target_kind": "engine",
+   "target": "msime_engine_input_clear_online",
+   "abi_group": "G3"
+  },
+  "client_agent": {
+   "group": "D",
+   "area": "account",
+   "target_kind": "go",
+   "target": "go:core/account/client",
+   "abi_group": null
+  },
+  "cloud_clipboard_e2e": {
+   "group": "B",
+   "area": "cloud-clipboard",
+   "target_kind": "codec",
+   "target": "codec:CLIPBOARD_E2E",
+   "abi_group": "G3",
+   "why": "Decision 10 (a): cloud clipboard E2E v1 runs in the iOS keyboard extension, so its sealing and opening move into the codec and Go core calls the same one (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:699).",
+   "gap": "codec provider CLIPBOARD_E2E is not in the G3 provider list (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:237-238); decision 10 adds it"
+  },
+  "cloud_clipboard_provider_request": {
+   "group": "D",
+   "area": "cloud-clipboard",
+   "target_kind": "go",
+   "target": "go:core/ipc",
+   "abi_group": null,
+   "why": "A client of the Linux provider socket; the helper process it talks to is merged into msime-core (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:94), so the call becomes a core-ipc/v1 request."
+  },
+  "cloud_clipboard_source": {
+   "group": "D",
+   "area": "cloud-clipboard",
+   "target_kind": "go",
+   "target": "go:core/clipboard/relay",
+   "abi_group": null
+  },
+  "cloud_clipboard_webdav_probe": {
+   "group": "D",
+   "area": "cloud-clipboard",
+   "target_kind": "go",
+   "target": "go:core/clipboard/webdav",
+   "abi_group": null
+  },
+  "cloud_dictionary": {
+   "group": "D",
+   "area": "dictionary",
+   "target_kind": "go",
+   "target": "go:core/cloud/dictsync",
+   "abi_group": null
+  },
+  "cloud_dictionary_provider_request": {
+   "group": "D",
+   "area": "dictionary",
+   "target_kind": "go",
+   "target": "go:core/ipc",
+   "abi_group": null,
+   "why": "A client of the Linux provider socket; the helper process is merged into msime-core (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:94)."
+  },
+  "cloud_request_url": {
+   "group": "B",
+   "area": "online",
+   "target_kind": "codec",
+   "target": "codec:GOOGLE",
+   "abi_group": "G3"
+  },
+  "cloud_sync": {
+   "group": "D",
+   "area": "account",
+   "target_kind": "go",
+   "target": "go:core/account/cloudsync",
+   "abi_group": null
+  },
+  "command": {
+   "group": "A",
+   "area": "keystroke",
+   "target_kind": "engine",
+   "target": "msime_engine_input_command",
+   "abi_group": "G1"
+  },
+  "commit_sound": {
+   "group": "A",
+   "area": "sound",
+   "target_kind": "native",
+   "target": "native:platforms/common/keysound",
+   "abi_group": null,
+   "why": "Session-scoped today, but sound moves out of the library: hosts play facts.sound_cue through the miniaudio renderer (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:608)."
+  },
+  "common_phrases": {
+   "group": "B",
+   "area": "dictionary",
+   "target_kind": "engine",
+   "target": "msime_engine_dictionary_request",
+   "abi_group": "G8"
+  },
+  "community": {
+   "group": "D",
+   "area": "community",
+   "target_kind": "go",
+   "target": "go:core/plugins/community",
+   "abi_group": null
+  },
+  "community_moderation": {
+   "group": "D",
+   "area": "community",
+   "target_kind": "go",
+   "target": "go:core/plugins/community",
+   "abi_group": null
+  },
+  "community_resource_library": {
+   "group": "D",
+   "area": "community",
+   "target_kind": "go",
+   "target": "go:core/plugins/community",
+   "abi_group": null
+  },
+  "community_skin_install": {
+   "group": "D",
+   "area": "community",
+   "target_kind": "go",
+   "target": "go:core/skin/community",
+   "abi_group": null
+  },
+  "convert_to_traditional": {
+   "group": "B",
+   "area": "text",
+   "target_kind": "engine",
+   "target": "msime_engine_convert_chinese",
+   "abi_group": "G8"
+  },
+  "create": {
+   "group": "A",
+   "area": "keystroke",
+   "target_kind": "engine",
+   "target": "msime_engine_input_new",
+   "abi_group": "G1",
+   "why": "Creates the session every other group A export takes (crates/host-api/include/msime_client.h:267)."
+  },
+  "cross_commit_spacing": {
+   "group": "B",
+   "area": "keystroke",
+   "target_kind": "engine",
+   "target": "msime_engine_cross_commit_spacing",
+   "abi_group": "G2"
+  },
+  "custom_skin_library": {
+   "group": "D",
+   "area": "skin",
+   "target_kind": "go",
+   "target": "go:core/skin/library",
+   "abi_group": null
+  },
+  "custom_translation_http_request": {
+   "group": "B",
+   "area": "translation",
+   "target_kind": "codec",
+   "target": "codec:TR_CUSTOM",
+   "abi_group": "G3"
+  },
+  "custom_translation_plan": {
+   "group": "B",
+   "area": "translation",
+   "target_kind": "codec",
+   "target": "codec:TR_CUSTOM",
+   "abi_group": "G3"
+  },
+  "custom_translation_reply_failed": {
+   "group": "B",
+   "area": "translation",
+   "target_kind": "codec",
+   "target": "codec:TR_CUSTOM",
+   "abi_group": "G3"
+  },
+  "default_preferences": {
+   "group": "D",
+   "area": "preferences",
+   "target_kind": "go",
+   "target": "go:core/prefs",
+   "abi_group": null
+  },
+  "desktop_clipboard_history": {
+   "group": "D",
+   "area": "clipboard-history",
+   "target_kind": "go",
+   "target": "go:core/clipboard/history",
+   "abi_group": null
+  },
+  "destroy": {
+   "group": "A",
+   "area": "keystroke",
+   "target_kind": "engine",
+   "target": "msime_engine_input_free",
+   "abi_group": "G1"
+  },
+  "diagnostic_bundle": {
+   "group": "D",
+   "area": "platform",
+   "target_kind": "go",
+   "target": "go:core/diagnostics",
+   "abi_group": null
+  },
+  "dictionary": {
+   "group": "B",
+   "area": "dictionary",
+   "target_kind": "engine",
+   "target": "msime_engine_dictionary_read",
+   "abi_group": "G8",
+   "why": "list、browse、export、count 的业务编排由 core/dictionary/query 持有，经 ABI 1.19–1.20 读取原语访问同一 Engine；不代表整个 dictionary 方法已迁移。 入口见 core/svc/dictionary_read.go:40。",
+   "gap": "其他写动作、同步与五笔查码适配器的剩余契约差异仍待迁移。 未迁移动作仍经 core/svc/dictionary.go:55。"
+  },
+  "dictionary_collections": {
+   "group": "B",
+   "area": "dictionary",
+   "target_kind": "engine",
+   "target": "msime_engine_dictionary_request",
+   "abi_group": "G8"
+  },
+  "dictionary_hans_entries": {
+   "group": "B",
+   "area": "dictionary",
+   "target_kind": "engine",
+   "target": "msime_engine_dictionary_request",
+   "abi_group": "G8"
+  },
+  "dictionary_import_entries": {
+   "group": "B",
+   "area": "dictionary",
+   "target_kind": "engine",
+   "target": "msime_engine_dictionary_request",
+   "abi_group": "G8"
+  },
+  "dictionary_manifest": {
+   "group": "C",
+   "area": "resources",
+   "target_kind": "go",
+   "target": "go:core/resources",
+   "abi_group": null,
+   "why": "Reads the packaged dictionary manifest, which is resource bookkeeping rather than engine data (crates/host-api/include/msime_client.h:586)."
+  },
+  "dictionary_scel_text": {
+   "group": "B",
+   "area": "dictionary",
+   "target_kind": "engine",
+   "target": "msime_engine_dictionary_request",
+   "abi_group": "G8"
+  },
+  "dictionary_sync": {
+   "group": "D",
+   "area": "dictionary",
+   "target_kind": "go",
+   "target": "go:core/dictionary/webdav",
+   "abi_group": null
+  },
+  "dictionary_sync_start": {
+   "group": "D",
+   "area": "dictionary",
+   "target_kind": "go",
+   "target": "go:core/dictionary/scheduler",
+   "abi_group": null,
+   "why": "The WebDAV scheduler leaves the IME processes and runs only under the core owner lock (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:111)."
+  },
+  "dictionary_sync_stop": {
+   "group": "D",
+   "area": "dictionary",
+   "target_kind": "go",
+   "target": "go:core/dictionary/scheduler",
+   "abi_group": null
+  },
+  "dictionary_validate": {
+   "group": "B",
+   "area": "dictionary",
+   "target_kind": "engine",
+   "target": "msime_engine_dictionary_request",
+   "abi_group": "G8"
+  },
+  "doubao_audio_frame": {
+   "group": "B",
+   "area": "voice",
+   "target_kind": "codec",
+   "target": "codec:DOUBAO_AUDIO",
+   "abi_group": "G3"
+  },
+  "doubao_auth_headers": {
+   "group": "B",
+   "area": "voice",
+   "target_kind": "codec",
+   "target": "codec:DOUBAO_AUTH",
+   "abi_group": "G3"
+  },
+  "doubao_decode_frame": {
+   "group": "B",
+   "area": "voice",
+   "target_kind": "codec",
+   "target": "codec:DOUBAO_DECODE",
+   "abi_group": "G3"
+  },
+  "doubao_start_frame": {
+   "group": "B",
+   "area": "voice",
+   "target_kind": "codec",
+   "target": "codec:DOUBAO_START",
+   "abi_group": "G3"
+  },
+  "emoji_catalog_request": {
+   "group": "B",
+   "area": "emoji",
+   "target_kind": "engine",
+   "target": "msime_engine_emoji_catalog",
+   "abi_group": "G8"
+  },
+  "emoji_provider_request": {
+   "group": "D",
+   "area": "emoji",
+   "target_kind": "go",
+   "target": "go:core/ipc",
+   "abi_group": null,
+   "why": "A client of the Linux emoji provider socket; the helper is merged into msime-core (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:94)."
+  },
+  "english_completions": {
+   "group": "A",
+   "area": "keystroke",
+   "target_kind": "engine",
+   "target": "msime_engine_input_english_completions",
+   "abi_group": "G2"
+  },
+  "english_completions_request": {
+   "group": "B",
+   "area": "gloss",
+   "target_kind": "engine",
+   "target": "msime_engine_gloss_request",
+   "abi_group": "G8"
+  },
+  "ensure_anonymous_account": {
+   "group": "D",
+   "area": "account",
+   "target_kind": "go",
+   "target": "go:core/account/anonymous",
+   "abi_group": null
+  },
+  "ensure_anonymous_account_with_agent": {
+   "group": "D",
+   "area": "account",
+   "target_kind": "go",
+   "target": "go:core/account/anonymous",
+   "abi_group": null
+  },
+  "export_settings": {
+   "group": "D",
+   "area": "preferences",
+   "target_kind": "go",
+   "target": "go:core/prefs/settingsdoc",
+   "abi_group": null
+  },
+  "fix_candidate_position": {
+   "group": "A",
+   "area": "keystroke",
+   "target_kind": "engine",
+   "target": "msime_engine_input_select",
+   "abi_group": "G1"
+  },
+  "flush_all": {
+   "group": "A",
+   "area": "keystroke",
+   "target_kind": "engine",
+   "target": "msime_engine_flush_learning",
+   "abi_group": "v1",
+   "why": "Flushes the learning of every session on the calling thread without a handle (crates/host-api/include/msime_client.h:1421); the nearest engine function is the per-session v1 flush.",
+   "gap": "ABI 1.2 has no process-wide flush (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:184-213); G1 needs one, or hosts flush each input handle"
+  },
+  "focus": {
+   "group": "A",
+   "area": "keystroke",
+   "target_kind": "engine",
+   "target": "msime_engine_input_focus",
+   "abi_group": "G1"
+  },
+  "format_translation_gloss": {
+   "group": "B",
+   "area": "gloss",
+   "target_kind": "engine",
+   "target": "msime_engine_gloss_request",
+   "abi_group": "G8"
+  },
+  "glide": {
+   "group": "A",
+   "area": "keystroke",
+   "target_kind": "engine",
+   "target": "msime_engine_input_glide",
+   "abi_group": "G2"
+  },
+  "gloss_breakdown_request": {
+   "group": "B",
+   "area": "gloss",
+   "target_kind": "engine",
+   "target": "msime_engine_gloss_request",
+   "abi_group": "G8"
+  },
+  "google_loopback": {
+   "group": "D",
+   "area": "account",
+   "target_kind": "go",
+   "target": "go:core/account/signin",
+   "abi_group": null
+  },
+  "grid_helpcode": {
+   "group": "A",
+   "area": "keystroke",
+   "target_kind": "engine",
+   "target": "msime_engine_input_grid_key",
+   "abi_group": "G2"
+  },
+  "grid_key": {
+   "group": "A",
+   "area": "keystroke",
+   "target_kind": "engine",
+   "target": "msime_engine_input_grid_key",
+   "abi_group": "G2"
+  },
+  "handwriting": {
+   "group": "B",
+   "area": "handwriting",
+   "target_kind": "engine",
+   "target": "msime_engine_handwriting",
+   "abi_group": "G8"
+  },
+  "handwriting_local_request": {
+   "group": "B",
+   "area": "handwriting",
+   "target_kind": "engine",
+   "target": "msime_engine_handwriting",
+   "abi_group": "G8",
+   "why": "Runs the offline recognizer in process from a model path (crates/host-api/include/msime_client.h:1140), the same work as msime_client_handwriting."
+  },
+  "handwriting_provider_request": {
+   "group": "D",
+   "area": "handwriting",
+   "target_kind": "go",
+   "target": "go:core/ipc",
+   "abi_group": null,
+   "why": "A client of the Linux handwriting provider socket; the helper is merged into msime-core (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:94)."
+  },
+  "helpcode_schemas": {
+   "group": "B",
+   "area": "scheme",
+   "target_kind": "engine",
+   "target": "msime_engine_shuangpin_tables",
+   "abi_group": "G8"
+  },
+  "host_capabilities": {
+   "group": "D",
+   "area": "platform",
+   "target_kind": "go",
+   "target": "go:core/hostsurface",
+   "abi_group": null
+  },
+  "import_settings": {
+   "group": "D",
+   "area": "preferences",
+   "target_kind": "go",
+   "target": "go:core/prefs/settingsdoc",
+   "abi_group": null
+  },
+  "key": {
+   "group": "A",
+   "area": "keystroke",
+   "target_kind": "engine",
+   "target": "msime_engine_input_key",
+   "abi_group": "G1"
+  },
+  "key_sound": {
+   "group": "A",
+   "area": "sound",
+   "target_kind": "native",
+   "target": "native:platforms/common/keysound",
+   "abi_group": null,
+   "why": "Session-scoped today, but hosts play facts.sound_cue through the miniaudio renderer after the move (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:608)."
+  },
+  "key_sound_pack": {
+   "group": "C",
+   "area": "sound",
+   "target_kind": "go",
+   "target": "go:core/resolved",
+   "abi_group": null,
+   "why": "Resolves an installed sound pack to files; processes without Go read the resolved output instead (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:355)."
+  },
+  "keyboard_skin_design": {
+   "group": "D",
+   "area": "skin",
+   "target_kind": "go",
+   "target": "go:core/skin/library",
+   "abi_group": null
+  },
+  "keyboard_skin_trial": {
+   "group": "D",
+   "area": "skin",
+   "target_kind": "go",
+   "target": "go:core/skin/trial",
+   "abi_group": null
+  },
+  "language_cycle": {
+   "group": "B",
+   "area": "keystroke",
+   "target_kind": "engine",
+   "target": "msime_engine_language_cycle",
+   "abi_group": "G2"
+  },
+  "learned_translation_request": {
+   "group": "B",
+   "area": "translation",
+   "target_kind": "codec",
+   "target": "codec:TR_LEARNED",
+   "abi_group": "G3"
+  },
+  "list_font_families": {
+   "group": "D",
+   "area": "platform",
+   "target_kind": "go",
+   "target": "go:core/platform",
+   "abi_group": null
+  },
+  "load_clipboard_history": {
+   "group": "D",
+   "area": "clipboard-history",
+   "target_kind": "go",
+   "target": "go:core/clipboard/history",
+   "abi_group": null
+  },
+  "load_preferences": {
+   "group": "C",
+   "area": "preferences",
+   "target_kind": "engine",
+   "target": "msime_engine_preferences_read",
+   "abi_group": "G7",
+   "why": "Processes without Go (TIP, iOS keyboard, HarmonyOS) read preferences through the library (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:316); Go processes use go:core/prefs, the schema owner (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:312)."
+  },
+  "local_translation": {
+   "group": "D",
+   "area": "local-translation",
+   "target_kind": "go",
+   "target": "go:core/localtranslate",
+   "abi_group": null
+  },
+  "local_translation_batch": {
+   "group": "D",
+   "area": "local-translation",
+   "target_kind": "go",
+   "target": "go:core/localtranslate",
+   "abi_group": null
+  },
+  "local_translation_cancel": {
+   "group": "D",
+   "area": "local-translation",
+   "target_kind": "go",
+   "target": "go:core/localtranslate",
+   "abi_group": null
+  },
+  "local_translation_catalog": {
+   "group": "D",
+   "area": "local-translation",
+   "target_kind": "go",
+   "target": "go:core/localtranslate",
+   "abi_group": null
+  },
+  "local_translation_query": {
+   "group": "D",
+   "area": "local-translation",
+   "target_kind": "go",
+   "target": "go:core/localtranslate",
+   "abi_group": null
+  },
+  "local_translation_settings": {
+   "group": "D",
+   "area": "local-translation",
+   "target_kind": "go",
+   "target": "go:core/localtranslate",
+   "abi_group": null
+  },
+  "local_translation_shutdown": {
+   "group": "D",
+   "area": "local-translation",
+   "target_kind": "go",
+   "target": "go:core/localtranslate",
+   "abi_group": null
+  },
+  "markdown_to_html": {
+   "group": "D",
+   "area": "notices",
+   "target_kind": "go",
+   "target": "go:core/notices",
+   "abi_group": null
+  },
+  "mcp_install": {
+   "group": "D",
+   "area": "platform",
+   "target_kind": "go",
+   "target": "go:core/platform",
+   "abi_group": null
+  },
+  "mcp_status": {
+   "group": "D",
+   "area": "platform",
+   "target_kind": "go",
+   "target": "go:core/platform",
+   "abi_group": null
+  },
+  "migrate_android_key_layout": {
+   "group": "D",
+   "area": "preferences",
+   "target_kind": "go",
+   "target": "go:core/prefs",
+   "abi_group": null
+  },
+  "mobile_clipboard_history": {
+   "group": "D",
+   "area": "clipboard-history",
+   "target_kind": "go",
+   "target": "go:core/clipboard/history",
+   "abi_group": null
+  },
+  "mobile_voice_configuration": {
+   "group": "D",
+   "area": "voice",
+   "target_kind": "go",
+   "target": "go:core/providers/voice",
+   "abi_group": null
+  },
+  "mobile_voice_policy": {
+   "group": "D",
+   "area": "voice",
+   "target_kind": "go",
+   "target": "go:core/providers/voice",
+   "abi_group": null
+  },
+  "mobile_voice_polish_status": {
+   "group": "D",
+   "area": "voice",
+   "target_kind": "go",
+   "target": "go:core/providers/voice",
+   "abi_group": null
+  },
+  "mobile_voice_status": {
+   "group": "D",
+   "area": "voice",
+   "target_kind": "go",
+   "target": "go:core/providers/voice",
+   "abi_group": null
+  },
+  "music_pack": {
+   "group": "C",
+   "area": "sound",
+   "target_kind": "go",
+   "target": "go:core/resolved",
+   "abi_group": null,
+   "why": "Resolves an installed music pack to files for the native player (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:355)."
+  },
+  "music_set_active": {
+   "group": "A",
+   "area": "sound",
+   "target_kind": "native",
+   "target": "native:platforms/common/keysound",
+   "abi_group": null,
+   "why": "Background music moves to the native renderer with the key sounds (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:608)."
+  },
+  "nine_key_shuangpin_layout": {
+   "group": "B",
+   "area": "scheme",
+   "target_kind": "engine",
+   "target": "msime_engine_shuangpin_tables",
+   "abi_group": "G8"
+  },
+  "niutrans_translation_http_request": {
+   "group": "B",
+   "area": "translation",
+   "target_kind": "codec",
+   "target": "codec:TR_NIUTRANS",
+   "abi_group": "G3"
+  },
+  "niutrans_translation_reply_failed": {
+   "group": "B",
+   "area": "translation",
+   "target_kind": "codec",
+   "target": "codec:TR_NIUTRANS",
+   "abi_group": "G3"
+  },
+  "notice_dismiss": {
+   "group": "D",
+   "area": "notices",
+   "target_kind": "go",
+   "target": "go:core/notices",
+   "abi_group": null
+  },
+  "notices": {
+   "group": "D",
+   "area": "notices",
+   "target_kind": "go",
+   "target": "go:core/notices",
+   "abi_group": null
+  },
+  "online_provider_request": {
+   "group": "D",
+   "area": "online",
+   "target_kind": "go",
+   "target": "go:core/ipc",
+   "abi_group": null,
+   "why": "A client of the Linux online provider socket; online.fetch on core-ipc/v1 replaces it (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:94)."
+  },
+  "online_query": {
+   "group": "A",
+   "area": "online",
+   "target_kind": "engine",
+   "target": "msime_engine_input_pending_query",
+   "abi_group": "G3"
+  },
+  "parse_ai_response": {
+   "group": "B",
+   "area": "ai",
+   "target_kind": "codec",
+   "target": "codec:AI",
+   "abi_group": "G3"
+  },
+  "parse_ai_translation_response": {
+   "group": "B",
+   "area": "translation",
+   "target_kind": "codec",
+   "target": "codec:TR_AI",
+   "abi_group": "G3"
+  },
+  "parse_custom_translation_response": {
+   "group": "B",
+   "area": "translation",
+   "target_kind": "codec",
+   "target": "codec:TR_CUSTOM",
+   "abi_group": "G3"
+  },
+  "parse_niutrans_translation_response": {
+   "group": "B",
+   "area": "translation",
+   "target_kind": "codec",
+   "target": "codec:TR_NIUTRANS",
+   "abi_group": "G3"
+  },
+  "parse_surface_route": {
+   "group": "D",
+   "area": "platform",
+   "target_kind": "go",
+   "target": "go:core/hostsurface",
+   "abi_group": null
+  },
+  "parse_tencent_translation_response": {
+   "group": "B",
+   "area": "translation",
+   "target_kind": "codec",
+   "target": "codec:TR_TENCENT",
+   "abi_group": "G3"
+  },
+  "personal_dictionary_request": {
+   "group": "B",
+   "area": "dictionary",
+   "target_kind": "engine",
+   "target": "msime_engine_dictionary_request",
+   "abi_group": "G8"
+  },
+  "personal_dictionary_sync": {
+   "group": "B",
+   "area": "dictionary",
+   "target_kind": "engine",
+   "target": "msime_engine_dictionary_request",
+   "abi_group": "G8"
+  },
+  "personal_wordbook_add": {
+   "group": "D",
+   "area": "vocabulary",
+   "target_kind": "engine",
+   "target": "msime_engine_spool_record",
+   "abi_group": "G6",
+   "why": "Called from IME processes on a candidate menu action (crates/host-api/include/msime_client.h:472); processes without Go write the word to the event spool and Go's vocabulary package consumes it (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:98)."
+  },
+  "personal_wordbook_drain": {
+   "group": "D",
+   "area": "vocabulary",
+   "target_kind": "go",
+   "target": "go:core/vocabulary",
+   "abi_group": null
+  },
+  "personal_wordbook_merge": {
+   "group": "D",
+   "area": "vocabulary",
+   "target_kind": "go",
+   "target": "go:core/vocabulary",
+   "abi_group": null
+  },
+  "pin_candidate": {
+   "group": "A",
+   "area": "keystroke",
+   "target_kind": "engine",
+   "target": "msime_engine_input_select",
+   "abi_group": "G1"
+  },
+  "plugins": {
+   "group": "D",
+   "area": "plugins",
+   "target_kind": "go",
+   "target": "go:core/plugins/pack",
+   "abi_group": null
+  },
+  "poll_settled_rerank": {
+   "group": "A",
+   "area": "keystroke",
+   "target_kind": "engine",
+   "target": "msime_engine_input_settled_poll",
+   "abi_group": "G4"
+  },
+  "prepare_host": {
+   "group": "C",
+   "area": "host-prep",
+   "target_kind": "engine",
+   "target": "msime_engine_prepare_host",
+   "abi_group": "G8"
+  },
+  "prepare_session": {
+   "group": "C",
+   "area": "host-prep",
+   "target_kind": "engine",
+   "target": "msime_engine_prepare_host",
+   "abi_group": "G8",
+   "why": "Merges the downloaded Wubi table before a session exists (crates/host-api/include/msime_client.h:269), which G8 prepare_host lists as merge_downloaded_wubi_dictionary (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:281-282)."
+  },
+  "pronunciation_request": {
+   "group": "B",
+   "area": "gloss",
+   "target_kind": "engine",
+   "target": "msime_engine_gloss_request",
+   "abi_group": "G8"
+  },
+  "punctuation": {
+   "group": "A",
+   "area": "keystroke",
+   "target_kind": "engine",
+   "target": "msime_engine_input_key",
+   "abi_group": "G1"
+  },
+  "punctuation_ascii": {
+   "group": "A",
+   "area": "keystroke",
+   "target_kind": "engine",
+   "target": "msime_engine_input_key",
+   "abi_group": "G1"
+  },
+  "punctuation_with_context": {
+   "group": "A",
+   "area": "keystroke",
+   "target_kind": "engine",
+   "target": "msime_engine_input_key",
+   "abi_group": "G1"
+  },
+  "read_aloud_text": {
+   "group": "D",
+   "area": "vocabulary",
+   "target_kind": "go",
+   "target": "go:core/vocabulary",
+   "abi_group": null
+  },
+  "recover_preferences": {
+   "group": "D",
+   "area": "preferences",
+   "target_kind": "go",
+   "target": "go:core/prefs",
+   "abi_group": null
+  },
+  "refresh_host": {
+   "group": "C",
+   "area": "host-prep",
+   "target_kind": "engine",
+   "target": "msime_engine_prepare_host",
+   "abi_group": "G8"
+  },
+  "refresh_host_from": {
+   "group": "C",
+   "area": "host-prep",
+   "target_kind": "engine",
+   "target": "msime_engine_prepare_host",
+   "abi_group": "G8"
+  },
+  "relay_cloud_clipboard": {
+   "group": "D",
+   "area": "cloud-clipboard",
+   "target_kind": "go",
+   "target": "go:core/clipboard/relay",
+   "abi_group": null
+  },
+  "relay_cloud_clipboard_exchange": {
+   "group": "B",
+   "area": "cloud-clipboard",
+   "target_kind": "codec",
+   "target": "codec:CLIPBOARD_RELAY",
+   "abi_group": "G3",
+   "why": "Decision 10 (a): the relay exchange runs in the iOS keyboard extension, so its request and response handling move into the codec (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:699).",
+   "gap": "codec provider CLIPBOARD_RELAY is not in the G3 provider list (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:237-238); decision 10 adds it"
+  },
+  "release_gloss_caches": {
+   "group": "B",
+   "area": "process",
+   "target_kind": "engine",
+   "target": "msime_engine_release_gloss_caches",
+   "abi_group": "G8"
+  },
+  "release_process_cache": {
+   "group": "B",
+   "area": "process",
+   "target_kind": "engine",
+   "target": "msime_engine_release_caches",
+   "abi_group": "v1",
+   "why": "Releases the Japanese dictionary, idle personal models, plugin tables and gloss caches (crates/host-api/src/ffi/session.rs:310-313); only the first two are engine caches today.",
+   "gap": "v1 release_caches (crates/engine-capi/include/msime_engine.h:420) must also cover the plugin tables that move into engine-runtime, or ABI 1.2 needs its own call"
+  },
+  "remove_candidate": {
+   "group": "A",
+   "area": "keystroke",
+   "target_kind": "engine",
+   "target": "msime_engine_input_select",
+   "abi_group": "G1"
+  },
+  "remove_clipboard_history": {
+   "group": "D",
+   "area": "clipboard-history",
+   "target_kind": "go",
+   "target": "go:core/clipboard/history",
+   "abi_group": null
+  },
+  "repair_preferences": {
+   "group": "D",
+   "area": "preferences",
+   "target_kind": "go",
+   "target": "go:core/prefs",
+   "abi_group": null
+  },
+  "rerank_settled": {
+   "group": "A",
+   "area": "keystroke",
+   "target_kind": "engine",
+   "target": "msime_engine_input_settled_rerank",
+   "abi_group": "G4"
+  },
+  "reset_cache": {
+   "group": "A",
+   "area": "keystroke",
+   "target_kind": "engine",
+   "target": "msime_engine_input_reset_cache",
+   "abi_group": "G1"
+  },
+  "resolve_app_theme": {
+   "group": "C",
+   "area": "theme",
+   "target_kind": "go",
+   "target": "go:core/theme",
+   "abi_group": null
+  },
+  "resolve_font_families": {
+   "group": "D",
+   "area": "platform",
+   "target_kind": "go",
+   "target": "go:core/platform",
+   "abi_group": null
+  },
+  "resolve_online_candidates": {
+   "group": "A",
+   "area": "online",
+   "target_kind": "engine",
+   "target": "msime_engine_input_apply_online",
+   "abi_group": "G3"
+  },
+  "resolve_theme": {
+   "group": "C",
+   "area": "theme",
+   "target_kind": "go",
+   "target": "go:core/theme",
+   "abi_group": null
+  },
+  "resource_pack_adopt": {
+   "group": "D",
+   "area": "resources",
+   "target_kind": "go",
+   "target": "go:core/providers/resourcepacks",
+   "abi_group": null
+  },
+  "resource_pack_cancel": {
+   "group": "D",
+   "area": "resources",
+   "target_kind": "go",
+   "target": "go:core/providers/resourcepacks",
+   "abi_group": null
+  },
+  "resource_pack_check_grammar_updates": {
+   "group": "D",
+   "area": "resources",
+   "target_kind": "go",
+   "target": "go:core/providers/resourcepacks",
+   "abi_group": null
+  },
+  "resource_pack_install": {
+   "group": "D",
+   "area": "resources",
+   "target_kind": "go",
+   "target": "go:core/providers/resourcepacks",
+   "abi_group": null
+  },
+  "resource_pack_remove": {
+   "group": "D",
+   "area": "resources",
+   "target_kind": "go",
+   "target": "go:core/providers/resourcepacks",
+   "abi_group": null
+  },
+  "resource_pack_verify": {
+   "group": "D",
+   "area": "resources",
+   "target_kind": "go",
+   "target": "go:core/providers/resourcepacks",
+   "abi_group": null
+  },
+  "resource_packs": {
+   "group": "D",
+   "area": "resources",
+   "target_kind": "go",
+   "target": "go:core/providers/resourcepacks",
+   "abi_group": null
+  },
+  "restore_default_preferences": {
+   "group": "D",
+   "area": "preferences",
+   "target_kind": "go",
+   "target": "go:core/prefs",
+   "abi_group": null
+  },
+  "save_preferences": {
+   "group": "C",
+   "area": "preferences",
+   "target_kind": "engine",
+   "target": "msime_engine_preferences_patch",
+   "abi_group": "G7",
+   "why": "Processes without Go write preferences through the envelope-only patch (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:312); Go processes write through go:core/prefs under the same lock and revision CAS."
+  },
+  "scripts_enable": {
+   "group": "A",
+   "area": "keystroke",
+   "target_kind": "engine",
+   "target": "msime_engine_scripts_enable",
+   "abi_group": "G5",
+   "why": "A process switch, not a session call, but it gates the scripts that run inside every key's dispatch (crates/host-api/include/msime_client.h:1343)."
+  },
+  "select": {
+   "group": "A",
+   "area": "keystroke",
+   "target_kind": "engine",
+   "target": "msime_engine_input_select",
+   "abi_group": "G1"
+  },
+  "select_any_candidate": {
+   "group": "A",
+   "area": "keystroke",
+   "target_kind": "engine",
+   "target": "msime_engine_input_select",
+   "abi_group": "G1"
+  },
+  "select_edge": {
+   "group": "A",
+   "area": "keystroke",
+   "target_kind": "engine",
+   "target": "msime_engine_input_select_edge",
+   "abi_group": "G1"
+  },
+  "session_store_register": {
+   "group": "D",
+   "area": "account",
+   "target_kind": "go",
+   "target": "go:core/account/storage",
+   "abi_group": null
+  },
+  "session_store_unregister": {
+   "group": "D",
+   "area": "account",
+   "target_kind": "go",
+   "target": "go:core/account/storage",
+   "abi_group": null
+  },
+  "set_active": {
+   "group": "A",
+   "area": "keystroke",
+   "target_kind": "engine",
+   "target": "msime_engine_input_focus",
+   "abi_group": "G1"
+  },
+  "set_ai_credential": {
+   "group": "A",
+   "area": "online",
+   "target_kind": "codec",
+   "target": "codec:AI",
+   "abi_group": "G3",
+   "why": "The credential stops being session state: pending_query carries no secrets and the caller passes it to codec_request in provider_json (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:228)."
+  },
+  "set_candidate_page_size": {
+   "group": "A",
+   "area": "keystroke",
+   "target_kind": "engine",
+   "target": "msime_engine_input_set_mode",
+   "abi_group": "G1"
+  },
+  "set_caps_lock": {
+   "group": "A",
+   "area": "keystroke",
+   "target_kind": "engine",
+   "target": "msime_engine_input_set_mode",
+   "abi_group": "G1"
+  },
+  "set_character_width": {
+   "group": "A",
+   "area": "keystroke",
+   "target_kind": "engine",
+   "target": "msime_engine_input_set_mode",
+   "abi_group": "G1"
+  },
+  "set_chinese_punctuation": {
+   "group": "A",
+   "area": "keystroke",
+   "target_kind": "engine",
+   "target": "msime_engine_input_set_mode",
+   "abi_group": "G1"
+  },
+  "set_diagnostic_sink": {
+   "group": "B",
+   "area": "process",
+   "target_kind": "engine",
+   "target": "msime_engine_set_log_callback",
+   "abi_group": "v1",
+   "why": "The one process-wide diagnostic sink of the host library (crates/host-api/include/msime_client.h:1304); libmsime_engine already has its log callback (crates/engine-capi/include/msime_engine.h:394)."
+  },
+  "set_display_page": {
+   "group": "A",
+   "area": "keystroke",
+   "target_kind": "engine",
+   "target": "msime_engine_input_set_mode",
+   "abi_group": "G1"
+  },
+  "set_english_mode": {
+   "group": "A",
+   "area": "keystroke",
+   "target_kind": "engine",
+   "target": "msime_engine_input_set_mode",
+   "abi_group": "G1"
+  },
+  "set_field_traits": {
+   "group": "A",
+   "area": "keystroke",
+   "target_kind": "engine",
+   "target": "msime_engine_input_focus",
+   "abi_group": "G1"
+  },
+  "set_key_geometry": {
+   "group": "A",
+   "area": "keystroke",
+   "target_kind": "engine",
+   "target": "msime_engine_input_set_key_geometry",
+   "abi_group": "G2"
+  },
+  "set_key_grid": {
+   "group": "A",
+   "area": "keystroke",
+   "target_kind": "engine",
+   "target": "msime_engine_input_set_mode",
+   "abi_group": "G1"
+  },
+  "set_lifecycle": {
+   "group": "A",
+   "area": "keystroke",
+   "target_kind": "engine",
+   "target": "msime_engine_input_focus",
+   "abi_group": "G1"
+  },
+  "set_multilingual_output": {
+   "group": "A",
+   "area": "keystroke",
+   "target_kind": "engine",
+   "target": "msime_engine_input_set_mode",
+   "abi_group": "G1"
+  },
+  "set_nine_key_filter": {
+   "group": "A",
+   "area": "keystroke",
+   "target_kind": "engine",
+   "target": "msime_engine_input_nine_key",
+   "abi_group": "G2"
+  },
+  "set_nine_key_mode": {
+   "group": "A",
+   "area": "keystroke",
+   "target_kind": "engine",
+   "target": "msime_engine_input_set_mode",
+   "abi_group": "G1"
+  },
+  "set_paired_punctuation": {
+   "group": "A",
+   "area": "keystroke",
+   "target_kind": "engine",
+   "target": "msime_engine_input_set_mode",
+   "abi_group": "G1"
+  },
+  "set_private_session": {
+   "group": "A",
+   "area": "keystroke",
+   "target_kind": "engine",
+   "target": "msime_engine_input_set_mode",
+   "abi_group": "G1"
+  },
+  "set_punctuation_lock": {
+   "group": "A",
+   "area": "keystroke",
+   "target_kind": "engine",
+   "target": "msime_engine_input_set_mode",
+   "abi_group": "G1"
+  },
+  "settings_dictionary": {
+   "group": "B",
+   "area": "dictionary",
+   "target_kind": "engine",
+   "target": "msime_engine_dictionary_request",
+   "abi_group": "G8"
+  },
+  "shuangpin_key_hints": {
+   "group": "B",
+   "area": "scheme",
+   "target_kind": "engine",
+   "target": "msime_engine_shuangpin_tables",
+   "abi_group": "G8"
+  },
+  "shuangpin_zero_initials": {
+   "group": "B",
+   "area": "scheme",
+   "target_kind": "engine",
+   "target": "msime_engine_shuangpin_tables",
+   "abi_group": "G8"
+  },
+  "simplified_to_traditional": {
+   "group": "B",
+   "area": "text",
+   "target_kind": "engine",
+   "target": "msime_engine_convert_chinese",
+   "abi_group": "G8"
+  },
+  "skin_animation_decode": {
+   "group": "C",
+   "area": "skin",
+   "target_kind": "go",
+   "target": "go:core/skin/webpanim",
+   "abi_group": null,
+   "why": "Decodes skin animation frames in IME processes today (crates/host-api/include/msime_client.h:514); after the move Go decodes once and writes the frames into resolved-skin/v1 for hosts to read (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:465)."
+  },
+  "skin_catalog": {
+   "group": "C",
+   "area": "skin",
+   "target_kind": "go",
+   "target": "go:core/skin/catalog",
+   "abi_group": null
+  },
+  "skin_delete": {
+   "group": "D",
+   "area": "skin",
+   "target_kind": "go",
+   "target": "go:core/skin/library",
+   "abi_group": null
+  },
+  "skin_image_decode": {
+   "group": "C",
+   "area": "skin",
+   "target_kind": "go",
+   "target": "go:core/skin/image",
+   "abi_group": null,
+   "why": "Decodes skin images in IME and settings processes today (crates/host-api/include/msime_client.h:502); Go writes decoded images into resolved-skin/v1 (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:465)."
+  },
+  "skin_import": {
+   "group": "D",
+   "area": "skin",
+   "target_kind": "go",
+   "target": "go:core/skin/library",
+   "abi_group": null
+  },
+  "skin_package": {
+   "group": "C",
+   "area": "skin",
+   "target_kind": "go",
+   "target": "go:core/skin/catalog",
+   "abi_group": null
+  },
+  "skin_resource": {
+   "group": "C",
+   "area": "skin",
+   "target_kind": "go",
+   "target": "go:core/skin/catalog",
+   "abi_group": null
+  },
+  "skin_toolbar_image_layout": {
+   "group": "C",
+   "area": "skin",
+   "target_kind": "go",
+   "target": "go:core/skin/catalog",
+   "abi_group": null
+  },
+  "skin_toolbar_stylesheet": {
+   "group": "C",
+   "area": "skin",
+   "target_kind": "go",
+   "target": "go:core/skin/catalog",
+   "abi_group": null
+  },
+  "smart_punctuation_arm": {
+   "group": "A",
+   "area": "keystroke",
+   "target_kind": "engine",
+   "target": "msime_engine_input_smart_punctuation",
+   "abi_group": "G2"
+  },
+  "smart_punctuation_decide": {
+   "group": "A",
+   "area": "keystroke",
+   "target_kind": "engine",
+   "target": "msime_engine_input_smart_punctuation",
+   "abi_group": "G2"
+  },
+  "snapshot_activate": {
+   "group": "B",
+   "area": "snapshot",
+   "target_kind": "engine",
+   "target": "msime_engine_snapshot_activate",
+   "abi_group": "G8"
+  },
+  "snapshot_discard": {
+   "group": "B",
+   "area": "snapshot",
+   "target_kind": "engine",
+   "target": "msime_engine_snapshot_discard",
+   "abi_group": "G8"
+  },
+  "snapshot_inspect": {
+   "group": "B",
+   "area": "snapshot",
+   "target_kind": "engine",
+   "target": "msime_engine_dictionary_request",
+   "abi_group": "G8"
+  },
+  "snapshot_prepare": {
+   "group": "B",
+   "area": "snapshot",
+   "target_kind": "engine",
+   "target": "msime_engine_snapshot_stage",
+   "abi_group": "G8"
+  },
+  "snapshot_queue": {
+   "group": "D",
+   "area": "snapshot",
+   "target_kind": "go",
+   "target": "go:core/cloud/snapshotqueue",
+   "abi_group": null
+  },
+  "snapshot_restore": {
+   "group": "B",
+   "area": "snapshot",
+   "target_kind": "engine",
+   "target": "msime_engine_snapshot_stage",
+   "abi_group": "G8"
+  },
+  "snapshot_version": {
+   "group": "B",
+   "area": "snapshot",
+   "target_kind": "engine",
+   "target": "msime_engine_dictionary_request",
+   "abi_group": "G8"
+  },
+  "start_settled_rerank": {
+   "group": "A",
+   "area": "keystroke",
+   "target_kind": "engine",
+   "target": "msime_engine_input_settled_start",
+   "abi_group": "G4"
+  },
+  "string_free": {
+   "group": "B",
+   "area": "process",
+   "target_kind": "engine",
+   "target": "msime_engine_string_free",
+   "abi_group": "v1",
+   "why": "Every returned string is freed with it (crates/host-api/include/msime_client.h:1423); libmsime_engine's v1 free (crates/engine-capi/include/msime_engine.h:384) serves the new JSON results."
+  },
+  "telemetry_begin": {
+   "group": "D",
+   "area": "telemetry",
+   "target_kind": "go",
+   "target": "go:core/telemetry",
+   "abi_group": null,
+   "gap": "the Windows TIP calls it and has no Go: G6 needs a consent check before spool writes (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:89)"
+  },
+  "telemetry_clear": {
+   "group": "D",
+   "area": "telemetry",
+   "target_kind": "go",
+   "target": "go:core/telemetry",
+   "abi_group": null,
+   "gap": "the Windows TIP calls it and has no Go (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:89)"
+  },
+  "telemetry_consent": {
+   "group": "D",
+   "area": "telemetry",
+   "target_kind": "go",
+   "target": "go:core/telemetry",
+   "abi_group": null,
+   "gap": "the Windows TIP calls it and has no Go; decision 12 puts the consent check inside the library before spool writes (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:701)"
+  },
+  "telemetry_end": {
+   "group": "D",
+   "area": "telemetry",
+   "target_kind": "go",
+   "target": "go:core/telemetry",
+   "abi_group": null
+  },
+  "telemetry_flush": {
+   "group": "D",
+   "area": "telemetry",
+   "target_kind": "go",
+   "target": "go:core/telemetry",
+   "abi_group": null
+  },
+  "telemetry_record_crash": {
+   "group": "D",
+   "area": "telemetry",
+   "target_kind": "go",
+   "target": "go:core/telemetry",
+   "abi_group": null
+  },
+  "tencent_translation_http_request": {
+   "group": "B",
+   "area": "translation",
+   "target_kind": "codec",
+   "target": "codec:TR_TENCENT",
+   "abi_group": "G3"
+  },
+  "test_api_credential": {
+   "group": "D",
+   "area": "ai",
+   "target_kind": "go",
+   "target": "go:core/providers/credentials",
+   "abi_group": null
+  },
+  "test_voice_credential": {
+   "group": "D",
+   "area": "voice",
+   "target_kind": "go",
+   "target": "go:core/providers/credentials",
+   "abi_group": null
+  },
+  "text_trackpad_options": {
+   "group": "D",
+   "area": "preferences",
+   "target_kind": "go",
+   "target": "go:core/prefs",
+   "abi_group": null
+  },
+  "theme_catalog": {
+   "group": "C",
+   "area": "theme",
+   "target_kind": "go",
+   "target": "go:core/theme",
+   "abi_group": null
+  },
+  "toggle_hotkey_chords": {
+   "group": "D",
+   "area": "preferences",
+   "target_kind": "go",
+   "target": "go:core/keychord",
+   "abi_group": null
+  },
+  "touch_character": {
+   "group": "A",
+   "area": "keystroke",
+   "target_kind": "engine",
+   "target": "msime_engine_input_key",
+   "abi_group": "G1"
+  },
+  "touch_quick_symbols": {
+   "group": "D",
+   "area": "preferences",
+   "target_kind": "go",
+   "target": "go:core/prefs",
+   "abi_group": null
+  },
+  "translation_endpoint_issue": {
+   "group": "D",
+   "area": "translation",
+   "target_kind": "go",
+   "target": "go:core/providers/credentials",
+   "abi_group": null
+  },
+  "translation_gloss_save": {
+   "group": "B",
+   "area": "gloss",
+   "target_kind": "engine",
+   "target": "msime_engine_gloss_request",
+   "abi_group": "G8"
+  },
+  "translation_provider_request": {
+   "group": "D",
+   "area": "translation",
+   "target_kind": "go",
+   "target": "go:core/ipc",
+   "abi_group": null,
+   "why": "A client of the Linux translation provider socket; translation.fetch on core-ipc/v1 replaces it (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:94)."
+  },
+  "translation_query": {
+   "group": "A",
+   "area": "online",
+   "target_kind": "engine",
+   "target": "msime_engine_input_pending_query",
+   "abi_group": "G3"
+  },
+  "try_load_preferences": {
+   "group": "C",
+   "area": "preferences",
+   "target_kind": "engine",
+   "target": "msime_engine_preferences_read",
+   "abi_group": "G7",
+   "why": "The TIP reads the preferences directory itself (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:316); without Go it reads through the library."
+  },
+  "typing_effect": {
+   "group": "A",
+   "area": "sound",
+   "target_kind": "engine",
+   "target": "msime_engine_input_key",
+   "abi_group": "G1",
+   "why": "The effect of one key becomes part of the key result (facts.typing_effect, .agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:211-213) instead of a second call."
+  },
+  "typing_effect_settings": {
+   "group": "A",
+   "area": "sound",
+   "target_kind": "go",
+   "target": "go:core/resolved",
+   "abi_group": null,
+   "why": "The resolved effect pack style is preference and plugin resolution, which Go writes into resolved-tables/v1 for hosts (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:465).",
+   "gap": "ABI 1.2 has no call that returns the resolved typing effect (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:247-251); hosts read it from the resolved output"
+  },
+  "typing_statistics": {
+   "group": "D",
+   "area": "statistics",
+   "target_kind": "go",
+   "target": "go:core/stats",
+   "abi_group": null
+  },
+  "typing_statistics_enabled": {
+   "group": "D",
+   "area": "statistics",
+   "target_kind": "go",
+   "target": "go:core/stats",
+   "abi_group": null
+  },
+  "update_background_check": {
+   "group": "D",
+   "area": "update",
+   "target_kind": "go",
+   "target": "go:core/update",
+   "abi_group": null
+  },
+  "update_check": {
+   "group": "D",
+   "area": "update",
+   "target_kind": "go",
+   "target": "go:core/update",
+   "abi_group": null
+  },
+  "update_pending": {
+   "group": "D",
+   "area": "update",
+   "target_kind": "go",
+   "target": "go:core/update",
+   "abi_group": null
+  },
+  "update_preferences": {
+   "group": "A",
+   "area": "keystroke",
+   "target_kind": "engine",
+   "target": "msime_engine_input_reload",
+   "abi_group": "G1"
+  },
+  "user_words_mirror": {
+   "group": "B",
+   "area": "dictionary",
+   "target_kind": "engine",
+   "target": "msime_engine_dictionary_request",
+   "abi_group": "G8"
+  },
+  "view": {
+   "group": "A",
+   "area": "keystroke",
+   "target_kind": "engine",
+   "target": "msime_engine_input_view_json",
+   "abi_group": "G1"
+  },
+  "vocabulary_due_count": {
+   "group": "D",
+   "area": "vocabulary",
+   "target_kind": "go",
+   "target": "go:core/vocabulary",
+   "abi_group": null
+  },
+  "vocabulary_review": {
+   "group": "D",
+   "area": "vocabulary",
+   "target_kind": "go",
+   "target": "go:core/vocabulary",
+   "abi_group": null
+  },
+  "voice_apply": {
+   "group": "A",
+   "area": "voice",
+   "target_kind": "engine",
+   "target": "msime_engine_input_apply_online",
+   "abi_group": "G3"
+  },
+  "voice_cancel": {
+   "group": "A",
+   "area": "voice",
+   "target_kind": "engine",
+   "target": "msime_engine_input_clear_online",
+   "abi_group": "G3",
+   "gap": "G3 kinds are CLOUD, AI, TRANSLATION and GLOSS (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:228); clear_online needs a VOICE kind"
+  },
+  "voice_capture": {
+   "group": "D",
+   "area": "voice",
+   "target_kind": "native",
+   "target": "native:platform-audio-capture",
+   "abi_group": null,
+   "why": "Microphone capture (cpal) leaves the library: macOS reuses the IMK's native recording and the other desktops capture natively (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:69, .agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:700)."
+  },
+  "voice_capture_devices": {
+   "group": "D",
+   "area": "voice",
+   "target_kind": "native",
+   "target": "native:platform-audio-capture",
+   "abi_group": null,
+   "why": "Device enumeration belongs to the native capture code that replaces cpal (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:69)."
+  },
+  "voice_credential_issue": {
+   "group": "D",
+   "area": "voice",
+   "target_kind": "go",
+   "target": "go:core/providers/credentials",
+   "abi_group": null
+  },
+  "voice_endpoint_issue": {
+   "group": "D",
+   "area": "voice",
+   "target_kind": "go",
+   "target": "go:core/providers/credentials",
+   "abi_group": null
+  },
+  "voice_hotword_correct": {
+   "group": "D",
+   "area": "voice",
+   "target_kind": "go",
+   "target": "go:core/providers/voice",
+   "abi_group": null
+  },
+  "voice_hotwords": {
+   "group": "D",
+   "area": "voice",
+   "target_kind": "go",
+   "target": "go:core/providers/voice",
+   "abi_group": null
+  },
+  "voice_local_model_cancel": {
+   "group": "D",
+   "area": "voice",
+   "target_kind": "go",
+   "target": "go:core/providers/localmodels",
+   "abi_group": null
+  },
+  "voice_local_model_install": {
+   "group": "D",
+   "area": "voice",
+   "target_kind": "go",
+   "target": "go:core/providers/localmodels",
+   "abi_group": null
+  },
+  "voice_local_model_remove": {
+   "group": "D",
+   "area": "voice",
+   "target_kind": "go",
+   "target": "go:core/providers/localmodels",
+   "abi_group": null
+  },
+  "voice_local_models": {
+   "group": "D",
+   "area": "voice",
+   "target_kind": "go",
+   "target": "go:core/providers/localmodels",
+   "abi_group": null
+  },
+  "voice_model_setting_check": {
+   "group": "D",
+   "area": "voice",
+   "target_kind": "go",
+   "target": "go:core/providers/localmodels",
+   "abi_group": null
+  },
+  "voice_normalize_numbers": {
+   "group": "D",
+   "area": "voice",
+   "target_kind": "go",
+   "target": "go:core/providers/voice",
+   "abi_group": null
+  },
+  "voice_provider_cancel": {
+   "group": "D",
+   "area": "voice",
+   "target_kind": "go",
+   "target": "go:core/ipc",
+   "abi_group": null,
+   "why": "A client of the voice provider socket; voice.stream.* on core-ipc/v1 replaces it (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:94)."
+  },
+  "voice_provider_catalog": {
+   "group": "D",
+   "area": "voice",
+   "target_kind": "go",
+   "target": "go:core/providers/voice",
+   "abi_group": null
+  },
+  "voice_provider_request": {
+   "group": "D",
+   "area": "voice",
+   "target_kind": "go",
+   "target": "go:core/ipc",
+   "abi_group": null,
+   "why": "A client of the voice provider socket (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:94)."
+  },
+  "voice_provider_stop": {
+   "group": "D",
+   "area": "voice",
+   "target_kind": "go",
+   "target": "go:core/ipc",
+   "abi_group": null,
+   "why": "A client of the voice provider socket (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:94)."
+  },
+  "voice_provider_stream": {
+   "group": "D",
+   "area": "voice",
+   "target_kind": "go",
+   "target": "go:core/ipc",
+   "abi_group": null,
+   "why": "A client of the voice provider socket (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:94)."
+  },
+  "voice_provider_stream_events": {
+   "group": "D",
+   "area": "voice",
+   "target_kind": "go",
+   "target": "go:core/ipc",
+   "abi_group": null,
+   "why": "A client of the voice provider socket (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:94)."
+  },
+  "voice_provider_stream_feedback": {
+   "group": "D",
+   "area": "voice",
+   "target_kind": "go",
+   "target": "go:core/ipc",
+   "abi_group": null,
+   "why": "A client of the voice provider socket (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:94)."
+  },
+  "voice_provider_stream_feedback_cancelled": {
+   "group": "D",
+   "area": "voice",
+   "target_kind": "go",
+   "target": "go:core/ipc",
+   "abi_group": null,
+   "why": "A client of the voice provider socket (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:94)."
+  },
+  "voice_provider_update": {
+   "group": "D",
+   "area": "voice",
+   "target_kind": "go",
+   "target": "go:core/providers/voice",
+   "abi_group": null
+  },
+  "voice_punctuation": {
+   "group": "D",
+   "area": "voice",
+   "target_kind": "go",
+   "target": "go:core/providers/voice",
+   "abi_group": null
+  },
+  "voice_start": {
+   "group": "A",
+   "area": "voice",
+   "target_kind": "engine",
+   "target": "msime_engine_input_pending_query",
+   "abi_group": "G3",
+   "why": "Starts a voice generation on the session (crates/host-api/include/msime_client.h:662) so a later voice_apply is checked against it; in ABI 1.2 generations come from the input result and apply_online checks them.",
+   "gap": "G3 kinds are CLOUD, AI, TRANSLATION and GLOSS (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:228); there is no call that opens a voice generation"
+  },
+  "voice_websocket_endpoint": {
+   "group": "D",
+   "area": "voice",
+   "target_kind": "go",
+   "target": "go:core/providers/voice",
+   "abi_group": null
+  },
+  "windows_handwriting": {
+   "group": "D",
+   "area": "handwriting",
+   "target_kind": "native",
+   "target": "native:platforms/windows/panels/win7",
+   "abi_group": null,
+   "why": "Ink recognition is rewritten in C++ inside the Windows panel host, not moved to Go (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:91)."
+  },
+  "windows_voice_session_control": {
+   "group": "D",
+   "area": "voice",
+   "target_kind": "native",
+   "target": "native:platforms/windows/panels/win7",
+   "abi_group": null,
+   "why": "Windows speech recognition sessions are WinRT calls made for the panel host; they stay native next to the handwriting rewrite (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:91)."
+  },
+  "windows_voice_session_create": {
+   "group": "D",
+   "area": "voice",
+   "target_kind": "native",
+   "target": "native:platforms/windows/panels/win7",
+   "abi_group": null,
+   "why": "As windows_voice_session_control (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:91)."
+  },
+  "windows_voice_session_recognize": {
+   "group": "D",
+   "area": "voice",
+   "target_kind": "native",
+   "target": "native:platforms/windows/panels/win7",
+   "abi_group": null,
+   "why": "As windows_voice_session_control (.agents/notes/proposed/architecture/2026-11-15-nsgo-go-core.md:91)."
+  },
+  "world_clock": {
+   "group": "D",
+   "area": "platform",
+   "target_kind": "go",
+   "target": "go:core/worldclock",
+   "abi_group": null
+  }
+ }
+}

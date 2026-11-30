@@ -766,6 +766,8 @@ char *msime_client_custom_translation_http_request(const uint8_t *request, size_
 /* Pure visible-page plan <=64 KiB: {target_language,candidates:[{text,source}]}.
  * Returns [{text,key,source_language,target_language}]; at most nine candidates. */
 char *msime_client_custom_translation_plan(const uint8_t *request, size_t length);
+// 阿里云机器翻译目录、校验、无网络签名请求与回复解析，JSON 操作信封上限 1 MiB。
+char *msime_client_aliyun_translation(const uint8_t *request, size_t length);
 /* Pure signed TMT descriptor <=64 KiB. Input: {config:{enabled,secret_id,
  * secret_key,region},texts:[string],source_language,target_language,timestamp}.
  * Send body_utf8 bytes unchanged. Never log this credential-bearing descriptor. */
@@ -1419,6 +1421,10 @@ char *msime_client_destroy(uint64_t session);
 char *msime_client_flush_all(void);
 /* value must be NULL or a still-owned pointer returned by this library. */
 void msime_client_string_free(char *value);
+
+/* ---- msime_client_call: generic dispatch (wire protocol v1) ----
+ * One entry point for every adapted export and every extension method. method is UTF-8 matching ^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)?$, at most 128 bytes: a name without a dot is an export's name without the msime_client_ prefix, a dotted name is an adapted or extension method (dispatch.describe lists every method compiled into this target). params is UTF-8 JSON; a zero length is null. Returns an envelope, {"ok":true,"value":V} or {"ok":false,"error":"<code>",...}, released with msime_client_string_free; an export that returns an envelope has it passed through verbatim. Dispatcher errors carry the dispatch_ prefix (dispatch_unknown_method, dispatch_excluded, dispatch_invalid_params, dispatch_requires_job, dispatch_job_pending, dispatch_unknown_job, dispatch_busy, and dispatch_cancelled with the job id as the result job.result gives for a job job.cancel reached before its method started), host calls fail with host_unavailable or host_timeout, and a panic is "internal runtime failure". Session exports, exports taking callbacks no job adapts, process-wide exports and exports taking binary input (doubao_decode_frame) are excluded. An adapted export reports ret envelope, text (a bare string wrapped as {"ok":true,"value":"..."}, null being "invalid"), i32 or void. Callable from any thread; never from a UI thread, since a method may block. The ABI version stays 3. */
+char *msime_client_call(const uint8_t *method, size_t method_length, const uint8_t *params, size_t params_length);
 
 #ifdef __cplusplus
 }

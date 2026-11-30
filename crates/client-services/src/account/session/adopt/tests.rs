@@ -342,6 +342,28 @@ fn the_later_expiry_wins_in_both_directions_and_a_tie_keeps_the_local_copy() {
     }
 }
 
+#[test]
+fn equal_expiration_keeps_local_account_and_anonymous_rotated_tokens() {
+    for item in [Item::Account, Item::Anonymous] {
+        for from in [SessionAdoptSource::Settings, SessionAdoptSource::Keyboard] {
+            let root = tempfile::tempdir().unwrap();
+            let directory = root.path().join("sandbox");
+            let local = with_id(saved("person-a", None, 15, 'c'), v4());
+            let mut published = local.clone();
+            published.tokens.refresh_token = "d".repeat(64);
+            save_item(item, &directory, &local);
+            assert_eq!(
+                adopt_offline(item, &directory, published, from),
+                Ok(SessionAdoptOutcome::Unchanged)
+            );
+            assert_eq!(
+                load_item(item, &directory),
+                (local.tokens.refresh_token, local.session_id)
+            );
+        }
+    }
+}
+
 /// 换上指定的登录 ID（`None` 是还没有 ID 的旧文件）。
 fn with_id(mut session: SavedAccountSession, id: Option<uuid::Uuid>) -> SavedAccountSession {
     session.session_id = id;
@@ -664,8 +686,15 @@ fn assert_one_refresh_survives_the_upgrade<S: AccountSessionStorage>(
         let saved = open(directory).load().unwrap().unwrap();
         (saved.tokens.refresh_token, saved.session_id)
     };
-    let keyboard_session = BackendAccountSession::new(api.clone(), open(&keyboard));
+    // 连续执行可能落在同一毫秒；固定签发时刻才能确定覆盖「更新的刷新胜出」，不依赖磁盘速度或 sleep。
+    let first_issued_at = now_ms();
+    let mut keyboard_session = BackendAccountSession::new(api.clone(), open(&keyboard));
+    keyboard_session.saved_at_unix_ms = Some(first_issued_at);
     keyboard_session.credentials(None, None).unwrap();
+    assert_eq!(
+        open(&keyboard).load().unwrap().unwrap().expires_at_unix_ms,
+        first_issued_at + 15 * 60_000
+    );
     spent.push(token(keyboard_token));
     assert_eq!(*api.presented.lock().unwrap(), spent);
     let first = next(keyboard_token);
@@ -686,7 +715,8 @@ fn assert_one_refresh_survives_the_upgrade<S: AccountSessionStorage>(
     assert_eq!(refreshed(&keyboard), (token(first), login_id));
 
     // 设置应用本地也还是旧会话：采用键盘刷新过的那份，下一次刷新交出的是它。
-    let settings_session = BackendAccountSession::new(api.clone(), open(&settings));
+    let mut settings_session = BackendAccountSession::new(api.clone(), open(&settings));
+    settings_session.saved_at_unix_ms = Some(first_issued_at + 1);
     assert_eq!(
         adopt(
             item,
@@ -700,6 +730,10 @@ fn assert_one_refresh_survives_the_upgrade<S: AccountSessionStorage>(
     settings_session
         .credentials(Some(&token(first)), None)
         .unwrap();
+    assert_eq!(
+        open(&settings).load().unwrap().unwrap().expires_at_unix_ms,
+        first_issued_at + 1 + 15 * 60_000
+    );
     spent.push(token(first));
     assert_eq!(*api.presented.lock().unwrap(), spent);
     let second = next(first);

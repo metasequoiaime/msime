@@ -68,18 +68,6 @@ pub(crate) fn read_bounded_file(path: &Path, max_bytes: u64) -> io::Result<Vec<u
     Ok(bytes)
 }
 
-/// 拒绝经过符号链接祖先目录解析的存储路径，`msime-path-trust` 信任的系统链接除外。
-pub(crate) fn reject_symlink_ancestors(path: &Path) -> io::Result<()> {
-    msime_path_trust::reject_symlinked_components(path)
-}
-
-pub(crate) fn create_directory_and_check(path: &Path) -> io::Result<bool> {
-    reject_symlink_ancestors(path)?;
-    std::fs::create_dir_all(path)?;
-    reject_symlink_ancestors(path)?;
-    Ok(std::fs::symlink_metadata(path)?.file_type().is_dir())
-}
-
 pub(crate) fn config_home(xdg: Option<&OsStr>, home: Option<&OsStr>) -> Option<PathBuf> {
     xdg.map(PathBuf::from)
         .filter(|path| path.is_absolute())

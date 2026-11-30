@@ -174,7 +174,7 @@ REVIEWED_COMMITS: dict[str, str] = {
         "Not ported for plain Backspace. On Windows only Ctrl+Backspace takes a selected segment "
         "back (see the #187 entry); plain Backspace that empties the reading ends the composition in "
         "_HandleCompositionBackspace (platforms/windows/tsf/Key/KeyHandler.cpp). The shared runtime "
-        "has the rule (retreat_phrase_selection in crates/input-runtime/src/runtime.rs) but only "
+        "has the rule (retreat_phrase_selection in crates/engine-runtime/src/runtime.rs) but only "
         "behind phrase_preedit, which the Windows host never requests."
     ),
     "feat(windows): 重构智能标点": (
@@ -340,7 +340,7 @@ REVIEWED_COMMITS: dict[str, str] = {
     "feat(candidate): support cross-page arrow navigation": (
         "Arrow keys send MSIME_NEXT_CANDIDATE/MSIME_PREVIOUS_CANDIDATE "
         "(platforms/windows/src/input/NavigationPolicy.h); the shared runtime keeps one highlight "
-        "across pages and clamps at the ends (Action::NextCandidate in crates/input-runtime/src/runtime.rs)."
+        "across pages and clamps at the ends (Action::NextCandidate in crates/engine-runtime/src/runtime.rs)."
     ),
     "feat(settings): show Direct2D splash with DWM rounded corners on startup Replace DWM cloak with a themed splash overlay (spinner + copy) so the window responds immediately while WebView2 loads. Align the overlay to the host frame and apply the same system rounded corners.": (
         "Not reproduced as a splash: settings is the Tauri window, which is given chrome_background "
@@ -406,7 +406,7 @@ REVIEWED_COMMITS: dict[str, str] = {
     ),
     "feat: integrate candidate ranking, pinning, and cache refresh": (
         "PinCandidate/FixCandidatePosition/ClearCandidatePosition in "
-        "crates/input-runtime/src/runtime.rs, reached from CandidateMenuLayout.h."
+        "crates/engine-runtime/src/runtime.rs, reached from CandidateMenuLayout.h."
     ),
     "feat: preserve user dictionary changes across updates": (
         "ReplayUserDictionary in platforms/windows/installer/msime_setup.iss; the journal replay is "

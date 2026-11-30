@@ -1,0 +1,49 @@
+{
+ "name": "nk_mistyped_runs_keep_letters",
+ "source": "crates/host-api/src/tests.rs:a_mistyped_nine_key_run_still_reads_as_letters_across_the_host_boundary",
+ "surface": "touch",
+ "fixture": {
+  "databases": {
+   "msime-pinyin.db": "CREATE TABLE tbl_2_n(key TEXT,jp TEXT,value TEXT,weight INTEGER);INSERT INTO tbl_2_n VALUES('ni''hao','nh','本地',100),('ni''hao','nh','拟好',80);CREATE TABLE tbl_2_z(key TEXT,jp TEXT,value TEXT,weight INTEGER);INSERT INTO tbl_2_z VALUES('zheng''fu','zf','政府',100),('zheng''fu','zf','正负',80);CREATE TABLE wubi86(key TEXT,value TEXT,weight INTEGER);CREATE TABLE quick_parases(key TEXT,value TEXT,weight INTEGER);CREATE INDEX idx_quick_parases_key_weight ON quick_parases(key,weight DESC);"
+  },
+  "files": {
+   "resources/msime-wubi.db": ""
+  }
+ },
+ "options": {
+  "preferences": {
+   "default_ime_mode": "chinese",
+   "touch_keyboard_layout": "nine_key"
+  }
+ },
+ "steps": [
+  {
+   "op": "focus",
+   "arg": true
+  },
+  {
+   "op": "type",
+   "arg": "6442677"
+  },
+  {
+   "op": "command",
+   "arg": "cancel"
+  },
+  {
+   "op": "type",
+   "arg": "64742664426"
+  },
+  {
+   "op": "command",
+   "arg": "cancel"
+  },
+  {
+   "op": "type",
+   "arg": "7764426644267"
+  },
+  {
+   "op": "command",
+   "arg": "cancel"
+  }
+ ]
+}

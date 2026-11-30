@@ -28,7 +28,7 @@ crates/engine                  同上，只经核心层 `Session`
 
 `host-api` 的词库管理接口（个人词条、固定资源的校验与编辑）直接调用 `crates/engine`，不经过 `input-runtime`；按键与会话一律走上面这条链路。
 
-`crates/client-base`、`crates/client-core`、`crates/client-services` 和 `crates/client-providers` 与上面这条链路平行，不参与按键处理：client-base 是存储、文件锁、文本谓词和简繁转换这些不联网的底层，client-core 负责本地配置、版本、主题和固定资源的分代安装，client-services 是账号、社区、皮肤、插件、词库和打字统计这些联网或处理用户内容的服务，client-providers 是语音、服务凭据、AI 和按需资源包。依赖方向是 base → core → services 与 core → providers，services 和 providers 互不引用；`input-runtime` 只依赖 client-core，`backend-engine` 只依赖 client-base，它们的编译图里没有 reqwest、tokio 这些网络栈。`packages/ui` 是共享的 React 设置页，`apps/desktop` 是在 macOS 与 Linux 上承载它们的 Tauri 层；HarmonyOS 不经过 Tauri，`platforms/harmony/stage-settings.sh` 把 `apps/harmony` 构建进 ArkWeb 加载的 rawfile，页面经 ArkTS 原生桥和 NAPI 调用 Rust；哪些平台的设置界面用这些页面，见下面的[设置界面按平台归属](#设置界面按平台归属)。
+`crates/client-base`、`crates/client-core`、`crates/client-services` 和 `crates/client-providers` 与上面这条链路平行，不参与按键处理：client-base 是存储、文件锁这些不联网的底层，文本谓词和简繁转换放在 `crates/engine-runtime`，由 client-base 原样 re-export，client-core 负责本地配置、版本、主题和固定资源的分代安装，client-services 是账号、社区、皮肤、插件、词库和打字统计这些联网或处理用户内容的服务，client-providers 是语音、服务凭据、AI 和按需资源包。依赖方向是 engine-runtime → base → core → services 与 core → providers，services 和 providers 互不引用，engine-runtime 不依赖任何 client crate；`input-runtime` 只依赖 client-core，`backend-engine` 只依赖 client-base，它们的编译图里没有 reqwest、tokio 这些网络栈。`packages/ui` 是共享的 React 设置页，`apps/desktop` 是在 macOS 与 Linux 上承载它们的 Tauri 层；HarmonyOS 不经过 Tauri，`platforms/harmony/stage-settings.sh` 把 `apps/harmony` 构建进 ArkWeb 加载的 rawfile，页面经 ArkTS 原生桥和 NAPI 调用 Rust；哪些平台的设置界面用这些页面，见下面的[设置界面按平台归属](#设置界面按平台归属)。
 
 **产品本体是 `platforms/<os>` 的原生宿主。** Android、iOS、HarmonyOS、Linux、macOS、Windows 一律如此：最终安装、启动、被系统识别为输入法的都是原生宿主。Tauri/React 是跨平台共享功能与界面的公共组件，只在用到它的平台上由原生宿主承载，不单独作为某个平台的产品去启动或验收。`apps/desktop` 的目录名不改变这一点。
 
@@ -97,7 +97,7 @@ Tauri 在 macOS、Linux 和现代 Windows 上还承载共享面板：表情与�
 
 引入新的上游代码、字体、图标、模型或服务 SDK 时，同时提交来源提交、许可证文本、通知位置和分发限制。
 
-OpenCC 七份简繁转换表归 `msime-dictionary/sources/opencc/`，由 `resources/opencc.lock.json` 固定词库仓提交、OpenCC 上游提交及逐文件 SHA-256 与大小。`client-base/build.rs` 在构建主机用 Python 3.10+ 调用 `scripts/fetch_opencc.py` 准备输入，之后仍由 `include_str!` 内嵌。首次构建需要网络；后续复用逐文件校验的 `target/opencc/<commit>/`。离线构建可先运行 `python3 scripts/fetch_opencc.py` 准备缓存，再设置 `MSIME_OPENCC_OFFLINE=1`；也可用 `MSIME_OPENCC_SOURCE_DIR=/path/to/msime-dictionary/sources/opencc` 指定离线检出，字节必须与锁一致。`MSIME_PYTHON` 可指定解释器。运行时转换不读外部文件、不访问网络；许可证仍随各平台打包。
+OpenCC 七份简繁转换表归 `msime-dictionary/sources/opencc/`，由 `resources/opencc.lock.json` 固定词库仓提交、OpenCC 上游提交及逐文件 SHA-256 与大小。`engine-runtime/build.rs` 在构建主机用 Python 3.10+ 调用 `scripts/fetch_opencc.py` 准备输入，之后仍由 `include_str!` 内嵌。首次构建需要网络；后续复用逐文件校验的 `target/opencc/<commit>/`。离线构建可先运行 `python3 scripts/fetch_opencc.py` 准备缓存，再设置 `MSIME_OPENCC_OFFLINE=1`；也可用 `MSIME_OPENCC_SOURCE_DIR=/path/to/msime-dictionary/sources/opencc` 指定离线检出，字节必须与锁一致。`MSIME_PYTHON` 可指定解释器。运行时转换不读外部文件、不访问网络；许可证仍随各平台打包。
 
 符号数据同样归词库仓：打拼音出符号的名称表和 LaTeX 命令名表是 `msime-dictionary/sources/symbols/` 下的 `symbol-names.tsv`、`latex-symbols.tsv`，改符号名称改那里。`resources/symbol-tables.lock.json` 固定词库仓提交和逐文件 SHA-256 与大小，`scripts/sync_symbol_tables.py` 把它们逐字节同步成仓库里的三份副本：`crates/engine/src/local/symbol_candidates.tsv` 和 `crates/engine/src/local/latex_symbols.tsv`（引擎 `include_str!`，后者供符号模式按 LaTeX 命令名查符号，放在 crate 内是为了 `cargo package` 能带上），以及 `plugins/phrase_table/latex-symbols/symbols.tsv`（官方短语表生成器），`scripts/test-symbol-tables.py` 离线核对副本等于锁。和 OpenCC 不同，副本提交进仓库、编译不联网：引擎被 Linux 的 Nix、Debian、RPM 离线打包和网页引擎一起编译，构建期下载会让每条打包流程都要再备一份离线输入。
 

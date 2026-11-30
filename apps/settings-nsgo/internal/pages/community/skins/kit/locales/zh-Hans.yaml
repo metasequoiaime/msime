@@ -1,0 +1,85 @@
+categoryNature: 自然
+categoryGuofeng: 国风
+categoryAcg: 二次元
+categoryCute: 可爱
+categoryFood: 美食
+categoryTech: 科技夜色
+categoryMinimal: 简约
+categoryOther: 其他
+blockedContent: 内容包含不允许发布的词语，请修改后再提交
+screeningUnavailable: 审核服务暂时不可用，请稍后重试
+accountBanned: 该账号已被封禁，暂时无法使用账号相关功能
+statusForbidden: 没有权限执行此操作。
+statusUnauthorized: 请先登录后执行此操作。
+statusNotFound: 作品不存在或已下架。
+statusCancelled: 账号状态已变化，请重新加载。
+statusStorage: 无法安全读取登录状态，请检查设备安全设置。
+statusConflict: 作品状态已变化或已达到发布上限，请刷新后重试。
+statusRateLimited: 请求过于频繁，请稍后再试。
+statusInvalid: 内容无效，请修改后重试。
+unavailable: 社区暂时不可用，请稍后重试。
+skinUnauthorized: 登录已失效；仍可退出后匿名浏览。
+skinForbidden: 没有权限执行此操作；自己的作品不能评分或下架。
+skinInvalidSearch: 搜索内容无效，请修改后重试。
+skinLibraryFull: 最多保存 12 套皮肤，请先删除不需要的设计。
+skinInvalidName: 无法保存这款皮肤：名称无效。
+skinDuplicateName: 无法保存这款皮肤：名称重复。
+skinTrialFormat: 无法安全保存试用状态，请稍后重试。
+publishUnauthorized: 请先登录后再发布皮肤。
+publishForbidden: 当前账号没有权限执行发布操作。
+publishInvalid: 名称、说明或皮肤设计不符合发布要求。
+publishRateLimited: 发布操作过于频繁，请稍后再试。
+publishNotFound: 账号或作品不存在，请重新加载。
+publishCancelled: 账号状态已变化，请重新登录后重试。
+publishFailed: 暂时无法发布皮肤，请稍后重试。
+candidateForbidden: 下载后才能评分，且不能给自己的作品评分。
+candidateConflict: 发布信息已变更，或皮肤库已达到数量上限。
+candidateRateLimited: 发布太频繁，请稍后再试。
+candidateInvalidPublish: 服务器未接受这款皮肤：请确认图片每边不超过 2048 像素、能被正常解码，且皮肤 ID 不与内置主题重名。
+candidatePackage: 皮肤包未通过校验，无法分享或安装。
+candidateFileType: 资源支持 PNG/JPEG/APNG/GIF/WebP，预览须为 PNG/JPEG，不能包含样式表。
+candidateFilePath: 皮肤文件名或数量不符合要求。
+candidateTooLarge: 单个图片不超过 1 MB、合计不超过 2 MB，预览图不超过 256 KB。
+candidateImageInvalid: 图片已损坏或格式与扩展名不符。
+candidateLicenseRequired: 发布前请在 skin.toml 的 [license] 中填写素材授权 assets。
+candidatePreviewRequired: 请在 skin.toml 中用 preview 指定一张 PNG/JPEG 预览图。
+candidateExists: 已存在同名皮肤，安装会整体替换它。
+candidateStorage: 无法写入皮肤目录。
+blockSignIn: 登录水杉账号后才能屏蔽作者。
+blockSelf: 不能屏蔽自己。
+blockLimit: 最多屏蔽 500 位作者，请先取消一些。
+blockAuthor: 屏蔽作者
+blockTitle: "屏蔽作者「{author}」？"
+blockMessageText: "屏蔽后，社区里不再显示这位作者发布的皮肤、插件、词库和模板。可以在「{place}」里取消屏蔽。"
+blockPlaceMobile: 我的 › 隐私 › 已屏蔽的作者
+blockPlaceDesktop: 关于 › 许可与隐私 › 已屏蔽的作者
+blockConfirm: 屏蔽
+blocked: "已屏蔽「{author}」"
+signIn: 去登录
+noRating: 暂无评分
+ratingScore: "{score} 分"
+all: 全部
+category: 分类
+loadMore: 加载更多
+mine: 我的作品
+removed: 已下架
+metrics: "{downloads} 人下载 · {rating} · {count} 人评分"
+myRating: "我的评分：{stars} 星"
+myRatingTitle: 我的评分
+stars: "{stars} 星"
+rateLabel: "评 {stars} 星"
+rated: "已评分：{stars} 星。"
+back: 返回
+cancel: 取消
+confirmUnpublish: 确认下架
+report: 举报
+reportTitle: 举报作品
+reportReason: 请选择举报原因
+reportDetail: 补充说明（选填）
+submitReport: 提交举报
+reported: 已收到举报，我们会尽快处理。
+skinName: 皮肤名称
+publishName: 发布皮肤名称
+designNote: 设计说明
+publishDescription: 发布设计说明
+agreeLabel: 确认拥有发布素材权利

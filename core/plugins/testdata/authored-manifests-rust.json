@@ -1,0 +1,346 @@
+[
+  {
+    "pack": {
+      "id": "synthetic",
+      "name": "合成插件",
+      "version": "1",
+      "license": "MIT",
+      "author": "合成作者",
+      "description": "  合成说明  ",
+      "kind": "phrase_table",
+      "phrases": [
+        {
+          "key": "a",
+          "text": "合成"
+        }
+      ]
+    },
+    "files": {
+      "plugin.toml": "schema_version = 1\nkind = \"phrase_table\"\nid = \"synthetic\"\nname = \"合成插件\"\nversion = \"1\"\nlicense = \"MIT\"\nauthor = \"合成作者\"\ndescription = \"  合成说明  \"\n\n[[phrases]]\nkey = \"a\"\ntext = \"合成\"\n"
+    }
+  },
+  {
+    "pack": {
+      "id": "synthetic",
+      "name": "合成插件",
+      "version": "1",
+      "license": "MIT",
+      "author": "合成作者",
+      "description": "  合成说明  ",
+      "kind": "phrase_table",
+      "phrases": [
+        {
+          "key": "a",
+          "text": "'"
+        }
+      ]
+    },
+    "files": {
+      "plugin.toml": "schema_version = 1\nkind = \"phrase_table\"\nid = \"synthetic\"\nname = \"合成插件\"\nversion = \"1\"\nlicense = \"MIT\"\nauthor = \"合成作者\"\ndescription = \"  合成说明  \"\n\n[[phrases]]\nkey = \"a\"\ntext = \"'\"\n"
+    }
+  },
+  {
+    "pack": {
+      "id": "synthetic",
+      "name": "合成插件",
+      "version": "1",
+      "license": "MIT",
+      "author": "合成作者",
+      "description": "  合成说明  ",
+      "kind": "phrase_table",
+      "phrases": [
+        {
+          "key": "a",
+          "text": "\""
+        }
+      ]
+    },
+    "files": {
+      "plugin.toml": "schema_version = 1\nkind = \"phrase_table\"\nid = \"synthetic\"\nname = \"合成插件\"\nversion = \"1\"\nlicense = \"MIT\"\nauthor = \"合成作者\"\ndescription = \"  合成说明  \"\n\n[[phrases]]\nkey = \"a\"\ntext = '\"'\n"
+    }
+  },
+  {
+    "pack": {
+      "id": "synthetic",
+      "name": "合成插件",
+      "version": "1",
+      "license": "MIT",
+      "author": "合成作者",
+      "description": "  合成说明  ",
+      "kind": "phrase_table",
+      "phrases": [
+        {
+          "key": "a",
+          "text": "\\"
+        }
+      ]
+    },
+    "files": {
+      "plugin.toml": "schema_version = 1\nkind = \"phrase_table\"\nid = \"synthetic\"\nname = \"合成插件\"\nversion = \"1\"\nlicense = \"MIT\"\nauthor = \"合成作者\"\ndescription = \"  合成说明  \"\n\n[[phrases]]\nkey = \"a\"\ntext = '\\'\n"
+    }
+  },
+  {
+    "pack": {
+      "id": "synthetic",
+      "name": "合成插件",
+      "version": "1",
+      "license": "MIT",
+      "author": "合成作者",
+      "description": "  合成说明  ",
+      "kind": "phrase_table",
+      "phrases": [
+        {
+          "key": "a",
+          "text": "a' and b\""
+        }
+      ]
+    },
+    "files": {
+      "plugin.toml": "schema_version = 1\nkind = \"phrase_table\"\nid = \"synthetic\"\nname = \"合成插件\"\nversion = \"1\"\nlicense = \"MIT\"\nauthor = \"合成作者\"\ndescription = \"  合成说明  \"\n\n[[phrases]]\nkey = \"a\"\ntext = \"\"\"a' and b\"\"\"\"\n"
+    }
+  },
+  {
+    "pack": {
+      "id": "synthetic",
+      "name": "合成插件",
+      "version": "1",
+      "license": "MIT",
+      "author": "合成作者",
+      "description": "  合成说明  ",
+      "kind": "phrase_table",
+      "phrases": [
+        {
+          "key": "a",
+          "text": "'\"\\"
+        }
+      ]
+    },
+    "files": {
+      "plugin.toml": "schema_version = 1\nkind = \"phrase_table\"\nid = \"synthetic\"\nname = \"合成插件\"\nversion = \"1\"\nlicense = \"MIT\"\nauthor = \"合成作者\"\ndescription = \"  合成说明  \"\n\n[[phrases]]\nkey = \"a\"\ntext = ''''\"\\'''\n"
+    }
+  },
+  {
+    "pack": {
+      "id": "synthetic",
+      "name": "合成插件",
+      "version": "1",
+      "license": "MIT",
+      "author": "合成作者",
+      "description": "  合成说明  ",
+      "kind": "phrase_table",
+      "phrases": [
+        {
+          "key": "a",
+          "text": "a\"\"b"
+        }
+      ]
+    },
+    "files": {
+      "plugin.toml": "schema_version = 1\nkind = \"phrase_table\"\nid = \"synthetic\"\nname = \"合成插件\"\nversion = \"1\"\nlicense = \"MIT\"\nauthor = \"合成作者\"\ndescription = \"  合成说明  \"\n\n[[phrases]]\nkey = \"a\"\ntext = 'a\"\"b'\n"
+    }
+  },
+  {
+    "pack": {
+      "id": "synthetic",
+      "name": "合成插件",
+      "version": "1",
+      "license": "MIT",
+      "author": "合成作者",
+      "description": "  合成说明  ",
+      "kind": "phrase_table",
+      "phrases": [
+        {
+          "key": "a",
+          "text": "a''b"
+        }
+      ]
+    },
+    "files": {
+      "plugin.toml": "schema_version = 1\nkind = \"phrase_table\"\nid = \"synthetic\"\nname = \"合成插件\"\nversion = \"1\"\nlicense = \"MIT\"\nauthor = \"合成作者\"\ndescription = \"  合成说明  \"\n\n[[phrases]]\nkey = \"a\"\ntext = \"a''b\"\n"
+    }
+  },
+  {
+    "pack": {
+      "id": "synthetic",
+      "name": "合成插件",
+      "version": "1",
+      "license": "MIT",
+      "author": "合成作者",
+      "description": "  合成说明  ",
+      "kind": "phrase_table",
+      "phrases": [
+        {
+          "key": "a",
+          "text": "\"\"\""
+        }
+      ]
+    },
+    "files": {
+      "plugin.toml": "schema_version = 1\nkind = \"phrase_table\"\nid = \"synthetic\"\nname = \"合成插件\"\nversion = \"1\"\nlicense = \"MIT\"\nauthor = \"合成作者\"\ndescription = \"  合成说明  \"\n\n[[phrases]]\nkey = \"a\"\ntext = '\"\"\"'\n"
+    }
+  },
+  {
+    "pack": {
+      "id": "synthetic",
+      "name": "合成插件",
+      "version": "1",
+      "license": "MIT",
+      "author": "合成作者",
+      "description": "  合成说明  ",
+      "kind": "phrase_table",
+      "phrases": [
+        {
+          "key": "a",
+          "text": "'''"
+        }
+      ]
+    },
+    "files": {
+      "plugin.toml": "schema_version = 1\nkind = \"phrase_table\"\nid = \"synthetic\"\nname = \"合成插件\"\nversion = \"1\"\nlicense = \"MIT\"\nauthor = \"合成作者\"\ndescription = \"  合成说明  \"\n\n[[phrases]]\nkey = \"a\"\ntext = \"'''\"\n"
+    }
+  },
+  {
+    "pack": {
+      "id": "synthetic",
+      "name": "合成插件",
+      "version": "1",
+      "license": "MIT",
+      "author": "合成作者",
+      "description": "  合成说明  ",
+      "kind": "phrase_table",
+      "phrases": [
+        {
+          "key": "a",
+          "text": "\"\"\"\"\"'''''\\"
+        }
+      ]
+    },
+    "files": {
+      "plugin.toml": "schema_version = 1\nkind = \"phrase_table\"\nid = \"synthetic\"\nname = \"合成插件\"\nversion = \"1\"\nlicense = \"MIT\"\nauthor = \"合成作者\"\ndescription = \"  合成说明  \"\n\n[[phrases]]\nkey = \"a\"\ntext = \"\\\"\\\"\\\"\\\"\\\"'''''\\\\\"\n"
+    }
+  },
+  {
+    "pack": {
+      "id": "synthetic",
+      "name": "合成插件",
+      "version": "1",
+      "license": "MIT",
+      "author": "合成作者",
+      "description": "  合成说明  ",
+      "kind": "phrase_table",
+      "phrases": [
+        {
+          "key": "a",
+          "text": "😀"
+        }
+      ]
+    },
+    "files": {
+      "plugin.toml": "schema_version = 1\nkind = \"phrase_table\"\nid = \"synthetic\"\nname = \"合成插件\"\nversion = \"1\"\nlicense = \"MIT\"\nauthor = \"合成作者\"\ndescription = \"  合成说明  \"\n\n[[phrases]]\nkey = \"a\"\ntext = \"😀\"\n"
+    }
+  },
+  {
+    "pack": {
+      "id": "synthetic",
+      "name": "合成插件",
+      "version": "1",
+      "license": "MIT",
+      "author": "合成作者",
+      "description": "  合成说明  ",
+      "kind": "command_table",
+      "commands": [
+        {
+          "trigger": "date",
+          "title": "合成",
+          "template": "{date} {time} {weekday}"
+        }
+      ]
+    },
+    "files": {
+      "plugin.toml": "schema_version = 1\nkind = \"command_table\"\nid = \"synthetic\"\nname = \"合成插件\"\nversion = \"1\"\nlicense = \"MIT\"\nauthor = \"合成作者\"\ndescription = \"  合成说明  \"\n\n[[commands]]\ntrigger = \"date\"\ntitle = \"合成\"\ntemplate = \"{date} {time} {weekday}\"\n"
+    }
+  },
+  {
+    "pack": {
+      "id": "synthetic",
+      "name": "合成插件",
+      "version": "1",
+      "license": "MIT",
+      "author": "合成作者",
+      "description": "  合成说明  ",
+      "kind": "symbol_set",
+      "groups": [
+        {
+          "tab": "symbols",
+          "title": "合成",
+          "keywords": "  ",
+          "items": [
+            "→",
+            "😀",
+            "single' and \"double\""
+          ]
+        },
+        {
+          "tab": "kaomoji",
+          "title": "合成",
+          "keywords": "test synthetic",
+          "items": [
+            "(^_^)"
+          ]
+        }
+      ]
+    },
+    "files": {
+      "plugin.toml": "schema_version = 1\nkind = \"symbol_set\"\nid = \"synthetic\"\nname = \"合成插件\"\nversion = \"1\"\nlicense = \"MIT\"\nauthor = \"合成作者\"\ndescription = \"  合成说明  \"\n\n[[groups]]\ntab = \"symbols\"\ntitle = \"合成\"\nitems = [\"→\", \"😀\", \"\"\"single' and \"double\"\"\"\"]\n\n[[groups]]\ntab = \"kaomoji\"\ntitle = \"合成\"\nkeywords = \"test synthetic\"\nitems = [\"(^_^)\"]\n"
+    }
+  },
+  {
+    "pack": {
+      "id": "synthetic",
+      "name": "合成插件",
+      "version": "1",
+      "license": "MIT",
+      "author": "合成作者",
+      "description": "  合成说明  ",
+      "kind": "wordbook",
+      "words": [
+        {
+          "word": "alpha",
+          "phonetic": "/æ/",
+          "gloss": "合成"
+        },
+        {
+          "word": "beta",
+          "phonetic": null,
+          "gloss": "第二个合成"
+        }
+      ]
+    },
+    "files": {
+      "plugin.toml": "schema_version = 1\nkind = \"wordbook\"\nid = \"synthetic\"\nname = \"合成插件\"\nversion = \"1\"\nlicense = \"MIT\"\nauthor = \"合成作者\"\ndescription = \"  合成说明  \"\n\n[wordbook]\nfile = \"words.tsv\"\n",
+      "words.tsv": "alpha\t/æ/\t合成\nbeta\t第二个合成\n"
+    }
+  },
+  {
+    "pack": {
+      "id": "synthetic",
+      "name": "合成插件",
+      "version": "1",
+      "license": "MIT",
+      "author": " \t\n",
+      "description": null,
+      "kind": "wordbook",
+      "words": [
+        {
+          "word": "alpha",
+          "phonetic": "",
+          "gloss": "合成"
+        }
+      ]
+    },
+    "files": {
+      "plugin.toml": "schema_version = 1\nkind = \"wordbook\"\nid = \"synthetic\"\nname = \"合成插件\"\nversion = \"1\"\nlicense = \"MIT\"\n\n[wordbook]\nfile = \"words.tsv\"\n",
+      "words.tsv": "alpha\t合成\n"
+    }
+  }
+]

@@ -1,0 +1,498 @@
+title:
+  message: 插件
+  description: The page's title in the navigation and its header.
+sourceLabel: 插件来源
+tabMine: 我的插件
+tabCommunity: 社区插件
+backToList: 我的插件
+backToListLabel: 返回我的插件
+cancel: 取消
+catalogFailed: 无法读取插件列表，请重试。
+grantsLoadFailed: 无法读取脚本插件的授权，请重试。
+mentionsLoadFailed: 无法读取 @ 名单，请重试。
+mentionsSaveFailed: 名单未能保存，请重试。
+importFailed: 导入失败，请重试。
+removeFailed: 删除失败，请重试。
+revokeFailed: 停用失败，请重试。
+reorderScriptsFailed: 执行顺序没有保存，请重试。
+wordbookFailed: 没能打开背单词，请重试。
+pickFailed: "没能打开选择框：{reason}"
+imported: "已导入{kind}「{name}」{version}。"
+saved: "已保存{kind}「{name}」。"
+removeTitle: "删除{kind}"
+removeMessage: "删除「{name}」？包里的文件会从本机移除。"
+remove: 删除
+removeRowTitle: 删除插件
+removeLabel: "删除{name}"
+removeHelp: 删除后包里的文件会从本机移除；正在使用的话，设置会回到默认选择。
+removeScriptHelp: 删除后插件的文件会从本机移除，它的授权也一起去掉。
+catalogLoading: 正在读取插件…
+catalogRetry: 插件列表没有读取成功，重新打开这个页面会再试一次。
+empty: 没有插件
+noMatch: 没有匹配的插件，试试其他关键词。
+unlisted: "另有 {count} 个已安装的插件（{kinds}）在这台设备上用不到，没有列出。"
+soundEffects: 声音与效果
+soundEffectsDescription: "{parts}的开关与音量"
+partKeySounds: 按键音效
+partTypingEffects: 打字效果
+partMusic: 背景音乐
+mentionsTitle: "@ 名单"
+mentionsUnsaved: 有未保存的修改
+mentionsCount: "{count} 条，只保存在本机{gap}"
+mentionsGapScheme: ；当前方案打不开 @ 模式
+mentionsGapMode: ；@ 模式未开
+melody: 按键旋律
+byAuthor: "作者 {author}"
+searchLabel: 搜索已安装插件
+searchPlaceholder: 搜索名称、作者或功能
+filterLabel: 已安装插件类型
+filterAll: 全部
+filterChip: "{label} {count}"
+scriptGroup: 脚本插件（实验）
+scriptGroupHelp: 脚本插件会在输入法里运行第三方代码，只做你在授权时允许的事；导入后默认不运行，打开它的详情授权后才启用。
+commandGroupHelp: "在「输入 → 快捷模式」打开 / 指令后，按 / 再输入指令字母即可使用。启用的指令表按启用顺序排列，同一指令以靠前的表为准；最多启用 {max} 个。"
+commandGroupHelpTouch: "在「输入 → 快捷模式」打开 / 指令后，在键盘功能面板的「本地输入」里选「指令」，再输入指令字母即可使用。启用的指令表按启用顺序排列，同一指令以靠前的表为准；最多启用 {max} 个。"
+noCommandTables: 还没有导入指令表。
+enablePack: "{name}启用"
+missingLine: "{uses}，{reason}"
+missingNotFound: "{id}（未找到）"
+missingUnusable: "{id}（不可用）"
+missingGone: 已不在本机
+missingIsMelody: 但它是按键旋律，不能用作按键音效
+missingNotMelody: 但它不是按键旋律
+useSoundPack: 当前音效包
+useMelody: 当前旋律
+useEffectPack: 当前特效包
+useMusicPack: 当前音乐包
+useCommandTable: 已启用的指令表
+usePhraseTable: 已启用的短语表
+useHelpcodeQuanpin: 全拼辅助码
+useHelpcodeShuangpin: 双拼辅助码
+createGroup: 制作插件
+createTitle: 自己制作
+createHelp: 不用写代码，填好短语、指令、符号或单词就能做出自己的插件，做好后也可以发布到社区。
+createButton: 新建插件
+importGroup: 导入插件
+importTitle: 从文件导入
+importHelp: 只含音频、指令模板等数据，不含可执行内容，每个包须声明许可证。
+importHelpScripts: 数据插件只含音频、指令模板等数据；脚本插件（实验）带可执行代码，导入后要经授权才会运行。每个包须声明许可证。
+importHelpTouch: 选一个插件的 .zip 压缩包。只含音频、指令模板等数据，不含可执行内容，每个包须声明许可证。
+importFolder: 导入文件夹
+importZip: 导入 .zip
+issuesGroup: 无法载入的插件
+issueLine: "{kind} {folder} 无法载入：{reason}"
+folder: 目录
+markerInUse: 使用中
+markerCurrentMelody: 当前旋律
+markerSelectedMelodyOff: 已选 · 按键旋律未开
+markerSelectedMelodyMode: 已选 · 发声方式是按键旋律
+markerSelectedKeySoundOff: 已选 · 按键音未开
+markerSelectedMusicOff: 已选 · 背景音乐未开
+markerEnabledSchemeNoCommand: 已启用 · 当前方案打不开 / 指令
+markerEnabledSchemeNoK: 已启用 · 当前方案打不开 K 模式
+markerEnabledAt: "已启用 · 第 {position} 位"
+markerEnabledCommandOff: 已启用 · / 指令未开
+markerEnabledKOff: 已启用 · K 模式未开
+usedForBoth: 用于全拼和双拼
+usedForQuanpin: 用于全拼
+usedForShuangpin: 用于双拼
+schemeQuanpin: 全拼
+schemeShuangpin: 双拼
+schemeWubi: 五笔
+schemeJapanese: 日语
+schemeKorean: 韩语
+schemeCantonese: 粤拼
+schemeZhuyin: 注音
+schemeVietnamese: 越南语
+schemeTibetan: 藏文
+schemeStroke: 笔画
+schemeModeNote: "当前输入方案「{scheme}」打不开{mode}，切换到全拼、双拼或五笔后才能用。"
+modeCommand: 指令（/ 模式）
+modeQuickPhrase: 快捷短语（K 模式）
+modeMention: 名字与地点（@ 模式）
+effectOff: 关闭
+effectFlash: 闪光
+effectSparks: 火花
+effectPowerMode: Power Mode
+infoGroup: 信息
+infoKind: 类型
+infoVersion: 版本
+infoAuthor: 作者
+infoLicense: 许可证
+infoSource: 来源
+builtinSource: 内置，不能删除
+useGroup: 使用
+editTitle: 修改内容
+editHelp: 不用写代码，在设置页里修改名字、介绍和内容；保存后替换本机的这一份。
+edit: 编辑
+editLabel: "编辑{name}"
+tabSymbols: 符号
+tabKaomoji: 颜文字
+symbolGroupTitle: "{tab} · {title}（{count}）"
+wordsGroup: "单词（{count}）"
+onlyFirstWords: "只显示前 {count} 个单词。"
+helpcodeGroup: "辅助码（{count} 个字）"
+onlyFirstCharacters: "只显示前 {count} 个字。"
+phrasesGroup: "短语（{count}）"
+onlyFirstPhrases: "只显示前 {count} 条。"
+tracksGroup: "曲目（{count}）"
+noTracks: 没有曲目。
+commandsGroup: "指令（{count}）"
+noCommands: 没有指令。
+effectGroup: 特效
+effectStyleTitle: 效果样式
+effectIntensityTitle: 效果强度
+effectColors: 颜色
+effectDuration: 时长
+milliseconds: "{n} 毫秒"
+effectParticles: 粒子数
+noSounds: 这台设备不播放音效。
+useMelodyTitle: 按键旋律
+melodyHelp: 按键旋律每按一键弹出旋律的下一个音，停顿 3 秒后从头开始。设为按键旋律会同时打开按键音，并把发声方式改为按键旋律。
+melodyOff: 按键旋律现在没有打开。
+setMelody: 设为按键旋律
+turnOnMelody: 打开按键旋律
+inUse: 使用中
+useSoundTitle: 当前音效包
+keysHelp: 按键、上屏和成就音效都取自当前音效包；开关和音量在「声音与效果」里。设为当前音效包会同时打开按键音，并把发声方式改回按键音效。
+keysOff: 按键音现在没有打开。
+keysMelodyMode: 发声方式现在是按键旋律。
+setSoundPack: 设为当前音效包
+useKeySounds: 改用按键音效
+turnOnKeySound: 打开按键音
+noEffects: 这台设备不绘制特效包。
+stopUsing: 停用
+useEffect: 使用此特效包
+effectUseTitle: 当前特效包
+effectUseHelp: 特效包决定样式、强度、颜色和时长，使用后「声音与效果」里的样式和强度不再生效。
+noMusic: 这台设备不播放背景音乐。
+useMusicTitle: 当前音乐包
+musicHelp: 背景音乐只在输入法处于活动状态时播放。设为当前音乐包会同时打开它。
+musicOff: 背景音乐现在没有打开。
+setMusicPack: 设为当前音乐包
+turnOnMusic: 打开背景音乐
+stopUsingMusic: 不再使用
+symbolSetNone: 这台设备的符号面板不显示插件符号集。
+symbolSetShown: 装上即在符号面板里显示：符号组以插件名为分类排在内置符号之后，颜文字组排在颜文字的 All 之后。卸载后不再显示。
+wordbookNone: 这台设备的背单词不列出单词本插件。
+wordbookTitle: 背单词
+wordbookHelp: 这本书出现在背单词的词书里。卸载插件后复习进度仍会保留，重新安装后可以接着复习。
+openWordbook: 去背单词
+noHelpcode: 这台设备不使用辅助码。
+useForQuanpin: 用于全拼
+useForShuangpin: 用于双拼
+useForHelp: 替换这个方案的辅助码方案；关闭后回到原来的方案。
+helpcodeSettings: 辅助码设置
+helpcodeSettingsHelp: 辅助码的开关和显示方式在「输入 → 辅助码」里。
+goToHelpcode: 前往辅助码设置
+noCommandMode: 这台设备不支持 / 指令。
+noPhraseMode: 这台设备不支持快捷短语插件。
+commandEnableHelp: 启用后排在已启用的指令表之后；同一指令以靠前的表为准。
+phraseEnableHelp: 启用后排在已启用的短语表之后；同一编码下靠前的表先列出。
+position: "第 {position} 位"
+commandTablesFull: "最多启用 {max} 个指令表"
+phraseTablesFull: "最多启用 {max} 个短语表"
+enable: 启用
+commandModeOff: / 指令（「输入 → 快捷模式」里的开关）已关闭，启用的指令表不会生效。打开后，在中文标点下没有输入时按 / 再输入指令字母即可使用。
+commandModeOffTouch: / 指令（「输入 → 快捷模式」里的开关）已关闭，启用的指令表不会生效。打开后，在键盘功能面板的「本地输入」里选「指令」，再输入指令字母即可使用。
+enableCommandMode: 打开 / 指令
+quickPhraseOff: 快捷短语（K 模式）已关闭。在「输入 → 快捷模式」打开后，按 Shift+K 再输入编码即可用到短语表。
+quickPhraseOffTouch: 快捷短语（K 模式）已关闭。在「输入 → 快捷模式」打开后，在键盘功能面板的「本地输入」里选「快捷短语」，再输入编码即可用到短语表。
+goToInput: 前往输入设置
+touchNoMelody: 这台设备的触屏键盘不播放按键旋律。
+useKeySoundTitle: 按键音效
+touchKeySounds: 按键时播放这个音效包里的按键声，手机和平板不播放上屏和成就音效。开关和音量跟随「键盘 → 按键反馈」里的「按键音」，按键音关着时不会出声。
+setKeySound: 设为按键音效
+goToKeyFeedback: 前往按键反馈
+dropOther: 不再使用
+dropSound: 改回默认
+dropTable: 移除
+dropHelpcode: 改回原来的方案
+missingGoneNote: "设置里{uses}是「{id}」，但这个{label}已不在本机，可能被删除或无法载入。可以重新导入它，或者{action}。"
+missingMismatchNote: "设置里{uses}是「{id}」，{reason}。可以{action}，或者在「我的插件」里打开另一个{label}。"
+builtinName: "{name}（内置）"
+chooseInList: 在「我的插件」里打开一个包即可更换。
+builtinOnly: 这台设备只能使用内置的包。
+keySoundGroup: 按键音效
+keySound: 按键音
+keySoundHelp: 打字时按键发声。密码等安全输入框中不发声。
+soundMode: 发声方式
+soundModeHelp: 按键音效按普通键、空格、回车和退格各自发声；按键旋律每按一键弹出旋律的下一个音，停顿 3 秒后从头开始。
+modeKeys: 按键音效
+modeMelody: 按键旋律
+soundPack: 音效包
+soundPackHelp: 按键、上屏和成就音效都取自这个音效包。
+melodyPack: 旋律
+soundVolume: 音效音量
+soundVolumeHelp: 按键音、旋律、上屏音和成就音效共用。
+commitSound: 上屏音
+commitSoundHelp: 文字上屏时播放音效包的上屏音，与按键音各自开关。
+moreSounds: 更多音效
+achievements: 成就音效
+achievementsHelp: 上屏字数累计达到 100、1000、1 万等里程碑时播放一段短音。按打字统计计数，需要打开打字统计。
+achievementsNeedStatistics: 请先在「打字统计」页打开记录。
+tierSound: 升档音
+tierSoundHelp: 连击达到 10、25、50、100 时播放音效包的上屏音，每升一档音调更高，音量随音效音量。
+tierSoundNeedsCombo: 需要打开「打字效果」里的连击计数。
+typingEffectsGroup: 打字效果
+effectPack: 特效包
+effectPackReplaces: 特效包决定样式、强度、颜色和时长，下面的样式和强度不再生效。
+effectNone: 不使用
+effectStyleHelp: 闪光：按键时候选栏闪一下；火花：按键和上屏时迸出火花；Power Mode：火花随连击变大。
+effectIntensityHelp: 效果的大小和持续时间。
+comboCounter: 连击计数
+comboCounterHelp: 连续打字时在候选栏显示连击数，停顿 3 秒或按退格后重新计数。自动重复的按键不计数。
+musicGroup: 背景音乐
+music: 背景音乐
+musicSwitchHelp: 默认关闭。只在输入法处于活动状态时播放，切换到其他输入法时暂停。
+musicPack: 音乐包
+noMusicPacks: 还没有导入音乐包。
+notChosen: 未选择
+musicVolume: 音乐音量
+mentionsTooMany: "名单最多 {max} 条。"
+mentionNoText: "第 {n} 行还没有填写名字或地点。"
+mentionLong: "第 {n} 行太长了。"
+mentionControl: "第 {n} 行含有控制字符。"
+mentionKey: "第 {n} 行的拼音只能是小写字母，音节之间用 ' 分隔，例如 zhang'san。"
+mentionDuplicate: "「{text}」重复了。"
+mentionModeOff: "@ 名字与地点（「输入 → 快捷模式」里的开关）已关闭，名单里的名字不会出候选。"
+enableMentionMode: "打开 @ 模式"
+mentionText: 名字或地点
+mentionPinyin: 拼音
+delete: 删除
+deleteRow: "删除第 {n} 行"
+add: 添加
+saveMentions: 保存名单
+mentionsGroup: 名单
+mentionsHelp: "在「输入 → 快捷模式」打开 @ 名字与地点后，按 @ 再输入拼音或首字母，就会从这份名单里出候选。名单只保存在本机，不随账号同步，也不会读取通讯录或位置。拼音可以留空，中文名字会自动取读音。"
+editorLoadFailed: 无法读取这个插件，请重试。
+discardTitle: 放弃修改
+discardMessage: 还没有保存的修改会丢掉。
+discard: 放弃
+editingTitle: "编辑「{name}」"
+creatingTitle: "新建{kind}"
+createTitlePlain: 新建插件
+authoredPhraseHelp: 在 K 模式里输入编码，打出一段常用文字，例如输入 dz 打出家庭地址。
+authoredCommandHelp: 按 / 再输入指令字母，插入签名、当天日期这类模板文字。
+authoredSymbolHelp: 给符号面板加几组自己常用的符号或颜文字。
+authoredWordbookHelp: 做一本自己的词书，在背单词里复习。
+editorLoading: 正在读取插件…
+choose: 选择
+chooseKind: "新建{kind}"
+pickKind: 想做哪一种插件？
+fieldName: 名字
+namePlaceholder: "我的{kind}"
+fieldAuthor: 作者（可不填）
+fieldVersion: 版本
+fieldLicense: 许可证
+fieldDescription: 介绍（可不填）
+basicsGroup: 基本信息
+licenseHelp: "许可证决定别人能怎样使用这个插件。{license} 表示放弃全部权利，任何人都能随意使用和改编；想让别人注明出自你，可以写 CC-BY-4.0。这里只能写 SPDX 许可证代码。"
+showMore: "再显示 {n} 条（共 {total} 条）"
+phraseKeyLabel: "第 {n} 条短语的编码"
+phraseTextLabel: "第 {n} 条短语的文字"
+phraseText: 文字
+deletePhrase: "删除第 {n} 条短语"
+addOne: 添加一条
+phrasesEditGroup: "短语（{count}）"
+phrasesEditHelp: "编码是 K 之后输入的小写字母，最多 32 个；同一个编码可以对应几段文字。文字最多 {max} 个字符，不能换行。"
+cursorHelp: |-
+  在文字中用 $'{cursor}' 指定上屏后的光标位置，例如 title:"$'{cursor}'" 会输入 title:""，光标停在引号内。只定位第一个标记；要输入标记本身，请写 $$'{cursor}'。编辑器不支持定位时光标留在末尾。
+commandTriggerLabel: "第 {n} 条指令的字母"
+commandTitleLabel: "第 {n} 条指令的标题"
+commandTitlePlaceholder: 签名
+commandTemplateLabel: "第 {n} 条指令要插入的文字"
+commandTemplate: 要插入的文字
+deleteCommand: "删除第 {n} 条指令"
+commandsEditGroup: "指令（{count}）"
+commandsEditHelp: |-
+  指令是 / 之后输入的小写字母。要插入的文字里可以写 '{date}'（日期）、'{time}'（时间）和 '{weekday}'（星期几），例如「'{date}' 张三」；日期和时间也可以带格式，例如 '{date:%m月%d日}'。
+groupTab: 放在
+groupTabLabel: "第 {n} 组放在哪一页"
+groupTitleField: 标题
+groupTitlePlaceholder: 箭头
+groupKeywordsField: 搜索关键词（可不填）
+groupItemsField: 符号
+groupItemsHelp: 每行一个，可以直接粘贴。
+groupItemsLabel: "第 {n} 组的符号"
+deleteGroup: 删除这一组
+deleteGroupLabel: "删除第 {n} 组"
+groupN: "第 {n} 组"
+moreGroups: 添加符号组
+symbolPlacementHelp: 符号组以插件名为分类排在符号面板的内置符号之后，颜文字组排在颜文字的 All 之后。
+addGroup: 添加一组
+wordLabel: "第 {n} 个单词"
+word: 单词
+phoneticLabel: "第 {n} 个单词的音标"
+phonetic: 音标（可不填）
+glossLabel: "第 {n} 个单词的释义"
+gloss: 释义
+deleteWord: "删除第 {n} 个单词"
+addWord: 添加一个
+wordsEditGroup: "单词（{count}）"
+wordsEditHelp: "每个单词要有释义，音标可以不填。单词本的名字最多 64 个字，最多 {max} 个单词。"
+bulkGroup: 批量添加
+bulkPhrases: 每行一条短语
+bulkPhrasesHelp: 编码在前，文字在后，中间用空格隔开，例如 dz 北京市海淀区。
+bulkWords: 每行一个单词
+bulkWordsHelp: 从表格复制过来即可：单词、释义两列，或单词、音标、释义三列，列之间用 Tab 隔开。
+bulkLabel: 批量添加的内容
+bulkAdd: 添加到列表
+bulkPhraseLine: "第 {n} 行要写成「编码 文字」，中间用空格隔开。"
+bulkWordLine: "第 {n} 行要写成「单词、释义」两列或「单词、音标、释义」三列，列之间用 Tab 隔开。"
+saveNew: 保存并安装
+saveNewHelp: 保存后装进本机，和导入的插件一样出现在「我的插件」里，也可以在「社区插件」里发布给别人。
+saveEdit: 保存修改
+saveEditHelp: 保存后替换本机的这一份。从社区装来的插件改过之后就是你自己的副本，原作者那边不受影响。
+saveFailed: 保存失败，请重试。
+issueNoName: 请给插件起个名字。
+issueNameLong: 名字太长了。
+issueWordbookName: "单词本的名字不能超过 {max} 个字。"
+issueNoVersion: 请填写版本，例如 1.0.0。
+issueVersionLong: 版本太长了。
+issueNoLicense: "请填写许可证，不确定时写 {license}。"
+issueLicense: 许可证只能写 SPDX 许可证代码，例如 CC0-1.0、CC-BY-4.0。
+issueAuthorLong: 作者太长了。
+issueDescriptionLong: 介绍太长了。
+issuePhraseNoKey: "第 {n} 条短语还没有填写编码。"
+issuePhraseKey: "第 {n} 条短语的编码只能是 1 到 {max} 个小写字母。"
+issuePhraseNoText: "第 {n} 条短语还没有填写文字。"
+issuePhraseLong: "第 {n} 条短语的文字太长了。"
+issuePhraseControl: "第 {n} 条短语的文字里不能有换行或制表符。"
+issuePhraseDuplicate: "第 {n} 条短语和前面的一条重复了。"
+issueNoPhrases: 至少要有一条短语。
+issueTooManyPhrases: "一个短语表最多 {max} 条。"
+issueCommandNoTrigger: "第 {n} 条指令还没有填写指令字母。"
+issueCommandTrigger: "第 {n} 条指令的指令只能是 1 到 {max} 个小写字母。"
+issueCommandDuplicate: "指令 /{trigger} 重复了。"
+issueCommandNoTitle: "第 {n} 条指令还没有填写标题。"
+issueCommandTitleLong: "第 {n} 条指令的标题太长了。"
+issueCommandNoTemplate: "第 {n} 条指令还没有填写要插入的文字。"
+issueCommandTemplateLong: "第 {n} 条指令要插入的文字太长了。"
+issueCommandTemplateControl: "第 {n} 条指令要插入的文字里不能有换行或制表符。"
+issueCommandPlaceholder: "第 {n} 条指令的花括号里只能写 '{date}'、'{time}' 或 '{weekday}'。"
+issueNoCommands: 至少要有一条指令。
+issueTooManyCommands: "一个指令表最多 {max} 条。"
+issueGroupNoTitle: "第 {n} 组还没有填写标题。"
+issueGroupTitleLong: "第 {n} 组的标题太长了。"
+issueGroupDuplicate: "第 {n} 组的标题和同一页的另一组重复了。"
+issueGroupKeywords: "第 {n} 组的搜索关键词太长了。"
+issueGroupEmpty: "第 {n} 组还没有符号。"
+issueGroupTooMany: "第 {n} 组最多 {max} 项。"
+issueItemLong: "第 {n} 组的「{item}」太长了。"
+issueItemDuplicate: "第 {n} 组里「{item}」重复了。"
+issueNoGroups: 至少要有一组符号。
+issueTooManyGroups: "一个符号集最多 {max} 组。"
+issueTooManyItems: "一个符号集合计最多 {max} 项。"
+issueWordNone: "第 {n} 个单词还没有填写单词。"
+issueWordLong: "第 {n} 个单词太长了。"
+issueWordHash: "第 {n} 个单词不能以 # 开头。"
+issueWordPhonetic: "第 {n} 个单词的音标太长了。"
+issueWordNoGloss: "第 {n} 个单词还没有填写释义。"
+issueWordGlossLong: "第 {n} 个单词的释义太长了。"
+issueWordDuplicate: "「{word}」出现了不止一次。"
+issueNoWords: 至少要有一个单词。
+issueTooManyWords: "一本单词本最多 {max} 个单词。"
+savedLive: 已保存，修改已经生效。
+savedPhraseModeOff: 已保存。快捷短语（K 模式）现在关着，在「输入 → 快捷模式」打开后才会出候选。
+savedPhraseEnable: 已保存。打开下面的「启用」后，按 Shift+K 再输入编码就能用到这些短语。
+savedPhraseEnableAndMode: 已保存。打开下面的「启用」，再在「输入 → 快捷模式」打开快捷短语（K 模式），这些短语才会出候选。
+savedCommandModeOff: 已保存。/ 指令现在关着，在「输入 → 快捷模式」打开后才能用。
+savedCommandEnable: 已保存。打开下面的「启用」后，按 / 再输入指令字母就能用。
+savedCommandEnableAndMode: 已保存。打开下面的「启用」，再在「输入 → 快捷模式」打开 / 指令，这些指令才能用。
+savedSymbols: 已保存，符号面板里会显示这些符号。
+savedWordbook: 已保存，这本书出现在背单词的词书里。
+savedPlain: 已保存。
+hookFocusIn: 进入输入框时
+hookFocusOut: 离开输入框时
+hookInput: 每次打字时
+hookRetracted: 撤回选词时
+hookCandidateSelected: 选中候选时
+hookBeforeCommit: 文字输入到应用之前（可以改写）
+hookCommit: 文字输入到应用之后
+hookCompositionStart: 开始组字时
+hookCompositionUpdate: 组字变化时
+hookCompositionEnd: 组字结束时
+hookCandidatesShown: 候选窗口出现时
+hookCandidatesHidden: 候选窗口消失时
+hookCandidates: 生成候选时（可以调整候选）
+hookCommand: 你在 / 指令里输入它的触发词时（给出候选）
+healthInvalid: 模块不符合要求，输入法已停用它
+healthInit: 初始化失败，输入法已停用它
+healthFailed: 运行时出错太多次，输入法已停用它
+healthSlow: 运行太慢，输入法已停用它
+commandNeedsGrant: 授权并启用后生效
+commandNotGranted: 没有授予「提供 / 指令」，不会生效
+commandPluginDisabled: 插件已被输入法停用，不会给出候选
+commandActive: 生效
+commandShadowedByUser: "与你的指令 /{conflict} 冲突，未生效"
+commandShadowedByPlugin: "与插件 {name} 的 /{conflict} 冲突，未生效"
+commandInactive: 未生效
+scriptStateFailed: 无法读取插件的设置和数据，请重试。
+revokeTitle: 停用脚本插件
+revokeMessage: "停用会撤销「{name}」的全部授权，{note}"
+revokeConfirm: 停用并删除数据
+clearTitle: 清除数据
+clearMessage: "清除「{name}」存下的数据？{note}"
+clear: 清除
+clearFailed: 数据没有清除，请重试。
+scriptBuiltin: 随输入法安装和更新，不能删除；需要你授权后才会运行。
+fingerprint: 内容指纹
+fingerprintHelp: 插件内容的哈希前 12 位；内容一变，指纹就变，之前的授权随之作废。
+scriptKind: 脚本插件（实验）
+hooksGroup: 在这些时候运行
+granted: 已授予
+notGranted: 未授予
+noPermissions: 没有申请任何权限：只能知道发生了什么事件，读不到也改不了文字。
+permissionsGroup: 申请的权限
+scriptCommandModeNote: 需要先打开 / 指令，并使用中文标点；在全拼、双拼、五笔下没有输入时按 / 再输入触发词。
+scriptCommandsGroup: 提供的 / 指令
+stateUngranted: 还没有授权，不会运行。
+stateStale: "{label}：插件的内容和授权时不同，之前的授权已经作废，不会运行。"
+stateEnabled: 已启用。
+stateHealth: "{reason}，重新授权或重启输入法后恢复。"
+stateDisabled: 已停用，不会运行。
+scriptEnableHelp: 打开时先确认要授予的权限。关闭会撤销全部授权，输入法在下一次切换输入框时停止运行它。
+adjustGrant: 调整授权
+stateGroup: 状态
+orderPosition: "第 {position} 位，共 {total} 个。"
+orderOverLimit: 同时启用的脚本插件超过 8 个，这个插件排在第 8 个之后，不会运行。
+orderGroup: 执行顺序
+orderHelp: 多个插件按这个顺序依次处理同一件事。
+moveEarlier: 提前
+moveLater: 推后
+settingsGroup: 设置
+bundledData: 自带数据
+bundledDataHelp: 插件包里随附的只读数据，插件读它不需要授权。
+storedData: 已存数据
+storedDataHelp: 插件长期保存在这台电脑上的数据，最多 64 KB。撤销「长期保存数据」或删除插件时一起删除。
+clearData: 清除数据
+dataGroup: 数据
+safetyGroup: 安全
+safetyHelp: 脚本插件在输入法里的沙箱中运行，只能做你授予的事，读不到文件和网络，也不会在密码框里运行。
+grantFailed: 授权没有写入，请重试。
+grantStale: "{label}：这个插件的内容和你上次授权时不同，之前的授权已经作废。"
+grantIntro: 脚本插件是第三方代码，会在输入法里运行。只勾选你愿意让它做的事；没有勾选的，它一律做不到。在密码框和隐私输入框里它不会运行。
+commandWithStatus: "{line}：{status}"
+grantCommandsLabel: 它提供的 / 指令
+grantCommands: 它在 / 指令里提供：
+requires: "需要同时授予「{capability}」。"
+excludedBy: "不能和「{capability}」同时授予。"
+allowLabel: 允许这个插件
+grantSettingsNote: 插件能读到你在详情页设置项里填的值，这不需要授权。
+knowsEvents: 知道发生了什么事件
+readsOwnData: 读自己包里的数据
+readsSettings: 读你在设置项里填的值
+nothingRequested: "这个插件没有申请任何权限：它只能{abilities}，读不到也改不了任何文字。"
+grantDeletes: "这次授权不包括「{capability}」，{note}"
+deleteAndGrant: 删除数据并授权
+grantAndEnable: 授权并启用
+grantTitle: "授权「{name}」"
+settingRange: "请填 {min} 到 {max} 之间的整数。"
+settingLength: "最多 {max} 个字符。"
+settingsSaveFailed: 设置没有保存，请重试。
+settingsSaved: 已保存。
+saveSettings: 保存设置
+scriptSettingsHelp: 插件能读到你在这里填的值，不需要授权。改了之后不用重新授权，输入法在下一次切换输入框时用上新值。
+symbolPanel: 符号面板
+symbolPanelShown: 已显示在符号面板里

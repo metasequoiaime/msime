@@ -1,0 +1,21 @@
+{
+  "family": "pure",
+  "goos": "darwin",
+  "methods": [
+    "check_toggle_hotkey",
+    "dispatch.describe",
+    "parse_surface_route",
+    "read_aloud_text",
+    "settings.builtin_shuangpin_table",
+    "settings.validate_shuangpin_custom_profile",
+    "support.app_info",
+    "text_trackpad_options",
+    "toggle_hotkey_chords",
+    "touch_quick_symbols",
+    "translation_endpoint_issue",
+    "voice_credential_issue",
+    "voice_endpoint_issue",
+    "voice_normalize_numbers",
+    "voice_punctuation"
+  ]
+}

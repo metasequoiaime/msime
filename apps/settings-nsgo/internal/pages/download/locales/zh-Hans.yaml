@@ -1,0 +1,48 @@
+title:
+  message: 下载
+  description: The page's title in the navigation and its header.
+keywords:
+  message: 下载 其他平台 电脑 Windows macOS Linux iOS Android HarmonyOS 链接
+  description: Space-separated words settings search also finds the page by.
+openOnComputer: 在电脑上打开
+downloadLabel: msime.app/download
+copyLink: 复制链接
+linkCopied: 链接已复制
+computers: 电脑
+mobiles: 手机和平板
+harmonyPC: HarmonyOS 2in1
+harmonyPCHelp: 电脑与平板二合一 · 从源码构建
+windows: Windows
+windowsHelp: TSF 输入法 · GitHub 发布页下载
+macos: macOS
+macosHelp: InputMethodKit · 自带自动更新
+linux: Linux
+linuxHelp: IBus 与 Fcitx5 · DEB、RPM 与 TGZ
+ios: iOS
+iosHelp: TestFlight 测试版
+ipados: iPadOS
+ipadosHelp: 与 iPhone 共用同一个 TestFlight
+android: Android
+androidHelp: 各版本的 APK 在 GitHub 发布页
+harmony: HarmonyOS
+harmonyHelp: 从源码构建
+thisDevice: 当前设备
+get: 获取
+send: 发送链接
+sending: 正在发送…
+sent: 已发送
+sentTo: "链接已发送到 {address}"
+sentToMail: 链接已发送到你的邮箱
+openFailed: 无法打开链接，请改用「复制链接」
+failNoEmail: 账号还没有验证过的邮箱，请改用「复制链接」
+failUnauthorized: 登录后才能发到邮箱，也可以改用「复制链接」
+failRateLimited: "发送得太频繁了，请{later}"
+failUnavailable: 暂时不能发送邮件，请改用「复制链接」
+failNetwork: 连不上服务器，请检查网络后重试
+failCancelled: 登录已改变，请重新打开页面
+failOther: 没有发送成功，请改用「复制链接」
+laterAbout: "约 {duration}后再试"
+laterSoon: 稍后再试
+seconds: "{n} 秒"
+minutes: "{n} 分钟"
+hours: "{n} 小时"

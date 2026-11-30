@@ -1,0 +1,207 @@
+title:
+  message: 打字统计
+  description: The page's title in the navigation and its header.
+keywords:
+  message: "统计 字数 速度 热力图 按键 候选 上传 打字"
+  description: Words, separated by spaces, that find the page in the settings search.
+loading: "正在读取打字统计…"
+loadFailed: "无法读取或保存统计，请稍后重试。原有统计不会被自动重置。"
+openDirectoryFailed: "无法打开数据目录，可能是文件管理器不可用。"
+disabledTitle: "输入统计已关闭"
+disabledText: "开启后这里会显示输入字数、速度、时段分布与按键热力图。统计只保存在本机，不记录输入内容，也不联网。"
+disabledTextUploading: "开启后这里会显示输入字数、速度、时段分布与按键热力图。统计不记录输入内容；已打开「上传到云端」，每日计数会上传到你的水杉账号。"
+enable: "启用输入统计"
+working: "处理中…"
+overviewLabel:
+  message: "统计概览"
+  description: Names the overview's figures for assistive technology.
+todayInput: "今日输入"
+todayInputLabel:
+  message: "今日输入字符数"
+  description: What today's character count is announced as.
+unitCharacters: "字符"
+bestDayNote: "单日最多 {count} 字符 · {day}"
+cumulative: "累计输入"
+scopeTotalLabel:
+  message: "当前范围输入字符数"
+  description: What the character count of the chosen day, or of everything, is announced as.
+summaryNote: "日均 {average} 字符 · {days} 天有记录"
+todayActive: "今日活跃"
+todayActiveHelp: "连续打字的时间。"
+todayActiveLabel:
+  message: "今日活跃时长"
+  description: What today's active time is announced as.
+activeTotal: "累计 {time}"
+todaySpeed: "今日速度"
+todaySpeedLabel:
+  message: "今日输入速度"
+  description: What today's speed is announced as.
+unitSpeed: "字 / 分钟"
+fastestNote: "单日最快 {speed} 字 / 分钟 · {day}"
+averageSpeed: "平均速度"
+averageSpeedLabel:
+  message: "平均输入速度"
+  description: What the average speed is announced as.
+streak: "连续天数"
+streakLabel:
+  message: "连续输入天数"
+  description: What the current streak is announced as.
+unitDays: "天"
+longestNote: "最长 {days} 天"
+best: "最多 {day}，{count} 字符"
+noRecord: "还没有记录"
+fastestSuffix:
+  message: " · 最快 {day}，{speed} 字 / 分钟"
+  description: Follows the best day on the line under the overview, with its leading separator.
+activityNote: "速度统计汉字与字母；两次上屏间隔超过 10 秒视为休息，不计入活跃时长。"
+activityMissing: "还没有测量到活跃时长。这项从本次更新后开始记录，之前的输入只有字数。"
+tabsLabel:
+  message: "统计内容"
+  description: Names the content tabs for assistive technology.
+tabKeys: "按键"
+tabTrend: "趋势"
+tabKind: "类型"
+tabMode: "模式"
+tabScheme: "方案"
+tabRanks: "候选"
+trendTitle: "每日趋势 · 近 {days} 天"
+trendTitleYear: "每日趋势 · 近一年"
+trendHelp: "点按柱形查看当天的分类与占比。"
+trendHelpMobile: "点按热力图查看当天的分类与占比。"
+trendNote: "最高 {max} 字符 / 天"
+trendAverage:
+  message: " · 虚线为日均 {average} 字符"
+  description: Follows the trend's note, with its leading separator, while some day has input.
+dayColumn:
+  message: "{day}，{count} 字符"
+  description: What a day's bar of the trend is announced as.
+trendLineLabel:
+  message: "每日输入趋势折线图"
+  description: Names the phone's trend chart for assistive technology.
+trendLineAverageLabel:
+  message: "每日输入趋势折线图，显示七日均线"
+  description: Names the phone's trend chart over more than 120 days, whose line is the seven-day average.
+mobileHeatmapNote: "每天一格，一列一周"
+clearSelection: "返回整个时间范围"
+hoursTitle: "今日时段"
+hoursNote: "最高 {max} 字符 / 小时 · 共 {total} 字符"
+legendToday: "今日"
+legendUsual: "平时（前 {days} 天平均）"
+hoursLabel:
+  message: "今日各时段输入分布"
+  description: Names the hourly chart for assistive technology.
+hoursLabelUsual:
+  message: "今日各时段输入分布，与平时对比"
+  description: Names the hourly chart that also draws the usual day.
+hourColumn:
+  message: "{hour} 时，{count} 字符"
+  description: What an hour's bar is announced as.
+hourStart: "0 时"
+hourNoon: "12 时"
+hourEnd: "23 时"
+speedTitle: "速度趋势"
+speedEmpty: "这段时间还没有测量到足够的活跃时长。每天连续打字满 1 分钟后，这里会画出当天的速度。"
+speedNote: "最快 {fast} · 最慢 {slow} · 虚线为平均 {average} 字 / 分钟 · {days} 天有测量"
+speedLabel:
+  message: "每日输入速度折线图，{days} 天有测量，平均 {average} 字每分钟"
+  description: Names the speed chart for assistive technology.
+calendarTitle: "日历热力图"
+calendarNote: "近 12 个月，颜色越深输入越多"
+keysTitle: "按键热力图 · {scope}"
+keysHelp: "只保存每个键每天被按下的次数，不保存按键顺序和输入内容；按住不放只算一次，密码框中的按键不计入。"
+keysEmpty: "这段时间还没有按键记录"
+keysNote: "共 {count} 次按键，颜色越深按得越多"
+scopeAll: "累计"
+kindTitle: "字符类型"
+modeTitle: "语言模式"
+modeHelp: "按提交时使用的键盘模式统计，不推测文本语言；中文模式下输入的数字仍计入中文模式。AI 润色和语音输入单独按来源统计。"
+modeHelpNoAi: "按提交时使用的键盘模式统计，不推测文本语言；中文模式下输入的数字仍计入中文模式。语音输入单独按来源统计。"
+schemeTitle: "输入方案"
+schemeHelp: "输入方案统计其上屏字符数；拼音等按键另由按键热力图计数，只记每个键每天的按下次数。来源无法归类的字数计入历史未分类。"
+distributionEmpty: "暂无输入记录"
+donutLabel:
+  message: "{title}环形图"
+  description: Names a distribution's donut for assistive technology.
+rankLabel:
+  message: "{title}排行"
+  description: Names a distribution's ranked bars for assistive technology.
+sliceLabel:
+  message: "{title} {count} 字符，{share}"
+  description: What a row of a distribution is announced as.
+ranksTitle: "候选命中位置"
+ranksHelp: "每次上屏记录选中的是第几条候选，只记位置，不记任何文字。首选命中率越高，说明排序越贴合你的输入。"
+firstRate: "首选命中率"
+ranksNone: "暂无记录"
+ranksTotal: "共 {count} 次上屏"
+ranksEmpty: "暂无候选记录。用水杉键盘上屏几次后再回来查看。"
+rankRow: "第 {n} 条"
+rankBeyond: "第 10 条以后"
+rankRowLabel:
+  message: "{label}：{count} 次，{share}"
+  description: What a candidate position's row is announced as.
+ranksChartLabel:
+  message: "候选命中位置分布"
+  description: Names the candidate positions' bars for assistive technology.
+detailsTitle: "按日明细 · 最近 {days} 天"
+detailsHelp: "列出最近 {days} 个有记录的日期，新的在上；「其他」含其他文字、表情、符号与历史未分类。活跃与速度显示「—」的日期早于活跃时长的记录。"
+columnDate: "日期"
+columnTotal: "字数"
+columnHan: "汉字"
+columnLatin: "字母"
+columnNumber: "数字"
+columnPunctuation: "标点"
+columnOther: "其他"
+columnActive: "活跃"
+columnSpeed: "速度"
+speedCell: "{speed} 字/分钟"
+record: "记录打字统计"
+recordHelpOff: "关闭后，新提交不会增加统计。"
+recordHelpLocal: "字数统计水杉键盘提交的字符，以及英文模式和放行给应用的字母、数字与符号（按按键时估计），含标点及表情，不含空格和换行。组合表情计为一个字符，删除文字不扣减。按键热力图只保存每个键每天被按下的次数，不保存按键顺序和输入内容。仅在本机保存日期、分类和数量，不保存输入内容。每日明细默认永久保留，可在「自动清理」中改为只保留最近一段时间；清理删除的日期同时从累计总数与分类中扣除。"
+recordHelpUploading: "字数统计水杉键盘提交的字符，以及英文模式和放行给应用的字母、数字与符号（按按键时估计），含标点及表情，不含空格和换行。组合表情计为一个字符，删除文字不扣减。按键热力图只保存每个键每天被按下的次数，不保存按键顺序和输入内容。日期、分类和数量保存在本机，不保存输入内容；已打开「上传到云端」，最近 7 天的每日计数和候选位次会上传到你的水杉账号，按键热力图不上传。每日明细默认永久保留，可在「自动清理」中改为只保留最近一段时间；清理删除的日期同时从累计总数与分类中扣除。"
+retention: "自动清理"
+retentionHelp: "按保留策略删除超期的每日记录并从累计中扣除，跨天后首次记录时执行。"
+retentionForever: "永久保留"
+retention30d: "保留最近 30 天"
+retention90d: "保留最近 90 天"
+retention180d: "保留最近 180 天"
+retention365d: "保留最近 365 天"
+openDirectory: "打开数据目录"
+reset: "清空统计"
+resetTitle: "清空打字统计"
+resetMessage: "累计字数、分类、每日记录和按键次数都会被删除，无法恢复。"
+resetConfirm: "清空"
+cancel: "取消"
+noDataTitle: "统计没有数据"
+neverWritten: "键盘从未写入过统计。请用水杉键盘成功输入几个字符，再返回此页刷新。"
+neverWrittenIos: "键盘从未写入过统计。请在系统设置 → 通用 → 键盘 → 键盘 → 水杉输入法中开启“允许完全访问”，然后用水杉键盘输入几个字再回来刷新。未开启时仍可正常打字，只是不记录统计。"
+writtenZero: "统计最后写入于 {time}，当前计数为零；如果刚刚清空过统计，这是正常的。"
+writtenZeroIos: "统计最后写入于 {time}，当前计数为零。请先确认已在系统设置 → 通用 → 键盘 → 键盘 → 水杉输入法中为水杉键盘开启“允许完全访问”，未开启时键盘不记录统计。已开启的话，如果刚刚清空过统计，这是正常的。"
+createdEmpty: "统计文件已建立，但当前还没有输入记录。"
+createdEmptyIos: "统计文件已建立，但当前还没有输入记录。请先确认已在系统设置 → 通用 → 键盘 → 键盘 → 水杉输入法中为水杉键盘开启“允许完全访问”，未开启时键盘不记录统计。"
+openSystemSettings: "打开系统键盘设置"
+openSystemSettingsFailed: "无法打开系统键盘设置。"
+options:
+  message: "统计选项"
+  description: The phone's menu of statistics actions, and its button's name for assistive technology.
+refresh: "刷新统计"
+privacyMobile: "字数仅统计水杉键盘成功提交的字符，含标点及表情，不含空格和换行。组合表情计为一个字符，删除文字不扣减。按键热力图只保存每个键每天被按下的次数，不保存按键顺序和输入内容。仅在本机保存日期、分类和数量，不保存输入内容。每日明细默认永久保留。"
+privacyMobileUploading: "字数仅统计水杉键盘成功提交的字符，含标点及表情，不含空格和换行。组合表情计为一个字符，删除文字不扣减。按键热力图只保存每个键每天被按下的次数，不保存按键顺序和输入内容。日期、分类和数量保存在本机，不保存输入内容；已打开「上传到云端」，最近 7 天的每日计数和候选位次会上传到你的水杉账号，按键热力图不上传。每日明细默认永久保留。"
+upload: "上传到云端"
+uploadHelp: "把每天的字数、活跃时长、时段、输入方式和候选位次上传到你的水杉账号，供 QQ 群助手的 /stats 查看。只有计数，不含输入内容；关闭时删除云端的数据。"
+uploadSignedOut: "登录水杉账号后可以打开"
+uploadLast: "上次上传：{time}"
+uploadSignInFirst: "先在「账号」页登录水杉账号，再打开上传。"
+uploadRateLimited: "上传过于频繁，过一会儿会自动再传。"
+uploadStorage: "无法读取或保存上传设置，请稍后重试。"
+uploadEnableFailed: "已打开上传，但这次没有传上去，稍后会自动再试。"
+uploadDisableFailed: "已关闭上传，但云端的数据没有删掉，请联网后打开再关闭一次。"
+uploadDisabled: "已关闭上传，云端的打字统计已删除。"
+uploadEnabled: "已打开上传，最近 7 天的每日计数已传到你的水杉账号。"
+uploadEnabledNothing: "已打开上传。本机还没有可上传的打字计数，打字以后再打开这一页会自动上传。"
+gatePrompt: "验证身份后查看打字统计"
+gateReason:
+  message: "查看打字统计"
+  description: Why the phone asks for Face ID, Touch ID or the device passcode, shown in the system's prompt.
+gateFailed: "未完成身份验证，请重试。"
+gateVerify: "验证身份"
+gateVerifying: "正在验证…"

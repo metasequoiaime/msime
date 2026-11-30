@@ -1,0 +1,48 @@
+{
+ "name": "multilingual_output_toggle",
+ "source": "crates/host-api/src/tests.rs:multilingual_preferences_reach_host_session_and_rebuild",
+ "surface": "desktop",
+ "fixture": {
+  "databases": {
+   "msime-pinyin.db": "CREATE TABLE tbl_2_w(key TEXT,jp TEXT,value TEXT,weight INTEGER);INSERT INTO tbl_2_w VALUES('wang''luo','wl','网络',100);",
+   "msime-english.db": "CREATE TABLE english_words(word TEXT,display TEXT,weight INTEGER);INSERT INTO english_words VALUES('hello','hello',100);"
+  },
+  "files": {
+   "resources/msime-wubi.db": ""
+  }
+ },
+ "options": {
+  "preferences": {
+   "default_ime_mode": "chinese",
+   "multilingual_input": {
+    "enabled": true,
+    "languages": [
+     "chinese",
+     "english"
+    ]
+   }
+  }
+ },
+ "steps": [
+  {
+   "op": "focus",
+   "arg": true
+  },
+  {
+   "op": "type",
+   "arg": "hellowangluo"
+  },
+  {
+   "op": "set_multilingual_output",
+   "arg": false
+  },
+  {
+   "op": "set_multilingual_output",
+   "arg": true
+  },
+  {
+   "op": "command",
+   "arg": "cancel"
+  }
+ ]
+}

@@ -1,0 +1,84 @@
+package svc
+
+import (
+	"context"
+	"testing"
+
+	"msime/core/netx"
+)
+
+func TestAccountPhrasesRejectInvalidSaveBeforeRust(t *testing.T) {
+	network := netx.NewService(netx.Options{})
+	defer network.Close()
+	fallback := &accountRustRecorder{}
+	raw := accountRequestCall(&Request{
+		Ctx:    context.Background(),
+		Method: "account",
+		Params: []byte(`{"directory":"` + t.TempDir() + `","action":{"operation":"phrases_save","revision":-1,"phrases":[]}}`),
+	}, &Deps{Network: network, Rust: fallback})
+	if string(raw) != `{"error":"account_invalid","ok":false}` || fallback.called {
+		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
+	}
+	raw = accountRequestCall(&Request{
+		Ctx:    context.Background(),
+		Method: "account",
+		Params: []byte(`{"directory":"` + t.TempDir() + `","action":{"operation":"phrases_save","revision":0}}`),
+	}, &Deps{Network: network, Rust: fallback})
+	if string(raw) != `{"error":"account_invalid","ok":false}` || fallback.called {
+		t.Fatalf("missing phrases response=%s, rust=%v", raw, fallback.called)
+	}
+}
+
+func TestAccountPhrasesRequireSignedInAccount(t *testing.T) {
+	network := netx.NewService(netx.Options{})
+	defer network.Close()
+	fallback := &accountRustRecorder{}
+	for _, action := range []string{
+		`{"operation":"phrases_load"}`,
+		`{"operation":"phrases_save","revision":0,"phrases":[]}`,
+	} {
+		raw := accountRequestCall(&Request{
+			Ctx:    context.Background(),
+			Method: "account",
+			Params: []byte(`{"directory":"` + t.TempDir() + `","action":` + action + `}`),
+		}, &Deps{Network: network, Rust: fallback})
+		if string(raw) != `{"error":"account_unauthorized","ok":false}` {
+			t.Fatalf("action=%s response=%s", action, raw)
+		}
+	}
+	if fallback.called {
+		t.Fatal("phrases request reached Rust")
+	}
+}
+
+func TestAccountPhrasesKeepsNoNetworkOnRust(t *testing.T) {
+	fallback := &accountRustRecorder{}
+	raw := accountRequestCall(&Request{
+		Ctx:    context.Background(),
+		Method: "account",
+		Params: []byte(`{"directory":"` + t.TempDir() + `","action":{"operation":"phrases_load"}}`),
+	}, &Deps{Rust: fallback})
+	if string(raw) != `{"ok":true,"value":{"from":"rust"}}` || !fallback.called {
+		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
+	}
+}
+
+func TestAccountLegacyPhrasesUseGoAfterAdoption(t *testing.T) {
+	legacy, directory := t.TempDir(), t.TempDir()
+	network := netx.NewService(netx.Options{})
+	defer network.Close()
+	fallback := &accountRustRecorder{}
+	for _, action := range []string{
+		`{"operation":"phrases_load"}`,
+		`{"operation":"phrases_save","revision":0,"phrases":[]}`,
+	} {
+		raw := accountRequestCall(&Request{
+			Ctx:    context.Background(),
+			Method: "account",
+			Params: []byte(`{"directory":"` + directory + `","legacy_directory":"` + legacy + `","action":` + action + `}`),
+		}, &Deps{Network: network, Rust: fallback})
+		if string(raw) != `{"error":"account_unauthorized","ok":false}` || fallback.called {
+			t.Fatalf("action=%s response=%s, rust=%v", action, raw, fallback.called)
+		}
+	}
+}

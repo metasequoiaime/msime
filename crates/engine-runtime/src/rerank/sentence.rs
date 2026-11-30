@@ -1,0 +1,156 @@
+//! 整句模型（随包的 `sentence-model.safetensors` 与落定重排用的 `sentence-model-desktop.safetensors`）的进程缓存：同一路径在进程里只加载一次，各会话共用。由 P1C-14 从 host-api 的 ffi.rs 搬来。
+
+use crate::support::bounded_file;
+use crate::SentenceModel;
+use lru::LruCache;
+use std::num::NonZeroUsize;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, OnceLock};
+
+/// The file name the reranking model is published under inside the resource set.
+pub const SENTENCE_MODEL_FILE: &str = "sentence-model.safetensors";
+
+/// The larger model, published beside the first, run only once typing settles.
+///
+/// A separate file rather than a preset flag inside one, because the two are wanted at once: the
+/// small one on every keystroke and this one when the user pauses. Installations that ship only
+/// the small one keep today's behaviour exactly.
+pub const SETTLED_MODEL_FILE: &str = "sentence-model-desktop.safetensors";
+
+/// Largest model file a host will read into memory. The shipped settled model is about 25 MiB;
+/// this leaves room for a larger compatible model without allowing an arbitrary configured path to
+/// make startup allocate unbounded memory.
+pub const MAX_SENTENCE_MODEL_BYTES: u64 = 64 * 1024 * 1024;
+const SENTENCE_MODEL_CACHE_CAPACITY: usize = 8;
+
+/// 每个路径一个加载槽。全局锁只用来取槽，读文件和解析在锁外的槽里做：后台加载约 25 MB 的落定重排模型时，输入线程上新建会话取另一个模型不会被它卡住；同一路径的并发请求仍然只加载一次，后来的等先到的那次。
+type SentenceModelSlot = Arc<OnceLock<Option<Arc<SentenceModel>>>>;
+
+static SENTENCE_MODELS: OnceLock<Mutex<LruCache<PathBuf, SentenceModelSlot>>> = OnceLock::new();
+
+/// The candidate reranking model, loaded once per path and shared by every session using it.
+///
+/// The small model is part of the verified resource set. Prepared dictionaries contain only the
+/// Engine's writable dictionary files, so the default must resolve from `resources` instead.
+/// Shares `sentence_model`'s cache by going through it, so two sessions on the same resources load
+/// the twenty five megabytes once between them rather than once each.
+pub fn sentence_model_settled(
+    resources: &str,
+    configured: Option<&str>,
+) -> Option<Arc<SentenceModel>> {
+    let path = match configured {
+        Some(path) => PathBuf::from(path),
+        None => Path::new(resources).join(SETTLED_MODEL_FILE),
+    };
+    // Absence is the normal case — most installations ship one model — so it is checked rather
+    // than reported. A host that named a path and got nothing gets the same silence: a second
+    // model is not worth failing a session over.
+    if !path.is_file() {
+        return None;
+    }
+    sentence_model(resources, path.to_str())
+}
+
+fn sentence_model_cache() -> &'static Mutex<LruCache<PathBuf, SentenceModelSlot>> {
+    SENTENCE_MODELS.get_or_init(|| {
+        Mutex::new(LruCache::new(
+            NonZeroUsize::new(SENTENCE_MODEL_CACHE_CAPACITY).unwrap(),
+        ))
+    })
+}
+
+pub fn sentence_model(resources: &str, configured: Option<&str>) -> Option<Arc<SentenceModel>> {
+    let path = sentence_model_path(resources, configured);
+    let cache = sentence_model_cache();
+    // Keyed by path: two sessions may legitimately be pointed at different models, and a cache that
+    // remembered only the first would silently serve one of them the other's weights.
+    let slot = {
+        let mut cache = cache.lock().ok()?;
+        Arc::clone(cache.get_or_insert(path.clone(), || Arc::new(OnceLock::new())))
+    };
+    slot.get_or_init(|| {
+        // 文件在却读不了（符号链接、FIFO、不可信的硬链接、超过上限、没有权限）也要说出来，否则在诊断日志里和「没装模型」分不开（#10341）。文件不存在仍是常态，不报告：键盘模型只有带它的版本才有，落定重排模型在调用前已经查过文件在不在。
+        let unreadable = |error: std::io::Error| {
+            if error.kind() != std::io::ErrorKind::NotFound {
+                crate::support::diagnostics::report(
+                    "sentence model unreadable",
+                    &format!("{}: {error}", path.display()),
+                );
+            }
+        };
+        bounded_file::open_private(&path)
+            .and_then(|file| bounded_file::read(file, MAX_SENTENCE_MODEL_BYTES))
+            .map_err(unreadable)
+            .ok()
+            .and_then(|bytes| match SentenceModel::load(&bytes) {
+                Ok(model) => Some(Arc::new(model)),
+                Err(error) => {
+                    // A corrupt or mismatched model is worth saying out loud: the input method keeps
+                    // working without it, so nothing else would ever reveal that it is not running.
+                    crate::support::diagnostics::report(
+                        "sentence model ignored",
+                        &format!("{}: {error}", path.display()),
+                    );
+                    None
+                }
+            })
+    })
+    .clone()
+}
+
+pub fn sentence_model_path(resources: &str, configured: Option<&str>) -> PathBuf {
+    configured
+        .map(PathBuf::from)
+        .unwrap_or_else(|| Path::new(resources).join(SENTENCE_MODEL_FILE))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_sentence_model_cache_is_bounded_across_paths() {
+        let mut directories = Vec::new();
+        for index in 0..=SENTENCE_MODEL_CACHE_CAPACITY {
+            let directory = tempfile::tempdir().unwrap();
+            let path = directory.path().join(format!("model-{index}.safetensors"));
+            std::fs::write(&path, b"not a model").unwrap();
+            assert!(sentence_model("", path.to_str()).is_none());
+            directories.push(directory);
+        }
+        let cache = SENTENCE_MODELS.get().unwrap().lock().unwrap();
+        assert!(cache.len() <= SENTENCE_MODEL_CACHE_CAPACITY);
+    }
+
+    #[test]
+    fn a_model_still_loading_does_not_block_other_paths() {
+        let directory = tempfile::tempdir().unwrap();
+        let loading = directory.path().join("loading.safetensors");
+        let other = directory.path().join("other.safetensors");
+        std::fs::write(&other, b"not a model").unwrap();
+        // 占住 `loading` 的槽并停在加载中，模拟后台线程正在读约 25 MB 的落定重排模型。
+        let slot = Arc::clone(
+            sentence_model_cache()
+                .lock()
+                .unwrap()
+                .get_or_insert(loading.clone(), || Arc::new(OnceLock::new())),
+        );
+        let (started, wait_started) = std::sync::mpsc::channel();
+        let (release, wait_release) = std::sync::mpsc::channel::<()>();
+        let loader = std::thread::spawn(move || {
+            slot.get_or_init(|| {
+                started.send(()).unwrap();
+                wait_release.recv().unwrap();
+                None
+            })
+            .clone()
+        });
+        wait_started.recv().unwrap();
+
+        // 加载在锁外进行：别的路径照常取用（这里是一份坏文件，得到 None），不等那次加载。
+        assert!(sentence_model("", other.to_str()).is_none());
+
+        release.send(()).unwrap();
+        assert!(loader.join().unwrap().is_none());
+    }
+}

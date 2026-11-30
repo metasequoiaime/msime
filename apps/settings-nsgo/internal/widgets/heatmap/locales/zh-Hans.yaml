@@ -1,0 +1,36 @@
+few:
+  message: "少"
+  description: "The light end of the shade legend under a heatmap."
+many:
+  message: "多"
+  description: "The dark end of the shade legend under a heatmap."
+monday:
+  message: "一"
+  description: "Monday's row label beside the calendar heatmap."
+wednesday:
+  message: "三"
+  description: "Wednesday's row label beside the calendar heatmap."
+friday:
+  message: "五"
+  description: "Friday's row label beside the calendar heatmap."
+calendarLabel:
+  message: "每日输入热力图"
+  description: "Names the calendar heatmap for assistive technology."
+dayLabel:
+  message: "热力图：{day}，{count} 字符"
+  description: "What one day of the calendar heatmap is announced as."
+keyboardLabel:
+  message: "按键热力图"
+  description: "Names the key heatmap for assistive technology."
+nineGrid: "九宫格"
+nineGridLabel:
+  message: "九宫格按键"
+  description: "Names the nine-key grid of the key heatmap for assistive technology."
+otherKeys: "其他键"
+topKeys:
+  message: "最常按的键"
+  description: "Names the list of the most pressed keys for assistive technology."
+keyCount:
+  message: "{key}，{count} 次"
+  description: "What a key of the heatmap is announced as: its name and how often it was pressed."
+times: "{count} 次"

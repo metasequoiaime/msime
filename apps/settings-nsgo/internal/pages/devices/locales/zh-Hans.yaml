@@ -1,0 +1,57 @@
+title:
+  message: 我的设备
+  description: The page's title in the navigation and its header.
+keywords:
+  message: 我的设备 登录 会话 移除设备 退出登录
+  description: Space-separated words settings search also finds the page by.
+loading: 正在读取…
+group: 设备
+groupHelp: 设备名、平台和版本来自登录时那台设备的信息，读不出时显示「未知设备」。移除后那台设备需要重新登录才能同步。
+unknownDevice: 未知设备
+unknownPlatform: 未知平台
+platformWeb: 网页
+platformHarmonyPC: HarmonyOS 电脑
+currentUse: 当前在用
+lastActive:
+  message: "最近活跃 {ago}"
+  description: When a device was last active; ago is a relative time such as 5 分钟前.
+thisDevice: 本机
+remove: 移除
+removeLabel:
+  message: "移除 {name}"
+  description: What assistive technology reads for a device's remove button; name is the device.
+none: 没有其他登录着的设备。
+count:
+  message: "共 {count} 台。"
+  description: How many devices are signed in; count is the number.
+confirmTitle:
+  message: "移除「{name}」"
+  description: The title of the confirmation before removing a device; name is the device.
+confirmThis: 这是本机，移除就是退出登录
+confirmOther: 那台设备会退出登录
+confirmSignOut: 退出登录并移除
+cancel: 取消
+ok: 好
+reload: 刷新
+justNow: 刚刚
+minutesAgo:
+  message: "{n} 分钟前"
+  description: A relative time in minutes.
+hoursAgo:
+  message: "{n} 小时前"
+  description: A relative time in hours.
+daysAgo:
+  message: "{n} 天前"
+  description: A relative time in days.
+removed: 已移除
+signedOut: 已退出登录
+notRemoved: 没有移除，请稍后再试
+loadUnauthorized: 登录后可以在这里查看和移除登录过的设备。
+loadNetwork: 连不上服务器，请检查网络后再试。
+loadCancelled: 登录已改变，请重新打开设备列表
+loadNotFound: 那台设备已经退出了，请刷新后再看
+loadFailed: 设备列表暂时读不到，请稍后再试。
+removeUnauthorized: 登录已失效，请重新登录
+removeNetwork: 连不上服务器，请检查网络后再试
+signedOutLocallyNetwork: 已在本机退出登录；连不上服务器，这台设备的登录要到过期后才在服务端失效
+signedOutLocallyOther: 已在本机退出登录；服务端没有撤销这次登录，它会在过期后失效

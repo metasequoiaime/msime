@@ -6,8 +6,10 @@ use serde_json::Value;
 use sha2::Digest;
 use sha2::Sha256;
 
-mod display;
-pub use display::{translation_runs, TranslationRun, TranslationRunRole};
+pub mod aliyun;
+pub use msime_engine_runtime::translation_display::{
+    source_gets_no_gloss, translation_runs, TranslationRun, TranslationRunRole,
+};
 
 /// 候选可能是完整句子；按 Unicode 标量值限制长度，确保各宿主在发送私密文本前使用同一上限。
 pub const MAX_SOURCE_CHARS: usize = 256;
@@ -184,11 +186,6 @@ pub fn niutrans_auth_string(
     );
     let digest = Md5::digest(canonical.as_bytes());
     hex::encode(digest)
-}
-
-/// 不管文字是什么都不请求释义的候选来源。Engine `CandidateSource::Emoji`（6）和 `CandidateSource::Kaomoji`（7）照参考实现的 `BuildTranslationQuery`：颜文字如 "(*Φ皿Φ*)" 带汉字，按文字判断会当成中文，把一张图送给释义模型，只会在它下面放噪音。`CandidateSource::MixedJapanese`（13）是全拼、双拼里混进来的日文转换，私、開始 这样的汉字是日文，当中文释义会在日文下面写出中文意思，还白白花掉账号的释义额度；Engine 也不为日文方案和临时日文出释义。`CandidateSource::Plugin`（14）是脚本插件在 `/` 指令里给的行：插件的文字不交给任何释义服务。`CandidateSource::CloudPending`（15）只是云请求的占位行，也不应发起释义请求。连续多语言行（18）含有不同语言的片段，不将整行作为中文请求释义。
-pub fn source_gets_no_gloss(source: u8) -> bool {
-    matches!(source, 6 | 7 | 13 | 14 | 15 | 16 | 18)
 }
 
 pub fn is_cloud_translatable_english(text: &str) -> bool {
@@ -467,17 +464,6 @@ fn value_as_text(value: &Value) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn emoji_kaomoji_and_mixed_japanese_sources_get_no_gloss() {
-        for source in [6, 7, 13, 14, 15, 16] {
-            assert!(source_gets_no_gloss(source), "source {source}");
-        }
-        // 词库、生成、英文、云候选照文字判断。
-        for source in [0, 1, 2, 3, 4, 5, 8, 9, 10, 11, 12] {
-            assert!(!source_gets_no_gloss(source), "source {source}");
-        }
-    }
 
     #[test]
     fn accepts_supported_endpoints_only() {

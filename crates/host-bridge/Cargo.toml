@@ -1,0 +1,29 @@
+[package]
+name = "msime-host-bridge"
+description = "JSON lines over stdio to the generic dispatcher, so Go tests built with CGO_ENABLED=0 can call the real Rust settings host. Development and testing only."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[[bin]]
+name = "msime-host-bridge"
+path = "src/main.rs"
+
+[features]
+# The dispatcher's `debug.*` methods, for exercising jobs, events, cancellation and host calls from Go.
+dispatch-test = ["msime-host-api/dispatch-test"]
+
+[dependencies]
+msime-host-api = { path = "../host-api" }
+serde.workspace = true
+serde_json.workspace = true
+
+# On the desktop the bridge serves what the settings app's library serves, `settings.*` included.
+[target.'cfg(any(target_os = "macos", target_os = "windows", all(target_os = "linux", not(target_env = "ohos"))))'.dependencies]
+msime-settings-host = { path = "../settings-host" }
+
+[lints]
+workspace = true

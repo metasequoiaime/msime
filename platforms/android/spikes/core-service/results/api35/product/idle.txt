@@ -1,0 +1,118 @@
+### idle 2026-11-16T01:24:10+0900 emulator-5592
+MemTotal:        2531992 kB
+MemFree:          445620 kB
+MemAvailable:    1393404 kB
+Buffers:           10308 kB
+Cached:          1138796 kB
+## app.msime.android:ime pid=21784 oom_score_adj=200
+Applications Memory Usage (in Kilobytes):
+Uptime: 13114485 Realtime: 13114485
+
+** MEMINFO in pid 21784 [app.msime.android:ime] **
+                   Pss  Private  Private  SwapPss      Rss     Heap     Heap     Heap
+                 Total    Dirty    Clean    Dirty    Total     Size    Alloc     Free
+                ------   ------   ------   ------   ------   ------   ------   ------
+  Native Heap    41876    41804       24       98    42704    62380    50100     8226
+  Dalvik Heap     6504     6432       12      251     6992    10211     5106     5105
+ Dalvik Other     1739     1332        4        8     2556                           
+        Stack     1228     1228        0        0     1232                           
+       Ashmem       69       36        0        0      512                           
+    Other dev       29        8       16        0      284                           
+     .so mmap    15206      180    10588       23    48040                           
+    .jar mmap     3437        0      460        0    38044                           
+    .apk mmap    35953     1076    34604        0    37520                           
+    .ttf mmap      469        0      204        0     1040                           
+    .dex mmap      692        4      656        0     1472                           
+    .oat mmap     1291        0      224        0    12624                           
+    .art mmap     3446     2084      200      556    16448                           
+   Other mmap    18014        4    17100        1    20444                           
+      Unknown      729      560      152        1     1184                           
+        TOTAL   131620    54748    64244      938   231096    72591    55206    13331
+ 
+ App Summary
+                       Pss(KB)                        Rss(KB)
+                        ------                         ------
+           Java Heap:     8716                          23440
+         Native Heap:    41804                          42704
+                Code:    47996                         139516
+               Stack:     1228                           1232
+            Graphics:        0                              0
+       Private Other:    19248
+              System:    12628
+             Unknown:                                   24204
+ 
+           TOTAL PSS:   131620            TOTAL RSS:   231096       TOTAL SWAP PSS:      938
+ 
+ Objects
+               Views:      339         ViewRootImpl:        1
+         AppContexts:        6           Activities:        0
+              Assets:       23        AssetManagers:        0
+       Local Binders:       22        Proxy Binders:       56
+       Parcel memory:        7         Parcel count:       30
+    Death Recipients:        0             WebViews:        0
+ 
+ SQL
+         MEMORY_USED:      258
+  PAGECACHE_OVERFLOW:       71          MALLOC_SIZE:       46
+ 
+ DATABASES
+      pgsz     dbsz   Lookaside(b) cache hits cache misses cache size  Dbname
+PER CONNECTION STATS
+         4       96            123     7    37     9  /data/user/0/app.msime.android/no_backup/androidx.work.workdb
+         4        8                    0     0     0    (attached) temp
+         4       96             32     2    15     3  /data/user/0/app.msime.android/no_backup/androidx.work.workdb (2)
+POOL STATS
+     cache hits  cache misses    cache size  Dbname
+             11            73            84  /data/user/0/app.msime.android/no_backup/androidx.work.workdb
+## app.msime.android: not running
+## app.msime.spike.coreservice pid=21816 oom_score_adj=700
+Applications Memory Usage (in Kilobytes):
+Uptime: 13114636 Realtime: 13114636
+
+** MEMINFO in pid 21816 [app.msime.spike.coreservice] **
+                   Pss  Private  Private  SwapPss      Rss     Heap     Heap     Heap
+                 Total    Dirty    Clean    Dirty    Total     Size    Alloc     Free
+                ------   ------   ------   ------   ------   ------   ------   ------
+  Native Heap     8886     8832       12      103     9676    23376    16692     2094
+  Dalvik Heap      564      528        0      270      964     4055     2028     2027
+ Dalvik Other     5264      992        0        9     9868                           
+        Stack      608      608        0        0      612                           
+       Ashmem       25        0        0        0      396                           
+    Other dev       21        0       16        0      328                           
+     .so mmap     3458      144      128       32    31632                           
+    .jar mmap     3966        0      372        0    40820                           
+    .apk mmap      326        0       32        0     1912                           
+    .ttf mmap       50        0        0        0      364                           
+    .dex mmap       32        0        0        0      808                           
+    .oat mmap       69        0        0        0     1588                           
+    .art mmap    10355     7900     1112      289    21884                           
+   Other mmap     2218        4        0        0     5036                           
+      Unknown      579      476       84        1     1040                           
+        TOTAL    37125    19484     1756      704   126928    27431    18720     4121
+ 
+ App Summary
+                       Pss(KB)                        Rss(KB)
+                        ------                         ------
+           Java Heap:     9540                          22848
+         Native Heap:     8832                           9676
+                Code:      808                          85780
+               Stack:      608                            612
+            Graphics:        0                              0
+       Private Other:     1452
+              System:    15885
+             Unknown:                                    8012
+ 
+           TOTAL PSS:    37125            TOTAL RSS:   126928       TOTAL SWAP PSS:      704
+ 
+ Objects
+               Views:       11         ViewRootImpl:        1
+         AppContexts:        5           Activities:        1
+              Assets:       23        AssetManagers:        0
+       Local Binders:       14        Proxy Binders:       47
+       Parcel memory:        5         Parcel count:       23
+    Death Recipients:        0             WebViews:        0
+ 
+ SQL
+         MEMORY_USED:        0
+  PAGECACHE_OVERFLOW:        0          MALLOC_SIZE:        0
+ 

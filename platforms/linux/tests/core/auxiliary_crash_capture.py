@@ -36,7 +36,8 @@ class Fixture:
         self.options.write_text(json.dumps({"preferences_directory": str(self.preferences)}))
         self.environment = dict(os.environ, HOME=str(root), XDG_CONFIG_HOME=str(root / "config"),
                                 XDG_STATE_HOME=str(root / "state"))
-        for name in ("MSIME_CLIENT_HOST_OPTIONS", "MSIME_IBUS_OPTIONS", "MSIME_FCITX5_OPTIONS"):
+        # 此套守住未选择 Core 的既有宿主采集；新通道由原生 CoreClient 用例显式选取。
+        for name in ("MSIME_CLIENT_HOST_OPTIONS", "MSIME_IBUS_OPTIONS", "MSIME_FCITX5_OPTIONS", "MSIME_CORE_SOCKET"):
             self.environment.pop(name, None)
         self.controller = settings.controller
 

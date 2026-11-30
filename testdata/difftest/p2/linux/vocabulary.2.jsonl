@@ -1,0 +1,6 @@
+{"session":"vocabulary.2","platform":"linux","env":{"HOME":"{{home}}"}}
+{"seed":"{{home}}","mode":"0700","dir":true}
+{"seed":"{{home}}/state","mode":"0700","dir":true}
+{"seed":"{{home}}/state/vocabulary-wordbooks","mode":"0700","dir":true}
+{"seed":"{{home}}/state/vocabulary-wordbooks/index.json","mode":"0600","text":"{broken"}
+{"step":1,"method":"settings.export_personal_vocabulary","params":{"directory":"{{home}}/state"},"envelope":{"ok":true,"value":null}}

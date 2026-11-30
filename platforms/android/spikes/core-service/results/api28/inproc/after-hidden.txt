@@ -1,0 +1,56 @@
+### after-hidden 2026-11-16T01:49:52+0900 emulator-5596
+MemTotal:        1982896 kB
+MemFree:         1347784 kB
+MemAvailable:    1520628 kB
+Buffers:            1736 kB
+Cached:           238112 kB
+## app.msime.spike.coreservice:ime pid=23860 oom_score_adj=200
+Applications Memory Usage (in Kilobytes):
+Uptime: 10239722 Realtime: 10239722
+
+** MEMINFO in pid 23860 [app.msime.spike.coreservice:ime] **
+                   Pss  Private  Private  SwapPss     Heap     Heap     Heap
+                 Total    Dirty    Clean    Dirty     Size    Alloc     Free
+                ------   ------   ------   ------   ------   ------   ------
+  Native Heap     5038     4744        0        0    10240     5736     4503
+  Dalvik Heap      576      376        0        0     1571     1059      512
+ Dalvik Other      140      136        0        0                           
+        Stack       60       60        0        0                           
+       Ashmem        0        0        0        0                           
+    Other dev        8        0        8        0                           
+     .so mmap    10467      764     6848        0                           
+    .apk mmap     4556        0       96        0                           
+    .dex mmap     6458        4     2028        0                           
+    .oat mmap      331        0        0        0                           
+    .art mmap     8389     5976      112        0                           
+   Other mmap    16258       16    16228        0                           
+      Unknown     1362     1320        0        0                           
+        TOTAL    53643    13396    25320        0    11811     6795     5015
+ 
+ App Summary
+                       Pss(KB)
+                        ------
+           Java Heap:     6464
+         Native Heap:     4744
+                Code:     9740
+               Stack:       60
+            Graphics:        0
+       Private Other:    17708
+              System:    14927
+ 
+               TOTAL:    53643       TOTAL SWAP PSS:        0
+ 
+ Objects
+               Views:        9         ViewRootImpl:        0
+         AppContexts:        3           Activities:        0
+              Assets:        2        AssetManagers:        0
+       Local Binders:        6        Proxy Binders:       27
+       Parcel memory:        3         Parcel count:       12
+    Death Recipients:        0      OpenSSL Sockets:        0
+            WebViews:        0
+ 
+ SQL
+         MEMORY_USED:        0
+  PAGECACHE_OVERFLOW:        0          MALLOC_SIZE:        0
+ 
+## app.msime.spike.coreservice: not running

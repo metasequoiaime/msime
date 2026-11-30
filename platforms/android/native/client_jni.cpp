@@ -610,6 +610,19 @@ JNIEXPORT jbyteArray JNICALL Java_app_msime_android_NativeClient_simplifiedToTra
     env->ReleaseByteArrayElements(text, bytes, JNI_ABORT);
     return response(env, result);
 }
+JNIEXPORT jbyteArray JNICALL Java_app_msime_android_NativeClient_convertToTraditionalRaw(
+        JNIEnv *env, jclass, jbyteArray text, jint variant) {
+    if (!text || variant < 0 || variant > 2) return nullptr;
+    jsize length = env->GetArrayLength(text);
+    if (length <= 0 || length > kTraditionalConversionLimit) return nullptr;
+    jbyte *bytes = env->GetByteArrayElements(text, nullptr);
+    if (!bytes) return nullptr;
+    char *result = msime_client_convert_to_traditional(
+        reinterpret_cast<const uint8_t *>(bytes), static_cast<size_t>(length),
+        static_cast<uint32_t>(variant));
+    env->ReleaseByteArrayElements(text, bytes, JNI_ABORT);
+    return response(env, result);
+}
 JNIEXPORT jbyteArray JNICALL Java_app_msime_android_NativeClient_resetCacheRaw(JNIEnv *env, jclass, jlong handle) {
     return response(env, msime_client_reset_cache(static_cast<uint64_t>(handle)));
 }
@@ -1279,6 +1292,9 @@ JNIEXPORT jbyteArray JNICALL Java_app_msime_android_NativeClient_customTranslati
 JNIEXPORT jbyteArray JNICALL Java_app_msime_android_NativeClient_niutransTranslationHttpRequestRaw(JNIEnv *env, jclass, jbyteArray request) {
     return bounded_request(env, request, kTranslationRequestLimit, msime_client_niutrans_translation_http_request);
 }
+JNIEXPORT jbyteArray JNICALL Java_app_msime_android_NativeClient_aliyunTranslationRaw(JNIEnv *env, jclass, jbyteArray request) {
+    return bounded_request(env, request, kTranslationResponseLimit, msime_client_aliyun_translation);
+}
 JNIEXPORT jbyteArray JNICALL Java_app_msime_android_NativeClient_tencentTranslationHttpRequestRaw(JNIEnv *env, jclass, jbyteArray request) {
     return bounded_request(env, request, kTranslationRequestLimit, msime_client_tencent_translation_http_request);
 }
@@ -1373,6 +1389,38 @@ JNIEXPORT jbyteArray JNICALL Java_app_msime_android_NativeClient_accountAccessTo
 }
 JNIEXPORT jbyteArray JNICALL Java_app_msime_android_NativeClient_accountCloudClipboardRaw(JNIEnv *env, jclass, jbyteArray request) {
     return bounded_request(env, request, kAccountCloudClipboardRequestLimit, msime_client_account_cloud_clipboard);
+}
+// The generic dispatch entry (msime_client_call) the NSGo settings reach through the msime.call host channel: a UTF-8 method name and UTF-8 JSON params in, the dispatcher's envelope out. The dispatcher validates the name and every method's own params; this only refuses what cannot be a request at all, by throwing, because no envelope could say which request it was: a null or empty method, a method over the 128 bytes the dispatcher accepts, or params over kCallParamsLimit. A null params array is a zero length, which the dispatcher reads as JSON null. Blocks for as long as the method does (an events.poll waits up to 25 s), so only worker threads call it.
+constexpr jsize kCallMethodLimit = 128;
+// Above the largest request any adapted export accepts (the 17 MiB vocabulary import, the 8 MiB plugin document), so the dispatcher, not this copy, decides what a method takes.
+constexpr jsize kCallParamsLimit = 32 * 1024 * 1024;
+JNIEXPORT jbyteArray JNICALL Java_app_msime_android_NativeClient_callRaw(JNIEnv *env, jclass, jbyteArray method, jbyteArray params) {
+    jsize method_length = method ? env->GetArrayLength(method) : 0;
+    if (method_length == 0 || method_length > kCallMethodLimit) {
+        env->ThrowNew(env->FindClass("java/lang/IllegalArgumentException"), "msime_client_call method must be 1 to 128 bytes");
+        return nullptr;
+    }
+    jsize params_length = params ? env->GetArrayLength(params) : 0;
+    if (params_length > kCallParamsLimit) {
+        env->ThrowNew(env->FindClass("java/lang/IllegalArgumentException"), "msime_client_call params exceed 32 MiB");
+        return nullptr;
+    }
+    jbyte *method_bytes = env->GetByteArrayElements(method, nullptr);
+    if (!method_bytes) return nullptr;
+    jbyte *params_bytes = nullptr;
+    if (params_length > 0) {
+        params_bytes = env->GetByteArrayElements(params, nullptr);
+        if (!params_bytes) {
+            env->ReleaseByteArrayElements(method, method_bytes, JNI_ABORT);
+            return nullptr;
+        }
+    }
+    char *result = msime_client_call(
+        reinterpret_cast<const uint8_t *>(method_bytes), static_cast<size_t>(method_length),
+        reinterpret_cast<const uint8_t *>(params_bytes), static_cast<size_t>(params_length));
+    if (params_bytes) env->ReleaseByteArrayElements(params, params_bytes, JNI_ABORT);
+    env->ReleaseByteArrayElements(method, method_bytes, JNI_ABORT);
+    return response(env, result);
 }
 // listener 可以为 null；不为 null 时在本线程上依次收到 onDelta(byte[])（UTF-8，不会把一个字符拆在两段里），可以在里面调 accountChatCancelRaw。listener 抛出异常后不再收到增量，对话照常进行到结束（要早点停就自己取消），然后异常原样抛给调用方。
 JNIEXPORT jbyteArray JNICALL Java_app_msime_android_NativeClient_accountChatStreamRaw(JNIEnv *env, jclass, jbyteArray request, jobject listener) {

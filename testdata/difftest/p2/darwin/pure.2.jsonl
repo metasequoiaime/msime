@@ -1,0 +1,77 @@
+{"session":"pure.2","platform":"darwin","env":{"HOME":"{{home}}"}}
+{"seed":"{{home}}","mode":"0700","dir":true}
+{"step":1,"method":"text_trackpad_options","params":{"p2corpus":1},"envelope":{"detail":"this method takes no params","error":"dispatch_invalid_params","method":"text_trackpad_options","ok":false}}
+{"step":2,"method":"text_trackpad_options","params":[],"envelope":{"detail":"this method takes no params","error":"dispatch_invalid_params","method":"text_trackpad_options","ok":false}}
+{"step":3,"method":"text_trackpad_options","params":7,"envelope":{"detail":"this method takes no params","error":"dispatch_invalid_params","method":"text_trackpad_options","ok":false}}
+{"step":4,"method":"text_trackpad_options","params":"p2corpus","envelope":{"detail":"this method takes no params","error":"dispatch_invalid_params","method":"text_trackpad_options","ok":false}}
+{"step":5,"method":"text_trackpad_options","params":true,"envelope":{"detail":"this method takes no params","error":"dispatch_invalid_params","method":"text_trackpad_options","ok":false}}
+{"step":6,"method":"touch_quick_symbols","params":7,"envelope":{"error":"invalid_touch_symbols","ok":false}}
+{"step":7,"method":"touch_quick_symbols","params":true,"envelope":{"error":"invalid_touch_symbols","ok":false}}
+{"step":8,"method":"check_toggle_hotkey","params":7,"envelope":{"error":"invalid toggle hotkey request","ok":false}}
+{"step":9,"method":"check_toggle_hotkey","params":true,"envelope":{"error":"invalid toggle hotkey request","ok":false}}
+{"step":10,"method":"toggle_hotkey_chords","params":7,"envelope":{"error":"invalid toggle hotkey request","ok":false}}
+{"step":11,"method":"toggle_hotkey_chords","params":true,"envelope":{"error":"invalid toggle hotkey request","ok":false}}
+{"step":12,"method":"parse_surface_route","params":7,"envelope":{"detail":"value must be a string","error":"dispatch_invalid_params","method":"parse_surface_route","ok":false}}
+{"step":13,"method":"parse_surface_route","params":null,"envelope":{"detail":"value must be a string","error":"dispatch_invalid_params","method":"parse_surface_route","ok":false}}
+{"step":14,"method":"parse_surface_route","params":["p2corpus"],"envelope":{"detail":"value must be a string","error":"dispatch_invalid_params","method":"parse_surface_route","ok":false}}
+{"step":15,"method":"parse_surface_route","params":{},"envelope":{"detail":"value must be a string","error":"dispatch_invalid_params","method":"parse_surface_route","ok":false}}
+{"step":16,"method":"translation_endpoint_issue","params":7,"envelope":{"detail":"endpoint must be a string","error":"dispatch_invalid_params","method":"translation_endpoint_issue","ok":false}}
+{"step":17,"method":"translation_endpoint_issue","params":null,"envelope":{"detail":"endpoint must be a string","error":"dispatch_invalid_params","method":"translation_endpoint_issue","ok":false}}
+{"step":18,"method":"translation_endpoint_issue","params":["p2corpus"],"envelope":{"detail":"endpoint must be a string","error":"dispatch_invalid_params","method":"translation_endpoint_issue","ok":false}}
+{"step":19,"method":"translation_endpoint_issue","params":{},"envelope":{"detail":"endpoint must be a string","error":"dispatch_invalid_params","method":"translation_endpoint_issue","ok":false}}
+{"step":20,"method":"voice_endpoint_issue","params":"p2corpus","envelope":{"detail":"params must be an object","error":"dispatch_invalid_params","method":"voice_endpoint_issue","ok":false}}
+{"step":21,"method":"voice_endpoint_issue","params":7,"envelope":{"detail":"params must be an object","error":"dispatch_invalid_params","method":"voice_endpoint_issue","ok":false}}
+{"step":22,"method":"voice_endpoint_issue","params":true,"envelope":{"detail":"params must be an object","error":"dispatch_invalid_params","method":"voice_endpoint_issue","ok":false}}
+{"step":23,"method":"voice_endpoint_issue","params":["p2corpus"],"envelope":{"detail":"params must be an object","error":"dispatch_invalid_params","method":"voice_endpoint_issue","ok":false}}
+{"step":24,"method":"voice_endpoint_issue","params":{"endpoint":"p2corpus-relative","p2corpus_unknown":"x","websocket":false},"envelope":{"detail":"unknown key p2corpus_unknown","error":"dispatch_invalid_params","method":"voice_endpoint_issue","ok":false}}
+{"step":25,"method":"voice_endpoint_issue","params":{"websocket":false},"envelope":{"detail":"missing key endpoint","error":"dispatch_invalid_params","method":"voice_endpoint_issue","ok":false}}
+{"step":26,"method":"voice_endpoint_issue","params":{"endpoint":"p2corpus-relative"},"envelope":{"detail":"missing key websocket","error":"dispatch_invalid_params","method":"voice_endpoint_issue","ok":false}}
+{"step":27,"method":"voice_endpoint_issue","params":{"endpoint":7,"websocket":false},"envelope":{"detail":"endpoint must be a string","error":"dispatch_invalid_params","method":"voice_endpoint_issue","ok":false}}
+{"step":28,"method":"voice_endpoint_issue","params":{"endpoint":null,"websocket":false},"envelope":{"detail":"endpoint must be a string","error":"dispatch_invalid_params","method":"voice_endpoint_issue","ok":false}}
+{"step":29,"method":"voice_endpoint_issue","params":{"endpoint":["p2corpus"],"websocket":false},"envelope":{"detail":"endpoint must be a string","error":"dispatch_invalid_params","method":"voice_endpoint_issue","ok":false}}
+{"step":30,"method":"voice_endpoint_issue","params":{"endpoint":{},"websocket":false},"envelope":{"detail":"endpoint must be a string","error":"dispatch_invalid_params","method":"voice_endpoint_issue","ok":false}}
+{"step":31,"method":"voice_endpoint_issue","params":{"endpoint":"p2corpus-relative","websocket":0},"envelope":{"detail":"websocket must be a boolean","error":"dispatch_invalid_params","method":"voice_endpoint_issue","ok":false}}
+{"step":32,"method":"voice_endpoint_issue","params":{"endpoint":"p2corpus-relative","websocket":"p2corpus"},"envelope":{"detail":"websocket must be a boolean","error":"dispatch_invalid_params","method":"voice_endpoint_issue","ok":false}}
+{"step":33,"method":"voice_credential_issue","params":"p2corpus","envelope":{"detail":"params must be an object","error":"dispatch_invalid_params","method":"voice_credential_issue","ok":false}}
+{"step":34,"method":"voice_credential_issue","params":7,"envelope":{"detail":"params must be an object","error":"dispatch_invalid_params","method":"voice_credential_issue","ok":false}}
+{"step":35,"method":"voice_credential_issue","params":true,"envelope":{"detail":"params must be an object","error":"dispatch_invalid_params","method":"voice_credential_issue","ok":false}}
+{"step":36,"method":"voice_credential_issue","params":["p2corpus"],"envelope":{"detail":"params must be an object","error":"dispatch_invalid_params","method":"voice_credential_issue","ok":false}}
+{"step":37,"method":"voice_credential_issue","params":{"p2corpus_unknown":"x","provider":"p2corpus-relative","value":"p2corpus-relative"},"envelope":{"detail":"unknown key p2corpus_unknown","error":"dispatch_invalid_params","method":"voice_credential_issue","ok":false}}
+{"step":38,"method":"voice_credential_issue","params":{"value":"p2corpus-relative"},"envelope":{"detail":"missing key provider","error":"dispatch_invalid_params","method":"voice_credential_issue","ok":false}}
+{"step":39,"method":"voice_credential_issue","params":{"provider":"p2corpus-relative"},"envelope":{"detail":"missing key value","error":"dispatch_invalid_params","method":"voice_credential_issue","ok":false}}
+{"step":40,"method":"voice_credential_issue","params":{"provider":7,"value":"p2corpus-relative"},"envelope":{"detail":"provider must be a string","error":"dispatch_invalid_params","method":"voice_credential_issue","ok":false}}
+{"step":41,"method":"voice_credential_issue","params":{"provider":null,"value":"p2corpus-relative"},"envelope":{"detail":"provider must be a string","error":"dispatch_invalid_params","method":"voice_credential_issue","ok":false}}
+{"step":42,"method":"voice_credential_issue","params":{"provider":["p2corpus"],"value":"p2corpus-relative"},"envelope":{"detail":"provider must be a string","error":"dispatch_invalid_params","method":"voice_credential_issue","ok":false}}
+{"step":43,"method":"voice_credential_issue","params":{"provider":{},"value":"p2corpus-relative"},"envelope":{"detail":"provider must be a string","error":"dispatch_invalid_params","method":"voice_credential_issue","ok":false}}
+{"step":44,"method":"voice_credential_issue","params":{"provider":"p2corpus-relative","value":7},"envelope":{"detail":"value must be a string","error":"dispatch_invalid_params","method":"voice_credential_issue","ok":false}}
+{"step":45,"method":"voice_credential_issue","params":{"provider":"p2corpus-relative","value":null},"envelope":{"detail":"value must be a string","error":"dispatch_invalid_params","method":"voice_credential_issue","ok":false}}
+{"step":46,"method":"voice_credential_issue","params":{"provider":"p2corpus-relative","value":["p2corpus"]},"envelope":{"detail":"value must be a string","error":"dispatch_invalid_params","method":"voice_credential_issue","ok":false}}
+{"step":47,"method":"voice_credential_issue","params":{"provider":"p2corpus-relative","value":{}},"envelope":{"detail":"value must be a string","error":"dispatch_invalid_params","method":"voice_credential_issue","ok":false}}
+{"step":48,"method":"voice_punctuation","params":7,"envelope":{"error":"invalid voice request","ok":false}}
+{"step":49,"method":"voice_punctuation","params":true,"envelope":{"error":"invalid voice request","ok":false}}
+{"step":50,"method":"voice_normalize_numbers","params":7,"envelope":{"error":"invalid voice request","ok":false}}
+{"step":51,"method":"voice_normalize_numbers","params":true,"envelope":{"error":"invalid voice request","ok":false}}
+{"step":52,"method":"read_aloud_text","params":7,"envelope":{"error":"invalid read aloud request","ok":false}}
+{"step":53,"method":"read_aloud_text","params":true,"envelope":{"error":"invalid read aloud request","ok":false}}
+{"step":54,"method":"settings.validate_shuangpin_custom_profile","params":"p2corpus","envelope":{"detail":"invalid type: string \"p2corpus\", expected struct ProfileParams at line 1 column 10","error":"dispatch_invalid_params","method":"settings.validate_shuangpin_custom_profile","ok":false}}
+{"step":55,"method":"settings.validate_shuangpin_custom_profile","params":7,"envelope":{"detail":"invalid type: integer `7`, expected struct ProfileParams at line 1 column 1","error":"dispatch_invalid_params","method":"settings.validate_shuangpin_custom_profile","ok":false}}
+{"step":56,"method":"settings.validate_shuangpin_custom_profile","params":true,"envelope":{"detail":"invalid type: boolean `true`, expected struct ProfileParams at line 1 column 4","error":"dispatch_invalid_params","method":"settings.validate_shuangpin_custom_profile","ok":false}}
+{"step":57,"method":"settings.validate_shuangpin_custom_profile","params":[],"envelope":{"detail":"invalid length 0, expected struct ProfileParams with 1 element at line 1 column 2","error":"dispatch_invalid_params","method":"settings.validate_shuangpin_custom_profile","ok":false}}
+{"step":58,"method":"settings.builtin_shuangpin_table","params":"p2corpus","envelope":{"detail":"invalid type: string \"p2corpus\", expected struct TableParams at line 1 column 10","error":"dispatch_invalid_params","method":"settings.builtin_shuangpin_table","ok":false}}
+{"step":59,"method":"settings.builtin_shuangpin_table","params":7,"envelope":{"detail":"invalid type: integer `7`, expected struct TableParams at line 1 column 1","error":"dispatch_invalid_params","method":"settings.builtin_shuangpin_table","ok":false}}
+{"step":60,"method":"settings.builtin_shuangpin_table","params":true,"envelope":{"detail":"invalid type: boolean `true`, expected struct TableParams at line 1 column 4","error":"dispatch_invalid_params","method":"settings.builtin_shuangpin_table","ok":false}}
+{"step":61,"method":"settings.builtin_shuangpin_table","params":[],"envelope":{"detail":"invalid length 0, expected struct TableParams with 1 element at line 1 column 2","error":"dispatch_invalid_params","method":"settings.builtin_shuangpin_table","ok":false}}
+{"step":62,"method":"settings.builtin_shuangpin_table","params":{"name":7},"envelope":{"detail":"expected value at line 1 column 9","error":"dispatch_invalid_params","method":"settings.builtin_shuangpin_table","ok":false}}
+{"step":63,"method":"settings.builtin_shuangpin_table","params":{"name":null},"envelope":{"detail":"expected value at line 1 column 9","error":"dispatch_invalid_params","method":"settings.builtin_shuangpin_table","ok":false}}
+{"step":64,"method":"settings.builtin_shuangpin_table","params":{"name":["p2corpus"]},"envelope":{"detail":"expected value at line 1 column 9","error":"dispatch_invalid_params","method":"settings.builtin_shuangpin_table","ok":false}}
+{"step":65,"method":"settings.builtin_shuangpin_table","params":{"name":{}},"envelope":{"detail":"expected value at line 1 column 10","error":"dispatch_invalid_params","method":"settings.builtin_shuangpin_table","ok":false}}
+{"step":66,"method":"support.app_info","params":{"p2corpus":1},"envelope":{"detail":"takes no params","error":"dispatch_invalid_params","method":"support.app_info","ok":false}}
+{"step":67,"method":"support.app_info","params":[],"envelope":{"detail":"takes no params","error":"dispatch_invalid_params","method":"support.app_info","ok":false}}
+{"step":68,"method":"support.app_info","params":7,"envelope":{"detail":"takes no params","error":"dispatch_invalid_params","method":"support.app_info","ok":false}}
+{"step":69,"method":"support.app_info","params":"p2corpus","envelope":{"detail":"takes no params","error":"dispatch_invalid_params","method":"support.app_info","ok":false}}
+{"step":70,"method":"support.app_info","params":true,"envelope":{"detail":"takes no params","error":"dispatch_invalid_params","method":"support.app_info","ok":false}}
+{"step":71,"method":"dispatch.describe","params":{"p2corpus":1},"envelope":{"detail":"describe takes no params","error":"dispatch_invalid_params","method":"dispatch.describe","ok":false}}
+{"step":72,"method":"dispatch.describe","params":[],"envelope":{"detail":"describe takes no params","error":"dispatch_invalid_params","method":"dispatch.describe","ok":false}}
+{"step":73,"method":"dispatch.describe","params":7,"envelope":{"detail":"describe takes no params","error":"dispatch_invalid_params","method":"dispatch.describe","ok":false}}
+{"step":74,"method":"dispatch.describe","params":"p2corpus","envelope":{"detail":"describe takes no params","error":"dispatch_invalid_params","method":"dispatch.describe","ok":false}}
+{"step":75,"method":"dispatch.describe","params":true,"envelope":{"detail":"describe takes no params","error":"dispatch_invalid_params","method":"dispatch.describe","ok":false}}

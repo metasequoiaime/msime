@@ -1,0 +1,8 @@
+{
+  "family": "desktop_monitor",
+  "goos": "linux",
+  "methods": [
+    "desktop.monitor_start",
+    "desktop.monitor_stop"
+  ]
+}

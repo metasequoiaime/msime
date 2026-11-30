@@ -11,14 +11,8 @@ pub mod personal;
 pub mod quiesce;
 pub mod scel;
 
-/// Whether `character` belongs to a CJK unified ideograph block accepted by the `hans` import
-/// format.
-pub fn is_han_character(character: char) -> bool {
-    matches!(
-        character as u32,
-        0x3400..=0x4dbf | 0x4e00..=0x9fff | 0xf900..=0xfaff | 0x20000..=0x2fa1f
-    )
-}
+/// Whether `character` belongs to a CJK unified ideograph block accepted by the `hans` import format. Defined beside the Chinese-English spacing rule that shares it.
+pub use msime_engine_runtime::spacing::is_han_character;
 
 /// Whether `code` is a usable English input code.
 ///

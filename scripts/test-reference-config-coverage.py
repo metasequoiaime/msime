@@ -37,6 +37,7 @@ import tomllib
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SHARED = [
     ROOT / "crates/client-core/src/preferences.rs",
+    ROOT / "crates/engine-runtime/src/prefs/types.rs",
     ROOT / "packages/ui/src/index.tsx",
     # The typing statistics switch and retention live in their own document rather than in the preferences.
     ROOT / "crates/client-services/src/typing_statistics.rs",

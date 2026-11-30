@@ -1,0 +1,14 @@
+{
+  "family": "macos",
+  "goos": "darwin",
+  "methods": [
+    "dictionary.settings",
+    "dictionary.sync",
+    "macos.application_info",
+    "macos.application_names",
+    "macos.enabled_input_modes",
+    "macos.open_directory",
+    "macos.open_input_source_settings",
+    "macos.shuangpin_keymap_legacy"
+  ]
+}

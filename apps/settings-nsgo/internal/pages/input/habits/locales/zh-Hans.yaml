@@ -1,0 +1,336 @@
+tabMode:
+  message: 中英模式
+  description: The input page's tab of the Chinese and English mode settings.
+tabSelection:
+  message: 选词与翻页
+  description: The input page's tab of choosing candidates and paging.
+tabCandidates:
+  message: 候选与联想
+  description: The input page's tab of where candidates come from and learning.
+tabOutput:
+  message: 输出设置
+  description: The input page's tab of the form text is committed in.
+tabAdvanced:
+  message: 高级选项
+  description: The input page's tab of quick modes, fuzzy pinyin, autocorrection and frequency.
+moreOptions: 更多选项
+"off": 关闭
+add: 添加
+remove: 移除
+save: 保存
+reset: 重置
+cancel: 取消
+modeChinese: 中文
+modeEnglish: 英文
+
+modeGroup: 中英文
+defaultMode: 默认中英文
+defaultModeHelp: 新焦点会话开始时使用的中文或英文状态。
+modeScope: 中英文状态
+modeScopeHelp: 按应用分别记忆输入状态，或让所有输入上下文保持同一状态。
+modeScopeApp: 按应用记忆
+modeScopeGlobal: 全局统一
+modeHud: 中英文切换提示
+modeHudHelp: 切换输入模式后，在光标附近短暂显示“中”或“英”，不会抢占焦点。
+modeCornerHud: 屏幕角落模式提示
+modeCornerHudHelp: 开启“显示水杉图标”且徽章无法跟随光标时，在屏幕角落追加提示。关闭后仍保留光标旁提示。
+modeFocusHud: 聚焦输入框时提示
+modeFocusHudHelp: 进入输入框时，短暂显示当前的中英文状态。
+modeStatusItem: 菜单栏显示中/英状态
+modeStatusItemHelp: 在菜单栏常驻显示当前模式：中文时是所用方案（中、双、五等），英文时是「英」。
+
+appRulesGroup: 应用例外
+appRulesHelp: 切到这些应用时从指定的中文或英文开始，优先于上面的默认状态和记忆，「全局统一」下也生效；在应用里手动切换后，到下次切回这个应用之前不再套用。
+appRulesHelpLinux: 按输入法框架报告的程序名匹配：Fcitx5 下经它的 GTK、Qt 输入法模块输入的程序会报告；IBus 1.5.27 起只有经 IBus 的 GTK 输入法模块输入的程序报告，通常是 X11 会话或设置了 GTK_IM_MODULE=ibus 的程序。GNOME Wayland 下的程序经 GNOME Shell 接入 IBus，和 Qt、XIM 程序一样没有程序名，不受应用例外影响。
+appRulesEmpty: 还没有应用例外，所有应用都按上面的设置走。
+appRulesAdd: 添加应用例外
+appRulesAddHelp: 选择一个应用程序，新加的应用从中文开始，可在上面的列表里改成英文。
+appRulesListName: 应用例外
+appRulesMode: "{name} 的输入模式"
+appRulesRemove: "移除 {name} 的应用例外"
+addApplication: 添加应用…
+chooseApplication: 选择应用…
+appListFull: "已达 {limit} 个上限，请先移除不再需要的。"
+appNotApplication: "所选项目不是应用程序，无法加入{list}。"
+appPickFailed: 无法打开选择应用的对话框，请稍后再试。
+appEmptyWindows: 请填写程序文件名，例如 code.exe。
+appEmptyLinux: 请填写程序名，例如 firefox。
+appEmptyMacos: 请填写应用的 Bundle ID，例如 com.apple.Terminal。
+appNotExe: 程序文件名要以 .exe 结尾，例如 code.exe。
+appInvalidCharacter: 不能包含控制字符，也不能带 \ 或 /。
+appTooLong: "应用标识不能超过 {limit} 个字节。"
+appDuplicate: 这个应用已经有例外了，在下面的列表里改它的模式即可。
+appTooMany: "最多 {limit} 个应用例外，请先移除不再需要的。"
+typedWindows: 程序文件名
+typedLinux: 程序名
+typedMacos: 应用 Bundle ID
+typedExampleWindows: 例如 code.exe
+typedExampleLinux: 例如 firefox
+typedExampleMacos: 例如 com.apple.Terminal
+
+vimGroup: Vim 模式
+vimHelp: 在这些应用里，不带修饰键的 Esc 在交给应用的同时把水杉切到英文；组字或候选开着时 Esc 仍只取消组字，再按一次才切。
+vimEmpty: 名单是空的，Esc 的行为不变。
+vimAdd: 添加应用
+vimAddHelp: 选择一个应用程序，加入 Vim 模式名单。
+vimListName: " Vim 模式名单"
+vimRemove: "把 {name} 从 Vim 模式名单移除"
+
+selectionGroup: 选词与翻页
+wordCharacter: 以词定字
+wordCharacterHelp: 按所选键组的左键上屏高亮候选的首个汉字，右键上屏末个汉字；已用于翻页的键组不能选。
+wordCharacterHelpIos: 开启后，长按两个字以上的候选，可以只上屏它的首字或末字。
+secondThird: 二三候选
+secondThirdHelp: 开启后，组字时按 ; 选第二个候选、按 ' 选第三个候选；组字中的 ' 不再作为音节分隔符。
+backspaceReverts: 退格键回退已选候选词
+backspaceRevertsHelp: 关闭后，退格只删除剩余拼写，保留已选文字；拼写删空时上屏已选文字。
+escapeKeeps: Esc 保留已选词
+escapeKeepsHelp: 造词时按 Esc 只清除还没选的拼音、保留已选的词，再按一次 Esc 整体取消（小狼毫风格）。
+paging: 翻页方式
+pagingMouseWheel: 鼠标滚轮（候选窗口支持时翻页）
+pagingArrows: 上 / 下（移动候选项）
+pagingLeftRight: 左 / 右（移动候选项）
+pagingFixed: Shift+Tab / Tab 和 PageUp / PageDown 在候选窗口显示时始终翻页
+pagingWheelLinux: 鼠标滚轮：开启后在 IBus 候选窗口上滚动即翻页，关闭时滚轮不做任何事。Fcitx5 经典界面的滚轮翻页是 Fcitx5 自己的设置，开启或改回关闭后会同步写入，对 Fcitx5 中的所有输入法生效；从未开启过时沿用 Fcitx5 原有设置。
+
+candidatesGroup: 候选与联想
+cloud: 云候选
+cloudHelp: 仅将当前正在组的拼写发送给下面显示的服务；不发送已上屏内容、词库或历史。
+cloudRecipient:
+  message: "发送至 {recipient}"
+  description: Which service receives the spelling being composed, under the cloud candidates switch.
+cloudRecipientGoogle: Google input-tools（inputtools.google.com）
+cloudRecipientCustom: 所选自定义服务
+cloudSource: 云候选来源
+cloudSourceCustom: 自定义 HTTP 接口
+cloudEndpoint: 接口地址
+cloudEndpointHelp: "GET 用 '{query}' 填入当前拼写；支持 HTTPS 或本机 HTTP。"
+cloudMethod: 请求方法
+cloudHeaders: 请求头（JSON）
+cloudHeadersHelp: "例如 '{\"Authorization\":\"Bearer …\"}'，仅保存在本机。"
+cloudBody: 请求体模板（JSON）
+cloudBodyHelp: "'{query}' 仅在 JSON 字符串值中替换，自动转义；可用于自建模型或 OpenAI 兼容接口。"
+cloudFormat: 响应格式
+cloudFormatCandidates: 标准 candidates 数组
+cloudFormatPath: JSON 路径
+cloudPath: JSON 路径
+cloudPathHelp: 点分对象键或数组下标，路径最终指向候选文本，例如 choices.0.message.content。
+cloudTimeout: 超时（毫秒）
+cloudTimeoutRange: 请填写 100 到 10000 之间的整数。
+cloudCache: 缓存云候选
+cloudCacheHelp: 仅在本机内存缓存，按来源隔离；无结果缓存 60 秒。
+cloudSave: 保存云候选服务
+
+mixedEnabled: 候选混输
+mixedEnabledHelp: 中文输入时把英文、emoji、颜文字、符号和快捷短语混进候选；关掉后各开关原值保留，重开即恢复。
+mixedEnglish: 中英混输
+mixedEnglishHelp: 中文输入时在候选项中补充英文单词。
+mixedFirstPage: 首页英文候选数
+mixedFirstPageHelp: 中文输入时首页最多展示几个英文候选，放不下的接在候选列表末尾。
+mixedPrefix: 触发字符数
+mixedPrefixHelp: 达到该长度后补全英文；26 键中更短的完整词仍可选。
+mixedEmoji: emoji 混输
+mixedEmojiHelp: 中文输入时在候选项中加入匹配的 emoji，紧跟在它描绘的那个词后面（如「美国」后面是 🇺🇸），对不上候选词的排在末尾。
+mixedQuickPhrase: 快捷短语混输
+mixedQuickPhraseHelp: 中文输入的编码恰好是某条快捷短语的编码时，短语混进候选，默认排在首页最后；Shift+K 的 K 模式不受影响。
+mixedQuickPhraseFrequency: 快捷短语参与调频
+mixedQuickPhraseFrequencyHelp: 常越过整组快捷短语选别的候选时整组后退，最多退到首页末位；选中组内短语时整组前移。
+mixedSymbols: 符号混输
+mixedSymbolsHelp: 打出符号的名称时，在候选项中加入对应的符号，紧跟在那个词后面（如「正负」后面是 ±、「平方米」后面是 ㎡）；要打完整的名称才出现。
+mixedKaomoji: 颜文字混输
+mixedKaomojiHelp: 中文输入时在候选项中加入匹配的颜文字，紧跟在它描绘的那个词后面、排在同一个词的 emoji 之后，对不上候选词的排在末尾。
+mixedJapanese: 日文混输（实验）
+mixedJapaneseHelp: 全拼、双拼里打出完整的日文罗马字时补充一个日文候选（如 ohayou → おはよう）。用的是临时日文的那份日文词典，词典不在时不生效。
+caretEdit: 移动光标后编辑光标后的部分
+caretEditHelp: 组字光标移到拼音中间时，光标前的部分固定为当前转换，候选改为编辑光标后的部分；首选是整句。
+multilingual: 连续多语言输入（实验）
+multilingualHelp: 开启候选混输后，在全拼 26 键中连续输入所选语言的编码；完整中文优先，混合结果作为备选。至少需要两种可用语言。
+multilingualLanguage: "连续输入：{language}"
+multilingualJapaneseHelp: 使用已有日文词典，词典未安装或准备中时暂不参与。
+languageChinese: 中文
+languageEnglish: 英文
+languageJapanese: 日文
+singleCharacter: 只出单字
+singleCharacterHelp: 候选只列单个汉字，不出词组和整句；选一个字后接着拼下一个字。
+wordLattice: 本地整句联想
+wordLatticeHelp: 把词库组合出的整句加入候选；关闭后仍保留单词候选。
+learning: 学习选词习惯
+learningHelp: 根据选词调整候选顺序。
+enterLearns: 回车学英文词
+enterLearnsHelp: 按回车上屏输入的英文时，把这个单词写入英文词库，之后可作为候选出现。
+nextWord: 上屏后联想
+nextWordHelp: 选词上屏后推荐后续文字，点选、按数字键或空格上屏，继续输入其他内容时消失；使用现有词库，开启学习时也参考个人词序，隐私输入不显示。
+
+rerank: 整句联想
+rerankHelp: 更准确，但更耗电。
+rerankStandard: 标准
+rerankEnhanced: 增强
+neuralDesktop: 桌面神经联想
+neuralDesktopHelp: 使用神经模型重排整句候选；没有模型时保持现有候选。
+neuralDesktopHelpDownload: "使用神经模型重排整句候选，需下载约 {size} 模型；没有模型时保持现有候选。"
+neuralKeyboard: 键盘神经联想
+neuralKeyboardHelp: 使用随包的神经模型重排整句候选；没有模型时保持现有候选。
+nextOnDuplicate: 去重后补充次选
+nextOnDuplicateHelp: 某个模型的首选与已有候选重复时，显示该模型排名最高的下一条不同结果。
+grammar: 语法模型
+grammarHelp: octagram 语法模型给整句候选加分；模型按需下载，不随安装包。选择后切换一次输入框生效。
+grammarNone: 不使用
+grammarWanxiang: 万象 LTS（约 380MB，CC-BY-4.0）
+grammarBaguwen: 八股文·词级（约 197MB，LGPL-3.0）
+grammarBaguwenCompact: 八股文·词级紧凑（约 39MB，LGPL-3.0）
+grammarUpdates: 模型更新
+grammarUpdatesHelp: 不会自动联网；点击后才检查官方模型目录。
+grammarCheck: 检查更新
+grammarCheckLabel: "检查{pack}更新"
+grammarCheckFailed: 无法读取官方模型目录，请稍后重试。
+grammarUpdateFound: 发现可选更新；当前模型仍可离线使用。
+grammarDownloadUpdate: 下载模型更新
+grammarDownloadUpdateHelp: 下载并完整校验后替换当前模型；下载失败保留旧模型。
+grammarDownloadUpdateButton: 下载更新
+grammarDownloadUpdateLabel: "下载{pack}更新"
+
+packSettledModel: 桌面神经联想模型
+packSettledModelHelp: 下载后切换一次输入框即可使用。桌面神经联想需要它。
+packGrammarWanxiang: 语法模型·万象
+packGrammarBaguwen: 语法模型·八股文
+packGrammarBaguwenCompact: 语法模型·八股文（紧凑）
+packGrammarBaishuang: 语法模型·白霜（实验）
+packGrammarHelp: 下载后切换一次输入框即可使用。删除后切换输入框即可退回无语法模型的候选行为。
+packJapanese: 日文词库
+packJapaneseHelp: 下载后切换一次输入框即可使用。临时日语需要它。
+packSize: "约 {size}"
+phaseDownload: 下载中
+phaseImport: 导入中
+phaseVerify: 校验中
+phaseDone: 完成
+phasePreparing: 准备中
+packErrorConsent: 需要先同意隐私政策才能联网。可在「我的 › 隐私」中查看并同意。
+packErrorNetwork: 下载失败：无法连接下载服务器。请检查网络，或设置下载镜像后再试。
+packErrorHTTP: 下载失败：服务器拒绝了请求。请稍后重试，或更换下载镜像。
+packErrorChecksum: 下载的文件校验不通过，已丢弃。请重试；若使用了镜像，请确认镜像内容完整。
+packErrorArchive: 模型文件内容不完整或不安全，已丢弃。请重试。
+packErrorMirror: 下载镜像地址无效，必须以 https:// 开头。
+packErrorIO: 无法写入模型文件，请确认磁盘空间充足。
+packErrorUnknown: 未知的模型。
+packErrorRoot: 无法访问模型存放目录。
+packErrorOther: 操作失败，请重试。
+
+outputGroup: 输出
+chineseOutput: 中文输出
+outputSimplified: 简体
+outputTraditional: 繁体
+outputTaiwan: 台湾正体
+outputTaiwanWords: 台湾用词
+outputSimplifiedHelp: 简体：按简体中文提交。
+outputTraditionalHelp: 繁体：将提交的简体中文转换为繁体中文（OpenCC 标准繁体）。
+outputTaiwanHelp: 台湾正体：将提交的简体中文转换为台湾正体字形，如「裡面」「著急」（OpenCC s2tw）。
+outputTaiwanWordsHelp: 台湾用词：转换为台湾正体字形，并换用台湾惯用词，如「軟體」「滑鼠」（OpenCC s2twp）。
+outputNativeTraditional: 粤拼与注音直接输出繁体，此选项不影响它们
+outputStroke: 笔画按所选的字原样输出，此选项不影响它
+spacing: 中英文之间加空格
+spacingHelp: 一次上屏的文字里，汉字与英文字母、数字相邻处自动加一个空格，如「用Rust写」上屏为「用 Rust 写」。两次上屏之间不加；网址、日期等快捷模式和全角输入不受影响，译文和释义上屏、常用语、剪贴板和语音结果也不加。
+crossCommit: 跨次上屏自动加空格
+crossCommitHelp: 分次输入汉字与英文字母、数字时，在相邻边界补一个半角空格，也支持 Shift 切换英文和临时英文。已有空白不重复添加；应用不提供文档或查询被新输入打断时不添加；不改右侧已有文字。补空格可能增加一次撤销步骤。
+crossCommitExcluded: 排除应用
+crossCommitExcludedHelp: 在编写代码、网址或邮箱的应用中保留原样，可将该应用加入排除名单。
+crossCommitAdd: 添加排除应用
+crossCommitListName: 跨次空格排除名单
+crossCommitRemove: "移除跨次空格排除应用 {name}"
+fullWidth: 全角输入
+fullWidthHelp: 将英文字符和空格提交为全角形式，会话开始时生效；工具栏、键盘的更多工具或快捷键可临时切换。
+
+localModesGroup: 快捷模式
+eachModeGroup: 逐个模式
+shiftLetterEntry: Shift+字母进入快捷模式
+shiftLetterEntryHelp: 没有输入时按 Shift 加各模式的字母进入该模式。关掉后 Shift+字母照常打出大写字母，「逐个模式」里的开关保留，/ 和 @ 不受影响。
+lmQuickPhrase: 快捷短语(K 模式)
+lmQuickPhraseHelp: 中文模式下按 Shift+K，再输入编码即可调用快捷短语。
+lmQuickPhraseHelpMixed: 中文模式下直接输入编码即可调用快捷短语，也可以按 Shift+K 后输入编码。
+lmDateTime: 日期与时间快捷输入(T 模式)
+lmDateTimeHelp: 中文模式下按 Shift+T，再输入 rq / riqi / date 输入日期，sj / shijian / time 输入时间，xq / xingqi / week 输入星期，nl / nongli / yinli 输入农历。
+lmDateTimeInline: 日期时间混入候选
+lmDateTimeInlineHelp: 全拼直接输入 riqi / rq、shijian / sj、xingqi / xq、nongli / nl 时，当前日期、时间、星期、农历接在对应的词后面；与 T 模式是两个开关。
+lmDateTimeMenu: 日期格式入口
+lmDateTimeMenuHelp: 日期时间混入候选时，在第三位放一个「📅日期」入口，选中后候选窗换成该组的全部日期格式，和 T 模式相同。
+lmUnicode: Unicode 便捷录入(U 模式)
+lmUnicodeHelp: 中文模式下按 Shift+U，再输入十六进制码位（如 4e00 / +1f600）。空格上屏；Shift+数字选词。
+lmEmoji: Emoji 快捷输入(E 模式)
+lmEmojiHelp: 中文模式下按 Shift+E，再输入全拼 / 简拼 / 双拼 / 英文关键词。空格上屏；数字选词。
+lmKaomoji: 颜文字快捷输入(M 模式)
+lmKaomojiHelp: 中文模式下按 Shift+M，再输入全拼 / 简拼 / 双拼 / 英文关键词。空格上屏；数字选词。
+lmSymbol: 符号快捷输入(S 模式)
+lmSymbolHelp: 中文模式下按 Shift+S，再输入分组码（xl 希腊字母、sx 数学、szq 带圈数字、jt 箭头等）或符号名（alpha、infinity）。空格上屏；数字选词。
+lmSuperJianpin: 超级简拼(J 模式)
+lmSuperJianpinHelp: 中文模式下按 Shift+J，每个字母作为简拼；双拼按当前方案转换声母。空格上屏；数字选词。
+lmTemporaryEnglish: 临时英文(Y 模式)
+lmTemporaryEnglishHelp: 中文模式下按 Shift+Y，之后按英文处理。空格上屏当前输入；数字选词；上屏后回到中文。
+lmTemporaryJapanese: 临时日语(R 模式)
+lmTemporaryJapaneseHelp: 中文模式下按 Shift+R，之后按日语罗马字处理。空格上屏首选；数字选词；上屏后回到中文。
+lmChaizi: 拆字反查(C 模式)
+lmChaiziHelp: 中文模式下按 Shift+C，再输入字的各个部件的拼音，例如 huohuohuo 得 焱、nvzi 得 好。部件之间可以用 ' 分隔，ü 用 v。空格上屏；数字选词。
+lmExpression: 计算与数字(V 模式)
+lmExpressionHelp: 中文模式下按 Shift+V，再输入算式（如 1+2*3）、数字（123 可转为一百二十三、壹佰贰拾叁或金额）或日期（2026.10.1）。空格上屏；Shift+数字选词；上屏内容不参与学习和打字统计。
+lmCommand: 指令(/ 模式)
+lmCommandHelp: 中文标点下没有输入时按 /，再输入指令字母：rq 日期、sj 时间、xq 星期、nl 农历、fy 翻译（fy 后输入英文，' 分隔单词，首选为中文译文），以及「插件」页启用的指令表。空格上屏；数字选词。
+lmCommandNoTranslation: fy 翻译需要先在「标点与翻译 → 候选词翻译」选择翻译服务，目前未选择，fy 不会出结果。
+lmMention: "@ 名字与地点(@ 模式)"
+lmMentionHelp: "中文标点下没有输入时按 @，再输入拼音或首字母，从「插件」页的 @ 名单中选择。空格上屏；数字选词。"
+lmMentionPlaces: "@ 地名"
+lmMentionPlacesHelp: "@ 模式在名单之后列出全国省、市、区县，候选旁注明所属省市。地名表内置在输入法中，不联网、不读取位置。"
+iosEntry:
+  message: "在候选栏点「水杉输入法」，或在「更多 → 本地输入」里选「{mode}」，"
+  description: How the iOS keyboard enters a quick mode, followed by what to type in it.
+iosQuickPhrase: 快捷短语
+iosDateTime: 日期时间
+iosUnicode: Unicode 码点
+iosEmoji: 表情
+iosKaomoji: 颜文字
+iosSymbol: 符号
+iosSuperJianpin: 超级简拼
+iosTemporaryEnglish: 英文补全
+iosTemporaryJapanese: 临时日语
+iosChaizi: 拆字
+lmQuickPhraseHelpIos: 再输入编码即可调用快捷短语。
+lmDateTimeHelpIos: 再输入 rq / riqi / date 输入日期，sj / shijian / time 输入时间，xq / xingqi / week 输入星期，nl / nongli / yinli 输入农历。
+lmUnicodeHelpIos: 再输入十六进制码位（如 4e00 / +1f600）。空格或点候选上屏。
+lmEmojiHelpIos: 再输入全拼 / 简拼 / 双拼 / 英文关键词。空格或点候选上屏。
+lmKaomojiHelpIos: 再输入全拼 / 简拼 / 双拼 / 英文关键词。空格或点候选上屏。
+lmSymbolHelpIos: 再输入分组码（xl 希腊字母、sx 数学、szq 带圈数字、jt 箭头等）或符号名（alpha、infinity）。空格或点候选上屏。
+lmSuperJianpinHelpIos: 每个字母作为简拼；双拼按当前方案转换声母。空格或点候选上屏。
+lmTemporaryEnglishHelpIos: 之后按英文处理。空格上屏当前输入，也可以点候选；上屏后回到中文。
+lmTemporaryJapaneseHelpIos: 之后按日语罗马字处理。空格上屏首选，也可以点候选；上屏后回到中文。
+lmChaiziHelpIos: 再输入字的各个部件的拼音，例如 huohuohuo 得 焱、nvzi 得 好。部件之间可以用 ' 分隔，ü 用 v。空格或点候选上屏。
+
+fuzzyGroup: 模糊音
+fuzzyEnable: 启用模糊音
+fuzzyEnableHelp: 全拼、九键与双拼均支持；更改会在当前输入结束后生效。勾选容易混淆的读音后，会补充对应候选。关闭总开关会保留已选规则。
+fuzzyRule: "模糊音规则 {rule}"
+fuzzyGroupRetroflex: 平翘舌
+fuzzyGroupInitials: 声母
+fuzzyGroupNasals: 前后鼻音
+fuzzyGroupFinals: 其他韵母
+fuzzyReset: 重置模糊音配置
+fuzzyResetHelp: 关闭模糊音并清空所有规则。
+fuzzyResetTitle: 关闭模糊音
+fuzzyResetMessage: 所有模糊音规则会被清空。
+fuzzyResetConfirm: 关闭并清空
+
+autocorrectQuanpin: 全拼纠错
+autocorrectShuangpin: 双拼纠错
+neighborQuanpin: 全拼邻键纠错
+neighborShuangpin: 双拼邻键纠错
+neighborQuanpinHelp: 把按偏到相邻键的字母纠回来，例如 shabg → shang、zhr → zhe。全是辅音的输入（qjn、zhr）先列简拼词，纠错候选排在后面。关闭后不再按邻键猜测拼写。
+neighborShuangpinHelp: 把按偏到相邻键的双拼编码纠回来，只用于三个音节以上的整句，纠错整句排在词条和整句后面。关闭后不再按邻键猜测编码。
+transpositionQuanpin: 全拼乱序纠错
+transpositionShuangpin: 双拼乱序纠错
+transpositionQuanpinHelp: 把前后颠倒的两个字母纠回来，例如 hsang → shang、gau → gua。关闭后不再按乱序猜测拼写。两个开关都关闭时，漏打、多打字母的纠错（shng → shang）也一起关闭。
+transpositionShuangpinHelp: 把两键编码前后颠倒的音节纠回来，同样只用于三个音节以上的整句。关闭后不再按乱序猜测编码。
+
+frequencyGroup: 拼音方案调频
+frequencyMode: 调频方式
+frequencyPin: 一次置顶
+frequencyHalve: 折半调频
+frequencyLinear: 线性调频
+frequencyPromote: 一次置前
+frequencyTrigger: 触发频次(第几次上屏触发)
+frequencyStep: 线性调频步长

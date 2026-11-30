@@ -1,0 +1,7 @@
+{
+  "family": "desktop",
+  "goos": "linux",
+  "methods": [
+    "desktop.voice_capture_devices"
+  ]
+}

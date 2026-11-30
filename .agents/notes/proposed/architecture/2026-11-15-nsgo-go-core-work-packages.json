@@ -1,0 +1,388 @@
+[
+ {
+  "id": "WP0-A",
+  "title": "Bring the engine-go binding from nsgo/engine-go onto nsgo/go-core",
+  "owns": [
+   "crates/engine-capi/go/",
+   "crates/engine-capi/examples/nsgo/"
+  ],
+  "depends": [],
+  "prompt_brief": "Merge or cherry-pick commits 38fa53a and ca6ae50 of branch nsgo/engine-go into the working branch so crates/engine-capi/go (module msime/engine-go, purego, 38 functions) and crates/engine-capi/examples/nsgo exist on nsgo/go-core. Resolve conflicts only inside owns. Do not change the binding's API. Build libmsime_engine_capi through rbuild and pull it back, then run the binding's tests with MSIME_ENGINE_LIB pointing at it, as its README's Test section says. Private experiment: no push, no PR, no issue, no upload; do not file NSGo issues yourself, report NSGo gaps (symptom, file:line, workaround) in your result. Cargo only through rbuild (local disk under 50 GB); Go builds run locally with GOTOOLCHAIN=go1.26.0. Do not edit files outside owns.",
+  "verify": [
+   "rbuild --pull target/debug/libmsime_engine_capi.dylib -- env CARGO_PROFILE_DEV_STRIP=none cargo build -p msime-engine-capi",
+   "cd crates/engine-capi/go && MSIME_ENGINE_LIB=$PWD/../../../target/debug/libmsime_engine_capi.dylib GOTOOLCHAIN=go1.26.0 CGO_ENABLED=0 go test ./...",
+   "cd crates/engine-capi/go && MSIME_ENGINE_LIB=$PWD/../../../target/debug/libmsime_engine_capi.dylib GOTOOLCHAIN=go1.26.0 CGO_ENABLED=0 go test -race ./...",
+   "git merge-base --is-ancestor ca6ae50 HEAD",
+   "cd crates/engine-capi/examples/nsgo && GOTOOLCHAIN=go1.26.0 CGO_ENABLED=0 go build ./..."
+  ],
+  "done": [
+   "crates/engine-capi/go is on nsgo/go-core with history preserved",
+   "All 20 engine-go tests and layout tests pass on macOS with the real library, with and without -race",
+   "The NSGo example app builds with CGO_ENABLED=0"
+  ],
+  "status": "planned"
+ },
+ {
+  "id": "WP0-B",
+  "title": "Make the apps/settings-nsgo test baseline green on top of WIP HEAD 0d42ec7",
+  "owns": [
+   "apps/settings-nsgo/ (until WP0-B is done; afterwards WP0-K1 owns the files listed in its owns)"
+  ],
+  "depends": [],
+  "prompt_brief": "HEAD 0d42ec7 is 'wip(nsgo): partial fixes for racing page tests' with 'Unverified edits left by an interrupted run'. Establish the real state: run the unit tests with and without -race, and the bridge-tagged tests against crates/host-bridge built through rbuild with --features dispatch-test, which the debug.* methods need (see the comment at internal/rust/bridge_test.go:3-7). Root-cause every failure and race; fix the code or the test, never skip or delete a test. Keep behaviour unchanged. Commit in small wip commits. Record the final pass counts in the commit message. Private experiment: no push, no PR, no issue, no upload; do not file NSGo issues yourself, report NSGo gaps (symptom, file:line, workaround) in your result. Cargo only through rbuild (local disk under 50 GB); Go builds run locally with GOTOOLCHAIN=go1.26.0. Do not edit files outside owns.",
+  "verify": [
+   "cd apps/settings-nsgo && GOTOOLCHAIN=go1.26.0 CGO_ENABLED=0 go vet ./...",
+   "cd apps/settings-nsgo && GOTOOLCHAIN=go1.26.0 CGO_ENABLED=0 go test ./...",
+   "cd apps/settings-nsgo && GOTOOLCHAIN=go1.26.0 CGO_ENABLED=0 go test -race -count=3 ./...",
+   "rbuild --pull target/debug/msime-host-bridge -- cargo build -p msime-host-bridge --features dispatch-test && cd apps/settings-nsgo && MSIME_HOST_BRIDGE=$PWD/../../target/debug/msime-host-bridge GOTOOLCHAIN=go1.26.0 CGO_ENABLED=0 go test -tags bridge ./..."
+  ],
+  "done": [
+   "go vet, go test, go test -race -count=3 and the bridge-tagged tests all pass with zero skips added",
+   "Every fixed race has a one-line root cause in its commit message"
+  ],
+  "status": "planned"
+ },
+ {
+  "id": "WP0-C",
+  "title": "Machine-readable inventory of all msime_client_* exports: group, engine-capi target, callers per host process",
+  "owns": [
+   "shared/contracts/host-api-inventory/",
+   "scripts/gen-host-api-inventory.py",
+   "scripts/test-host-api-inventory.py"
+  ],
+  "depends": [],
+  "prompt_brief": "Write scripts/gen-host-api-inventory.py that parses crates/host-api/include/msime_client.h and the #[no_mangle] exports in crates/host-api/src, and greps every caller under platforms/, shared/, apps/, packages/, tools/ and scripts/ (skip target/ and node_modules/) in every language, including .py (Linux ctypes services in platforms/linux/scripts, e.g. msime-linux-online-provider:40-42), .swift (shared/backend/rust/MSIMERustClient.h function table used by the macOS IMK Swift backend and iOS), .java (NativeClient via platforms/android/native/client_jni.cpp) and .ts/.ets. Per export emit: name, group (A session/keystroke, B engine-backed session-free, C host preparation/resources, D service), target in the design's ABI 1.2 (G1..G8 function name, codec provider, or 'go:<package>'), and caller processes (macos-imk, macos-imk-swift-backend, windows-tip, windows-server, windows-panels, windows-settings, linux-ibus, linux-fcitx5, linux-helpers, linux-python-services, ios-app, ios-keyboard, android-ime, android-main (Java outside :ime and outside the NSGo settings), android-app, harmony, nsgo-settings, tauri). Distinguish the iOS app from the keyboard extension by project.yml target sources. Mark exports with no caller. Write shared/contracts/host-api-inventory/exports.json plus a README with how it was produced. Add scripts/test-host-api-inventory.py that fails when the header and the JSON disagree. Group assignment for ambiguous exports must cite file:line in a 'why' field. Read-only on all other code. Private experiment: no push, no PR, no issue, no upload; do not file NSGo issues yourself, report NSGo gaps (symptom, file:line, workaround) in your result. Cargo only through rbuild (local disk under 50 GB); Go builds run locally with GOTOOLCHAIN=go1.26.0. Do not edit files outside owns.",
+  "verify": [
+   "timeout 120 python3 -I scripts/gen-host-api-inventory.py --check",
+   "timeout 120 python3 -I scripts/test-host-api-inventory.py"
+  ],
+  "done": [
+   "Every name declared in msime_client.h and every #[no_mangle] export appears exactly once; the totals are computed by the script and printed, never hard-coded (earlier counts disagree: 301+2 inline vs 300+2)",
+   "Each export has a group, a target and a caller list; the iOS keyboard extension's in-extension set and the Windows TIP's set (27) are listed explicitly",
+   "The test fails if an export is added to the header without updating the JSON",
+   "The keyboard-extension set separates keystroke exports from account, cloud clipboard (E2E, relay), clipboard history, vocabulary and AI chat exports, so design question 10 can be answered from it; the Android JNI entries of client_jni.cpp are each mapped to either the engine JNI shim or a :core method"
+  ],
+  "status": "planned"
+ },
+ {
+  "id": "WP0-D",
+  "title": "Spike: can a Rust cdylib/staticlib re-export engine-capi's #[no_mangle] msime_engine_* symbols alongside msime_client_*",
+  "owns": [
+   "crates/spike-dual-export/",
+   "docs/measurements/2026-11-go-core-p0/dual-export.md",
+   "Cargo.toml (only adding crates/spike-dual-export to members, never to default-members)",
+   "Cargo.lock"
+  ],
+  "depends": [],
+  "prompt_brief": "Create a throwaway crate crates/spike-dual-export (NOT added to workspace default-members; add it to members only on the spike branch) of crate-type cdylib+staticlib that depends on msime-engine-capi as an rlib and exports one own #[no_mangle] function. Check with nm -gU (macOS, built through rbuild and pulled back). rbuild runs only on the macOS Studio, so Linux and Windows need either a cross target installed on the Studio (installed on the Studio: aarch64-apple-ios, aarch64-apple-ios-sim, aarch64-linux-android, x86_64-pc-windows-gnu, aarch64-unknown-linux-ohos and others; Linux gnu targets can be built in a Docker rust container on the Studio; do not install toolchains) inspected with llvm-nm/llvm-objdump; record which was used whether all 38 msime_engine_* symbols are exported from the cdylib and present in the staticlib without referencing them. If not, try the documented options (e.g. -C link-args, a generated forwarding module of #[no_mangle] extern \"C\" wrappers) and record which works. Load the cdylib with engine-go (from WP0-A) and run one key_char round trip to prove a single engine instance serves both symbol sets. Write results with exact commands and outputs to docs/measurements/2026-11-go-core-p0/dual-export.md. Private experiment: no push, no PR, no issue, no upload; do not file NSGo issues yourself, report NSGo gaps (symptom, file:line, workaround) in your result. Cargo only through rbuild (local disk under 50 GB); Go builds run locally with GOTOOLCHAIN=go1.26.0. Do not edit files outside owns.",
+  "verify": [
+   "rbuild --pull target/debug/libspike_dual_export.dylib -- cargo build -p spike-dual-export",
+   "nm -gU target/debug/libspike_dual_export.dylib | grep -c '_msime_engine_'",
+   "rbuild rustup target list --installed",
+   "test -s docs/measurements/2026-11-go-core-p0/dual-export.md"
+  ],
+  "done": [
+   "The measurement file states, per platform (macOS, Linux, Windows), whether re-export works as-is, and the exact working fallback if not; a platform not tested because no machine or cross target was available is stated as not checked, not inferred",
+   "engine-go loads the spike cdylib and completes a key_char round trip"
+  ],
+  "status": "planned"
+ },
+ {
+  "id": "WP0-E",
+  "title": "Spike: cgo variant of engine-go for iOS (static c-archive) and Android (NDK c-shared)",
+  "owns": [
+   "crates/engine-capi/go/load_unix.go (only the build constraint: add && !msime_engine_static, because GOOS=ios and GOOS=android also satisfy darwin/linux tags)",
+   "crates/engine-capi/go/load_windows.go (only the build constraint, same reason)",
+   "crates/engine-capi/go/load_cgo.go",
+   "crates/engine-capi/go/load_cgo_test.go",
+   "docs/measurements/2026-11-go-core-p0/engine-go-cgo.md"
+  ],
+  "depends": [
+   "WP0-A"
+  ],
+  "prompt_brief": "Add load_cgo.go behind //go:build cgo && msime_engine_static that resolves the 38 functions by direct cgo linkage (#cgo LDFLAGS: -lmsime_engine) instead of purego dlopen, keeping the same Library API. Prove two builds compile and link: (1) GOOS=ios GOARCH=arm64 CGO_ENABLED=1 -buildmode=c-archive against an aarch64-apple-ios staticlib of msime-engine-capi built through rbuild and pulled back; (2) GOOS=android GOARCH=arm64 CGO_ENABLED=1 -buildmode=c-shared with NDK clang against the aarch64-linux-android cdylib. Do not touch the purego files. (These files are inside WP0-A's owns; WP0-E runs only after WP0-A is done.) Also prove two iOS facts the design depends on: (3) a c-archive built by go tool nsgo build -embed -target ios still exports an extra //export msime_core_call from the app's main package and Swift can call it with a hand-written header (embed.go:250 deletes the cgo header), and record which slices nsgo builds (device, simulator arm64/x86_64, Mac Catalyst arm64/x86_64, embed.go:180-184) and which Rust targets libmsime_engine.a therefore needs, or how to restrict the slices; (4) during the transition the cgo static variant can resolve msime_engine_* from libmsime_host_api.a instead of linking a second Rust staticlib (design 2.4), or record the duplicate-symbol / duplicate-SQLite failure. Record toolchain paths, binary sizes and any blockers (16 KB page alignment on Android: check with llvm-readelf -l) in the measurement file. Private experiment: no push, no PR, no issue, no upload; do not file NSGo issues yourself, report NSGo gaps (symptom, file:line, workaround) in your result. Cargo only through rbuild (local disk under 50 GB); Go builds run locally with GOTOOLCHAIN=go1.26.0. Do not edit files outside owns.",
+  "verify": [
+   "cd crates/engine-capi/go && GOTOOLCHAIN=go1.26.0 CGO_ENABLED=0 go test ./...",
+   "cd crates/engine-capi/go && GOTOOLCHAIN=go1.26.0 GOOS=ios GOARCH=arm64 CGO_ENABLED=1 go vet -tags msime_engine_static ./...",
+   "test -s docs/measurements/2026-11-go-core-p0/engine-go-cgo.md"
+  ],
+  "done": [
+   "Both cross builds link, or the measurement file names the exact blocker with the failing command and output",
+   "The purego build and tests are unchanged and green",
+   "Android .so LOAD segment alignment is reported",
+   "The measurement file answers (3) and (4) with the commands run and their output"
+  ],
+  "status": "planned"
+ },
+ {
+  "id": "WP0-F",
+  "title": "Spike: Android :core bound-service process cost and survival on a low-end device",
+  "owns": [
+   "platforms/android/spikes/core-service/ (separate Gradle project, not included from platforms/android/settings.gradle*)",
+   "docs/measurements/2026-11-go-core-p0/android-core.md"
+  ],
+  "depends": [
+   "WP0-E"
+  ],
+  "prompt_brief": "Build a minimal spike app (separate Gradle module under platforms/android/spikes/core-service, not wired into the product build) with an InputMethodService in :ime that binds a Service in :core with BIND_AUTO_CREATE; :core loads a Go c-shared (from WP0-E) that dlopens libmsime_engine and answers a LocalSocket ping with one engine call. On the lowest-end supported device available (ask the user which device; do not guess): measure PSS of :core and :ime (dumpsys meminfo) idle and after 10 minutes of typing, how often :core is killed while the keyboard is hidden over 1 hour, reconnect latency, and whether :ime's kill rate changes versus the product IME. Also measure the alternative: the Go c-shared loaded directly into :ime. Record raw dumpsys output. Uninstall the spike app afterwards. Private experiment: no push, no PR, no issue, no upload; do not file NSGo issues yourself, report NSGo gaps (symptom, file:line, workaround) in your result. Cargo only through rbuild (local disk under 50 GB); Go builds run locally with GOTOOLCHAIN=go1.26.0. Do not edit files outside owns. Device decision: the user has not named a low-end device, so run on the local emulators only (AVD msime-client-test-api28 as the low-end proxy and msime-api35), always with adb -s <emulator serial>; never touch the physical phone 8AFY0K0SC. Report the numbers as emulator results; the kill-rate part is provisional until a physical device is named.",
+  "verify": [
+   "test -s docs/measurements/2026-11-go-core-p0/android-core.md",
+   "grep -q 'PSS' docs/measurements/2026-11-go-core-p0/android-core.md"
+  ],
+  "done": [
+   "PSS numbers for :core and :ime, kill counts and reconnect latency are recorded for both variants on a named device",
+   "A recommendation (:core or in-:ime) with the numbers that justify it"
+  ],
+  "status": "planned"
+ },
+ {
+  "id": "WP0-G",
+  "title": "Spike: iOS keyboard extension footprint with only libmsime_engine linked, against today's host-api baseline",
+  "owns": [
+   "platforms/ios/spikes/engine-only-keyboard/",
+   "docs/measurements/2026-11-go-core-p0/ios-extension-memory.md"
+  ],
+  "depends": [],
+  "prompt_brief": "Today the extension links libmsime_host_api (platforms/ios/project.yml:221-223); the headroom while typing is 19-24 MB (.agents/notes/implemented/bug-fix/2026-11-02-ios-keyboard-reranker-memory.md:7,10). Build a spike keyboard extension target (separate project under platforms/ios/spikes, not the product project) that links only libmsime_engine.a of msime-engine-capi plus the minimal ORT used today, and types pinyin through engine-capi. On the oldest supported device (ask the user which), measure phys_footprint idle and while typing for (a) the product keyboard and (b) the spike, with the large and small reranker models. Record methodology and raw numbers. This is a lower bound for the engine-runtime tier; note what engine-runtime will add. Private experiment: no push, no PR, no issue, no upload; do not file NSGo issues yourself, report NSGo gaps (symptom, file:line, workaround) in your result. Cargo only through rbuild (local disk under 50 GB); Go builds run locally with GOTOOLCHAIN=go1.26.0. Do not edit files outside owns.",
+  "verify": [
+   "test -s docs/measurements/2026-11-go-core-p0/ios-extension-memory.md",
+   "grep -q 'phys_footprint' docs/measurements/2026-11-go-core-p0/ios-extension-memory.md"
+  ],
+  "done": [
+   "Footprint numbers for the product and the spike on a named device",
+   "A statement of the remaining headroom budget for engine-runtime (scripts off, onnx on)"
+  ],
+  "status": "deferred",
+  "status_reason": "Needs the oldest supported physical iPhone; the simulator has no extension memory limit, so its numbers cannot answer the 19-24 MB question. Runs once the user names a device. Design 10.1 question 10 (a) adds account codecs to E inside the extension, which makes this measurement a gate for P1."
+ },
+ {
+  "id": "WP0-H",
+  "title": "Spike: core-ipc/v1 latency (Go server, C++ client) on macOS, Linux, Windows",
+  "owns": [
+   "spikes/ipc-latency/ (own nested go.mod, excluded from the root module)",
+   "docs/measurements/2026-11-go-core-p0/ipc-latency.md"
+  ],
+  "depends": [],
+  "prompt_brief": "In spikes/ipc-latency (its own go.mod, module msime-spike/ipc, so the root go.mod is untouched), implement a throwaway Go echo server (CGO_ENABLED=0) and a C++17 client for the frame format of design section 3.5: u32 LE length + JSON, peer check (getpeereid/SO_PEERCRED on Unix, DACL with the current user SID on Windows named pipes via golang.org/x/sys/windows; go-winio is approved (design 10.1) but x/sys is enough here). Measure round-trip p50/p99/p999 for 256 B, 4 KiB and 64 KiB frames, 100k iterations, with the server idle and under go test -cpu=4 load (no busy-wait shell loops). On macOS also check the sun_path length of $TMPDIR/msime-<uid>/core.sock from inside an input-method-like process (a launched .app) and whether $TMPDIR is stable across launches. Linux: run inside a Docker container on the Studio (rbuild docker run --rm with the golang and gcc images, remove the containers and any image you pulled afterwards); say that it is a Linux VM on macOS. Windows: no machine, so cross-compile and go vet only and report latency as not measured. Private experiment: no push, no PR, no issue, no upload; do not file NSGo issues yourself, report NSGo gaps (symptom, file:line, workaround) in your result. Cargo only through rbuild (local disk under 50 GB); Go builds run locally with GOTOOLCHAIN=go1.26.0. Do not edit files outside owns.",
+  "verify": [
+   "cd spikes/ipc-latency && GOTOOLCHAIN=go1.26.0 CGO_ENABLED=0 go test -run TestEcho ./...",
+   "test -s docs/measurements/2026-11-go-core-p0/ipc-latency.md"
+  ],
+  "done": [
+   "p99 for 4 KiB frames is reported per platform and compared with the 1 ms gate",
+   "Peer authentication rejects a different uid/SID in a test",
+   "The macOS socket path decision is recorded with evidence"
+  ],
+  "status": "planned"
+ },
+ {
+  "id": "WP0-I",
+  "title": "Spike: macOS panel host in Go: purego non-activating NSPanel hosting nsgo.NewView",
+  "owns": [
+   "spikes/macos-panel/ (own nested go.mod requiring github.com/nsgo-dev/nsgo at the same version as apps/settings-nsgo)",
+   "docs/measurements/2026-11-go-core-p0/macos-panel.md"
+  ],
+  "depends": [],
+  "prompt_brief": "Following $N/examples/embed-desktop/host_darwin.go:49-90 (N = the NSGo module cache dir in the design), write a CGO_ENABLED=0 Go program that runs its own NSApplication loop, creates an NSPanel subclass via purego/objc with canBecomeKeyWindow=NO, NSWindowStyleMaskNonactivatingPanel, floating level, positions it at a given screen point, and hosts an nsgo.NewView with a button grid. Verify by hand with TextEdit and the product IME: clicking the panel never ends the active composition and never activates the panel's app; the panel can be moved to arbitrary coordinates; first click is delivered (acceptsFirstMouse). Record any NSGo behaviour that breaks this (internal notes only, no NSGo issue). Private experiment: no push, no PR, no issue, no upload; do not file NSGo issues yourself, report NSGo gaps (symptom, file:line, workaround) in your result. Cargo only through rbuild (local disk under 50 GB); Go builds run locally with GOTOOLCHAIN=go1.26.0. Do not edit files outside owns.",
+  "verify": [
+   "cd spikes/macos-panel && GOTOOLCHAIN=go1.26.0 CGO_ENABLED=0 go build ./...",
+   "test -s docs/measurements/2026-11-go-core-p0/macos-panel.md"
+  ],
+  "done": [
+   "Manual test results for focus, composition, positioning and first click are recorded with a pass/fail per item",
+   "Any NSGo gap found is listed with file:line"
+  ],
+  "status": "cancelled",
+  "status_reason": "Design question 11 decided: macOS panels reuse the existing AppKit/SwiftUI panels in the IMK process, so no Go panel host is needed (design 10.1)."
+ },
+ {
+  "id": "WP0-J",
+  "title": "Host-level golden recorder over today's msime_client_* (oracle that survives host-api deletion)",
+  "owns": [
+   "tools/host-golden/",
+   "crates/host-api/tests/golden/",
+   "crates/host-api/tests/golden_replay_host.rs",
+   "tools/host-golden/latency-baseline.txt"
+  ],
+  "depends": [],
+  "prompt_brief": "While host-api is intact, build tools/host-golden: a recorder (C or C++ like tools/engine-golden/recorder.cpp, linking libmsime_host_api through rbuild) that replays crates/host-api/tests/golden/scenarios/*.json through msime_client_create/character/touch_character/punctuation/command/key/select*/grid_key/glide/choose_nine_key_spelling/apply_online_candidates/set_*/focus/set_lifecycle and records after every step the View JSON (msime_client_view), commit text and lifecycle events into expected/*.json. Scenario format: {name, options, steps:[{op,arg}]} as in crates/engine/tests/golden. Seed at least 150 scenarios from key-sequence tests in crates/host-api/src/tests.rs and crates/input-runtime/src/tests.rs, covering desktop and touch surfaces, nine-key, 14-key, glide, Wubi auto-commit, paging, online merge with stale generations, full-width and Chinese/English spacing. Add a Rust test crates/host-api/tests/golden_replay_host.rs that replays them in-process and diffs against expected/. Timestamps and random ids are normalised. Recording through rbuild writes expected/ on the Studio, so record with rbuild --pull crates/host-api/tests/golden/expected -- <record command> (check that --pull accepts a directory; if not, pull each file) and commit what came back. Before P1 also record a host-level latency baseline over the latency-3 corpus through today's msime_client_* (design section 7 item 10) into tools/host-golden/latency-baseline.txt. Private experiment: no push, no PR, no issue, no upload; do not file NSGo issues yourself, report NSGo gaps (symptom, file:line, workaround) in your result. Cargo only through rbuild (local disk under 50 GB); Go builds run locally with GOTOOLCHAIN=go1.26.0. Do not edit files outside owns.",
+  "verify": [
+   "rbuild cargo test -p msime-host-api --test golden_replay_host",
+   "rbuild cargo clippy -p msime-host-api --tests -- -D warnings",
+   "test $(ls crates/host-api/tests/golden/scenarios/*.json | wc -l) -ge 150",
+   "test -s tools/host-golden/latency-baseline.txt"
+  ],
+  "done": [
+   "At least 150 scenarios with recorded expected/ files",
+   "The replay test passes twice in a row with identical output (determinism)",
+   "Coverage list of ops per surface is in tools/host-golden/README.md"
+  ],
+  "status": "planned"
+ },
+ {
+  "id": "WP0-K1",
+  "title": "Go core skeleton: root go.mod and go.work, core/wire grown from rusttest, core/router in all-rust mode, transport_gocore wiring",
+  "owns": [
+   "go.mod",
+   "go.sum",
+   "go.work",
+   "go.work.sum",
+   "core/wire/",
+   "core/router/",
+   "core/svc/",
+   "apps/settings-nsgo/internal/rust/transport_gocore.go",
+   "apps/settings-nsgo/internal/rust/transport_gocore_test.go",
+   "apps/settings-nsgo/internal/rust/client.go (only the open() transport selection at :85-93)"
+  ],
+  "depends": [
+   "WP0-A",
+   "WP0-B"
+  ],
+  "prompt_brief": "Create the root module 'msime' (go 1.26.0) with ignore directives for node_modules, target and packages/*/dist so ./... from the repo root never walks build output and go.work using '.', './apps/settings-nsgo' and './crates/engine-capi/go'. Port the wire v1 adapter logic of apps/settings-nsgo/internal/rust/rusttest/rusttest.go into core/wire (Method, Describe, Envelope, Handle/HandleJob registry, event ring, jobs, host.*), without importing settings-nsgo. core/router wraps a fallback rust.Transport-shaped interface; per-method state rust|shadow|go from a generated table plus the MSIME_CORE_ROUTE=method=rust override; in this phase every method is 'rust'. dispatch.describe returns the merged table with abi 3, dispatch 1. Events: Go ring authoritative, a goroutine long-polls the Rust ring and re-numbers into it; job ids tagged by top bit. transport_gocore.go wraps platformTransport with router.New. Behaviour with everything on 'rust' must be identical: all settings-nsgo tests, including bridge tests, stay green. No new third-party Go dependency. Private experiment: no push, no PR, no issue, no upload; do not file NSGo issues yourself, report NSGo gaps (symptom, file:line, workaround) in your result. Cargo only through rbuild (local disk under 50 GB); Go builds run locally with GOTOOLCHAIN=go1.26.0. Do not edit files outside owns.",
+  "verify": [
+   "GOTOOLCHAIN=go1.26.0 CGO_ENABLED=0 go vet ./core/...",
+   "GOTOOLCHAIN=go1.26.0 CGO_ENABLED=0 go test -race ./core/...",
+   "cd apps/settings-nsgo && GOTOOLCHAIN=go1.26.0 CGO_ENABLED=0 go test -race ./...",
+   "rbuild --pull target/debug/msime-host-bridge -- cargo build -p msime-host-bridge --features dispatch-test && cd apps/settings-nsgo && MSIME_HOST_BRIDGE=$PWD/../../target/debug/msime-host-bridge GOTOOLCHAIN=go1.26.0 CGO_ENABLED=0 go test -tags bridge ./...",
+   "MSIME_HOST_BRIDGE=$PWD/target/debug/msime-host-bridge GOTOOLCHAIN=go1.26.0 CGO_ENABLED=0 go test -tags bridge -race ./core/router/"
+  ],
+  "done": [
+   "Router in all-rust mode passes every existing settings-nsgo test and bridge test",
+   "A unit test proves a method switched to 'go' is served by a Go handler and MSIME_CORE_ROUTE forces it back",
+   "Event re-numbering never reorders or drops events in a 10k-event test; dropped:true is propagated"
+  ],
+  "status": "planned"
+ },
+ {
+  "id": "WP0-K2",
+  "title": "core/base/sjson: serde_json byte-compatible encoder and Rust-generated serde-bytes vectors",
+  "owns": [
+   "core/base/sjson/",
+   "shared/contracts/serde-bytes/",
+   "crates/client-core/tests/serde_bytes_vectors.rs",
+   "go.mod, go.sum (only require lines this package adds; run after WP0-K1 is merged; if two packages add requires concurrently, the second rebases)"
+  ],
+  "depends": [
+   "WP0-K1"
+  ],
+  "prompt_brief": "Add a Rust test (crates/client-core/tests/serde_bytes_vectors.rs, gated by env MSIME_WRITE_VECTORS=1 to write, otherwise compare) that emits vectors into shared/contracts/serde-bytes/: serde_json::to_vec and to_vec_pretty of structs and maps covering <>&, U+2028/2029, control chars, non-BMP, f64 edge cases (1e21, 1e-7, -0.0, 5e-324, MAX), u64 above 2^53, nested maps (sorted keys), the real ResourceSet generation input (client-core/src/resources.rs:20-34,132-136), a cloud_sync value_digest input (account/cloud_sync/policy.rs:246-248) and the 6 released preferences documents re-serialised pretty. Write the vectors with rbuild --pull shared/contracts/serde-bytes -- env MSIME_WRITE_VECTORS=1 cargo test -p msime-client-core --test serde_bytes_vectors (rbuild leaves files on the Studio otherwise; check that --pull accepts a directory, else pull each file) and commit them. Implement core/base/sjson (encoder honouring struct field order, sorted maps, no HTML escaping, no U+2028 escaping, ryu-style shortest floats, pretty mode; decoder rejecting duplicate keys, opt-in unknown-field rejection) and a Go test that reproduces every vector byte for byte. github.com/go-json-experiment/json is approved (design 10.1); pin the latest stable version. Private experiment: no push, no PR, no issue, no upload; do not file NSGo issues yourself, report NSGo gaps (symptom, file:line, workaround) in your result. Cargo only through rbuild (local disk under 50 GB); Go builds run locally with GOTOOLCHAIN=go1.26.0. Do not edit files outside owns.",
+  "verify": [
+   "rbuild cargo test -p msime-client-core --test serde_bytes_vectors",
+   "GOTOOLCHAIN=go1.26.0 CGO_ENABLED=0 go test -race ./core/base/sjson/..."
+  ],
+  "done": [
+   "Go output equals every Rust vector byte for byte, including the pretty preferences documents",
+   "Duplicate-key input is rejected by sjson as serde does",
+   "A fuzz test (go test -fuzz) round-trips random documents without diverging from the vector rules for 60 s"
+  ],
+  "status": "planned"
+ },
+ {
+  "id": "WP0-K3",
+  "title": "core/base filelock + storage port with a cross-language lock test against the Rust implementation",
+  "owns": [
+   "core/base/filelock/",
+   "core/base/storage/",
+   "core/base/pathtrust/",
+   "crates/client-base/examples/lock_peer.rs",
+   "go.mod, go.sum (only require lines this package adds; run after WP0-K1 is merged; if two packages add requires concurrently, the second rebases)",
+   "core/base/filelock/crosslang_test.go"
+  ],
+  "depends": [
+   "WP0-K1"
+  ],
+  "prompt_brief": "Port client-base storage (crates/client-base/src/storage.rs:487-580: private 0700/0600, temp+fsync+renameat2 RENAME_NOREPLACE with link fallback, O_NOFOLLOW walk, owner checks), file_lock (flock on Unix, LockFileEx on Windows, same lock file names, file_lock.rs:215-235,368-380) and path-trust (about 280 lines) to Go using only the standard library and golang.org/x/sys. Add a Rust example lock_peer that holds/attempts the same locks on command, and drive both directions from a Go test that runs locally against the pulled-back peer (the Studio has no Go, so a Rust test run through rbuild cannot spawn the Go side): rbuild --pull target/debug/examples/lock_peer -- cargo build -p msime-client-base --example lock_peer, then MSIME_LOCK_PEER=$PWD/target/debug/examples/lock_peer go test. Cases: Rust holds -> Go cannot acquire and vice versa; interleaved CAS writers on a preferences.json-shaped file never lose an update and revision is monotonic over 1000 rounds. Windows variant: GOOS=windows go vet locally, and the Rust side through rbuild cargo check --target x86_64-pc-windows-gnu only if that target is installed on the Studio (not checked). Linux: run the cross-language test inside a Docker container on the Studio (golang image for Go, rust image for lock_peer, same bind-mounted directory), remove containers and pulled images afterwards, and say it is a Linux VM on macOS. Private experiment: no push, no PR, no issue, no upload; do not file NSGo issues yourself, report NSGo gaps (symptom, file:line, workaround) in your result. Cargo only through rbuild (local disk under 50 GB); Go builds run locally with GOTOOLCHAIN=go1.26.0. Do not edit files outside owns.",
+  "verify": [
+   "GOTOOLCHAIN=go1.26.0 CGO_ENABLED=0 go test -race ./core/base/...",
+   "GOTOOLCHAIN=go1.26.0 GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go vet ./core/base/...",
+   "rbuild --pull target/debug/examples/lock_peer -- cargo build -p msime-client-base --example lock_peer && MSIME_LOCK_PEER=$PWD/target/debug/examples/lock_peer GOTOOLCHAIN=go1.26.0 CGO_ENABLED=0 go test -tags lockpeer -race -run CrossLanguage ./core/base/filelock/..."
+  ],
+  "done": [
+   "Cross-language exclusion holds both directions on macOS; Linux is either run on a user-provided machine or explicitly reported as not checked",
+   "1000-round interleaved CAS test passes with no lost update",
+   "Symlink and wrong-owner cases are refused exactly as the Rust tests expect"
+  ],
+  "status": "planned"
+ },
+ {
+  "id": "WP0-M",
+  "title": "Differential harness: cmd/msime-core-bridge and core/internal/difftest with zero diff Rust-vs-Rust",
+  "owns": [
+   "cmd/msime-core-bridge/",
+   "core/internal/difftest/",
+   "testdata/difftest/"
+  ],
+  "depends": [
+   "WP0-K1",
+   "WP0-B"
+  ],
+  "prompt_brief": "cmd/msime-core-bridge speaks the crates/host-bridge stdio protocol ({id,method,params} -> {id,envelope}) backed by core/router (all methods forwarded to a child crates/host-bridge in this phase). core/internal/difftest sends each call to two backends, each with its own temp state root, then diffs normalised envelopes (paths, revisions, timestamps, random ids, job ids) and the resulting file trees: byte compare for files listed in design section 4.2, semantic JSON compare otherwise. Corpus: the 22 bridge-tagged test files' calls, recorded without editing apps/settings-nsgo (owned by WP0-B/WP0-K1): run those tests with MSIME_HOST_BRIDGE pointing at cmd/msime-core-bridge in recorder mode, which forwards to the real host-bridge (built with --features dispatch-test) and appends each exchange, plus a fuzzed parameter generator from dispatch.describe. Run Rust-vs-Rust (both sides crates/host-bridge) and require zero diffs, proving normalisation is sound. Add a recorder mode that writes testdata/difftest/recorded/*.jsonl. Private experiment: no push, no PR, no issue, no upload; do not file NSGo issues yourself, report NSGo gaps (symptom, file:line, workaround) in your result. Cargo only through rbuild (local disk under 50 GB); Go builds run locally with GOTOOLCHAIN=go1.26.0. Do not edit files outside owns.",
+  "verify": [
+   "rbuild --pull target/debug/msime-host-bridge -- cargo build -p msime-host-bridge --features dispatch-test",
+   "MSIME_HOST_BRIDGE=$PWD/target/debug/msime-host-bridge GOTOOLCHAIN=go1.26.0 CGO_ENABLED=0 go test -tags bridge -race ./core/internal/difftest/... -run TestRustVsRust"
+  ],
+  "done": [
+   "Rust-vs-Rust run over the full recorded corpus reports zero diffs on three consecutive runs",
+   "An injected one-byte change in a written file is reported as a diff",
+   "Recorder mode writes reproducible jsonl fixtures"
+  ],
+  "status": "planned"
+ },
+ {
+  "id": "WP0-L",
+  "title": "Evidence for the licensing decision: contributors to code that would move into MPL libmsime_engine",
+  "owns": [
+   "docs/measurements/2026-11-go-core-p0/relicensing-evidence.md"
+  ],
+  "depends": [],
+  "prompt_brief": "Read-only. For crates/input-runtime, crates/host-api/src (only files the design moves: lib.rs dispatch_value region, lifecycle.rs, ffi/input.rs, ffi/session.rs, ffi/settled.rs, ffi.rs rerank mounting, ffi/translation.rs, ffi/providers.rs, scripts/), crates/script-runtime, crates/onnx-rerank, crates/client-core (punctuation, chinese_conversion's client-base origin, translation) and crates/client-base/src/chinese_conversion.rs, list every distinct commit author name and email (git shortlog -sne -- <paths>) and every Co-Authored-By trailer. Treat Evan, houko, e-hu@unext.jp and suzukaze.haduki@gmail.com as the maintainer; flag everything else with the commits and files touched. Also list third-party data embedded (OpenCC tables, chinese-ime-lm models) with their licences as declared in the repo. Do not judge legal questions; present facts for the user. Private experiment: no push, no PR, no issue, no upload; do not file NSGo issues yourself, report NSGo gaps (symptom, file:line, workaround) in your result. Cargo only through rbuild (local disk under 50 GB); Go builds run locally with GOTOOLCHAIN=go1.26.0. Do not edit files outside owns.",
+  "verify": [
+   "test -s docs/measurements/2026-11-go-core-p0/relicensing-evidence.md"
+  ],
+  "done": [
+   "Every path in scope has an author list; non-maintainer authors are listed with commit hashes",
+   "Embedded third-party data and their declared licences are listed with file paths"
+  ],
+  "status": "planned"
+ },
+ {
+  "id": "WP0-N",
+  "title": "Spike (only if the user approves question 2): can a GOOS=linux static Go binary or c-shared run inside a HarmonyOS NEXT app",
+  "owns": [
+   "platforms/harmony/spikes/go-linux/",
+   "docs/measurements/2026-11-go-core-p0/harmony-go.md"
+  ],
+  "depends": [],
+  "prompt_brief": "Do not start until the user has approved this spike. Build a CGO_ENABLED=0 GOOS=linux GOARCH=arm64 static binary that prints and serves one UDS ping, and a c-shared variant built with a musl or OHOS clang toolchain if available. In a minimal separate HAP under platforms/harmony/spikes/go-linux, try (a) exec of the binary from the app sandbox and (b) dlopen of the .so via NAPI, on a signed test device. Record exact errors (SELinux, seccomp, exec restrictions). One working day maximum. Private experiment: no push, no PR, no issue, no upload; do not file NSGo issues yourself, report NSGo gaps (symptom, file:line, workaround) in your result. Cargo only through rbuild (local disk under 50 GB); Go builds run locally with GOTOOLCHAIN=go1.26.0. Do not edit files outside owns.",
+  "verify": [
+   "test -s docs/measurements/2026-11-go-core-p0/harmony-go.md"
+  ],
+  "done": [
+   "Each of exec and dlopen is reported as works / fails with the exact error on a named device",
+   "A one-line recommendation on whether ArkTS rewrite can be reduced"
+  ],
+  "status": "cancelled",
+  "status_reason": "The user chose the ArkTS rewrite for HarmonyOS and did not approve this spike (design 10.1)."
+ },
+ {
+  "id": "WP0-O",
+  "title": "Machine-readable inventory of every persisted file, its format, encoder, lock and writers/readers",
+  "owns": [
+   "shared/contracts/persisted-state/",
+   "scripts/gen-persisted-state-inventory.py",
+   "scripts/test-persisted-state-inventory.py"
+  ],
+  "depends": [],
+  "prompt_brief": "Read-only on all other code. The design's section 4.1 referred to a 'client-services reader section 3' that was never committed. Produce shared/contracts/persisted-state/inventory.json plus a README: one entry per persisted file or directory that any Rust crate (client-base, client-core, client-services, client-providers, host-api, input-runtime, settings-host, apps/desktop/src-tauri, host-macos, host-windows) or any host (platforms/*, including the Linux Python services and the Windows runtime-options.json writer) reads or writes. Fields: path template per platform, format (json/jsonl/binary/dir), encoder (serde pretty, compact, custom; cite the to_vec/to_string_pretty call), size bounds, lock file and lock kind (flock/LockFileEx/none; cite file_lock call sites), atomic-write path (storage.rs helpers or other), writers and readers as crate+process, byte-sensitive yes/no with the reason, and legacy formats still decoded. Every entry cites file:line. Cover at least: preferences.json and its lock, runtime-options.json (Linux and Windows), typing statistics, telemetry queue and crash records, clipboard history (desktop and mobile), personal wordbook and vocabulary review, skin library and community cache, plugin install dirs, account session and credentials files, notices cache, update-check state, resource-pack state, dictionary quiesce/access locks, WebDAV sync state, snapshot queue (Android MSQ1). scripts/gen-persisted-state-inventory.py re-derives the list of call sites it can find by grep (file_lock::, storage::write_private, to_vec_pretty, fs::write) and scripts/test-persisted-state-inventory.py fails when a found call site is not covered by an entry. Do not judge compatibility; record facts. Private experiment: no push, no PR, no issue, no upload; do not file NSGo issues yourself, report NSGo gaps (symptom, file:line, workaround) in your result. Cargo only through rbuild (local disk under 50 GB); Go builds run locally with GOTOOLCHAIN=go1.26.0. Do not edit files outside owns.",
+  "verify": [
+   "timeout 120 python3 -I scripts/gen-persisted-state-inventory.py --check",
+   "timeout 120 python3 -I scripts/test-persisted-state-inventory.py"
+  ],
+  "done": [
+   "Every grep-found persistence call site maps to an inventory entry, enforced by the test",
+   "Each entry has writers, readers, lock kind, encoder and byte-sensitivity with file:line evidence",
+   "Entries whose writer today runs in a process without Go after the migration (iOS keyboard extension, Windows TIP, HarmonyOS) are flagged"
+  ],
+  "status": "planned"
+ }
+]

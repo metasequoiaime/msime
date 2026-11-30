@@ -1,0 +1,52 @@
+{
+ "name": "spacing_full_width_quick_phrase",
+ "source": "crates/host-api/src/tests.rs:chinese_english_spacing_follows_the_switch_and_the_commit_mode",
+ "surface": "desktop",
+ "fixture": {
+  "databases": {
+   "msime-pinyin.db": "CREATE TABLE quick_parases(key TEXT,value TEXT,weight INTEGER);CREATE INDEX idx_quick_parases_key_weight ON quick_parases(key,weight DESC);"
+  },
+  "files": {
+   "state/plugins/phrase_table/spacing/plugin.toml": "schema_version = 1\nkind = \"phrase_table\"\nid = \"spacing\"\nname = \"spacing\"\nversion = \"1\"\nlicense = \"CC0-1.0\"\n[[phrases]]\nkey = \"yrx\"\ntext = \"用Rust写\"\n"
+  }
+ },
+ "options": {
+  "preferences": {
+   "default_ime_mode": "chinese",
+   "chinese_english_spacing": true,
+   "plugins": {
+    "phrase_tables": [
+     "spacing"
+    ]
+   }
+  },
+  "host": {
+   "preferences_directory": "$ROOT/state"
+  }
+ },
+ "steps": [
+  {
+   "op": "focus",
+   "arg": true
+  },
+  {
+   "op": "set_character_width",
+   "arg": true
+  },
+  {
+   "op": "char",
+   "arg": {
+    "char": "K",
+    "shift": true
+   }
+  },
+  {
+   "op": "type",
+   "arg": "yrx"
+  },
+  {
+   "op": "command",
+   "arg": "commit_candidate"
+  }
+ ]
+}

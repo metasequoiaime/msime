@@ -1,0 +1,20 @@
+P1 exit G1 latency, adjacent prepared round 2
+command: target/release/examples/input_latency <verified-resources>
+build: cargo build --locked --release -p msime-engine-capi --example input_latency (completed before the paired round)
+commit: 428269af61813a9b07fa974c4829d8d3576e364e
+machine: Mac13,1
+cpu: Apple M1 Max
+rustc: rustc 1.97.1 (8bab26f4f 2026-07-14)
+load before:  0:30  up 5 days,  9:46, 1 user, load averages: 5.68 19.64 35.34
+msime: keyboard reranker bundled model: <copied-resources>/sentence-model.safetensors (page 10.4 ms, limit 15.0 ms)
+81 cases, 1791 keystrokes per arm, 5 warm-up cases discarded
+milliseconds per keystroke (msime_engine_input_key + msime_engine_input_view_json + msime_engine_string_free, nine-key grid):
+  keyboard model off   mean    3.52  p50    3.53  p95    6.77  p99    8.32  max    9.91
+  keyboard model on    mean    5.50  p50    4.60  p95   12.60  p99   16.88  max   22.05
+slowest keystroke by case (keyboard model on):
+     22.05  nk-044 (qingbadengguandiaozaichuqu)
+     21.72  nk-026 (zhoumoyiqipashan)
+     21.20  nk-020 (wanfanxiangchishenme)
+     20.75  nk-071 (woyebuzhidaonishuodeshishenme)
+     20.65  nk-070 (wohaiyiweiniyijinghuidaojiale)
+load after:  0:30  up 5 days,  9:46, 1 user, load averages: 4.98 18.58 34.60

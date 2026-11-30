@@ -54,6 +54,9 @@ pub fn normalize_recorded_toggle_chord(text: &str) -> Result<String, &'static st
 pub mod cloud_clipboard;
 #[cfg(target_os = "macos")]
 pub mod cloud_dictionary;
+/// 全局语音的系统配置（`configure_global_voice`），从 Tauri 的 `macos_input_source` 下沉，Tauri 和设置宿主共用。
+#[cfg(target_os = "macos")]
+pub mod global_voice;
 #[cfg(target_os = "macos")]
 pub mod panel_session;
 
@@ -297,15 +300,24 @@ pub fn quiesce_input_sessions() {
 /// 通知名随版本而变（`edition_notification_name`），关掉一个版本的统计不影响同时安装的其他版本。安装包的版本声明坏了时什么也不发。
 #[cfg(target_os = "macos")]
 pub fn notify_typing_statistics_enabled(enabled: bool) {
+    let Ok(edition) = msime_client_core::edition::Edition::of_macos_bundle() else {
+        return;
+    };
+    notify_typing_statistics_enabled_for(edition, enabled);
+}
+
+/// [`notify_typing_statistics_enabled`] for the input method of `edition`, for a settings process whose own bundle does not declare the edition it speaks for (the NSGo settings app learns it from its host params).
+#[cfg(target_os = "macos")]
+pub fn notify_typing_statistics_enabled_for(
+    edition: &msime_client_core::edition::Edition,
+    enabled: bool,
+) {
     unsafe extern "C" {
         fn msime_macos_notify_typing_statistics_enabled(
             notification: *const std::ffi::c_char,
             enabled: bool,
         );
     }
-    let Ok(edition) = msime_client_core::edition::Edition::of_macos_bundle() else {
-        return;
-    };
     let Ok(name) = std::ffi::CString::new(edition_notification_name(
         TYPING_STATISTICS_NOTIFICATION,
         edition,

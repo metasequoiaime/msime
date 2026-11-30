@@ -1,0 +1,18 @@
+{
+  "family": "prefs",
+  "goos": "darwin",
+  "methods": [
+    "default_preferences",
+    "export_settings",
+    "import_settings",
+    "load_preferences",
+    "recover_preferences",
+    "repair_preferences",
+    "restore_default_preferences",
+    "save_preferences",
+    "settings.oobe_status",
+    "settings.restored_draft",
+    "settings.save_preferences",
+    "try_load_preferences"
+  ]
+}

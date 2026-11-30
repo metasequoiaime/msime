@@ -273,6 +273,47 @@ pub fn read_only_layout_options_for(
     Ok(options_for_paths(&paths, enabled_schemes))
 }
 
+/// 为词库冷路径按调用方交来的代次构造只读 Engine 选项。
+pub fn dictionary_options_for(
+    resources: &str,
+    user_data: &str,
+    cache: &str,
+    dictionaries: &str,
+    enabled_schemes: SchemeSet,
+) -> Result<EngineOptions> {
+    let paths = RuntimePaths {
+        resources: PathBuf::from(resources),
+        user_data: PathBuf::from(user_data),
+        cache: PathBuf::from(cache),
+        dictionaries: PathBuf::from(dictionaries),
+    };
+    paths.validate()?;
+    msime_path_trust::reject_symlinked_components(&paths.user_data)?;
+    msime_path_trust::reject_symlinked_components(&paths.cache)?;
+    Ok(options_for_paths(&paths, enabled_schemes))
+}
+
+/// 只组装词库读取选项，由具体原语校验它实际使用的路径。
+/// 资源浏览不使用缓存，不能因缓存是符号链接或相对路径而额外拒绝读取。
+/// 此函数不准备代次、不创建目录；调用方仍须持有词库共享租约。
+pub fn dictionary_read_options_for(
+    resources: &str,
+    user_data: &str,
+    cache: &str,
+    dictionaries: &str,
+    enabled_schemes: SchemeSet,
+) -> EngineOptions {
+    options_for_paths(
+        &RuntimePaths {
+            resources: PathBuf::from(resources),
+            user_data: PathBuf::from(user_data),
+            cache: PathBuf::from(cache),
+            dictionaries: PathBuf::from(dictionaries),
+        },
+        enabled_schemes,
+    )
+}
+
 /// `paths` 上的产品默认选项，见 [`prepare_options`]。
 fn options_for_paths(paths: &RuntimePaths, enabled_schemes: SchemeSet) -> EngineOptions {
     // The C++ handed the paths back through `u8string()`; every root came in as UTF-8 and the generation only appends an ASCII content id, so the lossy conversion never actually replaces anything.
