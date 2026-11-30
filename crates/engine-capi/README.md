@@ -89,11 +89,11 @@ C 示例构建在有 C++ 编译器时也编译一次完整头文件，核对 C++
 | 文件 | 说明 |
 | --- | --- |
 | `include/msime_engine.h` | 头文件，`#include <msime_engine.h>` |
-| `lib/libmsime_engine.so.1.21.0`、`libmsime_engine.so.1`（Linux） | 共享库，SONAME 是 `libmsime_engine.so.1`，主版本就是 ABI 主版本 |
-| `lib/libmsime_engine.1.21.0.dylib`（macOS） | install name 是 `<libdir>/libmsime_engine.1.dylib`，compatibility version 是 ABI 主版本 |
+| `lib/libmsime_engine.so.1.22.0`、`libmsime_engine.so.1`（Linux） | 共享库，SONAME 是 `libmsime_engine.so.1`，主版本就是 ABI 主版本 |
+| `lib/libmsime_engine.1.22.0.dylib`（macOS） | install name 是 `<libdir>/libmsime_engine.1.dylib`，compatibility version 是 ABI 主版本 |
 | `bin/msime_engine.dll`、`lib/msime_engine.dll.lib`（Windows MSVC） | DLL 和导入库 |
 | `lib/libmsime_engine.a`、`lib/msime_engine.lib`（MSVC） | 静态库 |
-| `lib/pkgconfig/msime-engine.pc` | `pkg-config --cflags --libs msime-engine`；静态链接用 `--static`，`Libs.private` 列出静态库要的系统库。`Version` 是 ABI 版本（1.21.0），不是 crate 版本，可以写 `msime-engine >= 1.14` 按 ABI 做编译期开关。没有默认数据目录变量：cargo-c 生成的 `.pc` 不能加自定义变量，库也没有默认数据目录，四个根目录总由前端传入 |
+| `lib/pkgconfig/msime-engine.pc` | `pkg-config --cflags --libs msime-engine`；静态链接用 `--static`，`Libs.private` 列出静态库要的系统库。`Version` 是 ABI 版本（1.22.0），不是 crate 版本，可以写 `msime-engine >= 1.14` 按 ABI 做编译期开关。没有默认数据目录变量：cargo-c 生成的 `.pc` 不能加自定义变量，库也没有默认数据目录，四个根目录总由前端传入 |
 
 静态库要的系统库因平台而异，以 `.pc` 的 `Libs.private` 为准：macOS 是 `-liconv -lSystem -lc -lm`，Linux 是 `-lgcc_s -lutil -lrt -lpthread -lm -ldl -lc` 一类，Windows 是 `kernel32`、`advapi32`、`ntdll`、`userenv`、`ws2_32` 等。
 
@@ -515,6 +515,8 @@ G5 表对象只替换出现的键，省略保持、空数组清空：`command_ta
 ### ABI 1.5：Engine 词库状态暂存
 
 `msime_engine_snapshot_stage` 从 Go 回调流接收已校验的状态记录，在独占新目录中创建词库代次。记录回调返回正的 JSON 字节数，返回 0 表示 EOF，负数表示传输失败。成功返回四个新代次根目录 JSON。目录交换和激活仍由后续 ABI 负责。
+
+`msime_engine_snapshot_activate`（ABI 1.22）接收暂存结果与准备前的源摘要，在 Engine 的独占维护租约内复核活动代次并合并本机学习数据。回调借用活动与暂存目录，Unix 下通过其中的目录描述符移动文件。发布者负责目录换入、回执与回滚，回调结束后不得继续使用描述符。
 
 ### ABI 1.6：Engine 表情目录
 

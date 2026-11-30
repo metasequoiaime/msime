@@ -4,13 +4,10 @@ package rust
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"path/filepath"
-	"runtime"
 	"sync"
 
-	"msime/core/base/sjson"
 	"msime/core/base/storage"
 	"msime/core/dictionary/snapshot"
 	"msime/core/engine"
@@ -48,14 +45,6 @@ func (r *snapshotStageReader) next(buffer []byte) int64 {
 			return int64(copy(buffer, record))
 		}
 	}
-}
-
-type snapshotPublishStagedRequest struct {
-	Options           json.RawMessage `json:"options"`
-	Scratch           string          `json:"scratch"`
-	ContentID         string          `json:"content_id"`
-	ExpectedVersion   string          `json:"expected_version"`
-	KeepLocalLearning bool            `json:"keep_local_learning"`
 }
 
 func (p *hostSnapshotProcessor) prepareEngineSnapshot(ctx context.Context, request svc.SnapshotPrepareRequest) (svc.PreparedSnapshot, error) {
@@ -101,9 +90,8 @@ func (p *hostSnapshotProcessor) prepareEngineSnapshot(ctx context.Context, reque
 		remaining: request.EngineRecords,
 	}
 	generation := filepath.Join(scratch, "generation")
-	result, err := p.stage(engine.SnapshotStagePaths{
-		Resources: paths.Resources, UserData: paths.UserData, Cache: paths.Cache, Dictionaries: paths.Dictionaries,
-	}, generation, contentID, uint32(max(1, request.EngineRecords)), schemes, reader.next)
+	active := engine.SnapshotStagePaths(paths)
+	result, err := p.stage(active, generation, contentID, uint32(max(1, request.EngineRecords)), schemes, reader.next)
 	if err != nil {
 		return svc.PreparedSnapshot{}, err
 	}
@@ -116,14 +104,6 @@ func (p *hostSnapshotProcessor) prepareEngineSnapshot(ctx context.Context, reque
 		}
 	}
 	if err := checkVersion(); err != nil {
-		return svc.PreparedSnapshot{}, err
-	}
-	publish := snapshotPublishStagedRequest{
-		Options: options, Scratch: scratch, ContentID: contentID,
-		ExpectedVersion: request.ExpectedDigest, KeepLocalLearning: request.KeepLocalLearning,
-	}
-	payload, err := sjson.Marshal(publish)
-	if err != nil {
 		return svc.PreparedSnapshot{}, err
 	}
 	prepared = true
@@ -139,14 +119,7 @@ func (p *hostSnapshotProcessor) prepareEngineSnapshot(ctx context.Context, reque
 			if expectedDigest != request.ExpectedDigest {
 				return "", errors.New("snapshot source changed")
 			}
-			ptr, length := bytesArgForSnapshot(payload)
-			result := p.host.snapshotPublishStaged(ptr, length, snapshotPublishCallback())
-			runtime.KeepAlive(payload)
-			raw, err := takeCString(result, p.host.free)
-			if err != nil {
-				return "", err
-			}
-			if _, err := decodeSnapshotResponse(raw); err != nil {
+			if err := p.host.engine.SnapshotActivate(active, result, expectedDigest, schemes, request.KeepLocalLearning, publishSnapshot); err != nil {
 				return "", err
 			}
 			consumed = true

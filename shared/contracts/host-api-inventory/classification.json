@@ -1659,13 +1659,6 @@
    "target": "msime_engine_snapshot_activate",
    "abi_group": "G8"
   },
-  "snapshot_activate_with_publisher": {
-   "group": "B",
-   "area": "snapshot",
-   "target_kind": "go",
-   "target": "go:core/dictionary/snapshot",
-   "abi_group": null
-  },
   "snapshot_discard": {
    "group": "B",
    "area": "snapshot",
@@ -1686,13 +1679,6 @@
    "target_kind": "engine",
    "target": "msime_engine_snapshot_stage",
    "abi_group": "G8"
-  },
-  "snapshot_publish_staged": {
-   "group": "B",
-   "area": "snapshot",
-   "target_kind": "go",
-   "target": "go:core/dictionary/snapshot",
-   "abi_group": null
   },
   "snapshot_queue": {
    "group": "D",

@@ -152,7 +152,7 @@ pub(crate) fn maintenance(paths: &RuntimePaths) -> Result<DictionaryAccess> {
 
 /// 不跟随符号链接地打开根目录，规则与 `msime-client-base` 的 `storage::open_private_directory` 相同。Apple 平台不逐级打开：iOS 沙盒不让应用以读方式打开容器的祖先目录，`O_NOFOLLOW_ANY` 一次解析就拒绝路径上任何一级符号链接；路径经过 `msime-path-trust` 列出的系统别名（`/var`、`/tmp`）时先换成它唯一受信任的目标。
 #[cfg(target_vendor = "apple")]
-fn open_root(path: &Path) -> io::Result<File> {
+pub(crate) fn open_root(path: &Path) -> io::Result<File> {
     let flags = rustix::fs::OFlags::RDONLY
         | rustix::fs::OFlags::DIRECTORY
         | rustix::fs::OFlags::NOFOLLOW_ANY
@@ -181,7 +181,7 @@ fn open_root(path: &Path) -> io::Result<File> {
 
 /// 其余 Unix 逐级经目录句柄打开，每一级都不跟随符号链接（系统别名除外）。Linux 和 Android 用 `O_PATH` 只凭搜索权限走过祖先目录（Android 不给应用 `/data` 的读权限），走完再按读方式打开根目录本身。
 #[cfg(all(unix, not(target_vendor = "apple")))]
-fn open_root(path: &Path) -> io::Result<File> {
+pub(crate) fn open_root(path: &Path) -> io::Result<File> {
     let flags = rustix::fs::OFlags::RDONLY
         | rustix::fs::OFlags::DIRECTORY
         | rustix::fs::OFlags::NOFOLLOW
@@ -238,7 +238,7 @@ fn open_root(path: &Path) -> io::Result<File> {
 
 /// 非 Unix 平台没有 openat 这组调用：只确认根目录是真实目录（不是符号链接），锁文件再按路径打开。
 #[cfg(not(unix))]
-fn open_root(path: &Path) -> io::Result<PathBuf> {
+pub(crate) fn open_root(path: &Path) -> io::Result<PathBuf> {
     if !std::fs::symlink_metadata(path)?.is_dir() {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,

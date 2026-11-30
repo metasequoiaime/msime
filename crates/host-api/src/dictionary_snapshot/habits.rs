@@ -10,7 +10,7 @@ use super::{
     json, open_snapshot_file, parse_strict_object, reject_symlinked_snapshot_path, BufRead,
     BufReader, Digest, EngineOptions, Path, PendingFiles, Sha256, SnapshotReadError, Value,
 };
-use msime_engine::host::{habit_is_storable, LearningHabit};
+use msime_engine::host::{habit_is_storable, snapshot::habit_json, LearningHabit};
 use std::io::Read;
 
 pub(crate) const HABITS_FORMAT: &str = "msime-learning-habits";
@@ -30,61 +30,6 @@ pub(crate) const HABITS_FILES: PendingFiles = PendingFiles {
     abandoned: "habits merge abandoned",
     invalid: &["invalid habits document", "invalid habits file"],
 };
-
-/// 一条输入习惯写成的那一行（不含 `\n`）。
-fn habit_json(habit: &LearningHabit) -> Value {
-    match habit {
-        LearningHabit::Bigram {
-            previous,
-            word,
-            count,
-        } => json!({"type": "bigram", "previous": previous, "word": word, "count": count}),
-        LearningHabit::Trigram {
-            earlier,
-            previous,
-            word,
-            count,
-        } => json!({
-            "type": "trigram", "earlier": earlier, "previous": previous, "word": word, "count": count,
-        }),
-        LearningHabit::PickTransition {
-            previous_key,
-            previous_value,
-            key,
-            value,
-            count,
-            updated_at,
-        } => json!({
-            "type": "pick",
-            "previous_code": previous_key,
-            "previous_word": previous_value,
-            "code": key,
-            "word": value,
-            "count": count,
-            "updated_at": updated_at,
-        }),
-        LearningHabit::TypoCount {
-            typed,
-            intended,
-            accepted,
-            updated_at,
-        } => json!({
-            "type": "typo", "typed": typed, "intended": intended, "accepted": accepted, "updated_at": updated_at,
-        }),
-        LearningHabit::AutocorrectSuppression {
-            input,
-            commits,
-            updated_at,
-        } => {
-            json!({"type": "suppression", "input": input, "commits": commits, "updated_at": updated_at})
-        }
-        LearningHabit::PinnedCandidate {
-            context,
-            value,
-            updated_at,
-        } => json!({"type": "pin", "context": context, "word": value, "updated_at": updated_at}),
-    }
-}
 
 /// [`habit_json`] 的反面：字段必须恰好是那几个、类型正确，并且这条记录能写进日志（`habit_is_storable`）。
 fn parse_habit(line: &[u8]) -> Option<LearningHabit> {

@@ -1936,199 +1936,193 @@
       "text": "let _ = file_lock::remove_private_file_at(&opened, &name);"
     },
     {
-      "site": "crates/host-api/src/dictionary_snapshot.rs:833",
+      "site": "crates/host-api/src/dictionary_snapshot.rs:669",
       "lang": "rust",
       "pattern": "file_lock::",
       "text": "msime_client_core::file_lock::replace_private_file(destination, bytes)"
     },
     {
-      "site": "crates/host-api/src/dictionary_snapshot.rs:922",
+      "site": "crates/host-api/src/dictionary_snapshot.rs:751",
       "lang": "rust",
       "pattern": "file_lock::",
       "text": "msime_client_core::file_lock::replace_private_file(pending, body)"
     },
     {
-      "site": "crates/host-api/src/dictionary_snapshot.rs:1036",
+      "site": "crates/host-api/src/dictionary_snapshot.rs:865",
       "lang": "rust",
       "pattern": "file_lock::",
       "text": "msime_client_core::file_lock::replace_private_file("
     },
     {
-      "site": "crates/host-api/src/dictionary_snapshot.rs:1197",
+      "site": "crates/host-api/src/dictionary_snapshot.rs:1026",
       "lang": "rust",
       "pattern": "file_lock::",
       "text": "msime_client_core::file_lock::replace_private_file(path, activation_id.as_bytes())"
     },
     {
-      "site": "crates/host-api/src/dictionary_snapshot.rs:1305",
+      "site": "crates/host-api/src/dictionary_snapshot.rs:1134",
       "lang": "rust",
       "pattern": "file_lock::",
       "text": "directory: msime_client_core::file_lock::PrivateDirectory,"
     },
     {
-      "site": "crates/host-api/src/dictionary_snapshot.rs:1306",
+      "site": "crates/host-api/src/dictionary_snapshot.rs:1135",
       "lang": "rust",
       "pattern": "file_lock::",
       "text": "parent: msime_client_core::file_lock::PrivateDirectory,"
     },
     {
-      "site": "crates/host-api/src/dictionary_snapshot.rs:1311",
+      "site": "crates/host-api/src/dictionary_snapshot.rs:1140",
       "lang": "rust",
       "pattern": "file_lock::",
       "text": "directory: msime_client_core::file_lock::PrivateDirectory,"
     },
     {
-      "site": "crates/host-api/src/dictionary_snapshot.rs:1312",
+      "site": "crates/host-api/src/dictionary_snapshot.rs:1141",
       "lang": "rust",
       "pattern": "file_lock::",
       "text": "parent: msime_client_core::file_lock::PrivateDirectory,"
     },
     {
-      "site": "crates/host-api/src/dictionary_snapshot.rs:1330",
+      "site": "crates/host-api/src/dictionary_snapshot.rs:1159",
       "lang": "rust",
       "pattern": "file_lock::",
       "text": "directory: msime_client_core::file_lock::PrivateDirectory,"
     },
     {
-      "site": "crates/host-api/src/dictionary_snapshot.rs:1337",
+      "site": "crates/host-api/src/dictionary_snapshot.rs:1166",
       "lang": "rust",
       "pattern": "file_lock::",
       "text": "msime_client_core::file_lock::open_private_directory_at(&directory, OsStr::new(\"..\"))"
     },
     {
-      "site": "crates/host-api/src/dictionary_snapshot.rs:1348",
+      "site": "crates/host-api/src/dictionary_snapshot.rs:1177",
       "lang": "rust",
       "pattern": "file_lock::",
       "text": "parent: &msime_client_core::file_lock::PrivateDirectory,"
     },
     {
-      "site": "crates/host-api/src/dictionary_snapshot.rs:1350",
+      "site": "crates/host-api/src/dictionary_snapshot.rs:1179",
       "lang": "rust",
       "pattern": "file_lock::",
       "text": ") -> std::io::Result<msime_client_core::file_lock::PrivateDirectory> {"
     },
     {
-      "site": "crates/host-api/src/dictionary_snapshot.rs:1351",
+      "site": "crates/host-api/src/dictionary_snapshot.rs:1180",
       "lang": "rust",
       "pattern": "file_lock::",
       "text": "match msime_client_core::file_lock::open_private_directory_at(parent, name) {"
     },
     {
-      "site": "crates/host-api/src/dictionary_snapshot.rs:1353",
+      "site": "crates/host-api/src/dictionary_snapshot.rs:1182",
       "lang": "rust",
       "pattern": "file_lock::",
       "text": "if !msime_client_core::file_lock::read_private_directory(&directory)?.is_empty() {"
     },
     {
-      "site": "crates/host-api/src/dictionary_snapshot.rs:1362",
+      "site": "crates/host-api/src/dictionary_snapshot.rs:1191",
       "lang": "rust",
       "pattern": "file_lock::",
       "text": "msime_client_core::file_lock::create_private_directory_at(parent, name)?;"
     },
     {
-      "site": "crates/host-api/src/dictionary_snapshot.rs:1363",
+      "site": "crates/host-api/src/dictionary_snapshot.rs:1192",
       "lang": "rust",
       "pattern": "file_lock::",
       "text": "msime_client_core::file_lock::open_private_directory_at(parent, name)"
     },
     {
-      "site": "crates/host-api/src/dictionary_snapshot.rs:1374",
+      "site": "crates/host-api/src/dictionary_snapshot.rs:1203",
       "lang": "rust",
       "pattern": "file_lock::",
       "text": ") -> &'a msime_client_core::file_lock::PrivateDirectory {"
     },
     {
-      "site": "crates/host-api/src/dictionary_snapshot.rs:1475",
+      "site": "crates/host-api/src/dictionary_snapshot.rs:1284",
       "lang": "rust",
       "pattern": "file_lock::",
       "text": "msime_client_core::file_lock::open_private_directory(&active.cache)"
     },
     {
-      "site": "crates/host-api/src/dictionary_snapshot.rs:1482",
+      "site": "crates/host-api/src/dictionary_snapshot.rs:1291",
       "lang": "rust",
       "pattern": "file_lock::",
       "text": "msime_client_core::file_lock::open_private_directory(&staged.user_data)"
     },
     {
-      "site": "crates/host-api/src/dictionary_snapshot.rs:1484",
+      "site": "crates/host-api/src/dictionary_snapshot.rs:1293",
       "lang": "rust",
       "pattern": "file_lock::",
       "text": "msime_client_core::file_lock::open_private_directory(&staged.cache)"
     },
     {
-      "site": "crates/host-api/src/dictionary_snapshot.rs:1486",
+      "site": "crates/host-api/src/dictionary_snapshot.rs:1295",
       "lang": "rust",
       "pattern": "file_lock::",
       "text": "msime_client_core::file_lock::open_private_directory(&staged.dictionaries)"
     },
     {
-      "site": "crates/host-api/src/dictionary_snapshot.rs:1530",
+      "site": "crates/host-api/src/dictionary_snapshot.rs:1334",
       "lang": "rust",
       "pattern": "file_lock::",
       "text": "let _ = msime_client_core::file_lock::remove_private_directory_at("
     },
     {
-      "site": "crates/host-api/src/dictionary_snapshot.rs:1561",
+      "site": "crates/host-api/src/dictionary_snapshot.rs:1365",
       "lang": "rust",
       "pattern": "file_lock::",
       "text": "let _ = msime_client_core::file_lock::rename_private_entry("
     },
     {
-      "site": "crates/host-api/src/dictionary_snapshot.rs:1569",
+      "site": "crates/host-api/src/dictionary_snapshot.rs:1373",
       "lang": "rust",
       "pattern": "file_lock::",
       "text": "let _ = msime_client_core::file_lock::remove_private_directory_at("
     },
     {
-      "site": "crates/host-api/src/dictionary_snapshot.rs:1583",
+      "site": "crates/host-api/src/dictionary_snapshot.rs:1387",
       "lang": "rust",
       "pattern": "file_lock::",
       "text": "let listing = match msime_client_core::file_lock::read_private_directory(&current.directory)"
     },
     {
-      "site": "crates/host-api/src/dictionary_snapshot.rs:1597",
+      "site": "crates/host-api/src/dictionary_snapshot.rs:1401",
       "lang": "rust",
       "pattern": "file_lock::",
       "text": "if msime_client_core::file_lock::rename_private_entry("
     },
     {
-      "site": "crates/host-api/src/dictionary_snapshot.rs:1616",
+      "site": "crates/host-api/src/dictionary_snapshot.rs:1420",
       "lang": "rust",
       "pattern": "file_lock::",
       "text": "match msime_client_core::file_lock::read_private_directory(&replacement.directory) {"
     },
     {
-      "site": "crates/host-api/src/dictionary_snapshot.rs:1633",
+      "site": "crates/host-api/src/dictionary_snapshot.rs:1437",
       "lang": "rust",
       "pattern": "file_lock::",
       "text": "if msime_client_core::file_lock::rename_private_entry("
     },
     {
-      "site": "crates/host-api/src/dictionary_snapshot.rs:1654",
+      "site": "crates/host-api/src/dictionary_snapshot.rs:1458",
       "lang": "rust",
       "pattern": "file_lock::",
       "text": "if msime_client_core::file_lock::rename_private_entry("
     },
     {
-      "site": "crates/host-api/src/dictionary_snapshot.rs:1675",
+      "site": "crates/host-api/src/dictionary_snapshot.rs:1479",
       "lang": "rust",
       "pattern": "file_lock::",
       "text": "msime_client_core::file_lock::remove_private_directory_at(&backup.parent, &backup.name);"
     },
     {
-      "site": "crates/host-api/src/dictionary_snapshot.rs:1733",
-      "lang": "rust",
-      "pattern": "file_lock::",
-      "text": "msime_client_core::file_lock::replace_private_file(&path, &body)"
-    },
-    {
-      "site": "crates/host-api/src/dictionary_snapshot/habits.rs:194",
+      "site": "crates/host-api/src/dictionary_snapshot/habits.rs:139",
       "lang": "rust",
       "pattern": "file_lock::",
       "text": "msime_client_core::file_lock::replace_private_file(destination, &body)"
     },
     {
-      "site": "crates/host-api/src/dictionary_snapshot/habits.rs:367",
+      "site": "crates/host-api/src/dictionary_snapshot/habits.rs:312",
       "lang": "rust",
       "pattern": "file_lock::",
       "text": "msime_client_core::file_lock::replace_private_file(pending, bytes)"

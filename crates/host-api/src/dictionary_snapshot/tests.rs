@@ -396,72 +396,16 @@ fn activation_swaps_all_state_roots_and_consumes_handle() {
 }
 
 #[test]
-fn publication_callback_runs_under_dictionary_maintenance_lease() {
-    use super::publication::msime_client_snapshot_activate_with_publisher;
-    use super::{discard, register, version, DictionaryAccess, Prepared};
-    use std::ffi::CString;
-    use std::path::Path;
-    use std::sync::atomic::{AtomicBool, Ordering};
-
-    static LEASE_HELD: AtomicBool = AtomicBool::new(false);
-    unsafe extern "C" fn reject(bytes: *const u8, length: usize) -> i32 {
-        let raw = unsafe { std::slice::from_raw_parts(bytes, length) };
-        if let Ok(value) = serde_json::from_slice::<serde_json::Value>(raw) {
-            let active = &value[0]["roots"];
-            if let (Some(user), Some(dictionaries)) =
-                (active[0]["path"].as_str(), active[2]["path"].as_str())
-            {
-                let lease = DictionaryAccess::try_session(Path::new(user), Path::new(dictionaries));
-                LEASE_HELD.store(matches!(lease, Ok(None)), Ordering::SeqCst);
-            }
-        }
-        0
-    }
-
-    let active = LearningDevice::new();
-    let staged = LearningDevice::new();
-    let expected = version(&active.options).unwrap();
-    let registered = register(Prepared {
-        directory: tempfile::tempdir().unwrap(),
-        active_options: active.options,
-        options: staged.options,
-        source_version: expected.clone(),
-        keep_local_learning: false,
-    })
-    .unwrap();
-    let handle = registered["handle"].as_u64().unwrap();
-    let response = unsafe {
-        CString::from_raw(msime_client_snapshot_activate_with_publisher(
-            handle,
-            expected.as_ptr(),
-            expected.len(),
-            Some(reject),
-        ))
-    };
-    let result: serde_json::Value = serde_json::from_slice(response.as_bytes()).unwrap();
-    assert_eq!(result["error"], "snapshot activation failed");
-    assert!(LEASE_HELD.load(Ordering::SeqCst));
-    assert_eq!(discard(handle).unwrap()["discarded"], true);
-}
-
-#[test]
 fn snapshot_publication_accepts_engine_staging_without_a_host_handle() {
-    use super::publication::msime_client_snapshot_publish_staged;
-    use super::{DictionaryAccess, Path};
-    use std::ffi::CString;
+    use super::{DictionaryAccess, EngineOptions, Path};
+    use msime_engine::{activate_staged_snapshot, RuntimePaths};
 
-    unsafe extern "C" fn reject(bytes: *const u8, length: usize) -> i32 {
-        let raw = unsafe { std::slice::from_raw_parts(bytes, length) };
-        let value: serde_json::Value = serde_json::from_slice(raw).unwrap();
-        let roots = &value[0]["roots"];
-        let user = Path::new(roots[0]["path"].as_str().unwrap());
-        let dictionaries = Path::new(roots[2]["path"].as_str().unwrap());
-        if matches!(DictionaryAccess::try_session(user, dictionaries), Ok(None)) {
-            -1
-        } else {
-            1
-        }
-    }
+    let paths = |options: &EngineOptions| RuntimePaths {
+        resources: options.resources.clone().into(),
+        user_data: options.user_data.clone().into(),
+        cache: options.cache.clone().into(),
+        dictionaries: options.dictionaries.clone().into(),
+    };
 
     let active = LearningDevice::with_learning();
     let staging = tempfile::tempdir().unwrap();
@@ -476,35 +420,44 @@ fn snapshot_publication_accepts_engine_staging_without_a_host_handle() {
     .unwrap();
     let expected_version = super::version(&active.options).unwrap();
     let call = |version: &str| {
-        let request = serde_json::to_vec(&serde_json::json!({
-            "options": active.host,
-            "scratch": staging.path(),
-            "content_id": content_id,
-            "expected_version": version,
-            "keep_local_learning": true,
-        }))
-        .unwrap();
-        let output = unsafe {
-            CString::from_raw(msime_client_snapshot_publish_staged(
-                request.as_ptr(),
-                request.len(),
-                Some(reject),
-            ))
-        };
-        let response: serde_json::Value = serde_json::from_slice(output.as_bytes()).unwrap();
-        response
+        activate_staged_snapshot(
+            &paths(&active.options),
+            &paths(&staged),
+            version,
+            staged.enabled_schemes,
+            true,
+            |roots| {
+                let value = serde_json::to_value(roots).unwrap();
+                let roots = &value[0]["roots"];
+                let user = Path::new(roots[0]["path"].as_str().unwrap());
+                let dictionaries = Path::new(roots[2]["path"].as_str().unwrap());
+                assert!(matches!(
+                    DictionaryAccess::try_session(user, dictionaries),
+                    Ok(None)
+                ));
+                Err(msime_engine::EngineError::failed(
+                    "snapshot activation failed",
+                ))
+            },
+        )
     };
-    assert_eq!(call(&"0".repeat(64))["error"], "snapshot source changed");
+    assert_eq!(
+        call(&"0".repeat(64)).unwrap_err().to_string(),
+        "snapshot source changed"
+    );
     let session = DictionaryAccess::try_session(
         Path::new(&active.options.user_data),
         Path::new(&active.options.dictionaries),
     )
     .unwrap()
     .unwrap();
-    assert_eq!(call(&expected_version)["error"], "snapshot access busy");
+    assert_eq!(
+        call(&expected_version).unwrap_err().code(),
+        msime_engine::ErrorCode::Busy
+    );
     drop(session);
     assert_eq!(
-        call(&expected_version)["error"],
+        call(&expected_version).unwrap_err().to_string(),
         "snapshot activation failed"
     );
     assert_eq!(super::version(&active.options).unwrap(), expected_version);

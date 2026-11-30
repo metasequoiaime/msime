@@ -41,7 +41,6 @@ type hostAPITransport struct {
 	snapshotDiscard       func(uint64) *byte
 	snapshotActivate      func(uint64, *byte, uintptr) *byte
 	snapshotPublish       func(uint64, *byte, uintptr, uintptr) *byte
-	snapshotPublishStaged func(*byte, uintptr, uintptr) *byte
 	translationGlossSave  func(*byte, uintptr, *byte, uintptr) *byte
 	candidateGlossRequest func(*byte, uintptr, *byte, uintptr) *byte
 	engine                *engine.Engine
@@ -92,7 +91,13 @@ func openHostAPI(path string, lib library) (Transport, error) {
 		_ = lib.close()
 		return nil, fmt.Errorf("rust: msime_client_abi_version is %d, want 3", got)
 	}
-	if bind(&t.snapshotPublishStaged, "msime_client_snapshot_publish_staged") != nil {
+	selected, err := engine.Open(path)
+	if err != nil {
+		_ = lib.close()
+		return nil, fmt.Errorf("rust: open Engine from host-api: %w", err)
+	}
+	t.engine = selected
+	if uint16(selected.ABIVersion()) < 22 {
 		if err := bind(&t.snapshotPrepare, "msime_client_snapshot_prepare"); err != nil {
 			_ = lib.close()
 			return nil, err
@@ -108,12 +113,6 @@ func openHostAPI(path string, lib library) (Transport, error) {
 			}
 		}
 	}
-	selected, err := engine.Open(path)
-	if err != nil {
-		_ = lib.close()
-		return nil, fmt.Errorf("rust: open Engine from host-api: %w", err)
-	}
-	t.engine = selected
 	if uint16(selected.ABIVersion()) < 4 {
 		if err := bind(&t.snapshotVersion, "msime_client_snapshot_version"); err != nil {
 			_ = lib.close()
@@ -167,7 +166,7 @@ func (t *hostAPITransport) ScriptModuleValidator() svc.ScriptModuleValidator {
 // SnapshotProcessor 返回同一份 host-api 镜像的快照准备与激活适配器。
 func (t *hostAPITransport) SnapshotProcessor() svc.SnapshotProcessor {
 	processor := &hostSnapshotProcessor{host: t}
-	if t.snapshotPublishStaged != nil {
+	if t.engine != nil && uint16(t.engine.ABIVersion()) >= 22 {
 		processor.stage = t.engine.SnapshotStage
 	}
 	if t.engine != nil && uint16(t.engine.ABIVersion()) >= 4 {
