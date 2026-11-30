@@ -10,10 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"msime/core/base/sjson"
 	"msime/core/dictionary/snapshot"
 	"msime/core/engine"
-	"msime/core/prefs"
 	"msime/settings-nsgo/internal/hostenv"
 )
 
@@ -60,13 +58,6 @@ func TestHostLibraryStagesAndPublishesSnapshot(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, expected, _ := snapshot.SplitLocalVersion(local)
-	options, err := sjson.Marshal(map[string]any{
-		"api_version": 1, "preferences": prefs.DefaultPreferences(), "resources": paths.Resources,
-		"user_data": paths.UserData, "cache": paths.Cache, "dictionaries": paths.Dictionaries,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
 	scratch, discard, err := snapshot.CreateStagingDirectory(makeDirectory("staging"), paths)
 	if err != nil {
 		t.Fatal(err)
@@ -97,18 +88,7 @@ func TestHostLibraryStagesAndPublishesSnapshot(t *testing.T) {
 	if err := snapshot.WriteActivationReceipt(staged.UserData, receipt); err != nil {
 		t.Fatal(err)
 	}
-	payload, err := sjson.Marshal(snapshotPublishStagedRequest{
-		Options: options, Scratch: scratch, ContentID: contentID, ExpectedVersion: expected,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	ptr, length := bytesArgForSnapshot(payload)
-	raw, err := takeCString(host.snapshotPublishStaged(ptr, length, snapshotPublishCallback()), host.free)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := decodeSnapshotResponse(raw); err != nil {
+	if err := host.engine.SnapshotActivate(engine.SnapshotStagePaths(paths), staged, expected, 1, false, publishSnapshot); err != nil {
 		t.Fatal(err)
 	}
 	activated, err := host.engine.ReadSnapshotLocalVersion(paths)

@@ -165,6 +165,8 @@ Linux 的静态 G1 表同时链接系统 `libm`，满足 runtime 中 `rink-core`
 
 `Library.SnapshotStage` 通过 Go 回调把状态记录交给 Engine，在独占新目录中创建词库代次并返回四个根目录。回调返回 0 表示 EOF，负数表示流失败。
 
+`Library.SnapshotActivate` 复核源摘要并把学习数据合入暂存代次。Go 回调借用活动目录与暂存目录，在同一份维护租约内完成发布与回执换入。
+
 ## ABI 1.6：表情目录
 
 `Library.EmojiCatalog` 让 Engine 读取本地表情、颜文字和符号目录。请求和返回值沿用 `emoji_catalog_request` 的 JSON，插件符号组仍由宿主回退处理。

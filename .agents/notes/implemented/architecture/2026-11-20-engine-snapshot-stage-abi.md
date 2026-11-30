@@ -23,4 +23,4 @@ Status: implemented
 - Engine C ABI 升到 1.5，Go binding 支持动态和静态装载，cbindgen 头文件和 C 示例通过 macOS 构建机检查。
 - 桌面设置进程直接调用 Engine 暂存。Go 选取当前版本的内置资源清单，或会话路径对应的当前、上一或历史更新清单。按实际发货子集验证文件，以完整清单计算 `content_id`。临时目录由 Go 创建和清理，回执先写到暂存用户根。
 - Go 核对进入 Engine 的流和队列完整文件摘要。页眉、页尾和校验用的 `entry` 不交给 Engine。未知词库的合法外来记录占快照记录数，跳过这类记录后仍须核对条数，再向 Engine 报 EOF。
-- 新桌面路径不分配旧 Host API 准备句柄。激活时把暂存根交给 `msime_client_snapshot_publish_staged`，由同一维护租约复核源版本并携带学习数据。Go 回调执行目录换入。下一步把这段激活所需的 Engine 原语移出 Host API，见[目录换入](../../proposed/architecture/2026-11-30-go-snapshot-activation.md)。
+- 新桌面路径把暂存结果交给 `msime_engine_snapshot_activate`，由 Engine 持有换入期间的维护租约，Go 完成目录发布。见[目录换入](2026-11-30-go-snapshot-activation.md)。

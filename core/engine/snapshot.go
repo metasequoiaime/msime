@@ -23,3 +23,8 @@ func (engine *Engine) SnapshotStage(paths SnapshotStagePaths, generation, conten
 	}
 	return SnapshotStagePaths{Resources: staged.Resources, UserData: staged.UserData, Cache: staged.Cache, Dictionaries: staged.Dictionaries}, nil
 }
+
+// SnapshotActivate 由 Engine 携带学习数据并持有换入期间的维护租约。
+func (engine *Engine) SnapshotActivate(active, staged SnapshotStagePaths, expected string, schemes uint32, keepLocalLearning bool, publish func([]byte) error) error {
+	return engine.library.SnapshotActivate(msimeengine.Paths(active), msimeengine.Paths(staged), expected, msimeengine.SchemeSet(schemes), keepLocalLearning, publish)
+}

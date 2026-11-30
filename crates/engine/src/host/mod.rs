@@ -9,6 +9,8 @@ pub mod dictionary_lookup;
 pub mod glosses;
 pub mod options;
 pub mod session;
+pub mod snapshot;
+pub(crate) mod snapshot_activation;
 #[cfg(test)]
 mod tests;
 pub mod text;
