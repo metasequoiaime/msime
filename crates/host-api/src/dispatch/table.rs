@@ -1,4 +1,4 @@
-//! The built-in method table: one row per C export the dispatcher adapts, each under the same `#[cfg]` as the export itself, and the explicit list of exports it does not adapt.
+//! 内置方法表：为 dispatcher 适配的每个 C 导出各保留一行，并为少数已退役 C 导出的内部 wire 方法保留显式行。C 导出行使用与导出相同的 `#[cfg]`，下面的显式列表记录 dispatcher 不适配的 C 导出。
 //!
 //! A row spells out everything the wire needs and nothing is inferred from parameter names: the params shape, each argument's name (the C parameter name, without its `_length` companion) and encoding, what the export returns, whether it runs as a job, how a running job is cancelled, whether it accepts a session store and whether it writes preferences. `dispatch.describe` reports the rows as written. The parity test in `parity.rs` checks by text that every export is either a row here or excluded below.
 
@@ -276,7 +276,6 @@ pub(crate) const SESSION_EXPORTS: &[&str] = &[
     "ai_request_for_query",
     "all_candidates",
     "apply_cloud_response",
-    "apply_online_candidate",
     "apply_online_candidates",
     "apply_translations",
     "balance_paired_punctuation_after_auto_close",

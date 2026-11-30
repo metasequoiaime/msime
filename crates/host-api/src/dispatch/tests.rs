@@ -647,7 +647,6 @@ fn rows_carry_the_contract_flags() {
         "cloud_sync",
         "dictionary_sync",
         "local_translation",
-        "local_translation_batch",
         "local_translation_query",
     ] {
         assert_eq!(row(name).job, Job::Required, "{name}");
@@ -661,7 +660,6 @@ fn rows_carry_the_contract_flags() {
         "test_api_credential",
         "test_voice_credential",
         "ai_models",
-        "ai_test",
         "mcp_install",
         "resource_pack_check_grammar_updates",
         "community_skin_install",
@@ -716,7 +714,6 @@ fn rows_carry_the_contract_flags() {
             "account_chat_stream",
             "ai_skin_generate",
             "local_translation",
-            "local_translation_batch",
             "local_translation_query"
         ]
     );
@@ -726,7 +723,6 @@ fn rows_carry_the_contract_flags() {
         ("voice_local_model_install", Cancel::VoiceModel),
         ("resource_pack_install", Cancel::ResourcePack),
         ("local_translation", Cancel::LocalTranslation),
-        ("local_translation_batch", Cancel::LocalTranslation),
         ("local_translation_query", Cancel::LocalTranslation),
         ("account", Cancel::AccountGoogleLogin),
     ] {
@@ -737,7 +733,7 @@ fn rows_carry_the_contract_flags() {
             .iter()
             .filter(|row| row.cancel != Cancel::None)
             .count(),
-        8
+        7
     );
 }
 

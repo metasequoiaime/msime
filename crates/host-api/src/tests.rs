@@ -9,6 +9,26 @@ mod deferred_candidate_identity;
 mod local_translation;
 mod mobile_clipboard_retention;
 
+fn apply_online_candidate_batch(
+    handle: u64,
+    query: impl AsRef<[u8]>,
+    candidate: &str,
+    source: u8,
+) -> Value {
+    let query = query.as_ref();
+    let candidates = serde_json::to_vec(&json!([candidate])).unwrap();
+    read(unsafe {
+        msime_client_apply_online_candidates(
+            handle,
+            query.as_ptr(),
+            query.len(),
+            candidates.as_ptr(),
+            candidates.len(),
+            source,
+        )
+    })
+}
+
 #[test]
 fn telemetry_test_origin_rejects_before_storage_or_network() {
     use crate::ffi::reporting::*;
@@ -11682,16 +11702,7 @@ fn cloud_response_boundary_guards_identity_permission_and_buffers() {
     let before = read(msime_client_view(handle))["value"].clone();
     assert!(!before["candidates"].as_array().unwrap().is_empty());
     for candidate in ["", "bad\nvalue"] {
-        let result = read(unsafe {
-            crate::ffi::candidates::apply_online_candidate(
-                handle,
-                query.as_ptr(),
-                query.len(),
-                candidate.as_ptr(),
-                candidate.len(),
-                0,
-            )
-        });
+        let result = apply_online_candidate_batch(handle, &query, candidate, 0);
         assert_eq!(result["value"]["applied"], false);
         assert_eq!(result["value"]["view"], before);
     }
@@ -11766,16 +11777,7 @@ fn cloud_candidate_requires_an_existing_local_candidate_page() {
     assert_eq!(candidates[0]["source"], 15);
     assert_eq!(candidates[0]["text"], "☁");
     let candidate = "你好";
-    let result = read(unsafe {
-        crate::ffi::candidates::apply_online_candidate(
-            handle,
-            query.as_ptr(),
-            query.len(),
-            candidate.as_ptr(),
-            candidate.len(),
-            0,
-        )
-    });
+    let result = apply_online_candidate_batch(handle, &query, candidate, 0);
     assert_eq!(result["value"]["applied"], true);
     assert_eq!(result["value"]["view"]["candidates"][0]["text"], "你好");
     assert_eq!(result["value"]["view"]["candidates"][0]["source"], 2);
@@ -11783,94 +11785,35 @@ fn cloud_candidate_requires_an_existing_local_candidate_page() {
 }
 
 #[test]
-fn single_online_candidate_rejects_unknown_source() {
+fn direct_cloud_callbacks_follow_a_pending_disable() {
     let dir = tempfile::tempdir().unwrap();
     let preferences = Preferences {
         scheme: InputScheme::Quanpin,
         cloud_candidates: true,
         ..chinese_preferences()
     };
-    let handle = test_host_with_pinyin_fixture(dir.path(), preferences);
+    let handle = test_host_with_pinyin_fixture(dir.path(), preferences.clone());
     read(msime_client_focus(handle, true));
     for byte in b"nihao" {
         read(msime_client_character(handle, *byte, false));
     }
-    let query = read(msime_client_online_query(handle))["value"].to_string();
-    let candidate = "合成候选";
-    let result = read(unsafe {
-        crate::ffi::candidates::apply_online_candidate(
-            handle,
-            query.as_ptr(),
-            query.len(),
-            candidate.as_ptr(),
-            candidate.len(),
-            2,
-        )
-    });
-    assert_eq!(result["ok"], false, "{result}");
-    assert_eq!(result["error"], "invalid online candidate source");
+    let old_query = read(msime_client_online_query(handle))["value"].clone();
+    assert_eq!(old_query["cloud_candidates"], true);
+    let before = read(msime_client_view(handle))["value"].clone();
+    assert!(!before["candidates"].as_array().unwrap().is_empty());
+
+    let disabled = Preferences {
+        cloud_candidates: false,
+        ..preferences
+    };
+    assert_eq!(update(handle, 1, &disabled)["value"]["deferred"], true);
+    let after_disable = read(msime_client_view(handle))["value"].clone();
+
+    let query = old_query.to_string();
+    let result = apply_online_candidate_batch(handle, &query, "云候选", 0);
+    assert_eq!(result["value"]["applied"], false);
+    assert_eq!(result["value"]["view"], after_disable);
     read(msime_client_destroy(handle));
-}
-
-#[test]
-fn direct_cloud_callbacks_follow_a_pending_disable() {
-    for batch in [false, true] {
-        let dir = tempfile::tempdir().unwrap();
-        let preferences = Preferences {
-            scheme: InputScheme::Quanpin,
-            cloud_candidates: true,
-            ..chinese_preferences()
-        };
-        let handle = test_host_with_pinyin_fixture(dir.path(), preferences.clone());
-        read(msime_client_focus(handle, true));
-        for byte in b"nihao" {
-            read(msime_client_character(handle, *byte, false));
-        }
-        let old_query = read(msime_client_online_query(handle))["value"].clone();
-        assert_eq!(old_query["cloud_candidates"], true);
-        let before = read(msime_client_view(handle))["value"].clone();
-        assert!(!before["candidates"].as_array().unwrap().is_empty());
-
-        let disabled = Preferences {
-            cloud_candidates: false,
-            ..preferences
-        };
-        assert_eq!(update(handle, 1, &disabled)["value"]["deferred"], true);
-        let after_disable = read(msime_client_view(handle))["value"].clone();
-
-        let query = old_query.to_string();
-        let result = if batch {
-            let candidates = serde_json::to_vec(&json!(["云候选"])).unwrap();
-            read(unsafe {
-                msime_client_apply_online_candidates(
-                    handle,
-                    query.as_ptr(),
-                    query.len(),
-                    candidates.as_ptr(),
-                    candidates.len(),
-                    0,
-                )
-            })
-        } else {
-            let candidate = "云候选";
-            read(unsafe {
-                crate::ffi::candidates::apply_online_candidate(
-                    handle,
-                    query.as_ptr(),
-                    query.len(),
-                    candidate.as_ptr(),
-                    candidate.len(),
-                    0,
-                )
-            })
-        };
-        assert_eq!(result["value"]["applied"], false, "batch={batch}: {result}");
-        assert_eq!(
-            result["value"]["view"], after_disable,
-            "batch={batch}: {result}"
-        );
-        read(msime_client_destroy(handle));
-    }
 }
 
 #[test]
@@ -12521,33 +12464,9 @@ fn ai_queries_and_delivery_follow_pending_preferences() {
     for byte in b"nihaoshijie" {
         read(msime_client_character(handle, *byte, false));
     }
-    let apply = |query: &Value, batch: bool| {
+    let apply = |query: &Value| {
         let query = query.to_string();
-        if batch {
-            let candidates = serde_json::to_vec(&json!(["合成候选"])).unwrap();
-            read(unsafe {
-                msime_client_apply_online_candidates(
-                    handle,
-                    query.as_ptr(),
-                    query.len(),
-                    candidates.as_ptr(),
-                    candidates.len(),
-                    1,
-                )
-            })
-        } else {
-            let candidate = "合成候选".as_bytes();
-            read(unsafe {
-                crate::ffi::candidates::apply_online_candidate(
-                    handle,
-                    query.as_ptr(),
-                    query.len(),
-                    candidate.as_ptr(),
-                    candidate.len(),
-                    1,
-                )
-            })
-        }
+        apply_online_candidate_batch(handle, &query, "合成候选", 1)
     };
     let original = read(msime_client_online_query(handle))["value"].clone();
     assert_eq!(original["ai_eligible"], true);
@@ -12607,13 +12526,11 @@ fn ai_queries_and_delivery_follow_pending_preferences() {
                 host_ai_candidate_limit(preferences.ai_assistant.candidate_limit)
             );
         }
-        for batch in [false, true] {
-            assert_eq!(apply(&old, batch)["value"]["applied"], false);
-        }
+        assert_eq!(apply(&old)["value"]["applied"], false);
     }
     let current = read(msime_client_online_query(handle))["value"].clone();
     let before_ai = read(msime_client_view(handle))["value"].clone();
-    assert_eq!(apply(&current, true)["value"]["applied"], true);
+    assert_eq!(apply(&current)["value"]["applied"], true);
     let after_ai = read(msime_client_view(handle))["value"].clone();
     assert_ne!(after_ai["generation"], before_ai["generation"]);
     read(msime_client_destroy(handle));
@@ -20997,7 +20914,6 @@ fn notice_abi_serves_the_cached_feed_with_rendered_html_and_dismissals() {
     let items = after["value"]["items"].as_array().unwrap();
     assert_eq!(items.len(), 1);
     assert_eq!(items[0]["id"], "1");
-
 }
 
 #[test]
@@ -21094,7 +21010,6 @@ fn update_background_abi_is_off_in_dev_builds_and_pending_reads_the_record() {
         }
     }
 }
-
 
 /// 合成的桌面词库锁：`msime-pinyin.db` 与 `msime-english.db` 是可以复制进代次的 SQLite 小库，另有日文词典与两份 Mozc 许可文本这一组 macOS 按需下载的文件。文件写在 `resources` 里，清单按实际内容计算长度与 SHA-256。
 pub(crate) fn synthetic_desktop_lock(resources: &Path) -> ResourceSet {
@@ -24854,17 +24769,7 @@ fn english_online_host_builds_explicit_requests_and_revokes_them_immediately() {
         assert_eq!(payload["mode"], "english");
         assert_eq!(payload["input"], "accessability");
         let query_bytes = serde_json::to_vec(&query).unwrap();
-        let candidate = b"accessibility";
-        let applied = read(unsafe {
-            crate::ffi::candidates::apply_online_candidate(
-                handle,
-                query_bytes.as_ptr(),
-                query_bytes.len(),
-                candidate.as_ptr(),
-                candidate.len(),
-                1,
-            )
-        });
+        let applied = apply_online_candidate_batch(handle, &query_bytes, "accessibility", 1);
         assert_eq!(applied["value"]["applied"], true, "{applied}");
         assert!(applied["value"]["view"]["candidates"]
             .as_array()
@@ -24881,16 +24786,8 @@ fn english_online_host_builds_explicit_requests_and_revokes_them_immediately() {
             .iter()
             .any(|row| row["text"] == "accessibility"));
         assert_eq!(
-            read(unsafe {
-                crate::ffi::candidates::apply_online_candidate(
-                    handle,
-                    query_bytes.as_ptr(),
-                    query_bytes.len(),
-                    candidate.as_ptr(),
-                    candidate.len(),
-                    1,
-                )
-            })["value"]["applied"],
+            apply_online_candidate_batch(handle, &query_bytes, "accessibility", 1)["value"]
+                ["applied"],
             false
         );
         preferences.english_online_candidates = true;
@@ -24901,16 +24798,8 @@ fn english_online_host_builds_explicit_requests_and_revokes_them_immediately() {
         assert!(!descriptor(&query)["value"].is_null());
         let query_bytes = serde_json::to_vec(&query).unwrap();
         assert_eq!(
-            read(unsafe {
-                crate::ffi::candidates::apply_online_candidate(
-                    handle,
-                    query_bytes.as_ptr(),
-                    query_bytes.len(),
-                    candidate.as_ptr(),
-                    candidate.len(),
-                    1,
-                )
-            })["value"]["applied"],
+            apply_online_candidate_batch(handle, &query_bytes, "accessibility", 1)["value"]
+                ["applied"],
             true,
             "不支持英文的云服务不能阻止 AI 回答"
         );
