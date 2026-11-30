@@ -288,7 +288,7 @@ func TestAccountLegacyLogoutUsesGoAfterAdoption(t *testing.T) {
 	}
 }
 
-func TestAccountDeleteUsesGoAndClearsSession(t *testing.T) {
+func TestAccountDeleteClearsSessionEvenWhenVoiceCleanupIsRateLimited(t *testing.T) {
 	directory := t.TempDir()
 	if err := account.NewFileSessionStorage(directory, account.NativeLayout).Save(account.SavedSession{
 		Tokens: account.Tokens{
@@ -299,11 +299,37 @@ func TestAccountDeleteUsesGoAndClearsSession(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
+	if err := account.NewAnonymousSessionStorage(directory).Save(account.SavedSession{
+		Tokens: account.Tokens{
+			AccessToken: strings.Repeat("e", 64), RefreshToken: strings.Repeat("f", 64), TokenType: "Bearer", ExpiresIn: 3600,
+			User: account.User{ID: "synthetic-anonymous"},
+		},
+		ExpiresAtUnixMS: uint64(time.Now().Add(time.Hour).UnixMilli()),
+	}); err != nil {
+		t.Fatal(err)
+	}
 	network := pluginInstallTestNetwork(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodDelete || r.URL.Path != "/v1/users/me" || r.Header.Get("Authorization") != "Bearer "+strings.Repeat("a", 64) {
-			t.Errorf("unexpected delete request: method=%s path=%s authorization=%q", r.Method, r.URL.Path, r.Header.Get("Authorization"))
+		if r.Method != http.MethodDelete {
+			t.Error("unexpected delete request method")
 		}
-		w.WriteHeader(http.StatusNoContent)
+		switch r.URL.Path {
+		case "/v1/users/me":
+			if r.Header.Get("Authorization") != "Bearer "+strings.Repeat("a", 64) {
+				t.Error("account deletion used the wrong session")
+			}
+			w.WriteHeader(http.StatusNoContent)
+		case "/v1/users/me/data":
+			if r.Header.Get("Authorization") != "Bearer "+strings.Repeat("e", 64) {
+				t.Error("voice cleanup used the wrong session")
+			}
+			if _, err := os.Stat(filepath.Join(directory, account.AccountSessionFile)); !os.IsNotExist(err) {
+				t.Error("voice cleanup started before the login session was cleared")
+			}
+			w.Header().Set("Retry-After", "60")
+			w.WriteHeader(http.StatusTooManyRequests)
+		default:
+			t.Errorf("unexpected delete request path: %s", r.URL.Path)
+		}
 	})
 	fallback := &accountRustRecorder{}
 	raw := accountRequestCall(&Request{
@@ -311,7 +337,7 @@ func TestAccountDeleteUsesGoAndClearsSession(t *testing.T) {
 		Method: "account",
 		Params: []byte(`{"directory":"` + directory + `","action":{"operation":"delete"}}`),
 	}, &Deps{Network: network, Rust: fallback})
-	if string(raw) != `{"ok":true,"value":null}` || fallback.called {
+	if string(raw) != `{"ok":true,"value":{"voice_samples":{"error":"account_rate_limited","ok":false,"retry_after_seconds":60}}}` || fallback.called {
 		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
 	}
 	if _, err := os.Stat(filepath.Join(directory, account.AccountSessionFile)); !os.IsNotExist(err) {
@@ -436,7 +462,7 @@ func TestAccountLegacyDeleteUsesGoAfterAdoption(t *testing.T) {
 		Method: "account",
 		Params: []byte(`{"directory":"` + directory + `","legacy_directory":"` + legacy + `","action":{"operation":"delete"}}`),
 	}, &Deps{Network: network, Rust: fallback})
-	if string(raw) != `{"ok":true,"value":null}` || fallback.called {
+	if string(raw) != `{"ok":true,"value":{"voice_samples":{"ok":true}}}` || fallback.called {
 		t.Fatalf("legacy response=%s, rust=%v", raw, fallback.called)
 	}
 	if _, err := os.Stat(filepath.Join(directory, account.AccountSessionFile)); !os.IsNotExist(err) {

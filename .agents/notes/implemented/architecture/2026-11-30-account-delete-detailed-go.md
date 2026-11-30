@@ -14,7 +14,7 @@ Status: implemented
 
 重新登录在刷新锁内再次确认匿名身份没有被其他进程替换，身份变化时不发布这次登录得到的会话。
 
-`session_store` 移动宿主、无网络时的 Rust 回退和 `MSIME_CORE_ROUTE=account=rust` 保持原有边界。旧 `delete` 的错误语义和返回形状也不在本片扩大范围，旧迁移的取舍见[账号删除操作接入 Go](2026-11-30-account-delete-go.md)。
+`session_store` 移动宿主、无网络时的 Rust 回退和 `MSIME_CORE_ROUTE=account=rust` 保持原有边界。[旧的账号删除入口](2026-11-30-account-delete-go.md)也共用语音清理，主账号请求继续使用普通错误映射。
 
 ## Alternatives considered
 
