@@ -155,7 +155,6 @@ pub mod ios_settings;
 pub mod lifecycle;
 pub mod local_translation;
 pub mod mcp;
-pub mod moderation;
 pub mod pack_downloads;
 pub mod plugins;
 pub mod providers;
