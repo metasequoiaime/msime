@@ -21184,10 +21184,6 @@ fn notice_abi_serves_the_cached_feed_with_rendered_html_and_dismissals() {
     assert_eq!(items.len(), 1);
     assert_eq!(items[0]["id"], "1");
 
-    let markdown = "[x](javascript:alert(1)) *y*";
-    // SAFETY: the buffer outlives the call and its length is exact.
-    let html = read(unsafe { msime_client_markdown_to_html(markdown.as_ptr(), markdown.len()) });
-    assert_eq!(html["value"], "<p>x <em>y</em></p>\n");
 }
 
 #[test]

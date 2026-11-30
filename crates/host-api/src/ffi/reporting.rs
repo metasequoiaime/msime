@@ -20,7 +20,6 @@ pub use consent::msime_client_telemetry_consent;
 const MAX_REQUEST_BYTES: usize = 16 * 1024;
 /// A crash request carries a message and a stack the host has not trimmed yet.
 const MAX_CRASH_REQUEST_BYTES: usize = 256 * 1024;
-const MAX_MARKDOWN_BYTES: usize = 256 * 1024;
 
 unsafe fn document<T: serde::de::DeserializeOwned>(
     pointer: *const u8,
@@ -536,7 +535,7 @@ fn app_channel() -> NoticeChannel {
     NoticeChannel::App
 }
 
-/// The live notices for this host that the user has not dismissed, newest first: `{items:[{id,title,body,html,targets,channels,published_at}]}`, where `html` is the body rendered by `msime_client_markdown_to_html`. Request: `{directory, platform, channel?}` (`channel` defaults to `app`). Uses the copy cached under `directory` when the feed was requested less than a minute ago, and that copy when the request fails. Blocks on the network: call off the input thread, when the settings window or app home opens.
+/// The live notices for this host that the user has not dismissed, newest first: `{items:[{id,title,body,html,targets,channels,published_at}]}`, where `html` uses the shared Markdown renderer. Request: `{directory, platform, channel?}` (`channel` defaults to `app`). Uses the copy cached under `directory` when the feed was requested less than a minute ago, and that copy when the request fails. Blocks on the network: call off the input thread, when the settings window or app home opens.
 /// # Safety
 /// `request` points to `length` readable UTF-8 JSON bytes. Null is rejected.
 #[no_mangle]
@@ -683,30 +682,5 @@ pub unsafe extern "C" fn msime_client_notice_dismiss(
             .dismiss(&request.id)
             .map(|()| Value::Bool(true))
             .map_err(|error| error.to_string())
-    })
-}
-
-/// Renders simple Markdown (a notice body) to HTML for a rich-text view: raw HTML in the source is escaped, only http, https and mailto links are kept, and images become links instead of being loaded. Value is the HTML string.
-/// # Safety
-/// `text` points to `length` readable UTF-8 bytes. Null is rejected.
-#[no_mangle]
-pub unsafe extern "C" fn msime_client_markdown_to_html(
-    text: *const u8,
-    length: usize,
-) -> *mut c_char {
-    response(|| {
-        // SAFETY: guaranteed by the documented caller contract.
-        unsafe {
-            with_bounded_bytes(
-                text,
-                length,
-                MAX_MARKDOWN_BYTES,
-                "invalid text buffer",
-                |bytes| {
-                    let text = std::str::from_utf8(bytes).map_err(|_| "invalid text encoding")?;
-                    Ok(Value::String(markdown_to_html(text)))
-                },
-            )
-        }
     })
 }
