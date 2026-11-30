@@ -18,7 +18,7 @@
 #define MSIME_ENGINE_ABI_MAJOR 1
 
 // ABI 次版本，每次追加加一。调用方可以按 `msime_engine_abi_version()` 判断运行时的库有没有某个后加的函数。
-#define MSIME_ENGINE_ABI_MINOR 22
+#define MSIME_ENGINE_ABI_MINOR 21
 
 // 成功。
 #define MSIME_ENGINE_OK 0
@@ -1000,12 +1000,6 @@ typedef struct msime_engine_candidate {
   struct msime_engine_str corrected_from;
 } msime_engine_candidate;
 
-// 借用 UTF-8 JSON 数组，顺序为活动代次和暂存代次；每组有 resources 和顺序为 user、cache、dictionaries 的 roots。
-// 每个 root 含 path、Unix 下还含 fd。返回 1 表示完成发布。
-typedef int32_t (*msime_engine_snapshot_publish_callback)(void *user_data,
-                                                          const uint8_t *json,
-                                                          size_t length);
-
 #ifdef __cplusplus
 extern "C" {
 #endif // __cplusplus
@@ -1784,21 +1778,6 @@ int32_t msime_engine_clear_position(struct msime_engine_session *session,
                                     uint64_t revision,
                                     uint32_t index,
                                     struct msime_engine_result *result);
-
-// ABI 1.22 起。在同一独占维护租约内复核源修订号、合并应保留的本机学习并发布暂存代次。
-// 租约忙返回 BUSY，失败时暂存代次归调用方清理。
-//
-// # Safety
-// 路径结构按 struct_size 可读，expected 指向 expected_len 字节。
-// 回调只在此调用期间借用 JSON 与目录描述符，不得重入 Engine、关闭描述符或跨边界展开栈。
-int32_t msime_engine_snapshot_activate(const struct msime_engine_paths *active,
-                                       const struct msime_engine_paths *staged,
-                                       const char *expected,
-                                       size_t expected_len,
-                                       uint32_t schemes,
-                                       uint8_t keep_local_learning,
-                                       msime_engine_snapshot_publish_callback publish,
-                                       void *user_data);
 
 // ABI 1.2 起。打开进程唯一的事件 spool。`config_json` 是 UTF-8 的 JSON 对象 `{dir, preferences_dir?, statistics?}`：`dir` 是 spool 目录（绝对路径），段写在 `<dir>/v1/tmp` 再改名进 `<dir>/v1/ready`，两级目录不在时建出来（Unix 上只给本用户），路径上任何一级是符号链接（受信任的系统别名除外）都拒绝；`preferences_dir` 是读遥测同意的偏好目录（绝对路径，里面的 `preferences.json`），省略或为 `null` 时一行遥测都不写；`statistics` 是打字统计的两种记录写不写，省略或为 `null` 时写。没有别的键。`ready/` 里的段合计不超过 1 MiB，写新段之前从最旧的删起，丢掉的记在下一段的第一行 `spool_dropped`。
 //

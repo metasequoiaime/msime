@@ -12,10 +12,6 @@ use msime_client_core::resources::{ResourceSet, ResourceStore};
 use msime_client_services::account::{
     AccountDictionarySnapshotRestore, AccountError, BackendAccountClient,
 };
-use msime_engine::host::snapshot::{
-    carry_learning_for_host, learning_json, learning_records, record_id as snapshot_record_id,
-    snapshot_safe, SnapshotLearning, LOCAL_ONLY_KINDS,
-};
 use msime_engine::host::{
     cached_dictionary_state_revision, dictionary_state_revision, stage_dictionary_state,
     EngineOptions, Session, SnapshotReadError,
@@ -58,7 +54,7 @@ struct Prepared {
     active_options: EngineOptions,
     options: EngineOptions,
     source_version: String,
-    /// 激活时把本机即将换下来的这一代学到的东西并进新的一代，见 [`carry_learning_for_host`]。
+    /// 激活时把本机即将换下来的这一代学到的东西并进新的一代，见 [`carry_local_learning`]。
     keep_local_learning: bool,
 }
 
@@ -71,7 +67,7 @@ struct PrepareRequest {
     records: usize,
     #[serde(default)]
     activation_id: Option<String>,
-    /// 激活时保留本机学到的东西（[`carry_learning_for_host`]）；缺省为假，整份换成快照里的那份。
+    /// 激活时保留本机学到的东西（[`carry_local_learning`]）；缺省为假，整份换成快照里的那份。
     #[serde(default)]
     keep_local_learning: bool,
 }
@@ -490,11 +486,15 @@ fn inspect_snapshot_reader(reader: impl io::Read) -> Result<SnapshotMetadata, &'
     })
 }
 
+/// 云同步还不收、云端快照里因此没有的个人词库种类（新世纪五笔，计划第 8 节）。云同步上传的快照（[`export_local_snapshot`] 不带 `include_learning`）不写它们，云同步「下载」整份换上云端快照时从旧的一代原样带过去（[`carry_local_learning`]），两处读的都是这一张表。打开新世纪的云同步时从这里去掉。
+const LOCAL_ONLY_KINDS: [msime_engine::host::DictionaryKind; 1] =
+    [msime_engine::host::DictionaryKind::WubiXsj];
+
 /// 把本机用户词库写成与 `GET /v1/users/me/dictionary/snapshot` 相同的 NDJSON（`msime-dictionary-snapshot` 第 1 版：header、每个词一条 `entry` 和一条同权重的 `overlay`、footer 带正文 SHA-256），写完再用 [`inspect_snapshot`] 按云端格式校验一遍，返回同样的元数据。
 ///
 /// 这是离线导出：不需要登录，修订号固定为 1。调用方已经持有词库的会话访问权。
 ///
-/// 新世纪五笔（`wubixsj`，[`LOCAL_ONLY_KINDS`]）的词只在 `include_learning` 为真（本地备份）时写进去：云同步上传用的是为假的那份，服务端还不收这个种类。云同步「下载」时它们靠 [`carry_learning_for_host`] 留在本机。
+/// 新世纪五笔（`wubixsj`，[`LOCAL_ONLY_KINDS`]）的词只在 `include_learning` 为真（本地备份）时写进去：云同步上传用的是为假的那份，服务端还不收这个种类。云同步「下载」时它们靠 [`carry_local_learning`] 留在本机。
 ///
 /// `include_learning` 为真时（本地备份用，云同步不用）在用户的词之后再写输入记录：Engine 日志里的学习调权和删除记录写成 `overlay`（学习调权 `user_inserted:false`，删除记录 `deleted:true`），固定位置写成 `position`，选词计数写成 `selection`，都是这个格式第 1 版本来就有的记录，旧版本恢复时照样认得。快照格式装不下的行（编码或词含换行、制表符，位置不在 1 到 5，总记录数超出上限）跳过并计入 `learning_skipped`，选词计数截到 0 到 10。返回值多出 `learning`（写进去的输入记录条数）和 `learning_skipped`。日志整体读不出来时只导出词，`learning` 为 0，原因在 `learning_error`。为假时输出与加这个参数之前逐字节相同。
 pub(crate) fn export_local_snapshot(
@@ -566,12 +566,16 @@ pub(crate) fn export_local_snapshot(
     let mut learning_error = None;
     let learning = if include_learning {
         Some(
-            learning_records(options, MAX_SNAPSHOT_RECORDS - 1 - rows.len() * 2).unwrap_or_else(
-                |_| {
-                    learning_error = Some("dictionary read rejected");
-                    SnapshotLearning::default()
-                },
-            ),
+            learning_records(
+                options,
+                REVISION,
+                &updated_at,
+                MAX_SNAPSHOT_RECORDS - 1 - rows.len() * 2,
+            )
+            .unwrap_or_else(|error| {
+                learning_error = Some(error);
+                LearningRecords::default()
+            }),
         )
     } else {
         None
@@ -614,11 +618,17 @@ pub(crate) fn export_local_snapshot(
     let mut records = 1 + rows.len() * 2;
     let learning_counts = learning
         .as_ref()
-        .map(|learning| (learning.rows.len(), learning.skipped));
+        .map(|learning| (learning.records(), learning.skipped));
     if let Some(learning) = learning {
-        records += learning.rows.len();
-        for row in &learning.rows {
-            push(learning_json(row, REVISION, &updated_at));
+        records += learning.records();
+        // 类别顺序是格式的一部分：overlay 在 position 之前，position 在 selection 之前。
+        for line in learning
+            .overlays
+            .into_iter()
+            .chain(learning.positions)
+            .chain(learning.selections)
+        {
+            push(line);
         }
     }
     let checksum = hex::encode(Sha256::digest(&body));
@@ -665,9 +675,169 @@ fn snapshot_timestamp_now() -> String {
     )
 }
 
+/// 快照里一个词的 `id`：种类、编码和词用制表符连起来的 SHA-256 前 16 字节。
+fn snapshot_record_id(kind: &str, code: &str, word: &str) -> String {
+    let mut digest = Sha256::new();
+    digest.update(kind.as_bytes());
+    digest.update(b"\t");
+    digest.update(code.as_bytes());
+    digest.update(b"\t");
+    digest.update(word.as_bytes());
+    hex::encode(&digest.finalize()[..16])
+}
+
+/// [`export_local_snapshot`] 写进快照的输入记录，按类别分开放，写的时候按格式要求的顺序拼起来。
+#[derive(Default)]
+struct LearningRecords {
+    overlays: Vec<Value>,
+    positions: Vec<Value>,
+    selections: Vec<Value>,
+    skipped: usize,
+}
+
+impl LearningRecords {
+    fn records(&self) -> usize {
+        self.overlays.len() + self.positions.len() + self.selections.len()
+    }
+}
+
+/// 读出 Engine 日志里的输入记录（`stream_dictionary_state`），转成快照记录。用户自己的词（`user_inserted` 的 upsert）已经作为 `entry`/`overlay` 写过，这里跳过。最多收 `budget` 条，其余计入 `skipped`。
+fn learning_records(
+    options: &EngineOptions,
+    revision: i64,
+    updated_at: &str,
+    budget: usize,
+) -> Result<LearningRecords, &'static str> {
+    use msime_engine::host::DictionaryKind;
+    use msime_engine::DictionaryStateRecord;
+    // 与 `inspect_snapshot_record` 对编码、词和上下文的要求相同，写出去的记录不会让自检失败。
+    let fits = |text: &str, maximum: usize| {
+        !text.is_empty() && text.len() <= maximum && snapshot_safe(text)
+    };
+    let fits_context = |context: &str, code: &str, word: &str| {
+        fits(context, 512)
+            && fits(code, 512)
+            && fits(word, 2048)
+            && context.len() + code.len() + word.len() <= 2048
+    };
+    let mut learning = LearningRecords::default();
+    msime_engine::host::stream_dictionary_state(options, &mut |record| {
+        if matches!(
+            record,
+            DictionaryStateRecord::Entry {
+                user_inserted: true,
+                deleted: false,
+                ..
+            }
+        ) {
+            return true;
+        }
+        if learning.records() >= budget {
+            learning.skipped += 1;
+            return true;
+        }
+        match record {
+            DictionaryStateRecord::Entry {
+                kind,
+                key,
+                value,
+                weight,
+                deleted,
+                user_inserted,
+                ..
+            } => {
+                let kind = match kind {
+                    DictionaryKind::Pinyin => "pinyin",
+                    DictionaryKind::Wubi => "wubi",
+                    DictionaryKind::Wubi98 => "wubi98",
+                    DictionaryKind::WubiXsj => "wubixsj",
+                    DictionaryKind::QuickPhrase => "quick",
+                    DictionaryKind::English => "english",
+                    // 快照格式只认上面这几种，Engine 以后加的种类装不下。
+                    _ => {
+                        learning.skipped += 1;
+                        return true;
+                    }
+                };
+                if !fits(key, 512) || !fits(value, 2048) {
+                    learning.skipped += 1;
+                    return true;
+                }
+                // 删除记录的权重没有意义，格式只允许它为 0 到上限；其余的权重至少为 1。
+                let weight = if *deleted {
+                    (*weight).clamp(0, 100_000_000)
+                } else {
+                    (*weight).clamp(1, 100_000_000)
+                };
+                learning
+                    .overlays
+                    .push(json!({"type": "overlay", "deleted": deleted, "data": {
+                        "id": snapshot_record_id(kind, key, value),
+                        "kind": kind,
+                        "code": key,
+                        "word": value,
+                        "weight": weight,
+                        "revision": revision,
+                        "updated_at": updated_at,
+                        "user_inserted": user_inserted,
+                    }}));
+            }
+            DictionaryStateRecord::Position {
+                context,
+                key,
+                value,
+                position,
+            } => {
+                if !fits_context(context, key, value) || !(1..=5).contains(position) {
+                    learning.skipped += 1;
+                    return true;
+                }
+                learning.positions.push(json!({"type": "position", "data": {
+                    "context": context,
+                    "code": key,
+                    "word": value,
+                    "position": position,
+                }}));
+            }
+            DictionaryStateRecord::Selection {
+                context,
+                key,
+                value,
+                count,
+            } => {
+                // 粤语的选词计数：快照格式不收粤语，计数也不带（#10544）。
+                if context.starts_with(msime_engine::cantonese::learning::SELECTION_CONTEXT_PREFIX)
+                    || !fits_context(context, key, value)
+                {
+                    learning.skipped += 1;
+                    return true;
+                }
+                learning
+                    .selections
+                    .push(json!({"type": "selection", "data": {
+                        "context": context,
+                        "code": key,
+                        "word": value,
+                        "count": (*count).clamp(0, 10),
+                    }}));
+            }
+        }
+        true
+    })
+    .map_err(|_| "dictionary read rejected")?;
+    Ok(learning)
+}
+
 fn publish_snapshot(destination: &Path, bytes: &[u8]) -> Result<(), &'static str> {
     msime_client_core::file_lock::replace_private_file(destination, bytes)
         .map_err(|_| "snapshot file unavailable")
+}
+
+/// The same byte test `snapshot_validation::required_text` applies to a code or word, so an exported row is never one `inspect_snapshot` refuses.
+fn snapshot_safe(text: &str) -> bool {
+    !text
+        .bytes()
+        .any(|byte| matches!(byte, 0 | b'\t' | b'\n' | b'\r'))
 }
 
 /// 待合并的输入记录在 `preferences_directory` 下的文件名，见 [`queue_learning_merge`]。
@@ -1055,7 +1225,19 @@ fn prepare(
     let root = root
         .canonicalize()
         .map_err(|_| "snapshot staging root unavailable")?;
-    validate_staging_root(&root, &options)?;
+    for path in [
+        &options.resources,
+        &options.user_data,
+        &options.cache,
+        &options.dictionaries,
+    ] {
+        let path = Path::new(path)
+            .canonicalize()
+            .map_err(|_| "snapshot path unavailable")?;
+        if root.starts_with(&path) || path.starts_with(&root) {
+            return Err("snapshot staging overlaps active paths");
+        }
+    }
     // 与 `prepare_host_configuration` 相同的发货规则；内容标识仍按完整清单计算。
     let shipped =
         crate::shipped_specification(specification, Path::new(&options.resources), on_demand);
@@ -1109,23 +1291,6 @@ fn prepare(
         source_version: current,
         keep_local_learning: request.keep_local_learning,
     })
-}
-
-fn validate_staging_root(root: &Path, options: &EngineOptions) -> Result<(), &'static str> {
-    for path in [
-        &options.resources,
-        &options.user_data,
-        &options.cache,
-        &options.dictionaries,
-    ] {
-        let path = Path::new(path)
-            .canonicalize()
-            .map_err(|_| "snapshot path unavailable")?;
-        if root.starts_with(&path) || path.starts_with(root) {
-            return Err("snapshot staging overlaps active paths");
-        }
-    }
-    Ok(())
 }
 
 struct ActivationRoot {
@@ -1222,7 +1387,7 @@ fn activate(handle: u64, expected: &str) -> Result<Value, &'static str> {
     activate_with_hook(handle, expected, |_| {})
 }
 
-fn activate_with_hook<F>(handle: u64, expected: &str, on_swap: F) -> Result<Value, &'static str>
+fn activate_with_hook<F>(handle: u64, expected: &str, mut on_swap: F) -> Result<Value, &'static str>
 where
     F: FnMut(Option<usize>),
 {
@@ -1233,24 +1398,8 @@ where
     if prepared.source_version != expected {
         return Err("snapshot source changed");
     }
-    activate_staged(
-        &prepared.active_options,
-        &prepared.options,
-        expected,
-        prepared.keep_local_learning,
-        |active, staged| publish_on_disk(handle, active, staged, on_swap),
-    )?;
-    entries.remove(&handle);
-    Ok(json!({"activated": true}))
-}
-
-fn activate_staged(
-    active: &EngineOptions,
-    staged: &EngineOptions,
-    expected: &str,
-    keep_local_learning: bool,
-    publish: impl FnOnce(&[ActivationRoot], &[ActivationRoot]) -> Result<(), &'static str>,
-) -> Result<(), &'static str> {
+    let active = &prepared.active_options;
+    let staged = &prepared.options;
     let _access = DictionaryAccess::try_maintenance(
         Path::new(&active.user_data),
         Path::new(&active.dictionaries),
@@ -1268,10 +1417,19 @@ fn activate_staged(
     drop(replacement_session);
     // The same step `reset_learned_data` takes before it replaces files in place: write the queued personal context into the journal that is about to become the backup, then close every cached journal, personal-context and local-mode connection, so nothing in this process keeps reading or writing the files being moved out (Windows would also refuse to move them).
     msime_engine::close_cached_databases();
-    let carried = carry_learning_for_host(active, staged, keep_local_learning);
+    // 排着的整句联想此刻已经写进旧日志，在同一把锁里把旧的一代学到的东西并进新的一代，再换入：入队到激活之间学到的也带得过去，合并失败时旧的一代原样留着。
+    // 用户加的粤语词不论哪种激活都要带过去（云端「应用到本机」、本地备份恢复都一样）：快照装不下它们，新的一代里本来就没有。
+    let carried = carry_cantonese_words(active, staged).and_then(|()| {
+        if prepared.keep_local_learning {
+            carry_local_learning(active, staged, prepared.directory.path())
+        } else {
+            Ok(())
+        }
+    });
     // 合并在新的一代上开过连接，不论成败都先全部关掉：成功时 Windows 不让移动打开着的 SQLite 文件；失败时调用方要删掉暂存的新一代，同样删不掉打开着的文件。
     msime_engine::close_cached_databases();
     carried?;
+    let suffix = format!(".msime-snapshot-old-{handle}");
     let pairs = [
         (&active.user_data, &staged.user_data),
         (&active.cache, &staged.cache),
@@ -1309,18 +1467,8 @@ fn activate_staged(
         )
         .map(|(directory, path)| bind_activation_root(path, directory))
         .collect::<Result<Vec<_>, _>>()?;
-    publish(&active_roots, &staged_roots)
-}
-
-fn publish_on_disk(
-    handle: u64,
-    active_roots: &[ActivationRoot],
-    staged_roots: &[ActivationRoot],
-    mut on_swap: impl FnMut(Option<usize>),
-) -> Result<(), &'static str> {
-    let suffix = format!(".msime-snapshot-old-{handle}");
     let mut backups: Vec<ActivationBackup> = Vec::with_capacity(active_roots.len());
-    for root in active_roots {
+    for root in &active_roots {
         let mut name = root.name.clone();
         name.push(&suffix);
         let parent = root
@@ -1360,8 +1508,8 @@ fn publish_on_disk(
         // Anything opened on a moved file while the swap ran would outlive its move back.
         msime_engine::close_cached_databases();
         for entry in moved.iter().rev() {
-            let from = activation_slot_directory(entry.to, active_roots, staged_roots, &backups);
-            let to = activation_slot_directory(entry.from, active_roots, staged_roots, &backups);
+            let from = activation_slot_directory(entry.to, &active_roots, &staged_roots, &backups);
+            let to = activation_slot_directory(entry.from, &active_roots, &staged_roots, &backups);
             let _ = msime_client_core::file_lock::rename_private_entry(
                 from,
                 &entry.name,
@@ -1394,7 +1542,7 @@ fn publish_on_disk(
         };
         for entry in listing {
             if entry == OsStr::new(DICTIONARY_ACCESS_LOCK_NAME)
-                || activation_entry_leads_to_nested_root(current, &entry, active_roots)
+                || activation_entry_leads_to_nested_root(current, &entry, &active_roots)
             {
                 continue;
             }
@@ -1430,7 +1578,7 @@ fn publish_on_disk(
                 continue;
             }
             if entry == OsStr::new(DICTIONARY_ACCESS_LOCK_NAME)
-                || activation_entry_leads_to_nested_root(replacement, &entry, staged_roots)
+                || activation_entry_leads_to_nested_root(replacement, &entry, &staged_roots)
             {
                 continue;
             }
@@ -1472,12 +1620,122 @@ fn publish_on_disk(
             name: receipt,
         });
     }
-    // 下一次访问应打开当前代次的文件，Windows 清理备份前也需关闭连接。
+    // A reader that opened a file while the swap ran holds the old one; the next access opens the restored files.
     msime_engine::close_cached_databases();
     for backup in &backups {
         let _ =
             msime_client_core::file_lock::remove_private_directory_at(&backup.parent, &backup.name);
     }
+    entries.remove(&handle);
+    Ok(json!({"activated": true}))
+}
+
+/// 云同步的「下载」和「应用到本机」整份换上云端快照时，把即将换下来的这一代学到的东西并进新的一代（#10043）：学习调权、删除记录、固定位置和选词计数（与本地备份的输入记录相同，见 [`learning_records`]），以及输入习惯（整句联想、选词对、拼写纠错、自动纠错抑制和置顶，见 [`habits::export_learning_habits`]）。云端快照只有用户自己的词，云同步上传时 `include_learning` 为假，不并回来的话每一次下载都会清空本机学到的全部东西。
+///
+/// 调用方持有独占维护权，已经调过 `close_cached_databases`（排着的整句联想已经写进旧日志），新的一代还没换入。合并规则与本地备份恢复相同（`merge_dictionary_state`、`merge_learning_habits`）：新的一代里已有的保留新的一代，所以快照里的用户词以云端为准；选词计数和输入习惯的计数取大。中间文件写在这次准备的私有暂存目录 `scratch` 里，随它一起删掉。
+///
+/// 云同步还不收的种类（[`LOCAL_ONLY_KINDS`]，新世纪五笔）云端快照里一条也没有，用户自己的词也不在快照里，所以先把它们在旧的一代日志里的全部行（用户的词、学习调权、删除记录）原样并进新的一代（`carry_dictionary_rows`），不然每一次下载都会删掉本机的新世纪词。之后的输入记录合并看到这些行已在，保留它们。
+///
+/// 旧的一代里读不出来的那一类（日志有不是 UTF-8 的行等）不并，与加这一步之前一样整份换掉，不让一份坏日志挡住以后每一次下载。往新的一代里写失败（磁盘满、I/O 失败）时报错：激活不做，旧的一代原样留着，请求留在队列里下次再试。
+fn carry_local_learning(
+    active: &EngineOptions,
+    staged: &EngineOptions,
+    scratch: &Path,
+) -> Result<(), &'static str> {
+    const FAILED: &str = "snapshot learning merge failed";
+    const REVISION: i64 = 1;
+    msime_engine::host::carry_dictionary_rows(active, staged, &LOCAL_ONLY_KINDS)
+        .map_err(|_| FAILED)?;
+    if let Ok(learning) = learning_records(
+        active,
+        REVISION,
+        &snapshot_timestamp_now(),
+        MAX_SNAPSHOT_RECORDS - 1,
+    ) {
+        let records = learning.records();
+        if records > 0 {
+            // 与 [`queue_learning_merge`] 写的待合并文件同一个形状：header、输入记录（overlay 在 position 之前，position 在 selection 之前）、footer。
+            let mut body = Vec::new();
+            let mut push = |line: &Value| {
+                body.extend_from_slice(line.to_string().as_bytes());
+                body.push(b'\n');
+            };
+            push(&json!({
+                "type": "header",
+                "format": "msime-dictionary-snapshot",
+                "version": 1,
+                "revision": REVISION,
+            }));
+            for line in learning
+                .overlays
+                .iter()
+                .chain(&learning.positions)
+                .chain(&learning.selections)
+            {
+                push(line);
+            }
+            let checksum = hex::encode(Sha256::digest(&body));
+            body.extend_from_slice(
+                json!({"type": "footer", "records": 1 + records, "sha256": checksum})
+                    .to_string()
+                    .as_bytes(),
+            );
+            body.push(b'\n');
+            let metadata = inspect_snapshot_bytes(&body)?;
+            let path = scratch.join("outgoing-learning.ndjson");
+            msime_client_core::file_lock::replace_private_file(&path, &body)
+                .map_err(|_| "snapshot file unavailable")?;
+            msime_engine::host::merge_dictionary_state(
+                staged,
+                metadata.engine_records.max(1),
+                SnapshotFileRecords::open(&path)?,
+            )
+            .map_err(|_| FAILED)?;
+        }
+    }
+    let path = scratch.join("outgoing-habits.ndjson");
+    // 只有旧的一代的习惯表读不出来（`habits read rejected`）时跳过这一类；中间文件写不进去（磁盘满、I/O 失败）等其余错误都让激活失败，下次再试，不能当成「没有习惯」把它们丢掉。
+    let exported = match habits::export_learning_habits(active, &path) {
+        Ok(exported) => exported.get("habits").and_then(Value::as_u64).unwrap_or(0),
+        Err("habits read rejected") => 0,
+        Err(_) => return Err(FAILED),
+    };
+    if exported > 0 {
+        habits::merge_claimed_habits(staged, &path).map_err(|_| FAILED)?;
+    }
+    // 两份各自合法的记录合并后仍可能超过总量上限；换入前按后续版本读取的同一条路径验证整代，失败时保留旧代。
+    dictionary_state_revision(staged).map_err(|_| FAILED)?;
+    Ok(())
+}
+
+/// 整份换上快照时把即将换下来的这一代里的粤语行抄进新的一代（#10544）：用户加的和打字造的粤语词，以及粤语调频学到的权重（`user_inserted` 照原样）。粤语只记在日志里，快照格式不收它们：云同步从不上传，本地备份也不带，新的一代里本来就没有，不抄过去就会随旧的一代一起被删掉，而且哪里都取不回来。粤语的选词计数（`msime_engine::cantonese::learning::SELECTION_CONTEXT_PREFIX`）不抄，计数从头再来。与 [`carry_local_learning`] 不同，这一步不看 `keep_local_learning`，本地备份恢复同样要做。
+///
+/// 调用方的前提与 [`carry_local_learning`] 相同。旧的一代的日志读不出来时不抄，与那里对读不出来的那一类的处理相同；往新的一代里写失败时报错，激活不做，旧的一代原样留着。
+fn carry_cantonese_words(
+    active: &EngineOptions,
+    staged: &EngineOptions,
+) -> Result<(), &'static str> {
+    use msime_engine::host::DictionaryKind;
+    use msime_engine::DictionaryStateRecord;
+    let mut words = Vec::new();
+    let read = msime_engine::host::stream_dictionary_state(active, &mut |record| {
+        if matches!(
+            record,
+            DictionaryStateRecord::Entry {
+                kind: DictionaryKind::Cantonese,
+                deleted: false,
+                ..
+            }
+        ) {
+            words.push(record.clone());
+        }
+        true
+    });
+    if read.is_err() || words.is_empty() {
+        return Ok(());
+    }
+    msime_engine::host::add_cantonese_words(staged, &words)
+        .map_err(|_| "snapshot cantonese carry failed")?;
     Ok(())
 }
 

@@ -40,12 +40,7 @@ var snapshotStageCallback = sync.OnceValue(func() uintptr {
 	return purego.NewCallback(snapshotStageCallbackInvoke)
 })
 
-func snapshotStageCallbackInvoke(_ purego.CDecl, context uintptr, buffer *byte, capacity uintptr) (length int64) {
-	defer func() {
-		if recover() != nil {
-			length = -1
-		}
-	}()
+func snapshotStageCallbackInvoke(context uintptr, buffer *byte, capacity uintptr) int64 {
 	if buffer == nil || capacity == 0 || capacity > uintptr(^uint(0)>>1) {
 		return -1
 	}
