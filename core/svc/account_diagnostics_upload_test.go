@@ -80,3 +80,31 @@ func TestDiagnosticUploadBuildsSanitizedPayloadAndBindsReceipt(t *testing.T) {
 		t.Fatalf("got %d requests, want 2", calls.Load())
 	}
 }
+
+func TestDiagnosticUploadWithoutNetworkDoesNotCallRust(t *testing.T) {
+	logs := t.TempDir()
+	input := filepath.Join(logs, "input.ndjson")
+	if err := os.WriteFile(input, []byte(`{"t_ms":1,"kind":"key_down"}
+`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	params, err := sjson.Marshal(map[string]any{
+		"directory": t.TempDir(),
+		"action": map[string]any{
+			"operation": "diagnostics_upload", "platform": "macos", "app_version": "1.2.3", "ttl": "one_day",
+			"bundle": map[string]any{
+				"state_root": logs,
+				"include":    map[string]bool{"input_events": true},
+				"sources":    map[string]string{"input_events": input},
+			},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	fallback := &accountRustRecorder{}
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: params}, &Deps{Rust: fallback})
+	if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
+		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
+	}
+}

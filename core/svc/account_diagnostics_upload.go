@@ -1,6 +1,8 @@
 package svc
 
 import (
+	"errors"
+
 	"msime/core/account"
 	"msime/core/base/pathtrust"
 	"msime/core/base/serde"
@@ -22,28 +24,30 @@ type diagnosticUploadSources struct {
 	InputEvents     *string     `serde:"input_events,default"`
 }
 
-func accountDiagnosticsUploadCall(r *Request, d *Deps, request accountRequest) []byte {
-	var action struct {
-		_          serde.Serde `serde:"DiagnosticsUpload,deny_unknown_fields"`
-		Operation  string      `serde:"operation"`
-		Platform   string      `serde:"platform"`
-		AppVersion string      `serde:"app_version"`
-		TTL        string      `serde:"ttl"`
-		Bundle     struct {
-			_         serde.Serde             `serde:"UploadBundle,deny_unknown_fields"`
-			StateRoot string                  `serde:"state_root"`
-			Include   diagnosticUploadInclude `serde:"include,default"`
-			Sources   diagnosticUploadSources `serde:"sources,default"`
-		} `serde:"bundle"`
-	}
-	if serde.Parse(request.Action, &action) != nil ||
+type accountDiagnosticsUploadAction struct {
+	_          serde.Serde `serde:"DiagnosticsUpload,deny_unknown_fields"`
+	Operation  string      `serde:"operation"`
+	Platform   string      `serde:"platform"`
+	AppVersion string      `serde:"app_version"`
+	TTL        string      `serde:"ttl"`
+	Bundle     struct {
+		_         serde.Serde             `serde:"UploadBundle,deny_unknown_fields"`
+		StateRoot string                  `serde:"state_root"`
+		Include   diagnosticUploadInclude `serde:"include,default"`
+		Sources   diagnosticUploadSources `serde:"sources,default"`
+	} `serde:"bundle"`
+}
+
+func accountPreparedDiagnosticUpload(raw []byte) (account.DiagnosticUpload, error) {
+	var action accountDiagnosticsUploadAction
+	if serde.Parse(raw, &action) != nil || action.Operation != "diagnostics_upload" ||
 		!account.ValidDiagnosticUploadMetadata(action.Platform, action.AppVersion, action.TTL) ||
 		len(action.Bundle.StateRoot) > 16*1024 || !pathtrust.IsAbs(action.Bundle.StateRoot) {
-		return Err(account.Invalid.Code(), nil)
+		return account.DiagnosticUpload{}, account.Invalid
 	}
 	include, sources := action.Bundle.Include, action.Bundle.Sources
 	if !include.CrashLogs && !include.PerformanceLogs && !include.InputEvents && !include.ConfigSnapshot {
-		return Err(account.Invalid.Code(), nil)
+		return account.DiagnosticUpload{}, account.Invalid
 	}
 	bundle, err := diagnostics.Build(diagnostics.Request{
 		StateRoot: action.Bundle.StateRoot,
@@ -56,11 +60,25 @@ func accountDiagnosticsUploadCall(r *Request, d *Deps, request accountRequest) [
 		},
 	})
 	if err != nil {
-		return Err(diagnostics.ErrorCode(err), nil)
+		return account.DiagnosticUpload{}, err
 	}
-	upload, err := account.PrepareDiagnosticUpload(action.Platform, action.AppVersion, action.TTL, bundle)
+	return account.PrepareDiagnosticUpload(action.Platform, action.AppVersion, action.TTL, bundle)
+}
+
+func accountDiagnosticsUploadError(err error) []byte {
+	if errors.Is(err, account.Invalid) {
+		return Err(account.Invalid.Code(), nil)
+	}
+	if code := diagnostics.ErrorCode(err); code != "" {
+		return Err(code, nil)
+	}
+	return accountDetailedError(err)
+}
+
+func accountDiagnosticsUploadCall(r *Request, d *Deps, request accountRequest) []byte {
+	upload, err := accountPreparedDiagnosticUpload(request.Action)
 	if err != nil {
-		return accountDetailedError(err)
+		return accountDiagnosticsUploadError(err)
 	}
 
 	directory := *request.Directory
