@@ -702,10 +702,8 @@ bool IsJapaneseLongVowelKey(UINT uCode, WCHAR wch)
            Global::InputModeScheme.load(std::memory_order_relaxed) == msime::windows::scheme::Japanese;
 }
 
-// In Japanese mode '=' and non-long-vowel '-' are punctuation rather than
-// candidate paging keys, but only while an existing composition/candidate is
-// active. With an empty buffer the host application still owns punctuation.
-bool IsJapaneseMinusEqualPunctuationKey(UINT uCode, WCHAR wch, BOOL fComposing, CANDIDATE_MODE candidateMode,
+// 日语组字时，裸等号有候选就交给 Server 按翻页偏好处理，其他非长音键仍走标点。
+bool IsJapaneseMinusEqualCompositionKey(UINT uCode, WCHAR wch, BOOL fComposing, CANDIDATE_MODE candidateMode,
                                         DWORD_PTR keystrokeLength)
 {
     if (uCode != VK_OEM_MINUS && uCode != VK_OEM_PLUS)
@@ -2407,13 +2405,14 @@ BOOL CCompositionProcessorEngine::IsVirtualKeyNeed( //
         return TRUE;
     }
 
-    if (IsJapaneseMinusEqualPunctuationKey(uCode, pwch ? *pwch : 0, fComposing, candidateMode,
+    if (IsJapaneseMinusEqualCompositionKey(uCode, pwch ? *pwch : 0, fComposing, candidateMode,
                                            composition.rawInput.size()))
     {
         if (pKeyState)
         {
-            pKeyState->Category = CATEGORY_COMPOSING;
-            pKeyState->Function = FUNCTION_PUNCTUATION;
+            const bool equal = msime::windows::scheme::JapaneseEqualKey(uCode, pwch ? *pwch : 0);
+            pKeyState->Category = equal ? CATEGORY_CANDIDATE : CATEGORY_COMPOSING;
+            pKeyState->Function = equal ? FUNCTION_SERVER_CANDIDATE_KEY : FUNCTION_PUNCTUATION;
         }
         return TRUE;
     }

@@ -60,12 +60,15 @@ preference_navigation(const nlohmann::json &preferences) {
 inline std::optional<NavigationAction>
 navigation_action(const FanyImeNamedpipeData &packet,
                   const NavigationBindings &bindings, bool unicode,
-                  bool japanese = false) {
+                  int input_scheme = scheme::Quanpin) {
   const auto modifiers = PipeMetadata::key_modifiers(packet.modifiers_down);
   if (packet.event_type != FanyImePipeEventType::KeyEvent || (modifiers & ~1u))
     return std::nullopt;
   const auto key = packet.keycode;
-  if (japanese && (key == 0xBD || key == 0xBB))
+  if ((key == 0xBD || key == 0xBB) &&
+      (scheme::AlwaysInlinePreedit(input_scheme) ||
+       (input_scheme == scheme::Japanese &&
+        !(modifiers == 0 && scheme::JapaneseEqualKey(key, packet.wch)))))
     return std::nullopt;
   // Unicode '+' extends the code sequence, even with equal-key paging enabled.
   if (unicode && packet.wch == '+')

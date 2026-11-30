@@ -22,6 +22,12 @@ constexpr int Stroke = 9;
 
 // ---- Host-only traits ----
 
+// 日语候选的下一页用主键盘 =。同时核对键码与字符，保留 Shift 打出的 + 和小键盘加号。
+constexpr bool JapaneseEqualKey(unsigned code, unsigned character)
+{
+    return code == 0xBB && character == '=';
+}
+
 // The letter the Engine receives takes its case from Shift alone, so Caps Lock does not change it (Dubeolsik binds jamo by case; see korean_letter in tsf/HostKoreanKey.h).
 constexpr bool FoldsLetterCase(int scheme) { return scheme == Korean; }
 

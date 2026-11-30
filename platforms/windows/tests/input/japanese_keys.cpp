@@ -80,11 +80,52 @@ int main() {
     assert(japanese.editing() == "ka-");
   }
 
-  // With minus/equals paging on, '=' still never pages in Japanese: it commits the highlighted candidate as punctuation.
+  // 用合成读音的平假名与片假名分成两页，验证翻页后仍可选中第二页的词。
+  {
+    auto paged = options;
+    paged["preferences"]["candidate_page_size"] = 1;
+    Fixture japanese(paged.dump());
+    assert(japanese.press('K', u'k'));
+    assert(japanese.press('A', u'a'));
+    const auto first = japanese.session.view();
+    assert(first.at("page") == 0 && first.at("page_count").get<size_t>() > 1);
+    const auto equal = japanese.press(0xBB, u'=');
+    assert(equal && equal->encoded && equal->encoded->packet.msg_type == FanyImeReplyType::MovePageNext);
+    assert(!equal->committed_text && japanese.editing() == "ka");
+    const auto second = japanese.session.view();
+    assert(second.at("page") == 1);
+    const auto word = second.at("candidates").front().at("text").get<std::string>();
+    assert(first.at("candidates").front().at("text") != word);
+    const auto selected = japanese.press('1', u'1');
+    assert(selected && selected->committed_text == word);
+  }
+
+  // 使用共享的默认页长和翻页设置，即使已经在末页也保留组字，Shift 打出的加号仍上屏。
+  {
+    auto defaults = options;
+    char *raw = msime_client_default_preferences();
+    assert(raw);
+    defaults["preferences"] = nlohmann::json::parse(raw).at("value");
+    msime_client_string_free(raw);
+    defaults["preferences"]["scheme"] = "japanese";
+    defaults["preferences"]["default_ime_mode"] = "chinese";
+    Fixture japanese(defaults.dump());
+    japanese.paging = preference_navigation(defaults.at("preferences"));
+    assert(japanese.press('K', u'k'));
+    assert(japanese.press('A', u'a'));
+    const auto equal = japanese.press(0xBB, u'=');
+    assert(equal && equal->encoded && equal->encoded->packet.msg_type == FanyImeReplyType::MovePageNext);
+    assert(!equal->committed_text && japanese.editing() == "ka");
+    const auto plus = japanese.press(0xBB, u'+', WordCharacterBinding::Disabled, 1);
+    assert(plus && plus->committed_text && japanese.editing().empty());
+  }
+
+  // 关掉翻页时，同一个键仍按标点处理。
   {
     Fixture japanese(serialized);
     assert(japanese.press('K', u'k'));
     assert(japanese.press('A', u'a'));
+    japanese.paging.minus_equal = false;
     const auto generation = japanese.session.view().at("generation");
     const auto equal = japanese.press(0xBB, u'=');
     assert(equal && equal->committed_text && !equal->committed_text->empty());
