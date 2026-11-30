@@ -63,6 +63,14 @@ type Request struct {
 	KeepLocalLearning    *bool         `json:"keepLocalLearning,omitzero"`
 }
 
+// KeepsLocalLearning 还原状态文件省略的旧默认值：云端应用保留本机学习，完整本机恢复不保留。
+func (r Request) KeepsLocalLearning() bool {
+	if r.KeepLocalLearning != nil {
+		return *r.KeepLocalLearning
+	}
+	return r.AccountID != localRestoreOwner
+}
+
 type State struct {
 	_            sjson.DenyUnknownFields
 	Version      uint8    `json:"version"`

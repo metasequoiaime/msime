@@ -122,7 +122,7 @@ func TestCloudDictionaryWithoutNetworkDoesNotCallRust(t *testing.T) {
 		Ctx:    context.Background(),
 		Method: "cloud_dictionary",
 		Params: []byte(`{"directory":"/synthetic","action":{"operation":"changes","after":0,"limit":1}}`),
-	}, &Deps{Rust: fallback})
+	}, &Deps{Rust: fallback}, nil)
 	if string(raw) != `{"error":"account_unavailable","ok":false}` {
 		t.Fatalf("response=%s", raw)
 	}
@@ -156,7 +156,7 @@ func TestCloudDictionaryLegacyDirectoryUsesGoAfterAdoption(t *testing.T) {
 		Ctx:    context.Background(),
 		Method: "cloud_dictionary",
 		Params: []byte(`{"directory":"` + directory + `","legacy_directory":"` + legacy + `","action":{"operation":"list","kind":"pinyin","offset":0,"search":""}}`),
-	}, &Deps{Network: network, Rust: fallback})
+	}, &Deps{Network: network, Rust: fallback}, nil)
 	if fallback.called || !json.Valid(raw) || !strings.Contains(string(raw), `"entries"`) {
 		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
 	}

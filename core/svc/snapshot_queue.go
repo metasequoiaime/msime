@@ -248,7 +248,7 @@ func snapshotQueueProcess(r *Request, processor SnapshotProcessor, action snapsh
 	prepared, err := processor.PrepareSnapshot(r.Ctx, SnapshotPrepareRequest{
 		Options: action.Options, StagingRoot: action.StagingRoot, SnapshotPath: path,
 		ExpectedDigest: strings.Split(request.ExpectedLocalVersion, ":")[2], EngineRecords: metadata.EngineRecords,
-		ActivationID: request.ID.String(), KeepLocalLearning: request.KeepLocalLearning != nil && *request.KeepLocalLearning,
+		ActivationID: request.ID.String(), KeepLocalLearning: request.KeepsLocalLearning(),
 	})
 	if err != nil {
 		latest, latestErr := processor.DurableLocalVersion(action.Options)
