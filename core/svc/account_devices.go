@@ -18,9 +18,21 @@ type accountSessionRevokeAction struct {
 	ID        string `json:"id"`
 }
 
+func accountDevicesActionValid(operation string, raw []byte) bool {
+	switch operation {
+	case "sessions_list":
+		var action accountSessionsListAction
+		return sjson.Unmarshal(raw, &action) == nil && action.Operation == operation
+	case "session_revoke":
+		var action accountSessionRevokeAction
+		return sjson.Unmarshal(raw, &action) == nil && action.Operation == operation && account.ValidDeviceSessionID(action.ID)
+	default:
+		return false
+	}
+}
+
 func accountSessionsListCall(ctx context.Context, session *account.Session, raw []byte) []byte {
-	var action accountSessionsListAction
-	if sjson.Unmarshal(raw, &action) != nil || action.Operation != "sessions_list" {
+	if !accountDevicesActionValid("sessions_list", raw) {
 		return Err(account.Invalid.Code(), nil)
 	}
 	devices, err := session.Devices(ctx)
@@ -31,8 +43,11 @@ func accountSessionsListCall(ctx context.Context, session *account.Session, raw 
 }
 
 func accountSessionRevokeCall(ctx context.Context, session *account.Session, raw []byte) []byte {
+	if !accountDevicesActionValid("session_revoke", raw) {
+		return Err(account.Invalid.Code(), nil)
+	}
 	var action accountSessionRevokeAction
-	if sjson.Unmarshal(raw, &action) != nil || action.Operation != "session_revoke" || !account.ValidDeviceSessionID(action.ID) {
+	if sjson.Unmarshal(raw, &action) != nil {
 		return Err(account.Invalid.Code(), nil)
 	}
 	signedOut, err := session.RevokeDevice(ctx, action.ID)
