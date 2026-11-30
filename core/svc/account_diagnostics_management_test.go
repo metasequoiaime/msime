@@ -1,0 +1,95 @@
+package svc
+
+import (
+	"bytes"
+	"context"
+	"io"
+	"net/http"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"msime/core/account"
+	"msime/core/base/sjson"
+)
+
+func TestAccountDiagnosticsManagementStaysWithSnapshotOwner(t *testing.T) {
+	directory := t.TempDir()
+	seedPluginInstallAccount(t, directory)
+	oldToken, refreshToken := strings.Repeat("e", 64), strings.Repeat("f", 64)
+	newToken := strings.Repeat("c", 64)
+	const owner = "synthetic-anonymous"
+	if err := account.NewAnonymousSessionStorage(directory).Save(account.SavedSession{
+		Tokens: account.Tokens{
+			AccessToken: oldToken, RefreshToken: refreshToken, TokenType: "Bearer", ExpiresIn: 3600,
+			User: account.User{ID: owner, DisplayName: "合成用户", CreatedAt: "2026-01-01T00:00:00Z"},
+		},
+		ExpiresAtUnixMS: uint64(time.Now().Add(time.Hour).UnixMilli()),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	const state = `{"accesses":[{"arguments":{"limit":18446744073709551615},"at":"2026-01-01T00:00:00Z","bytes":0,"result_count":0,"tool":"synthetic_tool"}],"snapshot":null}`
+	var calls atomic.Int32
+	network := pluginInstallTestNetwork(t, func(w http.ResponseWriter, r *http.Request) {
+		request := r.Method + " " + r.URL.Path
+		auth := r.Header.Get("Authorization")
+		switch step := calls.Add(1); step {
+		case 1:
+			if request != "GET /v1/users/me/diagnostics" || auth != "Bearer "+oldToken {
+				t.Error("unexpected diagnostics state request")
+			}
+			_, _ = io.WriteString(w, state)
+		case 2, 4:
+			want := oldToken
+			if step == 4 {
+				want = newToken
+			}
+			if request != "POST /v1/users/me/diagnostics/token" || auth != "Bearer "+want {
+				t.Error("unexpected diagnostics token request")
+			}
+			if step == 2 {
+				w.WriteHeader(http.StatusUnauthorized)
+				return
+			}
+			_, _ = io.WriteString(w, `{"token":"msk_synthetic"}`)
+		case 3:
+			body, err := io.ReadAll(r.Body)
+			if request != "POST /v1/auth/refresh" || auth != "" || err != nil || string(body) != `{"refresh_token":"`+refreshToken+`"}` {
+				t.Error("unexpected synthetic session refresh")
+			}
+			_, _ = io.WriteString(w, `{"access_token":"`+newToken+`","refresh_token":"`+refreshToken+`","token_type":"Bearer","expires_in":3600,"user":{"id":"`+owner+`","display_name":"合成用户","created_at":"2026-01-01T00:00:00Z"}}`)
+		case 5:
+			if request != "DELETE /v1/users/me/diagnostics" || auth != "Bearer "+newToken {
+				t.Error("unexpected diagnostics deletion request")
+			}
+			w.WriteHeader(http.StatusNoContent)
+		default:
+			t.Error("unexpected extra diagnostics request")
+		}
+	})
+	for _, tc := range []struct {
+		operation string
+		userID    string
+		want      []byte
+		calls     int32
+	}{
+		{"diagnostics_state", "another-user", Err("account_identity_changed", nil), 0},
+		{"diagnostics_state", owner, []byte(`{"ok":true,"value":` + state + `}`), 1},
+		{"diagnostics_regenerate_token", owner, []byte(`{"ok":true,"value":{"token":"msk_synthetic"}}`), 4},
+		{"diagnostics_delete", owner, OK(nil), 5},
+	} {
+		params, err := sjson.Marshal(map[string]any{
+			"directory": directory, "action": map[string]string{"operation": tc.operation, "user_id": tc.userID},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		fallback := &accountRustRecorder{}
+		response := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: params},
+			&Deps{Network: network, Rust: fallback})
+		if fallback.called || !bytes.Equal(response, tc.want) || calls.Load() != tc.calls {
+			t.Fatalf("%s: unexpected response or routing, requests=%d, rust=%v", tc.operation, calls.Load(), fallback.called)
+		}
+	}
+}
