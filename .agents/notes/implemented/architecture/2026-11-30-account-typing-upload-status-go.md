@@ -4,11 +4,11 @@ Status: implemented
 
 ## Problem
 
-`typing_statistics` 已经由 Go 读取和维护本地上传状态，但 `account` 的 `typing_upload_status` 仍把同一份状态连同登录状态交给 Rust。这样设置页通过账号入口读取状态时，仍依赖 Rust 路由，且没有网络或 Rust 时无法使用已有的 Go 本地状态能力。账号上传和删除编排的后续决策见[账号打字统计上传编排迁到 Go](./2026-11-30-account-typing-upload-go.md)。
+`typing_statistics` 已经由 Go 读取和维护本地上传状态，但 `account` 的 `typing_upload_status` 仍把同一份状态连同登录状态交给 Rust。这样设置页通过账号入口读取状态时，仍依赖 Rust 路由，且没有网络或 Rust 时无法使用已有的 Go 本地状态能力。账号上传和删除编排的后续决策见[账号打字统计上传编排迁到 Go](./2026-11-30-account-typing-upload-go.md)，无网络边界的收口见[账号打字统计上传无网络边界迁到 Go](./2026-12-01-account-typing-upload-no-network.md)。
 
 ## Decision
 
-Go 接管 `account` 的 `typing_upload_status`，仅接受目录会话和绝对的 `statistics_directory`。处理器复用 `account.Session.Status` 判断实名账号是否登录，并复用 `typingStatisticsReadUploadState` 读取 `typing-statistics-upload.json`，按账号入口既有契约返回 `enabled`、`last_upload_ms` 和 `signed_in`。带 `legacy_directory` 的目录请求先安全接管旧会话，再复用同一 Go 路径。无网络时目录会话也走同一处理器。`typing_upload_set`、`typing_upload` 的账号网络编排另由[账号打字统计上传编排迁到 Go](./2026-11-30-account-typing-upload-go.md)记录，注入的 `session_store` 和无网络请求仍保留 Rust 路径。
+Go 接管 `account` 的 `typing_upload_status`，仅接受目录会话和绝对的 `statistics_directory`。处理器复用 `account.Session.Status` 判断实名账号是否登录，并复用 `typingStatisticsReadUploadState` 读取 `typing-statistics-upload.json`，按账号入口既有契约返回 `enabled`、`last_upload_ms` 和 `signed_in`。带 `legacy_directory` 的目录请求先安全接管旧会话，再复用同一 Go 路径。无网络时目录会话也走同一处理器。`typing_upload_set`、`typing_upload` 的账号网络编排另由[账号打字统计上传编排迁到 Go](./2026-11-30-account-typing-upload-go.md)记录，`session_store` 请求仍保留 Rust 路径，无网络请求的边界见[账号打字统计上传无网络边界迁到 Go](./2026-12-01-account-typing-upload-no-network.md)。
 
 ## Alternatives considered
 
