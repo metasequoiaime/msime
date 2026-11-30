@@ -570,6 +570,12 @@ func accountRequestCallWithHost(r *Request, d *Deps, c *wire.Core) []byte {
 		}
 		return Err(account.Unavailable.Code(), nil)
 	}
+	if d.Network == nil && request.Directory != nil && request.SessionStore == nil && (operation.Operation == "qq_links" || operation.Operation == "qq_link_redeem" || operation.Operation == "qq_link_delete") {
+		if !accountQqActionValid(operation.Operation, request.Action) {
+			return Err(account.Invalid.Code(), nil)
+		}
+		return Err(account.Unavailable.Code(), nil)
+	}
 
 	if request.SessionStore != nil || request.Directory == nil || request.LegacyDirectory != nil && !legacyProfile && !legacyProviders && !legacyPreferenceSchema && !legacyPreferencesLoad && !legacyPreferencesUpload && !legacyLogout && !legacyDelete && !legacyAccountDelete && !legacyDataDelete && !legacyDataSummary && !legacyRename && !legacyRemoveAvatar && !legacyGoogleCancel && !legacyGoogleLogin && !legacyAppleChallenge && !legacyGoogleChallenge && !legacyGoogleCodeLogin && !legacyGoogleTokenLogin && !legacyHuaweiChallenge && !legacyHuaweiLogin && !legacyAppleLogin && !legacyRequestCode && !legacyLogin && !legacyAppleWebStart && !legacyAppleWebLogin && !legacyAvatar && !legacyUploadAvatar && !legacySessionsList && !legacySessionRevoke && !legacyQqLinks && !legacyQqLinkRedeem && !legacyQqLinkDelete && !legacyDownloadLink && !legacyPhrasesLoad && !legacyPhrasesSave && !legacyTypingUploadStatus && !legacyTypingUploadSet && !legacyTypingUpload || d.Network == nil {
 		return accountRust(r, d.Rust)
