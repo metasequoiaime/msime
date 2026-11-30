@@ -4,6 +4,7 @@ import (
 	"msime/core/account"
 	"msime/core/base/pathtrust"
 	"msime/core/base/serde"
+	"msime/core/dictionary/snapshot"
 )
 
 func cloudDictionaryExportFile(r *Request, d *Deps, call cloudDictionaryCall, operation string) []byte {
@@ -37,18 +38,11 @@ func cloudDictionaryExportFile(r *Request, d *Deps, call cloudDictionaryCall, op
 	if len(destination) > 16*1024 || !pathtrust.IsAbs(destination) {
 		return Err("invalid_cloud_dictionary", nil)
 	}
-	if call.LegacyDirectory != nil {
-		account.AdoptLegacyAccountSession(*call.LegacyDirectory, *call.Directory)
-	}
-	if d.Network == nil {
-		return Err(account.Unavailable.Code(), nil)
-	}
-	api, err := account.NewClient(d.Network)
+	session, closeSession, err := call.openSession(d)
 	if err != nil {
 		return Err(accountCloudDictionaryCode(err), nil)
 	}
-	defer api.Close()
-	session := account.NewSession(api, account.NewFileSessionStorage(*call.Directory, account.NativeLayout))
+	defer closeSession()
 	if operation == "snapshot_export_file" {
 		metadata, err := session.ExportCloudDictionarySnapshot(r.Ctx, *call.SnapshotDir, destination)
 		if err != nil {
@@ -57,16 +51,7 @@ func cloudDictionaryExportFile(r *Request, d *Deps, call cloudDictionaryCall, op
 		return OK(map[string]any{
 			"path":     destination,
 			"filename": "msime-dictionary-snapshot.ndjson",
-			"snapshot": map[string]any{
-				"cloudRevision": metadata.CloudRevision,
-				"sha256":        metadata.SHA256,
-				"bytes":         metadata.Bytes,
-				"records":       metadata.Records,
-				"entries":       metadata.Entries,
-				"overlays":      metadata.Overlays,
-				"positions":     metadata.Positions,
-				"selections":    metadata.Selections,
-			},
+			"snapshot": cloudDictionaryPublicSnapshot(metadata),
 		})
 	}
 	result, err := session.ExportCloudDictionary(r.Ctx, kind, format, *call.SnapshotDir, destination)
@@ -74,4 +59,17 @@ func cloudDictionaryExportFile(r *Request, d *Deps, call cloudDictionaryCall, op
 		return Err(accountCloudDictionaryCode(err), nil)
 	}
 	return OK(result)
+}
+
+func cloudDictionaryPublicSnapshot(metadata snapshot.Metadata) map[string]any {
+	return map[string]any{
+		"cloudRevision": metadata.CloudRevision,
+		"sha256":        metadata.SHA256,
+		"bytes":         metadata.Bytes,
+		"records":       metadata.Records,
+		"entries":       metadata.Entries,
+		"overlays":      metadata.Overlays,
+		"positions":     metadata.Positions,
+		"selections":    metadata.Selections,
+	}
 }

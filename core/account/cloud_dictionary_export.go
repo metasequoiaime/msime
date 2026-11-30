@@ -140,7 +140,11 @@ func (c *BackendClient) downloadCloudDictionary(ctx context.Context, kind, forma
 		return 0, err
 	}
 	defer body.Close()
-	return copyCloudDictionaryExport(output, body, cloudDictionaryExportLimit)
+	count, err := copyCloudDictionaryExport(output, body, cloudDictionaryExportLimit)
+	if err != nil {
+		return 0, Unavailable
+	}
+	return count, nil
 }
 
 func (c *BackendClient) openCloudDictionaryDownload(ctx context.Context, path, token string, policy requestPolicy) (io.ReadCloser, error) {
@@ -164,6 +168,10 @@ func (c *BackendClient) openCloudDictionaryDownload(ctx context.Context, path, t
 }
 
 func copyCloudDictionaryExport(target io.Writer, source io.Reader, maximum int64) (int64, error) {
+	return copyCloudDictionaryText(target, source, maximum, func(chunk []byte) bool { return bytes.IndexByte(chunk, 0) >= 0 })
+}
+
+func copyCloudDictionaryText(target io.Writer, source io.Reader, maximum int64, disallowed func([]byte) bool) (int64, error) {
 	input := io.LimitReader(source, maximum+1)
 	buffer := make([]byte, 64*1024)
 	var total int64
@@ -171,7 +179,7 @@ func copyCloudDictionaryExport(target io.Writer, source io.Reader, maximum int64
 	for {
 		n, err := input.Read(buffer[pending:])
 		if err != nil && err != io.EOF {
-			return 0, Unavailable
+			return 0, err
 		}
 		filled := pending + n
 		complete := filled
@@ -187,8 +195,8 @@ func copyCloudDictionaryExport(target io.Writer, source io.Reader, maximum int64
 		}
 		chunk := buffer[:complete]
 		total += int64(len(chunk))
-		if total > maximum || !utf8.Valid(chunk) || bytes.IndexByte(chunk, 0) >= 0 {
-			return 0, Unavailable
+		if total > maximum || !utf8.Valid(chunk) || disallowed(chunk) {
+			return 0, Invalid
 		}
 		written, writeErr := target.Write(chunk)
 		if writeErr != nil || written != len(chunk) {
@@ -196,7 +204,7 @@ func copyCloudDictionaryExport(target io.Writer, source io.Reader, maximum int64
 		}
 		if err != nil {
 			if total == 0 {
-				return 0, Unavailable
+				return 0, Invalid
 			}
 			return total, nil
 		}
