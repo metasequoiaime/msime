@@ -1,0 +1,97 @@
+package svc
+
+import (
+	"bytes"
+	"context"
+	"encoding/base64"
+	"io"
+	"net/http"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"msime/core/account"
+	"msime/core/base/sjson"
+)
+
+func TestVoiceContributionUsesAnonymousAccountAndWAVDuration(t *testing.T) {
+	directory := t.TempDir()
+	seedPluginInstallAccount(t, directory)
+	wav := credentialSilentWAV()
+	token, id := strings.Repeat("e", 64), strings.Repeat("a", 64)
+	var calls atomic.Int32
+	network := pluginInstallTestNetwork(t, func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		if r.Method != http.MethodPost || r.URL.Path != "/v1/voice/contributions" || r.Header.Get("Authorization") != "Bearer "+token {
+			t.Error("unexpected contribution request")
+		}
+		form, err := r.MultipartReader()
+		if err != nil {
+			t.Error(err)
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		payload, err := form.NextPart()
+		if err != nil {
+			t.Error(err)
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		body, err := io.ReadAll(payload)
+		if err != nil || payload.FormName() != "payload" || payload.Header.Get("Content-Type") != "application/json" ||
+			string(body) != `{"language":"zh-CN","provider":"synthetic","duration_ms":1000,"transcript":"合成文本","app_version":"1.2.3"}` {
+			t.Error("unexpected contribution payload")
+		}
+		audio, err := form.NextPart()
+		if err != nil {
+			t.Error(err)
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		body, err = io.ReadAll(audio)
+		if err != nil || audio.FormName() != "audio" || audio.FileName() != "voice.wav" ||
+			audio.Header.Get("Content-Type") != "audio/wav" || !bytes.Equal(body, wav) {
+			t.Error("unexpected contribution audio")
+		}
+		if _, err := form.NextPart(); err != io.EOF {
+			t.Error("unexpected extra contribution part")
+		}
+		w.WriteHeader(http.StatusCreated)
+		_, _ = io.WriteString(w, `{"id":"`+id+`"}`)
+	})
+	call := func(audio []byte, want []byte) {
+		t.Helper()
+		params, err := sjson.Marshal(map[string]any{
+			"directory": directory,
+			"action": map[string]string{
+				"operation": "voice_contribution", "language": "zh-CN", "provider": "synthetic",
+				"transcript": " 合成文本 ", "app_version": "1.2.3", "audio": base64.StdEncoding.EncodeToString(audio),
+			},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		fallback := &accountRustRecorder{}
+		response := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: params},
+			&Deps{Network: network, Rust: fallback})
+		if fallback.called || !bytes.Equal(response, want) {
+			t.Fatalf("response=%s, want=%s, rust=%v", response, want, fallback.called)
+		}
+	}
+	call(wav, Err("account_unauthorized", nil))
+	if err := account.NewAnonymousSessionStorage(directory).Save(account.SavedSession{
+		Tokens: account.Tokens{
+			AccessToken: token, RefreshToken: strings.Repeat("f", 64), TokenType: "Bearer", ExpiresIn: 3600,
+			User: account.User{ID: "synthetic-anonymous", DisplayName: "合成用户", CreatedAt: "2026-01-01T00:00:00Z"},
+		},
+		ExpiresAtUnixMS: uint64(time.Now().Add(time.Hour).UnixMilli()),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	call(wav[:len(wav)-1], Err("account_invalid", nil))
+	call(wav, OK(map[string]any{"duration_ms": 1000, "id": id}))
+	if calls.Load() != 1 {
+		t.Fatalf("calls=%d, want 1", calls.Load())
+	}
+}
