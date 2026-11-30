@@ -8,13 +8,13 @@ on:
   push:
     branches:
       - develop
-      - main
     paths-ignore:
       - PRIVACY.md
       - README.md
       - docs/CHANGELOG.md
       - docs/readme/*.md
   pull_request:
+    branches-ignore: [main]
     paths-ignore:
       - PRIVACY.md
       - README.md
@@ -23,6 +23,7 @@ on:
   workflow_dispatch:
 
   merge_group:
+    branches-ignore: [main]
 
   # 每天在默认分支上完整构建并跑一遍 CTest。push 和 PR 只在改动碰到 macOS 相关路径时才跑 Test，其余改动带进来的回归（2026-10-02 一次攒到 9 项）要等到下一个碰巧触发构建的 PR 才暴露；定时运行不走路径判断，最多隔一天就会报出来。
   schedule:

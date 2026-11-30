@@ -3,6 +3,7 @@ name: ONNX Runtime minimal (Windows)
 # 按键重排后端链接的精简版 ONNX Runtime，Windows 的两种架构要用 MSVC 编，只能在 Windows 上编；其余平台在 macOS 与 Linux 容器里用 tools/onnxruntime-minimal/build.sh 编（见同目录 README）。改了算子清单或构建方式的 Pull Request 上自动跑，产物作为构建附件上传，由维护者核对后发布并写进 resources/onnxruntime-minimal.lock.json。它不发布任何东西。
 on:
   pull_request:
+    branches-ignore: [main]
     paths:
       - tools/onnxruntime-minimal/**
       - .github/workflows/onnxruntime-minimal.yml

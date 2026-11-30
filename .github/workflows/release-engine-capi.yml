@@ -4,12 +4,13 @@ name: Release msime-engine-capi
 #
 # 归档三个：Linux x86_64（glibc，在 Ubuntu 22.04 上构建，需要的 glibc 版本由下面的检查卡住）、macOS universal（arm64 和 x86_64 用 lipo 合成一份，macOS 11 起）、Windows x86_64 MSVC。每个都是 cargo cinstall --release 装出的头文件、共享库与静态库和 .pc，加上许可证、第三方声明和源码位置，由 crates/engine-capi/packaging/package.sh 打包；打完之后解到别的目录，用 crates/engine-capi/tests/c-example.sh --prefix 编译 C 示例并在夹具词库上运行（macOS 上两个架构各跑一遍），过不了的归档不会上传。数据包由 crates/engine-capi/packaging/data-pack.py 按 resources/desktop-dictionary.lock.json 下载并逐个校验，之后 smoke 作业照 README 的「快速上手」，用 pkg-config 和 cc 把 Linux 归档里的示例编出来，在数据包上打字上屏。
 #
-# 改了这个 workflow 或 crates/engine-capi 的 PR 上照样跑全部构建、打包、数据包和 smoke，产物作为 workflow artifact 上传，不建 release，所以 PR 自己的 CI 就证明发布流程能走通。只有手动运行并勾选 publish 才建 release：只能在 develop 或 main 上，同一个 tag 已经存在时失败（发出去的 release 不替换，要修正就改版本号再发）。release 从不标为 latest，仓库的「最新发布」留给应用；tag 以 msime-engine-capi-v 开头，应用内的更新检查只认 <平台>-v 前缀（crates/client-services/src/update_check.rs），不会把它当成某个平台的版本。
+# 目标分支不是 main 且改了这个 workflow 或 crates/engine-capi 的 PR 上照样跑全部构建、打包、数据包和 smoke，产物作为 workflow artifact 上传，不建 release，所以 PR 自己的 CI 就证明发布流程能走通。只有手动运行并勾选 publish 才建 release：只能在 develop 或 main 上，同一个 tag 已经存在时失败（发出去的 release 不替换，要修正就改版本号再发）。release 从不标为 latest，仓库的「最新发布」留给应用；tag 以 msime-engine-capi-v 开头，应用内的更新检查只认 <平台>-v 前缀（crates/client-services/src/update_check.rs），不会把它当成某个平台的版本。
 on:
   workflow_dispatch:
     inputs:
       publish: {description: "Create the msime-engine-capi-vX.Y.Z release with the archives and the data pack (otherwise they are only uploaded as workflow artifacts)", required: false, default: false, type: boolean}
   pull_request:
+    branches-ignore: [main]
     paths:
       - .github/workflows/release-engine-capi.yml
       - crates/engine-capi/**

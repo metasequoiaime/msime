@@ -1,6 +1,6 @@
 name: Conflict label
 
-# 给与目标分支有冲突的拉取请求打上 conflict 标签，冲突解决后摘掉。目标分支每推进一次，开着的 PR 都可能因此冲突，所以在 develop、main 的推送上把所有开着的 PR 过一遍；PR 自己推新提交时也过一遍，好及时摘掉标签。
+# 给与目标分支有冲突的拉取请求打上 conflict 标签，冲突解决后摘掉。目标分支每推进一次，开着的 PR 都可能因此冲突，所以在 develop 推送后检查所有打开的 PR，目标分支不是 main 的 PR 推新提交时也检查一次。
 #
 # 冲突与否直接读 GitHub 算好的 mergeable 字段。推送刚发生时它可能还是 null（GitHub 在后台重算），这时等一会儿再读，几次后仍未知的留到下一次触发。
 #
@@ -10,8 +10,8 @@ on:
   push:
     branches:
       - develop
-      - main
   pull_request_target:
+    branches-ignore: [main]
     types: [opened, synchronize, reopened]
 
 concurrency:

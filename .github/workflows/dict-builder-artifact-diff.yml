@@ -9,6 +9,7 @@ name: Dictionary builder artifact diff
 # 触发路径是构建器读的全部 msime 输入：crates/dict-builder、它直接用到的引擎文件（scripts/test-dict-artifact-diff.py 检查 crates/dict-builder/src 里每个 msime_engine 引用都落在这份清单里）、工作区的 Cargo.lock / Cargo.toml / rust-toolchain.toml、源数据锁、构建器复制进产物的四份许可证，以及本 workflow 和比较脚本。只有 Cargo.lock 变了时先比较两边构建器的依赖树，相同就不构建。合进 develop 后的运行由 ci-red-tracker 跟踪：它红了说明 develop 的构建器（下一次词库发布默认用的那个）构建不出当前 main 的数据。
 on:
   pull_request:
+    branches-ignore: [main]
     paths:
       - crates/dict-builder/**
       - crates/engine/src/assets.rs

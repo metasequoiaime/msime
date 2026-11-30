@@ -6,6 +6,7 @@ name: Depot macOS probe
 
 on:
   pull_request:
+    branches-ignore: [main]
     paths:
       - .github/workflows/depot-macos-probe.yml
   workflow_dispatch:

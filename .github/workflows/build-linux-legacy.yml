@@ -11,6 +11,7 @@ on:
       version: {description: Package version (defaults to platforms/linux/version.txt), required: false, type: string, default: ""}
       publish: {description: Keep the crash symbol archives in the long-lived linux-symbols release, required: false, type: boolean, default: false}
   pull_request:
+    branches-ignore: [main]
     paths:
       - .github/workflows/build-linux-legacy.yml
       - platforms/linux/package-legacy-container.sh

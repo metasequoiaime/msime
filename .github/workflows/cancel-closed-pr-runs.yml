@@ -6,6 +6,7 @@ name: Cancel closed pull request runs
 
 on:
   pull_request_target:
+    branches-ignore: [main]
     types: [closed]
 
 permissions:
