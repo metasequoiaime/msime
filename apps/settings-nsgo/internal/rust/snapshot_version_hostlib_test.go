@@ -15,6 +15,18 @@ import (
 	"msime/settings-nsgo/internal/hostenv"
 )
 
+func TestHostLibraryBindsSnapshotPublisher(t *testing.T) {
+	transport, err := openPurego(os.Getenv(hostenv.EnvHostLibrary))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer transport.Close()
+	host, ok := transport.(*hostAPITransport)
+	if !ok || host.snapshotPublish == nil || host.snapshotActivate != nil {
+		t.Fatal("the desktop transport did not select the Go snapshot publisher")
+	}
+}
+
 func TestHostLibrarySnapshotVersionMatchesRust(t *testing.T) {
 	transport, err := openPurego(os.Getenv(hostenv.EnvHostLibrary))
 	if err != nil {

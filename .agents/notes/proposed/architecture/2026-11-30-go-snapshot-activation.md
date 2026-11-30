@@ -4,13 +4,15 @@ Status: proposed
 
 ## Problem
 
-Go 已经负责快照队列、本机版本和交给暂存接口的记录流。桌面设置进程仍调用 `msime_client_snapshot_prepare`、`msime_client_snapshot_activate` 和 `msime_client_snapshot_discard`，目录换入与 Engine 内的数据迁移仍耦合在 host-api 的准备句柄上。
+Go 负责快照队列、本机版本、交给暂存接口的记录流和实际目录换入。桌面设置进程仍通过 host-api 管理准备句柄、独占维护租约和 Engine 数据迁移，无法只通过 Engine C ABI 完成快照流程。
 
 ## Proposal
 
 Go 从安装版本或已选中的受信资源代次选择清单，将经过完整性检查的记录流送入 `msime_engine_snapshot_stage`。Engine 负责读写 SQLite、复核源日志修订号、把应保留的输入记录与习惯并入暂存代次并关闭连接。Go 在同一份独占维护租约有效时执行目录换入，活动用户目录和词库目录须使用租约绑定的句柄。
 
 换入只移动目录内容，保留租约锁文件和通向嵌套活动根或资源根的目录。每个活动根中创建独占的私有备份，保留相同文件系统内的 rename，并防止上层根换入时搬走一个嵌套根的备份。所有移动成功后才换入激活回执。出错时逐条逆序回滚，失败的回滚保留仍装有旧数据的备份。后续激活不会删去这些旧备份。
+
+桌面目录换入已经经 host-api 回调接入维护租约，见 [词库快照激活绑定目录句柄](../../implemented/bug-fix/2026-10-09-snapshot-activation-directory-binding.md)。完成迁移时由 Engine ABI 提供同一作用域，Go 接管暂存与丢弃的编排。
 
 ## Alternatives considered
 

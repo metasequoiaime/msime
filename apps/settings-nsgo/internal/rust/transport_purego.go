@@ -54,6 +54,7 @@ type hostAPITransport struct {
 	snapshotPrepare       func(*byte, uintptr, uintptr, uintptr) *byte
 	snapshotDiscard       func(uint64) *byte
 	snapshotActivate      func(uint64, *byte, uintptr) *byte
+	snapshotPublish       func(uint64, *byte, uintptr, uintptr) *byte
 	translationGlossSave  func(*byte, uintptr, *byte, uintptr) *byte
 	candidateGlossRequest func(*byte, uintptr, *byte, uintptr) *byte
 	engine                *engine.Engine
@@ -97,7 +98,6 @@ func openHostAPI(path string, lib library) (Transport, error) {
 		{&t.free, "msime_client_string_free"},
 		{&t.snapshotPrepare, "msime_client_snapshot_prepare"},
 		{&t.snapshotDiscard, "msime_client_snapshot_discard"},
-		{&t.snapshotActivate, "msime_client_snapshot_activate"},
 		{&t.translationGlossSave, "msime_client_translation_gloss_save"},
 		{&t.candidateGlossRequest, "msime_client_candidate_gloss_request"},
 	} {
@@ -109,6 +109,12 @@ func openHostAPI(path string, lib library) (Transport, error) {
 	if got := t.abi(); got != 3 {
 		_ = lib.close()
 		return nil, fmt.Errorf("rust: msime_client_abi_version is %d, want 3", got)
+	}
+	if err := bind(&t.snapshotPublish, "msime_client_snapshot_activate_with_publisher"); err != nil {
+		if err := bind(&t.snapshotActivate, "msime_client_snapshot_activate"); err != nil {
+			_ = lib.close()
+			return nil, err
+		}
 	}
 	selected, err := engine.Open(path)
 	if err != nil {

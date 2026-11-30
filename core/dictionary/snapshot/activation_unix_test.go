@@ -33,3 +33,28 @@ func TestPublishActivationUsesOpenedRootAfterPathReplacement(t *testing.T) {
 		t.Fatalf("published into the replacement path: %v", err)
 	}
 }
+
+func TestActivationCleanupDoesNotRemoveAReplacedBackup(t *testing.T) {
+	root := activationOpenRoot(t, t.TempDir())
+	activationWrite(t, root.Path, "old", "original")
+	tx := activationTransaction{backupName: activationBackupPrefix + "fixture"}
+	if err := tx.backup(root.Directory); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.move(root.Directory, tx.backups[0].directory, "old"); err != nil {
+		t.Fatal(err)
+	}
+	backup := filepath.Join(root.Path, tx.backupName)
+	if err := os.Rename(backup, filepath.Join(root.Path, "original-backup")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(backup, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	activationWrite(t, backup, "marker", "keep")
+	tx.committed = true
+	if err := tx.finish(); err != nil {
+		t.Fatal(err)
+	}
+	activationExpect(t, backup, "marker", "keep")
+}

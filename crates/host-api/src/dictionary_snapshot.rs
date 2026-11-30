@@ -31,6 +31,7 @@ use std::{
 };
 
 pub(crate) mod habits;
+mod publication;
 mod record;
 
 const BUFFER_LIMIT: usize = 65536;
@@ -1387,10 +1388,20 @@ fn activate(handle: u64, expected: &str) -> Result<Value, &'static str> {
     activate_with_hook(handle, expected, |_| {})
 }
 
-fn activate_with_hook<F>(handle: u64, expected: &str, mut on_swap: F) -> Result<Value, &'static str>
+fn activate_with_hook<F>(handle: u64, expected: &str, on_swap: F) -> Result<Value, &'static str>
 where
     F: FnMut(Option<usize>),
 {
+    activate_with_publisher(handle, expected, |active, staged, _, _| {
+        publish_on_disk(handle, active, staged, on_swap)
+    })
+}
+
+fn activate_with_publisher(
+    handle: u64,
+    expected: &str,
+    publish: impl FnOnce(&[ActivationRoot], &[ActivationRoot], &Path, &Path) -> Result<(), &'static str>,
+) -> Result<Value, &'static str> {
     let mut entries = registry()
         .lock()
         .map_err(|_| "snapshot registry unavailable")?;
@@ -1429,7 +1440,6 @@ where
     // 合并在新的一代上开过连接，不论成败都先全部关掉：成功时 Windows 不让移动打开着的 SQLite 文件；失败时调用方要删掉暂存的新一代，同样删不掉打开着的文件。
     msime_engine::close_cached_databases();
     carried?;
-    let suffix = format!(".msime-snapshot-old-{handle}");
     let pairs = [
         (&active.user_data, &staged.user_data),
         (&active.cache, &staged.cache),
@@ -1467,8 +1477,25 @@ where
         )
         .map(|(directory, path)| bind_activation_root(path, directory))
         .collect::<Result<Vec<_>, _>>()?;
+    publish(
+        &active_roots,
+        &staged_roots,
+        Path::new(&active.resources),
+        Path::new(&staged.resources),
+    )?;
+    entries.remove(&handle);
+    Ok(json!({"activated": true}))
+}
+
+fn publish_on_disk(
+    handle: u64,
+    active_roots: &[ActivationRoot],
+    staged_roots: &[ActivationRoot],
+    mut on_swap: impl FnMut(Option<usize>),
+) -> Result<(), &'static str> {
+    let suffix = format!(".msime-snapshot-old-{handle}");
     let mut backups: Vec<ActivationBackup> = Vec::with_capacity(active_roots.len());
-    for root in &active_roots {
+    for root in active_roots {
         let mut name = root.name.clone();
         name.push(&suffix);
         let parent = root
@@ -1508,8 +1535,8 @@ where
         // Anything opened on a moved file while the swap ran would outlive its move back.
         msime_engine::close_cached_databases();
         for entry in moved.iter().rev() {
-            let from = activation_slot_directory(entry.to, &active_roots, &staged_roots, &backups);
-            let to = activation_slot_directory(entry.from, &active_roots, &staged_roots, &backups);
+            let from = activation_slot_directory(entry.to, active_roots, staged_roots, &backups);
+            let to = activation_slot_directory(entry.from, active_roots, staged_roots, &backups);
             let _ = msime_client_core::file_lock::rename_private_entry(
                 from,
                 &entry.name,
@@ -1542,7 +1569,7 @@ where
         };
         for entry in listing {
             if entry == OsStr::new(DICTIONARY_ACCESS_LOCK_NAME)
-                || activation_entry_leads_to_nested_root(current, &entry, &active_roots)
+                || activation_entry_leads_to_nested_root(current, &entry, active_roots)
             {
                 continue;
             }
@@ -1578,7 +1605,7 @@ where
                 continue;
             }
             if entry == OsStr::new(DICTIONARY_ACCESS_LOCK_NAME)
-                || activation_entry_leads_to_nested_root(replacement, &entry, &staged_roots)
+                || activation_entry_leads_to_nested_root(replacement, &entry, staged_roots)
             {
                 continue;
             }
@@ -1620,14 +1647,13 @@ where
             name: receipt,
         });
     }
-    // A reader that opened a file while the swap ran holds the old one; the next access opens the restored files.
+    // 下一次访问应打开当前代次的文件，Windows 清理备份前也需关闭连接。
     msime_engine::close_cached_databases();
     for backup in &backups {
         let _ =
             msime_client_core::file_lock::remove_private_directory_at(&backup.parent, &backup.name);
     }
-    entries.remove(&handle);
-    Ok(json!({"activated": true}))
+    Ok(())
 }
 
 /// 云同步的「下载」和「应用到本机」整份换上云端快照时，把即将换下来的这一代学到的东西并进新的一代（#10043）：学习调权、删除记录、固定位置和选词计数（与本地备份的输入记录相同，见 [`learning_records`]），以及输入习惯（整句联想、选词对、拼写纠错、自动纠错抑制和置顶，见 [`habits::export_learning_habits`]）。云端快照只有用户自己的词，云同步上传时 `include_learning` 为假，不并回来的话每一次下载都会清空本机学到的全部东西。

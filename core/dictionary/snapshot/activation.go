@@ -196,13 +196,16 @@ func (tx *activationTransaction) finish() error {
 		}
 	}
 	for _, backup := range tx.backups {
-		_ = backup.directory.Close()
 		if tx.committed {
-			_ = backup.parent.RemoveTree(tx.backupName)
-		} else {
-			// 回滚失败时备份可能是旧数据的唯一副本。只删空目录。
-			_ = backup.parent.RemoveDirectory(tx.backupName)
+			if names, err := backup.directory.ReadNames(); err == nil {
+				for _, name := range names {
+					_ = backup.directory.RemoveTree(name)
+				}
+			}
 		}
+		_ = backup.directory.Close()
+		// 只删空目录。回滚失败的旧数据或换名后占用原路径的内容都保留。
+		_ = backup.parent.RemoveDirectory(tx.backupName)
 	}
 	return rollbackErr
 }

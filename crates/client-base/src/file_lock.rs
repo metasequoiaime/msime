@@ -79,6 +79,13 @@ pub struct PrivateDirectory {
     directory: crate::storage::PrivateDirectory,
 }
 
+#[cfg(unix)]
+impl std::os::fd::AsFd for PrivateDirectory {
+    fn as_fd(&self) -> std::os::fd::BorrowedFd<'_> {
+        std::os::fd::AsFd::as_fd(&self.directory)
+    }
+}
+
 pub fn open_private_directory(path: impl AsRef<Path>) -> io::Result<PrivateDirectory> {
     Ok(PrivateDirectory {
         directory: crate::storage::open_private_directory(path.as_ref())?,
