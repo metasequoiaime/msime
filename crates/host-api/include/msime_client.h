@@ -658,9 +658,6 @@ char *msime_client_voice_credential_issue(const uint8_t *provider, size_t provid
 char *msime_client_voice_websocket_endpoint(const uint8_t *endpoint, size_t length);
 char *msime_client_voice_start(uint64_t session);
 char *msime_client_voice_cancel(uint64_t session);
-/* Capture bounded mono 16 kHz samples. The JSON result is transient audio and
- * must never be logged or persisted. */
-char *msime_client_voice_capture(uint32_t milliseconds);
 /* The microphones a settings page offers under 「可用录音设备」 (the Tauri settings shell's
  * list_voice_capture_devices on Windows). Value [{backend:"windows",id,label}], at most 128,
  * [] when there is none: id is "wasapi:" then the WASAPI endpoint id as four lowercase hex
