@@ -456,36 +456,6 @@ pub unsafe extern "C" fn msime_client_voice_provider_stream_events(
     context: *mut c_void,
 ) -> *mut c_char {
     unsafe {
-        msime_client_voice_provider_stream_feedback(
-            query,
-            query_length,
-            socket_path,
-            socket_length,
-            callback,
-            status_callback,
-            None,
-            context,
-        )
-    }
-}
-
-/// Stream voice text, phases and optional normalized microphone levels.
-///
-/// # Safety
-/// Buffers and callbacks must remain valid for this synchronous call. Callbacks must not unwind.
-#[cfg(unix)]
-#[no_mangle]
-pub unsafe extern "C" fn msime_client_voice_provider_stream_feedback(
-    query: *const u8,
-    query_length: usize,
-    socket_path: *const u8,
-    socket_length: usize,
-    callback: Option<unsafe extern "C" fn(*const u8, usize, bool, *mut c_void)>,
-    status_callback: Option<unsafe extern "C" fn(u8, *mut c_void)>,
-    level_callback: Option<unsafe extern "C" fn(f32, *mut c_void)>,
-    context: *mut c_void,
-) -> *mut c_char {
-    unsafe {
         msime_client_voice_provider_stream_feedback_cancelled(
             query,
             query_length,
@@ -493,7 +463,6 @@ pub unsafe extern "C" fn msime_client_voice_provider_stream_feedback(
             socket_length,
             callback,
             status_callback,
-            level_callback,
             None,
             context,
         )
