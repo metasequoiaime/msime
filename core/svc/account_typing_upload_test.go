@@ -10,6 +10,7 @@ import (
 
 	"msime/core/account"
 	"msime/core/netx"
+	"uuid"
 )
 
 func TestAccountTypingUploadStatusUsesGoWithoutNetwork(t *testing.T) {
@@ -85,13 +86,32 @@ func TestAccountTypingUploadStatusUsesGoForSessionStore(t *testing.T) {
 	statisticsDirectory := t.TempDir()
 	network := netx.NewService(netx.Options{})
 	defer network.Close()
-	fallback := &communityStoreRustFake{}
+	fallback := &hostSessionStoreRustFake{}
+	backend, locks, err := newSessionStoreBackend(context.Background(), fallback, 7)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := uuid.MustParse("11111111-1111-4111-8111-111111111111")
+	store := account.NewHostSessionStorage(backend, account.AccountSlot, locks)
+	if err := store.Save(account.SavedSession{
+		SessionID:       &id,
+		ExpiresAtUnixMS: uint64(time.Now().Add(time.Hour).UnixMilli()),
+		Tokens: account.Tokens{
+			AccessToken:  strings.Repeat("a", 64),
+			RefreshToken: strings.Repeat("b", 64),
+			TokenType:    "Bearer",
+			ExpiresIn:    900,
+			User:         account.User{ID: "synthetic-user"},
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
 	raw := accountRequestCall(&Request{
 		Ctx:    context.Background(),
 		Method: "account",
 		Params: []byte(`{"session_store":7,"action":{"operation":"typing_upload_status","statistics_directory":"` + statisticsDirectory + `"}}`),
 	}, &Deps{Network: network, Rust: fallback})
-	if string(raw) != `{"ok":true,"value":{"enabled":false,"last_upload_ms":null,"signed_in":true}}` || fallback.called("community") {
+	if string(raw) != `{"ok":true,"value":{"enabled":false,"last_upload_ms":null,"signed_in":true}}` || !fallback.called("session_store") || fallback.called("account_access_token") || fallback.called("account") {
 		t.Fatalf("response=%s, rust=%v", raw, fallback.calls)
 	}
 }

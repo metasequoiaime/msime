@@ -44,7 +44,16 @@ func accountTypingUploadStoreCall(ctx context.Context, d *Deps, raw []byte, stor
 }
 
 func accountTypingUploadStoreStatus(ctx context.Context, d *Deps, directory string, store uint64) []byte {
-	access, err := communityStoreAccessToken(ctx, d.Rust, store, nil)
+	api, err := account.NewClient(d.Network)
+	if err != nil {
+		return Err(accountAccessTokenError(err), nil)
+	}
+	defer api.Close()
+	signedIn, anonymous, _, err := newHostSessionPairWithAPI(ctx, d, store, api)
+	if err != nil {
+		return Err(accountAccessTokenError(err), nil)
+	}
+	access, err := account.SharedAccessTokenIn(ctx, signedIn, anonymous, nil, nil)
 	if err != nil {
 		return Err(accountAccessTokenError(err), nil)
 	}
@@ -56,7 +65,16 @@ func accountTypingUploadStoreStatus(ctx context.Context, d *Deps, directory stri
 }
 
 func accountTypingUploadStoreSet(ctx context.Context, d *Deps, action accountTypingUploadSetAction, store uint64) []byte {
-	access, err := communityStoreAccessToken(ctx, d.Rust, store, nil)
+	api, err := account.NewClient(d.Network)
+	if err != nil {
+		return Err(accountAccessTokenError(err), nil)
+	}
+	defer api.Close()
+	signedIn, anonymous, _, err := newHostSessionPairWithAPI(ctx, d, store, api)
+	if err != nil {
+		return Err(accountAccessTokenError(err), nil)
+	}
+	access, err := account.SharedAccessTokenIn(ctx, signedIn, anonymous, nil, nil)
 	if err != nil {
 		return Err(accountAccessTokenError(err), nil)
 	}
@@ -67,11 +85,6 @@ func accountTypingUploadStoreSet(ctx context.Context, d *Deps, action accountTyp
 	if err != nil {
 		return Err("account_storage", nil)
 	}
-	api, err := account.NewClient(d.Network)
-	if err != nil {
-		return Err(accountAccessTokenError(err), nil)
-	}
-	defer api.Close()
 	if *action.Enabled {
 		body, device, skip, prepareErr := typingStatisticsPrepareUpload(action.StatisticsDirectory, action.Day, action.Platform, true, uint64(time.Now().UnixMilli()))
 		if prepareErr != nil {
@@ -93,7 +106,16 @@ func accountTypingUploadStoreSet(ctx context.Context, d *Deps, action accountTyp
 }
 
 func accountTypingUploadStoreUpload(ctx context.Context, d *Deps, action accountTypingUploadAction, store uint64) []byte {
-	access, err := communityStoreAccessToken(ctx, d.Rust, store, nil)
+	api, err := account.NewClient(d.Network)
+	if err != nil {
+		return Err(accountAccessTokenError(err), nil)
+	}
+	defer api.Close()
+	signedIn, anonymous, _, err := newHostSessionPairWithAPI(ctx, d, store, api)
+	if err != nil {
+		return Err(accountAccessTokenError(err), nil)
+	}
+	access, err := account.SharedAccessTokenIn(ctx, signedIn, anonymous, nil, nil)
 	if err != nil {
 		return Err(accountAccessTokenError(err), nil)
 	}
@@ -103,12 +125,7 @@ func accountTypingUploadStoreUpload(ctx context.Context, d *Deps, action account
 			return Err("account_storage", nil)
 		}
 		if skip == "" {
-			api, err := account.NewClient(d.Network)
-			if err != nil {
-				return Err(accountAccessTokenError(err), nil)
-			}
 			uploadErr := api.PutTypingStatistics(ctx, body, access.AccessToken)
-			api.Close()
 			if uploadErr != nil {
 				return Err(accountAccessTokenError(uploadErr), nil)
 			}
