@@ -83,7 +83,7 @@ void wiring(const std::string &root) {
            true, "TIP 不读主回复帧，后续键由偏好修订屏障放行");
 
     const std::string ipc = read(root + "/IPC/Ipc.cpp");
-    expect(ipc, "FanyImeProtocol::JapaneseToggleShortcut);", true, "the TIP advertises the capability in its hello");
+    expect(ipc, "FanyImeProtocol::JapaneseToggleShortcut |", true, "the TIP advertises the capability in its hello");
     expect(ipc, "(negotiatedServerCapabilities & FanyImeProtocol::JapaneseToggleShortcut) != 0", true,
            "support follows the negotiated capabilities");
     expect(read(root + "/IPC/Ipc.h"), "bool SupportsJapaneseToggleShortcut();", true, "the query is declared");
@@ -101,7 +101,7 @@ void wiring(const std::string &root) {
 
     // Server 侧：生产环境宣告这一位，并把按键交给工作线程写偏好。
     const std::string server = read(root + "/../src/entrypoints/server_main.cpp");
-    expect(server, "FanyImeProtocol::JapaneseToggleShortcut)", true, "the production Server advertises the capability");
+    expect(server, "FanyImeProtocol::JapaneseToggleShortcut |", true, "the production Server advertises the capability");
     expect(server, "japanese_toggles.submit(JapaneseToggleRequest{completion})", true, "the key hands the write to a worker");
     expect(server, "msime::windows::scheme::japanese_toggle_write(", true,
            "the worker writes what windows-input-scheme-traits tests");

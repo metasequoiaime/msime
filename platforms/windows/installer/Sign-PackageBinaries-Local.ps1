@@ -164,6 +164,8 @@ foreach ($directory in $packageDirectories) {
         throw "待签名目录不存在，请先运行 Prepare-PackageFiles.ps1：$directory"
     }
 }
+# 原生 ARM64 的 Server 一侧只在构建带了它时存在。
+if (Test-Path -LiteralPath (Join-Path $PackageDirectory 'server_exe_arm64') -PathType Container) { $packageDirectories += Join-Path $PackageDirectory 'server_exe_arm64' }
 
 # 最外层的 @() 不能省：只有一个待签文件时，管道结果会是标量，.Count 在严格模式下会报错。
 $targets = @(

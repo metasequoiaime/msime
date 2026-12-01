@@ -59,12 +59,19 @@ final class KeyboardPhrasesView: UIView {
 
   private func row(_ phrase: CommonPhrasesBridge.Phrase, index: Int) -> UIView {
     let row = PhraseRowButton(frame: .zero)
-    // 常用语可能有多行；行里只显示成一行，发送的是完整文本。
-    row.text = phrase.text.replacingOccurrences(of: "\r\n", with: " ").replacingOccurrences(of: "\n", with: " ")
+    // 有别名时列出别名帮助辨认，仍发送完整正文；无别名时照旧显示正文的单行形式。
+    func singleLine(_ text: String) -> String {
+      text.replacingOccurrences(of: "\r\n", with: " ").replacingOccurrences(of: "\n", with: " ")
+    }
+    let alias = phrase.note?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    row.text = singleLine(alias.isEmpty ? phrase.text : alias)
     row.textColor = skin.keyForeground
     row.hairlineColor = skin.hairline
     row.accessibilityIdentifier = "phraseRow-\(index)"
-    row.accessibilityLabel = "常用语 \(phrase.text.prefix(20))"
+    // 显示的是别名时，读屏不能只念别名——用户要知道点下去上屏的是正文。
+    row.accessibilityLabel = alias.isEmpty
+      ? "常用语 \(phrase.text.prefix(20))"
+      : "常用语 \(alias)，正文 \(phrase.text.prefix(20))"
     row.addAction(UIAction { [weak self] _ in self?.onInsert(phrase.text) }, for: .primaryActionTriggered)
     return row
   }

@@ -103,8 +103,8 @@ Check (Test-Path -LiteralPath $tip32 -PathType Leaf) '32-bit TSF DLL installed'
 # Windows on Arm installs the Arm64X TIP in place of the x64 one, with the ARM64 host its native half imports beside it (msime_setup.iss).
 $onArm = [Runtime.InteropServices.RuntimeInformation]::OSArchitecture -eq [Runtime.InteropServices.Architecture]::Arm64
 $arm64Host = Join-Path $sys64 "$versionDir\$([IO.Path]::GetFileNameWithoutExtension($identity.host_dll))_arm64.dll"
-function ImageIs([string]$Path, [string]$Architecture) {
-    try { & (Join-Path $PSScriptRoot '../../Test-PortableExecutable.ps1') -LiteralPath $Path -Architecture $Architecture -Kind dll; $true } catch { $false }
+function ImageIs([string]$Path, [string]$Architecture, [string]$Kind = 'dll') {
+    try { & (Join-Path $PSScriptRoot '../../Test-PortableExecutable.ps1') -LiteralPath $Path -Architecture $Architecture -Kind $Kind; $true } catch { $false }
 }
 if ($onArm) {
     Check (ImageIs $tip64 'arm64x') '64-bit TSF DLL is the Arm64X one'
@@ -112,6 +112,22 @@ if ($onArm) {
 } else {
     Check (ImageIs $tip64 'x64') '64-bit TSF DLL is the x64 one'
     Check (-not (Test-Path -LiteralPath $arm64Host)) 'no ARM64 host outside Windows on Arm'
+}
+# The Server side is native on both: ARM64 programs, host DLL and voice runtime on Windows on Arm (server_exe_arm64), x64 ones elsewhere (msime_setup.iss).
+$serverArchitecture = if ($onArm) { 'arm64' } else { 'x64' }
+foreach ($name in 'MetasequoiaImeServer.exe', 'MetasequoiaImeWatchdog.exe', 'msime-client-prepare.exe', 'msime-client-settings.exe', 'MSIME.exe', 'msime-client-panels.exe', 'msime-mcp.exe') {
+    Check (ImageIs (Join-Path $pf64 "server\$name") $serverArchitecture 'exe') "server\$name is $serverArchitecture"
+}
+foreach ($name in @($identity.host_dll, 'sherpa-onnx-c-api.dll', 'onnxruntime.dll')) {
+    Check (ImageIs (Join-Path $pf64 "server\$name") $serverArchitecture) "server\$name is $serverArchitecture"
+}
+# On Windows on Arm no x64 program may be left in the Server folder: the installer skips every EXE and DLL of server_exe there. Arm64X images (an upstream DLL may be one) load natively as well.
+if ($onArm) {
+    $foreignServerImages = @(Get-ChildItem -LiteralPath (Join-Path $pf64 'server') -Recurse -File -Include '*.exe', '*.dll' | Where-Object {
+        $kind = if ($_.Extension -ieq '.exe') { 'exe' } else { 'dll' }
+        -not (ImageIs $_.FullName 'arm64' $kind) -and -not (ImageIs $_.FullName 'arm64x' $kind)
+    } | ForEach-Object { $_.FullName.Substring($pf64.Length + 1) })
+    Check ($foreignServerImages.Count -eq 0) "every program file in the Server folder is ARM64 ($($foreignServerImages -join ', '))"
 }
 # Create the TIP through its COM registration, as an application does, in a child process so that this one holds no DLL the uninstaller must remove. On Windows on Arm the native process loads the ARM64 half and its host, and an emulated x64 one the ARM64EC half and the x64 host.
 function Activate([string]$PowerShell, [string]$What) {

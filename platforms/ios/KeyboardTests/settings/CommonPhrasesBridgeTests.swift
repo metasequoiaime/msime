@@ -30,6 +30,33 @@ final class CommonPhrasesBridgeTests: XCTestCase {
     XCTAssertEqual(try CommonPhrasesBridge.load(directory: directory.path), remaining)
   }
 
+  func testAliasSurvivesReplaceAndStaysLocal() throws {
+    let stored = try CommonPhrasesBridge.add("会议地址：三楼会议室", note: "会议", directory: directory.path)
+    XCTAssertEqual(stored[0].note, "会议")
+    // 改正文时重新传同一个别名，验证别名跟着正文一起保存；空别名则显式清空。
+    let renamed = try CommonPhrasesBridge.replace(id: stored[0].id, text: "会议地址：四楼会议室", note: "会议",
+                                                  directory: directory.path)
+    XCTAssertEqual(renamed[0].text, "会议地址：四楼会议室")
+    XCTAssertEqual(renamed[0].note, "会议")
+    // 显式清空别名。
+    let cleared = try CommonPhrasesBridge.replace(id: stored[0].id, text: "会议地址：四楼会议室", note: "",
+                                                  directory: directory.path)
+    XCTAssertNil(cleared[0].note, "空别名不写盘，读回来是 nil")
+    XCTAssertEqual(try CommonPhrasesBridge.load(directory: directory.path), cleared)
+  }
+
+  func testOldPhrasesWithoutNoteDecodeAsNil() throws {
+    // 旧格式文件没有 note 键，Swift 侧用可选解码为 nil，而不是整条解码失败。
+    let document = """
+    {"phrases":[{"id":"11111111-1111-1111-1111-111111111111","text":"旧常用语","pack":null}],"packs":[]}
+    """
+    try document.write(to: directory.appendingPathComponent("CommonPhrases.json"), atomically: true, encoding: .utf8)
+    let loaded = try CommonPhrasesBridge.load(directory: directory.path)
+    XCTAssertEqual(loaded.count, 1)
+    XCTAssertEqual(loaded[0].text, "旧常用语")
+    XCTAssertNil(loaded[0].note)
+  }
+
   func testRefusalsCarryTheStoreCodeAndAMessage() throws {
     _ = try CommonPhrasesBridge.add("好的", directory: directory.path)
     XCTAssertThrowsError(try CommonPhrasesBridge.add("好的", directory: directory.path)) { error in

@@ -16,6 +16,7 @@
 #include "../../common/DictionaryQuiesceLease.h"
 #include <msctf.h>
 #include <string>
+#include <utility>
 #include <fmt/xchar.h>
 #include "Ipc.h"
 #include "FanyUtils.h"
@@ -23,6 +24,7 @@
 #include "../../common/SecondThirdCandidatePolicy.h"
 #include "../../common/WubiCandidateSelectionPolicy.h"
 #include "../../common/PreservedEnglishPunctuation.h"
+#include "../../common/TrilingualCycle.h"
 
 //////////////////////////////////////////////////////////////////////
 //
@@ -1191,18 +1193,33 @@ void CCompositionProcessorEngine::OnPreservedKey( //
                 return;
             }
         }
-        BOOL isOpen = FALSE;
+        BOOL wasOpen = FALSE;
         CCompartment CompartmentKeyboardOpen(pThreadMgr, tfClientId, GUID_COMPARTMENT_KEYBOARD_OPENCLOSE);
-        CompartmentKeyboardOpen._GetCompartmentBOOL(isOpen);
-        isOpen = isOpen ? FALSE : TRUE;
+        CompartmentKeyboardOpen._GetCompartmentBOOL(wasOpen);
+        BOOL isOpen = wasOpen ? FALSE : TRUE;
+        // 中日英循环（keybindings.trilingual_cycle）：顺序问共享状态机（common/TrilingualCycle.h → msime_client_language_cycle）。只有协商到 TrilingualCycle 的 Server 能换方案，本版本也要同时提供中文方案和日语；否则照旧二态切换，Server 不可用时（notifyServer 为假）也一样。中文去日文时中英开关不动，下面照旧原样上屏正在组的字、让 Server 清掉它那边的组字；换方案的请求记在这里，由 _DispatchPreservedKey 发出。
+        _trilingualCycleRequest = 0;
+        const bool composing = _pTextService && _pTextService->_IsComposing();
+        if (const int target = TrilingualCycleTarget(wasOpen, composing, notifyServer != FALSE); target >= 0)
+        {
+            const auto mode = static_cast<msime::windows::cycle::Mode>(target);
+            isOpen = msime::windows::cycle::OpenAfter(mode) ? TRUE : FALSE;
+            _trilingualCycleRequest =
+                msime::windows::cycle::SchemeRequest(mode, Global::InputModeScheme.load(std::memory_order_relaxed));
+        }
         ReleaseConfiguredImeModeDefense();
         FanyUtils::RefreshPunctuationLockFromConfig();
 
         // Closing CN→EN while composing: keep KEYBOARD_OPENCLOSE open until
         // after EndComposition. CUAS/Win32 EDIT double-commits if we close
         // first and finalize later (Ctrl+Space / Chrome are fine).
-        const BOOL deferCloseUntilCompositionCommit = !isOpen && _pTextService && _pTextService->_IsComposing();
-        if (deferCloseUntilCompositionCommit)
+        const BOOL deferCloseUntilCompositionCommit = !isOpen && composing;
+        if (isOpen == wasOpen)
+        {
+            // 循环从中文去日文：中英开关和标点都不动，只换方案。
+            _hasPendingImeModeAfterCompositionCommit = FALSE;
+        }
+        else if (deferCloseUntilCompositionCommit)
         {
             _pendingImeModeAfterCompositionCommit = isOpen;
             _hasPendingImeModeAfterCompositionCommit = TRUE;
@@ -1270,6 +1287,21 @@ void CCompositionProcessorEngine::OnPreservedKey( //
         *pIsEaten = FALSE;
     }
     *pIsEaten = TRUE;
+}
+
+std::uint32_t CCompositionProcessorEngine::TakeTrilingualCycleRequest()
+{
+    return std::exchange(_trilingualCycleRequest, 0u);
+}
+
+int CCompositionProcessorEngine::TrilingualCycleTarget(BOOL open, bool composing, bool serverAvailable) const
+{
+    if (!serverAvailable || !msime::windows::scheme::offers_japanese_toggle() || !SupportsTrilingualCycle() ||
+        !FanyUtils::ReadConfiguredSwitchLanguageHotkeys().trilingual_cycle)
+        return -1;
+    const auto step = msime::windows::cycle::Next(true, open != FALSE, Global::InputModeScheme.load(std::memory_order_relaxed),
+                                                  composing);
+    return step ? static_cast<int>(step->mode) : -1;
 }
 
 //+---------------------------------------------------------------------------

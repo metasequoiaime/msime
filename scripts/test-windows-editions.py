@@ -77,7 +77,7 @@ class Ispp:
 
     def call(self, name: str, arguments: list[object]) -> object:
         arities = {"EncodeVer": (3, 4), "FindFirst": (2,), "FindNext": (1,),
-                   "FindGetFileName": (1,), "FindClose": (1,), "GetSHA256OfFile": (1,)}
+                   "FindGetFileName": (1,), "FindClose": (1,), "GetSHA256OfFile": (1,), "DirExists": (1,)}
         if name not in arities or len(arguments) not in arities[name]:
             raise SystemExit(f"ISPP subset: unsupported call {name}/{len(arguments)}")
         if name == "EncodeVer":
@@ -103,6 +103,11 @@ class Ispp:
         if name == "FindClose":
             del self.finds[arguments[0]]
             return 0
+        if name == "DirExists":
+            path = pathlib.Path(str(arguments[0]).replace("\\", "/"))
+            if not path.is_absolute():
+                path = self.source_root / path
+            return int(path.is_dir())
         if name == "GetSHA256OfFile":
             path = pathlib.Path(str(arguments[0]).replace("\\", "/"))
             if not path.is_absolute():

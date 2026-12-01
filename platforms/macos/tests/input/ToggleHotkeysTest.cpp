@@ -97,5 +97,18 @@ int main() {
         assert(Chords("{\"toggle_punctuation\":\"Ctrl+Bogus\"}").find("\"punctuation\":null") != std::string::npos);
         assert(Chords("\"invalid\"").find("\"ok\":false") != std::string::npos);
     }
+    // 选中文字造词键（#11949）：出厂不绑定；绑上以后按规范名解码，宿主按同一套认法命中，别的修饰组合不命中。
+    {
+        assert(Chords("{}").find("\"add_selected_word\":null") != std::string::npos);
+        assert(Chords("{\"add_selected_word\":\"\"}").find("\"add_selected_word\":null") != std::string::npos);
+        const std::string bound = ChordSection(Chords("{\"add_selected_word\":\"ctrl+alt+keyw\"}"), "add_selected_word");
+        assert(bound.find("\"key\":\"KeyW\"") != std::string::npos && bound.find("\"ctrl\":true") != std::string::npos &&
+               bound.find("\"alt\":true") != std::string::npos && bound.find("\"shift\":false") != std::string::npos &&
+               bound.find("\"meta\":false") != std::string::npos);
+        const ToggleChord w = msime::mac::ToggleChordForKeyName("KeyW", true, true, false, false);
+        assert(msime::mac::ToggleChordMatches(w, 13, 'w', true, true, false, false));
+        assert(!msime::mac::ToggleChordMatches(w, 13, 'w', true, false, false, false));
+        assert(!msime::mac::ToggleChordMatches(w, 13, 'w', true, true, true, false));
+    }
     return 0;
 }

@@ -40,8 +40,15 @@ $layout = [ordered]@{
     'host/arm64' = @(Get-Item -LiteralPath (Join-Path $bin 'arm64/bin/msime_host_api.pdb'))
 }
 if ($layout['server'].Count -eq 0) { throw '暂存目录里没有 Server 的 PDB' }
+# 原生 ARM64 的 Server 一侧（Prepare-PackageFiles.ps1 暂存在 server_exe_arm64，只在构建带了它时存在）：程序的 PDB 与它们一起暂存，普通宿主 DLL 的 PDB 取自 Build-Client.ps1 复制到 arm64/server-bin 的那一份。上面的 host/arm64 是 Arm64X TIP 原生那一半导入的 TSF 宿主。
+$stagingArm64 = Join-Path $staging 'server_exe_arm64'
+if (Test-Path -LiteralPath $stagingArm64 -PathType Container) {
+    $layout['server/arm64'] = @(Get-ChildItem -LiteralPath $stagingArm64 -File -Filter '*.pdb')
+    if ($layout['server/arm64'].Count -eq 0) { throw '暂存目录里没有 ARM64 Server 的 PDB' }
+    $layout['host-server/arm64'] = @(Get-Item -LiteralPath (Join-Path $bin 'arm64/server-bin/msime_host_api.pdb'))
+}
 # 列出不含符号的安装包内容，让日志能看出每个包装了什么，例如 tsf_dll\64 只有 TIP、它的宿主 DLL 和它自己的运行时 DLL。
-Get-ChildItem -LiteralPath (Join-Path $staging 'server_exe'), (Join-Path $staging 'tsf_dll') -Recurse -File |
+Get-ChildItem -LiteralPath (@((Join-Path $staging 'server_exe'), (Join-Path $staging 'tsf_dll')) + @($(if (Test-Path -LiteralPath $stagingArm64 -PathType Container) { $stagingArm64 }))) -Recurse -File |
     Where-Object Extension -notin @('.pdb', '.ilk') |
     ForEach-Object { '{0,12:N0}  {1}' -f $_.Length, $_.FullName.Substring($staging.Length + 1) }
 

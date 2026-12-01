@@ -122,8 +122,9 @@ constexpr std::array<ToolbarCheck, 11> toolbar_checks{{
 }};
 constexpr std::array<const char*, 3> switch_fields{{
     "switch_language_shift", "switch_language_ctrl", "switch_language_ctrl_alt_space"}};
-constexpr std::array<std::pair<int, const char*>, 4> check_fields{{
+constexpr std::array<std::pair<int, const char*>, 5> check_fields{{
     {caps_lock, "switch_language_caps_lock"}, {japanese_toggle, "toggle_japanese_ctrl_shift_j"},
+    {trilingual_cycle, "trilingual_cycle"},
     {traditional_toggle, "toggle_character_set_ctrl_shift_f"},
     {fullwidth_toggle, "toggle_fullwidth_option_shift_h"}}};
 struct NavigationCheck { int id; const char* field; const wchar_t* label; };
@@ -1216,6 +1217,12 @@ struct SettingsWindow::State {
     for (const auto* choice : {L"Shift", L"单击 Ctrl", L"Ctrl+Alt+Space", L"不使用"})
       SendMessageW(language, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(choice));
     int top = 134;
+    // 和上面的「切换中英文」是同一组键，所以紧跟在下拉框后面；只有同时提供中文方案和日语的版本有三头可转。
+    if (offers_japanese_switch()) {
+      row(L"BUTTON", L"中英日循环切换", WS_TABSTOP | BS_AUTOCHECKBOX | BS_NOTIFY, trilingual_cycle, top, 28);
+      row(L"STATIC", L"打开后上面的「切换中英文」快捷键按 中文 → 日文 → 英文 → 中文 依次切换，正在组字时先把已经打出来的原始字母上屏。英文模式下再按切换键回到中文；关着时这一组快捷键仍只在中文和英文之间切换。", SS_LEFT, -1, top + 32, 62);
+      top += 108;
+    }
     row(L"BUTTON", L"单按 Caps Lock 切换中英文", WS_TABSTOP | BS_AUTOCHECKBOX | BS_NOTIFY, caps_lock, top, 28);
     row(L"STATIC", L"轻点 Caps Lock（300 毫秒内松开）切换中英文，不打开大写锁定；按住更久照常打开大写锁定，大写锁定开着时按一下照常关掉。", SS_LEFT, -1, top + 32, 62);
     top += 108;
@@ -1775,7 +1782,7 @@ struct SettingsWindow::State {
   }
 
   void enable(bool enabled) {
-    for (int id : {language_switch, caps_lock, japanese_toggle, traditional_toggle, fullwidth_toggle})
+    for (int id : {language_switch, caps_lock, japanese_toggle, trilingual_cycle, traditional_toggle, fullwidth_toggle})
       if (HWND control = GetDlgItem(body, id)) EnableWindow(control, enabled);
     for (const auto& field : toolbar_checks)
       if (HWND control = GetDlgItem(body, field.id)) EnableWindow(control, enabled);

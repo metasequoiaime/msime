@@ -1,8 +1,10 @@
-# Run from a Windows MSVC build environment with the MSVC ARM64 and ARM64EC build tools and prebuilt native dependency prefixes. Unless -RustOutputs names the Rust half already built by Build-RustOutputs.ps1, it builds that first, which also needs the x64, x86 and ARM64 Rust MSVC targets, pnpm and clang on PATH (ring builds its ARM64 assembly with it). This script never signs or installs.
+# Run from a Windows MSVC build environment with the MSVC ARM64 and ARM64EC build tools and prebuilt native dependency prefixes. Unless -RustOutputs names the Rust half already built by Build-RustOutputs.ps1, it builds that first, which also needs the x64, x86 and ARM64 Rust MSVC targets, pnpm and clang on PATH (ring builds its ARM64 assembly with it). With -Arm64Dependencies it also builds the native ARM64 Server, watchdog, prepare tool, WinUI settings window and panel host that the installer puts on Windows on Arm instead of the x64 ones. This script never signs or installs.
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$X64Dependencies,
     [Parameter(Mandatory)][string]$X86Dependencies,
+    # vcpkg 按 platforms/windows/vcpkg.json 装出的 arm64-windows 前缀。给了它才构建原生 ARM64 的 Server、看门狗、准备程序、WinUI 设置窗口和原生面板，输出在 target/windows-<edition>/arm64/server-bin；不给时只有 Arm64X TIP 是原生的，安装包在 Windows on Arm 上照旧装 x64 的 Server 在模拟下运行。发布构建总是给它（release-windows.yml）。
+    [string]$Arm64Dependencies = '',
     [string]$RepoRoot = (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)),
     [string]$Generator = 'Visual Studio 17 2022',
     [string]$TargetVersion = '',
@@ -37,6 +39,9 @@ foreach ($prefix in @($X64Dependencies, $X86Dependencies)) {
     if (-not [IO.Path]::IsPathRooted($prefix) -or -not (Test-Path -LiteralPath $prefix -PathType Container)) {
         throw 'Provide absolute, existing x64 and x86 native dependency prefixes'
     }
+}
+if ($Arm64Dependencies -ne '' -and (-not [IO.Path]::IsPathRooted($Arm64Dependencies) -or -not (Test-Path -LiteralPath $Arm64Dependencies -PathType Container))) {
+    throw 'Arm64Dependencies must be an absolute, existing native dependency prefix'
 }
 $RepoRoot = (Resolve-Path -LiteralPath $RepoRoot).Path
 $editionTable = Get-Content -LiteralPath (Join-Path $RepoRoot 'shared/contracts/editions.json') -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -163,14 +168,14 @@ try {
     Invoke-ClientBuild cmake (@('-E', 'copy_if_different') +
         @($voiceRuntimeLibraries | ForEach-Object { Join-Path $voiceRuntime $_ }) +
         @((Join-Path $buildRoot 'x64/bin')))
-    # Windows on Arm: the 64-bit TIP there is Arm64X (tsf/CMakeLists.txt, MSIME_TSF_ARM64X), linked from an ARM64 and an ARM64EC build of the same sources. Its ARM64 half imports the ARM64 host (Build-RustOutputs.ps1, with a static C runtime like the TIP's, so it needs no ARM64 Visual C++ runtime) under its own name; its ARM64EC half runs in emulated x64 processes and imports the x64 host. Everything else stays x64 and runs emulated. The TIP takes only header-only libraries from its prefix, so both passes use the x64 one.
+    # Windows on Arm: the 64-bit TIP there is Arm64X (tsf/CMakeLists.txt, MSIME_TSF_ARM64X), linked from an ARM64 and an ARM64EC build of the same sources. Its ARM64 half imports the TSF-only ARM64 host (Build-RustOutputs.ps1's msime_host_api_tip.dll, with a static C runtime like the TIP's, so it needs no ARM64 Visual C++ runtime) under its own name; its ARM64EC half runs in emulated x64 processes and imports the x64 TSF host. The TIP takes only header-only libraries from its prefix, so both passes use the x64 one.
     $arm64Release = Join-Path $rust 'arm64'
     $arm64Output = Join-Path $buildRoot 'arm64'
     $arm64Bin = Join-Path $arm64Output 'bin'
     New-Item -ItemType Directory -Force -Path $arm64Output | Out-Null
     $arm64HostDefinition = Join-Path $arm64Output ([IO.Path]::ChangeExtension($arm64HostDll, '.def'))
     Invoke-ClientBuild python @((Join-Path $RepoRoot 'platforms/windows/scripts/edition_windows.py'), 'host-def',
-        '--edition', $Edition, '--arm64', '--dll', (Join-Path $arm64Release 'msime_host_api.dll'), '--output', $arm64HostDefinition)
+        '--edition', $Edition, '--arm64', '--dll', (Join-Path $arm64Release 'msime_host_api_tip.dll'), '--output', $arm64HostDefinition)
     $arm64HostLibrary = Join-Path $arm64Output "$arm64HostDll.lib"
     Invoke-ClientBuild lib @('/NOLOGO', "/DEF:$arm64HostDefinition", "/OUT:$arm64HostLibrary", '/MACHINE:ARM64')
     $arm64Response = Join-Path $arm64Output 'msime-tsf-arm64.rsp'
@@ -189,8 +194,67 @@ try {
         Invoke-ClientBuild cmake $configure
         Invoke-ClientBuild cmake @('--build', $passOutput, '--config', 'RelWithDebInfo', '--parallel', '4', '--target', 'msime-tsf')
     }
-    Invoke-ClientBuild cmake @('-E', 'copy_if_different', (Join-Path $arm64Release 'msime_host_api.dll'), (Join-Path $arm64Bin $arm64HostDll))
-    Invoke-ClientBuild cmake @('-E', 'copy_if_different', (Join-Path $arm64Release 'msime_host_api.pdb'), (Join-Path $arm64Bin 'msime_host_api.pdb'))
+    Invoke-ClientBuild cmake @('-E', 'copy_if_different', (Join-Path $arm64Release 'msime_host_api_tip.dll'), (Join-Path $arm64Bin $arm64HostDll))
+    # The PDB keeps the name the DLL records; Collect-Symbols.ps1 packs it as host/arm64.
+    Invoke-ClientBuild cmake @('-E', 'copy_if_different', (Join-Path $arm64Release 'msime_host_api_tip.pdb'), (Join-Path $arm64Bin 'msime_host_api.pdb'))
+    $arm64ServerBin = Join-Path $arm64Output 'server-bin'
+    if ($Arm64Dependencies -ne '') {
+        # 原生 ARM64 的 Server 一侧：Server、看门狗、准备程序、WinUI 设置窗口和原生面板，加上 Rust 一侧的 MCP 服务和 Tauri 面板外壳、普通宿主 DLL、vcpkg 的运行时 DLL 和本地语音识别运行时，与 x64 的 bin 目录是同一组文件。它们放在 server-bin，不和上面 Arm64X TIP 的 bin 混在一起：TIP 那一边的宿主是不带逐键重排的 TSF 宿主，换了名字装进系统目录，这里的普通宿主保留版本表里的名字，与 x64 的 Server 目录一致。
+        $env:CMAKE_PREFIX_PATH = $Arm64Dependencies
+        $arm64ServerTree = Join-Path $arm64Output 'server'
+        New-Item -ItemType Directory -Force -Path $arm64ServerTree | Out-Null
+        $arm64ServerHostLibrary = Join-Path $arm64Release 'msime_host_api.dll.lib'
+        if ($Edition -ne 'full') {
+            $arm64ServerDefinition = Join-Path $arm64ServerTree ([IO.Path]::ChangeExtension($hostDll, '.def'))
+            Invoke-ClientBuild python @((Join-Path $RepoRoot 'platforms/windows/scripts/edition_windows.py'), 'host-def',
+                '--edition', $Edition, '--dll', (Join-Path $arm64Release 'msime_host_api.dll'), '--output', $arm64ServerDefinition)
+            $arm64ServerHostLibrary = Join-Path $arm64ServerTree "$hostDll.lib"
+            Invoke-ClientBuild lib @('/NOLOGO', "/DEF:$arm64ServerDefinition", "/OUT:$arm64ServerHostLibrary", '/MACHINE:ARM64')
+        }
+        # MSIME_TSF_HOST_LIBRARY 只给这棵树里不构建的 msime-tsf 目标，传 Arm64X TIP 原生那一半用的导入库，配置才完整。
+        $configure = @('-S', (Join-Path $RepoRoot 'platforms/windows'), '-B', $arm64ServerTree,
+            '-G', $Generator, '-A', 'ARM64',
+            "-DCMAKE_PREFIX_PATH=$Arm64Dependencies",
+            "-DMSIME_HOST_LIBRARY=$arm64ServerHostLibrary", "-DMSIME_EDITION=$Edition",
+            "-DMSIME_TSF_HOST_LIBRARY=$arm64HostLibrary",
+            "-DCMAKE_RUNTIME_OUTPUT_DIRECTORY_RELWITHDEBINFO=$arm64ServerBin",
+            '-DMSIMEUI_BUILD_HANDWRITING_DEMO=OFF',
+            "-DMSIME_SERVER_UIACCESS=$(if ($ServerUiAccess) { 'ON' } else { 'OFF' })")
+        if ($TargetVersion -ne '') { $configure += "-DMSIME_WINDOWS_VERSION=$TargetVersion" }
+        Invoke-ClientBuild cmake $configure
+        Invoke-ClientBuild cmake @('--build', $arm64ServerTree, '--config', 'RelWithDebInfo', '--parallel', '4', '--target',
+            'msime-client-server', 'msime-client-watchdog', 'msime-client-prepare')
+        Invoke-ClientBuild cmake @('-E', 'copy_if_different', (Join-Path $arm64Release 'msime_host_api.dll'), (Join-Path $arm64ServerBin $hostDll))
+        Invoke-ClientBuild cmake @('-E', 'copy_if_different', (Join-Path $arm64Release 'msime_host_api.pdb'), (Join-Path $arm64ServerBin 'msime_host_api.pdb'))
+        Invoke-ClientBuild cmake (@('-E', 'copy_if_different') +
+            @('msime-mcp.exe', 'msime-mcp.pdb', 'MSIME.exe', 'MSIME.pdb' | ForEach-Object { Join-Path $arm64Release $_ }) + @($arm64ServerBin))
+        $settingsVersion = if ($TargetVersion -ne '') { @("/p:MsimeVersion=$TargetVersion") } else { @() }
+        Invoke-ClientBuild msbuild (@((Join-Path $RepoRoot 'platforms/windows/settings/MSIME.Settings.vcxproj'), '-restore', '/t:Build',
+            '/p:Configuration=RelWithDebInfo', '/p:Platform=ARM64',
+            '/p:TargetName=msime-client-settings',
+            "/p:HostApiLibrary=$arm64ServerHostLibrary", "/p:MsimeEdition=$Edition",
+            "/p:NativeDependenciesInclude=$(Join-Path $Arm64Dependencies 'include')",
+            "/p:OutDir=$arm64ServerBin\", "/p:IntDir=$(Join-Path $arm64Output 'settings-obj')\") + $settingsVersion)
+        if (-not (Test-Path -LiteralPath (Join-Path $arm64ServerBin 'msime-client-settings.pdb') -PathType Leaf)) {
+            throw "Expected one WinUI settings PDB output: $(Join-Path $arm64ServerBin 'msime-client-settings.pdb')"
+        }
+        $arm64Panels = Join-Path $arm64Output 'panels'
+        $panelConfigure = @('-S', (Join-Path $RepoRoot 'platforms/windows/panels/win7'), '-B', $arm64Panels,
+            '-G', $Generator, '-A', 'ARM64',
+            "-DCMAKE_PREFIX_PATH=$Arm64Dependencies",
+            "-DMSIME_HOST_LIBRARY=$arm64ServerHostLibrary", "-DMSIME_EDITION=$Edition",
+            "-DCMAKE_RUNTIME_OUTPUT_DIRECTORY_RELWITHDEBINFO=$arm64ServerBin",
+            '-DMSIME_PANELS_MODERN_WINDOWS=ON', '-DBUILD_TESTING=OFF')
+        if ($TargetVersion -ne '') { $panelConfigure += "-DMSIME_WINDOWS_VERSION=$TargetVersion" }
+        Invoke-ClientBuild cmake $panelConfigure
+        Invoke-ClientBuild cmake @('--build', $arm64Panels, '--config', 'RelWithDebInfo', '--parallel', '4', '--target', 'msime-client-panels')
+        # 同一个 sherpa-onnx 版本的 ARM64 构建（resources/voice-runtime.lock.json 的 windows-arm64），与 x64 一样是上游的 /MD 构建。
+        $arm64VoiceRuntime = Join-Path $RepoRoot 'target/voice-runtime/windows-arm64'
+        Invoke-ClientBuild python @((Join-Path $RepoRoot 'scripts/fetch_voice_runtime.py'),
+            '--platform', 'windows-arm64', '--out', $arm64VoiceRuntime)
+        Invoke-ClientBuild cmake (@('-E', 'copy_if_different') +
+            @($voiceRuntimeLibraries | ForEach-Object { Join-Path $arm64VoiceRuntime $_ }) + @($arm64ServerBin))
+    }
     foreach ($arch in @('x64', 'x86')) {
         $bin = Join-Path $buildRoot "$arch/bin"
         $prefix = if ($arch -eq 'x64') { $X64Dependencies } else { $X86Dependencies }
@@ -213,6 +277,18 @@ try {
     & (Join-Path $PSScriptRoot 'Test-PortableExecutable.ps1') -LiteralPath (Join-Path $arm64Bin 'MetasequoiaImeTsf.dll') -Architecture arm64x -Kind dll
     & (Join-Path $PSScriptRoot 'Test-PortableExecutable.ps1') -LiteralPath (Join-Path $arm64Bin 'MetasequoiaImeCrashWer.dll') -Architecture arm64x -Kind dll
     & (Join-Path $PSScriptRoot 'Test-PortableExecutable.ps1') -LiteralPath (Join-Path $arm64Bin $arm64HostDll) -Architecture arm64 -Kind dll
+    if ($Arm64Dependencies -ne '') {
+        & (Join-Path $PSScriptRoot 'Copy-RuntimeDependencies.ps1') `
+            -DependencyPrefix $Arm64Dependencies -Destination $arm64ServerBin -Architecture arm64
+        foreach ($dll in @($hostDll) + $voiceRuntimeLibraries) {
+            & (Join-Path $PSScriptRoot 'Test-PortableExecutable.ps1') -LiteralPath (Join-Path $arm64ServerBin $dll) -Architecture arm64 -Kind dll
+        }
+        foreach ($exe in @('MetasequoiaImeServer.exe', 'MetasequoiaImeWatchdog.exe',
+            'msime-client-prepare.exe', 'msime-mcp.exe',
+            'msime-client-settings.exe', 'MSIME.exe', 'msime-client-panels.exe')) {
+            & (Join-Path $PSScriptRoot 'Test-PortableExecutable.ps1') -LiteralPath (Join-Path $arm64ServerBin $exe) -Architecture arm64 -Kind exe
+        }
+    }
     Write-Output 'Client build commands and PE architecture checks completed; no signing, packaging or installation performed.'
 } finally {
     $env:CMAKE_PREFIX_PATH = $previousPrefix

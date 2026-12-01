@@ -3,6 +3,7 @@
 # dictionaries and must never be committed from a worktree.
 Output/
 server_exe/
+server_exe_arm64/
 tsf_dll/
 app_data/
 MetasequoiaIME.ico

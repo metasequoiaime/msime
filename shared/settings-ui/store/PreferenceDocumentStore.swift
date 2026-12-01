@@ -1,8 +1,8 @@
 import Foundation
 
-/// 原生设置页经宿主调用的三个 Rust 入口：`msime_client_preferences_load_json`、`msime_client_preferences_patch`、`msime_client_settings_controls`（请求与响应见 `crates/host-api/include/msime_client.h`）。
+/// 原生设置页经宿主调用的 Rust 入口：`msime_client_preferences_load_json`、`msime_client_preferences_patch`、`msime_client_settings_controls`，以及录快捷键时试写组合键的 `msime_client_check_toggle_hotkey`（请求与响应见 `crates/host-api/include/msime_client.h`）。
 enum NativeSettingsEntry: Sendable {
-  case preferencesLoad, preferencesPatch, settingsControls
+  case preferencesLoad, preferencesPatch, settingsControls, checkToggleHotkey
 }
 
 /// 入口失败。`code` 是 Rust 信封里的 `error`；宿主没交来入口时是 `rust_client_unavailable`，修订号不符时是 `conflict`。
@@ -141,6 +141,20 @@ final class PreferenceDocumentStore: ObservableObject {
     await reload()
     saveFailure = NativeSettingsSaveFailure.message
     return false
+  }
+
+  /// 把 `chord` 当成 `field` 槽位的绑定试写，不写文档：语法、规范化和与其他快捷键的冲突都由 Rust 按当前文档判断。
+  func checkToggleHotkey(field: String, chord: String) async -> ToggleHotkeyCheck {
+    let request: [String: Any] = [
+      "field": field, "chord": chord,
+      "keybindings": preferences["keybindings"] as? [String: Any] ?? [:],
+      // 与 client-core 的出厂值相同：缺键时 Ctrl+F9 语音键开着。
+      "voice_ctrl_f9": value("voice_input.hotkey_ctrl_f9") as? Bool ?? true,
+    ]
+    switch await perform(.checkToggleHotkey, request) {
+    case .success(let data): return ToggleHotkeyCheck.decode(data)
+    case .failure(let failure): return .failed(failure.code)
+    }
   }
 
   private func request(revision: UInt64, patch: [String: Any]) -> [String: Any] {

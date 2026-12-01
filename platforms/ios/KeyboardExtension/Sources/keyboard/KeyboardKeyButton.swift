@@ -293,6 +293,11 @@ final class KeyboardKeyButton: UIButton {
   var swipeActions: ((KeyboardLayoutPreference.SwipeDirection) -> LetterSwipeAction?)?
   /// 双向滑动判出并松手时回调，参数是动作与方向；按键自己的点按不再执行。
   var onSwipeAction: ((LetterSwipeAction, KeyboardLayoutPreference.SwipeDirection) -> Void)?
+  /// 为真时，`swipeActions` 在某个方向返回 nil（这个方向没配动作）之后继续尝试角标滑动。
+  /// 只有「长空格」的逗号用它：它装了底行上下滑，而句号本来就该靠上下滑输入（Android 的 `commaSwipesPeriod`）。
+  /// 其余键必须保持「返回 nil 就是什么也不做」——用户把某个方向显式设成「无」时，存的是一条 `.none`，
+  /// 同样会返回 nil；若无条件回落到角标，「无」就压不住了，字母键的反方向会凭空开始输入角标。
+  var fallsBackToCornerHintWhenSwipeUnbound = false
   /// 本次触摸已经判出的方向动作，判出后锁住，滑回原处或换方向都不改。
   private var directionalSwipe: (action: LetterSwipeAction, direction: KeyboardLayoutPreference.SwipeDirection)?
   /// 按住是否输入角标。为假时角标只靠滑动输入，按住留给按键自己的长按菜单（`menu`），例如 14 键「长空格」的逗号：上滑或下滑输入句号，长按仍打开常用标点。
@@ -443,9 +448,16 @@ final class KeyboardKeyButton: UIButton {
       if directionalSwipe == nil, !holdOptionsTriggered, swipesCornerHint,
          let direction = LetterSwipePolicy.direction(
            down: cornerHintDown, current: touch.location(in: nil),
-           requiresVerticalDominance: cornerHintRequiresVerticalDominance),
-         let action = actions(direction) {
-        beginDirectionalSwipe(action, direction: direction)
+           requiresVerticalDominance: cornerHintRequiresVerticalDominance) {
+        if let action = actions(direction) {
+          beginDirectionalSwipe(action, direction: direction)
+        } else if fallsBackToCornerHintWhenSwipeUnbound, !cornerHintTriggered,
+                  let hint = cornerHint, cornerHintSwiped(touch) {
+          // 这个方向没配置动作时回落到角标滑动。长空格逗号的句号走这条：它装了 swipeActions
+          // （底行按键统一安装），默认配置里 .punctuation 两个方向都是 none，此前角标被遮蔽。
+          // 只有显式打开回落的键（长空格逗号）才走这里，其余键的「无」仍然是不动作。
+          triggerCornerHint(hint)
+        }
       }
     } else if !cornerHintTriggered, !holdOptionsTriggered, swipesCornerHint, let hint = cornerHint, cornerHintSwiped(touch) {
       triggerCornerHint(hint)
@@ -581,7 +593,8 @@ final class KeyboardKeyButton: UIButton {
       if nineKeySwipeRestingFace == nil {
         nineKeySwipeRestingFace = (configuration?.title, nineKeySwipeHint?.isHidden ?? true)
       }
-      configuration?.title = String(digit)
+      // 手指还按在键上，换字不带动画，免得「ABC」和「2」叠着渐变（同 iOS 底行的 `applyNineKeyDigitLayer`）。
+      UIView.performWithoutAnimation { configuration?.title = String(digit) }
       nineKeySwipeHint?.isHidden = true
       previewTitleOverride = String(digit)
       isHighlighted = true
@@ -596,7 +609,7 @@ final class KeyboardKeyButton: UIButton {
   private func restoreNineKeySwipeFace() {
     guard let face = nineKeySwipeRestingFace else { return }
     nineKeySwipeRestingFace = nil
-    configuration?.title = face.title
+    UIView.performWithoutAnimation { configuration?.title = face.title }
     nineKeySwipeHint?.isHidden = face.hintHidden
     previewTitleOverride = nil
   }

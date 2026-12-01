@@ -161,6 +161,30 @@ int main() {
   assert(toggled("japanese", "quanpin", all, japanese_only) == std::pair(-1, -1));
   assert(toggled("japanese", "quanpin", none, japanese_and_stroke) == std::pair(-1, -1));
 
+  // 中日英循环：方向由 TIP 定，Server 只在目标那一头还没到时写。
+  const auto cycled = [](const char *scheme, const char *last, bool toward_japanese,
+                          LanguageDictionaryPresence installed, OfferedSchemes offered) {
+    const auto write = trilingual_cycle_write(scheme, last, installed, toward_japanese, offered);
+    return std::pair{write.scheme, write.last_chinese_scheme};
+  };
+  // 中文去日语，和 Ctrl+Shift+J 一样记下实际运行的中文方案。
+  assert(cycled("shuangpin", "quanpin", true, all, full) == std::pair(Japanese, Shuangpin));
+  assert(cycled("cantonese", "wubi", true, none, full) == std::pair(Japanese, Wubi));
+  // 韩文、越南文、藏文在循环里算中文那一态：去日语，不像 Ctrl+Shift+J 那样回中文；它们不是中文方案，last_chinese_scheme 保留存储里的值（-1）。
+  for (const char *language : {"korean", "vietnamese", "tibetan"})
+    assert(cycled(language, "wubi", true, all, full) == std::pair(Japanese, -1));
+  // 已经是日语时去日语什么都不写。
+  assert(cycled("japanese", "wubi", true, all, full) == std::pair(-1, -1));
+  // 英文回中文：跑的不是中文方案时回到上次的中文方案，跑不起来时和 Ctrl+Shift+J 一样退回。
+  assert(cycled("japanese", "shuangpin", false, all, full) == std::pair(Shuangpin, Shuangpin));
+  assert(cycled("korean", "stroke", false, stroke_only, full) == std::pair(Stroke, Stroke));
+  assert(cycled("japanese", "zhuyin", false, none, full) == std::pair(Quanpin, Quanpin));
+  // 英文里跑的已经是中文方案（托盘在英文里换过方案，或者打开开关前就在英文里）时留在它上面，不写。
+  assert(cycled("wubi", "quanpin", false, all, full) == std::pair(-1, -1));
+  // 不同时提供两头的版本两个方向都不写。
+  assert(cycled("wubi", "wubi", true, all, wubi) == std::pair(-1, -1));
+  assert(cycled("japanese", "quanpin", false, all, japanese_only) == std::pair(-1, -1));
+
   // Schemes 0-4 keep the rules they had before Cantonese, Zhuyin and Vietnamese existed: only the pinyin and shape schemes convert to Traditional, only Korean composes letters into text or opens its list.
   assert(ScriptConversionApplies(Quanpin) && ScriptConversionApplies(Wubi) && !ScriptConversionApplies(Japanese) &&
          !ScriptConversionApplies(Korean));

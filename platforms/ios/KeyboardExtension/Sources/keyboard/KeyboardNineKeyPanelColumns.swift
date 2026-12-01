@@ -127,14 +127,18 @@ final class KeyboardNineKeyPanelColumns {
     }
 
     strokeToggle.isHidden = !strokesAvailable
-    strokeToggle.configuration?.title = strokeMode ? "拼音" : "笔画"
-    strokeToggle.accessibilityLabel = strokeMode ? "回到拼音" : "按笔画筛选"
-    strokeToggle.configuration?.baseForegroundColor = strokeMode ? skin.accent : skin.keyForeground
-    strokeToggle.isSelected = strokeMode
-    singleToggle.configuration?.title = singleCharacter ? "全部" : "单字"
-    singleToggle.accessibilityLabel = singleCharacter ? "显示全部候选" : "只显示单字"
-    singleToggle.configuration?.baseForegroundColor = singleCharacter ? skin.accent : skin.keyForeground
-    singleToggle.isSelected = singleCharacter
+    // 这两个开关按下时换的是自己的键面（笔画↔拼音、单字↔全部），刚被按过的按钮换字会被
+    // UIKit 套上 0.25s 淡入淡出，旧字压在新字上；放进不带动画的块（同 `applyLanguageKeyFace`）。
+    UIView.performWithoutAnimation {
+      strokeToggle.configuration?.title = strokeMode ? "拼音" : "笔画"
+      strokeToggle.accessibilityLabel = strokeMode ? "回到拼音" : "按笔画筛选"
+      strokeToggle.configuration?.baseForegroundColor = strokeMode ? skin.accent : skin.keyForeground
+      strokeToggle.isSelected = strokeMode
+      singleToggle.configuration?.title = singleCharacter ? "全部" : "单字"
+      singleToggle.accessibilityLabel = singleCharacter ? "显示全部候选" : "只显示单字"
+      singleToggle.configuration?.baseForegroundColor = singleCharacter ? skin.accent : skin.keyForeground
+      singleToggle.isSelected = singleCharacter
+    }
   }
 
   private func updateSpellings(_ spellings: [String]) {

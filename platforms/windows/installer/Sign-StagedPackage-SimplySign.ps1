@@ -19,10 +19,14 @@ $root = (Resolve-Path -LiteralPath $PackageRoot).Path
 $iss = Join-Path $root 'msime_setup.iss'
 if (-not (Test-Path -LiteralPath $iss -PathType Leaf)) { throw '暂存包缺少 msime_setup.iss' }
 if (Test-Path -LiteralPath $OutputDirectory) { throw '输出目录必须是新目录，避免混入旧安装器。' }
+# server_exe_arm64 是原生 ARM64 的 Server 一侧，只在构建带了它时存在（Prepare-PackageFiles.ps1）。
 $files = @(
-    foreach ($name in @('server_exe', 'tsf_dll')) {
+    foreach ($name in @('server_exe', 'tsf_dll', 'server_exe_arm64')) {
         $directory = Join-Path $root $name
-        if (-not (Test-Path -LiteralPath $directory -PathType Container)) { throw "暂存包缺少 $name" }
+        if (-not (Test-Path -LiteralPath $directory -PathType Container)) {
+            if ($name -eq 'server_exe_arm64') { continue }
+            throw "暂存包缺少 $name"
+        }
         Get-ChildItem -LiteralPath $directory -Recurse -File |
             Where-Object { $_.Extension -in @('.exe', '.dll') }
     }

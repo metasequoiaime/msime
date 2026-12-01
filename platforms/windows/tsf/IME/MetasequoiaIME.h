@@ -597,6 +597,8 @@ class CMetasequoiaIME : public ITfTextInputProcessorEx,
     bool _ApplyBackspaceHoldGuard(WPARAM wParam, LPARAM lParam);
     void _DispatchPreservedKey(_In_ ITfContext *pContext, REFGUID preservedKey, _Out_ BOOL *pIsEaten,
                                uint64_t expectedFocusGeneration, bool isPrevalidated, uint64_t deferredReplayToken = 0);
+    // 中日英循环里换方案的那一步（FanyImeProtocol::TrilingualCycleToJapanese / TrilingualCycleToChinese）发给 Server。
+    void _SendTrilingualCycleRequest(std::uint32_t keycode);
 
     // Input-mode hotkeys (Shift/Ctrl toggle, Ctrl+Alt+Space, Ctrl+Shift+Space,
     // Ctrl+., Ctrl+Shift+E) are detected from ITfKeyEventSink like
@@ -606,6 +608,9 @@ class CMetasequoiaIME : public ITfTextInputProcessorEx,
     bool _MatchChordInputHotkey(WPARAM wParam, _Out_ GUID *hotkeyGuid) const;
     bool _MatchModifierReleaseHotkey(WPARAM wParam, _Out_ GUID *hotkeyGuid);
     bool _QueueInputHotkey(_In_ ITfContext *pContext, REFGUID hotkeyGuid, _Out_ BOOL *pIsEaten);
+    // 选中文字造词（#11949，Key/SelectionWordShortcut.cpp）：没有组字时认 `keybindings.add_selected_word`，按下后读选区交给 Server。
+    bool _MatchSelectionWordShortcut(WPARAM wParam);
+    void _RequestSelectionWord(_In_ ITfContext *pContext);
 
     // Not every host completes a bare-Shift release through ITfKeyEventSink.
     // mintty routes composition through the legacy IMM bridge and forwards no

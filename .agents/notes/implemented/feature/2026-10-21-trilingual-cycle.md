@@ -43,6 +43,8 @@ C ABI 入口 `msime_client_language_cycle(enabled, mode, scheme, last_chinese_sc
 
 ### 目前只有 macOS 消费
 
+> Windows 已在 [Windows 接上中英日循环切换](2026-11-30-windows-trilingual-cycle.md) 接上，`HostCapabilities::trilingual_cycle` 对 macOS 和 Windows 为真；下面关于 Windows 的段落是当时的背景，Linux 仍未接上。
+
 `HostCapabilities::trilingual_cycle` 只在 `HostPlatform::Macos` 为真。macOS 的 `InputController.mm` 新增 `applyTrilingualCycleIfEnabled`，接进「切换中英文」的四条路径（单按 Shift、单按 Control、Ctrl+Option+Space、Shift+Space，后者两条经新增的 `toggleChineseEnglishMode` 汇合）：先核对版本同时支持中文与日语，再问共享层；`null` 退回各自原来的二态切换。
 
 **这是有意的平台差异，不是漏迁。** Windows 的 TIP 和 Server 是两个进程：循环要新开一条协议（旧版是 `FanyImeProtocol::TrilingualCycle` 能力位 + `DataFromServerMsgType::TrilingualCycle` 回包 + `TrilingualCycleChanged` 推送，见旧版 `engine/contracts/README.md:47-62`）。Linux 的 IBus 和 Fcitx5 各自处理切换键。这两端接上时只需在 `HostCapabilities::for_platform` 里加上自己，并调用已经存在的 `msime_client_language_cycle`，不用改顺序。

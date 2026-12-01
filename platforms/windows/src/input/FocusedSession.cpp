@@ -257,14 +257,14 @@ std::optional<PendingReply> FocusedSession::toggle_character_set(
 }
 std::optional<PendingReply> FocusedSession::toggle_japanese(
     const FocusLease &lease, const FanyImeNamedpipeData &packet, bool enabled,
-    const std::function<bool()> &persist) {
+    const std::function<bool()> &persist, bool follows_input_mode) {
   check_thread();
   if (!prepared(lease))
     return std::nullopt;
   std::optional<PendingReply> result;
   gate_.with_active(lease, [&] {
     result = composer_->toggle_japanese(session_, packet, lease.epoch, enabled,
-                                        persist);
+                                        persist, follows_input_mode);
     attach_online_query(lease, result);
   });
   return result;

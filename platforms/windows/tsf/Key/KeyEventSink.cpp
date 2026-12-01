@@ -31,6 +31,7 @@
 #include "../../common/SecondThirdCandidatePolicy.h"
 #include "../../common/WubiCandidateSelectionPolicy.h"
 #include "../../common/VimMode.h"
+#include "../../common/TrilingualCycle.h"
 #include "../../src/input/ModifierHotkeyPolicy.h"
 #include <atomic>
 #include <chrono>
@@ -1710,9 +1711,18 @@ void CMetasequoiaIME::_ApplyDeferredPreservedKeyProjection(REFGUID preservedKey)
     switch (_pCompositionProcessorEngine->GetPreservedKeyAction(preservedKey))
     {
     case CCompositionProcessorEngine::PreservedKeyAction::ToggleImeMode:
+    {
         FanyUtils::RefreshPunctuationLockFromConfig();
-        _deferredProjectedImeOpen = !_deferredProjectedImeOpen;
-        _deferredProjectedPunctuationOpen = Global::ResolveImeModePunctuationOpen(_deferredProjectedImeOpen) != FALSE;
+        // 中日英循环从中文去日文时中英开关和标点不动（CCompositionProcessorEngine::OnPreservedKey 同一条规则），组字照样结束。
+        const int cycleTarget = _pCompositionProcessorEngine->TrilingualCycleTarget(
+            _deferredProjectedImeOpen ? TRUE : FALSE, _deferredProjectedInputLength > 0, !_serverUnavailableFallbackActive);
+        const bool nextOpen = cycleTarget < 0 ? !_deferredProjectedImeOpen
+                                              : msime::windows::cycle::OpenAfter(static_cast<msime::windows::cycle::Mode>(cycleTarget));
+        if (nextOpen != _deferredProjectedImeOpen)
+        {
+            _deferredProjectedImeOpen = !_deferredProjectedImeOpen;
+            _deferredProjectedPunctuationOpen = Global::ResolveImeModePunctuationOpen(_deferredProjectedImeOpen) != FALSE;
+        }
         _deferredProjectedInputLength = 0;
         _deferredProjectedRawInput.clear();
         _deferredProjectedCaret = 0;
@@ -1722,6 +1732,7 @@ void CMetasequoiaIME::_ApplyDeferredPreservedKeyProjection(REFGUID preservedKey)
         _deferredProjectedPhraseActive = false;
         _deferredProjectedKoreanHanjaListOpen = false;
         break;
+    }
     case CCompositionProcessorEngine::PreservedKeyAction::ToggleDoubleSingleByteMode:
         _deferredProjectedDoubleSingleByteOpen = !_deferredProjectedDoubleSingleByteOpen;
         break;
@@ -2591,6 +2602,12 @@ STDAPI CMetasequoiaIME::OnTestKeyDown(ITfContext *pContext, WPARAM wParam, LPARA
         *pIsEaten = FALSE;
         return S_OK;
     }
+    // 选中文字造词：只认领，读选区在 OnKeyDown。
+    if (_MatchSelectionWordShortcut(wParam))
+    {
+        *pIsEaten = TRUE;
+        return S_OK;
+    }
 
     if (_HasDeferredKeyBarrier())
     {
@@ -3358,6 +3375,14 @@ STDAPI CMetasequoiaIME::OnKeyDown(ITfContext *pContext, WPARAM wParam, LPARAM lP
     case msime::tsf::PredictionKeyAction::None:
         break;
     }
+    // 选中文字造词（#11949）：没有组字时读选区交给 Server；按住不放的重复只吞掉，不重复打开窗口。
+    if (_MatchSelectionWordShortcut(wParam))
+    {
+        if (!IsAutoRepeat(lParam))
+            _RequestSelectionWord(pContext);
+        *pIsEaten = TRUE;
+        return S_OK;
+    }
     const uint64_t focusGeneration = _deferredKeyFocusGeneration;
     // 派发前取：排队的 Esc 在派发里入队，之后才看就分不清它是不是插在别的按键后面。
     const bool deferredKeysPending = _HasDeferredKeyBarrier();
@@ -4034,6 +4059,11 @@ void CMetasequoiaIME::_DispatchPreservedKey(_In_ ITfContext *pContext, REFGUID p
         isPrevalidated ? TRUE : FALSE,                  //
         _serverUnavailableFallbackActive ? FALSE : TRUE //
     );
+    // 中日英循环要换方案时，排在 OnPreservedKey 发出的 Shift（Server 清掉它那边的组字）之后、本地原样上屏之前发出。
+    if (const std::uint32_t cycleRequest = _pCompositionProcessorEngine->TakeTrilingualCycleRequest())
+    {
+        _SendTrilingualCycleRequest(cycleRequest);
+    }
 
     if (pNeedToggleIMEMode && expectedFocusGeneration == _deferredKeyFocusGeneration)
     {
@@ -4055,6 +4085,29 @@ void CMetasequoiaIME::_DispatchPreservedKey(_In_ ITfContext *pContext, REFGUID p
         _InvokeKeyHandler(pContext, code, wch, (DWORD)0, KeystrokeState, FANY_IME_NO_REQUEST_ID, {}, 0, 0, 0,
                           deferredReplayToken);
     }
+}
+
+// 和 Ctrl+Shift+J 一样作为不读回复的 KeyEvent 发出（修饰键固定 Ctrl+Shift，见 FanyImeProtocol::IsTrilingualCycleRequest），Server 在工作线程上写偏好。协商到 OrderedPreferences 时开偏好屏障，后续按键等新方案应用之后再处理。投递失败不重发：含糊的投递在重连后再发一次可能换两次方案，这一次只换了中英开关，再按一下就能补上。
+void CMetasequoiaIME::_SendTrilingualCycleRequest(std::uint32_t keycode)
+{
+    WriteDataToNamedPipe(keycode, L'\0', 0b011u, nullptr, 0, L"", 0b000111);
+    const bool ordered = SupportsOrderedPreferences();
+    if (ordered)
+    {
+        _preferenceBarrier.begin(_expectedWorkerFocusToken.load(std::memory_order_acquire));
+        _preferenceTransitionStarted = GetTickCount64();
+        SetTimer(_msgWndHandle, TIMER_PREFERENCE_TRANSITION, 10, nullptr);
+    }
+    uint64_t requestId = FANY_IME_NO_REQUEST_ID;
+    const KeyEventSendResult sendResult = SendKeyEventToUIProcess(&requestId);
+    if (ordered)
+    {
+        if (sendResult == KeyEventSendResult::Sent)
+            _preferenceBarrier.sent(requestId);
+        else
+            MarkNamedpipeSessionDirtyForOwner(this);
+    }
+    ClearNamedpipeDataIfExists();
 }
 
 //+---------------------------------------------------------------------------

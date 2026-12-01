@@ -10,7 +10,7 @@ use crate::assets;
 use crate::error::Result;
 use crate::paths::RuntimePaths;
 use crate::types::{PersonalDictionaryKind, WubiPhrasePlacement, WubiProfileKind};
-use crate::wubi::code::phrase_code;
+use crate::wubi::code::{character_prefix, phrase_code};
 
 /// 自动生成的词不挤占已有同码候选；显式调频仍由原来的学习规则负责。
 const MAX_INITIAL_WEIGHT: i64 = 9;
@@ -20,27 +20,7 @@ const TOP_NEW_WORD_WEIGHT: i64 = 10;
 const JOURNAL_ALIAS: &str = "wubi_phrase_journal";
 
 fn prefix(connection: &Connection, table: &str, character: char, length: usize) -> Option<String> {
-    let mut statement = connection
-        .prepare_cached(&format!(
-            "SELECT key FROM {table} WHERE value=?1 ORDER BY length(key) DESC"
-        ))
-        .ok()?;
-    let mut rows = statement.query([character.to_string()]).ok()?;
-    let first: String = rows.next().ok()??.get(0).ok()?;
-    let result = first.get(..length)?;
-    if first.len() > 4 || !first.bytes().all(|byte| byte.is_ascii_lowercase()) {
-        return None;
-    }
-    while let Some(row) = rows.next().ok()? {
-        let code: String = row.get(0).ok()?;
-        if code.len() < first.len() {
-            break;
-        }
-        if code.get(..length) != Some(result) {
-            return None;
-        }
-    }
-    Some(result.to_owned())
+    character_prefix(connection, table, character, length)
 }
 
 /// 学的是哪几版：86 和 98 总是一起学；新世纪只在当前方案就是新世纪时学，日志里的 `wubixsj` 行只出自主动选了它的用户（更早的版本不认识这个种类，见 `docs/data-formats.md` §6.2）。

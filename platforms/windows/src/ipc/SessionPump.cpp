@@ -257,7 +257,7 @@ PumpResult SessionPump::run(const PipeTicket &ticket) {
             })) return PumpResult::QueueUnavailable;
       }
       if ((ticket.capabilities & FanyImeProtocol::OrderedPreferences) &&
-          FanyImeProtocol::IsJapaneseToggleShortcut(packet->keycode, packet->modifiers_down)) {
+          FanyImeProtocol::IsSchemeSwitchRequest(packet->keycode, packet->modifiers_down)) {
         const auto frame = FanyImePreferencePipe::encode({preference_revision,
             packet->request_id, route.route->token, route.route->epoch});
         if (!frame) return PumpResult::DispatchFailed;

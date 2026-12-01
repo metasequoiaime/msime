@@ -2,7 +2,7 @@
 param(
     [Parameter(Mandatory)][string]$DependencyPrefix,
     [Parameter(Mandatory)][string]$Destination,
-    [Parameter(Mandatory)][ValidateSet('x86', 'x64')][string]$Architecture
+    [Parameter(Mandatory)][ValidateSet('x86', 'x64', 'arm64')][string]$Architecture
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest

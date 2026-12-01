@@ -680,6 +680,67 @@ try {
     & (Join-Path $installer 'Prepare-PackageFiles.ps1') -RepoRoot $fixture -ServerReleaseDirectory $serverOutput
     $declared = Get-Content -LiteralPath (Join-Path $installer 'server_exe/edition.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     if ($declared.edition -ne 'full') { throw 'Full package declaration missing or wrong' }
+    # 原生 ARM64 的 Server 一侧：Build-Client.ps1 -Arm64Dependencies 的 arm64/server-bin 不存在时不暂存 server_exe_arm64（安装器在 Windows on Arm 上照旧装 x64 的），MSIME_REQUIRE_ARM64_SERVER=1 时拒绝。
+    if (Test-Path (Join-Path $installer 'server_exe_arm64')) { throw 'Staged an ARM64 Server side that was never built' }
+    $env:MSIME_REQUIRE_ARM64_SERVER = '1'
+    try {
+        $rejected = $false
+        try { & (Join-Path $installer 'Prepare-PackageFiles.ps1') -RepoRoot $fixture -ServerReleaseDirectory $serverOutput }
+        catch { $rejected = $_.Exception.Message -match 'ARM64 的 Server' }
+        if (-not $rejected) { throw 'MSIME_REQUIRE_ARM64_SERVER accepted a package without the ARM64 Server side' }
+    } finally {
+        Remove-Item Env:MSIME_REQUIRE_ARM64_SERVER -ErrorAction SilentlyContinue
+    }
+    $arm64Server = 'target/windows-full/arm64/server-bin'
+    foreach ($name in @('MetasequoiaImeServer', 'MetasequoiaImeWatchdog', 'msime-client-prepare', 'msime-mcp', 'msime-client-settings', 'MSIME', 'msime-client-panels', 'windows-server-smoke')) {
+        Write-Fixture "$arm64Server/$name.exe" "synthetic ARM64 $name"
+        Write-Fixture "$arm64Server/$name.pdb" "synthetic ARM64 $name symbols"
+    }
+    foreach ($name in @('msime_host_api.dll', 'msime_host_api.pdb', 'libcurl.dll', 'RestartAgent.exe', 'Microsoft.UI.Xaml/Assets/NoiseAsset_256x256_PNG.png', 'msime-client-settings.pri') + $voiceRuntimeLibraries) {
+        Write-Fixture "$arm64Server/$name" "synthetic ARM64 $name"
+    }
+    $beforeArm64 = Get-StagingSnapshot $installer
+    Remove-Item -LiteralPath (Join-Path $fixture "$arm64Server/msime-client-panels.pdb")
+    $rejected = $false
+    try { & (Join-Path $installer 'Prepare-PackageFiles.ps1') -RepoRoot $fixture -ServerReleaseDirectory $serverOutput }
+    catch { $rejected = $_.Exception.Message -match 'ARM64 Server 输出缺少同名 PDB' }
+    if (-not $rejected) { throw 'ARM64 Server program without its PDB accepted' }
+    if ((Get-StagingSnapshot $installer) -cne $beforeArm64) { throw 'ARM64 PDB preflight damaged staging' }
+    Write-Fixture "$arm64Server/msime-client-panels.pdb" 'synthetic ARM64 msime-client-panels symbols'
+    Remove-Item -LiteralPath (Join-Path $fixture "$arm64Server/onnxruntime.dll")
+    $rejected = $false
+    try { & (Join-Path $installer 'Prepare-PackageFiles.ps1') -RepoRoot $fixture -ServerReleaseDirectory $serverOutput }
+    catch { $rejected = $_.Exception.Message -match 'onnxruntime\.dll' }
+    if (-not $rejected) { throw 'ARM64 Server side without its voice runtime accepted' }
+    if ((Get-StagingSnapshot $installer) -cne $beforeArm64) { throw 'ARM64 voice runtime preflight damaged staging' }
+    Write-Fixture "$arm64Server/onnxruntime.dll" 'synthetic ARM64 onnxruntime.dll'
+    & (Join-Path $installer 'Prepare-PackageFiles.ps1') -RepoRoot $fixture -ServerReleaseDirectory $serverOutput
+    $stagedArm64 = @(Get-ChildItem -LiteralPath (Join-Path $installer 'server_exe_arm64') -Recurse -File | ForEach-Object { $_.FullName.Substring((Join-Path $installer 'server_exe_arm64').Length + 1) -replace '\\', '/' } | Sort-Object)
+    $expectedArm64 = @(
+        foreach ($name in @('MetasequoiaImeServer', 'MetasequoiaImeWatchdog', 'msime-client-prepare', 'msime-mcp', 'msime-client-settings', 'MSIME', 'msime-client-panels')) { "$name.exe"; "$name.pdb" }
+        'msime_host_api.dll', 'libcurl.dll', 'RestartAgent.exe', 'Microsoft.UI.Xaml/Assets/NoiseAsset_256x256_PNG.png', 'msime-client-settings.pri'
+        $voiceRuntimeLibraries
+    ) | Sort-Object
+    if (($stagedArm64 -join ',') -cne ($expectedArm64 -join ',')) {
+        throw "server_exe_arm64 is not the ARM64 programs without tests and host symbols:`n$($stagedArm64 -join ', ')"
+    }
+    # 资源、数据和版本声明只在 server_exe 里，ARM64 那一份不重复带。
+    if (-not (Test-Path (Join-Path $installer 'server_exe/edition.json')) -or (Test-Path (Join-Path $installer 'server_exe_arm64/edition.json')) -or
+        [IO.File]::ReadAllText((Join-Path $installer 'server_exe/MetasequoiaImeServer.exe')) -eq 'synthetic ARM64 MetasequoiaImeServer') {
+        throw 'ARM64 staging mixed into server_exe'
+    }
+    # 构建输出不在了时，下一次暂存不留旧的 ARM64 那一份。
+    Rename-Item -LiteralPath (Join-Path $fixture $arm64Server) -NewName 'server-bin.moved'
+    try {
+        & (Join-Path $installer 'Prepare-PackageFiles.ps1') -RepoRoot $fixture -ServerReleaseDirectory $serverOutput
+        if (Test-Path (Join-Path $installer 'server_exe_arm64')) { throw 'A stale ARM64 Server side survived restaging without one' }
+        $rejected = $false
+        try { & (Join-Path $installer 'Prepare-PackageFiles.ps1') -RepoRoot $fixture -ServerReleaseDirectory $serverOutput -ServerArm64ReleaseDirectory $arm64Server }
+        catch { $rejected = $_.Exception.Message -match 'ARM64 的 Server' }
+        if (-not $rejected) { throw 'An explicit missing ARM64 Server directory was accepted' }
+    } finally {
+        Rename-Item -LiteralPath (Join-Path $fixture 'target/windows-full/arm64/server-bin.moved') -NewName 'server-bin'
+    }
     # Win7 的两个包使用自己的原生入口与运行库，不能要求 WinUI、Arm64 或 PDB，也不能覆盖普通暂存。
     $modernServer = [IO.File]::ReadAllBytes((Join-Path $installer 'server_exe/msime-client-settings.exe'))
     foreach ($arch in @('x64', 'x86')) {

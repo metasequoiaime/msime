@@ -379,6 +379,9 @@ if(BUILD_TESTING)
     add_test(NAME ibus-custom-voice-hotkey
       COMMAND ibus-engine-smoke "${MSIME_ENGINE_RESOURCES}" --voice-hotkey)
     set_tests_properties(ibus-custom-voice-hotkey PROPERTIES TIMEOUT 60)
+    add_test(NAME ibus-add-selected-word-hotkey
+      COMMAND ibus-engine-smoke "${MSIME_ENGINE_RESOURCES}" --add-word-hotkey)
+    set_tests_properties(ibus-add-selected-word-hotkey PROPERTIES TIMEOUT 60)
     add_test(NAME ibus-helpcode-trigger
       COMMAND ibus-engine-smoke "${MSIME_ENGINE_RESOURCES}" --helpcode-trigger)
     set_tests_properties(ibus-helpcode-trigger PROPERTIES TIMEOUT 60)
@@ -693,6 +696,11 @@ if(BUILD_TESTING)
   target_include_directories(linux-surrounding-characters-test PRIVATE src)
   target_link_libraries(linux-surrounding-characters-test PRIVATE PkgConfig::IBUS)
   add_test(NAME linux-surrounding-characters COMMAND linux-surrounding-characters-test)
+  # 选中文字造词：两个前端从 surrounding text 取选区，Qt 客户端按 UTF-16 码元给偏移。
+  add_executable(linux-surrounding-selection-test tests/core/surrounding_selection.cpp)
+  target_compile_options(linux-surrounding-selection-test PRIVATE -Wall -Wextra -Werror)
+  target_include_directories(linux-surrounding-selection-test PRIVATE src src/core)
+  add_test(NAME linux-surrounding-selection COMMAND linux-surrounding-selection-test)
   # 两个前端在组词时都把已选片段放在读音之前；光标越过它时，Fcitx5 按字节计数，IBus 按 Unicode 标量计数。
   # 空格转换、回车提交当前显示内容，是两个前端共用的规则；日文回车因此不能发送引擎的原始输入命令。
   add_executable(linux-japanese-conversion-test tests/core/japanese_conversion.cpp)
@@ -1376,6 +1384,7 @@ file(RELATIVE_PATH MSIME_HOST_LIBRARY_RELATIVE_DIR
 include(cmake/LocalTranslation.cmake)
 include(cmake/QuickPhraseClear.cmake)
 include(cmake/DictionaryCollections.cmake)
+include(cmake/AddWord.cmake)
 set_target_properties(msime-linux-ibus msime-linux-dictionary msime-linux-cloud-dictionary msime-linux-cloud-clipboard msime-linux-cloud-clipboard-sync msime-linux-online msime-linux-translation msime-linux-handwriting
                       msime-linux-voice msime-linux-emoji msime-linux-clipboard msime-linux-clipboard-capture msime-linux-prepare PROPERTIES
   INSTALL_RPATH "$ORIGIN/${MSIME_HOST_LIBRARY_RELATIVE_DIR}")

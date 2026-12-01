@@ -79,7 +79,7 @@ static NSDictionary *MSIMEQuiescedDictionaryRequest(NSDictionary *request, NSErr
 }
 - (void)loadWindow {
     _kind = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
-    for (NSArray<NSString *> *item in @[@[@"拼音词库", @"pinyin"], @[@"86 五笔词库", @"wubi"], @[@"98 五笔词库", @"wubi98"], @[@"新世纪五笔词库", @"wubixsj"], @[@"快捷短语", @"quick_phrase"], @[@"英文词库", @"english"]]) {
+    for (NSArray<NSString *> *item in @[@[@"拼音词库", @"pinyin"], @[@"86 五笔词库", @"wubi"], @[@"98 五笔词库", @"wubi98"], @[@"新世纪五笔词库", @"wubixsj"], @[@"快捷短语", @"quick_phrase"], @[@"英文词库", @"english"], @[@"粤拼词库", @"cantonese"]]) {
         [_kind addItemWithTitle:item[0]];
         _kind.lastItem.representedObject = item[1];
     }
@@ -232,9 +232,11 @@ static NSDictionary *MSIMEQuiescedDictionaryRequest(NSDictionary *request, NSErr
         });
     });
 }
-- (void)presentEditorForEntry:(NSDictionary *)existing {
-    NSTextField *key = [NSTextField textFieldWithString:existing[@"key"] ?: @""];
-    NSTextField *value = [NSTextField textFieldWithString:existing[@"value"] ?: @""];
+- (void)presentEditorForEntry:(NSDictionary *)existing { [self presentEditorForEntry:existing prefill:existing]; }
+// `prefill` 只给编码和词条的初值；`existing` 为 nil 时是新增，权重用新增的默认值。
+- (void)presentEditorForEntry:(NSDictionary *)existing prefill:(NSDictionary *)prefill {
+    NSTextField *key = [NSTextField textFieldWithString:prefill[@"key"] ?: @""];
+    NSTextField *value = [NSTextField textFieldWithString:prefill[@"value"] ?: @""];
     NSTextField *weight = [NSTextField textFieldWithString:[existing[@"weight"] stringValue] ?: @"100000"];
     key.placeholderString = @"编码"; value.placeholderString = @"上屏内容"; weight.placeholderString = @"权重";
     for (NSTextField *field in @[key, value, weight]) { field.translatesAutoresizingMaskIntoConstraints = NO; [field.widthAnchor constraintEqualToConstant:280.0].active = YES; }
@@ -266,6 +268,16 @@ static NSDictionary *MSIMEQuiescedDictionaryRequest(NSDictionary *request, NSErr
             });
         });
     }];
+}
+- (void)presentNewEntryWithKind:(NSString *)kind key:(NSString *)key value:(NSString *)value {
+    if (self.runtimeError || self.window.attachedSheet) return;
+    const NSInteger index = [kind isKindOfClass:NSString.class] && kind.length ? [self.kind indexOfItemWithRepresentedObject:kind] : -1;
+    if (index >= 0 && index != self.kind.indexOfSelectedItem) {
+        [self.kind selectItemAtIndex:index];
+        [self dictionaryKindChanged:nil];
+    }
+    [self presentEditorForEntry:nil prefill:@{ @"key": [key isKindOfClass:NSString.class] ? key : @"",
+                                               @"value": [value isKindOfClass:NSString.class] ? value : @"" }];
 }
 - (void)addEntry:(id)sender { (void)sender; if (!self.runtimeError) [self presentEditorForEntry:nil]; }
 - (void)editEntry:(id)sender {

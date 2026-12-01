@@ -1,6 +1,7 @@
 #include "../../settings/SettingsMascotIntro.h"
 #include "../../settings/SettingsNavIcons.h"
 #include "../../settings/SettingsNavigation.h"
+#include "../../common/SelectionWordRequest.h"
 #include "ShellSurfaces.h"
 #include "../../panels/win7/PanelRoutes.h"
 #include <array>
@@ -141,6 +142,11 @@ int main() {
     require(page_for_route("input") == "typing");
     require(page_for_route("skin") == "themes");
     require(page_for_route("vocabulary") == "lexicon");
+    // 选中文字造词的 `add-word` 不是共享设置类别，只在本窗口里落到「词库」页；Win7 设置同样打开「词库」页。
+    require(window_route(selection_word_route) == "dictionary");
+    require(page_for_route(window_route(selection_word_route)) == "lexicon");
+    require(window_route("about") == "about");
+    require(selection_word_route == msime::windows::selection_word::route_page);
     require(page_for_route("ai") == "ai");
     require(page_for_route("mcp") == "ai");
     require(find_page("mcp") == nullptr);

@@ -50,6 +50,8 @@ private final class PlacementDocument: @unchecked Sendable {
         "controls": [["key": "wubi_phrase_placement", "offered": offered, "enabled": offered]],
         "preserve_english_keys": [] as [Any],
       ]))
+    case .checkToggleHotkey:
+      return .failure(NativeSettingsFailure(code: "rust_client_unavailable"))
     }
   }
 

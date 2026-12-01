@@ -5,6 +5,7 @@ struct CommonPhrasesSettingsView: View {
   @State private var phrases: [CommonPhrasesBridge.Phrase]?
   @State private var loadFailed = false
   @State private var adding = false
+  @State private var editing: CommonPhrasesBridge.Phrase?
   @State private var deleting: CommonPhrasesBridge.Phrase?
   @State private var requestState = CommonPhrasesRequestState()
   @State private var pending: Task<Void, Never>?
@@ -18,13 +19,32 @@ struct CommonPhrasesSettingsView: View {
             note("还没有常用语。")
           }
           ForEach(Array(phrases.enumerated()), id: \.element.id) { index, phrase in
-            Text(phrase.text).font(.system(size: 17)).foregroundStyle(.primary).lineLimit(3)
-              .frame(maxWidth: .infinity, minHeight: 34, alignment: .leading)
-              .accessibilityIdentifier("commonPhrase-\(index)")
-              .swipeActions {
-                Button("删除", role: .destructive) { deleting = phrase }
+            // 别名就是用来挡正文的：设了别名只显示别名，正文一个字都不画，截图、录屏、旁人一眼都看不到内容。
+            // 要核对或修改正文，点一下进编辑页（那里必须显示正文）。
+            let alias = phrase.note?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            VStack(alignment: .leading, spacing: 2) {
+              Text(alias.isEmpty ? phrase.text : alias)
+                .font(.system(size: 17)).foregroundStyle(.primary).lineLimit(3)
+              if !alias.isEmpty {
+                Text("正文已隐藏，点按查看")
+                  .font(.system(size: 13)).foregroundStyle(MetasequoiaTheme.sub).lineLimit(1)
+                  .accessibilityIdentifier("commonPhraseHint-\(index)")
               }
-              .designRow()
+            }
+            .frame(maxWidth: .infinity, minHeight: 34, alignment: .leading)
+            .contentShape(Rectangle())
+            .onTapGesture { editing = phrase }
+            // 整行合成一个读屏元素，点按编辑、左右滑仍作用于整行；设了别名时读屏也只念别名。
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel(alias.isEmpty ? phrase.text : "常用语 \(alias)，正文已隐藏")
+            .accessibilityIdentifier("commonPhrase-\(index)")
+            .swipeActions(edge: .trailing) {
+              Button("删除", role: .destructive) { deleting = phrase }
+            }
+            .swipeActions(edge: .leading) {
+              Button("编辑别名") { editing = phrase }
+            }
+            .designRow()
           }
         } else {
           note(loadFailed ? "常用语读取失败，请稍后重试。" : "正在读取常用语…")
@@ -43,7 +63,7 @@ struct CommonPhrasesSettingsView: View {
         .accessibilityIdentifier("addCommonPhrase")
         .designRow()
       } footer: {
-        Text("在键盘的「常用语」面板中，点一下即可发送。滑动一条可删除。")
+        Text("在键盘的「常用语」面板中，点一下即可发送。点一条可编辑别名，左滑删除、右滑编辑。设了别名的，列表和键盘面板里都只显示别名、正文隐藏，截图或录屏时不会露出内容；发送的仍是正文。")
       }
     }
     .designPage()
@@ -55,14 +75,26 @@ struct CommonPhrasesSettingsView: View {
       requestState.invalidate()
     }
     .sheet(isPresented: $adding) {
-      CommonPhraseEditor { text in run(success: "已添加") { try CommonPhrasesBridge.add(text) } }
+      CommonPhraseEditor { text, alias in
+        run(success: "已添加") { try CommonPhrasesBridge.add(text, note: alias) }
+      }
+    }
+    .sheet(item: $editing) { phrase in
+      CommonPhraseEditor(text: phrase.text, alias: phrase.note ?? "") { text, alias in
+        run(success: "已保存") { try CommonPhrasesBridge.replace(id: phrase.id, text: text, note: alias) }
+      }
     }
     .alert("删除这条常用语？", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
            presenting: deleting) { phrase in
       Button("取消", role: .cancel) {}
       Button("删除", role: .destructive) { run(success: "已删除") { try CommonPhrasesBridge.remove(id: phrase.id) } }
     } message: { phrase in
-      Text(phrase.text)
+      // 确认框也可能被截图，设了别名就只列别名。
+      if let alias = phrase.note?.trimmingCharacters(in: .whitespacesAndNewlines), !alias.isEmpty {
+        Text("\(alias)\n正文已隐藏")
+      } else {
+        Text(phrase.text)
+      }
     }
   }
 
@@ -134,47 +166,70 @@ struct CommonPhrasesSettingsView: View {
   }
 }
 
-/// 添加常用语 弹窗：一个多行输入框，最多 1000 个字符，与存储允许的上限一致。
+/// 添加 / 编辑常用语 弹窗：正文多行输入框 + 别名单行输入框。别名复用存储的 note 字段，本机可见、不随云同步。
 private struct CommonPhraseEditor: View {
-  let save: (String) -> Void
+  /// 传 nil 时是「添加」，传值时是「编辑」，标题和按钮随之变化。
+  var text: String? = nil
+  var alias: String = ""
+  let save: (String, String) -> Void
   @Environment(\.dismiss) private var dismiss
-  @State private var text = ""
+  @State private var draftText: String
+  @State private var draftAlias: String
   @FocusState private var focused: Bool
 
   private static let limit = 1000
-  private var trimmed: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
-  /// 存储按 UTF-16 单元计数，与 Android 的 `validText` 一致。
-  private var valid: Bool { !trimmed.isEmpty && text.utf16.count <= Self.limit }
+  private var isEditing: Bool { text != nil }
+  private var trimmed: String { draftText.trimmingCharacters(in: .whitespacesAndNewlines) }
+  /// 存储按 UTF-16 单元计数，与 Android 的 `validText` 一致。别名走同一个 note 校验。
+  private var valid: Bool {
+    !trimmed.isEmpty && draftText.utf16.count <= Self.limit && draftAlias.utf16.count <= Self.limit
+      && !draftAlias.contains("\0")
+  }
+
+  init(text: String? = nil, alias: String = "", save: @escaping (String, String) -> Void) {
+    self.text = text
+    self.alias = alias
+    self.save = save
+    _draftText = State(initialValue: text ?? "")
+    _draftAlias = State(initialValue: alias)
+  }
 
   var body: some View {
     NavigationStack {
       Form {
         Section {
-          TextField("输入常用语", text: $text, axis: .vertical)
+          TextField("输入常用语", text: $draftText, axis: .vertical)
             .lineLimit(3...6)
             .focused($focused)
             .accessibilityIdentifier("commonPhraseText")
         } footer: {
-          Text(text.utf16.count > Self.limit ? "最多 1000 字，已超出 \(text.utf16.count - Self.limit) 字。" : "可以换行，最多 1000 字。")
+          Text(draftText.utf16.count > Self.limit ? "最多 1000 字，已超出 \(draftText.utf16.count - Self.limit) 字。" : "可以换行，最多 1000 字。")
+        }
+        .designRow()
+        Section {
+          TextField("别名（可选，仅本机显示）", text: $draftAlias)
+            .accessibilityIdentifier("commonPhraseAlias")
+        } footer: {
+          Text("填了别名，列表和键盘的常用语面板就只显示别名、把正文藏起来，截图或录屏时不会露出内容；发送的仍是正文。别名只在本机，不随账号同步。")
         }
         .designRow()
       }
       .designPage()
       .fittedSheet()
-      .navigationTitle("添加常用语")
+      .navigationTitle(isEditing ? "编辑常用语" : "添加常用语")
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } }
         ToolbarItem(placement: .confirmationAction) {
-          Button("添加") {
-            save(text)
+          Button(isEditing ? "保存" : "添加") {
+            save(draftText, draftAlias)
             dismiss()
           }
           .disabled(!valid)
           .accessibilityIdentifier("saveCommonPhrase")
         }
       }
-      .onAppear { focused = true }
+      .onAppear { if !isEditing { focused = true } }
     }
     .tint(MetasequoiaTheme.accent)
   }

@@ -354,7 +354,7 @@ constexpr int japanese_toggle_target(int running, std::string_view last_chinese_
     return -1;
 }
 
-// Ctrl+Shift+J 写回存储的两项，-1 表示不切换、什么都不写。
+// Ctrl+Shift+J 和中日英循环写回存储的两项。`scheme` 为 -1 表示不切换、什么都不写；只有 `last_chinese_scheme` 为 -1 时保留存储里的值（循环从韩文、越南文或藏文去日语）。
 struct JapaneseToggleWrite
 {
     int scheme = -1;
@@ -371,6 +371,24 @@ constexpr JapaneseToggleWrite japanese_toggle_write(std::string_view scheme_name
     if (target < 0)
         return {};
     return {target, IsChinese(running) ? running : target};
+}
+
+// 中日英循环里换方案的那一步要写回的两项（`keybindings.trilingual_cycle`，顺序在 crates/client-core/src/language_cycle.rs）。和 Ctrl+Shift+J 不同，方向由 TIP 定：`toward_japanese` 为真时从任何不是日语的方案去日语（韩文、越南文、藏文也算中文那一态，和 macOS 一样），跑的是中文方案就把它记进 `last_chinese_scheme`，不是时 `last_chinese_scheme` 为 -1、保留存储里的值；为假时回到 japanese_toggle_target 给出的中文方案。已经在目标那一头（去日语时已是日语、回中文时已是中文方案）或版本不同时提供两头时什么都不写。
+constexpr JapaneseToggleWrite trilingual_cycle_write(std::string_view scheme_name, std::string_view last_chinese_scheme,
+                                                     LanguageDictionaryPresence installed, bool toward_japanese,
+                                                     OfferedSchemes offered = edition_schemes())
+{
+    if (!offers_japanese_toggle(offered))
+        return {};
+    const int running = effective_scheme(scheme_name, last_chinese_scheme, installed, offered);
+    if (toward_japanese)
+        return running == Japanese ? JapaneseToggleWrite{} : JapaneseToggleWrite{Japanese, IsChinese(running) ? running : -1};
+    if (IsChinese(running))
+        return {};
+    const int target = japanese_toggle_target(running, last_chinese_scheme, installed, offered);
+    if (target < 0)
+        return {};
+    return {target, target};
 }
 
 // The mode of a configured `scheme` preference. An unknown name is Chinese: host-api falls back to quanpin for it.

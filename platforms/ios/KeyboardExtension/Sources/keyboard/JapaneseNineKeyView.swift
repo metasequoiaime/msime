@@ -187,15 +187,16 @@ final class JapaneseNineKeyView: UIStackView {
       switch phase {
       case .moving:
         self.flickPreview.show(active.kana, highlighting: direction, over: button ?? self, in: self)
-        button?.configuration?.title = active.kana[direction]
+        // 手指还按着这个键，换字不带动画，否则假名和滑到的假名会叠一下（同 `applyNineKeyDigitLayer`）。
+        UIView.performWithoutAnimation { button?.configuration?.title = active.kana[direction] }
       case .ended:
         // 滑动接管的是这个键的那次按下，按下时已经反馈过，松手上屏不再响第二下（#10768）。
         KeyboardKeyButton.releasing(button) { self.select(index, direction: direction) }
         self.flickPreview.hide()
-        button?.configuration?.title = active.kana[0]
+        UIView.performWithoutAnimation { button?.configuration?.title = active.kana[0] }
       case .cancelled:
         self.flickPreview.hide()
-        button?.configuration?.title = active.kana[0]
+        UIView.performWithoutAnimation { button?.configuration?.title = active.kana[0] }
       }
     }
     button.addGestureRecognizer(pan)
@@ -215,28 +216,32 @@ final class JapaneseNineKeyView: UIStackView {
   func setDigits(_ enabled: Bool) {
     guard enabled != showsDigits else { return }
     showsDigits = enabled
-    for (index, button) in keyButtons.enumerated() where activeKeys.indices.contains(index) {
-      let key = activeKeys[index]
-      button.configuration?.title = key.kana[0]
-      button.configuration?.subtitle = key.kana.dropFirst().filter { !$0.isEmpty }.joined(separator: " ")
-      button.accessibilityLabel = key.kana.filter { !$0.isEmpty }.joined(separator: "、")
-      button.menu = enabled
-        ? UIMenu(children: key.kana.enumerated().compactMap { direction, kana in
-          guard !kana.isEmpty else { return nil }
-          return UIAction(title: kana) { [weak self] _ in self?.select(index, direction: direction) }
+    // 换层时整片键面换字，被按过的键会被 UIKit 挂上 0.25s 淡入淡出，新旧两层叠着（同 iOS 底行的
+    // `applyNineKeyDigitLayer`）；放进不带动画的块，键面立即换成目标层的样子。
+    UIView.performWithoutAnimation {
+      for (index, button) in keyButtons.enumerated() where activeKeys.indices.contains(index) {
+        let key = activeKeys[index]
+        button.configuration?.title = key.kana[0]
+        button.configuration?.subtitle = key.kana.dropFirst().filter { !$0.isEmpty }.joined(separator: " ")
+        button.accessibilityLabel = key.kana.filter { !$0.isEmpty }.joined(separator: "、")
+        button.menu = enabled
+          ? UIMenu(children: key.kana.enumerated().compactMap { direction, kana in
+            guard !kana.isEmpty else { return nil }
+            return UIAction(title: kana) { [weak self] _ in self?.select(index, direction: direction) }
+          })
+          : nil
+      }
+      guard let variantsKey else { return }
+      variantsKey.configuration?.title = enabled ? "（）" : "小゛゜"
+      variantsKey.accessibilityLabel = enabled ? "括弧" : "小假名、浊音和半浊音"
+      variantsKey.menu = enabled
+        ? UIMenu(children: ["（", "）", "「", "」", "『", "』", "【", "】"].map { symbol in
+          UIAction(title: symbol) { [weak self] _ in self?.onSymbol?(symbol) }
         })
         : nil
+      variantsKey.showsMenuAsPrimaryAction = enabled
+      variantsKey.isEnabled = enabled || isComposing
     }
-    guard let variantsKey else { return }
-    variantsKey.configuration?.title = enabled ? "（）" : "小゛゜"
-    variantsKey.accessibilityLabel = enabled ? "括弧" : "小假名、浊音和半浊音"
-    variantsKey.menu = enabled
-      ? UIMenu(children: ["（", "）", "「", "」", "『", "』", "【", "】"].map { symbol in
-        UIAction(title: symbol) { [weak self] _ in self?.onSymbol?(symbol) }
-      })
-      : nil
-    variantsKey.showsMenuAsPrimaryAction = enabled
-    variantsKey.isEnabled = enabled || isComposing
   }
   /// The modifier only has an effect while the Engine has a completed kana at the end of the
   /// composition. Keeping the key visible but disabled makes that state discoverable without

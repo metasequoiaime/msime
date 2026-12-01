@@ -109,13 +109,22 @@ extension KeyboardViewController {
   }
 
   /// 逐字删掉光标前的全部文字；轮次和每轮字数由 `BackspaceClear` 限制，编辑器不配合时也会停下。
+  /// 删之前记下整段正文供滑动撤销整段写回；删完再记删除后的前后文，恢复时据此判断用户有没有再编辑过。
+  /// 只有「读到的整段正好等于删掉的字数」才记：编辑器不配合中途停下、或宿主的 context 被截断时，
+  /// 读到的只是全文的一部分，照它整段写回会把没删掉的文字再插一遍。
   func clearDocumentBeforeCursor() {
-    _ = BackspaceClear.clearBeforeCursor(
+    let original = textDocumentProxy.documentContextBeforeInput ?? ""
+    guard !original.isEmpty else { return }
+    let document = KeyboardHostContext.documentIdentifier(for: textDocumentProxy)
+    let suffix = textDocumentProxy.documentContextAfterInput ?? ""
+    let deleted = BackspaceClear.clearBeforeCursor(
       read: { [weak self] in self?.textDocumentProxy.documentContextBeforeInput },
       deleteOne: { [weak self] in
         guard let self else { return }
         self.deleteOwnBackward()
       })
+    guard deleted > 0, deleted == original.count else { return }
+    recordUndoDeletion(text: original, document: document, suffixAfterDelete: suffix)
   }
 
   /// 开始一次横滑：取消这次按压，交付挂起的按键后重新判断删什么（组字可能变了）；没有可删的就返回 false。
@@ -134,8 +143,19 @@ extension KeyboardViewController {
     return true
   }
 
-  /// 松手（或手势被取消）：删掉的就此定下来。
+  /// 松手（或手势被取消）：删掉的就此定下来。文字删除记进撤销缓存，整段供滑动撤销写回；
+  /// 组字删除不走这里（引擎命令，横滑自身已能不松手恢复），恢复时重打组码由横滑处理。
   func endBackspaceSwipe() {
+    if let swipe = backspaceSwipe, case .text = swipe.unit, swipe.applied > 0 {
+      // deletedText 以离光标最近为 0，删掉的那段按正文顺序是 applied-1 递减到 0。
+      var deleted = ""
+      for index in stride(from: swipe.applied - 1, through: 0, by: -1) {
+        if let character = swipe.deletedText(at: index) { deleted += character }
+      }
+      if !deleted.isEmpty {
+        recordUndoDeletion(text: deleted, document: KeyboardHostContext.documentIdentifier(for: textDocumentProxy))
+      }
+    }
     if backspaceSwipe != nil && !isChineseMode { refreshEnglishSuggestions() }
     backspaceSwipe = nil
   }

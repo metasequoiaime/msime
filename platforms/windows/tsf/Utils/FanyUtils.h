@@ -44,6 +44,8 @@ struct SwitchLanguageHotkeys
     bool caps_lock = false;
     // keybindings.toggle_japanese_ctrl_shift_j：中文状态下 Ctrl+Shift+J 在中文方案和日语之间切换，缺省关。
     bool japanese_toggle_ctrl_shift_j = false;
+    // keybindings.trilingual_cycle：「切换中英文」那一组键按 中 → 日 → 英 → 中 循环，缺省关。
+    bool trilingual_cycle = false;
 };
 // 从内存快照读取 keybindings.switch_language_*；尚无有效快照时使用默认值。
 SwitchLanguageHotkeys ReadConfiguredSwitchLanguageHotkeys();

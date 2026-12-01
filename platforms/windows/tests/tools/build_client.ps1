@@ -12,6 +12,9 @@ $originalArm64Flags = $env:CARGO_TARGET_AARCH64_PC_WINDOWS_MSVC_RUSTFLAGS
 $originalVersion = $env:MSIME_VERSION
 $originalPlatformBuild = $env:MSIME_PLATFORM_BUILD
 $originalOrtLocation = $env:ORT_LIB_LOCATION
+$originalArm64CMakeToolchain = $env:CMAKE_TOOLCHAIN_FILE_aarch64_pc_windows_msvc
+$originalArm64CxxFlags = $env:CXXFLAGS_aarch64_pc_windows_msvc
+$originalLlamaStaticCrt = $env:LLAMA_STATIC_CRT
 . (Join-Path $PSScriptRoot 'pe_fixture.ps1')
 try {
     $desktopSymbols = Join-Path $fixture 'target/x86_64-pc-windows-msvc/release/msime_desktop.pdb'
@@ -19,6 +22,12 @@ try {
     [IO.File]::WriteAllText($desktopSymbols, 'synthetic symbols')
     $mcpSymbols = Join-Path $fixture 'target/x86_64-pc-windows-msvc/release/msime_mcp.pdb'
     [IO.File]::WriteAllText($mcpSymbols, 'synthetic symbols')
+    # The ARM64 Rust half builds the same MCP server and panel shell for the native ARM64 Server side.
+    foreach ($pdb in @('msime_desktop.pdb', 'msime_mcp.pdb')) {
+        $path = Join-Path $fixture "target/aarch64-pc-windows-msvc/release/$pdb"
+        New-Item -ItemType Directory -Force (Split-Path -Parent $path) | Out-Null
+        [IO.File]::WriteAllText($path, 'synthetic ARM64 symbols')
+    }
     $settingsSymbols = Join-Path $fixture 'target/windows-full/x64/bin/msime-client-settings.pdb'
     New-Item -ItemType Directory -Force (Split-Path -Parent $settingsSymbols) | Out-Null
     [IO.File]::WriteAllText($settingsSymbols, 'synthetic WinUI symbols')
@@ -46,13 +55,15 @@ try {
         New-Item -ItemType Directory -Force (Split-Path $path) | Out-Null
         [IO.File]::WriteAllText($path, 'synthetic')
     }
-    # Build-RustOutputs.ps1 reads the locked digest of the x64 ONNX Runtime library and stamps it beside the x64 release directory; with the stamp already at the locked digest, ort-sys is not cleaned and the call sequence is the same on every run.
+    # Build-RustOutputs.ps1 reads the locked digest of the x64 and ARM64 ONNX Runtime libraries and stamps it beside each release directory; with the stamps already at the locked digests, ort-sys is not cleaned and the call sequence is the same on every run.
     $ortLock = Join-Path $fixture 'resources/onnxruntime-minimal.lock.json'
     New-Item -ItemType Directory -Force (Split-Path $ortLock) | Out-Null
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot '../../../../resources/onnxruntime-minimal.lock.json') -Destination $ortLock
     $ortDigest = [string](Get-Content -LiteralPath $ortLock -Raw -Encoding UTF8 | ConvertFrom-Json).targets.'x86_64-pc-windows-msvc'.library_sha256
     $ortStamp = Join-Path $fixture 'target/x86_64-pc-windows-msvc/onnxruntime-library.sha256'
     [IO.File]::WriteAllText($ortStamp, "$ortDigest`n")
+    $arm64OrtDigest = [string](Get-Content -LiteralPath $ortLock -Raw -Encoding UTF8 | ConvertFrom-Json).targets.'aarch64-pc-windows-msvc'.library_sha256
+    [IO.File]::WriteAllText((Join-Path $fixture 'target/aarch64-pc-windows-msvc/onnxruntime-library.sha256'), "$arm64OrtDigest`n")
     $global:ClientBuildOrtLocation = Join-Path $fixture 'target/onnxruntime/x86_64-pc-windows-msvc'
     # Build-Client.ps1 按版本表找本次构建的版本，fixture 用仓库里的那一份。
     $editionTable = Join-Path $fixture 'shared/contracts/editions.json'
@@ -60,12 +71,23 @@ try {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot '../../../../shared/contracts/editions.json') -Destination $editionTable
     $x64 = Join-Path $fixture 'deps x64'
     $x86 = Join-Path $fixture 'deps x86'
-    New-Item -ItemType Directory $x64, $x86 | Out-Null
+    $arm64Deps = Join-Path $fixture 'deps arm64'
+    New-Item -ItemType Directory $x64, $x86, $arm64Deps | Out-Null
     Write-PEFixture (Join-Path $x64 'bin/synthetic-runtime.dll') x64 dll
     Write-PEFixture (Join-Path $x86 'bin/synthetic-runtime.dll') x86 dll
+    Write-PEFixture (Join-Path $arm64Deps 'bin/synthetic-runtime.dll') arm64 dll
+    # What the native ARM64 Server build leaves in arm64/server-bin: the programs, the WinUI settings PDB, the ordinary host and the voice runtime.
+    foreach ($exe in @('MetasequoiaImeServer.exe', 'MetasequoiaImeWatchdog.exe', 'msime-client-prepare.exe',
+        'msime-mcp.exe', 'msime-client-settings.exe', 'MSIME.exe', 'msime-client-panels.exe')) {
+        Write-PEFixture (Join-Path $fixture "target/windows-full/arm64/server-bin/$exe") arm64 exe
+    }
+    foreach ($dll in @('msime_host_api.dll', 'sherpa-onnx-c-api.dll', 'onnxruntime.dll', 'onnxruntime_providers_shared.dll')) {
+        Write-PEFixture (Join-Path $fixture "target/windows-full/arm64/server-bin/$dll") arm64 dll
+    }
+    [IO.File]::WriteAllText((Join-Path $fixture 'target/windows-full/arm64/server-bin/msime-client-settings.pdb'), 'synthetic ARM64 WinUI symbols')
     function global:Invoke-ClientCommandProbe {
         param([string]$Name, [object[]]$Values)
-        $global:ClientBuildCalls.Add(@{ Name = $Name; Values = $Values; Prefix = $env:CMAKE_PREFIX_PATH; PlatformBuild = $env:MSIME_PLATFORM_BUILD; OrtLocation = $env:ORT_LIB_LOCATION; X64Flags = $env:CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS; X86Flags = $env:CARGO_TARGET_I686_PC_WINDOWS_MSVC_RUSTFLAGS })
+        $global:ClientBuildCalls.Add(@{ Name = $Name; Values = $Values; Prefix = $env:CMAKE_PREFIX_PATH; PlatformBuild = $env:MSIME_PLATFORM_BUILD; OrtLocation = $env:ORT_LIB_LOCATION; Arm64CMakeToolchain = $env:CMAKE_TOOLCHAIN_FILE_aarch64_pc_windows_msvc; Arm64CxxFlags = $env:CXXFLAGS_aarch64_pc_windows_msvc; LlamaStaticCrt = $env:LLAMA_STATIC_CRT; X64Flags = $env:CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS; X86Flags = $env:CARGO_TARGET_I686_PC_WINDOWS_MSVC_RUSTFLAGS })
         $global:LASTEXITCODE = if ($global:ClientBuildCalls.Count -eq $global:ClientBuildFailAt) { 19 } else { 0 }
     }
     function global:cargo { Invoke-ClientCommandProbe cargo $args }
@@ -95,23 +117,39 @@ try {
         & (Join-Path $PSScriptRoot '../../Test-PortableExecutable.ps1') `
             -LiteralPath (Join-Path $fixture "target/windows-full/$arch/bin/synthetic-runtime.dll") -Architecture $arch -Kind dll
     }
-    # Build-RustOutputs.ps1 先构建 Server 宿主，再构建只给 TSF 使用的静态 CRT 宿主；随后收集 MCP、Tauri、x86 和 ARM64 产物。Build-Client.ps1 再构建 x64、x86 原生目标、语音运行时和 Arm64X TIP。
-    if ($count -ne 53) { throw "Unexpected build stage count: $count" }
+    # Build-RustOutputs.ps1 先构建 Server 宿主，再构建只给 TSF 使用的静态 CRT 宿主；x64 和 ARM64 之间还收集 MCP 和 Tauri，x86 只有两份宿主。Build-Client.ps1 再构建 x64、x86 原生目标、语音运行时和 Arm64X TIP；没给 -Arm64Dependencies 时不构建原生 ARM64 的 Server 一侧。
+    if ($count -ne 65) { throw "Unexpected build stage count: $count" }
     $calls = $global:ClientBuildCalls
     $rust = Join-Path $fixture 'target/windows-rust'
-    # x64 Server 宿主链接逐键重排，TSF 另用静态 CRT 且不编入 ONNX Runtime；x86 同样收集静态 CRT 的 TSF 宿主。
+    # x64 和 ARM64 的 Server 宿主都链接逐键重排和本地翻译，TSF 另用静态 CRT 且不编入 ONNX Runtime；x86 同样收集静态 CRT 的 TSF 宿主。
     $ortFetch = $calls[0]
     if ($ortFetch.Name -ne 'python' -or $ortFetch.Values[0] -ne (Join-Path $fixture 'scripts/fetch_onnxruntime.py') -or
         [Array]::IndexOf($ortFetch.Values, 'x86_64-pc-windows-msvc') -ne ([Array]::IndexOf($ortFetch.Values, '--target') + 1)) {
         throw 'ONNX Runtime fetch mismatch'
     }
+    $arm64OrtFetch = $calls[21]
+    if ($arm64OrtFetch.Name -ne 'python' -or [Array]::IndexOf($arm64OrtFetch.Values, 'aarch64-pc-windows-msvc') -ne ([Array]::IndexOf($arm64OrtFetch.Values, '--target') + 1)) {
+        throw 'ARM64 ONNX Runtime fetch mismatch'
+    }
     if ([Array]::IndexOf($calls[1].Values, 'onnx-rerank,local-translation') -ne ([Array]::IndexOf($calls[1].Values, '--features') + 1) -or
         $calls[1].OrtLocation -ne $global:ClientBuildOrtLocation -or
-        @($calls[11].Values + $calls[15].Values + $calls[17].Values + $calls[21].Values) -contains 'onnx-rerank,local-translation') {
-        throw 'Only the x64 host is built with the ONNX rerank backend'
+        [Array]::IndexOf($calls[22].Values, 'onnx-rerank,local-translation') -ne ([Array]::IndexOf($calls[22].Values, '--features') + 1) -or
+        $calls[22].OrtLocation -ne $global:ClientBuildOrtLocation -or
+        @($calls[11].Values + $calls[15].Values + $calls[17].Values + $calls[31].Values) -contains '--features') {
+        throw 'Only the x64 and ARM64 Server hosts are built with the ONNX rerank backend and local translation'
+    }
+    # llama.cpp 的 ARM64 CPU 后端只能用 clang-cl 编：ARM64 的 Rust 构建经工具链文件把 llama-cpp-sys-2 交给 ClangCL 工具集，x64 和 x86 不受影响。
+    $arm64Toolchain = (Join-Path $PSScriptRoot '../../cmake/aarch64-windows-clangcl.cmake')
+    if (-not (Test-Path -LiteralPath $arm64Toolchain -PathType Leaf) -or
+        (Get-Content -LiteralPath $arm64Toolchain -Raw) -notmatch '(?m)^set\(CMAKE_GENERATOR_TOOLSET ClangCL\)\r?$' -or
+        (Get-Content -LiteralPath $arm64Toolchain -Raw) -notmatch '(?m)^set\(CMAKE_MSVC_RUNTIME_LIBRARY MultiThreaded\)\r?$' -or
+        $calls[22].Arm64CMakeToolchain -ne (Resolve-Path -LiteralPath $arm64Toolchain).Path.Replace('\', '/') -or
+        $calls[22].Arm64CxxFlags -ne '/EHsc' -or $calls[22].LlamaStaticCrt -ne '1' -or
+        @($calls[0..20] | Where-Object { $_.Arm64CMakeToolchain -ne $originalArm64CMakeToolchain -or $_.Arm64CxxFlags -ne $originalArm64CxxFlags -or $_.LlamaStaticCrt -ne $originalLlamaStaticCrt }).Count -ne 0) {
+        throw 'The ARM64 llama.cpp build is not routed to the ClangCL toolchain file'
     }
     if (@($calls | Where-Object { $_.Name -eq 'cargo' -and $_.Values -contains 'clean' }).Count -ne 0) { throw 'ort-sys was cleaned although the stamped library is the locked one' }
-    foreach ($rustStep in @(@(1, 'x86_64-pc-windows-msvc', 'x64'), @(15, 'i686-pc-windows-msvc', 'x86'), @(21, 'aarch64-pc-windows-msvc', 'arm64'))) {
+    foreach ($rustStep in @(@(1, 'x86_64-pc-windows-msvc', 'x64'), @(15, 'i686-pc-windows-msvc', 'x86'), @(22, 'aarch64-pc-windows-msvc', 'arm64'))) {
         $index, $triple, $arch = $rustStep
         if ($calls[$index].Name -ne 'cargo' -or $calls[$index].Values -notcontains $triple -or $calls[$index].Values -notcontains 'msime-host-api' -or
             $calls[$index + 1].Name -ne 'cmake' -or $calls[$index + 1].Values[-1] -ne (Join-Path $rust $arch) -or
@@ -119,13 +157,13 @@ try {
             throw "Rust host build or collection mismatch for $arch"
         }
         # The host and its PDB are taken right after the host build: the MCP and desktop builds share the target directory and can rebuild host-api, rewriting its PDB.
-        if (($arch -eq 'arm64') -ne ($calls[$index + 1].Values -notcontains (Join-Path $fixture "target/$triple/release/msime_host_api.dll.lib"))) {
+        if ($calls[$index + 1].Values -notcontains (Join-Path $fixture "target/$triple/release/msime_host_api.dll.lib")) {
             throw "Host import library collection mismatch for $arch"
         }
     }
-    foreach ($tipStep in @(@(11, 'x64'), @(17, 'x86'))) {
+    foreach ($tipStep in @(@(11, 'x64'), @(17, 'x86'), @(31, 'arm64'))) {
         $index, $arch = $tipStep
-        $triple = if ($arch -eq 'x64') { 'x86_64-pc-windows-msvc' } else { 'i686-pc-windows-msvc' }
+        $triple = switch ($arch) { 'x64' { 'x86_64-pc-windows-msvc' } 'x86' { 'i686-pc-windows-msvc' } 'arm64' { 'aarch64-pc-windows-msvc' } }
         if ($calls[$index].Name -ne 'cargo' -or $calls[$index].Values -notcontains $triple -or
             $calls[$index + 1].Name -ne 'cmake' -or
             $calls[$index + 1].Values -notcontains (Join-Path $rust "$arch/msime_host_api_tip.dll")) {
@@ -138,8 +176,17 @@ try {
         $calls[10].Values[-1] -ne (Join-Path $rust 'x64/MSIME.pdb')) {
         throw 'Rust MCP or desktop build mismatch'
     }
+    # The ARM64 Rust half builds the same MCP server and panel shell; the frontend type check runs once, in the x64 build.
+    if ($calls[24].Values -notcontains 'msime-mcp' -or $calls[24].Values -notcontains 'aarch64-pc-windows-msvc' -or
+        $calls[26].Values[-1] -ne (Join-Path $rust 'arm64/msime-mcp.pdb') -or
+        $calls[28].Values -notcontains '--no-bundle' -or $calls[28].Values -notcontains 'aarch64-pc-windows-msvc' -or
+        $calls[28].PlatformBuild -ne '1' -or
+        $calls[29].Values[-1] -ne (Join-Path $rust 'arm64/MSIME.exe') -or $calls[30].Values[-1] -ne (Join-Path $rust 'arm64/MSIME.pdb') -or
+        @($calls | Where-Object { $_.Name -eq 'pnpm' -and $_.Values -contains 'typecheck' }).Count -ne 1) {
+        throw 'ARM64 Rust MCP or desktop build mismatch'
+    }
     foreach ($arch in @('x64', 'x86')) {
-        $first = if ($arch -eq 'x64') { 25 } else { 37 }
+        $first = if ($arch -eq 'x64') { 37 } else { 49 }
         $tipLibrary = Join-Path $fixture "target/windows-full/$arch/msime_host_api_tip.dll.lib"
         if ($calls[$first + 2].Values[-2] -ne (Join-Path $rust "$arch/msime_host_api.dll") -or
             $calls[$first + 2].Values[-1] -ne (Join-Path $fixture "target/windows-full/$arch/bin/msime_host_api.dll") -or
@@ -151,29 +198,29 @@ try {
             throw "Host staging mismatch for $arch"
         }
     }
-    if ($calls[23].Name -ne 'python' -or $calls[23].Values -notcontains 'host-def' -or
-        $calls[23].Values -notcontains '--module-name' -or $calls[23].Values -notcontains 'msime_host_api_tip.dll' -or
-        $calls[24].Name -ne 'lib' -or $calls[24].Values -notcontains '/MACHINE:X64' -or
-        $calls[35].Name -ne 'python' -or $calls[35].Values -notcontains 'host-def' -or
+    if ($calls[35].Name -ne 'python' -or $calls[35].Values -notcontains 'host-def' -or
         $calls[35].Values -notcontains '--module-name' -or $calls[35].Values -notcontains 'msime_host_api_tip.dll' -or
-        $calls[36].Name -ne 'lib' -or $calls[36].Values -notcontains '/MACHINE:X86') {
+        $calls[36].Name -ne 'lib' -or $calls[36].Values -notcontains '/MACHINE:X64' -or
+        $calls[47].Name -ne 'python' -or $calls[47].Values -notcontains 'host-def' -or
+        $calls[47].Values -notcontains '--module-name' -or $calls[47].Values -notcontains 'msime_host_api_tip.dll' -or
+        $calls[48].Name -ne 'lib' -or $calls[48].Values -notcontains '/MACHINE:X86') {
         throw 'Full edition TIP import libraries were not rebuilt with the TIP module name'
     }
-    $rustStage = $calls[31].Values
+    $rustStage = $calls[43].Values
     foreach ($name in @('msime-mcp.exe', 'msime-mcp.pdb', 'MSIME.exe', 'MSIME.pdb')) {
         if ($rustStage -notcontains (Join-Path $rust "x64/$name")) { throw "Rust output not staged: $name" }
     }
     if ($rustStage[-1] -ne (Join-Path $fixture 'target/windows-full/x64/bin')) { throw 'Rust outputs staged outside the x64 bin directory' }
     # The on-device speech runtime is fetched for x64 only and staged beside the Server.
     $voiceRuntime = Join-Path $fixture 'target/voice-runtime/windows-x64'
-    $fetch = $calls[43]
+    $fetch = $calls[55]
     if ($fetch.Name -ne 'python' -or $fetch.Values[0] -ne (Join-Path $fixture 'scripts/fetch_voice_runtime.py') -or
         [Array]::IndexOf($fetch.Values, 'windows-x64') -ne ([Array]::IndexOf($fetch.Values, '--platform') + 1) -or
         [Array]::IndexOf($fetch.Values, $voiceRuntime) -ne ([Array]::IndexOf($fetch.Values, '--out') + 1)) {
         throw 'Voice runtime fetch mismatch'
     }
-    $stage = $calls[44].Values
-    if ($calls[44].Name -ne 'cmake' -or $stage[0] -ne '-E' -or $stage[1] -ne 'copy_if_different' -or
+    $stage = $calls[56].Values
+    if ($calls[56].Name -ne 'cmake' -or $stage[0] -ne '-E' -or $stage[1] -ne 'copy_if_different' -or
         $stage[-1] -ne (Join-Path $fixture 'target/windows-full/x64/bin') -or $stage.Count -ne 6) {
         throw 'Voice runtime staging mismatch'
     }
@@ -184,53 +231,53 @@ try {
     if (@($calls | Where-Object { $_.Name -eq 'python' -and ($_.Values -match 'fetch_(handwriting|settled)_model') }).Count -ne 0) {
         throw 'Build fetched a model the installer no longer carries'
     }
-    # The Arm64X TIP: the ARM64 host's import library under the ARM64 name, the ARM64 then the ARM64EC pass over the TIP sources, and the ARM64 host staged beside the Arm64X DLL.
+    # The Arm64X TIP: the TSF-only ARM64 host's import library under the ARM64 name, the ARM64 then the ARM64EC pass over the TIP sources, and that host staged beside the Arm64X DLL.
     $arm64 = Join-Path $fixture 'target/windows-full/arm64'
     $arm64Library = Join-Path $arm64 'msime_host_api_arm64.dll.lib'
     $x64Library = Join-Path $fixture 'target/windows-full/x64/msime_host_api_tip.dll.lib'
     $response = "-DMSIME_TSF_ARM64X_RESPONSE=$(Join-Path $arm64 'msime-tsf-arm64.rsp')"
-    if ($calls[45].Name -ne 'python' -or $calls[45].Values -notcontains 'host-def' -or $calls[45].Values -notcontains '--arm64' -or
-        $calls[45].Values -notcontains (Join-Path $rust 'arm64/msime_host_api.dll') -or
-        $calls[46].Name -ne 'lib' -or $calls[46].Values -notcontains "/OUT:$arm64Library" -or $calls[46].Values -notcontains '/MACHINE:ARM64' -or
-        $calls[47].Values -notcontains 'ARM64' -or $calls[47].Values -notcontains '-DMSIME_TSF_ARM64X=ARM64' -or
-        $calls[47].Values -notcontains "-DMSIME_HOST_LIBRARY=$arm64Library" -or $calls[47].Values -notcontains $response -or
-        $calls[48].Values -notcontains (Join-Path $arm64 'arm64') -or $calls[48].Values -notcontains 'msime-tsf' -or
-        $calls[49].Values -notcontains 'ARM64EC' -or $calls[49].Values -notcontains '-DMSIME_TSF_ARM64X=ARM64EC' -or
-        $calls[49].Values -notcontains "-DMSIME_HOST_LIBRARY=$x64Library" -or $calls[49].Values -notcontains "-DMSIME_TSF_HOST_LIBRARY=$x64Library" -or $calls[49].Values -notcontains $response -or
-        $calls[49].Values -notcontains "-DCMAKE_RUNTIME_OUTPUT_DIRECTORY_RELWITHDEBINFO=$(Join-Path $arm64 'bin')" -or
-        $calls[49].Values -notcontains '-DMSIME_WINDOWS_VERSION=2026.9.1' -or
-        $calls[50].Values -notcontains (Join-Path $arm64 'arm64ec') -or
-        $calls[51].Values[-1] -ne (Join-Path $arm64 'bin/msime_host_api_arm64.dll') -or
-        $calls[51].Values -notcontains (Join-Path $rust 'arm64/msime_host_api.dll') -or
-        $calls[52].Values[-1] -ne (Join-Path $arm64 'bin/msime_host_api.pdb')) {
+    if ($calls[57].Name -ne 'python' -or $calls[57].Values -notcontains 'host-def' -or $calls[57].Values -notcontains '--arm64' -or
+        $calls[57].Values -notcontains (Join-Path $rust 'arm64/msime_host_api_tip.dll') -or
+        $calls[58].Name -ne 'lib' -or $calls[58].Values -notcontains "/OUT:$arm64Library" -or $calls[58].Values -notcontains '/MACHINE:ARM64' -or
+        $calls[59].Values -notcontains 'ARM64' -or $calls[59].Values -notcontains '-DMSIME_TSF_ARM64X=ARM64' -or
+        $calls[59].Values -notcontains "-DMSIME_HOST_LIBRARY=$arm64Library" -or $calls[59].Values -notcontains $response -or
+        $calls[60].Values -notcontains (Join-Path $arm64 'arm64') -or $calls[60].Values -notcontains 'msime-tsf' -or
+        $calls[61].Values -notcontains 'ARM64EC' -or $calls[61].Values -notcontains '-DMSIME_TSF_ARM64X=ARM64EC' -or
+        $calls[61].Values -notcontains "-DMSIME_HOST_LIBRARY=$x64Library" -or $calls[61].Values -notcontains "-DMSIME_TSF_HOST_LIBRARY=$x64Library" -or $calls[61].Values -notcontains $response -or
+        $calls[61].Values -notcontains "-DCMAKE_RUNTIME_OUTPUT_DIRECTORY_RELWITHDEBINFO=$(Join-Path $arm64 'bin')" -or
+        $calls[61].Values -notcontains '-DMSIME_WINDOWS_VERSION=2026.9.1' -or
+        $calls[62].Values -notcontains (Join-Path $arm64 'arm64ec') -or
+        $calls[63].Values[-1] -ne (Join-Path $arm64 'bin/msime_host_api_arm64.dll') -or
+        $calls[63].Values -notcontains (Join-Path $rust 'arm64/msime_host_api_tip.dll') -or
+        $calls[64].Values[-1] -ne (Join-Path $arm64 'bin/msime_host_api.pdb')) {
         throw 'Arm64X TIP build mismatch'
     }
-    foreach ($index in 0..22) {
+    foreach ($index in 0..34) {
         if ($calls[$index].Prefix -ne $originalPrefix) { throw 'Rust build ran with a native dependency prefix' }
     }
-    foreach ($index in @(25..34) + (43..52)) {
+    foreach ($index in @(37..46) + (55..64)) {
         if ($calls[$index].Prefix -ne $x64) { throw 'Incorrect x64 dependency scope' }
     }
-    foreach ($index in 35..42) {
+    foreach ($index in 47..54) {
         if ($calls[$index].Prefix -ne $x86) { throw 'Incorrect x86 dependency scope' }
     }
-    if ($calls[25].Values -notcontains 'x64' -or
-        $calls[25].Values -notcontains '-DMSIME_SERVER_UIACCESS=OFF' -or
-        $calls[37].Values -contains '-DMSIME_SERVER_UIACCESS=ON' -or
-        $calls[37].Values -notcontains 'Win32' -or
-        $calls[38].Values -notcontains 'msime-tsf' -or
-        $calls[32].Name -ne 'msbuild' -or
-        $calls[32].Values -notcontains '-restore' -or
-        $calls[32].Values -notcontains '/p:TargetName=msime-client-settings' -or
-        $calls[26].Values -notcontains 'RelWithDebInfo') { throw 'Build target mismatch' }
+    if ($calls[37].Values -notcontains 'x64' -or
+        $calls[37].Values -notcontains '-DMSIME_SERVER_UIACCESS=OFF' -or
+        $calls[49].Values -contains '-DMSIME_SERVER_UIACCESS=ON' -or
+        $calls[49].Values -notcontains 'Win32' -or
+        $calls[50].Values -notcontains 'msime-tsf' -or
+        $calls[44].Name -ne 'msbuild' -or
+        $calls[44].Values -notcontains '-restore' -or
+        $calls[44].Values -notcontains '/p:TargetName=msime-client-settings' -or
+        $calls[38].Values -notcontains 'RelWithDebInfo') { throw 'Build target mismatch' }
     # 设置窗口显示这个版本号，并以它为准检查更新。
-    if ($calls[32].Values -notcontains '/p:MsimeVersion=2026.9.1') { throw 'Settings window built without the target version' }
-    if ($calls[32].Values -notcontains "/p:NativeDependenciesInclude=$(Join-Path $x64 'include')") {
+    if ($calls[44].Values -notcontains '/p:MsimeVersion=2026.9.1') { throw 'Settings window built without the target version' }
+    if ($calls[44].Values -notcontains "/p:NativeDependenciesInclude=$(Join-Path $x64 'include')") {
         throw 'Settings window built without the shared native dependency prefix'
     }
     # 原生面板宿主：panels/win7 的源码以现代 Windows 变体编成 msime-client-panels.exe，进 x64 bin，链接与设置窗口相同的宿主导入库，带上目标版本，不编测试。
-    $panelConfigure = $calls[33].Values
-    if ($calls[33].Name -ne 'cmake' -or
+    $panelConfigure = $calls[45].Values
+    if ($calls[45].Name -ne 'cmake' -or
         [Array]::IndexOf($panelConfigure, (Join-Path $fixture 'platforms/windows/panels/win7')) -ne ([Array]::IndexOf($panelConfigure, '-S') + 1) -or
         [Array]::IndexOf($panelConfigure, (Join-Path $fixture 'target/windows-full/x64/panels')) -ne ([Array]::IndexOf($panelConfigure, '-B') + 1) -or
         $panelConfigure -notcontains '-DMSIME_PANELS_MODERN_WINDOWS=ON' -or $panelConfigure -notcontains '-DBUILD_TESTING=OFF' -or
@@ -241,10 +288,82 @@ try {
         @($panelConfigure | Where-Object { $_ -match 'MSIME_SERVER_UIACCESS' }).Count -ne 0) {
         throw 'Native panel host configuration mismatch'
     }
-    if ($calls[34].Name -ne 'cmake' -or $calls[34].Values -notcontains (Join-Path $fixture 'target/windows-full/x64/panels') -or
-        $calls[34].Values[-1] -ne 'msime-client-panels' -or $calls[34].Values -notcontains 'RelWithDebInfo') {
+    if ($calls[46].Name -ne 'cmake' -or $calls[46].Values -notcontains (Join-Path $fixture 'target/windows-full/x64/panels') -or
+        $calls[46].Values[-1] -ne 'msime-client-panels' -or $calls[46].Values -notcontains 'RelWithDebInfo') {
         throw 'Native panel host build mismatch'
     }
+    # -Arm64Dependencies 加构建原生 ARM64 的 Server 一侧：Server、看门狗和准备程序在 arm64/server 树里编，设置窗口、原生面板、MCP、Tauri 外壳、普通宿主、语音运行时和 vcpkg 运行时 DLL 都进 arm64/server-bin，全部用 arm64 前缀，Arm64X TIP 那一边不变。
+    $global:ClientBuildCalls.Clear()
+    & $entry -RepoRoot $fixture -X64Dependencies $x64 -X86Dependencies $x86 -Arm64Dependencies $arm64Deps -TargetVersion '2026.9.1'
+    $calls = @($global:ClientBuildCalls)
+    if ($calls.Count -ne 75) { throw "Unexpected ARM64 Server build stage count: $($calls.Count)" }
+    $arm64Root = Join-Path $fixture 'target/windows-full/arm64'
+    $arm64ServerBin = Join-Path $arm64Root 'server-bin'
+    $arm64ServerLibrary = Join-Path $rust 'arm64/msime_host_api.dll.lib'
+    $serverConfigure = $calls[65].Values
+    if ($calls[65].Name -ne 'cmake' -or
+        [Array]::IndexOf($serverConfigure, (Join-Path $fixture 'platforms/windows')) -ne ([Array]::IndexOf($serverConfigure, '-S') + 1) -or
+        [Array]::IndexOf($serverConfigure, (Join-Path $arm64Root 'server')) -ne ([Array]::IndexOf($serverConfigure, '-B') + 1) -or
+        [Array]::IndexOf($serverConfigure, 'ARM64') -ne ([Array]::IndexOf($serverConfigure, '-A') + 1) -or
+        $serverConfigure -notcontains "-DCMAKE_PREFIX_PATH=$arm64Deps" -or
+        $serverConfigure -notcontains "-DMSIME_HOST_LIBRARY=$arm64ServerLibrary" -or
+        $serverConfigure -notcontains "-DMSIME_TSF_HOST_LIBRARY=$(Join-Path $arm64Root 'msime_host_api_arm64.dll.lib')" -or
+        $serverConfigure -notcontains "-DCMAKE_RUNTIME_OUTPUT_DIRECTORY_RELWITHDEBINFO=$arm64ServerBin" -or
+        $serverConfigure -notcontains '-DMSIME_SERVER_UIACCESS=OFF' -or $serverConfigure -notcontains '-DMSIME_WINDOWS_VERSION=2026.9.1') {
+        throw 'ARM64 Server configuration mismatch'
+    }
+    if ($calls[66].Values -notcontains 'msime-client-server' -or $calls[66].Values -notcontains 'msime-client-watchdog' -or
+        $calls[66].Values -notcontains 'msime-client-prepare' -or $calls[66].Values -contains 'msime-tsf' -or
+        $calls[67].Values -notcontains (Join-Path $rust 'arm64/msime_host_api.dll') -or $calls[67].Values[-1] -ne (Join-Path $arm64ServerBin 'msime_host_api.dll') -or
+        $calls[68].Values[-1] -ne (Join-Path $arm64ServerBin 'msime_host_api.pdb')) {
+        throw 'ARM64 Server build or host staging mismatch'
+    }
+    foreach ($name in @('msime-mcp.exe', 'msime-mcp.pdb', 'MSIME.exe', 'MSIME.pdb')) {
+        if ($calls[69].Values -notcontains (Join-Path $rust "arm64/$name")) { throw "ARM64 Rust output not staged: $name" }
+    }
+    $arm64Settings = $calls[70].Values
+    if ($calls[70].Name -ne 'msbuild' -or $arm64Settings -notcontains '/p:Platform=ARM64' -or
+        $arm64Settings -notcontains "/p:HostApiLibrary=$arm64ServerLibrary" -or
+        $arm64Settings -notcontains "/p:NativeDependenciesInclude=$(Join-Path $arm64Deps 'include')" -or
+        $arm64Settings -notcontains "/p:OutDir=$arm64ServerBin\" -or $arm64Settings -notcontains '/p:MsimeVersion=2026.9.1') {
+        throw 'ARM64 settings window build mismatch'
+    }
+    if ($calls[71].Values -notcontains 'ARM64' -or $calls[71].Values -notcontains '-DMSIME_PANELS_MODERN_WINDOWS=ON' -or
+        $calls[71].Values -notcontains "-DMSIME_HOST_LIBRARY=$arm64ServerLibrary" -or
+        $calls[71].Values -notcontains "-DCMAKE_RUNTIME_OUTPUT_DIRECTORY_RELWITHDEBINFO=$arm64ServerBin" -or
+        $calls[72].Values[-1] -ne 'msime-client-panels') {
+        throw 'ARM64 native panel host build mismatch'
+    }
+    $arm64Voice = Join-Path $fixture 'target/voice-runtime/windows-arm64'
+    if ([Array]::IndexOf($calls[73].Values, 'windows-arm64') -ne ([Array]::IndexOf($calls[73].Values, '--platform') + 1) -or
+        [Array]::IndexOf($calls[73].Values, $arm64Voice) -ne ([Array]::IndexOf($calls[73].Values, '--out') + 1) -or
+        $calls[74].Values[-1] -ne $arm64ServerBin -or $calls[74].Values -notcontains (Join-Path $arm64Voice 'onnxruntime.dll')) {
+        throw 'ARM64 voice runtime fetch or staging mismatch'
+    }
+    foreach ($index in 65..74) {
+        if ($calls[$index].Prefix -ne $arm64Deps) { throw 'Incorrect ARM64 dependency scope' }
+    }
+    & (Join-Path $PSScriptRoot '../../Test-PortableExecutable.ps1') -LiteralPath (Join-Path $arm64ServerBin 'synthetic-runtime.dll') -Architecture arm64 -Kind dll
+    # UIAccess 跟着 x64 Server 一起交给 ARM64 Server。
+    $global:ClientBuildCalls.Clear()
+    & $entry -RepoRoot $fixture -X64Dependencies $x64 -X86Dependencies $x86 -Arm64Dependencies $arm64Deps -RustOutputs (Join-Path $fixture 'target/windows-rust') -ServerUiAccess
+    if (@($global:ClientBuildCalls | Where-Object { $_.Name -eq 'cmake' -and $_.Values -contains '-DMSIME_SERVER_UIACCESS=ON' }).Count -ne 2) {
+        throw 'ARM64 Server did not take the UIAccess mode of the x64 Server'
+    }
+    foreach ($invalid in @('relative arm64', (Join-Path $fixture 'missing arm64'))) {
+        $global:ClientBuildCalls.Clear()
+        $rejected = $false
+        try { & $entry -RepoRoot $fixture -X64Dependencies $x64 -X86Dependencies $x86 -Arm64Dependencies $invalid }
+        catch { $rejected = $_.Exception.Message -eq 'Arm64Dependencies must be an absolute, existing native dependency prefix' }
+        if (-not $rejected -or $global:ClientBuildCalls.Count -ne 0) { throw "Invalid Arm64Dependencies accepted: $invalid" }
+    }
+    # An x64 program in the ARM64 Server output would run emulated again; the PE gate refuses it.
+    Write-PEFixture (Join-Path $arm64ServerBin 'MetasequoiaImeServer.exe') x64 exe
+    $rejected = $false
+    try { & $entry -RepoRoot $fixture -X64Dependencies $x64 -X86Dependencies $x86 -Arm64Dependencies $arm64Deps -RustOutputs (Join-Path $fixture 'target/windows-rust') }
+    catch { $rejected = $_.Exception.Message -eq 'PE architecture mismatch' }
+    if (-not $rejected) { throw 'Build accepted an x64 Server in the ARM64 Server output' }
+    Write-PEFixture (Join-Path $arm64ServerBin 'MetasequoiaImeServer.exe') arm64 exe
     # With -RustOutputs, as each release edition runs, nothing is compiled by cargo or pnpm and every Rust input comes from that directory.
     $prebuilt = Join-Path $fixture 'prebuilt rust'
     New-Item -ItemType Directory -Force -Path $prebuilt | Out-Null
@@ -262,7 +381,7 @@ try {
         $calls[14].Values -notcontains ('-DMSIME_TSF_HOST_LIBRARY=' + (Join-Path $fixture 'target/windows-full/x86/msime_host_api_tip.dll.lib')) -or
         $calls[16].Values -notcontains (Join-Path $prebuilt 'x86/msime_host_api.dll') -or
         $calls[18].Values -notcontains (Join-Path $prebuilt 'x86/msime_host_api_tip.dll') -or
-        $calls[22].Values -notcontains (Join-Path $prebuilt 'arm64/msime_host_api.dll') -or
+        $calls[22].Values -notcontains (Join-Path $prebuilt 'arm64/msime_host_api_tip.dll') -or
         $calls[10].Values -notcontains ('-DMSIME_HOST_LIBRARY=' + (Join-Path $prebuilt 'x64/msime_host_api.dll.lib'))) {
         throw 'Build did not take its Rust inputs from -RustOutputs'
     }
@@ -297,7 +416,9 @@ try {
             $env:CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS -ne $originalX64Flags -or
             $env:CARGO_TARGET_I686_PC_WINDOWS_MSVC_RUSTFLAGS -ne $originalX86Flags -or
             $env:CARGO_TARGET_AARCH64_PC_WINDOWS_MSVC_RUSTFLAGS -ne $originalArm64Flags -or $env:MSIME_VERSION -ne $originalVersion -or
-            $env:MSIME_PLATFORM_BUILD -ne $originalPlatformBuild -or $env:ORT_LIB_LOCATION -ne $originalOrtLocation) { throw 'Build leaked caller environment' }
+            $env:MSIME_PLATFORM_BUILD -ne $originalPlatformBuild -or $env:ORT_LIB_LOCATION -ne $originalOrtLocation -or
+            $env:CMAKE_TOOLCHAIN_FILE_aarch64_pc_windows_msvc -ne $originalArm64CMakeToolchain -or
+            $env:CXXFLAGS_aarch64_pc_windows_msvc -ne $originalArm64CxxFlags -or $env:LLAMA_STATIC_CRT -ne $originalLlamaStaticCrt) { throw 'Build leaked caller environment' }
     }
     $global:ClientBuildCalls.Clear()
     $global:ClientBuildFailAt = 0
@@ -308,8 +429,10 @@ try {
         if (-not $rejected -or $global:ClientBuildCalls.Count -ne 0) { throw 'Invalid version reached build tools' }
     }
     & $entry -RepoRoot $fixture -X64Dependencies $x64 -X86Dependencies $x86
-    # 不传 TargetVersion 时，桌面构建（第 8 条，pnpm tauri build）不带版本覆盖。
-    if ($global:ClientBuildCalls[8].Values -notcontains 'tauri' -or $global:ClientBuildCalls[8].Values -contains '--config') { throw 'Development version was overridden' }
+    # 不传 TargetVersion 时，两个架构的桌面构建（第 8 和第 28 条，pnpm tauri build）都不带版本覆盖。
+    foreach ($index in 8, 28) {
+        if ($global:ClientBuildCalls[$index].Values -notcontains 'tauri' -or $global:ClientBuildCalls[$index].Values -contains '--config') { throw 'Development version was overridden' }
+    }
     # 设置窗口同样不带版本覆盖，由工程读取 version.txt；原生面板宿主的 CMake 也读 version.txt。
     if (@($global:ClientBuildCalls | Where-Object { $_.Name -eq 'msbuild' -and @($_.Values | Where-Object { $_ -like '/p:MsimeVersion=*' }).Count -ne 0 }).Count -ne 0) { throw 'Development settings version was overridden' }
     if (@($global:ClientBuildCalls | Where-Object { $_.Name -eq 'cmake' -and $_.Values -contains '-DMSIME_PANELS_MODERN_WINDOWS=ON' -and @($_.Values | Where-Object { $_ -like '-DMSIME_WINDOWS_VERSION=*' }).Count -ne 0 }).Count -ne 0) { throw 'Development panel host version was overridden' }
@@ -381,6 +504,25 @@ try {
     }
     if (@($calls | Where-Object { $_.Name -eq 'cmake' -and $_.Values[-1] -eq (Join-Path $fixture 'target/windows-wubi/x64/bin') -and $_.Values -contains (Join-Path $fixture 'target/windows-rust/x64/MSIME.exe') }).Count -ne 1) {
         throw 'Edition desktop shell was not staged in the edition output'
+    }
+    # 不是 full 的版本的 ARM64 Server 一侧同样按版本表改名宿主，用 lib /MACHINE:ARM64 生成同名导入库给 Server、设置窗口和面板链接。
+    foreach ($exe in @('MetasequoiaImeServer.exe', 'MetasequoiaImeWatchdog.exe', 'msime-client-prepare.exe',
+        'msime-mcp.exe', 'msime-client-settings.exe', 'MSIME.exe', 'msime-client-panels.exe')) {
+        Write-PEFixture (Join-Path $fixture "target/windows-wubi/arm64/server-bin/$exe") arm64 exe
+    }
+    foreach ($dll in @('msime_host_api_wubi.dll') + $voiceRuntimeLibraries) {
+        Write-PEFixture (Join-Path $fixture "target/windows-wubi/arm64/server-bin/$dll") arm64 dll
+    }
+    [IO.File]::WriteAllText((Join-Path $fixture 'target/windows-wubi/arm64/server-bin/msime-client-settings.pdb'), 'synthetic ARM64 WinUI symbols')
+    $global:ClientBuildCalls.Clear()
+    & $entry -RepoRoot $fixture -X64Dependencies $x64 -X86Dependencies $x86 -Arm64Dependencies $arm64Deps -Edition wubi
+    $calls = @($global:ClientBuildCalls)
+    $wubiArm64ServerLibrary = Join-Path $fixture 'target/windows-wubi/arm64/server/msime_host_api_wubi.dll.lib'
+    if (@($calls | Where-Object { $_.Name -eq 'python' -and $_.Values -contains 'host-def' -and $_.Values -notcontains '--arm64' -and $_.Values -contains (Join-Path $fixture 'target/windows-rust/arm64/msime_host_api.dll') }).Count -ne 1 -or
+        @($calls | Where-Object { $_.Name -eq 'lib' -and $_.Values -contains "/OUT:$wubiArm64ServerLibrary" -and $_.Values -contains '/MACHINE:ARM64' }).Count -ne 1 -or
+        @($calls | Where-Object { $_.Name -eq 'msbuild' -and $_.Values -contains '/p:Platform=ARM64' -and $_.Values -contains "/p:HostApiLibrary=$wubiArm64ServerLibrary" -and $_.Values -contains '/p:MsimeEdition=wubi' }).Count -ne 1 -or
+        @($calls | Where-Object { $_.Name -eq 'cmake' -and $_.Values[-1] -eq (Join-Path $fixture 'target/windows-wubi/arm64/server-bin/msime_host_api_wubi.dll') }).Count -ne 1) {
+        throw 'Edition ARM64 Server host mismatch'
     }
     $global:ClientBuildCalls.Clear()
     $rejected = $false
