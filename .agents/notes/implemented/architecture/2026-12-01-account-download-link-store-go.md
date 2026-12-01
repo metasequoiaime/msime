@@ -8,16 +8,16 @@ Status: implemented
 
 ## Decision
 
-`session_store` 模式的 `download_link` 由 Go 校验平台并调用账号客户端，Rust 只桥接 `account_access_token`。目录模式继续使用现有会话入口。
+`session_store` 模式的 `download_link` 由 Go 校验平台，通过 `HostSessionStorage` 和 `session_store` wire 原语读取宿主会话并调用账号客户端。目录模式继续使用现有会话入口。
 
 ## Alternatives considered
 
-继续把请求交给 Rust 会保留重复的 HTTP owner。通过文件会话复用目录模式会绕过宿主注入存储，因此采用令牌桥接。
+继续把请求交给 Rust 会保留重复的 HTTP owner。通过文件会话复用目录模式会绕过宿主注入存储，因此复用已有的 Go 宿主存储适配器。
 
 ## Consequences
 
-移动宿主的下载链接请求与目录模式共享 Go 的平台校验、账号认证和响应映射。
+移动宿主的下载链接请求与目录模式共享 Go 的会话生命周期、平台校验、账号认证和响应映射。
 
 ## Verification
 
-新增合成 HTTPS 测试确认 `session_store` 下载链接由 Go 处理且不调用 `account` Rust 回退。提交前运行 Go 测试、vet、笔记门禁和差异检查。
+新增合成 HTTPS 测试确认 `session_store` 下载链接由 Go 处理，宿主会话通过 `session_store` 原语读取，且不调用 `account_access_token` 或 `account` Rust 回退。提交前运行定向 Go 测试、race、`go vet ./core/svc ./core/account`、`cargo check -p msime-host-api --quiet`、笔记门禁和差异检查。
