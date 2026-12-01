@@ -6,7 +6,7 @@ use std::fmt::Write;
 use crate::pinyin::autocorrect::{
     autocorrect_cut_kbest, looks_like_syllable_with_jianpin_tail, AutocorrectCut,
 };
-use crate::pinyin::segment::join_segments;
+use crate::pinyin::segment::{join_segments, reads_as_full_pinyin_while_typing};
 use crate::pinyin::syllables::{has_only_complete_pinyin_segments, is_intact, is_prefix};
 use crate::types::{autocorrect_type, CandidateSource, WordItem};
 
@@ -36,6 +36,8 @@ pub struct SeriesResolution {
     pub corrected: Vec<String>,
     pub alternative_corrected_cuts: Vec<Vec<String>>,
     pub costlier_corrected_cuts: Vec<Vec<String>>,
+    /// 输入本身是一段正在打的合法全拼时找到的纠错读法（主读法、同成本读法、更贵读法依次排列）。它们不当主键、不进按词频竞争的备选，查询时整组从第二页开头接上，不抢首选也不上首页（#11772）。
+    pub deferred_corrected_cuts: Vec<Vec<String>>,
     pub segmentation: String,
     pub cache_key: String,
 }
@@ -53,27 +55,13 @@ pub fn resolve_series_query(
         && !has_only_complete_pinyin_segments(segments)
         && !looks_like_syllable_with_jianpin_tail(raw);
     if eligible {
-        let cuts = autocorrect_cut_kbest(raw, autocorrect_types, AUTOCORRECT_CUT_KBEST);
-        if !cuts.is_empty() {
-            result.corrected_input = true;
-            populate_from_cuts(&mut result, cuts, "");
-        } else {
-            // The k-best search only reaches the end when every segment is a complete syllable, so "hauzh" (hau typo + zh jianpin) fails outright. Retry on the head without a trailing incomplete syllable, shortest tail first so the correction explains as much of the input as possible. Neighbor corrections are left out of the head: they have the widest false-positive surface, and stacking them on a speculative jianpin boundary turns deletion-shaped input into noise (shng -> sun + g -> 笋干).
-            let head_types = autocorrect_types & !autocorrect_type::NEIGHBOR;
-            let mut tail_len = 1;
-            while head_types != 0 && tail_len <= 2 && tail_len < raw.len() {
-                let (head, tail) = raw.split_at(raw.len() - tail_len);
-                tail_len += 1;
-                if !is_prefix(tail) || is_intact(tail) {
-                    continue;
-                }
-                let head_cuts = autocorrect_cut_kbest(head, head_types, AUTOCORRECT_CUT_KBEST);
-                if head_cuts.is_empty() {
-                    continue;
-                }
+        if let Some((cuts, tail)) = correction_cuts(raw, autocorrect_types) {
+            // 打对了一半的全拼（`wozaishiyongsougo` 正打到 `gou` 的 `go`）不能被纠错读法抢走主键：那样已经读出来的字会被改读、分组被重新拆开（#11772）。纠错读法仍查，只是排到字面读法后面。
+            if reads_as_full_pinyin_while_typing(raw) {
+                defer_cuts(&mut result, cuts, tail);
+            } else {
                 result.corrected_input = true;
-                populate_from_cuts(&mut result, head_cuts, tail);
-                break;
+                populate_from_cuts(&mut result, cuts, tail);
             }
         }
     }
@@ -92,6 +80,43 @@ pub fn resolve_series_query(
         result.corrected_input,
     );
     result
+}
+
+/// 整串的纠错读法；整串搜不到时退到去掉末尾一两个字母简拼的前段，返回读法和那段简拼尾巴。
+fn correction_cuts(raw: &str, autocorrect_types: u32) -> Option<(Vec<AutocorrectCut>, &str)> {
+    let cuts = autocorrect_cut_kbest(raw, autocorrect_types, AUTOCORRECT_CUT_KBEST);
+    if !cuts.is_empty() {
+        return Some((cuts, ""));
+    }
+    // The k-best search only reaches the end when every segment is a complete syllable, so "hauzh" (hau typo + zh jianpin) fails outright. Retry on the head without a trailing incomplete syllable, shortest tail first so the correction explains as much of the input as possible. Neighbor corrections are left out of the head: they have the widest false-positive surface, and stacking them on a speculative jianpin boundary turns deletion-shaped input into noise (shng -> sun + g -> 笋干).
+    let head_types = autocorrect_types & !autocorrect_type::NEIGHBOR;
+    let mut tail_len = 1;
+    while head_types != 0 && tail_len <= 2 && tail_len < raw.len() {
+        let (head, tail) = raw.split_at(raw.len() - tail_len);
+        tail_len += 1;
+        if !is_prefix(tail) || is_intact(tail) {
+            continue;
+        }
+        let head_cuts = autocorrect_cut_kbest(head, head_types, AUTOCORRECT_CUT_KBEST);
+        if !head_cuts.is_empty() {
+            return Some((head_cuts, tail));
+        }
+    }
+    None
+}
+
+/// 合法全拼输入的纠错读法按原来的先后整组记下，主键仍是字面切分。
+fn defer_cuts(result: &mut SeriesResolution, cuts: Vec<AutocorrectCut>, jianpin_tail: &str) {
+    result.deferred_corrected_cuts = cuts
+        .into_iter()
+        .map(|cut| {
+            let mut segments = cut.into_syllables();
+            if !jianpin_tail.is_empty() {
+                segments.push(jianpin_tail.to_string());
+            }
+            segments
+        })
+        .collect();
 }
 
 /// The primary cut defines the cost tier; same-cost readings compete with it on frequency, costlier ones stay behind it.
@@ -591,6 +616,38 @@ mod tests {
         let manual = resolve_series_query("sa'hng", &owned(&["sa", "hng"]), 15);
         assert!(!manual.corrected_input, "manual delimiters never take part");
         assert_eq!(manual.cache_key, "T15:M:sa'hng");
+    }
+
+    /// #11772：合法全拼打到一半（末尾的 `go`、`be` 还没打完）时纠错读法不当主键，整组延后；整串读不成合法全拼时照旧改写。
+    #[test]
+    fn resolution_defers_corrections_of_full_pinyin_being_typed() {
+        let product = crate::types::request_autocorrect_mask(true, true);
+        let segments = owned(&["wo", "zai", "shi", "yong", "sou", "go"]);
+        let typing = resolve_series_query("wozaishiyongsougo", &segments, product);
+        assert!(!typing.corrected_input, "{typing:?}");
+        assert_eq!(typing.segmentation, "wo'zai'shi'yong'sou'go");
+        assert_eq!(typing.cache_key, "T15:A:wo'zai'shi'yong'sou'go");
+        assert!(typing.corrected.is_empty());
+        assert!(typing.alternative_corrected_cuts.is_empty());
+        assert!(typing.costlier_corrected_cuts.is_empty());
+        assert_eq!(
+            typing.deferred_corrected_cuts.first(),
+            Some(&owned(&["wo", "zai", "shi", "yong", "gao", "guo"])),
+            "{typing:?}"
+        );
+
+        let typing = resolve_series_query("nenggoube", &owned(&["neng", "gou", "be"]), product);
+        assert!(!typing.corrected_input, "{typing:?}");
+        assert_eq!(typing.segmentation, "neng'gou'be");
+        assert!(!typing.deferred_corrected_cuts.is_empty(), "{typing:?}");
+
+        let both = autocorrect_type::TRANSPOSITION | autocorrect_type::NEIGHBOR;
+        let gau = resolve_series_query("gau", &[], both);
+        assert!(gau.corrected_input);
+        assert!(gau.deferred_corrected_cuts.is_empty());
+        let hauzh = resolve_series_query("hauzh", &[], both);
+        assert!(hauzh.corrected_input);
+        assert!(hauzh.deferred_corrected_cuts.is_empty());
     }
 
     #[test]

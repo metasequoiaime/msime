@@ -14,9 +14,7 @@ import android.view.KeyEvent;
  * The two cannot be bound to the same pair; `Preferences::validate` is what enforces that, and
  * {@link WordCharacterPolicy} is consulted first so a pair it owns never reaches this.
  *
- * <p>The Japanese romaji scheme keeps `-` for the long-vowel mark, so that pair never pages there
- * however the preference is set. That is the rule the Windows host already follows, and it is not
- * a preference the user can override: the mark has nowhere else to come from.
+ * <p>The Japanese romaji scheme keeps `-` for the long-vowel mark, so that key never pages there however the preference is set: the mark has nowhere else to come from. `=` is not reserved, and pages forward like on every other host while the minus/equals pair is switched on (#12004).
  *
  * <p>`Home`/`End` are here rather than with the editor's caret keys because while a list is on
  * screen they belong to it: they move the highlight to the first and last candidate of the whole
@@ -74,9 +72,8 @@ public final class CandidateNavigationPolicy {
      */
     public static int commandFor(int keyCode, boolean shift, Bindings bindings, boolean japanese) {
         if (bindings == null) return NONE;
-        // The long-vowel mark is entered with this key and has no other source, so the pair is not
-        // available for paging in this scheme whatever the preference says.
-        if (japanese && (keyCode == KeyEvent.KEYCODE_MINUS || keyCode == KeyEvent.KEYCODE_EQUALS)) {
+        // The long-vowel mark is entered with this key and has no other source, so it never pages in this scheme whatever the preference says. 日语的 = 不受影响，照常按「减号/等号翻页」开关翻页（#12004）。
+        if (japanese && keyCode == KeyEvent.KEYCODE_MINUS) {
             return NONE;
         }
         return switch (keyCode) {

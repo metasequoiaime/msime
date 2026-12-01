@@ -193,10 +193,7 @@ constexpr bool IsJapaneseMinusEqualInput(int scheme, bool temporaryJapanese, cha
     return (scheme == 3 || temporaryJapanese) && (character == '-' || character == '=');
 }
 
-// Candidate paging is configured by characters, but Japanese input owns the
-// physical ANSI minus/equal keys.  AppKit's charactersIgnoringModifiers can
-// change with the active keyboard layout, so retain the character fallback for
-// synthetic/older events while preferring the physical key codes in real input.
+// Japanese input keeps the physical ANSI minus/equal keys away from word-to-character: when they are not paging they go to the Engine. Paging itself only spares the long-vowel minus (IsJapaneseLongVowelKey). AppKit's charactersIgnoringModifiers can change with the active keyboard layout, so retain the character fallback for synthetic/older events while preferring the physical key codes in real input.
 constexpr bool IsJapaneseMinusEqualKey(int scheme, bool temporaryJapanese, unsigned short keyCode, char character)
 {
     if (scheme != 3 && !temporaryJapanese) return false;
@@ -206,6 +203,13 @@ constexpr bool IsJapaneseMinusEqualKey(int scheme, bool temporaryJapanese, unsig
     // diverge from the Windows virtual-key contract.
     return keyCode == 24 || keyCode == 27 ||
            (keyCode == 0 && (character == '-' || character == '='));
+}
+
+// 日语（方案或临时日文）只把裸 - 留给长音 ー，它永远不翻页；= 和其他宿主一样按「减号/等号翻页」开关翻到下一页（#12004）。Like IsJapaneseMinusEqualKey, real events are identified by the physical ANSI key code, and the character is only a fallback for keyCode 0 synthetic events.
+constexpr bool IsJapaneseLongVowelKey(int scheme, bool temporaryJapanese, unsigned short keyCode, char character)
+{
+    if (scheme != 3 && !temporaryJapanese) return false;
+    return keyCode == 27 || (keyCode == 0 && character == '-');
 }
 
 // Candidate paging follows Windows' physical virtual-key policy.  AppKit's

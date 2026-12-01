@@ -39,7 +39,7 @@ Server 收到哨兵值就收起候选（`src/candidate/CandidateWindow.cpp` 的 
 
 - 同一次组字里量到空 extent（宿主还没排好版）不再收起候选；持续输入时不会整段输入都看不到候选。
 - 代价：组字文字确实滚出可见区时，候选窗会留在上一次量到的位置，而不是干脆隐藏。真正结束组字、失焦、`_LayoutDestroyNotification` 这些路径仍然收起窗口。
-- 组字开始量不到坐标时仍按原规则收起，焦点换到另一个输入框时不会先用旧框的位置画一次候选。
+- 组字开始量不到坐标时仍按原规则收起，焦点换到另一个输入框时不会先用旧框的位置画一次候选。之后加了不沿用旧位置的退路：光标范围（[2026-11-27](2026-11-27-windows-caret-range-extent-fallback.md)），以及文字被裁成空时的系统光标和编辑区矩形（[2026-11-30](2026-11-30-windows-candidate-anchor-coarse-fallback.md)）。
 - 没有 Windows 宿主，这一条无法在本机验证；TSF 的编译由 PR 上的 `Windows TSF system WER` 负责，行为要报告者在含这个构建的版本里复验，日志里要带上复现前后的 `[candidate-layout]` 行。
 - 诊断打开时每键会写若干行，队列满时丢最旧的记录（`tsf/IPC/Ipc.cpp` 的 `QueueTsfDiagnosticLog`），所以复现要短、并且尽量在复现前清空日志。
 

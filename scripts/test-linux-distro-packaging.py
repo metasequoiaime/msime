@@ -112,6 +112,10 @@ def main() -> int:
     spec_text = SPEC.read_text(encoding="utf-8")
     if "%{_bindir}/host_api.py" not in spec_text:
         failures.append("rpm/msime.spec does not list host_api.py installed by platforms/linux/CMakeLists.txt")
+    # rpmbuild fails on any installed file the spec does not list; linux-v0.18.0 reached COPR missing these.
+    for installed in ("%{_datadir}/applications/ibus-setup-msime-linux.desktop", "%{_datadir}/gnome-shell/extensions/msime-pointer@msime/"):
+        if installed not in spec_text:
+            failures.append(f"rpm/msime.spec does not list {installed} installed by platforms/linux/CMakeLists.txt")
     if "\nObsoletes:      msime-linux " in spec_text:
         trigger = spec_text.split("\n%triggerpostun -- msime-linux\n", 1)
         if len(trigger) != 2 or register not in trigger[1].split("\n%files\n", 1)[0] or 'if [ "$2" = 0 ]' not in trigger[1]:

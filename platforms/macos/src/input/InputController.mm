@@ -3119,14 +3119,14 @@ void MSIMERecordGlobalVoiceCommit(NSString *text) {
                 [self closeExpandedCandidates];
                 return YES;
             default: {
-                // 字符翻页键（- =、[ ]、, .）按「翻页方式」里打开的那几组；它们是拼写输入（表达式模式）、临时日文的 - =，或被以词定字占用时不算翻页，和普通候选窗的判断一致。
+                // 字符翻页键（- =、[ ]、, .）按「翻页方式」里打开的那几组；它们是拼写输入（表达式模式）、日语的长音 -，或被以词定字占用时不算翻页，和普通候选窗的判断一致。
                 const int direction = msime::mac::PhysicalCandidatePageDirection(event.keyCode);
                 NSString *binding = event.keyCode == 27 || event.keyCode == 24 ? @"minus_equal"
                                   : event.keyCode == 33 || event.keyCode == 30 ? @"brackets"
                                   : event.keyCode == 43 || event.keyCode == 47 ? @"comma_period" : nil;
-                const BOOL japaneseMinusEqual = msime::mac::IsJapaneseMinusEqualKey(
+                const BOOL japaneseLongVowel = msime::mac::IsJapaneseLongVowelKey(
                     MSIMEViewScheme(_view), [_view[@"local_mode"] isEqual:@"temporary_japanese"], event.keyCode, 0);
-                if (direction != 0 && binding && [_appearance navigationEnabled:binding] && !japaneseMinusEqual &&
+                if (direction != 0 && binding && [_appearance navigationEnabled:binding] && !japaneseLongVowel &&
                     !MSIMESpellingSymbolString(_view, event.charactersIgnoringModifiers) && ![self wordCharacterClaimsEvent:event])
                     move = direction < 0 ? msime::candidate::ExpandedGridMove::PageUp : msime::candidate::ExpandedGridMove::PageDown;
                 break;
@@ -8851,13 +8851,9 @@ static BOOL MSIMEClaimPreferenceRecovery(NSString *directory) {
         // do not let the host application move focus away from the composition.
         return YES;
     }
-    // Candidate paging is keyed by the physical ANSI key, matching Windows
-    // even when the current keyboard layout produces a different glyph (or no
-    // text at all). Unicode '+' is an Engine code-sequence character, the
-    // Japanese minus/equal keys remain composition input, and so does any key
-    // the Engine spells with (expression mode's '-' and '.').
+    // Candidate paging is keyed by the physical ANSI key, matching Windows even when the current keyboard layout produces a different glyph (or no text at all). Unicode '+' is an Engine code-sequence character, the Japanese long-vowel minus remains composition input, and so does any key the Engine spells with (expression mode's '-' and '.'). 日语的 = 不在此列：开着「减号/等号翻页」时它翻到下一页，关掉时落到下面的引擎分派（#12004）。
     const int physicalPageDirection = msime::mac::PhysicalCandidatePageDirection(event.keyCode);
-    const BOOL japaneseMinusEqual = msime::mac::IsJapaneseMinusEqualKey(
+    const BOOL japaneseLongVowel = msime::mac::IsJapaneseLongVowelKey(
         MSIMEViewScheme(_view), [_view[@"local_mode"] isEqual:@"temporary_japanese"],
         event.keyCode, 0);
     const BOOL engineInputKey = ([_view[@"local_mode"] isEqual:@"unicode"] &&
@@ -8873,7 +8869,7 @@ static BOOL MSIMEClaimPreferenceRecovery(NSString *directory) {
     // The marks among the paging keys (- = [ ] , .) are punctuation while an opened candidate list (the Korean Hanja list) shows, as they are with no list: the Engine closes it and writes the composition with the mark, so a mark typed after a syllable never turns a page instead. Page Up and Page Down still page.
     const BOOL candidateListMark = MSIMECandidateListOpen(_view) && event.keyCode != 116 && event.keyCode != 121;
     if (_panel.isVisible && !(event.modifierFlags & NSEventModifierFlagShift) &&
-        physicalPageDirection != 0 && !japaneseMinusEqual && !engineInputKey && !wordCharacterOwnsKey && !candidateListMark) {
+        physicalPageDirection != 0 && !japaneseLongVowel && !engineInputKey && !wordCharacterOwnsKey && !candidateListMark) {
         const BOOL previous = physicalPageDirection < 0 &&
             ((event.keyCode == 27 && [_appearance navigationEnabled:@"minus_equal"]) ||
              (event.keyCode == 33 && [_appearance navigationEnabled:@"brackets"]) ||
@@ -8893,9 +8889,7 @@ static BOOL MSIMEClaimPreferenceRecovery(NSString *directory) {
         NSString *characters = event.charactersIgnoringModifiers;
         if (characters.length == 1) {
             const unichar character = [characters characterAtIndex:0];
-            // In temporary Japanese mode '-' and '=' are composition input (the
-            // Windows TSF path gives these keys to the engine as well). Do not
-            // consume them as candidate paging shortcuts while the panel is up.
+            // In Japanese (the scheme or temporary Japanese) a '-' or '=' that gets this far is composition input for the Engine, not a word-to-character key: '-' is the long-vowel mark, and '=' only reaches here when minus/equal paging is off, since the paging branch above already took it otherwise.
             if (msime::mac::IsJapaneseMinusEqualKey(MSIMEViewScheme(_view),
                                                      [_view[@"local_mode"] isEqual:@"temporary_japanese"],
                                                      event.keyCode, static_cast<char>(character))) {

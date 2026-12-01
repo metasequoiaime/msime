@@ -55,13 +55,18 @@ int main() {
       REQUIRE(!candidate_punctuation(key(code, '!'), no_paging));
     }
 
-    // The Japanese scheme never pages on minus/equals, so their shifted and unshifted punctuation commits the highlighted candidate there. A bare '-' is the long-vowel mark and the numpad keys are unchanged.
-    REQUIRE(candidate_punctuation(key(0xBB, '='), no_paging, true));
-    REQUIRE(candidate_punctuation(key(0xBB, '+'), no_paging, true));
-    REQUIRE(candidate_punctuation(key(0xBD, '_'), no_paging, true));
-    REQUIRE(!candidate_punctuation(key(0xBD, '-'), no_paging, true));
-    REQUIRE(!candidate_punctuation(key(0xBB, '!'), no_paging, true));
-    REQUIRE(!candidate_punctuation(key(0x6B, '+'), no_paging, true));
+    // 日语的裸等号仅在候选出现且开启翻页时留给导航。
+    auto japanese_paging = no_paging;
+    japanese_paging.minus_equal = true;
+    REQUIRE(!candidate_punctuation(key(0xBB, '='), japanese_paging, scheme::Japanese));
+    REQUIRE(candidate_punctuation(key(0xBB, '='), japanese_paging, scheme::Japanese, false));
+    REQUIRE(candidate_punctuation(key(0xBB, '+'), japanese_paging, scheme::Japanese));
+    REQUIRE(candidate_punctuation(key(0xBB, '='), no_paging, scheme::Japanese));
+    REQUIRE(candidate_punctuation(key(0xBB, '+'), no_paging, scheme::Japanese));
+    REQUIRE(candidate_punctuation(key(0xBD, '_'), no_paging, scheme::Japanese));
+    REQUIRE(!candidate_punctuation(key(0xBD, '-'), no_paging, scheme::Japanese));
+    REQUIRE(!candidate_punctuation(key(0xBB, '!'), no_paging, scheme::Japanese));
+    REQUIRE(!candidate_punctuation(key(0x6B, '+'), no_paging, scheme::Japanese));
     REQUIRE(!candidate_punctuation(key(0xBB, '='), no_paging));
 
     // Korean never pages on punctuation, even with a Hanja list open, so every ASCII mark is punctuation there, whatever the paging bindings say, and '-' and '=' among them. Letters, digits and marks above ASCII are not.
@@ -72,15 +77,15 @@ int main() {
       paging.minus_equal = true;
       for (const char character : "`~!@#$%^&*()-_=+[]{}\\|;:'\",<.>/?")
         if (character != '\0')
-          REQUIRE(candidate_punctuation(key(unrelated_key, character), paging, false, true));
-      REQUIRE(candidate_punctuation(key(0xBD, '-'), paging, false, true));
-      REQUIRE(candidate_punctuation(key(0xBB, '='), paging, false, true));
-      REQUIRE(candidate_punctuation(key(0xBC, ','), paging, false, true));
-      REQUIRE(candidate_punctuation(key(0x6B, '+'), paging, false, true));
-      REQUIRE(!candidate_punctuation(key('A', 'a'), paging, false, true));
-      REQUIRE(!candidate_punctuation(key('7', '7'), paging, false, true));
-      REQUIRE(!candidate_punctuation(key(0x20, ' '), paging, false, true));
-      REQUIRE(!candidate_punctuation(key(unrelated_key, L'。'), paging, false, true));
+          REQUIRE(candidate_punctuation(key(unrelated_key, character), paging, scheme::Korean));
+      REQUIRE(candidate_punctuation(key(0xBD, '-'), paging, scheme::Korean));
+      REQUIRE(candidate_punctuation(key(0xBB, '='), paging, scheme::Korean));
+      REQUIRE(candidate_punctuation(key(0xBC, ','), paging, scheme::Korean));
+      REQUIRE(candidate_punctuation(key(0x6B, '+'), paging, scheme::Korean));
+      REQUIRE(!candidate_punctuation(key('A', 'a'), paging, scheme::Korean));
+      REQUIRE(!candidate_punctuation(key('7', '7'), paging, scheme::Korean));
+      REQUIRE(!candidate_punctuation(key(0x20, ' '), paging, scheme::Korean));
+      REQUIRE(!candidate_punctuation(key(unrelated_key, L'。'), paging, scheme::Korean));
     }
 
     // Comma and period are on the list, until they are bound as paging keys.

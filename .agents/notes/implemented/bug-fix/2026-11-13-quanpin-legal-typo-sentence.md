@@ -86,3 +86,5 @@ runtime 降位（`Runtime::demote_runner_up_readings`）和网页引擎（`engin
 ## 后续决定
 
 [全拼字母级纠错与重排提升门槛](2026-11-14-quanpin-letter-edits-and-rerank-margin.md)取代本篇的重切分枚举、罚分、座位阈值和重排规则；本篇保留 #11405 当时的参数及取舍，字面读法保护和座位识别仍沿用。
+
+[合法全拼打到一半时纠错读法不抢首选、不上首页](2026-11-30-quanpin-defer-corrections-of-legal-input.md)（#11772）把 `resolve_series_query` 门后面、末尾还有半个音节的合法全拼输入的改写延后到第二页，没有放开本篇备选里否掉的那道门。
