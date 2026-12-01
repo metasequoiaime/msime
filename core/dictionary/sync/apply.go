@@ -36,7 +36,7 @@ func PendingApply(state CaptureState) []LocalChange {
 		if live == applied {
 			continue
 		}
-		hlc, device := sharedVersion(state, key)
+		hlc, device := effectiveVersion(&state, key)
 		if failed, ok := state.Unappliable[key]; ok && failed == (SharedVersion{HLC: hlc, Device: device}) {
 			continue
 		}
@@ -47,6 +47,15 @@ func PendingApply(state CaptureState) []LocalChange {
 
 // ApplyRemote 将共享有效值分批写入本机词库。Engine 拒绝的词条记住版本，版本改变后才重试。
 func ApplyRemote(state *CaptureState, local LocalDictionary) (applied int, deferred bool, err error) {
+	if !state.Joined {
+		return 0, false, nil
+	}
+	if state.Applied == nil {
+		state.Applied = make(map[WordKey]struct{})
+	}
+	if state.Unappliable == nil {
+		state.Unappliable = make(map[WordKey]SharedVersion)
+	}
 	changes := PendingApply(*state)
 	for start := 0; start < len(changes); start += 128 {
 		end := start + 128
@@ -73,7 +82,8 @@ func ApplyRemote(state *CaptureState, local LocalDictionary) (applied int, defer
 				}
 				delete(state.Unappliable, change.Key)
 			} else {
-				state.Unappliable[change.Key] = SharedVersion{HLC: change.HLC, Device: sharedDevice(*state, change.Key)}
+				hlc, device := effectiveVersion(state, change.Key)
+				state.Unappliable[change.Key] = SharedVersion{HLC: hlc, Device: device}
 			}
 			applied++
 		}
@@ -98,9 +108,19 @@ func sharedVersion(state CaptureState, key WordKey) (uint64, string) {
 	return 0, ""
 }
 
-func sharedDevice(state CaptureState, key WordKey) string {
-	_, device := sharedVersion(state, key)
-	return device
+func effectiveVersion(state *CaptureState, key WordKey) (uint64, string) {
+	record, hasRecord := state.Replica.Entries[key]
+	pending, hasPending := state.Outbox[key]
+	if !hasRecord {
+		if hasPending {
+			return pending.HLC, state.Device
+		}
+		return 0, ""
+	}
+	if hasPending && PendingWins(record, pending, state.Device) {
+		return pending.HLC, state.Device
+	}
+	return record.HLC, record.Device
 }
 
 func formatUint(value uint64) string { return strconv.FormatUint(value, 10) }
