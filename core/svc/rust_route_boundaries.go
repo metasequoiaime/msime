@@ -114,20 +114,7 @@ func dictionarySyncProbe(r *Request, network *netx.Service, directory string, ac
 func dictionarySyncProbeError(err error) string {
 	var codeError *webdav.CodeError
 	if errors.As(err, &codeError) {
-		switch codeError.Code {
-		case "relay_not_configured":
-			return "dictionary_sync_not_configured"
-		case "invalid_cloud_clipboard":
-			return "invalid_dictionary_sync"
-		case "relay_unauthorized":
-			return "dictionary_sync_unauthorized"
-		case "webdav_unsupported":
-			return "dictionary_sync_unsupported"
-		case "relay_storage":
-			return "dictionary_sync_storage"
-		default:
-			return "dictionary_sync_unavailable"
-		}
+		return dictionarysync.ProbeErrorCode(codeError.Code)
 	}
 	return "dictionary_sync_unavailable"
 }
