@@ -1,5 +1,5 @@
 # Template: platforms/windows/packaging/render.py fills the @...@ fields from a windows-v release.
-# Runs the released Inno Setup installer (platforms/windows/installer/msime_setup.iss) silently. It is x64 only (ArchitecturesAllowed=x64compatible), so only the 64-bit URL is given and Chocolatey refuses 32-bit Windows.
+# Runs the released Inno Setup installer (platforms/windows/installer/msime_setup.iss) silently. It is 64-bit only (ArchitecturesAllowed=x64compatible; on Windows on Arm the same installer puts native ARM64 programs in place), so only the 64-bit URL is given and Chocolatey refuses 32-bit Windows.
 $ErrorActionPreference = 'Stop'
 
 $silentArgs = "/SP- /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=`"$env:TEMP\$env:ChocolateyPackageName.$env:ChocolateyPackageVersion.Install.log`""

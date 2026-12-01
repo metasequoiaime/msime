@@ -85,6 +85,28 @@ try {
     Assert-Throws '少送回一个文件 Restore' { & $script -Mode Restore -Edition wubi -Directory $staged -PackageRoot $package -RepoRoot $repoRoot } 'tsf_dll/64/msime_host_api_wubi.dll'
     Assert-Throws '没有本版本的 Restore' { & $script -Mode Restore -Edition pinyin -Directory $staged -PackageRoot $package -RepoRoot $repoRoot } '没有 pinyin'
 
+    # 带原生 ARM64 的 Server 一侧时，server_exe_arm64 里有 PDB 的 EXE 和它的普通宿主 DLL 也是本项目的，上游的 Windows App SDK、vcpkg 和语音运行时照样不提交。
+    foreach ($exe in @('MetasequoiaImeServer', 'MetasequoiaImeWatchdog', 'msime-mcp', 'msime-client-settings', 'msime-client-prepare', 'MSIME', 'msime-client-panels')) {
+        New-File (Join-Path $package "server_exe_arm64/$exe.exe")
+        New-File (Join-Path $package "server_exe_arm64/$exe.pdb")
+    }
+    foreach ($upstream in @('server_exe_arm64/RestartAgent.exe', 'server_exe_arm64/onnxruntime.dll', 'server_exe_arm64/Microsoft.UI.Xaml.dll', 'server_exe_arm64/libcurl.dll', 'server_exe_arm64/msime_host_api_wubi.dll')) {
+        New-File (Join-Path $package $upstream)
+    }
+    $arm64Staged = Join-Path $root 'payload-arm64'
+    & $script -Mode Stage -Edition wubi -Directory $arm64Staged -PackageRoot $package -RepoRoot $repoRoot
+    $arm64Actual = @(Get-ChildItem -LiteralPath (Join-Path $arm64Staged 'wubi') -Recurse -File | ForEach-Object { $_.FullName.Substring((Join-Path $arm64Staged 'wubi').Length + 1) -replace '\\', '/' } | Sort-Object)
+    $arm64Expected = @($expected + @(
+        'server_exe_arm64/MetasequoiaImeServer.exe', 'server_exe_arm64/MetasequoiaImeWatchdog.exe', 'server_exe_arm64/msime-mcp.exe',
+        'server_exe_arm64/msime-client-settings.exe', 'server_exe_arm64/msime-client-prepare.exe', 'server_exe_arm64/MSIME.exe',
+        'server_exe_arm64/msime-client-panels.exe', 'server_exe_arm64/msime_host_api_wubi.dll')) | Sort-Object
+    if (($arm64Actual -join ',') -cne ($arm64Expected -join ',')) {
+        throw "带 ARM64 Server 时 Stage 提交的文件不对：`n实际 $($arm64Actual -join ', ')`n预期 $($arm64Expected -join ', ')"
+    }
+    Remove-Item -LiteralPath (Join-Path $package 'server_exe_arm64/msime-client-panels.pdb')
+    Assert-Throws '缺 ARM64 PDB 时 Stage' { & $script -Mode Stage -Edition wubi -Directory $arm64Staged -PackageRoot $package -RepoRoot $repoRoot } 'server_exe_arm64/msime-client-panels.exe'
+    Remove-Item -LiteralPath (Join-Path $package 'server_exe_arm64') -Recurse -Force
+
     # PDB 不再暂存时 Server 入口会被当成上游二进制，Stage 必须失败而不是只签 TIP。
     Remove-Item -LiteralPath (Join-Path $package 'server_exe/MetasequoiaImeWatchdog.pdb')
     Assert-Throws '缺 PDB 时 Stage' { & $script -Mode Stage -Edition wubi -Directory $staged -PackageRoot $package -RepoRoot $repoRoot } 'MetasequoiaImeWatchdog.exe'
