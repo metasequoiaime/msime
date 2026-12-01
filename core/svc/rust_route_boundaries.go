@@ -113,7 +113,7 @@ func dictionarySyncActionValid(raw []byte) bool {
 		}
 	case "approve", "reject", "remove":
 		var action dictionarySyncDeviceAction
-		return sjson.Unmarshal(raw, &action) == nil && action.Operation == operation && dictionarySyncLowerHex(action.DeviceID, 32)
+		return sjson.Unmarshal(raw, &action) == nil && action.Operation == operation && dictionarysync.ValidLowerHex(action.DeviceID, 32)
 	case "status", "devices", "reset", "restart":
 		var action dictionarySyncSimpleAction
 		return sjson.Unmarshal(raw, &action) == nil && action.Operation == operation
@@ -372,7 +372,7 @@ func dictionarySyncKeystoreValid(value string) bool {
 	if len(parts) == 2 {
 		return true
 	}
-	if !dictionarySyncLowerHex(parts[2], 32) {
+	if !dictionarysync.ValidLowerHex(parts[2], 32) {
 		return false
 	}
 	key, err := base64.RawURLEncoding.DecodeString(parts[3])
@@ -588,18 +588,6 @@ type dictionarySyncWordKey struct {
 	Word string
 }
 
-func dictionarySyncLowerHex(value string, length int) bool {
-	if len(value) != length {
-		return false
-	}
-	for _, ch := range value {
-		if !(ch >= '0' && ch <= '9' || ch >= 'a' && ch <= 'f') {
-			return false
-		}
-	}
-	return true
-}
-
 func dictionarySyncWordKeyFromTuple(tuple dictionarySyncTuple) (dictionarySyncWordKey, bool) {
 	if len(tuple) != 3 {
 		return dictionarySyncWordKey{}, false
@@ -657,7 +645,7 @@ func dictionarySyncParseLedger(ledger *dictionarySyncLedger) (map[dictionarySync
 		return nil, false
 	}
 	for _, writer := range ledger.Replica.Writers {
-		if !dictionarySyncLowerHex(writer, 32) {
+		if !dictionarysync.ValidLowerHex(writer, 32) {
 			return nil, false
 		}
 	}
@@ -673,7 +661,7 @@ func dictionarySyncParseLedger(ledger *dictionarySyncLedger) (map[dictionarySync
 		var ack uint64
 		var seen int64
 		var retired bool
-		if sjson.Unmarshal(tuple[0], &id) != nil || sjson.Unmarshal(tuple[1], &ack) != nil || sjson.Unmarshal(tuple[2], &seen) != nil || sjson.Unmarshal(tuple[3], &retired) != nil || !dictionarySyncLowerHex(id, 32) || ack > ledger.Seq {
+		if sjson.Unmarshal(tuple[0], &id) != nil || sjson.Unmarshal(tuple[1], &ack) != nil || sjson.Unmarshal(tuple[2], &seen) != nil || sjson.Unmarshal(tuple[3], &retired) != nil || !dictionarysync.ValidLowerHex(id, 32) || ack > ledger.Seq {
 			return nil, false
 		}
 		if _, exists := devices[id]; exists {
@@ -723,7 +711,7 @@ func dictionarySyncKnownLedgerKind(kind string) bool {
 }
 
 func dictionarySyncLocalStateView(state dictionarySyncLocalState, nowMS uint64) (map[string]any, bool) {
-	if state.Format != 1 || !dictionarySyncLowerHex(state.Device, 32) || len(state.Unappliable) != 0 {
+	if state.Format != 1 || !dictionarysync.ValidLowerHex(state.Device, 32) || len(state.Unappliable) != 0 {
 		return nil, false
 	}
 	outbox, ok := dictionarySyncParseOutbox(state)
@@ -872,7 +860,7 @@ func dictionarySyncStateShape(raw json.RawMessage, state dictionarySyncLocalStat
 		}
 	}
 	for _, key := range state.Keys {
-		if !dictionarySyncLowerHex(key.KeyID, 32) || !dictionarySyncLowerHex(key.Event, 64) || !dictionarySyncLowerHex(key.Checkpoint, 64) {
+		if !dictionarysync.ValidLowerHex(key.KeyID, 32) || !dictionarysync.ValidLowerHex(key.Event, 64) || !dictionarysync.ValidLowerHex(key.Checkpoint, 64) {
 			return false
 		}
 	}
