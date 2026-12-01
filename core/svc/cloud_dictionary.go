@@ -67,6 +67,9 @@ func cloudDictionary(r *Request, d *Deps, snapshots *cloudSnapshotApplications) 
 			}
 			return cloudDictionaryRestoreFile(r, d, call, operation.Operation)
 		}
+		if cloudDictionarySnapshotQueueOperation(operation.Operation) && d.SnapshotProcessor != nil && d.AcquireMaintenanceLease != nil {
+			return snapshots.call(r, d, call, operation.Operation)
+		}
 		if cloudDictionarySnapshotOperation(operation.Operation) {
 			return cloudDictionaryRust(r, d.Rust)
 		}
@@ -199,6 +202,15 @@ func cloudDictionarySnapshotOperation(operation string) bool {
 func cloudDictionarySessionStoreFileOperation(operation string) bool {
 	switch operation {
 	case "snapshot_export_file", "snapshot_restore_preview_file", "snapshot_restore_file":
+		return true
+	default:
+		return false
+	}
+}
+
+func cloudDictionarySnapshotQueueOperation(operation string) bool {
+	switch operation {
+	case "snapshot_preview", "snapshot_enqueue", "snapshot_status", "snapshot_cancel":
 		return true
 	default:
 		return false

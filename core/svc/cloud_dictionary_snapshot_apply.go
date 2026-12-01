@@ -25,6 +25,7 @@ const (
 
 type cloudSnapshotLocation struct {
 	directory     string
+	accountDir    string
 	userData      string
 	dictionaries  string
 	queue         string
@@ -94,14 +95,20 @@ func (a *cloudSnapshotApplications) call(r *Request, d *Deps, call cloudDictiona
 		dictionaries:  options.Dictionaries,
 		queue:         pathtrust.Join(parent, "dictionary-snapshots"),
 		engineStaging: pathtrust.Join(parent, "dictionary-snapshot-staging"),
+		accountDir:    filepath.Clean(*call.SnapshotDir),
 	}
+	accountDirectory := location.directory
+	if call.Directory != nil {
+		accountDirectory = filepath.Clean(*call.Directory)
+	}
+	location.accountDir = accountDirectory
 	session, closeSession, err := call.openSession(r.Ctx, d)
 	if err != nil {
 		return Err(accountCloudDictionaryCode(err), nil)
 	}
 	defer closeSession()
 	if operation != "snapshot_enqueue" {
-		a.discardObsolete(r.Ctx, location.directory, *call.Directory, session)
+		a.discardObsolete(r.Ctx, location.directory, accountDirectory, session)
 	}
 	switch operation {
 	case "snapshot_preview":
@@ -114,7 +121,7 @@ func (a *cloudSnapshotApplications) call(r *Request, d *Deps, call cloudDictiona
 			if current == nil {
 				return account.Unauthorized
 			}
-			a.discard(location.directory, filepath.Clean(*call.Directory), location.queue)
+			a.discard(location.directory, accountDirectory, location.queue)
 			_, queueErr = snapshot.Cancel(location.queue, current.UserID)
 			return nil
 		}); err != nil {
@@ -173,7 +180,7 @@ func (a *cloudSnapshotApplications) preview(r *Request, d *Deps, session *accoun
 		return Err(accountCloudDictionaryCode(err), nil)
 	}
 	pending := cloudSnapshotPreview{
-		token: token, accountDir: filepath.Clean(*call.Directory), queue: location.queue, path: path,
+		token: token, accountDir: location.accountDir, queue: location.queue, path: path,
 		identity: identity, metadata: metadata, localVersion: *state.LocalVersion,
 	}
 	err = session.WithLockedCurrentIdentity(r.Ctx, func(current *account.SessionIdentity) error {
@@ -190,7 +197,7 @@ func (a *cloudSnapshotApplications) preview(r *Request, d *Deps, session *accoun
 }
 
 func (a *cloudSnapshotApplications) enqueue(r *Request, d *Deps, session *account.Session, call cloudDictionaryCall, location cloudSnapshotLocation, token uuid.UUID) []byte {
-	pending, ok := a.take(location.directory, filepath.Clean(*call.Directory), location.queue, token)
+	pending, ok := a.take(location.directory, location.accountDir, location.queue, token)
 	if !ok {
 		return Err("snapshot_invalid", nil)
 	}
