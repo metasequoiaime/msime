@@ -6,8 +6,11 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
+	"msime/core/account"
 	"msime/core/netx"
+	"uuid"
 )
 
 func TestAccountPhrasesSessionStoreUsesGo(t *testing.T) {
@@ -17,9 +20,18 @@ func TestAccountPhrasesSessionStoreUsesGo(t *testing.T) {
 		}
 		_, _ = io.WriteString(w, `{"revision":3,"phrases":[]}`)
 	})
-	rust := &communityStoreRustFake{}
+	rust := &hostSessionStoreRustFake{}
+	backend, locks, err := newSessionStoreBackend(context.Background(), rust, 7)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := uuid.MustParse("11111111-1111-4111-8111-111111111111")
+	store := account.NewHostSessionStorage(backend, account.AccountSlot, locks)
+	if err := store.Save(account.SavedSession{SessionID: &id, ExpiresAtUnixMS: uint64(time.Now().Add(time.Hour).UnixMilli()), Tokens: account.Tokens{AccessToken: strings.Repeat("a", 64), RefreshToken: strings.Repeat("b", 64), TokenType: "Bearer", ExpiresIn: 900, User: account.User{ID: "synthetic-user"}}}); err != nil {
+		t.Fatal(err)
+	}
 	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"phrases_load"}}`)}, &Deps{Network: network, Rust: rust})
-	if string(raw) != `{"ok":true,"value":{"revision":3,"phrases":[]}}` || rust.called("account") {
+	if string(raw) != `{"ok":true,"value":{"revision":3,"phrases":[]}}` || !rust.called("session_store") || rust.called("account_access_token") || rust.called("account") {
 		t.Fatalf("response=%s calls=%v", raw, rust.calls)
 	}
 }
