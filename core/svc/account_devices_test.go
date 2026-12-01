@@ -13,6 +13,20 @@ import (
 	"msime/core/netx"
 )
 
+func TestAccountDevicesSessionStoreListUsesGo(t *testing.T) {
+	network := pluginInstallTestNetwork(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.Path != "/v1/users/me/sessions" {
+			t.Errorf("unexpected device request: %s %s", r.Method, r.URL.RequestURI())
+		}
+		_, _ = w.Write([]byte(`{"sessions":[]}`))
+	})
+	rust := &communityStoreRustFake{}
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"sessions_list"}}`)}, &Deps{Network: network, Rust: rust})
+	if string(raw) != `{"ok":true,"value":{"sessions":[]}}` || rust.called("account") {
+		t.Fatalf("response=%s calls=%v", raw, rust.calls)
+	}
+}
+
 func TestAccountDevicesRejectInvalidRequestsBeforeRust(t *testing.T) {
 	network := netx.NewService(netx.Options{})
 	defer network.Close()
