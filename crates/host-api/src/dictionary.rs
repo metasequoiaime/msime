@@ -299,6 +299,33 @@ enum Operation {
     WubiCodes {
         text: String,
     },
+    /// 选中文字造词（#11949），只读：把宿主读到的选中文字收成添加个人词条窗口要预填的 `{kind, key, value}`（`selection_entry::selection_entry_json`）。`scheme` 是宿主当前所在的方案，缺省时用偏好里的方案。
+    SelectionEntry {
+        text: String,
+        #[serde(default)]
+        scheme: Option<msime_client_core::preferences::InputScheme>,
+    },
+}
+
+/// 选中文字造词一次接受的文字上限（字节）。宿主读选区时自己也截断；再长的选区不可能收成一个词（`selection_entry::MAX_SELECTION_CHARACTERS`）。
+const MAX_SELECTION_TEXT: usize = 4096;
+
+/// `selection_entry` 的回答。和五笔查码一样只读码表与主词库，不拿维护租约，也不进个人词库队列：按下快捷键时键盘正开着会话。
+fn selection_entry_request(
+    options: HostOptions,
+    text: &str,
+    scheme: Option<msime_client_core::preferences::InputScheme>,
+) -> Result<serde_json::Value, String> {
+    if text.len() > MAX_SELECTION_TEXT {
+        return Err(selection_entry::SELECTION_UNSUPPORTED.into());
+    }
+    let preferences = options.preferences.clone();
+    selection_entry::selection_entry_json(
+        &preferences,
+        &options.into_engine_options(),
+        text,
+        scheme,
+    )
 }
 
 /// 五笔查码一次接受的文字上限（字节）。查码只列出前 `MAX_WUBI_LOOKUP_CHARACTERS` 个不同汉字，更长的粘贴没有意义。
@@ -818,6 +845,9 @@ pub fn dictionary_request_json(bytes: &[u8]) -> Result<serde_json::Value, String
     if let Operation::Updates { command, enabled } = &request.action {
         return crate::dictionary_updates::request(&request.options, command, *enabled);
     }
+    if let Operation::SelectionEntry { text, scheme } = request.action {
+        return selection_entry_request(request.options, &text, scheme);
+    }
 
     // 只有 `queue_learning_merge` 和 `merge_pending_learning` 用到：待合并的输入记录放在它下面。
     let preferences_directory = request
@@ -1189,6 +1219,9 @@ pub fn dictionary_request_json(bytes: &[u8]) -> Result<serde_json::Value, String
             .map_err(str::to_owned)
         }
         Operation::WubiCodes { text } => wubi_codes_json(&options, &text),
+        Operation::SelectionEntry { .. } => {
+            unreachable!("answered before the options are converted")
+        }
     }
 }
 
@@ -1271,6 +1304,9 @@ pub fn personal_dictionary_request_json(bytes: &[u8]) -> Result<serde_json::Valu
         .map_err(|_| "invalid dictionary options".to_owned())?;
     if let Operation::Updates { command, enabled } = &request.action {
         return crate::dictionary_updates::request(&request.options, command, *enabled);
+    }
+    if let Operation::SelectionEntry { text, scheme } = request.action {
+        return selection_entry_request(request.options, &text, scheme);
     }
 
     let directory = request
@@ -1464,6 +1500,7 @@ pub fn personal_dictionary_request_json(bytes: &[u8]) -> Result<serde_json::Valu
         Operation::WubiCodes { text } => {
             wubi_codes_json(&request.options.clone().into_engine_options(), &text)
         }
+        Operation::SelectionEntry { .. } => unreachable!("answered before the queue is opened"),
     }
 }
 
@@ -2925,6 +2962,8 @@ pub fn lookup_candidates(
         })
         .collect()
 }
+
+mod selection_entry;
 
 #[cfg(test)]
 pub(crate) mod scel_fixture;

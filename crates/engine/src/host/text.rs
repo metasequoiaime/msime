@@ -30,9 +30,24 @@ pub fn main_dictionary_path(options: &EngineOptions) -> PathBuf {
 
 /// 五笔查码：`text` 里每个不同汉字（以及整段作为一个词）在 86、98 和新世纪码表里的编码，读会话所用的同一份五笔码表（`wubi_database` 选出的文件，含用户加的五笔词）。
 pub fn wubi_code_lookup(options: &EngineOptions, text: &str) -> WubiCodeLookup {
+    crate::wubi::lookup::lookup_codes(&wubi_lookup_database(options), text)
+}
+
+/// 选中文字加成 `profile` 那一版五笔个人词时建议的编码（#11949）：单字取单字全码，词按五笔词组取码规则；码表与五笔查码读同一份（[`wubi_code_lookup`]）。缺字、全码有歧义或码表里没有这一版时为 `None`。
+pub fn wubi_suggested_code(
+    options: &EngineOptions,
+    word: &str,
+    profile: crate::types::WubiProfileKind,
+) -> Option<String> {
+    let connection = crate::wubi::provider::open_read_only(&wubi_lookup_database(options))?;
+    crate::wubi::code::suggested_code(&connection, profile.table(), word)
+}
+
+/// 查码读的五笔码表：会话所用的那份，代次里还缺下载码表带着的表时改读下载的那份。
+fn wubi_lookup_database(options: &EngineOptions) -> PathBuf {
     let database = crate::ime::registry::wubi_database(&runtime_paths(options));
     // 下载的码表（`EngineOptions::wubi_dictionary`）要等下一次建会话才并进代次；代次里还缺下载的那份带着的表时，查码直接读下载的那份，查码本来就只读码表。
-    let database = if !options.wubi_dictionary.is_empty()
+    if !options.wubi_dictionary.is_empty()
         && crate::user_dictionary::generation::lacks_split_wubi_tables(
             &database,
             std::path::Path::new(&options.wubi_dictionary),
@@ -42,8 +57,7 @@ pub fn wubi_code_lookup(options: &EngineOptions, text: &str) -> WubiCodeLookup {
         std::path::PathBuf::from(&options.wubi_dictionary)
     } else {
         database
-    };
-    crate::wubi::lookup::lookup_codes(&database, text)
+    }
 }
 
 pub fn normalize_full_pinyin(input: &str, expected_syllables: usize) -> String {

@@ -1101,7 +1101,7 @@ pub unsafe extern "C" fn msime_client_migrate_android_key_layout(
 }
 
 /// 可重绑切换热键（`keybindings.toggle_english_candidates`、`toggle_full_width`、
-/// `toggle_punctuation`、`toggle_voice_input`）按共享 `KeyChord` 契约解码：每个键给出 `null`（不绑定）或
+/// `toggle_punctuation`、`toggle_voice_input`、`enter_quick_phrase`、`add_selected_word`）按共享 `KeyChord` 契约解码：每个键给出 `null`（不绑定）或
 /// `{"key": 主键规范名, "ctrl", "alt", "shift", "meta"}`，宿主按规范名认键，
 /// 写法解析只在 Rust 一侧。keybindings 缺键或值为 null 时按出厂值。
 /// # Safety
@@ -1138,6 +1138,7 @@ pub unsafe extern "C" fn msime_client_toggle_hotkey_chords(
             "punctuation": toggle_hotkey_chord(keys.punctuation_chord()),
             "voice_input": toggle_hotkey_chord(keys.toggle_voice_input.parse().ok()),
             "quick_phrase": toggle_hotkey_chord(keys.enter_quick_phrase.parse().ok()),
+            "add_selected_word": toggle_hotkey_chord(keys.add_selected_word_chord()),
         }))
     })
 }

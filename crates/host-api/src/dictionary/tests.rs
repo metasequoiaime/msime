@@ -1760,3 +1760,125 @@ fn collection_sync_does_not_hide_later_lease_storage_errors() {
         });
     assert_eq!(result.unwrap_err(), "dictionary access unavailable");
 }
+
+/// 选中文字造词的请求文档：数据根里的工作词库带拼音的二字表和三版五笔表；`preferences` 里的方案决定加成哪一类词。
+fn selection_entry_request(
+    directory: &Path,
+    preferences: serde_json::Value,
+    action: serde_json::Value,
+) -> Vec<u8> {
+    let root = directory.to_str().unwrap();
+    for name in ["user", "resources", "dictionaries"] {
+        std::fs::create_dir_all(directory.join(name)).unwrap();
+    }
+    for name in ["resources", "dictionaries"] {
+        let path = directory.join(name).join("msime-pinyin.db");
+        if path.exists() {
+            continue;
+        }
+        rusqlite::Connection::open(path)
+            .unwrap()
+            .execute_batch(
+                "CREATE TABLE tbl_2_s(key TEXT,value TEXT,weight INTEGER);
+                 INSERT INTO tbl_2_s VALUES('shui''shan','水杉',100);
+                 CREATE TABLE wubi86(key TEXT,value TEXT,weight INTEGER);
+                 INSERT INTO wubi86 VALUES('ii','水',100),('iiii','水',90),('sh','杉',100),('set','杉',90),('sete','杉',80);
+                 CREATE TABLE wubi98(key TEXT,value TEXT,weight INTEGER);
+                 INSERT INTO wubi98 VALUES('iiii','水',90),('setr','杉',80);",
+            )
+            .unwrap();
+    }
+    serde_json::to_vec(&json!({
+        "options": {
+            "api_version": 1,
+            "resources": format!("{root}/resources"),
+            "user_data": format!("{root}/user"),
+            "cache": format!("{root}/cache"),
+            "dictionaries": format!("{root}/dictionaries"),
+            "preferences": preferences,
+            "preferences_directory": root,
+        },
+        "action": action,
+    }))
+    .unwrap()
+}
+
+#[test]
+fn selection_entry_suggests_the_kind_and_code_for_the_current_scheme_without_writing() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut wubi =
+        serde_json::to_value(msime_client_core::preferences::Preferences::default()).unwrap();
+    wubi["scheme"] = json!("wubi");
+    let answer = |preferences: &serde_json::Value, action: serde_json::Value| {
+        dictionary_request_json(&selection_entry_request(
+            directory.path(),
+            preferences.clone(),
+            action,
+        ))
+    };
+    let selection = |text: &str| json!({ "operation": "selection_entry", "text": text });
+    // 先建好数据根，再记下用户目录，确认查询什么也没写。
+    answer(&wubi, selection("水杉")).unwrap();
+    let before = tree(&directory.path().join("user"));
+
+    assert_eq!(
+        answer(&wubi, selection("水\n杉")).unwrap_err(),
+        "selection unsupported"
+    );
+    assert_eq!(
+        answer(&wubi, selection(" 水杉 ")).unwrap(),
+        json!({ "kind": "wubi", "key": "iise", "value": "水杉" })
+    );
+    // 单字取单字全码；全码有歧义的字（「杉」在 86 版是 sete，98 版另有 setr）各版按各自码表算。
+    assert_eq!(
+        answer(&wubi, selection("杉")).unwrap(),
+        json!({ "kind": "wubi", "key": "sete", "value": "杉" })
+    );
+    let mut wubi98 = wubi.clone();
+    wubi98["wubi_profile"] = json!("wubi98");
+    assert_eq!(
+        answer(&wubi98, selection("水杉")).unwrap(),
+        json!({ "kind": "wubi98", "key": "iise", "value": "水杉" })
+    );
+    // 码表里缺字：照样加成五笔词，编码留给用户填。
+    assert_eq!(
+        answer(&wubi, selection("水龘")).unwrap(),
+        json!({ "kind": "wubi", "key": "", "value": "水龘" })
+    );
+    // 宿主说明自己在拼音方案时，按拼音建议，不管偏好里记的方案。
+    assert_eq!(
+        answer(
+            &wubi,
+            json!({ "operation": "selection_entry", "text": "水杉", "scheme": "quanpin" })
+        )
+        .unwrap(),
+        json!({ "kind": "pinyin", "key": "shui'shan", "value": "水杉" })
+    );
+    let pinyin =
+        serde_json::to_value(msime_client_core::preferences::Preferences::default()).unwrap();
+    assert_eq!(
+        answer(&pinyin, selection("水杉")).unwrap(),
+        json!({ "kind": "pinyin", "key": "shui'shan", "value": "水杉" })
+    );
+    assert_eq!(
+        answer(&pinyin, selection("Don't")).unwrap(),
+        json!({ "kind": "english", "key": "don't", "value": "Don't" })
+    );
+    assert_eq!(
+        answer(&pinyin, selection("   ")).unwrap_err(),
+        "selection empty"
+    );
+    assert_eq!(
+        answer(&pinyin, selection(&"字".repeat(2000))).unwrap_err(),
+        "selection unsupported"
+    );
+    assert_eq!(tree(&directory.path().join("user")), before);
+
+    // Android 的个人词库队列入口给同样的回答，不排队。
+    let request = selection_entry_request(directory.path(), wubi, selection("水杉"));
+    assert_eq!(
+        personal_dictionary_request_json(&request).unwrap(),
+        json!({ "kind": "wubi", "key": "iise", "value": "水杉" })
+    );
+    assert!(!directory.path().join("PersonalDictionary").exists());
+}

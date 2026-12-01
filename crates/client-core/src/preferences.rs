@@ -4153,6 +4153,10 @@ pub struct KeybindingPreferences {
     #[cfg_attr(feature = "preferences-schema", schemars(!skip_serializing_if))]
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub enter_quick_phrase: String,
+    /// 选中文字造词（#11949）：桌面宿主（Windows、macOS、Linux）在没有组字时按下它，读应用里选中的文字，打开预填了这段文字和建议编码的添加个人词条窗口。必须带 Ctrl、Alt 或 Meta；缺省不绑定，空串也表示不绑定。
+    #[cfg_attr(feature = "preferences-schema", schemars(!skip_serializing_if))]
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub add_selected_word: String,
 }
 
 /// 三个切换热键的出厂值，沿用旧版 Windows v0.11.1 `engine/contracts/input_state_shortcuts.h` 的 `defaultBinding`。
@@ -4179,6 +4183,11 @@ impl KeybindingPreferences {
     /// 自定义语音切换键；空串或非法写法为 `None`。
     pub fn voice_input_chord(&self) -> Option<crate::key_chord::KeyChord> {
         toggle_chord(&self.toggle_voice_input)
+    }
+
+    /// 选中文字造词键；空串或非法写法为 `None`。
+    pub fn add_selected_word_chord(&self) -> Option<crate::key_chord::KeyChord> {
+        toggle_chord(&self.add_selected_word)
     }
 }
 
@@ -4210,6 +4219,9 @@ pub enum ToggleHotkeySlot {
     /// `keybindings.enter_quick_phrase`。
     #[serde(rename = "enter_quick_phrase")]
     QuickPhrase,
+    /// `keybindings.add_selected_word`。
+    #[serde(rename = "add_selected_word")]
+    AddSelectedWord,
 }
 
 /// 一个组合键已被谁占用：另一个切换热键，或某个开关随附的快捷键 / macOS 维护键。
@@ -4220,6 +4232,7 @@ pub enum ToggleChordOwner {
     Punctuation,
     VoiceInput,
     QuickPhrase,
+    AddSelectedWord,
     /// `keybindings.switch_language_shift` 打开时 macOS 同时启用 `Shift+Space`。
     SwitchLanguageShift,
     /// `keybindings.switch_language_ctrl_space` 打开时的 `Ctrl+Space`。
@@ -4249,6 +4262,7 @@ impl ToggleChordOwner {
             Self::Punctuation => "toggle_punctuation",
             Self::VoiceInput => "toggle_voice_input",
             Self::QuickPhrase => "enter_quick_phrase",
+            Self::AddSelectedWord => "add_selected_word",
             Self::SwitchLanguageShift => "switch_language_shift",
             Self::SwitchLanguageCtrlSpace => "switch_language_ctrl_space",
             Self::SwitchLanguageCtrlAltSpace => "switch_language_ctrl_alt_space",
@@ -4278,7 +4292,7 @@ pub enum ToggleHotkeyRejection {
 
 impl KeybindingPreferences {
     /// 切换热键的槽位与当前 chord：空串或非法写法为 `None`（不绑定）。
-    fn toggle_chords(&self) -> [(ToggleHotkeySlot, Option<crate::key_chord::KeyChord>); 5] {
+    fn toggle_chords(&self) -> [(ToggleHotkeySlot, Option<crate::key_chord::KeyChord>); 6] {
         [
             (
                 ToggleHotkeySlot::EnglishCandidates,
@@ -4290,6 +4304,10 @@ impl KeybindingPreferences {
             (
                 ToggleHotkeySlot::QuickPhrase,
                 toggle_chord(&self.enter_quick_phrase),
+            ),
+            (
+                ToggleHotkeySlot::AddSelectedWord,
+                self.add_selected_word_chord(),
             ),
         ]
     }
@@ -4386,8 +4404,10 @@ impl KeybindingPreferences {
         }
         let chord: crate::key_chord::KeyChord =
             text.parse().map_err(ToggleHotkeyRejection::Invalid)?;
-        if slot == ToggleHotkeySlot::QuickPhrase
-            && !(chord.modifiers.ctrl || chord.modifiers.alt || chord.modifiers.meta)
+        if matches!(
+            slot,
+            ToggleHotkeySlot::QuickPhrase | ToggleHotkeySlot::AddSelectedWord
+        ) && !(chord.modifiers.ctrl || chord.modifiers.alt || chord.modifiers.meta)
         {
             return Err(ToggleHotkeyRejection::Invalid(
                 crate::key_chord::KeyChordError::MissingShortcutModifier,
@@ -4405,6 +4425,7 @@ impl KeybindingPreferences {
                         ToggleHotkeySlot::Punctuation => ToggleChordOwner::Punctuation,
                         ToggleHotkeySlot::VoiceInput => ToggleChordOwner::VoiceInput,
                         ToggleHotkeySlot::QuickPhrase => ToggleChordOwner::QuickPhrase,
+                        ToggleHotkeySlot::AddSelectedWord => ToggleChordOwner::AddSelectedWord,
                     },
                     chord,
                 });
@@ -4426,6 +4447,7 @@ impl KeybindingPreferences {
             &mut self.toggle_punctuation,
             &mut self.toggle_voice_input,
             &mut self.enter_quick_phrase,
+            &mut self.add_selected_word,
         ] {
             if let Ok(chord) = text.trim().parse::<crate::key_chord::KeyChord>() {
                 *text = chord.to_string();
@@ -4454,6 +4476,7 @@ impl Default for KeybindingPreferences {
             toggle_punctuation: default_toggle_punctuation(),
             toggle_voice_input: String::new(),
             enter_quick_phrase: String::new(),
+            add_selected_word: String::new(),
         }
     }
 }
@@ -6110,6 +6133,18 @@ impl Preferences {
                     PreferencesError::ConflictingToggleHotkeys
                 }
             })?;
+        keybindings
+            .check_toggle_hotkey(
+                ToggleHotkeySlot::AddSelectedWord,
+                &keybindings.add_selected_word,
+                self.voice_input.hotkey_ctrl_f9,
+            )
+            .map_err(|rejection| match rejection {
+                ToggleHotkeyRejection::Invalid(_) => PreferencesError::InvalidToggleHotkey,
+                ToggleHotkeyRejection::Conflict { .. } => {
+                    PreferencesError::ConflictingToggleHotkeys
+                }
+            })?;
         let occupied: Vec<crate::key_chord::KeyChord> = keybindings
             .occupied_toggle_chords(self.voice_input.hotkey_ctrl_f9)
             .into_iter()
@@ -6122,6 +6157,7 @@ impl Preferences {
             &keybindings.toggle_punctuation,
             &keybindings.toggle_voice_input,
             &keybindings.enter_quick_phrase,
+            &keybindings.add_selected_word,
         ] {
             if text.trim().is_empty() {
                 continue;

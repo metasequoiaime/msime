@@ -85,3 +85,37 @@ fn voice_toggle_check_ffi_normalizes_and_reports_conflicts_without_saving() {
         json!({"ok": false, "kind": "conflict", "owner": "toggle_punctuation"})
     );
 }
+
+#[test]
+fn add_selected_word_chord_ffi_is_unbound_by_default_and_checked_like_the_other_slots() {
+    assert_eq!(decode(json!({}))["value"]["add_selected_word"], Value::Null);
+    assert_eq!(
+        decode(json!({"keybindings": {"add_selected_word": "ctrl+alt+keyw"}}))["value"]
+            ["add_selected_word"],
+        json!({"key": "KeyW", "ctrl": true, "alt": true, "shift": false, "meta": false})
+    );
+    let check = |chord: &str| -> Value {
+        let bytes = serde_json::to_vec(&json!({
+            "field": "add_selected_word", "chord": chord,
+            "keybindings": {}, "voice_ctrl_f9": true
+        }))
+        .unwrap();
+        // SAFETY: 请求在调用期间有效，返回结果由同一 ABI 释放。
+        unsafe {
+            let raw = msime_client_check_toggle_hotkey(bytes.as_ptr(), bytes.len());
+            assert!(!raw.is_null());
+            let result: Value = serde_json::from_slice(CStr::from_ptr(raw).to_bytes()).unwrap();
+            msime_client_string_free(raw);
+            result["value"].clone()
+        }
+    };
+    assert_eq!(
+        check("control+alt+keyw"),
+        json!({"ok": true, "chord": "Ctrl+Alt+KeyW"})
+    );
+    assert_eq!(check("Shift+KeyW"), json!({"ok": false, "kind": "invalid"}));
+    assert_eq!(
+        check("Ctrl+Period"),
+        json!({"ok": false, "kind": "conflict", "owner": "toggle_punctuation"})
+    );
+}
