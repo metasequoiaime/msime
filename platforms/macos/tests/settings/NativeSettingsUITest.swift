@@ -75,6 +75,7 @@ private final class FakeDocument: @unchecked Sendable {
           ["key": "preserve_english_punctuation", "offered": offered, "enabled": offered],
           ["key": "update_auto_download", "offered": offered, "enabled": offered],
           ["key": "keybindings.add_selected_word", "offered": true, "enabled": true],
+          ["key": "keybindings.open_cloud_clipboard", "offered": true, "enabled": true],
         ],
         "preserve_english_keys": preservable.map { ["key": $0.ascii, "ascii": $0.ascii, "chinese": $0.chinese] },
       ]
@@ -86,7 +87,7 @@ private final class FakeDocument: @unchecked Sendable {
 
   /// 照 `KeybindingPreferences::check_toggle_hotkey` 回答选中文字造词槽位：空串是不绑定，必须带 Ctrl、Alt 或 Meta，出厂的 `Ctrl+Period` 归标点切换占着。
   private static func checkHotkey(_ request: [String: Any]) -> [String: Any] {
-    guard request["field"] as? String == "add_selected_word", let chord = request["chord"] as? String else { return ["ok": false, "kind": "invalid"] }
+    guard ["add_selected_word", "open_cloud_clipboard"].contains(request["field"] as? String ?? ""), let chord = request["chord"] as? String else { return ["ok": false, "kind": "invalid"] }
     if chord.isEmpty { return ["ok": true, "chord": ""] }
     let parts = chord.split(separator: "+").map(String.init)
     guard parts.count > 1, !Set(parts.dropLast()).isDisjoint(with: ["Ctrl", "Alt", "Meta"]) else { return ["ok": false, "kind": "invalid"] }
@@ -132,6 +133,8 @@ private final class FakeDocument: @unchecked Sendable {
     try await testUpdateAutoDownload()
     try await testAddSelectedWordHotkey()
     testHotkeyChordNames()
+    try await testCloudClipboardShortcut()
+    testShortcutChord()
     testPages()
     testPatchShape()
     testInfoTip()
@@ -274,8 +277,8 @@ private final class FakeDocument: @unchecked Sendable {
     await settings.reload()
     let key = SettingsKey.symbolPanelLeftOptionHold
     check(key == "keybindings.symbol_panel_left_option_hold", "the key matches controls.rs")
-    check(NativeSettingsPage.keys.keys == [SettingsKey.shiftTapUppercaseEnglish, key, SettingsKey.addSelectedWord],
-          "the rows belong to the keys group, Shift first, the hotkey last")
+    check(NativeSettingsPage.keys.keys == [SettingsKey.shiftTapUppercaseEnglish, key, SettingsKey.addSelectedWord, SettingsKey.openCloudClipboard],
+          "the rows belong to the keys group, Shift first, the hotkeys last")
     guard let row = settings.controls?.control(key) else { return check(false, "Rust lists the row") }
     check(row.offered && row.enabled, "the row is offered and enabled")
     check(settings.value(key) == nil, "the fixture starts without the key")
@@ -439,6 +442,62 @@ private final class FakeDocument: @unchecked Sendable {
     check(HotkeyRecorderRow.input(for: key(65, [.control])) == .unsupportedKey, "a keypad key is not recorded")
   }
 
+  /// #11677：缺省不绑定；录下的组合键先经试写，通过才写进文档，冲突和缺修饰键时不写；清除时删掉这个键。
+  @MainActor static func testCloudClipboardShortcut() async throws {
+    let document = FakeDocument()
+    let settings = store(document)
+    await settings.reload()
+    let key = SettingsKey.openCloudClipboard
+    check(key == "keybindings.open_cloud_clipboard", "the key matches controls.rs")
+    check(settings.controls?.offers(key) == true, "Rust offers the row on macOS")
+    check(settings.value(key) == nil, "unbound by default")
+    document.clearCalls()
+    let accepted = await settings.checkToggleHotkey(field: "open_cloud_clipboard", chord: "Ctrl+Alt+KeyV")
+    check(accepted == .accepted("Ctrl+Alt+KeyV"), "a free chord is accepted")
+    let request = document.calls.first { $0.entry == .checkToggleHotkey }?.request ?? [:]
+    check(request["field"] as? String == "open_cloud_clipboard" && request["chord"] as? String == "Ctrl+Alt+KeyV"
+            && request["voice_ctrl_f9"] as? Bool == true
+            && (request["keybindings"] as? [String: Any])?["switch_language_shift"] as? Bool == true,
+          "the check carries the field, the chord and the stored keybindings")
+    check(!document.calls.contains { $0.entry == .preferencesPatch }, "checking does not write")
+    let conflict = await settings.checkToggleHotkey(field: "open_cloud_clipboard", chord: "Ctrl+Period")
+    check(conflict == .conflict(owner: "toggle_punctuation"), "a taken chord names its owner")
+    check(ShortcutChord.rejection(conflict) == "与水杉的「中英文标点切换」相同，请换一个组合键", "the conflict explains itself")
+    check(ShortcutChord.rejection(.conflict(owner: "editing_shortcut")) == "这是复制、粘贴、剪切、撤销或全选的快捷键，请换一个组合键",
+          "an editing chord says why it is refused")
+    check(ShortcutChord.ownerName("macos_candidate_deletion") == "Control+Option+Shift+数字 删除候选",
+          "the candidate deletion chords are named")
+    let typing = await settings.checkToggleHotkey(field: "open_cloud_clipboard", chord: "Shift+KeyV")
+    check(typing == .invalid, "a typing chord is refused")
+    check(ToggleHotkeyCheck.decode(Data(#"{"ok":false,"kind":"system_conflict"}"#.utf8)) == .systemConflict,
+          "the host's system conflict is decoded")
+    check(ShortcutChord.rejection(.systemConflict) == "已被系统或其他应用的快捷键占用，请换一个组合键", "the system conflict explains itself")
+    let saved = await settings.write(key, "Ctrl+Alt+KeyV").value
+    check(saved && (document.current.preferences["keybindings"] as? [String: Any])?["open_cloud_clipboard"] as? String == "Ctrl+Alt+KeyV",
+          "the accepted chord is written")
+    _ = await settings.write(key, nil).value
+    check((document.current.preferences["keybindings"] as? [String: Any])?["open_cloud_clipboard"] == nil, "clearing deletes the key")
+    check((document.current.preferences["keybindings"] as? [String: Any])?["switch_language_shift"] as? Bool == true, "other keys stay")
+  }
+
+  static func testShortcutChord() {
+    check(ShortcutChord.keyName(keyCode: 9, character: "v") == "KeyV", "a letter follows the layout character")
+    // Dvorak：V 位上打出的是句号。
+    check(ShortcutChord.keyName(keyCode: 47, character: "v") == "KeyV" && ShortcutChord.keyName(keyCode: 9, character: ".") == "Period",
+          "printable keys use the layout character, not the position")
+    check(ShortcutChord.keyName(keyCode: 18, character: "1") == "Digit1", "digits")
+    check(ShortcutChord.keyName(keyCode: 49, character: " ") == "Space" && ShortcutChord.keyName(keyCode: 100, character: nil) == "F8",
+          "space and function keys go by position")
+    check(ShortcutChord.keyName(keyCode: 83, character: "1") == nil, "the keypad is not a main key")
+    check(ShortcutChord.keyName(keyCode: 123, character: nil) == nil, "arrows are not main keys")
+    check(ShortcutChord.text(key: "KeyV", control: true, option: true, shift: false, command: true) == "Ctrl+Alt+Meta+KeyV",
+          "modifiers keep the canonical order")
+    check(ShortcutChord.display("Ctrl+Alt+Shift+Meta+KeyV") == "⌃⌥⇧⌘V" && ShortcutChord.display("Alt+Digit3") == "⌥3"
+            && ShortcutChord.display("Ctrl+Space") == "⌃空格" && ShortcutChord.display("Meta+Period") == "⌘.",
+          "the chord shows in macOS symbols")
+    check(ShortcutChord.display("") == nil, "an empty chord shows nothing")
+  }
+
   static func testPages() {
     func controls(keys: Bool = true, punctuation: Bool, backtick: Bool = false, updates: Bool = false) -> SettingsControls {
       SettingsControls.decode(try! JSONSerialization.data(withJSONObject: [
@@ -531,6 +590,22 @@ private final class FakeDocument: @unchecked Sendable {
     }
     check(BackendRustClient.nativeSettingsCall(.preferencesPatch, Data("{}".utf8)) == .failure(NativeSettingsFailure(code: "conflict")),
           "the Rust error code is kept")
-    check(FakeRust.calls.map(\.entry) == ["preferences_load", "settings_controls", "check_toggle_hotkey", "preferences_patch"], "each call reached Rust once")
+    check(FakeRust.calls.map(\.entry) == ["preferences_load", "settings_controls", "check_toggle_hotkey", "preferences_patch"],
+          "each call reached Rust once")
+    // 录快捷键的试写在 Rust 通过之后再查系统占用；替身代替真实的系统快捷键表。
+    let probe = BackendRustClient.systemShortcutConflict
+    defer { BackendRustClient.systemShortcutConflict = probe }
+    var probed: [String] = []
+    BackendRustClient.systemShortcutConflict = { probed.append($0); return $0 == "Meta+Space" }
+    func checked(_ answer: [String: Any]) -> [String: Any]? {
+      FakeRust.answer { _ in FakeRust.ok(answer) }
+      guard case .success(let data) = BackendRustClient.nativeSettingsCall(.checkToggleHotkey, Data("{}".utf8)) else { return nil }
+      return try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+    }
+    check(checked(["ok": true, "chord": "Meta+Space"])?["kind"] as? String == "system_conflict", "a system shortcut is refused")
+    check(checked(["ok": true, "chord": "Ctrl+Alt+KeyV"])?["chord"] as? String == "Ctrl+Alt+KeyV", "a free chord passes through")
+    check(checked(["ok": true, "chord": ""])?["chord"] as? String == "", "clearing is never probed")
+    check(checked(["ok": false, "kind": "invalid"])?["kind"] as? String == "invalid", "a Rust rejection is not probed")
+    check(probed == ["Meta+Space", "Ctrl+Alt+KeyV"], "only accepted, non-empty chords are probed")
   }
 }

@@ -5592,6 +5592,7 @@ static NSUInteger MSIMEAdaptiveHighlightIndex(NSArray<NSDictionary *> *entries, 
 }
 #include "InputControllerQuickPhrase.inc"
 #include "InputControllerAddSelectedWord.inc"
+#include "InputControllerCloudClipboardHotkey.inc"
 
 - (BOOL)synchronizeManagedEnglishMode {
     if ([self quickPhraseModeActive]) return YES;
@@ -8487,6 +8488,7 @@ static BOOL MSIMEClaimPreferenceRecovery(NSString *directory) {
     }
     if ([self handleQuickPhraseHotkey:event]) return YES;
     if ([self handleAddSelectedWordHotkey:event client:sender]) return YES;
+    if ([self handleCloudClipboardHotkey:event]) return YES;
     const NSEventModifierFlags competing = NSEventModifierFlagCommand | NSEventModifierFlagControl | NSEventModifierFlagOption;
     if (_doubaoVoiceRequest) [self cancelDoubaoVoiceInput];
     if (_liveVoiceToken) [self cancelLiveVoiceInput];

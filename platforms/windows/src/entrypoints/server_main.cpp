@@ -1318,7 +1318,24 @@ int wmain(int argc, wchar_t **argv) {
     WindowsServerOptions options;
     options.pipes.names = production ? production_pipe_names()
                                      : config.pipe_names();
+    // Server 自己管悬浮工具栏，其余各行都在另一个进程里打开界面：设置窗口或面板宿主不在本 Server 旁边时，这些行显示但不可用，不接受一次什么都不做的点击。面板宿主由 MSIME_WINDOWS_PANEL_HOST 选定，启动时读一次，可用性判断和实际启动用同一个选择。放在宣告管道能力之前：打开云剪贴板的快捷键只在有面板宿主时宣告。
+    const auto shell_directory = executable_directory();
+    const auto configured_shell = configured_shell_command();
+    const auto panel_host = configured_panel_host();
+    const auto settings_request = shell_surface_request(TrayMenuCommand::OpenSettings);
+    const auto preview_request = shell_surface_request(TrayMenuCommand::OpenEmojiPanel);
+    const auto settings_shell = settings_request
+                                    ? shell_executable(shell_directory, configured_shell,
+                                                       *settings_request, panel_host)
+                                    : std::nullopt;
+    const auto preview_shell = preview_request
+                                   ? shell_executable(shell_directory, {}, *preview_request,
+                                                      panel_host)
+                                   : std::nullopt;
     // GameHostCandidate 在开发版和预览版里也宣告，否则它们永远走不到游戏会话的兜底定位和独占抑制。FieldTraits 同理：没有它，密码框里的音乐和提权窗口的属性在开发版里无从验证。
+    // 没有面板宿主（preview_shell）时托盘里没有云剪贴板这一行，快捷键也不宣告：TIP 没协商到就把组合键交给应用，不会吃掉它却什么都不做。
+    const uint32_t cloud_clipboard_shortcut =
+        preview_shell ? FanyImeProtocol::CloudClipboardShortcut : 0u;
     options.pipes.capabilities =
         production ? (FanyImeProtocol::Capabilities |
                       FanyImeProtocol::CharacterSetShortcut |
@@ -1329,7 +1346,8 @@ int wmain(int argc, wchar_t **argv) {
                       FanyImeProtocol::OrderedPreferences |
                       FanyImeProtocol::GameHostCandidate |
                       FanyImeProtocol::FieldTraits |
-                      FanyImeProtocol::QuickPhraseCursor | FanyImeProtocol::JapaneseToggleShortcut |
+                      FanyImeProtocol::QuickPhraseCursor | cloud_clipboard_shortcut |
+                      FanyImeProtocol::JapaneseToggleShortcut |
                       FanyImeProtocol::TrilingualCycle)
                    : (FanyImeProtocol::RequiredCapabilities |
                       FanyImeProtocol::CandidateContinuation |
@@ -1338,7 +1356,8 @@ int wmain(int argc, wchar_t **argv) {
                       FanyImeProtocol::GroupedPanelKeys |
                       FanyImeProtocol::OrderedPreferences |
                       FanyImeProtocol::GameHostCandidate |
-                      FanyImeProtocol::FieldTraits | FanyImeProtocol::QuickPhraseCursor);
+                      FanyImeProtocol::FieldTraits | FanyImeProtocol::QuickPhraseCursor |
+                      cloud_clipboard_shortcut);
     // 管道对端身份对不上时记下 pid 和错误码，用来区分「DLL 加载了但 Server 拒了连接」和「DLL 根本没加载」，比如反作弊剥掉了 Server 打开游戏进程所需的权限。
     // 在握手线程上运行，而 notice 会写盘：反作弊持续拒绝时 TSF 每次重连都会走到这里，所以同一个 pid 一分钟只记一条，免得拖慢排队中的握手。
     auto identity_rejected_logged =
@@ -1518,6 +1537,12 @@ int wmain(int argc, wchar_t **argv) {
     };
     // 模式事件落地、焦点锁放开之后叫醒界面线程，它这一轮就能读到新模式并出中英切换提示。
     pump_presentation.mode_event = [wake_ui_thread](const FocusLease &) { wake_ui_thread(); };
+    // TIP 认出「打开云剪贴板」快捷键（#11677）：管道线程只记下请求、叫醒界面线程，界面线程照托盘「云剪贴板」那一行打开面板（tray_command），密码框里同样拒绝。
+    auto cloud_clipboard_requested = std::make_shared<std::atomic<bool>>(false);
+    pump_presentation.open_cloud_clipboard = [cloud_clipboard_requested, wake_ui_thread](const FocusLease &) {
+      cloud_clipboard_requested->store(true, std::memory_order_release);
+      wake_ui_thread();
+    };
     // 单个按键被拒（RequestRejected）只断开那一个客户端，原因写进 Server 日志；不然日志里只剩随后的重连，看不出是哪一项校验没过。
     pump_presentation.rejected = [&diagnostic_log](const std::string &line) {
       diagnostic_log.server(line);
@@ -1970,20 +1995,6 @@ int wmain(int argc, wchar_t **argv) {
       return std::optional<bool>(
           traditional_output->load(std::memory_order_acquire));
     });
-    // Server 自己管悬浮工具栏，其余各行都在另一个进程里打开界面：设置窗口或面板宿主不在本 Server 旁边时，这些行显示但不可用，不接受一次什么都不做的点击。面板宿主由 MSIME_WINDOWS_PANEL_HOST 选定，启动时读一次，可用性判断和实际启动用同一个选择。
-    const auto shell_directory = executable_directory();
-    const auto configured_shell = configured_shell_command();
-    const auto panel_host = configured_panel_host();
-    const auto settings_request = shell_surface_request(TrayMenuCommand::OpenSettings);
-    const auto preview_request = shell_surface_request(TrayMenuCommand::OpenEmojiPanel);
-    const auto settings_shell = settings_request
-                                    ? shell_executable(shell_directory, configured_shell,
-                                                       *settings_request, panel_host)
-                                    : std::nullopt;
-    const auto preview_shell = preview_request
-                                   ? shell_executable(shell_directory, {}, *preview_request,
-                                                      panel_host)
-                                   : std::nullopt;
     const ShellLaunchContext shell_context{
         config.state_root, config.state_root / L"runtime-options.json"};
     const auto launch_shell = [&](const ShellSurfaceRequest &request) {
@@ -2559,6 +2570,10 @@ int wmain(int argc, wchar_t **argv) {
       }
       if (stopping.load())
         break;
+      // 没有共享面板（preview_shell）时托盘里也没有云剪贴板这一行，快捷键同样什么都不做。
+      if (cloud_clipboard_requested->exchange(false, std::memory_order_acq_rel) &&
+          menu_capabilities.cloud_clipboard)
+        (void)tray_command(TrayMenuCommand::OpenCloudClipboard);
       voice_hotkeys.refresh();
       voice->maintain();
       voice_controller_dispatch.maintain();

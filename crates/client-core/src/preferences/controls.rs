@@ -19,6 +19,8 @@ pub const PRESERVE_ENGLISH_PUNCTUATION: &str = "preserve_english_punctuation";
 pub const UPDATE_AUTO_DOWNLOAD: &str = "update_auto_download";
 /// 「选中文字造词」的快捷键（#11949）。
 pub const ADD_SELECTED_WORD: &str = "keybindings.add_selected_word";
+/// 「打开云剪贴板」快捷键（#11677）。
+pub const OPEN_CLOUD_CLIPBOARD: &str = "keybindings.open_cloud_clipboard";
 
 /// 算规则要用到的宿主状态。
 #[derive(Debug, Clone, Copy)]
@@ -50,7 +52,7 @@ pub struct PreservableKey {
 /// 原生设置页要的全部规则结果。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ControlsView {
-    /// 固定顺序：#11804、#11846、#11859、#11863、#11890、#11681、#11949。
+    /// 固定顺序：#11804、#11846、#11859、#11863、#11890、#11681、#11949、#11677。
     pub controls: Vec<ControlState>,
     /// 标点契约 `preserveEnglish` 段的全部键，按契约顺序，见 [`crate::punctuation::preservable_english_catalog`]。
     pub preserve_english_keys: Vec<PreservableKey>,
@@ -112,6 +114,8 @@ pub fn settings_controls(preferences: &Preferences, host: &SettingsHost<'_>) -> 
             row(UPDATE_AUTO_DOWNLOAD, macos, true),
             // 读别的应用里选中的文字、打开添加个人词条窗口的是三个桌面宿主。
             row(ADD_SELECTED_WORD, host.platform.is_desktop(), true),
+            // 原生设置页里只有 macOS 有云剪贴板面板；Windows 的录键在它自己的原生设置里，iOS 没有这个面板。
+            row(OPEN_CLOUD_CLIPBOARD, macos, true),
         ],
         preserve_english_keys: crate::punctuation::preservable_english_catalog()
             .map(|(key, chinese)| PreservableKey {
@@ -199,6 +203,7 @@ mod tests {
                 PRESERVE_ENGLISH_PUNCTUATION,
                 UPDATE_AUTO_DOWNLOAD,
                 ADD_SELECTED_WORD,
+                OPEN_CLOUD_CLIPBOARD,
             ]
         );
     }
@@ -242,7 +247,11 @@ mod tests {
                     edition,
                     &all_schemes(edition),
                 );
-                for key in [SYMBOL_PANEL_LEFT_OPTION_HOLD, UPDATE_AUTO_DOWNLOAD] {
+                for key in [
+                    SYMBOL_PANEL_LEFT_OPTION_HOLD,
+                    UPDATE_AUTO_DOWNLOAD,
+                    OPEN_CLOUD_CLIPBOARD,
+                ] {
                     let control = controls.control(key).unwrap();
                     assert_eq!(control.offered, macos, "{id} {platform:?} {key}");
                     assert_eq!(control.enabled, macos, "{id} {platform:?} {key}");

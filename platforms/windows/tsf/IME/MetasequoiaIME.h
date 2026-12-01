@@ -8,6 +8,12 @@
 #include "MetasequoiaIMEBaseStructure.h"
 #include "Ipc.h"
 #include "JapaneseConversionPolicy.h"
+#include "CloudClipboardHotkeyPolicy.h"
+
+namespace msime::tsf
+{
+struct HostConfiguration;
+}
 #include "../../../../shared/input/CapsLockTap.h"
 #include "../TsfCrashCapture.h"
 #include <atomic>
@@ -606,6 +612,8 @@ class CMetasequoiaIME : public ITfTextInputProcessorEx,
     // shortcuts stay on the Server LL hook.
     void _TrackModifierHotkeyArming(WPARAM wParam, LPARAM lParam, bool isKeyUp);
     bool _MatchChordInputHotkey(WPARAM wParam, _Out_ GUID *hotkeyGuid) const;
+    // 用户录的「打开云剪贴板」快捷键（`keybindings.open_cloud_clipboard`，#11677）：在中英文两种状态下都认，键盘停用（密码框、没有可编辑焦点）、安全桌面或 Server 没协商到 CloudClipboardShortcut 时不认。命中时 TIP 吃下这次按下，由 Server 打开面板，不改组字。
+    bool _MatchCloudClipboardHotkey(WPARAM wParam);
     bool _MatchModifierReleaseHotkey(WPARAM wParam, _Out_ GUID *hotkeyGuid);
     bool _QueueInputHotkey(_In_ ITfContext *pContext, REFGUID hotkeyGuid, _Out_ BOOL *pIsEaten);
     // 选中文字造词（#11949，Key/SelectionWordShortcut.cpp）：没有组字时认 `keybindings.add_selected_word`，按下后读选区交给 Server。
@@ -937,6 +945,9 @@ class CMetasequoiaIME : public ITfTextInputProcessorEx,
     std::chrono::steady_clock::time_point _modifierHotkeyExpire;
     // 单按 Caps Lock 切换中英文的判定，三个桌面宿主共用一套规则（shared/input/CapsLockTap.h）。
     msime::input::CapsLockTap _capsLockTap;
+    // 「打开云剪贴板」快捷键按偏好快照解码一次：快照换了才重新解码，平时按下只比较主键和修饰键。
+    std::shared_ptr<const msime::tsf::HostConfiguration> _cloudClipboardChordSource;
+    Global::CloudClipboardChord _cloudClipboardChord;
 
     HHOOK _bareShiftHook;
     BYTE _bareShiftDownMask;

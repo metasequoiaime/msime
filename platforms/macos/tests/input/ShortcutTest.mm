@@ -377,6 +377,7 @@ static void CheckMenu(NSMenu *menu, id controller) {
 // 打开系统字符检视器那一刻客户端已上屏的文字，用来断言先上屏组字、再开面板。
 @property(nonatomic, copy) NSString *committedAtPalette;
 @property(nonatomic) NSUInteger screenKeyboardCalls;
+@property(nonatomic) NSUInteger cloudClipboardCalls;
 @property(nonatomic) NSUInteger restartCalls;
 @property(nonatomic) NSUInteger terminationCalls;
 // 选中文字造词每次要打开的表单：读到的选中文字和当时的方案标识。
@@ -632,6 +633,7 @@ static void TestKeyLatencyIsLoggedWithoutTheKey() {
     self.committedAtPalette = [client respondsToSelector:@selector(committed)] ? [client committed] : nil;
 }
 - (void)showScreenKeyboard:(id)sender { (void)sender; ++self.screenKeyboardCalls; }
+- (void)showCloudClipboard:(id)sender { (void)sender; ++self.cloudClipboardCalls; }
 - (void)restartCurrentInputMethod { ++self.restartCalls; }
 - (void)terminateCurrentInputMethod { ++self.terminationCalls; }
 - (void)presentAddWordEditorForSelection:(NSString *)text scheme:(NSString *)scheme {
@@ -2610,6 +2612,7 @@ static void TestToggleHotkeyRebinding(void) {
 
 #include "QuickPhraseHotkeyChecks.inc"
 #include "AddSelectedWordHotkeyChecks.inc"
+#include "CloudClipboardHotkeyChecks.inc"
 
 static void TestDedicatedEnglish(MSIMEAppearancePreferences *appearance) {
     ModeController *controller = [ModeController alloc];
@@ -16389,6 +16392,10 @@ int main(int argc, char **argv) {
             TestAddSelectedWordHotkeyRouting();
             return 0;
         }
+        if (argc == 2 && std::string(argv[1]) == "--cloud-clipboard-hotkey") {
+            TestCloudClipboardHotkeyRouting();
+            return 0;
+        }
         if (argc == 2 && std::string(argv[1]) == "--toggle-hotkeys") {
             @autoreleasepool { TestCharacterSetShortcut(); }
             @autoreleasepool { TestInputStateHUDs(); }
@@ -18508,6 +18515,7 @@ int main(int argc, char **argv) {
         @autoreleasepool { TestToggleHotkeyRebinding(); }
         @autoreleasepool { TestQuickPhraseHotkeyRouting(); }
         @autoreleasepool { TestAddSelectedWordHotkeyRouting(); }
+        @autoreleasepool { TestCloudClipboardHotkeyRouting(); }
         @autoreleasepool { TestVimModeEscapeRouting(); }
         @autoreleasepool { TestNextWordPredictionKeysTypeNormally(); }
         @autoreleasepool { TestDedicatedEnglish(appearance); }

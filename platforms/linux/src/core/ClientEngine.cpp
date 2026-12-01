@@ -631,6 +631,8 @@ struct State {
   msime::host_api::ToggleHotkeyChord voice_toggle_chord;
   // 选中文字造词（#11949）的快捷键，未设置时为空、从不匹配。
   msime::host_api::ToggleHotkeyChord add_word_chord;
+  // `keybindings.open_cloud_clipboard`（#11677），缺省不绑定。
+  msime::host_api::ToggleHotkeyChord cloud_clipboard_chord;
   // The lock state as the last key event reported it; IBus sends no event of its own when it changes.
   bool caps_lock = false;
   // 当前模式来自这次聚焦的应用例外，用户还没有手动切换：全局作用域不拿全局状态覆盖它。
@@ -1006,6 +1008,7 @@ struct State {
     voice_hotkey_ctrl_f9 = voice_preferences.value("hotkey_ctrl_f9", true);
     voice_toggle_chord = msime::host_api::decode_toggle_hotkey(preferences, "voice_input");
     add_word_chord = msime::host_api::decode_toggle_hotkey(preferences, "add_selected_word");
+    cloud_clipboard_chord = msime::host_api::decode_toggle_hotkey(preferences, "cloud_clipboard");
     const auto keybindings = preferences.value("keybindings", Json::object());
     mode_ctrl_space_enabled = keybindings.value("switch_language_ctrl_space", true);
     mode_shift_enabled = keybindings.value("switch_language_shift", true);
@@ -1300,6 +1303,7 @@ struct State {
     voice_hotkey_ctrl_f9 = voice.value("hotkey_ctrl_f9", true);
     voice_toggle_chord = msime::host_api::decode_toggle_hotkey(preferences, "voice_input");
     add_word_chord = msime::host_api::decode_toggle_hotkey(preferences, "add_selected_word");
+    cloud_clipboard_chord = msime::host_api::decode_toggle_hotkey(preferences, "cloud_clipboard");
     const auto keybindings = preferences.value("keybindings", Json::object());
     mode_ctrl_space_enabled = keybindings.value("switch_language_ctrl_space", true);
     mode_shift_enabled = keybindings.value("switch_language_shift", true);
@@ -5349,6 +5353,13 @@ bool launch_add_selected_word(const State &s) {
   return msime::linux_host::launch_add_word(configured.value("preferences_directory", std::string{}), text,
                                             effective_scheme(s));
 }
+// 打开云剪贴板的快捷键，认键方式与自定义语音键相同。
+bool cloud_clipboard_hotkey(const State &s, guint key, guint modifiers, guint keycode = 0) {
+  const guint allowed = IBUS_CONTROL_MASK | IBUS_MOD1_MASK | IBUS_SHIFT_MASK | IBUS_MOD4_MASK;
+  return (modifiers & ~allowed) == 0 && s.cloud_clipboard_chord.matches(
+      msime::linux_host::toggle_key_name(key, keycode), modifiers & IBUS_CONTROL_MASK,
+      modifiers & IBUS_MOD1_MASK, modifiers & IBUS_SHIFT_MASK, modifiers & IBUS_MOD4_MASK);
+}
 // 按住录音按物理修饰键判定；不同桌面传入的状态可能尚未包含该键自己的位。
 bool voice_hotkey(const State &s, guint key, guint modifiers) {
   if (key == IBUS_F9 && modifiers == IBUS_CONTROL_MASK)
@@ -7660,6 +7671,16 @@ gboolean process_key(IBusEngine *engine, guint key, guint keycode, guint flags) 
       modifiers == (IBUS_CONTROL_MASK | IBUS_SHIFT_MASK | IBUS_MOD4_MASK);
   if (!release && screen_keyboard_key && s.focused && !s.blocked) {
     if (!launch_desktop_panel("keyboard")) return FALSE;
+    s.host_shortcut_strokes.insert(host_stroke);
+    return TRUE;
+  }
+  // #11677：打开云剪贴板，和菜单里的「云剪贴板…」是同一个面板。只在水杉是当前输入法、按键经 IBus 送到这里时生效；密码框里交给应用。正在输入的内容先上屏。整次按键（含自动重复和松开）记在 host_shortcut_strokes 里，面板只开一次。
+  if (!release && s.focused && !s.blocked && cloud_clipboard_hotkey(s, key, modifiers, keycode)) {
+    // 和 macOS 一样，先把正在输入的内容上屏，面板里选的条目再插到光标处。
+    if (s.session && (!s.view.value("editing_text", std::string{}).empty() ||
+                      !s.view.value("phrase_prefix", std::string{}).empty()))
+      apply(engine, msime_client_command(s.session, MSIME_FINISH_COMPOSITION));
+    if (!launch_desktop_panel("cloud-clipboard")) return FALSE;
     s.host_shortcut_strokes.insert(host_stroke);
     return TRUE;
   }

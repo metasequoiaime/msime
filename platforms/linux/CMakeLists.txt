@@ -382,6 +382,9 @@ if(BUILD_TESTING)
     add_test(NAME ibus-add-selected-word-hotkey
       COMMAND ibus-engine-smoke "${MSIME_ENGINE_RESOURCES}" --add-word-hotkey)
     set_tests_properties(ibus-add-selected-word-hotkey PROPERTIES TIMEOUT 60)
+    add_test(NAME ibus-cloud-clipboard-hotkey
+      COMMAND ibus-engine-smoke "${MSIME_ENGINE_RESOURCES}" --cloud-clipboard-hotkey)
+    set_tests_properties(ibus-cloud-clipboard-hotkey PROPERTIES TIMEOUT 60)
     add_test(NAME ibus-helpcode-trigger
       COMMAND ibus-engine-smoke "${MSIME_ENGINE_RESOURCES}" --helpcode-trigger)
     set_tests_properties(ibus-helpcode-trigger PROPERTIES TIMEOUT 60)

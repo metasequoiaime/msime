@@ -1,10 +1,15 @@
 import Foundation
 
-/// `msime_client_check_toggle_hotkey` 的回答：`{"ok":true,"chord":规范写法}`（空串表示不绑定），或 `{"ok":false,"kind":"invalid"|"conflict","owner"?}`。
+/// `msime_client_check_toggle_hotkey` 的回答：`{"ok":true,"chord":规范写法}`（空串表示不绑定），或 `{"ok":false,"kind":"invalid"|"conflict","owner"?}`。macOS 宿主在 Rust 通过之后还会查系统和其他应用占用的组合键，查到时回 `kind: "system_conflict"`（#11677）。
 enum ToggleHotkeyCheck: Equatable, Sendable {
+  /// 可以保存：规范写法，空串表示解绑。
   case accepted(String)
-  case conflict(owner: String?)
+  /// 与水杉自己的另一个快捷键相同；`owner` 是 Rust 给的占用者标识，没给时是空串。
+  case conflict(owner: String)
+  /// 写法不是合法的组合键，或者缺少 Ctrl、Option、Command。
   case invalid
+  /// 被系统快捷键或别的应用注册的全局快捷键占用。
+  case systemConflict
   /// 入口本身失败，例如宿主没交来函数表（`rust_client_unavailable`）。
   case failed(String)
 
@@ -15,7 +20,11 @@ enum ToggleHotkeyCheck: Equatable, Sendable {
       guard let chord = object["chord"] as? String else { return .failed(NativeSettingsFailure.invalidResponse.code) }
       return .accepted(chord)
     }
-    return object["kind"] as? String == "conflict" ? .conflict(owner: object["owner"] as? String) : .invalid
+    switch object["kind"] as? String {
+    case "conflict": return .conflict(owner: object["owner"] as? String ?? "")
+    case "system_conflict": return .systemConflict
+    default: return .invalid
+    }
   }
 }
 
@@ -35,6 +44,7 @@ enum HotkeyRecorderInput: Equatable, Sendable {
 enum HotkeyRecording {
   static let conflictMessage = "与现有快捷键冲突，请换一个组合键"
   static let invalidMessage = "无法识别的组合键"
+  static let systemConflictMessage = "已被系统或其他应用的快捷键占用，请换一个组合键"
   static let unboundTitle = "未绑定"
   static let recordingTitle = "按下组合键…"
 
@@ -53,6 +63,7 @@ enum HotkeyRecording {
       let saved = await store.write(path, normalized.isEmpty ? nil : normalized).value
       return saved ? nil : NativeSettingsSaveFailure.message
     case .conflict: return conflictMessage
+    case .systemConflict: return systemConflictMessage
     case .invalid: return invalidMessage
     case .failed(let code): return "\(invalidMessage)（\(code)）"
     }
