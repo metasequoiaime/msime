@@ -39,14 +39,6 @@ func rustRouteBoundariesRegister(c *wire.Core, d *Deps) {
 		return rustJSONBoundary(r, d.Rust, aiSkinGenerateRequestLimit, "ai_skin_invalid")
 	})
 	Handle(c, Spec{
-		Name:  "ai_skin_job",
-		Flags: FlagAcceptsStore,
-		Shape: wire.ShapeBuf,
-		Args:  []wire.Arg{{Name: "request", Enc: wire.EncJSON}},
-	}, func(r *Request) []byte {
-		return rustJSONBoundary(r, d.Rust, aiSkinGenerateRequestLimit, "ai_skin_invalid")
-	})
-	Handle(c, Spec{
 		Name:  "community",
 		Flags: FlagJobAllowed | FlagAcceptsStore,
 		Shape: wire.ShapeBuf,
