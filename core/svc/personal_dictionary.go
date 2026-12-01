@@ -105,6 +105,8 @@ func personalDictionarySyncBoundary(r *Request, d *Deps) []byte {
 				return Err("personal dictionary busy", nil)
 			}
 			return Err("personal dictionary unavailable", nil)
+		} else if err == nil && d.PersonalDictionaryEngine != nil {
+			return Err("dictionary access unavailable", nil)
 		}
 	}
 	return personalDictionaryRust(r, d.Rust)
