@@ -34,6 +34,12 @@ func (file *StateFile) Update(state CaptureState) error {
 	file.raw.Outbox = encodeOutbox(state.Outbox)
 	file.raw.Applied = encodeApplied(state.Applied)
 	file.raw.Unappliable = encodeUnappliable(state.Unappliable)
+	if file.raw.Ledger != nil {
+		file.raw.Ledger.Epoch = state.Epoch
+		file.raw.Ledger.Seq = state.Seq
+		file.raw.Ledger.Head = state.Head
+		file.raw.Ledger.KeyID = state.KeyID
+	}
 	if state.Guard == nil {
 		file.raw.Guard = nil
 	} else {

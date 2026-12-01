@@ -10,6 +10,11 @@ type DeletionGuard struct{ Deletions int }
 
 type CaptureState struct {
 	Joined      bool
+	Epoch       uint64
+	Seq         uint64
+	Head        string
+	KeyID       string
+	Sealed      bool
 	Replica     Replica
 	Device      string
 	Clock       Clock
