@@ -1,6 +1,7 @@
 package sync
 
 import (
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"sort"
@@ -11,6 +12,16 @@ import (
 type StateFile struct {
 	raw     persistedState
 	Capture CaptureState
+}
+
+// NewStateBytes 创建一份可由 Rust 继续读取的初始同步状态。
+func NewStateBytes(device string, key DataKey) ([]byte, error) {
+	if !ValidLowerHex(device, 32) || key.KeyID == "" {
+		return nil, errors.New("invalid dictionary sync initial state")
+	}
+	keys := []persistedKey{{KeyID: key.KeyID, Event: hex.EncodeToString(key.event[:]), Checkpoint: hex.EncodeToString(key.checkpoint[:])}}
+	state := persistedState{Format: 1, Device: device, Keys: keys, Outbox: [][]json.RawMessage{}, Unappliable: [][]json.RawMessage{}, Retire: []string{}, Cleanup: []json.RawMessage{}, Schedule: map[string]json.RawMessage{}}
+	return sjson.Marshal(state)
 }
 
 // LoadStateFile 读取状态并保留账本、密钥和调度字段，供本地状态更新后原样写回。
