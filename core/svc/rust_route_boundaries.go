@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"msime/core/base/pathtrust"
 	"msime/core/base/serde"
@@ -127,7 +128,7 @@ func dictionarySyncBoundary(r *Request, d *Deps) []byte {
 		if answer, handled := dictionarySyncEmptyStatus(request); handled {
 			return answer
 		}
-		if answer, handled := dictionarySyncLocalStateStatus(request); handled {
+		if answer, handled := dictionarySyncLocalStateStatus(request, dictionarySyncNowMS(d)); handled {
 			return answer
 		}
 	}
@@ -245,23 +246,25 @@ type dictionarySyncLocalState struct {
 		Epoch     uint64 `json:"epoch"`
 		NotBefore int64  `json:"not_before"`
 	} `json:"cleanup"`
-	LastEventAt int64 `json:"last_event_at"`
-	Skew        bool  `json:"skew"`
-	Schedule    struct {
-		_sjson            sjson.DenyUnknownFields
-		Requests          []uint64 `json:"requests"`
-		AutomaticRequests []uint64 `json:"automatic_requests"`
-		LastChangeMS      uint64   `json:"last_change_ms"`
-		DirtySinceMS      uint64   `json:"dirty_since_ms"`
-		LastPushMS        uint64   `json:"last_push_ms"`
-		LastPullMS        uint64   `json:"last_pull_ms"`
-		Failures          uint32   `json:"failures"`
-		RetryAtMS         uint64   `json:"retry_at_ms"`
-		BusyRetries       uint32   `json:"busy_retries"`
-		ApplyRetryAtMS    uint64   `json:"apply_retry_at_ms"`
-		LastSuccessMS     uint64   `json:"last_success_ms"`
-		LastError         *string  `json:"last_error"`
-	} `json:"schedule"`
+	LastEventAt int64                            `json:"last_event_at"`
+	Skew        bool                             `json:"skew"`
+	Schedule    dictionarySyncLocalStateSchedule `json:"schedule"`
+}
+
+type dictionarySyncLocalStateSchedule struct {
+	_sjson            sjson.DenyUnknownFields
+	Requests          []uint64 `json:"requests"`
+	AutomaticRequests []uint64 `json:"automatic_requests"`
+	LastChangeMS      uint64   `json:"last_change_ms"`
+	DirtySinceMS      uint64   `json:"dirty_since_ms"`
+	LastPushMS        uint64   `json:"last_push_ms"`
+	LastPullMS        uint64   `json:"last_pull_ms"`
+	Failures          uint32   `json:"failures"`
+	RetryAtMS         uint64   `json:"retry_at_ms"`
+	BusyRetries       uint32   `json:"busy_retries"`
+	ApplyRetryAtMS    uint64   `json:"apply_retry_at_ms"`
+	LastSuccessMS     uint64   `json:"last_success_ms"`
+	LastError         *string  `json:"last_error"`
 }
 
 type dictionarySyncLedger struct {
@@ -517,7 +520,7 @@ func dictionarySyncKnownLedgerKind(kind string) bool {
 	}
 }
 
-func dictionarySyncLocalStateView(state dictionarySyncLocalState) (map[string]any, bool) {
+func dictionarySyncLocalStateView(state dictionarySyncLocalState, nowMS uint64) (map[string]any, bool) {
 	if state.Format != 1 || !dictionarySyncLowerHex(state.Device, 32) || len(state.Unappliable) != 0 {
 		return nil, false
 	}
@@ -583,7 +586,7 @@ func dictionarySyncLocalStateView(state dictionarySyncLocalState) (map[string]an
 		"pending_upload": len(outbox), "pending_apply": pendingApply,
 		"held_deletions": held, "clock_skew": state.Skew,
 		"last_success_ms": lastSuccess, "last_error": state.Schedule.LastError,
-		"budget_wait_until": nil,
+		"budget_wait_until": dictionarySyncScheduleBudgetWait(state.Schedule, nowMS, state.Applied != nil),
 	}, true
 }
 
@@ -595,6 +598,71 @@ func dictionarySyncPendingWins(record dictionarySyncRecord, pending dictionarySy
 		return device > record.Device
 	}
 	return pending.Live && !record.Live
+}
+
+const (
+	dictionarySyncWindowMS          = uint64(30 * 60 * 1000)
+	dictionarySyncAutomaticRequests = uint64(40)
+	dictionarySyncManualRequests    = uint64(60)
+	dictionarySyncMinRunRequests    = uint64(3)
+)
+
+func dictionarySyncNowMS(d *Deps) uint64 {
+	now := time.Now()
+	if d != nil && d.Now != nil {
+		now = d.Now()
+	}
+	if now.UnixMilli() <= 0 {
+		return 0
+	}
+	return uint64(now.UnixMilli())
+}
+
+func dictionarySyncReleasedAt(requests []uint64, nowMS, allowed uint64) uint64 {
+	active := make([]uint64, 0, len(requests))
+	for _, at := range requests {
+		if at > nowMS {
+			at = nowMS
+		}
+		if nowMS-at < dictionarySyncWindowMS {
+			active = append(active, at)
+		}
+	}
+	if uint64(len(active)) <= allowed {
+		return nowMS
+	}
+	for index := 1; index < len(active); index++ {
+		for position := index; position > 0 && active[position] < active[position-1]; position-- {
+			active[position], active[position-1] = active[position-1], active[position]
+		}
+	}
+	return active[len(active)-int(allowed)-1] + dictionarySyncWindowMS
+}
+
+func dictionarySyncScheduleBudgetWait(schedule dictionarySyncLocalStateSchedule, nowMS uint64, joined bool) any {
+	chargeAutomatic := joined
+	total := dictionarySyncReleasedAt(schedule.Requests, nowMS, dictionarySyncManualRequests-dictionarySyncMinRunRequests)
+	until := total
+	if chargeAutomatic {
+		automatic := dictionarySyncReleasedAt(schedule.AutomaticRequests, nowMS, dictionarySyncAutomaticRequests-dictionarySyncMinRunRequests)
+		if automatic > until {
+			until = automatic
+		}
+	}
+	if schedule.LastError != nil && *schedule.LastError == "dictionary_sync_rate_limited" {
+		retryAt := schedule.RetryAtMS
+		maxRetry := nowMS + dictionarySyncWindowMS
+		if retryAt > maxRetry {
+			retryAt = maxRetry
+		}
+		if retryAt > until {
+			until = retryAt
+		}
+	}
+	if until <= nowMS {
+		return nil
+	}
+	return until
 }
 
 func dictionarySyncHasFields(raw json.RawMessage, fields ...string) (map[string]json.RawMessage, bool) {
@@ -611,7 +679,7 @@ func dictionarySyncHasFields(raw json.RawMessage, fields ...string) (map[string]
 }
 
 func dictionarySyncStateShape(raw json.RawMessage, state dictionarySyncLocalState) bool {
-	object, ok := dictionarySyncHasFields(raw, "format", "device", "clock", "schedule")
+	object, ok := dictionarySyncHasFields(raw, "format", "device", "clock")
 	if !ok {
 		return false
 	}
@@ -658,7 +726,7 @@ func dictionarySyncStateShape(raw json.RawMessage, state dictionarySyncLocalStat
 	return true
 }
 
-func dictionarySyncLocalStateStatus(request dictionarySyncBoundaryRequest) ([]byte, bool) {
+func dictionarySyncLocalStateStatus(request dictionarySyncBoundaryRequest, nowMS uint64) ([]byte, bool) {
 	if !dictionarySyncOptionsConfigured(request) {
 		return nil, false
 	}
@@ -702,7 +770,7 @@ func dictionarySyncLocalStateStatus(request dictionarySyncBoundaryRequest) ([]by
 	if sjson.Unmarshal(stored.State, &state) != nil || !dictionarySyncStateShape(stored.State, state) {
 		return nil, false
 	}
-	value, handled := dictionarySyncLocalStateView(state)
+	value, handled := dictionarySyncLocalStateView(state, nowMS)
 	if !handled {
 		return nil, false
 	}
