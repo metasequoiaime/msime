@@ -687,7 +687,7 @@ func dictionarySyncParseLedger(ledger *dictionarySyncLedger) (map[dictionarySync
 		if !dictionarysync.ValidHLC(hlc) || seq > ledger.Seq || writer >= uint64(len(ledger.Replica.Writers)) {
 			return nil, false
 		}
-		if key.Kind == "wubixsj" || !dictionarySyncKnownLedgerKind(key.Kind) {
+		if !dictionarysync.IsSyncedKind(key.Kind) {
 			continue
 		}
 		if !dictionarysync.ValidWordKey(dictionarysync.WordKey{Kind: key.Kind, Code: key.Code, Word: key.Word}) {
@@ -699,15 +699,6 @@ func dictionarySyncParseLedger(ledger *dictionarySyncLedger) (map[dictionarySync
 		records[key] = dictionarySyncRecord{Live: live, HLC: hlc, Device: ledger.Replica.Writers[writer]}
 	}
 	return records, true
-}
-
-func dictionarySyncKnownLedgerKind(kind string) bool {
-	switch kind {
-	case "pinyin", "cantonese", "english", "quick", "wubi", "wubi98":
-		return true
-	default:
-		return false
-	}
 }
 
 func dictionarySyncLocalStateView(state dictionarySyncLocalState, nowMS uint64) (map[string]any, bool) {
@@ -750,12 +741,11 @@ func dictionarySyncLocalStateView(state dictionarySyncLocalState, nowMS uint64) 
 		for key := range keys {
 			live := false
 			record, hasRecord := records[key]
-			if hasRecord {
-				live = record.Live
-			}
-			if pending, hasPending := outbox[key]; hasPending && (!hasRecord || dictionarysync.PendingWins(dictionarysync.Record{Live: record.Live, HLC: record.HLC, Device: record.Device}, dictionarysync.Pending{Live: pending.Live, HLC: pending.HLC}, state.Device)) {
-				live = pending.Live
-			}
+			pending, hasPending := outbox[key]
+			live = dictionarysync.EffectiveLive(
+				dictionarysync.Record{Live: record.Live, HLC: record.HLC, Device: record.Device}, hasRecord,
+				dictionarysync.Pending{Live: pending.Live, HLC: pending.HLC}, hasPending, state.Device,
+			)
 			_, wasApplied := applied[key]
 			if live != wasApplied {
 				pendingApply++

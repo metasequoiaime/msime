@@ -27,3 +27,15 @@ func TestPendingWinsUsesTimestampDeviceAndLiveTieBreaks(t *testing.T) {
 		t.Fatal("older pending value won")
 	}
 }
+
+func TestEffectiveLiveHandlesMissingRecordsAndPendingWins(t *testing.T) {
+	if !EffectiveLive(Record{}, false, Pending{Live: true}, true, "device") {
+		t.Fatal("a pending addition did not create a live word")
+	}
+	if !EffectiveLive(Record{Live: true, HLC: MinHLC, Device: "b"}, true, Pending{Live: false, HLC: MinHLC}, true, "a") {
+		t.Fatal("a losing pending deletion changed the live state")
+	}
+	if EffectiveLive(Record{Live: true, HLC: MinHLC, Device: "a"}, true, Pending{Live: false, HLC: MinHLC + 1}, true, "a") {
+		t.Fatal("newer pending deletion did not win")
+	}
+}
