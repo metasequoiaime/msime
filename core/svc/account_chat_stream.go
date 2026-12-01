@@ -88,7 +88,7 @@ func accountChatStream(r *Request, d *Deps) []byte {
 		return Err(account.Invalid.Code(), nil)
 	}
 	if request.SessionStore != nil {
-		return accountChatStreamRust(r, d.Rust)
+		return accountChatStreamStore(r, d, request)
 	}
 	directory := *request.Directory
 	if request.LegacyDirectory != nil {
@@ -130,6 +130,51 @@ func accountChatStream(r *Request, d *Deps) []byte {
 		deltas = r.Job.Delta
 	}
 	reply, err := api.ChatStreamDetailed(streamCtx, request.Messages, request.Model, access.AccessToken, deltas)
+	if err != nil {
+		return Err(accountAccessTokenError(err), nil)
+	}
+	return OK(reply)
+}
+
+func accountChatStreamStore(r *Request, d *Deps, request accountChatStreamRequest) []byte {
+	if d.Network == nil {
+		return Err(account.Unavailable.Code(), nil)
+	}
+	api, err := account.NewClient(d.Network)
+	if err != nil {
+		return Err(accountAccessTokenError(err), nil)
+	}
+	defer api.Close()
+	streamCtx, finish, err := accountChatStreamRequests.Begin(r.Ctx, request.RequestID)
+	if err != nil {
+		return Err(accountAccessTokenError(err), nil)
+	}
+	defer finish()
+	access, err := communityStoreAccessToken(streamCtx, d.Rust, *request.SessionStore, nil)
+	if err == account.Unauthorized {
+		if ensureErr := aiSkinEnsureAnonymous(streamCtx, d.Rust, *request.SessionStore); ensureErr != nil {
+			return Err(accountAccessTokenError(ensureErr), nil)
+		}
+		access, err = communityStoreAccessToken(streamCtx, d.Rust, *request.SessionStore, nil)
+	}
+	if err != nil {
+		return Err(accountAccessTokenError(err), nil)
+	}
+	var deltas func(string)
+	if r.Job != nil {
+		deltas = r.Job.Delta
+	}
+	reply, err := api.ChatStreamDetailed(streamCtx, request.Messages, request.Model, access.AccessToken, deltas)
+	if failure, ok := err.(account.Failure); ok && failure.IsUnauthorized() {
+		replacement, replacementErr := communityStoreAccessToken(streamCtx, d.Rust, *request.SessionStore, &access.AccessToken)
+		if replacementErr != nil {
+			return Err(accountAccessTokenError(replacementErr), nil)
+		}
+		if replacement.UserID != access.UserID {
+			return Err(account.Cancelled.Code(), nil)
+		}
+		reply, err = api.ChatStreamDetailed(streamCtx, request.Messages, request.Model, replacement.AccessToken, deltas)
+	}
 	if err != nil {
 		return Err(accountAccessTokenError(err), nil)
 	}

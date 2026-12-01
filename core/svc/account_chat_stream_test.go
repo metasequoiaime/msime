@@ -2,6 +2,8 @@ package svc
 
 import (
 	"context"
+	"io"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -57,6 +59,25 @@ func TestAccountChatStreamWithoutNetworkDoesNotCallRustFallback(t *testing.T) {
 		if string(raw) != `{"error":"account_unavailable","ok":false}` {
 			t.Fatalf("params=%s response = %s", params, raw)
 		}
+	}
+}
+
+func TestAccountChatStreamSessionStoreUsesGoSSE(t *testing.T) {
+	network := pluginInstallTestNetwork(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != "/v1/chat/completions" {
+			t.Fatalf("unexpected chat request: %s %s", r.Method, r.URL.Path)
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		_, _ = io.WriteString(w, `data: {"choices":[{"delta":{"content":"合成"}}]}
+
+data: [DONE]
+
+`)
+	})
+	rust := &communityStoreRustFake{}
+	raw := accountChatStream(&Request{Ctx: context.Background(), Method: "account_chat_stream", Params: []byte(`{"session_store":7,"request_id":"synthetic-stream","messages":[{"role":"user","content":"合成"}],"model":"synthetic-model"}`)}, &Deps{Network: network, Rust: rust})
+	if !strings.Contains(string(raw), `"合成"`) || !rust.called("account_access_token") || rust.called("account_chat_stream") {
+		t.Fatalf("response=%s calls=%v", raw, rust.calls)
 	}
 }
 
