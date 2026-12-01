@@ -126,3 +126,16 @@ func TestRecordSuccessClearsNetworkFailureAndTracksPush(t *testing.T) {
 		t.Fatalf("deferred state = %#v", state)
 	}
 }
+
+func TestNextCheckCombinesPullPushBudgetAndApplyRetry(t *testing.T) {
+	now := uint64(2_000_000_000_000)
+	state := Schedule{LastPullMS: now, LastChangeMS: now, DirtySinceMS: now, ApplyRetryAtMS: now + 2_000}
+	if got := state.NextCheckMS(now, true, true, true); got != 2_000 {
+		t.Fatalf("next check = %d", got)
+	}
+	state.ApplyRetryAtMS = 0
+	state.LastPullMS = now - PullIntervalMS
+	if got := state.NextCheckMS(now, false, false, true); got != 1_000 {
+		t.Fatalf("due next check = %d", got)
+	}
+}
