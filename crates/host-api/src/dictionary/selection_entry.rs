@@ -29,7 +29,7 @@ fn selection_word(text: &str) -> Result<&str, &'static str> {
     Ok(word)
 }
 
-/// 这个词该加进哪一类个人词条：全是英文字母（可带 `-`、`'`）的加成英文词；其余的按当前方案，五笔方案按所选的五笔版本，别的方案都加成拼音词。
+/// 这个词该加进哪一类个人词条：全是英文字母（可带 `-`、`'`）的加成英文词；其余的按当前方案，五笔方案按所选的五笔版本，粤语方案加成粤拼词（粤语方案只读粤拼个人词库，加成拼音词它查不到），别的方案都加成拼音词。
 pub(crate) fn selection_kind(word: &str, scheme: InputScheme, profile: WubiProfile) -> Kind {
     if english_code_is_well_formed(word) && word.bytes().any(|byte| byte.is_ascii_alphabetic()) {
         return Kind::English;
@@ -38,6 +38,7 @@ pub(crate) fn selection_kind(word: &str, scheme: InputScheme, profile: WubiProfi
         (InputScheme::Wubi, WubiProfile::Wubi86) => Kind::Wubi,
         (InputScheme::Wubi, WubiProfile::Wubi98) => Kind::Wubi98,
         (InputScheme::Wubi, WubiProfile::WubiXsj) => Kind::Wubixsj,
+        (InputScheme::Cantonese, _) => Kind::Cantonese,
         _ => Kind::Pinyin,
     }
 }
@@ -51,7 +52,7 @@ fn engine_wubi_profile(kind: Kind) -> Option<msime_engine::WubiProfileKind> {
     }
 }
 
-/// 回答 `{kind, key, value}`：`value` 是收好的词，`key` 是建议的编码，查不到可靠的编码时是空串，由用户在窗口里填。选中的文字收不成一个词（没选、跨行、过长）时 `value` 和 `key` 都是空串，`kind` 仍按方案给，宿主照样打开空白的添加窗口，让按下快捷键总有回应。`scheme` 是宿主当前所在的方案，缺省时用偏好里的方案。
+/// 回答 `{kind, key, value}`：`value` 是收好的词，`key` 是建议的编码，查不到可靠的编码时是空串，由用户在窗口里填；粤拼词没有可靠的逐字粤拼来源，编码总是空串。选中的文字收不成一个词（没选、跨行、过长）时 `value` 和 `key` 都是空串，`kind` 仍按方案给，宿主照样打开空白的添加窗口，让按下快捷键总有回应。`scheme` 是宿主当前所在的方案，缺省时用偏好里的方案。
 pub(crate) fn selection_entry_json(
     preferences: &Preferences,
     options: &msime_engine::host::EngineOptions,
@@ -110,9 +111,13 @@ mod tests {
         assert!(kind("水杉", Wubi, WubiProfile::Wubi86) == Kind::Wubi);
         assert!(kind("水杉", Wubi, WubiProfile::Wubi98) == Kind::Wubi98);
         assert!(kind("水杉", Wubi, WubiProfile::WubiXsj) == Kind::Wubixsj);
-        for scheme in [Quanpin, Shuangpin, Cantonese, Japanese] {
+        for scheme in [Quanpin, Shuangpin, Japanese] {
             assert!(kind("水杉", scheme, WubiProfile::Wubi86) == Kind::Pinyin);
         }
+        // 粤语方案只读粤拼个人词库，五笔版本的偏好不影响它。
+        assert!(kind("水杉", Cantonese, WubiProfile::Wubi86) == Kind::Cantonese);
+        assert!(kind("水杉", Cantonese, WubiProfile::Wubi98) == Kind::Cantonese);
+        assert!(kind("e-mail", Cantonese, WubiProfile::Wubi86) == Kind::English);
         assert!(kind("don't", Wubi, WubiProfile::Wubi86) == Kind::English);
         assert!(kind("e-mail", Quanpin, WubiProfile::Wubi86) == Kind::English);
         // 不全是字母的，或只有符号的，不当英文词。

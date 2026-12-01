@@ -11,8 +11,12 @@ struct Kind {
   const char *id;
   const char *title;
 };
-inline constexpr std::array<Kind, 5> kKinds{{
-    {"pinyin", "拼音"}, {"wubi", "五笔86"}, {"wubi98", "五笔98"}, {"wubixsj", "新世纪五笔"}, {"english", "英文"}}};
+inline constexpr std::array<Kind, 6> kKinds{{{"pinyin", "拼音"},
+                                             {"wubi", "五笔86"},
+                                             {"wubi98", "五笔98"},
+                                             {"wubixsj", "新世纪五笔"},
+                                             {"english", "英文"},
+                                             {"cantonese", "粤拼"}}};
 
 // 共享层建议的种类在下拉框里的位置；不认识的种类落到拼音。
 inline std::size_t kind_index(std::string_view id) {
@@ -33,6 +37,7 @@ inline const char *error_message(std::string_view code, std::string_view kind) {
     if (kind == "pinyin") return "拼音必须由完整音节组成，音节数需与汉字数一致，例如“你好”填 nihao 或 ni'hao。";
     if (kind == "wubi" || kind == "wubi98" || kind == "wubixsj") return "五笔编码须为 1 到 4 个字母。";
     if (kind == "english") return "英文编码只能包含字母、连字符和撇号。";
+    if (kind == "cantonese") return "粤语编码要写成不带声调的粤拼，每个字一个音节、用空格分开，音节数需与字数一致，例如“你好”填 nei hou。";
     return "编码格式不正确。";
   }
   if (code == "dictionary_invalid_word") return "词条为空、过长或含控制字符，或权重超出 1 到 100000000 的范围。";

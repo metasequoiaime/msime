@@ -1855,6 +1855,15 @@ fn selection_entry_suggests_the_kind_and_code_for_the_current_scheme_without_wri
         .unwrap(),
         json!({ "kind": "pinyin", "key": "shui'shan", "value": "水杉" })
     );
+    // 粤语方案加成粤拼词，粤语方案查得到；没有可靠的粤拼来源，编码留给用户填。
+    assert_eq!(
+        answer(
+            &wubi,
+            json!({ "operation": "selection_entry", "text": "水杉", "scheme": "cantonese" })
+        )
+        .unwrap(),
+        json!({ "kind": "cantonese", "key": "", "value": "水杉" })
+    );
     let pinyin =
         serde_json::to_value(msime_client_core::preferences::Preferences::default()).unwrap();
     assert_eq!(
