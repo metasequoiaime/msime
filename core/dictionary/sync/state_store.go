@@ -1,0 +1,114 @@
+package sync
+
+import (
+	"encoding/json"
+	"errors"
+	"sort"
+
+	"msime/core/base/sjson"
+)
+
+type StateFile struct {
+	raw     persistedState
+	Capture CaptureState
+}
+
+// LoadStateFile 读取状态并保留账本、密钥和调度字段，供本地状态更新后原样写回。
+func LoadStateFile(data []byte) (*StateFile, error) {
+	capture, err := LoadCaptureState(data)
+	if err != nil {
+		return nil, err
+	}
+	var raw persistedState
+	if sjson.Unmarshal(data, &raw) != nil {
+		return nil, errors.New("invalid dictionary sync state")
+	}
+	return &StateFile{raw: raw, Capture: capture}, nil
+}
+
+// Update 将 capture/apply 变更写入状态文档，保留未参与本地步骤的账本和运行元数据。
+func (file *StateFile) Update(state CaptureState) error {
+	file.Capture = state
+	file.raw.Device = state.Device
+	file.raw.Clock = state.Clock.Last
+	file.raw.Outbox = encodeOutbox(state.Outbox)
+	file.raw.Applied = encodeApplied(state.Applied)
+	file.raw.Unappliable = encodeUnappliable(state.Unappliable)
+	if state.Guard == nil {
+		file.raw.Guard = nil
+	} else {
+		file.raw.Guard = &persistedGuard{Deletions: uint64(state.Guard.Deletions)}
+	}
+	return nil
+}
+
+func (file *StateFile) Marshal() ([]byte, error) {
+	return sjson.Marshal(file.raw)
+}
+
+func encodeOutbox(outbox map[WordKey]Pending) [][]json.RawMessage {
+	keys := sortedWordKeys(outbox)
+	result := make([][]json.RawMessage, 0, len(keys))
+	for _, key := range keys {
+		result = append(result, []json.RawMessage{marshalRaw([]string{key.Kind, key.Code, key.Word}), marshalRaw(struct {
+			Live bool   `json:"live"`
+			HLC  uint64 `json:"hlc"`
+		}{Live: outbox[key].Live, HLC: outbox[key].HLC})})
+	}
+	return result
+}
+
+func encodeApplied(applied map[WordKey]struct{}) *[][]json.RawMessage {
+	if applied == nil {
+		return nil
+	}
+	keys := sortedWordKeys(applied)
+	result := make([][]json.RawMessage, 0, len(keys))
+	for _, key := range keys {
+		result = append(result, []json.RawMessage{marshalRaw(key.Kind), marshalRaw(key.Code), marshalRaw(key.Word)})
+	}
+	return &result
+}
+
+func encodeUnappliable(values map[WordKey]SharedVersion) [][]json.RawMessage {
+	keys := sortedWordKeys(values)
+	result := make([][]json.RawMessage, 0, len(keys))
+	for _, key := range keys {
+		version := values[key]
+		result = append(result, []json.RawMessage{marshalRaw([]string{key.Kind, key.Code, key.Word}), marshalRaw([]any{version.HLC, version.Device})})
+	}
+	return result
+}
+
+func sortedWordKeys(values any) []WordKey {
+	keys := make([]WordKey, 0)
+	switch typed := values.(type) {
+	case map[WordKey]Pending:
+		for key := range typed {
+			keys = append(keys, key)
+		}
+	case map[WordKey]struct{}:
+		for key := range typed {
+			keys = append(keys, key)
+		}
+	case map[WordKey]SharedVersion:
+		for key := range typed {
+			keys = append(keys, key)
+		}
+	}
+	sort.Slice(keys, func(i, j int) bool {
+		if keys[i].Kind != keys[j].Kind {
+			return keys[i].Kind < keys[j].Kind
+		}
+		if keys[i].Code != keys[j].Code {
+			return keys[i].Code < keys[j].Code
+		}
+		return keys[i].Word < keys[j].Word
+	})
+	return keys
+}
+
+func marshalRaw(value any) json.RawMessage {
+	data, _ := sjson.Marshal(value)
+	return data
+}
