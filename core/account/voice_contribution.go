@@ -154,3 +154,18 @@ func (s *Session) SubmitVoiceContribution(ctx context.Context, contribution Voic
 	}
 	return VoiceContributionResult{DurationMillis: contribution.durationMillis, ID: value.ID}, nil
 }
+
+func (c *BackendClient) SubmitVoiceContributionWithToken(ctx context.Context, contribution VoiceContribution, token string) (VoiceContributionResult, error) {
+	type receipt struct {
+		_  serde.Serde `serde:"AccountVoiceContributionReceipt"`
+		ID string      `serde:"id"`
+	}
+	result, err := sendAccountMultipart[receipt](ctx, c, "/v1/voice/contributions", token, contribution.form)
+	if err == nil && !text.IsLowerHex(result.ID, 64) {
+		err = Unavailable
+	}
+	if err != nil {
+		return VoiceContributionResult{}, err
+	}
+	return VoiceContributionResult{DurationMillis: contribution.durationMillis, ID: result.ID}, nil
+}

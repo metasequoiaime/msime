@@ -96,6 +96,26 @@ func TestVoiceContributionUsesAnonymousAccountAndWAVDuration(t *testing.T) {
 	}
 }
 
+func TestVoiceContributionSessionStoreUsesGo(t *testing.T) {
+	wav := credentialSilentWAV()
+	network := pluginInstallTestNetwork(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != "/v1/voice/contributions" {
+			t.Errorf("unexpected contribution request: %s %s", r.Method, r.URL.RequestURI())
+		}
+		w.WriteHeader(http.StatusCreated)
+		_, _ = io.WriteString(w, `{"id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}`)
+	})
+	rust := &communityStoreRustFake{}
+	params, err := sjson.Marshal(map[string]any{"session_store": uint64(7), "action": map[string]string{"operation": "voice_contribution", "language": "zh-CN", "provider": "synthetic", "transcript": "合成文本", "app_version": "1.2.3", "audio": base64.StdEncoding.EncodeToString(wav)}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: params}, &Deps{Network: network, Rust: rust})
+	if !strings.Contains(string(raw), `"id":"aaaaaaaa`) || rust.called("account") {
+		t.Fatalf("response=%s calls=%v", raw, rust.calls)
+	}
+}
+
 func TestVoiceContributionWithoutNetworkDoesNotCallRust(t *testing.T) {
 	fallback := &accountRustRecorder{}
 	params, err := sjson.Marshal(map[string]any{

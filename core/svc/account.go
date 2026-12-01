@@ -380,6 +380,9 @@ func accountRequestCallWithHost(r *Request, d *Deps, c *wire.Core) []byte {
 	if request.SessionStore != nil && (operation.Operation == "typing_upload_status" || operation.Operation == "typing_upload_set" || operation.Operation == "typing_upload") {
 		return accountTypingUploadStoreCall(r.Ctx, d, request.Action, *request.SessionStore)
 	}
+	if request.SessionStore != nil && operation.Operation == "voice_contribution" {
+		return accountVoiceContributionStoreCall(r, d, request.Action, *request.SessionStore)
+	}
 	if request.SessionStore != nil && operation.Operation == "download_link" {
 		return accountDownloadLinkStoreCall(r.Ctx, d, request.Action, *request.SessionStore)
 	}
