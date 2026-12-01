@@ -49,3 +49,20 @@ func TestRetryAtBoundedUsesErrorSpecificMaximum(t *testing.T) {
 		t.Fatalf("attention retry = %d", got)
 	}
 }
+
+func TestRecordFailureUsesRustBackoffSequence(t *testing.T) {
+	const now = uint64(2_000_000_000_000)
+	var state Schedule
+	if got := state.RecordFailure(now, ErrorUnavailable); got != now+60_000 || state.Failures != 1 {
+		t.Fatalf("first retry = %d failures=%d", got, state.Failures)
+	}
+	if got := state.RecordFailure(now, ErrorUnavailable); got != now+120_000 || state.Failures != 2 {
+		t.Fatalf("second retry = %d failures=%d", got, state.Failures)
+	}
+	if got := state.RecordFailure(now, ErrorRateLimited); got != now+WindowMS || state.Failures != 2 {
+		t.Fatalf("rate limit retry = %d failures=%d", got, state.Failures)
+	}
+	if got := state.RecordFailure(now, ErrorCorrupt); got != now+60*60*1000 {
+		t.Fatalf("attention retry = %d", got)
+	}
+}
