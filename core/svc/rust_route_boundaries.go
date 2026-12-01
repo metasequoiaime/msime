@@ -2,15 +2,10 @@ package svc
 
 import (
 	"context"
-	"crypto/ecdh"
-	"crypto/hmac"
 	"crypto/sha256"
-	"encoding/base64"
-	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -357,63 +352,16 @@ func dictionarySyncKeystoreMissingOrInvalid(request dictionarySyncBoundaryReques
 	digest.Write([]byte("\x00"))
 	digest.Write([]byte(options.Preferences.DictionarySyncWebDav.Username))
 	space := hex.EncodeToString(digest.Sum(nil)[:16])
-	return stored.Relay != configURL || stored.Space != space || !dictionarySyncKeystoreValid(stored.Keystore)
+	return stored.Relay != configURL || stored.Space != space || !dictionarysync.ValidKeystore(stored.Keystore)
 }
 
 func dictionarySyncKeystoreValid(value string) bool {
-	parts := strings.Split(value, ".")
-	if len(parts) != 2 && len(parts) != 4 || parts[0] != "v1" {
-		return false
-	}
-	secret, err := base64.RawURLEncoding.DecodeString(parts[1])
-	if err != nil || len(secret) != 32 {
-		return false
-	}
-	if len(parts) == 2 {
-		return true
-	}
-	if !dictionarysync.ValidLowerHex(parts[2], 32) {
-		return false
-	}
-	key, err := base64.RawURLEncoding.DecodeString(parts[3])
-	if err != nil || len(key) != 32 {
-		return false
-	}
-	extract := hmac.New(sha256.New, make([]byte, sha256.Size))
-	_, _ = extract.Write(key)
-	prk := extract.Sum(nil)
-	expand := hmac.New(sha256.New, prk)
-	_, _ = expand.Write([]byte("msime-clipboard-v1-key-id"))
-	_, _ = expand.Write([]byte{1})
-	derived := expand.Sum(nil)[:16]
-	return hmac.Equal([]byte(parts[2]), []byte(hex.EncodeToString(derived)))
+	return dictionarysync.ValidKeystore(value)
 }
 
 func dictionarySyncIdentityFromKeystore(value string) (dictionarySyncIdentity, bool) {
-	parts := strings.Split(value, ".")
-	if len(parts) != 2 && len(parts) != 4 || parts[0] != "v1" {
-		return dictionarySyncIdentity{}, false
-	}
-	secret, err := base64.RawURLEncoding.DecodeString(parts[1])
-	if err != nil || len(secret) != 32 {
-		return dictionarySyncIdentity{}, false
-	}
-	private, err := ecdh.X25519().NewPrivateKey(secret)
-	if err != nil {
-		return dictionarySyncIdentity{}, false
-	}
-	public := private.PublicKey().Bytes()
-	digest := sha256.Sum256(public)
-	codeDigest := sha256.Sum256(append([]byte("msime-clipboard-v1-code"), public...))
-	codeNumber := binary.BigEndian.Uint64(codeDigest[:8]) % 10_000_000_000_000_000
-	identity := dictionarySyncIdentity{
-		DeviceID: hex.EncodeToString(digest[:16]),
-		Code:     fmt.Sprintf("%04d %04d %04d %04d", codeNumber/1_000_000_000_000, codeNumber/100_000_000%10_000, codeNumber/10_000%10_000, codeNumber%10_000),
-	}
-	if len(parts) == 4 && dictionarySyncKeystoreValid(value) {
-		identity.Approved = true
-	}
-	return identity, true
+	identity, ok := dictionarysync.IdentityFromKeystore(value)
+	return dictionarySyncIdentity(identity), ok
 }
 
 func dictionarySyncLocalIdentity(request dictionarySyncBoundaryRequest) (dictionarySyncIdentity, bool) {
