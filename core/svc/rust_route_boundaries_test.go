@@ -219,3 +219,33 @@ func TestDictionarySyncStatusKeepsRustForExistingLocalState(t *testing.T) {
 		t.Fatal("existing local status did not keep Rust fallback")
 	}
 }
+
+func TestDictionarySyncRunWithoutIdentityUsesGoWhenStateIsUninitialized(t *testing.T) {
+	fake := &remainingRustFake{}
+	directory := t.TempDir()
+	options := dictionaryTestOptions(t)
+	preferences := prefs.DefaultPreferences()
+	preferences.DictionarySyncWebDav.URL = "https://dav.example.test/dav"
+	preferences.DictionarySyncWebDav.Username = "synthetic@example.test"
+	preferences.DictionarySyncWebDav.Password = "synthetic-password"
+	options["preferences"] = preferences
+	createIdentity := false
+	params, err := json.Marshal(map[string]any{
+		"host_options": options, "account_directory": directory, "create_identity": createIdentity,
+		"action": map[string]any{"operation": "run", "trigger": "periodic"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw := dictionarySyncBoundary(&Request{Ctx: context.Background(), Method: "dictionary_sync", Params: params}, &Deps{Rust: fake})
+	var envelope struct {
+		OK    bool           `json:"ok"`
+		Value map[string]any `json:"value"`
+	}
+	if err := json.Unmarshal(raw, &envelope); err != nil || !envelope.OK || envelope.Value["error"] != "clipboard_identity_missing" || envelope.Value["network"] != false {
+		t.Fatalf("run = %s, err=%v", raw, err)
+	}
+	if fake.called("dictionary_sync") {
+		t.Fatal("missing identity run called Rust")
+	}
+}
