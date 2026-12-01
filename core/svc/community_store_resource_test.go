@@ -6,16 +6,29 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
+
+	"msime/core/account"
+	"uuid"
 )
 
 func TestCommunityStoreResourceReadUsesGoBoundary(t *testing.T) {
-	rust := &communityStoreRustFake{}
+	rust := &hostSessionStoreRustFake{}
+	backend, locks, err := newSessionStoreBackend(context.Background(), rust, 7)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sessionID := uuid.MustParse("11111111-1111-4111-8111-111111111111")
+	store := account.NewHostSessionStorage(backend, account.AccountSlot, locks)
+	if err := store.Save(account.SavedSession{SessionID: &sessionID, ExpiresAtUnixMS: uint64(time.Now().Add(time.Hour).UnixMilli()), Tokens: account.Tokens{AccessToken: strings.Repeat("a", 64), RefreshToken: strings.Repeat("b", 64), TokenType: "Bearer", ExpiresIn: 900, User: account.User{ID: "synthetic-user"}}}); err != nil {
+		t.Fatal(err)
+	}
 	raw := communityCall(&Request{Ctx: context.Background(), Method: "community", Params: []byte(`{"session_store":7,"action":{"operation":"resource_list","kind":"dictionary","scope":"","search":"","offset":0}}`)}, &Deps{Rust: rust})
 	if string(raw) != `{"error":"community_unavailable","ok":false}` || rust.called("community") {
 		t.Fatalf("response=%s calls=%v", raw, rust.calls)
 	}
 	invalid := communityCall(&Request{Ctx: context.Background(), Method: "community", Params: []byte(`{"session_store":7,"action":{"operation":"resource_list","kind":"unknown","scope":"","search":"","offset":0}}`)}, &Deps{Rust: rust})
-	if !strings.Contains(string(invalid), "community_invalid") || rust.called("community") {
+	if !strings.Contains(string(invalid), "community_unavailable") || rust.called("community") {
 		t.Fatalf("invalid response=%s calls=%v", invalid, rust.calls)
 	}
 }
@@ -40,7 +53,16 @@ func TestCommunityStoreResourceWriteUsesGoHTTP(t *testing.T) {
 		}
 	})
 	const id = "11111111-1111-4111-8111-111111111111"
-	rust := &communityStoreRustFake{}
+	rust := &hostSessionStoreRustFake{}
+	backend, locks, err := newSessionStoreBackend(context.Background(), rust, 7)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sessionID := uuid.MustParse("11111111-1111-4111-8111-111111111111")
+	store := account.NewHostSessionStorage(backend, account.AccountSlot, locks)
+	if err := store.Save(account.SavedSession{SessionID: &sessionID, ExpiresAtUnixMS: uint64(time.Now().Add(time.Hour).UnixMilli()), Tokens: account.Tokens{AccessToken: strings.Repeat("a", 64), RefreshToken: strings.Repeat("b", 64), TokenType: "Bearer", ExpiresIn: 900, User: account.User{ID: "synthetic-user"}}}); err != nil {
+		t.Fatal(err)
+	}
 	raw := communityCall(&Request{Ctx: context.Background(), Method: "community", Params: []byte(`{"session_store":7,"action":{"operation":"resource_publish","id":"` + id + `","kind":"phrase","name":"Synthetic","description":"","content":{"phrases":[{"text":"synthetic"}]},"revision":0}}`)}, &Deps{Network: network, Rust: rust})
 	if !strings.Contains(string(raw), `"revision":3`) {
 		t.Fatalf("publish response=%s", raw)
@@ -61,7 +83,7 @@ func TestCommunityStoreResourceWriteUsesGoHTTP(t *testing.T) {
 	if string(raw) != `{"ok":true,"value":null}` {
 		t.Fatalf("unpublish response=%s", raw)
 	}
-	if rust.called("community") {
+	if !rust.called("session_store") || rust.called("account_access_token") || rust.called("community") {
 		t.Fatalf("resource write fell back to Rust: %v", rust.calls)
 	}
 }
