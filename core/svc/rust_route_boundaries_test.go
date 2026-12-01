@@ -72,9 +72,7 @@ func TestRemainingRustRoutesUseGoBoundaries(t *testing.T) {
 	c := wire.New(wire.Options{})
 	defer c.Close()
 	rustRouteBoundariesRegister(c, &Deps{Rust: fake})
-	for _, method := range []string{
-		"community",
-	} {
+	for _, method := range []string{"community"} {
 		raw, err := c.Call(context.Background(), method, []byte(`{}`))
 		if err != nil || string(raw) != `{"ok":true,"value":{"from":"rust"}}` {
 			t.Fatalf("%s = %s, err=%v", method, raw, err)
@@ -84,7 +82,7 @@ func TestRemainingRustRoutesUseGoBoundaries(t *testing.T) {
 		}
 	}
 	for _, method := range []string{"dictionary_sync"} {
-		result := remainingJobResult(t, c, method, map[string]any{})
+		result := remainingJobResult(t, c, method, map[string]any{"host_options": "/synthetic/options.json", "account_directory": "/synthetic/account", "action": map[string]any{"operation": "status"}})
 		if !bytes.Contains(result, []byte(`"ok":true`)) {
 			t.Fatalf("job.result %s = %s", method, result)
 		}
@@ -149,7 +147,7 @@ func TestRemainingRustRoutesReportUnavailableWithoutFallback(t *testing.T) {
 			t.Fatalf("%s = %s, err=%v", method, raw, err)
 		}
 	}
-	raw := remainingJobResult(t, c, "dictionary_sync", map[string]any{})
+	raw := remainingJobResult(t, c, "dictionary_sync", map[string]any{"host_options": "/synthetic/options.json", "account_directory": "/synthetic/account", "action": map[string]any{"operation": "status"}})
 	if string(raw) != `{"ok":true,"value":{"error":"host_unavailable","ok":false}}` {
 		t.Fatalf("dictionary_sync = %s", raw)
 	}

@@ -19,4 +19,4 @@ Go 注册并接管 `ai_skin_cancel`、`ai_skin_generate`、`ai_skin_job`、`clou
 
 ## Consequences
 
-生产默认调用先经过 Go 路由，Rust 仍是剩余业务的 fallback owner。请求错误和缺少 fallback 的 Go envelope 已有合成测试，方法描述和六平台路由表同步更新。完整 Rust 业务删除、dictionary_sync、community、Engine 其他迁移和真实网络或设备验收仍属于后续工作。
+生产默认调用先经过 Go 路由，Rust 仍是剩余业务的 fallback owner。请求错误和缺少 fallback 的 Go envelope 已有合成测试，方法描述和六平台路由表同步更新。`dictionary_sync` 的必填字段、绝对账号目录和请求大小边界也在 Go 路由先行校验，再交给 Rust 的 WebDAV 业务实现。完整 Rust 业务删除、dictionary_sync、community、Engine 其他迁移和真实网络或设备验收仍属于后续工作。
