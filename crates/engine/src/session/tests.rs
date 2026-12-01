@@ -10734,7 +10734,13 @@ fn clipboard_command_rows_replace_fallback_preserve_full_commits_and_stay_non_le
 
     type_text(&mut session, "nihao");
     assert_eq!(session.select(0).commit.as_deref(), Some("你好"));
+    // 普通输入的异步学习先写完，再取剪贴板操作之前的日志基线。
+    crate::user_dictionary::ngram_store::flush_journal(&fixture.journal()).unwrap();
     let journal_before = journal_rows(&fixture.journal());
+    assert!(
+        journal_before > 0,
+        "普通输入必须已留下学习记录，才能验证剪贴板操作不新增记录"
+    );
     let dictionary_before = std::fs::read(fixture.main_db()).unwrap();
 
     // 两条长剪贴板文本截断后预览完全相同，但各自保留不同的完整原文。
@@ -10805,6 +10811,8 @@ fn clipboard_command_rows_replace_fallback_preserve_full_commits_and_stay_non_le
     assert_eq!(result.commit.as_deref(), Some(second_full.as_str()));
     assert_eq!(result.diagnostic, None);
     assert_eq!(session.snapshot().local_mode, LocalInputMode::None);
+    // 写完本次操作可能留下的队列，确保“不学习”也覆盖延后落盘的记录。
+    crate::user_dictionary::ngram_store::flush_journal(&fixture.journal()).unwrap();
     assert_eq!(journal_rows(&fixture.journal()), journal_before);
     assert_eq!(std::fs::read(fixture.main_db()).unwrap(), dictionary_before);
 

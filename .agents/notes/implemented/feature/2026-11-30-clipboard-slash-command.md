@@ -60,6 +60,9 @@ Status: implemented
 - `crates/input-runtime` 单测（`crates/input-runtime/src/tests/clipboard_commands.rs`）：验证派发时查询一次与旁路不重查、多种选词方式均上屏完整原文、不进 `ai_context`、`plugin_row = true`、`typing_statistics = false`、`script_conversion = false`、失焦提交原文 `/jtb`、`page_requests_translations() == false`。
 - `crates/host-api` 集成测试（`crates/host-api/src/tests/clipboard_commands.rs`）：经 C ABI 端到端验证置顶/最新排序、ASCII 大小写不敏感筛选（含截断后文本）、全角/繁体模式保留原文、密码/隐私/提权/未确认字段/隐私会话/预览会话与开关关闭的隐私门控、关闭脚本总开关仍可用、`msime_client_translation_query` 返回 `null`、`clipboard_history_path` 优先级。
 
+- **异步学习测试边界**：剪贴板“不学习”用例先上屏普通输入「你好」以建立个人上文。取日志基线前用 `flush_journal` 写完该夹具的队列，并确认普通输入已留下记录；剪贴板上屏后再写完队列并比较。否则前一次普通输入可能在基线之后异步落盘，把 `0 → 1` 误判成剪贴板学习；操作后也必须 flush，才能发现剪贴板误加入延后队列的真实回归。学习开关、个人上文及词频设置保持原有用例的启用状态。
 - 修补回归测试：宿主提供者验证连续关键字仅解析一次、仅 mtime/仅长度变化重载、路径/偏好/隐私变化失效、文件损坏/删除/符号链接替换不返回旧行；运行时验证提供者 panic 后派发标记复位，旁路不查询，下一次派发仍可用。
 - 本次 Linux 本机验证：`cargo test --locked -p msime-engine clipboard --lib`（3 条）、`cargo test --locked -p msime-input-runtime clipboard --lib`（4 条）、`cargo test --locked -p msime-host-api clipboard_command --lib`（6 条）全部通过；三个 crate 的 `cargo clippy --all-targets -- -D warnings`、Rust 格式检查、`pnpm run verify-notes` 和 `git diff --check` 通过。
 - `bash scripts/verify-local.sh --quick` 已运行但未通过：共享 Rust workspace 检查通过，Linux 设置壳缺少 GTK 3 的 `gdk-3.0.pc`，原生宿主 CMake 配置缺少 `cairo`。Android 设备测试入口因本机没有固定版本 NDK `28.2.13676358` 停止，未在模拟器验证文件读取；Linux 真实编辑器与其他平台设备验收也未完成，不能把上述单测视为设备验收。
+
+- CI 竞态修补验证：未等待普通输入的学习队列时，强制在比较前写盘可稳定复现 `1 != 0`；补齐基线前后同步后，`cargo test --locked -p msime-engine --lib` 默认并行整套通过（3342 条通过、59 条忽略）。
