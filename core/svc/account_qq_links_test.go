@@ -2,6 +2,7 @@ package svc
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -12,6 +13,28 @@ import (
 	"msime/core/account"
 	"msime/core/netx"
 )
+
+func TestAccountQqLinksSessionStoreUsesGo(t *testing.T) {
+	network := pluginInstallTestNetwork(t, func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method + " " + r.URL.Path {
+		case "GET /v1/users/me/qq-links":
+			_, _ = io.WriteString(w, `{"links":[{"id":"12","created_at":"2026-01-01T00:00:00Z"}]}`)
+		case "POST /v1/users/me/qq-links":
+			_, _ = io.WriteString(w, `{"id":"13","created_at":"2026-01-01T00:00:00Z"}`)
+		case "DELETE /v1/users/me/qq-links/12":
+			w.WriteHeader(http.StatusNoContent)
+		default:
+			t.Errorf("unexpected QQ request: %s %s", r.Method, r.URL.RequestURI())
+		}
+	})
+	for _, action := range []string{`{"operation":"qq_links"}`, `{"operation":"qq_link_redeem","code":"12-34 5678"}`, `{"operation":"qq_link_delete","id":"12"}`} {
+		rust := &communityStoreRustFake{}
+		raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":` + action + `}`)}, &Deps{Network: network, Rust: rust})
+		if strings.Contains(string(raw), `"error"`) || rust.called("account") {
+			t.Fatalf("action=%s response=%s calls=%v", action, raw, rust.calls)
+		}
+	}
+}
 
 func TestAccountQqLinksRejectInvalidRequestsBeforeRust(t *testing.T) {
 	network := netx.NewService(netx.Options{})
