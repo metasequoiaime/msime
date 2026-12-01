@@ -597,6 +597,8 @@ class CMetasequoiaIME : public ITfTextInputProcessorEx,
     bool _ApplyBackspaceHoldGuard(WPARAM wParam, LPARAM lParam);
     void _DispatchPreservedKey(_In_ ITfContext *pContext, REFGUID preservedKey, _Out_ BOOL *pIsEaten,
                                uint64_t expectedFocusGeneration, bool isPrevalidated, uint64_t deferredReplayToken = 0);
+    // 中日英循环里换方案的那一步（FanyImeProtocol::TrilingualCycleToJapanese / TrilingualCycleToChinese）发给 Server。
+    void _SendTrilingualCycleRequest(std::uint32_t keycode);
 
     // Input-mode hotkeys (Shift/Ctrl toggle, Ctrl+Alt+Space, Ctrl+Shift+Space,
     // Ctrl+., Ctrl+Shift+E) are detected from ITfKeyEventSink like

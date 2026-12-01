@@ -109,10 +109,11 @@ public:
   toggle_character_set(const FocusLease &lease,
                        const FanyImeNamedpipeData &packet, bool enabled,
                        const std::function<bool(bool)> &persist = {});
-  // Ctrl+Shift+J：开关打开且会话在中文状态时调用 `persist`，方案经偏好发布生效；不改组字。
+  // Ctrl+Shift+J：开关打开且会话在中文状态时调用 `persist`，方案经偏好发布生效；不改组字。中日英循环的请求传 `follows_input_mode = false`，只看开关（见 ReplyComposer::toggle_japanese）。
   std::optional<PendingReply>
   toggle_japanese(const FocusLease &lease, const FanyImeNamedpipeData &packet,
-                  bool enabled, const std::function<bool()> &persist = {});
+                  bool enabled, const std::function<bool()> &persist = {},
+                  bool follows_input_mode = true);
   std::optional<PendingReply>
   basic_key(const FocusLease &lease, const FanyImeNamedpipeData &packet,
             TsfPreeditStyle style,
@@ -155,6 +156,10 @@ public:
     check_thread();
     return japanese_toggle_shortcut_enabled_;
   }
+  bool trilingual_cycle_enabled() const {
+    check_thread();
+    return trilingual_cycle_enabled_;
+  }
   std::optional<PendingReply> navigate(const FocusLease &lease,
                                        const FanyImeNamedpipeData &packet,
                                        const NavigationBindings &bindings);
@@ -183,6 +188,8 @@ private:
   bool character_set_shortcut_enabled_ = true;
   // keybindings.toggle_japanese_ctrl_shift_j，缺省关。
   bool japanese_toggle_shortcut_enabled_ = false;
+  // keybindings.trilingual_cycle，缺省关。
+  bool trilingual_cycle_enabled_ = false;
   std::optional<PreferenceSnapshot> preferences_;
   bool quiesced_ = false;
   std::unordered_map<uint64_t, Client> clients_;

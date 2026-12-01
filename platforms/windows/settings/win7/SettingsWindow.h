@@ -16,7 +16,7 @@ void start_usage_reporting();
 // 控件标识也用于原生验收，操作实际 HWND 和工作线程，不绕过窗口事件。
 enum ControlId {
   page_body = 99, language_switch = 100, caps_lock, japanese_toggle, traditional_toggle, fullwidth_toggle,
-  reload_settings, page_tabs, status_text, reference_text, page_selector,
+  reload_settings, page_tabs, status_text, reference_text, page_selector, trilingual_cycle = 110,
   page_navigation = 120, page_heading, page_description, setup_state, setup_action,
   toolbar_enabled = 200, toolbar_language, toolbar_scheme, toolbar_fullwidth,
   toolbar_punctuation, toolbar_character_set, toolbar_emoji, toolbar_handwriting,

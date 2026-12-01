@@ -69,7 +69,7 @@ export function offersJapaneseToggle(host?: HostCapabilities): boolean {
   );
 }
 
-/** 中日英循环切换的开关只在宿主把它接进「切换中英文」、并且本版本同时提供中文方案和日语时显示。目前只有 macOS 接上。 */
+/** 中日英循环切换的开关只在宿主把它接进「切换中英文」、并且本版本同时提供中文方案和日语时显示。目前接上的是 macOS 和 Windows。 */
 export function offersTrilingualCycle(host?: HostCapabilities): boolean {
   if (!host?.trilingual_cycle) return false;
   const editionSchemes = host.edition?.input_schemes;

@@ -495,8 +495,10 @@ int main() {
   assert(body && language && caps);
 #if MSIME_EDITION_IS_FULL
   assert(GetDlgItem(body, japanese_toggle) != nullptr);
+  assert(GetDlgItem(body, trilingual_cycle) != nullptr);
 #else
   assert(GetDlgItem(body, japanese_toggle) == nullptr);
+  assert(GetDlgItem(body, trilingual_cycle) == nullptr);
 #endif
   pump_until([&] { return IsWindowEnabled(language) != FALSE; });
   assert(SendMessageW(caps, BM_GETCHECK, 0, 0) == BST_CHECKED);

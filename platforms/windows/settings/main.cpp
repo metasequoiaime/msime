@@ -16220,15 +16220,20 @@ private:
                                  doc.SetBoolean(key, value == choice);
                              }, false);
                            }));
-    // 和上面的切换键互不排斥：Caps Lock 是另加的一个键。说明与共享页 capsLockLanguageSwitchDescription 给 Windows 的相同。
-    bool_row(keys, 0xE8AB, L"单按 Caps Lock 切换中英文",
-             L"轻点 Caps Lock（300 毫秒内松开）切换中英文，不打开大写锁定；按住更久照常打开大写锁定，大写锁定开着时按一下照常关掉。",
-             L"keybindings.switch_language_caps_lock", false);
-    // 只有同时提供日语和中文方案的版本（full）有可切的两头；其他版本不显示，TIP 也不吃这个组合键。
+    // 只有同时提供日语和中文方案的版本（full）有可切的两头；其他版本不显示中英日循环和 Ctrl+Shift+J，TIP 也不按它们切换。
     const bool offers_chinese =
         edition_offers_scheme(L"quanpin") || edition_offers_scheme(L"shuangpin") ||
         edition_offers_scheme(L"wubi") || edition_offers_scheme(L"cantonese") ||
         edition_offers_scheme(L"zhuyin") || edition_offers_scheme(L"stroke");
+    // 和上面的「切换中英文」是同一组键，所以紧跟在下拉框后面；标题和说明与共享页 InputModeShortcutsSection 的「中英日循环切换」相同。
+    if (offers_chinese && edition_offers_scheme(L"japanese"))
+      bool_row(keys, 0xE8AB, L"中英日循环切换",
+               L"打开后上面的「切换中英文」快捷键按 中文 → 日文 → 英文 → 中文 依次切换，正在组字时先把已经打出来的原始字母上屏。英文模式下再按切换键回到中文；关着时这一组快捷键仍只在中文和英文之间切换。",
+               L"keybindings.trilingual_cycle", false);
+    // 和上面的切换键互不排斥：Caps Lock 是另加的一个键。说明与共享页 capsLockLanguageSwitchDescription 给 Windows 的相同。
+    bool_row(keys, 0xE8AB, L"单按 Caps Lock 切换中英文",
+             L"轻点 Caps Lock（300 毫秒内松开）切换中英文，不打开大写锁定；按住更久照常打开大写锁定，大写锁定开着时按一下照常关掉。",
+             L"keybindings.switch_language_caps_lock", false);
     if (offers_chinese && edition_offers_scheme(L"japanese"))
       bool_row(keys, 0xE8AB, L"Ctrl+Shift+J 在中文和日语之间切换",
                L"中文方案下按它切到日语，在日语里再按回到上次的中文方案；英文模式下交给应用。关着时这个组合键交给应用；浏览器里它是开发者工具或下载页的快捷键，打开后在浏览器里会被输入法占用。语言栏图标会变成「日」，系统的输入指示器仍显示中文。",

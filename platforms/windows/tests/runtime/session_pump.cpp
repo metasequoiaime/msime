@@ -620,6 +620,54 @@ void session_pump_tests(const std::string &options) {
     require(persist_calls == (enabled ? 2u : 0u));
     queue.stop();
   }
+  for (bool enabled : {false, true}) {
+    // 中日英循环的换方案请求走同一条路：开关关着时不调用 persist，开着时按 keycode 带上方向，Ctrl+Shift+J 的 persist 不被叫到；两种情况都回不带帧的 NoReply。
+    auto configured = nlohmann::json::parse(options);
+    configured["preferences"]["keybindings"]["trilingual_cycle"] = enabled;
+    FocusGate gate;
+    InputQueue queue(gate, 2, 8, configured.dump());
+    FixtureTransport transport;
+    transport.packets.resize(3);
+    transport.packets[1].keycode = FanyImeProtocol::TrilingualCycleToJapanese;
+    transport.packets[1].wch = 0;
+    transport.packets[1].modifiers_down = 0b11;
+    transport.packets[1].request_id = 2;
+    transport.packets[2] = transport.packets[1];
+    transport.packets[2].keycode = FanyImeProtocol::TrilingualCycleToChinese;
+    transport.packets[2].request_id = 3;
+    std::vector<bool> directions;
+    size_t japanese_toggles = 0, cycle_deliveries = 0;
+    const auto production = production_key_handler(
+        {},
+        [&] {
+          ++japanese_toggles;
+          return true;
+        },
+        [&](bool toward_japanese) {
+          directions.push_back(toward_japanese);
+          return true;
+        });
+    SessionPump::Presentation presentation;
+    presentation.delivered = [&](const FocusLease &, const PendingReply &reply,
+                                 const FanyImeNamedpipeData &packet) {
+      require(FanyImeProtocol::IsTrilingualCycleRequest(packet.keycode,
+                                                        packet.modifiers_down));
+      ++cycle_deliveries;
+      require(!reply.encoded);
+    };
+    SessionPump pump(
+        transport, queue, gate,
+        [&](InputState &state, const FocusLease &lease,
+            const FanyImeNamedpipeData &packet) {
+          return production(state, lease, packet);
+        },
+        [](const FocusRoute &, const FanyImeNamedpipeData &) { return true; },
+        presentation);
+    require(pump.run(transport.ticket) == PumpResult::Disconnected);
+    require(cycle_deliveries == 2 && japanese_toggles == 0);
+    require(directions == (enabled ? std::vector<bool>{true, false} : std::vector<bool>{}));
+    queue.stop();
+  }
   {
     FocusGate gate;
     InputQueue queue(gate, 2, 8, options);
