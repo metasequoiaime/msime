@@ -8,11 +8,11 @@ Status: implemented
 
 ## Decision
 
-`session_store` 的数据摘要读取由 Go 调用账号客户端并复用摘要校验。移动宿主没有目录模式的匿名语音会话，因此返回现有结果结构中的 `anonymous_voice: unknown`。Rust 只桥接 `account_access_token`。
+`session_store` 的数据摘要读取由 Go 调用账号客户端并复用摘要校验。Go 通过 `HostSessionStorage` 和 `session_store` wire 原语读取宿主登录会话，移动宿主没有目录模式的匿名语音会话，因此返回现有结果结构中的 `anonymous_voice: unknown`。
 
 ## Alternatives considered
 
-继续由 Rust 处理会保留重复网络 owner。把匿名语音本地存储和清理一起迁移会扩大边界，因此本切片只迁移登录账号的远端摘要。
+继续由 Rust 处理会保留重复网络 owner。把匿名语音本地存储和清理一起迁移会扩大边界，因此本切片只迁移登录账号的远端摘要；宿主会话则复用已有的 Go 存储适配器。
 
 ## Consequences
 
@@ -20,4 +20,4 @@ Status: implemented
 
 ## Verification
 
-新增合成 HTTPS 测试确认 `session_store` 数据摘要由 Go 处理且不调用 `account` Rust 回退。提交前运行 Go 测试、vet、笔记门禁和差异检查。
+新增合成 HTTPS 测试确认 `session_store` 数据摘要由 Go 处理，宿主会话通过 `session_store` 原语读取，且不调用 `account_access_token` 或 `account` Rust 回退。提交前运行定向 Go 测试、race、`go vet ./core/svc ./core/account`、`cargo check -p msime-host-api --quiet`、笔记门禁和差异检查。
