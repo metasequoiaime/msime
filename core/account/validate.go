@@ -151,6 +151,11 @@ func validateLoginRequest(challenge, credential string) error {
 	return nil
 }
 
+// ValidLoginCode 校验邮箱验证码登录的 challenge 和六位数字验证码。
+func ValidLoginCode(challenge, code string) bool {
+	return challenge != "" && text.IsBoundedText(challenge, 256) && len(code) == 6 && text.IsASCIIDigits(code)
+}
+
 // ValidLoginRequest 校验账号登录请求的 challenge 和凭据字段边界。
 func ValidLoginRequest(challenge, credential string) bool {
 	return validateLoginRequest(challenge, credential) == nil
