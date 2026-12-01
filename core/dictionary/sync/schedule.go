@@ -106,6 +106,23 @@ type Plan struct {
 	Push    bool
 }
 
+// NextCheckMS 返回宿主下一次应调用同步的延迟毫秒数。
+func (state Schedule) NextCheckMS(nowMS uint64, outbox, deferred, joined bool) uint64 {
+	charge := ChargeOf(TriggerPeriodic, joined)
+	due := max(state.LastPullMS+PullIntervalMS, state.RetryAtMS)
+	if push, ok := state.PushDue(outbox); ok {
+		due = min(due, max(push, state.RetryAtMS))
+	}
+	due = max(due, state.ReadyAt(nowMS, charge))
+	if deferred {
+		due = min(due, state.ApplyRetryAtMS)
+	}
+	if due <= nowMS {
+		return 1_000
+	}
+	return max(due-nowMS, uint64(1_000))
+}
+
 func (state Schedule) PushDue(outbox bool) (uint64, bool) {
 	if !outbox {
 		return 0, false
