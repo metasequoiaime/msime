@@ -7,14 +7,44 @@
 
 use crate::lifecycle::{TRAIT_ELEVATED, TRAIT_KNOWN, TRAIT_PRIVATE, TRAIT_SECURE};
 use msime_client_core::clipboard::ClipboardHistoryStore;
-use msime_engine::format_clipboard_preview;
+use msime_engine::{format_clipboard_preview, COMMAND_RESULT_LIMIT};
 use msime_input_runtime::{ClipboardCommandProvider, ClipboardCommandRow};
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::time::SystemTime;
 
-/// 与引擎 `local::command::RESULT_LIMIT` 对齐，避免读盘后构造多余候选。
-const MAX_RESULTS: usize = 18;
+#[derive(Debug, PartialEq, Eq)]
+struct HistoryVersion {
+    path: PathBuf,
+    modified: SystemTime,
+    len: u64,
+}
+
+impl HistoryVersion {
+    fn read(path: &Path) -> std::io::Result<Self> {
+        // 缓存命中也保留共享存储的符号链接检查，不沿替换后的链接重用旧历史。
+        if let Some(parent) = path
+            .parent()
+            .filter(|parent| !parent.as_os_str().is_empty())
+        {
+            msime_path_trust::reject_symlinked_components(parent)?;
+        }
+        msime_path_trust::reject_symlinked_components(path)?;
+        let metadata = std::fs::metadata(path)?;
+        Ok(Self {
+            path: path.to_owned(),
+            modified: metadata.modified()?,
+            len: metadata.len(),
+        })
+    }
+}
+
+#[derive(Debug)]
+struct CachedHistory {
+    version: HistoryVersion,
+    store: ClipboardHistoryStore,
+}
 
 /// 会话持有的剪贴板指令共享状态，由 `HostSession` 各生命周期与偏好入口更新。
 #[derive(Debug)]
@@ -28,6 +58,9 @@ pub(crate) struct ClipboardCommandState {
     traits_confirmed: bool,
     traits_since_key: bool,
     ordinary_field: bool,
+    history: Option<CachedHistory>,
+    #[cfg(test)]
+    history_loads: usize,
 }
 
 impl ClipboardCommandState {
@@ -42,20 +75,28 @@ impl ClipboardCommandState {
             traits_confirmed: false,
             traits_since_key: false,
             ordinary_field: false,
+            history: None,
+            #[cfg(test)]
+            history_loads: 0,
         }
     }
 
     pub(crate) fn set_preferences(&mut self, enabled: bool, limit: usize) {
+        if self.enabled != enabled || self.limit != limit {
+            self.history = None;
+        }
         self.enabled = enabled;
         self.limit = limit;
     }
 
     pub(crate) fn set_private_session(&mut self, private_session: bool) {
         self.private_session = private_session;
+        self.clear_disallowed_history();
     }
 
     pub(crate) fn attach_lifecycle(&mut self) {
         self.lifecycle_attached = true;
+        self.clear_disallowed_history();
     }
 
     pub(crate) fn traits_reported(&mut self, traits: u32) {
@@ -63,6 +104,7 @@ impl ClipboardCommandState {
             && traits & (TRAIT_SECURE | TRAIT_PRIVATE | TRAIT_ELEVATED) == 0;
         self.traits_confirmed = true;
         self.traits_since_key = true;
+        self.clear_disallowed_history();
     }
 
     pub(crate) fn key_reported(&mut self) {
@@ -77,6 +119,45 @@ impl ClipboardCommandState {
         } else {
             self.traits_since_key = false;
         }
+        self.clear_disallowed_history();
+    }
+
+    fn clear_disallowed_history(&mut self) {
+        if !self.allowed() {
+            self.history = None;
+        }
+    }
+
+    fn history(&mut self) -> Option<&ClipboardHistoryStore> {
+        let version = self
+            .path
+            .as_deref()
+            .and_then(|path| HistoryVersion::read(path).ok());
+        let Some(version) = version else {
+            self.history = None;
+            return None;
+        };
+        if !self
+            .history
+            .as_ref()
+            .is_some_and(|cached| cached.version == version)
+        {
+            self.history = None;
+            let mut store = ClipboardHistoryStore::open_with_limit(&version.path, self.limit);
+            #[cfg(test)]
+            {
+                self.history_loads += 1;
+            }
+            if store.load().is_err() {
+                return None;
+            }
+            // 读盘期间发生替换时，本次不用结果，下一次按键重新读取。
+            if HistoryVersion::read(&version.path).ok().as_ref() != Some(&version) {
+                return None;
+            }
+            self.history = Some(CachedHistory { version, store });
+        }
+        self.history.as_ref().map(|cached| &cached.store)
     }
 
     fn allowed(&self) -> bool {
@@ -101,22 +182,19 @@ impl HostClipboardProvider {
 
 impl ClipboardCommandProvider for HostClipboardProvider {
     fn provide(&mut self, argument: &str, out: &mut Vec<ClipboardCommandRow>) {
-        let (allowed, path, limit) = match self.0.try_borrow() {
-            Ok(state) => (state.allowed(), state.path.clone(), state.limit),
+        let mut state = match self.0.try_borrow_mut() {
+            Ok(state) => state,
             Err(_) => return,
         };
-        if !allowed {
+        if !state.allowed() {
+            state.history = None;
             return;
         }
-        let Some(path) = path else {
+        let Some(store) = state.history() else {
             return;
         };
-        let mut store = ClipboardHistoryStore::open_with_limit(path, limit);
-        if store.load().is_err() {
-            return;
-        }
         for entry in store.entries() {
-            if out.len() >= MAX_RESULTS {
+            if out.len() >= COMMAND_RESULT_LIMIT {
                 break;
             }
             if !contains_ascii_case_insensitive(&entry.text, argument) {
@@ -165,3 +243,6 @@ fn contains_ascii_case_insensitive(haystack: &str, needle: &str) -> bool {
         .windows(needle.len())
         .any(|window| window.eq_ignore_ascii_case(needle))
 }
+
+#[cfg(test)]
+mod tests;

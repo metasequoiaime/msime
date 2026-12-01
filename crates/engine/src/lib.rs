@@ -73,7 +73,9 @@ pub use lattice::octagram;
 pub use lattice::offensive::{
     parse_offensive_words, OffensiveEntry, OffensiveWords, EMBEDDED_OFFENSIVE_WORDS,
 };
-pub use local::command::{format_clipboard_preview, CLIPBOARD_PREVIEW_MAX_UTF16};
+pub use local::command::{
+    format_clipboard_preview, CLIPBOARD_PREVIEW_MAX_UTF16, RESULT_LIMIT as COMMAND_RESULT_LIMIT,
+};
 pub use nine_key::{GridHelpcodeOp, KeyGrid};
 pub use paths::RuntimePaths;
 pub use pinyin::glide::{GlideKeyboard, GlidePoint};

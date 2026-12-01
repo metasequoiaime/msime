@@ -3922,30 +3922,23 @@ impl<E: InputEngine> Runtime<E> {
     }
 
     pub fn dispatch(&mut self, action: Action) -> Result<Transition, RuntimeError> {
-        self.dispatch_live = true;
-        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            // 桌面上只有派发类调用运行脚本插件的候选变换，旁路调用只重放，见 `transform` 模块。
-            #[cfg(any(
-                target_os = "macos",
-                target_os = "windows",
-                all(target_os = "linux", not(target_env = "ohos"))
-            ))]
-            {
-                self.dispatch_live(action)
-            }
-            #[cfg(not(any(
-                target_os = "macos",
-                target_os = "windows",
-                all(target_os = "linux", not(target_env = "ohos"))
-            )))]
-            {
-                self.dispatch_action(action)
-            }
-        }));
-        self.dispatch_live = false;
-        match result {
-            Ok(result) => result,
-            Err(panic) => std::panic::resume_unwind(panic),
+        let dispatch = crate::dispatch_guard::DispatchGuard::new(self);
+        // 桌面上只有派发类调用运行脚本插件的候选变换，旁路调用只重放，见 `transform` 模块。
+        #[cfg(any(
+            target_os = "macos",
+            target_os = "windows",
+            all(target_os = "linux", not(target_env = "ohos"))
+        ))]
+        {
+            dispatch.runtime.dispatch_live(action)
+        }
+        #[cfg(not(any(
+            target_os = "macos",
+            target_os = "windows",
+            all(target_os = "linux", not(target_env = "ohos"))
+        )))]
+        {
+            dispatch.runtime.dispatch_action(action)
         }
     }
 

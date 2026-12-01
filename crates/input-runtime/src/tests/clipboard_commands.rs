@@ -56,6 +56,34 @@ fn texts(view: &View) -> Vec<&str> {
         .collect()
 }
 
+#[test]
+fn clipboard_provider_panic_resets_dispatch_and_does_not_leak_into_side_calls() {
+    struct PanickingProvider;
+    impl ClipboardCommandProvider for PanickingProvider {
+        fn provide(&mut self, _argument: &str, _out: &mut Vec<ClipboardCommandRow>) {
+            panic!("synthetic clipboard provider panic");
+        }
+    }
+
+    let directory = tempfile::tempdir().unwrap();
+    let mut runtime = generated_mode_runtime(directory.path());
+    runtime.set_clipboard_command_provider(Some(Box::new(PanickingProvider)));
+    type_text(&mut runtime, "/jt");
+    let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        character(&mut runtime, b'b');
+    }));
+    assert!(outcome.is_err());
+    assert!(!runtime.dispatch_live);
+
+    let mock = Rc::new(RefCell::new(ClipboardMock::default()));
+    runtime.set_clipboard_command_provider(Some(Box::new(FakeClipboardProvider(Rc::clone(&mock)))));
+    runtime.all_candidates();
+    assert!(mock.borrow().calls.is_empty());
+    character(&mut runtime, b'f');
+    assert_eq!(mock.borrow().calls, ["f"]);
+    assert!(!runtime.dispatch_live);
+}
+
 /// 同一派发返回截断预览，不重复问提供者；注释写在内置格 `"剪贴板"`，脚本插件注释格为空，
 /// 且 `script_annotation` 在繁简切换与否时都不带多余注释，同页不请求翻译。
 #[test]
