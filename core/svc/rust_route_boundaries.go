@@ -2,10 +2,14 @@ package svc
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"msime/core/base/pathtrust"
 	"msime/core/base/serde"
@@ -123,6 +127,9 @@ func dictionarySyncBoundary(r *Request, d *Deps) []byte {
 		if answer, handled := dictionarySyncEmptyStatus(request); handled {
 			return answer
 		}
+		if answer, handled := dictionarySyncLocalStateStatus(request); handled {
+			return answer
+		}
 	}
 	var runAction dictionarySyncRunAction
 	if sjson.Unmarshal(request.Action, &runAction) == nil && runAction.Operation == "run" && request.CreateIdentity != nil && !*request.CreateIdentity {
@@ -209,4 +216,84 @@ func dictionarySyncEmptyStatusValue() map[string]any {
 		"words": 0, "pending_upload": 0, "pending_apply": 0, "held_deletions": nil,
 		"clock_skew": false, "last_success_ms": nil, "last_error": nil, "budget_wait_until": nil,
 	}
+}
+
+type dictionarySyncStoredState struct {
+	Relay string          `json:"relay"`
+	Space string          `json:"space"`
+	State json.RawMessage `json:"state"`
+}
+
+type dictionarySyncLocalState struct {
+	Ledger  json.RawMessage            `json:"ledger"`
+	Outbox  map[string]json.RawMessage `json:"outbox"`
+	Applied json.RawMessage            `json:"applied"`
+	Guard   *struct {
+		Deletions int `json:"deletions"`
+	} `json:"guard"`
+	Skew     bool `json:"skew"`
+	Schedule struct {
+		LastSuccessMS uint64  `json:"last_success_ms"`
+		LastError     *string `json:"last_error"`
+	} `json:"schedule"`
+}
+
+func dictionarySyncLocalStateStatus(request dictionarySyncBoundaryRequest) ([]byte, bool) {
+	if !dictionarySyncOptionsConfigured(request) {
+		return nil, false
+	}
+	private, err := storage.OpenPrivateDirectory(request.AccountDirectory)
+	if err != nil {
+		return nil, false
+	}
+	defer private.Close()
+	file, err := private.OpenFile("dictionary-sync-state")
+	if err != nil {
+		return nil, false
+	}
+	defer file.Close()
+	info, err := file.Stat()
+	if err != nil || info.Size() > dictionarySyncMaxStateBytes {
+		return nil, false
+	}
+	data, err := io.ReadAll(io.LimitReader(file, dictionarySyncMaxStateBytes+1))
+	if err != nil || len(data) > dictionarySyncMaxStateBytes {
+		return nil, false
+	}
+	var stored dictionarySyncStoredState
+	if sjson.Unmarshal(data, &stored) != nil || len(stored.State) == 0 || string(stored.State) == "null" {
+		return nil, false
+	}
+	var options dictionaryHostOptions
+	if serde.Parse(request.HostOptions, &options) != nil {
+		return nil, false
+	}
+	configURL := strings.TrimRight(options.Preferences.DictionarySyncWebDav.URL, "/")
+	digest := sha256.New()
+	digest.Write([]byte("webdav\x00"))
+	digest.Write([]byte(configURL))
+	digest.Write([]byte("\x00"))
+	digest.Write([]byte(options.Preferences.DictionarySyncWebDav.Username))
+	space := hex.EncodeToString(digest.Sum(nil)[:16])
+	if stored.Relay != configURL || stored.Space != space {
+		return nil, false
+	}
+	var state dictionarySyncLocalState
+	if sjson.Unmarshal(stored.State, &state) != nil || len(state.Ledger) != 0 && string(state.Ledger) != "null" || len(state.Applied) != 0 && string(state.Applied) != "null" {
+		return nil, false
+	}
+	var lastSuccess any
+	if state.Schedule.LastSuccessMS > 0 {
+		lastSuccess = state.Schedule.LastSuccessMS
+	}
+	var held any
+	if state.Guard != nil {
+		held = state.Guard.Deletions
+	}
+	return OK(map[string]any{
+		"device_id": nil, "code": nil, "approved": false, "joined": false,
+		"words": 0, "pending_upload": len(state.Outbox), "pending_apply": 0,
+		"held_deletions": held, "clock_skew": state.Skew, "last_success_ms": lastSuccess,
+		"last_error": state.Schedule.LastError, "budget_wait_until": nil,
+	}), true
 }

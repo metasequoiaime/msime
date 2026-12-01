@@ -3,6 +3,7 @@ package svc
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -247,5 +248,30 @@ func TestDictionarySyncRunWithoutIdentityUsesGoWhenStateIsUninitialized(t *testi
 	}
 	if fake.called("dictionary_sync") {
 		t.Fatal("missing identity run called Rust")
+	}
+}
+
+func TestDictionarySyncStatusReadsUnjoinedLocalStateInGo(t *testing.T) {
+	directory := t.TempDir()
+	options := dictionaryTestOptions(t)
+	preferences := prefs.DefaultPreferences()
+	preferences.DictionarySyncWebDav.URL = "https://dav.example.test/dav"
+	preferences.DictionarySyncWebDav.Username = "synthetic@example.test"
+	preferences.DictionarySyncWebDav.Password = "synthetic-password"
+	options["preferences"] = preferences
+	digest := sha256.Sum256([]byte("webdav\x00https://dav.example.test/dav\x00synthetic@example.test"))
+	state := fmt.Sprintf(`{"relay":"https://dav.example.test/dav","space":"%x","state":{"ledger":null,"outbox":{"word-1":{}},"applied":null,"guard":{"deletions":2},"skew":true,"schedule":{"last_success_ms":123,"last_error":"dictionary_sync_unavailable"}}}`, digest[:16])
+	if err := os.WriteFile(filepath.Join(directory, "dictionary-sync-state"), []byte(state), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	fallback := &remainingRustFake{}
+	params, err := json.Marshal(map[string]any{"host_options": options, "account_directory": directory, "action": map[string]any{"operation": "status"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw := dictionarySyncBoundary(&Request{Ctx: context.Background(), Method: "dictionary_sync", Params: params}, &Deps{Rust: fallback})
+	want := `{"ok":true,"value":{"approved":false,"budget_wait_until":null,"clock_skew":true,"code":null,"device_id":null,"held_deletions":2,"joined":false,"last_error":"dictionary_sync_unavailable","last_success_ms":123,"pending_apply":0,"pending_upload":1,"words":0}}`
+	if string(raw) != want || fallback.called("dictionary_sync") {
+		t.Fatalf("status = %s, fallback=%v", raw, fallback.called("dictionary_sync"))
 	}
 }
