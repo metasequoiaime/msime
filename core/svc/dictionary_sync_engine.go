@@ -46,6 +46,10 @@ func (local *dictionarySyncLocal) words() (map[dictionarysync.WordKey]struct{}, 
 	}
 }
 
+func (local *dictionarySyncLocal) Words() (map[dictionarysync.WordKey]struct{}, error) {
+	return local.words()
+}
+
 func (local *dictionarySyncLocal) apply(changes []dictionarysync.LocalChange) ([]dictionarysync.LocalOutcome, error) {
 	if local.lease == nil {
 		return nil, dictionarysync.LocalErrorUnavailable
@@ -90,4 +94,10 @@ func (local *dictionarySyncLocal) apply(changes []dictionarysync.LocalChange) ([
 	return outcomes, nil
 }
 
+func (local *dictionarySyncLocal) Apply(changes []dictionarysync.LocalChange) ([]dictionarysync.LocalOutcome, error) {
+	return local.apply(changes)
+}
+
 func (local *dictionarySyncLocal) release() {}
+
+func (local *dictionarySyncLocal) Release() { local.release() }
