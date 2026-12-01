@@ -342,12 +342,6 @@ func dictionarySyncEmptyStatusValue() map[string]any {
 	return dictionarysync.EmptyStatus()
 }
 
-type dictionarySyncStoredState struct {
-	Relay string          `json:"relay"`
-	Space string          `json:"space"`
-	State json.RawMessage `json:"state"`
-}
-
 type dictionarySyncLocalState struct {
 	_sjson      sjson.DenyUnknownFields
 	Format      uint32                     `json:"format"`
@@ -544,15 +538,15 @@ func dictionarySyncLocalStateValue(request dictionarySyncBoundaryRequest, nowMS 
 	}
 	defer file.Close()
 	info, err := file.Stat()
-	if err != nil || info.Size() > dictionarySyncMaxStateBytes {
+	if err != nil || info.Size() > dictionarysync.MaxStateFileBytes {
 		return nil, false
 	}
-	data, err := io.ReadAll(io.LimitReader(file, dictionarySyncMaxStateBytes+1))
-	if err != nil || len(data) > dictionarySyncMaxStateBytes {
+	data, err := io.ReadAll(io.LimitReader(file, dictionarysync.MaxStateFileBytes+1))
+	if err != nil || len(data) > dictionarysync.MaxStateFileBytes {
 		return nil, false
 	}
-	var stored dictionarySyncStoredState
-	if sjson.Unmarshal(data, &stored) != nil || len(stored.State) == 0 || string(stored.State) == "null" {
+	stored, err := dictionarysync.ParseStoredState(data)
+	if err != nil {
 		return nil, false
 	}
 	var options dictionaryHostOptions
