@@ -34,7 +34,11 @@ func communityStoreCandidate(r *Request, d *Deps, raw []byte, operation string, 
 		return Err(account.Unavailable.CommunityCode(), nil)
 	}
 	defer api.Close()
-	access, err := communityStoreAccessToken(r.Ctx, d.Rust, store, nil)
+	signedIn, anonymous, _, err := newHostSessionPairWithAPI(r.Ctx, d, store, api)
+	if err != nil {
+		return communityStoreReportError(err)
+	}
+	access, err := account.SharedAccessTokenIn(r.Ctx, signedIn, anonymous, nil, nil)
 	if err != nil {
 		return communityStoreReportError(err)
 	}
@@ -80,7 +84,11 @@ func communityStoreCandidateWrite(r *Request, d *Deps, raw []byte, operation str
 		return Err(account.Unavailable.CommunityCode(), nil)
 	}
 	defer api.Close()
-	access, err := communityStoreAccessToken(r.Ctx, d.Rust, store, nil)
+	signedIn, anonymous, _, err := newHostSessionPairWithAPI(r.Ctx, d, store, api)
+	if err != nil {
+		return communityStoreReportError(err)
+	}
+	access, err := account.SharedAccessTokenIn(r.Ctx, signedIn, anonymous, nil, nil)
 	if err != nil {
 		return communityStoreReportError(err)
 	}

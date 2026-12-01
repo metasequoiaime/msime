@@ -8,7 +8,7 @@ Status: implemented
 
 ## Decision
 
-`session_store` 模式的 `candidate_skin_list`、`candidate_skin_detail`、`candidate_skin_preview`、评分、分类和可见性修改由 Go 调用账号客户端，Rust 只桥接账号令牌。Go 继续使用已有的候选皮肤字段、数量、UUID、图片 MIME、文件头和 base64 大小校验。安装、发布和取消发布继续留在 Rust。
+`session_store` 模式的 `candidate_skin_list`、`candidate_skin_detail`、`candidate_skin_preview`、评分、分类和可见性修改由 Go 通过 `HostSessionStorage` 和 `session_store` wire 原语读取宿主会话，再调用账号客户端。Go 继续使用已有的候选皮肤字段、数量、UUID、图片 MIME、文件头和 base64 大小校验。安装、发布和取消发布继续留在 Rust。
 
 ## Alternatives considered
 
@@ -16,8 +16,8 @@ Status: implemented
 
 ## Consequences
 
-移动 Go 设置宿主的候选皮肤浏览和远端修改与桌面共用 Go 网络和响应校验，Rust 仍持有本地安装、发布及取消发布操作的会话存储兼容路径。
+移动 Go 设置宿主的候选皮肤浏览和远端修改与桌面共用 Go 的会话生命周期、网络和响应校验，Rust 仍持有本地安装、发布及取消发布操作的会话存储兼容路径。
 
 ## Verification
 
-合成 HTTPS 服务端测试确认候选皮肤列表的 `session_store` 请求只调用 `account_access_token`，不调用整个 `community` Rust 回退。提交前运行 Go 测试、race、vet、笔记门禁和差异检查。
+合成 HTTPS 服务端测试确认候选皮肤列表和评分的 `session_store` 请求只调用 `session_store` 原语，不调用 `account_access_token` 或整个 `community` Rust 回退。提交前运行定向 Go 测试、race、`go vet ./core/svc ./core/account`、`cargo check -p msime-host-api --quiet`、笔记门禁和差异检查。
