@@ -17,6 +17,7 @@ Windows 原生设置应用照 `needed_packs` 的规则自动补齐方案词库�
 - **安装走原来的 `install_sentence_pack(id, false)`**：同一个下载镜像、更新通道、进度、取消和失败说明，方案页那一行显示「正在下载和校验词库…」和「取消」。
 - **临时日语和日文混输不触发下载**：它们改的是 `local_modes.temporary_japanese`、`mixed_input.japanese`、`multilingual_input.languages`，不改 `scheme`，与 `needed_packs` 的注释一致。没选日文方案的人只是顺手打几个日文，不该替他们下 60 多 MiB。
 - **共享契约不动**：`LanguageDictionaries::serve` 的返回值和引擎的退化行为不改，其他平台不受影响。
+- **临时日语缺词典时就地提示（#12010）**：host-api 没有日文模型时由 `apply_local_mode_resource_gates` 把 `local_temporary_japanese` 关掉，设置里「临时日语(R 模式)」的开关却照样显示开着、没有任何说明，按 Shift+R 什么都不发生。现在这一行由 `temporary_japanese_row` 画：状态读回、日文词典不是 `installed` 或 `bundled` 时，在开关下面写「需要日文词典，下载后切换一次输入框生效。」并就地给「下载日文词典」，点了走同一个 `install_sentence_pack("japanese", false)`；正在下载时只说进度，下载失败的说明也画在这一行。文案和显示条件在 `SchemeResourcePackModel.h` 的 `temporary_japanese_hint`。这里只提示不自动下载，理由同上。
 - **测试开关**：设了环境变量 `MSIME_SETTINGS_NO_RESOURCE_PACK_FILL` 时不自动补齐。只给 `platforms/windows/tests/tools/settings_ui.ps1` 用：它在合成状态目录里来回切到五笔，自动下载会联网，下完的码表还会让后面 `Assert-SchemeResources` 断言的「未安装」变成「已安装」。
 
 ## Alternatives considered
@@ -30,10 +31,11 @@ Windows 原生设置应用照 `needed_packs` 的规则自动补齐方案词库�
 
 - **收益**：选着日文、五笔、粤拼、注音、笔画方案的 Windows 用户打开一次设置就会在后台装上缺的词库，装好后切换一次输入框生效，与 macOS、Linux 一致。
 - **代价**：用户在方案页手动「删除」了当前方案需要的词库后，下次打开设置窗口会再下回来；桌面 `ensure_saved_packs` 也是这样。
-- **残留风险**：自动补齐挂在设置应用上，从不打开设置的人仍拿不到词典，直到打开一次设置；输入时也还没有缺词库的提示。临时日语缺词典时的提示另见 #12010。
+- **残留风险**：自动补齐挂在设置应用上，从不打开设置的人仍拿不到词典，直到打开一次设置；输入时也还没有缺词库的提示。「日文混输」「连续输入：日文」两行缺词典时仍只在「?」里说明不生效，没有就地下载。
 - **对旧决定的修改**：[全平台安装包瘦身](../feature/2026-11-07-all-platform-package-slimming.md) 里「需要点击下载或从文件导入」的 Windows 部分由这篇取代；下载和导入按钮照旧保留。
 
 ## Verification
 
 - `platforms/windows/tests/ui/scheme_resource_pack_model.cpp`：日文、五笔、`last_chinese_scheme` 为五笔、全拼、临时日语（`scheme` 仍为全拼）、粤拼等语言方案、已安装和随包的跳过、过期的照补、本版本不提供的方案不下载；`scheme_selection_changed` 在方案或记住的中文方案变了、或之前没读到文档时要补，两项都没变时不补。本机用 `clang++ -std=c++17 -Wall -Wextra -Werror` 编译运行通过。
+- 同一个测试覆盖 `temporary_japanese_hint`：缺词典、过期时给下载；已装、随包、状态没读回、读失败时不提示；下载中只说进度。
 - `main.cpp` 的接线只能在 Windows 上编译；本机不能构建 Windows 宿主，交给 CI 的 Windows 编译和原生设置作业。没有 Windows 桌面，未在真机上验证自动下载。

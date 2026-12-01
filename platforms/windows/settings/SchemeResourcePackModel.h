@@ -37,7 +37,7 @@ constexpr bool available(std::wstring_view state) {
   return state == L"installed" || state == L"bundled";
 }
 
-// 启动设置应用、或在设置里改了方案之后，已保存的方案需要、本版本也提供、但本机还不可用的词库，按这个顺序在后台安装，与桌面 `desktop_resource_packs.rs` 的 `needed_packs` 规则相同：当前方案是日文时要日文词典；当前方案或记住的中文方案（`last_chinese_scheme`）是五笔时要五笔码表，是粤拼、注音、笔画时要语言词库。临时日语（R 模式）和日文混输不改 `scheme`，不会走到这里：它们是没选日文方案的人顺手打几个日文，不该替他们下载 60 多 MiB 的词典。`offers` 判断本版本是否提供某个方案（版本表 `input_schemes`），`state` 给出某个资源包读回的状态。
+// 启动设置应用、或在设置里改了方案之后，已保存的方案需要、本版本也提供、但本机还不可用的词库，按这个顺序在后台安装，与桌面 `desktop_resource_packs.rs` 的 `needed_packs` 规则相同：当前方案是日文时要日文词典；当前方案或记住的中文方案（`last_chinese_scheme`）是五笔时要五笔码表，是粤拼、注音、笔画时要语言词库。临时日语（R 模式）和日文混输不改 `scheme`，不会走到这里：它们是没选日文方案的人顺手打几个日文，不该替他们下载 60 多 MiB 的词典（临时日语那一行在缺词典时就地给出下载，见 `temporary_japanese_hint`）。`offers` 判断本版本是否提供某个方案（版本表 `input_schemes`），`state` 给出某个资源包读回的状态。
 template <typename Offers, typename State>
 std::vector<std::wstring_view> packs_to_fill(std::wstring_view scheme,
                                              std::wstring_view last_chinese_scheme,
@@ -65,6 +65,19 @@ constexpr bool scheme_selection_changed(bool was_loaded,
                                         std::wstring_view new_last_chinese_scheme) {
   return !was_loaded || old_scheme != new_scheme ||
          old_last_chinese_scheme != new_last_chinese_scheme;
+}
+
+// 「临时日语(R 模式)」那一行下面的词库提示（#12010）：host-api 没有日文模型时把临时日语关掉（`apply_local_mode_resource_gates`），按 Shift+R 什么都不发生，开关却照样显示开着。`text` 为空时不画提示；`download` 为真时在提示旁边就地给「下载」。状态没读回或读失败时不说缺词典（同 #10839，方案页那一行管重试）；正在下载时只说进度，取消在方案页那一行。不自动下载，见 `packs_to_fill`。
+struct TemporaryJapaneseHint {
+  std::wstring_view text;
+  bool download = false;
+};
+
+constexpr TemporaryJapaneseHint temporary_japanese_hint(sentence_pack::Knowledge knowledge,
+                                                        std::wstring_view state, bool installing) {
+  if (installing) return {L"正在下载和校验日文词典…", false};
+  if (knowledge != sentence_pack::Knowledge::known || available(state)) return {};
+  return {L"需要日文词典，下载后切换一次输入框生效。", true};
 }
 
 // 只把完整随包的一组视为内置；不把一个旧文件当成整组可用。

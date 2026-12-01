@@ -15196,8 +15196,11 @@ private:
              L"local_modes.shift_letter_entry", true, true);
     // 与共享页的 LocalModesSection 一样，各模式一行带说明的开关，收进紧跟其后的「逐个模式」组的「更多选项」（InputSettingsModel.h 的 local_modes）。总开关关着时 Shift+字母进入的各行变灰，「@ 地名」在 @ 模式关着时变灰，值都不动；没有选翻译服务时指令模式的说明补一句 fy 不会出结果。搜索落到其中一行时展开。
     auto modes_group = add_group(page, L"逐个模式");
+    // 搜索打开的折叠区记成展开，与用户点开的一样：搜索落点只在第一次画页面时有效，之后资源包状态读回等异步重画（「临时日语」那一行进页就读词库状态）不能再把它收起来。
+    if (fold_holds_focus(L"local-modes-more"))
+      local_modes_more_open_ = true;
     auto modes_more = add_fold(
-        modes_group, L"更多选项", local_modes_more_open_ || fold_holds_focus(L"local-modes-more"),
+        modes_group, L"更多选项", local_modes_more_open_,
         [this](bool expanded) { local_modes_more_open_ = expanded; });
     fold_index_ = L"local-modes-more";
     const bool mention = document_.Boolean(L"local_modes.mention", false);
@@ -15211,6 +15214,11 @@ private:
           continue;
       }
       const std::wstring key = L"local_modes." + std::wstring(mode.id);
+      if (mode.id == L"temporary_japanese") {
+        temporary_japanese_row(modes_more, mode, key,
+                               !ism::local_mode_disabled(mode, shift_letter_entry, mention, super_jianpin));
+        continue;
+      }
       // @ 模式决定「@ 地名」可不可用、超级简拼决定「组字后按 / 转超级简拼」可不可用，改它们时重画。
       bool_row(modes_more, 0xE945, std::wstring(mode.title),
                ism::local_mode_description(mode, translation_service), key, mode.default_on,
@@ -15238,6 +15246,53 @@ private:
         number_select_row(frequency, 0xE8EF, L"线性调频步长", L"",
                           L"frequency.linear_step", {1, 2, 3, 4, 5, 6}, 1, L"");
     }
+  }
+
+  // 「临时日语(R 模式)」：没有日文词典时 host-api 把它关掉（`apply_local_mode_resource_gates`），开关却还显示开着，按 Shift+R 什么都不发生（#12010）。词典不可用时在这一行下面说明，并就地给「下载」，与方案页那一行走同一个安装；不自动下载（SchemeResourcePackModel.h 的 `temporary_japanese_hint`）。
+  void temporary_japanese_row(StackPanel const &group, ism::LocalMode const &mode,
+                              std::wstring const &key, bool enabled) {
+    request_sentence_packs();
+    const std::wstring pack = L"japanese";
+    const bool installing = sentence_pack_installing_.count(pack) > 0;
+    const auto hint = msime::settings::scheme_resource::temporary_japanese_hint(
+        sentence_packs_.knowledge, sentence_pack_status(pack), installing);
+    StackPanel below;
+    below.Spacing(6);
+    if (!hint.text.empty()) {
+      auto status = make_text(hint.text, 12, palette_.sub);
+      A11y::SetAutomationId(status, L"temporary-japanese-dictionary-state");
+      below.Children().Append(status);
+    }
+    if (hint.download) {
+      auto download = button_control(L"下载日文词典", [this, pack] { install_sentence_pack(pack, false); }, loaded_);
+      A11y::SetAutomationId(download, L"temporary-japanese-dictionary-download");
+      download.HorizontalAlignment(HorizontalAlignment::Left);
+      below.Children().Append(download);
+    }
+    // 下载失败的说明也画在这里，用户是在这一行点的「下载」。
+    if (const auto error = sentence_pack_errors_.find(pack);
+        error != sentence_pack_errors_.end() && !installing && hint.download) {
+      InfoBar notice;
+      notice.IsOpen(true);
+      notice.IsClosable(false);
+      notice.Severity(InfoBarSeverity::Error);
+      notice.Message(hstring(error->second));
+      A11y::SetLiveSetting(notice, Automation::Peers::AutomationLiveSetting::Assertive);
+      below.Children().Append(notice);
+    }
+    FrameworkElement extra{nullptr};
+    if (below.Children().Size() > 0) {
+      below.Margin(Thickness{0, 6, 0, 0});
+      extra = below;
+    }
+    const std::wstring title(mode.title);
+    add_row(group, 0xE945, title, std::wstring(mode.description),
+            toggle_control(title, document_.Boolean(key, mode.default_on),
+                           [this, key](bool value) {
+                             change([&](PreferencesDocument &doc) { doc.SetBoolean(key, value); }, false);
+                           },
+                           enabled),
+            extra);
   }
 
   // 选择日语、韩语、越南语或藏语时记住被替换的中文方案，切回时回到它；选择中文方案（包括粤拼、注音和笔画）时记住这个方案。在这几种语言之间切换保留记住的方案，因为它们都不是存储接受的中文方案。规则与托盘相同（server_main.cpp 的 store_input_scheme）。
@@ -16105,8 +16160,11 @@ private:
     family(helpcode, shuangpin);
     if (shuangpin)
       helpcode_mode_rows(helpcode);
+    // 与「逐个模式」的折叠区相同：同在「高级选项」标签，搜索打开后记成展开，资源包状态读回后的重画不收起它。
+    if (fold_holds_focus(L"helpcode-more"))
+      helpcode_more_open_ = true;
     auto more = add_fold(
-        helpcode, L"更多选项", helpcode_more_open_ || fold_holds_focus(L"helpcode-more"),
+        helpcode, L"更多选项", helpcode_more_open_,
         [this](bool expanded) { helpcode_more_open_ = expanded; });
     fold_index_ = L"helpcode-more";
     family(more, !shuangpin);
