@@ -39,3 +39,13 @@ func TestChargeOfAndScheduleReadyAtMatchRustScheduler(t *testing.T) {
 		t.Fatal("ready time delayed without a full-window budget")
 	}
 }
+
+func TestRetryAtBoundedUsesErrorSpecificMaximum(t *testing.T) {
+	const now = uint64(2_000_000_000_000)
+	if got := (Schedule{LastError: "dictionary_sync_rate_limited", RetryAtMS: now + 10*WindowMS}).RetryAtBounded(now); got != now+WindowMS {
+		t.Fatalf("rate limit retry = %d", got)
+	}
+	if got := (Schedule{LastError: "dictionary_sync_corrupt", RetryAtMS: now + 10*WindowMS}).RetryAtBounded(now); got != now+60*60*1000 {
+		t.Fatalf("attention retry = %d", got)
+	}
+}

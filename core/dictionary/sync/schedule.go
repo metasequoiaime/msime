@@ -2,6 +2,8 @@ package sync
 
 import "slices"
 
+const attentionBackoffMS uint64 = 60 * 60 * 1000
+
 const (
 	WindowMS          uint64 = 30 * 60 * 1000
 	AutomaticRequests uint64 = 40
@@ -37,6 +39,19 @@ type Schedule struct {
 	AutomaticRequests []uint64
 	RetryAtMS         uint64
 	LastError         string
+}
+
+// RetryAtBounded 将持久化的重试时间限制在当前错误允许的最大退避窗口内。
+func (state Schedule) RetryAtBounded(nowMS uint64) uint64 {
+	maxWait := attentionBackoffMS
+	if state.LastError == "dictionary_sync_rate_limited" {
+		maxWait = WindowMS
+	}
+	limit := nowMS + maxWait
+	if limit < nowMS {
+		limit = ^uint64(0)
+	}
+	return min(state.RetryAtMS, limit)
 }
 
 func releasedAt(requests []uint64, nowMS, allowed uint64) uint64 {
@@ -85,7 +100,7 @@ func (state Schedule) ReadyAt(nowMS uint64, charge Charge) uint64 {
 func BudgetWaitUntil(state Schedule, nowMS uint64, joined bool) (uint64, bool) {
 	until := state.ReadyAt(nowMS, ChargeOf(TriggerPeriodic, joined))
 	if state.LastError == "dictionary_sync_rate_limited" {
-		until = max(until, min(state.RetryAtMS, nowMS+WindowMS))
+		until = max(until, state.RetryAtBounded(nowMS))
 	}
 	return until, until > nowMS
 }
