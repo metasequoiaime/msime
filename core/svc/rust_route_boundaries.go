@@ -344,25 +344,7 @@ func dictionarySyncLocalStateValue(request dictionarySyncBoundaryRequest, nowMS 
 	if !dictionarySyncOptionsConfigured(request) {
 		return nil, false
 	}
-	private, err := storage.OpenPrivateDirectory(request.AccountDirectory)
-	if err != nil {
-		return nil, false
-	}
-	defer private.Close()
-	file, err := private.OpenFile("dictionary-sync-state")
-	if err != nil {
-		return nil, false
-	}
-	defer file.Close()
-	info, err := file.Stat()
-	if err != nil || info.Size() > dictionarysync.MaxStateFileBytes {
-		return nil, false
-	}
-	data, err := io.ReadAll(io.LimitReader(file, dictionarysync.MaxStateFileBytes+1))
-	if err != nil || len(data) > dictionarysync.MaxStateFileBytes {
-		return nil, false
-	}
-	stored, err := dictionarysync.ParseStoredState(data)
+	stored, err := dictionarysync.ReadStoredState(request.AccountDirectory)
 	if err != nil {
 		return nil, false
 	}
