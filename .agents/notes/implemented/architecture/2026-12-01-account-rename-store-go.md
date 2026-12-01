@@ -8,7 +8,7 @@ Status: implemented
 
 ## Decision
 
-`session_store` 的昵称修改由 Go 校验动作、调用账号客户端修改并重新读取个人资料，Rust 只桥接 `account_access_token`。个人资料页面映射保持现有实现。
+`session_store` 的昵称修改由 Go 校验动作，通过 `HostSessionStorage` 和 `session_store` wire 原语读取宿主会话，再调用账号客户端修改并重新读取个人资料。个人资料页面映射保持现有实现。
 
 ## Alternatives considered
 
@@ -16,8 +16,8 @@ Status: implemented
 
 ## Consequences
 
-移动宿主的昵称修改与目录模式共享 Go 的请求、响应校验和页面映射，不改变本地会话文件事务。
+移动宿主的昵称修改与目录模式共享 Go 的会话生命周期、请求响应校验和页面映射，不改变宿主存储事务。
 
 ## Verification
 
-新增合成 HTTPS 测试确认 `session_store` 昵称修改由 Go 发出修改和资料读取请求且不调用 `account` Rust 回退。提交前运行 Go 测试、vet、笔记门禁和差异检查。
+新增合成 HTTPS 测试确认 `session_store` 昵称修改由 Go 发出修改和资料读取请求，宿主会话通过 `session_store` 原语读取，且不调用 `account_access_token` 或 `account` Rust 回退。提交前运行定向 Go 测试、race、`go vet ./core/svc ./core/account`、`cargo check -p msime-host-api --quiet`、笔记门禁和差异检查。
