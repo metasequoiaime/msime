@@ -57,6 +57,7 @@ type Schedule struct {
 	DirtySinceMS      uint64
 	LastPushMS        uint64
 	LastPullMS        uint64
+	LastSuccessMS     uint64
 }
 
 // ReconcileTime 处理系统时间回拨，同时保留已消耗的请求额度。
@@ -148,6 +149,26 @@ func (state *Schedule) RecordApplyDeferred(nowMS uint64) uint64 {
 func (state *Schedule) ClearApplyRetry() {
 	state.BusyRetries = 0
 	state.ApplyRetryAtMS = 0
+}
+
+// RecordSuccess 记录一次同步完成或本地应用延迟后的状态变化。
+func (state *Schedule) RecordSuccess(nowMS uint64, network, published, deferred bool) {
+	if network {
+		state.Failures = 0
+		state.RetryAtMS = 0
+		state.LastPullMS = nowMS
+		state.LastSuccessMS = nowMS
+		state.LastError = ""
+		if published {
+			state.LastPushMS = nowMS
+			state.DirtySinceMS = 0
+		}
+	}
+	if deferred {
+		state.RecordApplyDeferred(nowMS)
+	} else {
+		state.ClearApplyRetry()
+	}
 }
 
 // RecordFailure 记录失败并返回下一次自动重试时间。
