@@ -17,7 +17,7 @@ extern "C" char **environ;
 
 namespace msime::linux_host {
 
-// 选中的文字经这个环境变量交给窗口：/proc/<pid>/environ 只有本人可读，命令行参数却出现在别的用户的进程列表里。设置了（哪怕是空值）表示输入框报告了选区，空值即没有选中文字；没设置表示输入框没有发布可用的 surrounding text，窗口自己去读 PRIMARY。
+// 选中的文字经这个环境变量交给窗口：/proc/<pid>/environ 只有本人可读，命令行参数却出现在别的用户的进程列表里。设置了表示输入框报告了一段非空选区（超过上限时设成空值，窗口按没有选中文字打开）；没设置表示输入框没有发布可用的选区（没有 surrounding text，或光标等于锚点），窗口自己去读 PRIMARY。
 inline constexpr char kAddWordTextVariable[] = "MSIME_ADD_WORD_TEXT";
 
 // 子进程的环境：去掉继承来的同名变量，有选区时再放上这一次的文字。

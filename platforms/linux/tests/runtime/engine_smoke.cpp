@@ -661,7 +661,7 @@ int main(int argc, char **argv) {
       select("甲乙丙丁", 3, 1);
       press("--scheme|quanpin|text=乙丙|", "selection with the anchor after the cursor was not passed");
       select("甲乙", 2, 2);
-      press("--scheme|quanpin|text=|", "a collapsed selection did not open an empty window");
+      press("--scheme|quanpin|", "a collapsed selection did not leave the selection to PRIMARY");
       // 组字中快捷键交给组字，不打开窗口。
       const auto before = launches().size();
       require(key(IBUS_n), "composition key was not consumed");

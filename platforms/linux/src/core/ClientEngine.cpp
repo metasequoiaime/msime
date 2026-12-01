@@ -5338,7 +5338,7 @@ bool add_word_blocked_by_composition(const State &s) {
                                                  !s.view.value("candidates", Json::array()).empty(),
                                                  s.view.value("phrase_prefix", std::string{}));
 }
-// 输入框发布了 surrounding text 就取光标与锚点之间的文字（Qt 客户端按 UTF-16 码元计），没发布时让窗口读 PRIMARY 选区。
+// 输入框发布了 surrounding text 就取光标与锚点之间的文字（Qt 客户端按 UTF-16 码元计），没发布或光标等于锚点时让窗口读 PRIMARY 选区。
 bool launch_add_selected_word(const State &s) {
   std::optional<std::string> text;
   if (s.surrounding_valid)

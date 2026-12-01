@@ -38,10 +38,10 @@ inline std::size_t utf8_sequence(std::string_view text, std::size_t at, std::uin
 }
 }  // namespace surrounding_selection_detail
 
-// 光标与锚点之间的文字。返回 nullopt 表示这份 surrounding text 不能用来判断选区：空文档（不少客户端不支持时也发一个空串）、不是合法 UTF-8、偏移超出文字或落在 UTF-16 代理对中间；调用方这时改用桌面的 PRIMARY 选区。光标等于锚点时返回空串，表示输入框明确报告没有选中文字。
+// 光标与锚点之间的文字。返回 nullopt 表示这份 surrounding text 不能用来判断选区：空文档（不少客户端不支持时也发一个空串）、不是合法 UTF-8、偏移超出文字或落在 UTF-16 代理对中间；调用方这时改用桌面的 PRIMARY 选区。光标等于锚点时也返回 nullopt：GTK3 的 gtk_im_context_set_surrounding 没有锚点参数，IBus 与 fcitx5-gtk 的 GTK3 客户端（Firefox、gedit、LibreOffice 等）总把锚点报成光标，选中了文字也是这样，所以它不能当作“没有选中文字”的证据，交给窗口去读 PRIMARY（保存前仍由用户确认）。
 inline std::optional<std::string> surrounding_selection(std::string_view text, std::uint32_t cursor,
                                                         std::uint32_t anchor, SurroundingOffsetUnit unit) {
-  if (text.empty()) return std::nullopt;
+  if (text.empty() || cursor == anchor) return std::nullopt;
   const std::uint32_t first = std::min(cursor, anchor);
   const std::uint32_t last = std::max(cursor, anchor);
   std::optional<std::size_t> begin, end;

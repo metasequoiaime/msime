@@ -3789,7 +3789,7 @@ public:
     return result.value("handled", false);
   }
   bool command(uint32_t command) { return apply(msime_client_command(session_, command)); }
-  // 选中文字造词（#11949）：输入框发布了 surrounding text 就取光标与锚点之间的文字（字符偏移），没发布时让窗口读 PRIMARY 选区。
+  // 选中文字造词（#11949）：输入框发布了 surrounding text 就取光标与锚点之间的文字（字符偏移），没发布或光标等于锚点时让窗口读 PRIMARY 选区。
   bool launchAddSelectedWord() {
     std::optional<std::string> text;
     const auto &surrounding = ic_.surroundingText();
