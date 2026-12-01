@@ -455,7 +455,7 @@ func dictionarySyncParseLedger(ledger *dictionarySyncLedger) (map[dictionarySync
 }
 
 func dictionarySyncLocalStateView(state dictionarySyncLocalState, nowMS uint64) (map[string]any, bool) {
-	if state.Format != 1 || !dictionarysync.ValidLowerHex(state.Device, 32) || len(state.Unappliable) != 0 {
+	if !dictionarysync.ValidStateMetadata(state.Format, state.Device) || len(state.Unappliable) != 0 {
 		return nil, false
 	}
 	outbox, ok := dictionarySyncParseOutbox(state)
