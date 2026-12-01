@@ -16,18 +16,22 @@ func accountDiagnosticsStoreCall(r *Request, d *Deps, raw []byte, store uint64) 
 	if d.Network == nil {
 		return Err(account.Unavailable.Code(), nil)
 	}
-	access, err := communityStoreAccessToken(r.Ctx, d.Rust, store, nil)
+	api, err := account.NewClient(d.Network)
+	if err != nil {
+		return accountDetailedError(err)
+	}
+	defer api.Close()
+	signedIn, anonymous, _, err := newHostSessionPairWithAPI(r.Ctx, d, store, api)
+	if err != nil {
+		return accountDetailedError(err)
+	}
+	access, err := account.SharedAccessTokenIn(r.Ctx, signedIn, anonymous, nil, nil)
 	if err != nil {
 		return accountDetailedError(err)
 	}
 	if action.UserID != access.UserID {
 		return Err(account.Cancelled.Code(), nil)
 	}
-	api, err := account.NewClient(d.Network)
-	if err != nil {
-		return accountDetailedError(err)
-	}
-	defer api.Close()
 	var value any
 	switch action.Operation {
 	case "diagnostics_state":
