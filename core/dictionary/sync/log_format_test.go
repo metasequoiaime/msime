@@ -50,3 +50,17 @@ func TestParseEventHeader(t *testing.T) {
 		}
 	}
 }
+
+func TestValidEventPositionAndSealEpoch(t *testing.T) {
+	data := []byte(`{"format":"msime-dictionary","version":1,"seq":4,"prev":"head","at":123,"type":"seal","next_epoch":2}`)
+	header, ok := ValidEventPosition(data, 4, "head")
+	if !ok || !IsSealForEpoch(header, 1) {
+		t.Fatalf("header = %#v, ok = %v", header, ok)
+	}
+	if _, ok := ValidEventPosition(data, 5, "head"); ok {
+		t.Fatal("wrong sequence accepted")
+	}
+	if IsSealForEpoch(header, 2) {
+		t.Fatal("wrong seal epoch accepted")
+	}
+}
