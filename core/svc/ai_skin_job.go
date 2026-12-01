@@ -101,7 +101,11 @@ func aiSkinJobStore(r *Request, d *Deps, request aiSkinJobRequest, action aiSkin
 		return Err(accountAccessTokenError(err), nil)
 	}
 	defer api.Close()
-	access, err := communityStoreAccessToken(r.Ctx, d.Rust, *request.SessionStore, nil)
+	signedIn, anonymous, _, err := newHostSessionPairWithAPI(r.Ctx, d, *request.SessionStore, api)
+	if err != nil {
+		return accountDetailedError(err)
+	}
+	access, err := account.SharedAccessTokenIn(r.Ctx, signedIn, anonymous, nil, nil)
 	if err != nil {
 		return accountDetailedError(err)
 	}
@@ -117,7 +121,7 @@ func aiSkinJobStore(r *Request, d *Deps, request aiSkinJobRequest, action aiSkin
 	}
 	value, err := call(access.AccessToken)
 	if failure, ok := err.(account.Failure); ok && failure.IsUnauthorized() {
-		replacement, replacementErr := communityStoreAccessToken(r.Ctx, d.Rust, *request.SessionStore, &access.AccessToken)
+		replacement, replacementErr := account.SharedAccessTokenIn(r.Ctx, signedIn, anonymous, &access.AccessToken, nil)
 		if replacementErr != nil {
 			return accountDetailedError(replacementErr)
 		}
