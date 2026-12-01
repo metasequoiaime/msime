@@ -86,6 +86,9 @@ func communityCall(r *Request, d *Deps) []byte {
 		return Err("community_invalid", nil)
 	}
 	if request.SessionStore != nil {
+		if isCommunityResourceReadOperation(operation) {
+			return communityStoreResource(r, d, request.Action, operation, *request.SessionStore)
+		}
 		if isCandidateRemoteReadOperation(operation) {
 			return communityStoreCandidate(r, d, request.Action, operation, *request.SessionStore)
 		}
