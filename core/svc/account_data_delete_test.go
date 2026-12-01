@@ -11,6 +11,20 @@ import (
 	"msime/core/account"
 )
 
+func TestAccountDataDeleteSessionStoreUsesGoWithoutVoice(t *testing.T) {
+	network := pluginInstallTestNetwork(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodDelete || r.URL.Path != "/v1/users/me/data" {
+			t.Errorf("unexpected data delete request: %s %s", r.Method, r.URL.RequestURI())
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	rust := &communityStoreRustFake{}
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"data_delete","sections":["preferences"]}}`)}, &Deps{Network: network, Rust: rust})
+	if string(raw) != `{"ok":true,"value":null}` || rust.called("account") {
+		t.Fatalf("response=%s calls=%v", raw, rust.calls)
+	}
+}
+
 func TestAccountDataDeleteUsesGoAndCleansAnonymousVoiceSamples(t *testing.T) {
 	directory := t.TempDir()
 	if err := account.NewFileSessionStorage(directory, account.NativeLayout).Save(account.SavedSession{
