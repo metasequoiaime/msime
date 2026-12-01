@@ -3,6 +3,7 @@ package svc
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"io"
 	"net/http"
 	"strings"
@@ -13,6 +14,20 @@ import (
 	"msime/core/account"
 	"msime/core/base/sjson"
 )
+
+func TestAccountDiagnosticsSessionStoreUsesGo(t *testing.T) {
+	network := pluginInstallTestNetwork(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.Path != "/v1/users/me/diagnostics" {
+			t.Errorf("unexpected diagnostics request: %s %s", r.Method, r.URL.RequestURI())
+		}
+		_, _ = io.WriteString(w, `{"accesses":[],"snapshot":null}`)
+	})
+	rust := &communityStoreRustFake{}
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"diagnostics_state","user_id":"synthetic-user"}}`)}, &Deps{Network: network, Rust: rust})
+	if !json.Valid(raw) || strings.Contains(string(raw), `"error"`) || rust.called("account") {
+		t.Fatalf("response=%s calls=%v", raw, rust.calls)
+	}
+}
 
 func TestAccountDiagnosticsManagementStaysWithSnapshotOwner(t *testing.T) {
 	directory := t.TempDir()
