@@ -1,6 +1,11 @@
 package sync
 
-import "strings"
+import (
+	"encoding/json"
+	"strings"
+
+	"msime/core/base/sjson"
+)
 
 type WordKey struct {
 	Kind string
@@ -64,4 +69,19 @@ func ValidWordKey(key WordKey) bool {
 		return false
 	}
 	return codeOK
+}
+
+// ParseWordKeyTuple 解析状态文件里的 [类别, 编码, 词] 元组。
+func ParseWordKeyTuple(tuple []json.RawMessage) (WordKey, bool) {
+	if len(tuple) != 3 {
+		return WordKey{}, false
+	}
+	var values [3]string
+	for index := range tuple {
+		if sjson.Unmarshal(tuple[index], &values[index]) != nil {
+			return WordKey{}, false
+		}
+	}
+	key := WordKey{Kind: values[0], Code: values[1], Word: values[2]}
+	return key, ValidWordKey(key)
 }

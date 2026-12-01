@@ -508,8 +508,8 @@ type dictionarySyncReplica struct {
 	Entries []dictionarySyncTuple `json:"entries"`
 }
 
-type dictionarySyncTuple []json.RawMessage
-type dictionarySyncOutboxPair []json.RawMessage
+type dictionarySyncTuple = []json.RawMessage
+type dictionarySyncOutboxPair = []json.RawMessage
 
 type dictionarySyncRecord struct {
 	Live   bool
@@ -517,11 +517,7 @@ type dictionarySyncRecord struct {
 	Device string
 }
 
-type dictionarySyncPending struct {
-	_sjson sjson.DenyUnknownFields
-	Live   bool   `json:"live"`
-	HLC    uint64 `json:"hlc"`
-}
+type dictionarySyncPending = dictionarysync.Pending
 
 type dictionarySyncDataKey struct {
 	_sjson     sjson.DenyUnknownFields
@@ -530,62 +526,21 @@ type dictionarySyncDataKey struct {
 	Checkpoint string `json:"checkpoint"`
 }
 
-type dictionarySyncWordKey struct {
-	Kind string
-	Code string
-	Word string
-}
+type dictionarySyncWordKey = dictionarysync.WordKey
 
 func dictionarySyncWordKeyFromTuple(tuple dictionarySyncTuple) (dictionarySyncWordKey, bool) {
-	if len(tuple) != 3 {
-		return dictionarySyncWordKey{}, false
-	}
-	var values [3]string
-	for index := range tuple {
-		if sjson.Unmarshal(tuple[index], &values[index]) != nil {
-			return dictionarySyncWordKey{}, false
-		}
-	}
-	key := dictionarySyncWordKey{Kind: values[0], Code: values[1], Word: values[2]}
-	return key, dictionarysync.ValidWordKey(dictionarysync.WordKey{Kind: key.Kind, Code: key.Code, Word: key.Word})
+	return dictionarysync.ParseWordKeyTuple(tuple)
 }
 
 func dictionarySyncParseOutbox(state dictionarySyncLocalState) (map[dictionarySyncWordKey]dictionarySyncPending, bool) {
-	outbox := make(map[dictionarySyncWordKey]dictionarySyncPending, len(state.Outbox))
-	for _, pair := range state.Outbox {
-		if len(pair) != 2 {
-			return nil, false
-		}
-		var tuple dictionarySyncTuple
-		if sjson.Unmarshal(pair[0], &tuple) != nil {
-			return nil, false
-		}
-		key, ok := dictionarySyncWordKeyFromTuple(tuple)
-		if !ok {
-			return nil, false
-		}
-		var pending dictionarySyncPending
-		if sjson.Unmarshal(pair[1], &pending) != nil || !dictionarysync.ValidHLC(pending.HLC) {
-			return nil, false
-		}
-		outbox[key] = pending
-	}
-	return outbox, true
+	return dictionarysync.ParseOutbox(state.Outbox)
 }
 
 func dictionarySyncParseApplied(raw *[]dictionarySyncTuple) (map[dictionarySyncWordKey]struct{}, bool) {
 	if raw == nil {
 		return nil, true
 	}
-	applied := make(map[dictionarySyncWordKey]struct{}, len(*raw))
-	for _, tuple := range *raw {
-		key, ok := dictionarySyncWordKeyFromTuple(tuple)
-		if !ok {
-			return nil, false
-		}
-		applied[key] = struct{}{}
-	}
-	return applied, true
+	return dictionarysync.ParseApplied(*raw)
 }
 
 func dictionarySyncParseLedger(ledger *dictionarySyncLedger) (map[dictionarySyncWordKey]dictionarySyncRecord, bool) {
