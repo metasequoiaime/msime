@@ -83,38 +83,8 @@ type dictionarySyncSimpleAction struct {
 }
 
 func dictionarySyncActionValid(raw []byte) bool {
-	var object map[string]json.RawMessage
-	if sjson.Unmarshal(raw, &object) != nil || object == nil {
-		return false
-	}
-	var operation string
-	if sjson.Unmarshal(object["operation"], &operation) != nil {
-		return false
-	}
-	switch operation {
-	case "probe":
-		var action dictionarySyncProbeAction
-		return sjson.Unmarshal(raw, &action) == nil && action.Operation == operation
-	case "run":
-		var action dictionarySyncRunAction
-		if sjson.Unmarshal(raw, &action) != nil || action.Operation != operation {
-			return false
-		}
-		switch action.Trigger {
-		case "local_change", "opened", "periodic", "manual":
-			return true
-		default:
-			return false
-		}
-	case "approve", "reject", "remove":
-		var action dictionarySyncDeviceAction
-		return sjson.Unmarshal(raw, &action) == nil && action.Operation == operation && dictionarysync.ValidLowerHex(action.DeviceID, 32)
-	case "status", "devices", "reset", "restart":
-		var action dictionarySyncSimpleAction
-		return sjson.Unmarshal(raw, &action) == nil && action.Operation == operation
-	default:
-		return false
-	}
+	_, ok := dictionarysync.ValidAction(raw)
+	return ok
 }
 
 type dictionarySyncProbeAction struct {
