@@ -10,8 +10,11 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
+	"msime/core/account"
 	"msime/core/base/sjson"
+	"uuid"
 )
 
 func TestDiagnosticUploadSessionStoreUsesGo(t *testing.T) {
@@ -26,13 +29,32 @@ func TestDiagnosticUploadSessionStoreUsesGo(t *testing.T) {
 		}
 		_, _ = io.WriteString(w, `{"id":"aaaaaaaaaaaaaaaaaaaaaaaa","mcp_url":"https://example.test/mcp","token":"msk_synthetic","expires_at":"2026-01-02T00:00:00Z"}`)
 	})
-	rust := &communityStoreRustFake{}
+	rust := &hostSessionStoreRustFake{}
+	backend, locks, err := newSessionStoreBackend(context.Background(), rust, 7)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := uuid.MustParse("11111111-1111-4111-8111-111111111111")
+	store := account.NewHostSessionStorage(backend, account.AccountSlot, locks)
+	if err := store.Save(account.SavedSession{
+		SessionID:       &id,
+		ExpiresAtUnixMS: uint64(time.Now().Add(time.Hour).UnixMilli()),
+		Tokens: account.Tokens{
+			AccessToken:  strings.Repeat("a", 64),
+			RefreshToken: strings.Repeat("b", 64),
+			TokenType:    "Bearer",
+			ExpiresIn:    900,
+			User:         account.User{ID: "synthetic-user"},
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
 	params, err := sjson.Marshal(map[string]any{"session_store": uint64(7), "action": map[string]any{"operation": "diagnostics_upload", "platform": "macos", "app_version": "1.2.3", "ttl": "one_day", "bundle": map[string]any{"state_root": logs, "include": map[string]bool{"input_events": true}, "sources": map[string]string{"input_events": input}}}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: params}, &Deps{Network: network, Rust: rust})
-	if !strings.Contains(string(raw), `"id":"aaaaaaaa`) || rust.called("account") {
+	if !strings.Contains(string(raw), `"id":"aaaaaaaa`) || !rust.called("session_store") || rust.called("account_access_token") || rust.called("account") {
 		t.Fatalf("response=%s calls=%v", raw, rust.calls)
 	}
 }

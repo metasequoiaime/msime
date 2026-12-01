@@ -14,15 +14,19 @@ func accountDiagnosticsUploadStoreCall(r *Request, d *Deps, raw []byte, store ui
 	if d.Network == nil {
 		return Err(account.Unavailable.Code(), nil)
 	}
-	access, err := communityStoreAccessToken(r.Ctx, d.Rust, store, nil)
-	if err != nil {
-		return accountDetailedError(err)
-	}
 	api, err := account.NewClient(d.Network)
 	if err != nil {
 		return accountDetailedError(err)
 	}
 	defer api.Close()
+	signedIn, anonymous, _, err := newHostSessionPairWithAPI(r.Ctx, d, store, api)
+	if err != nil {
+		return accountDetailedError(err)
+	}
+	access, err := account.SharedAccessTokenIn(r.Ctx, signedIn, anonymous, nil, nil)
+	if err != nil {
+		return accountDetailedError(err)
+	}
 	receipt, err := api.SendDiagnosticUpload(context.WithoutCancel(r.Ctx), upload, access.AccessToken)
 	if err != nil {
 		return accountDetailedError(err)
