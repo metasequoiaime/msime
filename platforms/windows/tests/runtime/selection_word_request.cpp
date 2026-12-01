@@ -92,6 +92,11 @@ int main() {
     }
     require(!sw::take_request(directory, now));
     require(!std::filesystem::exists(file));
+    // 设置窗口没拉起来时 Server 删掉请求，原文不留在状态目录里；没有文件时也不出错。
+    require(sw::write_request(directory, {L"wubi", L"水杉"}, now));
+    sw::discard_request(directory);
+    require(!std::filesystem::exists(file));
+    sw::discard_request(directory);
     std::filesystem::remove_all(directory);
 
     // TSF 的按键规则：只在没有组字、键盘没被禁用、按着 Ctrl/Alt/Win 时比对，修饰键要完全一致。
@@ -110,6 +115,27 @@ int main() {
     auto disabled = state;
     disabled.keyboard_disabled = true;
     require(!policy::matches(chord, 'W', disabled));
+    // AltGr 读作 Ctrl+Alt：布局按出可打印字符（德语 AltGr+Q 是 @）时是打字，不认；没有字符、控制字符或空格时照样是快捷键。
+    const msime::host_api::ToggleHotkeyChord altgr_chord{"KeyQ", true, true, false, false};
+    require(policy::needs_layout_character(state));
+    auto typing = state;
+    typing.layout_character = L'@';
+    require(!policy::matches(altgr_chord, 'Q', typing));
+    typing.shift = true;
+    typing.layout_character = L'|';
+    require(!policy::matches(msime::host_api::ToggleHotkeyChord{"KeyQ", true, true, true, false}, 'Q', typing));
+    for (const wchar_t character : {L'\0', L' ', wchar_t(0x11), wchar_t(0x7F)}) {
+      auto shortcut = state;
+      shortcut.layout_character = character;
+      require(policy::matches(altgr_chord, 'Q', shortcut));
+    }
+    // 只按 Ctrl 或只按 Alt 不是 AltGr，布局字符不影响比对。
+    const msime::host_api::ToggleHotkeyChord alt_chord{"KeyW", false, true, false, false};
+    policy::KeyState alt_only;
+    alt_only.alt = true;
+    alt_only.layout_character = L'w';
+    require(!policy::needs_layout_character(alt_only));
+    require(policy::matches(alt_chord, 'W', alt_only));
     require(!policy::may_match(policy::KeyState{}));
     require(!policy::matches(msime::host_api::ToggleHotkeyChord{}, 'W', state));
     std::cout << "selection word request: ok\n";

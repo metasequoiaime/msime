@@ -12,7 +12,7 @@
 
 #include <nlohmann/json.hpp>
 
-// 选中文字造词（#11949）在 Windows 上的三段交接：TSF 在没有组字时按下快捷键，读应用选区，经 Aux 管道发 `AddSelectedWord|<方案>|<文字>` 给 Server；Server 把它写进状态目录的 `selection-word.json`，再以 `--route=settings:add-word` 打开设置窗口；设置窗口取走这份文件，预填「新增词条」。路由参数只收 64 个小写字符，带不了文字，所以文字走状态目录里的文件，读过就删。
+// 选中文字造词（#11949）在 Windows 上的三段交接：TSF 在没有组字时按下快捷键，读应用选区，经 Aux 管道发 `AddSelectedWord|<方案>|<文字>` 给 Server；Server 把它写进状态目录的 `selection-word.json`，再以 `--route=settings:add-word` 打开设置窗口；设置窗口取走这份文件，预填「新增词条」。路由参数只收 64 个小写字符，带不了文字，所以文字走状态目录里的文件，读过就删；窗口没能拉起时 Server 当场删掉。Win7 包的原生设置只打开「词库」页、不预填，Server 在那里不写这份文件。
 namespace msime::windows::selection_word {
 
 inline constexpr std::wstring_view aux_verb = L"AddSelectedWord";
@@ -133,6 +133,12 @@ inline bool write_request(const std::filesystem::path &directory, const Request 
     return false;
   }
   return true;
+}
+
+// Server 一侧：写好了请求却没能拉起设置窗口时删掉它，选中的原文不留在状态目录里。
+inline void discard_request(const std::filesystem::path &directory) {
+  if (directory.empty()) return;
+  DeleteFileW((directory / std::wstring(file_name)).c_str());
 }
 
 // 设置窗口一侧：取走就删，不论内容能不能用；太旧或来自将来的请求不算数。

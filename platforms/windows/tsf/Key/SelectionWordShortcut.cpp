@@ -115,7 +115,19 @@ bool CMetasequoiaIME::_MatchSelectionWordShortcut(WPARAM wParam)
     }
     state.composing = _IsComposing() != FALSE || _candidateMode != CANDIDATE_NONE || _HasDeferredKeyBarrier();
     state.keyboard_disabled = _IsKeyboardDisabled() != FALSE;
-    return msime::tsf::selection_word::matches(SelectionWordChord(), static_cast<unsigned>(LOWORD(wParam)), state);
+    const auto &chord = SelectionWordChord();
+    const auto virtualKey = static_cast<unsigned>(LOWORD(wParam));
+    if (!msime::tsf::selection_word::matches(chord, virtualKey, state))
+    {
+        return false;
+    }
+    // AltGr 读作 Ctrl+Alt：这个组合在当前布局上按出字符时是打字，交给按键分类照常处理，不认成快捷键。
+    if (msime::tsf::selection_word::needs_layout_character(state))
+    {
+        state.layout_character = ConvertVKey(virtualKey);
+        return msime::tsf::selection_word::matches(chord, virtualKey, state);
+    }
+    return true;
 }
 
 void CMetasequoiaIME::_RequestSelectionWord(_In_ ITfContext *pContext)

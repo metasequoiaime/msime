@@ -103,6 +103,7 @@
 #include "TypingKeyLanguagePicker.h"
 #include "VoiceSettings.h"
 #include "../src/input/ToggleHotkeyChord.h"
+#include "../tsf/Global/AltGrKeyPolicy.h"
 #include "msime_client.h"
 #include "msimeui/AnimatedImage.h"
 
@@ -25281,6 +25282,20 @@ private:
         return;
       } else {
         const auto pressed = [](int modifier) { return (GetKeyState(modifier) & 0x8000) != 0; };
+        // 选中文字造词由 TSF 认键，AltGr 在 Windows 上读作 Ctrl+Alt：这个组合在当前布局上按出可打印字符时 TSF 把它当打字放行（Global::IsAltGrCharacter），录下来也永远不会触发，所以不收。
+        if (slot == L"add_selected_word" && pressed(VK_CONTROL) && pressed(VK_MENU)) {
+          BYTE state[256] = {};
+          WCHAR character = 0;
+          const unsigned modifiers = 0b110u | (pressed(VK_SHIFT) ? 0b001u : 0u);
+          if (GetKeyboardState(state) &&
+              ToUnicodeEx(key, MapVirtualKeyW(key, MAPVK_VK_TO_VSC), state, &character, 1, 0x4,
+                          GetKeyboardLayout(0)) == 1 &&
+              Global::IsAltGrCharacter(modifiers, character)) {
+            message.Text(hstring(L"这个组合键在当前键盘布局上会打出「" + std::wstring(1, character) +
+                                 L"」，按下时是打字而不是快捷键，请换一个组合键"));
+            return;
+          }
+        }
         std::string prefix;
         if (pressed(VK_CONTROL)) prefix += "Ctrl+";
         if (pressed(VK_MENU)) prefix += "Alt+";
