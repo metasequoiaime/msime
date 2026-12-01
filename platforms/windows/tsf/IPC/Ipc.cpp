@@ -554,7 +554,8 @@ bool WritePipeHello(HANDLE hPipeHandle, UINT pipeRole)
                       FanyImeProtocol::OrderedPreferences |
                                        FanyImeProtocol::KeyboardCompositionCancel |
                                        FanyImeProtocol::GameHostCandidate | FanyImeProtocol::FieldTraits |
-                                       FanyImeProtocol::QuickPhraseCursor | FanyImeProtocol::JapaneseToggleShortcut |
+                                       FanyImeProtocol::QuickPhraseCursor | FanyImeProtocol::CloudClipboardShortcut |
+                                       FanyImeProtocol::JapaneseToggleShortcut |
                                        FanyImeProtocol::TrilingualCycle);
         BOOL ret = WriteFile(hPipeHandle, &hello, sizeof(hello), &bytesWritten, NULL);
         // Never authorize keys from merely writing a hello. An old Server
@@ -974,6 +975,12 @@ bool SupportsTrilingualCycle()
 {
     return hPipe && hPipe != INVALID_HANDLE_VALUE &&
            (negotiatedServerCapabilities & FanyImeProtocol::TrilingualCycle) != 0;
+}
+
+bool SupportsCloudClipboardShortcut()
+{
+    return hPipe && hPipe != INVALID_HANDLE_VALUE &&
+           (negotiatedServerCapabilities & FanyImeProtocol::CloudClipboardShortcut) != 0;
 }
 
 void Global::ResetForcedOverlayAnchor()
@@ -1908,6 +1915,16 @@ int SendPairedPunctuationAutoClosedToServerViaNamedPipe(WCHAR opening)
     namedpipeData.event_type = FanyImePipeEventType::PairedPunctuationAutoClosed;
     // The opening key whose nesting the Server's Engine pays back; no reply follows.
     namedpipeData.keycode = opening;
+    SendToNamedpipe();
+
+    return 0;
+}
+
+int SendOpenCloudClipboardToServerViaNamedPipe()
+{
+    // 没有载荷、没有回复：Server 照托盘「云剪贴板」那一行打开面板。调用方已经确认协商到 CloudClipboardShortcut。
+    namedpipeData = {};
+    namedpipeData.event_type = FanyImePipeEventType::OpenCloudClipboard;
     SendToNamedpipe();
 
     return 0;

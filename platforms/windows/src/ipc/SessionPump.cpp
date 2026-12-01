@@ -103,6 +103,13 @@ PumpResult SessionPump::run(const PipeTicket &ticket) {
         packet->modifiers_down |= FanyImePipeFlags::UiLess;
       if (packet->event_type == FanyImePipeEventType::ClientHello)
         continue;
+      // 打开云剪贴板：只认当前持有焦点、协商过这一位的客户端；不交给事件处理器，没有回复，也不认领焦点。
+      if (packet->event_type == FanyImePipeEventType::OpenCloudClipboard) {
+        if ((ticket.capabilities & FanyImeProtocol::CloudClipboardShortcut) && route.route &&
+            presentation_.open_cloud_clipboard && focus_.with_active(*route.route, [] {}))
+          presentation_.open_cloud_clipboard(*route.route);
+        continue;
+      }
       // 字段属性记在这个客户端上，不经过焦点，也没有回复。管道按序投递，所以它先于 TIP 紧接着发的按键或状态快照生效。
       if (packet->event_type == FanyImePipeEventType::FieldTraits) {
         if (!enqueue([&, ticket, packet = *packet](InputState &state) {

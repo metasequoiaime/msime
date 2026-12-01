@@ -43,6 +43,8 @@ public:
     std::function<void(const std::string &)> rejected;
     // 管道线程，当前焦点的模式事件（IMESwitch、PuncSwitch、DoubleSingleByteSwitch、StatusSnapshot、FocusRestored）在输入队列上落地、焦点锁已经放开之后。用来叫醒界面线程去读新模式：单按 Shift 切中英文就是一条 StatusSnapshot，界面线程靠读模式才知道要出提示。只能做不阻塞的通知（投一条线程消息），不能重入输入队列、焦点或管道。
     std::function<void(const FocusLease &)> mode_event;
+    // 管道线程，当前焦点的客户端发来 OpenCloudClipboard（TIP 认出了「打开云剪贴板」快捷键，#11677）、并且这条连接协商过 CloudClipboardShortcut 时。和 mode_event 一样只能做不阻塞的通知（记下请求、叫醒界面线程），面板由界面线程照托盘那一行打开。没设时这个事件被忽略。
+    std::function<void(const FocusLease &)> open_cloud_clipboard;
   };
   SessionPump(MainTransport &transport, InputQueue &input, FocusGate &focus,
               KeyHandler key, EventHandler event, Presentation presentation = {},

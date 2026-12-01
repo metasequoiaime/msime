@@ -132,6 +132,24 @@ test("宿主报冲突时行内指出冲突项且不写入", async () => {
   expect(screen.getByText(/与「全角 \/ 半角切换」相同/)).toBeTruthy();
 });
 
+test("宿主拒绝常用编辑快捷键时说明原因且不写入", async () => {
+  const save = vi.fn();
+  const check = vi.fn(async (): Promise<ToggleHotkeyCheckResult> => ({
+    ok: false,
+    kind: "conflict",
+    owner: "editing_shortcut",
+    chord: "Ctrl+KeyV",
+  }));
+  await openShortcuts({ checkToggleHotkey: check, save });
+  const row = screen.getByText("中英文标点切换").closest("div")!;
+  const button = row.querySelector("button")!;
+  fireEvent.click(button);
+  fireEvent.keyDown(button, { code: "KeyV", ctrlKey: true });
+  await act(async () => {});
+  expect(screen.getByText("这是复制、粘贴、剪切、撤销或全选的快捷键，请换一个组合键")).toBeTruthy();
+  expect(save).not.toHaveBeenCalled();
+});
+
 test("宿主报非法写法时行内报错且不写入", async () => {
   const check = vi.fn(async (): Promise<ToggleHotkeyCheckResult> => ({
     ok: false,

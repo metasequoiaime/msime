@@ -174,6 +174,11 @@ SessionController::SessionController(
            [this](const FocusLease &lease) {
              if (presentation_.mode_event)
                presentation_.mode_event(lease);
+           },
+           // 「打开云剪贴板」（#11677）原样转给宿主，宿主只记下请求、叫醒界面线程。
+           [this](const FocusLease &lease) {
+             if (presentation_.open_cloud_clipboard)
+               presentation_.open_cloud_clipboard(lease);
            }},
           transactions_) {
   if (!event_ || !healthy_ || !stop_service_ || interval.count() < 1 ||

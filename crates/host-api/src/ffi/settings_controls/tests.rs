@@ -257,7 +257,7 @@ fn controls_read_the_edition_recorded_in_the_directory() {
     let directory = directory_of(&root);
     let full = controls_for(&directory, "macos", json!(["quanpin", "wubi"]));
     assert_eq!(full["revision"], json!(0));
-    assert_eq!(full["controls"].as_array().unwrap().len(), 7);
+    assert_eq!(full["controls"].as_array().unwrap().len(), 8);
     assert_eq!(full["preserve_english_keys"].as_array().unwrap().len(), 21);
     assert_eq!(
         row(&full, "quanpin_helpcode.component_filter_backtick")["offered"],
@@ -306,6 +306,14 @@ fn controls_follow_the_stored_preferences() {
     );
     assert_eq!(
         row(&windows, "update_auto_download")["offered"],
+        json!(false)
+    );
+    assert_eq!(
+        row(&view, "keybindings.open_cloud_clipboard")["offered"],
+        json!(true)
+    );
+    assert_eq!(
+        row(&windows, "keybindings.open_cloud_clipboard")["offered"],
         json!(false)
     );
 }

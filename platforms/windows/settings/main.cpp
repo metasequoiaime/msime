@@ -70,6 +70,7 @@
 #include "GameProcessList.h"
 #include "HelpcodeModesModel.h"
 #include "HistoryPagination.h"
+#include "ToggleHotkeyRecorderModel.h"
 #include "InfoTipHost.h"
 #include "InputSettingsModel.h"
 #include "LexiconImportModel.h"
@@ -16270,7 +16271,7 @@ private:
     auto words = add_group(page, L"造词");
     add_row(words, 0xE710, L"选中文字造词",
             L"在任意应用里选中文字后按下，打开预填了这段文字和建议编码的「新增词条」窗口；正在输入时不起作用。点击后按组合键，Esc 取消，Backspace / Delete 解绑。",
-            toggle_hotkey_recorder(L"add_selected_word", L"选中文字造词", L"add-selected-word-recorder"));
+            toggle_hotkey_recorder({L"add_selected_word", L"选中文字造词", L"add-selected-word-recorder", false}));
   }
 
   // 「按键速查」组（共享页 CandidateShortcutReference 加 PanelShortcutRow）：候选窗口显示时各键做什么，只读。翻页的几组按现在生效的列出（Tab 和 PageUp / PageDown 固定算开），只有一组时和其他行一样放在行尾，多组时排到标题下方；鼠标滚轮、上下键、左右键和以词定字只在开着时列出。Windows 没有「数字键选词」开关，数字键总能选词。
@@ -19281,6 +19282,11 @@ private:
       auto cloud = add_group(page, L"云剪贴板");
       build_cloud_clipboard_relay_settings(cloud);
       shell_row(cloud, 0xE753, L"云剪贴板", L"", L"打开云剪贴板", nav::shell_links::cloud_clipboard);
+      // 打开云剪贴板面板的快捷键（#11677）：缺省不绑定，只在水杉是当前输入法时生效。
+      add_row(cloud, 0xE765, L"打开云剪贴板快捷键",
+              L"水杉是当前输入法时，按这个组合键打开云剪贴板面板，切到别的输入法后不起作用。点击后按组合键，须带 Ctrl、Alt 或 Win；Esc 取消，Backspace / Delete 解绑。被系统、其他程序或水杉其他快捷键占用的组合键不能保存。",
+              toggle_hotkey_recorder({L"open_cloud_clipboard", L"打开云剪贴板快捷键",
+                                      L"cloud-clipboard-hotkey-recorder", true}));
     }
     if (in_tab(tab, L"history"))
       build_clip_history(page, enabled);
@@ -25229,35 +25235,41 @@ private:
                            }));
     add_row(shortcuts, 0xEDA7, L"语音输入开始／结束",
             L"点击后按组合键，Esc 取消，Backspace / Delete 解绑。按一次开始，再按一次结束。",
-            voice_toggle_recorder());
+            toggle_hotkey_recorder({L"toggle_voice_input", L"语音输入开始／结束",
+                                    L"voice-toggle-recorder", false}));
     auto rows = add_fold(
         shortcuts, L"更多选项", voice_hotkeys_more_open_ || focus_row_ == L"Ctrl+F9 切换语音",
         [this](bool expanded) { voice_hotkeys_more_open_ = expanded; });
     bool_row(rows, 0xEDA7, L"Ctrl+F9 切换语音", L"", L"voice_input.hotkey_ctrl_f9", true);
   }
 
-  FrameworkElement voice_toggle_recorder() {
-    return toggle_hotkey_recorder(L"toggle_voice_input", L"语音输入开始／结束", L"voice-toggle-recorder");
-  }
+  // 一个可重绑快捷键的录键控件。`field` 是 keybindings 里的字段名，也是 msime_client_check_toggle_hotkey 的槽位；`system_check` 为真时冲突提示点名占用者，并在保存前查系统和其他程序占用的全局快捷键（ToggleHotkeyRecorderModel.h）。
+  struct ToggleHotkeyRecorderSpec {
+    std::wstring field;
+    std::wstring name;
+    std::wstring automation_id;
+    bool system_check = false;
+  };
 
-  // 录键只产生规范主键名；语法、冲突和归一化通过 C ABI 使用共享偏好规则。`slot` 是 `keybindings` 下的键名，也是共享层录键试写的槽位名。
-  FrameworkElement toggle_hotkey_recorder(std::wstring slot, std::wstring name, std::wstring automation_id) {
+  // 录键只产生规范主键名；语法、冲突和归一化通过 C ABI 使用共享偏好规则。取消（Esc 或失焦）不改已存的绑定，Backspace / Delete 解绑。
+  FrameworkElement toggle_hotkey_recorder(ToggleHotkeyRecorderSpec spec) {
+    namespace hr = msime::settings::hotkey_recorder;
+    const auto key_path = L"keybindings." + spec.field;
     auto recording = std::make_shared<bool>(false);
     auto message = make_text(L"", 12, palette_.text);
     message.TextWrapping(TextWrapping::Wrap);
     auto recorder = make_row_button(false);
-    const auto path = L"keybindings." + slot;
-    const auto label = [this, path] {
-      const auto stored = document_.String(path, L"");
+    const auto label = [this, key_path] {
+      const auto stored = document_.String(key_path, L"");
       return stored.empty() ? std::wstring(L"未绑定") : stored;
     };
-    const auto show = [name](Button const &button, std::wstring const &value) {
+    const auto show = [name = spec.name](Button const &button, std::wstring const &value) {
       button.Content(box_value(hstring(value)));
       A11y::SetName(button, hstring(name + L"：" + value));
     };
     show(recorder, label());
     recorder.IsEnabled(loaded_);
-    A11y::SetAutomationId(recorder, hstring(automation_id));
+    A11y::SetAutomationId(recorder, hstring(spec.automation_id));
     recorder.Click([recording, message, show](Inspectable const &sender, RoutedEventArgs const &) {
       *recording = true;
       message.Text(L"");
@@ -25267,7 +25279,7 @@ private:
       *recording = false;
       show(sender.as<Button>(), label());
     });
-    recorder.PreviewKeyDown([this, recording, label, message, show, slot, path](
+    recorder.PreviewKeyDown([this, spec, key_path, recording, label, message, show](
         Inspectable const &sender, Input::KeyRoutedEventArgs const &args) {
       if (!*recording) return;
       args.Handled(true);
@@ -25288,7 +25300,7 @@ private:
       } else {
         const auto pressed = [](int modifier) { return (GetKeyState(modifier) & 0x8000) != 0; };
         // 选中文字造词由 TSF 认键，AltGr 在 Windows 上读作 Ctrl+Alt：这个组合在当前布局上按出可打印字符时 TSF 把它当打字放行（Global::IsAltGrCharacter），录下来也永远不会触发，所以不收。
-        if (slot == L"add_selected_word" && pressed(VK_CONTROL) && pressed(VK_MENU)) {
+        if (spec.field == L"add_selected_word" && pressed(VK_CONTROL) && pressed(VK_MENU)) {
           BYTE state[256] = {};
           WCHAR character = 0;
           const unsigned modifiers = 0b110u | (pressed(VK_SHIFT) ? 0b001u : 0u);
@@ -25309,7 +25321,7 @@ private:
         chord = prefix + chord;
       }
       JsonObject request;
-      request.SetNamedValue(L"field", JsonValue::CreateStringValue(slot));
+      request.SetNamedValue(L"field", JsonValue::CreateStringValue(hstring(spec.field)));
       request.SetNamedValue(L"chord", JsonValue::CreateStringValue(text(chord)));
       const auto keys = document_.Value(L"keybindings");
       request.SetNamedValue(L"keybindings", keys && keys.ValueType() == JsonValueType::Object
@@ -25323,14 +25335,28 @@ private:
         if (!response.ok) throw std::runtime_error("hotkey check unavailable");
         const auto checked = JsonObject::Parse(text(response.text)).GetNamedObject(L"value");
         if (!checked.GetNamedBoolean(L"ok", false)) {
-          message.Text(checked.GetNamedString(L"kind", L"") == L"conflict"
-              ? L"与现有快捷键冲突，请换一个组合键" : L"无法识别的组合键");
+          const auto kind = std::wstring(checked.GetNamedString(L"kind", L""));
+          if (spec.system_check)
+            message.Text(hstring(hr::rejection_message(kind, checked.GetNamedString(L"owner", L""))));
+          else
+            message.Text(kind == L"conflict" ? L"与现有快捷键冲突，请换一个组合键" : L"无法识别的组合键");
           return;
         }
         const auto normalized = std::wstring(checked.GetNamedString(L"chord"));
+        // 共享层只知道水杉自己的快捷键；别的程序占走的、Windows 保留的组合键在这里拒绝，不保存。
+        if (spec.system_check && !normalized.empty() && hr::system_hotkey_taken(utf8(hstring(normalized)))) {
+          message.Text(hstring(hr::system_conflict_message));
+          return;
+        }
+        // Ctrl+Alt 在别的布局上是 AltGr：会按出字符的组合键输入法不认，录了也不灵，干脆不让保存。
+        if (spec.system_check && !normalized.empty() && hr::altgr_types_character(utf8(hstring(normalized)))) {
+          message.Text(hstring(hr::altgr_character_message));
+          return;
+        }
         *recording = false;
+        message.Text(L"");
         change([&](PreferencesDocument &doc) {
-          doc.SetString(path, normalized);
+          doc.SetString(key_path, normalized);
         }, true);
       } catch (...) {
         message.Text(L"无法检查快捷键，请稍后重试");
