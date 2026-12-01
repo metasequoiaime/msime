@@ -22,6 +22,7 @@ import (
 	"msime/core/base/sjson"
 	"msime/core/base/storage"
 	"msime/core/clipboard/webdav"
+	dictionarysync "msime/core/dictionary/sync"
 	"msime/core/netx"
 	"msime/core/router"
 	"msime/core/wire"
@@ -587,11 +588,6 @@ type dictionarySyncWordKey struct {
 	Word string
 }
 
-const (
-	dictionarySyncMinHLC = uint64(1 << 10)
-	dictionarySyncMaxHLC = uint64(1<<53) - 1
-)
-
 func dictionarySyncLowerHex(value string, length int) bool {
 	if len(value) != length {
 		return false
@@ -693,7 +689,7 @@ func dictionarySyncParseOutbox(state dictionarySyncLocalState) (map[dictionarySy
 			return nil, false
 		}
 		var pending dictionarySyncPending
-		if sjson.Unmarshal(pair[1], &pending) != nil || pending.HLC < dictionarySyncMinHLC || pending.HLC > dictionarySyncMaxHLC {
+		if sjson.Unmarshal(pair[1], &pending) != nil || !dictionarysync.ValidHLC(pending.HLC) {
 			return nil, false
 		}
 		outbox[key] = pending
@@ -760,7 +756,7 @@ func dictionarySyncParseLedger(ledger *dictionarySyncLedger) (map[dictionarySync
 			return nil, false
 		}
 		key = dictionarySyncWordKey{Kind: values[0], Code: values[1], Word: values[2]}
-		if hlc < dictionarySyncMinHLC || hlc > dictionarySyncMaxHLC || seq > ledger.Seq || writer >= uint64(len(ledger.Replica.Writers)) {
+		if !dictionarysync.ValidHLC(hlc) || seq > ledger.Seq || writer >= uint64(len(ledger.Replica.Writers)) {
 			return nil, false
 		}
 		if key.Kind == "wubixsj" || !dictionarySyncKnownLedgerKind(key.Kind) {
@@ -829,7 +825,7 @@ func dictionarySyncLocalStateView(state dictionarySyncLocalState, nowMS uint64) 
 			if hasRecord {
 				live = record.Live
 			}
-			if pending, hasPending := outbox[key]; hasPending && (!hasRecord || dictionarySyncPendingWins(record, pending, state.Device)) {
+			if pending, hasPending := outbox[key]; hasPending && (!hasRecord || dictionarysync.PendingWins(dictionarysync.Record{Live: record.Live, HLC: record.HLC, Device: record.Device}, dictionarysync.Pending{Live: pending.Live, HLC: pending.HLC}, state.Device)) {
 				live = pending.Live
 			}
 			_, wasApplied := applied[key]
@@ -854,16 +850,6 @@ func dictionarySyncLocalStateView(state dictionarySyncLocalState, nowMS uint64) 
 		"last_success_ms": lastSuccess, "last_error": state.Schedule.LastError,
 		"budget_wait_until": dictionarySyncScheduleBudgetWait(state.Schedule, nowMS, state.Applied != nil),
 	}, true
-}
-
-func dictionarySyncPendingWins(record dictionarySyncRecord, pending dictionarySyncPending, device string) bool {
-	if pending.HLC != record.HLC {
-		return pending.HLC > record.HLC
-	}
-	if device != record.Device {
-		return device > record.Device
-	}
-	return pending.Live && !record.Live
 }
 
 const (
