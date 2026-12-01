@@ -7,6 +7,7 @@
 use super::account::Session;
 use super::community::Services;
 use crate::*;
+use base64::Engine as _;
 use msime_client_services::account::{
     valid_client_agent, AccountError, AccountSessionFileLayout, AccountSessionStorage,
     BackendAccountClient, BackendAccountSession, FileAccountSessionStorage, HostSessionSlot,
@@ -360,6 +361,93 @@ pub unsafe extern "C" fn msime_client_session_store_register(
         }
         // SAFETY: 由调用方契约保证可读；字段都是 Copy。
         register(unsafe { std::ptr::read(store) })
+    })
+}
+
+/// 供 Go core 访问已注册宿主存储的窄 wire 原语。请求只携带 store id 和存储槽，内容仍由宿主回调持有。
+pub(crate) fn dispatch(request: &[u8]) -> *mut c_char {
+    response(|| {
+        let request: Value = serde_json::from_slice(request).map_err(|_| INVALID_SESSION_STORE.to_owned())?;
+        let store = request
+            .get("session_store")
+            .and_then(Value::as_u64)
+            .ok_or_else(|| INVALID_SESSION_STORE.to_owned())?;
+        let action = request
+            .get("action")
+            .and_then(Value::as_object)
+            .ok_or_else(|| INVALID_SESSION_STORE.to_owned())?;
+        let operation = action
+            .get("operation")
+            .and_then(Value::as_str)
+            .ok_or_else(|| INVALID_SESSION_STORE.to_owned())?;
+        let entry = lookup(store).ok_or_else(|| INVALID_SESSION_STORE.to_owned())?;
+        let item = || {
+            let raw = action
+                .get("item")
+                .and_then(Value::as_u64)
+                .and_then(|value| u32::try_from(value).ok())
+                .ok_or_else(|| INVALID_SESSION_STORE.to_owned())?;
+            match raw {
+                1 => Ok(SessionStoreItem::Account),
+                2 => Ok(SessionStoreItem::ClipboardKeystore),
+                3 => Ok(SessionStoreItem::Anonymous),
+                4 => Ok(SessionStoreItem::AnonymousIdentity),
+                _ => Err(INVALID_SESSION_STORE.to_owned()),
+            }
+        };
+        match operation {
+            "info" => Ok(json!({"layout": match entry.backend.layout() { AccountSessionFileLayout::Native => 0, AccountSessionFileLayout::Apple => 1 }, "shared": entry.backend.shared_across_processes()})),
+            "read" => {
+                let item = item()?;
+                let capacity = action
+                    .get("capacity")
+                    .and_then(Value::as_u64)
+                    .and_then(|value| usize::try_from(value).ok())
+                    .ok_or_else(|| INVALID_SESSION_STORE.to_owned())?;
+                if capacity > item.capacity() {
+                    return Err(INVALID_SESSION_STORE.to_owned());
+                }
+                let bytes = entry.backend.read(item, capacity).map_err(|error| error.code().to_owned())?;
+                Ok(json!({"bytes_base64": bytes.map(|bytes| base64::engine::general_purpose::STANDARD.encode(bytes))}))
+            }
+            "write" => {
+                let item = item()?;
+                let encoded = action
+                    .get("bytes_base64")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| INVALID_SESSION_STORE.to_owned())?;
+                let bytes = base64::engine::general_purpose::STANDARD
+                    .decode(encoded)
+                    .map_err(|_| INVALID_SESSION_STORE.to_owned())?;
+                if bytes.len() > item.capacity() {
+                    return Err(INVALID_SESSION_STORE.to_owned());
+                }
+                let outcome = entry.backend.write(item, &bytes).map_err(|error| error.code().to_owned())?;
+                Ok(json!({"outcome": if outcome == WriteOutcome::Written { "written" } else { "already_exists" }}))
+            }
+            "remove" => {
+                entry.backend.remove(item()?).map_err(|error| error.code().to_owned())?;
+                Ok(Value::Null)
+            }
+            "lock" => {
+                let timeout = action
+                    .get("timeout_ms")
+                    .and_then(Value::as_u64)
+                    .and_then(|value| u32::try_from(value).ok())
+                    .ok_or_else(|| INVALID_SESSION_STORE.to_owned())?;
+                let token = entry.backend.lock(item()?, Duration::from_millis(timeout as u64)).map_err(|error| error.code().to_owned())?;
+                Ok(json!({"token": token}))
+            }
+            "unlock" => {
+                let token = action
+                    .get("token")
+                    .and_then(Value::as_u64)
+                    .ok_or_else(|| INVALID_SESSION_STORE.to_owned())?;
+                entry.backend.unlock(item()?, token);
+                Ok(Value::Null)
+            }
+            _ => Err(INVALID_SESSION_STORE.to_owned()),
+        }
     })
 }
 

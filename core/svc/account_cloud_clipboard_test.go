@@ -26,17 +26,13 @@ func TestAccountCloudClipboardRejectsInvalidActionBeforeFallback(t *testing.T) {
 	}
 }
 
-func TestAccountCloudClipboardKeepsNonDirectSessionStoreOnRust(t *testing.T) {
-	fallback := wire.New(wire.Options{})
-	defer fallback.Close()
-	method := wire.Method{Name: "account_cloud_clipboard", Shape: wire.ShapeBuf, Args: []wire.Arg{{Name: "request", Enc: wire.EncJSON}}}
-	fallback.Handle(method, func(context.Context, json.RawMessage) (any, error) { return map[string]string{"owner": "rust"}, nil })
+func TestAccountCloudClipboardNonDirectSessionStoreNeedsNetworkForGo(t *testing.T) {
 	raw := accountCloudClipboard(&Request{
 		Ctx:    context.Background(),
 		Method: "account_cloud_clipboard",
 		Params: []byte(`{"session_store":7,"action":{"operation":"list","search":""}}`),
-	}, &Deps{Rust: fallback})
-	if string(raw) != `{"ok":true,"value":{"owner":"rust"}}` {
+	}, &Deps{Rust: &communityStoreRustFake{}})
+	if string(raw) != `{"error":"account_unavailable","ok":false}` {
 		t.Fatalf("response=%s", raw)
 	}
 }

@@ -74,7 +74,33 @@ func accountCloudClipboard(r *Request, d *Deps) []byte {
 		if request.SessionStore != nil && accountCloudClipboardDirectOperation(action.Operation) {
 			return accountCloudClipboardStoreDirect(r, d, action, *request.SessionStore)
 		}
-		return accountCloudClipboardRust(r, d.Rust)
+		if d.Network == nil {
+			return Err(account.Unavailable.Code(), nil)
+		}
+		if d.E2ECodec == nil {
+			return Err("engine_unavailable", nil)
+		}
+		api, err := account.NewClient(d.Network)
+		if err != nil {
+			return Err(accountAccessTokenError(err), nil)
+		}
+		defer api.Close()
+		backend, locks, err := newSessionStoreBackend(r.Ctx, d.Rust, *request.SessionStore)
+		if err != nil {
+			return Err(accountAccessTokenError(err), nil)
+		}
+		storage := account.NewHostSessionStorage(backend, account.AccountSlot, locks)
+		session := account.NewSessionWithEngine(api, storage, d.E2ECodec)
+		if request.CreateIdentity != nil && !*request.CreateIdentity && accountCloudClipboardNeedsIdentity(action.Operation) {
+			valid, err := session.HasClipboardIdentity()
+			if err != nil {
+				return Err(accountCloudClipboardErrorCode(err), nil)
+			}
+			if !valid {
+				return Err("clipboard_identity_missing", nil)
+			}
+		}
+		return accountCloudClipboardRun(r.Ctx, session, action, accountCloudClipboardDeviceName(request.DeviceName))
 	}
 	if d.Network == nil {
 		return Err(account.Unavailable.Code(), nil)

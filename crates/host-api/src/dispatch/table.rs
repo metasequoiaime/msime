@@ -78,6 +78,7 @@ pub(crate) struct Row {
 // ---- builtin table ----
 #[rustfmt::skip]
 pub(crate) static TABLE: &[Row] = &[
+	Row { name: "session_store", shape: Buf, args: &[("request", Json)], ret: Ret::Envelope, job: Job::Never, cancel: Cancel::None, store: false, writes_preferences: false, request_id: false, call: |a, _| Raw::Envelope(crate::ffi::session_store::dispatch(unsafe { std::slice::from_raw_parts(a.ptr(0), a.size(0)) })) },
     Row { name: "account", shape: Buf, args: &[("request", Json)], ret: Ret::Envelope, job: Job::Account, cancel: Cancel::AccountGoogleLogin, store: true, writes_preferences: true, request_id: false, call: |a, _| Raw::Envelope(unsafe { crate::ffi::account::msime_client_account(a.ptr(0), a.size(0)) }) },
     Row { name: "account_access_token", shape: Buf, args: &[("request", Json)], ret: Ret::Envelope, job: Job::Never, cancel: Cancel::None, store: true, writes_preferences: false, request_id: false, call: |a, _| Raw::Envelope(unsafe { crate::ffi::host::msime_client_account_access_token(a.ptr(0), a.size(0)) }) },
     Row { name: "account_chat_cancel", shape: Buf, args: &[("request", Json)], ret: Ret::Envelope, job: Job::Never, cancel: Cancel::None, store: false, writes_preferences: false, request_id: false, call: |a, _| Raw::Envelope(unsafe { crate::ffi::chat_stream::msime_client_account_chat_cancel(a.ptr(0), a.size(0)) }) },
