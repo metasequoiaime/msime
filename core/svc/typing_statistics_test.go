@@ -287,18 +287,22 @@ func TestTypingStatisticsRejectsMalformedStorageAndRequest(t *testing.T) {
 	}
 }
 
-func TestTypingStatisticsUnsupportedActionFallsBackToRust(t *testing.T) {
-	fallback := wire.New(wire.Options{})
-	defer fallback.Close()
-	method := wire.Method{Name: "typing_statistics", Shape: wire.ShapeBuf, Args: []wire.Arg{{Name: "request", Enc: wire.EncJSON}}, Ret: "envelope"}
-	fallback.Handle(method, func(context.Context, json.RawMessage) (any, error) { return map[string]any{"from": "rust"}, nil })
+func TestTypingStatisticsUnsupportedActionIsRejectedWithoutRust(t *testing.T) {
+	fallback := &typingStatisticsRustRecorder{}
 	c := wire.New(wire.Options{})
 	defer c.Close()
 	typingStatisticsRegister(c, &Deps{Rust: fallback})
 	raw, err := c.Call(context.Background(), "typing_statistics", []byte(`{"directory":"/state","action":{"operation":"future"}}`))
-	if err != nil || string(raw) != `{"ok":true,"value":{"from":"rust"}}` {
-		t.Fatalf("fallback response = %s, err=%v", raw, err)
+	if err != nil || string(raw) != `{"error":"invalid typing statistics request","ok":false}` || fallback.called {
+		t.Fatalf("response = %s, err=%v, rust=%v", raw, err, fallback.called)
 	}
+}
+
+type typingStatisticsRustRecorder struct{ called bool }
+
+func (r *typingStatisticsRustRecorder) Call(context.Context, string, []byte) ([]byte, error) {
+	r.called = true
+	return []byte(`{"ok":true,"value":{"from":"rust"}}`), nil
 }
 
 func TestTypingStatisticsUploadStatusAndToggleUseGoState(t *testing.T) {
