@@ -13,6 +13,9 @@ use crate::*;
 use lru::LruCache;
 use std::num::NonZeroUsize;
 
+#[cfg(all(test, feature = "onnx-rerank"))]
+pub(crate) mod onnx_cache_probe;
+
 pub(crate) fn serialized_runtime_view(session: &HostSession) -> Result<Value, String> {
     serde_json::to_value(session.runtime.view()).map_err(|error| error.to_string())
 }
@@ -433,12 +436,26 @@ pub(crate) fn cached_keyboard_reranker_for(
         } else {
             KEYSTROKE_RERANK_LIMIT_MS
         };
-        let cached = onnx_rerankers().attach_cached(
-            &root,
-            LARGE_RERANK_MODEL_BUDGET_MS,
-            limit,
-            available_memory(),
-        )?;
+        let cached = {
+            let rerankers = onnx_rerankers();
+            let cached = rerankers.attach_cached(
+                &root,
+                LARGE_RERANK_MODEL_BUDGET_MS,
+                limit,
+                available_memory(),
+            );
+            #[cfg(test)]
+            if cached.is_none() {
+                onnx_cache_probe::record_miss(
+                    rerankers
+                        .loaded
+                        .as_ref()
+                        .and_then(|loaded| loaded.directory.parent()),
+                    &root,
+                );
+            }
+            cached
+        }?;
         match cached {
             OnnxAttach::Attached(attached) => {
                 let scorer: Box<dyn msime_input_runtime::CandidateScorer> =
