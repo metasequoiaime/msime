@@ -97,3 +97,19 @@ func TestPlanHonorsDebounceMaximumAndPullIntervals(t *testing.T) {
 		t.Fatalf("manual plan = %#v", plan)
 	}
 }
+
+func TestReconcileTimeClampsFutureStateWithoutResettingQuota(t *testing.T) {
+	now := uint64(2_000_000_000_000)
+	state := Schedule{Requests: []uint64{now + 10_000, now - WindowMS - 1}, AutomaticRequests: []uint64{now + 20_000}, LastChangeMS: now + 1, RetryAtMS: now + 10*WindowMS}
+	state.ReconcileTime(now)
+	if len(state.Requests) != 1 || state.Requests[0] != now || len(state.AutomaticRequests) != 1 || state.AutomaticRequests[0] != now {
+		t.Fatalf("reconciled requests = %#v/%#v", state.Requests, state.AutomaticRequests)
+	}
+	if state.LastChangeMS != now || state.RetryAtMS != now+60*60*1000 {
+		t.Fatalf("reconciled times = %#v", state)
+	}
+	state.RecordRequests(ChargeAutomatic, 2, now)
+	if len(state.Requests) != 3 || len(state.AutomaticRequests) != 3 {
+		t.Fatalf("recorded requests = %#v/%#v", state.Requests, state.AutomaticRequests)
+	}
+}
