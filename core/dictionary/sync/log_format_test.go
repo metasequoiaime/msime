@@ -74,3 +74,9 @@ func TestValidCheckpointPositionChecksDirectoryEpoch(t *testing.T) {
 		t.Fatal("checkpoint from another epoch accepted")
 	}
 }
+
+func TestHashHexMatchesChainDigest(t *testing.T) {
+	if got := HashHex([]byte("synthetic-event")); got != "e3550fa5b10d8ff9e500abbf9d3ec1340a04a712664989146f2edc777c103e18" {
+		t.Fatalf("hash = %q", got)
+	}
+}
