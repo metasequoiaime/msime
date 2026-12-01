@@ -66,11 +66,6 @@ template<class Host> bool RestoreHostRawOnEscape(Host &host, std::string *error)
     return host.command(MSIME_CANCEL, &raw, error) && EngineSessionAdapter::parse_result(raw, &result, error) &&
            !result.has_commit && !result.view.editing_text.empty();
 }
-// 整句改字的方向键是否适用，与 Server 的 sentence_edit_command 同一条件：全拼、双拼，不在本地模式和专用英文里。两边的会话必须对同一个键发同一条命令。
-inline bool HostEditsSentence(const EngineView &view) {
-    return msime::windows::scheme::EditsSentence(static_cast<int>(view.scheme)) && view.local_mode == "none" &&
-           !view.dedicated_english;
-}
 
 // 行内「原始按键」样式从 TIP 自己的宿主会话画的文字（UTF-8，不含已选词段）。全拼普通组字时宿主视图的 preedit 是引擎为显示按音节加了隔音符的拼写（`pin'yin`，#9406 起），原始样式要的是打出来的按键，所以画 editing_text，与 macOS、Linux 的原始样式一致；候选窗和「拼音分词」样式仍画 preedit。其他情况照旧画 preedit：双拼的 preedit 随「双拼预编辑」偏好，韩文、注音、越南文、藏文的 preedit 是正在写的文字而 editing_text 是按键，本地模式和专用英文的 preedit 本来就不加隔音符。
 inline const std::string &HostRawStyleText(const EngineView &view) {

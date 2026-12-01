@@ -1948,21 +1948,21 @@ HRESULT CMetasequoiaIME::_HandleCompositionSegmentEdit(TfEditCookie ec, _In_ ITf
                                  ? MSIME_BACKSPACE_SEGMENT
                                  : (keyFunction == FUNCTION_MOVE_LEFT_SEGMENT ? MSIME_MOVE_LEFT_SEGMENT
                                                                                : MSIME_MOVE_RIGHT_SEGMENT);
-    // 宿主会话没接分段命令时退回逐个字母移光标（`letterCaret`），不进整句改字：Shift/Ctrl+左右从不变成改字命令或移动候选。
+    // 宿主会话没接分段命令时退回逐个字母移光标。
     auto fallback = [&]() -> HRESULT {
         if (isBackspace)
             return _HandleCompositionBackspace(ec, pContext, requestId);
         return _HandleCompositionArrowKey(ec, pContext,
                                           keyFunction == FUNCTION_MOVE_LEFT_SEGMENT ? FUNCTION_MOVE_LEFT
                                                                                      : FUNCTION_MOVE_RIGHT,
-                                          requestId, true);
+                                          requestId);
     };
     if (!_IsComposing())
         return S_OK;
     auto *host = _pCompositionProcessorEngine->GetHostEngineAdapter();
     if (!host || !host->valid())
         return fallback();
-    // Shift/Ctrl+左右在所有方案里都发分段命令，全拼、双拼也是（Server 同样原样发出，见 sentence_edit_command）：偏好 `navigation.left_right` 打开时共享 runtime 只把不带修饰键的左右键换成移动候选，分段命令从不被换，所以高亮在哪个候选上它们都按音节编辑拼音。
+    // Shift/Ctrl+左右在所有方案里都发分段命令，全拼、双拼也是（Server 同样原样发出，见 ServerSession::key）：偏好 `navigation.left_right` 打开时共享 runtime 只把不带修饰键的左右键换成移动候选，分段命令从不被换，所以高亮在哪个候选上它们都按音节编辑拼音。
     msime::tsf::EngineResult before;
     const bool viewed = !isBackspace && msime::tsf::HostView(*host, &before);
 
@@ -2126,8 +2126,7 @@ HRESULT CMetasequoiaIME::_HandleCompositionDelete(TfEditCookie ec, _In_ ITfConte
 //----------------------------------------------------------------------------
 
 HRESULT CMetasequoiaIME::_HandleCompositionArrowKey(TfEditCookie ec, _In_ ITfContext *pContext,
-                                                    KEYSTROKE_FUNCTION keyFunction, uint64_t requestId,
-                                                    bool letterCaret)
+                                                    KEYSTROKE_FUNCTION keyFunction, uint64_t requestId)
 {
     if (keyFunction == FUNCTION_MOVE_LEFT || keyFunction == FUNCTION_MOVE_RIGHT)
     {
@@ -2136,13 +2135,10 @@ HRESULT CMetasequoiaIME::_HandleCompositionArrowKey(TfEditCookie ec, _In_ ITfCon
         if (auto *host = _pCompositionProcessorEngine->GetHostEngineAdapter(); host && host->valid())
         {
             std::string raw, error;
-            // 全拼和双拼的左右键交给整句改字（引擎进不了改字时按字母移光标）。改字前后预编辑在拼音和汉字之间换、候选也换成光标处那一段的，所以只要改字在进行或刚结束，就按引擎视图整个重画，而不是只移选区。
+            // 不带修饰键的左右键在所有方案里都按字母移拼音光标，全拼、双拼也是（与 macOS 相同，#11909）：发整句改字命令时字母光标停在末尾不动，打错的字母改不了。Server 对同一个键发同一条命令（ServerSession::key）。宿主会话若仍在整句改字（视图带 `conversion`），字母光标命令先退出改字，预编辑从汉字换回拼音、候选也换了，所以按引擎视图整个重画，而不是只移选区。
             msime::tsf::EngineResult before;
             const bool viewed = msime::tsf::HostView(*host, &before);
-            const bool sentence = !letterCaret && viewed && msime::tsf::HostEditsSentence(before.view);
-            const uint32_t command = keyFunction == FUNCTION_MOVE_LEFT
-                                         ? (sentence ? MSIME_CONVERSION_LEFT : MSIME_MOVE_LEFT)
-                                         : (sentence ? MSIME_CONVERSION_RIGHT : MSIME_MOVE_RIGHT);
+            const uint32_t command = keyFunction == FUNCTION_MOVE_LEFT ? MSIME_MOVE_LEFT : MSIME_MOVE_RIGHT;
             msime::tsf::EngineResult result;
             if (!host->command(command, &raw, &error) ||
                 !msime::tsf::EngineSessionAdapter::parse_result(raw, &result, &error)) return E_FAIL;

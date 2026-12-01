@@ -298,13 +298,9 @@ KeyResult ServerSession::key(const FanyImeNamedpipeData &packet,
       result = {{"handled", false}, {"commit", nullptr}, {"diagnostic", nullptr}, {"view", current}};
       return {client_, epoch_, packet.request_id, false, std::move(result)};
     }
-    // 全拼和双拼不带修饰键的左右键是整句改字；Shift/Ctrl+左右在所有方案里都是分段命令，按音节移动拼音光标。与 TIP 自己的宿主会话发同样的命令（sentence_edit_command）。
-    const bool edits_sentence =
-        scheme::EditsSentence(static_cast<int>(current.value("scheme", 0u))) &&
-        current.value("local_mode", std::string{}) == "none" && !current.value("dedicated_english", false);
+    // 不带修饰键的左右键在所有方案里都按字母移拼音光标（全拼、双拼也是，#11909），Shift/Ctrl+左右是分段命令、按音节移。与 TIP 自己的宿主会话发同样的命令（_HandleCompositionArrowKey）。
     // 横排候选的左右键和 End 在引擎里也会移动高亮（runtime 的 caret_edge_candidate_shortcut），和 navigate 一样不能停在隐藏的占位席位上。
-    result = leave_hidden_seat(
-        response(msime_client_command(session_, sentence_edit_command(action.value, edits_sentence))), current);
+    result = leave_hidden_seat(response(msime_client_command(session_, action.value)), current);
     // A reset discards the composition, as the TIP discards it from its own host session. Escape on a word whose first cancel only shows its raw keys again stops there, as the TIP does (scheme::CancelRestoresRaw); Escape in 整句改字 only leaves it and keeps the pinyin composing, as the TIP does too.
     if (action.kind == KeyKind::LocalReset &&
         !(packet.keycode == kVirtualKeyEscape &&

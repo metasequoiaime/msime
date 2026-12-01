@@ -292,9 +292,8 @@ class CMetasequoiaIME : public ITfTextInputProcessorEx,
     HRESULT _HandleCompositionConvert(TfEditCookie ec, _In_ ITfContext *pContext, BOOL isWildcardSearch);
     HRESULT _HandleCompositionBackspace(TfEditCookie ec, _In_ ITfContext *pContext, uint64_t requestId);
     HRESULT _HandleCompositionDelete(TfEditCookie ec, _In_ ITfContext *pContext, uint64_t requestId);
-    // `letterCaret`：逐个字母地移拼音光标，不进整句改字。只有分段编辑（Shift/Ctrl+左右）在宿主会话没接分段命令时这样退回。
     HRESULT _HandleCompositionArrowKey(TfEditCookie ec, _In_ ITfContext *pContext, KEYSTROKE_FUNCTION keyFunction,
-                                       uint64_t requestId = FANY_IME_NO_REQUEST_ID, bool letterCaret = false);
+                                       uint64_t requestId = FANY_IME_NO_REQUEST_ID);
     HRESULT _HandleCompositionSegmentEdit(TfEditCookie ec, _In_ ITfContext *pContext,
                                            KEYSTROKE_FUNCTION keyFunction, uint64_t requestId);
     // 宿主会话只移了拼音光标（候选和高亮都没变）时，把行内组字的光标放到宿主视图的光标处，不重画。编辑串不是 ASCII、光标对不上已画的预编辑时返回 S_FALSE，由调用方决定怎么办。
