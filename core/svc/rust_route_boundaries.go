@@ -195,6 +195,17 @@ func dictionarySyncBoundary(r *Request, d *Deps) []byte {
 			return answer
 		}
 	}
+	if request.CreateIdentity != nil && !*request.CreateIdentity && dictionarySyncKeystoreMissingOrInvalid(request) {
+		var identityAction struct {
+			Operation string `json:"operation"`
+		}
+		if sjson.Unmarshal(request.Action, &identityAction) == nil {
+			switch identityAction.Operation {
+			case "devices", "approve", "reject", "remove", "reset", "restart":
+				return Err("clipboard_identity_missing", nil)
+			}
+		}
+	}
 	if d.Rust == nil {
 		return Err(wire.CodeHostUnavailable, nil)
 	}

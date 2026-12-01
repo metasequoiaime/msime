@@ -17,4 +17,4 @@ Go 接管配置匹配、状态文件安全读取以及完整本地状态的只�
 
 ## Consequences
 
-完整的本地状态查询和 `create_identity:false` 的无身份后台短路不再启动 Rust，仍不触碰网络、密钥串或 Engine。缺失、归属不匹配或格式无效的密钥串都按无身份处理，合法密钥串仍回 Rust。状态文件无法证明与 Rust 契约一致时继续由 Rust 读取，后续可继续迁移同步主流程及密钥串 owner。
+完整的本地状态查询和 `create_identity:false` 的无身份后台短路不再启动 Rust，仍不触碰网络、密钥串或 Engine。缺失、归属不匹配或格式无效的密钥串下，后台运行与设备管理动作都直接返回 `clipboard_identity_missing`，合法密钥串仍回 Rust。状态文件无法证明与 Rust 契约一致时继续由 Rust 读取，后续可继续迁移同步主流程及密钥串 owner。

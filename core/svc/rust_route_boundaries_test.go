@@ -328,6 +328,37 @@ func TestDictionarySyncRunWithoutIdentityUsesGoForInvalidIdentityFile(t *testing
 	}
 }
 
+func TestDictionarySyncDeviceActionsWithoutIdentityUseGo(t *testing.T) {
+	fake := &remainingRustFake{}
+	directory := t.TempDir()
+	options := dictionaryTestOptions(t)
+	preferences := prefs.DefaultPreferences()
+	preferences.DictionarySyncWebDav.URL = "https://dav.example.test/dav"
+	preferences.DictionarySyncWebDav.Username = "synthetic@example.test"
+	preferences.DictionarySyncWebDav.Password = "synthetic-password"
+	options["preferences"] = preferences
+	for _, operation := range []string{"devices", "approve", "reject", "remove", "reset", "restart"} {
+		action := map[string]any{"operation": operation}
+		if operation == "approve" || operation == "reject" || operation == "remove" {
+			action["device_id"] = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+		}
+		params, err := json.Marshal(map[string]any{
+			"host_options": options, "account_directory": directory, "create_identity": false,
+			"action": action,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw := dictionarySyncBoundary(&Request{Ctx: context.Background(), Method: "dictionary_sync", Params: params}, &Deps{Rust: fake})
+		if string(raw) != `{"error":"clipboard_identity_missing","ok":false}` {
+			t.Fatalf("%s = %s", operation, raw)
+		}
+	}
+	if fake.called("dictionary_sync") {
+		t.Fatal("device action without identity reached Rust fallback")
+	}
+}
+
 func TestDictionarySyncStatusReadsUnjoinedLocalStateInGo(t *testing.T) {
 	directory := t.TempDir()
 	options := dictionaryTestOptions(t)
