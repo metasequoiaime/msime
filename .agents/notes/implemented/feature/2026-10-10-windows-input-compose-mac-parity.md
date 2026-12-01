@@ -18,6 +18,8 @@ Windows 上要不要显示由 `CandidatePresentation::shuangpin_keymap` 随候�
 
 **日语空格「変換」由 Server 执行。** 状态机从 Linux 挪到 `shared/input/JapaneseConversion.h`，Linux 的旧头文件只做转发。候选归 Server，所以 `ReplyComposer::basic_key` 在空格上屏高亮候选之前先问 `japanese_space_applies`（日语、裸空格、正在组字、不是 UILess）：第一次回 NavigationIgnored，不动会话；之后执行 `MSIME_NEXT_CANDIDATE`，过了本页末尾执行 `MSIME_FIRST_CANDIDATE`，回 MoveSelectionNext。回复里组字为空或 `cancel()` 时状态清掉。TIP 不另跑状态机：`_HandleCandidateFinalize` 读到日语空格的导航回执时保留组字，记下组字代次和宿主会话的 editing_text（`tsf/Global/JapaneseConversionPolicy.h`）；同一段组字、同一段读音的裸回车改按候选键处理并带 `CandidateActive`，Server 走已有的「回车选中高亮候选」路径，TIP 读回复上屏。排队时日语空格的投影保留组字，结果未定后的普通字符与编辑键只捕获，执行时按真实快照分类；正常转换时后续空格继续翻候选，唯一 Fallback 已上屏时后续空格写入文档。详见[Windows 按键分类](2026-10-15-engine-email-url-completions.md)。
 
+**日语候选用主键盘裸等号向后翻页。** 用户指的是不按 Shift 的 `=/+` 键。TSF 的即时和排队路径都把它交给 Server。启用现有的 `navigation.minus_equal` 且当前有候选时，Server 返回下一页回执，TIP 据此同步候选页，随后按数字选当前页的词。关闭翻页时等号沿用标点提交；以词定字仍先按已有绑定处理。日语裸减号继续输入长音，Shift 加号及小键盘加号保留原用途。
+
 ## Alternatives considered
 
 - **双拼键位开关留在各平台本地（Windows 另存一份）。** 不用碰 macOS 和共享偏好。但共享设置页仍然只能在 macOS 上改它，两个平台各说各话；任务要求两边认同一个键，所以提升为共享偏好并迁移 macOS。
@@ -32,6 +34,8 @@ Windows 上要不要显示由 `CandidatePresentation::shuangpin_keymap` 随候�
 - **代价与已知上限**：TIP 判断回车是否上屏候选，靠的是自己宿主会话的读音与 Server 的会话一致；两边由同一份偏好驱动，读音分叉时回车退回上屏假名。键位图的摆放用候选窗的屏幕矩形和一行 24 DIP 的行高估计光标所在行，与候选窗翻到上方时用的行高相同。这些行为都没有在 Windows 真机上交互验证，只有交叉构建与主机上的策略用例两级证据。
 
 ## Verification
+
+- 主键盘裸等号的回归使用合成读音 `ka` 和每页一个候选。相同的 `japanese_keys.cpp` 用例在基线的下一页回执断言失败，修复后连接同源 Rust 宿主库运行通过，能从第二页选出该页的词。另覆盖默认页长、关闭翻页和 Shift 加号。导航和标点策略测试在 Windows x64 上执行通过，两处 TSF 按键入口通过 MinGW x64 语法检查。尚未在安装了本次修复的 Windows 编辑器里验收。
 
 - 主机上可跑：`platforms/windows/tests/candidate/shuangpin_keymap_layout.cpp`、`platforms/windows/tests/input/japanese_space_policy.cpp`、`platforms/windows/tsf/tests/input/{japanese_conversion_policy,japanese_conversion_wiring,punctuation_key_policy,paired_punctuation_wiring}.cpp`，由 `scripts/test-windows-native-run.py` 自动发现；Linux 的 `linux-japanese-conversion` 经转发头仍然通过。
 - `crates/client-core` 的 `host_surface` 断言与 `shuangpin_keymap_hint_stays_out_of_the_document_until_chosen`；共享设置页的 `settings.test.tsx`（macOS 显示旧值并写共享偏好、Windows 从共享偏好读写、Linux 不显示）与 `input-scheme-details-section.test.tsx`。

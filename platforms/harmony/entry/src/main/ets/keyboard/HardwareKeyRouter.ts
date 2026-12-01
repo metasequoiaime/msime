@@ -342,7 +342,7 @@ export class HardwareKeyRouter {
         return zhuyinDecision;
       }
     }
-    // Japanese romaji reserves an unmodified minus for the long-vowel mark. It is a composition key even before the first kana exists. '=' and shifted '-' are never paging keys in Japanese (`IsJapaneseDisabledPagingKey` on Windows): mid-composition they are punctuation that commits the highlighted candidate first, and with nothing composed they are the application's.
+    // Japanese romaji reserves an unmodified minus for the long-vowel mark. It is a composition key even before the first kana exists. Shifted '-' never pages in Japanese, and neither does '=' while minus/equal paging is off: mid-composition they are punctuation that commits the highlighted candidate first, and with nothing composed they are the application's. With the paging switch on, an unshifted '=' pages forward as on every other host (#12004).
     if (
       japanese &&
       !key.ctrlKey &&
@@ -470,8 +470,11 @@ export class HardwareKeyRouter {
         // what Enter does when nothing is being composed, and that is the untouched path below.
         return decision(HardwareKeyAction.COMMIT_RAW);
       }
+      // 日语的 - 留给长音，Shift 的 + 和关掉翻页时的 = 是标点；navigation() 对关掉的绑定回 IGNORED，所以这些键不能进去。
       const japanesePunctuation: boolean =
-        japanese && (key.keyCode === KEYCODE_MINUS || key.keyCode === KEYCODE_EQUALS);
+        japanese &&
+        (key.keyCode === KEYCODE_MINUS ||
+          (key.keyCode === KEYCODE_EQUALS && (key.shiftKey || !navigation.minusEqual)));
       const navigationDecision: HardwareKeyDecision | undefined = japanesePunctuation
         ? undefined
         : HardwareKeyRouter.navigation(key, navigation);

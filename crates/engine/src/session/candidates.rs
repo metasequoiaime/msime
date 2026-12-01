@@ -924,6 +924,21 @@ impl InputSession {
         let menu = self.local_mode_options.date_time_menu.then_some(keyword);
         insert_inline_date_time(items, anchor, kind, raw, || self.local_now(), menu);
     }
+
+    /// 这一行是 `insert_inline_date_time` 接在关键词后面的日期时间值，不是词网格读法。它和整句读法一样是 `Generated`、没有规范读音，但只是按关键词查出的值；当成读法时整句降位按字数挪它（年月日行与 ISO 行同为十个字的 2026年12月1日，ISO 行被提到「📅日期」入口前面），重排器也会拿它和词库词比较。快照因此标它不回答整段按键。
+    pub(super) fn is_date_time_value(&self, item: &WordItem) -> bool {
+        if item.source != CandidateSource::Generated || !item.canonical_pinyin.is_empty() {
+            return false;
+        }
+        let raw = self.engine.request().raw_input.as_str();
+        item.pinyin.as_str() == raw
+            && inline_date_time_keyword(|keyword| {
+                raw.bytes()
+                    .filter(|&byte| byte != b'\'')
+                    .eq(keyword.bytes())
+            })
+            .is_some()
+    }
 }
 
 fn split_wubi_candidates(items: &mut Vec<WordItem>) -> Vec<WordItem> {

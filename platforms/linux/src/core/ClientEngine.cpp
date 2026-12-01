@@ -7983,13 +7983,10 @@ gboolean process_key(IBusEngine *engine, guint key, guint keycode, guint flags) 
       exit_translation_candidates(engine);
     }
     const auto &active_scheme = active_input_scheme;
-    // Match the configured Windows Japanese mode, not temporary R mode: the
-    // physical minus key extends romaji and -/= stop acting as page keys.
+    // Match the configured Windows Japanese mode, not temporary R mode: the physical minus key extends romaji and stops acting as a page key. '=' still pages there when minus/equal paging is on (#12004).
     const bool japanese_scheme = active_scheme == "japanese";
     const bool japanese_long_vowel =
         japanese_scheme && key == IBUS_minus && modifiers == 0;
-    const bool japanese_minus_equal = japanese_scheme && modifiers == 0 &&
-                                      (key == IBUS_minus || key == IBUS_equal);
     if (dedicated_english_toggle) {
       if (!s.session)
         return;
@@ -8175,7 +8172,7 @@ gboolean process_key(IBusEngine *engine, guint key, guint keycode, guint flags) 
           }
         }
       }
-      if (!japanese_minus_equal) {
+      if (!japanese_long_vowel) {
         if (const auto navigation =
                 s.navigation.command(key, (flags & IBUS_SHIFT_MASK) != 0)) {
           handled = apply(engine, msime_client_command(s.session, *navigation));

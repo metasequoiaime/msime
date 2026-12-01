@@ -2268,7 +2268,8 @@ bool CMetasequoiaIME::_ClassifyDeferredKeyDown(_In_ ITfContext *pContext, WPARAM
             {
                 return setKeyState(CATEGORY_COMPOSING, FUNCTION_INPUT);
             }
-            if (Global::InputModeScheme.load(std::memory_order_relaxed) == msime::windows::scheme::Japanese)
+            if (scheme == msime::windows::scheme::Japanese &&
+                !msime::windows::scheme::JapaneseEqualKey(*classifiedCode, *classifiedWch))
             {
                 return *classifiedCode == VK_OEM_MINUS && *classifiedWch == L'-'
                            ? setKeyState(CATEGORY_COMPOSING, FUNCTION_INPUT)

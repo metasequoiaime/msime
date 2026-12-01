@@ -49,8 +49,8 @@ use crate::quanpin::series::fold_reading;
 use crate::text::last_characters;
 use crate::touch::{KeyGeometry, KeyTouch, TouchTuning};
 use crate::types::{
-    CandidateSource, FuzzyPinyinOptions, SentenceAssociationOptions, ShuangpinProfileKind,
-    SyllableHelpcode, WordItem,
+    CandidateSource, FuzzyPinyinOptions, SentenceAssociationOptions, SharedString,
+    ShuangpinProfileKind, SyllableHelpcode, WordItem,
 };
 use crate::user_dictionary::ngram_store::PersonalNgramStore;
 use crate::user_dictionary::typo_profile::PersonalTypoProfile;
@@ -60,7 +60,7 @@ mod mixed_initials;
 mod short_words;
 mod syllable_helpcode_order;
 
-use mixed_initials::has_mixed_initials;
+use mixed_initials::{has_mixed_initials, split_alternatives};
 
 // 双拼前缀候选的短合并直接扫描已有词，避免临时哈希表和重复索引分配。
 const SMALL_PREFIX_DEDUP: usize = 64;
@@ -499,6 +499,10 @@ impl ShuangpinDictionary {
                 && (has_only_complete_pinyin_segments(leading) || has_mixed_initials(leading))
         });
         let mut candidates = self.generate(pure, segmentation, rows_key);
+        // 手打的 `'` 是用户定下的边界，不再按其他切分补查。
+        if !rows_key.contains('\'') {
+            self.merge_split_alternatives(&mut candidates, pure, segmentation);
+        }
         // Every shorter prefix group follows, longest first; phrase creation picks from them (SD:215-231). The reference appended each group whole, so a word several groups answer (a manual delimiter leaves empty pieces, and ni'''nn'i holds the ni group three times) was listed once per group; a word already listed keeps its first, longest-prefix seat instead.
         let mut prefix_rows = Vec::with_capacity(prefix_group_count(segmentation));
         let mut prefix = segmentation;
@@ -530,6 +534,48 @@ impl ShuangpinDictionary {
             }
         }
         candidates
+    }
+
+    /// 贪心切分带单声母时，同一串按键的其他“完整音节 + 单声母”切分也查整段词条，按权重并进整段行（#12008）：`nrs` 贪心是 `nr's`（暖色），`n'rs` 的内容也要出现。贪心行之间的顺序不变，同权重时贪心行在前；逐音节辅助码按贪心切分的音节位置约束，带约束时不补查。
+    fn merge_split_alternatives(
+        &self,
+        candidates: &mut Vec<WordItem>,
+        pure: &str,
+        segmentation: &str,
+    ) {
+        if !self.syllable_helpcodes.is_empty() || !self.database.is_open() {
+            return;
+        }
+        let mut extra: Vec<WordItem> = Vec::new();
+        for split in split_alternatives(pure, segmentation, self.profile) {
+            let segments = split_segments(&convert_seg_shuangpin_to_seg_complete_pinyin(
+                &split,
+                self.profile,
+            ));
+            if !has_mixed_initials(&segments) {
+                continue;
+            }
+            extra.extend(self.query_rows(pure, &split));
+        }
+        // A word the greedy split already lists keeps its seat; across splits the first (closest) reading wins.
+        let mut seen: HashSet<SharedString> =
+            candidates.iter().map(|row| row.word.clone()).collect();
+        extra.retain(|row| seen.insert(row.word.clone()));
+        if extra.is_empty() {
+            return;
+        }
+        // Rows of one split are weight-ordered; across splits the stable sort keeps the split order on ties.
+        extra.sort_by_key(|row| std::cmp::Reverse(row.weight));
+        let mut merged = Vec::with_capacity(candidates.len() + extra.len());
+        let mut extra = extra.into_iter().peekable();
+        for row in candidates.drain(..) {
+            while let Some(next) = extra.next_if(|next| next.weight > row.weight) {
+                merged.push(next);
+            }
+            merged.push(row);
+        }
+        merged.extend(extra);
+        *candidates = merged;
     }
 
     /// 没有直接匹配的词条时，在词网格解码前按音节位置过滤辅助码。

@@ -345,17 +345,16 @@ ServerSession::navigate(const FanyImeNamedpipeData &packet, uint64_t epoch,
   if (!input_enabled_)
     return std::nullopt;
   // Do not fetch a full snapshot for keys that cannot use these bindings.
-  auto action = navigation_action(packet, bindings, false, false);
+  auto action = navigation_action(packet, bindings, false);
   if (!action)
     return std::nullopt;
   const auto current = view();
   if (current.at("editing_text").get<std::string>().empty())
     return std::nullopt;
-  // 日文、韩文、注音、越南文和藏文是方案，不是本地模式，没有本地模式以它们命名。它们把 '-' 和 '=' 当作文字而不是翻页键：注音列表用 Page Up/Down 和方向键翻页（KoreanHanjaKey.h），藏文的 '-' 是威利拼写符号。
   const int scheme = static_cast<int>(current.value("scheme", 0u));
   action = navigation_action(packet, bindings,
                              current.at("local_mode").get<std::string>() == "unicode",
-                             scheme == scheme::Japanese || scheme::AlwaysInlinePreedit(scheme));
+                             scheme);
   if (!action)
     return std::nullopt;
   // 云的占位席位候选窗不画，高亮不能停在它上面（leave_hidden_seat）。

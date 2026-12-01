@@ -112,7 +112,7 @@ constexpr ControllerKeyAction ClassifyControllerKey(
             break;
         }
 
-        if (!pageShortcutModified && !(japaneseInput && (keyCode == kVK_ANSI_Minus || keyCode == kVK_ANSI_Equal)))
+        if (!pageShortcutModified && !(japaneseInput && keyCode == kVK_ANSI_Minus))
         {
             if (IsPhysicalCandidatePageShortcut(keyCode, pageShortcut, pageShortcutCharacter) &&
                 (keyCode == kVK_ANSI_Minus || keyCode == kVK_ANSI_LeftBracket))

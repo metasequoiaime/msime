@@ -5531,6 +5531,24 @@ int main(int argc, char **argv) {
     require(state->view_.at("editing_text") == "ko-", "minus extends romaji instead of paging");
     require(state->view_.at("reading") == "こー", "Engine resolves Japanese long vowel");
     require(key(FcitxKey_Escape), "cancel Japanese composition");
+    // 日语只把 - 留给长音；开着「减号/等号翻页」时 = 翻到下一页并保留组字，关掉时 = 照旧交给 Engine，不再翻页（#12004）。
+    {
+      const auto committedBeforeEqual = ic.committed;
+      require(key(FcitxKey_k) && key(FcitxKey_o) && key(FcitxKey_u) &&
+                  state->view_.value("page", size_t{0}) == 0 && state->view_.value("page_count", size_t{0}) > 1,
+              "Japanese kou composes a multi-page candidate list");
+      require(state->navigation_.value("minus_equal", true), "minus/equal paging is on by default");
+      require(key(FcitxKey_equal) && state->view_.value("page", size_t{0}) == 1 &&
+                  state->view_.at("editing_text") == "kou" && ic.committed == committedBeforeEqual,
+              "Japanese equal pages forward and keeps the composition");
+      state->navigation_["minus_equal"] = false;
+      require(key(FcitxKey_equal) &&
+                  (state->view_.at("editing_text") != "kou" || ic.committed != committedBeforeEqual),
+              "with minus/equal paging off Japanese equal goes to the Engine instead of paging");
+      state->navigation_["minus_equal"] = true;
+      if (!state->view_.at("editing_text").get<std::string>().empty())
+        require(key(FcitxKey_Escape), "cancel the Japanese equal composition");
+    }
     state->close();
     state->clearPanel();
     // Korean composes Dubeolsik jamo into a Hangul syllable drawn inline. Starting a new syllable commits the previous one, the keys that end a syllable commit it and still do their own work in the application, and punctuation stays ASCII.

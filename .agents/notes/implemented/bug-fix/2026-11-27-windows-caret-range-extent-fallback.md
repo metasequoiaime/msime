@@ -43,3 +43,7 @@ Status: implemented
 
 - 编译：本机用 `x86_64-w64-mingw32-g++ -std=c++17 -fsyntax-only` 按 TSF 目标的 include 与 `MSIME_EDITION_FULL` 编过这个翻译单元（MinGW 的 `msctf.h` 正是暴露 `Clone` 签名差异的那份头）；MSVC 一侧由 PR 的 `Windows TSF system WER` 作业（MSBuild）编，完整交叉编译由 `Windows GNU cross build` 作业覆盖。
 - 行为：报告者用含本改动的 nightly 复现一次，把新的 `[candidate-layout]` 行发回来。出现 `caret range anchor=…` 表示走了回退；仍然只有 `extent query failed`/`empty clipped … hid` 表示光标范围也量不到，需要换别的锚点来源。
+
+## Related notes
+
+- [文字被裁成空时用系统光标或编辑区矩形定位候选窗](2026-11-30-windows-candidate-anchor-coarse-fallback.md)：11-28 nightly 的日志显示光标范围在 Nodeseek 上也量不到，每键的空 extent 现在还会再试系统光标和编辑区矩形，光标范围也用在了按键测量上。

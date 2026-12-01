@@ -91,13 +91,18 @@ public final class CandidateNavigationPolicySmoke {
         check(command(KeyEvent.KEYCODE_MINUS, null) == CandidateNavigationPolicy.NONE,
             "absent bindings claim nothing rather than throwing");
 
-        // Japanese romaji needs - for the long-vowel mark, so that pair never pages there however
-        // the preference is set. The other pairs are unaffected: they carry no kana input.
+        // Japanese romaji needs - for the long-vowel mark, so it never pages there however the preference is set. = is not reserved: it pages forward while the minus/equals pair is on and stays punctuation otherwise, and Shift+= is still +. The other pairs are unaffected: they carry no kana input (#12004).
         check(CandidateNavigationPolicy.commandFor(KeyEvent.KEYCODE_MINUS, false, all, true)
-                == CandidateNavigationPolicy.NONE
-                && CandidateNavigationPolicy.commandFor(KeyEvent.KEYCODE_EQUALS, false, all, true)
                 == CandidateNavigationPolicy.NONE,
-            "- and = never page in the Japanese scheme");
+            "- never pages in the Japanese scheme");
+        check(CandidateNavigationPolicy.commandFor(KeyEvent.KEYCODE_EQUALS, false, all, true)
+                == NEXT_PAGE,
+            "= pages forward in the Japanese scheme with minus/equals paging on");
+        check(CandidateNavigationPolicy.commandFor(KeyEvent.KEYCODE_EQUALS, false, none, true)
+                == CandidateNavigationPolicy.NONE
+                && CandidateNavigationPolicy.commandFor(KeyEvent.KEYCODE_EQUALS, true, all, true)
+                == CandidateNavigationPolicy.NONE,
+            "Japanese = with paging off, and Shift+=, are not paging keys");
         check(CandidateNavigationPolicy.commandFor(KeyEvent.KEYCODE_COMMA, false, all, true)
                 == PREVIOUS_PAGE
                 && CandidateNavigationPolicy.commandFor(KeyEvent.KEYCODE_PAGE_DOWN, false, all, true)
@@ -114,7 +119,7 @@ public final class CandidateNavigationPolicySmoke {
         check(command(KeyEvent.KEYCODE_MOVE_HOME, none) == FIRST_CANDIDATE
                 && command(KeyEvent.KEYCODE_MOVE_END, none) == LAST_CANDIDATE,
             "Home and End are not one of the rebindable pairs");
-        // The Japanese exception is about the long-vowel mark on - and =, and does not reach these.
+        // The Japanese exception is about the long-vowel mark on -, and does not reach these.
         check(CandidateNavigationPolicy.commandFor(KeyEvent.KEYCODE_MOVE_END, false, all, true)
                 == LAST_CANDIDATE,
             "Home and End are unaffected by the Japanese scheme");

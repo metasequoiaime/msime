@@ -7445,7 +7445,10 @@ fn date_time_keywords_add_rows_after_their_word() {
         let snapshot = session.snapshot();
         assert_eq!(snapshot.candidates[1].source, CandidateSource::Generated);
         assert_eq!(snapshot.candidates[1].pinyin, keyword);
-        assert!(snapshot.candidate_answers_key[1]);
+        // 日期值不是整段按键的读法：不交给重排模型比较，整句降位也不按字数挪它（2026年12月1日 与 2026-12-01 同为十个字时 ISO 行曾被提到入口前面）。
+        assert!(!snapshot.candidate_answers_key[1]);
+        assert!(!snapshot.candidate_answers_key[3]);
+        assert!(snapshot.candidate_answers_key[0]);
         session.command(Command::Cancel);
     }
 

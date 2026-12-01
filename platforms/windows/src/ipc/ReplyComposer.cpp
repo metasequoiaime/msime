@@ -1268,9 +1268,8 @@ std::optional<PendingReply> ReplyComposer::configured_key(
       (runtime_phrase_ && !current.value("phrase_prefix", std::string{}).empty());
   // Checked first: the numpad decimal is also on the candidate punctuation list, where it would be translated to '。'.
   if ((composing && literal_candidate_punctuation(packet)) ||
-      candidate_punctuation(packet, bindings, view_scheme(current) == scheme::Japanese,
-                            !scheme::UsesChinesePunctuation(view_scheme(current)) ||
-                                scheme::OpensCandidateList(view_scheme(current))))
+      candidate_punctuation(packet, bindings, view_scheme(current),
+                            !current.at("candidates").empty()))
     return dispatch(session, packet, epoch, ReplyPath::Punctuation,
                     (packet.modifiers_down & FanyImePipeFlags::UiLess) != 0);
   if (!composing)
