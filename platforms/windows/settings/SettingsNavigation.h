@@ -94,6 +94,13 @@ inline constexpr std::array<RouteAlias, 23> route_aliases{{
     {"feedback", "about"},
 }};
 
+// 选中文字造词（#11949）：Server 以 `settings:add-word` 打开本窗口「词库」页的「新增词条」（common/SelectionWordRequest.h 的 route_page）。它不是共享路由词汇表里的设置类别，所以不进 route_aliases，只在本窗口里换成 `dictionary`。
+inline constexpr std::string_view selection_word_route = "add-word";
+
+constexpr std::string_view window_route(std::string_view route) {
+  return route == selection_word_route ? std::string_view("dictionary") : route;
+}
+
 constexpr const Page *find_page(std::string_view id) {
   for (const auto &page : pages)
     if (page.id == id)

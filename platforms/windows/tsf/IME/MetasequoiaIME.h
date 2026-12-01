@@ -606,6 +606,9 @@ class CMetasequoiaIME : public ITfTextInputProcessorEx,
     bool _MatchChordInputHotkey(WPARAM wParam, _Out_ GUID *hotkeyGuid) const;
     bool _MatchModifierReleaseHotkey(WPARAM wParam, _Out_ GUID *hotkeyGuid);
     bool _QueueInputHotkey(_In_ ITfContext *pContext, REFGUID hotkeyGuid, _Out_ BOOL *pIsEaten);
+    // 选中文字造词（#11949，Key/SelectionWordShortcut.cpp）：没有组字时认 `keybindings.add_selected_word`，按下后读选区交给 Server。
+    bool _MatchSelectionWordShortcut(WPARAM wParam);
+    void _RequestSelectionWord(_In_ ITfContext *pContext);
 
     // Not every host completes a bare-Shift release through ITfKeyEventSink.
     // mintty routes composition through the legacy IMM bridge and forwards no

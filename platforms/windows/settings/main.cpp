@@ -11,6 +11,7 @@
 #include "../common/UpdateRecordDirectory.h"
 #include "../common/DictionarySyncDirectory.h"
 #include "../common/SurfaceRouteArgument.h"
+#include "../common/SelectionWordRequest.h"
 #include "SettingsInstance.h"
 #include "LocalTranslationWindow.h"
 #include "DictionaryCollectionsWindow.h"
@@ -3488,7 +3489,12 @@ Canvas chart_overlay(std::function<void(Canvas const &, double, double)> draw) {
 
 struct MainWindow : WindowT<MainWindow> {
   explicit MainWindow(std::string page)
-      : current_page_(nav::offered_page_for_route(page, MSIME_EDITION_HANDWRITING != 0)) {
+      : current_page_(nav::offered_page_for_route(nav::window_route(page), MSIME_EDITION_HANDWRITING != 0)) {
+    // `add-word` 打开「词库」页的「管理词库」标签，窗口激活后再弹出预填的新增词条（open_pending_selection_word）。
+    if (page == nav::selection_word_route) {
+      page_tabs_["lexicon"] = L"manage";
+      selection_word_pending_ = true;
+    }
     // 两条路由直接落到页内的某个标签：`mcp` 是 AI 页的「连接助手」，`handwriting` 是「键盘与手写」页的「手写」（不提供手写的版本没有这个标签，这条路由打开默认页）。
     if (page == "mcp")
       page_tabs_["ai"] = L"connection";
@@ -3561,7 +3567,8 @@ struct MainWindow : WindowT<MainWindow> {
     if (route == "settings") return true;
     if (!route.starts_with("settings:")) return false;
     const std::string page(route.substr(9));
-    navigate(std::string(nav::offered_page_for_route(page, MSIME_EDITION_HANDWRITING != 0)));
+    if (page == nav::selection_word_route) page_tabs_["lexicon"] = L"manage";
+    navigate(std::string(nav::offered_page_for_route(nav::window_route(page), MSIME_EDITION_HANDWRITING != 0)));
     if (page == "mcp") page_tabs_["ai"] = L"connection";
     if (page == "handwriting" && MSIME_EDITION_HANDWRITING != 0)
       page_tabs_["osk"] = L"handwriting";
@@ -3572,7 +3579,17 @@ struct MainWindow : WindowT<MainWindow> {
     if (page == "feedback" || page == "help") page_tabs_["about"] = L"feedback";
     about_help_open_ = page == "help";
     render_page(false);
+    if (page == nav::selection_word_route) open_selection_word();
     return true;
+  }
+
+  // 首启时等窗口激活、内容有了 XamlRoot 之后再弹出新增词条。
+  void open_pending_selection_word() {
+    if (!selection_word_pending_) return;
+    selection_word_pending_ = false;
+    DispatcherQueue().TryEnqueue([weak = get_weak()] {
+      if (auto self = weak.get(); self && !self->closed_) self->open_selection_word();
+    });
   }
 
 private:
@@ -16243,6 +16260,11 @@ private:
     add_row(keys, 0xE765, L"Ctrl+Space（由 Windows 管理）",
             L"此处不控制。要修改或关闭，打开「设置 › 时间和语言 › 输入 › 高级键盘设置 › 输入语言热键」，选中「中文（简体）输入法 - 输入法 / 非输入法切换」，点「更改按键顺序」后关闭它或改成不常用的组合。不同 Windows 版本的名称可能略有差异；未立即生效时请重新登录或重启电脑。",
             nullptr);
+    // 选中文字造词（#11949）：没有组字时由 TSF 读选区，Server 打开本窗口「词库」页的「新增词条」，预填这段文字和建议编码。出厂不绑定。
+    auto words = add_group(page, L"造词");
+    add_row(words, 0xE710, L"选中文字造词",
+            L"在任意应用里选中文字后按下，打开预填了这段文字和建议编码的「新增词条」窗口；正在输入时不起作用。点击后按组合键，Esc 取消，Backspace / Delete 解绑。",
+            toggle_hotkey_recorder(L"add_selected_word", L"选中文字造词", L"add-selected-word-recorder"));
   }
 
   // 「按键速查」组（共享页 CandidateShortcutReference 加 PanelShortcutRow）：候选窗口显示时各键做什么，只读。翻页的几组按现在生效的列出（Tab 和 PageUp / PageDown 固定算开），只有一组时和其他行一样放在行尾，多组时排到标题下方；鼠标滚轮、上下键、左右键和以词定字只在开着时列出。Windows 没有「数字键选词」开关，数字键总能选词。
@@ -16522,23 +16544,26 @@ private:
   }
 
   // 新增词条 (no `previous`) or 编辑 / 调权重: a bundled word keeps its code and text, so only its weight can change.
-  fire_and_forget edit_lexicon_entry(std::optional<LexiconEntry> previous) {
+  fire_and_forget edit_lexicon_entry(std::optional<LexiconEntry> previous,
+                                     std::optional<LexiconEntry> prefill = std::nullopt) {
     if (lexicon_busy_)
       co_return;
     auto strong = get_strong();
     const bool bundled = previous && previous->bundled;
-    const auto kind = previous ? previous->kind : lexicon_kind_;
+    // 新增时 `prefill` 带着选中文字造词预填的种类、编码和词条（open_selection_word）。
+    const auto *initial = previous ? &*previous : prefill ? &*prefill : nullptr;
+    const auto kind = initial ? initial->kind : lexicon_kind_;
     StackPanel form;
     form.Spacing(12);
     form.MinWidth(360);
     TextBox key;
     key.Header(box_value(hstring(L"编码")));
     key.PlaceholderText(hstring(lexicon_key_hint(kind)));
-    key.Text(hstring(previous ? previous->key : L""));
+    key.Text(hstring(initial ? initial->key : L""));
     key.IsReadOnly(bundled);
     TextBox value;
     value.Header(box_value(hstring(kind == L"quick_phrase" ? L"短语" : L"词条")));
-    value.Text(hstring(previous ? previous->value : L""));
+    value.Text(hstring(initial ? initial->value : L""));
     value.IsReadOnly(bundled);
     NumberBox weight;
     weight.Header(box_value(hstring(L"权重")));
@@ -16603,6 +16628,50 @@ private:
                            InfoBarSeverity::Success);
       lexicon_list(reload);
     });
+  }
+
+  // 选中文字造词（#11949）：取走 Server 留在状态目录里的选区（common/SelectionWordRequest.h），经共享层的 `selection_entry` 算出种类和建议编码，把「词库」切到那一类，再弹出预填的新增词条。没有选区或共享层答不上来时照样弹出空白的新增词条，按下快捷键总有回应。
+  void open_selection_word() {
+    namespace sw = msime::windows::selection_word;
+    const auto request = sw::take_request(runtime_options_directory(), sw::now_ms());
+    const auto options = runtime_options_document();
+    if (!options) {
+      edit_lexicon_entry(std::nullopt);
+      return;
+    }
+    JsonObject action;
+    action.SetNamedValue(L"operation", JsonValue::CreateStringValue(L"selection_entry"));
+    action.SetNamedValue(L"text", JsonValue::CreateStringValue(hstring(request ? request->text : L"")));
+    if (request) action.SetNamedValue(L"scheme", JsonValue::CreateStringValue(hstring(request->scheme)));
+    run_host(
+        [options = *options, body = utf8(action.Stringify())] {
+          return settings_dictionary_call(options, body);
+        },
+        [this](Response const &response) {
+          LexiconEntry prefill{lexicon_kind_, L"", L"", 10};
+          try {
+            if (response.ok) {
+              const auto value = JsonObject::Parse(text(response.text)).GetNamedObject(L"value");
+              prefill.kind = named_string(value, L"kind");
+              prefill.key = named_string(value, L"key");
+              prefill.value = named_string(value, L"value");
+            }
+          } catch (...) {
+            prefill = {lexicon_kind_, L"", L"", 10};
+          }
+          if (prefill.kind.empty()) prefill.kind = lexicon_kind_;
+          if (prefill.kind != lexicon_kind_ || !lexicon_resource_kind_.empty()) {
+            lexicon_entries_.clear();
+            lexicon_has_more_ = false;
+            lexicon_offset_ = 0;
+            lexicon_resource_kind_.clear();
+            lexicon_kind_ = prefill.kind;
+            lexicon_import_format_ = std::wstring(li::usable_format(prefill.kind, lexicon_import_format_));
+            lexicon_list(0);
+            queue_refresh();
+          }
+          edit_lexicon_entry(std::nullopt, prefill);
+        });
   }
 
   fire_and_forget delete_lexicon_entry(LexiconEntry entry) {
@@ -25161,23 +25230,28 @@ private:
     bool_row(rows, 0xEDA7, L"Ctrl+F9 切换语音", L"", L"voice_input.hotkey_ctrl_f9", true);
   }
 
-  // 录键只产生规范主键名；语法、冲突和归一化通过 C ABI 使用共享偏好规则。
   FrameworkElement voice_toggle_recorder() {
+    return toggle_hotkey_recorder(L"toggle_voice_input", L"语音输入开始／结束", L"voice-toggle-recorder");
+  }
+
+  // 录键只产生规范主键名；语法、冲突和归一化通过 C ABI 使用共享偏好规则。`field` 是 `keybindings` 下的键名，也是共享层录键试写的槽位名。
+  FrameworkElement toggle_hotkey_recorder(std::wstring field, std::wstring name, std::wstring automation_id) {
     auto recording = std::make_shared<bool>(false);
     auto message = make_text(L"", 12, palette_.text);
     message.TextWrapping(TextWrapping::Wrap);
     auto recorder = make_row_button(false);
-    const auto label = [this] {
-      const auto stored = document_.String(L"keybindings.toggle_voice_input", L"");
+    const auto path = L"keybindings." + field;
+    const auto label = [this, path] {
+      const auto stored = document_.String(path, L"");
       return stored.empty() ? std::wstring(L"未绑定") : stored;
     };
-    const auto show = [](Button const &button, std::wstring const &value) {
+    const auto show = [name](Button const &button, std::wstring const &value) {
       button.Content(box_value(hstring(value)));
-      A11y::SetName(button, hstring(L"语音输入开始／结束：" + value));
+      A11y::SetName(button, hstring(name + L"：" + value));
     };
     show(recorder, label());
     recorder.IsEnabled(loaded_);
-    A11y::SetAutomationId(recorder, L"voice-toggle-recorder");
+    A11y::SetAutomationId(recorder, hstring(automation_id));
     recorder.Click([recording, message, show](Inspectable const &sender, RoutedEventArgs const &) {
       *recording = true;
       message.Text(L"");
@@ -25187,7 +25261,7 @@ private:
       *recording = false;
       show(sender.as<Button>(), label());
     });
-    recorder.PreviewKeyDown([this, recording, label, message, show](
+    recorder.PreviewKeyDown([this, recording, label, message, show, field, path](
         Inspectable const &sender, Input::KeyRoutedEventArgs const &args) {
       if (!*recording) return;
       args.Handled(true);
@@ -25215,7 +25289,7 @@ private:
         chord = prefix + chord;
       }
       JsonObject request;
-      request.SetNamedValue(L"field", JsonValue::CreateStringValue(L"toggle_voice_input"));
+      request.SetNamedValue(L"field", JsonValue::CreateStringValue(field));
       request.SetNamedValue(L"chord", JsonValue::CreateStringValue(text(chord)));
       const auto keys = document_.Value(L"keybindings");
       request.SetNamedValue(L"keybindings", keys && keys.ValueType() == JsonValueType::Object
@@ -25236,7 +25310,7 @@ private:
         const auto normalized = std::wstring(checked.GetNamedString(L"chord"));
         *recording = false;
         change([&](PreferencesDocument &doc) {
-          doc.SetString(L"keybindings.toggle_voice_input", normalized);
+          doc.SetString(path, normalized);
         }, true);
       } catch (...) {
         message.Text(L"无法检查快捷键，请稍后重试");
@@ -28165,6 +28239,8 @@ private:
   // 词库: the dictionary and query being looked at, the page of words last read and what the page says about it. Kept across redraws, which every write ends with.
   // 本机词库（「查找词库」没选资源词库时看的、导入导出和新增词条用的）和「查找词库」选中的资源词库（没选时为空）。
   std::wstring lexicon_kind_ = L"quick_phrase";
+  // 以 `settings:add-word` 启动时，窗口激活后要弹出的选中文字造词。
+  bool selection_word_pending_ = false;
   std::wstring lexicon_resource_kind_;
   std::wstring lexicon_query_;
   uint32_t lexicon_offset_ = 0;
@@ -28623,6 +28699,7 @@ struct App : ApplicationT<App, Markup::IXamlMetadataProvider> {
         }))
       throw std::runtime_error("Settings activation unavailable");
     window_.Activate();
+    main->open_pending_selection_word();
   }
 
   Markup::IXamlType GetXamlType(Windows::UI::Xaml::Interop::TypeName const &type) {

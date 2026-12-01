@@ -31,6 +31,7 @@
 #include "InputSchemeTraits.h"
 #include "../common/CharacterSetOutputPolicy.h"
 #include "../common/PreservedEnglishPunctuation.h"
+#include "../common/SelectionWordRequest.h"
 #include "FullscreenForeground.h"
 #include "HostApiDiagnosticLine.h"
 #include "HelpcodeRoot.h"
@@ -2259,10 +2260,19 @@ int wmain(int argc, wchar_t **argv) {
           tray_mailbox.publish(anchor);
         },
         aux_error,
-        [](const std::wstring &message) {
+        [&launch_shell, state_root = config.state_root,
+         last_selection_word = std::make_shared<std::atomic<std::int64_t>>(0)](const std::wstring &message) {
           if (message == L"RestartServer") {
             restart_requested.store(true);
             stopping.store(true);
+          }
+          // 选中文字造词（#11949）：TIP 读到的选区交给设置窗口的「新增词条」。一秒内只开一次，按住快捷键或别的进程连发都不会刷出一串窗口。
+          if (const auto word = msime::windows::selection_word::parse_aux_message(message)) {
+            const auto now = msime::windows::selection_word::now_ms();
+            auto last = last_selection_word->load();
+            if (now - last >= 1000 && last_selection_word->compare_exchange_strong(last, now) &&
+                msime::windows::selection_word::write_request(state_root, *word, now))
+              (void)launch_shell(ShellSurfaceRequest{{}, std::string(msime::windows::selection_word::route_page)});
           }
         },
         [&ime_active](AuxActivation activation) {
