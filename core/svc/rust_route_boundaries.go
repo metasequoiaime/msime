@@ -140,6 +140,11 @@ func dictionarySyncBoundary(r *Request, d *Deps) []byte {
 			return answer
 		}
 	}
+	if action.Operation == "devices" {
+		if answer, handled := dictionarySyncDevicesFromCache(request); handled {
+			return answer
+		}
+	}
 	var runAction dictionarySyncRunAction
 	if sjson.Unmarshal(request.Action, &runAction) == nil && runAction.Operation == "run" && request.CreateIdentity != nil && !*request.CreateIdentity {
 		if answer, handled := dictionarySyncMissingIdentity(request, runAction, dictionarySyncNowMS(d)); handled {

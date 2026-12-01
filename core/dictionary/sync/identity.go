@@ -74,3 +74,18 @@ func IdentityFromKeystore(value string) (Identity, bool) {
 	}
 	return identity, true
 }
+
+// CodeFromPublicKey 从缓存里的 X25519 公钥派生设备核对码。
+func CodeFromPublicKey(deviceID, value string) (string, bool) {
+	public, err := base64.RawURLEncoding.DecodeString(value)
+	if err != nil || len(public) != 32 {
+		return "", false
+	}
+	digest := sha256.Sum256(public)
+	if hex.EncodeToString(digest[:16]) != deviceID {
+		return "", false
+	}
+	codeDigest := sha256.Sum256(append([]byte("msime-clipboard-v1-code"), public...))
+	codeNumber := binary.BigEndian.Uint64(codeDigest[:8]) % 10_000_000_000_000_000
+	return fmt.Sprintf("%04d %04d %04d %04d", codeNumber/1_000_000_000_000, codeNumber/100_000_000%10_000, codeNumber/10_000%10_000, codeNumber%10_000), true
+}
