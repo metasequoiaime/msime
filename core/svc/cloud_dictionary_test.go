@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -60,23 +61,26 @@ func TestCloudDictionaryOversizedRequestDoesNotFallBackToRust(t *testing.T) {
 	}
 }
 
-func TestCloudDictionaryBoundaryKeepsSessionStoreAndSnapshotOnRust(t *testing.T) {
+func TestCloudDictionaryBoundaryUsesGoForSessionStoreAndKeepsSnapshotOnRust(t *testing.T) {
+	network := pluginInstallTestNetwork(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.RequestURI() != "/v1/users/me/dictionaries/pinyin?q=&offset=0&limit=100" || r.Header.Get("Authorization") == "" {
+			t.Errorf("unexpected session store request: %s %s", r.Method, r.URL.RequestURI())
+		}
+		_, _ = io.WriteString(w, `{"entries":[],"has_more":false}`)
+	})
+	storeRust := &communityStoreRustFake{}
+	got := cloudDictionary(&Request{Ctx: context.Background(), Method: "cloud_dictionary", Params: []byte(`{"session_store":7,"action":{"operation":"list","kind":"pinyin","offset":0,"search":""}}`)}, &Deps{Network: network, Rust: storeRust}, nil)
+	if string(got) != `{"ok":true,"value":{"entries":[],"has_more":false}}` || storeRust.called("cloud_dictionary") {
+		t.Fatalf("session store wrapper = %s, calls=%v", got, storeRust.calls)
+	}
+
 	fake := &remainingRustFake{}
 	c := wire.New(wire.Options{})
 	defer c.Close()
 	cloudDictionaryRegister(c, &Deps{Rust: fake})
-	for _, input := range []map[string]any{
-		{"session_store": uint64(7), "action": map[string]any{"operation": "list", "kind": "pinyin", "offset": 0, "search": ""}},
-		{"directory": "/tmp/synthetic-account", "options": map[string]any{"resources": "/synthetic/resources"}, "snapshot_directory": "/tmp/synthetic-snapshots", "action": map[string]any{"operation": "snapshot_status"}},
-	} {
-		raw, err := json.Marshal(input)
-		if err != nil {
-			t.Fatal(err)
-		}
-		got, err := c.Call(context.Background(), "cloud_dictionary", raw)
-		if err != nil || string(got) != `{"ok":true,"value":{"from":"rust"}}` {
-			t.Fatalf("wrapper %s = %s, err=%v", raw, got, err)
-		}
+	raw, err := c.Call(context.Background(), "cloud_dictionary", []byte(`{"directory":"/tmp/synthetic-account","options":{"resources":"/synthetic/resources"},"snapshot_directory":"/tmp/synthetic-snapshots","action":{"operation":"snapshot_status"}}`))
+	if err != nil || string(raw) != `{"ok":true,"value":{"from":"rust"}}` {
+		t.Fatalf("snapshot wrapper = %s, err=%v", raw, err)
 	}
 }
 

@@ -48,8 +48,42 @@ func cloudDictionary(r *Request, d *Deps, snapshots *cloudSnapshotApplications) 
 	if sjson.Unmarshal(r.Params, &call) != nil || len(call.Action) == 0 || string(call.Action) == "null" {
 		return Err("invalid_cloud_dictionary", nil)
 	}
+	var operation struct {
+		Operation string `json:"operation"`
+	}
+	if sjson.Unmarshal(call.Action, &operation) != nil {
+		return Err("invalid_cloud_dictionary", nil)
+	}
+	fileExport := operation.Operation == "export_file" || operation.Operation == "snapshot_export_file"
+	fileRestore := operation.Operation == "snapshot_restore_preview_file" || operation.Operation == "snapshot_restore_file"
+	optionsAbsent := len(call.Options) == 0 || (fileExport || fileRestore) && string(bytes.TrimSpace(call.Options)) == "null"
+	if !optionsAbsent && !cloudDictionaryOptionsObject(call.Options) {
+		return Err("invalid_cloud_dictionary", nil)
+	}
 	if call.SessionStore != nil {
-		return cloudDictionaryRust(r, d.Rust)
+		if cloudDictionarySnapshotOperation(operation.Operation) {
+			return cloudDictionaryRust(r, d.Rust)
+		}
+		if !cloudDictionaryActionValid(call.Action) {
+			return Err("invalid_cloud_dictionary", nil)
+		}
+		if d.Network == nil {
+			return Err(account.Unavailable.Code(), nil)
+		}
+		api, err := account.NewClient(d.Network)
+		if err != nil {
+			return Err(account.Unavailable.Code(), nil)
+		}
+		defer api.Close()
+		access, err := communityStoreAccessToken(r.Ctx, d.Rust, *call.SessionStore, nil)
+		if err != nil {
+			return Err(accountCloudDictionaryCode(err), nil)
+		}
+		value, err := api.CloudDictionary(r.Ctx, call.Action, access.AccessToken)
+		if err != nil {
+			return Err(accountCloudDictionaryCode(err), nil)
+		}
+		return OK(json.RawMessage(value))
 	}
 	if call.Directory == nil {
 		return Err("invalid_cloud_dictionary", nil)
@@ -61,18 +95,6 @@ func cloudDictionary(r *Request, d *Deps, snapshots *cloudSnapshotApplications) 
 		return Err("invalid_cloud_dictionary", nil)
 	}
 	if call.SnapshotDir != nil && (len(*call.SnapshotDir) > 16*1024 || !pathtrust.IsAbs(*call.SnapshotDir)) {
-		return Err("invalid_cloud_dictionary", nil)
-	}
-	var operation struct {
-		Operation string `json:"operation"`
-	}
-	if sjson.Unmarshal(call.Action, &operation) != nil {
-		return Err("invalid_cloud_dictionary", nil)
-	}
-	fileExport := operation.Operation == "export_file" || operation.Operation == "snapshot_export_file"
-	fileRestore := operation.Operation == "snapshot_restore_preview_file" || operation.Operation == "snapshot_restore_file"
-	optionsAbsent := len(call.Options) == 0 || (fileExport || fileRestore) && string(bytes.TrimSpace(call.Options)) == "null"
-	if !optionsAbsent && !cloudDictionaryOptionsObject(call.Options) {
 		return Err("invalid_cloud_dictionary", nil)
 	}
 	if fileExport {
