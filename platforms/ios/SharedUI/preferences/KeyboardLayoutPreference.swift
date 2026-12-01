@@ -621,6 +621,11 @@ enum LetterSwipeAction: String, CaseIterable, Codable, Hashable {
   case undo
   case redo
   case selectAll
+  /// 插入真正的换行符。与回车键点击是两套：点击仍是原有的组字确认/上屏语义（在「发送」输入框里由宿主决定动作），
+  /// 这个动作只写一行的 \n，挂到上滑/长按上，作为聊天输入框里换行的稳定出口。
+  case newline
+  /// 打开「本地输入」工具页，列出 Unicode、日期时间、快捷短语等模式。与候选栏点名称进入的是同一组模式。
+  case localInput
   case text
   case clipboard
   case language
@@ -657,6 +662,8 @@ enum LetterSwipeAction: String, CaseIterable, Codable, Hashable {
     case .undo: "撤销"
     case .redo: "重做"
     case .selectAll: "全选"
+    case .newline: "换行"
+    case .localInput: "本地输入"
     case .text: "自定义文本"
     case .clipboard: "剪贴板历史"
     case .language: "切换中英文"
@@ -691,6 +698,8 @@ enum LetterSwipeAction: String, CaseIterable, Codable, Hashable {
     case .undo: "撤销"
     case .redo: "重做"
     case .selectAll: "全选"
+    case .newline: "换行"
+    case .localInput: "本地"
     case .text: "文本"
     case .clipboard: "剪贴板"
     case .language: "中英"
@@ -992,10 +1001,13 @@ enum BottomKeySwipePreference {
     all[key.rawValue]?[LetterSwipePreference.directionKey(direction)]
   }
 
-  /// 出厂默认：空格上滑上屏候选译文，其余键、其余方向都是「无」。
+  /// 出厂默认：空格上滑上屏候选译文、回车上滑插入换行，其余键、其余方向都是「无」。
+  /// 回车上滑默认换行是为了聊天输入框（回车被宿主当发送）里也有稳定的换行出口；用户可另行改绑。
   static func defaultBinding(key: BottomKeySwipeKey,
                              direction: KeyboardLayoutPreference.SwipeDirection) -> LetterSwipeBinding {
-    key == .space && direction == .up ? LetterSwipeBinding(action: .commitTranslation) : .none
+    if key == .space && direction == .up { return LetterSwipeBinding(action: .commitTranslation) }
+    if key == .enter && direction == .up { return LetterSwipeBinding(action: .newline) }
+    return .none
   }
 
   /// 实际生效的配置：存过的用它，没存过的按出厂默认。
