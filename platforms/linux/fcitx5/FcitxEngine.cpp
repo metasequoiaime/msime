@@ -1,6 +1,7 @@
 #include "../src/settings/DictionaryCollectionsLauncher.h"
 #include "../src/settings/LocalTranslationLauncher.h"
 #include "../src/settings/QuickPhraseClearLauncher.h"
+#include "../src/settings/AddWordLauncher.h"
 #include "../src/core/SettingsSyncWorker.h"
 #include "CrossCommitSpacing.h"
 #include "msime_client.h"
@@ -752,6 +753,7 @@ public:
     voice_ralt_held_ = false;
     voice_f9_held_ = false;
     voice_toggle_held_ = 0;
+    add_word_held_ = 0;
     voice_ctrl_win_held_ = false;
     voice_rctrl_ralt_held_ = false;
     voice_hold_started_ = false;
@@ -3596,6 +3598,7 @@ public:
   // An oversized prompt must not take the rest of the configuration down with it; like the IBus host, the refusal surfaces when voice input starts.
   void loadVoiceOptions() {
     voice_toggle_chord_ = msime::host_api::decode_toggle_hotkey(preferences_, "voice_input");
+    add_word_chord_ = msime::host_api::decode_toggle_hotkey(preferences_, "add_selected_word");
     try {
       voice_options_ = msime::linux_host::voice_provider_options(preferences_);
       voice_options_valid_ = true;
@@ -3786,6 +3789,15 @@ public:
     return result.value("handled", false);
   }
   bool command(uint32_t command) { return apply(msime_client_command(session_, command)); }
+  // 选中文字造词（#11949）：输入框发布了 surrounding text 就取光标与锚点之间的文字（字符偏移），没发布时让窗口读 PRIMARY 选区。
+  bool launchAddSelectedWord() {
+    std::optional<std::string> text;
+    const auto &surrounding = ic_.surroundingText();
+    if (ic_.capabilityFlags().test(fcitx::CapabilityFlag::SurroundingText) && surrounding.isValid())
+      text = msime::linux_host::surrounding_selection(surrounding.text(), surrounding.cursor(), surrounding.anchor(),
+                                                      msime::linux_host::SurroundingOffsetUnit::CodePoint);
+    return msime::linux_host::launch_add_word(options_path_, text, effectiveScheme());
+  }
   // The `count` characters in front of the caret, oldest first. std::nullopt is
   // "this host publishes nothing usable there", which is not the same answer as
   // an empty vector: that one means the document starts at the caret.
@@ -4658,6 +4670,9 @@ public:
   bool voice_hotkey_ctrl_f9_ = true;
   msime::host_api::ToggleHotkeyChord voice_toggle_chord_;
   unsigned voice_toggle_held_ = 0;
+  // 选中文字造词（#11949）的快捷键和它打开窗口的那一次按键（自动重复与松开一并吞掉）。
+  msime::host_api::ToggleHotkeyChord add_word_chord_;
+  unsigned add_word_held_ = 0;
   bool voice_hotkey_ralt_ = true;
   bool voice_hotkey_ctrl_win_ = false;
   bool voice_hotkey_rctrl_ralt_ = false;
@@ -9686,6 +9701,10 @@ bool FcitxState::key(fcitx::KeyEvent &event) {
     if (event.isRelease()) voice_toggle_held_ = 0;
     return true;
   }
+  if (add_word_held_ != 0 && add_word_held_ == voiceStroke) {
+    if (event.isRelease()) add_word_held_ = 0;
+    return true;
+  }
   if (sym == FcitxKey_F9 && voice_f9_held_) {
     if (event.isRelease()) voice_f9_held_ = false;
     return true;
@@ -9999,6 +10018,19 @@ bool FcitxState::key(fcitx::KeyEvent &event) {
       if (!stopVoice()) return false;
     } else if (!requestVoice()) return false;
     voice_toggle_held_ = voiceStroke;
+    return true;
+  }
+  // 选中文字造词：修饰键规则同自定义语音切换键；组字中（读音、候选或已选片段）照常交给组字。
+  const bool addWordChord = !voiceModifiers.testAny(fcitx::KeyStates{
+      fcitx::KeyState::Hyper, fcitx::KeyState::Meta, fcitx::KeyState::Mod5}) &&
+      add_word_chord_.matches(msime::linux_host::toggle_key_name(event.rawKey().sym(),
+          event.rawKey().code() >= 8 ? event.rawKey().code() - 8 : 0),
+          voiceModifiers.test(fcitx::KeyState::Ctrl), voiceModifiers.test(fcitx::KeyState::Alt),
+          voiceModifiers.test(fcitx::KeyState::Shift), voiceModifiers.test(fcitx::KeyState::Super));
+  if (addWordChord && !composing && view_.value("candidates", Json::array()).empty() && !restricted() &&
+      !privateInput() && ic_.hasFocus() && ensure()) {
+    if (!launchAddSelectedWord()) return false;
+    add_word_held_ = voiceStroke;
     return true;
   }
   if (sym == FcitxKey_F9 && ctrl && !alt && !shift &&

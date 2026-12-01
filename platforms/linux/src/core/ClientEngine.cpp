@@ -1,6 +1,7 @@
 #include "../settings/DictionaryCollectionsLauncher.h"
 #include "../settings/LocalTranslationLauncher.h"
 #include "../settings/QuickPhraseClearLauncher.h"
+#include "../settings/AddWordLauncher.h"
 #include "ClientEngine.h"
 #include "../../../common/HostApiString.h"
 #include "../candidates/EmbeddedTranslation.h"
@@ -628,6 +629,8 @@ struct State {
   bool voice_hotkey_hold_space_lock = true;
   bool voice_hotkey_ctrl_f9 = true;
   msime::host_api::ToggleHotkeyChord voice_toggle_chord;
+  // 选中文字造词（#11949）的快捷键，未设置时为空、从不匹配。
+  msime::host_api::ToggleHotkeyChord add_word_chord;
   // The lock state as the last key event reported it; IBus sends no event of its own when it changes.
   bool caps_lock = false;
   // 当前模式来自这次聚焦的应用例外，用户还没有手动切换：全局作用域不拿全局状态覆盖它。
@@ -1002,6 +1005,7 @@ struct State {
     voice_hotkey_rctrl_ralt = voice_preferences.value("hotkey_rctrl_ralt", false);
     voice_hotkey_ctrl_f9 = voice_preferences.value("hotkey_ctrl_f9", true);
     voice_toggle_chord = msime::host_api::decode_toggle_hotkey(preferences, "voice_input");
+    add_word_chord = msime::host_api::decode_toggle_hotkey(preferences, "add_selected_word");
     const auto keybindings = preferences.value("keybindings", Json::object());
     mode_ctrl_space_enabled = keybindings.value("switch_language_ctrl_space", true);
     mode_shift_enabled = keybindings.value("switch_language_shift", true);
@@ -1295,6 +1299,7 @@ struct State {
     voice_hotkey_rctrl_ralt = voice.value("hotkey_rctrl_ralt", false);
     voice_hotkey_ctrl_f9 = voice.value("hotkey_ctrl_f9", true);
     voice_toggle_chord = msime::host_api::decode_toggle_hotkey(preferences, "voice_input");
+    add_word_chord = msime::host_api::decode_toggle_hotkey(preferences, "add_selected_word");
     const auto keybindings = preferences.value("keybindings", Json::object());
     mode_ctrl_space_enabled = keybindings.value("switch_language_ctrl_space", true);
     mode_shift_enabled = keybindings.value("switch_language_shift", true);
@@ -5319,6 +5324,31 @@ bool voice_toggle_hotkey(const State &s, guint key, guint modifiers, guint keyco
       msime::linux_host::toggle_key_name(key, keycode), modifiers & IBUS_CONTROL_MASK,
       modifiers & IBUS_MOD1_MASK, modifiers & IBUS_SHIFT_MASK, modifiers & IBUS_MOD4_MASK);
 }
+// 选中文字造词（#11949）：修饰键与主键的匹配规则同自定义语音切换键。
+bool add_word_hotkey(const State &s, guint key, guint modifiers, guint keycode) {
+  const guint allowed = IBUS_CONTROL_MASK | IBUS_MOD1_MASK | IBUS_SHIFT_MASK | IBUS_MOD4_MASK;
+  return (modifiers & ~allowed) == 0 && s.add_word_chord.matches(
+      msime::linux_host::toggle_key_name(key, keycode), modifiers & IBUS_CONTROL_MASK,
+      modifiers & IBUS_MOD1_MASK, modifiers & IBUS_SHIFT_MASK, modifiers & IBUS_MOD4_MASK);
+}
+// 组字中（有读音、候选或已选片段）快捷键照常交给组字，不打开窗口。
+bool add_word_blocked_by_composition(const State &s) {
+  return s.view.is_object() &&
+         msime::linux_host::view_has_composition(s.view.value("editing_text", std::string{}),
+                                                 !s.view.value("candidates", Json::array()).empty(),
+                                                 s.view.value("phrase_prefix", std::string{}));
+}
+// 输入框发布了 surrounding text 就取光标与锚点之间的文字（Qt 客户端按 UTF-16 码元计），没发布时让窗口读 PRIMARY 选区。
+bool launch_add_selected_word(const State &s) {
+  std::optional<std::string> text;
+  if (s.surrounding_valid)
+    text = msime::linux_host::surrounding_selection(
+        s.surrounding_text, s.surrounding_cursor, s.surrounding_anchor,
+        s.surrounding_utf16 ? msime::linux_host::SurroundingOffsetUnit::Utf16
+                            : msime::linux_host::SurroundingOffsetUnit::CodePoint);
+  return msime::linux_host::launch_add_word(configured.value("preferences_directory", std::string{}), text,
+                                            effective_scheme(s));
+}
 // 按住录音按物理修饰键判定；不同桌面传入的状态可能尚未包含该键自己的位。
 bool voice_hotkey(const State &s, guint key, guint modifiers) {
   if (key == IBUS_F9 && modifiers == IBUS_CONTROL_MASK)
@@ -7617,6 +7647,12 @@ gboolean process_key(IBusEngine *engine, guint key, guint keycode, guint flags) 
       if (s.voice_active) voice_stop(engine);
       else voice_start(engine);
     });
+    return TRUE;
+  }
+  if (s.focused && !s.blocked && !s.private_input && add_word_hotkey(s, key, modifiers, keycode) &&
+      !add_word_blocked_by_composition(s)) {
+    if (!launch_add_selected_word(s)) return FALSE;
+    s.host_shortcut_strokes.insert(host_stroke);
     return TRUE;
   }
   const bool screen_keyboard_key =
