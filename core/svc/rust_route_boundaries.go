@@ -611,67 +611,7 @@ func dictionarySyncWordKeyFromTuple(tuple dictionarySyncTuple) (dictionarySyncWo
 		}
 	}
 	key := dictionarySyncWordKey{Kind: values[0], Code: values[1], Word: values[2]}
-	return key, dictionarySyncWordKeyValid(key)
-}
-
-func dictionarySyncWordKeyValid(key dictionarySyncWordKey) bool {
-	if len(key.Code) > 512 || key.Word == "" || len(key.Word) > 4096 || strings.IndexFunc(key.Word, func(r rune) bool {
-		return r < 0x20 && !(key.Kind == "quick" && (r == '\n' || r == '\t')) || r == 0x7f
-	}) >= 0 {
-		return false
-	}
-	var codeOK bool
-	switch key.Kind {
-	case "pinyin":
-		codeOK = key.Code != "" && strings.IndexFunc(key.Code, func(r rune) bool {
-			return !(r >= 'a' && r <= 'z' || r == '\'')
-		}) < 0 && !strings.HasPrefix(key.Code, "'") && !strings.HasSuffix(key.Code, "'") && !strings.Contains(key.Code, "''")
-	case "cantonese":
-		codeOK = key.Code != "" && strings.IndexFunc(key.Code, func(r rune) bool {
-			return !(r >= 'a' && r <= 'z' || r == ' ')
-		}) < 0 && !strings.HasPrefix(key.Code, " ") && !strings.HasSuffix(key.Code, " ") && !strings.Contains(key.Code, "  ")
-		if codeOK {
-			for _, syllable := range strings.Split(key.Code, " ") {
-				if len(syllable) == 0 || len(syllable) > 8 {
-					codeOK = false
-					break
-				}
-			}
-		}
-	case "wubi", "wubi98", "wubixsj":
-		codeOK = len(key.Code) > 0 && len(key.Code) <= 4
-		if codeOK {
-			for _, ch := range key.Code {
-				codeOK = ch >= 'a' && ch <= 'z'
-				if !codeOK {
-					break
-				}
-			}
-		}
-	case "quick":
-		codeOK = len(key.Code) > 0 && len(key.Code) <= 32
-		if codeOK {
-			for _, ch := range key.Code {
-				codeOK = ch >= 'a' && ch <= 'z' || ch >= '0' && ch <= '9'
-				if !codeOK {
-					break
-				}
-			}
-		}
-	case "english":
-		codeOK = len(key.Code) > 0 && len(key.Code) <= 64
-		if codeOK {
-			for _, ch := range key.Code {
-				codeOK = ch >= 'a' && ch <= 'z' || ch == '-' || ch == '\''
-				if !codeOK {
-					break
-				}
-			}
-		}
-	default:
-		return false
-	}
-	return codeOK
+	return key, dictionarysync.ValidWordKey(dictionarysync.WordKey{Kind: key.Kind, Code: key.Code, Word: key.Word})
 }
 
 func dictionarySyncParseOutbox(state dictionarySyncLocalState) (map[dictionarySyncWordKey]dictionarySyncPending, bool) {
@@ -762,7 +702,7 @@ func dictionarySyncParseLedger(ledger *dictionarySyncLedger) (map[dictionarySync
 		if key.Kind == "wubixsj" || !dictionarySyncKnownLedgerKind(key.Kind) {
 			continue
 		}
-		if !dictionarySyncWordKeyValid(key) {
+		if !dictionarysync.ValidWordKey(dictionarysync.WordKey{Kind: key.Kind, Code: key.Code, Word: key.Word}) {
 			return nil, false
 		}
 		if _, exists := records[key]; exists {
