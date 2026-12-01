@@ -534,3 +534,17 @@ func TestDictionaryCollectionsImportGboardUsesGo(t *testing.T) {
 		t.Fatalf("gboard import = %s, fallback=%v", raw, fallback.called)
 	}
 }
+
+func TestDictionaryCollectionsUnknownTextFormatDoesNotUseRust(t *testing.T) {
+	directory := t.TempDir()
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	fallback := &dictionaryCollectionsRustRecorder{}
+	dictionaryCollectionsRegister(c, &Deps{Rust: fallback})
+	raw := dictionaryCollectionsCall(t, c, directory, map[string]any{
+		"operation": "import", "name": "未知格式", "kind": "pinyin", "format": "legacy", "text": "你好\tni'hao\n",
+	})
+	if string(raw) != `{"error":"unsupported_format","ok":false}` || fallback.called {
+		t.Fatalf("unknown format = %s, fallback=%v", raw, fallback.called)
+	}
+}

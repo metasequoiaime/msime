@@ -159,9 +159,6 @@ func dictionaryCollections(r *Request, d *Deps) []byte {
 		case action.Text != nil:
 			view, err := collections.Import(directory, action.ID, dictionaryCollectionsOptional(action.Name), *action.Kind, *action.Format, *action.Text)
 			if err != nil {
-				if err.Error() == collections.ErrNeedsRust.Error() {
-					return dictionaryCollectionsRust(r, rust)
-				}
 				return Err(err.Error(), nil)
 			}
 			return OK(view)

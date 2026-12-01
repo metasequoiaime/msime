@@ -26,7 +26,7 @@ func Import(preferencesDirectory string, id *string, name, kind, format, text st
 	}
 	storageFormat, parseFormat, ok := importFormat(format)
 	if !ok {
-		return View{}, ErrNeedsRust
+		return View{}, ErrUnsupportedFormat
 	}
 	return importText(preferencesDirectory, id, name, kind, storageFormat, parseFormat, text, true)
 }

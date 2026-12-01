@@ -609,7 +609,6 @@ const (
 	ErrInvalidName       loadError = "collections_name_invalid"
 	ErrNotFound          loadError = "collections_not_found"
 	ErrBuiltinLocked     loadError = "builtin_locked"
-	ErrNeedsRust         loadError = "collections_requires_sync"
 	ErrUnsupportedFormat loadError = "unsupported_format"
 	ErrImportEmpty       loadError = "import_empty"
 	ErrImportTooLarge    loadError = "collections_too_large"

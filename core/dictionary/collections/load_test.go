@@ -312,7 +312,7 @@ func TestImportIntoExistingCollectionAndRejectsUnsupportedText(t *testing.T) {
 	if err != nil || view.Import == nil || view.Import.Imported != 1 || view.Collections[0].EntryCount != 1 {
 		t.Fatalf("existing = %#v, err=%v", view, err)
 	}
-	if _, err := Import(directory, nil, "新集合", "pinyin", "hans", "你好\n"); err != ErrNeedsRust {
+	if _, err := Import(directory, nil, "新集合", "pinyin", "hans", "你好\n"); err != ErrUnsupportedFormat {
 		t.Fatalf("hans error = %v", err)
 	}
 	if _, err := Import(directory, nil, "空集合", "pinyin", "standard", "# only comment\n"); err != ErrImportNoUsable {

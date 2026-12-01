@@ -79,7 +79,7 @@ func TestImportSCELRejectsUnreadableRowsAndBadFiles(t *testing.T) {
 
 func TestImportMatchesFormatCaseSensitively(t *testing.T) {
 	directory := t.TempDir()
-	if _, err := Import(directory, nil, "大写格式", "pinyin", "TXT", "你好\tni'hao\n"); err != ErrNeedsRust {
+	if _, err := Import(directory, nil, "大写格式", "pinyin", "TXT", "你好\tni'hao\n"); err != ErrUnsupportedFormat {
 		t.Fatalf("uppercase format error = %v", err)
 	}
 }
