@@ -76,7 +76,10 @@ func personalDictionarySyncBoundary(r *Request, d *Deps) []byte {
 		return Err("invalid dictionary buffer", nil)
 	}
 	var options dictionaryHostOptions
-	if serde.Parse(r.Params, &options) == nil && options.APIVersion == 1 && options.Preferences.Validate() == nil && options.PreferencesDirectory != nil && pathtrust.IsAbs(*options.PreferencesDirectory) && d.PersonalDictionaryEngine != nil {
+	if serde.Parse(r.Params, &options) == nil && options.APIVersion == 1 && options.Preferences.Validate() == nil && options.PreferencesDirectory != nil && pathtrust.IsAbs(*options.PreferencesDirectory) {
+		if d.PersonalDictionaryEngine == nil {
+			return Err("dictionary access unavailable", nil)
+		}
 		store := personal.New(filepath.Join(*options.PreferencesDirectory, "PersonalDictionary"))
 		state, err := store.Read()
 		if err == nil && state.PendingCount() == 0 && state.RequestedKind == "" && state.RequestedQuery == "" {

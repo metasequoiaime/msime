@@ -228,3 +228,21 @@ func TestPersonalDictionaryMalformedGoOwnedRequestsDoNotFallBackToRust(t *testin
 		}
 	}
 }
+
+func TestPersonalDictionarySyncReportsEngineUnavailableWithoutRustFallback(t *testing.T) {
+	directory := t.TempDir()
+	options := dictionaryTestOptions(t)
+	options["preferences_directory"] = directory
+	params, err := json.Marshal(options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fallback := &personalDictionaryRustRecorder{}
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	personalDictionaryRegister(c, &Deps{Rust: fallback})
+	raw, err := c.Call(context.Background(), "personal_dictionary_sync", params)
+	if err != nil || string(raw) != `{"error":"dictionary access unavailable","ok":false}` || fallback.called {
+		t.Fatalf("response = %s, err=%v, fallback=%v", raw, err, fallback.called)
+	}
+}
