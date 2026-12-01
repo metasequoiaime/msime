@@ -68,8 +68,57 @@ type dictionarySyncBoundaryRequest struct {
 }
 
 type dictionarySyncRunAction struct {
+	_                sjson.DenyUnknownFields
+	Operation        string `json:"operation"`
+	Trigger          string `json:"trigger"`
+	ConfirmDeletions bool   `json:"confirm_deletions"`
+	RestoreDeletions bool   `json:"restore_deletions"`
+}
+
+type dictionarySyncDeviceAction struct {
+	_         sjson.DenyUnknownFields
 	Operation string `json:"operation"`
-	Trigger   string `json:"trigger"`
+	DeviceID  string `json:"device_id"`
+}
+
+type dictionarySyncSimpleAction struct {
+	_         sjson.DenyUnknownFields
+	Operation string `json:"operation"`
+}
+
+func dictionarySyncActionValid(raw []byte) bool {
+	var object map[string]json.RawMessage
+	if sjson.Unmarshal(raw, &object) != nil || object == nil {
+		return false
+	}
+	var operation string
+	if sjson.Unmarshal(object["operation"], &operation) != nil {
+		return false
+	}
+	switch operation {
+	case "probe":
+		var action dictionarySyncProbeAction
+		return sjson.Unmarshal(raw, &action) == nil && action.Operation == operation
+	case "run":
+		var action dictionarySyncRunAction
+		if sjson.Unmarshal(raw, &action) != nil || action.Operation != operation {
+			return false
+		}
+		switch action.Trigger {
+		case "local_change", "opened", "periodic", "manual":
+			return true
+		default:
+			return false
+		}
+	case "approve", "reject", "remove":
+		var action dictionarySyncDeviceAction
+		return sjson.Unmarshal(raw, &action) == nil && action.Operation == operation && dictionarySyncLowerHex(action.DeviceID, 32)
+	case "status", "devices", "reset", "restart":
+		var action dictionarySyncSimpleAction
+		return sjson.Unmarshal(raw, &action) == nil && action.Operation == operation
+	default:
+		return false
+	}
 }
 
 type dictionarySyncProbeAction struct {
@@ -123,6 +172,9 @@ func dictionarySyncBoundary(r *Request, d *Deps) []byte {
 	}
 	var request dictionarySyncBoundaryRequest
 	if sjson.Unmarshal(r.Params, &request) != nil || len(request.HostOptions) == 0 || string(request.HostOptions) == "null" || len(request.Action) == 0 || string(request.Action) == "null" || len(request.AccountDirectory) > 16*1024 || !pathtrust.IsAbs(request.AccountDirectory) {
+		return Err("invalid_dictionary_sync", nil)
+	}
+	if !dictionarySyncActionValid(request.Action) {
 		return Err("invalid_dictionary_sync", nil)
 	}
 	var action dictionarySyncProbeAction

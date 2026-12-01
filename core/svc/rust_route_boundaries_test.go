@@ -141,6 +141,27 @@ func TestRemainingRustRoutesRejectInvalidBuffersBeforeFallback(t *testing.T) {
 	}
 }
 
+func TestDictionarySyncRejectsInvalidActionsBeforeFallback(t *testing.T) {
+	fake := &remainingRustFake{}
+	request := func(action string) []byte {
+		return dictionarySyncBoundary(&Request{Ctx: context.Background(), Method: "dictionary_sync", Params: []byte(`{"host_options":{},"account_directory":"/synthetic/account","action":` + action)}, &Deps{Rust: fake})
+	}
+	for _, action := range []string{
+		`{"operation":"status","extra":true}`,
+		`{"operation":"run","trigger":"later"}`,
+		`{"operation":"approve","device_id":"bad"}`,
+		`{"operation":"future"}`,
+	} {
+		raw := request(action)
+		if string(raw) != `{"error":"invalid_dictionary_sync","ok":false}` {
+			t.Fatalf("action %s = %s", action, raw)
+		}
+	}
+	if fake.called("dictionary_sync") {
+		t.Fatal("invalid dictionary action reached Rust fallback")
+	}
+}
+
 func TestRemainingRustRoutesReportUnavailableWithoutFallback(t *testing.T) {
 	c := wire.New(wire.Options{})
 	defer c.Close()
