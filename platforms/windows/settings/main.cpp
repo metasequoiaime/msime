@@ -3509,7 +3509,7 @@ struct MainWindow : WindowT<MainWindow> {
     // Windows 11 上整个窗口铺 Mica，侧栏和标题栏透出它；Windows 10 不支持 Mica，`build_shell` 改铺不透明的窗口底色。
     mica_ = Microsoft::UI::Composition::SystemBackdrops::MicaController::IsSupported();
     if (mica_) SystemBackdrop(Microsoft::UI::Xaml::Media::MicaBackdrop());
-    reload_document();
+    reload_document(false);
     load_catalog();
     system_dark_ = system_dark();
     input_method_ = input_method_state();
@@ -3529,6 +3529,7 @@ struct MainWindow : WindowT<MainWindow> {
               .as<Windows::Foundation::IReference<int32_t>>());
     }
     build_shell(0.0);
+    request_saved_scheme_packs();
     // 设置窗口打开时补传一次打字统计（没打开上传、没登录或离上次不到十分钟时不发请求）。
     sync_typing_upload();
     dictionary_update_request(L"automatic");
@@ -3577,15 +3578,23 @@ struct MainWindow : WindowT<MainWindow> {
 private:
   // ---- Document and palette ----
 
-  void reload_document() {
+  // `fill_scheme_packs` 为真时，换上的文档与之前的 `scheme` 或 `last_chinese_scheme` 不同（或之前没读到过文档）就补齐方案词库：账号页应用了云端设置、导入了设置文件、读设置失败后点了「重试」，都会换掉方案，而重新激活窗口时看到的修订号已经是这一份，不会再补（#12011）。窗口打开时传假，词库在界面建好后另外补。
+  void reload_document(bool fill_scheme_packs = true) {
     PreferencesDocument fresh;
     std::wstring error;
     if (fresh.Load(error)) {
+      const bool scheme_changed = msime::settings::scheme_resource::scheme_selection_changed(
+          loaded_, document_.String(L"scheme", MSIME_EDITION_DEFAULT_SCHEME_W),
+          document_.String(L"last_chinese_scheme", L""),
+          fresh.String(L"scheme", MSIME_EDITION_DEFAULT_SCHEME_W),
+          fresh.String(L"last_chinese_scheme", L""));
       document_ = std::move(fresh);
       discard_unsaved_edit();
       synchronize_cloud_clipboard_configuration();
       loaded_ = true;
       load_error_.clear();
+      if (fill_scheme_packs && scheme_changed)
+        request_saved_scheme_packs();
     } else if (!loaded_) {
       document_ = std::move(fresh);
       discard_unsaved_edit();
@@ -3765,10 +3774,17 @@ private:
     reread_dictionary_sync_status();
     // Another window (the tray, the shared app, another device through sync) may have changed the settings or Windows may have switched between light and dark while this window was in the background.
     bool changed = false;
+    bool scheme_changed = false;
     PreferencesDocument fresh;
     std::wstring error;
     if (fresh.Load(error) &&
         (!loaded_ || fresh.revision() != document_.revision())) {
+      // 托盘或同步换了方案：照设置里改方案一样补齐词库。
+      scheme_changed = msime::settings::scheme_resource::scheme_selection_changed(
+          loaded_, document_.String(L"scheme", MSIME_EDITION_DEFAULT_SCHEME_W),
+          document_.String(L"last_chinese_scheme", L""),
+          fresh.String(L"scheme", MSIME_EDITION_DEFAULT_SCHEME_W),
+          fresh.String(L"last_chinese_scheme", L""));
       // 写盘失败后保留着的修改还没存下，别处却已经存了新的修订号：与保存时遇到的冲突一样，以别处的设置为准并说明。
       if (pending_save_failures_ > 0) {
         discard_unsaved_edit();
@@ -3781,6 +3797,8 @@ private:
       loaded_ = true;
       load_error_.clear();
       changed = true;
+      if (scheme_changed)
+        request_saved_scheme_packs();
     }
     if (const bool dark = system_dark(); dark != system_dark_) {
       system_dark_ = dark;
@@ -14802,8 +14820,34 @@ private:
           }
           if (spk::finish_read(sentence_packs_, ok))
             refresh_sentence_packs();
+          else if (ok)
+            fill_saved_scheme_packs();
           redraw_sentence_packs();
         });
+  }
+
+  // 启动设置应用、改了方案、或别处（托盘、同步）改了方案之后，补齐已保存的方案需要、本版本也提供、本机还不可用的词库（#12011）：Windows 现代 Full 包自 0.5.0 起不带日文词典，以前要用户自己到方案页点「下载」，没点就只能打出假名、打不出汉字，也没有任何提示。与 macOS、Linux 启动时的 `ensure_saved_packs` 规则相同（SchemeResourcePackModel.h 的 `packs_to_fill`）。先只做标记、去读状态，等读回再决定：读回之前不知道装没装，不能当成没装去下载（#10839）。
+  void request_saved_scheme_packs() {
+    // 界面自动化（tests/tools/settings_ui.ps1）用合成状态目录来回切方案，设了这个变量就不自动下载：测试不联网，也不让下载到一半的词库改掉后面断言的「未安装」状态。
+    if (!environment(L"MSIME_SETTINGS_NO_RESOURCE_PACK_FILL").empty())
+      return;
+    fill_saved_packs_pending_ = true;
+    refresh_sentence_packs();
+  }
+
+  // 状态读回后调用，每次标记只用一次：安装失败、被取消时不在这里重试，失败说明留在方案页那一行上，用户可以手动重试。
+  void fill_saved_scheme_packs() {
+    if (!fill_saved_packs_pending_ || !loaded_)
+      return;
+    fill_saved_packs_pending_ = false;
+    const auto scheme = document_.String(L"scheme", MSIME_EDITION_DEFAULT_SCHEME_W);
+    const auto last = document_.String(L"last_chinese_scheme", L"");
+    const auto packs = msime::settings::scheme_resource::packs_to_fill(
+        scheme, last, edition_offers_scheme,
+        [this](std::wstring_view id) { return sentence_pack_status(std::wstring(id)); });
+    for (const auto id : packs)
+      if (sentence_pack_installing_.count(std::wstring(id)) == 0)
+        install_sentence_pack(std::wstring(id), false);
   }
 
   void check_grammar_model_updates() {
@@ -15211,6 +15255,7 @@ private:
         doc.SetString(L"last_chinese_scheme", current);
       doc.SetString(L"scheme", next);
     }, true);
+    request_saved_scheme_packs();
   }
 
   // 一族（全拼或双拼）的辅助码：fallback 是 client-core 的 default_quanpin_helpcode / default_shuangpin_helpcode，只在拿不到出厂偏好时用到。
@@ -28166,6 +28211,8 @@ private:
   // 每个资源包最近一次下载或导入失败的说明，画在它那一行里；重新开始安装时清掉。取消不算失败，不留说明。
   std::map<std::wstring, std::wstring> sentence_pack_errors_;
   std::set<std::wstring> sentence_pack_removing_;
+  // 启动或改方案后要补齐方案词库（`fill_saved_scheme_packs`），等资源包状态读回后再决定装哪些。
+  bool fill_saved_packs_pending_ = false;
   std::set<std::wstring> grammar_updates_available_;
   bool grammar_updates_checking_ = false;
   std::wstring grammar_updates_notice_;
