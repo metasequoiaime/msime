@@ -4,6 +4,8 @@ import "slices"
 
 const attentionBackoffMS uint64 = 60 * 60 * 1000
 
+var failureBackoffMS = [...]uint64{60_000, 120_000, 300_000, 600_000, 1_800_000, 3_600_000}
+
 const (
 	WindowMS          uint64 = 30 * 60 * 1000
 	AutomaticRequests uint64 = 40
@@ -39,6 +41,23 @@ type Schedule struct {
 	AutomaticRequests []uint64
 	RetryAtMS         uint64
 	LastError         string
+	Failures          uint32
+}
+
+// RecordFailure 记录失败并返回下一次自动重试时间。
+func (state *Schedule) RecordFailure(nowMS uint64, errorCode string) uint64 {
+	state.LastError = errorCode
+	switch errorCode {
+	case ErrorRateLimited:
+		state.RetryAtMS = nowMS + WindowMS
+	case ErrorUnavailable, ErrorTooLarge, ErrorStorage:
+		index := min(uint64(state.Failures), uint64(len(failureBackoffMS)-1))
+		state.RetryAtMS = nowMS + failureBackoffMS[index]
+		state.Failures++
+	default:
+		state.RetryAtMS = nowMS + attentionBackoffMS
+	}
+	return state.RetryAtMS
 }
 
 // RetryAtBounded 将持久化的重试时间限制在当前错误允许的最大退避窗口内。
