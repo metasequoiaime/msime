@@ -84,6 +84,24 @@ func TestAccountRenameSessionStoreUsesGo(t *testing.T) {
 	}
 }
 
+func TestAccountRemoveAvatarSessionStoreUsesGo(t *testing.T) {
+	network := pluginInstallTestNetwork(t, func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method + " " + r.URL.Path {
+		case "DELETE /v1/users/me/avatar":
+			_, _ = io.WriteString(w, `{}`)
+		case "GET /v1/users/me":
+			_, _ = io.WriteString(w, `{"user":{"id":"synthetic-user","display_name":"合成用户","created_at":"2026-01-01T00:00:00Z"},"identities":[]}`)
+		default:
+			t.Errorf("unexpected avatar request: %s %s", r.Method, r.URL.RequestURI())
+		}
+	})
+	rust := &communityStoreRustFake{}
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"remove_avatar"}}`)}, &Deps{Network: network, Rust: rust})
+	if !json.Valid(raw) || strings.Contains(string(raw), `"error"`) || rust.called("account") {
+		t.Fatalf("response=%s calls=%v", raw, rust.calls)
+	}
+}
+
 func TestAccountStatusUsesDirectorySessionInGo(t *testing.T) {
 	network := netx.NewService(netx.Options{})
 	defer network.Close()
