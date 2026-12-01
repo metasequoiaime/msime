@@ -234,13 +234,6 @@ func dictionarySyncMissingIdentity(request dictionarySyncBoundaryRequest, action
 	}), true
 }
 
-type dictionarySyncStoredKeystore struct {
-	_sjson   sjson.DenyUnknownFields
-	Relay    string `json:"relay"`
-	Space    string `json:"space"`
-	Keystore string `json:"keystore"`
-}
-
 type dictionarySyncIdentity struct {
 	DeviceID string
 	Code     string
@@ -262,15 +255,11 @@ func dictionarySyncKeystoreMissingOrInvalid(request dictionarySyncBoundaryReques
 	}
 	defer file.Close()
 	info, err := file.Stat()
-	if err != nil || info.Size() > 8192 {
+	if err != nil || info.Size() > dictionarysync.MaxKeystoreFileBytes {
 		return true
 	}
-	data, err := io.ReadAll(io.LimitReader(file, 8193))
-	if err != nil || len(data) > 8192 {
-		return true
-	}
-	var stored dictionarySyncStoredKeystore
-	if sjson.Unmarshal(data, &stored) != nil {
+	data, err := io.ReadAll(io.LimitReader(file, dictionarysync.MaxKeystoreFileBytes+1))
+	if err != nil || len(data) > dictionarysync.MaxKeystoreFileBytes {
 		return true
 	}
 	var options dictionaryHostOptions
@@ -279,7 +268,8 @@ func dictionarySyncKeystoreMissingOrInvalid(request dictionarySyncBoundaryReques
 	}
 	configURL := strings.TrimRight(options.Preferences.DictionarySyncWebDav.URL, "/")
 	space := dictionarysync.ConfigSpaceID(configURL, options.Preferences.DictionarySyncWebDav.Username)
-	return stored.Relay != configURL || stored.Space != space || !dictionarysync.ValidKeystore(stored.Keystore)
+	_, err = dictionarysync.ParseStoredKeystore(data, configURL, space)
+	return err != nil
 }
 
 func dictionarySyncKeystoreValid(value string) bool {
@@ -302,12 +292,8 @@ func dictionarySyncLocalIdentity(request dictionarySyncBoundaryRequest) (diction
 		return dictionarySyncIdentity{}, false
 	}
 	defer file.Close()
-	data, err := io.ReadAll(io.LimitReader(file, 8193))
-	if err != nil || len(data) > 8192 {
-		return dictionarySyncIdentity{}, false
-	}
-	var stored dictionarySyncStoredKeystore
-	if sjson.Unmarshal(data, &stored) != nil {
+	data, err := io.ReadAll(io.LimitReader(file, dictionarysync.MaxKeystoreFileBytes+1))
+	if err != nil || len(data) > dictionarysync.MaxKeystoreFileBytes {
 		return dictionarySyncIdentity{}, false
 	}
 	var options dictionaryHostOptions
@@ -316,7 +302,8 @@ func dictionarySyncLocalIdentity(request dictionarySyncBoundaryRequest) (diction
 	}
 	configURL := strings.TrimRight(options.Preferences.DictionarySyncWebDav.URL, "/")
 	space := dictionarysync.ConfigSpaceID(configURL, options.Preferences.DictionarySyncWebDav.Username)
-	if stored.Relay != configURL || stored.Space != space {
+	stored, err := dictionarysync.ParseStoredKeystore(data, configURL, space)
+	if err != nil {
 		return dictionarySyncIdentity{}, false
 	}
 	identity, ok := dictionarySyncIdentityFromKeystore(stored.Keystore)
