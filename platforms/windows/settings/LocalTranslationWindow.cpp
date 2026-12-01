@@ -97,6 +97,10 @@ struct Window {
     if (!model.notice.empty()) {
       status = model.notice.find("cancelled") != std::string::npos ? L"已取消" :
           model.notice.find("checksum") != std::string::npos ? L"模型校验失败，请重新下载或导入" :
+          model.notice.find("import_missing") != std::string::npos ? L"所选文件不是 PLaMo 0.8B Q4_K_M 模型" :
+          model.notice.find("local_model_network") != std::string::npos ||
+                  model.notice.find("local_model_http_status") != std::string::npos
+              ? L"连不上下载地址，可从文件导入" :
           model.notice.find("preferences changed") != std::string::npos ? L"设置已在其他窗口更新，请重新选择" : L"操作失败，请重试";
     }
     SetWindowTextW(control(Status), status);
