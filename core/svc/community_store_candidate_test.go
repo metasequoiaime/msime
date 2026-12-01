@@ -1,0 +1,23 @@
+package svc
+
+import (
+	"context"
+	"io"
+	"net/http"
+	"strings"
+	"testing"
+)
+
+func TestCommunityStoreCandidateReadUsesGoHTTP(t *testing.T) {
+	network := pluginInstallTestNetwork(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || !strings.HasPrefix(r.URL.Path, "/v1/community/candidate-skins") {
+			t.Fatalf("unexpected candidate request: %s %s", r.Method, r.URL.Path)
+		}
+		_, _ = io.WriteString(w, `{"skins":[{"id":"11111111-1111-4111-8111-111111111111","package_id":"synthetic-package","name":"合成皮肤","description":"合成候选皮肤","author":"合成作者","version":"1.0.0","license":{"code":"MIT","assets":"MIT","source":"https://example.test"},"size":1,"file_count":1,"downloads":0,"rating_count":0,"rating_average":0,"owned":false,"my_rating":0,"created_at":"2026-01-01T00:00:00Z","visibility":"public","updated_at":"2026-01-01T00:00:00Z"}],"has_more":false}`)
+	})
+	rust := &communityStoreRustFake{}
+	raw := communityCall(&Request{Ctx: context.Background(), Method: "community", Params: []byte(`{"session_store":7,"action":{"operation":"candidate_skin_list","offset":0,"search":"","mine":false}}`)}, &Deps{Network: network, Rust: rust})
+	if !strings.Contains(string(raw), `"合成皮肤"`) || !rust.called("account_access_token") || rust.called("community") {
+		t.Fatalf("response=%s calls=%v", raw, rust.calls)
+	}
+}
