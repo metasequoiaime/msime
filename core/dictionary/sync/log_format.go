@@ -138,3 +138,11 @@ func ValidEventPosition(data []byte, expectedSeq uint64, expectedPrev string) (E
 func IsSealForEpoch(header EventHeader, epoch uint64) bool {
 	return header.Type == "seal" && header.NextEpoch == epoch+1
 }
+
+func ValidCheckpointPosition(data []byte, expectedEpoch uint64) (CheckpointHeader, bool) {
+	header, ok := ParseCheckpointHeader(data)
+	if !ok || header.Epoch != expectedEpoch {
+		return CheckpointHeader{}, false
+	}
+	return header, true
+}

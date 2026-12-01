@@ -64,3 +64,13 @@ func TestValidEventPositionAndSealEpoch(t *testing.T) {
 		t.Fatal("wrong seal epoch accepted")
 	}
 }
+
+func TestValidCheckpointPositionChecksDirectoryEpoch(t *testing.T) {
+	data := []byte(`{"format":"msime-dictionary","version":1,"epoch":2,"seq":7,"head":"` + strings.Repeat("a", 64) + `","generation":3,"lineage":"` + strings.Repeat("b", 32) + `","key_id":"` + strings.Repeat("c", 32) + `","box":"sealed"}`)
+	if header, ok := ValidCheckpointPosition(data, 2); !ok || header.Seq != 7 {
+		t.Fatalf("checkpoint = %#v, ok = %v", header, ok)
+	}
+	if _, ok := ValidCheckpointPosition(data, 3); ok {
+		t.Fatal("checkpoint from another epoch accepted")
+	}
+}
