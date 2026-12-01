@@ -320,12 +320,12 @@ fn selection_entry_request(
         return Err(selection_entry::SELECTION_UNSUPPORTED.into());
     }
     let preferences = options.preferences.clone();
-    selection_entry::selection_entry_json(
+    Ok(selection_entry::selection_entry_json(
         &preferences,
         &options.into_engine_options(),
         text,
         scheme,
-    )
+    ))
 }
 
 /// 五笔查码一次接受的文字上限（字节）。查码只列出前 `MAX_WUBI_LOOKUP_CHARACTERS` 个不同汉字，更长的粘贴没有意义。

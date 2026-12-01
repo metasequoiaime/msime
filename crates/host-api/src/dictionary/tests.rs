@@ -1821,9 +1821,10 @@ fn selection_entry_suggests_the_kind_and_code_for_the_current_scheme_without_wri
     answer(&wubi, selection("水杉")).unwrap();
     let before = tree(&directory.path().join("user"));
 
+    // 收不成一个词的选区照样回答方案对应的种类，宿主打开空白的添加窗口。
     assert_eq!(
-        answer(&wubi, selection("水\n杉")).unwrap_err(),
-        "selection unsupported"
+        answer(&wubi, selection("水\n杉")).unwrap(),
+        json!({ "kind": "wubi", "key": "", "value": "" })
     );
     assert_eq!(
         answer(&wubi, selection(" 水杉 ")).unwrap(),
@@ -1865,8 +1866,12 @@ fn selection_entry_suggests_the_kind_and_code_for_the_current_scheme_without_wri
         json!({ "kind": "english", "key": "don't", "value": "Don't" })
     );
     assert_eq!(
-        answer(&pinyin, selection("   ")).unwrap_err(),
-        "selection empty"
+        answer(&pinyin, selection("   ")).unwrap(),
+        json!({ "kind": "pinyin", "key": "", "value": "" })
+    );
+    assert_eq!(
+        answer(&pinyin, selection(&"字".repeat(33))).unwrap(),
+        json!({ "kind": "pinyin", "key": "", "value": "" })
     );
     assert_eq!(
         answer(&pinyin, selection(&"字".repeat(2000))).unwrap_err(),

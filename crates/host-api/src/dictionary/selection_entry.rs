@@ -13,12 +13,12 @@ use super::Kind;
 pub(crate) const MAX_SELECTION_CHARACTERS: usize = 32;
 
 /// 选中的文字为空（或只有空白）。
-pub(crate) const SELECTION_EMPTY: &str = "selection empty";
-/// 选中的文字不能当成一个词：跨行、带控制字符或超过 [`MAX_SELECTION_CHARACTERS`] 个字。
+const SELECTION_EMPTY: &str = "selection empty";
+/// 选中的文字不能当成一个词：跨行、带控制字符或超过 [`MAX_SELECTION_CHARACTERS`] 个字；请求里的文字过长时也是这个回答。
 pub(crate) const SELECTION_UNSUPPORTED: &str = "selection unsupported";
 
 /// 选中文字收成要加的词：去掉两端空白；空的、跨行的、带控制字符的或过长的不收。
-pub(crate) fn selection_word(text: &str) -> Result<&str, &'static str> {
+fn selection_word(text: &str) -> Result<&str, &'static str> {
     let word = text.trim();
     if word.is_empty() {
         return Err(SELECTION_EMPTY);
@@ -51,14 +51,14 @@ fn engine_wubi_profile(kind: Kind) -> Option<msime_engine::WubiProfileKind> {
     }
 }
 
-/// 回答 `{kind, key, value}`：`value` 是收好的词，`key` 是建议的编码，查不到可靠的编码时是空串，由用户在窗口里填。`scheme` 是宿主当前所在的方案，缺省时用偏好里的方案。
+/// 回答 `{kind, key, value}`：`value` 是收好的词，`key` 是建议的编码，查不到可靠的编码时是空串，由用户在窗口里填。选中的文字收不成一个词（没选、跨行、过长）时 `value` 和 `key` 都是空串，`kind` 仍按方案给，宿主照样打开空白的添加窗口，让按下快捷键总有回应。`scheme` 是宿主当前所在的方案，缺省时用偏好里的方案。
 pub(crate) fn selection_entry_json(
     preferences: &Preferences,
     options: &msime_engine::host::EngineOptions,
     text: &str,
     scheme: Option<InputScheme>,
-) -> Result<serde_json::Value, String> {
-    let word = selection_word(text)?;
+) -> serde_json::Value {
+    let word = selection_word(text).unwrap_or_default();
     let kind = selection_kind(
         word,
         scheme.unwrap_or(preferences.scheme),
@@ -81,7 +81,7 @@ pub(crate) fn selection_entry_json(
             .unwrap_or_default(),
         _ => String::new(),
     };
-    Ok(json!({ "kind": kind, "key": key, "value": word }))
+    json!({ "kind": kind, "key": key, "value": word })
 }
 
 #[cfg(test)]
