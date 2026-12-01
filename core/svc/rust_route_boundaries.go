@@ -4,9 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"os"
+	"path/filepath"
 
 	"msime/core/base/pathtrust"
+	"msime/core/base/serde"
 	"msime/core/base/sjson"
+	"msime/core/base/storage"
 	"msime/core/clipboard/webdav"
 	"msime/core/netx"
 	"msime/core/router"
@@ -47,7 +51,7 @@ func rustRouteBoundariesRegister(c *wire.Core, d *Deps) {
 }
 
 type dictionarySyncBoundaryRequest struct {
-	HostOptions      string          `json:"host_options"`
+	HostOptions      json.RawMessage `json:"host_options"`
 	AccountDirectory string          `json:"account_directory"`
 	Action           json.RawMessage `json:"action"`
 }
@@ -102,12 +106,17 @@ func dictionarySyncBoundary(r *Request, d *Deps) []byte {
 		return Err("invalid_dictionary_sync", nil)
 	}
 	var request dictionarySyncBoundaryRequest
-	if sjson.Unmarshal(r.Params, &request) != nil || request.HostOptions == "" || len(request.Action) == 0 || string(request.Action) == "null" || len(request.AccountDirectory) > 16*1024 || !pathtrust.IsAbs(request.AccountDirectory) {
+	if sjson.Unmarshal(r.Params, &request) != nil || len(request.HostOptions) == 0 || string(request.HostOptions) == "null" || len(request.Action) == 0 || string(request.Action) == "null" || len(request.AccountDirectory) > 16*1024 || !pathtrust.IsAbs(request.AccountDirectory) {
 		return Err("invalid_dictionary_sync", nil)
 	}
 	var action dictionarySyncProbeAction
 	if sjson.Unmarshal(request.Action, &action) == nil && action.Operation == "probe" {
 		return dictionarySyncProbe(r, d.Network, request.AccountDirectory, action)
+	}
+	if action.Operation == "status" {
+		if answer, handled := dictionarySyncEmptyStatus(request); handled {
+			return answer
+		}
 	}
 	if d.Rust == nil {
 		return Err(wire.CodeHostUnavailable, nil)
@@ -135,4 +144,28 @@ func rustJSONBoundary(r *Request, rust router.Caller, limit int, invalid string)
 		return Err(wire.CodeHostUnavailable, nil)
 	}
 	return answer
+}
+
+func dictionarySyncEmptyStatus(request dictionarySyncBoundaryRequest) ([]byte, bool) {
+	var options dictionaryHostOptions
+	if serde.Parse(request.HostOptions, &options) != nil || options.APIVersion != 1 || options.Preferences.Validate() != nil || !options.Preferences.DictionarySyncWebDav.Validate() {
+		return nil, false
+	}
+	if !options.Preferences.DictionarySyncWebDav.IsConfigured() {
+		return Err("dictionary_sync_not_configured", nil), true
+	}
+	if err := storage.RejectSymlink(request.AccountDirectory); err != nil {
+		return nil, false
+	}
+	for _, name := range []string{"dictionary-sync-state", "cloud-clipboard-relay-keystore"} {
+		_, err := os.Lstat(filepath.Join(request.AccountDirectory, name))
+		if err == nil || !os.IsNotExist(err) {
+			return nil, false
+		}
+	}
+	return OK(map[string]any{
+		"device_id": nil, "code": nil, "approved": false, "joined": false,
+		"words": 0, "pending_upload": 0, "pending_apply": 0, "held_deletions": nil,
+		"clock_skew": false, "last_success_ms": nil, "last_error": nil, "budget_wait_until": nil,
+	}), true
 }

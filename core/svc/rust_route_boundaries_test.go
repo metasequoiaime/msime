@@ -5,10 +5,13 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
 	"sync"
 	"testing"
 	"time"
 
+	"msime/core/prefs"
 	"msime/core/wire"
 )
 
@@ -161,5 +164,58 @@ func TestDictionarySyncProbeWithoutNetworkDoesNotUseRust(t *testing.T) {
 	}, &Deps{Rust: fake})
 	if string(raw) != `{"error":"dictionary_sync_unavailable","ok":false}` || fake.called("dictionary_sync") {
 		t.Fatalf("probe response=%s rust=%v", raw, fake.called("dictionary_sync"))
+	}
+}
+
+func TestDictionarySyncStatusUsesGoForAnUninitializedConfiguredDirectory(t *testing.T) {
+	fake := &remainingRustFake{}
+	directory := t.TempDir()
+	options := dictionaryTestOptions(t)
+	preferences := prefs.DefaultPreferences()
+	preferences.DictionarySyncWebDav.URL = "https://dav.example.test/dav"
+	preferences.DictionarySyncWebDav.Username = "synthetic@example.test"
+	preferences.DictionarySyncWebDav.Password = "synthetic-password"
+	options["preferences"] = preferences
+	params, err := json.Marshal(map[string]any{
+		"host_options":      options,
+		"account_directory": directory,
+		"action":            map[string]any{"operation": "status"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw := dictionarySyncBoundary(&Request{Ctx: context.Background(), Method: "dictionary_sync", Params: params}, &Deps{Rust: fake})
+	want := `{"ok":true,"value":{"approved":false,"budget_wait_until":null,"clock_skew":false,"code":null,"device_id":null,"held_deletions":null,"joined":false,"last_error":null,"last_success_ms":null,"pending_apply":0,"pending_upload":0,"words":0}}`
+	if string(raw) != want {
+		t.Fatalf("status = %s", raw)
+	}
+	if fake.called("dictionary_sync") {
+		t.Fatal("uninitialized local status called Rust")
+	}
+}
+
+func TestDictionarySyncStatusKeepsRustForExistingLocalState(t *testing.T) {
+	fake := &remainingRustFake{}
+	directory := t.TempDir()
+	if err := os.WriteFile(filepath.Join(directory, "dictionary-sync-state"), []byte(`{}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	options := dictionaryTestOptions(t)
+	preferences := prefs.DefaultPreferences()
+	preferences.DictionarySyncWebDav.URL = "https://dav.example.test/dav"
+	preferences.DictionarySyncWebDav.Username = "synthetic@example.test"
+	preferences.DictionarySyncWebDav.Password = "synthetic-password"
+	options["preferences"] = preferences
+	params, err := json.Marshal(map[string]any{
+		"host_options":      options,
+		"account_directory": directory,
+		"action":            map[string]any{"operation": "status"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = dictionarySyncBoundary(&Request{Ctx: context.Background(), Method: "dictionary_sync", Params: params}, &Deps{Rust: fake})
+	if !fake.called("dictionary_sync") {
+		t.Fatal("existing local status did not keep Rust fallback")
 	}
 }
