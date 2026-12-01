@@ -113,3 +113,16 @@ func TestReconcileTimeClampsFutureStateWithoutResettingQuota(t *testing.T) {
 		t.Fatalf("recorded requests = %#v/%#v", state.Requests, state.AutomaticRequests)
 	}
 }
+
+func TestRecordSuccessClearsNetworkFailureAndTracksPush(t *testing.T) {
+	const now = uint64(2_000_000_000_000)
+	state := Schedule{Failures: 3, RetryAtMS: now + 1000, LastError: ErrorUnavailable, DirtySinceMS: now - 10_000}
+	state.RecordSuccess(now, true, true, false)
+	if state.Failures != 0 || state.RetryAtMS != 0 || state.LastPullMS != now || state.LastSuccessMS != now || state.LastPushMS != now || state.DirtySinceMS != 0 || state.LastError != "" {
+		t.Fatalf("success state = %#v", state)
+	}
+	state.RecordSuccess(now, false, false, true)
+	if state.BusyRetries != 1 || state.ApplyRetryAtMS != now+5_000 {
+		t.Fatalf("deferred state = %#v", state)
+	}
+}
