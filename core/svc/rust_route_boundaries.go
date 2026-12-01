@@ -134,7 +134,7 @@ func dictionarySyncBoundary(r *Request, d *Deps) []byte {
 	}
 	var runAction dictionarySyncRunAction
 	if sjson.Unmarshal(request.Action, &runAction) == nil && runAction.Operation == "run" && request.CreateIdentity != nil && !*request.CreateIdentity {
-		if answer, handled := dictionarySyncMissingIdentity(request, runAction); handled {
+		if answer, handled := dictionarySyncMissingIdentity(request, runAction, dictionarySyncNowMS(d)); handled {
 			return answer
 		}
 	}
@@ -198,17 +198,29 @@ func dictionarySyncEmptyStatus(request dictionarySyncBoundaryRequest) ([]byte, b
 	return OK(dictionarySyncEmptyStatusValue()), true
 }
 
-func dictionarySyncMissingIdentity(request dictionarySyncBoundaryRequest, action dictionarySyncRunAction) ([]byte, bool) {
+func dictionarySyncMissingIdentity(request dictionarySyncBoundaryRequest, action dictionarySyncRunAction, nowMS uint64) ([]byte, bool) {
 	if action.Trigger != "local_change" && action.Trigger != "periodic" && action.Trigger != "opened" && action.Trigger != "manual" {
 		return nil, false
 	}
-	if !dictionarySyncOptionsConfigured(request) || !dictionarySyncFilesAbsent(request.AccountDirectory) {
+	if !dictionarySyncOptionsConfigured(request) || !dictionarySyncKeystoreAbsent(request.AccountDirectory) {
 		return nil, false
+	}
+	status := dictionarySyncEmptyStatusValue()
+	if value, handled := dictionarySyncLocalStateValue(request, nowMS); handled {
+		status = value
 	}
 	return OK(map[string]any{
 		"network": false, "error": "clipboard_identity_missing", "next_check_ms": 30 * 60 * 1000,
-		"status": dictionarySyncEmptyStatusValue(),
+		"status": status,
 	}), true
+}
+
+func dictionarySyncKeystoreAbsent(directory string) bool {
+	if err := storage.RejectSymlink(directory); err != nil {
+		return false
+	}
+	_, err := os.Lstat(filepath.Join(directory, "cloud-clipboard-relay-keystore"))
+	return os.IsNotExist(err)
 }
 
 func dictionarySyncEmptyStatusValue() map[string]any {
@@ -726,7 +738,7 @@ func dictionarySyncStateShape(raw json.RawMessage, state dictionarySyncLocalStat
 	return true
 }
 
-func dictionarySyncLocalStateStatus(request dictionarySyncBoundaryRequest, nowMS uint64) ([]byte, bool) {
+func dictionarySyncLocalStateValue(request dictionarySyncBoundaryRequest, nowMS uint64) (map[string]any, bool) {
 	if !dictionarySyncOptionsConfigured(request) {
 		return nil, false
 	}
@@ -771,6 +783,14 @@ func dictionarySyncLocalStateStatus(request dictionarySyncBoundaryRequest, nowMS
 		return nil, false
 	}
 	value, handled := dictionarySyncLocalStateView(state, nowMS)
+	if !handled {
+		return nil, false
+	}
+	return value, true
+}
+
+func dictionarySyncLocalStateStatus(request dictionarySyncBoundaryRequest, nowMS uint64) ([]byte, bool) {
+	value, handled := dictionarySyncLocalStateValue(request, nowMS)
 	if !handled {
 		return nil, false
 	}

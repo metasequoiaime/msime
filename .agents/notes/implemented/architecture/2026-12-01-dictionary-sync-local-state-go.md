@@ -17,4 +17,4 @@ Go 接管配置匹配、状态文件安全读取以及完整本地状态的只�
 
 ## Consequences
 
-完整的本地状态查询不再启动 Rust，仍不触碰网络、密钥串或 Engine。无法证明与 Rust 状态契约一致的文件继续由 Rust 读取，后续可继续迁移同步主流程及密钥串 owner。
+完整的本地状态查询和 `create_identity:false` 的无身份后台短路不再启动 Rust，仍不触碰网络、密钥串或 Engine。状态文件无法证明与 Rust 契约一致时继续由 Rust 读取，后续可继续迁移同步主流程及密钥串 owner。

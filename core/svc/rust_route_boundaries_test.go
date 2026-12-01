@@ -252,6 +252,33 @@ func TestDictionarySyncRunWithoutIdentityUsesGoWhenStateIsUninitialized(t *testi
 	}
 }
 
+func TestDictionarySyncRunWithoutIdentityUsesGoWhenStateExists(t *testing.T) {
+	fake := &remainingRustFake{}
+	directory := t.TempDir()
+	options := dictionaryTestOptions(t)
+	preferences := prefs.DefaultPreferences()
+	preferences.DictionarySyncWebDav.URL = "https://dav.example.test/dav"
+	preferences.DictionarySyncWebDav.Username = "synthetic@example.test"
+	preferences.DictionarySyncWebDav.Password = "synthetic-password"
+	options["preferences"] = preferences
+	digest := sha256.Sum256([]byte("webdav\x00https://dav.example.test/dav\x00synthetic@example.test"))
+	state := fmt.Sprintf(`{"relay":"https://dav.example.test/dav","space":"%x","state":{"format":1,"device":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","clock":0,"ledger":null,"outbox":[],"applied":null,"unappliable":[],"acked":0,"retire":[],"keys":[],"guard":null,"cleanup":[],"last_event_at":0,"skew":false,"schedule":{"last_success_ms":0,"last_error":null}}}`, digest[:16])
+	if err := os.WriteFile(filepath.Join(directory, "dictionary-sync-state"), []byte(state), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	params, err := json.Marshal(map[string]any{
+		"host_options": options, "account_directory": directory, "create_identity": false,
+		"action": map[string]any{"operation": "run", "trigger": "periodic"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw := dictionarySyncBoundary(&Request{Ctx: context.Background(), Method: "dictionary_sync", Params: params}, &Deps{Rust: fake})
+	if !bytes.Contains(raw, []byte(`"error":"clipboard_identity_missing"`)) || fake.called("dictionary_sync") {
+		t.Fatalf("run = %s, fallback=%v", raw, fake.called("dictionary_sync"))
+	}
+}
+
 func TestDictionarySyncStatusReadsUnjoinedLocalStateInGo(t *testing.T) {
 	directory := t.TempDir()
 	options := dictionaryTestOptions(t)
