@@ -286,29 +286,6 @@ type dictionarySyncStoredKeystore struct {
 	Keystore string `json:"keystore"`
 }
 
-type dictionarySyncRelayCache struct {
-	_sjson sjson.DenyUnknownFields
-	Relay  string          `json:"relay"`
-	Space  string          `json:"space"`
-	Ledger json.RawMessage `json:"ledger"`
-}
-
-type dictionarySyncCacheLedger struct {
-	_sjson sjson.DenyUnknownFields
-	State  dictionarySyncCacheState `json:"state"`
-}
-
-type dictionarySyncCacheState struct {
-	_sjson  sjson.DenyUnknownFields
-	KeyID   *string                     `json:"key_id"`
-	Devices []dictionarySyncCacheDevice `json:"devices"`
-}
-
-type dictionarySyncCacheDevice struct {
-	_sjson   sjson.DenyUnknownFields
-	DeviceID string `json:"device_id"`
-}
-
 type dictionarySyncIdentity struct {
 	DeviceID string
 	Code     string
@@ -410,18 +387,8 @@ func dictionarySyncLocalIdentity(request dictionarySyncBoundaryRequest) (diction
 	if err != nil || len(cacheBytes) > 4<<20 {
 		return dictionarySyncIdentity{}, false
 	}
-	var cache dictionarySyncRelayCache
-	if sjson.Unmarshal(cacheBytes, &cache) != nil || cache.Relay != configURL || cache.Space != space {
-		return dictionarySyncIdentity{}, false
-	}
-	var ledger dictionarySyncCacheLedger
-	if sjson.Unmarshal(cache.Ledger, &ledger) != nil {
-		return dictionarySyncIdentity{}, false
-	}
-	for _, device := range ledger.State.Devices {
-		if device.DeviceID == identity.DeviceID {
-			return identity, true
-		}
+	if dictionarysync.CacheHasDevice(cacheBytes, configURL, space, identity.DeviceID) {
+		return identity, true
 	}
 	return dictionarySyncIdentity{}, false
 }
