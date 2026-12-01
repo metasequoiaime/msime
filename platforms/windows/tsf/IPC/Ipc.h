@@ -44,6 +44,8 @@ bool SupportsCharacterSetShortcut();
 bool SupportsJapaneseToggleShortcut();
 // Server 处理中日英循环换方案的请求（协商到 FanyImeProtocol::TrilingualCycle）。
 bool SupportsTrilingualCycle();
+// Server 认得 OpenCloudClipboard 事件（协商到 FanyImeProtocol::CloudClipboardShortcut，#11677）。
+bool SupportsCloudClipboardShortcut();
 bool SupportsGroupedPanelKeys();
 bool SupportsOrderedPreferences();
 bool SupportsGameHostCandidate();
@@ -84,6 +86,8 @@ int SendIMEStatusEventToUIProcessViaNamedPipe(bool kbdIsOpen, bool fullwidthIsOp
 int SendIMESwitchEventToUIProcessViaNamedPipe(UINT uImeStatus);
 int SendPuncSwitchEventToUIProcessViaNamedPipe(BOOL isPunc);
 int SendPairedPunctuationAutoClosedToServerViaNamedPipe(WCHAR opening);
+// 请 Server 打开云剪贴板面板；只在 SupportsCloudClipboardShortcut() 为真时调用。
+int SendOpenCloudClipboardToServerViaNamedPipe();
 int SendDoubleSingleByteSwitchEventToUIProcessViaNamedPipe(BOOL isDoubleSingleByte);
 
 bool SendToAuxNamedpipe(const std::wstring &pipeData, bool waitForAcknowledgement = false);

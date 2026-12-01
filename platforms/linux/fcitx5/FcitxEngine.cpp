@@ -754,6 +754,7 @@ public:
     voice_f9_held_ = false;
     voice_toggle_held_ = 0;
     add_word_held_ = 0;
+    cloud_clipboard_held_ = 0;
     voice_ctrl_win_held_ = false;
     voice_rctrl_ralt_held_ = false;
     voice_hold_started_ = false;
@@ -2025,6 +2026,7 @@ public:
     character_set_shortcut_enabled_ =
         keybindings.value("toggle_character_set_ctrl_shift_f", true);
     japanese_toggle_enabled_ = keybindings.value("toggle_japanese_ctrl_shift_j", false);
+    cloud_clipboard_chord_ = msime::host_api::decode_toggle_hotkey(preferences_, "cloud_clipboard");
     // Windows starts a new context in Chinese unless the user said otherwise.
     // Applied once per input context, not once per session: refocusing or
     // rebuilding the Engine session must keep the mode the user chose rather than
@@ -2235,6 +2237,7 @@ public:
             character_set_shortcut_enabled_ = reloaded.value(
                 "toggle_character_set_ctrl_shift_f", character_set_shortcut_enabled_);
             japanese_toggle_enabled_ = reloaded.value("toggle_japanese_ctrl_shift_j", japanese_toggle_enabled_);
+            cloud_clipboard_chord_ = msime::host_api::decode_toggle_hotkey(preferences_, "cloud_clipboard");
             // The toolbar follows the reloaded switches without waiting for the
             // next focus change, the way the IBus property menu does.
             refreshToolbar();
@@ -4673,6 +4676,9 @@ public:
   // 选中文字造词（#11949）的快捷键和它打开窗口的那一次按键（自动重复与松开一并吞掉）。
   msime::host_api::ToggleHotkeyChord add_word_chord_;
   unsigned add_word_held_ = 0;
+  // `keybindings.open_cloud_clipboard`（#11677），缺省不绑定；接下的那一次按键（含自动重复和松开）记在 cloud_clipboard_held_ 里。
+  msime::host_api::ToggleHotkeyChord cloud_clipboard_chord_;
+  unsigned cloud_clipboard_held_ = 0;
   bool voice_hotkey_ralt_ = true;
   bool voice_hotkey_ctrl_win_ = false;
   bool voice_hotkey_rctrl_ralt_ = false;
@@ -9705,6 +9711,10 @@ bool FcitxState::key(fcitx::KeyEvent &event) {
     if (event.isRelease()) add_word_held_ = 0;
     return true;
   }
+  if (cloud_clipboard_held_ != 0 && cloud_clipboard_held_ == voiceStroke) {
+    if (event.isRelease()) cloud_clipboard_held_ = 0;
+    return true;
+  }
   if (sym == FcitxKey_F9 && voice_f9_held_) {
     if (event.isRelease()) voice_f9_held_ = false;
     return true;
@@ -10031,6 +10041,22 @@ bool FcitxState::key(fcitx::KeyEvent &event) {
       !privateInput() && ic_.hasFocus() && ensure()) {
     if (!launchAddSelectedWord()) return false;
     add_word_held_ = voiceStroke;
+    return true;
+  }
+  // #11677：打开云剪贴板，和菜单里的「云剪贴板…」是同一个面板。只在水杉是当前输入法、按键经 Fcitx5 送到这里时生效；密码框里交给应用；正在输入的内容先上屏。认键方式与自定义语音键相同。
+  if (!event.isRelease() && !voiceModifiers.testAny(fcitx::KeyStates{
+          fcitx::KeyState::Hyper, fcitx::KeyState::Meta, fcitx::KeyState::Mod5}) &&
+      cloud_clipboard_chord_.matches(msime::linux_host::toggle_key_name(event.rawKey().sym(),
+          event.rawKey().code() >= 8 ? event.rawKey().code() - 8 : 0),
+          voiceModifiers.test(fcitx::KeyState::Ctrl), voiceModifiers.test(fcitx::KeyState::Alt),
+          voiceModifiers.test(fcitx::KeyState::Shift), voiceModifiers.test(fcitx::KeyState::Super)) &&
+      ic_.hasFocus() && !restricted() && !privateInput()) {
+    // 和 macOS 一样，先把正在输入的内容上屏，面板里选的条目再插到光标处。
+    if (session_ && (!view_.value("editing_text", std::string{}).empty() ||
+                     !view_.value("phrase_prefix", std::string{}).empty()))
+      command(MSIME_FINISH_COMPOSITION);
+    if (!launchDesktopPanel("cloud-clipboard")) return false;
+    cloud_clipboard_held_ = voiceStroke;
     return true;
   }
   if (sym == FcitxKey_F9 && ctrl && !alt && !shift &&

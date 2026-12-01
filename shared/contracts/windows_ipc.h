@@ -118,6 +118,8 @@ constexpr std::uint32_t FocusRestored = 15;
 constexpr std::uint32_t PairedPunctuationAutoClosed = 16;
 // TIP 报告当前字段的属性，keycode 是 FanyImeFieldTraits 的位，没有回复。属性属于这个客户端而不是哪一次焦点：Server 不管它此刻是否持有焦点都收下，下一次激活和之后的每个键都按它算。只在协商到 FanyImeProtocol::FieldTraits 之后发送，旧 Server 不认这个事件，会把它当作非法帧断开连接；旧 TIP 不发，Server 那边的属性保持未知。TIP 在按键、状态快照和 FocusRestored 之前比较一次，变了才发，换了 Main 连接后重发。
 constexpr std::uint32_t FieldTraits = 17;
+// TIP 认出「打开云剪贴板」快捷键（#11677），请 Server 打开云剪贴板面板。没有载荷，也没有回复；Server 只接受当前持有焦点的客户端发来的这一条。只在协商到 FanyImeProtocol::CloudClipboardShortcut 之后发送。
+constexpr std::uint32_t OpenCloudClipboard = 18;
 constexpr std::uint32_t IMESwitch = 7;
 constexpr std::uint32_t PuncSwitch = 8;
 constexpr std::uint32_t DoubleSingleByteSwitch = 9;

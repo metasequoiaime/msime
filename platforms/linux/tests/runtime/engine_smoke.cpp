@@ -379,6 +379,7 @@ int main(int argc, char **argv) {
   if (argc != 2 && !(argc == 3 && (std::string(argv[2]) == "--helpcode-trigger" ||
                                   std::string(argv[2]) == "--voice-hotkey" ||
                                   std::string(argv[2]) == "--add-word-hotkey" ||
+                                  std::string(argv[2]) == "--cloud-clipboard-hotkey" ||
                                   std::string(argv[2]) == "--page-number" ||
                                   std::string(argv[2]) == "--ctrl-space" ||
                                   std::string(argv[2]) == "--empty-translation" ||
@@ -700,6 +701,81 @@ int main(int argc, char **argv) {
       invoke("FocusOut");
       finish();
       std::cout << "IBus 自定义语音切换、修饰键、重复、松键与合成结果上屏通过\n";
+      return 0;
+    }
+    if (argc == 3 && std::string(argv[2]) == "--cloud-clipboard-hotkey") {
+      // #11677：打开云剪贴板的快捷键走真实 IBus 入口，面板由替身启动器记下路由；英文态同样生效，密码框里交给应用。
+      ibus_object_destroy(IBUS_OBJECT(engine));
+      g_object_unref(engine);
+      const auto panel_marker = root / "cloud-clipboard-launches.log";
+      const auto panel_launcher = root / "cloud-clipboard-launcher";
+      std::ofstream(panel_launcher)
+          << "#!/bin/sh\ncase \"$1\" in --route=*) route=${1#--route=} ;; *) route=\"unexpected: $*\" ;; esac\nprintf '%s\\n' \"$route\" >> \""
+          << panel_marker.string() << "\"\n";
+      std::filesystem::permissions(panel_launcher,
+                                   std::filesystem::perms::owner_read |
+                                       std::filesystem::perms::owner_write |
+                                       std::filesystem::perms::owner_exec,
+                                   std::filesystem::perm_options::replace);
+      g_setenv("MSIME_CLIENT_SETTINGS_COMMAND", panel_launcher.c_str(), TRUE);
+      const auto routes = [&] {
+        std::vector<std::string> found;
+        std::ifstream input(panel_marker);
+        for (std::string route; std::getline(input, route);) found.push_back(std::move(route));
+        return found;
+      };
+      const auto settle = [&] {
+        g_usleep(200000);
+        while (g_main_context_iteration(nullptr, FALSE)) {}
+      };
+      auto clipboard_options = options;
+      clipboard_options.erase("preferences_directory");
+      clipboard_options["preferences"]["ime_mode_scope"] = "app";
+      clipboard_options["preferences"]["default_ime_mode"] = "english";
+      clipboard_options["preferences"]["keybindings"]["open_cloud_clipboard"] = "Ctrl+Alt+KeyV";
+      msime_ibus_configure(clipboard_options.dump());
+      engine = create_engine();
+      seen = Observation{};
+      invoke("FocusIn");
+      const guint chord = IBUS_CONTROL_MASK | IBUS_MOD1_MASK;
+      require(!key(IBUS_v, chord | IBUS_SHIFT_MASK), "cloud clipboard shortcut accepted extra Shift");
+      require(!key(IBUS_v, IBUS_CONTROL_MASK), "cloud clipboard shortcut accepted a missing Alt");
+      require(key(IBUS_v, chord), "cloud clipboard shortcut was not consumed");
+      require(wait_until([&] { return routes().size() == 1; }) && routes().front() == "cloud-clipboard",
+              "cloud clipboard shortcut did not launch the cloud clipboard panel");
+      require(key(IBUS_v, chord), "cloud clipboard repeat was not consumed");
+      require(key(IBUS_v, chord | IBUS_RELEASE_MASK), "cloud clipboard release was not consumed");
+      settle();
+      require(routes().size() == 1, "cloud clipboard repeat launched the panel again");
+      require(key(IBUS_v, chord) && key(IBUS_v, chord | IBUS_RELEASE_MASK),
+              "a fresh cloud clipboard stroke was not consumed");
+      require(wait_until([&] { return routes().size() == 2; }), "a fresh stroke did not launch the panel");
+      invoke("Set", g_variant_new("(ssv)", "org.freedesktop.IBus.Engine", "ContentType",
+                                  g_variant_new("(uu)", IBUS_INPUT_PURPOSE_PASSWORD, 0)));
+      require(!key(IBUS_v, chord), "cloud clipboard shortcut was taken in a password field");
+      key(IBUS_v, chord | IBUS_RELEASE_MASK);
+      settle();
+      require(routes().size() == 2, "cloud clipboard panel launched from a password field");
+      invoke("FocusOut");
+      // 中文态正在输入时，和 macOS 一样先把组字上屏，再打开面板。
+      ibus_object_destroy(IBUS_OBJECT(engine));
+      g_object_unref(engine);
+      clipboard_options["preferences"]["default_ime_mode"] = "chinese";
+      msime_ibus_configure(clipboard_options.dump());
+      engine = create_engine();
+      seen = Observation{};
+      invoke("FocusIn");
+      phrase();
+      require(wait_until([&] { return !seen.preedit.empty(); }), "the phrase did not compose before the shortcut");
+      require(key(IBUS_v, chord) && key(IBUS_v, chord | IBUS_RELEASE_MASK),
+              "cloud clipboard shortcut was not consumed while composing");
+      require(wait_until([&] { return !seen.committed.empty() && seen.preedit.empty(); }),
+              "cloud clipboard shortcut did not commit the composition first");
+      require(wait_until([&] { return routes().size() == 3; }), "cloud clipboard shortcut did not open the panel while composing");
+      invoke("FocusOut");
+      g_unsetenv("MSIME_CLIENT_SETTINGS_COMMAND");
+      finish();
+      std::cout << "IBus 打开云剪贴板快捷键、修饰键、重复、松键、密码框与先上屏组字通过\n";
       return 0;
     }
 #if IBUS_CHECK_VERSION(1, 5, 27)
