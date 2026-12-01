@@ -45,6 +45,88 @@ type CodeError struct{ Code string }
 
 func (e *CodeError) Error() string { return e.Code }
 
+// DictionaryStore 提供词库同步主流程需要的 WebDAV 原语。
+// 它复用探测使用的网络策略、鉴权和限流处理，不持有词库状态。
+type DictionaryStore struct{ client *client }
+
+func NewDictionaryStore(network *netx.Service, rawURL, username, password string) (*DictionaryStore, error) {
+	if !prefs.ValidRelayURL(rawURL) || !prefs.ValidWebDavUsername(username) || !prefs.ValidWebDavPassword(password) {
+		return nil, &CodeError{Code: "relay_not_configured"}
+	}
+	if network == nil {
+		return nil, &CodeError{Code: "relay_unavailable"}
+	}
+	client, err := newClient(network, rawURL, username, password)
+	if err != nil {
+		return nil, &CodeError{Code: "relay_unavailable"}
+	}
+	return &DictionaryStore{client: client}, nil
+}
+
+func (store *DictionaryStore) Close() error { return store.client.close() }
+
+func (store *DictionaryStore) List(ctx context.Context, relative string) ([]string, error) {
+	res, err := store.client.call(ctx, request{method: "PROPFIND", relativePath: relative, depth: "1", body: []byte(`<?xml version="1.0" encoding="utf-8"?><d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/></d:prop></d:propfind>`), limit: maxListing})
+	if err != nil {
+		return nil, &CodeError{Code: errorCode(err)}
+	}
+	if res.status == http.StatusNotFound {
+		return nil, nil
+	}
+	if res.status != http.StatusMultiStatus {
+		return nil, &CodeError{Code: "webdav_unsupported"}
+	}
+	names, err := listingNames(res.body)
+	if err != nil {
+		return nil, &CodeError{Code: "webdav_unsupported"}
+	}
+	return names, nil
+}
+
+func (store *DictionaryStore) Get(ctx context.Context, relative string, limit int64) ([]byte, error) {
+	res, err := store.client.call(ctx, request{method: http.MethodGet, relativePath: relative, limit: limit})
+	if err != nil {
+		return nil, &CodeError{Code: errorCode(err)}
+	}
+	if res.status == http.StatusNotFound {
+		return nil, nil
+	}
+	if res.status != http.StatusOK {
+		return nil, &CodeError{Code: "webdav_unsupported"}
+	}
+	return res.body, nil
+}
+
+func (store *DictionaryStore) Create(ctx context.Context, relative string, body []byte) (bool, error) {
+	directory := path.Dir(relative)
+	if directory == "." {
+		directory = ""
+	} else {
+		directory += "/"
+	}
+	created, err := store.client.createIn(ctx, directory, relative, body)
+	if err != nil {
+		return false, &CodeError{Code: errorCode(err)}
+	}
+	return created, nil
+}
+
+func (store *DictionaryStore) Mkcol(ctx context.Context, relative string) error {
+	_, err := store.client.mkcol(ctx, relative)
+	if err != nil {
+		return &CodeError{Code: errorCode(err)}
+	}
+	return nil
+}
+
+func (store *DictionaryStore) Delete(ctx context.Context, relative string) error {
+	_, err := store.client.delete(ctx, relative)
+	if err != nil {
+		return &CodeError{Code: errorCode(err)}
+	}
+	return nil
+}
+
 var (
 	errUnavailable  = errors.New("relay_unavailable")
 	errUnsupported  = errors.New("webdav_unsupported")
