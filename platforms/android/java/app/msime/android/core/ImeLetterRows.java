@@ -1243,7 +1243,7 @@ final class ImeLetterRows {
     /**
      * 14 键、18 键字母键的手势（#11063，判定见 {@link GridKeyGesturePolicy}），规则跟 26 键的 {@link #bindLetterGestures} 走：沿「滑动输入符号」的方向滑出角标符号，反方向滑动或空闲长按打开这一键的字母和符号选项（{@link ImeLayoutRows#showGridLetterOptions}），可继续拖选；14/18 键全拼和双拼的两字母键横滑限定字母（{@link EighteenKeySwipePolicy#exactLetters}，#11040），五笔 14 键只点按。
      *
-     * <p>「组字中」按 Engine 的 `editing_text` 判断（{@link MSIMEInputService#hasEngineComposition}），不看候选栏：上屏后联想也显示候选栏，但那时滑动和长按照常出符号和选项。组字中纵滑和长按都是一次普通点按，长按不再先结束组字。点按始终交给按钮（{@link MSIMEInputService#gridKey}）；组字中位移让按钮自己取消了点击时，这里补一次。长按经按钮的长按回调触发，读屏的长按动作也走这一条。
+     * <p>「组字中」按 Engine 的 `editing_text` 判断（{@link MSIMEInputService#hasEngineComposition}），不看候选栏：上屏后联想也显示候选栏，但那时滑动和长按照常出符号和选项。组字中纵滑和长按都是一次普通点按，长按不再先结束组字。点按始终交给按钮（{@link MSIMEInputService#gridKey}）；组字中位移让按钮自己取消了点击时，这里补一次。长按经按钮的长按回调触发，读屏的长按动作也走这一条；主线程卡住、抬起先于长按回调送达时，松手按事件时间补判（{@link GridKeyGesturePolicy.Gesture#holdAtRelease}）。
      */
     private void bindGridLetterGestures(Button key, FourteenKeyLayout.Key gridKey, boolean eighteen) {
         final String hint = GridLetterHintTable.hint(gridKey, eighteen);
@@ -1298,6 +1298,18 @@ final class ImeLetterRows {
                     key.setText(face[0]);
                     switch (current.mode()) {
                         case PENDING -> {
+                            // 按满长按时限、长按回调还排在后面（主线程卡住时抬起先送达）：照长按打开选项，弹窗留着等点选；取消按钮触摸，排着的长按回调和点击都不再触发。手指已离开键帽时按钮自己也撤了长按，不补。
+                            if (TouchPointPolicy.releasedOnKey(event.getX(), event.getY(), key.getWidth(),
+                                    key.getHeight(), ViewConfiguration.get(s).getScaledTouchSlop())
+                                    && current.holdAtRelease(event.getEventTime() - event.getDownTime(),
+                                        ViewConfiguration.getLongPressTimeout())) {
+                                cancelKeyTouch(key, event);
+                                s.imeLayoutRows.showGridLetterOptions(key, gridKey.letters(), hint,
+                                    symbolFace(gridKey, eighteen));
+                                s.imeKeyFeedback.playFeedback(key);
+                                s.countKey(key);
+                                return true;
+                            }
                             if (!current.forcesTap()) return false;
                             // 组字中的按压、关闭符号滑动后或没滑到「滑动距离」的纵滑都等价于一次点按，即使位移让按钮取消点击。先取消按钮触摸，避免再补一次点击或长按。
                             cancelKeyTouch(key, event);

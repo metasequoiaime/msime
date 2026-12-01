@@ -106,6 +106,14 @@ public final class GridKeyGesturePolicySmoke {
         g = gesture(null, UP, false);
         check(g.hold() && g.mode() == Mode.OPTIONS && g.consumed(), "空闲长按打开选项");
         check(!g.hold(), "长按只触发一次");
+        // 主线程卡住时抬起先于长按回调送达（2026-11 nightly 的 API 35 模拟器卡了 0.6 到 0.9 秒）：松手时按满时限也按长按处理。
+        g = gesture(null, null, false);
+        check(!g.holdAtRelease(399, 400) && g.mode() == Mode.PENDING, "不到长按时限松手仍是点按");
+        check(g.holdAtRelease(600, 400) && g.mode() == Mode.OPTIONS && !g.forcesTap(), "按满时限、长按回调没跑：松手打开选项");
+        check(!g.holdAtRelease(600, 400), "长按回调已打开选项时松手不再打开");
+        g = gesture(null, UP, false);
+        g.move(1, 1, 100, 80);
+        check(!g.holdAtRelease(900, 400) && g.mode() == Mode.SYMBOL, "已滑出符号时按满时限也不改成选项");
         g = gesture("we", UP, false);
         g.hold();
         g.move(1, 1, 135, 100);
@@ -116,6 +124,7 @@ public final class GridKeyGesturePolicySmoke {
         g.move(1, 1, 100, 60);
         g.move(1, 1, 100, 140);
         check(g.mode() == Mode.PENDING && !g.hold(), "组字中纵滑、长按都不触发");
+        check(!g.holdAtRelease(900, 400) && g.forcesTap(), "组字中按满时限松手仍是点按");
         check(g.forcesTap(), "组字中松手补一次点按");
         g = gesture("we", UP, true);
         g.move(1, 1, 70, 100);

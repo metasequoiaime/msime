@@ -164,6 +164,16 @@ public final class GridKeyGesturePolicy {
             return true;
         }
 
+        /**
+         * 松手时按满了长按时限、长按回调却还没跑：主线程卡住时（模拟器上一帧要画近一秒）抬起事件先于排着的长按回调送达，按钮会把这次长按当成点按。空闲且还没触发手势时按长按处理，规则同 {@link #hold}。
+         *
+         * @param heldMillis 抬起与按下的事件时间之差
+         * @param longPressMillis 长按时限（{@code ViewConfiguration.getLongPressTimeout()}）
+         */
+        public boolean holdAtRelease(long heldMillis, long longPressMillis) {
+            return heldMillis >= longPressMillis && hold();
+        }
+
         /** 长按计时到、而这个键的长按直接输入角标（26 键按大小写写字的方案）：空闲且还没触发手势时锁定为符号，返回 true；组字中、已触发其他手势或没有角标时不做事。 */
         public boolean holdSymbol() {
             if (mode != Mode.PENDING || tapsOnly || !hasSymbol) return false;
