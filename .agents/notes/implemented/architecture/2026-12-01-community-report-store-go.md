@@ -8,7 +8,7 @@ Status: implemented
 
 ## Decision
 
-`session_store` 模式的 `report`、作者屏蔽列表、屏蔽和解除屏蔽在 Go 中解析并校验，使用 Rust 的 `account_access_token` 和 `ensure_anonymous` 作为宿主存储令牌桥接，再由 Go 发起对应的社区请求。其他 `session_store` 操作继续保留 Rust，目录模式的既有共享令牌刷新路径不变。
+`session_store` 模式的 `report`、作者屏蔽列表、屏蔽和解除屏蔽在 Go 中解析并校验，通过 `HostSessionStorage` 和 `session_store` wire 原语读取宿主会话，匿名注册也复用 Go 的会话生命周期，再由 Go 发起对应的社区请求。其他 `session_store` 操作继续保留 Rust，目录模式的既有共享令牌刷新路径不变。
 
 ## Alternatives considered
 
@@ -16,8 +16,8 @@ Status: implemented
 
 ## Consequences
 
-移动 Go 设置宿主的举报和作者屏蔽网络请求、错误映射与桌面统一，宿主注入存储的读写仍集中在 Rust 账号入口。其他社区操作和直接调用原生 ABI 的旧宿主行为保持不变。
+移动 Go 设置宿主的举报和作者屏蔽网络请求、会话生命周期和错误映射与桌面统一。其他社区操作和直接调用原生 ABI 的旧宿主行为保持不变。
 
 ## Verification
 
-`go test ./core/svc ./core/account`、`go test -race ./core/svc ./core/account`、`go vet ./core/svc ./core/account`、`pnpm run verify-notes` 和 `git diff --check` 作为提交门禁。新增测试使用合成 HTTPS 服务端确认 session store 只调用令牌桥接，不回退整个 `community` 请求。
+`go test ./core/svc ./core/account`、`go test -race ./core/svc ./core/account`、`go vet ./core/svc ./core/account`、`pnpm run verify-notes` 和 `git diff --check` 作为提交门禁。新增测试使用合成 HTTPS 服务端确认 session store 只调用 `session_store` 原语，不调用 `account_access_token`，也不回退整个 `community` 请求。

@@ -41,12 +41,16 @@ func communityStoreReport(r *Request, d *Deps, raw []byte, store uint64) []byte 
 		return Err(account.Unavailable.CommunityCode(), nil)
 	}
 	defer api.Close()
-	access, err := communityStoreAccessToken(r.Ctx, d.Rust, store, nil)
+	signedIn, anonymous, backend, err := newHostSessionPairWithAPI(r.Ctx, d, store, api)
+	if err != nil {
+		return communityStoreReportError(err)
+	}
+	access, err := account.SharedAccessTokenIn(r.Ctx, signedIn, anonymous, nil, nil)
 	if err == account.Unauthorized {
-		if ensureErr := communityStoreEnsureAnonymous(r.Ctx, d.Rust, store); ensureErr != nil {
+		if ensureErr := account.EnsureAnonymousAccountIn(r.Ctx, anonymous, backend); ensureErr != nil {
 			return communityStoreReportError(ensureErr)
 		}
-		access, err = communityStoreAccessToken(r.Ctx, d.Rust, store, nil)
+		access, err = account.SharedAccessTokenIn(r.Ctx, signedIn, anonymous, nil, nil)
 	}
 	if err != nil {
 		return communityStoreReportError(err)
@@ -78,7 +82,11 @@ func communityStoreModeration(r *Request, d *Deps, raw []byte, store uint64) []b
 		return Err(account.Unavailable.CommunityCode(), nil)
 	}
 	defer api.Close()
-	access, err := communityStoreAccessToken(r.Ctx, d.Rust, store, nil)
+	signedIn, anonymous, _, err := newHostSessionPairWithAPI(r.Ctx, d, store, api)
+	if err != nil {
+		return communityStoreReportError(err)
+	}
+	access, err := account.SharedAccessTokenIn(r.Ctx, signedIn, anonymous, nil, nil)
 	if err != nil {
 		return communityStoreReportError(err)
 	}
