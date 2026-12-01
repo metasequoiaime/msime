@@ -1,0 +1,102 @@
+package svc
+
+import (
+	"io"
+	"strings"
+
+	"msime/core/base/serde"
+	"msime/core/base/storage"
+	dictionarysync "msime/core/dictionary/sync"
+)
+
+// dictionarySyncDevicesFromCache 投影已经同步到本机的密钥环缓存，不联网也不生成新身份。
+// 缓存缺失或无法证明与当前密钥串属于同一个空间时交回 Rust，保留旧实现的联网刷新语义。
+func dictionarySyncDevicesFromCache(request dictionarySyncBoundaryRequest) ([]byte, bool) {
+	if !dictionarySyncOptionsConfigured(request) {
+		return nil, false
+	}
+	var options dictionaryHostOptions
+	if serde.Parse(request.HostOptions, &options) != nil {
+		return nil, false
+	}
+	relay := strings.TrimRight(options.Preferences.DictionarySyncWebDav.URL, "/")
+	space := dictionarysync.ConfigSpaceID(relay, options.Preferences.DictionarySyncWebDav.Username)
+	private, err := storage.OpenPrivateDirectory(request.AccountDirectory)
+	if err != nil {
+		return nil, false
+	}
+	defer private.Close()
+	keystoreFile, err := private.OpenFile("cloud-clipboard-relay-keystore")
+	if err != nil {
+		return nil, false
+	}
+	keystoreBytes, readErr := io.ReadAll(io.LimitReader(keystoreFile, dictionarysync.MaxKeystoreFileBytes+1))
+	_ = keystoreFile.Close()
+	if readErr != nil || len(keystoreBytes) > dictionarysync.MaxKeystoreFileBytes {
+		return nil, false
+	}
+	stored, err := dictionarysync.ParseStoredKeystore(keystoreBytes, relay, space)
+	if err != nil {
+		return nil, false
+	}
+	identity, ok := dictionarysync.IdentityFromKeystore(stored.Keystore)
+	if !ok {
+		return nil, false
+	}
+	cacheFile, err := private.OpenFile("cloud-clipboard-webdav-state")
+	if err != nil {
+		return nil, false
+	}
+	cacheBytes, readErr := io.ReadAll(io.LimitReader(cacheFile, 4<<20+1))
+	_ = cacheFile.Close()
+	if readErr != nil || len(cacheBytes) > 4<<20 {
+		return nil, false
+	}
+	cache, ok := dictionarysync.ParseCachedKeyring(cacheBytes, relay, space)
+	if !ok {
+		return nil, false
+	}
+	current, ok := cachedCurrentDevice(cache, identity.DeviceID)
+	if !ok {
+		return nil, false
+	}
+	devices := make([]map[string]any, 0, len(cache.Devices))
+	for _, device := range cache.Devices {
+		code := ""
+		if device.DeviceID == identity.DeviceID {
+			code = identity.Code
+		} else if derived, valid := dictionarysync.CodeFromPublicKey(device.DeviceID, device.PublicKey); valid {
+			code = derived
+		}
+		devices = append(devices, map[string]any{
+			"device_id":  device.DeviceID,
+			"name":       device.Name,
+			"created_at": device.CreatedAt,
+			"approved":   device.Approved,
+			"current":    device.DeviceID == identity.DeviceID,
+			"code":       code,
+		})
+	}
+	status := "pending"
+	if !cache.Enabled {
+		status = "disabled"
+	} else if current.Approved && cache.KeyID != nil {
+		status = "ready"
+	}
+	return OK(map[string]any{
+		"enabled":   cache.Enabled,
+		"status":    status,
+		"device_id": identity.DeviceID,
+		"code":      identity.Code,
+		"devices":   devices,
+	}), true
+}
+
+func cachedCurrentDevice(cache dictionarysync.CachedKeyring, deviceID string) (dictionarysync.CachedDevice, bool) {
+	for _, device := range cache.Devices {
+		if device.DeviceID == deviceID {
+			return device, true
+		}
+	}
+	return dictionarysync.CachedDevice{}, false
+}
