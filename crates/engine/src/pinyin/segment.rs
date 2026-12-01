@@ -363,6 +363,21 @@ pub fn is_complete_pinyin_input(pinyin: &str) -> bool {
             .all(|part| !part.is_empty() && with_minimum_cut(part, true, |best| best[0].is_some()))
 }
 
+/// 整串是一段正在打的合法全拼：前面全是完整音节，末尾至多跟一个还没打完的音节（`wozaishiyongsougo` 的 `go`、`nenggoube` 的 `be`、单独的 `zho`）。带 `'` 的输入不算，手动边界另有规则（#11772）。
+pub fn reads_as_full_pinyin_while_typing(pinyin: &str) -> bool {
+    if pinyin.is_empty() || pinyin.contains('\'') || !pinyin.is_ascii() {
+        return false;
+    }
+    if is_complete_pinyin_input(pinyin) {
+        return true;
+    }
+    // A complete syllable is at most six letters, so an unfinished one is at most five.
+    (1..=pinyin.len().min(MAX_SYLLABLE_LENGTH - 1)).any(|tail_length| {
+        let (head, tail) = pinyin.split_at(pinyin.len() - tail_length);
+        is_prefix_piece(tail.as_bytes()) && (head.is_empty() || is_complete_pinyin_input(head))
+    })
+}
+
 /// The first letter of each non-empty segment (QQ:245-256).
 pub fn segments_to_jianpin(segments: &[String]) -> String {
     let mut result = String::with_capacity(segments.len());
@@ -492,6 +507,25 @@ mod tests {
                 });
                 assert_eq!(is_complete_pinyin_input(&input), expected, "{input}");
             }
+        }
+    }
+
+    #[test]
+    fn full_pinyin_being_typed_allows_one_unfinished_last_syllable() {
+        for typing in [
+            "wozaishiyongsougo",
+            "wozaishiyongsoug",
+            "nenggoube",
+            "nihao",
+            "zho",
+            "sh",
+        ] {
+            assert!(reads_as_full_pinyin_while_typing(typing), "{typing}");
+        }
+        for other in [
+            "", "sahng", "gau", "hauzh", "wiaini", "qjn", "iandu", "shabg", "ni'hao", "nihao'",
+        ] {
+            assert!(!reads_as_full_pinyin_while_typing(other), "{other}");
         }
     }
 
