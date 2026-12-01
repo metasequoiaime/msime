@@ -1123,6 +1123,7 @@ static NSArray<NSString *> *PinyinSpellings(NSString *text) {
     msime::mac::ToggleChord _punctuationToggleChord;
     msime::mac::ToggleChord _voiceInputToggleChord;
     msime::mac::ToggleChord _quickPhraseToggleChord;
+    msime::mac::ToggleChord _addSelectedWordToggleChord;
     NSString *_sharedQuickPhraseHotkey;
     NSDictionary *_quickPhraseKeybindings;
     MSIMEQuickPhraseHotkeyControl *_quickPhraseHotkeyControl;
@@ -1363,6 +1364,7 @@ static NSArray<NSString *> *PinyinSpellings(NSString *text) {
         _fullWidthToggleChord = msime::mac::FactoryFullWidthToggleChord();
         _punctuationToggleChord = msime::mac::FactoryPunctuationToggleChord();
         _voiceInputToggleChord = msime::mac::UnboundToggleChord();
+        _addSelectedWordToggleChord = msime::mac::UnboundToggleChord();
         _quickPhraseToggleChord = MSIMEDecodeToggleChord(MSIMEToggleHotkeyChords(@{@"enter_quick_phrase": self.quickPhraseHotkey})[@"quick_phrase"]);
         [self reloadSkins];
     }
@@ -1378,6 +1380,7 @@ static NSArray<NSString *> *PinyinSpellings(NSString *text) {
         _fullWidthToggleChord = msime::mac::FactoryFullWidthToggleChord();
         _punctuationToggleChord = msime::mac::FactoryPunctuationToggleChord();
         _voiceInputToggleChord = msime::mac::UnboundToggleChord();
+        _addSelectedWordToggleChord = msime::mac::UnboundToggleChord();
         [self reloadSkins];
     }
     return self;
@@ -1386,6 +1389,7 @@ static NSArray<NSString *> *PinyinSpellings(NSString *text) {
 - (msime::mac::ToggleChord)fullWidthToggleChord { return _fullWidthToggleChord; }
 - (msime::mac::ToggleChord)punctuationToggleChord { return _punctuationToggleChord; }
 - (msime::mac::ToggleChord)voiceInputToggleChord { return _voiceInputToggleChord; }
+- (msime::mac::ToggleChord)addSelectedWordToggleChord { return _addSelectedWordToggleChord; }
 - (NSURL *)skinsRoot { return _skinsRoot; }
 - (void)setTranslationPreferencesDirectory:(NSString *)directory {
     if ([_translationPreferencesDirectory isEqual:directory]) return;
@@ -2346,6 +2350,7 @@ static NSString *SkinFilesIdentity(const std::vector<std::string> &paths) {
         _punctuationToggleChord = MSIMEDecodeToggleChord(chords[@"punctuation"]);
         _voiceInputToggleChord = MSIMEDecodeToggleChord(chords[@"voice_input"]);
         _quickPhraseToggleChord = MSIMEDecodeToggleChord(chords[@"quick_phrase"]);
+        _addSelectedWordToggleChord = MSIMEDecodeToggleChord(chords[@"add_selected_word"]);
         _quickPhraseKeybindings = [keys isKindOfClass:NSDictionary.class] ? [keys copy] : @{};
         _sharedQuickPhraseHotkey = [_quickPhraseKeybindings[@"enter_quick_phrase"] isKindOfClass:NSString.class] ? _quickPhraseKeybindings[@"enter_quick_phrase"] : @"";
         _quickPhraseHotkeyControl.recorder.binding = self.quickPhraseHotkey;

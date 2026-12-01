@@ -379,6 +379,8 @@ static void CheckMenu(NSMenu *menu, id controller) {
 @property(nonatomic) NSUInteger screenKeyboardCalls;
 @property(nonatomic) NSUInteger restartCalls;
 @property(nonatomic) NSUInteger terminationCalls;
+// 选中文字造词每次要打开的表单：读到的选中文字和当时的方案标识。
+@property(nonatomic, copy) NSArray<NSArray<NSString *> *> *addWordRequests;
 @end
 
 static void TestBackspaceHoldDoesNotEscapeComposition() {
@@ -632,6 +634,9 @@ static void TestKeyLatencyIsLoggedWithoutTheKey() {
 - (void)showScreenKeyboard:(id)sender { (void)sender; ++self.screenKeyboardCalls; }
 - (void)restartCurrentInputMethod { ++self.restartCalls; }
 - (void)terminateCurrentInputMethod { ++self.terminationCalls; }
+- (void)presentAddWordEditorForSelection:(NSString *)text scheme:(NSString *)scheme {
+    self.addWordRequests = [(self.addWordRequests ?: @[]) arrayByAddingObject:@[text ?: @"", scheme ?: @""]];
+}
 @end
 
 // 布局字符由夹具注入，避免测试依赖开发机的当前输入源。
@@ -2604,6 +2609,7 @@ static void TestToggleHotkeyRebinding(void) {
 }
 
 #include "QuickPhraseHotkeyChecks.inc"
+#include "AddSelectedWordHotkeyChecks.inc"
 
 static void TestDedicatedEnglish(MSIMEAppearancePreferences *appearance) {
     ModeController *controller = [ModeController alloc];
@@ -16379,6 +16385,10 @@ int main(int argc, char **argv) {
             TestQuickPhraseHotkeyRouting();
             return 0;
         }
+        if (argc == 2 && std::string(argv[1]) == "--add-selected-word-hotkey") {
+            TestAddSelectedWordHotkeyRouting();
+            return 0;
+        }
         if (argc == 2 && std::string(argv[1]) == "--toggle-hotkeys") {
             @autoreleasepool { TestCharacterSetShortcut(); }
             @autoreleasepool { TestInputStateHUDs(); }
@@ -18497,6 +18507,7 @@ int main(int argc, char **argv) {
         @autoreleasepool { TestInputStateHUDs(); }
         @autoreleasepool { TestToggleHotkeyRebinding(); }
         @autoreleasepool { TestQuickPhraseHotkeyRouting(); }
+        @autoreleasepool { TestAddSelectedWordHotkeyRouting(); }
         @autoreleasepool { TestVimModeEscapeRouting(); }
         @autoreleasepool { TestNextWordPredictionKeysTypeNormally(); }
         @autoreleasepool { TestDedicatedEnglish(appearance); }
