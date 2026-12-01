@@ -558,11 +558,7 @@ func dictionarySyncLocalStateValue(request dictionarySyncBoundaryRequest, nowMS 
 	if stored.Relay != configURL || stored.Space != space {
 		return nil, false
 	}
-	var state dictionarySyncLocalState
-	if sjson.Unmarshal(stored.State, &state) != nil || !dictionarySyncStateShape(stored.State, state) {
-		return nil, false
-	}
-	value, handled := dictionarySyncLocalStateView(state, nowMS)
+	value, handled := dictionarysync.StateStatus(stored.State, nowMS)
 	if !handled {
 		return nil, false
 	}
