@@ -744,65 +744,15 @@ func dictionarySyncScheduleBudgetWait(schedule dictionarySyncLocalStateSchedule,
 	return until
 }
 
-func dictionarySyncHasFields(raw json.RawMessage, fields ...string) (map[string]json.RawMessage, bool) {
-	var object map[string]json.RawMessage
-	if sjson.Unmarshal(raw, &object) != nil || object == nil {
-		return nil, false
-	}
-	for _, field := range fields {
-		if _, ok := object[field]; !ok {
-			return nil, false
-		}
-	}
-	return object, true
-}
-
 func dictionarySyncStateShape(raw json.RawMessage, state dictionarySyncLocalState) bool {
-	object, ok := dictionarySyncHasFields(raw, "format", "device", "clock")
-	if !ok {
+	if state.Ledger != nil && state.Ledger.Replica == nil {
 		return false
 	}
-	if state.Ledger != nil {
-		ledgerRaw, ok := object["ledger"]
-		if !ok {
-			return false
-		}
-		ledgerObject, ok := dictionarySyncHasFields(ledgerRaw, "epoch", "seq", "head", "events", "bytes", "sealed", "key_id", "generation", "lineage", "replica")
-		if !ok || state.Ledger.Replica == nil {
-			return false
-		}
-		replicaRaw, ok := ledgerObject["replica"]
-		if !ok {
-			return false
-		}
-		if _, ok := dictionarySyncHasFields(replicaRaw, "writers", "devices", "entries"); !ok {
-			return false
-		}
-		if state.Ledger.Sealed != nil {
-			sealedRaw, ok := ledgerObject["sealed"]
-			if !ok {
-				return false
-			}
-			if _, ok := dictionarySyncHasFields(sealedRaw, "upgrade"); !ok {
-				return false
-			}
-		}
+	keys := make([]dictionarysync.StateKey, len(state.Keys))
+	for index, key := range state.Keys {
+		keys[index] = dictionarysync.StateKey{KeyID: key.KeyID, Event: key.Event, Checkpoint: key.Checkpoint}
 	}
-	if state.Guard != nil {
-		guardRaw, ok := object["guard"]
-		if !ok {
-			return false
-		}
-		if _, ok := dictionarySyncHasFields(guardRaw, "deletions"); !ok {
-			return false
-		}
-	}
-	for _, key := range state.Keys {
-		if !dictionarysync.ValidLowerHex(key.KeyID, 32) || !dictionarysync.ValidLowerHex(key.Event, 64) || !dictionarysync.ValidLowerHex(key.Checkpoint, 64) {
-			return false
-		}
-	}
-	return true
+	return dictionarysync.ValidStateShape(raw, state.Ledger != nil, state.Ledger != nil && state.Ledger.Sealed != nil, state.Guard != nil, keys)
 }
 
 func dictionarySyncLocalStateValue(request dictionarySyncBoundaryRequest, nowMS uint64) (map[string]any, bool) {
