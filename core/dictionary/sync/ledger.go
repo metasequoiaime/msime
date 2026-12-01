@@ -57,7 +57,7 @@ func ParseLedgerRecords(seq uint64, head, keyID, lineage string, writers []strin
 		if _, exists := records[key]; exists {
 			return nil, false
 		}
-		records[key] = Record{Live: live, HLC: hlc, Device: writers[writer]}
+		records[key] = Record{Live: live, HLC: hlc, Device: writers[writer], Seq: entrySeq}
 	}
 	return records, true
 }
