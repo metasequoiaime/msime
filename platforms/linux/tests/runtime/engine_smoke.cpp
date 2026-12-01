@@ -626,14 +626,22 @@ int main(int argc, char **argv) {
       add_word_options["preferences"]["scheme"] = "quanpin";
       add_word_options["preferences"]["default_ime_mode"] = "chinese";
       add_word_options["preferences"]["keybindings"]["add_selected_word"] = "Ctrl+Alt+F7";
+      // 有 preferences_directory 时引擎每秒重读一次偏好存储，并以存储为准（reload_preferences）。夹具开头存进去的是主用例的偏好，里面没有这个快捷键：只改内存里的选项，第一次重读就把快捷键换回未绑定，之后的按键漏给应用。重读落在哪两次按键之间取决于 runner 的快慢，测试因此时过时不过。把这里的偏好也存进去，什么时候重读都读到同一份。
+      const std::filesystem::path store = add_word_options.at("preferences_directory").get<std::string>();
+      std::ofstream(store / "next.json") << nlohmann::json{
+          {"format_version", 1}, {"revision", 1}, {"preferences", add_word_options.at("preferences")}}.dump();
+      std::filesystem::rename(store / "next.json", store / "preferences.json");
       msime_ibus_configure(add_word_options.dump());
       engine = create_engine();
       seen = Observation{};
       invoke("FocusIn");
+      // 假窗口程序分三次追加参数、文字和换行，只数已经写到换行的行：半行也算一次的话，wait_until 会在文字写进去之前就拿最后一行去比。
       const auto launches = [&] {
         std::vector<std::string> lines;
         std::ifstream input(marker);
-        for (std::string line; std::getline(input, line);) lines.push_back(std::move(line));
+        const std::string content{std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>()};
+        for (std::size_t start = 0, end; (end = content.find('\n', start)) != std::string::npos; start = end + 1)
+          lines.push_back(content.substr(start, end - start));
         return lines;
       };
       const auto expected = "--state-root|" + add_word_options.at("preferences_directory").get<std::string>() + "|";
