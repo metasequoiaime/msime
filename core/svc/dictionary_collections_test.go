@@ -63,7 +63,7 @@ func TestDictionaryCollectionsLoadUsesGo(t *testing.T) {
 	defer c.Close()
 	dictionaryCollectionsRegister(c, &Deps{})
 	raw := dictionaryCollectionsCall(t, c, filepath.ToSlash(directory), map[string]any{"operation": "load"})
-	if string(raw) != `{"ok":true,"value":{"collections":[],"formats":["txt","standard","windows","hans","rime","scel"],"outbox_pending":0}}` {
+	if string(raw) != `{"ok":true,"value":{"collections":[],"formats":["txt","standard","windows","hans","rime","gboard","scel"],"outbox_pending":0}}` {
 		t.Fatalf("response = %s", raw)
 	}
 }
@@ -174,7 +174,7 @@ func TestDictionaryCollectionsThirdPartyMatchesUsesGo(t *testing.T) {
 	defer c.Close()
 	dictionaryCollectionsRegister(c, &Deps{})
 	raw := dictionaryCollectionsCall(t, c, directory, map[string]any{"operation": "third_party_matches", "entries": []any{}})
-	if string(raw) != `{"ok":true,"value":{"collections":[],"formats":["txt","standard","windows","hans","rime","scel"],"outbox_pending":0,"third_party_matches":[]}}` {
+	if string(raw) != `{"ok":true,"value":{"collections":[],"formats":["txt","standard","windows","hans","rime","gboard","scel"],"outbox_pending":0,"third_party_matches":[]}}` {
 		t.Fatalf("response = %s", raw)
 	}
 }
@@ -517,5 +517,20 @@ func TestDictionaryCollectionsImportRejectsRequestShapes(t *testing.T) {
 func TestDictionaryCollectionsRequestLimitMatchesRust(t *testing.T) {
 	if dictionaryCollectionsRequestLimit != 17<<20 {
 		t.Fatalf("request limit = %d", dictionaryCollectionsRequestLimit)
+	}
+}
+
+func TestDictionaryCollectionsImportGboardUsesGo(t *testing.T) {
+	directory := t.TempDir()
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	fallback := &dictionaryCollectionsRustRecorder{}
+	dictionaryCollectionsRegister(c, &Deps{Rust: fallback})
+	raw := dictionaryCollectionsCall(t, c, directory, map[string]any{
+		"operation": "import", "name": "Gboard 词库", "kind": "pinyin", "format": "gboard",
+		"text": "hecheng\t合成\tzh-CN\n",
+	})
+	if fallback.called || !bytes.Contains(raw, []byte(`"format":"gboard"`)) || !bytes.Contains(raw, []byte(`"imported":1`)) {
+		t.Fatalf("gboard import = %s, fallback=%v", raw, fallback.called)
 	}
 }

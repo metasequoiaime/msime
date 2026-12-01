@@ -29,7 +29,7 @@ const (
 	maxValueBytes        = 1024
 )
 
-var formats = [...]string{"txt", "standard", "windows", "hans", "rime", "scel"}
+var formats = [...]string{"txt", "standard", "windows", "hans", "rime", "gboard", "scel"}
 
 type source struct {
 	sjson.DenyUnknownFields

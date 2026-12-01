@@ -259,6 +259,8 @@ func importFormat(format string) (string, importx.Format, bool) {
 		return "windows", importx.FormatWindows, true
 	case "rime":
 		return "rime", importx.FormatRime, true
+	case "gboard":
+		return "gboard", importx.FormatGboard, true
 	default:
 		return "", "", false
 	}
