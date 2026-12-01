@@ -8,7 +8,7 @@ Status: implemented
 
 ## Decision
 
-`session_store` 的头像读取由 Go 获取个人资料，校验头像 URL 后读取图片并返回数据 URL。Rust 只桥接 `account_access_token`，沿用既有图片格式和媒体域名校验。
+`session_store` 的头像读取由 Go 通过 `HostSessionStorage` 和 `session_store` wire 原语读取宿主会话，获取个人资料，校验头像 URL 后读取图片并返回数据 URL，沿用既有图片格式和媒体域名校验。
 
 ## Alternatives considered
 
@@ -16,8 +16,8 @@ Status: implemented
 
 ## Consequences
 
-移动宿主的头像读取与目录模式共享 Go 的资料请求、URL 校验、图片格式校验和数据 URL 编码。
+移动宿主的头像读取与目录模式共享 Go 的会话生命周期、资料请求、URL 校验、图片格式校验和数据 URL 编码。
 
 ## Verification
 
-新增合成 HTTPS 测试确认无头像的 `session_store` 读取由 Go 返回空值且不调用 `account` Rust 回退。提交前运行 Go 测试、vet、笔记门禁和差异检查。
+新增合成 HTTPS 测试确认无头像的 `session_store` 读取由 Go 返回空值，宿主会话通过 `session_store` 原语读取，且不调用 `account_access_token` 或 `account` Rust 回退。提交前运行定向 Go 测试、race、`go vet ./core/svc ./core/account`、`cargo check -p msime-host-api --quiet`、笔记门禁和差异检查。
