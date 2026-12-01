@@ -89,6 +89,9 @@ func communityCall(r *Request, d *Deps) []byte {
 		if isCandidateRemoteReadOperation(operation) {
 			return communityStoreCandidate(r, d, request.Action, operation, *request.SessionStore)
 		}
+		if isCandidateRemoteWriteOperation(operation) {
+			return communityStoreCandidateWrite(r, d, request.Action, operation, *request.SessionStore)
+		}
 		if operation == "report" {
 			return communityStoreReport(r, d, request.Action, *request.SessionStore)
 		}

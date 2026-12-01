@@ -16,6 +16,15 @@ func isCandidateRemoteReadOperation(operation string) bool {
 	}
 }
 
+func isCandidateRemoteWriteOperation(operation string) bool {
+	switch operation {
+	case "candidate_skin_rate", "candidate_skin_set_category", "candidate_skin_set_visibility":
+		return true
+	default:
+		return false
+	}
+}
+
 func communityStoreCandidate(r *Request, d *Deps, raw []byte, operation string, store uint64) []byte {
 	if d.Network == nil {
 		return Err(account.Unavailable.CommunityCode(), nil)
@@ -60,4 +69,62 @@ func communityStoreCandidate(r *Request, d *Deps, raw []byte, operation string, 
 		return communityStoreReportError(err)
 	}
 	return OK(value)
+}
+
+func communityStoreCandidateWrite(r *Request, d *Deps, raw []byte, operation string, store uint64) []byte {
+	if d.Network == nil {
+		return Err(account.Unavailable.CommunityCode(), nil)
+	}
+	api, err := account.NewClient(d.Network)
+	if err != nil {
+		return Err(account.Unavailable.CommunityCode(), nil)
+	}
+	defer api.Close()
+	access, err := communityStoreAccessToken(r.Ctx, d.Rust, store, nil)
+	if err != nil {
+		return communityStoreReportError(err)
+	}
+	if operation == "candidate_skin_rate" {
+		var action communityRateAction
+		if serde.Parse(raw, &action) != nil {
+			return Err("community_invalid", nil)
+		}
+		id, parseErr := uuid.Parse(action.ID)
+		if parseErr != nil {
+			return Err("community_invalid", nil)
+		}
+		err = api.RateCandidateSkinWithToken(r.Ctx, access.AccessToken, id, action.Stars)
+		if err == nil {
+			return OK(map[string]uint8{"stars": action.Stars})
+		}
+	} else if operation == "candidate_skin_set_category" {
+		var action candidateRemoteCategory
+		if serde.Parse(raw, &action) != nil {
+			return Err("community_invalid", nil)
+		}
+		id, parseErr := uuid.Parse(action.ID)
+		if parseErr != nil {
+			return Err("community_invalid", nil)
+		}
+		var item account.CandidateSkinItem
+		item, err = api.SetCandidateSkinCategoryWithToken(r.Ctx, access.AccessToken, id, action.Category)
+		if err == nil {
+			return OK(item)
+		}
+	} else {
+		var action candidateRemoteVisibility
+		if serde.Parse(raw, &action) != nil {
+			return Err("community_invalid", nil)
+		}
+		id, parseErr := uuid.Parse(action.ID)
+		if parseErr != nil {
+			return Err("community_invalid", nil)
+		}
+		var item account.CandidateSkinItem
+		item, err = api.SetCandidateSkinVisibilityWithToken(r.Ctx, access.AccessToken, id, action.Visibility)
+		if err == nil {
+			return OK(item)
+		}
+	}
+	return communityStoreReportError(err)
 }

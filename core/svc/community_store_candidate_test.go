@@ -21,3 +21,17 @@ func TestCommunityStoreCandidateReadUsesGoHTTP(t *testing.T) {
 		t.Fatalf("response=%s calls=%v", raw, rust.calls)
 	}
 }
+
+func TestCommunityStoreCandidateWriteUsesGoHTTP(t *testing.T) {
+	network := pluginInstallTestNetwork(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPut || !strings.HasSuffix(r.URL.Path, "/rating") {
+			t.Fatalf("unexpected candidate write: %s %s", r.Method, r.URL.Path)
+		}
+		_, _ = io.WriteString(w, `{"stars":5}`)
+	})
+	rust := &communityStoreRustFake{}
+	raw := communityCall(&Request{Ctx: context.Background(), Method: "community", Params: []byte(`{"session_store":7,"action":{"operation":"candidate_skin_rate","id":"11111111-1111-4111-8111-111111111111","stars":5}}`)}, &Deps{Network: network, Rust: rust})
+	if !strings.Contains(string(raw), `"stars":5`) || !rust.called("account_access_token") || rust.called("community") {
+		t.Fatalf("response=%s calls=%v", raw, rust.calls)
+	}
+}

@@ -70,3 +70,41 @@ func (c *BackendClient) CandidateSkinPreviewWithToken(ctx context.Context, token
 	}
 	return candidatePreviewDataURL(image.Path, image.ContentType, image.Data)
 }
+
+func (c *BackendClient) RateCandidateSkinWithToken(ctx context.Context, token string, id uuid.UUID, stars uint8) error {
+	if id == uuid.Nil() || stars < 1 || stars > 5 {
+		return Invalid
+	}
+	type rating struct {
+		_     serde.Serde `serde:"CommunityRatingResponse,deny_unknown_fields"`
+		Stars uint8       `serde:"stars" json:"stars"`
+	}
+	result, err := requestJSON[rating](ctx, c, http.MethodPut, candidateSkinPath+"/"+id.String()+"/rating", &token, rating{Stars: stars}, jsonPolicy(), false)
+	if err == nil && result.Stars != stars {
+		return Unavailable
+	}
+	return err
+}
+
+func (c *BackendClient) SetCandidateSkinCategoryWithToken(ctx context.Context, token string, id uuid.UUID, category string) (CandidateSkinItem, error) {
+	category = CandidateSkinCategory(category)
+	if id == uuid.Nil() {
+		return CandidateSkinItem{}, Invalid
+	}
+	item, err := requestCandidateSkinItem(ctx, c, http.MethodPatch, id, candidateSkinFields, &token, map[string]string{"category": category}, jsonPolicy())
+	if err == nil && (item.Category == nil || *item.Category != category) {
+		return CandidateSkinItem{}, Unavailable
+	}
+	return item, err
+}
+
+func (c *BackendClient) SetCandidateSkinVisibilityWithToken(ctx context.Context, token string, id uuid.UUID, visibility CandidateSkinVisibility) (CandidateSkinItem, error) {
+	if id == uuid.Nil() || visibility != "private" && visibility != "public" {
+		return CandidateSkinItem{}, Invalid
+	}
+	item, err := requestCandidateSkinItem(ctx, c, http.MethodPatch, id, candidateSkinFields, &token, map[string]string{"visibility": string(visibility)}, jsonPolicy())
+	if err == nil && item.Visibility != visibility {
+		return CandidateSkinItem{}, Unavailable
+	}
+	return item, err
+}

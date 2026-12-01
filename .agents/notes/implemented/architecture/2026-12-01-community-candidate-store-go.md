@@ -8,7 +8,7 @@ Status: implemented
 
 ## Decision
 
-`session_store` 模式的 `candidate_skin_list`、`candidate_skin_detail` 和 `candidate_skin_preview` 由 Go 调用账号客户端，Rust 只桥接账号令牌。Go 继续使用已有的候选皮肤字段、数量、UUID、图片 MIME、文件头和 base64 大小校验。安装、发布、取消发布、评分和分类修改继续留在 Rust。
+`session_store` 模式的 `candidate_skin_list`、`candidate_skin_detail`、`candidate_skin_preview`、评分、分类和可见性修改由 Go 调用账号客户端，Rust 只桥接账号令牌。Go 继续使用已有的候选皮肤字段、数量、UUID、图片 MIME、文件头和 base64 大小校验。安装、发布和取消发布继续留在 Rust。
 
 ## Alternatives considered
 
@@ -16,7 +16,7 @@ Status: implemented
 
 ## Consequences
 
-移动 Go 设置宿主的候选皮肤浏览与桌面共用 Go 网络和响应校验，Rust 仍持有本地安装、发布及修改操作的会话存储兼容路径。
+移动 Go 设置宿主的候选皮肤浏览和远端修改与桌面共用 Go 网络和响应校验，Rust 仍持有本地安装、发布及取消发布操作的会话存储兼容路径。
 
 ## Verification
 
