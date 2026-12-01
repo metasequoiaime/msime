@@ -147,6 +147,9 @@ func dictionarySyncBoundary(r *Request, d *Deps) []byte {
 		}
 	}
 	if sjson.Unmarshal(request.Action, &runAction) == nil && runAction.Operation == "run" {
+		if answer, handled := dictionarySyncNetworkRun(r, d, request, runAction); handled {
+			return answer
+		}
 		if answer, handled := dictionarySyncLocalRun(r, d, request, runAction); handled {
 			return answer
 		}
