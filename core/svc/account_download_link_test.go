@@ -2,10 +2,27 @@ package svc
 
 import (
 	"context"
+	"io"
+	"net/http"
+	"strings"
 	"testing"
 
 	"msime/core/netx"
 )
+
+func TestAccountDownloadLinkSessionStoreUsesGo(t *testing.T) {
+	network := pluginInstallTestNetwork(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != "/v1/users/me/download-link" || r.Header.Get("Authorization") != "Bearer "+strings.Repeat("a", 64) {
+			t.Errorf("unexpected request: %s %s", r.Method, r.URL.RequestURI())
+		}
+		_, _ = io.WriteString(w, `{"sent_to":"synthetic@example.test"}`)
+	})
+	rust := &communityStoreRustFake{}
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"download_link","platform":"windows"}}`)}, &Deps{Network: network, Rust: rust})
+	if string(raw) != `{"ok":true,"value":{"sent_to":"synthetic@example.test"}}` || rust.called("account") {
+		t.Fatalf("response=%s calls=%v", raw, rust.calls)
+	}
+}
 
 func TestAccountDownloadLinkRejectsInvalidPlatformBeforeRust(t *testing.T) {
 	network := netx.NewService(netx.Options{})
