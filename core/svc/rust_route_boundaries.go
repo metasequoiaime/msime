@@ -2,8 +2,6 @@ package svc
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io"
@@ -280,12 +278,7 @@ func dictionarySyncKeystoreMissingOrInvalid(request dictionarySyncBoundaryReques
 		return false
 	}
 	configURL := strings.TrimRight(options.Preferences.DictionarySyncWebDav.URL, "/")
-	digest := sha256.New()
-	digest.Write([]byte("webdav\x00"))
-	digest.Write([]byte(configURL))
-	digest.Write([]byte("\x00"))
-	digest.Write([]byte(options.Preferences.DictionarySyncWebDav.Username))
-	space := hex.EncodeToString(digest.Sum(nil)[:16])
+	space := dictionarysync.ConfigSpaceID(configURL, options.Preferences.DictionarySyncWebDav.Username)
 	return stored.Relay != configURL || stored.Space != space || !dictionarysync.ValidKeystore(stored.Keystore)
 }
 
@@ -322,12 +315,7 @@ func dictionarySyncLocalIdentity(request dictionarySyncBoundaryRequest) (diction
 		return dictionarySyncIdentity{}, false
 	}
 	configURL := strings.TrimRight(options.Preferences.DictionarySyncWebDav.URL, "/")
-	digest := sha256.New()
-	digest.Write([]byte("webdav\x00"))
-	digest.Write([]byte(configURL))
-	digest.Write([]byte("\x00"))
-	digest.Write([]byte(options.Preferences.DictionarySyncWebDav.Username))
-	space := hex.EncodeToString(digest.Sum(nil)[:16])
+	space := dictionarysync.ConfigSpaceID(configURL, options.Preferences.DictionarySyncWebDav.Username)
 	if stored.Relay != configURL || stored.Space != space {
 		return dictionarySyncIdentity{}, false
 	}
@@ -576,12 +564,7 @@ func dictionarySyncLocalStateValue(request dictionarySyncBoundaryRequest, nowMS 
 		return nil, false
 	}
 	configURL := strings.TrimRight(options.Preferences.DictionarySyncWebDav.URL, "/")
-	digest := sha256.New()
-	digest.Write([]byte("webdav\x00"))
-	digest.Write([]byte(configURL))
-	digest.Write([]byte("\x00"))
-	digest.Write([]byte(options.Preferences.DictionarySyncWebDav.Username))
-	space := hex.EncodeToString(digest.Sum(nil)[:16])
+	space := dictionarysync.ConfigSpaceID(configURL, options.Preferences.DictionarySyncWebDav.Username)
 	if stored.Relay != configURL || stored.Space != space {
 		return nil, false
 	}
