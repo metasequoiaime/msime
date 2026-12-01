@@ -5,10 +5,12 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 
 	"golang.org/x/crypto/chacha20poly1305"
 	"golang.org/x/crypto/hkdf"
+	"msime/core/base/sjson"
 )
 
 const (
@@ -31,6 +33,42 @@ type DataKey struct {
 	event      [dataKeyBytes]byte
 	checkpoint [dataKeyBytes]byte
 }
+
+// ParseStoredDataKey 解析状态文件中保存的派生事件和检查点子密钥。
+func ParseStoredDataKey(data []byte) (DataKey, bool) {
+	var raw struct {
+		_sjson     sjson.DenyUnknownFields
+		KeyID      string `json:"key_id"`
+		Event      string `json:"event"`
+		Checkpoint string `json:"checkpoint"`
+	}
+	if sjson.Unmarshal(data, &raw) != nil || !ValidLowerHex(raw.KeyID, 32) || !ValidLowerHex(raw.Event, 64) || !ValidLowerHex(raw.Checkpoint, 64) {
+		return DataKey{}, false
+	}
+	event, err := hex.DecodeString(raw.Event)
+	if err != nil || len(event) != dataKeyBytes {
+		return DataKey{}, false
+	}
+	checkpoint, err := hex.DecodeString(raw.Checkpoint)
+	if err != nil || len(checkpoint) != dataKeyBytes {
+		return DataKey{}, false
+	}
+	var key DataKey
+	key.KeyID = raw.KeyID
+	copy(key.event[:], event)
+	copy(key.checkpoint[:], checkpoint)
+	return key, true
+}
+
+func (key DataKey) MarshalJSON() ([]byte, error) {
+	return sjson.Marshal(struct {
+		KeyID      string `json:"key_id"`
+		Event      string `json:"event"`
+		Checkpoint string `json:"checkpoint"`
+	}{key.KeyID, hex.EncodeToString(key.event[:]), hex.EncodeToString(key.checkpoint[:])})
+}
+
+var _ json.Marshaler = DataKey{}
 
 func NewDataKey(keyID string, material [dataKeyBytes]byte) (DataKey, bool) {
 	if !ValidLowerHex(keyID, 32) {

@@ -81,13 +81,13 @@ func LoadCaptureState(data []byte) (CaptureState, error) {
 	if !valid {
 		return CaptureState{}, errors.New("invalid dictionary sync unappliable set")
 	}
-	keys := make([]StateKey, len(persisted.Keys))
+	stateKeys := make([]StateKey, len(persisted.Keys))
 	for index, key := range persisted.Keys {
-		keys[index] = StateKey{KeyID: key.KeyID, Event: key.Event, Checkpoint: key.Checkpoint}
+		stateKeys[index] = StateKey{KeyID: key.KeyID, Event: key.Event, Checkpoint: key.Checkpoint}
 	}
 	replica := Replica{Entries: map[WordKey]Record{}, Devices: map[string]DeviceInfo{}}
 	if persisted.Ledger != nil {
-		if persisted.Ledger.Replica == nil || !ValidStateShape(data, true, persisted.Ledger.Sealed != nil, persisted.Guard != nil, keys) {
+		if persisted.Ledger.Replica == nil || !ValidStateShape(data, true, persisted.Ledger.Sealed != nil, persisted.Guard != nil, stateKeys) {
 			return CaptureState{}, errors.New("invalid dictionary sync ledger shape")
 		}
 		entries, valid := ParseLedgerRecords(persisted.Ledger.Seq, persisted.Ledger.Head, persisted.Ledger.KeyID, persisted.Ledger.Lineage, persisted.Ledger.Replica.Writers, persisted.Ledger.Replica.Devices, persisted.Ledger.Replica.Entries)
@@ -111,7 +111,16 @@ func LoadCaptureState(data []byte) (CaptureState, error) {
 	if persisted.Guard != nil {
 		guard = &DeletionGuard{Deletions: int(persisted.Guard.Deletions)}
 	}
-	return CaptureState{Joined: applied != nil, Replica: replica, Device: persisted.Device, Clock: Clock{Last: persisted.Clock}, Outbox: outbox, Applied: applied, Guard: guard, Unappliable: unappliable}, nil
+	dataKeys := make(map[string]DataKey, len(persisted.Keys))
+	for _, encoded := range persisted.Keys {
+		encodedJSON, _ := sjson.Marshal(encoded)
+		key, valid := ParseStoredDataKey(encodedJSON)
+		if !valid {
+			return CaptureState{}, errors.New("invalid dictionary sync data key")
+		}
+		dataKeys[key.KeyID] = key
+	}
+	return CaptureState{Joined: applied != nil, Replica: replica, Device: persisted.Device, Clock: Clock{Last: persisted.Clock}, Outbox: outbox, Applied: applied, Guard: guard, Unappliable: unappliable, Keys: dataKeys}, nil
 }
 
 func parseUnappliable(pairs [][]json.RawMessage) (map[WordKey]SharedVersion, bool) {
