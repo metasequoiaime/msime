@@ -31,5 +31,11 @@ func ParsePayload(data []byte) (Payload, bool) {
 			ops = append(ops, op)
 		}
 	}
-	return Payload{Device: raw.Device, Ack: raw.Ack, Ops: ops, Retire: raw.Retire}, true
+	retire := make([]string, 0, len(raw.Retire))
+	for _, device := range raw.Retire {
+		if device != raw.Device && ValidLowerHex(device, 32) {
+			retire = append(retire, device)
+		}
+	}
+	return Payload{Device: raw.Device, Ack: raw.Ack, Ops: ops, Retire: retire}, true
 }
