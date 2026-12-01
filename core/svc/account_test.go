@@ -52,6 +52,20 @@ func TestAccountPreferencesSessionStoreUsesGo(t *testing.T) {
 	}
 }
 
+func TestAccountProfileSessionStoreUsesGo(t *testing.T) {
+	network := pluginInstallTestNetwork(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.Path != "/v1/users/me" {
+			t.Errorf("unexpected profile request: %s %s", r.Method, r.URL.RequestURI())
+		}
+		_, _ = io.WriteString(w, `{"user":{"id":"synthetic-user","display_name":"服务器昵称","created_at":"2026-01-01T00:00:00Z"},"identities":[{"provider":"email","subject":"synthetic@example.test"}]}`)
+	})
+	rust := &communityStoreRustFake{}
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"profile"}}`)}, &Deps{Network: network, Rust: rust})
+	if !json.Valid(raw) || strings.Contains(string(raw), `"error"`) || !strings.Contains(string(raw), `服务器昵称`) || rust.called("account") {
+		t.Fatalf("response=%s calls=%v", raw, rust.calls)
+	}
+}
+
 func TestAccountStatusUsesDirectorySessionInGo(t *testing.T) {
 	network := netx.NewService(netx.Options{})
 	defer network.Close()
