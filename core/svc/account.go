@@ -392,6 +392,9 @@ func accountRequestCallWithHost(r *Request, d *Deps, c *wire.Core) []byte {
 	if request.SessionStore != nil && operation.Operation == "providers" {
 		return accountProvidersStoreCall(r.Ctx, d, request.Action)
 	}
+	if request.SessionStore != nil && (operation.Operation == "preferences_schema" || operation.Operation == "preferences_load") {
+		return accountPreferencesStoreCall(r.Ctx, d, request.Action, *request.SessionStore, operation.Operation == "preferences_schema")
+	}
 	if d.Network == nil && request.Directory != nil && request.LegacyDirectory == nil && request.SessionStore == nil && operation.Operation == "typing_upload_status" {
 		session := account.NewSession(nil, account.NewFileSessionStorage(*request.Directory, account.NativeLayout))
 		return accountTypingUploadStatusCall(session, request.Action)

@@ -32,6 +32,26 @@ func TestAccountProvidersSessionStoreUsesGo(t *testing.T) {
 	}
 }
 
+func TestAccountPreferencesSessionStoreUsesGo(t *testing.T) {
+	network := pluginInstallTestNetwork(t, func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/v1/users/me/preferences/schema":
+			_, _ = io.WriteString(w, `{"fields":{"input.learning":{"type":"boolean"}},"maximum_bytes":1048576,"update_mode":"replace","revision_required":true}`)
+		case "/v1/users/me/preferences":
+			_, _ = io.WriteString(w, `{"revision":7,"settings":{"input.learning":true}}`)
+		default:
+			t.Errorf("unexpected preference request: %s", r.URL.Path)
+		}
+	})
+	rust := &communityStoreRustFake{}
+	for _, action := range []string{"preferences_schema", "preferences_load"} {
+		raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"` + action + `"}}`)}, &Deps{Network: network, Rust: rust})
+		if !json.Valid(raw) || strings.Contains(string(raw), `"error"`) || rust.called("account") {
+			t.Fatalf("action=%s response=%s calls=%v", action, raw, rust.calls)
+		}
+	}
+}
+
 func TestAccountStatusUsesDirectorySessionInGo(t *testing.T) {
 	network := netx.NewService(netx.Options{})
 	defer network.Close()
