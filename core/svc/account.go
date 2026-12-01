@@ -413,6 +413,9 @@ func accountRequestCallWithHost(r *Request, d *Deps, c *wire.Core) []byte {
 	if request.SessionStore != nil && operation.Operation == "data_summary" {
 		return accountDataSummaryStoreCall(r.Ctx, d, request.Action, *request.SessionStore)
 	}
+	if request.SessionStore != nil && operation.Operation == "session_revoke" {
+		return accountSessionRevokeStoreCall(r, d, request.Action, *request.SessionStore)
+	}
 	if request.SessionStore != nil && (operation.Operation == "qq_links" || operation.Operation == "qq_link_redeem" || operation.Operation == "qq_link_delete") {
 		return accountQqStoreCall(r.Ctx, d, request.Action, *request.SessionStore, operation.Operation)
 	}
