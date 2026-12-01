@@ -17,6 +17,7 @@ type CaptureState struct {
 	Applied     map[WordKey]struct{}
 	Guard       *DeletionGuard
 	Unappliable map[WordKey]SharedVersion
+	Keys        map[string]DataKey
 }
 
 // CaptureLocal 将本机词库相对 applied 的变化记录到 outbox。
