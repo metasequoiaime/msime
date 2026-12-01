@@ -80,3 +80,20 @@ func TestRecordApplyDeferredUsesBusyRetrySequence(t *testing.T) {
 		t.Fatalf("busy retry was not cleared: %#v", state)
 	}
 }
+
+func TestPlanHonorsDebounceMaximumAndPullIntervals(t *testing.T) {
+	now := uint64(2_000_000_000_000)
+	state := Schedule{Requests: []uint64{}, LastChangeMS: now - MaxPushDelayMS, DirtySinceMS: now - MaxPushDelayMS, LastPullMS: now - PullIntervalMS}
+	plan := state.Plan(TriggerPeriodic, now, true, true)
+	if !plan.Network || !plan.Push {
+		t.Fatalf("periodic plan = %#v", plan)
+	}
+	state.LastChangeMS = now - 10_000
+	state.DirtySinceMS = now - 10_000
+	if plan := state.Plan(TriggerLocalChange, now, true, true); plan.Network {
+		t.Fatalf("debounced local change planned network: %#v", plan)
+	}
+	if plan := state.Plan(TriggerManual, now, false, true); !plan.Network || !plan.Push {
+		t.Fatalf("manual plan = %#v", plan)
+	}
+}
