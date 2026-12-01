@@ -8,7 +8,7 @@ Status: implemented
 
 ## Decision
 
-Go 接管配置匹配、状态文件安全读取以及完整本地状态的只读投影。它按 Rust 的 `serde` 落盘契约解析 `ledger.replica.entries`、`outbox` 和 `applied`，以相同的 HLC、设备编号和 `live` 规则计算 `words` 与 `pending_apply`，读取删除保护、时钟偏移和调度字段，并按相同的总额度、自动额度和退避规则计算 `budget_wait_until`。密钥串解析仍保留在 Rust，因此 `device_id`、`code` 和 `approved` 继续返回空值。状态文件损坏、空间归属不匹配、未知词条结构或 `unappliable` 非空时继续回 Rust。
+Go 接管配置匹配、状态文件安全读取以及完整本地状态的只读投影。它按 Rust 的 `serde` 落盘契约解析 `ledger.replica.entries`、`outbox` 和 `applied`，以相同的 HLC、设备编号和 `live` 规则计算 `words` 与 `pending_apply`，读取删除保护、时钟偏移和调度字段，并按相同的总额度、自动额度和退避规则计算 `budget_wait_until`。Go 解析同一 WebDAV 空间的本地密钥串，生成 `device_id`、核对码，并依据 WebDAV 日志缓存判断 `approved`。状态文件损坏、空间归属不匹配、未知词条结构或 `unappliable` 非空时继续回 Rust。
 
 ## Alternatives considered
 

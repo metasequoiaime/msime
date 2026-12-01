@@ -2,12 +2,15 @@ package svc
 
 import (
 	"context"
+	"crypto/ecdh"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/base64"
+	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -224,6 +227,35 @@ type dictionarySyncStoredKeystore struct {
 	Keystore string `json:"keystore"`
 }
 
+type dictionarySyncRelayCache struct {
+	_sjson sjson.DenyUnknownFields
+	Relay  string          `json:"relay"`
+	Space  string          `json:"space"`
+	Ledger json.RawMessage `json:"ledger"`
+}
+
+type dictionarySyncCacheLedger struct {
+	_sjson sjson.DenyUnknownFields
+	State  dictionarySyncCacheState `json:"state"`
+}
+
+type dictionarySyncCacheState struct {
+	_sjson  sjson.DenyUnknownFields
+	KeyID   *string                     `json:"key_id"`
+	Devices []dictionarySyncCacheDevice `json:"devices"`
+}
+
+type dictionarySyncCacheDevice struct {
+	_sjson   sjson.DenyUnknownFields
+	DeviceID string `json:"device_id"`
+}
+
+type dictionarySyncIdentity struct {
+	DeviceID string
+	Code     string
+	Approved bool
+}
+
 func dictionarySyncKeystoreMissingOrInvalid(request dictionarySyncBoundaryRequest) bool {
 	if err := storage.RejectSymlink(request.AccountDirectory); err != nil {
 		return false
@@ -291,6 +323,95 @@ func dictionarySyncKeystoreValid(value string) bool {
 	_, _ = expand.Write([]byte{1})
 	derived := expand.Sum(nil)[:16]
 	return hmac.Equal([]byte(parts[2]), []byte(hex.EncodeToString(derived)))
+}
+
+func dictionarySyncIdentityFromKeystore(value string) (dictionarySyncIdentity, bool) {
+	parts := strings.Split(value, ".")
+	if len(parts) != 2 && len(parts) != 4 || parts[0] != "v1" {
+		return dictionarySyncIdentity{}, false
+	}
+	secret, err := base64.RawURLEncoding.DecodeString(parts[1])
+	if err != nil || len(secret) != 32 {
+		return dictionarySyncIdentity{}, false
+	}
+	private, err := ecdh.X25519().NewPrivateKey(secret)
+	if err != nil {
+		return dictionarySyncIdentity{}, false
+	}
+	public := private.PublicKey().Bytes()
+	digest := sha256.Sum256(public)
+	codeDigest := sha256.Sum256(append([]byte("msime-clipboard-v1-code"), public...))
+	codeNumber := binary.BigEndian.Uint64(codeDigest[:8]) % 10_000_000_000_000_000
+	identity := dictionarySyncIdentity{
+		DeviceID: hex.EncodeToString(digest[:16]),
+		Code:     fmt.Sprintf("%04d %04d %04d %04d", codeNumber/1_000_000_000_000, codeNumber/100_000_000%10_000, codeNumber/10_000%10_000, codeNumber%10_000),
+	}
+	if len(parts) == 4 && dictionarySyncKeystoreValid(value) {
+		identity.Approved = true
+	}
+	return identity, true
+}
+
+func dictionarySyncLocalIdentity(request dictionarySyncBoundaryRequest) (dictionarySyncIdentity, bool) {
+	private, err := storage.OpenPrivateDirectory(request.AccountDirectory)
+	if err != nil {
+		return dictionarySyncIdentity{}, false
+	}
+	defer private.Close()
+	file, err := private.OpenFile("cloud-clipboard-relay-keystore")
+	if err != nil {
+		return dictionarySyncIdentity{}, false
+	}
+	defer file.Close()
+	data, err := io.ReadAll(io.LimitReader(file, 8193))
+	if err != nil || len(data) > 8192 {
+		return dictionarySyncIdentity{}, false
+	}
+	var stored dictionarySyncStoredKeystore
+	if sjson.Unmarshal(data, &stored) != nil {
+		return dictionarySyncIdentity{}, false
+	}
+	var options dictionaryHostOptions
+	if serde.Parse(request.HostOptions, &options) != nil {
+		return dictionarySyncIdentity{}, false
+	}
+	configURL := strings.TrimRight(options.Preferences.DictionarySyncWebDav.URL, "/")
+	digest := sha256.New()
+	digest.Write([]byte("webdav\x00"))
+	digest.Write([]byte(configURL))
+	digest.Write([]byte("\x00"))
+	digest.Write([]byte(options.Preferences.DictionarySyncWebDav.Username))
+	space := hex.EncodeToString(digest.Sum(nil)[:16])
+	if stored.Relay != configURL || stored.Space != space {
+		return dictionarySyncIdentity{}, false
+	}
+	identity, ok := dictionarySyncIdentityFromKeystore(stored.Keystore)
+	if !ok {
+		return dictionarySyncIdentity{}, false
+	}
+	cacheFile, err := private.OpenFile("cloud-clipboard-webdav-state")
+	if err != nil {
+		return dictionarySyncIdentity{}, false
+	}
+	defer cacheFile.Close()
+	cacheBytes, err := io.ReadAll(io.LimitReader(cacheFile, 4<<20+1))
+	if err != nil || len(cacheBytes) > 4<<20 {
+		return dictionarySyncIdentity{}, false
+	}
+	var cache dictionarySyncRelayCache
+	if sjson.Unmarshal(cacheBytes, &cache) != nil || cache.Relay != configURL || cache.Space != space {
+		return dictionarySyncIdentity{}, false
+	}
+	var ledger dictionarySyncCacheLedger
+	if sjson.Unmarshal(cache.Ledger, &ledger) != nil {
+		return dictionarySyncIdentity{}, false
+	}
+	for _, device := range ledger.State.Devices {
+		if device.DeviceID == identity.DeviceID {
+			return identity, true
+		}
+	}
+	return dictionarySyncIdentity{}, false
 }
 
 func dictionarySyncEmptyStatusValue() map[string]any {
@@ -855,6 +976,11 @@ func dictionarySyncLocalStateValue(request dictionarySyncBoundaryRequest, nowMS 
 	value, handled := dictionarySyncLocalStateView(state, nowMS)
 	if !handled {
 		return nil, false
+	}
+	if identity, registered := dictionarySyncLocalIdentity(request); registered {
+		value["device_id"] = identity.DeviceID
+		value["code"] = identity.Code
+		value["approved"] = identity.Approved
 	}
 	return value, true
 }

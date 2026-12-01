@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -353,6 +354,51 @@ func TestDictionarySyncStatusReadsJoinedLedgerAndPendingApplyInGo(t *testing.T) 
 	want := `{"ok":true,"value":{"approved":false,"budget_wait_until":null,"clock_skew":false,"code":null,"device_id":null,"held_deletions":null,"joined":true,"last_error":null,"last_success_ms":456,"pending_apply":1,"pending_upload":1,"words":2}}`
 	if string(raw) != want || fallback.called("dictionary_sync") {
 		t.Fatalf("status = %s, fallback=%v", raw, fallback.called("dictionary_sync"))
+	}
+}
+
+func TestDictionarySyncStatusReadsIdentityFromGo(t *testing.T) {
+	directory := t.TempDir()
+	options := dictionaryTestOptions(t)
+	preferences := prefs.DefaultPreferences()
+	preferences.DictionarySyncWebDav.URL = "https://dav.example.test/dav"
+	preferences.DictionarySyncWebDav.Username = "synthetic@example.test"
+	preferences.DictionarySyncWebDav.Password = "synthetic-password"
+	options["preferences"] = preferences
+	digest := sha256.Sum256([]byte("webdav\x00https://dav.example.test/dav\x00synthetic@example.test"))
+	secret := bytes.Repeat([]byte{5}, 32)
+	key := bytes.Repeat([]byte{7}, 32)
+	keyID := "1801d896b20d50b2b69e810fcec97551"
+	keystore := fmt.Sprintf("v1.%s.%s.%s", base64.RawURLEncoding.EncodeToString(secret), keyID, base64.RawURLEncoding.EncodeToString(key))
+	identity, ok := dictionarySyncIdentityFromKeystore(keystore)
+	if !ok {
+		t.Fatal("synthetic keystore was rejected")
+	}
+	stored := fmt.Sprintf(`{"relay":"https://dav.example.test/dav","space":"%x","keystore":%q}`, digest[:16], keystore)
+	if err := os.WriteFile(filepath.Join(directory, "cloud-clipboard-relay-keystore"), []byte(stored), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	state := fmt.Sprintf(`{"relay":"https://dav.example.test/dav","space":"%x","state":{"format":1,"device":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","clock":0,"ledger":null,"outbox":[],"applied":null,"unappliable":[],"acked":0,"retire":[],"keys":[],"guard":null,"cleanup":[],"last_event_at":0,"skew":false,"schedule":{"last_success_ms":0,"last_error":null}}}`, digest[:16])
+	if err := os.WriteFile(filepath.Join(directory, "dictionary-sync-state"), []byte(state), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cache := fmt.Sprintf(`{"relay":"https://dav.example.test/dav","space":"%x","ledger":{"state":{"key_id":%q,"devices":[{"device_id":%q}]}}}`, digest[:16], keyID, identity.DeviceID)
+	if err := os.WriteFile(filepath.Join(directory, "cloud-clipboard-webdav-state"), []byte(cache), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	params, err := json.Marshal(map[string]any{"host_options": options, "account_directory": directory, "action": map[string]any{"operation": "status"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw := dictionarySyncBoundary(&Request{Ctx: context.Background(), Method: "dictionary_sync", Params: params}, &Deps{})
+	var envelope struct {
+		Value map[string]any `json:"value"`
+	}
+	if err := json.Unmarshal(raw, &envelope); err != nil {
+		t.Fatal(err)
+	}
+	if envelope.Value["device_id"] != identity.DeviceID || envelope.Value["code"] != identity.Code || envelope.Value["approved"] != true {
+		t.Fatalf("identity status = %s", raw)
 	}
 }
 
