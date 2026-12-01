@@ -71,6 +71,26 @@ func (s *Session) ReportCommunityItem(ctx context.Context, anonymous *Session, k
 	return err
 }
 
+// ReportCommunityItemWithToken 为宿主注入会话的 Go dispatcher 保留同一举报校验和响应契约。
+func (c *BackendClient) ReportCommunityItemWithToken(ctx context.Context, report CommunityReport, token string) error {
+	return reportCommunityItemRequest(ctx, c, report, token)
+}
+
+func reportCommunityItemRequest(ctx context.Context, api *BackendClient, report CommunityReport, token string) error {
+	type reportResult struct {
+		_        serde.Serde `serde:"CommunityReportResponse,deny_unknown_fields"`
+		Reported bool        `serde:"reported"`
+	}
+	result, err := requestJSON[reportResult](ctx, api, http.MethodPost, CommunityReportPath, &token, report, jsonPolicy(), true)
+	if err == nil && !result.Reported {
+		err = Failure{Err: Unavailable}
+	}
+	if failure, ok := err.(Failure); ok {
+		return failure.Err
+	}
+	return err
+}
+
 type CommunityBlock struct {
 	_         serde.Serde `serde:"CommunityBlock,deny_unknown_fields"`
 	CreatedAt string      `serde:"created_at" json:"created_at"`

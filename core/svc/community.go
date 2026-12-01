@@ -86,6 +86,9 @@ func communityCall(r *Request, d *Deps) []byte {
 		return Err("community_invalid", nil)
 	}
 	if request.SessionStore != nil {
+		if operation == "report" {
+			return communityStoreReport(r, d, request.Action, *request.SessionStore)
+		}
 		return rustJSONBoundary(r, d.Rust, communityRequestLimit, "community_invalid")
 	}
 	requireSkins := !remote && operation != "plugin_pack_preview" || operation == "candidate_skin_install" || operation == "candidate_skin_unpublish" ||
