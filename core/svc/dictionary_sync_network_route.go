@@ -5,7 +5,9 @@ import (
 	"crypto/rand"
 	"strings"
 
+	"msime/core/base/filelock"
 	"msime/core/base/serde"
+	"msime/core/base/storage"
 	"msime/core/clipboard/webdav"
 	dictionarysync "msime/core/dictionary/sync"
 )
@@ -34,6 +36,22 @@ func dictionarySyncNetworkRun(r *Request, d *Deps, request dictionarySyncBoundar
 	configURL := strings.TrimRight(options.Preferences.DictionarySyncWebDav.URL, "/")
 	space := dictionarysync.ConfigSpaceID(configURL, options.Preferences.DictionarySyncWebDav.Username)
 	stored, err := dictionarysync.ReadStoredState(request.AccountDirectory)
+	if err != nil || stored.Relay != configURL || stored.Space != space {
+		return nil, false
+	}
+	if _, err := storage.CreateDirectoryAndCheck(request.AccountDirectory); err != nil {
+		return Err(dictionarysync.ErrorStorage, nil), true
+	}
+	lockFile, err := storage.OpenPrivateLockFile(request.AccountDirectory + "/dictionary-sync.lock")
+	if err != nil {
+		return Err(dictionarysync.ErrorStorage, nil), true
+	}
+	lock, err := filelock.TryExclusiveWithGrace(lockFile)
+	if err != nil || lock == nil {
+		return Err(dictionarysync.ErrorUnavailable, nil), true
+	}
+	defer lock.Release()
+	stored, err = dictionarysync.ReadStoredState(request.AccountDirectory)
 	if err != nil || stored.Relay != configURL || stored.Space != space {
 		return nil, false
 	}
