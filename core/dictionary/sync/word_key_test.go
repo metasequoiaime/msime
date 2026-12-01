@@ -1,6 +1,9 @@
 package sync
 
-import "testing"
+import (
+	"encoding/json"
+	"testing"
+)
 
 func TestValidWordKeyMatchesSyncKinds(t *testing.T) {
 	valid := []WordKey{
@@ -38,5 +41,15 @@ func TestIsSyncedKindExcludesTheUnreleasedWubiVariant(t *testing.T) {
 		if IsSyncedKind(kind) {
 			t.Fatalf("unsynced kind accepted: %q", kind)
 		}
+	}
+}
+
+func TestParseWordKeyTupleRejectsMalformedValues(t *testing.T) {
+	valid := []json.RawMessage{json.RawMessage(`"pinyin"`), json.RawMessage(`"ni'hao"`), json.RawMessage(`"你好"`)}
+	if key, ok := ParseWordKeyTuple(valid); !ok || key.Kind != "pinyin" {
+		t.Fatalf("key = %#v, ok = %v", key, ok)
+	}
+	if _, ok := ParseWordKeyTuple(valid[:2]); ok {
+		t.Fatal("short tuple accepted")
 	}
 }

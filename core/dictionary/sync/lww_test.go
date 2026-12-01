@@ -1,6 +1,9 @@
 package sync
 
-import "testing"
+import (
+	"encoding/json"
+	"testing"
+)
 
 func TestValidHLCUsesRustBounds(t *testing.T) {
 	for _, value := range []uint64{0, MinHLC - 1, MaxHLC + 1} {
@@ -37,5 +40,27 @@ func TestEffectiveLiveHandlesMissingRecordsAndPendingWins(t *testing.T) {
 	}
 	if EffectiveLive(Record{Live: true, HLC: MinHLC, Device: "a"}, true, Pending{Live: false, HLC: MinHLC + 1}, true, "a") {
 		t.Fatal("newer pending deletion did not win")
+	}
+}
+
+func TestParseOutboxAndAppliedUseSharedWordRules(t *testing.T) {
+	pairs := [][]json.RawMessage{{
+		json.RawMessage(`["quick","q1","合成"]`),
+		json.RawMessage(`{"live":true,"hlc":1024}`),
+	}}
+	outbox, ok := ParseOutbox(pairs)
+	if !ok || len(outbox) != 1 {
+		t.Fatalf("outbox = %#v, ok = %v", outbox, ok)
+	}
+	var tuple []json.RawMessage
+	if err := json.Unmarshal(pairs[0][0], &tuple); err != nil {
+		t.Fatal(err)
+	}
+	applied, ok := ParseApplied([][]json.RawMessage{tuple})
+	if !ok || len(applied) != 1 {
+		t.Fatalf("applied = %#v, ok = %v", applied, ok)
+	}
+	if _, ok := ParseOutbox([][]json.RawMessage{{json.RawMessage(`["quick","q1","合成"]`), json.RawMessage(`{"live":true,"hlc":1024,"extra":true}`)}}); ok {
+		t.Fatal("unknown pending field accepted")
 	}
 }
