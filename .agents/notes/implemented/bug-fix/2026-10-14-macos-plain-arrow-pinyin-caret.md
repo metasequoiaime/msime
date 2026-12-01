@@ -10,7 +10,7 @@ Status: implemented
 
 macOS 普通左右键向引擎发送已有 `MoveLeft` / `MoveRight` 字母光标命令，保留现有 Ctrl 分段编辑策略。引擎的整句改字 API 与 Windows、Linux 路由保留；macOS 不再用普通左右键自动进入整句改字。
 
-本决定部分取代[整句改字](../../implemented/feature/2026-10-10-sentence-conversion-edit.md)的 macOS 普通方向键入口，其引擎转换和其它平台决定保留。
+本决定部分取代[整句改字](../../implemented/feature/2026-10-10-sentence-conversion-edit.md)的 macOS 普通方向键入口，其引擎转换和其它平台决定保留。Windows 之后按同样的理由改回字母光标，见 [Windows 普通左右键按字母移拼音光标](2026-12-01-windows-plain-arrow-pinyin-caret.md)。
 
 ## Alternatives considered
 

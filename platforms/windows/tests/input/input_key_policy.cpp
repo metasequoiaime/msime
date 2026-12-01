@@ -33,16 +33,6 @@ int main() {
   static_assert(!is_segment_caret_key(kVirtualKeyLeft, 0));
   static_assert(!is_segment_caret_key(kVirtualKeyBackspace, kModifierShift));
   static_assert(!is_segment_backspace_key(kVirtualKeyBackspace, kModifierShift));
-  // 整句改字：全拼、双拼里不带修饰键的左右键换成改字命令；分段命令（Shift/Ctrl+左右）在所有方案里都原样发出，不再换成逐个字母的光标命令；其他方案原样。
-  using msime::windows::sentence_edit_command;
-  static_assert(sentence_edit_command(4, true) == 17);
-  static_assert(sentence_edit_command(5, true) == 18);
-  static_assert(sentence_edit_command(13, true) == 13);
-  static_assert(sentence_edit_command(14, true) == 14);
-  static_assert(sentence_edit_command(12, true) == 12);
-  static_assert(sentence_edit_command(4, false) == 4);
-  static_assert(sentence_edit_command(13, false) == 13);
-  static_assert(sentence_edit_command(14, false) == 14);
   using msime::windows::should_send_composition_reply;
   assert(should_send_composition_reply(false, false, false, false, false,
                                         true));

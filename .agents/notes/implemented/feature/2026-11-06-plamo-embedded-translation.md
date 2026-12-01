@@ -20,6 +20,7 @@ Status: implemented
 
 ## Existing notes
 
+- [本地翻译模型接受上游重传的同名 GGUF](../bug-fix/2026-12-01-local-translation-upstream-revisions.md)：部分取代「只接受固定提交那一版」，导入和已安装判断还接受锁文件 `accepted_revisions` 里上游其他提交的同名文件；固定来源、校验和其余决定不变。
 - [三个桌面宿主加载本地模型翻译](2026-11-05-embedded-desktop-translation.md)：部分取代模型、语言和提示协议决定；进程内推理、队列、取消、资源校验和原生宿主设计继续适用，原实测保留为旧模型证据。
 - 检索命中的 macOS 设置默认漂移、表达页清理、鸿蒙候选释义笔记不涉及此模型选型，保留。
 

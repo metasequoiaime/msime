@@ -211,26 +211,11 @@ int main() {
         check(msime::tsf::HostView(host, &current));
         check(current.view.conversion == "我去北京" && current.view.conversion_focus_start == 2 &&
               current.view.conversion_focus_end == 4 && current.view.local_mode == "none");
-        check(msime::tsf::HostEditsSentence(current.view) && msime::tsf::HostConversionActive(host));
+        check(msime::tsf::HostConversionActive(host));
         check(msime::tsf::RestoreHostRawOnEscape(host, &error));
         check(host.keys == "woqubeijing" && host.conversion.empty() && host.cancels == 1);
         check(!msime::tsf::HostConversionActive(host));
         check(!msime::tsf::RestoreHostRawOnEscape(host, &error) && host.cancels == 1);
-    }
-    // 整句改字的方向键只在全拼、双拼的普通组字里换算，与 Server 同一条件。
-    {
-        msime::tsf::EngineView view;
-        check(msime::tsf::HostEditsSentence(view));
-        view.scheme = scheme::Shuangpin;
-        check(msime::tsf::HostEditsSentence(view));
-        view.local_mode = "unicode";
-        check(!msime::tsf::HostEditsSentence(view));
-        view.local_mode = "none";
-        view.dedicated_english = true;
-        check(!msime::tsf::HostEditsSentence(view));
-        view.dedicated_english = false;
-        view.scheme = scheme::Wubi;
-        check(!msime::tsf::HostEditsSentence(view));
     }
     // 行内「原始按键」样式画打出来的按键：全拼宿主视图的 preedit 带显示用的隔音符（#9675），这一样式改画 editing_text；双拼、韩文这类 preedit 不是按键加隔音符的方案，以及本地模式和专用英文，照旧画 preedit。
     {
