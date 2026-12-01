@@ -16,6 +16,7 @@ import (
 	"msime/core/account"
 	"msime/core/netx"
 	"msime/core/wire"
+	"uuid"
 )
 
 func TestAccountProvidersSessionStoreUsesGo(t *testing.T) {
@@ -1211,9 +1212,28 @@ func TestAccountStatusSessionStoreUsesGo(t *testing.T) {
 		}
 		_, _ = io.WriteString(w, `{"user":{"id":"synthetic-user","display_name":"合成用户","created_at":"2026-01-01T00:00:00Z"},"identities":[]}`)
 	})
-	rust := &communityStoreRustFake{}
+	rust := &hostSessionStoreRustFake{}
+	backend, locks, err := newSessionStoreBackend(context.Background(), rust, 7)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := uuid.MustParse("11111111-1111-4111-8111-111111111111")
+	store := account.NewHostSessionStorage(backend, account.AccountSlot, locks)
+	if err := store.Save(account.SavedSession{
+		SessionID:       &id,
+		ExpiresAtUnixMS: uint64(time.Now().Add(time.Hour).UnixMilli()),
+		Tokens: account.Tokens{
+			AccessToken:  strings.Repeat("a", 64),
+			RefreshToken: strings.Repeat("b", 64),
+			TokenType:    "Bearer",
+			ExpiresIn:    900,
+			User:         account.User{ID: "synthetic-user"},
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
 	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"status"}}`)}, &Deps{Network: network, Rust: rust})
-	if string(raw) != `{"ok":true,"value":{"user":{"id":"synthetic-user","displayName":"合成用户","preferredName":"合成用户","createdAt":"2026-01-01T00:00:00Z"}}}` || rust.called("account") {
+	if string(raw) != `{"ok":true,"value":{"user":{"id":"synthetic-user","displayName":"合成用户","preferredName":"合成用户","createdAt":"2026-01-01T00:00:00Z"}}}` || !rust.called("session_store") || rust.called("account_access_token") || rust.called("account") {
 		t.Fatalf("response=%s calls=%v", raw, rust.calls)
 	}
 }
@@ -1222,7 +1242,25 @@ func TestAccountStatusSessionStoreAnonymousReturnsEmptyUser(t *testing.T) {
 	network := pluginInstallTestNetwork(t, func(w http.ResponseWriter, r *http.Request) {
 		t.Errorf("anonymous status should not fetch profile: %s", r.URL.Path)
 	})
-	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"status"}}`)}, &Deps{Network: network, Rust: anonymousAccessRustFake{}})
+	rust := &hostSessionStoreRustFake{}
+	backend, locks, err := newSessionStoreBackend(context.Background(), rust, 7)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store := account.NewHostSessionStorage(backend, account.AnonymousSlot, locks)
+	if err := store.Save(account.SavedSession{
+		ExpiresAtUnixMS: uint64(time.Now().Add(time.Hour).UnixMilli()),
+		Tokens: account.Tokens{
+			AccessToken:  strings.Repeat("c", 64),
+			RefreshToken: strings.Repeat("d", 64),
+			TokenType:    "Bearer",
+			ExpiresIn:    900,
+			User:         account.User{ID: "anonymous-user"},
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"status"}}`)}, &Deps{Network: network, Rust: rust})
 	if string(raw) != `{"ok":true,"value":{"user":null}}` {
 		t.Fatalf("response=%s", raw)
 	}

@@ -15,18 +15,22 @@ func accountStatusStoreCall(ctx context.Context, d *Deps, raw []byte, store uint
 	if d.Network == nil {
 		return Err(account.Unavailable.Code(), nil)
 	}
-	access, err := communityStoreAccessToken(ctx, d.Rust, store, nil)
+	api, err := account.NewClient(d.Network)
+	if err != nil {
+		return Err(accountAccessTokenError(err), nil)
+	}
+	defer api.Close()
+	signedIn, anonymous, _, err := newHostSessionPairWithAPI(ctx, d, store, api)
+	if err != nil {
+		return Err(accountAccessTokenError(err), nil)
+	}
+	access, err := account.SharedAccessTokenIn(ctx, signedIn, anonymous, nil, nil)
 	if err != nil {
 		return Err(accountAccessTokenError(err), nil)
 	}
 	if access.Anonymous {
 		return OK(account.StatusForPage(nil))
 	}
-	api, err := account.NewClient(d.Network)
-	if err != nil {
-		return Err(accountAccessTokenError(err), nil)
-	}
-	defer api.Close()
 	profile, err := api.Profile(ctx, access.AccessToken)
 	if err != nil {
 		return Err(accountAccessTokenError(err), nil)
