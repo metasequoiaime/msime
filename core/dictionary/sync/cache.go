@@ -20,17 +20,28 @@ type cacheLedger struct {
 
 type cacheState struct {
 	_sjson  sjson.DenyUnknownFields
-	KeyID   *string       `json:"key_id"`
-	Devices []cacheDevice `json:"devices"`
+	KeyID   *string              `json:"key_id"`
+	Devices []cacheDevice        `json:"devices"`
+	Wraps   map[string]cacheWrap `json:"wraps"`
 }
 
 type cacheDevice struct {
-	_sjson   sjson.DenyUnknownFields
-	DeviceID string `json:"device_id"`
+	_sjson    sjson.DenyUnknownFields
+	DeviceID  string `json:"device_id"`
+	Name      string `json:"name"`
+	CreatedAt string `json:"created_at"`
+}
+
+type cacheWrap struct {
+	_sjson sjson.DenyUnknownFields
+	KeyID  string `json:"key_id"`
 }
 
 type CachedDevice struct {
-	DeviceID string
+	DeviceID  string
+	Name      string
+	CreatedAt string
+	Approved  bool
 }
 
 type CachedKeyring struct {
@@ -55,7 +66,13 @@ func ParseCachedKeyring(data []byte, relay, space string) (CachedKeyring, bool) 
 		if !ValidLowerHex(device.DeviceID, 32) {
 			return CachedKeyring{}, false
 		}
-		devices = append(devices, CachedDevice{DeviceID: device.DeviceID})
+		approved := false
+		if ledger.State.KeyID != nil {
+			if wrap, exists := ledger.State.Wraps[device.DeviceID]; exists {
+				approved = wrap.KeyID == *ledger.State.KeyID
+			}
+		}
+		devices = append(devices, CachedDevice{DeviceID: device.DeviceID, Name: device.Name, CreatedAt: device.CreatedAt, Approved: approved})
 	}
 	return CachedKeyring{Relay: cache.Relay, Space: cache.Space, KeyID: ledger.State.KeyID, Devices: devices}, true
 }
