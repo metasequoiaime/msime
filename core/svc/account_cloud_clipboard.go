@@ -147,7 +147,11 @@ func accountCloudClipboardStoreDirect(r *Request, d *Deps, action accountCloudCl
 		return Err(accountAccessTokenError(err), nil)
 	}
 	defer api.Close()
-	access, err := communityStoreAccessToken(r.Ctx, d.Rust, store, nil)
+	signedIn, anonymous, _, err := newHostSessionPairWithAPI(r.Ctx, d, store, api)
+	if err != nil {
+		return Err(accountCloudClipboardErrorCode(err), nil)
+	}
+	access, err := account.SharedAccessTokenIn(r.Ctx, signedIn, anonymous, nil, nil)
 	if err != nil {
 		return Err(accountCloudClipboardErrorCode(err), nil)
 	}

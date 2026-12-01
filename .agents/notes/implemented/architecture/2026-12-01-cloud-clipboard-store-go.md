@@ -8,7 +8,7 @@ Status: implemented
 
 ## Decision
 
-`session_store` 模式的 `delete`、`set_enabled`、`pin`、`set_retention` 和 `clear` 通过 Rust `account_access_token` 取得宿主存储中的令牌，再由 Go 调用现有账号客户端方法。列表、添加、设备和重置仍保留 Rust，因为它们还需要注入存储中的 E2E 密钥与引擎事务。
+`session_store` 模式的 `delete`、`set_enabled`、`pin`、`set_retention` 和 `clear` 通过 Go 的 `HostSessionStorage` 与 `session_store` wire 原语读取宿主会话，再调用现有账号客户端方法。列表、添加、设备和重置仍保留 Rust，因为它们还需要注入存储中的 E2E 密钥与引擎事务。
 
 ## Alternatives considered
 
@@ -16,8 +16,8 @@ Status: implemented
 
 ## Consequences
 
-移动 Go 设置宿主的直接云剪贴板操作与桌面共用 Go HTTP 请求和错误映射，E2E 相关操作仍由 Rust 保持原有存储与引擎所有权。直接调用原生 ABI 的旧宿主行为保持不变。
+移动 Go 设置宿主的直接云剪贴板操作与桌面共用 Go 的会话生命周期、HTTP 请求和错误映射，E2E 相关操作仍由 Rust 保持原有存储与引擎所有权。直接调用原生 ABI 的旧宿主行为保持不变。
 
 ## Verification
 
-`go test ./core/svc ./core/account`、`go test -race ./core/svc ./core/account`、`go vet ./core/svc ./core/account`、`pnpm run verify-notes` 和 `git diff --check` 作为提交门禁。合成 HTTPS 测试确认 session store 直接操作只调用令牌桥接，不调用整个 Rust 云剪贴板入口。
+`go test ./core/svc ./core/account`、`go test -race ./core/svc ./core/account`、`go vet ./core/svc ./core/account`、`pnpm run verify-notes` 和 `git diff --check` 作为提交门禁。合成 HTTPS 测试确认 session store 直接操作只调用 `session_store` 原语，不调用 `account_access_token` 或整个 Rust 云剪贴板入口。
