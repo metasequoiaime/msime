@@ -74,6 +74,9 @@ func cloudSync(r *Request, d *Deps) []byte {
 		return OK(value)
 	}
 	if request.Action.Operation == "status" || request.Action.Operation == "set_enabled" || request.Action.Operation == "sign_out" {
+		if request.SessionStore != nil {
+			return cloudSyncStoreAccountState(r, &request, d)
+		}
 		if cloudSyncDirectorySessionValid(&request) {
 			return cloudSyncAccountState(r, &request, d)
 		}
@@ -107,6 +110,34 @@ func cloudSync(r *Request, d *Deps) []byte {
 		return Err(err.Error(), nil)
 	}
 	return OK(map[string]bool{"marked": marked})
+}
+
+func cloudSyncStoreAccountState(r *Request, request *cloudSyncRequest, d *Deps) []byte {
+	access, err := communityStoreAccessToken(r.Ctx, d.Rust, *request.SessionStore, nil)
+	if err != nil {
+		return Err(accountAccessTokenError(err), nil)
+	}
+	var identity *string
+	if !access.Anonymous {
+		identity = &access.UserID
+	}
+	now := cloudSyncNow(d)
+	var value map[string]any
+	switch request.Action.Operation {
+	case "status":
+		value, err = cloudsync.Status(request.StateDirectory, identity, now)
+	case "sign_out":
+		value, err = cloudsync.SignOut(request.StateDirectory, request.SnapshotQueueDirectory, now)
+	case "set_enabled":
+		if request.Action.Enabled == nil {
+			return Err("cloud_sync_invalid", nil)
+		}
+		value, err = cloudsync.SetEnabled(request.StateDirectory, identity, *request.Action.Enabled, now)
+	}
+	if err != nil {
+		return Err(err.Error(), nil)
+	}
+	return OK(value)
 }
 
 func cloudSyncAccountState(r *Request, request *cloudSyncRequest, d *Deps) []byte {

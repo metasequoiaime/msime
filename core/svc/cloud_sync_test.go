@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"testing"
+	"time"
 
 	"msime/core/netx"
 	"msime/core/wire"
@@ -26,6 +27,22 @@ func TestCloudSyncStatusFallsBackToRust(t *testing.T) {
 	raw, err := c.Call(context.Background(), "cloud_sync", []byte(`{"state_directory":"/state","action":{"operation":"status"}}`))
 	if err != nil || string(raw) != `{"ok":true,"value":{"from":"rust"}}` {
 		t.Fatalf("response=%s err=%v", raw, err)
+	}
+}
+
+func TestCloudSyncSessionStoreUsesGoLocalState(t *testing.T) {
+	for _, operation := range []string{"status", "set_enabled", "sign_out"} {
+		stateDirectory := t.TempDir()
+		params := `{"session_store":7,"state_directory":"` + stateDirectory + `","action":{"operation":"` + operation + `"`
+		if operation == "set_enabled" {
+			params += `,"enabled":false`
+		}
+		params += `}}`
+		rust := &communityStoreRustFake{}
+		raw := cloudSync(&Request{Ctx: context.Background(), Method: "cloud_sync", Params: []byte(params)}, &Deps{Rust: rust, Now: func() time.Time { return time.UnixMilli(1_700_000_000_000) }})
+		if !bytes.Contains(raw, []byte(`"ok":true`)) || rust.called("cloud_sync") {
+			t.Fatalf("operation=%s response=%s calls=%v", operation, raw, rust.calls)
+		}
 	}
 }
 
