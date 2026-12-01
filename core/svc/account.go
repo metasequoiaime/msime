@@ -398,6 +398,9 @@ func accountRequestCallWithHost(r *Request, d *Deps, c *wire.Core) []byte {
 	if request.SessionStore != nil && operation.Operation == "profile" {
 		return accountProfileStoreCall(r.Ctx, d, request.Action, *request.SessionStore)
 	}
+	if request.SessionStore != nil && operation.Operation == "preferences_put" {
+		return accountPreferencesPutStoreCall(r, d, request.Action, *request.SessionStore)
+	}
 	if request.SessionStore != nil && (operation.Operation == "qq_links" || operation.Operation == "qq_link_redeem" || operation.Operation == "qq_link_delete") {
 		return accountQqStoreCall(r.Ctx, d, request.Action, *request.SessionStore, operation.Operation)
 	}
