@@ -2495,6 +2495,16 @@ HRESULT CMetasequoiaIME::_HandleCompositionPunctuation(TfEditCookie ec, _In_ ITf
         }
     }
 
+    // 走到这里，写进文档的文字不是宿主会话给的：组字时的逗号、句号（逗号句号翻页关掉时）由 Server 决定，它回的 CommitExactText 经 WM_AsyncServerCandidateKey 转成预取文本交到这里；按键线程预取的标点、宿主会话没接手时读到的 Server 回复也一样。宿主会话没收到这个键，还留着刚刚连同标点上屏的整段组字，下一个字母会接着它组字：「原始按键」样式的行内预编辑把上一次的拼写画在前面，Shift 和回车还会把它再交出来一次（#12006）。和 _CommitServerExactText 一样丢掉宿主会话的组字。写失败时上面已经返回，组字原样留着等重放。
+    if (auto *host = pCompositionProcessorEngine->GetHostEngineAdapter(); host && host->valid())
+    {
+        msime::tsf::EngineResult current;
+        if (msime::tsf::HostView(*host, &current) && msime::tsf::HostViewComposes(current.view))
+        {
+            (void)_CancelHostComposition();
+        }
+    }
+
     PerfTimer completeTimer;
     if (hasActiveComposition)
     {
