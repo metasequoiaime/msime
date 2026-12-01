@@ -79,17 +79,6 @@ func vocabularyDueCount(r *Request, d *Deps) []byte {
 	return OK(int32(count))
 }
 
-func vocabularyRustFallback(r *Request, d *Deps) []byte {
-	if d.Rust == nil {
-		return Err(wire.CodeHostUnavailable, nil)
-	}
-	raw, err := d.Rust.Call(r.Ctx, r.Method, r.Params)
-	if err != nil {
-		return Err(wire.CodeHostUnavailable, nil)
-	}
-	return raw
-}
-
 func vocabularyResourceRootFromHostOptions(document any) (string, bool) {
 	object, ok := document.(map[string]any)
 	if !ok {
