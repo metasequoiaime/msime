@@ -4,6 +4,14 @@ import "slices"
 
 const attentionBackoffMS uint64 = 60 * 60 * 1000
 
+const (
+	PushDebounceMS    uint64 = 60 * 1000
+	MinPushIntervalMS uint64 = 5 * 60 * 1000
+	MaxPushDelayMS    uint64 = 10 * 60 * 1000
+	PullIntervalMS    uint64 = 30 * 60 * 1000
+	OpenPullMinMS     uint64 = 60 * 1000
+)
+
 var failureBackoffMS = [...]uint64{60_000, 120_000, 300_000, 600_000, 1_800_000, 3_600_000}
 var busyRetryMS = [...]uint64{5_000, 30_000, 120_000, 600_000}
 
@@ -45,6 +53,47 @@ type Schedule struct {
 	Failures          uint32
 	BusyRetries       uint32
 	ApplyRetryAtMS    uint64
+	LastChangeMS      uint64
+	DirtySinceMS      uint64
+	LastPushMS        uint64
+	LastPullMS        uint64
+}
+
+type Plan struct {
+	Network bool
+	Push    bool
+}
+
+func (state Schedule) PushDue(outbox bool) (uint64, bool) {
+	if !outbox {
+		return 0, false
+	}
+	settled := state.LastChangeMS + PushDebounceMS
+	if state.DirtySinceMS > 0 {
+		settled = min(settled, state.DirtySinceMS+MaxPushDelayMS)
+	}
+	due := max(settled, state.LastPushMS+MinPushIntervalMS)
+	return due, true
+}
+
+func (state Schedule) Plan(trigger Trigger, nowMS uint64, outbox, joined bool) Plan {
+	charge := ChargeOf(trigger, joined)
+	if trigger == TriggerManual {
+		return Plan{Network: state.Remaining(nowMS, ChargeUser) > 0, Push: true}
+	}
+	if nowMS < state.RetryAtMS || state.Remaining(nowMS, charge) < MinRunRequests {
+		return Plan{}
+	}
+	due, hasPush := state.PushDue(outbox)
+	push := hasPush && due <= nowMS
+	pull := false
+	switch trigger {
+	case TriggerOpened:
+		pull = nowMS >= state.LastPullMS+OpenPullMinMS
+	case TriggerPeriodic:
+		pull = nowMS >= state.LastPullMS+PullIntervalMS
+	}
+	return Plan{Network: push || pull, Push: push || (pull && !joined)}
 }
 
 // RecordApplyDeferred 记录 Engine 忙并返回下一次本地应用重试时间。
