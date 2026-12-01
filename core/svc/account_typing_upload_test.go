@@ -81,15 +81,18 @@ func TestAccountTypingUploadStatusRejectsInvalidStatisticsDirectory(t *testing.T
 	}
 }
 
-func TestAccountTypingUploadStatusKeepsSessionStoreOnRust(t *testing.T) {
-	fallback := &accountRustRecorder{}
+func TestAccountTypingUploadStatusUsesGoForSessionStore(t *testing.T) {
+	statisticsDirectory := t.TempDir()
+	network := netx.NewService(netx.Options{})
+	defer network.Close()
+	fallback := &communityStoreRustFake{}
 	raw := accountRequestCall(&Request{
 		Ctx:    context.Background(),
 		Method: "account",
-		Params: []byte(`{"session_store":7,"action":{"operation":"typing_upload_status","statistics_directory":"/stats"}}`),
-	}, &Deps{Rust: fallback})
-	if string(raw) != `{"ok":true,"value":{"from":"rust"}}` || !fallback.called {
-		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
+		Params: []byte(`{"session_store":7,"action":{"operation":"typing_upload_status","statistics_directory":"` + statisticsDirectory + `"}}`),
+	}, &Deps{Network: network, Rust: fallback})
+	if string(raw) != `{"ok":true,"value":{"enabled":false,"last_upload_ms":null,"signed_in":true}}` || fallback.called("community") {
+		t.Fatalf("response=%s, rust=%v", raw, fallback.calls)
 	}
 }
 
