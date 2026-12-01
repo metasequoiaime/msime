@@ -2,7 +2,9 @@ package svc
 
 import (
 	"context"
+	"crypto/hmac"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -202,7 +204,7 @@ func dictionarySyncMissingIdentity(request dictionarySyncBoundaryRequest, action
 	if action.Trigger != "local_change" && action.Trigger != "periodic" && action.Trigger != "opened" && action.Trigger != "manual" {
 		return nil, false
 	}
-	if !dictionarySyncOptionsConfigured(request) || !dictionarySyncKeystoreAbsent(request.AccountDirectory) {
+	if !dictionarySyncOptionsConfigured(request) || !dictionarySyncKeystoreMissingOrInvalid(request) {
 		return nil, false
 	}
 	status := dictionarySyncEmptyStatusValue()
@@ -215,12 +217,80 @@ func dictionarySyncMissingIdentity(request dictionarySyncBoundaryRequest, action
 	}), true
 }
 
-func dictionarySyncKeystoreAbsent(directory string) bool {
-	if err := storage.RejectSymlink(directory); err != nil {
+type dictionarySyncStoredKeystore struct {
+	_sjson   sjson.DenyUnknownFields
+	Relay    string `json:"relay"`
+	Space    string `json:"space"`
+	Keystore string `json:"keystore"`
+}
+
+func dictionarySyncKeystoreMissingOrInvalid(request dictionarySyncBoundaryRequest) bool {
+	if err := storage.RejectSymlink(request.AccountDirectory); err != nil {
 		return false
 	}
-	_, err := os.Lstat(filepath.Join(directory, "cloud-clipboard-relay-keystore"))
-	return os.IsNotExist(err)
+	private, err := storage.OpenPrivateDirectory(request.AccountDirectory)
+	if err != nil {
+		return false
+	}
+	defer private.Close()
+	file, err := private.OpenFile("cloud-clipboard-relay-keystore")
+	if err != nil {
+		return os.IsNotExist(err)
+	}
+	defer file.Close()
+	info, err := file.Stat()
+	if err != nil || info.Size() > 8192 {
+		return true
+	}
+	data, err := io.ReadAll(io.LimitReader(file, 8193))
+	if err != nil || len(data) > 8192 {
+		return true
+	}
+	var stored dictionarySyncStoredKeystore
+	if sjson.Unmarshal(data, &stored) != nil {
+		return true
+	}
+	var options dictionaryHostOptions
+	if serde.Parse(request.HostOptions, &options) != nil {
+		return false
+	}
+	configURL := strings.TrimRight(options.Preferences.DictionarySyncWebDav.URL, "/")
+	digest := sha256.New()
+	digest.Write([]byte("webdav\x00"))
+	digest.Write([]byte(configURL))
+	digest.Write([]byte("\x00"))
+	digest.Write([]byte(options.Preferences.DictionarySyncWebDav.Username))
+	space := hex.EncodeToString(digest.Sum(nil)[:16])
+	return stored.Relay != configURL || stored.Space != space || !dictionarySyncKeystoreValid(stored.Keystore)
+}
+
+func dictionarySyncKeystoreValid(value string) bool {
+	parts := strings.Split(value, ".")
+	if len(parts) != 2 && len(parts) != 4 || parts[0] != "v1" {
+		return false
+	}
+	secret, err := base64.RawURLEncoding.DecodeString(parts[1])
+	if err != nil || len(secret) != 32 {
+		return false
+	}
+	if len(parts) == 2 {
+		return true
+	}
+	if !dictionarySyncLowerHex(parts[2], 32) {
+		return false
+	}
+	key, err := base64.RawURLEncoding.DecodeString(parts[3])
+	if err != nil || len(key) != 32 {
+		return false
+	}
+	extract := hmac.New(sha256.New, make([]byte, sha256.Size))
+	_, _ = extract.Write(key)
+	prk := extract.Sum(nil)
+	expand := hmac.New(sha256.New, prk)
+	_, _ = expand.Write([]byte("msime-clipboard-v1-key-id"))
+	_, _ = expand.Write([]byte{1})
+	derived := expand.Sum(nil)[:16]
+	return hmac.Equal([]byte(parts[2]), []byte(hex.EncodeToString(derived)))
 }
 
 func dictionarySyncEmptyStatusValue() map[string]any {
