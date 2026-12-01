@@ -124,6 +124,8 @@ try {
         $env:CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS = '-C target-feature=+crt-static'
     } elseif ($Architecture -eq 'x86') {
         $env:CARGO_TARGET_I686_PC_WINDOWS_MSVC_RUSTFLAGS = '-C target-feature=+crt-static'
+        # x86 的两份宿主特性相同，只差 RUSTFLAGS，工作区 crate 落在同一个增量目录里；rustc 每个目录只留最新的会话，两次构建互相清掉对方的缓存，增量编译形同虚设（改一行引擎代码各要三分半钟）。本机构建给 TSF 宿主多加一份 -C metadata，让它的 crate 标识和增量目录与普通宿主分开；只改 Rust 内部符号的哈希，导出的 C 接口不变。x64 的普通宿主带 onnx-rerank 等特性，本来就分开。
+        if ($LocalDevelopment) { $env:CARGO_TARGET_I686_PC_WINDOWS_MSVC_RUSTFLAGS += ' -C metadata=msime-tsf-host' }
     }
     Invoke-RustBuild cargo @('build', '--locked', '--release', '--target', $triple, '-p', 'msime-host-api')
     Invoke-RustBuild cmake @('-E', 'copy_if_different', (Join-Path $release 'msime_host_api.dll'), (Join-Path $output 'msime_host_api_tip.dll'))

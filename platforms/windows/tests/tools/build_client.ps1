@@ -585,7 +585,7 @@ try {
     # -LocalDevelopment（本机安装）让 release 增量编译、codegen-units 256、调试信息只留行号表；发布构建保持完整调试信息，两种都不把这些变量漏给调用方。
     $originalIncremental = $env:CARGO_PROFILE_RELEASE_INCREMENTAL
     $originalCodegenUnits = $env:CARGO_PROFILE_RELEASE_CODEGEN_UNITS
-    function global:cargo { $global:ClientBuildCalls.Add(@{ Name = 'cargo'; Values = $args; Debug = $env:CARGO_PROFILE_RELEASE_DEBUG; Incremental = $env:CARGO_PROFILE_RELEASE_INCREMENTAL; CodegenUnits = $env:CARGO_PROFILE_RELEASE_CODEGEN_UNITS }); $global:LASTEXITCODE = 0 }
+    function global:cargo { $global:ClientBuildCalls.Add(@{ Name = 'cargo'; Values = $args; Debug = $env:CARGO_PROFILE_RELEASE_DEBUG; Incremental = $env:CARGO_PROFILE_RELEASE_INCREMENTAL; CodegenUnits = $env:CARGO_PROFILE_RELEASE_CODEGEN_UNITS; X86Flags = $env:CARGO_TARGET_I686_PC_WINDOWS_MSVC_RUSTFLAGS }); $global:LASTEXITCODE = 0 }
     foreach ($local in $true, $false) {
         $global:ClientBuildCalls.Clear()
         & (Join-Path $PSScriptRoot '../../Build-RustOutputs.ps1') -Architecture x86 -OutputDirectory (Join-Path $fixture 'target/windows-rust') -RepoRoot $fixture -LocalDevelopment:$local
@@ -594,6 +594,9 @@ try {
         if ($cargoCalls.Count -ne 2 -or @($cargoCalls | Where-Object { $_.Debug -ne $expectedDebug -or $_.Incremental -ne $expectedIncremental -or $_.CodegenUnits -ne $expectedUnits }).Count -ne 0) {
             throw "Rust profile settings mismatch (LocalDevelopment=$local)"
         }
+        # x86 的 TSF 宿主在本机构建时多带一份 -C metadata，增量目录才不和普通宿主共用；发布构建的 RUSTFLAGS 不变。
+        $expectedTipFlags = if ($local) { '-C target-feature=+crt-static -C metadata=msime-tsf-host' } else { '-C target-feature=+crt-static' }
+        if ($cargoCalls[0].X86Flags -ne $originalX86Flags -or $cargoCalls[1].X86Flags -ne $expectedTipFlags) { throw "x86 TSF host flags mismatch (LocalDevelopment=$local)" }
         if ($env:CARGO_PROFILE_RELEASE_INCREMENTAL -ne $originalIncremental -or $env:CARGO_PROFILE_RELEASE_CODEGEN_UNITS -ne $originalCodegenUnits -or
             $env:CARGO_PROFILE_RELEASE_DEBUG -ne $originalDebug) {
             throw 'Build-RustOutputs.ps1 leaked the local profile settings'
