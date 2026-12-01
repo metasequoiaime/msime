@@ -4,16 +4,16 @@ package sync
 func ProbeErrorCode(code string) string {
 	switch code {
 	case "relay_not_configured":
-		return "dictionary_sync_not_configured"
+		return ErrorNotConfigured
 	case "invalid_cloud_clipboard":
-		return "invalid_dictionary_sync"
+		return ErrorInvalid
 	case "relay_unauthorized":
-		return "dictionary_sync_unauthorized"
+		return ErrorUnauthorized
 	case "webdav_unsupported":
-		return "dictionary_sync_unsupported"
+		return ErrorUnsupported
 	case "relay_storage":
-		return "dictionary_sync_storage"
+		return ErrorStorage
 	default:
-		return "dictionary_sync_unavailable"
+		return ErrorUnavailable
 	}
 }

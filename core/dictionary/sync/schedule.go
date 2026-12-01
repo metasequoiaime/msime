@@ -44,7 +44,7 @@ type Schedule struct {
 // RetryAtBounded 将持久化的重试时间限制在当前错误允许的最大退避窗口内。
 func (state Schedule) RetryAtBounded(nowMS uint64) uint64 {
 	maxWait := attentionBackoffMS
-	if state.LastError == "dictionary_sync_rate_limited" {
+	if state.LastError == ErrorRateLimited {
 		maxWait = WindowMS
 	}
 	limit := nowMS + maxWait
