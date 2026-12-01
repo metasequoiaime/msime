@@ -12,6 +12,7 @@ type PublishResult struct {
 	NextSeq         uint64
 	NextHead        string
 	Contended       bool
+	Published       []Op
 }
 
 // PublishNext 尝试把 outbox 的第一批操作独占写入当前 epoch。抢不到序号时返回 Contended，让调用方先 pull 再重试。
@@ -39,7 +40,7 @@ func PublishNext(remote EventCreator, epoch, seq uint64, head string, device str
 	if !created {
 		return PublishResult{NextSeq: seq, NextHead: head, Contended: true}, nil
 	}
-	return PublishResult{PublishedOps: len(ops), PublishedEvents: 1, NextSeq: nextSeq, NextHead: HashHex(body)}, nil
+	return PublishResult{PublishedOps: len(ops), PublishedEvents: 1, NextSeq: nextSeq, NextHead: HashHex(body), Published: ops}, nil
 }
 
 func ValidatePublishResult(result PublishResult) error {

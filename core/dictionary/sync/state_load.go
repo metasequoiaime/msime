@@ -120,7 +120,14 @@ func LoadCaptureState(data []byte) (CaptureState, error) {
 		}
 		dataKeys[key.KeyID] = key
 	}
-	return CaptureState{Joined: applied != nil, Replica: replica, Device: persisted.Device, Clock: Clock{Last: persisted.Clock}, Outbox: outbox, Applied: applied, Guard: guard, Unappliable: unappliable, Keys: dataKeys}, nil
+	var epoch, seq uint64
+	var head, keyID string
+	var sealed bool
+	if persisted.Ledger != nil {
+		epoch, seq, head, keyID = persisted.Ledger.Epoch, persisted.Ledger.Seq, persisted.Ledger.Head, persisted.Ledger.KeyID
+		sealed = persisted.Ledger.Sealed != nil
+	}
+	return CaptureState{Joined: applied != nil, Epoch: epoch, Seq: seq, Head: head, KeyID: keyID, Sealed: sealed, Replica: replica, Device: persisted.Device, Clock: Clock{Last: persisted.Clock}, Outbox: outbox, Applied: applied, Guard: guard, Unappliable: unappliable, Keys: dataKeys}, nil
 }
 
 func parseUnappliable(pairs [][]json.RawMessage) (map[WordKey]SharedVersion, bool) {
