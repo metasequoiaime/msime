@@ -8,7 +8,7 @@ Status: implemented
 
 ## Decision
 
-`session_store` 的偏好写入由 Go 解析并校验文档，通过令牌调用账号客户端。请求中的 `user_id` 与注入会话令牌身份不一致时返回取消错误，Rust 只桥接 `account_access_token`。
+`session_store` 的偏好写入由 Go 解析并校验文档，通过 `HostSessionStorage` 和 `session_store` wire 原语读取宿主会话，再调用账号客户端。请求中的 `user_id` 与注入会话令牌身份不一致时返回取消错误。
 
 ## Alternatives considered
 
@@ -16,8 +16,8 @@ Status: implemented
 
 ## Consequences
 
-移动宿主的偏好写入与目录模式共享 Go 的版本校验、用户归属检查和冲突错误映射，本地设置应用保持既有路径。
+移动宿主的偏好写入与目录模式共享 Go 的会话生命周期、版本校验、用户归属检查和冲突错误映射，本地设置应用保持既有路径。
 
 ## Verification
 
-新增合成 HTTPS 测试确认 `session_store` 偏好写入由 Go 处理且不调用 `account` Rust 回退。提交前运行 Go 测试、vet、笔记门禁和差异检查。
+新增合成 HTTPS 测试确认 `session_store` 偏好写入由 Go 处理，宿主会话通过 `session_store` 原语读取，且不调用 `account_access_token` 或 `account` Rust 回退。提交前运行定向 Go 测试、race、`go vet ./core/svc ./core/account`、`cargo check -p msime-host-api --quiet`、笔记门禁和差异检查。

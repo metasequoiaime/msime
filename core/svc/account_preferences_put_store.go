@@ -13,18 +13,22 @@ func accountPreferencesPutStoreCall(r *Request, d *Deps, raw []byte, store uint6
 	if d.Network == nil {
 		return Err(account.Unavailable.Code(), nil)
 	}
-	access, err := communityStoreAccessToken(r.Ctx, d.Rust, store, nil)
+	api, err := account.NewClient(d.Network)
+	if err != nil {
+		return accountDetailedError(err)
+	}
+	defer api.Close()
+	signedIn, anonymous, _, err := newHostSessionPairWithAPI(r.Ctx, d, store, api)
+	if err != nil {
+		return accountDetailedError(err)
+	}
+	access, err := account.SharedAccessTokenIn(r.Ctx, signedIn, anonymous, nil, nil)
 	if err != nil {
 		return Err(accountAccessTokenError(err), nil)
 	}
 	if userID != nil && *userID != access.UserID {
 		return Err(account.Cancelled.Code(), nil)
 	}
-	api, err := account.NewClient(d.Network)
-	if err != nil {
-		return accountDetailedError(err)
-	}
-	defer api.Close()
 	saved, err := api.PutPreferencesDetailed(r.Ctx, value, access.AccessToken)
 	if err != nil {
 		return accountDetailedError(err)
