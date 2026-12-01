@@ -18,6 +18,20 @@ import (
 	"msime/core/base/sjson"
 )
 
+func TestAccountFeedbackSessionStoreUsesGo(t *testing.T) {
+	network := pluginInstallTestNetwork(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != "/v1/feedback" {
+			t.Errorf("unexpected feedback request: %s %s", r.Method, r.URL.RequestURI())
+		}
+		_, _ = io.WriteString(w, `{"id":"synthetic-feedback","status":"accepted"}`)
+	})
+	rust := &communityStoreRustFake{}
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"feedback","type":"bug","text":"合成反馈","platform":"macos","app_version":"1.2.3","edition":"full"}}`)}, &Deps{Network: network, Rust: rust})
+	if string(raw) != `{"ok":true,"value":{"id":"synthetic-feedback","status":"accepted"}}` || rust.called("account") {
+		t.Fatalf("response=%s calls=%v", raw, rust.calls)
+	}
+}
+
 func TestAccountFeedbackSendsOnlyValidatedFieldsAndImage(t *testing.T) {
 	directory := t.TempDir()
 	token := strings.Repeat("e", 64)

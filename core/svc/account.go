@@ -425,6 +425,9 @@ func accountRequestCallWithHost(r *Request, d *Deps, c *wire.Core) []byte {
 	if request.SessionStore != nil && operation.Operation == "upload_avatar" {
 		return accountUploadAvatarStoreCall(r.Ctx, d, request.Action, *request.SessionStore)
 	}
+	if request.SessionStore != nil && operation.Operation == "feedback" {
+		return accountFeedbackStoreCall(r, d, request.Action, *request.SessionStore)
+	}
 	if request.SessionStore != nil && (operation.Operation == "qq_links" || operation.Operation == "qq_link_redeem" || operation.Operation == "qq_link_delete") {
 		return accountQqStoreCall(r.Ctx, d, request.Action, *request.SessionStore, operation.Operation)
 	}
