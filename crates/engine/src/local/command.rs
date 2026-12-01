@@ -28,7 +28,7 @@ pub const PLUGIN_TITLE_CHARS: std::ops::RangeInclusive<usize> = 1..=8;
 // 短命令表直接扫描此前的触发词，避免为常见小表创建哈希状态。
 const SMALL_COMMAND_TABLE: usize = 64;
 
-/// 剪贴板预览单行截断上限（UTF-16 码元），远小于 [`TEXT_UTF16_LIMIT`]。
+/// 剪贴板预览单行截断上限（UTF-16 码元）。
 pub const CLIPBOARD_PREVIEW_MAX_UTF16: usize = 48;
 
 const DEFAULT_DATE_FORMAT: &str = "%Y-%m-%d";
