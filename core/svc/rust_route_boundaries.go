@@ -511,11 +511,7 @@ type dictionarySyncReplica struct {
 type dictionarySyncTuple = []json.RawMessage
 type dictionarySyncOutboxPair = []json.RawMessage
 
-type dictionarySyncRecord struct {
-	Live   bool
-	HLC    uint64
-	Device string
-}
+type dictionarySyncRecord = dictionarysync.Record
 
 type dictionarySyncPending = dictionarysync.Pending
 
@@ -547,61 +543,7 @@ func dictionarySyncParseLedger(ledger *dictionarySyncLedger) (map[dictionarySync
 	if ledger == nil || ledger.Replica == nil || ledger.Head == "" || ledger.KeyID == "" || ledger.Lineage == "" {
 		return nil, false
 	}
-	for _, writer := range ledger.Replica.Writers {
-		if !dictionarysync.ValidLowerHex(writer, 32) {
-			return nil, false
-		}
-	}
-	if len(ledger.Replica.Writers) > 64 || len(ledger.Replica.Devices) > 64 || len(ledger.Replica.Entries) > 300000 {
-		return nil, false
-	}
-	devices := make(map[string]struct{}, len(ledger.Replica.Devices))
-	for _, tuple := range ledger.Replica.Devices {
-		if len(tuple) != 4 {
-			return nil, false
-		}
-		var id string
-		var ack uint64
-		var seen int64
-		var retired bool
-		if sjson.Unmarshal(tuple[0], &id) != nil || sjson.Unmarshal(tuple[1], &ack) != nil || sjson.Unmarshal(tuple[2], &seen) != nil || sjson.Unmarshal(tuple[3], &retired) != nil || !dictionarysync.ValidLowerHex(id, 32) || ack > ledger.Seq {
-			return nil, false
-		}
-		if _, exists := devices[id]; exists {
-			return nil, false
-		}
-		devices[id] = struct{}{}
-	}
-	records := make(map[dictionarySyncWordKey]dictionarySyncRecord, len(ledger.Replica.Entries))
-	for _, tuple := range ledger.Replica.Entries {
-		if len(tuple) != 7 {
-			return nil, false
-		}
-		var key dictionarySyncWordKey
-		var hlc uint64
-		var writer uint64
-		var seq uint64
-		var live bool
-		var values [3]string
-		if sjson.Unmarshal(tuple[0], &values[0]) != nil || sjson.Unmarshal(tuple[1], &values[1]) != nil || sjson.Unmarshal(tuple[2], &values[2]) != nil || sjson.Unmarshal(tuple[3], &hlc) != nil || sjson.Unmarshal(tuple[4], &writer) != nil || sjson.Unmarshal(tuple[5], &seq) != nil || sjson.Unmarshal(tuple[6], &live) != nil {
-			return nil, false
-		}
-		key = dictionarySyncWordKey{Kind: values[0], Code: values[1], Word: values[2]}
-		if !dictionarysync.ValidHLC(hlc) || seq > ledger.Seq || writer >= uint64(len(ledger.Replica.Writers)) {
-			return nil, false
-		}
-		if !dictionarysync.IsSyncedKind(key.Kind) {
-			continue
-		}
-		if !dictionarysync.ValidWordKey(dictionarysync.WordKey{Kind: key.Kind, Code: key.Code, Word: key.Word}) {
-			return nil, false
-		}
-		if _, exists := records[key]; exists {
-			return nil, false
-		}
-		records[key] = dictionarySyncRecord{Live: live, HLC: hlc, Device: ledger.Replica.Writers[writer]}
-	}
-	return records, true
+	return dictionarysync.ParseLedgerRecords(ledger.Seq, ledger.Head, ledger.KeyID, ledger.Lineage, ledger.Replica.Writers, ledger.Replica.Devices, ledger.Replica.Entries)
 }
 
 func dictionarySyncLocalStateView(state dictionarySyncLocalState, nowMS uint64) (map[string]any, bool) {
