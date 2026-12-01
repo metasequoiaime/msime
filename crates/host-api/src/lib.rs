@@ -4233,7 +4233,26 @@ pub fn list_custom_helpcode_schemas(
     Ok(msime_client_core::helpcode::list_custom_helpcode_schemas_in(path, state_root))
 }
 
+/// 宿主线程上还要剩多少栈才不切栈。TSF 在 MSCTF 的激活回调里同步等 C ABI 返回，宿主那条线程的栈可以很小：Unreal 编辑器闪屏线程整条栈只有 128 KiB（#11893 的 dmp 里保护页在栈顶下 0x1d000 处），TIP 进来时已用掉约 8 KiB。而建会话和偏好变了之后的重建 Engine（`HostSession::apply_pending` → `Session::new`）在 release 下各自都要 100 KiB 上下。256 KiB 以上的宿主线程照旧在自己的栈上跑。
+const HOST_STACK_RED_ZONE: usize = 256 * 1024;
+/// 剩余栈不够时切过去用的栈。上面那两条链 release 下一百多 KiB、debug 更大，1 MiB 留足余量；只在真要切栈时才分配。
+const HOST_STACK_SIZE: usize = 1024 * 1024;
+
+/// 在够大的栈上跑 `operation`：宿主线程剩余栈不足 [`HOST_STACK_RED_ZONE`] 时，先在同一条线程上切到一块 [`HOST_STACK_SIZE`] 的栈，跑完再切回来。切的是栈不是线程：线程本地的会话表 `SESSIONS`、会话的 `!Send` 限定都不受影响，`stacker` 也只在切换点接住 panic、回到原栈再抛。
+///
+/// 守卫放在 C ABI 的总入口而不是某一个大栈帧的调用点：建会话之外，更新偏好、按键派发（`complete_transition`）、资源包变化都可能经 `apply_pending` 在宿主栈上重建 Engine，只守住建会话那一处时，#11893 照样在紧接着的 `msime_client_update_preferences` 里溢出。`operation` 必须是不会被内联回来的函数（见 [`respond`]），否则它的栈帧在检查剩余栈之前就已经在宿主栈上摊开了。
+#[inline(always)]
+fn on_host_stack<R>(operation: impl FnOnce() -> R) -> R {
+    stacker::maybe_grow(HOST_STACK_RED_ZONE, HOST_STACK_SIZE, operation)
+}
+
 fn response(operation: impl FnOnce() -> Result<Value, String>) -> *mut c_char {
+    on_host_stack(|| respond(operation))
+}
+
+/// [`response`] 的本体。`#[inline(never)]` 要留着：各个 C ABI 的闭包内联进这里后，这个栈帧本身就有几 KiB 到十几 KiB（#11893 里 `msime_client_update_preferences` 的这一层是 7.8 KiB），内联回 `response` 就等于在切栈之前先占了宿主栈。
+#[inline(never)]
+fn respond(operation: impl FnOnce() -> Result<Value, String>) -> *mut c_char {
     let value = match catch_unwind(AssertUnwindSafe(operation)) {
         Ok(Ok(value)) => json!({ "ok": true, "value": value }),
         Ok(Err(error)) => json!({ "ok": false, "error": error }),
