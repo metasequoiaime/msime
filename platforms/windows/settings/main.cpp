@@ -25234,13 +25234,13 @@ private:
     return toggle_hotkey_recorder(L"toggle_voice_input", L"语音输入开始／结束", L"voice-toggle-recorder");
   }
 
-  // 录键只产生规范主键名；语法、冲突和归一化通过 C ABI 使用共享偏好规则。`field` 是 `keybindings` 下的键名，也是共享层录键试写的槽位名。
-  FrameworkElement toggle_hotkey_recorder(std::wstring field, std::wstring name, std::wstring automation_id) {
+  // 录键只产生规范主键名；语法、冲突和归一化通过 C ABI 使用共享偏好规则。`slot` 是 `keybindings` 下的键名，也是共享层录键试写的槽位名。
+  FrameworkElement toggle_hotkey_recorder(std::wstring slot, std::wstring name, std::wstring automation_id) {
     auto recording = std::make_shared<bool>(false);
     auto message = make_text(L"", 12, palette_.text);
     message.TextWrapping(TextWrapping::Wrap);
     auto recorder = make_row_button(false);
-    const auto path = L"keybindings." + field;
+    const auto path = L"keybindings." + slot;
     const auto label = [this, path] {
       const auto stored = document_.String(path, L"");
       return stored.empty() ? std::wstring(L"未绑定") : stored;
@@ -25261,7 +25261,7 @@ private:
       *recording = false;
       show(sender.as<Button>(), label());
     });
-    recorder.PreviewKeyDown([this, recording, label, message, show, field, path](
+    recorder.PreviewKeyDown([this, recording, label, message, show, slot, path](
         Inspectable const &sender, Input::KeyRoutedEventArgs const &args) {
       if (!*recording) return;
       args.Handled(true);
@@ -25289,7 +25289,7 @@ private:
         chord = prefix + chord;
       }
       JsonObject request;
-      request.SetNamedValue(L"field", JsonValue::CreateStringValue(field));
+      request.SetNamedValue(L"field", JsonValue::CreateStringValue(slot));
       request.SetNamedValue(L"chord", JsonValue::CreateStringValue(text(chord)));
       const auto keys = document_.Value(L"keybindings");
       request.SetNamedValue(L"keybindings", keys && keys.ValueType() == JsonValueType::Object
