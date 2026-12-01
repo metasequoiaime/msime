@@ -52,6 +52,9 @@ func aiSkinJob(r *Request, d *Deps) []byte {
 		return Err("ai_skin_invalid", nil)
 	}
 	if request.SessionStore != nil || request.Directory == nil || len(*request.Directory) > 16*1024 || !pathtrust.IsAbs(*request.Directory) {
+		if request.SessionStore != nil && request.Directory == nil {
+			return aiSkinJobStore(r, d, request, action)
+		}
 		return aiSkinJobRust(r, d.Rust)
 	}
 	if request.LegacyDirectory != nil && (len(*request.LegacyDirectory) > 16*1024 || !pathtrust.IsAbs(*request.LegacyDirectory)) {
@@ -82,6 +85,49 @@ func aiSkinJob(r *Request, d *Deps) []byte {
 	})
 	if err != nil {
 		return Err(accountAccessTokenError(err), nil)
+	}
+	if action.Operation == "delete" {
+		return OK(nil)
+	}
+	return OK(value)
+}
+
+func aiSkinJobStore(r *Request, d *Deps, request aiSkinJobRequest, action aiSkinJobAction) []byte {
+	if d.Network == nil {
+		return Err(account.Unavailable.Code(), nil)
+	}
+	api, err := account.NewClient(d.Network)
+	if err != nil {
+		return Err(accountAccessTokenError(err), nil)
+	}
+	defer api.Close()
+	access, err := communityStoreAccessToken(r.Ctx, d.Rust, *request.SessionStore, nil)
+	if err != nil {
+		return accountDetailedError(err)
+	}
+	call := func(token string) (any, error) {
+		switch action.Operation {
+		case "create":
+			return api.CreateAiSkinJob(r.Ctx, action.Prompt, token)
+		case "get":
+			return api.GetAiSkinJob(r.Ctx, action.ID, token)
+		default:
+			return nil, api.DeleteAiSkinJob(r.Ctx, action.ID, token)
+		}
+	}
+	value, err := call(access.AccessToken)
+	if failure, ok := err.(account.Failure); ok && failure.IsUnauthorized() {
+		replacement, replacementErr := communityStoreAccessToken(r.Ctx, d.Rust, *request.SessionStore, &access.AccessToken)
+		if replacementErr != nil {
+			return accountDetailedError(replacementErr)
+		}
+		if replacement.UserID != access.UserID {
+			return Err("account_cancelled", nil)
+		}
+		value, err = call(replacement.AccessToken)
+	}
+	if err != nil {
+		return accountDetailedError(err)
 	}
 	if action.Operation == "delete" {
 		return OK(nil)
