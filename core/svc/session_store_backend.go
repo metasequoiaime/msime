@@ -27,14 +27,22 @@ func newHostSessionPair(ctx context.Context, d *Deps, store uint64) (*account.Ba
 	if err != nil {
 		return nil, nil, nil, nil, err
 	}
-	backend, locks, err := newSessionStoreBackend(ctx, d.Rust, store)
+	signedIn, anonymous, backend, err := newHostSessionPairWithAPI(ctx, d, store, api)
 	if err != nil {
 		api.Close()
 		return nil, nil, nil, nil, err
 	}
+	return api, signedIn, anonymous, backend, nil
+}
+
+func newHostSessionPairWithAPI(ctx context.Context, d *Deps, store uint64, api *account.BackendClient) (*account.Session, *account.Session, *sessionStoreBackend, error) {
+	backend, locks, err := newSessionStoreBackend(ctx, d.Rust, store)
+	if err != nil {
+		return nil, nil, nil, err
+	}
 	signedIn := account.NewSession(api, account.NewHostSessionStorage(backend, account.AccountSlot, locks))
 	anonymous := account.NewSession(api, account.NewHostSessionStorage(backend, account.AnonymousSlot, locks))
-	return api, signedIn, anonymous, backend, nil
+	return signedIn, anonymous, backend, nil
 }
 
 func newSessionStoreBackend(ctx context.Context, rust router.Caller, store uint64) (*sessionStoreBackend, *account.HostStoreLocks, error) {

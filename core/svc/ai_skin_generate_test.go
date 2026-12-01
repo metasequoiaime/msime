@@ -8,8 +8,13 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
+
+	"msime/core/account"
+	"uuid"
 )
 
 func TestAiSkinGenerateValidatesInGoBeforeNetwork(t *testing.T) {
@@ -82,35 +87,111 @@ func TestAiSkinGenerateRunsDirectoryPipelineInGo(t *testing.T) {
 	}
 }
 
-func TestAiSkinGenerateUsesRustOnlyForSessionToken(t *testing.T) {
+func TestAiSkinGenerateUsesSessionStoreWireForSessionStorage(t *testing.T) {
+	rust := &aiSkinSessionStoreRustFake{}
+	backend, locks, err := newSessionStoreBackend(context.Background(), rust, 7)
+	if err != nil {
+		t.Fatal(err)
+	}
+	accountStore := account.NewHostSessionStorage(backend, account.AccountSlot, locks)
+	id := uuid.MustParse("11111111-1111-4111-8111-111111111111")
+	if err := accountStore.Save(account.SavedSession{
+		SessionID:       &id,
+		ExpiresAtUnixMS: uint64(time.Now().Add(time.Hour).UnixMilli()),
+		Tokens: account.Tokens{
+			AccessToken:  strings.Repeat("a", 64),
+			RefreshToken: strings.Repeat("b", 64),
+			TokenType:    "Bearer",
+			ExpiresIn:    900,
+			User:         account.User{ID: "synthetic-user"},
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	var created atomic.Int32
+	artwork := base64.StdEncoding.EncodeToString([]byte("\x89PNG\r\n\x1a\nsynthetic"))
 	network := pluginInstallTestNetwork(t, func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case r.Method == http.MethodGet && r.URL.Path == "/v1/models":
 			_, _ = io.WriteString(w, `{"data":[{"id":"synthetic-model"}],"default_model":"synthetic-model"}`)
 		case r.Method == http.MethodPost && r.URL.Path == "/v1/chat/completions":
-			_, _ = io.WriteString(w, `{"choices":[]}`)
+			body, _ := json.Marshal(map[string]any{"choices": []any{map[string]any{"message": map[string]string{"role": "assistant", "content": aiSkinTestPlans()}}}})
+			_, _ = w.Write(body)
+		case r.Method == http.MethodPost && r.URL.Path == "/v1/skins/jobs":
+			id := strings.Repeat("a", 47) + string(rune('1'+created.Add(1)))
+			_, _ = io.WriteString(w, `{"id":"`+id+`","state":"running"}`)
+		case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/v1/skins/jobs/"):
+			id := strings.TrimPrefix(r.URL.Path, "/v1/skins/jobs/")
+			_, _ = io.WriteString(w, `{"id":"`+id+`","state":"succeeded","artwork":{"b64_json":"`+artwork+`","mime_type":"image/png","width":512,"height":512}}`)
+		case r.Method == http.MethodDelete && strings.HasPrefix(r.URL.Path, "/v1/skins/jobs/"):
+			w.WriteHeader(http.StatusNoContent)
 		default:
 			t.Fatalf("unexpected session-store AI skin request: %s %s", r.Method, r.URL.Path)
 		}
 	})
-	fallback := &aiSkinTokenRustFake{}
-	raw := aiSkinGenerate(&Request{Ctx: context.Background(), Method: "ai_skin_generate", Params: []byte(`{"session_store":7,"request_id":"synthetic-store","prompt":"合成描述"}`)}, &Deps{Network: network, Rust: fallback})
-	if string(raw) != `{"error":"account_unavailable","ok":false}` || !fallback.called("account_access_token") || fallback.called("ai_skin_generate") {
-		t.Fatalf("response=%s calls=%v", raw, fallback.calls)
+	raw := aiSkinGenerate(&Request{Ctx: context.Background(), Method: "ai_skin_generate", Params: []byte(`{"session_store":7,"request_id":"synthetic-store","prompt":"合成描述"}`)}, &Deps{Network: network, Rust: rust})
+	if !strings.Contains(string(raw), `"ok":true`) || strings.Count(string(raw), `"artwork"`) != 3 || !rust.called("session_store") || rust.called("account_access_token") || rust.called("ai_skin_generate") {
+		t.Fatalf("response=%s calls=%v", raw, rust.calls)
 	}
 }
 
-type aiSkinTokenRustFake struct{ calls []string }
+type aiSkinSessionStoreRustFake struct {
+	mu    sync.Mutex
+	calls []string
+	items map[account.SessionStoreItem][]byte
+}
 
-func (f *aiSkinTokenRustFake) Call(_ context.Context, method string, _ []byte) ([]byte, error) {
+func (f *aiSkinSessionStoreRustFake) Call(_ context.Context, method string, params []byte) ([]byte, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.calls = append(f.calls, method)
-	if method != "account_access_token" {
+	if method != "session_store" {
 		return nil, errors.New("unexpected Rust method")
 	}
-	return []byte(`{"ok":true,"value":{"access_token":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","user_id":"synthetic-user","anonymous":false}}`), nil
+	var request struct {
+		Action struct {
+			Operation string                   `json:"operation"`
+			Item      account.SessionStoreItem `json:"item"`
+			Bytes     string                   `json:"bytes_base64"`
+		} `json:"action"`
+	}
+	if err := json.Unmarshal(params, &request); err != nil {
+		return nil, err
+	}
+	if f.items == nil {
+		f.items = make(map[account.SessionStoreItem][]byte)
+	}
+	switch request.Action.Operation {
+	case "info":
+		return []byte(`{"ok":true,"value":{"layout":0,"shared":true}}`), nil
+	case "read":
+		data := f.items[request.Action.Item]
+		if data == nil {
+			return []byte(`{"ok":true,"value":{"bytes_base64":null}}`), nil
+		}
+		return []byte(`{"ok":true,"value":{"bytes_base64":"` + base64.StdEncoding.EncodeToString(data) + `"}}`), nil
+	case "write":
+		data, err := base64.StdEncoding.DecodeString(request.Action.Bytes)
+		if err != nil {
+			return nil, err
+		}
+		f.items[request.Action.Item] = data
+		return []byte(`{"ok":true,"value":{"outcome":"written"}}`), nil
+	case "remove":
+		delete(f.items, request.Action.Item)
+		return []byte(`{"ok":true,"value":null}`), nil
+	case "lock":
+		return []byte(`{"ok":true,"value":{"token":1}}`), nil
+	case "unlock":
+		return []byte(`{"ok":true,"value":null}`), nil
+	default:
+		return []byte(`{"ok":false,"error":"invalid_session_store"}`), nil
+	}
 }
 
-func (f *aiSkinTokenRustFake) called(method string) bool {
+func (f *aiSkinSessionStoreRustFake) called(method string) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	for _, value := range f.calls {
 		if value == method {
 			return true

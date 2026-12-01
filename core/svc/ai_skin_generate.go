@@ -117,18 +117,13 @@ func aiSkinGenerate(r *Request, d *Deps) []byte {
 		return aiSkinErrorResponse(err)
 	}
 	defer finish()
-	authenticate, err := aiSkinAuthenticatorFor(d, api, request)
+	authenticate, ensureAnonymous, err := aiSkinAuthenticatorFor(ctx, d, api, request)
 	if err != nil {
 		return aiSkinErrorResponse(err)
 	}
 	access, err := authenticate(ctx, nil)
 	if err == account.Unauthorized {
-		var ensureErr error
-		if request.Directory != nil {
-			ensureErr = account.EnsureAnonymousAccountWith(ctx, api, *request.Directory)
-		} else {
-			ensureErr = aiSkinEnsureAnonymous(ctx, d.Rust, *request.SessionStore)
-		}
+		ensureErr := ensureAnonymous(ctx)
 		if ensureErr != nil {
 			return aiSkinErrorResponse(ensureErr)
 		}
@@ -166,23 +161,35 @@ func aiSkinGenerate(r *Request, d *Deps) []byte {
 	return OK(proposals)
 }
 
-func aiSkinAuthenticatorFor(d *Deps, api *account.BackendClient, request aiSkinGenerateRequest) (aiSkinAuthenticator, error) {
+func aiSkinAuthenticatorFor(ctx context.Context, d *Deps, api *account.BackendClient, request aiSkinGenerateRequest) (aiSkinAuthenticator, func(context.Context) error, error) {
 	if request.SessionStore != nil {
-		return func(ctx context.Context, rejected *string) (account.SharedAccessToken, error) {
-			return aiSkinStoreAccessToken(ctx, d.Rust, *request.SessionStore, rejected)
-		}, nil
+		signedIn, anonymous, backend, err := newHostSessionPairWithAPI(ctx, d, *request.SessionStore, api)
+		if err != nil {
+			return nil, nil, err
+		}
+		authenticate := func(ctx context.Context, rejected *string) (account.SharedAccessToken, error) {
+			return account.SharedAccessTokenIn(ctx, signedIn, anonymous, rejected, nil)
+		}
+		ensureAnonymous := func(ctx context.Context) error {
+			return account.EnsureAnonymousAccountIn(ctx, anonymous, backend)
+		}
+		return authenticate, ensureAnonymous, nil
 	}
 	if request.Directory == nil {
-		return nil, account.Invalid
+		return nil, nil, account.Invalid
 	}
 	signedIn := account.NewSession(api, account.NewFileSessionStorage(*request.Directory, account.NativeLayout))
 	anonymous := account.NewSession(api, account.NewAnonymousSessionStorage(*request.Directory))
 	if _, err := signedIn.Status(); err != nil && err != account.Unauthorized {
-		return nil, err
+		return nil, nil, err
 	}
-	return func(ctx context.Context, rejected *string) (account.SharedAccessToken, error) {
+	authenticate := func(ctx context.Context, rejected *string) (account.SharedAccessToken, error) {
 		return account.SharedAccessTokenIn(ctx, signedIn, anonymous, rejected, nil)
-	}, nil
+	}
+	ensureAnonymous := func(ctx context.Context) error {
+		return account.EnsureAnonymousAccountWith(ctx, api, *request.Directory)
+	}
+	return authenticate, ensureAnonymous, nil
 }
 
 func aiSkinAuthenticated[T any](ctx context.Context, api *account.BackendClient, authenticate aiSkinAuthenticator, userID string, operation func(*account.BackendClient, string) (T, error)) (T, error) {
@@ -209,38 +216,6 @@ func aiSkinAuthenticated[T any](ctx context.Context, api *account.BackendClient,
 		return zero, err
 	}
 	return value, nil
-}
-
-func aiSkinStoreAccessToken(ctx context.Context, rust interface {
-	Call(context.Context, string, []byte) ([]byte, error)
-}, store uint64, rejected *string) (account.SharedAccessToken, error) {
-	var zero account.SharedAccessToken
-	if rust == nil || store == 0 {
-		return zero, aiSkinCodeError(wire.CodeHostUnavailable)
-	}
-	request := map[string]any{"session_store": store}
-	if rejected != nil {
-		request["rejected_token"] = *rejected
-	}
-	params, err := json.Marshal(request)
-	if err != nil {
-		return zero, account.Invalid
-	}
-	answer, err := rust.Call(ctx, "account_access_token", params)
-	if err != nil {
-		return zero, account.Unavailable
-	}
-	envelope, err := wire.ParseEnvelope(answer)
-	if err != nil {
-		return zero, account.Unavailable
-	}
-	if !envelope.OK {
-		return zero, aiSkinAccountError(envelope.Err.Code)
-	}
-	if json.Unmarshal(envelope.Value, &zero) != nil || zero.AccessToken == "" || zero.UserID == "" {
-		return zero, account.Unavailable
-	}
-	return zero, nil
 }
 
 func aiSkinEnsureAnonymous(ctx context.Context, rust interface {
