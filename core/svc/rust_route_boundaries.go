@@ -61,12 +61,17 @@ type dictionarySyncProbeAction struct {
 	TrustRemote bool   `json:"trust_remote"`
 }
 
-func dictionarySyncProbe(r *Request, network *netx.Service, action dictionarySyncProbeAction) []byte {
+func dictionarySyncProbe(r *Request, network *netx.Service, directory string, action dictionarySyncProbeAction) []byte {
 	if action.URL == "" || action.Username == "" || action.Password == "" {
 		return Err("invalid_dictionary_sync", nil)
 	}
 	if err := webdav.ProbeDictionary(r.Ctx, network, action.URL, action.Username, action.Password); err != nil {
 		return Err(dictionarySyncProbeError(err), nil)
+	}
+	if action.TrustRemote {
+		if err := dictionarySyncTrustRemote(directory); err != nil {
+			return Err("dictionary_sync_storage", nil)
+		}
 	}
 	return OK(map[string]any{})
 }
@@ -101,8 +106,8 @@ func dictionarySyncBoundary(r *Request, d *Deps) []byte {
 		return Err("invalid_dictionary_sync", nil)
 	}
 	var action dictionarySyncProbeAction
-	if sjson.Unmarshal(request.Action, &action) == nil && action.Operation == "probe" && !action.TrustRemote {
-		return dictionarySyncProbe(r, d.Network, action)
+	if sjson.Unmarshal(request.Action, &action) == nil && action.Operation == "probe" {
+		return dictionarySyncProbe(r, d.Network, request.AccountDirectory, action)
 	}
 	if d.Rust == nil {
 		return Err(wire.CodeHostUnavailable, nil)
