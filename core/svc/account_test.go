@@ -1270,13 +1270,13 @@ func TestAccountUploadAvatarSessionStoreUsesGo(t *testing.T) {
 	}
 }
 
-func TestAccountUnsupportedOperationFallsBackToRust(t *testing.T) {
+func TestAccountStatusSessionStoreWithoutNetworkReportsUnavailable(t *testing.T) {
 	raw := accountRequestCall(&Request{
 		Ctx:    context.Background(),
 		Method: "account",
 		Params: []byte(`{"session_store":7,"action":{"operation":"status"}}`),
 	}, &Deps{})
-	if string(raw) != `{"error":"host_unavailable","ok":false}` {
+	if string(raw) != `{"error":"account_unavailable","ok":false}` {
 		t.Fatalf("response=%s", raw)
 	}
 }

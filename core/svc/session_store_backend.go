@@ -19,6 +19,24 @@ type sessionStoreBackend struct {
 	shared bool
 }
 
+func newHostSessionPair(ctx context.Context, d *Deps, store uint64) (*account.BackendClient, *account.Session, *account.Session, *sessionStoreBackend, error) {
+	if d.Network == nil {
+		return nil, nil, nil, nil, account.Unavailable
+	}
+	api, err := account.NewClient(d.Network)
+	if err != nil {
+		return nil, nil, nil, nil, err
+	}
+	backend, locks, err := newSessionStoreBackend(ctx, d.Rust, store)
+	if err != nil {
+		api.Close()
+		return nil, nil, nil, nil, err
+	}
+	signedIn := account.NewSession(api, account.NewHostSessionStorage(backend, account.AccountSlot, locks))
+	anonymous := account.NewSession(api, account.NewHostSessionStorage(backend, account.AnonymousSlot, locks))
+	return api, signedIn, anonymous, backend, nil
+}
+
 func newSessionStoreBackend(ctx context.Context, rust router.Caller, store uint64) (*sessionStoreBackend, *account.HostStoreLocks, error) {
 	if rust == nil || store == 0 {
 		return nil, nil, account.Unavailable

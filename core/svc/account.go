@@ -437,6 +437,9 @@ func accountRequestCallWithHost(r *Request, d *Deps, c *wire.Core) []byte {
 	if request.SessionStore != nil && operation.Operation == "diagnostics_upload" {
 		return accountDiagnosticsUploadStoreCall(r, d, request.Action, *request.SessionStore)
 	}
+	if request.SessionStore != nil && (operation.Operation == "logout" || operation.Operation == "forget" || operation.Operation == "ensure_anonymous") {
+		return accountSessionStoreCall(r, d, request.Action, *request.SessionStore, operation.Operation)
+	}
 	if request.SessionStore != nil && (operation.Operation == "qq_links" || operation.Operation == "qq_link_redeem" || operation.Operation == "qq_link_delete") {
 		return accountQqStoreCall(r.Ctx, d, request.Action, *request.SessionStore, operation.Operation)
 	}

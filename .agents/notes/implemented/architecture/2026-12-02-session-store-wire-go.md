@@ -8,7 +8,7 @@ Go 核心已经接管 `session_store` 的普通账号网络操作，但云剪贴
 
 ## Decision
 
-在 host-api dispatcher 增加 `session_store` 内部 wire 方法，暴露注册存储的元信息、读写、删除和锁操作。Go 实现 `SessionStoreBackend` 适配器，通过现有 Rust fallback 调用这些原语，再用 `HostSessionStorage` 和 `NewSessionWithEngine` 运行云剪贴板 E2E。仅切换 `account_cloud_clipboard` 的非直接 `session_store` 操作，其他会话事务保持原路径。
+在 host-api dispatcher 增加 `session_store` 内部 wire 方法，暴露注册存储的元信息、读写、删除和锁操作。Go 实现 `SessionStoreBackend` 适配器，通过现有 Rust fallback 调用这些原语，再用 `HostSessionStorage` 和 `NewSessionWithEngine` 运行云剪贴板 E2E。账号注销、忘记账号和匿名账号注册也复用同一对宿主会话对象，其他会话事务保持原路径。
 
 ## Alternatives considered
 
@@ -16,7 +16,7 @@ Go 核心已经接管 `session_store` 的普通账号网络操作，但云剪贴
 
 ## Consequences
 
-Go 可读取和更新宿主注入的账号、匿名和剪贴板 keystore 槽，并复用已有 E2E 驱动。wire 原语只在进程内 dispatcher 暴露，不改变 C 注册 ABI。
+Go 可读取和更新宿主注入的账号、匿名和剪贴板 keystore 槽，并复用已有 E2E 驱动及会话事务。wire 原语只在进程内 dispatcher 暴露，不改变 C 注册 ABI。
 
 ## Verification
 
