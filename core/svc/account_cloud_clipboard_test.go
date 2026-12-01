@@ -3,6 +3,7 @@ package svc
 import (
 	"context"
 	"encoding/json"
+	"net/http"
 	"testing"
 
 	"msime/core/netx"
@@ -25,20 +26,32 @@ func TestAccountCloudClipboardRejectsInvalidActionBeforeFallback(t *testing.T) {
 	}
 }
 
-func TestAccountCloudClipboardKeepsSessionStoreOnRust(t *testing.T) {
+func TestAccountCloudClipboardKeepsNonDirectSessionStoreOnRust(t *testing.T) {
 	fallback := wire.New(wire.Options{})
 	defer fallback.Close()
 	method := wire.Method{Name: "account_cloud_clipboard", Shape: wire.ShapeBuf, Args: []wire.Arg{{Name: "request", Enc: wire.EncJSON}}}
-	fallback.Handle(method, func(context.Context, json.RawMessage) (any, error) {
-		return map[string]string{"owner": "rust"}, nil
-	})
+	fallback.Handle(method, func(context.Context, json.RawMessage) (any, error) { return map[string]string{"owner": "rust"}, nil })
 	raw := accountCloudClipboard(&Request{
 		Ctx:    context.Background(),
 		Method: "account_cloud_clipboard",
-		Params: []byte(`{"session_store":7,"action":{"operation":"set_enabled","enabled":false}}`),
+		Params: []byte(`{"session_store":7,"action":{"operation":"list","search":""}}`),
 	}, &Deps{Rust: fallback})
 	if string(raw) != `{"ok":true,"value":{"owner":"rust"}}` {
 		t.Fatalf("response=%s", raw)
+	}
+}
+
+func TestAccountCloudClipboardDirectSessionStoreUsesGoHTTP(t *testing.T) {
+	network := pluginInstallTestNetwork(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPut || r.URL.Path != "/v1/users/me/clipboard/settings" {
+			t.Fatalf("unexpected clipboard request: %s %s", r.Method, r.URL.Path)
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	rust := &communityStoreRustFake{}
+	raw := accountCloudClipboard(&Request{Ctx: context.Background(), Method: "account_cloud_clipboard", Params: []byte(`{"session_store":7,"action":{"operation":"set_enabled","enabled":false}}`)}, &Deps{Network: network, Rust: rust})
+	if string(raw) != `{"ok":true,"value":{"enabled":false}}` || !rust.called("account_access_token") {
+		t.Fatalf("response=%s calls=%v", raw, rust.calls)
 	}
 }
 

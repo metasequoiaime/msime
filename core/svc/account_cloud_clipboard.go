@@ -70,7 +70,10 @@ func accountCloudClipboard(r *Request, d *Deps) []byte {
 	if sjson.Unmarshal(request.Action, &action) != nil || !accountCloudClipboardActionValid(action) {
 		return Err(account.Invalid.Code(), nil)
 	}
-	if request.Directory == nil || request.SessionStore != nil {
+	if request.Directory == nil {
+		if request.SessionStore != nil && accountCloudClipboardDirectOperation(action.Operation) {
+			return accountCloudClipboardStoreDirect(r, d, action, *request.SessionStore)
+		}
 		return accountCloudClipboardRust(r, d.Rust)
 	}
 	if d.Network == nil {
@@ -107,6 +110,45 @@ func accountCloudClipboard(r *Request, d *Deps) []byte {
 	}
 	deviceName := accountCloudClipboardDeviceName(request.DeviceName)
 	return accountCloudClipboardRun(r.Ctx, session, action, deviceName)
+}
+
+func accountCloudClipboardStoreDirect(r *Request, d *Deps, action accountCloudClipboardAction, store uint64) []byte {
+	if d.Network == nil {
+		return Err(account.Unavailable.Code(), nil)
+	}
+	api, err := account.NewClient(d.Network)
+	if err != nil {
+		return Err(accountAccessTokenError(err), nil)
+	}
+	defer api.Close()
+	access, err := communityStoreAccessToken(r.Ctx, d.Rust, store, nil)
+	if err != nil {
+		return Err(accountCloudClipboardErrorCode(err), nil)
+	}
+	var value any
+	switch action.Operation {
+	case "delete":
+		err = api.DeleteClipboard(r.Ctx, action.ID, access.AccessToken)
+		value = struct{}{}
+	case "set_enabled":
+		err = api.SetClipboardEnabled(r.Ctx, *action.Enabled, access.AccessToken)
+		value = map[string]bool{"enabled": *action.Enabled}
+	case "pin":
+		err = api.PinClipboard(r.Ctx, *action.ID, *action.Pinned, access.AccessToken)
+		value = struct{}{}
+	case "set_retention":
+		err = api.SetClipboardRetention(r.Ctx, *action.Days, access.AccessToken)
+		value = map[string]uint32{"retention_days": *action.Days}
+	case "clear":
+		err = api.DeleteClipboard(r.Ctx, nil, access.AccessToken)
+		value = struct{}{}
+	default:
+		return accountCloudClipboardRust(r, d.Rust)
+	}
+	if err != nil {
+		return Err(accountCloudClipboardErrorCode(err), nil)
+	}
+	return OK(value)
 }
 
 func accountCloudClipboardRust(r *Request, rust router.Caller) []byte {
