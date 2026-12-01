@@ -103,6 +103,29 @@ func Probe(ctx context.Context, network *netx.Service, rawURL, username, passwor
 	return nil
 }
 
+// ProbeDictionary 验证「我的词条」网盘密钥串所需的 WebDAV 目录语义。
+// 它只测试 `msime-dictionary/keyring/`，不会触碰云剪贴板的目录，也不修改本机同步状态。
+func ProbeDictionary(ctx context.Context, network *netx.Service, rawURL, username, password string) error {
+	if !prefs.ValidRelayURL(rawURL) || !prefs.ValidWebDavUsername(username) || !prefs.ValidWebDavPassword(password) {
+		return &CodeError{Code: "relay_not_configured"}
+	}
+	if network == nil {
+		return &CodeError{Code: "relay_unavailable"}
+	}
+	c, err := newClient(network, rawURL, username, password)
+	if err != nil {
+		return &CodeError{Code: "relay_unavailable"}
+	}
+	defer c.close()
+	if _, err := c.mkcol(ctx, "msime-dictionary/"); err != nil {
+		return &CodeError{Code: errorCode(err)}
+	}
+	if err := c.probeAt(ctx, "msime-dictionary/keyring/"); err != nil {
+		return &CodeError{Code: errorCode(err)}
+	}
+	return nil
+}
+
 func errorCode(err error) string {
 	switch {
 	case errors.Is(err, errUnauthorized):
@@ -246,14 +269,19 @@ func retryAfter(value string) time.Duration {
 }
 
 func (c *client) probe(ctx context.Context) error {
-	if _, err := c.mkcol(ctx, rootPath); err != nil {
+	return c.probeAt(ctx, rootPath)
+}
+
+func (c *client) probeAt(ctx context.Context, root string) error {
+	root = strings.Trim(root, "/") + "/"
+	if _, err := c.mkcol(ctx, root); err != nil {
 		return err
 	}
 	suffix, err := randomHex(8)
 	if err != nil {
 		return errUnavailable
 	}
-	dir := probePrefix + suffix + "/"
+	dir := root + probePrefix + suffix + "/"
 	created, err := c.mkcol(ctx, dir)
 	if err != nil {
 		return err

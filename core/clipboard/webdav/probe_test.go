@@ -150,6 +150,25 @@ func TestProbeChecksExclusiveCreationAndTrustsCurrentState(t *testing.T) {
 	}
 }
 
+func TestProbeDictionaryUsesItsOwnKeyringRoot(t *testing.T) {
+	dav := newProbeDAV()
+	server, network := probeServer(t, dav)
+	defer network.Close()
+	if err := ProbeDictionary(context.Background(), network, server.URL+"/dav/", "synthetic-user", "synthetic-password"); err != nil {
+		t.Fatal(err)
+	}
+	dav.mu.Lock()
+	defer dav.mu.Unlock()
+	if !dav.directories["msime-dictionary"] || !dav.directories["msime-dictionary/keyring"] {
+		t.Fatalf("dictionary probe roots = %#v", dav.directories)
+	}
+	for name := range dav.files {
+		if !strings.HasPrefix(name, "msime-dictionary/keyring/") {
+			t.Fatalf("probe wrote outside dictionary keyring: %s", name)
+		}
+	}
+}
+
 func TestProbeMapsConfigurationAndServerFailures(t *testing.T) {
 	if err := Probe(context.Background(), netx.NewService(netx.Options{}), "http://dav.example.test/dav", "synthetic-user", "synthetic-password", ""); err == nil || err.(*CodeError).Code != "relay_not_configured" {
 		t.Fatalf("remote HTTP config = %v", err)

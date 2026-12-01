@@ -152,3 +152,14 @@ func TestRemainingRustRoutesReportUnavailableWithoutFallback(t *testing.T) {
 		t.Fatalf("dictionary_sync = %s", raw)
 	}
 }
+
+func TestDictionarySyncProbeWithoutNetworkDoesNotUseRust(t *testing.T) {
+	fake := &remainingRustFake{}
+	raw := dictionarySyncBoundary(&Request{
+		Ctx: context.Background(), Method: "dictionary_sync",
+		Params: []byte(`{"host_options":"/synthetic/options.json","account_directory":"/synthetic/account","action":{"operation":"probe","url":"https://dav.example.test/dav","username":"synthetic@example.test","password":"synthetic-password"}}`),
+	}, &Deps{Rust: fake})
+	if string(raw) != `{"error":"dictionary_sync_unavailable","ok":false}` || fake.called("dictionary_sync") {
+		t.Fatalf("probe response=%s rust=%v", raw, fake.called("dictionary_sync"))
+	}
+}
