@@ -6,6 +6,7 @@ import (
 
 	"msime/core/account"
 	"msime/core/base/serde"
+	"msime/core/base/sjson"
 	"msime/core/router"
 	"msime/core/wire"
 )
@@ -58,6 +59,50 @@ func communityStoreReport(r *Request, d *Deps, raw []byte, store uint64) []byte 
 		return Err(account.Unavailable.CommunityCode(), nil)
 	}
 	return OK(nil)
+}
+
+func communityStoreModeration(r *Request, d *Deps, raw []byte, store uint64) []byte {
+	var action struct {
+		Operation string `json:"operation"`
+		Kind      string `json:"kind"`
+		ID        string `json:"id"`
+	}
+	if sjson.Unmarshal(raw, &action) != nil || action.Operation == "report" {
+		return Err("community_invalid", nil)
+	}
+	if d.Network == nil {
+		return Err(account.Unavailable.CommunityCode(), nil)
+	}
+	api, err := account.NewClient(d.Network)
+	if err != nil {
+		return Err(account.Unavailable.CommunityCode(), nil)
+	}
+	defer api.Close()
+	access, err := communityStoreAccessToken(r.Ctx, d.Rust, store, nil)
+	if err != nil {
+		return communityStoreReportError(err)
+	}
+	if access.Anonymous {
+		return Err(account.Unauthorized.CommunityCode(), nil)
+	}
+	var value any
+	switch action.Operation {
+	case "block":
+		value, err = api.BlockCommunityAuthorWithToken(r.Ctx, access.AccessToken, action.Kind, action.ID)
+	case "block_list":
+		value, err = api.CommunityBlocksWithToken(r.Ctx, access.AccessToken)
+	case "unblock":
+		err = api.UnblockCommunityAuthorWithToken(r.Ctx, access.AccessToken, action.ID)
+	default:
+		return Err("community_invalid", nil)
+	}
+	if err != nil {
+		return communityStoreReportError(err)
+	}
+	if value == nil {
+		return OK(nil)
+	}
+	return OK(value)
 }
 
 type communityStoreAccess struct {
@@ -120,8 +165,5 @@ func communityStoreEnsureAnonymous(ctx context.Context, rust router.Caller, stor
 }
 
 func communityStoreReportError(err error) []byte {
-	if classified, ok := err.(account.Error); ok {
-		return Err(classified.CommunityCode(), nil)
-	}
-	return Err(account.Unavailable.CommunityCode(), nil)
+	return Err(communityErrorCode(err), nil)
 }

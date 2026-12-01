@@ -8,7 +8,7 @@ Status: implemented
 
 ## Decision
 
-`session_store` 模式的 `report` 在 Go 中解析并校验举报内容，使用 Rust 的 `account_access_token` 和 `ensure_anonymous` 作为宿主存储令牌桥接，再由 Go 发起 `/v1/community/reports` 请求。社区的其他 `session_store` 操作继续保留 Rust，目录模式的既有共享令牌刷新路径不变。
+`session_store` 模式的 `report`、作者屏蔽列表、屏蔽和解除屏蔽在 Go 中解析并校验，使用 Rust 的 `account_access_token` 和 `ensure_anonymous` 作为宿主存储令牌桥接，再由 Go 发起对应的社区请求。其他 `session_store` 操作继续保留 Rust，目录模式的既有共享令牌刷新路径不变。
 
 ## Alternatives considered
 
@@ -16,7 +16,7 @@ Status: implemented
 
 ## Consequences
 
-移动 Go 设置宿主的举报网络请求和错误映射与桌面统一，宿主注入存储的读写仍集中在 Rust 账号入口。其他社区操作和直接调用原生 ABI 的旧宿主行为保持不变。
+移动 Go 设置宿主的举报和作者屏蔽网络请求、错误映射与桌面统一，宿主注入存储的读写仍集中在 Rust 账号入口。其他社区操作和直接调用原生 ABI 的旧宿主行为保持不变。
 
 ## Verification
 

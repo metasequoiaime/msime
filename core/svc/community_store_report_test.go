@@ -27,6 +27,32 @@ func TestCommunityStoreReportUsesGoHTTPWithRustTokenBridge(t *testing.T) {
 	}
 }
 
+func TestCommunityStoreModerationUsesGoHTTP(t *testing.T) {
+	network := pluginInstallTestNetwork(t, func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Method == http.MethodPost && r.URL.Path == "/v1/community/blocks":
+			_, _ = io.WriteString(w, `{"block":{"id":"22222222-2222-4222-8222-222222222222","name":"合成作者","created_at":"2026-01-01T00:00:00Z"}}`)
+		case r.Method == http.MethodGet && r.URL.Path == "/v1/community/blocks":
+			_, _ = io.WriteString(w, `{"items":[]}`)
+		case r.Method == http.MethodDelete && r.URL.Path == "/v1/community/blocks/22222222-2222-4222-8222-222222222222":
+			_, _ = io.WriteString(w, `{"blocked":false}`)
+		default:
+			t.Fatalf("unexpected moderation request: %s %s", r.Method, r.URL.Path)
+		}
+	})
+	for _, action := range []string{
+		`{"operation":"block","kind":"skins","id":"11111111-1111-4111-8111-111111111111"}`,
+		`{"operation":"block_list"}`,
+		`{"operation":"unblock","id":"22222222-2222-4222-8222-222222222222"}`,
+	} {
+		rust := &communityStoreRustFake{}
+		raw := communityCall(&Request{Ctx: context.Background(), Method: "community", Params: []byte(`{"session_store":7,"action":` + action + `}`)}, &Deps{Network: network, Rust: rust})
+		if strings.Contains(string(raw), `"host_unavailable"`) || rust.called("community") {
+			t.Fatalf("action=%s response=%s calls=%v", action, raw, rust.calls)
+		}
+	}
+}
+
 type communityStoreRustFake struct{ calls []string }
 
 func (f *communityStoreRustFake) Call(_ context.Context, method string, _ []byte) ([]byte, error) {
