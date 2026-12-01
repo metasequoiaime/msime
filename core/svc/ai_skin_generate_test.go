@@ -88,7 +88,7 @@ func TestAiSkinGenerateRunsDirectoryPipelineInGo(t *testing.T) {
 }
 
 func TestAiSkinGenerateUsesSessionStoreWireForSessionStorage(t *testing.T) {
-	rust := &aiSkinSessionStoreRustFake{}
+	rust := &hostSessionStoreRustFake{}
 	backend, locks, err := newSessionStoreBackend(context.Background(), rust, 7)
 	if err != nil {
 		t.Fatal(err)
@@ -135,13 +135,13 @@ func TestAiSkinGenerateUsesSessionStoreWireForSessionStorage(t *testing.T) {
 	}
 }
 
-type aiSkinSessionStoreRustFake struct {
+type hostSessionStoreRustFake struct {
 	mu    sync.Mutex
 	calls []string
 	items map[account.SessionStoreItem][]byte
 }
 
-func (f *aiSkinSessionStoreRustFake) Call(_ context.Context, method string, params []byte) ([]byte, error) {
+func (f *hostSessionStoreRustFake) Call(_ context.Context, method string, params []byte) ([]byte, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.calls = append(f.calls, method)
@@ -189,7 +189,7 @@ func (f *aiSkinSessionStoreRustFake) Call(_ context.Context, method string, para
 	}
 }
 
-func (f *aiSkinSessionStoreRustFake) called(method string) bool {
+func (f *hostSessionStoreRustFake) called(method string) bool {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	for _, value := range f.calls {

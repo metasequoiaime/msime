@@ -8,7 +8,7 @@ Go 已有流式对话的 SSE 解码、增量事件和请求取消登记，但 `s
 
 ## Decision
 
-`session_store` 模式由 Go 建立流式请求登记，使用 Rust 的 `account_access_token` 和 `ensure_anonymous` 桥接宿主存储令牌，再调用 Go `ChatStreamDetailed`。401 只在同一账号内通过令牌桥接刷新，用户 id 变化时取消结果。增量通过现有 Go job delta 事件发布，`account_chat_cancel` 继续支持 Rust 兼容回退。
+`session_store` 模式由 Go 建立流式请求登记，通过 Go 的 `HostSessionStorage` 读取宿主会话，并用 `session_store` wire 原语访问宿主存储；匿名注册和刷新也复用 Go 的账号生命周期，再调用 Go `ChatStreamDetailed`。401 只在同一账号内通过 Go 会话刷新，用户 id 变化时取消结果。增量通过现有 Go job delta 事件发布，`account_chat_cancel` 继续支持 Rust 兼容回退。
 
 ## Alternatives considered
 
@@ -16,8 +16,8 @@ Go 已有流式对话的 SSE 解码、增量事件和请求取消登记，但 `s
 
 ## Consequences
 
-移动 Go 设置宿主的流式对话与目录模式共用 Go 网络和 SSE 解析，Rust 仍持有宿主存储读写及直接原生 ABI 的兼容路径。取消登记和增量事件由 Go dispatcher 管理。
+移动 Go 设置宿主的流式对话与目录模式共用 Go 网络、会话生命周期和 SSE 解析，Rust 只持有宿主 `session_store` 原语及直接原生 ABI 的兼容路径。取消登记和增量事件由 Go dispatcher 管理。
 
 ## Verification
 
-合成 HTTPS SSE 测试确认 `session_store` 只调用 `account_access_token`，不调用 Rust `account_chat_stream`。提交前运行 `go test ./core/svc ./core/account`、`go test -race ./core/svc ./core/account`、`go vet ./core/svc ./core/account`、`pnpm run verify-notes` 和 `git diff --check`。
+合成 HTTPS SSE 测试确认 `session_store` 通过 `session_store` 原语读取宿主会话，不调用 `account_access_token` 或 Rust `account_chat_stream`。提交前运行定向 Go 测试、race、`go vet ./core/svc ./core/account`、`cargo check -p msime-host-api --quiet`、`pnpm run verify-notes` 和 `git diff --check`。

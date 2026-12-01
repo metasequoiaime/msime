@@ -150,12 +150,16 @@ func accountChatStreamStore(r *Request, d *Deps, request accountChatStreamReques
 		return Err(accountAccessTokenError(err), nil)
 	}
 	defer finish()
-	access, err := communityStoreAccessToken(streamCtx, d.Rust, *request.SessionStore, nil)
+	signedIn, anonymous, backend, err := newHostSessionPairWithAPI(streamCtx, d, *request.SessionStore, api)
+	if err != nil {
+		return Err(accountAccessTokenError(err), nil)
+	}
+	access, err := account.SharedAccessTokenIn(streamCtx, signedIn, anonymous, nil, nil)
 	if err == account.Unauthorized {
-		if ensureErr := aiSkinEnsureAnonymous(streamCtx, d.Rust, *request.SessionStore); ensureErr != nil {
+		if ensureErr := account.EnsureAnonymousAccountIn(streamCtx, anonymous, backend); ensureErr != nil {
 			return Err(accountAccessTokenError(ensureErr), nil)
 		}
-		access, err = communityStoreAccessToken(streamCtx, d.Rust, *request.SessionStore, nil)
+		access, err = account.SharedAccessTokenIn(streamCtx, signedIn, anonymous, nil, nil)
 	}
 	if err != nil {
 		return Err(accountAccessTokenError(err), nil)
@@ -166,7 +170,7 @@ func accountChatStreamStore(r *Request, d *Deps, request accountChatStreamReques
 	}
 	reply, err := api.ChatStreamDetailed(streamCtx, request.Messages, request.Model, access.AccessToken, deltas)
 	if failure, ok := err.(account.Failure); ok && failure.IsUnauthorized() {
-		replacement, replacementErr := communityStoreAccessToken(streamCtx, d.Rust, *request.SessionStore, &access.AccessToken)
+		replacement, replacementErr := account.SharedAccessTokenIn(streamCtx, signedIn, anonymous, &access.AccessToken, nil)
 		if replacementErr != nil {
 			return Err(accountAccessTokenError(replacementErr), nil)
 		}
