@@ -1168,6 +1168,14 @@ func TestAccountGoogleCancelWithoutNetworkDoesNotCallRust(t *testing.T) {
 	}
 }
 
+func TestAccountGoogleLoginWithoutNetworkDoesNotCallRust(t *testing.T) {
+	fallback := &accountRustRecorder{}
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + t.TempDir() + `","action":{"operation":"google_login"}}`)}, &Deps{Rust: fallback})
+	if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
+		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
+	}
+}
+
 func TestAccountAppleChallengeWithoutNetworkDoesNotCallRust(t *testing.T) {
 	fallback := &accountRustRecorder{}
 	raw := accountRequestCall(&Request{
