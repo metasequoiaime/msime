@@ -61,6 +61,12 @@ func cloudDictionary(r *Request, d *Deps, snapshots *cloudSnapshotApplications) 
 		return Err("invalid_cloud_dictionary", nil)
 	}
 	if call.SessionStore != nil {
+		if cloudDictionarySessionStoreFileOperation(operation.Operation) {
+			if operation.Operation == "snapshot_export_file" {
+				return cloudDictionaryExportFile(r, d, call, operation.Operation)
+			}
+			return cloudDictionaryRestoreFile(r, d, call, operation.Operation)
+		}
 		if cloudDictionarySnapshotOperation(operation.Operation) {
 			return cloudDictionaryRust(r, d.Rust)
 		}
@@ -119,7 +125,7 @@ func cloudDictionary(r *Request, d *Deps, snapshots *cloudSnapshotApplications) 
 		}
 		return Err("invalid_cloud_dictionary", nil)
 	}
-	session, closeSession, err := call.openSession(d)
+	session, closeSession, err := call.openSession(r.Ctx, d)
 	if err != nil {
 		return Err(accountCloudDictionaryCode(err), nil)
 	}
@@ -146,7 +152,22 @@ func cloudDictionary(r *Request, d *Deps, snapshots *cloudSnapshotApplications) 
 	return OK(json.RawMessage(value))
 }
 
-func (call cloudDictionaryCall) openSession(d *Deps) (*account.Session, func() error, error) {
+func (call cloudDictionaryCall) openSession(ctx context.Context, d *Deps) (*account.Session, func() error, error) {
+	if call.SessionStore != nil {
+		if d.Network == nil {
+			return nil, nil, account.Unavailable
+		}
+		api, err := account.NewClient(d.Network)
+		if err != nil {
+			return nil, nil, err
+		}
+		signedIn, _, _, err := newHostSessionPairWithAPI(ctx, d, *call.SessionStore, api)
+		if err != nil {
+			api.Close()
+			return nil, nil, err
+		}
+		return signedIn, api.Close, nil
+	}
 	if call.LegacyDirectory != nil {
 		account.AdoptLegacyAccountSession(*call.LegacyDirectory, *call.Directory)
 	}
@@ -169,6 +190,15 @@ func cloudDictionaryOptionsObject(raw json.RawMessage) bool {
 func cloudDictionarySnapshotOperation(operation string) bool {
 	switch operation {
 	case "snapshot_preview", "snapshot_export", "snapshot_restore_preview", "snapshot_restore", "snapshot_restore_native", "snapshot_restore_cancel", "snapshot_choose_restore", "snapshot_enqueue", "snapshot_status", "snapshot_cancel":
+		return true
+	default:
+		return false
+	}
+}
+
+func cloudDictionarySessionStoreFileOperation(operation string) bool {
+	switch operation {
+	case "snapshot_export_file", "snapshot_restore_preview_file", "snapshot_restore_file":
 		return true
 	default:
 		return false

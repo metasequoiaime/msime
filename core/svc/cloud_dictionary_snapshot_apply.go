@@ -95,7 +95,7 @@ func (a *cloudSnapshotApplications) call(r *Request, d *Deps, call cloudDictiona
 		queue:         pathtrust.Join(parent, "dictionary-snapshots"),
 		engineStaging: pathtrust.Join(parent, "dictionary-snapshot-staging"),
 	}
-	session, closeSession, err := call.openSession(d)
+	session, closeSession, err := call.openSession(r.Ctx, d)
 	if err != nil {
 		return Err(accountCloudDictionaryCode(err), nil)
 	}

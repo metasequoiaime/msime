@@ -42,7 +42,7 @@ func cloudDictionaryRestoreFile(r *Request, d *Deps, call cloudDictionaryCall, o
 	if len(path) > 16*1024 || !pathtrust.IsAbs(path) {
 		return Err("invalid_cloud_dictionary", nil)
 	}
-	session, closeSession, err := call.openSession(d)
+	session, closeSession, err := call.openSession(r.Ctx, d)
 	if err != nil {
 		return Err(accountCloudDictionaryCode(err), nil)
 	}

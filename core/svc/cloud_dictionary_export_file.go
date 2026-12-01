@@ -38,7 +38,7 @@ func cloudDictionaryExportFile(r *Request, d *Deps, call cloudDictionaryCall, op
 	if len(destination) > 16*1024 || !pathtrust.IsAbs(destination) {
 		return Err("invalid_cloud_dictionary", nil)
 	}
-	session, closeSession, err := call.openSession(d)
+	session, closeSession, err := call.openSession(r.Ctx, d)
 	if err != nil {
 		return Err(accountCloudDictionaryCode(err), nil)
 	}
