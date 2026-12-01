@@ -8,6 +8,17 @@ type WordKey struct {
 	Word string
 }
 
+// IsSyncedKind 返回 WebDAV 日志这一版实际接受的词库类别。
+// 新世纪五笔可以作为本机词条存在，但尚未加入跨设备同步。
+func IsSyncedKind(kind string) bool {
+	switch kind {
+	case "pinyin", "cantonese", "english", "quick", "wubi", "wubi98":
+		return true
+	default:
+		return false
+	}
+}
+
 func ValidWordKey(key WordKey) bool {
 	if len(key.Code) > 512 || key.Word == "" || len(key.Word) > 4096 || strings.IndexFunc(key.Word, func(r rune) bool {
 		return r < 0x20 && !(key.Kind == "quick" && (r == '\n' || r == '\t')) || r == 0x7f

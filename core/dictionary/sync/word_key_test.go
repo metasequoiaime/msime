@@ -27,3 +27,16 @@ func TestValidWordKeyMatchesSyncKinds(t *testing.T) {
 		}
 	}
 }
+
+func TestIsSyncedKindExcludesTheUnreleasedWubiVariant(t *testing.T) {
+	for _, kind := range []string{"pinyin", "cantonese", "english", "quick", "wubi", "wubi98"} {
+		if !IsSyncedKind(kind) {
+			t.Fatalf("synced kind rejected: %q", kind)
+		}
+	}
+	for _, kind := range []string{"wubixsj", "future"} {
+		if IsSyncedKind(kind) {
+			t.Fatalf("unsynced kind accepted: %q", kind)
+		}
+	}
+}

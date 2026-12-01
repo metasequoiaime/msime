@@ -32,3 +32,14 @@ func PendingWins(record Record, pending Pending, device string) bool {
 	}
 	return pending.Live && !record.Live
 }
+
+// EffectiveLive 返回共享记录叠加本机待发送操作后的存在状态。
+func EffectiveLive(record Record, hasRecord bool, pending Pending, hasPending bool, device string) bool {
+	if !hasRecord {
+		return hasPending && pending.Live
+	}
+	if hasPending && PendingWins(record, pending, device) {
+		return pending.Live
+	}
+	return record.Live
+}
