@@ -1,9 +1,11 @@
 package svc
 
 import (
+	"io"
 	"strings"
 
 	"msime/core/base/serde"
+	"msime/core/base/storage"
 	dictionarysync "msime/core/dictionary/sync"
 )
 
@@ -18,6 +20,14 @@ func dictionarySyncLocalRun(r *Request, d *Deps, request dictionarySyncBoundaryR
 	configURL := strings.TrimRight(options.Preferences.DictionarySyncWebDav.URL, "/")
 	space := dictionarysync.ConfigSpaceID(configURL, options.Preferences.DictionarySyncWebDav.Username)
 	stored, err := dictionarysync.ReadStoredState(request.AccountDirectory)
+	if err != nil {
+		if initial, ok := dictionarySyncInitialState(request, configURL, space); ok {
+			if err := dictionarysync.WriteStoredState(request.AccountDirectory, configURL, space, initial); err != nil {
+				return Err(dictionarysync.ErrorStorage, nil), true
+			}
+			stored, err = dictionarysync.ReadStoredState(request.AccountDirectory)
+		}
+	}
 	if err != nil || stored.Relay != configURL || stored.Space != space {
 		return nil, false
 	}
@@ -60,6 +70,37 @@ func dictionarySyncLocalRun(r *Request, d *Deps, request dictionarySyncBoundaryR
 			"compacted": false, "rejoined": false,
 		},
 	}), true
+}
+
+func dictionarySyncInitialState(request dictionarySyncBoundaryRequest, relay, space string) ([]byte, bool) {
+	private, err := storage.OpenPrivateDirectory(request.AccountDirectory)
+	if err != nil {
+		return nil, false
+	}
+	defer private.Close()
+	file, err := private.OpenFile("cloud-clipboard-relay-keystore")
+	if err != nil {
+		return nil, false
+	}
+	defer file.Close()
+	data, err := io.ReadAll(io.LimitReader(file, dictionarysync.MaxKeystoreFileBytes+1))
+	if err != nil || len(data) > dictionarysync.MaxKeystoreFileBytes {
+		return nil, false
+	}
+	stored, err := dictionarysync.ParseStoredKeystore(data, relay, space)
+	if err != nil {
+		return nil, false
+	}
+	identity, ok := dictionarysync.IdentityFromKeystore(stored.Keystore)
+	if !ok || !identity.Approved {
+		return nil, false
+	}
+	key, ok := dictionarysync.DataKeyFromKeystore(stored.Keystore)
+	if !ok {
+		return nil, false
+	}
+	initial, err := dictionarysync.NewStateBytes(identity.DeviceID, key)
+	return initial, err == nil
 }
 
 func dictionarySyncLocalErrorCode(err error) string {
