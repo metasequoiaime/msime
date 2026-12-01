@@ -43,3 +43,33 @@ func (s *Session) deleteCommunityItem(ctx context.Context, expected *loginGenera
 	})
 	return err
 }
+
+func rateCommunityItemWithToken(ctx context.Context, c *BackendClient, path, token string, id uuid.UUID, stars uint8) error {
+	type rating struct {
+		_     serde.Serde `serde:"CommunityRatingResponse,deny_unknown_fields"`
+		Stars uint8       `serde:"stars" json:"stars"`
+	}
+	if id == uuid.Nil() || stars < 1 || stars > 5 {
+		return Invalid
+	}
+	result, err := requestJSON[rating](ctx, c, http.MethodPut, path+"/"+id.String()+"/rating", &token, rating{Stars: stars}, jsonPolicy(), false)
+	if err == nil && result.Stars != stars {
+		err = Unavailable
+	}
+	return err
+}
+
+func deleteCommunityItemWithToken(ctx context.Context, c *BackendClient, path, token string, id uuid.UUID) error {
+	if id == uuid.Nil() {
+		return Invalid
+	}
+	type deletion struct {
+		_       serde.Serde `serde:"CommunityDeletionResponse,deny_unknown_fields"`
+		Deleted bool        `serde:"deleted"`
+	}
+	result, err := requestJSON[deletion](ctx, c, http.MethodDelete, path+"/"+id.String(), &token, nil, jsonPolicy(), false)
+	if err == nil && !result.Deleted {
+		err = Unavailable
+	}
+	return err
+}
