@@ -19,6 +19,9 @@ func accountStatusStoreCall(ctx context.Context, d *Deps, raw []byte, store uint
 	if err != nil {
 		return Err(accountAccessTokenError(err), nil)
 	}
+	if access.Anonymous {
+		return OK(account.StatusForPage(nil))
+	}
 	api, err := account.NewClient(d.Network)
 	if err != nil {
 		return Err(accountAccessTokenError(err), nil)

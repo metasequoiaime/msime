@@ -1218,6 +1218,22 @@ func TestAccountStatusSessionStoreUsesGo(t *testing.T) {
 	}
 }
 
+func TestAccountStatusSessionStoreAnonymousReturnsEmptyUser(t *testing.T) {
+	network := pluginInstallTestNetwork(t, func(w http.ResponseWriter, r *http.Request) {
+		t.Errorf("anonymous status should not fetch profile: %s", r.URL.Path)
+	})
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"status"}}`)}, &Deps{Network: network, Rust: anonymousAccessRustFake{}})
+	if string(raw) != `{"ok":true,"value":{"user":null}}` {
+		t.Fatalf("response=%s", raw)
+	}
+}
+
+type anonymousAccessRustFake struct{}
+
+func (anonymousAccessRustFake) Call(context.Context, string, []byte) ([]byte, error) {
+	return []byte(`{"ok":true,"value":{"access_token":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","user_id":"anonymous-user","anonymous":true}}`), nil
+}
+
 func TestAccountAvatarSessionStoreUsesGoWithoutAvatar(t *testing.T) {
 	network := pluginInstallTestNetwork(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet || r.URL.Path != "/v1/users/me" {
