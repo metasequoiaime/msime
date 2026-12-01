@@ -260,7 +260,7 @@ func TestDictionarySyncStatusReadsUnjoinedLocalStateInGo(t *testing.T) {
 	preferences.DictionarySyncWebDav.Password = "synthetic-password"
 	options["preferences"] = preferences
 	digest := sha256.Sum256([]byte("webdav\x00https://dav.example.test/dav\x00synthetic@example.test"))
-	state := fmt.Sprintf(`{"relay":"https://dav.example.test/dav","space":"%x","state":{"ledger":null,"outbox":{"word-1":{}},"applied":null,"guard":{"deletions":2},"skew":true,"schedule":{"last_success_ms":123,"last_error":"dictionary_sync_unavailable"}}}`, digest[:16])
+	state := fmt.Sprintf(`{"relay":"https://dav.example.test/dav","space":"%x","state":{"format":1,"device":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","clock":0,"ledger":null,"outbox":[[["quick","word1","合成词"],{"live":true,"hlc":1024}]],"applied":null,"unappliable":[],"acked":0,"retire":[],"keys":[],"guard":{"deletions":2},"cleanup":[],"last_event_at":0,"skew":true,"schedule":{"last_success_ms":123,"last_error":"dictionary_sync_unavailable"}}}`, digest[:16])
 	if err := os.WriteFile(filepath.Join(directory, "dictionary-sync-state"), []byte(state), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -271,6 +271,31 @@ func TestDictionarySyncStatusReadsUnjoinedLocalStateInGo(t *testing.T) {
 	}
 	raw := dictionarySyncBoundary(&Request{Ctx: context.Background(), Method: "dictionary_sync", Params: params}, &Deps{Rust: fallback})
 	want := `{"ok":true,"value":{"approved":false,"budget_wait_until":null,"clock_skew":true,"code":null,"device_id":null,"held_deletions":2,"joined":false,"last_error":"dictionary_sync_unavailable","last_success_ms":123,"pending_apply":0,"pending_upload":1,"words":0}}`
+	if string(raw) != want || fallback.called("dictionary_sync") {
+		t.Fatalf("status = %s, fallback=%v", raw, fallback.called("dictionary_sync"))
+	}
+}
+
+func TestDictionarySyncStatusReadsJoinedLedgerAndPendingApplyInGo(t *testing.T) {
+	directory := t.TempDir()
+	options := dictionaryTestOptions(t)
+	preferences := prefs.DefaultPreferences()
+	preferences.DictionarySyncWebDav.URL = "https://dav.example.test/dav"
+	preferences.DictionarySyncWebDav.Username = "synthetic@example.test"
+	preferences.DictionarySyncWebDav.Password = "synthetic-password"
+	options["preferences"] = preferences
+	digest := sha256.Sum256([]byte("webdav\x00https://dav.example.test/dav\x00synthetic@example.test"))
+	state := fmt.Sprintf(`{"relay":"https://dav.example.test/dav","space":"%x","state":{"format":1,"device":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","clock":0,"ledger":{"epoch":0,"seq":3,"head":"synthetic-head","events":1,"bytes":64,"sealed":null,"key_id":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","generation":0,"lineage":"cccccccccccccccccccccccccccccccc","replica":{"writers":["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],"devices":[],"entries":[["pinyin","ni'hao","你好",2048,0,1,true],["quick","word2","第二词",4096,0,2,true]]}},"outbox":[[["pinyin","ni'hao","你好"],{"live":true,"hlc":3072}]],"applied":[["pinyin","ni'hao","你好"]],"unappliable":[],"acked":0,"retire":[],"keys":[],"guard":null,"cleanup":[],"last_event_at":0,"skew":false,"schedule":{"last_success_ms":456,"last_error":null}}}`, digest[:16])
+	if err := os.WriteFile(filepath.Join(directory, "dictionary-sync-state"), []byte(state), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	fallback := &remainingRustFake{}
+	params, err := json.Marshal(map[string]any{"host_options": options, "account_directory": directory, "action": map[string]any{"operation": "status"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw := dictionarySyncBoundary(&Request{Ctx: context.Background(), Method: "dictionary_sync", Params: params}, &Deps{Rust: fallback})
+	want := `{"ok":true,"value":{"approved":false,"budget_wait_until":null,"clock_skew":false,"code":null,"device_id":null,"held_deletions":null,"joined":true,"last_error":null,"last_success_ms":456,"pending_apply":1,"pending_upload":1,"words":2}}`
 	if string(raw) != want || fallback.called("dictionary_sync") {
 		t.Fatalf("status = %s, fallback=%v", raw, fallback.called("dictionary_sync"))
 	}

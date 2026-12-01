@@ -225,17 +225,437 @@ type dictionarySyncStoredState struct {
 }
 
 type dictionarySyncLocalState struct {
-	Ledger  json.RawMessage            `json:"ledger"`
-	Outbox  map[string]json.RawMessage `json:"outbox"`
-	Applied json.RawMessage            `json:"applied"`
-	Guard   *struct {
-		Deletions int `json:"deletions"`
+	_sjson      sjson.DenyUnknownFields
+	Format      uint32                     `json:"format"`
+	Device      string                     `json:"device"`
+	Clock       uint64                     `json:"clock"`
+	Ledger      *dictionarySyncLedger      `json:"ledger"`
+	Outbox      []dictionarySyncOutboxPair `json:"outbox"`
+	Applied     *[]dictionarySyncTuple     `json:"applied"`
+	Unappliable []json.RawMessage          `json:"unappliable"`
+	Acked       uint64                     `json:"acked"`
+	Retire      []string                   `json:"retire"`
+	Keys        []dictionarySyncDataKey    `json:"keys"`
+	Guard       *struct {
+		_sjson    sjson.DenyUnknownFields
+		Deletions uint64 `json:"deletions"`
 	} `json:"guard"`
-	Skew     bool `json:"skew"`
-	Schedule struct {
-		LastSuccessMS uint64  `json:"last_success_ms"`
-		LastError     *string `json:"last_error"`
+	Cleanup []struct {
+		_sjson    sjson.DenyUnknownFields
+		Epoch     uint64 `json:"epoch"`
+		NotBefore int64  `json:"not_before"`
+	} `json:"cleanup"`
+	LastEventAt int64 `json:"last_event_at"`
+	Skew        bool  `json:"skew"`
+	Schedule    struct {
+		_sjson            sjson.DenyUnknownFields
+		Requests          []uint64 `json:"requests"`
+		AutomaticRequests []uint64 `json:"automatic_requests"`
+		LastChangeMS      uint64   `json:"last_change_ms"`
+		DirtySinceMS      uint64   `json:"dirty_since_ms"`
+		LastPushMS        uint64   `json:"last_push_ms"`
+		LastPullMS        uint64   `json:"last_pull_ms"`
+		Failures          uint32   `json:"failures"`
+		RetryAtMS         uint64   `json:"retry_at_ms"`
+		BusyRetries       uint32   `json:"busy_retries"`
+		ApplyRetryAtMS    uint64   `json:"apply_retry_at_ms"`
+		LastSuccessMS     uint64   `json:"last_success_ms"`
+		LastError         *string  `json:"last_error"`
 	} `json:"schedule"`
+}
+
+type dictionarySyncLedger struct {
+	_sjson     sjson.DenyUnknownFields
+	Epoch      uint64                 `json:"epoch"`
+	Seq        uint64                 `json:"seq"`
+	Head       string                 `json:"head"`
+	Events     uint32                 `json:"events"`
+	Bytes      uint64                 `json:"bytes"`
+	Sealed     *dictionarySyncSeal    `json:"sealed"`
+	KeyID      string                 `json:"key_id"`
+	Generation uint64                 `json:"generation"`
+	Lineage    string                 `json:"lineage"`
+	Replica    *dictionarySyncReplica `json:"replica"`
+}
+
+type dictionarySyncSeal struct {
+	_sjson  sjson.DenyUnknownFields
+	Upgrade *uint32 `json:"upgrade"`
+}
+
+type dictionarySyncReplica struct {
+	_sjson  sjson.DenyUnknownFields
+	Writers []string              `json:"writers"`
+	Devices []dictionarySyncTuple `json:"devices"`
+	Entries []dictionarySyncTuple `json:"entries"`
+}
+
+type dictionarySyncTuple []json.RawMessage
+type dictionarySyncOutboxPair []json.RawMessage
+
+type dictionarySyncRecord struct {
+	Live   bool
+	HLC    uint64
+	Device string
+}
+
+type dictionarySyncPending struct {
+	_sjson sjson.DenyUnknownFields
+	Live   bool   `json:"live"`
+	HLC    uint64 `json:"hlc"`
+}
+
+type dictionarySyncDataKey struct {
+	_sjson     sjson.DenyUnknownFields
+	KeyID      string `json:"key_id"`
+	Event      string `json:"event"`
+	Checkpoint string `json:"checkpoint"`
+}
+
+type dictionarySyncWordKey struct {
+	Kind string
+	Code string
+	Word string
+}
+
+const (
+	dictionarySyncMinHLC = uint64(1 << 10)
+	dictionarySyncMaxHLC = uint64(1<<53) - 1
+)
+
+func dictionarySyncLowerHex(value string, length int) bool {
+	if len(value) != length {
+		return false
+	}
+	for _, ch := range value {
+		if !(ch >= '0' && ch <= '9' || ch >= 'a' && ch <= 'f') {
+			return false
+		}
+	}
+	return true
+}
+
+func dictionarySyncWordKeyFromTuple(tuple dictionarySyncTuple) (dictionarySyncWordKey, bool) {
+	if len(tuple) != 3 {
+		return dictionarySyncWordKey{}, false
+	}
+	var values [3]string
+	for index := range tuple {
+		if sjson.Unmarshal(tuple[index], &values[index]) != nil {
+			return dictionarySyncWordKey{}, false
+		}
+	}
+	key := dictionarySyncWordKey{Kind: values[0], Code: values[1], Word: values[2]}
+	return key, dictionarySyncWordKeyValid(key)
+}
+
+func dictionarySyncWordKeyValid(key dictionarySyncWordKey) bool {
+	if len(key.Code) > 512 || key.Word == "" || len(key.Word) > 4096 || strings.IndexFunc(key.Word, func(r rune) bool {
+		return r < 0x20 && !(key.Kind == "quick" && (r == '\n' || r == '\t')) || r == 0x7f
+	}) >= 0 {
+		return false
+	}
+	var codeOK bool
+	switch key.Kind {
+	case "pinyin":
+		codeOK = key.Code != "" && strings.IndexFunc(key.Code, func(r rune) bool {
+			return !(r >= 'a' && r <= 'z' || r == '\'')
+		}) < 0 && !strings.HasPrefix(key.Code, "'") && !strings.HasSuffix(key.Code, "'") && !strings.Contains(key.Code, "''")
+	case "cantonese":
+		codeOK = key.Code != "" && strings.IndexFunc(key.Code, func(r rune) bool {
+			return !(r >= 'a' && r <= 'z' || r == ' ')
+		}) < 0 && !strings.HasPrefix(key.Code, " ") && !strings.HasSuffix(key.Code, " ") && !strings.Contains(key.Code, "  ")
+		if codeOK {
+			for _, syllable := range strings.Split(key.Code, " ") {
+				if len(syllable) == 0 || len(syllable) > 8 {
+					codeOK = false
+					break
+				}
+			}
+		}
+	case "wubi", "wubi98", "wubixsj":
+		codeOK = len(key.Code) > 0 && len(key.Code) <= 4
+		if codeOK {
+			for _, ch := range key.Code {
+				codeOK = ch >= 'a' && ch <= 'z'
+				if !codeOK {
+					break
+				}
+			}
+		}
+	case "quick":
+		codeOK = len(key.Code) > 0 && len(key.Code) <= 32
+		if codeOK {
+			for _, ch := range key.Code {
+				codeOK = ch >= 'a' && ch <= 'z' || ch >= '0' && ch <= '9'
+				if !codeOK {
+					break
+				}
+			}
+		}
+	case "english":
+		codeOK = len(key.Code) > 0 && len(key.Code) <= 64
+		if codeOK {
+			for _, ch := range key.Code {
+				codeOK = ch >= 'a' && ch <= 'z' || ch == '-' || ch == '\''
+				if !codeOK {
+					break
+				}
+			}
+		}
+	default:
+		return false
+	}
+	return codeOK
+}
+
+func dictionarySyncParseOutbox(state dictionarySyncLocalState) (map[dictionarySyncWordKey]dictionarySyncPending, bool) {
+	outbox := make(map[dictionarySyncWordKey]dictionarySyncPending, len(state.Outbox))
+	for _, pair := range state.Outbox {
+		if len(pair) != 2 {
+			return nil, false
+		}
+		var tuple dictionarySyncTuple
+		if sjson.Unmarshal(pair[0], &tuple) != nil {
+			return nil, false
+		}
+		key, ok := dictionarySyncWordKeyFromTuple(tuple)
+		if !ok {
+			return nil, false
+		}
+		var pending dictionarySyncPending
+		if sjson.Unmarshal(pair[1], &pending) != nil || pending.HLC < dictionarySyncMinHLC || pending.HLC > dictionarySyncMaxHLC {
+			return nil, false
+		}
+		outbox[key] = pending
+	}
+	return outbox, true
+}
+
+func dictionarySyncParseApplied(raw *[]dictionarySyncTuple) (map[dictionarySyncWordKey]struct{}, bool) {
+	if raw == nil {
+		return nil, true
+	}
+	applied := make(map[dictionarySyncWordKey]struct{}, len(*raw))
+	for _, tuple := range *raw {
+		key, ok := dictionarySyncWordKeyFromTuple(tuple)
+		if !ok {
+			return nil, false
+		}
+		applied[key] = struct{}{}
+	}
+	return applied, true
+}
+
+func dictionarySyncParseLedger(ledger *dictionarySyncLedger) (map[dictionarySyncWordKey]dictionarySyncRecord, bool) {
+	if ledger == nil || ledger.Replica == nil || ledger.Head == "" || ledger.KeyID == "" || ledger.Lineage == "" {
+		return nil, false
+	}
+	for _, writer := range ledger.Replica.Writers {
+		if !dictionarySyncLowerHex(writer, 32) {
+			return nil, false
+		}
+	}
+	if len(ledger.Replica.Writers) > 64 || len(ledger.Replica.Devices) > 64 || len(ledger.Replica.Entries) > 300000 {
+		return nil, false
+	}
+	devices := make(map[string]struct{}, len(ledger.Replica.Devices))
+	for _, tuple := range ledger.Replica.Devices {
+		if len(tuple) != 4 {
+			return nil, false
+		}
+		var id string
+		var ack uint64
+		var seen int64
+		var retired bool
+		if sjson.Unmarshal(tuple[0], &id) != nil || sjson.Unmarshal(tuple[1], &ack) != nil || sjson.Unmarshal(tuple[2], &seen) != nil || sjson.Unmarshal(tuple[3], &retired) != nil || !dictionarySyncLowerHex(id, 32) || ack > ledger.Seq {
+			return nil, false
+		}
+		if _, exists := devices[id]; exists {
+			return nil, false
+		}
+		devices[id] = struct{}{}
+	}
+	records := make(map[dictionarySyncWordKey]dictionarySyncRecord, len(ledger.Replica.Entries))
+	for _, tuple := range ledger.Replica.Entries {
+		if len(tuple) != 7 {
+			return nil, false
+		}
+		var key dictionarySyncWordKey
+		var hlc uint64
+		var writer uint64
+		var seq uint64
+		var live bool
+		var values [3]string
+		if sjson.Unmarshal(tuple[0], &values[0]) != nil || sjson.Unmarshal(tuple[1], &values[1]) != nil || sjson.Unmarshal(tuple[2], &values[2]) != nil || sjson.Unmarshal(tuple[3], &hlc) != nil || sjson.Unmarshal(tuple[4], &writer) != nil || sjson.Unmarshal(tuple[5], &seq) != nil || sjson.Unmarshal(tuple[6], &live) != nil {
+			return nil, false
+		}
+		key = dictionarySyncWordKey{Kind: values[0], Code: values[1], Word: values[2]}
+		if hlc < dictionarySyncMinHLC || hlc > dictionarySyncMaxHLC || seq > ledger.Seq || writer >= uint64(len(ledger.Replica.Writers)) {
+			return nil, false
+		}
+		if key.Kind == "wubixsj" || !dictionarySyncKnownLedgerKind(key.Kind) {
+			continue
+		}
+		if !dictionarySyncWordKeyValid(key) {
+			return nil, false
+		}
+		if _, exists := records[key]; exists {
+			return nil, false
+		}
+		records[key] = dictionarySyncRecord{Live: live, HLC: hlc, Device: ledger.Replica.Writers[writer]}
+	}
+	return records, true
+}
+
+func dictionarySyncKnownLedgerKind(kind string) bool {
+	switch kind {
+	case "pinyin", "cantonese", "english", "quick", "wubi", "wubi98":
+		return true
+	default:
+		return false
+	}
+}
+
+func dictionarySyncLocalStateView(state dictionarySyncLocalState) (map[string]any, bool) {
+	if state.Format != 1 || !dictionarySyncLowerHex(state.Device, 32) || len(state.Unappliable) != 0 {
+		return nil, false
+	}
+	outbox, ok := dictionarySyncParseOutbox(state)
+	if !ok {
+		return nil, false
+	}
+	applied, ok := dictionarySyncParseApplied(state.Applied)
+	if !ok {
+		return nil, false
+	}
+	records, ok := dictionarySyncParseLedger(state.Ledger)
+	if !ok && state.Ledger != nil {
+		return nil, false
+	}
+	if records == nil {
+		records = map[dictionarySyncWordKey]dictionarySyncRecord{}
+	}
+	words := 0
+	for _, record := range records {
+		if record.Live {
+			words++
+		}
+	}
+	pendingApply := 0
+	if state.Applied != nil {
+		keys := make(map[dictionarySyncWordKey]struct{}, len(records)+len(outbox)+len(applied))
+		for key := range records {
+			keys[key] = struct{}{}
+		}
+		for key := range outbox {
+			keys[key] = struct{}{}
+		}
+		for key := range applied {
+			keys[key] = struct{}{}
+		}
+		for key := range keys {
+			live := false
+			record, hasRecord := records[key]
+			if hasRecord {
+				live = record.Live
+			}
+			if pending, hasPending := outbox[key]; hasPending && (!hasRecord || dictionarySyncPendingWins(record, pending, state.Device)) {
+				live = pending.Live
+			}
+			_, wasApplied := applied[key]
+			if live != wasApplied {
+				pendingApply++
+			}
+		}
+	}
+	var lastSuccess any
+	if state.Schedule.LastSuccessMS > 0 {
+		lastSuccess = state.Schedule.LastSuccessMS
+	}
+	var held any
+	if state.Guard != nil {
+		held = state.Guard.Deletions
+	}
+	return map[string]any{
+		"device_id": nil, "code": nil, "approved": false,
+		"joined": state.Applied != nil, "words": words,
+		"pending_upload": len(outbox), "pending_apply": pendingApply,
+		"held_deletions": held, "clock_skew": state.Skew,
+		"last_success_ms": lastSuccess, "last_error": state.Schedule.LastError,
+		"budget_wait_until": nil,
+	}, true
+}
+
+func dictionarySyncPendingWins(record dictionarySyncRecord, pending dictionarySyncPending, device string) bool {
+	if pending.HLC != record.HLC {
+		return pending.HLC > record.HLC
+	}
+	if device != record.Device {
+		return device > record.Device
+	}
+	return pending.Live && !record.Live
+}
+
+func dictionarySyncHasFields(raw json.RawMessage, fields ...string) (map[string]json.RawMessage, bool) {
+	var object map[string]json.RawMessage
+	if sjson.Unmarshal(raw, &object) != nil || object == nil {
+		return nil, false
+	}
+	for _, field := range fields {
+		if _, ok := object[field]; !ok {
+			return nil, false
+		}
+	}
+	return object, true
+}
+
+func dictionarySyncStateShape(raw json.RawMessage, state dictionarySyncLocalState) bool {
+	object, ok := dictionarySyncHasFields(raw, "format", "device", "clock", "schedule")
+	if !ok {
+		return false
+	}
+	if state.Ledger != nil {
+		ledgerRaw, ok := object["ledger"]
+		if !ok {
+			return false
+		}
+		ledgerObject, ok := dictionarySyncHasFields(ledgerRaw, "epoch", "seq", "head", "events", "bytes", "sealed", "key_id", "generation", "lineage", "replica")
+		if !ok || state.Ledger.Replica == nil {
+			return false
+		}
+		replicaRaw, ok := ledgerObject["replica"]
+		if !ok {
+			return false
+		}
+		if _, ok := dictionarySyncHasFields(replicaRaw, "writers", "devices", "entries"); !ok {
+			return false
+		}
+		if state.Ledger.Sealed != nil {
+			sealedRaw, ok := ledgerObject["sealed"]
+			if !ok {
+				return false
+			}
+			if _, ok := dictionarySyncHasFields(sealedRaw, "upgrade"); !ok {
+				return false
+			}
+		}
+	}
+	if state.Guard != nil {
+		guardRaw, ok := object["guard"]
+		if !ok {
+			return false
+		}
+		if _, ok := dictionarySyncHasFields(guardRaw, "deletions"); !ok {
+			return false
+		}
+	}
+	for _, key := range state.Keys {
+		if !dictionarySyncLowerHex(key.KeyID, 32) || !dictionarySyncLowerHex(key.Event, 64) || !dictionarySyncLowerHex(key.Checkpoint, 64) {
+			return false
+		}
+	}
+	return true
 }
 
 func dictionarySyncLocalStateStatus(request dictionarySyncBoundaryRequest) ([]byte, bool) {
@@ -279,21 +699,12 @@ func dictionarySyncLocalStateStatus(request dictionarySyncBoundaryRequest) ([]by
 		return nil, false
 	}
 	var state dictionarySyncLocalState
-	if sjson.Unmarshal(stored.State, &state) != nil || len(state.Ledger) != 0 && string(state.Ledger) != "null" || len(state.Applied) != 0 && string(state.Applied) != "null" {
+	if sjson.Unmarshal(stored.State, &state) != nil || !dictionarySyncStateShape(stored.State, state) {
 		return nil, false
 	}
-	var lastSuccess any
-	if state.Schedule.LastSuccessMS > 0 {
-		lastSuccess = state.Schedule.LastSuccessMS
+	value, handled := dictionarySyncLocalStateView(state)
+	if !handled {
+		return nil, false
 	}
-	var held any
-	if state.Guard != nil {
-		held = state.Guard.Deletions
-	}
-	return OK(map[string]any{
-		"device_id": nil, "code": nil, "approved": false, "joined": false,
-		"words": 0, "pending_upload": len(state.Outbox), "pending_apply": 0,
-		"held_deletions": held, "clock_skew": state.Skew, "last_success_ms": lastSuccess,
-		"last_error": state.Schedule.LastError, "budget_wait_until": nil,
-	}), true
+	return OK(value), true
 }
