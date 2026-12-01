@@ -409,7 +409,7 @@ func typingStatistics(r *Request, d *Deps) []byte {
 		}
 		return OK(map[string]any{"recorded": recorded})
 	default:
-		return vocabularyRustFallback(r, d)
+		return Err("invalid typing statistics request", nil)
 	}
 }
 
