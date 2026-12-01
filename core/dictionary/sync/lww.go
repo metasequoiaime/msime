@@ -17,6 +17,7 @@ type Record struct {
 	Live   bool
 	HLC    uint64
 	Device string
+	Seq    uint64
 }
 
 type Pending struct {
