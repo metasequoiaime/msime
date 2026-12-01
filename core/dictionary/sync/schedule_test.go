@@ -20,7 +20,7 @@ func TestBudgetWaitUsesTotalAndAutomaticWindows(t *testing.T) {
 
 func TestBudgetWaitClampsRateLimitRetry(t *testing.T) {
 	const now = uint64(2_000_000_000_000)
-	until, waiting := BudgetWaitUntil(Schedule{LastError: "dictionary_sync_rate_limited", RetryAtMS: now + 10*WindowMS}, now, false)
+	until, waiting := BudgetWaitUntil(Schedule{LastError: ErrorRateLimited, RetryAtMS: now + 10*WindowMS}, now, false)
 	if !waiting || until != now+WindowMS {
 		t.Fatalf("wait = %d, %v", until, waiting)
 	}
