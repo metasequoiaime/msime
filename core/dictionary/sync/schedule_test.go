@@ -25,3 +25,17 @@ func TestBudgetWaitClampsRateLimitRetry(t *testing.T) {
 		t.Fatalf("wait = %d, %v", until, waiting)
 	}
 }
+
+func TestChargeOfAndScheduleReadyAtMatchRustScheduler(t *testing.T) {
+	if ChargeOf(TriggerManual, true) != ChargeUser || ChargeOf(TriggerPeriodic, false) != ChargeUser || ChargeOf(TriggerPeriodic, true) != ChargeAutomatic {
+		t.Fatal("trigger charge mapping differs")
+	}
+	now := uint64(2_000_000_000_000)
+	state := Schedule{Requests: []uint64{now - 1000, now - 1000}, AutomaticRequests: []uint64{now - 1000}}
+	if state.Remaining(now, ChargeUser) != 58 || state.Remaining(now, ChargeAutomatic) != 39 {
+		t.Fatalf("remaining = %d/%d", state.Remaining(now, ChargeUser), state.Remaining(now, ChargeAutomatic))
+	}
+	if state.ReadyAt(now, ChargeUser) != now || state.ReadyAt(now, ChargeAutomatic) != now {
+		t.Fatal("ready time delayed without a full-window budget")
+	}
+}
