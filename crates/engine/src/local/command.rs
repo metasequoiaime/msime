@@ -28,11 +28,14 @@ pub const PLUGIN_TITLE_CHARS: std::ops::RangeInclusive<usize> = 1..=8;
 // 短命令表直接扫描此前的触发词，避免为常见小表创建哈希状态。
 const SMALL_COMMAND_TABLE: usize = 64;
 
+/// 剪贴板预览单行截断上限（UTF-16 码元）。
+pub const CLIPBOARD_PREVIEW_MAX_UTF16: usize = 48;
+
 const DEFAULT_DATE_FORMAT: &str = "%Y-%m-%d";
 const DEFAULT_TIME_FORMAT: &str = "%H:%M";
 
-/// The built-in commands: the date/time mode's keywords, the translate command, and the title shown beside their rows.
-const BUILTINS: [(&[&str], &str); 10] = [
+/// The built-in commands: the date/time mode's keywords, the translate command, the clipboard command, and the title shown beside their rows.
+const BUILTINS: [(&[&str], &str); 11] = [
     (&["rq", "riqi", "date"], "日期"),
     (&["sj", "shijian", "time"], "时间"),
     (&["xq", "xingqi", "week"], "星期"),
@@ -43,10 +46,87 @@ const BUILTINS: [(&[&str], &str); 10] = [
     (&["zhou"], "周"),
     (&["shengxiao", "shu"], "生肖"),
     (TRANSLATE_TRIGGERS, "翻译"),
+    (CLIPBOARD_TRIGGERS, "剪贴板"),
 ];
 
 /// The translate command's triggers, longest first so `fanyi` is not read as `f` followed by text.
 const TRANSLATE_TRIGGERS: &[&str] = &["translate", "fanyi", "fy"];
+
+/// 内置剪贴板指令的触发词：互不为前缀，也与已有内置指令和用户指令表互斥。
+const CLIPBOARD_TRIGGERS: &[&str] = &["jtb", "clip"];
+
+/// `/` 之后的输入属于内置剪贴板指令（触发词后可跟小写 ASCII 筛选关键字）时返回 `(触发词, 关键字)`；若用户自定义指令表有以此输入开头的触发词则让位给用户指令表。`table` 必须先经过 `usable_command_table`。
+pub fn clipboard_command_source<'a>(
+    code: &'a str,
+    table: &[CommandTableEntry],
+) -> Option<(&'static str, &'a str)> {
+    if table.iter().any(|entry| entry.trigger.starts_with(code)) {
+        return None;
+    }
+    let trigger = CLIPBOARD_TRIGGERS
+        .iter()
+        .find(|trigger| code.starts_with(**trigger))?;
+    let argument = &code[trigger.len()..];
+    argument
+        .bytes()
+        .all(|byte| byte.is_ascii_lowercase())
+        .then_some((*trigger, argument))
+}
+
+/// 将剪贴板历史文本整理为单行安全预览：拒绝 NUL、折叠空白、移除控制字符、按 [`CLIPBOARD_PREVIEW_MAX_UTF16`] 在字符边界截断并加 `…`。纯空白或不可显示文本返回 `None`。
+pub fn format_clipboard_preview(text: &str) -> Option<String> {
+    if text.contains('\0') {
+        return None;
+    }
+    let mut preview = String::with_capacity(text.len().min(CLIPBOARD_PREVIEW_MAX_UTF16 * 3));
+    let mut utf16_len = 0usize;
+    let mut cut_byte_index = 0usize;
+    let mut pending_space = false;
+    let mut truncated = false;
+
+    for ch in text.chars() {
+        if ch.is_whitespace() {
+            if !preview.is_empty() {
+                pending_space = true;
+            }
+            continue;
+        }
+        if ch.is_control() {
+            continue;
+        }
+        if pending_space {
+            if utf16_len + 1 > CLIPBOARD_PREVIEW_MAX_UTF16 {
+                truncated = true;
+                break;
+            }
+            preview.push(' ');
+            utf16_len += 1;
+            if utf16_len < CLIPBOARD_PREVIEW_MAX_UTF16 {
+                cut_byte_index = preview.len();
+            }
+            pending_space = false;
+        }
+        let ch_utf16 = ch.len_utf16();
+        if utf16_len + ch_utf16 > CLIPBOARD_PREVIEW_MAX_UTF16 {
+            truncated = true;
+            break;
+        }
+        preview.push(ch);
+        utf16_len += ch_utf16;
+        if utf16_len < CLIPBOARD_PREVIEW_MAX_UTF16 {
+            cut_byte_index = preview.len();
+        }
+    }
+
+    if preview.is_empty() {
+        return None;
+    }
+    if truncated {
+        preview.truncate(cut_byte_index);
+        preview.push('…');
+    }
+    Some(preview)
+}
 
 /// The English after a translate trigger, words split at `'` and joined by spaces, with the trigger that introduced it; `None` for any other input, for a trigger with nothing after it, and for input a table trigger begins with, which the user may still be typing as their own command. `table` must have gone through `usable_command_table`.
 pub fn translation_source(
@@ -226,6 +306,11 @@ pub fn command_title<'a>(trigger: &str, table: &'a [CommandTableEntry]) -> Optio
     if let Some(entry) = table.iter().find(|entry| entry.trigger == trigger) {
         return Some(&entry.title);
     }
+    builtin_command_title(trigger)
+}
+
+/// 内置 `/` 指令的标题，只在内置清单中查找（不含用户自定义指令表）。
+pub fn builtin_command_title(trigger: &str) -> Option<&'static str> {
     BUILTINS
         .iter()
         .find(|(aliases, _)| aliases.contains(&trigger))
@@ -747,7 +832,9 @@ mod tests {
                 "shu",
                 "translate",
                 "fanyi",
-                "fy"
+                "fy",
+                "jtb",
+                "clip"
             ]
         );
         let titles: Vec<&str> = builtin_titles().collect();
@@ -763,7 +850,8 @@ mod tests {
                 "倒计时",
                 "周",
                 "生肖",
-                "翻译"
+                "翻译",
+                "剪贴板"
             ]
         );
     }
@@ -820,5 +908,62 @@ mod tests {
             assert_eq!(plugin_command_source(code, &usable), None, "{code:?}");
         }
         assert_eq!(plugin_command_source("uuid", &[]), None);
+    }
+
+    #[test]
+    fn clipboard_commands_match_builtin_triggers_and_yield_to_user_table() {
+        assert_eq!(clipboard_command_source("jtb", &[]), Some(("jtb", "")));
+        assert_eq!(clipboard_command_source("clip", &[]), Some(("clip", "")));
+        assert_eq!(
+            clipboard_command_source("jtbnihao", &[]),
+            Some(("jtb", "nihao"))
+        );
+        assert_eq!(
+            clipboard_command_source("clipfoo", &[]),
+            Some(("clip", "foo"))
+        );
+        for code in ["", "j", "jt", "c", "cli", "jtb1", "clip'a", "jtbA"] {
+            assert_eq!(clipboard_command_source(code, &[]), None, "{code:?}");
+        }
+        let user_table = usable_command_table(&[entry("jtbx", "自定义", "hello")]);
+        assert_eq!(clipboard_command_source("jtb", &user_table), None);
+        assert_eq!(clipboard_command_source("jtbx", &user_table), None);
+        assert_eq!(
+            clipboard_command_source("jtba", &user_table),
+            Some(("jtb", "a"))
+        );
+        assert_eq!(
+            clipboard_command_source("clip", &user_table),
+            Some(("clip", ""))
+        );
+    }
+
+    #[test]
+    fn clipboard_preview_normalizes_whitespace_and_truncates_on_utf16_boundaries() {
+        assert_eq!(format_clipboard_preview(""), None);
+        assert_eq!(format_clipboard_preview("   \n\t  "), None);
+        assert_eq!(format_clipboard_preview("abc\0def"), None);
+        assert_eq!(
+            format_clipboard_preview("  first line\n\tsecond\x07  line  "),
+            Some("first line second line".to_owned())
+        );
+
+        let exact_48 = "a".repeat(CLIPBOARD_PREVIEW_MAX_UTF16);
+        assert_eq!(format_clipboard_preview(&exact_48), Some(exact_48));
+
+        let over_48 = "a".repeat(CLIPBOARD_PREVIEW_MAX_UTF16 + 5);
+        let truncated = format_clipboard_preview(&over_48).unwrap();
+        assert_eq!(truncated, format!("{}…", "a".repeat(47)));
+        assert_eq!(
+            truncated.encode_utf16().count(),
+            CLIPBOARD_PREVIEW_MAX_UTF16
+        );
+
+        // 第 47、48 个 UTF-16 单元是一个 4 字节 emoji（2 个 UTF-16 单元）：
+        // 放不进「正文 + 1 单元的 `…`」上限时应整颗退掉，不在半个代理对处截断。
+        let with_emoji = format!("{}😀tail", "a".repeat(46));
+        let emoji_truncated = format_clipboard_preview(&with_emoji).unwrap();
+        assert_eq!(emoji_truncated, format!("{}…", "a".repeat(46)));
+        assert_eq!(emoji_truncated.encode_utf16().count(), 47);
     }
 }

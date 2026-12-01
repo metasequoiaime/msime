@@ -89,6 +89,10 @@ fn build_session(bytes: &[u8], usage: SessionUse) -> Result<Value, String> {
     // 对共享状态目录没有写权限的宿主（iOS 键盘没有完全访问，#10945）：学到的东西写不进去，不学；租约只读打开已有的锁文件。
     let read_only_state = options.read_only_state == Some(true);
     let statistics_recorded_elsewhere = statistics_recorded_elsewhere || read_only_state;
+    let clipboard_path = crate::clipboard_command::resolve_clipboard_path(
+        options.clipboard_history_path.as_deref(),
+        state_root.as_deref(),
+    );
     let mut options = options.into_engine_options();
     if read_only_state {
         options.learning = false;
@@ -171,6 +175,17 @@ fn build_session(bytes: &[u8], usage: SessionUse) -> Result<Value, String> {
         applied.traditional_chinese_output,
         applied.traditional_chinese_variant,
     );
+    let clipboard_command = std::rc::Rc::new(std::cell::RefCell::new(
+        crate::clipboard_command::ClipboardCommandState::new(
+            clipboard_path,
+            applied.clipboard_history,
+            applied.clipboard_history_limit,
+            usage == SessionUse::Preview,
+        ),
+    ));
+    runtime.set_clipboard_command_provider(Some(Box::new(
+        crate::clipboard_command::HostClipboardProvider::new(clipboard_command.clone()),
+    )));
     // 开关开着时逐键重排器在后台挂（缓存已热时直接填入槽中，不起线程），挂好后由 `apply_pending` 在输入空闲时换上，见 `HostSession::keyboard_reranker_loading`；允许挂模型的输入会话关着开关时当场放开进程缓存，预览会话（`SessionUse::Preview`）和镜像会话（`!keyboard_reranker_allowed`）只清掉本会话的打分器，不卸载其他输入会话正在共用的模型。
     let keyboard_reranker_loading = if keyboard_reranker_allowed
         && keyboard_reranker_enabled(&applied.sentence_association, edition)
@@ -284,6 +299,7 @@ fn build_session(bytes: &[u8], usage: SessionUse) -> Result<Value, String> {
                 settled_model_attached,
                 settled_model_loading: None,
                 lifecycle: None,
+                clipboard_command,
                 read_only_state,
                 _dictionary_access: dictionary_access,
                 _generation_lease: generation_lease,
@@ -425,6 +441,7 @@ pub(crate) fn focus_session(handle: u64, focused: bool) -> Result<Value, String>
             // The settings page may have imported the pack in use again, or removed it, since this session last looked.
             session.sound.restamp();
         }
+        session.clipboard_command.borrow_mut().focus(focused);
         let result = session.runtime.focus(focused).map_err(|e| e.to_string());
         // 失焦先取消组字再刷新，刷新失败时组字已经没了：照样发 end、hidden 和 focus_out。
         let result = session.lifecycle_on_error(pending, result)?;

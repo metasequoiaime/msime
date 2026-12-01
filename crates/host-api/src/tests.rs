@@ -6,6 +6,7 @@ use super::*;
 
 mod ai_pinyin_alignment;
 mod bilingual_glide_selection;
+mod clipboard_commands;
 mod deferred_candidate_identity;
 mod desktop_helpcode_import;
 mod local_translation;

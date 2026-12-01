@@ -222,6 +222,10 @@ pub extern "C" fn msime_client_set_private_session(handle: u64, enabled: bool) -
         with_session(handle, |session| {
             let changed = session.statistics_private != enabled;
             session.statistics_private = enabled;
+            session
+                .clipboard_command
+                .borrow_mut()
+                .set_private_session(enabled);
             if changed {
                 session
                     .runtime

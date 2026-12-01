@@ -212,6 +212,16 @@ pub struct Runtime<E: InputEngine = Session> {
     pub(crate) composition_epoch: u64,
     /// 候选视图（列表、注释、来源、高亮、页、释义）每变一次加一。高亮移动和翻页在 refresh 之前就返回，所以单独计数。
     pub(crate) candidates_epoch: u64,
+    /// 正在派发类调用中；只有此时才询问剪贴板提供者，旁路调用不问。
+    pub(crate) dispatch_live: bool,
+    /// 内置剪贴板 `/` 指令提供者，全平台可用。
+    pub(crate) clipboard_commands: Option<Box<dyn ClipboardCommandProvider>>,
+    /// 剪贴板提供者的回包行缓冲区，跨次查询复用容量。
+    pub(crate) clipboard_command_rows: Vec<ClipboardCommandRow>,
+    /// 当前快照按引擎下标对齐的剪贴板完整原文；普通输入与非剪贴板快照为空表。
+    pub(crate) clipboard_commit_texts: Vec<String>,
+    /// 本次选中的是否是剪贴板指令行，供 `output_context` 关闭繁体转换。
+    pub(crate) selected_clipboard: bool,
     /// 脚本插件的候选变换，见 `transform` 模块。只在桌面编译。
     #[cfg(any(
         target_os = "macos",
@@ -1291,6 +1301,11 @@ impl<E: InputEngine> Runtime<E> {
             selected_multilingual: None,
             composition_epoch: 0,
             candidates_epoch: 0,
+            dispatch_live: false,
+            clipboard_commands: None,
+            clipboard_command_rows: Vec::new(),
+            clipboard_commit_texts: Vec::new(),
+            selected_clipboard: false,
             #[cfg(any(
                 target_os = "macos",
                 target_os = "windows",
@@ -1850,7 +1865,8 @@ impl<E: InputEngine> Runtime<E> {
             prediction: self.cached.prediction,
             scheme: self.cached.scheme,
             chinese_text: scheme_type(self.cached.scheme).is_some_and(SchemeType::is_chinese),
-            script_conversion: script_conversion(self.cached.scheme, &self.cached.local_mode),
+            script_conversion: script_conversion(self.cached.scheme, &self.cached.local_mode)
+                && !self.has_clipboard_rows(),
             nine_key: self.cached.nine_key,
             key_grid: key_grid_name(self.cached.key_grid),
             grid_composing: self.cached.grid_composing,
@@ -2514,10 +2530,11 @@ impl<E: InputEngine> Runtime<E> {
         self.engine_order.clear();
         self.cached = snapshot;
         self.forget_inserted_rows();
+        self.refresh_clipboard_commit_texts();
     }
 
     /// The Engine's index for the candidate sitting at `seat` of the cached list. A seat past the end is passed through unchanged, so the Engine keeps answering for an empty page exactly as it did.
-    fn engine_index(&self, seat: usize) -> usize {
+    pub(crate) fn engine_index(&self, seat: usize) -> usize {
         self.engine_order.get(seat).copied().unwrap_or(seat)
     }
 
@@ -2548,8 +2565,18 @@ impl<E: InputEngine> Runtime<E> {
         self.facts.selection = self.selection_fact(how, seat, result, edge);
         self.selected_text.clear();
         self.selected_multilingual = None;
+        self.selected_clipboard = false;
         if self.facts.selection.is_some() {
-            if let Some(text) = self.cached.candidates.get(seat) {
+            let engine_index = self.engine_index(seat);
+            if let Some(full) = self
+                .clipboard_commit_texts
+                .get(engine_index)
+                .map(String::as_str)
+                .filter(|text| !text.is_empty())
+            {
+                self.selected_text.push_str(full);
+                self.selected_clipboard = true;
+            } else if let Some(text) = self.cached.candidates.get(seat) {
                 self.selected_text.push_str(text);
                 self.capture_multilingual_selection(seat, edge);
             }
@@ -2566,14 +2593,17 @@ impl<E: InputEngine> Runtime<E> {
         result: &EngineResult,
         edge: Option<CandidateEdge>,
     ) -> Option<SelectionFact> {
-        let text = self.cached.candidates.get(seat)?;
+        let preview = self.cached.candidates.get(seat)?;
+        let text = self
+            .clipboard_commit_text_at(seat)
+            .unwrap_or(preview.as_str());
         let outcome = if result.has_commit {
             let matches = if self.cached.caret_edit_suffix {
                 // 光标后编辑：上屏是「光标前固定的那段 + 光标后那一行」（固定的那段已经暂存过时只有这一行），所以按结尾对。
                 let tail = if how == SelectionHow::Edge {
                     edge.map_or("", |edge| edge.character(text))
                 } else {
-                    text.as_str()
+                    text
                 };
                 !tail.is_empty() && result.commit.ends_with(tail)
             } else if how == SelectionHow::Edge {
@@ -2582,7 +2612,7 @@ impl<E: InputEngine> Runtime<E> {
                     !character.is_empty() && result.commit.starts_with(character)
                 })
             } else {
-                !text.is_empty() && result.commit.starts_with(text.as_str())
+                !text.is_empty() && result.commit.starts_with(text)
             };
             if !matches {
                 return None;
@@ -2816,7 +2846,8 @@ impl<E: InputEngine> Runtime<E> {
             local_mode: self.cached.local_mode.clone(),
             script_conversion: script_conversion(self.cached.scheme, &self.cached.local_mode)
                 && !self.commits_mixed_japanese()
-                && !self.commits_multilingual(),
+                && !self.commits_multilingual()
+                && !self.commits_clipboard_row(),
             // 插件给的行（`/` 指令行、插入普通候选的行）不是用户打的字，不计打字统计。
             typing_statistics: local_mode_counts_as_typing(&self.cached.local_mode)
                 && !self.commits_plugin_row(),
@@ -3547,8 +3578,9 @@ impl<E: InputEngine> Runtime<E> {
     }
 
     pub(crate) fn refresh(&mut self) -> Result<(), RuntimeError> {
-        // 派发类调用里先问插件指令，行在取快照之前写进引擎：同一次派发，代次不变。
+        // 派发类调用里先问插件指令和内置剪贴板指令，行在取快照之前写进引擎：同一次派发，代次不变。
         self.run_command_provider();
+        self.run_clipboard_command_provider();
         self.snapshot_valid = false;
         let had_translations =
             !self.translations.is_empty() || !self.highlight_translations.is_empty();
@@ -3611,6 +3643,7 @@ impl<E: InputEngine> Runtime<E> {
                     caret_edit_prefix: String::new(),
                 };
                 // 失败占位快照已经没有候选，旧插件操作不能在下一次旁路刷新时复活。
+                self.clipboard_commit_texts.clear();
                 self.transform_candidates();
                 // 占位快照替换了整个视图，两边都按变了算。
                 self.bump_composition_epoch();
@@ -3620,6 +3653,7 @@ impl<E: InputEngine> Runtime<E> {
         };
         let previous = std::mem::replace(&mut self.cached, snapshot);
         self.forget_inserted_rows();
+        self.refresh_clipboard_commit_texts();
         self.order_presentation();
         // 派发类调用里的 refresh 重新运行插件，其余只重放；隐藏的行数和插件注释的变化也算候选视图的变化。
         let plugin_marks_changed = self.transform_candidates();
@@ -3696,6 +3730,7 @@ impl<E: InputEngine> Runtime<E> {
         self.facts = DispatchFacts::default();
         self.selected_text.clear();
         self.selected_multilingual = None;
+        self.selected_clipboard = false;
         self.advance()?;
         // Invalidate the client before cancellation, including on engine failure.
         self.focused = false;
@@ -3887,6 +3922,7 @@ impl<E: InputEngine> Runtime<E> {
     }
 
     pub fn dispatch(&mut self, action: Action) -> Result<Transition, RuntimeError> {
+        let dispatch = crate::dispatch_guard::DispatchGuard::new(self);
         // 桌面上只有派发类调用运行脚本插件的候选变换，旁路调用只重放，见 `transform` 模块。
         #[cfg(any(
             target_os = "macos",
@@ -3894,7 +3930,7 @@ impl<E: InputEngine> Runtime<E> {
             all(target_os = "linux", not(target_env = "ohos"))
         ))]
         {
-            self.dispatch_live(action)
+            dispatch.runtime.dispatch_live(action)
         }
         #[cfg(not(any(
             target_os = "macos",
@@ -3902,7 +3938,7 @@ impl<E: InputEngine> Runtime<E> {
             all(target_os = "linux", not(target_env = "ohos"))
         )))]
         {
-            self.dispatch_action(action)
+            dispatch.runtime.dispatch_action(action)
         }
     }
 
@@ -3911,6 +3947,7 @@ impl<E: InputEngine> Runtime<E> {
         self.facts = DispatchFacts::default();
         self.selected_text.clear();
         self.selected_multilingual = None;
+        self.selected_clipboard = false;
         if matches!(&action, Action::Punctuation(value) | Action::PunctuationAscii(value) if !value.is_ascii_punctuation())
         {
             return Err(RuntimeError::InvalidPunctuation);

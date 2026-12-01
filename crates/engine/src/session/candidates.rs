@@ -258,6 +258,7 @@ impl InputSession {
         }
         self.local_candidates = candidates;
         self.insert_cached_plugin_rows();
+        self.insert_cached_clipboard_rows();
         // After the positions, so the synthetic row is never moved.
         self.add_local_fallback_candidate();
         if self.local_mode == LocalInputMode::Url {

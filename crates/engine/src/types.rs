@@ -1651,6 +1651,24 @@ pub struct PluginCommandQuery {
     pub argument: String,
 }
 
+/// 内置剪贴板 `/` 指令要宿主去查历史的那一次：`/` 模式里输入以 `jtb` 或 `clip` 开头、这份预编辑串还没有缓存时产生。宿主在本地历史中筛选并格式化预览后，通过 `Session::apply_clipboard_command_rows` 交回。
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct ClipboardCommandQuery {
+    pub session_id: u64,
+    /// 整段本地预编辑串，含开头的 `/`。
+    pub preedit: String,
+    pub trigger: String,
+    /// 触发词后面的小写字母筛选关键字，可以为空（`/jtb`、`/clip`）。
+    pub argument: String,
+}
+
+/// 宿主交回的一条剪贴板指令候选：候选窗展示单行截断的 `preview`，选中上屏时输出完整原文 `commit`。
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct ClipboardCommandRow {
+    pub preview: String,
+    pub commit: String,
+}
+
 /// Which dictionary a personal entry or journal row belongs to. The ordinal is the host ABI value.
 ///
 /// `non_exhaustive` because the host facade re-exports this as the bridge's `DictionaryKind`, a cxx shared enum that callers had to match with a wildcard arm (host-api `dictionary.rs`); a closed enum would turn those arms into `unreachable_patterns` warnings. Matches inside this crate stay exhaustive.

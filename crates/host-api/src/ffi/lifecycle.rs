@@ -110,6 +110,7 @@ pub extern "C" fn msime_client_set_lifecycle(handle: u64, flags: u32) -> u32 {
             &mut session.runtime,
             accepted & lifecycle::COMMIT_OBSERVE_ONLY != 0,
         );
+        session.clipboard_command.borrow_mut().attach_lifecycle();
         accepted
     })
 }
@@ -124,6 +125,9 @@ pub extern "C" fn msime_client_scripts_enable(on: bool) -> bool {
 #[no_mangle]
 pub extern "C" fn msime_client_key(handle: u64, key: u32) -> u32 {
     with_host_session(handle, 0, |session| {
+        if session.lifecycle.is_some() && key & lifecycle::KEY_PASSTHROUGH == 0 {
+            session.clipboard_command.borrow_mut().key_reported();
+        }
         session
             .lifecycle
             .as_deref_mut()
@@ -135,6 +139,12 @@ pub extern "C" fn msime_client_key(handle: u64, key: u32) -> u32 {
 #[no_mangle]
 pub extern "C" fn msime_client_set_field_traits(handle: u64, traits: u32) -> u32 {
     with_host_session(handle, 0, |session| {
+        if session.lifecycle.is_some() {
+            session
+                .clipboard_command
+                .borrow_mut()
+                .traits_reported(traits);
+        }
         session
             .lifecycle
             .as_deref_mut()

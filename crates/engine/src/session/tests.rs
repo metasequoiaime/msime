@@ -10704,6 +10704,130 @@ fn selecting_a_plugin_row_commits_its_text_and_learns_nothing() {
     assert_eq!(session.select(0).commit.as_deref(), Some("丁"));
 }
 
+fn clipboard_session(fixture: &Fixture, configure: impl FnOnce(&mut SessionOptions)) -> Session {
+    let mut session = fixture.session_with(|options| {
+        options.local_modes.command = true;
+        configure(options);
+    });
+    TestClock::install(&mut session);
+    session
+}
+
+fn open_jtb(session: &mut Session) -> crate::types::ClipboardCommandQuery {
+    assert!(session.character(b'/', false).handled);
+    type_text(session, "jtb");
+    assert_eq!(words(session), ["/jtb"]);
+    assert_eq!(candidate_sources(session), [CandidateSource::Fallback]);
+    session
+        .clipboard_command_query()
+        .expect("a clipboard command query")
+}
+
+#[test]
+fn clipboard_command_rows_replace_fallback_preserve_full_commits_and_stay_non_learning() {
+    let fixture = Fixture::new(QUANPIN_FIXTURE);
+    let mut session = clipboard_session(&fixture, |options| {
+        options.personal_context = true;
+        options.frequency.mode = FrequencyAdjustmentMode::Promote;
+        options.frequency.trigger_count = 1;
+    });
+
+    type_text(&mut session, "nihao");
+    assert_eq!(session.select(0).commit.as_deref(), Some("你好"));
+    // 普通输入的异步学习先写完，再取剪贴板操作之前的日志基线。
+    crate::user_dictionary::ngram_store::flush_journal(&fixture.journal()).unwrap();
+    let journal_before = journal_rows(&fixture.journal());
+    assert!(
+        journal_before > 0,
+        "普通输入必须已留下学习记录，才能验证剪贴板操作不新增记录"
+    );
+    let dictionary_before = std::fs::read(fixture.main_db()).unwrap();
+
+    // 两条长剪贴板文本截断后预览完全相同，但各自保留不同的完整原文。
+    let shared_prefix = "a".repeat(47);
+    let first_full = format!("{shared_prefix} FIRST_TAIL\nline2");
+    let second_full = format!("{shared_prefix} SECOND_TAIL\nline2");
+    let preview = format!("{shared_prefix}…");
+
+    let query = open_jtb(&mut session);
+    assert_eq!(query.trigger, "jtb");
+    assert_eq!(query.argument, "");
+    assert_eq!(query.preedit, "/jtb");
+
+    // 过时的查询结果应被忽略。
+    let mut stale = query.clone();
+    stale.argument = "old".to_owned();
+    assert!(!session.apply_clipboard_command_rows(
+        &stale,
+        &[crate::types::ClipboardCommandRow {
+            preview: "stale".to_owned(),
+            commit: "stale".to_owned(),
+        }],
+    ));
+
+    let rows = vec![
+        crate::types::ClipboardCommandRow {
+            preview: preview.clone(),
+            commit: first_full.clone(),
+        },
+        crate::types::ClipboardCommandRow {
+            preview: preview.clone(),
+            commit: second_full.clone(),
+        },
+        // 完整原文重复的条目去重。
+        crate::types::ClipboardCommandRow {
+            preview: preview.clone(),
+            commit: first_full.clone(),
+        },
+    ];
+    assert!(session.apply_clipboard_command_rows(&query, &rows));
+    assert_eq!(words(&session), [preview.as_str(), preview.as_str()]);
+    assert_eq!(
+        candidate_sources(&session),
+        [CandidateSource::Plugin, CandidateSource::Plugin]
+    );
+    assert_eq!(
+        session.snapshot().candidate_annotations,
+        ["剪贴板", "剪贴板"]
+    );
+    assert!(session.clipboard_command_query().is_none());
+    assert_eq!(session.clipboard_commit_text(1), Some(second_full.as_str()));
+
+    // 不允许置顶/删除/固定位置，以词定字也不会拆出省略号 `…`。
+    assert!(!session.pin(1).handled);
+    assert!(!session.remove(1).handled);
+    assert!(!session.fix_position(1, 1).handled);
+    let item = session.snapshot().candidates[1].clone();
+    assert!(!session.input.is_editable_source(&item));
+    assert_eq!(session.select_edge(0, CandidateEdge::LastHan).commit, None);
+
+    // 左右移动光标不丢缓存，编辑字母后重新请求。
+    assert!(session.command(Command::MoveLeft).handled);
+    assert!(session.clipboard_command_query().is_none());
+    assert!(session.command(Command::MoveRight).handled);
+    assert_eq!(words(&session), [preview.as_str(), preview.as_str()]);
+
+    let result = session.select(1);
+    assert_eq!(result.commit.as_deref(), Some(second_full.as_str()));
+    assert_eq!(result.diagnostic, None);
+    assert_eq!(session.snapshot().local_mode, LocalInputMode::None);
+    // 写完本次操作可能留下的队列，确保“不学习”也覆盖延后落盘的记录。
+    crate::user_dictionary::ngram_store::flush_journal(&fixture.journal()).unwrap();
+    assert_eq!(journal_rows(&fixture.journal()), journal_before);
+    assert_eq!(std::fs::read(fixture.main_db()).unwrap(), dictionary_before);
+
+    // 没有剪贴板命中（apply 空列表）时保留原样兜底行。
+    assert!(session.character(b'/', false).handled);
+    type_text(&mut session, "clipnone");
+    let clip_query = session.clipboard_command_query().expect("a clip query");
+    assert_eq!(clip_query.trigger, "clip");
+    assert_eq!(clip_query.argument, "none");
+    assert!(session.apply_clipboard_command_rows(&clip_query, &[]));
+    assert_eq!(words(&session), ["/clipnone"]);
+    assert_eq!(candidate_sources(&session), [CandidateSource::Fallback]);
+    assert_eq!(session.select(0).commit.as_deref(), Some("/clipnone"));
+}
+
 // ---- Vietnamese ----
 
 #[test]

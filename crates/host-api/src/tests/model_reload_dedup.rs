@@ -60,7 +60,7 @@ fn install_synthetic_onnx_small(bundle_root: &Path) -> PathBuf {
     directory
 }
 
-/// `OnnxRerankers` 是进程级单槽缓存：与其他测试并行运行时，若别的线程用自己的临时目录替换了该单槽，等对方跑完再重跑本段断言；缓存为空（`None`）或仍是当前 `expected_root` 时绝不重试，避免掩盖真实回归。
+/// `OnnxRerankers` 是进程级单槽缓存：查询持锁时确认单槽已被清空或换成别的目录才允许重试；查询当时仍是当前目录却未命中，或命中了却起线程，都必须失败。查询后的目录可能已经被后台线程恢复，不能据此判断是否发生过并发替换。
 #[cfg(feature = "onnx-rerank")]
 fn run_with_exclusive_onnx_slot(expected_root: &Path, mut check: impl FnMut() -> bool) {
     for attempt in 0..20 {
@@ -99,11 +99,13 @@ fn warm_cache_prefills_keyboard_reranker_slot_without_spawning_threads() {
         let root = tempfile::tempdir().unwrap();
         install_synthetic_onnx_small(root.path());
         run_with_exclusive_onnx_slot(root.path(), || {
-            let warm_existing = ffi::onnx_reranker_loaded_root().as_deref() == Some(root.path());
+            let misses = ffi::onnx_cache_probe::foreign_misses();
             let before = keyboard_reranker_thread_spawns();
             let first = create_input_session(root.path(), &preferences, json!({}));
-            if !warm_existing {
+            if ffi::onnx_cache_probe::foreign_misses() != misses {
                 assert_eq!(keyboard_reranker_thread_spawns(), before + 1);
+            } else {
+                assert_eq!(keyboard_reranker_thread_spawns(), before);
             }
             SESSIONS.with(|sessions| {
                 let session = &sessions.borrow()[&first];
@@ -121,11 +123,12 @@ fn warm_cache_prefills_keyboard_reranker_slot_without_spawning_threads() {
                 if matches!(ffi::onnx_reranker_loaded_root(), Some(other) if other != root.path()) {
                     return false;
                 }
+                let misses = ffi::onnx_cache_probe::foreign_misses();
                 let spawns = keyboard_reranker_thread_spawns();
                 let handle = create_input_session(root.path(), &preferences, json!({}));
                 if keyboard_reranker_thread_spawns() != spawns {
                     assert!(
-                        matches!(ffi::onnx_reranker_loaded_root(), Some(other) if other != root.path()),
+                        ffi::onnx_cache_probe::foreign_misses() != misses,
                         "ONNX 热缓存命中时不得再起后台加载线程"
                     );
                     assert_eq!(read(msime_client_destroy(handle))["ok"], true);
@@ -299,30 +302,31 @@ fn mirror_and_preview_sessions_do_not_evict_keyboard_reranker_cache() {
         assert_eq!(read(msime_client_destroy(preview_off))["ok"], true);
         assert_eq!(ffi::keyboard_reranker_off_calls(), off_before);
 
-        match ffi::onnx_reranker_loaded_root() {
-            Some(loaded) if loaded != root.path() => return false,
-            None => panic!("镜像会话或预览会话误释放了 `OnnxRerankers` 缓存"),
-            Some(_) => {}
-        }
         let resources = root.path().join("resources");
-        assert!(matches!(
-            ffi::cached_keyboard_reranker_for(
-                ffi::RerankerMount::Keystroke,
-                resources.to_str().unwrap(),
-                None,
-                None,
-                None,
-                None,
-                None,
-            ),
-            Some(Some(_))
-        ));
+        let misses = ffi::onnx_cache_probe::foreign_misses();
+        let cached = ffi::cached_keyboard_reranker_for(
+            ffi::RerankerMount::Keystroke,
+            resources.to_str().unwrap(),
+            None,
+            None,
+            None,
+            None,
+            None,
+        );
+        if ffi::onnx_cache_probe::foreign_misses() != misses {
+            return false;
+        }
+        assert!(
+            matches!(cached, Some(Some(_))),
+            "镜像会话或预览会话误释放了热缓存"
+        );
 
+        let misses = ffi::onnx_cache_probe::foreign_misses();
         let spawns_before = keyboard_reranker_thread_spawns();
         let reused = create_input_session(root.path(), &on, extra.clone());
         if keyboard_reranker_thread_spawns() != spawns_before {
             assert!(
-                matches!(ffi::onnx_reranker_loaded_root(), Some(other) if other != root.path()),
+                ffi::onnx_cache_probe::foreign_misses() != misses,
                 "镜像会话和预览会话之后 ONNX 缓存仍应保持热态"
             );
             assert_eq!(read(msime_client_destroy(reused))["ok"], true);

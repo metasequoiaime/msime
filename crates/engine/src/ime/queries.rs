@@ -9,8 +9,8 @@ use crate::dictionary::english::{
 use crate::lattice::offensive::is_offensive_english;
 use crate::local::chaizi::query_chaizi;
 use crate::local::command::{
-    command_title, plugin_command_source, query_command, translation_source, usable_command_table,
-    usable_plugin_commands,
+    builtin_command_title, clipboard_command_source, command_title, plugin_command_source,
+    query_command, translation_source, usable_command_table, usable_plugin_commands,
 };
 use crate::local::date_time::{query_date_time, LocalDateTime};
 use crate::local::emoji::{
@@ -120,6 +120,16 @@ impl CandidateQueries {
     /// `/` 之后的输入属于哪条生效的插件指令：（触发词，参数）。
     pub fn plugin_command_source<'a>(&self, code: &'a str) -> Option<(&str, &'a str)> {
         plugin_command_source(code, &self.plugin_commands)
+    }
+
+    /// `/` 之后的输入属于内置剪贴板指令时返回 `(触发词, 关键字)`；用户自定义指令表优先。
+    pub fn clipboard_command_source<'a>(&self, code: &'a str) -> Option<(&'static str, &'a str)> {
+        clipboard_command_source(code, &self.command_table)
+    }
+
+    /// 内置 `/` 指令的标题，只在内置清单中查找。
+    pub fn builtin_command_title(&self, trigger: &str) -> Option<&'static str> {
+        builtin_command_title(trigger)
     }
 
     /// `code`（`/` 之后的输入）已经完整打出了一条生效的 `extended` 插件指令的触发词。
@@ -407,8 +417,11 @@ impl CandidateQueries {
             LocalInputMode::TemporaryEnglish => rows(self.temporary_english(code)),
             LocalInputMode::TemporaryJapanese => rows(engine_candidates.to_vec()),
             LocalInputMode::Expression => rows(query_expression(code)),
-            // 输入属于某条插件指令时，引擎不列任何行：插件的行由宿主问过插件之后写进会话的缓存，在那之前由兜底行顶着。
-            LocalInputMode::Command if self.plugin_command_source(code).is_some() => {
+            // 输入属于插件指令或内置剪贴板指令时，引擎不列内置表行：行由宿主查过之后写进会话缓存，在那之前由兜底行顶着。
+            LocalInputMode::Command
+                if self.plugin_command_source(code).is_some()
+                    || self.clipboard_command_source(code).is_some() =>
+            {
                 LocalQueryResult::default()
             }
             LocalInputMode::Command => rows(query_command(code, now, &self.command_table)),
