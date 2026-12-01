@@ -14,6 +14,29 @@ import (
 	"msime/core/base/sjson"
 )
 
+func TestDiagnosticUploadSessionStoreUsesGo(t *testing.T) {
+	logs := t.TempDir()
+	input := filepath.Join(logs, "input.ndjson")
+	if err := os.WriteFile(input, []byte(`{"t_ms":1,"kind":"key_down"}\n`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	network := pluginInstallTestNetwork(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != "/v1/users/me/diagnostics" {
+			t.Errorf("unexpected diagnostics upload: %s %s", r.Method, r.URL.RequestURI())
+		}
+		_, _ = io.WriteString(w, `{"id":"aaaaaaaaaaaaaaaaaaaaaaaa","mcp_url":"https://example.test/mcp","token":"msk_synthetic","expires_at":"2026-01-02T00:00:00Z"}`)
+	})
+	rust := &communityStoreRustFake{}
+	params, err := sjson.Marshal(map[string]any{"session_store": uint64(7), "action": map[string]any{"operation": "diagnostics_upload", "platform": "macos", "app_version": "1.2.3", "ttl": "one_day", "bundle": map[string]any{"state_root": logs, "include": map[string]bool{"input_events": true}, "sources": map[string]string{"input_events": input}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: params}, &Deps{Network: network, Rust: rust})
+	if !strings.Contains(string(raw), `"id":"aaaaaaaa`) || rust.called("account") {
+		t.Fatalf("response=%s calls=%v", raw, rust.calls)
+	}
+}
+
 func TestDiagnosticUploadBuildsSanitizedPayloadAndBindsReceipt(t *testing.T) {
 	directory, logs := t.TempDir(), t.TempDir()
 	seedPluginInstallAccount(t, directory)

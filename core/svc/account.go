@@ -434,6 +434,9 @@ func accountRequestCallWithHost(r *Request, d *Deps, c *wire.Core) []byte {
 	if request.SessionStore != nil && (operation.Operation == "diagnostics_state" || operation.Operation == "diagnostics_regenerate_token" || operation.Operation == "diagnostics_delete") {
 		return accountDiagnosticsStoreCall(r, d, request.Action, *request.SessionStore)
 	}
+	if request.SessionStore != nil && operation.Operation == "diagnostics_upload" {
+		return accountDiagnosticsUploadStoreCall(r, d, request.Action, *request.SessionStore)
+	}
 	if request.SessionStore != nil && (operation.Operation == "qq_links" || operation.Operation == "qq_link_redeem" || operation.Operation == "qq_link_delete") {
 		return accountQqStoreCall(r.Ctx, d, request.Action, *request.SessionStore, operation.Operation)
 	}
