@@ -356,6 +356,11 @@ final class LetterCornerHintTests: XCTestCase {
     XCTAssertEqual(LetterSwipeAction.aiAssist.shortTitle(), "润色")
     XCTAssertEqual(LetterSwipeAction.reply.shortTitle(), "回复")
     XCTAssertEqual(LetterSwipeAction.voiceInput.shortTitle(), "语音")
+    // 新增的换行与本地输入动作：气泡写全名，徽标用短名。
+    XCTAssertEqual(LetterSwipeAction.newline.title(), "换行")
+    XCTAssertEqual(LetterSwipeAction.newline.shortTitle(), "换行")
+    XCTAssertEqual(LetterSwipeAction.localInput.title(), "本地输入")
+    XCTAssertEqual(LetterSwipeAction.localInput.shortTitle(), "本地")
   }
 
   /// 控制器把每键的上滑、下滑配置交给按键；总开关关掉后两个方向都不接。
@@ -532,7 +537,7 @@ final class LetterCornerHintTests: XCTestCase {
 
   // MARK: - 底行按键上下滑
 
-  /// 底行按键默认只有空格上滑上屏候选译文，其余都是「无」；显式存的「无」要压住默认，清掉之后又回到默认。
+  /// 底行按键默认：空格上滑上屏候选译文、回车上滑插入换行，其余都是「无」；显式存的「无」要压住默认，清掉之后又回到默认。
   func testBottomKeySwipeDefaultsAndStoredBindings() {
     let defaults = KeyboardLayoutPreference.defaults
     let stored = defaults.data(forKey: BottomKeySwipePreference.key)
@@ -543,7 +548,10 @@ final class LetterCornerHintTests: XCTestCase {
     BottomKeySwipePreference.reset()
     XCTAssertEqual(BottomKeySwipePreference.binding(key: .space, direction: .up).action, .commitTranslation)
     XCTAssertEqual(BottomKeySwipePreference.binding(key: .space, direction: .down).action, .none)
-    for key in [BottomKeySwipeKey.language, .symbols, .emoji, .enter, .punctuation, .period] {
+    XCTAssertEqual(BottomKeySwipePreference.binding(key: .enter, direction: .up).action, .newline,
+                   "回车上滑默认换行，给聊天输入框一个不被宿主当发送的出口")
+    XCTAssertEqual(BottomKeySwipePreference.binding(key: .enter, direction: .down).action, .none)
+    for key in [BottomKeySwipeKey.language, .symbols, .emoji, .punctuation, .period] {
       XCTAssertEqual(BottomKeySwipePreference.binding(key: key, direction: .up).action, .none, key.rawValue)
       XCTAssertEqual(BottomKeySwipePreference.binding(key: key, direction: .down).action, .none, key.rawValue)
     }

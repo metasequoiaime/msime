@@ -77,7 +77,7 @@ struct KeyboardToolbarSettingsView: View {
     .reloadOnAppearAndActive(reload)
   }
 
-  /// 预览工具栏上品牌键和收起键之间的按钮；nil 是键盘空闲时不显示工具栏内容（显示方式为「隐藏」，或者按钮全部关掉、只剩品牌键和收起键），26 键「长空格」时这一行总带着 符，与键盘的 `toolbarRowHidden` 一致（`KeyboardToolbarPreviewRow`）。
+  /// 预览工具栏上品牌键和收起键之间的按钮；nil 是键盘空闲时不显示工具栏内容（显示方式为「隐藏」，或者按钮全部关掉、只剩品牌键和收起键），26 键「长空格」时这一行总带着 符；显示方式为「隐藏」时 符 也不画，这一行只剩品牌和收起，与键盘的 `toolbarRowHidden` 一致（`KeyboardToolbarPreviewRow`）。
   private var previewItems: [KeyboardPreviewToolbarItem]? {
     KeyboardToolbarPreviewRow.items(toolbar, phrases: phrases, scheme: scheme, hidden: hidden, keyLayout: keyLayout)
   }

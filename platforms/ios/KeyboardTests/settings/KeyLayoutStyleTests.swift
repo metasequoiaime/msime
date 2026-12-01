@@ -414,7 +414,7 @@ final class KeyLayoutStyleTests: XCTestCase {
     }
   }
 
-  /// 长空格：符 挪到工具栏；数字入口与其他样式一样是数字九宫格，它的底行有空格（长按空格语音照常）；#+= 层原来的表情或符号入口换成逗号；工具栏显示方式为隐藏时这一行仍然显示，只有品牌、符号和收起。
+  /// 长空格：符 挪到工具栏；数字入口与其他样式一样是数字九宫格，它的底行有空格（长按空格语音照常）；#+= 层原来的表情或符号入口换成逗号；工具栏显示方式为隐藏时这一行仍然显示，但 符 和其他按钮一样不画，只剩品牌和收起。
   func testLongSpaceMovesSymbolsToTheToolbarAndKeepsASpacedNumberLayer() throws {
     select(.quanpin)
     XCTAssertTrue(write(TouchKeyLayoutStyle(twentySixKey: .longSpace)))
@@ -449,9 +449,11 @@ final class KeyLayoutStyleTests: XCTestCase {
     TouchToolbarLocalPreference.hidden = true
     controller = keyboard()
     let bar = try XCTUnwrap(descendants(controller.view).first { $0.accessibilityIdentifier == "keyboardShortcutBar" } as? UIStackView)
-    XCTAssertFalse(bar.isHidden, "a hidden toolbar still carries the moved symbol entry")
+    XCTAssertFalse(bar.isHidden, "a hidden toolbar still keeps the long-space row")
+    XCTAssertFalse(shown(try button("symbolsShortcut", in: controller)),
+                   "but 符 is not drawn: hiding the toolbar hides every entry")
     XCTAssertEqual(bar.arrangedSubviews.filter { !$0.isHidden }.compactMap(\.accessibilityIdentifier),
-                   ["moreShortcut", "symbolsShortcut", "dismissShortcut"])
+                   ["moreShortcut", "dismissShortcut"])
     controller.viewDidDisappear(false)
 
     // 别的样式和别的键面没有这个入口。
@@ -462,7 +464,7 @@ final class KeyLayoutStyleTests: XCTestCase {
     controller.viewDidDisappear(false)
   }
 
-  /// 「键盘工具栏」设置页的预览（`KeyboardToolbarPreviewRow`）与真键盘空闲时的工具栏逐个按钮对得上：每种 26 键样式、显示方式为「输入时显示」和「隐藏」各量一遍。只有长空格把 符 放在品牌键后面；表情键样式底行也没有 符，入口是长按 123，工具栏上没有；隐藏时长空格这一行只剩品牌、符 和收起，其他样式不画工具栏内容。
+  /// 「键盘工具栏」设置页的预览（`KeyboardToolbarPreviewRow`）与真键盘空闲时的工具栏逐个按钮对得上：每种 26 键样式、显示方式为「输入时显示」和「隐藏」各量一遍。只有长空格把 符 放在品牌键后面；表情键样式底行也没有 符，入口是长按 123，工具栏上没有；隐藏时长空格这一行只剩品牌和收起（符 也不画），其他样式不画工具栏内容。
   func testToolbarPreviewMatchesTheKeyboardToolbarForEveryTwentySixKeyStyle() throws {
     select(.quanpin)
     let ids: [KeyboardPreviewToolbarItem: String] = [
@@ -489,15 +491,15 @@ final class KeyLayoutStyleTests: XCTestCase {
           XCTAssertEqual(visible, preview.compactMap { ids[$0] }, label)
           XCTAssertEqual(bar.arrangedSubviews.filter { !$0.isHidden }.first?.accessibilityIdentifier, "moreShortcut", label)
         }
-        XCTAssertEqual(preview?.contains(.symbols) ?? false, style == .longSpace, label)
-        XCTAssertEqual(shown(try button("symbolsShortcut", in: controller)), style == .longSpace, label)
+        XCTAssertEqual(preview?.contains(.symbols) ?? false, style == .longSpace && !hidden, label)
+        XCTAssertEqual(shown(try button("symbolsShortcut", in: controller)), style == .longSpace && !hidden, label)
         controller.viewDidDisappear(false)
       }
     }
   }
 
-  /// 工具栏设成隐藏、26 键选了长空格时来回切中/英，键盘高度和按键位置都不变：英文 26 键画标准底行，工具栏上的 符 跟着消失，但这一行按键盘留着，只剩品牌和收起，与 Android、鸿蒙相同；iOS 的顶栏本来就一直占着它的高度。Android 和鸿蒙曾在这里随中/英把整行工具栏收起又放出，键盘跟着跳；iOS 曾在英文时把整条工具栏连同品牌和收起一起藏掉。
-  func testLongSpaceToolbarRowKeepsTheHeightAcrossLanguageToggles() throws {
+  /// 工具栏设成隐藏、26 键选了长空格时来回切中/英，键盘高度和按键位置都不变：中文这一行留着，但隐藏方式下 符 不画，只剩品牌和收起；英文 26 键画标准底行，这一行同样只剩品牌和收起，与 Android、鸿蒙相同；iOS 的顶栏本来就一直占着它的高度。Android 和鸿蒙曾在这里随中/英把整行工具栏收起又放出，键盘跟着跳；iOS 曾在英文时把整条工具栏连同品牌和收起一起藏掉。
+  func testHiddenLongSpaceToolbarRowKeepsTheHeightAcrossLanguageToggles() throws {
     select(.quanpin)
     XCTAssertTrue(write(TouchKeyLayoutStyle(twentySixKey: .longSpace)))
     TouchToolbarLocalPreference.hidden = true
@@ -507,15 +509,15 @@ final class KeyLayoutStyleTests: XCTestCase {
     let bar = try XCTUnwrap(descendants(controller.view).first { $0.accessibilityIdentifier == "keyboardShortcutBar" } as? UIStackView)
     let chineseHeight = height(of: controller)
     let chineseSpaceTop = controller.view.convert(space.bounds, from: space).minY
-    XCTAssertTrue(shown(symbols), "Chinese long space carries the symbol entry on the hidden toolbar")
+    XCTAssertFalse(shown(symbols), "a hidden toolbar draws no 符, even in Chinese long space")
     for (pass, english) in [true, false].enumerated() {
       try button("bottomLanguageKey", in: controller).sendActions(for: .primaryActionTriggered)
       try layoutAtRequestedHeight(controller)
-      XCTAssertEqual(shown(symbols), !english, "pass \(pass): only Chinese long space moves 符 to the toolbar")
-      XCTAssertFalse(bar.isHidden, "pass \(pass): the long-space keyboard keeps its toolbar row in English too")
+      XCTAssertFalse(shown(symbols), "pass \(pass): the symbol entry is not drawn on a hidden toolbar")
+      XCTAssertFalse(bar.isHidden, "pass \(pass): the long-space keyboard keeps its toolbar row")
       XCTAssertEqual(bar.arrangedSubviews.filter { !$0.isHidden }.compactMap(\.accessibilityIdentifier),
-                     english ? ["moreShortcut", "dismissShortcut"] : ["moreShortcut", "symbolsShortcut", "dismissShortcut"],
-                     "pass \(pass): English keeps only the logo and the collapse button")
+                     ["moreShortcut", "dismissShortcut"],
+                     "pass \(pass): only the logo and the collapse button remain")
       XCTAssertEqual(height(of: controller), chineseHeight, accuracy: 0.5, "pass \(pass): the keyboard height stays")
       XCTAssertEqual(controller.view.convert(space.bounds, from: space).minY, chineseSpaceTop, accuracy: 0.5,
                      "pass \(pass): the bottom row does not move")
@@ -1370,6 +1372,9 @@ final class KeyLayoutStyleTests: XCTestCase {
 
   /// 「长空格」的字母层底行没有句号键，逗号与 Android、HarmonyOS 一样上滑或下滑输入句号：14 键和 18 键的逗号长按仍打开常用标点；26 键自定义了常用标点时滑动照样输入句号，长按打开那份菜单。别的样式的逗号不接滑动。
   func testLongSpaceCommaSwipesEitherWayForTheFullStop() throws {
+    // 这条测试要验证「逗号没配动作时回落到角标」：先把 .punctuation 的两向清成默认，免得别的用例留下的配置影响判定。
+    BottomKeySwipePreference.set(nil, key: .punctuation, direction: .up)
+    BottomKeySwipePreference.set(nil, key: .punctuation, direction: .down)
     for scheme in [ChineseInputScheme.fourteenKey, .eighteenKey] {
       select(scheme)
       for style in TouchFourteenKeyStyle.allCases {
@@ -1384,9 +1389,15 @@ final class KeyLayoutStyleTests: XCTestCase {
           XCTAssertTrue(comma.swipesCornerHint, label)
           XCTAssertTrue(comma.cornerHintSwipesEitherWay, label)
           XCTAssertFalse(comma.holdsCornerHint, "a long press is left to the menu: \(label)")
+          // 逗号装了底行上下滑（swipeActions 非空），默认配置里 .punctuation 两向都是 none；
+          // 角标滑动靠 KeyboardKeyButton 在这个键上打开的「没配动作就回落角标」才生效。
+          XCTAssertNotNil(comma.swipeActions, label)
+          XCTAssertTrue(comma.fallsBackToCornerHintWhenSwipeUnbound, label)
+          XCTAssertEqual(BottomKeySwipePreference.binding(key: .punctuation, direction: .up).action, .none, label)
         } else {
           XCTAssertNil(comma.cornerHint, label)
           XCTAssertFalse(comma.swipesCornerHint, label)
+          XCTAssertFalse(comma.fallsBackToCornerHintWhenSwipeUnbound, label)
         }
         controller.viewDidDisappear(false)
       }

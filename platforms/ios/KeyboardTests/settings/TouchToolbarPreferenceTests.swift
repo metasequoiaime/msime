@@ -83,8 +83,8 @@ final class TouchToolbarPreferenceTests: XCTestCase {
     XCTAssertNil(KeyboardPreviewToolbarItem.symbols.symbol)
   }
 
-  /// 显示方式为「隐藏」或可选按钮全关时，预览不画工具栏内容（nil，只留顶栏高度）；26 键「长空格」时这一行仍要画，只有品牌、符 和收起，与键盘的 `toolbarRowHidden` 相同。
-  func testTheHiddenRowStillCarriesTheSymbolEntryUnderLongSpace() {
+  /// 显示方式为「隐藏」或可选按钮全关时，预览不画工具栏内容（nil，只留顶栏高度）；26 键「长空格」时这一行仍要画（空数组，只有品牌和收起），显示方式为「隐藏」时 符 也一起不画，与键盘的 `toolbarRowHidden` 相同。
+  func testTheHiddenRowDropsTheSymbolEntryEvenUnderLongSpace() {
     var none = TouchToolbarPreference()
     for option in TouchToolbarPreference.options { none[keyPath: option.keyPath] = false }
     let standard = TouchKeyLayoutStyle()
@@ -95,11 +95,11 @@ final class TouchToolbarPreferenceTests: XCTestCase {
     }
     XCTAssertNil(items(TouchToolbarPreference(), hidden: true, standard), "a hidden toolbar draws no content")
     XCTAssertNil(items(none, hidden: false, standard), "nothing but the logo and the collapse button")
-    XCTAssertEqual(items(TouchToolbarPreference(), hidden: true, longSpace), [.symbols],
-                   "hidden keeps only the logo, 符 and the collapse button")
+    XCTAssertEqual(items(TouchToolbarPreference(), hidden: true, longSpace), [],
+                   "hidden drops 符 too, leaving only the logo and the collapse button")
     XCTAssertEqual(items(none, hidden: false, longSpace), [.symbols])
     XCTAssertEqual(KeyboardToolbarPreviewRow.items(TouchToolbarPreference(), phrases: true, scheme: true, hidden: true,
-                                                   keyLayout: longSpace), [.symbols],
-                   "hiding drops every optional button, local ones included")
+                                                   keyLayout: longSpace), [],
+                   "hiding drops every optional button, local ones and 符 included")
   }
 }
