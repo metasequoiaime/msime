@@ -146,6 +146,11 @@ func dictionarySyncBoundary(r *Request, d *Deps) []byte {
 			return answer
 		}
 	}
+	if sjson.Unmarshal(request.Action, &runAction) == nil && runAction.Operation == "run" {
+		if answer, handled := dictionarySyncLocalRun(r, d, request, runAction); handled {
+			return answer
+		}
+	}
 	if request.CreateIdentity != nil && !*request.CreateIdentity && dictionarySyncKeystoreMissingOrInvalid(request) {
 		var identityAction struct {
 			Operation string `json:"operation"`
