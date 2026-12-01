@@ -126,3 +126,15 @@ func ParseEventHeader(data []byte) (EventHeader, bool) {
 	}
 	return header, true
 }
+
+func ValidEventPosition(data []byte, expectedSeq uint64, expectedPrev string) (EventHeader, bool) {
+	header, ok := ParseEventHeader(data)
+	if !ok || header.Seq != expectedSeq || header.Prev != expectedPrev {
+		return EventHeader{}, false
+	}
+	return header, true
+}
+
+func IsSealForEpoch(header EventHeader, epoch uint64) bool {
+	return header.Type == "seal" && header.NextEpoch == epoch+1
+}
