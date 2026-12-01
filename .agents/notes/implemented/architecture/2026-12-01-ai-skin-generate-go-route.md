@@ -8,7 +8,7 @@ Status: implemented
 
 ## Decision
 
-目录模式的 `ai_skin_generate` 和 `ai_skin_cancel` 由 Go svc 处理。Go 复用 account 的共享令牌刷新、`providers/skin` 的系统提示词与方案解析，并行创建三张插画任务，按开始顺序返回结果，在每个任务结束、失败或取消时删除上游任务。插画任务的进度通过 Go job 的 `{completed}` 事件发布，保持现有宿主契约。`session_store` 请求继续交给 Rust，因为 Go 还没有宿主注入的会话存储适配器。
+`ai_skin_generate` 和 `ai_skin_cancel` 由 Go svc 处理。Go 复用 account 的共享令牌刷新、`providers/skin` 的系统提示词与方案解析，并行创建三张插画任务，按开始顺序返回结果，在每个任务结束、失败或取消时删除上游任务。插画任务的进度通过 Go job 的 `{completed}` 事件发布，保持现有宿主契约。`session_store` 只通过 Rust 的 `account_access_token` 和 `ensure_anonymous` 取令牌或注册匿名账号，生成主流程仍在 Go。
 
 ## Alternatives considered
 
@@ -16,7 +16,7 @@ Status: implemented
 
 ## Consequences
 
-桌面和目录模式的移动宿主不再通过 Rust dispatcher 执行 AI 皮肤生成，模型、插画任务和进度事件由 Go core 统一持有。带 `session_store` 的移动 ABI 请求仍走 Rust，直到会话存储桥接迁移完成。Rust 的 C ABI 生成导出暂时保留给这个回退路径和原生旧宿主使用。
+桌面和移动 Go 设置宿主不再通过 Rust dispatcher 执行 AI 皮肤生成，模型、插画任务、进度事件和取消由 Go core 统一持有。带 `session_store` 的宿主存储读写仍经 Rust 的账号令牌桥接。Rust 的 C ABI 生成导出暂时保留给直接调用原生 ABI 的旧宿主使用。
 
 ## Verification
 

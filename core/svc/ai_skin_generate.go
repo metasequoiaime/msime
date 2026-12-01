@@ -2,6 +2,7 @@ package svc
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"sync"
 	"time"
@@ -11,7 +12,6 @@ import (
 	"msime/core/base/sjson"
 	"msime/core/base/text"
 	"msime/core/providers/skin"
-	"msime/core/router"
 	"msime/core/wire"
 )
 
@@ -45,6 +45,12 @@ type aiSkinProposal struct {
 	Artwork       account.AiSkinArtwork `json:"artwork"`
 }
 
+type aiSkinAuthenticator func(context.Context, *string) (account.SharedAccessToken, error)
+
+type aiSkinCodeError string
+
+func (e aiSkinCodeError) Error() string { return string(e) }
+
 func init() { addArea("ai_skin_generate", aiSkinGenerateRegister) }
 
 func aiSkinGenerateRegister(c *wire.Core, d *Deps) {
@@ -60,10 +66,10 @@ func aiSkinGenerateRegister(c *wire.Core, d *Deps) {
 		Name:  "ai_skin_cancel",
 		Shape: wire.ShapeBuf,
 		Args:  []wire.Arg{{Name: "request", Enc: wire.EncJSON}},
-	}, func(r *Request) []byte { return aiSkinCancel(r, d) })
+	}, func(r *Request) []byte { return aiSkinCancel(r) })
 }
 
-func aiSkinCancel(r *Request, d *Deps) []byte {
+func aiSkinCancel(r *Request) []byte {
 	if len(r.Params) == 0 || len(r.Params) > aiSkinCancelRequestLimit {
 		return Err("ai_skin_invalid", nil)
 	}
@@ -73,12 +79,6 @@ func aiSkinCancel(r *Request, d *Deps) []byte {
 	}
 	if aiSkinRequests.Cancel(request.RequestID) {
 		return OK(true)
-	}
-	if d.Rust != nil {
-		raw, err := d.Rust.Call(r.Ctx, r.Method, r.Params)
-		if err == nil {
-			return raw
-		}
 	}
 	return OK(false)
 }
@@ -97,9 +97,6 @@ func aiSkinGenerate(r *Request, d *Deps) []byte {
 		request.SessionStore != nil && request.LegacyDirectory != nil {
 		return Err("ai_skin_invalid", nil)
 	}
-	if request.SessionStore != nil {
-		return aiSkinGenerateRust(r, d.Rust)
-	}
 	if request.LegacyDirectory != nil {
 		account.AdoptLegacyAccountSession(*request.LegacyDirectory, *request.Directory)
 	}
@@ -111,8 +108,6 @@ func aiSkinGenerate(r *Request, d *Deps) []byte {
 		return aiSkinErrorResponse(err)
 	}
 	defer api.Close()
-	signedIn := account.NewSession(api, account.NewFileSessionStorage(*request.Directory, account.NativeLayout))
-	anonymous := account.NewSession(api, account.NewAnonymousSessionStorage(*request.Directory))
 	ctx, finish, err := aiSkinRequests.Begin(r.Ctx, request.RequestID)
 	if err != nil {
 		var failure account.Failure
@@ -122,17 +117,27 @@ func aiSkinGenerate(r *Request, d *Deps) []byte {
 		return aiSkinErrorResponse(err)
 	}
 	defer finish()
-	access, err := account.SharedAccessTokenIn(ctx, signedIn, anonymous, nil, nil)
+	authenticate, err := aiSkinAuthenticatorFor(d, api, request)
+	if err != nil {
+		return aiSkinErrorResponse(err)
+	}
+	access, err := authenticate(ctx, nil)
 	if err == account.Unauthorized {
-		if ensureErr := account.EnsureAnonymousAccountWith(ctx, api, *request.Directory); ensureErr != nil {
+		var ensureErr error
+		if request.Directory != nil {
+			ensureErr = account.EnsureAnonymousAccountWith(ctx, api, *request.Directory)
+		} else {
+			ensureErr = aiSkinEnsureAnonymous(ctx, d.Rust, *request.SessionStore)
+		}
+		if ensureErr != nil {
 			return aiSkinErrorResponse(ensureErr)
 		}
-		access, err = account.SharedAccessTokenIn(ctx, signedIn, anonymous, nil, nil)
+		access, err = authenticate(ctx, nil)
 	}
 	if err != nil {
 		return aiSkinErrorResponse(err)
 	}
-	models, err := aiSkinAuthenticated(ctx, signedIn, anonymous, access.UserID, func(client *account.BackendClient, token string) (account.ChatModels, error) {
+	models, err := aiSkinAuthenticated(ctx, api, authenticate, access.UserID, func(client *account.BackendClient, token string) (account.ChatModels, error) {
 		return client.ChatModelsDetailed(ctx, token)
 	})
 	if err != nil {
@@ -141,7 +146,7 @@ func aiSkinGenerate(r *Request, d *Deps) []byte {
 	if err := ctx.Err(); err != nil {
 		return aiSkinErrorResponse(err)
 	}
-	reply, err := aiSkinAuthenticated(ctx, signedIn, anonymous, access.UserID, func(client *account.BackendClient, token string) (string, error) {
+	reply, err := aiSkinAuthenticated(ctx, api, authenticate, access.UserID, func(client *account.BackendClient, token string) (string, error) {
 		return client.ChatDetailed(ctx, []account.ChatMessage{
 			{Role: "system", Content: skin.AISystemPrompt},
 			{Role: "user", Content: request.Prompt},
@@ -154,27 +159,122 @@ func aiSkinGenerate(r *Request, d *Deps) []byte {
 	if !ok {
 		return Err("ai_skin_invalid", nil)
 	}
-	proposals, err := aiSkinIllustrateAll(ctx, signedIn, anonymous, access.UserID, plans, r.Job)
+	proposals, err := aiSkinIllustrateAll(ctx, api, authenticate, access.UserID, plans, r.Job)
 	if err != nil {
 		return aiSkinErrorResponse(err)
 	}
 	return OK(proposals)
 }
 
-func aiSkinGenerateRust(r *Request, rust router.Caller) []byte {
-	if rust == nil {
-		return Err(wire.CodeHostUnavailable, nil)
+func aiSkinAuthenticatorFor(d *Deps, api *account.BackendClient, request aiSkinGenerateRequest) (aiSkinAuthenticator, error) {
+	if request.SessionStore != nil {
+		return func(ctx context.Context, rejected *string) (account.SharedAccessToken, error) {
+			return aiSkinStoreAccessToken(ctx, d.Rust, *request.SessionStore, rejected)
+		}, nil
 	}
-	answer, err := rust.Call(r.Ctx, r.Method, r.Params)
-	if err != nil {
-		return Err(account.Unavailable.Code(), nil)
+	if request.Directory == nil {
+		return nil, account.Invalid
 	}
-	return answer
+	signedIn := account.NewSession(api, account.NewFileSessionStorage(*request.Directory, account.NativeLayout))
+	anonymous := account.NewSession(api, account.NewAnonymousSessionStorage(*request.Directory))
+	if _, err := signedIn.Status(); err != nil && err != account.Unauthorized {
+		return nil, err
+	}
+	return func(ctx context.Context, rejected *string) (account.SharedAccessToken, error) {
+		return account.SharedAccessTokenIn(ctx, signedIn, anonymous, rejected, nil)
+	}, nil
 }
 
-func aiSkinAuthenticated[T any](ctx context.Context, signedIn, anonymous *account.Session, userID string, operation func(*account.BackendClient, string) (T, error)) (T, error) {
-	value, _, err := account.WithSharedAccessToken(ctx, signedIn, anonymous, &userID, operation)
-	return value, err
+func aiSkinAuthenticated[T any](ctx context.Context, api *account.BackendClient, authenticate aiSkinAuthenticator, userID string, operation func(*account.BackendClient, string) (T, error)) (T, error) {
+	var zero T
+	access, err := authenticate(ctx, nil)
+	if err != nil {
+		return zero, err
+	}
+	if access.UserID != userID {
+		return zero, account.Cancelled
+	}
+	value, err := operation(api, access.AccessToken)
+	if failure, ok := err.(account.Failure); ok && failure.IsUnauthorized() {
+		replacement, replacementErr := authenticate(ctx, &access.AccessToken)
+		if replacementErr != nil {
+			return zero, replacementErr
+		}
+		if replacement.UserID != userID {
+			return zero, account.Cancelled
+		}
+		value, err = operation(api, replacement.AccessToken)
+	}
+	if err != nil {
+		return zero, err
+	}
+	return value, nil
+}
+
+func aiSkinStoreAccessToken(ctx context.Context, rust interface {
+	Call(context.Context, string, []byte) ([]byte, error)
+}, store uint64, rejected *string) (account.SharedAccessToken, error) {
+	var zero account.SharedAccessToken
+	if rust == nil || store == 0 {
+		return zero, aiSkinCodeError(wire.CodeHostUnavailable)
+	}
+	request := map[string]any{"session_store": store}
+	if rejected != nil {
+		request["rejected_token"] = *rejected
+	}
+	params, err := json.Marshal(request)
+	if err != nil {
+		return zero, account.Invalid
+	}
+	answer, err := rust.Call(ctx, "account_access_token", params)
+	if err != nil {
+		return zero, account.Unavailable
+	}
+	envelope, err := wire.ParseEnvelope(answer)
+	if err != nil {
+		return zero, account.Unavailable
+	}
+	if !envelope.OK {
+		return zero, aiSkinAccountError(envelope.Err.Code)
+	}
+	if json.Unmarshal(envelope.Value, &zero) != nil || zero.AccessToken == "" || zero.UserID == "" {
+		return zero, account.Unavailable
+	}
+	return zero, nil
+}
+
+func aiSkinEnsureAnonymous(ctx context.Context, rust interface {
+	Call(context.Context, string, []byte) ([]byte, error)
+}, store uint64) error {
+	if rust == nil || store == 0 {
+		return aiSkinCodeError(wire.CodeHostUnavailable)
+	}
+	params, err := json.Marshal(map[string]any{
+		"session_store": store,
+		"action":        map[string]string{"operation": "ensure_anonymous"},
+	})
+	if err != nil {
+		return account.Invalid
+	}
+	answer, err := rust.Call(ctx, "account", params)
+	if err != nil {
+		return account.Unavailable
+	}
+	envelope, err := wire.ParseEnvelope(answer)
+	if err != nil {
+		return account.Unavailable
+	}
+	if !envelope.OK {
+		return aiSkinAccountError(envelope.Err.Code)
+	}
+	return nil
+}
+
+func aiSkinAccountError(code string) error {
+	if len(code) >= len("account_") && code[:len("account_")] == "account_" {
+		return account.Error(code)
+	}
+	return aiSkinCodeError(code)
 }
 
 type aiSkinIllustrationResult struct {
@@ -183,7 +283,7 @@ type aiSkinIllustrationResult struct {
 	err      error
 }
 
-func aiSkinIllustrateAll(ctx context.Context, signedIn, anonymous *account.Session, userID string, plans []skin.AiSkinPlan, job *wire.Job) ([]aiSkinProposal, error) {
+func aiSkinIllustrateAll(ctx context.Context, api *account.BackendClient, authenticate aiSkinAuthenticator, userID string, plans []skin.AiSkinPlan, job *wire.Job) ([]aiSkinProposal, error) {
 	workCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	results := make(chan aiSkinIllustrationResult, len(plans))
@@ -192,7 +292,7 @@ func aiSkinIllustrateAll(ctx context.Context, signedIn, anonymous *account.Sessi
 		workers.Add(1)
 		go func(index int, plan skin.AiSkinPlan) {
 			defer workers.Done()
-			proposal, err := aiSkinIllustrate(workCtx, signedIn, anonymous, userID, plan)
+			proposal, err := aiSkinIllustrate(workCtx, api, authenticate, userID, plan)
 			results <- aiSkinIllustrationResult{index: index, proposal: proposal, err: err}
 		}(index, plan)
 	}
@@ -223,8 +323,8 @@ func aiSkinIllustrateAll(ctx context.Context, signedIn, anonymous *account.Sessi
 	return ordered, nil
 }
 
-func aiSkinIllustrate(ctx context.Context, signedIn, anonymous *account.Session, userID string, plan skin.AiSkinPlan) (proposal aiSkinProposal, err error) {
-	job, err := aiSkinAuthenticated(ctx, signedIn, anonymous, userID, func(client *account.BackendClient, token string) (account.AiSkinJob, error) {
+func aiSkinIllustrate(ctx context.Context, api *account.BackendClient, authenticate aiSkinAuthenticator, userID string, plan skin.AiSkinPlan) (proposal aiSkinProposal, err error) {
+	job, err := aiSkinAuthenticated(ctx, api, authenticate, userID, func(client *account.BackendClient, token string) (account.AiSkinJob, error) {
 		return client.CreateAiSkinJob(ctx, plan.ArtworkPrompt, token)
 	})
 	if err != nil {
@@ -233,7 +333,7 @@ func aiSkinIllustrate(ctx context.Context, signedIn, anonymous *account.Session,
 	defer func() {
 		cleanupCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
-		_, _, _ = account.WithSharedAccessToken(cleanupCtx, signedIn, anonymous, &userID, func(client *account.BackendClient, token string) (struct{}, error) {
+		_, _ = aiSkinAuthenticated(cleanupCtx, api, authenticate, userID, func(client *account.BackendClient, token string) (struct{}, error) {
 			return struct{}{}, client.DeleteAiSkinJob(cleanupCtx, job.ID, token)
 		})
 	}()
@@ -246,7 +346,7 @@ func aiSkinIllustrate(ctx context.Context, signedIn, anonymous *account.Session,
 		if !time.Now().Before(deadline) {
 			return aiSkinProposal{}, account.Unavailable
 		}
-		value, pollErr := aiSkinAuthenticated(ctx, signedIn, anonymous, userID, func(client *account.BackendClient, token string) (account.AiSkinJob, error) {
+		value, pollErr := aiSkinAuthenticated(ctx, api, authenticate, userID, func(client *account.BackendClient, token string) (account.AiSkinJob, error) {
 			return client.GetAiSkinJob(ctx, job.ID, token)
 		})
 		if pollErr != nil {
@@ -289,6 +389,9 @@ func aiSkinErrorResponse(err error) []byte {
 	}
 	if err != nil && err.Error() == "ai_skin_invalid" {
 		return Err("ai_skin_invalid", nil)
+	}
+	if code, ok := err.(aiSkinCodeError); ok {
+		return Err(string(code), nil)
 	}
 	return accountDetailedError(err)
 }

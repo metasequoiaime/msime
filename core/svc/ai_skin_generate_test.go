@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"strings"
@@ -29,10 +30,10 @@ func TestAiSkinGenerateValidatesInGoBeforeNetwork(t *testing.T) {
 	}
 }
 
-func TestAiSkinGenerateKeepsSessionStoreOnRust(t *testing.T) {
+func TestAiSkinGenerateSessionStoreNeedsNetworkForGoPipeline(t *testing.T) {
 	fallback := &remainingRustFake{}
 	raw := aiSkinGenerate(&Request{Ctx: context.Background(), Method: "ai_skin_generate", Params: []byte(`{"session_store":7,"request_id":"synthetic","prompt":"合成描述"}`)}, &Deps{Rust: fallback})
-	if !strings.Contains(string(raw), `"from":"rust"`) || !fallback.called("ai_skin_generate") {
+	if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called("ai_skin_generate") {
 		t.Fatalf("response=%s rust=%v", raw, fallback.called("ai_skin_generate"))
 	}
 }
@@ -44,7 +45,7 @@ func TestAiSkinCancelCancelsRegisteredGoGeneration(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer finish()
-	raw := aiSkinCancel(&Request{Ctx: context.Background(), Method: "ai_skin_cancel", Params: []byte(`{"request_id":"` + id + `"}`)}, &Deps{})
+	raw := aiSkinCancel(&Request{Ctx: context.Background(), Method: "ai_skin_cancel", Params: []byte(`{"request_id":"` + id + `"}`)})
 	if string(raw) != `{"ok":true,"value":true}` || ctx.Err() == nil {
 		t.Fatalf("response=%s cancelled=%v", raw, ctx.Err())
 	}
@@ -79,6 +80,43 @@ func TestAiSkinGenerateRunsDirectoryPipelineInGo(t *testing.T) {
 	if !strings.Contains(string(raw), `"ok":true`) || strings.Count(string(raw), `"artwork"`) != 3 || fallback.called("ai_skin_generate") {
 		t.Fatalf("response=%s rust=%v", raw, fallback.called("ai_skin_generate"))
 	}
+}
+
+func TestAiSkinGenerateUsesRustOnlyForSessionToken(t *testing.T) {
+	network := pluginInstallTestNetwork(t, func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Method == http.MethodGet && r.URL.Path == "/v1/models":
+			_, _ = io.WriteString(w, `{"data":[{"id":"synthetic-model"}],"default_model":"synthetic-model"}`)
+		case r.Method == http.MethodPost && r.URL.Path == "/v1/chat/completions":
+			_, _ = io.WriteString(w, `{"choices":[]}`)
+		default:
+			t.Fatalf("unexpected session-store AI skin request: %s %s", r.Method, r.URL.Path)
+		}
+	})
+	fallback := &aiSkinTokenRustFake{}
+	raw := aiSkinGenerate(&Request{Ctx: context.Background(), Method: "ai_skin_generate", Params: []byte(`{"session_store":7,"request_id":"synthetic-store","prompt":"合成描述"}`)}, &Deps{Network: network, Rust: fallback})
+	if string(raw) != `{"error":"account_unavailable","ok":false}` || !fallback.called("account_access_token") || fallback.called("ai_skin_generate") {
+		t.Fatalf("response=%s calls=%v", raw, fallback.calls)
+	}
+}
+
+type aiSkinTokenRustFake struct{ calls []string }
+
+func (f *aiSkinTokenRustFake) Call(_ context.Context, method string, _ []byte) ([]byte, error) {
+	f.calls = append(f.calls, method)
+	if method != "account_access_token" {
+		return nil, errors.New("unexpected Rust method")
+	}
+	return []byte(`{"ok":true,"value":{"access_token":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","user_id":"synthetic-user","anonymous":false}}`), nil
+}
+
+func (f *aiSkinTokenRustFake) called(method string) bool {
+	for _, value := range f.calls {
+		if value == method {
+			return true
+		}
+	}
+	return false
 }
 
 func aiSkinTestPlans() string {
