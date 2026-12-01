@@ -14,6 +14,7 @@ import (
 
 	"msime/core/account"
 	"msime/core/wire"
+	"uuid"
 )
 
 func TestCloudDictionaryBoundaryValidatesBeforeNetwork(t *testing.T) {
@@ -68,9 +69,18 @@ func TestCloudDictionaryBoundaryUsesGoForSessionStoreAndKeepsSnapshotOnRust(t *t
 		}
 		_, _ = io.WriteString(w, `{"entries":[],"has_more":false}`)
 	})
-	storeRust := &communityStoreRustFake{}
+	storeRust := &hostSessionStoreRustFake{}
+	backend, locks, err := newSessionStoreBackend(context.Background(), storeRust, 7)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := uuid.MustParse("11111111-1111-4111-8111-111111111111")
+	store := account.NewHostSessionStorage(backend, account.AccountSlot, locks)
+	if err := store.Save(account.SavedSession{SessionID: &id, ExpiresAtUnixMS: uint64(time.Now().Add(time.Hour).UnixMilli()), Tokens: account.Tokens{AccessToken: strings.Repeat("a", 64), RefreshToken: strings.Repeat("b", 64), TokenType: "Bearer", ExpiresIn: 900, User: account.User{ID: "synthetic-user"}}}); err != nil {
+		t.Fatal(err)
+	}
 	got := cloudDictionary(&Request{Ctx: context.Background(), Method: "cloud_dictionary", Params: []byte(`{"session_store":7,"action":{"operation":"list","kind":"pinyin","offset":0,"search":""}}`)}, &Deps{Network: network, Rust: storeRust}, nil)
-	if string(got) != `{"ok":true,"value":{"entries":[],"has_more":false}}` || storeRust.called("cloud_dictionary") {
+	if string(got) != `{"ok":true,"value":{"entries":[],"has_more":false}}` || !storeRust.called("session_store") || storeRust.called("account_access_token") || storeRust.called("cloud_dictionary") {
 		t.Fatalf("session store wrapper = %s, calls=%v", got, storeRust.calls)
 	}
 

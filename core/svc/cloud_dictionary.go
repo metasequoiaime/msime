@@ -75,7 +75,11 @@ func cloudDictionary(r *Request, d *Deps, snapshots *cloudSnapshotApplications) 
 			return Err(account.Unavailable.Code(), nil)
 		}
 		defer api.Close()
-		access, err := communityStoreAccessToken(r.Ctx, d.Rust, *call.SessionStore, nil)
+		signedIn, anonymous, _, err := newHostSessionPairWithAPI(r.Ctx, d, *call.SessionStore, api)
+		if err != nil {
+			return Err(accountCloudDictionaryCode(err), nil)
+		}
+		access, err := account.SharedAccessTokenIn(r.Ctx, signedIn, anonymous, nil, nil)
 		if err != nil {
 			return Err(accountCloudDictionaryCode(err), nil)
 		}
