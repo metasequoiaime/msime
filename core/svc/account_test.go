@@ -1232,6 +1232,28 @@ func TestAccountAvatarSessionStoreUsesGoWithoutAvatar(t *testing.T) {
 	}
 }
 
+func TestAccountUploadAvatarSessionStoreUsesGo(t *testing.T) {
+	imagePath := filepath.Join(t.TempDir(), "synthetic.png")
+	if err := os.WriteFile(imagePath, []byte("\x89PNG\r\n\x1a\nsynthetic"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	network := pluginInstallTestNetwork(t, func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method + " " + r.URL.Path {
+		case "PUT /v1/users/me/avatar":
+			w.WriteHeader(http.StatusNoContent)
+		case "GET /v1/users/me":
+			_, _ = io.WriteString(w, `{"user":{"id":"synthetic-user","display_name":"合成用户","created_at":"2026-01-01T00:00:00Z"},"identities":[]}`)
+		default:
+			t.Errorf("unexpected upload avatar request: %s %s", r.Method, r.URL.RequestURI())
+		}
+	})
+	rust := &communityStoreRustFake{}
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"upload_avatar","path":"` + imagePath + `"}}`)}, &Deps{Network: network, Rust: rust})
+	if !json.Valid(raw) || strings.Contains(string(raw), `"error"`) || rust.called("account") {
+		t.Fatalf("response=%s calls=%v", raw, rust.calls)
+	}
+}
+
 func TestAccountUnsupportedOperationFallsBackToRust(t *testing.T) {
 	raw := accountRequestCall(&Request{
 		Ctx:    context.Background(),
