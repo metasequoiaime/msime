@@ -1204,6 +1204,20 @@ func TestAccountReadOnlyAndLifecycleActionsValidateInGo(t *testing.T) {
 	}
 }
 
+func TestAccountStatusSessionStoreUsesGo(t *testing.T) {
+	network := pluginInstallTestNetwork(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.Path != "/v1/users/me" {
+			t.Errorf("unexpected status request: %s %s", r.Method, r.URL.RequestURI())
+		}
+		_, _ = io.WriteString(w, `{"user":{"id":"synthetic-user","display_name":"合成用户","created_at":"2026-01-01T00:00:00Z"},"identities":[]}`)
+	})
+	rust := &communityStoreRustFake{}
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"status"}}`)}, &Deps{Network: network, Rust: rust})
+	if string(raw) != `{"ok":true,"value":{"user":{"id":"synthetic-user","displayName":"合成用户","preferredName":"合成用户","createdAt":"2026-01-01T00:00:00Z"}}}` || rust.called("account") {
+		t.Fatalf("response=%s calls=%v", raw, rust.calls)
+	}
+}
+
 func TestAccountUnsupportedOperationFallsBackToRust(t *testing.T) {
 	raw := accountRequestCall(&Request{
 		Ctx:    context.Background(),
