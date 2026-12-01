@@ -31,11 +31,23 @@ int main() {
     require(!valid_main_frame(packet, 43));
     require(!valid_main_frame(packet, 0));
   }
-  // 17 是 FieldTraits，旧 Server 走到这里的 default 拒绝它，所以 TIP 只在协商到能力位之后才发。
-  for (auto event : {LangbarRightClick, 5u, 6u, 18u, UINT32_MAX}) {
+  // 17 是 FieldTraits、18 是 OpenCloudClipboard，旧 Server 走到这里的 default 拒绝它们，所以 TIP 只在协商到能力位之后才发。
+  for (auto event : {LangbarRightClick, 5u, 6u, 19u, UINT32_MAX}) {
     packet.event_type = event;
     require(!valid_main_frame(packet, 42));
   }
+  // OpenCloudClipboard 不带载荷：带了按键或拼音的不是它。
+  packet.event_type = OpenCloudClipboard;
+  require(valid_main_frame(packet, 42));
+  require(!valid_main_frame(packet, 43));
+  packet.keycode = 'V';
+  require(!valid_main_frame(packet, 42));
+  packet.keycode = 0;
+  packet.pinyin_length = 1;
+  packet.pinyin_string[0] = 'a';
+  require(!valid_main_frame(packet, 42));
+  packet.pinyin_length = 0;
+  packet.pinyin_string[0] = 0;
   packet.event_type = KeyEvent;
   packet.request_id = 0;
   require(!valid_main_frame(packet, 42));

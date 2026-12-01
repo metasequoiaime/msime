@@ -14,6 +14,8 @@ enum SettingsKey {
   static let updateAutoDownload = "update_auto_download"
   /// 「选中文字造词」的快捷键（#11949）：组合键写法，必须带 Control、Option 或 Command；出厂不绑定，清除时删掉这个键。
   static let addSelectedWord = "keybindings.add_selected_word"
+  /// 「打开云剪贴板」快捷键（#11677）：只有 macOS 宿主读，缺省不绑定，清除时删掉这个键。
+  static let openCloudClipboard = "keybindings.open_cloud_clipboard"
 }
 
 /// `msime_client_settings_controls` 的结果：每一行出不出现（`offered`）、出现时能不能改（`enabled`），以及「保留英文的标点」可选的 21 个键。规则只在 Rust 里写一份，这里照着画，不按平台、版本或其他偏好自己判断。

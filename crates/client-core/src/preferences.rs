@@ -4157,6 +4157,10 @@ pub struct KeybindingPreferences {
     #[cfg_attr(feature = "preferences-schema", schemars(!skip_serializing_if))]
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub add_selected_word: String,
+    /// 打开云剪贴板面板的快捷键（#11677）；缺省不绑定，只在水杉是当前输入法时由宿主的按键路径认，不注册系统全局热键。
+    #[cfg_attr(feature = "preferences-schema", schemars(!skip_serializing_if))]
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub open_cloud_clipboard: String,
 }
 
 /// 三个切换热键的出厂值，沿用旧版 Windows v0.11.1 `engine/contracts/input_state_shortcuts.h` 的 `defaultBinding`。
@@ -4188,6 +4192,11 @@ impl KeybindingPreferences {
     /// 选中文字造词键；空串或非法写法为 `None`。
     pub fn add_selected_word_chord(&self) -> Option<crate::key_chord::KeyChord> {
         toggle_chord(&self.add_selected_word)
+    }
+
+    /// 打开云剪贴板面板的快捷键；空串或非法写法为 `None`。
+    pub fn cloud_clipboard_chord(&self) -> Option<crate::key_chord::KeyChord> {
+        toggle_chord(&self.open_cloud_clipboard)
     }
 }
 
@@ -4222,6 +4231,9 @@ pub enum ToggleHotkeySlot {
     /// `keybindings.add_selected_word`。
     #[serde(rename = "add_selected_word")]
     AddSelectedWord,
+    /// `keybindings.open_cloud_clipboard`。
+    #[serde(rename = "open_cloud_clipboard")]
+    CloudClipboard,
 }
 
 /// 一个组合键已被谁占用：另一个切换热键，或某个开关随附的快捷键 / macOS 维护键。
@@ -4233,6 +4245,7 @@ pub enum ToggleChordOwner {
     VoiceInput,
     QuickPhrase,
     AddSelectedWord,
+    CloudClipboard,
     /// `keybindings.switch_language_shift` 打开时 macOS 同时启用 `Shift+Space`。
     SwitchLanguageShift,
     /// `keybindings.switch_language_ctrl_space` 打开时的 `Ctrl+Space`。
@@ -4251,6 +4264,10 @@ pub enum ToggleChordOwner {
     VoiceHotkey,
     /// macOS 无开关的维护键 `Ctrl+Alt+Shift+KeyC/R/T`。
     MacosMaintenance,
+    /// macOS 候选窗口里删除第 1–8 个候选的 `Ctrl+Alt+Shift+Digit1`–`Digit8`（`InputController.mm` 的 `MSIMECandidateDeletionSlot`）；只在录键试写时拒绝，见 `KeybindingPreferences::recording_reserved_chords`。
+    MacosCandidateDeletion,
+    /// 应用里通用的编辑快捷键 `Ctrl`/`Meta` + `C`、`V`、`X`、`Z`、`A`；只在录键试写时拒绝，见 `KeybindingPreferences::recording_reserved_chords`。
+    EditingShortcut,
 }
 
 impl ToggleChordOwner {
@@ -4263,6 +4280,7 @@ impl ToggleChordOwner {
             Self::VoiceInput => "toggle_voice_input",
             Self::QuickPhrase => "enter_quick_phrase",
             Self::AddSelectedWord => "add_selected_word",
+            Self::CloudClipboard => "open_cloud_clipboard",
             Self::SwitchLanguageShift => "switch_language_shift",
             Self::SwitchLanguageCtrlSpace => "switch_language_ctrl_space",
             Self::SwitchLanguageCtrlAltSpace => "switch_language_ctrl_alt_space",
@@ -4272,6 +4290,8 @@ impl ToggleChordOwner {
             Self::MacosScreenKeyboard => "macos_screen_keyboard",
             Self::VoiceHotkey => "voice_hotkey",
             Self::MacosMaintenance => "macos_maintenance",
+            Self::MacosCandidateDeletion => "macos_candidate_deletion",
+            Self::EditingShortcut => "editing_shortcut",
         }
     }
 }
@@ -4292,7 +4312,7 @@ pub enum ToggleHotkeyRejection {
 
 impl KeybindingPreferences {
     /// 切换热键的槽位与当前 chord：空串或非法写法为 `None`（不绑定）。
-    fn toggle_chords(&self) -> [(ToggleHotkeySlot, Option<crate::key_chord::KeyChord>); 6] {
+    fn toggle_chords(&self) -> [(ToggleHotkeySlot, Option<crate::key_chord::KeyChord>); 7] {
         [
             (
                 ToggleHotkeySlot::EnglishCandidates,
@@ -4308,6 +4328,10 @@ impl KeybindingPreferences {
             (
                 ToggleHotkeySlot::AddSelectedWord,
                 self.add_selected_word_chord(),
+            ),
+            (
+                ToggleHotkeySlot::CloudClipboard,
+                self.cloud_clipboard_chord(),
             ),
         ]
     }
@@ -4390,9 +4414,59 @@ impl KeybindingPreferences {
         occupied
     }
 
+    /// 录键时另外拒绝、但不进 `Preferences::validate` 占用表的组合键：macOS 候选窗口删除第 1–8 个候选的 `Ctrl+Alt+Shift+Digit1`–`Digit8`，以及应用里通用的 `Ctrl`/`Meta` + `C`、`V`、`X`、`Z`、`A`（复制、粘贴、剪切、撤销、全选），绑上它们会在水杉是当前输入法时把这些操作吃掉。不放进 `occupied_toggle_chords` 是因为那张表也约束已保存的文档：已经存了这类绑定的旧文档会整份读不出来。
+    fn recording_reserved_chords() -> Vec<(crate::key_chord::KeyChord, ToggleChordOwner)> {
+        let mut reserved = Vec::new();
+        for digit in 1..=8 {
+            reserved.push((
+                format!("Ctrl+Alt+Shift+Digit{digit}"),
+                ToggleChordOwner::MacosCandidateDeletion,
+            ));
+        }
+        for modifier in ["Ctrl", "Meta"] {
+            for letter in ['C', 'V', 'X', 'Z', 'A'] {
+                reserved.push((
+                    format!("{modifier}+Key{letter}"),
+                    ToggleChordOwner::EditingShortcut,
+                ));
+            }
+        }
+        reserved
+            .into_iter()
+            .map(|(text, owner)| {
+                (
+                    text.parse().expect("录键保留表里的写法必须是合法 chord"),
+                    owner,
+                )
+            })
+            .collect()
+    }
+
     /// 把 `text` 作为 `slot` 的绑定试写：通过时回规范写法（空串回空，表示不绑定）；
-    /// 不通过时给原因，冲突经 `owner` 指出占用它的是哪一项。
+    /// 不通过时给原因，冲突经 `owner` 指出占用它的是哪一项。设置页录键走这里，比读文档时的校验多拒绝 `recording_reserved_chords` 里的组合键。
     pub fn check_toggle_hotkey(
+        &self,
+        slot: ToggleHotkeySlot,
+        text: &str,
+        voice_hotkey_ctrl_f9: bool,
+    ) -> Result<String, ToggleHotkeyRejection> {
+        let canonical = self.check_stored_toggle_hotkey(slot, text, voice_hotkey_ctrl_f9)?;
+        if canonical.is_empty() {
+            return Ok(canonical);
+        }
+        let chord: crate::key_chord::KeyChord = canonical
+            .parse()
+            .expect("check_stored_toggle_hotkey 回的是规范写法");
+        for (reserved, owner) in Self::recording_reserved_chords() {
+            if chord.conflicts_with(&reserved) {
+                return Err(ToggleHotkeyRejection::Conflict { owner, chord });
+            }
+        }
+        Ok(canonical)
+    }
+
+    /// 读文档时的试写：写法、打字键、与其他切换热键和 `occupied_toggle_chords` 的冲突；不含 `recording_reserved_chords`。
+    fn check_stored_toggle_hotkey(
         &self,
         slot: ToggleHotkeySlot,
         text: &str,
@@ -4404,9 +4478,12 @@ impl KeybindingPreferences {
         }
         let chord: crate::key_chord::KeyChord =
             text.parse().map_err(ToggleHotkeyRejection::Invalid)?;
+        // 打开入口的几个快捷键不能是打字键：不带 Ctrl、Alt 或 Meta 的组合会把正常输入吃掉。
         if matches!(
             slot,
-            ToggleHotkeySlot::QuickPhrase | ToggleHotkeySlot::AddSelectedWord
+            ToggleHotkeySlot::QuickPhrase
+                | ToggleHotkeySlot::AddSelectedWord
+                | ToggleHotkeySlot::CloudClipboard
         ) && !(chord.modifiers.ctrl || chord.modifiers.alt || chord.modifiers.meta)
         {
             return Err(ToggleHotkeyRejection::Invalid(
@@ -4426,6 +4503,7 @@ impl KeybindingPreferences {
                         ToggleHotkeySlot::VoiceInput => ToggleChordOwner::VoiceInput,
                         ToggleHotkeySlot::QuickPhrase => ToggleChordOwner::QuickPhrase,
                         ToggleHotkeySlot::AddSelectedWord => ToggleChordOwner::AddSelectedWord,
+                        ToggleHotkeySlot::CloudClipboard => ToggleChordOwner::CloudClipboard,
                     },
                     chord,
                 });
@@ -4448,6 +4526,7 @@ impl KeybindingPreferences {
             &mut self.toggle_voice_input,
             &mut self.enter_quick_phrase,
             &mut self.add_selected_word,
+            &mut self.open_cloud_clipboard,
         ] {
             if let Ok(chord) = text.trim().parse::<crate::key_chord::KeyChord>() {
                 *text = chord.to_string();
@@ -4477,6 +4556,7 @@ impl Default for KeybindingPreferences {
             toggle_voice_input: String::new(),
             enter_quick_phrase: String::new(),
             add_selected_word: String::new(),
+            open_cloud_clipboard: String::new(),
         }
     }
 }
@@ -6119,10 +6199,10 @@ impl Preferences {
         if self.word_character.enabled && paging {
             return Err(PreferencesError::ConflictingKeyBindings);
         }
-        // 切换热键两两不同，且不占已被其他开关认走的组合键。保留表随各开关开合：开关关掉时组合键已经还给应用，绑给它不冲突。占用表的完整说明见 `KeybindingPreferences::occupied_toggle_chords`，设置页的录键试写走同一个表。
+        // 切换热键两两不同，且不占已被其他开关认走的组合键。保留表随各开关开合：开关关掉时组合键已经还给应用，绑给它不冲突。占用表的完整说明见 `KeybindingPreferences::occupied_toggle_chords`，设置页的录键试写走同一个表。录键另外拒绝的 `recording_reserved_chords` 只约束这一版才有的 `add_selected_word` 和 `open_cloud_clipboard`：它们没有旧文档，Linux 上又只能手改文件，读文档就是它们唯一的关口；已发布的字段不加，免得存过这类绑定的旧文档整份读不出来。
         let keybindings = &self.keybindings;
         keybindings
-            .check_toggle_hotkey(
+            .check_stored_toggle_hotkey(
                 ToggleHotkeySlot::QuickPhrase,
                 &keybindings.enter_quick_phrase,
                 self.voice_input.hotkey_ctrl_f9,
@@ -6145,6 +6225,18 @@ impl Preferences {
                     PreferencesError::ConflictingToggleHotkeys
                 }
             })?;
+        keybindings
+            .check_toggle_hotkey(
+                ToggleHotkeySlot::CloudClipboard,
+                &keybindings.open_cloud_clipboard,
+                self.voice_input.hotkey_ctrl_f9,
+            )
+            .map_err(|rejection| match rejection {
+                ToggleHotkeyRejection::Invalid(_) => PreferencesError::InvalidToggleHotkey,
+                ToggleHotkeyRejection::Conflict { .. } => {
+                    PreferencesError::ConflictingToggleHotkeys
+                }
+            })?;
         let occupied: Vec<crate::key_chord::KeyChord> = keybindings
             .occupied_toggle_chords(self.voice_input.hotkey_ctrl_f9)
             .into_iter()
@@ -6158,6 +6250,7 @@ impl Preferences {
             &keybindings.toggle_voice_input,
             &keybindings.enter_quick_phrase,
             &keybindings.add_selected_word,
+            &keybindings.open_cloud_clipboard,
         ] {
             if text.trim().is_empty() {
                 continue;

@@ -605,7 +605,7 @@ set_tests_properties(desktop-cloud-provider PROPERTIES TIMEOUT 30)
 file(GLOB_RECURSE MSIME_NATIVE_SETTINGS_UI_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/../../shared/settings-ui/*.swift")
 list(FILTER MSIME_NATIVE_SETTINGS_UI_SOURCES EXCLUDE REGEX "/Package\\.swift$")
 set(MSIME_NATIVE_SETTINGS_UI_TEST_SOURCES ${MSIME_BACKEND_RUST_ACCOUNT_SOURCES}
-  src/backend/settings/NativeSettingsRustCall.swift tests/settings/NativeSettingsUITest.swift
+  src/backend/settings/NativeSettingsRustCall.swift src/backend/settings/MacSystemShortcutProbe.swift tests/settings/NativeSettingsUITest.swift
   tests/settings/NativeSettingsWubiPlacementTest.swift)
 list(TRANSFORM MSIME_NATIVE_SETTINGS_UI_TEST_SOURCES PREPEND "${CMAKE_CURRENT_SOURCE_DIR}/")
 add_custom_command(OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/native-settings-ui-test"
@@ -1206,6 +1206,7 @@ target_link_libraries(shortcut-test PRIVATE "-framework AVFoundation" "-framewor
 add_test(NAME shortcut COMMAND shortcut-test)
 add_test(NAME quick-phrase-hotkey COMMAND shortcut-test --quick-phrase-hotkey)
 add_test(NAME add-selected-word-hotkey COMMAND shortcut-test --add-selected-word-hotkey)
+add_test(NAME cloud-clipboard-hotkey COMMAND shortcut-test --cloud-clipboard-hotkey)
 add_test(NAME caps-lock COMMAND shortcut-test --caps-lock)
 add_test(NAME shortcut-expanded-scroll COMMAND shortcut-test --expanded-scroll)
 add_test(NAME shortcut-vim-mode COMMAND shortcut-test --vim-mode)

@@ -69,14 +69,24 @@ struct FanyImeQuickPhraseCursorPipe {
     static std::optional<std::size_t> SuffixUnits(Global::DataFromServerMsgType, bool) { return std::nullopt; }
 };
 namespace msime::tsf {
+struct EngineView {
+    std::string editing_text;
+};
 struct EngineResult {
     bool handled = false, has_commit = false;
     std::string commit;
     std::optional<std::string> commit_cursor_suffix;
+    EngineView view;
 };
 struct EngineSessionAdapter {
     static bool parse_result(const std::string &, EngineResult *, std::string *) { return false; }
 };
+// 宿主会话的视图只取组字与否：editing_text 非空就是在组字。
+template<class Host> bool HostView(Host &host, EngineResult *view) {
+    view->view.editing_text = host.composition;
+    return true;
+}
+inline bool HostViewComposes(const EngineView &view) { return !view.editing_text.empty(); }
 }
 
 struct CStringRange {
@@ -111,6 +121,9 @@ HRESULT SafeRangeSetText(ITfRange *, TfEditCookie, int, const WCHAR *, LONG) { r
 
 struct Host {
     int calls = 0;
+    // 宿主会话里还没上屏的组字，以及它被丢掉的次数。
+    std::string composition;
+    int cancels = 0;
     bool valid() const { return true; }
     bool punctuation(uint8_t, std::string *, std::string *) { ++calls; return false; }
 };
@@ -181,13 +194,25 @@ public:
     HWND _smartPunctuationRevertForegroundWindow = nullptr;
     unsigned long long _smartPunctuationRevertDeadline = 0;
 
-    bool _IsComposing() const { return false; }
+    // TSF 组字中：写入标点替换正在组的那段，文档只记已上屏的文字。failWrites 让写入失败。
+    bool composing = false;
+    bool failWrites = false;
+    bool _IsComposing() const { return composing; }
+    bool _CancelHostComposition() {
+        ++engine.host.cancels;
+        engine.host.composition.clear();
+        return true;
+    }
     uint64_t _CaptureFocusSessionToken() const { return 7; }
     bool _QueueRepeatedSmartPunctuationReplacement(WCHAR) { return false; }
     HRESULT _ApplyHostCompositionResult(TfEditCookie, ITfContext *, const msime::tsf::EngineResult &) { return S_OK; }
     HRESULT _CommitServerExactText(TfEditCookie, ITfContext *, const WCHAR *, std::optional<std::size_t>) { return S_OK; }
     bool _TryStepOverPairedPunctuation(TfEditCookie, ITfContext *, WCHAR) { return false; }
-    HRESULT _InsertTextToComposition(TfEditCookie, ITfContext *, CStringRange *) { return E_FAIL; }
+    HRESULT _InsertTextToComposition(TfEditCookie, ITfContext *, CStringRange *text) {
+        if (!composing || failWrites) return E_FAIL;
+        document += text->text;
+        return S_OK;
+    }
     HRESULT _AddComposingAndChar(TfEditCookie, ITfContext *, CStringRange *) { return E_FAIL; }
     HRESULT _AddCharAndFinalize(TfEditCookie, ITfContext *, CStringRange *text) { document += text->text; return S_OK; }
     void _HandleCompleteCommitFirst(TfEditCookie, ITfContext *) {}
@@ -378,11 +403,8 @@ def method(source: str, start: str, end: str) -> str:
     return source[begin:source.index(end, begin)]
 
 
-def main() -> int:
-    compiler = shutil.which('clang++') or shutil.which('g++') or shutil.which('c++')
-    if compiler is None:
-        print('skipped: C++ compiler unavailable for Windows smart punctuation revert regression')
-        return 0
+def harness_source() -> str:
+    """测试替身加上从生产源码里摘出来的标点处理函数；scripts/test-windows-punctuation-host-session.py 也用它。"""
     handler = (TSF / 'Key/KeyHandler.cpp').read_text(encoding='utf-8')
     composition = (TSF / 'Composition/Composition.cpp').read_text(encoding='utf-8')
     engine = (TSF / 'Composition/CompositionProcessorEngine.cpp').read_text(encoding='utf-8')
@@ -404,15 +426,13 @@ def main() -> int:
     body += method(composition, 'std::wstring CMetasequoiaIME::_ResolveSmartPunctuation(', separator)
     body += method(engine, 'BOOL CCompositionProcessorEngine::IsSmartAsciiPunctuationKey(',
                    'void CCompositionProcessorEngine::BalanceNestPairAfterAutoClose(')
-    # 接线：分派表把虚拟键交给这个函数，按键线程的标点预取也走同一个函数。
-    category = (TSF / 'Key/KeyStateCategory.cpp').read_text(encoding='utf-8')
-    assert '_HandleSmartPunctuationRevert(dto.ec, dto.pContext, dto.code, dto.wch)' in category
-    sink = (TSF / 'Key/KeyEventSink.cpp').read_text(encoding='utf-8')
-    assert 'std::wstring punctuationCommitText = _PrefetchPunctuationCommitText(code, wch);' in sink
-    source = HARNESS.replace('// 生产代码', body) + TESTS
-    with tempfile.TemporaryDirectory(prefix='msime-smart-punctuation-revert-') as temporary:
-        unit = pathlib.Path(temporary) / 'revert.cpp'
-        binary = pathlib.Path(temporary) / 'revert'
+    return HARNESS.replace('// 生产代码', body)
+
+
+def compile_and_run(compiler: str, source: str, prefix: str) -> int:
+    with tempfile.TemporaryDirectory(prefix=prefix) as temporary:
+        unit = pathlib.Path(temporary) / 'harness.cpp'
+        binary = pathlib.Path(temporary) / 'harness'
         unit.write_text(source, encoding='utf-8')
         # 生产函数里有只给 MSVC 计时日志用的局部变量，这里不当成错误。
         subprocess.run([compiler, '-std=c++17', '-Wall', '-Wextra', '-Werror', '-Wno-unused-variable',
@@ -421,6 +441,22 @@ def main() -> int:
                         str(unit), '-o', str(binary)], check=True)
         return subprocess.run([str(binary)], check=False).returncode
 
+
+def compiler_path() -> str | None:
+    return shutil.which('clang++') or shutil.which('g++') or shutil.which('c++')
+
+
+def main() -> int:
+    compiler = compiler_path()
+    if compiler is None:
+        print('skipped: C++ compiler unavailable for Windows smart punctuation revert regression')
+        return 0
+    # 接线：分派表把虚拟键交给这个函数，按键线程的标点预取也走同一个函数。
+    category = (TSF / 'Key/KeyStateCategory.cpp').read_text(encoding='utf-8')
+    assert '_HandleSmartPunctuationRevert(dto.ec, dto.pContext, dto.code, dto.wch)' in category
+    sink = (TSF / 'Key/KeyEventSink.cpp').read_text(encoding='utf-8')
+    assert 'std::wstring punctuationCommitText = _PrefetchPunctuationCommitText(code, wch);' in sink
+    return compile_and_run(compiler, harness_source() + TESTS, 'msime-smart-punctuation-revert-')
 
 if __name__ == '__main__':
     raise SystemExit(main())

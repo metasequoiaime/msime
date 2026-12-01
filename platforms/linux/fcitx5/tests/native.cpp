@@ -1517,6 +1517,7 @@ int main(int argc, char **argv) {
     emojiGroupResultFencing();
     require(argc == 2 || (argc == 3 && (std::string(argv[2]) == "--helpcode-trigger" ||
                                        std::string(argv[2]) == "--voice-hotkey" ||
+                                       std::string(argv[2]) == "--cloud-clipboard-hotkey" ||
                                        std::string(argv[2]) == "--voice-close" ||
                                        std::string(argv[2]) == "--ai" ||
                                        std::string(argv[2]) == "--ctrl-space" ||
@@ -1529,7 +1530,7 @@ int main(int argc, char **argv) {
                                        std::string(argv[2]) == "--smart-abc" ||
                                        std::string(argv[2]) == "--punctuation-context" ||
                                        std::string(argv[2]) == "--prediction")),
-            "usage: fcitx5-native-test <verified-resources> [--voice-hotkey|--voice-close|--ai|--ctrl-space|--modifier-focus|--mode-field-hints|--caps-lock|--app-rules|--japanese-toggle|--local-modes|--smart-abc|--punctuation-context|--prediction|--helpcode-trigger]");
+            "usage: fcitx5-native-test <verified-resources> [--voice-hotkey|--cloud-clipboard-hotkey|--voice-close|--ai|--ctrl-space|--modifier-focus|--mode-field-hints|--caps-lock|--app-rules|--japanese-toggle|--local-modes|--smart-abc|--punctuation-context|--prediction|--helpcode-trigger]");
     const bool ai = argc == 3 && std::string(argv[2]) == "--ai";
     const std::string suggestion = ai ? "合成候选" : "在线";
     char temporary[] = "/tmp/msime-fcitx5-test-XXXXXX";
@@ -1609,6 +1610,8 @@ int main(int argc, char **argv) {
       options["voice_provider_socket"] = customSocket;
       options["preferences"]["keybindings"]["toggle_voice_input"] = "Ctrl+Alt+KeyQ";
     }
+    if (argc == 3 && std::string(argv[2]) == "--cloud-clipboard-hotkey")
+      options["preferences"]["keybindings"]["open_cloud_clipboard"] = "Ctrl+Alt+KeyV";
 
     const auto path = std::string(directory) + "/runtime-options.json";
     // 设置页的做法：先写偏好存储，再把同一份偏好抄进 runtime options。新会话以存储为准，所以夹具要生效的偏好两边都写；`edit` 同时改存储和 `options`。
@@ -2065,6 +2068,61 @@ int main(int argc, char **argv) {
       state->close();
       removeFixtureTree(directory);
       std::cout << "Fcitx5 跨焦点修饰键手势与恢复通过\n";
+      return 0;
+    }
+    if (argc == 3 && std::string(argv[2]) == "--cloud-clipboard-hotkey") {
+      // #11677：打开云剪贴板的快捷键走真实 Fcitx 输入上下文，替身启动器记下每次打开的路由。原始 X 键码 55 对应物理 V；布局给出 k 时仍须命中同一录键位置。
+      const auto routeScript = std::string(directory) + "/cloud-clipboard-route.sh";
+      const auto routeLog = std::string(directory) + "/cloud-clipboard-routes";
+      std::ofstream(routeScript) << "#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"" << routeLog << "\"\n";
+      require(chmod(routeScript.c_str(), 0700) == 0, "cloud clipboard route helper permissions");
+      setenv("MSIME_CLIENT_SETTINGS_COMMAND", routeScript.c_str(), 1);
+      const auto routes = [&] {
+        std::vector<std::string> lines;
+        std::ifstream file(routeLog);
+        for (std::string line; std::getline(file, line);) lines.push_back(line);
+        return lines;
+      };
+      const auto waitRoutes = [&](size_t count) {
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+        while (routes().size() < count && std::chrono::steady_clock::now() < deadline)
+          std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        return routes().size() == count;
+      };
+      const auto chord = [&](bool release = false, bool shift = false) {
+        auto modifiers = fcitx::KeyStates{fcitx::KeyState::Ctrl, fcitx::KeyState::Alt};
+        if (shift) modifiers |= fcitx::KeyState::Shift;
+        if (release) modifiers = fcitx::KeyStates{};
+        fcitx::KeyEvent event(&ic, fcitx::Key(FcitxKey_k, modifiers, 55), release);
+        engine.keyEvent(entry, event);
+        return event.accepted();
+      };
+      require(!chord(false, true), "云剪贴板快捷键接受了多余 Shift");
+      require(chord(), "Fcitx5 未接收非美式布局的物理云剪贴板键");
+      require(waitRoutes(1) && routes().front() == "--route=cloud-clipboard", "云剪贴板快捷键没有打开云剪贴板面板");
+      require(chord(), "Fcitx5 未吞掉云剪贴板键的自动重复");
+      require(chord(true), "Fcitx5 未消费修饰键先松开的云剪贴板键释放");
+      std::this_thread::sleep_for(std::chrono::milliseconds(200));
+      require(routes().size() == 1, "云剪贴板键的自动重复又开了一次面板");
+      require(chord() && chord(true) && waitRoutes(2), "第二次按云剪贴板键没有打开面板");
+      // 中文态正在输入时，和 macOS 一样先把组字上屏，再打开面板。
+      if (!state->input_enabled_) require(state->toggleInputMode(), "云剪贴板组字用例切换中文态");
+      require(state->input_enabled_, "云剪贴板组字用例没能切到中文态");
+      for (const auto sym : {FcitxKey_n, FcitxKey_i}) {
+        fcitx::KeyEvent letter(&ic, fcitx::Key(sym));
+        engine.keyEvent(entry, letter);
+      }
+      require(ic.inputPanel().clientPreedit().toString() == "ni", "云剪贴板组字用例没有组字");
+      const auto committedBefore = ic.committed;
+      require(chord() && chord(true), "组字中的云剪贴板键没有被接下");
+      require(ic.committed.size() > committedBefore.size() && ic.inputPanel().clientPreedit().toString().empty(),
+              "云剪贴板键没有先把组字上屏");
+      require(waitRoutes(3), "组字中的云剪贴板键没有打开面板");
+      unsetenv("MSIME_CLIENT_SETTINGS_COMMAND");
+      blur();
+      close(voiceServer);
+      removeFixtureTree(directory);
+      std::cout << "Fcitx5 打开云剪贴板的物理键、修饰键、重复与松键通过\n";
       return 0;
     }
     if (customVoiceProvider) {

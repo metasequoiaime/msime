@@ -28,6 +28,9 @@ inline bool valid_main_frame(const FanyImeNamedpipeData &packet,
   case FieldTraits:
     // 只有 TIP 会报的那几位；request_id 不用，和其他通知一样随意。
     return (packet.keycode & ~FanyImeFieldTraits::Reported) == 0;
+  case OpenCloudClipboard:
+    // 没有载荷：TIP 不带按键本身，免得 Server 把它当成输入。
+    return packet.keycode == 0 && packet.pinyin_length == 0;
   case HideCandidateWnd:
   case ShowCandidateWnd:
   case MoveCandidateWnd:

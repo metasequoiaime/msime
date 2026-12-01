@@ -1237,6 +1237,40 @@ void session_pump_tests(const std::string &options) {
     require(pump.run(transport.ticket) == PumpResult::Disconnected && keys == 6 && committed);
     queue.stop();
   }
+  for (const bool negotiated : {true, false}) {
+    // 打开云剪贴板（#11677）：激活之前收到的不算，持有焦点之后收到的打开一次；没协商到 CloudClipboardShortcut 的连接一次都不打开。都不交给事件处理器，不断开连接，后面的按键照常处理。
+    FocusGate gate;
+    InputQueue queue(gate, 2, 8, options);
+    FixtureTransport transport;
+    if (negotiated) transport.ticket.capabilities = FanyImeProtocol::CloudClipboardShortcut;
+    auto open = transport.packets.front();
+    open.event_type = FanyImePipeEventType::OpenCloudClipboard;
+    open.request_id = 0;
+    transport.packets.insert(transport.packets.begin(), open);
+    transport.packets.insert(transport.packets.begin() + 3, open);
+    size_t keys = 0;
+    size_t opened = 0;
+    SessionPump::Presentation presentation;
+    presentation.open_cloud_clipboard = [&](const FocusLease &lease) {
+      require(lease.transport.client == transport.ticket.client);
+      ++opened;
+    };
+    SessionPump pump(
+        transport, queue, gate,
+        [&](InputState &state, const FocusLease &lease,
+            const FanyImeNamedpipeData &packet) {
+          ++keys;
+          return state.configured_key(lease, packet, TsfPreeditStyle::Pinyin, {});
+        },
+        [&](const FocusRoute &, const FanyImeNamedpipeData &packet) {
+          require(packet.event_type != FanyImePipeEventType::OpenCloudClipboard);
+          return true;
+        },
+        presentation);
+    require(pump.run(transport.ticket) == PumpResult::Disconnected && keys == 6);
+    require(opened == (negotiated ? 1u : 0u));
+    queue.stop();
+  }
   for (auto event : {FanyImePipeEventType::StatusSnapshot,
                      FanyImePipeEventType::IMESwitch,
                      FanyImePipeEventType::FocusRestored}) {
