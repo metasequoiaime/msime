@@ -15,15 +15,19 @@ func accountSessionRevokeStoreCall(r *Request, d *Deps, raw []byte, store uint64
 	if d.Network == nil {
 		return accountRust(r, d.Rust)
 	}
-	access, err := communityStoreAccessToken(r.Ctx, d.Rust, store, nil)
-	if err != nil {
-		return Err(accountAccessTokenError(err), nil)
-	}
 	api, err := account.NewClient(d.Network)
 	if err != nil {
 		return Err(accountAccessTokenError(err), nil)
 	}
 	defer api.Close()
+	signedIn, anonymous, _, err := newHostSessionPairWithAPI(r.Ctx, d, store, api)
+	if err != nil {
+		return Err(accountAccessTokenError(err), nil)
+	}
+	access, err := account.SharedAccessTokenIn(r.Ctx, signedIn, anonymous, nil, nil)
+	if err != nil {
+		return Err(accountAccessTokenError(err), nil)
+	}
 	devices, err := api.Devices(r.Ctx, access.AccessToken)
 	if err != nil {
 		return Err(accountAccessTokenError(err), nil)
