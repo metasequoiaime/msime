@@ -565,38 +565,7 @@ func dictionarySyncLocalStateView(state dictionarySyncLocalState, nowMS uint64) 
 	if records == nil {
 		records = map[dictionarySyncWordKey]dictionarySyncRecord{}
 	}
-	words := 0
-	for _, record := range records {
-		if record.Live {
-			words++
-		}
-	}
-	pendingApply := 0
-	if state.Applied != nil {
-		keys := make(map[dictionarySyncWordKey]struct{}, len(records)+len(outbox)+len(applied))
-		for key := range records {
-			keys[key] = struct{}{}
-		}
-		for key := range outbox {
-			keys[key] = struct{}{}
-		}
-		for key := range applied {
-			keys[key] = struct{}{}
-		}
-		for key := range keys {
-			live := false
-			record, hasRecord := records[key]
-			pending, hasPending := outbox[key]
-			live = dictionarysync.EffectiveLive(
-				dictionarysync.Record{Live: record.Live, HLC: record.HLC, Device: record.Device}, hasRecord,
-				dictionarysync.Pending{Live: pending.Live, HLC: pending.HLC}, hasPending, state.Device,
-			)
-			_, wasApplied := applied[key]
-			if live != wasApplied {
-				pendingApply++
-			}
-		}
-	}
+	words, pendingApply := dictionarysync.ProjectionCounts(records, outbox, applied, state.Device)
 	var lastSuccess any
 	if state.Schedule.LastSuccessMS > 0 {
 		lastSuccess = state.Schedule.LastSuccessMS
