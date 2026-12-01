@@ -113,7 +113,13 @@ func cloudSync(r *Request, d *Deps) []byte {
 }
 
 func cloudSyncStoreAccountState(r *Request, request *cloudSyncRequest, d *Deps) []byte {
-	access, err := communityStoreAccessToken(r.Ctx, d.Rust, *request.SessionStore, nil)
+	backend, locks, err := newSessionStoreBackend(r.Ctx, d.Rust, *request.SessionStore)
+	if err != nil {
+		return Err(accountAccessTokenError(err), nil)
+	}
+	signedIn := account.NewSession(nil, account.NewHostSessionStorage(backend, account.AccountSlot, locks))
+	anonymous := account.NewSession(nil, account.NewHostSessionStorage(backend, account.AnonymousSlot, locks))
+	access, err := account.SharedAccessTokenIn(r.Ctx, signedIn, anonymous, nil, nil)
 	if err != nil {
 		return Err(accountAccessTokenError(err), nil)
 	}
