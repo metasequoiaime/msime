@@ -17,6 +17,8 @@ pub const WUBI_PHRASE_PLACEMENT: &str = "wubi_phrase_placement";
 pub const PRESERVE_ENGLISH_PUNCTUATION: &str = "preserve_english_punctuation";
 /// 「自动下载更新」（#11681）。
 pub const UPDATE_AUTO_DOWNLOAD: &str = "update_auto_download";
+/// 「选中文字造词」的快捷键（#11949）。
+pub const ADD_SELECTED_WORD: &str = "keybindings.add_selected_word";
 
 /// 算规则要用到的宿主状态。
 #[derive(Debug, Clone, Copy)]
@@ -48,7 +50,7 @@ pub struct PreservableKey {
 /// 原生设置页要的全部规则结果。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ControlsView {
-    /// 固定顺序：#11804、#11846、#11859、#11863、#11890、#11681。
+    /// 固定顺序：#11804、#11846、#11859、#11863、#11890、#11681、#11949。
     pub controls: Vec<ControlState>,
     /// 标点契约 `preserveEnglish` 段的全部键，按契约顺序，见 [`crate::punctuation::preservable_english_catalog`]。
     pub preserve_english_keys: Vec<PreservableKey>,
@@ -108,6 +110,8 @@ pub fn settings_controls(preferences: &Preferences, host: &SettingsHost<'_>) -> 
             ),
             // 下载由 macOS 设置应用的 Sparkle 执行。
             row(UPDATE_AUTO_DOWNLOAD, macos, true),
+            // 读别的应用里选中的文字、打开添加个人词条窗口的是三个桌面宿主。
+            row(ADD_SELECTED_WORD, host.platform.is_desktop(), true),
         ],
         preserve_english_keys: crate::punctuation::preservable_english_catalog()
             .map(|(key, chinese)| PreservableKey {
@@ -194,6 +198,7 @@ mod tests {
                 WUBI_PHRASE_PLACEMENT,
                 PRESERVE_ENGLISH_PUNCTUATION,
                 UPDATE_AUTO_DOWNLOAD,
+                ADD_SELECTED_WORD,
             ]
         );
     }
@@ -242,6 +247,29 @@ mod tests {
                     assert_eq!(control.offered, macos, "{id} {platform:?} {key}");
                     assert_eq!(control.enabled, macos, "{id} {platform:?} {key}");
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn add_selected_word_is_offered_on_the_desktop_hosts_in_every_edition() {
+        for (id, _) in contract_editions() {
+            let edition = Edition::by_id(&id).expect("edition");
+            for platform in PLATFORMS {
+                let control = view(
+                    &Preferences::for_edition(edition),
+                    platform,
+                    edition,
+                    &all_schemes(edition),
+                )
+                .control(ADD_SELECTED_WORD)
+                .unwrap();
+                let desktop = matches!(
+                    platform,
+                    HostPlatform::Windows | HostPlatform::Macos | HostPlatform::Linux
+                );
+                assert_eq!(control.offered, desktop, "{id} {platform:?}");
+                assert_eq!(control.enabled, desktop, "{id} {platform:?}");
             }
         }
     }

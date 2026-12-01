@@ -12,6 +12,8 @@ std::optional<int> settings_page_for_route(std::string_view route) {
   if (route.substr(0, prefix.size()) != prefix) return std::nullopt;
   const auto category = route.substr(prefix.size());
   if (category == "vocabulary") return 14;
+  // 选中文字造词（#11949）的 `add-word` 在 Win7 设置里只打开「词库」页，不预填。
+  if (category == selection_word_route) return chrome::page_available(13) ? std::optional<int>(13) : std::nullopt;
   if (category == "keyboard-skin") return 22;
   if (category == "community") return std::nullopt;
   if (category == "voice") return 19;

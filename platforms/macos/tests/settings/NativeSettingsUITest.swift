@@ -1,4 +1,5 @@
 // 原生设置页（shared/settings-ui）的存储、分组和单实例，以及 macOS 后端把三个入口接到 Rust 函数表的那一层。Rust 是替身：存储的测试直接给一个按 msime_client.h 回答的闭包，函数表那一段用 tests/core/FakeRustTable.swift。偏好全是合成值，不碰真正的状态目录。
+import AppKit
 import Foundation
 
 private func check(_ condition: @autoclosure () -> Bool, _ message: String, line: UInt = #line) {
@@ -73,11 +74,24 @@ private final class FakeDocument: @unchecked Sendable {
           ["key": "keybindings.symbol_panel_left_option_hold", "offered": true, "enabled": true],
           ["key": "preserve_english_punctuation", "offered": offered, "enabled": offered],
           ["key": "update_auto_download", "offered": offered, "enabled": offered],
+          ["key": "keybindings.add_selected_word", "offered": true, "enabled": true],
         ],
         "preserve_english_keys": preservable.map { ["key": $0.ascii, "ascii": $0.ascii, "chinese": $0.chinese] },
       ]
       return .success(try! JSONSerialization.data(withJSONObject: object))
+    case .checkToggleHotkey:
+      return .success(try! JSONSerialization.data(withJSONObject: Self.checkHotkey(request)))
     }
+  }
+
+  /// 照 `KeybindingPreferences::check_toggle_hotkey` 回答选中文字造词槽位：空串是不绑定，必须带 Ctrl、Alt 或 Meta，出厂的 `Ctrl+Period` 归标点切换占着。
+  private static func checkHotkey(_ request: [String: Any]) -> [String: Any] {
+    guard request["field"] as? String == "add_selected_word", let chord = request["chord"] as? String else { return ["ok": false, "kind": "invalid"] }
+    if chord.isEmpty { return ["ok": true, "chord": ""] }
+    let parts = chord.split(separator: "+").map(String.init)
+    guard parts.count > 1, !Set(parts.dropLast()).isDisjoint(with: ["Ctrl", "Alt", "Meta"]) else { return ["ok": false, "kind": "invalid"] }
+    if chord == "Ctrl+Period" { return ["ok": false, "kind": "conflict", "owner": "toggle_punctuation"] }
+    return ["ok": true, "chord": chord]
   }
 
   /// The same object-recursive merge as Rust `merge_preferences_patch`, written out separately so the test does not check the store against itself.
@@ -116,6 +130,8 @@ private final class FakeDocument: @unchecked Sendable {
     try await testLeftOptionHold()
     try await testComponentFilterBacktick()
     try await testUpdateAutoDownload()
+    try await testAddSelectedWordHotkey()
+    testHotkeyChordNames()
     testPages()
     testPatchShape()
     testInfoTip()
@@ -258,7 +274,8 @@ private final class FakeDocument: @unchecked Sendable {
     await settings.reload()
     let key = SettingsKey.symbolPanelLeftOptionHold
     check(key == "keybindings.symbol_panel_left_option_hold", "the key matches controls.rs")
-    check(NativeSettingsPage.keys.keys == [SettingsKey.shiftTapUppercaseEnglish, key], "both rows belong to the keys group, Shift first")
+    check(NativeSettingsPage.keys.keys == [SettingsKey.shiftTapUppercaseEnglish, key, SettingsKey.addSelectedWord],
+          "the rows belong to the keys group, Shift first, the hotkey last")
     guard let row = settings.controls?.control(key) else { return check(false, "Rust lists the row") }
     check(row.offered && row.enabled, "the row is offered and enabled")
     check(settings.value(key) == nil, "the fixture starts without the key")
@@ -339,6 +356,87 @@ private final class FakeDocument: @unchecked Sendable {
     await settings.refreshIfChanged()
     check(page.autoDownload.wrappedValue, "another process turning it on shows on the switch")
     check(UpdatesPage.autoDownloadInfo.contains("设置窗口开着时生效"), "the note says it only works while the settings window is open")
+  }
+
+  /// #11949：录到的组合键先经 Rust 试写，通过才写进 `keybindings.add_selected_word`，补丁只带这一个键；冲突和不合法的组合键给出与 Windows 相同的提示、文档不变；Esc 什么也不做；Delete 清除时删掉这个键，别的切换键保留；试写带上当前文档的切换键和 Ctrl+F9 语音键开关。
+  @MainActor static func testAddSelectedWordHotkey() async throws {
+    let document = FakeDocument()
+    let settings = store(document)
+    await settings.reload()
+    let key = SettingsKey.addSelectedWord
+    check(key == "keybindings.add_selected_word", "the key matches controls.rs")
+    guard let row = settings.controls?.control(key) else { return check(false, "Rust lists the row") }
+    check(row.offered && row.enabled, "the row is offered and enabled")
+    check(NativeSettingsPage.available(in: settings.controls!).contains(.keys), "the keys group lists it")
+    check(settings.value(key) == nil, "the fixture starts unbound")
+    let record = { (input: HotkeyRecorderInput) in
+      await HotkeyRecording.apply(input, field: "add_selected_word", path: key, store: settings)
+    }
+    var patches: [[String: Any]] { document.calls.filter { $0.entry == .preferencesPatch }.compactMap { $0.request["patch"] as? [String: Any] } }
+    var checks: [[String: Any]] { document.calls.filter { $0.entry == .checkToggleHotkey }.map(\.request) }
+
+    document.clearCalls()
+    let accepted = await record(.chord("Ctrl+Alt+KeyW"))
+    check(accepted == nil, "an accepted chord shows no error")
+    check(checks.count == 1 && checks[0]["field"] as? String == "add_selected_word" && checks[0]["chord"] as? String == "Ctrl+Alt+KeyW",
+          "the chord was checked in its own slot")
+    check(checks[0]["voice_ctrl_f9"] as? Bool == true, "a missing voice_input.hotkey_ctrl_f9 is checked as the factory on")
+    check((checks[0]["keybindings"] as? [String: Any])?["switch_language_shift"] as? Bool == true, "the check sees the document's keybindings")
+    check(patches.count == 1 && NSDictionary(dictionary: patches[0]).isEqual(to: ["keybindings": ["add_selected_word": "Ctrl+Alt+KeyW"]]),
+          "the patch carries only this key")
+    check(settings.value(key) as? String == "Ctrl+Alt+KeyW", "the page shows the saved chord")
+
+    document.clearCalls()
+    let conflict = await record(.chord("Ctrl+Period"))
+    check(conflict == HotkeyRecording.conflictMessage, "a taken chord says it conflicts")
+    let unmodified = await record(.chord("Shift+KeyW"))
+    check(unmodified == HotkeyRecording.invalidMessage, "a chord without Control, Option or Command is rejected")
+    let unsupported = await record(.unsupportedKey)
+    check(unsupported == HotkeyRecording.invalidMessage, "a key outside the contract is rejected")
+    check(checks.count == 2, "only the two recorded chords reached Rust")
+    let cancelled = await record(.cancel)
+    check(cancelled == nil && checks.count == 2, "Esc neither checks nor writes")
+    check(patches.isEmpty && settings.value(key) as? String == "Ctrl+Alt+KeyW", "rejections leave the binding alone")
+
+    document.externalPatch(["voice_input": ["hotkey_ctrl_f9": false]])
+    await settings.refreshIfChanged()
+    document.clearCalls()
+    let cleared = await record(.clear)
+    check(cleared == nil, "clearing shows no error")
+    check(checks.first?["chord"] as? String == "" && checks.first?["voice_ctrl_f9"] as? Bool == false,
+          "clearing is checked as unbound with the document's voice key switch")
+    check(patches.count == 1 && NSDictionary(dictionary: patches[0]).isEqual(to: ["keybindings": ["add_selected_word": NSNull()]]),
+          "clearing deletes the key")
+    let keybindings = document.current.preferences["keybindings"] as? [String: Any]
+    check(keybindings?["add_selected_word"] == nil && keybindings?["switch_language_shift"] as? Bool == true, "the other keybindings are kept")
+    check(settings.value(key) == nil, "the page shows unbound")
+  }
+
+  /// 按下的键写成 client-core `KeyChord` 的规范写法：主键按布局字符认、表外的键不认，修饰键按 Ctrl、Alt、Shift、Meta 排；录制框里画成按键符号。
+  static func testHotkeyChordNames() {
+    check(HotkeyChord.keyName(keyCode: 13, character: "w") == "KeyW", "W on the ANSI position")
+    check(HotkeyChord.keyName(keyCode: 47, character: "v") == "KeyV", "Dvorak's V on the period position is KeyV")
+    check(HotkeyChord.keyName(keyCode: 14, character: ".") == "Period", "Dvorak's period on the E position is Period")
+    check(HotkeyChord.keyName(keyCode: 13, character: "ц") == "KeyW", "a non-Latin layout falls back to the ANSI position")
+    check(HotkeyChord.keyName(keyCode: 13, character: "é") == "KeyW", "a non-ASCII character falls back to the ANSI position")
+    check(HotkeyChord.keyName(keyCode: 18, character: "&") == nil, "a printable character outside the table is not a key")
+    check(HotkeyChord.keyName(keyCode: 49, character: " ") == "Space" && HotkeyChord.keyName(keyCode: 101, character: nil) == "F9",
+          "space and function keys go by position")
+    check(HotkeyChord.keyName(keyCode: 65, character: ".") == nil && HotkeyChord.keyName(keyCode: 123, character: nil) == nil,
+          "keypad and arrow keys are not in the contract")
+    check(HotkeyChord.keys.count == 26 + 10 + 12 + 1 + 11, "every contract key is listed once")
+    check(HotkeyChord.text(key: "KeyW", control: true, option: true, shift: true, command: true) == "Ctrl+Alt+Shift+Meta+KeyW",
+          "modifiers go in contract order")
+    check(HotkeyChord.text(key: "Digit1", control: false, option: true, shift: false, command: false) == "Alt+Digit1", "only pressed modifiers")
+    check(HotkeyChord.display("Ctrl+Alt+KeyW") == "⌃⌥W" && HotkeyChord.display("Shift+Meta+Slash") == "⇧⌘/", "the button shows key symbols")
+    let key = { (code: UInt16, flags: NSEvent.ModifierFlags) -> NSEvent in
+      NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: 0, context: nil,
+                       characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: code)!
+    }
+    check(HotkeyRecorderRow.input(for: key(53, [])) == .cancel, "Esc cancels")
+    check(HotkeyRecorderRow.input(for: key(51, [])) == .clear && HotkeyRecorderRow.input(for: key(117, [])) == .clear, "Delete clears")
+    check(HotkeyRecorderRow.input(for: key(49, [.control, .shift])) == .chord("Ctrl+Shift+Space"), "a chord is written in contract order")
+    check(HotkeyRecorderRow.input(for: key(65, [.control])) == .unsupportedKey, "a keypad key is not recorded")
   }
 
   static func testPages() {
@@ -425,13 +523,14 @@ private final class FakeDocument: @unchecked Sendable {
     FakeRust.answer { call in
       call.entry == "preferences_patch" ? FakeRust.failure("conflict") : FakeRust.ok(["entry": call.entry])
     }
-    for (entry, name) in [(NativeSettingsEntry.preferencesLoad, "preferences_load"), (.settingsControls, "settings_controls")] {
+    for (entry, name) in [(NativeSettingsEntry.preferencesLoad, "preferences_load"), (.settingsControls, "settings_controls"),
+                          (.checkToggleHotkey, "check_toggle_hotkey")] {
       guard case .success(let data) = BackendRustClient.nativeSettingsCall(entry, Data(#"{"preferences_directory":"/synthetic"}"#.utf8)),
             let value = try? JSONSerialization.jsonObject(with: data) as? [String: String] else { return check(false, "\(name) answered") }
       check(value["entry"] == name, "\(name) goes to its own table entry")
     }
     check(BackendRustClient.nativeSettingsCall(.preferencesPatch, Data("{}".utf8)) == .failure(NativeSettingsFailure(code: "conflict")),
           "the Rust error code is kept")
-    check(FakeRust.calls.map(\.entry) == ["preferences_load", "settings_controls", "preferences_patch"], "each call reached Rust once")
+    check(FakeRust.calls.map(\.entry) == ["preferences_load", "settings_controls", "check_toggle_hotkey", "preferences_patch"], "each call reached Rust once")
   }
 }

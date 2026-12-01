@@ -455,7 +455,7 @@ add_library(msime-tsf SHARED
   IPC/Ipc.cpp IPC/PassthroughStatisticsQueue.cpp IPC/KeyPressStatisticsQueue.cpp
   IPC/PassthroughKeySoundQueue.cpp
   Key/KeyEventSink.cpp Key/KeyHandler.cpp Key/KeyHandlerEditSession.cpp
-  Key/KeyStateCategory.cpp
+  Key/KeyStateCategory.cpp Key/SelectionWordShortcut.cpp
   LanguageBar/LanguageBar.cpp
   Register/Register.cpp Register/RegKey.cpp
   Tf/TfInputProcessorProfile.cpp Tf/TfTextLayoutSink.cpp

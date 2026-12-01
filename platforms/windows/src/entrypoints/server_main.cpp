@@ -31,6 +31,7 @@
 #include "InputSchemeTraits.h"
 #include "../common/CharacterSetOutputPolicy.h"
 #include "../common/PreservedEnglishPunctuation.h"
+#include "../common/SelectionWordRequest.h"
 #include "FullscreenForeground.h"
 #include "HostApiDiagnosticLine.h"
 #include "HelpcodeRoot.h"
@@ -99,6 +100,12 @@
 
 namespace {
 constexpr std::size_t kMaxConfigBytes = 16 * 1024;
+// Win7 包的设置是系统原生窗口，见 ShellSurfaces.h 的 shell_executable_names。
+#if defined(MSIME_WINDOWS7_CLIENT) && MSIME_WINDOWS7_CLIENT
+constexpr bool windows7_client = true;
+#else
+constexpr bool windows7_client = false;
+#endif
 
 // The desktop shell is packaged beside this Server; a development build points
 // at another copy with the same variable the Linux host reads.
@@ -2264,6 +2271,8 @@ int wmain(int argc, wchar_t **argv) {
     // listener the tray menu - and with it every shared-shell entry - is
     // unreachable. A failure here costs the menu, never the IME.
     TrayMenuMailbox tray_mailbox;
+    // 选中文字造词（#11949）：Aux 线程只核对、限频、写请求，再把「打开新增词条」交给界面线程。拉起设置窗口要 CreateProcessW 加最多 1.5 秒的 WaitForInputIdle，放在 Aux 的单实例管道上会让这段时间里 TIP 发来的激活、键数统计和终端停用应答全部落空。只留最新一次，连发不会排队。
+    std::atomic<bool> selection_word_launch{false};
     // Both statistics sinks below answer from this, never from the store: a key batch split over several Aux messages would otherwise have each message wait on the previous one's detached write for the store lock, past the DLL's 150 ms answer window. Declared before the listener so it outlives every sink call.
     const TypingStatisticsSwitch statistics_switch(
         [directory = config.state_root.u8string()] {
@@ -2281,10 +2290,21 @@ int wmain(int argc, wchar_t **argv) {
           tray_mailbox.publish(anchor);
         },
         aux_error,
-        [](const std::wstring &message) {
+        [&selection_word_launch, wake_ui_thread, state_root = config.state_root,
+         last_selection_word = std::make_shared<std::atomic<std::int64_t>>(0)](const std::wstring &message) {
           if (message == L"RestartServer") {
             restart_requested.store(true);
             stopping.store(true);
+          }
+          // 选中文字造词（#11949）：TIP 读到的选区交给设置窗口的「新增词条」。一秒内只开一次，按住快捷键或别的进程连发都不会刷出一串窗口。Win7 包的设置不预填，不把原文写进状态目录。
+          if (const auto word = msime::windows::selection_word::parse_aux_message(message)) {
+            const auto now = msime::windows::selection_word::now_ms();
+            auto last = last_selection_word->load();
+            if (now - last >= 1000 && last_selection_word->compare_exchange_strong(last, now) &&
+                (windows7_client || msime::windows::selection_word::write_request(state_root, *word, now))) {
+              selection_word_launch.store(true, std::memory_order_release);
+              wake_ui_thread();
+            }
           }
         },
         [&ime_active](AuxActivation activation) {
@@ -2814,6 +2834,11 @@ int wmain(int argc, wchar_t **argv) {
         scheme_menu.hide();
         utility_menu.hide();
       }
+      // 与托盘、工具栏打开设置一样在界面线程拉起窗口；没拉起来就删掉刚写的请求。
+      if (selection_word_launch.exchange(false, std::memory_order_acq_rel) &&
+          !launch_shell(ShellSurfaceRequest{{}, std::string(msime::windows::selection_word::route_page)}) &&
+          !windows7_client)
+        msime::windows::selection_word::discard_request(config.state_root);
       // The listener thread owns no window; the anchor is applied here, on the
       // thread that created the tray card.
       const uint64_t now = GetTickCount64();

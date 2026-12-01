@@ -12,6 +12,8 @@ enum SettingsKey {
   static let preserveEnglishPunctuation = "preserve_english_punctuation"
   /// 「自动下载更新」（#11681）：设置应用的 Sparkle 在设置窗口开着时每天检查并在后台下载，关闭时删掉这个键。
   static let updateAutoDownload = "update_auto_download"
+  /// 「选中文字造词」的快捷键（#11949）：组合键写法，必须带 Control、Option 或 Command；出厂不绑定，清除时删掉这个键。
+  static let addSelectedWord = "keybindings.add_selected_word"
 }
 
 /// `msime_client_settings_controls` 的结果：每一行出不出现（`offered`）、出现时能不能改（`enabled`），以及「保留英文的标点」可选的 21 个键。规则只在 Rust 里写一份，这里照着画，不按平台、版本或其他偏好自己判断。

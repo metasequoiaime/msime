@@ -1,5 +1,6 @@
 #include "../src/candidates/CandidateActionPolicy.h"
 #include "../src/core/ClientEngine.h"
+#include "../src/core/LinuxEdition.h"
 #include "../src/core/NextWordPrediction.h"
 #include "../../../common/HostApiString.h"
 #include "../../../common/VocabularyDueMenu.h"
@@ -377,6 +378,7 @@ GVariant *call(GDBusConnection *connection, const char *destination,
 int main(int argc, char **argv) {
   if (argc != 2 && !(argc == 3 && (std::string(argv[2]) == "--helpcode-trigger" ||
                                   std::string(argv[2]) == "--voice-hotkey" ||
+                                  std::string(argv[2]) == "--add-word-hotkey" ||
                                   std::string(argv[2]) == "--page-number" ||
                                   std::string(argv[2]) == "--ctrl-space" ||
                                   std::string(argv[2]) == "--empty-translation" ||
@@ -602,6 +604,77 @@ int main(int argc, char **argv) {
       g_test_dbus_down(bus);
       g_object_unref(bus);
     };
+    if (argc == 3 && std::string(argv[2]) == "--add-word-hotkey") {
+      // 选中文字造词（#11949）：快捷键走真实 IBus 入口，把状态目录和方案经参数、选区经 MSIME_ADD_WORD_TEXT 交给添加词条窗口。PATH 最前面放一个只记录参数的假窗口程序，样例文字都是合成的。
+      const auto bin = root / "bin";
+      std::filesystem::create_directory(bin);
+      const auto marker = root / "add-word-launches.log";
+      const auto program = bin / (MSIME_EDITION_PACKAGE "-add-word");
+      std::ofstream(program) << "#!/bin/sh\nprintf '%s|' \"$@\" >> \"" << marker.string()
+                             << "\"\nif [ \"${MSIME_ADD_WORD_TEXT+set}\" = set ]; then printf 'text=%s|' \"$MSIME_ADD_WORD_TEXT\" >> \""
+                             << marker.string() << "\"; fi\nprintf '\\n' >> \"" << marker.string() << "\"\n";
+      std::filesystem::permissions(program,
+                                   std::filesystem::perms::owner_read | std::filesystem::perms::owner_write |
+                                       std::filesystem::perms::owner_exec,
+                                   std::filesystem::perm_options::replace);
+      const char *search = g_getenv("PATH");
+      g_unsetenv("MSIME_ADD_WORD_TEXT");
+      g_setenv("PATH", (bin.string() + ":" + (search && *search ? search : "/usr/bin:/bin")).c_str(), TRUE);
+      ibus_object_destroy(IBUS_OBJECT(engine));
+      g_object_unref(engine);
+      auto add_word_options = options;
+      add_word_options["preferences"]["scheme"] = "quanpin";
+      add_word_options["preferences"]["default_ime_mode"] = "chinese";
+      add_word_options["preferences"]["keybindings"]["add_selected_word"] = "Ctrl+Alt+F7";
+      msime_ibus_configure(add_word_options.dump());
+      engine = create_engine();
+      seen = Observation{};
+      invoke("FocusIn");
+      const auto launches = [&] {
+        std::vector<std::string> lines;
+        std::ifstream input(marker);
+        for (std::string line; std::getline(input, line);) lines.push_back(std::move(line));
+        return lines;
+      };
+      const auto expected = "--state-root|" + add_word_options.at("preferences_directory").get<std::string>() + "|";
+      const auto select = [&](const char *value, guint cursor, guint anchor) {
+        auto text = ibus_text_new_from_string(value);
+        g_object_ref_sink(text);
+        invoke("SetSurroundingText", g_variant_new("(vuu)", ibus_serializable_serialize(IBUS_SERIALIZABLE(text)),
+                                                   cursor, anchor));
+        g_object_unref(text);
+      };
+      const guint chord = IBUS_CONTROL_MASK | IBUS_MOD1_MASK;
+      const auto press = [&](const std::string &arguments, const char *message) {
+        const auto before = launches().size();
+        require(key(IBUS_F7, chord), message);
+        require(key(IBUS_F7, chord), "add word shortcut repeat leaked to the application");
+        require(key(IBUS_F7, IBUS_RELEASE_MASK), "add word shortcut release leaked to the application");
+        require(wait_until([&] { return launches().size() == before + 1; }) &&
+                    launches().back() == expected + arguments,
+                message);
+      };
+      require(!key(IBUS_F7, chord | IBUS_SHIFT_MASK), "add word shortcut accepted extra Shift");
+      press("--scheme|quanpin|", "no surrounding text did not leave the selection to PRIMARY");
+      select("甲乙丙丁", 1, 3);
+      press("--scheme|quanpin|text=乙丙|", "selected text was not passed to the window");
+      select("甲乙丙丁", 3, 1);
+      press("--scheme|quanpin|text=乙丙|", "selection with the anchor after the cursor was not passed");
+      select("甲乙", 2, 2);
+      press("--scheme|quanpin|", "a collapsed selection did not leave the selection to PRIMARY");
+      // 组字中快捷键交给组字，不打开窗口。
+      const auto before = launches().size();
+      require(key(IBUS_n), "composition key was not consumed");
+      key(IBUS_F7, chord);
+      key(IBUS_F7, IBUS_RELEASE_MASK);
+      g_usleep(300000);
+      require(launches().size() == before, "add word shortcut opened the window while composing");
+      key(IBUS_Escape);
+      invoke("FocusOut");
+      finish();
+      std::cout << "IBus 选中文字造词快捷键、选区、方案与组字中放行通过\n";
+      return 0;
+    }
     if (argc == 3 && std::string(argv[2]) == "--voice-hotkey") {
       // 专项直接建立语音上下文；完整验收的候选面板断言仍由原入口执行。
       ibus_object_destroy(IBUS_OBJECT(engine));

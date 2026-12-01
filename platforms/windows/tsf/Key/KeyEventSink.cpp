@@ -2602,6 +2602,12 @@ STDAPI CMetasequoiaIME::OnTestKeyDown(ITfContext *pContext, WPARAM wParam, LPARA
         *pIsEaten = FALSE;
         return S_OK;
     }
+    // 选中文字造词：只认领，读选区在 OnKeyDown。
+    if (_MatchSelectionWordShortcut(wParam))
+    {
+        *pIsEaten = TRUE;
+        return S_OK;
+    }
 
     if (_HasDeferredKeyBarrier())
     {
@@ -3368,6 +3374,14 @@ STDAPI CMetasequoiaIME::OnKeyDown(ITfContext *pContext, WPARAM wParam, LPARAM lP
         break;
     case msime::tsf::PredictionKeyAction::None:
         break;
+    }
+    // 选中文字造词（#11949）：没有组字时读选区交给 Server；按住不放的重复只吞掉，不重复打开窗口。
+    if (_MatchSelectionWordShortcut(wParam))
+    {
+        if (!IsAutoRepeat(lParam))
+            _RequestSelectionWord(pContext);
+        *pIsEaten = TRUE;
+        return S_OK;
     }
     const uint64_t focusGeneration = _deferredKeyFocusGeneration;
     // 派发前取：排队的 Esc 在派发里入队，之后才看就分不清它是不是插在别的按键后面。
