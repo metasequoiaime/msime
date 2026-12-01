@@ -5,6 +5,7 @@ import "slices"
 const attentionBackoffMS uint64 = 60 * 60 * 1000
 
 var failureBackoffMS = [...]uint64{60_000, 120_000, 300_000, 600_000, 1_800_000, 3_600_000}
+var busyRetryMS = [...]uint64{5_000, 30_000, 120_000, 600_000}
 
 const (
 	WindowMS          uint64 = 30 * 60 * 1000
@@ -42,6 +43,21 @@ type Schedule struct {
 	RetryAtMS         uint64
 	LastError         string
 	Failures          uint32
+	BusyRetries       uint32
+	ApplyRetryAtMS    uint64
+}
+
+// RecordApplyDeferred 记录 Engine 忙并返回下一次本地应用重试时间。
+func (state *Schedule) RecordApplyDeferred(nowMS uint64) uint64 {
+	index := min(uint64(state.BusyRetries), uint64(len(busyRetryMS)-1))
+	state.ApplyRetryAtMS = nowMS + busyRetryMS[index]
+	state.BusyRetries++
+	return state.ApplyRetryAtMS
+}
+
+func (state *Schedule) ClearApplyRetry() {
+	state.BusyRetries = 0
+	state.ApplyRetryAtMS = 0
 }
 
 // RecordFailure 记录失败并返回下一次自动重试时间。

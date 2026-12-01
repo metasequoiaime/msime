@@ -66,3 +66,17 @@ func TestRecordFailureUsesRustBackoffSequence(t *testing.T) {
 		t.Fatalf("attention retry = %d", got)
 	}
 }
+
+func TestRecordApplyDeferredUsesBusyRetrySequence(t *testing.T) {
+	const now = uint64(2_000_000_000_000)
+	var state Schedule
+	for _, want := range []uint64{5_000, 30_000, 120_000, 600_000, 600_000} {
+		if got := state.RecordApplyDeferred(now); got != now+want {
+			t.Fatalf("busy retry = %d, want %d", got, now+want)
+		}
+	}
+	state.ClearApplyRetry()
+	if state.BusyRetries != 0 || state.ApplyRetryAtMS != 0 {
+		t.Fatalf("busy retry was not cleared: %#v", state)
+	}
+}
