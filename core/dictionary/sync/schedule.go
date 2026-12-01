@@ -59,6 +59,47 @@ type Schedule struct {
 	LastPullMS        uint64
 }
 
+// ReconcileTime 处理系统时间回拨，同时保留已消耗的请求额度。
+func (state *Schedule) ReconcileTime(nowMS uint64) {
+	for index := range state.Requests {
+		if state.Requests[index] > nowMS {
+			state.Requests[index] = nowMS
+		}
+	}
+	for index := range state.AutomaticRequests {
+		if state.AutomaticRequests[index] > nowMS {
+			state.AutomaticRequests[index] = nowMS
+		}
+	}
+	state.Requests = retainRecent(state.Requests, nowMS)
+	state.AutomaticRequests = retainRecent(state.AutomaticRequests, nowMS)
+	for _, value := range []*uint64{&state.LastChangeMS, &state.DirtySinceMS, &state.LastPushMS, &state.LastPullMS} {
+		if *value > nowMS {
+			*value = nowMS
+		}
+	}
+	state.RetryAtMS = state.RetryAtBounded(nowMS)
+}
+
+func retainRecent(values []uint64, nowMS uint64) []uint64 {
+	kept := values[:0]
+	for _, value := range values {
+		if nowMS-value < WindowMS {
+			kept = append(kept, value)
+		}
+	}
+	return kept
+}
+
+func (state *Schedule) RecordRequests(charge Charge, count uint64, nowMS uint64) {
+	for range count {
+		state.Requests = append(state.Requests, nowMS)
+		if charge == ChargeAutomatic {
+			state.AutomaticRequests = append(state.AutomaticRequests, nowMS)
+		}
+	}
+}
+
 type Plan struct {
 	Network bool
 	Push    bool
