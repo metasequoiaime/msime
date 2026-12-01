@@ -12,6 +12,8 @@ param(
     [string]$RepoRoot,
     [string]$Generator,
     [string]$RustOutputs,
-    [switch]$NoInstall
+    [switch]$NoInstall,
+    [switch]$Arm64,
+    [switch]$RebuildRust
 )
 & (Join-Path $PSScriptRoot 'Invoke-LocalInstall.ps1') @PSBoundParameters -Light
