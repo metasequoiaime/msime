@@ -73,7 +73,7 @@ func TestRemainingRustRoutesUseGoBoundaries(t *testing.T) {
 	defer c.Close()
 	rustRouteBoundariesRegister(c, &Deps{Rust: fake})
 	for _, method := range []string{
-		"ai_skin_cancel", "community",
+		"community",
 	} {
 		raw, err := c.Call(context.Background(), method, []byte(`{}`))
 		if err != nil || string(raw) != `{"ok":true,"value":{"from":"rust"}}` {
@@ -83,7 +83,7 @@ func TestRemainingRustRoutesUseGoBoundaries(t *testing.T) {
 			t.Fatalf("%s did not reach the Rust fallback", method)
 		}
 	}
-	for _, method := range []string{"ai_skin_generate", "dictionary_sync"} {
+	for _, method := range []string{"dictionary_sync"} {
 		result := remainingJobResult(t, c, method, map[string]any{})
 		if !bytes.Contains(result, []byte(`"ok":true`)) {
 			t.Fatalf("job.result %s = %s", method, result)
@@ -104,7 +104,6 @@ func TestRemainingRustRoutesRejectInvalidBuffersBeforeFallback(t *testing.T) {
 		input  []byte
 		want   string
 	}{
-		{"ai_skin_cancel", []byte("[]"), `{"error":"ai_skin_invalid","ok":false}`},
 		{"community", []byte("[]"), `{"error":"community_invalid","ok":false}`},
 		{"dictionary_sync", []byte("[]"), `{"error":"invalid_dictionary_sync","ok":false}`},
 		{"user_words_mirror", []byte("[]"), `{"error":"invalid_user_words_mirror","ok":false}`},
@@ -143,7 +142,7 @@ func TestRemainingRustRoutesReportUnavailableWithoutFallback(t *testing.T) {
 	defer c.Close()
 	rustRouteBoundariesRegister(c, &Deps{})
 	for _, method := range []string{
-		"ai_skin_cancel", "community",
+		"community",
 	} {
 		raw, err := c.Call(context.Background(), method, []byte(`{}`))
 		if err != nil || string(raw) != `{"error":"host_unavailable","ok":false}` {

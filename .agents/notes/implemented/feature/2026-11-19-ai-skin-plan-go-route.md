@@ -16,7 +16,7 @@ Status: implemented
 
 ## Consequences
 
-桌面宿主可以在不经过 Rust dispatcher 的情况下构造和校验 AI 皮肤计划，移动端接口与错误码保持原样。AI 皮肤生成、任务轮询、账号令牌和插画上传仍由 Rust 处理，这个切片只覆盖无网络的计划边界。
+桌面宿主可以在不经过 Rust dispatcher 的情况下构造和校验 AI 皮肤计划，移动端接口与错误码保持原样。目录模式的 AI 皮肤生成、任务轮询、账号令牌和插画清理随后迁到 Go，`session_store` 模式仍由 Rust 处理，这篇笔记只覆盖无网络的计划边界。
 
 ## Verification
 

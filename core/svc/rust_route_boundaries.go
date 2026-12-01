@@ -10,8 +10,6 @@ import (
 )
 
 const (
-	aiSkinGenerateRequestLimit  = 64 * 1024
-	aiSkinCancelRequestLimit    = 4 * 1024
 	communityRequestLimit       = 9_000_000
 	dictionarySyncRequestLimit  = 2 * 1024 * 1024
 	cloudClipboardRelayLimit    = 131_072
@@ -21,23 +19,6 @@ const (
 func init() { addArea("rust_route_boundaries", rustRouteBoundariesRegister) }
 
 func rustRouteBoundariesRegister(c *wire.Core, d *Deps) {
-	Handle(c, Spec{
-		Name:  "ai_skin_cancel",
-		Shape: wire.ShapeBuf,
-		Args:  []wire.Arg{{Name: "request", Enc: wire.EncJSON}},
-	}, func(r *Request) []byte {
-		return rustJSONBoundary(r, d.Rust, aiSkinCancelRequestLimit, "ai_skin_invalid")
-	})
-	Handle(c, Spec{
-		Name:         "ai_skin_generate",
-		Flags:        FlagJobRequired | FlagAcceptsStore,
-		Shape:        wire.ShapeBuf,
-		Args:         []wire.Arg{{Name: "request", Enc: wire.EncJSON}},
-		CancelTarget: "ai_skin_cancel",
-		RequestID:    true,
-	}, func(r *Request) []byte {
-		return rustJSONBoundary(r, d.Rust, aiSkinGenerateRequestLimit, "ai_skin_invalid")
-	})
 	Handle(c, Spec{
 		Name:  "community",
 		Flags: FlagJobAllowed | FlagAcceptsStore,

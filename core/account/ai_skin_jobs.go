@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"strings"
 
+	"msime/core/base/serde"
 	"msime/core/base/text"
 )
 
@@ -16,19 +17,21 @@ const (
 
 // AiSkinArtwork 是 AI 皮肤任务返回的图片。
 type AiSkinArtwork struct {
-	B64JSON  string `json:"b64_json"`
-	MimeType string `json:"mime_type"`
-	Width    uint32 `json:"width"`
-	Height   uint32 `json:"height"`
+	_        serde.Serde `serde:"AiSkinArtwork"`
+	B64JSON  string      `json:"b64_json" serde:"b64_json"`
+	MimeType string      `json:"mime_type" serde:"mime_type"`
+	Width    uint32      `json:"width" serde:"width"`
+	Height   uint32      `json:"height" serde:"height"`
 }
 
 // AiSkinJob 是 AI 皮肤插画任务的状态。
 type AiSkinJob struct {
-	ID        string         `json:"id"`
-	State     string         `json:"state"`
-	Artwork   *AiSkinArtwork `json:"artwork,omitempty"`
-	Reason    *string        `json:"reason,omitempty"`
-	ExpiresAt *string        `json:"expires_at,omitempty"`
+	_         serde.Serde    `serde:"AiSkinJob"`
+	ID        string         `json:"id" serde:"id"`
+	State     string         `json:"state" serde:"state"`
+	Artwork   *AiSkinArtwork `json:"artwork,omitempty" serde:"artwork,default"`
+	Reason    *string        `json:"reason,omitempty" serde:"reason,default"`
+	ExpiresAt *string        `json:"expires_at,omitempty" serde:"expires_at,default"`
 }
 
 func (c *BackendClient) CreateAiSkinJob(ctx context.Context, prompt, token string) (AiSkinJob, error) {
