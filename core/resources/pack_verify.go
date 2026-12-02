@@ -150,7 +150,7 @@ var resourcePackSets = sync.OnceValue(func() map[string]ResourceSet {
 		"rerank-model-small":    decodeRerank("resources/rerank-model.lock.json"),
 	}
 	for _, spec := range resourcePackSpecs() {
-		if spec.grammar {
+		if spec.grammar || spec.id == "ocr-module-android" {
 			sets[spec.id] = spec.set.resourceSetClone()
 		}
 	}
