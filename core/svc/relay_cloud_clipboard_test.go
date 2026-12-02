@@ -91,19 +91,26 @@ func TestRelayCloudClipboardFallsBackForE2EAndWebDAV(t *testing.T) {
 		t.Fatalf("fallback response = %s, params = %s", raw, fallback.params)
 	}
 	preferences.CloudClipboardRelay = prefs.CloudClipboardRelayPreferences{}
-	preferences.CloudClipboardWebDav = prefs.CloudClipboardWebDavPreferences{URL: "https://dav.example.test/dav", Username: "synthetic", Password: "synthetic-password"}
-	if _, err := store.Save(1, preferences); err != nil {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodDelete || r.URL.Path != "/dav/v1/users/me/clipboard" {
+			t.Errorf("request = %s %s", r.Method, r.URL.Path)
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer server.Close()
+	preferences.CloudClipboardWebDav = prefs.CloudClipboardWebDavPreferences{URL: server.URL + "/dav", Username: "synthetic", Password: "synthetic-password"}
+	webdavSnapshot, err := store.Save(1, preferences)
+	if err != nil {
 		t.Fatal(err)
 	}
 	fallback.params = nil
-	params = `{"preferences_directory":"` + prefsDirectory + `","directory":"` + t.TempDir() + `","action":{"operation":"clear"}}`
-	raw = relayCloudClipboard(&Request{Ctx: context.Background(), Method: "relay_cloud_clipboard", Params: []byte(params)}, &Deps{Rust: fallback})
-	if string(raw) != `{"error":"relay_unavailable","ok":false}` || fallback.params != nil {
-		t.Fatalf("WebDAV missing network response = %s, params=%s", raw, fallback.params)
-	}
-	raw = relayCloudClipboard(&Request{Ctx: context.Background(), Method: "relay_cloud_clipboard", Params: []byte(params)}, &Deps{Network: &netx.Service{}, Rust: fallback})
-	if string(raw) != `{"ok":true,"value":{"owner":"rust"}}` {
-		t.Fatalf("WebDAV fallback response = %s", raw)
+	webdavDirectory := t.TempDir()
+	params = `{"preferences_directory":"` + prefsDirectory + `","expected_revision":` + revisionText(webdavSnapshot.Revision) + `,"directory":"` + webdavDirectory + `","action":{"operation":"clear"}}`
+	network := netx.NewService(netx.Options{SystemProxy: func() (string, string, string) { return "", "", "" }})
+	defer network.Close()
+	raw = relayCloudClipboard(&Request{Ctx: context.Background(), Method: "relay_cloud_clipboard", Params: []byte(params)}, &Deps{Network: network, Rust: fallback})
+	if string(raw) != `{"ok":true,"value":{}}` || fallback.params != nil {
+		t.Fatalf("WebDAV direct response = %s, params=%s", raw, fallback.params)
 	}
 }
 
