@@ -25,3 +25,5 @@ Python Windows contract checks、edition schema、release page、release signing
 ## Consequences
 
 Server、设置窗口和原生面板仍可使用 x64 ONNX Runtime 逐键重排。TSF 额外产出两个架构的静态 CRT 宿主，构建时间、符号包和安装包二进制数量增加。TSF 通过 `_tip` 模块名加载自己的宿主，避免与编辑器进程里同名动态 CRT 复用。真实 QQ/Notepad-- 复测通过前，相关 issue 仍需保持开放。
+
+后来 x64 的 ONNX Runtime 也改为 `/MT` 构建，Server 一侧的宿主和其余二进制都改为静态 CRT，见 [Windows 全部二进制静态链接 C 运行库](../architecture/2026-12-02-windows-static-crt.md)；TSF 仍用不带逐键重排的 `_tip` 宿主。
