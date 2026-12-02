@@ -10,7 +10,6 @@ import (
 	"msime/core/netx"
 	"msime/core/prefs"
 	"msime/core/providers/voice"
-	"msime/core/router"
 	"msime/core/wire"
 	"net/http"
 	"strings"
@@ -52,7 +51,7 @@ func voiceLocalModelCancelRegister(c *wire.Core, d *Deps) {
 		Name:  "voice_local_model_cancel",
 		Shape: wire.ShapeBuf,
 		Args:  []wire.Arg{{Name: "request", Enc: wire.EncJSON}},
-	}, func(r *Request) []byte { return voiceLocalModelCancel(r, d.Rust) })
+	}, voiceLocalModelCancel)
 }
 
 func init() {
@@ -146,7 +145,7 @@ func voiceLocalModelMirroredURL(mirror, original string) string {
 	return strings.TrimRight(mirror, "/") + "/" + original
 }
 
-func voiceLocalModelCancel(r *Request, rust router.Caller) []byte {
+func voiceLocalModelCancel(r *Request) []byte {
 	var id string
 	trimmed := bytes.TrimSpace(r.Params)
 	if !bytes.Equal(trimmed, []byte("null")) {
@@ -165,17 +164,7 @@ func voiceLocalModelCancel(r *Request, rust router.Caller) []byte {
 		}
 	}
 	cancelled := voice.CancelLocalModel(id)
-	if bytes.Equal(trimmed, []byte("null")) {
-		return OK(cancelled)
-	}
-	if cancelled || rust == nil {
-		return OK(cancelled)
-	}
-	raw, err := rust.Call(r.Ctx, r.Method, r.Params)
-	if err != nil {
-		return Err(err.Error(), nil)
-	}
-	return raw
+	return OK(cancelled)
 }
 
 func voiceLocalModels(r *Request) []byte {
