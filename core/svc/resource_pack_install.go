@@ -80,7 +80,7 @@ func resourcePackInstall(r *Request, d *Deps) []byte {
 	}
 	if len(request.Files) == 0 {
 		if d.Network == nil {
-			return resourcePackInstallRust(r, d.Rust)
+			return Err("local_model_network: network unavailable", nil)
 		}
 		client, err := d.Network.Client(netx.Profile{UserAgent: "msime/nsgo", HTTPSOnly: true, RedirectLimit: 0})
 		if err != nil {
