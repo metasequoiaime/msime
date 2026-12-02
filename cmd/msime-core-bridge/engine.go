@@ -25,6 +25,7 @@ type engineProviders struct {
 	glossBreakdownEngine svc.GlossBreakdownEngine
 	learnedTranslation   svc.LearnedTranslationEngine
 	dictionaryValidation svc.DictionaryValidationEngine
+	personalDictionary   svc.PersonalDictionaryEngine
 	dictionaryHansEngine svc.DictionaryHansEngine
 	voiceHotwords        svc.VoiceHotwordsEngine
 	dictionaryRequest    svc.DictionaryRequestEngine
@@ -52,6 +53,7 @@ func engineOpen(lookupEnv func(string) (string, bool)) (engineProviders, error) 
 		glossBreakdownEngine: &engineGlossBreakdown{selected: selected},
 		learnedTranslation:   &engineLearnedTranslation{selected: selected},
 		dictionaryValidation: &engineDictionaryValidation{selected: selected},
+		personalDictionary:   &enginePersonalDictionary{selected: selected},
 		dictionaryHansEngine: &engineDictionaryHans{selected: selected},
 		voiceHotwords:        &engineVoiceHotwords{selected: selected},
 		dictionaryRequest:    selected,
@@ -104,6 +106,34 @@ type engineDictionaryValidation struct{ selected *engine.Engine }
 func (adapter *engineDictionaryValidation) UserDictionaryValidate(entry svc.DictionaryValidationEntry) (svc.DictionaryValidationEntry, error) {
 	out, err := adapter.selected.UserDictionaryValidate(engine.UserDictionaryEntry{Kind: entry.Kind, Key: entry.Key, Value: entry.Value, Weight: entry.Weight})
 	return svc.DictionaryValidationEntry{Kind: out.Kind, Key: out.Key, Value: out.Value, Weight: out.Weight}, err
+}
+
+type enginePersonalDictionary struct{ selected *engine.Engine }
+
+func (adapter *enginePersonalDictionary) UserDictionaryList(resources, userData, cache, dictionaries string, offset, limit uint32) ([]svc.PersonalDictionaryEntry, bool, error) {
+	entries, more, err := adapter.selected.UserDictionaryList(resources, userData, cache, dictionaries, offset, limit)
+	if err != nil {
+		return nil, false, err
+	}
+	out := make([]svc.PersonalDictionaryEntry, len(entries))
+	for i, entry := range entries {
+		out[i] = svc.PersonalDictionaryEntry{Kind: entry.Kind, Key: entry.Key, Value: entry.Value, Weight: entry.Weight}
+	}
+	return out, more, nil
+}
+
+func (adapter *enginePersonalDictionary) UserDictionaryEdit(resources, userData, cache, dictionaries string, previous, replacement *svc.PersonalDictionaryEntry, requestID string) error {
+	convert := func(entry *svc.PersonalDictionaryEntry) *engine.UserDictionaryEntry {
+		if entry == nil {
+			return nil
+		}
+		return &engine.UserDictionaryEntry{Kind: entry.Kind, Key: entry.Key, Value: entry.Value, Weight: entry.Weight}
+	}
+	return adapter.selected.UserDictionaryEdit(resources, userData, cache, dictionaries, convert(previous), convert(replacement), requestID)
+}
+
+func (adapter *enginePersonalDictionary) UserDictionaryReset(resources, userData, cache, dictionaries string) error {
+	return adapter.selected.UserDictionaryReset(resources, userData, cache, dictionaries)
 }
 
 type engineDictionaryHans struct{ selected *engine.Engine }
