@@ -23,10 +23,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # arm64 links the static CRT (/MT): platforms/windows/Build-RustOutputs.ps1 builds the arm64 host-api with +crt-static, and an ONNX Runtime built against the DLL CRT (/MD) leaves LNK1120 unresolved externals there. x64 host-api uses the DLL CRT, so x64 stays /MD.
+        # Both architectures link the static CRT (/MT): platforms/windows/Build-RustOutputs.ps1 builds every Windows host-api with +crt-static so no shipped binary needs the Visual C++ Redistributable, and an ONNX Runtime built against the DLL CRT (/MD) leaves LNK1120 unresolved externals there.
         include:
-          - variant: x64
-            extra: ""
+          - variant: x64-crt-static
+            extra: "--enable_msvc_static_runtime"
           - variant: arm64-crt-static
             extra: "--arm64 --enable_msvc_static_runtime"
     steps:
