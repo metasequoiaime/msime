@@ -10,14 +10,15 @@ import (
 	"msime/core/wire"
 )
 
-func TestVoiceLocalModelInstallFallsBackForNetworkRequests(t *testing.T) {
+func TestVoiceLocalModelInstallReportsNetworkUnavailableWithoutRust(t *testing.T) {
 	params, err := sjson.Marshal(map[string]any{"root": t.TempDir(), "id": "x-asr-zh-en-streaming", "mirror": ""})
 	if err != nil {
 		t.Fatal(err)
 	}
-	raw := voiceLocalModelInstall(&Request{Ctx: context.Background(), Method: "voice_local_model_install", Params: params}, &Deps{Rust: voiceLocalModelInstallTestRust{}})
-	if string(raw) != `{"ok":true,"value":{"owner":"rust"}}` {
-		t.Fatalf("network install = %s", raw)
+	fallback := &voiceLocalModelInstallRustRecorder{}
+	raw := voiceLocalModelInstall(&Request{Ctx: context.Background(), Method: "voice_local_model_install", Params: params}, &Deps{Rust: fallback})
+	if string(raw) != `{"error":"local_model_network: network unavailable","ok":false}` || fallback.calls != 0 {
+		t.Fatalf("network install = %s, calls=%d", raw, fallback.calls)
 	}
 }
 
