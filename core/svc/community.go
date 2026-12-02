@@ -81,7 +81,7 @@ func communityCall(r *Request, d *Deps) []byte {
 	case "candidate_skin_pack_preview", "candidate_skin_add_preview", "candidate_skin_add_license", "plugin_pack_preview":
 	default:
 		if !remote {
-			return rustJSONBoundary(r, d.Rust, communityRequestLimit, "community_invalid")
+			return Err("community_invalid", nil)
 		}
 	}
 	var request communityRequest
