@@ -1693,6 +1693,20 @@ func TestAccountHuaweiLoginSessionStoreUsesGo(t *testing.T) {
 	}
 }
 
+func TestAccountAppleLoginSessionStoreUsesGo(t *testing.T) {
+	network := pluginInstallTestNetwork(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != "/v1/auth/login" {
+			t.Errorf("unexpected Apple login request: %s %s", r.Method, r.URL.Path)
+		}
+		_, _ = io.WriteString(w, `{"access_token":"`+strings.Repeat("a", 64)+`","refresh_token":"`+strings.Repeat("b", 64)+`","token_type":"Bearer","expires_in":3600,"user":{"id":"synthetic-apple-user","display_name":"Synthetic Apple","created_at":"2026-01-01T00:00:00Z"}}`)
+	})
+	rust := &hostSessionStoreRustFake{}
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"apple_login","challenge_id":"synthetic-challenge","identity_token":"synthetic-identity-token"}}`)}, &Deps{Network: network, Rust: rust})
+	if !strings.Contains(string(raw), `"id":"synthetic-apple-user"`) || !rust.called("session_store") || rust.called("account_access_token") || rust.called("account") {
+		t.Fatalf("response=%s calls=%v", raw, rust.calls)
+	}
+}
+
 func TestAccountLoginWithoutNetworkValidatesAndDoesNotCallRust(t *testing.T) {
 	for _, purpose := range []string{"", "login", "link"} {
 		fallback := &accountRustRecorder{}
