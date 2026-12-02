@@ -70,6 +70,43 @@ func TestCloudDictionarySnapshotExportFileUsesGoForSessionStore(t *testing.T) {
 	}
 }
 
+func TestCloudDictionarySnapshotExportUsesGoForSessionStore(t *testing.T) {
+	rust, token := cloudDictionarySessionStoreFixture(t)
+	root := t.TempDir()
+	staging := filepath.Join(root, "staging")
+	body, digest := syntheticCloudDictionaryBackup(7)
+	network := pluginInstallTestNetwork(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.Path != "/v1/users/me/dictionary/snapshot" || r.Header.Get("Authorization") != "Bearer "+token {
+			t.Fatalf("unexpected snapshot request: %s %s", r.Method, r.URL.RequestURI())
+		}
+		_, _ = io.WriteString(w, body)
+	})
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	cloudDictionaryRegister(c, &Deps{Network: network, Rust: rust})
+	params := fmt.Appendf(nil, `{"session_store":7,"snapshot_directory":%q,"action":{"operation":"snapshot_export"}}`, staging)
+	raw, err := c.Call(context.Background(), "cloud_dictionary", params)
+	if err != nil || rust.called("cloud_dictionary") {
+		t.Fatalf("snapshot export response=%s, err=%v, Rust=%v", raw, err, rust.called("cloud_dictionary"))
+	}
+	var envelope struct {
+		OK    bool `json:"ok"`
+		Value struct {
+			Text     string `json:"text"`
+			Filename string `json:"filename"`
+			Snapshot struct {
+				SHA256 string `json:"sha256"`
+			} `json:"snapshot"`
+		} `json:"value"`
+	}
+	if json.Unmarshal(raw, &envelope) != nil || !envelope.OK || envelope.Value.Text != body || envelope.Value.Filename != "msime-dictionary-snapshot.ndjson" || envelope.Value.Snapshot.SHA256 != digest {
+		t.Fatalf("unexpected snapshot export: %s", raw)
+	}
+	if entries, readErr := os.ReadDir(staging); readErr != nil || len(entries) != 0 {
+		t.Fatalf("staging files left behind: %v, err=%v", entries, readErr)
+	}
+}
+
 func TestCloudDictionarySnapshotRestoreFileUsesGoForSessionStore(t *testing.T) {
 	rust, token := cloudDictionarySessionStoreFixture(t)
 	root := t.TempDir()
