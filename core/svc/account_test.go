@@ -29,7 +29,7 @@ func TestAccountProvidersSessionStoreUsesGo(t *testing.T) {
 	})
 	rust := &communityStoreRustFake{}
 	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"providers"}}`)}, &Deps{Network: network, Rust: rust})
-	if string(raw) != `{"ok":true,"value":{"email":true,"phone":false}}` || rust.called("account") {
+	if string(raw) != `{"ok":true,"value":{"email":true,"phone":false,"apple":false,"google":false,"huawei":false,"apple_web":false}}` || rust.called("account") {
 		t.Fatalf("response=%s calls=%v", raw, rust.calls)
 	}
 }
