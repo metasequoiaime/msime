@@ -15,6 +15,7 @@ import (
 
 	"msime/core/account"
 	"msime/core/netx"
+	"msime/core/prefs"
 	"msime/core/wire"
 	"uuid"
 )
@@ -1759,6 +1760,34 @@ func TestAccountAppleWebStartSessionStoreUsesGo(t *testing.T) {
 	rust := &hostSessionStoreRustFake{}
 	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"apple_web_start","app":"com.synthetic.app"}}`)}, &Deps{Network: network, Rust: rust})
 	if !strings.Contains(string(raw), `"authorizationUrl":"https://appleid.apple.com/auth/authorize?state=synthetic"`) || !strings.Contains(string(raw), `"codeVerifier"`) || !rust.called("session_store") || rust.called("account") {
+		t.Fatalf("response=%s calls=%v", raw, rust.calls)
+	}
+}
+
+func TestAccountPreferencesApplySessionStoreUsesGo(t *testing.T) {
+	network := pluginInstallTestNetwork(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.Path != "/v1/users/me/preferences/schema" {
+			t.Errorf("unexpected preferences request: %s %s", r.Method, r.URL.RequestURI())
+		}
+		_, _ = io.WriteString(w, `{"fields":{"input.learning":{"type":"boolean"}},"maximum_bytes":1048576,"update_mode":"replace","revision_required":true}`)
+	})
+	preferencesStore := prefs.NewPreferencesStore(t.TempDir())
+	if _, err := preferencesStore.WriteFirstDocument(); err != nil {
+		t.Fatal(err)
+	}
+	rust := &hostSessionStoreRustFake{}
+	backend, locks, err := newSessionStoreBackend(context.Background(), rust, 7)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := uuid.MustParse("11111111-1111-4111-8111-111111111111")
+	store := account.NewHostSessionStorage(backend, account.AccountSlot, locks)
+	if err := store.Save(account.SavedSession{SessionID: &id, ExpiresAtUnixMS: uint64(time.Now().Add(time.Hour).UnixMilli()), Tokens: account.Tokens{AccessToken: strings.Repeat("a", 64), RefreshToken: strings.Repeat("b", 64), TokenType: "Bearer", ExpiresIn: 900, User: account.User{ID: "synthetic-user"}}}); err != nil {
+		t.Fatal(err)
+	}
+	params := fmt.Sprintf(`{"session_store":7,"action":{"operation":"preferences_apply","preferences_directory":%q,"user_id":"synthetic-user","preferences":{"revision":7,"settings":{"input.learning":true}}}}`, preferencesStore.Directory())
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(params)}, &Deps{Network: network, Rust: rust})
+	if !strings.Contains(string(raw), `"ok":true`) || !rust.called("session_store") || rust.called("account") {
 		t.Fatalf("response=%s calls=%v", raw, rust.calls)
 	}
 }
