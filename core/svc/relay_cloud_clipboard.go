@@ -8,6 +8,7 @@ import (
 	"msime/core/base/pathtrust"
 	"msime/core/base/sjson"
 	"msime/core/base/text"
+	"msime/core/clipboard/webdav"
 	"msime/core/prefs"
 	"msime/core/router"
 	"msime/core/wire"
@@ -68,14 +69,17 @@ func relayCloudClipboard(r *Request, d *Deps) []byte {
 	if request.ExpectedRevision != nil && *request.ExpectedRevision != snapshot.Revision {
 		return Err("clipboard_source_changed", nil)
 	}
-	webdav := snapshot.Preferences.CloudClipboardWebDav
+	webdavPreferences := snapshot.Preferences.CloudClipboardWebDav
 	relay := snapshot.Preferences.CloudClipboardRelay
-	if webdav.IsConfigured() {
-		if relay.IsConfigured() || !webdav.Validate() {
+	if webdavPreferences.IsConfigured() {
+		if relay.IsConfigured() || !webdavPreferences.Validate() {
 			return Err("relay_not_configured", nil)
 		}
 		if d.Network == nil {
 			return Err("relay_unavailable", nil)
+		}
+		if relayCloudClipboardDirectOperation(action.Operation) {
+			return relayCloudClipboardWebDAVDirect(r, d, request.Directory, webdavPreferences, action)
 		}
 		return relayCloudClipboardRust(r, d.Rust)
 	}
@@ -103,6 +107,38 @@ func relayCloudClipboard(r *Request, d *Deps) []byte {
 		return Err(relayCloudClipboardResponseCode(response), nil)
 	}
 	return OK(value)
+}
+
+func relayCloudClipboardWebDAVDirect(r *Request, d *Deps, directory string, config prefs.CloudClipboardWebDavPreferences, action relayCloudClipboardAction) []byte {
+	pathValue, method, body, value, ok := relayCloudClipboardDirectRequest(action)
+	if !ok {
+		return Err("invalid_cloud_clipboard", nil)
+	}
+	store, err := webdav.NewDictionaryStore(d.Network, config.URL, config.Username, config.Password)
+	if err != nil {
+		return Err(webdavRelayErrorCode(err), nil)
+	}
+	defer store.Close()
+	var response webdav.ExchangeResponse
+	err = webdav.WithRelayLock(directory, func() error {
+		var exchangeErr error
+		response, exchangeErr = store.Exchange(r.Ctx, method, pathValue, body)
+		return exchangeErr
+	})
+	if err != nil {
+		return Err(webdavRelayErrorCode(err), nil)
+	}
+	if response.Status < 200 || response.Status >= 300 {
+		return Err(relayCloudClipboardResponseCode(account.ClipboardHTTPResponse{Status: uint16(response.Status), Body: response.Body}), nil)
+	}
+	return OK(value)
+}
+
+func webdavRelayErrorCode(err error) string {
+	if code, ok := err.(*webdav.CodeError); ok {
+		return code.Code
+	}
+	return "relay_unavailable"
 }
 
 func relayCloudClipboardActionValid(action relayCloudClipboardAction) bool {

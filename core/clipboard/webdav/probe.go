@@ -58,6 +58,28 @@ type ExchangeResponse struct {
 	Body   string `json:"body"`
 }
 
+// WithRelayLock 在云剪贴板 WebDAV 的共享锁内执行一次操作。
+// 端到端驱动和直连动作共用这把锁，避免同时读写同一个本机密钥串或日志缓存。
+func WithRelayLock(directory string, action func() error) error {
+	if !pathtrust.IsAbs(directory) {
+		return &CodeError{Code: "relay_storage"}
+	}
+	ok, err := storage.CreateDirectoryAndCheck(directory)
+	if err != nil || !ok {
+		return &CodeError{Code: "relay_storage"}
+	}
+	file, err := storage.OpenPrivateLockFile(path.Join(directory, lockFile))
+	if err != nil {
+		return &CodeError{Code: "relay_storage"}
+	}
+	guard, err := filelock.Exclusive(file)
+	if err != nil {
+		return &CodeError{Code: "relay_storage"}
+	}
+	defer guard.Release()
+	return action()
+}
+
 func NewDictionaryStore(network *netx.Service, rawURL, username, password string) (*DictionaryStore, error) {
 	if !prefs.ValidRelayURL(rawURL) || !prefs.ValidWebDavUsername(username) || !prefs.ValidWebDavPassword(password) {
 		return nil, &CodeError{Code: "relay_not_configured"}

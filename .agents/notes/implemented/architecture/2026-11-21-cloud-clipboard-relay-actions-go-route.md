@@ -19,4 +19,4 @@ Go 读取偏好快照并核对 `expected_revision`，复用偏好层的中继校
 
 ## Consequences
 
-直接动作现在可以由 Go 网络出口执行，并保持 Rust 的修订号和错误契约。网络服务缺失不会把直接动作隐式交给 Rust，避免同一动作在不同宿主依赖两套网络实现。端到端动作和 WebDAV 仍是明确的 Rust 边界，后续迁移它们需要单独覆盖密钥串和本地状态一致性。
+HTTP relay 的直接动作由 Go 网络出口执行。WebDAV 的直接动作后来由[云剪贴板 WebDAV 直连动作迁到 Go](2026-12-03-relay-cloud-clipboard-webdav-direct-go.md)接管，并复用本机 relay 锁。网络服务缺失不会把直接动作隐式交给 Rust，避免同一动作在不同宿主依赖两套网络实现。端到端动作和 WebDAV 的密钥串驱动仍是 Rust 边界，后续迁移它们需要单独覆盖密钥串和本地状态一致性。
