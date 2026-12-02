@@ -55,7 +55,7 @@ func aiSkinJob(r *Request, d *Deps) []byte {
 		if request.SessionStore != nil && request.Directory == nil {
 			return aiSkinJobStore(r, d, request, action)
 		}
-		return aiSkinJobRust(r, d.Rust)
+		return Err("ai_skin_invalid", nil)
 	}
 	if request.LegacyDirectory != nil && (len(*request.LegacyDirectory) > 16*1024 || !pathtrust.IsAbs(*request.LegacyDirectory)) {
 		return Err("ai_skin_invalid", nil)

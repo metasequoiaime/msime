@@ -30,6 +30,17 @@ func TestAiSkinJobWithoutNetworkValidatesInGo(t *testing.T) {
 	}
 }
 
+func TestAiSkinJobInvalidDirectoryDoesNotUseRust(t *testing.T) {
+	fallback := &remainingRustFake{}
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	aiSkinJobRegister(c, &Deps{Rust: fallback})
+	raw, err := c.Call(context.Background(), "ai_skin_job", []byte(`{"directory":"relative","action":{"operation":"get","id":"synthetic"}}`))
+	if err != nil || string(raw) != `{"error":"ai_skin_invalid","ok":false}` || fallback.called("ai_skin_job") {
+		t.Fatalf("response=%s err=%v fallback=%v", raw, err, fallback.called("ai_skin_job"))
+	}
+}
+
 func TestAiSkinJobSessionStoreUsesGoHTTP(t *testing.T) {
 	network := pluginInstallTestNetwork(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet || r.URL.Path != "/v1/skins/jobs/"+strings.Repeat("a", 48) {
