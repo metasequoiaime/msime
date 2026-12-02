@@ -111,6 +111,12 @@ func accountAccessToken(r *Request, d *Deps) []byte {
 	if failure := r.Parse(&request); failure != nil || (request.Directory == nil) == (request.SessionStore == nil) {
 		return Err("account_invalid", nil)
 	}
+	if request.Directory != nil {
+		directory := *request.Directory
+		if len(directory) > accountAccessTokenRequestLimit || !utf8.ValidString(directory) || !pathtrust.IsAbs(directory) {
+			return Err("account_invalid", nil)
+		}
+	}
 	if d.Network == nil {
 		return Err("account_unavailable", nil)
 	}
@@ -131,9 +137,6 @@ func accountAccessToken(r *Request, d *Deps) []byte {
 		anonymousSession = account.NewSession(api, anonymousStorage)
 	} else {
 		directory := *request.Directory
-		if len(directory) > accountAccessTokenRequestLimit || !utf8.ValidString(directory) || !pathtrust.IsAbs(directory) {
-			return Err("account_invalid", nil)
-		}
 		accountSession = account.NewSession(api, account.NewFileSessionStorage(directory, account.NativeLayout))
 		anonymousSession = account.NewSession(api, account.NewAnonymousSessionStorage(directory))
 	}
