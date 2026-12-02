@@ -48,6 +48,20 @@ type personalDictionaryExportAction struct {
 	Offset    uint32 `json:"offset"`
 	Limit     uint32 `json:"limit"`
 }
+
+type personalDictionaryImportPersonalAction struct {
+	_         sjson.DenyUnknownFields
+	Operation string `json:"operation"`
+	Text      string `json:"text"`
+	RequestID string `json:"request_id"`
+}
+
+type personalDictionaryImportFile struct {
+	_       sjson.DenyUnknownFields
+	Format  string                    `json:"format"`
+	Version uint32                    `json:"version"`
+	Entries []personalDictionaryEntry `json:"entries"`
+}
 type personalDictionaryEntry struct {
 	Kind   string `json:"kind"`
 	Key    string `json:"key"`
@@ -298,6 +312,11 @@ func personalDictionaryRequestCall(r *Request, d *Deps) []byte {
 	if json.Unmarshal(request.Action, &operation) != nil {
 		return Err("invalid dictionary buffer", nil)
 	}
+	if operation.Operation == "import_personal" && request.Options.PreferencesDirectory != "" && pathtrust.IsAbs(request.Options.PreferencesDirectory) {
+		if raw, handled := personalDictionaryImportPersonalGo(request); handled {
+			return raw
+		}
+	}
 	if request.Options.Resources == "" || request.Options.UserData == "" || request.Options.Cache == "" || request.Options.Dictionaries == "" {
 		return Err("invalid dictionary buffer", nil)
 	}
@@ -441,6 +460,33 @@ func personalDictionaryRequestCall(r *Request, d *Deps) []byte {
 	default:
 		return personalDictionaryRust(r, d.Rust)
 	}
+}
+
+func personalDictionaryImportPersonalGo(request personalDictionaryRequest) ([]byte, bool) {
+	var action personalDictionaryImportPersonalAction
+	if sjson.Unmarshal(request.Action, &action) != nil || action.Operation != "import_personal" || len(action.Text) > personalDictionaryRequestLimit || action.RequestID == "" {
+		return nil, false
+	}
+	var file personalDictionaryImportFile
+	if sjson.Unmarshal([]byte(action.Text), &file) != nil || file.Format != "msime-personal-dictionary" || file.Version != 1 || len(file.Entries) == 0 || len(file.Entries) > 128 {
+		return nil, false
+	}
+	words := make([]personal.Word, len(file.Entries))
+	for index, entry := range file.Entries {
+		words[index] = personal.Word{Kind: entry.Kind, Key: entry.Key, Value: entry.Value, Weight: entry.Weight}
+	}
+	store := personal.New(filepath.Join(request.Options.PreferencesDirectory, "PersonalDictionary"))
+	if err := store.EnqueueImport(words, action.RequestID); err != nil {
+		if errors.Is(err, personal.ErrInvalidRequest) || errors.Is(err, personal.ErrConflict) || errors.Is(err, personal.ErrTooMany) {
+			return nil, false
+		}
+		return Err("dictionary access unavailable", nil), true
+	}
+	state, err := store.Read()
+	if err != nil {
+		return Err("dictionary access unavailable", nil), true
+	}
+	return OK(map[string]any{"queued": true, "pending_count": state.PendingCount()}), true
 }
 
 func personalDictionaryEntryToEngine(entry *personalDictionaryEntry) *PersonalDictionaryEntry {
