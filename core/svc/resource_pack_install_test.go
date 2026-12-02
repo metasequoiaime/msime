@@ -9,11 +9,12 @@ import (
 	"msime/core/base/sjson"
 )
 
-func TestResourcePackInstallFallsBackWhenNetworkOwnerIsMissing(t *testing.T) {
+func TestResourcePackInstallReportsNetworkUnavailableWithoutRust(t *testing.T) {
 	request := []byte(`{"state_root":"/state","pack":"wubi"}`)
-	raw := resourcePackInstall(&Request{Ctx: context.Background(), Method: "resource_pack_install", Params: request}, &Deps{Rust: resourcePackInstallTestRust{}})
-	if string(raw) != `{"ok":true,"value":{"owner":"rust"}}` {
-		t.Fatalf("fallback = %s", raw)
+	fallback := &resourcePackInstallRustRecorder{}
+	raw := resourcePackInstall(&Request{Ctx: context.Background(), Method: "resource_pack_install", Params: request}, &Deps{Rust: fallback})
+	if string(raw) != `{"error":"local_model_network: network unavailable","ok":false}` || fallback.calls != 0 {
+		t.Fatalf("network unavailable = %s, calls=%d", raw, fallback.calls)
 	}
 }
 
@@ -40,6 +41,13 @@ func TestResourcePackInstallLocalImportReportsMissingFile(t *testing.T) {
 }
 
 type resourcePackInstallTestRust struct{}
+
+type resourcePackInstallRustRecorder struct{ calls int }
+
+func (r *resourcePackInstallRustRecorder) Call(context.Context, string, []byte) ([]byte, error) {
+	r.calls++
+	return []byte(`{"ok":true,"value":{"owner":"rust"}}`), nil
+}
 
 func (resourcePackInstallTestRust) Call(context.Context, string, []byte) ([]byte, error) {
 	return []byte(`{"ok":true,"value":{"owner":"rust"}}`), nil
