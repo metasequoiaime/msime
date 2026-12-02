@@ -139,6 +139,42 @@ func TestDictionarySyncDevicesWithUnavailableRemoteDoesNotUseRustFallback(t *tes
 	}
 }
 
+func TestDictionarySyncDeviceWriteWithUnavailableNetworkDoesNotUseRustFallback(t *testing.T) {
+	directory := t.TempDir()
+	preferences := prefs.DefaultPreferences()
+	preferences.DictionarySyncWebDav.URL = "https://dav.example.test/dav"
+	preferences.DictionarySyncWebDav.Username = "synthetic@example.test"
+	preferences.DictionarySyncWebDav.Password = "synthetic-password"
+	options := dictionaryTestOptions(t)
+	options["preferences"] = preferences
+	keystore := map[string]any{
+		"relay":    preferences.DictionarySyncWebDav.URL,
+		"space":    dictionarysyncTestSpace(preferences.DictionarySyncWebDav.URL, preferences.DictionarySyncWebDav.Username),
+		"keystore": "v1." + base64.RawURLEncoding.EncodeToString([]byte(strings.Repeat("\x05", 32))),
+	}
+	if err := os.WriteFile(filepath.Join(directory, "cloud-clipboard-relay-keystore"), dictionarySyncMustJSON(t, keystore), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	params, err := json.Marshal(map[string]any{
+		"host_options":      options,
+		"account_directory": directory,
+		"action":            map[string]any{"operation": "reject", "device_id": strings.Repeat("a", 32)},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	fallback := &remainingRustFake{}
+	raw := dictionarySyncBoundary(&Request{Ctx: context.Background(), Method: "dictionary_sync", Params: params}, &Deps{Rust: fallback})
+	if string(raw) != `{"error":"dictionary_sync_unavailable","ok":false}` || fallback.called("dictionary_sync") {
+		t.Fatalf("reject = %s, fallback=%v", raw, fallback.called("dictionary_sync"))
+	}
+}
+
+func dictionarysyncTestSpace(relay, username string) string {
+	digest := sha256.Sum256([]byte("webdav\x00" + strings.TrimRight(relay, "/") + "\x00" + username))
+	return hex.EncodeToString(digest[:16])
+}
+
 func dictionarySyncMustJSON(t *testing.T, value any) []byte {
 	t.Helper()
 	data, err := json.Marshal(value)
