@@ -630,14 +630,48 @@ pub(crate) fn remove_installed(
     }
     #[cfg(not(unix))]
     {
-        fs::rename(&target, &aside)?;
+        // 目录里有别的进程正映射着的文件（输入法在每个装了它的进程里映射 `.gram`）时，Windows 不允许改名这个目录，也不允许删除被映射的文件，但允许把目录里的文件一个个改名走：映射跟着文件，改名不动它的字节。
+        match fs::rename(&target, &aside) {
+            Ok(()) => {}
+            Err(error) if pack_files_are_in_use(&error) => {
+                fs::create_dir(&aside)?;
+                move_pack_files_aside(&target, &aside)?;
+                let _ = fs::remove_dir(&target);
+            }
+            Err(error) => return Err(error.into()),
+        }
+        // 仍被映射着的旧文件删不掉（`ERROR_USER_MAPPED_FILE`），留着给下次卸载或安装的 `remove_leftovers`，等映射松手后清掉。
         if target_is_dir {
-            fs::remove_dir_all(&aside)?;
+            let _ = fs::remove_dir_all(&aside);
         } else {
-            fs::remove_file(&aside)?;
+            let _ = fs::remove_file(&aside);
         }
     }
     Ok(true)
+}
+
+/// Windows 拒绝改名或删除目录里正被别的进程映射着的文件时的错误码：`ERROR_ACCESS_DENIED`（目录里有打开的文件句柄时改名目录）、`ERROR_SHARING_VIOLATION`、`ERROR_USER_MAPPED_FILE`（有用户映射区时删除文件）。
+#[cfg(not(unix))]
+fn pack_files_are_in_use(error: &io::Error) -> bool {
+    matches!(error.raw_os_error(), Some(5) | Some(32) | Some(1224))
+}
+
+/// 把 `target` 里的文件逐个改名进 `aside`；中途失败时把已改名的改回去，`target` 保持原样。
+#[cfg(not(unix))]
+fn move_pack_files_aside(target: &Path, aside: &Path) -> io::Result<()> {
+    let mut moved: Vec<std::ffi::OsString> = Vec::new();
+    for entry in fs::read_dir(target)? {
+        let entry = entry?;
+        let name = entry.file_name();
+        if let Err(error) = fs::rename(entry.path(), aside.join(&name)) {
+            for name in moved {
+                let _ = fs::rename(aside.join(&name), target.join(&name));
+            }
+            return Err(error);
+        }
+        moved.push(name);
+    }
+    Ok(())
 }
 
 pub(crate) fn check_root(root: &Path) -> Result<(), LocalModelError> {
@@ -793,6 +827,16 @@ fn remove_leftovers_by_path(root: &Path, id: &str) {
         }
         if name.starts_with(&staging) || name.starts_with(&old) {
             remove_leftover(&entry.path());
+        }
+    }
+    // 逐文件发布留在已发布目录里的旧文件：发布时它们可能还被别的进程映射着，删不掉，这次再试。
+    if let Ok(published) = fs::read_dir(root.join(id)) {
+        for entry in published.flatten() {
+            if is_aside_file_name(&entry.file_name())
+                && entry.file_type().is_ok_and(|kind| kind.is_file())
+            {
+                let _ = fs::remove_file(entry.path());
+            }
         }
     }
 }
@@ -1617,8 +1661,15 @@ fn publish_by_path(root: &Path, id: &str, staged: &Path) -> Result<PathBuf, Loca
     let target = root.join(id);
     let aside = root.join(format!(".old-{}-{}", id, unique_suffix()));
     let replaced = if fs::symlink_metadata(&target).is_ok() {
-        fs::rename(&target, &aside)?;
-        true
+        match fs::rename(&target, &aside) {
+            Ok(()) => true,
+            // 目录里有别的进程正映射着的文件（输入法在每个装了它的进程里映射 `.gram`）时，Windows 不允许改名这个目录；改不成目录就逐文件换，见 [`replace_pack_files_by_path`]。
+            Err(error) if pack_files_are_in_use(&error) => {
+                replace_pack_files_by_path(&target, staged)?;
+                return Ok(target);
+            }
+            Err(error) => return Err(error.into()),
+        }
     } else {
         false
     };
@@ -1632,6 +1683,92 @@ fn publish_by_path(root: &Path, id: &str, staged: &Path) -> Result<PathBuf, Loca
         remove_leftover(&aside);
     }
     Ok(target)
+}
+
+/// 发布时目录改不了名（里面有别的进程正映射着的文件）就逐文件换：把暂存目录里的新文件改名到原名，同名旧文件先改名成 `<name>.old-<uuid>` 留着。任何一步失败按相反顺序改回去，模型目录和暂存目录都回到原样。
+///
+/// 只改名，不打开旧文件写入：已经打开的映射照旧读原来的字节。清单最后换——`installed_file` 和资源包列表都看它判断装没装完。旧文件仍被映射时删不掉，留给下次安装的 [`remove_leftovers`]。
+#[cfg(not(unix))]
+fn replace_pack_files_by_path(target: &Path, staged: &Path) -> Result<(), LocalModelError> {
+    let mut names: Vec<std::ffi::OsString> = fs::read_dir(staged)?
+        .collect::<io::Result<Vec<_>>>()?
+        .into_iter()
+        .map(|entry| entry.file_name())
+        .collect();
+    names.sort();
+    // 清单最后换：换到一半失败时目录里还是上一份完整的安装。
+    if let Some(position) = names
+        .iter()
+        .position(|name| name == OsStr::new(MANIFEST_FILE))
+    {
+        let manifest = names.remove(position);
+        names.push(manifest);
+    }
+    let mut swapped: Vec<(std::ffi::OsString, Option<std::ffi::OsString>)> = Vec::new();
+    for name in &names {
+        match swap_pack_file(target, staged, name) {
+            Ok(aside) => swapped.push((name.clone(), aside)),
+            Err(error) => {
+                for (name, aside) in swapped.into_iter().rev() {
+                    let _ = fs::rename(target.join(&name), staged.join(&name));
+                    if let Some(aside) = aside {
+                        let _ = fs::rename(target.join(&aside), target.join(&name));
+                    }
+                }
+                return Err(error.into());
+            }
+        }
+    }
+    for (_, aside) in swapped {
+        if let Some(aside) = aside {
+            remove_leftover(&target.join(aside));
+        }
+    }
+    let _ = fs::remove_dir(staged);
+    Ok(())
+}
+
+/// 把 `staged/<name>` 换到 `target/<name>`，同名旧文件改名成 `<name>.old-<uuid>`；返回旧文件的新名字（目录里本来没有它时是 `None`）。
+#[cfg(not(unix))]
+fn swap_pack_file(
+    target: &Path,
+    staged: &Path,
+    name: &OsStr,
+) -> io::Result<Option<std::ffi::OsString>> {
+    let mut aside = None;
+    if fs::symlink_metadata(target.join(name)).is_ok() {
+        let aside_name = aside_file_name(name);
+        fs::rename(target.join(name), target.join(&aside_name))?;
+        aside = Some(aside_name);
+    }
+    if let Err(error) = fs::rename(staged.join(name), target.join(name)) {
+        if let Some(aside) = &aside {
+            let _ = fs::rename(target.join(aside), target.join(name));
+        }
+        return Err(error);
+    }
+    Ok(aside)
+}
+
+/// 逐文件发布时旧文件改成的名字：`<name>.old-<32 位小写十六进制>`，与根目录下的 `.old-<id>-<uuid>` 区分开。
+#[cfg(not(unix))]
+fn aside_file_name(name: &OsStr) -> std::ffi::OsString {
+    let mut aside = name.to_os_string();
+    aside.push(format!(".old-{}", unique_suffix()));
+    aside
+}
+
+/// 是不是 [`aside_file_name`] 改出来的名字。只认整整 32 位小写十六进制，别的名字不当自己的残留删。
+#[cfg(not(unix))]
+fn is_aside_file_name(name: &OsStr) -> bool {
+    name.to_str().is_some_and(|name| {
+        name.rsplit_once(".old-").is_some_and(|(_, suffix)| {
+            suffix.len() == 32
+                && suffix
+                    .bytes()
+                    .all(|byte| byte.is_ascii_digit() || matches!(byte, b'a'..=b'f'))
+        })
+    })
 }
 
 /// 下载一组固定的文件（名称、URL、长度、SHA-256 都来自仓库里审过的锁文件）到 `<root>/<id>`，写入 `manifest` 作为 `msime-model.json` 并整体发布，替换之前的安装。阻塞调用，不要放在 UI 线程。

@@ -1958,6 +1958,118 @@ fn removal_refuses_while_an_install_holds_the_model_lock() {
     assert!(root.path().join(id).exists());
 }
 
+/// 目录里的文件被别的进程打开着时，Windows 不允许改名这个目录（输入法在每个装了它的进程里 mmap `.gram`，更新语法模型时正撞上）。更新要照常发布，而且已经打开的句柄继续读到原来的字节：新文件改名进来，旧文件只改名，不原地改写。
+#[test]
+fn replacing_a_pack_while_a_file_is_open_publishes_the_new_bytes() {
+    let root = tempfile::tempdir().unwrap();
+    let (result, _) = run_pack(
+        root.path(),
+        "pack",
+        &pack_files(),
+        "",
+        &pack_fetcher("", PACK_B),
+        &AtomicBool::new(false),
+    );
+    result.unwrap();
+    let mut held = File::open(root.path().join("pack/a.dat")).unwrap();
+
+    let updated = b"synthetic updated dictionary bytes";
+    let artifacts = vec![
+        pack_artifact("a.dat", PACK_A_URL, updated),
+        pack_artifact("b.txt", PACK_B_URL, PACK_B),
+    ];
+    let fetcher = MapFetcher::new([
+        (PACK_A_URL.to_owned(), updated.to_vec()),
+        (PACK_B_URL.to_owned(), PACK_B.to_vec()),
+    ]);
+    let (result, _) = run_pack(
+        root.path(),
+        "pack",
+        &artifacts,
+        "",
+        &fetcher,
+        &AtomicBool::new(false),
+    );
+    result.unwrap();
+
+    assert_eq!(
+        fs::read(root.path().join("pack/a.dat")).unwrap(),
+        updated,
+        "新的模型文件要叫原来的名字"
+    );
+    assert_eq!(fs::read(root.path().join("pack/b.txt")).unwrap(), PACK_B);
+    let mut original = Vec::new();
+    held.read_to_end(&mut original).unwrap();
+    assert_eq!(original, PACK_A, "已经打开的句柄读到的还是原来的字节");
+}
+
+/// 逐文件发布留在模型目录里的旧文件（`<name>.old-<uuid>`）可能当时还被映射着删不掉，映射松手后的下一次安装把它们清掉。
+#[test]
+fn leftovers_from_replacing_a_pack_are_swept_once_the_file_is_released() {
+    let root = tempfile::tempdir().unwrap();
+    let (result, _) = run_pack(
+        root.path(),
+        "pack",
+        &pack_files(),
+        "",
+        &pack_fetcher("", PACK_B),
+        &AtomicBool::new(false),
+    );
+    result.unwrap();
+    let held = File::open(root.path().join("pack/a.dat")).unwrap();
+    let (result, _) = run_pack(
+        root.path(),
+        "pack",
+        &pack_files(),
+        "",
+        &pack_fetcher("", PACK_B),
+        &AtomicBool::new(false),
+    );
+    result.unwrap();
+    drop(held);
+
+    let (result, _) = run_pack(
+        root.path(),
+        "pack",
+        &pack_files(),
+        "",
+        &pack_fetcher("", PACK_B),
+        &AtomicBool::new(false),
+    );
+    result.unwrap();
+
+    assert_eq!(
+        root_entries(&root.path().join("pack")),
+        vec!["a.dat", "b.txt", MANIFEST_FILE],
+        "上一次发布留下的旧文件要被清掉"
+    );
+    assert_eq!(root_entries(root.path()), vec!["pack"]);
+}
+
+/// 别的进程打开着模型文件时，卸载照样把包装卸掉：文件改名进 `.old-<id>-<uuid>`，目录删掉；仍被映射着的旧文件等映射松手后由 `remove_leftovers` 清掉。
+#[test]
+fn removing_a_pack_while_a_file_is_open_uninstalls_it() {
+    let root = tempfile::tempdir().unwrap();
+    let (result, _) = run_pack(
+        root.path(),
+        "pack",
+        &pack_files(),
+        "",
+        &pack_fetcher("", PACK_B),
+        &AtomicBool::new(false),
+    );
+    result.unwrap();
+    let held = File::open(root.path().join("pack/a.dat")).unwrap();
+
+    assert!(remove_installed(root.path(), "pack", true).unwrap());
+
+    assert!(!root.path().join("pack").exists());
+    assert_eq!(installed_manifest(root.path(), "pack"), None);
+    drop(held);
+    remove_leftovers(root.path(), "pack");
+    assert_eq!(root_entries(root.path()), Vec::<String>::new());
+}
+
 /// 摘要不符的文件不留下，也不发布任何东西；同一包里已经校验过的文件留在续传目录，下次不用再下。
 #[test]
 fn a_file_checksum_mismatch_publishes_nothing_and_keeps_only_verified_bytes() {
