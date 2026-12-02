@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"msime/core/account"
+	"uuid"
 )
 
 func TestVoiceDeleteUsesAnonymousSessionAndReauthenticates(t *testing.T) {
@@ -139,5 +140,51 @@ func TestVoiceDeleteWithoutNetworkWithIdentityReturnsUnavailable(t *testing.T) {
 	}, &Deps{Rust: fallback})
 	if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
 		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
+	}
+}
+
+func TestVoiceDeleteSessionStoreUsesGoAndReauthenticates(t *testing.T) {
+	network := pluginInstallTestNetwork(t, func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/v1/users/me/data":
+			if r.Method != http.MethodDelete {
+				t.Errorf("unexpected voice delete method: %s", r.Method)
+			}
+			if r.Header.Get("Authorization") == "Bearer "+strings.Repeat("e", 64) {
+				w.WriteHeader(http.StatusForbidden)
+				_, _ = io.WriteString(w, `{"error":{"code":"recent_login_required"}}`)
+				return
+			}
+			if r.Header.Get("Authorization") != "Bearer "+strings.Repeat("c", 64) {
+				t.Errorf("unexpected refreshed token: %q", r.Header.Get("Authorization"))
+			}
+			w.WriteHeader(http.StatusNoContent)
+		case "/v1/auth/challenges":
+			_, _ = io.WriteString(w, `{"challenge_id":"anonymous-challenge","expires_in":300}`)
+		case "/v1/auth/login":
+			_, _ = io.WriteString(w, `{"access_token":"`+strings.Repeat("c", 64)+`","refresh_token":"`+strings.Repeat("d", 64)+`","token_type":"Bearer","expires_in":3600,"user":{"id":"anonymous-user","display_name":"Anonymous User","created_at":"2026-01-01T00:00:00Z"}}`)
+		default:
+			t.Errorf("unexpected voice delete request: %s %s", r.Method, r.URL.Path)
+		}
+	})
+	rust := &hostSessionStoreRustFake{}
+	backend, locks, err := newSessionStoreBackend(context.Background(), rust, 7)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := account.AnonymousIdentityInStore(backend).Ensure(); err != nil {
+		t.Fatal(err)
+	}
+	id := uuid.MustParse("11111111-1111-4111-8111-111111111111")
+	anonymousStore := account.NewHostSessionStorage(backend, account.AnonymousSlot, locks)
+	if err := anonymousStore.Save(account.SavedSession{SessionID: &id, ExpiresAtUnixMS: uint64(time.Now().Add(time.Hour).UnixMilli()), Tokens: account.Tokens{AccessToken: strings.Repeat("e", 64), RefreshToken: strings.Repeat("f", 64), TokenType: "Bearer", ExpiresIn: 900, User: account.User{ID: "anonymous-user"}}}); err != nil {
+		t.Fatal(err)
+	}
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"voice_delete"}}`)}, &Deps{Network: network, Rust: rust})
+	if string(raw) != `{"ok":true,"value":null}` || !rust.called("session_store") || rust.called("account_access_token") || rust.called("account") {
+		t.Fatalf("response=%s calls=%v", raw, rust.calls)
+	}
+	if saved, err := anonymousStore.Load(); err != nil || saved == nil || saved.Tokens.AccessToken != strings.Repeat("c", 64) {
+		t.Fatalf("anonymous session = %#v, err=%v", saved, err)
 	}
 }

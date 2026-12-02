@@ -10,7 +10,7 @@ Status: implemented
 
 目录模式的 `voice_delete` 由 Go 接管。Go 严格校验空 action，带 `legacy_directory` 时按账号入口原有约定接管旧登录会话。删除请求使用当前目录的 `anonymous-session.json` 和 `anonymous-account.json`。先用现有匿名令牌删除 `voice` 分区，服务端要求最近登录或令牌失效时用保存的匿名身份重新登录同一账号，再次删除并保存新匿名会话。
 
-本机从未保存匿名身份和会话时按成功处理，不创建匿名账号也不联网。匿名请求和重新登录使用详细账号客户端，限流重试秒数、网络失败和服务端错误码通过原有 wire 错误形状返回。移动 `session_store` 和显式 `MSIME_CORE_ROUTE=account=rust` 回退保持 Rust owner。
+本机从未保存匿名身份和会话时按成功处理，不创建匿名账号也不联网。匿名请求和重新登录使用详细账号客户端，限流重试秒数、网络失败和服务端错误码通过原有 wire 错误形状返回。`session_store` 的匿名语音删除已由 [宿主会话存储的匿名语音删除迁到 Go](2026-12-02-account-voice-delete-store-go.md) 补齐，显式 `MSIME_CORE_ROUTE=account=rust` 回退保持 Rust owner。
 
 ## Alternatives considered
 
