@@ -21,6 +21,8 @@ import (
 // ImportResourcePackArchive 从固定 Android AAR 中提取语音运行库成员，再复用普通资源包发布事务。
 // 其他平台的 tar、xcframework 和动态目录格式继续由 Rust 处理。
 func ImportResourcePackArchive(ctx context.Context, stateRoot, pack string, files []string, progress ResourcePackProgress) (string, error) {
+	ctx, release := registerResourcePackTask(ctx, pack)
+	defer release()
 	if pack != "voice-runtime" || len(files) != 1 {
 		return "", errors.New("invalid resource pack request")
 	}
@@ -79,6 +81,8 @@ func ImportResourcePackArchive(ctx context.Context, stateRoot, pack string, file
 
 // ImportResourcePackArchiveFromNetwork 下载固定 Android AAR，再复用归档成员提取和资源包发布事务。
 func ImportResourcePackArchiveFromNetwork(ctx context.Context, stateRoot, pack string, fetch ResourcePackFetch, progress ResourcePackProgress) (string, error) {
+	ctx, release := registerResourcePackTask(ctx, pack)
+	defer release()
 	archive, _, ok := voiceRuntimeArchive()
 	if pack != "voice-runtime" || !ok || fetch == nil {
 		return "", ErrResourcePackUnknown
