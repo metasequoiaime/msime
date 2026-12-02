@@ -51,6 +51,12 @@ func dictionarySyncNetworkRun(r *Request, d *Deps, request dictionarySyncBoundar
 	}
 	defer lock.Release()
 	stored, err := dictionarysync.ReadStoredState(request.AccountDirectory)
+	if (err != nil || stored.Relay != configURL || stored.Space != space) && (request.CreateIdentity == nil || *request.CreateIdentity) && dictionarySyncKeystoreMissingOrInvalid(request) {
+		if initErr := dictionarySyncInitializeIdentity(r, d, request); initErr != nil {
+			return Err(initErr.Error(), nil), true
+		}
+		stored, err = dictionarysync.ReadStoredState(request.AccountDirectory)
+	}
 	if err != nil || stored.Relay != configURL || stored.Space != space {
 		initial, ok := dictionarySyncInitialState(request, configURL, space)
 		if !ok || dictionarysync.WriteStoredState(request.AccountDirectory, configURL, space, initial) != nil {
