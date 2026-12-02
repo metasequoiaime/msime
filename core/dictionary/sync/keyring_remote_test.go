@@ -136,3 +136,33 @@ func TestApproveKeyringDeviceAppendsEncryptedWrap(t *testing.T) {
 		t.Fatalf("cache=%#v ok=%v", cache, ok)
 	}
 }
+
+func TestRotateKeyringChangesKeyAndKeepsCurrentDevice(t *testing.T) {
+	secret := strings.Repeat("\x05", 32)
+	material := strings.Repeat("\x07", 32)
+	private, err := ecdh.X25519().NewPrivateKey([]byte(secret))
+	if err != nil {
+		t.Fatal(err)
+	}
+	public := private.PublicKey().Bytes()
+	digest := sha256.Sum256(public)
+	deviceID := hex.EncodeToString(digest[:16])
+	var oldMaterial [32]byte
+	copy(oldMaterial[:], []byte(material))
+	oldKeyID := dataKeyID(oldMaterial)
+	publicText := base64.RawURLEncoding.EncodeToString(public)
+	snapshot := []byte(`{"format":"msime-clipboard","version":1,"epoch":0,"seq":0,"head":"` + strings.Repeat("0", 64) + `","state":{"enabled":true,"retention_days":0,"key_id":"` + oldKeyID + `","generation":1,"devices":[{"device_id":"` + deviceID + `","public_key":"` + publicText + `","name":"本机","created_at":"2026-01-01T00:00:00Z"}],"wraps":{"` + deviceID + `":{"key_id":"` + oldKeyID + `","wrap":"v1.synthetic"}},"items":[]}}`)
+	fake := keyringRemoteFake{
+		lists: map[string][]string{keyringFlatRoot: {"epoch-000000"}, keyringFlatRoot + "epoch-000000/": {"snapshot.json"}},
+		files: map[string][]byte{keyringFlatRoot + "epoch-000000/snapshot.json": snapshot},
+	}
+	keystore := "v1." + base64.RawURLEncoding.EncodeToString([]byte(secret)) + "." + oldKeyID + "." + base64.RawURLEncoding.EncodeToString([]byte(material))
+	rotated, err := RotateKeyring(fake, "https://dav.example.test/dav", "space", keystore, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cache, ok := ParseCachedKeyring(rotated.Cache, "https://dav.example.test/dav", "space")
+	if !ok || cache.KeyID == nil || *cache.KeyID == oldKeyID || len(cache.Devices) != 1 || !cache.Devices[0].Approved || !ValidKeystore(rotated.Keystore) {
+		t.Fatalf("rotation cache=%#v keystore=%q ok=%v", cache, rotated.Keystore, ok)
+	}
+}

@@ -34,6 +34,11 @@ type KeyringRemote interface {
 	Create(path string, body []byte) (bool, error)
 }
 
+type KeyringRotation struct {
+	Cache    []byte
+	Keystore string
+}
+
 var (
 	ErrKeyringNotFound = errors.New("not_found")
 	ErrKeyringConflict = errors.New("clipboard_key_conflict")
@@ -214,6 +219,105 @@ func ApproveKeyringDevice(remote KeyringRemote, relay, space, deviceID, keystore
 		return encodeCachedKeyring(relay, space, ledger)
 	}
 	return nil, ErrKeyringConflict
+}
+
+// RotateKeyring 换一把只封装给本机的新密钥，可选地撤销一台设备。
+func RotateKeyring(remote KeyringRemote, relay, space, keystore, revoke string) (KeyringRotation, error) {
+	var result KeyringRotation
+	if remote == nil || !ValidKeystore(keystore) {
+		return result, errors.New("invalid keyring rotation")
+	}
+	parts := splitKeystore(keystore)
+	if len(parts) != 4 {
+		return result, ErrKeyringPending
+	}
+	identity, ok := IdentityFromKeystore(keystore)
+	if !ok {
+		return result, errors.New("invalid keyring rotation")
+	}
+	if revoke != "" && (!ValidLowerHex(revoke, 32) || revoke == identity.DeviceID) {
+		return result, errors.New("invalid keyring rotation")
+	}
+	material := make([]byte, 32)
+	if _, err := rand.Read(material); err != nil {
+		return result, err
+	}
+	var keyMaterial [32]byte
+	copy(keyMaterial[:], material)
+	keyID := dataKeyID(keyMaterial)
+	for attempt := 0; attempt < 6; attempt++ {
+		root, ledger, err := readKeyringLedger(remote)
+		if err != nil {
+			return result, err
+		}
+		if ledger.State.KeyID == nil || *ledger.State.KeyID != parts[2] || !keyringApproved(ledger.State, identity.DeviceID) {
+			return result, ErrKeyringPending
+		}
+		public, err := decodePublicKey(findDevicePublicKey(ledger.State, identity.DeviceID), identity.DeviceID)
+		if err != nil {
+			return result, err
+		}
+		wrap, err := makeKeyWrap(keyID, base64.RawURLEncoding.EncodeToString(material), public, identity.DeviceID)
+		if err != nil {
+			return result, err
+		}
+		wraps := []cacheWrapEntry{{DeviceID: identity.DeviceID, Wrap: wrap}}
+		revokeIDs := []string{}
+		if revoke != "" {
+			revokeIDs = append(revokeIDs, revoke)
+		}
+		nonce := make([]byte, 16)
+		if _, err := rand.Read(nonce); err != nil {
+			return result, err
+		}
+		event, err := sjson.Marshal(struct {
+			Seq           uint64           `json:"seq"`
+			Prev          string           `json:"prev"`
+			Nonce         string           `json:"nonce"`
+			At            int64            `json:"at"`
+			Op            string           `json:"op"`
+			PreviousKeyID string           `json:"previous_key_id"`
+			KeyID         string           `json:"key_id"`
+			Wraps         []cacheWrapEntry `json:"wraps"`
+			Revoke        []string         `json:"revoke"`
+		}{ledger.Seq + 1, ledger.Head, hex.EncodeToString(nonce), time.Now().Unix(), "rotate", parts[2], keyID, wraps, revokeIDs})
+		if err != nil {
+			return result, err
+		}
+		path := fmt.Sprintf("%sepoch-%06d/e-%012d.json", root, ledger.Epoch, ledger.Seq+1)
+		created, err := remote.Create(path, event)
+		if err != nil {
+			return result, err
+		}
+		if !created {
+			continue
+		}
+		var parsed keyringEvent
+		if sjson.Unmarshal(event, &parsed) != nil || applyKeyringEvent(&ledger.State, parsed) != nil {
+			return result, errors.New("invalid keyring event")
+		}
+		ledger.Seq++
+		hash := hashBytes(event)
+		ledger.Head = hex.EncodeToString(hash[:])
+		ledger.Events++
+		cache, err := encodeCachedKeyring(relay, space, ledger)
+		if err != nil {
+			return result, err
+		}
+		result.Cache = cache
+		result.Keystore = "v1." + parts[1] + "." + keyID + "." + base64.RawURLEncoding.EncodeToString(material)
+		return result, nil
+	}
+	return result, ErrKeyringConflict
+}
+
+func findDevicePublicKey(state cacheState, deviceID string) string {
+	for _, device := range state.Devices {
+		if device.DeviceID == deviceID {
+			return device.PublicKey
+		}
+	}
+	return ""
 }
 
 func decodePublicKey(value, deviceID string) ([]byte, error) {
