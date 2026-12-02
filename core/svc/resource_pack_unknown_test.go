@@ -53,6 +53,15 @@ func TestResourcePackVerifyVoiceRuntimeUsesGoVerification(t *testing.T) {
 	}
 }
 
+func TestResourcePackRemoveVoiceRuntimeUsesGo(t *testing.T) {
+	state := t.TempDir()
+	rust := &resourcePackUnknownRustRecorder{}
+	raw := resourcePackRemove(&Request{Ctx: context.Background(), Method: "resource_pack_remove", Params: []byte(`{"state_root":"` + state + `","pack":"voice-runtime"}`)}, rust)
+	if string(raw) != `{"ok":true,"value":{"removed":false}}` || rust.calls != 0 {
+		t.Fatalf("response=%s, Rust calls=%d", raw, rust.calls)
+	}
+}
+
 func TestResourcePackHandlersUseGoForGrammarResourceSets(t *testing.T) {
 	state := t.TempDir()
 	source := t.TempDir()

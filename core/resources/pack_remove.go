@@ -9,9 +9,9 @@ import (
 	"msime/core/base/storage"
 )
 
-// RemoveResourcePack 删除直接 ResourceSet 包的完整发布目录，并返回是否确实删除了目录。
+// RemoveResourcePack 删除已知资源包的完整发布目录，并返回是否确实删除了目录。
 func RemoveResourcePack(stateRoot, pack string) (bool, error) {
-	if _, ok := ResourcePackSet(pack); !ok {
+	if _, ok := ResourcePackVerificationSet(pack); !ok {
 		return false, nil
 	}
 	if err := storage.RejectSymlink(stateRoot); err != nil {
