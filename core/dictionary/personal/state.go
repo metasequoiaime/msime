@@ -146,6 +146,44 @@ type ApplyBatch func([]Request) ([]ApplyResult, error)
 
 func New(directory string) *Store { return &Store{directory: directory} }
 
+func (s *Store) update(action func(*State) error) error {
+	if action == nil || !pathtrust.IsAbs(s.directory) {
+		return ErrInvalidRequest
+	}
+	if ok, err := storage.CreateDirectoryAndCheck(s.directory); err != nil || !ok {
+		return ErrUnavailable
+	}
+	private, err := storage.OpenPrivateDirectory(s.directory)
+	if err != nil {
+		return ErrUnavailable
+	}
+	defer private.Close()
+	lockFile, err := private.OpenLockFile("sync.lock")
+	if err != nil {
+		return ErrUnavailable
+	}
+	lock, err := filelock.Exclusive(lockFile)
+	if err != nil {
+		return ErrBusy
+	}
+	defer lock.Release()
+	state, err := readLocked(private)
+	if err != nil {
+		return err
+	}
+	before := state
+	if err := action(&state); err != nil {
+		return err
+	}
+	if !validState(state) {
+		return ErrInvalidState
+	}
+	if reflect.DeepEqual(before, state) {
+		return nil
+	}
+	return writeLocked(private, state)
+}
+
 func (s *Store) Read() (State, error) {
 	if !pathtrust.IsAbs(s.directory) {
 		return State{}, ErrInvalidRequest
@@ -493,6 +531,54 @@ func (s *Store) AcknowledgeAlreadyPresent(identities map[string]struct{}) error 
 	}
 	state.AlreadyPresent = kept
 	return writeLocked(private, state)
+}
+
+// Retry 将指定的失败请求重新置为 pending。请求不存在或已经不是失败状态时保持原状态。
+func (s *Store) Retry(id string) error {
+	return s.update(func(state *State) error {
+		index := -1
+		for i, request := range state.Requests {
+			if request.ID == id && request.Status == "failed" {
+				index = i
+				break
+			}
+		}
+		if index < 0 {
+			return nil
+		}
+		identities := make(map[string]struct{}, 2)
+		if request := state.Requests[index]; request.Previous != nil {
+			identities[request.Previous.Identity()] = struct{}{}
+		}
+		if request := state.Requests[index]; request.Replacement != nil {
+			identities[request.Replacement.Identity()] = struct{}{}
+		}
+		pending, _ := state.PendingIdentities()
+		for identity := range identities {
+			if _, conflict := pending[identity]; conflict {
+				return ErrConflict
+			}
+		}
+		state.Requests[index].Status = "pending"
+		state.Requests[index].Error = ""
+		state.RefreshID = uuid.New().String()
+		return nil
+	})
+}
+
+// DismissFailure 删除指定的失败请求。请求不存在或已经不是失败状态时保持原状态。
+func (s *Store) DismissFailure(id string) error {
+	return s.update(func(state *State) error {
+		filtered := state.Requests[:0]
+		for _, request := range state.Requests {
+			if request.ID == id && request.Status == "failed" {
+				continue
+			}
+			filtered = append(filtered, request)
+		}
+		state.Requests = filtered
+		return nil
+	})
 }
 
 func defaultState() State {

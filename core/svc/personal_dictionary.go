@@ -34,6 +34,11 @@ type personalDictionaryRequest struct {
 type personalDictionaryAction struct {
 	Operation string `json:"operation"`
 }
+
+type personalDictionaryFailureAction struct {
+	Operation string `json:"operation"`
+	RequestID string `json:"request_id"`
+}
 type personalDictionaryEntry struct {
 	Kind   string `json:"kind"`
 	Key    string `json:"key"`
@@ -289,6 +294,36 @@ func personalDictionaryRequestCall(r *Request, d *Deps) []byte {
 	}
 	paths := request.Options
 	switch operation.Operation {
+	case "retry", "dismiss_failure":
+		var action personalDictionaryFailureAction
+		if json.Unmarshal(request.Action, &action) != nil || action.Operation != operation.Operation || action.RequestID == "" {
+			return Err("invalid dictionary buffer", nil)
+		}
+		if request.Options.PreferencesDirectory == "" || !pathtrust.IsAbs(request.Options.PreferencesDirectory) {
+			return Err("personal dictionary shared directory unavailable", nil)
+		}
+		store := personal.New(filepath.Join(request.Options.PreferencesDirectory, "PersonalDictionary"))
+		var err error
+		if operation.Operation == "retry" {
+			err = store.Retry(action.RequestID)
+		} else {
+			err = store.DismissFailure(action.RequestID)
+		}
+		if err != nil {
+			switch {
+			case errors.Is(err, personal.ErrConflict):
+				return Err("dictionary_conflict", nil)
+			case errors.Is(err, personal.ErrBusy):
+				return Err("dictionary_busy", nil)
+			default:
+				return Err("dictionary access unavailable", nil)
+			}
+		}
+		state, readErr := store.Read()
+		if readErr != nil {
+			return Err("dictionary access unavailable", nil)
+		}
+		return OK(map[string]any{"pending_count": state.PendingCount()})
 	case "list":
 		var action personalDictionaryListAction
 		if json.Unmarshal(request.Action, &action) != nil || action.Limit == 0 || action.Limit > 1000 || action.Offset > 1_000_000 {

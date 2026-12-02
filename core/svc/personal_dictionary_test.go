@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"msime/core/base/sjson"
 	"msime/core/dictionary/personal"
 	"msime/core/wire"
 )
@@ -225,6 +226,56 @@ func TestPersonalDictionaryMalformedGoOwnedRequestsDoNotFallBackToRust(t *testin
 		raw, err := c.Call(context.Background(), "personal_dictionary_request", params)
 		if err != nil || string(raw) != `{"error":"invalid dictionary buffer","ok":false}` || fallback.called {
 			t.Fatalf("params=%s raw=%s err=%v fallback=%v", params, raw, err, fallback.called)
+		}
+	}
+}
+
+func TestPersonalDictionaryFailureActionsUseGoQueue(t *testing.T) {
+	directory := t.TempDir()
+	store := personal.New(filepath.Join(directory, "PersonalDictionary"))
+	if err := store.Enqueue(nil, &personal.Word{Kind: "pinyin", Key: "ni", Value: "你", Weight: 1}, "synthetic-request"); err != nil {
+		t.Fatal(err)
+	}
+	state, err := store.Read()
+	if err != nil {
+		t.Fatal(err)
+	}
+	state.Requests[0].Status = "failed"
+	state.Requests[0].Error = "synthetic failure"
+	data, err := sjson.Marshal(state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(directory, "PersonalDictionary", "sync.json"), data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	fallback := &personalDictionaryRustRecorder{}
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	personalDictionaryRegister(c, &Deps{Rust: fallback})
+	options := `{"resources":"/r","user_data":"/u","cache":"/c","dictionaries":"/d","preferences_directory":"` + directory + `"}`
+	for _, operation := range []string{"retry", "dismiss_failure"} {
+		raw, callErr := c.Call(context.Background(), "personal_dictionary_request", []byte(`{"options":`+options+`,"action":{"operation":"`+operation+`","request_id":"synthetic-request"}}`))
+		want := `{"ok":true,"value":{"pending_count":1}}`
+		if operation == "dismiss_failure" {
+			want = `{"ok":true,"value":{"pending_count":0}}`
+		}
+		if callErr != nil || fallback.called || string(raw) != want {
+			t.Fatalf("%s response=%s err=%v rust=%v", operation, raw, callErr, fallback.called)
+		}
+		if operation == "retry" {
+			state, err := store.Read()
+			if err != nil || len(state.Requests) != 1 || state.Requests[0].Status != "pending" {
+				t.Fatalf("retry state=%#v err=%v", state, err)
+			}
+			state.Requests[0].Status = "failed"
+			data, err := sjson.Marshal(state)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(directory, "PersonalDictionary", "sync.json"), data, 0o600); err != nil {
+				t.Fatal(err)
+			}
 		}
 	}
 }
