@@ -10,8 +10,11 @@ import (
 )
 
 func dictionarySyncLocalRun(r *Request, d *Deps, request dictionarySyncBoundaryRequest, action dictionarySyncRunAction) ([]byte, bool) {
-	if action.Trigger != "local_change" || !dictionarySyncOptionsConfigured(request) || d.PersonalDictionaryEngine == nil {
+	if action.Trigger != "local_change" || !dictionarySyncOptionsConfigured(request) {
 		return nil, false
+	}
+	if d == nil || d.PersonalDictionaryEngine == nil {
+		return Err(dictionarysync.ErrorUnavailable, nil), true
 	}
 	var options dictionaryHostOptions
 	if serde.Parse(request.HostOptions, &options) != nil {
@@ -29,7 +32,7 @@ func dictionarySyncLocalRun(r *Request, d *Deps, request dictionarySyncBoundaryR
 		}
 	}
 	if err != nil || stored.Relay != configURL || stored.Space != space {
-		return nil, false
+		return Err(dictionarysync.ErrorStorage, nil), true
 	}
 	file, err := dictionarysync.LoadStateFile(stored.State)
 	if err != nil {
