@@ -20,7 +20,7 @@ WebDAV 直连与驱动共用同一把本机锁，避免直连动作和驱动同�
 
 ## Consequences
 
-WebDAV 的五个固定直连动作默认经 Go 网络出口完成，端到端动作与完整日志协议仍由 Rust 负责。后续迁移更多 WebDAV 动作时必须继续区分无状态直连与需要密钥串的驱动路径。
+WebDAV 的五个固定直连动作默认经 Go 网络出口完成，端到端动作后来由[云剪贴板 WebDAV 端到端驱动迁到 Go](2026-12-03-relay-cloud-clipboard-webdav-e2e-go.md)接管。完整日志协议仍由共享的驱动状态与 WebDAV transport 负责。后续迁移更多 WebDAV 动作时必须继续区分无状态直连与需要密钥串的驱动路径。
 
 验证覆盖 WebDAV 直连清空、HTTP 请求路径、缺少 Network、既有 HTTP relay 动作和端到端动作回退。未运行完整 Rust/原生构建，未进行设备验收。
 
