@@ -28,6 +28,17 @@ func ResourcePackSet(id string) (ResourceSet, bool) {
 	return set.resourceSetClone(), true
 }
 
+// ResourcePackVerificationSet 返回验证已发布目录所需的固定成员清单。
+// 归档包的安装仍由 Rust 解包，但发布后的成员可以按同一份锁在 Go 中核对。
+func ResourcePackVerificationSet(id string) (ResourceSet, bool) {
+	for _, spec := range resourcePackSpecs() {
+		if spec.id == id && len(spec.set.Artifacts) != 0 {
+			return spec.set.resourceSetClone(), true
+		}
+	}
+	return ResourcePackSet(id)
+}
+
 // grammarResourcePackSet 返回语法目录校验使用的固定语法模型锁。
 func grammarResourcePackSet(id string) (ResourceSet, bool) {
 	packID := "grammar-model-" + id
