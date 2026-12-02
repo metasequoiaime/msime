@@ -194,6 +194,8 @@ func ImportResourcePack(ctx context.Context, stateRoot, pack string, files []str
 // ImportResourcePackFromNetwork 下载直接锁定的资源包后复用同一份校验和原子发布流程。
 // 下载文件只存在于临时目录，发布失败时不会留下半成品资源包。
 func ImportResourcePackFromNetwork(ctx context.Context, stateRoot, pack string, fetch ResourcePackFetch, progress ResourcePackProgress) (string, error) {
+	ctx, release := registerResourcePackTask(ctx, pack)
+	defer release()
 	if fetch == nil {
 		return "", errors.New("resource pack network fetch unavailable")
 	}
@@ -218,6 +220,9 @@ func ImportResourcePackFromNetwork(ctx context.Context, stateRoot, pack string, 
 		}
 		body, err := fetch(ctx, artifact.URL)
 		if err != nil {
+			if ctx.Err() != nil {
+				return "", ErrResourcePackImportCancelled
+			}
 			return "", err
 		}
 		path := pathtrust.Join(temporary, artifact.Name)
