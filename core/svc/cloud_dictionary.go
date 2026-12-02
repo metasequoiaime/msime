@@ -61,6 +61,9 @@ func cloudDictionary(r *Request, d *Deps, snapshots *cloudSnapshotApplications) 
 		return Err("invalid_cloud_dictionary", nil)
 	}
 	if call.SessionStore != nil {
+		if operation.Operation == "snapshot_export" {
+			return cloudDictionarySnapshotExport(r, d, call)
+		}
 		if cloudDictionarySessionStoreFileOperation(operation.Operation) {
 			if operation.Operation == "snapshot_export_file" {
 				return cloudDictionaryExportFile(r, d, call, operation.Operation)
