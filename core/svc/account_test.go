@@ -1679,6 +1679,20 @@ func TestAccountGoogleTokenLoginSessionStoreUsesGo(t *testing.T) {
 	}
 }
 
+func TestAccountHuaweiLoginSessionStoreUsesGo(t *testing.T) {
+	network := pluginInstallTestNetwork(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != "/v1/auth/login" {
+			t.Errorf("unexpected Huawei login request: %s %s", r.Method, r.URL.Path)
+		}
+		_, _ = io.WriteString(w, `{"access_token":"`+strings.Repeat("a", 64)+`","refresh_token":"`+strings.Repeat("b", 64)+`","token_type":"Bearer","expires_in":3600,"user":{"id":"synthetic-huawei-user","display_name":"Synthetic Huawei","created_at":"2026-01-01T00:00:00Z"}}`)
+	})
+	rust := &hostSessionStoreRustFake{}
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"huawei_login","challenge_id":"synthetic-challenge","id_token":"a.b-c.d_e"}}`)}, &Deps{Network: network, Rust: rust})
+	if !strings.Contains(string(raw), `"id":"synthetic-huawei-user"`) || !rust.called("session_store") || rust.called("account_access_token") || rust.called("account") {
+		t.Fatalf("response=%s calls=%v", raw, rust.calls)
+	}
+}
+
 func TestAccountLoginWithoutNetworkValidatesAndDoesNotCallRust(t *testing.T) {
 	for _, purpose := range []string{"", "login", "link"} {
 		fallback := &accountRustRecorder{}
