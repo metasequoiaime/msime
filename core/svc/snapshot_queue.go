@@ -141,13 +141,19 @@ func snapshotQueue(r *Request, d *Deps) []byte {
 			}
 			return OK(state)
 		}
-		if d.SnapshotProcessor == nil {
+		var reader SnapshotVersionReader
+		if d.SnapshotProcessor != nil {
+			reader = d.SnapshotProcessor
+		} else {
+			reader = d.SnapshotVersionReader
+		}
+		if reader == nil {
 			return snapshotQueueRust(r, d.Rust)
 		}
 		if len(stateAction.Options) == 0 || string(stateAction.Options) == "null" {
 			return Err("snapshot_invalid", nil)
 		}
-		version, err := d.SnapshotProcessor.PreviewLocalVersion(stateAction.Options)
+		version, err := reader.PreviewLocalVersion(stateAction.Options)
 		if err != nil {
 			return Err("snapshot_unavailable", nil)
 		}

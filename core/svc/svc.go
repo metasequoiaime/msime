@@ -36,6 +36,8 @@ type Deps struct {
 	AcquireMaintenanceLease func(userData, dictionaries string, timeout time.Duration) (io.Closer, error)
 	// SnapshotProcessor 提供快照 process 的 Engine 准备与激活适配器；未注入时保留 Rust 的完整处理路径。
 	SnapshotProcessor SnapshotProcessor
+	// SnapshotVersionReader 提供不需要完整 process 适配器的本机版本读取；未注入时由 SnapshotProcessor 或 Rust 处理。
+	SnapshotVersionReader SnapshotVersionReader
 	// TranslationGlossSaver 提供桌面释义缓存写入适配器。
 	TranslationGlossSaver TranslationGlossSaver
 	// CandidateGlossProcessor 提供桌面候选释义查询适配器。
@@ -123,6 +125,11 @@ type SnapshotProcessor interface {
 	PreviewLocalVersion(options []byte) (string, error)
 	DurableLocalVersion(options []byte) (string, error)
 	PrepareSnapshot(ctx context.Context, request SnapshotPrepareRequest) (PreparedSnapshot, error)
+}
+
+// SnapshotVersionReader 是 snapshot_version 与快照队列活动 state 的 Engine 版本读取边界。
+type SnapshotVersionReader interface {
+	PreviewLocalVersion(options []byte) (string, error)
 }
 
 // TranslationGlossSaver 是桌面释义持久化所需的窄宿主边界。

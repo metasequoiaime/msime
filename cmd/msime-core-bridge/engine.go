@@ -27,6 +27,7 @@ type engineProviders struct {
 	dictionaryValidation svc.DictionaryValidationEngine
 	personalDictionary   svc.PersonalDictionaryEngine
 	handwritingEngine    svc.HandwritingEngine
+	snapshotVersion      svc.SnapshotVersionReader
 	dictionaryHansEngine svc.DictionaryHansEngine
 	voiceHotwords        svc.VoiceHotwordsEngine
 	dictionaryRequest    svc.DictionaryRequestEngine
@@ -56,6 +57,7 @@ func engineOpen(lookupEnv func(string) (string, bool)) (engineProviders, error) 
 		dictionaryValidation: &engineDictionaryValidation{selected: selected},
 		personalDictionary:   &enginePersonalDictionary{selected: selected},
 		handwritingEngine:    &engineHandwriting{selected: selected},
+		snapshotVersion:      &engineSnapshotVersion{selected: selected},
 		dictionaryHansEngine: &engineDictionaryHans{selected: selected},
 		voiceHotwords:        &engineVoiceHotwords{selected: selected},
 		dictionaryRequest:    selected,
@@ -149,6 +151,16 @@ func (adapter *engineHandwriting) HandwritingLocal(model string, strokes [][]svc
 		}
 	}
 	return adapter.selected.HandwritingLocal(model, converted)
+}
+
+type engineSnapshotVersion struct{ selected *engine.Engine }
+
+func (adapter *engineSnapshotVersion) PreviewLocalVersion(options []byte) (string, error) {
+	paths, err := svc.SnapshotVersionPaths(options)
+	if err != nil {
+		return "", err
+	}
+	return adapter.selected.ReadSnapshotLocalVersion(paths)
 }
 
 type engineDictionaryHans struct{ selected *engine.Engine }
