@@ -10,8 +10,9 @@
 //!
 //! 头部布局（rime `MappedFile` 上的 Metadata，偏移 0）：`format` char\[32\]、uint32 checksum、uint32 `double_array_size`（单位数，非字节）、int32 `OffsetPtr<char>`（相对自身字段的偏移）。双数组单元 4 字节。
 //!
-//! 装载沿用 `ngram.rs` 的 mmap 约定：`.gram` 经资源包以原子重命名安装
-//! （`.incoming` 改名就位，绝不就地改写），映射随对象存活；万象模型的镜像接近
+//! 装载沿用 `ngram.rs` 的 mmap 约定：`.gram` 经资源包改名就位、绝不就地改写
+//! （Unix 上是整个目录改名，Windows 上目录被别的宿主占用时是逐文件改名，见
+//! `msime-client-providers` 的 `replace_pack_files_by_path`），映射随对象存活；万象模型的镜像接近
 //! 400 MB，整读进内存不可取，RSS 只随命中的页增长。
 
 use std::num::NonZeroUsize;
