@@ -1,6 +1,7 @@
 package sync
 
 import (
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -25,7 +26,13 @@ const (
 type KeyringRemote interface {
 	List(path string) ([]string, error)
 	Get(path string, limit int64) ([]byte, error)
+	Create(path string, body []byte) (bool, error)
 }
+
+var (
+	ErrKeyringNotFound = errors.New("not_found")
+	ErrKeyringConflict = errors.New("clipboard_key_conflict")
+)
 
 // RefreshCachedKeyring 从 WebDAV 密钥环日志读取最新状态，并编码成本机缓存文件。
 // 它只读取远端，不生成身份，也不修改本机文件。
@@ -33,9 +40,17 @@ func RefreshCachedKeyring(remote KeyringRemote, relay, space string) ([]byte, er
 	if remote == nil || relay == "" || space == "" {
 		return nil, errors.New("invalid keyring remote")
 	}
-	root, names, err := keyringRoot(remote)
+	_, ledger, err := readKeyringLedger(remote)
 	if err != nil {
 		return nil, err
+	}
+	return encodeCachedKeyring(relay, space, ledger)
+}
+
+func readKeyringLedger(remote KeyringRemote) (string, keyringSnapshot, error) {
+	root, names, err := keyringRoot(remote)
+	if err != nil {
+		return "", keyringSnapshot{}, err
 	}
 	epochs := make([]uint64, 0)
 	for _, name := range names {
@@ -45,27 +60,76 @@ func RefreshCachedKeyring(remote KeyringRemote, relay, space string) ([]byte, er
 	}
 	sort.Slice(epochs, func(i, j int) bool { return epochs[i] > epochs[j] })
 	if len(epochs) == 0 {
-		return nil, errors.New("keyring log is empty")
+		return "", keyringSnapshot{}, errors.New("keyring log is empty")
 	}
 	for _, epoch := range epochs {
 		path := fmt.Sprintf("%sepoch-%06d/snapshot.json", root, epoch)
 		data, err := remote.Get(path, maxKeyringSnapshot)
 		if err != nil {
-			return nil, err
+			return "", keyringSnapshot{}, err
 		}
 		if data == nil {
 			continue
 		}
 		ledger, ok := parseKeyringSnapshot(data, epoch)
 		if !ok {
-			return nil, errors.New("invalid keyring snapshot")
+			return "", keyringSnapshot{}, errors.New("invalid keyring snapshot")
 		}
 		if err := applyKeyringEvents(remote, root, &ledger); err != nil {
+			return "", keyringSnapshot{}, err
+		}
+		return root, ledger, nil
+	}
+	return "", keyringSnapshot{}, errors.New("keyring snapshot is unavailable")
+}
+
+// RejectKeyringDevice 删除一台待批准设备并把事件写入远端日志。
+func RejectKeyringDevice(remote KeyringRemote, relay, space, deviceID string) ([]byte, error) {
+	if remote == nil || !ValidLowerHex(deviceID, 32) {
+		return nil, errors.New("invalid keyring device")
+	}
+	for attempt := 0; attempt < 6; attempt++ {
+		root, ledger, err := readKeyringLedger(remote)
+		if err != nil {
 			return nil, err
 		}
+		if !keyringHasDevice(ledger.State, deviceID) {
+			return nil, ErrKeyringNotFound
+		}
+		nonce := make([]byte, 16)
+		if _, err := rand.Read(nonce); err != nil {
+			return nil, err
+		}
+		event, err := sjson.Marshal(struct {
+			Seq      uint64 `json:"seq"`
+			Prev     string `json:"prev"`
+			Nonce    string `json:"nonce"`
+			At       int64  `json:"at"`
+			Op       string `json:"op"`
+			DeviceID string `json:"device_id"`
+		}{ledger.Seq + 1, ledger.Head, hex.EncodeToString(nonce), time.Now().Unix(), "reject", deviceID})
+		if err != nil {
+			return nil, err
+		}
+		path := fmt.Sprintf("%sepoch-%06d/e-%012d.json", root, ledger.Epoch, ledger.Seq+1)
+		created, err := remote.Create(path, event)
+		if err != nil {
+			return nil, err
+		}
+		if !created {
+			continue
+		}
+		var parsed keyringEvent
+		if sjson.Unmarshal(event, &parsed) != nil || applyKeyringEvent(&ledger.State, parsed) != nil {
+			return nil, errors.New("invalid keyring event")
+		}
+		ledger.Seq++
+		hash := hashBytes(event)
+		ledger.Head = hex.EncodeToString(hash[:])
+		ledger.Events++
 		return encodeCachedKeyring(relay, space, ledger)
 	}
-	return nil, errors.New("keyring snapshot is unavailable")
+	return nil, ErrKeyringConflict
 }
 
 // WriteCachedKeyring 原子替换本机密钥环缓存。
