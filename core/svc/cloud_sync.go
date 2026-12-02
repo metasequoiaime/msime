@@ -55,8 +55,11 @@ func cloudSync(r *Request, d *Deps) []byte {
 	switch request.Action.Operation {
 	case "":
 		return Err("cloud_sync_invalid", nil)
-	case "mark_dirty", "dictionary_reset", "peek", "status", "set_enabled", "sign_out", "import_legacy":
+	case "mark_dirty", "dictionary_reset", "peek", "status", "set_enabled", "sign_out", "import_legacy", "run", "commit":
 	default:
+		return Err("cloud_sync_invalid", nil)
+	}
+	if request.Action.Operation == "run" || request.Action.Operation == "commit" {
 		return cloudSyncRust(r, rust)
 	}
 	if request.Action.Operation == "set_enabled" && request.Action.Enabled == nil {
