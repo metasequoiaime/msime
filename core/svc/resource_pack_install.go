@@ -76,6 +76,18 @@ func resourcePackInstall(r *Request, d *Deps) []byte {
 	_ = channel
 	_, direct := resources.ResourcePackSet(request.Pack)
 	if !direct {
+		if request.Pack == "ocr-module-android" && len(request.Files) > 0 {
+			progress := func(stage string, downloaded, total uint64) {
+				if r.Job != nil {
+					r.Job.Progress(map[string]any{"phase": stage, "done": downloaded, "total": total})
+				}
+			}
+			path, err := resources.ImportResourcePack(r.Ctx, request.StateRoot, request.Pack, request.Files, progress)
+			if err != nil {
+				return resourcePackInstallError(err)
+			}
+			return OK(map[string]string{"path": path})
+		}
 		if request.Pack == "voice-runtime" && len(request.Files) > 0 {
 			progress := func(stage string, downloaded, total uint64) {
 				if r.Job != nil {

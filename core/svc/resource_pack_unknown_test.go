@@ -119,3 +119,12 @@ func TestResourcePackInstallVoiceArchiveUsesGoForLocalFileImport(t *testing.T) {
 		t.Fatalf("response=%s, Rust calls=%d", raw, runtime.calls)
 	}
 }
+
+func TestResourcePackInstallOCRUsesGoForLocalFileImport(t *testing.T) {
+	rust := &resourcePackUnknownRustRecorder{}
+	state := t.TempDir()
+	raw := resourcePackInstall(&Request{Ctx: context.Background(), Method: "resource_pack_install", Params: []byte(`{"state_root":"` + state + `","pack":"ocr-module-android","files":["` + filepath.Join(state, "ocr.apk") + `"]}`)}, &Deps{Rust: rust})
+	if !strings.Contains(string(raw), "local_model_import_missing") || rust.calls != 0 {
+		t.Fatalf("response=%s, Rust calls=%d", raw, rust.calls)
+	}
+}
