@@ -164,7 +164,7 @@ func cloudSyncAccountState(r *Request, request *cloudSyncRequest, d *Deps) []byt
 		}
 		return nil
 	}); err != nil {
-		return cloudSyncRust(r, d.Rust)
+		return Err(accountAccessTokenError(err), nil)
 	}
 	var identity *string
 	if signedIn {
