@@ -5,11 +5,14 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
+	"msime/core/dictionary/personal"
 	"msime/core/dictionary/scel"
 	"msime/core/dictionary/scel/sceltest"
 	"msime/core/wire"
@@ -65,6 +68,65 @@ func TestDictionaryCollectionsLoadUsesGo(t *testing.T) {
 	raw := dictionaryCollectionsCall(t, c, filepath.ToSlash(directory), map[string]any{"operation": "load"})
 	if string(raw) != `{"ok":true,"value":{"collections":[],"formats":["txt","standard","windows","hans","rime","gboard","scel"],"outbox_pending":0}}` {
 		t.Fatalf("response = %s", raw)
+	}
+}
+
+func TestDictionaryCollectionsSynchronizeUsesGoEngine(t *testing.T) {
+	directory := t.TempDir()
+	fallback := &dictionaryCollectionsRustRecorder{}
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	dictionaryCollectionsRegister(c, &Deps{
+		PersonalDictionaryEngine: personalDictionaryEngineFake{},
+		AcquireMaintenanceLease: func(string, string, time.Duration) (io.Closer, error) {
+			return io.NopCloser(strings.NewReader("")), nil
+		},
+		Rust: fallback,
+	})
+	raw := dictionaryCollectionsCall(t, c, directory, map[string]any{"operation": "synchronize"})
+	var envelope struct {
+		OK    bool           `json:"ok"`
+		Value map[string]any `json:"value"`
+	}
+	if err := json.Unmarshal(raw, &envelope); err != nil || !envelope.OK || envelope.Value["synchronized"] != true || envelope.Value["pending_count"] != float64(0) || envelope.Value["sent"] != float64(0) || fallback.called {
+		t.Fatalf("synchronize = %s, err=%v, fallback=%v", raw, err, fallback.called)
+	}
+}
+
+func TestDictionaryCollectionsSynchronizeRequiresGoEngine(t *testing.T) {
+	directory := t.TempDir()
+	fallback := &dictionaryCollectionsRustRecorder{}
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	dictionaryCollectionsRegister(c, &Deps{Rust: fallback})
+	raw := dictionaryCollectionsCall(t, c, directory, map[string]any{"operation": "synchronize"})
+	if string(raw) != `{"error":"dictionary access unavailable","ok":false}` || fallback.called {
+		t.Fatalf("synchronize = %s, fallback=%v", raw, fallback.called)
+	}
+}
+
+func TestDictionaryCollectionsSynchronizeAppliesPersonalQueue(t *testing.T) {
+	directory := t.TempDir()
+	store := personal.New(filepath.Join(directory, "PersonalDictionary"))
+	if err := store.Enqueue(nil, &personal.Word{Kind: "pinyin", Key: "ni'hao", Value: "你好", Weight: 10}, "synthetic-collection-sync"); err != nil {
+		t.Fatal(err)
+	}
+	fallback := &dictionaryCollectionsRustRecorder{}
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	dictionaryCollectionsRegister(c, &Deps{
+		PersonalDictionaryEngine: personalDictionaryEngineFake{},
+		AcquireMaintenanceLease: func(string, string, time.Duration) (io.Closer, error) {
+			return io.NopCloser(strings.NewReader("")), nil
+		},
+		Rust: fallback,
+	})
+	raw := dictionaryCollectionsCall(t, c, directory, map[string]any{"operation": "synchronize"})
+	var envelope struct {
+		Value map[string]any `json:"value"`
+	}
+	if err := json.Unmarshal(raw, &envelope); err != nil || envelope.Value["applied_count"] != float64(1) || envelope.Value["pending_count"] != float64(0) || fallback.called {
+		t.Fatalf("synchronize = %s, err=%v, fallback=%v", raw, err, fallback.called)
 	}
 }
 

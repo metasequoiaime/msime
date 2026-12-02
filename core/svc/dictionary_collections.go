@@ -86,7 +86,7 @@ func dictionaryCollections(r *Request, d *Deps) []byte {
 		return dictionaryCollectionsRust(r, rust)
 	}
 	var operation dictionaryCollectionsOperation
-	if sjson.Unmarshal(request.Action, &operation) != nil || (operation.Operation != "load" && operation.Operation != "import" && operation.Operation != "create" && operation.Operation != "rename" && operation.Operation != "delete" && operation.Operation != "set_enabled" && operation.Operation != "add_words" && operation.Operation != "remove_words" && operation.Operation != "third_party_matches" && operation.Operation != "queue_words" && operation.Operation != "flush" && operation.Operation != "install_community") {
+	if sjson.Unmarshal(request.Action, &operation) != nil || (operation.Operation != "load" && operation.Operation != "import" && operation.Operation != "create" && operation.Operation != "rename" && operation.Operation != "delete" && operation.Operation != "set_enabled" && operation.Operation != "add_words" && operation.Operation != "remove_words" && operation.Operation != "third_party_matches" && operation.Operation != "queue_words" && operation.Operation != "flush" && operation.Operation != "install_community" && operation.Operation != "synchronize") {
 		if sjson.Unmarshal(request.Action, &operation) == nil && operation.Operation != "" {
 			return Err("collections_invalid", nil)
 		}
@@ -111,6 +111,13 @@ func dictionaryCollections(r *Request, d *Deps) []byte {
 		return Err("personal dictionary shared directory unavailable", nil)
 	}
 	directory := *options.PreferencesDirectory
+	if operation.Operation == "synchronize" {
+		var action dictionaryCollectionsSynchronizeAction
+		if sjson.Unmarshal(request.Action, &action) != nil || action.Operation != operation.Operation {
+			return Err("collections_invalid", nil)
+		}
+		return dictionaryCollectionsSynchronize(r, d, options, directory, action)
+	}
 	if operation.Operation == "import" {
 		var action dictionaryCollectionsImportAction
 		if sjson.Unmarshal(request.Action, &action) != nil || action.Kind == nil || action.Format == nil {
