@@ -23,6 +23,7 @@ type engineProviders struct {
 	englishCompletions   svc.EnglishCompletionsEngine
 	pronunciationEngine  svc.PronunciationEngine
 	glossBreakdownEngine svc.GlossBreakdownEngine
+	learnedTranslation   svc.LearnedTranslationEngine
 	dictionaryHansEngine svc.DictionaryHansEngine
 	voiceHotwords        svc.VoiceHotwordsEngine
 	dictionaryRequest    svc.DictionaryRequestEngine
@@ -48,6 +49,7 @@ func engineOpen(lookupEnv func(string) (string, bool)) (engineProviders, error) 
 		englishCompletions:   &engineEnglishCompletions{selected: selected},
 		pronunciationEngine:  &enginePronunciation{selected: selected},
 		glossBreakdownEngine: &engineGlossBreakdown{selected: selected},
+		learnedTranslation:   &engineLearnedTranslation{selected: selected},
 		dictionaryHansEngine: &engineDictionaryHans{selected: selected},
 		voiceHotwords:        &engineVoiceHotwords{selected: selected},
 		dictionaryRequest:    selected,
@@ -87,6 +89,12 @@ type engineGlossBreakdown struct{ selected *engine.Engine }
 
 func (adapter *engineGlossBreakdown) GlossBreakdown(request []byte, resources string) (json.RawMessage, error) {
 	return adapter.selected.GlossBreakdown(json.RawMessage(request), resources)
+}
+
+type engineLearnedTranslation struct{ selected *engine.Engine }
+
+func (adapter *engineLearnedTranslation) LearnedTranslation(request []byte) (json.RawMessage, error) {
+	return adapter.selected.LearnedTranslation(json.RawMessage(request))
 }
 
 type engineDictionaryHans struct{ selected *engine.Engine }
