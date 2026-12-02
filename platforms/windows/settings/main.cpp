@@ -8696,6 +8696,58 @@ private:
     return stage;
   }
 
+  // 横排、竖排两块候选样例（共享页的 skinCandidateStages，flex-wrap）：卡片放得下就并排，放不下把第二块换到第一块下面，两块都不裁切。`row` 里排好的几块搬进一个两行两列、都按内容定大小的 Grid，先按并排摆，打上 candidate_stages_tag 由 fit_candidate_stages 按卡片宽度重摆。不在 Grid 自己的 SizeChanged 里判断：放不下时 WinUI 把它按内容的宽度排，ActualWidth 永远够并排。
+  static constexpr std::wstring_view candidate_stages_tag = L"candidate-stages";
+  Grid wrap_candidate_stages(StackPanel const &row) {
+    std::vector<UIElement> items;
+    for (auto const &child : row.Children())
+      items.push_back(child);
+    row.Children().Clear();
+    Grid grid;
+    grid.Tag(box_value(hstring(candidate_stages_tag)));
+    for (int i = 0; i < 2; ++i) {
+      ColumnDefinition column;
+      column.Width(GridLength{1, GridUnitType::Auto});
+      grid.ColumnDefinitions().Append(column);
+      RowDefinition line;
+      line.Height(GridLength{1, GridUnitType::Auto});
+      grid.RowDefinitions().Append(line);
+    }
+    for (size_t i = 0; i < items.size(); ++i) {
+      Grid::SetColumn(items[i].as<FrameworkElement>(), static_cast<int32_t>(std::min<size_t>(i, 1)));
+      grid.Children().Append(items[i]);
+    }
+    return grid;
+  }
+
+  // 在一张卡片里找 wrap_candidate_stages 打过标记的 Grid，按卡片的宽度 `width` 摆两块样例：两块的自然宽度加起来放得下就并排，否则第二块放到第一块下面。只沿 Border 的 Child 和 Panel 的 Children 往下找，卡片就是这么搭的。
+  static void fit_candidate_stages(UIElement const &element, double width) {
+    if (auto grid = element.try_as<Grid>()) {
+      if (unbox_value_or<hstring>(grid.Tag(), hstring{}) == candidate_stages_tag) {
+        if (grid.Children().Size() < 2)
+          return;
+        auto first = grid.Children().GetAt(0).as<FrameworkElement>();
+        auto second = grid.Children().GetAt(1).as<FrameworkElement>();
+        const Windows::Foundation::Size natural{static_cast<float>(INFINITY),
+                                                static_cast<float>(INFINITY)};
+        first.Measure(natural);
+        second.Measure(natural);
+        const bool beside = first.DesiredSize().Width + second.DesiredSize().Width <= width;
+        Grid::SetRow(second, beside ? 0 : 1);
+        Grid::SetColumn(second, beside ? 1 : 0);
+        return;
+      }
+    }
+    if (auto border = element.try_as<Border>()) {
+      if (auto child = border.Child())
+        fit_candidate_stages(child, width);
+      return;
+    }
+    if (auto panel = element.try_as<Panel>())
+      for (auto const &child : panel.Children())
+        fit_candidate_stages(child, width);
+  }
+
   // 卡片头右侧的小按钮（共享页的 `skinPreviewSwitch`）：24 高、6 圆角、细描边、透明底、11 DIP 的次要色字，悬停和按下铺中性底色、字换正文色。底色、字色和描边走模板资源，模板的视觉状态才不会把它盖回系统色。
   Button card_action(std::wstring const &label, std::function<void()> click) {
     Button button;
@@ -8857,12 +8909,13 @@ private:
     return skin_image_failed(id, relative) ? L"f" : L"p";
   }
 
-  // 一张轮播卡片，连同它在某个宽度下量出的自然高度（width < 0 是还没量过）。
+  // 一张轮播卡片，连同它在某个宽度下量出的自然高度（width < 0 是还没量过），以及当前这次轮播挂在它上面的 Loaded 处理（卡片复用到下一次轮播时先摘掉上一次的）。
   struct ThemeCard {
     std::wstring signature;
     FrameworkElement element{nullptr};
     double width = -1;
     double height = 0;
+    event_token loaded{};
   };
 
   // 取一张卡片：允许复用且签名相同时用缓存里那张，否则用 `build` 新建。签名为空的卡片（「自定义」卡片，取色器会就地改它的预览）总是新建。
@@ -8943,7 +8996,7 @@ private:
     samples.Children().Append(skin_stage(make_skin_sample(plain, candidate, false)));
     samples.Children().Append(skin_stage(make_skin_sample(plain, candidate, true)));
     stages.Children().Clear();
-    stages.Children().Append(samples);
+    stages.Children().Append(wrap_candidate_stages(samples));
     stages.Children().Append(
         skin_stage(make_toolbar_sample(msime::windows::toolbar_palette(candidate), false)));
   }
@@ -8960,6 +9013,9 @@ private:
     if (entry == themes_.end())
       return;
     fill_theme_stages(stages, candidate_theme(L"custom", false, theme_card_dark(*entry)));
+    // 新画的样例按并排摆着，让轮播按卡片宽度重摆、重量高度。
+    if (theme_carousel_remeasure_)
+      (*theme_carousel_remeasure_)();
     auto flip = theme_carousel_view_.get();
     if (!flip || theme_carousel_custom_at_ < 0 ||
         document_.String(L"global_theme", L"system") != L"custom" ||
@@ -8986,7 +9042,7 @@ private:
     }, true, true);
   }
 
-  // 主题轮播（共享页 theme-carousel.tsx 的 ThemeCarousel）：内置主题和皮肤包的卡片放进一个 FlipView，一次显示一张整宽卡片，触控板横滑、FlipView 获得焦点时的左右方向键和它自带的悬停箭头都能切换；下面一行是 28 DIP 的圆形「‹」、PipsPager 圆点（最多 9 个，超过时跟着当前卡片滚动，当前的用强调色）、12 DIP 的「n / N」和「›」，到头时箭头变灰不可用。FlipView 自己不会跟着内容定高，按所有卡片在这个宽度下自然高度的最大值设高度（每张卡片在每个宽度下只量一次，翻页不再重量，复用的卡片带着量过的高度），卡片撑满（make_skin_card_frame），翻页时导航行不跳。停在哪张卡片按 `sk::carousel_index` 和成员 `theme_carousel_*`：选中的主题换了时跟过去，否则重画页面（切换卡片的预览明暗、重扫皮肤目录）后留在原来那张；搜索落到某款主题或皮肤时停在那张（`focused`）。卡片上的滚轮处理在 theme_card 新建卡片时挂上。
+  // 主题轮播（共享页 theme-carousel.tsx 的 ThemeCarousel）：内置主题和皮肤包的卡片放进一个 FlipView，一次显示一张整宽卡片，触控板横滑、FlipView 获得焦点时的左右方向键和它自带的悬停箭头都能切换；卡片左右两侧是 28 DIP 的圆形「‹」「›」，按卡片高度竖直居中，到头时变灰不可用；下面一行是 PipsPager 圆点（最多 9 个，超过时跟着当前卡片滚动，当前的用强调色）、12 DIP 的「n / N」和「回到当前」。FlipView 自己不会跟着内容定高，按所有卡片在这个宽度下自然高度的最大值设高度（每张卡片在每个宽度下只量一次，翻页不再重量，复用的卡片带着量过的高度），卡片撑满（make_skin_card_frame），翻页时导航行不跳。停在哪张卡片按 `sk::carousel_index` 和成员 `theme_carousel_*`：选中的主题换了时跟过去，否则重画页面（切换卡片的预览明暗、重扫皮肤目录）后留在原来那张；搜索落到某款主题或皮肤时停在那张（`focused`）。卡片上的滚轮处理在 theme_card 新建卡片时挂上。
   void add_theme_carousel(StackPanel const &page, std::vector<std::wstring> keys,
                           std::vector<std::shared_ptr<ThemeCard>> cards, size_t selected,
                           std::optional<size_t> focused) {
@@ -9018,7 +9074,17 @@ private:
     theme_carousel_custom_at_ =
         custom_at == keys.end() ? -1 : static_cast<int32_t>(custom_at - keys.begin());
     mark_search_target(L"全局主题", flip);
-    section.Children().Append(flip);
+    // 共享页 `themeCarouselViewport` 的三列：「‹」、卡片、「›」，箭头按卡片高度竖直居中，相隔 8；导航行在下面占满一行。
+    Grid stage;
+    stage.ColumnSpacing(8);
+    for (const auto unit : {GridUnitType::Auto, GridUnitType::Star, GridUnitType::Auto}) {
+      ColumnDefinition column;
+      column.Width(GridLength{1, unit});
+      stage.ColumnDefinitions().Append(column);
+    }
+    Grid::SetColumn(flip, 1);
+    stage.Children().Append(flip);
+    section.Children().Append(stage);
 
     auto arrow = [this](wchar_t const *glyph, wchar_t const *name) {
       Button button;
@@ -9047,6 +9113,11 @@ private:
     };
     auto previous = arrow(L"‹", L"上一个主题");
     auto next = arrow(L"›", L"下一个主题");
+    for (auto const &[button, column] : {std::pair{previous, 0}, std::pair{next, 2}}) {
+      button.VerticalAlignment(VerticalAlignment::Center);
+      Grid::SetColumn(button, column);
+      stage.Children().Append(button);
+    }
     // 「回到当前」（共享页 ThemeCarousel 导航行末尾的那个）：皮肤装多了翻走以后一下回到在用的那张（#10746）。与箭头同高、同样的描边胶囊，停在那张时变灰不可用，但始终占着位置。
     auto back = arrow(L"回到当前", L"回到当前主题");
     back.Width(std::numeric_limits<double>::quiet_NaN());
@@ -9072,21 +9143,20 @@ private:
     pager_row.Orientation(Orientation::Horizontal);
     pager_row.Spacing(12);
     pager_row.HorizontalAlignment(HorizontalAlignment::Center);
-    pager_row.Children().Append(previous);
     pager_row.Children().Append(pips);
     pager_row.Children().Append(counter);
-    pager_row.Children().Append(next);
     pager_row.Children().Append(back);
     section.Children().Append(pager_row);
 
-    // 第一次布局前 FlipView 还没有宽度，先按正文的宽度估一次高度，免得先画成默认高度再跳。
+    // 第一次布局前 FlipView 还没有宽度，先按正文的宽度减去两侧箭头（各 28，与卡片相隔 8）估一次高度，免得先画成默认高度再跳。
     const double estimate =
-        scroll_ ? std::max(0.0, scroll_.ActualWidth() - 2 * content_padding(scroll_.ActualWidth()).Left)
+        scroll_ ? std::max(0.0, scroll_.ActualWidth() - 2 * content_padding(scroll_.ActualWidth()).Left -
+                                    2 * (28 + 8))
                 : 0.0;
-    auto sync = [this, weak_flip = make_weak(flip), weak_pips = make_weak(pips),
+    auto sync = std::make_shared<std::function<void()>>([this, weak_flip = make_weak(flip), weak_pips = make_weak(pips),
                  weak_counter = make_weak(counter), weak_previous = make_weak(previous),
                  weak_next = make_weak(next), weak_back = make_weak(back), keys = std::move(keys),
-                 cards = std::move(cards), count, current_at, estimate] {
+                 cards, count, current_at, estimate] {
       auto view = weak_flip.get();
       if (!view)
         return;
@@ -9120,6 +9190,7 @@ private:
       double tallest = 0;
       for (const auto &card : cards) {
         if (card->width != width) {
+          fit_candidate_stages(card->element, width - 4);
           card->element.Measure(Windows::Foundation::Size{static_cast<float>(width),
                                                           static_cast<float>(INFINITY)});
           card->width = width;
@@ -9129,15 +9200,15 @@ private:
       }
       if (view.Height() != tallest)
         view.Height(tallest);
-    };
+    });
     flip.SelectionChanged(
-        [sync](Inspectable const &, SelectionChangedEventArgs const &) { sync(); });
+        [sync](Inspectable const &, SelectionChangedEventArgs const &) { (*sync)(); });
     flip.SizeChanged([sync, width = std::make_shared<double>(0.0)](
                          Inspectable const &, SizeChangedEventArgs const &args) {
       if (args.NewSize().Width == *width)
         return;
       *width = args.NewSize().Width;
-      sync();
+      (*sync)();
     });
     pips.SelectedIndexChanged([weak_flip = make_weak(flip)](auto const &sender, auto const &) {
       if (auto view = weak_flip.get(); view && view.SelectedIndex() != sender.SelectedPageIndex())
@@ -9155,7 +9226,31 @@ private:
       if (auto view = weak_flip.get(); view && view.SelectedIndex() != current_at)
         view.SelectedIndex(current_at);
     });
-    sync();
+    // 不在可视树里的卡片量不准：卡头的开关和「预览深色」按钮还没套模板，量出来没有高度，卡头矮一截，最高那张卡片底下的悬浮工具栏样例就被裁掉一半。FlipView 把卡片放进树里（Loaded）以后作废这张的缓存高度重量一次。处理器挂在卡片上，只弱引用卡片和 sync（sync 持有全部卡片），被缓存淘汰的卡片才能回收；sync 由上面 FlipView 的事件处理持有。
+    for (const auto &card : cards) {
+      if (card->loaded)
+        card->element.Loaded(card->loaded);
+      card->loaded = card->element.Loaded(
+          [weak_sync = std::weak_ptr<std::function<void()>>(sync),
+           weak_card = std::weak_ptr<ThemeCard>(card)](Inspectable const &, RoutedEventArgs const &) {
+            const auto measured = weak_card.lock();
+            const auto refresh = weak_sync.lock();
+            if (!measured || !refresh)
+              return;
+            measured->width = -1;
+            (*refresh)();
+          });
+    }
+    theme_carousel_remeasure_ = std::make_shared<std::function<void()>>(
+        [weak_sync = std::weak_ptr<std::function<void()>>(sync), cards] {
+          const auto refresh = weak_sync.lock();
+          if (!refresh)
+            return;
+          for (const auto &card : cards)
+            card->width = -1;
+          (*refresh)();
+        });
+    (*sync)();
     page.Children().Append(section);
   }
 
@@ -9178,7 +9273,7 @@ private:
     const bool community = skin_community_view_ && !indexing_;
     community_tabs(page, L"皮肤来源", L"本地皮肤", L"社区皮肤",
                    L"浏览、安装和发布候选窗口皮肤", community,
-                   [this](bool shown) { set_skin_view(shown); });
+                   [this](bool shown) { set_skin_view(shown); }, true);
     if (community) {
       build_skin_community(page);
       return;
@@ -9192,17 +9287,10 @@ private:
     const auto listed = listed_skins();
     const auto shown = sk::shown_package(custom_selected, custom, active_dark, listed);
 
-    // 页首两段说明，照共享页在桌面上的 PageIntro 和 SkinPlatformNotice：12 DIP 次要色，左右缩进与组名相同。
-    for (const auto *line : {L"选择皮肤与配色；候选窗口的布局、字体和显示方式在「候选窗口」中设置。",
-                             L"选择候选窗口和悬浮工具栏使用的主题；明暗预览仅影响当前卡片，不修改设置。"}) {
-      auto intro = make_text(line, 12, palette_.sub);
-      intro.LineHeight(12 * 1.625);
-      intro.Margin(Thickness{8, 0, 8, 0});
-      page.Children().Append(intro);
-    }
-
+    // 页首说明只有页首引导那一句（SettingsMascotIntro）；共享页的 SkinPlatformNotice 是「明暗」组的组注，收进组名旁的「?」，不再平铺在页首。
     // 「明暗」组在卡片之前，与共享页一样：颜色模式决定卡片默认画哪种明暗。设置窗口、工具栏、菜单和各面板一律跟随颜色模式（HostCapabilities::surface_themes_follow），只剩候选窗口还能单独设明暗，放在颜色模式下面（共享页「明暗」组里的 CandidateThemeRow）。
     auto look = add_group(page, L"明暗");
+    explain_group(look, L"选择候选窗口和悬浮工具栏使用的主题；明暗预览仅影响当前卡片，不修改设置。");
     segment_row(look, 0xE706, L"颜色模式", L"设置窗口和各界面的明暗模式；候选窗口可在下面单独设置",
                 L"theme",
                 {{L"system", L"跟随系统"}, {L"light", L"浅色"}, {L"dark", L"深色"}},
@@ -9682,24 +9770,26 @@ private:
       samples.Children().Append(skin_stage(make_skin_sample(skin, theme, true)));
     }
     StackPanel stages;
-    stages.Children().Append(samples);
+    stages.Children().Append(wrap_candidate_stages(samples));
     stages.Children().Append(
         skin_stage(make_toolbar_sample(msime::windows::toolbar_palette(theme), false)));
     return stages;
   }
 
-  // 一个缩小的候选窗口：拼音行和三个候选，首个选中。装饰带按清单的高度和宽度画在卡片上方，按 decorationAlign 对齐；背景图画在表面之上、候选之下，按卡片的圆角裁切。套用「候选窗口」页设的圆角和不透明度（CandidateWindowStyle.h 的规则，与真窗口和共享页的 candidateWindowStyle 相同）：用户设的圆角压过包和主题的圆角，表面、描边和背景图随不透明度淡化，文字和选中底不淡化。内置主题卡片传一个空的包，只画配色。
+  // 卡片里的一个候选窗口样例，照共享页卡片里的 SkinCandidatePreview（不传每页数量和 logo 时的缺省值）：原尺寸，首行是水杉 logo、拼音 ni'mf 和光标，下面是 preview_words 的前 6 个候选，首个选中；候选 16 DIP，拼音行横排 14、竖排 16（共享页 `.wnd-h .pinyin` 小一号），序号 0.8 倍字号。卡片内边距、行高和序号缩进与「候选窗口」页的预览（update_preview）相同，随「整体大小」缩放。装饰带按清单的高度和宽度画在卡片上方，按 decorationAlign 对齐；背景图画在表面之上、候选之下，按卡片的圆角裁切。套用「候选窗口」页设的圆角和不透明度（CandidateWindowStyle.h 的规则，与真窗口和共享页的 candidateWindowStyle 相同）：用户设的圆角压过包和主题的圆角，表面、描边和背景图随不透明度淡化，文字和选中底不淡化。内置主题卡片传一个空的包，只画配色。
   FrameworkElement make_skin_sample(SkinPackage const &skin,
                                     msime::windows::CandidatePalette const &theme,
                                     bool vertical) {
-    constexpr double scale = 0.7;
+    constexpr int count = 6;
+    constexpr double font = 16;
+    const double head_font = vertical ? 16 : 14;
     const auto style = candidate_window_style();
-    const float card_radius = msime::windows::candidate_card_radius(
+    const double scale = style.scale();
+    const double radius = msime::windows::candidate_card_radius(
         style,
         skin.corner_radius ? std::optional<float>(static_cast<float>(*skin.corner_radius))
                            : std::nullopt,
         theme.radius);
-    const double radius = card_radius * scale;
     StackPanel column;
     column.VerticalAlignment(VerticalAlignment::Center);
     if (skin.decoration_top > 0) {
@@ -9709,7 +9799,7 @@ private:
         Image image;
         image.Source(source);
         image.Stretch(Stretch::Uniform);
-        image.Width(std::min(skin.decoration_width * scale, 120.0));
+        image.Width(skin.decoration_width * scale);
         watch_skin_image(image, skin_image_key(skin.id, skin.decoration_image));
         image.HorizontalAlignment(skin.decoration_align == L"left"     ? HorizontalAlignment::Left
                                   : skin.decoration_align == L"center" ? HorizontalAlignment::Center
@@ -9725,7 +9815,8 @@ private:
     const double edge = theme.border_width;
     box.BorderThickness(Thickness{edge, edge, edge, edge});
     box.CornerRadius(CornerRadius{radius, radius, radius, radius});
-    box.MinWidth(std::min(skin.min_width * scale, vertical ? 90.0 : 150.0));
+    box.MinWidth(skin.min_width * scale);
+    box.HorizontalAlignment(HorizontalAlignment::Left);
     Grid layers;
     if (const auto source = skin_image_source(skin.id, skin.background_image)) {
       Border fill;
@@ -9742,44 +9833,65 @@ private:
       layers.Children().Append(fill);
     }
     StackPanel content;
-    content.Padding(Thickness{6, 4, 6, 4});
-    content.Spacing(2);
-    auto preedit = make_text(L"ni'mf", 11, to_color(theme.accent));
+    content.Margin(Thickness{12 * scale, 8 * scale, 12 * scale, 10 * scale});
+    content.Spacing(6 * scale);
+    StackPanel head;
+    head.Orientation(Orientation::Horizontal);
+    head.Spacing(6 * scale);
+    head.Padding(Thickness{4 * scale, 0, 4 * scale, 0});
+    Image logo;
+    logo.Width(head_font * scale);
+    logo.Height(head_font * scale);
+    logo.VerticalAlignment(VerticalAlignment::Center);
+    show_logo(logo, static_cast<int32_t>(std::ceil(head_font * scale * 2)));
+    head.Children().Append(logo);
+    auto preedit = make_text(L"ni'mf", head_font * scale, to_color(theme.accent));
     preedit.FontWeight(Windows::UI::Text::FontWeight{600});
-    preedit.Margin(Thickness{3, 0, 3, 0});
-    content.Children().Append(preedit);
+    preedit.VerticalAlignment(VerticalAlignment::Center);
+    head.Children().Append(preedit);
+    Border caret;
+    caret.Width(1.5 * scale);
+    caret.Height(head_font * scale * 1.2);
+    caret.Margin(Thickness{-5 * scale, 0, 0, 0});
+    caret.VerticalAlignment(VerticalAlignment::Center);
+    caret.Background(brush(to_color(theme.accent)));
+    head.Children().Append(caret);
+    content.Children().Append(head);
+
+    const double row_padding = static_cast<double>(style.item_padding_vertical.value_or(6)) * scale;
+    const double row_gap = static_cast<double>(style.item_spacing.value_or(0)) * scale;
+    const double number_left = theme.show_selected_bar ? 14.0 : 8.0;
+    const double row_radius = msime::windows::candidate_row_radius(style, theme.item_radius,
+                                                                   static_cast<float>(radius));
     StackPanel list;
     list.Orientation(vertical ? Orientation::Vertical : Orientation::Horizontal);
-    list.Spacing(2);
-    const double row_radius =
-        msime::windows::candidate_row_radius(style, theme.item_radius, card_radius) * scale;
-    constexpr std::array<const wchar_t *, 3> words{L"你们", L"你", L"尼"};
-    for (size_t i = 0; i < words.size(); ++i) {
+    list.Spacing(row_gap);
+    for (int i = 0; i < count; ++i) {
       const bool highlighted = i == 0;
       Grid item;
-      item.Padding(Thickness{5, 2, 6, 2});
+      item.Padding(Thickness{number_left * scale, row_padding, 8 * scale, row_padding});
       item.CornerRadius(CornerRadius{row_radius, row_radius, row_radius, row_radius});
       if (highlighted)
         item.Background(brush(to_color(theme.selected)));
       if (highlighted && theme.show_selected_bar) {
         Border bar;
-        bar.Width(2);
-        bar.Height(11);
-        bar.CornerRadius(CornerRadius{1, 1, 1, 1});
+        bar.Width(3 * scale);
+        bar.Height(16 * scale);
+        bar.CornerRadius(CornerRadius{1.5 * scale, 1.5 * scale, 1.5 * scale, 1.5 * scale});
         bar.Background(brush(to_color(theme.accent)));
         bar.HorizontalAlignment(HorizontalAlignment::Left);
         bar.VerticalAlignment(VerticalAlignment::Center);
-        bar.Margin(Thickness{-5, 0, 0, 0});
+        bar.Margin(Thickness{(1.0 - number_left) * scale, 0, 0, 0});
         item.Children().Append(bar);
       }
       StackPanel cell;
       cell.Orientation(Orientation::Horizontal);
-      cell.Spacing(4);
-      auto number = make_text(std::to_wstring(i + 1), 10,
+      cell.Spacing(1.5 * scale);
+      auto number = make_text(std::to_wstring(i + 1), font * 0.8 * scale,
                               to_color(msime::windows::candidate_row_number_color(theme, highlighted)));
       number.VerticalAlignment(VerticalAlignment::Center);
       cell.Children().Append(number);
-      auto word = make_text(words[i], 13,
+      auto word = make_text(preview_words[static_cast<size_t>(i)].first, font * scale,
                             to_color(msime::windows::candidate_row_text_color(
                                 theme, theme.text, highlighted, false)));
       word.TextWrapping(TextWrapping::NoWrap);
@@ -9984,13 +10096,15 @@ private:
   // 页首的一对来源标签。「社区皮肤」「社区插件」进搜索索引，选中这样的结果时打开图库，选中本页的其他设置时回到本页。
   void community_tabs(StackPanel const &page, std::wstring const &name, std::wstring const &mine,
                       std::wstring const &community, std::wstring const &detail, bool shown,
-                      std::function<void(bool)> choose) {
+                      std::function<void(bool)> choose, bool full_width = false) {
     record(community, detail);
+    // 主题页的「本地皮肤 / 社区皮肤」照共享页的 `candidateTabs`（useSettingsTabs）铺满正文宽度；插件页的来源标签在共享页是靠左的一对（categoryTabsPair），保持紧凑样式。
     auto tabs = segmented_control(
         name, {{L"mine", mine}, {L"community", community}}, shown ? L"community" : L"mine",
         [choose = std::move(choose)](std::wstring const &value) { choose(value == L"community"); },
-        true, false);
-    tabs.HorizontalAlignment(HorizontalAlignment::Left);
+        true, false, 3, L"", full_width);
+    if (!full_width)
+      tabs.HorizontalAlignment(HorizontalAlignment::Left);
     tabs.Margin(Thickness{0, 0, 0, 12});
     mark_search_target(community, tabs);
     page.Children().Append(tabs);
@@ -28767,6 +28881,8 @@ private:
   // 主题轮播：正在显示的卡片的 key（`theme:<id>` 或 `package:<id>`）和序号，以及上次画页面时选中的卡片的 key，见 add_theme_carousel。
   std::wstring theme_carousel_key_;
   size_t theme_carousel_at_ = 0;
+  // 作废这次轮播所有卡片的缓存高度并重新定 FlipView 的高度，见 add_theme_carousel；「自定义」卡片就地换了样例以后调（update_custom_theme_card）。
+  std::shared_ptr<std::function<void()>> theme_carousel_remeasure_;
   // 轮播卡片的复用缓存（key 同上），见 theme_card。reuse_theme_cards_ 是排着的那次重画只为卡片选择（queue_card_refresh），reusing_theme_cards_ 是正在画的这一页可以复用。
   std::map<std::wstring, std::shared_ptr<ThemeCard>> theme_cards_;
   bool reuse_theme_cards_ = false;
