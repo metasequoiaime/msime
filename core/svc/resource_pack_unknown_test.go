@@ -45,6 +45,14 @@ func TestResourcePackHandlersRejectUnknownIDsWithoutRust(t *testing.T) {
 	}
 }
 
+func TestResourcePackVerifyVoiceRuntimeUsesGoVerification(t *testing.T) {
+	rust := &resourcePackUnknownRustRecorder{}
+	raw := resourcePackVerify(&Request{Ctx: context.Background(), Method: "resource_pack_verify", Params: []byte(`{"state_root":"/synthetic","pack":"voice-runtime"}`)}, rust)
+	if string(raw) != `{"error":"local_model_invalid_root","ok":false}` || rust.calls != 0 {
+		t.Fatalf("response=%s, Rust calls=%d", raw, rust.calls)
+	}
+}
+
 func TestResourcePackHandlersUseGoForGrammarResourceSets(t *testing.T) {
 	state := t.TempDir()
 	source := t.TempDir()

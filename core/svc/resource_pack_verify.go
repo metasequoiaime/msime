@@ -42,7 +42,7 @@ func resourcePackVerify(r *Request, rust router.Caller) []byte {
 	if !resources.KnownResourcePack(request.Pack) {
 		return Err("resource_pack_unknown", nil)
 	}
-	set, ok := resources.ResourcePackSet(request.Pack)
+	set, ok := resources.ResourcePackVerificationSet(request.Pack)
 	if !ok {
 		if rust == nil {
 			return Err("resource_pack_unknown", nil)
