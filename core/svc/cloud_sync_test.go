@@ -25,13 +25,32 @@ func TestCloudSyncMarkDirtyUsesGo(t *testing.T) {
 	}
 }
 
-func TestCloudSyncStatusFallsBackToRust(t *testing.T) {
+func TestCloudSyncStatusWithoutSessionUsesGo(t *testing.T) {
 	c := wire.New(wire.Options{})
 	defer c.Close()
-	cloudSyncRegister(c, &Deps{Rust: cloudSyncRustFake{}})
-	raw, err := c.Call(context.Background(), "cloud_sync", []byte(`{"state_directory":"/state","action":{"operation":"status"}}`))
-	if err != nil || string(raw) != `{"ok":true,"value":{"from":"rust"}}` {
-		t.Fatalf("response=%s err=%v", raw, err)
+	fallback := &cloudSyncRustRecorder{}
+	cloudSyncRegister(c, &Deps{Rust: fallback})
+	raw, err := c.Call(context.Background(), "cloud_sync", []byte(`{"state_directory":"`+t.TempDir()+`","action":{"operation":"status"}}`))
+	if err != nil || !bytes.Contains(raw, []byte(`"ok":true`)) || fallback.called {
+		t.Fatalf("response=%s err=%v rust=%v", raw, err, fallback.called)
+	}
+}
+
+func TestCloudSyncUnboundStateOperationsUseGo(t *testing.T) {
+	for _, operation := range []string{"set_enabled", "sign_out"} {
+		c := wire.New(wire.Options{})
+		fallback := &cloudSyncRustRecorder{}
+		cloudSyncRegister(c, &Deps{Rust: fallback})
+		params := `{"state_directory":"` + t.TempDir() + `","action":{"operation":"` + operation + `"`
+		if operation == "set_enabled" {
+			params += `,"enabled":false`
+		}
+		params += `}}`
+		raw, err := c.Call(context.Background(), "cloud_sync", []byte(params))
+		c.Close()
+		if err != nil || !bytes.Contains(raw, []byte(`"ok":true`)) || fallback.called {
+			t.Fatalf("operation=%s response=%s err=%v rust=%v", operation, raw, err, fallback.called)
+		}
 	}
 }
 
