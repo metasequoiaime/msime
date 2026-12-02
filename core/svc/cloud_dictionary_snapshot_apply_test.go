@@ -2,6 +2,8 @@ package svc
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -15,6 +17,7 @@ import (
 	"uuid"
 
 	"msime/core/account"
+	"msime/core/dictionary/snapshot"
 	"msime/core/wire"
 )
 
@@ -149,6 +152,36 @@ func TestCloudSnapshotApplyCancelClearsPendingWorkAndPreview(t *testing.T) {
 		t.Fatalf("cancel left an active preview: %s", answer)
 	}
 	f.assertClean(t)
+}
+
+func TestCloudSnapshotStatusAndCancelUseGoWithoutSnapshotProcessor(t *testing.T) {
+	directory := t.TempDir()
+	queue := filepath.Join(directory, "dictionary-snapshots")
+	if err := os.MkdirAll(filepath.Dir(filepath.Join(directory, "snapshot.ndjson")), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	body := "{\"type\":\"header\",\"format\":\"msime-dictionary-snapshot\",\"version\":1,\"revision\":7}\n"
+	digest := sha256.Sum256([]byte(body))
+	content := []byte(body + `{"type":"footer","records":0,"sha256":"` + hex.EncodeToString(digest[:]) + "\"}\n")
+	if err := os.WriteFile(filepath.Join(directory, "snapshot.ndjson"), content, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	fileDigest := sha256.Sum256(content)
+	version := "local-v1:legacy:" + strings.Repeat("a", 64)
+	if err := snapshot.PublishLocalVersion(queue, version); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := snapshot.Enqueue(queue, filepath.Join(directory, "snapshot.ndjson"), "synthetic-user", 7, version, hex.EncodeToString(fileDigest[:]), true); err != nil {
+		t.Fatal(err)
+	}
+	params := func(operation string) []byte {
+		return []byte(fmt.Sprintf(`{"directory":%q,"snapshot_directory":%q,"options":{"user_data":%q,"dictionaries":%q},"action":{"operation":%q}}`, directory, directory, filepath.Join(directory, "user"), filepath.Join(directory, "dictionaries"), operation))
+	}
+	fallback := &remainingRustFake{}
+	raw := cloudDictionary(&Request{Ctx: context.Background(), Method: "cloud_dictionary", Params: params("snapshot_status")}, &Deps{Rust: fallback}, newCloudSnapshotApplications())
+	if fallback.called("cloud_dictionary") || !strings.Contains(string(raw), `"ok":true`) {
+		t.Fatalf("snapshot_status response=%s rust=%v", raw, fallback.called("cloud_dictionary"))
+	}
 }
 
 func newCloudSnapshotApplyTestCall(t *testing.T, f cloudDictionaryRestoreFixture, deps *Deps, remoteChanged bool) func(string) []byte {

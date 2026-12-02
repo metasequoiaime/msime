@@ -102,11 +102,17 @@ func (a *cloudSnapshotApplications) call(r *Request, d *Deps, call cloudDictiona
 		accountDirectory = filepath.Clean(*call.Directory)
 	}
 	location.accountDir = accountDirectory
+	if d.SnapshotProcessor == nil && operation == "snapshot_status" {
+		return a.stateOnly(r, nil, location, operation)
+	}
 	session, closeSession, err := call.openSession(r.Ctx, d)
 	if err != nil {
 		return Err(accountCloudDictionaryCode(err), nil)
 	}
 	defer closeSession()
+	if d.SnapshotProcessor == nil && operation == "snapshot_cancel" {
+		return a.stateOnly(r, session, location, operation)
+	}
 	if operation != "snapshot_enqueue" {
 		a.discardObsolete(r.Ctx, location.directory, accountDirectory, session)
 	}
@@ -144,6 +150,34 @@ func (a *cloudSnapshotApplications) call(r *Request, d *Deps, call cloudDictiona
 		state, code = cloudSnapshotQueueState(d, call.Options, location.queue, true)
 		return cloudSnapshotQueueAnswer(state, code)
 	}
+}
+
+// stateOnly 处理不需要本地 Engine 的快照状态查询和取消。队列处理、预览和入列仍由带 Engine 的路径负责。
+func (a *cloudSnapshotApplications) stateOnly(r *Request, session *account.Session, location cloudSnapshotLocation, operation string) []byte {
+	if operation == "snapshot_cancel" {
+		if session == nil {
+			return Err(account.Unavailable.Code(), nil)
+		}
+		a.discard(location.directory, location.accountDir, location.queue)
+		var queueErr error
+		if err := session.WithLockedCurrentIdentity(r.Ctx, func(current *account.SessionIdentity) error {
+			if current == nil {
+				return account.Unauthorized
+			}
+			_, queueErr = snapshot.Cancel(location.queue, current.UserID)
+			return nil
+		}); err != nil {
+			return Err(accountCloudDictionaryCode(err), nil)
+		}
+		if queueErr != nil {
+			return Err(snapshotQueueErrorCode(queueErr), nil)
+		}
+	}
+	state, err := snapshot.Read(location.queue)
+	if err != nil {
+		return Err(snapshotQueueErrorCode(err), nil)
+	}
+	return cloudSnapshotQueueAnswer(state, "")
 }
 
 func (a *cloudSnapshotApplications) preview(r *Request, d *Deps, session *account.Session, call cloudDictionaryCall, location cloudSnapshotLocation) []byte {
