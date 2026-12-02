@@ -111,3 +111,11 @@ func TestResourcePackHandlersUseGoForGrammarResourceSets(t *testing.T) {
 		})
 	}
 }
+
+func TestResourcePackInstallVoiceArchiveUsesGoForLocalFileImport(t *testing.T) {
+	runtime := &resourcePackUnknownRustRecorder{}
+	raw := resourcePackInstall(&Request{Ctx: context.Background(), Method: "resource_pack_install", Params: []byte(`{"state_root":"/synthetic","pack":"voice-runtime","files":["/synthetic/runtime.aar"]}`)}, &Deps{Rust: runtime})
+	if !strings.Contains(string(raw), "local_model_import_missing") || runtime.calls != 0 {
+		t.Fatalf("response=%s, Rust calls=%d", raw, runtime.calls)
+	}
+}

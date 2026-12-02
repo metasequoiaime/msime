@@ -36,6 +36,9 @@ func ImportResourcePack(ctx context.Context, stateRoot, pack string, files []str
 	defer release()
 	set, ok := ResourcePackSet(pack)
 	if !ok {
+		set, ok = ResourcePackVerificationSet(pack)
+	}
+	if !ok {
 		return "", ErrResourcePackUnknown
 	}
 	if !safeAdoptRoot(stateRoot) {
