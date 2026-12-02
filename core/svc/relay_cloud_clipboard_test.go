@@ -9,6 +9,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/go-json-experiment/json/jsontext"
+
+	"msime/core/account"
 	"msime/core/netx"
 	"msime/core/prefs"
 	"msime/core/router"
@@ -75,6 +78,50 @@ func TestRelayCloudClipboardDirectActionsUseGoHTTPRelay(t *testing.T) {
 		})
 	}
 }
+
+func TestRelayCloudClipboardWebDAVE2EUsesGoCodecAndTransport(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.Path != "/dav/v1/users/me/clipboard" {
+			t.Fatalf("request = %s %s", r.Method, r.URL.Path)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"items":[],"has_more":false}`)
+	}))
+	defer server.Close()
+	prefsDirectory, directory := t.TempDir(), t.TempDir()
+	store := prefs.NewPreferencesStore(prefsDirectory)
+	preferences := prefs.DefaultPreferences()
+	preferences.CloudClipboardWebDav = prefs.CloudClipboardWebDavPreferences{URL: server.URL + "/dav", Username: "synthetic", Password: "synthetic-password"}
+	snapshot, err := store.Save(0, preferences)
+	if err != nil {
+		t.Fatal(err)
+	}
+	network := netx.NewService(netx.Options{SystemProxy: func() (string, string, string) { return "", "", "" }})
+	defer network.Close()
+	codec := &relayCloudClipboardTestCodec{}
+	params := `{"preferences_directory":"` + prefsDirectory + `","expected_revision":` + revisionText(snapshot.Revision) + `,"directory":"` + directory + `","action":{"operation":"list","search":""}}`
+	raw := relayCloudClipboard(&Request{Ctx: context.Background(), Method: "relay_cloud_clipboard", Params: []byte(params)}, &Deps{Network: network, E2ECodec: codec, Rust: &relayCloudClipboardRustFake{}})
+	if string(raw) != `{"ok":true,"value":{"items":[],"has_more":false}}` || codec.calls != 2 {
+		t.Fatalf("response = %s, codec calls = %d", raw, codec.calls)
+	}
+}
+
+type relayCloudClipboardTestCodec struct{ calls int }
+
+func (c *relayCloudClipboardTestCodec) E2EDrive(input []byte) (jsontext.Value, error) {
+	c.calls++
+	if c.calls == 1 {
+		return jsontext.Value(`{"request":{"method":"GET","path":"/v1/users/me/clipboard","body":null},"state":{"step":1},"keystore":"synthetic-keystore"}`), nil
+	}
+	return jsontext.Value(`{"done":{"items":[],"has_more":false},"keystore":"synthetic-keystore"}`), nil
+}
+
+func (*relayCloudClipboardTestCodec) E2EHasIdentity(string, string) (bool, error) { return true, nil }
+func (*relayCloudClipboardTestCodec) E2EOtherIdentity(string, *string, string) (*string, error) {
+	return nil, nil
+}
+
+var _ account.E2ECodec = (*relayCloudClipboardTestCodec)(nil)
 
 func TestRelayCloudClipboardFallsBackForE2EAndWebDAV(t *testing.T) {
 	fallback := &relayCloudClipboardRustFake{}

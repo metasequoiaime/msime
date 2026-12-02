@@ -81,6 +81,9 @@ func relayCloudClipboard(r *Request, d *Deps) []byte {
 		if relayCloudClipboardDirectOperation(action.Operation) {
 			return relayCloudClipboardWebDAVDirect(r, d, request.Directory, webdavPreferences, action)
 		}
+		if _, ok := relayCloudClipboardE2EOperation(action); ok {
+			return relayCloudClipboardWebDAVE2E(r, d, request, action, webdavPreferences)
+		}
 		return relayCloudClipboardRust(r, d.Rust)
 	}
 	if !relay.IsConfigured() || !relay.Validate() {
