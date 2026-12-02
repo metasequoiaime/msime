@@ -10,7 +10,6 @@ import (
 	"testing"
 
 	"msime/core/netx"
-	"msime/core/router"
 	"msime/core/wire"
 )
 
@@ -108,40 +107,32 @@ func TestRelayCloudClipboardExchangeValidatesBeforeNetwork(t *testing.T) {
 	}
 }
 
-func TestRelayCloudClipboardExchangeKeepsWebDAVOnRust(t *testing.T) {
-	fallback := &relayCloudClipboardExchangeRustFake{}
-	params := []byte(`{"backend":"webdav","url":"https://dav.example.test/dav","username":"synthetic","password":"synthetic","directory":"/synthetic","method":"GET","path":"/v1/users/me/clipboard"}`)
-	raw := relayCloudClipboardExchange(&Request{Ctx: context.Background(), Method: "relay_cloud_clipboard_exchange", Params: params}, &Deps{Rust: fallback})
-	if string(raw) != `{"error":"relay_unavailable","ok":false}` || fallback.params != nil {
-		t.Fatalf("missing WebDAV network = %s, params = %s", raw, fallback.params)
+func TestRelayCloudClipboardExchangeUsesGoWebDAV(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		user, password, ok := r.BasicAuth()
+		if r.URL.Path != "/dav/v1/users/me/clipboard" || !ok {
+			t.Fatalf("target or auth = %s, %v", r.URL.String(), r.Header)
+		}
+		if user != "synthetic" || password != "synthetic-password" {
+			t.Fatalf("credentials = %q/%q", user, password)
+		}
+		w.WriteHeader(http.StatusMultiStatus)
+		_, _ = io.WriteString(w, `{"items":[]}`)
+	}))
+	defer server.Close()
+	network := netx.NewService(netx.Options{SystemProxy: func() (string, string, string) { return "", "", "" }})
+	defer network.Close()
+	params := []byte(`{"backend":"webdav","url":"` + server.URL + `/dav/","username":"synthetic","password":"synthetic-password","directory":"/synthetic","method":"GET","path":"/v1/users/me/clipboard"}`)
+	raw := relayCloudClipboardExchange(&Request{Ctx: context.Background(), Method: "relay_cloud_clipboard_exchange", Params: params}, &Deps{Network: network})
+	if string(raw) != `{"ok":true,"value":{"status":207,"body":"{\"items\":[]}"}}` {
+		t.Fatalf("response = %s", raw)
 	}
-	fallback.params = nil
-	raw = relayCloudClipboardExchange(&Request{Ctx: context.Background(), Method: "relay_cloud_clipboard_exchange", Params: params}, &Deps{Network: &netx.Service{}, Rust: fallback})
-	if string(raw) != `{"ok":true,"value":{"owner":"rust"}}` || string(fallback.params) != string(params) {
-		t.Fatalf("response = %s, params = %s", raw, fallback.params)
-	}
-	fallback.params = nil
-	raw = relayCloudClipboardExchange(&Request{Ctx: context.Background(), Method: "relay_cloud_clipboard_exchange", Params: []byte(`{"url":"https://relay.example.test","token":"synthetic-token-1234","method":"GET","path":"/v1/users/me/clipboard"}`)}, &Deps{Rust: fallback})
+}
+
+func TestRelayCloudClipboardExchangeWebDAVWithoutNetworkDoesNotUseRust(t *testing.T) {
+	params := []byte(`{"backend":"webdav","url":"https://dav.example.test/dav","username":"synthetic","password":"synthetic-password","directory":"/synthetic","method":"GET","path":"/v1/users/me/clipboard"}`)
+	raw := relayCloudClipboardExchange(&Request{Ctx: context.Background(), Method: "relay_cloud_clipboard_exchange", Params: params}, &Deps{})
 	if string(raw) != `{"error":"relay_unavailable","ok":false}` {
-		t.Fatalf("missing network = %s", raw)
-	}
-	if fallback.params != nil {
-		t.Fatal("HTTP relay called Rust without a network service")
-	}
-	raw = relayCloudClipboardExchange(&Request{Ctx: context.Background(), Method: "relay_cloud_clipboard_exchange", Params: []byte(`{"backend":"webdav","url":"https://dav.example.test/dav","username":"","password":"synthetic","directory":"/synthetic","method":"GET","path":"/v1/users/me/clipboard"}`)}, &Deps{Rust: fallback})
-	if string(raw) != `{"error":"relay_not_configured","ok":false}` {
-		t.Fatalf("invalid WebDAV credentials = %s", raw)
+		t.Fatalf("missing WebDAV network = %s", raw)
 	}
 }
-
-type relayCloudClipboardExchangeRustFake struct{ params []byte }
-
-func (f *relayCloudClipboardExchangeRustFake) Call(_ context.Context, method string, params []byte) ([]byte, error) {
-	if method != "relay_cloud_clipboard_exchange" {
-		return nil, wire.Fail("wrong method", nil)
-	}
-	f.params = append([]byte(nil), params...)
-	return []byte(`{"ok":true,"value":{"owner":"rust"}}`), nil
-}
-
-var _ router.Caller = (*relayCloudClipboardExchangeRustFake)(nil)

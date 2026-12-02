@@ -14,6 +14,7 @@ import (
 	"msime/core/account"
 	"msime/core/base/pathtrust"
 	"msime/core/base/sjson"
+	"msime/core/clipboard/webdav"
 	"msime/core/netx"
 	"msime/core/prefs"
 	"msime/core/router"
@@ -73,7 +74,16 @@ func relayCloudClipboardExchange(r *Request, d *Deps) []byte {
 		if d.Network == nil {
 			return Err("relay_unavailable", nil)
 		}
-		return relayCloudClipboardExchangeRust(r, d.Rust)
+		store, err := webdav.NewDictionaryStore(d.Network, request.URL, *request.Username, *request.Password)
+		if err != nil {
+			return Err(webdavExchangeErrorCode(err), nil)
+		}
+		defer store.Close()
+		response, err := store.Exchange(r.Ctx, request.Method, request.Path, request.Body)
+		if err != nil {
+			return Err(webdavExchangeErrorCode(err), nil)
+		}
+		return OK(response)
 	}
 	if !prefs.ValidRelayURL(request.URL) || request.Token == nil || !prefs.ValidRelayToken(*request.Token) {
 		return Err("relay_not_configured", nil)
@@ -89,6 +99,20 @@ func relayCloudClipboardExchange(r *Request, d *Deps) []byte {
 		return Err("relay_unavailable", nil)
 	}
 	return OK(response)
+}
+
+func webdavExchangeErrorCode(err error) string {
+	if code, ok := err.(*webdav.CodeError); ok {
+		return code.Code
+	}
+	switch err.Error() {
+	case "relay_unauthorized":
+		return "relay_unauthorized"
+	case "webdav_unsupported":
+		return "webdav_unsupported"
+	default:
+		return "relay_unavailable"
+	}
 }
 
 func relayCloudClipboardExchangeRequestValid(request relayCloudClipboardExchangeRequest, backend string) bool {
