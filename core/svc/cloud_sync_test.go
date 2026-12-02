@@ -204,12 +204,13 @@ func TestCloudSyncImportIOSLegacyUsesGo(t *testing.T) {
 	}
 }
 
-func TestCloudSyncImportIOSLegacyKeepsAndroidOnRust(t *testing.T) {
+func TestCloudSyncImportAndroidLegacyUsesGo(t *testing.T) {
 	c := wire.New(wire.Options{})
 	defer c.Close()
 	cloudSyncRegister(c, &Deps{Rust: cloudSyncRustFake{}})
-	raw, err := c.Call(context.Background(), "cloud_sync", []byte(`{"state_directory":"`+t.TempDir()+`","action":{"operation":"import_legacy","ios_v1":{"version":1},"android":{}}}`))
-	if err != nil || string(raw) != `{"ok":true,"value":{"from":"rust"}}` {
+	stateDirectory := t.TempDir()
+	raw, err := c.Call(context.Background(), "cloud_sync", []byte(`{"state_directory":"`+stateDirectory+`","action":{"operation":"import_legacy","android":{"sync_v1":{"enabled":true,"account_id":"account-synthetic","login_kind":"google","binding_generation":6,"cursor_settings":"7","gen_settings":3,"clean_settings":2,"last_synced_at":1700000000000},"cloud_sync_status":{"binding_generation":6,"last_attempt":1700000001000}}}}`))
+	if err != nil || !bytes.Contains(raw, []byte(`"imported":true`)) || bytes.Contains(raw, []byte(`"from":"rust"`)) {
 		t.Fatalf("response=%s err=%v", raw, err)
 	}
 }
