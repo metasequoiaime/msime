@@ -128,3 +128,12 @@ func TestResourcePackInstallOCRUsesGoForLocalFileImport(t *testing.T) {
 		t.Fatalf("response=%s, Rust calls=%d", raw, rust.calls)
 	}
 }
+
+func TestResourcePackInstallOCRUsesGoForNetworkDependency(t *testing.T) {
+	rust := &resourcePackUnknownRustRecorder{}
+	state := t.TempDir()
+	raw := resourcePackInstall(&Request{Ctx: context.Background(), Method: "resource_pack_install", Params: []byte(`{"state_root":"` + state + `","pack":"ocr-module-android"}`)}, &Deps{Rust: rust})
+	if string(raw) != `{"error":"local_model_network: network unavailable","ok":false}` || rust.calls != 0 {
+		t.Fatalf("response=%s, Rust calls=%d", raw, rust.calls)
+	}
+}
