@@ -108,11 +108,7 @@ func accountAccessToken(r *Request, d *Deps) []byte {
 		return Err("account_invalid", nil)
 	}
 	var request accountAccessTokenRequest
-	if failure := r.Parse(&request); failure != nil || request.Directory == nil || request.SessionStore != nil {
-		return Err("account_invalid", nil)
-	}
-	directory := *request.Directory
-	if len(directory) > accountAccessTokenRequestLimit || !utf8.ValidString(directory) || !pathtrust.IsAbs(directory) {
+	if failure := r.Parse(&request); failure != nil || (request.Directory == nil) == (request.SessionStore == nil) {
 		return Err("account_invalid", nil)
 	}
 	if d.Network == nil {
@@ -123,8 +119,24 @@ func accountAccessToken(r *Request, d *Deps) []byte {
 		return Err(accountAccessTokenError(err), nil)
 	}
 	defer api.Close()
-	accountSession := account.NewSession(api, account.NewFileSessionStorage(directory, account.NativeLayout))
-	anonymousSession := account.NewSession(api, account.NewAnonymousSessionStorage(directory))
+	var accountSession, anonymousSession *account.Session
+	if request.SessionStore != nil {
+		backend, locks, err := newSessionStoreBackend(r.Ctx, d.Rust, *request.SessionStore)
+		if err != nil {
+			return Err(accountAccessTokenError(err), nil)
+		}
+		storage := account.NewHostSessionStorage(backend, account.AccountSlot, locks)
+		anonymousStorage := account.NewHostSessionStorage(backend, account.AnonymousSlot, locks)
+		accountSession = account.NewSession(api, storage)
+		anonymousSession = account.NewSession(api, anonymousStorage)
+	} else {
+		directory := *request.Directory
+		if len(directory) > accountAccessTokenRequestLimit || !utf8.ValidString(directory) || !pathtrust.IsAbs(directory) {
+			return Err("account_invalid", nil)
+		}
+		accountSession = account.NewSession(api, account.NewFileSessionStorage(directory, account.NativeLayout))
+		anonymousSession = account.NewSession(api, account.NewAnonymousSessionStorage(directory))
+	}
 	token, err := account.SharedAccessTokenIn(r.Ctx, accountSession, anonymousSession, request.RejectedToken, nil)
 	if err != nil {
 		return Err(accountAccessTokenError(err), nil)

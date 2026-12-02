@@ -89,7 +89,7 @@ func TestAccountAccessTokenRejectsMobileStoreAndMissingDirectory(t *testing.T) {
 	c := wire.New(wire.Options{})
 	defer c.Close()
 	accountAccessTokenRegister(c, &Deps{Network: network})
-	for _, params := range []string{`{}`, `{"session_store":7}`, `{"directory":"relative"}`} {
+	for _, params := range []string{`{}`, `{"directory":"relative"}`, `{"directory":"/synthetic","session_store":7}`} {
 		raw, err := c.Call(context.Background(), "account_access_token", []byte(params))
 		if err != nil {
 			t.Fatal(err)
@@ -97,6 +97,30 @@ func TestAccountAccessTokenRejectsMobileStoreAndMissingDirectory(t *testing.T) {
 		if string(raw) != `{"error":"account_invalid","ok":false}` {
 			t.Fatalf("params %s: got %s", params, raw)
 		}
+	}
+}
+
+func TestAccountAccessTokenUsesHostSessionStoreInGo(t *testing.T) {
+	network := pluginInstallTestNetwork(t, func(w http.ResponseWriter, r *http.Request) {
+		t.Fatalf("unexpected account request: %s %s", r.Method, r.URL.Path)
+	})
+	defer network.Close()
+	rust := &hostSessionStoreRustFake{}
+	backend, locks, err := newSessionStoreBackend(context.Background(), rust, 7)
+	if err != nil {
+		t.Fatal(err)
+	}
+	storage := account.NewHostSessionStorage(backend, account.AccountSlot, locks)
+	if err := storage.Save(account.SavedSession{Tokens: account.Tokens{
+		AccessToken: strings.Repeat("a", 64), RefreshToken: strings.Repeat("b", 64), TokenType: "Bearer", ExpiresIn: 900,
+		User: account.User{ID: "synthetic-user"},
+	}, ExpiresAtUnixMS: uint64(time.Now().Add(time.Hour).UnixMilli())}); err != nil {
+		t.Fatal(err)
+	}
+	raw := accountAccessToken(&Request{Ctx: context.Background(), Method: "account_access_token", Params: []byte(`{"session_store":7}`)}, &Deps{Network: network, Rust: rust})
+	expected := `{"ok":true,"value":{"access_token":"` + strings.Repeat("a", 64) + `","user_id":"synthetic-user","anonymous":false}}`
+	if string(raw) != expected || !rust.called("session_store") || rust.called("account_access_token") {
+		t.Fatalf("response=%s calls=%v", raw, rust.calls)
 	}
 }
 
