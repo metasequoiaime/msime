@@ -18,11 +18,12 @@ Status: implemented
 
 ## 生效路径
 
-本仓这次改动只改变下一次构建的产物，用户看到空表要经过三跳：
+本仓这次改动只改变下一次构建的产物，用户看到空表要经过四跳：
 
-1. msime-dictionary 仓在 `main` 上因 `sources/` 或 `custom/` 变更触发 `release-built-dictionaries.yml`，用本仓的 `msime-dict-build` 构建并发出新的 `dict-vX.Y.Z`。
-2. 本仓把 `resources/desktop-dictionary.lock.json` 与 `resources/language-dictionaries.lock.json` 升到这次 release 的文件。
-3. 用户更新词库代次。
+1. msime-dictionary 开 PR 把 `builder.lock.json` 的 `msime_commit` 升到包含本改动的已合入提交，同一个 PR 里改它 `NOTICE.md` 的 `## 下游影响` 一段。发布构建固定用这个提交的构建器，`release-built-dictionaries.yml` 在 `publish` 时拒绝用 `msime_ref` 指定别的提交，所以不升这个锁，只改 `sources/` 发出去的词库里那 8 条短语还在。升锁前后用 `scripts/dict_artifact_diff.py` 比较全部产物，预期只有 `msime-pinyin.db` 的 `quick_parases` 与 `sqlite_stat1` 两张表变化。
+2. 那个 PR 合入后在 `main` 上触发 `release-built-dictionaries.yml`，发出 `quick_parases` 为空的 `dict-vX.Y.Z`。
+3. 本仓把 `resources/desktop-dictionary.lock.json` 与 `resources/language-dictionaries.lock.json` 升到这次 release 的文件，并按那次发布的源数据提交重新同步 `resources/licenses/msime-engine-dictionary-NOTICE.md`（副本的同步范围见 `docs/third-party.md`）。
+4. 用户更新词库代次。
 
 `resources/dictionary-sources.lock.json` 不锁这个文件，所以在本仓改它不会引起锁校验差异。
 
@@ -40,7 +41,7 @@ Status: implemented
 - 已经装了老词库的用户仍会看到示例短语，直到词库升级；它们在设置里依旧是 `bundled`，macOS 能删，其他平台只读。
 - `msime-dict-build` 的任何一次全新发布构建都会得到空表，包括本地完整构建（`--include-unlicensed`）；想试示例短语就自己往 `quick_phrases.txt` 里加行打一次本地构建。
 - 平台清空确认里的「内置短语会保留」仍然成立，用户日志里的内置行还在，不改文案。
-- `resources/licenses/msime-engine-dictionary-NOTICE.md` 与 `crates/dict-builder/README.md` 同步写明这个文件有意为空。
+- `crates/dict-builder/README.md` 同步写明这个文件有意为空。`resources/licenses/msime-engine-dictionary-NOTICE.md` 的 `## 下游影响` 一段同样要改，但它是 msime-dictionary `NOTICE.md` 的逐字副本，正本在那一边，改动随新 `dict-v*` 升锁时同步进来；在那之前锁定的 `dict-v2.1.2` 确实还带这 8 条短语，本仓这句保持原样不算说错。
 
 ## Verification
 
