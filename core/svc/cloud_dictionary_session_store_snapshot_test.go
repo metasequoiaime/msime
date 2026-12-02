@@ -107,6 +107,45 @@ func TestCloudDictionarySnapshotExportUsesGoForSessionStore(t *testing.T) {
 	}
 }
 
+func TestCloudDictionarySnapshotRestorePreviewUsesGoForSessionStore(t *testing.T) {
+	rust, token := cloudDictionarySessionStoreFixture(t)
+	root := t.TempDir()
+	staging := filepath.Join(root, "staging")
+	body, digest := syntheticCloudDictionaryBackup(7)
+	network := pluginInstallTestNetwork(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer "+token {
+			t.Fatalf("unexpected token")
+		}
+		if r.Method != http.MethodGet || r.URL.RequestURI() != "/v1/users/me/dictionaries/quick/catalog?q=&offset=0&limit=100&scheme=pinyin&profile=xiaohe" {
+			t.Fatalf("unexpected restore preview request: %s %s", r.Method, r.URL.RequestURI())
+		}
+		_, _ = io.WriteString(w, `{"entries":[],"has_more":false,"offset":0,"revision":11,"normalized":""}`)
+	})
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	cloudDictionaryRegister(c, &Deps{Network: network, Rust: rust})
+	params := fmt.Appendf(nil, `{"session_store":7,"snapshot_directory":%q,"action":{"operation":"snapshot_restore_preview","text":%q}}`, staging, body)
+	raw, err := c.Call(context.Background(), "cloud_dictionary", params)
+	if err != nil || rust.called("cloud_dictionary") {
+		t.Fatalf("snapshot restore preview response=%s, err=%v, Rust=%v", raw, err, rust.called("cloud_dictionary"))
+	}
+	var envelope struct {
+		OK    bool `json:"ok"`
+		Value struct {
+			ExpectedRevision int64 `json:"expectedRevision"`
+			Snapshot         struct {
+				SHA256 string `json:"sha256"`
+			} `json:"snapshot"`
+		} `json:"value"`
+	}
+	if json.Unmarshal(raw, &envelope) != nil || !envelope.OK || envelope.Value.ExpectedRevision != 11 || envelope.Value.Snapshot.SHA256 != digest {
+		t.Fatalf("unexpected snapshot restore preview: %s", raw)
+	}
+	if entries, readErr := os.ReadDir(staging); readErr != nil || len(entries) != 0 {
+		t.Fatalf("staging files left behind: %v, err=%v", entries, readErr)
+	}
+}
+
 func TestCloudDictionarySnapshotRestoreFileUsesGoForSessionStore(t *testing.T) {
 	rust, token := cloudDictionarySessionStoreFixture(t)
 	root := t.TempDir()
