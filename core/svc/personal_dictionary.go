@@ -317,6 +317,11 @@ func personalDictionaryRequestCall(r *Request, d *Deps) []byte {
 			return raw
 		}
 	}
+	if operation.Operation == "queue_edit" && request.Options.PreferencesDirectory != "" && pathtrust.IsAbs(request.Options.PreferencesDirectory) {
+		if raw, handled := personalDictionaryQueueEditGo(request); handled {
+			return raw
+		}
+	}
 	if request.Options.Resources == "" || request.Options.UserData == "" || request.Options.Cache == "" || request.Options.Dictionaries == "" {
 		return Err("invalid dictionary buffer", nil)
 	}
@@ -460,6 +465,34 @@ func personalDictionaryRequestCall(r *Request, d *Deps) []byte {
 	default:
 		return personalDictionaryRust(r, d.Rust)
 	}
+}
+
+func personalDictionaryQueueEditGo(request personalDictionaryRequest) ([]byte, bool) {
+	var action personalDictionaryEditAction
+	if sjson.Unmarshal(request.Action, &action) != nil || action.Operation != "queue_edit" || action.RequestID == "" || action.Previous == nil && action.Replacement == nil {
+		return nil, false
+	}
+	previous := personalDictionaryEntryToPersonal(action.Previous)
+	replacement := personalDictionaryEntryToPersonal(action.Replacement)
+	store := personal.New(filepath.Join(request.Options.PreferencesDirectory, "PersonalDictionary"))
+	if err := store.Enqueue(previous, replacement, action.RequestID); err != nil {
+		if errors.Is(err, personal.ErrInvalidRequest) || errors.Is(err, personal.ErrConflict) || errors.Is(err, personal.ErrTooMany) {
+			return nil, false
+		}
+		return Err("dictionary access unavailable", nil), true
+	}
+	state, err := store.Read()
+	if err != nil {
+		return Err("dictionary access unavailable", nil), true
+	}
+	return OK(map[string]any{"pending_count": state.PendingCount(), "queued": true}), true
+}
+
+func personalDictionaryEntryToPersonal(entry *personalDictionaryEntry) *personal.Word {
+	if entry == nil {
+		return nil
+	}
+	return &personal.Word{Kind: entry.Kind, Key: entry.Key, Value: entry.Value, Weight: entry.Weight}
 }
 
 func personalDictionaryImportPersonalGo(request personalDictionaryRequest) ([]byte, bool) {
