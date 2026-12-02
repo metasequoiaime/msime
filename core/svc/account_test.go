@@ -1792,6 +1792,49 @@ func TestAccountPreferencesApplySessionStoreUsesGo(t *testing.T) {
 	}
 }
 
+func TestAccountPreferencesUploadSessionStoreUsesGo(t *testing.T) {
+	preferencesStore := prefs.NewPreferencesStore(t.TempDir())
+	first, err := preferencesStore.WriteFirstDocument()
+	if err != nil {
+		t.Fatal(err)
+	}
+	local := first.Preferences
+	local.Learning = true
+	if _, err := preferencesStore.Save(first.Revision, local); err != nil {
+		t.Fatal(err)
+	}
+	network := pluginInstallTestNetwork(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer "+strings.Repeat("a", 64) {
+			t.Errorf("unexpected authorization: %q", r.Header.Get("Authorization"))
+		}
+		switch r.Method + " " + r.URL.Path {
+		case "GET /v1/users/me/preferences/schema":
+			_, _ = io.WriteString(w, `{"fields":{"input.learning":{"type":"boolean"}},"maximum_bytes":1048576,"update_mode":"replace","revision_required":true}`)
+		case "GET /v1/users/me/preferences":
+			_, _ = io.WriteString(w, `{"revision":7,"settings":{"input.learning":false}}`)
+		case "PUT /v1/users/me/preferences":
+			_, _ = io.WriteString(w, `{"revision":8,"settings":{"input.learning":true}}`)
+		default:
+			t.Errorf("unexpected preferences request: %s %s", r.Method, r.URL.RequestURI())
+		}
+	})
+	rust := &hostSessionStoreRustFake{}
+	backend, locks, err := newSessionStoreBackend(context.Background(), rust, 7)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := uuid.MustParse("11111111-1111-4111-8111-111111111111")
+	store := account.NewHostSessionStorage(backend, account.AccountSlot, locks)
+	if err := store.Save(account.SavedSession{SessionID: &id, ExpiresAtUnixMS: uint64(time.Now().Add(time.Hour).UnixMilli()), Tokens: account.Tokens{AccessToken: strings.Repeat("a", 64), RefreshToken: strings.Repeat("b", 64), TokenType: "Bearer", ExpiresIn: 900, User: account.User{ID: "synthetic-user"}}}); err != nil {
+		t.Fatal(err)
+	}
+	params := fmt.Sprintf(`{"session_store":7,"action":{"operation":"preferences_upload","preferences_directory":%q}}`, preferencesStore.Directory())
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(params)}, &Deps{Network: network, Rust: rust})
+	if !strings.Contains(string(raw), `"revision":8`) || !rust.called("session_store") || rust.called("account") {
+		t.Fatalf("response=%s calls=%v", raw, rust.calls)
+	}
+}
+
 func TestAccountAppleWebLoginSessionStoreUsesGo(t *testing.T) {
 	network := pluginInstallTestNetwork(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost || r.URL.Path != "/v1/auth/apple/web/login" {
