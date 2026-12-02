@@ -26,6 +26,7 @@ Status: implemented
 - **Rust 一半按输入指纹复用。** `Invoke-LocalInstall.ps1` 自己按架构调 `Build-RustOutputs.ps1`，把指纹写在 `target/windows-rust/local-install-inputs.sha256`。指纹覆盖仓库里除 `platforms/`、`.agents/`、`docs/`、`.github/`、`*.md` 以外的已跟踪文件（取暂存区 blob；工作区改过、删掉和未跟踪的文件按内容另算），加上 `platforms/` 下 Rust 构建确实会读的 `Build-RustOutputs.ps1`、`platforms/windows/cmake/` 和 `platforms/linux/build-revision.txt`（`crates/client-services/build.rs` 读它），以及目标版本、架构列表、`rustc -V`、`cargo -V`。指纹一致且各架构的关键产物都在就整段跳过 Rust；编之前先删旧指纹，中途失败不会留下可复用的半成品。`-RebuildRust` 强制重编；显式给了 `-RustOutputs` 时照旧不看指纹。
 - **本机 Rust 用增量编译。** `Build-RustOutputs.ps1 -LocalDevelopment` 经 `CARGO_PROFILE_RELEASE_INCREMENTAL=true`、`CARGO_PROFILE_RELEASE_CODEGEN_UNITS=256`、`CARGO_PROFILE_RELEASE_DEBUG=line-tables-only` 调 release，结束时恢复调用方的环境。x86 的普通宿主和 TSF 宿主特性相同、只差 `+crt-static`，工作区 crate 落在同一个增量目录（`target/i686-pc-windows-msvc/release/incremental/msime_engine-*` 只有一个），rustc 每个目录只留最新会话，两次构建互相清掉对方的缓存：实测改一行引擎代码后两次各三分半钟、编的都只有 4 个 crate。所以本机构建给 x86 TSF 宿主的 RUSTFLAGS 多加 `-C metadata=msime-tsf-host`，让它的 crate 标识和增量目录分开；这只改 Rust 内部符号的哈希，导出的 C 接口不变，发布构建不加。x64 的普通宿主带 `onnx-rerank` 等特性，本来就分开。
 - **CMake 并行度取逻辑处理器数。** `Build-Client.ps1 -Parallel` 缺省仍是 4，入口传 `[Environment]::ProcessorCount`。
+- **安装包用快速压缩。** 前几项做完后，最大的一块是 ISCC 压缩（每次固定 1 分半）。`Compile-Installer.ps1 -FastCompression` 传 `/DFastCompression=1`，`msime_setup.iss` 据此改用 `lzma2/fast`，仍是固实压缩；入口总是传，发布构建不传。在同一份暂存好的轻量包上用 Inno Setup 7 对比：`lzma2` 1 分 32 秒、94 MB；`lzma2/fast` 16 秒、118 MB；`zip` 22 秒、136 MB；不压缩 3 秒、402 MB。不压缩虽然最快，但每次构建都要写 400 MB，所以选 `lzma2/fast`。
 - 入口结束时打印各阶段耗时，下次慢在哪里一眼能看到。
 
 `tests/installer_entry.ps1` 在临时 git 工作区里核对指纹：首次编、不变复用、只改原生代码复用、改或新增 crates 下的文件重编、换版本重编、`-RebuildRust`、产物缺失重编、Rust 阶段失败后不留指纹。`tests/tools/build_client.ps1` 核对 `-SkipArm64` 不碰任何 ARM64 目标、`-Parallel` 到达每个 CMake 构建、`-LocalDevelopment` 的三个变量只在构建期间生效；`package-files.ps1` 核对 `-SkipArm64` 的暂存结果和它与 `MSIME_REQUIRE_ARM64_SERVER` 互斥；`lifecycle.ps1` 核对安装脚本只在暂存了 Arm64X TIP 时编入那两条条目，否则在 Windows on Arm 上拒绝安装。
@@ -47,7 +48,10 @@ Status: implemented
 | 什么都没改 | 2 分钟 | 跳过 | 跳过 | 13 秒 | 1.5 分钟 |
 | 引擎加一行，x86 增量目录分开之前 | 12 分钟 | 2.7 分钟 | 7.4 分钟 | 15 秒 | 1.5 分钟 |
 | 引擎加一行，分开之后 | 4.5 分钟 | 1.3 分钟 | 1.3 分钟 | 14 秒 | 1.5 分钟 |
+| 什么都没改，加上快速压缩 | 44 秒 | 跳过 | 跳过 | 13 秒 | 17 秒 |
 
-剩下最大的一块是 Inno 压缩安装包。
+前四行是换快速压缩之前测的；改 Rust 的情形换上快速压缩后同样省下约 1 分 15 秒。
+
+指纹最初把工作区改过的文件记成「暂存区 blob + 工作区内容」两行，提交之后只剩新的 blob 一行，内容没变指纹却变了，提交完第一次运行白白增量重编一次 Rust（实测 2.5 分钟）。现在每个路径只记一份内容（改过或未跟踪的取工作区内容，删掉的不记，其余取暂存区 blob），`installer_entry.ps1` 核对提交改动和提交删除之后都复用。
 
 本机打出的包缺省不能装在 Windows on Arm 上，要在 ARM 机器上验证时必须加 `-Arm64`，或者用 CI 的发布构建。指纹排除了 `platforms/` 下除上面三处以外的文件：将来如果有 crate 的构建脚本或 `include_*!` 读 `platforms/` 下别的文件，要把它加进 `Get-RustInputFingerprint` 的 `narrow` 列表，否则改了它不会触发重编。本机 Rust 产物的调试信息只有行号表，本机崩溃转储里看不到局部变量；要完整符号就用 `Build-Client.ps1` 直接构建。

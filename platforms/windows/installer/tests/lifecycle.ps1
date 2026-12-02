@@ -32,6 +32,11 @@ $initialize = Get-Block 'function InitializeSetup: Boolean;' 'WebView2Version :=
 if (-not [regex]::IsMatch($initialize, '(?s)#ifndef HasArm64Tip.*?if IsArm64 then.*?Result := False;\s*exit;.*?#endif')) {
     throw 'A package without the Arm64X TIP does not refuse Windows on Arm'
 }
+# 只有本机入口传 FastCompression；发布包（不传这个定义）必须仍是 lzma2。
+if (-not [regex]::IsMatch($script, '#ifdef FastCompression\s*Compression=lzma2/fast\s*#else\s*Compression=lzma2\s*#endif') -or
+    ([regex]::Matches($script, '(?m)^Compression=')).Count -ne 2) {
+    throw 'Release packages must keep lzma2; only the local FastCompression define may switch to lzma2/fast'
+}
 
 # ---- processes stopped before files are replaced or removed ----
 # 两种构建的安装器与 Server 必须选择相同的设置和面板入口；分别核对编译分支。现代分支另有 MSIME_WINDOWS_PANEL_HOST=native 时的原生面板宿主，它和缺省的 MSIME.exe 都随包安装；Win7 分支只有自己的原生面板。

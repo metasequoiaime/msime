@@ -92,7 +92,12 @@ DisableProgramGroupPage=yes
 OutputDir=Output
 OutputBaseFilename={#MyEditionInstallerBaseName}_v{#MyAppVersion}{#MyOutputSuffix}{#MyWindowsSuffix}
 SetupIconFile={#MySourceRoot}\MetasequoiaIME.ico
+; 本机测试包（Compile-Installer.ps1 -FastCompression）换快速档：压缩从 1 分半降到十几秒，安装包大约大四分之一。发布包保持 lzma2。
+#ifdef FastCompression
+Compression=lzma2/fast
+#else
 Compression=lzma2
+#endif
 SolidCompression=yes
 ; 安装和卸载界面自动跟随 Windows 的浅色/深色模式。dynamic 是 Inno Setup 6.6 加的；Win7 包用 6.2.2 编译（见 release-windows7.yml），只用 modern。
 #if Ver >= EncodeVer(6, 6, 0)

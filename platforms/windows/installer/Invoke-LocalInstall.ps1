@@ -51,18 +51,24 @@ function Get-RustInputFingerprint {
     $broad = @('.', ':(exclude)platforms', ':(exclude).agents', ':(exclude)docs', ':(exclude).github', ':(exclude)*.md')
     # crates/client-services/build.rs 读 platforms/linux/build-revision.txt；Build-RustOutputs.ps1 和 ARM64 工具链文件决定怎么编。
     $narrow = @('platforms/windows/Build-RustOutputs.ps1', 'platforms/windows/cmake', 'platforms/linux/build-revision.txt')
+    # 每个路径只记一份内容：工作区改过或未跟踪的按工作区内容算，删掉的不记，其余取暂存区 blob。
+    # 这样把改动提交掉（内容不变）指纹也不变，不会白白重编一次 Rust。
+    $contents = [Collections.Generic.SortedDictionary[string, string]]::new([StringComparer]::Ordinal)
     foreach ($spec in @(, $broad) + @(, $narrow)) {
         $tracked = @(git -C $Root -c core.quotepath=false ls-files -s -- @spec)
         if ($LASTEXITCODE -ne 0) { return '' }
-        $lines.AddRange([string[]]$tracked)
+        foreach ($entry in $tracked) {
+            $meta, $path = $entry -split "`t", 2
+            $contents[$path] = ($meta -split ' ')[1]
+        }
         $changed = @(git -C $Root -c core.quotepath=false ls-files -m -o --exclude-standard -- @spec | Sort-Object -Unique)
         if ($LASTEXITCODE -ne 0) { return '' }
         foreach ($path in $changed) {
             $full = Join-Path $Root $path
-            $content = if (Test-Path -LiteralPath $full -PathType Leaf) { "$(git -C $Root hash-object -- $path)" } else { 'deleted' }
-            $lines.Add("worktree $content $path")
+            if (Test-Path -LiteralPath $full -PathType Leaf) { $contents[$path] = "$(git -C $Root hash-object -- $path)" } else { [void]$contents.Remove($path) }
         }
     }
+    foreach ($pair in $contents.GetEnumerator()) { $lines.Add("$($pair.Value) $($pair.Key)") }
     $bytes = [Text.Encoding]::UTF8.GetBytes(($lines -join "`n"))
     [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes))
 }
@@ -189,7 +195,7 @@ try {
         DesktopExecutable = 'target/windows-full/x64/bin/msime-client-settings.exe'
     }
     Invoke-InstallerStage (Join-Path $PSScriptRoot 'Sign-PackageBinaries-Local.ps1') @{}
-    Invoke-InstallerStage (Join-Path $PSScriptRoot 'Compile-Installer.ps1') @{ Light = $Light }
+    Invoke-InstallerStage (Join-Path $PSScriptRoot 'Compile-Installer.ps1') @{ Light = $Light; FastCompression = $true }
     Invoke-InstallerStage (Join-Path $PSScriptRoot 'Sign-Installer-Local.ps1') @{ Light = $Light }
     if ($NoInstall) {
         Write-Host '已按 -NoInstall 跳过安装，安装包在 platforms/windows/installer/Output'

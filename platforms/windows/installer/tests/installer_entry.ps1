@@ -20,7 +20,7 @@ try {
         $body = @'
 param($RepoRoot,$X64Dependencies,$X86Dependencies,$Generator,$TargetVersion,$NoticesDirectory,
       $DesktopResourcesDirectory,$ServerReleaseDirectory,$Tsf32ReleaseDirectory,$Tsf64ReleaseDirectory,$DesktopExecutable,$RustOutputs,
-      $Architecture,$OutputDirectory,$Parallel,[switch]$LocalDevelopment,[switch]$SkipArm64,[switch]$Light,[switch]$ServerUiAccess)
+      $Architecture,$OutputDirectory,$Parallel,[switch]$LocalDevelopment,[switch]$SkipArm64,[switch]$Light,[switch]$ServerUiAccess,[switch]$FastCompression)
 $global:InstallerProbeCalls.Add(@{ Stage = '@STAGE@'; Parameters = $PSBoundParameters })
 if ($global:InstallerProbeCalls.Count -eq $global:InstallerProbeFailAt) {
     if ($global:InstallerProbeExit) { exit 23 }
@@ -56,6 +56,8 @@ if ($global:InstallerProbeCalls.Count -eq $global:InstallerProbeFailAt) {
             $client.Parallel -ne [Environment]::ProcessorCount) {
             throw 'Local Client build defaults mismatch'
         }
+        # 本机测试包用快速压缩，发布构建不经过这个入口。
+        if (-not $global:InstallerProbeCalls[5].Parameters.FastCompression) { throw 'Local package lost fast compression' }
         if ($prepare.RepoRoot -ne $root -or $prepare.ServerReleaseDirectory -ne 'target/windows-full/x64/bin' -or
             $prepare.Tsf32ReleaseDirectory -ne 'target/windows-full/x86/bin' -or $prepare.TargetVersion -ne '2026.9.1') {
             throw 'Client build/staging arguments mismatch'
@@ -157,6 +159,10 @@ if ($global:InstallerProbeCalls.Count -eq $global:InstallerProbeFailAt) {
             @('uncommitted Rust change rebuilds', { [IO.File]::WriteAllText((Join-Path $root 'crates/engine/lib.rs'), 'fn b() {}') }, @{}, 2),
             @('rebuilt outputs reuse', { }, @{}, 0),
             @('new untracked Rust file rebuilds', { [IO.File]::WriteAllText((Join-Path $root 'crates/engine/new.rs'), 'fn c() {}') }, @{}, 2),
+            # 内容没变、只是把上面的改动提交掉，不该重编。
+            @('committing unchanged content reuses', { git @gitParameters add -A; git @gitParameters commit -q -m change }, @{}, 0),
+            @('uncommitted deletion rebuilds', { Remove-Item -LiteralPath (Join-Path $root 'crates/engine/new.rs') }, @{}, 2),
+            @('committing the deletion reuses', { git @gitParameters add -A; git @gitParameters commit -q -m delete }, @{}, 0),
             @('version change rebuilds', { }, @{ TargetVersion = '2026.9.2' }, 2),
             @('forced rebuild', { }, @{ TargetVersion = '2026.9.2'; RebuildRust = $true }, 2),
             @('missing output rebuilds', { Remove-Item -LiteralPath (Join-Path $root 'target/windows-rust/x86/msime_host_api_tip.dll') }, @{ TargetVersion = '2026.9.2' }, 2))
