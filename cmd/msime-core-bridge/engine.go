@@ -17,6 +17,7 @@ const engineEnvLibrary = "MSIME_ENGINE_LIB"
 type engineProviders struct {
 	e2eCodec           account.E2ECodec
 	scriptValidator    svc.ScriptModuleValidator
+	wubiCodesEngine    svc.WubiCodesEngine
 	voiceHotwords      svc.VoiceHotwordsEngine
 	dictionaryRequest  svc.DictionaryRequestEngine
 	dictionaryMutation svc.DictionaryMutationEngine
@@ -36,6 +37,7 @@ func engineOpen(lookupEnv func(string) (string, bool)) (engineProviders, error) 
 	return engineProviders{
 		e2eCodec:           selected,
 		scriptValidator:    selected,
+		wubiCodesEngine:    selected,
 		voiceHotwords:      &engineVoiceHotwords{selected: selected},
 		dictionaryRequest:  selected,
 		dictionaryMutation: selected,
