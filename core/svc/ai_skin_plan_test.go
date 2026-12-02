@@ -7,7 +7,7 @@ import (
 	"msime/core/wire"
 )
 
-func TestAiSkinPlanOperationsKeepRustErrorBoundaries(t *testing.T) {
+func TestAiSkinPlanOperationsUseGoErrorBoundaries(t *testing.T) {
 	c := wire.New(wire.Options{})
 	defer c.Close()
 	aiSkinPlanRegister(c, &Deps{})
