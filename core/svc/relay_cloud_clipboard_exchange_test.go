@@ -112,6 +112,11 @@ func TestRelayCloudClipboardExchangeKeepsWebDAVOnRust(t *testing.T) {
 	fallback := &relayCloudClipboardExchangeRustFake{}
 	params := []byte(`{"backend":"webdav","url":"https://dav.example.test/dav","username":"synthetic","password":"synthetic","directory":"/synthetic","method":"GET","path":"/v1/users/me/clipboard"}`)
 	raw := relayCloudClipboardExchange(&Request{Ctx: context.Background(), Method: "relay_cloud_clipboard_exchange", Params: params}, &Deps{Rust: fallback})
+	if string(raw) != `{"error":"relay_unavailable","ok":false}` || fallback.params != nil {
+		t.Fatalf("missing WebDAV network = %s, params = %s", raw, fallback.params)
+	}
+	fallback.params = nil
+	raw = relayCloudClipboardExchange(&Request{Ctx: context.Background(), Method: "relay_cloud_clipboard_exchange", Params: params}, &Deps{Network: &netx.Service{}, Rust: fallback})
 	if string(raw) != `{"ok":true,"value":{"owner":"rust"}}` || string(fallback.params) != string(params) {
 		t.Fatalf("response = %s, params = %s", raw, fallback.params)
 	}

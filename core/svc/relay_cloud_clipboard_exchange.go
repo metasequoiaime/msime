@@ -70,6 +70,9 @@ func relayCloudClipboardExchange(r *Request, d *Deps) []byte {
 		if !prefs.ValidRelayURL(request.URL) || !prefs.ValidWebDavUsername(*request.Username) || !prefs.ValidWebDavPassword(*request.Password) {
 			return Err("relay_not_configured", nil)
 		}
+		if d.Network == nil {
+			return Err("relay_unavailable", nil)
+		}
 		return relayCloudClipboardExchangeRust(r, d.Rust)
 	}
 	if !prefs.ValidRelayURL(request.URL) || request.Token == nil || !prefs.ValidRelayToken(*request.Token) {
