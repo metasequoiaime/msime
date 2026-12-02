@@ -94,7 +94,7 @@ func voiceLocalModelInstall(r *Request, d *Deps) []byte {
 			return Err("local_model_invalid_mirror", nil)
 		}
 		if d.Network == nil {
-			return voiceLocalModelInstallRust(r, d.Rust)
+			return Err("local_model_network: network unavailable", nil)
 		}
 		client, err := d.Network.Client(netx.Profile{UserAgent: "msime/nsgo", HTTPSOnly: true, RedirectLimit: 0})
 		if err != nil {
