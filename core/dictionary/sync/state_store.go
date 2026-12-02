@@ -50,6 +50,27 @@ func (file *StateFile) RekeyState(epoch, seq uint64, head string, key DataKey, g
 	return nil
 }
 
+// RestartState 写回以本机词库重建后的新 lineage 和共享账本。
+func (file *StateFile) RestartState(state CaptureState, generation uint64, lineage string) error {
+	if file == nil || file.raw.Ledger == nil || !ValidLowerHex(state.Head, 64) || !ValidLowerHex(lineage, 32) || state.KeyID == "" {
+		return errors.New("invalid dictionary sync restart state")
+	}
+	file.Capture = state
+	file.raw.Clock = state.Clock.Last
+	file.raw.Outbox = encodeOutbox(state.Outbox)
+	file.raw.Applied = encodeApplied(state.Applied)
+	file.raw.Unappliable = encodeUnappliable(state.Unappliable)
+	file.raw.Retire = nil
+	file.raw.Guard = nil
+	ledger := file.raw.Ledger
+	ledger.Epoch, ledger.Seq, ledger.Head = state.Epoch, state.Seq, state.Head
+	ledger.Events, ledger.Bytes = 0, 0
+	ledger.Sealed = nil
+	ledger.KeyID, ledger.Generation, ledger.Lineage = state.KeyID, generation, lineage
+	ledger.Replica = encodePersistedReplica(state.Replica)
+	return nil
+}
+
 func encodePersistedReplica(replica Replica) *persistedReplica {
 	writers := make([]string, 0)
 	seen := make(map[string]struct{})
