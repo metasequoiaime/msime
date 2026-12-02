@@ -45,7 +45,7 @@ func resourcePackAdopt(r *Request, rust router.Caller) []byte {
 	if !resources.KnownResourcePack(request.Pack) {
 		return Err("resource_pack_unknown", nil)
 	}
-	if _, ok := resources.ResourcePackSet(request.Pack); !ok {
+	if _, ok := resources.ResourcePackVerificationSet(request.Pack); !ok {
 		if rust == nil {
 			return Err("resource_pack_unknown", nil)
 		}

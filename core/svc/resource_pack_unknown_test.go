@@ -3,6 +3,7 @@ package svc
 import (
 	"context"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -58,6 +59,16 @@ func TestResourcePackRemoveVoiceRuntimeUsesGo(t *testing.T) {
 	rust := &resourcePackUnknownRustRecorder{}
 	raw := resourcePackRemove(&Request{Ctx: context.Background(), Method: "resource_pack_remove", Params: []byte(`{"state_root":"` + state + `","pack":"voice-runtime"}`)}, rust)
 	if string(raw) != `{"ok":true,"value":{"removed":false}}` || rust.calls != 0 {
+		t.Fatalf("response=%s, Rust calls=%d", raw, rust.calls)
+	}
+}
+
+func TestResourcePackAdoptVoiceRuntimeUsesGo(t *testing.T) {
+	state := t.TempDir()
+	source := t.TempDir()
+	rust := &resourcePackUnknownRustRecorder{}
+	raw := resourcePackAdopt(&Request{Ctx: context.Background(), Method: "resource_pack_adopt", Params: []byte(`{"state_root":"` + state + `","pack":"voice-runtime","source":"` + source + `"}`)}, rust)
+	if !strings.Contains(string(raw), "local_model_import_missing") || rust.calls != 0 {
 		t.Fatalf("response=%s, Rust calls=%d", raw, rust.calls)
 	}
 }

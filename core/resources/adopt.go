@@ -29,7 +29,7 @@ var (
 
 // AdoptResourcePack 将直接 ResourceSet 锁格式的文件从 source_dir 原子收编到资源包目录。
 func AdoptResourcePack(stateRoot, pack, sourceDir string) (string, error) {
-	set, ok := ResourcePackSet(pack)
+	set, ok := ResourcePackVerificationSet(pack)
 	if !ok {
 		return "", ErrResourcePackUnknown
 	}
