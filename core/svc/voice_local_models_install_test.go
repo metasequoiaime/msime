@@ -67,13 +67,13 @@ func TestVoiceLocalModelInstallTreatsEmptyFilesAsLocalImport(t *testing.T) {
 }
 
 func TestVoiceLocalModelCancelReturnsGoStateWithoutRust(t *testing.T) {
-	raw := voiceLocalModelCancel(&Request{Ctx: context.Background(), Method: "voice_local_model_cancel", Params: []byte(`null`)}, nil)
+	raw := voiceLocalModelCancel(&Request{Ctx: context.Background(), Method: "voice_local_model_cancel", Params: []byte(`null`)})
 	if string(raw) != `{"ok":true,"value":false}` {
 		t.Fatalf("cancel = %s", raw)
 	}
 }
 
-func TestVoiceLocalModelCancelDoesNotReplayAGoTaskInRust(t *testing.T) {
+func TestVoiceLocalModelCancelDoesNotFallBackToRust(t *testing.T) {
 	started := make(chan struct{})
 	done := make(chan error, 1)
 	go func() {
@@ -85,10 +85,9 @@ func TestVoiceLocalModelCancelDoesNotReplayAGoTaskInRust(t *testing.T) {
 		done <- err
 	}()
 	<-started
-	rust := &voiceLocalModelInstallRustRecorder{}
-	raw := voiceLocalModelCancel(&Request{Ctx: context.Background(), Method: "voice_local_model_cancel", Params: []byte(`{"id":"x-asr-zh-en-streaming"}`)}, rust)
-	if string(raw) != `{"ok":true,"value":true}` || rust.calls != 0 {
-		t.Fatalf("cancel = %s, Rust calls = %d", raw, rust.calls)
+	raw := voiceLocalModelCancel(&Request{Ctx: context.Background(), Method: "voice_local_model_cancel", Params: []byte(`{"id":"x-asr-zh-en-streaming"}`)})
+	if string(raw) != `{"ok":true,"value":true}` {
+		t.Fatalf("cancel = %s", raw)
 	}
 	if err := <-done; err != voice.ErrLocalModelCancelled {
 		t.Fatalf("network task error = %v", err)
