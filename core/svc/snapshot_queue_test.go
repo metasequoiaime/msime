@@ -187,6 +187,28 @@ func TestSnapshotQueueGoBoundaryPublishesStateVersionWithEngine(t *testing.T) {
 	}
 }
 
+func TestSnapshotQueueGoBoundaryPublishesStateVersionWithStandaloneReader(t *testing.T) {
+	directory := t.TempDir()
+	version := "local-v1:legacy:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+	stateData, err := sjson.Marshal(snapshot.State{Version: 1, Request: &snapshot.Request{
+		ID: uuid.New(), AccountID: "account-synthetic", CloudRevision: 1,
+		ExpectedLocalVersion: version, FileSHA256: strings.Repeat("a", 64), Status: snapshot.StatusQueued,
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(directory, "state.json"), stateData, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	snapshotQueueRegister(c, &Deps{SnapshotVersionReader: snapshotQueueProcessorFake{}})
+	raw, err := c.Call(context.Background(), "snapshot_queue", []byte(`{"operation":"state","directory":"`+directory+`","options":{}}`))
+	if err != nil || !strings.Contains(string(raw), `"localVersion":"`+version+`"`) || !strings.Contains(string(raw), `"status":"queued"`) {
+		t.Fatalf("response = %s, err=%v", raw, err)
+	}
+}
+
 func TestSnapshotQueueGoBoundaryProcessesIdleQueueWithoutEngineWork(t *testing.T) {
 	directory := t.TempDir()
 	c := wire.New(wire.Options{})

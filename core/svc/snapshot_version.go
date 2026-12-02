@@ -33,10 +33,16 @@ func snapshotVersion(r *Request, d *Deps) []byte {
 	if sjson.Unmarshal(r.Params, &options) != nil || options == nil {
 		return Err("invalid snapshot buffer", nil)
 	}
-	if d.SnapshotProcessor == nil {
+	var reader SnapshotVersionReader
+	if d.SnapshotProcessor != nil {
+		reader = d.SnapshotProcessor
+	} else {
+		reader = d.SnapshotVersionReader
+	}
+	if reader == nil {
 		return Err("snapshot version unavailable", nil)
 	}
-	version, err := d.SnapshotProcessor.PreviewLocalVersion(r.Params)
+	version, err := reader.PreviewLocalVersion(r.Params)
 	if err != nil {
 		return Err("snapshot version unavailable", nil)
 	}

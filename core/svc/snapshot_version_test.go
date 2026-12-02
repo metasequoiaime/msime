@@ -22,6 +22,17 @@ func TestSnapshotVersionUsesInjectedProcessor(t *testing.T) {
 	}
 }
 
+func TestSnapshotVersionUsesStandaloneReaderWithoutProcessor(t *testing.T) {
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	snapshotVersionRegister(c, &Deps{SnapshotVersionReader: snapshotQueueProcessorFake{}})
+	raw, err := c.Call(context.Background(), "snapshot_version", []byte(`{"resources":"/synthetic/resources","user_data":"/synthetic/user","cache":"/synthetic/cache","dictionaries":"/synthetic/dictionaries"}`))
+	want := `{"ok":true,"value":{"generation":"legacy","version":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}}`
+	if err != nil || string(raw) != want {
+		t.Fatalf("response = %s, err=%v", raw, err)
+	}
+}
+
 func TestSnapshotVersionPathsAcceptsOlderOptions(t *testing.T) {
 	root := t.TempDir()
 	want := snapshot.VersionPaths{
