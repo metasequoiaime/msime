@@ -8696,6 +8696,54 @@ private:
     return stage;
   }
 
+  // 横排、竖排两块候选样例（共享页的 skinCandidateStages，flex-wrap）：卡片放得下就并排，放不下把第二块换到第一块下面，两块都不裁切。`row` 里排好的几块搬进一个两行两列、都按内容定大小的 Grid；Grid 横向撑满预览面，宽度变了时按两块的自然宽度重新摆，摆法变了就让轮播重量卡片高度。
+  Grid wrap_candidate_stages(StackPanel const &row) {
+    std::vector<UIElement> items;
+    for (auto const &child : row.Children())
+      items.push_back(child);
+    row.Children().Clear();
+    Grid grid;
+    for (int i = 0; i < 2; ++i) {
+      ColumnDefinition column;
+      column.Width(GridLength{1, GridUnitType::Auto});
+      grid.ColumnDefinitions().Append(column);
+      RowDefinition line;
+      line.Height(GridLength{1, GridUnitType::Auto});
+      grid.RowDefinitions().Append(line);
+    }
+    for (size_t i = 0; i < items.size(); ++i) {
+      Grid::SetColumn(items[i].as<FrameworkElement>(), static_cast<int32_t>(std::min<size_t>(i, 1)));
+      grid.Children().Append(items[i]);
+    }
+    if (items.size() < 2)
+      return grid;
+    grid.SizeChanged([this, weak_first = make_weak(items[0].as<FrameworkElement>()),
+                      weak_second = make_weak(items[1].as<FrameworkElement>())](
+                         Inspectable const &, SizeChangedEventArgs const &args) {
+      if (args.NewSize().Width == args.PreviousSize().Width)
+        return;
+      auto first = weak_first.get();
+      auto second = weak_second.get();
+      if (!first || !second)
+        return;
+      const Windows::Foundation::Size natural{static_cast<float>(INFINITY),
+                                              static_cast<float>(INFINITY)};
+      first.Measure(natural);
+      second.Measure(natural);
+      const bool beside =
+          first.DesiredSize().Width + second.DesiredSize().Width <= args.NewSize().Width;
+      const int32_t line = beside ? 0 : 1;
+      const int32_t column = beside ? 1 : 0;
+      if (Grid::GetRow(second) == line && Grid::GetColumn(second) == column)
+        return;
+      Grid::SetRow(second, line);
+      Grid::SetColumn(second, column);
+      if (theme_carousel_remeasure_)
+        (*theme_carousel_remeasure_)();
+    });
+    return grid;
+  }
+
   // 卡片头右侧的小按钮（共享页的 `skinPreviewSwitch`）：24 高、6 圆角、细描边、透明底、11 DIP 的次要色字，悬停和按下铺中性底色、字换正文色。底色、字色和描边走模板资源，模板的视觉状态才不会把它盖回系统色。
   Button card_action(std::wstring const &label, std::function<void()> click) {
     Button button;
@@ -8944,7 +8992,7 @@ private:
     samples.Children().Append(skin_stage(make_skin_sample(plain, candidate, false)));
     samples.Children().Append(skin_stage(make_skin_sample(plain, candidate, true)));
     stages.Children().Clear();
-    stages.Children().Append(samples);
+    stages.Children().Append(wrap_candidate_stages(samples));
     stages.Children().Append(
         skin_stage(make_toolbar_sample(msime::windows::toolbar_palette(candidate), false)));
   }
@@ -9185,6 +9233,15 @@ private:
             (*refresh)();
           });
     }
+    theme_carousel_remeasure_ = std::make_shared<std::function<void()>>(
+        [weak_sync = std::weak_ptr<std::function<void()>>(sync), cards] {
+          const auto refresh = weak_sync.lock();
+          if (!refresh)
+            return;
+          for (const auto &card : cards)
+            card->width = -1;
+          (*refresh)();
+        });
     (*sync)();
     page.Children().Append(section);
   }
@@ -9705,7 +9762,7 @@ private:
       samples.Children().Append(skin_stage(make_skin_sample(skin, theme, true)));
     }
     StackPanel stages;
-    stages.Children().Append(samples);
+    stages.Children().Append(wrap_candidate_stages(samples));
     stages.Children().Append(
         skin_stage(make_toolbar_sample(msime::windows::toolbar_palette(theme), false)));
     return stages;
@@ -28816,6 +28873,8 @@ private:
   // 主题轮播：正在显示的卡片的 key（`theme:<id>` 或 `package:<id>`）和序号，以及上次画页面时选中的卡片的 key，见 add_theme_carousel。
   std::wstring theme_carousel_key_;
   size_t theme_carousel_at_ = 0;
+  // 作废这次轮播所有卡片的缓存高度并重新定 FlipView 的高度，见 add_theme_carousel；卡片里的候选样例换行或并排以后调（wrap_candidate_stages）。
+  std::shared_ptr<std::function<void()>> theme_carousel_remeasure_;
   // 轮播卡片的复用缓存（key 同上），见 theme_card。reuse_theme_cards_ 是排着的那次重画只为卡片选择（queue_card_refresh），reusing_theme_cards_ 是正在画的这一页可以复用。
   std::map<std::wstring, std::shared_ptr<ThemeCard>> theme_cards_;
   bool reuse_theme_cards_ = false;
