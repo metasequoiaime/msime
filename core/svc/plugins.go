@@ -111,10 +111,11 @@ func pluginsRequestCall(r *Request, d *Deps) []byte {
 		return pluginsRust(r, d.Rust)
 	case "import":
 		var action pluginsImport
-		if sjson.Unmarshal(request.Action, &action) == nil && action.Operation == operation.Operation && pathtrust.IsAbs(action.Source) {
-			if response, handled := pluginsImportGo(&request, action.Source, d.ScriptModuleValidator); handled {
-				return response
-			}
+		if sjson.Unmarshal(request.Action, &action) != nil || action.Operation != operation.Operation || !pathtrust.IsAbs(action.Source) {
+			return Err("invalid", nil)
+		}
+		if response, handled := pluginsImportGo(&request, action.Source, d.ScriptModuleValidator); handled {
+			return response
 		}
 		return pluginsRust(r, d.Rust)
 	case "load_mentions":
@@ -137,10 +138,10 @@ func pluginsRequestCall(r *Request, d *Deps) []byte {
 		return pluginsRemoveGo(request.StateRoot, action.Kind, action.ID)
 	case "import_helpcode_table":
 		var action pluginsImportHelpcodeTable
-		if sjson.Unmarshal(request.Action, &action) == nil && action.Operation == operation.Operation {
-			return pluginsImportHelpcodeTableGo(request.StateRoot, action.FileName, action.Text)
+		if sjson.Unmarshal(request.Action, &action) != nil || action.Operation != operation.Operation {
+			return Err("invalid", nil)
 		}
-		return pluginsRust(r, d.Rust)
+		return pluginsImportHelpcodeTableGo(request.StateRoot, action.FileName, action.Text)
 	case "authoring_save":
 		var action pluginsAuthoringSave
 		if Parse(request.Action, &action) != nil || action.Operation != operation.Operation {

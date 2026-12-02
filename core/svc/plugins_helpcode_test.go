@@ -72,3 +72,14 @@ func TestPluginsImportHelpcodeTableRejectsInvalidTextBeforeStorage(t *testing.T)
 		t.Fatalf("invalid import created storage: %v", err)
 	}
 }
+
+func TestPluginsImportHelpcodeMalformedActionDoesNotUseRust(t *testing.T) {
+	rust := &pluginsRemoveRustRecorder{}
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	pluginsRegister(c, &Deps{Rust: rust})
+	raw, err := c.Call(context.Background(), "plugins", []byte(`{"state_root":"/synthetic","action":{"operation":"import_helpcode_table","file_name":1}}`))
+	if err != nil || string(raw) != `{"error":"invalid","ok":false}` || rust.called {
+		t.Fatalf("response=%s err=%v rust=%v", raw, err, rust.called)
+	}
+}

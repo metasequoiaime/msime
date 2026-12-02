@@ -86,6 +86,17 @@ func TestPluginsImportRoutesDirectoryAndZipThroughGo(t *testing.T) {
 	}
 }
 
+func TestPluginsImportMalformedActionDoesNotUseRust(t *testing.T) {
+	fallback := &pluginsRemoveRustRecorder{}
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	pluginsRegister(c, &Deps{Rust: fallback})
+	raw, err := c.Call(context.Background(), "plugins", []byte(`{"state_root":"/synthetic","action":{"operation":"import","source":1}}`))
+	if err != nil || string(raw) != `{"error":"invalid","ok":false}` || fallback.called {
+		t.Fatalf("response=%s err=%v fallback=%v", raw, err, fallback.called)
+	}
+}
+
 func TestPluginsImportReplacesWholePackAndKeepsOldPackOnInvalidInput(t *testing.T) {
 	state := t.TempDir()
 	old := filepath.Join(state, "plugins", "effect", "synthetic")
