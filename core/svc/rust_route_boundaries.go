@@ -132,6 +132,9 @@ func dictionarySyncBoundary(r *Request, d *Deps) []byte {
 	if sjson.Unmarshal(request.Action, &action) == nil && action.Operation == "probe" {
 		return dictionarySyncProbe(r, d.Network, request.AccountDirectory, action)
 	}
+	if dictionarySyncNotConfigured(request) {
+		return Err(dictionarysync.ErrorNotConfigured, nil)
+	}
 	if action.Operation == "status" {
 		if answer, handled := dictionarySyncEmptyStatus(request); handled {
 			return answer
@@ -203,6 +206,14 @@ func dictionarySyncBoundary(r *Request, d *Deps) []byte {
 		return Err(wire.CodeHostUnavailable, nil)
 	}
 	return answer
+}
+
+func dictionarySyncNotConfigured(request dictionarySyncBoundaryRequest) bool {
+	var options dictionaryHostOptions
+	if serde.Parse(request.HostOptions, &options) != nil || options.APIVersion != 1 || options.Preferences.Validate() != nil {
+		return false
+	}
+	return options.Preferences.DictionarySyncWebDav.IsZero()
 }
 
 func rustJSONBoundary(r *Request, rust router.Caller, limit int, invalid string) []byte {
