@@ -633,18 +633,25 @@ pub(crate) fn remove_installed(
         // 目录里有别的进程正映射着的文件（输入法在每个装了它的进程里映射 `.gram`）时，Windows 不允许改名这个目录，也不允许删除被映射的文件，但允许把目录里的文件一个个改名走：映射跟着文件，改名不动它的字节。
         match fs::rename(&target, &aside) {
             Ok(()) => {}
-            Err(error) if pack_files_are_in_use(&error) => {
+            // 只有目录才逐文件挪：包目录里是平铺的文件，单个文件被占用时没有「逐文件」可言，照旧报原来的错误。
+            Err(error) if target_is_dir && pack_files_are_in_use(&error) => {
                 fs::create_dir(&aside)?;
                 move_pack_files_aside(&target, &aside)?;
                 let _ = fs::remove_dir(&target);
             }
             Err(error) => return Err(error.into()),
         }
-        // 仍被映射着的旧文件删不掉（`ERROR_USER_MAPPED_FILE`），留着给下次卸载或安装的 `remove_leftovers`，等映射松手后清掉。
+        // 仍被映射着的旧文件删不掉（`ERROR_USER_MAPPED_FILE`），留着给下次卸载或安装的 `remove_leftovers`，等映射松手后清掉；别的删除失败照旧报出来，不让真正的权限问题静默留在盘上。
         if target_is_dir {
-            let _ = fs::remove_dir_all(&aside);
-        } else {
-            let _ = fs::remove_file(&aside);
+            if let Err(error) = fs::remove_dir_all(&aside) {
+                if !pack_files_are_in_use(&error) {
+                    return Err(error.into());
+                }
+            }
+        } else if let Err(error) = fs::remove_file(&aside) {
+            if !pack_files_are_in_use(&error) {
+                return Err(error.into());
+            }
         }
     }
     Ok(true)
@@ -1688,6 +1695,8 @@ fn publish_by_path(root: &Path, id: &str, staged: &Path) -> Result<PathBuf, Loca
 /// 发布时目录改不了名（里面有别的进程正映射着的文件）就逐文件换：把暂存目录里的新文件改名到原名，同名旧文件先改名成 `<name>.old-<uuid>` 留着。任何一步失败按相反顺序改回去，模型目录和暂存目录都回到原样。
 ///
 /// 只改名，不打开旧文件写入：已经打开的映射照旧读原来的字节。清单最后换——`installed_file` 和资源包列表都看它判断装没装完。旧文件仍被映射时删不掉，留给下次安装的 [`remove_leftovers`]。
+///
+/// 前提是同一个 `id` 的文件集合稳定（现在是：每个资源包就是平铺的几个固定文件名加清单，`artifacts` 里钉死）。旧安装里有、这次没交换的文件不会被删，改成内容寻址或给包加文件之前要在这里补上清理。
 #[cfg(not(unix))]
 fn replace_pack_files_by_path(target: &Path, staged: &Path) -> Result<(), LocalModelError> {
     let mut names: Vec<std::ffi::OsString> = fs::read_dir(staged)?
