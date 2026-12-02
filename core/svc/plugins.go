@@ -121,13 +121,13 @@ func pluginsRequestCall(r *Request, d *Deps) []byte {
 	case "load_mentions":
 		var action pluginsMentionsLoad
 		if sjson.Unmarshal(request.Action, &action) != nil || action.Operation != operation.Operation {
-			return pluginsRust(r, d.Rust)
+			return Err("invalid", nil)
 		}
 		return pluginsLoadMentions(request.StateRoot)
 	case "save_mentions":
 		var action pluginsMentionsSave
 		if sjson.Unmarshal(request.Action, &action) != nil || action.Operation != operation.Operation {
-			return pluginsRust(r, d.Rust)
+			return Err("invalid", nil)
 		}
 		return pluginsSaveMentions(request.StateRoot, action.Entries)
 	case "remove":
