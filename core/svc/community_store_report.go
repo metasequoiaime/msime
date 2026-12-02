@@ -1,14 +1,9 @@
 package svc
 
 import (
-	"context"
-	"encoding/json"
-
 	"msime/core/account"
 	"msime/core/base/serde"
 	"msime/core/base/sjson"
-	"msime/core/router"
-	"msime/core/wire"
 )
 
 type communityStoreReportAction struct {
@@ -111,65 +106,6 @@ func communityStoreModeration(r *Request, d *Deps, raw []byte, store uint64) []b
 		return OK(nil)
 	}
 	return OK(value)
-}
-
-type communityStoreAccess struct {
-	AccessToken string `json:"access_token"`
-	UserID      string `json:"user_id"`
-	Anonymous   bool   `json:"anonymous"`
-}
-
-func communityStoreAccessToken(ctx context.Context, rust router.Caller, store uint64, rejected *string) (account.SharedAccessToken, error) {
-	var zero account.SharedAccessToken
-	if rust == nil || store == 0 {
-		return zero, account.Unavailable
-	}
-	request := map[string]any{"session_store": store}
-	if rejected != nil {
-		request["rejected_token"] = *rejected
-	}
-	params, err := json.Marshal(request)
-	if err != nil {
-		return zero, account.Invalid
-	}
-	answer, err := rust.Call(ctx, "account_access_token", params)
-	if err != nil {
-		return zero, account.Unavailable
-	}
-	envelope, err := wire.ParseEnvelope(answer)
-	if err != nil || !envelope.OK {
-		if err == nil {
-			return zero, account.Error(envelope.Err.Code)
-		}
-		return zero, account.Unavailable
-	}
-	var access communityStoreAccess
-	if json.Unmarshal(envelope.Value, &access) != nil || access.AccessToken == "" || access.UserID == "" {
-		return zero, account.Unavailable
-	}
-	return account.SharedAccessToken{AccessToken: access.AccessToken, UserID: access.UserID, Anonymous: access.Anonymous}, nil
-}
-
-func communityStoreEnsureAnonymous(ctx context.Context, rust router.Caller, store uint64) error {
-	if rust == nil || store == 0 {
-		return account.Unavailable
-	}
-	params, err := json.Marshal(map[string]any{"session_store": store, "action": map[string]string{"operation": "ensure_anonymous"}})
-	if err != nil {
-		return account.Invalid
-	}
-	answer, err := rust.Call(ctx, "account", params)
-	if err != nil {
-		return account.Unavailable
-	}
-	envelope, err := wire.ParseEnvelope(answer)
-	if err != nil || !envelope.OK {
-		if err == nil {
-			return account.Error(envelope.Err.Code)
-		}
-		return account.Unavailable
-	}
-	return nil
 }
 
 func communityStoreReportError(err error) []byte {
