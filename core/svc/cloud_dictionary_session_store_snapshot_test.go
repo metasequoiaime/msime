@@ -212,6 +212,7 @@ func TestCloudDictionarySnapshotRestoreFileUsesGoForSessionStore(t *testing.T) {
 		case "PUT /v1/users/me/dictionary/snapshot?revision=11":
 			data, _ := io.ReadAll(r.Body)
 			uploaded = string(data) == backup
+			w.Header().Set("Content-Type", "application/json")
 			_, _ = io.WriteString(w, `{"revision":12,"reset":true}`)
 		default:
 			t.Fatalf("unexpected restore request: %s %s", r.Method, r.URL.RequestURI())
