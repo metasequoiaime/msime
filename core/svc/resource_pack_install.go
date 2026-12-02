@@ -76,6 +76,40 @@ func resourcePackInstall(r *Request, d *Deps) []byte {
 	_ = channel
 	_, direct := resources.ResourcePackSet(request.Pack)
 	if !direct {
+		if request.Pack == "voice-runtime" && len(request.Files) == 0 {
+			if d.Network == nil {
+				return Err("local_model_network: network unavailable", nil)
+			}
+			client, err := d.Network.Client(netx.Profile{UserAgent: "msime/nsgo", HTTPSOnly: true, RedirectLimit: 0})
+			if err != nil {
+				return resourcePackInstallError(err)
+			}
+			defer client.Close()
+			progress := func(stage string, downloaded, total uint64) {
+				if r.Job != nil {
+					r.Job.Progress(map[string]any{"phase": stage, "done": downloaded, "total": total})
+				}
+			}
+			path, err := resources.ImportResourcePackArchiveFromNetwork(r.Ctx, request.StateRoot, request.Pack, func(ctx context.Context, url string) (io.ReadCloser, error) {
+				req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+				if err != nil {
+					return nil, err
+				}
+				response, err := client.Do(req)
+				if err != nil {
+					return nil, err
+				}
+				if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {
+					response.Body.Close()
+					return nil, fmt.Errorf("resource pack download returned HTTP %d", response.StatusCode)
+				}
+				return response.Body, nil
+			}, progress)
+			if err != nil {
+				return resourcePackInstallError(err)
+			}
+			return OK(map[string]string{"path": path})
+		}
 		if request.Pack == "ocr-module-android" && len(request.Files) > 0 {
 			progress := func(stage string, downloaded, total uint64) {
 				if r.Job != nil {
