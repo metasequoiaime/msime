@@ -19,6 +19,7 @@ type engineProviders struct {
 	e2eCodec             account.E2ECodec
 	scriptValidator      svc.ScriptModuleValidator
 	wubiCodesEngine      svc.WubiCodesEngine
+	emojiCatalogEngine   svc.EmojiCatalogEngine
 	dictionaryHansEngine svc.DictionaryHansEngine
 	voiceHotwords        svc.VoiceHotwordsEngine
 	dictionaryRequest    svc.DictionaryRequestEngine
@@ -40,6 +41,7 @@ func engineOpen(lookupEnv func(string) (string, bool)) (engineProviders, error) 
 		e2eCodec:             selected,
 		scriptValidator:      selected,
 		wubiCodesEngine:      selected,
+		emojiCatalogEngine:   &engineEmojiCatalog{selected: selected},
 		dictionaryHansEngine: &engineDictionaryHans{selected: selected},
 		voiceHotwords:        &engineVoiceHotwords{selected: selected},
 		dictionaryRequest:    selected,
@@ -55,6 +57,12 @@ func engineOpen(lookupEnv func(string) (string, bool)) (engineProviders, error) 
 			return lease, nil
 		},
 	}, nil
+}
+
+type engineEmojiCatalog struct{ selected *engine.Engine }
+
+func (adapter *engineEmojiCatalog) EmojiCatalog(request []byte, resources string) (json.RawMessage, error) {
+	return adapter.selected.EmojiCatalog(json.RawMessage(request), resources)
 }
 
 type engineDictionaryHans struct{ selected *engine.Engine }
