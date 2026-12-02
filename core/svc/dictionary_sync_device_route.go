@@ -179,8 +179,11 @@ func dictionarySyncInitialDevices(r *Request, d *Deps, request dictionarySyncBou
 }
 
 func dictionarySyncReject(r *Request, d *Deps, request dictionarySyncBoundaryRequest, deviceID string) ([]byte, bool) {
-	if d == nil || d.Network == nil || dictionarySyncKeystoreMissingOrInvalid(request) || !dictionarySyncOptionsConfigured(request) {
+	if !dictionarySyncOptionsConfigured(request) || dictionarySyncKeystoreMissingOrInvalid(request) {
 		return nil, false
+	}
+	if d == nil || d.Network == nil {
+		return Err(dictionarysync.ErrorUnavailable, nil), true
 	}
 	var options dictionaryHostOptions
 	if serde.Parse(request.HostOptions, &options) != nil {
@@ -195,22 +198,28 @@ func dictionarySyncReject(r *Request, d *Deps, request dictionarySyncBoundaryReq
 	defer lock.Release()
 	store, err := webdav.NewDictionaryStore(d.Network, relay, options.Preferences.DictionarySyncWebDav.Username, options.Preferences.DictionarySyncWebDav.Password)
 	if err != nil {
-		return nil, false
+		return Err(dictionarysync.ProbeErrorCode(webdavErrorCode(err)), nil), true
 	}
 	defer store.Close()
 	data, err := dictionarysync.RejectKeyringDevice(dictionarySyncWebDAVKeyringRemote{ctx: r.Ctx, store: store}, relay, space, deviceID)
 	if errors.Is(err, dictionarysync.ErrKeyringNotFound) {
 		return Err("not_found", nil), true
 	}
-	if err != nil || dictionarysync.WriteCachedKeyring(request.AccountDirectory, data) != nil {
-		return nil, false
+	if err != nil {
+		return Err(dictionarySyncKeyringErrorCode(err), nil), true
+	}
+	if err := dictionarysync.WriteCachedKeyring(request.AccountDirectory, data); err != nil {
+		return Err(dictionarysync.ErrorStorage, nil), true
 	}
 	return dictionarySyncDevicesFromCache(request)
 }
 
 func dictionarySyncApprove(r *Request, d *Deps, request dictionarySyncBoundaryRequest, deviceID string) ([]byte, bool) {
-	if d == nil || d.Network == nil || dictionarySyncKeystoreMissingOrInvalid(request) || !dictionarySyncOptionsConfigured(request) {
+	if !dictionarySyncOptionsConfigured(request) || dictionarySyncKeystoreMissingOrInvalid(request) {
 		return nil, false
+	}
+	if d == nil || d.Network == nil {
+		return Err(dictionarysync.ErrorUnavailable, nil), true
 	}
 	var options dictionaryHostOptions
 	if serde.Parse(request.HostOptions, &options) != nil {
@@ -229,7 +238,7 @@ func dictionarySyncApprove(r *Request, d *Deps, request dictionarySyncBoundaryRe
 	defer lock.Release()
 	store, err := webdav.NewDictionaryStore(d.Network, relay, options.Preferences.DictionarySyncWebDav.Username, options.Preferences.DictionarySyncWebDav.Password)
 	if err != nil {
-		return nil, false
+		return Err(dictionarysync.ProbeErrorCode(webdavErrorCode(err)), nil), true
 	}
 	defer store.Close()
 	data, err := dictionarysync.ApproveKeyringDevice(dictionarySyncWebDAVKeyringRemote{ctx: r.Ctx, store: store}, relay, space, deviceID, keystore)
@@ -239,8 +248,11 @@ func dictionarySyncApprove(r *Request, d *Deps, request dictionarySyncBoundaryRe
 	if errors.Is(err, dictionarysync.ErrKeyringPending) {
 		return Err("clipboard_device_pending", nil), true
 	}
-	if err != nil || dictionarysync.WriteCachedKeyring(request.AccountDirectory, data) != nil {
-		return nil, false
+	if err != nil {
+		return Err(dictionarySyncKeyringErrorCode(err), nil), true
+	}
+	if err := dictionarysync.WriteCachedKeyring(request.AccountDirectory, data); err != nil {
+		return Err(dictionarysync.ErrorStorage, nil), true
 	}
 	return dictionarySyncDevicesFromCache(request)
 }
@@ -499,4 +511,17 @@ func cachedCurrentDevice(cache dictionarysync.CachedKeyring, deviceID string) (d
 		}
 	}
 	return dictionarysync.CachedDevice{}, false
+}
+
+func dictionarySyncKeyringErrorCode(err error) string {
+	switch {
+	case errors.Is(err, dictionarysync.ErrKeyringNotFound):
+		return "not_found"
+	case errors.Is(err, dictionarysync.ErrKeyringConflict):
+		return "clipboard_key_conflict"
+	case errors.Is(err, dictionarysync.ErrKeyringPending):
+		return "clipboard_device_pending"
+	default:
+		return dictionarysync.ErrorUnavailable
+	}
 }
