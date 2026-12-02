@@ -36,7 +36,12 @@ jobs:
       - name: Fetch ONNX Runtime 1.24.4
         shell: pwsh
         run: |
-          git clone --quiet --depth 1 --branch v1.24.4 https://github.com/microsoft/onnxruntime.git "$env:RUNNER_TEMP\onnxruntime"
+          # microsoft/onnxruntime answered 404 on 2026-12-02 (clone and API alike); ROCm/onnxruntime is a fork that carries the same v1.24.4 tag. Either source is accepted only if the tag resolves to the pinned commit below, so the tree built is the same.
+          foreach ($source in 'https://github.com/microsoft/onnxruntime.git', 'https://github.com/ROCm/onnxruntime.git') {
+            git clone --quiet --depth 1 --branch v1.24.4 $source "$env:RUNNER_TEMP\onnxruntime"
+            if ($LASTEXITCODE -eq 0) { Write-Output "ONNX Runtime source: $source"; break }
+            Remove-Item -Recurse -Force -ErrorAction SilentlyContinue "$env:RUNNER_TEMP\onnxruntime"
+          }
           $commit = git -C "$env:RUNNER_TEMP\onnxruntime" rev-parse HEAD
           # 与 README 写的提交对得上才编：标签被改过就停下。
           if ($commit -ne '2d924974ef147392ced8409d36bd6d2e7fcc8a74') { throw "v1.24.4 resolved to $commit" }
