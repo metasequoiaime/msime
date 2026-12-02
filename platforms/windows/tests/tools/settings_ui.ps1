@@ -1552,6 +1552,20 @@ try {
                 }
                 Save-Window $window "$theme-$width-$page.png"
                 Write-Host "$theme $width $page rendered"
+                if ($page -eq 'themes') {
+                    # 主题轮播照共享页的 ThemeCarousel：「‹」「›」在卡片左右两侧，导航行只有圆点、计数和「回到当前」。把导航行滚进视口再截一张，首屏截不到卡片底部和导航行。
+                    $back = Find-ScrolledControl $window 'theme-carousel-current'
+                    if (-not $back) { throw 'Theme carousel is missing 回到当前' }
+                    $content = Find-ById $window 'settings-content'
+                    $flip = Find-ById $content 'theme-carousel'
+                    $previous = Find-ByName $content '上一个主题'
+                    $next = Find-ByName $content '下一个主题'
+                    if (-not $flip -or -not $previous -or -not $next) { throw 'Theme carousel or its arrows are missing' }
+                    $card = $flip.Current.BoundingRectangle
+                    if ($previous.Current.BoundingRectangle.Right -gt $card.Left + 1 -or $next.Current.BoundingRectangle.Left -lt $card.Right - 1) { throw 'Theme carousel arrows are not beside the card' }
+                    if ($back.Current.BoundingRectangle.Top -lt $card.Bottom) { throw 'Theme carousel navigation is not below the card' }
+                    Save-Window $window "$theme-$width-themes-carousel.png"
+                }
                 if ($page -eq 'plugins' -and $theme -eq 'light' -and $width -eq 1000) {
                     # 插件编辑器只在第一轮走一遍：保存的包留在合成数据目录里，后几轮的插件库照常列出它。
                     Assert-PluginEditor $window "$theme-$width"
