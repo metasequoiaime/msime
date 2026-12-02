@@ -41,7 +41,7 @@ func localTranslationRegister(c *wire.Core, d *Deps) {
 		Name:  "local_translation_cancel",
 		Shape: wire.ShapeBuf,
 		Args:  []wire.Arg{{Name: "request_id", Enc: wire.EncText}},
-	}, func(r *Request) []byte { return localTranslationRustBoundary(r, d.Rust) })
+	}, func(r *Request) []byte { return localTranslationCancel(r, d.Rust) })
 	Handle(c, Spec{
 		Name:         "local_translation_query",
 		Flags:        FlagJobRequired,
@@ -50,6 +50,14 @@ func localTranslationRegister(c *wire.Core, d *Deps) {
 		CancelTarget: "local_translation_cancel",
 		RequestID:    true,
 	}, func(r *Request) []byte { return localTranslationRustBoundary(r, d.Rust) })
+}
+
+func localTranslationCancel(r *Request, rust router.Caller) []byte {
+	_, err := DecodeRow(wire.ShapeBuf, []RowArg{{Name: "request_id", Kind: KindNonEmptyText}}, r.Params)
+	if err != nil {
+		return Err("local_translation_invalid_input", nil)
+	}
+	return localTranslationRustBoundary(r, rust)
 }
 
 const localTranslationRequestLimit = 16 * 1024

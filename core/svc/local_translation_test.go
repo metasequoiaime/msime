@@ -84,6 +84,17 @@ func TestLocalTranslationBoundaryReportsUnavailableWithoutRust(t *testing.T) {
 	}
 }
 
+func TestLocalTranslationCancelRejectsEmptyRequestIDBeforeRust(t *testing.T) {
+	rust := localTranslationBoundaryRust{}
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	localTranslationRegister(c, &Deps{Rust: rust})
+	got, err := c.Call(context.Background(), "local_translation_cancel", []byte(`""`))
+	if err != nil || string(got) != `{"error":"local_translation_invalid_input","ok":false}` {
+		t.Fatalf("empty cancel = %s, err=%v", got, err)
+	}
+}
+
 func localTranslationJobResult(c *wire.Core, job uint64) ([]byte, error) {
 	params := []byte(`{"job":` + strconv.FormatUint(job, 10) + `}`)
 	for range 100 {
