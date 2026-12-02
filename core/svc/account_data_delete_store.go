@@ -12,11 +12,6 @@ func accountDataDeleteStoreCall(r *Request, d *Deps, raw []byte, store uint64) [
 	if sjson.Unmarshal(raw, &action) != nil || action.Operation != "data_delete" || !account.ValidDataSections(action.Sections) {
 		return Err(account.Invalid.Code(), nil)
 	}
-	for _, section := range action.Sections {
-		if section == "voice" {
-			return accountRust(r, d.Rust)
-		}
-	}
 	if d.Network == nil {
 		return Err(account.Unavailable.Code(), nil)
 	}
@@ -25,7 +20,7 @@ func accountDataDeleteStoreCall(r *Request, d *Deps, raw []byte, store uint64) [
 		return Err(accountAccessTokenError(err), nil)
 	}
 	defer api.Close()
-	signedIn, anonymous, _, err := newHostSessionPairWithAPI(r.Ctx, d, store, api)
+	signedIn, anonymous, backend, err := newHostSessionPairWithAPI(r.Ctx, d, store, api)
 	if err != nil {
 		return Err(accountAccessTokenError(err), nil)
 	}
@@ -35,6 +30,10 @@ func accountDataDeleteStoreCall(r *Request, d *Deps, raw []byte, store uint64) [
 	}
 	if err := api.DataDelete(context.WithoutCancel(r.Ctx), action.Sections, access.AccessToken); err != nil {
 		return Err(accountAccessTokenError(err), nil)
+	}
+	if containsDataSection(action.Sections, "voice") {
+		voiceErr := anonymous.DeleteAnonymousVoiceSamples(r.Ctx, account.AnonymousIdentityInStore(backend))
+		return OK(map[string]any{"voice_samples": accountVoiceSamplesResult(voiceErr)})
 	}
 	return OK(nil)
 }

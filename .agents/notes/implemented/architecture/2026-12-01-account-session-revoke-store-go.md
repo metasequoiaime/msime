@@ -21,3 +21,5 @@ Go 先读取设备列表并判断目标是否为当前设备。非当前设备�
 ## Verification
 
 新增合成 HTTPS 测试确认非当前设备撤销由 Go 读取并删除且不调用 `account` Rust 回退。提交前运行 Go 测试、vet、笔记门禁和差异检查。
+
+当前设备撤销的 Rust 保留边界已由 [当前设备撤销迁到 Go](2026-12-02-account-session-revoke-current-go.md) 取代，非当前设备的决策仍然有效。
