@@ -5,7 +5,6 @@ import (
 	"msime/core/base/pathtrust"
 	"msime/core/base/serde"
 	"msime/core/base/text"
-	"msime/core/router"
 	"msime/core/wire"
 )
 
@@ -183,15 +182,4 @@ func accountChatStreamStore(r *Request, d *Deps, request accountChatStreamReques
 		return Err(accountAccessTokenError(err), nil)
 	}
 	return OK(reply)
-}
-
-func accountChatStreamRust(r *Request, rust router.Caller) []byte {
-	if rust == nil {
-		return Err(wire.CodeHostUnavailable, nil)
-	}
-	raw, err := rust.Call(r.Ctx, r.Method, r.Params)
-	if err != nil {
-		return Err(account.Unavailable.Code(), nil)
-	}
-	return raw
 }

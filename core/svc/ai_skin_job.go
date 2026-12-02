@@ -1,13 +1,11 @@
 package svc
 
 import (
-	"context"
 	"encoding/json"
 
 	"msime/core/account"
 	"msime/core/base/pathtrust"
 	"msime/core/base/sjson"
-	"msime/core/router"
 	"msime/core/wire"
 )
 
@@ -137,15 +135,4 @@ func aiSkinJobStore(r *Request, d *Deps, request aiSkinJobRequest, action aiSkin
 		return OK(nil)
 	}
 	return OK(value)
-}
-
-func aiSkinJobRust(r *Request, rust router.Caller) []byte {
-	if rust == nil {
-		return Err(wire.CodeHostUnavailable, nil)
-	}
-	answer, err := rust.Call(context.WithoutCancel(r.Ctx), r.Method, r.Params)
-	if err != nil {
-		return Err(wire.CodeHostUnavailable, nil)
-	}
-	return answer
 }

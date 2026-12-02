@@ -146,17 +146,6 @@ func voiceLocalModelMirroredURL(mirror, original string) string {
 	return strings.TrimRight(mirror, "/") + "/" + original
 }
 
-func voiceLocalModelInstallRust(r *Request, rust router.Caller) []byte {
-	if rust == nil {
-		return Err(wire.CodeHostUnavailable, nil)
-	}
-	raw, err := rust.Call(r.Ctx, r.Method, r.Params)
-	if err != nil {
-		return Err(err.Error(), nil)
-	}
-	return raw
-}
-
 func voiceLocalModelCancel(r *Request, rust router.Caller) []byte {
 	var id string
 	trimmed := bytes.TrimSpace(r.Params)
