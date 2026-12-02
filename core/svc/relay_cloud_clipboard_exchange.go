@@ -17,7 +17,6 @@ import (
 	"msime/core/clipboard/webdav"
 	"msime/core/netx"
 	"msime/core/prefs"
-	"msime/core/router"
 	"msime/core/wire"
 )
 
@@ -224,14 +223,3 @@ var (
 	errRelayCloudClipboardUnauthorized        = errors.New("relay unauthorized")
 	errRelayCloudClipboardResponseUnavailable = errors.New("relay response unavailable")
 )
-
-func relayCloudClipboardExchangeRust(r *Request, rust router.Caller) []byte {
-	if rust == nil {
-		return Err(wire.CodeHostUnavailable, nil)
-	}
-	answer, err := rust.Call(r.Ctx, r.Method, r.Params)
-	if err != nil {
-		return Err(wire.CodeHostUnavailable, nil)
-	}
-	return answer
-}
