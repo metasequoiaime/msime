@@ -2,6 +2,8 @@ package svc
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/json"
 	"errors"
 	"io"
 	"strings"
@@ -187,6 +189,98 @@ func dictionarySyncApprove(r *Request, d *Deps, request dictionarySyncBoundaryRe
 	return dictionarySyncDevicesFromCache(request)
 }
 
+func dictionarySyncRotate(r *Request, d *Deps, request dictionarySyncBoundaryRequest, revoke string) ([]byte, bool) {
+	if d == nil || d.Network == nil || d.PersonalDictionaryEngine == nil || dictionarySyncKeystoreMissingOrInvalid(request) || !dictionarySyncOptionsConfigured(request) {
+		return nil, false
+	}
+	var options dictionaryHostOptions
+	if serde.Parse(request.HostOptions, &options) != nil {
+		return nil, false
+	}
+	relay := strings.TrimRight(options.Preferences.DictionarySyncWebDav.URL, "/")
+	space := dictionarysync.ConfigSpaceID(relay, options.Preferences.DictionarySyncWebDav.Username)
+	keystore, ok := dictionarySyncLoadKeystore(request, relay, space)
+	if !ok {
+		return nil, false
+	}
+	stored, err := dictionarysync.ReadStoredState(request.AccountDirectory)
+	if err != nil || stored.Relay != relay || stored.Space != space {
+		return nil, false
+	}
+	file, err := dictionarysync.LoadStateFile(stored.State)
+	if err != nil {
+		return nil, false
+	}
+	generation, lineage, ok := file.RekeyMetadata()
+	if !ok {
+		return nil, false
+	}
+	lock := dictionarySyncDeviceRefreshLock(request.AccountDirectory)
+	if lock == nil {
+		return Err(dictionarysync.ErrorUnavailable, nil), true
+	}
+	defer lock.Release()
+	store, err := webdav.NewDictionaryStore(d.Network, relay, options.Preferences.DictionarySyncWebDav.Username, options.Preferences.DictionarySyncWebDav.Password)
+	if err != nil {
+		return nil, false
+	}
+	defer store.Close()
+	remote := dictionarySyncWebDAVRekeyRemote{ctx: r.Ctx, store: store}
+	rotated, err := dictionarysync.RotateKeyring(remote, relay, space, keystore, revoke)
+	if errors.Is(err, dictionarysync.ErrKeyringNotFound) {
+		return Err("not_found", nil), true
+	}
+	if errors.Is(err, dictionarysync.ErrKeyringPending) {
+		return Err("clipboard_device_pending", nil), true
+	}
+	if err != nil {
+		return nil, false
+	}
+	newKey, ok := dictionarysync.DataKeyFromKeystore(rotated.Keystore)
+	if !ok {
+		return Err(dictionarysync.ErrorStorage, nil), true
+	}
+	sealNonce, checkpointNonce := make([]byte, 16), make([]byte, 24)
+	if _, err := rand.Read(sealNonce); err != nil {
+		return Err(dictionarysync.ErrorUnavailable, nil), true
+	}
+	if _, err := rand.Read(checkpointNonce); err != nil {
+		return Err(dictionarysync.ErrorUnavailable, nil), true
+	}
+	result, err := dictionarysync.SealAndWriteCheckpoint(remote, file.Capture, newKey, generation+1, lineage, int64(dictionarySyncNowMS(d)/1000), sealNonce, checkpointNonce)
+	if err != nil {
+		return nil, false
+	}
+	if err := file.RekeyState(result.Epoch, result.Seq, result.Head, newKey, generation+1, lineage, revoke); err != nil {
+		return Err(dictionarysync.ErrorStorage, nil), true
+	}
+	inner, err := file.Marshal()
+	if err != nil || dictionarysync.WriteStoredState(request.AccountDirectory, relay, space, inner) != nil || dictionarysync.WriteStoredKeystore(request.AccountDirectory, relay, space, rotated.Keystore) != nil || dictionarysync.WriteCachedKeyring(request.AccountDirectory, rotated.Cache) != nil {
+		return Err(dictionarysync.ErrorStorage, nil), true
+	}
+	lock.Release()
+	lock = nil
+	runRaw, handled := dictionarySyncNetworkRun(r, d, request, dictionarySyncRunAction{Operation: "run", Trigger: "manual"})
+	if !handled {
+		return Err(dictionarysync.ErrorUnavailable, nil), true
+	}
+	var runEnvelope struct {
+		OK    bool            `json:"ok"`
+		Value json.RawMessage `json:"value"`
+	}
+	if json.Unmarshal(runRaw, &runEnvelope) != nil || !runEnvelope.OK {
+		return runRaw, true
+	}
+	var devicesEnvelope struct {
+		Value json.RawMessage `json:"value"`
+	}
+	devicesRaw, handled := dictionarySyncDevicesFromCache(request)
+	if !handled || json.Unmarshal(devicesRaw, &devicesEnvelope) != nil {
+		return Err(dictionarysync.ErrorStorage, nil), true
+	}
+	return OK(map[string]any{"devices": json.RawMessage(devicesEnvelope.Value), "run": json.RawMessage(runEnvelope.Value)}), true
+}
+
 func dictionarySyncLoadKeystore(request dictionarySyncBoundaryRequest, relay, space string) (string, bool) {
 	private, err := storage.OpenPrivateDirectory(request.AccountDirectory)
 	if err != nil {
@@ -227,6 +321,27 @@ func dictionarySyncDeviceRefreshLock(directory string) *filelock.Scoped {
 type dictionarySyncWebDAVKeyringRemote struct {
 	ctx   context.Context
 	store *webdav.DictionaryStore
+}
+
+type dictionarySyncWebDAVRekeyRemote struct {
+	ctx   context.Context
+	store *webdav.DictionaryStore
+}
+
+func (remote dictionarySyncWebDAVRekeyRemote) List(path string) ([]string, error) {
+	return remote.store.List(remote.ctx, path)
+}
+
+func (remote dictionarySyncWebDAVRekeyRemote) Get(path string, limit int64) ([]byte, error) {
+	return remote.store.Get(remote.ctx, path, limit)
+}
+
+func (remote dictionarySyncWebDAVRekeyRemote) Create(path string, body []byte) (bool, error) {
+	return remote.store.Create(remote.ctx, path, body)
+}
+
+func (remote dictionarySyncWebDAVRekeyRemote) Mkcol(path string) error {
+	return remote.store.Mkcol(remote.ctx, path)
 }
 
 func (remote dictionarySyncWebDAVKeyringRemote) List(path string) ([]string, error) {

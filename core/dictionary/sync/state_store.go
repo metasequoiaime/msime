@@ -100,6 +100,14 @@ type StateFile struct {
 	Capture CaptureState
 }
 
+// RekeyMetadata 返回当前 ledger 的 generation 和 lineage，供远端换钥建立新 epoch。
+func (file *StateFile) RekeyMetadata() (uint64, string, bool) {
+	if file == nil || file.raw.Ledger == nil || !ValidLowerHex(file.raw.Ledger.Lineage, 32) {
+		return 0, "", false
+	}
+	return file.raw.Ledger.Generation, file.raw.Ledger.Lineage, true
+}
+
 // NewStateBytes 创建一份可由 Rust 继续读取的初始同步状态。
 func NewStateBytes(device string, key DataKey) ([]byte, error) {
 	if !ValidLowerHex(device, 32) || key.KeyID == "" {

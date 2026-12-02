@@ -156,6 +156,15 @@ func dictionarySyncBoundary(r *Request, d *Deps) []byte {
 			return answer
 		}
 	}
+	if sjson.Unmarshal(request.Action, &deviceAction) == nil && (deviceAction.Operation == "remove" || deviceAction.Operation == "reset") {
+		revoke := deviceAction.DeviceID
+		if deviceAction.Operation == "reset" {
+			revoke = ""
+		}
+		if answer, handled := dictionarySyncRotate(r, d, request, revoke); handled {
+			return answer
+		}
+	}
 	var runAction dictionarySyncRunAction
 	if sjson.Unmarshal(request.Action, &runAction) == nil && runAction.Operation == "run" && request.CreateIdentity != nil && !*request.CreateIdentity {
 		if answer, handled := dictionarySyncMissingIdentity(request, runAction, dictionarySyncNowMS(d)); handled {
