@@ -150,6 +150,65 @@ func dictionarySyncReject(r *Request, d *Deps, request dictionarySyncBoundaryReq
 	return dictionarySyncDevicesFromCache(request)
 }
 
+func dictionarySyncApprove(r *Request, d *Deps, request dictionarySyncBoundaryRequest, deviceID string) ([]byte, bool) {
+	if d == nil || d.Network == nil || dictionarySyncKeystoreMissingOrInvalid(request) || !dictionarySyncOptionsConfigured(request) {
+		return nil, false
+	}
+	var options dictionaryHostOptions
+	if serde.Parse(request.HostOptions, &options) != nil {
+		return nil, false
+	}
+	relay := strings.TrimRight(options.Preferences.DictionarySyncWebDav.URL, "/")
+	space := dictionarysync.ConfigSpaceID(relay, options.Preferences.DictionarySyncWebDav.Username)
+	keystore, ok := dictionarySyncLoadKeystore(request, relay, space)
+	if !ok {
+		return nil, false
+	}
+	lock := dictionarySyncDeviceRefreshLock(request.AccountDirectory)
+	if lock == nil {
+		return Err(dictionarysync.ErrorUnavailable, nil), true
+	}
+	defer lock.Release()
+	store, err := webdav.NewDictionaryStore(d.Network, relay, options.Preferences.DictionarySyncWebDav.Username, options.Preferences.DictionarySyncWebDav.Password)
+	if err != nil {
+		return nil, false
+	}
+	defer store.Close()
+	data, err := dictionarysync.ApproveKeyringDevice(dictionarySyncWebDAVKeyringRemote{ctx: r.Ctx, store: store}, relay, space, deviceID, keystore)
+	if errors.Is(err, dictionarysync.ErrKeyringNotFound) {
+		return Err("not_found", nil), true
+	}
+	if errors.Is(err, dictionarysync.ErrKeyringPending) {
+		return Err("clipboard_device_pending", nil), true
+	}
+	if err != nil || dictionarysync.WriteCachedKeyring(request.AccountDirectory, data) != nil {
+		return nil, false
+	}
+	return dictionarySyncDevicesFromCache(request)
+}
+
+func dictionarySyncLoadKeystore(request dictionarySyncBoundaryRequest, relay, space string) (string, bool) {
+	private, err := storage.OpenPrivateDirectory(request.AccountDirectory)
+	if err != nil {
+		return "", false
+	}
+	defer private.Close()
+	file, err := private.OpenFile("cloud-clipboard-relay-keystore")
+	if err != nil {
+		return "", false
+	}
+	data, readErr := io.ReadAll(io.LimitReader(file, dictionarysync.MaxKeystoreFileBytes+1))
+	_ = file.Close()
+	if readErr != nil || len(data) > dictionarysync.MaxKeystoreFileBytes {
+		return "", false
+	}
+	stored, err := dictionarysync.ParseStoredKeystore(data, relay, space)
+	if err != nil {
+		return "", false
+	}
+	return stored.Keystore, true
+}
+
 func dictionarySyncDeviceRefreshLock(directory string) *filelock.Scoped {
 	if _, err := storage.CreateDirectoryAndCheck(directory); err != nil {
 		return nil

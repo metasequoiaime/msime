@@ -151,6 +151,11 @@ func dictionarySyncBoundary(r *Request, d *Deps) []byte {
 			return answer
 		}
 	}
+	if sjson.Unmarshal(request.Action, &deviceAction) == nil && deviceAction.Operation == "approve" {
+		if answer, handled := dictionarySyncApprove(r, d, request, deviceAction.DeviceID); handled {
+			return answer
+		}
+	}
 	var runAction dictionarySyncRunAction
 	if sjson.Unmarshal(request.Action, &runAction) == nil && runAction.Operation == "run" && request.CreateIdentity != nil && !*request.CreateIdentity {
 		if answer, handled := dictionarySyncMissingIdentity(request, runAction, dictionarySyncNowMS(d)); handled {
