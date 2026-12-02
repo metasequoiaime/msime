@@ -5,6 +5,7 @@ import (
 	"io"
 	"time"
 
+	"msime/core/account"
 	"msime/core/engine"
 	"msime/core/platform/linux"
 	"msime/core/svc"
@@ -14,6 +15,8 @@ import (
 const engineEnvLibrary = "MSIME_ENGINE_LIB"
 
 type engineProviders struct {
+	e2eCodec           account.E2ECodec
+	scriptValidator    svc.ScriptModuleValidator
 	voiceHotwords      svc.VoiceHotwordsEngine
 	dictionaryRequest  svc.DictionaryRequestEngine
 	dictionaryMutation svc.DictionaryMutationEngine
@@ -31,6 +34,8 @@ func engineOpen(lookupEnv func(string) (string, bool)) (engineProviders, error) 
 		return engineProviders{}, err
 	}
 	return engineProviders{
+		e2eCodec:           selected,
+		scriptValidator:    selected,
 		voiceHotwords:      &engineVoiceHotwords{selected: selected},
 		dictionaryRequest:  selected,
 		dictionaryMutation: selected,
