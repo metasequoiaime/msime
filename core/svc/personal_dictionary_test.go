@@ -280,6 +280,40 @@ func TestPersonalDictionaryFailureActionsUseGoQueue(t *testing.T) {
 	}
 }
 
+func TestPersonalDictionaryExportUsesGoQueueSnapshot(t *testing.T) {
+	directory := t.TempDir()
+	store := personal.New(filepath.Join(directory, "PersonalDictionary"))
+	state := personal.State{Version: 1, Requests: []personal.Request{}, Entries: []personal.Word{
+		{Kind: "pinyin", Key: "ni'hao", Value: "你好", Weight: 10},
+		{Kind: "english", Key: "ime", Value: "输入法", Weight: 2},
+		{Kind: "pinyin", Key: "shi", Value: "是", Weight: 8},
+	}, RefreshID: "synthetic-refresh"}
+	data, err := sjson.Marshal(state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(directory, "PersonalDictionary"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(directory, "PersonalDictionary", "sync.json"), data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_ = store
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	fallback := &personalDictionaryRustRecorder{}
+	personalDictionaryRegister(c, &Deps{Rust: fallback})
+	options := `{"resources":"/r","user_data":"/u","cache":"/c","dictionaries":"/d","preferences_directory":"` + directory + `"}`
+	raw, callErr := c.Call(context.Background(), "personal_dictionary_request", []byte(`{"options":`+options+`,"action":{"operation":"export","kind":"pinyin","format":"standard","offset":0,"limit":1}}`))
+	if callErr != nil || fallback.called || string(raw) != `{"ok":true,"value":{"has_more":true,"text":"你好\tni'hao\t10\n"}}` {
+		t.Fatalf("export response=%s err=%v rust=%v", raw, callErr, fallback.called)
+	}
+	raw, callErr = c.Call(context.Background(), "personal_dictionary_request", []byte(`{"options":`+options+`,"action":{"operation":"export","kind":"pinyin","format":"windows","offset":1,"limit":10}}`))
+	if callErr != nil || string(raw) != `{"ok":true,"value":{"has_more":false,"text":"shi\t是\t8\n"}}` {
+		t.Fatalf("windows export response=%s err=%v", raw, callErr)
+	}
+}
+
 func TestPersonalDictionarySyncReportsEngineUnavailableWithoutRustFallback(t *testing.T) {
 	directory := t.TempDir()
 	options := dictionaryTestOptions(t)
