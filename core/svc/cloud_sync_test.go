@@ -155,6 +155,17 @@ func TestCloudSyncSetEnabledUsesGoForDirectorySession(t *testing.T) {
 	}
 }
 
+func TestCloudSyncSetEnabledWithoutValueDoesNotUseRust(t *testing.T) {
+	fallback := &cloudSyncRustRecorder{}
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	cloudSyncRegister(c, &Deps{Rust: fallback})
+	raw, err := c.Call(context.Background(), "cloud_sync", []byte(`{"directory":"`+t.TempDir()+`","state_directory":"`+t.TempDir()+`","action":{"operation":"set_enabled"}}`))
+	if err != nil || string(raw) != `{"error":"cloud_sync_invalid","ok":false}` || fallback.called {
+		t.Fatalf("response=%s err=%v fallback=%v", raw, err, fallback.called)
+	}
+}
+
 func TestCloudSyncSignOutUsesGoForDirectorySession(t *testing.T) {
 	c := wire.New(wire.Options{})
 	defer c.Close()

@@ -59,6 +59,9 @@ func cloudSync(r *Request, d *Deps) []byte {
 	default:
 		return cloudSyncRust(r, rust)
 	}
+	if request.Action.Operation == "set_enabled" && request.Action.Enabled == nil {
+		return Err("cloud_sync_invalid", nil)
+	}
 	if request.Action.Operation == "import_legacy" {
 		if len(request.Action.IosV1) == 0 || string(request.Action.IosV1) == "null" || len(request.Action.Android) != 0 {
 			return cloudSyncRust(r, rust)
