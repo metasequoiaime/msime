@@ -58,6 +58,17 @@ func TestPersonalDictionaryUnsupportedActionFallsBack(t *testing.T) {
 	}
 }
 
+func TestPersonalDictionaryUnknownActionDoesNotFallBackToRust(t *testing.T) {
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	fallback := &personalDictionaryRustRecorder{}
+	personalDictionaryRegister(c, &Deps{Rust: fallback})
+	raw, err := c.Call(context.Background(), "personal_dictionary_request", []byte(`{"options":{"resources":"/r","user_data":"/u","cache":"/c","dictionaries":"/d"},"action":{"operation":"synthetic_unknown"}}`))
+	if err != nil || string(raw) != `{"error":"invalid dictionary buffer","ok":false}` || fallback.called {
+		t.Fatalf("response = %s, err=%v rust=%v", raw, err, fallback.called)
+	}
+}
+
 func TestPersonalDictionaryEngineOwnedActionReportsUnavailableWithoutEngine(t *testing.T) {
 	c := wire.New(wire.Options{})
 	defer c.Close()
