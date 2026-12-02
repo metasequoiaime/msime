@@ -20,6 +20,6 @@ Status: implemented
 
 ## Consequences
 
-旧 `delete` 的 Go 路由交回与 Rust 相同的成功结果。最初迁移直接返回 `null`，遗漏了 Rust 在删除账号后对匿名语音样本的清理。
+旧 `delete` 的 Go 路由交回与 Rust 相同的成功结果。最初迁移直接返回 `null`，遗漏了 Rust 在删除账号后对匿名语音样本的清理。宿主会话存储的旧 `delete` 也已由 [宿主会话存储的旧账号注销迁到 Go](2026-12-02-account-delete-legacy-store-go.md) 补齐。
 
 验证覆盖旧目录接管、账号删除和本地会话清理，以及匿名语音样本被限流时只在 `voice_samples` 返回失败和重试秒数。
