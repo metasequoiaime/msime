@@ -26,7 +26,7 @@ func resourcePackCancel(r *Request, rust router.Caller) []byte {
 	if len(pack) <= 256 {
 		resources.CancelResourcePack(pack)
 	}
-	if _, goOwned := resources.ResourcePackSet(pack); goOwned {
+	if _, goOwned := resources.ResourcePackVerificationSet(pack); goOwned {
 		return OK(nil)
 	}
 	if rust == nil {
