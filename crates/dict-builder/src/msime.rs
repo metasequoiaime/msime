@@ -1632,9 +1632,14 @@ mod tests {
             )
             .unwrap();
         assert!(stats > 0);
+    }
 
+    #[test]
+    fn quick_phrase_table_may_be_empty() {
         // 随包发布的 `mix/quick_phrases.txt` 只剩注释：空表要照常建成，不是构建失败。
+        let dir = tempfile::tempdir().unwrap();
         let empty = write(dir.path(), "quick-empty.txt", "# 快捷短语\n# 有意留空\n");
+        let mut connection = Connection::open_in_memory().unwrap();
         let (imported, _) = build_quick_phrases(&mut connection, &empty).unwrap();
         assert_eq!(imported, 0);
         let rows: i64 = connection
