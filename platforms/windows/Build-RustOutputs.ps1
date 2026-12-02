@@ -7,7 +7,9 @@ param(
     [Parameter(Mandatory)][ValidateSet('x64', 'x86', 'arm64')][string]$Architecture,
     [Parameter(Mandatory)][string]$OutputDirectory,
     [string]$RepoRoot = (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)),
-    [string]$TargetVersion = ''
+    [string]$TargetVersion = '',
+    # 本机安装（installer/Invoke-LocalInstall.ps1）用：release 打开增量编译、codegen-units 调到 256、调试信息只留行号表，改一个工作区 crate 后只重编改到的部分。经 CARGO_PROFILE_RELEASE_* 环境变量生效，产物仍在 release 目录，Tauri 和下面的收集步骤不用改；不进发布构建。
+    [switch]$LocalDevelopment
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -47,10 +49,17 @@ $previousOrtLocation = $env:ORT_LIB_LOCATION
 $previousArm64CMakeToolchain = $env:CMAKE_TOOLCHAIN_FILE_aarch64_pc_windows_msvc
 $previousArm64CxxFlags = $env:CXXFLAGS_aarch64_pc_windows_msvc
 $previousLlamaStaticCrt = $env:LLAMA_STATIC_CRT
+$previousIncremental = $env:CARGO_PROFILE_RELEASE_INCREMENTAL
+$previousCodegenUnits = $env:CARGO_PROFILE_RELEASE_CODEGEN_UNITS
 Push-Location $RepoRoot
 try {
     $env:CARGO_TARGET_DIR = Join-Path $RepoRoot 'target'
     $env:CARGO_PROFILE_RELEASE_DEBUG = '2'
+    if ($LocalDevelopment) {
+        $env:CARGO_PROFILE_RELEASE_DEBUG = 'line-tables-only'
+        $env:CARGO_PROFILE_RELEASE_INCREMENTAL = 'true'
+        $env:CARGO_PROFILE_RELEASE_CODEGEN_UNITS = '256'
+    }
     if ($Architecture -eq 'arm64') {
         $env:CARGO_TARGET_AARCH64_PC_WINDOWS_MSVC_RUSTFLAGS = '-C target-feature=+crt-static'
         $env:CMAKE_TOOLCHAIN_FILE_aarch64_pc_windows_msvc = (Join-Path $PSScriptRoot 'cmake/aarch64-windows-clangcl.cmake').Replace('\', '/')
@@ -115,6 +124,8 @@ try {
         $env:CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS = '-C target-feature=+crt-static'
     } elseif ($Architecture -eq 'x86') {
         $env:CARGO_TARGET_I686_PC_WINDOWS_MSVC_RUSTFLAGS = '-C target-feature=+crt-static'
+        # x86 的两份宿主特性相同，只差 RUSTFLAGS，工作区 crate 落在同一个增量目录里；rustc 每个目录只留最新的会话，两次构建互相清掉对方的缓存，增量编译形同虚设（改一行引擎代码各要三分半钟）。本机构建给 TSF 宿主多加一份 -C metadata，让它的 crate 标识和增量目录与普通宿主分开；只改 Rust 内部符号的哈希，导出的 C 接口不变。x64 的普通宿主带 onnx-rerank 等特性，本来就分开。
+        if ($LocalDevelopment) { $env:CARGO_TARGET_I686_PC_WINDOWS_MSVC_RUSTFLAGS += ' -C metadata=msime-tsf-host' }
     }
     Invoke-RustBuild cargo @('build', '--locked', '--release', '--target', $triple, '-p', 'msime-host-api')
     Invoke-RustBuild cmake @('-E', 'copy_if_different', (Join-Path $release 'msime_host_api.dll'), (Join-Path $output 'msime_host_api_tip.dll'))
@@ -132,5 +143,7 @@ try {
     $env:CMAKE_TOOLCHAIN_FILE_aarch64_pc_windows_msvc = $previousArm64CMakeToolchain
     $env:CXXFLAGS_aarch64_pc_windows_msvc = $previousArm64CxxFlags
     $env:LLAMA_STATIC_CRT = $previousLlamaStaticCrt
+    $env:CARGO_PROFILE_RELEASE_INCREMENTAL = $previousIncremental
+    $env:CARGO_PROFILE_RELEASE_CODEGEN_UNITS = $previousCodegenUnits
     Pop-Location
 }

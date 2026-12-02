@@ -165,7 +165,21 @@ try {
     $rejected = $false
     try { & (Join-Path $installer 'Prepare-PackageFiles.ps1') -RepoRoot $fixture } catch { $rejected = $_.Exception.Message -match 'Arm64X TSF' }
     if (-not $rejected) { throw 'Package without the Arm64X TIP was accepted' }
+    # 本机安装的 -SkipArm64：没有 Arm64X TIP 也能暂存，tsf_dll\arm64 和 server_exe_arm64 都不出现，安装脚本据此在 Windows on Arm 上拒绝安装；它不和发布构建要求 ARM64 Server 的开关同用。
+    & (Join-Path $installer 'Prepare-PackageFiles.ps1') -RepoRoot $fixture -SkipArm64
+    if ((Test-Path -LiteralPath (Join-Path $installer 'tsf_dll/arm64')) -or (Test-Path -LiteralPath (Join-Path $installer 'server_exe_arm64')) -or
+        -not (Test-Path -LiteralPath (Join-Path $installer 'tsf_dll/64/MetasequoiaImeTsf.dll') -PathType Leaf)) {
+        throw 'SkipArm64 staging still carries ARM64 files or lost the x64 TIP'
+    }
+    $savedRequire = $env:MSIME_REQUIRE_ARM64_SERVER
+    try {
+        $env:MSIME_REQUIRE_ARM64_SERVER = '1'
+        $rejected = $false
+        try { & (Join-Path $installer 'Prepare-PackageFiles.ps1') -RepoRoot $fixture -SkipArm64 } catch { $rejected = $_.Exception.Message -match 'SkipArm64' }
+        if (-not $rejected) { throw 'SkipArm64 was accepted for a build that requires the ARM64 Server' }
+    } finally { $env:MSIME_REQUIRE_ARM64_SERVER = $savedRequire }
     Move-Item -LiteralPath "$arm64Tip.moved" -Destination $arm64Tip
+    & (Join-Path $installer 'Prepare-PackageFiles.ps1') -RepoRoot $fixture
     # 每个架构的 helper 缺失时，预检必须拒绝且完整保留上一次暂存内容。
     function Get-StagingSnapshot([string]$Root) {
         return (@(Get-ChildItem -LiteralPath $Root -Recurse -File | Sort-Object FullName | ForEach-Object {

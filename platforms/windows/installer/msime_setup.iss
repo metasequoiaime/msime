@@ -64,6 +64,10 @@
 #if DirExists(MySourceRoot + "\server_exe_arm64")
 #define HasArm64Server
 #endif
+; 本机安装默认不构建 ARM64（Prepare-PackageFiles.ps1 -SkipArm64），暂存里没有 tsf_dll\arm64：这样的包不带 Arm64X TIP，在 Windows on Arm 上由 InitializeSetup 拒绝安装。发布包总是带它。
+#if DirExists(MySourceRoot + "\tsf_dll\arm64")
+#define HasArm64Tip
+#endif
 #endif
 ; 写在安装条目末尾的条件。条目用行尾的反斜杠续行，中间不能插 #ifdef，所以按有没有 ARM64 Server 定义成不同的文本。
 #ifdef HasArm64Server
@@ -88,7 +92,12 @@ DisableProgramGroupPage=yes
 OutputDir=Output
 OutputBaseFilename={#MyEditionInstallerBaseName}_v{#MyAppVersion}{#MyOutputSuffix}{#MyWindowsSuffix}
 SetupIconFile={#MySourceRoot}\MetasequoiaIME.ico
+; 本机测试包（Compile-Installer.ps1 -FastCompression）换快速档：压缩从 1 分半降到十几秒，安装包大约大四分之一。发布包保持 lzma2。
+#ifdef FastCompression
+Compression=lzma2/fast
+#else
 Compression=lzma2
+#endif
 SolidCompression=yes
 ; 安装和卸载界面自动跟随 Windows 的浅色/深色模式。dynamic 是 Inno Setup 6.6 加的；Win7 包用 6.2.2 编译（见 release-windows7.yml），只用 modern。
 #if Ver >= EncodeVer(6, 6, 0)
@@ -182,7 +191,7 @@ Source: "{#MySourceRoot}\tsf_dll\64\MetasequoiaImeTsf.dll"; \
 #endif
 
 ; Windows on Arm 上 64 位 TIP 换成 Arm64X 的那一份：原生 ARM64 进程（资源管理器、Edge、记事本等）和模拟运行的 x64 进程共用同一个 InprocServer32 路径，x64 TIP 只能被后者加载。它原生的那一半导入同目录的 ARM64 宿主 DLL，ARM64EC 那一半导入上面装进同一目录的 x64 宿主 DLL。Server 和其余程序在包里带着原生 ARM64 的那一份时也换成它，见下面的 Server 一节。
-#ifndef Windows7Architecture
+#ifdef HasArm64Tip
 Source: "{#MySourceRoot}\tsf_dll\arm64\*.dll"; \
     Excludes: "MetasequoiaImeTsf.dll"; \
     DestDir: "{#MySystemTipDir}\{code:GetVersionDir}"; \
@@ -393,6 +402,17 @@ begin
 #ifdef Windows7Architecture
   { Win7 产品由原生窗口与已核验的随应用运行库组成，无需 WebView2 或系统 VC 安装。 }
   exit;
+#else
+#ifndef HasArm64Tip
+  { 不带 ARM64 的本机测试包（见文件头 HasArm64Tip）：Windows on Arm 上没有能注册的 TIP，装上也打不了字。 }
+  if IsArm64 then
+  begin
+    SuppressibleMsgBox('这个安装包是不带 ARM64 组件的本机测试包，不能装在 Windows on Arm 上。请用带 -Arm64 打出的包或正式发布的安装包。',
+      mbCriticalError, MB_OK, IDOK);
+    Result := False;
+    exit;
+  end;
+#endif
 #endif
 
   WebView2Version := ReadWebView2Version;
