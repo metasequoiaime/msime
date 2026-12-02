@@ -80,11 +80,11 @@ func TestRemainingRustRoutesUseGoBoundaries(t *testing.T) {
 	rustRouteBoundariesRegister(c, &Deps{Rust: fake})
 	for _, method := range []string{"community"} {
 		raw, err := c.Call(context.Background(), method, []byte(`{}`))
-		if err != nil || string(raw) != `{"ok":true,"value":{"from":"rust"}}` {
+		if err != nil || string(raw) != `{"error":"community_invalid","ok":false}` {
 			t.Fatalf("%s = %s, err=%v", method, raw, err)
 		}
-		if !fake.called(method) {
-			t.Fatalf("%s did not reach the Rust fallback", method)
+		if fake.called(method) {
+			t.Fatalf("%s reached the Rust fallback", method)
 		}
 	}
 	for _, method := range []string{"dictionary_sync"} {
@@ -166,11 +166,9 @@ func TestRemainingRustRoutesReportUnavailableWithoutFallback(t *testing.T) {
 	c := wire.New(wire.Options{})
 	defer c.Close()
 	rustRouteBoundariesRegister(c, &Deps{})
-	for _, method := range []string{
-		"community",
-	} {
+	for _, method := range []string{"community"} {
 		raw, err := c.Call(context.Background(), method, []byte(`{}`))
-		if err != nil || string(raw) != `{"error":"host_unavailable","ok":false}` {
+		if err != nil || string(raw) != `{"error":"community_invalid","ok":false}` {
 			t.Fatalf("%s = %s, err=%v", method, raw, err)
 		}
 	}
