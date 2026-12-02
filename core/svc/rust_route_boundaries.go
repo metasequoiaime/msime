@@ -384,7 +384,7 @@ func dictionarySyncLocalStateValue(request dictionarySyncBoundaryRequest, nowMS 
 	}
 	stored, err := dictionarysync.ReadStoredState(request.AccountDirectory)
 	if err != nil {
-		return nil, false
+		return dictionarySyncEmptyStatusValue(), true
 	}
 	var options dictionaryHostOptions
 	if serde.Parse(request.HostOptions, &options) != nil {
@@ -393,11 +393,11 @@ func dictionarySyncLocalStateValue(request dictionarySyncBoundaryRequest, nowMS 
 	configURL := strings.TrimRight(options.Preferences.DictionarySyncWebDav.URL, "/")
 	space := dictionarysync.ConfigSpaceID(configURL, options.Preferences.DictionarySyncWebDav.Username)
 	if stored.Relay != configURL || stored.Space != space {
-		return nil, false
+		return dictionarySyncEmptyStatusValue(), true
 	}
 	value, handled := dictionarysync.StateStatus(stored.State, nowMS)
 	if !handled {
-		return nil, false
+		return dictionarySyncEmptyStatusValue(), true
 	}
 	if identity, registered := dictionarySyncLocalIdentity(request); registered {
 		value["device_id"] = identity.DeviceID

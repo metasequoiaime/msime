@@ -218,7 +218,7 @@ func TestDictionarySyncStatusUsesGoForAnUninitializedConfiguredDirectory(t *test
 	}
 }
 
-func TestDictionarySyncStatusKeepsRustForExistingLocalState(t *testing.T) {
+func TestDictionarySyncStatusUsesGoForMalformedLocalState(t *testing.T) {
 	fake := &remainingRustFake{}
 	directory := t.TempDir()
 	if err := os.WriteFile(filepath.Join(directory, "dictionary-sync-state"), []byte(`{}`), 0o600); err != nil {
@@ -238,9 +238,10 @@ func TestDictionarySyncStatusKeepsRustForExistingLocalState(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_ = dictionarySyncBoundary(&Request{Ctx: context.Background(), Method: "dictionary_sync", Params: params}, &Deps{Rust: fake})
-	if !fake.called("dictionary_sync") {
-		t.Fatal("existing local status did not keep Rust fallback")
+	raw := dictionarySyncBoundary(&Request{Ctx: context.Background(), Method: "dictionary_sync", Params: params}, &Deps{Rust: fake})
+	want := `{"ok":true,"value":{"approved":false,"budget_wait_until":null,"clock_skew":false,"code":null,"device_id":null,"held_deletions":null,"joined":false,"last_error":null,"last_success_ms":null,"pending_apply":0,"pending_upload":0,"words":0}}`
+	if string(raw) != want || fake.called("dictionary_sync") {
+		t.Fatalf("malformed status = %s, fallback=%v", raw, fake.called("dictionary_sync"))
 	}
 }
 
