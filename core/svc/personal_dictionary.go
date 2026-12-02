@@ -3,6 +3,7 @@ package svc
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"strings"
 
@@ -38,6 +39,14 @@ type personalDictionaryAction struct {
 type personalDictionaryFailureAction struct {
 	Operation string `json:"operation"`
 	RequestID string `json:"request_id"`
+}
+
+type personalDictionaryExportAction struct {
+	Operation string `json:"operation"`
+	Kind      string `json:"kind"`
+	Format    string `json:"format"`
+	Offset    uint32 `json:"offset"`
+	Limit     uint32 `json:"limit"`
 }
 type personalDictionaryEntry struct {
 	Kind   string `json:"kind"`
@@ -324,6 +333,42 @@ func personalDictionaryRequestCall(r *Request, d *Deps) []byte {
 			return Err("dictionary access unavailable", nil)
 		}
 		return OK(map[string]any{"pending_count": state.PendingCount()})
+	case "export":
+		var action personalDictionaryExportAction
+		if json.Unmarshal(request.Action, &action) != nil || action.Operation != operation.Operation || (action.Format != "standard" && action.Format != "windows") || action.Limit == 0 || action.Limit > 1000 || action.Offset > 1_000_000 {
+			return Err("invalid dictionary buffer", nil)
+		}
+		if request.Options.PreferencesDirectory == "" || !pathtrust.IsAbs(request.Options.PreferencesDirectory) {
+			return Err("personal dictionary shared directory unavailable", nil)
+		}
+		state, err := personal.New(filepath.Join(request.Options.PreferencesDirectory, "PersonalDictionary")).Read()
+		if err != nil {
+			return Err("dictionary access unavailable", nil)
+		}
+		matching := make([]personal.Word, 0, len(state.Entries))
+		for _, entry := range state.Entries {
+			if entry.Kind == action.Kind {
+				matching = append(matching, entry)
+			}
+		}
+		hasMore := uint64(len(matching)) > uint64(action.Offset)+uint64(action.Limit)
+		start := min(int(action.Offset), len(matching))
+		end := min(start+int(action.Limit), len(matching))
+		var builder strings.Builder
+		for index, entry := range matching[start:end] {
+			if index > 0 {
+				builder.WriteByte('\n')
+			}
+			if action.Format == "windows" {
+				fmt.Fprintf(&builder, "%s\t%s\t%d", entry.Key, entry.Value, entry.Weight)
+			} else {
+				fmt.Fprintf(&builder, "%s\t%s\t%d", entry.Value, entry.Key, entry.Weight)
+			}
+		}
+		if builder.Len() > 0 {
+			builder.WriteByte('\n')
+		}
+		return OK(map[string]any{"text": builder.String(), "has_more": hasMore})
 	case "list":
 		var action personalDictionaryListAction
 		if json.Unmarshal(request.Action, &action) != nil || action.Limit == 0 || action.Limit > 1000 || action.Offset > 1_000_000 {
