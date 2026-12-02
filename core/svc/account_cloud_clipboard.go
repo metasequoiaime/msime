@@ -11,7 +11,6 @@ import (
 	"msime/core/base/sjson"
 	"msime/core/base/text"
 	"msime/core/prefs"
-	"msime/core/router"
 	"msime/core/wire"
 )
 
@@ -172,24 +171,11 @@ func accountCloudClipboardStoreDirect(r *Request, d *Deps, action accountCloudCl
 	case "clear":
 		err = api.DeleteClipboard(r.Ctx, nil, access.AccessToken)
 		value = struct{}{}
-	default:
-		return accountCloudClipboardRust(r, d.Rust)
 	}
 	if err != nil {
 		return Err(accountCloudClipboardErrorCode(err), nil)
 	}
 	return OK(value)
-}
-
-func accountCloudClipboardRust(r *Request, rust router.Caller) []byte {
-	if rust == nil {
-		return Err(wire.CodeHostUnavailable, nil)
-	}
-	raw, err := rust.Call(r.Ctx, r.Method, r.Params)
-	if err != nil {
-		return Err(account.Unavailable.Code(), nil)
-	}
-	return raw
 }
 
 func accountCloudClipboardActionValid(action accountCloudClipboardAction) bool {
