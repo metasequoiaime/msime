@@ -1721,6 +1721,20 @@ func TestAccountAppleLoginSessionStoreUsesGo(t *testing.T) {
 	}
 }
 
+func TestAccountAppleChallengeSessionStoreUsesGo(t *testing.T) {
+	network := pluginInstallTestNetwork(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != "/v1/auth/challenges" {
+			t.Errorf("unexpected Apple challenge request: %s %s", r.Method, r.URL.RequestURI())
+		}
+		_, _ = io.WriteString(w, `{"challenge_id":"synthetic-apple-challenge","expires_in":300,"nonce":"synthetic-apple-nonce"}`)
+	})
+	rust := &hostSessionStoreRustFake{}
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"apple_challenge"}}`)}, &Deps{Network: network, Rust: rust})
+	if string(raw) != `{"ok":true,"value":{"challengeId":"synthetic-apple-challenge","expiresIn":300,"nonce":"synthetic-apple-nonce"}}` || !rust.called("session_store") || rust.called("account_access_token") || rust.called("account") {
+		t.Fatalf("response=%s calls=%v", raw, rust.calls)
+	}
+}
+
 func TestAccountAppleWebStartSessionStoreUsesGo(t *testing.T) {
 	network := pluginInstallTestNetwork(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost || r.URL.Path != "/v1/auth/apple/web" {

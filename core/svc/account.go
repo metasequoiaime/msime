@@ -455,6 +455,9 @@ func accountRequestCallWithHost(r *Request, d *Deps, c *wire.Core) []byte {
 	if request.SessionStore != nil && operation.Operation == "apple_login" {
 		return accountAppleLoginStoreCall(r, d, request.Action, *request.SessionStore)
 	}
+	if request.SessionStore != nil && operation.Operation == "apple_challenge" {
+		return accountAppleChallengeStoreCall(r, d, request.Action, *request.SessionStore)
+	}
 	if request.SessionStore != nil && operation.Operation == "apple_web_start" {
 		return accountAppleWebStartStoreCall(r, d, request.Action, *request.SessionStore)
 	}
