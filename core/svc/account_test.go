@@ -1693,6 +1693,20 @@ func TestAccountHuaweiLoginSessionStoreUsesGo(t *testing.T) {
 	}
 }
 
+func TestAccountHuaweiChallengeSessionStoreUsesGo(t *testing.T) {
+	network := pluginInstallTestNetwork(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != "/v1/auth/challenges" {
+			t.Errorf("unexpected Huawei challenge request: %s %s", r.Method, r.URL.RequestURI())
+		}
+		_, _ = io.WriteString(w, `{"challenge_id":"synthetic-huawei-challenge","expires_in":300,"nonce":"synthetic-huawei-nonce"}`)
+	})
+	rust := &hostSessionStoreRustFake{}
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"huawei_challenge"}}`)}, &Deps{Network: network, Rust: rust})
+	if string(raw) != `{"ok":true,"value":{"challengeId":"synthetic-huawei-challenge","expiresIn":300,"nonce":"synthetic-huawei-nonce"}}` || !rust.called("session_store") || rust.called("account_access_token") || rust.called("account") {
+		t.Fatalf("response=%s calls=%v", raw, rust.calls)
+	}
+}
+
 func TestAccountAppleLoginSessionStoreUsesGo(t *testing.T) {
 	network := pluginInstallTestNetwork(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost || r.URL.Path != "/v1/auth/login" {
