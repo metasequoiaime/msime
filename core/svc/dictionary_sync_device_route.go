@@ -24,7 +24,7 @@ func dictionarySyncDevicesFromCache(request dictionarySyncBoundaryRequest) ([]by
 	}
 	var options dictionaryHostOptions
 	if serde.Parse(request.HostOptions, &options) != nil {
-		return nil, false
+		return Err(dictionarysync.ErrorInvalid, nil), true
 	}
 	relay := strings.TrimRight(options.Preferences.DictionarySyncWebDav.URL, "/")
 	space := dictionarysync.ConfigSpaceID(relay, options.Preferences.DictionarySyncWebDav.Username)
@@ -283,10 +283,13 @@ func dictionarySyncApprove(r *Request, d *Deps, request dictionarySyncBoundaryRe
 }
 
 func dictionarySyncRotate(r *Request, d *Deps, request dictionarySyncBoundaryRequest, revoke string) ([]byte, bool) {
-	if !dictionarySyncOptionsConfigured(request) || dictionarySyncKeystoreMissingOrInvalid(request) {
+	if !dictionarySyncOptionsConfigured(request) {
 		return nil, false
 	}
-	if request.CreateIdentity != nil && !*request.CreateIdentity && dictionarySyncKeystoreMissingOrInvalid(request) {
+	if answer, handled := dictionarySyncEnsureIdentity(r, d, request); handled {
+		return answer, true
+	}
+	if dictionarySyncKeystoreMissingOrInvalid(request) {
 		return nil, false
 	}
 	if d == nil || d.Network == nil || d.PersonalDictionaryEngine == nil {
@@ -300,19 +303,19 @@ func dictionarySyncRotate(r *Request, d *Deps, request dictionarySyncBoundaryReq
 	space := dictionarysync.ConfigSpaceID(relay, options.Preferences.DictionarySyncWebDav.Username)
 	keystore, ok := dictionarySyncLoadKeystore(request, relay, space)
 	if !ok {
-		return nil, false
+		return Err(dictionarysync.ErrorStorage, nil), true
 	}
 	stored, err := dictionarysync.ReadStoredState(request.AccountDirectory)
 	if err != nil || stored.Relay != relay || stored.Space != space {
-		return nil, false
+		return Err(dictionarysync.ErrorStorage, nil), true
 	}
 	file, err := dictionarysync.LoadStateFile(stored.State)
 	if err != nil {
-		return nil, false
+		return Err(dictionarysync.ErrorStorage, nil), true
 	}
 	generation, lineage, ok := file.RekeyMetadata()
 	if !ok {
-		return nil, false
+		return Err(dictionarysync.ErrorStorage, nil), true
 	}
 	lock := dictionarySyncDeviceRefreshLock(request.AccountDirectory)
 	if lock == nil {
@@ -384,40 +387,43 @@ func dictionarySyncRestart(r *Request, d *Deps, request dictionarySyncBoundaryRe
 	if !dictionarySyncOptionsConfigured(request) {
 		return nil, false
 	}
-	if request.CreateIdentity != nil && !*request.CreateIdentity && dictionarySyncKeystoreMissingOrInvalid(request) {
+	if answer, handled := dictionarySyncEnsureIdentity(r, d, request); handled {
+		return answer, true
+	}
+	if dictionarySyncKeystoreMissingOrInvalid(request) {
 		return nil, false
 	}
 	if d == nil || d.Network == nil || d.PersonalDictionaryEngine == nil {
 		return Err(dictionarysync.ErrorUnavailable, nil), true
 	}
 	if _, registered := dictionarySyncLocalIdentity(request); !registered {
-		return nil, false
+		return Err(dictionarysync.ErrorStorage, nil), true
 	}
 	var options dictionaryHostOptions
 	if serde.Parse(request.HostOptions, &options) != nil {
-		return nil, false
+		return Err(dictionarysync.ErrorInvalid, nil), true
 	}
 	relay := strings.TrimRight(options.Preferences.DictionarySyncWebDav.URL, "/")
 	space := dictionarysync.ConfigSpaceID(relay, options.Preferences.DictionarySyncWebDav.Username)
 	stored, err := dictionarysync.ReadStoredState(request.AccountDirectory)
 	if err != nil || stored.Relay != relay || stored.Space != space {
-		return nil, false
+		return Err(dictionarysync.ErrorStorage, nil), true
 	}
 	file, err := dictionarysync.LoadStateFile(stored.State)
 	if err != nil {
-		return nil, false
+		return Err(dictionarysync.ErrorStorage, nil), true
 	}
 	generation, _, ok := file.RekeyMetadata()
 	if !ok {
-		return nil, false
+		return Err(dictionarysync.ErrorStorage, nil), true
 	}
 	keystore, ok := dictionarySyncLoadKeystore(request, relay, space)
 	if !ok {
-		return nil, false
+		return Err(dictionarysync.ErrorStorage, nil), true
 	}
 	key, ok := dictionarysync.DataKeyFromKeystore(keystore)
 	if !ok {
-		return nil, false
+		return Err(dictionarysync.ErrorStorage, nil), true
 	}
 	local := newDictionarySyncLocal(options, d.PersonalDictionaryEngine, d.AcquireMaintenanceLease)
 	words, err := local.Words()
