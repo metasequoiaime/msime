@@ -70,7 +70,7 @@ func communityCall(r *Request, d *Deps) []byte {
 		} `json:"action"`
 	}
 	if sjson.Unmarshal(r.Params, &probe) != nil {
-		return rustJSONBoundary(r, d.Rust, communityRequestLimit, "community_invalid")
+		return Err("community_invalid", nil)
 	}
 	operation := probe.Action.Operation
 	if operation == "" {
