@@ -62,7 +62,7 @@ func TestCloudDictionaryOversizedRequestDoesNotFallBackToRust(t *testing.T) {
 	}
 }
 
-func TestCloudDictionaryBoundaryUsesGoForSessionStoreAndKeepsSnapshotOnRust(t *testing.T) {
+func TestCloudDictionaryBoundaryUsesGoForSessionStoreAndReportsUnavailableSnapshot(t *testing.T) {
 	network := pluginInstallTestNetwork(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet || r.URL.RequestURI() != "/v1/users/me/dictionaries/pinyin?q=&offset=0&limit=100" || r.Header.Get("Authorization") == "" {
 			t.Errorf("unexpected session store request: %s %s", r.Method, r.URL.RequestURI())
@@ -89,7 +89,7 @@ func TestCloudDictionaryBoundaryUsesGoForSessionStoreAndKeepsSnapshotOnRust(t *t
 	defer c.Close()
 	cloudDictionaryRegister(c, &Deps{Rust: fake})
 	raw, err := c.Call(context.Background(), "cloud_dictionary", []byte(`{"directory":"/tmp/synthetic-account","options":{"resources":"/synthetic/resources"},"snapshot_directory":"/tmp/synthetic-snapshots","action":{"operation":"snapshot_status"}}`))
-	if err != nil || string(raw) != `{"ok":true,"value":{"from":"rust"}}` {
+	if err != nil || string(raw) != `{"error":"snapshot_unavailable","ok":false}` || fake.called("cloud_dictionary") {
 		t.Fatalf("snapshot wrapper = %s, err=%v", raw, err)
 	}
 }
