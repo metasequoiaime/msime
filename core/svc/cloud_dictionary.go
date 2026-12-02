@@ -67,7 +67,7 @@ func cloudDictionary(r *Request, d *Deps, snapshots *cloudSnapshotApplications) 
 			}
 			return cloudDictionaryRestoreFile(r, d, call, operation.Operation)
 		}
-		if cloudDictionarySnapshotQueueOperation(operation.Operation) && d.SnapshotProcessor != nil && d.AcquireMaintenanceLease != nil {
+		if cloudDictionarySnapshotQueueOperation(operation.Operation) && (d.SnapshotProcessor != nil && d.AcquireMaintenanceLease != nil || cloudDictionarySnapshotStateOperation(operation.Operation)) {
 			return snapshots.call(r, d, call, operation.Operation)
 		}
 		if cloudDictionarySnapshotOperation(operation.Operation) {
@@ -118,7 +118,7 @@ func cloudDictionary(r *Request, d *Deps, snapshots *cloudSnapshotApplications) 
 	}
 	switch operation.Operation {
 	case "snapshot_preview", "snapshot_enqueue", "snapshot_status", "snapshot_cancel":
-		if d.SnapshotProcessor != nil && d.AcquireMaintenanceLease != nil {
+		if d.SnapshotProcessor != nil && d.AcquireMaintenanceLease != nil || cloudDictionarySnapshotStateOperation(operation.Operation) {
 			return snapshots.call(r, d, call, operation.Operation)
 		}
 	}
@@ -153,6 +153,10 @@ func cloudDictionary(r *Request, d *Deps, snapshots *cloudSnapshotApplications) 
 		})
 	}
 	return OK(json.RawMessage(value))
+}
+
+func cloudDictionarySnapshotStateOperation(operation string) bool {
+	return operation == "snapshot_status" || operation == "snapshot_cancel"
 }
 
 func (call cloudDictionaryCall) openSession(ctx context.Context, d *Deps) (*account.Session, func() error, error) {
