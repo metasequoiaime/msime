@@ -2,6 +2,7 @@ package svc
 
 import (
 	"context"
+	"errors"
 	"io"
 	"strings"
 
@@ -119,6 +120,36 @@ func dictionarySyncDevices(r *Request, d *Deps, request dictionarySyncBoundaryRe
 	return dictionarySyncDevicesFromCache(request)
 }
 
+func dictionarySyncReject(r *Request, d *Deps, request dictionarySyncBoundaryRequest, deviceID string) ([]byte, bool) {
+	if d == nil || d.Network == nil || dictionarySyncKeystoreMissingOrInvalid(request) || !dictionarySyncOptionsConfigured(request) {
+		return nil, false
+	}
+	var options dictionaryHostOptions
+	if serde.Parse(request.HostOptions, &options) != nil {
+		return nil, false
+	}
+	relay := strings.TrimRight(options.Preferences.DictionarySyncWebDav.URL, "/")
+	space := dictionarysync.ConfigSpaceID(relay, options.Preferences.DictionarySyncWebDav.Username)
+	lock := dictionarySyncDeviceRefreshLock(request.AccountDirectory)
+	if lock == nil {
+		return Err(dictionarysync.ErrorUnavailable, nil), true
+	}
+	defer lock.Release()
+	store, err := webdav.NewDictionaryStore(d.Network, relay, options.Preferences.DictionarySyncWebDav.Username, options.Preferences.DictionarySyncWebDav.Password)
+	if err != nil {
+		return nil, false
+	}
+	defer store.Close()
+	data, err := dictionarysync.RejectKeyringDevice(dictionarySyncWebDAVKeyringRemote{ctx: r.Ctx, store: store}, relay, space, deviceID)
+	if errors.Is(err, dictionarysync.ErrKeyringNotFound) {
+		return Err("not_found", nil), true
+	}
+	if err != nil || dictionarysync.WriteCachedKeyring(request.AccountDirectory, data) != nil {
+		return nil, false
+	}
+	return dictionarySyncDevicesFromCache(request)
+}
+
 func dictionarySyncDeviceRefreshLock(directory string) *filelock.Scoped {
 	if _, err := storage.CreateDirectoryAndCheck(directory); err != nil {
 		return nil
@@ -145,6 +176,10 @@ func (remote dictionarySyncWebDAVKeyringRemote) List(path string) ([]string, err
 
 func (remote dictionarySyncWebDAVKeyringRemote) Get(path string, limit int64) ([]byte, error) {
 	return remote.store.Get(remote.ctx, path, limit)
+}
+
+func (remote dictionarySyncWebDAVKeyringRemote) Create(path string, body []byte) (bool, error) {
+	return remote.store.Create(remote.ctx, path, body)
 }
 
 func dictionarySyncWriteKeyringCache(directory string, data []byte) error {

@@ -17,6 +17,13 @@ type keyringRemoteFake struct {
 
 func (fake keyringRemoteFake) List(path string) ([]string, error)       { return fake.lists[path], nil }
 func (fake keyringRemoteFake) Get(path string, _ int64) ([]byte, error) { return fake.files[path], nil }
+func (fake keyringRemoteFake) Create(path string, body []byte) (bool, error) {
+	if _, exists := fake.files[path]; exists {
+		return false, nil
+	}
+	fake.files[path] = body
+	return true, nil
+}
 
 func TestRefreshCachedKeyringReplaysRemoteDeviceEvent(t *testing.T) {
 	secret := strings.Repeat("\x05", 32)
@@ -65,5 +72,31 @@ func TestRefreshCachedKeyringRejectsBrokenEventChain(t *testing.T) {
 	var value map[string]any
 	if json.Unmarshal(snapshot, &value) != nil {
 		t.Fatal("test snapshot malformed")
+	}
+}
+
+func TestRejectKeyringDeviceAppendsEventAndUpdatesCache(t *testing.T) {
+	deviceID := strings.Repeat("a", 32)
+	zeroHead := strings.Repeat("0", 64)
+	snapshot := []byte(`{"format":"msime-clipboard","version":1,"epoch":0,"seq":0,"head":"` + zeroHead + `","state":{"enabled":true,"retention_days":0,"key_id":null,"generation":0,"devices":[{"device_id":"` + deviceID + `","public_key":"` + base64.RawURLEncoding.EncodeToString(make([]byte, 32)) + `","name":"合成设备","created_at":"2026-01-01T00:00:00Z"}],"wraps":{},"items":[]}}`)
+	// 快照里的公钥必须与设备编号一致，使用事件测试中的固定编号不满足这一关系，所以直接验证写入事件的序列和删除结果。
+	public := make([]byte, 32)
+	digest := sha256.Sum256(public)
+	validID := hex.EncodeToString(digest[:16])
+	snapshot = []byte(strings.ReplaceAll(string(snapshot), deviceID, validID))
+	fake := keyringRemoteFake{
+		lists: map[string][]string{keyringFlatRoot: {"epoch-000000"}, keyringFlatRoot + "epoch-000000/": {"snapshot.json"}},
+		files: map[string][]byte{keyringFlatRoot + "epoch-000000/snapshot.json": snapshot},
+	}
+	data, err := RejectKeyringDevice(fake, "https://dav.example.test/dav", "space", validID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cache, ok := ParseCachedKeyring(data, "https://dav.example.test/dav", "space")
+	if !ok || len(cache.Devices) != 0 {
+		t.Fatalf("cache=%#v ok=%v", cache, ok)
+	}
+	if len(fake.files) != 2 {
+		t.Fatalf("event was not created: %#v", fake.files)
 	}
 }
