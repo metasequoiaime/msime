@@ -1750,6 +1750,14 @@ func TestAccountGoogleChallengeSessionStoreUsesGo(t *testing.T) {
 	}
 }
 
+func TestAccountGoogleCancelSessionStoreUsesGoWithoutRust(t *testing.T) {
+	rust := &hostSessionStoreRustFake{}
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"google_cancel"}}`)}, &Deps{Rust: rust})
+	if string(raw) != `{"ok":true,"value":null}` || !rust.called("session_store") || rust.called("account") {
+		t.Fatalf("response=%s calls=%v", raw, rust.calls)
+	}
+}
+
 func TestAccountAppleWebStartSessionStoreUsesGo(t *testing.T) {
 	network := pluginInstallTestNetwork(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost || r.URL.Path != "/v1/auth/apple/web" {

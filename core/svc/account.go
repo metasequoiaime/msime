@@ -446,6 +446,12 @@ func accountRequestCallWithHost(r *Request, d *Deps, c *wire.Core) []byte {
 	if request.SessionStore != nil && operation.Operation == "login" {
 		return accountLoginStoreCall(r, d, request.Action, *request.SessionStore)
 	}
+	if request.SessionStore != nil && operation.Operation == "google_cancel" {
+		return accountGoogleCancelStoreCall(r, d, request.Action, *request.SessionStore)
+	}
+	if request.SessionStore != nil && operation.Operation == "google_login" {
+		return accountGoogleLoginStoreCall(r, d, request.Action, *request.SessionStore, c)
+	}
 	if request.SessionStore != nil && operation.Operation == "google_code_login" {
 		return accountGoogleCodeLoginStoreCall(r, d, request.Action, *request.SessionStore)
 	}
