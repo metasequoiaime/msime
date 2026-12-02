@@ -1707,6 +1707,20 @@ func TestAccountAppleLoginSessionStoreUsesGo(t *testing.T) {
 	}
 }
 
+func TestAccountAppleWebStartSessionStoreUsesGo(t *testing.T) {
+	network := pluginInstallTestNetwork(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != "/v1/auth/apple/web" {
+			t.Errorf("unexpected Apple web request: %s %s", r.Method, r.URL.Path)
+		}
+		_, _ = io.WriteString(w, `{"authorization_url":"https://appleid.apple.com/auth/authorize?state=synthetic","expires_in":300}`)
+	})
+	rust := &hostSessionStoreRustFake{}
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"apple_web_start","app":"com.synthetic.app"}}`)}, &Deps{Network: network, Rust: rust})
+	if !strings.Contains(string(raw), `"authorizationUrl":"https://appleid.apple.com/auth/authorize?state=synthetic"`) || !strings.Contains(string(raw), `"codeVerifier"`) || !rust.called("session_store") || rust.called("account") {
+		t.Fatalf("response=%s calls=%v", raw, rust.calls)
+	}
+}
+
 func TestAccountLoginWithoutNetworkValidatesAndDoesNotCallRust(t *testing.T) {
 	for _, purpose := range []string{"", "login", "link"} {
 		fallback := &accountRustRecorder{}
