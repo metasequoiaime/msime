@@ -8,7 +8,7 @@ Status: implemented
 
 ## Decision
 
-WebDAV 参数有效但 Network 缺失时由 Go 返回 `relay_unavailable`。Network 可用时继续把完整 WebDAV 交换交给 Rust，relay HTTP backend 继续由 Go 发起请求。
+WebDAV 参数有效但 Network 缺失时由 Go 返回 `relay_unavailable`。低层 exchange 后来由[云剪贴板 WebDAV exchange 迁到 Go](2026-12-03-relay-cloud-clipboard-webdav-exchange-go.md)接管，完整 WebDAV 云剪贴板驱动仍由 Rust 负责，relay HTTP backend 继续由 Go 发起请求。
 
 ## Alternatives considered
 
@@ -17,4 +17,4 @@ WebDAV 参数有效但 Network 缺失时由 Go 返回 `relay_unavailable`。Netw
 
 ## Consequences
 
-WebDAV 交换的依赖错误在 Go 中稳定返回，实际协议执行仍由 Rust 负责。relay backend 的 Go HTTP 行为不变。
+WebDAV 完整驱动的依赖错误在 Go 中稳定返回，低层 exchange 与 relay backend 的 HTTP 行为由 Go 负责。

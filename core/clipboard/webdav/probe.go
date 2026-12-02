@@ -18,6 +18,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"msime/core/base/filelock"
 	"msime/core/base/pathtrust"
@@ -28,16 +29,18 @@ import (
 )
 
 const (
-	rootPath       = "msime-clipboard/"
-	probePrefix    = rootPath + "probe-"
-	requestTimeout = 30 * time.Second
-	maxSmallBytes  = 4096
-	maxListing     = 2 << 20
-	probeRacers    = 4
-	maxRateRetry   = 3
-	maxRateWait    = 8 * time.Second
-	stateFile      = "cloud-clipboard-webdav-state"
-	lockFile       = "cloud-clipboard-relay.lock"
+	rootPath         = "msime-clipboard/"
+	probePrefix      = rootPath + "probe-"
+	requestTimeout   = 30 * time.Second
+	maxSmallBytes    = 4096
+	maxListing       = 2 << 20
+	probeRacers      = 4
+	maxRateRetry     = 3
+	maxRateWait      = 8 * time.Second
+	maxExchangeBody  = 2 << 20
+	maxExchangeError = 4 << 10
+	stateFile        = "cloud-clipboard-webdav-state"
+	lockFile         = "cloud-clipboard-relay.lock"
 )
 
 // CodeError 是探测失败时交给 wire 层的稳定错误码。
@@ -48,6 +51,12 @@ func (e *CodeError) Error() string { return e.Code }
 // DictionaryStore 提供词库同步主流程需要的 WebDAV 原语。
 // 它复用探测使用的网络策略、鉴权和限流处理，不持有词库状态。
 type DictionaryStore struct{ client *client }
+
+// ExchangeResponse 是低层 relay exchange 的 HTTP 答复。
+type ExchangeResponse struct {
+	Status int    `json:"status"`
+	Body   string `json:"body"`
+}
 
 func NewDictionaryStore(network *netx.Service, rawURL, username, password string) (*DictionaryStore, error) {
 	if !prefs.ValidRelayURL(rawURL) || !prefs.ValidWebDavUsername(username) || !prefs.ValidWebDavPassword(password) {
@@ -125,6 +134,11 @@ func (store *DictionaryStore) Delete(ctx context.Context, relative string) error
 		return &CodeError{Code: errorCode(err)}
 	}
 	return nil
+}
+
+// Exchange 只复用 WebDAV 的 URL、Basic 鉴权、超时、限流和响应上限，不执行端到端加密驱动。
+func (store *DictionaryStore) Exchange(ctx context.Context, method, rawPath string, body *string) (ExchangeResponse, error) {
+	return store.client.exchange(ctx, method, rawPath, body)
 }
 
 var (
@@ -340,6 +354,83 @@ func (c *client) send(ctx context.Context, in request) (response, error) {
 		return response{}, errUnavailable
 	}
 	return response{status: res.StatusCode, retryAfter: retryAfter(res.Header.Get("Retry-After")), body: data}, nil
+}
+
+func (c *client) exchange(ctx context.Context, method, rawPath string, body *string) (ExchangeResponse, error) {
+	if method != http.MethodGet && method != http.MethodPut && method != http.MethodPost && method != http.MethodDelete {
+		return ExchangeResponse{}, errUnsupported
+	}
+	if !validExchangePath(rawPath) {
+		return ExchangeResponse{}, errUnsupported
+	}
+	for attempt := 0; ; attempt++ {
+		response, err := c.exchangeOnce(ctx, method, rawPath, body)
+		if err != nil {
+			return ExchangeResponse{}, err
+		}
+		if response.Status == http.StatusUnauthorized {
+			return ExchangeResponse{}, errUnauthorized
+		}
+		if response.Status != http.StatusTooManyRequests && response.Status != http.StatusServiceUnavailable || attempt >= maxRateRetry {
+			return response, nil
+		}
+		select {
+		case <-ctx.Done():
+			return ExchangeResponse{}, ctx.Err()
+		case <-time.After(time.Duration(1<<attempt) * time.Second):
+		}
+	}
+}
+
+func (c *client) exchangeOnce(ctx context.Context, method, rawPath string, body *string) (ExchangeResponse, error) {
+	parsed, err := url.Parse(rawPath)
+	if err != nil || parsed.Path == "" || !strings.HasPrefix(parsed.Path, "/") {
+		return ExchangeResponse{}, errUnsupported
+	}
+	target := *c.base
+	target.Path = strings.TrimRight(c.base.Path, "/") + parsed.Path
+	target.RawPath = ""
+	target.RawQuery = parsed.RawQuery
+	target.Fragment = ""
+	var reader io.Reader
+	if body != nil {
+		reader = strings.NewReader(*body)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, target.String(), reader)
+	if err != nil {
+		return ExchangeResponse{}, errUnavailable
+	}
+	req.SetBasicAuth(c.user, c.pass)
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	res, err := c.http.DoWithTimeout(req, requestTimeout)
+	if err != nil {
+		return ExchangeResponse{}, errUnavailable
+	}
+	defer c.closeRequest(res)
+	limit := int64(maxExchangeError)
+	if res.StatusCode >= 200 && res.StatusCode < 300 {
+		limit = maxExchangeBody
+	}
+	data, err := netx.ReadBounded(res, limit)
+	if err != nil || !utf8.Valid(data) {
+		return ExchangeResponse{}, errUnavailable
+	}
+	return ExchangeResponse{Status: res.StatusCode, Body: string(data)}, nil
+}
+
+func validExchangePath(value string) bool {
+	if value == "" || !strings.HasPrefix(value, "/v1/users/me/clipboard") || strings.Contains(value, "//") || strings.Contains(value, "..") {
+		return false
+	}
+	for _, char := range value {
+		if char >= 'a' && char <= 'z' || char >= 'A' && char <= 'Z' || char >= '0' && char <= '9' || strings.ContainsRune("/_-?=", char) {
+			continue
+		}
+		return false
+	}
+	return true
 }
 
 func retryAfter(value string) time.Duration {
