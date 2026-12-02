@@ -38,7 +38,7 @@ func accountChatStreamRegister(c *wire.Core, d *Deps) {
 		Name:  "account_chat_cancel",
 		Shape: wire.ShapeBuf,
 		Args:  []wire.Arg{{Name: "request", Enc: wire.EncJSON}},
-	}, func(r *Request) []byte { return accountChatCancel(r, d) })
+	}, accountChatCancel)
 }
 
 type accountChatCancelRequest struct {
@@ -46,7 +46,7 @@ type accountChatCancelRequest struct {
 	RequestID string      `serde:"request_id"`
 }
 
-func accountChatCancel(r *Request, d *Deps) []byte {
+func accountChatCancel(r *Request) []byte {
 	if len(r.Params) == 0 || len(r.Params) > 4*1024 {
 		return Err(account.Invalid.Code(), nil)
 	}
@@ -56,12 +56,6 @@ func accountChatCancel(r *Request, d *Deps) []byte {
 	}
 	if accountChatStreamRequests.Cancel(request.RequestID) {
 		return OK(true)
-	}
-	if d.Rust != nil {
-		raw, err := d.Rust.Call(r.Ctx, r.Method, r.Params)
-		if err == nil {
-			return raw
-		}
 	}
 	return OK(false)
 }
