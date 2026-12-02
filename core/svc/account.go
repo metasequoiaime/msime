@@ -184,6 +184,9 @@ func accountRequestCallWithHost(r *Request, d *Deps, c *wire.Core) []byte {
 	if sjson.Unmarshal(request.Action, &operation) != nil || operation.Operation == "" {
 		return Err(account.Invalid.Code(), nil)
 	}
+	if !accountOperationKnown(operation.Operation) {
+		return Err(account.Invalid.Code(), nil)
+	}
 	if operation.Purpose != nil && *operation.Purpose != "login" && *operation.Purpose != "link" {
 		return accountRust(r, d.Rust)
 	}
@@ -985,7 +988,10 @@ func accountRequestCallWithHost(r *Request, d *Deps, c *wire.Core) []byte {
 		return accountRust(r, d.Rust)
 	}
 	if operation.Operation != "status" && operation.Operation != "providers" && operation.Operation != "profile" && operation.Operation != "request_code" && operation.Operation != "login" && operation.Operation != "logout" && operation.Operation != "delete" && operation.Operation != "account_delete" && operation.Operation != "data_delete" && operation.Operation != "data_summary" && operation.Operation != "forget" && operation.Operation != "preferences_schema" && operation.Operation != "preferences_load" && operation.Operation != "preferences_upload" && operation.Operation != "rename" && operation.Operation != "remove_avatar" && operation.Operation != "avatar" && operation.Operation != "upload_avatar" && operation.Operation != "apple_challenge" && operation.Operation != "apple_login" && operation.Operation != "apple_web_start" && operation.Operation != "apple_web_login" && operation.Operation != "google_challenge" && operation.Operation != "google_code_login" && operation.Operation != "google_token_login" && operation.Operation != "google_cancel" && operation.Operation != "google_login" && operation.Operation != "huawei_challenge" && operation.Operation != "huawei_login" && operation.Operation != "typing_upload_status" && operation.Operation != "typing_upload_set" && operation.Operation != "typing_upload" && operation.Operation != "qq_links" && operation.Operation != "qq_link_redeem" && operation.Operation != "qq_link_delete" && operation.Operation != "download_link" && operation.Operation != "phrases_load" && operation.Operation != "phrases_save" && operation.Operation != "sessions_list" && operation.Operation != "session_revoke" {
-		return accountRust(r, d.Rust)
+		if operation.Operation == "session_adopt" {
+			return accountRust(r, d.Rust)
+		}
+		return Err(account.Invalid.Code(), nil)
 	}
 	api, err := newAccountClient(d.Network, request.ClientAgent)
 	if err != nil {
