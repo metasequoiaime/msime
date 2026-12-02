@@ -15510,6 +15510,10 @@ private:
     bool_row(group, 0xE71C, label + L"一码严格筛选",
              std::wstring(msime::settings::helpcode::strict_filter_description),
              prefix + L".strict_filter", false, false, enabled);
+    // 「原首选后移」同样随辅助码开关变灰，缺字段时为关（client-core `demote_first` 的默认值）。
+    bool_row(group, 0xE74B, label + std::wstring(msime::settings::helpcode::demote_first_title),
+             std::wstring(msime::settings::helpcode::demote_first_description),
+             prefix + L".demote_first", false, false, enabled);
   }
 
   // 双拼辅助码的触发方式（`shuangpin_helpcode.modes`），只画在当前方案是双拼时的主流程里，与共享页桌面形态相同：另一族收进「更多选项」时不带这几行。各行与缺值读法见 HelpcodeModesModel.h。互斥由 client-core 在写入端归一，所以每次改动都重画，界面显示归一后的值。
