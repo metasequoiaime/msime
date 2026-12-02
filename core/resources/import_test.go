@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestImportResourcePackFromNetworkUsesLockedArtifactsAndPublishes(t *testing.T) {
@@ -101,5 +102,36 @@ func TestCancelResourcePackCancelsOnlyMatchingTasks(t *testing.T) {
 	case <-second.Done():
 	default:
 		t.Fatal("empty pack cancellation did not cancel remaining tasks")
+	}
+}
+
+func TestImportResourcePackFromNetworkCanBeCancelledDuringFetch(t *testing.T) {
+	previous := resourcePackSets
+	t.Cleanup(func() { resourcePackSets = previous })
+	resourcePackSets = func() map[string]ResourceSet {
+		return map[string]ResourceSet{"synthetic": {
+			SourceCommit: "0123456789012345678901234567890123456789",
+			Artifacts:    []Artifact{{Name: "model.bin", URL: "https://resources.invalid/model.bin", SHA256: strings.Repeat("a", 64), Size: 4}},
+		}}
+	}
+	started := make(chan struct{})
+	finished := make(chan error, 1)
+	go func() {
+		_, err := ImportResourcePackFromNetwork(context.Background(), t.TempDir(), "synthetic", func(ctx context.Context, _ string) (io.ReadCloser, error) {
+			close(started)
+			<-ctx.Done()
+			return nil, ctx.Err()
+		}, nil)
+		finished <- err
+	}()
+	<-started
+	CancelResourcePack("synthetic")
+	select {
+	case err := <-finished:
+		if err != ErrResourcePackImportCancelled {
+			t.Fatalf("cancelled network import error = %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("network import did not stop after cancellation")
 	}
 }
