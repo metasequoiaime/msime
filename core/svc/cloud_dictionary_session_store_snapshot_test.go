@@ -146,6 +146,52 @@ func TestCloudDictionarySnapshotRestorePreviewUsesGoForSessionStore(t *testing.T
 	}
 }
 
+func TestCloudDictionarySnapshotRestoreUsesGoForSessionStore(t *testing.T) {
+	rust, token := cloudDictionarySessionStoreFixture(t)
+	root := t.TempDir()
+	staging := filepath.Join(root, "staging")
+	body, digest := syntheticCloudDictionaryBackup(7)
+	network := pluginInstallTestNetwork(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer "+token {
+			t.Fatalf("unexpected token")
+		}
+		switch r.Method + " " + r.URL.RequestURI() {
+		case "GET /v1/users/me/dictionaries/quick/catalog?q=&offset=0&limit=100&scheme=pinyin&profile=xiaohe":
+			_, _ = io.WriteString(w, `{"entries":[],"has_more":false,"offset":0,"revision":11,"normalized":""}`)
+		case "PUT /v1/users/me/dictionary/snapshot?revision=11":
+			data, _ := io.ReadAll(r.Body)
+			if string(data) != body {
+				t.Fatalf("uploaded snapshot = %q", data)
+			}
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = io.WriteString(w, `{"revision":12,"reset":true}`)
+		default:
+			t.Fatalf("unexpected restore request: %s %s", r.Method, r.URL.RequestURI())
+		}
+	})
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	cloudDictionaryRegister(c, &Deps{Network: network, Rust: rust})
+	params := fmt.Appendf(nil, `{"session_store":7,"snapshot_directory":%q,"action":{"operation":"snapshot_restore","text":%q,"expected_sha256":%q,"revision":11}}`, staging, body, digest)
+	raw, err := c.Call(context.Background(), "cloud_dictionary", params)
+	if err != nil || rust.called("cloud_dictionary") {
+		t.Fatalf("snapshot restore response=%s, err=%v, Rust=%v", raw, err, rust.called("cloud_dictionary"))
+	}
+	var envelope struct {
+		OK    bool `json:"ok"`
+		Value struct {
+			Revision int64 `json:"revision"`
+			Reset    bool  `json:"reset"`
+		} `json:"value"`
+	}
+	if json.Unmarshal(raw, &envelope) != nil || !envelope.OK || envelope.Value.Revision != 12 || !envelope.Value.Reset {
+		t.Fatalf("unexpected snapshot restore: %s", raw)
+	}
+	if entries, readErr := os.ReadDir(staging); readErr != nil || len(entries) != 0 {
+		t.Fatalf("staging files left behind: %v, err=%v", entries, readErr)
+	}
+}
+
 func TestCloudDictionarySnapshotRestoreFileUsesGoForSessionStore(t *testing.T) {
 	rust, token := cloudDictionarySessionStoreFixture(t)
 	root := t.TempDir()
