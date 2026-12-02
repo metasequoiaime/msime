@@ -83,6 +83,18 @@ func runRelayCloudClipboardE2E(ctx context.Context, directory string, store *web
 	if createIdentity != nil && !*createIdentity && saved == nil {
 		return nil, errors.New("clipboard_identity_missing")
 	}
+	if saved != nil {
+		valid, err := codec.E2EHasIdentity("clipboard", *saved)
+		if err != nil {
+			return nil, errors.New("relay_unavailable")
+		}
+		if !valid {
+			if createIdentity != nil && !*createIdentity {
+				return nil, errors.New("clipboard_identity_missing")
+			}
+			saved = nil
+		}
+	}
 	name := account.CloudClipboardDeviceName()
 	if deviceName != nil {
 		name = *deviceName
@@ -157,6 +169,9 @@ func relayClipboardLoadKeystore(private *storage.Directory) (*string, error) {
 }
 
 func relayClipboardE2EErrorCode(err error) string {
+	if code, ok := err.(account.ClipboardError); ok {
+		return code.Code()
+	}
 	if code, ok := err.(*account.ClipboardError); ok {
 		return code.Code()
 	}

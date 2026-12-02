@@ -8,7 +8,7 @@ WebDAV 配置下，直连动作已经由 Go 处理，但列表、添加和设备
 
 ## Decision
 
-Go 复用现有 `E2ECodec` 的 sans-IO 驱动，通过 WebDAV `DictionaryStore.Exchange` 发送驱动生成的请求。`relay_cloud_clipboard` 在 WebDAV 配置下接管 `list`、`add`、`devices`、`approve`、`reject`、`remove` 和 `reset`，并在 `cloud-clipboard-relay.lock` 内完成密钥串读取、每步保存、请求发送和驱动恢复。密钥串仍保存为 `cloud-clipboard-relay-keystore`，`create_identity:false` 在没有本机身份时返回 `clipboard_identity_missing`。
+Go 复用现有 `E2ECodec` 的 sans-IO 驱动，通过 WebDAV `DictionaryStore.Exchange` 发送驱动生成的请求。`relay_cloud_clipboard` 在 WebDAV 配置下接管 `list`、`add`、`devices`、`approve`、`reject`、`remove` 和 `reset`，并在 `cloud-clipboard-relay.lock` 内完成密钥串读取、每步保存、请求发送和驱动恢复。密钥串仍保存为 `cloud-clipboard-relay-keystore`，`create_identity:false` 在没有本机身份或密钥串无法由 Engine 验证时返回 `clipboard_identity_missing`。
 
 HTTP relay 继续使用原有 Bearer 传输，WebDAV 继续使用 Basic 鉴权和路径前缀。端到端驱动只处理协议状态，Go 不解释密文或设备密钥。直连动作、端到端动作和 Rust 显式回退共用同一把本机锁。
 
