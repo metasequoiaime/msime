@@ -44,7 +44,7 @@ var generated = map[string]Route{
 	"cloud_dictionary_provider_request":          {State: Go, GOOS: []string{"linux"}},
 	"cloud_request_url":                          {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},
 	"cloud_sync":                                 {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
-	"common_phrases":                             {State: Go, GOOS: []string{"darwin", "android"}},
+	"common_phrases":                             {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},
 	"community":                                  {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
 	"community_moderation":                       {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},
 	"community_resource_library":                 {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},

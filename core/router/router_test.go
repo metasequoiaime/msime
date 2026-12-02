@@ -198,8 +198,8 @@ func TestGeneratedTableRoutesOnlyFirstPureMethodsToGo(t *testing.T) {
 			if rt.State != Go || len(rt.GOOS) != 1 || rt.GOOS[0] != "windows" {
 				t.Errorf("%s route = %+v", name, rt)
 			}
-		} else if phase2DarwinAndroidGoMethods[name] {
-			if rt.State != Go || len(rt.GOOS) != 2 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "android" {
+		} else if phase2CommonPhrasesGoMethods[name] {
+			if rt.State != Go || len(rt.GOOS) != 4 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "android" {
 				t.Errorf("%s route = %+v", name, rt)
 			}
 		} else if phase2AndroidGoMethods[name] {
@@ -335,7 +335,7 @@ func TestGeneratedTableRoutesOnlyFirstPureMethodsToGo(t *testing.T) {
 			t.Errorf("missing Windows Go route %s", name)
 		}
 	}
-	for name := range phase2DarwinAndroidGoMethods {
+	for name := range phase2CommonPhrasesGoMethods {
 		if _, ok := g[name]; !ok {
 			t.Errorf("missing darwin and Android Go route %s", name)
 		}
@@ -494,7 +494,7 @@ var phase2AndroidGoMethods = map[string]bool{
 	"list_font_families": true, "migrate_android_key_layout": true, "mobile_clipboard_history": true, "personal_wordbook_drain": true, "personal_wordbook_merge": true, "mobile_voice_configuration": true, "mobile_voice_policy": true, "mobile_voice_polish_status": true, "mobile_voice_status": true, "resolve_font_families": true,
 }
 
-var phase2DarwinAndroidGoMethods = map[string]bool{"common_phrases": true}
+var phase2CommonPhrasesGoMethods = map[string]bool{"common_phrases": true}
 
 var phase2HarmonyGoMethods = map[string]bool{
 	"account_harmony_settings_export": true, "account_harmony_settings_apply": true,
@@ -593,7 +593,7 @@ var phase2DesktopSaveGoMethods = map[string]bool{
 
 // 既有合成 fixture 只注册每例关心的 echo/work 等方法，明确覆盖本批生产默认路由为 Rust；每例 Options 和环境变量仍优先，missing-handler 负例仍检查它们指定的未注册方法。生产默认的真实 svc 注册由外部包 phase2_first_routes_test.go 独立验证。
 func phase2FirstRustFixtureNew(fallback Fallback, opts Options) (*Router, error) {
-	routes := make(map[string]State, len(opts.Routes)+len(phase2FirstGoMethods)+len(phase2AndroidPureGoMethods)+len(phase2AndroidPrefsGoMethods)+len(phase2AndroidGoMethods)+len(phase2DarwinAndroidGoMethods)+len(phase2HarmonyGoMethods)+len(phase2IOSAccountSettingsGoMethods)+len(phase2AndroidAccountSettingsGoMethods)+len(phase2AllPlatformGoMethods)+len(phase2CrossPlatformGoMethods)+len(phase2CloudSyncGoMethods)+len(phase2DictionaryGoMethods)+len(phase2PluginsGoMethods)+len(phase2EventsGoMethods)+len(phase2EngineGoMethods)+len(phase2DesktopGoMethods)+len(phase2InputResourcePacksGoMethods)+len(phase2DesktopClipboardGoMethods)+len(phase2DesktopHandwritingGoMethods)+len(phase2DesktopAllHandwritingGoMethods)+len(phase2ClipboardGoMethods)+len(phase2MobileVoiceGoMethods)+len(phase2AndroidProviderGoMethods)+len(phase2AndroidPurePolicyGoMethods)+len(phase2AndroidHTTPGoMethods)+len(phase2AndroidIdentityGoMethods)+len(phase2ThemeGoMethods)+len(phase2CatalogGoMethods)+len(phase2LinuxGoMethods)+len(phase2LinuxCredentialGoMethods)+len(phase2MacGoMethods)+len(phase2WindowsGoMethods)+len(phase2DesktopSaveGoMethods))
+	routes := make(map[string]State, len(opts.Routes)+len(phase2FirstGoMethods)+len(phase2AndroidPureGoMethods)+len(phase2AndroidPrefsGoMethods)+len(phase2AndroidGoMethods)+len(phase2CommonPhrasesGoMethods)+len(phase2HarmonyGoMethods)+len(phase2IOSAccountSettingsGoMethods)+len(phase2AndroidAccountSettingsGoMethods)+len(phase2AllPlatformGoMethods)+len(phase2CrossPlatformGoMethods)+len(phase2CloudSyncGoMethods)+len(phase2DictionaryGoMethods)+len(phase2PluginsGoMethods)+len(phase2EventsGoMethods)+len(phase2EngineGoMethods)+len(phase2DesktopGoMethods)+len(phase2InputResourcePacksGoMethods)+len(phase2DesktopClipboardGoMethods)+len(phase2DesktopHandwritingGoMethods)+len(phase2DesktopAllHandwritingGoMethods)+len(phase2ClipboardGoMethods)+len(phase2MobileVoiceGoMethods)+len(phase2AndroidProviderGoMethods)+len(phase2AndroidPurePolicyGoMethods)+len(phase2AndroidHTTPGoMethods)+len(phase2AndroidIdentityGoMethods)+len(phase2ThemeGoMethods)+len(phase2CatalogGoMethods)+len(phase2LinuxGoMethods)+len(phase2LinuxCredentialGoMethods)+len(phase2MacGoMethods)+len(phase2WindowsGoMethods)+len(phase2DesktopSaveGoMethods))
 	for name := range phase2FirstGoMethods {
 		if _, ok := generated[name]; ok {
 			routes[name] = Rust
@@ -614,7 +614,7 @@ func phase2FirstRustFixtureNew(fallback Fallback, opts Options) (*Router, error)
 			routes[name] = Rust
 		}
 	}
-	for name := range phase2DarwinAndroidGoMethods {
+	for name := range phase2CommonPhrasesGoMethods {
 		if _, ok := generated[name]; ok {
 			routes[name] = Rust
 		}

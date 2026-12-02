@@ -51,6 +51,10 @@ Linux 和 Windows 的默认路由仍是 Rust：它们需要各自平台的 P2 �
 - 完整门禁经 `rbuild` 在 Studio 执行（`bash scripts/verify-local.sh --quick`，run `20261123-110723`，9 分 17 秒，本机磁盘约 29 GiB 低于 50 GiB 门槛）：Rust workspace、wasm、Android Java、macOS、共享 Apple bridge 与 pipe-only 编译阶段通过；镜像的 git 元数据推不出改动范围，所以全部阶段都跑了，Linux Docker、Windows 交叉与 Harmony 按环境跳过。唯一失败是 `host api inventory`——Studio 的 `python3` 缺 PyYAML，用临时 venv 装上后同一检查通过（301 个头文件函数、301 个 Rust 导出、188 个 JNI 条目），不是代码问题；`must outrank` 打印的两条失败是该阶段的既有基线条目，阶段仍报 ok。
 - 未运行：Linux 与 Windows 的 P2 录制与切换；带 `-tags bridge` 的全表会话（`fuzz.describe`）在当前分支上仍因其他方法存在差异；原生 macOS 安装、真实设置页交互与整套设备验收。
 
+## 后续平台扩展
+
+Linux 和 Windows 后续已切到同一 Go owner。平台专属的 Rust 差分语料仍需在对应环境录制后补跑，当前路由回归只证明 Go handler 注册、默认选择和显式 Rust 回退。
+
 ## Consequences
 
-macOS 的常用语读写、分类和短语包现在由 Go 编排，Android 原有的 Go 路径同时修掉了 `set_expanded_category` 读错字段的缺陷，两端的错误码、目录校验和动作形状与 Rust 逐字一致。文件格式、长度上限和出厂默认值不变。代价是 Go 侧多维护一份 613 行 Rust 实现的对照语义，且 Linux/Windows 在补上语料前仍走 Rust，两条实现会在这些平台继续并存。
+macOS、Linux、Windows 的常用语读写、分类和短语包现在由 Go 编排，Android 原有的 Go 路径同时修掉了 `set_expanded_category` 读错字段的缺陷，两端的错误码、目录校验和动作形状与 Rust 逐字一致。文件格式、长度上限和出厂默认值不变。Linux/Windows 的平台差分语料仍待补录，补录前保留显式 Rust 回退用于核对。
