@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"io"
 	"time"
@@ -15,13 +16,14 @@ import (
 const engineEnvLibrary = "MSIME_ENGINE_LIB"
 
 type engineProviders struct {
-	e2eCodec           account.E2ECodec
-	scriptValidator    svc.ScriptModuleValidator
-	wubiCodesEngine    svc.WubiCodesEngine
-	voiceHotwords      svc.VoiceHotwordsEngine
-	dictionaryRequest  svc.DictionaryRequestEngine
-	dictionaryMutation svc.DictionaryMutationEngine
-	maintenance        func(string, string, time.Duration) (io.Closer, error)
+	e2eCodec             account.E2ECodec
+	scriptValidator      svc.ScriptModuleValidator
+	wubiCodesEngine      svc.WubiCodesEngine
+	dictionaryHansEngine svc.DictionaryHansEngine
+	voiceHotwords        svc.VoiceHotwordsEngine
+	dictionaryRequest    svc.DictionaryRequestEngine
+	dictionaryMutation   svc.DictionaryMutationEngine
+	maintenance          func(string, string, time.Duration) (io.Closer, error)
 }
 
 // 只有启动环境显式指定的库才会加载；显式空值或无效路径同样是启动失败，不猜测其他库路径。
@@ -35,12 +37,13 @@ func engineOpen(lookupEnv func(string) (string, bool)) (engineProviders, error) 
 		return engineProviders{}, err
 	}
 	return engineProviders{
-		e2eCodec:           selected,
-		scriptValidator:    selected,
-		wubiCodesEngine:    selected,
-		voiceHotwords:      &engineVoiceHotwords{selected: selected},
-		dictionaryRequest:  selected,
-		dictionaryMutation: selected,
+		e2eCodec:             selected,
+		scriptValidator:      selected,
+		wubiCodesEngine:      selected,
+		dictionaryHansEngine: &engineDictionaryHans{selected: selected},
+		voiceHotwords:        &engineVoiceHotwords{selected: selected},
+		dictionaryRequest:    selected,
+		dictionaryMutation:   selected,
 		maintenance: func(userData, dictionaries string, timeout time.Duration) (io.Closer, error) {
 			lease, err := selected.AcquireMaintenanceLease(userData, dictionaries, timeout)
 			if err != nil {
@@ -52,6 +55,12 @@ func engineOpen(lookupEnv func(string) (string, bool)) (engineProviders, error) 
 			return lease, nil
 		},
 	}, nil
+}
+
+type engineDictionaryHans struct{ selected *engine.Engine }
+
+func (adapter *engineDictionaryHans) DictionaryHansEntries(text []byte, resources string) (json.RawMessage, error) {
+	return adapter.selected.DictionaryHansEntries(json.RawMessage(text), resources)
 }
 
 type engineVoiceHotwords struct{ selected *engine.Engine }
