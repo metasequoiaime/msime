@@ -281,6 +281,79 @@ func dictionarySyncRotate(r *Request, d *Deps, request dictionarySyncBoundaryReq
 	return OK(map[string]any{"devices": json.RawMessage(devicesEnvelope.Value), "run": json.RawMessage(runEnvelope.Value)}), true
 }
 
+func dictionarySyncRestart(r *Request, d *Deps, request dictionarySyncBoundaryRequest) ([]byte, bool) {
+	if d == nil || d.Network == nil || d.PersonalDictionaryEngine == nil || !dictionarySyncOptionsConfigured(request) {
+		return nil, false
+	}
+	if _, registered := dictionarySyncLocalIdentity(request); !registered {
+		return nil, false
+	}
+	var options dictionaryHostOptions
+	if serde.Parse(request.HostOptions, &options) != nil {
+		return nil, false
+	}
+	relay := strings.TrimRight(options.Preferences.DictionarySyncWebDav.URL, "/")
+	space := dictionarysync.ConfigSpaceID(relay, options.Preferences.DictionarySyncWebDav.Username)
+	stored, err := dictionarysync.ReadStoredState(request.AccountDirectory)
+	if err != nil || stored.Relay != relay || stored.Space != space {
+		return nil, false
+	}
+	file, err := dictionarysync.LoadStateFile(stored.State)
+	if err != nil {
+		return nil, false
+	}
+	generation, _, ok := file.RekeyMetadata()
+	if !ok {
+		return nil, false
+	}
+	keystore, ok := dictionarySyncLoadKeystore(request, relay, space)
+	if !ok {
+		return nil, false
+	}
+	key, ok := dictionarysync.DataKeyFromKeystore(keystore)
+	if !ok {
+		return nil, false
+	}
+	local := newDictionarySyncLocal(options, d.PersonalDictionaryEngine, d.AcquireMaintenanceLease)
+	words, err := local.Words()
+	if err != nil {
+		return Err(dictionarysync.ErrorUnavailable, nil), true
+	}
+	lock := dictionarySyncDeviceRefreshLock(request.AccountDirectory)
+	if lock == nil {
+		return Err(dictionarysync.ErrorUnavailable, nil), true
+	}
+	defer lock.Release()
+	store, err := webdav.NewDictionaryStore(d.Network, relay, options.Preferences.DictionarySyncWebDav.Username, options.Preferences.DictionarySyncWebDav.Password)
+	if err != nil {
+		return nil, false
+	}
+	defer store.Close()
+	lineage, err := dictionarysync.NewLineage()
+	if err != nil {
+		return Err(dictionarysync.ErrorUnavailable, nil), true
+	}
+	_, next, err := dictionarysync.RestartFromLocal(dictionarySyncWebDAVRekeyRemote{ctx: r.Ctx, store: store}, file.Capture, words, int64(dictionarySyncNowMS(d)), key, generation+1, lineage)
+	if err != nil {
+		return nil, false
+	}
+	if err := file.RestartState(next, generation+1, lineage); err != nil {
+		return Err(dictionarysync.ErrorStorage, nil), true
+	}
+	inner, err := file.Marshal()
+	if err != nil || dictionarysync.WriteStoredState(request.AccountDirectory, relay, space, inner) != nil {
+		return Err(dictionarysync.ErrorStorage, nil), true
+	}
+	status, ok := dictionarysync.StateStatus(inner, dictionarySyncNowMS(d))
+	if !ok {
+		return Err(dictionarysync.ErrorStorage, nil), true
+	}
+	if identity, registered := dictionarySyncLocalIdentity(request); registered {
+		status["device_id"], status["code"], status["approved"] = identity.DeviceID, identity.Code, identity.Approved
+	}
+	return OK(status), true
+}
+
 func dictionarySyncLoadKeystore(request dictionarySyncBoundaryRequest, relay, space string) (string, bool) {
 	private, err := storage.OpenPrivateDirectory(request.AccountDirectory)
 	if err != nil {
