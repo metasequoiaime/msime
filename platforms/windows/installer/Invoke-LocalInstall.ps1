@@ -58,7 +58,7 @@ if (-not $X64Dependencies) { $X64Dependencies = Get-PersistedVariable 'MSIME_WIN
 if (-not $X86Dependencies) { $X86Dependencies = Get-PersistedVariable 'MSIME_WINDOWS_X86_DEPS' }
 foreach ($dependency in @(@('X64Dependencies', $X64Dependencies, 'MSIME_WINDOWS_X64_DEPS'), @('X86Dependencies', $X86Dependencies, 'MSIME_WINDOWS_X86_DEPS'))) {
     if (-not $dependency[1]) {
-        throw "缺少 -$($dependency[0])：传入 vcpkg 依赖前缀，或设置环境变量 $($dependency[2])（例如 setx $($dependency[2]) C:\deps\x64-windows）"
+        throw "缺少 -$($dependency[0])：传入 vcpkg 依赖前缀，或设置环境变量 $($dependency[2])（例如 setx $($dependency[2]) C:\deps\x64-windows-static）"
     }
 }
 # Build-Client.ps1 要用 MSVC 的 lib.exe 生成宿主 DLL 的导入库，它只在 VS 开发者环境的 PATH 上。普通终端里找不到时，用 vswhere 找到的 Visual Studio 进入 x64 开发者环境（只改本次 PowerShell 会话的环境变量，不切目录）；找不到 VS 就照旧交给 Build-Client 报错。

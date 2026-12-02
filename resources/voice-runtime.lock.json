@@ -49,41 +49,41 @@
       "tree": null
     },
     "windows-x64": {
-      "name": "sherpa-onnx-v1.13.8-win-x64-shared-MD-Release-no-tts-lib.tar.bz2",
-      "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.8/sherpa-onnx-v1.13.8-win-x64-shared-MD-Release-no-tts-lib.tar.bz2",
-      "sha256": "b90992b888710715d613a4fedcd75d5b4db294ef64f3194e4f77ea0a8b387441",
-      "size": 6907798,
+      "name": "sherpa-onnx-v1.13.8-win-x64-shared-MT-Release-no-tts-lib.tar.bz2",
+      "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.8/sherpa-onnx-v1.13.8-win-x64-shared-MT-Release-no-tts-lib.tar.bz2",
+      "sha256": "a1253e665c4f236119c443c8932a8acfca32a546c78c05962d483c9a0eae21b7",
+      "size": 7536080,
       "archive": "tar.bz2",
       "libraries": [
-        "sherpa-onnx-v1.13.8-win-x64-shared-MD-Release-no-tts-lib/lib/sherpa-onnx-c-api.dll",
-        "sherpa-onnx-v1.13.8-win-x64-shared-MD-Release-no-tts-lib/lib/onnxruntime.dll",
-        "sherpa-onnx-v1.13.8-win-x64-shared-MD-Release-no-tts-lib/lib/onnxruntime_providers_shared.dll"
+        "sherpa-onnx-v1.13.8-win-x64-shared-MT-Release-no-tts-lib/lib/sherpa-onnx-c-api.dll",
+        "sherpa-onnx-v1.13.8-win-x64-shared-MT-Release-no-tts-lib/lib/onnxruntime.dll",
+        "sherpa-onnx-v1.13.8-win-x64-shared-MT-Release-no-tts-lib/lib/onnxruntime_providers_shared.dll"
       ],
       "tree": null
     },
     "windows-x86": {
-      "name": "sherpa-onnx-v1.13.8-win-x86-shared-MD-Release-no-tts-lib.tar.bz2",
-      "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.8/sherpa-onnx-v1.13.8-win-x86-shared-MD-Release-no-tts-lib.tar.bz2",
-      "sha256": "526da947e1af22b0722236999dae05cc09e79675bcb064f07567f3da26278eba",
-      "size": 5933084,
+      "name": "sherpa-onnx-v1.13.8-win-x86-shared-MT-Release-no-tts-lib.tar.bz2",
+      "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.8/sherpa-onnx-v1.13.8-win-x86-shared-MT-Release-no-tts-lib.tar.bz2",
+      "sha256": "7de92543d7c92608802b913c0e5f2f68e851e2edaa6e5b2b7fe2e22a88b2d9d0",
+      "size": 6459391,
       "archive": "tar.bz2",
       "libraries": [
-        "sherpa-onnx-v1.13.8-win-x86-shared-MD-Release-no-tts-lib/lib/sherpa-onnx-c-api.dll",
-        "sherpa-onnx-v1.13.8-win-x86-shared-MD-Release-no-tts-lib/lib/onnxruntime.dll",
-        "sherpa-onnx-v1.13.8-win-x86-shared-MD-Release-no-tts-lib/lib/onnxruntime_providers_shared.dll"
+        "sherpa-onnx-v1.13.8-win-x86-shared-MT-Release-no-tts-lib/lib/sherpa-onnx-c-api.dll",
+        "sherpa-onnx-v1.13.8-win-x86-shared-MT-Release-no-tts-lib/lib/onnxruntime.dll",
+        "sherpa-onnx-v1.13.8-win-x86-shared-MT-Release-no-tts-lib/lib/onnxruntime_providers_shared.dll"
       ],
       "tree": null
     },
     "windows-arm64": {
-      "name": "sherpa-onnx-v1.13.8-win-arm64-shared-MD-Release-no-tts-lib.tar.bz2",
-      "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.8/sherpa-onnx-v1.13.8-win-arm64-shared-MD-Release-no-tts-lib.tar.bz2",
-      "sha256": "bdd1e9a1334d2f79ce64fac4cc417d88a954f961f6055056c213c9f5321efdd4",
-      "size": 6569191,
+      "name": "sherpa-onnx-v1.13.8-win-arm64-shared-MT-Release-no-tts-lib.tar.bz2",
+      "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.8/sherpa-onnx-v1.13.8-win-arm64-shared-MT-Release-no-tts-lib.tar.bz2",
+      "sha256": "99dfc042b3d8038cdada8f952faf09d4635c3707c174d2ecf4c16bd8c0e71feb",
+      "size": 7108814,
       "archive": "tar.bz2",
       "libraries": [
-        "sherpa-onnx-v1.13.8-win-arm64-shared-MD-Release-no-tts-lib/lib/sherpa-onnx-c-api.dll",
-        "sherpa-onnx-v1.13.8-win-arm64-shared-MD-Release-no-tts-lib/lib/onnxruntime.dll",
-        "sherpa-onnx-v1.13.8-win-arm64-shared-MD-Release-no-tts-lib/lib/onnxruntime_providers_shared.dll"
+        "sherpa-onnx-v1.13.8-win-arm64-shared-MT-Release-no-tts-lib/lib/sherpa-onnx-c-api.dll",
+        "sherpa-onnx-v1.13.8-win-arm64-shared-MT-Release-no-tts-lib/lib/onnxruntime.dll",
+        "sherpa-onnx-v1.13.8-win-arm64-shared-MT-Release-no-tts-lib/lib/onnxruntime_providers_shared.dll"
       ],
       "tree": null
     },

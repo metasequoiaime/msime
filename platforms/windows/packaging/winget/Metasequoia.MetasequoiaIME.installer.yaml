@@ -21,10 +21,9 @@ InstallerSwitches:
 # 安装包就地升级并保留用户的数据目录。先卸载再装也不丢数据（静默卸载默认保留数据目录），但就地升级不必停掉再重新注册输入法。
 UpgradeBehavior: install
 ElevationRequirement: elevatesSelf
-# 安装包不带这两样，静默安装缺了也照样继续（msime_setup.iss 的 InitializeSetup 只把缺的写进日志）。
+# 安装包不带 WebView2 Runtime，静默安装缺了也照样继续（msime_setup.iss 的 InitializeSetup 只把缺的写进日志）。不需要 Visual C++ 运行库：包里的程序都静态链接 C 运行库。
 Dependencies:
   PackageDependencies:
-    - PackageIdentifier: Microsoft.VCRedist.2015+.x64
     - PackageIdentifier: Microsoft.EdgeWebView2Runtime
 ProductCode: "{4391158B-18CF-4B7A-A924-7FBBC23FB3F8}_is1"
 ReleaseDate: "@RELEASE_DATE@"

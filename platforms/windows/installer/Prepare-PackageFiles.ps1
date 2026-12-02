@@ -742,7 +742,7 @@ $updatedIss = [regex]::Replace(
 $updatedIss = $updatedIss.TrimEnd("`r", "`n") + "`r`n"
 # 带 BOM 写回，和仓库里存的那一份一致：Inno Setup 6.3 之前读没有 BOM 的脚本会按系统
 # ANSI 代码页解释，而这个脚本里有中文的用户可见文字——开始菜单的「卸载 …」项，以及
-# [Code] 里缺 WebView2 / VC 运行库时的提示。同一件事在 editions.iss 上已经发生过：生成器
+# [Code] 里缺 WebView2 时的提示。同一件事在 editions.iss 上已经发生过：生成器
 # 当时不写 BOM，用 Inno Setup 6.2.2 编出来的 Windows 7 安装包里中文显示名就是乱码
 # （#10638 改成了 utf-8-sig）。改写版本号是编译前的最后一次落盘，不该顺带改掉一个被跟踪
 # 文件的编码：Windows 7 那条流水线编译时用的正是 6.2.2，而本机 ACP 是 65001 的机器丢了

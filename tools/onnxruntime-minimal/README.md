@@ -21,7 +21,7 @@
 | `aarch64-unknown-linux-ohos` | `libonnxruntime-aarch64-unknown-linux-ohos.a.gz` | `ohos-arm64`，DevEco Studio 自带的 OpenHarmony NDK（clang 15），r3 新增 |
 | `aarch64-unknown-linux-gnu` | `libonnxruntime-aarch64-unknown-linux-gnu.a.gz` | `linux-aarch64`，glibc 2.36 |
 | `x86_64-unknown-linux-gnu` | `libonnxruntime-x86_64-unknown-linux-gnu.a.gz` | `linux-x86_64`，glibc 2.36，`onnx-rerank.yml` 在 CI 里编出并上传（r2 新增） |
-| `x86_64-pc-windows-msvc` | `onnxruntime-x86_64-pc-windows-msvc.lib.gz` | `onnxruntime-minimal.yml` 的 x64，动态 CRT（/MD） |
+| `x86_64-pc-windows-msvc` | `onnxruntime-x86_64-pc-windows-msvc.lib.gz` | `onnxruntime-minimal.yml` 的 x64-crt-static，静态 CRT（/MT） |
 | `aarch64-pc-windows-msvc` | `onnxruntime-aarch64-pc-windows-msvc.lib.gz` | `onnxruntime-minimal.yml` 的 arm64-crt-static，静态 CRT（/MT） |
 
 没有发布的：
@@ -50,7 +50,7 @@ macOS 两个平台直接给 CMake `CMAKE_OSX_DEPLOYMENT_TARGET=13.0`：ONNX Runt
 Windows 要在 Windows 上用 MSVC 编，配方在 `.github/workflows/onnxruntime-minimal.yml`：改了这个目录的 Pull Request 上自动编 x64 和 arm64 两份，作为构建附件上传。在 CI 之外自己编时用同样的参数，有两点要注意：
 
 - 关掉调试信息（`CMAKE_MSVC_DEBUG_INFORMATION_FORMAT=` 留空）。`build.py` 在 MinSizeRel 下也默认 `/Zi`，静态库不带 PDB，`.debug$S` 只是让库变大（x64 从 374 MB 到 111 MB）并让链接它的每个程序报 LNK4099。
-- arm64 用静态 CRT（`--arm64 --enable_msvc_static_runtime`，/MT）。`platforms/windows/Build-RustOutputs.ps1` 给 arm64 的 host-api 开着 `+crt-static`，用动态 CRT（/MD）编的库在那里链接失败（LNK1120）。x64 的 host-api 用动态 CRT，库也用 /MD。
+- 两种架构都用静态 CRT（`--enable_msvc_static_runtime`，/MT；arm64 另加 `--arm64`）。`platforms/windows/Build-RustOutputs.ps1` 给所有 Windows 的 host-api 开着 `+crt-static`，安装包因此不需要 Visual C++ 运行库；用动态 CRT（/MD）编的库在那里链接失败（LNK1120）。
 
 ## 用它构建 msime
 

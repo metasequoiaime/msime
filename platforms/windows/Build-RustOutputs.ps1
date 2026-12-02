@@ -1,7 +1,9 @@
 # Builds the Rust half of the Windows client for one architecture and collects it under fixed names in OutputDirectory/<arch>. None of it depends on the edition (editions rename the host DLL afterwards, Build-Client.ps1), so a release builds it once and hands the result to every edition's Build-Client.ps1 -RustOutputs. Without -RustOutputs, Build-Client.ps1 runs this itself for all three architectures. This script never signs or installs.
 #
-# x64: msime_host_api.dll with its import library and PDB, the static-CRT TSF-only msime_host_api_tip.dll variant, msime-mcp.exe and its PDB, and the Tauri panel shell as MSIME.exe and MSIME.pdb. The ordinary x64 host is built with `onnx-rerank`: the minimal ONNX Runtime static library pinned in resources/onnxruntime-minimal.lock.json (scripts/fetch_onnxruntime.py downloads and verifies it, so Python must be on PATH) is linked into it, and the Server's sessions run 整句联想「增强」's keystroke reranker on it when the installer put rerank-model and rerank-model-small beside the Server. The TSF-only variant has the static CRT and no optional reranker feature. x86 collects the same two host variants.
-# arm64: the same set as x64 for the native ARM64 Server, settings window, panels and MCP server that the installer puts on Windows on Arm, plus the TSF-only variant the native half of the Arm64X TIP imports. Everything here links the C runtime statically: the locked ARM64 ONNX Runtime is a /MT build (.github/workflows/onnxruntime-minimal.yml), so the ordinary ARM64 host is static as well. It is built with `onnx-rerank` and `local-translation` like x64; llama.cpp, the one CMake build in it, goes through cmake/aarch64-windows-clangcl.cmake so that clang-cl (Visual Studio's ClangCL toolset) compiles its ARM64 CPU backend, which ggml refuses to build with MSVC proper without probing the build machine's CPU. ring assembles its ARM64 code with clang only, so clang must be on PATH.
+# Every binary built here links the C runtime statically (+crt-static, and /MT for the C and C++ code the crates compile), so nothing the installer ships imports vcruntime140.dll or msvcp140.dll and no Visual C++ Redistributable is needed (.agents/notes/implemented/architecture/2026-12-02-windows-static-crt.md).
+#
+# x64: msime_host_api.dll with its import library and PDB, the TSF-only msime_host_api_tip.dll variant, msime-mcp.exe and its PDB, and the Tauri panel shell as MSIME.exe and MSIME.pdb. The ordinary x64 host is built with `onnx-rerank`: the minimal ONNX Runtime static library pinned in resources/onnxruntime-minimal.lock.json (scripts/fetch_onnxruntime.py downloads and verifies it, so Python must be on PATH) is linked into it, and the Server's sessions run 整句联想「增强」's keystroke reranker on it when the installer put rerank-model and rerank-model-small beside the Server. The TSF-only variant has no optional reranker feature. x86 collects the same two host variants.
+# arm64: the same set as x64 for the native ARM64 Server, settings window, panels and MCP server that the installer puts on Windows on Arm, plus the TSF-only variant the native half of the Arm64X TIP imports. Like x64, the locked ARM64 ONNX Runtime is a /MT build (.github/workflows/onnxruntime-minimal.yml). It is built with `onnx-rerank` and `local-translation` like x64; llama.cpp, the one CMake build in it, goes through cmake/aarch64-windows-clangcl.cmake so that clang-cl (Visual Studio's ClangCL toolset) compiles its ARM64 CPU backend, which ggml refuses to build with MSVC proper without probing the build machine's CPU. ring assembles its ARM64 code with clang only, so clang must be on PATH.
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][ValidateSet('x64', 'x86', 'arm64')][string]$Architecture,
@@ -45,24 +47,31 @@ $previousVersion = $env:MSIME_VERSION
 $previousPlatformBuild = $env:MSIME_PLATFORM_BUILD
 $previousOrtLocation = $env:ORT_LIB_LOCATION
 $previousArm64CMakeToolchain = $env:CMAKE_TOOLCHAIN_FILE_aarch64_pc_windows_msvc
+$previousX64CMakeToolchain = $env:CMAKE_TOOLCHAIN_FILE_x86_64_pc_windows_msvc
 $previousArm64CxxFlags = $env:CXXFLAGS_aarch64_pc_windows_msvc
 $previousLlamaStaticCrt = $env:LLAMA_STATIC_CRT
 Push-Location $RepoRoot
 try {
     $env:CARGO_TARGET_DIR = Join-Path $RepoRoot 'target'
     $env:CARGO_PROFILE_RELEASE_DEBUG = '2'
-    if ($Architecture -eq 'arm64') {
+    # The static CRT for every architecture and every binary: the ordinary host, the TSF-only host, the MCP server and the Tauri shell. LLAMA_STATIC_CRT=1 makes llama-cpp-sys-2 compile llama.cpp with /MT and link libcmt; the toolchain files below make CMake agree.
+    $env:LLAMA_STATIC_CRT = '1'
+    if ($Architecture -eq 'x64') {
+        $env:CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS = '-C target-feature=+crt-static'
+        $env:CMAKE_TOOLCHAIN_FILE_x86_64_pc_windows_msvc = (Join-Path $PSScriptRoot 'cmake/x86_64-windows-static-crt.cmake').Replace('\', '/')
+    } elseif ($Architecture -eq 'x86') {
+        $env:CARGO_TARGET_I686_PC_WINDOWS_MSVC_RUSTFLAGS = '-C target-feature=+crt-static'
+    } else {
         $env:CARGO_TARGET_AARCH64_PC_WINDOWS_MSVC_RUSTFLAGS = '-C target-feature=+crt-static'
         $env:CMAKE_TOOLCHAIN_FILE_aarch64_pc_windows_msvc = (Join-Path $PSScriptRoot 'cmake/aarch64-windows-clangcl.cmake').Replace('\', '/')
-        # cmake-rs hands CMake cc's flags as CMAKE_CXX_FLAGS, which drop CMake's default /EHsc; cl.exe under MSBuild still defaults to C++ exceptions, the ClangCL toolset does not, and llama.cpp uses them. llama-cpp-sys-2 builds with /MD unless LLAMA_STATIC_CRT=1, and this host links the static CRT.
+        # cmake-rs hands CMake cc's flags as CMAKE_CXX_FLAGS, which drop CMake's default /EHsc; cl.exe under MSBuild still defaults to C++ exceptions, the ClangCL toolset does not, and llama.cpp uses them.
         $env:CXXFLAGS_aarch64_pc_windows_msvc = '/EHsc'
-        $env:LLAMA_STATIC_CRT = '1'
     }
     $release = Join-Path $env:CARGO_TARGET_DIR "$triple/release"
     New-Item -ItemType Directory -Force -Path $output | Out-Null
     $hostBuild = @('build', '--locked', '--release', '--target', $triple, '-p', 'msime-host-api')
     if ($Architecture -ne 'x86') {
-        # The minimal ONNX Runtime for 整句联想「增强」's keystroke reranker (.agents/notes/implemented/architecture/2026-11-01-onnx-rerank-backend.md). The x64 library is built against the DLL C runtime (/MD) like the x64 host, the ARM64 one against the static C runtime (/MT) like the ARM64 host. The script prints the directory ORT_LIB_LOCATION names; its progress goes to stderr.
+        # The minimal ONNX Runtime for 整句联想「增强」's keystroke reranker (.agents/notes/implemented/architecture/2026-11-01-onnx-rerank-backend.md). Both the x64 and the ARM64 library are built against the static C runtime (/MT), like the hosts. The script prints the directory ORT_LIB_LOCATION names; its progress goes to stderr.
         $ortLocation = @(& python (Join-Path $RepoRoot 'scripts/fetch_onnxruntime.py') --target $triple)
         if ($LASTEXITCODE -ne 0) { throw "Client build command failed: python ($LASTEXITCODE)" }
         if ($ortLocation.Count -lt 1 -or [string]::IsNullOrWhiteSpace([string]$ortLocation[-1])) { throw "fetch_onnxruntime.py printed no library directory for $triple" }
@@ -110,12 +119,7 @@ try {
         $desktopPdb = Get-SinglePdb $release @('msime_desktop.pdb', 'msime-desktop.pdb') 'Tauri desktop'
         Invoke-RustBuild cmake @('-E', 'copy_if_different', $desktopPdb, (Join-Path $output 'MSIME.pdb'))
     }
-    # TSF 会进入第三方编辑器进程，不能让其中的动态 CRT 与编辑器自己的同名运行库复用。TSF 明确关闭逐键重排，因此这份隔离宿主不编入 ONNX Runtime；Server 和设置窗口继续使用上面的普通宿主。ARM64 的普通宿主本来就静态链接 CRT，这份 TSF 宿主和它的区别只在不带逐键重排。
-    if ($Architecture -eq 'x64') {
-        $env:CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS = '-C target-feature=+crt-static'
-    } elseif ($Architecture -eq 'x86') {
-        $env:CARGO_TARGET_I686_PC_WINDOWS_MSVC_RUSTFLAGS = '-C target-feature=+crt-static'
-    }
+    # TSF 会进入第三方编辑器进程，不能让其中的 CRT 与编辑器自己的同名运行库复用，所以它和所有宿主一样静态链接 CRT。TSF 明确关闭逐键重排，因此这份隔离宿主不编入 ONNX Runtime；Server 和设置窗口继续使用上面的普通宿主。这份 TSF 宿主和普通宿主的区别只在不带逐键重排。
     Invoke-RustBuild cargo @('build', '--locked', '--release', '--target', $triple, '-p', 'msime-host-api')
     Invoke-RustBuild cmake @('-E', 'copy_if_different', (Join-Path $release 'msime_host_api.dll'), (Join-Path $output 'msime_host_api_tip.dll'))
     Invoke-RustBuild cmake @('-E', 'copy_if_different', (Join-Path $release 'msime_host_api.pdb'), (Join-Path $output 'msime_host_api_tip.pdb'))
@@ -130,6 +134,7 @@ try {
     $env:MSIME_PLATFORM_BUILD = $previousPlatformBuild
     $env:ORT_LIB_LOCATION = $previousOrtLocation
     $env:CMAKE_TOOLCHAIN_FILE_aarch64_pc_windows_msvc = $previousArm64CMakeToolchain
+    $env:CMAKE_TOOLCHAIN_FILE_x86_64_pc_windows_msvc = $previousX64CMakeToolchain
     $env:CXXFLAGS_aarch64_pc_windows_msvc = $previousArm64CxxFlags
     $env:LLAMA_STATIC_CRT = $previousLlamaStaticCrt
     Pop-Location
