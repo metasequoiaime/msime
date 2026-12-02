@@ -10,9 +10,11 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"msime/core/account"
 	"msime/core/base/sjson"
+	"uuid"
 )
 
 func TestAccountDataExportPublishesOnlyCompleteArchive(t *testing.T) {
@@ -113,5 +115,47 @@ func TestAccountDataExportWithoutNetworkDoesNotCallRust(t *testing.T) {
 	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: params}, &Deps{Rust: fallback})
 	if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
 		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
+	}
+}
+
+func TestAccountDataExportSessionStoreUsesGo(t *testing.T) {
+	var archive bytes.Buffer
+	zipWriter := zip.NewWriter(&archive)
+	entry, err := zipWriter.Create("phrases.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := io.WriteString(entry, "[]"); err != nil {
+		t.Fatal(err)
+	}
+	if err := zipWriter.Close(); err != nil {
+		t.Fatal(err)
+	}
+	network := pluginInstallTestNetwork(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.Path != "/v1/users/me/data/export" || r.Header.Get("Authorization") != "Bearer "+strings.Repeat("a", 64) {
+			t.Errorf("unexpected export request: %s %s", r.Method, r.URL.RequestURI())
+		}
+		w.Header().Set("Content-Type", "application/zip")
+		w.Header().Set("Content-Disposition", `attachment; filename="account.zip"`)
+		_, _ = w.Write(archive.Bytes())
+	})
+	rust := &hostSessionStoreRustFake{}
+	backend, locks, err := newSessionStoreBackend(context.Background(), rust, 7)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := uuid.MustParse("11111111-1111-4111-8111-111111111111")
+	store := account.NewHostSessionStorage(backend, account.AccountSlot, locks)
+	if err := store.Save(account.SavedSession{SessionID: &id, ExpiresAtUnixMS: uint64(time.Now().Add(time.Hour).UnixMilli()), Tokens: account.Tokens{AccessToken: strings.Repeat("a", 64), RefreshToken: strings.Repeat("b", 64), TokenType: "Bearer", ExpiresIn: 900, User: account.User{ID: "synthetic-user"}}}); err != nil {
+		t.Fatal(err)
+	}
+	destination := filepath.Join(t.TempDir(), "export.zip")
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"data_export","destination":"` + destination + `"}}`)}, &Deps{Network: network, Rust: rust})
+	want := OK(map[string]any{"bytes": archive.Len(), "filename": "account.zip", "path": destination})
+	if string(raw) != string(want) || !rust.called("session_store") || rust.called("account_access_token") || rust.called("account") {
+		t.Fatalf("response=%s want=%s calls=%v", raw, want, rust.calls)
+	}
+	if data, err := os.ReadFile(destination); err != nil || !bytes.Equal(data, archive.Bytes()) {
+		t.Fatalf("exported file mismatch: bytes=%d err=%v", len(data), err)
 	}
 }
