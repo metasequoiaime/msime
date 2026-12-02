@@ -95,8 +95,13 @@ func TestRelayCloudClipboardFallsBackForE2EAndWebDAV(t *testing.T) {
 	if _, err := store.Save(1, preferences); err != nil {
 		t.Fatal(err)
 	}
+	fallback.params = nil
 	params = `{"preferences_directory":"` + prefsDirectory + `","directory":"` + t.TempDir() + `","action":{"operation":"clear"}}`
 	raw = relayCloudClipboard(&Request{Ctx: context.Background(), Method: "relay_cloud_clipboard", Params: []byte(params)}, &Deps{Rust: fallback})
+	if string(raw) != `{"error":"relay_unavailable","ok":false}` || fallback.params != nil {
+		t.Fatalf("WebDAV missing network response = %s, params=%s", raw, fallback.params)
+	}
+	raw = relayCloudClipboard(&Request{Ctx: context.Background(), Method: "relay_cloud_clipboard", Params: []byte(params)}, &Deps{Network: &netx.Service{}, Rust: fallback})
 	if string(raw) != `{"ok":true,"value":{"owner":"rust"}}` {
 		t.Fatalf("WebDAV fallback response = %s", raw)
 	}

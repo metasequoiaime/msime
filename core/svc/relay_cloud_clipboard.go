@@ -74,6 +74,9 @@ func relayCloudClipboard(r *Request, d *Deps) []byte {
 		if relay.IsConfigured() || !webdav.Validate() {
 			return Err("relay_not_configured", nil)
 		}
+		if d.Network == nil {
+			return Err("relay_unavailable", nil)
+		}
 		return relayCloudClipboardRust(r, d.Rust)
 	}
 	if !relay.IsConfigured() || !relay.Validate() {
