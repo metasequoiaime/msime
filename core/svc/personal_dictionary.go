@@ -82,11 +82,16 @@ func personalDictionarySyncBoundary(r *Request, d *Deps) []byte {
 		}
 		store := personal.New(filepath.Join(*options.PreferencesDirectory, "PersonalDictionary"))
 		state, err := store.Read()
-		if err == nil && state.PendingCount() == 0 && state.RequestedKind == "" && state.RequestedQuery == "" {
-			if refreshed, refreshErr := personalDictionaryRefreshPage(store, options, d.PersonalDictionaryEngine); refreshErr == nil {
-				return personalDictionarySyncResult(refreshed, 0)
+		if err != nil {
+			return Err("dictionary access unavailable", nil)
+		}
+		if state.PendingCount() == 0 && state.RequestedKind == "" && state.RequestedQuery == "" {
+			refreshed, refreshErr := personalDictionaryRefreshPage(store, options, d.PersonalDictionaryEngine)
+			if refreshErr != nil {
+				return Err("dictionary access unavailable", nil)
 			}
-		} else if err == nil && d.AcquireMaintenanceLease != nil {
+			return personalDictionarySyncResult(refreshed, 0)
+		} else if d.AcquireMaintenanceLease != nil {
 			lease, leaseErr := d.AcquireMaintenanceLease(options.UserData, options.Dictionaries, 0)
 			if leaseErr != nil {
 				if strings.Contains(strings.ToLower(leaseErr.Error()), "busy") {
@@ -108,7 +113,7 @@ func personalDictionarySyncBoundary(r *Request, d *Deps) []byte {
 				return Err("personal dictionary busy", nil)
 			}
 			return Err("personal dictionary unavailable", nil)
-		} else if err == nil && d.PersonalDictionaryEngine != nil {
+		} else if d.PersonalDictionaryEngine != nil {
 			return Err("dictionary access unavailable", nil)
 		}
 	}
