@@ -1623,6 +1623,20 @@ func TestAccountRequestCodeWithoutNetworkValidatesAndDoesNotCallRust(t *testing.
 	}
 }
 
+func TestAccountRequestCodeSessionStoreUsesGo(t *testing.T) {
+	network := pluginInstallTestNetwork(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != "/v1/auth/challenges" {
+			t.Errorf("unexpected challenge request: %s %s", r.Method, r.URL.Path)
+		}
+		_, _ = io.WriteString(w, `{"challenge_id":"synthetic-challenge","expires_in":300}`)
+	})
+	rust := &hostSessionStoreRustFake{}
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"request_code","provider":"email","target":"person@example.test"}}`)}, &Deps{Network: network, Rust: rust})
+	if string(raw) != `{"ok":true,"value":{"challengeId":"synthetic-challenge","expiresIn":300}}` || !rust.called("session_store") || rust.called("account_access_token") || rust.called("account") {
+		t.Fatalf("response=%s calls=%v", raw, rust.calls)
+	}
+}
+
 func TestAccountLoginWithoutNetworkValidatesAndDoesNotCallRust(t *testing.T) {
 	for _, purpose := range []string{"", "login", "link"} {
 		fallback := &accountRustRecorder{}
