@@ -346,6 +346,20 @@ func TestPersonalDictionaryQueueEditUsesGoQueueForCanonicalEntries(t *testing.T)
 	}
 }
 
+func TestPersonalDictionaryImportTextUsesGoParserAndQueue(t *testing.T) {
+	directory := t.TempDir()
+	fallback := &personalDictionaryRustRecorder{}
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	personalDictionaryRegister(c, &Deps{Rust: fallback})
+	options := `{"resources":"/r","user_data":"/u","cache":"/c","dictionaries":"/d","preferences_directory":"` + directory + `"}`
+	text := "水杉\tshui'shan\t100\n坏行\tbad key\t100\n"
+	raw, err := c.Call(context.Background(), "personal_dictionary_request", []byte(`{"options":`+options+`,"action":{"operation":"import","kind":"pinyin","format":"standard","text":`+strconv.Quote(text)+`,"request_id":"synthetic-text"}}`))
+	if err != nil || fallback.called || !strings.Contains(string(raw), `"queued":true`) || !strings.Contains(string(raw), `"failed":1`) {
+		t.Fatalf("response=%s err=%v rust=%v", raw, err, fallback.called)
+	}
+}
+
 func TestPersonalDictionarySyncReportsEngineUnavailableWithoutRustFallback(t *testing.T) {
 	directory := t.TempDir()
 	options := dictionaryTestOptions(t)
