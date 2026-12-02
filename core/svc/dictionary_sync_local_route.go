@@ -33,7 +33,18 @@ func dictionarySyncLocalRun(r *Request, d *Deps, request dictionarySyncBoundaryR
 	}
 	file, err := dictionarysync.LoadStateFile(stored.State)
 	if err != nil {
-		return nil, false
+		initial, ok := dictionarySyncInitialState(request, configURL, space)
+		if !ok || dictionarysync.WriteStoredState(request.AccountDirectory, configURL, space, initial) != nil {
+			return Err(dictionarysync.ErrorStorage, nil), true
+		}
+		stored, err = dictionarysync.ReadStoredState(request.AccountDirectory)
+		if err != nil || stored.Relay != configURL || stored.Space != space {
+			return Err(dictionarysync.ErrorStorage, nil), true
+		}
+		file, err = dictionarysync.LoadStateFile(stored.State)
+		if err != nil {
+			return Err(dictionarysync.ErrorStorage, nil), true
+		}
 	}
 	local := newDictionarySyncLocal(options, d.PersonalDictionaryEngine, d.AcquireMaintenanceLease)
 	report, runErr := dictionarysync.RunLocal(&file.Capture, local, dictionarysync.LocalRunOptions{
