@@ -12,7 +12,6 @@ import (
 	"msime/core/netx"
 	"msime/core/prefs"
 	"msime/core/resources"
-	"msime/core/router"
 	"msime/core/wire"
 )
 
@@ -134,7 +133,7 @@ func resourcePackInstall(r *Request, d *Deps) []byte {
 			}
 			return OK(map[string]string{"path": path})
 		}
-		return resourcePackInstallRust(r, d.Rust)
+		return Err("resource_pack_unknown", nil)
 	}
 	if len(request.Files) == 0 {
 		if d.Network == nil {
@@ -195,17 +194,6 @@ func resourcePackDownloadURLs(sources []string, original string) []string {
 		urls = append(urls, strings.TrimRight(source, "/")+"/"+original)
 	}
 	return append(urls, original)
-}
-
-func resourcePackInstallRust(r *Request, rust router.Caller) []byte {
-	if rust == nil {
-		return Err(wire.CodeHostUnavailable, nil)
-	}
-	raw, err := rust.Call(r.Ctx, r.Method, r.Params)
-	if err != nil {
-		return Err(err.Error(), nil)
-	}
-	return raw
 }
 
 func resourcePackInstallError(err error) []byte {
