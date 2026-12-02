@@ -13,7 +13,7 @@ func accountSessionRevokeStoreCall(r *Request, d *Deps, raw []byte, store uint64
 		return Err(account.Invalid.Code(), nil)
 	}
 	if d.Network == nil {
-		return accountRust(r, d.Rust)
+		return Err(account.Unavailable.Code(), nil)
 	}
 	api, err := account.NewClient(d.Network)
 	if err != nil {
