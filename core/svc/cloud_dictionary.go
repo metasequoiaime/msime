@@ -70,6 +70,9 @@ func cloudDictionary(r *Request, d *Deps, snapshots *cloudSnapshotApplications) 
 		if operation.Operation == "snapshot_restore" {
 			return cloudDictionarySnapshotRestore(r, d, call)
 		}
+		if operation.Operation == "snapshot_restore_cancel" {
+			return Err("snapshot_unavailable", nil)
+		}
 		if cloudDictionarySessionStoreFileOperation(operation.Operation) {
 			if operation.Operation == "snapshot_export_file" {
 				return cloudDictionaryExportFile(r, d, call, operation.Operation)
