@@ -3,6 +3,8 @@ package svc
 import (
 	"bytes"
 	"context"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -142,6 +144,21 @@ func TestCloudSyncDirectoryStateWithoutNetworkDoesNotUseRust(t *testing.T) {
 		if err != nil || fallback.called || bytes.Contains(raw, []byte(`"from":"rust"`)) {
 			t.Fatalf("operation=%s response=%s err=%v rust=%v", operation, raw, err, fallback.called)
 		}
+	}
+}
+
+func TestCloudSyncDirectorySessionReadFailureDoesNotUseRust(t *testing.T) {
+	directory := t.TempDir()
+	if err := os.WriteFile(filepath.Join(directory, account.AccountSessionFile), []byte("synthetic-invalid-session"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	fallback := &cloudSyncRustRecorder{}
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	cloudSyncRegister(c, &Deps{Rust: fallback})
+	raw, err := c.Call(context.Background(), "cloud_sync", []byte(`{"directory":"`+directory+`","state_directory":"`+t.TempDir()+`","action":{"operation":"status"}}`))
+	if err != nil || string(raw) != `{"error":"account_storage","ok":false}` || fallback.called {
+		t.Fatalf("response=%s err=%v fallback=%v", raw, err, fallback.called)
 	}
 }
 
