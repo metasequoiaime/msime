@@ -157,6 +157,9 @@ func dictionarySyncInitialDevices(r *Request, d *Deps, request dictionarySyncBou
 		return Err(dictionarysync.ErrorUnavailable, nil), true
 	}
 	defer lock.Release()
+	if !dictionarySyncKeystoreMissingOrInvalid(request) {
+		return nil, false
+	}
 	if err := dictionarySyncInitializeIdentity(r, d, request); err != nil {
 		return Err(err.Error(), nil), true
 	}
@@ -189,7 +192,13 @@ func dictionarySyncInitializeIdentity(r *Request, d *Deps, request dictionarySyn
 }
 
 func dictionarySyncReject(r *Request, d *Deps, request dictionarySyncBoundaryRequest, deviceID string) ([]byte, bool) {
-	if !dictionarySyncOptionsConfigured(request) || dictionarySyncKeystoreMissingOrInvalid(request) {
+	if !dictionarySyncOptionsConfigured(request) {
+		return nil, false
+	}
+	if answer, handled := dictionarySyncEnsureIdentity(r, d, request); handled {
+		return answer, true
+	}
+	if dictionarySyncKeystoreMissingOrInvalid(request) {
 		return nil, false
 	}
 	if d == nil || d.Network == nil {
@@ -225,7 +234,13 @@ func dictionarySyncReject(r *Request, d *Deps, request dictionarySyncBoundaryReq
 }
 
 func dictionarySyncApprove(r *Request, d *Deps, request dictionarySyncBoundaryRequest, deviceID string) ([]byte, bool) {
-	if !dictionarySyncOptionsConfigured(request) || dictionarySyncKeystoreMissingOrInvalid(request) {
+	if !dictionarySyncOptionsConfigured(request) {
+		return nil, false
+	}
+	if answer, handled := dictionarySyncEnsureIdentity(r, d, request); handled {
+		return answer, true
+	}
+	if dictionarySyncKeystoreMissingOrInvalid(request) {
 		return nil, false
 	}
 	if d == nil || d.Network == nil {
@@ -546,4 +561,28 @@ func dictionarySyncKeyringErrorCode(err error) string {
 	default:
 		return dictionarysync.ErrorUnavailable
 	}
+}
+
+func dictionarySyncEnsureIdentity(r *Request, d *Deps, request dictionarySyncBoundaryRequest) ([]byte, bool) {
+	if !dictionarySyncKeystoreMissingOrInvalid(request) {
+		return nil, false
+	}
+	if request.CreateIdentity != nil && !*request.CreateIdentity {
+		return nil, false
+	}
+	if d == nil || d.Network == nil {
+		return Err(dictionarysync.ErrorUnavailable, nil), true
+	}
+	lock := dictionarySyncDeviceRefreshLock(request.AccountDirectory)
+	if lock == nil {
+		return Err(dictionarysync.ErrorUnavailable, nil), true
+	}
+	defer lock.Release()
+	if !dictionarySyncKeystoreMissingOrInvalid(request) {
+		return nil, false
+	}
+	if err := dictionarySyncInitializeIdentity(r, d, request); err != nil {
+		return Err(err.Error(), nil), true
+	}
+	return nil, false
 }
