@@ -21,3 +21,5 @@ Status: implemented
 ## Verification
 
 新增合成 HTTPS 测试确认 `session_store` 数据摘要由 Go 处理，宿主会话通过 `session_store` 原语读取，且不调用 `account_access_token` 或 `account` Rust 回退。提交前运行定向 Go 测试、race、`go vet ./core/svc ./core/account`、`cargo check -p msime-host-api --quiet`、笔记门禁和差异检查。
+
+宿主存储的匿名语音汇总已由 [宿主会话存储的数据摘要合并匿名语音迁到 Go](2026-12-02-account-data-summary-anonymous-voice-go.md) 补齐，原有的移动宿主边界仍然有效。

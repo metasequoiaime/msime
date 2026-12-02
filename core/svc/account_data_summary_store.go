@@ -20,7 +20,7 @@ func accountDataSummaryStoreCall(ctx context.Context, d *Deps, raw []byte, store
 		return Err(accountAccessTokenError(err), nil)
 	}
 	defer api.Close()
-	signedIn, anonymous, _, err := newHostSessionPairWithAPI(ctx, d, store, api)
+	signedIn, anonymous, backend, err := newHostSessionPairWithAPI(ctx, d, store, api)
 	if err != nil {
 		return Err(accountAccessTokenError(err), nil)
 	}
@@ -32,5 +32,16 @@ func accountDataSummaryStoreCall(ctx context.Context, d *Deps, raw []byte, store
 	if err != nil {
 		return Err(accountAccessTokenError(err), nil)
 	}
-	return OK(map[string]any{"bytes": summary.Bytes, "sections": summary.Sections, "anonymous_voice": "unknown"})
+	anonymousVoice := "unknown"
+	if user, statusErr := anonymous.Status(); statusErr == nil {
+		if user == nil {
+			if identity, identityErr := account.AnonymousIdentityInStore(backend).Saved(); identityErr == nil && identity == nil {
+				anonymousVoice = "none"
+			}
+		} else if anonymousSummary, summaryErr := anonymous.DataSummary(ctx); summaryErr == nil {
+			mergeAnonymousVoice(&summary, anonymousSummary)
+			anonymousVoice = "included"
+		}
+	}
+	return OK(map[string]any{"bytes": summary.Bytes, "sections": summary.Sections, "anonymous_voice": anonymousVoice})
 }

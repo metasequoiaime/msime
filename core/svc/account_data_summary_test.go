@@ -41,7 +41,44 @@ func TestAccountDataSummarySessionStoreUsesGo(t *testing.T) {
 		t.Fatal(err)
 	}
 	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"data_summary"}}`)}, &Deps{Network: network, Rust: rust})
-	if !json.Valid(raw) || strings.Contains(string(raw), `"error"`) || !strings.Contains(string(raw), `"anonymous_voice":"unknown"`) || !rust.called("session_store") || rust.called("account_access_token") || rust.called("account") {
+	if !json.Valid(raw) || strings.Contains(string(raw), `"error"`) || !strings.Contains(string(raw), `"anonymous_voice":"none"`) || !rust.called("session_store") || rust.called("account_access_token") || rust.called("account") {
+		t.Fatalf("response=%s calls=%v", raw, rust.calls)
+	}
+}
+
+func TestAccountDataSummarySessionStoreMergesAnonymousVoice(t *testing.T) {
+	network := pluginInstallTestNetwork(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.Path != "/v1/users/me/data" {
+			t.Errorf("unexpected data summary request: %s %s", r.Method, r.URL.RequestURI())
+		}
+		switch r.Header.Get("Authorization") {
+		case "Bearer " + strings.Repeat("a", 64):
+			_, _ = io.WriteString(w, `{"bytes":12,"sections":[{"id":"phrases","bytes":12,"items":1}]}`)
+		case "Bearer " + strings.Repeat("e", 64):
+			_, _ = io.WriteString(w, `{"bytes":300,"sections":[{"id":"voice","bytes":300,"items":2}]}`)
+		default:
+			t.Errorf("unexpected summary token: %q", r.Header.Get("Authorization"))
+		}
+	})
+	rust := &hostSessionStoreRustFake{}
+	backend, locks, err := newSessionStoreBackend(context.Background(), rust, 7)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := uuid.MustParse("11111111-1111-4111-8111-111111111111")
+	accountStore := account.NewHostSessionStorage(backend, account.AccountSlot, locks)
+	if err := accountStore.Save(account.SavedSession{SessionID: &id, ExpiresAtUnixMS: uint64(time.Now().Add(time.Hour).UnixMilli()), Tokens: account.Tokens{AccessToken: strings.Repeat("a", 64), RefreshToken: strings.Repeat("b", 64), TokenType: "Bearer", ExpiresIn: 900, User: account.User{ID: "synthetic-user"}}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := account.AnonymousIdentityInStore(backend).Ensure(); err != nil {
+		t.Fatal(err)
+	}
+	anonymousStore := account.NewHostSessionStorage(backend, account.AnonymousSlot, locks)
+	if err := anonymousStore.Save(account.SavedSession{SessionID: &id, ExpiresAtUnixMS: uint64(time.Now().Add(time.Hour).UnixMilli()), Tokens: account.Tokens{AccessToken: strings.Repeat("e", 64), RefreshToken: strings.Repeat("f", 64), TokenType: "Bearer", ExpiresIn: 900, User: account.User{ID: "anonymous-user"}}}); err != nil {
+		t.Fatal(err)
+	}
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"data_summary"}}`)}, &Deps{Network: network, Rust: rust})
+	if string(raw) != `{"ok":true,"value":{"anonymous_voice":"included","bytes":312,"sections":[{"id":"phrases","bytes":12,"items":1},{"id":"voice","bytes":300,"items":2}]}}` || !rust.called("session_store") || rust.called("account_access_token") || rust.called("account") {
 		t.Fatalf("response=%s calls=%v", raw, rust.calls)
 	}
 }
