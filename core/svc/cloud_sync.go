@@ -99,6 +99,9 @@ func cloudSync(r *Request, d *Deps) []byte {
 		if request.Directory != nil && request.SessionStore == nil && request.LegacyDirectory != nil {
 			return Err("cloud_sync_invalid", nil)
 		}
+		if request.Directory == nil && request.SessionStore == nil && request.LegacyDirectory == nil {
+			return cloudSyncUnboundState(&request, d)
+		}
 		return cloudSyncRust(r, rust)
 	}
 	if request.Action.Operation == "peek" {
@@ -126,6 +129,29 @@ func cloudSync(r *Request, d *Deps) []byte {
 		return Err(err.Error(), nil)
 	}
 	return OK(map[string]bool{"marked": marked})
+}
+
+func cloudSyncUnboundState(request *cloudSyncRequest, d *Deps) []byte {
+	now := cloudSyncNow(d)
+	var (
+		value map[string]any
+		err   error
+	)
+	switch request.Action.Operation {
+	case "status":
+		value, err = cloudsync.Status(request.StateDirectory, nil, now)
+	case "sign_out":
+		value, err = cloudsync.SignOut(request.StateDirectory, request.SnapshotQueueDirectory, now)
+	case "set_enabled":
+		if request.Action.Enabled == nil {
+			return Err("cloud_sync_invalid", nil)
+		}
+		value, err = cloudsync.SetEnabled(request.StateDirectory, nil, *request.Action.Enabled, now)
+	}
+	if err != nil {
+		return Err(err.Error(), nil)
+	}
+	return OK(value)
 }
 
 func cloudSyncStoreAccountState(r *Request, request *cloudSyncRequest, d *Deps) []byte {
