@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -311,6 +312,24 @@ func TestPersonalDictionaryExportUsesGoQueueSnapshot(t *testing.T) {
 	raw, callErr = c.Call(context.Background(), "personal_dictionary_request", []byte(`{"options":`+options+`,"action":{"operation":"export","kind":"pinyin","format":"windows","offset":1,"limit":10}}`))
 	if callErr != nil || string(raw) != `{"ok":true,"value":{"has_more":false,"text":"shi\t是\t8\n"}}` {
 		t.Fatalf("windows export response=%s err=%v", raw, callErr)
+	}
+}
+
+func TestPersonalDictionaryImportPersonalUsesGoQueueForCanonicalEntries(t *testing.T) {
+	directory := t.TempDir()
+	fallback := &personalDictionaryRustRecorder{}
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	personalDictionaryRegister(c, &Deps{Rust: fallback})
+	options := `{"resources":"/r","user_data":"/u","cache":"/c","dictionaries":"/d","preferences_directory":"` + directory + `"}`
+	file := `{"format":"msime-personal-dictionary","version":1,"entries":[{"kind":"pinyin","key":"ni'hao","value":"你好","weight":100},{"kind":"english","key":"ime","value":"输入法","weight":2}]}`
+	raw, err := c.Call(context.Background(), "personal_dictionary_request", []byte(`{"options":`+options+`,"action":{"operation":"import_personal","text":`+strconv.Quote(file)+`,"request_id":"synthetic-import"}}`))
+	if err != nil || fallback.called || string(raw) != `{"ok":true,"value":{"pending_count":2,"queued":true}}` {
+		t.Fatalf("response=%s err=%v rust=%v", raw, err, fallback.called)
+	}
+	state, err := personal.New(filepath.Join(directory, "PersonalDictionary")).Read()
+	if err != nil || len(state.Requests) != 2 || state.Requests[0].Status != "pending" {
+		t.Fatalf("state=%#v err=%v", state, err)
 	}
 }
 
