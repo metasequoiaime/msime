@@ -3987,8 +3987,9 @@ private:
       save_retry_timer_.Stop();
   }
 
+  // `cards_only` 是只改了「主题」页卡片选择的修改（选主题、开关皮肤包），重画时没变的卡片原样复用，见 queue_card_refresh。
   void change(std::function<void(PreferencesDocument &)> const &edit,
-              bool redraw) {
+              bool redraw, bool cards_only = false) {
     flush_pending();
     edit(document_);
     // 写盘失败时修改仍留在文档里，预览照样跟着它走。
@@ -3996,13 +3997,17 @@ private:
       forget_stale_card_previews();
       update_preview();
       update_toolbar_preview();
-      if (redraw)
+      if (redraw && cards_only)
+        queue_card_refresh();
+      else if (redraw)
         queue_refresh();
     }
   }
 
   // Redraws after the current event handler returns, so a control is never torn down inside its own event.
   void queue_refresh() {
+    // 任何别的重画请求都可能改了卡片画的东西，并进来的这次重画不复用卡片。
+    reuse_theme_cards_ = false;
     if (refresh_queued_ || closed_)
       return;
     refresh_queued_ = true;
@@ -4012,6 +4017,14 @@ private:
         self->refresh();
       }
     });
+  }
+
+  // 只为「主题」页卡片的选择重画（选主题、开关皮肤包、切换卡片的预览明暗）：整页照样重建，但轮播里画法没变的卡片原样搬进新页面，不再把几十张卡片连同预览重新建一遍、量一遍。这次重画之前又有别的重画请求并进来时，queue_refresh 取消复用。
+  void queue_card_refresh() {
+    const bool queued = refresh_queued_;
+    queue_refresh();
+    if (!queued && refresh_queued_)
+      reuse_theme_cards_ = true;
   }
 
   // Sliders write the document as they move and save once they rest.
@@ -4699,6 +4712,7 @@ private:
     preview_frame_ = nullptr;
     toolbar_preview_host_ = nullptr;
     custom_theme_stages_ = nullptr;
+    release_theme_cards(std::exchange(reuse_theme_cards_, false) && current_page_ == "themes");
     theme_carousel_view_ = nullptr;
     toolbar_preview_label_ = nullptr;
     font_preset_host_ = nullptr;
@@ -8806,7 +8820,7 @@ private:
       actions.Children().Append(card_action(dark ? L"预览浅色" : L"预览深色",
                                             [this, id = theme.id, dark] {
                                               theme_preview_overrides_[id] = !dark;
-                                              redraw_themes();
+                                              redraw_theme_cards();
                                             }));
 
     StackPanel stages;
@@ -8815,6 +8829,89 @@ private:
       custom_theme_stages_ = make_weak(stages);
     return make_skin_card_frame(theme.title, dark, on, sk::theme_description(theme.id, theme.dark),
                                 StackPanel(), actions, stages, StackPanel());
+  }
+
+  // ---- 轮播卡片的复用 ----
+  // 选一款主题或皮肤只改了两三张卡片的「使用中」和开关，以前却整页重画，轮播里每张卡片连同横排、竖排两个候选窗口预览和工具栏都重建一遍，再逐张量高度，卡片一多切换时窗口就卡住。现在 `queue_card_refresh` 发起的重画把旧轮播里的卡片摘下来，画法签名没变的原样放进新轮播，量过的高度也一起留着；签名变了的、被点的那张和「自定义」卡片照常新建。其他任何重画（换页、改别的设置、扫描皮肤目录、图片解码完成）都不复用，缓存随之清空。
+
+  // 卡片画法的签名：同一个签名画出来的卡片完全相同。`custom_theme` 去掉两个皮肤槽位以后也算进去，配色解析会读它；皮肤槽位只决定哪张卡片「使用中」，那由 `on` 表达。
+  std::wstring theme_card_inputs() const {
+    std::wstring inputs = palette_.dark ? L"D" : L"L";
+    inputs += candidate_dark() ? L"d|" : L"l|";
+    if (const auto custom = document_.Value(L"custom_theme");
+        custom && custom.ValueType() == JsonValueType::Object) {
+      auto copy = JsonObject::Parse(custom.Stringify());
+      for (const auto *key : {L"candidate_skin", L"candidate_skin_dark"})
+        if (copy.HasKey(key))
+          copy.Remove(key);
+      inputs += copy.Stringify().c_str();
+    }
+    return inputs;
+  }
+
+  std::wstring skin_image_state(std::wstring const &id, std::wstring const &relative) const {
+    if (relative.empty())
+      return L"-";
+    if (skin_image_source(id, relative))
+      return L"r";
+    return skin_image_failed(id, relative) ? L"f" : L"p";
+  }
+
+  // 一张轮播卡片，连同它在某个宽度下量出的自然高度（width < 0 是还没量过）。
+  struct ThemeCard {
+    std::wstring signature;
+    FrameworkElement element{nullptr};
+    double width = -1;
+    double height = 0;
+  };
+
+  // 取一张卡片：允许复用且签名相同时用缓存里那张，否则用 `build` 新建。签名为空的卡片（「自定义」卡片，取色器会就地改它的预览）总是新建。
+  std::shared_ptr<ThemeCard> theme_card(std::wstring const &key, std::wstring signature,
+                                        std::function<FrameworkElement()> const &build) {
+    if (reusing_theme_cards_ && !signature.empty())
+      if (const auto found = theme_cards_.find(key);
+          found != theme_cards_.end() && found->second->signature == signature)
+        return found->second;
+    auto card = std::make_shared<ThemeCard>();
+    card->signature = std::move(signature);
+    card->element = build();
+    // 指针停在卡片上时，竖向滚轮交给页面滚动，免得滚轮翻卡片；横向滚轮照常翻。只在新建时挂一次，复用的卡片不会叠出第二个处理器。
+    card->element.PointerWheelChanged(
+        [this](Inspectable const &, Microsoft::UI::Xaml::Input::PointerRoutedEventArgs const &args) {
+          const auto properties = args.GetCurrentPoint(nullptr).Properties();
+          if (properties.IsHorizontalMouseWheel() || !scroll_)
+            return;
+          args.Handled(true);
+          scroll_.ChangeView(nullptr, scroll_.VerticalOffset() - properties.MouseWheelDelta(),
+                             nullptr);
+        });
+    theme_cards_.insert_or_assign(key, card);
+    return card;
+  }
+
+  // 整页重画之前调用。`keep` 时把卡片从旧轮播上摘下来留给新页面（一个元素同时只能有一个父元素），否则清空缓存。
+  void release_theme_cards(bool keep) {
+    const auto flip = theme_carousel_view_.get();
+    reusing_theme_cards_ = keep && flip;
+    if (!reusing_theme_cards_) {
+      theme_cards_.clear();
+      return;
+    }
+    const auto items = flip.Items();
+    for (uint32_t i = 0; i < items.Size(); ++i)
+      if (const auto container = flip.ContainerFromIndex(static_cast<int32_t>(i)).try_as<ContentControl>())
+        container.Content(nullptr);
+    items.Clear();
+  }
+
+  // 卡片上的「预览浅色 / 预览深色」：只有这张卡片的签名变了，其余复用。
+  void redraw_theme_cards() {
+    if (closed_)
+      return;
+    if (current_page_ == "themes" && !color_picker_open_)
+      queue_card_refresh();
+    else
+      redraw_themes();
   }
 
   // 内置主题卡片画的明暗：固定明暗的按 theme_card_appearance，其余按卡片上选的预览明暗，没选过的跟随当前明暗。
@@ -8874,8 +8971,10 @@ private:
 
   // 内置主题卡片的开关：打开即选用这个主题。选中的卡片再点不改设置，重画让开关回到打开；选中的「自定义」卡片槽位里仍有目录里没有的包（删掉了或还没扫描到）时，与共享页一样照样清掉两个槽位。选「自定义」卡片本身会去掉两个槽位的皮肤包，保留自定义主题的其余部分，画在它自己的底上。
   void choose_theme(std::wstring const &id, bool on) {
+    // 被点的那张卡片的开关已经在界面上翻过去了，即使设置不变也要新建，开关才回到它该在的位置。
+    theme_cards_.erase(L"theme:" + id);
     if (on && (id != L"custom" || sk::skins_in_use(true, custom_skins(document_)).empty())) {
-      redraw_themes();
+      redraw_theme_cards();
       return;
     }
     change([&](PreferencesDocument &doc) {
@@ -8884,12 +8983,12 @@ private:
         doc.SetValue(L"custom_theme.candidate_skin", JsonValue::CreateNullValue());
         doc.SetValue(L"custom_theme.candidate_skin_dark", JsonValue::CreateNullValue());
       }
-    }, true);
+    }, true, true);
   }
 
-  // 主题轮播（共享页 theme-carousel.tsx 的 ThemeCarousel）：内置主题和皮肤包的卡片放进一个 FlipView，一次显示一张整宽卡片，触控板横滑、FlipView 获得焦点时的左右方向键和它自带的悬停箭头都能切换；下面一行是 28 DIP 的圆形「‹」、PipsPager 圆点（最多 9 个，超过时跟着当前卡片滚动，当前的用强调色）、12 DIP 的「n / N」和「›」，到头时箭头变灰不可用。FlipView 自己不会跟着内容定高，选中项换了或宽度变了时按所有卡片在这个宽度下自然高度的最大值设高度，卡片撑满（make_skin_card_frame），翻页时导航行不跳。停在哪张卡片按 `sk::carousel_index` 和成员 `theme_carousel_*`：选中的主题换了时跟过去，否则重画页面（切换卡片的预览明暗、重扫皮肤目录）后留在原来那张；搜索落到某款主题或皮肤时停在那张（`focused`）。指针停在卡片上时，竖向滚轮交给页面滚动，免得滚轮翻卡片；横向滚轮照常翻。
+  // 主题轮播（共享页 theme-carousel.tsx 的 ThemeCarousel）：内置主题和皮肤包的卡片放进一个 FlipView，一次显示一张整宽卡片，触控板横滑、FlipView 获得焦点时的左右方向键和它自带的悬停箭头都能切换；下面一行是 28 DIP 的圆形「‹」、PipsPager 圆点（最多 9 个，超过时跟着当前卡片滚动，当前的用强调色）、12 DIP 的「n / N」和「›」，到头时箭头变灰不可用。FlipView 自己不会跟着内容定高，按所有卡片在这个宽度下自然高度的最大值设高度（每张卡片在每个宽度下只量一次，翻页不再重量，复用的卡片带着量过的高度），卡片撑满（make_skin_card_frame），翻页时导航行不跳。停在哪张卡片按 `sk::carousel_index` 和成员 `theme_carousel_*`：选中的主题换了时跟过去，否则重画页面（切换卡片的预览明暗、重扫皮肤目录）后留在原来那张；搜索落到某款主题或皮肤时停在那张（`focused`）。卡片上的滚轮处理在 theme_card 新建卡片时挂上。
   void add_theme_carousel(StackPanel const &page, std::vector<std::wstring> keys,
-                          std::vector<FrameworkElement> const &cards, size_t selected,
+                          std::vector<std::shared_ptr<ThemeCard>> cards, size_t selected,
                           std::optional<size_t> focused) {
     if (keys.empty() || cards.size() != keys.size())
       return;
@@ -8911,18 +9010,8 @@ private:
     flip.HorizontalAlignment(HorizontalAlignment::Stretch);
     A11y::SetName(flip, L"主题列表");
     A11y::SetAutomationId(flip, L"theme-carousel");
-    for (const auto &card : cards) {
-      card.PointerWheelChanged([this](Inspectable const &,
-                                      Microsoft::UI::Xaml::Input::PointerRoutedEventArgs const &args) {
-        const auto properties = args.GetCurrentPoint(nullptr).Properties();
-        if (properties.IsHorizontalMouseWheel() || !scroll_)
-          return;
-        args.Handled(true);
-        scroll_.ChangeView(nullptr, scroll_.VerticalOffset() - properties.MouseWheelDelta(),
-                           nullptr);
-      });
-      flip.Items().Append(card);
-    }
+    for (const auto &card : cards)
+      flip.Items().Append(card->element);
     flip.SelectedIndex(static_cast<int32_t>(index));
     theme_carousel_view_ = make_weak(flip);
     const auto custom_at = std::find(keys.begin(), keys.end(), L"theme:custom");
@@ -8997,7 +9086,7 @@ private:
     auto sync = [this, weak_flip = make_weak(flip), weak_pips = make_weak(pips),
                  weak_counter = make_weak(counter), weak_previous = make_weak(previous),
                  weak_next = make_weak(next), weak_back = make_weak(back), keys = std::move(keys),
-                 count, current_at, estimate] {
+                 cards = std::move(cards), count, current_at, estimate] {
       auto view = weak_flip.get();
       if (!view)
         return;
@@ -9029,13 +9118,17 @@ private:
         return;
       // 所有卡片取最高那张的高度，翻页时卡片和下面的导航行都不跳（共享页 theme-carousel.tsx 同样让卡片拉伸到同一高度）。
       double tallest = 0;
-      for (const auto &item : view.Items()) {
-        const auto card = item.as<FrameworkElement>();
-        card.Measure(Windows::Foundation::Size{static_cast<float>(width),
-                                               static_cast<float>(INFINITY)});
-        tallest = std::max(tallest, static_cast<double>(card.DesiredSize().Height));
+      for (const auto &card : cards) {
+        if (card->width != width) {
+          card->element.Measure(Windows::Foundation::Size{static_cast<float>(width),
+                                                          static_cast<float>(INFINITY)});
+          card->width = width;
+          card->height = card->element.DesiredSize().Height;
+        }
+        tallest = std::max(tallest, card->height);
       }
-      view.Height(tallest);
+      if (view.Height() != tallest)
+        view.Height(tallest);
     };
     flip.SelectionChanged(
         [sync](Inspectable const &, SelectionChangedEventArgs const &) { sync(); });
@@ -9130,9 +9223,10 @@ private:
           document_.String(L"candidate_layout", L"vertical") == L"horizontal" ? L"horizontal"
                                                                                : L"vertical";
       std::vector<std::wstring> keys;
-      std::vector<FrameworkElement> cards;
+      std::vector<std::shared_ptr<ThemeCard>> cards;
       size_t selected = 0;
       std::optional<size_t> focused;
+      const auto inputs = indexing_ ? std::wstring() : theme_card_inputs();
       for (const auto &theme : themes_) {
         record(theme.title, L"主题");
         const bool on = theme.id == current && (theme.id != L"custom" || !shown);
@@ -9142,8 +9236,13 @@ private:
           focused = keys.size();
         keys.push_back(L"theme:" + theme.id);
         if (!indexing_) {
-          const auto card = make_theme_card(theme, on);
-          mark_search_target(theme.title, card);
+          const auto signature =
+              theme.id == L"custom"
+                  ? std::wstring()
+                  : std::wstring(on ? L"1" : L"0") + (theme_card_dark(theme) ? L"d" : L"l") + inputs;
+          const auto card =
+              theme_card(keys.back(), signature, [&] { return make_theme_card(theme, on); });
+          mark_search_target(theme.title, card->element);
           cards.push_back(card);
         }
       }
@@ -9155,12 +9254,30 @@ private:
         if (!focused && !focus_row_.empty() && focus_row_ == skin.name)
           focused = keys.size();
         keys.push_back(L"package:" + skin.id);
-        if (!indexing_)
-          cards.push_back(make_skin_card(skin, sk::skin_in_use(custom_selected, custom, skin.id),
-                                         active_dark, layout));
+        if (!indexing_) {
+          const bool in_use = sk::skin_in_use(custom_selected, custom, skin.id);
+          std::wstring signature = std::wstring(in_use ? L"1" : L"0") + (active_dark ? L"d" : L"l") +
+                                   L"|" + layout + L"|" + std::to_wstring(skins_revision_) + L"|" +
+                                   skin_image_state(skin.id, skin.decoration_image) +
+                                   skin_image_state(skin.id, skin.background_image);
+          if (const auto found = skin_preview_overrides_.find(skin.id);
+              found != skin_preview_overrides_.end())
+            signature += std::wstring(found->second.first ? L"|o1" : L"|o0") +
+                         (found->second.second ? L"1" : L"0");
+          signature += L"|" + inputs;
+          cards.push_back(theme_card(keys.back(), std::move(signature), [&] {
+            return make_skin_card(skin, in_use, active_dark, layout);
+          }));
+        }
       }
-      if (!indexing_)
-        add_theme_carousel(page, std::move(keys), cards, selected, focused);
+      if (!indexing_) {
+        // 这次没画到的卡片（删掉的皮肤包）不再留着。
+        std::erase_if(theme_cards_, [&keys](auto const &entry) {
+          return std::find(keys.begin(), keys.end(), entry.first) == keys.end();
+        });
+        reusing_theme_cards_ = false;
+        add_theme_carousel(page, std::move(keys), std::move(cards), selected, focused);
+      }
     }
 
     if (const auto summary = sk::slot_summary(custom_selected, custom, listed);
@@ -9295,12 +9412,14 @@ private:
           return entry.slot;
       return std::nullopt;
     };
+    // 被点的那张卡片的开关已经翻过去了，总是新建它。
+    theme_cards_.erase(L"package:" + id);
     change([&](PreferencesDocument &doc) {
       const auto current = custom_skins(doc);
       write_custom_skins(doc, use ? sk::apply_candidate_skin(current, id, base, slot, slot_of)
                                   : sk::remove_candidate_skin(current, id));
       doc.SetString(L"global_theme", L"custom");
-    }, true);
+    }, true, true);
   }
 
   // 皮肤包卡片上的「删除」（共享页的 useSkinDeletion）：确认后在工作线程上经 msime_client_skin_delete 删。选着的不能删是 client-services 的规则（candidate_sync::delete_unselected），这里只把回的码翻成 SkinDeleteModel.h 的话；删掉或发现已经不在时重扫皮肤目录。`shown_in_use` 是卡片上显示着「使用中」，只用来挑提示的说法。
@@ -9504,7 +9623,7 @@ private:
       actions.Children().Append(card_action(dark ? L"预览浅色" : L"预览深色",
                                             [this, id = skin.id, active_dark, dark] {
                                               skin_preview_overrides_[id] = {active_dark, !dark};
-                                              redraw_themes();
+                                              redraw_theme_cards();
                                             }));
     // 「发布到社区」：打开发布对话框，先选中这一款。
     actions.Children().Append(
@@ -28648,6 +28767,10 @@ private:
   // 主题轮播：正在显示的卡片的 key（`theme:<id>` 或 `package:<id>`）和序号，以及上次画页面时选中的卡片的 key，见 add_theme_carousel。
   std::wstring theme_carousel_key_;
   size_t theme_carousel_at_ = 0;
+  // 轮播卡片的复用缓存（key 同上），见 theme_card。reuse_theme_cards_ 是排着的那次重画只为卡片选择（queue_card_refresh），reusing_theme_cards_ 是正在画的这一页可以复用。
+  std::map<std::wstring, std::shared_ptr<ThemeCard>> theme_cards_;
+  bool reuse_theme_cards_ = false;
+  bool reusing_theme_cards_ = false;
   std::wstring theme_carousel_selected_;
   // 取色器拖动时要重画的东西（update_custom_theme_card）：「自定义」卡片的预览面、轮播本身和「自定义」卡片在轮播里的序号（没有时为 -1），每次画页面时重设。
   weak_ref<StackPanel> custom_theme_stages_;
