@@ -43,6 +43,34 @@ func TestDictionarySyncLocalChangeUsesGoStateAndEngine(t *testing.T) {
 	}
 }
 
+func TestDictionarySyncLocalChangeReportsMalformedStateInGo(t *testing.T) {
+	directory := t.TempDir()
+	options := dictionaryTestOptions(t)
+	preferences := prefs.DefaultPreferences()
+	preferences.DictionarySyncWebDav.URL = "https://dav.example.test/dav"
+	preferences.DictionarySyncWebDav.Username = "synthetic@example.test"
+	preferences.DictionarySyncWebDav.Password = "synthetic-password"
+	options["preferences"] = preferences
+	space := dictionarysync.ConfigSpaceID(preferences.DictionarySyncWebDav.URL, preferences.DictionarySyncWebDav.Username)
+	if err := dictionarysync.WriteStoredState(directory, preferences.DictionarySyncWebDav.URL, space, []byte(`{"format":1,"broken":true}`)); err != nil {
+		t.Fatal(err)
+	}
+	params, err := json.Marshal(map[string]any{
+		"host_options":      options,
+		"account_directory": directory,
+		"action":            map[string]any{"operation": "run", "trigger": "local_change"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	fallback := &remainingRustFake{}
+	fakeEngine := &dictionarySyncEngineFake{}
+	raw := dictionarySyncBoundary(&Request{Ctx: context.Background(), Method: "dictionary_sync", Params: params}, &Deps{PersonalDictionaryEngine: fakeEngine, Rust: fallback})
+	if string(raw) != `{"error":"dictionary_sync_storage","ok":false}` || fallback.called("dictionary_sync") {
+		t.Fatalf("response=%s fallback=%v", raw, fallback.called("dictionary_sync"))
+	}
+}
+
 func TestDictionarySyncNetworkRunWithoutDependenciesDoesNotUseRustFallback(t *testing.T) {
 	directory := t.TempDir()
 	options := dictionaryTestOptions(t)

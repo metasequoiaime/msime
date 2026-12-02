@@ -38,7 +38,6 @@ func dictionarySyncNetworkRun(r *Request, d *Deps, request dictionarySyncBoundar
 	}
 	configURL := strings.TrimRight(options.Preferences.DictionarySyncWebDav.URL, "/")
 	space := dictionarysync.ConfigSpaceID(configURL, options.Preferences.DictionarySyncWebDav.Username)
-	stored, err := dictionarysync.ReadStoredState(request.AccountDirectory)
 	if _, err := storage.CreateDirectoryAndCheck(request.AccountDirectory); err != nil {
 		return Err(dictionarysync.ErrorStorage, nil), true
 	}
@@ -51,7 +50,7 @@ func dictionarySyncNetworkRun(r *Request, d *Deps, request dictionarySyncBoundar
 		return Err(dictionarysync.ErrorUnavailable, nil), true
 	}
 	defer lock.Release()
-	stored, err = dictionarysync.ReadStoredState(request.AccountDirectory)
+	stored, err := dictionarysync.ReadStoredState(request.AccountDirectory)
 	if err != nil || stored.Relay != configURL || stored.Space != space {
 		initial, ok := dictionarySyncInitialState(request, configURL, space)
 		if !ok || dictionarysync.WriteStoredState(request.AccountDirectory, configURL, space, initial) != nil {
@@ -64,7 +63,18 @@ func dictionarySyncNetworkRun(r *Request, d *Deps, request dictionarySyncBoundar
 	}
 	file, err := dictionarysync.LoadStateFile(stored.State)
 	if err != nil || file.Capture.KeyID == "" || len(file.Capture.Keys) == 0 {
-		return nil, false
+		initial, ok := dictionarySyncInitialState(request, configURL, space)
+		if !ok || dictionarysync.WriteStoredState(request.AccountDirectory, configURL, space, initial) != nil {
+			return Err(dictionarysync.ErrorStorage, nil), true
+		}
+		stored, err = dictionarysync.ReadStoredState(request.AccountDirectory)
+		if err != nil || stored.Relay != configURL || stored.Space != space {
+			return Err(dictionarysync.ErrorStorage, nil), true
+		}
+		file, err = dictionarysync.LoadStateFile(stored.State)
+		if err != nil || file.Capture.KeyID == "" || len(file.Capture.Keys) == 0 {
+			return Err(dictionarysync.ErrorStorage, nil), true
+		}
 	}
 	store, err := webdav.NewDictionaryStore(d.Network, configURL, options.Preferences.DictionarySyncWebDav.Username, options.Preferences.DictionarySyncWebDav.Password)
 	if err != nil {
