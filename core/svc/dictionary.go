@@ -63,7 +63,25 @@ func dictionaryAction(ctx context.Context, d *Deps, params []byte) []byte {
 	if value, ok := dictionarySnapshotCall(request.Options, request.Action); ok {
 		return value
 	}
+	if !dictionaryKnownRustOperation(request.Action) {
+		return Err("invalid dictionary request", nil)
+	}
 	return dictionaryRust(ctx, d.Rust, params)
+}
+
+func dictionaryKnownRustOperation(action []byte) bool {
+	var operation struct {
+		Operation string `json:"operation"`
+	}
+	if json.Unmarshal(action, &operation) != nil {
+		return false
+	}
+	switch operation.Operation {
+	case "updates", "queue_edit", "import_personal", "retry", "dismiss_failure", "learning_count", "export_snapshot", "merge_pending_learning", "export_habits":
+		return true
+	default:
+		return false
+	}
 }
 
 // dictionaryAnswer runs dictionaryAction and answers its value, or the host's reason ("" on success). The settings pages keep why a request was refused (settings_dictionary.rs:364), so a failure envelope's code is returned as it is instead of being flattened.
