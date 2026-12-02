@@ -1,5 +1,9 @@
 package sync
 
+import "errors"
+
+var ErrCheckpointInvalid = errors.New("invalid dictionary sync checkpoint")
+
 const (
 	ErrorUnavailable     = "dictionary_sync_unavailable"
 	ErrorUnauthorized    = "dictionary_sync_unauthorized"
