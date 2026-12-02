@@ -77,6 +77,40 @@ func ImportResourcePackArchive(ctx context.Context, stateRoot, pack string, file
 	return ImportResourcePack(ctx, stateRoot, pack, extracted, progress)
 }
 
+// ImportResourcePackArchiveFromNetwork 下载固定 Android AAR，再复用归档成员提取和资源包发布事务。
+func ImportResourcePackArchiveFromNetwork(ctx context.Context, stateRoot, pack string, fetch ResourcePackFetch, progress ResourcePackProgress) (string, error) {
+	archive, _, ok := voiceRuntimeArchive()
+	if pack != "voice-runtime" || !ok || fetch == nil {
+		return "", ErrResourcePackUnknown
+	}
+	body, err := fetch(ctx, archive.URL)
+	if err != nil {
+		return "", err
+	}
+	temporary, err := os.MkdirTemp("", "msime-resource-pack-archive-download-")
+	if err != nil {
+		body.Close()
+		return "", err
+	}
+	defer os.RemoveAll(temporary)
+	path := filepath.Join(temporary, archive.Name)
+	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		body.Close()
+		return "", err
+	}
+	_, copyErr := copyResourcePackDownload(ctx, file, body, archive.Size, 0, archive.Size, progress)
+	closeErr := file.Close()
+	bodyErr := body.Close()
+	if copyErr != nil {
+		return "", copyErr
+	}
+	if closeErr != nil || bodyErr != nil {
+		return "", errors.New("resource pack download close failed")
+	}
+	return ImportResourcePackArchive(ctx, stateRoot, pack, []string{path}, progress)
+}
+
 type voiceRuntimeArchiveMember struct {
 	Name   string
 	Member string
