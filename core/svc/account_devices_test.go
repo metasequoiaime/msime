@@ -134,6 +134,18 @@ func TestAccountDevicesWithoutNetworkStillRejectsInvalidAction(t *testing.T) {
 	}
 }
 
+func TestAccountDeviceRevokeSessionStoreWithoutNetworkDoesNotUseRust(t *testing.T) {
+	fallback := &accountRustRecorder{}
+	raw := accountRequestCall(&Request{
+		Ctx:    context.Background(),
+		Method: "account",
+		Params: []byte(`{"session_store":7,"action":{"operation":"session_revoke","id":"` + strings.Repeat("c", 64) + `"}}`),
+	}, &Deps{Rust: fallback})
+	if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
+		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
+	}
+}
+
 func TestAccountLegacyDevicesUseGoAfterAdoption(t *testing.T) {
 	legacy, directory := t.TempDir(), t.TempDir()
 	if err := account.NewFileSessionStorage(legacy, account.NativeLayout).Save(account.SavedSession{
