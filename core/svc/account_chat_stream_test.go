@@ -38,7 +38,7 @@ func TestAccountChatCancelCancelsRegisteredGoStream(t *testing.T) {
 		Ctx:    context.Background(),
 		Method: "account_chat_cancel",
 		Params: []byte(`{"request_id":"` + id + `"}`),
-	}, &Deps{})
+	})
 	if string(raw) != `{"ok":true,"value":true}` {
 		t.Fatalf("response = %s", raw)
 	}
