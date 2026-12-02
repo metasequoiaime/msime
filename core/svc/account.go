@@ -434,6 +434,9 @@ func accountRequestCallWithHost(r *Request, d *Deps, c *wire.Core) []byte {
 	if request.SessionStore != nil && operation.Operation == "voice_delete" {
 		return accountVoiceDeleteStoreCall(r, d, request.Action, *request.SessionStore)
 	}
+	if request.SessionStore != nil && operation.Operation == "request_code" {
+		return accountRequestCodeStoreCall(r, d, request.Action, *request.SessionStore)
+	}
 	if request.SessionStore != nil && operation.Operation == "avatar" {
 		return accountAvatarStoreCall(r.Ctx, d, request.Action, *request.SessionStore)
 	}
