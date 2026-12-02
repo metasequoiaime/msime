@@ -25,13 +25,13 @@ func TestResourcePackHandlersRejectUnknownIDsWithoutRust(t *testing.T) {
 			return resourcePackInstall(&Request{Ctx: context.Background(), Method: "resource_pack_install", Params: []byte(`{"state_root":"/state","pack":"unknown"}`)}, &Deps{Rust: rust})
 		}},
 		{name: "remove", call: func(rust *resourcePackUnknownRustRecorder) []byte {
-			return resourcePackRemove(&Request{Ctx: context.Background(), Method: "resource_pack_remove", Params: []byte(`{"state_root":"/state","pack":"unknown"}`)}, rust)
+			return resourcePackRemove(&Request{Ctx: context.Background(), Method: "resource_pack_remove", Params: []byte(`{"state_root":"/state","pack":"unknown"}`)})
 		}},
 		{name: "adopt", call: func(rust *resourcePackUnknownRustRecorder) []byte {
-			return resourcePackAdopt(&Request{Ctx: context.Background(), Method: "resource_pack_adopt", Params: []byte(`{"state_root":"/state","pack":"unknown","source":"/source"}`)}, rust)
+			return resourcePackAdopt(&Request{Ctx: context.Background(), Method: "resource_pack_adopt", Params: []byte(`{"state_root":"/state","pack":"unknown","source":"/source"}`)})
 		}},
 		{name: "verify", call: func(rust *resourcePackUnknownRustRecorder) []byte {
-			return resourcePackVerify(&Request{Ctx: context.Background(), Method: "resource_pack_verify", Params: []byte(`{"state_root":"/state","pack":"unknown"}`)}, rust)
+			return resourcePackVerify(&Request{Ctx: context.Background(), Method: "resource_pack_verify", Params: []byte(`{"state_root":"/state","pack":"unknown"}`)})
 		}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -48,7 +48,7 @@ func TestResourcePackHandlersRejectUnknownIDsWithoutRust(t *testing.T) {
 
 func TestResourcePackVerifyVoiceRuntimeUsesGoVerification(t *testing.T) {
 	rust := &resourcePackUnknownRustRecorder{}
-	raw := resourcePackVerify(&Request{Ctx: context.Background(), Method: "resource_pack_verify", Params: []byte(`{"state_root":"/synthetic","pack":"voice-runtime"}`)}, rust)
+	raw := resourcePackVerify(&Request{Ctx: context.Background(), Method: "resource_pack_verify", Params: []byte(`{"state_root":"/synthetic","pack":"voice-runtime"}`)})
 	if string(raw) != `{"error":"local_model_invalid_root","ok":false}` || rust.calls != 0 {
 		t.Fatalf("response=%s, Rust calls=%d", raw, rust.calls)
 	}
@@ -57,7 +57,7 @@ func TestResourcePackVerifyVoiceRuntimeUsesGoVerification(t *testing.T) {
 func TestResourcePackRemoveVoiceRuntimeUsesGo(t *testing.T) {
 	state := t.TempDir()
 	rust := &resourcePackUnknownRustRecorder{}
-	raw := resourcePackRemove(&Request{Ctx: context.Background(), Method: "resource_pack_remove", Params: []byte(`{"state_root":"` + state + `","pack":"voice-runtime"}`)}, rust)
+	raw := resourcePackRemove(&Request{Ctx: context.Background(), Method: "resource_pack_remove", Params: []byte(`{"state_root":"` + state + `","pack":"voice-runtime"}`)})
 	if string(raw) != `{"ok":true,"value":{"removed":false}}` || rust.calls != 0 {
 		t.Fatalf("response=%s, Rust calls=%d", raw, rust.calls)
 	}
@@ -67,7 +67,7 @@ func TestResourcePackAdoptVoiceRuntimeUsesGo(t *testing.T) {
 	state := t.TempDir()
 	source := t.TempDir()
 	rust := &resourcePackUnknownRustRecorder{}
-	raw := resourcePackAdopt(&Request{Ctx: context.Background(), Method: "resource_pack_adopt", Params: []byte(`{"state_root":"` + state + `","pack":"voice-runtime","source":"` + source + `"}`)}, rust)
+	raw := resourcePackAdopt(&Request{Ctx: context.Background(), Method: "resource_pack_adopt", Params: []byte(`{"state_root":"` + state + `","pack":"voice-runtime","source":"` + source + `"}`)})
 	if !strings.Contains(string(raw), "local_model_import_missing") || rust.calls != 0 {
 		t.Fatalf("response=%s, Rust calls=%d", raw, rust.calls)
 	}
@@ -84,13 +84,13 @@ func TestResourcePackHandlersUseGoForGrammarResourceSets(t *testing.T) {
 			return resourcePackInstall(&Request{Ctx: context.Background(), Method: "resource_pack_install", Params: []byte(`{"state_root":"` + state + `","pack":"grammar-model-wanxiang","files":["` + filepath.Join(source, "missing") + `"]}`)}, &Deps{Rust: rust})
 		}},
 		{name: "remove", call: func(rust *resourcePackUnknownRustRecorder) []byte {
-			return resourcePackRemove(&Request{Ctx: context.Background(), Method: "resource_pack_remove", Params: []byte(`{"state_root":"` + state + `","pack":"grammar-model-wanxiang"}`)}, rust)
+			return resourcePackRemove(&Request{Ctx: context.Background(), Method: "resource_pack_remove", Params: []byte(`{"state_root":"` + state + `","pack":"grammar-model-wanxiang"}`)})
 		}},
 		{name: "adopt", call: func(rust *resourcePackUnknownRustRecorder) []byte {
-			return resourcePackAdopt(&Request{Ctx: context.Background(), Method: "resource_pack_adopt", Params: []byte(`{"state_root":"` + state + `","pack":"grammar-model-wanxiang","source":"` + source + `"}`)}, rust)
+			return resourcePackAdopt(&Request{Ctx: context.Background(), Method: "resource_pack_adopt", Params: []byte(`{"state_root":"` + state + `","pack":"grammar-model-wanxiang","source":"` + source + `"}`)})
 		}},
 		{name: "verify", call: func(rust *resourcePackUnknownRustRecorder) []byte {
-			return resourcePackVerify(&Request{Ctx: context.Background(), Method: "resource_pack_verify", Params: []byte(`{"state_root":"` + state + `","pack":"grammar-model-wanxiang"}`)}, rust)
+			return resourcePackVerify(&Request{Ctx: context.Background(), Method: "resource_pack_verify", Params: []byte(`{"state_root":"` + state + `","pack":"grammar-model-wanxiang"}`)})
 		}},
 	} {
 		t.Run(test.name, func(t *testing.T) {

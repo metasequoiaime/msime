@@ -9,7 +9,7 @@ import (
 )
 
 // KnownResourcePack 报告编译期资源包清单是否认识这个已固定的包 ID。
-// 返回 true 不代表 Go 已能处理其锁格式，归档、嵌套锁和语法模型仍可由 Rust owner 处理。
+// 当前清单中的归档包和固定锁格式都由 Go 资源包服务处理。
 func KnownResourcePack(id string) bool {
 	for _, spec := range resourcePackSpecs() {
 		if spec.id == id {
@@ -29,7 +29,7 @@ func ResourcePackSet(id string) (ResourceSet, bool) {
 }
 
 // ResourcePackVerificationSet 返回验证已发布目录所需的固定成员清单。
-// 归档包的安装仍由 Rust 解包，但发布后的成员可以按同一份锁在 Go 中核对。
+// 所有当前清单中的资源包都能在 Go 中按同一份锁核对已发布成员。
 func ResourcePackVerificationSet(id string) (ResourceSet, bool) {
 	for _, spec := range resourcePackSpecs() {
 		if spec.id == id && len(spec.set.Artifacts) != 0 {

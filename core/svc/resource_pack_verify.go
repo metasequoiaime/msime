@@ -6,7 +6,6 @@ import (
 	"msime/core/base/pathtrust"
 	"msime/core/base/sjson"
 	"msime/core/resources"
-	"msime/core/router"
 	"msime/core/wire"
 )
 
@@ -25,10 +24,10 @@ func resourcePackVerifyRegister(c *wire.Core, d *Deps) {
 		Name:  "resource_pack_verify",
 		Shape: wire.ShapeBuf,
 		Args:  []wire.Arg{{Name: "request", Enc: wire.EncJSON}},
-	}, func(r *Request) []byte { return resourcePackVerify(r, d.Rust) })
+	}, func(r *Request) []byte { return resourcePackVerify(r) })
 }
 
-func resourcePackVerify(r *Request, rust router.Caller) []byte {
+func resourcePackVerify(r *Request) []byte {
 	if len(r.Params) == 0 || len(r.Params) > resourcePackVerifyRequestLimit {
 		return Err("invalid resource pack request", nil)
 	}
@@ -42,17 +41,7 @@ func resourcePackVerify(r *Request, rust router.Caller) []byte {
 	if !resources.KnownResourcePack(request.Pack) {
 		return Err("resource_pack_unknown", nil)
 	}
-	set, ok := resources.ResourcePackVerificationSet(request.Pack)
-	if !ok {
-		if rust == nil {
-			return Err("resource_pack_unknown", nil)
-		}
-		raw, err := rust.Call(r.Ctx, r.Method, r.Params)
-		if err != nil {
-			return Err(err.Error(), nil)
-		}
-		return raw
-	}
+	set, _ := resources.ResourcePackVerificationSet(request.Pack)
 	directory := pathtrust.Join(pathtrust.Join(request.StateRoot, "resource-packs"), request.Pack)
 	manifest, err := os.Lstat(pathtrust.Join(directory, "msime-model.json"))
 	if err != nil || !manifest.Mode().IsRegular() || manifest.Mode()&os.ModeSymlink != 0 {

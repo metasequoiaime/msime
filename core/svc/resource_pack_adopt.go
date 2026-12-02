@@ -7,7 +7,6 @@ import (
 	"msime/core/base/pathtrust"
 	"msime/core/base/sjson"
 	"msime/core/resources"
-	"msime/core/router"
 	"msime/core/wire"
 )
 
@@ -25,10 +24,10 @@ func resourcePackAdoptRegister(c *wire.Core, d *Deps) {
 		Name:  "resource_pack_adopt",
 		Shape: wire.ShapeBuf,
 		Args:  []wire.Arg{{Name: "request", Enc: wire.EncJSON}},
-	}, func(r *Request) []byte { return resourcePackAdopt(r, d.Rust) })
+	}, func(r *Request) []byte { return resourcePackAdopt(r) })
 }
 
-func resourcePackAdopt(r *Request, rust router.Caller) []byte {
+func resourcePackAdopt(r *Request) []byte {
 	if len(r.Params) == 0 || len(r.Params) > resourcePackVerifyRequestLimit {
 		return Err("invalid resource pack request", nil)
 	}
@@ -44,16 +43,6 @@ func resourcePackAdopt(r *Request, rust router.Caller) []byte {
 	}
 	if !resources.KnownResourcePack(request.Pack) {
 		return Err("resource_pack_unknown", nil)
-	}
-	if _, ok := resources.ResourcePackVerificationSet(request.Pack); !ok {
-		if rust == nil {
-			return Err("resource_pack_unknown", nil)
-		}
-		raw, err := rust.Call(r.Ctx, r.Method, r.Params)
-		if err != nil {
-			return Err(err.Error(), nil)
-		}
-		return raw
 	}
 	path, err := resources.AdoptResourcePack(request.StateRoot, request.Pack, request.Source)
 	if err != nil {
