@@ -72,7 +72,7 @@ func cloudSync(r *Request, d *Deps) []byte {
 		case len(request.Action.IosV1) != 0 && string(request.Action.IosV1) != "null" && len(request.Action.Android) == 0:
 			var record map[string]any
 			if sjson.Unmarshal(request.Action.IosV1, &record) != nil || record == nil {
-				return cloudSyncRust(r, rust)
+				return Err("cloud_sync_invalid", nil)
 			}
 			value, err = cloudsync.ImportIOSLegacy(request.StateDirectory, record, cloudSyncNow(d))
 		case len(request.Action.Android) != 0 && string(request.Action.Android) != "null" && (len(request.Action.IosV1) == 0 || string(request.Action.IosV1) == "null"):
@@ -81,11 +81,11 @@ func cloudSync(r *Request, d *Deps) []byte {
 				CloudSyncStatus map[string]any `json:"cloud_sync_status"`
 			}
 			if sjson.Unmarshal(request.Action.Android, &legacy) != nil || legacy.SyncV1 == nil {
-				return cloudSyncRust(r, rust)
+				return Err("cloud_sync_invalid", nil)
 			}
 			value, err = cloudsync.ImportAndroidLegacy(request.StateDirectory, legacy.SyncV1, legacy.CloudSyncStatus, request.SnapshotQueueDirectory, cloudSyncNow(d))
 		default:
-			return cloudSyncRust(r, rust)
+			return Err("cloud_sync_invalid", nil)
 		}
 		if err != nil {
 			return Err(err.Error(), nil)
