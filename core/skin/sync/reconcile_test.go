@@ -228,7 +228,7 @@ func TestReconcileProtectsMissingRootAndChangedLogin(t *testing.T) {
 	}
 }
 
-func TestReconcileFallbackOnlyInstallsCurrentDraft(t *testing.T) {
+func TestReconcileMultiScanJPEGInstallsInGo(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "skins")
 	installFixture(t, root, fixturePackage("a-create", ""))
 	pack := fixturePackage("b-jpeg", galleryID)
@@ -236,7 +236,7 @@ func TestReconcileFallbackOnlyInstallsCurrentDraft(t *testing.T) {
 	if err := jpeg.Encode(&jpg, image.NewGray(image.Rect(0, 0, 1, 1)), nil); err != nil {
 		t.Fatal(err)
 	}
-	// 应用标记中的字节触发 Go 的保守扫描次数检查，完整 JPEG 仍然有效。
+	// 33 条扫描的渐进式 JPEG 由 Go 完整校验并安装。
 	scans := bytes.Repeat([]byte{0xff, 0xda}, 33)
 	data := append([]byte{0xff, 0xd8, 0xff, 0xef, 0, byte(len(scans) + 2)}, scans...)
 	data = append(data, jpg.Bytes()[2:]...)
@@ -250,27 +250,12 @@ func TestReconcileFallbackOnlyInstallsCurrentDraft(t *testing.T) {
 		}},
 		packs: map[string]account.CandidateSkinPackage{pack.ID: pack, pull.ID: pull},
 	}
-	var drafts []string
-	native := NativeDrafts{Install: func(draft editor.Draft) error {
-		if draft.Files["preview.jpg"] != pack.Files["preview.jpg"] || draft.Manifest != pack.Manifest {
-			t.Fatal("fallback lost the downloaded draft")
-		}
-		drafts = append(drafts, draft.ID)
-		target := filepath.Join(root, draft.ID)
-		if err := os.Mkdir(target, 0700); err != nil {
-			return err
-		}
-		if err := os.WriteFile(filepath.Join(target, "skin.toml"), []byte(draft.Manifest), 0600); err != nil {
-			return err
-		}
-		return os.WriteFile(filepath.Join(target, "preview.jpg"), data, 0600)
-	}}
-	report, err := reconcile(context.Background(), root, native, withFixtureLibrary(library))
-	if err != nil || !slices.Equal(drafts, []string{pack.PackageID}) ||
+	report, err := reconcile(context.Background(), root, NativeDrafts{}, withFixtureLibrary(library))
+	if err != nil ||
 		!slices.Equal(report.Uploaded, []string{"a-create"}) ||
 		!slices.Equal(report.Downloaded, []string{pack.PackageID, pull.PackageID}) ||
 		!slices.Equal(library.calls, []string{"list", "create", "get:" + pack.ID, "get:" + pull.ID}) {
-		t.Fatalf("fallback replayed work or stopped the run: report=%+v native=%v requests=%v err=%v", report, drafts, library.calls, err)
+		t.Fatalf("multi-scan JPEG stopped the run: report=%+v requests=%v err=%v", report, library.calls, err)
 	}
 	state := readGalleryTestState(t, root)
 	if len(state.Packages) != 3 || state.Packages[pack.PackageID].LocalDigest != fixtureDigest(t, "", "", pack) {
@@ -283,17 +268,8 @@ func TestReconcileFallbackOnlyInstallsCurrentDraft(t *testing.T) {
 	for id, entry := range state.Packages {
 		library.rows = append(library.rows, account.CandidateSkinLibraryEntry{ID: entry.CloudID, PackageID: id, RequestSHA256: entry.CloudDigest})
 	}
-	var checked []string
-	native.Check = func(draft editor.Draft) error {
-		if draft.Manifest != pack.Manifest || draft.Files["preview.jpg"] != pack.Files["preview.jpg"] {
-			t.Fatal("fallback check lost the installed draft")
-		}
-		checked = append(checked, draft.ID)
-		return nil
-	}
-	report, err = reconcile(context.Background(), root, native, withFixtureLibrary(library))
-	if err != nil || !slices.Equal(checked, []string{pack.PackageID}) || !slices.Equal(library.calls, []string{"list"}) ||
-		!slices.Equal(drafts, []string{pack.PackageID}) || len(report.Skipped) != 0 {
-		t.Fatalf("unchanged JPEG needed more than a check: report=%+v checked=%v requests=%v err=%v", report, checked, library.calls, err)
+	report, err = reconcile(context.Background(), root, NativeDrafts{}, withFixtureLibrary(library))
+	if err != nil || !slices.Equal(library.calls, []string{"list"}) || len(report.Skipped) != 0 {
+		t.Fatalf("unchanged JPEG needed more than a check: report=%+v requests=%v err=%v", report, library.calls, err)
 	}
 }
