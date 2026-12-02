@@ -8857,12 +8857,13 @@ private:
     return skin_image_failed(id, relative) ? L"f" : L"p";
   }
 
-  // 一张轮播卡片，连同它在某个宽度下量出的自然高度（width < 0 是还没量过）。
+  // 一张轮播卡片，连同它在某个宽度下量出的自然高度（width < 0 是还没量过），以及当前这次轮播挂在它上面的 Loaded 处理（卡片复用到下一次轮播时先摘掉上一次的）。
   struct ThemeCard {
     std::wstring signature;
     FrameworkElement element{nullptr};
     double width = -1;
     double height = 0;
+    event_token loaded{};
   };
 
   // 取一张卡片：允许复用且签名相同时用缓存里那张，否则用 `build` 新建。签名为空的卡片（「自定义」卡片，取色器会就地改它的预览）总是新建。
@@ -9097,10 +9098,10 @@ private:
         scroll_ ? std::max(0.0, scroll_.ActualWidth() - 2 * content_padding(scroll_.ActualWidth()).Left -
                                     2 * (28 + 8))
                 : 0.0;
-    auto sync = [this, weak_flip = make_weak(flip), weak_pips = make_weak(pips),
+    auto sync = std::make_shared<std::function<void()>>([this, weak_flip = make_weak(flip), weak_pips = make_weak(pips),
                  weak_counter = make_weak(counter), weak_previous = make_weak(previous),
                  weak_next = make_weak(next), weak_back = make_weak(back), keys = std::move(keys),
-                 cards = std::move(cards), count, current_at, estimate] {
+                 cards, count, current_at, estimate] {
       auto view = weak_flip.get();
       if (!view)
         return;
@@ -9143,15 +9144,15 @@ private:
       }
       if (view.Height() != tallest)
         view.Height(tallest);
-    };
+    });
     flip.SelectionChanged(
-        [sync](Inspectable const &, SelectionChangedEventArgs const &) { sync(); });
+        [sync](Inspectable const &, SelectionChangedEventArgs const &) { (*sync)(); });
     flip.SizeChanged([sync, width = std::make_shared<double>(0.0)](
                          Inspectable const &, SizeChangedEventArgs const &args) {
       if (args.NewSize().Width == *width)
         return;
       *width = args.NewSize().Width;
-      sync();
+      (*sync)();
     });
     pips.SelectedIndexChanged([weak_flip = make_weak(flip)](auto const &sender, auto const &) {
       if (auto view = weak_flip.get(); view && view.SelectedIndex() != sender.SelectedPageIndex())
@@ -9169,7 +9170,22 @@ private:
       if (auto view = weak_flip.get(); view && view.SelectedIndex() != current_at)
         view.SelectedIndex(current_at);
     });
-    sync();
+    // 不在可视树里的卡片量不准：卡头的开关和「预览深色」按钮还没套模板，量出来没有高度，卡头矮一截，最高那张卡片底下的悬浮工具栏样例就被裁掉一半。FlipView 把卡片放进树里（Loaded）以后作废这张的缓存高度重量一次。处理器挂在卡片上，只弱引用卡片和 sync（sync 持有全部卡片），被缓存淘汰的卡片才能回收；sync 由上面 FlipView 的事件处理持有。
+    for (const auto &card : cards) {
+      if (card->loaded)
+        card->element.Loaded(card->loaded);
+      card->loaded = card->element.Loaded(
+          [weak_sync = std::weak_ptr<std::function<void()>>(sync),
+           weak_card = std::weak_ptr<ThemeCard>(card)](Inspectable const &, RoutedEventArgs const &) {
+            const auto measured = weak_card.lock();
+            const auto refresh = weak_sync.lock();
+            if (!measured || !refresh)
+              return;
+            measured->width = -1;
+            (*refresh)();
+          });
+    }
+    (*sync)();
     page.Children().Append(section);
   }
 
