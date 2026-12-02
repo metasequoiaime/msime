@@ -26,6 +26,7 @@ type engineProviders struct {
 	learnedTranslation   svc.LearnedTranslationEngine
 	dictionaryValidation svc.DictionaryValidationEngine
 	personalDictionary   svc.PersonalDictionaryEngine
+	handwritingEngine    svc.HandwritingEngine
 	dictionaryHansEngine svc.DictionaryHansEngine
 	voiceHotwords        svc.VoiceHotwordsEngine
 	dictionaryRequest    svc.DictionaryRequestEngine
@@ -54,6 +55,7 @@ func engineOpen(lookupEnv func(string) (string, bool)) (engineProviders, error) 
 		learnedTranslation:   &engineLearnedTranslation{selected: selected},
 		dictionaryValidation: &engineDictionaryValidation{selected: selected},
 		personalDictionary:   &enginePersonalDictionary{selected: selected},
+		handwritingEngine:    &engineHandwriting{selected: selected},
 		dictionaryHansEngine: &engineDictionaryHans{selected: selected},
 		voiceHotwords:        &engineVoiceHotwords{selected: selected},
 		dictionaryRequest:    selected,
@@ -134,6 +136,19 @@ func (adapter *enginePersonalDictionary) UserDictionaryEdit(resources, userData,
 
 func (adapter *enginePersonalDictionary) UserDictionaryReset(resources, userData, cache, dictionaries string) error {
 	return adapter.selected.UserDictionaryReset(resources, userData, cache, dictionaries)
+}
+
+type engineHandwriting struct{ selected *engine.Engine }
+
+func (adapter *engineHandwriting) HandwritingLocal(model string, strokes [][]svc.HandwritingPoint) ([]string, error) {
+	converted := make([][]engine.HandwritingPoint, len(strokes))
+	for i, stroke := range strokes {
+		converted[i] = make([]engine.HandwritingPoint, len(stroke))
+		for j, point := range stroke {
+			converted[i][j] = engine.HandwritingPoint{X: point.X, Y: point.Y}
+		}
+	}
+	return adapter.selected.HandwritingLocal(model, converted)
 }
 
 type engineDictionaryHans struct{ selected *engine.Engine }
