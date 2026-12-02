@@ -73,6 +73,9 @@ func communityCall(r *Request, d *Deps) []byte {
 		return rustJSONBoundary(r, d.Rust, communityRequestLimit, "community_invalid")
 	}
 	operation := probe.Action.Operation
+	if operation == "" {
+		return Err("community_invalid", nil)
+	}
 	remote := isCandidateRemoteOperation(operation) || isCommunityModerationOperation(operation) || isCommunityResourceOperation(operation) || isCommunityPluginOperation(operation)
 	switch operation {
 	case "candidate_skin_pack_preview", "candidate_skin_add_preview", "candidate_skin_add_license", "plugin_pack_preview":
