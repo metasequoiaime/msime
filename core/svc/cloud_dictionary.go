@@ -76,6 +76,9 @@ func cloudDictionary(r *Request, d *Deps, snapshots *cloudSnapshotApplications) 
 		if operation.Operation == "snapshot_restore_native" {
 			return Err("snapshot_unavailable", nil)
 		}
+		if operation.Operation == "snapshot_choose_restore" {
+			return Err("snapshot_unavailable", nil)
+		}
 		if cloudDictionarySessionStoreFileOperation(operation.Operation) {
 			if operation.Operation == "snapshot_export_file" {
 				return cloudDictionaryExportFile(r, d, call, operation.Operation)

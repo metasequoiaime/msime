@@ -110,6 +110,14 @@ func TestCloudDictionarySessionStoreNativeRestoreIsUnavailableWithoutRustFallbac
 	}
 }
 
+func TestCloudDictionarySessionStoreChooseRestoreIsUnavailableWithoutRustFallback(t *testing.T) {
+	fake := &remainingRustFake{}
+	got := cloudDictionary(&Request{Ctx: context.Background(), Method: "cloud_dictionary", Params: []byte(`{"session_store":7,"action":{"operation":"snapshot_choose_restore"}}`)}, &Deps{Rust: fake}, newCloudSnapshotApplications())
+	if string(got) != `{"error":"snapshot_unavailable","ok":false}` || fake.called("cloud_dictionary") {
+		t.Fatalf("choose restore = %s, rust=%v", got, fake.called("cloud_dictionary"))
+	}
+}
+
 func TestCloudDictionaryBoundaryRoutesLegacyAndOptionalWrappersToGo(t *testing.T) {
 	fake := &remainingRustFake{}
 	c := wire.New(wire.Options{})
