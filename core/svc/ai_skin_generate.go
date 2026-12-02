@@ -2,7 +2,6 @@ package svc
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"sync"
 	"time"
@@ -216,40 +215,6 @@ func aiSkinAuthenticated[T any](ctx context.Context, api *account.BackendClient,
 		return zero, err
 	}
 	return value, nil
-}
-
-func aiSkinEnsureAnonymous(ctx context.Context, rust interface {
-	Call(context.Context, string, []byte) ([]byte, error)
-}, store uint64) error {
-	if rust == nil || store == 0 {
-		return aiSkinCodeError(wire.CodeHostUnavailable)
-	}
-	params, err := json.Marshal(map[string]any{
-		"session_store": store,
-		"action":        map[string]string{"operation": "ensure_anonymous"},
-	})
-	if err != nil {
-		return account.Invalid
-	}
-	answer, err := rust.Call(ctx, "account", params)
-	if err != nil {
-		return account.Unavailable
-	}
-	envelope, err := wire.ParseEnvelope(answer)
-	if err != nil {
-		return account.Unavailable
-	}
-	if !envelope.OK {
-		return aiSkinAccountError(envelope.Err.Code)
-	}
-	return nil
-}
-
-func aiSkinAccountError(code string) error {
-	if len(code) >= len("account_") && code[:len("account_")] == "account_" {
-		return account.Error(code)
-	}
-	return aiSkinCodeError(code)
 }
 
 type aiSkinIllustrationResult struct {
