@@ -34,6 +34,11 @@ type KeyringRemote interface {
 	Create(path string, body []byte) (bool, error)
 }
 
+type KeyringInitializer interface {
+	KeyringRemote
+	Mkcol(path string) error
+}
+
 type KeyringRotation struct {
 	Cache    []byte
 	Keystore string
@@ -44,6 +49,128 @@ var (
 	ErrKeyringConflict = errors.New("clipboard_key_conflict")
 	ErrKeyringPending  = errors.New("clipboard_device_pending")
 )
+
+// RegisterInitialKeyring 创建首台设备、第一把密钥和对应的本机封装。
+func RegisterInitialKeyring(remote KeyringInitializer, relay, space, name string) (string, []byte, error) {
+	if remote == nil {
+		return "", nil, errors.New("invalid keyring initializer")
+	}
+	secret := make([]byte, 32)
+	if _, err := rand.Read(secret); err != nil {
+		return "", nil, err
+	}
+	private, err := ecdh.X25519().NewPrivateKey(secret)
+	if err != nil {
+		return "", nil, err
+	}
+	public := private.PublicKey().Bytes()
+	digest := sha256.Sum256(public)
+	deviceID := hex.EncodeToString(digest[:16])
+	root, names, err := keyringRoot(remote)
+	if err != nil {
+		return "", nil, err
+	}
+	if len(names) == 0 {
+		root = keyringFlatRoot
+		if err := remote.Mkcol(root); err != nil {
+			return "", nil, err
+		}
+		if err := remote.Mkcol(EpochDir(0)); err != nil {
+			return "", nil, err
+		}
+		snapshot := []byte(`{"format":"msime-clipboard","version":1,"epoch":0,"seq":0,"head":"` + strings.Repeat("0", 64) + `","state":{"enabled":true,"retention_days":0,"key_id":null,"generation":0,"devices":[],"wraps":{},"items":[]}}`)
+		if created, err := remote.Create(EpochDir(0)+"snapshot.json", snapshot); err != nil || !created {
+			if err != nil {
+				return "", nil, err
+			}
+		}
+	}
+	_, ledger, err := readKeyringLedger(remote)
+	if err != nil {
+		return "", nil, err
+	}
+	if !keyringHasDevice(ledger.State, deviceID) {
+		event, err := keyringRegisterEvent(ledger, deviceID, base64.RawURLEncoding.EncodeToString(public), name)
+		if err != nil {
+			return "", nil, err
+		}
+		created, err := remote.Create(EventPath(ledger.Epoch, ledger.Seq+1), event)
+		if err != nil || !created {
+			return "", nil, ErrKeyringConflict
+		}
+		var parsed keyringEvent
+		if sjson.Unmarshal(event, &parsed) != nil || applyKeyringEvent(&ledger.State, parsed) != nil {
+			return "", nil, errors.New("invalid keyring registration")
+		}
+		ledger.Seq++
+		hash := hashBytes(event)
+		ledger.Head = hex.EncodeToString(hash[:])
+	}
+	keyMaterial := make([]byte, 32)
+	if _, err := rand.Read(keyMaterial); err != nil {
+		return "", nil, err
+	}
+	var material [32]byte
+	copy(material[:], keyMaterial)
+	keyID := dataKeyID(material)
+	wrap, err := makeKeyWrap(keyID, base64.RawURLEncoding.EncodeToString(keyMaterial), public, deviceID)
+	if err != nil {
+		return "", nil, err
+	}
+	event, err := keyringRotateEvent(ledger, "", keyID, deviceID, wrap, nil)
+	if err != nil {
+		return "", nil, err
+	}
+	created, err := remote.Create(EventPath(ledger.Epoch, ledger.Seq+1), event)
+	if err != nil || !created {
+		return "", nil, ErrKeyringConflict
+	}
+	var parsed keyringEvent
+	if sjson.Unmarshal(event, &parsed) != nil || applyKeyringEvent(&ledger.State, parsed) != nil {
+		return "", nil, errors.New("invalid keyring initialization")
+	}
+	ledger.Seq++
+	hash := hashBytes(event)
+	ledger.Head = hex.EncodeToString(hash[:])
+	cache, err := encodeCachedKeyring(relay, space, ledger)
+	if err != nil {
+		return "", nil, err
+	}
+	return "v1." + base64.RawURLEncoding.EncodeToString(secret) + "." + keyID + "." + base64.RawURLEncoding.EncodeToString(keyMaterial), cache, nil
+}
+
+func keyringRegisterEvent(ledger keyringSnapshot, deviceID, publicKey, name string) ([]byte, error) {
+	return keyringEventBytes(ledger.Seq+1, ledger.Head, "register", map[string]any{"device_id": deviceID, "public_key": publicKey, "name": name})
+}
+
+func keyringRotateEvent(ledger keyringSnapshot, previous, keyID, deviceID, wrap string, revoke []string) ([]byte, error) {
+	return keyringEventBytes(ledger.Seq+1, ledger.Head, "rotate", map[string]any{"previous_key_id": nilIfEmpty(previous), "key_id": keyID, "wraps": []any{map[string]any{"device_id": deviceID, "wrap": wrap}}, "revoke": revokeOrEmpty(revoke)})
+}
+
+func keyringEventBytes(seq uint64, previous, op string, fields map[string]any) ([]byte, error) {
+	nonce := make([]byte, 16)
+	if _, err := rand.Read(nonce); err != nil {
+		return nil, err
+	}
+	value := map[string]any{"seq": seq, "prev": previous, "nonce": hex.EncodeToString(nonce), "at": time.Now().Unix(), "op": op}
+	for key, item := range fields {
+		value[key] = item
+	}
+	return sjson.Marshal(value)
+}
+
+func nilIfEmpty(value string) any {
+	if value == "" {
+		return nil
+	}
+	return value
+}
+func revokeOrEmpty(value []string) []string {
+	if value == nil {
+		return []string{}
+	}
+	return value
+}
 
 // RefreshCachedKeyring 从 WebDAV 密钥环日志读取最新状态，并编码成本机缓存文件。
 // 它只读取远端，不生成身份，也不修改本机文件。

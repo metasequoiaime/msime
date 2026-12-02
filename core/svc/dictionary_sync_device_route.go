@@ -8,6 +8,7 @@ import (
 	"io"
 	"strings"
 
+	"msime/core/account"
 	"msime/core/base/filelock"
 	"msime/core/base/serde"
 	"msime/core/base/storage"
@@ -99,6 +100,9 @@ func dictionarySyncDevicesFromCache(request dictionarySyncBoundaryRequest) ([]by
 }
 
 func dictionarySyncDevices(r *Request, d *Deps, request dictionarySyncBoundaryRequest) ([]byte, bool) {
+	if answer, handled := dictionarySyncInitialDevices(r, d, request); handled {
+		return answer, true
+	}
 	if d != nil && d.Network != nil && dictionarySyncOptionsConfigured(request) {
 		var options dictionaryHostOptions
 		if serde.Parse(request.HostOptions, &options) == nil {
@@ -118,6 +122,36 @@ func dictionarySyncDevices(r *Request, d *Deps, request dictionarySyncBoundaryRe
 				}
 			}
 		}
+	}
+	return dictionarySyncDevicesFromCache(request)
+}
+
+func dictionarySyncInitialDevices(r *Request, d *Deps, request dictionarySyncBoundaryRequest) ([]byte, bool) {
+	if request.CreateIdentity != nil && !*request.CreateIdentity || d == nil || d.Network == nil || !dictionarySyncOptionsConfigured(request) || !dictionarySyncKeystoreMissingOrInvalid(request) {
+		return nil, false
+	}
+	var options dictionaryHostOptions
+	if serde.Parse(request.HostOptions, &options) != nil {
+		return nil, false
+	}
+	relay := strings.TrimRight(options.Preferences.DictionarySyncWebDav.URL, "/")
+	space := dictionarysync.ConfigSpaceID(relay, options.Preferences.DictionarySyncWebDav.Username)
+	lock := dictionarySyncDeviceRefreshLock(request.AccountDirectory)
+	if lock == nil {
+		return Err(dictionarysync.ErrorUnavailable, nil), true
+	}
+	defer lock.Release()
+	store, err := webdav.NewDictionaryStore(d.Network, relay, options.Preferences.DictionarySyncWebDav.Username, options.Preferences.DictionarySyncWebDav.Password)
+	if err != nil {
+		return nil, false
+	}
+	defer store.Close()
+	keystore, cache, err := dictionarysync.RegisterInitialKeyring(dictionarySyncWebDAVRekeyRemote{ctx: r.Ctx, store: store}, relay, space, account.CloudClipboardDeviceName())
+	if err != nil {
+		return nil, false
+	}
+	if err := dictionarysync.WriteStoredKeystore(request.AccountDirectory, relay, space, keystore); err != nil || dictionarysync.WriteCachedKeyring(request.AccountDirectory, cache) != nil {
+		return Err(dictionarysync.ErrorStorage, nil), true
 	}
 	return dictionarySyncDevicesFromCache(request)
 }
