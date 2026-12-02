@@ -26,8 +26,11 @@ func (remote dictionarySyncWebDAVRemote) Create(path string, body []byte) (bool,
 }
 
 func dictionarySyncNetworkRun(r *Request, d *Deps, request dictionarySyncBoundaryRequest, action dictionarySyncRunAction) ([]byte, bool) {
-	if action.Trigger == "local_change" || !dictionarySyncOptionsConfigured(request) || d.PersonalDictionaryEngine == nil || d.Network == nil {
+	if action.Trigger == "local_change" || !dictionarySyncOptionsConfigured(request) {
 		return nil, false
+	}
+	if d == nil || d.PersonalDictionaryEngine == nil || d.Network == nil {
+		return Err(dictionarysync.ErrorUnavailable, nil), true
 	}
 	var options dictionaryHostOptions
 	if serde.Parse(request.HostOptions, &options) != nil {
@@ -36,9 +39,6 @@ func dictionarySyncNetworkRun(r *Request, d *Deps, request dictionarySyncBoundar
 	configURL := strings.TrimRight(options.Preferences.DictionarySyncWebDav.URL, "/")
 	space := dictionarysync.ConfigSpaceID(configURL, options.Preferences.DictionarySyncWebDav.Username)
 	stored, err := dictionarysync.ReadStoredState(request.AccountDirectory)
-	if err != nil || stored.Relay != configURL || stored.Space != space {
-		return nil, false
-	}
 	if _, err := storage.CreateDirectoryAndCheck(request.AccountDirectory); err != nil {
 		return Err(dictionarysync.ErrorStorage, nil), true
 	}
@@ -53,7 +53,14 @@ func dictionarySyncNetworkRun(r *Request, d *Deps, request dictionarySyncBoundar
 	defer lock.Release()
 	stored, err = dictionarysync.ReadStoredState(request.AccountDirectory)
 	if err != nil || stored.Relay != configURL || stored.Space != space {
-		return nil, false
+		initial, ok := dictionarySyncInitialState(request, configURL, space)
+		if !ok || dictionarysync.WriteStoredState(request.AccountDirectory, configURL, space, initial) != nil {
+			return Err(dictionarysync.ErrorStorage, nil), true
+		}
+		stored, err = dictionarysync.ReadStoredState(request.AccountDirectory)
+		if err != nil || stored.Relay != configURL || stored.Space != space {
+			return Err(dictionarysync.ErrorStorage, nil), true
+		}
 	}
 	file, err := dictionarysync.LoadStateFile(stored.State)
 	if err != nil || file.Capture.KeyID == "" || len(file.Capture.Keys) == 0 {
