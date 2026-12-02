@@ -1,0 +1,23 @@
+# Agent Note: 桥接进程注入词条规范化 Engine owner
+
+Status: implemented
+
+## Problem
+
+桥接进程已经把多个 Engine 能力注入 Go 路由，但没有接入 `DictionaryValidationEngine`。个人词条规范化请求因此仍会因适配器缺失回退 Rust。
+
+## Decision
+
+桥接进程复用同一个 `engine.Engine`，通过窄适配器在 `svc.DictionaryValidationEntry` 和 Engine 的词条类型之间转换，注入 `svc.DictionaryValidationEngine`。未配置 Engine 时保持原有 fallback。
+
+## Alternatives considered
+
+继续调用 Rust 会保留桥接进程的 Engine 接线缺口。复制词条规范化会绕过 Engine 的词条规则，因此只做类型适配。
+
+## Consequences
+
+桥接进程加载 Engine 后，个人词条规范化请求走 Go Engine 适配器并复用当前 Engine 规则。没有 Engine 的桥接启动路径不变。
+
+## Verification
+
+运行 `go test ./cmd/msime-core-bridge -count=1`、`go vet ./cmd/msime-core-bridge`、笔记门禁和差异检查。未启动完整 Rust/native 构建。

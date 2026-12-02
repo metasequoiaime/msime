@@ -24,6 +24,7 @@ type engineProviders struct {
 	pronunciationEngine  svc.PronunciationEngine
 	glossBreakdownEngine svc.GlossBreakdownEngine
 	learnedTranslation   svc.LearnedTranslationEngine
+	dictionaryValidation svc.DictionaryValidationEngine
 	dictionaryHansEngine svc.DictionaryHansEngine
 	voiceHotwords        svc.VoiceHotwordsEngine
 	dictionaryRequest    svc.DictionaryRequestEngine
@@ -50,6 +51,7 @@ func engineOpen(lookupEnv func(string) (string, bool)) (engineProviders, error) 
 		pronunciationEngine:  &enginePronunciation{selected: selected},
 		glossBreakdownEngine: &engineGlossBreakdown{selected: selected},
 		learnedTranslation:   &engineLearnedTranslation{selected: selected},
+		dictionaryValidation: &engineDictionaryValidation{selected: selected},
 		dictionaryHansEngine: &engineDictionaryHans{selected: selected},
 		voiceHotwords:        &engineVoiceHotwords{selected: selected},
 		dictionaryRequest:    selected,
@@ -95,6 +97,13 @@ type engineLearnedTranslation struct{ selected *engine.Engine }
 
 func (adapter *engineLearnedTranslation) LearnedTranslation(request []byte) (json.RawMessage, error) {
 	return adapter.selected.LearnedTranslation(json.RawMessage(request))
+}
+
+type engineDictionaryValidation struct{ selected *engine.Engine }
+
+func (adapter *engineDictionaryValidation) UserDictionaryValidate(entry svc.DictionaryValidationEntry) (svc.DictionaryValidationEntry, error) {
+	out, err := adapter.selected.UserDictionaryValidate(engine.UserDictionaryEntry{Kind: entry.Kind, Key: entry.Key, Value: entry.Value, Weight: entry.Weight})
+	return svc.DictionaryValidationEntry{Kind: out.Kind, Key: out.Key, Value: out.Value, Weight: out.Weight}, err
 }
 
 type engineDictionaryHans struct{ selected *engine.Engine }
