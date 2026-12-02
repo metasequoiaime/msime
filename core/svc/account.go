@@ -446,6 +446,9 @@ func accountRequestCallWithHost(r *Request, d *Deps, c *wire.Core) []byte {
 	if request.SessionStore != nil && operation.Operation == "google_token_login" {
 		return accountGoogleTokenLoginStoreCall(r, d, request.Action, *request.SessionStore)
 	}
+	if request.SessionStore != nil && operation.Operation == "huawei_login" {
+		return accountHuaweiLoginStoreCall(r, d, request.Action, *request.SessionStore)
+	}
 	if request.SessionStore != nil && operation.Operation == "avatar" {
 		return accountAvatarStoreCall(r.Ctx, d, request.Action, *request.SessionStore)
 	}
