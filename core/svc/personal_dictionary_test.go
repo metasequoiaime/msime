@@ -333,6 +333,19 @@ func TestPersonalDictionaryImportPersonalUsesGoQueueForCanonicalEntries(t *testi
 	}
 }
 
+func TestPersonalDictionaryQueueEditUsesGoQueueForCanonicalEntries(t *testing.T) {
+	directory := t.TempDir()
+	fallback := &personalDictionaryRustRecorder{}
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	personalDictionaryRegister(c, &Deps{Rust: fallback})
+	options := `{"resources":"/r","user_data":"/u","cache":"/c","dictionaries":"/d","preferences_directory":"` + directory + `"}`
+	raw, err := c.Call(context.Background(), "personal_dictionary_request", []byte(`{"options":`+options+`,"action":{"operation":"queue_edit","previous":null,"replacement":{"kind":"pinyin","key":"ni'hao","value":"你好","weight":100},"request_id":"synthetic-edit"}}`))
+	if err != nil || fallback.called || string(raw) != `{"ok":true,"value":{"pending_count":1,"queued":true}}` {
+		t.Fatalf("response=%s err=%v rust=%v", raw, err, fallback.called)
+	}
+}
+
 func TestPersonalDictionarySyncReportsEngineUnavailableWithoutRustFallback(t *testing.T) {
 	directory := t.TempDir()
 	options := dictionaryTestOptions(t)
