@@ -8,6 +8,7 @@ import (
 	"msime/core/base/pathtrust"
 	"msime/core/base/serde"
 	"msime/core/base/sjson"
+	communityresource "msime/core/community/resource"
 	"msime/core/dictionary/collections"
 	"msime/core/dictionary/scel"
 	"msime/core/router"
@@ -85,7 +86,7 @@ func dictionaryCollections(r *Request, d *Deps) []byte {
 		return dictionaryCollectionsRust(r, rust)
 	}
 	var operation dictionaryCollectionsOperation
-	if sjson.Unmarshal(request.Action, &operation) != nil || (operation.Operation != "load" && operation.Operation != "import" && operation.Operation != "create" && operation.Operation != "rename" && operation.Operation != "delete" && operation.Operation != "set_enabled" && operation.Operation != "add_words" && operation.Operation != "remove_words" && operation.Operation != "third_party_matches" && operation.Operation != "queue_words" && operation.Operation != "flush") {
+	if sjson.Unmarshal(request.Action, &operation) != nil || (operation.Operation != "load" && operation.Operation != "import" && operation.Operation != "create" && operation.Operation != "rename" && operation.Operation != "delete" && operation.Operation != "set_enabled" && operation.Operation != "add_words" && operation.Operation != "remove_words" && operation.Operation != "third_party_matches" && operation.Operation != "queue_words" && operation.Operation != "flush" && operation.Operation != "install_community") {
 		if sjson.Unmarshal(request.Action, &operation) == nil && operation.Operation != "" {
 			return Err("collections_invalid", nil)
 		}
@@ -165,6 +166,21 @@ func dictionaryCollections(r *Request, d *Deps) []byte {
 		default:
 			return Err("collections_invalid", nil)
 		}
+	}
+	if operation.Operation == "install_community" {
+		var action struct {
+			sjson.DenyUnknownFields
+			Operation string                      `json:"operation"`
+			Resource  *communityresource.Resource `json:"resource"`
+		}
+		if sjson.Unmarshal(request.Action, &action) != nil || action.Resource == nil {
+			return Err("collections_invalid", nil)
+		}
+		view, err := collections.InstallCommunity(directory, *action.Resource)
+		if err != nil {
+			return Err(err.Error(), nil)
+		}
+		return OK(view)
 	}
 	if operation.Operation == "third_party_matches" || operation.Operation == "queue_words" {
 		var action struct {
