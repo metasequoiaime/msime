@@ -35,6 +35,40 @@ func TestAccountDataDeleteSessionStoreUsesGoWithoutVoice(t *testing.T) {
 	}
 }
 
+func TestAccountDataDeleteSessionStoreUsesGoAndCleansAnonymousVoiceSamples(t *testing.T) {
+	network := pluginInstallTestNetwork(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodDelete || r.URL.Path != "/v1/users/me/data" {
+			t.Errorf("unexpected data delete request: %s %s", r.Method, r.URL.RequestURI())
+		}
+		if r.Header.Get("Authorization") == "Bearer "+strings.Repeat("a", 64) {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		if r.Header.Get("Authorization") != "Bearer "+strings.Repeat("e", 64) {
+			t.Errorf("unexpected data delete token: %q", r.Header.Get("Authorization"))
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	rust := &hostSessionStoreRustFake{}
+	backend, locks, err := newSessionStoreBackend(context.Background(), rust, 7)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := uuid.MustParse("11111111-1111-4111-8111-111111111111")
+	accountStore := account.NewHostSessionStorage(backend, account.AccountSlot, locks)
+	if err := accountStore.Save(account.SavedSession{SessionID: &id, ExpiresAtUnixMS: uint64(time.Now().Add(time.Hour).UnixMilli()), Tokens: account.Tokens{AccessToken: strings.Repeat("a", 64), RefreshToken: strings.Repeat("b", 64), TokenType: "Bearer", ExpiresIn: 900, User: account.User{ID: "synthetic-user"}}}); err != nil {
+		t.Fatal(err)
+	}
+	anonymousStore := account.NewHostSessionStorage(backend, account.AnonymousSlot, locks)
+	if err := anonymousStore.Save(account.SavedSession{SessionID: &id, ExpiresAtUnixMS: uint64(time.Now().Add(time.Hour).UnixMilli()), Tokens: account.Tokens{AccessToken: strings.Repeat("e", 64), RefreshToken: strings.Repeat("f", 64), TokenType: "Bearer", ExpiresIn: 900, User: account.User{ID: "anonymous-user"}}}); err != nil {
+		t.Fatal(err)
+	}
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"data_delete","sections":["voice"]}}`)}, &Deps{Network: network, Rust: rust})
+	if string(raw) != `{"ok":true,"value":{"voice_samples":{"ok":true}}}` || !rust.called("session_store") || rust.called("account_access_token") || rust.called("account") {
+		t.Fatalf("response=%s calls=%v", raw, rust.calls)
+	}
+}
+
 func TestAccountDataDeleteUsesGoAndCleansAnonymousVoiceSamples(t *testing.T) {
 	directory := t.TempDir()
 	if err := account.NewFileSessionStorage(directory, account.NativeLayout).Save(account.SavedSession{
