@@ -418,6 +418,45 @@ func TestDictionaryCollectionsImportSCELUsesGo(t *testing.T) {
 	}
 }
 
+func TestDictionaryCollectionsInstallCommunityUsesGo(t *testing.T) {
+	directory := t.TempDir()
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	dictionaryCollectionsRegister(c, &Deps{Rust: dictionaryCollectionsRustFake{}})
+	raw := dictionaryCollectionsCall(t, c, directory, map[string]any{
+		"operation": "install_community",
+		"resource": map[string]any{
+			"id": "11111111-1111-4111-8111-111111111111", "kind": "dictionary", "name": "社区词库",
+			"description": "合成描述", "author": "合成作者", "revision": 1, "saves": 0, "saved": false, "owned": false, "rating_count": 0, "rating_average": 0, "my_rating": 0,
+			"content": map[string]any{"entries": []any{
+				map[string]any{"kind": "pinyin", "code": "NI'HAO", "word": "你好", "weight": 1},
+			}},
+		},
+	})
+	if bytes.Contains(raw, []byte(`"from":"rust"`)) || !bytes.Contains(raw, []byte(`"type":"community"`)) || !bytes.Contains(raw, []byte(`"entry_count":1`)) {
+		t.Fatalf("install community = %s", raw)
+	}
+}
+
+func TestDictionaryCollectionsInstallCommunityRejectsInvalidResourceWithoutRust(t *testing.T) {
+	directory := t.TempDir()
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	fallback := &dictionaryCollectionsRustRecorder{}
+	dictionaryCollectionsRegister(c, &Deps{Rust: fallback})
+	raw := dictionaryCollectionsCall(t, c, directory, map[string]any{
+		"operation": "install_community",
+		"resource": map[string]any{
+			"id": "11111111-1111-4111-8111-111111111111", "kind": "reply", "name": "错误资源",
+			"description": "合成描述", "author": "合成作者", "revision": 1, "saves": 0, "saved": false, "owned": false, "rating_count": 0, "rating_average": 0, "my_rating": 0,
+			"content": map[string]any{"prompt": "合成提示"},
+		},
+	})
+	if string(raw) != `{"error":"collections_invalid","ok":false}` || fallback.called {
+		t.Fatalf("invalid resource = %s, fallback=%v", raw, fallback.called)
+	}
+}
+
 func TestDictionaryCollectionsImportRejectsRequestShapes(t *testing.T) {
 	directory := t.TempDir()
 	c := wire.New(wire.Options{})

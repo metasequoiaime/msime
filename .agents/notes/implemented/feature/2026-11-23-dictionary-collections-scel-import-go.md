@@ -41,7 +41,7 @@ Status: implemented
 
 ## Consequences
 
-`dictionary_collections` 的 SCEL、在 Engine 成功返回完整词条时的 hans 导入、文本导入、内建 id、选项契约和 outbox 到个人队列的 `flush` 现在由 Go 直接处理。Rust 仍承接缺少 Engine、部分 hans 结果和转换失败，以及 `install_community` 与 `synchronize`。代价是 Go 侧多维护一份 SCEL 错误映射、结构化 hans 转换入口与导入分派表，并且这些分派必须与 Rust 那一侧保持同步，直到 Rust 边界删除。差分还带出两处共享代码的行为修正（个人词库序列化与 `preexisting.json` 写条件），这两处在任何走 Go 个人词库队列的宿主上都会生效。
+`dictionary_collections` 的 SCEL、在 Engine 成功返回完整词条时的 hans 导入、文本导入、内建 id、选项契约和 outbox 到个人队列的 `flush` 现在由 Go 直接处理。Rust 仍承接缺少 Engine、部分 hans 结果和转换失败，以及 `synchronize`。社区词库安装后来由[社区词库集合安装迁到 Go](../architecture/2026-12-03-dictionary-collections-community-go.md)接管。代价是 Go 侧多维护一份 SCEL 错误映射、结构化 hans 转换入口与导入分派表，并且这些分派必须与 Rust 那一侧保持同步，直到 Rust 边界删除。差分还带出两处共享代码的行为修正（个人词库序列化与 `preexisting.json` 写条件），这两处在任何走 Go 个人词库队列的宿主上都会生效。
 
 ## 既有笔记审计
 
