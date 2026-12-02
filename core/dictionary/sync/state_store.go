@@ -9,6 +9,92 @@ import (
 	"msime/core/base/sjson"
 )
 
+// RekeyState 将本机状态切换到远端新 epoch 和新数据密钥，并保留现有共享副本。
+func (file *StateFile) RekeyState(epoch, seq uint64, head string, key DataKey, generation uint64, lineage, revoke string) error {
+	if file == nil || file.raw.Ledger == nil || !ValidLowerHex(head, 64) || !ValidLowerHex(lineage, 32) || key.KeyID == "" {
+		return errors.New("invalid dictionary sync rekey state")
+	}
+	if revoke != "" {
+		file.Capture.Replica.Retire(revoke)
+		found := false
+		for _, value := range file.raw.Retire {
+			if value == revoke {
+				found = true
+				break
+			}
+		}
+		if !found {
+			file.raw.Retire = append(file.raw.Retire, revoke)
+		}
+	}
+	file.Capture.Epoch, file.Capture.Seq, file.Capture.Head = epoch, seq, head
+	file.Capture.KeyID = key.KeyID
+	file.Capture.Sealed = false
+	if file.Capture.Keys == nil {
+		file.Capture.Keys = make(map[string]DataKey)
+	}
+	file.Capture.Keys[key.KeyID] = key
+	ledger := file.raw.Ledger
+	ledger.Epoch, ledger.Seq, ledger.Head = epoch, seq, head
+	ledger.Events, ledger.Bytes = 0, 0
+	ledger.Sealed = nil
+	ledger.KeyID, ledger.Generation, ledger.Lineage = key.KeyID, generation, lineage
+	ledger.Replica = encodePersistedReplica(file.Capture.Replica)
+	encoded := persistedKey{KeyID: key.KeyID, Event: hex.EncodeToString(key.event[:]), Checkpoint: hex.EncodeToString(key.checkpoint[:])}
+	for _, existing := range file.raw.Keys {
+		if existing.KeyID == key.KeyID {
+			return nil
+		}
+	}
+	file.raw.Keys = append(file.raw.Keys, encoded)
+	return nil
+}
+
+func encodePersistedReplica(replica Replica) *persistedReplica {
+	writers := make([]string, 0)
+	seen := make(map[string]struct{})
+	for _, record := range replica.Entries {
+		if _, ok := seen[record.Device]; !ok {
+			seen[record.Device] = struct{}{}
+			writers = append(writers, record.Device)
+		}
+	}
+	sort.Strings(writers)
+	indices := make(map[string]uint64, len(writers))
+	for index, writer := range writers {
+		indices[writer] = uint64(index)
+	}
+	deviceIDs := make([]string, 0, len(replica.Devices))
+	for device := range replica.Devices {
+		deviceIDs = append(deviceIDs, device)
+	}
+	sort.Strings(deviceIDs)
+	devices := make([][]json.RawMessage, 0, len(deviceIDs))
+	for _, device := range deviceIDs {
+		info := replica.Devices[device]
+		devices = append(devices, []json.RawMessage{marshalRaw(device), marshalRaw(info.Ack), marshalRaw(info.Seen), marshalRaw(info.Retired)})
+	}
+	keys := make([]WordKey, 0, len(replica.Entries))
+	for key := range replica.Entries {
+		keys = append(keys, key)
+	}
+	sort.Slice(keys, func(i, j int) bool {
+		if keys[i].Kind != keys[j].Kind {
+			return keys[i].Kind < keys[j].Kind
+		}
+		if keys[i].Code != keys[j].Code {
+			return keys[i].Code < keys[j].Code
+		}
+		return keys[i].Word < keys[j].Word
+	})
+	entries := make([][]json.RawMessage, 0, len(keys))
+	for _, key := range keys {
+		record := replica.Entries[key]
+		entries = append(entries, []json.RawMessage{marshalRaw(key.Kind), marshalRaw(key.Code), marshalRaw(key.Word), marshalRaw(record.HLC), marshalRaw(indices[record.Device]), marshalRaw(record.Seq), marshalRaw(record.Live)})
+	}
+	return &persistedReplica{Writers: writers, Devices: devices, Entries: entries}
+}
+
 type StateFile struct {
 	raw     persistedState
 	Capture CaptureState
