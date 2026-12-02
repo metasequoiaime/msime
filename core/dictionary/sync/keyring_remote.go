@@ -1,16 +1,21 @@
 package sync
 
 import (
+	"crypto/ecdh"
 	"crypto/rand"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"sort"
 	"strings"
 	"time"
 
+	"golang.org/x/crypto/chacha20poly1305"
+	"golang.org/x/crypto/hkdf"
 	"msime/core/base/sjson"
 	"msime/core/base/storage"
 )
@@ -32,6 +37,7 @@ type KeyringRemote interface {
 var (
 	ErrKeyringNotFound = errors.New("not_found")
 	ErrKeyringConflict = errors.New("clipboard_key_conflict")
+	ErrKeyringPending  = errors.New("clipboard_device_pending")
 )
 
 // RefreshCachedKeyring 从 WebDAV 密钥环日志读取最新状态，并编码成本机缓存文件。
@@ -130,6 +136,138 @@ func RejectKeyringDevice(remote KeyringRemote, relay, space, deviceID string) ([
 		return encodeCachedKeyring(relay, space, ledger)
 	}
 	return nil, ErrKeyringConflict
+}
+
+// ApproveKeyringDevice 用本机当前密钥给目标设备生成封装，并追加 approve 事件。
+func ApproveKeyringDevice(remote KeyringRemote, relay, space, deviceID, keystore string) ([]byte, error) {
+	if remote == nil || !ValidLowerHex(deviceID, 32) || !ValidKeystore(keystore) {
+		return nil, errors.New("invalid keyring approval")
+	}
+	parts := splitKeystore(keystore)
+	if len(parts) != 4 {
+		return nil, ErrKeyringPending
+	}
+	identity, ok := IdentityFromKeystore(keystore)
+	if !ok {
+		return nil, errors.New("invalid keyring approval")
+	}
+	for attempt := 0; attempt < 6; attempt++ {
+		root, ledger, err := readKeyringLedger(remote)
+		if err != nil {
+			return nil, err
+		}
+		if !keyringApproved(ledger.State, identity.DeviceID) || ledger.State.KeyID == nil || *ledger.State.KeyID != parts[2] {
+			return nil, ErrKeyringPending
+		}
+		var target cacheDevice
+		found := false
+		for _, device := range ledger.State.Devices {
+			if device.DeviceID == deviceID {
+				target, found = device, true
+				break
+			}
+		}
+		if !found {
+			return nil, ErrKeyringNotFound
+		}
+		public, err := decodePublicKey(target.PublicKey, target.DeviceID)
+		if err != nil {
+			return nil, err
+		}
+		wrap, err := makeKeyWrap(parts[2], parts[3], public, deviceID)
+		if err != nil {
+			return nil, err
+		}
+		nonce := make([]byte, 16)
+		if _, err := rand.Read(nonce); err != nil {
+			return nil, err
+		}
+		event, err := sjson.Marshal(struct {
+			Seq      uint64 `json:"seq"`
+			Prev     string `json:"prev"`
+			Nonce    string `json:"nonce"`
+			At       int64  `json:"at"`
+			Op       string `json:"op"`
+			KeyID    string `json:"key_id"`
+			DeviceID string `json:"device_id"`
+			Wrap     string `json:"wrap"`
+		}{ledger.Seq + 1, ledger.Head, hex.EncodeToString(nonce), time.Now().Unix(), "approve", parts[2], deviceID, wrap})
+		if err != nil {
+			return nil, err
+		}
+		path := fmt.Sprintf("%sepoch-%06d/e-%012d.json", root, ledger.Epoch, ledger.Seq+1)
+		created, err := remote.Create(path, event)
+		if err != nil {
+			return nil, err
+		}
+		if !created {
+			continue
+		}
+		var parsed keyringEvent
+		if sjson.Unmarshal(event, &parsed) != nil || applyKeyringEvent(&ledger.State, parsed) != nil {
+			return nil, errors.New("invalid keyring event")
+		}
+		ledger.Seq++
+		hash := hashBytes(event)
+		ledger.Head = hex.EncodeToString(hash[:])
+		ledger.Events++
+		return encodeCachedKeyring(relay, space, ledger)
+	}
+	return nil, ErrKeyringConflict
+}
+
+func decodePublicKey(value, deviceID string) ([]byte, error) {
+	public, err := base64.RawURLEncoding.DecodeString(value)
+	if err != nil || len(public) != 32 {
+		return nil, errors.New("invalid keyring device")
+	}
+	digest := sha256.Sum256(public)
+	if hex.EncodeToString(digest[:16]) != deviceID {
+		return nil, errors.New("invalid keyring device")
+	}
+	if _, err := ecdh.X25519().NewPublicKey(public); err != nil {
+		return nil, err
+	}
+	return public, nil
+}
+
+func makeKeyWrap(keyID, keyMaterial string, targetPublic []byte, deviceID string) (string, error) {
+	material, err := base64.RawURLEncoding.DecodeString(keyMaterial)
+	if err != nil || len(material) != 32 {
+		return "", errors.New("invalid keyring key")
+	}
+	ephemeral, err := ecdh.X25519().GenerateKey(rand.Reader)
+	if err != nil {
+		return "", err
+	}
+	target, err := ecdh.X25519().NewPublicKey(targetPublic)
+	if err != nil {
+		return "", err
+	}
+	shared, err := ephemeral.ECDH(target)
+	if err != nil {
+		return "", err
+	}
+	salt := append(append([]byte{}, ephemeral.PublicKey().Bytes()...), targetPublic...)
+	reader := hkdf.New(sha256.New, shared, salt, []byte("msime-clipboard-v1-wrap"))
+	wrapKey := make([]byte, 32)
+	if _, err := io.ReadFull(reader, wrapKey); err != nil {
+		return "", err
+	}
+	nonce := make([]byte, chacha20poly1305.NonceSizeX)
+	if _, err := rand.Read(nonce); err != nil {
+		return "", err
+	}
+	aead, err := chacha20poly1305.NewX(wrapKey)
+	if err != nil {
+		return "", err
+	}
+	aad := append([]byte("msime-clipboard-v1-wrap\x00"), keyID...)
+	aad = append(aad, 0)
+	aad = append(aad, deviceID...)
+	sealed := aead.Seal(nil, nonce, material, aad)
+	envelope := append(append(append([]byte{}, ephemeral.PublicKey().Bytes()...), nonce...), sealed...)
+	return "v1." + base64.RawURLEncoding.EncodeToString(envelope), nil
 }
 
 // WriteCachedKeyring 原子替换本机密钥环缓存。
