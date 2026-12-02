@@ -360,6 +360,34 @@ func TestDictionarySyncDeviceActionsWithoutIdentityUseGo(t *testing.T) {
 	}
 }
 
+func TestDictionarySyncDeviceActionsCreatingIdentityWithoutNetworkDoNotUseRust(t *testing.T) {
+	fake := &remainingRustFake{}
+	directory := t.TempDir()
+	options := dictionaryTestOptions(t)
+	preferences := prefs.DefaultPreferences()
+	preferences.DictionarySyncWebDav.URL = "https://dav.example.test/dav"
+	preferences.DictionarySyncWebDav.Username = "synthetic@example.test"
+	preferences.DictionarySyncWebDav.Password = "synthetic-password"
+	options["preferences"] = preferences
+	for _, operation := range []string{"approve", "reject"} {
+		params, err := json.Marshal(map[string]any{
+			"host_options":      options,
+			"account_directory": directory,
+			"action":            map[string]any{"operation": operation, "device_id": strings.Repeat("a", 32)},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw := dictionarySyncBoundary(&Request{Ctx: context.Background(), Method: "dictionary_sync", Params: params}, &Deps{Rust: fake})
+		if string(raw) != `{"error":"dictionary_sync_unavailable","ok":false}` {
+			t.Fatalf("%s = %s", operation, raw)
+		}
+	}
+	if fake.called("dictionary_sync") {
+		t.Fatal("identity-creating device action reached Rust fallback")
+	}
+}
+
 func TestDictionarySyncStatusReadsUnjoinedLocalStateInGo(t *testing.T) {
 	directory := t.TempDir()
 	options := dictionaryTestOptions(t)
