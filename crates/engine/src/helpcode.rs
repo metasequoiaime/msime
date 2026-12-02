@@ -484,6 +484,34 @@ pub fn filter_candidates_with_double_helpcodes(
     candidates
 }
 
+/// 一码不严格筛选时的重排：`demote_first`（偏好 `<族>_helpcode.demote_first`，默认关）开着时原首选退避，关着时保留原有相对顺序。
+pub fn reorder_single_helpcode_candidates(
+    candidates: Vec<WordItem>,
+    help_code: &str,
+    keymap: &HelpcodeKeymap,
+    demote_first: bool,
+) -> Vec<WordItem> {
+    if demote_first {
+        reorder_candidates_with_single_helpcode(candidates, help_code, keymap)
+    } else {
+        reorder_candidates_with_single_helpcode_preserving_first(candidates, help_code, keymap)
+    }
+}
+
+/// 两码筛选：`demote_first` 开着时原首选退到命中组末尾，关着时保持词库原有顺序。
+pub fn filter_double_helpcode_candidates(
+    candidates: Vec<WordItem>,
+    help_codes: &str,
+    keymap: &HelpcodeKeymap,
+    demote_first: bool,
+) -> Vec<WordItem> {
+    if demote_first {
+        filter_candidates_with_double_helpcodes(candidates, help_codes, keymap)
+    } else {
+        filter_candidates_with_double_helpcodes_preserving_order(candidates, help_codes, keymap)
+    }
+}
+
 /// 全拼的两码辅助码只筛选候选，保持词库原有顺序。
 pub fn filter_candidates_with_double_helpcodes_preserving_order(
     mut candidates: Vec<WordItem>,

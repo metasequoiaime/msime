@@ -22,8 +22,7 @@ use crate::cache::FifoCache;
 use crate::dictionary::pinyin::PinyinDatabase;
 use crate::dictionary::DictRow;
 use crate::helpcode::{
-    filter_candidates_with_double_helpcodes, match_single_helpcode, HelpcodeKeymap,
-    SingleHelpcodeMatch,
+    filter_double_helpcode_candidates, match_single_helpcode, HelpcodeKeymap, SingleHelpcodeMatch,
 };
 use crate::ime::online_batch::{
     replace_cached_online_candidate_batch, replace_online_candidate_batch,
@@ -132,6 +131,8 @@ pub struct ShuangpinDictionary {
     /// （`set_syllable_helpcodes`）。
     pub(super) syllable_helpcodes: Vec<SyllableHelpcode>,
     syllable_helpcodes_signature: String,
+    /// 辅助码命中时原首选是否退到命中组末尾（偏好 `shuangpin_helpcode.demote_first`，默认关）。改变时清掉辅助码答案的缓存，它们按另一种顺序排过。
+    helpcode_demote_first: bool,
     /// 当前请求每个按键的触点，与 `touch_input` 逐字节对齐（`set_key_touches`）；没有触点时为空，一切照旧。答案只对 `touch_input` 的前缀用得上触点，前缀的触点签名进缓存键（`touch_signature`）。
     key_touches: Vec<Option<KeyTouch>>,
     touch_input: String,
@@ -193,6 +194,7 @@ impl ShuangpinDictionary {
             autocorrect_types: 0,
             syllable_helpcodes: Vec::new(),
             syllable_helpcodes_signature: String::new(),
+            helpcode_demote_first: false,
             key_touches: Vec::new(),
             touch_input: String::new(),
             key_geometry: None,
@@ -334,7 +336,12 @@ impl ShuangpinDictionary {
         candidates: &mut Vec<WordItem>,
         keymap: &HelpcodeKeymap,
     ) {
-        syllable_helpcode_order::filter_and_demote(candidates, &self.syllable_helpcodes, keymap);
+        syllable_helpcode_order::filter_and_demote(
+            candidates,
+            &self.syllable_helpcodes,
+            keymap,
+            self.helpcode_demote_first,
+        );
     }
 
     /// Series and helpcode answers carry the reranked sentence rows, which depend on the committed context. The C++ bypassed these caches while a model was loaded because its rows arrived asynchronously; scoring here is synchronous, so the trimmed context joins the key instead and a commit moves to fresh entries without clearing the context-free row cache (overlays.md §1.6.2). Without a reranker no answer reads the context, so the key stays the raw input.
@@ -888,8 +895,12 @@ impl ShuangpinDictionary {
         let prefer_last = help_code.as_bytes()[0].is_ascii_uppercase();
         let normalized = help_code.to_ascii_lowercase();
         let matches = single_helpcode_matches(&candidates, &normalized, keymap);
-        let (mut result, unmatched) =
-            reorder_single_helpcode_rows(candidates, matches.as_slice(), prefer_last);
+        let (mut result, unmatched) = reorder_single_helpcode_rows(
+            candidates,
+            matches.as_slice(),
+            prefer_last,
+            self.helpcode_demote_first,
+        );
         let no_helpcode_match = result.is_empty();
         // 整段输入也按普通拼音查询；参考实现把撇号一起切分，转换时丢弃空段（SD:370-372）。
         let original_segmentation = pinyin_segmentation(raw, self.profile);
@@ -940,7 +951,12 @@ impl ShuangpinDictionary {
         let candidates = self.generate_series(pure, segmentation, &base_raw);
         let result = match help_codes.len() {
             1 => self.filter_with_single_helpcode(candidates, help_codes, raw, keymap),
-            2 => filter_candidates_with_double_helpcodes(candidates, help_codes, keymap),
+            2 => filter_double_helpcode_candidates(
+                candidates,
+                help_codes,
+                keymap,
+                self.helpcode_demote_first,
+            ),
             _ => return Vec::new(),
         };
         self.helpcode_cache_mut(help_codes.len(), reversed)
@@ -1097,6 +1113,19 @@ impl ShuangpinDictionary {
         }
         self.autocorrect_types = types;
         self.clear_series_caches();
+    }
+
+    pub(crate) fn set_helpcode_demote_first(&mut self, enabled: bool) {
+        if self.helpcode_demote_first != enabled {
+            self.helpcode_demote_first = enabled;
+            self.single_helpcode_cache.clear();
+            self.reversed_single_helpcode_cache.clear();
+            self.double_helpcode_cache.clear();
+        }
+    }
+
+    pub(crate) fn helpcode_demote_first(&self) -> bool {
+        self.helpcode_demote_first
     }
 
     pub(crate) fn set_fuzzy_pinyin(&mut self, options: FuzzyPinyinOptions) {
@@ -1407,6 +1436,7 @@ fn reorder_single_helpcode_rows(
     mut candidates: Vec<WordItem>,
     matches: &[SingleHelpcodeMatch],
     prefer_last: bool,
+    demote_first: bool,
 ) -> (Vec<WordItem>, Vec<WordItem>) {
     debug_assert_eq!(candidates.len(), matches.len());
     let unmatched_count = matches
@@ -1415,13 +1445,13 @@ fn reorder_single_helpcode_rows(
         .count();
     if candidates.len() <= SMALL_SINGLE_HELP_CODE_BATCH {
         let mut order = [0usize; SMALL_SINGLE_HELP_CODE_BATCH];
-        let order_len = fill_single_helpcode_order(&mut order, matches, prefer_last);
+        let order_len = fill_single_helpcode_order(&mut order, matches, prefer_last, demote_first);
         debug_assert_eq!(order_len, candidates.len());
         debug_assert!(order_len <= order.len());
         apply_order(&mut candidates, &order[..order_len]);
     } else {
         let mut order = vec![0usize; candidates.len()];
-        let order_len = fill_single_helpcode_order(&mut order, matches, prefer_last);
+        let order_len = fill_single_helpcode_order(&mut order, matches, prefer_last, demote_first);
         debug_assert_eq!(order_len, candidates.len());
         apply_order(&mut candidates, &order[..order_len]);
     }
@@ -1433,15 +1463,17 @@ fn fill_single_helpcode_order(
     order: &mut [usize],
     matches: &[SingleHelpcodeMatch],
     prefer_last: bool,
+    demote_first: bool,
 ) -> usize {
-    // 输入辅助码表示用户不想要原首选；原首选命中且还有其他命中行时，放到命中组末尾。
-    let demote_first = matches.first().is_some_and(|matched| {
-        *matched != SingleHelpcodeMatch::None
-            && matches
-                .iter()
-                .skip(1)
-                .any(|other| *other != SingleHelpcodeMatch::None)
-    });
+    // 开了原首选退避时，输入辅助码表示用户不想要原首选；原首选命中且还有其他命中行时，放到命中组末尾。
+    let demote_first = demote_first
+        && matches.first().is_some_and(|matched| {
+            *matched != SingleHelpcodeMatch::None
+                && matches
+                    .iter()
+                    .skip(1)
+                    .any(|other| *other != SingleHelpcodeMatch::None)
+        });
     let mut order_len = 0;
     for primary in [true, false] {
         for (index, matched) in matches.iter().enumerate() {
@@ -1720,9 +1752,15 @@ mod tests {
             SingleHelpcodeMatch::First,
         ];
 
-        let (result, unmatched) = reorder_single_helpcode_rows(rows, &matches, true);
+        let (result, unmatched) = reorder_single_helpcode_rows(rows.clone(), &matches, true, true);
 
         assert_eq!(words(&result), ["丙", "甲"]);
+        assert_eq!(words(&unmatched), ["乙"]);
+
+        // 不开原首选退避时，原首选在命中组里保持原位。
+        let (result, unmatched) = reorder_single_helpcode_rows(rows, &matches, true, false);
+
+        assert_eq!(words(&result), ["甲", "丙"]);
         assert_eq!(words(&unmatched), ["乙"]);
     }
 
@@ -1738,7 +1776,7 @@ mod tests {
 
         let ((result, unmatched), allocations) =
             crate::ime::personal_rerank::allocations::count(|| {
-                reorder_single_helpcode_rows(rows, &matches, false)
+                reorder_single_helpcode_rows(rows, &matches, false, true)
             });
 
         assert_eq!(words(&result), ["乙", "丙", "甲"]);
@@ -1839,12 +1877,20 @@ mod tests {
             .into_iter()
             .collect(),
         );
+        // 退避那一路多一次挪动，量它的临时分配；不退避时的顺序见下面。
+        dictionary.set_helpcode_demote_first(true);
         let candidates = vec![row("你"), row("嗯"), row("好")];
         let (filtered, allocations) = crate::ime::personal_rerank::allocations::count(|| {
             dictionary.filter_with_single_helpcode(candidates, "a", "", &keymap)
         });
 
         assert_eq!(words(&filtered), ["嗯", "你", "好"]);
+        dictionary.set_helpcode_demote_first(false);
+        let candidates = vec![row("你"), row("嗯"), row("好")];
+        assert_eq!(
+            words(&dictionary.filter_with_single_helpcode(candidates, "a", "", &keymap)),
+            ["你", "嗯", "好"]
+        );
         assert!(
             allocations < 12,
             "unexpected temporary allocations: {allocations}"

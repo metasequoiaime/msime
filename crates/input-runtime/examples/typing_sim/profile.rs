@@ -103,6 +103,7 @@ fn product_mobile(options: &mut EngineOptions) {
     let helpcode = preferences.active_helpcode();
     options.helpcode = helpcode.enabled;
     options.strict_quanpin_helpcode = helpcode.strict_filter;
+    options.helpcode_demote_first = helpcode.demote_first;
     options.show_helpcode = helpcode.show_in_candidate_window;
     options.helpcode_schema = helpcode.schema.as_str().into();
     options.helpcode_trigger_key = helpcode.trigger_key.bytes().next();

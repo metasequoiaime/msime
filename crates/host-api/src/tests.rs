@@ -356,6 +356,7 @@ fn local_mode_resource_gates_preserve_unrelated_modes() {
         wubi_profile: 0,
         helpcode: false,
         strict_quanpin_helpcode: false,
+        helpcode_demote_first: false,
         component_filter_backtick: false,
         show_helpcode: false,
         shuangpin_helpcode_modes: msime_engine::ShuangpinHelpcodeModes::default(),
@@ -5874,6 +5875,7 @@ fn helpcode_settings_switch_independently_after_composition() {
             schema: HelpcodeSchema::Xiaohe,
             show_in_candidate_window: false,
             strict_filter: false,
+            demote_first: false,
             grid: false,
             component_filter_backtick: false,
             modes: msime_client_core::preferences::ShuangpinHelpcodeModes::default(),
@@ -5884,6 +5886,7 @@ fn helpcode_settings_switch_independently_after_composition() {
             schema: HelpcodeSchema::Shouyou2,
             show_in_candidate_window: true,
             strict_filter: false,
+            demote_first: true,
             grid: false,
             component_filter_backtick: false,
             modes: msime_client_core::preferences::ShuangpinHelpcodeModes::default(),
@@ -5896,6 +5899,7 @@ fn helpcode_settings_switch_independently_after_composition() {
     read(msime_client_command(handle, 3));
     SESSIONS.with(|sessions| {
         assert!(!sessions.borrow()[&handle].options.helpcode);
+        assert!(!sessions.borrow()[&handle].options.helpcode_demote_first);
         assert_eq!(sessions.borrow()[&handle].options.helpcode_schema, "xiaohe");
         assert!(!sessions.borrow()[&handle].options.show_helpcode);
         assert_eq!(
@@ -5908,6 +5912,8 @@ fn helpcode_settings_switch_independently_after_composition() {
     SESSIONS.with(|sessions| {
         assert!(sessions.borrow()[&handle].options.helpcode);
         assert!(sessions.borrow()[&handle].options.show_helpcode);
+        // 原首选退避按当前方案那一族读：双拼这一份打开了。
+        assert!(sessions.borrow()[&handle].options.helpcode_demote_first);
         assert_eq!(
             sessions.borrow()[&handle].options.helpcode_trigger_key,
             Some(b'/')

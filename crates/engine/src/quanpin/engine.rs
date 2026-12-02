@@ -5,9 +5,8 @@ use std::collections::HashMap;
 use crate::dictionary::DictRow;
 use crate::error::Result;
 use crate::helpcode::{
-    filter_candidates_with_double_helpcodes_preserving_order,
-    filter_candidates_with_single_helpcode,
-    reorder_candidates_with_single_helpcode_preserving_first, HelpcodeKeymap,
+    filter_candidates_with_single_helpcode, filter_double_helpcode_candidates,
+    reorder_single_helpcode_candidates, HelpcodeKeymap,
 };
 use crate::lattice::decode::PinnedSpan;
 use crate::local::chaizi::component_filter;
@@ -127,12 +126,13 @@ impl QuanpinEngine {
         }
         let empty = HelpcodeKeymap::default();
         let keymap = keymap.unwrap_or(&empty);
+        let demote_first = request.helpcode_demote_first;
         if helpcode_length == 2 {
-            filter_candidates_with_double_helpcodes_preserving_order(rows, codes, keymap)
+            filter_double_helpcode_candidates(rows, codes, keymap, demote_first)
         } else if request.strict_quanpin_helpcode {
             filter_candidates_with_single_helpcode(rows, codes, keymap)
         } else {
-            reorder_candidates_with_single_helpcode_preserving_first(rows, codes, keymap)
+            reorder_single_helpcode_candidates(rows, codes, keymap, demote_first)
         }
     }
 
@@ -415,6 +415,11 @@ mod tests {
         let mut engine = QuanpinEngine::new(&fixture.paths);
         let rows = engine.query(&request("niS"), Some(&keymap));
         assert_eq!(words(&rows), ["你", "拟"]);
+        // 打开原首选退避后，命中的原首选退到其他命中行之后。
+        let mut demoting = request("niS");
+        demoting.helpcode_demote_first = true;
+        let rows = engine.query(&demoting, Some(&keymap));
+        assert_eq!(words(&rows), ["拟", "你"]);
     }
 
     #[test]
@@ -431,6 +436,10 @@ mod tests {
         let mut engine = QuanpinEngine::new(&fixture.paths);
         let rows = engine.query(&request("nihaoRN"), Some(&keymap));
         assert_eq!(words(&rows), ["你好", "拟好"]);
+        let mut demoting = request("nihaoRN");
+        demoting.helpcode_demote_first = true;
+        let rows = engine.query(&demoting, Some(&keymap));
+        assert_eq!(words(&rows), ["拟好", "你好"]);
     }
 
     /// With the keyboard model loaded the trimmed context is part of the series slot: an online row is read back only under the context it was stored with, and a store lands in the slot of the last query's context. Fails if `query` stops passing the request's context to the dictionary. Needs the keyboard model in `MSIME_EVAL_RESOURCES`.

@@ -12,8 +12,8 @@ use super::query::{
 use super::utils::{cvt_single_sp_to_pinyin, get_full_help_codes, is_all_complete_pinyin};
 use super::ShuangpinProfile;
 use crate::helpcode::{
-    filter_candidates_with_double_helpcodes, filter_candidates_with_single_helpcode,
-    reorder_candidates_with_single_helpcode, HelpcodeKeymap,
+    filter_candidates_with_single_helpcode, filter_double_helpcode_candidates,
+    reorder_single_helpcode_candidates, HelpcodeKeymap,
 };
 use crate::paths::RuntimePaths;
 use crate::quanpin::QuanpinDictionary;
@@ -349,6 +349,9 @@ impl ShuangpinEngine {
     ) -> Vec<WordItem> {
         // 句中间接（`mid_sentence`）：逐音节约束跟着请求进词典，签名进缓存键；没有辅助码表
         // 时约束没有可对照的码，直接作废而不是把候选全筛没。
+        // 原首选退避跟着请求进词典：缓存的辅助码答案、句中约束和下面的模糊重排都读它。
+        self.dictionary
+            .set_helpcode_demote_first(request.helpcode_demote_first);
         let mid_active = request.scheme == SchemeType::Shuangpin
             && request.shuangpin_helpcode_modes.mid_sentence
             && !request.syllable_helpcodes.is_empty()
@@ -471,7 +474,12 @@ impl ShuangpinEngine {
                     keymap,
                 )
             } else {
-                reorder_candidates_with_single_helpcode(candidates, &helpcode, keymap)
+                reorder_single_helpcode_candidates(
+                    candidates,
+                    &helpcode,
+                    keymap,
+                    request.helpcode_demote_first,
+                )
             };
             sort_by_coverage(&mut candidates);
         }
@@ -540,10 +548,21 @@ impl ShuangpinEngine {
             let exact =
                 self.dictionary
                     .generate_series(&remove_manual_delimiters(raw), &segmentation, raw);
+            let demote_first = request.helpcode_demote_first;
             let filtered = if request.end_helpcodes.len() == 2 {
-                filter_candidates_with_double_helpcodes(exact, &request.end_helpcodes, keymap)
+                filter_double_helpcode_candidates(
+                    exact,
+                    &request.end_helpcodes,
+                    keymap,
+                    demote_first,
+                )
             } else {
-                reorder_candidates_with_single_helpcode(exact, &request.end_helpcodes, keymap)
+                reorder_single_helpcode_candidates(
+                    exact,
+                    &request.end_helpcodes,
+                    keymap,
+                    demote_first,
+                )
             };
             return self.append_fuzzy(
                 filtered,
@@ -703,9 +722,10 @@ impl ShuangpinEngine {
             options,
         );
         relabel_fuzzy_rows(&mut fuzzy, raw_segmentation);
+        let demote_first = self.dictionary.helpcode_demote_first();
         let fuzzy = match help_codes.len() {
-            2 => filter_candidates_with_double_helpcodes(fuzzy, help_codes, keymap),
-            1 => reorder_candidates_with_single_helpcode(fuzzy, help_codes, keymap),
+            2 => filter_double_helpcode_candidates(fuzzy, help_codes, keymap, demote_first),
+            1 => reorder_single_helpcode_candidates(fuzzy, help_codes, keymap, demote_first),
             _ => fuzzy,
         };
         if fuzzy.is_empty() {
@@ -716,7 +736,7 @@ impl ShuangpinEngine {
         sort_by_coverage(&mut exact);
         sort_dictionary_weights(&mut exact);
         if help_codes.len() == 1 {
-            exact = reorder_candidates_with_single_helpcode(exact, help_codes, keymap);
+            exact = reorder_single_helpcode_candidates(exact, help_codes, keymap, demote_first);
             sort_by_coverage(&mut exact);
         }
         exact
