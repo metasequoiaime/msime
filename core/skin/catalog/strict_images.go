@@ -66,10 +66,8 @@ func CheckPackageImage(contentType string, data []byte, remainingPixels uint64) 
 		}
 		frames, err = checkAPNG(data[8:], config, remainingPixels)
 	case "image/jpeg":
+		// image/jpeg.Decode 会校验渐进式 JPEG 的每一条扫描，不再按扫描数回退原生解码。
 		scan := []byte{0xff, 0xda}
-		if bytes.Count(data, scan) > 32 {
-			return 0, ErrStrictImageUnsupported
-		}
 		lastScan := bytes.LastIndex(data, scan)
 		if lastScan < 0 || bytes.LastIndex(data, []byte{0xff, 0xd9}) <= lastScan {
 			return 0, errInvalidImage
