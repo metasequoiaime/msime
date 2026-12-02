@@ -141,7 +141,7 @@ func dictionarySyncBoundary(r *Request, d *Deps) []byte {
 		}
 	}
 	if action.Operation == "devices" {
-		if answer, handled := dictionarySyncDevicesFromCache(request); handled {
+		if answer, handled := dictionarySyncDevices(r, d, request); handled {
 			return answer
 		}
 	}

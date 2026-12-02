@@ -1,11 +1,14 @@
 package svc
 
 import (
+	"context"
 	"io"
 	"strings"
 
+	"msime/core/base/filelock"
 	"msime/core/base/serde"
 	"msime/core/base/storage"
+	"msime/core/clipboard/webdav"
 	dictionarysync "msime/core/dictionary/sync"
 )
 
@@ -90,6 +93,65 @@ func dictionarySyncDevicesFromCache(request dictionarySyncBoundaryRequest) ([]by
 		"code":      identity.Code,
 		"devices":   devices,
 	}), true
+}
+
+func dictionarySyncDevices(r *Request, d *Deps, request dictionarySyncBoundaryRequest) ([]byte, bool) {
+	if d != nil && d.Network != nil && dictionarySyncOptionsConfigured(request) {
+		var options dictionaryHostOptions
+		if serde.Parse(request.HostOptions, &options) == nil {
+			relay := strings.TrimRight(options.Preferences.DictionarySyncWebDav.URL, "/")
+			space := dictionarysync.ConfigSpaceID(relay, options.Preferences.DictionarySyncWebDav.Username)
+			if lock := dictionarySyncDeviceRefreshLock(request.AccountDirectory); lock != nil {
+				defer lock.Release()
+				store, err := webdav.NewDictionaryStore(d.Network, relay, options.Preferences.DictionarySyncWebDav.Username, options.Preferences.DictionarySyncWebDav.Password)
+				if err == nil {
+					defer store.Close()
+					data, refreshErr := dictionarysync.RefreshCachedKeyring(dictionarySyncWebDAVKeyringRemote{ctx: r.Ctx, store: store}, relay, space)
+					if refreshErr == nil && dictionarySyncWriteKeyringCache(request.AccountDirectory, data) == nil {
+						if answer, handled := dictionarySyncDevicesFromCache(request); handled {
+							return answer, true
+						}
+					}
+				}
+			}
+		}
+	}
+	return dictionarySyncDevicesFromCache(request)
+}
+
+func dictionarySyncDeviceRefreshLock(directory string) *filelock.Scoped {
+	if _, err := storage.CreateDirectoryAndCheck(directory); err != nil {
+		return nil
+	}
+	file, err := storage.OpenPrivateLockFile(directory + "/dictionary-sync.lock")
+	if err != nil {
+		return nil
+	}
+	lock, err := filelock.TryExclusiveWithGrace(file)
+	if err != nil || lock == nil {
+		return nil
+	}
+	return lock
+}
+
+type dictionarySyncWebDAVKeyringRemote struct {
+	ctx   context.Context
+	store *webdav.DictionaryStore
+}
+
+func (remote dictionarySyncWebDAVKeyringRemote) List(path string) ([]string, error) {
+	return remote.store.List(remote.ctx, path)
+}
+
+func (remote dictionarySyncWebDAVKeyringRemote) Get(path string, limit int64) ([]byte, error) {
+	return remote.store.Get(remote.ctx, path, limit)
+}
+
+func dictionarySyncWriteKeyringCache(directory string, data []byte) error {
+	if len(data) == 0 {
+		return nil
+	}
+	return dictionarysync.WriteCachedKeyring(directory, data)
 }
 
 func cachedCurrentDevice(cache dictionarysync.CachedKeyring, deviceID string) (dictionarysync.CachedDevice, bool) {
