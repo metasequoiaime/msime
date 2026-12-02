@@ -40,7 +40,7 @@ var phase2FirstAndroidPureMethods = map[string]bool{
 	"voice_credential_issue": true, "voice_endpoint_issue": true, "voice_normalize_numbers": true, "voice_punctuation": true,
 }
 
-var phase2FirstWindowsPureMethods = map[string]bool{
+var phase2FirstAllPureMethods = map[string]bool{
 	"check_toggle_hotkey": true, "host_capabilities": true, "parse_surface_route": true, "read_aloud_text": true, "translation_endpoint_issue": true,
 	"voice_credential_issue": true, "voice_endpoint_issue": true, "voice_normalize_numbers": true, "voice_punctuation": true,
 }
@@ -197,9 +197,9 @@ func TestPhase2FirstStatefulMethodsAndUnverifiedPlatformsStayRust(t *testing.T) 
 		if !ok {
 			t.Fatal(test.method, "missing")
 		}
-		for _, platform := range []string{"darwin", "linux", "windows", "android", "ios"} {
+		for _, platform := range []string{"darwin", "linux", "windows", "android", "ios", "ohos"} {
 			want := router.Rust
-			if platform == "darwin" || platform == "linux" || platform == "windows" && phase2FirstWindowsPureMethods[test.method] {
+			if platform == "darwin" || platform == "linux" || (platform == "windows" || platform == "ios" || platform == "ohos") && phase2FirstAllPureMethods[test.method] {
 				want = router.Go
 			}
 			if platform == "android" && (phase2FirstAndroidPureMethods[test.method] || phase2FirstAndroidPrefsMethods[test.method]) {
