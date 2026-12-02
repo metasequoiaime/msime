@@ -2,9 +2,12 @@ package svc
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -104,6 +107,39 @@ func TestRelayCloudClipboardWebDAVE2EUsesGoCodecAndTransport(t *testing.T) {
 	if string(raw) != `{"ok":true,"value":{"items":[],"has_more":false}}` || codec.calls != 2 {
 		t.Fatalf("response = %s, codec calls = %d", raw, codec.calls)
 	}
+}
+
+func TestRelayCloudClipboardWebDAVE2ERejectsInvalidExistingIdentity(t *testing.T) {
+	prefsDirectory, directory := t.TempDir(), t.TempDir()
+	store := prefs.NewPreferencesStore(prefsDirectory)
+	preferences := prefs.DefaultPreferences()
+	preferences.CloudClipboardWebDav = prefs.CloudClipboardWebDavPreferences{URL: "https://dav.example.test/dav", Username: "synthetic", Password: "synthetic-password"}
+	snapshot, err := store.Save(0, preferences)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(directory, "cloud-clipboard-relay-keystore"), []byte("broken"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	params := `{"preferences_directory":"` + prefsDirectory + `","expected_revision":` + revisionText(snapshot.Revision) + `,"directory":"` + directory + `","create_identity":false,"action":{"operation":"list","search":""}}`
+	network := netx.NewService(netx.Options{SystemProxy: func() (string, string, string) { return "", "", "" }})
+	defer network.Close()
+	raw := relayCloudClipboard(&Request{Ctx: context.Background(), Method: "relay_cloud_clipboard", Params: []byte(params)}, &Deps{Network: network, E2ECodec: invalidRelayCloudClipboardCodec{}})
+	if string(raw) != `{"error":"clipboard_identity_missing","ok":false}` {
+		t.Fatalf("response = %s", raw)
+	}
+}
+
+type invalidRelayCloudClipboardCodec struct{}
+
+func (invalidRelayCloudClipboardCodec) E2EDrive([]byte) (jsontext.Value, error) {
+	return nil, errors.New("must not drive")
+}
+func (invalidRelayCloudClipboardCodec) E2EHasIdentity(string, string) (bool, error) {
+	return false, nil
+}
+func (invalidRelayCloudClipboardCodec) E2EOtherIdentity(string, *string, string) (*string, error) {
+	return nil, nil
 }
 
 type relayCloudClipboardTestCodec struct{ calls int }
