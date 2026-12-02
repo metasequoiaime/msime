@@ -17,6 +17,8 @@ Go 对 `cloud_sync` 的 `status`、`set_enabled` 和 `sign_out` 接受合法的 
 - **继续让旧目录的三个操作回退 Rust** — 可以保持已有边界，但会让已具备旧会话接管能力的 Go 账号服务无法覆盖同一目录会话的本地云同步状态，因此没有采用。
 - **同时迁移带旧目录的 `run` 和 `commit`** — 能减少更多 Rust 调用，但这两项还涉及网络同步编排、宿主写回、快照队列和提交代次，超出本片的本地状态事务边界，因此保留 Rust。
 
+Android 旧 `SharedPreferences` 的 `import_legacy` 已由 [Android 云同步旧状态导入迁到 Go](2026-12-02-cloud-sync-import-android-go.md) 补齐，`run`、`commit` 和快照激活事务仍保持 Rust owner。
+
 ## Consequences
 
 - **收益**：旧版本账号目录在状态查询、开关更新和退出清理时与当前目录会话使用同一套 Go 账号和状态文件实现，合法旧目录不会再触发 Rust 业务回退。

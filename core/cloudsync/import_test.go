@@ -4,8 +4,13 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
+	"uuid"
+
+	"msime/core/base/sjson"
+	"msime/core/dictionary/snapshot"
 )
 
 func TestImportIOSLegacyMigratesProgressAndClosesImport(t *testing.T) {
@@ -97,5 +102,41 @@ func TestImportIOSLegacyHonorsAcceptanceConditions(t *testing.T) {
 	}
 	if state["account_id"] != "account-synthetic" || state["import_closed"] != true {
 		t.Fatalf("state changed by rejected import: %s", data)
+	}
+}
+
+func TestImportAndroidLegacyMigratesProgressAndHonorsSnapshotActivation(t *testing.T) {
+	root := t.TempDir()
+	queue := t.TempDir()
+	requestID := uuid.New()
+	version := "local-v1:legacy:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+	state, err := sjson.Marshal(snapshot.State{Version: 1, LocalVersion: &version, Request: &snapshot.Request{ID: requestID, AccountID: "account-synthetic", CloudRevision: 4, ExpectedLocalVersion: version, FileSHA256: strings.Repeat("a", 64), Status: snapshot.StatusQueued}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(queue, "state.json"), state, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	sync := map[string]any{"enabled": true, "account_id": "account-synthetic", "login_kind": "google", "binding_generation": uint64(6), "cursor_dictionary": "40", "gen_dictionary": uint64(2), "clean_dictionary": uint64(1), "phrases_unheld": []any{"合成", "合成"}, "last_synced_at": uint64(1_700_000_000_000)}
+	status := map[string]any{"binding_generation": uint64(6), "last_attempt": uint64(1_700_000_100_000), "prompted_at": uint64(1_700_000_050_000), "skins_trimmed": true}
+	value, err := ImportAndroidLegacy(root, sync, status, queue, time.UnixMilli(1_700_000_200_000))
+	if err != nil || value["imported"] != true {
+		t.Fatalf("value=%v err=%v", value, err)
+	}
+	statusValue := value["status"].(map[string]any)
+	if statusValue["enabled"] != true || statusValue["account_id"] != "account-synthetic" || statusValue["last_attempt_ms"] != uint64(1_700_000_100_000) {
+		t.Fatalf("status=%v", statusValue)
+	}
+	data, err := os.ReadFile(filepath.Join(root, directoryName, "state.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var stored map[string]any
+	if err := json.Unmarshal(data, &stored); err != nil {
+		t.Fatal(err)
+	}
+	dictionary := stored["sections"].(map[string]any)["dictionary"].(map[string]any)
+	if dictionary["cursor"] != float64(40) || dictionary["activation"] != requestID.String() {
+		t.Fatalf("dictionary=%v", dictionary)
 	}
 }

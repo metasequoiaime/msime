@@ -63,14 +63,27 @@ func cloudSync(r *Request, d *Deps) []byte {
 		return Err("cloud_sync_invalid", nil)
 	}
 	if request.Action.Operation == "import_legacy" {
-		if len(request.Action.IosV1) == 0 || string(request.Action.IosV1) == "null" || len(request.Action.Android) != 0 {
+		var value map[string]any
+		var err error
+		switch {
+		case len(request.Action.IosV1) != 0 && string(request.Action.IosV1) != "null" && len(request.Action.Android) == 0:
+			var record map[string]any
+			if sjson.Unmarshal(request.Action.IosV1, &record) != nil || record == nil {
+				return cloudSyncRust(r, rust)
+			}
+			value, err = cloudsync.ImportIOSLegacy(request.StateDirectory, record, cloudSyncNow(d))
+		case len(request.Action.Android) != 0 && string(request.Action.Android) != "null" && (len(request.Action.IosV1) == 0 || string(request.Action.IosV1) == "null"):
+			var legacy struct {
+				SyncV1          map[string]any `json:"sync_v1"`
+				CloudSyncStatus map[string]any `json:"cloud_sync_status"`
+			}
+			if sjson.Unmarshal(request.Action.Android, &legacy) != nil || legacy.SyncV1 == nil {
+				return cloudSyncRust(r, rust)
+			}
+			value, err = cloudsync.ImportAndroidLegacy(request.StateDirectory, legacy.SyncV1, legacy.CloudSyncStatus, request.SnapshotQueueDirectory, cloudSyncNow(d))
+		default:
 			return cloudSyncRust(r, rust)
 		}
-		var record map[string]any
-		if sjson.Unmarshal(request.Action.IosV1, &record) != nil || record == nil {
-			return cloudSyncRust(r, rust)
-		}
-		value, err := cloudsync.ImportIOSLegacy(request.StateDirectory, record, cloudSyncNow(d))
 		if err != nil {
 			return Err(err.Error(), nil)
 		}

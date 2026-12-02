@@ -12,6 +12,7 @@ import (
 	"msime/core/base/filelock"
 	"msime/core/base/pathtrust"
 	"msime/core/base/storage"
+	"msime/core/dictionary/snapshot"
 )
 
 // ImportIOSLegacy 导入 iOS 第一版云同步状态。旧状态只包含设置和常用语进度，
@@ -78,6 +79,95 @@ func ImportIOSLegacy(stateDirectory string, record map[string]any, now time.Time
 				unheld[index] = value
 			}
 			phrases["unheld"] = unheld
+		}
+	}
+	return adoptImported(stateDirectory, imported, now)
+}
+
+// ImportAndroidLegacy 导入 Android 旧版 SharedPreferences 中的云同步状态。
+// 快照队列仍未激活的词库请求会把游标改为 activation，避免首次同步错误地覆盖云端。
+func ImportAndroidLegacy(stateDirectory string, sync, status map[string]any, snapshotQueueDirectory string, now time.Time) (map[string]any, error) {
+	if !pathtrust.IsAbs(stateDirectory) {
+		return nil, ErrInvalid
+	}
+	if sync == nil {
+		return adoptImported(stateDirectory, nil, now)
+	}
+	accountID, _ := sync["account_id"].(string)
+	loginKind, _ := sync["login_kind"].(string)
+	validLoginKind := loginKind == "google" || loginKind == "apple" || loginKind == "email"
+	enabled, _ := sync["enabled"].(bool)
+	imported := map[string]any{
+		"version":    2,
+		"enabled":    enabled && validLoginKind && accountID != "",
+		"account_id": accountID,
+		"sections":   map[string]any{},
+	}
+	if value, ok := unsignedInteger(sync["last_synced_at"]); ok && value > 0 {
+		imported["last_synced_ms"] = value
+	}
+	sections := imported["sections"].(map[string]any)
+	for _, name := range []string{"settings", "skins", "phrases", "dictionary"} {
+		section := map[string]any{}
+		if cursor, ok := sync["cursor_"+name].(string); ok {
+			if value, valid := legacyCursor(cursor); valid {
+				section["cursor"] = value
+			}
+		}
+		if value, ok := unsignedInteger(sync["gen_"+name]); ok {
+			section["generation"] = value
+		}
+		if value, ok := unsignedInteger(sync["clean_"+name]); ok {
+			section["clean"] = value
+		}
+		sections[name] = section
+	}
+	phrases := sections["phrases"].(map[string]any)
+	if values, ok := legacyStrings(sync["phrases_unheld"]); ok {
+		digests := make(map[string]struct{}, len(values))
+		for _, value := range values {
+			digest := sha256.Sum256([]byte(value))
+			digests[hex.EncodeToString(digest[:])] = struct{}{}
+		}
+		if len(digests) > 0 {
+			values := make([]string, 0, len(digests))
+			for digest := range digests {
+				values = append(values, digest)
+			}
+			sort.Strings(values)
+			unheld := make([]any, len(values))
+			for index, value := range values {
+				unheld[index] = value
+			}
+			phrases["unheld"] = unheld
+		}
+	}
+	if status != nil {
+		if statusGeneration, statusOK := unsignedInteger(status["binding_generation"]); statusOK {
+			if syncGeneration, syncOK := unsignedInteger(sync["binding_generation"]); syncOK && statusGeneration == syncGeneration {
+				if value, ok := unsignedInteger(status["last_attempt"]); ok && value > 0 {
+					imported["last_attempt_ms"] = value
+				}
+				if value, ok := unsignedInteger(status["prompted_at"]); ok && value > 0 {
+					imported["prompted_at_ms"] = value
+				}
+				if trimmed, ok := status["skins_trimmed"].(bool); ok && trimmed {
+					imported["notices"] = map[string]any{"skins_trimmed": true}
+				}
+			}
+		}
+	}
+	if dictionary, _ := sections["dictionary"].(map[string]any); dictionary["cursor"] != nil {
+		activation := ""
+		if snapshotQueueDirectory != "" {
+			if state, err := snapshot.Read(snapshotQueueDirectory); err == nil && state.Request != nil && state.Request.AccountID == accountID && state.Request.Status != snapshot.StatusApplied {
+				activation = state.Request.ID.String()
+			}
+		}
+		if activation == "" {
+			delete(dictionary, "cursor")
+		} else {
+			dictionary["activation"] = activation
 		}
 	}
 	return adoptImported(stateDirectory, imported, now)
