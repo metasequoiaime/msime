@@ -258,8 +258,14 @@ func dictionarySyncApprove(r *Request, d *Deps, request dictionarySyncBoundaryRe
 }
 
 func dictionarySyncRotate(r *Request, d *Deps, request dictionarySyncBoundaryRequest, revoke string) ([]byte, bool) {
-	if d == nil || d.Network == nil || d.PersonalDictionaryEngine == nil || dictionarySyncKeystoreMissingOrInvalid(request) || !dictionarySyncOptionsConfigured(request) {
+	if !dictionarySyncOptionsConfigured(request) || dictionarySyncKeystoreMissingOrInvalid(request) {
 		return nil, false
+	}
+	if request.CreateIdentity != nil && !*request.CreateIdentity && dictionarySyncKeystoreMissingOrInvalid(request) {
+		return nil, false
+	}
+	if d == nil || d.Network == nil || d.PersonalDictionaryEngine == nil {
+		return Err(dictionarysync.ErrorUnavailable, nil), true
 	}
 	var options dictionaryHostOptions
 	if serde.Parse(request.HostOptions, &options) != nil {
@@ -290,7 +296,7 @@ func dictionarySyncRotate(r *Request, d *Deps, request dictionarySyncBoundaryReq
 	defer lock.Release()
 	store, err := webdav.NewDictionaryStore(d.Network, relay, options.Preferences.DictionarySyncWebDav.Username, options.Preferences.DictionarySyncWebDav.Password)
 	if err != nil {
-		return nil, false
+		return Err(dictionarysync.ProbeErrorCode(webdavErrorCode(err)), nil), true
 	}
 	defer store.Close()
 	remote := dictionarySyncWebDAVRekeyRemote{ctx: r.Ctx, store: store}
@@ -302,7 +308,7 @@ func dictionarySyncRotate(r *Request, d *Deps, request dictionarySyncBoundaryReq
 		return Err("clipboard_device_pending", nil), true
 	}
 	if err != nil {
-		return nil, false
+		return Err(dictionarySyncKeyringErrorCode(err), nil), true
 	}
 	newKey, ok := dictionarysync.DataKeyFromKeystore(rotated.Keystore)
 	if !ok {
@@ -317,7 +323,7 @@ func dictionarySyncRotate(r *Request, d *Deps, request dictionarySyncBoundaryReq
 	}
 	result, err := dictionarysync.SealAndWriteCheckpoint(remote, file.Capture, newKey, generation+1, lineage, int64(dictionarySyncNowMS(d)/1000), sealNonce, checkpointNonce)
 	if err != nil {
-		return nil, false
+		return Err(dictionarySyncKeyringErrorCode(err), nil), true
 	}
 	if err := file.RekeyState(result.Epoch, result.Seq, result.Head, newKey, generation+1, lineage, revoke); err != nil {
 		return Err(dictionarysync.ErrorStorage, nil), true
@@ -350,8 +356,14 @@ func dictionarySyncRotate(r *Request, d *Deps, request dictionarySyncBoundaryReq
 }
 
 func dictionarySyncRestart(r *Request, d *Deps, request dictionarySyncBoundaryRequest) ([]byte, bool) {
-	if d == nil || d.Network == nil || d.PersonalDictionaryEngine == nil || !dictionarySyncOptionsConfigured(request) {
+	if !dictionarySyncOptionsConfigured(request) {
 		return nil, false
+	}
+	if request.CreateIdentity != nil && !*request.CreateIdentity && dictionarySyncKeystoreMissingOrInvalid(request) {
+		return nil, false
+	}
+	if d == nil || d.Network == nil || d.PersonalDictionaryEngine == nil {
+		return Err(dictionarysync.ErrorUnavailable, nil), true
 	}
 	if _, registered := dictionarySyncLocalIdentity(request); !registered {
 		return nil, false
@@ -394,7 +406,7 @@ func dictionarySyncRestart(r *Request, d *Deps, request dictionarySyncBoundaryRe
 	defer lock.Release()
 	store, err := webdav.NewDictionaryStore(d.Network, relay, options.Preferences.DictionarySyncWebDav.Username, options.Preferences.DictionarySyncWebDav.Password)
 	if err != nil {
-		return nil, false
+		return Err(dictionarysync.ProbeErrorCode(webdavErrorCode(err)), nil), true
 	}
 	defer store.Close()
 	lineage, err := dictionarysync.NewLineage()
@@ -403,7 +415,7 @@ func dictionarySyncRestart(r *Request, d *Deps, request dictionarySyncBoundaryRe
 	}
 	_, next, err := dictionarysync.RestartFromLocal(dictionarySyncWebDAVRekeyRemote{ctx: r.Ctx, store: store}, file.Capture, words, int64(dictionarySyncNowMS(d)), key, generation+1, lineage)
 	if err != nil {
-		return nil, false
+		return Err(dictionarySyncKeyringErrorCode(err), nil), true
 	}
 	if err := file.RestartState(next, generation+1, lineage); err != nil {
 		return Err(dictionarysync.ErrorStorage, nil), true
