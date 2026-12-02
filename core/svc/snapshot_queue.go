@@ -92,10 +92,11 @@ func snapshotQueue(r *Request, d *Deps) []byte {
 			return Err("snapshot_invalid", nil)
 		}
 	} else {
-		var operation snapshotQueueOperation
-		if sjson.Unmarshal(r.Params, &operation) != nil || operation.Operation == "" {
-			return Err("snapshot_invalid", nil)
-		}
+		operationBytes = r.Params
+	}
+	var operation snapshotQueueOperation
+	if sjson.Unmarshal(operationBytes, &operation) != nil || !snapshotQueueKnownOperation(operation.Operation) {
+		return Err("snapshot_invalid", nil)
 	}
 	var cancel snapshotQueueCancelAction
 	if sjson.Unmarshal(operationBytes, &cancel) == nil && cancel.Operation == "cancel" {
@@ -174,6 +175,15 @@ func snapshotQueue(r *Request, d *Deps) []byte {
 		return OK(state)
 	}
 	return snapshotQueueRust(r, d.Rust)
+}
+
+func snapshotQueueKnownOperation(operation string) bool {
+	switch operation {
+	case "state", "enqueue", "cancel", "process", "import_android_v1":
+		return true
+	default:
+		return false
+	}
 }
 
 func snapshotQueueRust(r *Request, rust router.Caller) []byte {
