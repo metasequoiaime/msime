@@ -1763,7 +1763,7 @@ fn replace_pack_files_by_path(target: &Path, staged: &Path) -> Result<(), LocalM
     if let Ok(entries) = fs::read_dir(target) {
         for entry in entries.flatten() {
             let name = entry.file_name();
-            if names.contains(&name) {
+            if names.contains(&name) || is_aside_file_name(&name) {
                 continue;
             }
             let aside = aside_file_name(&name);
