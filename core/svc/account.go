@@ -426,7 +426,10 @@ func accountRequestCallWithHost(r *Request, d *Deps, c *wire.Core) []byte {
 		return accountDataExportStoreCall(r, d, request.Action, *request.SessionStore)
 	}
 	if request.SessionStore != nil && operation.Operation == "account_delete" {
-		return accountDeleteStoreCall(r, d, request.Action, *request.SessionStore)
+		return accountDeleteStoreCall(r, d, request.Action, *request.SessionStore, true)
+	}
+	if request.SessionStore != nil && operation.Operation == "delete" {
+		return accountDeleteStoreCall(r, d, request.Action, *request.SessionStore, false)
 	}
 	if request.SessionStore != nil && operation.Operation == "avatar" {
 		return accountAvatarStoreCall(r.Ctx, d, request.Action, *request.SessionStore)
