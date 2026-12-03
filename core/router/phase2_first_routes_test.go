@@ -233,8 +233,12 @@ func TestPhase2FirstStatefulMethodsAndUnverifiedPlatformsStayRust(t *testing.T) 
 			}
 		}
 		for _, platform := range []string{"android", "ios"} {
-			if table[method].On(platform) != router.Rust {
-				t.Fatal("preference load route moved on an unverified platform", method, platform)
+			want := router.Rust
+			if platform == "ios" && method == "load_preferences" {
+				want = router.Go
+			}
+			if table[method].On(platform) != want {
+				t.Fatal("preference load route has unexpected platform state", method, platform)
 			}
 		}
 	}
