@@ -27,3 +27,14 @@ Status: implemented
 `DefaultPreferences` 的平台差异已经由 `runtime.GOOS` 映射覆盖 Windows、macOS、Android、iOS 和 HarmonyOS，移动端扩展不改变默认值。新增移动目标路由回归和现有路由矩阵断言，桌面与 Android 的既有路径保持不变。
 
 本机普通 `go test ./core/router ./core/svc` 通过。iOS 交叉测试需要外部 cgo 链接，本轮在本机未启动，随后一次 Linux 交叉构建因磁盘仅剩 357 MiB 失败；清理 Go 构建缓存后剩余约 17 GiB，仍低于仓库规定的新构建门槛，因此未把移动交叉构建写成通过。
+
+
+## 后续切片：语音热词纯校正入口扩展
+
+`voice_hotword_correct` 复用 `core/svc/pure.go` 的无状态 Go handler，只做请求大小、文本、热词条目和拼音边界校验，再调用共享 `core/providers/voice` 的纠错函数。它原先只在桌面和 Android 默认走 Go，本切片扩展到 iOS 与 HarmonyOS，保留逐方法 Rust 回退。
+
+## 后续切片：语音热词纯校正入口扩展
+
+`voice_hotword_correct` 复用 `core/svc/pure.go` 的无状态 Go handler，只做请求大小、文本、热词条目和拼音边界校验，再调用共享 `core/providers/voice` 的纠错函数。它原先只在桌面和 Android 默认走 Go，本切片扩展到 iOS 与 HarmonyOS，保留逐方法 Rust 回退。
+
+本轮 `GOTOOLCHAIN=local go test ./core/router ./core/svc` 通过，移动交叉目标未在本机启动。

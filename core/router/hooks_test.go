@@ -202,7 +202,7 @@ func TestGeneratedTableKeepsMobileRustExceptPlatformMigrations(t *testing.T) {
 			}
 			continue
 		}
-		if name == "check_toggle_hotkey" || name == "host_capabilities" || name == "parse_surface_route" || name == "read_aloud_text" || name == "translation_endpoint_issue" || name == "voice_credential_issue" || name == "voice_endpoint_issue" || name == "voice_normalize_numbers" || name == "voice_punctuation" {
+		if name == "check_toggle_hotkey" || name == "host_capabilities" || name == "parse_surface_route" || name == "read_aloud_text" || name == "translation_endpoint_issue" || name == "voice_credential_issue" || name == "voice_endpoint_issue" || name == "voice_hotword_correct" || name == "voice_normalize_numbers" || name == "voice_punctuation" {
 			if rt.On("ios") != Go || rt.On("ohos") != Go || rt.On("android") != Go || rt.On("darwin") != Go || rt.On("linux") != Go || rt.On("windows") != Go {
 				t.Errorf("%s has unexpected pure routes", name)
 			}
