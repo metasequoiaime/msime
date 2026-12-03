@@ -134,7 +134,11 @@ func TestGeneratedTableRoutesOnlyFirstPureMethodsToGo(t *testing.T) {
 		t.Fatalf("the generated table lists %d methods", len(g))
 	}
 	for name, rt := range g {
-		if phase2CatalogGoMethods[name] {
+		if phase2IOSAICatalogGoMethods[name] {
+			if rt.State != Go || len(rt.GOOS) != 5 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "android" || rt.GOOS[4] != "ios" {
+				t.Errorf("%s route = %+v", name, rt)
+			}
+		} else if phase2CatalogGoMethods[name] {
 			if rt.State != Go || len(rt.GOOS) != 4 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "android" {
 				t.Errorf("%s route = %+v", name, rt)
 			}
@@ -588,6 +592,8 @@ var phase2CatalogGoMethods = map[string]bool{
 	"ai_provider_catalog": true,
 }
 
+var phase2IOSAICatalogGoMethods = map[string]bool{"ai_provider_catalog": true}
+
 var phase2IOSVoiceCatalogGoMethods = map[string]bool{"voice_provider_catalog": true}
 
 var phase2LinuxGoMethods = map[string]bool{
@@ -968,6 +974,11 @@ func phase2FirstRustFixtureNew(fallback Fallback, opts Options) (*Router, error)
 		}
 	}
 	for name := range phase2CatalogGoMethods {
+		if _, ok := generated[name]; ok {
+			routes[name] = Rust
+		}
+	}
+	for name := range phase2IOSAICatalogGoMethods {
 		if _, ok := generated[name]; ok {
 			routes[name] = Rust
 		}
