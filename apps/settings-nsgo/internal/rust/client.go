@@ -189,6 +189,11 @@ func gocoreOpen(ctx context.Context, graph Poster, env hostenv.Env, graphID uint
 		setup.userWordsMirror = source.UserWordsMirrorEngine()
 	}
 	if source, ok := t.(interface {
+		CommunityEngine() svc.CommunityEngine
+	}); ok {
+		setup.community = source.CommunityEngine()
+	}
+	if source, ok := t.(interface {
 		DictionaryMutationEngine() svc.DictionaryMutationEngine
 	}); ok {
 		setup.dictionaryMutationEngine = source.DictionaryMutationEngine()

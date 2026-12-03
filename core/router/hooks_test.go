@@ -496,6 +496,12 @@ func TestGeneratedTableKeepsMobileRustExceptPlatformMigrations(t *testing.T) {
 			}
 			continue
 		}
+		if name == "personal_dictionary_request" || name == "personal_dictionary_sync" {
+			if rt.On("ios") != Go || rt.On("android") != Rust {
+				t.Errorf("%s has unexpected personal dictionary routes", name)
+			}
+			continue
+		}
 		if name == "ai_provider_catalog" {
 			if rt.On("ios") != Go || rt.On("ohos") != Rust || rt.On("android") != Go || rt.On("darwin") != Go || rt.On("linux") != Go || rt.On("windows") != Go {
 				t.Errorf("%s has unexpected iOS/HarmonyOS routes", name)

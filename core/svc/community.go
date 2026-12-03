@@ -64,6 +64,13 @@ func communityCall(r *Request, d *Deps) []byte {
 	if len(r.Params) == 0 || len(r.Params) > communityRequestLimit {
 		return Err("community_storage", nil)
 	}
+	if d.CommunityEngine != nil {
+		answer, err := d.CommunityEngine.Community(r.Params)
+		if err != nil {
+			return Err("community_unavailable", nil)
+		}
+		return answer
+	}
 	var probe struct {
 		Action struct {
 			Operation string `json:"operation"`
@@ -107,7 +114,7 @@ func communityCall(r *Request, d *Deps) []byte {
 		if isCommunityModerationOperation(operation) {
 			return communityStoreModeration(r, d, request.Action, *request.SessionStore)
 		}
-		return rustJSONBoundary(r, d.Rust, communityRequestLimit, "community_invalid")
+		return communityRustBoundary(r, d)
 	}
 	requireSkins := !remote && operation != "plugin_pack_preview" || operation == "candidate_skin_install" || operation == "candidate_skin_unpublish" ||
 		operation == "candidate_skin_publish" || operation == "candidate_skin_sync"
@@ -123,7 +130,7 @@ func communityCall(r *Request, d *Deps) []byte {
 			return Err("community_invalid", nil)
 		}
 		if action.Kind == plugins.Script && d.ScriptModuleValidator == nil {
-			return rustJSONBoundary(r, d.Rust, communityRequestLimit, "community_invalid")
+			return communityRustBoundary(r, d)
 		}
 	}
 	var packed *plugins.PackedPlugin
@@ -131,7 +138,7 @@ func communityCall(r *Request, d *Deps) []byte {
 		var err error
 		packed, err = communityPreparePlugin(request, operation, plugins.Reader{ScriptValidator: d.ScriptModuleValidator})
 		if errors.Is(err, plugins.ErrNeedsNative) {
-			return rustJSONBoundary(r, d.Rust, communityRequestLimit, "community_invalid")
+			return communityRustBoundary(r, d)
 		}
 		if err != nil {
 			return communityFailureResponse(err)
@@ -155,7 +162,7 @@ func communityCall(r *Request, d *Deps) []byte {
 		err = communityRepairLicense(root, request.Action)
 	}
 	if errors.Is(err, editor.ErrNeedsNative) {
-		return rustJSONBoundary(r, d.Rust, communityRequestLimit, "community_invalid")
+		return communityRustBoundary(r, d)
 	}
 	if err != nil {
 		return candidateSkinError(err)
@@ -164,6 +171,24 @@ func communityCall(r *Request, d *Deps) []byte {
 		return communitySkinCatalog(root)
 	}
 	return OK(value)
+}
+
+func communityRustBoundary(r *Request, d *Deps) []byte {
+	if d.CommunityEngine == nil {
+		return rustJSONBoundary(r, d.Rust, communityRequestLimit, "community_invalid")
+	}
+	if len(r.Params) == 0 || len(r.Params) > communityRequestLimit {
+		return Err("community_invalid", nil)
+	}
+	var object map[string]json.RawMessage
+	if sjson.Unmarshal(r.Params, &object) != nil || object == nil {
+		return Err("community_invalid", nil)
+	}
+	answer, err := d.CommunityEngine.Community(r.Params)
+	if err != nil {
+		return Err("community_unavailable", nil)
+	}
+	return answer
 }
 
 func communitySkinCatalog(root string) []byte {

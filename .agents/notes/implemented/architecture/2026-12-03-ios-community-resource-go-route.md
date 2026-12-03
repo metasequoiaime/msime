@@ -25,3 +25,7 @@ iOS 复用 Go 的社区资源库逻辑，出现回归时可按方法回退 Rust�
 - `GODEBUG=asyncpreemptoff=1 go test -tags=ios ./core/router -run TestIOSCommunityResourceRouteUsesGoAndCanRollBack -count=1 -v`
 - `npm run verify-notes`
 - `git diff --check`
+
+## 宿主 ABI 接线
+
+iOS 的社区 Go 路由在遇到仍需原生社区实现的边界时，通过 `CommunityEngine` 调用 `msime_client_community`，不再经过通用 Rust dispatcher。Go 已实现的社区资源、皮肤和审核路径继续由 Go 处理。
