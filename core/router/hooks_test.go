@@ -143,7 +143,7 @@ func TestGeneratedTableKeepsMobileRustExceptPlatformMigrations(t *testing.T) {
 			continue
 		}
 		if name == "resource_pack_install" {
-			if rt.On("ios") != Rust || rt.On("android") != Go || rt.On("darwin") != Go || rt.On("linux") != Go || rt.On("windows") != Go {
+			if rt.On("ios") != Go || rt.On("android") != Go || rt.On("darwin") != Go || rt.On("linux") != Go || rt.On("windows") != Go {
 				t.Errorf("%s has unexpected platform routes", name)
 			}
 			continue
@@ -311,6 +311,12 @@ func TestGeneratedTableKeepsMobileRustExceptPlatformMigrations(t *testing.T) {
 			continue
 		}
 		if name == "resource_pack_cancel" {
+			if rt.On("ios") != Go || rt.On("ohos") != Rust || rt.On("android") != Go || rt.On("darwin") != Go || rt.On("linux") != Go || rt.On("windows") != Go {
+				t.Errorf("%s has unexpected iOS/HarmonyOS routes", name)
+			}
+			continue
+		}
+		if name == "resource_pack_install" {
 			if rt.On("ios") != Go || rt.On("ohos") != Rust || rt.On("android") != Go || rt.On("darwin") != Go || rt.On("linux") != Go || rt.On("windows") != Go {
 				t.Errorf("%s has unexpected iOS/HarmonyOS routes", name)
 			}

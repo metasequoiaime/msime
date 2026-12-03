@@ -16,7 +16,7 @@ Go 在 macOS、Linux、Windows、Android 和 iOS 默认接管 `resource_packs`�
 
 ## Consequences
 
-资源包新增或锁格式变化时，必须同步扩展 `resourcePackSpecs` 的解析和列表测试。安装、删除、校验和语法模型更新仍由各自入口负责，`resource_packs` 只读目录属性和清单。iOS 的 `resource_pack_cancel` 也路由到 Go，复用资源包取消状态接口，其它资源包写入口保持现有平台范围。
+资源包新增或锁格式变化时，必须同步扩展 `resourcePackSpecs` 的解析和列表测试。安装、删除、校验和语法模型更新仍由各自入口负责，`resource_packs` 只读目录属性和清单。iOS 的 `resource_pack_cancel` 和 `resource_pack_install` 也路由到 Go，复用资源包取消与任务安装接口，其它资源包写入口保持现有平台范围。
 
 ## Verification
 
