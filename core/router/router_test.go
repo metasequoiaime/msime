@@ -406,6 +406,10 @@ func TestGeneratedTableRoutesOnlyFirstPureMethodsToGo(t *testing.T) {
 			if rt.State != Go || len(rt.GOOS) != 5 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "android" || rt.GOOS[4] != "ios" {
 				t.Errorf("%s route = %+v", name, rt)
 			}
+		} else if phase2IOSSkinToolbarImageGoMethods[name] {
+			if rt.State != Go || len(rt.GOOS) != 5 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "android" || rt.GOOS[4] != "ios" {
+				t.Errorf("%s route = %+v", name, rt)
+			}
 		} else if phase2IOSSkinStylesheetGoMethods[name] {
 			if rt.State != Go || len(rt.GOOS) != 5 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "android" || rt.GOOS[4] != "ios" {
 				t.Errorf("%s route = %+v", name, rt)
@@ -785,7 +789,7 @@ var phase2AndroidIdentityGoMethods = map[string]bool{
 var phase2IOSAccountNameGoMethods = map[string]bool{"account_name": true}
 
 var phase2ThemeGoMethods = map[string]bool{
-	"app_theme_catalog": true, "resolve_app_theme": true, "resolve_theme": true, "skin_toolbar_image_layout": true, "theme_catalog": true,
+	"app_theme_catalog": true, "resolve_app_theme": true, "resolve_theme": true, "theme_catalog": true,
 }
 
 var phase2MobileThemeGoMethods = map[string]bool{
@@ -920,6 +924,8 @@ var phase2IOSSkinPackageGoMethods = map[string]bool{"skin_package": true}
 var phase2IOSSkinResourceGoMethods = map[string]bool{"skin_resource": true}
 
 var phase2IOSSkinStylesheetGoMethods = map[string]bool{"skin_toolbar_stylesheet": true}
+
+var phase2IOSSkinToolbarImageGoMethods = map[string]bool{"skin_toolbar_image_layout": true}
 
 var phase2AllPlatformGoMethods = map[string]bool{
 	"snapshot_inspect":                    true,
@@ -1059,6 +1065,11 @@ func phase2FirstRustFixtureNew(fallback Fallback, opts Options) (*Router, error)
 		}
 	}
 	for name := range phase2MobileCommonPhrasesGoMethods {
+		if _, ok := generated[name]; ok {
+			routes[name] = Rust
+		}
+	}
+	for name := range phase2IOSSkinToolbarImageGoMethods {
 		if _, ok := generated[name]; ok {
 			routes[name] = Rust
 		}
