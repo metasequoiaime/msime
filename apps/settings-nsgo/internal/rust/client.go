@@ -159,6 +159,11 @@ func gocoreOpen(ctx context.Context, graph Poster, env hostenv.Env, graphID uint
 		setup.dictionaryRequestEngine = source.DictionaryRequestEngine()
 	}
 	if source, ok := t.(interface {
+		DictionaryRequestJSONEngine() svc.DictionaryRequestJSONEngine
+	}); ok {
+		setup.dictionaryRequestJSON = source.DictionaryRequestJSONEngine()
+	}
+	if source, ok := t.(interface {
 		DictionaryMutationEngine() svc.DictionaryMutationEngine
 	}); ok {
 		setup.dictionaryMutationEngine = source.DictionaryMutationEngine()

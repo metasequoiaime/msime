@@ -27,3 +27,9 @@ ABI 1.14 的动态和静态 Go binding 具备正式函数分组，C 头文件、
 [个人分页契约修正](2026-11-22-dictionary-personal-page-go-contract.md)进一步覆盖各 edition 和空查询 `user_only`：Go 严格校验完整 HostOptions，为个人行补来源，并封闭底层错误。普通快捷短语列表含内置行，不能由本篇的个人页原语回答，继续保留 Rust 边界；ABI 1.14 原语本身不变。
 
 [ABI 1.19 读取编排](2026-11-22-dictionary-read-go-orchestration.md)补齐内置页、资源页和导出页，Go 接管完整列表的分流与扫描、浏览和导出文本。这些入口不再使用本篇的 Go 适配器，原 ABI 1.14 符号继续兼容旧调用方。
+
+## iOS 宿主接线
+
+iOS 的 `dictionary` 路由已经默认由 Go 分发，但移动宿主没有桌面进程里的 `query.Engine` 对象。新增 `DictionaryRequestJSONEngine` 窄边界，保留完整 `{options, action}` JSON，直接调用 `msime_client_dictionary`，因此列表、浏览、导出和计数沿用 Engine 的 HostOptions、词库租约和错误契约。Go 不重建移动宿主选项，也不复制 Engine 的读取规则；写入、学习和快照动作继续按原有分流处理。
+
+该接线只扩展 iOS，桌面仍使用进程内 `query.Engine`，Android 不改变现有路由。ABI 返回空指针时 Go 报 `engine_unavailable`，返回的 Host API envelope 原样交给 Go 路由调用方。

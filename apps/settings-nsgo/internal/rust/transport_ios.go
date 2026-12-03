@@ -164,6 +164,29 @@ type cgoDictionaryValidationEngine struct {
 
 var _ svc.DictionaryValidationEngine = cgoDictionaryValidationEngine{}
 
+// DictionaryRequestJSONEngine 让 Go 词库路由把完整读取请求交给 iOS Engine ABI。
+func (t *cgoTransport) DictionaryRequestJSONEngine() svc.DictionaryRequestJSONEngine {
+	return cgoDictionaryRequestJSONEngine{transport: t}
+}
+
+type cgoDictionaryRequestJSONEngine struct{ transport *cgoTransport }
+
+var _ svc.DictionaryRequestJSONEngine = cgoDictionaryRequestJSONEngine{}
+
+func (e cgoDictionaryRequestJSONEngine) DictionaryRequest(request []byte) ([]byte, error) {
+	if e.transport.closed.Load() {
+		return nil, ErrClosed
+	}
+	requestPointer := C.CBytes(request)
+	defer C.free(requestPointer)
+	out := C.msime_client_dictionary((*C.uint8_t)(requestPointer), C.size_t(len(request)))
+	if out == nil {
+		return nil, errors.New("rust: msime_client_dictionary returned a null envelope")
+	}
+	defer C.msime_client_string_free(out)
+	return C.GoBytes(unsafe.Pointer(out), C.int(C.strlen(out))), nil
+}
+
 func (e cgoDictionaryValidationEngine) UserDictionaryValidate(entry svc.DictionaryValidationEntry) (svc.DictionaryValidationEntry, error) {
 	if e.transport.closed.Load() {
 		return svc.DictionaryValidationEntry{}, ErrClosed

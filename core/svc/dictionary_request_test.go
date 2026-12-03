@@ -21,6 +21,22 @@ type dictionaryRequestEngineFake struct {
 	err     error
 }
 
+type dictionaryRequestJSONEngineFake struct {
+	request []byte
+	answer  []byte
+	err     error
+	calls   int
+}
+
+func (f *dictionaryRequestJSONEngineFake) DictionaryRequest(request []byte) ([]byte, error) {
+	f.calls++
+	f.request = append([]byte(nil), request...)
+	if f.err != nil {
+		return nil, f.err
+	}
+	return f.answer, nil
+}
+
 func (f *dictionaryRequestEngineFake) OpenDictionaryReader(paths query.Paths) (query.Reader, error) {
 	f.calls++
 	f.schemes = append([]string(nil), paths.EnabledSchemes...)
@@ -90,6 +106,42 @@ func TestDictionaryPersonalListUsesEditionAndUserSource(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+func TestDictionaryReadUsesNativeJSONEngine(t *testing.T) {
+	options := dictionaryTestOptions(t)
+	fake := &dictionaryRequestJSONEngineFake{answer: []byte(`{"ok":true,"value":{"entries":[],"has_more":false}}`)}
+	c := wire.New(wire.Options{})
+	dictionaryRegister(c, &Deps{DictionaryRequestJSONEngine: fake})
+	response, err := c.Call(context.Background(), "dictionary", dictionaryTestJSON(t, map[string]any{
+		"options": options,
+		"action":  map[string]any{"operation": "list", "offset": 0, "limit": 10},
+	}))
+	c.Close()
+	if err != nil || string(response) != string(fake.answer) || fake.calls != 1 {
+		t.Fatalf("response=%s calls=%d err=%v", response, fake.calls, err)
+	}
+	var request struct {
+		Options map[string]any `json:"options"`
+		Action  map[string]any `json:"action"`
+	}
+	if err := json.Unmarshal(fake.request, &request); err != nil || request.Options["user_data"] != "/user" || request.Action["operation"] != "list" {
+		t.Fatalf("native request=%s err=%v", fake.request, err)
+	}
+}
+
+func TestDictionaryReadNativeJSONEngineFailureIsUnavailable(t *testing.T) {
+	fake := &dictionaryRequestJSONEngineFake{err: errors.New("synthetic native failure")}
+	c := wire.New(wire.Options{})
+	dictionaryRegister(c, &Deps{DictionaryRequestJSONEngine: fake})
+	response, err := c.Call(context.Background(), "dictionary", dictionaryTestJSON(t, map[string]any{
+		"options": dictionaryTestOptions(t),
+		"action":  map[string]any{"operation": "count"},
+	}))
+	c.Close()
+	if err != nil || string(response) != string(Err("engine_unavailable", nil)) || fake.calls != 1 {
+		t.Fatalf("response=%s calls=%d err=%v", response, fake.calls, err)
 	}
 }
 

@@ -54,7 +54,7 @@ func dictionaryAction(ctx context.Context, d *Deps, params []byte) []byte {
 	if value, ok := settingsDictionaryWubiCodes(request.Options, request.Action, d.WubiCodesEngine); ok {
 		return value
 	}
-	if value, ok := dictionaryReadCall(request.Options, request.Action, d.DictionaryRequestEngine); ok {
+	if value, ok := dictionaryReadCall(request.Options, request.Action, d.DictionaryRequestEngine, d.DictionaryRequestJSONEngine); ok {
 		return value
 	}
 	if value, ok := dictionaryMutationCall(request.Options, request.Action, d.DictionaryMutationEngine); ok {
