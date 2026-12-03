@@ -32,18 +32,25 @@ type accountIOSSettingsApplyRequest struct {
 	SavedNative          *ioskeyboard.Preferences `json:"saved_native"`
 }
 
-func accountIOSSettingsRegister(c *wire.Core, _ *Deps) {
-	Handle(c, Spec{Name: "account_ios_settings_export", Shape: wire.ShapeBuf, Args: []wire.Arg{{Name: "request", Enc: wire.EncJSON}}}, accountIOSSettingsExport)
-	Handle(c, Spec{Name: "account_ios_settings_apply", Shape: wire.ShapeBuf, Args: []wire.Arg{{Name: "request", Enc: wire.EncJSON}}}, accountIOSSettingsApply)
+func accountIOSSettingsRegister(c *wire.Core, d *Deps) {
+	Handle(c, Spec{Name: "account_ios_settings_export", Shape: wire.ShapeBuf, Args: []wire.Arg{{Name: "request", Enc: wire.EncJSON}}}, func(r *Request) []byte { return accountIOSSettingsExport(r, d) })
+	Handle(c, Spec{Name: "account_ios_settings_apply", Shape: wire.ShapeBuf, Args: []wire.Arg{{Name: "request", Enc: wire.EncJSON}}}, func(r *Request) []byte { return accountIOSSettingsApply(r, d) })
 }
 
 func accountIOSSettingsDirectoryValid(directory string) bool {
 	return len(directory) <= 16*1024 && pathtrust.IsAbs(directory)
 }
 
-func accountIOSSettingsExport(r *Request) []byte {
+func accountIOSSettingsExport(r *Request, d ...*Deps) []byte {
 	if len(r.Params) == 0 || len(r.Params) > accountIOSSettingsRequestLimit {
 		return Err(account.Invalid.Code(), nil)
+	}
+	if len(d) > 0 && d[0] != nil && d[0].AccountIOSSettingsEngine != nil {
+		answer, err := d[0].AccountIOSSettingsEngine.AccountIOSSettingsExport(r.Params)
+		if err != nil {
+			return Err(account.Unavailable.Code(), nil)
+		}
+		return answer
 	}
 	var request accountIOSSettingsExportRequest
 	if sjson.Unmarshal(r.Params, &request) != nil || request.Schema == nil {
@@ -81,9 +88,16 @@ func accountIOSSettingsExport(r *Request) []byte {
 	return OK(result)
 }
 
-func accountIOSSettingsApply(r *Request) []byte {
+func accountIOSSettingsApply(r *Request, d ...*Deps) []byte {
 	if len(r.Params) == 0 || len(r.Params) > accountIOSSettingsRequestLimit {
 		return Err(account.Invalid.Code(), nil)
+	}
+	if len(d) > 0 && d[0] != nil && d[0].AccountIOSSettingsEngine != nil {
+		answer, err := d[0].AccountIOSSettingsEngine.AccountIOSSettingsApply(r.Params)
+		if err != nil {
+			return Err(account.Unavailable.Code(), nil)
+		}
+		return answer
 	}
 	var request accountIOSSettingsApplyRequest
 	if sjson.Unmarshal(r.Params, &request) != nil || request.Cloud == nil {

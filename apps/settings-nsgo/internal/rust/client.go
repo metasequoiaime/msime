@@ -219,6 +219,11 @@ func gocoreOpen(ctx context.Context, graph Poster, env hostenv.Env, graphID uint
 		setup.commonPhrases = source.CommonPhrasesEngine()
 	}
 	if source, ok := t.(interface {
+		AccountIOSSettingsEngine() svc.AccountIOSSettingsEngine
+	}); ok {
+		setup.accountIOSSettings = source.AccountIOSSettingsEngine()
+	}
+	if source, ok := t.(interface {
 		DictionaryMutationEngine() svc.DictionaryMutationEngine
 	}); ok {
 		setup.dictionaryMutationEngine = source.DictionaryMutationEngine()
