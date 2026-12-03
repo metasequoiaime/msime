@@ -21,3 +21,5 @@ Engine ABI 增加 1.7 的 `msime_engine_english_completions`。Engine 负责英�
 - ABI 次版本升到 1.7，旧库由 binding 按 group 版本报告不支持并保留 Rust fallback。
 
 桌面旧库的 fallback 现由[桌面 Engine 查询移除 Rust 回退](2026-11-21-engine-query-fallback-removal.md)取代，ABI 和 Engine 所有权决定仍然有效。
+
+iOS 后续切换到 Go 的范围见[2026-12-03 iOS 英文补全查询入口迁移](2026-12-03-ios-english-completions-go-route.md)。

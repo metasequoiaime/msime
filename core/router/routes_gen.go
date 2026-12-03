@@ -78,7 +78,7 @@ var generated = map[string]Route{
 	"doubao_auth_headers":                        {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios"}},
 	"emoji_catalog_request":                      {State: Go, GOOS: []string{"darwin", "linux", "windows", "ios"}},
 	"emoji_provider_request":                     {State: Go, GOOS: []string{"linux"}},
-	"english_completions_request":                {State: Go, GOOS: []string{"darwin", "linux", "windows"}},
+	"english_completions_request":                {State: Go, GOOS: []string{"darwin", "linux", "windows", "ios"}},
 	"ensure_anonymous_account":                   {State: Go, GOOS: []string{"darwin", "linux", "windows"}},
 	"ensure_anonymous_account_with_agent":        {State: Go, GOOS: []string{"darwin", "linux", "windows"}},
 	"events.unwatch":                             {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
