@@ -181,7 +181,7 @@ var generated = map[string]Route{
 	"resource_pack_remove":                       {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},
 	"resource_pack_verify":                       {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},
 	"resource_packs":                             {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios"}},
-	"restore_default_preferences":                {State: Go, GOOS: []string{"darwin", "linux", "windows"}},
+	"restore_default_preferences":                {State: Go, GOOS: []string{"darwin", "linux", "windows", "ios"}},
 	"save_preferences":                           {State: Go, GOOS: []string{"darwin", "linux", "windows"}},
 	"settings.builtin_shuangpin_table":           {State: Go, GOOS: []string{"darwin", "linux", "windows"}},
 	"settings.export_personal_vocabulary":        {State: Go, GOOS: []string{"darwin", "linux", "windows"}},
