@@ -254,6 +254,6 @@
     "windows.open_directory": {"state": "go", "goos": ["windows"]},
     "windows.restart_input_method": {"state": "go", "goos": ["windows"]},
     "windows.shell_context": {"state": "go", "goos": ["windows"]},
-    "world_clock": {"state": "go", "goos": ["darwin", "linux", "windows", "android"]}
+    "world_clock": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios", "ohos"]}
   }
 }

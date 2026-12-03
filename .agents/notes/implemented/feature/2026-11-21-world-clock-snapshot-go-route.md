@@ -18,3 +18,8 @@ Go 端解析并校验 `snapshot` 的完整请求字段，使用内嵌的时区�
 ## Consequences
 
 `world_clock` 的目录、存储和快照操作都能由 Go 完成，缺少 Rust fallback 时仍可生成城市卡片。Go 使用内嵌 IANA 时区数据，未来更新 Rust 的时区数据库版本时需要同步检查快照的夏令时结果。资源包、输入引擎和其他仍在 Rust fallback 的业务不受本次改动影响。
+
+
+## 移动端路由扩展
+
+本切片把 `world_clock` 默认 Go 路由扩展到 iOS 与 HarmonyOS，继续复用内嵌时区表、快照算法、目录锁和私有存储边界，显式 Rust 回退保持不变。移动交叉目标和真机验收未在本机启动。
