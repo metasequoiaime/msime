@@ -117,7 +117,7 @@
     "linux.setup_status": {"state": "go", "goos": ["linux"]},
     "list_font_families": {"state": "go", "goos": ["android"]},
     "load_clipboard_history": {"state": "go", "goos": ["darwin", "linux", "windows", "android"]},
-    "load_preferences": {"state": "go", "goos": ["darwin", "linux", "windows"]},
+    "load_preferences": {"state": "go", "goos": ["darwin", "linux", "windows", "ios"]},
     "local_translation": {"state": "go", "goos": ["darwin", "linux", "windows"]},
     "local_translation_batch": {"state": "go", "goos": ["darwin", "linux", "windows"]},
     "local_translation_cancel": {"state": "go", "goos": ["darwin", "linux", "windows"]},
