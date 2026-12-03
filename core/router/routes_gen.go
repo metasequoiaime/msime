@@ -204,7 +204,7 @@ var generated = map[string]Route{
 	"skin_resource":                              {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios"}},
 	"skin_toolbar_image_layout":                  {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios"}},
 	"skin_toolbar_stylesheet":                    {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios"}},
-	"snapshot_inspect":                           {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},
+	"snapshot_inspect":                           {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios"}},
 	"snapshot_queue":                             {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},
 	"snapshot_restore":                           {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
 	"snapshot_version":                           {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},
