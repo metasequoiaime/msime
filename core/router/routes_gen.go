@@ -48,7 +48,7 @@ var generated = map[string]Route{
 	"community":                                  {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
 	"community_moderation":                       {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios"}},
 	"community_resource_library":                 {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios"}},
-	"community_skin_install":                     {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},
+	"community_skin_install":                     {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios"}},
 	"convert_to_traditional":                     {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
 	"cross_commit_spacing":                       {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios"}},
 	"custom_skin_library":                        {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},
