@@ -40,7 +40,7 @@
     "cloud_clipboard_webdav_probe": {"state": "go", "goos": ["darwin", "linux", "windows", "android"]},
     "cloud_dictionary": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios", "ohos"]},
     "cloud_dictionary_provider_request": {"state": "go", "goos": ["linux"]},
-    "cloud_request_url": {"state": "go", "goos": ["darwin", "linux", "windows", "android"]},
+    "cloud_request_url": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios", "ohos"]},
     "cloud_sync": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios", "ohos"]},
     "common_phrases": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios", "ohos"]},
     "community": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios", "ohos"]},
