@@ -274,6 +274,10 @@ func TestGeneratedTableRoutesOnlyFirstPureMethodsToGo(t *testing.T) {
 			if rt.State != Go || len(rt.GOOS) != 4 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "ios" {
 				t.Errorf("%s route = %+v", name, rt)
 			}
+		} else if phase2IOSHelpcodeGoMethods[name] {
+			if rt.State != Go || len(rt.GOOS) != 4 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "ios" {
+				t.Errorf("%s route = %+v", name, rt)
+			}
 		} else if phase2DesktopGoMethods[name] {
 			if rt.State != Go || len(rt.GOOS) != 3 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" {
 				t.Errorf("%s route = %+v", name, rt)
@@ -758,9 +762,11 @@ var phase2IOSTelemetryGoMethods = map[string]bool{"telemetry_consent": true}
 
 var phase2DesktopGoMethods = map[string]bool{
 	"account": true, "account_cloud_clipboard": true, "cloud_clipboard_e2e": true, "cloud_clipboard_source": true, "export_settings": true, "import_settings": true, "recover_preferences": true, "repair_preferences": true, "save_preferences": true, "settings.export_personal_vocabulary": true, "settings.host_capabilities": true, "settings.host_paths": true, "settings.oobe_status": true, "settings.read_skin_stylesheet": true, "settings.restored_draft": true, "telemetry_consent": true, "try_load_preferences": true,
-	"support.app_info": true, "account_access_token": true, "ensure_anonymous_account": true, "ensure_anonymous_account_with_agent": true, "local_translation": true, "local_translation_batch": true, "local_translation_cancel": true, "local_translation_catalog": true, "local_translation_query": true, "local_translation_settings": true, "ai_skin_plan": true, "helpcode_schemas": true, "telemetry_begin": true, "telemetry_clear": true, "telemetry_end": true, "telemetry_flush": true, "telemetry_record_crash": true, "update_check": true,
+	"support.app_info": true, "account_access_token": true, "ensure_anonymous_account": true, "ensure_anonymous_account_with_agent": true, "local_translation": true, "local_translation_batch": true, "local_translation_cancel": true, "local_translation_catalog": true, "local_translation_query": true, "local_translation_settings": true, "ai_skin_plan": true, "telemetry_begin": true, "telemetry_clear": true, "telemetry_end": true, "telemetry_flush": true, "telemetry_record_crash": true, "update_check": true,
 	"dictionary_validate": true, "settings_dictionary": true, "personal_dictionary_request": true, "personal_dictionary_sync": true, "candidate_skin_editor": true, "dictionary.settings": true,
 }
+
+var phase2IOSHelpcodeGoMethods = map[string]bool{"helpcode_schemas": true}
 
 var phase2InputResourcePacksGoMethods = map[string]bool{"input.resource_packs": true}
 
@@ -1363,6 +1369,11 @@ func phase2FirstRustFixtureNew(fallback Fallback, opts Options) (*Router, error)
 		}
 	}
 	for name := range phase2IOSPersonalDictionarySyncGoMethods {
+		if _, ok := generated[name]; ok {
+			routes[name] = Rust
+		}
+	}
+	for name := range phase2IOSHelpcodeGoMethods {
 		if _, ok := generated[name]; ok {
 			routes[name] = Rust
 		}

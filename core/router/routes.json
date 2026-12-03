@@ -87,7 +87,7 @@
     "handwriting": {"state": "go", "goos": ["darwin", "linux", "windows"]},
     "handwriting_local_request": {"state": "go", "goos": ["darwin", "linux"]},
     "handwriting_provider_request": {"state": "go", "goos": ["linux"]},
-    "helpcode_schemas": {"state": "go", "goos": ["darwin", "linux", "windows"]},
+    "helpcode_schemas": {"state": "go", "goos": ["darwin", "linux", "windows", "ios"]},
     "host_capabilities": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios", "ohos"]},
     "import_settings": {"state": "go", "goos": ["darwin", "linux", "windows", "ios"]},
     "input.resource_packs": {"state": "go", "goos": ["darwin", "linux"]},
