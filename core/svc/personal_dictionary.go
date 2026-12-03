@@ -314,6 +314,13 @@ func personalDictionaryRequestCall(r *Request, d *Deps) []byte {
 	if len(r.Params) == 0 || len(r.Params) > personalDictionaryRequestLimit {
 		return Err("invalid dictionary buffer", nil)
 	}
+	if d.PersonalDictionaryRequestEngine != nil {
+		answer, err := d.PersonalDictionaryRequestEngine.PersonalDictionaryRequest(r.Params)
+		if err != nil {
+			return Err("engine_unavailable", nil)
+		}
+		return answer
+	}
 	var request personalDictionaryRequest
 	if sjson.Unmarshal(r.Params, &request) != nil || len(request.Action) == 0 {
 		return Err("invalid dictionary buffer", nil)

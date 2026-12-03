@@ -70,6 +70,8 @@ type Deps struct {
 	ScriptModuleValidator ScriptModuleValidator
 	// PersonalDictionaryEngine 提供桌面个人词库的 Engine-owned list/edit/reset 子集。
 	PersonalDictionaryEngine PersonalDictionaryEngine
+	// PersonalDictionaryRequestEngine 提供移动宿主的个人词库完整请求 ABI。
+	PersonalDictionaryRequestEngine PersonalDictionaryRequestEngine
 	// Rust calls the Rust core directly, past routing and post hooks (router.Options.RegisterWithRust). RouterOptions sets it before Register runs; it is nil when Register is called without a Rust core.
 	Rust router.Caller
 	// HostParams returns the params of the last successful Init; Params when nil.
@@ -220,6 +222,11 @@ type PersonalDictionaryEngine interface {
 	UserDictionaryList(resources, userData, cache, dictionaries string, offset, limit uint32) ([]PersonalDictionaryEntry, bool, error)
 	UserDictionaryEdit(resources, userData, cache, dictionaries string, previous, replacement *PersonalDictionaryEntry, requestID string) error
 	UserDictionaryReset(resources, userData, cache, dictionaries string) error
+}
+
+// PersonalDictionaryRequestEngine 是宿主对完整个人词库请求的窄 ABI。
+type PersonalDictionaryRequestEngine interface {
+	PersonalDictionaryRequest(request []byte) ([]byte, error)
 }
 
 func (d *Deps) preferencesStore(directory string) *prefs.PreferencesStore {

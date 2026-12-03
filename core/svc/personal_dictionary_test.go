@@ -16,6 +16,20 @@ import (
 	"msime/core/wire"
 )
 
+type personalDictionaryRequestEngineFake struct {
+	answer []byte
+	err    error
+	calls  int
+}
+
+func (f *personalDictionaryRequestEngineFake) PersonalDictionaryRequest([]byte) ([]byte, error) {
+	f.calls++
+	if f.err != nil {
+		return nil, f.err
+	}
+	return f.answer, nil
+}
+
 type personalDictionaryEngineFake struct{}
 
 func (personalDictionaryEngineFake) UserDictionaryList(string, string, string, string, uint32, uint32) ([]PersonalDictionaryEntry, bool, error) {
@@ -35,6 +49,17 @@ func TestPersonalDictionaryDesktopListUsesEngine(t *testing.T) {
 	raw, err := c.Call(context.Background(), "personal_dictionary_request", []byte(`{"options":{"resources":"/r","user_data":"/u","cache":"/c","dictionaries":"/d"},"action":{"operation":"list","offset":0,"limit":10}}`))
 	if err != nil || string(raw) != `{"ok":true,"value":{"entries":[{"kind":"pinyin","key":"ni'hao","value":"你好","weight":10,"source":"user"}],"has_more":false}}` {
 		t.Fatalf("response = %s, err=%v", raw, err)
+	}
+}
+
+func TestPersonalDictionaryRequestUsesNativeEngine(t *testing.T) {
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	fake := &personalDictionaryRequestEngineFake{answer: []byte(`{"ok":true,"value":{"from":"native"}}`)}
+	personalDictionaryRegister(c, &Deps{PersonalDictionaryRequestEngine: fake})
+	raw, err := c.Call(context.Background(), "personal_dictionary_request", []byte(`{"options":{"resources":"/r","user_data":"/u","cache":"/c","dictionaries":"/d"},"action":{"operation":"list","offset":0,"limit":10}}`))
+	if err != nil || string(raw) != string(fake.answer) || fake.calls != 1 {
+		t.Fatalf("response = %s, calls=%d, err=%v", raw, fake.calls, err)
 	}
 }
 
