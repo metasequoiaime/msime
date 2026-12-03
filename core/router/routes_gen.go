@@ -215,7 +215,7 @@ var generated = map[string]Route{
 	"telemetry_end":                              {State: Go, GOOS: []string{"darwin", "linux", "windows"}},
 	"telemetry_flush":                            {State: Go, GOOS: []string{"darwin", "linux", "windows"}},
 	"telemetry_record_crash":                     {State: Go, GOOS: []string{"darwin", "linux", "windows"}},
-	"tencent_translation_http_request":           {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},
+	"tencent_translation_http_request":           {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios"}},
 	"test_api_credential":                        {State: Go, GOOS: []string{"darwin", "windows"}},
 	"test_voice_credential":                      {State: Go, GOOS: []string{"darwin", "windows"}},
 	"text_trackpad_options":                      {State: Go, GOOS: []string{"darwin", "linux", "android", "ios", "ohos"}},
