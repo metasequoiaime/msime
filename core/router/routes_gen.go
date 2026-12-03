@@ -70,7 +70,7 @@ var generated = map[string]Route{
 	"dictionary.sync":                            {State: Go, GOOS: []string{"darwin"}},
 	"dictionary_collections":                     {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios"}},
 	"dictionary_hans_entries":                    {State: Go, GOOS: []string{"darwin", "linux", "windows", "ios"}},
-	"dictionary_import_entries":                  {State: Go, GOOS: []string{"darwin", "linux", "windows"}},
+	"dictionary_import_entries":                  {State: Go, GOOS: []string{"darwin", "linux", "windows", "ios"}},
 	"dictionary_manifest":                        {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios"}},
 	"dictionary_scel_text":                       {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios"}},
 	"dictionary_sync":                            {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
