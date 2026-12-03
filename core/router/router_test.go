@@ -214,7 +214,7 @@ func TestGeneratedTableRoutesOnlyFirstPureMethodsToGo(t *testing.T) {
 			if rt.State != Go || len(rt.GOOS) != 4 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "ohos" {
 				t.Errorf("%s route = %+v", name, rt)
 			}
-		} else if phase2IOSPreferenceRecoveryGoMethods[name] || phase2IOSPreferenceRestoreGoMethods[name] || phase2IOSPreferenceSaveGoMethods[name] {
+		} else if phase2IOSPreferenceRecoveryGoMethods[name] || phase2IOSPreferenceRestoreGoMethods[name] || phase2IOSPreferenceSaveGoMethods[name] || phase2IOSSettingsDocumentGoMethods[name] {
 			if rt.State != Go || len(rt.GOOS) != 4 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "ios" {
 				t.Errorf("%s route = %+v", name, rt)
 			}
@@ -573,6 +573,8 @@ var phase2IOSPreferenceRecoveryGoMethods = map[string]bool{"recover_preferences"
 var phase2IOSPreferenceRestoreGoMethods = map[string]bool{"restore_default_preferences": true}
 
 var phase2IOSPreferenceSaveGoMethods = map[string]bool{"save_preferences": true}
+
+var phase2IOSSettingsDocumentGoMethods = map[string]bool{"export_settings": true}
 
 var phase2DesktopGoMethods = map[string]bool{
 	"account": true, "account_cloud_clipboard": true, "cloud_clipboard_e2e": true, "cloud_clipboard_source": true, "export_settings": true, "import_settings": true, "recover_preferences": true, "repair_preferences": true, "save_preferences": true, "settings.export_personal_vocabulary": true, "settings.host_capabilities": true, "settings.host_paths": true, "settings.oobe_status": true, "settings.read_skin_stylesheet": true, "settings.restored_draft": true, "telemetry_consent": true, "try_load_preferences": true,
@@ -980,6 +982,11 @@ func phase2FirstRustFixtureNew(fallback Fallback, opts Options) (*Router, error)
 		}
 	}
 	for name := range phase2IOSPreferenceSaveGoMethods {
+		if _, ok := generated[name]; ok {
+			routes[name] = Rust
+		}
+	}
+	for name := range phase2IOSSettingsDocumentGoMethods {
 		if _, ok := generated[name]; ok {
 			routes[name] = Rust
 		}

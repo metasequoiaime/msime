@@ -83,7 +83,7 @@ var generated = map[string]Route{
 	"ensure_anonymous_account_with_agent":        {State: Go, GOOS: []string{"darwin", "linux", "windows"}},
 	"events.unwatch":                             {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
 	"events.watch":                               {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
-	"export_settings":                            {State: Go, GOOS: []string{"darwin", "linux", "windows"}},
+	"export_settings":                            {State: Go, GOOS: []string{"darwin", "linux", "windows", "ios"}},
 	"format_translation_gloss":                   {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
 	"gloss_breakdown_request":                    {State: Go, GOOS: []string{"darwin", "linux", "windows"}},
 	"handwriting":                                {State: Go, GOOS: []string{"darwin", "linux", "windows"}},
