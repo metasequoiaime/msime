@@ -78,7 +78,9 @@ public:
            change.path == std::vector<std::string>{"local_modes", "super_jianpin_slash"} ||
            change.path == std::vector<std::string>{"fuzzy_pinyin", "seeded"} ||
            change.path == std::vector<std::string>{"quanpin_helpcode", "strict_filter"} ||
-           change.path == std::vector<std::string>{"shuangpin_helpcode", "strict_filter"});
+           change.path == std::vector<std::string>{"shuangpin_helpcode", "strict_filter"} ||
+           change.path == std::vector<std::string>{"quanpin_helpcode", "demote_first"} ||
+           change.path == std::vector<std::string>{"shuangpin_helpcode", "demote_first"});
       const bool optional_style = change.value.is_string() &&
           (change.path == std::vector<std::string>{"quote_style"} ||
            change.path == std::vector<std::string>{"bracket_style"} ||

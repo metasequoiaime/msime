@@ -101,6 +101,8 @@ pub struct ImeSession {
     autocorrect_types: u32,
     quanpin_helpcode: bool,
     strict_quanpin_helpcode: bool,
+    /// 辅助码命中时原首选退避（`SessionOptions::helpcode_demote_first`）。
+    helpcode_demote_first: bool,
     /// 全拼组字后按反引号用部件全拼筛候选（`SessionOptions::component_filter_backtick`）。
     component_filter_backtick: bool,
     shuangpin_helpcode: bool,
@@ -194,6 +196,7 @@ impl ImeSession {
             autocorrect_types: 0,
             quanpin_helpcode: false,
             strict_quanpin_helpcode: false,
+            helpcode_demote_first: false,
             component_filter_backtick: false,
             shuangpin_helpcode: false,
             shuangpin_helpcode_modes: crate::types::ShuangpinHelpcodeModes::default(),
@@ -918,6 +921,10 @@ impl ImeSession {
         self.strict_quanpin_helpcode = enabled;
     }
 
+    pub fn set_helpcode_demote_first(&mut self, enabled: bool) {
+        self.helpcode_demote_first = enabled;
+    }
+
     /// 一码严格筛选，全拼和双拼共用；网格辅助码放下分隔符时取定它。
     pub(crate) fn strict_quanpin_helpcode(&self) -> bool {
         self.strict_quanpin_helpcode
@@ -1215,6 +1222,7 @@ impl ImeSession {
         }
         request.enable_quanpin_helpcode = self.quanpin_helpcode;
         request.strict_quanpin_helpcode = self.strict_quanpin_helpcode;
+        request.helpcode_demote_first = self.helpcode_demote_first;
         // 选项关着时会话不收反引号；宿主改写进来的反引号段照样显示，但不筛候选。
         if !self.component_filter_backtick {
             request.component_filter_parts.clear();

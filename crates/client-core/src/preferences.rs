@@ -5462,6 +5462,10 @@ pub struct HelpcodePreferences {
     #[cfg_attr(feature = "preferences-schema", schemars(!skip_serializing_if))]
     #[serde(default, skip_serializing_if = "is_false")]
     pub strict_filter: bool,
+    /// 辅助码命中时原首选退到命中组末尾（引擎 `SessionOptions::helpcode_demote_first`）。默认关闭：一码重排、两码筛选都保留原有相对顺序；缺键的旧文档读作关，关闭时不写进文档。
+    #[cfg_attr(feature = "preferences-schema", schemars(!skip_serializing_if))]
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub demote_first: bool,
     /// 十四／十八键组码后可放下分隔符输入辅助码（引擎 `SessionOptions::grid_helpcode`）；默认关闭，关闭时不写进文档。
     #[cfg_attr(feature = "preferences-schema", schemars(!skip_serializing_if))]
     #[serde(default, skip_serializing_if = "is_false")]
@@ -5484,6 +5488,7 @@ impl Default for HelpcodePreferences {
             trigger_key: String::new(),
             show_in_candidate_window: true,
             strict_filter: false,
+            demote_first: false,
             grid: false,
             component_filter_backtick: false,
             modes: ShuangpinHelpcodeModes::default(),
@@ -5568,6 +5573,7 @@ fn default_quanpin_helpcode() -> HelpcodePreferences {
         trigger_key: String::new(),
         show_in_candidate_window: false,
         strict_filter: false,
+        demote_first: false,
         grid: false,
         component_filter_backtick: false,
         modes: ShuangpinHelpcodeModes::default(),
@@ -5624,6 +5630,7 @@ fn default_shuangpin_helpcode() -> HelpcodePreferences {
         trigger_key: String::new(),
         show_in_candidate_window: true,
         strict_filter: false,
+        demote_first: false,
         grid: false,
         component_filter_backtick: false,
         modes: ShuangpinHelpcodeModes::default(),

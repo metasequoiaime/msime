@@ -1079,6 +1079,8 @@ pub struct QueryRequest {
     pub enable_quanpin_helpcode: bool,
     /// 一码辅助码是否严格排除未命中的候选；默认关闭以保持历史排序。
     pub strict_quanpin_helpcode: bool,
+    /// 辅助码命中时原首选是否退到命中组末尾；默认关闭，筛选和重排保持原有相对顺序。全拼和双拼共用，取当前方案那一族的偏好。
+    pub helpcode_demote_first: bool,
     /// 全拼的部件辅助段：输入串里反引号后面的部件全拼（小写，`'` 原样保留），候选按 [`crate::local::chaizi::component_filter`] 筛。反引号和这一段不进 `raw_input` 及其派生字段，原串在 `raw_input_with_helpcode_marks`；会话没打开 `SessionOptions::component_filter_backtick` 时为空。
     pub component_filter_parts: String,
     /// 会话的「拼音纠错」开关。名字带 quanpin 是历史原因：双拼也按它决定是否给纠错整句。
