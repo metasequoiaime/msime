@@ -145,7 +145,7 @@ var generated = map[string]Route{
 	"mobile_voice_status":                        {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
 	"music_pack":                                 {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},
 	"nine_key_shuangpin_layout":                  {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
-	"niutrans_translation_http_request":          {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},
+	"niutrans_translation_http_request":          {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios"}},
 	"notice_dismiss":                             {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
 	"notices":                                    {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
 	"online_provider_request":                    {State: Go, GOOS: []string{"linux"}},
