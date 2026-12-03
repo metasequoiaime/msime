@@ -29,3 +29,5 @@ Engine 继续统一维护私有释义数据库，Go 不接触 SQLite。ABI 次�
 - `git diff --check`
 
 本篇的桌面 Engine fallback 事实由[桌面 Engine 查询移除 Rust 回退](2026-11-21-engine-query-fallback-removal.md)取代，Engine ABI 和数据所有权决定仍然有效。
+
+iOS 后续切换到 Go 的范围见[2026-12-03 iOS 已学习释义入口迁移](2026-12-03-ios-learned-translation-go-route.md)。

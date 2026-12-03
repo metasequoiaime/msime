@@ -95,7 +95,7 @@
     "keyboard_skin_design": {"state": "go", "goos": ["darwin", "linux", "windows", "android"]},
     "keyboard_skin_trial": {"state": "go", "goos": ["darwin", "linux", "windows", "android"]},
     "language_cycle": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios", "ohos"]},
-    "learned_translation_request": {"state": "go", "goos": ["darwin", "linux", "windows"]},
+    "learned_translation_request": {"state": "go", "goos": ["darwin", "linux", "windows", "ios"]},
     "linux.clear_ai_credential": {"state": "go", "goos": ["linux"]},
     "linux.clear_tencent_credential": {"state": "go", "goos": ["linux"]},
     "linux.clear_voice_credential": {"state": "go", "goos": ["linux"]},

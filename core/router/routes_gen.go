@@ -97,7 +97,7 @@ var generated = map[string]Route{
 	"keyboard_skin_design":                       {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},
 	"keyboard_skin_trial":                        {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},
 	"language_cycle":                             {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
-	"learned_translation_request":                {State: Go, GOOS: []string{"darwin", "linux", "windows"}},
+	"learned_translation_request":                {State: Go, GOOS: []string{"darwin", "linux", "windows", "ios"}},
 	"linux.clear_ai_credential":                  {State: Go, GOOS: []string{"linux"}},
 	"linux.clear_tencent_credential":             {State: Go, GOOS: []string{"linux"}},
 	"linux.clear_voice_credential":               {State: Go, GOOS: []string{"linux"}},
