@@ -91,7 +91,7 @@ var generated = map[string]Route{
 	"handwriting_provider_request":               {State: Go, GOOS: []string{"linux"}},
 	"helpcode_schemas":                           {State: Go, GOOS: []string{"darwin", "linux", "windows"}},
 	"host_capabilities":                          {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
-	"import_settings":                            {State: Go, GOOS: []string{"darwin", "linux", "windows"}},
+	"import_settings":                            {State: Go, GOOS: []string{"darwin", "linux", "windows", "ios"}},
 	"input.resource_packs":                       {State: Go, GOOS: []string{"darwin", "linux"}},
 	"key_sound_pack":                             {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},
 	"keyboard_skin_design":                       {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},

@@ -254,7 +254,7 @@ func TestPhase2FirstStatefulMethodsAndUnverifiedPlatformsStayRust(t *testing.T) 
 		}
 		for _, platform := range []string{"android", "ios"} {
 			want := router.Rust
-			if platform == "ios" && method == "export_settings" {
+			if platform == "ios" && (method == "export_settings" || method == "import_settings") {
 				want = router.Go
 			}
 			if table[method].On(platform) != want {

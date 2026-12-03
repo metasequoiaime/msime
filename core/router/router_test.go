@@ -574,7 +574,7 @@ var phase2IOSPreferenceRestoreGoMethods = map[string]bool{"restore_default_prefe
 
 var phase2IOSPreferenceSaveGoMethods = map[string]bool{"save_preferences": true}
 
-var phase2IOSSettingsDocumentGoMethods = map[string]bool{"export_settings": true}
+var phase2IOSSettingsDocumentGoMethods = map[string]bool{"export_settings": true, "import_settings": true}
 
 var phase2DesktopGoMethods = map[string]bool{
 	"account": true, "account_cloud_clipboard": true, "cloud_clipboard_e2e": true, "cloud_clipboard_source": true, "export_settings": true, "import_settings": true, "recover_preferences": true, "repair_preferences": true, "save_preferences": true, "settings.export_personal_vocabulary": true, "settings.host_capabilities": true, "settings.host_paths": true, "settings.oobe_status": true, "settings.read_skin_stylesheet": true, "settings.restored_draft": true, "telemetry_consent": true, "try_load_preferences": true,
