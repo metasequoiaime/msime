@@ -157,7 +157,7 @@ var generated = map[string]Route{
 	"parse_tencent_translation_response":         {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
 	"personal_dictionary_request":                {State: Go, GOOS: []string{"darwin", "linux", "windows"}},
 	"personal_dictionary_sync":                   {State: Go, GOOS: []string{"darwin", "linux", "windows"}},
-	"personal_wordbook_add":                      {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},
+	"personal_wordbook_add":                      {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios"}},
 	"personal_wordbook_drain":                    {State: Go, GOOS: []string{"android"}},
 	"personal_wordbook_merge":                    {State: Go, GOOS: []string{"android"}},
 	"plugins":                                    {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
