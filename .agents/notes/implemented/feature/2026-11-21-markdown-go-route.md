@@ -24,3 +24,8 @@ Go 核心新增 `core/markdown`，直接渲染公告使用的 Markdown 子集。
 验证覆盖 Go 渲染器、dispatcher 信封、非法输入、超长输入、安全链接、图片和原始 HTML。Rust 原实现仍保留给其他未迁移的调用方。
 
 与全平台 Go 核心设计中将 `markdown_to_html` 暂缓到后续阶段的提案相互参照，见[NSGo Go 核心设计](../../../proposed/architecture/2026-11-15-nsgo-go-core.md)。本次实现收窄了该提案的边界，只处理公告渲染器，不改变输入引擎和其他 Rust ABI 的归属。
+
+
+## 移动端路由扩展
+
+本切片把 `markdown_to_html` 默认 Go 路由扩展到 iOS 与 HarmonyOS，继续复用同一安全 Markdown 子集和链接协议校验，不访问平台 API。

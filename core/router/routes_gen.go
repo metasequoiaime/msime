@@ -134,7 +134,7 @@ var generated = map[string]Route{
 	"macos.open_input_source_settings":           {State: Go, GOOS: []string{"darwin"}},
 	"macos.open_translation_language_settings":   {State: Go, GOOS: []string{"darwin"}},
 	"macos.shuangpin_keymap_legacy":              {State: Go, GOOS: []string{"darwin"}},
-	"markdown_to_html":                           {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},
+	"markdown_to_html":                           {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
 	"mcp_install":                                {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},
 	"mcp_status":                                 {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},
 	"migrate_android_key_layout":                 {State: Go, GOOS: []string{"android"}},
