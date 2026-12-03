@@ -210,6 +210,29 @@ func (e cgoPersonalDictionaryRequestEngine) PersonalDictionaryRequest(request []
 	return C.GoBytes(unsafe.Pointer(out), C.int(C.strlen(out))), nil
 }
 
+// PersonalDictionarySyncEngine 让 Go 个人词库同步路由复用 iOS 宿主 ABI。
+func (t *cgoTransport) PersonalDictionarySyncEngine() svc.PersonalDictionarySyncEngine {
+	return cgoPersonalDictionarySyncEngine{transport: t}
+}
+
+type cgoPersonalDictionarySyncEngine struct{ transport *cgoTransport }
+
+var _ svc.PersonalDictionarySyncEngine = cgoPersonalDictionarySyncEngine{}
+
+func (e cgoPersonalDictionarySyncEngine) PersonalDictionarySync(request []byte) ([]byte, error) {
+	if e.transport.closed.Load() {
+		return nil, ErrClosed
+	}
+	requestPointer := C.CBytes(request)
+	defer C.free(requestPointer)
+	out := C.msime_client_personal_dictionary_sync((*C.uint8_t)(requestPointer), C.size_t(len(request)))
+	if out == nil {
+		return nil, errors.New("rust: msime_client_personal_dictionary_sync returned a null envelope")
+	}
+	defer C.msime_client_string_free(out)
+	return C.GoBytes(unsafe.Pointer(out), C.int(C.strlen(out))), nil
+}
+
 func (e cgoDictionaryValidationEngine) UserDictionaryValidate(entry svc.DictionaryValidationEntry) (svc.DictionaryValidationEntry, error) {
 	if e.transport.closed.Load() {
 		return svc.DictionaryValidationEntry{}, ErrClosed

@@ -266,6 +266,10 @@ func TestGeneratedTableRoutesOnlyFirstPureMethodsToGo(t *testing.T) {
 			if rt.State != Go || len(rt.GOOS) != 4 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "ios" {
 				t.Errorf("%s route = %+v", name, rt)
 			}
+		} else if phase2IOSPersonalDictionarySyncGoMethods[name] {
+			if rt.State != Go || len(rt.GOOS) != 4 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "ios" {
+				t.Errorf("%s route = %+v", name, rt)
+			}
 		} else if phase2DesktopGoMethods[name] {
 			if rt.State != Go || len(rt.GOOS) != 3 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" {
 				t.Errorf("%s route = %+v", name, rt)
@@ -561,6 +565,11 @@ func TestGeneratedTableRoutesOnlyFirstPureMethodsToGo(t *testing.T) {
 	for name := range phase2IOSPersonalDictionaryRequestGoMethods {
 		if _, ok := g[name]; !ok {
 			t.Errorf("missing iOS personal dictionary Go route %s", name)
+		}
+	}
+	for name := range phase2IOSPersonalDictionarySyncGoMethods {
+		if _, ok := g[name]; !ok {
+			t.Errorf("missing iOS personal dictionary sync Go route %s", name)
 		}
 	}
 	for name := range phase2InputResourcePacksGoMethods {
@@ -974,6 +983,8 @@ var phase2IOSDictionaryValidateGoMethods = map[string]bool{"dictionary_validate"
 
 var phase2IOSPersonalDictionaryRequestGoMethods = map[string]bool{"personal_dictionary_request": true}
 
+var phase2IOSPersonalDictionarySyncGoMethods = map[string]bool{"personal_dictionary_sync": true}
+
 var phase2IOSEmojiCatalogGoMethods = map[string]bool{"emoji_catalog_request": true}
 
 var phase2IOSEnglishCompletionsGoMethods = map[string]bool{"english_completions_request": true}
@@ -1040,7 +1051,7 @@ var phase2DesktopSaveGoMethods = map[string]bool{
 
 // 既有合成 fixture 只注册每例关心的 echo/work 等方法，明确覆盖本批生产默认路由为 Rust；每例 Options 和环境变量仍优先，missing-handler 负例仍检查它们指定的未注册方法。生产默认的真实 svc 注册由外部包 phase2_first_routes_test.go 独立验证。
 func phase2FirstRustFixtureNew(fallback Fallback, opts Options) (*Router, error) {
-	routes := make(map[string]State, len(opts.Routes)+len(phase2FirstGoMethods)+len(phase2AndroidPureGoMethods)+len(phase2AllPureGoMethods)+len(phase2MobilePureGoMethods)+len(phase2AndroidPrefsGoMethods)+len(phase2MobilePrefsGoMethods)+len(phase2AndroidGoMethods)+len(phase2CommonPhrasesGoMethods)+len(phase2MobileCommonPhrasesGoMethods)+len(phase2MobileConversionGoMethods)+len(phase2MobileShuangpinGoMethods)+len(phase2MobileMarkdownGoMethods)+len(phase2MobileNoticeGoMethods)+len(phase2MobileWorldClockGoMethods)+len(phase2MobileTypingStatisticsGoMethods)+len(phase2HarmonyGoMethods)+len(phase2IOSAccountSettingsGoMethods)+len(phase2AndroidAccountSettingsGoMethods)+len(phase2AllPlatformGoMethods)+len(phase2CrossPlatformGoMethods)+len(phase2CloudSyncGoMethods)+len(phase2DictionaryGoMethods)+len(phase2PluginsGoMethods)+len(phase2EventsGoMethods)+len(phase2EngineGoMethods)+len(phase2DesktopGoMethods)+len(phase2IOSPersonalDictionaryRequestGoMethods)+len(phase2InputResourcePacksGoMethods)+len(phase2DesktopClipboardGoMethods)+len(phase2DesktopHandwritingGoMethods)+len(phase2DesktopAllHandwritingGoMethods)+len(phase2ClipboardGoMethods)+len(phase2MobileVoiceGoMethods)+len(phase2MobileParserGoMethods)+len(phase2MobileEndpointGoMethods)+len(phase2MobileCloudURLGoMethods)+len(phase2OhosTranslationPlanGoMethods)+len(phase2AndroidProviderGoMethods)+len(phase2AndroidPurePolicyGoMethods)+len(phase2MobileLanguageCycleGoMethods)+len(phase2AndroidHTTPGoMethods)+len(phase2AndroidIdentityGoMethods)+len(phase2ThemeGoMethods)+len(phase2MobileThemeGoMethods)+len(phase2CatalogGoMethods)+len(phase2LinuxGoMethods)+len(phase2LinuxCredentialGoMethods)+len(phase2MacGoMethods)+len(phase2WindowsGoMethods)+len(phase2DesktopSaveGoMethods))
+	routes := make(map[string]State, len(opts.Routes)+len(phase2FirstGoMethods)+len(phase2AndroidPureGoMethods)+len(phase2AllPureGoMethods)+len(phase2MobilePureGoMethods)+len(phase2AndroidPrefsGoMethods)+len(phase2MobilePrefsGoMethods)+len(phase2AndroidGoMethods)+len(phase2CommonPhrasesGoMethods)+len(phase2MobileCommonPhrasesGoMethods)+len(phase2MobileConversionGoMethods)+len(phase2MobileShuangpinGoMethods)+len(phase2MobileMarkdownGoMethods)+len(phase2MobileNoticeGoMethods)+len(phase2MobileWorldClockGoMethods)+len(phase2MobileTypingStatisticsGoMethods)+len(phase2HarmonyGoMethods)+len(phase2IOSAccountSettingsGoMethods)+len(phase2AndroidAccountSettingsGoMethods)+len(phase2AllPlatformGoMethods)+len(phase2CrossPlatformGoMethods)+len(phase2CloudSyncGoMethods)+len(phase2DictionaryGoMethods)+len(phase2PluginsGoMethods)+len(phase2EventsGoMethods)+len(phase2EngineGoMethods)+len(phase2DesktopGoMethods)+len(phase2IOSPersonalDictionaryRequestGoMethods)+len(phase2IOSPersonalDictionarySyncGoMethods)+len(phase2InputResourcePacksGoMethods)+len(phase2DesktopClipboardGoMethods)+len(phase2DesktopHandwritingGoMethods)+len(phase2DesktopAllHandwritingGoMethods)+len(phase2ClipboardGoMethods)+len(phase2MobileVoiceGoMethods)+len(phase2MobileParserGoMethods)+len(phase2MobileEndpointGoMethods)+len(phase2MobileCloudURLGoMethods)+len(phase2OhosTranslationPlanGoMethods)+len(phase2AndroidProviderGoMethods)+len(phase2AndroidPurePolicyGoMethods)+len(phase2MobileLanguageCycleGoMethods)+len(phase2AndroidHTTPGoMethods)+len(phase2AndroidIdentityGoMethods)+len(phase2ThemeGoMethods)+len(phase2MobileThemeGoMethods)+len(phase2CatalogGoMethods)+len(phase2LinuxGoMethods)+len(phase2LinuxCredentialGoMethods)+len(phase2MacGoMethods)+len(phase2WindowsGoMethods)+len(phase2DesktopSaveGoMethods))
 	for name := range phase2FirstGoMethods {
 		if _, ok := generated[name]; ok {
 			routes[name] = Rust
@@ -1337,6 +1348,11 @@ func phase2FirstRustFixtureNew(fallback Fallback, opts Options) (*Router, error)
 		}
 	}
 	for name := range phase2IOSPersonalDictionaryRequestGoMethods {
+		if _, ok := generated[name]; ok {
+			routes[name] = Rust
+		}
+	}
+	for name := range phase2IOSPersonalDictionarySyncGoMethods {
 		if _, ok := generated[name]; ok {
 			routes[name] = Rust
 		}
