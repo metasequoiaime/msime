@@ -251,6 +251,39 @@ func (e cgoPronunciationEngine) Pronunciation(request []byte, resources string) 
 	return json.RawMessage(C.GoBytes(unsafe.Pointer(out), C.int(C.strlen(out)))), nil
 }
 
+// EnglishCompletionsEngine 让 Go 路由复用 iOS 静态宿主库的英文补全查询。
+func (t *cgoTransport) EnglishCompletionsEngine() svc.EnglishCompletionsEngine {
+	return cgoEnglishCompletionsEngine{transport: t}
+}
+
+type cgoEnglishCompletionsEngine struct {
+	transport *cgoTransport
+}
+
+var _ svc.EnglishCompletionsEngine = cgoEnglishCompletionsEngine{}
+
+func (e cgoEnglishCompletionsEngine) EnglishCompletions(request []byte, resources string) (json.RawMessage, error) {
+	if e.transport.closed.Load() {
+		return nil, ErrClosed
+	}
+	requestPointer := C.CBytes(request)
+	defer C.free(requestPointer)
+	resourcesBytes := []byte(resources)
+	resourcesPointer := C.CBytes(resourcesBytes)
+	defer C.free(resourcesPointer)
+	out := C.msime_client_english_completions_request(
+		(*C.uint8_t)(requestPointer),
+		C.size_t(len(request)),
+		(*C.uint8_t)(resourcesPointer),
+		C.size_t(len(resourcesBytes)),
+	)
+	if out == nil {
+		return nil, errors.New("rust: msime_client_english_completions_request returned a null envelope")
+	}
+	defer C.msime_client_string_free(out)
+	return json.RawMessage(C.GoBytes(unsafe.Pointer(out), C.int(C.strlen(out)))), nil
+}
+
 // platformTransport is the iOS transport: cgo into the app's statically linked Rust core.
 func platformTransport(hostenv.Env, *core.Scope) (Transport, error) {
 	return &cgoTransport{}, nil

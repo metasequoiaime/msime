@@ -19,6 +19,7 @@ iOS 将 `english_completions_request` 默认切换到 Go，路由范围扩展为
 ## Consequences
 
 - iOS 复用 Go 的请求校验、响应信封和 Engine 适配器，异常时仍可按方法回退 Rust。
+- iOS 的 `cgoTransport` 通过 `msime_client_english_completions_request` 提供 `EnglishCompletionsEngine`，所以默认 Go 路由会调用既有 Rust Engine，而不会因依赖未注入返回 `engine_unavailable`。
 - 本切片不改变英文词库、候选排序、Android 路由或 iOS Swift 调用协议。
 - 本机未完成 iOS 宿主真机或模拟器验收。Go 的 iOS 标记定向路由测试通过，完整 iOS 标记测试受本机 purego 的信号栈限制，需在 CI 或具备对应工具链的环境补跑。
 
@@ -31,3 +32,5 @@ iOS 将 `english_completions_request` 默认切换到 Go，路由范围扩展为
 - `GODEBUG=asyncpreemptoff=1 GOTOOLCHAIN=go1.27.4 go test -tags=ios ./core/router -run '^TestIOSEnglishCompletionsRouteUsesGoAndCanRollBack$' -count=1 -v`
 - `npm run verify-notes`
 - `git diff --check`
+- `go test ./apps/settings-nsgo/internal/rust ./core/svc ./core/router`
+- `go test -tags=ios ./apps/settings-nsgo/internal/rust -run TestDoesNotExist` 未完成链接，因本机未链接 iOS 的 `libmsime_host_api.a`，报告为缺少 `msime_client_*` 符号。
