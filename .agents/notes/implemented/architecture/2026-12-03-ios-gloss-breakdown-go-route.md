@@ -19,6 +19,7 @@ iOS 将 `gloss_breakdown_request` 默认切换到 Go，路由范围扩展为 `da
 ## Consequences
 
 - iOS 复用 Go 的请求边界、资源限制和 Engine 适配器，异常时仍可按方法回退 Rust。
+- iOS 的 `cgoTransport` 通过 `msime_client_gloss_breakdown_request` 提供 `GlossBreakdownEngine`，所以默认 Go 路由会调用既有 Rust Engine，而不会因依赖未注入返回 `engine_unavailable`。
 - 本切片不改变拆词数据库、候选翻译协议、Android 路由或 iOS 宿主调用协议。
 - 本机未完成 iOS 宿主真机或模拟器验收。Go 的 iOS 标记定向路由测试作为本地覆盖，宿主验收需在具备对应环境时补跑。
 
@@ -31,3 +32,5 @@ iOS 将 `gloss_breakdown_request` 默认切换到 Go，路由范围扩展为 `da
 - `GODEBUG=asyncpreemptoff=1 GOTOOLCHAIN=go1.27.4 go test -tags=ios ./core/router -run '^TestIOSGlossBreakdownRouteUsesGoAndCanRollBack$' -count=1 -v`
 - `npm run verify-notes`
 - `git diff --check`
+- `go test ./apps/settings-nsgo/internal/rust ./core/svc ./core/router`
+- `go test -tags=ios ./apps/settings-nsgo/internal/rust -run TestDoesNotExist` 未完成链接，因本机未链接 iOS 的 `libmsime_host_api.a`，报告为缺少 `msime_client_*` 符号。
