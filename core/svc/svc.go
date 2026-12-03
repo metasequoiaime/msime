@@ -68,6 +68,8 @@ type Deps struct {
 	CommunityEngine CommunityEngine
 	// CloudDictionaryEngine 提供移动宿主的云词库原生边界 ABI。
 	CloudDictionaryEngine CloudDictionaryEngine
+	// CloudSyncEngine 提供移动宿主的云同步编排原生边界 ABI。
+	CloudSyncEngine CloudSyncEngine
 	// WubiCodesEngine 提供 Engine 的只读五笔查码。
 	WubiCodesEngine WubiCodesEngine
 	// DictionaryRequestEngine 提供 dictionary 读取原语与请求范围的共享租约。
@@ -229,6 +231,11 @@ type CommunityEngine interface {
 // CloudDictionaryEngine 是宿主对云词库请求的窄 ABI。
 type CloudDictionaryEngine interface {
 	CloudDictionary(request []byte) ([]byte, error)
+}
+
+// CloudSyncEngine 是宿主对云同步运行与提交请求的窄 ABI。
+type CloudSyncEngine interface {
+	CloudSync(request []byte) ([]byte, error)
 }
 
 // WubiCodesEngine 是 settings_dictionary 的 Engine 五笔查码边界。
