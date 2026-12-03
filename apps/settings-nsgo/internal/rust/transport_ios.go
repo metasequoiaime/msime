@@ -100,6 +100,29 @@ type cgoSnapshotVersionReader struct {
 	transport *cgoTransport
 }
 
+// SnapshotQueueEngine 将需要 native 回调的 process 请求整体交给 iOS 宿主库，避免在 Go 中伪造快照准备状态。
+func (t *cgoTransport) SnapshotQueueEngine() svc.SnapshotQueueEngine {
+	return cgoSnapshotQueueEngine{transport: t}
+}
+
+type cgoSnapshotQueueEngine struct{ transport *cgoTransport }
+
+var _ svc.SnapshotQueueEngine = cgoSnapshotQueueEngine{}
+
+func (e cgoSnapshotQueueEngine) SnapshotQueue(request []byte) ([]byte, error) {
+	if e.transport.closed.Load() {
+		return nil, ErrClosed
+	}
+	requestPointer := C.CBytes(request)
+	defer C.free(requestPointer)
+	out := C.msime_client_snapshot_queue((*C.uint8_t)(requestPointer), C.size_t(len(request)))
+	if out == nil {
+		return nil, errors.New("rust: msime_client_snapshot_queue returned a null envelope")
+	}
+	defer C.msime_client_string_free(out)
+	return C.GoBytes(unsafe.Pointer(out), C.int(C.strlen(out))), nil
+}
+
 var _ svc.SnapshotVersionReader = cgoSnapshotVersionReader{}
 
 func (r cgoSnapshotVersionReader) PreviewLocalVersion(options []byte) (string, error) {

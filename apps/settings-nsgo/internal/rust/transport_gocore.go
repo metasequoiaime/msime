@@ -22,6 +22,7 @@ type gocoreSetup struct {
 	personalDictionaryEngine   svc.PersonalDictionaryEngine
 	maintenance                func(string, string, time.Duration) (io.Closer, error)
 	snapshotProcessor          svc.SnapshotProcessor
+	snapshotQueueEngine        svc.SnapshotQueueEngine
 	snapshotVersionReader      svc.SnapshotVersionReader
 	translationGlossSaver      svc.TranslationGlossSaver
 	candidateGlossProcessor    svc.CandidateGlossProcessor
@@ -43,6 +44,7 @@ type gocoreSetup struct {
 func gocoreOptions(setup gocoreSetup) router.Options {
 	d := &svc.Deps{Network: netx.NewService(netx.Options{}), DictionaryValidationEngine: setup.dictionaryValidationEngine, PersonalDictionaryEngine: setup.personalDictionaryEngine, AcquireMaintenanceLease: setup.maintenance, WubiCodesEngine: setup.wubiCodesEngine, DictionaryRequestEngine: setup.dictionaryRequestEngine, E2ECodec: setup.e2eCodec, VoiceHotwordsEngine: setup.voiceHotwordsEngine}
 	d.SnapshotProcessor = setup.snapshotProcessor
+	d.SnapshotQueueEngine = setup.snapshotQueueEngine
 	d.SnapshotVersionReader = setup.snapshotVersionReader
 	d.DictionaryMutationEngine = setup.dictionaryMutationEngine
 	d.ScriptModuleValidator = setup.scriptModuleValidator

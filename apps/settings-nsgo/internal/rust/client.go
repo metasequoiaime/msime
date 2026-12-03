@@ -174,6 +174,11 @@ func gocoreOpen(ctx context.Context, graph Poster, env hostenv.Env, graphID uint
 		setup.snapshotProcessor = source.SnapshotProcessor()
 	}
 	if source, ok := t.(interface {
+		SnapshotQueueEngine() svc.SnapshotQueueEngine
+	}); ok {
+		setup.snapshotQueueEngine = source.SnapshotQueueEngine()
+	}
+	if source, ok := t.(interface {
 		SnapshotVersionReader() svc.SnapshotVersionReader
 	}); ok {
 		setup.snapshotVersionReader = source.SnapshotVersionReader()
