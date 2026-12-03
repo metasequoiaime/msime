@@ -180,7 +180,7 @@
     "resource_pack_verify": {"state": "go", "goos": ["darwin", "linux", "windows", "android"]},
     "resource_packs": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios"]},
     "restore_default_preferences": {"state": "go", "goos": ["darwin", "linux", "windows", "ios"]},
-    "save_preferences": {"state": "go", "goos": ["darwin", "linux", "windows"]},
+    "save_preferences": {"state": "go", "goos": ["darwin", "linux", "windows", "ios"]},
     "settings.builtin_shuangpin_table": {"state": "go", "goos": ["darwin", "linux", "windows"]},
     "settings.export_personal_vocabulary": {"state": "go", "goos": ["darwin", "linux", "windows"]},
     "settings.host_capabilities": {"state": "go", "goos": ["darwin", "linux", "windows"]},

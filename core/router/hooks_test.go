@@ -184,7 +184,7 @@ func TestGeneratedTableKeepsMobileRustExceptPlatformMigrations(t *testing.T) {
 			}
 			continue
 		}
-		if name == "recover_preferences" || name == "repair_preferences" || name == "restore_default_preferences" {
+		if name == "recover_preferences" || name == "repair_preferences" || name == "restore_default_preferences" || name == "save_preferences" {
 			if rt.On("ios") != Go || rt.On("android") != Rust || rt.On("ohos") != Rust || rt.On("darwin") != Go || rt.On("linux") != Go || rt.On("windows") != Go {
 				t.Errorf("%s has unexpected restore preferences routes", name)
 			}
