@@ -239,7 +239,7 @@ var generated = map[string]Route{
 	"voice_credential_issue":                     {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
 	"voice_endpoint_issue":                       {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
 	"voice_hotword_correct":                      {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
-	"voice_hotwords":                             {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},
+	"voice_hotwords":                             {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios"}},
 	"voice_local_model_cancel":                   {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios"}},
 	"voice_local_model_install":                  {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios"}},
 	"voice_local_model_remove":                   {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios"}},

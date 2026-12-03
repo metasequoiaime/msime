@@ -237,7 +237,7 @@
     "voice_credential_issue": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios", "ohos"]},
     "voice_endpoint_issue": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios", "ohos"]},
     "voice_hotword_correct": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios", "ohos"]},
-    "voice_hotwords": {"state": "go", "goos": ["darwin", "linux", "windows", "android"]},
+    "voice_hotwords": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios"]},
     "voice_local_model_cancel": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios"]},
     "voice_local_model_install": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios"]},
     "voice_local_model_remove": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios"]},
