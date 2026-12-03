@@ -33,7 +33,7 @@ var generated = map[string]Route{
 	"candidate_color_update":                     {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios"}},
 	"candidate_gloss_request":                    {State: Go, GOOS: []string{"darwin", "linux", "windows"}},
 	"candidate_skin_editor":                      {State: Go, GOOS: []string{"darwin", "linux", "windows"}},
-	"capture_clipboard_history":                  {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},
+	"capture_clipboard_history":                  {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios"}},
 	"check_toggle_hotkey":                        {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
 	"client_agent":                               {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},
 	"cloud_clipboard_e2e":                        {State: Go, GOOS: []string{"darwin", "linux", "windows"}},

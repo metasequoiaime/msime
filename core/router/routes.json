@@ -31,7 +31,7 @@
     "candidate_color_update": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios"]},
     "candidate_gloss_request": {"state": "go", "goos": ["darwin", "linux", "windows"]},
     "candidate_skin_editor": {"state": "go", "goos": ["darwin", "linux", "windows"]},
-    "capture_clipboard_history": {"state": "go", "goos": ["darwin", "linux", "windows", "android"]},
+    "capture_clipboard_history": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios"]},
     "check_toggle_hotkey": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios", "ohos"]},
     "client_agent": {"state": "go", "goos": ["darwin", "linux", "windows", "android"]},
     "cloud_clipboard_e2e": {"state": "go", "goos": ["darwin", "linux", "windows"]},
