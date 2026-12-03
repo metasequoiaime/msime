@@ -157,6 +157,34 @@ func (e cgoGlossBreakdownEngine) GlossBreakdown(request []byte, resources string
 	return json.RawMessage(C.GoBytes(unsafe.Pointer(out), C.int(C.strlen(out)))), nil
 }
 
+// LearnedTranslationEngine 让 Go 路由复用 iOS 静态宿主库的已学习释义存取。
+func (t *cgoTransport) LearnedTranslationEngine() svc.LearnedTranslationEngine {
+	return cgoLearnedTranslationEngine{transport: t}
+}
+
+type cgoLearnedTranslationEngine struct {
+	transport *cgoTransport
+}
+
+var _ svc.LearnedTranslationEngine = cgoLearnedTranslationEngine{}
+
+func (e cgoLearnedTranslationEngine) LearnedTranslation(request []byte) (json.RawMessage, error) {
+	if e.transport.closed.Load() {
+		return nil, ErrClosed
+	}
+	requestPointer := C.CBytes(request)
+	defer C.free(requestPointer)
+	out := C.msime_client_learned_translation_request(
+		(*C.uint8_t)(requestPointer),
+		C.size_t(len(request)),
+	)
+	if out == nil {
+		return nil, errors.New("rust: msime_client_learned_translation_request returned a null envelope")
+	}
+	defer C.msime_client_string_free(out)
+	return json.RawMessage(C.GoBytes(unsafe.Pointer(out), C.int(C.strlen(out)))), nil
+}
+
 // platformTransport is the iOS transport: cgo into the app's statically linked Rust core.
 func platformTransport(hostenv.Env, *core.Scope) (Transport, error) {
 	return &cgoTransport{}, nil
