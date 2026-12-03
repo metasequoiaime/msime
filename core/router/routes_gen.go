@@ -244,7 +244,7 @@ var generated = map[string]Route{
 	"voice_local_model_install":                  {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios"}},
 	"voice_local_model_remove":                   {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios"}},
 	"voice_local_models":                         {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios"}},
-	"voice_model_setting_check":                  {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},
+	"voice_model_setting_check":                  {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios"}},
 	"voice_normalize_numbers":                    {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
 	"voice_provider_cancel":                      {State: Go, GOOS: []string{"linux"}},
 	"voice_provider_catalog":                     {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios"}},

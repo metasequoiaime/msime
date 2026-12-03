@@ -194,6 +194,10 @@ func TestGeneratedTableRoutesOnlyFirstPureMethodsToGo(t *testing.T) {
 			if rt.State != Go || len(rt.GOOS) != 5 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "android" || rt.GOOS[4] != "ohos" {
 				t.Errorf("%s route = %+v", name, rt)
 			}
+		} else if phase2IOSVoiceModelSettingGoMethods[name] {
+			if rt.State != Go || len(rt.GOOS) != 5 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "android" || rt.GOOS[4] != "ios" {
+				t.Errorf("%s route = %+v", name, rt)
+			}
 		} else if phase2ClipboardGoMethods[name] || phase2AndroidProviderGoMethods[name] || phase2AndroidPurePolicyGoMethods[name] || phase2AndroidHTTPGoMethods[name] || phase2AndroidIdentityGoMethods[name] {
 			if rt.State != Go || len(rt.GOOS) != 4 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "android" {
 				t.Errorf("%s route = %+v", name, rt)
@@ -573,8 +577,10 @@ var phase2ClipboardGoMethods = map[string]bool{
 }
 
 var phase2AndroidProviderGoMethods = map[string]bool{
-	"ai_provider_update": true, "doubao_auth_headers": true, "voice_model_setting_check": true, "voice_provider_update": true, "voice_websocket_endpoint": true,
+	"ai_provider_update": true, "doubao_auth_headers": true, "voice_provider_update": true, "voice_websocket_endpoint": true,
 }
+
+var phase2IOSVoiceModelSettingGoMethods = map[string]bool{"voice_model_setting_check": true}
 
 var phase2MobileParserGoMethods = map[string]bool{
 	"format_translation_gloss": true, "parse_ai_response": true, "parse_ai_translation_response": true, "parse_custom_translation_response": true, "parse_niutrans_translation_response": true, "parse_tencent_translation_response": true,
@@ -976,6 +982,11 @@ func phase2FirstRustFixtureNew(fallback Fallback, opts Options) (*Router, error)
 		}
 	}
 	for name := range phase2AndroidProviderGoMethods {
+		if _, ok := generated[name]; ok {
+			routes[name] = Rust
+		}
+	}
+	for name := range phase2IOSVoiceModelSettingGoMethods {
 		if _, ok := generated[name]; ok {
 			routes[name] = Rust
 		}

@@ -242,7 +242,7 @@
     "voice_local_model_install": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios"]},
     "voice_local_model_remove": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios"]},
     "voice_local_models": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios"]},
-    "voice_model_setting_check": {"state": "go", "goos": ["darwin", "linux", "windows", "android"]},
+    "voice_model_setting_check": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios"]},
     "voice_normalize_numbers": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios", "ohos"]},
     "voice_provider_cancel": {"state": "go", "goos": ["linux"]},
     "voice_provider_catalog": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios"]},
