@@ -29,3 +29,5 @@ Engine 保持主词库读取的唯一所有者，Go 不直接打开数据库。A
 - `git diff --check`
 
 本篇的桌面 Engine fallback 事实由[桌面 Engine 查询移除 Rust 回退](2026-11-21-engine-query-fallback-removal.md)取代，Engine ABI 和数据所有权决定仍然有效。
+
+iOS 后续切换到 Go 的范围见[2026-12-03 iOS 汉字词条预览入口迁移](2026-12-03-ios-dictionary-hans-go-route.md)。
