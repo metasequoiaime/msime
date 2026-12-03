@@ -209,7 +209,7 @@
     "support.app_info": {"state": "go", "goos": ["darwin", "linux", "windows"]},
     "telemetry_begin": {"state": "go", "goos": ["darwin", "linux", "windows"]},
     "telemetry_clear": {"state": "go", "goos": ["darwin", "linux", "windows"]},
-    "telemetry_consent": {"state": "go", "goos": ["darwin", "linux", "windows"]},
+    "telemetry_consent": {"state": "go", "goos": ["darwin", "linux", "windows", "ios"]},
     "telemetry_end": {"state": "go", "goos": ["darwin", "linux", "windows"]},
     "telemetry_flush": {"state": "go", "goos": ["darwin", "linux", "windows"]},
     "telemetry_record_crash": {"state": "go", "goos": ["darwin", "linux", "windows"]},
