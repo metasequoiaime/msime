@@ -12,8 +12,8 @@ import (
 )
 
 func TestKeyboardSkinDesignRouteUsesGoAndCanRollBack(t *testing.T) {
-	if runtime.GOOS != "darwin" && runtime.GOOS != "linux" && runtime.GOOS != "windows" {
-		t.Skip("desktop route test")
+	if runtime.GOOS != "darwin" && runtime.GOOS != "linux" && runtime.GOOS != "windows" && runtime.GOOS != "ios" {
+		t.Skip("desktop and iOS route test")
 	}
 	methodCore := wire.New(wire.Options{})
 	defer methodCore.Close()
