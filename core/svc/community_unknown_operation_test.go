@@ -5,6 +5,24 @@ import (
 	"testing"
 )
 
+type communityEngineFake struct {
+	answer []byte
+	calls  int
+}
+
+func (f *communityEngineFake) Community([]byte) ([]byte, error) {
+	f.calls++
+	return f.answer, nil
+}
+
+func TestCommunityUsesNativeEngineBoundary(t *testing.T) {
+	fake := &communityEngineFake{answer: []byte(`{"ok":true,"value":{"native":true}}`)}
+	answer := communityCall(&Request{Ctx: context.Background(), Method: "community", Params: []byte(`{"session_store":7,"action":{"operation":"candidate_skin_list"}}`)}, &Deps{CommunityEngine: fake})
+	if string(answer) != string(fake.answer) || fake.calls != 1 {
+		t.Fatalf("answer=%s calls=%d", answer, fake.calls)
+	}
+}
+
 func TestCommunityUnknownOperationDoesNotFallBackToRust(t *testing.T) {
 	fallback := &pluginsRemoveRustRecorder{}
 	raw := communityCall(&Request{Ctx: context.Background(), Method: "community", Params: []byte(`{"directory":"/synthetic","action":{"operation":"synthetic_unknown"}}`)}, &Deps{Rust: fallback})
