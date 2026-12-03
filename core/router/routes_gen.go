@@ -136,7 +136,7 @@ var generated = map[string]Route{
 	"macos.shuangpin_keymap_legacy":              {State: Go, GOOS: []string{"darwin"}},
 	"markdown_to_html":                           {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
 	"mcp_install":                                {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},
-	"mcp_status":                                 {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},
+	"mcp_status":                                 {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios"}},
 	"migrate_android_key_layout":                 {State: Go, GOOS: []string{"android"}},
 	"mobile_clipboard_history":                   {State: Go, GOOS: []string{"android"}},
 	"mobile_voice_configuration":                 {State: Go, GOOS: []string{"android"}},

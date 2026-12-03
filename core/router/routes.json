@@ -134,7 +134,7 @@
     "macos.shuangpin_keymap_legacy": {"state": "go", "goos": ["darwin"]},
     "markdown_to_html": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios", "ohos"]},
     "mcp_install": {"state": "go", "goos": ["darwin", "linux", "windows", "android"]},
-    "mcp_status": {"state": "go", "goos": ["darwin", "linux", "windows", "android"]},
+    "mcp_status": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios"]},
     "migrate_android_key_layout": {"state": "go", "goos": ["android"]},
     "mobile_clipboard_history": {"state": "go", "goos": ["android"]},
     "mobile_voice_configuration": {"state": "go", "goos": ["android"]},
