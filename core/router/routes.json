@@ -164,7 +164,7 @@
     "providers.ai_test": {"state": "go", "goos": ["darwin", "windows"]},
     "providers.test_api_credential": {"state": "go", "goos": ["darwin", "windows"]},
     "read_aloud_text": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios", "ohos"]},
-    "recover_preferences": {"state": "go", "goos": ["darwin", "linux", "windows"]},
+    "recover_preferences": {"state": "go", "goos": ["darwin", "linux", "windows", "ios"]},
     "relay_cloud_clipboard": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios", "ohos"]},
     "relay_cloud_clipboard_exchange": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios", "ohos"]},
     "remove_clipboard_history": {"state": "go", "goos": ["darwin", "linux", "windows", "android"]},

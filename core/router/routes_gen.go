@@ -166,7 +166,7 @@ var generated = map[string]Route{
 	"providers.ai_test":                          {State: Go, GOOS: []string{"darwin", "windows"}},
 	"providers.test_api_credential":              {State: Go, GOOS: []string{"darwin", "windows"}},
 	"read_aloud_text":                            {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
-	"recover_preferences":                        {State: Go, GOOS: []string{"darwin", "linux", "windows"}},
+	"recover_preferences":                        {State: Go, GOOS: []string{"darwin", "linux", "windows", "ios"}},
 	"relay_cloud_clipboard":                      {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
 	"relay_cloud_clipboard_exchange":             {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
 	"remove_clipboard_history":                   {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},

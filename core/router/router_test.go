@@ -214,7 +214,7 @@ func TestGeneratedTableRoutesOnlyFirstPureMethodsToGo(t *testing.T) {
 			if rt.State != Go || len(rt.GOOS) != 4 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "ohos" {
 				t.Errorf("%s route = %+v", name, rt)
 			}
-		} else if phase2IOSPreferenceRestoreGoMethods[name] {
+		} else if phase2IOSPreferenceRecoveryGoMethods[name] || phase2IOSPreferenceRestoreGoMethods[name] {
 			if rt.State != Go || len(rt.GOOS) != 4 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "ios" {
 				t.Errorf("%s route = %+v", name, rt)
 			}
@@ -567,6 +567,8 @@ var phase2ProvidersCredentialGoMethods = map[string]bool{"providers.test_api_cre
 var phase2AccountChatGoMethods = map[string]bool{"account_chat_cancel": true, "account_chat_stream": true}
 
 var phase2IOSLoadPreferencesGoMethods = map[string]bool{"load_preferences": true, "try_load_preferences": true}
+
+var phase2IOSPreferenceRecoveryGoMethods = map[string]bool{"recover_preferences": true}
 
 var phase2IOSPreferenceRestoreGoMethods = map[string]bool{"restore_default_preferences": true}
 
@@ -966,6 +968,11 @@ func phase2FirstRustFixtureNew(fallback Fallback, opts Options) (*Router, error)
 		}
 	}
 	for name := range phase2IOSPreferenceRestoreGoMethods {
+		if _, ok := generated[name]; ok {
+			routes[name] = Rust
+		}
+	}
+	for name := range phase2IOSPreferenceRecoveryGoMethods {
 		if _, ok := generated[name]; ok {
 			routes[name] = Rust
 		}
