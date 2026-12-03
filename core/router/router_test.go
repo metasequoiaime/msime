@@ -138,6 +138,10 @@ func TestGeneratedTableRoutesOnlyFirstPureMethodsToGo(t *testing.T) {
 			if rt.State != Go || len(rt.GOOS) != 4 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "android" {
 				t.Errorf("%s route = %+v", name, rt)
 			}
+		} else if phase2IOSVoiceCatalogGoMethods[name] {
+			if rt.State != Go || len(rt.GOOS) != 5 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "android" || rt.GOOS[4] != "ios" {
+				t.Errorf("%s route = %+v", name, rt)
+			}
 		} else if phase2MobileThemeGoMethods[name] {
 			if rt.State != Go || len(rt.GOOS) != 6 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "android" || rt.GOOS[4] != "ios" || rt.GOOS[5] != "ohos" {
 				t.Errorf("%s route = %+v", name, rt)
@@ -581,8 +585,10 @@ var phase2MobileThemeGoMethods = map[string]bool{
 }
 
 var phase2CatalogGoMethods = map[string]bool{
-	"ai_provider_catalog": true, "voice_provider_catalog": true,
+	"ai_provider_catalog": true,
 }
+
+var phase2IOSVoiceCatalogGoMethods = map[string]bool{"voice_provider_catalog": true}
 
 var phase2LinuxGoMethods = map[string]bool{
 	"update_background_check":   true,
@@ -962,6 +968,11 @@ func phase2FirstRustFixtureNew(fallback Fallback, opts Options) (*Router, error)
 		}
 	}
 	for name := range phase2CatalogGoMethods {
+		if _, ok := generated[name]; ok {
+			routes[name] = Rust
+		}
+	}
+	for name := range phase2IOSVoiceCatalogGoMethods {
 		if _, ok := generated[name]; ok {
 			routes[name] = Rust
 		}

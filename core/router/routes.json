@@ -245,7 +245,7 @@
     "voice_model_setting_check": {"state": "go", "goos": ["darwin", "linux", "windows", "android"]},
     "voice_normalize_numbers": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios", "ohos"]},
     "voice_provider_cancel": {"state": "go", "goos": ["linux"]},
-    "voice_provider_catalog": {"state": "go", "goos": ["darwin", "linux", "windows", "android"]},
+    "voice_provider_catalog": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios"]},
     "voice_provider_request": {"state": "go", "goos": ["linux"]},
     "voice_provider_stop": {"state": "go", "goos": ["linux"]},
     "voice_provider_update": {"state": "go", "goos": ["darwin", "linux", "windows", "android"]},
