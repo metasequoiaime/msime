@@ -9,6 +9,24 @@ import (
 	"msime/core/wire"
 )
 
+type commonPhrasesNativeFake struct {
+	answer []byte
+	calls  int
+}
+
+func (f *commonPhrasesNativeFake) CommonPhrases([]byte) ([]byte, error) {
+	f.calls++
+	return f.answer, nil
+}
+
+func TestCommonPhrasesUsesNativeBoundaryWhenAvailable(t *testing.T) {
+	fake := &commonPhrasesNativeFake{answer: []byte(`{"ok":true,"value":{"native":true}}`)}
+	answer := commonPhrases(&Request{Method: "common_phrases", Params: []byte(`{"directory":"/synthetic","action":{"operation":"load"}}`)}, &Deps{CommonPhrasesEngine: fake})
+	if string(answer) != string(fake.answer) || fake.calls != 1 {
+		t.Fatalf("answer=%s calls=%d", answer, fake.calls)
+	}
+}
+
 func TestCommonPhrasesHandlerPersistsAndReportsStableErrors(t *testing.T) {
 	directory := t.TempDir()
 	callRaw := func(params map[string]any) map[string]any {

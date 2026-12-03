@@ -39,13 +39,20 @@ type commonPhrasesAction struct {
 
 func init() { addArea("common_phrases", commonPhrasesRegister) }
 
-func commonPhrasesRegister(c *wire.Core, _ *Deps) {
-	Handle(c, Spec{Name: "common_phrases", Shape: wire.ShapeBuf, Args: []wire.Arg{{Name: "request", Enc: wire.EncJSON}}}, commonPhrases)
+func commonPhrasesRegister(c *wire.Core, d *Deps) {
+	Handle(c, Spec{Name: "common_phrases", Shape: wire.ShapeBuf, Args: []wire.Arg{{Name: "request", Enc: wire.EncJSON}}}, func(r *Request) []byte { return commonPhrases(r, d) })
 }
 
-func commonPhrases(r *Request) []byte {
+func commonPhrases(r *Request, d ...*Deps) []byte {
 	if len(r.Params) > commonPhrasesRequestLimit {
 		return Err("common_phrases_invalid", nil)
+	}
+	if len(d) > 0 && d[0] != nil && d[0].CommonPhrasesEngine != nil {
+		answer, err := d[0].CommonPhrasesEngine.CommonPhrases(r.Params)
+		if err != nil {
+			return Err("common_phrases_io", nil)
+		}
+		return answer
 	}
 	var request commonPhrasesRequest
 	if sjson.Unmarshal(r.Params, &request) != nil || request.Directory == nil || len(request.Action) == 0 {

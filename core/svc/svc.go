@@ -74,6 +74,8 @@ type Deps struct {
 	AccountGlossEngine AccountGlossEngine
 	// AccountNameEngine 提供移动宿主的昵称规范化原生边界 ABI。
 	AccountNameEngine AccountNameEngine
+	// CommonPhrasesEngine 提供移动宿主的常用语存储原生边界 ABI。
+	CommonPhrasesEngine CommonPhrasesEngine
 	// WubiCodesEngine 提供 Engine 的只读五笔查码。
 	WubiCodesEngine WubiCodesEngine
 	// DictionaryRequestEngine 提供 dictionary 读取原语与请求范围的共享租约。
@@ -250,6 +252,11 @@ type AccountGlossEngine interface {
 // AccountNameEngine 是宿主对昵称草稿纯计算的窄 ABI。
 type AccountNameEngine interface {
 	AccountName(request []byte) ([]byte, error)
+}
+
+// CommonPhrasesEngine 是宿主对常用语请求的窄 ABI。
+type CommonPhrasesEngine interface {
+	CommonPhrases(request []byte) ([]byte, error)
 }
 
 // WubiCodesEngine 是 settings_dictionary 的 Engine 五笔查码边界。
