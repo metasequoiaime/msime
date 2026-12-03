@@ -406,6 +406,10 @@ func TestGeneratedTableRoutesOnlyFirstPureMethodsToGo(t *testing.T) {
 			if rt.State != Go || len(rt.GOOS) != 5 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "android" || rt.GOOS[4] != "ios" {
 				t.Errorf("%s route = %+v", name, rt)
 			}
+		} else if phase2IOSSnapshotQueueGoMethods[name] {
+			if rt.State != Go || len(rt.GOOS) != 5 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "android" || rt.GOOS[4] != "ios" {
+				t.Errorf("%s route = %+v", name, rt)
+			}
 		} else if phase2IOSSnapshotInspectGoMethods[name] {
 			if rt.State != Go || len(rt.GOOS) != 5 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "android" || rt.GOOS[4] != "ios" {
 				t.Errorf("%s route = %+v", name, rt)
@@ -933,8 +937,9 @@ var phase2IOSSkinToolbarImageGoMethods = map[string]bool{"skin_toolbar_image_lay
 
 var phase2IOSSnapshotInspectGoMethods = map[string]bool{"snapshot_inspect": true}
 
+var phase2IOSSnapshotQueueGoMethods = map[string]bool{"snapshot_queue": true}
+
 var phase2AllPlatformGoMethods = map[string]bool{
-	"snapshot_queue":                      true,
 	"snapshot_version":                    true,
 	"skin_catalog":                        true,
 	"dictionary_scel_text":                true,
@@ -1070,6 +1075,11 @@ func phase2FirstRustFixtureNew(fallback Fallback, opts Options) (*Router, error)
 		}
 	}
 	for name := range phase2MobileCommonPhrasesGoMethods {
+		if _, ok := generated[name]; ok {
+			routes[name] = Rust
+		}
+	}
+	for name := range phase2IOSSnapshotQueueGoMethods {
 		if _, ok := generated[name]; ok {
 			routes[name] = Rust
 		}

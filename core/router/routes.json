@@ -203,7 +203,7 @@
     "skin_toolbar_image_layout": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios"]},
     "skin_toolbar_stylesheet": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios"]},
     "snapshot_inspect": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios"]},
-    "snapshot_queue": {"state": "go", "goos": ["darwin", "linux", "windows", "android"]},
+    "snapshot_queue": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios"]},
     "snapshot_restore": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios", "ohos"]},
     "snapshot_version": {"state": "go", "goos": ["darwin", "linux", "windows", "android"]},
     "support.app_info": {"state": "go", "goos": ["darwin", "linux", "windows"]},
