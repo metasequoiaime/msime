@@ -204,6 +204,11 @@ func gocoreOpen(ctx context.Context, graph Poster, env hostenv.Env, graphID uint
 		setup.cloudSync = source.CloudSyncEngine()
 	}
 	if source, ok := t.(interface {
+		AccountGlossEngine() svc.AccountGlossEngine
+	}); ok {
+		setup.accountGloss = source.AccountGlossEngine()
+	}
+	if source, ok := t.(interface {
 		DictionaryMutationEngine() svc.DictionaryMutationEngine
 	}); ok {
 		setup.dictionaryMutationEngine = source.DictionaryMutationEngine()
