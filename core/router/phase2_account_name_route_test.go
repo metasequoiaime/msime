@@ -12,7 +12,7 @@ import (
 )
 
 func TestAccountNameRouteUsesGoAndCanRollBack(t *testing.T) {
-	if runtime.GOOS != "darwin" && runtime.GOOS != "linux" && runtime.GOOS != "windows" {
+	if runtime.GOOS != "darwin" && runtime.GOOS != "linux" && runtime.GOOS != "windows" && runtime.GOOS != "ios" {
 		t.Skip("desktop route test")
 	}
 	methodCore := wire.New(wire.Options{})

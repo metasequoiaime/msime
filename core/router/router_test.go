@@ -202,6 +202,10 @@ func TestGeneratedTableRoutesOnlyFirstPureMethodsToGo(t *testing.T) {
 			if rt.State != Go || len(rt.GOOS) != 5 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "android" || rt.GOOS[4] != "ios" {
 				t.Errorf("%s route = %+v", name, rt)
 			}
+		} else if phase2IOSAccountNameGoMethods[name] {
+			if rt.State != Go || len(rt.GOOS) != 5 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "android" || rt.GOOS[4] != "ios" {
+				t.Errorf("%s route = %+v", name, rt)
+			}
 		} else if phase2ClipboardGoMethods[name] || phase2AndroidProviderGoMethods[name] || phase2AndroidPurePolicyGoMethods[name] || phase2AndroidHTTPGoMethods[name] || phase2AndroidIdentityGoMethods[name] {
 			if rt.State != Go || len(rt.GOOS) != 4 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "android" {
 				t.Errorf("%s route = %+v", name, rt)
@@ -635,8 +639,10 @@ var phase2AndroidHTTPGoMethods = map[string]bool{
 }
 
 var phase2AndroidIdentityGoMethods = map[string]bool{
-	"account_name": true, "client_agent": true,
+	"client_agent": true,
 }
+
+var phase2IOSAccountNameGoMethods = map[string]bool{"account_name": true}
 
 var phase2ThemeGoMethods = map[string]bool{
 	"app_theme_catalog": true, "resolve_app_theme": true, "resolve_theme": true, "skin_resource": true, "skin_toolbar_image_layout": true, "skin_toolbar_stylesheet": true, "theme_catalog": true,
@@ -1079,6 +1085,11 @@ func phase2FirstRustFixtureNew(fallback Fallback, opts Options) (*Router, error)
 		}
 	}
 	for name := range phase2AndroidHTTPGoMethods {
+		if _, ok := generated[name]; ok {
+			routes[name] = Rust
+		}
+	}
+	for name := range phase2IOSAccountNameGoMethods {
 		if _, ok := generated[name]; ok {
 			routes[name] = Rust
 		}
