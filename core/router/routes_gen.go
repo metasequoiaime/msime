@@ -223,7 +223,7 @@ var generated = map[string]Route{
 	"toggle_hotkey_chords":                       {State: Go, GOOS: []string{"darwin", "linux", "android", "ios", "ohos"}},
 	"touch_quick_symbols":                        {State: Go, GOOS: []string{"darwin", "linux", "android", "ios", "ohos"}},
 	"translation_endpoint_issue":                 {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
-	"translation_gloss_save":                     {State: Go, GOOS: []string{"darwin", "linux", "windows"}},
+	"translation_gloss_save":                     {State: Go, GOOS: []string{"darwin", "linux", "windows", "ios"}},
 	"translation_provider_request":               {State: Go, GOOS: []string{"linux"}},
 	"try_load_preferences":                       {State: Go, GOOS: []string{"darwin", "linux", "windows", "ios"}},
 	"typing_statistics":                          {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},

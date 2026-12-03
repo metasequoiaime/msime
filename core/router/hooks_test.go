@@ -136,6 +136,12 @@ func TestGeneratedTableKeepsMobileRustExceptPlatformMigrations(t *testing.T) {
 			}
 			continue
 		}
+		if name == "translation_gloss_save" {
+			if rt.On("ios") != Go || rt.On("android") != Rust || rt.On("darwin") != Go || rt.On("linux") != Go || rt.On("windows") != Go {
+				t.Errorf("%s has unexpected platform routes", name)
+			}
+			continue
+		}
 		if name == "desktop_clipboard_history" {
 			if rt.On("ios") != Rust || rt.On("android") != Rust || rt.On("darwin") != Go || rt.On("linux") != Go {
 				t.Errorf("%s has unexpected platform routes", name)

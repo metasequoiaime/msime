@@ -221,7 +221,7 @@
     "toggle_hotkey_chords": {"state": "go", "goos": ["darwin", "linux", "android", "ios", "ohos"]},
     "touch_quick_symbols": {"state": "go", "goos": ["darwin", "linux", "android", "ios", "ohos"]},
     "translation_endpoint_issue": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios", "ohos"]},
-    "translation_gloss_save": {"state": "go", "goos": ["darwin", "linux", "windows"]},
+    "translation_gloss_save": {"state": "go", "goos": ["darwin", "linux", "windows", "ios"]},
     "translation_provider_request": {"state": "go", "goos": ["linux"]},
     "try_load_preferences": {"state": "go", "goos": ["darwin", "linux", "windows", "ios"]},
     "typing_statistics": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios", "ohos"]},
