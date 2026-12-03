@@ -568,7 +568,7 @@ var phase2AccountChatGoMethods = map[string]bool{"account_chat_cancel": true, "a
 
 var phase2IOSLoadPreferencesGoMethods = map[string]bool{"load_preferences": true, "try_load_preferences": true}
 
-var phase2IOSPreferenceRecoveryGoMethods = map[string]bool{"recover_preferences": true}
+var phase2IOSPreferenceRecoveryGoMethods = map[string]bool{"recover_preferences": true, "repair_preferences": true}
 
 var phase2IOSPreferenceRestoreGoMethods = map[string]bool{"restore_default_preferences": true}
 
