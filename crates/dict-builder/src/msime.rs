@@ -797,7 +797,7 @@ pub(crate) fn parse_fcitx_wubi98_line(line: &str) -> Option<(&str, String)> {
     valid.then_some((key, value.to_owned()))
 }
 
-/// Builds the quick phrase table, then checks it and refreshes the planner statistics of the whole database (the Python `04verify_db.py` step, which ran after quanpin and wubi).
+/// Builds the quick phrase table, then checks it and refreshes the planner statistics of the whole database (the Python `04verify_db.py` step, which ran after quanpin and wubi). The table is allowed to be empty: the shipped `mix/quick_phrases.txt` is comments only, and the phrases users care about are their own.
 pub fn build_quick_phrases(connection: &mut Connection, path: &Path) -> Result<(usize, usize)> {
     let counts = build_code_table(connection, &QUICK_PHRASES, path)?;
     sqlite::integrity_check(connection)?;
@@ -806,7 +806,8 @@ pub fn build_quick_phrases(connection: &mut Connection, path: &Path) -> Result<(
         [],
         |row| Ok((row.get(0)?, row.get(1)?)),
     )?;
-    if rows == 0 || rows != distinct {
+    // 0 行是正常产物；重复行仍说明解析出了问题。
+    if rows != distinct {
         bail!("quick_parases: unexpected row counts: rows={rows}, distinct_entries={distinct}");
     }
     sqlite::analyze(connection, true)?;
@@ -1631,5 +1632,19 @@ mod tests {
             )
             .unwrap();
         assert!(stats > 0);
+    }
+
+    #[test]
+    fn quick_phrase_table_may_be_empty() {
+        // 随包发布的 `mix/quick_phrases.txt` 只剩注释：空表要照常建成，不是构建失败。
+        let dir = tempfile::tempdir().unwrap();
+        let empty = write(dir.path(), "quick-empty.txt", "# 快捷短语\n# 有意留空\n");
+        let mut connection = Connection::open_in_memory().unwrap();
+        let (imported, _) = build_quick_phrases(&mut connection, &empty).unwrap();
+        assert_eq!(imported, 0);
+        let rows: i64 = connection
+            .query_row("select count(*) from quick_parases", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(rows, 0);
     }
 }
