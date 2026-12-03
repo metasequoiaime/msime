@@ -10,7 +10,7 @@ Status: implemented
 
 `cloud_clipboard_e2e` 在 macOS、Linux 和 Windows 默认由 Go 处理。服务层只检查 Rust C ABI 保持的 2 MiB 请求上限，然后把原始 JSON 字节交给注入的 `E2ECodec.E2EDrive`，成功结果作为原始 JSON value 返回，错误码原样放入 wire envelope。Go 不解释 `clipboard` 或 `learning` 域，也不保存驱动状态。
 
-没有注入 E2E 引擎时回 Rust，移动端继续由 Rust 持有原有宿主入口。空请求和超过上限的请求在 Go 入口直接返回 `invalid cloud clipboard e2e buffer`，避免把无效指针形状交给驱动。桌面未注入时的 Rust 回退后来由[云剪贴板 E2E 驱动移除桌面 Rust 回退](2026-11-21-cloud-clipboard-e2e-fallback-removal.md)取代。
+没有注入 E2E 引擎时回 Rust，Android、HarmonyOS 和其他移动端继续由 Rust 持有原有宿主入口。iOS 后续通过[ iOS 云剪贴板 E2E 入口迁到 Go](2026-12-04-ios-cloud-clipboard-e2e-go-route.md)接入静态宿主 ABI。空请求和超过上限的请求在 Go 入口直接返回 `invalid cloud clipboard e2e buffer`，避免把无效指针形状交给驱动。桌面未注入时的 Rust 回退后来由[云剪贴板 E2E 驱动移除桌面 Rust 回退](2026-11-21-cloud-clipboard-e2e-fallback-removal.md)取代。
 
 ## Alternatives considered
 
