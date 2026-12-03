@@ -8,7 +8,7 @@ Status: implemented
 
 ## Decision
 
-在 `core/providers/ai` 复刻服务商切换规则：保存旧 provider 的自定义端点和模型槽位、读取新 provider 槽位、空槽使用目录默认值、按 AI endpoint 校验决定 `enabled`，并拒绝未知或超限字段。`core/svc/ai_update.go` 保留 16 KiB 请求边界和 `ai_invalid` 错误。`ai_provider_update` 在 macOS、Linux、Windows 默认路由到 Go，逐方法 Rust 回退继续有效。
+在 `core/providers/ai` 复刻服务商切换规则：保存旧 provider 的自定义端点和模型槽位、读取新 provider 槽位、空槽使用目录默认值、按 AI endpoint 校验决定 `enabled`，并拒绝未知或超限字段。`core/svc/ai_update.go` 保留 16 KiB 请求边界和 `ai_invalid` 错误。`ai_provider_update` 在 macOS、Linux、Windows、Android 和 iOS 默认路由到 Go，HarmonyOS 继续 Rust，逐方法 Rust 回退继续有效。
 
 ## Alternatives considered
 
@@ -24,7 +24,7 @@ Status: implemented
 
 ## Consequences
 
-桌面设置进程可由 Go 计算 AI 服务商切换补丁。AI 网络请求、模型拉取和凭据处理仍待后续迁移。
+桌面和 iOS 设置进程可由 Go 计算 AI 服务商切换补丁。AI 网络请求、模型拉取和凭据处理仍待后续迁移。HarmonyOS 仍使用 Rust 入口。
 
 ## Existing notes audit
 

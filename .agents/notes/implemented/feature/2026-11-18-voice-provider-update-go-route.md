@@ -8,7 +8,7 @@ Status: implemented
 
 ## Decision
 
-在 `core/providers/voice` 复刻 ASR 与润色两张目录的槽位规则、离线 `system`/`local` provider、`fill_defaults`/`clear` 策略和可选字段序列化。`core/svc/voice_update.go` 保留 1 MiB 请求边界与 `invalid voice request` 错误。`voice_provider_update` 在 macOS、Linux、Windows 默认路由到 Go，逐方法 Rust 回退继续有效。
+在 `core/providers/voice` 复刻 ASR 与润色两张目录的槽位规则、离线 `system`/`local` provider、`fill_defaults`/`clear` 策略和可选字段序列化。`core/svc/voice_update.go` 保留 1 MiB 请求边界与 `invalid voice request` 错误。`voice_provider_update` 在 macOS、Linux、Windows、Android 和 iOS 默认路由到 Go，HarmonyOS 继续 Rust，逐方法 Rust 回退继续有效。
 
 ## Alternatives considered
 
@@ -24,7 +24,7 @@ Status: implemented
 
 ## Consequences
 
-桌面设置进程可由 Go 生成语音服务切换补丁。语音网络请求、凭据保存、设备和本地模型操作仍待后续迁移。
+桌面和 iOS 设置进程可由 Go 生成语音服务切换补丁。语音网络请求、凭据保存、设备和本地模型操作仍待后续迁移。HarmonyOS 仍使用 Rust 入口。
 
 ## Existing notes audit
 
