@@ -25,7 +25,7 @@
     "ai_skin_job": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios", "ohos"]},
     "ai_skin_plan": {"state": "go", "goos": ["darwin", "linux", "windows"]},
     "ai_test": {"state": "go", "goos": ["darwin", "windows"]},
-    "ai_translation_http_request": {"state": "go", "goos": ["darwin", "linux", "windows", "android"]},
+    "ai_translation_http_request": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios"]},
     "aliyun_translation": {"state": "go", "goos": ["darwin", "linux", "windows", "android"]},
     "app_theme_catalog": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios", "ohos"]},
     "candidate_color_update": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios"]},

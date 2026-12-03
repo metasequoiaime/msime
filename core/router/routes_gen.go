@@ -27,7 +27,7 @@ var generated = map[string]Route{
 	"ai_skin_job":                                {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
 	"ai_skin_plan":                               {State: Go, GOOS: []string{"darwin", "linux", "windows"}},
 	"ai_test":                                    {State: Go, GOOS: []string{"darwin", "windows"}},
-	"ai_translation_http_request":                {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},
+	"ai_translation_http_request":                {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios"}},
 	"aliyun_translation":                         {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},
 	"app_theme_catalog":                          {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
 	"candidate_color_update":                     {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios"}},
