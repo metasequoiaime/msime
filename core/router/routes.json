@@ -83,7 +83,7 @@
     "events.watch": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios", "ohos"]},
     "export_settings": {"state": "go", "goos": ["darwin", "linux", "windows", "ios"]},
     "format_translation_gloss": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios", "ohos"]},
-    "gloss_breakdown_request": {"state": "go", "goos": ["darwin", "linux", "windows"]},
+    "gloss_breakdown_request": {"state": "go", "goos": ["darwin", "linux", "windows", "ios"]},
     "handwriting": {"state": "go", "goos": ["darwin", "linux", "windows"]},
     "handwriting_local_request": {"state": "go", "goos": ["darwin", "linux"]},
     "handwriting_provider_request": {"state": "go", "goos": ["linux"]},

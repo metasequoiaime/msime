@@ -85,7 +85,7 @@ var generated = map[string]Route{
 	"events.watch":                               {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
 	"export_settings":                            {State: Go, GOOS: []string{"darwin", "linux", "windows", "ios"}},
 	"format_translation_gloss":                   {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
-	"gloss_breakdown_request":                    {State: Go, GOOS: []string{"darwin", "linux", "windows"}},
+	"gloss_breakdown_request":                    {State: Go, GOOS: []string{"darwin", "linux", "windows", "ios"}},
 	"handwriting":                                {State: Go, GOOS: []string{"darwin", "linux", "windows"}},
 	"handwriting_local_request":                  {State: Go, GOOS: []string{"darwin", "linux"}},
 	"handwriting_provider_request":               {State: Go, GOOS: []string{"linux"}},

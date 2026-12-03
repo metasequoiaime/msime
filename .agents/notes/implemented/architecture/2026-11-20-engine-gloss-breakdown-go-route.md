@@ -30,3 +30,5 @@ Engine ABI 1.10 增加 `msime_engine_gloss_breakdown`，由 Engine 读取 `chara
 - `git diff --check`
 
 本篇的桌面 Engine fallback 事实由[桌面 Engine 查询移除 Rust 回退](2026-11-21-engine-query-fallback-removal.md)取代，Engine ABI 和数据所有权决定仍然有效。
+
+iOS 后续切换到 Go 的范围见[2026-12-03 iOS 候选拆词释义入口迁移](2026-12-03-ios-gloss-breakdown-go-route.md)。
