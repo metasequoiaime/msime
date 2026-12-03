@@ -49,6 +49,10 @@ var phase2FirstAndroidPrefsMethods = map[string]bool{
 	"check_toggle_hotkey": true, "default_preferences": true, "text_trackpad_options": true, "toggle_hotkey_chords": true, "touch_quick_symbols": true,
 }
 
+var phase2FirstMobilePrefsMethods = map[string]bool{
+	"default_preferences": true, "text_trackpad_options": true, "toggle_hotkey_chords": true, "touch_quick_symbols": true,
+}
+
 func phase2FirstDeps() *svc.Deps {
 	return &svc.Deps{Getenv: func(string) string { return "" }, HostParams: func() (svc.HostParams, bool) { return svc.HostParams{}, false }}
 }
@@ -199,7 +203,7 @@ func TestPhase2FirstStatefulMethodsAndUnverifiedPlatformsStayRust(t *testing.T) 
 		}
 		for _, platform := range []string{"darwin", "linux", "windows", "android", "ios", "ohos"} {
 			want := router.Rust
-			if platform == "darwin" || platform == "linux" || (platform == "windows" || platform == "ios" || platform == "ohos") && phase2FirstAllPureMethods[test.method] {
+			if platform == "darwin" || platform == "linux" || (platform == "windows" || platform == "ios" || platform == "ohos") && (phase2FirstAllPureMethods[test.method] || (platform != "windows" && phase2FirstMobilePrefsMethods[test.method])) {
 				want = router.Go
 			}
 			if platform == "android" && (phase2FirstAndroidPureMethods[test.method] || phase2FirstAndroidPrefsMethods[test.method]) {
