@@ -178,7 +178,7 @@ var generated = map[string]Route{
 	"resource_pack_cancel":                       {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios"}},
 	"resource_pack_check_grammar_updates":        {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},
 	"resource_pack_install":                      {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios"}},
-	"resource_pack_remove":                       {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},
+	"resource_pack_remove":                       {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios"}},
 	"resource_pack_verify":                       {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},
 	"resource_packs":                             {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios"}},
 	"restore_default_preferences":                {State: Go, GOOS: []string{"darwin", "linux", "windows", "ios"}},

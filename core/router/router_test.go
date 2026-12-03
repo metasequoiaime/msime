@@ -142,6 +142,10 @@ func TestGeneratedTableRoutesOnlyFirstPureMethodsToGo(t *testing.T) {
 			if rt.State != Go || len(rt.GOOS) != 5 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "android" || rt.GOOS[4] != "ios" {
 				t.Errorf("%s route = %+v", name, rt)
 			}
+		} else if phase2IOSResourcePackRemoveGoMethods[name] {
+			if rt.State != Go || len(rt.GOOS) != 5 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "android" || rt.GOOS[4] != "ios" {
+				t.Errorf("%s route = %+v", name, rt)
+			}
 		} else if phase2IOSResourcePacksGoMethods[name] {
 			if rt.State != Go || len(rt.GOOS) != 5 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "android" || rt.GOOS[4] != "ios" {
 				t.Errorf("%s route = %+v", name, rt)
@@ -690,6 +694,8 @@ var phase2IOSProviderUpdateGoMethods = map[string]bool{
 
 var phase2IOSSkinCatalogGoMethods = map[string]bool{"skin_catalog": true}
 
+var phase2IOSResourcePackRemoveGoMethods = map[string]bool{"resource_pack_remove": true}
+
 var phase2IOSResourcePacksGoMethods = map[string]bool{"resource_packs": true}
 
 var phase2IOSResourcePackCancelGoMethods = map[string]bool{"resource_pack_cancel": true}
@@ -778,7 +784,6 @@ var phase2AllPlatformGoMethods = map[string]bool{
 	"personal_wordbook_add":               true,
 	"voice_hotwords":                      true,
 	"resource_pack_cancel":                true,
-	"resource_pack_remove":                true,
 	"resource_pack_adopt":                 true,
 	"resource_pack_check_grammar_updates": true,
 	"resource_pack_install":               true,
@@ -1196,6 +1201,11 @@ func phase2FirstRustFixtureNew(fallback Fallback, opts Options) (*Router, error)
 		}
 	}
 	for name := range phase2IOSSkinCatalogGoMethods {
+		if _, ok := generated[name]; ok {
+			routes[name] = Rust
+		}
+	}
+	for name := range phase2IOSResourcePackRemoveGoMethods {
 		if _, ok := generated[name]; ok {
 			routes[name] = Rust
 		}
