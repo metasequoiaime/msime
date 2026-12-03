@@ -38,7 +38,7 @@ var generated = map[string]Route{
 	"client_agent":                               {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},
 	"cloud_clipboard_e2e":                        {State: Go, GOOS: []string{"darwin", "linux", "windows", "ios"}},
 	"cloud_clipboard_provider_request":           {State: Go, GOOS: []string{"linux"}},
-	"cloud_clipboard_source":                     {State: Go, GOOS: []string{"darwin", "linux", "windows"}},
+	"cloud_clipboard_source":                     {State: Go, GOOS: []string{"darwin", "linux", "windows", "ios"}},
 	"cloud_clipboard_webdav_probe":               {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios"}},
 	"cloud_dictionary":                           {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
 	"cloud_dictionary_provider_request":          {State: Go, GOOS: []string{"linux"}},

@@ -664,6 +664,12 @@ func TestGeneratedTableKeepsMobileRustExceptPlatformMigrations(t *testing.T) {
 			}
 			continue
 		}
+		if name == "cloud_clipboard_source" {
+			if rt.On("ios") != Go || rt.On("android") != Rust {
+				t.Errorf("%s has unexpected mobile routes", name)
+			}
+			continue
+		}
 		if name == "keyboard_skin_design" {
 			if rt.On("ios") != Go || rt.On("android") != Go {
 				t.Errorf("%s has unexpected mobile routes", name)
