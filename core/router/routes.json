@@ -48,7 +48,7 @@
     "community_resource_library": {"state": "go", "goos": ["darwin", "linux", "windows", "android"]},
     "community_skin_install": {"state": "go", "goos": ["darwin", "linux", "windows", "android"]},
     "convert_to_traditional": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios", "ohos"]},
-    "cross_commit_spacing": {"state": "go", "goos": ["darwin", "linux", "windows", "android"]},
+    "cross_commit_spacing": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios"]},
     "custom_skin_library": {"state": "go", "goos": ["darwin", "linux", "windows", "android"]},
     "custom_translation_http_request": {"state": "go", "goos": ["darwin", "linux", "windows", "android"]},
     "custom_translation_plan": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ohos"]},

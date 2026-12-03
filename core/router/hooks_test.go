@@ -370,7 +370,7 @@ func TestGeneratedTableKeepsMobileRustExceptPlatformMigrations(t *testing.T) {
 			}
 			continue
 		}
-		if name == "candidate_color_update" {
+		if name == "candidate_color_update" || name == "cross_commit_spacing" {
 			if rt.On("ios") != Go || rt.On("android") != Go || rt.On("darwin") != Go || rt.On("linux") != Go || rt.On("windows") != Go {
 				t.Errorf("%s has unexpected candidate color routes", name)
 			}
