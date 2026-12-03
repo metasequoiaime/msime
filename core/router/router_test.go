@@ -162,7 +162,7 @@ func TestGeneratedTableRoutesOnlyFirstPureMethodsToGo(t *testing.T) {
 			if rt.State != Go || len(rt.GOOS) != 4 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "android" {
 				t.Errorf("%s route = %+v", name, rt)
 			}
-		} else if phase2IOSVoiceCatalogGoMethods[name] {
+		} else if phase2IOSVoiceLocalModelsGoMethods[name] || phase2IOSVoiceCatalogGoMethods[name] {
 			if rt.State != Go || len(rt.GOOS) != 5 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "android" || rt.GOOS[4] != "ios" {
 				t.Errorf("%s route = %+v", name, rt)
 			}
@@ -683,6 +683,10 @@ var phase2MobileWorldClockGoMethods = map[string]bool{"world_clock": true}
 
 var phase2MobileTypingStatisticsGoMethods = map[string]bool{"typing_statistics": true, "typing_statistics_enabled": true}
 
+var phase2IOSVoiceLocalModelsGoMethods = map[string]bool{
+	"voice_local_model_cancel": true, "voice_local_model_install": true, "voice_local_model_remove": true, "voice_local_models": true,
+}
+
 var phase2AllPlatformGoMethods = map[string]bool{
 	"cloud_clipboard_webdav_probe":        true,
 	"community_moderation":                true,
@@ -702,9 +706,6 @@ var phase2AllPlatformGoMethods = map[string]bool{
 	"dictionary_scel_text":                true,
 	"personal_wordbook_add":               true,
 	"voice_hotwords":                      true,
-	"voice_local_model_remove":            true,
-	"voice_local_model_cancel":            true,
-	"voice_local_model_install":           true,
 	"resource_pack_cancel":                true,
 	"resource_pack_remove":                true,
 	"resource_pack_adopt":                 true,
@@ -716,7 +717,6 @@ var phase2AllPlatformGoMethods = map[string]bool{
 	"mcp_status":                          true,
 	"mcp_install":                         true,
 	"account_gloss":                       true,
-	"voice_local_models":                  true,
 	"keyboard_skin_design":                true,
 	"keyboard_skin_trial":                 true,
 	"key_sound_pack":                      true,
@@ -851,6 +851,11 @@ func phase2FirstRustFixtureNew(fallback Fallback, opts Options) (*Router, error)
 		}
 	}
 	for name := range phase2AllPlatformGoMethods {
+		if _, ok := generated[name]; ok {
+			routes[name] = Rust
+		}
+	}
+	for name := range phase2IOSVoiceLocalModelsGoMethods {
 		if _, ok := generated[name]; ok {
 			routes[name] = Rust
 		}
