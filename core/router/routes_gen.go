@@ -51,7 +51,7 @@ var generated = map[string]Route{
 	"community_skin_install":                     {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios"}},
 	"convert_to_traditional":                     {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
 	"cross_commit_spacing":                       {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios"}},
-	"custom_skin_library":                        {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},
+	"custom_skin_library":                        {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios"}},
 	"custom_translation_http_request":            {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios"}},
 	"custom_translation_plan":                    {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ohos"}},
 	"debug.cancel_probe":                         {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
