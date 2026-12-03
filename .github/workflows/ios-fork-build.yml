@@ -43,7 +43,7 @@ jobs:
       MSIME_TEST_SCOPE: pr
     steps:
       - name: Check out source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with: {persist-credentials: false}
 
       - name: Show toolchain
@@ -103,7 +103,7 @@ jobs:
 
       - name: Upload iOS test results
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ios-test-results
           path: build/ios-derived/Logs/Test/*.xcresult
@@ -122,7 +122,7 @@ jobs:
       CARGO_INCREMENTAL: '0'
     steps:
       - name: Check out source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with: {persist-credentials: false}
 
       - name: Show toolchain
@@ -178,7 +178,7 @@ jobs:
           echo "IPA_NAME=$name" >> "$GITHUB_ENV"
 
       - name: Upload IPA
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: msime-ios-unsigned-ipa
           path: dist/${{ env.IPA_NAME }}
