@@ -381,6 +381,42 @@ func (e cgoCommonPhrasesEngine) CommonPhrases(request []byte) ([]byte, error) {
 	return C.GoBytes(unsafe.Pointer(out), C.int(C.strlen(out))), nil
 }
 
+// AccountIOSSettingsEngine 让 Go 设置同步路由复用 iOS 宿主的原生映射边界。
+func (t *cgoTransport) AccountIOSSettingsEngine() svc.AccountIOSSettingsEngine {
+	return cgoAccountIOSSettingsEngine{transport: t}
+}
+
+type cgoAccountIOSSettingsEngine struct{ transport *cgoTransport }
+
+var _ svc.AccountIOSSettingsEngine = cgoAccountIOSSettingsEngine{}
+
+func (e cgoAccountIOSSettingsEngine) AccountIOSSettingsExport(request []byte) ([]byte, error) {
+	return e.call(request, false)
+}
+
+func (e cgoAccountIOSSettingsEngine) AccountIOSSettingsApply(request []byte) ([]byte, error) {
+	return e.call(request, true)
+}
+
+func (e cgoAccountIOSSettingsEngine) call(request []byte, apply bool) ([]byte, error) {
+	if e.transport.closed.Load() {
+		return nil, ErrClosed
+	}
+	requestPointer := C.CBytes(request)
+	defer C.free(requestPointer)
+	var out *C.char
+	if apply {
+		out = C.msime_client_account_ios_settings_apply((*C.uint8_t)(requestPointer), C.size_t(len(request)))
+	} else {
+		out = C.msime_client_account_ios_settings_export((*C.uint8_t)(requestPointer), C.size_t(len(request)))
+	}
+	if out == nil {
+		return nil, errors.New("rust: iOS account settings ABI returned a null envelope")
+	}
+	defer C.msime_client_string_free(out)
+	return C.GoBytes(unsafe.Pointer(out), C.int(C.strlen(out))), nil
+}
+
 type cgoCloudDictionaryEngine struct{ transport *cgoTransport }
 
 var _ svc.CloudDictionaryEngine = cgoCloudDictionaryEngine{}

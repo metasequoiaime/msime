@@ -76,6 +76,8 @@ type Deps struct {
 	AccountNameEngine AccountNameEngine
 	// CommonPhrasesEngine 提供移动宿主的常用语存储原生边界 ABI。
 	CommonPhrasesEngine CommonPhrasesEngine
+	// AccountIOSSettingsEngine 提供移动宿主设置同步的原生边界 ABI。
+	AccountIOSSettingsEngine AccountIOSSettingsEngine
 	// WubiCodesEngine 提供 Engine 的只读五笔查码。
 	WubiCodesEngine WubiCodesEngine
 	// DictionaryRequestEngine 提供 dictionary 读取原语与请求范围的共享租约。
@@ -257,6 +259,12 @@ type AccountNameEngine interface {
 // CommonPhrasesEngine 是宿主对常用语请求的窄 ABI。
 type CommonPhrasesEngine interface {
 	CommonPhrases(request []byte) ([]byte, error)
+}
+
+// AccountIOSSettingsEngine 是宿主对 iOS 设置同步导出和应用的窄 ABI。
+type AccountIOSSettingsEngine interface {
+	AccountIOSSettingsExport(request []byte) ([]byte, error)
+	AccountIOSSettingsApply(request []byte) ([]byte, error)
 }
 
 // WubiCodesEngine 是 settings_dictionary 的 Engine 五笔查码边界。

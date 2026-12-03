@@ -10,6 +10,36 @@ import (
 	"msime/core/wire"
 )
 
+type accountIOSSettingsNativeFake struct {
+	exportAnswer []byte
+	applyAnswer  []byte
+	exportCalls  int
+	applyCalls   int
+}
+
+func (f *accountIOSSettingsNativeFake) AccountIOSSettingsExport([]byte) ([]byte, error) {
+	f.exportCalls++
+	return f.exportAnswer, nil
+}
+
+func (f *accountIOSSettingsNativeFake) AccountIOSSettingsApply([]byte) ([]byte, error) {
+	f.applyCalls++
+	return f.applyAnswer, nil
+}
+
+func TestAccountIOSSettingsUsesNativeBoundaryWhenAvailable(t *testing.T) {
+	fake := &accountIOSSettingsNativeFake{
+		exportAnswer: []byte(`{"ok":true,"value":{"exported":true}}`),
+		applyAnswer:  []byte(`{"ok":true,"value":{"applied":true}}`),
+	}
+	deps := &Deps{AccountIOSSettingsEngine: fake}
+	export := accountIOSSettingsExport(&Request{Method: "account_ios_settings_export", Params: []byte(`{"preferences_directory":"/synthetic","schema":{"fields":{}}}`)}, deps)
+	apply := accountIOSSettingsApply(&Request{Method: "account_ios_settings_apply", Params: []byte(`{"preferences_directory":"/synthetic","cloud":{"revision":1,"settings":{}},"step":"plan"}`)}, deps)
+	if string(export) != string(fake.exportAnswer) || string(apply) != string(fake.applyAnswer) || fake.exportCalls != 1 || fake.applyCalls != 1 {
+		t.Fatalf("export=%s apply=%s calls=%d/%d", export, apply, fake.exportCalls, fake.applyCalls)
+	}
+}
+
 func accountIOSTestNative() ioskeyboard.Preferences {
 	return ioskeyboard.Preferences{
 		InputScheme:                    "quanpin",
