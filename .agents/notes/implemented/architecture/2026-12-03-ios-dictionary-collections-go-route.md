@@ -25,3 +25,7 @@ iOS 复用 Go 的词典集合请求校验和操作逻辑，其他词典入口行
 - `GODEBUG=asyncpreemptoff=1 go test -tags=ios ./core/router -run TestIOSDictionaryCollectionsRouteUsesGoAndCanRollBack -count=1 -v`
 - `npm run verify-notes`
 - `git diff --check`
+
+## 宿主 Engine 接线
+
+iOS 的 Go 路由通过 `DictionaryCollectionsEngine` 保留完整请求，直接调用 `msime_client_dictionary_collections`。集合文件、个人词库维护租约、导入和同步状态仍由 Rust Engine 与服务层持有，Go 不复制移动宿主的持久化规则。其他平台保持现有 Go 实现。

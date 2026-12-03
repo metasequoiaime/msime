@@ -18,6 +18,16 @@ import (
 	"msime/core/wire"
 )
 
+type dictionaryCollectionsEngineFake struct {
+	answer []byte
+	calls  int
+}
+
+func (f *dictionaryCollectionsEngineFake) DictionaryCollections([]byte) ([]byte, error) {
+	f.calls++
+	return f.answer, nil
+}
+
 // dictionaryCollectionsOptionsFor 是一份能通过 Rust HostOptions 解析与校验的选项；偏好用出厂值，目录由调用方给。
 func dictionaryCollectionsOptionsFor(t *testing.T, directory string) map[string]any {
 	t.Helper()
@@ -38,6 +48,17 @@ func dictionaryCollectionsCall(t *testing.T, c *wire.Core, directory string, act
 		t.Fatal(err)
 	}
 	return raw
+}
+
+func TestDictionaryCollectionsUsesNativeEngine(t *testing.T) {
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	fake := &dictionaryCollectionsEngineFake{answer: []byte(`{"ok":true,"value":{"native":true}}`)}
+	dictionaryCollectionsRegister(c, &Deps{DictionaryCollectionsEngine: fake})
+	raw, err := c.Call(context.Background(), "dictionary_collections", []byte(`{"options":{},"action":{"operation":"load"}}`))
+	if err != nil || string(raw) != string(fake.answer) || fake.calls != 1 {
+		t.Fatalf("response=%s calls=%d err=%v", raw, fake.calls, err)
+	}
 }
 
 // dictionaryCollectionsCreatedID 取出 create 或 import 之后视图里唯一集合的 id。
