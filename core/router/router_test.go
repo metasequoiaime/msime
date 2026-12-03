@@ -254,7 +254,15 @@ func TestGeneratedTableRoutesOnlyFirstPureMethodsToGo(t *testing.T) {
 			if rt.State != Go || len(rt.GOOS) != 6 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "android" || rt.GOOS[4] != "ios" || rt.GOOS[5] != "ohos" {
 				t.Errorf("%s route = %+v", name, rt)
 			}
+		} else if phase2MobileWorldClockGoMethods[name] {
+			if rt.State != Go || len(rt.GOOS) != 6 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "android" || rt.GOOS[4] != "ios" || rt.GOOS[5] != "ohos" {
+				t.Errorf("%s route = %+v", name, rt)
+			}
 		} else if phase2MobileTypingStatisticsGoMethods[name] {
+			if rt.State != Go || len(rt.GOOS) != 6 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "android" || rt.GOOS[4] != "ios" || rt.GOOS[5] != "ohos" {
+				t.Errorf("%s route = %+v", name, rt)
+			}
+		} else if phase2MobileNoticeGoMethods[name] {
 			if rt.State != Go || len(rt.GOOS) != 6 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "android" || rt.GOOS[4] != "ios" || rt.GOOS[5] != "ohos" {
 				t.Errorf("%s route = %+v", name, rt)
 			}
@@ -476,7 +484,7 @@ var phase2AccountChatGoMethods = map[string]bool{"account_chat_cancel": true, "a
 
 var phase2DesktopGoMethods = map[string]bool{
 	"account": true, "account_cloud_clipboard": true, "cloud_clipboard_e2e": true, "cloud_clipboard_source": true, "export_settings": true, "import_settings": true, "load_preferences": true, "recover_preferences": true, "repair_preferences": true, "restore_default_preferences": true, "save_preferences": true, "settings.export_personal_vocabulary": true, "settings.host_capabilities": true, "settings.host_paths": true, "settings.oobe_status": true, "settings.read_skin_stylesheet": true, "settings.restored_draft": true, "telemetry_consent": true, "try_load_preferences": true,
-	"support.app_info": true, "account_access_token": true, "ensure_anonymous_account": true, "ensure_anonymous_account_with_agent": true, "local_translation": true, "local_translation_batch": true, "local_translation_cancel": true, "local_translation_catalog": true, "local_translation_query": true, "local_translation_settings": true, "ai_skin_plan": true, "helpcode_schemas": true, "notice_dismiss": true, "telemetry_begin": true, "telemetry_clear": true, "telemetry_end": true, "telemetry_flush": true, "telemetry_record_crash": true, "update_check": true,
+	"support.app_info": true, "account_access_token": true, "ensure_anonymous_account": true, "ensure_anonymous_account_with_agent": true, "local_translation": true, "local_translation_batch": true, "local_translation_cancel": true, "local_translation_catalog": true, "local_translation_query": true, "local_translation_settings": true, "ai_skin_plan": true, "helpcode_schemas": true, "telemetry_begin": true, "telemetry_clear": true, "telemetry_end": true, "telemetry_flush": true, "telemetry_record_crash": true, "update_check": true,
 	"dictionary_validate": true, "settings_dictionary": true, "personal_dictionary_request": true, "personal_dictionary_sync": true, "candidate_skin_editor": true, "dictionary.settings": true,
 }
 
@@ -579,6 +587,10 @@ var phase2MobileShuangpinGoMethods = map[string]bool{
 
 var phase2MobileMarkdownGoMethods = map[string]bool{"markdown_to_html": true}
 
+var phase2MobileNoticeGoMethods = map[string]bool{"notice_dismiss": true, "notices": true}
+
+var phase2MobileWorldClockGoMethods = map[string]bool{"world_clock": true}
+
 var phase2MobileTypingStatisticsGoMethods = map[string]bool{"typing_statistics": true, "typing_statistics_enabled": true}
 
 var phase2AllPlatformGoMethods = map[string]bool{
@@ -598,7 +610,6 @@ var phase2AllPlatformGoMethods = map[string]bool{
 	"skin_import":                         true,
 	"skin_package":                        true,
 	"dictionary_scel_text":                true,
-	"notices":                             true,
 	"personal_wordbook_add":               true,
 	"voice_hotwords":                      true,
 	"voice_local_model_remove":            true,
@@ -611,7 +622,6 @@ var phase2AllPlatformGoMethods = map[string]bool{
 	"resource_pack_install":               true,
 	"resource_packs":                      true,
 	"resource_pack_verify":                true,
-	"world_clock":                         true,
 	"dictionary_manifest":                 true,
 	"mcp_status":                          true,
 	"mcp_install":                         true,
@@ -659,7 +669,7 @@ var phase2DesktopSaveGoMethods = map[string]bool{
 
 // 既有合成 fixture 只注册每例关心的 echo/work 等方法，明确覆盖本批生产默认路由为 Rust；每例 Options 和环境变量仍优先，missing-handler 负例仍检查它们指定的未注册方法。生产默认的真实 svc 注册由外部包 phase2_first_routes_test.go 独立验证。
 func phase2FirstRustFixtureNew(fallback Fallback, opts Options) (*Router, error) {
-	routes := make(map[string]State, len(opts.Routes)+len(phase2FirstGoMethods)+len(phase2AndroidPureGoMethods)+len(phase2AllPureGoMethods)+len(phase2MobilePureGoMethods)+len(phase2AndroidPrefsGoMethods)+len(phase2MobilePrefsGoMethods)+len(phase2AndroidGoMethods)+len(phase2CommonPhrasesGoMethods)+len(phase2MobileCommonPhrasesGoMethods)+len(phase2MobileConversionGoMethods)+len(phase2MobileShuangpinGoMethods)+len(phase2MobileMarkdownGoMethods)+len(phase2MobileTypingStatisticsGoMethods)+len(phase2HarmonyGoMethods)+len(phase2IOSAccountSettingsGoMethods)+len(phase2AndroidAccountSettingsGoMethods)+len(phase2AllPlatformGoMethods)+len(phase2CrossPlatformGoMethods)+len(phase2CloudSyncGoMethods)+len(phase2DictionaryGoMethods)+len(phase2PluginsGoMethods)+len(phase2EventsGoMethods)+len(phase2EngineGoMethods)+len(phase2DesktopGoMethods)+len(phase2InputResourcePacksGoMethods)+len(phase2DesktopClipboardGoMethods)+len(phase2DesktopHandwritingGoMethods)+len(phase2DesktopAllHandwritingGoMethods)+len(phase2ClipboardGoMethods)+len(phase2MobileVoiceGoMethods)+len(phase2AndroidProviderGoMethods)+len(phase2AndroidPurePolicyGoMethods)+len(phase2MobileLanguageCycleGoMethods)+len(phase2AndroidHTTPGoMethods)+len(phase2AndroidIdentityGoMethods)+len(phase2ThemeGoMethods)+len(phase2MobileThemeGoMethods)+len(phase2CatalogGoMethods)+len(phase2LinuxGoMethods)+len(phase2LinuxCredentialGoMethods)+len(phase2MacGoMethods)+len(phase2WindowsGoMethods)+len(phase2DesktopSaveGoMethods))
+	routes := make(map[string]State, len(opts.Routes)+len(phase2FirstGoMethods)+len(phase2AndroidPureGoMethods)+len(phase2AllPureGoMethods)+len(phase2MobilePureGoMethods)+len(phase2AndroidPrefsGoMethods)+len(phase2MobilePrefsGoMethods)+len(phase2AndroidGoMethods)+len(phase2CommonPhrasesGoMethods)+len(phase2MobileCommonPhrasesGoMethods)+len(phase2MobileConversionGoMethods)+len(phase2MobileShuangpinGoMethods)+len(phase2MobileMarkdownGoMethods)+len(phase2MobileNoticeGoMethods)+len(phase2MobileWorldClockGoMethods)+len(phase2MobileTypingStatisticsGoMethods)+len(phase2HarmonyGoMethods)+len(phase2IOSAccountSettingsGoMethods)+len(phase2AndroidAccountSettingsGoMethods)+len(phase2AllPlatformGoMethods)+len(phase2CrossPlatformGoMethods)+len(phase2CloudSyncGoMethods)+len(phase2DictionaryGoMethods)+len(phase2PluginsGoMethods)+len(phase2EventsGoMethods)+len(phase2EngineGoMethods)+len(phase2DesktopGoMethods)+len(phase2InputResourcePacksGoMethods)+len(phase2DesktopClipboardGoMethods)+len(phase2DesktopHandwritingGoMethods)+len(phase2DesktopAllHandwritingGoMethods)+len(phase2ClipboardGoMethods)+len(phase2MobileVoiceGoMethods)+len(phase2AndroidProviderGoMethods)+len(phase2AndroidPurePolicyGoMethods)+len(phase2MobileLanguageCycleGoMethods)+len(phase2AndroidHTTPGoMethods)+len(phase2AndroidIdentityGoMethods)+len(phase2ThemeGoMethods)+len(phase2MobileThemeGoMethods)+len(phase2CatalogGoMethods)+len(phase2LinuxGoMethods)+len(phase2LinuxCredentialGoMethods)+len(phase2MacGoMethods)+len(phase2WindowsGoMethods)+len(phase2DesktopSaveGoMethods))
 	for name := range phase2FirstGoMethods {
 		if _, ok := generated[name]; ok {
 			routes[name] = Rust
@@ -726,6 +736,16 @@ func phase2FirstRustFixtureNew(fallback Fallback, opts Options) (*Router, error)
 		}
 	}
 	for name := range phase2MobileMarkdownGoMethods {
+		if _, ok := generated[name]; ok {
+			routes[name] = Rust
+		}
+	}
+	for name := range phase2MobileNoticeGoMethods {
+		if _, ok := generated[name]; ok {
+			routes[name] = Rust
+		}
+	}
+	for name := range phase2MobileWorldClockGoMethods {
 		if _, ok := generated[name]; ok {
 			routes[name] = Rust
 		}

@@ -146,8 +146,8 @@ var generated = map[string]Route{
 	"music_pack":                                 {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},
 	"nine_key_shuangpin_layout":                  {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
 	"niutrans_translation_http_request":          {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},
-	"notice_dismiss":                             {State: Go, GOOS: []string{"darwin", "linux", "windows"}},
-	"notices":                                    {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},
+	"notice_dismiss":                             {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
+	"notices":                                    {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
 	"online_provider_request":                    {State: Go, GOOS: []string{"linux"}},
 	"parse_ai_response":                          {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},
 	"parse_ai_translation_response":              {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},
@@ -256,5 +256,5 @@ var generated = map[string]Route{
 	"windows.open_directory":                     {State: Go, GOOS: []string{"windows"}},
 	"windows.restart_input_method":               {State: Go, GOOS: []string{"windows"}},
 	"windows.shell_context":                      {State: Go, GOOS: []string{"windows"}},
-	"world_clock":                                {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},
+	"world_clock":                                {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
 }
