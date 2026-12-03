@@ -358,6 +358,10 @@ func TestGeneratedTableRoutesOnlyFirstPureMethodsToGo(t *testing.T) {
 			if rt.State != Go || len(rt.GOOS) != 5 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "android" || rt.GOOS[4] != "ios" {
 				t.Errorf("%s route = %+v", name, rt)
 			}
+		} else if phase2IOSDictionaryManifestGoMethods[name] {
+			if rt.State != Go || len(rt.GOOS) != 5 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "android" || rt.GOOS[4] != "ios" {
+				t.Errorf("%s route = %+v", name, rt)
+			}
 		} else if phase2AllPlatformGoMethods[name] {
 			if rt.State != Go || len(rt.GOOS) != 4 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "android" {
 				t.Errorf("%s route = %+v", name, rt)
@@ -713,6 +717,8 @@ var phase2IOSResourcePackAdoptGoMethods = map[string]bool{"resource_pack_adopt":
 var phase2IOSResourcePackVerifyGoMethods = map[string]bool{"resource_pack_verify": true}
 
 var phase2IOSResourcePackRemoveGoMethods = map[string]bool{"resource_pack_remove": true}
+
+var phase2IOSDictionaryManifestGoMethods = map[string]bool{"dictionary_manifest": true}
 
 var phase2IOSResourcePacksGoMethods = map[string]bool{"resource_packs": true}
 
@@ -1237,6 +1243,11 @@ func phase2FirstRustFixtureNew(fallback Fallback, opts Options) (*Router, error)
 		}
 	}
 	for name := range phase2IOSResourcePackRemoveGoMethods {
+		if _, ok := generated[name]; ok {
+			routes[name] = Rust
+		}
+	}
+	for name := range phase2IOSDictionaryManifestGoMethods {
 		if _, ok := generated[name]; ok {
 			routes[name] = Rust
 		}

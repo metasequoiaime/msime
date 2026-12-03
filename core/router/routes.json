@@ -69,7 +69,7 @@
     "dictionary_collections": {"state": "go", "goos": ["darwin", "linux", "windows", "android"]},
     "dictionary_hans_entries": {"state": "go", "goos": ["darwin", "linux", "windows"]},
     "dictionary_import_entries": {"state": "go", "goos": ["darwin", "linux", "windows"]},
-    "dictionary_manifest": {"state": "go", "goos": ["darwin", "linux", "windows", "android"]},
+    "dictionary_manifest": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios"]},
     "dictionary_scel_text": {"state": "go", "goos": ["darwin", "linux", "windows", "android"]},
     "dictionary_sync": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios", "ohos"]},
     "dictionary_validate": {"state": "go", "goos": ["darwin", "linux", "windows"]},
