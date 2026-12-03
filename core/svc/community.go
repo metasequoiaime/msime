@@ -64,13 +64,6 @@ func communityCall(r *Request, d *Deps) []byte {
 	if len(r.Params) == 0 || len(r.Params) > communityRequestLimit {
 		return Err("community_storage", nil)
 	}
-	if d.CommunityEngine != nil {
-		answer, err := d.CommunityEngine.Community(r.Params)
-		if err != nil {
-			return Err("community_unavailable", nil)
-		}
-		return answer
-	}
 	var probe struct {
 		Action struct {
 			Operation string `json:"operation"`
