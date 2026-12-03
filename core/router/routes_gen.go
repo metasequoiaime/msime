@@ -72,7 +72,7 @@ var generated = map[string]Route{
 	"dictionary_hans_entries":                    {State: Go, GOOS: []string{"darwin", "linux", "windows"}},
 	"dictionary_import_entries":                  {State: Go, GOOS: []string{"darwin", "linux", "windows"}},
 	"dictionary_manifest":                        {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios"}},
-	"dictionary_scel_text":                       {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},
+	"dictionary_scel_text":                       {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios"}},
 	"dictionary_sync":                            {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
 	"dictionary_validate":                        {State: Go, GOOS: []string{"darwin", "linux", "windows"}},
 	"doubao_auth_headers":                        {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios"}},
