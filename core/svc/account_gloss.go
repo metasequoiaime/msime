@@ -21,17 +21,24 @@ type accountGlossRequest struct {
 
 func init() { addArea("account_gloss", accountGlossRegister) }
 
-func accountGlossRegister(c *wire.Core, _ *Deps) {
+func accountGlossRegister(c *wire.Core, d *Deps) {
 	Handle(c, Spec{
 		Name:  "account_gloss",
 		Shape: wire.ShapeBuf,
 		Args:  []wire.Arg{{Name: "request", Enc: wire.EncJSON}},
-	}, accountGloss)
+	}, func(r *Request) []byte { return accountGloss(r, d) })
 }
 
-func accountGloss(r *Request) []byte {
+func accountGloss(r *Request, d *Deps) []byte {
 	if len(r.Params) == 0 || len(r.Params) > accountGlossRequestLimit {
 		return Err("account_invalid", nil)
+	}
+	if d != nil && d.AccountGlossEngine != nil {
+		answer, err := d.AccountGlossEngine.AccountGloss(r.Params)
+		if err != nil {
+			return Err("account_unavailable", nil)
+		}
+		return answer
 	}
 	var request accountGlossRequest
 	if err := sjson.Unmarshal(r.Params, &request); err != nil {
