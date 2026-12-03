@@ -256,5 +256,5 @@ var generated = map[string]Route{
 	"windows.open_directory":                     {State: Go, GOOS: []string{"windows"}},
 	"windows.restart_input_method":               {State: Go, GOOS: []string{"windows"}},
 	"windows.shell_context":                      {State: Go, GOOS: []string{"windows"}},
-	"world_clock":                                {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},
+	"world_clock":                                {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
 }
