@@ -8,7 +8,7 @@ Status: implemented
 
 ## Decision
 
-Go 在 macOS、Linux、Windows 和 Android 默认接管 `resource_packs`。`core/resources` 从编译期锁文件构造固定资源包目录，覆盖日文、语言词库、手写、落定模型、三个已发布语法模型、离线释义、读音、目标读音、Android 语音运行库、五笔、可选的 macOS 语音运行库、Android OCR、手机重排模型和本地翻译模型。Go 复用 `storage` 的安全目录打开，按发布清单和文件类型计算 `missing`、`installed`、`outdated`，归档包的大小和导入文件取整个归档。
+Go 在 macOS、Linux、Windows、Android 和 iOS 默认接管 `resource_packs`。`core/resources` 从编译期锁文件构造固定资源包目录，覆盖日文、语言词库、手写、落定模型、三个已发布语法模型、离线释义、读音、目标读音、Android 语音运行库、五笔、可选的 macOS 语音运行库、Android OCR、手机重排模型和本地翻译模型。Go 复用 `storage` 的安全目录打开，按发布清单和文件类型计算 `missing`、`installed`、`outdated`，归档包的大小和导入文件取整个归档。iOS 的列表 ABI 使用相同的状态根目录契约，保留逐方法 Rust 回退。
 
 ## Alternatives considered
 
