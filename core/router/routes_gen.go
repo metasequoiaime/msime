@@ -64,7 +64,7 @@ var generated = map[string]Route{
 	"desktop.voice_capture_devices":              {State: Go, GOOS: []string{"darwin", "linux"}},
 	"desktop.voice_model_root":                   {State: Go, GOOS: []string{"darwin", "linux"}},
 	"desktop_clipboard_history":                  {State: Go, GOOS: []string{"darwin", "linux"}},
-	"diagnostic_bundle":                          {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},
+	"diagnostic_bundle":                          {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios"}},
 	"dictionary":                                 {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
 	"dictionary.settings":                        {State: Go, GOOS: []string{"darwin", "linux", "windows"}},
 	"dictionary.sync":                            {State: Go, GOOS: []string{"darwin"}},

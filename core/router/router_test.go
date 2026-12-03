@@ -318,6 +318,10 @@ func TestGeneratedTableRoutesOnlyFirstPureMethodsToGo(t *testing.T) {
 			if rt.State != Go || len(rt.GOOS) != 6 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "android" || rt.GOOS[4] != "ios" || rt.GOOS[5] != "ohos" {
 				t.Errorf("%s route = %+v", name, rt)
 			}
+		} else if phase2IOSDiagnosticBundleGoMethods[name] {
+			if rt.State != Go || len(rt.GOOS) != 5 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "android" || rt.GOOS[4] != "ios" {
+				t.Errorf("%s route = %+v", name, rt)
+			}
 		} else if phase2AllPlatformGoMethods[name] {
 			if rt.State != Go || len(rt.GOOS) != 4 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "android" {
 				t.Errorf("%s route = %+v", name, rt)
@@ -701,6 +705,8 @@ var phase2IOSVoiceLocalModelsGoMethods = map[string]bool{
 	"voice_local_model_cancel": true, "voice_local_model_install": true, "voice_local_model_remove": true, "voice_local_models": true,
 }
 
+var phase2IOSDiagnosticBundleGoMethods = map[string]bool{"diagnostic_bundle": true}
+
 var phase2AllPlatformGoMethods = map[string]bool{
 	"cloud_clipboard_webdav_probe":        true,
 	"community_moderation":                true,
@@ -711,7 +717,6 @@ var phase2AllPlatformGoMethods = map[string]bool{
 	"snapshot_inspect":                    true,
 	"snapshot_queue":                      true,
 	"snapshot_version":                    true,
-	"diagnostic_bundle":                   true,
 	"skin.catalog":                        true,
 	"skin_catalog":                        true,
 	"skin_delete":                         true,
@@ -864,6 +869,11 @@ func phase2FirstRustFixtureNew(fallback Fallback, opts Options) (*Router, error)
 		}
 	}
 	for name := range phase2AllPlatformGoMethods {
+		if _, ok := generated[name]; ok {
+			routes[name] = Rust
+		}
+	}
+	for name := range phase2IOSDiagnosticBundleGoMethods {
 		if _, ok := generated[name]; ok {
 			routes[name] = Rust
 		}

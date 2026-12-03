@@ -62,7 +62,7 @@
     "desktop.voice_capture_devices": {"state": "go", "goos": ["darwin", "linux"]},
     "desktop.voice_model_root": {"state": "go", "goos": ["darwin", "linux"]},
     "desktop_clipboard_history": {"state": "go", "goos": ["darwin", "linux"]},
-    "diagnostic_bundle": {"state": "go", "goos": ["darwin", "linux", "windows", "android"]},
+    "diagnostic_bundle": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios"]},
     "dictionary": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios", "ohos"]},
     "dictionary.settings": {"state": "go", "goos": ["darwin", "linux", "windows"]},
     "dictionary.sync": {"state": "go", "goos": ["darwin"]},
