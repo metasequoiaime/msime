@@ -207,7 +207,7 @@ var generated = map[string]Route{
 	"snapshot_inspect":                           {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios"}},
 	"snapshot_queue":                             {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios"}},
 	"snapshot_restore":                           {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
-	"snapshot_version":                           {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},
+	"snapshot_version":                           {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios"}},
 	"support.app_info":                           {State: Go, GOOS: []string{"darwin", "linux", "windows"}},
 	"telemetry_begin":                            {State: Go, GOOS: []string{"darwin", "linux", "windows"}},
 	"telemetry_clear":                            {State: Go, GOOS: []string{"darwin", "linux", "windows"}},

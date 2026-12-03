@@ -205,7 +205,7 @@
     "snapshot_inspect": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios"]},
     "snapshot_queue": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios"]},
     "snapshot_restore": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios", "ohos"]},
-    "snapshot_version": {"state": "go", "goos": ["darwin", "linux", "windows", "android"]},
+    "snapshot_version": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios"]},
     "support.app_info": {"state": "go", "goos": ["darwin", "linux", "windows"]},
     "telemetry_begin": {"state": "go", "goos": ["darwin", "linux", "windows"]},
     "telemetry_clear": {"state": "go", "goos": ["darwin", "linux", "windows"]},
