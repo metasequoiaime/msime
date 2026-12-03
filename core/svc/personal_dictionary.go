@@ -109,6 +109,13 @@ func personalDictionarySyncBoundary(r *Request, d *Deps) []byte {
 	if len(r.Params) == 0 || len(r.Params) > personalDictionaryRequestLimit {
 		return Err("invalid dictionary buffer", nil)
 	}
+	if d.PersonalDictionarySyncEngine != nil {
+		answer, err := d.PersonalDictionarySyncEngine.PersonalDictionarySync(r.Params)
+		if err != nil {
+			return Err("engine_unavailable", nil)
+		}
+		return answer
+	}
 	var request map[string]any
 	if sjson.Unmarshal(r.Params, &request) != nil || request == nil {
 		return Err("invalid dictionary buffer", nil)

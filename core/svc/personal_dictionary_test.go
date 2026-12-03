@@ -22,6 +22,20 @@ type personalDictionaryRequestEngineFake struct {
 	calls  int
 }
 
+type personalDictionarySyncEngineFake struct {
+	answer []byte
+	err    error
+	calls  int
+}
+
+func (f *personalDictionarySyncEngineFake) PersonalDictionarySync([]byte) ([]byte, error) {
+	f.calls++
+	if f.err != nil {
+		return nil, f.err
+	}
+	return f.answer, nil
+}
+
 func (f *personalDictionaryRequestEngineFake) PersonalDictionaryRequest([]byte) ([]byte, error) {
 	f.calls++
 	if f.err != nil {
@@ -58,6 +72,17 @@ func TestPersonalDictionaryRequestUsesNativeEngine(t *testing.T) {
 	fake := &personalDictionaryRequestEngineFake{answer: []byte(`{"ok":true,"value":{"from":"native"}}`)}
 	personalDictionaryRegister(c, &Deps{PersonalDictionaryRequestEngine: fake})
 	raw, err := c.Call(context.Background(), "personal_dictionary_request", []byte(`{"options":{"resources":"/r","user_data":"/u","cache":"/c","dictionaries":"/d"},"action":{"operation":"list","offset":0,"limit":10}}`))
+	if err != nil || string(raw) != string(fake.answer) || fake.calls != 1 {
+		t.Fatalf("response = %s, calls=%d, err=%v", raw, fake.calls, err)
+	}
+}
+
+func TestPersonalDictionarySyncUsesNativeEngine(t *testing.T) {
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	fake := &personalDictionarySyncEngineFake{answer: []byte(`{"ok":true,"value":{"synchronized":true}}`)}
+	personalDictionaryRegister(c, &Deps{PersonalDictionarySyncEngine: fake})
+	raw, err := c.Call(context.Background(), "personal_dictionary_sync", []byte(`{"api_version":1,"preferences":{},"preferences_directory":"/prefs","resources":"/r","user_data":"/u","cache":"/c","dictionaries":"/d"}`))
 	if err != nil || string(raw) != string(fake.answer) || fake.calls != 1 {
 		t.Fatalf("response = %s, calls=%d, err=%v", raw, fake.calls, err)
 	}

@@ -72,6 +72,8 @@ type Deps struct {
 	PersonalDictionaryEngine PersonalDictionaryEngine
 	// PersonalDictionaryRequestEngine 提供移动宿主的个人词库完整请求 ABI。
 	PersonalDictionaryRequestEngine PersonalDictionaryRequestEngine
+	// PersonalDictionarySyncEngine 提供移动宿主的个人词库队列同步 ABI。
+	PersonalDictionarySyncEngine PersonalDictionarySyncEngine
 	// Rust calls the Rust core directly, past routing and post hooks (router.Options.RegisterWithRust). RouterOptions sets it before Register runs; it is nil when Register is called without a Rust core.
 	Rust router.Caller
 	// HostParams returns the params of the last successful Init; Params when nil.
@@ -227,6 +229,11 @@ type PersonalDictionaryEngine interface {
 // PersonalDictionaryRequestEngine 是宿主对完整个人词库请求的窄 ABI。
 type PersonalDictionaryRequestEngine interface {
 	PersonalDictionaryRequest(request []byte) ([]byte, error)
+}
+
+// PersonalDictionarySyncEngine 是宿主对完整个人词库同步请求的窄 ABI。
+type PersonalDictionarySyncEngine interface {
+	PersonalDictionarySync(request []byte) ([]byte, error)
 }
 
 func (d *Deps) preferencesStore(directory string) *prefs.PreferencesStore {

@@ -21,3 +21,7 @@ Status: implemented
 ## Verification
 
 运行 `go test ./cmd/msime-core-bridge -count=1`、`go vet ./cmd/msime-core-bridge`、笔记门禁和差异检查。未启动完整 Rust/native 构建。
+
+## iOS 宿主接线
+
+iOS 的 `personal_dictionary_request` 和 `personal_dictionary_sync` 已分别通过 Go 路由接入完整宿主 ABI。请求仍由 `msime_client_personal_dictionary_request` 与 `msime_client_personal_dictionary_sync` 处理，移动端队列、维护租约和跨进程状态继续由 Rust Engine 持有。Go 不复制个人词库同步文件和重试规则，其他平台的 Engine 注入路径保持不变。
