@@ -21,6 +21,7 @@ import (
 
 	"github.com/nsgo-dev/nsgo/core"
 
+	"msime/core/svc"
 	"msime/settings-nsgo/internal/hostenv"
 )
 
@@ -54,6 +55,39 @@ func (t *cgoTransport) Call(ctx context.Context, method string, params []byte) (
 func (t *cgoTransport) Close() error {
 	t.closed.Store(true)
 	return nil
+}
+
+// TranslationGlossSaver 让 Go 路由复用 iOS 静态宿主库的释义持久化实现。
+func (t *cgoTransport) TranslationGlossSaver() svc.TranslationGlossSaver {
+	return cgoTranslationGlossSaver{transport: t}
+}
+
+type cgoTranslationGlossSaver struct {
+	transport *cgoTransport
+}
+
+var _ svc.TranslationGlossSaver = cgoTranslationGlossSaver{}
+
+func (s cgoTranslationGlossSaver) SaveTranslationGloss(request []byte, userData string) ([]byte, error) {
+	if s.transport.closed.Load() {
+		return nil, ErrClosed
+	}
+	requestPointer := C.CBytes(request)
+	defer C.free(requestPointer)
+	userDataBytes := []byte(userData)
+	userDataPointer := C.CBytes(userDataBytes)
+	defer C.free(userDataPointer)
+	out := C.msime_client_translation_gloss_save(
+		(*C.uint8_t)(requestPointer),
+		C.size_t(len(request)),
+		(*C.uint8_t)(userDataPointer),
+		C.size_t(len(userDataBytes)),
+	)
+	if out == nil {
+		return nil, errors.New("rust: msime_client_translation_gloss_save returned a null envelope")
+	}
+	defer C.msime_client_string_free(out)
+	return C.GoBytes(unsafe.Pointer(out), C.int(C.strlen(out))), nil
 }
 
 // platformTransport is the iOS transport: cgo into the app's statically linked Rust core.

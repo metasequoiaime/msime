@@ -19,6 +19,7 @@ iOS 将 `translation_gloss_save` 默认切换到 Go，路由范围扩展为 `dar
 ## Consequences
 
 - iOS 复用 Go 的请求边界和 Engine 适配器，完整响应 envelope 保持不变，异常时仍可按方法回退 Rust。
+- iOS 的 `cgoTransport` 通过 `msime_client_translation_gloss_save` 提供 `TranslationGlossSaver`，所以默认 Go 路由不会因依赖未注入而返回 `engine_unavailable`。目录租约和写入仍由 Rust Engine 持有。
 - 本切片不改变释义缓存格式、目录租约、Android 路由或 iOS 宿主调用协议。
 - 本机未完成 iOS 宿主真机或模拟器验收。Go 的 iOS 标记定向路由测试作为本地覆盖，宿主验收需在具备对应环境时补跑。
 
@@ -31,3 +32,5 @@ iOS 将 `translation_gloss_save` 默认切换到 Go，路由范围扩展为 `dar
 - `GODEBUG=asyncpreemptoff=1 GOTOOLCHAIN=go1.27.4 go test -tags=ios ./core/router -run '^TestIOSTranslationGlossSaveRouteUsesGoAndCanRollBack$' -count=1 -v`
 - `npm run verify-notes`
 - `git diff --check`
+- `go test ./apps/settings-nsgo/internal/rust ./core/svc ./core/router`
+- `go test -tags=ios ./apps/settings-nsgo/internal/rust -run TestDoesNotExist` 未完成链接，因本机未链接 iOS 的 `libmsime_host_api.a`，报告为缺少 `msime_client_call`、`msime_client_string_free` 和 `msime_client_translation_gloss_save` 符号。
