@@ -7,6 +7,27 @@ import (
 	"msime/core/wire"
 )
 
+type accountNameNativeFake struct {
+	answer []byte
+	calls  int
+}
+
+func (f *accountNameNativeFake) AccountName([]byte) ([]byte, error) {
+	f.calls++
+	return f.answer, nil
+}
+
+func TestAccountNameUsesNativeBoundaryWhenAvailable(t *testing.T) {
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	fake := &accountNameNativeFake{answer: []byte(`{"ok":true,"value":{"native":true}}`)}
+	accountNameRegister(c, &Deps{AccountNameEngine: fake})
+	raw, err := c.Call(context.Background(), "account_name", []byte(`{"name":"合成","id":"abcdef12"}`))
+	if err != nil || string(raw) != string(fake.answer) || fake.calls != 1 {
+		t.Fatalf("response=%s err=%v calls=%d", raw, err, fake.calls)
+	}
+}
+
 func TestAccountNameReturnsSharedPresentation(t *testing.T) {
 	c := wire.New(wire.Options{})
 	defer c.Close()
