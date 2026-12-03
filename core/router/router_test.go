@@ -226,6 +226,10 @@ func TestGeneratedTableRoutesOnlyFirstPureMethodsToGo(t *testing.T) {
 			if rt.State != Go || len(rt.GOOS) != 5 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "android" || rt.GOOS[4] != "ios" {
 				t.Errorf("%s route = %+v", name, rt)
 			}
+		} else if phase2IOSClipboardRemoveGoMethods[name] {
+			if rt.State != Go || len(rt.GOOS) != 5 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "android" || rt.GOOS[4] != "ios" {
+				t.Errorf("%s route = %+v", name, rt)
+			}
 		} else if phase2IOSClipboardCaptureGoMethods[name] {
 			if rt.State != Go || len(rt.GOOS) != 5 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "android" || rt.GOOS[4] != "ios" {
 				t.Errorf("%s route = %+v", name, rt)
@@ -673,12 +677,14 @@ var phase2MobileVoiceGoMethods = map[string]bool{
 }
 
 var phase2ClipboardGoMethods = map[string]bool{
-	"capture_clipboard_history": true, "remove_clipboard_history": true,
+	"capture_clipboard_history": true,
 }
 
 var phase2IOSClipboardCaptureGoMethods = map[string]bool{"capture_clipboard_history": true}
 
 var phase2IOSClipboardLoadGoMethods = map[string]bool{"load_clipboard_history": true}
+
+var phase2IOSClipboardRemoveGoMethods = map[string]bool{"remove_clipboard_history": true}
 
 var phase2AndroidProviderGoMethods = map[string]bool{
 	"ai_provider_update": true, "doubao_auth_headers": true, "voice_provider_update": true,
@@ -1161,6 +1167,11 @@ func phase2FirstRustFixtureNew(fallback Fallback, opts Options) (*Router, error)
 		}
 	}
 	for name := range phase2IOSClipboardLoadGoMethods {
+		if _, ok := generated[name]; ok {
+			routes[name] = Rust
+		}
+	}
+	for name := range phase2IOSClipboardRemoveGoMethods {
 		if _, ok := generated[name]; ok {
 			routes[name] = Rust
 		}

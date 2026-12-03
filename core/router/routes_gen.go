@@ -169,7 +169,7 @@ var generated = map[string]Route{
 	"recover_preferences":                        {State: Go, GOOS: []string{"darwin", "linux", "windows", "ios"}},
 	"relay_cloud_clipboard":                      {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
 	"relay_cloud_clipboard_exchange":             {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
-	"remove_clipboard_history":                   {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},
+	"remove_clipboard_history":                   {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios"}},
 	"repair_preferences":                         {State: Go, GOOS: []string{"darwin", "linux", "windows", "ios"}},
 	"resolve_app_theme":                          {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
 	"resolve_font_families":                      {State: Go, GOOS: []string{"android"}},

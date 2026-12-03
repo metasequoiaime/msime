@@ -167,7 +167,7 @@
     "recover_preferences": {"state": "go", "goos": ["darwin", "linux", "windows", "ios"]},
     "relay_cloud_clipboard": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios", "ohos"]},
     "relay_cloud_clipboard_exchange": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios", "ohos"]},
-    "remove_clipboard_history": {"state": "go", "goos": ["darwin", "linux", "windows", "android"]},
+    "remove_clipboard_history": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios"]},
     "repair_preferences": {"state": "go", "goos": ["darwin", "linux", "windows", "ios"]},
     "resolve_app_theme": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios", "ohos"]},
     "resolve_font_families": {"state": "go", "goos": ["android"]},
