@@ -198,7 +198,7 @@ var generated = map[string]Route{
 	"simplified_to_traditional":                  {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
 	"skin.catalog":                               {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios"}},
 	"skin_catalog":                               {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios"}},
-	"skin_delete":                                {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},
+	"skin_delete":                                {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios"}},
 	"skin_import":                                {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},
 	"skin_package":                               {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},
 	"skin_resource":                              {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},
