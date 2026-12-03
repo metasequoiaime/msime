@@ -131,8 +131,9 @@ REVIEWED_COMMITS: dict[str, str] = {
         "The settings page shows them (apps/desktop/tests/settings/typing-statistics.test.tsx)."
     ),
     "feat(installer): 安装前检查 WebView2 与 VC 运行库": (
-        "platforms/windows/installer/msime_setup.iss: ReadWebView2Version and VCRuntimeKey registry "
-        "checks before install, pinned by scripts/test-installer-prerequisites.py."
+        "platforms/windows/installer/msime_setup.iss: ReadWebView2Version checks before install, pinned by "
+        "scripts/test-installer-prerequisites.py. The VC runtime check is gone: every Windows binary links the "
+        "C runtime statically (.agents/notes/implemented/architecture/2026-12-02-windows-static-crt.md)."
     ),
     "feat(engine): 整句候选把词格排到 Google 解码器之前": (
         "Settled by dropping the Google decoder: crates/engine/src/quanpin/dictionary.rs and "

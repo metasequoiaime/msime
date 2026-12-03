@@ -1,4 +1,4 @@
-# Chainloaded by arm64-windows.cmake. vcpkg's cleaned build environment still finds the default toolset's x64 cl.exe first, so name the ARM64 compiler the workflow picked (MSIME_ARM64_CL) and keep vcpkg's own Windows toolchain for the rest (flags, CRT selection).
+# Chainloaded by arm64-windows-static.cmake. vcpkg's cleaned build environment still finds the default toolset's x64 cl.exe first, so name the ARM64 compiler the workflow picked (MSIME_ARM64_CL) and keep vcpkg's own Windows toolchain for the rest (flags, CRT selection).
 if(NOT DEFINED ENV{MSIME_ARM64_CL} OR NOT DEFINED ENV{MSIME_VCPKG_ROOT})
   message(FATAL_ERROR "MSIME_ARM64_CL and MSIME_VCPKG_ROOT must name the ARM64 cl.exe and the vcpkg root")
 endif()

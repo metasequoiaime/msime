@@ -69,6 +69,8 @@ foreach ($relative in @('Cargo.toml', 'crates/engine/Cargo.toml',
 }
 # The on-device speech runtime staged beside the Server; Prepare-PackageFiles.ps1 and install-smoke.ps1 name the same three files.
 $voiceRuntimeLibraries = @('sherpa-onnx-c-api.dll', 'onnxruntime.dll', 'onnxruntime_providers_shared.dll')
+# 所有 CMake 目标都静态链接 C 运行库，安装包不要求 Visual C++ 可再发行组件包（.agents/notes/implemented/architecture/2026-12-02-windows-static-crt.md）。依赖前缀来自静态 CRT 的 vcpkg triplet，Rust 一侧由 Build-RustOutputs.ps1 同样静态链接；release-windows.yml 用 Test-StaticRuntime.ps1 核对暂存安装包里每个文件的导入表。
+$staticRuntime = '-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded$<$<CONFIG:Debug>:Debug>'
 $previousPrefix = $env:CMAKE_PREFIX_PATH
 # The ARM64 host DLL that the native half of the Arm64X TIP imports (edition_windows.py arm64_host_dll): it sits beside the x64 host in the same version directory.
 $arm64HostDll = [IO.Path]::GetFileNameWithoutExtension($hostDll) + '_arm64.dll'
@@ -113,6 +115,7 @@ try {
             "-DMSIME_HOST_LIBRARY=$hostLibrary", "-DMSIME_EDITION=$Edition",
             "-DMSIME_TSF_HOST_LIBRARY=$tipHostLibrary",
             "-DCMAKE_RUNTIME_OUTPUT_DIRECTORY_RELWITHDEBINFO=$bin",
+            $staticRuntime,
             '-DMSIMEUI_BUILD_HANDWRITING_DEMO=OFF')
         if ($arch -eq 'x64') {
             # 每次都传 OFF/ON，避免复用签名构建的 CMake 缓存时保留 UIAccess。
@@ -162,6 +165,7 @@ try {
                 "-DCMAKE_PREFIX_PATH=$($env:CMAKE_PREFIX_PATH)",
                 "-DMSIME_HOST_LIBRARY=$hostLibrary", "-DMSIME_EDITION=$Edition",
                 "-DCMAKE_RUNTIME_OUTPUT_DIRECTORY_RELWITHDEBINFO=$bin",
+                $staticRuntime,
                 '-DMSIME_PANELS_MODERN_WINDOWS=ON', '-DBUILD_TESTING=OFF')
             if ($TargetVersion -ne '') { $panelConfigure += "-DMSIME_WINDOWS_VERSION=$TargetVersion" }
             Invoke-ClientBuild cmake $panelConfigure
@@ -169,7 +173,7 @@ try {
         }
     }
     $env:CMAKE_PREFIX_PATH = $X64Dependencies
-    # The Server recognizes speech on-device through the pinned sherpa-onnx runtime (resources/voice-runtime.lock.json), which it loads with LoadLibrary from its own directory; onnxruntime.dll resolves beside sherpa-onnx-c-api.dll. The fetch verifies the archive's SHA-256 before extracting and reuses a verified copy on later runs. These are upstream MSVC /MD builds, so they need the same VC runtime the installer already requires.
+    # The Server recognizes speech on-device through the pinned sherpa-onnx runtime (resources/voice-runtime.lock.json), which it loads with LoadLibrary from its own directory; onnxruntime.dll resolves beside sherpa-onnx-c-api.dll. The fetch verifies the archive's SHA-256 before extracting and reuses a verified copy on later runs. These are the upstream static-CRT (MT) builds, so they import no Visual C++ runtime DLL.
     $voiceRuntime = Join-Path $RepoRoot 'target/voice-runtime/windows-x64'
     Invoke-ClientBuild python @((Join-Path $RepoRoot 'scripts/fetch_voice_runtime.py'),
         '--platform', 'windows-x64', '--out', $voiceRuntime)
@@ -210,7 +214,7 @@ try {
     }
     $arm64ServerBin = Join-Path $arm64Output 'server-bin'
     if ($Arm64Dependencies -ne '') {
-        # 原生 ARM64 的 Server 一侧：Server、看门狗、准备程序、WinUI 设置窗口和原生面板，加上 Rust 一侧的 MCP 服务和 Tauri 面板外壳、普通宿主 DLL、vcpkg 的运行时 DLL 和本地语音识别运行时，与 x64 的 bin 目录是同一组文件。它们放在 server-bin，不和上面 Arm64X TIP 的 bin 混在一起：TIP 那一边的宿主是不带逐键重排的 TSF 宿主，换了名字装进系统目录，这里的普通宿主保留版本表里的名字，与 x64 的 Server 目录一致。
+        # 原生 ARM64 的 Server 一侧：Server、看门狗、准备程序、WinUI 设置窗口和原生面板，加上 Rust 一侧的 MCP 服务和 Tauri 面板外壳、普通宿主 DLL 和本地语音识别运行时（vcpkg 依赖静态链接，没有运行时 DLL），与 x64 的 bin 目录是同一组文件。它们放在 server-bin，不和上面 Arm64X TIP 的 bin 混在一起：TIP 那一边的宿主是不带逐键重排的 TSF 宿主，换了名字装进系统目录，这里的普通宿主保留版本表里的名字，与 x64 的 Server 目录一致。
         $env:CMAKE_PREFIX_PATH = $Arm64Dependencies
         $arm64ServerTree = Join-Path $arm64Output 'server'
         New-Item -ItemType Directory -Force -Path $arm64ServerTree | Out-Null
@@ -229,6 +233,7 @@ try {
             "-DMSIME_HOST_LIBRARY=$arm64ServerHostLibrary", "-DMSIME_EDITION=$Edition",
             "-DMSIME_TSF_HOST_LIBRARY=$arm64HostLibrary",
             "-DCMAKE_RUNTIME_OUTPUT_DIRECTORY_RELWITHDEBINFO=$arm64ServerBin",
+            $staticRuntime,
             '-DMSIMEUI_BUILD_HANDWRITING_DEMO=OFF',
             "-DMSIME_SERVER_UIACCESS=$(if ($ServerUiAccess) { 'ON' } else { 'OFF' })")
         if ($TargetVersion -ne '') { $configure += "-DMSIME_WINDOWS_VERSION=$TargetVersion" }
@@ -255,11 +260,12 @@ try {
             "-DCMAKE_PREFIX_PATH=$Arm64Dependencies",
             "-DMSIME_HOST_LIBRARY=$arm64ServerHostLibrary", "-DMSIME_EDITION=$Edition",
             "-DCMAKE_RUNTIME_OUTPUT_DIRECTORY_RELWITHDEBINFO=$arm64ServerBin",
+            $staticRuntime,
             '-DMSIME_PANELS_MODERN_WINDOWS=ON', '-DBUILD_TESTING=OFF')
         if ($TargetVersion -ne '') { $panelConfigure += "-DMSIME_WINDOWS_VERSION=$TargetVersion" }
         Invoke-ClientBuild cmake $panelConfigure
         Invoke-ClientBuild cmake @('--build', $arm64Panels, '--config', 'RelWithDebInfo', '--parallel', "$Parallel", '--target', 'msime-client-panels')
-        # 同一个 sherpa-onnx 版本的 ARM64 构建（resources/voice-runtime.lock.json 的 windows-arm64），与 x64 一样是上游的 /MD 构建。
+        # 同一个 sherpa-onnx 版本的 ARM64 构建（resources/voice-runtime.lock.json 的 windows-arm64），与 x64 一样是上游的静态 CRT（MT）构建。
         $arm64VoiceRuntime = Join-Path $RepoRoot 'target/voice-runtime/windows-arm64'
         Invoke-ClientBuild python @((Join-Path $RepoRoot 'scripts/fetch_voice_runtime.py'),
             '--platform', 'windows-arm64', '--out', $arm64VoiceRuntime)

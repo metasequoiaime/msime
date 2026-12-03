@@ -9,8 +9,8 @@ The full `test.ps1` and existing-installation-only `test-light.ps1` wrappers use
 开发机上一键编译安装：先把两个依赖前缀写进环境变量，之后不带参数运行即可。
 
 ```powershell
-setx MSIME_WINDOWS_X64_DEPS C:\deps\x64-windows
-setx MSIME_WINDOWS_X86_DEPS C:\deps\x86-windows
+setx MSIME_WINDOWS_X64_DEPS C:\deps\x64-windows-static
+setx MSIME_WINDOWS_X86_DEPS C:\deps\x86-windows-static
 .\platforms\windows\installer\test.ps1          # 完整包，首次安装用
 .\platforms\windows\installer\test-light.ps1    # 轻量包，已装过完整包、只改了 TSF / Server / 设置时用
 ```
