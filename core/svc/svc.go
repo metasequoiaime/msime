@@ -58,6 +58,8 @@ type Deps struct {
 	LearnedTranslationEngine LearnedTranslationEngine
 	// DictionaryHansEngine 提供 Engine 的只读汉字导入拼音预览。
 	DictionaryHansEngine DictionaryHansEngine
+	// DictionaryImportEntriesEngine 提供移动宿主的词库导入预览 ABI。
+	DictionaryImportEntriesEngine DictionaryImportEntriesEngine
 	// WubiCodesEngine 提供 Engine 的只读五笔查码。
 	WubiCodesEngine WubiCodesEngine
 	// DictionaryRequestEngine 提供 dictionary 读取原语与请求范围的共享租约。
@@ -194,6 +196,11 @@ type LearnedTranslationEngine interface {
 // DictionaryHansEngine 是汉字导入拼音预览的 Engine 边界。
 type DictionaryHansEngine interface {
 	DictionaryHansEntries(text []byte, resources string) (json.RawMessage, error)
+}
+
+// DictionaryImportEntriesEngine 是宿主对完整导入预览请求的窄 ABI。
+type DictionaryImportEntriesEngine interface {
+	DictionaryImportEntries(request, resources []byte) ([]byte, error)
 }
 
 // WubiCodesEngine 是 settings_dictionary 的 Engine 五笔查码边界。
