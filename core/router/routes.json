@@ -12,7 +12,7 @@
     "account_harmony_settings_export": {"state": "go", "goos": ["ohos"]},
     "account_ios_settings_apply": {"state": "go", "goos": ["ios"]},
     "account_ios_settings_export": {"state": "go", "goos": ["ios"]},
-    "account_name": {"state": "go", "goos": ["darwin", "linux", "windows", "android"]},
+    "account_name": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios"]},
     "account_settings_apply": {"state": "go", "goos": ["android"]},
     "account_settings_export": {"state": "go", "goos": ["android"]},
     "ai_endpoint_check": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios", "ohos"]},

@@ -14,7 +14,7 @@ var generated = map[string]Route{
 	"account_harmony_settings_export":            {State: Go, GOOS: []string{"ohos"}},
 	"account_ios_settings_apply":                 {State: Go, GOOS: []string{"ios"}},
 	"account_ios_settings_export":                {State: Go, GOOS: []string{"ios"}},
-	"account_name":                               {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},
+	"account_name":                               {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios"}},
 	"account_settings_apply":                     {State: Go, GOOS: []string{"android"}},
 	"account_settings_export":                    {State: Go, GOOS: []string{"android"}},
 	"ai_endpoint_check":                          {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
