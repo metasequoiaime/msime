@@ -60,6 +60,13 @@ func cloudSync(r *Request, d *Deps) []byte {
 		return Err("cloud_sync_invalid", nil)
 	}
 	if request.Action.Operation == "run" || request.Action.Operation == "commit" {
+		if d.CloudSyncEngine != nil {
+			answer, err := d.CloudSyncEngine.CloudSync(r.Params)
+			if err != nil {
+				return Err("account_unavailable", nil)
+			}
+			return answer
+		}
 		return cloudSyncRust(r, rust)
 	}
 	if request.Action.Operation == "set_enabled" && request.Action.Enabled == nil {

@@ -15,6 +15,30 @@ import (
 	"uuid"
 )
 
+type cloudSyncNativeFake struct {
+	answer []byte
+	calls  int
+}
+
+func (f *cloudSyncNativeFake) CloudSync([]byte) ([]byte, error) {
+	f.calls++
+	return f.answer, nil
+}
+
+func TestCloudSyncRunAndCommitUseNativeBoundary(t *testing.T) {
+	fake := &cloudSyncNativeFake{answer: []byte(`{"ok":true,"value":{"native":true}}`)}
+	for _, operation := range []string{"run", "commit"} {
+		request := []byte(`{"state_directory":"/synthetic/state","action":{"operation":"` + operation + `"}}`)
+		answer := cloudSync(&Request{Ctx: context.Background(), Method: "cloud_sync", Params: request}, &Deps{CloudSyncEngine: fake, Rust: &cloudSyncRustRecorder{}})
+		if string(answer) != string(fake.answer) {
+			t.Fatalf("operation=%s answer=%s", operation, answer)
+		}
+	}
+	if fake.calls != 2 {
+		t.Fatalf("native calls=%d, want 2", fake.calls)
+	}
+}
+
 func TestCloudSyncMarkDirtyUsesGo(t *testing.T) {
 	c := wire.New(wire.Options{})
 	defer c.Close()
