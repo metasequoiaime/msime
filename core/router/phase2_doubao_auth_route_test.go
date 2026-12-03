@@ -1,4 +1,4 @@
-//go:build darwin || (linux && !android) || windows
+//go:build darwin || (linux && !android) || windows || ios
 
 package router_test
 

@@ -75,7 +75,7 @@ var generated = map[string]Route{
 	"dictionary_scel_text":                       {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},
 	"dictionary_sync":                            {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
 	"dictionary_validate":                        {State: Go, GOOS: []string{"darwin", "linux", "windows"}},
-	"doubao_auth_headers":                        {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},
+	"doubao_auth_headers":                        {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios"}},
 	"emoji_catalog_request":                      {State: Go, GOOS: []string{"darwin", "linux", "windows"}},
 	"emoji_provider_request":                     {State: Go, GOOS: []string{"linux"}},
 	"english_completions_request":                {State: Go, GOOS: []string{"darwin", "linux", "windows"}},
