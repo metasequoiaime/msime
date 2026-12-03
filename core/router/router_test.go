@@ -206,6 +206,10 @@ func TestGeneratedTableRoutesOnlyFirstPureMethodsToGo(t *testing.T) {
 			if rt.State != Go || len(rt.GOOS) != 5 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "android" || rt.GOOS[4] != "ios" {
 				t.Errorf("%s route = %+v", name, rt)
 			}
+		} else if phase2IOSCandidateColorGoMethods[name] {
+			if rt.State != Go || len(rt.GOOS) != 5 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "android" || rt.GOOS[4] != "ios" {
+				t.Errorf("%s route = %+v", name, rt)
+			}
 		} else if phase2ClipboardGoMethods[name] || phase2AndroidProviderGoMethods[name] || phase2AndroidPurePolicyGoMethods[name] || phase2AndroidHTTPGoMethods[name] || phase2AndroidIdentityGoMethods[name] {
 			if rt.State != Go || len(rt.GOOS) != 4 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "android" {
 				t.Errorf("%s route = %+v", name, rt)
@@ -629,8 +633,10 @@ var phase2MobileCloudURLGoMethods = map[string]bool{"cloud_request_url": true}
 var phase2OhosTranslationPlanGoMethods = map[string]bool{"custom_translation_plan": true}
 
 var phase2AndroidPurePolicyGoMethods = map[string]bool{
-	"candidate_color_update": true, "cross_commit_spacing": true,
+	"cross_commit_spacing": true,
 }
+
+var phase2IOSCandidateColorGoMethods = map[string]bool{"candidate_color_update": true}
 
 var phase2MobileLanguageCycleGoMethods = map[string]bool{"language_cycle": true}
 
@@ -1075,6 +1081,11 @@ func phase2FirstRustFixtureNew(fallback Fallback, opts Options) (*Router, error)
 		}
 	}
 	for name := range phase2MobileLanguageCycleGoMethods {
+		if _, ok := generated[name]; ok {
+			routes[name] = Rust
+		}
+	}
+	for name := range phase2IOSCandidateColorGoMethods {
 		if _, ok := generated[name]; ok {
 			routes[name] = Rust
 		}
