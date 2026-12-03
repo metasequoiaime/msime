@@ -13,6 +13,7 @@ $originalVersion = $env:MSIME_VERSION
 $originalPlatformBuild = $env:MSIME_PLATFORM_BUILD
 $originalOrtLocation = $env:ORT_LIB_LOCATION
 $originalArm64CMakeToolchain = $env:CMAKE_TOOLCHAIN_FILE_aarch64_pc_windows_msvc
+$originalX64CMakeToolchain = $env:CMAKE_TOOLCHAIN_FILE_x86_64_pc_windows_msvc
 $originalArm64CxxFlags = $env:CXXFLAGS_aarch64_pc_windows_msvc
 $originalLlamaStaticCrt = $env:LLAMA_STATIC_CRT
 . (Join-Path $PSScriptRoot 'pe_fixture.ps1')
@@ -87,7 +88,7 @@ try {
     [IO.File]::WriteAllText((Join-Path $fixture 'target/windows-full/arm64/server-bin/msime-client-settings.pdb'), 'synthetic ARM64 WinUI symbols')
     function global:Invoke-ClientCommandProbe {
         param([string]$Name, [object[]]$Values)
-        $global:ClientBuildCalls.Add(@{ Name = $Name; Values = $Values; Prefix = $env:CMAKE_PREFIX_PATH; PlatformBuild = $env:MSIME_PLATFORM_BUILD; OrtLocation = $env:ORT_LIB_LOCATION; Arm64CMakeToolchain = $env:CMAKE_TOOLCHAIN_FILE_aarch64_pc_windows_msvc; Arm64CxxFlags = $env:CXXFLAGS_aarch64_pc_windows_msvc; LlamaStaticCrt = $env:LLAMA_STATIC_CRT; X64Flags = $env:CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS; X86Flags = $env:CARGO_TARGET_I686_PC_WINDOWS_MSVC_RUSTFLAGS })
+        $global:ClientBuildCalls.Add(@{ Name = $Name; Values = $Values; Prefix = $env:CMAKE_PREFIX_PATH; PlatformBuild = $env:MSIME_PLATFORM_BUILD; OrtLocation = $env:ORT_LIB_LOCATION; Arm64CMakeToolchain = $env:CMAKE_TOOLCHAIN_FILE_aarch64_pc_windows_msvc; X64CMakeToolchain = $env:CMAKE_TOOLCHAIN_FILE_x86_64_pc_windows_msvc; Arm64CxxFlags = $env:CXXFLAGS_aarch64_pc_windows_msvc; LlamaStaticCrt = $env:LLAMA_STATIC_CRT; X64Flags = $env:CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS; X86Flags = $env:CARGO_TARGET_I686_PC_WINDOWS_MSVC_RUSTFLAGS; Arm64Flags = $env:CARGO_TARGET_AARCH64_PC_WINDOWS_MSVC_RUSTFLAGS })
         $global:LASTEXITCODE = if ($global:ClientBuildCalls.Count -eq $global:ClientBuildFailAt) { 19 } else { 0 }
     }
     function global:cargo { Invoke-ClientCommandProbe cargo $args }
@@ -144,9 +145,20 @@ try {
         (Get-Content -LiteralPath $arm64Toolchain -Raw) -notmatch '(?m)^set\(CMAKE_GENERATOR_TOOLSET ClangCL\)\r?$' -or
         (Get-Content -LiteralPath $arm64Toolchain -Raw) -notmatch '(?m)^set\(CMAKE_MSVC_RUNTIME_LIBRARY MultiThreaded\)\r?$' -or
         $calls[22].Arm64CMakeToolchain -ne (Resolve-Path -LiteralPath $arm64Toolchain).Path.Replace('\', '/') -or
-        $calls[22].Arm64CxxFlags -ne '/EHsc' -or $calls[22].LlamaStaticCrt -ne '1' -or
-        @($calls[0..20] | Where-Object { $_.Arm64CMakeToolchain -ne $originalArm64CMakeToolchain -or $_.Arm64CxxFlags -ne $originalArm64CxxFlags -or $_.LlamaStaticCrt -ne $originalLlamaStaticCrt }).Count -ne 0) {
+        $calls[22].Arm64CxxFlags -ne '/EHsc' -or
+        @($calls[0..20] | Where-Object { $_.Arm64CMakeToolchain -ne $originalArm64CMakeToolchain -or $_.Arm64CxxFlags -ne $originalArm64CxxFlags }).Count -ne 0) {
         throw 'The ARM64 llama.cpp build is not routed to the ClangCL toolchain file'
+    }
+    # 安装包不再要求 Visual C++ 运行库：三种架构的每一次 Rust 构建（普通宿主、TSF 宿主、MCP、Tauri）都静态链接 CRT，llama.cpp 也按 /MT 编译；x64 经工具链文件让 CMake 选静态运行库。
+    $x64Toolchain = (Join-Path $PSScriptRoot '../../cmake/x86_64-windows-static-crt.cmake')
+    if (-not (Test-Path -LiteralPath $x64Toolchain -PathType Leaf) -or
+        (Get-Content -LiteralPath $x64Toolchain -Raw) -notmatch '(?m)^set\(CMAKE_MSVC_RUNTIME_LIBRARY MultiThreaded\)\r?$' -or
+        @($calls[0..34] | Where-Object { $_.LlamaStaticCrt -ne '1' }).Count -ne 0 -or
+        @($calls[0..14] | Where-Object { $_.X64Flags -ne '-C target-feature=+crt-static' -or $_.X64CMakeToolchain -ne (Resolve-Path -LiteralPath $x64Toolchain).Path.Replace('\', '/') }).Count -ne 0 -or
+        @($calls[15..20] | Where-Object { $_.X86Flags -ne '-C target-feature=+crt-static' }).Count -ne 0 -or
+        @($calls[21..34] | Where-Object { $_.Arm64Flags -ne '-C target-feature=+crt-static' -or $_.X64CMakeToolchain -ne $originalX64CMakeToolchain }).Count -ne 0 -or
+        @($calls[35..($calls.Count - 1)] | Where-Object { $_.LlamaStaticCrt -ne $originalLlamaStaticCrt -or $_.X64CMakeToolchain -ne $originalX64CMakeToolchain }).Count -ne 0) {
+        throw 'A Windows Rust build does not link the static C runtime'
     }
     if (@($calls | Where-Object { $_.Name -eq 'cargo' -and $_.Values -contains 'clean' }).Count -ne 0) { throw 'ort-sys was cleaned although the stamped library is the locked one' }
     foreach ($rustStep in @(@(1, 'x86_64-pc-windows-msvc', 'x64'), @(15, 'i686-pc-windows-msvc', 'x86'), @(22, 'aarch64-pc-windows-msvc', 'arm64'))) {
@@ -418,6 +430,7 @@ try {
             $env:CARGO_TARGET_AARCH64_PC_WINDOWS_MSVC_RUSTFLAGS -ne $originalArm64Flags -or $env:MSIME_VERSION -ne $originalVersion -or
             $env:MSIME_PLATFORM_BUILD -ne $originalPlatformBuild -or $env:ORT_LIB_LOCATION -ne $originalOrtLocation -or
             $env:CMAKE_TOOLCHAIN_FILE_aarch64_pc_windows_msvc -ne $originalArm64CMakeToolchain -or
+            $env:CMAKE_TOOLCHAIN_FILE_x86_64_pc_windows_msvc -ne $originalX64CMakeToolchain -or
             $env:CXXFLAGS_aarch64_pc_windows_msvc -ne $originalArm64CxxFlags -or $env:LLAMA_STATIC_CRT -ne $originalLlamaStaticCrt) { throw 'Build leaked caller environment' }
     }
     $global:ClientBuildCalls.Clear()
@@ -582,6 +595,44 @@ try {
         throw 'A stale ONNX Runtime stamp did not clean ort-sys before the host build'
     }
     if ($env:ORT_LIB_LOCATION -ne $originalOrtLocation) { throw 'Build-RustOutputs.ps1 leaked ORT_LIB_LOCATION' }
+    # -LocalDevelopment（本机安装）让 release 增量编译、codegen-units 256、调试信息只留行号表；发布构建保持完整调试信息，两种都不把这些变量漏给调用方。
+    $originalIncremental = $env:CARGO_PROFILE_RELEASE_INCREMENTAL
+    $originalCodegenUnits = $env:CARGO_PROFILE_RELEASE_CODEGEN_UNITS
+    function global:cargo { $global:ClientBuildCalls.Add(@{ Name = 'cargo'; Values = $args; Debug = $env:CARGO_PROFILE_RELEASE_DEBUG; Incremental = $env:CARGO_PROFILE_RELEASE_INCREMENTAL; CodegenUnits = $env:CARGO_PROFILE_RELEASE_CODEGEN_UNITS; X86Flags = $env:CARGO_TARGET_I686_PC_WINDOWS_MSVC_RUSTFLAGS }); $global:LASTEXITCODE = 0 }
+    foreach ($local in $true, $false) {
+        $global:ClientBuildCalls.Clear()
+        & (Join-Path $PSScriptRoot '../../Build-RustOutputs.ps1') -Architecture x86 -OutputDirectory (Join-Path $fixture 'target/windows-rust') -RepoRoot $fixture -LocalDevelopment:$local
+        $cargoCalls = @($global:ClientBuildCalls | Where-Object { $_.Name -eq 'cargo' })
+        $expectedDebug, $expectedIncremental, $expectedUnits = if ($local) { 'line-tables-only', 'true', '256' } else { '2', $originalIncremental, $originalCodegenUnits }
+        if ($cargoCalls.Count -ne 2 -or @($cargoCalls | Where-Object { $_.Debug -ne $expectedDebug -or $_.Incremental -ne $expectedIncremental -or $_.CodegenUnits -ne $expectedUnits }).Count -ne 0) {
+            throw "Rust profile settings mismatch (LocalDevelopment=$local)"
+        }
+        # x86 的普通宿主和 TSF 宿主都静态链接 CRT、特性相同，两次构建的 RUSTFLAGS 完全一样，共用同一份增量缓存；本机构建不再给 TSF 宿主另加 -C metadata。
+        if (@($cargoCalls | Where-Object { $_.X86Flags -ne '-C target-feature=+crt-static' }).Count -ne 0) { throw "x86 host flags mismatch (LocalDevelopment=$local)" }
+        if ($env:CARGO_PROFILE_RELEASE_INCREMENTAL -ne $originalIncremental -or $env:CARGO_PROFILE_RELEASE_CODEGEN_UNITS -ne $originalCodegenUnits -or
+            $env:CARGO_PROFILE_RELEASE_DEBUG -ne $originalDebug) {
+            throw 'Build-RustOutputs.ps1 leaked the local profile settings'
+        }
+    }
+    function global:cargo { Invoke-ClientCommandProbe cargo $args }
+    # -SkipArm64（本机安装）：Rust 只编 x64 和 x86，不编 Arm64X TIP、不检查 arm64/bin；-Parallel 交给每个 CMake 构建。
+    Remove-Item -LiteralPath (Join-Path $fixture 'target/windows-full/arm64/bin') -Recurse -Force
+    # 上面混架构的用例把 x86 宿主换成了 x64 的，换回来。
+    Write-PEFixture (Join-Path $fixture 'target/windows-full/x86/bin/msime_host_api.dll') x86 dll
+    $global:ClientBuildCalls.Clear()
+    & $entry -RepoRoot $fixture -X64Dependencies $x64 -X86Dependencies $x86 -TargetVersion '2026.9.1' -SkipArm64 -Parallel 13
+    $calls = @($global:ClientBuildCalls)
+    if (@($calls | Where-Object { $_.Values -contains 'aarch64-pc-windows-msvc' -or $_.Values -match 'ARM64' -or $_.Values -contains '--arm64' }).Count -ne 0) {
+        throw 'SkipArm64 still built ARM64'
+    }
+    $builds = @($calls | Where-Object { $_.Name -eq 'cmake' -and $_.Values -contains '--build' })
+    if ($builds.Count -ne 3 -or @($builds | Where-Object { [Array]::IndexOf($_.Values, '13') -ne ([Array]::IndexOf($_.Values, '--parallel') + 1) }).Count -ne 0) {
+        throw 'Parallel was not passed to every CMake build'
+    }
+    $rejected = $false
+    try { & $entry -RepoRoot $fixture -X64Dependencies $x64 -X86Dependencies $x86 -SkipArm64 -Arm64Dependencies $arm64Deps }
+    catch { $rejected = $_.Exception.Message -eq 'SkipArm64 cannot be combined with Arm64Dependencies' }
+    if (-not $rejected) { throw 'SkipArm64 accepted an ARM64 dependency prefix' }
     Write-Output 'Client build orchestration: targets, dependency scopes, failure stages and PE gate passed'
 } finally {
     Remove-Item Function:/cargo, Function:/cmake, Function:/pnpm, Function:/msbuild, Function:/python, Function:/lib, Function:/Invoke-ClientCommandProbe -ErrorAction SilentlyContinue

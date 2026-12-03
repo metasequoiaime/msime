@@ -297,7 +297,8 @@ fn strict_single_helpcode_filters_direct_triggered_and_fuzzy_rows() {
     for (input, expected) in [
         ("nihcc", vec!["拟好"]),
         ("nihca", vec!["你好"]),
-        ("nihcE", vec!["拟好", "你好"]),
+        // 出厂不退避原首选，两条都命中时保持词库顺序；退避见 `session::tests::helpcode_demotion`。
+        ("nihcE", vec!["你好", "拟好"]),
         ("nihcA", vec!["你好"]),
     ] {
         let mut typed = request(input, true);

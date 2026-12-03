@@ -33,6 +33,10 @@
 #include "../../common/VimMode.h"
 #include "../../common/TrilingualCycle.h"
 #include "../../src/input/ModifierHotkeyPolicy.h"
+#include "../../src/input/ToggleHotkeyChord.h"
+#include "../../../common/ToggleHotkeyChord.h"
+#include "../HostConfiguration.h"
+#include "../../compat/WindowsVersion.h"
 #include <atomic>
 #include <chrono>
 #include "../../../../shared/contracts/ipc_negotiation.h"
@@ -304,12 +308,6 @@ void ApplyDeferredKeyState(DeferredShadowState &shadow, const _KEYSTROKE_STATE &
         clearComposition();
         break;
     case FUNCTION_MOVE_LEFT:
-        // 全拼和双拼的左右键可能进入整句改字，之后的空格和数字是钉住一段而不是上屏，这里推算不出来，交回真实状态。
-        if (msime::windows::scheme::EditsSentence(Global::InputModeScheme.load(std::memory_order_relaxed)))
-        {
-            shadow.projectionValid = false;
-            break;
-        }
         if (shadow.caret > 0)
         {
             --shadow.caret;
@@ -333,11 +331,6 @@ void ApplyDeferredKeyState(DeferredShadowState &shadow, const _KEYSTROKE_STATE &
         }
         break;
     case FUNCTION_MOVE_RIGHT:
-        if (msime::windows::scheme::EditsSentence(Global::InputModeScheme.load(std::memory_order_relaxed)))
-        {
-            shadow.projectionValid = false;
-            break;
-        }
         if (shadow.caret < shadow.rawInput.size())
         {
             ++shadow.caret;
@@ -924,6 +917,62 @@ bool CMetasequoiaIME::_MatchChordInputHotkey(WPARAM wParam, _Out_ GUID *hotkeyGu
         return true;
     }
     return false;
+}
+
+bool CMetasequoiaIME::_MatchCloudClipboardHotkey(WPARAM wParam)
+{
+    const bool ctrl = (GetKeyState(VK_CONTROL) & 0x8000) != 0;
+    const bool alt = (GetKeyState(VK_MENU) & 0x8000) != 0;
+    const bool win = (GetKeyState(VK_LWIN) & 0x8000) != 0 || (GetKeyState(VK_RWIN) & 0x8000) != 0;
+    // 每次按下都走到这里：不带 Ctrl、Alt 或 Win 的打字键先挡掉，不碰偏好。
+    if (!Global::MayBeCloudClipboardChord(ctrl, alt, win) ||
+        !Global::CloudClipboardHotkeyAllowed(SupportsCloudClipboardShortcut(), _IsKeyboardDisabled() != FALSE,
+                                             _IsSecureMode() != FALSE))
+    {
+        return false;
+    }
+    auto configuration = msime::tsf::cached_host_configuration();
+    if (!configuration)
+    {
+        return false;
+    }
+    if (configuration != _cloudClipboardChordSource)
+    {
+        // 写法只在 Rust 里解析，这里拿规范主键名换成虚拟键。
+        _cloudClipboardChord = {};
+        if (configuration->preferences.is_object())
+        {
+            const auto decoded = msime::host_api::decode_toggle_hotkey(configuration->preferences, "cloud_clipboard");
+            _cloudClipboardChord = {msime::windows::toggle_key_code(decoded.key), decoded.ctrl, decoded.alt,
+                                    decoded.shift, decoded.meta};
+        }
+        _cloudClipboardChordSource = std::move(configuration);
+    }
+    const bool shift = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
+    const UINT code = LOWORD(wParam);
+    if (!Global::CloudClipboardChordMatches(_cloudClipboardChord, code, ctrl, alt, shift, win))
+    {
+        return false;
+    }
+    if (!ctrl || !alt || win)
+    {
+        return true;
+    }
+    // Ctrl+Alt 也是 AltGr：这个组合键在当前布局上按出字符（或是死键）时是打字，交给应用。只在组合键已经命中时才问布局。Windows 10 1607 起 ToUnicode 的 0x4 标志不动死键状态；更早的系统问一次就会吃掉死键，所以不问，Ctrl+Alt 的组合键一律交给应用，宁可快捷键不灵也不吞字符。
+    const auto &version = msime::windows::compat::kernel_version();
+    if (!version || version->dwMajorVersion < 10 || (version->dwMajorVersion == 10 && version->dwBuildNumber < 14393))
+    {
+        return false;
+    }
+    BYTE keyboardState[256] = {};
+    if (!GetKeyboardState(keyboardState))
+    {
+        return false;
+    }
+    WCHAR character[4] = {};
+    const int produced =
+        ToUnicode(code, MapVirtualKey(code, MAPVK_VK_TO_VSC), keyboardState, character, ARRAYSIZE(character), 0x4);
+    return !Global::CloudClipboardChordTypesCharacter(ctrl, alt, win, produced > 1 ? 1 : produced, character[0]);
 }
 
 bool CMetasequoiaIME::_MatchModifierReleaseHotkey(WPARAM wParam, _Out_ GUID *hotkeyGuid)
@@ -2608,6 +2657,12 @@ STDAPI CMetasequoiaIME::OnTestKeyDown(ITfContext *pContext, WPARAM wParam, LPARA
         *pIsEaten = TRUE;
         return S_OK;
     }
+    // 「打开云剪贴板」不改组字，排在等待中的按键前面也无妨，所以在排队判断之前认；OnKeyDown 用同一条规则。
+    if (_MatchCloudClipboardHotkey(wParam))
+    {
+        *pIsEaten = TRUE;
+        return S_OK;
+    }
 
     if (_HasDeferredKeyBarrier())
     {
@@ -3424,6 +3479,18 @@ CMetasequoiaIME::KeyDownDispatchResult CMetasequoiaIME::_DispatchKeyDown(
             *pIsEaten = FALSE;
             return KeyDownDispatchResult::Complete;
         }
+    }
+
+    // 和 OnTestKeyDown 同一条规则吃下「打开云剪贴板」；长按的重复不再发，面板只打开一次。
+    if (translatedWch == nullptr && prevalidatedKeyState == nullptr && _MatchCloudClipboardHotkey(wParam))
+    {
+        *pIsEaten = TRUE;
+        if (!IsAutoRepeat(lParam))
+        {
+            SendOpenCloudClipboardToServerViaNamedPipe();
+        }
+        if (deferredReplayToken != 0) _CompleteDeferredKeyReplay(deferredReplayToken);
+        return KeyDownDispatchResult::Complete;
     }
 
     _KEYSTROKE_STATE KeystrokeState = {};

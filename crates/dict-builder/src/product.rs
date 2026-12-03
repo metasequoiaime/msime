@@ -293,7 +293,7 @@ fn verify_format_versions(out: &Path) -> Result<()> {
     Ok(())
 }
 
-/// Every shipping table exists with at least a floor number of rows, far below today's counts: these catch a table that came out empty because an input silently changed shape, not ordinary dictionary edits. A licensed build legitimately has fewer rows.
+/// Every shipping table exists with at least a floor number of rows, far below today's counts: these catch a table that came out empty because an input silently changed shape, not ordinary dictionary edits. A licensed build legitimately has fewer rows. `quick_parases` is the exception: it is empty on purpose (the bundled quick phrases were dropped), so its floor only pins the table's presence.
 ///
 /// `wubixsj` says whether the msime-dictionary checkout publishes the 新世纪 table (see `wubixsj_published` in `main.rs`): when it does the table must be there like the other two, and when it does not the table must be absent, so a table left over in a reused `--out` cannot slip into a release ahead of the checkout that opts in.
 pub fn verify(out: &Path, complete: bool, wubixsj: bool) -> Result<()> {
@@ -304,7 +304,7 @@ pub fn verify(out: &Path, complete: bool, wubixsj: bool) -> Result<()> {
     };
     let floors: [(&str, &[(&str, i64)]); 4] = [
         ("msime-wubi.db", wubi_floors),
-        ("msime-pinyin.db", &[("quick_parases", 1)]),
+        ("msime-pinyin.db", &[("quick_parases", 0)]),
         (
             "msime-english.db",
             &[

@@ -18,6 +18,26 @@ function Get-Block([string]$Begin, [string]$End) {
     $script.Substring($first, $last - $first)
 }
 
+# ---- 不带 ARM64 的本机包 ----
+# Prepare-PackageFiles.ps1 -SkipArm64 不暂存 tsf_dll\arm64。两条 Arm64X 安装条目只在它存在时编进包；没有它时 Windows on Arm 上没有能注册的 TIP，InitializeSetup 必须拒绝安装，而不是装出一个打不了字的输入法。
+if (-not [regex]::IsMatch($script, '#if DirExists\(MySourceRoot \+ "\\tsf_dll\\arm64"\)\s*#define HasArm64Tip')) {
+    throw 'The installer no longer detects whether the Arm64X TIP was staged'
+}
+$arm64Entries = [regex]::Matches($script, '(?s)#ifdef HasArm64Tip\s*(.*?)#endif')
+if ($arm64Entries.Count -ne 1 -or ([regex]::Matches($arm64Entries[0].Groups[1].Value, 'tsf_dll\\arm64\\')).Count -ne 2 -or
+    ([regex]::Matches($script.Replace($arm64Entries[0].Value, ''), 'tsf_dll\\arm64\\')).Count -ne 0) {
+    throw 'Arm64X install entries must be compiled only when tsf_dll\arm64 was staged'
+}
+$initialize = Get-Block 'function InitializeSetup: Boolean;' 'WebView2Version := ReadWebView2Version;'
+if (-not [regex]::IsMatch($initialize, '(?s)#ifndef HasArm64Tip.*?if IsArm64 then.*?Result := False;\s*exit;.*?#endif')) {
+    throw 'A package without the Arm64X TIP does not refuse Windows on Arm'
+}
+# 只有本机入口传 FastCompression；发布包（不传这个定义）必须仍是 lzma2。
+if (-not [regex]::IsMatch($script, '#ifdef FastCompression\s*Compression=lzma2/fast\s*#else\s*Compression=lzma2\s*#endif') -or
+    ([regex]::Matches($script, '(?m)^Compression=')).Count -ne 2) {
+    throw 'Release packages must keep lzma2; only the local FastCompression define may switch to lzma2/fast'
+}
+
 # ---- processes stopped before files are replaced or removed ----
 # 两种构建的安装器与 Server 必须选择相同的设置和面板入口；分别核对编译分支。现代分支另有 MSIME_WINDOWS_PANEL_HOST=native 时的原生面板宿主，它和缺省的 MSIME.exe 都随包安装；Win7 分支只有自己的原生面板。
 $shell = Get-Content -LiteralPath (Join-Path $PSScriptRoot '../../src/system/ShellSurfaces.h') -Raw -Encoding UTF8

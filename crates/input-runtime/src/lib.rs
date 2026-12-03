@@ -49,9 +49,11 @@ use msime_engine::{
     CandidateEdge, CommandTableEntry, CommandTranslationQuery, MentionEntry, QuickPhraseEntry,
     SharedKeymap,
 };
-pub use msime_engine::{GlideKeyboard, GlidePoint, GridHelpcodeOp, KeyGrid};
 /// 脚本插件的 `/` 指令：宿主把会运行的插件声明的指令按执行顺序经 [`Runtime::set_plugin_commands`] 交给引擎，由引擎决定哪些生效。
-pub use msime_engine::{PluginCommand, PluginCommandQuery};
+pub use msime_engine::{
+    ClipboardCommandQuery, ClipboardCommandRow, PluginCommand, PluginCommandQuery,
+};
+pub use msime_engine::{GlideKeyboard, GlidePoint, GridHelpcodeOp, KeyGrid};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -88,6 +90,8 @@ fn needs_dangling_segment_delimiter_backspace(raw: &str, caret: usize) -> bool {
 
 // Everything is re-exported: the crate has always presented one flat surface to
 // host-api and the desktop shell, and this split is for readers of the source.
+mod clipboard_commands;
+mod dispatch_guard;
 mod engine;
 mod glide_selection;
 mod multilingual;
@@ -96,6 +100,7 @@ mod runtime;
 mod transform;
 mod types;
 
+pub use clipboard_commands::ClipboardCommandProvider;
 pub use engine::*;
 pub use providers::*;
 pub use runtime::*;

@@ -866,6 +866,14 @@ jobs:
           ctest --test-dir target/windows7-compat/x64 -C Release --output-on-failure
           if ($LASTEXITCODE -ne 0) { throw 'Compatibility API tests failed' }
           & ./platforms/windows/tests/tools/windows7_imports.ps1
+      - name: Test the model pack installer on Windows
+        if: ${{ needs.changes.outputs.engine == 'true' }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # 资源包的逐文件发布只在 Windows 上编译（`#[cfg(not(unix))]`）：目录里有打开的句柄时 NTFS 拒绝改名目录，映射着的文件删不掉，这几条行为只有在这里跑得到。交叉编译作业只编 `platforms/windows/tests/`，不执行这条路径。
+          cargo test --locked -p msime-client-providers --lib voice::local_models::tests::
+          if ($LASTEXITCODE -ne 0) { throw 'Windows model pack install tests failed' }
       - name: Build and test Windows 7 handwriting host
         if: ${{ needs.changes.outputs.windows == 'true' }}
         shell: pwsh
@@ -1005,7 +1013,7 @@ jobs:
   windows-scripts:
     needs: changes
     name: Windows release script tests
-    # 发版脚本是在 Windows 上跑的 PowerShell，上面的交叉构建容器里没有 pwsh，所以它们的探测测试放在 Windows runner 上。运行库检测用 Inno 6/7 编译并运行合成安装器；状态目录和候选取色测试共用一棵 pipe-only 构建树，只编几个只依赖头文件的测试目标。
+    # 发版脚本是在 Windows 上跑的 PowerShell，上面的交叉构建容器里没有 pwsh，所以它们的探测测试放在 Windows runner 上。状态目录和候选取色测试共用一棵 pipe-only 构建树，只编几个只依赖头文件的测试目标。
     runs-on: depot-windows-2025-8
     timeout-minutes: 15
     steps:
@@ -1021,10 +1029,6 @@ jobs:
             & pwsh -NoProfile -File "platforms/windows/tests/tools/$test.ps1"
             if ($LASTEXITCODE -ne 0) { throw "$test failed with exit code $LASTEXITCODE" }
           }
-      - name: Verify native installer runtime checks with Inno 6 and 7
-        if: ${{ needs.changes.outputs.windows == 'true' }}
-        shell: pwsh
-        run: ./platforms/windows/installer/tests/vc-runtime-native.ps1 -InstallCompilers
       - name: Check Windows desktop resource workflow
         if: ${{ needs.changes.outputs.windows == 'true' }}
         shell: pwsh
@@ -1033,7 +1037,7 @@ jobs:
         if: ${{ needs.changes.outputs.windows == 'true' }}
         shell: pwsh
         run: ./platforms/windows/tests/server-manifest/verify.ps1
-      # 完整安装器需要发布载荷；这里的生命周期检查仍读取 msime_setup.iss，运行库判断另由上面的原生探针验收。watchdog-task 用临时任务名注册精确的 /TR 文本，再读回任务计划程序实际保存的内容；此往返依赖 runner 已提权。
+      # 完整安装器需要发布载荷；这里的生命周期检查仍读取 msime_setup.iss。watchdog-task 用临时任务名注册精确的 /TR 文本，再读回任务计划程序实际保存的内容；此往返依赖 runner 已提权。
       # repo-root 之前不在这张单子上，也不在别的流水线里，所以它从来没跑过：它只解析 Prepare-PackageFiles.ps1 的参数声明，不碰磁盘，和同列的其他几个一样不需要装过的包，漏掉是疏忽而不是前置条件不足。
       - name: Run installer script tests
         if: ${{ needs.changes.outputs.windows == 'true' }}

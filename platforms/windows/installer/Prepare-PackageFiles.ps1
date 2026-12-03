@@ -34,7 +34,9 @@ param(
     [ValidateSet('', 'x64', 'x86')][string]$Windows7Architecture = '',
     # 独立暂存目录让 Win7 包与现代包可同时保留，不修改另一份已准备的安装文件。
     [string]$PackageDirectory = '',
-    [switch]$Light
+    [switch]$Light,
+    # 本机安装（Invoke-LocalInstall.ps1 不带 -Arm64）配合 Build-Client.ps1 -SkipArm64：不暂存 Arm64X TIP，也不暂存原生 ARM64 Server。msime_setup.iss 看到没有 tsf_dll\arm64 就在 Windows on Arm 上拒绝安装。
+    [switch]$SkipArm64
 )
 
 $ErrorActionPreference = 'Stop'
@@ -177,7 +179,10 @@ $tsf32WerHelper = Join-Path (Split-Path -Parent $tsf32Release) $werHelperName
 $tsf64WerHelper = Join-Path (Split-Path -Parent $tsf64Release) $werHelperName
 $tsfArm64WerHelper = Join-Path $tsfArm64Directory $werHelperName
 $serverArm64Release = $null
-if ($Windows7Architecture -eq '') {
+if ($SkipArm64 -and ($Windows7Architecture -ne '' -or $ServerArm64ReleaseDirectory -or $TsfArm64ReleaseDirectory -ne "$editionBuild/arm64/bin" -or $env:MSIME_REQUIRE_ARM64_SERVER -eq '1')) {
+    throw 'SkipArm64 只用于现代包的本机安装，不能与 ARM64 输出目录、MSIME_REQUIRE_ARM64_SERVER 或 Win7 包同用'
+}
+if ($Windows7Architecture -eq '' -and -not $SkipArm64) {
     $serverArm64Candidate = Join-Path $RepoRoot $(if ($ServerArm64ReleaseDirectory) { $ServerArm64ReleaseDirectory } else { "$editionBuild/arm64/server-bin" })
     if (Test-Path -LiteralPath $serverArm64Candidate -PathType Container) {
         $serverArm64Release = $serverArm64Candidate
@@ -235,10 +240,12 @@ if ($Windows7Architecture -ne 'x86') {
 if ($Windows7Architecture -eq '') {
 Assert-PathExists -LiteralPath $tsf32Pdb -Description '32 位 TSF Release PDB'
 Assert-PathExists -LiteralPath $tsf64Pdb -Description '64 位 TSF Release PDB'
+if (-not $SkipArm64) {
 Assert-PathExists -LiteralPath $tsfArm64Release -Description 'Arm64X TSF Release DLL'
 Assert-PathExists -LiteralPath $tsfArm64Pdb -Description 'Arm64X TSF Release PDB'
 Assert-PathExists -LiteralPath $tsfArm64Host -Description "Arm64X TSF 的 $arm64HostDllName"
 Assert-PathExists -LiteralPath $tsfArm64WerHelper -Description 'Arm64X TSF 的 WER helper'
+}
 }
 foreach ($hostDll in @($tsf32Host) + @($(if ($Windows7Architecture -ne 'x86') { $tsf64Host }))) {
     if (-not (Test-Path -LiteralPath $hostDll -PathType Leaf)) {
@@ -701,7 +708,7 @@ if ($Windows7Architecture -ne '') {
             -EntryPoints @('MetasequoiaImeTsf.dll','MetasequoiaImeCrashWer.dll') -DependencyDirectories @($sourceDirectory) -Destination $target[2] -Architecture $target[0]
     }
 } else {
-New-Item -ItemType Directory -Path $targetTsf32, $targetTsf64, $targetTsfArm64 -Force | Out-Null
+New-Item -ItemType Directory -Path $targetTsf32, $targetTsf64 -Force | Out-Null
 Copy-Item -LiteralPath $tsf32Release -Destination $targetTsf32 -Force
 Copy-Item -LiteralPath $tsf32Pdb -Destination $targetTsf32 -Force
 Copy-Item -LiteralPath $tsf64Release -Destination $targetTsf64 -Force
@@ -710,8 +717,11 @@ Copy-Item -LiteralPath $tsf32Host -Destination $targetTsf32 -Force
 Copy-Item -LiteralPath $tsf64Host -Destination $targetTsf64 -Force
 Copy-Item -LiteralPath $tsf32TipHost -Destination $targetTsf32 -Force
 Copy-Item -LiteralPath $tsf64TipHost -Destination $targetTsf64 -Force
-# Arm64X TIP 的 ARM64EC 那一半导入 x64 宿主，它由 tsf_dll\64 那一份装进同一个版本目录；这里放 TIP、WER helper 和 ARM64 宿主，均静态链接 C 运行时。
-Copy-Item -LiteralPath $tsfArm64Release, $tsfArm64Pdb, $tsfArm64Host, $tsfArm64WerHelper -Destination $targetTsfArm64 -Force
+# Arm64X TIP 的 ARM64EC 那一半导入 x64 宿主，它由 tsf_dll\64 那一份装进同一个版本目录；这里放 TIP、WER helper 和 ARM64 宿主，均静态链接 C 运行时。-SkipArm64 时不建 tsf_dll\arm64，安装脚本据此不带 ARM64 条目。
+if (-not $SkipArm64) {
+    New-Item -ItemType Directory -Path $targetTsfArm64 -Force | Out-Null
+    Copy-Item -LiteralPath $tsfArm64Release, $tsfArm64Pdb, $tsfArm64Host, $tsfArm64WerHelper -Destination $targetTsfArm64 -Force
+}
 # Build-Client 把检查过架构的发布依赖收集到 TIP 旁边；只复制上面列出的那些，绝不复制共用 x64 目录里的其余文件。
 foreach ($dependency in $tsf32Dependencies) { Copy-Item -LiteralPath $dependency -Destination $targetTsf32 -Force }
 foreach ($dependency in $tsf64Dependencies) { Copy-Item -LiteralPath $dependency -Destination $targetTsf64 -Force }
@@ -742,7 +752,7 @@ $updatedIss = [regex]::Replace(
 $updatedIss = $updatedIss.TrimEnd("`r", "`n") + "`r`n"
 # 带 BOM 写回，和仓库里存的那一份一致：Inno Setup 6.3 之前读没有 BOM 的脚本会按系统
 # ANSI 代码页解释，而这个脚本里有中文的用户可见文字——开始菜单的「卸载 …」项，以及
-# [Code] 里缺 WebView2 / VC 运行库时的提示。同一件事在 editions.iss 上已经发生过：生成器
+# [Code] 里缺 WebView2 时的提示。同一件事在 editions.iss 上已经发生过：生成器
 # 当时不写 BOM，用 Inno Setup 6.2.2 编出来的 Windows 7 安装包里中文显示名就是乱码
 # （#10638 改成了 utf-8-sig）。改写版本号是编译前的最后一次落盘，不该顺带改掉一个被跟踪
 # 文件的编码：Windows 7 那条流水线编译时用的正是 6.2.2，而本机 ACP 是 65001 的机器丢了

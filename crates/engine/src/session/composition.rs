@@ -715,10 +715,12 @@ impl InputSession {
                 .candidates()
                 .iter()
                 .map(|item| match self.local_mode {
-                    // 插件行的标题和插件自己的注释由 runtime 画在插件注释格里；引擎注释格只放引擎的内容，留空。
-                    LocalInputMode::Command if item.source == CandidateSource::Plugin => {
-                        String::new()
-                    }
+                    // 插件行的标题和插件自己的注释由 runtime 画在插件注释格里；内置剪贴板行借用来源 14，在内置清单中查到「剪贴板」填入引擎注释格，脚本插件行返回空串。
+                    LocalInputMode::Command if item.source == CandidateSource::Plugin => self
+                        .queries
+                        .builtin_command_title(&item.pinyin)
+                        .unwrap_or_default()
+                        .to_owned(),
                     LocalInputMode::Command => self
                         .queries
                         .command_title(&item.pinyin)

@@ -61,4 +61,9 @@ constexpr bool mode_enabled(Mode const &mode, bool helpcode_on, bool direct, boo
 inline constexpr std::wstring_view strict_filter_description =
     L"关闭时一码只把匹配项前移；打开后排除辅助码不匹配的候选。两码本来就是严格筛选。";
 
+// 「原首选后移」（`<族>_helpcode.demote_first`，缺字段时为关）的标题后缀和说明。
+inline constexpr std::wstring_view demote_first_title = L"辅助码命中时原首选后移";
+inline constexpr std::wstring_view demote_first_description =
+    L"打开后，输入辅助码前的首选也命中时，退到其他命中的候选之后；关闭时保持原有顺序。";
+
 } // namespace msime::settings::helpcode

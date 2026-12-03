@@ -1,6 +1,7 @@
 # Agent Note: Windows 安装前拒绝过旧 VC 运行库
 
 Status: implemented
+Archived: 2026-12-02
 
 ## Problem
 

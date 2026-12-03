@@ -170,7 +170,7 @@ jobs:
           cargo test --locked -p msime-onnx-rerank --features runtime
           cargo test --locked -p msime-host-api --features onnx-rerank --lib keyboard_reranker
 
-  # Windows 的发布（Build-RustOutputs.ps1）给 x64 宿主开着 onnx-rerank，链接锁里发布的 x86_64-pc-windows-msvc 精简库（/MD）。上面的 Linux 作业现编自己的库，碰不到 MSVC 的链接和这一份发布的库；这里用 fetch_onnxruntime.py 按锁下载核对它，跑同样的 golden 和挂载测试。只编 x64：x86 的宿主只给 TIP 加载，TIP 的会话不挂逐键重排，不开这个特性；Windows on Arm 上原生 ARM64 Server 的宿主也开着它（链接 /MT 的 aarch64-pc-windows-msvc 库），这台 x64 runner 跑不了它的测试，由 release-windows.yml 构建并在 windows-11-arm 上启动 Server、打字验收。
+  # Windows 的发布（Build-RustOutputs.ps1）给 x64 宿主开着 onnx-rerank，链接锁里发布的 x86_64-pc-windows-msvc 精简库（静态 CRT，/MT，和所有 Windows 宿主一样）。上面的 Linux 作业现编自己的库，碰不到 MSVC 的链接和这一份发布的库；这里用 fetch_onnxruntime.py 按锁下载核对它，跑同样的 golden 和挂载测试。只编 x64：x86 的宿主只给 TIP 加载，TIP 的会话不挂逐键重排，不开这个特性；Windows on Arm 上原生 ARM64 Server 的宿主也开着它（链接 /MT 的 aarch64-pc-windows-msvc 库），这台 x64 runner 跑不了它的测试，由 release-windows.yml 构建并在 windows-11-arm 上启动 Server、打字验收。
   windows:
     name: ONNX rerank backend (Windows x64)
     runs-on: depot-windows-2025-8
@@ -209,6 +209,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'fetch_onnxruntime.py failed' }
           $env:ORT_LIB_LOCATION = $location[-1]
           if (-not (Test-Path -LiteralPath (Join-Path $env:ORT_LIB_LOCATION 'onnxruntime.lib') -PathType Leaf)) { throw "no onnxruntime.lib in $env:ORT_LIB_LOCATION" }
+          # The locked library is a /MT build, as Build-RustOutputs.ps1 links every Windows host with the static CRT; a DLL-CRT test binary would not link against it.
+          $env:CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS = '-C target-feature=+crt-static'
           cargo test --locked -p msime-onnx-rerank --features runtime
           if ($LASTEXITCODE -ne 0) { throw 'msime-onnx-rerank tests failed' }
           cargo test --locked -p msime-host-api --features onnx-rerank --lib keyboard_reranker

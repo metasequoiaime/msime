@@ -1079,6 +1079,8 @@ pub struct QueryRequest {
     pub enable_quanpin_helpcode: bool,
     /// 一码辅助码是否严格排除未命中的候选；默认关闭以保持历史排序。
     pub strict_quanpin_helpcode: bool,
+    /// 辅助码命中时原首选是否退到命中组末尾；默认关闭，筛选和重排保持原有相对顺序。全拼和双拼共用，取当前方案那一族的偏好。
+    pub helpcode_demote_first: bool,
     /// 全拼的部件辅助段：输入串里反引号后面的部件全拼（小写，`'` 原样保留），候选按 [`crate::local::chaizi::component_filter`] 筛。反引号和这一段不进 `raw_input` 及其派生字段，原串在 `raw_input_with_helpcode_marks`；会话没打开 `SessionOptions::component_filter_backtick` 时为空。
     pub component_filter_parts: String,
     /// 会话的「拼音纠错」开关。名字带 quanpin 是历史原因：双拼也按它决定是否给纠错整句。
@@ -1649,6 +1651,24 @@ pub struct PluginCommandQuery {
     pub trigger: String,
     /// 触发词后面的小写字母，可以为空（`/uuid`）。
     pub argument: String,
+}
+
+/// 内置剪贴板 `/` 指令要宿主去查历史的那一次：`/` 模式里输入以 `jtb` 或 `clip` 开头、这份预编辑串还没有缓存时产生。宿主在本地历史中筛选并格式化预览后，通过 `Session::apply_clipboard_command_rows` 交回。
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct ClipboardCommandQuery {
+    pub session_id: u64,
+    /// 整段本地预编辑串，含开头的 `/`。
+    pub preedit: String,
+    pub trigger: String,
+    /// 触发词后面的小写字母筛选关键字，可以为空（`/jtb`、`/clip`）。
+    pub argument: String,
+}
+
+/// 宿主交回的一条剪贴板指令候选：候选窗展示单行截断的 `preview`，选中上屏时输出完整原文 `commit`。
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct ClipboardCommandRow {
+    pub preview: String,
+    pub commit: String,
 }
 
 /// Which dictionary a personal entry or journal row belongs to. The ordinal is the host ABI value.

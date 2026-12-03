@@ -15,6 +15,8 @@ const OWNER_LABELS: Record<string, string> = {
   toggle_punctuation: "中英文标点切换",
   toggle_voice_input: "语音输入开始／结束",
   enter_quick_phrase: "快捷短语附加快捷键",
+  add_selected_word: "选中文字造词",
+  open_cloud_clipboard: "打开云剪贴板",
   switch_language_shift: "Shift+Space 中英文切换",
   switch_language_ctrl_space: "Ctrl+Space 中英文切换",
   switch_language_ctrl_alt_space: "Ctrl+Alt+Space 中英文切换",
@@ -24,6 +26,7 @@ const OWNER_LABELS: Record<string, string> = {
   macos_screen_keyboard: "屏幕键盘快捷键",
   voice_hotkey: "语音输入快捷键",
   macos_maintenance: "macOS 维护快捷键",
+  macos_candidate_deletion: "Control+Option+Shift+数字 删除候选",
 };
 
 const ROWS: { field: ToggleHotkeyField; title: string }[] = [
@@ -46,6 +49,9 @@ export interface ToggleHotkeysSectionProps {
 
 function rejectionMessage(result: ToggleHotkeyCheckResult & { ok: false }): string {
   if (result.kind === "conflict") {
+    if (result.owner === "editing_shortcut") {
+      return "这是复制、粘贴、剪切、撤销或全选的快捷键，请换一个组合键";
+    }
     const owner = OWNER_LABELS[result.owner] ?? result.owner;
     return `与「${owner}」相同，请换一个组合键`;
   }

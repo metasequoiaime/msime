@@ -7,5 +7,18 @@
       "sha256": "923b2f28a9856de1b8b3b610a7e59ded0b14d007466fd5dd526e6a9ecaadafdd",
       "size": 573123200
     }
+  ],
+  "accepted_revisions": [
+    {
+      "source_commit": "7de4409f84a9d70e3a5e87b81e84883d49f77b58",
+      "artifacts": [
+        {
+          "name": "plamo-3-translate-0.8b-Q4_K_M.gguf",
+          "url": "https://huggingface.co/pfnet/plamo-3-translate-0.8b-GGUF/resolve/7de4409f84a9d70e3a5e87b81e84883d49f77b58/plamo-3-translate-0.8b-Q4_K_M.gguf",
+          "sha256": "70891ec70dc7ab4205745a38307867c2881b99239f20327927633abfe4bc9ec6",
+          "size": 573126848
+        }
+      ]
+    }
   ]
 }

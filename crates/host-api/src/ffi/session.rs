@@ -27,18 +27,11 @@ pub(crate) enum SessionUse {
     Preview,
 }
 
-/// 建会话在宿主栈上还要留多少余量才不切栈。TSF 在 MSCTF 的激活回调里同步等它返回，宿主那条线程的栈可以很小：Unreal 编辑器建窗时激活输入法的那条线程整条只有约 88 KiB（#11893 的两个 dmp 里 RSP 到栈顶分别是 86,536 和 85,704 字节），而这条构造链在 release 下就要 110 KiB。余量按 256 KiB 算，剩下的留给宿主自己的调用链。
-const SESSION_STACK_RED_ZONE: usize = 256 * 1024;
-/// 切过去用的大栈。构造链 release 下 110 KiB、debug 更大，1 MiB 留了足够余量，只在真要切栈时才分配这一块。
-const SESSION_STACK_SIZE: usize = 1024 * 1024;
-
 /// `msime_client_create` 的本体，返回新会话的 view。
 ///
-/// 构造链的栈帧不是宿主线程一定供得起的（见上面两个常量），所以在剩余栈不足时先在同一线程上切到一块自己的栈，构造完再切回来。切栈不换线程：线程本地状态、会话的 `Rc` 限定和返回后接着用会话的调用方都不受影响，`stacker` 也只在切换点接住 panic、回到原栈再抛。
+/// 经 C ABI 进来时 `response` 已经保证了足够的栈（见 `on_host_stack`）；这里再守一次，是给不经 C ABI、在本进程里直接建会话的调用方（`candidate_preview`）。已经够用时只多一次剩余栈的比较。
 pub(crate) fn create_session(bytes: &[u8], usage: SessionUse) -> Result<Value, String> {
-    stacker::maybe_grow(SESSION_STACK_RED_ZONE, SESSION_STACK_SIZE, || {
-        build_session(bytes, usage)
-    })
+    on_host_stack(|| build_session(bytes, usage))
 }
 
 /// 建会话的实体。`#[inline(never)]` 要留着：这个栈帧本身就是那条一百多 KiB 的构造链，内联进 `create_session` 就等于在宿主栈上展开，切栈就白做了。
@@ -96,6 +89,10 @@ fn build_session(bytes: &[u8], usage: SessionUse) -> Result<Value, String> {
     // 对共享状态目录没有写权限的宿主（iOS 键盘没有完全访问，#10945）：学到的东西写不进去，不学；租约只读打开已有的锁文件。
     let read_only_state = options.read_only_state == Some(true);
     let statistics_recorded_elsewhere = statistics_recorded_elsewhere || read_only_state;
+    let clipboard_path = crate::clipboard_command::resolve_clipboard_path(
+        options.clipboard_history_path.as_deref(),
+        state_root.as_deref(),
+    );
     let mut options = options.into_engine_options();
     if read_only_state {
         options.learning = false;
@@ -178,6 +175,17 @@ fn build_session(bytes: &[u8], usage: SessionUse) -> Result<Value, String> {
         applied.traditional_chinese_output,
         applied.traditional_chinese_variant,
     );
+    let clipboard_command = std::rc::Rc::new(std::cell::RefCell::new(
+        crate::clipboard_command::ClipboardCommandState::new(
+            clipboard_path,
+            applied.clipboard_history,
+            applied.clipboard_history_limit,
+            usage == SessionUse::Preview,
+        ),
+    ));
+    runtime.set_clipboard_command_provider(Some(Box::new(
+        crate::clipboard_command::HostClipboardProvider::new(clipboard_command.clone()),
+    )));
     // 开关开着时逐键重排器在后台挂（缓存已热时直接填入槽中，不起线程），挂好后由 `apply_pending` 在输入空闲时换上，见 `HostSession::keyboard_reranker_loading`；允许挂模型的输入会话关着开关时当场放开进程缓存，预览会话（`SessionUse::Preview`）和镜像会话（`!keyboard_reranker_allowed`）只清掉本会话的打分器，不卸载其他输入会话正在共用的模型。
     let keyboard_reranker_loading = if keyboard_reranker_allowed
         && keyboard_reranker_enabled(&applied.sentence_association, edition)
@@ -291,6 +299,7 @@ fn build_session(bytes: &[u8], usage: SessionUse) -> Result<Value, String> {
                 settled_model_attached,
                 settled_model_loading: None,
                 lifecycle: None,
+                clipboard_command,
                 read_only_state,
                 _dictionary_access: dictionary_access,
                 _generation_lease: generation_lease,
@@ -432,6 +441,7 @@ pub(crate) fn focus_session(handle: u64, focused: bool) -> Result<Value, String>
             // The settings page may have imported the pack in use again, or removed it, since this session last looked.
             session.sound.restamp();
         }
+        session.clipboard_command.borrow_mut().focus(focused);
         let result = session.runtime.focus(focused).map_err(|e| e.to_string());
         // 失焦先取消组字再刷新，刷新失败时组字已经没了：照样发 end、hidden 和 focus_out。
         let result = session.lifecycle_on_error(pending, result)?;

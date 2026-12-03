@@ -6244,6 +6244,7 @@ fn helpcode_legacy_defaults_and_independent_schemes_roundtrip() {
                 schema,
                 show_in_candidate_window: true,
                 strict_filter: false,
+                demote_first: false,
                 grid: false,
                 component_filter_backtick: false,
                 modes: ShuangpinHelpcodeModes::default(),

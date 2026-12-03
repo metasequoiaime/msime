@@ -77,6 +77,7 @@ impl InputSession {
         self.local_preedit = format!("J{origin}");
         self.local_candidates.clear();
         self.plugin_rows = None;
+        self.clipboard_rows = None;
         self.jianpin_slash_chain = self.chain.clone();
         self.chain.reset();
         self.jianpin_slash_origin = Some(origin);

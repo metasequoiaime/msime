@@ -1,6 +1,7 @@
 # Agent Note: Windows 安装器诊断不完整的 VC++ 运行库
 
 Status: implemented
+Archived: 2026-12-02
 
 ## Problem
 

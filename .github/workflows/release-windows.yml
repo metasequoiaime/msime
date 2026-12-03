@@ -288,14 +288,14 @@ jobs:
           python scripts/fetch_language_dictionaries.py
           python scripts/fetch_wordbooks.py
           python scripts/fetch_rerank_model.py
-      # Build-Client.ps1 takes installed dependency prefixes rather than a vcpkg toolchain, so the manifest is installed into one prefix per architecture: x64 for the Server, Watchdog and 64-bit TSF DLL, x86 for the 32-bit TSF DLL, arm64 for the native ARM64 Server side the installer puts on Windows on Arm.
+      # Build-Client.ps1 takes installed dependency prefixes rather than a vcpkg toolchain, so the manifest is installed into one prefix per architecture: x64 for the Server, Watchdog and 64-bit TSF DLL, x86 for the 32-bit TSF DLL, arm64 for the native ARM64 Server side the installer puts on Windows on Arm. All three are static triplets (static libraries, static C runtime), so the package carries no dependency DLLs and needs no Visual C++ Redistributable.
       # Restore and save separately so a run that fails after this point still keeps the installed dependencies for the retry.
       - id: vcpkg-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/msime-deps
-          # The key names the triplets: a cache saved before arm64-windows was installed must not satisfy this job.
-          key: windows-deps-x64-x86-arm64-${{ hashFiles('platforms/windows/vcpkg.json', 'platforms/windows/triplets/*.cmake') }}-${{ steps.version.outputs.vcpkg-baseline }}
+          # The key names the triplets: a cache saved for other triplets must not satisfy this job.
+          key: windows-deps-static-x64-x86-arm64-${{ hashFiles('platforms/windows/vcpkg.json', 'platforms/windows/triplets/*.cmake') }}-${{ steps.version.outputs.vcpkg-baseline }}
       - name: Install native dependencies
         if: steps.vcpkg-cache.outputs.cache-hit != 'true'
         shell: pwsh
@@ -309,11 +309,11 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'vcpkg baseline checkout failed' }
           & (Join-Path $vcpkg 'bootstrap-vcpkg.bat') -disableMetrics
           if ($LASTEXITCODE -ne 0) { throw 'vcpkg bootstrap failed' }
-          foreach ($triplet in @('x64-windows', 'x86-windows')) {
+          foreach ($triplet in @('x64-windows-static', 'x86-windows-static')) {
             & (Join-Path $vcpkg 'vcpkg.exe') install --triplet $triplet --x-manifest-root=platforms/windows "--x-install-root=$(Join-Path $env:RUNNER_TEMP "msime-deps/$triplet")"
             if ($LASTEXITCODE -ne 0) { throw "vcpkg install failed for $triplet" }
           }
-          # arm64-windows takes the compiler from a Developer PowerShell for arm64 rather than from vcpkg's own toolset detection (platforms/windows/triplets/arm64-windows.cmake explains why). Entered last, so the two triplets above keep vcpkg's environment.
+          # arm64-windows-static takes the compiler from a Developer PowerShell for arm64 rather than from vcpkg's own toolset detection (platforms/windows/triplets/arm64-windows-static.cmake explains why). Entered last, so the two triplets above keep vcpkg's environment.
           $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
           $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.ARM64 -property installationPath
           if (-not $vs) { throw 'no Visual Studio with the ARM64 build tools' }
@@ -322,15 +322,15 @@ jobs:
               (Test-Path -LiteralPath (Join-Path $_.FullName 'bin\Hostx64\arm64\cl.exe')) -and (Test-Path -LiteralPath (Join-Path $_.FullName 'lib\arm64\msvcrt.lib'))
             } | Sort-Object { [version]$_.Name } | Select-Object -Last 1)
           if ($msvc.Count -ne 1) { throw 'no MSVC version with the ARM64 compiler and libraries' }
-          Write-Output "MSVC for arm64-windows: $($msvc[0].Name)"
+          Write-Output "MSVC for arm64-windows-static: $($msvc[0].Name)"
           Import-Module (Join-Path $vs 'Common7\Tools\Microsoft.VisualStudio.DevShell.dll')
           Enter-VsDevShell -VsInstallPath $vs -SkipAutomaticLocation -DevCmdArguments "-arch=arm64 -host_arch=amd64 -no_logo -vcvars_ver=$($msvc[0].Name)"
           $cl = (Get-Command cl.exe).Source
           if ($cl -notlike '*\Hostx64\arm64\cl.exe') { throw "the Developer PowerShell put $cl first on PATH" }
           $env:MSIME_ARM64_CL = $cl
           $env:MSIME_VCPKG_ROOT = $vcpkg
-          & (Join-Path $vcpkg 'vcpkg.exe') install --triplet arm64-windows --overlay-triplets=platforms/windows/triplets --x-manifest-root=platforms/windows "--x-install-root=$(Join-Path $env:RUNNER_TEMP 'msime-deps/arm64-windows')"
-          if ($LASTEXITCODE -ne 0) { throw 'vcpkg install failed for arm64-windows' }
+          & (Join-Path $vcpkg 'vcpkg.exe') install --triplet arm64-windows-static --overlay-triplets=platforms/windows/triplets --x-manifest-root=platforms/windows "--x-install-root=$(Join-Path $env:RUNNER_TEMP 'msime-deps/arm64-windows-static')"
+          if ($LASTEXITCODE -ne 0) { throw 'vcpkg install failed for arm64-windows-static' }
       - if: steps.vcpkg-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -365,7 +365,7 @@ jobs:
           }
           # The Rust half comes from the rust job; nothing is compiled by cargo or pnpm here.
           # UIAccess 需要受信任签名；nightly、未签名包和 test-signing 包保留普通权限输入能力。
-          ./platforms/windows/Build-Client.ps1 -X64Dependencies (Join-Path $deps 'x64-windows/x64-windows') -X86Dependencies (Join-Path $deps 'x86-windows/x86-windows') -Arm64Dependencies (Join-Path $deps 'arm64-windows/arm64-windows') -TargetVersion $env:VERSION -Generator $generator -Edition $env:EDITION -RustOutputs (Join-Path $env:RUNNER_TEMP 'msime-rust') -ServerUiAccess:($env:SERVER_UIACCESS -eq 'true')
+          ./platforms/windows/Build-Client.ps1 -X64Dependencies (Join-Path $deps 'x64-windows-static/x64-windows-static') -X86Dependencies (Join-Path $deps 'x86-windows-static/x86-windows-static') -Arm64Dependencies (Join-Path $deps 'arm64-windows-static/arm64-windows-static') -TargetVersion $env:VERSION -Generator $generator -Edition $env:EDITION -RustOutputs (Join-Path $env:RUNNER_TEMP 'msime-rust') -ServerUiAccess:($env:SERVER_UIACCESS -eq 'true')
       - name: Collect third-party notices
         shell: pwsh
         env: {EDITION: "${{ matrix.edition }}"}
@@ -389,7 +389,7 @@ jobs:
             if (-not $count -or [int]$count -eq 0) { throw "No packages collected into $notice" }
             Write-Output "$([IO.Path]::GetFileName($notice)): $count packages"
           }
-          ./platforms/windows/Collect-Notices.ps1 -DependencyPrefixes (Join-Path $deps 'x64-windows/x64-windows'), (Join-Path $deps 'x86-windows/x86-windows'), (Join-Path $deps 'arm64-windows/arm64-windows') -SupplementalNotices $rust, $frontend -Edition $env:EDITION
+          ./platforms/windows/Collect-Notices.ps1 -DependencyPrefixes (Join-Path $deps 'x64-windows-static/x64-windows-static'), (Join-Path $deps 'x86-windows-static/x86-windows-static'), (Join-Path $deps 'arm64-windows-static/arm64-windows-static') -SupplementalNotices $rust, $frontend -Edition $env:EDITION
       - name: Stage package files
         shell: pwsh
         env: {VERSION: "${{ steps.version.outputs.value }}", EDITION: "${{ matrix.edition }}", MSIME_REQUIRE_OFFICIAL_PLUGINS: '1', MSIME_REQUIRE_WORDBOOKS: '1', MSIME_REQUIRE_RERANK_MODELS: '1', MSIME_REQUIRE_ARM64_SERVER: '1'}
@@ -405,6 +405,10 @@ jobs:
           -TsfArm64ReleaseDirectory target/windows-$env:EDITION/arm64/bin
           -ServerArm64ReleaseDirectory target/windows-$env:EDITION/arm64/server-bin
           -DesktopExecutable target/windows-$env:EDITION/x64/bin/msime-client-settings.exe
+      # 安装器不检查也不要求 Visual C++ 运行库：包里的每个程序和 DLL 都必须静态链接 C 运行库（.agents/notes/implemented/architecture/2026-12-02-windows-static-crt.md）。扫描的是将要进安装包的暂存目录，包括 Windows App SDK、语音运行库和插件这些不是我们编译的文件。
+      - name: Check the package needs no Visual C++ runtime
+        shell: pwsh
+        run: ./platforms/windows/Test-StaticRuntime.ps1 -Path (@('server_exe', 'server_exe_arm64', 'tsf_dll', 'app_data') | ForEach-Object { "platforms/windows/installer/$_" } | Where-Object { Test-Path -LiteralPath $_ -PathType Container })
       # 安装验收用的 TSF 输入探针（tests/ui/windows7_tsf_desktop.cpp）：在原生 ARM64 的 Server 构建树里编，带着本版本的 CLSID 和管道名，交给 Windows on Arm 上的 arm64 作业，在那里用真实按键经装好的 TIP 打字。暂存之后再编，它不会进安装包。
       - name: Build the ARM64 TSF input probe
         shell: pwsh

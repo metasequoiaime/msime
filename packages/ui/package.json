@@ -9,11 +9,11 @@
   },
   "dependencies": {
     "markdown-it": "^15.0.3",
-    "postcss": "8.5.33"
+    "postcss": "8.5.34"
   },
   "devDependencies": {
     "@types/markdown-it": "^14.2.0",
-    "@types/react": "19.3.2",
+    "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"

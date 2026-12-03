@@ -111,6 +111,17 @@ int main()
     const auto traitsOldClient = FanyImeProtocol::Negotiate(hello, traitsCapabilities);
     CHECK(traitsOldClient.accepted);
     CHECK((traitsOldClient.capabilities & FanyImeProtocol::FieldTraits) == 0);
+    // CloudClipboardShortcut（#11677）也是可选能力，有自己的位；事件号 18 紧接着 FieldTraits。
+    static_assert((FanyImeProtocol::Capabilities & FanyImeProtocol::CloudClipboardShortcut) == 0);
+    static_assert((FanyImeProtocol::RequiredCapabilities & FanyImeProtocol::CloudClipboardShortcut) == 0);
+    static_assert((FanyImeProtocol::CloudClipboardShortcut &
+                   (FanyImeProtocol::CharacterSetShortcut | FanyImeProtocol::KeyboardCompositionCancel |
+                    FanyImeProtocol::GameHostCandidate | FanyImeProtocol::FieldTraits |
+                    FanyImeProtocol::JapaneseToggleShortcut | FanyImeProtocol::CandidateContinuation |
+                    FanyImeProtocol::UiLessCandidates | FanyImeProtocol::HostOnlineCandidates |
+                    FanyImeProtocol::GroupedPanelKeys | FanyImeProtocol::OrderedPreferences |
+                    FanyImeProtocol::QuickPhraseCursor | FanyImeProtocol::TrilingualCycle)) == 0);
+    static_assert(FanyImePipeEventType::OpenCloudClipboard == 18);
     // JapaneseToggleShortcut 同样是可选能力，不和已有的能力位重叠。
     static_assert((FanyImeProtocol::Capabilities & FanyImeProtocol::JapaneseToggleShortcut) == 0);
     static_assert((FanyImeProtocol::RequiredCapabilities & FanyImeProtocol::JapaneseToggleShortcut) == 0);

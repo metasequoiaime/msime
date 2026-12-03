@@ -12,7 +12,7 @@ macOS 普通拼音候选的方向键分工及展开末页显示由[拼音与候�
 
 「方向键不看候选窗横排竖排」和「Ctrl+左右一个字母一个字母地编辑拼音」由[方向键按候选窗朝向和首选分工](../bug-fix/2026-10-21-left-right-by-orientation-and-first-candidate.md)部分取代：`navigation.left_right` 开启时左右键只在横排候选窗里选词，竖排时只编辑输入串；Shift+左右和 Ctrl+左右在所有方案里按音节移动拼音光标；判断仍在共享 runtime，三个桌面平台一致。
 
-macOS 普通左右键的入口由[普通左右键编辑拼音光标](../bug-fix/2026-10-14-macos-plain-arrow-pinyin-caret.md)部分取代；下面记录的引擎改字语义、Windows 和 Linux 入口仍成立。
+macOS 普通左右键的入口由[普通左右键编辑拼音光标](../bug-fix/2026-10-14-macos-plain-arrow-pinyin-caret.md)部分取代，Windows 的入口由[Windows 普通左右键按字母移拼音光标](../bug-fix/2026-12-01-windows-plain-arrow-pinyin-caret.md)部分取代；下面记录的引擎改字语义和 Linux 入口仍成立。
 
 - 引擎（`crates/engine/src/session/conversion.rs`）加整句改字。首选是一个字对一个完整音节、覆盖整个组字、至少两个字的句子（整句候选或词库整词）时，新命令 `ConversionLeft` 进入改字：整句按首选的词切段，光标停在最后一个字前；之后 `ConversionLeft` / `ConversionRight` 每次移一个字，最远到句末。改字期间组字原文不变，字母光标停在末尾。
 - 光标处的候选是从光标所在音节开始的字和词：先是光标所在那一段（光标在词中间时从光标到词尾），当前转换的文字排第一，再是更短的段、更长的段，同一长度按权重。词条来自规范全拼的词网格跨度查询（`QuanpinDictionary::conversion_rows`），双拼共用，因为整句的读音本来就是规范全拼。

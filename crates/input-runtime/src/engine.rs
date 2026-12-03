@@ -94,6 +94,22 @@ pub trait InputEngine {
     ) -> bool {
         false
     }
+    /// 内置剪贴板 `/` 指令要宿主查历史的那一次；没有 `/` 模式的引擎永远没有。
+    fn clipboard_command_query(&self) -> Option<ClipboardCommandQuery> {
+        None
+    }
+    /// 将宿主筛选好的剪贴板行放到 `/` 列表前面；过期的查询返回 false。
+    fn apply_clipboard_command_rows(
+        &mut self,
+        _query: &ClipboardCommandQuery,
+        _rows: &[ClipboardCommandRow],
+    ) -> bool {
+        false
+    }
+    /// 第 `index` 条候选对应的剪贴板完整原文。
+    fn clipboard_commit_text(&self, _index: usize) -> Option<&str> {
+        None
+    }
     fn reset_cache(&mut self) -> Result<(), RuntimeError> {
         Err(RuntimeError::Engine(
             "Engine cache reset is unsupported".into(),
@@ -405,6 +421,19 @@ impl InputEngine for Session {
         rows: &[(String, String)],
     ) -> bool {
         Session::apply_plugin_command_rows(self, query, rows)
+    }
+    fn clipboard_command_query(&self) -> Option<ClipboardCommandQuery> {
+        Session::clipboard_command_query(self)
+    }
+    fn apply_clipboard_command_rows(
+        &mut self,
+        query: &ClipboardCommandQuery,
+        rows: &[ClipboardCommandRow],
+    ) -> bool {
+        Session::apply_clipboard_command_rows(self, query, rows)
+    }
+    fn clipboard_commit_text(&self, index: usize) -> Option<&str> {
+        Session::clipboard_commit_text(self, index)
     }
     fn reset_cache(&mut self) -> Result<(), RuntimeError> {
         Session::reset_cache(self);

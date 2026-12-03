@@ -64,6 +64,10 @@
 #if DirExists(MySourceRoot + "\server_exe_arm64")
 #define HasArm64Server
 #endif
+; 本机安装默认不构建 ARM64（Prepare-PackageFiles.ps1 -SkipArm64），暂存里没有 tsf_dll\arm64：这样的包不带 Arm64X TIP，在 Windows on Arm 上由 InitializeSetup 拒绝安装。发布包总是带它。
+#if DirExists(MySourceRoot + "\tsf_dll\arm64")
+#define HasArm64Tip
+#endif
 #endif
 ; 写在安装条目末尾的条件。条目用行尾的反斜杠续行，中间不能插 #ifdef，所以按有没有 ARM64 Server 定义成不同的文本。
 #ifdef HasArm64Server
@@ -88,7 +92,12 @@ DisableProgramGroupPage=yes
 OutputDir=Output
 OutputBaseFilename={#MyEditionInstallerBaseName}_v{#MyAppVersion}{#MyOutputSuffix}{#MyWindowsSuffix}
 SetupIconFile={#MySourceRoot}\MetasequoiaIME.ico
+; 本机测试包（Compile-Installer.ps1 -FastCompression）换快速档：压缩从 1 分半降到十几秒，安装包大约大四分之一。发布包保持 lzma2。
+#ifdef FastCompression
+Compression=lzma2/fast
+#else
 Compression=lzma2
+#endif
 SolidCompression=yes
 ; 安装和卸载界面自动跟随 Windows 的浅色/深色模式。dynamic 是 Inno Setup 6.6 加的；Win7 包用 6.2.2 编译（见 release-windows7.yml），只用 modern。
 #if Ver >= EncodeVer(6, 6, 0)
@@ -182,7 +191,7 @@ Source: "{#MySourceRoot}\tsf_dll\64\MetasequoiaImeTsf.dll"; \
 #endif
 
 ; Windows on Arm 上 64 位 TIP 换成 Arm64X 的那一份：原生 ARM64 进程（资源管理器、Edge、记事本等）和模拟运行的 x64 进程共用同一个 InprocServer32 路径，x64 TIP 只能被后者加载。它原生的那一半导入同目录的 ARM64 宿主 DLL，ARM64EC 那一半导入上面装进同一目录的 x64 宿主 DLL。Server 和其余程序在包里带着原生 ARM64 的那一份时也换成它，见下面的 Server 一节。
-#ifndef Windows7Architecture
+#ifdef HasArm64Tip
 Source: "{#MySourceRoot}\tsf_dll\arm64\*.dll"; \
     Excludes: "MetasequoiaImeTsf.dll"; \
     DestDir: "{#MySystemTipDir}\{code:GetVersionDir}"; \
@@ -296,12 +305,6 @@ const
     所以下载页统一给简体中文版，省得用户落到英文页上再自己切。}
   WebView2DownloadUrl =
     'https://developer.microsoft.com/zh-cn/microsoft-edge/webview2';
-  VCRuntimeDownloadUrl =
-    'https://learn.microsoft.com/zh-cn/cpp/windows/latest-supported-vc-redist?view=msvc-170';
-  VCRuntimeX64DownloadUrl =
-    'https://aka.ms/vc14/vc_redist.x64.exe';
-  VCRuntimeArm64DownloadUrl =
-    'https://aka.ms/vc14/vc_redist.arm64.exe';
 
 var
   VersionDirName: String;
@@ -319,7 +322,7 @@ var
   { 卸载时是否连数据目录一起删除，由 DecideUserDataRemoval 在 usUninstall 一开始决定。默认保留。 }
   RemoveUserDataOnUninstall: Boolean;
 
-{ WebView2 Runtime 与 VC 运行库都不随包分发：前者有自己的 Evergreen 更新通道，后者是系统级共享组件，安装器不该替用户装。但缺了任何一个，输入法装完就是坏的，而故障现场在安装结束之后——Server 起不来，或者点表情、手写这些面板什么都不出现，用户看不到任何解释。所以在安装开始前查一遍，把原因当场说清楚。
+{ WebView2 Runtime 不随包分发：它有自己的 Evergreen 更新通道，安装器不该替用户装。但缺了它，点表情、手写这些面板什么都不出现，用户看不到任何解释，所以在安装开始前查一遍，把原因当场说清楚。Visual C++ 运行库不再需要：包里的每个程序和 DLL 都静态链接 C 运行库（.agents/notes/implemented/architecture/2026-12-02-windows-static-crt.md）。
 
   返回空串表示没装；否则是 pv 里的版本号。}
 function ReadWebView2Version: String;
@@ -336,26 +339,6 @@ begin
   Result := Trim(Result);
   if Result = '0.0.0.0' then
     Result := '';
-end;
-
-#include "VcRuntimePrerequisite.iss"
-
-{ Server 一侧要的 VC 运行库的架构：Windows on Arm 上装原生 ARM64 的 Server 时是 ARM64，否则是 x64。TIP 静态链接 C 运行库，不需要它。 }
-function VCRuntimeArchitecture: String;
-begin
-  Result := 'x64';
-#ifdef HasArm64Server
-  if IsArm64 then
-    Result := 'ARM64';
-#endif
-end;
-
-function VCRuntimeDirectDownloadUrl: String;
-begin
-  if VCRuntimeArchitecture = 'ARM64' then
-    Result := VCRuntimeArm64DownloadUrl
-  else
-    Result := VCRuntimeX64DownloadUrl;
 end;
 
 #ifdef HasArm64Server
@@ -384,63 +367,38 @@ end;
 function InitializeSetup: Boolean;
 var
   WebView2Version: String;
-  VCRuntimeStatus: String;
-  NeedsWebView2: Boolean;
-  NeedsVCRuntime: Boolean;
   Prompt: String;
 begin
   Result := True;
 #ifdef Windows7Architecture
-  { Win7 产品由原生窗口与已核验的随应用运行库组成，无需 WebView2 或系统 VC 安装。 }
+  { Win7 产品由原生窗口与已核验的随应用运行库组成，无需 WebView2。 }
   exit;
-#endif
-
-  WebView2Version := ReadWebView2Version;
-  NeedsWebView2 := WebView2Version = '';
-  if NeedsWebView2 then
-    Log('Prerequisite missing: Microsoft Edge WebView2 Runtime.')
-  else
-    Log('WebView2 Runtime found: ' + WebView2Version);
-
-  NeedsVCRuntime := not VCRuntimeIsInstalled;
-  VCRuntimeStatus := ReadVCRuntimeVersion;
-  if NeedsVCRuntime then
-    Log('Prerequisite missing, incomplete, or too old: Visual C++ ' +
-      VCRuntimeMinimumVersion + '+ Redistributable (' + VCRuntimeArchitecture + '); files: ' + VCRuntimeStatus)
-  else
-    Log('Visual C++ runtime found: ' + VCRuntimeStatus);
-
-  if not (NeedsWebView2 or NeedsVCRuntime) then
-    exit;
-
-  Prompt := '这台电脑缺少输入法运行所需的系统组件：' + #13#10;
-  if NeedsVCRuntime then
+#else
+#ifndef HasArm64Tip
+  { 不带 ARM64 的本机测试包（见文件头 HasArm64Tip）：Windows on Arm 上没有能注册的 TIP，装上也打不了字。 }
+  if IsArm64 then
   begin
-    Prompt := Prompt + #13#10 +
-      '● Visual C++ ' + VCRuntimeMinimumVersion + ' 或更新的可再发行组件包（' + VCRuntimeArchitecture + '）' + #13#10 +
-      '   当前版本过旧时，Windows Server 2022 切换输入法可能导致资源管理器退出。' + #13#10 +
-      '   文件检查：' + VCRuntimeStatus + #13#10 +
-      '   注册表显示“已安装”不代表这三个 DLL 文件完整；请在“已安装的应用”中对 Visual C++ 项选择“修改”→“修复”。' + #13#10 +
-      '   下载：' + VCRuntimeDownloadUrl + #13#10 +
-      '   直链：' + VCRuntimeDirectDownloadUrl + #13#10 +
-      '   必须先更新运行库，安装程序不会继续。';
-  end;
-  if NeedsWebView2 then
-    Prompt := Prompt + #13#10 +
-      '● Microsoft Edge WebView2 Runtime' + #13#10 +
-      '   缺少它表情 / 手写 / 屏幕键盘 / 语音 / 云剪贴板 / 云词库 / 背单词面板都打不开；' + #13#10 +
-      '   设置窗口、托盘语音输入和候选窗口是原生实现，不受影响。' + #13#10 +
-      '   下载：' + WebView2DownloadUrl + #13#10;
-  if NeedsVCRuntime then
-  begin
-    SuppressibleMsgBox(Prompt, mbError, MB_OK, IDOK);
-    if not WizardSilent then
-      OpenDownloadPage(VCRuntimeDirectDownloadUrl);
+    SuppressibleMsgBox('这个安装包是不带 ARM64 组件的本机测试包，不能装在 Windows on Arm 上。请用带 -Arm64 打出的包或正式发布的安装包。',
+      mbCriticalError, MB_OK, IDOK);
     Result := False;
     exit;
   end;
+#endif
+#endif
 
-  Prompt := Prompt + #13#10 +
+  WebView2Version := ReadWebView2Version;
+  if WebView2Version <> '' then
+  begin
+    Log('WebView2 Runtime found: ' + WebView2Version);
+    exit;
+  end;
+  Log('Prerequisite missing: Microsoft Edge WebView2 Runtime.');
+
+  Prompt := '这台电脑缺少输入法运行所需的系统组件：' + #13#10 + #13#10 +
+    '● Microsoft Edge WebView2 Runtime' + #13#10 +
+    '   缺少它表情 / 手写 / 屏幕键盘 / 语音 / 云剪贴板 / 云词库 / 背单词面板都打不开；' + #13#10 +
+    '   设置窗口、托盘语音输入和候选窗口是原生实现，不受影响。' + #13#10 +
+    '   下载：' + WebView2DownloadUrl + #13#10 + #13#10 +
     '点击「是」打开下载页面并结束本次安装，装好组件后重新运行本安装程序；' + #13#10 +
     '点击「否」继续安装（装完仍需自行补齐上述组件，输入法才能正常工作）。';
 
@@ -449,10 +407,7 @@ begin
     SuppressibleMsgBox(Prompt, mbConfirmation, MB_YESNO, IDNO) = IDYES
   then
   begin
-    if NeedsVCRuntime then
-      OpenDownloadPage(VCRuntimeDirectDownloadUrl);
-    if NeedsWebView2 then
-      OpenDownloadPage(WebView2DownloadUrl);
+    OpenDownloadPage(WebView2DownloadUrl);
     Result := False;
   end;
 end;

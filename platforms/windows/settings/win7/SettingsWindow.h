@@ -45,6 +45,7 @@ enum ControlId {
   app_rule_list, app_rule_mode, app_rule_remove,
   shift_letter_modes = 900, local_mode_first = 910, fuzzy_enabled = 930, fuzzy_reset,
   fuzzy_rule_first = 940, frequency_mode = 960, frequency_trigger, frequency_step,
+  helpcode_demote_first = 970,
   helpcode_first = 980,
   scheme_language = 1000, scheme_chinese, scheme_description, scheme_shuangpin_profile,
   scheme_shuangpin_hint, scheme_shuangpin_preedit, scheme_wubi_profile, scheme_wubi_mixed,

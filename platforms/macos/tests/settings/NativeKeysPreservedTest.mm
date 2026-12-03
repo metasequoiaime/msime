@@ -1,4 +1,4 @@
-// 原生设置窗口在另一个进程里写的七个键（含 #11949 的选中文字造词快捷键），输入法进程保存外观时不能用自己滞后的缓存把它们改回去。输入法每次保存都把 -sharedPreferencesByMerging: 的结果经 MSIMEMergePreferenceSnapshot 叠在刚读到的文档上（InputController.mm 的 persistAppearancePreferences），所以只要这份覆盖里没有这六个键、嵌套的 keybindings 和 quanpin_helpcode 也只带它自己拥有的子键，文档里的值就留着。本机旧键（NSUserDefaults）全都设上，让覆盖里的 keybindings 尽可能满；缓存停在一份还没有这六个键的旧文档上，模拟设置窗口写完、输入法还没重读就保存的那一刻。不建窗口，没有图形会话也能跑。
+// 原生设置窗口在另一个进程里写的八个键（含 #11949 的选中文字造词和 #11677 的打开云剪贴板两个快捷键），输入法进程保存外观时不能用自己滞后的缓存把它们改回去。输入法每次保存都把 -sharedPreferencesByMerging: 的结果经 MSIMEMergePreferenceSnapshot 叠在刚读到的文档上（InputController.mm 的 persistAppearancePreferences），所以只要这份覆盖里没有这六个键、嵌套的 keybindings 和 quanpin_helpcode 也只带它自己拥有的子键，文档里的值就留着。本机旧键（NSUserDefaults）全都设上，让覆盖里的 keybindings 尽可能满；缓存停在一份还没有这六个键的旧文档上，模拟设置窗口写完、输入法还没重读就保存的那一刻。不建窗口，没有图形会话也能跑。
 #import "../../src/settings/AppearancePreferences.h"
 #import "../../src/settings/PreferenceSnapshotMerge.h"
 #import "TestPreferenceSuite.h"
@@ -34,7 +34,7 @@ int main() {
         // 原生设置窗口随后写进文档的值，全是非出厂值。
         NSDictionary *written = @{
             @"keybindings": @{@"switch_language_shift": @YES, @"shift_tap_uppercase_english": @YES, @"symbol_panel_left_option_hold": @YES,
-                              @"add_selected_word": @"Ctrl+Alt+KeyW"},
+                              @"add_selected_word": @"Ctrl+Alt+KeyW", @"open_cloud_clipboard": @"Ctrl+Alt+KeyV"},
             @"quanpin_helpcode": @{@"enabled": @YES, @"schema": @"zhengma", @"component_filter_backtick": @YES},
             @"wubi_phrase_placement": @"top",
             @"preserve_english_punctuation": @[@",", @"`"],
@@ -50,6 +50,7 @@ int main() {
         expect(keys[@"shift_tap_uppercase_english"] == nil, "the host republishes keybindings.shift_tap_uppercase_english");
         expect(keys[@"symbol_panel_left_option_hold"] == nil, "the host republishes keybindings.symbol_panel_left_option_hold");
         expect(keys[@"add_selected_word"] == nil, "the host republishes keybindings.add_selected_word");
+        expect(keys[@"open_cloud_clipboard"] == nil, "the host republishes keybindings.open_cloud_clipboard");
         // 输入法拥有 quanpin_helpcode.enabled 并逐字段合并，只要覆盖里没有 component_filter_backtick 就不会改回。
         NSDictionary *helpcode = overrides[@"quanpin_helpcode"];
         expect(![helpcode isKindOfClass:NSDictionary.class] || helpcode[@"component_filter_backtick"] == nil,
@@ -59,6 +60,7 @@ int main() {
         expect([merged[@"keybindings"][@"shift_tap_uppercase_english"] isEqual:@YES], "keybindings.shift_tap_uppercase_english survived the host's save");
         expect([merged[@"keybindings"][@"symbol_panel_left_option_hold"] isEqual:@YES], "keybindings.symbol_panel_left_option_hold survived the host's save");
         expect([merged[@"keybindings"][@"add_selected_word"] isEqual:@"Ctrl+Alt+KeyW"], "keybindings.add_selected_word survived the host's save");
+        expect([merged[@"keybindings"][@"open_cloud_clipboard"] isEqual:@"Ctrl+Alt+KeyV"], "keybindings.open_cloud_clipboard survived the host's save");
         expect([merged[@"quanpin_helpcode"][@"component_filter_backtick"] isEqual:@YES], "quanpin_helpcode.component_filter_backtick survived the host's save");
         expect([merged[@"wubi_phrase_placement"] isEqual:@"top"], "wubi_phrase_placement survived the host's save");
         expect([merged[@"preserve_english_punctuation"] isEqual:(@[@",", @"`"])], "preserve_english_punctuation survived the host's save");

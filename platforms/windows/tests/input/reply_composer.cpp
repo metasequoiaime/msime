@@ -496,22 +496,18 @@ int main(int argc, char *argv[]) {
     segment.modifiers_down = 2;
     require(translate_key(segment).kind == KeyKind::Command &&
             translate_key(segment).value == MSIME_MOVE_LEFT_SEGMENT);
-    // Shift+左右和 Ctrl+左右一样发分段命令。ServerSession::key 经 sentence_edit_command 送出，整句改字的方案（全拼、双拼）和五笔都原样发分段命令，Ctrl+左右不再换成逐个字母的光标命令；不带修饰键的左右键在全拼、双拼里仍是改字命令。
-    for (const uint32_t modifiers : {1u, 2u}) {
+    // Shift+左右和 Ctrl+左右一样发分段命令；不带修饰键的左右键在所有方案里都是字母光标命令，全拼、双拼也是（#11909）。ServerSession::key 把这些命令原样送进会话。
+    for (const uint32_t modifiers : {0u, 1u, 2u}) {
       segment.modifiers_down = modifiers;
       for (const uint32_t keycode : {0x25u, 0x27u}) {
         segment.keycode = keycode;
-        const auto expected = keycode == 0x25 ? MSIME_MOVE_LEFT_SEGMENT : MSIME_MOVE_RIGHT_SEGMENT;
+        const auto expected = modifiers == 0 ? (keycode == 0x25 ? MSIME_MOVE_LEFT : MSIME_MOVE_RIGHT)
+                                             : (keycode == 0x25 ? MSIME_MOVE_LEFT_SEGMENT : MSIME_MOVE_RIGHT_SEGMENT);
         const auto action = translate_key(segment);
         require(action.kind == KeyKind::Command && action.value == static_cast<uint32_t>(expected));
-        require(sentence_edit_command(action.value, true) == static_cast<uint32_t>(expected));
-        require(sentence_edit_command(action.value, false) == static_cast<uint32_t>(expected));
       }
     }
     segment.keycode = 0x25;
-    segment.modifiers_down = 0;
-    require(sentence_edit_command(translate_key(segment).value, true) == MSIME_CONVERSION_LEFT);
-    require(sentence_edit_command(translate_key(segment).value, false) == MSIME_MOVE_LEFT);
     segment.modifiers_down = 2;
     require(translate_key(segment).kind == KeyKind::Command &&
             translate_key(segment).value == MSIME_MOVE_LEFT_SEGMENT);
