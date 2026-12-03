@@ -72,6 +72,8 @@ type Deps struct {
 	CloudSyncEngine CloudSyncEngine
 	// AccountGlossEngine 提供移动宿主的账号释义请求与解析原生边界 ABI。
 	AccountGlossEngine AccountGlossEngine
+	// AccountNameEngine 提供移动宿主的昵称规范化原生边界 ABI。
+	AccountNameEngine AccountNameEngine
 	// WubiCodesEngine 提供 Engine 的只读五笔查码。
 	WubiCodesEngine WubiCodesEngine
 	// DictionaryRequestEngine 提供 dictionary 读取原语与请求范围的共享租约。
@@ -243,6 +245,11 @@ type CloudSyncEngine interface {
 // AccountGlossEngine 是宿主对账号释义请求的窄 ABI。
 type AccountGlossEngine interface {
 	AccountGloss(request []byte) ([]byte, error)
+}
+
+// AccountNameEngine 是宿主对昵称草稿纯计算的窄 ABI。
+type AccountNameEngine interface {
+	AccountName(request []byte) ([]byte, error)
 }
 
 // WubiCodesEngine 是 settings_dictionary 的 Engine 五笔查码边界。

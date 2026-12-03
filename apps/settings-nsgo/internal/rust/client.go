@@ -209,6 +209,11 @@ func gocoreOpen(ctx context.Context, graph Poster, env hostenv.Env, graphID uint
 		setup.accountGloss = source.AccountGlossEngine()
 	}
 	if source, ok := t.(interface {
+		AccountNameEngine() svc.AccountNameEngine
+	}); ok {
+		setup.accountName = source.AccountNameEngine()
+	}
+	if source, ok := t.(interface {
 		DictionaryMutationEngine() svc.DictionaryMutationEngine
 	}); ok {
 		setup.dictionaryMutationEngine = source.DictionaryMutationEngine()
