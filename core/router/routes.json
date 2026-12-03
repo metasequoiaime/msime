@@ -250,7 +250,7 @@
     "voice_provider_stop": {"state": "go", "goos": ["linux"]},
     "voice_provider_update": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios"]},
     "voice_punctuation": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios", "ohos"]},
-    "voice_websocket_endpoint": {"state": "go", "goos": ["darwin", "linux", "windows", "android"]},
+    "voice_websocket_endpoint": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios"]},
     "windows.open_directory": {"state": "go", "goos": ["windows"]},
     "windows.restart_input_method": {"state": "go", "goos": ["windows"]},
     "windows.shell_context": {"state": "go", "goos": ["windows"]},

@@ -252,7 +252,7 @@ var generated = map[string]Route{
 	"voice_provider_stop":                        {State: Go, GOOS: []string{"linux"}},
 	"voice_provider_update":                      {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios"}},
 	"voice_punctuation":                          {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
-	"voice_websocket_endpoint":                   {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},
+	"voice_websocket_endpoint":                   {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios"}},
 	"windows.open_directory":                     {State: Go, GOOS: []string{"windows"}},
 	"windows.restart_input_method":               {State: Go, GOOS: []string{"windows"}},
 	"windows.shell_context":                      {State: Go, GOOS: []string{"windows"}},
