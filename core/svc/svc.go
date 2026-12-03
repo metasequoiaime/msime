@@ -60,6 +60,8 @@ type Deps struct {
 	DictionaryHansEngine DictionaryHansEngine
 	// DictionaryImportEntriesEngine 提供移动宿主的词库导入预览 ABI。
 	DictionaryImportEntriesEngine DictionaryImportEntriesEngine
+	// DictionaryCollectionsEngine 提供移动宿主的词库集合完整请求 ABI。
+	DictionaryCollectionsEngine DictionaryCollectionsEngine
 	// WubiCodesEngine 提供 Engine 的只读五笔查码。
 	WubiCodesEngine WubiCodesEngine
 	// DictionaryRequestEngine 提供 dictionary 读取原语与请求范围的共享租约。
@@ -201,6 +203,11 @@ type DictionaryHansEngine interface {
 // DictionaryImportEntriesEngine 是宿主对完整导入预览请求的窄 ABI。
 type DictionaryImportEntriesEngine interface {
 	DictionaryImportEntries(request, resources []byte) ([]byte, error)
+}
+
+// DictionaryCollectionsEngine 是宿主对词库集合请求的窄 ABI。
+type DictionaryCollectionsEngine interface {
+	DictionaryCollections(request []byte) ([]byte, error)
 }
 
 // WubiCodesEngine 是 settings_dictionary 的 Engine 五笔查码边界。

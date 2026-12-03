@@ -215,6 +215,29 @@ func (e cgoDictionaryImportEntriesEngine) DictionaryImportEntries(request, resou
 	return C.GoBytes(unsafe.Pointer(out), C.int(C.strlen(out))), nil
 }
 
+// DictionaryCollectionsEngine 让 Go 词库集合路由复用 iOS 宿主 ABI。
+func (t *cgoTransport) DictionaryCollectionsEngine() svc.DictionaryCollectionsEngine {
+	return cgoDictionaryCollectionsEngine{transport: t}
+}
+
+type cgoDictionaryCollectionsEngine struct{ transport *cgoTransport }
+
+var _ svc.DictionaryCollectionsEngine = cgoDictionaryCollectionsEngine{}
+
+func (e cgoDictionaryCollectionsEngine) DictionaryCollections(request []byte) ([]byte, error) {
+	if e.transport.closed.Load() {
+		return nil, ErrClosed
+	}
+	requestPointer := C.CBytes(request)
+	defer C.free(requestPointer)
+	out := C.msime_client_dictionary_collections((*C.uint8_t)(requestPointer), C.size_t(len(request)))
+	if out == nil {
+		return nil, errors.New("rust: msime_client_dictionary_collections returned a null envelope")
+	}
+	defer C.msime_client_string_free(out)
+	return C.GoBytes(unsafe.Pointer(out), C.int(C.strlen(out))), nil
+}
+
 // PersonalDictionaryRequestEngine 让 Go 个人词库路由复用 iOS 宿主的队列与 Engine ABI。
 func (t *cgoTransport) PersonalDictionaryRequestEngine() svc.PersonalDictionaryRequestEngine {
 	return cgoPersonalDictionaryRequestEngine{transport: t}
