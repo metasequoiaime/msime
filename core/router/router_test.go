@@ -238,6 +238,10 @@ func TestGeneratedTableRoutesOnlyFirstPureMethodsToGo(t *testing.T) {
 			if rt.State != Go || len(rt.GOOS) != 6 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "android" || rt.GOOS[4] != "ios" || rt.GOOS[5] != "ohos" {
 				t.Errorf("%s route = %+v", name, rt)
 			}
+		} else if phase2MobileShuangpinGoMethods[name] {
+			if rt.State != Go || len(rt.GOOS) != 6 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "android" || rt.GOOS[4] != "ios" || rt.GOOS[5] != "ohos" {
+				t.Errorf("%s route = %+v", name, rt)
+			}
 		} else if phase2AllPlatformGoMethods[name] {
 			if rt.State != Go || len(rt.GOOS) != 4 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "android" {
 				t.Errorf("%s route = %+v", name, rt)
@@ -549,6 +553,10 @@ var phase2MobileConversionGoMethods = map[string]bool{
 	"convert_to_traditional": true, "simplified_to_traditional": true,
 }
 
+var phase2MobileShuangpinGoMethods = map[string]bool{
+	"nine_key_shuangpin_layout": true, "shuangpin_key_hints": true, "shuangpin_zero_initials": true,
+}
+
 var phase2AllPlatformGoMethods = map[string]bool{
 	"cloud_clipboard_webdav_probe":        true,
 	"community_moderation":                true,
@@ -569,8 +577,6 @@ var phase2AllPlatformGoMethods = map[string]bool{
 	"markdown_to_html":                    true,
 	"notices":                             true,
 	"personal_wordbook_add":               true,
-	"shuangpin_key_hints":                 true,
-	"shuangpin_zero_initials":             true,
 	"voice_hotwords":                      true,
 	"voice_local_model_remove":            true,
 	"voice_local_model_cancel":            true,
@@ -587,7 +593,6 @@ var phase2AllPlatformGoMethods = map[string]bool{
 	"mcp_status":                          true,
 	"mcp_install":                         true,
 	"account_gloss":                       true,
-	"nine_key_shuangpin_layout":           true,
 	"voice_local_models":                  true,
 	"keyboard_skin_design":                true,
 	"keyboard_skin_trial":                 true,
@@ -633,7 +638,7 @@ var phase2DesktopSaveGoMethods = map[string]bool{
 
 // 既有合成 fixture 只注册每例关心的 echo/work 等方法，明确覆盖本批生产默认路由为 Rust；每例 Options 和环境变量仍优先，missing-handler 负例仍检查它们指定的未注册方法。生产默认的真实 svc 注册由外部包 phase2_first_routes_test.go 独立验证。
 func phase2FirstRustFixtureNew(fallback Fallback, opts Options) (*Router, error) {
-	routes := make(map[string]State, len(opts.Routes)+len(phase2FirstGoMethods)+len(phase2AndroidPureGoMethods)+len(phase2AllPureGoMethods)+len(phase2MobilePureGoMethods)+len(phase2AndroidPrefsGoMethods)+len(phase2MobilePrefsGoMethods)+len(phase2AndroidGoMethods)+len(phase2CommonPhrasesGoMethods)+len(phase2MobileConversionGoMethods)+len(phase2HarmonyGoMethods)+len(phase2IOSAccountSettingsGoMethods)+len(phase2AndroidAccountSettingsGoMethods)+len(phase2AllPlatformGoMethods)+len(phase2CrossPlatformGoMethods)+len(phase2CloudSyncGoMethods)+len(phase2DictionaryGoMethods)+len(phase2PluginsGoMethods)+len(phase2EventsGoMethods)+len(phase2EngineGoMethods)+len(phase2DesktopGoMethods)+len(phase2InputResourcePacksGoMethods)+len(phase2DesktopClipboardGoMethods)+len(phase2DesktopHandwritingGoMethods)+len(phase2DesktopAllHandwritingGoMethods)+len(phase2ClipboardGoMethods)+len(phase2MobileVoiceGoMethods)+len(phase2AndroidProviderGoMethods)+len(phase2AndroidPurePolicyGoMethods)+len(phase2AndroidHTTPGoMethods)+len(phase2AndroidIdentityGoMethods)+len(phase2ThemeGoMethods)+len(phase2MobileThemeGoMethods)+len(phase2CatalogGoMethods)+len(phase2LinuxGoMethods)+len(phase2LinuxCredentialGoMethods)+len(phase2MacGoMethods)+len(phase2WindowsGoMethods)+len(phase2DesktopSaveGoMethods))
+	routes := make(map[string]State, len(opts.Routes)+len(phase2FirstGoMethods)+len(phase2AndroidPureGoMethods)+len(phase2AllPureGoMethods)+len(phase2MobilePureGoMethods)+len(phase2AndroidPrefsGoMethods)+len(phase2MobilePrefsGoMethods)+len(phase2AndroidGoMethods)+len(phase2CommonPhrasesGoMethods)+len(phase2MobileConversionGoMethods)+len(phase2MobileShuangpinGoMethods)+len(phase2HarmonyGoMethods)+len(phase2IOSAccountSettingsGoMethods)+len(phase2AndroidAccountSettingsGoMethods)+len(phase2AllPlatformGoMethods)+len(phase2CrossPlatformGoMethods)+len(phase2CloudSyncGoMethods)+len(phase2DictionaryGoMethods)+len(phase2PluginsGoMethods)+len(phase2EventsGoMethods)+len(phase2EngineGoMethods)+len(phase2DesktopGoMethods)+len(phase2InputResourcePacksGoMethods)+len(phase2DesktopClipboardGoMethods)+len(phase2DesktopHandwritingGoMethods)+len(phase2DesktopAllHandwritingGoMethods)+len(phase2ClipboardGoMethods)+len(phase2MobileVoiceGoMethods)+len(phase2AndroidProviderGoMethods)+len(phase2AndroidPurePolicyGoMethods)+len(phase2AndroidHTTPGoMethods)+len(phase2AndroidIdentityGoMethods)+len(phase2ThemeGoMethods)+len(phase2MobileThemeGoMethods)+len(phase2CatalogGoMethods)+len(phase2LinuxGoMethods)+len(phase2LinuxCredentialGoMethods)+len(phase2MacGoMethods)+len(phase2WindowsGoMethods)+len(phase2DesktopSaveGoMethods))
 	for name := range phase2FirstGoMethods {
 		if _, ok := generated[name]; ok {
 			routes[name] = Rust
@@ -690,6 +695,11 @@ func phase2FirstRustFixtureNew(fallback Fallback, opts Options) (*Router, error)
 		}
 	}
 	for name := range phase2MobileConversionGoMethods {
+		if _, ok := generated[name]; ok {
+			routes[name] = Rust
+		}
+	}
+	for name := range phase2MobileShuangpinGoMethods {
 		if _, ok := generated[name]; ok {
 			routes[name] = Rust
 		}

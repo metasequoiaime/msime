@@ -4,7 +4,7 @@ Status: implemented
 
 ## Problem
 
-`shuangpin_key_hints` 和 `shuangpin_zero_initials` 仍由 Rust Engine host 入口提供。两个调用只读五套内置双拼表，不需要会话、文件或网络，但 Go 路由没有对应处理器。
+`shuangpin_key_hints` 和 `shuangpin_zero_initials` 仍由 Rust Engine host 入口提供。两个调用只读五套内置双拼表，不需要会话、文件或网络，Go handler 已覆盖桌面与 Android。
 
 ## Decision
 
@@ -21,3 +21,8 @@ Go 从 Rust `shuangpin/profile.rs` 的五套固定表生成静态映射，按相
 ## Verification
 
 svc 测试覆盖小鹤提示、零声母、未知方案和长度边界。Router 测试覆盖默认 Go 路由和 Rust 回退。Go core 全量测试、race、vet、Linux Rust/Go 差分以及 Android Pixel 3 XL 真机上的 arm64 交叉编译测试通过。没有执行完整 APK 构建，磁盘空间不足以安全启动新的完整构建树。
+
+
+## 移动端路由扩展
+
+本切片把相关入口扩展到 iOS 与 HarmonyOS，继续复用 Go 的共享双拼表、自定义表校验与键面投影，并保留显式 Rust 回退。

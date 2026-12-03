@@ -208,6 +208,12 @@ func TestGeneratedTableKeepsMobileRustExceptPlatformMigrations(t *testing.T) {
 			}
 			continue
 		}
+		if name == "nine_key_shuangpin_layout" || name == "shuangpin_key_hints" || name == "shuangpin_zero_initials" {
+			if rt.On("ios") != Go || rt.On("ohos") != Go || rt.On("android") != Go || rt.On("darwin") != Go || rt.On("linux") != Go || rt.On("windows") != Go {
+				t.Errorf("%s has unexpected shuangpin routes", name)
+			}
+			continue
+		}
 		if name == "convert_to_traditional" || name == "simplified_to_traditional" {
 			if rt.On("ios") != Go || rt.On("ohos") != Go || rt.On("android") != Go || rt.On("darwin") != Go || rt.On("linux") != Go || rt.On("windows") != Go {
 				t.Errorf("%s has unexpected conversion routes", name)

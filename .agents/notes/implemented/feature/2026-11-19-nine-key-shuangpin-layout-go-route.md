@@ -8,7 +8,7 @@ Status: implemented
 
 ## Decision
 
-Go 在 `core/ninekey` 内嵌三套已发布的九键双拼表，复刻 Rust 的单位集合、数字键校验、缺失项顺序、自定义表回退到米旮旯 3 的规则和键面投影。`nine_key_shuangpin_layout` 在 macOS、Linux、Windows、Android 默认由 Go 处理，iOS 和未列入路由表的平台继续由 Rust 处理，`MSIME_CORE_ROUTE=nine_key_shuangpin_layout=rust` 逐方法回退继续有效。
+Go 在 `core/ninekey` 内嵌三套已发布的九键双拼表，复刻 Rust 的单位集合、数字键校验、缺失项顺序、自定义表回退到米旮旯 3 的规则和键面投影。`nine_key_shuangpin_layout` 在六个平台默认由 Go 处理，`MSIME_CORE_ROUTE=nine_key_shuangpin_layout=rust` 逐方法回退继续有效。
 
 ## Alternatives considered
 
@@ -27,3 +27,8 @@ Go 在 `core/ninekey` 内嵌三套已发布的九键双拼表，复刻 Rust 的�
 - `go generate ./core/router`
 - `pnpm run verify-notes`
 - `git diff --check`
+
+
+## 移动端路由扩展
+
+本切片把相关入口扩展到 iOS 与 HarmonyOS，继续复用 Go 的共享双拼表、自定义表校验与键面投影，并保留显式 Rust 回退。
