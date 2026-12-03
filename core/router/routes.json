@@ -7,7 +7,7 @@
     "account_chat_cancel": {"state": "go", "goos": ["darwin", "windows"]},
     "account_chat_stream": {"state": "go", "goos": ["darwin", "windows"]},
     "account_cloud_clipboard": {"state": "go", "goos": ["darwin", "linux", "windows"]},
-    "account_gloss": {"state": "go", "goos": ["darwin", "linux", "windows", "android"]},
+    "account_gloss": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios"]},
     "account_harmony_settings_apply": {"state": "go", "goos": ["ohos"]},
     "account_harmony_settings_export": {"state": "go", "goos": ["ohos"]},
     "account_ios_settings_apply": {"state": "go", "goos": ["ios"]},

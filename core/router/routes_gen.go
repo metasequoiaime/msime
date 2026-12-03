@@ -9,7 +9,7 @@ var generated = map[string]Route{
 	"account_chat_cancel":                        {State: Go, GOOS: []string{"darwin", "windows"}},
 	"account_chat_stream":                        {State: Go, GOOS: []string{"darwin", "windows"}},
 	"account_cloud_clipboard":                    {State: Go, GOOS: []string{"darwin", "linux", "windows"}},
-	"account_gloss":                              {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},
+	"account_gloss":                              {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios"}},
 	"account_harmony_settings_apply":             {State: Go, GOOS: []string{"ohos"}},
 	"account_harmony_settings_export":            {State: Go, GOOS: []string{"ohos"}},
 	"account_ios_settings_apply":                 {State: Go, GOOS: []string{"ios"}},

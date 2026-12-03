@@ -198,7 +198,7 @@ func TestGeneratedTableRoutesOnlyFirstPureMethodsToGo(t *testing.T) {
 			if rt.State != Go || len(rt.GOOS) != 5 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "android" || rt.GOOS[4] != "ios" {
 				t.Errorf("%s route = %+v", name, rt)
 			}
-		} else if phase2IOSVoiceWebSocketEndpointGoMethods[name] {
+		} else if phase2IOSAccountGlossGoMethods[name] || phase2IOSVoiceWebSocketEndpointGoMethods[name] {
 			if rt.State != Go || len(rt.GOOS) != 5 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "android" || rt.GOOS[4] != "ios" {
 				t.Errorf("%s route = %+v", name, rt)
 			}
@@ -588,6 +588,8 @@ var phase2IOSVoiceModelSettingGoMethods = map[string]bool{"voice_model_setting_c
 
 var phase2IOSVoiceWebSocketEndpointGoMethods = map[string]bool{"voice_websocket_endpoint": true}
 
+var phase2IOSAccountGlossGoMethods = map[string]bool{"account_gloss": true}
+
 var phase2MobileParserGoMethods = map[string]bool{
 	"format_translation_gloss": true, "parse_ai_response": true, "parse_ai_translation_response": true, "parse_custom_translation_response": true, "parse_niutrans_translation_response": true, "parse_tencent_translation_response": true,
 }
@@ -728,7 +730,6 @@ var phase2AllPlatformGoMethods = map[string]bool{
 	"dictionary_manifest":                 true,
 	"mcp_status":                          true,
 	"mcp_install":                         true,
-	"account_gloss":                       true,
 	"keyboard_skin_design":                true,
 	"keyboard_skin_trial":                 true,
 	"key_sound_pack":                      true,
@@ -998,6 +999,11 @@ func phase2FirstRustFixtureNew(fallback Fallback, opts Options) (*Router, error)
 		}
 	}
 	for name := range phase2IOSVoiceWebSocketEndpointGoMethods {
+		if _, ok := generated[name]; ok {
+			routes[name] = Rust
+		}
+	}
+	for name := range phase2IOSAccountGlossGoMethods {
 		if _, ok := generated[name]; ok {
 			routes[name] = Rust
 		}
