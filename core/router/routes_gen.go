@@ -18,7 +18,7 @@ var generated = map[string]Route{
 	"account_settings_apply":                     {State: Go, GOOS: []string{"android"}},
 	"account_settings_export":                    {State: Go, GOOS: []string{"android"}},
 	"ai_endpoint_check":                          {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
-	"ai_http_request":                            {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},
+	"ai_http_request":                            {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios"}},
 	"ai_models":                                  {State: Go, GOOS: []string{"darwin", "windows"}},
 	"ai_provider_catalog":                        {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios"}},
 	"ai_provider_update":                         {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios"}},
