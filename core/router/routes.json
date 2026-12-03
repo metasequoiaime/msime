@@ -143,7 +143,7 @@
     "mobile_voice_status": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios", "ohos"]},
     "music_pack": {"state": "go", "goos": ["darwin", "linux", "windows", "android"]},
     "nine_key_shuangpin_layout": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios", "ohos"]},
-    "niutrans_translation_http_request": {"state": "go", "goos": ["darwin", "linux", "windows", "android"]},
+    "niutrans_translation_http_request": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios"]},
     "notice_dismiss": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios", "ohos"]},
     "notices": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios", "ohos"]},
     "online_provider_request": {"state": "go", "goos": ["linux"]},
