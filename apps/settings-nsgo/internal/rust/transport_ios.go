@@ -22,8 +22,10 @@ import (
 	"sync/atomic"
 	"unsafe"
 
+	"github.com/go-json-experiment/json/jsontext"
 	"github.com/nsgo-dev/nsgo/core"
 
+	"msime/core/account"
 	"msime/core/svc"
 	"msime/settings-nsgo/internal/hostenv"
 )
@@ -32,6 +34,43 @@ import (
 type cgoTransport struct {
 	closed      atomic.Bool
 	hostOptions []byte
+}
+
+// E2EEngine 让 iOS 的 Go 路由复用静态宿主库里的无状态端到端驱动。
+func (t *cgoTransport) E2EEngine() account.E2ECodec { return cgoE2ECodec{transport: t} }
+
+type cgoE2ECodec struct{ transport *cgoTransport }
+
+var _ account.E2ECodec = cgoE2ECodec{}
+
+func (e cgoE2ECodec) E2EDrive(request []byte) (jsontext.Value, error) {
+	if e.transport.closed.Load() {
+		return nil, ErrClosed
+	}
+	requestPointer := C.CBytes(request)
+	defer C.free(requestPointer)
+	out := C.msime_client_cloud_clipboard_e2e((*C.uint8_t)(requestPointer), C.size_t(len(request)))
+	if out == nil {
+		return nil, errors.New("rust: msime_client_cloud_clipboard_e2e returned a null envelope")
+	}
+	defer C.msime_client_string_free(out)
+	data := C.GoBytes(unsafe.Pointer(out), C.int(C.strlen(out)))
+	envelope, err := parseEnvelope(data)
+	if err != nil {
+		return nil, err
+	}
+	if !envelope.OK {
+		return nil, envelope.Err
+	}
+	return jsontext.Value(envelope.Value), nil
+}
+
+func (e cgoE2ECodec) E2EHasIdentity(string, string) (bool, error) {
+	return false, errors.New("rust: iOS E2E identity inspection is unavailable through host-api")
+}
+
+func (e cgoE2ECodec) E2EOtherIdentity(string, *string, string) (*string, error) {
+	return nil, errors.New("rust: iOS E2E identity inspection is unavailable through host-api")
 }
 
 // VoiceHotwordsEngine 通过 iOS 启动时提供的完整 HostOptions 调用 Rust 热词 ABI。
