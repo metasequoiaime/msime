@@ -177,7 +177,7 @@
     "resource_pack_check_grammar_updates": {"state": "go", "goos": ["darwin", "linux", "windows", "android"]},
     "resource_pack_install": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios"]},
     "resource_pack_remove": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios"]},
-    "resource_pack_verify": {"state": "go", "goos": ["darwin", "linux", "windows", "android"]},
+    "resource_pack_verify": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios"]},
     "resource_packs": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios"]},
     "restore_default_preferences": {"state": "go", "goos": ["darwin", "linux", "windows", "ios"]},
     "save_preferences": {"state": "go", "goos": ["darwin", "linux", "windows", "ios"]},
