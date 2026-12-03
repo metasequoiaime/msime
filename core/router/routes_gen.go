@@ -211,7 +211,7 @@ var generated = map[string]Route{
 	"support.app_info":                           {State: Go, GOOS: []string{"darwin", "linux", "windows"}},
 	"telemetry_begin":                            {State: Go, GOOS: []string{"darwin", "linux", "windows"}},
 	"telemetry_clear":                            {State: Go, GOOS: []string{"darwin", "linux", "windows"}},
-	"telemetry_consent":                          {State: Go, GOOS: []string{"darwin", "linux", "windows"}},
+	"telemetry_consent":                          {State: Go, GOOS: []string{"darwin", "linux", "windows", "ios"}},
 	"telemetry_end":                              {State: Go, GOOS: []string{"darwin", "linux", "windows"}},
 	"telemetry_flush":                            {State: Go, GOOS: []string{"darwin", "linux", "windows"}},
 	"telemetry_record_crash":                     {State: Go, GOOS: []string{"darwin", "linux", "windows"}},
