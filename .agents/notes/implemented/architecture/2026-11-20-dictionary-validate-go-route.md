@@ -22,6 +22,8 @@ Status: implemented
 - Go 不持有词库文件，也不复制 Engine 的规则，移动端和无引擎调用保持明确的 `engine_unavailable` 行为。
 - 该入口不改变个人词库落盘、维护租约或同步协议。
 
+iOS 后续切换到 Go 的范围见[2026-12-03 iOS 词典条目校验入口迁移](2026-12-03-ios-dictionary-validate-go-route.md)。
+
 ## Verification
 
 - `GOTOOLCHAIN=go1.27.4 go test ./core/svc ./core/router/... ./core/engine ./cmd/msime-core-bridge ./apps/settings-nsgo/internal/rust`

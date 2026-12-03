@@ -208,6 +208,12 @@ func TestGeneratedTableKeepsMobileRustExceptPlatformMigrations(t *testing.T) {
 			}
 			continue
 		}
+		if name == "dictionary_validate" {
+			if rt.On("ios") != Go || rt.On("android") != Rust || rt.On("darwin") != Go || rt.On("linux") != Go || rt.On("windows") != Go {
+				t.Errorf("%s has unexpected dictionary validation routes", name)
+			}
+			continue
+		}
 		if name == "cloud_sync" {
 			if rt.On("ios") != Go || rt.On("android") != Go || rt.On("ohos") != Go || rt.On("darwin") != Go || rt.On("linux") != Go || rt.On("windows") != Go {
 				t.Errorf("%s has unexpected routes", name)

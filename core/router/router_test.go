@@ -254,6 +254,10 @@ func TestGeneratedTableRoutesOnlyFirstPureMethodsToGo(t *testing.T) {
 			if rt.State != Go || len(rt.GOOS) != 4 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "ios" {
 				t.Errorf("%s route = %+v", name, rt)
 			}
+		} else if phase2IOSDictionaryValidateGoMethods[name] {
+			if rt.State != Go || len(rt.GOOS) != 4 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "ios" {
+				t.Errorf("%s route = %+v", name, rt)
+			}
 		} else if phase2DesktopGoMethods[name] {
 			if rt.State != Go || len(rt.GOOS) != 3 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" {
 				t.Errorf("%s route = %+v", name, rt)
@@ -945,6 +949,8 @@ var phase2IOSSnapshotQueueGoMethods = map[string]bool{"snapshot_queue": true}
 
 var phase2IOSSnapshotVersionGoMethods = map[string]bool{"snapshot_version": true}
 
+var phase2IOSDictionaryValidateGoMethods = map[string]bool{"dictionary_validate": true}
+
 var phase2AllPlatformGoMethods = map[string]bool{
 	"skin_catalog":                        true,
 	"dictionary_scel_text":                true,
@@ -1085,6 +1091,11 @@ func phase2FirstRustFixtureNew(fallback Fallback, opts Options) (*Router, error)
 		}
 	}
 	for name := range phase2IOSSnapshotVersionGoMethods {
+		if _, ok := generated[name]; ok {
+			routes[name] = Rust
+		}
+	}
+	for name := range phase2IOSDictionaryValidateGoMethods {
 		if _, ok := generated[name]; ok {
 			routes[name] = Rust
 		}
