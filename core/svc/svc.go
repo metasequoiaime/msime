@@ -86,6 +86,8 @@ type Deps struct {
 	DictionaryRequestJSONEngine DictionaryRequestJSONEngine
 	// DictionaryMutationEngine 提供同一 Engine 的维护窗口和校验原语。
 	DictionaryMutationEngine DictionaryMutationEngine
+	// DictionaryLearningCountEngine 提供 Engine 的只读学习记录计数原语。
+	DictionaryLearningCountEngine DictionaryLearningCountEngine
 	// ScriptModuleValidator 复用进程唯一 Engine 的模块校验，授权事务由 Go 持有。
 	ScriptModuleValidator ScriptModuleValidator
 	// PersonalDictionaryEngine 提供桌面个人词库的 Engine-owned list/edit/reset 子集。
@@ -282,6 +284,11 @@ type DictionaryRequestJSONEngine interface {
 }
 
 type DictionaryMutationEngine = mutate.Engine
+
+// DictionaryLearningCountEngine 是学习记录和输入习惯计数的窄 Engine 边界。
+type DictionaryLearningCountEngine interface {
+	DictionaryLearningCount(resources, userData, cache, dictionaries string) (uint64, *uint64, error)
+}
 
 type PersonalDictionaryEntry struct {
 	Kind   string `json:"kind"`

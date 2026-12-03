@@ -7,7 +7,7 @@ use serde::Deserialize;
 
 use crate::abi::{guard, msime_engine_paths, write_owned};
 use crate::library::{runtime_paths, scheme_set};
-use crate::{MSIME_ENGINE_BUSY, MSIME_ENGINE_NULL};
+use crate::{MSIME_ENGINE_BUSY, MSIME_ENGINE_FAILED, MSIME_ENGINE_NULL};
 
 const SNAPSHOT_RECORD_BUFFER: usize = 65_536;
 
@@ -167,6 +167,59 @@ pub unsafe extern "C" fn msime_engine_dictionary_state_revision(
         let value = msime_engine::dictionary_state_revision(&paths)?;
         // SAFETY: 上面检查过输出指针，write_owned 接管一份新的 CString。
         unsafe { write_owned(revision, value) };
+        Ok(())
+    })
+}
+
+/// ABI 1.22 起。读取本机学习记录和输入习惯的条数，不修改任何文件。
+/// `habits` 为 `-1` 表示输入习惯日志不可读；学习记录本身不可读时整个调用失败。
+///
+/// # Safety
+/// `paths` 按 `msime_engine_paths` 的 `struct_size` 约定可读，`count` 与 `habits` 可各写一个 `uint64_t`。
+#[no_mangle]
+pub unsafe extern "C" fn msime_engine_dictionary_learning_count(
+    paths: *const msime_engine_paths,
+    count: *mut u64,
+    habits: *mut i64,
+) -> i32 {
+    guard(|| {
+        if count.is_null() || habits.is_null() {
+            return Err(crate::abi::Failure::new(
+                MSIME_ENGINE_NULL,
+                "count or habits",
+            ));
+        }
+        let paths = unsafe { runtime_paths(paths) }?;
+        let _access = msime_engine::DictionaryAccess::try_session(
+            Path::new(&paths.user_data),
+            Path::new(&paths.dictionaries),
+        )
+        .map_err(|_| crate::abi::Failure::new(MSIME_ENGINE_BUSY, "dictionary access unavailable"))?
+        .ok_or_else(|| crate::abi::Failure::new(MSIME_ENGINE_BUSY, "dictionary access busy"))?;
+        let mut value = 0u64;
+        msime_engine::stream_dictionary_state(&paths, &mut |record| {
+            if !matches!(
+                record,
+                msime_engine::DictionaryStateRecord::Entry {
+                    user_inserted: true,
+                    deleted: false,
+                    ..
+                }
+            ) {
+                value = value.saturating_add(1);
+            }
+            true
+        })
+        .map_err(|_| crate::abi::Failure::new(MSIME_ENGINE_FAILED, "dictionary read rejected"))?;
+        let habit_count = msime_engine::count_learning_habits(&paths).unwrap_or(usize::MAX);
+        unsafe {
+            *count = value;
+            *habits = if habit_count == usize::MAX {
+                -1
+            } else {
+                habit_count as i64
+            };
+        }
         Ok(())
     })
 }

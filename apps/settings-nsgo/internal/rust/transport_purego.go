@@ -187,6 +187,11 @@ func (t *hostAPITransport) DictionaryRequestEngine() svc.DictionaryRequestEngine
 // DictionaryMutationEngine 与读取端共用同一份 Engine 镜像和维护租约。
 func (t *hostAPITransport) DictionaryMutationEngine() svc.DictionaryMutationEngine { return t.engine }
 
+// DictionaryLearningCountEngine 返回同一份 Engine 的只读学习记录计数原语。
+func (t *hostAPITransport) DictionaryLearningCountEngine() svc.DictionaryLearningCountEngine {
+	return t.engine
+}
+
 // ScriptModuleValidator 返回同一份 host-api 镜像的纯模块校验器。
 func (t *hostAPITransport) ScriptModuleValidator() svc.ScriptModuleValidator {
 	return t.engine
@@ -273,6 +278,10 @@ func (adapter hostAPIPersonalDictionary) UserDictionaryEdit(resources, userData,
 
 func (adapter hostAPIPersonalDictionary) UserDictionaryReset(resources, userData, cache, dictionaries string) error {
 	return adapter.engine.UserDictionaryReset(resources, userData, cache, dictionaries)
+}
+
+func (adapter hostAPIPersonalDictionary) DictionaryLearningCount(resources, userData, cache, dictionaries string) (uint64, *uint64, error) {
+	return adapter.engine.DictionaryLearningCount(resources, userData, cache, dictionaries)
 }
 
 func (adapter hostAPIDictionary) OpenDictionaryReader(paths query.Paths) (query.Reader, error) {
