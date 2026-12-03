@@ -46,7 +46,7 @@ var generated = map[string]Route{
 	"cloud_sync":                                 {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
 	"common_phrases":                             {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
 	"community":                                  {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
-	"community_moderation":                       {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},
+	"community_moderation":                       {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios"}},
 	"community_resource_library":                 {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},
 	"community_skin_install":                     {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},
 	"convert_to_traditional":                     {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
