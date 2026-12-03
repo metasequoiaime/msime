@@ -22,6 +22,10 @@ iOS 将 `dictionary_import_entries` 默认切换到 Go，路由范围扩展为 `
 - 本切片不改变词典落盘、同步协议、Android 路由或 iOS Swift 调用方式。
 - 本机未完成 iOS 宿主真机或模拟器验收。Go 的 iOS 标记定向路由测试作为本地覆盖，宿主验收需在具备对应环境时补跑。
 
+## 宿主 Engine 接线
+
+iOS 的 Go 路由通过 `DictionaryImportEntriesEngine` 保留完整导入预览请求，直接调用 `msime_client_dictionary_import_entries`。这样导入格式解析、规范化和资源读取仍由 Rust Engine 负责，Go 不在移动宿主复制资源路径或导入规则。桌面继续使用已有的 Go 解析与校验适配器。
+
 ## Verification
 
 - `go generate ./core/router`

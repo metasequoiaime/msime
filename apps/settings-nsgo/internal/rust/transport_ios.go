@@ -187,6 +187,34 @@ func (e cgoDictionaryRequestJSONEngine) DictionaryRequest(request []byte) ([]byt
 	return C.GoBytes(unsafe.Pointer(out), C.int(C.strlen(out))), nil
 }
 
+// DictionaryImportEntriesEngine 让 Go 导入预览路由复用 iOS 宿主 ABI。
+func (t *cgoTransport) DictionaryImportEntriesEngine() svc.DictionaryImportEntriesEngine {
+	return cgoDictionaryImportEntriesEngine{transport: t}
+}
+
+type cgoDictionaryImportEntriesEngine struct{ transport *cgoTransport }
+
+var _ svc.DictionaryImportEntriesEngine = cgoDictionaryImportEntriesEngine{}
+
+func (e cgoDictionaryImportEntriesEngine) DictionaryImportEntries(request, resources []byte) ([]byte, error) {
+	if e.transport.closed.Load() {
+		return nil, ErrClosed
+	}
+	requestPointer := C.CBytes(request)
+	defer C.free(requestPointer)
+	resourcesPointer := C.CBytes(resources)
+	defer C.free(resourcesPointer)
+	out := C.msime_client_dictionary_import_entries(
+		(*C.uint8_t)(requestPointer), C.size_t(len(request)),
+		(*C.uint8_t)(resourcesPointer), C.size_t(len(resources)),
+	)
+	if out == nil {
+		return nil, errors.New("rust: msime_client_dictionary_import_entries returned a null envelope")
+	}
+	defer C.msime_client_string_free(out)
+	return C.GoBytes(unsafe.Pointer(out), C.int(C.strlen(out))), nil
+}
+
 // PersonalDictionaryRequestEngine 让 Go 个人词库路由复用 iOS 宿主的队列与 Engine ABI。
 func (t *cgoTransport) PersonalDictionaryRequestEngine() svc.PersonalDictionaryRequestEngine {
 	return cgoPersonalDictionaryRequestEngine{transport: t}
