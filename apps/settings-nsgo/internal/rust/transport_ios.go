@@ -187,6 +187,29 @@ func (e cgoDictionaryRequestJSONEngine) DictionaryRequest(request []byte) ([]byt
 	return C.GoBytes(unsafe.Pointer(out), C.int(C.strlen(out))), nil
 }
 
+// PersonalDictionaryRequestEngine 让 Go 个人词库路由复用 iOS 宿主的队列与 Engine ABI。
+func (t *cgoTransport) PersonalDictionaryRequestEngine() svc.PersonalDictionaryRequestEngine {
+	return cgoPersonalDictionaryRequestEngine{transport: t}
+}
+
+type cgoPersonalDictionaryRequestEngine struct{ transport *cgoTransport }
+
+var _ svc.PersonalDictionaryRequestEngine = cgoPersonalDictionaryRequestEngine{}
+
+func (e cgoPersonalDictionaryRequestEngine) PersonalDictionaryRequest(request []byte) ([]byte, error) {
+	if e.transport.closed.Load() {
+		return nil, ErrClosed
+	}
+	requestPointer := C.CBytes(request)
+	defer C.free(requestPointer)
+	out := C.msime_client_personal_dictionary_request((*C.uint8_t)(requestPointer), C.size_t(len(request)))
+	if out == nil {
+		return nil, errors.New("rust: msime_client_personal_dictionary_request returned a null envelope")
+	}
+	defer C.msime_client_string_free(out)
+	return C.GoBytes(unsafe.Pointer(out), C.int(C.strlen(out))), nil
+}
+
 func (e cgoDictionaryValidationEngine) UserDictionaryValidate(entry svc.DictionaryValidationEntry) (svc.DictionaryValidationEntry, error) {
 	if e.transport.closed.Load() {
 		return svc.DictionaryValidationEntry{}, ErrClosed

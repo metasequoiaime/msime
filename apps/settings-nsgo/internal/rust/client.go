@@ -141,6 +141,11 @@ func gocoreOpen(ctx context.Context, graph Poster, env hostenv.Env, graphID uint
 		setup.personalDictionaryEngine = source.PersonalDictionaryEngine()
 	}
 	if source, ok := t.(interface {
+		PersonalDictionaryRequestEngine() svc.PersonalDictionaryRequestEngine
+	}); ok {
+		setup.personalDictionaryRequest = source.PersonalDictionaryRequestEngine()
+	}
+	if source, ok := t.(interface {
 		AcquireMaintenanceLease(string, string, time.Duration) (io.Closer, error)
 	}); ok {
 		setup.maintenance = source.AcquireMaintenanceLease

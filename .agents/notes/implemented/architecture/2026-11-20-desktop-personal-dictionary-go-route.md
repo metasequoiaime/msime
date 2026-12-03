@@ -23,3 +23,9 @@ Status: implemented
 桌面常用的个人词条列表、编辑和清除学习数据可以经 Go 核心到 Engine CAPI，移动端和复杂请求继续使用经过验证的 Rust 实现。Go 返回的列表包含来源字段，编辑和重置返回与桌面契约一致的成功字段。当前没有把资源词典浏览、导入、队列同步或跨沙箱重置迁移到 Go，这些能力需要单独设计和验证。
 
 验证覆盖 `go test ./core/svc ./core/router ./apps/settings-nsgo/internal/rust` 与对应 `go vet`，并通过 `git diff --check`。本切片未进行真机 UI 验收，因为它只改变桌面设置服务路由，不改变移动宿主界面。
+
+## iOS 宿主接线
+
+iOS 将 `personal_dictionary_request` 也切到 Go 路由，但不复用桌面的 `PersonalDictionaryEngine` 子集。`cgoTransport` 注入完整 `PersonalDictionaryRequestEngine`，把原始请求交给 `msime_client_personal_dictionary_request`，由 Rust Engine 继续拥有移动端队列、快照、学习记录和跨进程状态。Go 只负责路由边界，不重建这些文件语义。`personal_dictionary_sync` 及其他平台保持原路由。
+
+新增的 iOS 路由保留 `MSIME_CORE_ROUTE=personal_dictionary_request=rust` 回退。iOS 宿主链接测试因本机没有 `libmsime_host_api.a` 未运行，不能据此声称真机或模拟器验证完成。
