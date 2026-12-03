@@ -91,7 +91,7 @@
     "host_capabilities": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios", "ohos"]},
     "import_settings": {"state": "go", "goos": ["darwin", "linux", "windows", "ios"]},
     "input.resource_packs": {"state": "go", "goos": ["darwin", "linux"]},
-    "key_sound_pack": {"state": "go", "goos": ["darwin", "linux", "windows", "android"]},
+    "key_sound_pack": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios"]},
     "keyboard_skin_design": {"state": "go", "goos": ["darwin", "linux", "windows", "android"]},
     "keyboard_skin_trial": {"state": "go", "goos": ["darwin", "linux", "windows", "android"]},
     "language_cycle": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios", "ohos"]},

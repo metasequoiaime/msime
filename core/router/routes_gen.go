@@ -93,7 +93,7 @@ var generated = map[string]Route{
 	"host_capabilities":                          {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
 	"import_settings":                            {State: Go, GOOS: []string{"darwin", "linux", "windows", "ios"}},
 	"input.resource_packs":                       {State: Go, GOOS: []string{"darwin", "linux"}},
-	"key_sound_pack":                             {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},
+	"key_sound_pack":                             {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios"}},
 	"keyboard_skin_design":                       {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},
 	"keyboard_skin_trial":                        {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},
 	"language_cycle":                             {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
