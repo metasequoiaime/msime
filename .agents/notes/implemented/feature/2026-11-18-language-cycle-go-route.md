@@ -8,7 +8,7 @@ Status: implemented
 
 ## Decision
 
-桌面 `darwin`、`linux` 和 `windows` 默认由 Go 处理 `language_cycle`。Go 保留开关关闭时返回 `null`、中→日→英→中顺序、组字时 `commit_raw`、英文回中文优先使用历史中文方案，以及所有状态码错误文本。移动端继续由 Rust 处理。
+六个平台默认由 Go 处理 `language_cycle`。Go 保留开关关闭时返回 `null`、中→日→英→中顺序、组字时 `commit_raw`、英文回中文优先使用历史中文方案，以及所有状态码错误文本。移动端继续由 Rust 处理。
 
 ## Alternatives considered
 
@@ -21,3 +21,8 @@ Status: implemented
 ## Verification
 
 svc 测试覆盖完整循环、组字提交、关闭开关和非法状态码，router 测试覆盖桌面默认 Go 与单方法 Rust 回退。提交前运行 Go race、vet、Windows 交叉编译、路由生成、`git diff --check` 和 `pnpm run verify-notes`。
+
+
+## 移动端路由扩展
+
+本切片把 `language_cycle` 默认 Go 路由扩展到 iOS 与 HarmonyOS，继续复用共享方案枚举和状态机，保留显式 Rust 回退。
