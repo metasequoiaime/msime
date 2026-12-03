@@ -31,7 +31,7 @@ var generated = map[string]Route{
 	"aliyun_translation":                         {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios"}},
 	"app_theme_catalog":                          {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
 	"candidate_color_update":                     {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios"}},
-	"candidate_gloss_request":                    {State: Go, GOOS: []string{"darwin", "linux", "windows"}},
+	"candidate_gloss_request":                    {State: Go, GOOS: []string{"darwin", "linux", "windows", "ios"}},
 	"candidate_skin_editor":                      {State: Go, GOOS: []string{"darwin", "linux", "windows"}},
 	"capture_clipboard_history":                  {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios"}},
 	"check_toggle_hotkey":                        {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},

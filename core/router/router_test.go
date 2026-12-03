@@ -498,6 +498,10 @@ func TestGeneratedTableRoutesOnlyFirstPureMethodsToGo(t *testing.T) {
 			if rt.State != Go || len(rt.GOOS) != 6 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "android" || rt.GOOS[4] != "ios" || rt.GOOS[5] != "ohos" {
 				t.Errorf("%s route = %+v", name, rt)
 			}
+		} else if phase2IOSCandidateGlossGoMethods[name] {
+			if rt.State != Go || len(rt.GOOS) != 4 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "ios" {
+				t.Errorf("%s route = %+v", name, rt)
+			}
 		} else if phase2DesktopSaveGoMethods[name] {
 			if rt.State != Go || len(rt.GOOS) != 3 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" {
 				t.Errorf("%s route = %+v", name, rt)
@@ -961,6 +965,8 @@ var phase2IOSEnglishCompletionsGoMethods = map[string]bool{"english_completions_
 
 var phase2IOSPronunciationGoMethods = map[string]bool{"pronunciation_request": true}
 
+var phase2IOSCandidateGlossGoMethods = map[string]bool{"candidate_gloss_request": true}
+
 var phase2AllPlatformGoMethods = map[string]bool{
 	"skin_catalog":                        true,
 	"dictionary_scel_text":                true,
@@ -1004,7 +1010,7 @@ var phase2CrossPlatformGoMethods = map[string]bool{
 }
 
 var phase2DesktopSaveGoMethods = map[string]bool{
-	"candidate_gloss_request": true, "dictionary_hans_entries": true, "dictionary_import_entries": true, "emoji_catalog_request": true, "english_completions_request": true, "gloss_breakdown_request": true, "handwriting_local_request": true, "learned_translation_request": true, "pronunciation_request": true, "settings.save_preferences": true, "translation_gloss_save": true,
+	"dictionary_hans_entries": true, "dictionary_import_entries": true, "emoji_catalog_request": true, "english_completions_request": true, "gloss_breakdown_request": true, "handwriting_local_request": true, "learned_translation_request": true, "pronunciation_request": true, "settings.save_preferences": true, "translation_gloss_save": true,
 }
 
 // 既有合成 fixture 只注册每例关心的 echo/work 等方法，明确覆盖本批生产默认路由为 Rust；每例 Options 和环境变量仍优先，missing-handler 负例仍检查它们指定的未注册方法。生产默认的真实 svc 注册由外部包 phase2_first_routes_test.go 独立验证。
@@ -1121,6 +1127,11 @@ func phase2FirstRustFixtureNew(fallback Fallback, opts Options) (*Router, error)
 		}
 	}
 	for name := range phase2IOSPronunciationGoMethods {
+		if _, ok := generated[name]; ok {
+			routes[name] = Rust
+		}
+	}
+	for name := range phase2IOSCandidateGlossGoMethods {
 		if _, ok := generated[name]; ok {
 			routes[name] = Rust
 		}

@@ -22,3 +22,5 @@ Status: implemented
 
 - 桌面请求默认经过 Go。旧的 Rust fallback 事实由[桌面释义适配器移除 Rust 回退](2026-11-21-gloss-adapter-fallback-removal.md)取代。
 - 释义数据和缓存的所有权仍在 Rust Engine。Go 单测覆盖注入适配器、Rust 回退和资源路径边界，桌面真机或真实编辑器验收尚未执行。
+
+iOS 后续切换到 Go 的范围见[2026-12-03 iOS 候选释义查询入口迁移](2026-12-03-ios-candidate-gloss-go-route.md)。
