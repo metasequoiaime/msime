@@ -36,13 +36,14 @@ type gocoreSetup struct {
 	e2eCodec                   account.E2ECodec
 	voiceHotwordsEngine        svc.VoiceHotwordsEngine
 	dictionaryRequestEngine    svc.DictionaryRequestEngine
+	dictionaryRequestJSON      svc.DictionaryRequestJSONEngine
 	dictionaryMutationEngine   svc.DictionaryMutationEngine
 	scriptModuleValidator      svc.ScriptModuleValidator
 }
 
 // gocoreOptions returns the router.Options that serve core/svc's areas in front of the fallback: svc.Register with the fallback as Deps.Rust, svc's post hooks and, after a successful svc.Init, its dispatch.describe identity (design section 6, S1).
 func gocoreOptions(setup gocoreSetup) router.Options {
-	d := &svc.Deps{Network: netx.NewService(netx.Options{}), DictionaryValidationEngine: setup.dictionaryValidationEngine, PersonalDictionaryEngine: setup.personalDictionaryEngine, AcquireMaintenanceLease: setup.maintenance, WubiCodesEngine: setup.wubiCodesEngine, DictionaryRequestEngine: setup.dictionaryRequestEngine, E2ECodec: setup.e2eCodec, VoiceHotwordsEngine: setup.voiceHotwordsEngine}
+	d := &svc.Deps{Network: netx.NewService(netx.Options{}), DictionaryValidationEngine: setup.dictionaryValidationEngine, PersonalDictionaryEngine: setup.personalDictionaryEngine, AcquireMaintenanceLease: setup.maintenance, WubiCodesEngine: setup.wubiCodesEngine, DictionaryRequestEngine: setup.dictionaryRequestEngine, DictionaryRequestJSONEngine: setup.dictionaryRequestJSON, E2ECodec: setup.e2eCodec, VoiceHotwordsEngine: setup.voiceHotwordsEngine}
 	d.SnapshotProcessor = setup.snapshotProcessor
 	d.SnapshotQueueEngine = setup.snapshotQueueEngine
 	d.SnapshotVersionReader = setup.snapshotVersionReader

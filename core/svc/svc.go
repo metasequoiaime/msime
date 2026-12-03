@@ -62,6 +62,8 @@ type Deps struct {
 	WubiCodesEngine WubiCodesEngine
 	// DictionaryRequestEngine 提供 dictionary 读取原语与请求范围的共享租约。
 	DictionaryRequestEngine DictionaryRequestEngine
+	// DictionaryRequestJSONEngine 提供移动宿主的完整 dictionary 读取请求 ABI。
+	DictionaryRequestJSONEngine DictionaryRequestJSONEngine
 	// DictionaryMutationEngine 提供同一 Engine 的维护窗口和校验原语。
 	DictionaryMutationEngine DictionaryMutationEngine
 	// ScriptModuleValidator 复用进程唯一 Engine 的模块校验，授权事务由 Go 持有。
@@ -197,6 +199,12 @@ type WubiCodesEngine interface {
 
 // DictionaryRequestEngine 的读取会话由 Go 查询业务持有，跨页不释放共享租约。
 type DictionaryRequestEngine = query.Engine
+
+// DictionaryRequestJSONEngine 是宿主对 dictionary 读取请求的窄 ABI。完整请求保持
+// Host API 的原始 JSON，避免 Go 重建 HostOptions 或复制 Engine 的读取规则。
+type DictionaryRequestJSONEngine interface {
+	DictionaryRequest(request []byte) ([]byte, error)
+}
 
 type DictionaryMutationEngine = mutate.Engine
 
