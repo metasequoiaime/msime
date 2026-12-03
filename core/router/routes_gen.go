@@ -42,7 +42,7 @@ var generated = map[string]Route{
 	"cloud_clipboard_webdav_probe":               {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},
 	"cloud_dictionary":                           {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
 	"cloud_dictionary_provider_request":          {State: Go, GOOS: []string{"linux"}},
-	"cloud_request_url":                          {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},
+	"cloud_request_url":                          {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
 	"cloud_sync":                                 {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
 	"common_phrases":                             {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
 	"community":                                  {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
