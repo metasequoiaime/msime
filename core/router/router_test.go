@@ -206,7 +206,7 @@ func TestGeneratedTableRoutesOnlyFirstPureMethodsToGo(t *testing.T) {
 			if rt.State != Go || len(rt.GOOS) != 5 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "android" || rt.GOOS[4] != "ios" {
 				t.Errorf("%s route = %+v", name, rt)
 			}
-		} else if phase2IOSAIHTTPGoMethods[name] || phase2IOSAITranslationHTTPGoMethods[name] || phase2IOSDoubaoAuthGoMethods[name] || phase2IOSCustomTranslationHTTPGoMethods[name] {
+		} else if phase2IOSAIHTTPGoMethods[name] || phase2IOSAITranslationHTTPGoMethods[name] || phase2IOSDoubaoAuthGoMethods[name] || phase2IOSCustomTranslationHTTPGoMethods[name] || phase2IOSAliyunTranslationGoMethods[name] {
 			if rt.State != Go || len(rt.GOOS) != 5 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "android" || rt.GOOS[4] != "ios" {
 				t.Errorf("%s route = %+v", name, rt)
 			}
@@ -651,6 +651,8 @@ var phase2IOSAITranslationHTTPGoMethods = map[string]bool{"ai_translation_http_r
 var phase2IOSDoubaoAuthGoMethods = map[string]bool{"doubao_auth_headers": true}
 
 var phase2IOSCustomTranslationHTTPGoMethods = map[string]bool{"custom_translation_http_request": true}
+
+var phase2IOSAliyunTranslationGoMethods = map[string]bool{"aliyun_translation": true}
 
 var phase2MobileLanguageCycleGoMethods = map[string]bool{"language_cycle": true}
 
@@ -1125,6 +1127,11 @@ func phase2FirstRustFixtureNew(fallback Fallback, opts Options) (*Router, error)
 		}
 	}
 	for name := range phase2IOSCustomTranslationHTTPGoMethods {
+		if _, ok := generated[name]; ok {
+			routes[name] = Rust
+		}
+	}
+	for name := range phase2IOSAliyunTranslationGoMethods {
 		if _, ok := generated[name]; ok {
 			routes[name] = Rust
 		}
