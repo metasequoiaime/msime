@@ -9,7 +9,9 @@ param(
     [Parameter(Mandatory)][ValidateSet('x64', 'x86', 'arm64')][string]$Architecture,
     [Parameter(Mandatory)][string]$OutputDirectory,
     [string]$RepoRoot = (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)),
-    [string]$TargetVersion = ''
+    [string]$TargetVersion = '',
+    # 本机安装（installer/Invoke-LocalInstall.ps1）用：release 打开增量编译、codegen-units 调到 256、调试信息只留行号表，改一个工作区 crate 后只重编改到的部分。经 CARGO_PROFILE_RELEASE_* 环境变量生效，产物仍在 release 目录，Tauri 和下面的收集步骤不用改；不进发布构建。
+    [switch]$LocalDevelopment
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -50,10 +52,17 @@ $previousArm64CMakeToolchain = $env:CMAKE_TOOLCHAIN_FILE_aarch64_pc_windows_msvc
 $previousX64CMakeToolchain = $env:CMAKE_TOOLCHAIN_FILE_x86_64_pc_windows_msvc
 $previousArm64CxxFlags = $env:CXXFLAGS_aarch64_pc_windows_msvc
 $previousLlamaStaticCrt = $env:LLAMA_STATIC_CRT
+$previousIncremental = $env:CARGO_PROFILE_RELEASE_INCREMENTAL
+$previousCodegenUnits = $env:CARGO_PROFILE_RELEASE_CODEGEN_UNITS
 Push-Location $RepoRoot
 try {
     $env:CARGO_TARGET_DIR = Join-Path $RepoRoot 'target'
     $env:CARGO_PROFILE_RELEASE_DEBUG = '2'
+    if ($LocalDevelopment) {
+        $env:CARGO_PROFILE_RELEASE_DEBUG = 'line-tables-only'
+        $env:CARGO_PROFILE_RELEASE_INCREMENTAL = 'true'
+        $env:CARGO_PROFILE_RELEASE_CODEGEN_UNITS = '256'
+    }
     # The static CRT for every architecture and every binary: the ordinary host, the TSF-only host, the MCP server and the Tauri shell. LLAMA_STATIC_CRT=1 makes llama-cpp-sys-2 compile llama.cpp with /MT and link libcmt; the toolchain files below make CMake agree.
     $env:LLAMA_STATIC_CRT = '1'
     if ($Architecture -eq 'x64') {
@@ -137,5 +146,7 @@ try {
     $env:CMAKE_TOOLCHAIN_FILE_x86_64_pc_windows_msvc = $previousX64CMakeToolchain
     $env:CXXFLAGS_aarch64_pc_windows_msvc = $previousArm64CxxFlags
     $env:LLAMA_STATIC_CRT = $previousLlamaStaticCrt
+    $env:CARGO_PROFILE_RELEASE_INCREMENTAL = $previousIncremental
+    $env:CARGO_PROFILE_RELEASE_CODEGEN_UNITS = $previousCodegenUnits
     Pop-Location
 }

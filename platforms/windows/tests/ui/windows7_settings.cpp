@@ -1112,6 +1112,14 @@ int main() {
     saved = store.load();
     assert(saved.snapshot->preferences().at("shuangpin_helpcode").at("strict_filter") == true);
     assert(!saved.snapshot->preferences().at("quanpin_helpcode").value("strict_filter", false));
+    // 「原首选后移」出厂关、缺字段时显示关；勾上双拼那一项只写双拼这一族。
+    assert(!checked(helpcode_demote_first) && !checked(helpcode_demote_first + 1));
+    assert(enabled_control(helpcode_demote_first + 1));
+    click(helpcode_demote_first + 1);
+    saved = store.load();
+    assert(saved.snapshot->preferences().at("shuangpin_helpcode").at("demote_first") == true);
+    assert(!saved.snapshot->preferences().at("quanpin_helpcode").value("demote_first", false));
+    assert(checked(helpcode_demote_first + 1));
     // 关掉末尾直接后三行可改，分号的出厂值仍是开。
     click(modes);
     assert(store.load().snapshot->preferences().at("shuangpin_helpcode").at("modes").at("direct") == false);

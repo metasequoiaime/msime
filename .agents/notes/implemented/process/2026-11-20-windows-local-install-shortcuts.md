@@ -34,4 +34,4 @@ Status: implemented
 
 ## Consequences
 
-开发机设一次两个环境变量后，`.\platforms\windows\installer\test.ps1` 或 `test-light.ps1` 不带参数就能从编译走到安装。`-RustOutputs` 只在 Rust 侧没有改动、产物与当前源码同源时使用，否则 Server、TSF 与宿主 DLL 的协议对不上；这一点写在 `LocalInstall.md` 和入口头注释里。
+开发机设一次两个环境变量后，`.\platforms\windows\installer\test.ps1` 或 `test-light.ps1` 不带参数就能从编译走到安装。`-RustOutputs` 只在 Rust 侧没有改动、产物与当前源码同源时使用，否则 Server、TSF 与宿主 DLL 的协议对不上；这一点写在 `LocalInstall.md` 和入口头注释里。入口后来改成按 Rust 输入的指纹自己判断能否复用，并默认不构建 ARM64，见[本机编译安装提速](2026-12-01-windows-local-install-speed.md)。

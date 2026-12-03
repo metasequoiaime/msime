@@ -595,6 +595,45 @@ try {
         throw 'A stale ONNX Runtime stamp did not clean ort-sys before the host build'
     }
     if ($env:ORT_LIB_LOCATION -ne $originalOrtLocation) { throw 'Build-RustOutputs.ps1 leaked ORT_LIB_LOCATION' }
+    # -LocalDevelopment（本机安装）让 release 增量编译、codegen-units 256、调试信息只留行号表；发布构建保持完整调试信息，两种都不把这些变量漏给调用方。
+    $originalIncremental = $env:CARGO_PROFILE_RELEASE_INCREMENTAL
+    $originalCodegenUnits = $env:CARGO_PROFILE_RELEASE_CODEGEN_UNITS
+    function global:cargo { $global:ClientBuildCalls.Add(@{ Name = 'cargo'; Values = $args; Debug = $env:CARGO_PROFILE_RELEASE_DEBUG; Incremental = $env:CARGO_PROFILE_RELEASE_INCREMENTAL; CodegenUnits = $env:CARGO_PROFILE_RELEASE_CODEGEN_UNITS; X86Flags = $env:CARGO_TARGET_I686_PC_WINDOWS_MSVC_RUSTFLAGS }); $global:LASTEXITCODE = 0 }
+    foreach ($local in $true, $false) {
+        $global:ClientBuildCalls.Clear()
+        & (Join-Path $PSScriptRoot '../../Build-RustOutputs.ps1') -Architecture x86 -OutputDirectory (Join-Path $fixture 'target/windows-rust') -RepoRoot $fixture -LocalDevelopment:$local
+        $cargoCalls = @($global:ClientBuildCalls | Where-Object { $_.Name -eq 'cargo' })
+        $expectedDebug, $expectedIncremental, $expectedUnits = if ($local) { 'line-tables-only', 'true', '256' } else { '2', $originalIncremental, $originalCodegenUnits }
+        if ($cargoCalls.Count -ne 2 -or @($cargoCalls | Where-Object { $_.Debug -ne $expectedDebug -or $_.Incremental -ne $expectedIncremental -or $_.CodegenUnits -ne $expectedUnits }).Count -ne 0) {
+            throw "Rust profile settings mismatch (LocalDevelopment=$local)"
+        }
+        # x86 的 TSF 宿主在本机构建时多带一份 -C metadata，增量目录才不和普通宿主共用；发布构建的 RUSTFLAGS 不变。
+        $expectedTipFlags = if ($local) { '-C target-feature=+crt-static -C metadata=msime-tsf-host' } else { '-C target-feature=+crt-static' }
+        if ($cargoCalls[0].X86Flags -ne $originalX86Flags -or $cargoCalls[1].X86Flags -ne $expectedTipFlags) { throw "x86 TSF host flags mismatch (LocalDevelopment=$local)" }
+        if ($env:CARGO_PROFILE_RELEASE_INCREMENTAL -ne $originalIncremental -or $env:CARGO_PROFILE_RELEASE_CODEGEN_UNITS -ne $originalCodegenUnits -or
+            $env:CARGO_PROFILE_RELEASE_DEBUG -ne $originalDebug) {
+            throw 'Build-RustOutputs.ps1 leaked the local profile settings'
+        }
+    }
+    function global:cargo { Invoke-ClientCommandProbe cargo $args }
+    # -SkipArm64（本机安装）：Rust 只编 x64 和 x86，不编 Arm64X TIP、不检查 arm64/bin；-Parallel 交给每个 CMake 构建。
+    Remove-Item -LiteralPath (Join-Path $fixture 'target/windows-full/arm64/bin') -Recurse -Force
+    # 上面混架构的用例把 x86 宿主换成了 x64 的，换回来。
+    Write-PEFixture (Join-Path $fixture 'target/windows-full/x86/bin/msime_host_api.dll') x86 dll
+    $global:ClientBuildCalls.Clear()
+    & $entry -RepoRoot $fixture -X64Dependencies $x64 -X86Dependencies $x86 -TargetVersion '2026.9.1' -SkipArm64 -Parallel 13
+    $calls = @($global:ClientBuildCalls)
+    if (@($calls | Where-Object { $_.Values -contains 'aarch64-pc-windows-msvc' -or $_.Values -match 'ARM64' -or $_.Values -contains '--arm64' }).Count -ne 0) {
+        throw 'SkipArm64 still built ARM64'
+    }
+    $builds = @($calls | Where-Object { $_.Name -eq 'cmake' -and $_.Values -contains '--build' })
+    if ($builds.Count -ne 3 -or @($builds | Where-Object { [Array]::IndexOf($_.Values, '13') -ne ([Array]::IndexOf($_.Values, '--parallel') + 1) }).Count -ne 0) {
+        throw 'Parallel was not passed to every CMake build'
+    }
+    $rejected = $false
+    try { & $entry -RepoRoot $fixture -X64Dependencies $x64 -X86Dependencies $x86 -SkipArm64 -Arm64Dependencies $arm64Deps }
+    catch { $rejected = $_.Exception.Message -eq 'SkipArm64 cannot be combined with Arm64Dependencies' }
+    if (-not $rejected) { throw 'SkipArm64 accepted an ARM64 dependency prefix' }
     Write-Output 'Client build orchestration: targets, dependency scopes, failure stages and PE gate passed'
 } finally {
     Remove-Item Function:/cargo, Function:/cmake, Function:/pnpm, Function:/msbuild, Function:/python, Function:/lib, Function:/Invoke-ClientCommandProbe -ErrorAction SilentlyContinue

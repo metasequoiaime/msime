@@ -8,7 +8,9 @@ param(
     [string]$SourceDirectory = '',
     [string]$OutputDirectory = '',
     [ValidatePattern('^$|^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$')][string]$TargetVersion = '',
-    [switch]$Light
+    [switch]$Light,
+    # 本机测试包用 lzma2/fast 压缩：轻量包实测 ISCC 从 1 分半降到 16 秒，安装包大约大四分之一。发布构建不传。
+    [switch]$FastCompression
 )
 
 $ErrorActionPreference = 'Stop'
@@ -104,6 +106,10 @@ if ($Edition -ne 'full') {
 if ($Light) {
     $isccArgs += '/DLightPackage=1'
     Write-Host '轻量模式：安装包不含词库，输出文件名带 _light。'
+}
+if ($FastCompression) {
+    $isccArgs += '/DFastCompression=1'
+    Write-Host '快速压缩：lzma2/fast，只用于本机测试包。'
 }
 $isccArgs += $resolvedIssPath
 

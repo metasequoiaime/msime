@@ -112,6 +112,8 @@ RUST_ONLY: dict[str, set[str]] = {
         "grid",
         # 全拼反引号后按部件拼音筛选（#11804）的开关在 iOS 原生「辅助码」页，以及 macOS 输入菜单「更多设置…」打开的原生设置窗口（shared/settings-ui）的「输入」组；packages/ui 迁移期只修缺陷、不加新设置，冻结的 AppKit 回退窗口也不加控件。
         "component_filter_backtick",
+        # 辅助码命中时原首选后移（默认关）的开关在 WinUI、Win7、Android、iOS 的原生辅助码设置里；packages/ui 迁移期只修缺陷、不加新设置，macOS、Linux、HarmonyOS 暂时只能改偏好文件。见 .agents/notes/implemented/feature/2026-12-02-helpcode-demote-first-toggle.md。
+        "demote_first",
     },
 }
 

@@ -19,12 +19,19 @@ struct HelpcodeSources {
 };
 
 // 控件 ID 从 helpcode_first 起：每族三个（开关、方案、显示，`族 * 3 + 0..2`），接着两族的「一码严格筛选」，再接双拼的十一种触发方式，一共 19 个，下一段从 helpcode_first + 20 开始。
+// 两族的「原首选后移」放不进这一段，用 helpcode_demote_first 起的两个 ID（`族 + 0..1`）。
 class HelpcodeForm {
 public:
   static constexpr int strict_first = 6;
   static constexpr int modes_first = strict_first + 2;
   static constexpr int control_count = modes_first + static_cast<int>(helpcode::shuangpin_modes.size());
   static_assert(helpcode_first + control_count <= scheme_language, "helpcode controls overlap the next range");
+  static_assert(helpcode_demote_first + 2 <= helpcode_first, "demote controls overlap the helpcode range");
+
+  static bool owns(int control) {
+    return (control >= helpcode_first && control < helpcode_first + control_count) ||
+           (control >= helpcode_demote_first && control < helpcode_demote_first + 2);
+  }
 
   static bool offered() {
     for (std::string_view scheme : {MSIME_EDITION_INPUT_SCHEMES})
@@ -47,7 +54,10 @@ public:
           WS_TABSTOP | BS_AUTOCHECKBOX | BS_NOTIFY, base + 2, top + 84, 28);
       family.strict = row(L"BUTTON", index == 0 ? L"全拼一码严格筛选" : L"双拼一码严格筛选",
           WS_TABSTOP | BS_AUTOCHECKBOX | BS_NOTIFY, helpcode_first + strict_first + static_cast<int>(index), top + 128, 28);
-      top += 182;
+      const auto demote = (index == 0 ? L"全拼" : L"双拼") + std::wstring(helpcode::demote_first_title);
+      family.demote = row(L"BUTTON", demote.c_str(),
+          WS_TABSTOP | BS_AUTOCHECKBOX | BS_NOTIFY, helpcode_demote_first + static_cast<int>(index), top + 172, 28);
+      top += 226;
     }
     // 双拼辅助码的触发方式接在双拼一族后面，顺序和文案见 HelpcodeModesModel.h。
     for (size_t index = 0; index < modes_.size(); ++index) {
@@ -68,7 +78,8 @@ public:
         if (!group.contains(key) || !group.at(key).is_boolean()) return false;
       if (!group.contains("schema") || !group.at("schema").is_string()) return false;
       // 这两项等于出厂值时 client-core 不写进文档，缺了按出厂值读；在的话类型要对。
-      if (group.contains("strict_filter") && !group.at("strict_filter").is_boolean()) return false;
+      for (const auto* key : {"strict_filter", "demote_first"})
+        if (group.contains(key) && !group.at(key).is_boolean()) return false;
       if (group.contains("modes")) {
         const auto& modes = group.at("modes");
         if (!modes.is_object()) return false;
@@ -97,6 +108,7 @@ public:
       SendMessageW(family.enabled, BM_SETCHECK, family.on ? BST_CHECKED : BST_UNCHECKED, 0);
       SendMessageW(family.show, BM_SETCHECK, group.at("show_in_candidate_window").get<bool>() ? BST_CHECKED : BST_UNCHECKED, 0);
       SendMessageW(family.strict, BM_SETCHECK, group.value("strict_filter", false) ? BST_CHECKED : BST_UNCHECKED, 0);
+      SendMessageW(family.demote, BM_SETCHECK, group.value("demote_first", false) ? BST_CHECKED : BST_UNCHECKED, 0);
       family.options = {{"lantian", L"蓝天小雨点"}, {"ziranma", L"自然码"},
           {"shouyou2_0", L"首右2.0"}, {"shouyouplus", L"首右plus"},
           {"xiaohe", L"小鹤"}, {"jiajia", L"加加"}, {"wubi86", L"五笔 86"}};
@@ -135,6 +147,7 @@ public:
       EnableWindow(family.schema, enabled && family.on);
       EnableWindow(family.show, enabled);
       EnableWindow(family.strict, enabled && family.on);
+      EnableWindow(family.demote, enabled && family.on);
     }
     const auto on = [this](std::wstring_view field) {
       for (size_t index = 0; index < modes_.size(); ++index)
@@ -149,6 +162,12 @@ public:
 
   std::vector<Change> command(WPARAM event) const {
     if (!offered() || !enabled_) return {};
+    const int demote = LOWORD(event) - helpcode_demote_first;
+    if (demote >= 0 && demote < 2) {
+      const HWND box = families_[static_cast<size_t>(demote)].demote;
+      if (HIWORD(event) != BN_CLICKED || !IsWindowEnabled(box)) return {};
+      return {{{group_key(static_cast<size_t>(demote)), "demote_first"}, SendMessageW(box, BM_GETCHECK, 0, 0) == BST_CHECKED}};
+    }
     const int offset = LOWORD(event) - helpcode_first;
     if (offset < 0 || offset >= control_count) return {};
     if (offset >= strict_first) {
@@ -208,6 +227,7 @@ private:
     HWND schema = nullptr;
     HWND show = nullptr;
     HWND strict = nullptr;
+    HWND demote = nullptr;
     bool on = false;
     std::vector<HelpcodeOption> options;
   };

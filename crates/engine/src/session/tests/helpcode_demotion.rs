@@ -1,7 +1,8 @@
 use super::*;
 
+/// `demote` 为假是出厂默认：辅助码只筛选和重排，原首选在命中组里保持原位；为真时原首选退到其他命中行之后。
 #[test]
-fn xiaohe_helpcode_demotes_the_previous_first_through_the_session() {
+fn xiaohe_helpcode_demotes_the_previous_first_only_when_enabled() {
     let fixture = Fixture::new(
         "CREATE TABLE tbl_1_h(key TEXT,jp TEXT,value TEXT,weight INTEGER);\
          INSERT INTO tbl_1_h VALUES('he','h','合',200),('he','h','何',100);\
@@ -13,8 +14,8 @@ fn xiaohe_helpcode_demotes_the_previous_first_through_the_session() {
         "合=rk\n何=rk\n是=or\n时=oc\n",
     )
     .unwrap();
-    for mid in [false, true] {
-        for (raw, typed, first, expected) in [
+    for (demote, mid) in [(false, false), (false, true), (true, false), (true, true)] {
+        for (raw, typed, first, demoted) in [
             ("he", "R", "合", "何"),
             ("he", "RK", "合", "何"),
             ("he", "rK", "合", "何"),
@@ -24,11 +25,15 @@ fn xiaohe_helpcode_demotes_the_previous_first_through_the_session() {
             if !mid && typed == "RK" {
                 continue;
             }
+            let expected = if demote { demoted } else { first };
             let mut session = fixture.session_with(|options| {
                 options.scheme = SchemeType::Shuangpin;
                 options.shuangpin_profile = ShuangpinProfileKind::Xiaohe;
                 options.shuangpin_helpcode_modes.mid_sentence = mid;
                 options.shuangpin_helpcode_modes.mid_sentence_uppercase = mid;
+                if demote {
+                    options.helpcode_demote_first = true;
+                }
             });
             for _ in 0..2 {
                 type_text(&mut session, raw);
@@ -36,7 +41,11 @@ fn xiaohe_helpcode_demotes_the_previous_first_through_the_session() {
                 for byte in typed.bytes() {
                     assert!(session.character(byte, byte.is_ascii_uppercase()).handled);
                 }
-                assert_eq!(words(&session)[0], expected, "{raw}{typed}, mid={mid}");
+                assert_eq!(
+                    words(&session)[0],
+                    expected,
+                    "{raw}{typed}, mid={mid}, demote={demote}"
+                );
                 for _ in typed.bytes() {
                     session.command(Command::Backspace);
                 }
