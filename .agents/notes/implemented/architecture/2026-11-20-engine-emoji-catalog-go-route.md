@@ -20,3 +20,5 @@ Engine C ABI 增加 1.6 的表情目录 JSON 接口。查询、分页游标、�
 - Go 默认接管本地表情目录查询，Engine 仍是资源数据库的唯一所有者。
 - 带插件符号组的请求继续保留 Rust fallback，避免在这一切片复制插件清单解析。
 - Engine ABI 次版本升到 1.6，旧的 1.5 库会由 Go binding 报不支持并回到旧 host-api 路径。
+
+iOS 的路由范围扩展见[2026-12-03 iOS 表情目录入口迁移](2026-12-03-ios-emoji-catalog-go-route.md)。

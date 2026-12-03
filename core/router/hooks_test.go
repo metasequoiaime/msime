@@ -88,7 +88,13 @@ func TestGeneratedTableKeepsMobileRustExceptPlatformMigrations(t *testing.T) {
 				t.Errorf("%s names goos %q", name, g)
 			}
 		}
-		if name == "emoji_catalog_request" || name == "english_completions_request" || name == "pronunciation_request" {
+		if name == "emoji_catalog_request" {
+			if rt.On("ios") != Go || rt.On("android") != Rust || rt.On("darwin") != Go || rt.On("linux") != Go || rt.On("windows") != Go {
+				t.Errorf("%s has unexpected emoji catalog routes", name)
+			}
+			continue
+		}
+		if name == "english_completions_request" || name == "pronunciation_request" {
 			if rt.On("ios") != Rust || rt.On("android") != Rust || rt.On("darwin") != Go || rt.On("linux") != Go || rt.On("windows") != Go {
 				t.Errorf("%s has unexpected platform routes", name)
 			}

@@ -74,7 +74,7 @@
     "dictionary_sync": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios", "ohos"]},
     "dictionary_validate": {"state": "go", "goos": ["darwin", "linux", "windows", "ios"]},
     "doubao_auth_headers": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios"]},
-    "emoji_catalog_request": {"state": "go", "goos": ["darwin", "linux", "windows"]},
+    "emoji_catalog_request": {"state": "go", "goos": ["darwin", "linux", "windows", "ios"]},
     "emoji_provider_request": {"state": "go", "goos": ["linux"]},
     "english_completions_request": {"state": "go", "goos": ["darwin", "linux", "windows"]},
     "ensure_anonymous_account": {"state": "go", "goos": ["darwin", "linux", "windows"]},
