@@ -21,3 +21,7 @@ Status: implemented
 ## Verification
 
 `go test ./core/account ./core/notices ./core/svc ./core/router` 和 `go test ./core/...` 的 Go 测试通过，覆盖平台别名、无授权请求、非法条目过滤、缓存节流、网络失败回退、关闭状态和逐方法 Rust 回退。未运行完整 Android APK 构建，也未完成 Windows 设置 UI 验收。
+
+## 移动端路由扩展
+
+本切片把 `notices` 与 `notice_dismiss` 默认 Go 路由扩展到 iOS 与 HarmonyOS，继续复用公告缓存、关闭状态和平台别名处理。移动交叉目标和真机验收未在本机启动。
