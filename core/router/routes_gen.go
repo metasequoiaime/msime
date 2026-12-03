@@ -53,7 +53,7 @@ var generated = map[string]Route{
 	"cross_commit_spacing":                       {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},
 	"custom_skin_library":                        {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},
 	"custom_translation_http_request":            {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},
-	"custom_translation_plan":                    {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},
+	"custom_translation_plan":                    {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ohos"}},
 	"debug.cancel_probe":                         {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
 	"debug.echo":                                 {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
 	"debug.host_call":                            {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
