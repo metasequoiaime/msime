@@ -62,6 +62,8 @@ type Deps struct {
 	DictionaryImportEntriesEngine DictionaryImportEntriesEngine
 	// DictionaryCollectionsEngine 提供移动宿主的词库集合完整请求 ABI。
 	DictionaryCollectionsEngine DictionaryCollectionsEngine
+	// UserWordsMirrorEngine 提供移动宿主的个人词条镜像 ABI。
+	UserWordsMirrorEngine UserWordsMirrorEngine
 	// WubiCodesEngine 提供 Engine 的只读五笔查码。
 	WubiCodesEngine WubiCodesEngine
 	// DictionaryRequestEngine 提供 dictionary 读取原语与请求范围的共享租约。
@@ -208,6 +210,11 @@ type DictionaryImportEntriesEngine interface {
 // DictionaryCollectionsEngine 是宿主对词库集合请求的窄 ABI。
 type DictionaryCollectionsEngine interface {
 	DictionaryCollections(request []byte) ([]byte, error)
+}
+
+// UserWordsMirrorEngine 是宿主对个人词条镜像请求的窄 ABI。
+type UserWordsMirrorEngine interface {
+	UserWordsMirror(request []byte) ([]byte, error)
 }
 
 // WubiCodesEngine 是 settings_dictionary 的 Engine 五笔查码边界。

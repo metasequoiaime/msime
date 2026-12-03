@@ -26,3 +26,7 @@ Status: implemented
 - `go vet ./core/svc`
 - `pnpm run verify-notes`
 - `git diff --check`
+
+## iOS 宿主接线
+
+iOS 的 `user_words_mirror` 通过 `UserWordsMirrorEngine` 接入 `msime_client_user_words_mirror`，Go 路由保留边界而不复制个人词条寄存器、发布文件和维护租约语义。桌面和其他平台继续使用已有的 Go Engine 适配器。

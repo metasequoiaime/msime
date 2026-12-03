@@ -18,6 +18,27 @@ type mirrorEngineFake struct {
 	replacement *PersonalDictionaryEntry
 }
 
+type userWordsMirrorNativeFake struct {
+	answer []byte
+	calls  int
+}
+
+func (fake *userWordsMirrorNativeFake) UserWordsMirror([]byte) ([]byte, error) {
+	fake.calls++
+	return fake.answer, nil
+}
+
+func TestUserWordsMirrorUsesNativeEngine(t *testing.T) {
+	fake := &userWordsMirrorNativeFake{answer: []byte(`{"ok":true,"value":{"native":true}}`)}
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	rustRouteBoundariesRegister(c, &Deps{UserWordsMirrorEngine: fake})
+	answer, err := c.Call(context.Background(), "user_words_mirror", []byte(`{"operation":"publish","side":"settings","directory":"/state"}`))
+	if err != nil || string(answer) != string(fake.answer) || fake.calls != 1 {
+		t.Fatalf("answer=%s calls=%d err=%v", answer, fake.calls, err)
+	}
+}
+
 func (fake *mirrorEngineFake) UserDictionaryList(string, string, string, string, uint32, uint32) ([]PersonalDictionaryEntry, bool, error) {
 	return append([]PersonalDictionaryEntry(nil), fake.entries...), false, nil
 }

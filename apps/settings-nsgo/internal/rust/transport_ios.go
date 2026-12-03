@@ -238,6 +238,29 @@ func (e cgoDictionaryCollectionsEngine) DictionaryCollections(request []byte) ([
 	return C.GoBytes(unsafe.Pointer(out), C.int(C.strlen(out))), nil
 }
 
+// UserWordsMirrorEngine 让 Go 个人词条镜像路由复用 iOS 宿主 ABI。
+func (t *cgoTransport) UserWordsMirrorEngine() svc.UserWordsMirrorEngine {
+	return cgoUserWordsMirrorEngine{transport: t}
+}
+
+type cgoUserWordsMirrorEngine struct{ transport *cgoTransport }
+
+var _ svc.UserWordsMirrorEngine = cgoUserWordsMirrorEngine{}
+
+func (e cgoUserWordsMirrorEngine) UserWordsMirror(request []byte) ([]byte, error) {
+	if e.transport.closed.Load() {
+		return nil, ErrClosed
+	}
+	requestPointer := C.CBytes(request)
+	defer C.free(requestPointer)
+	out := C.msime_client_user_words_mirror((*C.uint8_t)(requestPointer), C.size_t(len(request)))
+	if out == nil {
+		return nil, errors.New("rust: msime_client_user_words_mirror returned a null envelope")
+	}
+	defer C.msime_client_string_free(out)
+	return C.GoBytes(unsafe.Pointer(out), C.int(C.strlen(out))), nil
+}
+
 // PersonalDictionaryRequestEngine 让 Go 个人词库路由复用 iOS 宿主的队列与 Engine ABI。
 func (t *cgoTransport) PersonalDictionaryRequestEngine() svc.PersonalDictionaryRequestEngine {
 	return cgoPersonalDictionaryRequestEngine{transport: t}
