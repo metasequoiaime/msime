@@ -12,7 +12,7 @@ import (
 )
 
 func TestThemeCatalogRouteUsesGoAndCanRollBack(t *testing.T) {
-	if runtime.GOOS != "darwin" && runtime.GOOS != "linux" && runtime.GOOS != "windows" && runtime.GOOS != "android" {
+	if runtime.GOOS != "darwin" && runtime.GOOS != "linux" && runtime.GOOS != "windows" && runtime.GOOS != "android" && runtime.GOOS != "ios" && runtime.GOOS != "ohos" {
 		t.Skip("unsupported route test platform")
 	}
 	methodCore := wire.New(wire.Options{})

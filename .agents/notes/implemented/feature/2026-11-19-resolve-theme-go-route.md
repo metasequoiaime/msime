@@ -18,7 +18,7 @@ Go 处理没有 `skins_directory` 的 `resolve_theme` 请求，复用 `core/them
 
 ## Consequences
 
-桌面和 Android 的主题及 catalog 条目请求默认由 Go 回答，带 `skins_directory` 的文件系统皮肤请求继续使用 Rust，旧宿主和 iOS 仍按路由范围使用 Rust。后续迁移皮肤目录加载器时可以复用本切片的 package 模型。新增测试覆盖内置、系统、自定义取色器、catalog 条目、文件系统皮肤回退和环境变量回退。
+桌面、Android、iOS 和 HarmonyOS 的主题及 catalog 条目请求默认由 Go 回答，带 `skins_directory` 的文件系统皮肤请求继续遵循 Go 的现有目录加载边界，显式 `MSIME_CORE_ROUTE=resolve_theme=rust` 仍可回退 Rust。新增移动路由覆盖复用同一主题模型和测试夹具，未改变皮肤包格式或默认主题值。
 
 ## Verification
 
@@ -27,3 +27,10 @@ Go 处理没有 `skins_directory` 的 `resolve_theme` 请求，复用 `core/them
 - `go vet ./core/theme/... ./core/svc/... ./core/router/...`
 - `git diff --check`
 - `pnpm run verify-notes`
+
+
+## 移动端路由扩展
+
+`theme_catalog`、`app_theme_catalog`、`resolve_app_theme` 和 `resolve_theme` 的 Go handler 已在 iOS 与 HarmonyOS 默认启用。`themeCompiledPlatform` 新增 HarmonyOS 到 `hostplatform.Harmony` 的映射，保证主题目录按平台过滤；其余三个入口复用无平台分支的共享主题计算和现有目录读取边界。
+
+本切片的 `go test ./core/router ./core/svc` 通过，`pnpm run verify-notes` 与 `git diff --check` 通过。

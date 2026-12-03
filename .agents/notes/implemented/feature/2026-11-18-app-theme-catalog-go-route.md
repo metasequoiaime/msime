@@ -26,7 +26,7 @@ Status: implemented
 
 ## Consequences
 
-桌面设置进程可由 Go 提供应用主题目录和按月份解析。全局主题解析和皮肤包读取仍待后续迁移。
+桌面和移动设置进程可由 Go 提供应用主题目录和按月份解析。全局主题解析也已在六个平台复用同一 Go handler，显式回退保持不变。
 
 ## Existing notes audit
 

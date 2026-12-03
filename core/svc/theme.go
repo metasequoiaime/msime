@@ -59,6 +59,8 @@ func themeCompiledPlatform() (hostplatform.Platform, bool) {
 		return hostplatform.Android, true
 	case "ios":
 		return hostplatform.IOS, true
+	case "ohos":
+		return hostplatform.Harmony, true
 	default:
 		return 0, false
 	}

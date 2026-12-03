@@ -23,7 +23,7 @@ Status: implemented
 
 ## Consequences
 
-桌面设置进程可以由 Go 直接提供主题目录，Rust 仍保留显式回退。`app_theme_catalog`、`resolve_theme` 和 `resolve_app_theme` 仍待后续迁移。
+桌面和移动设置进程都可以由 Go 直接提供主题目录，Rust 仍保留显式回退。移动端扩展使用 `core/theme.CatalogFor` 已有的 iOS/HarmonyOS 平台表，不改变主题默认值。
 
 ## Existing notes audit
 

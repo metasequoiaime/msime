@@ -190,6 +190,12 @@ func TestGeneratedTableKeepsMobileRustExceptPlatformMigrations(t *testing.T) {
 			}
 			continue
 		}
+		if name == "app_theme_catalog" || name == "resolve_app_theme" || name == "resolve_theme" || name == "theme_catalog" {
+			if rt.On("ios") != Go || rt.On("ohos") != Go || rt.On("android") != Go || rt.On("darwin") != Go || rt.On("linux") != Go || rt.On("windows") != Go {
+				t.Errorf("%s has unexpected theme routes", name)
+			}
+			continue
+		}
 		if name == "default_preferences" || name == "text_trackpad_options" || name == "toggle_hotkey_chords" || name == "touch_quick_symbols" {
 			if rt.On("ios") != Go || rt.On("ohos") != Go || rt.On("android") != Go || rt.On("darwin") != Go || rt.On("linux") != Go || rt.On("windows") != Rust {
 				t.Errorf("%s has unexpected preference routes", name)
