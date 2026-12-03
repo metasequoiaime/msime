@@ -185,6 +185,39 @@ func (e cgoLearnedTranslationEngine) LearnedTranslation(request []byte) (json.Ra
 	return json.RawMessage(C.GoBytes(unsafe.Pointer(out), C.int(C.strlen(out)))), nil
 }
 
+// DictionaryHansEngine 让 Go 路由复用 iOS 静态宿主库的汉字词条预览。
+func (t *cgoTransport) DictionaryHansEngine() svc.DictionaryHansEngine {
+	return cgoDictionaryHansEngine{transport: t}
+}
+
+type cgoDictionaryHansEngine struct {
+	transport *cgoTransport
+}
+
+var _ svc.DictionaryHansEngine = cgoDictionaryHansEngine{}
+
+func (e cgoDictionaryHansEngine) DictionaryHansEntries(text []byte, resources string) (json.RawMessage, error) {
+	if e.transport.closed.Load() {
+		return nil, ErrClosed
+	}
+	textPointer := C.CBytes(text)
+	defer C.free(textPointer)
+	resourcesBytes := []byte(resources)
+	resourcesPointer := C.CBytes(resourcesBytes)
+	defer C.free(resourcesPointer)
+	out := C.msime_client_dictionary_hans_entries(
+		(*C.uint8_t)(textPointer),
+		C.size_t(len(text)),
+		(*C.uint8_t)(resourcesPointer),
+		C.size_t(len(resourcesBytes)),
+	)
+	if out == nil {
+		return nil, errors.New("rust: msime_client_dictionary_hans_entries returned a null envelope")
+	}
+	defer C.msime_client_string_free(out)
+	return json.RawMessage(C.GoBytes(unsafe.Pointer(out), C.int(C.strlen(out)))), nil
+}
+
 // platformTransport is the iOS transport: cgo into the app's statically linked Rust core.
 func platformTransport(hostenv.Env, *core.Scope) (Transport, error) {
 	return &cgoTransport{}, nil
