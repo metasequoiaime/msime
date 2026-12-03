@@ -390,6 +390,10 @@ func TestGeneratedTableRoutesOnlyFirstPureMethodsToGo(t *testing.T) {
 			if rt.State != Go || len(rt.GOOS) != 5 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "android" || rt.GOOS[4] != "ios" {
 				t.Errorf("%s route = %+v", name, rt)
 			}
+		} else if phase2IOSMCPInstallGoMethods[name] {
+			if rt.State != Go || len(rt.GOOS) != 5 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "android" || rt.GOOS[4] != "ios" {
+				t.Errorf("%s route = %+v", name, rt)
+			}
 		} else if phase2AllPlatformGoMethods[name] {
 			if rt.State != Go || len(rt.GOOS) != 4 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "android" {
 				t.Errorf("%s route = %+v", name, rt)
@@ -762,6 +766,8 @@ var phase2IOSPersonalWordbookAddGoMethods = map[string]bool{"personal_wordbook_a
 
 var phase2IOSMCPStatusGoMethods = map[string]bool{"mcp_status": true}
 
+var phase2IOSMCPInstallGoMethods = map[string]bool{"mcp_install": true}
+
 var phase2IOSResourcePacksGoMethods = map[string]bool{"resource_packs": true}
 
 var phase2IOSResourcePackCancelGoMethods = map[string]bool{"resource_pack_cancel": true}
@@ -851,7 +857,6 @@ var phase2AllPlatformGoMethods = map[string]bool{
 	"resource_pack_install":               true,
 	"resource_packs":                      true,
 	"dictionary_manifest":                 true,
-	"mcp_install":                         true,
 	"keyboard_skin_design":                true,
 	"keyboard_skin_trial":                 true,
 	"convert_to_traditional":              true,
@@ -1319,6 +1324,11 @@ func phase2FirstRustFixtureNew(fallback Fallback, opts Options) (*Router, error)
 		}
 	}
 	for name := range phase2IOSMCPStatusGoMethods {
+		if _, ok := generated[name]; ok {
+			routes[name] = Rust
+		}
+	}
+	for name := range phase2IOSMCPInstallGoMethods {
 		if _, ok := generated[name]; ok {
 			routes[name] = Rust
 		}
