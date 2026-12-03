@@ -350,6 +350,10 @@ func TestGeneratedTableRoutesOnlyFirstPureMethodsToGo(t *testing.T) {
 			if rt.State != Go || len(rt.GOOS) != 5 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "android" || rt.GOOS[4] != "ios" {
 				t.Errorf("%s route = %+v", name, rt)
 			}
+		} else if phase2IOSResourcePackCheckGoMethods[name] {
+			if rt.State != Go || len(rt.GOOS) != 5 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "android" || rt.GOOS[4] != "ios" {
+				t.Errorf("%s route = %+v", name, rt)
+			}
 		} else if phase2AllPlatformGoMethods[name] {
 			if rt.State != Go || len(rt.GOOS) != 4 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "android" {
 				t.Errorf("%s route = %+v", name, rt)
@@ -697,6 +701,8 @@ var phase2IOSProviderUpdateGoMethods = map[string]bool{
 }
 
 var phase2IOSSkinCatalogGoMethods = map[string]bool{"skin_catalog": true}
+
+var phase2IOSResourcePackCheckGoMethods = map[string]bool{"resource_pack_check_grammar_updates": true}
 
 var phase2IOSResourcePackVerifyGoMethods = map[string]bool{"resource_pack_verify": true}
 
@@ -1206,6 +1212,11 @@ func phase2FirstRustFixtureNew(fallback Fallback, opts Options) (*Router, error)
 		}
 	}
 	for name := range phase2IOSSkinCatalogGoMethods {
+		if _, ok := generated[name]; ok {
+			routes[name] = Rust
+		}
+	}
+	for name := range phase2IOSResourcePackCheckGoMethods {
 		if _, ok := generated[name]; ok {
 			routes[name] = Rust
 		}
