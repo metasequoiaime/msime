@@ -607,9 +607,8 @@ try {
         if ($cargoCalls.Count -ne 2 -or @($cargoCalls | Where-Object { $_.Debug -ne $expectedDebug -or $_.Incremental -ne $expectedIncremental -or $_.CodegenUnits -ne $expectedUnits }).Count -ne 0) {
             throw "Rust profile settings mismatch (LocalDevelopment=$local)"
         }
-        # x86 的 TSF 宿主在本机构建时多带一份 -C metadata，增量目录才不和普通宿主共用；发布构建的 RUSTFLAGS 不变。
-        $expectedTipFlags = if ($local) { '-C target-feature=+crt-static -C metadata=msime-tsf-host' } else { '-C target-feature=+crt-static' }
-        if ($cargoCalls[0].X86Flags -ne $originalX86Flags -or $cargoCalls[1].X86Flags -ne $expectedTipFlags) { throw "x86 TSF host flags mismatch (LocalDevelopment=$local)" }
+        # x86 的普通宿主和 TSF 宿主都静态链接 CRT、特性相同，两次构建的 RUSTFLAGS 完全一样，共用同一份增量缓存；本机构建不再给 TSF 宿主另加 -C metadata。
+        if (@($cargoCalls | Where-Object { $_.X86Flags -ne '-C target-feature=+crt-static' }).Count -ne 0) { throw "x86 host flags mismatch (LocalDevelopment=$local)" }
         if ($env:CARGO_PROFILE_RELEASE_INCREMENTAL -ne $originalIncremental -or $env:CARGO_PROFILE_RELEASE_CODEGEN_UNITS -ne $originalCodegenUnits -or
             $env:CARGO_PROFILE_RELEASE_DEBUG -ne $originalDebug) {
             throw 'Build-RustOutputs.ps1 leaked the local profile settings'
