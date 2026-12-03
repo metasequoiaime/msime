@@ -66,6 +66,8 @@ type Deps struct {
 	UserWordsMirrorEngine UserWordsMirrorEngine
 	// CommunityEngine 提供移动宿主的社区完整请求 ABI。
 	CommunityEngine CommunityEngine
+	// CloudDictionaryEngine 提供移动宿主的云词库原生边界 ABI。
+	CloudDictionaryEngine CloudDictionaryEngine
 	// WubiCodesEngine 提供 Engine 的只读五笔查码。
 	WubiCodesEngine WubiCodesEngine
 	// DictionaryRequestEngine 提供 dictionary 读取原语与请求范围的共享租约。
@@ -222,6 +224,11 @@ type UserWordsMirrorEngine interface {
 // CommunityEngine 是宿主对社区请求的窄 ABI。
 type CommunityEngine interface {
 	Community(request []byte) ([]byte, error)
+}
+
+// CloudDictionaryEngine 是宿主对云词库请求的窄 ABI。
+type CloudDictionaryEngine interface {
+	CloudDictionary(request []byte) ([]byte, error)
 }
 
 // WubiCodesEngine 是 settings_dictionary 的 Engine 五笔查码边界。
