@@ -17,6 +17,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"sync/atomic"
 	"unsafe"
 
@@ -29,6 +30,47 @@ import (
 // cgoTransport calls msime_client_call directly. The symbols stay undefined in the Go c-archive and are resolved when MSIMEApp links libmsime_host_api.a, so exactly one copy of the Rust core is in the app.
 type cgoTransport struct {
 	closed atomic.Bool
+}
+
+// DictionaryValidationEngine 让 Go 路由复用 iOS 静态宿主库的词条规范化。
+func (t *cgoTransport) DictionaryValidationEngine() svc.DictionaryValidationEngine {
+	return cgoDictionaryValidationEngine{transport: t}
+}
+
+type cgoDictionaryValidationEngine struct {
+	transport *cgoTransport
+}
+
+var _ svc.DictionaryValidationEngine = cgoDictionaryValidationEngine{}
+
+func (e cgoDictionaryValidationEngine) UserDictionaryValidate(entry svc.DictionaryValidationEntry) (svc.DictionaryValidationEntry, error) {
+	if e.transport.closed.Load() {
+		return svc.DictionaryValidationEntry{}, ErrClosed
+	}
+	request, err := json.Marshal(entry)
+	if err != nil {
+		return svc.DictionaryValidationEntry{}, err
+	}
+	requestPointer := C.CBytes(request)
+	defer C.free(requestPointer)
+	out := C.msime_client_dictionary_validate((*C.uint8_t)(requestPointer), C.size_t(len(request)))
+	if out == nil {
+		return svc.DictionaryValidationEntry{}, errors.New("rust: msime_client_dictionary_validate returned a null envelope")
+	}
+	defer C.msime_client_string_free(out)
+	data := C.GoBytes(unsafe.Pointer(out), C.int(C.strlen(out)))
+	envelope, err := parseEnvelope(data)
+	if err != nil {
+		return svc.DictionaryValidationEntry{}, err
+	}
+	if !envelope.OK {
+		return svc.DictionaryValidationEntry{}, envelope.Err
+	}
+	var normalized svc.DictionaryValidationEntry
+	if err := json.Unmarshal(envelope.Value, &normalized); err != nil {
+		return svc.DictionaryValidationEntry{}, fmt.Errorf("rust: invalid dictionary validation result: %w", err)
+	}
+	return normalized, nil
 }
 
 func (t *cgoTransport) Call(ctx context.Context, method string, params []byte) ([]byte, error) {

@@ -21,6 +21,7 @@ iOS 将 `dictionary_validate` 默认切换到 Go，路由范围扩展到 `darwin
 ## Consequences
 
 - iOS 的 `dictionary_validate` 复用 Go 的请求边界和 Engine 适配器，异常时仍可按方法回退 Rust。
+- iOS 的 `cgoTransport` 通过 `msime_client_dictionary_validate` 提供 `DictionaryValidationEngine`，所以默认 Go 路由会调用既有 Rust Engine，而不会因依赖未注入返回 `engine_unavailable`。
 - 该切片不改变个人词库落盘、词典同步或 Android 路由。
 
 ## Verification
@@ -31,3 +32,5 @@ iOS 将 `dictionary_validate` 默认切换到 Go，路由范围扩展到 `darwin
 - `GOTOOLCHAIN=go1.27.4 go vet ./core/svc ./core/router`
 - `npm run verify-notes`
 - `git diff --check`
+- `go test ./apps/settings-nsgo/internal/rust ./core/svc ./core/router`
+- `go test -tags=ios ./apps/settings-nsgo/internal/rust -run TestDoesNotExist` 未完成链接，因本机未链接 iOS 的 `libmsime_host_api.a`，报告为缺少 `msime_client_*` 符号。
