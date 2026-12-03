@@ -222,7 +222,7 @@ func TestPhase2FirstStatefulMethodsAndUnverifiedPlatformsStayRust(t *testing.T) 
 		}
 		for _, platform := range []string{"android", "ios"} {
 			want := router.Rust
-			if platform == "ios" && method == "restore_default_preferences" {
+			if platform == "ios" && (method == "restore_default_preferences" || method == "try_load_preferences") {
 				want = router.Go
 			}
 			if table[method].On(platform) != want {
@@ -238,7 +238,7 @@ func TestPhase2FirstStatefulMethodsAndUnverifiedPlatformsStayRust(t *testing.T) 
 		}
 		for _, platform := range []string{"android", "ios"} {
 			want := router.Rust
-			if platform == "ios" && method == "load_preferences" {
+			if platform == "ios" && (method == "load_preferences" || method == "try_load_preferences") {
 				want = router.Go
 			}
 			if table[method].On(platform) != want {
