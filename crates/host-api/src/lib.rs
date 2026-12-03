@@ -1214,7 +1214,7 @@ impl HostSession {
 
     /// 输入框获得焦点时，看设置应用是否在会话打开后装好（或移除）了日文、粤拼、注音、笔画、五笔的资源包和落定重排模型：只做几次 stat。词典路径有变就记下，等输入空闲时由 `apply_pending` 重建 Engine（重建时日文临时模式的开关按新路径重新判断）；五笔码表例外，还没并进工作主词库的码表这个会话不接，见下面的说明。落定重排模型的文件有变就起一个后台线程加载它（经 `sentence_model_settled` 的共享缓存），加载完之后由某次输入空闲的 `apply_pending` 换上。聚焦本身不读词典也不读模型文件，只在五笔码表换了路径时读一次主词库和码表的 schema。
     ///
-    /// 资源包目录只在校验完、整体原子发布之后才出现，所以这里看到的文件都是完整的。
+    /// 资源包目录只在写完发布清单之后才算装好，清单里点名的文件都在它写之前就位；这里看到的文件要么是上一份完整安装的，要么是这一次完整的。Windows 上目录被占用时是逐文件换、清单最后换，读的时候以清单为准（见 `msime_client_providers` 的 `replace_pack_files_by_path`）。
     fn refresh_resource_packs(&mut self) {
         let state_root = self.state_root.as_deref();
         let settled_model = settled_model_file(
@@ -2257,7 +2257,7 @@ impl<'a> DownloadedDictionaries<'a> {
         }
     }
 
-    /// 已选中的词库更新里的 `name`。可选词库只读已经由设置宿主完整校验、原子发布的文件，不在聚焦输入框时联网。
+    /// 已选中的词库更新里的 `name`。可选词库只读已经由设置宿主完整校验、发布好的文件，不在聚焦输入框时联网。
     fn updated_file(&self, name: &str) -> Option<PathBuf> {
         let selection = self
             .selection

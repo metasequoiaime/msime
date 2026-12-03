@@ -1,6 +1,6 @@
 //! On-device speech models: the pinned catalog, and installing, listing and removing models under a host-chosen root.
 //!
-//! A model lives in `<root>/<id>/`. The directory is recognised as an installed model by `msime-model.json`, the catalog entry copied verbatim, which the installer writes last and only after every file the entry names is in place; the recognizer (`shared/voice/LocalAsr.cpp`) reads nothing else to find its files. Everything is assembled in a staging directory beside the target and renamed into place, so a crash, a cancel or a failed checksum never leaves a directory that looks installed.
+//! A model lives in `<root>/<id>/`. The directory is recognised as an installed model by `msime-model.json`, the catalog entry copied verbatim, which the installer writes last and only after every file the entry names is in place; the recognizer (`shared/voice/LocalAsr.cpp`) reads nothing else to find its files. Everything is assembled in a staging directory beside the target and renamed into place, so a crash, a cancel or a failed checksum never leaves a directory that looks installed. On Windows the directory rename is refused while another process has a file inside it open (the input method maps the grammar model in every host that loaded it), so the installer there swaps the files one by one, renaming the old ones aside and writing the manifest last — see `replace_pack_files_by_path`.
 
 use crate::storage::StagingDirectory as Staging;
 use serde::{Deserialize, Serialize};
@@ -371,7 +371,7 @@ pub fn install(
 
 /// 用用户自己下载好的文件安装一个目录模型到 `<root>/<id>`，替换之前的安装。阻塞调用，不要放在 UI 线程。
 ///
-/// `files` 是宿主的文件选择器给出的绝对路径，顺序和文件名都无所谓：每个需要的文件（见 [`LocalModelStatus::import_files`]）先按长度找，长度相同的不止一个时再按 SHA-256 挑出对的那个；多选的无关文件忽略。找到之后走和下载完全相同的 [`install_model`]：照样按目录里的长度和 SHA-256 校验、在暂存目录里解压、最后整体改名发布，所以文件不对或被改过时什么也不会装上。只认内置目录里的 id。
+/// `files` 是宿主的文件选择器给出的绝对路径，顺序和文件名都无所谓：每个需要的文件（见 [`LocalModelStatus::import_files`]）先按长度找，长度相同的不止一个时再按 SHA-256 挑出对的那个；多选的无关文件忽略。找到之后走和下载完全相同的 [`install_model`]：照样按目录里的长度和 SHA-256 校验、在暂存目录里解压、最后发布（Unix 是整体改名，Windows 上目录被占用时逐文件换，见 [`replace_pack_files_by_path`]），所以文件不对或被改过时什么也不会装上。只认内置目录里的 id。
 pub fn import(
     root: &Path,
     id: &str,
@@ -612,7 +612,7 @@ pub(crate) fn remove_installed(
     if fs::symlink_metadata(&target).is_err() {
         return Ok(false);
     }
-    // 先整体改名，删除中断时也不留下带有发布清单的残缺目录。
+    // 先整体改名，删除中断时也不留下带有发布清单的残缺目录。目录里有别的进程打开着的文件时改不了名，下面逐文件挪。
     let aside = root.join(format!(".old-{}-{}", id, unique_suffix()));
     #[cfg(unix)]
     {
@@ -630,14 +630,66 @@ pub(crate) fn remove_installed(
     }
     #[cfg(not(unix))]
     {
-        fs::rename(&target, &aside)?;
+        // 目录里有别的进程正映射着的文件（输入法在每个装了它的进程里映射 `.gram`）时，Windows 不允许改名这个目录，也不允许删除被映射的文件，但允许把目录里的文件一个个改名走：映射跟着文件，改名不动它的字节。
+        match fs::rename(&target, &aside) {
+            Ok(()) => {}
+            // 只有目录才逐文件挪：包目录里是平铺的文件，单个文件被占用时没有「逐文件」可言，照旧报原来的错误。
+            Err(error) if target_is_dir && pack_files_are_in_use(&error) => {
+                // 逐文件退化的前提是旧目录旁边的 aside 目录能建出来；建不出来时报原来那次改名失败的原因，别用 `AlreadyExists` 盖掉它。
+                if fs::create_dir(&aside).is_err() {
+                    return Err(error.into());
+                }
+                move_pack_files_aside(&target, &aside)?;
+                let _ = fs::remove_dir(&target);
+            }
+            Err(error) => return Err(error.into()),
+        }
+        // 仍被映射着的旧文件删不掉，留着给下次卸载或安装的 `remove_leftovers`，等映射松手后清掉；别的删除失败照旧报出来，不让真正的问题静默留在盘上。走到这里时包目录已经不在原位，卸载对读者已经生效。
         if target_is_dir {
-            fs::remove_dir_all(&aside)?;
-        } else {
-            fs::remove_file(&aside)?;
+            if let Err(error) = fs::remove_dir_all(&aside) {
+                if !pack_files_cannot_be_removed(&error) {
+                    return Err(error.into());
+                }
+            }
+        } else if let Err(error) = fs::remove_file(&aside) {
+            if !pack_files_cannot_be_removed(&error) {
+                return Err(error.into());
+            }
         }
     }
     Ok(true)
+}
+
+/// Windows 拒绝改名目录里正被别的进程打开着的文件时的错误码：`ERROR_ACCESS_DENIED`（目录里有打开的文件句柄时改名目录）、`ERROR_SHARING_VIOLATION`、`ERROR_USER_MAPPED_FILE`（有用户映射区时删除文件）。
+#[cfg(not(unix))]
+fn pack_files_are_in_use(error: &io::Error) -> bool {
+    matches!(error.raw_os_error(), Some(5) | Some(32) | Some(1224))
+}
+
+/// Windows 删除改名挪开的旧文件时，表示「还被别的进程占用着」的错误码：`ERROR_ACCESS_DENIED`、`ERROR_SHARING_VIOLATION`（句柄不共享删除）、`ERROR_USER_MAPPED_FILE`。
+///
+/// 删除有用户映射视图的文件时，NTFS 返回 `STATUS_CANNOT_DELETE`，到 Win32 这一层就是 `ERROR_ACCESS_DENIED`（5），不是 1224（1224 出在截断、覆写被映射的文件时）；`Remove-Item` 删被映射的 `.gram` 报的「拒绝访问」就是它。只在这里把 5 当占用：这些文件刚被本进程改名挪开，改名和删除要的是同一个 `DELETE` 权限，aside 目录也是本进程刚建的，ACL 挡不住删除却放过改名。
+#[cfg(not(unix))]
+fn pack_files_cannot_be_removed(error: &io::Error) -> bool {
+    matches!(error.raw_os_error(), Some(5) | Some(32) | Some(1224))
+}
+
+/// 把 `target` 里的文件逐个改名进 `aside`；中途失败时把已改名的改回去，`target` 保持原样。
+#[cfg(not(unix))]
+fn move_pack_files_aside(target: &Path, aside: &Path) -> io::Result<()> {
+    let mut moved: Vec<std::ffi::OsString> = Vec::new();
+    for entry in fs::read_dir(target)? {
+        let entry = entry?;
+        let name = entry.file_name();
+        if let Err(error) = fs::rename(entry.path(), aside.join(&name)) {
+            for name in moved {
+                let _ = fs::rename(aside.join(&name), target.join(&name));
+            }
+            return Err(error);
+        }
+        moved.push(name);
+    }
+    Ok(())
 }
 
 pub(crate) fn check_root(root: &Path) -> Result<(), LocalModelError> {
@@ -793,6 +845,21 @@ fn remove_leftovers_by_path(root: &Path, id: &str) {
         }
         if name.starts_with(&staging) || name.starts_with(&old) {
             remove_leftover(&entry.path());
+        }
+    }
+    // 逐文件发布留在已发布目录里的旧文件：发布时它们可能还被别的进程映射着，删不掉，这次再试。
+    let published = root.join(id);
+    if fs::symlink_metadata(&published)
+        .is_ok_and(|metadata| metadata.is_dir() && !metadata.file_type().is_symlink())
+    {
+        if let Ok(entries) = fs::read_dir(&published) {
+            for entry in entries.flatten() {
+                if is_aside_file_name(&entry.file_name())
+                    && entry.file_type().is_ok_and(|kind| kind.is_file())
+                {
+                    let _ = fs::remove_file(entry.path());
+                }
+            }
         }
     }
 }
@@ -1111,7 +1178,7 @@ impl Fetcher for HttpFetcher {
 }
 
 /// 可变上游文件下载的结果：先把当前响应完整落到临时文件，取得这一次的长度和摘要，
-/// 再交给固定资源安装器以原子方式发布。它不复用固定摘要的断点文件，避免上游原地重传
+/// 再交给固定资源安装器发布。它不复用固定摘要的断点文件，避免上游原地重传
 /// 时把旧版本的半截文件续到新版本上。
 pub(crate) struct DynamicDownload {
     pub(crate) path: tempfile::TempPath,
@@ -1617,8 +1684,15 @@ fn publish_by_path(root: &Path, id: &str, staged: &Path) -> Result<PathBuf, Loca
     let target = root.join(id);
     let aside = root.join(format!(".old-{}-{}", id, unique_suffix()));
     let replaced = if fs::symlink_metadata(&target).is_ok() {
-        fs::rename(&target, &aside)?;
-        true
+        match fs::rename(&target, &aside) {
+            Ok(()) => true,
+            // 目录里有别的进程正映射着的文件（输入法在每个装了它的进程里映射 `.gram`）时，Windows 不允许改名这个目录；改不成目录就逐文件换，见 [`replace_pack_files_by_path`]。
+            Err(error) if pack_files_are_in_use(&error) => {
+                replace_pack_files_by_path(&target, staged)?;
+                return Ok(target);
+            }
+            Err(error) => return Err(error.into()),
+        }
     } else {
         false
     };
@@ -1632,6 +1706,133 @@ fn publish_by_path(root: &Path, id: &str, staged: &Path) -> Result<PathBuf, Loca
         remove_leftover(&aside);
     }
     Ok(target)
+}
+
+/// 发布时目录改不了名（里面有别的进程正映射着的文件）就逐文件换：把暂存目录里的新文件改名到原名，同名旧文件先改名成 `<name>.old-<uuid>` 留着。任何一步失败按相反顺序改回去，模型目录和暂存目录都回到原样。
+///
+/// 只改名，不打开旧文件写入：已经打开的映射照旧读原来的字节。清单最后换——`installed_file` 和资源包列表都看它判断装没装完。旧文件仍被映射时删不掉，留给下次安装的 [`remove_leftovers`]。
+///
+/// 旧安装里有、这次没交换的成员改名到 `<name>.old-<uuid>` 再删；删不掉（还被装载着）就留在旁边等下次清理，不算发布失败。
+#[cfg(not(unix))]
+fn replace_pack_files_by_path(target: &Path, staged: &Path) -> Result<(), LocalModelError> {
+    let mut names: Vec<std::ffi::OsString> = fs::read_dir(staged)?
+        .collect::<io::Result<Vec<_>>>()?
+        .into_iter()
+        .map(|entry| entry.file_name())
+        .collect();
+    names.sort();
+    // 清单最后换：换到一半失败时目录里还是上一份完整的安装。
+    if let Some(position) = names
+        .iter()
+        .position(|name| name == OsStr::new(MANIFEST_FILE))
+    {
+        let manifest = names.remove(position);
+        names.push(manifest);
+    }
+    let mut swapped: Vec<(std::ffi::OsString, Option<std::ffi::OsString>)> = Vec::new();
+    for name in &names {
+        match swap_pack_file(target, staged, name) {
+            Ok(aside) => swapped.push((name.clone(), aside)),
+            Err(error) => {
+                let mut stuck = Vec::new();
+                for (name, aside) in swapped.into_iter().rev() {
+                    if fs::rename(target.join(&name), staged.join(&name)).is_err()
+                        || aside.is_some_and(|aside| {
+                            fs::rename(target.join(aside), target.join(&name)).is_err()
+                        })
+                    {
+                        stuck.push(name.to_string_lossy().into_owned());
+                    }
+                }
+                if stuck.is_empty() {
+                    return Err(error.into());
+                }
+                // 回滚没做完时目录里是新旧混合的一套，报告原来那次失败之外，把停在半路的文件写进错误里，别让用户只看到「无法写入模型文件」。
+                return Err(io::Error::new(
+                    error.kind(),
+                    format!(
+                        "{error}；回滚没有做完，这些文件停在新旧之间：{}",
+                        stuck.join("、")
+                    ),
+                )
+                .into());
+            }
+        }
+    }
+    // 成员集合变小后，旧的成员在新清单下不该再出现（比如按清单装载压缩包的包换了 DLL 名）。挪不动就当盘上多一个旧成员，新的一套仍是完整的。
+    if let Ok(entries) = fs::read_dir(target) {
+        for entry in entries.flatten() {
+            let name = entry.file_name();
+            if names.contains(&name) || is_aside_file_name(&name) {
+                continue;
+            }
+            let aside = aside_file_name(&name);
+            if fs::rename(entry.path(), target.join(&aside)).is_ok() {
+                remove_leftover(&target.join(&aside));
+            }
+        }
+    }
+    for (_, aside) in swapped {
+        if let Some(aside) = aside {
+            remove_leftover(&target.join(aside));
+        }
+    }
+    let _ = fs::remove_dir(staged);
+    Ok(())
+}
+
+/// 把 `staged/<name>` 换到 `target/<name>`，同名旧文件先让位；返回旧文件的新名字（没有旧文件、或旧文件被一步替换掉时是 `None`）。
+#[cfg(not(unix))]
+fn swap_pack_file(
+    target: &Path,
+    staged: &Path,
+    name: &OsStr,
+) -> io::Result<Option<std::ffi::OsString>> {
+    if fs::symlink_metadata(target.join(name)).is_err() {
+        fs::rename(staged.join(name), target.join(name))?;
+        return Ok(None);
+    }
+    // 清单是最后一步，之后没有要回滚的东西；而且 `installed_file` 靠它在不在判装没装完。一步替换（Windows 的 `MoveFileEx` 带 `MOVEFILE_REPLACE_EXISTING`）胜过「先改名让位再改名进来」：后者两次改名之间目录里没有清单，那一刻查到的应用会当成没装。清单没人映射，替换不会被挡住；真被挡住（别的进程用不共享删除的句柄开着它）就落到下面。
+    if name == OsStr::new(MANIFEST_FILE) && fs::rename(staged.join(name), target.join(name)).is_ok()
+    {
+        return Ok(None);
+    }
+    let mut aside = None;
+    if fs::symlink_metadata(target.join(name)).is_ok() {
+        let aside_name = aside_file_name(name);
+        fs::rename(target.join(name), target.join(&aside_name))?;
+        aside = Some(aside_name);
+    }
+    if let Err(error) = fs::rename(staged.join(name), target.join(name)) {
+        if let Some(aside) = &aside {
+            let _ = fs::rename(target.join(aside), target.join(name));
+        }
+        return Err(error);
+    }
+    Ok(aside)
+}
+
+/// 逐文件发布时旧文件改成的名字：`<name>.old-<16 位小写十六进制>`，与根目录下的 `.old-<id>-<uuid>` 区分开。
+///
+/// 后缀只需在同一个目录里唯一；Windows 的路径总长有上限，成员名已经很长时 32 位会把整个路径顶过 260 个字符。
+#[cfg(not(unix))]
+fn aside_file_name(name: &OsStr) -> std::ffi::OsString {
+    let mut aside = name.to_os_string();
+    aside.push(format!(".old-{}", &unique_suffix()[..16]));
+    aside
+}
+
+/// 是不是 [`aside_file_name`] 改出来的名字。只认整整 16 位小写十六进制，别的名字不当自己的残留删。
+#[cfg(not(unix))]
+fn is_aside_file_name(name: &OsStr) -> bool {
+    name.to_str().is_some_and(|name| {
+        name.rsplit_once(".old-").is_some_and(|(_, suffix)| {
+            suffix.len() == 16
+                && suffix
+                    .bytes()
+                    .all(|byte| byte.is_ascii_digit() || matches!(byte, b'a'..=b'f'))
+        })
+    })
 }
 
 /// 下载一组固定的文件（名称、URL、长度、SHA-256 都来自仓库里审过的锁文件）到 `<root>/<id>`，写入 `manifest` 作为 `msime-model.json` 并整体发布，替换之前的安装。阻塞调用，不要放在 UI 线程。
@@ -1767,7 +1968,7 @@ fn remove_stale_root_partials(
     }
 }
 
-/// 不变量：已经发布的文件永远不会被重新打开写入。输入法会内存映射 msime-japanese.dat，原地改写会让正在使用的映射读到半新半旧的内容甚至触发 SIGBUS；所以新文件一律写进暂存目录，再整体改名替换旧目录，旧文件只被改名和删除，已打开的句柄仍能读到原来的字节。
+/// 不变量：已经发布的文件永远不会被重新打开写入。输入法会内存映射 msime-japanese.dat，原地改写会让正在使用的映射读到半新半旧的内容甚至触发 SIGBUS；所以新文件一律写进暂存目录再发布（Unix 上整体改名替换旧目录，Windows 上目录被占用时逐文件改名），旧文件只被改名和删除，已打开的句柄仍能读到原来的字节。
 ///
 /// 分两段（#11975）：先只持 `downloads` 的下载锁，把每个文件下载、续传并校验到 `<downloads>/.partial-<id>`；全部下完才取 `root` 的模型目录锁，在锁内建暂存目录、移入文件、写清单并发布。iOS 上 `root` 在 App Group 共享容器里，持着那里的文件锁等网络时 App 一被挂起就会被系统以 `0xdead10cc` 结束，所以宿主把 `downloads` 放在 App 自己的容器里；其他平台 `downloads` 就是 `root`。下载锁始终在模型目录锁之前取，两段之间不放下载锁，搬运时续传文件不会被另一次安装改动。
 #[allow(clippy::too_many_arguments)]
