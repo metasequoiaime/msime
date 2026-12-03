@@ -174,7 +174,7 @@ var generated = map[string]Route{
 	"resolve_app_theme":                          {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
 	"resolve_font_families":                      {State: Go, GOOS: []string{"android"}},
 	"resolve_theme":                              {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
-	"resource_pack_adopt":                        {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},
+	"resource_pack_adopt":                        {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios"}},
 	"resource_pack_cancel":                       {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios"}},
 	"resource_pack_check_grammar_updates":        {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios"}},
 	"resource_pack_install":                      {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios"}},

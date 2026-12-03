@@ -125,8 +125,8 @@ func TestGeneratedTableKeepsMobileRustExceptPlatformMigrations(t *testing.T) {
 			continue
 		}
 		if name == "resource_pack_adopt" {
-			if rt.On("ios") != Rust || rt.On("android") != Go || rt.On("darwin") != Go || rt.On("linux") != Go || rt.On("windows") != Go {
-				t.Errorf("%s has unexpected platform routes", name)
+			if rt.On("ios") != Go || rt.On("android") != Go || rt.On("darwin") != Go || rt.On("linux") != Go || rt.On("windows") != Go {
+				t.Errorf("%s has unexpected resource pack adopt routes", name)
 			}
 			continue
 		}

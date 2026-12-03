@@ -172,7 +172,7 @@
     "resolve_app_theme": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios", "ohos"]},
     "resolve_font_families": {"state": "go", "goos": ["android"]},
     "resolve_theme": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios", "ohos"]},
-    "resource_pack_adopt": {"state": "go", "goos": ["darwin", "linux", "windows", "android"]},
+    "resource_pack_adopt": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios"]},
     "resource_pack_cancel": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios"]},
     "resource_pack_check_grammar_updates": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios"]},
     "resource_pack_install": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios"]},
