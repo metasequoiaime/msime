@@ -366,6 +366,10 @@ func TestGeneratedTableRoutesOnlyFirstPureMethodsToGo(t *testing.T) {
 			if rt.State != Go || len(rt.GOOS) != 5 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "android" || rt.GOOS[4] != "ios" {
 				t.Errorf("%s route = %+v", name, rt)
 			}
+		} else if phase2IOSDictionaryCollectionsGoMethods[name] {
+			if rt.State != Go || len(rt.GOOS) != 5 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "android" || rt.GOOS[4] != "ios" {
+				t.Errorf("%s route = %+v", name, rt)
+			}
 		} else if phase2AllPlatformGoMethods[name] {
 			if rt.State != Go || len(rt.GOOS) != 4 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "android" {
 				t.Errorf("%s route = %+v", name, rt)
@@ -726,6 +730,8 @@ var phase2IOSDictionaryManifestGoMethods = map[string]bool{"dictionary_manifest"
 
 var phase2IOSDictionaryScelTextGoMethods = map[string]bool{"dictionary_scel_text": true}
 
+var phase2IOSDictionaryCollectionsGoMethods = map[string]bool{"dictionary_collections": true}
+
 var phase2IOSResourcePacksGoMethods = map[string]bool{"resource_packs": true}
 
 var phase2IOSResourcePackCancelGoMethods = map[string]bool{"resource_pack_cancel": true}
@@ -800,7 +806,6 @@ var phase2AllPlatformGoMethods = map[string]bool{
 	"community_moderation":                true,
 	"community_resource_library":          true,
 	"community_skin_install":              true,
-	"dictionary_collections":              true,
 	"custom_skin_library":                 true,
 	"snapshot_inspect":                    true,
 	"snapshot_queue":                      true,
@@ -1263,7 +1268,7 @@ func phase2FirstRustFixtureNew(fallback Fallback, opts Options) (*Router, error)
 			routes[name] = Rust
 		}
 	}
-	for name := range phase2IOSDictionaryManifestGoMethods {
+	for name := range phase2IOSDictionaryCollectionsGoMethods {
 		if _, ok := generated[name]; ok {
 			routes[name] = Rust
 		}

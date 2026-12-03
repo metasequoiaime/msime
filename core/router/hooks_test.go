@@ -436,6 +436,12 @@ func TestGeneratedTableKeepsMobileRustExceptPlatformMigrations(t *testing.T) {
 			}
 			continue
 		}
+		if name == "dictionary_collections" {
+			if rt.On("ios") != Go || rt.On("android") != Go || rt.On("darwin") != Go || rt.On("linux") != Go || rt.On("windows") != Go {
+				t.Errorf("%s has unexpected dictionary collections routes", name)
+			}
+			continue
+		}
 		if name == "dictionary_scel_text" {
 			if rt.On("ios") != Go || rt.On("android") != Go || rt.On("darwin") != Go || rt.On("linux") != Go || rt.On("windows") != Go {
 				t.Errorf("%s has unexpected SCEL text routes", name)
