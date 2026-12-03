@@ -197,7 +197,7 @@ var generated = map[string]Route{
 	"shuangpin_zero_initials":                    {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
 	"simplified_to_traditional":                  {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
 	"skin.catalog":                               {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},
-	"skin_catalog":                               {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},
+	"skin_catalog":                               {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios"}},
 	"skin_delete":                                {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},
 	"skin_import":                                {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},
 	"skin_package":                               {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},
