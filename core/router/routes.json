@@ -199,7 +199,7 @@
     "skin_delete": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios"]},
     "skin_import": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios"]},
     "skin_package": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios"]},
-    "skin_resource": {"state": "go", "goos": ["darwin", "linux", "windows", "android"]},
+    "skin_resource": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios"]},
     "skin_toolbar_image_layout": {"state": "go", "goos": ["darwin", "linux", "windows", "android"]},
     "skin_toolbar_stylesheet": {"state": "go", "goos": ["darwin", "linux", "windows", "android"]},
     "snapshot_inspect": {"state": "go", "goos": ["darwin", "linux", "windows", "android"]},
