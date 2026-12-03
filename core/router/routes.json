@@ -37,7 +37,7 @@
     "cloud_clipboard_e2e": {"state": "go", "goos": ["darwin", "linux", "windows"]},
     "cloud_clipboard_provider_request": {"state": "go", "goos": ["linux"]},
     "cloud_clipboard_source": {"state": "go", "goos": ["darwin", "linux", "windows"]},
-    "cloud_clipboard_webdav_probe": {"state": "go", "goos": ["darwin", "linux", "windows", "android"]},
+    "cloud_clipboard_webdav_probe": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios"]},
     "cloud_dictionary": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios", "ohos"]},
     "cloud_dictionary_provider_request": {"state": "go", "goos": ["linux"]},
     "cloud_request_url": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios", "ohos"]},
