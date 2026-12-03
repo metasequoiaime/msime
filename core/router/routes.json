@@ -223,7 +223,7 @@
     "translation_endpoint_issue": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios", "ohos"]},
     "translation_gloss_save": {"state": "go", "goos": ["darwin", "linux", "windows"]},
     "translation_provider_request": {"state": "go", "goos": ["linux"]},
-    "try_load_preferences": {"state": "go", "goos": ["darwin", "linux", "windows"]},
+    "try_load_preferences": {"state": "go", "goos": ["darwin", "linux", "windows", "ios"]},
     "typing_statistics": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios", "ohos"]},
     "typing_statistics_enabled": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios", "ohos"]},
     "update_background_check": {"state": "go", "goos": ["linux"]},

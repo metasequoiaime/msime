@@ -566,7 +566,7 @@ var phase2ProvidersCredentialGoMethods = map[string]bool{"providers.test_api_cre
 
 var phase2AccountChatGoMethods = map[string]bool{"account_chat_cancel": true, "account_chat_stream": true}
 
-var phase2IOSLoadPreferencesGoMethods = map[string]bool{"load_preferences": true}
+var phase2IOSLoadPreferencesGoMethods = map[string]bool{"load_preferences": true, "try_load_preferences": true}
 
 var phase2IOSPreferenceRestoreGoMethods = map[string]bool{"restore_default_preferences": true}
 

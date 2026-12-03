@@ -225,7 +225,7 @@ var generated = map[string]Route{
 	"translation_endpoint_issue":                 {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
 	"translation_gloss_save":                     {State: Go, GOOS: []string{"darwin", "linux", "windows"}},
 	"translation_provider_request":               {State: Go, GOOS: []string{"linux"}},
-	"try_load_preferences":                       {State: Go, GOOS: []string{"darwin", "linux", "windows"}},
+	"try_load_preferences":                       {State: Go, GOOS: []string{"darwin", "linux", "windows", "ios"}},
 	"typing_statistics":                          {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
 	"typing_statistics_enabled":                  {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
 	"update_background_check":                    {State: Go, GOOS: []string{"linux"}},

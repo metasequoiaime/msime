@@ -178,7 +178,7 @@ func TestGeneratedTableKeepsMobileRustExceptPlatformMigrations(t *testing.T) {
 			}
 			continue
 		}
-		if name == "load_preferences" {
+		if name == "load_preferences" || name == "try_load_preferences" {
 			if rt.On("ios") != Go || rt.On("android") != Rust || rt.On("ohos") != Rust || rt.On("darwin") != Go || rt.On("linux") != Go || rt.On("windows") != Go {
 				t.Errorf("%s has unexpected load preferences routes", name)
 			}
