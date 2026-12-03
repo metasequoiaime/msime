@@ -118,7 +118,7 @@ var generated = map[string]Route{
 	"linux.save_voice_credential":                {State: Go, GOOS: []string{"linux"}},
 	"linux.setup_status":                         {State: Go, GOOS: []string{"linux"}},
 	"list_font_families":                         {State: Go, GOOS: []string{"android"}},
-	"load_clipboard_history":                     {State: Go, GOOS: []string{"darwin", "linux", "windows", "android"}},
+	"load_clipboard_history":                     {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios"}},
 	"load_preferences":                           {State: Go, GOOS: []string{"darwin", "linux", "windows", "ios"}},
 	"local_translation":                          {State: Go, GOOS: []string{"darwin", "linux", "windows"}},
 	"local_translation_batch":                    {State: Go, GOOS: []string{"darwin", "linux", "windows"}},
