@@ -284,6 +284,39 @@ func (e cgoEnglishCompletionsEngine) EnglishCompletions(request []byte, resource
 	return json.RawMessage(C.GoBytes(unsafe.Pointer(out), C.int(C.strlen(out)))), nil
 }
 
+// EmojiCatalogEngine 让 Go 路由复用 iOS 静态宿主库的表情目录查询。
+func (t *cgoTransport) EmojiCatalogEngine() svc.EmojiCatalogEngine {
+	return cgoEmojiCatalogEngine{transport: t}
+}
+
+type cgoEmojiCatalogEngine struct {
+	transport *cgoTransport
+}
+
+var _ svc.EmojiCatalogEngine = cgoEmojiCatalogEngine{}
+
+func (e cgoEmojiCatalogEngine) EmojiCatalog(request []byte, resources string) (json.RawMessage, error) {
+	if e.transport.closed.Load() {
+		return nil, ErrClosed
+	}
+	requestPointer := C.CBytes(request)
+	defer C.free(requestPointer)
+	resourcesBytes := []byte(resources)
+	resourcesPointer := C.CBytes(resourcesBytes)
+	defer C.free(resourcesPointer)
+	out := C.msime_client_emoji_catalog_request(
+		(*C.uint8_t)(requestPointer),
+		C.size_t(len(request)),
+		(*C.uint8_t)(resourcesPointer),
+		C.size_t(len(resourcesBytes)),
+	)
+	if out == nil {
+		return nil, errors.New("rust: msime_client_emoji_catalog_request returned a null envelope")
+	}
+	defer C.msime_client_string_free(out)
+	return json.RawMessage(C.GoBytes(unsafe.Pointer(out), C.int(C.strlen(out)))), nil
+}
+
 // platformTransport is the iOS transport: cgo into the app's statically linked Rust core.
 func platformTransport(hostenv.Env, *core.Scope) (Transport, error) {
 	return &cgoTransport{}, nil
