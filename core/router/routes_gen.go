@@ -161,7 +161,7 @@ var generated = map[string]Route{
 	"personal_wordbook_drain":                    {State: Go, GOOS: []string{"android"}},
 	"personal_wordbook_merge":                    {State: Go, GOOS: []string{"android"}},
 	"plugins":                                    {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios", "ohos"}},
-	"pronunciation_request":                      {State: Go, GOOS: []string{"darwin", "linux", "windows"}},
+	"pronunciation_request":                      {State: Go, GOOS: []string{"darwin", "linux", "windows", "ios"}},
 	"providers.ai_models":                        {State: Go, GOOS: []string{"darwin", "windows"}},
 	"providers.ai_test":                          {State: Go, GOOS: []string{"darwin", "windows"}},
 	"providers.test_api_credential":              {State: Go, GOOS: []string{"darwin", "windows"}},

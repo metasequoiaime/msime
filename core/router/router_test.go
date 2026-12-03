@@ -254,7 +254,7 @@ func TestGeneratedTableRoutesOnlyFirstPureMethodsToGo(t *testing.T) {
 			if rt.State != Go || len(rt.GOOS) != 4 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "ios" {
 				t.Errorf("%s route = %+v", name, rt)
 			}
-		} else if phase2IOSEmojiCatalogGoMethods[name] || phase2IOSEnglishCompletionsGoMethods[name] {
+		} else if phase2IOSEmojiCatalogGoMethods[name] || phase2IOSEnglishCompletionsGoMethods[name] || phase2IOSPronunciationGoMethods[name] {
 			if rt.State != Go || len(rt.GOOS) != 4 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "ios" {
 				t.Errorf("%s route = %+v", name, rt)
 			}
@@ -959,6 +959,8 @@ var phase2IOSEmojiCatalogGoMethods = map[string]bool{"emoji_catalog_request": tr
 
 var phase2IOSEnglishCompletionsGoMethods = map[string]bool{"english_completions_request": true}
 
+var phase2IOSPronunciationGoMethods = map[string]bool{"pronunciation_request": true}
+
 var phase2AllPlatformGoMethods = map[string]bool{
 	"skin_catalog":                        true,
 	"dictionary_scel_text":                true,
@@ -1114,6 +1116,11 @@ func phase2FirstRustFixtureNew(fallback Fallback, opts Options) (*Router, error)
 		}
 	}
 	for name := range phase2IOSEnglishCompletionsGoMethods {
+		if _, ok := generated[name]; ok {
+			routes[name] = Rust
+		}
+	}
+	for name := range phase2IOSPronunciationGoMethods {
 		if _, ok := generated[name]; ok {
 			routes[name] = Rust
 		}

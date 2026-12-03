@@ -159,7 +159,7 @@
     "personal_wordbook_drain": {"state": "go", "goos": ["android"]},
     "personal_wordbook_merge": {"state": "go", "goos": ["android"]},
     "plugins": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios", "ohos"]},
-    "pronunciation_request": {"state": "go", "goos": ["darwin", "linux", "windows"]},
+    "pronunciation_request": {"state": "go", "goos": ["darwin", "linux", "windows", "ios"]},
     "providers.ai_models": {"state": "go", "goos": ["darwin", "windows"]},
     "providers.ai_test": {"state": "go", "goos": ["darwin", "windows"]},
     "providers.test_api_credential": {"state": "go", "goos": ["darwin", "windows"]},
