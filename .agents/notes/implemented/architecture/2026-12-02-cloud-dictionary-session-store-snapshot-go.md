@@ -20,3 +20,7 @@ Status: implemented
 注入会话的备份、恢复文件操作和本地 Engine 可用时的快照队列现在与目录会话共用 Go 的文件及队列边界，Rust 不再接收这些正常请求。缺少本地 Engine 或维护租约的应用路径仍由 Rust 负责。新增回归覆盖 session_store 会话的备份、恢复预览、恢复确认和队列预览、入列，并确认没有调用 `cloud_dictionary` Rust fallback。
 
 相关决定见[云词库会话存储请求迁到 Go](2026-12-01-cloud-dictionary-store-go.md)和[云词库账号包装字段接管](2026-11-30-cloud-dictionary-account-wrapper-go.md)。
+
+## iOS 原生边界接线
+
+iOS Go 路由在缺少本地快照队列适配器、需要完整宿主快照语义时，通过 `CloudDictionaryEngine` 调用 `msime_client_cloud_dictionary`。普通账号请求和已经由 Go 承载的文件操作仍留在 Go，只有明确的原生快照边界使用该 ABI。

@@ -17,6 +17,25 @@ import (
 	"uuid"
 )
 
+type cloudDictionaryNativeFake struct {
+	answer []byte
+	calls  int
+}
+
+func (f *cloudDictionaryNativeFake) CloudDictionary([]byte) ([]byte, error) {
+	f.calls++
+	return f.answer, nil
+}
+
+func TestCloudDictionaryNativeBoundaryHandlesRustOnlySnapshotOperation(t *testing.T) {
+	fake := &cloudDictionaryNativeFake{answer: []byte(`{"ok":true,"value":{"native":true}}`)}
+	request := []byte(`{"directory":"/tmp/synthetic-account","options":{"resources":"/synthetic/resources"},"snapshot_directory":"/tmp/synthetic-snapshots","action":{"operation":"snapshot_status"}}`)
+	answer := cloudDictionary(&Request{Ctx: context.Background(), Method: "cloud_dictionary", Params: request}, &Deps{CloudDictionaryEngine: fake}, newCloudSnapshotApplications())
+	if string(answer) != string(fake.answer) || fake.calls != 1 {
+		t.Fatalf("answer=%s calls=%d", answer, fake.calls)
+	}
+}
+
 func TestCloudDictionaryBoundaryValidatesBeforeNetwork(t *testing.T) {
 	fake := &remainingRustFake{}
 	c := wire.New(wire.Options{})

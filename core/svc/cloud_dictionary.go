@@ -89,7 +89,7 @@ func cloudDictionary(r *Request, d *Deps, snapshots *cloudSnapshotApplications) 
 			return snapshots.call(r, d, call, operation.Operation)
 		}
 		if cloudDictionarySnapshotOperation(operation.Operation) {
-			return cloudDictionaryRust(r, d.Rust)
+			return cloudDictionaryNative(r, d)
 		}
 		if !cloudDictionaryActionValid(call.Action) {
 			return Err("invalid_cloud_dictionary", nil)
@@ -142,7 +142,7 @@ func cloudDictionary(r *Request, d *Deps, snapshots *cloudSnapshotApplications) 
 	}
 	if !cloudDictionaryActionValid(call.Action) {
 		if cloudDictionarySnapshotOperation(operation.Operation) {
-			return cloudDictionaryRust(r, d.Rust)
+			return cloudDictionaryNative(r, d)
 		}
 		return Err("invalid_cloud_dictionary", nil)
 	}
@@ -248,6 +248,17 @@ func cloudDictionaryRust(r *Request, rust router.Caller) []byte {
 		return Err(wire.CodeHostUnavailable, nil)
 	}
 	return answer
+}
+
+func cloudDictionaryNative(r *Request, d *Deps) []byte {
+	if d.CloudDictionaryEngine != nil {
+		answer, err := d.CloudDictionaryEngine.CloudDictionary(r.Params)
+		if err != nil {
+			return Err("account_unavailable", nil)
+		}
+		return answer
+	}
+	return cloudDictionaryRust(r, d.Rust)
 }
 
 func cloudDictionaryActionValid(raw []byte) bool {
