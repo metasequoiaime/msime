@@ -644,7 +644,7 @@ pub(crate) fn remove_installed(
             }
             Err(error) => return Err(error.into()),
         }
-        // 仍被映射着的旧文件删不掉（`ERROR_USER_MAPPED_FILE`），留着给下次卸载或安装的 `remove_leftovers`，等映射松手后清掉；别的删除失败照旧报出来，不让真正的权限问题静默留在盘上。
+        // 仍被映射着的旧文件删不掉，留着给下次卸载或安装的 `remove_leftovers`，等映射松手后清掉；别的删除失败照旧报出来，不让真正的问题静默留在盘上。走到这里时包目录已经不在原位，卸载对读者已经生效。
         if target_is_dir {
             if let Err(error) = fs::remove_dir_all(&aside) {
                 if !pack_files_cannot_be_removed(&error) {
@@ -666,12 +666,12 @@ fn pack_files_are_in_use(error: &io::Error) -> bool {
     matches!(error.raw_os_error(), Some(5) | Some(32) | Some(1224))
 }
 
-/// Windows 删除被别的进程打开着的文件时的错误码：`ERROR_SHARING_VIOLATION`（句柄不共享删除）、`ERROR_USER_MAPPED_FILE`（有用户映射区）。
+/// Windows 删除改名挪开的旧文件时，表示「还被别的进程占用着」的错误码：`ERROR_ACCESS_DENIED`、`ERROR_SHARING_VIOLATION`（句柄不共享删除）、`ERROR_USER_MAPPED_FILE`。
 ///
-/// 不含 `ERROR_ACCESS_DENIED`：只读属性、父目录 ACL 挡住删除拿到的也是 5，只出现在删除路径上的 5 多半是真问题，要让卸载报出来。
+/// 删除有用户映射视图的文件时，NTFS 返回 `STATUS_CANNOT_DELETE`，到 Win32 这一层就是 `ERROR_ACCESS_DENIED`（5），不是 1224（1224 出在截断、覆写被映射的文件时）；`Remove-Item` 删被映射的 `.gram` 报的「拒绝访问」就是它。只在这里把 5 当占用：这些文件刚被本进程改名挪开，改名和删除要的是同一个 `DELETE` 权限，aside 目录也是本进程刚建的，ACL 挡不住删除却放过改名。
 #[cfg(not(unix))]
 fn pack_files_cannot_be_removed(error: &io::Error) -> bool {
-    matches!(error.raw_os_error(), Some(32) | Some(1224))
+    matches!(error.raw_os_error(), Some(5) | Some(32) | Some(1224))
 }
 
 /// 把 `target` 里的文件逐个改名进 `aside`；中途失败时把已改名的改回去，`target` 保持原样。
