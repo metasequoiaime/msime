@@ -194,7 +194,7 @@
     "shuangpin_key_hints": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios", "ohos"]},
     "shuangpin_zero_initials": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios", "ohos"]},
     "simplified_to_traditional": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios", "ohos"]},
-    "skin.catalog": {"state": "go", "goos": ["darwin", "linux", "windows", "android"]},
+    "skin.catalog": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios"]},
     "skin_catalog": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios"]},
     "skin_delete": {"state": "go", "goos": ["darwin", "linux", "windows", "android"]},
     "skin_import": {"state": "go", "goos": ["darwin", "linux", "windows", "android"]},

@@ -406,6 +406,10 @@ func TestGeneratedTableRoutesOnlyFirstPureMethodsToGo(t *testing.T) {
 			if rt.State != Go || len(rt.GOOS) != 5 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "android" || rt.GOOS[4] != "ios" {
 				t.Errorf("%s route = %+v", name, rt)
 			}
+		} else if phase2IOSSkinCatalogExtensionGoMethods[name] {
+			if rt.State != Go || len(rt.GOOS) != 5 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "android" || rt.GOOS[4] != "ios" {
+				t.Errorf("%s route = %+v", name, rt)
+			}
 		} else if phase2IOSCustomSkinGoMethods[name] {
 			if rt.State != Go || len(rt.GOOS) != 5 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "android" || rt.GOOS[4] != "ios" {
 				t.Errorf("%s route = %+v", name, rt)
@@ -885,11 +889,12 @@ var phase2IOSCommunitySkinGoMethods = map[string]bool{"community_skin_install": 
 
 var phase2IOSCustomSkinGoMethods = map[string]bool{"custom_skin_library": true}
 
+var phase2IOSSkinCatalogExtensionGoMethods = map[string]bool{"skin.catalog": true}
+
 var phase2AllPlatformGoMethods = map[string]bool{
 	"snapshot_inspect":                    true,
 	"snapshot_queue":                      true,
 	"snapshot_version":                    true,
-	"skin.catalog":                        true,
 	"skin_catalog":                        true,
 	"skin_delete":                         true,
 	"skin_import":                         true,
@@ -1027,6 +1032,11 @@ func phase2FirstRustFixtureNew(fallback Fallback, opts Options) (*Router, error)
 		}
 	}
 	for name := range phase2MobileCommonPhrasesGoMethods {
+		if _, ok := generated[name]; ok {
+			routes[name] = Rust
+		}
+	}
+	for name := range phase2IOSSkinCatalogExtensionGoMethods {
 		if _, ok := generated[name]; ok {
 			routes[name] = Rust
 		}
