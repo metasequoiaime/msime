@@ -174,6 +174,11 @@ func gocoreOpen(ctx context.Context, graph Poster, env hostenv.Env, graphID uint
 		setup.snapshotProcessor = source.SnapshotProcessor()
 	}
 	if source, ok := t.(interface {
+		SnapshotVersionReader() svc.SnapshotVersionReader
+	}); ok {
+		setup.snapshotVersionReader = source.SnapshotVersionReader()
+	}
+	if source, ok := t.(interface {
 		TranslationGlossSaver() svc.TranslationGlossSaver
 	}); ok {
 		setup.translationGlossSaver = source.TranslationGlossSaver()

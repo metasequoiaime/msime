@@ -32,6 +32,45 @@ type cgoTransport struct {
 	closed atomic.Bool
 }
 
+// SnapshotVersionReader 让 Go 路由复用 iOS 静态宿主库的本地快照版本读取。
+func (t *cgoTransport) SnapshotVersionReader() svc.SnapshotVersionReader {
+	return cgoSnapshotVersionReader{transport: t}
+}
+
+type cgoSnapshotVersionReader struct {
+	transport *cgoTransport
+}
+
+var _ svc.SnapshotVersionReader = cgoSnapshotVersionReader{}
+
+func (r cgoSnapshotVersionReader) PreviewLocalVersion(options []byte) (string, error) {
+	if r.transport.closed.Load() {
+		return "", ErrClosed
+	}
+	optionsPointer := C.CBytes(options)
+	defer C.free(optionsPointer)
+	out := C.msime_client_snapshot_version((*C.uint8_t)(optionsPointer), C.size_t(len(options)))
+	if out == nil {
+		return "", errors.New("rust: msime_client_snapshot_version returned a null envelope")
+	}
+	defer C.msime_client_string_free(out)
+	data := C.GoBytes(unsafe.Pointer(out), C.int(C.strlen(out)))
+	envelope, err := parseEnvelope(data)
+	if err != nil {
+		return "", err
+	}
+	if !envelope.OK {
+		return "", envelope.Err
+	}
+	var value struct {
+		Version string `json:"version"`
+	}
+	if err := json.Unmarshal(envelope.Value, &value); err != nil || value.Version == "" {
+		return "", errors.New("rust: invalid snapshot version result")
+	}
+	return value.Version, nil
+}
+
 // DictionaryValidationEngine 让 Go 路由复用 iOS 静态宿主库的词条规范化。
 func (t *cgoTransport) DictionaryValidationEngine() svc.DictionaryValidationEngine {
 	return cgoDictionaryValidationEngine{transport: t}

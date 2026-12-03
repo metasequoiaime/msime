@@ -16,7 +16,7 @@ iOS 将 `snapshot_version` 默认切换到 Go，路由范围扩展到 `darwin`�
 
 ## Consequences
 
-iOS 复用 Go 的快照版本逻辑，出现回归时可按方法回退 Rust。
+iOS 复用 Go 的快照版本逻辑，出现回归时可按方法回退 Rust。iOS 的 `cgoTransport` 通过 `msime_client_snapshot_version` 提供独立的 `SnapshotVersionReader`，Go 只接管版本读取，完整快照准备和激活能力仍由已有宿主边界负责。
 
 ## Verification
 
@@ -25,3 +25,5 @@ iOS 复用 Go 的快照版本逻辑，出现回归时可按方法回退 Rust。
 - `GODEBUG=asyncpreemptoff=1 go test -tags=ios ./core/router -run TestIOSSnapshotVersionRouteUsesGoAndCanRollBack -count=1 -v`
 - `npm run verify-notes`
 - `git diff --check`
+- `go test ./apps/settings-nsgo/internal/rust ./core/svc ./core/router`
+- `go test -tags=ios ./apps/settings-nsgo/internal/rust -run TestDoesNotExist` 未完成链接，因本机未链接 iOS 的 `libmsime_host_api.a`，报告为缺少 `msime_client_*` 符号。
