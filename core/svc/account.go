@@ -213,6 +213,10 @@ func accountRequestCallWithHost(r *Request, d *Deps, c *wire.Core) []byte {
 	legacyGoogleChallengeNoNetwork := request.Directory != nil && request.LegacyDirectory != nil && request.SessionStore == nil && operation.Operation == "google_challenge"
 	legacyGoogleLoginNoNetwork := request.Directory != nil && request.LegacyDirectory != nil && request.SessionStore == nil && operation.Operation == "google_login"
 	legacyUploadAvatarNoNetwork := request.Directory != nil && request.LegacyDirectory != nil && request.SessionStore == nil && operation.Operation == "upload_avatar"
+	legacyAppleLoginNoNetwork := request.Directory != nil && request.LegacyDirectory != nil && request.SessionStore == nil && operation.Operation == "apple_login"
+	legacyGoogleCodeLoginNoNetwork := request.Directory != nil && request.LegacyDirectory != nil && request.SessionStore == nil && operation.Operation == "google_code_login"
+	legacyGoogleTokenLoginNoNetwork := request.Directory != nil && request.LegacyDirectory != nil && request.SessionStore == nil && operation.Operation == "google_token_login"
+	legacyHuaweiLoginNoNetwork := request.Directory != nil && request.LegacyDirectory != nil && request.SessionStore == nil && operation.Operation == "huawei_login"
 	if d.Network == nil && request.Directory != nil && request.LegacyDirectory == nil && request.SessionStore == nil && operation.Operation == "feedback" {
 		if _, err := accountPreparedFeedback(request.Action); err != nil {
 			return accountDetailedError(err)
@@ -422,6 +426,38 @@ func accountRequestCallWithHost(r *Request, d *Deps, c *wire.Core) []byte {
 		}
 		if _, err := account.ReadAvatarUpload(action.Path); err != nil {
 			return accountDetailedError(err)
+		}
+		account.AdoptLegacyAccountSession(*request.LegacyDirectory, *request.Directory)
+		return Err(account.Unavailable.Code(), nil)
+	}
+	if d.Network == nil && legacyAppleLoginNoNetwork {
+		var action accountAppleLoginAction
+		if sjson.Unmarshal(request.Action, &action) != nil || action.Operation != operation.Operation || !account.ValidLoginRequest(action.ChallengeID, action.IdentityToken) {
+			return Err(account.Invalid.Code(), nil)
+		}
+		account.AdoptLegacyAccountSession(*request.LegacyDirectory, *request.Directory)
+		return Err(account.Unavailable.Code(), nil)
+	}
+	if d.Network == nil && legacyGoogleCodeLoginNoNetwork {
+		var action accountLoginAction
+		if sjson.Unmarshal(request.Action, &action) != nil || action.Operation != operation.Operation || !account.ValidLoginRequest(action.ChallengeID, action.Code) {
+			return Err(account.Invalid.Code(), nil)
+		}
+		account.AdoptLegacyAccountSession(*request.LegacyDirectory, *request.Directory)
+		return Err(account.Unavailable.Code(), nil)
+	}
+	if d.Network == nil && legacyGoogleTokenLoginNoNetwork {
+		var action accountGoogleTokenLoginAction
+		if sjson.Unmarshal(request.Action, &action) != nil || action.Operation != operation.Operation || action.Purpose != "" && action.Purpose != "login" && action.Purpose != "link" || !account.ValidLoginRequest(action.ChallengeID, action.IDToken) {
+			return Err(account.Invalid.Code(), nil)
+		}
+		account.AdoptLegacyAccountSession(*request.LegacyDirectory, *request.Directory)
+		return Err(account.Unavailable.Code(), nil)
+	}
+	if d.Network == nil && legacyHuaweiLoginNoNetwork {
+		var action accountHuaweiLoginAction
+		if sjson.Unmarshal(request.Action, &action) != nil || action.Operation != operation.Operation || !account.ValidLoginRequest(action.ChallengeID, action.IDToken) {
+			return Err(account.Invalid.Code(), nil)
 		}
 		account.AdoptLegacyAccountSession(*request.LegacyDirectory, *request.Directory)
 		return Err(account.Unavailable.Code(), nil)
