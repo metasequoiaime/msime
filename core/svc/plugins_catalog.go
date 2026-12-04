@@ -14,6 +14,9 @@ type pluginsCatalog struct {
 }
 
 func pluginsCatalogGo(request *pluginsRequest, validator ScriptModuleValidator) ([]byte, bool) {
+	if request.ScriptPage && validator == nil {
+		return Err("engine_unavailable", nil), true
+	}
 	sounds := ""
 	if request.SoundPacks != nil {
 		sounds = *request.SoundPacks
