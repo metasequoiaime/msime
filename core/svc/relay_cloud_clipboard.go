@@ -89,6 +89,9 @@ func relayCloudClipboard(r *Request, d *Deps) []byte {
 	if !relay.IsConfigured() || !relay.Validate() {
 		return Err("relay_not_configured", nil)
 	}
+	if _, ok := relayCloudClipboardE2EOperation(action); ok {
+		return relayCloudClipboardHTTPE2E(r, d, request, action, relay)
+	}
 	if !relayCloudClipboardDirectOperation(action.Operation) {
 		return relayCloudClipboardRust(r, d.Rust)
 	}

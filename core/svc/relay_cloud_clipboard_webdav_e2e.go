@@ -49,6 +49,38 @@ func relayCloudClipboardWebDAVE2E(r *Request, d *Deps, request relayCloudClipboa
 	return OK(result)
 }
 
+func relayCloudClipboardHTTPE2E(r *Request, d *Deps, request relayCloudClipboardRequest, action relayCloudClipboardAction, config prefs.CloudClipboardRelayPreferences) []byte {
+	if d.E2ECodec == nil {
+		return Err("engine_unavailable", nil)
+	}
+	if d.Network == nil {
+		return Err("relay_unavailable", nil)
+	}
+	operation, ok := relayCloudClipboardE2EOperation(action)
+	if !ok {
+		return Err("invalid_cloud_clipboard", nil)
+	}
+	var result json.RawMessage
+	err := webdav.WithRelayLock(request.Directory, func() error {
+		var runErr error
+		result, runErr = runRelayCloudClipboardE2EWithExchange(r.Ctx, request.Directory, d.E2ECodec, operation, request.DeviceName, request.CreateIdentity, func(ctx context.Context, method, path string, body *string) (account.ClipboardHTTPResponse, error) {
+			response, err := sendRelayCloudClipboardExchange(ctx, d.Network, config.URL, config.Token, method, path, body)
+			if err == errRelayCloudClipboardUnauthorized {
+				return account.ClipboardHTTPResponse{}, errors.New("relay_unauthorized")
+			}
+			if err != nil {
+				return account.ClipboardHTTPResponse{}, errors.New("relay_unavailable")
+			}
+			return response, nil
+		})
+		return runErr
+	})
+	if err != nil {
+		return Err(relayClipboardE2EErrorCode(err), nil)
+	}
+	return OK(result)
+}
+
 func relayCloudClipboardE2EOperation(action relayCloudClipboardAction) (map[string]any, bool) {
 	switch action.Operation {
 	case "list":
@@ -71,6 +103,16 @@ func relayCloudClipboardE2EOperation(action relayCloudClipboardAction) (map[stri
 }
 
 func runRelayCloudClipboardE2E(ctx context.Context, directory string, store *webdav.DictionaryStore, codec account.E2ECodec, operation map[string]any, deviceName *string, createIdentity *bool) (json.RawMessage, error) {
+	return runRelayCloudClipboardE2EWithExchange(ctx, directory, codec, operation, deviceName, createIdentity, func(ctx context.Context, method, path string, body *string) (account.ClipboardHTTPResponse, error) {
+		response, err := store.Exchange(ctx, method, path, body)
+		if err != nil {
+			return account.ClipboardHTTPResponse{}, errors.New(webdavRelayErrorCode(err))
+		}
+		return account.ClipboardHTTPResponse{Status: uint16(response.Status), Body: response.Body}, nil
+	})
+}
+
+func runRelayCloudClipboardE2EWithExchange(ctx context.Context, directory string, codec account.E2ECodec, operation map[string]any, deviceName *string, createIdentity *bool, exchange func(context.Context, string, string, *string) (account.ClipboardHTTPResponse, error)) (json.RawMessage, error) {
 	private, err := storage.OpenPrivateDirectory(directory)
 	if err != nil {
 		return nil, errors.New("relay_storage")
@@ -124,9 +166,9 @@ func runRelayCloudClipboardE2E(ctx context.Context, directory string, store *web
 			}
 			return step.Done, nil
 		}
-		response, err := store.Exchange(ctx, step.Request.Method, step.Request.Path, step.Request.Body)
+		response, err := exchange(ctx, step.Request.Method, step.Request.Path, step.Request.Body)
 		if err != nil {
-			return nil, errors.New(webdavRelayErrorCode(err))
+			return nil, err
 		}
 		input, err := sjson.Marshal(map[string]any{"resume": step.State, "response": response})
 		if err != nil {

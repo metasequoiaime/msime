@@ -178,19 +178,28 @@ func (*relayCloudClipboardTestCodec) E2EOtherIdentity(string, *string, string) (
 
 var _ account.E2ECodec = (*relayCloudClipboardTestCodec)(nil)
 
-func TestRelayCloudClipboardFallsBackForE2EAndWebDAV(t *testing.T) {
+func TestRelayCloudClipboardUsesGoE2EForHTTPRelayAndWebDAV(t *testing.T) {
 	fallback := &relayCloudClipboardRustFake{}
 	prefsDirectory := t.TempDir()
 	store := prefs.NewPreferencesStore(prefsDirectory)
 	preferences := prefs.DefaultPreferences()
-	preferences.CloudClipboardRelay = prefs.CloudClipboardRelayPreferences{URL: "https://relay.example.test", Token: "synthetic-token-1234"}
+	relayServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.Path != "/relay/v1/users/me/clipboard" {
+			t.Fatalf("relay request = %s %s", r.Method, r.URL.Path)
+		}
+		_, _ = io.WriteString(w, `{"items":[],"has_more":false}`)
+	}))
+	defer relayServer.Close()
+	preferences.CloudClipboardRelay = prefs.CloudClipboardRelayPreferences{URL: relayServer.URL + "/relay", Token: "synthetic-token-1234"}
 	if _, err := store.Save(0, preferences); err != nil {
 		t.Fatal(err)
 	}
 	params := `{"preferences_directory":"` + prefsDirectory + `","directory":"` + t.TempDir() + `","action":{"operation":"list","search":null}}`
-	raw := relayCloudClipboard(&Request{Ctx: context.Background(), Method: "relay_cloud_clipboard", Params: []byte(params)}, &Deps{Rust: fallback})
-	if string(raw) != `{"ok":true,"value":{"owner":"rust"}}` || string(fallback.params) != params {
-		t.Fatalf("fallback response = %s, params = %s", raw, fallback.params)
+	network := netx.NewService(netx.Options{SystemProxy: func() (string, string, string) { return "", "", "" }})
+	defer network.Close()
+	raw := relayCloudClipboard(&Request{Ctx: context.Background(), Method: "relay_cloud_clipboard", Params: []byte(params)}, &Deps{Network: network, E2ECodec: &relayCloudClipboardTestCodec{}, Rust: fallback})
+	if string(raw) != `{"ok":true,"value":{"items":[],"has_more":false}}` || fallback.params != nil {
+		t.Fatalf("HTTP E2E response = %s, params = %s", raw, fallback.params)
 	}
 	preferences.CloudClipboardRelay = prefs.CloudClipboardRelayPreferences{}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -208,8 +217,6 @@ func TestRelayCloudClipboardFallsBackForE2EAndWebDAV(t *testing.T) {
 	fallback.params = nil
 	webdavDirectory := t.TempDir()
 	params = `{"preferences_directory":"` + prefsDirectory + `","expected_revision":` + revisionText(webdavSnapshot.Revision) + `,"directory":"` + webdavDirectory + `","action":{"operation":"clear"}}`
-	network := netx.NewService(netx.Options{SystemProxy: func() (string, string, string) { return "", "", "" }})
-	defer network.Close()
 	raw = relayCloudClipboard(&Request{Ctx: context.Background(), Method: "relay_cloud_clipboard", Params: []byte(params)}, &Deps{Network: network, Rust: fallback})
 	if string(raw) != `{"ok":true,"value":{}}` || fallback.params != nil {
 		t.Fatalf("WebDAV direct response = %s, params=%s", raw, fallback.params)
