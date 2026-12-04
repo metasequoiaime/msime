@@ -198,6 +198,9 @@ func accountRequestCallWithHost(r *Request, d *Deps, c *wire.Core) []byte {
 	legacySharedRequest := request.Directory != nil && request.LegacyDirectory != nil && request.SessionStore == nil && (operation.Operation == "chat" || operation.Operation == "chat_models" || operation.Operation == "translate")
 	legacyDiagnosticsManagement := request.Directory != nil && request.LegacyDirectory != nil && request.SessionStore == nil && (operation.Operation == "diagnostics_state" || operation.Operation == "diagnostics_regenerate_token" || operation.Operation == "diagnostics_delete")
 	legacyPreferencesPut := request.Directory != nil && request.LegacyDirectory != nil && request.SessionStore == nil && operation.Operation == "preferences_put"
+	legacyTypingUploadStatusNoNetwork := request.Directory != nil && request.LegacyDirectory != nil && request.SessionStore == nil && operation.Operation == "typing_upload_status"
+	legacyTypingUploadSetNoNetwork := request.Directory != nil && request.LegacyDirectory != nil && request.SessionStore == nil && operation.Operation == "typing_upload_set"
+	legacyTypingUploadNoNetwork := request.Directory != nil && request.LegacyDirectory != nil && request.SessionStore == nil && operation.Operation == "typing_upload"
 	if d.Network == nil && request.Directory != nil && request.LegacyDirectory == nil && request.SessionStore == nil && operation.Operation == "feedback" {
 		if _, err := accountPreparedFeedback(request.Action); err != nil {
 			return accountDetailedError(err)
@@ -282,6 +285,31 @@ func accountRequestCallWithHost(r *Request, d *Deps, c *wire.Core) []byte {
 				return Err(account.Invalid.Code(), nil)
 			}
 			return accountDetailedError(err)
+		}
+		account.AdoptLegacyAccountSession(*request.LegacyDirectory, *request.Directory)
+		return Err(account.Unavailable.Code(), nil)
+	}
+	if d.Network == nil && legacyTypingUploadStatusNoNetwork {
+		var action accountTypingUploadStatusAction
+		if sjson.Unmarshal(request.Action, &action) != nil || action.Operation != operation.Operation || len(action.StatisticsDirectory) > typingStatisticsDirectoryLimit || !pathtrust.IsAbs(action.StatisticsDirectory) {
+			return Err(account.Invalid.Code(), nil)
+		}
+		account.AdoptLegacyAccountSession(*request.LegacyDirectory, *request.Directory)
+		session := account.NewSession(nil, account.NewFileSessionStorage(*request.Directory, account.NativeLayout))
+		return accountTypingUploadStatusCall(session, request.Action)
+	}
+	if d.Network == nil && legacyTypingUploadSetNoNetwork {
+		var action accountTypingUploadSetAction
+		if sjson.Unmarshal(request.Action, &action) != nil || action.Operation != operation.Operation || action.Enabled == nil || !accountTypingUploadRequestValid(action.StatisticsDirectory, action.Day, action.Platform) {
+			return Err(account.Invalid.Code(), nil)
+		}
+		account.AdoptLegacyAccountSession(*request.LegacyDirectory, *request.Directory)
+		return Err(account.Unavailable.Code(), nil)
+	}
+	if d.Network == nil && legacyTypingUploadNoNetwork {
+		var action accountTypingUploadAction
+		if sjson.Unmarshal(request.Action, &action) != nil || action.Operation != operation.Operation || !accountTypingUploadRequestValid(action.StatisticsDirectory, action.Day, action.Platform) {
+			return Err(account.Invalid.Code(), nil)
 		}
 		account.AdoptLegacyAccountSession(*request.LegacyDirectory, *request.Directory)
 		return Err(account.Unavailable.Code(), nil)

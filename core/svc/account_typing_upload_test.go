@@ -193,3 +193,43 @@ func TestAccountLegacyTypingUploadStatusUsesGoAfterAdoption(t *testing.T) {
 		t.Fatalf("legacy typing upload status = %s, rust=%v", raw, fallback.called)
 	}
 }
+
+func TestAccountLegacyTypingUploadWithoutNetworkUsesGoBoundaries(t *testing.T) {
+	legacy, directory := t.TempDir(), t.TempDir()
+	seedPluginInstallAccount(t, legacy)
+	statisticsDirectory := t.TempDir()
+	for _, test := range []struct {
+		action string
+		want   string
+	}{
+		{action: `{"operation":"typing_upload_status","statistics_directory":"` + statisticsDirectory + `"}`, want: `{"ok":true,"value":{"enabled":false,"last_upload_ms":null,"signed_in":true}}`},
+		{action: `{"operation":"typing_upload_set","statistics_directory":"` + statisticsDirectory + `","enabled":false,"day":"2026-11-30","platform":"macos"}`, want: `{"error":"account_unavailable","ok":false}`},
+		{action: `{"operation":"typing_upload","statistics_directory":"` + statisticsDirectory + `","day":"2026-11-30","platform":"macos"}`, want: `{"error":"account_unavailable","ok":false}`},
+	} {
+		fallback := &accountRustRecorder{}
+		raw := accountRequestCall(&Request{
+			Ctx:    context.Background(),
+			Method: "account",
+			Params: []byte(`{"directory":"` + directory + `","legacy_directory":"` + legacy + `","action":` + test.action + `}`),
+		}, &Deps{Rust: fallback})
+		if string(raw) != test.want || fallback.called {
+			t.Fatalf("action=%s response=%s want=%s rust=%v", test.action, raw, test.want, fallback.called)
+		}
+	}
+	if _, err := account.NewFileSessionStorage(directory, account.NativeLayout).Load(); err != nil {
+		t.Fatalf("adopted session missing: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(legacy, account.AccountSessionFile)); !os.IsNotExist(err) {
+		t.Fatalf("legacy session remains: %v", err)
+	}
+
+	fallback := &accountRustRecorder{}
+	raw := accountRequestCall(&Request{
+		Ctx:    context.Background(),
+		Method: "account",
+		Params: []byte(`{"directory":"` + t.TempDir() + `","legacy_directory":"` + t.TempDir() + `","action":{"operation":"typing_upload_set","statistics_directory":"` + statisticsDirectory + `","enabled":true,"day":"bad","platform":"macos"}}`),
+	}, &Deps{Rust: fallback})
+	if string(raw) != `{"error":"account_invalid","ok":false}` || fallback.called {
+		t.Fatalf("invalid response=%s rust=%v", raw, fallback.called)
+	}
+}
