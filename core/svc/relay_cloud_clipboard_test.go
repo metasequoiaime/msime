@@ -130,6 +130,25 @@ func TestRelayCloudClipboardWebDAVE2ERejectsInvalidExistingIdentity(t *testing.T
 	}
 }
 
+func TestRelayCloudClipboardWebDAVE2EWithoutCodecDoesNotCallRust(t *testing.T) {
+	prefsDirectory, directory := t.TempDir(), t.TempDir()
+	store := prefs.NewPreferencesStore(prefsDirectory)
+	preferences := prefs.DefaultPreferences()
+	preferences.CloudClipboardWebDav = prefs.CloudClipboardWebDavPreferences{URL: "https://dav.example.test/dav", Username: "synthetic", Password: "synthetic-password"}
+	snapshot, err := store.Save(0, preferences)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fallback := &relayCloudClipboardRustFake{}
+	network := netx.NewService(netx.Options{SystemProxy: func() (string, string, string) { return "", "", "" }})
+	defer network.Close()
+	params := `{"preferences_directory":"` + prefsDirectory + `","expected_revision":` + revisionText(snapshot.Revision) + `,"directory":"` + directory + `","action":{"operation":"list","search":""}}`
+	got := relayCloudClipboard(&Request{Ctx: context.Background(), Method: "relay_cloud_clipboard", Params: []byte(params)}, &Deps{Network: network, Rust: fallback})
+	if string(got) != `{"error":"engine_unavailable","ok":false}` || fallback.params != nil {
+		t.Fatalf("response=%s rust=%s", got, fallback.params)
+	}
+}
+
 type invalidRelayCloudClipboardCodec struct{}
 
 func (invalidRelayCloudClipboardCodec) E2EDrive([]byte) (jsontext.Value, error) {

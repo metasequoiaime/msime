@@ -26,7 +26,7 @@ type relayClipboardStep struct {
 
 func relayCloudClipboardWebDAVE2E(r *Request, d *Deps, request relayCloudClipboardRequest, action relayCloudClipboardAction, config prefs.CloudClipboardWebDavPreferences) []byte {
 	if d.E2ECodec == nil {
-		return relayCloudClipboardRust(r, d.Rust)
+		return Err("engine_unavailable", nil)
 	}
 	operation, ok := relayCloudClipboardE2EOperation(action)
 	if !ok {
