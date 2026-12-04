@@ -12,7 +12,7 @@ import java.util.Set;
  *
  * <p>放进键组（{@link #setFaceGroup}）的键由 {@link KeyFaceRenderer} 画键面：主标签和提示按键组算好的字号和位置画，TextView 的文字只作节点文字（读屏、统计、按键气泡），不再排版、不再自己画，尺寸照旧由父视图给。没放进键组的键照原来的方式画。
  */
-public class KeyboardPressButton extends Button implements KeyFaceGroup.Member {
+public class KeyboardPressButton extends Button implements KeyFaceRenderer.Host {
     private KeyboardKeyRole role;
     private boolean dispatchingTouch;
     private boolean staleRelease;
@@ -67,7 +67,7 @@ public class KeyboardPressButton extends Button implements KeyFaceGroup.Member {
     }
 
     /** 这个位置用的颜色；主标签用皮肤给的文字色，子类给提示的颜色。 */
-    protected int faceColor(KeyFaceSlot slot) { return getCurrentTextColor(); }
+    @Override public int faceColor(KeyFaceSlot slot) { return getCurrentTextColor(); }
 
     @Override public void faceParamsChanged() {
         if (keyFace == null) return;
