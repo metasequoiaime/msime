@@ -4,8 +4,11 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
+	"fmt"
 	"io"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -163,5 +166,29 @@ func TestVoiceContributionWithoutNetworkRejectsInvalidAudioBeforeRust(t *testing
 	}, &Deps{Rust: fallback})
 	if string(raw) != `{"error":"account_invalid","ok":false}` || fallback.called {
 		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
+	}
+}
+
+func TestVoiceContributionLegacyDirectoryWithoutNetworkUsesGoValidation(t *testing.T) {
+	legacy, directory := t.TempDir(), t.TempDir()
+	seedPluginInstallAccount(t, legacy)
+	params := fmt.Appendf(nil, `{"directory":%q,"legacy_directory":%q,"action":{"operation":"voice_contribution","language":"zh-CN","provider":"synthetic","transcript":"合成文本","app_version":"1.2.3","audio":%q}}`, directory, legacy, base64.StdEncoding.EncodeToString(credentialSilentWAV()))
+	fallback := &accountRustRecorder{}
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: params}, &Deps{Rust: fallback})
+	if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
+		t.Fatalf("valid response=%s rust=%v", raw, fallback.called)
+	}
+	if _, err := account.NewFileSessionStorage(directory, account.NativeLayout).Load(); err != nil {
+		t.Fatalf("adopted session missing: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(legacy, account.AccountSessionFile)); !os.IsNotExist(err) {
+		t.Fatalf("legacy session remains: %v", err)
+	}
+
+	invalid := fmt.Appendf(nil, `{"directory":%q,"legacy_directory":%q,"action":{"operation":"voice_contribution","language":"zh-CN","provider":"synthetic","transcript":"合成文本","app_version":"1.2.3","audio":"bad"}}`, t.TempDir(), t.TempDir())
+	fallback = &accountRustRecorder{}
+	raw = accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: invalid}, &Deps{Rust: fallback})
+	if string(raw) != `{"error":"account_invalid","ok":false}` || fallback.called {
+		t.Fatalf("invalid response=%s rust=%v", raw, fallback.called)
 	}
 }

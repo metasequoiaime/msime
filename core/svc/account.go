@@ -192,6 +192,7 @@ func accountRequestCallWithHost(r *Request, d *Deps, c *wire.Core) []byte {
 	}
 	legacyFeedback := request.Directory != nil && request.LegacyDirectory != nil && request.SessionStore == nil && operation.Operation == "feedback"
 	legacyDiagnosticsUpload := request.Directory != nil && request.LegacyDirectory != nil && request.SessionStore == nil && operation.Operation == "diagnostics_upload"
+	legacyVoiceContribution := request.Directory != nil && request.LegacyDirectory != nil && request.SessionStore == nil && operation.Operation == "voice_contribution"
 	if d.Network == nil && request.Directory != nil && request.LegacyDirectory == nil && request.SessionStore == nil && operation.Operation == "feedback" {
 		if _, err := accountPreparedFeedback(request.Action); err != nil {
 			return accountDetailedError(err)
@@ -208,6 +209,13 @@ func accountRequestCallWithHost(r *Request, d *Deps, c *wire.Core) []byte {
 	if d.Network == nil && legacyDiagnosticsUpload {
 		if _, err := accountPreparedDiagnosticUpload(request.Action); err != nil {
 			return accountDiagnosticsUploadError(err)
+		}
+		account.AdoptLegacyAccountSession(*request.LegacyDirectory, *request.Directory)
+		return Err(account.Unavailable.Code(), nil)
+	}
+	if d.Network == nil && legacyVoiceContribution {
+		if _, err := accountPreparedVoiceContribution(request.Action); err != nil {
+			return accountDetailedError(err)
 		}
 		account.AdoptLegacyAccountSession(*request.LegacyDirectory, *request.Directory)
 		return Err(account.Unavailable.Code(), nil)
