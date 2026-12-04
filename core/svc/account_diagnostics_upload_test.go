@@ -153,3 +153,33 @@ func TestDiagnosticUploadWithoutNetworkDoesNotCallRust(t *testing.T) {
 		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
 	}
 }
+
+func TestDiagnosticUploadLegacyDirectoryWithoutNetworkUsesGoValidation(t *testing.T) {
+	logs := t.TempDir()
+	input := filepath.Join(logs, "input.ndjson")
+	if err := os.WriteFile(input, []byte(`{"t_ms":1,"kind":"key_down"}
+`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	legacy, directory := t.TempDir(), t.TempDir()
+	seedPluginInstallAccount(t, legacy)
+	base := `{"directory":"` + directory + `","legacy_directory":"` + legacy + `","action":{"operation":"diagnostics_upload","platform":"macos","app_version":"1.2.3","ttl":"one_day","bundle":{"state_root":"` + logs + `","include":{"input_events":true},"sources":{"input_events":"` + input + `"}}}}`
+	fallback := &accountRustRecorder{}
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(base)}, &Deps{Rust: fallback})
+	if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
+		t.Fatalf("valid response=%s rust=%v", raw, fallback.called)
+	}
+	if _, err := account.NewFileSessionStorage(directory, account.NativeLayout).Load(); err != nil {
+		t.Fatalf("adopted session missing: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(legacy, account.AccountSessionFile)); !os.IsNotExist(err) {
+		t.Fatalf("legacy session remains: %v", err)
+	}
+
+	invalid := `{"directory":"` + t.TempDir() + `","legacy_directory":"` + t.TempDir() + `","action":{"operation":"diagnostics_upload","platform":"macos","app_version":"1.2.3","ttl":"permanent","bundle":{"state_root":"/synthetic/logs","include":{"input_events":true}}}}`
+	fallback = &accountRustRecorder{}
+	raw = accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(invalid)}, &Deps{Rust: fallback})
+	if string(raw) != `{"error":"account_invalid","ok":false}` || fallback.called {
+		t.Fatalf("invalid response=%s rust=%v", raw, fallback.called)
+	}
+}
