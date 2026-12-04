@@ -193,6 +193,7 @@ func accountRequestCallWithHost(r *Request, d *Deps, c *wire.Core) []byte {
 	legacyFeedback := request.Directory != nil && request.LegacyDirectory != nil && request.SessionStore == nil && operation.Operation == "feedback"
 	legacyDiagnosticsUpload := request.Directory != nil && request.LegacyDirectory != nil && request.SessionStore == nil && operation.Operation == "diagnostics_upload"
 	legacyVoiceContribution := request.Directory != nil && request.LegacyDirectory != nil && request.SessionStore == nil && operation.Operation == "voice_contribution"
+	legacyVoiceDelete := request.Directory != nil && request.LegacyDirectory != nil && request.SessionStore == nil && operation.Operation == "voice_delete"
 	if d.Network == nil && request.Directory != nil && request.LegacyDirectory == nil && request.SessionStore == nil && operation.Operation == "feedback" {
 		if _, err := accountPreparedFeedback(request.Action); err != nil {
 			return accountDetailedError(err)
@@ -255,6 +256,14 @@ func accountRequestCallWithHost(r *Request, d *Deps, c *wire.Core) []byte {
 		if sjson.Unmarshal(request.Action, &action) != nil || action.Operation != operation.Operation {
 			return Err(account.Invalid.Code(), nil)
 		}
+		return accountVoiceDeleteWithoutNetwork(*request.Directory)
+	}
+	if d.Network == nil && legacyVoiceDelete {
+		var action accountEmptyAction
+		if sjson.Unmarshal(request.Action, &action) != nil || action.Operation != operation.Operation {
+			return Err(account.Invalid.Code(), nil)
+		}
+		account.AdoptLegacyAccountSession(*request.LegacyDirectory, *request.Directory)
 		return accountVoiceDeleteWithoutNetwork(*request.Directory)
 	}
 	if d.Network == nil && request.Directory != nil && request.LegacyDirectory == nil && request.SessionStore == nil && operation.Operation == "ensure_anonymous" {
