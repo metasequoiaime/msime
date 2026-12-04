@@ -217,6 +217,8 @@ func accountRequestCallWithHost(r *Request, d *Deps, c *wire.Core) []byte {
 	legacyGoogleCodeLoginNoNetwork := request.Directory != nil && request.LegacyDirectory != nil && request.SessionStore == nil && operation.Operation == "google_code_login"
 	legacyGoogleTokenLoginNoNetwork := request.Directory != nil && request.LegacyDirectory != nil && request.SessionStore == nil && operation.Operation == "google_token_login"
 	legacyHuaweiLoginNoNetwork := request.Directory != nil && request.LegacyDirectory != nil && request.SessionStore == nil && operation.Operation == "huawei_login"
+	legacyAppleWebStartNoNetwork := request.Directory != nil && request.LegacyDirectory != nil && request.SessionStore == nil && operation.Operation == "apple_web_start"
+	legacyAppleWebLoginNoNetwork := request.Directory != nil && request.LegacyDirectory != nil && request.SessionStore == nil && operation.Operation == "apple_web_login"
 	if d.Network == nil && request.Directory != nil && request.LegacyDirectory == nil && request.SessionStore == nil && operation.Operation == "feedback" {
 		if _, err := accountPreparedFeedback(request.Action); err != nil {
 			return accountDetailedError(err)
@@ -457,6 +459,22 @@ func accountRequestCallWithHost(r *Request, d *Deps, c *wire.Core) []byte {
 	if d.Network == nil && legacyHuaweiLoginNoNetwork {
 		var action accountHuaweiLoginAction
 		if sjson.Unmarshal(request.Action, &action) != nil || action.Operation != operation.Operation || !account.ValidLoginRequest(action.ChallengeID, action.IDToken) {
+			return Err(account.Invalid.Code(), nil)
+		}
+		account.AdoptLegacyAccountSession(*request.LegacyDirectory, *request.Directory)
+		return Err(account.Unavailable.Code(), nil)
+	}
+	if d.Network == nil && legacyAppleWebStartNoNetwork {
+		var action accountAppleWebStartAction
+		if sjson.Unmarshal(request.Action, &action) != nil || action.Operation != operation.Operation || action.Purpose != "" && action.Purpose != "login" && action.Purpose != "link" || !account.ValidAppleWebApp(action.App) {
+			return Err(account.Invalid.Code(), nil)
+		}
+		account.AdoptLegacyAccountSession(*request.LegacyDirectory, *request.Directory)
+		return Err(account.Unavailable.Code(), nil)
+	}
+	if d.Network == nil && legacyAppleWebLoginNoNetwork {
+		var action accountAppleWebLoginAction
+		if sjson.Unmarshal(request.Action, &action) != nil || action.Operation != operation.Operation || action.Purpose != "" && action.Purpose != "login" && action.Purpose != "link" || !account.ValidAppleWebLogin(action.Grant, action.CodeVerifier) {
 			return Err(account.Invalid.Code(), nil)
 		}
 		account.AdoptLegacyAccountSession(*request.LegacyDirectory, *request.Directory)
