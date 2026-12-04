@@ -4,7 +4,7 @@ Status: implemented
 
 ## Problem
 
-皮肤页、AI 皮肤页、社区皮肤卡片和详情上的键盘预览（`home/KeyboardPreview`）是另外画的一副键盘：按一个 377 × 235 dp 的参考键盘排键（46 dp 行高、5 dp 键距、24 dp 的示意候选条），每个键按自己的宽度定字号（13 dp，最多键高的 62 %），键形一律画成圆角矩形，⇧ ⌫ ↵ 用字体里的字符，不画字母角标和空格上的方案名。[预览跟随按键布局](../bug-fix/2026-10-29-keyboard-previews-follow-layout.md)之后行的内容和键盘一致了，可比例、键形和字号还是对不上：9 键尤其扁，胶囊、卵石、凸起的皮肤在预览上看不出来。键面已经统一由[键组排版](../architecture/2026-11-18-android-key-face-groups.md)，预览却还有自己的一套。
+皮肤页、AI 皮肤页、社区皮肤卡片和详情上的键盘预览（`home/KeyboardPreview`）和「按键布局」页的预览（`home/KeyLayoutPreview`）都是另外画的一副键盘。前者按一个 377 × 235 dp 的参考键盘排键（46 dp 行高、5 dp 键距、24 dp 的示意候选条），每个键按自己的宽度定字号（13 dp，最多键高的 62 %），键形一律画成圆角矩形，⇧ ⌫ ↵ 用字体里的字符，不画字母角标和空格上的方案名。[预览跟随按键布局](../bug-fix/2026-10-29-keyboard-previews-follow-layout.md)之后行的内容和键盘一致了，可比例、键形和字号还是对不上：9 键尤其扁，胶囊、卵石、凸起的皮肤在预览上看不出来。键面已经统一由[键组排版](../architecture/2026-11-18-android-key-face-groups.md)，预览却还有自己的一套。
 
 ## Decision
 
@@ -16,6 +16,7 @@ Status: implemented
 - **候选行那一条**：高度按键盘的同一条规则（`PanelGeometry.topBand`，候选行按 `CandidateStripSizing.contentHeightPx` 量），里面画几个示意的候选，首选用强调色。
 - **设置**：`home/KeyboardMiniatureSettings` 在工作线程上按键盘读的同几项读出（键距、行距、键高、底部高度、候选字号和大小、释义行、拼音显示位置、标点样式、方案和双拼提示表……）。设置页没有引擎会话，键盘从引擎视图取的几项改从引擎读的同一项偏好取（引号、括号样式，双拼方案名）。
 - 预览视图按真实键盘的宽高比定高；同一副键盘、同一套设置、同一个皮肤的缩略图缓存起来，社区列表里很多卡片共用。
+- 「按键布局」页画的是还没保存的那种样式，配色用应用自己的主题（跟随系统的那套皮肤），看的是排法；与「标准」不同的键照旧描强调色，描边在缩小以后画、线宽不变，九键左列整条底轨一起描。预览框的高按本版本几类键盘里最高的那一副定（26 键和 14/18 键开着数字行、9 键的右侧大回车外框），矮的一副上下居中，切类型、样式或开关数字行时页面不跳。原来这一页的预览按宽度的 0.58 倍定高、四行平分，与键盘的比例无关。
 
 与键盘共用的规则都抽成了不依赖服务和按键控件的函数：`KeyFaceRenderer.Host`、`SpaceKeyFacePainter`、`KeyFaceGroups`、`KeyCaps`、`ShuangpinKeyHintTables`、`CandidateStripSizing.contentHeightPx`。键盘本身改调它们，外观不变。
 

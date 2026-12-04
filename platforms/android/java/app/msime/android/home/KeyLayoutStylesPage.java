@@ -63,6 +63,11 @@ public class KeyLayoutStylesPage extends ReloadingDetailPage {
     @Nullable private View nineKeySidebarGroup;
     /** 键盘长按符号栏带来的那张表的共享偏好名；打开过编辑页后清掉，重读时不再弹出。 */
     @Nullable private String pendingSidebarEdit;
+    /** 预览按键盘的尺寸画要的设置（{@link KeyboardMiniatureSettings}），与偏好一起在工作线程上读。 */
+    @Nullable private KeyboardMiniatureSettings miniatureSettings;
+
+    /** 工作线程上读好的偏好和预览要的设置。 */
+    private record Loaded(@Nullable JSONObject preferences, KeyboardMiniatureSettings settings) {}
 
     @Override public void onCreate(@Nullable android.os.Bundle saved) {
         super.onCreate(saved);
@@ -75,8 +80,14 @@ public class KeyLayoutStylesPage extends ReloadingDetailPage {
     @Override protected void reload() {
         HostTask.run(this, context -> {
             KeyLayoutStyleMigration.migrate(context, HostStore.directory(context));
-            return KeyboardSheets.preferences(context);
-        }, this::render);
+            JSONObject preferences = KeyboardSheets.preferences(context);
+            return new Loaded(preferences, KeyboardMiniatureSettings.read(context, preferences));
+        }, this::loaded);
+    }
+
+    private void loaded(Loaded value) {
+        miniatureSettings = value.settings();
+        render(value.preferences());
     }
 
     private void render(@Nullable JSONObject preferences) {
@@ -183,6 +194,8 @@ public class KeyLayoutStylesPage extends ReloadingDetailPage {
         if (target.getChildCount() > 0) boardParams.topMargin = DimensionPolicy.pixels(context, 16);
         target.addView(board, boardParams);
         preview = board;
+        KeyboardMiniatureSettings settings = miniatureSettings;
+        if (settings != null) board.setSettings(settings, settings.tallestRatio(context, kinds, eighteen));
 
         // 胶囊等宽铺满一行，不横向滚动：每类最多四种、名字最长五个字，等分后放得下；系统字号很大时字跟着缩小（chip 里的 setAutoSizeSp）。
         LinearLayout row = LayoutPolicy.row(context);
@@ -240,6 +253,7 @@ public class KeyLayoutStylesPage extends ReloadingDetailPage {
         TextView caption = note;
         if (shown == null || board == null || row == null || caption == null) return;
         TouchKeyStyle.Row selected = shown.selected(styles);
+        board.setKeyboard(shown, eighteen, selected);
         board.show(KeyLayoutStylesPolicy.keyboard(shown, selected, numberRow, eighteen, symbolFirst, languageLeft, nineKeySidebar,
                 letterWidths),
             KeyLayoutStylesPolicy.highlights(shown, selected, symbolFirst, languageLeft, nineKeySidebar));

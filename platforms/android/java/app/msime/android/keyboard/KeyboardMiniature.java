@@ -22,6 +22,7 @@ public final class KeyboardMiniature {
     /**
      * 一个键。
      *
+     * @param id 键在「按键布局」那张表里的 id（高亮时按它找键），没有时为空串
      * @param cap 键帽按哪个角色上色；{@link KeyboardKeyRole#PLAIN} 不画键帽（九键左列的符号）
      * @param role 键面放进哪一组；{@code null} 不进组、不画键面
      * @param face 主标签（文字或图标）和右上角
@@ -30,7 +31,7 @@ public final class KeyboardMiniature {
      * @param fixedText 文字固定的键（字母、符号……）；为假时这个键的全部状态已经在组的内容域里（{@link KeyFaceSpec}）
      * @param space 空格：键面自己画（方案短名和麦克风）
      */
-    public record Key(int left, int top, int right, int bottom, KeyboardKeyRole cap, KeyFaceRole role, KeyFace face,
+    public record Key(String id, int left, int top, int right, int bottom, KeyboardKeyRole cap, KeyFaceRole role, KeyFace face,
             String bottomHint, Set<KeyFaceSlot> slots, boolean fixedText, boolean space) {
         public int width() { return right - left; }
 
@@ -142,6 +143,16 @@ public final class KeyboardMiniature {
     public int width() { return width; }
 
     public int height() { return height; }
+
+    /** 每个键（键盘自己的像素坐标）。 */
+    public List<Key> keys() {
+        List<Key> keys = new ArrayList<>(cells.size());
+        for (Cell cell : cells) keys.add(cell.key);
+        return keys;
+    }
+
+    /** 九键左列的底轨（键盘自己的像素坐标）。 */
+    public List<Rail> rails() { return rails; }
 
     /** 按 {@code scale} 缩小后画在 {@code canvas} 的原点。 */
     public void draw(Canvas canvas, float scale) {

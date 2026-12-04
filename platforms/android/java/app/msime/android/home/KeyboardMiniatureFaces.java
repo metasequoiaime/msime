@@ -97,7 +97,7 @@ public final class KeyboardMiniatureFaces {
             } else if (role == KeyFaceRole.BOTTOM_COMMA) {
                 face = KeyFace.text(key.face()).withCorner(commaCorner(s));
             }
-            keys.add(new KeyboardMiniature.Key(cell.left(), cell.top(), cell.right(), cell.bottom(), cell.cap(), role, face,
+            keys.add(new KeyboardMiniature.Key(key.id(), cell.left(), cell.top(), cell.right(), cell.bottom(), cell.cap(), role, face,
                 bottom == null ? "" : bottom, slots, fixed, space));
         }
         return keys;

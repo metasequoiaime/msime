@@ -174,43 +174,78 @@ public record KeyboardMiniatureSettings(int keySpacingTenths, int rowSpacingTent
      * 组出一副缩略图：键盘的宽是这台设备竖屏时的屏宽，高度调整按窗口夹过（{@link KeyboardHeightPolicy#windowHeightAdjustment}），字体缩放与键盘一样封顶。
      */
     public KeyboardMiniature build(Context context, KeyboardSkin skin, KeyLayoutStylesPolicy.Preview preview) {
+        return build(context, skin, preview.kind(), preview.eighteen(), preview.kind().selected(preview.styles()),
+            preview.rows());
+    }
+
+    /**
+     * 同上，行由调用方给（「按键布局」页画的是还没保存的样式）。
+     *
+     * @param style {@code kind} 这一类此刻画的底行样式
+     * @param rows {@link KeyLayoutStylesPolicy#keyboard} 那一副
+     */
+    public KeyboardMiniature build(Context context, KeyboardSkin skin, KeyLayoutStylesPolicy.Kind kind, boolean eighteen,
+            TouchKeyStyle.Row style, List<List<KeyLayoutStylesPolicy.Key>> rows) {
+        Frame frame = frame(context, kind, eighteen);
+        boolean tallReturn = kind == KeyLayoutStylesPolicy.Kind.NINE && style == TouchKeyStyle.Row.TALL_RETURN;
+        KeyboardMiniatureLayout.Plan plan = KeyboardMiniatureLayout.plan(kind, tallReturn, eighteen, rows, frame.metrics());
+        boolean nineKeyShuangpin = selected == KeyboardScheme.NINE_KEY_SHUANGPIN && kind == KeyLayoutStylesPolicy.Kind.NINE;
+        KeyFaceLayout layout = new KeyFaceLayout(frame.touchLayout(), quanpinShift, nineKeyAction, corners, marks, languageCycle,
+            visibleSchemes, KeyFaceLayout.shuangpinHints(shuangpinHintsShown ? shuangpinHints : null), nineKeyShuangpin);
+        KeyboardMiniatureFaces.Settings faces = new KeyboardMiniatureFaces.Settings(layout,
+            KeyboardMiniatureFaces.idle(selected, engineScheme), style, corners, chinesePunctuation, marks, shuangpinHints,
+            shuangpinHintsShown, engineScheme, engineScheme == InputSchemeTraits.SHUANGPIN && kind == KeyLayoutStylesPolicy.Kind.FOURTEEN);
+        KeyFaceGroups.Inputs inputs = new KeyFaceGroups.Inputs(frame.density(), frame.fontScale(), skin.monospaced(),
+            KeyOutline.forSkin(skin, frame.density()), layout);
+        return new KeyboardMiniature(skin, inputs, plan.width(), plan.height(), plan.topBand(), frame.band(),
+            KeyboardMiniatureFaces.keys(plan, eighteen, faces), KeyboardMiniatureFaces.rails(plan),
+            () -> nineKeyShuangpinFaces, spaceLabel, spaceMic);
+    }
+
+    /**
+     * 本版本提供的几类键盘里最高的那一副的高与宽之比（「按键布局」页的预览框按它定高，切类型、样式或数字行时页面不跳）：26 键和 14/18 键开着数字行、9 键的右侧大回车外框，按此刻的设置排，不画。
+     */
+    public float tallestRatio(Context context, List<KeyLayoutStylesPolicy.Kind> kinds, boolean eighteen) {
+        int tallest = 0;
+        int width = 1;
+        for (KeyLayoutStylesPolicy.Kind kind : kinds) {
+            Frame frame = frame(context, kind, eighteen);
+            boolean nine = kind == KeyLayoutStylesPolicy.Kind.NINE;
+            TouchKeyStyle.Row style = nine ? TouchKeyStyle.Row.TALL_RETURN : TouchKeyStyle.Row.STANDARD;
+            KeyboardMiniatureLayout.Plan plan = KeyboardMiniatureLayout.plan(kind, nine, eighteen,
+                KeyLayoutStylesPolicy.keyboard(kind, style, !nine, eighteen), frame.metrics());
+            tallest = Math.max(tallest, plan.height());
+            width = plan.width();
+        }
+        return (float) tallest / width;
+    }
+
+    /** 排一类键盘要的尺寸：键盘的宽、键距行距、键高、候选行和下面的留白，以及字体缩放。 */
+    private record Frame(float density, float fontScale, int touchLayout, KeyboardMiniature.Band band,
+            KeyboardMiniatureLayout.Metrics metrics) { }
+
+    /** 键盘的宽是这台设备竖屏时的屏宽，高度调整按窗口夹过（{@link KeyboardHeightPolicy#windowHeightAdjustment}），字体缩放与键盘一样封顶。 */
+    private Frame frame(Context context, KeyLayoutStylesPolicy.Kind kind, boolean eighteen) {
         DisplayMetrics metrics = context.getResources().getDisplayMetrics();
         Configuration configuration = context.getResources().getConfiguration();
         float density = metrics.density;
         int width = Math.min(metrics.widthPixels, metrics.heightPixels);
         int screenHeightDp = Math.max(configuration.screenWidthDp, configuration.screenHeightDp);
         float fontScale = KeyboardTypographyPolicy.keyboardFontScale(configuration.fontScale);
-        KeyLayoutStylesPolicy.Kind kind = preview.kind();
-        boolean eighteen = preview.eighteen();
         int touchLayout = switch (kind) {
             case TWENTY_SIX -> KeyboardLayout.STANDARD_TOUCH_LAYOUT;
             case FOURTEEN -> eighteen ? KeyboardLayout.EIGHTEEN_KEY_LAYOUT : KeyboardLayout.FOURTEEN_KEY_LAYOUT;
             case NINE -> KeyboardLayout.QUANPIN_NINE_KEY_LAYOUT;
         };
-        TouchKeyStyle.Row style = kind.selected(preview.styles());
-        boolean tallReturn = kind == KeyLayoutStylesPolicy.Kind.NINE && style == TouchKeyStyle.Row.TALL_RETURN;
         boolean readingRow = kind == KeyLayoutStylesPolicy.Kind.FOURTEEN || spellingOnCandidateBar
             || engineScheme != InputSchemeTraits.QUANPIN && engineScheme != InputSchemeTraits.SHUANGPIN
             && engineScheme != InputSchemeTraits.WUBI && engineScheme != InputSchemeTraits.CANTONESE;
         KeyboardMiniature.Band band = new KeyboardMiniature.Band(glossRows, candidateScalePercent,
             candidateFontSp * density * fontScale, Typeface.create(candidateFont, Typeface.NORMAL), 0, readingRow,
             toolbarPercent);
-        int bandPx = KeyboardMiniature.bandPx(band, density);
-        KeyboardMiniatureLayout.Plan plan = KeyboardMiniatureLayout.plan(kind, tallReturn, eighteen, preview.rows(),
-            new KeyboardMiniatureLayout.Metrics(density, width,
-                KeyboardHeightPolicy.windowHeightAdjustment(heightAdjustmentDp, screenHeightDp),
-                KeyboardSpacingPolicy.layoutKeySpacing(keySpacingTenths, touchLayout), rowSpacingTenths, bandPx,
-                Math.round(liftDp * density)));
-        boolean nineKeyShuangpin = selected == KeyboardScheme.NINE_KEY_SHUANGPIN && kind == KeyLayoutStylesPolicy.Kind.NINE;
-        KeyFaceLayout layout = new KeyFaceLayout(touchLayout, quanpinShift, nineKeyAction, corners, marks, languageCycle,
-            visibleSchemes, KeyFaceLayout.shuangpinHints(shuangpinHintsShown ? shuangpinHints : null), nineKeyShuangpin);
-        KeyboardMiniatureFaces.Settings faces = new KeyboardMiniatureFaces.Settings(layout,
-            KeyboardMiniatureFaces.idle(selected, engineScheme), style, corners, chinesePunctuation, marks, shuangpinHints,
-            shuangpinHintsShown, engineScheme, engineScheme == InputSchemeTraits.SHUANGPIN && kind == KeyLayoutStylesPolicy.Kind.FOURTEEN);
-        KeyFaceGroups.Inputs inputs = new KeyFaceGroups.Inputs(density, fontScale, skin.monospaced(),
-            KeyOutline.forSkin(skin, density), layout);
-        return new KeyboardMiniature(skin, inputs, plan.width(), plan.height(), plan.topBand(), band,
-            KeyboardMiniatureFaces.keys(plan, eighteen, faces), KeyboardMiniatureFaces.rails(plan),
-            () -> nineKeyShuangpinFaces, spaceLabel, spaceMic);
+        return new Frame(density, fontScale, touchLayout, band, new KeyboardMiniatureLayout.Metrics(density, width,
+            KeyboardHeightPolicy.windowHeightAdjustment(heightAdjustmentDp, screenHeightDp),
+            KeyboardSpacingPolicy.layoutKeySpacing(keySpacingTenths, touchLayout), rowSpacingTenths,
+            KeyboardMiniature.bandPx(band, density), Math.round(liftDp * density)));
     }
 }
