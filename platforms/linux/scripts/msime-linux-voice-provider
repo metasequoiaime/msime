@@ -786,7 +786,7 @@ class Session:
 
 
 def capture(session, connection, args, seconds, options, on_audio=None, on_tick=None, on_level=None,
-            max_bytes=MAX_AUDIO - 44):
+            on_started=None, max_bytes=MAX_AUDIO - 44):
     pcm = bytearray()
     recorded = 0
     pending_sample = b""
@@ -829,20 +829,24 @@ def capture(session, connection, args, seconds, options, on_audio=None, on_tick=
     try:
         if session.stopped.is_set():
             return b"", 0
-        cue(options, True)
-        if session.stopped.is_set():
-            return b"", 0
         seen_streams = set()
         if getattr(session, "mute_journal", None) is not None:
             session.mute_journal.recover()
+        process = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                   stdin=subprocess.DEVNULL)
+        os.set_blocking(process.stdout.fileno(), False)
+        if on_started:
+            on_started()
+        if session.stopped.is_set():
+            return b"", 0
         muted = mute_audio(options.get("mute_system_audio", False), session, seen=seen_streams)
         if options.get("mute_system_audio", False) and not session.stopped.is_set():
             mute_watch = AudioMuteWatch(session, muted, seen_streams)
         if session.stopped.is_set():
             return b"", 0
-        process = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                                   stdin=subprocess.DEVNULL)
-        os.set_blocking(process.stdout.fileno(), False)
+        cue(options, True)
+        if session.stopped.is_set():
+            return b"", 0
         deadline = time.monotonic() + seconds
         last_audio = time.monotonic()
         while not session.stopped.is_set() and time.monotonic() < deadline:
@@ -1100,14 +1104,14 @@ class Handler(socketserver.StreamRequestHandler):
                     if recognizer.done.is_set():
                         session.stopped.set()
 
-                if not session.stopped.is_set():
-                    self.status(query, generation, "recording")
                 events = query.get("events")
                 level_update = (lambda value: self.level(generation, value)) if (
                     query.get("stream") and isinstance(events, list) and "level" in events) else None
                 pcm, recorded = capture(session, self.request, capture_args, self.server.seconds, options,
                                         recognizer.feed if recognizer else None, tick if recognizer else None,
-                                        level_update, capture_byte_limit(asr["provider"]))
+                                        level_update,
+                                        lambda: self.status(query, generation, "recording"),
+                                        capture_byte_limit(asr["provider"]))
             finally:
                 # Also covers recognizer initialization failures before capture().
                 self.server.microphone.release()

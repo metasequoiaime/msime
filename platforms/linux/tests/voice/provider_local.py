@@ -14,6 +14,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 
@@ -23,7 +24,7 @@ FAKE_HELPER = Path(__file__).resolve().parent / "local_fake_helper.py"
 BUILT_HELPER = None
 # Endless silence; the recording limit ends it after two seconds.
 # cat 按运行测试时的 PATH 解析，不假定 /bin/cat：Nix 构建沙箱里 /bin 下只有 sh。
-FAKE_RECORDER = "#!/bin/sh\nexec %s /dev/zero\n" % shutil.which("cat")
+FAKE_RECORDER = "#!/bin/sh\n: > \"$FAKE_RECORDER_STARTED\"\nexec %s /dev/zero\n" % shutil.which("cat")
 
 
 @unittest.skipUnless(sys.platform == "linux", "requires SO_PEERCRED peer authentication")
@@ -39,6 +40,7 @@ class LocalProvider(unittest.TestCase):
         recorder.write_text(FAKE_RECORDER)
         recorder.chmod(0o755)
         self.log = self.root / "helper.log"
+        self.recorder_started = self.root / "recorder.started"
         self.fake = self.root / "msime-voice-local"
         self.fake.write_text('#!/bin/sh\nexec "%s" "%s" "$@"\n' % (sys.executable, FAKE_HELPER))
         self.fake.chmod(0o755)
@@ -62,7 +64,7 @@ class LocalProvider(unittest.TestCase):
     def start(self, helper):
         # No --config file exists: on-device recognition must not need one. PATH holds only the fake recorder; cue players are optional.
         environment = {"PATH": str(self.bin), "LC_ALL": "C.UTF-8", "MSIME_VOICE_LOCAL_HELPER": str(helper),
-                       "FAKE_HELPER_LOG": str(self.log)}
+                       "FAKE_HELPER_LOG": str(self.log), "FAKE_RECORDER_STARTED": str(self.recorder_started)}
         self.process = subprocess.Popen(
             [sys.executable, "-S", str(PROVIDER), str(self.socket), "--config", str(self.root / "voice-provider.json"),
              "--capture", "pulse", "--max-recording-seconds", "2"],
@@ -112,6 +114,10 @@ class LocalProvider(unittest.TestCase):
         client, lines = self.voice(1, self.options())
         with client, lines:
             self.assertEqual(self.read(lines), {"generation": 1, "type": "status", "phase": "recording", "ok": True})
+            deadline = time.monotonic() + 1
+            while not self.recorder_started.exists() and time.monotonic() < deadline:
+                time.sleep(0.01)
+            self.assertTrue(self.recorder_started.exists(), "recording process did not start")
             replies = []
             while True:
                 reply = self.read(lines)
