@@ -1,7 +1,6 @@
 package app.msime.android;
 
 import android.content.res.Configuration;
-import android.graphics.Typeface;
 import app.msime.android.core.InputViewValuePolicy;
 import java.util.EnumMap;
 import java.util.List;
@@ -9,7 +8,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 当前这副键盘的键组（{@link KeyFaceGroup}），一个角色一组（{@link KeyFaceRole}：模板、提示位置、上限都写在角色表里）：建键行时清空，键放进行里时按角色放进对应的组（{@link #attach}）。只读服务里的设置、把键放进组，排版规则在 {@code KeyFace*} 模型里，内容域在 {@link LetterKeyFaceDomains}、{@link NineKeyFaceDomains}（含笔画键盘、注音九键和日语九键）、{@link KeyFaceSpecs} 和 {@link SideColumnKeyFaceDomains}，都按这副键盘的 {@link KeyFaceLayout} 列出。键面会变的键（⇧、14/18 键的分词键、九键的 1 键、日语九键的几个侧列键）由 {@link #show} 按它们的 {@link KeyFaceSpec} 设上文字或图标。
+ * 当前这副键盘的键组（{@link KeyFaceGroup}），一个角色一组（{@link KeyFaceRole}：模板、提示位置、上限都写在角色表里）：建键行时清空，键放进行里时按角色放进对应的组（{@link #attach}）。只读服务里的设置、把键放进组，排版规则在 {@code KeyFace*} 模型里，内容域在 {@link LetterKeyFaceDomains}、{@link NineKeyFaceDomains}（含笔画键盘、注音九键和日语九键）、{@link KeyFaceSpecs} 和 {@link SideColumnKeyFaceDomains}，都按这副键盘的 {@link KeyFaceLayout} 列出。键面会变的键（⇧、14/18 键的分词键、九键的 1 键、日语九键的几个侧列键）由 {@link #show} 按它们的 {@link KeyFaceSpec} 设上文字或图标。每个角色用哪份内容域、哪种字体、以哪一组为上限的规则在 {@link KeyFaceGroups} 里（设置页的键盘缩略图也按它建组），这里管放哪些键、什么时候作废和换掉哪些组。
  *
  * <p>功能键组的字不大过同一副键盘的字母组（{@link KeyFaceRole#leaders}、{@link KeyFaceGroup#capMainAt}）。⇧、⌫ 和底行的 0 是常驻的键，建键行时会挪到别的地方（123 层、底行），所以清空时先把它们拿出组，放回原处时再放进新组（{@link KeyFaceRole#movable}）。
  *
@@ -18,18 +17,14 @@ import java.util.Set;
 final class ImeKeyFaces {
     private static final Set<KeyFaceSlot> NO_HINTS = Set.of();
     private static final Set<KeyFaceSlot> CORNER = Set.of(KeyFaceSlot.TOP_RIGHT);
-    /** #+= 层和 ー 的组一开始的内容域：空的，放进来的每个键把自己的文字补进去（{@link KeyFaceGroup#attach}），重建时整组换掉。 */
-    private static final KeyFaceDomain ATTACHED_TEXTS = new KeyFaceDomain(Map.of());
+    private static final KeyFaceDomain ATTACHED_TEXTS = KeyFaceGroups.ATTACHED_TEXTS;
 
-    /** 决定内容域、字体和环境的几项；都没变时 {@link #refresh} 什么也不做。 */
-    private record Inputs(float density, float fontScale, boolean monospaced, KeyOutline outline, KeyFaceLayout layout) { }
-
-    /** 一个角色这副键盘上的组：第一次放键进来时建，记着建组时的输入。 */
+    /** 一个角色这副键盘上的组：第一次放键进来时建，记着建组时的输入（{@link KeyFaceGroups.Inputs}）；输入都没变时 {@link #refresh} 什么也不做。 */
     private static final class Built {
         final KeyFaceGroup group;
-        Inputs inputs;
+        KeyFaceGroups.Inputs inputs;
 
-        Built(KeyFaceGroup group, Inputs inputs) {
+        Built(KeyFaceGroup group, KeyFaceGroups.Inputs inputs) {
             this.group = group;
             this.inputs = inputs;
         }
@@ -170,17 +165,16 @@ final class ImeKeyFaces {
     void beginSideSymbols(List<String> symbols, String zeroSymbol) {
         groups.remove(KeyFaceRole.SIDE_SYMBOLS);
         groups.remove(KeyFaceRole.SIDE_CORNER);
-        sideSymbolsDomain = SideColumnKeyFaceDomains.symbols(symbols, false);
-        sideCornerDomain = zeroSymbol == null ? ATTACHED_TEXTS : SideColumnKeyFaceDomains.symbols(List.of(zeroSymbol), true);
+        sideSymbolsDomain = KeyFaceGroups.sideSymbols(symbols);
+        sideCornerDomain = KeyFaceGroups.sideCorner(zeroSymbol);
     }
 
     /** {@code role} 这副键盘上的组，还没有时按此刻的输入建。 */
     private KeyFaceGroup group(KeyFaceRole role) {
         Built built = groups.get(role);
         if (built == null) {
-            Inputs inputs = inputs();
-            built = new Built(new KeyFaceGroup(role.template(), environment(inputs), domain(role, inputs), measurer(role, inputs)),
-                inputs);
+            KeyFaceGroups.Inputs inputs = inputs();
+            built = new Built(KeyFaceGroups.create(role, inputs, domain(role, inputs)), inputs);
             groups.put(role, built);
         }
         return built.group;
@@ -188,70 +182,34 @@ final class ImeKeyFaces {
 
     /** 每个组的主标签以角色表里的领头组为上限（这副键盘上有的第一个），图标同样（{@link KeyFaceGroup#capMainAt}）。 */
     private void link() {
-        for (Map.Entry<KeyFaceRole, Built> entry : groups.entrySet()) {
-            KeyFaceGroup leader = null;
-            for (KeyFaceRole role : entry.getKey().leaders()) {
-                Built candidate = groups.get(role);
-                if (candidate != null) {
-                    leader = candidate.group;
-                    break;
-                }
-            }
-            if (!entry.getKey().leaders().isEmpty()) entry.getValue().group.capMainAt(leader);
-        }
+        KeyFaceGroups.link(groups.keySet(), role -> {
+            Built built = groups.get(role);
+            return built == null ? null : built.group;
+        });
     }
 
     /** {@code role} 在这副键盘上的内容域。 */
-    private KeyFaceDomain domain(KeyFaceRole role, Inputs inputs) {
-        KeyFaceLayout layout = inputs.layout();
-        return switch (role) {
-            case LETTERS -> LetterKeyFaceDomains.letters(layout);
-            case FOURTEEN_LETTERS -> LetterKeyFaceDomains.gridLetters(false, layout);
-            case EIGHTEEN_LETTERS -> LetterKeyFaceDomains.gridLetters(true, layout);
-            case NUMBER_ROW -> LetterKeyFaceDomains.numberRow();
-            case FUNCTIONS, JAPANESE_FUNCTIONS -> KeyFaceSpecs.functionDomain(layout);
-            case NINE_LETTERS -> NineKeyFaceDomains.letters(layout);
-            case NINE_DIGITS -> NineKeyFaceDomains.digits();
-            case NINE_SHUANGPIN -> NineKeyFaceDomains.shuangpin(s.nineKeyShuangpinFaces());
-            case KOREAN -> LetterKeyFaceDomains.korean();
-            case DACHEN -> LetterKeyFaceDomains.dachen();
-            case STROKES -> NineKeyFaceDomains.strokes();
-            case STROKE_KEYS -> NineKeyFaceDomains.strokeKeys();
-            case ZHUYIN_TONES -> NineKeyFaceDomains.zhuyinTones();
-            case ZHUYIN_SOUNDS -> NineKeyFaceDomains.zhuyinSounds();
-            case ZHUYIN_MARKS -> NineKeyFaceDomains.zhuyinMarks();
-            case JAPANESE_KANA -> NineKeyFaceDomains.japaneseKana(false);
-            case JAPANESE_DIGITS -> NineKeyFaceDomains.japaneseKana(true);
-            case SIDE_SYMBOLS -> sideSymbolsDomain;
-            case SIDE_CORNER -> sideCornerDomain;
-            case LONG_VOWEL, LAYER_TOP, LAYER_CHARACTERS, BOTTOM_REWRITE, BOTTOM_EMOJI, BOTTOM_DELETE -> ATTACHED_TEXTS;
-            case BOTTOM_SYMBOL_PANEL -> KeyFaceSpecs.domain(KeyFaceSpecs.SYMBOL_PANEL, layout);
-            case BOTTOM_LAYER -> KeyFaceSpecs.domain(KeyFaceSpecs.LAYER, layout);
-            case BOTTOM_LANGUAGE -> KeyFaceSpecs.domain(KeyFaceSpecs.LANGUAGE, layout);
-            case RETURN, TALL_RETURN -> KeyFaceSpecs.domain(KeyFaceSpecs.RETURN, layout);
-            case BOTTOM_COMMA -> BottomRowKeyFaceDomains.comma();
-            case BOTTOM_PERIOD -> BottomRowKeyFaceDomains.period();
-            case BOTTOM_SPACE -> BottomRowKeyFaceDomains.space();
-            case TEXT_EDIT_SELECT_ALL -> TextEditPanelModel.selectAllDomain();
-        };
+    private KeyFaceDomain domain(KeyFaceRole role, KeyFaceGroups.Inputs inputs) {
+        return KeyFaceGroups.domain(role, inputs.layout(), sideSymbolsDomain, sideCornerDomain, s::nineKeyShuangpinFaces);
     }
 
     /** 每次渲染时调用：设置、皮肤字体或字体缩放变了就换掉组的内容域；没变时只比较几项。 */
     void refresh() {
         // 每次渲染都会走到这里（一次渲染几回）：KeyFaceLayout 只读一次，各组拿它比较。
-        Inputs now = inputs();
+        KeyFaceGroups.Inputs now = inputs();
         for (Map.Entry<KeyFaceRole, Built> entry : groups.entrySet()) {
             Built built = entry.getValue();
             if (now.equals(built.inputs)) continue;
             built.inputs = now;
-            built.group.replace(environment(now), measurer(entry.getKey(), now), domain(entry.getKey(), now));
+            built.group.replace(KeyFaceGroups.environment(now), KeyFaceGroups.measurer(entry.getKey(), now),
+                domain(entry.getKey(), now));
         }
     }
 
-    private Inputs inputs() {
+    private KeyFaceGroups.Inputs inputs() {
         Configuration configuration = s.getResources().getConfiguration();
         float density = s.getResources().getDisplayMetrics().density;
-        return new Inputs(density, KeyboardTypographyPolicy.keyboardFontScale(configuration.fontScale),
+        return new KeyFaceGroups.Inputs(density, KeyboardTypographyPolicy.keyboardFontScale(configuration.fontScale),
             s.skin != null && s.skin.monospaced(), KeyOutline.forSkin(s.skin, density), layout());
     }
 
@@ -273,18 +231,5 @@ final class ImeKeyFaces {
             s.imeLetterRows.numberPadDrawn(), s.imeLetterRows.sharedSymbolRowsDrawn(),
             KeyboardLayout.chineseFace(s.view == null ? -1 : InputViewValuePolicy.scheme(s.view, -1), s.dedicatedEnglish),
             s.japaneseSchemeActive(), s.returnKeyConfirms(), s.returnHoldCommitsTranslation(), s.returnHoldInsertsNewline());
-    }
-
-    private static KeyFaceEnvironment environment(Inputs inputs) {
-        return new KeyFaceEnvironment(inputs.density(), inputs.fontScale(), inputs.outline());
-    }
-
-    /** 九键的键用 `sans-serif-medium`（{@link KeyFaceRole#nineKeyTypeface}），等宽皮肤用等宽字体，与样式通道给键帽的字体相同（ImeStyler）。 */
-    private static KeyFaceMeasurer measurer(KeyFaceRole role, Inputs inputs) {
-        if (role.bold())
-            return new PaintKeyFaceMeasurer(Typeface.create(inputs.monospaced() ? Typeface.MONOSPACE : Typeface.DEFAULT, Typeface.BOLD));
-        if (inputs.monospaced()) return new PaintKeyFaceMeasurer(Typeface.MONOSPACE);
-        return new PaintKeyFaceMeasurer(role.nineKeyTypeface() ? Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            : Typeface.DEFAULT);
     }
 }
