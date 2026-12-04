@@ -92,8 +92,8 @@ func TestRemainingRustRoutesUseGoBoundaries(t *testing.T) {
 		if !bytes.Contains(result, []byte(`"ok":true`)) {
 			t.Fatalf("job.result %s = %s", method, result)
 		}
-		if !fake.called(method) {
-			t.Fatalf("%s did not reach the Rust fallback", method)
+		if fake.called(method) {
+			t.Fatalf("%s reached the Rust fallback", method)
 		}
 	}
 }
@@ -173,7 +173,7 @@ func TestRemainingRustRoutesReportUnavailableWithoutFallback(t *testing.T) {
 		}
 	}
 	raw := remainingJobResult(t, c, "dictionary_sync", map[string]any{"host_options": "/synthetic/options.json", "account_directory": "/synthetic/account", "action": map[string]any{"operation": "status"}})
-	if string(raw) != `{"ok":true,"value":{"error":"host_unavailable","ok":false}}` {
+	if string(raw) != `{"ok":true,"value":{"error":"dictionary_sync_unavailable","ok":false}}` {
 		t.Fatalf("dictionary_sync = %s", raw)
 	}
 }
