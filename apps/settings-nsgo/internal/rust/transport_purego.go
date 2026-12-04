@@ -288,6 +288,10 @@ func (adapter hostAPIPersonalDictionary) DictionaryLearningHabits(resources, use
 	return adapter.engine.DictionaryLearningHabits(resources, userData, cache, dictionaries, stream)
 }
 
+func (adapter hostAPIPersonalDictionary) DictionaryStateStream(resources, userData, cache, dictionaries string, stream func([]byte) bool) error {
+	return adapter.engine.DictionaryStateStream(resources, userData, cache, dictionaries, stream)
+}
+
 func (adapter hostAPIDictionary) OpenDictionaryReader(paths query.Paths) (query.Reader, error) {
 	return adapter.engine.OpenDictionaryReader(paths)
 }

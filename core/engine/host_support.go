@@ -47,6 +47,13 @@ func (engine *Engine) DictionaryLearningHabits(resources, userData, cache, dicti
 	}, stream)
 }
 
+// DictionaryStateStream 读取 Engine 的词库学习状态 JSON 行。
+func (engine *Engine) DictionaryStateStream(resources, userData, cache, dictionaries string, stream func([]byte) bool) error {
+	return engine.library.DictionaryStateStream(msimeengine.Paths{
+		Resources: resources, UserData: userData, Cache: cache, Dictionaries: dictionaries,
+	}, stream)
+}
+
 // UserDictionaryList 分页读取用户词库。词库排序、租约和文件格式仍由 Rust 引擎持有。
 func (engine *Engine) UserDictionaryList(resources, userData, cache, dictionaries string, offset, limit uint32) ([]UserDictionaryEntry, bool, error) {
 	page, err := engine.library.UserDictList(msimeengine.Paths{

@@ -66,6 +66,9 @@ func dictionaryAction(ctx context.Context, d *Deps, params []byte) []byte {
 	if value, ok := dictionaryLearningHabitsCall(request.Options, request.Action, d.DictionaryLearningHabitsEngine); ok {
 		return value
 	}
+	if value, ok := dictionaryExportSnapshotCall(request.Options, request.Action, d.DictionaryRequestEngine, d.DictionaryStateStreamEngine); ok {
+		return value
+	}
 	if value, ok := dictionaryLearningCountCall(request.Options, request.Action, d.DictionaryLearningCountEngine); ok {
 		return value
 	}
@@ -83,7 +86,7 @@ func dictionaryKnownRustOperation(action []byte) bool {
 		return false
 	}
 	switch operation.Operation {
-	case "updates", "queue_edit", "import_personal", "retry", "dismiss_failure", "export_snapshot", "merge_pending_learning":
+	case "updates", "queue_edit", "import_personal", "retry", "dismiss_failure", "merge_pending_learning":
 		return true
 	default:
 		return false
