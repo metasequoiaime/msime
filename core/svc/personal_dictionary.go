@@ -348,7 +348,7 @@ func personalDictionaryRequestCall(r *Request, d *Deps) []byte {
 	}
 	if operation.Operation == "updates" {
 		if sjson.Unmarshal(r.Params, &envelope) == nil {
-			if raw, handled := dictionaryUpdatesLocalCall(envelope.Options, envelope.Action); handled {
+			if raw, handled := dictionaryUpdatesLocalCall(envelope.Options, envelope.Action, d); handled {
 				return raw
 			}
 		}

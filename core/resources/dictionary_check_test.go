@@ -1,0 +1,75 @@
+package resources
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestCheckDictionaryUpdateInstallsVerifiedRelease(t *testing.T) {
+	root := t.TempDir()
+	resourcesDir := filepath.Join(root, "resources")
+	if err := os.Mkdir(resourcesDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	original := []byte("original synthetic dictionary")
+	if err := os.WriteFile(filepath.Join(resourcesDir, "msime-pinyin.db"), original, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	baseline := ResourceSet{SourceCommit: strings.Repeat("a", 40), Artifacts: []Artifact{{Name: "msime-pinyin.db", URL: dictionaryDownloadPrefix + "dict-v2.0.9/msime-pinyin.db", SHA256: dictionaryDigest(original), Size: uint64(len(original))}}}
+	updated := []byte("updated synthetic dictionary")
+	manifest := []byte(`{"manifest_version":1,"profile":"desktop","format_version":1,"custom_dictionary_commit":"` + strings.Repeat("b", 40) + `","engine_compatibility":{"dictionary_format":1,"japanese_model_magic":"MSJPDT1"},"licensing":{"includes_unlicensed_inputs":false},"files":{"msime-pinyin.db":{"sha256":"` + dictionaryDigest(updated) + `","size":` + itoa(uint64(len(updated))) + `}}}`)
+	tag := "dict-v2.0.10"
+	assetURL := func(name string) string { return dictionaryDownloadPrefix + tag + "/" + name }
+	files := map[string][]byte{
+		dictionaryReleaseAPI:             []byte(`[{"tag_name":"` + tag + `","draft":false,"prerelease":false,"assets":[{"name":"` + dictionaryManifestName + `","size":` + itoa(uint64(len(manifest))) + `,"digest":"sha256:` + dictionaryDigest(manifest) + `","browser_download_url":"` + assetURL(dictionaryManifestName) + `"},{"name":"msime-pinyin.db","size":` + itoa(uint64(len(updated))) + `,"digest":"sha256:` + dictionaryDigest(updated) + `","browser_download_url":"` + assetURL("msime-pinyin.db") + `"}]}]`),
+		assetURL(dictionaryManifestName): manifest,
+		assetURL("msime-pinyin.db"):      updated,
+	}
+	fetch := func(_ context.Context, url string) (io.ReadCloser, error) {
+		data, ok := files[url]
+		if !ok {
+			return nil, os.ErrNotExist
+		}
+		return io.NopCloser(strings.NewReader(string(data))), nil
+	}
+	status, err := CheckDictionaryUpdate(context.Background(), DictionaryUpdateContext{StateRoot: root, Resources: resourcesDir, Baseline: baseline, Format: 1, Fetch: fetch}, false)
+	if err != nil || status.Phase != "ready" || status.Version != tag || !status.CanRollback {
+		t.Fatalf("status=%+v err=%v", status, err)
+	}
+	installed, ok := readDictionaryUpdateInstalled(root)
+	if !ok || installed.Active == nil {
+		t.Fatalf("installed=%+v ok=%v", installed, ok)
+	}
+	generation, err := installed.Active.Desktop.Generation()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := os.ReadFile(filepath.Join(root, "dictionary-updates", "generations", generation, "msime-pinyin.db")); err != nil || string(got) != string(updated) {
+		t.Fatalf("installed bytes=%q err=%v", got, err)
+	}
+}
+
+func dictionaryDigest(data []byte) string {
+	digest := sha256.Sum256(data)
+	return hex.EncodeToString(digest[:])
+}
+
+func itoa(value uint64) string {
+	if value == 0 {
+		return "0"
+	}
+	var digits [20]byte
+	index := len(digits)
+	for value > 0 {
+		index--
+		digits[index] = byte('0' + value%10)
+		value /= 10
+	}
+	return string(digits[index:])
+}

@@ -72,7 +72,7 @@ func dictionaryAction(ctx context.Context, d *Deps, params []byte) []byte {
 	if value, ok := dictionaryMergePendingLearningCall(request.Options, request.Action, d); ok {
 		return value
 	}
-	if value, ok := dictionaryUpdatesLocalCall(request.Options, request.Action); ok {
+	if value, ok := dictionaryUpdatesLocalCall(request.Options, request.Action, d); ok {
 		return value
 	}
 	if value, ok := dictionaryStaticRustErrorCall(request.Options, request.Action); ok {

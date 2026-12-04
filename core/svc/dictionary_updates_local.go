@@ -1,16 +1,21 @@
 package svc
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
+	"net/http"
 	"path/filepath"
+	"runtime"
 	"strings"
+	"time"
 
 	"msime/core/base/pathtrust"
 	"msime/core/base/serde"
 	"msime/core/base/sjson"
 	"msime/core/base/storage"
+	"msime/core/netx"
 	"msime/core/resources"
 )
 
@@ -39,7 +44,7 @@ type dictionaryUpdatesAction struct {
 	Enabled   *bool       `json:"enabled" serde:"enabled"`
 }
 
-func dictionaryUpdatesLocalCall(optionsRaw, actionRaw []byte) ([]byte, bool) {
+func dictionaryUpdatesLocalCall(optionsRaw, actionRaw []byte, deps ...*Deps) ([]byte, bool) {
 	var operation struct {
 		Operation string `json:"operation"`
 	}
@@ -51,7 +56,7 @@ func dictionaryUpdatesLocalCall(optionsRaw, actionRaw []byte) ([]byte, bool) {
 	if serde.Parse(optionsRaw, &options) != nil || serde.Parse(actionRaw, &action) != nil || options.APIVersion != 1 || options.Preferences.Validate() != nil || options.edition() == nil || options.PreferencesDirectory == nil || !pathtrust.IsAbs(*options.PreferencesDirectory) {
 		return Err("dictionary_update_invalid", nil), true
 	}
-	if action.Command != "status" && action.Command != "configure" && action.Command != "rollback" {
+	if action.Command != "status" && action.Command != "configure" && action.Command != "rollback" && action.Command != "automatic" && action.Command != "check" {
 		return nil, false
 	}
 	root := filepath.Join(*options.PreferencesDirectory, "dictionary-updates")
@@ -102,7 +107,61 @@ func dictionaryUpdatesLocalCall(optionsRaw, actionRaw []byte) ([]byte, bool) {
 	if config, err := dictionaryReadUpdateConfig(root); err == nil {
 		status.Enabled = config
 	}
+	if action.Command == "automatic" && !dictionaryUpdateAutomaticDue(status, uint64(time.Now().Unix())) {
+		return OK(status), true
+	}
+	if (action.Command == "automatic" || action.Command == "check") && len(deps) > 0 && deps[0] != nil && deps[0].Network != nil {
+		client, err := deps[0].Network.Client(netx.Profile{Endpoint: "https://api.github.com", UserAgent: "msime-dictionary-updater", TotalTimeout: 60 * time.Second, ConnectTimeout: 15 * time.Second, ReadIdleTimeout: 60 * time.Second, HTTPSOnly: true, RedirectLimit: 0})
+		if err == nil {
+			defer client.Close()
+			fetch := func(ctx context.Context, url string) (io.ReadCloser, error) {
+				req, requestErr := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+				if requestErr != nil {
+					return nil, requestErr
+				}
+				response, requestErr := client.Do(req)
+				if requestErr != nil {
+					return nil, requestErr
+				}
+				if response.StatusCode < 200 || response.StatusCode >= 300 {
+					response.Body.Close()
+					return nil, errors.New("http status")
+				}
+				return response.Body, nil
+			}
+			baseline, baselineErr := options.edition().ResourceSet()
+			if baselineErr == nil {
+				languages := ""
+				if options.LanguageDictionaries != nil {
+					languages = *options.LanguageDictionaries
+				}
+				onDemand := resources.OnDemandArtifacts(resources.RustTargetOS(runtime.GOOS))
+				var onDemandNames []string
+				for _, group := range onDemand {
+					onDemandNames = append(onDemandNames, group...)
+				}
+				result, checkErr := resources.CheckDictionaryUpdate(context.Background(), resources.DictionaryUpdateContext{StateRoot: *options.PreferencesDirectory, Resources: options.Resources, Baseline: baseline, Languages: languages, Format: 1, OnDemand: onDemandNames, Fetch: fetch}, action.Command == "automatic")
+				if checkErr == nil {
+					return OK(result), true
+				}
+				return Err(checkErr.Error(), nil), true
+			}
+		}
+	}
+	if action.Command == "automatic" || action.Command == "check" {
+		return nil, false
+	}
 	return OK(status), true
+}
+
+func dictionaryUpdateAutomaticDue(status dictionaryUpdateStatus, now uint64) bool {
+	if !status.Enabled {
+		return false
+	}
+	if now < status.CheckedAt {
+		return true
+	}
+	return now-status.CheckedAt >= 24*60*60
 }
 
 func dictionaryWriteUpdateStatus(root string, status dictionaryUpdateStatus) error {
