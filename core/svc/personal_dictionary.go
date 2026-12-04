@@ -15,7 +15,6 @@ import (
 	"msime/core/dictionary/personal"
 	"msime/core/dictionary/query"
 	"msime/core/dictionary/snapshot"
-	"msime/core/router"
 	"msime/core/wire"
 )
 
@@ -163,7 +162,7 @@ func personalDictionarySyncBoundary(r *Request, d *Deps) []byte {
 			return Err("dictionary access unavailable", nil)
 		}
 	}
-	return personalDictionaryRust(r, d.Rust)
+	return Err("invalid dictionary buffer", nil)
 }
 
 func personalDictionaryRefreshPage(store *personal.Store, options dictionaryHostOptions, engine PersonalDictionaryEngine) (personal.State, error) {
@@ -699,15 +698,4 @@ func personalDictionaryEngineError(err error) []byte {
 		return Err("dictionary_busy", nil)
 	}
 	return Err("dictionary_unavailable", nil)
-}
-
-func personalDictionaryRust(r *Request, rust router.Caller) []byte {
-	if rust == nil {
-		return Err(wire.CodeHostUnavailable, nil)
-	}
-	answer, err := rust.Call(r.Ctx, r.Method, r.Params)
-	if err != nil {
-		return Err(wire.CodeHostUnavailable, nil)
-	}
-	return answer
 }

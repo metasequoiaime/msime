@@ -160,9 +160,9 @@ func TestPersonalDictionaryEngineOwnedActionReportsUnavailableWithoutEngine(t *t
 func TestPersonalDictionarySyncKeepsEngineQueueBehindGoBoundary(t *testing.T) {
 	c := wire.New(wire.Options{})
 	defer c.Close()
-	personalDictionaryRegister(c, &Deps{Rust: personalDictionaryRustFake{}})
+	personalDictionaryRegister(c, &Deps{})
 	raw, err := c.Call(context.Background(), "personal_dictionary_sync", []byte(`{"options":{},"action":{"operation":"sync"}}`))
-	if err != nil || string(raw) != `{"ok":true,"value":{"from":"rust"}}` {
+	if err != nil || string(raw) != `{"error":"invalid dictionary buffer","ok":false}` {
 		t.Fatalf("response = %s, err=%v", raw, err)
 	}
 	tooLarge := make([]byte, personalDictionaryRequestLimit+1)
@@ -177,7 +177,7 @@ func TestPersonalDictionarySyncReportsUnavailableWithoutRust(t *testing.T) {
 	defer c.Close()
 	personalDictionaryRegister(c, &Deps{})
 	raw, err := c.Call(context.Background(), "personal_dictionary_sync", []byte(`{"options":{},"action":{"operation":"sync"}}`))
-	if err != nil || string(raw) != `{"error":"host_unavailable","ok":false}` {
+	if err != nil || string(raw) != `{"error":"invalid dictionary buffer","ok":false}` {
 		t.Fatalf("response = %s, err=%v", raw, err)
 	}
 }
