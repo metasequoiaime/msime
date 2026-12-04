@@ -16,6 +16,7 @@ import (
 	"msime/core/base/sjson"
 	"msime/core/base/storage"
 	"msime/core/netx"
+	"msime/core/prefs"
 	"msime/core/resources"
 )
 
@@ -178,7 +179,11 @@ func dictionaryUpdateContext(state string, options dictionaryHostOptions, baseli
 	for _, group := range onDemand {
 		names = append(names, group...)
 	}
-	return resources.DictionaryUpdateContext{StateRoot: state, Resources: options.Resources, Baseline: baseline, Languages: languages, Format: 1, OnDemand: names}
+	mirrors := []string{}
+	if mirror := options.Preferences.VoiceInput.ASRModelMirror; mirror != "" && prefs.ValidModelMirror(mirror) {
+		mirrors = append(mirrors, mirror)
+	}
+	return resources.DictionaryUpdateContext{StateRoot: state, Resources: options.Resources, Baseline: baseline, Languages: languages, Format: 1, OnDemand: names, Mirrors: mirrors}
 }
 
 func dictionaryRunAutomaticUpdate(update resources.DictionaryUpdateContext, network *netx.Service) {
