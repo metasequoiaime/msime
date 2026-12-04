@@ -32,9 +32,11 @@ final class ImePanelLayout {
      *
      * @param reservedRows 候选行要为释义和提示多留的行数（{@link CandidateTranslationPolicy#reservedRows}）
      * @param readingRowReserved 读音行要预留（{@link SpellingEditorPolicy#reserveHeader}）
+     * @param entryReadingRow 英文键盘：进入它的那副中文键盘从空闲起留读音行，顶栏照它留出这一截
      * @param inlineAutofill 自动填充那一行；API 30 以下为 null
      */
-    void applyTopBand(int reservedRows, boolean readingRowReserved, ImeInlineAutofill inlineAutofill) {
+    void applyTopBand(int reservedRows, boolean readingRowReserved, boolean entryReadingRow,
+                      ImeInlineAutofill inlineAutofill) {
         if (s.candidateLine == null) return;
         boolean customSize = s.localSettings != null && s.localSettings.has(AndroidLocalSettings.TOOLBAR_SIZE_PERCENT);
         int sizePercent = customSize ? s.localSettings.integer(AndroidLocalSettings.TOOLBAR_SIZE_PERCENT) : 100;
@@ -47,7 +49,9 @@ final class ImePanelLayout {
             // 同一状态下「候选栏大小」为 100% 时的设计行高：读音行可见时只取候选行，按钮和图标不因标题出现而改变比例。
             s.pixels(CandidateStripHeightPolicy.designHeightDp(reservedRows)),
             customSize ? s.pixels(ToolbarSizePolicy.heightDp(sizePercent)) : 0,
-            idleRowVisible, ViewPolicy.isVisible(s.candidateLine)));
+            idleRowVisible, ViewPolicy.isVisible(s.candidateLine)),
+            PanelGeometry.BandFloor.of(s.candidateScalePercent, DimensionPolicy.density(s),
+                entryReadingRow ? readingRowPx(true) : 0));
         ViewPolicy.setFixedHeight(s.candidateLine, band.candidateLine());
         if (s.candidateHeader != null) ViewPolicy.setFixedHeight(s.candidateHeader, band.readingRow());
         if (s.shortcutToolbar != null) ViewPolicy.setFixedHeight(s.shortcutToolbar, band.idleRow());
@@ -59,7 +63,7 @@ final class ImePanelLayout {
     }
 
     /**
-     * 读音行至少是设计的 14 dp，读音字号放不下时按读音文字的实际高度加上和候选行之间的间距加高（{@link ReadingRowPolicy}）。「清除」等按钮的字号和字体留白可能比读音大，也一起量；收起时仍预留同一行高，避免输入时键盘跳动。
+     * 读音行至少是设计的 14 dp，读音字号放不下时按读音文字的实际高度加上和候选行之间的间距加高（{@link ReadingRowPolicy}）。读音行里按钮（「×」「漢」等）的字号和字体留白可能比读音大，也一起量；收起时仍预留同一行高，避免输入时键盘跳动。
      */
     private int readingRowPx(boolean reserved) {
         if (!reserved) return 0;

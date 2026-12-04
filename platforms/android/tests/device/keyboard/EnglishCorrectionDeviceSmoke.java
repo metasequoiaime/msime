@@ -118,7 +118,9 @@ public final class EnglishCorrectionDeviceSmoke extends DeviceSmoke {
             expect("correction-no-suggestions", "hello");
             awaitGone(describedPrefix("粘贴最近复制的内容："));
             awaitGone(describedPrefix("英文建议 "));
-            await(described("清除当前英文单词"));
+            // 候选行没有内容，顶栏仍是工具栏；英文不留读音行，「清除」不再出现（#12124）。
+            await(described("键盘快捷栏"));
+            awaitGone(described("清除当前英文单词"));
             stage = "password does not rewrite the typed word";
             clear("correction-password");
             typeWord("languge");

@@ -10,7 +10,7 @@ public final class SpellingEditorPolicy {
     }
 
     /**
-     * 屏幕上这副键盘是否从空闲起就预留读音行：只有 14/18 键，它们的拼音条长在读音行上，打字时这一行一定出现，空闲时也留着，键盘不跳。九键和 26 键一样，拼写写进输入框，读音行只按内容出现（{@link #reserveHeader}）。英文键盘屏幕上是 26 键，所以不预留，从哪副中文键盘切来都一样；中文和其他语言键盘之间的高度规则另行处理。
+     * 屏幕上这副键盘是否从空闲起就预留读音行：只有 14/18 键，它们的拼音条长在读音行上，打字时这一行一定出现，空闲时也留着，键盘不跳。九键和 26 键一样，拼写写进输入框，读音行只按内容出现（{@link #reserveHeader}）。英文键盘不走这里，见 {@link #reserveEnglishHeader}。
      */
     public static boolean keyboardReadingRow(int displayedLayout) {
         return KeyboardLayout.drawsLetterGrid(displayedLayout);
@@ -23,6 +23,15 @@ public final class SpellingEditorPolicy {
             || scheme == InputSchemeTraits.CANTONESE;
         if (!spellingScheme || keyboardSpelling) return true;
         return hasText(status) || !idle && (hasText(spelling) || actions);
+    }
+
+    /**
+     * 英文键盘的读音行只留给常驻的模式标签（准备中、仅直接输入）：单词写在输入框里，打字时读音行不出现，面板不随每个词的第一个字母升高、上屏后落回。
+     *
+     * @param modeLabel 常驻的模式标签；正常状态下为空
+     */
+    public static boolean reserveEnglishHeader(CharSequence modeLabel) {
+        return hasText(modeLabel);
     }
 
     private static boolean hasText(CharSequence text) {

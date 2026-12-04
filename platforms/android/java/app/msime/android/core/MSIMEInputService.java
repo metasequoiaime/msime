@@ -327,9 +327,7 @@ public final class MSIMEInputService extends InputMethodService {
     private String englishSuggestionPrefix = "";
     /** 第二行是否为纠错；等待查询时只显示原文，点它仍按拒绝纠错处理。 */
     private boolean englishSuggestionCorrected;
-    private String clearableEnglishWord = "";
-    private int clearableEnglishCursor = -1;
-    private InputConnection clearableEnglishConnection;
+    private String typedEnglishWord = "";
     /** 英文直输一次按键或一次选区回报里，光标位置和光标前后文每样只跨进程读一次，见 EditorReadCache。 */
     private final EditorReadCache editorReads = new EditorReadCache();
     /** 大于 0 时 render() 只记下要画，最外层的 endRenderBatch 再画一次，见 beginRenderBatch。 */
@@ -351,6 +349,8 @@ public final class MSIMEInputService extends InputMethodService {
     boolean candidateCloudBadge = true;
     String candidateAiBadgeStyle = CandidateSourceMark.ROBOT;
     private boolean spellingHeaderReserved = true;
+    /** 英文键盘：进入它的那副中文键盘从空闲起留读音行（14/18 键，或拼音显示在键盘上），英文键盘的顶栏照它留出这一截（{@link PanelGeometry#topBand}）。 */
+    private boolean englishEntryReadingRow;
     CandidateAppearance.Palette candidateAppearance =
         CandidateAppearance.fromSkin(KeyboardSkin.system(false));
     int touchKeySpacingTenths = KeyboardSpacingPolicy.DEFAULT_KEY_SPACING_TENTHS;
@@ -4336,8 +4336,8 @@ public final class MSIMEInputService extends InputMethodService {
         return EnglishSuggestionPolicy.currentWord(editorTextBeforeCursor());
     }
 
-    /** 只清除完整的当前英文词，不跨选区、词中光标或被截断的前文。 */
-    private String clearableEnglishWord() {
+    /** 英文直输时光标前完整的当前词，不跨选区、词中光标或被截断的前文；整行是否空闲（render 的 idle）看它，它是无建议框里用户开始打字的唯一信号（#10479）。 */
+    private String typedEnglishWord() {
         if (!directEnglishActive() || EditorPolicy.password(editorInputType)
                 || !EditorPolicy.useEngine(editorInputType) || quickDeleteCursor(connection) < 0) return "";
         String word = englishWordBeforeCursor();
@@ -4390,31 +4390,16 @@ public final class MSIMEInputService extends InputMethodService {
         command(3);
     }
 
-    /** 复用本地模式的取消入口；英文直输必须核对编辑器，再删当前词。 */
-    void clearCurrentInput() {
-        if (!directEnglishActive()) {
-            command(3);
-            return;
-        }
-        String word = clearableEnglishWord;
-        if (word.isEmpty() || connection != clearableEnglishConnection
-                || clearableEnglishCursor != quickDeleteCursor(connection)
-                || !word.equals(clearableEnglishWord())) {
-            render();
-            return;
-        }
-        clearEnglishSuggestions();
-        deleteBeforeCursor(word.length());
-        render();
+    /** 读音行的「×」：取消组字，退出本地模式。 */
+    void exitLocalMode() {
+        command(3);
     }
 
-    private void refreshEnglishClearButton() {
+    /** 英文当前词变了就重画：整行空闲与否跟着它变（{@link #typedEnglishWord()}）。 */
+    private void refreshTypedEnglishWord() {
         editorReads.open();
         try {
-            String word = clearableEnglishWord();
-            if (!clearableEnglishWord.equals(word) || (!word.isEmpty()
-                    && (clearableEnglishCursor != quickDeleteCursor(connection)
-                        || clearableEnglishConnection != connection))) render();
+            if (!typedEnglishWord.equals(typedEnglishWord())) render();
         } finally {
             editorReads.close();
         }
@@ -5268,7 +5253,7 @@ public final class MSIMEInputService extends InputMethodService {
             candidateHintRows.rows(this, candidatePronunciations, (wubiCodeHint ? 1 : 0)
                 | (candidateEnglishGloss || candidateTranslationsEnabled ? 2 : 0)
                 | (candidatePronunciationVisible() ? 4 : 0) | (koreanHanjaRows() ? 8 : 0)));
-        imePanelLayout.applyTopBand(reserved, spellingHeaderReserved, inlineAutofill);
+        imePanelLayout.applyTopBand(reserved, spellingHeaderReserved, englishEntryReadingRow, inlineAutofill);
     }
 
     void fail(Throwable error) {
@@ -5696,11 +5681,11 @@ public final class MSIMEInputService extends InputMethodService {
         if (englishNineKeyActive() && session != 0) command(2);
         commitText(fullWidthOutput(String.valueOf((char) value)));
         if (directEnglishActive()) {
-            // 上屏之后不再写编辑器：候选条、清除键和它们要求的那次重画共用一次读取，只画一次。
+            // 上屏之后不再写编辑器：候选条、当前词和它们要求的那次重画共用一次读取，只画一次。
             beginEditorEvent();
             try {
                 refreshEnglishSuggestions();
-                refreshEnglishClearButton();
+                refreshTypedEnglishWord();
             } finally {
                 endEditorEvent();
             }
@@ -6533,7 +6518,7 @@ public final class MSIMEInputService extends InputMethodService {
             updateAutomaticCapitalization(shouldRender);
             if (directEnglishActive()) {
                 refreshEnglishSuggestions();
-                refreshEnglishClearButton();
+                refreshTypedEnglishWord();
             } else {
                 clearEnglishSuggestions();
                 if (shouldRender) render();
@@ -7118,7 +7103,7 @@ public final class MSIMEInputService extends InputMethodService {
             boolean letterCaseChanged = updateAutomaticCapitalization(false);
             if (directEnglishActive()) {
                 refreshEnglishSuggestions();
-                refreshEnglishClearButton();
+                refreshTypedEnglishWord();
             }
             if (english && (!renderedEcho || letterCaseChanged || englishSuggestions != shownSuggestions
                     || !englishSuggestionPrefix.equals(shownSuggestionPrefix))) render();
@@ -12815,20 +12800,18 @@ public final class MSIMEInputService extends InputMethodService {
         JSONArray visibleCandidates = view == null ? null : view.optJSONArray("candidates");
         editorReads.open();
         try {
-            clearableEnglishWord = clearableEnglishWord();
-            clearableEnglishCursor = clearableEnglishWord.isEmpty() ? -1 : quickDeleteCursor(connection);
+            typedEnglishWord = typedEnglishWord();
         } finally {
             editorReads.close();
         }
-        clearableEnglishConnection = clearableEnglishWord.isEmpty() ? null : connection;
-        boolean hasEnglishWord = !clearableEnglishWord.isEmpty();
+        boolean hasEnglishWord = !typedEnglishWord.isEmpty();
         boolean hasEnglishSuggestions = englishSuggestionsActive() && !englishSuggestions.isEmpty();
         boolean handwriting = handwritingActive();
         boolean hasHandwritingResults = handwriting && !handwritingResults.isEmpty()
             && handwritingCandidateToken != null;
         boolean hasEmailSuffixes = imeEmailSuffixes.active();
         boolean hasNineKeyPunctuation = imeNineKeyQuickPunctuation.active();
-        // 候选栏是否没有东西可显示：英文直输的当前词只在读音行给「清除」，候选行没有内容，此时照常换回工具栏（#10479）。
+        // 候选栏是否没有东西可显示：英文直输的当前词本身不进候选行，没有建议时照常换回工具栏（#10479）。
         boolean candidateIdle = view == null || (InputViewValuePolicy.editingText(view).isEmpty()
             && "none".equals(InputViewValuePolicy.textOr(view, "local_mode", "none"))
             && (visibleCandidates == null || visibleCandidates.length() == 0)
@@ -12836,7 +12819,7 @@ public final class MSIMEInputService extends InputMethodService {
             && !hasEmailSuffixes
             && !hasNineKeyPunctuation
             && !hasHandwritingResults);
-        // 整行空闲：另要求没有可清除的英文当前词，读音行和读音标题按它决定，「清除」留在工具栏上方的读音行里。
+        // 整行空闲：另要求没有英文当前词，收起「最近复制」、自动填充建议和读音标题按它决定。
         boolean idle = candidateIdle && !hasEnglishWord;
         if (preedit != null) {
             // 读音的字号由 ImeStyler.applySkin 在 render 末尾统一设置，这里不再另设一份。
@@ -12917,10 +12900,8 @@ public final class MSIMEInputService extends InputMethodService {
         if (exitLocalModeButton != null) {
             boolean localModeActive = view != null
                 && !"none".equals(InputViewValuePolicy.textOr(view, "local_mode", "none"));
-            ViewPolicy.setVisible(exitLocalModeButton, localModeActive || hasEnglishWord);
-            ViewPolicy.setEnabled(exitLocalModeButton, hasEnglishWord || (localModeActive && session != 0));
-            exitLocalModeButton.setText(hasEnglishWord ? "清除" : "×");
-            exitLocalModeButton.setContentDescription(hasEnglishWord ? "清除当前英文单词" : "退出本地模式");
+            ViewPolicy.setVisible(exitLocalModeButton, localModeActive);
+            ViewPolicy.setEnabled(exitLocalModeButton, localModeActive && session != 0);
             // render 末尾的 applySkin() 遍历统一设置这个按钮的样式。
         }
         if (hanjaButton != null) {
@@ -12954,12 +12935,18 @@ public final class MSIMEInputService extends InputMethodService {
         }
         if (candidateHeader != null) {
             boolean modeLabel = !message.isEmpty();
-            spellingHeaderReserved = SpellingEditorPolicy.reserveHeader(spellingEditorEnabled,
+            // 英文键盘的单词写在输入框里，读音行只留给常驻的模式标签（SpellingEditorPolicy.reserveEnglishHeader）。
+            spellingHeaderReserved = dedicatedEnglish ? SpellingEditorPolicy.reserveEnglishHeader(message)
+                : SpellingEditorPolicy.reserveHeader(spellingEditorEnabled, toolbarScheme(),
+                    CandidatePreeditStylePolicy.keepsSpellingOnKeyboard(spellingPosition)
+                        || SpellingEditorPolicy.keyboardReadingRow(displayedTouchLayout(view)), idle,
+                    preedit == null ? "" : preedit.getText(),
+                    status == null || idle && !modeLabel ? "" : status.getText(),
+                    ViewPolicy.isVisible(exitLocalModeButton) || ViewPolicy.isVisible(hanjaButton));
+            // 中文键面只在中文时记进 touchLayoutHint，英文时它就是进入英文键盘的那副键盘。
+            englishEntryReadingRow = dedicatedEnglish && SpellingEditorPolicy.reserveHeader(spellingEditorEnabled,
                 toolbarScheme(), CandidatePreeditStylePolicy.keepsSpellingOnKeyboard(spellingPosition)
-                    || SpellingEditorPolicy.keyboardReadingRow(displayedTouchLayout(view)), idle,
-                preedit == null ? "" : preedit.getText(),
-                status == null || idle && !modeLabel ? "" : status.getText(),
-                ViewPolicy.isVisible(exitLocalModeButton) || ViewPolicy.isVisible(hanjaButton));
+                    || SpellingEditorPolicy.keyboardReadingRow(touchLayoutHint()), true, "", "", false);
             // 空闲时这一行只给常驻的模式标签（直接输入、准备中）：简繁切换、设置保存、同步重试、Shift 这类一闪而过的提示若也占这一行，每次出现和消失都把整副键盘顶上去又落回来。临时提示只在失败时以 Toast 说出来。
             ViewPolicy.setVisible(candidateHeader, !hasDiagnostic && spellingHeaderReserved && (!idle || modeLabel));
             if (idle && !modeLabel) announceIdleNotice(preferencesNotice);

@@ -65,4 +65,4 @@ Android 键盘面板的高度没有一处算出来，是三处分别写进视图
   - 模拟器 API 35、29、28 上对比改前改后：14 种布局、10 组设置，空闲和组字，外加 API 35 横屏，共 136 组，`keyboardSurface` 下每个可见视图的纵向位置和高度逐像素相同。
   - 每次 `render()` 耗时的中位数，打「beijingshi」加空格，两版交替各测 3 轮：API 35 1760 → 1641 µs，API 29 2535 → 2322 µs，API 28 2675 → 2718 µs。API 28 那一项在改前自己各轮的波动范围（2446–2839 µs）之内。
   - 没覆盖到：真正的释义行（需要翻译目标）、手势导航下的键盘底栏（模拟器用三键导航）、分离键盘、设置之间的组合、API 29 和 28 的横屏。没有上真机。
-- **相关笔记**：读音行高度和字体留白的规则见 [读音字号](../bug-fix/2026-10-09-android-reading-font-size.md)；高度调整的封顶见 [键盘高度范围](../feature/2026-10-08-android-keyboard-height-range.md)；底行分摊见 [底行等高](../feature/2026-10-10-android-equal-bottom-row.md)。
+- **相关笔记**：顶栏的最低高度和英文键盘跟随进入它的中文键盘见 [顶栏最低高度](../feature/2026-12-04-android-top-band-minimum.md)；读音行高度和字体留白的规则见 [读音字号](../bug-fix/2026-10-09-android-reading-font-size.md)；高度调整的封顶见 [键盘高度范围](../feature/2026-10-08-android-keyboard-height-range.md)；底行分摊见 [底行等高](../feature/2026-10-10-android-equal-bottom-row.md)。

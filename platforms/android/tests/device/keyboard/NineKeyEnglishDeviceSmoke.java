@@ -125,32 +125,14 @@ public final class NineKeyEnglishDeviceSmoke extends DeviceSmoke {
             await(field("msime-test-plain").and(node -> node.getText() != null
                 && node.getText().toString().equalsIgnoreCase("ok11、,")));
 
-            stage = "英文清除只删除当前词并保留前后文本";
+            // #12124：英文键盘不留读音行，打字时不出现「英文输入」和「清除」（#9174 的入口随之去掉），删词用退格及其左滑、上滑。
+            stage = "英文打字不显示清除";
             setEditorText("alpha  tail", 6, 6);
-            awaitGone(described("清除当前英文单词"));
             typeWord("languge");
-            await(described("清除当前英文单词"));
-            // 在纠错尚可能回包时清除，不先点原文或采用建议。
-            tap(described("清除当前英文单词"));
-            expectEditorText("alpha  tail");
+            expectEditorText("alpha languge tail");
             awaitGone(described("清除当前英文单词"));
-            SystemClock.sleep(750);
-            awaitGone(describedPrefix("英文建议 "));
-            expectEditorText("alpha  tail");
 
-            stage = "清除后继续英文输入和选区保护";
-            typeWord("sample");
-            expectEditorText("alpha sample tail");
-            await(described("清除当前英文单词"));
-            setEditorSelection(8, 8);
-            awaitGone(described("清除当前英文单词"));
-            setEditorSelection(6, 12);
-            awaitGone(described("清除当前英文单词"));
-            setEditorSelection(12, 12);
-            tap(described("清除当前英文单词"));
-            expectEditorText("alpha  tail");
-
-            // #10479：没有补全的词点原文只收起建议，词仍在光标前；候选行没有内容时换回工具栏，「清除」留在读音行里照常可用。
+            // #10479：没有补全的词点原文只收起建议，词仍在光标前；候选行没有内容时换回工具栏。
             stage = "无补全的词点原文后恢复工具栏";
             setEditorText("alpha  tail", 6, 6);
             typeWord("qzxjvkqzxj");
@@ -160,53 +142,13 @@ public final class NineKeyEnglishDeviceSmoke extends DeviceSmoke {
             awaitGone(describedPrefix("英文建议 "));
             await(described("键盘快捷栏"));
             awaitGone(described("展开候选"));
-            tap(described("清除当前英文单词"));
-            expectEditorText("alpha  tail");
-            awaitGone(described("清除当前英文单词"));
-            await(described("键盘快捷栏"));
-
-            stage = "全角字母与撇号仍按当前词清除";
-            setEditorText("alpha ｓａｍｐｌｅ tail", 12, 12);
-            tap(described("清除当前英文单词"));
-            expectEditorText("alpha  tail");
-            setEditorText("alpha can't tail", 11, 11);
-            tap(described("清除当前英文单词"));
-            expectEditorText("alpha  tail");
-
-            stage = "截断的长词不提供清除";
-            char[] longWord = new char[129];
-            java.util.Arrays.fill(longWord, 'x');
-            setEditorText(new String(longWord), 129, 129);
             awaitGone(described("清除当前英文单词"));
 
-            stage = "单词边界和中文模式不提供英文清除";
-            setEditorText("alpha ", 6, 6);
-            awaitGone(described("清除当前英文单词"));
-            stage = "切回中文时隐藏英文清除";
+            // 切回中文九键收尾：模式按全局记忆，留在英文会带进后面的套件。
+            stage = "切回中文九键";
             tap(key("英"));
             await(key("中"));
             await(key("ABC"));
-            tap(key("MNO"));
-            awaitGone(described("清除当前英文单词"));
-
-            stage = "关闭英文建议后仍可清除当前词";
-            base.put("english_suggestions", false);
-            publish(preferences, new JSONObject().put("format_version", 1)
-                .put("revision", revision + 2).put("preferences", base).toString()
-                .getBytes(StandardCharsets.UTF_8));
-            restartIme();
-            openEditor();
-            tap(field("msime-test-plain"));
-            if (await(key("中").or(key("英"))).getText().toString().equals("中")) tap(key("中"));
-            setEditorText("alpha  tail", 6, 6);
-            typeWord("sample");
-            tap(described("清除当前英文单词"));
-            expectEditorText("alpha  tail");
-            awaitGone(describedPrefix("英文建议 "));
-
-            stage = "密码框不提供当前英文词清除";
-            tap(field("msime-test-password"));
-            awaitGone(described("清除当前英文单词"));
         } finally {
             shellDiscard("am start -W -n app.msime.android/app.msime.android.home.HomeActivity");
             if (original == null) Files.deleteIfExists(preferences.toPath());
