@@ -423,6 +423,10 @@ jobs:
       - name: Unit tests for msime-input-runtime
         if: ${{ needs.changes.outputs.engine == 'true' }}
         run: cargo test --locked -p msime-input-runtime
+      # msime-clipboard-relay 的测试此前没有作业运行：它们对着本机的 dav-server 跑云剪贴板和词库同步的端到端流程（真实网盘那组没设环境变量时跳过），dav-server 只是它的测试依赖，升级 dav-server 的 PR（#12072）在 CI 里得不到任何信号。它跟着同一套共享路径触发，复用引擎测试的编译缓存。
+      - name: Tests for msime-clipboard-relay
+        if: ${{ needs.changes.outputs.engine == 'true' }}
+        run: cargo test --locked -p msime-clipboard-relay
       # msime-client-core 的偏好单测此前只在 Android 设备作业（build-core-test.sh）里整套运行，只改桌面或 macOS 的 PR 不触发它。2026-11-05 #10809 给 VoiceInput 加了 hotkey_global，没登记进 NOT_CREDENTIALS，every_credential_like_preference_field_is_listed 在它的 PR 上没跑，合入后每个跑设备验收的 PR 都红在这一条。偏好测试只读写临时目录，不依赖设备，所以跟着共享路径在这里跑一遍。
       - name: Preference unit tests for msime-client-core
         if: ${{ needs.changes.outputs.engine == 'true' }}

@@ -37,5 +37,9 @@ dav-server = { version = "0.12", default-features = false, features = ["memfs"] 
 # 让 `dav-server` 一次只处理一个请求（它的 MOVE 是先查后改）。
 tokio = { workspace = true, features = ["sync"] }
 
+[target.'cfg(unix)'.dev-dependencies]
+# `tests/dictionary_webdav_flow.rs` 开跑前提高打开文件数的软上限（见那里的 `raise_open_file_limit`）。
+rustix = { workspace = true, features = ["process"] }
+
 [lints]
 workspace = true
