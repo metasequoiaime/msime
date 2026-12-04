@@ -268,7 +268,7 @@ func cloudDictionaryNative(r *Request, d *Deps) []byte {
 		}
 		return answer
 	}
-	return cloudDictionaryRust(r, d.Rust)
+	return Err("snapshot_unavailable", nil)
 }
 
 func cloudDictionaryActionValid(raw []byte) bool {
