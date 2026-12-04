@@ -1283,6 +1283,37 @@ func TestAccountUploadAvatarWithoutNetworkValidatesLocallyAndDoesNotCallRust(t *
 	}
 }
 
+func TestAccountLegacyUploadAvatarWithoutNetworkUsesGoValidation(t *testing.T) {
+	legacy, directory := t.TempDir(), t.TempDir()
+	if err := account.NewFileSessionStorage(legacy, account.NativeLayout).Save(account.SavedSession{Tokens: account.Tokens{
+		AccessToken: strings.Repeat("a", 64), RefreshToken: strings.Repeat("b", 64), TokenType: "Bearer", ExpiresIn: 3600,
+		User: account.User{ID: "synthetic-user"},
+	}, ExpiresAtUnixMS: uint64(time.Now().Add(time.Hour).UnixMilli())}); err != nil {
+		t.Fatal(err)
+	}
+	imagePath := filepath.Join(t.TempDir(), "synthetic.png")
+	if err := os.WriteFile(imagePath, []byte("\x89PNG\r\n\x1a\nsynthetic"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	fallback := &accountRustRecorder{}
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + directory + `","legacy_directory":"` + legacy + `","action":{"operation":"upload_avatar","path":"` + imagePath + `"}}`)}, &Deps{Rust: fallback})
+	if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
+		t.Fatalf("valid response=%s rust=%v", raw, fallback.called)
+	}
+	if _, err := account.NewFileSessionStorage(directory, account.NativeLayout).Load(); err != nil {
+		t.Fatalf("adopted session missing: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(legacy, account.AccountSessionFile)); !os.IsNotExist(err) {
+		t.Fatalf("legacy session remains: %v", err)
+	}
+
+	fallback = &accountRustRecorder{}
+	raw = accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + t.TempDir() + `","legacy_directory":"` + t.TempDir() + `","action":{"operation":"upload_avatar","path":"relative.png"}}`)}, &Deps{Rust: fallback})
+	if string(raw) != `{"error":"account_invalid","ok":false}` || fallback.called {
+		t.Fatalf("invalid response=%s rust=%v", raw, fallback.called)
+	}
+}
+
 func TestAccountForgetWithoutNetworkDoesNotUseRust(t *testing.T) {
 	directory := t.TempDir()
 	fallback := &accountRustRecorder{}
