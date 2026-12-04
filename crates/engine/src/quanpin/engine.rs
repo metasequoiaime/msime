@@ -224,8 +224,12 @@ impl QuanpinEngine {
     }
 
     /// 打开键盘句子模型重排（`SentenceAssociationOptions::neural_keyboard`）时加载模型。
-    pub fn set_sentence_association(&mut self, options: crate::types::SentenceAssociationOptions) {
-        self.dictionary.set_sentence_association(options);
+    /// 给的是引用：选项没变时不再复制一份。混输每次候选查询都会同步一次，这条路径按分配次数计预算。
+    pub fn set_sentence_association_ref(
+        &mut self,
+        options: &crate::types::SentenceAssociationOptions,
+    ) {
+        self.dictionary.set_sentence_association_ref(options);
     }
 
     /// 神经重排依赖的上文语境。

@@ -308,9 +308,13 @@ impl DictionaryComposer {
         context: &str,
     ) {
         if let Some(chinese) = &mut self.chinese {
-            chinese.set_sentence_association(association.clone());
+            chinese.set_sentence_association_ref(association);
             chinese.set_sentence_scorer(scorer);
-            chinese.set_rescoring_context(context);
+            // 没有重排模型时上文语境不会被读到，不必为它复制一份字符串：混输每次候选
+            // 查询都会同步一次，这条路径按分配次数计预算（`session::tests` 的 preedit 用例）。
+            if association.neural_keyboard || scorer.0.is_some() {
+                chinese.set_rescoring_context(context);
+            }
         }
     }
 

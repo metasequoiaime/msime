@@ -896,6 +896,15 @@ impl QuanpinDictionary {
         self.reset_cache();
     }
 
+    /// 同上，但调用方给的是引用：内容没变时不再复制一份。混输每次候选查询都会同步一次，
+    /// `session::tests` 的 preedit 用例按分配次数盯这条路径。
+    pub fn set_sentence_association_ref(&mut self, options: &SentenceAssociationOptions) {
+        if self.sentence_association == *options {
+            return;
+        }
+        self.set_sentence_association(options.clone());
+    }
+
     /// Keeps the part of the committed text the rerankers read; while they run it is part of every series slot (`series_slot`).
     pub fn set_rescoring_context(&mut self, context: &str) {
         // The models only ever see the last `CONTEXT_CHARACTERS`, so committed text beyond that window changes nothing.

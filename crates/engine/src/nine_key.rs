@@ -709,7 +709,7 @@ impl NineKeySession {
             .unwrap_or(0)
             .max(self.locked_length());
         let segment = &self.digits[start..end];
-        if segment.len() % 2 == 0 {
+        if segment.len().is_multiple_of(2) {
             return false;
         }
         segment

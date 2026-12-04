@@ -715,17 +715,22 @@ impl InputSession {
             return None;
         }
         let shuangpin = matches!(scheme, SchemeType::Shuangpin).then(|| self.shuangpin_profile());
-        let request = self.engine.request();
-        let input = request.raw_input.clone();
-        let cases = request.raw_input_with_cases.clone();
+        // 借用两个字段而不是整个 `self`：`convert_with_cases` 要的可变借用落在 `multilingual` 上，
+        // 输入串直接借 `engine` 里已经准备好的那份，不复制——这几个用例按分配次数盯着这条路径。
+        let engine = &self.engine;
         let multilingual = self.multilingual.as_mut()?;
+        let request = engine.request();
         // 中文段重排复用 26 键全拼的键盘句子模型与上文语境。
         multilingual.set_chinese_rerank(
             &request.sentence_association,
             &request.sentence_scorer,
             &request.rescoring_context,
         );
-        multilingual.convert_with_cases(&input, &cases, shuangpin)
+        multilingual.convert_with_cases(
+            &request.raw_input,
+            &request.raw_input_with_cases,
+            shuangpin,
+        )
     }
 
     /// 完整中文解释在前，混合路径作为备选；已有同文行保留自己的来源。
