@@ -3408,6 +3408,17 @@ int main(int argc, char **argv)
         assert(bitmap);
         [glossed cacheDisplayInRect:glossed.bounds toBitmapImageRep:bitmap];
 
+        // 英文候选的中文释义也跟随繁体输出和所选变体转换。
+        appearance.traditionalOutput = YES;
+        appearance.traditionalChineseVariant = 0;
+        wideView[@"script_conversion"] = @YES;
+        wideView[@"candidates"] = @[@{ @"text": @"apple", @"translation": @"苹果", @"highlighted": @YES }];
+        [controller setValue:[wideView copy] forKey:@"view"];
+        [controller renderCandidates];
+        assert([CandidateButton(panel.contentView, 0).translation isEqual:@"蘋果"]);
+        appearance.traditionalOutput = NO;
+        [wideView removeObjectForKey:@"script_conversion"];
+
         // A Korean Hanja row shows only the Hanja on its line. Its 훈음 is drawn on the gloss line under it whatever the translation switches say, never as `translation`, which is what the gloss chords commit; the tooltip and accessibility label keep it apart from the Hanja.
         appearance.vertical = NO;
         appearance.candidateTranslations = NO;
