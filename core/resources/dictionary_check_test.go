@@ -133,6 +133,18 @@ func TestDictionaryFetchPartialRestartsWhenSourceIgnoresRange(t *testing.T) {
 	}
 }
 
+func TestCheckDictionaryUpdateCancellationLeavesStatusCancelled(t *testing.T) {
+	root := t.TempDir()
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	fetch := func(context.Context, string) (io.ReadCloser, error) { return nil, context.Canceled }
+	baseline := ResourceSet{SourceCommit: strings.Repeat("a", 40), Artifacts: []Artifact{{Name: "synthetic.db", URL: "https://example.test/synthetic.db", SHA256: strings.Repeat("b", 64), Size: 1}}}
+	status, err := CheckDictionaryUpdate(ctx, DictionaryUpdateContext{StateRoot: root, Baseline: baseline, Format: 1, Fetch: fetch}, false)
+	if err != nil || status.Phase != "cancelled" || status.Error != nil {
+		t.Fatalf("status=%+v err=%v", status, err)
+	}
+}
+
 func TestCleanupRetainedDictionaryGenerationsRemovesUnreferencedVersions(t *testing.T) {
 	state := t.TempDir()
 	generations := filepath.Join(state, "dictionary-updates", "generations")

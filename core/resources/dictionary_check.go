@@ -61,6 +61,7 @@ var (
 	ErrDictionaryUpdateIntegrity    = errors.New("dictionary_update_integrity")
 	ErrDictionaryUpdateIncompatible = errors.New("dictionary_update_incompatible")
 	ErrDictionaryUpdateStorage      = errors.New("dictionary_update_storage")
+	ErrDictionaryUpdateCancelled    = errors.New("dictionary_update_cancelled")
 )
 
 type dictionaryUpdateRelease struct {
@@ -148,6 +149,12 @@ func CheckDictionaryUpdate(ctx context.Context, update DictionaryUpdateContext, 
 	}
 	result, err := dictionaryPerformUpdate(ctx, update, status)
 	if err != nil {
+		if errors.Is(err, ErrDictionaryUpdateCancelled) {
+			result.Phase = "cancelled"
+			result.Error = nil
+			_ = writeDictionaryUpdateStatus(folder, result)
+			return result, nil
+		}
 		code := err.Error()
 		result.Phase = "failed"
 		result.Error = &code
@@ -308,6 +315,9 @@ func readDictionaryUpdateInstalled(state string) (*dictionaryUpdateInstalled, bo
 func dictionaryPerformUpdate(ctx context.Context, update DictionaryUpdateContext, status DictionaryUpdateStatus) (DictionaryUpdateStatus, error) {
 	api, err := dictionaryFetchBytes(ctx, update.Fetch, dictionaryReleaseAPI, 16*1024*1024)
 	if err != nil {
+		if errors.Is(err, ErrDictionaryUpdateCancelled) {
+			return status, err
+		}
 		return status, ErrDictionaryUpdateNetwork
 	}
 	var releases []dictionaryUpdateRelease
@@ -396,12 +406,21 @@ func dictionaryAsset(release dictionaryUpdateRelease, name string) (Artifact, er
 }
 
 func dictionaryFetchBytes(ctx context.Context, fetch DictionaryUpdateFetch, url string, limit uint64) ([]byte, error) {
+	if ctx.Err() != nil {
+		return nil, ErrDictionaryUpdateCancelled
+	}
 	body, err := fetch(ctx, url)
 	if err != nil {
+		if ctx.Err() != nil {
+			return nil, ErrDictionaryUpdateCancelled
+		}
 		return nil, err
 	}
 	defer body.Close()
 	data, err := io.ReadAll(io.LimitReader(body, int64(limit)+1))
+	if ctx.Err() != nil {
+		return nil, ErrDictionaryUpdateCancelled
+	}
 	if err != nil || uint64(len(data)) > limit {
 		return nil, ErrDictionaryUpdateNetwork
 	}
@@ -417,6 +436,9 @@ func dictionaryFetchVerified(ctx context.Context, fetch DictionaryUpdateFetch, a
 	}
 	urls = append(urls, "https://dl.msime.app/gh/"+artifact.URL, artifact.URL)
 	for _, url := range urls {
+		if ctx.Err() != nil {
+			return nil, ErrDictionaryUpdateCancelled
+		}
 		data, err := dictionaryFetchBytes(ctx, fetch, url, artifact.Size)
 		if err != nil {
 			continue
@@ -673,6 +695,9 @@ func dictionaryFetchPartial(ctx context.Context, update DictionaryUpdateContext,
 	}
 	urls = append(urls, "https://dl.msime.app/gh/"+artifact.URL, artifact.URL)
 	for _, url := range urls {
+		if ctx.Err() != nil {
+			return nil, ErrDictionaryUpdateCancelled
+		}
 		offset := uint64(len(data))
 		var body io.ReadCloser
 		var ranged bool
