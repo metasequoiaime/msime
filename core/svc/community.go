@@ -123,7 +123,7 @@ func communityCall(r *Request, d *Deps) []byte {
 			return Err("community_invalid", nil)
 		}
 		if action.Kind == plugins.Script && d.ScriptModuleValidator == nil {
-			return communityRustBoundary(r, d)
+			return Err("engine_unavailable", nil)
 		}
 	}
 	var packed *plugins.PackedPlugin
