@@ -124,13 +124,14 @@ public final class KeyFaceTemplates {
      */
     public static final KeyFaceTemplate BOTTOM_COMMA = new KeyFaceTemplate("bottom-comma", letterCornerSlots(),
         KeyboardTypographyPolicy.KEY_CAP_HORIZONTAL_PADDING_DP, 1, 0, false, LETTER_MAX_SHRINK, LETTER_STRATEGIES, null,
-        new KeyFaceTemplate.Glyphs(Map.of("，", 1.3f, ",", 1.3f, ".", 1.3f, "、", 1.3f), 0.1f));
+        FullWidthPunctuationGlyphs.MAIN);
 
     /**
      * 底行的句号键：设计 22 sp，主标签以逗号键为上限；句号沿用字体里的大小和基线位置（按内容域里汉字参照的墨迹居中，见 {@link BottomRowKeyFaceDomains#period}），放大居中会像圆圈。手写底行右上角是叹号。
      */
     public static final KeyFaceTemplate BOTTOM_PERIOD = new KeyFaceTemplate("bottom-period", letterCornerSlots(),
-        KeyboardTypographyPolicy.KEY_CAP_HORIZONTAL_PADDING_DP, 1, 0, false, LETTER_MAX_SHRINK, LETTER_STRATEGIES);
+        KeyboardTypographyPolicy.KEY_CAP_HORIZONTAL_PADDING_DP, 1, 0, false, LETTER_MAX_SHRINK, LETTER_STRATEGIES,
+        null, FullWidthPunctuationGlyphs.MAIN);
 
     private static Map<KeyFaceSlot, KeyFaceTemplate.SlotSpec> letterCornerSlots() {
         Map<KeyFaceSlot, KeyFaceTemplate.SlotSpec> slots = mainOnly(LETTER);
@@ -215,16 +216,12 @@ public final class KeyFaceTemplates {
     public static final KeyFaceTemplate STROKES = new KeyFaceTemplate("strokes", mainOnly(LETTER),
         KeyboardTypographyPolicy.KEY_CAP_HORIZONTAL_PADDING_DP, 1, 0, false, LETTER_MAX_SHRINK, LETTER_STRATEGIES);
 
-    /** 与其他文字同组的「，」「。」「、」：按 1.3 倍画、按自己的墨迹居中、往下挪 0.1 个字号，同 {@link #SMALL_PUNCTUATION}；其余文字共用全组的基线。 */
-    static final KeyFaceTemplate.Glyphs SMALL_PUNCTUATION_ONLY = new KeyFaceTemplate.Glyphs(
-        Map.of("，", 1.3f, "。", 1.3f, "、", 1.3f), 0.1f, false);
-
     /**
-     * 笔画键盘的其他键：网格最后一行的 @#、0、句点和右列的 ！。与拼音九键的 @#、！ 同字号（设计 18 sp，{@link #NINE_LETTER}，原来是建键的默认 14 sp），主标签以笔画组为上限；「。」按自己的墨迹居中（{@link #SMALL_PUNCTUATION_ONLY}）。
+     * 笔画键盘的其他键：网格最后一行的 @#、0、句点和右列的 ！。与拼音九键的 @#、！ 同字号（设计 18 sp，{@link #NINE_LETTER}，原来是建键的默认 14 sp），主标签以笔画组为上限；全角标点按自己的墨迹居中。
      */
     public static final KeyFaceTemplate STROKE_KEYS = new KeyFaceTemplate("stroke-keys", mainOnly(NINE_LETTER),
         KeyboardTypographyPolicy.KEY_CAP_HORIZONTAL_PADDING_DP, 1, 0, false, LETTER_MAX_SHRINK, LETTER_STRATEGIES, null,
-        SMALL_PUNCTUATION_ONLY);
+        FullWidthPunctuationGlyphs.FULL_WIDTH);
 
     /** 注音九键左列一个声调键有多高时用设计字号（dp）：四行键高分成五个声调键。 */
     private static final float ZHUYIN_TONE_REFERENCE_DP =
@@ -266,13 +263,14 @@ public final class KeyFaceTemplates {
      */
     public static final KeyFaceTemplate ZHUYIN_MARKS = new KeyFaceTemplate("zhuyin-marks", mainOnly(ZHUYIN_SOUND),
         KeyboardTypographyPolicy.KEY_CAP_HORIZONTAL_PADDING_DP, 1, 0, false, LETTER_MAX_SHRINK, LETTER_STRATEGIES, null,
-        SMALL_PUNCTUATION_ONLY);
+        FullWidthPunctuationGlyphs.FULL_WIDTH);
 
     /**
      * 日语九键网格上的假名键（符号层上是数字）：与字母键同字号（设计 22 sp，原来的固定字号），按整个墨迹居中、全组共用一条基线（「、」仍落在文字的基线上，与原来一样）。矮键盘上随键高缩小，原来固定 22 sp 不缩。
      */
     public static final KeyFaceTemplate JAPANESE_KANA = new KeyFaceTemplate("japanese-kana", mainOnly(LETTER),
-        KeyboardTypographyPolicy.KEY_CAP_HORIZONTAL_PADDING_DP, 1, 0, false, LETTER_MAX_SHRINK, LETTER_STRATEGIES);
+        KeyboardTypographyPolicy.KEY_CAP_HORIZONTAL_PADDING_DP, 1, 0, false, LETTER_MAX_SHRINK, LETTER_STRATEGIES,
+        null, FullWidthPunctuationGlyphs.MAIN);
 
     /** #+= 层第一排的符号：设计 20 sp，最小 12 sp，最大 22 sp，与原来的固定 20 sp 和数字行相同。 */
     static final KeyFaceTemplate.SlotSpec LAYER_TOP = slot(20, 12, 22, 0, 255);
@@ -283,11 +281,13 @@ public final class KeyFaceTemplates {
      * #+= 层第一排的字符键：只有主标签，全排共用一条基线（按内容域的整个墨迹居中，与原来 TextView 按行盒排的效果一样，下划线、引号仍在各自的高度上，不按自己的墨迹居中）。
      */
     public static final KeyFaceTemplate LAYER_TOP_ROW = new KeyFaceTemplate("layer-top-row", mainOnly(LAYER_TOP),
-        KeyboardTypographyPolicy.KEY_CAP_HORIZONTAL_PADDING_DP, 1, 0, false, LETTER_MAX_SHRINK, LETTER_STRATEGIES);
+        KeyboardTypographyPolicy.KEY_CAP_HORIZONTAL_PADDING_DP, 1, 0, false, LETTER_MAX_SHRINK, LETTER_STRATEGIES,
+        null, FullWidthPunctuationGlyphs.MAIN);
 
     /** #+= 层其余几排和第五排补充行的字符键，同 {@link #LAYER_TOP_ROW}，字号小一号。 */
     public static final KeyFaceTemplate LAYER_CHARACTERS = new KeyFaceTemplate("layer-characters", mainOnly(LAYER_CHARACTER),
-        KeyboardTypographyPolicy.KEY_CAP_HORIZONTAL_PADDING_DP, 1, 0, false, LETTER_MAX_SHRINK, LETTER_STRATEGIES);
+        KeyboardTypographyPolicy.KEY_CAP_HORIZONTAL_PADDING_DP, 1, 0, false, LETTER_MAX_SHRINK, LETTER_STRATEGIES,
+        null, FullWidthPunctuationGlyphs.MAIN);
 
     private static Map<KeyFaceSlot, KeyFaceTemplate.SlotSpec> mainOnly(KeyFaceTemplate.SlotSpec main) {
         Map<KeyFaceSlot, KeyFaceTemplate.SlotSpec> slots = new EnumMap<>(KeyFaceSlot.class);
@@ -308,17 +308,11 @@ public final class KeyFaceTemplates {
         CORNER_TOP_DP / CORNER_SP,
         NINE_CORNER_RIGHT_DP / CORNER_SP, 255);
     /**
-     * 全角「，」「。」「、」的墨迹只占字身左下角一小块：按字号的 1.3 倍画、按自己的墨迹居中，再往下挪 0.1 个字号，与原来的 {@link CenteredGlyphSpan} 相同（它把墨迹中点放在行盒中线以下行高的 8%，行高约 1.2 个字号）。
-     */
-    static final KeyFaceTemplate.Glyphs SMALL_PUNCTUATION = new KeyFaceTemplate.Glyphs(
-        Map.of("，", 1.3f, "。", 1.3f, "、", 1.3f), 0.1f);
-
-    /**
      * 九键、笔画和数字九宫格左侧的符号栏：每格一个符号（表可自定义），按每个符号自己的墨迹居中（{@link KeyFaceTemplate.Glyphs}），字号全栏一个；大回车外框接在末尾的 ！ 右上角印 0。
      */
     public static final KeyFaceTemplate SIDE_SYMBOLS = new KeyFaceTemplate("side-symbols", sideSlots(),
         KeyboardTypographyPolicy.KEY_CAP_HORIZONTAL_PADDING_DP, 1, 0, false, LETTER_MAX_SHRINK, LETTER_STRATEGIES, null,
-        SMALL_PUNCTUATION);
+        FullWidthPunctuationGlyphs.FULL_WIDTH);
 
     private static Map<KeyFaceSlot, KeyFaceTemplate.SlotSpec> sideSlots() {
         Map<KeyFaceSlot, KeyFaceTemplate.SlotSpec> slots = new EnumMap<>(KeyFaceSlot.class);
