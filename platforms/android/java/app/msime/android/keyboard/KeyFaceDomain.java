@@ -93,9 +93,21 @@ public record KeyFaceDomain(Map<KeyFaceSlot, List<String>> texts) {
                 continue;
             }
             float width = 0, inkWidth = 0, inkTop = 0, inkBottom = 0;
+            // 右上角按墨迹居中的角标落在一个数字的位置上（KeyGlyphs#CORNER_REFERENCE）：竖直按那个数字的墨迹中线量。
+            KeyFaceMeasurer.Ink column = slot == KeyFaceSlot.TOP_RIGHT
+                ? measurer.ink(slot, KeyGlyphs.CORNER_REFERENCE, REFERENCE_PX) : null;
             for (String text : entry.getValue()) {
-                KeyFaceMeasurer.Ink ink = measurer.ink(slot, text, REFERENCE_PX);
+                KeyGlyphs.Placement placement = KeyGlyphs.place(text);
                 width = Math.max(width, measurer.advance(slot, text, REFERENCE_PX));
+                if (column != null && placement.ink()) {
+                    KeyFaceMeasurer.Ink ink = measurer.ink(slot, text, REFERENCE_PX * placement.scale());
+                    float centre = (column.top() + column.bottom()) / 2f + placement.drop(REFERENCE_PX);
+                    inkWidth = Math.max(inkWidth, ink.width());
+                    inkTop = Math.min(inkTop, centre - ink.height() / 2f);
+                    inkBottom = Math.max(inkBottom, centre + ink.height() / 2f);
+                    continue;
+                }
+                KeyFaceMeasurer.Ink ink = measurer.ink(slot, text, REFERENCE_PX);
                 inkWidth = Math.max(inkWidth, ink.width());
                 inkTop = Math.min(inkTop, ink.top());
                 inkBottom = Math.max(inkBottom, ink.bottom());

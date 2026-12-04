@@ -287,7 +287,25 @@ public final class KeyFaceSolverSmoke {
         check(checked == KeyFaceRole.values().length * 4, "每个模板都应查过：" + checked);
     }
 
+    /** 右上角按墨迹居中的角标（全角标点）按它放在一个数字的位置上时的墨迹量：墨迹中点在「0」的墨迹中线再往下挪，按放大后的墨迹。 */
+    static void cornerMarks() {
+        KeyFaceMeasurer fake = variant(false);
+        float em = KeyFaceDomain.REFERENCE_PX;
+        KeyFaceDomain.SlotMetrics corner = new KeyFaceDomain(Map.of(KeyFaceSlot.TOP_RIGHT, List.of("，"))).measure(fake, 0)
+            .get(KeyFaceSlot.TOP_RIGHT);
+        KeyFaceMeasurer.Ink digit = fake.ink(KeyFaceSlot.TOP_RIGHT, KeyGlyphs.CORNER_REFERENCE, em);
+        KeyFaceMeasurer.Ink comma = fake.ink(KeyFaceSlot.TOP_RIGHT, "，", em * KeyGlyphs.SMALL_MARK_SCALE);
+        float centre = (digit.top() + digit.bottom()) / 2f + KeyGlyphs.DROP_EM * em;
+        // 提示的上下沿照旧从基线算起（基线本身也在里面）。
+        check(near(corner.inkTop(), centre - comma.height() / 2f) && near(corner.inkBottom(), Math.max(0, centre + comma.height() / 2f)),
+            "角标里的「，」应按放在数字位置上的墨迹量：" + corner);
+        KeyFaceDomain.SlotMetrics digits = new KeyFaceDomain(Map.of(KeyFaceSlot.TOP_RIGHT, List.of("1", "?"))).measure(fake, 0)
+            .get(KeyFaceSlot.TOP_RIGHT);
+        check(near(digits.inkTop(), -0.7f * em) && near(digits.inkBottom(), 0), "数字和半角角标照旧按基线量：" + digits);
+    }
+
     public static void main(String[] args) {
+        cornerMarks();
         localeVariants();
         glyphCentring();
         registeredGlyphs();

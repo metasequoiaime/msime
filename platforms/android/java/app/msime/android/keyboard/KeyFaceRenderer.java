@@ -23,6 +23,8 @@ final class KeyFaceRenderer {
     private float mainSecondX;
     private float mainBaseline;
     private String corner = "";
+    /** 右上角提示画的字号：组的提示字号，按自己的墨迹居中的角标再乘字形表给的放大倍数。 */
+    private float cornerSize;
     private float cornerX;
     private float cornerBaseline;
     private String bottom = "";
@@ -59,8 +61,8 @@ final class KeyFaceRenderer {
             }
         }
         if (!corner.isEmpty()) {
-            Paint paint = paint(measurer, KeyFaceSlot.TOP_RIGHT, params.topRight().sizePx(),
-                key.faceColor(KeyFaceSlot.TOP_RIGHT), template, enabled);
+            Paint paint = paint(measurer, KeyFaceSlot.TOP_RIGHT, cornerSize, key.faceColor(KeyFaceSlot.TOP_RIGHT), template,
+                enabled);
             canvas.drawText(corner, cornerX, cornerBaseline, paint);
         }
         if (!bottom.isEmpty()) {
@@ -118,11 +120,22 @@ final class KeyFaceRenderer {
         if (!corner.isEmpty()) {
             // 按文字框定位（排版宽度的右端、上行线），键帽轮廓在这里收进去时按这个键自己的尺寸沿对角线挪进来，挪不进来就不画。
             float hintSize = topRight.sizePx();
-            cornerX = width - topRight.insetXPx() - measurer.advance(KeyFaceSlot.TOP_RIGHT, corner, hintSize);
-            cornerBaseline = topRight.topBaseline();
+            KeyGlyphs.Placement cornerPlacement = KeyGlyphs.place(corner);
+            cornerSize = hintSize * cornerPlacement.scale();
+            KeyFaceMeasurer.Ink ink = measurer.ink(KeyFaceSlot.TOP_RIGHT, corner, cornerSize);
+            if (cornerPlacement.ink()) {
+                // 全角标点按自己的墨迹居中，放在一个数字角标的位置上（KeyGlyphs#CORNER_REFERENCE）：墨迹中点对准那个数字的排版宽度的中线和墨迹中线，再往下挪。
+                float column = measurer.advance(KeyFaceSlot.TOP_RIGHT, KeyGlyphs.CORNER_REFERENCE, hintSize);
+                KeyFaceMeasurer.Ink digit = measurer.ink(KeyFaceSlot.TOP_RIGHT, KeyGlyphs.CORNER_REFERENCE, hintSize);
+                cornerX = width - topRight.insetXPx() - column / 2f - (ink.left() + ink.right()) / 2f;
+                cornerBaseline = topRight.topBaseline() + (digit.top() + digit.bottom()) / 2f + cornerPlacement.drop(hintSize)
+                    - (ink.top() + ink.bottom()) / 2f;
+            } else {
+                cornerX = width - topRight.insetXPx() - measurer.advance(KeyFaceSlot.TOP_RIGHT, corner, hintSize);
+                cornerBaseline = topRight.topBaseline();
+            }
             KeyOutline outline = group.environment().outline();
             if (!outline.none()) {
-                KeyFaceMeasurer.Ink ink = measurer.ink(KeyFaceSlot.TOP_RIGHT, corner, hintSize);
                 float offset = outline.spans(width, height).cornerOffset(cornerX + ink.right(), cornerBaseline + ink.top(),
                     ink.width(), ink.height());
                 if (Float.isNaN(offset)) {

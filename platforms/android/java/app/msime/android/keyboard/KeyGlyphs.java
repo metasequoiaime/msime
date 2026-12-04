@@ -28,6 +28,10 @@ public final class KeyGlyphs {
     public static final float TONE_SCALE = 1.8f;
     /** 「，」「。」「、」和声调符号的墨迹中点比主标签区中线低多少个字号。 */
     public static final float DROP_EM = 0.1f;
+    /**
+     * 右上角提示的那一列：字母键的角标主要是数字，按自己的墨迹居中的角标（全角标点）放在一个数字的位置上，墨迹中点对准这个字的排版宽度的中线和它的墨迹中线（再往下挪），与旁边键上的数字角标落在同一处。其余角标照旧按文字框靠右上角。
+     */
+    public static final String CORNER_REFERENCE = "0";
 
     /**
      * 一段文字怎么放：{@code ink} 为假时共用全组的基线；为真时按自己的墨迹居中，字号乘 {@code scale}，墨迹中点比主标签区中线低 {@code dropEm} 个字号（组的字号，不乘放大倍数）。

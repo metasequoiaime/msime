@@ -148,6 +148,16 @@ final class KeyFaceGroupChecks {
                 check(main.left >= 0 && main.right <= key.getWidth() && main.top >= 0 && main.bottom <= key.getHeight(),
                     "主字母出了键格：" + at);
                 if (!corner.isEmpty()) check(!Rect.intersects(main, corner), "主字母压住角标：" + at);
+                if ("（".equals(faces[index][2]) && !product.hidesCorner(params)) {
+                    // 全角标点的角标按自己的墨迹居中，放在一个数字角标的位置上：墨迹中点对准「0」的排版宽度的中线和墨迹中线。
+                    float hint = product.hintSize(params, "topRight");
+                    Rect digit = product.inkBounds("0", hint);
+                    float x = key.getWidth() - product.hintInset(params, "insetXPx") - product.advance("0", hint) / 2f;
+                    float y = product.hintInset(params, "topBaseline") + digit.exactCenterY();
+                    check(!corner.isEmpty() && Math.abs(corner.exactCenterX() - x) <= inkTolerance(density)
+                        && Math.abs(corner.exactCenterY() - y) <= inkTolerance(density),
+                        "「（」角标没有落在数字角标的位置上：" + corner + " 应在 (" + x + ", " + y + ") " + at);
+                }
                 if (!bottom.isEmpty()) check(main.bottom <= bottom.top, "主字母压住底部提示：" + at);
                 check(faces[index][1].isEmpty() || product.hidesBottom(params) || !bottom.isEmpty(), "底部提示没画：" + at);
             } finally { bitmap.recycle(); }
@@ -1274,6 +1284,19 @@ final class KeyFaceGroupChecks {
         float hintSize(Object params, String which) throws Exception {
             Object hint = params.getClass().getMethod(which).invoke(params);
             return hint == null ? 0 : (float) hint.getClass().getMethod("sizePx").invoke(hint);
+        }
+
+        /** 默认字体、这个上下文的语言列表下 {@code text} 在 {@code sizePx} 字号下的排版宽度。 */
+        float advance(String text, float sizePx) {
+            android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+            paint.setTextLocales(android.os.LocaleList.forLanguageTags(textLocales));
+            paint.setTextSize(sizePx);
+            return paint.measureText(text);
+        }
+
+        /** 这一组此刻不画右上角提示（退让到隐藏）。 */
+        boolean hidesCorner(Object params) throws Exception {
+            return params.getClass().getMethod("topRight").invoke(params) == null;
         }
 
         float hintInset(Object params, String inset) throws Exception {
