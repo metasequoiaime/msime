@@ -16,25 +16,26 @@ import (
 const engineEnvLibrary = "MSIME_ENGINE_LIB"
 
 type engineProviders struct {
-	e2eCodec             account.E2ECodec
-	scriptValidator      svc.ScriptModuleValidator
-	wubiCodesEngine      svc.WubiCodesEngine
-	emojiCatalogEngine   svc.EmojiCatalogEngine
-	englishCompletions   svc.EnglishCompletionsEngine
-	pronunciationEngine  svc.PronunciationEngine
-	glossBreakdownEngine svc.GlossBreakdownEngine
-	learnedTranslation   svc.LearnedTranslationEngine
-	dictionaryValidation svc.DictionaryValidationEngine
-	personalDictionary   svc.PersonalDictionaryEngine
-	handwritingEngine    svc.HandwritingEngine
-	snapshotVersion      svc.SnapshotVersionReader
-	dictionaryHansEngine svc.DictionaryHansEngine
-	voiceHotwords        svc.VoiceHotwordsEngine
-	dictionaryRequest    svc.DictionaryRequestEngine
-	dictionaryMutation      svc.DictionaryMutationEngine
-	dictionaryLearningCount svc.DictionaryLearningCountEngine
+	e2eCodec                 account.E2ECodec
+	scriptValidator          svc.ScriptModuleValidator
+	wubiCodesEngine          svc.WubiCodesEngine
+	emojiCatalogEngine       svc.EmojiCatalogEngine
+	englishCompletions       svc.EnglishCompletionsEngine
+	pronunciationEngine      svc.PronunciationEngine
+	glossBreakdownEngine     svc.GlossBreakdownEngine
+	learnedTranslation       svc.LearnedTranslationEngine
+	dictionaryValidation     svc.DictionaryValidationEngine
+	personalDictionary       svc.PersonalDictionaryEngine
+	handwritingEngine        svc.HandwritingEngine
+	snapshotVersion          svc.SnapshotVersionReader
+	dictionaryHansEngine     svc.DictionaryHansEngine
+	voiceHotwords            svc.VoiceHotwordsEngine
+	dictionaryRequest        svc.DictionaryRequestEngine
+	dictionaryMutation       svc.DictionaryMutationEngine
+	dictionaryLearningCount  svc.DictionaryLearningCountEngine
 	dictionaryLearningHabits svc.DictionaryLearningHabitsEngine
-	maintenance          func(string, string, time.Duration) (io.Closer, error)
+	dictionaryStateStream    svc.DictionaryStateStreamEngine
+	maintenance              func(string, string, time.Duration) (io.Closer, error)
 }
 
 // 只有启动环境显式指定的库才会加载；显式空值或无效路径同样是启动失败，不猜测其他库路径。
@@ -48,24 +49,25 @@ func engineOpen(lookupEnv func(string) (string, bool)) (engineProviders, error) 
 		return engineProviders{}, err
 	}
 	return engineProviders{
-		e2eCodec:             selected,
-		scriptValidator:      selected,
-		wubiCodesEngine:      selected,
-		emojiCatalogEngine:   &engineEmojiCatalog{selected: selected},
-		englishCompletions:   &engineEnglishCompletions{selected: selected},
-		pronunciationEngine:  &enginePronunciation{selected: selected},
-		glossBreakdownEngine: &engineGlossBreakdown{selected: selected},
-		learnedTranslation:   &engineLearnedTranslation{selected: selected},
-		dictionaryValidation: &engineDictionaryValidation{selected: selected},
-		personalDictionary:   &enginePersonalDictionary{selected: selected},
-		handwritingEngine:    &engineHandwriting{selected: selected},
-		snapshotVersion:      &engineSnapshotVersion{selected: selected},
-		dictionaryHansEngine: &engineDictionaryHans{selected: selected},
-		voiceHotwords:        &engineVoiceHotwords{selected: selected},
-		dictionaryRequest:    selected,
-		dictionaryMutation:      selected,
-		dictionaryLearningCount: selected,
+		e2eCodec:                 selected,
+		scriptValidator:          selected,
+		wubiCodesEngine:          selected,
+		emojiCatalogEngine:       &engineEmojiCatalog{selected: selected},
+		englishCompletions:       &engineEnglishCompletions{selected: selected},
+		pronunciationEngine:      &enginePronunciation{selected: selected},
+		glossBreakdownEngine:     &engineGlossBreakdown{selected: selected},
+		learnedTranslation:       &engineLearnedTranslation{selected: selected},
+		dictionaryValidation:     &engineDictionaryValidation{selected: selected},
+		personalDictionary:       &enginePersonalDictionary{selected: selected},
+		handwritingEngine:        &engineHandwriting{selected: selected},
+		snapshotVersion:          &engineSnapshotVersion{selected: selected},
+		dictionaryHansEngine:     &engineDictionaryHans{selected: selected},
+		voiceHotwords:            &engineVoiceHotwords{selected: selected},
+		dictionaryRequest:        selected,
+		dictionaryMutation:       selected,
+		dictionaryLearningCount:  selected,
 		dictionaryLearningHabits: selected,
+		dictionaryStateStream:    selected,
 		maintenance: func(userData, dictionaries string, timeout time.Duration) (io.Closer, error) {
 			lease, err := selected.AcquireMaintenanceLease(userData, dictionaries, timeout)
 			if err != nil {
@@ -150,6 +152,10 @@ func (adapter *enginePersonalDictionary) DictionaryLearningCount(resources, user
 
 func (adapter *enginePersonalDictionary) DictionaryLearningHabits(resources, userData, cache, dictionaries string, stream func([]byte) bool) (uint64, error) {
 	return adapter.selected.DictionaryLearningHabits(resources, userData, cache, dictionaries, stream)
+}
+
+func (adapter *enginePersonalDictionary) DictionaryStateStream(resources, userData, cache, dictionaries string, stream func([]byte) bool) error {
+	return adapter.selected.DictionaryStateStream(resources, userData, cache, dictionaries, stream)
 }
 
 type engineHandwriting struct{ selected *engine.Engine }

@@ -329,6 +329,77 @@ pub unsafe extern "C" fn msime_engine_dictionary_learning_habits(
     })
 }
 
+fn dictionary_state_json(record: &msime_engine::DictionaryStateRecord) -> serde_json::Value {
+    use msime_engine::DictionaryStateRecord;
+    match record {
+        DictionaryStateRecord::Entry {
+            kind,
+            key,
+            value,
+            weight,
+            deleted,
+            user_inserted,
+            ..
+        } => {
+            let kind = match kind {
+                msime_engine::PersonalDictionaryKind::Pinyin => "pinyin",
+                msime_engine::PersonalDictionaryKind::Wubi => "wubi",
+                msime_engine::PersonalDictionaryKind::Wubi98 => "wubi98",
+                msime_engine::PersonalDictionaryKind::WubiXsj => "wubixsj",
+                msime_engine::PersonalDictionaryKind::QuickPhrase => "quick",
+                msime_engine::PersonalDictionaryKind::English => "english",
+                msime_engine::PersonalDictionaryKind::Cantonese => "cantonese",
+                _ => "unknown",
+            };
+            serde_json::json!({"type":"entry","kind":kind,"key":key,"value":value,"weight":weight,"deleted":deleted,"user_inserted":user_inserted})
+        }
+        DictionaryStateRecord::Position {
+            context,
+            key,
+            value,
+            position,
+        } => {
+            serde_json::json!({"type":"position","context":context,"key":key,"value":value,"position":position})
+        }
+        DictionaryStateRecord::Selection {
+            context,
+            key,
+            value,
+            count,
+        } => {
+            serde_json::json!({"type":"selection","context":context,"key":key,"value":value,"count":count})
+        }
+    }
+}
+
+/// ABI 1.24 起。只读扫描词库学习状态，交给 Go 生成本地快照记录。
+#[no_mangle]
+pub unsafe extern "C" fn msime_engine_dictionary_state_stream(
+    paths: *const msime_engine_paths,
+    callback: msime_engine_learning_habit_callback,
+    user_data: *mut c_void,
+) -> i32 {
+    guard(|| {
+        let callback =
+            callback.ok_or_else(|| crate::abi::Failure::new(MSIME_ENGINE_NULL, "callback"))?;
+        let paths = unsafe { runtime_paths(paths) }?;
+        let _access = msime_engine::DictionaryAccess::try_session(
+            Path::new(&paths.user_data),
+            Path::new(&paths.dictionaries),
+        )
+        .map_err(|_| crate::abi::Failure::new(MSIME_ENGINE_BUSY, "dictionary access unavailable"))?
+        .ok_or_else(|| crate::abi::Failure::new(MSIME_ENGINE_BUSY, "dictionary access busy"))?;
+        msime_engine::stream_dictionary_state(&paths, &mut |record| {
+            let Ok(line) = serde_json::to_vec(&dictionary_state_json(record)) else {
+                return false;
+            };
+            unsafe { callback(user_data, line.as_ptr(), line.len()) != 0 }
+        })
+        .map_err(|_| crate::abi::Failure::new(MSIME_ENGINE_FAILED, "dictionary read rejected"))?;
+        Ok(())
+    })
+}
+
 /// ABI 1.5 起。在新建的 `generation` 目录中从 Go 回调流暂存一整代词库状态。
 /// 成功时交回 `{resources,user_data,cache,dictionaries}` JSON，使用 `msime_engine_string_free` 释放。
 ///

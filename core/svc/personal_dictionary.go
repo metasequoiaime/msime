@@ -13,6 +13,7 @@ import (
 	"msime/core/dictionary/collections"
 	importx "msime/core/dictionary/import"
 	"msime/core/dictionary/personal"
+	"msime/core/dictionary/query"
 	"msime/core/dictionary/snapshot"
 	"msime/core/router"
 	"msime/core/wire"
@@ -383,6 +384,27 @@ func personalDictionaryRequestCall(r *Request, d *Deps) []byte {
 		}
 		return OK(value)
 	}
+	if operation.Operation == "export_snapshot" {
+		var action struct {
+			Operation       string `json:"operation"`
+			Destination     string `json:"destination"`
+			IncludeLearning bool   `json:"include_learning"`
+		}
+		if json.Unmarshal(request.Action, &action) != nil || !pathtrust.IsAbs(action.Destination) || d.DictionaryRequestEngine == nil {
+			return Err("invalid snapshot destination", nil)
+		}
+		paths := query.Paths{Resources: request.Options.Resources, UserData: request.Options.UserData, Cache: request.Options.Cache, Dictionaries: request.Options.Dictionaries}
+		value, err := snapshot.ExportLocalSnapshot(action.Destination, action.IncludeLearning, d.DictionaryRequestEngine, paths, func(emit func([]byte) bool) error {
+			if d.DictionaryStateStreamEngine == nil {
+				return nil
+			}
+			return d.DictionaryStateStreamEngine.DictionaryStateStream(request.Options.Resources, request.Options.UserData, request.Options.Cache, request.Options.Dictionaries, emit)
+		})
+		if err != nil {
+			return Err(err.Error(), nil)
+		}
+		return OK(value)
+	}
 	if request.Options.Resources == "" || request.Options.UserData == "" || request.Options.Cache == "" || request.Options.Dictionaries == "" {
 		return Err("invalid dictionary buffer", nil)
 	}
@@ -533,7 +555,7 @@ func personalDictionaryRequestCall(r *Request, d *Deps) []byte {
 
 func personalDictionaryKnownRustOperation(operation string) bool {
 	switch operation {
-	case "browse", "updates", "count", "export_snapshot", "queue_learning_merge", "inspect_snapshot", "inspect_habits", "queue_habits_merge":
+	case "browse", "updates", "count", "queue_learning_merge", "inspect_snapshot", "inspect_habits", "queue_habits_merge":
 		return true
 	default:
 		return false

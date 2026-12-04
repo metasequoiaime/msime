@@ -88,3 +88,7 @@ func (adapter *personalEngine) DictionaryLearningCount(resources, userData, cach
 func (adapter *personalEngine) DictionaryLearningHabits(resources, userData, cache, dictionaries string, stream func([]byte) bool) (uint64, error) {
 	return adapter.selected.DictionaryLearningHabits(resources, userData, cache, dictionaries, stream)
 }
+
+func (adapter *personalEngine) DictionaryStateStream(resources, userData, cache, dictionaries string, stream func([]byte) bool) error {
+	return adapter.selected.DictionaryStateStream(resources, userData, cache, dictionaries, stream)
+}
