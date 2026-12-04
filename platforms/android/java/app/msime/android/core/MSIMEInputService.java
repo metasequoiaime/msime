@@ -11191,8 +11191,9 @@ public final class MSIMEInputService extends InputMethodService {
         }
 
         @Override protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            MSIMEInputService service = getContext() instanceof MSIMEInputService owner ? owner : null;
             // 「键盘调整」收窄的宽度和水平位置落成外框的左右内边距：工具栏或候选行、按键区、面板和底栏一起收窄，两侧空出来的是外框自己的皮肤底，不透出应用，点上去也落不到按键。大屏上外框本身是 720 dp 的居中块，在它里面再收窄。
-            if (getContext() instanceof MSIMEInputService service) {
+            if (service != null) {
                 int[] insets = service.keyboardHorizontalInsets(MeasureSpec.getSize(widthMeasureSpec));
                 if (getPaddingLeft() != insets[0] || getPaddingRight() != insets[1])
                     setPadding(insets[0], getPaddingTop(), insets[1], getPaddingBottom());
@@ -11202,8 +11203,18 @@ public final class MSIMEInputService extends InputMethodService {
                 super.onMeasure(widthMeasureSpec, heightMeasureSpec);
                 return;
             }
-            measureChildWithMargins(base, widthMeasureSpec, 0, heightMeasureSpec, 0);
+            // 停靠在 29+ 时面板上方的透明高度是外框自己的上外边距（ImePanelLayout.applyHeadroom），父视图量外框前已经从可用高度里扣掉了它。先把扣掉的加回来量键区，再按剩下的空间定外边距：窗口放不下面板加整段透明高度时（手机横屏、手势导航）让透明高度缩，不压键区。父视图在量完这个子视图之后才读外边距，所以这里改了当次就算数。
+            int headroomCap = service == null ? 0
+                : PanelGeometry.headroomPx(service.headroomWindow(), DimensionPolicy.density(service));
+            FrameLayout.LayoutParams own = getLayoutParams() instanceof FrameLayout.LayoutParams params ? params : null;
+            int heightMode = MeasureSpec.getMode(heightMeasureSpec);
+            boolean fitHeadroom = headroomCap > 0 && own != null && heightMode == MeasureSpec.AT_MOST;
+            int available = fitHeadroom ? MeasureSpec.getSize(heightMeasureSpec) + own.topMargin : 0;
+            measureChildWithMargins(base, widthMeasureSpec, 0, fitHeadroom
+                ? MeasureSpec.makeMeasureSpec(available, MeasureSpec.AT_MOST) : heightMeasureSpec, 0);
             int height = base.getMeasuredHeight() + getPaddingTop() + getPaddingBottom();
+            if (fitHeadroom) own.topMargin = PanelGeometry.fittedHeadroomPx(headroomCap, available, height);
+            else if (headroomCap > 0 && own != null && heightMode == MeasureSpec.UNSPECIFIED) own.topMargin = headroomCap;
             int inset = base.getPaddingBottom();
             for (int index = 1; index < getChildCount(); index++) {
                 View child = getChildAt(index);

@@ -24,6 +24,17 @@ public final class PanelGeometry {
     }
 
     /**
+     * 面板量完之后，上方实际留的透明高度（像素）：窗口剩多少留多少，最多 {@code cap}，一点不剩时为 0。窗口长不过屏幕减去状态栏，手机横屏用手势导航时面板加整段透明高度放不下；面板自己的高度优先，让的是透明高度，顶排键的气泡这时退回被窗口上沿截掉。
+     *
+     * @param cap 透明高度的上限（{@link #headroomPx(boolean, float)}）
+     * @param available 面板和透明高度合起来能用的高度
+     * @param panel 面板按 {@code available} 量出的高度
+     */
+    public static int fittedHeadroomPx(int cap, int available, int panel) {
+        return Math.max(0, Math.min(cap, available - panel));
+    }
+
+    /**
      * 顶栏的输入，全部是像素。
      *
      * @param readingRow 读音行这一刻要预留的高度；不预留时为 0
