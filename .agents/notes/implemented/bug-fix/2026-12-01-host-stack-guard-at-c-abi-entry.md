@@ -38,6 +38,8 @@ Status: implemented
 
 `with_host_session` 等少数不经 `response`、返回裸值的 C ABI 只读写会话里的几个开关，不重建 Engine，不加守卫。
 
+**Android 不切栈（#12064）。** 合入后 `main` 上的 Android 设备作业几乎都红：应用首次启动时崩在 `NativeClient.resourcePackInstallRaw` 里的 `java.lang.StackOverflowError`（线程栈 1038 KB、调用很浅），或者会话存储验收回复 `account_storage`。原因是 `stacker` 0.1.25 只给 linux、windows、macos 和几种 BSD 实现了栈底探测，`target_os = "android"` 落到 fallback，剩余栈恒为 `None`，`maybe_grow` 量不出就每次都切栈；本改动之前只有建会话切栈，之后 Android 上每一次 C ABI 调用都跑在一块新 mmap 的栈上。Rust 在那块栈上经 JNI 回到 ART（会话存储回调、listener）时，ART 按线程原本的栈界判成栈溢出；会话存储回调按约定清掉 Java 异常、按失败返回，所以表现为 `account_storage`。是否报出来大概取决于新栈落在线程栈的哪一侧，所以时红时绿。`on_host_stack` 在 Android 上直接调用 `operation`：调用方都是 ART 线程，主线程 8 MiB、其它 Java 线程约 1 MiB，#11893 那种小栈宿主线程在 Android 上没有；在 Android 上切栈本身就不安全，因为 Rust 会在切过去的栈上回调 Java。鸿蒙（`*-linux-ohos`）的 `target_os` 是 linux，有探测，不受影响。iOS 同样没有探测、每次都切栈，但 Swift 侧没有 ART 那样的栈界检查，iOS CI 也是绿的，这里不改。
+
 ## Alternatives considered
 
 - **只在 `apply_pending` 重建 Engine 的地方再加一个 `maybe_grow`。** 最强理由是改动最小、只在真正的大帧前切栈。不选：这正是上一轮的错法，守住一处、漏掉另一处。重建之外，`update` 这条链在 `Session::new` 之上自己就有约 38 KiB（`response` 7.8 KiB、`with_session` 11.3 KiB、`update` 4.5 KiB、`apply_pending` 14.6 KiB），这些帧在 `apply_pending` 内部的守卫之前就已经压在宿主栈上；以后再有哪条路径在宿主栈上构造大对象，还得再补一次。
@@ -48,7 +50,7 @@ Status: implemented
 
 ## Consequences
 
-- 栈够用的宿主线程每次 C ABI 调用多一次「当前 SP 减线程本地缓存的栈底」的比较，没有分配。
+- 栈够用的宿主线程每次 C ABI 调用多一次「当前 SP 减线程本地缓存的栈底」的比较，没有分配。这只在 `stacker` 量得出栈底的平台上成立：量不出的平台（iOS）每次调用都切一次栈；Android 因此整个跳过守卫（见上）。
 - 剩余栈不足 256 KiB 的线程上，每次 C ABI 调用都切一次栈：Windows 上是 `ConvertThreadToFiber` + `CreateFiber(1 MiB)` + 切回后 `DeleteFiber`，Unix 上是一次 mmap / munmap。目前只知道 Unreal 闪屏线程这一类宿主线程会走到，它只在激活时调几次；如果以后有宿主在这种线程上持续打字，开销值得再量。
 - 宿主在我们的 C ABI 里回调宿主自己的代码时，那段代码也跑在这块 1 MiB 的栈上，比宿主原来的栈还大。
 - 重建 Engine、建会话以外的大栈路径今后也被覆盖，不需要再逐个找。
@@ -58,3 +60,4 @@ Status: implemented
 - `crates/host-api/tests/host_options_small_stack.rs` 改名 `session_creation_and_rebuild_fit_a_96_kib_thread_stack`：在 96 KiB 的线程上建会话后，照 `create_host_session` 的顺序紧接着用一份不同的偏好（`learning = false`）调 `msime_client_update_preferences`，空闲会话就地重建 Engine，要求回复 `ok`。
 - 回归确认：把 `response` 改回不切栈（只保留 `create_session` 里的守卫，即 `9d0938064f` 的状态），这条测试的子进程在更新偏好时溢出；恢复本改动后通过。
 - Windows 上真正走 fiber 的那条路径由 `ci-platforms.yml` 的 Windows 作业跑同一条测试覆盖；Unreal 编辑器里的真机验收仍要报告者在含本改动的 nightly 上复验。
+- Android 的例外没有宿主测试能覆盖（`target_os = "android"` 只在 Android 构建里生效），由 Android 设备作业的 `smoke.sh --risk` 和 `--crash-only` 覆盖：首次启动就绪和会话存储 JNI 验收。
