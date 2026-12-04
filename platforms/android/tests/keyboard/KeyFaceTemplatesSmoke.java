@@ -7,10 +7,8 @@ import app.msime.android.KeyFaceSlot;
 import app.msime.android.KeyFaceSolver;
 import app.msime.android.KeyFaceTemplate;
 import app.msime.android.KeyFaceTemplates;
-import app.msime.android.KeyHintButton;
 import app.msime.android.KeyboardGeometry;
 import app.msime.android.KeyboardTypographyPolicy;
-import app.msime.android.NineKeyDigitButton;
 import app.msime.android.NineKeySidebarPolicy;
 import java.util.EnumMap;
 import java.util.List;
@@ -38,8 +36,8 @@ public final class KeyFaceTemplatesSmoke {
             check(near(design.topRight().sizePx(), 10), template.name() + " 角标应为 10 sp：" + design.topRight().sizePx());
             check(near(design.bottom().sizePx(), 9), template.name() + " 双拼提示应为 9 sp：" + design.bottom().sizePx());
             // 角标按文字框放在原来的位置：上行线离上边 3 dp，排版宽度的右端离右边 5 dp。
-            check(near(design.topRight().insetPx(), KeyHintButton.CORNER_HINT_TOP_DP)
-                && near(design.topRight().insetXPx(), KeyHintButton.CORNER_HINT_RIGHT_DP),
+            check(near(design.topRight().insetPx(), KeyFaceTemplates.CORNER_TOP_DP)
+                && near(design.topRight().insetXPx(), KeyFaceTemplates.CORNER_RIGHT_DP),
                 template.name() + " 角标应离上边 3 dp、右边 5 dp：" + design.topRight());
             KeyFaceParams scaled = solve(template, new KeyFaceEnvironment(1, 1.15f), 400, 52);
             check(near(scaled.main().sizePx(), 22 * 1.15f), template.name() + " 应跟随字体缩放：" + scaled.main().sizePx());
@@ -73,9 +71,9 @@ public final class KeyFaceTemplatesSmoke {
         // 九键：默认键高上字母组 18 sp、数字 22 sp；右上角的数字与字母键角标同字号（10 sp）、文字框离上边 3 dp，离右边 12 dp（与原来的九键数字相同）。
         KeyFaceParams nine = solve(KeyFaceTemplates.NINE_LETTERS, new KeyFaceEnvironment(1, 1), 400, 52);
         check(near(nine.main().sizePx(), 18), "九键字母组应为 18 sp：" + nine.main().sizePx());
-        check(near(nine.topRight().sizePx(), KeyHintButton.CORNER_HINT_SP), "九键数字应与字母键角标同字号：" + nine.topRight().sizePx());
-        check(near(nine.topRight().insetPx(), KeyHintButton.CORNER_HINT_TOP_DP), "九键数字离上边应为 3 dp：" + nine.topRight().insetPx());
-        check(near(nine.topRight().insetXPx(), NineKeyDigitButton.DIGIT_HINT_RIGHT_DP),
+        check(near(nine.topRight().sizePx(), KeyFaceTemplates.CORNER_SP), "九键数字应与字母键角标同字号：" + nine.topRight().sizePx());
+        check(near(nine.topRight().insetPx(), KeyFaceTemplates.CORNER_TOP_DP), "九键数字离上边应为 3 dp：" + nine.topRight().insetPx());
+        check(near(nine.topRight().insetXPx(), KeyFaceTemplates.NINE_CORNER_RIGHT_DP),
             "九键数字离右边应为 12 dp：" + nine.topRight().insetXPx());
         check(nine.bottom() == null, "九键字母层没有底部提示");
         KeyFaceParams digits = solve(KeyFaceTemplates.NINE_DIGITS, new KeyFaceEnvironment(1, 1), 400, 52);

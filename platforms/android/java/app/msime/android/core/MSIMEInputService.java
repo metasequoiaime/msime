@@ -11414,8 +11414,8 @@ public final class MSIMEInputService extends InputMethodService {
         });
         shiftButton.setContentDescription("切换到英文大写");
         keyId(shiftButton, "ShiftLeft");
-        // 键面在第一次渲染时换成「中」「英」或轮换到的语言；先画「中」，不把「中/英」带进键组的内容域（键组会按它缩小）。
-        languageButton = keyId(button(controls, "中", this::toggleInputLanguage), "SoftLanguage");
+        // 建键时写规格此刻的字，渲染时由 imeKeyFaces.show 换成「中」「英」或轮换到的语言。
+        languageButton = keyId(button(controls, imeKeyFaces.text(KeyFaceSpecs.LANGUAGE), this::toggleInputLanguage), "SoftLanguage");
         languageButton.setContentDescription("切换中英文");
         // 没有会话、也没有会话在建时（密码框、数字框、启动失败）这个键仍可用（长按要能打开输入法选择框），但点按切不了中英：不给按键反馈、也不记一次按键，免得点上去有声有振动却什么也没发生。会话还在建时点按照常生效（#10086），见 ToolbarReadinessPolicy.languageTap。
         languageButton.setOnClickListener(ignored -> {
@@ -11461,7 +11461,8 @@ public final class MSIMEInputService extends InputMethodService {
         keyId(layerButton, "SoftLayer");
         bindSymbolPanelHold(layerButton);
         // 九键双拼组字时这个键是「分词」（ImeLayoutRows#symbolPanelKey），键面在 render 时换。
-        symbolPanelButton = keyId(button(controls, "符", () -> imeLayoutRows.symbolPanelKey()), "SoftSymbol");
+        symbolPanelButton = keyId(button(controls, imeKeyFaces.text(KeyFaceSpecs.SYMBOL_PANEL), () -> imeLayoutRows.symbolPanelKey()),
+            "SoftSymbol");
         symbolPanelButton.setContentDescription("打开符号面板");
         quickPunctuationButton = keyId(addRowButton(controls, new KeyHintButton(this), ",",
             this::insertQuickPunctuation, true), "Comma");

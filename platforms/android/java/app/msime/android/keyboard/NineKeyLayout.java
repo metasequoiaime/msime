@@ -37,8 +37,7 @@ public final class NineKeyLayout {
     /** 拼音键面上 1 键按本机设置选择分词或重输。 */
     public static String face(Key key, boolean digits, boolean composing, String action) {
         if (composing && offersPunctuation(key, digits)) {
-            return NineKeyCompositionActionPolicy.REWRITE.equals(
-                NineKeyCompositionActionPolicy.normalize(action)) ? "重输" : "分词";
+            return NineKeyCompositionActionPolicy.label(action);
         }
         return face(key, digits);
     }

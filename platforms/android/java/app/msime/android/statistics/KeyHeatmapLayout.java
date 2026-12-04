@@ -37,10 +37,12 @@ public final class KeyHeatmapLayout {
         }
     }
 
-    /** 26 键第三行左端在中文全拼下的键面，和 `MSIMEInputService` 给 ⇧ 换上的字一致。 */
-    static final String SEPARATOR_FACE = "分词";
-    /** 九键右列中间那格，`ImeLayoutRows#rebuildNineKeyRows` 建的「重输」；它不登记 id，按了不计数。 */
-    static final String REWRITE_FACE = "重输";
+    /** 26 键第三行左端在中文全拼下的键面：⇧ 组字时换上的字（{@link KeyFaceSpecs#SHIFT}）。 */
+    static final String SEPARATOR_FACE = FourteenKeyLayout.separatorFace(true);
+    /** 九键右列中间那格的「重输」（`ImeLayoutRows#rebuildNineKeyRows`）；它不登记 id，按了不计数。 */
+    static final String REWRITE_FACE = NineKeyCompositionActionPolicy.REWRITE_FACE;
+    /** 底行的符键：打开符号面板时的字（{@link KeyFaceSpecs#SYMBOL_PANEL}）。 */
+    static final String SYMBOL_PANEL_FACE = FourteenKeyLayout.separatorFace(false);
 
     /** 中文全拼 26 键：三行字母（中文模式画大写，第二行九个键铺满整行），第三行两端是分词 / ⇧ 和 ⌫，底行与键盘的标准功能行相同。 */
     public static final List<List<Key>> SOFT = soft(TouchKeyStyle.Row.STANDARD, false);
@@ -153,7 +155,7 @@ public final class KeyHeatmapLayout {
         float total = 0;
         for (KeyboardActionRow.DesignEntry entry : entries) total += entry.weight();
         List<Key> bottom = new ArrayList<>(entries.size() + 2);
-        bottom.add(new Key("符", side, List.of("SoftSymbol")));
+        bottom.add(new Key(SYMBOL_PANEL_FACE, side, List.of("SoftSymbol")));
         for (KeyboardActionRow.DesignEntry entry : entries) {
             bottom.add(key(KeyboardLayout.QUANPIN_NINE_KEY_LAYOUT, new KeyboardActionRow.DesignEntry(entry.slot(),
                 entry.weight() * NineKeyLayout.GRID_WEIGHT / total)));
@@ -180,7 +182,7 @@ public final class KeyHeatmapLayout {
     /** 底行一个键的键面与 id。 */
     private static Key key(int touchLayout, KeyboardActionRow.DesignEntry entry) {
         return switch (entry.slot()) {
-            case SYMBOL_PANEL -> new Key("符", entry.weight(), List.of("SoftSymbol"));
+            case SYMBOL_PANEL -> new Key(SYMBOL_PANEL_FACE, entry.weight(), List.of("SoftSymbol"));
             case LAYER -> new Key(KeyboardActionRow.layerTitle(touchLayout, false), entry.weight(),
                 List.of("SoftLayer"));
             case GLOBE -> new Key(KeyPressIds.label("SoftGlobe"), entry.weight(), List.of("SoftGlobe"));

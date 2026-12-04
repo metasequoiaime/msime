@@ -55,11 +55,11 @@ final class ImeKeyFaces {
         });
     }
 
-    /** 建键行之前调用：上一副键盘的组不再用，新键放进新组。底行的组（{@link KeyFaceRole#persistent}）留着，它们的键建键行之后还在用，只是上限要等新键盘的字母组建好再连上。 */
+    /** 建键行之前调用：上一副键盘的组不再用，新键放进新组。底行的组（{@link KeyFaceRole.Lifetime#BOTTOM_ROW}）留着，它们的键建键行之后还在用，只是上限要等新键盘的字母组建好再连上；面板的组（{@link KeyFaceRole.Lifetime#PANEL}）也留着。 */
     void reset() {
         for (KeyboardPressButton key : movableKeys) if (key.faceGroup() != null) key.setFaceGroup(null, NO_HINTS);
         movableKeys.clear();
-        groups.keySet().removeIf(role -> !role.persistent());
+        groups.keySet().removeIf(role -> role.lifetime() == KeyFaceRole.Lifetime.ROWS);
         japaneseFunctions = false;
         sideSymbolsDomain = ATTACHED_TEXTS;
         sideCornerDomain = ATTACHED_TEXTS;
@@ -68,7 +68,15 @@ final class ImeKeyFaces {
 
     /** 换了一套控件（{@link ImeBottomRow#ensureFaces} 新建了空格、回车）：底行的组作废，下次排布时放进新组。 */
     void resetBottomRow() {
-        groups.keySet().removeIf(KeyFaceRole::persistent);
+        groups.keySet().removeIf(role -> role.lifetime() == KeyFaceRole.Lifetime.BOTTOM_ROW);
+    }
+
+    /**
+     * 文本编辑面板的「全选」（{@link ImeTextEditPanel} 建面板时调用）：放进它自己的组，主标签和右上角的「选行」由组排，放不下「选行」时不画。面板每次重建都是新键，旧组整个换掉；建键行、换底行都不动这一组。
+     */
+    void attachTextEditSelectAll(android.widget.Button key) {
+        groups.remove(KeyFaceRole.TEXT_EDIT_SELECT_ALL);
+        attach(key, KeyFaceRole.TEXT_EDIT_SELECT_ALL);
     }
 
     /**
@@ -224,6 +232,7 @@ final class ImeKeyFaces {
             case BOTTOM_COMMA -> BottomRowKeyFaceDomains.comma();
             case BOTTOM_PERIOD -> BottomRowKeyFaceDomains.period();
             case BOTTOM_SPACE -> BottomRowKeyFaceDomains.space();
+            case TEXT_EDIT_SELECT_ALL -> TextEditPanelModel.selectAllDomain();
         };
     }
 

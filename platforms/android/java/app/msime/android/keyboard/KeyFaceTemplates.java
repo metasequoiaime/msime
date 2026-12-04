@@ -15,6 +15,15 @@ public final class KeyFaceTemplates {
     /** 设计字号所在的键高（dp），比例都按它算。 */
     private static final float REFERENCE_KEY_HEIGHT_DP = KeyboardGeometry.KEY_ROW_HEIGHT_DP;
 
+    /** 右上角提示的设计字号（sp），来自设计令牌 §5（kbSub）。 */
+    public static final float CORNER_SP = 10f;
+    /** 右上角提示的文字框（字体上行线）在设计字号下离上边多远（dp）。 */
+    public static final float CORNER_TOP_DP = 3f;
+    /** 右上角提示的文字框（排版宽度的右端）在设计字号下离右边多远（dp）。 */
+    public static final float CORNER_RIGHT_DP = 5f;
+    /** 九键右上角的数字离右边多远（dp）：圆角或胶囊键帽的右上角在顶部向内收，数字比字母角标多留一段。 */
+    public static final float NINE_CORNER_RIGHT_DP = 12f;
+
     private static KeyFaceTemplate.SlotSpec slot(float designSp, float minSp, float maxSp, float insetEm, int alpha) {
         return new KeyFaceTemplate.SlotSpec(designSp / REFERENCE_KEY_HEIGHT_DP, minSp, maxSp, insetEm, alpha);
     }
@@ -23,9 +32,9 @@ public final class KeyFaceTemplates {
     static final KeyFaceTemplate.SlotSpec LETTER = slot(22, 12, 24, 0, 255);
     /** 右上角的符号：设计 10 sp，文字框离上边 0.3、离右边 0.5 个字号（10 sp 时 3 dp、5 dp，与原来的角标同一个位置）。 */
     static final KeyFaceTemplate.SlotSpec CORNER = new KeyFaceTemplate.SlotSpec(
-        KeyHintButton.CORNER_HINT_SP / REFERENCE_KEY_HEIGHT_DP, 8, 12,
-        KeyHintButton.CORNER_HINT_TOP_DP / KeyHintButton.CORNER_HINT_SP,
-        KeyHintButton.CORNER_HINT_RIGHT_DP / KeyHintButton.CORNER_HINT_SP, 255);
+        CORNER_SP / REFERENCE_KEY_HEIGHT_DP, 8, 12,
+        CORNER_TOP_DP / CORNER_SP,
+        CORNER_RIGHT_DP / CORNER_SP, 255);
     /** 底部的双拼提示：设计 9 sp，墨迹离下边 0.25 个字号，稍淡。 */
     static final KeyFaceTemplate.SlotSpec BOTTOM = slot(9, 7, 11, 0.25f, 204);
 
@@ -47,9 +56,9 @@ public final class KeyFaceTemplates {
      * 九键右上角的数字：字号和文字框离上边的距离与字母键角标相同，离右边 1.2 个字号（10 sp 时 12 dp），与原来的九键数字同一个位置；键帽轮廓在那里收进去时再沿对角线挪进来（{@link KeyOutline}）。
      */
     static final KeyFaceTemplate.SlotSpec NINE_CORNER = new KeyFaceTemplate.SlotSpec(
-        KeyHintButton.CORNER_HINT_SP / REFERENCE_KEY_HEIGHT_DP, 8, 12,
-        KeyHintButton.CORNER_HINT_TOP_DP / KeyHintButton.CORNER_HINT_SP,
-        NineKeyDigitButton.DIGIT_HINT_RIGHT_DP / KeyHintButton.CORNER_HINT_SP, 255);
+        CORNER_SP / REFERENCE_KEY_HEIGHT_DP, 8, 12,
+        CORNER_TOP_DP / CORNER_SP,
+        NINE_CORNER_RIGHT_DP / CORNER_SP, 255);
 
     private static Map<KeyFaceSlot, KeyFaceTemplate.SlotSpec> letterSlots() {
         Map<KeyFaceSlot, KeyFaceTemplate.SlotSpec> slots = new EnumMap<>(KeyFaceSlot.class);
@@ -163,9 +172,9 @@ public final class KeyFaceTemplates {
         Map<KeyFaceSlot, KeyFaceTemplate.SlotSpec> slots = new EnumMap<>(KeyFaceSlot.class);
         slots.put(KeyFaceSlot.MAIN, new KeyFaceTemplate.SlotSpec(KeyboardTypographyPolicy.FUNCTION_KEY_TEXT_SP / referenceDp,
             KeyboardTypographyPolicy.FUNCTION_KEY_MIN_TEXT_SP, 17, 0, 255));
-        slots.put(KeyFaceSlot.TOP_RIGHT, new KeyFaceTemplate.SlotSpec(KeyHintButton.CORNER_HINT_SP / referenceDp, 8, 12,
-            KeyHintButton.CORNER_HINT_TOP_DP / KeyHintButton.CORNER_HINT_SP,
-            KeyHintButton.CORNER_HINT_RIGHT_DP / KeyHintButton.CORNER_HINT_SP, 204));
+        slots.put(KeyFaceSlot.TOP_RIGHT, new KeyFaceTemplate.SlotSpec(CORNER_SP / referenceDp, 8, 12,
+            CORNER_TOP_DP / CORNER_SP,
+            CORNER_RIGHT_DP / CORNER_SP, 204));
         return slots;
     }
 
@@ -295,9 +304,9 @@ public final class KeyFaceTemplates {
         0, 255);
     /** 符号栏里 ！ 右上角的 0（大回车外框，{@link SuperscriptShortcutPolicy#ZERO}）：在设计格高上与九键右上角的数字同字号、同位置。 */
     static final KeyFaceTemplate.SlotSpec SIDE_CORNER = new KeyFaceTemplate.SlotSpec(
-        KeyHintButton.CORNER_HINT_SP / SIDE_ROW_REFERENCE_DP, 8, 12,
-        KeyHintButton.CORNER_HINT_TOP_DP / KeyHintButton.CORNER_HINT_SP,
-        NineKeyDigitButton.DIGIT_HINT_RIGHT_DP / KeyHintButton.CORNER_HINT_SP, 255);
+        CORNER_SP / SIDE_ROW_REFERENCE_DP, 8, 12,
+        CORNER_TOP_DP / CORNER_SP,
+        NINE_CORNER_RIGHT_DP / CORNER_SP, 255);
     /**
      * 全角「，」「。」「、」的墨迹只占字身左下角一小块：按字号的 1.3 倍画、按自己的墨迹居中，再往下挪 0.1 个字号，与原来的 {@link CenteredGlyphSpan} 相同（它把墨迹中点放在行盒中线以下行高的 8%，行高约 1.2 个字号）。
      */
@@ -315,6 +324,25 @@ public final class KeyFaceTemplates {
         Map<KeyFaceSlot, KeyFaceTemplate.SlotSpec> slots = new EnumMap<>(KeyFaceSlot.class);
         slots.put(KeyFaceSlot.MAIN, SIDE_SYMBOL);
         slots.put(KeyFaceSlot.TOP_RIGHT, SIDE_CORNER);
+        return slots;
+    }
+
+    /** 文本编辑面板「全选」键的主标签：固定 16 sp，与面板上其他两个字的键相同，不随键高变化。 */
+    static final float TEXT_EDIT_LABEL_SP = 16;
+
+    /**
+     * 文本编辑面板的「全选」键：主标签 {@link #TEXT_EDIT_LABEL_SP}，右上角是提示上滑选行的「选行」（#11111），字号和离上边、右边的距离同字母键角标，但都固定，不随键高变化。角标和居中的「全选」墨迹相碰（隔不开 2 dp）时不画角标，主标签不左移、不缩小。
+     */
+    public static final KeyFaceTemplate TEXT_EDIT_SELECT_ALL = new KeyFaceTemplate("text-edit-select-all",
+        textEditSlots(), KeyboardTypographyPolicy.KEY_CAP_HORIZONTAL_PADDING_DP, 2, 0, false, 0,
+        List.of(KeyFaceTemplate.Strategy.CENTERED));
+
+    private static Map<KeyFaceSlot, KeyFaceTemplate.SlotSpec> textEditSlots() {
+        Map<KeyFaceSlot, KeyFaceTemplate.SlotSpec> slots = new EnumMap<>(KeyFaceSlot.class);
+        slots.put(KeyFaceSlot.MAIN, new KeyFaceTemplate.SlotSpec(TEXT_EDIT_LABEL_SP / REFERENCE_KEY_HEIGHT_DP,
+            TEXT_EDIT_LABEL_SP, TEXT_EDIT_LABEL_SP, 0, 255));
+        slots.put(KeyFaceSlot.TOP_RIGHT, new KeyFaceTemplate.SlotSpec(CORNER.heightRatio(), CORNER_SP,
+            CORNER_SP, CORNER.insetEm(), CORNER.insetXEm(), CORNER.alpha()));
         return slots;
     }
 

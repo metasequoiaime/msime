@@ -24,6 +24,7 @@ import org.json.JSONObject;
  * <ul>
  * <li>键画上的字都在它的组列出来的内容域里（{@code KeyFaceGroup.strayCount} 不增加）：列表漏了的字要等画上时才补进组，键会在打字中途变小。</li>
  * <li>作用相同的键一样大：角色表里没写明有意宽窄不一（{@code KeyFaceRole.mixedWidths}）的组，最宽和最窄、最高和最矮的键都差不过一成五。全组按最小的键格定字号，差得多时大键上的字显得小。</li>
+ * <li>带提示的键（{@code KeyHintButton} 和它的子类：字母键、九键、底行的句号、文本编辑面板的全选）都在键组里：提示只由键组画，键组之外的键不再有自己的排法，漏放进组的键会丢掉角标和底部提示。整棵输入视图都查，包括建好后藏着的面板。</li>
  * </ul>
  *
  * <p>只看产品自己建的组；{@link KeyFaceGroupChecks} 的合成键会有意换上列表外的字，所以这里先跑、按前后的计数差判断。
@@ -81,6 +82,7 @@ final class KeyFaceLayoutChecks {
                                 problems.add(where + "：" + (now - strays[0]) + " 段字不在键组的内容域里（见 logcat 的 key face list misses）");
                             strays[0] = now;
                             inspect(where);
+                            ungrouped(where, holder[0].getChildAt(0));
                         });
                     }
                 }
@@ -178,6 +180,16 @@ final class KeyFaceLayoutChecks {
                     + "，高 " + range[2] + "–" + range[3] + " px ×" + spread[1] + "）");
             }
         }
+    }
+
+    /** {@code view} 和它下面所有不在键组里的带提示键，每个记一条。 */
+    private void ungrouped(String where, View view) throws Exception {
+        Class<?> hinted = test.getTargetContext().getClassLoader().loadClass("app.msime.android.KeyHintButton");
+        if (hinted.isInstance(view) && method(hinted, "faceGroup").invoke(view) == null)
+            problems.add(where + "：" + view.getClass().getSimpleName() + "「" + ((android.widget.TextView) view).getText()
+                + "」不在键组里");
+        if (view instanceof ViewGroup group)
+            for (int index = 0; index < group.getChildCount(); index++) ungrouped(where, group.getChildAt(index));
     }
 
     private int strayCount() throws Exception {
