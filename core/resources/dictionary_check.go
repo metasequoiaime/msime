@@ -244,7 +244,8 @@ func dictionaryPerformUpdate(ctx context.Context, update DictionaryUpdateContext
 		if release.Draft || release.Prerelease || !validDictionaryVersion(release.TagName) {
 			continue
 		}
-		if compareDictionaryVersions(release.TagName, status.Version) <= 0 && installed == nil {
+		comparison := compareDictionaryVersions(release.TagName, status.Version)
+		if comparison < 0 || (comparison == 0 && installed == nil) {
 			continue
 		}
 		selection, err := dictionaryPlanSelection(ctx, update, release)

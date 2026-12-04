@@ -55,6 +55,31 @@ func TestCheckDictionaryUpdateInstallsVerifiedRelease(t *testing.T) {
 	}
 }
 
+func TestCheckDictionaryUpdateDoesNotDowngradeBundledBaseline(t *testing.T) {
+	root := t.TempDir()
+	resourcesDir := filepath.Join(root, "resources")
+	if err := os.Mkdir(resourcesDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	data := []byte("bundled")
+	if err := os.WriteFile(filepath.Join(resourcesDir, "msime-pinyin.db"), data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	baseline := ResourceSet{SourceCommit: strings.Repeat("a", 40), Artifacts: []Artifact{{Name: "msime-pinyin.db", URL: dictionaryDownloadPrefix + "dict-v2.0.9/msime-pinyin.db", SHA256: dictionaryDigest(data), Size: uint64(len(data))}}}
+	files := map[string][]byte{dictionaryReleaseAPI: []byte(`[{"tag_name":"dict-v2.0.8","draft":false,"prerelease":false,"assets":[]}]`)}
+	fetch := func(_ context.Context, url string) (io.ReadCloser, error) {
+		content, ok := files[url]
+		if !ok {
+			return nil, os.ErrNotExist
+		}
+		return io.NopCloser(strings.NewReader(string(content))), nil
+	}
+	status, err := CheckDictionaryUpdate(context.Background(), DictionaryUpdateContext{StateRoot: root, Resources: resourcesDir, Baseline: baseline, Format: 1, Fetch: fetch}, false)
+	if err != nil || status.Phase != "current" || status.Version != "dict-v2.0.9" {
+		t.Fatalf("status=%+v err=%v", status, err)
+	}
+}
+
 func dictionaryDigest(data []byte) string {
 	digest := sha256.Sum256(data)
 	return hex.EncodeToString(digest[:])
