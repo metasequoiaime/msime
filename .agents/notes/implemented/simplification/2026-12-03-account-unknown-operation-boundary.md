@@ -8,7 +8,7 @@ Status: implemented
 
 ## Decision
 
-账号入口维护当前 Rust 公开契约中的操作名集合。探测到集合外的操作立即返回 `account_invalid`，不调用 Rust。目录模式的 `session_adopt` 继续作为唯一尚未迁移的复合操作保留 Rust 回退，其他已知操作沿用原有 Go 分流和错误校验。
+账号入口维护当前公开契约中的操作名集合。探测到集合外的操作立即返回 `account_invalid`，不调用 Rust。目录模式的 `session_adopt` 在后续迁移中已改由 Go 处理，其他已知操作沿用原有 Go 分流和错误校验。迁移细节见 [账号会话采用迁到 Go](../architecture/2026-12-04-account-session-adopt-go.md)。
 
 ## Alternatives considered
 
@@ -17,4 +17,4 @@ Status: implemented
 
 ## Consequences
 
-未知账号操作在所有会话形态下都返回一致的 `account_invalid`，Rust 不再承担未知请求。`session_adopt` 及现有已知操作的 Rust 或 Go owner 不变。新增账号操作时必须同步更新 Go 的已知操作集合和对应分流。
+未知账号操作在所有会话形态下都返回一致的 `account_invalid`，Rust 不再承担未知请求。目录模式的 `session_adopt` 已由 Go 接管，新增账号操作时必须同步更新 Go 的已知操作集合和对应分流。
