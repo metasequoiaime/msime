@@ -75,6 +75,9 @@ func dictionaryAction(ctx context.Context, d *Deps, params []byte) []byte {
 	if value, ok := dictionaryUpdatesLocalCall(request.Options, request.Action); ok {
 		return value
 	}
+	if value, ok := dictionaryStaticRustErrorCall(request.Options, request.Action); ok {
+		return value
+	}
 	if value, ok := dictionaryLearningCountCall(request.Options, request.Action, d.DictionaryLearningCountEngine); ok {
 		return value
 	}
@@ -92,7 +95,7 @@ func dictionaryKnownRustOperation(action []byte) bool {
 		return false
 	}
 	switch operation.Operation {
-	case "updates", "queue_edit", "import_personal", "retry", "dismiss_failure":
+	case "updates":
 		return true
 	default:
 		return false
