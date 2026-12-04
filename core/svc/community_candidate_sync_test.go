@@ -12,11 +12,11 @@ func TestCandidateSyncDraftUsesGoForSupportedImages(t *testing.T) {
 		Manifest: "schema_version = 1\nid = 'synthetic'\nname = 'Synthetic'\nversion = '1.0'\nbase = 'night'\npreview = 'assets/preview.png'\n[supports]\nlayouts = ['vertical']\nthemes = ['light']\n[candidate_window]\nmin_width_dip = 10\n",
 		Files:    map[string]string{"assets/preview.png": candidateEditorPNG},
 	}
-	if err := candidateSyncDraft(draft, "check", nil); err != nil {
+	if _, err := draft.Check(); err != nil {
 		t.Fatalf("Go check failed: %v", err)
 	}
 	root := t.TempDir()
-	if err := candidateSyncDraft(draft, "create", &root); err != nil {
+	if _, err := draft.Install(root, true); err != nil {
 		t.Fatalf("Go install failed: %v", err)
 	}
 }
