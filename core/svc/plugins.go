@@ -2,14 +2,12 @@ package svc
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"path/filepath"
 
 	"msime/core/base/pathtrust"
 	"msime/core/base/sjson"
 	"msime/core/plugins/mentions"
-	"msime/core/router"
 	"msime/core/wire"
 )
 
@@ -184,15 +182,4 @@ func mentionError(err error) []byte {
 		return Err(value.Code, nil)
 	}
 	return Err("storage", nil)
-}
-
-func pluginsRust(r *Request, rust router.Caller) []byte {
-	if rust == nil {
-		return Err(wire.CodeHostUnavailable, nil)
-	}
-	answer, err := rust.Call(context.WithoutCancel(r.Ctx), r.Method, r.Params)
-	if err != nil {
-		return Err(wire.CodeHostUnavailable, nil)
-	}
-	return answer
 }
