@@ -999,7 +999,7 @@ final class ImeLetterRows {
                 keyButton.setContentDescription(ZhuyinKeyboardLayout.accessibilityLabel(key));
                 if (keyButton instanceof KeyboardPressButton press)
                     press.setKeyboardRole(KeyboardKeyRole.KEY);
-                // 字号由大千的键组定；声调键按自己的墨迹居中、放大画（KeyFaceTemplates.DACHEN_TONES）。
+                // 字号由大千的键组定；声调键按自己的墨迹居中、放大画（字形表 KeyGlyphs）。
                 s.imeKeyFaces.attach(keyButton, KeyFaceRole.DACHEN);
             } else if (zhuyinSymbols && ZhuyinKeyboardLayout.claimsSymbol(key)) {
                 // Dachen reads these digits and marks as bopomofo and tone keys, so the symbol page writes what its key shows instead of handing the key to the Engine. Zhuyin nine-key shares the same Engine scheme, so its #+= page does the same.

@@ -36,7 +36,7 @@ public final class KeyFaceSolverSmoke {
         slots.put(KeyFaceSlot.MAIN, MAIN);
         if (corner) slots.put(KeyFaceSlot.TOP_RIGHT, CORNER);
         if (bottom) slots.put(KeyFaceSlot.BOTTOM, BOTTOM);
-        return new KeyFaceTemplate("smoke", slots, 2, 1, 0, true, 0.15f, ORDER);
+        return new KeyFaceTemplate("smoke", slots, 2, 1, 0, BaselineAnchor.CAP, 0.15f, ORDER);
     }
 
     static KeyFaceDomain domain(boolean corner, boolean bottom) {
@@ -51,7 +51,7 @@ public final class KeyFaceSolverSmoke {
         KeyFaceTemplate template = template(corner, bottom);
         Map<KeyFaceSlot, KeyFaceSolver.Cell> cells = new EnumMap<>(KeyFaceSlot.class);
         for (KeyFaceSlot slot : template.slots().keySet()) cells.put(slot, new KeyFaceSolver.Cell(width, height));
-        return KeyFaceSolver.solve(template, domain(corner, bottom).measure(MEASURER, 0), environment, cells);
+        return KeyFaceSolver.solve(template, domain(corner, bottom).measure(MEASURER, 0, BaselineAnchor.CAP), environment, cells);
     }
 
     /** 假字体里的全角逗号：墨迹只占字身左下角一小块（基线附近），和其他字差得很远。 */
@@ -67,50 +67,52 @@ public final class KeyFaceSolverSmoke {
         @Override public float ascent(KeyFaceSlot slot, float sizePx) { return -0.9f * sizePx; }
     };
 
-    /** 按自己的墨迹居中（KeyFaceTemplate.Glyphs）：字号全组一个，每个字的墨迹中点落在主标签区中点上（登记的字再往下挪 0.1 个字号），放大的字和最宽的字都落在键格里。 */
+    /**
+     * 按自己的墨迹居中（字形表 {@link KeyGlyphs}）：字号全组一个，每个字的墨迹中点落在主标签区中线上（「，」再往下挪 0.1 个字号），放大的字和最宽的字都落在键格里。模板按一个汉字的墨迹中线居中（{@link BaselineAnchor#EM}）。
+     */
     static void glyphCentring() {
         Map<KeyFaceSlot, KeyFaceTemplate.SlotSpec> slots = new EnumMap<>(KeyFaceSlot.class);
         slots.put(KeyFaceSlot.MAIN, MAIN);
-        KeyFaceTemplate.Glyphs glyphs = new KeyFaceTemplate.Glyphs(Map.of("，", 1.3f), 0.1f);
-        KeyFaceTemplate template = new KeyFaceTemplate("glyphs", slots, 2, 1, 0, false, 0.15f, ORDER, null, glyphs);
+        KeyFaceTemplate template = new KeyFaceTemplate("glyphs", slots, 2, 1, 0, BaselineAnchor.EM, 0.15f, ORDER);
         List<String> texts = List.of("，", "？", "……");
         Map<KeyFaceSlot, List<String>> domainTexts = new EnumMap<>(KeyFaceSlot.class);
         domainTexts.put(KeyFaceSlot.MAIN, texts);
-        Map<KeyFaceSlot, KeyFaceDomain.SlotMetrics> metrics = new KeyFaceDomain(domainTexts).measure(PUNCTUATION, 0, glyphs);
+        Map<KeyFaceSlot, KeyFaceDomain.SlotMetrics> metrics = new KeyFaceDomain(domainTexts).measure(PUNCTUATION, 0, BaselineAnchor.EM);
         KeyFaceDomain.SlotMetrics main = metrics.get(KeyFaceSlot.MAIN);
-        // 最宽的墨迹是 ……（1.8 个字号），最高的是 ？（0.75 个字号）；框以基线为中线。内容域按基准字号量。
+        // 最宽的墨迹是 ……（1.8 个字号），最高的是 ？（0.75 个字号）；中线是参照汉字的墨迹中线（假字体里 -0.375 个字号），按墨迹居中的字都以它为中点。
         float em = KeyFaceDomain.REFERENCE_PX;
-        check(near(main.width(), 1.8f * em) && near(main.inkHeight(), 0.75f * em) && near(main.inkTop(), -0.375f * em),
-            "按墨迹量的框不对：" + main);
+        check(near(main.width(), 1.8f * em) && near(main.middle(), -0.375f * em) && near(main.inkTop(), -0.75f * em)
+            && near(main.fitHeight(em), 0.75f * em), "按墨迹量的框不对：" + main);
         for (int[] cell : new int[][] {{160, 93}, {60, 93}, {160, 40}}) {
             Map<KeyFaceSlot, KeyFaceSolver.Cell> cells = Map.of(KeyFaceSlot.MAIN, new KeyFaceSolver.Cell(cell[0], cell[1]));
             KeyFaceParams params = KeyFaceSolver.solve(template, metrics, ENVIRONMENT, cells);
             float size = params.main().sizePx();
             for (String text : texts) {
-                float drawn = size * glyphs.scale(text);
-                KeyFaceMeasurer.Ink ink = PUNCTUATION.ink(KeyFaceSlot.MAIN, text, drawn);
+                KeyGlyphs.Placement placement = KeyGlyphs.place(text);
+                check(placement.ink(), text + " 应按自己的墨迹居中");
+                KeyFaceMeasurer.Ink ink = PUNCTUATION.ink(KeyFaceSlot.MAIN, text, size * placement.scale());
                 float x = params.main().glyphX(cell[0], ink.left(), ink.right());
-                // 与 KeyFaceRenderer 相同：按墨迹居中的基线，登记的字再往下挪。
-                float baseline = params.main().glyphBaseline(cell[1], ink.top(), ink.bottom()) + glyphs.drop(text, size);
+                // 与 KeyFaceRenderer 相同：按墨迹居中的基线，再往下挪。
+                float baseline = params.main().glyphBaseline(cell[1], ink.top(), ink.bottom()) + placement.drop(size);
                 String where = text + " in " + cell[0] + "x" + cell[1];
                 check(Math.abs(x + (ink.left() + ink.right()) / 2f - cell[0] / 2f) < 0.01f, "墨迹应水平居中：" + where);
-                check(Math.abs(baseline - glyphs.drop(text, size) + (ink.top() + ink.bottom()) / 2f - cell[1] / 2f) < 0.01f,
-                    "墨迹应竖直居中（登记的字再往下挪）：" + where);
+                check(Math.abs(baseline - placement.drop(size) + (ink.top() + ink.bottom()) / 2f - cell[1] / 2f) < 0.01f,
+                    "墨迹应竖直居中（小标点再往下挪）：" + where);
                 check(x + ink.left() >= ENVIRONMENT.px(2) - 0.5f && x + ink.right() <= cell[0] - ENVIRONMENT.px(2) + 0.5f
                     && baseline + ink.top() >= -0.5f && baseline + ink.bottom() <= cell[1] + 0.5f, "墨迹出了键格：" + where);
             }
         }
-        // 只有逗号时：放大以后墨迹高 0.39 个字号，往下挪 0.1 个字号，框上下各留 0.195 + 0.1 个字号。
-        check(near(new KeyFaceDomain(Map.of(KeyFaceSlot.MAIN, List.of("，"))).measure(PUNCTUATION, 0, glyphs)
-            .get(KeyFaceSlot.MAIN).inkHeight(), 0.59f * em), "放大的字应按放大、下移后的墨迹量");
-        check(glyphs.drop("？", 100) == 0, "没登记的字不往下挪");
-        try {
-            new KeyFaceTemplate("bad", slots, 2, 1, 0, true, 0.15f, ORDER, null, glyphs);
-            throw new AssertionError("按自己的墨迹居中的模板不应同时按大写字母高对齐");
-        } catch (IllegalArgumentException expected) { }
+        // 只有逗号时：放大以后墨迹高 0.39 个字号，中点在中线下 0.1 个字号，按中线居中要上下各留 0.195 + 0.1 个字号。
+        check(near(new KeyFaceDomain(Map.of(KeyFaceSlot.MAIN, List.of("，"))).measure(PUNCTUATION, 0, BaselineAnchor.EM)
+            .get(KeyFaceSlot.MAIN).fitHeight(em), 0.59f * em), "放大的字应按放大、下移后的墨迹量");
+        check(KeyGlyphs.place("？").dropEm() == 0 && KeyGlyphs.place("？").scale() == 1, "？ 原大、不往下挪");
+        // 参照只定位置、不定字号：内容域里加一个半角字，中线不变；加的字不比标点高时字号也不变。
+        Map<KeyFaceSlot, KeyFaceDomain.SlotMetrics> withDot = new KeyFaceDomain(Map.of(KeyFaceSlot.MAIN, List.of("，", "？", "……", ".")))
+            .measure(PUNCTUATION, 0, BaselineAnchor.EM);
+        check(near(withDot.get(KeyFaceSlot.MAIN).middle(), main.middle()), "EM 的中线不随内容域变：" + withDot);
     }
 
-    /** 只有登记的字按自己的墨迹居中（KeyFaceTemplate.Glyphs#every 为假）：其余的字与不登记任何字时落在同一条基线上，登记的声调落在主标签区中点再往下挪一点。 */
+    /** 声调（字形表里放大 1.8 倍、往下挪的字）和注音符号同组：注音符号与没有声调时落在同一条基线上，声调落在主标签区中线再往下挪一点。 */
     static void registeredGlyphs() {
         KeyFaceMeasurer tones = new KeyFaceMeasurer() {
             @Override public float advance(KeyFaceSlot slot, String text, float sizePx) { return sizePx; }
@@ -125,29 +127,22 @@ public final class KeyFaceSolverSmoke {
         };
         Map<KeyFaceSlot, KeyFaceTemplate.SlotSpec> slots = new EnumMap<>(KeyFaceSlot.class);
         slots.put(KeyFaceSlot.MAIN, MAIN);
-        KeyFaceTemplate.Glyphs glyphs = new KeyFaceTemplate.Glyphs(Map.of("ˊ", 1.8f), 0.1f, false);
-        KeyFaceTemplate plain = new KeyFaceTemplate("plain", slots, 2, 1, 0, false, 0.15f, ORDER);
-        KeyFaceTemplate mixed = new KeyFaceTemplate("mixed", slots, 2, 1, 0, false, 0.15f, ORDER, null, glyphs);
-        check(!glyphs.centres("ㄅ") && glyphs.centres("ˊ"), "只有登记的字按自己的墨迹居中");
+        KeyFaceTemplate template = new KeyFaceTemplate("dachen-like", slots, 2, 1, 0, BaselineAnchor.INK, 0.15f, ORDER);
+        KeyGlyphs.Placement tone = KeyGlyphs.place("ˊ");
+        check(!KeyGlyphs.place("ㄅ").ink() && tone.ink() && near(tone.scale(), KeyGlyphs.TONE_SCALE), "只有声调按自己的墨迹居中、放大");
         Map<KeyFaceSlot, KeyFaceSolver.Cell> cells = Map.of(KeyFaceSlot.MAIN, new KeyFaceSolver.Cell(160, 150));
-        KeyFaceParams without = KeyFaceSolver.solve(plain,
-            new KeyFaceDomain(Map.of(KeyFaceSlot.MAIN, List.of("ㄅ", "ㄑ"))).measure(tones, 0), ENVIRONMENT, cells);
-        KeyFaceParams with = KeyFaceSolver.solve(mixed,
-            new KeyFaceDomain(Map.of(KeyFaceSlot.MAIN, List.of("ㄅ", "ㄑ", "ˊ"))).measure(tones, 0, glyphs), ENVIRONMENT, cells);
+        KeyFaceParams without = KeyFaceSolver.solve(template,
+            new KeyFaceDomain(Map.of(KeyFaceSlot.MAIN, List.of("ㄅ", "ㄑ"))).measure(tones, 0, BaselineAnchor.INK), ENVIRONMENT, cells);
+        KeyFaceParams with = KeyFaceSolver.solve(template,
+            new KeyFaceDomain(Map.of(KeyFaceSlot.MAIN, List.of("ㄅ", "ㄑ", "ˊ"))).measure(tones, 0, BaselineAnchor.INK), ENVIRONMENT,
+            cells);
         check(near(with.main().sizePx(), without.main().sizePx()), "声调不大时不改变组的字号：" + with + " " + without);
         check(near(with.main().baseline(150), without.main().baseline(150)), "其余的字应仍在原来的基线上：" + with + " " + without);
         float size = with.main().sizePx();
-        KeyFaceMeasurer.Ink ink = tones.ink(KeyFaceSlot.MAIN, "ˊ", size * 1.8f);
-        float baseline = with.main().glyphBaseline(150, ink.top(), ink.bottom()) + glyphs.drop("ˊ", size);
-        float center = (with.main().boxTopPx() + 150 - with.main().boxBottomInsetPx()) / 2f;
-        check(Math.abs(baseline + (ink.top() + ink.bottom()) / 2f - center - 0.1f * size) < 0.01f,
-            "声调应落在主标签区中点再往下 0.1 个字号：" + baseline);
-        // 声调放大后比框高时框跟着长高，仍上下对称于共用基线的字的墨迹中线。
-        KeyFaceDomain.SlotMetrics tall = new KeyFaceDomain(Map.of(KeyFaceSlot.MAIN, List.of("ㄅ", "ˊ")))
-            .measure(tones, 0, new KeyFaceTemplate.Glyphs(Map.of("ˊ", 10f), 0, false)).get(KeyFaceSlot.MAIN);
-        float em = KeyFaceDomain.REFERENCE_PX;
-        check(near(tall.inkTop() + tall.inkBottom(), -0.7f * em) && tall.inkHeight() >= 1.5f * em - 0.01f,
-            "框应对称于共用基线的墨迹中线：" + tall);
+        KeyFaceMeasurer.Ink ink = tones.ink(KeyFaceSlot.MAIN, "ˊ", size * tone.scale());
+        float baseline = with.main().glyphBaseline(150, ink.top(), ink.bottom()) + tone.drop(size);
+        check(Math.abs(baseline + (ink.top() + ink.bottom()) / 2f - with.main().center(150) - KeyGlyphs.DROP_EM * size) < 0.01f,
+            "声调应落在主标签区中线再往下 0.1 个字号：" + baseline);
     }
 
     /** 画图标、能带角标的模板：图标设计 22 dp（52 dp 键高上），16–26 dp。 */
@@ -155,7 +150,7 @@ public final class KeyFaceSolverSmoke {
         Map<KeyFaceSlot, KeyFaceTemplate.SlotSpec> slots = new EnumMap<>(KeyFaceSlot.class);
         slots.put(KeyFaceSlot.MAIN, MAIN);
         slots.put(KeyFaceSlot.TOP_RIGHT, CORNER);
-        return new KeyFaceTemplate("icons", slots, 2, 1, 0, false, 0.15f, ORDER,
+        return new KeyFaceTemplate("icons", slots, 2, 1, 0, BaselineAnchor.INK, 0.15f, ORDER,
             new KeyFaceTemplate.IconSpec(22f / 52f, 16, 26));
     }
 
@@ -248,40 +243,38 @@ public final class KeyFaceSolverSmoke {
     }
 
     /**
-     * 语言不变：按自己的墨迹居中的模板（{@link KeyFaceTemplate.Glyphs}），在两种字形下字号、基线和退让一样，每个按墨迹居中的字画出来的墨迹中点也一样，所以繁体手机和简体手机上这些键一样大、标点落在同一处。不按墨迹居中、共用基线的模板会随字形挪位，墨迹合起来的框也可能变，那要等全角标点都按墨迹居中（字形表）以后才在这里一起查；今天它们由设备上逐个语言比较键组参数的检查兜着（KeyFaceLocaleChecks）。
+     * 语言不变：每个模板在两种字形下字号、基线和退让都一样，每个全角标点画出来的墨迹中点也一样，所以繁体手机和简体手机上同一个键一样大、标点落在同一处。全角标点都按自己的墨迹居中（字形表），字形在字身里的位置不再影响任何东西；内容域里另放一个汉字和一个字母，共用基线的字两种字形下相同。
      */
     static void localeVariants() {
         KeyFaceMeasurer hans = variant(false), hant = variant(true);
         int checked = 0;
         for (KeyFaceRole role : KeyFaceRole.values()) {
             KeyFaceTemplate template = role.template();
-            KeyFaceTemplate.Glyphs glyphs = template.glyphs();
-            if (glyphs == null) continue;
-            List<String> texts = new java.util.ArrayList<>();
-            for (String mark : HANS_INK.keySet()) if (glyphs.centres(mark)) texts.add(mark);
-            if (texts.isEmpty()) continue;
-            if (!glyphs.every()) texts.add("中");
+            List<String> texts = new java.util.ArrayList<>(HANS_INK.keySet());
+            texts.add("中");
+            texts.add("A");
             Map<KeyFaceSlot, List<String>> domainTexts = new EnumMap<>(KeyFaceSlot.class);
             domainTexts.put(KeyFaceSlot.MAIN, texts);
             KeyFaceDomain domain = new KeyFaceDomain(domainTexts);
-            Map<KeyFaceSlot, KeyFaceDomain.SlotMetrics> hansMetrics = domain.measure(hans, template.pairGapEm(), glyphs);
-            Map<KeyFaceSlot, KeyFaceDomain.SlotMetrics> hantMetrics = domain.measure(hant, template.pairGapEm(), glyphs);
+            Map<KeyFaceSlot, KeyFaceDomain.SlotMetrics> hansMetrics = domain.measure(hans, template.pairGapEm(), template.anchor());
+            Map<KeyFaceSlot, KeyFaceDomain.SlotMetrics> hantMetrics = domain.measure(hant, template.pairGapEm(), template.anchor());
             for (int[] cell : new int[][] {{160, 156}, {96, 120}, {60, 87}, {160, 60}}) {
                 Map<KeyFaceSlot, KeyFaceSolver.Cell> cells = Map.of(KeyFaceSlot.MAIN, new KeyFaceSolver.Cell(cell[0], cell[1]));
                 KeyFaceParams.Main a = KeyFaceSolver.solve(template, hansMetrics, ENVIRONMENT, cells).main();
                 KeyFaceParams.Main b = KeyFaceSolver.solve(template, hantMetrics, ENVIRONMENT, cells).main();
                 String where = role + " " + cell[0] + "x" + cell[1];
-                check(near(a.sizePx(), b.sizePx()) && near(a.shiftXPx(), b.shiftXPx()) && near(a.boxTopPx(), b.boxTopPx()),
-                    "两种字形下字号和位置应相同：" + where + " " + a + " " + b);
-                for (String text : texts) {
-                    if (!glyphs.centres(text)) continue;
+                check(near(a.sizePx(), b.sizePx()) && near(a.shiftXPx(), b.shiftXPx()) && near(a.boxTopPx(), b.boxTopPx())
+                    && near(a.baseline(cell[1]), b.baseline(cell[1])), "两种字形下字号和位置应相同：" + where + " " + a + " " + b);
+                for (String text : HANS_INK.keySet()) {
+                    KeyGlyphs.Placement placement = KeyGlyphs.place(text);
+                    check(placement.ink(), text + " 应按自己的墨迹居中");
                     float[] at = new float[4];
                     int i = 0;
                     for (KeyFaceMeasurer measurer : new KeyFaceMeasurer[] {hans, hant}) {
                         KeyFaceParams.Main face = measurer == hans ? a : b;
-                        KeyFaceMeasurer.Ink ink = measurer.ink(KeyFaceSlot.MAIN, text, face.sizePx() * glyphs.scale(text));
+                        KeyFaceMeasurer.Ink ink = measurer.ink(KeyFaceSlot.MAIN, text, face.sizePx() * placement.scale());
                         float x = face.glyphX(cell[0], ink.left(), ink.right());
-                        float baseline = face.glyphBaseline(cell[1], ink.top(), ink.bottom()) + glyphs.drop(text, face.sizePx());
+                        float baseline = face.glyphBaseline(cell[1], ink.top(), ink.bottom()) + placement.drop(face.sizePx());
                         at[i++] = x + (ink.left() + ink.right()) / 2f;
                         at[i++] = baseline + (ink.top() + ink.bottom()) / 2f;
                     }
@@ -291,7 +284,7 @@ public final class KeyFaceSolverSmoke {
                 checked++;
             }
         }
-        check(checked > 0, "没有按墨迹居中、画全角标点的模板可查");
+        check(checked == KeyFaceRole.values().length * 4, "每个模板都应查过：" + checked);
     }
 
     public static void main(String[] args) {
@@ -325,12 +318,12 @@ public final class KeyFaceSolverSmoke {
         // 宽键：角标在右上角，居中的主标签碰不到。
         check(solve(true, false, ENVIRONMENT, 300, 150).strategy() == KeyFaceTemplate.Strategy.CENTERED, "宽键应照常居中");
         // 缩小主标签有上限：居中缩小超过 15% 才能避开时改试别的退让。
-        KeyFaceTemplate shrinkFirst = new KeyFaceTemplate("shrink-first", template(true, false).slots(), 2, 1, 0, true, 0.15f,
+        KeyFaceTemplate shrinkFirst = new KeyFaceTemplate("shrink-first", template(true, false).slots(), 2, 1, 0, BaselineAnchor.CAP, 0.15f,
             List.of(KeyFaceTemplate.Strategy.SHRINK_MAIN, KeyFaceTemplate.Strategy.STACKED));
         for (int width = 60; width <= 330; width += 10) {
             Map<KeyFaceSlot, KeyFaceSolver.Cell> cells = new EnumMap<>(KeyFaceSlot.class);
             for (KeyFaceSlot slot : shrinkFirst.slots().keySet()) cells.put(slot, new KeyFaceSolver.Cell(width, 150));
-            KeyFaceParams shrunk = KeyFaceSolver.solve(shrinkFirst, domain(true, false).measure(MEASURER, 0), ENVIRONMENT, cells);
+            KeyFaceParams shrunk = KeyFaceSolver.solve(shrinkFirst, domain(true, false).measure(MEASURER, 0, BaselineAnchor.CAP), ENVIRONMENT, cells);
             KeyFaceParams free = solve(false, false, ENVIRONMENT, width, 150);
             if (shrunk.strategy() == KeyFaceTemplate.Strategy.SHRINK_MAIN)
                 check(shrunk.main().sizePx() >= free.main().sizePx() * 0.85f - 0.01f, "居中缩小超过了上限：" + width);
@@ -354,13 +347,13 @@ public final class KeyFaceSolverSmoke {
         // 主标签另有上限时首选字号不超过它；不画图标的模板图标边长为 0。
         Map<KeyFaceSlot, KeyFaceSolver.Cell> wideCells = new EnumMap<>(KeyFaceSlot.class);
         wideCells.put(KeyFaceSlot.MAIN, new KeyFaceSolver.Cell(300, 150));
-        KeyFaceParams capped = KeyFaceSolver.solve(template(false, false), domain(false, false).measure(MEASURER, 0),
+        KeyFaceParams capped = KeyFaceSolver.solve(template(false, false), domain(false, false).measure(MEASURER, 0, BaselineAnchor.CAP),
             ENVIRONMENT, wideCells, 40);
         check(near(capped.main().sizePx(), 40), "主标签应封顶在给定的上限：" + capped.main().sizePx());
         check(capped.iconPx() == 0, "不画图标的模板不应有图标边长");
 
         // 图标边长按键高比例、夹在上下限之间，不跟字体缩放，也不超过键格的短边。
-        KeyFaceTemplate icons = new KeyFaceTemplate("icons", template(false, false).slots(), 2, 1, 0, false, 0.15f, ORDER,
+        KeyFaceTemplate icons = new KeyFaceTemplate("icons", template(false, false).slots(), 2, 1, 0, BaselineAnchor.INK, 0.15f, ORDER,
             new KeyFaceTemplate.IconSpec(0.4f, 16, 26));
         check(near(icon(icons, ENVIRONMENT, 300, 150), 0.4f * 150), "图标边长应按键高比例");
         check(near(icon(icons, new KeyFaceEnvironment(3f, 1.15f), 300, 150), 0.4f * 150), "图标不应跟字体缩放");
@@ -388,7 +381,7 @@ public final class KeyFaceSolverSmoke {
                                 String at = shape + " " + width + "×" + height;
                                 check(under.insetPx() - BOTTOM.insetEm() * under.sizePx() >= depth - 0.01f,
                                     "凸起键帽的底部提示应离开厚度：" + at);
-                                float hintWidth = domain(true, true).measure(MEASURER, 0).get(KeyFaceSlot.BOTTOM)
+                                float hintWidth = domain(true, true).measure(MEASURER, 0, BaselineAnchor.CAP).get(KeyFaceSlot.BOTTOM)
                                     .width(under.sizePx());
                                 float edge = height - under.insetPx();
                                 check(outline.spans(width, height).fits((width - hintWidth) / 2f, edge - under.inkHeight(),
@@ -408,7 +401,7 @@ public final class KeyFaceSolverSmoke {
         String where = outline.shape() + " 深 " + outline.bottomDepthPx() + " " + width + "×" + height
             + (bottom ? " 带底部提示" : "") + " " + params.strategy();
         KeyOutline.Spans spans = outline.spans(width, height);
-        Map<KeyFaceSlot, KeyFaceDomain.SlotMetrics> metrics = domain(true, bottom).measure(MEASURER, 0);
+        Map<KeyFaceSlot, KeyFaceDomain.SlotMetrics> metrics = domain(true, bottom).measure(MEASURER, 0, BaselineAnchor.CAP);
         KeyFaceDomain.SlotMetrics main = metrics.get(KeyFaceSlot.MAIN);
         KeyFaceParams.Main face = params.main();
         float size = face.sizePx();
@@ -434,13 +427,13 @@ public final class KeyFaceSolverSmoke {
     private static float icon(KeyFaceTemplate template, KeyFaceEnvironment environment, int width, int height) {
         Map<KeyFaceSlot, KeyFaceSolver.Cell> cells = new EnumMap<>(KeyFaceSlot.class);
         cells.put(KeyFaceSlot.MAIN, new KeyFaceSolver.Cell(width, height));
-        return KeyFaceSolver.solve(template, domain(false, false).measure(MEASURER, 0), environment, cells).iconPx();
+        return KeyFaceSolver.solve(template, domain(false, false).measure(MEASURER, 0, BaselineAnchor.CAP), environment, cells).iconPx();
     }
 
     /** 主标签在键格里、不压住提示：按与 {@link KeyFaceParams} 说明相同的绘制规则算出墨迹框再比较。 */
     private static void verify(KeyFaceParams params, boolean bottom, int width, int height) {
         String where = width + "×" + height + (bottom ? " 带底部提示" : "") + " " + params.strategy();
-        KeyFaceDomain.SlotMetrics main = domain(true, bottom).measure(MEASURER, 0).get(KeyFaceSlot.MAIN);
+        KeyFaceDomain.SlotMetrics main = domain(true, bottom).measure(MEASURER, 0, BaselineAnchor.CAP).get(KeyFaceSlot.MAIN);
         KeyFaceParams.Main face = params.main();
         float size = face.sizePx();
         check(size > 0, "主标签字号应为正：" + where);
@@ -455,7 +448,7 @@ public final class KeyFaceSolverSmoke {
             "主标签超出主标签区：" + where);
         KeyFaceParams.Hint corner = params.topRight();
         if (corner != null) {
-            KeyFaceDomain.SlotMetrics hint = domain(true, bottom).measure(MEASURER, 0).get(KeyFaceSlot.TOP_RIGHT);
+            KeyFaceDomain.SlotMetrics hint = domain(true, bottom).measure(MEASURER, 0, BaselineAnchor.CAP).get(KeyFaceSlot.TOP_RIGHT);
             float cornerLeft = width - corner.insetXPx() - hint.width(corner.sizePx());
             float cornerBottom = corner.topBaseline() + corner.inkBottomPx();
             check(inkTop >= cornerBottom + gap - 0.5f || right + gap <= cornerLeft + 0.5f, "主标签压住角标：" + where);
@@ -464,7 +457,7 @@ public final class KeyFaceSolverSmoke {
         }
         KeyFaceParams.Hint under = params.bottom();
         if (under != null) {
-            KeyFaceDomain.SlotMetrics hint = domain(true, bottom).measure(MEASURER, 0).get(KeyFaceSlot.BOTTOM);
+            KeyFaceDomain.SlotMetrics hint = domain(true, bottom).measure(MEASURER, 0, BaselineAnchor.CAP).get(KeyFaceSlot.BOTTOM);
             check(hint.width(under.sizePx()) <= width - 2 * side + 0.5f, "底部提示超出键宽：" + where);
             check(inkBottom <= height - under.insetPx() - under.inkHeight() + 0.5f, "主标签压住底部提示：" + where);
         }

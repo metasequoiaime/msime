@@ -307,7 +307,7 @@ final class KeyFaceGroupChecks {
     }
 
     /**
-     * 符号栏：一格是三行键高的五分之一（{@code heightDp} 是一行键高），宽 55 dp。整栏一个组、一个字号（带 0 的 ！ 自己一组，不比整栏大），整栏不左移，每个符号按自己的墨迹居中（「，」「。」「、」不贴底，比中线低 0.1 个字号），不出格子；带 0 的 ！ 的 0 不压住 ！；换符号只重画。
+     * 符号栏：一格是三行键高的五分之一（{@code heightDp} 是一行键高），宽 55 dp。整栏一个组、一个字号（带 0 的 ！ 自己一组，不比整栏大），整栏不左移，全角标点按字形表按自己的墨迹居中（「，」「。」「、」放大、比中线低 0.1 个字号），@ 落在它在一行字里的高度上，不出格子；带 0 的 ！ 的 0 不压住 ！；换符号只重画。
      */
     private static void verifySideSymbols(Context context, int heightDp) throws Exception {
         Product product = new Product(context);
@@ -338,7 +338,6 @@ final class KeyFaceGroupChecks {
         Object cornerParams = product.params(exclamation);
         check(cornerParams != null && product.mainSize(cornerParams) <= product.mainSize(params) + 0.01f,
             "带 0 的 ！ 不应比整栏的符号大：" + where);
-        float tolerance = inkTolerance(density);
         for (Button key : keys) {
             String at = key.getText() + " " + where;
             check(key == exclamation || product.params(key) == params, "同一栏的符号参数不同：" + at);
@@ -346,21 +345,21 @@ final class KeyFaceGroupChecks {
             Rect main = ink[1];
             check(!main.isEmpty() && main.left >= 0 && main.right <= width && main.top >= 0 && main.bottom <= height,
                 "符号没画出来或出了格子：" + main + " " + at);
-            float drop = symbols.indexOf(String.valueOf(key.getText())) < 3 ? 0.1f * product.mainSize(params) : 0;
-            check(Math.abs(main.exactCenterX() - width / 2f - product.mainShift(product.params(key))) <= tolerance
-                && Math.abs(main.exactCenterY() - height / 2f - drop) <= tolerance,
-                "符号没有按自己的墨迹居中：" + main + " 格子 " + width + "x" + height + " " + at);
+            // 全角标点按字形表按自己的墨迹居中；@ 这类半角符号落在它在一行字里的高度上。
+            boolean centred = checkInkCentred(product, key, main, width, height, density, at);
+            check(centred == !"@".contentEquals(key.getText()), "符号栏的放法不对：" + at);
             if (key == exclamation && !ink[0].isEmpty()) check(!Rect.intersects(main, ink[0]), "！ 右上角的 0 压住了 ！：" + at);
         }
         // 「，」放大 1.3 倍画：墨迹比同字号的「，」高。读回的墨迹边缘按颜色阈值取舍，差 1 像素，与底行逗号的检查相同（繁体字形的「，」在 40 dp 上正好差这 1 像素）。
         Rect comma = draw(keys.get(0))[1];
         check(comma.height() + 1 >= 1.15f * product.inkHeight("，", product.mainSize(params)), "「，」没有放大画：" + comma + " " + where);
-        keys.get(3).setText("；");
+        // 换成栏里的另一个符号只重画。栏里的表改了整栏重建（ImeKeyFaces.beginSideSymbols），不会换上表外的字。
+        keys.get(3).setText("、");
         check(!keys.get(3).isLayoutRequested() && product.params(keys.get(3)) == params, "换符号后请求了重新布局或参数变了：" + where);
     }
 
     /**
-     * #+= 层：第一排和其余几排各一组，内容域由放进来的键自己的文字组成。同组一份参数，字符不出键格，成对的括号上下沿对齐（共用一条基线），第一排比其余几排大，换字符只重画。
+     * #+= 层：第一排和其余几排各一组，内容域由放进来的键自己的文字组成。同组一份参数，字符不出键格，全角标点按自己的墨迹居中，半角的成对括号上下沿对齐（共用一条基线），第一排比其余几排大，换字符只重画。
      */
     private static void verifyLayer(Context context, int heightDp) throws Exception {
         Product product = new Product(context);
@@ -400,6 +399,7 @@ final class KeyFaceGroupChecks {
                 Rect main = draw(key)[1];
                 check(!main.isEmpty() && main.left >= 0 && main.right <= width && main.top >= 0 && main.bottom <= height,
                     "#+= 层字符没画出来或出了键格：" + main + " " + at);
+                checkInkCentred(product, key, main, width, height, density, at);
                 if ("[".contentEquals(key.getText())) open = main;
                 if ("]".contentEquals(key.getText()))
                     check(open != null && Math.abs(main.top - open.top) <= 2 && Math.abs(main.bottom - open.bottom) <= 2,
@@ -696,7 +696,7 @@ final class KeyFaceGroupChecks {
     }
 
     /**
-     * 底行：功能键（符、123、中、重写）各自一组，按窄键盘的键宽一行画在键格里，中/英键不因别的键的字缩小，符键按「分词」定字号、换字只重画；逗号按自己的墨迹放大画、句号不放大且落在键面中线以下（沿用字体里的位置），句号不比逗号大；空格的短名和麦克风在默认键高上是原来的 13 sp / 22 dp；回车的「确认」画在键格里、↵ 与 ⌫ 同为 22 dp；右侧大回车（两行高）的 ↵ 和一行高的回车一样大，不随两行的高度放大。
+     * 底行：功能键（符、123、中、重写）各自一组，按窄键盘的键宽一行画在键格里，中/英键不因别的键的字缩小，符键按「分词」定字号、换字只重画；「，」「。」都按自己的墨迹居中、放大、往下挪，句号不比逗号大；空格的短名和麦克风在默认键高上是原来的 13 sp / 22 dp；回车的「确认」画在键格里、↵ 与 ⌫ 同为 22 dp；右侧大回车（两行高）的 ↵ 和一行高的回车一样大，不随两行的高度放大。
      */
     private static void verifyBottomRow(Context context, int heightDp) throws Exception {
         Product product = new Product(context);
@@ -775,11 +775,12 @@ final class KeyFaceGroupChecks {
             "逗号没画出来或出了键格：" + commaInk + " " + where);
         check(commaInk.height() + 1 >= 1.15f * product.inkHeight("，", product.mainSize(commaParams)),
             "逗号没有放大画：" + commaInk + " " + where);
-        // 句号沿用字体里的位置：画出来的墨迹中线就是这个语言列表下字体给「。」的墨迹中线，从组的基线量。简体、英文手机上它落在键面中线以下，繁体手机上字体本身就把它放在中间。
-        Rect fontPeriod = product.inkBounds("。", product.mainSize(periodParams));
-        float expectedCenter = product.baseline(periodParams, height) + fontPeriod.exactCenterY();
-        check(!periodInk.isEmpty() && Math.abs(periodInk.exactCenterY() - expectedCenter) <= inkTolerance(density)
-            && periodInk.bottom <= height, "句号应沿用字体里的位置：" + periodInk + " 字体给的中线 " + expectedCenter + " " + where);
+        // 「，」「。」都按自己的墨迹居中、放大、往下挪（字形表），换哪种系统语言都落在同一处。
+        check(checkInkCentred(product, commaKey, commaInk, cell, height, density, where)
+            && checkInkCentred(product, periodKey, periodInk, cell, height, density, where) && periodInk.bottom <= height,
+            "底行的「，」「。」应按自己的墨迹居中：" + commaInk + " " + periodInk + " " + where);
+        check(periodInk.height() + 1 >= 1.15f * product.inkHeight("。", product.mainSize(periodParams)),
+            "句号没有放大画：" + periodInk + " " + where);
         commaKey.setText(",");
         check(!commaKey.isLayoutRequested() && product.params(commaKey) == commaParams, "逗号换半角后请求了重新布局或参数变了：" + where);
 
@@ -906,6 +907,22 @@ final class KeyFaceGroupChecks {
     }
 
     /** 画一个键，返回红（右上角）、绿（主标签）、蓝（底部）三种墨迹框。 */
+    /**
+     * 字形表说按自己的墨迹居中的字（全角标点、声调）：画出来的墨迹中点落在键格中线（再偏 {@code shiftXPx}）和主标签区中线再往下挪的地方，误差不过 {@link #inkTolerance}。共用基线的字不查，返回假。
+     */
+    private static boolean checkInkCentred(Product product, Button key, Rect ink, int width, int height, float density, String at)
+            throws Exception {
+        String text = String.valueOf(key.getText());
+        float[] placement = product.placement(text);
+        if (placement[0] == 0) return false;
+        Object params = product.params(key);
+        float size = product.mainSize(params);
+        float x = width / 2f + product.mainShift(params), y = product.center(params, height) + placement[2] * size;
+        check(Math.abs(ink.exactCenterX() - x) <= inkTolerance(density) && Math.abs(ink.exactCenterY() - y) <= inkTolerance(density),
+            "「" + text + "」没有按自己的墨迹居中：" + ink + " 应在 (" + x + ", " + y + ") " + at);
+        return true;
+    }
+
     private static Rect[] draw(Button key) {
         Bitmap bitmap = Bitmap.createBitmap(key.getWidth(), key.getHeight(), Bitmap.Config.ARGB_8888);
         try {
@@ -1147,11 +1164,20 @@ final class KeyFaceGroupChecks {
             return bounds;
         }
 
-        /** 主标签在 {@code height} 高的键格里的基线。 */
-        float baseline(Object params, int height) throws Exception {
-            Object main = params.getClass().getMethod("main").invoke(params);
-            return (float) main.getClass().getMethod("baseline", int.class).invoke(main, height);
+        /** 字形表怎么放 {@code text}：{按墨迹居中为 1, 放大倍数, 往下挪的字号倍数}（产品的 {@code KeyGlyphs.place}）。 */
+        float[] placement(String text) throws Exception {
+            Object placement = loader.loadClass("app.msime.android.KeyGlyphs").getMethod("place", String.class).invoke(null, text);
+            Class<?> type = placement.getClass();
+            return new float[] {(boolean) type.getMethod("ink").invoke(placement) ? 1 : 0,
+                (float) type.getMethod("scale").invoke(placement), (float) type.getMethod("dropEm").invoke(placement)};
         }
+
+        /** 主标签区的中线在 {@code height} 高的键格里的位置。 */
+        float center(Object params, int height) throws Exception {
+            Object main = params.getClass().getMethod("main").invoke(params);
+            return (float) main.getClass().getMethod("center", int.class).invoke(main, height);
+        }
+
 
         /** 九键的组：模板 {@code template}，内容域取 {@code NineKeyFaceDomains} 的 {@code domain}（双拼用一张小表），字体同产品的九键。 */
         Object nineGroup(String template, String domain, float density, float fontScale) throws Exception {
