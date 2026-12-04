@@ -46,6 +46,26 @@ func grantSetRequest(state, id, hash string, enabled bool, granted []string) map
 	}}
 }
 
+func TestPluginsSetScriptGrantWithoutValidatorDoesNotUseRust(t *testing.T) {
+	if !plugins.Script.Supported() {
+		t.Skip("此平台没有脚本插件")
+	}
+	state := t.TempDir()
+	_, hash := grantSetFixture(t, state, "synthetic", "[]", []byte("synthetic-module"))
+	core := wire.New(wire.Options{})
+	defer core.Close()
+	rusT := &pluginsRemoveRustRecorder{}
+	pluginsRegister(core, &Deps{Rust: rusT})
+	request, err := json.Marshal(grantSetRequest(state, "synthetic", hash, true, nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := core.Call(context.Background(), "plugins", request)
+	if err != nil || string(raw) != `{"error":"engine_unavailable","ok":false}` || rusT.called {
+		t.Fatalf("response=%s err=%v rust=%v", raw, err, rusT.called)
+	}
+}
+
 func callGrantSet(t *testing.T, request map[string]any, validator plugins.ScriptModuleValidator) []byte {
 	t.Helper()
 	core := wire.New(wire.Options{})
