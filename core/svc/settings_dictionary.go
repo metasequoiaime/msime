@@ -129,12 +129,15 @@ func settingsDictionaryWubiCodesAnswer(d *Deps, options, action any) ([]byte, bo
 
 func settingsDictionaryWubiCodes(optionsRaw, actionRaw []byte, engine WubiCodesEngine) ([]byte, bool) {
 	paths, text, ok := settingsDictionaryWubiCodesRequest(optionsRaw, actionRaw)
-	if !ok || engine == nil {
+	if !ok {
 		return nil, false
+	}
+	if engine == nil {
+		return Err("engine_unavailable", nil), true
 	}
 	value, err := engine.WubiCodes(paths.Resources, paths.UserData, paths.Cache, paths.Dictionaries, text)
 	if err != nil {
-		return nil, false
+		return Err("engine_error", map[string]string{"detail": err.Error()}), true
 	}
 	return OK(value), true
 }
