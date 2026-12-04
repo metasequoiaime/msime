@@ -337,6 +337,17 @@ func personalDictionaryRequestCall(r *Request, d *Deps) []byte {
 	if json.Unmarshal(request.Action, &operation) != nil {
 		return Err("invalid dictionary buffer", nil)
 	}
+	if operation.Operation == "updates" {
+		var envelope struct {
+			Options json.RawMessage `json:"options"`
+			Action  json.RawMessage `json:"action"`
+		}
+		if sjson.Unmarshal(r.Params, &envelope) == nil {
+			if raw, handled := dictionaryUpdatesLocalCall(envelope.Options, envelope.Action); handled {
+				return raw
+			}
+		}
+	}
 	if operation.Operation == "import_personal" && request.Options.PreferencesDirectory != "" && pathtrust.IsAbs(request.Options.PreferencesDirectory) {
 		if raw, handled := personalDictionaryImportPersonalGo(request); handled {
 			return raw
