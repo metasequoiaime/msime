@@ -46,6 +46,25 @@ func callPluginImport(t *testing.T, state, source string, rust *pluginsRemoveRus
 	return response
 }
 
+func TestPluginsImportScriptPageWithoutValidatorDoesNotUseRust(t *testing.T) {
+	if !plugins.Script.Supported() {
+		t.Skip("此平台没有脚本插件")
+	}
+	source, _ := scriptImportSource(t)
+	core := wire.New(wire.Options{})
+	defer core.Close()
+	rust := &pluginsRemoveRustRecorder{}
+	pluginsRegister(core, &Deps{Rust: rust})
+	request, err := json.Marshal(map[string]any{"state_root": t.TempDir(), "script_page": true, "action": map[string]string{"operation": "import", "source": source}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := core.Call(context.Background(), "plugins", request)
+	if err != nil || string(raw) != `{"error":"engine_unavailable","ok":false}` || rust.called {
+		t.Fatalf("response=%s err=%v rust=%v", raw, err, rust.called)
+	}
+}
+
 func TestPluginsImportRoutesDirectoryAndZipThroughGo(t *testing.T) {
 	for _, archive := range []bool{false, true} {
 		t.Run(map[bool]string{false: "directory", true: "zip"}[archive], func(t *testing.T) {
