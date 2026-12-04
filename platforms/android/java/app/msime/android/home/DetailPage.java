@@ -24,6 +24,7 @@ import androidx.annotation.Nullable;
 import androidx.core.widget.NestedScrollView;
 import app.msime.android.HostDeepLink;
 import app.msime.android.R;
+import app.msime.android.UiLocaleText;
 import app.msime.android.ViewPolicy;
 import app.msime.android.WindowInsetsPolicy;
 
@@ -235,7 +236,7 @@ public abstract class DetailPage extends HomeTabFragment {
             ViewPolicy.setPaddingDp(requireContext(), view.findViewById(R.id.ms_detail_header),
                 TAB_ROOT_TITLE_START, 0, Ui.PAGE_PADDING, 0);
         } else {
-            back.setContentDescription("返回");
+            back.setContentDescription(UiLocaleText.localize(requireContext(), "返回"));
             ViewPolicy.bindClick(back,
                 () -> requireActivity().getOnBackPressedDispatcher().onBackPressed());
         }
@@ -298,8 +299,9 @@ public abstract class DetailPage extends HomeTabFragment {
 
     /** 改标题（大标题和栏标题一起改），例如词库改名之后。 */
     protected final void setTitle(CharSequence text) {
-        if (largeTitle != null) largeTitle.setText(text);
-        if (barTitle != null) barTitle.setText(text);
+        CharSequence shown = UiLocaleText.localize(getContext(), text);
+        if (largeTitle != null) largeTitle.setText(shown);
+        if (barTitle != null) barTitle.setText(shown);
     }
 
     /** 大标题行右侧放页面自己的操作的容器。窄屏上这里的按钮会挤占大标题的宽度，按钮多于一个时放进内容里的卡片（词库页就是这样，#5682）。 */

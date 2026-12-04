@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 本版本的台灣繁體中文產品名稱，覆寫主資源中的「水杉輸入法」。 -->
+    <string name="app_name">水杉五筆</string>
+    <string name="tryout_body">點按下方輸入框就能叫出水杉五筆。試試你的外觀主題、輸入方案和模糊音；這裡打的字只留在這一頁，不會被讀取或儲存。</string>
+    <string name="tryout_switch_ime">目前不是水杉五筆？點此切換</string>
+</resources>

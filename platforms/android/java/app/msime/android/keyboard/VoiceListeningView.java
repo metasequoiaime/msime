@@ -75,8 +75,8 @@ public final class VoiceListeningView extends TextView {
 
     public VoiceListeningView(Context context) {
         super(context);
-        setText("正在聆听…");
-        setContentDescription("正在聆听，识别结束后自动上屏");
+        setText(UiLocaleText.localize(context, "正在聆听…"));
+        setContentDescription(UiLocaleText.localize(context, "正在聆听，识别结束后自动上屏"));
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
         ViewPolicy.clearBackground(this);
         title.setTextAlign(Paint.Align.CENTER);
@@ -108,7 +108,7 @@ public final class VoiceListeningView extends TextView {
     public void setHoldMode(Bitmap image) {
         holdMode = true;
         mascot = image;
-        setText("当家的，你说吧！我听着呢。");
+        setText(UiLocaleText.localize(getContext(), "当家的，你说吧！我听着呢。"));
         invalidate();
     }
 
@@ -118,7 +118,7 @@ public final class VoiceListeningView extends TextView {
         releaseToCancel = value;
         if (value) {
             listeningDescription = getContentDescription();
-            setContentDescription("松开取消");
+            setContentDescription(UiLocaleText.localize(getContext(), "松开取消"));
         } else {
             setContentDescription(listeningDescription);
             listeningDescription = null;
@@ -128,7 +128,7 @@ public final class VoiceListeningView extends TextView {
 
     /** 替换提示行的说明（如何结束录音）。 */
     public void setHint(String value) {
-        hintText = TextPolicy.emptyIfNull(value);
+        hintText = UiLocaleText.localize(getContext(), TextPolicy.emptyIfNull(value));
         invalidate();
     }
 
@@ -138,7 +138,9 @@ public final class VoiceListeningView extends TextView {
         if (next.equals(partial)) return;
         partial = next;
         if (!recognizing) {
-            CharSequence description = partial.isEmpty() ? "正在聆听" : "正在聆听：" + partial;
+            CharSequence description = partial.isEmpty()
+                ? UiLocaleText.localize(getContext(), "正在聆听")
+                : UiLocaleText.localize(getContext(), "正在聆听：") + partial;
             if (releaseToCancel) listeningDescription = description;
             else setContentDescription(description);
         }
@@ -148,7 +150,7 @@ public final class VoiceListeningView extends TextView {
     /** 已经结束录音：标题换成 {@code message}（「正在识别…」「正在润色…」），中间文字挪到提示行，光圈收回。 */
     public void showRecognizing(String message) {
         recognizing = true;
-        setText(message);
+        setText(UiLocaleText.localize(getContext(), message));
         resetLevel();
         invalidate();
     }
@@ -158,7 +160,7 @@ public final class VoiceListeningView extends TextView {
         recognizing = true;
         waitingForSend = true;
         if (TextPolicy.hasText(text)) setPartial(text);
-        setText("录音已结束");
+        setText(UiLocaleText.localize(getContext(), "录音已结束"));
         resetLevel();
         invalidate();
     }
@@ -167,8 +169,8 @@ public final class VoiceListeningView extends TextView {
     public void showDone(String text) {
         recognizing = true;
         doneText = VoiceListeningPolicy.normalized(text);
-        setText("识别完成");
-        setContentDescription("已识别：" + text);
+        setText(UiLocaleText.localize(getContext(), "识别完成"));
+        setContentDescription(UiLocaleText.localize(getContext(), "已识别：") + text);
         resetLevel();
         invalidate();
     }

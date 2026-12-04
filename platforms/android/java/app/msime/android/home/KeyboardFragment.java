@@ -32,6 +32,7 @@ import app.msime.android.R;
 import app.msime.android.SchemePreferences;
 import app.msime.android.TextPolicy;
 import app.msime.android.TouchKeyStyle;
+import app.msime.android.UiLocaleText;
 import app.msime.android.ViewPolicy;
 import app.msime.android.core.InputViewValuePolicy;
 import app.msime.android.core.InputViewValuePolicy;
@@ -80,7 +81,7 @@ public final class KeyboardFragment extends HomeTabFragment {
         });
 
         TextView system = view.findViewById(R.id.keyboard_system_settings);
-        system.setText("系统输入法设置 ›");
+        system.setText(UiLocaleText.localize(requireContext(), "系统输入法设置 ›"));
         ViewPolicy.bindClick(system, this::openInputMethodSettings);
 
         pendingChoices = ViewPolicy.label(requireContext(), "", 14, ThemeColorPolicy.accent(requireContext()));
@@ -99,7 +100,7 @@ public final class KeyboardFragment extends HomeTabFragment {
         search.setHint(getString(R.string.keyboard_search_hint));
         ImageView clearSearch = ImageViewPolicy.iconButton(requireContext(),
             android.R.drawable.ic_menu_close_clear_cancel, ThemeColorPolicy.subText(requireContext()),
-            "清除搜索并返回设置首页", 48, () -> {
+            UiLocaleText.localize(requireContext(), "清除搜索并返回设置首页"), 48, () -> {
                 search.field().setText("");
                 // 清除后恢复首页并离开输入状态，避免还得再次打开键盘逐字删除。
                 view.setFocusableInTouchMode(true);
@@ -369,7 +370,7 @@ public final class KeyboardFragment extends HomeTabFragment {
         if (view == null) return;
         if (pendingChoices != null) {
             boolean pending = OnboardingChoices.hasPending(requireContext());
-            pendingChoices.setText("引导中的选择尚未保存，点此重试");
+            pendingChoices.setText(UiLocaleText.localize(requireContext(), "引导中的选择尚未保存，点此重试"));
             ViewPolicy.setVisible(pendingChoices, pending);
         }
         Boolean enabled = ImeSetup.enabledState(requireContext());
@@ -377,9 +378,10 @@ public final class KeyboardFragment extends HomeTabFragment {
         String state = !loaded ? "检查中…" : !prepared ? "需要准备运行资源"
             : snapshot == null ? "无法读取偏好设置" : OnboardingChoices.hasPending(requireContext()) ? "引导选择尚未保存" : enabled == null || current == null ? "请在系统设置中确认输入法状态" : getString(Boolean.TRUE.equals(current)
             ? R.string.settings_status_ready : R.string.settings_status_incomplete);
-        ((TextView) view.findViewById(R.id.keyboard_status_title)).setText(state);
+        ((TextView) view.findViewById(R.id.keyboard_status_title)).setText(
+            UiLocaleText.localize(requireContext(), state));
         TextView scheme = view.findViewById(R.id.keyboard_status_line);
-        scheme.setText(schemeTitle);
+        scheme.setText(UiLocaleText.localize(requireContext(), schemeTitle));
         scheme.setVisibility(schemeTitle == null ? View.GONE : View.VISIBLE);
         check(view, R.id.keyboard_check_enabled, R.id.keyboard_check_enabled_mark,
             R.id.keyboard_check_enabled_action, R.string.settings_check_enabled, enabled,

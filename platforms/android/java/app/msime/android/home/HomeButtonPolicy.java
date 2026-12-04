@@ -6,6 +6,7 @@ import android.widget.Button;
 import android.content.Context;
 import android.widget.TextView;
 import app.msime.android.ThemeColorPolicy;
+import app.msime.android.UiLocaleText;
 import app.msime.android.ViewPolicy;
 
 /** Shared button construction for settings and detail cards. */
@@ -24,10 +25,11 @@ final class HomeButtonPolicy {
 
     /** Builds a tonal pill button and gives screen readers its action description. */
     static TextView tonalButton(Context context, CharSequence label, CharSequence description, int weight) {
-        TextView button = ViewPolicy.pillButton(context, label, Ui.TEXT_BUTTON_SMALL, weight,
+        TextView button = ViewPolicy.pillButton(context, UiLocaleText.localize(context, label),
+            Ui.TEXT_BUTTON_SMALL, weight,
             ThemeColorPolicy.accentSoft(context), ThemeColorPolicy.accent(context), Ui.BUTTON_PADDING_H,
             Ui.BUTTON_PADDING_V, Ui.COMPACT_BUTTON_MIN_HEIGHT, 0);
-        button.setAccessibilityDelegate(buttonDelegate(description));
+        button.setAccessibilityDelegate(buttonDelegate(UiLocaleText.localize(context, description)));
         ViewPolicy.setPoliteLiveRegion(button);
         return button;
     }

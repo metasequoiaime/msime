@@ -30,6 +30,7 @@ import app.msime.android.DeviceDataApi;
 import app.msime.android.R;
 import app.msime.android.RustCloudSync;
 import app.msime.android.SyncSwitch;
+import app.msime.android.UiLocaleText;
 import app.msime.android.ViewPolicy;
 import app.msime.android.core.InputViewValuePolicy;
 import org.json.JSONArray;
@@ -173,16 +174,18 @@ public final class AccountFragment extends HomeTabFragment {
         Remote online = remote;
         boolean signedIn = state != null && state.signedIn();
         DeviceDataApi.Profile profile = online == null ? null : online.profile();
-        String name = !signedIn ? "未登录" : profile == null ? "已登录" : profile.displayName();
+        String name = !signedIn ? UiLocaleText.localize(context, "未登录")
+            : profile == null ? UiLocaleText.localize(context, "已登录") : profile.displayName();
         ((TextView) view.findViewById(R.id.account_title)).setText(name);
         ((TextView) view.findViewById(R.id.account_subtitle)).setText(state == null ? ""
-            : !signedIn ? "登录后同步词库、皮肤和设置" : syncLine(state));
+            : UiLocaleText.localize(context, !signedIn ? "登录后同步词库、皮肤和设置" : syncLine(state)));
         ViewGroup avatar = view.findViewById(R.id.account_avatar);
         avatar.removeAllViews();
         avatar.addView(ProfilePage.avatarView(context, 56, signedIn ? name : "",
             online == null ? null : online.avatar()));
         view.findViewById(R.id.account_card).setContentDescription(
-            signedIn ? name + "，个人资料" : "未登录，点按登录");
+            signedIn ? name + UiLocaleText.localize(context, "，个人资料")
+                : UiLocaleText.localize(context, "未登录，点按登录"));
     }
 
     /** 资料卡下面那一行。登录了真实账号时用 Rust 写好的同步状态行：失败原因、云端被清空等提示优先于「已同步 · 最近 …」，关闭时是「云同步已关闭」（在「云端被清空」里选了关闭同步时另有一句）；读不到状态时只按开关说。 */

@@ -199,9 +199,10 @@ public final class FunctionPanelView extends LinearLayout {
 
         void updateEntry(Entry value) {
             entry = value;
-            if (!TextUtils.equals(getText(), entry.label)) setText(entry.label);
+            String label = UiLocaleText.localize(getContext(), entry.label);
+            if (!TextUtils.equals(getText(), label)) setText(label);
             String description = entry.description == null || entry.description.isEmpty()
-                ? entry.label : entry.description;
+                ? label : UiLocaleText.localize(getContext(), entry.description);
             if (!TextUtils.equals(getContentDescription(), description)) setContentDescription(description);
             if (entry.action != null) ViewPolicy.bindClick(this, () -> this.entry.action.run());
             else setOnClickListener(null);
@@ -217,7 +218,9 @@ public final class FunctionPanelView extends LinearLayout {
         void setState(State value) {
             state = value;
             ViewPolicy.setSelected(this, value == State.ON);
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) setStateDescription(stateText(value));
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                setStateDescription(UiLocaleText.localize(getContext(), stateText(value)));
+            }
             invalidate();
         }
 
@@ -249,7 +252,7 @@ public final class FunctionPanelView extends LinearLayout {
                 Color.alpha(color) * PRESSED_ALPHA / 255);
             configureLabelPaint(1f);
             Paint.FontMetrics natural = textPaint.getFontMetrics();
-            String labelText = TextPolicy.emptyIfNull(entry.label);
+            String labelText = TextPolicy.emptyIfNull(UiLocaleText.localize(getContext(), entry.label));
             textPaint.getTextBounds(labelText, 0, labelText.length(), labelInk);
             FunctionTileGeometry.Layout layout = FunctionTileGeometry.layout(getHeight(),
                 DimensionPolicy.floatPixels(getContext(), ITEM_HEIGHT_DP),

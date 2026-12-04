@@ -19,6 +19,7 @@ import android.widget.TextView;
 import androidx.annotation.Nullable;
 import androidx.core.view.ViewCompat;
 import app.msime.android.R;
+import app.msime.android.UiLocaleText;
 import app.msime.android.ViewPolicy;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
@@ -54,8 +55,8 @@ public final class GroupCard {
         if (parent.getChildCount() > 0) groupParams.topMargin = DimensionPolicy.pixels(context, Ui.GROUP_GAP);
 
         if (title != null && title.length() > 0) {
-            TextView heading = ViewPolicy.headingLabel(context, title, Ui.TEXT_GROUP_TITLE, 500,
-                ThemeColorPolicy.accent(context));
+            TextView heading = ViewPolicy.headingLabel(context, UiLocaleText.localize(context, title),
+                Ui.TEXT_GROUP_TITLE, 500, ThemeColorPolicy.accent(context));
             ViewPolicy.setPaddingDp(context, heading, Ui.GROUP_TITLE_INSET, 0,
                 Ui.GROUP_TITLE_INSET, 2);
             LinearLayout.LayoutParams params = LayoutPolicy.matchWidthWrapParams();
@@ -174,7 +175,7 @@ public final class GroupCard {
         row.value = trailingValue(row, value, true);
         MsSwitch control = new MsSwitch(context);
         control.setChecked(checked);
-        control.setContentDescription(switchLabel);
+        control.setContentDescription(UiLocaleText.localize(context, switchLabel));
         // 开关自己接收点按和拖动，触控区不小于 48dp。
         int target = DimensionPolicy.pixels(context, 48);
         control.setMinimumWidth(target);
@@ -244,13 +245,14 @@ public final class GroupCard {
         MsSlider control = new MsSlider(context);
         control.setRange(min, max, step);
         control.setValue(value);
-        control.setContentDescription(title);
+        control.setContentDescription(UiLocaleText.localize(context, title));
         LinearLayout.LayoutParams sliderParams = new LinearLayout.LayoutParams(
             DimensionPolicy.pixels(context, Ui.SLIDER_WIDTH), DimensionPolicy.pixels(context, Ui.SLIDER_TOUCH_HEIGHT));
         sliderParams.setMarginStart(DimensionPolicy.pixels(context, Ui.ROW_GAP));
         row.view.addView(control, sliderParams);
 
-        TextView text = ViewPolicy.styledLabel(context, label.apply(control.value()), 13, 400, ThemeColorPolicy.subText(context));
+        CharSequence initialLabel = UiLocaleText.localize(context, label.apply(control.value()));
+        TextView text = ViewPolicy.styledLabel(context, initialLabel, 13, 400, ThemeColorPolicy.subText(context));
         ViewPolicy.setEndCenteredVertically(text);
         ViewPolicy.setSingleLine(text);
         ViewPolicy.hideFromAccessibility(text);
@@ -258,18 +260,18 @@ public final class GroupCard {
         int labelWidth = DimensionPolicy.pixels(context, Ui.SLIDER_LABEL_WIDTH);
         for (int slot = 0; slot <= control.getMax(); slot++) {
             int width = (int) Math.ceil(android.text.Layout.getDesiredWidth(
-                label.apply(min + slot * step), text.getPaint()))
+                UiLocaleText.localize(context, label.apply(min + slot * step)), text.getPaint()))
                 + text.getCompoundPaddingLeft() + text.getCompoundPaddingRight();
             labelWidth = Math.max(labelWidth, width);
         }
         row.view.addView(text, new LinearLayout.LayoutParams(labelWidth,
             ViewGroup.LayoutParams.WRAP_CONTENT));
         control.setOnValueChange(current -> {
-            CharSequence shown = label.apply(current);
+            CharSequence shown = UiLocaleText.localize(context, label.apply(current));
             text.setText(shown);
             ViewCompat.setStateDescription(control, shown);
         });
-        ViewCompat.setStateDescription(control, label.apply(control.value()));
+        ViewCompat.setStateDescription(control, initialLabel);
         control.setOnValueCommit(onCommit);
         row.slider = control;
         row.value = text;
@@ -279,7 +281,10 @@ public final class GroupCard {
     /** 按钮行：行尾一个 tonal 胶囊按钮（accentSoft 底、强调色字，13sp）。 */
     public Row button(CharSequence title, @Nullable CharSequence subtitle, CharSequence label, Runnable action) {
         Row row = new Row(this, title, subtitle, false);
-        TextView button = HomeButtonPolicy.tonalButton(context, label, label + "，" + title, 500, action);
+        CharSequence shownTitle = UiLocaleText.localize(context, title);
+        CharSequence shownLabel = UiLocaleText.localize(context, label);
+        TextView button = HomeButtonPolicy.tonalButton(context, UiLocaleText.raw(shownLabel),
+            UiLocaleText.raw(shownLabel + "，" + shownTitle), 500, action);
         LinearLayout.LayoutParams params = LayoutPolicy.rowGapParams(context, Ui.ROW_GAP);
         row.view.addView(button, params);
         row.button = button;
@@ -288,7 +293,8 @@ public final class GroupCard {
 
     /** 卡片里的一段说明文字，14sp 次要文字色。 */
     public TextView note(CharSequence text) {
-        TextView note = ViewPolicy.styledLabel(context, text, Ui.TEXT_ROW_SUBTITLE, 400, ThemeColorPolicy.subText(context));
+        TextView note = ViewPolicy.styledLabel(context, UiLocaleText.localize(context, text),
+            Ui.TEXT_ROW_SUBTITLE, 400, ThemeColorPolicy.subText(context));
         ViewPolicy.setSymmetricPaddingDp(context, note, Ui.ROW_PADDING_H, 12);
         addDivider();
         card.addView(note, LayoutPolicy.matchWidthWrapParams());
@@ -297,7 +303,8 @@ public final class GroupCard {
 
     /** 卡片下方的脚注，13sp 次要文字色，与组标题同样缩进。 */
     public TextView footer(CharSequence text) {
-        TextView note = ViewPolicy.styledLabel(context, text, 13, 400, ThemeColorPolicy.subText(context));
+        TextView note = ViewPolicy.styledLabel(context, UiLocaleText.localize(context, text),
+            13, 400, ThemeColorPolicy.subText(context));
         ViewPolicy.setPaddingDp(context, note, Ui.GROUP_TITLE_INSET, 8,
             Ui.GROUP_TITLE_INSET, 0);
         group.addView(note, LayoutPolicy.matchWidthWrapParams());
@@ -332,7 +339,7 @@ public final class GroupCard {
         if (stack) params.topMargin = DimensionPolicy.pixels(context, 4);
         if (stack) row.texts.addView(text, params);
         else row.view.addView(text, params);
-        ViewPolicy.setTextAndVisibility(text, value);
+        ViewPolicy.setTextAndVisibility(text, UiLocaleText.localize(context, value));
         return text;
     }
 
@@ -368,17 +375,19 @@ public final class GroupCard {
             ViewPolicy.setRowPadding(owner.context, view);
 
             texts = LayoutPolicy.column(context);
-            title = ViewPolicy.styledLabel(context, titleText, Ui.TEXT_ROW_TITLE, 400, ThemeColorPolicy.text(context));
+            CharSequence shownTitle = UiLocaleText.localize(context, titleText);
+            CharSequence shownSubtitle = UiLocaleText.localize(context, subtitleText);
+            title = ViewPolicy.styledLabel(context, shownTitle, Ui.TEXT_ROW_TITLE, 400, ThemeColorPolicy.text(context));
             // 标题和「?」排一行：这一行按内容收窄，「?」紧跟标题；标题太长时由它的权重让出位置给「?」，自己折行。
             titleLine = LayoutPolicy.row(context);
             ViewPolicy.setCenteredVertically(titleLine);
             titleLine.addView(title, LayoutPolicy.weightedWrapParams(1f));
             texts.addView(titleLine, LayoutPolicy.wrapParams());
-            subtitle = ViewPolicy.styledLabel(context, subtitleText, Ui.TEXT_ROW_SUBTITLE, 400, ThemeColorPolicy.subText(context));
+            subtitle = ViewPolicy.styledLabel(context, shownSubtitle, Ui.TEXT_ROW_SUBTITLE, 400, ThemeColorPolicy.subText(context));
             LinearLayout.LayoutParams subtitleParams = LayoutPolicy.wrapParams();
             subtitleParams.topMargin = DimensionPolicy.pixels(owner.context, 1);
             texts.addView(subtitle, subtitleParams);
-            ViewPolicy.setTextAndVisibility(subtitle, subtitleText);
+            ViewPolicy.setTextAndVisibility(subtitle, shownSubtitle);
             view.addView(texts, LayoutPolicy.weightedWrapParams(1f));
         }
 
@@ -413,12 +422,13 @@ public final class GroupCard {
         }
 
         public void setTitle(CharSequence text) {
-            title.setText(text);
-            if (tip != null) tip.setSubject(text);
+            CharSequence shown = UiLocaleText.localize(view.getContext(), text);
+            title.setText(shown);
+            if (tip != null) tip.setSubject(shown);
         }
 
         public void setSubtitle(@Nullable CharSequence text) {
-            ViewPolicy.setTextAndVisibility(subtitle, text);
+            ViewPolicy.setTextAndVisibility(subtitle, UiLocaleText.localize(view.getContext(), text));
         }
 
         /** 限制副标题摘要的行数，完整内容仍由原记录和编辑入口持有。 */
@@ -428,7 +438,7 @@ public final class GroupCard {
 
         /** 改写行尾的值（导航行、值行、滑块行的数值标签）。 */
         public void setValue(@Nullable CharSequence text) {
-            if (value != null) ViewPolicy.setTextAndVisibility(value, text);
+            if (value != null) ViewPolicy.setTextAndVisibility(value, UiLocaleText.localize(view.getContext(), text));
         }
 
         /** 开关行从代码里改状态，不触发回调。 */

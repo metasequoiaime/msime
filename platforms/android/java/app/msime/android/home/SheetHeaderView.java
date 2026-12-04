@@ -9,6 +9,7 @@ import android.content.Context;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import androidx.annotation.Nullable;
+import app.msime.android.UiLocaleText;
 import app.msime.android.ViewPolicy;
 
 /** 选择面板共用的居中标题与可选副标题组件。 */
@@ -18,6 +19,9 @@ public final class SheetHeaderView {
     /** 创建带标准内边距、排版和无障碍标题语义的面板标题区。 */
     public static LinearLayout create(Context context, CharSequence title,
             @Nullable CharSequence subtitle) {
+        // 在共用標題元件邊界一次在地化，保留 ViewPolicy 工廠呼叫的原始簽名與語意。
+        title = UiLocaleText.localize(context, title);
+        subtitle = UiLocaleText.localize(context, subtitle);
         LinearLayout header = LayoutPolicy.column(context);
         ViewPolicy.setCenteredHorizontally(header);
         int horizontal = DimensionPolicy.pixels(context, 16);

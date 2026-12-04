@@ -57,19 +57,21 @@ final class ImeOperationNotice {
         LinearLayout card = LayoutPolicy.column(s);
         card.setPadding(s.pixels(20), s.pixels(16), s.pixels(20), s.pixels(8));
         card.setBackground(DrawablePolicy.rounded(Color.BLACK, s.pixels(12)));
+        String shown = UiLocaleText.localize(s, message);
         TextView label = new TextView(s);
-        label.setText(message);
+        label.setText(shown);
         label.setTextSize(16);
         label.setTextColor(Color.WHITE);
         label.setGravity(Gravity.CENTER);
         label.setMaxLines(4);
-        label.setContentDescription(message);
+        label.setContentDescription(shown);
         label.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         card.addView(label, LayoutPolicy.matchWidthWrapParams());
         Button done = new Button(s);
-        done.setText("知道了");
+        String doneLabel = UiLocaleText.localize(s, "知道了");
+        done.setText(doneLabel);
         done.setTextColor(Color.WHITE);
-        done.setContentDescription("知道了");
+        done.setContentDescription(doneLabel);
         done.setOnClickListener(ignored -> cancel());
         LinearLayout.LayoutParams doneParams = LayoutPolicy.wrapParams();
         doneParams.gravity = Gravity.END;
@@ -109,8 +111,9 @@ final class ImeOperationNotice {
         View root = s.keyboardRoot;
         if (request != generation || message == null || message.isEmpty()
                 || root == null || !root.isAttachedToWindow() || !s.isInputViewShown()) return;
+        String shown = UiLocaleText.localize(s, message);
         TextView label = new TextView(s);
-        label.setText(message);
+        label.setText(shown);
         label.setTextSize(15);
         label.setTextColor(Color.WHITE);
         label.setGravity(Gravity.CENTER);

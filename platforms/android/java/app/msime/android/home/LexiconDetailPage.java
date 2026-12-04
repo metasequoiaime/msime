@@ -17,6 +17,7 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.Nullable;
 import app.msime.android.DictionaryCollectionsStore;
 import app.msime.android.NumberPolicy;
+import app.msime.android.UiLocaleText;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -178,7 +179,8 @@ public final class LexiconDetailPage extends ReloadingDetailPage {
                     : "还没有自己添加或学到的词。输入拼音可以搜索内置词条。");
             }
             for (DictionaryCollectionsStore.Word word : shown) {
-                card.value(word.value(), cantonese() ? word.key() : DictionaryCollectionsStore.displayCode(word.key()),
+                card.value(UiLocaleText.raw(word.value()),
+                    UiLocaleText.raw(cantonese() ? word.key() : DictionaryCollectionsStore.displayCode(word.key())),
                     String.format(Locale.ROOT, "%d", word.weight()));
             }
         } else {

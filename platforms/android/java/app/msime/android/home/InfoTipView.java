@@ -16,6 +16,7 @@ import app.msime.android.DimensionPolicy;
 import app.msime.android.DrawablePolicy;
 import app.msime.android.ScreenCaptureProtection;
 import app.msime.android.ThemeColorPolicy;
+import app.msime.android.UiLocaleText;
 import app.msime.android.ViewPolicy;
 
 /**
@@ -51,13 +52,13 @@ public final class InfoTipView extends TextView {
 
     /** 「?」旁边那个设置项或分组的名字，用在读屏的描述里。 */
     public void setSubject(@Nullable CharSequence subject) {
-        this.subject = subject == null ? "" : subject;
+        this.subject = subject == null ? "" : UiLocaleText.localize(getContext(), subject);
         describe();
     }
 
     /** 气泡里的说明；为空时整个「?」不显示。 */
     public void setHelp(@Nullable CharSequence help) {
-        this.help = help == null ? "" : help;
+        this.help = help == null ? "" : UiLocaleText.localize(getContext(), help);
         ViewPolicy.setVisibilityForText(this, this.help);
         describe();
         if (bubble != null && bubble.isShowing()) bubble.dismiss();
@@ -95,7 +96,9 @@ public final class InfoTipView extends TextView {
     }
 
     private void describe() {
-        String prefix = subject.length() == 0 ? "说明：" : subject + "的说明：";
+        String prefix = subject.length() == 0
+            ? UiLocaleText.localize(getContext(), "说明：")
+            : subject + UiLocaleText.localize(getContext(), "的说明：");
         setContentDescription(prefix + help);
     }
 

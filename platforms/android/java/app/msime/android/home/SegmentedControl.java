@@ -14,6 +14,7 @@ import android.widget.RadioButton;
 import android.widget.TextView;
 import androidx.annotation.Nullable;
 import app.msime.android.DrawablePolicy;
+import app.msime.android.UiLocaleText;
 import app.msime.android.ViewPolicy;
 import java.util.ArrayList;
 import java.util.List;
@@ -53,7 +54,8 @@ public final class SegmentedControl extends LinearLayout {
         Context context = getContext();
         for (int i = 0; i < labels.size(); i++) {
             int index = i;
-            TextView segment = ViewPolicy.centeredSingleLineLabel(context, labels.get(i), Ui.TEXT_SEGMENT, 400,
+            TextView segment = ViewPolicy.centeredSingleLineLabel(context,
+                UiLocaleText.localize(context, labels.get(i)), Ui.TEXT_SEGMENT, 400,
                 ThemeColorPolicy.subText(context));
             ViewPolicy.setTextMinHeightDp(context, segment, 28);
             // 平分宽度时段宽已经定死、文字居中，左右内边距只会挤掉文字：AI 设计皮肤的「按键音效」五段在 360dp 宽的屏上每段约 63dp，左右各 12dp 后只剩 39dp，系统字号稍大就把「打字机」截成「打字札」（#6070）。按文字宽度排开时内边距决定段宽，保持 12dp。

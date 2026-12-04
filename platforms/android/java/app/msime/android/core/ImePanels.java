@@ -76,7 +76,7 @@ final class ImePanels {
                 || !"none".equals(JsonPolicy.strictStringOrEmpty(s.view.opt("local_mode")))) return;
         PopupMenu popup = new PopupMenu(s, s.preedit);
         for (LocalInputMode mode : s.localInputModes()) {
-            MenuItem item = popup.getMenu().add(mode.title());
+            MenuItem item = popup.getMenu().add(UiLocaleText.localize(s, mode.title()));
             item.setEnabled(s.localModeEnabled(mode));
             item.setOnMenuItemClickListener(ignored -> {
                 s.openLocalInputMode(mode);
@@ -102,7 +102,9 @@ final class ImePanels {
 
     /** 表情面板的状态文字写在网格的状态描述上（读屏读出、设备测试据此数数量）。 */
     void showEmojiStatus(String text) {
-        if (s.emojiGridScroll != null && Build.VERSION.SDK_INT >= 30) s.emojiGridScroll.setStateDescription(text);
+        if (s.emojiGridScroll != null && Build.VERSION.SDK_INT >= 30) {
+            s.emojiGridScroll.setStateDescription(UiLocaleText.localize(s, text));
+        }
     }
 
     void renderEmojiTabs() {

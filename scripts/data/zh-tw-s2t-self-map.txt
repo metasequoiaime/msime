@@ -1,0 +1,32 @@
+# Evidence for the zh-rTW simplified-character check.
+#
+# Source: OpenCC `s2t` conversion (OpenCC data @ pip package `opencc`, 2026-12).
+# Rule: a character that also appears in ZhTwTextCatalog.SIMPLIFIED_CHARS is only
+# reported as simplified residue when BOTH
+#   (a) the catalog maps it to a different traditional character, and
+#   (b) OpenCC s2t maps it to a different character as well.
+# This file lists the characters for which (b) is false: OpenCC s2t returns the
+# character unchanged, i.e. there is no simplified/traditional difference in
+# OpenCC's mapping. They are legitimate traditional characters (e.g. 周/志/松/棱/着)
+# and must not be reported.
+#
+# Regenerate / verify (requires `pip install opencc`):
+#   python scripts/test-android-zh-tw-i18n.py --verify-evidence
+# It recomputes {ch for ch in ZhTwTextCatalog.SIMPLIFIED_CHARS if OpenCC("s2t").convert(ch) == ch}
+# and fails when this file drifts from that result.
+#
+# Coverage: s2t returns a character unchanged either because OpenCC maps it to
+# itself (e.g. 周/志/松) or because the character is absent from OpenCC's
+# STCharacters table (e.g. 棱/着). Both mean "no simplified/traditional
+# difference", so both belong here, but the file cannot distinguish them;
+# --verify-evidence prints the split and asserts that the fixture sample
+# characters used by the checker tests are actually present in the table.
+# Characters outside ZhTwTextCatalog.SIMPLIFIED_CHARS are not covered here at
+# all: the checker never inspects them.
+#
+# Format: one character per line.
+周
+志
+松
+棱
+着
