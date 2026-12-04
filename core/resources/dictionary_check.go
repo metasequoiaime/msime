@@ -40,18 +40,20 @@ type DictionaryUpdateStatus struct {
 }
 
 type DictionaryUpdateContext struct {
-	StateRoot string
-	Resources string
-	Baseline  ResourceSet
-	Languages string
-	Format    int
-	OnDemand  []string
-	Mirrors   []string
-	Fetch     DictionaryUpdateFetch
-	Now       func() time.Time
+	StateRoot  string
+	Resources  string
+	Baseline   ResourceSet
+	Languages  string
+	Format     int
+	OnDemand   []string
+	Mirrors    []string
+	Fetch      DictionaryUpdateFetch
+	RangeFetch DictionaryUpdateRangeFetch
+	Now        func() time.Time
 }
 
 type DictionaryUpdateFetch func(context.Context, string) (io.ReadCloser, error)
+type DictionaryUpdateRangeFetch func(context.Context, string, uint64) (io.ReadCloser, bool, error)
 
 var (
 	ErrDictionaryUpdateNetwork      = errors.New("dictionary_update_network")
@@ -152,8 +154,88 @@ func CheckDictionaryUpdate(ctx context.Context, update DictionaryUpdateContext, 
 		_ = writeDictionaryUpdateStatus(folder, result)
 		return result, err
 	}
+	_ = CleanupRetainedDictionaryGenerations(update.StateRoot)
 	_ = writeDictionaryUpdateStatus(folder, result)
 	return result, nil
+}
+
+func CleanupRetainedDictionaryGenerations(state string) error {
+	retained, ok := retainedDictionaryGenerations(state)
+	if !ok {
+		return ErrDictionaryUpdateStorage
+	}
+	generations := filepath.Join(state, languagedictsUpdatesDirectory, "generations")
+	if storage.RejectSymlink(generations) != nil {
+		return ErrDictionaryUpdateStorage
+	}
+	entries, err := os.ReadDir(generations)
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if err != nil {
+		return ErrDictionaryUpdateStorage
+	}
+	for _, entry := range entries {
+		name := entry.Name()
+		if len(name) != 64 || strings.Trim(name, "0123456789abcdef") != "" {
+			continue
+		}
+		if _, keep := retained[name]; keep {
+			continue
+		}
+		lockPath := filepath.Join(generations, name+".lock")
+		lockFile, openErr := storage.OpenPrivateLockFile(lockPath)
+		if openErr != nil {
+			continue
+		}
+		lock, lockErr := filelock.TryExclusive(lockFile)
+		if lockErr != nil || lock == nil {
+			continue
+		}
+		_ = os.RemoveAll(filepath.Join(generations, name))
+		_ = os.Remove(filepath.Join(generations, name+".json"))
+		_ = os.Remove(lockPath)
+		_ = lock.Release()
+	}
+	return nil
+}
+
+func retainedDictionaryGenerations(state string) (map[string]struct{}, bool) {
+	retained := make(map[string]struct{})
+	installed, ok := readDictionaryUpdateInstalled(state)
+	if _, statErr := os.Stat(filepath.Join(state, languagedictsUpdatesDirectory, "installed.json")); !ok && statErr == nil {
+		return nil, false
+	}
+	if installed != nil {
+		for _, selection := range []*dictionaryUpdateSelection{installed.Active, installed.Previous} {
+			if selection == nil {
+				continue
+			}
+			if generation, err := selection.Desktop.Generation(); err == nil {
+				retained[generation] = struct{}{}
+			}
+			if selection.Languages != nil {
+				if generation, err := selection.Languages.Generation(); err == nil {
+					retained[generation] = struct{}{}
+				}
+			}
+		}
+	}
+	loadedPath := filepath.Join(state, languagedictsUpdatesDirectory, "loaded.json")
+	if data, err := os.ReadFile(loadedPath); err == nil {
+		var loaded struct {
+			Resources string `json:"resources"`
+		}
+		if sjson.Unmarshal(data, &loaded) != nil {
+			return nil, false
+		}
+		if name := filepath.Base(loaded.Resources); len(name) == 64 && strings.Trim(name, "0123456789abcdef") == "" {
+			retained[name] = struct{}{}
+		}
+	} else if !os.IsNotExist(err) {
+		return nil, false
+	}
+	return retained, true
 }
 
 func dictionaryUpdateDue(status DictionaryUpdateStatus, now uint64) bool {
@@ -552,10 +634,93 @@ func dictionarySourceBytes(ctx context.Context, update DictionaryUpdateContext, 
 			return data, nil
 		}
 	}
-	return dictionaryFetchVerified(ctx, update.Fetch, artifact, update.Mirrors)
+	return dictionaryFetchPartial(ctx, update, artifact)
 }
 
 func dictionaryBytesMatch(data []byte, artifact Artifact) bool {
 	digest := sha256.Sum256(data)
 	return uint64(len(data)) == artifact.Size && strings.EqualFold(hex.EncodeToString(digest[:]), artifact.SHA256)
+}
+
+func dictionaryFetchPartial(ctx context.Context, update DictionaryUpdateContext, artifact Artifact) ([]byte, error) {
+	folder := filepath.Join(update.StateRoot, languagedictsUpdatesDirectory, "downloads")
+	if err := storage.RejectSymlink(folder); err != nil {
+		return nil, ErrDictionaryUpdateStorage
+	}
+	if err := os.MkdirAll(folder, 0o700); err != nil {
+		return nil, ErrDictionaryUpdateStorage
+	}
+	partial := filepath.Join(folder, artifact.SHA256+".partial")
+	if err := storage.RejectSymlink(partial); err != nil {
+		return nil, ErrDictionaryUpdateStorage
+	}
+	data, err := os.ReadFile(partial)
+	if err != nil && !os.IsNotExist(err) {
+		return nil, ErrDictionaryUpdateStorage
+	}
+	if uint64(len(data)) > artifact.Size {
+		data = nil
+	}
+	if dictionaryBytesMatch(data, artifact) {
+		_ = os.Remove(partial)
+		return data, nil
+	}
+	urls := make([]string, 0, len(update.Mirrors)+2)
+	for _, mirror := range update.Mirrors {
+		if mirror != "" {
+			urls = append(urls, mirror+artifact.URL)
+		}
+	}
+	urls = append(urls, "https://dl.msime.app/gh/"+artifact.URL, artifact.URL)
+	for _, url := range urls {
+		offset := uint64(len(data))
+		var body io.ReadCloser
+		var ranged bool
+		if update.RangeFetch != nil {
+			body, ranged, err = update.RangeFetch(ctx, url, offset)
+		} else {
+			body, err = update.Fetch(ctx, url)
+			ranged = offset == 0
+		}
+		if err != nil {
+			continue
+		}
+		if offset > 0 && ranged {
+			// Continue with the existing prefix.
+		} else {
+			data = nil
+			offset = 0
+		}
+		flags := os.O_CREATE | os.O_WRONLY | os.O_TRUNC
+		if offset > 0 {
+			flags = os.O_CREATE | os.O_WRONLY | os.O_APPEND
+		}
+		file, openErr := os.OpenFile(partial, flags, 0o600)
+		if openErr != nil {
+			body.Close()
+			return nil, ErrDictionaryUpdateStorage
+		}
+		if offset == 0 {
+			data = nil
+		}
+		_, copyErr := io.Copy(file, io.LimitReader(body, int64(artifact.Size-offset)+1))
+		body.Close()
+		file.Close()
+		if copyErr != nil {
+			continue
+		}
+		data, err = os.ReadFile(partial)
+		if err != nil {
+			return nil, ErrDictionaryUpdateStorage
+		}
+		if dictionaryBytesMatch(data, artifact) {
+			_ = os.Remove(partial)
+			return data, nil
+		}
+		if uint64(len(data)) > artifact.Size {
+			data = nil
+			_ = os.WriteFile(partial, nil, 0o600)
+		}
+	}
+	return nil, ErrDictionaryUpdateIntegrity
 }

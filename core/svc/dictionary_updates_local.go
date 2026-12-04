@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"path/filepath"
@@ -144,6 +145,24 @@ func dictionaryUpdatesLocalCall(optionsRaw, actionRaw []byte, deps ...*Deps) ([]
 				}
 				return response.Body, nil
 			}
+			rangeFetch := func(ctx context.Context, url string, offset uint64) (io.ReadCloser, bool, error) {
+				req, requestErr := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+				if requestErr != nil {
+					return nil, false, requestErr
+				}
+				if offset > 0 {
+					req.Header.Set("Range", fmt.Sprintf("bytes=%d-", offset))
+				}
+				response, requestErr := client.Do(req)
+				if requestErr != nil {
+					return nil, false, requestErr
+				}
+				if response.StatusCode < 200 || response.StatusCode >= 300 {
+					response.Body.Close()
+					return nil, false, errors.New("http status")
+				}
+				return response.Body, response.StatusCode == http.StatusPartialContent, nil
+			}
 			baseline, baselineErr := options.edition().ResourceSet()
 			if baselineErr == nil {
 				languages := ""
@@ -155,7 +174,7 @@ func dictionaryUpdatesLocalCall(optionsRaw, actionRaw []byte, deps ...*Deps) ([]
 				for _, group := range onDemand {
 					onDemandNames = append(onDemandNames, group...)
 				}
-				result, checkErr := resources.CheckDictionaryUpdate(context.Background(), resources.DictionaryUpdateContext{StateRoot: *options.PreferencesDirectory, Resources: options.Resources, Baseline: baseline, Languages: languages, Format: 1, OnDemand: onDemandNames, Fetch: fetch}, false)
+				result, checkErr := resources.CheckDictionaryUpdate(context.Background(), resources.DictionaryUpdateContext{StateRoot: *options.PreferencesDirectory, Resources: options.Resources, Baseline: baseline, Languages: languages, Format: 1, OnDemand: onDemandNames, Fetch: fetch, RangeFetch: rangeFetch}, false)
 				if checkErr == nil {
 					return OK(result), true
 				}
@@ -206,6 +225,24 @@ func dictionaryRunAutomaticUpdate(update resources.DictionaryUpdateContext, netw
 			return nil, errors.New("http status")
 		}
 		return response.Body, nil
+	}
+	update.RangeFetch = func(ctx context.Context, url string, offset uint64) (io.ReadCloser, bool, error) {
+		req, requestErr := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+		if requestErr != nil {
+			return nil, false, requestErr
+		}
+		if offset > 0 {
+			req.Header.Set("Range", fmt.Sprintf("bytes=%d-", offset))
+		}
+		response, requestErr := client.Do(req)
+		if requestErr != nil {
+			return nil, false, requestErr
+		}
+		if response.StatusCode < 200 || response.StatusCode >= 300 {
+			response.Body.Close()
+			return nil, false, errors.New("http status")
+		}
+		return response.Body, response.StatusCode == http.StatusPartialContent, nil
 	}
 	_, _ = resources.CheckDictionaryUpdate(context.Background(), update, true)
 }

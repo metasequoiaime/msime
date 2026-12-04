@@ -10,7 +10,7 @@ Status: implemented
 
 `core/resources/dictionary_check.go` 持有检查编排。它通过注入的 `DictionaryUpdateFetch` 读取 Release API、manifest 和词库资产，固定接受官方 GitHub Release URL，逐个尝试项目 CDN 与原地址并核对长度和 SHA-256。manifest 通过格式、版本、日文模型 magic、许可和文件摘要校验后，Go 生成并校验新的资源选择，写入 `generations`、`installed.json` 和 `status.json`。
 
-`core/svc/dictionary_updates_local.go` 使用现有 `netx.Service` 注入 HTTP 客户端。`automatic` 仍先执行每日节流和未来时间戳恢复，未到期时只读返回状态。到期的自动检查和手动 `check` 使用同一 Go 资源流程，缺少网络服务时保留 Rust fallback，便于未初始化宿主维持原错误边界。
+`core/svc/dictionary_updates_local.go` 使用现有 `netx.Service` 注入 HTTP 客户端。`automatic` 仍先执行每日节流和未来时间戳恢复，未到期时只读返回状态。到期的自动检查和手动 `check` 使用同一 Go 资源流程，缺少网络服务时直接返回 Go 的网络错误。
 
 ## Alternatives considered
 
@@ -18,5 +18,5 @@ Status: implemented
 
 ## Consequences
 
-词库更新检查、自动触发、清单校验和代次发布现在可以在 Go 测试中用合成 Release 完整验证，网络依赖由 `netx` 统一管理。断点续传、下载途中取消和旧代次回收仍需后续增强，当前实现会在单次检查内校验完整资产并保留旧选择。
+词库更新检查、自动触发、清单校验和代次发布现在可以在 Go 测试中用合成 Release 完整验证，网络依赖由 `netx` 统一管理。资产暂存文件按摘要命名并支持 HTTP Range 续传，完整下载后删除；成功检查会按活动、回退、最近加载和代次清单保留仍被引用的目录，再尝试回收无引用代次。下载中断取消的 UI 细节仍需后续增强。
 
