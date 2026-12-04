@@ -131,7 +131,7 @@ public final class PanelGeometry {
     }
 
     /**
-     * 键区里一个定高视图（一行键、一块键或底行）的像素高度。九宫格加高时只扩大上方键区，底行保持默认高度；其余布局和缩小量四行均分。键区总高始终是四行默认键高加整份调整，再加各行的行距。
+     * 键区里一个定高视图（一行键、一块键或底行）的像素高度。九宫格加高时只扩大上方键区，底行保持默认高度；其余布局和缩小量四行均分。键区总高始终是四行默认键高加整份调整，再加各行的行距；字母上方的数字行在这之外，按字母行的比例另加（{@link #numberRowHeightDp}）。
      *
      * @param role 视图的高度角色
      * @param adjustmentDp 当前窗口里实际要画的高度调整（{@link KeyboardHeightPolicy#windowHeightAdjustment}），整棵树用同一个值
@@ -149,8 +149,15 @@ public final class PanelGeometry {
             int share = role.withBottomRow ? adjustmentDp
                 : KeyboardHeightPolicy.keyRowsAdjustment(adjustmentDp, nineKeyGrid);
             heightDp = KeyboardHeightPolicy.adjustedRowHeight(role.baseHeight, share, role.rowCount, role.rowIndex);
+            if (role.numberRow) heightDp = numberRowHeightDp(heightDp);
         }
         return DimensionPolicy.pixels(heightDp, density) + halfSpacingPx * 2 * role.rowSpacings;
+    }
+
+    /** 数字行的键高：同一时刻字母行键高的 {@link KeyboardGeometry#NUMBER_ROW_HEIGHT_RATIO}，不低于 {@link KeyboardGeometry#NUMBER_ROW_MIN_KEY_HEIGHT_DP}，也不高过字母行。 */
+    static int numberRowHeightDp(int letterRowDp) {
+        int scaled = Math.round(letterRowDp * KeyboardGeometry.NUMBER_ROW_HEIGHT_RATIO);
+        return Math.min(letterRowDp, Math.max(KeyboardGeometry.NUMBER_ROW_MIN_KEY_HEIGHT_DP, scaled));
     }
 
     /**

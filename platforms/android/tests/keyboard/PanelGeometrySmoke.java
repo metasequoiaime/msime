@@ -213,6 +213,28 @@ public final class PanelGeometrySmoke {
             equal(PanelGeometry.keyRowPx(block, adjustment, false, 1f, 0), expected, "block total at " + adjustment);
         }
 
+        // 数字行（和 123、#+= 层顶部的补充符号行）：字母行键高的 0.8，行距照旧一份；分到的调整与第一行字母相同。
+        KeyboardHeightRole digits = KeyboardHeightRole.numberRow(3);
+        equal(PanelGeometry.keyRowPx(digits, 0, false, 1f, half), 42 + 2 * half, "number row: 0.8 of 52 dp + one row gap");
+        equal(PanelGeometry.keyRowPx(digits, KeyboardHeightPolicy.MAX_DESIGN_HEIGHT_ADJUSTMENT_DP, false, 1f, 0), 68,
+            "number row follows the first letter row up (85 dp)");
+        equal(PanelGeometry.keyRowPx(digits, 20, true, 1f, 0), PanelGeometry.keyRowPx(digits, 20, false, 1f, 0),
+            "number row ignores the nine-key flag");
+        for (int adjustment = KeyboardHeightPolicy.MIN_DESIGN_HEIGHT_ADJUSTMENT_DP;
+                adjustment <= KeyboardHeightPolicy.MAX_DESIGN_HEIGHT_ADJUSTMENT_DP; adjustment++) {
+            int letter = PanelGeometry.keyRowPx(new KeyboardHeightRole(row, 3, 0, false), adjustment, false, 1f, 0);
+            int number = PanelGeometry.keyRowPx(digits, adjustment, false, 1f, 0);
+            // 不高过字母行；字母行够高时不低于 36 dp，字母行本身更矮时与字母行一样高。
+            check(number <= letter, "number row taller than a letter row at " + adjustment);
+            check(number >= Math.min(letter, KeyboardGeometry.NUMBER_ROW_MIN_KEY_HEIGHT_DP),
+                "number row below the floor at " + adjustment);
+            check(number == letter || number == KeyboardGeometry.NUMBER_ROW_MIN_KEY_HEIGHT_DP
+                    || number == Math.round(letter * KeyboardGeometry.NUMBER_ROW_HEIGHT_RATIO),
+                "number row off the ratio at " + adjustment);
+        }
+        equal(PanelGeometry.keyRowPx(digits, KeyboardHeightPolicy.MIN_DESIGN_HEIGHT_ADJUSTMENT_DP, false, 1f, 0), 29,
+            "lowest height: the letter row (29 dp) is under the floor, so the number row matches it");
+
         // 像素：dp 先按 Android 的规则取整，再加行距像素。
         equal(PanelGeometry.keyRowPx(bottom, 0, false, 2.625f, 9), 137 + 18, "bottom row at 420 dpi");
         check(PanelGeometry.keyRowPx(letters, 0, false, 2.625f, 9) == PanelGeometry.keyRowPx(bottom, 0, false, 2.625f, 9),

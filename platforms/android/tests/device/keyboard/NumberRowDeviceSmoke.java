@@ -81,6 +81,10 @@ public final class NumberRowDeviceSmoke extends AutomaticNumberRowDeviceSmoke {
             Rect zero = bounds(digit("0"));
             if (one.bottom > q.top || Math.abs(one.centerY() - zero.centerY()) > 2)
                 throw new AssertionError("Number row is not one row above the letters: " + one + " " + zero + " " + q);
+            // 数字行按字母行键高的比例缩小（KeyboardGeometry.NUMBER_ROW_HEIGHT_RATIO），行距不变，所以按键视图之比略高于这个比例。
+            stage = "number row shorter than a letter row";
+            if (one.height() * 100 > q.height() * 95 || one.height() * 100 < q.height() * 70)
+                throw new AssertionError("Number row height is not a share of the letter row: " + one + " " + q);
 
             stage = "idle digit commit";
             tap(digit("5"));
