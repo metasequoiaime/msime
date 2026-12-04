@@ -5,6 +5,7 @@ import app.msime.android.LayoutPolicy;
 
 import app.msime.android.core.InputViewValuePolicy;
 import app.msime.android.clipboard.CloudClipboardRelayPolicy;
+import app.msime.android.clipboard.ClipboardHistoryLoadPolicy;
 import android.content.ClipDescription;
 import android.content.ClipboardManager;
 import android.content.Context;
@@ -48,6 +49,11 @@ final class ImePanels {
     private long pluginSymbolReadGeneration;
 
     final ImeCloudClipboardAutoReceive autoCloudClipboard;
+
+    /** 剪贴板面板首次打开时，历史快照在后台读取，避免把文件锁和 JSON 解析放在主线程。 */
+    private long clipboardHistoryLoadGeneration;
+    private boolean clipboardHistoryLoading;
+    private java.util.List<ClipboardHistory.Item> clipboardItemsForRender;
 
     ImePanels(MSIMEInputService s) {
         this.s = s;
@@ -1395,8 +1401,13 @@ final class ImePanels {
         resetClipboardCategoryPicker();
         // 补读一次：键盘进程没在运行时复制的内容，监听收不到。
         s.captureClipboard(ClipboardCapturePolicy.Trigger.PANEL_OPENED, false);
+        clipboardHistoryLoadGeneration++;
+        clipboardHistoryLoading = s.clipboardTab == CloudClipboardPanelPolicy.Tab.LOCAL
+            && s.clipboardHistoryEnabled;
+        clipboardItemsForRender = null;
         renderClipboardHistory();
         ViewPolicy.show(s.clipboardSurface);
+        if (clipboardHistoryLoading) loadClipboardHistoryAsync(clipboardHistoryLoadGeneration);
         // Fetched on every opening, whichever half is showing: the local half's 发到云剪贴板 needs to know the account is signed in with the cloud clipboard on.
         if (cloudAllowed) refreshCloudClipboard();
     }
@@ -1890,9 +1901,10 @@ final class ImePanels {
         java.util.List<TextView> notes = new java.util.ArrayList<>(2);
         // 本机历史在画顶行之前读一次：顶行的条数和下面的卡片用的是同一份，不读第二次。读不出来时 items 为 null，提示照旧画在下面。
         java.util.List<ClipboardHistory.Item> items = null;
-        if (!cloud && s.clipboardHistoryEnabled) {
+        if (!cloud && s.clipboardHistoryEnabled && !clipboardHistoryLoading) {
             try {
-                items = s.clipboardHistory.load();
+                items = clipboardItemsForRender == null ? s.clipboardHistory.load() : clipboardItemsForRender;
+                clipboardItemsForRender = null;
                 clipboardCategoryLabel();
                 if (clipboardCategory != null) {
                     java.util.List<ClipboardHistory.Item> filtered = new java.util.ArrayList<>();
@@ -2086,7 +2098,7 @@ final class ImePanels {
             params.gravity = Gravity.CENTER_HORIZONTAL;
             s.clipboardPanel.addView(enable, params);
         } else if (items == null) {
-            notes.add(clipboardNote("历史记录或分类无法读取，请稍后重试"));
+            notes.add(clipboardNote(ClipboardHistoryLoadPolicy.status(clipboardHistoryLoading)));
         } else {
             if (items.isEmpty()) notes.add(clipboardNote(clipboardCategory == null
                 ? "复制的文字会自动出现在这里，点按即可插入\n只保存在本机"
@@ -2184,6 +2196,28 @@ final class ImePanels {
         s.imeStyler.applySkin();
         for (TextView note : notes) ViewPolicy.setTextColor(note, ImeStyler.fade(s.skin.keyForeground(), .6));
         s.clipboardScroll.post(this::updateClipboardBackToTop);
+    }
+
+    private void loadClipboardHistoryAsync(long generation) {
+        ClipboardHistoryStore history = s.clipboardHistory;
+        try {
+            s.preferencesWorker.execute(() -> {
+                java.util.List<ClipboardHistory.Item> items = null;
+                try { items = history.load(); }
+                catch (IllegalStateException ignored) { }
+                final java.util.List<ClipboardHistory.Item> loaded = items;
+                s.main.post(() -> {
+                    if (!ClipboardHistoryLoadPolicy.accepts(generation, clipboardHistoryLoadGeneration,
+                            clipboardPanelOpen(), s.clipboardTab == CloudClipboardPanelPolicy.Tab.LOCAL)) return;
+                    clipboardHistoryLoading = false;
+                    clipboardItemsForRender = loaded;
+                    renderClipboardHistory();
+                });
+            });
+        } catch (java.util.concurrent.RejectedExecutionException error) {
+            clipboardHistoryLoading = false;
+            renderClipboardHistory();
+        }
     }
 
     /**
