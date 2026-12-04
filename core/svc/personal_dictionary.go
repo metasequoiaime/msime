@@ -15,7 +15,6 @@ import (
 	"msime/core/dictionary/personal"
 	"msime/core/dictionary/query"
 	"msime/core/dictionary/snapshot"
-	"msime/core/router"
 	"msime/core/wire"
 )
 
@@ -163,7 +162,7 @@ func personalDictionarySyncBoundary(r *Request, d *Deps) []byte {
 			return Err("dictionary access unavailable", nil)
 		}
 	}
-	return personalDictionaryRust(r, d.Rust)
+	return Err("invalid dictionary buffer", nil)
 }
 
 func personalDictionaryRefreshPage(store *personal.Store, options dictionaryHostOptions, engine PersonalDictionaryEngine) (personal.State, error) {
@@ -348,7 +347,7 @@ func personalDictionaryRequestCall(r *Request, d *Deps) []byte {
 	}
 	if operation.Operation == "updates" {
 		if sjson.Unmarshal(r.Params, &envelope) == nil {
-			if raw, handled := dictionaryUpdatesLocalCall(envelope.Options, envelope.Action); handled {
+			if raw, handled := dictionaryUpdatesLocalCall(envelope.Options, envelope.Action, d); handled {
 				return raw
 			}
 		}
@@ -562,19 +561,7 @@ func personalDictionaryRequestCall(r *Request, d *Deps) []byte {
 		result["collections_requeued"] = queued
 		return OK(result)
 	default:
-		if !personalDictionaryKnownRustOperation(operation.Operation) {
-			return Err("invalid dictionary buffer", nil)
-		}
-		return personalDictionaryRust(r, d.Rust)
-	}
-}
-
-func personalDictionaryKnownRustOperation(operation string) bool {
-	switch operation {
-	case "browse", "updates", "count", "queue_learning_merge", "inspect_snapshot", "inspect_habits", "queue_habits_merge", "export_snapshot", "learning_count", "merge_pending_learning", "export_habits":
-		return true
-	default:
-		return false
+		return Err("invalid dictionary buffer", nil)
 	}
 }
 
@@ -711,15 +698,4 @@ func personalDictionaryEngineError(err error) []byte {
 		return Err("dictionary_busy", nil)
 	}
 	return Err("dictionary_unavailable", nil)
-}
-
-func personalDictionaryRust(r *Request, rust router.Caller) []byte {
-	if rust == nil {
-		return Err(wire.CodeHostUnavailable, nil)
-	}
-	answer, err := rust.Call(r.Ctx, r.Method, r.Params)
-	if err != nil {
-		return Err(wire.CodeHostUnavailable, nil)
-	}
-	return answer
 }

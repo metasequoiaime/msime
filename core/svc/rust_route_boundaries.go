@@ -198,14 +198,7 @@ func dictionarySyncBoundary(r *Request, d *Deps) []byte {
 			}
 		}
 	}
-	if d.Rust == nil {
-		return Err(wire.CodeHostUnavailable, nil)
-	}
-	answer, err := d.Rust.Call(context.WithoutCancel(r.Ctx), r.Method, r.Params)
-	if err != nil {
-		return Err(wire.CodeHostUnavailable, nil)
-	}
-	return answer
+	return Err(dictionarysync.ErrorUnavailable, nil)
 }
 
 func dictionarySyncNotConfigured(request dictionarySyncBoundaryRequest) bool {

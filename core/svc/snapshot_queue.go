@@ -1,7 +1,6 @@
 package svc
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"strings"
@@ -9,7 +8,6 @@ import (
 	"msime/core/base/pathtrust"
 	"msime/core/base/sjson"
 	"msime/core/dictionary/snapshot"
-	"msime/core/router"
 	"msime/core/wire"
 )
 
@@ -156,7 +154,7 @@ func snapshotQueue(r *Request, d *Deps) []byte {
 			reader = d.SnapshotVersionReader
 		}
 		if reader == nil {
-			return snapshotQueueRust(r, d.Rust)
+			return Err("snapshot_unavailable", nil)
 		}
 		if len(stateAction.Options) == 0 || string(stateAction.Options) == "null" {
 			return Err("snapshot_invalid", nil)
@@ -181,7 +179,7 @@ func snapshotQueue(r *Request, d *Deps) []byte {
 		}
 		return OK(state)
 	}
-	return snapshotQueueRust(r, d.Rust)
+	return Err("snapshot_unavailable", nil)
 }
 
 func snapshotQueueKnownOperation(operation string) bool {
@@ -191,17 +189,6 @@ func snapshotQueueKnownOperation(operation string) bool {
 	default:
 		return false
 	}
-}
-
-func snapshotQueueRust(r *Request, rust router.Caller) []byte {
-	if rust == nil {
-		return Err(wire.CodeHostUnavailable, nil)
-	}
-	answer, err := rust.Call(context.WithoutCancel(r.Ctx), "snapshot_queue", r.Params)
-	if err != nil {
-		return Err(wire.CodeHostUnavailable, nil)
-	}
-	return answer
 }
 
 func snapshotQueueProcess(r *Request, processor SnapshotProcessor, action snapshotQueueProcessAction) []byte {

@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 
 	"msime/core/base/serde"
-	"msime/core/router"
 	"msime/core/wire"
 )
 
@@ -72,7 +71,7 @@ func dictionaryAction(ctx context.Context, d *Deps, params []byte) []byte {
 	if value, ok := dictionaryMergePendingLearningCall(request.Options, request.Action, d); ok {
 		return value
 	}
-	if value, ok := dictionaryUpdatesLocalCall(request.Options, request.Action); ok {
+	if value, ok := dictionaryUpdatesLocalCall(request.Options, request.Action, d); ok {
 		return value
 	}
 	if value, ok := dictionaryStaticRustErrorCall(request.Options, request.Action); ok {
@@ -81,25 +80,7 @@ func dictionaryAction(ctx context.Context, d *Deps, params []byte) []byte {
 	if value, ok := dictionaryLearningCountCall(request.Options, request.Action, d.DictionaryLearningCountEngine); ok {
 		return value
 	}
-	if !dictionaryKnownRustOperation(request.Action) {
-		return Err("invalid dictionary request", nil)
-	}
-	return dictionaryRust(ctx, d.Rust, params)
-}
-
-func dictionaryKnownRustOperation(action []byte) bool {
-	var operation struct {
-		Operation string `json:"operation"`
-	}
-	if json.Unmarshal(action, &operation) != nil {
-		return false
-	}
-	switch operation.Operation {
-	case "updates":
-		return true
-	default:
-		return false
-	}
+	return Err("invalid dictionary request", nil)
 }
 
 // dictionaryAnswer runs dictionaryAction and answers its value, or the host's reason ("" on success). The settings pages keep why a request was refused (settings_dictionary.rs:364), so a failure envelope's code is returned as it is instead of being flattened.
@@ -113,15 +94,4 @@ func dictionaryAnswer(ctx context.Context, d *Deps, params []byte) (json.RawMess
 		return envelope.Value, ""
 	}
 	return nil, envelope.Err.Code
-}
-
-func dictionaryRust(ctx context.Context, rust router.Caller, params []byte) []byte {
-	if rust == nil {
-		return Err(wire.CodeHostUnavailable, nil)
-	}
-	answer, err := rust.Call(context.WithoutCancel(ctx), "dictionary", params)
-	if err != nil {
-		return Err(wire.CodeHostUnavailable, nil)
-	}
-	return answer
 }

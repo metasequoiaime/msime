@@ -151,12 +151,12 @@ func TestDictionaryCollectionsSynchronizeAppliesPersonalQueue(t *testing.T) {
 	}
 }
 
-func TestDictionaryCollectionsMutationsFallBackToRust(t *testing.T) {
+func TestDictionaryCollectionsMalformedRequestStaysInGoBoundary(t *testing.T) {
 	c := wire.New(wire.Options{})
 	defer c.Close()
-	dictionaryCollectionsRegister(c, &Deps{Rust: dictionaryCollectionsRustFake{}})
+	dictionaryCollectionsRegister(c, &Deps{})
 	raw, err := c.Call(context.Background(), "dictionary_collections", []byte(`{"options":{"preferences_directory":"/state"},"action":{"operation":"create"}}`))
-	if err != nil || string(raw) != `{"ok":true,"value":{"from":"rust"}}` {
+	if err != nil || string(raw) != `{"error":"collections_invalid","ok":false}` {
 		t.Fatalf("response = %s, err=%v", raw, err)
 	}
 }
@@ -216,7 +216,7 @@ func TestDictionaryCollectionsInvalidOptionsMatchRust(t *testing.T) {
 			}
 		})
 	}
-	// 解析不了的选项（多成员、缺偏好、类型不对）整份交回 Rust，由 Rust 的入口给出正式答复；Go 不能自己扯平。
+	// 解析不了的选项（多成员、缺偏好、类型不对）由 Go 返回统一的集合参数错误。
 	for _, options := range []func() map[string]any{
 		func() map[string]any {
 			options := dictionaryCollectionsOptionsFor(t, directory)
@@ -240,7 +240,7 @@ func TestDictionaryCollectionsInvalidOptionsMatchRust(t *testing.T) {
 		},
 	} {
 		raw, err := c.Call(context.Background(), "dictionary_collections", dictionaryTestJSON(t, map[string]any{"options": options(), "action": map[string]any{"operation": "load"}}))
-		if err != nil || string(raw) != `{"ok":true,"value":{"from":"rust"}}` {
+		if err != nil || string(raw) != `{"error":"collections_invalid","ok":false}` {
 			t.Fatalf("forwarded = %s, err=%v", raw, err)
 		}
 	}
@@ -433,12 +433,12 @@ func TestDictionaryCollectionsImportTextUsesGo(t *testing.T) {
 	}
 }
 
-func TestDictionaryCollectionsImportSpecialFormatsKeepRustBoundary(t *testing.T) {
+func TestDictionaryCollectionsImportSpecialFormatsStayInGoBoundary(t *testing.T) {
 	c := wire.New(wire.Options{})
 	defer c.Close()
-	dictionaryCollectionsRegister(c, &Deps{Rust: dictionaryCollectionsRustFake{}})
+	dictionaryCollectionsRegister(c, &Deps{})
 	raw, err := c.Call(context.Background(), "dictionary_collections", []byte(`{"options":{"api_version":1,"preferences_directory":"/state"},"action":{"operation":"import","name":"导入词库","kind":"pinyin","format":"hans","text":"你好"}}`))
-	if err != nil || string(raw) != `{"ok":true,"value":{"from":"rust"}}` {
+	if err != nil || string(raw) != `{"error":"collections_invalid","ok":false}` {
 		t.Fatalf("hans import = %s, err=%v", raw, err)
 	}
 }

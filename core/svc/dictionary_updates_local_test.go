@@ -6,7 +6,12 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
+	"time"
+
+	"msime/core/base/sjson"
+	"msime/core/base/storage"
 )
 
 func dictionaryUpdatesTestParams(t *testing.T, directory string, command map[string]any) []byte {
@@ -90,14 +95,60 @@ func TestDictionaryUpdatesRejectsSymlinkedState(t *testing.T) {
 	}
 }
 
-func TestDictionaryUpdatesUnknownCommandStaysOnRust(t *testing.T) {
+func TestDictionaryUpdatesCheckWithoutNetworkReportsGoError(t *testing.T) {
 	rust := &dictionaryLearningCountRustRustFake{}
 	raw := dictionaryAction(context.Background(), &Deps{Rust: rust}, dictionaryUpdatesTestParams(t, t.TempDir(), map[string]any{
 		"operation": "updates",
 		"command":   "check",
 	}))
-	if !rust.called || string(raw) != `{"ok":true,"value":{"from":"rust"}}` {
+	if rust.called || string(raw) != `{"error":"dictionary_update_network","ok":false}` {
 		t.Fatalf("response=%s rust=%v", raw, rust.called)
+	}
+}
+
+func TestDictionaryUpdatesRollbackUsesGoRoute(t *testing.T) {
+	fallback := &dictionaryLearningCountRustRustFake{}
+	raw := dictionaryAction(context.Background(), &Deps{Rust: fallback}, dictionaryUpdatesTestParams(t, t.TempDir(), map[string]any{
+		"operation": "updates",
+		"command":   "rollback",
+	}))
+	if string(raw) != `{"error":"dictionary_update_invalid","ok":false}` || fallback.called {
+		t.Fatalf("response=%s rust=%v", raw, fallback.called)
+	}
+}
+
+func TestDictionaryUpdatesAutomaticSkipsWhenDisabledOrRecentlyChecked(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		checkedAt uint64
+		enabled   bool
+	}{
+		{name: "disabled", checkedAt: 0, enabled: false},
+		{name: "recent", checkedAt: uint64(time.Now().Unix()), enabled: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			directory := t.TempDir()
+			root := filepath.Join(directory, "dictionary-updates")
+			if _, err := storage.CreateDirectoryAndCheck(root); err != nil {
+				t.Fatal(err)
+			}
+			status := dictionaryUpdateStatus{Enabled: tc.enabled, Version: "随应用安装", CheckedAt: tc.checkedAt}
+			if err := dictionaryWriteUpdateStatus(root, status); err != nil {
+				t.Fatal(err)
+			}
+			config, err := sjson.Marshal(dictionaryUpdateConfig{Enabled: tc.enabled})
+			if err != nil || storage.ReplacePrivateFile(filepath.Join(root, "config.json"), config) != nil {
+				t.Fatalf("config err=%v", err)
+			}
+			fallback := &dictionaryLearningCountRustRustFake{}
+			raw := dictionaryAction(context.Background(), &Deps{Rust: fallback}, dictionaryUpdatesTestParams(t, directory, map[string]any{
+				"operation": "updates",
+				"command":   "automatic",
+			}))
+			if fallback.called || !strings.Contains(string(raw), `"version":"随应用安装"`) {
+				t.Fatalf("response=%s rust=%v", raw, fallback.called)
+			}
+		})
 	}
 }
 

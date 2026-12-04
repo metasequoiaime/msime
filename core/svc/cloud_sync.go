@@ -1,13 +1,11 @@
 package svc
 
 import (
-	"context"
 	"encoding/json"
 	"msime/core/account"
 	"msime/core/base/pathtrust"
 	"msime/core/base/sjson"
 	"msime/core/cloudsync"
-	"msime/core/router"
 	"msime/core/wire"
 	"time"
 )
@@ -44,7 +42,6 @@ func cloudSyncRegister(c *wire.Core, d *Deps) {
 }
 
 func cloudSync(r *Request, d *Deps) []byte {
-	rust := d.Rust
 	if len(r.Params) == 0 || len(r.Params) > cloudSyncRequestLimit {
 		return Err("cloud_sync_invalid", nil)
 	}
@@ -67,7 +64,7 @@ func cloudSync(r *Request, d *Deps) []byte {
 			}
 			return answer
 		}
-		return cloudSyncRust(r, rust)
+		return Err("account_unavailable", nil)
 	}
 	if request.Action.Operation == "set_enabled" && request.Action.Enabled == nil {
 		return Err("cloud_sync_invalid", nil)
@@ -112,7 +109,7 @@ func cloudSync(r *Request, d *Deps) []byte {
 		if request.Directory == nil && request.SessionStore == nil && request.LegacyDirectory == nil {
 			return cloudSyncUnboundState(&request, d)
 		}
-		return cloudSyncRust(r, rust)
+		return Err("cloud_sync_invalid", nil)
 	}
 	if request.Action.Operation == "peek" {
 		value, err := cloudsync.Peek(request.StateDirectory)
@@ -235,7 +232,7 @@ func cloudSyncAccountState(r *Request, request *cloudSyncRequest, d *Deps) []byt
 		return OK(value)
 	}
 	if request.Action.Enabled == nil {
-		return cloudSyncRust(r, d.Rust)
+		return Err("cloud_sync_invalid", nil)
 	}
 	value, err := cloudsync.SetEnabled(request.StateDirectory, identity, *request.Action.Enabled, now)
 	if err != nil {
@@ -259,15 +256,4 @@ func cloudSyncNow(d *Deps) time.Time {
 		return d.Now()
 	}
 	return time.Now()
-}
-
-func cloudSyncRust(r *Request, rust router.Caller) []byte {
-	if rust == nil {
-		return Err(wire.CodeHostUnavailable, nil)
-	}
-	answer, err := rust.Call(context.WithoutCancel(r.Ctx), r.Method, r.Params)
-	if err != nil {
-		return Err(wire.CodeHostUnavailable, nil)
-	}
-	return answer
 }

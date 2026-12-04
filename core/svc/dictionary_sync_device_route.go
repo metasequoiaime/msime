@@ -17,7 +17,7 @@ import (
 )
 
 // dictionarySyncDevicesFromCache 投影已经同步到本机的密钥环缓存，不联网也不生成新身份。
-// 缓存缺失或无法证明与当前密钥串属于同一个空间时交回 Rust，保留旧实现的联网刷新语义。
+// 缓存缺失或无法证明与当前密钥串属于同一个空间时返回 Go 的不可用错误，避免状态在两套实现间交错写入。
 func dictionarySyncDevicesFromCache(request dictionarySyncBoundaryRequest) ([]byte, bool) {
 	if !dictionarySyncOptionsConfigured(request) {
 		return nil, false
