@@ -15,6 +15,10 @@ const SNAPSHOT_RECORD_BUFFER: usize = 65_536;
 pub type msime_engine_snapshot_record_callback =
     Option<unsafe extern "C" fn(user_data: *mut c_void, buffer: *mut u8, capacity: usize) -> isize>;
 
+/// ABI 1.23 起。Engine 向 Go 交付一行输入习惯 JSON，返回 1 继续，0 停止。
+pub type msime_engine_learning_habit_callback =
+    Option<unsafe extern "C" fn(user_data: *mut c_void, buffer: *const u8, length: usize) -> i32>;
+
 #[derive(Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 enum SnapshotRecord {
@@ -219,6 +223,107 @@ pub unsafe extern "C" fn msime_engine_dictionary_learning_count(
             } else {
                 habit_count as i64
             };
+        }
+        Ok(())
+    })
+}
+
+fn learning_habit_json(habit: &msime_engine::LearningHabit) -> serde_json::Value {
+    use msime_engine::LearningHabit;
+    match habit {
+        LearningHabit::Bigram {
+            previous,
+            word,
+            count,
+        } => serde_json::json!({"type":"bigram","previous":previous,"word":word,"count":count}),
+        LearningHabit::Trigram {
+            earlier,
+            previous,
+            word,
+            count,
+        } => {
+            serde_json::json!({"type":"trigram","earlier":earlier,"previous":previous,"word":word,"count":count})
+        }
+        LearningHabit::PickTransition {
+            previous_key,
+            previous_value,
+            key,
+            value,
+            count,
+            updated_at,
+        } => {
+            serde_json::json!({"type":"pick","previous_code":previous_key,"previous_word":previous_value,"code":key,"word":value,"count":count,"updated_at":updated_at})
+        }
+        LearningHabit::TypoCount {
+            typed,
+            intended,
+            accepted,
+            updated_at,
+        } => {
+            serde_json::json!({"type":"typo","typed":typed,"intended":intended,"accepted":accepted,"updated_at":updated_at})
+        }
+        LearningHabit::AutocorrectSuppression {
+            input,
+            commits,
+            updated_at,
+        } => {
+            serde_json::json!({"type":"suppression","input":input,"commits":commits,"updated_at":updated_at})
+        }
+        LearningHabit::PinnedCandidate {
+            context,
+            value,
+            updated_at,
+        } => {
+            serde_json::json!({"type":"pin","context":context,"word":value,"updated_at":updated_at})
+        }
+    }
+}
+
+/// ABI 1.23 起。只读扫描 Engine 的输入习惯表，交给 Go 写入本地备份文件。
+/// `skipped` 是日志中不适合写入备份格式的行数，学习表读取失败时整个调用失败。
+///
+/// # Safety
+/// `paths` 按 `msime_engine_paths` 的 `struct_size` 约定可读，`callback` 在调用期间有效，`skipped` 可写一个 `uint64_t`。
+#[no_mangle]
+pub unsafe extern "C" fn msime_engine_dictionary_learning_habits(
+    paths: *const msime_engine_paths,
+    callback: msime_engine_learning_habit_callback,
+    user_data: *mut c_void,
+    skipped: *mut u64,
+) -> i32 {
+    guard(|| {
+        let callback =
+            callback.ok_or_else(|| crate::abi::Failure::new(MSIME_ENGINE_NULL, "callback"))?;
+        if skipped.is_null() {
+            return Err(crate::abi::Failure::new(MSIME_ENGINE_NULL, "skipped"));
+        }
+        let paths = unsafe { runtime_paths(paths) }?;
+        let _access = msime_engine::DictionaryAccess::try_session(
+            Path::new(&paths.user_data),
+            Path::new(&paths.dictionaries),
+        )
+        .map_err(|_| crate::abi::Failure::new(MSIME_ENGINE_BUSY, "dictionary access unavailable"))?
+        .ok_or_else(|| crate::abi::Failure::new(MSIME_ENGINE_BUSY, "dictionary access busy"))?;
+        let mut skipped_count = 0u64;
+        let mut written_count = 0usize;
+        msime_engine::stream_learning_habits(&paths, &mut |habit| {
+            if !msime_engine::habit_is_storable(habit) {
+                skipped_count = skipped_count.saturating_add(1);
+                return true;
+            }
+            if written_count >= 500_000 {
+                skipped_count = skipped_count.saturating_add(1);
+                return true;
+            }
+            let Ok(line) = serde_json::to_vec(&learning_habit_json(habit)) else {
+                return false;
+            };
+            written_count += 1;
+            unsafe { callback(user_data, line.as_ptr(), line.len()) != 0 }
+        })
+        .map_err(|_| crate::abi::Failure::new(MSIME_ENGINE_FAILED, "habits read rejected"))?;
+        unsafe {
+            *skipped = skipped_count;
         }
         Ok(())
     })

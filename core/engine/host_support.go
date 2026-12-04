@@ -40,6 +40,13 @@ func (engine *Engine) DictionaryLearningCount(resources, userData, cache, dictio
 	})
 }
 
+// DictionaryLearningHabits 读取 Engine 的输入习惯 JSON 行。
+func (engine *Engine) DictionaryLearningHabits(resources, userData, cache, dictionaries string, stream func([]byte) bool) (uint64, error) {
+	return engine.library.DictionaryLearningHabits(msimeengine.Paths{
+		Resources: resources, UserData: userData, Cache: cache, Dictionaries: dictionaries,
+	}, stream)
+}
+
 // UserDictionaryList 分页读取用户词库。词库排序、租约和文件格式仍由 Rust 引擎持有。
 func (engine *Engine) UserDictionaryList(resources, userData, cache, dictionaries string, offset, limit uint32) ([]UserDictionaryEntry, bool, error) {
 	page, err := engine.library.UserDictList(msimeengine.Paths{

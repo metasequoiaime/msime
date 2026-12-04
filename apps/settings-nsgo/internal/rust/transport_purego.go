@@ -284,6 +284,10 @@ func (adapter hostAPIPersonalDictionary) DictionaryLearningCount(resources, user
 	return adapter.engine.DictionaryLearningCount(resources, userData, cache, dictionaries)
 }
 
+func (adapter hostAPIPersonalDictionary) DictionaryLearningHabits(resources, userData, cache, dictionaries string, stream func([]byte) bool) (uint64, error) {
+	return adapter.engine.DictionaryLearningHabits(resources, userData, cache, dictionaries, stream)
+}
+
 func (adapter hostAPIDictionary) OpenDictionaryReader(paths query.Paths) (query.Reader, error) {
 	return adapter.engine.OpenDictionaryReader(paths)
 }

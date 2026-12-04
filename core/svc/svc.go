@@ -88,6 +88,8 @@ type Deps struct {
 	DictionaryMutationEngine DictionaryMutationEngine
 	// DictionaryLearningCountEngine 提供 Engine 的只读学习记录计数原语。
 	DictionaryLearningCountEngine DictionaryLearningCountEngine
+	// DictionaryLearningHabitsEngine 提供 Engine 的输入习惯导出原语。
+	DictionaryLearningHabitsEngine DictionaryLearningHabitsEngine
 	// ScriptModuleValidator 复用进程唯一 Engine 的模块校验，授权事务由 Go 持有。
 	ScriptModuleValidator ScriptModuleValidator
 	// PersonalDictionaryEngine 提供桌面个人词库的 Engine-owned list/edit/reset 子集。
@@ -288,6 +290,11 @@ type DictionaryMutationEngine = mutate.Engine
 // DictionaryLearningCountEngine 是学习记录和输入习惯计数的窄 Engine 边界。
 type DictionaryLearningCountEngine interface {
 	DictionaryLearningCount(resources, userData, cache, dictionaries string) (uint64, *uint64, error)
+}
+
+// DictionaryLearningHabitsEngine 是输入习惯导出的窄 Engine 边界。
+type DictionaryLearningHabitsEngine interface {
+	DictionaryLearningHabits(resources, userData, cache, dictionaries string, stream func([]byte) bool) (uint64, error)
 }
 
 type PersonalDictionaryEntry struct {

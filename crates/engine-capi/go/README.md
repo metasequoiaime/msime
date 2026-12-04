@@ -169,6 +169,10 @@ Linux 的静态 G1 表同时链接系统 `libm`，满足 runtime 中 `rink-core`
 
 `Library.DictionaryLearningCount(paths)` 返回不含用户自建词条的学习记录条数和输入习惯条数。输入习惯日志不可读时第二个返回值为 `nil`；旧库通过 `StatusUnsupported` 明确报告缺少该函数。
 
+## ABI 1.23：输入习惯导出
+
+`Library.DictionaryLearningHabits(paths, stream)` 以 JSON 行回调交付 Engine 中可写入备份的输入习惯，返回日志中被跳过的行数。旧库通过 `StatusUnsupported` 明确报告缺少该函数。
+
 ## ABI 1.6：表情目录
 
 `Library.EmojiCatalog` 让 Engine 读取本地表情、颜文字和符号目录。请求和返回值沿用 `emoji_catalog_request` 的 JSON，插件符号组仍由宿主回退处理。

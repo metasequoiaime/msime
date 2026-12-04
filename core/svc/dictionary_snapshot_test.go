@@ -1,6 +1,7 @@
 package svc
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -180,9 +181,9 @@ func TestDictionarySnapshotErrorOrder(t *testing.T) {
 			t.Fatalf("%s: response = %s, want %s", name, raw, tc.want)
 		}
 	}
-	// 这四项之外的动作不是这一区的，交给后面的处理器或 Rust。
-	raw, rust := dictionaryTestCall(t, &dictionaryRequestEngineFake{}, dictionaryTestJSON(t, map[string]any{"options": options, "action": map[string]any{"operation": "export_habits", "destination": snapshotPath}}))
-	if !rust {
-		t.Fatalf("export_habits did not fall through: %s", raw)
+	// export_habits 由 Go 编排，Engine 只提供输入习惯行。
+	raw := dictionaryAction(context.Background(), &Deps{DictionaryLearningHabitsEngine: dictionaryLearningHabitsEngineFake{}}, dictionaryTestJSON(t, map[string]any{"options": options, "action": map[string]any{"operation": "export_habits", "destination": snapshotPath}}))
+	if !strings.Contains(string(raw), `"habits":1`) {
+		t.Fatalf("export_habits response = %s", raw)
 	}
 }

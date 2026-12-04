@@ -108,6 +108,7 @@ pub use user_dictionary::bundled::{
 };
 pub use user_dictionary::generation::{prepare_runtime_paths, prepare_runtime_paths_for};
 pub use user_dictionary::habits::count_learning_habits;
+pub use user_dictionary::habits::{habit_is_storable, stream_learning_habits, LearningHabit};
 pub use user_dictionary::journal::quarantine_corrupt_journal;
 pub use user_dictionary::personal::{
     edit_personal_dictionary, personal_dictionary_entries, validate_personal_dictionary_entry,
