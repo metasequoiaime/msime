@@ -14,7 +14,6 @@ import (
 	"msime/core/base/storage"
 	"msime/core/skin/catalog"
 	"msime/core/skin/editor"
-	"msime/core/skin/folder"
 )
 
 const (
@@ -36,12 +35,6 @@ type SyncReport struct {
 	Stopped      *string    `json:"stopped"`
 }
 
-// NativeDrafts 用于兼容 Go 解码器尚不支持的 JPEG。每次只检查或安装当前包。
-type NativeDrafts struct {
-	Check   func(editor.Draft) error
-	Install func(editor.Draft) error
-}
-
 type syncLibrary interface {
 	UserID() string
 	WithCurrentLogin(func() error) error
@@ -54,13 +47,13 @@ type syncLibrary interface {
 }
 
 // Reconcile 以本机包、云端库和上次同步摘要为输入，更新两端及同步状态。
-func Reconcile(ctx context.Context, root string, session *account.Session, native NativeDrafts) (SyncReport, error) {
-	return reconcile(ctx, root, native, func() (syncLibrary, error) {
+func Reconcile(ctx context.Context, root string, session *account.Session) (SyncReport, error) {
+	return reconcile(ctx, root, func() (syncLibrary, error) {
 		return session.CandidateSkinLibrary(ctx)
 	})
 }
 
-func reconcile(ctx context.Context, root string, native NativeDrafts, login func() (syncLibrary, error)) (SyncReport, error) {
+func reconcile(ctx context.Context, root string, login func() (syncLibrary, error)) (SyncReport, error) {
 	report := SyncReport{
 		Uploaded: []string{}, Downloaded: []string{}, DeletedLocal: []string{},
 		DeletedCloud: []string{}, Skipped: []SyncSkip{},
@@ -82,7 +75,7 @@ func reconcile(ctx context.Context, root string, native NativeDrafts, login func
 		if err != nil {
 			return err
 		}
-		run := syncRun{ctx: ctx, root: root, library: library, native: native,
+		run := syncRun{ctx: ctx, root: root, library: library,
 			state: state, save: save, report: &report, owned: make(map[string]bool, len(rows))}
 		// 服务端按新到旧排序。保留每个包最先出现的行，同时识别由自己发布的其他行。
 		newest := make(map[string]account.CandidateSkinLibraryEntry, len(rows))
@@ -132,7 +125,6 @@ type syncRun struct {
 	ctx     context.Context
 	root    string
 	library syncLibrary
-	native  NativeDrafts
 	state   *publicationState
 	save    func() error
 	report  *SyncReport
@@ -166,7 +158,7 @@ func (run *syncRun) skipPackage(id string, err error) {
 	if errors.As(err, &failure) {
 		run.skip(id, failure.Code)
 	} else if errors.Is(err, editor.ErrNeedsNative) {
-		run.skip(id, "candidate_skin_image_invalid")
+		run.skip(id, "engine_unavailable")
 	} else {
 		run.skip(id, ErrorStorage)
 	}
@@ -229,7 +221,7 @@ func (run *syncRun) reconcilePackage(id string, present bool, row account.Candid
 	if installed := run.state.Installed[id]; !recorded && installed != "" && !run.owned[installed] {
 		return nil
 	}
-	pack, err := editor.PackPackage(run.root, id, true, run.native.Check)
+	pack, err := editor.PackPackage(run.root, id, true, nil)
 	if err != nil {
 		run.skipPackage(id, err)
 		return nil
@@ -337,9 +329,6 @@ func (run *syncRun) download(id string, row account.CandidateSkinLibraryEntry) e
 	}
 	return run.localEffect(func() error {
 		_, err := draft.Install(run.root, true)
-		if errors.Is(err, editor.ErrNeedsNative) && run.native.Install != nil {
-			err = folder.WithWriteLock(func() error { return run.native.Install(draft) })
-		}
 		if err != nil {
 			run.skipPackage(id, err)
 			return nil
