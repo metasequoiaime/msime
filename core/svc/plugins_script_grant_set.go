@@ -28,7 +28,7 @@ func pluginsSetScriptGrantCall(r *Request, request *pluginsRequest, d *Deps) []b
 		return Err("invalid", nil)
 	}
 	if d.ScriptModuleValidator == nil {
-		return pluginsRust(r, d.Rust)
+		return Err("engine_unavailable", nil)
 	}
 	granted, err := plugins.ScriptGrantCapabilities(action.Granted)
 	if err != nil {
