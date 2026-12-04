@@ -16,5 +16,5 @@ NSGo 在 `core/svc/personal_dictionary_static_errors.go` 严格解码这些只�
 
 ## Consequences
 
-合法移动端只读边界动作不再跨语言调用，错误码和请求字段校验保持稳定。个人词库请求的 Rust fallback 现在只保留给独立的 `personal_dictionary_sync` 兼容入口。
+合法移动端只读边界动作和 `personal_dictionary_sync` 的本地边界不再跨语言调用，错误码和请求字段校验保持稳定。个人词库入口没有剩余 Rust fallback。
 
