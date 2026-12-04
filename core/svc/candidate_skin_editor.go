@@ -5,7 +5,6 @@ import (
 
 	"msime/core/base/pathtrust"
 	"msime/core/base/serde"
-	"msime/core/router"
 	"msime/core/skin/editor"
 	"msime/core/wire"
 )
@@ -30,10 +29,10 @@ func candidateSkinEditorRegister(c *wire.Core, d *Deps) {
 		Flags: FlagJobAllowed,
 		Shape: wire.ShapeBuf,
 		Args:  []wire.Arg{{Name: "request", Enc: wire.EncJSON}},
-	}, func(r *Request) []byte { return candidateSkinEditor(r, d.Rust) })
+	}, func(r *Request) []byte { return candidateSkinEditor(r) })
 }
 
-func candidateSkinEditor(r *Request, rust router.Caller) []byte {
+func candidateSkinEditor(r *Request) []byte {
 	if len(r.Params) == 0 || len(r.Params) > candidateSkinEditorRequestLimit {
 		return Err("candidate_skin_package", nil)
 	}
@@ -46,7 +45,7 @@ func candidateSkinEditor(r *Request, rust router.Caller) []byte {
 	case "check":
 		value, err := draft.Check()
 		if err != nil {
-			return candidateSkinEditorError(r, rust, err)
+			return candidateSkinEditorError(err)
 		}
 		return OK(value)
 	case "create":
@@ -55,7 +54,7 @@ func candidateSkinEditor(r *Request, rust router.Caller) []byte {
 		}
 		replaced, err := draft.Install(*request.Directory, request.Replace)
 		if err != nil {
-			return candidateSkinEditorError(r, rust, err)
+			return candidateSkinEditorError(err)
 		}
 		return OK(map[string]any{"id": request.PackageID, "replaced": replaced})
 	default:
@@ -63,9 +62,9 @@ func candidateSkinEditor(r *Request, rust router.Caller) []byte {
 	}
 }
 
-func candidateSkinEditorError(r *Request, rust router.Caller, err error) []byte {
+func candidateSkinEditorError(err error) []byte {
 	if errors.Is(err, editor.ErrNeedsNative) {
-		return candidateSkinEditorRust(r, rust)
+		return Err("engine_unavailable", nil)
 	}
 	return candidateSkinError(err)
 }
@@ -79,15 +78,4 @@ func candidateSkinError(err error) []byte {
 		return Err(failure.Code, map[string]string{"detail": failure.Detail})
 	}
 	return Err(failure.Code, nil)
-}
-
-func candidateSkinEditorRust(r *Request, rust router.Caller) []byte {
-	if rust == nil {
-		return Err(wire.CodeHostUnavailable, nil)
-	}
-	answer, err := rust.Call(r.Ctx, r.Method, r.Params)
-	if err != nil {
-		return Err(wire.CodeHostUnavailable, nil)
-	}
-	return answer
 }

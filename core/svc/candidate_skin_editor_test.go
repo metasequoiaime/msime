@@ -15,6 +15,7 @@ import (
 	"testing"
 
 	"msime/core/base/sjson"
+	"msime/core/skin/editor"
 	"msime/core/wire"
 )
 
@@ -22,6 +23,13 @@ const candidateSkinEditorTestManifest = "schema_version = 1\nid = 'synthetic'\nn
 
 // 1×1 的合成 PNG，沿用 Rust 编辑器测试的夹具。
 const candidateEditorPNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGBgAAAABQABpfZFQAAAAABJRU5ErkJggg=="
+
+func TestCandidateSkinEditorNeedsNativeDoesNotUseRust(t *testing.T) {
+	response := candidateSkinEditorError(editor.ErrNeedsNative)
+	if string(response) != `{"error":"engine_unavailable","ok":false}` {
+		t.Fatalf("response=%s", response)
+	}
+}
 
 func callCandidateEditor(t *testing.T, core *wire.Core, request candidateSkinEditorRequest) []byte {
 	t.Helper()
