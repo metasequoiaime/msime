@@ -19,4 +19,8 @@ int main() {
   // 只保留当前修饰键时仍然允许单按切换。
   assert(modifier_hotkey_allows_bare(kModifierHotkeyShift, 0,
                                      kModifierHotkeyShift));
+
+  // 蓝牙 AVRCP 残留的播放/暂停状态不应被当作普通组合键。
+  assert(is_media_virtual_key(0xB3));
+  assert(!is_media_virtual_key(0x41));
 }
