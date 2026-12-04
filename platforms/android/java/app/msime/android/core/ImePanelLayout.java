@@ -59,7 +59,7 @@ final class ImePanelLayout {
     }
 
     /**
-     * 读音行至少是设计的 14 dp，读音字号放不下时按读音文字的实际高度加上和候选行之间的间距加高（{@link ReadingRowPolicy}）。「清除」等按钮的字号和字体留白可能比读音大，也一起量；收起时仍预留同一行高，避免输入时键盘跳动。
+     * 读音行至少是设计的 14 dp，读音字号放不下时按读音文字的实际高度加上和候选行之间的间距加高（{@link ReadingRowPolicy}）。读音行里按钮（「×」「漢」等）的字号和字体留白可能比读音大，也一起量；收起时仍预留同一行高，避免输入时键盘跳动。
      */
     private int readingRowPx(boolean reserved) {
         if (!reserved) return 0;
