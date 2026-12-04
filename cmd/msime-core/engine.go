@@ -16,6 +16,7 @@ func installEngine(deps *svc.Deps, selected *engine.Engine) {
 	deps.ScriptModuleValidator = selected
 	deps.DictionaryRequestEngine = selected
 	deps.DictionaryMutationEngine = selected
+	deps.DictionaryLearningCountEngine = selected
 	deps.EmojiCatalogEngine = &engineServices{selected}
 	deps.EnglishCompletionsEngine = &engineServices{selected}
 	deps.PronunciationEngine = &engineServices{selected}
@@ -78,4 +79,8 @@ func (adapter *personalEngine) UserDictionaryEdit(resources, userData, cache, di
 }
 func (adapter *personalEngine) UserDictionaryReset(resources, userData, cache, dictionaries string) error {
 	return adapter.selected.UserDictionaryReset(resources, userData, cache, dictionaries)
+}
+
+func (adapter *personalEngine) DictionaryLearningCount(resources, userData, cache, dictionaries string) (uint64, *uint64, error) {
+	return adapter.selected.DictionaryLearningCount(resources, userData, cache, dictionaries)
 }

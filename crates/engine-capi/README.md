@@ -89,11 +89,11 @@ C 示例构建在有 C++ 编译器时也编译一次完整头文件，核对 C++
 | 文件 | 说明 |
 | --- | --- |
 | `include/msime_engine.h` | 头文件，`#include <msime_engine.h>` |
-| `lib/libmsime_engine.so.1.21.0`、`libmsime_engine.so.1`（Linux） | 共享库，SONAME 是 `libmsime_engine.so.1`，主版本就是 ABI 主版本 |
-| `lib/libmsime_engine.1.21.0.dylib`（macOS） | install name 是 `<libdir>/libmsime_engine.1.dylib`，compatibility version 是 ABI 主版本 |
+| `lib/libmsime_engine.so.1.22.0`、`libmsime_engine.so.1`（Linux） | 共享库，SONAME 是 `libmsime_engine.so.1`，主版本就是 ABI 主版本 |
+| `lib/libmsime_engine.1.22.0.dylib`（macOS） | install name 是 `<libdir>/libmsime_engine.1.dylib`，compatibility version 是 ABI 主版本 |
 | `bin/msime_engine.dll`、`lib/msime_engine.dll.lib`（Windows MSVC） | DLL 和导入库 |
 | `lib/libmsime_engine.a`、`lib/msime_engine.lib`（MSVC） | 静态库 |
-| `lib/pkgconfig/msime-engine.pc` | `pkg-config --cflags --libs msime-engine`；静态链接用 `--static`，`Libs.private` 列出静态库要的系统库。`Version` 是 ABI 版本（1.21.0），不是 crate 版本，可以写 `msime-engine >= 1.14` 按 ABI 做编译期开关。没有默认数据目录变量：cargo-c 生成的 `.pc` 不能加自定义变量，库也没有默认数据目录，四个根目录总由前端传入 |
+| `lib/pkgconfig/msime-engine.pc` | `pkg-config --cflags --libs msime-engine`；静态链接用 `--static`，`Libs.private` 列出静态库要的系统库。`Version` 是 ABI 版本（1.22.0），不是 crate 版本，可以写 `msime-engine >= 1.14` 按 ABI 做编译期开关。没有默认数据目录变量：cargo-c 生成的 `.pc` 不能加自定义变量，库也没有默认数据目录，四个根目录总由前端传入 |
 
 静态库要的系统库因平台而异，以 `.pc` 的 `Libs.private` 为准：macOS 是 `-liconv -lSystem -lc -lm`，Linux 是 `-lgcc_s -lutil -lrt -lpthread -lm -ldl -lc` 一类，Windows 是 `kernel32`、`advapi32`、`ntdll`、`userenv`、`ws2_32` 等。
 
@@ -584,9 +584,13 @@ Go 持有跨页共享租约，原语内部也取得共享租约。列表分流�
 
 `msime_engine_dictionary_read` 追加 `export_all`，必填 `include_learned_pinyin`、`offset`、`limit`，返回相同的页形状，不输出来源。它只包装 Engine 既有的全库导出顺序；不按种类过滤，不计数。Go 持有计数的全库扫描预算、种类筛选和 `complete` 标记；不能通过逐种类导出替换全库扫描。Go 的 `DictionaryExportRead` 独立要求 minor 20，旧库明确 Unsupported；既有 1.19 请求及静态符号表保持。
 
-### 以后的追加（1.21 起）
+### ABI 1.22：学习记录计数
 
-设计 2.4 节其余的函数不在 1.20 里，各自以 1.21 起的追加版本发布，这些名字保留：
+`Library.DictionaryLearningCount(paths)` 读取 Engine 的学习日志，返回不含用户自建词条的调频、删除、固定位置和选词计数条数，以及输入习惯条数。输入习惯日志不可读时第二个返回值为 `nil`；学习日志本身不可读时返回错误。该函数只读并独立要求 ABI 1.22，旧库通过 `StatusUnsupported` 明确报告缺少能力。
+
+### 以后的追加（1.23 起）
+
+设计 2.4 节其余的函数不在 1.20 里，各自以 1.23 起的追加版本发布，这些名字保留：
 
 - G1：`msime_engine_input_reload_resolved`。
 - G2：`msime_engine_input_glide`、`msime_engine_input_smart_punctuation`、`msime_engine_input_english_completions`、`msime_engine_cross_commit_spacing`、`msime_engine_language_cycle`，以及 `MSIME_ENGINE_NINE_KEY_SET_FILTER` 与会话模式 `DISPLAY_PAGE`（`msime_client_set_display_page`，:1040）。

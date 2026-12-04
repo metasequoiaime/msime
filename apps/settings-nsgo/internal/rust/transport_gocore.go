@@ -60,6 +60,9 @@ func gocoreOptions(setup gocoreSetup) router.Options {
 	d.SnapshotQueueEngine = setup.snapshotQueueEngine
 	d.SnapshotVersionReader = setup.snapshotVersionReader
 	d.DictionaryMutationEngine = setup.dictionaryMutationEngine
+	if engine, ok := setup.personalDictionaryEngine.(svc.DictionaryLearningCountEngine); ok {
+		d.DictionaryLearningCountEngine = engine
+	}
 	d.ScriptModuleValidator = setup.scriptModuleValidator
 	d.TranslationGlossSaver = setup.translationGlossSaver
 	d.CandidateGlossProcessor = setup.candidateGlossProcessor

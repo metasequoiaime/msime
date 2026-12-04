@@ -18,7 +18,7 @@
 #define MSIME_ENGINE_ABI_MAJOR 1
 
 // ABI 次版本，每次追加加一。调用方可以按 `msime_engine_abi_version()` 判断运行时的库有没有某个后加的函数。
-#define MSIME_ENGINE_ABI_MINOR 21
+#define MSIME_ENGINE_ABI_MINOR 22
 
 // 成功。
 #define MSIME_ENGINE_OK 0
@@ -1084,6 +1084,15 @@ int32_t msime_engine_dictionary_request(const char *paths_json,
 // `paths` 按 `msime_engine_paths` 的 `struct_size` 约定可读，`revision` 可写一个指针。
 int32_t msime_engine_dictionary_state_revision(const struct msime_engine_paths *paths,
                                                char **revision);
+
+// ABI 1.22 起。读取本机学习记录和输入习惯的条数，不修改任何文件。
+// `habits` 为 `-1` 表示输入习惯日志不可读；学习记录本身不可读时整个调用失败。
+//
+// # Safety
+// `paths` 按 `msime_engine_paths` 的 `struct_size` 约定可读，`count` 与 `habits` 可各写一个 `uint64_t`。
+int32_t msime_engine_dictionary_learning_count(const struct msime_engine_paths *paths,
+                                               uint64_t *count,
+                                               int64_t *habits);
 
 // ABI 1.5 起。在新建的 `generation` 目录中从 Go 回调流暂存一整代词库状态。
 // 成功时交回 `{resources,user_data,cache,dictionaries}` JSON，使用 `msime_engine_string_free` 释放。

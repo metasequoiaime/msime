@@ -33,6 +33,13 @@ func (engine *Engine) DictionaryStateRevision(resources, userData, cache, dictio
 	})
 }
 
+// DictionaryLearningCount 返回本机学习记录和输入习惯条数。
+func (engine *Engine) DictionaryLearningCount(resources, userData, cache, dictionaries string) (uint64, *uint64, error) {
+	return engine.library.DictionaryLearningCount(msimeengine.Paths{
+		Resources: resources, UserData: userData, Cache: cache, Dictionaries: dictionaries,
+	})
+}
+
 // UserDictionaryList 分页读取用户词库。词库排序、租约和文件格式仍由 Rust 引擎持有。
 func (engine *Engine) UserDictionaryList(resources, userData, cache, dictionaries string, offset, limit uint32) ([]UserDictionaryEntry, bool, error) {
 	page, err := engine.library.UserDictList(msimeengine.Paths{
