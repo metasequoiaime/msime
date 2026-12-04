@@ -172,3 +172,64 @@ func TestAccountFeedbackWithoutNetworkRejectsInvalidActionBeforeRust(t *testing.
 		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
 	}
 }
+
+func TestAccountFeedbackLegacyDirectoryUsesGoSessionAndKeepsCurrentSession(t *testing.T) {
+	legacy, directory := t.TempDir(), t.TempDir()
+	seedPluginInstallAccount(t, legacy)
+	var requests atomic.Int32
+	network := pluginInstallTestNetwork(t, func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		if r.Header.Get("Authorization") != "Bearer "+strings.Repeat("a", 64) {
+			t.Errorf("unexpected feedback token: %q", r.Header.Get("Authorization"))
+		}
+		_, _ = io.WriteString(w, `{"id":"synthetic-feedback","status":"accepted"}`)
+	})
+	fallback := &accountRustRecorder{}
+	params := []byte(`{"directory":"` + directory + `","legacy_directory":"` + legacy + `","action":{"operation":"feedback","type":"bug","text":"合成反馈","platform":"macos","app_version":"1.2.3","edition":"full"}}`)
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: params}, &Deps{Network: network, Rust: fallback})
+	if string(raw) != `{"ok":true,"value":{"id":"synthetic-feedback","status":"accepted"}}` || fallback.called || requests.Load() != 1 {
+		t.Fatalf("response=%s rust=%v requests=%d", raw, fallback.called, requests.Load())
+	}
+	if _, err := account.NewFileSessionStorage(directory, account.NativeLayout).Load(); err != nil {
+		t.Fatalf("adopted session missing: %v", err)
+	}
+
+	currentToken := strings.Repeat("c", 64)
+	if err := account.NewFileSessionStorage(directory, account.NativeLayout).Save(account.SavedSession{Tokens: account.Tokens{AccessToken: currentToken, RefreshToken: strings.Repeat("d", 64), TokenType: "Bearer", ExpiresIn: 900, User: account.User{ID: "current-user"}}, ExpiresAtUnixMS: uint64(time.Now().Add(time.Hour).UnixMilli())}); err != nil {
+		t.Fatal(err)
+	}
+	legacyAgain := t.TempDir()
+	seedPluginInstallAccount(t, legacyAgain)
+	network = pluginInstallTestNetwork(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer "+currentToken {
+			t.Errorf("existing session was overwritten: %q", r.Header.Get("Authorization"))
+		}
+		_, _ = io.WriteString(w, `{"id":"synthetic-feedback","status":"accepted"}`)
+	})
+	params = []byte(`{"directory":"` + directory + `","legacy_directory":"` + legacyAgain + `","action":{"operation":"feedback","type":"bug","text":"合成反馈","platform":"macos","app_version":"1.2.3","edition":"full"}}`)
+	raw = accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: params}, &Deps{Network: network, Rust: fallback})
+	if string(raw) != `{"ok":true,"value":{"id":"synthetic-feedback","status":"accepted"}}` || fallback.called {
+		t.Fatalf("existing-session response=%s rust=%v", raw, fallback.called)
+	}
+}
+
+func TestAccountFeedbackLegacyDirectoryWithoutNetworkValidatesInGo(t *testing.T) {
+	for _, test := range []struct {
+		name   string
+		action string
+		want   string
+	}{
+		{name: "valid", action: `{"operation":"feedback","type":"bug","text":"合成反馈","platform":"macos","app_version":"1.2.3","edition":"full"}`, want: `{"error":"account_unavailable","ok":false}`},
+		{name: "invalid", action: `{"operation":"feedback","type":"bug","text":"","platform":"macos","app_version":"1.2.3","edition":"full"}`, want: `{"error":"account_invalid","ok":false}`},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			fallback := &accountRustRecorder{}
+			legacy, directory := t.TempDir(), t.TempDir()
+			params := []byte(`{"directory":"` + directory + `","legacy_directory":"` + legacy + `","action":` + test.action + `}`)
+			raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: params}, &Deps{Rust: fallback})
+			if string(raw) != test.want || fallback.called {
+				t.Fatalf("response=%s want=%s rust=%v", raw, test.want, fallback.called)
+			}
+		})
+	}
+}
