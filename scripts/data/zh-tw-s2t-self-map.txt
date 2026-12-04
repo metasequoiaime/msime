@@ -15,6 +15,15 @@
 # It recomputes {ch for ch in ZhTwTextCatalog.SIMPLIFIED_CHARS if OpenCC("s2t").convert(ch) == ch}
 # and fails when this file drifts from that result.
 #
+# Coverage: s2t returns a character unchanged either because OpenCC maps it to
+# itself (e.g. 周/志/松) or because the character is absent from OpenCC's
+# STCharacters table (e.g. 棱/着). Both mean "no simplified/traditional
+# difference", so both belong here, but the file cannot distinguish them;
+# --verify-evidence prints the split and asserts that the fixture sample
+# characters used by the checker tests are actually present in the table.
+# Characters outside ZhTwTextCatalog.SIMPLIFIED_CHARS are not covered here at
+# all: the checker never inspects them.
+#
 # Format: one character per line.
 周
 志

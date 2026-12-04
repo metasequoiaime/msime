@@ -88,6 +88,25 @@ def regenerate_s2t_self_map(simplified_map: dict[str, str]) -> set[str]:
     return {ch for ch in simplified_map if converter.convert(ch) == ch}
 
 
+def load_opencc_s2t_source_chars() -> set[str]:
+    """OpenCC s2t 對照表的來源字集（STCharacters.txt 的 key）。
+
+    s2t 轉換後不變有兩種原因：表內把字映射回自己，或該字根本不在表內。
+    self-map 無法區分兩者，--verify-evidence 用這份字集把涵蓋情況印出來。
+    """
+    import opencc
+
+    path = Path(opencc.__file__).resolve().parent / "dictionary" / "STCharacters.txt"
+    if not path.is_file():
+        raise AssertionError(f"opencc 套件缺少 {path}")
+    chars: set[str] = set()
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line or line.startswith("#"):
+            continue
+        chars.add(line.split("\t", 1)[0])
+    return chars
+
+
 def check_tw_text(
     path: Path,
     root: Path,
@@ -140,20 +159,70 @@ def compare_key_sets(
 # 前一版腳本的手寫白名單，僅保留在 fixture 中用來示範行為差異，不參與實際檢查。
 LEGACY_AMBIGUOUS_OK = {"复", "干", "系", "制", "折", "注", "游", "面", "只", "才", "表", "回", "合", "向", "板", "清", "台", "里", "后", "发", "并", "周", "志", "松", "准", "划", "冲", "余", "范", "历", "钟", "尽", "当", "着", "须", "据", "联", "启", "链", "账", "点", "线", "为"}
 
-# (字元, 新規則是否應判定為簡體殘留, 說明)
+# (字元, 新規則是否應判定為簡體殘留, 類別, 說明)
+# 類別：
+#   simplified      真陽性：簡體字元，必須判定
+#   false-positive  誤報路徑：合法繁體或不在字表的繁體對應字，不得判定
+#   ambiguous       一對多字元：字表與 OpenCC 都指向繁體，但詞境上可能合法
+#                   （例如「准許」「皇后」「公里」）；目前保守判定，列為已知誤報錨點。
 FIXTURE_CASES = [
-    ("准", True, "舊規則漏（白名單放行），新規則抓"),
-    ("里", True, "舊規則漏（白名單放行），新規則抓"),
-    ("后", True, "舊規則漏（白名單放行），新規則抓"),
-    ("棱", False, "舊規則誤報，新規則不報（OpenCC s2t 無差異）"),
-    ("周", False, "台灣標準寫法，不應誤報"),
-    ("志", False, "台灣標準寫法，不應誤報"),
-    ("松", False, "台灣標準寫法，不應誤報"),
-    ("着", False, "台灣標準寫法，不應誤報"),
-    ("台", False, "台灣標準寫法，不應誤報"),
-    ("裡", False, "台灣標準寫法，不應誤報"),
-    ("著", False, "台灣標準寫法，不應誤報"),
+    ("准", True, "ambiguous", "一對多 准／準：舊白名單放行，字表＋OpenCC 皆轉為準；「准許」為已知詞境誤報"),
+    ("里", True, "ambiguous", "一對多 里／裡：舊白名單放行；「公里」為已知詞境誤報"),
+    ("后", True, "ambiguous", "一對多 后／後：舊白名單放行；「皇后」為已知詞境誤報"),
+    ("备", True, "simplified", "备→備"),
+    ("说", True, "simplified", "说→說"),
+    ("门", True, "simplified", "门→門"),
+    ("车", True, "simplified", "车→車"),
+    ("电", True, "simplified", "电→電"),
+    ("写", True, "simplified", "写→寫"),
+    ("见", True, "simplified", "见→見"),
+    ("点", True, "simplified", "点→點"),
+    ("线", True, "simplified", "线→線"),
+    ("周", False, "false-positive", "OpenCC s2t 回傳原字（identity 對照）"),
+    ("志", False, "false-positive", "OpenCC s2t 回傳原字（identity 對照）"),
+    ("松", False, "false-positive", "OpenCC s2t 回傳原字（identity 對照）"),
+    ("棱", False, "false-positive", "舊規則誤報，新規則不報（OpenCC s2t 無差異）"),
+    ("着", False, "false-positive", "OpenCC s2t 回傳原字（identity 對照）"),
+    ("準", False, "false-positive", "繁體對應字不在字表，本來就不該被檢查"),
+    ("備", False, "false-positive", "繁體對應字不在字表，本來就不該被檢查"),
+    ("裡", False, "false-positive", "繁體對應字不在字表，本來就不該被檢查"),
+    ("臺", False, "false-positive", "繁體對應字不在字表，本來就不該被檢查"),
+    ("後", False, "false-positive", "繁體對應字不在字表，本來就不該被檢查"),
+    ("乾", False, "false-positive", "繁體對應字不在字表，本來就不該被檢查"),
+    ("幹", False, "false-positive", "繁體對應字不在字表，本來就不該被檢查"),
 ]
+
+# 字串層 fixture：整個字串交給真正的 check_tw_text，斷言被判定為簡體殘留的字元集合。
+# 類別：
+#   clean           合法繁體字串，不得有任何判定
+#   known-fp        已知保守誤報（一對多／詞境），目前仍會判定；留作日後改進的回歸錨點
+#   simplified      真陽性字串，必須判定出指定的字元
+STRING_FIXTURE_CASES = [
+    ("周遭", set(), "clean", "周 為 identity 對照"),
+    ("松山", set(), "clean", "松 為 identity 對照"),
+    ("着實", set(), "clean", "着 為 identity 對照"),
+    ("標準", set(), "clean", "準 不在字表"),
+    ("備份", set(), "clean", "備 不在字表"),
+    ("裡面", set(), "clean", "裡 不在字表"),
+    ("臺灣", set(), "clean", "臺 不在字表"),
+    ("後面", set(), "clean", "後 不在字表"),
+    ("乾淨", set(), "clean", "淨 不在字表"),
+    ("之後", set(), "clean", "後 不在字表"),
+    ("玻璃", set(), "clean", "無字表字元"),
+    ("准許", {"准"}, "known-fp", "一對多：詞境合法，但目前保守判定"),
+    ("批准", {"准"}, "known-fp", "一對多：詞境合法，但目前保守判定"),
+    ("皇后", {"后"}, "known-fp", "一對多：詞境合法，但目前保守判定"),
+    ("公里", {"里"}, "known-fp", "一對多：詞境合法，但目前保守判定"),
+    ("标准", {"准", "标"}, "simplified", "簡體字串"),
+    ("备份", {"备"}, "simplified", "簡體字串"),
+    ("后面", {"后"}, "simplified", "簡體字串"),
+    ("台湾", {"湾"}, "simplified", "簡體字串"),
+    ("设置", {"设"}, "simplified", "簡體字串"),
+    ("网络", {"网", "络"}, "simplified", "簡體字串"),
+]
+
+# --verify-evidence 時斷言這些 fixture 取樣字元都在 OpenCC s2t 對照表內（涵蓋率）。
+OPENCC_COVERAGE_SAMPLE = ["准", "里", "后", "备", "说"]
 
 
 def legacy_is_simplified(ch: str, simplified_map: dict[str, str]) -> bool:
@@ -170,8 +239,10 @@ def run_simplified_fixture(simplified_map: dict[str, str], s2t_self_map: set[str
     caught_by_new = 0
     flagged_by_legacy = 0
     cleared_by_new = 0
+    category_totals: dict[str, int] = {}
+    category_ok: dict[str, int] = {}
     print("fixture: simplified detection (legacy whitelist vs catalog+OpenCC evidence)")
-    for ch, expected, note in FIXTURE_CASES:
+    for ch, expected, category, note in FIXTURE_CASES:
         legacy = legacy_is_simplified(ch, simplified_map)
         new = is_simplified(ch, simplified_map, s2t_self_map)
         if not legacy and new:
@@ -180,14 +251,52 @@ def run_simplified_fixture(simplified_map: dict[str, str], s2t_self_map: set[str
         if legacy and not new:
             flagged_by_legacy += 1
             cleared_by_new += 1
-        status = "ok" if new == expected else "FAIL"
+        ok = new == expected
+        category_totals[category] = category_totals.get(category, 0) + 1
+        category_ok[category] = category_ok.get(category, 0) + (1 if ok else 0)
+        status = "ok" if ok else "FAIL"
         print(f"  {ch}  legacy={'flag' if legacy else 'miss':4s} new={'flag' if new else 'miss':4s} "
-              f"expected={'flag' if expected else 'miss':4s} {status}  ({note})")
-        if new != expected:
+              f"expected={'flag' if expected else 'miss':4s} {status}  [{category}] ({note})")
+        if not ok:
             errors.append(f"fixture [{ch}] 新規則結果不符預期（expected={expected} new={new}）")
     print(
         f"  fixture summary: legacy missed {missed_by_legacy} / new caught {caught_by_new}; "
-        f"legacy false-positive {flagged_by_legacy} / new cleared {cleared_by_new}"
+        f"legacy false-positive {flagged_by_legacy} / new cleared {cleared_by_new}; "
+        + "; ".join(f"{cat} {category_ok.get(cat, 0)}/{total}" for cat, total in sorted(category_totals.items()))
+    )
+    return errors
+
+
+def run_string_fixture(simplified_map: dict[str, str], s2t_self_map: set[str]) -> list[str]:
+    """字串層 fixture：驗證 check_tw_text 與字元規則一致，並斷言每個字串的判定集合。"""
+    errors: list[str] = []
+    fake_root = Path("fixture-root")
+    fake_path = fake_root / "values-zh-rTW/strings.xml"
+    category_totals: dict[str, int] = {}
+    category_ok: dict[str, int] = {}
+    print("fixture: string-level check_tw_text")
+    for value, expected, category, note in STRING_FIXTURE_CASES:
+        errs: list[str] = []
+        check_tw_text(fake_path, fake_root, "fixture", value, simplified_map, s2t_self_map, errs)
+        reported = any("含簡體字元殘留" in err for err in errs)
+        flagged = {ch for ch in value if is_simplified(ch, simplified_map, s2t_self_map)}
+        ok = flagged == expected and reported == bool(expected)
+        category_totals[category] = category_totals.get(category, 0) + 1
+        category_ok[category] = category_ok.get(category, 0) + (1 if ok else 0)
+        status = "ok" if ok else "FAIL"
+        print(f"  {value}  flagged={''.join(sorted(flagged)) or '-':4s} "
+              f"expected={''.join(sorted(expected)) or '-':4s} {status}  [{category}] ({note})")
+        if flagged != expected:
+            errors.append(
+                f"string fixture [{value}] 判定集合不符預期（expected={sorted(expected)} flagged={sorted(flagged)}）"
+            )
+        if reported != bool(expected):
+            errors.append(
+                f"string fixture [{value}] check_tw_text 回報={reported} 與判定集合={sorted(flagged)} 不一致"
+            )
+    print(
+        "  fixture summary: "
+        + "; ".join(f"{cat} {category_ok.get(cat, 0)}/{total}" for cat, total in sorted(category_totals.items()))
     )
     return errors
 
@@ -260,6 +369,28 @@ def main(argv: list[str] | None = None) -> None:
         else:
             print(f"evidence ok: {s2t_self_map_path.relative_to(root)} 與 OpenCC s2t 一致（{len(regenerated)} 字）")
 
+        # 涵蓋率：fixture 取樣字元必須真的在 OpenCC s2t 對照表內，
+        # 否則「s2t 無差異」可能只是表裡沒有這個字，證據是空的。
+        source_chars = load_opencc_s2t_source_chars()
+        covered = [ch for ch in OPENCC_COVERAGE_SAMPLE if ch in source_chars]
+        print(
+            f"evidence coverage: fixture 取樣 {len(covered)}/{len(OPENCC_COVERAGE_SAMPLE)} "
+            f"在 OpenCC s2t 對照表內（{''.join(OPENCC_COVERAGE_SAMPLE)}）"
+            f"；表外={''.join(ch for ch in OPENCC_COVERAGE_SAMPLE if ch not in source_chars) or '-'}"
+        )
+        if len(covered) != len(OPENCC_COVERAGE_SAMPLE):
+            errors.append(
+                f"OpenCC s2t 對照表未涵蓋 fixture 取樣字元："
+                f"{''.join(ch for ch in OPENCC_COVERAGE_SAMPLE if ch not in source_chars)}"
+            )
+        identity_mapped = sorted(s2t_self_map & source_chars)
+        absent = sorted(s2t_self_map - source_chars)
+        print(
+            f"evidence coverage: self-map {len(s2t_self_map)} 字中 "
+            f"{len(identity_mapped)} 字在表內映射回自己（{''.join(identity_mapped) or '-'}）、"
+            f"{len(absent)} 字不在表內（{''.join(absent) or '-'}，同樣視為無簡繁差異）"
+        )
+
     # 1. 主資源 values/strings.xml 與 values-zh-rTW/strings.xml
     if not main_tw.is_file():
         sys.exit(f"缺少 {main_tw.relative_to(root)}")
@@ -309,8 +440,9 @@ def main(argv: list[str] | None = None) -> None:
                     )
 
     # 4. fixture：舊規則（手寫白名單）與新規則（字表＋OpenCC 證據）的行為差異
-    fixture_errors = run_simplified_fixture(simplified_map, s2t_self_map)
-    errors.extend(fixture_errors)
+    errors.extend(run_simplified_fixture(simplified_map, s2t_self_map))
+    # 5. fixture：字串層（check_tw_text 的實際判定集合）
+    errors.extend(run_string_fixture(simplified_map, s2t_self_map))
 
     if errors:
         for err in errors:

@@ -9,6 +9,7 @@
   注入簡體字              -> 1
   還原                    -> 0
 """
+import importlib.util
 import shutil
 import subprocess
 import sys
@@ -93,6 +94,69 @@ class CheckerFixtureTest(unittest.TestCase):
         proc = self._run()
         self.assertEqual(proc.returncode, 1, proc.stdout)
         self.assertIn("缺少鍵名", proc.stdout)
+
+    def test_pr_added_key_missing_in_tw_exits_one(self) -> None:
+        # PR 新增的 key（只在 values/strings.xml）：zh-rTW 沒跟上就要失敗。
+        path = self.root / ANDROID / "res/values/strings.xml"
+        text = path.read_text(encoding="utf-8")
+        path.write_text(
+            text.replace("</resources>", '    <string name="rsi75_added_key">新增</string>\n</resources>'),
+            encoding="utf-8",
+        )
+        proc = self._run()
+        self.assertEqual(proc.returncode, 1, proc.stdout)
+        self.assertIn("缺少鍵名", proc.stdout)
+        self.assertIn("rsi75_added_key", proc.stdout)
+
+    def test_placeholder_mismatch_exits_one(self) -> None:
+        # upstream 已有 key，但翻譯掉了預留位置。
+        path = self._main_tw()
+        text = path.read_text(encoding="utf-8")
+        self.assertIn("版本 %1$s (%2$s)", text)
+        path.write_text(text.replace("版本 %1$s (%2$s)", "版本 %1$s", 1), encoding="utf-8")
+        proc = self._run()
+        self.assertEqual(proc.returncode, 1, proc.stdout)
+        self.assertIn("預留位置不一致", proc.stdout)
+        self.assertIn("about_version", proc.stdout)
+
+    def test_untranslatable_key_not_required(self) -> None:
+        # translatable="false" 的 key 不需要 zh-rTW 翻譯。
+        path = self.root / ANDROID / "res/values/strings.xml"
+        text = path.read_text(encoding="utf-8")
+        path.write_text(
+            text.replace(
+                "</resources>",
+                '    <string name="rsi75_not_translatable" translatable="false">METASEQUOIA</string>\n</resources>',
+            ),
+            encoding="utf-8",
+        )
+        proc = self._run()
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+
+    def test_injected_char_missed_by_legacy_rule_exits_one(self) -> None:
+        # 后 在舊手寫白名單裡（舊規則會漏），新規則必須抓到。
+        path = self._main_tw()
+        original = path.read_text(encoding="utf-8")
+        path.write_text(
+            original.replace('    <string name="app_name">水杉輸入法</string>',
+                             '    <string name="app_name">水杉輸入法后</string>'),
+            encoding="utf-8",
+        )
+        proc = self._run()
+        self.assertEqual(proc.returncode, 1, proc.stdout)
+        self.assertIn("簡體字元殘留：后", proc.stdout)
+        self.assertIn("legacy=miss new=flag", proc.stdout)
+
+        path.write_text(original, encoding="utf-8")
+        proc = self._run()
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+
+    @unittest.skipUnless(importlib.util.find_spec("opencc"), "需要 pip install opencc")
+    def test_verify_evidence_matches_checked_in_map(self) -> None:
+        proc = self._run("--verify-evidence")
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertIn("evidence ok", proc.stdout)
+        self.assertIn("fixture 取樣 5/5 在 OpenCC s2t 對照表內", proc.stdout)
 
     def test_injected_simplified_char_exits_one_then_restores(self) -> None:
         path = self._main_tw()
