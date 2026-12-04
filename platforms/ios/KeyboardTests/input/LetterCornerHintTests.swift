@@ -776,6 +776,8 @@ final class LetterCornerHintTests: XCTestCase {
     pan.name = "backspaceSwipe"
     pan.direction = CGPoint(x: 0, y: 200)
     XCTAssertTrue(controller.gestureRecognizerShouldBegin(pan))
+    // 真实 pan 被 shouldBegin 接受后系统会转成 .began；假手势不会自己转，这里手动给到起手状态。
+    pan.phase = .began
     controller.handleBackspaceSwipe(pan)
     XCTAssertTrue(controller.backspaceDownSwipeArmed)
     XCTAssertNil(controller.backspaceSwipe, "下滑不占用横滑删除的状态")
