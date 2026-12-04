@@ -148,6 +148,7 @@ func cloudDictionary(r *Request, d *Deps, snapshots *cloudSnapshotApplications) 
 		if d.SnapshotProcessor != nil && d.AcquireMaintenanceLease != nil || cloudDictionarySnapshotStateOperation(operation.Operation) {
 			return snapshots.call(r, d, call, operation.Operation)
 		}
+		return Err("snapshot_unavailable", nil)
 	}
 	if !cloudDictionaryActionValid(call.Action) {
 		if cloudDictionarySnapshotOperation(operation.Operation) {
