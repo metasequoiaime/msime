@@ -138,12 +138,27 @@ func readFolder(source string) (map[string][]byte, error) {
 		if strings.HasPrefix(name, ".") {
 			continue
 		}
+		if !utf8.ValidString(name) {
+			return nil, invalid("有文件名不是 UTF-8 编码")
+		}
+		info, err := os.Lstat(filepath.Join(source, name))
+		if err != nil {
+			return nil, err
+		}
+		if info.Mode()&os.ModeSymlink != 0 {
+			return nil, invalid(fmt.Sprintf("%s 是符号链接", name))
+		}
+		if info.IsDir() {
+			return nil, invalid(fmt.Sprintf("%s 是子文件夹", name))
+		}
+		if !info.Mode().IsRegular() {
+			return nil, invalid(fmt.Sprintf("%s 不是普通文件", name))
+		}
 		file, err := dir.OpenFile(name)
 		if err != nil {
-			// 非普通文件的细分诊断交由原生；不读取被拒绝的文件。
-			return nil, ErrNeedsNative
+			return nil, err
 		}
-		info, err := file.Stat()
+		info, err = file.Stat()
 		if err == nil {
 			err = budget.take(uint64(info.Size()))
 		}
