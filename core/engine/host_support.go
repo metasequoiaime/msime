@@ -59,6 +59,10 @@ func (engine *Engine) DictionaryStateMerge(resources, userData, cache, dictionar
 	return engine.library.DictionaryStateMerge(msimeengine.Paths{Resources: resources, UserData: userData, Cache: cache, Dictionaries: dictionaries}, mainDictionary, maximumRecords, msimeengine.SnapshotRecordStream(stream))
 }
 
+func (engine *Engine) DictionaryHabitsMerge(resources, userData, cache, dictionaries string, maximumRecords uint32, stream func([]byte) int64) (string, error) {
+	return engine.library.DictionaryHabitsMerge(msimeengine.Paths{Resources: resources, UserData: userData, Cache: cache, Dictionaries: dictionaries}, maximumRecords, msimeengine.SnapshotRecordStream(stream))
+}
+
 // UserDictionaryList 分页读取用户词库。词库排序、租约和文件格式仍由 Rust 引擎持有。
 func (engine *Engine) UserDictionaryList(resources, userData, cache, dictionaries string, offset, limit uint32) ([]UserDictionaryEntry, bool, error) {
 	page, err := engine.library.UserDictList(msimeengine.Paths{

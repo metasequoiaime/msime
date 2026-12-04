@@ -26,6 +26,95 @@ struct MergeRecords {
     done: bool,
 }
 
+struct HabitMergeRecords {
+    callback: unsafe extern "C" fn(*mut c_void, *mut u8, usize) -> isize,
+    user_data: *mut c_void,
+    buffer: Vec<u8>,
+    done: bool,
+}
+
+unsafe impl Send for HabitMergeRecords {}
+
+impl Iterator for HabitMergeRecords {
+    type Item = msime_engine::Result<msime_engine::LearningHabit>;
+    fn next(&mut self) -> Option<Self::Item> {
+        if self.done {
+            return None;
+        }
+        let length =
+            unsafe { (self.callback)(self.user_data, self.buffer.as_mut_ptr(), self.buffer.len()) };
+        if length == 0 {
+            self.done = true;
+            return None;
+        }
+        if length < 0 || length as usize > self.buffer.len() {
+            self.done = true;
+            return Some(Err(msime_engine::EngineError::failed(
+                "Snapshot record stream failed",
+            )));
+        }
+        let value: serde_json::Value = match serde_json::from_slice(&self.buffer[..length as usize])
+        {
+            Ok(v) => v,
+            Err(_) => {
+                self.done = true;
+                return Some(Err(msime_engine::EngineError::failed(
+                    "Invalid habits document",
+                )));
+            }
+        };
+        let text = |name: &str| value.get(name).and_then(|v| v.as_str()).map(str::to_owned);
+        let number = |name: &str| value.get(name).and_then(|v| v.as_i64());
+        let habit = match value.get("type").and_then(|v| v.as_str()) {
+            Some("bigram") => Some(msime_engine::LearningHabit::Bigram {
+                previous: text("previous")?,
+                word: text("word")?,
+                count: number("count")?,
+            }),
+            Some("trigram") => Some(msime_engine::LearningHabit::Trigram {
+                earlier: text("earlier")?,
+                previous: text("previous")?,
+                word: text("word")?,
+                count: number("count")?,
+            }),
+            Some("pick") => Some(msime_engine::LearningHabit::PickTransition {
+                previous_key: text("previous_code")?,
+                previous_value: text("previous_word")?,
+                key: text("code")?,
+                value: text("word")?,
+                count: number("count")?,
+                updated_at: number("updated_at")?,
+            }),
+            Some("typo") => Some(msime_engine::LearningHabit::TypoCount {
+                typed: text("typed")?,
+                intended: text("intended")?,
+                accepted: number("accepted")?,
+                updated_at: number("updated_at")?,
+            }),
+            Some("suppression") => Some(msime_engine::LearningHabit::AutocorrectSuppression {
+                input: text("input")?,
+                commits: number("commits")?,
+                updated_at: number("updated_at")?,
+            }),
+            Some("pin") => Some(msime_engine::LearningHabit::PinnedCandidate {
+                context: text("context")?,
+                value: text("word")?,
+                updated_at: number("updated_at")?,
+            }),
+            _ => None,
+        };
+        match habit {
+            Some(value) => Some(Ok(value)),
+            None => {
+                self.done = true;
+                Some(Err(msime_engine::EngineError::failed(
+                    "Invalid habits document",
+                )))
+            }
+        }
+    }
+}
+
 unsafe impl Send for MergeRecords {}
 
 impl Iterator for MergeRecords {
@@ -549,6 +638,51 @@ pub unsafe extern "C" fn msime_engine_dictionary_state_merge(
         let text = serde_json::to_string(&value).map_err(|_| {
             crate::abi::Failure::new(MSIME_ENGINE_FAILED, "learning merge rejected")
         })?;
+        unsafe { write_owned(output, text) };
+        Ok(())
+    })
+}
+
+/// ABI 1.26 起。在独占维护窗口内合并 Go 交付的输入习惯备份记录。
+#[no_mangle]
+pub unsafe extern "C" fn msime_engine_dictionary_learning_habits_merge(
+    paths: *const msime_engine_paths,
+    maximum_records: u32,
+    callback: msime_engine_snapshot_record_callback,
+    user_data: *mut c_void,
+    output: *mut *mut c_char,
+) -> i32 {
+    guard(|| {
+        if output.is_null() {
+            return Err(crate::abi::Failure::new(MSIME_ENGINE_NULL, "output"));
+        }
+        if maximum_records == 0 {
+            return Err(crate::abi::Failure::invalid("maximum_records"));
+        }
+        let callback =
+            callback.ok_or_else(|| crate::abi::Failure::new(MSIME_ENGINE_NULL, "callback"))?;
+        let paths = unsafe { runtime_paths(paths) }?;
+        let _access = msime_engine::DictionaryAccess::try_maintenance(
+            Path::new(&paths.user_data),
+            Path::new(&paths.dictionaries),
+        )
+        .map_err(|_| crate::abi::Failure::new(MSIME_ENGINE_BUSY, "dictionary access unavailable"))?
+        .ok_or_else(|| crate::abi::Failure::new(MSIME_ENGINE_BUSY, "dictionary access busy"))?;
+        let mut records = HabitMergeRecords {
+            callback,
+            user_data,
+            buffer: vec![0; SNAPSHOT_RECORD_BUFFER],
+            done: false,
+        };
+        let merged = msime_engine::merge_learning_habits_paths(
+            &paths,
+            maximum_records as usize,
+            &mut records,
+        )
+        .map_err(|_| crate::abi::Failure::new(MSIME_ENGINE_FAILED, "habits merge rejected"))?;
+        let value = serde_json::json!({"merged":true,"written":merged.written,"kept":merged.kept,"trimmed":merged.trimmed});
+        let text = serde_json::to_string(&value)
+            .map_err(|_| crate::abi::Failure::new(MSIME_ENGINE_FAILED, "habits merge rejected"))?;
         unsafe { write_owned(output, text) };
         Ok(())
     })

@@ -114,6 +114,33 @@ func InspectHabits(source string) (int, error) {
 	return inspectHabitsReader(file)
 }
 
+// LearningHabitLines 校验并返回输入习惯记录行。
+func LearningHabitLines(source string) ([][]byte, error) {
+	if _, err := InspectHabits(source); err != nil {
+		return nil, err
+	}
+	file, err := storage.OpenPrivateFile(source)
+	if err != nil {
+		return nil, errHabitsUnavailable
+	}
+	defer file.Close()
+	reader := bufio.NewReader(file)
+	lines := make([][]byte, 0)
+	for {
+		line, ok, err := nextHabitsLine(reader)
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
+			break
+		}
+		if habitStorable(line) {
+			lines = append(lines, append([]byte(nil), line...))
+		}
+	}
+	return lines, nil
+}
+
 // inspectHabitsReader 按 HabitsReader 的规则读完整个文件：header、若干条能写进日志的输入习惯，以及核对条数和校验和的 footer。任何一行读不出来、footer 缺失或对不上都是 `invalid habits document`。
 func inspectHabitsReader(input io.Reader) (int, error) {
 	reader := bufio.NewReader(input)

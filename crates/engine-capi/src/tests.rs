@@ -536,7 +536,7 @@ fn abi_1_2_numbers_follow_the_host_contract() {
         assert_eq!(host_constant(header, name), value, "{name}");
     }
     assert_eq!(MSIME_ENGINE_WRONG_THREAD, MSIME_ENGINE_NULL + 1);
-    assert_eq!((MSIME_ENGINE_ABI_MAJOR, MSIME_ENGINE_ABI_MINOR), (1, 25));
+    assert_eq!((MSIME_ENGINE_ABI_MAJOR, MSIME_ENGINE_ABI_MINOR), (1, 26));
 }
 
 #[test]

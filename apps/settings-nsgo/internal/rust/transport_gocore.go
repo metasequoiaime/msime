@@ -72,6 +72,9 @@ func gocoreOptions(setup gocoreSetup) router.Options {
 	if engine, ok := setup.personalDictionaryEngine.(svc.DictionaryStateMergeEngine); ok {
 		d.DictionaryStateMergeEngine = engine
 	}
+	if engine, ok := setup.personalDictionaryEngine.(svc.DictionaryHabitsMergeEngine); ok {
+		d.DictionaryHabitsMergeEngine = engine
+	}
 	d.ScriptModuleValidator = setup.scriptModuleValidator
 	d.TranslationGlossSaver = setup.translationGlossSaver
 	d.CandidateGlossProcessor = setup.candidateGlossProcessor
