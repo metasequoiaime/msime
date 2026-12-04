@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -105,6 +107,50 @@ func TestAccountSharedRequestsWithoutNetworkDoNotCallRust(t *testing.T) {
 				t.Fatalf("response=%s, rust=%v", raw, fallback.called)
 			}
 		})
+	}
+}
+
+func TestAccountSharedRequestsLegacyDirectoryWithoutNetworkUseGoValidation(t *testing.T) {
+	for _, test := range []struct {
+		name   string
+		action map[string]any
+	}{
+		{name: "chat", action: map[string]any{"operation": "chat", "model": "fixture", "messages": []map[string]string{{"role": "user", "content": "合成内容"}}}},
+		{name: "chat_models", action: map[string]any{"operation": "chat_models"}},
+		{name: "translate", action: map[string]any{"operation": "translate", "texts": []string{"cat"}, "source_lang": "en", "target_lang": "zh"}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			legacy, directory := t.TempDir(), t.TempDir()
+			seedPluginInstallAccount(t, legacy)
+			params, err := sjson.Marshal(map[string]any{"directory": directory, "legacy_directory": legacy, "action": test.action})
+			if err != nil {
+				t.Fatal(err)
+			}
+			fallback := &accountRustRecorder{}
+			raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: params}, &Deps{Rust: fallback})
+			if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
+				t.Fatalf("response=%s rust=%v", raw, fallback.called)
+			}
+			if _, err := account.NewFileSessionStorage(directory, account.NativeLayout).Load(); err != nil {
+				t.Fatalf("adopted session missing: %v", err)
+			}
+			if _, err := os.Stat(filepath.Join(legacy, account.AccountSessionFile)); !os.IsNotExist(err) {
+				t.Fatalf("legacy session remains: %v", err)
+			}
+		})
+	}
+
+	params, err := sjson.Marshal(map[string]any{
+		"directory": t.TempDir(), "legacy_directory": t.TempDir(),
+		"action": map[string]any{"operation": "translate", "texts": []string{"cat"}, "source_lang": "en", "target_lang": "zh", "timeout_ms": 500},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	fallback := &accountRustRecorder{}
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: params}, &Deps{Rust: fallback})
+	if string(raw) != `{"error":"account_invalid","ok":false}` || fallback.called {
+		t.Fatalf("invalid response=%s rust=%v", raw, fallback.called)
 	}
 }
 
