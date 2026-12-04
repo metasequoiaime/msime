@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -142,6 +143,25 @@ func TestCheckDictionaryUpdateCancellationLeavesStatusCancelled(t *testing.T) {
 	status, err := CheckDictionaryUpdate(ctx, DictionaryUpdateContext{StateRoot: root, Baseline: baseline, Format: 1, Fetch: fetch}, false)
 	if err != nil || status.Phase != "cancelled" || status.Error != nil {
 		t.Fatalf("status=%+v err=%v", status, err)
+	}
+}
+
+func TestDictionarySourceStopsWhenAutomaticUpdateIsDisabled(t *testing.T) {
+	state := t.TempDir()
+	folder := filepath.Join(state, "dictionary-updates")
+	if err := os.MkdirAll(folder, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(folder, "config.json"), []byte(`{"enabled":false}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	artifact := Artifact{Name: "synthetic.db", URL: "https://example.test/synthetic.db", SHA256: strings.Repeat("b", 64), Size: 1}
+	update := DictionaryUpdateContext{StateRoot: state, EnabledAtStart: true, Fetch: func(context.Context, string) (io.ReadCloser, error) {
+		t.Fatal("network was used after disabling updates")
+		return nil, nil
+	}}
+	if _, err := dictionarySourceBytes(context.Background(), update, artifact); !errors.Is(err, ErrDictionaryUpdateCancelled) {
+		t.Fatalf("error=%v", err)
 	}
 }
 
