@@ -18,6 +18,18 @@ func TestAccountUnknownOperationDoesNotUseRust(t *testing.T) {
 	}
 }
 
+func TestAccountInvalidPurposeDoesNotUseRust(t *testing.T) {
+	fallback := &accountRustRecorder{}
+	raw := accountRequestCall(&Request{
+		Ctx:    context.Background(),
+		Method: "account",
+		Params: []byte(`{"directory":"/synthetic","action":{"operation":"login","purpose":"synthetic"}}`),
+	}, &Deps{Rust: fallback})
+	if string(raw) != `{"error":"account_invalid","ok":false}` || fallback.called {
+		t.Fatalf("response=%s rust=%v", raw, fallback.called)
+	}
+}
+
 func TestAccountSessionAdoptStillUsesRust(t *testing.T) {
 	fallback := &accountRustRecorder{}
 	raw := accountRequestCall(&Request{

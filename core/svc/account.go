@@ -188,7 +188,7 @@ func accountRequestCallWithHost(r *Request, d *Deps, c *wire.Core) []byte {
 		return Err(account.Invalid.Code(), nil)
 	}
 	if operation.Purpose != nil && *operation.Purpose != "login" && *operation.Purpose != "link" {
-		return accountRust(r, d.Rust)
+		return Err(account.Invalid.Code(), nil)
 	}
 	if d.Network == nil && request.Directory != nil && request.LegacyDirectory == nil && request.SessionStore == nil && operation.Operation == "feedback" {
 		if _, err := accountPreparedFeedback(request.Action); err != nil {
