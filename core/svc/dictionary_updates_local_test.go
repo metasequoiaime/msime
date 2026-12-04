@@ -101,6 +101,17 @@ func TestDictionaryUpdatesUnknownCommandStaysOnRust(t *testing.T) {
 	}
 }
 
+func TestDictionaryUpdatesRollbackUsesGoRoute(t *testing.T) {
+	fallback := &dictionaryLearningCountRustRustFake{}
+	raw := dictionaryAction(context.Background(), &Deps{Rust: fallback}, dictionaryUpdatesTestParams(t, t.TempDir(), map[string]any{
+		"operation": "updates",
+		"command":   "rollback",
+	}))
+	if string(raw) != `{"error":"dictionary_update_invalid","ok":false}` || fallback.called {
+		t.Fatalf("response=%s rust=%v", raw, fallback.called)
+	}
+}
+
 type dictionaryLearningCountRustRustFake struct{ called bool }
 
 func (f *dictionaryLearningCountRustRustFake) Call(context.Context, string, []byte) ([]byte, error) {

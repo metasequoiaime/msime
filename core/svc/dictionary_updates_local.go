@@ -5,11 +5,13 @@ import (
 	"errors"
 	"io"
 	"path/filepath"
+	"strings"
 
 	"msime/core/base/pathtrust"
 	"msime/core/base/serde"
 	"msime/core/base/sjson"
 	"msime/core/base/storage"
+	"msime/core/resources"
 )
 
 type dictionaryUpdateStatus struct {
@@ -49,7 +51,7 @@ func dictionaryUpdatesLocalCall(optionsRaw, actionRaw []byte) ([]byte, bool) {
 	if serde.Parse(optionsRaw, &options) != nil || serde.Parse(actionRaw, &action) != nil || options.APIVersion != 1 || options.Preferences.Validate() != nil || options.edition() == nil || options.PreferencesDirectory == nil || !pathtrust.IsAbs(*options.PreferencesDirectory) {
 		return Err("dictionary_update_invalid", nil), true
 	}
-	if action.Command != "status" && action.Command != "configure" {
+	if action.Command != "status" && action.Command != "configure" && action.Command != "rollback" {
 		return nil, false
 	}
 	root := filepath.Join(*options.PreferencesDirectory, "dictionary-updates")
@@ -68,11 +70,47 @@ func dictionaryUpdatesLocalCall(optionsRaw, actionRaw []byte) ([]byte, bool) {
 			return Err("dictionary_update_storage", nil), true
 		}
 	}
+	if action.Command == "rollback" {
+		baseline, err := options.edition().ResourceSet()
+		if err != nil {
+			return Err("dictionary_update_invalid", nil), true
+		}
+		result, err := resources.RollbackDictionaryUpdate(*options.PreferencesDirectory, baseline)
+		if err != nil {
+			if errors.Is(err, resources.ErrInvalidManifest) || strings.Contains(err.Error(), "invalid installed dictionary update") {
+				return Err("dictionary_update_invalid", nil), true
+			}
+			return Err("dictionary_update_storage", nil), true
+		}
+		status := dictionaryReadUpdateStatus(root)
+		status.Enabled = false
+		status.Phase = "rolled_back"
+		status.Error = nil
+		status.PendingRestart = true
+		status.CanRollback = result.HasActive
+		if result.ActiveVersion == "" {
+			status.Version = "随应用安装"
+		} else {
+			status.Version = result.ActiveVersion
+		}
+		if err := dictionaryWriteUpdateStatus(root, status); err != nil {
+			return Err("dictionary_update_storage", nil), true
+		}
+		return OK(status), true
+	}
 	status := dictionaryReadUpdateStatus(root)
 	if config, err := dictionaryReadUpdateConfig(root); err == nil {
 		status.Enabled = config
 	}
 	return OK(status), true
+}
+
+func dictionaryWriteUpdateStatus(root string, status dictionaryUpdateStatus) error {
+	data, err := sjson.Marshal(status)
+	if err != nil {
+		return err
+	}
+	return storage.ReplacePrivateFile(filepath.Join(root, "status.json"), data)
 }
 
 func dictionaryReadUpdateStatus(root string) dictionaryUpdateStatus {
