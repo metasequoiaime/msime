@@ -23,7 +23,7 @@ func pluginsCatalogGo(request *pluginsRequest, validator ScriptModuleValidator) 
 	}
 	catalog, err := (plugins.Reader{ScriptValidator: validator}).Scan(pathtrust.Join(request.StateRoot, "plugins"), sounds, pluginsBuiltinPacks(request), request.ScriptPage)
 	if errors.Is(err, plugins.ErrNeedsNative) {
-		return nil, false
+		return Err("engine_unavailable", nil), true
 	}
 	if err != nil {
 		return pluginsError(err), true
