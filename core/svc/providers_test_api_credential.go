@@ -18,7 +18,6 @@ import (
 	"msime/core/providers/credentials"
 	"msime/core/providers/translation"
 	voiceprovider "msime/core/providers/voice"
-	"msime/core/router"
 	"msime/core/wire"
 )
 
@@ -74,7 +73,7 @@ func testAPICredential(r *Request, d *Deps) []byte {
 		return Err("invalid credential test request", nil)
 	}
 	if providersCredentialNeedsRust(service, config) {
-		return providersTestAPICredentialRust(r, d.Rust)
+		return Err("credential_test_unavailable", nil)
 	}
 	if d.Network == nil {
 		return Err("credential_test_unavailable", nil)
@@ -114,7 +113,7 @@ func testVoiceCredential(r *Request, d *Deps) []byte {
 		return OK(providersCredentialResult{Message: "当前服务不需要测试。"})
 	}
 	if providersCredentialNeedsRust(request.Service, config) {
-		return providersTestAPICredentialRust(r, d.Rust)
+		return Err("credential_test_unavailable", nil)
 	}
 	if d.Network == nil {
 		return Err("credential_test_unavailable", nil)
@@ -150,7 +149,7 @@ func providersTestAPICredential(r *Request, d *Deps) []byte {
 		return InvalidParams(r.Method, "options must be an absolute path")
 	}
 	if providersCredentialNeedsRust(request.Service, request.Config) {
-		return providersTestAPICredentialRust(r, d.Rust)
+		return Err("credential_test_unavailable", nil)
 	}
 	if d.Network == nil {
 		return Err("credential_test_unavailable", nil)
@@ -170,17 +169,6 @@ func providersCredentialServiceKnown(service string) bool {
 
 func providersCredentialNeedsRust(service string, config map[string]any) bool {
 	return service == "voice.asr" && credentialConfigString(config, "provider") == "doubao"
-}
-
-func providersTestAPICredentialRust(r *Request, rust router.Caller) []byte {
-	if rust == nil {
-		return Err(wire.CodeHostUnavailable, nil)
-	}
-	raw, err := rust.Call(r.Ctx, r.Method, r.Params)
-	if err != nil {
-		return Err("credential_test_unavailable", nil)
-	}
-	return raw
 }
 
 func providersCredentialTest(ctx context.Context, network *netx.Service, service string, config map[string]any, now func() time.Time) providersCredentialResult {
