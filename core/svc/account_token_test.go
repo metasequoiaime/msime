@@ -158,3 +158,45 @@ func TestAccountLegacyEnsureAnonymousLeavesSignedInSessionInLegacyDirectory(t *t
 		t.Fatalf("unexpected signed-in session at current directory: %v", err)
 	}
 }
+
+func TestAccountLegacyEnsureAnonymousWithoutNetworkUsesGoAnonymousBoundary(t *testing.T) {
+	directory, legacy := t.TempDir(), t.TempDir()
+	legacyStore := account.NewFileSessionStorage(legacy, account.NativeLayout)
+	if err := legacyStore.Save(account.SavedSession{Tokens: account.Tokens{
+		AccessToken: strings.Repeat("a", 64), RefreshToken: strings.Repeat("b", 64), TokenType: "Bearer", ExpiresIn: 3600,
+		User: account.User{ID: "synthetic-user"},
+	}, ExpiresAtUnixMS: uint64(time.Now().Add(time.Hour).UnixMilli())}); err != nil {
+		t.Fatal(err)
+	}
+	if err := account.NewAnonymousSessionStorage(directory).Save(account.SavedSession{Tokens: account.Tokens{
+		AccessToken: strings.Repeat("e", 64), RefreshToken: strings.Repeat("f", 64), TokenType: "Bearer", ExpiresIn: 3600,
+		User: account.User{ID: "anonymous-user"},
+	}, ExpiresAtUnixMS: uint64(time.Now().Add(time.Hour).UnixMilli())}); err != nil {
+		t.Fatal(err)
+	}
+	fallback := &accountRustRecorder{}
+	raw := accountRequestCall(&Request{
+		Ctx:    context.Background(),
+		Method: "account",
+		Params: fmt.Appendf(nil, `{"directory":%q,"legacy_directory":%q,"action":{"operation":"ensure_anonymous"}}`, directory, legacy),
+	}, &Deps{Rust: fallback})
+	if string(raw) != `{"ok":true,"value":true}` || fallback.called {
+		t.Fatalf("response=%s rust=%v", raw, fallback.called)
+	}
+	if old, err := legacyStore.Load(); err != nil || old == nil {
+		t.Fatalf("legacy signed-in session changed: %v", err)
+	}
+	if current, err := account.NewFileSessionStorage(directory, account.NativeLayout).Load(); err != nil || current != nil {
+		t.Fatalf("unexpected current signed-in session: %#v err=%v", current, err)
+	}
+
+	fallback = &accountRustRecorder{}
+	raw = accountRequestCall(&Request{
+		Ctx:    context.Background(),
+		Method: "account",
+		Params: fmt.Appendf(nil, `{"directory":%q,"legacy_directory":%q,"action":{"operation":"ensure_anonymous","extra":true}}`, t.TempDir(), t.TempDir()),
+	}, &Deps{Rust: fallback})
+	if string(raw) != `{"error":"account_invalid","ok":false}` || fallback.called {
+		t.Fatalf("invalid response=%s rust=%v", raw, fallback.called)
+	}
+}
