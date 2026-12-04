@@ -56,6 +56,10 @@ func (s *FileSessionStorage) createDirectory() error {
 }
 
 func (s *FileSessionStorage) readPrivate(name string, maximum int64) ([]byte, error) {
+	return s.readPrivateWithTrust(name, maximum, false)
+}
+
+func (s *FileSessionStorage) readPrivateWithTrust(name string, maximum int64, published bool) ([]byte, error) {
 	if storage.RejectSymlink(s.directory) != nil {
 		return nil, Storage
 	}
@@ -80,7 +84,11 @@ func (s *FileSessionStorage) readPrivate(name string, maximum int64) ([]byte, er
 		return nil, Storage
 	}
 	directoryInfo, err := directory.Stat()
-	if err != nil || !trustedSessionFile(info, directoryInfo) {
+	trusted := trustedSessionFile
+	if published {
+		trusted = trustedPublishedSessionFile
+	}
+	if err != nil || !trusted(info, directoryInfo) {
 		return nil, Storage
 	}
 	data, err := io.ReadAll(io.LimitReader(file, maximum+1))
@@ -215,7 +223,7 @@ func ReadPublishedSession(path string) (*SavedSession, error) {
 	if !ok || !named {
 		return nil, Invalid
 	}
-	data, err := NewFileSessionStorage(parent, NativeLayout).readPrivate(name, maxSessionBytes)
+	data, err := NewFileSessionStorage(parent, NativeLayout).readPrivateWithTrust(name, maxSessionBytes, true)
 	if err != nil || data == nil {
 		return nil, err
 	}

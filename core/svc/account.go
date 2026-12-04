@@ -984,6 +984,12 @@ func accountRequestCallWithHost(r *Request, d *Deps, c *wire.Core) []byte {
 		return Err(account.Unavailable.Code(), nil)
 	}
 
+	if operation.Operation == "session_adopt" {
+		if request.Directory == nil || request.SessionStore != nil || request.LegacyDirectory != nil {
+			return Err(account.Invalid.Code(), nil)
+		}
+		return accountSessionAdoptCall(r.Ctx, *request.Directory, request.Action)
+	}
 	if request.SessionStore != nil || request.Directory == nil || request.LegacyDirectory != nil && !legacyProfile && !legacyProviders && !legacyPreferenceSchema && !legacyPreferencesLoad && !legacyPreferencesUpload && !legacyLogout && !legacyDelete && !legacyAccountDelete && !legacyDataDelete && !legacyDataSummary && !legacyRename && !legacyRemoveAvatar && !legacyGoogleCancel && !legacyGoogleLogin && !legacyAppleChallenge && !legacyGoogleChallenge && !legacyGoogleCodeLogin && !legacyGoogleTokenLogin && !legacyHuaweiChallenge && !legacyHuaweiLogin && !legacyAppleLogin && !legacyRequestCode && !legacyLogin && !legacyAppleWebStart && !legacyAppleWebLogin && !legacyAvatar && !legacyUploadAvatar && !legacySessionsList && !legacySessionRevoke && !legacyQqLinks && !legacyQqLinkRedeem && !legacyQqLinkDelete && !legacyDownloadLink && !legacyPhrasesLoad && !legacyPhrasesSave && !legacyTypingUploadStatus && !legacyTypingUploadSet && !legacyTypingUpload || d.Network == nil {
 		return accountRust(r, d.Rust)
 	}
