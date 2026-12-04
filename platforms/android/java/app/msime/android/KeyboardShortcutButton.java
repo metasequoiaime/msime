@@ -57,10 +57,10 @@ public final class KeyboardShortcutButton extends KeyboardPressButton {
     /** 选中时垫在图标后面的底块占触控区短边的比例。 */
     private static final float ACTIVE_SCALE = 0.86f;
 
-    /** 工具栏按钮：40 dp 见方、圆角 12 dp 的底块，Material 图标 28 dp，收起 chevron 24 dp。 */
+    /** 工具栏按钮：40 dp 见方、圆角 12 dp 的底块，Material 图标和收起 chevron 都是 24 dp，与品牌标志（{@link KeyboardBrandButton}）同大。 */
     private static final float ACTIVE_SIDE_DP = 40f;
     private static final float ACTIVE_RADIUS_DP = 12f;
-    private static final float MATERIAL_ICON_DP = 28f;
+    private static final float MATERIAL_ICON_DP = 24f;
     private static final float DISMISS_ICON_DP = 24f;
     private static final float[] SETTINGS_LINES = {25f, 50f, 75f};
 
