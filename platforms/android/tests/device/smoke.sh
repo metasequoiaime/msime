@@ -370,6 +370,7 @@ if [[ "$risk" == true || "$release" == true ]]; then
   # main 推送只守住会被资源、沙箱权限或共享存储改动破坏的路径：安装和真实主输入已经在上面完成；这里再跑词库导入、会话存储、内置词书和剪贴板导出/保存。其余长 UI 套件与 14/18 键等交互留给 nightly 完整矩阵。
   check "Helpcode import acceptance failed" MSIME_DEVICE_SMOKE_PASSED run_instrumentation app.msime.android.test/app.msime.android.test.HelpcodeImportDeviceSmoke
   check "Dictionary import acceptance failed" MSIME_DICTIONARY_IMPORT_PASSED run_instrumentation app.msime.android.test/app.msime.android.test.DictionaryImportDeviceSmoke
+  check "Dictionary entry edit acceptance failed" MSIME_DICTIONARY_ENTRY_EDIT_PASSED run_instrumentation app.msime.android.test/app.msime.android.test.DictionaryImportDeviceSmoke -e entry_edit true
   check "Bundled wordbook acceptance failed" MSIME_DEVICE_SMOKE_PASSED run_instrumentation app.msime.android.test/app.msime.android.test.SettingsDeviceSmoke -e vocabulary true
   "$adb" -s "$serial" shell ime disable "$ime_id" >/dev/null || stop "disabling $ime_id before the session store check failed"
   result_status=0
@@ -474,6 +475,8 @@ fi
 check "Helpcode import acceptance failed" MSIME_DEVICE_SMOKE_PASSED run_instrumentation app.msime.android.test/app.msime.android.test.HelpcodeImportDeviceSmoke
 # 导入必须经过安装产品的 Java 入口和 JNI，第六项不能等到下一次收起键盘才出现。
 check "Dictionary import acceptance failed" MSIME_DICTIONARY_IMPORT_PASSED run_instrumentation app.msime.android.test/app.msime.android.test.DictionaryImportDeviceSmoke
+# 词库页修改、删除自己的词经安装产品的 Java 入口和 JNI；内置词只读，键盘会话占着词库时排队。
+check "Dictionary entry edit acceptance failed" MSIME_DICTIONARY_ENTRY_EDIT_PASSED run_instrumentation app.msime.android.test/app.msime.android.test.DictionaryImportDeviceSmoke -e entry_edit true
 # 分词拖选在最低与目标 API 的真实键盘上覆盖跨行、取消和边缘滚动。
 result_status=0
 result=$(run_instrumentation app.msime.android.test/app.msime.android.test.ClipboardSegmentDragDeviceSmoke 2>&1) || result_status=$?

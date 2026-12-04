@@ -64,7 +64,7 @@ if [[ "$1 $2 $3" == "shell am instrument" ]]; then
   elif [[ "$key" == AccountStorageDeviceSmoke:skin-download ]]; then
     printf 'MSIME_SKIN_DOWNLOAD_STREAM_PASSED\nINSTRUMENTATION_CODE: -1\n'
   else
-    printf 'MSIME_DEVICE_SMOKE_PASSED: %s MSIME_DICTIONARY_IMPORT_PASSED MSIME_LOCAL_SPEECH_HANDLES_PASSED\nINSTRUMENTATION_CODE: -1\n' "$key"
+    printf 'MSIME_DEVICE_SMOKE_PASSED: %s MSIME_DICTIONARY_IMPORT_PASSED MSIME_DICTIONARY_ENTRY_EDIT_PASSED MSIME_LOCAL_SPEECH_HANDLES_PASSED\nINSTRUMENTATION_CODE: -1\n' "$key"
   fi
   if has "${FAKE_DIE_AFTER:-}" "$key"; then touch "$state/dead"; fi
   if has "${FAKE_IME_STUCK_AFTER:-}" "$key"; then touch "$state/ime-stuck"; fi
