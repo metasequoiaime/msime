@@ -111,7 +111,25 @@ impl Drop for Server {
     }
 }
 
+/// 每个用例起一个服务端，连同两端的连接、锁文件和临时目录大约占二十个文件描述符。用例并行跑、机器又忙时同时存活的用例变多，会用完 macOS 默认的软上限 256：读本机密钥串时打不开文件，同步答 `Storage`，失败的用例每次都不一样。和 cargo nextest 一样，开跑前把软上限提到 4096（不超过硬上限）；Linux 的默认上限本来就够。
+#[cfg(unix)]
+fn raise_open_file_limit() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        use rustix::process::{getrlimit, setrlimit, Resource};
+        const WANTED: u64 = 4096;
+        let mut limit = getrlimit(Resource::Nofile);
+        let target = limit.maximum.map_or(WANTED, |maximum| maximum.min(WANTED));
+        if limit.current.is_some_and(|current| current < target) {
+            limit.current = Some(target);
+            setrlimit(Resource::Nofile, limit).expect("raise the open file limit");
+        }
+    });
+}
+
 fn start() -> Server {
+    #[cfg(unix)]
+    raise_open_file_limit();
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(2)
         .enable_io()

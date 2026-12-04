@@ -3257,6 +3257,7 @@ dependencies = [
  "msime-client-services",
  "msime-host-api",
  "rusqlite",
+ "rustix",
  "serde_json",
  "sha2 0.11.1",
  "tempfile",
