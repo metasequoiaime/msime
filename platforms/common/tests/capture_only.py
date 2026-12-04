@@ -145,7 +145,12 @@ def main():
             try:
                 preferences = json.loads((helper.preferences / "preferences.json").read_text())["preferences"]
                 assert preferences["scheme"] == edition["default_scheme"], (edition["id"], preferences["scheme"])
-                assert preferences.get("last_chinese_scheme") == ("wubi" if edition["id"] == "wubi" else None)
+                # 与 Preferences::for_edition 一致：默认方案不是全拼时，中文方案的版本把 last_chinese_scheme 指向它；
+                # 日文等非中文方案留空。不能只认五笔，注音、粤拼、笔画同样是中文方案。
+                chinese_schemes = {"quanpin", "shuangpin", "wubi", "cantonese", "zhuyin", "stroke"}
+                default_scheme = edition["default_scheme"]
+                expected_last = default_scheme if default_scheme != "quanpin" and default_scheme in chinese_schemes else None
+                assert preferences.get("last_chinese_scheme") == expected_last, (edition["id"], preferences.get("last_chinese_scheme"))
                 defaults = edition.get("preference_defaults", {})
                 if "wubi_mixed_pinyin" in defaults:
                     assert preferences["wubi_mixed_pinyin"] == defaults["wubi_mixed_pinyin"]
