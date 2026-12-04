@@ -188,6 +188,19 @@ func macosHooksTestCore(h *macosHooksHost) *wire.Core {
 	return c
 }
 
+func TestMacosHooksDictionarySyncUsesGoBoundary(t *testing.T) {
+	rust := &macosHooksTestRust{answer: func(string, []byte) ([]byte, error) {
+		t.Fatal("dictionary.sync reached Rust after the Go boundary was installed")
+		return nil, nil
+	}}
+	h := macosHooksNewHost(&Deps{Rust: rust})
+	c := macosHooksTestCore(h)
+	got, err := c.Call(context.Background(), "dictionary.sync", []byte(`{"host_options":"/synthetic/missing.json","account_directory":"/synthetic","action":{"operation":"status"}}`))
+	if err != nil || string(got) != `{"error":"storage","ok":false}` {
+		t.Fatalf("Go dictionary sync = %s, err=%v", got, err)
+	}
+}
+
 // TestMacosHooksTheOverridesAnswerAsTheMethodsTheyReplace is the_overrides_answer_as_the_methods_they_replace (macos_quiesce.rs:56-88): every call reaches the Rust method of the same name with the same params and answers what it answers, and it is described as a job-allowed method of the same arguments.
 func TestMacosHooksTheOverridesAnswerAsTheMethodsTheyReplace(t *testing.T) {
 	answers := map[string]string{

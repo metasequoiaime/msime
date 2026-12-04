@@ -40,7 +40,7 @@ func TestMacosDictionaryHooksUseGoRoutesAndCanRollBack(t *testing.T) {
 	}
 	params := map[string][]byte{
 		"dictionary.settings": []byte(`null`),
-		"dictionary.sync":     []byte(`null`),
+		"dictionary.sync":     []byte(`{"host_options":"/synthetic/missing.json","account_directory":"/synthetic","action":{"operation":"status"}}`),
 	}
 	deps := &svc.Deps{Getenv: func(string) string { return "" }}
 
@@ -58,18 +58,18 @@ func TestMacosDictionaryHooksUseGoRoutesAndCanRollBack(t *testing.T) {
 		if err != nil {
 			t.Fatal(name, err)
 		}
-		// dictionary.settings 现在是 Go 自己的实现：null 参数在这里就以 SettingsParams 的形状拒绝，和 Rust 的 settings 一字不差；dictionary.sync 仍由 Go 的 macOS 包装转给 Rust。
+		// dictionary.settings 与 dictionary.sync 都由 Go 包装处理，显式回退测试在下面单独覆盖。
 		if name == "dictionary.settings" {
 			if string(raw) != `{"detail":"invalid type: null, expected struct SettingsParams at line 1 column 4","error":"dispatch_invalid_params","method":"dictionary.settings","ok":false}` {
 				t.Fatalf("%s Go response = %s", name, raw)
 			}
 			continue
 		}
-		if !macosDictionaryRustMarker(raw, name) {
+		if string(raw) != `{"error":"storage","ok":false}` {
 			t.Fatalf("%s Go wrapper response = %s", name, raw)
 		}
 	}
-	if rustCalls.Load() != 1 {
+	if rustCalls.Load() != 0 {
 		t.Fatalf("Go wrappers called Rust %d times", rustCalls.Load())
 	}
 
