@@ -1,6 +1,6 @@
 # Agent Note: 用学习出的语言切换代价为多语言网格定价
 
-Status: proposed
+Status: implemented
 
 ## Problem
 
@@ -31,7 +31,7 @@ Status: proposed
 失败条件：只要目标是句内中英混排，就必须有一层能比较「中文整句」与「英文词条」的定价；
 否则英文词库越完整，中文体验越退。
 
-## Proposal
+## Decision
 
 给英文边的代价加一项 `language_switch`，由五维线性模型给出，替换写死的常数项。
 中文边不加这一项。网格结构、提供者查询、完整中文优先、查询预算
@@ -181,22 +181,22 @@ v2 包真机复测，`love`（A3）、`Windows`/`ISO`（A2）、`iPhone`/`iOS`�
 
 ## Existing note audit
 
-- [在同一组字中按用户选择的语言连续转换](2026-10-24-unified-language-composition.md)：
+- [在同一组字中按用户选择的语言连续转换](../../proposed/feature/2026-10-24-unified-language-composition.md)：
   部分重叠。那篇立了「跨语言分数不直接比较、只用结构排序」的契约，并明确留下「识别准确率尚未
   得到证明」。本篇替换结构排序里的切换计数，是它留下的那个缺口的解法，不改它的网格、预算与默认关闭。
-- [多语言路径内核](../../implemented/architecture/2026-10-24-multilingual-path-kernel.md)：部分重叠。
+- [多语言路径内核](../architecture/2026-10-24-multilingual-path-kernel.md)：部分重叠。
   保留按结束位置、语言集合、末尾语言保存路径的回溯方式；只改路径比较的代价项。
-- [词库适配](../../implemented/architecture/2026-10-24-multilingual-dictionary-adapter.md)：部分重叠。
+- [词库适配](../architecture/2026-10-24-multilingual-dictionary-adapter.md)：部分重叠。
   预算与失效契约不变；本篇需要在边构造时多带一列大小写信息。
-- [会话候选](../../implemented/architecture/2026-10-24-multilingual-session-candidates.md)：部分重叠。
+- [会话候选](../architecture/2026-10-24-multilingual-session-candidates.md)：部分重叠。
   保持混合行只有一条、整段消费、不写词库；本篇不新增候选行。
-- [英文领先](../../implemented/feature/2026-10-12-mixed-english-leads-unsegmentable-input.md)：无冲突。
+- [英文领先](2026-10-12-mixed-english-leads-unsegmentable-input.md)：无冲突。
   那篇是候选层「英文扑街时领先」的规则，本篇是网格层判段，两者作用面不同。
 - 未找到已存在的「网格层语言切换打分」提案；`rejected/` 下也没有被否掉的同类方案。
 
 ## Implementation status
 
-试验分支 `mixed-input-eval` 上已按本节落地，未合并、未开 PR：
+已按本节落地在本 PR：
 
 - `multilingual.rs`：`Lexeme` 增加 `switch_cost`，`Path` 增加 `cost` 并把代价放在比较首位；
   `switches` 与 `rank` 降为同代价时的次序，词面与范围仍是最后的稳定 tie-break。
@@ -211,8 +211,26 @@ v2 包真机复测，`love`（A3）、`Windows`/`ISO`（A2）、`iPhone`/`iOS`�
   夹在中间的英文词面会把整串边界带偏，这正是早年 JS 原型在双拼上只对 3/5 的原因。
   代价函数里先按编码宽度排除不可能成词的跨度（全拼 6 字节/音节、双拼 2 键/音节）。
 
-未验证项：本机没有 Rust 工具链，编译与单测只能靠 fork CI；双拼下逐跨度转换的按键延迟
-（约 4000 次跨度查询量级）只有真机能测。
+编译与单测由 fork CI 覆盖。双拼下逐跨度转换的按键延迟（约 4000 次跨度查询量级）仍只有真机
+手感可判断，没有做过系统的 p95 计时。
+
+## Consequences
+
+收益：800 句语料上中文段 24.8% → 39.3%、整句 23.5% → 38.3%，双拼中文 21.0% → 38.5%；
+真机上 `love`、`Windows`、`AI`、`Zoom`、`Notion`、`GitHub` 这些原来被中文吞掉的英文段都翻到首位，
+双拼也因此具备了句内混排能力（`query_multilingual` 从只认全拼放开到全拼 + 双拼）。
+
+代价有三处，都能在上文找到量化：
+
+- **全小写混排明显变差。** 英文还原 97.3% → 51.0%，因为模型的主要信号就是「用户按了大写」。
+  产品上要接受「不按 shift 打的 `iphone`、`docker` 识别率显著低于带大写的写法」。
+- **词频项与领先阈值是手算起点。** `18000` 与 `MIXED_LEAD_ADVANTAGE = −2000` 只按 A/B 组十五句
+  核算过，没有在 1000 句上扫参；中文侧每段都要付 `18000`，长句累加后可能被过长的英文边挤掉。
+- **双拼的逐跨度解析有预算风险。** 每个跨度一次 `normalize_input`，96 字节输入下跨度数量级在
+  数千，`MAX_SPAN_QUERIES` 超预算会直接放弃整次混合转换。
+
+边界：统一输入是独立且默认关闭的偏好（`MultilingualInputPreferences`），上面的收益在用户开启前
+为零；回滚条件是混排下中文段回退超过 2 点或逐键延迟超预算，退回结构排序、保留模型代码待调。
 
 ## Alternatives considered
 
@@ -231,7 +249,7 @@ v2 包真机复测，`love`（A3）、`Windows`/`ISO`（A2）、`iPhone`/`iOS`�
   也确实没有用户投诉；否掉它是条件性的：只要需求包含双拼/九键的句内混排，就绕不过定价。
   所以本篇只立内核契约，不承诺产品入口与默认值变更。
 
-## Acceptance criteria
+## 落地验收
 
 - 合成词库上钉住四条：英文边代价随大小写与长度单调变化；中文完整路径仍然优先；
   代价相同时词条数与词面仍是 tie-break；完全不带代价的旧词条退化为原结构排序。
