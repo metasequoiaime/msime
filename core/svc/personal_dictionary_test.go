@@ -66,6 +66,24 @@ func TestPersonalDictionaryDesktopListUsesEngine(t *testing.T) {
 	}
 }
 
+func TestPersonalDictionaryUpdatesStatusUsesGoRoute(t *testing.T) {
+	directory := t.TempDir()
+	fallback := &personalDictionaryRustRecorder{}
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	personalDictionaryRegister(c, &Deps{Rust: fallback})
+	options := dictionaryTestOptions(t)
+	options["preferences_directory"] = directory
+	params := dictionaryTestJSON(t, map[string]any{
+		"options": options,
+		"action":  map[string]any{"operation": "updates", "command": "status"},
+	})
+	raw, err := c.Call(context.Background(), "personal_dictionary_request", params)
+	if err != nil || fallback.called || string(raw) != `{"ok":true,"value":{"enabled":true,"version":"随应用安装","phase":"","checked_at":0,"downloaded_bytes":0,"total_bytes":0,"error":null,"can_rollback":false,"pending_restart":false}}` {
+		t.Fatalf("response=%s err=%v rust=%v", raw, err, fallback.called)
+	}
+}
+
 func TestPersonalDictionaryRequestUsesNativeEngine(t *testing.T) {
 	c := wire.New(wire.Options{})
 	defer c.Close()

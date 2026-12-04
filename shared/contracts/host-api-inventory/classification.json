@@ -490,7 +490,7 @@
    "target_kind": "engine",
    "target": "msime_engine_dictionary_read",
    "abi_group": "G8",
-   "why": "list、browse、export、count、learning_count、export_habits、export_snapshot，updates 的 status/configure，以及桌面端 queue_edit、import_personal、retry、dismiss_failure 的静态拒绝由 Go 持有，经 ABI 1.19–1.24 读取原语访问同一 Engine；不代表整个 dictionary 方法已迁移。入口见 core/svc/dictionary_read.go:40、core/svc/dictionary_learning_count.go:9、core/svc/dictionary_learning_habits.go:10、core/svc/dictionary_export_snapshot.go:10、core/svc/dictionary_updates_local.go:39 和 core/svc/dictionary_static_errors.go:32。",
+   "why": "list、browse、export、count、learning_count、export_habits、export_snapshot，updates 的 status/configure，桌面端 queue_edit、import_personal、retry、dismiss_failure 的静态拒绝，以及移动端个人词库只读边界的静态拒绝由 Go 持有，经 ABI 1.19–1.24 读取原语访问同一 Engine；不代表整个 dictionary 方法已迁移。入口见 core/svc/dictionary_read.go:40、core/svc/dictionary_learning_count.go:9、core/svc/dictionary_learning_habits.go:10、core/svc/dictionary_export_snapshot.go:10、core/svc/dictionary_updates_local.go:39、core/svc/dictionary_static_errors.go:32 和 core/svc/personal_dictionary_static_errors.go:44。",
    "gap": "updates 的 rollback、check、automatic，其他可执行写动作、同步与五笔查码适配器的剩余契约差异仍待迁移。未迁移动作仍经 core/svc/dictionary.go:69。"
   },
   "dictionary_collections": {

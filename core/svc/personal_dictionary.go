@@ -337,6 +337,22 @@ func personalDictionaryRequestCall(r *Request, d *Deps) []byte {
 	if json.Unmarshal(request.Action, &operation) != nil {
 		return Err("invalid dictionary buffer", nil)
 	}
+	var envelope struct {
+		Options json.RawMessage `json:"options"`
+		Action  json.RawMessage `json:"action"`
+	}
+	if sjson.Unmarshal(r.Params, &envelope) == nil {
+		if raw, handled := personalDictionaryStaticRustErrorCall(envelope.Options, envelope.Action, operation.Operation); handled {
+			return raw
+		}
+	}
+	if operation.Operation == "updates" {
+		if sjson.Unmarshal(r.Params, &envelope) == nil {
+			if raw, handled := dictionaryUpdatesLocalCall(envelope.Options, envelope.Action); handled {
+				return raw
+			}
+		}
+	}
 	if operation.Operation == "import_personal" && request.Options.PreferencesDirectory != "" && pathtrust.IsAbs(request.Options.PreferencesDirectory) {
 		if raw, handled := personalDictionaryImportPersonalGo(request); handled {
 			return raw
@@ -555,7 +571,7 @@ func personalDictionaryRequestCall(r *Request, d *Deps) []byte {
 
 func personalDictionaryKnownRustOperation(operation string) bool {
 	switch operation {
-	case "browse", "updates", "count", "queue_learning_merge", "inspect_snapshot", "inspect_habits", "queue_habits_merge":
+	case "browse", "updates", "count", "queue_learning_merge", "inspect_snapshot", "inspect_habits", "queue_habits_merge", "export_snapshot", "learning_count", "merge_pending_learning", "export_habits":
 		return true
 	default:
 		return false
