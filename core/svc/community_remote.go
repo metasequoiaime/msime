@@ -25,7 +25,7 @@ func communityRemote(r *Request, d *Deps, request communityRequest, operation st
 	var value any
 	switch {
 	case operation == "candidate_skin_sync":
-		value, err = communityCandidateSync(r.Ctx, d.Rust, session, request)
+		value, err = communityCandidateSync(r.Ctx, session, request)
 	case isCommunityModerationOperation(operation):
 		value, err = callCommunityModeration(r.Ctx, api, session, directory, request.Action, operation)
 	case operation == "plugin_install":

@@ -11,7 +11,6 @@ import (
 	"msime/core/base/pathtrust"
 	"msime/core/base/sjson"
 	"msime/core/base/text"
-	"msime/core/router"
 	"msime/core/wire"
 )
 
@@ -247,17 +246,6 @@ func cloudDictionarySnapshotQueueOperation(operation string) bool {
 	default:
 		return false
 	}
-}
-
-func cloudDictionaryRust(r *Request, rust router.Caller) []byte {
-	if rust == nil {
-		return Err(wire.CodeHostUnavailable, nil)
-	}
-	answer, err := rust.Call(context.WithoutCancel(r.Ctx), r.Method, r.Params)
-	if err != nil {
-		return Err(wire.CodeHostUnavailable, nil)
-	}
-	return answer
 }
 
 func cloudDictionaryNative(r *Request, d *Deps) []byte {
