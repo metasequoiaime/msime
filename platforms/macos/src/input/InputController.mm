@@ -9719,6 +9719,8 @@ static BOOL MSIMEClaimPreferenceRecovery(NSString *directory) {
             annotation = MSIMEParenthesizedAnnotation(annotation);
         }
         NSString *translation = CandidateDisplayTranslation(candidate, _glossShowPos, _glossSingleSense);
+        if (traditional && translation.length)
+            translation = MSIMEChineseOutputString(translation, YES, traditionalVariant);
         NSString *gloss = MSIMECandidateGlossRun(reading, translation);
         // The tooltip and the accessibility label keep the reading apart from the Hanja rather than running the two together.
         NSString *display = hanjaReadings ? (reading.length ? [NSString stringWithFormat:@"%@ %@", text, reading] : text)
