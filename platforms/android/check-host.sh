@@ -1993,6 +1993,7 @@ javac --release 17 -Xlint:all -Werror -cp "$android_jar" -d "$output_dir" \
   "$repo_root/platforms/android/java/app/msime/android/home/HelpcodeModesPolicy.java" \
   "$repo_root/platforms/android/java/app/msime/android/home/KeyLayoutStylesPolicy.java" \
   "$repo_root/platforms/android/java/app/msime/android/home/KeyboardMiniatureLayout.java" \
+  "$repo_root/platforms/android/java/app/msime/android/home/KeyboardMiniatureFaces.java" \
   "$repo_root/platforms/android/java/app/msime/android/home/PreserveEnglishPunctuation.java" \
   "$repo_root/platforms/android/java/app/msime/android/home/ReorderPolicy.java" \
   "$repo_root/platforms/android/java/app/msime/android/home/SettingsSearchAnchorPolicy.java" \
