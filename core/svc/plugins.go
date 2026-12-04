@@ -108,7 +108,7 @@ func pluginsRequestCall(r *Request, d *Deps) []byte {
 		if response, handled := pluginsCatalogGo(&request, d.ScriptModuleValidator); handled {
 			return response
 		}
-		return pluginsRust(r, d.Rust)
+		return Err("engine_unavailable", nil)
 	case "import":
 		var action pluginsImport
 		if sjson.Unmarshal(request.Action, &action) != nil || action.Operation != operation.Operation || !pathtrust.IsAbs(action.Source) {
@@ -117,7 +117,7 @@ func pluginsRequestCall(r *Request, d *Deps) []byte {
 		if response, handled := pluginsImportGo(&request, action.Source, d.ScriptModuleValidator); handled {
 			return response
 		}
-		return pluginsRust(r, d.Rust)
+		return Err("engine_unavailable", nil)
 	case "load_mentions":
 		var action pluginsMentionsLoad
 		if sjson.Unmarshal(request.Action, &action) != nil || action.Operation != operation.Operation {

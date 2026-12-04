@@ -61,7 +61,7 @@ func TestScriptImportUsesActualBuildPolicyBeforeInstalling(t *testing.T) {
 		{"authorization page", true, false, false, nil, "", false},
 		{"development no page", false, true, true, nil, "", false},
 		{"release no page", false, false, true, nil, "plugin_invalid", false},
-		{"unknown old library", false, false, false, nil, "", true},
+		{"unknown old library", false, false, false, nil, "engine_unavailable", false},
 		{"build query failed", false, false, false, errors.New("synthetic-policy-failure"), "engine_error", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

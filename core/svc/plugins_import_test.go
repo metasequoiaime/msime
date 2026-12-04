@@ -183,8 +183,8 @@ func TestPluginsImportFallbackHasNoDurableEffects(t *testing.T) {
 		t.Fatal(err)
 	}
 	response = callPluginImport(t, state, source, rust)
-	if !rust.called || string(response) != `{"ok":true,"value":{"owner":"rust"}}` {
-		t.Fatalf("native fallback missing: %s", response)
+	if rust.called || string(response) != `{"error":"engine_unavailable","ok":false}` {
+		t.Fatalf("native fallback was not removed: %s", response)
 	}
 	if _, err := os.Stat(filepath.Join(state, "plugins")); !os.IsNotExist(err) {
 		t.Fatalf("fallback wrote plugins root: %v", err)

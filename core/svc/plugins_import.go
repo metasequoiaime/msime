@@ -19,19 +19,19 @@ func pluginsImportGo(request *pluginsRequest, source string, validator ScriptMod
 	}
 	pack, err := (plugins.Reader{ScriptValidator: validator}).ReadSource(source)
 	if errors.Is(err, plugins.ErrNeedsNative) {
-		return nil, false
+		return Err("engine_unavailable", nil), true
 	}
 	if err == nil && pack.Kind == plugins.Script && !request.ScriptPage {
 		policy, ok := validator.(plugins.ScriptImportPolicy)
 		if !ok {
-			return nil, false
+			return Err("engine_unavailable", nil), true
 		}
 		allow, known, policyErr := policy.ScriptImportWithoutPage()
 		if policyErr != nil {
 			return Err("engine_error", nil), true
 		}
 		if !known {
-			return nil, false
+			return Err("engine_unavailable", nil), true
 		}
 		if !allow {
 			return Err("plugin_invalid", map[string]string{"detail": "kind 不是已知的插件类型"}), true
