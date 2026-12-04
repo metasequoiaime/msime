@@ -778,6 +778,44 @@ func TestAccountLegacyGoogleCancelUsesGoAfterAdoption(t *testing.T) {
 	}
 }
 
+func TestAccountLegacyGoogleCancelWithoutNetworkUsesGoAfterAdoption(t *testing.T) {
+	legacy, directory := t.TempDir(), t.TempDir()
+	if err := account.NewFileSessionStorage(legacy, account.NativeLayout).Save(account.SavedSession{
+		Tokens: account.Tokens{
+			AccessToken: strings.Repeat("a", 64), RefreshToken: strings.Repeat("b", 64), TokenType: "Bearer", ExpiresIn: 3600,
+			User: account.User{ID: "synthetic-user"},
+		},
+		ExpiresAtUnixMS: uint64(time.Now().Add(time.Hour).UnixMilli()),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	fallback := &accountRustRecorder{}
+	raw := accountRequestCall(&Request{
+		Ctx:    context.Background(),
+		Method: "account",
+		Params: []byte(`{"directory":"` + directory + `","legacy_directory":"` + legacy + `","action":{"operation":"google_cancel"}}`),
+	}, &Deps{Rust: fallback})
+	if string(raw) != `{"ok":true,"value":null}` || fallback.called {
+		t.Fatalf("response=%s rust=%v", raw, fallback.called)
+	}
+	if _, err := os.Stat(filepath.Join(directory, account.AccountSessionFile)); err != nil {
+		t.Fatalf("adopted session missing: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(legacy, account.AccountSessionFile)); !os.IsNotExist(err) {
+		t.Fatalf("legacy session remains: %v", err)
+	}
+
+	fallback = &accountRustRecorder{}
+	raw = accountRequestCall(&Request{
+		Ctx:    context.Background(),
+		Method: "account",
+		Params: []byte(`{"directory":"` + t.TempDir() + `","legacy_directory":"` + t.TempDir() + `","action":{"operation":"google_cancel","extra":true}}`),
+	}, &Deps{Rust: fallback})
+	if string(raw) != `{"error":"account_invalid","ok":false}` || fallback.called {
+		t.Fatalf("invalid response=%s rust=%v", raw, fallback.called)
+	}
+}
+
 func TestAccountLegacyAppleChallengeUsesGoAfterAdoption(t *testing.T) {
 	legacy, directory := t.TempDir(), t.TempDir()
 	if err := account.NewFileSessionStorage(legacy, account.NativeLayout).Save(account.SavedSession{
