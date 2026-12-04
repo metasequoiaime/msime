@@ -47,7 +47,7 @@ var macosHooksInBundle = sync.OnceValue(macos.RunningFromAppBundle)
 type macosHooksHost struct {
 	// rust calls the Rust core directly; nil before RouterOptions set it.
 	rust func() router.Caller
-	// syncGo runs the shared Go dictionary sync boundary. It is set for real hosts and nil only in tests that exercise the legacy forwarding seam.
+	// syncGo 调用共享 Go 词库同步边界；真实宿主会设置它，只有测试旧转发接缝时才为空。
 	syncGo func(*Request) []byte
 	// params is what settings_host.init recorded.
 	params func() (HostParams, bool)
