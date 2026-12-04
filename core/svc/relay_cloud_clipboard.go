@@ -10,7 +10,6 @@ import (
 	"msime/core/base/text"
 	"msime/core/clipboard/webdav"
 	"msime/core/prefs"
-	"msime/core/router"
 	"msime/core/wire"
 )
 
@@ -84,7 +83,7 @@ func relayCloudClipboard(r *Request, d *Deps) []byte {
 		if _, ok := relayCloudClipboardE2EOperation(action); ok {
 			return relayCloudClipboardWebDAVE2E(r, d, request, action, webdavPreferences)
 		}
-		return relayCloudClipboardRust(r, d.Rust)
+		return Err("invalid_cloud_clipboard", nil)
 	}
 	if !relay.IsConfigured() || !relay.Validate() {
 		return Err("relay_not_configured", nil)
@@ -93,7 +92,7 @@ func relayCloudClipboard(r *Request, d *Deps) []byte {
 		return relayCloudClipboardHTTPE2E(r, d, request, action, relay)
 	}
 	if !relayCloudClipboardDirectOperation(action.Operation) {
-		return relayCloudClipboardRust(r, d.Rust)
+		return Err("invalid_cloud_clipboard", nil)
 	}
 	if d.Network == nil {
 		return Err("relay_unavailable", nil)
@@ -247,17 +246,6 @@ func relayCloudClipboardResponseCode(response account.ClipboardHTTPResponse) str
 	default:
 		return "relay_unavailable"
 	}
-}
-
-func relayCloudClipboardRust(r *Request, rust router.Caller) []byte {
-	if rust == nil {
-		return Err(wire.CodeHostUnavailable, nil)
-	}
-	answer, err := rust.Call(r.Ctx, r.Method, r.Params)
-	if err != nil {
-		return Err(wire.CodeHostUnavailable, nil)
-	}
-	return answer
 }
 
 func stringPtr(value string) *string { return &value }
