@@ -596,7 +596,11 @@ Go 持有跨页共享租约，原语内部也取得共享租约。列表分流�
 
 `msime_engine_dictionary_state_stream` 只读扫描 Engine 的学习状态，交付 Go 生成快照中的 overlay、position 和 selection 记录。Go 持有快照排序、校验和、文件替换和错误封装，旧库通过 `StatusUnsupported` 明确报告缺少该函数。
 
-### 以后的追加（1.25 起）
+### ABI 1.25：词库状态合并
+
+`msime_engine_dictionary_state_merge` 在独占维护窗口内合并 Go 交付的学习记录，返回写入、保留和跳过统计。Go 负责待合并文件的认领和重试，旧库通过 `StatusUnsupported` 明确报告缺少该函数。
+
+### 以后的追加（1.26 起）
 
 设计 2.4 节其余的函数不在 1.20 里，各自以 1.23 起的追加版本发布，这些名字保留：
 

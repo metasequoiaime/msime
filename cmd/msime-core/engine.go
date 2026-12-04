@@ -92,3 +92,7 @@ func (adapter *personalEngine) DictionaryLearningHabits(resources, userData, cac
 func (adapter *personalEngine) DictionaryStateStream(resources, userData, cache, dictionaries string, stream func([]byte) bool) error {
 	return adapter.selected.DictionaryStateStream(resources, userData, cache, dictionaries, stream)
 }
+
+func (adapter *personalEngine) DictionaryStateMerge(resources, userData, cache, dictionaries string, mainDictionary bool, maximumRecords uint32, stream func([]byte) int64) (string, error) {
+	return adapter.selected.DictionaryStateMerge(resources, userData, cache, dictionaries, mainDictionary, maximumRecords, stream)
+}

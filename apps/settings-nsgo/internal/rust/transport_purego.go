@@ -292,6 +292,10 @@ func (adapter hostAPIPersonalDictionary) DictionaryStateStream(resources, userDa
 	return adapter.engine.DictionaryStateStream(resources, userData, cache, dictionaries, stream)
 }
 
+func (adapter hostAPIPersonalDictionary) DictionaryStateMerge(resources, userData, cache, dictionaries string, mainDictionary bool, maximumRecords uint32, stream func([]byte) int64) (string, error) {
+	return adapter.engine.DictionaryStateMerge(resources, userData, cache, dictionaries, mainDictionary, maximumRecords, stream)
+}
+
 func (adapter hostAPIDictionary) OpenDictionaryReader(paths query.Paths) (query.Reader, error) {
 	return adapter.engine.OpenDictionaryReader(paths)
 }

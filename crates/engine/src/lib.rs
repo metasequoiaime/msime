@@ -118,8 +118,16 @@ pub use user_dictionary::replay::{replay as replay_user_dictionary, ReplayResult
 pub use user_dictionary::reset::{reset_learned_data, reset_learned_data_for};
 pub use user_dictionary::state::{
     dictionary_state_revision, stage_dictionary_state, stage_dictionary_state_for,
-    stream_dictionary_state, DictionaryStateRecord, DEFAULT_MAXIMUM_RECORDS,
+    stream_dictionary_state, DictionaryStateRecord, DictionaryStateMerge, DEFAULT_MAXIMUM_RECORDS,
 };
+pub fn merge_dictionary_state_paths(
+    paths: &RuntimePaths,
+    main_dictionary: bool,
+    records: &mut dyn Iterator<Item = Result<DictionaryStateRecord>>,
+    maximum_records: usize,
+) -> Result<DictionaryStateMerge> {
+    user_dictionary::state::merge_dictionary_state(paths, main_dictionary, records, maximum_records)
+}
 pub use wubi::code::phrase_code as wubi_phrase_code;
 
 pub use local::command::{valid_plugin_argument, EXTENDED_ARGUMENT_SYMBOLS};

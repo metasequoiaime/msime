@@ -35,6 +35,7 @@ type engineProviders struct {
 	dictionaryLearningCount  svc.DictionaryLearningCountEngine
 	dictionaryLearningHabits svc.DictionaryLearningHabitsEngine
 	dictionaryStateStream    svc.DictionaryStateStreamEngine
+	dictionaryStateMerge     svc.DictionaryStateMergeEngine
 	maintenance              func(string, string, time.Duration) (io.Closer, error)
 }
 
@@ -68,6 +69,7 @@ func engineOpen(lookupEnv func(string) (string, bool)) (engineProviders, error) 
 		dictionaryLearningCount:  selected,
 		dictionaryLearningHabits: selected,
 		dictionaryStateStream:    selected,
+		dictionaryStateMerge:     selected,
 		maintenance: func(userData, dictionaries string, timeout time.Duration) (io.Closer, error) {
 			lease, err := selected.AcquireMaintenanceLease(userData, dictionaries, timeout)
 			if err != nil {
@@ -156,6 +158,10 @@ func (adapter *enginePersonalDictionary) DictionaryLearningHabits(resources, use
 
 func (adapter *enginePersonalDictionary) DictionaryStateStream(resources, userData, cache, dictionaries string, stream func([]byte) bool) error {
 	return adapter.selected.DictionaryStateStream(resources, userData, cache, dictionaries, stream)
+}
+
+func (adapter *enginePersonalDictionary) DictionaryStateMerge(resources, userData, cache, dictionaries string, mainDictionary bool, maximumRecords uint32, stream func([]byte) int64) (string, error) {
+	return adapter.selected.DictionaryStateMerge(resources, userData, cache, dictionaries, mainDictionary, maximumRecords, stream)
 }
 
 type engineHandwriting struct{ selected *engine.Engine }

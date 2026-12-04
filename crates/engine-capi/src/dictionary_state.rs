@@ -19,6 +19,112 @@ pub type msime_engine_snapshot_record_callback =
 pub type msime_engine_learning_habit_callback =
     Option<unsafe extern "C" fn(user_data: *mut c_void, buffer: *const u8, length: usize) -> i32>;
 
+struct MergeRecords {
+    callback: unsafe extern "C" fn(*mut c_void, *mut u8, usize) -> isize,
+    user_data: *mut c_void,
+    buffer: Vec<u8>,
+    done: bool,
+}
+
+unsafe impl Send for MergeRecords {}
+
+impl Iterator for MergeRecords {
+    type Item = msime_engine::Result<msime_engine::DictionaryStateRecord>;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        if self.done {
+            return None;
+        }
+        let length =
+            unsafe { (self.callback)(self.user_data, self.buffer.as_mut_ptr(), self.buffer.len()) };
+        if length == 0 {
+            self.done = true;
+            return None;
+        }
+        if length < 0 || length as usize > self.buffer.len() {
+            self.done = true;
+            return Some(Err(msime_engine::EngineError::failed(
+                "Snapshot record stream failed",
+            )));
+        }
+        let value: serde_json::Value = match serde_json::from_slice(&self.buffer[..length as usize])
+        {
+            Ok(value) => value,
+            Err(_) => {
+                self.done = true;
+                return Some(Err(msime_engine::EngineError::failed(
+                    "Invalid dictionary state",
+                )));
+            }
+        };
+        let kind = value.get("type").and_then(|v| v.as_str()).unwrap_or("");
+        let data = value.get("data").unwrap_or(&value);
+        let text = |name: &str| data.get(name).and_then(|v| v.as_str()).map(str::to_owned);
+        let number = |name: &str| data.get(name).and_then(|v| v.as_i64());
+        let record = match kind {
+            "overlay" => {
+                let dictionary = match data.get("kind").and_then(|v| v.as_str()) {
+                    Some("pinyin") => msime_engine::PersonalDictionaryKind::Pinyin,
+                    Some("wubi") => msime_engine::PersonalDictionaryKind::Wubi,
+                    Some("wubi98") => msime_engine::PersonalDictionaryKind::Wubi98,
+                    Some("wubixsj") => msime_engine::PersonalDictionaryKind::WubiXsj,
+                    Some("quick") => msime_engine::PersonalDictionaryKind::QuickPhrase,
+                    Some("english") => msime_engine::PersonalDictionaryKind::English,
+                    Some("cantonese") => msime_engine::PersonalDictionaryKind::Cantonese,
+                    _ => {
+                        self.done = true;
+                        return Some(Err(msime_engine::EngineError::failed(
+                            "Invalid dictionary state",
+                        )));
+                    }
+                };
+                let (Some(key), Some(word), Some(weight)) =
+                    (text("code"), text("word"), number("weight"))
+                else {
+                    self.done = true;
+                    return Some(Err(msime_engine::EngineError::failed(
+                        "Invalid dictionary state",
+                    )));
+                };
+                Some(msime_engine::DictionaryStateRecord::Entry {
+                    kind: dictionary,
+                    key,
+                    value: word,
+                    weight,
+                    display: String::new(),
+                    deleted: value
+                        .get("deleted")
+                        .and_then(|v| v.as_bool())
+                        .unwrap_or(false),
+                    user_inserted: data
+                        .get("user_inserted")
+                        .and_then(|v| v.as_bool())
+                        .unwrap_or(false),
+                })
+            }
+            "position" => Some(msime_engine::DictionaryStateRecord::Position {
+                context: text("context")?,
+                key: text("code")?,
+                value: text("word")?,
+                position: number("position")?,
+            }),
+            "selection" => Some(msime_engine::DictionaryStateRecord::Selection {
+                context: text("context")?,
+                key: text("code")?,
+                value: text("word")?,
+                count: number("count")?,
+            }),
+            _ => None,
+        };
+        record.map(Ok).or_else(|| {
+            self.done = true;
+            Some(Err(msime_engine::EngineError::failed(
+                "Invalid dictionary state",
+            )))
+        })
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 enum SnapshotRecord {
@@ -396,6 +502,54 @@ pub unsafe extern "C" fn msime_engine_dictionary_state_stream(
             unsafe { callback(user_data, line.as_ptr(), line.len()) != 0 }
         })
         .map_err(|_| crate::abi::Failure::new(MSIME_ENGINE_FAILED, "dictionary read rejected"))?;
+        Ok(())
+    })
+}
+
+/// ABI 1.25 起。在独占维护窗口内合并 Go 交付的本地快照学习记录。
+#[no_mangle]
+pub unsafe extern "C" fn msime_engine_dictionary_state_merge(
+    paths: *const msime_engine_paths,
+    main_dictionary: u32,
+    maximum_records: u32,
+    callback: msime_engine_snapshot_record_callback,
+    user_data: *mut c_void,
+    output: *mut *mut c_char,
+) -> i32 {
+    guard(|| {
+        if output.is_null() {
+            return Err(crate::abi::Failure::new(MSIME_ENGINE_NULL, "output"));
+        }
+        if maximum_records == 0 {
+            return Err(crate::abi::Failure::invalid("maximum_records"));
+        }
+        let callback =
+            callback.ok_or_else(|| crate::abi::Failure::new(MSIME_ENGINE_NULL, "callback"))?;
+        let paths = unsafe { runtime_paths(paths) }?;
+        let _access = msime_engine::DictionaryAccess::try_maintenance(
+            Path::new(&paths.user_data),
+            Path::new(&paths.dictionaries),
+        )
+        .map_err(|_| crate::abi::Failure::new(MSIME_ENGINE_BUSY, "dictionary access unavailable"))?
+        .ok_or_else(|| crate::abi::Failure::new(MSIME_ENGINE_BUSY, "dictionary access busy"))?;
+        let mut records = MergeRecords {
+            callback,
+            user_data,
+            buffer: vec![0; SNAPSHOT_RECORD_BUFFER],
+            done: false,
+        };
+        let merged = msime_engine::merge_dictionary_state_paths(
+            &paths,
+            main_dictionary != 0,
+            &mut records,
+            maximum_records as usize,
+        )
+        .map_err(|_| crate::abi::Failure::new(MSIME_ENGINE_FAILED, "learning merge rejected"))?;
+        let value = serde_json::json!({"merged":true,"entries":merged.entries,"positions":merged.positions,"selections":merged.selections,"kept":merged.kept,"skipped":merged.skipped});
+        let text = serde_json::to_string(&value).map_err(|_| {
+            crate::abi::Failure::new(MSIME_ENGINE_FAILED, "learning merge rejected")
+        })?;
+        unsafe { write_owned(output, text) };
         Ok(())
     })
 }
