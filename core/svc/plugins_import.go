@@ -14,6 +14,9 @@ import (
 )
 
 func pluginsImportGo(request *pluginsRequest, source string, validator ScriptModuleValidator) ([]byte, bool) {
+	if validator == nil && request.ScriptPage {
+		return Err("engine_unavailable", nil), true
+	}
 	pack, err := (plugins.Reader{ScriptValidator: validator}).ReadSource(source)
 	if errors.Is(err, plugins.ErrNeedsNative) {
 		return nil, false
