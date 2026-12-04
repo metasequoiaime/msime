@@ -116,12 +116,12 @@ func TestPersonalDictionaryFilteredListUsesEngine(t *testing.T) {
 	}
 }
 
-func TestPersonalDictionaryUnsupportedActionFallsBack(t *testing.T) {
+func TestPersonalDictionaryUnsupportedActionStaysInGoBoundary(t *testing.T) {
 	c := wire.New(wire.Options{})
 	defer c.Close()
-	personalDictionaryRegister(c, &Deps{PersonalDictionaryEngine: personalDictionaryEngineFake{}, Rust: personalDictionaryRustFake{}})
+	personalDictionaryRegister(c, &Deps{PersonalDictionaryEngine: personalDictionaryEngineFake{}})
 	raw, err := c.Call(context.Background(), "personal_dictionary_request", []byte(`{"options":{"resources":"/r","user_data":"/u","cache":"/c","dictionaries":"/d"},"action":{"operation":"browse"}}`))
-	if err != nil || string(raw) != `{"ok":true,"value":{"from":"rust"}}` {
+	if err != nil || string(raw) != `{"error":"invalid dictionary buffer","ok":false}` {
 		t.Fatalf("response = %s, err=%v", raw, err)
 	}
 }

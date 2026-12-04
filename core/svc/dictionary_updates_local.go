@@ -164,7 +164,7 @@ func dictionaryUpdatesLocalCall(optionsRaw, actionRaw []byte, deps ...*Deps) ([]
 		}
 	}
 	if action.Command == "automatic" || action.Command == "check" {
-		return nil, false
+		return Err("dictionary_update_network", nil), true
 	}
 	return OK(status), true
 }

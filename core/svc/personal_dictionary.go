@@ -562,19 +562,7 @@ func personalDictionaryRequestCall(r *Request, d *Deps) []byte {
 		result["collections_requeued"] = queued
 		return OK(result)
 	default:
-		if !personalDictionaryKnownRustOperation(operation.Operation) {
-			return Err("invalid dictionary buffer", nil)
-		}
-		return personalDictionaryRust(r, d.Rust)
-	}
-}
-
-func personalDictionaryKnownRustOperation(operation string) bool {
-	switch operation {
-	case "browse", "updates", "count", "queue_learning_merge", "inspect_snapshot", "inspect_habits", "queue_habits_merge", "export_snapshot", "learning_count", "merge_pending_learning", "export_habits":
-		return true
-	default:
-		return false
+		return Err("invalid dictionary buffer", nil)
 	}
 }
 

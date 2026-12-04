@@ -95,13 +95,13 @@ func TestDictionaryUpdatesRejectsSymlinkedState(t *testing.T) {
 	}
 }
 
-func TestDictionaryUpdatesUnknownCommandStaysOnRust(t *testing.T) {
+func TestDictionaryUpdatesCheckWithoutNetworkReportsGoError(t *testing.T) {
 	rust := &dictionaryLearningCountRustRustFake{}
 	raw := dictionaryAction(context.Background(), &Deps{Rust: rust}, dictionaryUpdatesTestParams(t, t.TempDir(), map[string]any{
 		"operation": "updates",
 		"command":   "check",
 	}))
-	if !rust.called || string(raw) != `{"ok":true,"value":{"from":"rust"}}` {
+	if rust.called || string(raw) != `{"error":"dictionary_update_network","ok":false}` {
 		t.Fatalf("response=%s rust=%v", raw, rust.called)
 	}
 }
