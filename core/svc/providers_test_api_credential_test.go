@@ -46,6 +46,18 @@ func TestProvidersTestAPICredentialMissingNetworkDoesNotCallRust(t *testing.T) {
 	}
 }
 
+func TestProvidersTestAPICredentialDoubaoDoesNotCallRust(t *testing.T) {
+	fallback := &remainingRustFake{}
+	answer := providersTestAPICredential(&Request{
+		Ctx:    context.Background(),
+		Method: "providers.test_api_credential",
+		Params: []byte(`{"service":"voice.asr","config":{"provider":"doubao","token":"synthetic-key","endpoint":"wss://voice.example.test/stream"}}`),
+	}, &Deps{Rust: fallback})
+	if string(answer) != `{"error":"credential_test_unavailable","ok":false}` || fallback.called("providers.test_api_credential") {
+		t.Fatalf("answer=%s rust=%v", answer, fallback.called("providers.test_api_credential"))
+	}
+}
+
 func TestProvidersTestAPICredentialUsesGoHTTPProbes(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/chat/completions" {
