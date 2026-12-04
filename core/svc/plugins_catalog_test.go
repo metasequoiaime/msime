@@ -13,10 +13,20 @@ import (
 )
 
 func pluginCatalogCall(t *testing.T, request map[string]any, rust *pluginsRemoveRustRecorder) []byte {
+	return pluginCatalogCallWithValidator(t, request, rust, nil)
+}
+
+type catalogScriptValidator struct{}
+
+func (catalogScriptValidator) ValidateScriptModule([]byte, []string, []string, uint32) (string, error) {
+	return "", nil
+}
+
+func pluginCatalogCallWithValidator(t *testing.T, request map[string]any, rust *pluginsRemoveRustRecorder, validator ScriptModuleValidator) []byte {
 	t.Helper()
 	c := wire.New(wire.Options{})
 	defer c.Close()
-	pluginsRegister(c, &Deps{Rust: rust})
+	pluginsRegister(c, &Deps{Rust: rust, ScriptModuleValidator: validator})
 	data, err := json.Marshal(request)
 	if err != nil {
 		t.Fatal(err)
@@ -26,6 +36,26 @@ func pluginCatalogCall(t *testing.T, request map[string]any, rust *pluginsRemove
 		t.Fatal(err)
 	}
 	return response
+}
+
+func TestPluginsCatalogScriptPageWithoutValidatorDoesNotUseRust(t *testing.T) {
+	if !plugins.Script.Supported() {
+		t.Skip("此平台没有脚本插件")
+	}
+	state := t.TempDir()
+	rust := &pluginsRemoveRustRecorder{}
+	core := wire.New(wire.Options{})
+	defer core.Close()
+	pluginsRegister(core, &Deps{Rust: rust})
+	request := map[string]any{"state_root": state, "script_page": true, "action": map[string]any{"operation": "catalog"}}
+	data, err := json.Marshal(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := core.Call(context.Background(), "plugins", data)
+	if err != nil || string(raw) != `{"error":"engine_unavailable","ok":false}` || rust.called {
+		t.Fatalf("response=%s err=%v rust=%v", raw, err, rust.called)
+	}
 }
 
 func TestPluginsCatalogEightKindsUseGoWithoutWrites(t *testing.T) {
@@ -83,11 +113,19 @@ func TestPluginsCatalogScriptFilteringAndBoundary(t *testing.T) {
 		for _, scripts := range []bool{false, true} {
 			rust := &pluginsRemoveRustRecorder{}
 			response := pluginCatalogCall(t, map[string]any{"state_root": state, "script_page": scripts, "action": map[string]string{"operation": "catalog"}}, rust)
-			if rust.called != (complete && scripts && plugins.Script.Supported()) {
-				t.Fatalf("complete=%v scripts=%v response=%s Rust=%v", complete, scripts, response, rust.called)
-			}
-			if !complete && scripts && plugins.Script.Supported() && !bytes.Contains(response, []byte("id 必须是字符串")) {
-				t.Fatalf("missing Go declaration issue: %s", response)
+			if scripts && plugins.Script.Supported() {
+				if string(response) != `{"error":"engine_unavailable","ok":false}` || rust.called {
+					t.Fatalf("missing validator complete=%v response=%s Rust=%v", complete, response, rust.called)
+				}
+				validated := &pluginsRemoveRustRecorder{}
+				response = pluginCatalogCallWithValidator(t, map[string]any{"state_root": state, "script_page": true, "action": map[string]string{"operation": "catalog"}}, validated, catalogScriptValidator{})
+				if validated.called {
+					t.Fatalf("validator complete=%v reached Rust: %s", complete, response)
+				}
+				if !complete && !bytes.Contains(response, []byte("id 必须是字符串")) {
+					t.Fatalf("missing Go declaration issue: %s", response)
+				}
+				continue
 			}
 			if !scripts && (!bytes.Contains(response, []byte(`"issues":[]`)) || !bytes.Contains(response, []byte(`"packages":[]`))) {
 				t.Fatalf("script entries not filtered: %s", response)
