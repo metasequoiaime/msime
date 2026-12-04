@@ -535,7 +535,7 @@ struct KeyboardPreviewLetterLayer: Equatable {
   /// 九键右列在九宫格旁的几格（⌫、分词、！），右侧大回车时只剩 ⌫ 和分词。
   let nineKeyControls: [String]
 
-  /// `nineKey` 与 `letterGrid` 是预览画的键面：九键优先，其次 14/18 键，其余是 26 键。`language` 为 false 时（用户隐藏了中/英键）它的份额并进空格；`hidePunctuation` 时（用户隐藏了逗号句号，仅中文 26 键）逗号句号不排进底行、份额并给空格；`hideSymbol` 时（用户隐藏了符号键盘）符 不排进底行、份额并给空格。`nineKeyZero` 是九键双拼字母层空格后面的 0。
+  /// `nineKey` 与 `letterGrid` 是预览画的键面：九键优先，其次 14/18 键，其余是 26 键。`language` 为 false 时（用户隐藏了中/英键）它的份额并进空格；`hidePunctuation` 时（用户隐藏了逗号句号，仅中文 26 键）逗号句号不排进底行、份额并给空格；`hideSymbol` 时（用户隐藏了符号键盘）符 不排进底行、份额并给空格。`nineKeyZero` 是九键双拼字母层空格后面还要单画的 0（见 `KeyboardPreviewFace.drawsNineKeyZero`）。
   init(nineKey: Bool, letterGrid: Bool, style: TouchKeyLayoutStyle, language: Bool, nineKeyZero: Bool = false,
        hidePunctuation: Bool = false, hideSymbol: Bool = false) {
     kind = nineKey ? .nineKey : letterGrid ? .letterGrid : .twentySixKey
@@ -561,29 +561,43 @@ struct KeyboardPreviewFace: Equatable {
   let nineKey: Bool
   /// 14 键或 18 键的字母格；九键和 26 键为 nil。
   let letterGrid: LetterKeyGrid?
-  /// 九键双拼字母层空格后面的 0。
+  /// 九键双拼字母层空格后面单画的 0：只有 0 上还带声母或零声母编码的自定义表才有（`drawsNineKeyZero`）。
+  /// 米旮旯 2 不用 0，米旮旯 3 与辜氏 2 低重码的 0 上只有韵母，键盘都已把 0 并进空格，预览也不单画。
   let nineKeyZero: Bool
 
   init(_ scheme: ChineseInputScheme, shuangpinLayout: TouchShuangpinLayoutPreference.Layout,
-       wubiLayout: TouchWubiLayoutPreference.Layout) {
+       wubiLayout: TouchWubiLayoutPreference.Layout, nineKeyZero: Bool = false) {
     let kind = TouchKeyLayoutKind.of(scheme, shuangpinLayout: shuangpinLayout, wubiLayout: wubiLayout)
     styled = kind != nil
     nineKey = kind == .nineKey
     letterGrid = LetterKeyGrid.of(scheme, shuangpinLayout: shuangpinLayout, wubiLayout: wubiLayout)
-    nineKeyZero = scheme == .nineKeyShuangpin
+    self.nineKeyZero = nineKeyZero
   }
 
   /// 共享文档里用户正在用的方案和双拼、五笔布局；文档里没记的方案退回 App Group 镜像，与「键盘」页读的相同。
   init(in document: [String: Any]?) {
-    self.init(InputSchemePreference.current(in: document).scheme,
+    let scheme = InputSchemePreference.current(in: document).scheme
+    self.init(scheme,
               shuangpinLayout: TouchShuangpinLayoutPreference.layout(in: document),
-              wubiLayout: TouchWubiLayoutPreference.layout(in: document))
+              wubiLayout: TouchWubiLayoutPreference.layout(in: document),
+              nineKeyZero: KeyboardPreviewFace.drawsNineKeyZero(scheme, in: document))
   }
 
   /// App Group 镜像里的方案和布局，共享文档读回来之前先按它画。
   static var mirrored: KeyboardPreviewFace {
-    KeyboardPreviewFace(InputSchemePreference.scheme, shuangpinLayout: TouchShuangpinLayoutPreference.layout,
-                        wubiLayout: TouchWubiLayoutPreference.layout)
+    let scheme = InputSchemePreference.scheme
+    return KeyboardPreviewFace(scheme, shuangpinLayout: TouchShuangpinLayoutPreference.layout,
+                               wubiLayout: TouchWubiLayoutPreference.layout,
+                               nineKeyZero: KeyboardPreviewFace.drawsNineKeyZero(scheme, in: nil))
+  }
+
+  /// 九键双拼预览要不要在空格后面单画 0，与键盘的 `nineKeyLetterZeroHidden` 同一条规则：
+  /// 0 上还有声母或零声母编码时留着（藏掉就按不到了）；0 上只有韵母，或方案根本不用 0（米旮旯 2）时，键盘把 0 并进空格。
+  static func drawsNineKeyZero(_ scheme: ChineseInputScheme, in document: [String: Any]?) -> Bool {
+    guard scheme == .nineKeyShuangpin,
+          let layout = try? NineKeyShuangpinLayout.current(in: document),
+          let zero = layout.keys.first(where: { $0.key == "0" }) else { return false }
+    return !zero.initials.isEmpty || zero.zero_initial
   }
 }
 

@@ -515,6 +515,27 @@ enum InputSchemePreference {
     }
   }
 
+  private static let previousSchemeKey = "chineseInputSchemePrevious"
+
+  /// 最近一次从这个方案切走时停留的方案，给上下滑动作「上一个输入方式」用。
+  ///
+  /// 键盘每次切换成功都把它写成被换掉的那个方案，所以连续用两次就是在两个方案之间来回切。
+  /// 存在 App Group 里，键盘扩展进程重启后仍然有效；方案被用户关掉后读出来，由动作那边检查是否仍在启用列表里。
+  static var previousScheme: ChineseInputScheme? {
+    get {
+      let defaults = UserDefaults(suiteName: appGroupIdentifier) ?? .standard
+      return defaults.string(forKey: previousSchemeKey).flatMap(ChineseInputScheme.init(rawValue:))
+    }
+    set {
+      let defaults = UserDefaults(suiteName: appGroupIdentifier) ?? .standard
+      if let newValue {
+        defaults.set(newValue.rawValue, forKey: previousSchemeKey)
+      } else {
+        defaults.removeObject(forKey: previousSchemeKey)
+      }
+    }
+  }
+
   /// 一次方案选择：选中的入口和启用的入口。
   struct Selection: Equatable {
     var scheme: ChineseInputScheme

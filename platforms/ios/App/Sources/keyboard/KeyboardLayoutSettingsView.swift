@@ -15,6 +15,9 @@ struct KeyboardLayoutSettingsView: View {
   @State private var scheme = InputSchemePreference.scheme
   @State private var shuangpinLayout = TouchShuangpinLayoutPreference.layout
   @State private var wubiLayout = TouchWubiLayoutPreference.layout
+  /// 预览底行的 0 是否单画：九键双拼只在 0 上还带声母/零声母的自定义表里画（`KeyboardPreviewFace.drawsNineKeyZero`），
+  /// 其余方案键盘已把 0 并进空格，预览跟着不画。
+  @State private var previewNineKeyZero = false
   @State private var hideLanguageKey = KeyboardLayoutPreference.hideLanguageKey
   @State private var tabletFullKeys = KeyboardLayoutPreference.tabletFullKeys
   @State private var tabletSplit = KeyboardLayoutPreference.tabletSplit
@@ -125,7 +128,8 @@ struct KeyboardLayoutSettingsView: View {
   }
   /// 预览画的键面：用户当前的中文键盘属于哪一类（`KeyboardPreviewFace`），九键一族连同笔画都画九宫格外框，与键盘和 Android、鸿蒙的「键盘」页一致。
   private var previewFace: KeyboardPreviewFace {
-    KeyboardPreviewFace(scheme, shuangpinLayout: shuangpinLayout, wubiLayout: wubiLayout)
+    KeyboardPreviewFace(scheme, shuangpinLayout: shuangpinLayout, wubiLayout: wubiLayout,
+                        nineKeyZero: previewNineKeyZero)
   }
   /// 预览按的「按键布局」：当前方案读样式时（`KeyboardPreviewFace.styled`）用用户在这一类里选的样式，笔画因此和拼音九键一样画九键样式（含右侧大回车）；日文罗马字、韩文等不读这几项样式的方案画标准底行，「符」与「123」互换照旧，与键盘一致；顶部数字行只在键盘上真会画时画（`drawsPhoneNumberRow`）。
   private var previewKeyLayout: TouchKeyLayoutStyle {
@@ -829,6 +833,7 @@ struct KeyboardLayoutSettingsView: View {
     let preferences = MetasequoiaInputSessionBridge.loadSharedPreferences()
     // 文档里的选择（取不到时退回 App Group 镜像）就是键盘下次打开时用的方案。
     scheme = InputSchemePreference.current(in: preferences).scheme
+    previewNineKeyZero = KeyboardPreviewFace.drawsNineKeyZero(scheme, in: preferences)
     shuangpinLayout = TouchShuangpinLayoutPreference.layout(in: preferences)
     wubiLayout = TouchWubiLayoutPreference.layout(in: preferences)
     keySpacing = KeyboardLayoutPreference.keySpacing

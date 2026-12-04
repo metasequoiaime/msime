@@ -83,6 +83,31 @@ final class KeyboardMemoryTests: XCTestCase {
     return controller
   }
 
+  /// 在窗口里、已经组了字（`nihao`）的键盘：内存警告的气泡只在键盘真的在屏幕上时弹，那条分支要这样走进去。
+  private func presentedComposingKeyboard() -> (controller: KeyboardViewController, window: UIWindow) {
+    enableAllInputSchemes()
+    InputSchemePreference.scheme = .quanpin
+    let controller = KeyboardViewController()
+    controller.loadViewIfNeeded()
+    let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: KeyboardViewController.defaultKeyboardHeight))
+    window.rootViewController = controller
+    window.isHidden = false
+    controller.viewWillAppear(false)
+    window.layoutIfNeeded()
+    for letter in ["N", "I", "H", "A", "O"] { try? press("字母 \(letter)", in: controller) }
+    controller.view.layoutIfNeeded()
+    return (controller, window)
+  }
+
+  /// 点候选条上的展开按钮，打开候选网格。
+  private func expandCandidates(in controller: KeyboardViewController) throws {
+    let button = try XCTUnwrap(
+      descendants(controller.view).first { $0.accessibilityIdentifier == "expandCandidates" } as? UIButton,
+      "no expandCandidates button on the strip")
+    button.sendActions(for: .primaryActionTriggered)
+    controller.view.layoutIfNeeded()
+  }
+
   /// 候选条上可见的词块，按序号排列。
   private func shownCandidates(_ controller: KeyboardViewController) -> [String] {
     descendants(controller.view)
@@ -122,7 +147,6 @@ final class KeyboardMemoryTests: XCTestCase {
   }
 
   // MARK: - 双击品牌键的内存读数气泡
-
   /// 一行三个读数：占用、余量、峰值，都带一位小数；系统没给余量时写「未知」，峰值不会比占用小。
   func testMemoryBubbleReadsOutFootprintAvailableAndPeak() {
     XCTAssertEqual(
@@ -175,6 +199,22 @@ final class KeyboardMemoryTests: XCTestCase {
     XCTAssertNil(timed.superview)
   }
 
+  /// 内存警告那一份是只读的：整棵子树都不接触摸，点它也不关（只有计时到点会关），文字与交互式那份相同。
+  func testTheWarningBubbleDoesNotTakeTouches() {
+    let bubble = KeyboardMemoryBubble(
+      sample: DiagnosticLog.MemorySample(footprint: 3 * 1024 * 1024, available: 1024, peak: 0),
+      autoDismissAfter: 60, interactive: false)
+    XCTAssertFalse(bubble.isInteractive)
+    XCTAssertFalse(bubble.isUserInteractionEnabled, "只读气泡不能接住按键的触摸")
+    XCTAssertEqual(bubble.text, "占用 3.0 MiB · 余量 0.0 MiB · 峰值 3.0 MiB")
+
+    let container = UIView(frame: CGRect(x: 0, y: 0, width: 390, height: 300))
+    container.addSubview(bubble)
+    bubble.frame = container.bounds
+    // 点在气泡身上，命中的是下面的容器：触摸穿过去了。
+    XCTAssertTrue(container.hitTest(CGPoint(x: 195, y: 150), with: nil) === container)
+  }
+
   /// 品牌键上挂着双击识别器，长按那条路（编辑工具栏）不受影响。两个识别器都显式关掉 `delaysTouchesEnded`：
   /// UIKit 默认是 true，会扣住按钮抬手等双击判定，单击菜单因此慢两百多毫秒（用户实测反馈）。
   func testBrandKeyCarriesTheDoubleTap() throws {
@@ -192,6 +232,52 @@ final class KeyboardMemoryTests: XCTestCase {
   }
 
   // MARK: - 内存警告与组字
+
+  /// 内存警告收起网格时顺手把读数摆出来：气泡盖在键盘上但不接触摸，触摸落到下面的键上，这次组字不受影响。
+  func testAMemoryWarningShowsTheReadingWithoutTakingTouches() throws {
+    let (controller, window) = presentedComposingKeyboard()
+    defer { window.isHidden = true }
+    try expandCandidates(in: controller)
+    XCTAssertNotNil(descendants(controller.view).first { $0.accessibilityIdentifier == "candidatePanel" }, "网格应当已经展开")
+
+    controller.didReceiveMemoryWarning()
+    controller.view.layoutIfNeeded()
+
+    XCTAssertNil(descendants(controller.view).first { $0.accessibilityIdentifier == "candidatePanel" }, "警告后收起网格")
+    let bubble = try XCTUnwrap(
+      descendants(controller.view).first { $0.accessibilityIdentifier == "memoryBubble" } as? KeyboardMemoryBubble,
+      "警告后应当弹出读数气泡")
+    XCTAssertFalse(bubble.isInteractive)
+    XCTAssertFalse(bubble.isUserInteractionEnabled)
+    XCTAssertTrue(bubble.text.hasPrefix("占用 "), bubble.text)
+    XCTAssertTrue(bubble.text.contains(" · 余量 "), bubble.text)
+    // 气泡盖住整块键盘，触摸要穿过去落到下面的视图上，不能吞掉用户紧接着的那一下。
+    XCTAssertFalse(controller.view.hitTest(bubble.center, with: nil)?.isDescendant(of: bubble) == true,
+                   "只读气泡接住了触摸")
+
+    // 收起网格不动这次组字，接着打字照常。
+    let composing = try preedit(controller)
+    try press("字母 N", in: controller)
+    controller.view.layoutIfNeeded()
+    XCTAssertNotEqual(try preedit(controller), composing)
+
+    bubble.dismiss()
+    controller.viewWillDisappear(false)
+  }
+
+  /// 键盘不在屏幕上时收到警告只写日志、不弹气泡：加在看不见的视图上只会拖到下次出现时还挂着。
+  func testAMemoryWarningOffscreenDoesNotShowTheBubble() throws {
+    let controller = composingKeyboard()
+    for letter in ["N", "I", "H", "A", "O"] { try press("字母 \(letter)", in: controller) }
+    controller.view.layoutIfNeeded()
+    try expandCandidates(in: controller)
+
+    controller.didReceiveMemoryWarning()
+    controller.view.layoutIfNeeded()
+    XCTAssertNil(descendants(controller.view).first { $0.accessibilityIdentifier == "memoryBubble" })
+    XCTAssertNil(descendants(controller.view).first { $0.accessibilityIdentifier == "candidatePanel" })
+    controller.viewWillDisappear(false)
+  }
 
   /// 点候选条上的第 `number` 个词块（从 1 数起）。
   private func tapCandidate(_ number: Int, in controller: KeyboardViewController) throws {

@@ -1,16 +1,22 @@
 import UIKit
 
-/// 双击品牌键弹出的内存读数气泡：一行写「占用 · 余量 · 峰值」，3 秒后自动消失，点气泡外任何地方也关掉。
+/// 内存读数的气泡：一行写「占用 · 余量 · 峰值」。两种出场方式：
+///
+/// - 双击品牌键（交互式，`interactive` 为 true）：盖住整块键盘接住「点外面关掉」的那一下，3 秒后也自动消失。
+/// - 收到内存警告、键盘自己收起展开的候选时（只读式，`interactive` 为 false）：跟着候选栏那行提示一起出现，
+///   4 秒后自己消失，**不接任何触摸**。警告多半发生在用户正连着打字的时候，这时抢走一次点击等于让人白敲一下，
+///   所以这一种只当读数摆在那里，触摸照常落到下面的按键上。
 ///
 /// 键盘里没有 Xcode 的内存仪表，未签名的测试包又拿不到 App Group，诊断日志写下的 `mem=`、`avail=` 到不了 App 那一侧，
 /// 所以在键盘上直接显示一份。数字都来自 `DiagnosticLog.MemorySample`：`footprint` 是系统判断扩展是否超出上限时用的
 /// 物理占用，`available` 是离上限还有多少（系统没给时为 0，见 `MemorySample` 的说明），`peak` 是启动以来的峰值。
 ///
-/// 气泡盖住整块键盘用来接住「点外面关掉」的那一下：那一击不会落到下面的按键上，这是弹出层的常规做法。
 /// 读数属于调试信息，气泡固定深色，不跟皮肤配色，浅色深色键盘上都看得清。
 final class KeyboardMemoryBubble: UIView {
-  /// 自动消失的等待时间。测试传入更短的值，免得真等 3 秒。
+  /// 双击品牌键那一次自动消失的等待时间。测试传入更短的值，免得真等 3 秒。
   static let autoDismissDelay: TimeInterval = 3
+  /// 内存警告时那一份的停留时间：比交互式长一点，因为它和候选栏上「内存紧张，已收起展开的候选」那行提示（4 秒）同时出现，两者一起消失。
+  static let warningDismissDelay: TimeInterval = 4
   private static let fadeDuration: TimeInterval = 0.15
   private static let pillCornerRadius: CGFloat = 12
   private static let pillInsets = UIEdgeInsets(top: 8, left: 14, bottom: 8, right: 14)
@@ -33,9 +39,13 @@ final class KeyboardMemoryBubble: UIView {
 
   /// 气泡上的完整文字，读屏也念它。
   let text: String
+  /// 这一份接不接触摸：交互式的那份接住外面那一下来关掉自己，内存警告的那份不接，打字不受影响。
+  let isInteractive: Bool
 
-  init(sample: DiagnosticLog.MemorySample, autoDismissAfter delay: TimeInterval = KeyboardMemoryBubble.autoDismissDelay) {
+  init(sample: DiagnosticLog.MemorySample, autoDismissAfter delay: TimeInterval = KeyboardMemoryBubble.autoDismissDelay,
+       interactive: Bool = true) {
     text = Self.text(for: sample)
+    isInteractive = interactive
     super.init(frame: .zero)
     accessibilityIdentifier = "memoryBubble"
     backgroundColor = .clear
@@ -43,7 +53,9 @@ final class KeyboardMemoryBubble: UIView {
     catcher.frame = bounds
     catcher.autoresizingMask = [.flexibleWidth, .flexibleHeight]
     catcher.accessibilityIdentifier = "memoryBubbleCatcher"
-    catcher.addTarget(self, action: #selector(dismiss), for: .touchDown)
+    if interactive {
+      catcher.addTarget(self, action: #selector(dismiss), for: .touchDown)
+    }
     addSubview(catcher)
 
     pill.backgroundColor = UIColor.black.withAlphaComponent(0.82)
@@ -60,6 +72,9 @@ final class KeyboardMemoryBubble: UIView {
     label.isAccessibilityElement = true
     label.accessibilityLabel = text
     pill.addSubview(label)
+
+    // 只读式那份整棵子树都不接触摸：触摸穿透到下面的按键，打字照常；它也就只能等计时到点（或键盘收走）才消失。
+    isUserInteractionEnabled = interactive
 
     let timer = Timer(timeInterval: delay, repeats: false) { [weak self] _ in
       MainActor.assumeIsolated { self?.dismiss() }

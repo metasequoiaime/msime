@@ -28,34 +28,88 @@ final class NineKeyKeyboardTests: XCTestCase {
       let key = try button("nineKey\(digit)", in: controller)
       XCTAssertEqual(key.configuration?.title, String(digit))
       XCTAssertEqual(key.configuration?.subtitle, layout.keys.first { $0.key == String(digit) }?.compactHint)
+      // 数字和韵母小字都要水平居中：`titleAlignment` 默认 `.automatic` 会把数字标题按自然对齐偏左。
+      XCTAssertEqual(key.configuration?.titleAlignment, UIButton.Configuration.TitleAlignment.center)
       XCTAssertFalse(try XCTUnwrap(key.gestureRecognizers?.first { $0.name == "nineKeyDigitHold" }).isEnabled)
     }
-    XCTAssertFalse(try button("nineKeyZero", in: controller).isHidden)
+    // 0 并进空格那一格：字母层不再单画 0，空格键面上下写出 0 和它的韵母，读屏把它们说进空格的值里。
+    XCTAssertTrue(try button("nineKeyZero", in: controller).isHidden)
+    let zeroFace = try XCTUnwrap(layout.keys.first { $0.key == "0" })
+    XCTAssertEqual(try label("spaceZeroHint", in: controller).text, "0")
+    XCTAssertEqual(try label("spaceFinalsHint", in: controller).text,
+                   zeroFace.finals.joined(separator: " "))
+    XCTAssertEqual(try button("spaceKey", in: controller).accessibilityValue,
+                   "也输入 0，韵母 " + zeroFace.finals.joined(separator: " "))
     for digit in "6447" { try button("nineKey\(digit)", in: controller).sendActions(for: .primaryActionTriggered) }
     XCTAssertTrue(try XCTUnwrap(button("candidate-1", in: controller).configuration?.title).contains("你好"))
     try button("nineKeyDelete", in: controller).sendActions(for: .primaryActionTriggered)
     try button("layoutToggleButton", in: controller).sendActions(for: .primaryActionTriggered)
     XCTAssertNil(try button("nineKey2", in: controller).configuration?.subtitle)
+    // 数字层的 0 仍是数字键，照旧单独画；空格上的 0 和韵母这时藏起来。
+    XCTAssertFalse(try button("nineKeyZero", in: controller).isHidden)
+    XCTAssertTrue(try label("spaceZeroHint", in: controller).isHidden)
     try button("layoutToggleButton", in: controller).sendActions(for: .primaryActionTriggered)
     XCTAssertEqual(try button("nineKey2", in: controller).configuration?.title, "2")
     XCTAssertEqual(try button("nineKey2", in: controller).configuration?.subtitle, "零 b c")
-    XCTAssertFalse(try button("nineKeyZero", in: controller).isHidden)
+    XCTAssertTrue(try button("nineKeyZero", in: controller).isHidden)
+    XCTAssertFalse(try label("spaceZeroHint", in: controller).isHidden)
     controller.viewDidDisappear(false)
   }
 
-  /// 九键双拼字母层的 0 仍参与组码；数字页的 0 只在数字页按字面上屏。
-  func testNineKeyShuangpinZeroContinuesCompositionOnLetterLayer() throws {
-    let previous = InputSchemePreference.scheme
-    defer { InputSchemePreference.scheme = previous }
-    InputSchemePreference.scheme = .nineKeyShuangpin
+  /// 九键双拼的空格兼任 0：还差韵母键 0 时按空格接这一位（米旮旯 3 的 u / ü / ei），音节打满以后再按空格才上屏。
+  func testNineKeyShuangpinSpaceTakesTheZeroKeyWhileAFinalIsMissing() throws {
+    let previous = MetasequoiaInputSessionBridge.loadSharedPreferences()
+    let mirror = (InputSchemePreference.enabledSchemes, InputSchemePreference.scheme)
+    let keys = ["scheme", "last_chinese_scheme", "touch_keyboard_layout", "touch_keyboard_schemes",
+                NineKeyShuangpinLayout.profileKey, NineKeyShuangpinLayout.tableKey]
+    defer {
+      _ = MetasequoiaInputSessionBridge.updateSharedPreferences { document in
+        for key in keys { document[key] = previous?[key] }
+      }
+      InputSchemePreference.enabledSchemes = mirror.0
+      InputSchemePreference.scheme = mirror.1
+    }
+    XCTAssertTrue(try NineKeyShuangpinLayout.save(profile: "migala3", table: nil))
     let controller = KeyboardViewController()
     controller.loadViewIfNeeded()
     controller.view.frame = CGRect(x: 0, y: 0, width: 390, height: KeyboardViewController.defaultKeyboardHeight)
     controller.viewWillAppear(false)
-    try button("nineKey1", in: controller).sendActions(for: .primaryActionTriggered)
-    try button("nineKeyZero", in: controller).sendActions(for: .primaryActionTriggered)
-    XCTAssertEqual(try button("preeditButton", in: controller).accessibilityValue, "10",
-                   "字母层的 0 必须接续双拼组码，不能按数字页字面提交并结束组字")
+    // 3 是 ch，还差韵母：空格当 0，拼成 chu，不上屏、不写空格。组字显示的是拼音读音（nine_key_reading），不是数字码。
+    try button("nineKey3", in: controller).sendActions(for: .primaryActionTriggered)
+    try button("spaceKey", in: controller).sendActions(for: .primaryActionTriggered)
+    XCTAssertEqual(try button("preeditButton", in: controller).accessibilityValue, "chu",
+                   "音节还差韵母时，空格要接上 0 的组码（3 0 = chu），不能上屏、也不能写空格")
+    // 音节已经打满（3 0 = chu）：这时按空格不再接一位 0，交回原来的上屏路径，组字随之清空。
+    try button("spaceKey", in: controller).sendActions(for: .primaryActionTriggered)
+    XCTAssertNotEqual(try button("preeditButton", in: controller).accessibilityValue, "chu",
+                      "音节打满后再按空格要上屏，不能再留在组字里")
+    controller.viewDidDisappear(false)
+  }
+
+  /// 米旮旯 2 的 0 上没有声韵母：字母层不画这个 0，它那一格并给空格；数字层仍有 0。
+  func testNineKeyShuangpinMigala2HidesTheUnusedZeroKey() throws {
+    let previous = MetasequoiaInputSessionBridge.loadSharedPreferences()
+    let mirror = (InputSchemePreference.enabledSchemes, InputSchemePreference.scheme)
+    let keys = ["scheme", "last_chinese_scheme", "touch_keyboard_layout", "touch_keyboard_schemes",
+                NineKeyShuangpinLayout.profileKey, NineKeyShuangpinLayout.tableKey]
+    defer {
+      _ = MetasequoiaInputSessionBridge.updateSharedPreferences { document in
+        for key in keys { document[key] = previous?[key] }
+      }
+      InputSchemePreference.enabledSchemes = mirror.0
+      InputSchemePreference.scheme = mirror.1
+    }
+    XCTAssertTrue(try NineKeyShuangpinLayout.save(profile: "migala2", table: nil))
+    let controller = KeyboardViewController()
+    controller.loadViewIfNeeded()
+    controller.view.frame = CGRect(x: 0, y: 0, width: 390, height: KeyboardViewController.defaultKeyboardHeight)
+    controller.viewWillAppear(false)
+    controller.view.layoutIfNeeded()
+    XCTAssertTrue(try button("nineKeyZero", in: controller).isHidden,
+                  "米旮旯 2 不用 0 键，字母层再留一个纯数字 0 只是白占一格")
+    XCTAssertFalse(try button("spaceKey", in: controller).isHidden)
+    try button("layoutToggleButton", in: controller).sendActions(for: .primaryActionTriggered)
+    XCTAssertFalse(try button("nineKeyZero", in: controller).isHidden, "数字层的 0 仍是数字键")
     controller.viewDidDisappear(false)
   }
 
@@ -2152,6 +2206,13 @@ final class NineKeyKeyboardTests: XCTestCase {
     } as? UIButton, "No button with accessibility identifier \(identifier).")
   }
 
+  /// 键面上画的小字（空格上下边缘的 0 和韵母），按无障碍标识找。
+  private func label(_ identifier: String, in controller: KeyboardViewController) throws -> UILabel {
+    try XCTUnwrap(descendants(controller.view).first {
+      $0.accessibilityIdentifier == identifier
+    } as? UILabel, "No label with accessibility identifier \(identifier).")
+  }
+
   /// 功能菜单的一个图块：是普通 control 而不是按钮，所以皮肤处理不会把它画成键帽。
   private func tile(_ identifier: String, in controller: KeyboardViewController) throws -> UIControl {
     try XCTUnwrap(descendants(controller.view).first {
@@ -2967,10 +3028,11 @@ final class NineKeyKeyboardTests: XCTestCase {
     controller.view.frame = CGRect(x: 0, y: 0, width: 390, height: KeyboardViewController.defaultKeyboardHeight)
     controller.view.layoutIfNeeded()
     let toolbar = try XCTUnwrap(descendants(controller.view).first { $0.accessibilityIdentifier == "keyboardShortcutBar" } as? UIStackView)
-    // 工具栏包含一个用于把按钮推到右侧的 spacer；14 个按钮（含 26 键「长空格」时才显示的符号入口）长按都打开工具栏设置。
-    XCTAssertEqual(toolbar.arrangedSubviews.count, 15)
+    // 工具栏包含一个用于把按钮推到右侧的 spacer；15 个按钮（含 26 键「长空格」时才显示的符号入口，以及「编码显示」）长按都打开工具栏设置。
+    // 排进栈里的按钮即使隐藏也占一格（`preeditShortcut` 缺省不排但仍在这个栈里），所以数的是栈里的项，不是此刻可见的项。
+    XCTAssertEqual(toolbar.arrangedSubviews.count, 16)
     let buttons = toolbar.arrangedSubviews.compactMap { $0 as? UIButton }
-    XCTAssertEqual(buttons.count, 14)
+    XCTAssertEqual(buttons.count, 15)
     for item in buttons {
       let id = item.accessibilityIdentifier ?? "\(item)"
       let hold = try XCTUnwrap(item.gestureRecognizers?.compactMap { $0 as? UILongPressGestureRecognizer }
