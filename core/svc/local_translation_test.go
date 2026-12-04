@@ -95,6 +95,39 @@ func TestLocalTranslationCancelRejectsEmptyRequestIDBeforeRust(t *testing.T) {
 	}
 }
 
+func TestLocalTranslationInvalidRequestsDoNotReachRust(t *testing.T) {
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	localTranslationRegister(c, &Deps{Rust: localTranslationBoundaryRust{}})
+	cases := []struct {
+		method string
+		params string
+	}{
+		{method: "local_translation", params: `{"state_root":"relative","request_id":"synthetic","text":"合成文本","target_language":"en"}`},
+		{method: "local_translation", params: `{"state_root":"/state","request_id":"synthetic","text":"<|plamo:tag|>","target_language":"en"}`},
+		{method: "local_translation", params: `{"state_root":"/state","request_id":"synthetic","text":"合成文本","target_language":"xx"}`},
+		{method: "local_translation_batch", params: `{"state_root":"/state","request_id":"synthetic","candidates":[],"target_language":"en"}`},
+		{method: "local_translation_query", params: `{"provider":"remote","state_root":"/state","request_id":"synthetic","candidates":[{"text":"合成文本"}],"target_language":"en"}`},
+	}
+	for _, test := range cases {
+		started, err := c.Call(context.Background(), "job.start", []byte(`{"method":"`+test.method+`","params":`+test.params+`}`))
+		if err != nil {
+			t.Fatalf("%s start: %v", test.method, err)
+		}
+		var start struct {
+			Job uint64 `json:"job"`
+		}
+		envelope, parseErr := wire.ParseEnvelope(started)
+		if parseErr != nil || !envelope.OK || json.Unmarshal(envelope.Value, &start) != nil {
+			t.Fatalf("%s start = %s", test.method, started)
+		}
+		got, err := localTranslationJobResult(c, start.Job)
+		if err != nil || string(got) != `{"ok":true,"value":{"error":"local_translation_invalid_input","ok":false}}` {
+			t.Fatalf("%s invalid result = %s, err=%v", test.method, got, err)
+		}
+	}
+}
+
 func localTranslationJobResult(c *wire.Core, job uint64) ([]byte, error) {
 	params := []byte(`{"job":` + strconv.FormatUint(job, 10) + `}`)
 	for range 100 {
