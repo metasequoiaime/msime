@@ -206,6 +206,8 @@ func accountRequestCallWithHost(r *Request, d *Deps, c *wire.Core) []byte {
 	legacyDeleteNoNetwork := request.Directory != nil && request.LegacyDirectory != nil && request.SessionStore == nil && (operation.Operation == "delete" || operation.Operation == "account_delete")
 	legacyEnsureAnonymousNoNetwork := request.Directory != nil && request.LegacyDirectory != nil && request.SessionStore == nil && operation.Operation == "ensure_anonymous"
 	legacyPreferencesApplyNoNetwork := request.Directory != nil && request.LegacyDirectory != nil && request.SessionStore == nil && operation.Operation == "preferences_apply"
+	legacyRequestCodeNoNetwork := request.Directory != nil && request.LegacyDirectory != nil && request.SessionStore == nil && operation.Operation == "request_code"
+	legacyLoginNoNetwork := request.Directory != nil && request.LegacyDirectory != nil && request.SessionStore == nil && operation.Operation == "login"
 	if d.Network == nil && request.Directory != nil && request.LegacyDirectory == nil && request.SessionStore == nil && operation.Operation == "feedback" {
 		if _, err := accountPreparedFeedback(request.Action); err != nil {
 			return accountDetailedError(err)
@@ -355,6 +357,22 @@ func accountRequestCallWithHost(r *Request, d *Deps, c *wire.Core) []byte {
 	if d.Network == nil && legacyPreferencesApplyNoNetwork {
 		var action accountPreferencesApplyAction
 		if sjson.Unmarshal(request.Action, &action) != nil || action.Operation != operation.Operation || !accountPreferencesDirectoryValid(action.PreferencesDirectory) {
+			return Err(account.Invalid.Code(), nil)
+		}
+		account.AdoptLegacyAccountSession(*request.LegacyDirectory, *request.Directory)
+		return Err(account.Unavailable.Code(), nil)
+	}
+	if d.Network == nil && legacyRequestCodeNoNetwork {
+		var action accountRequestCodeAction
+		if sjson.Unmarshal(request.Action, &action) != nil || action.Operation != operation.Operation || action.Purpose == "link" && action.Provider != "email" || !account.ValidRequestCode(action.Provider, action.Target) {
+			return Err(account.Invalid.Code(), nil)
+		}
+		account.AdoptLegacyAccountSession(*request.LegacyDirectory, *request.Directory)
+		return Err(account.Unavailable.Code(), nil)
+	}
+	if d.Network == nil && legacyLoginNoNetwork {
+		var action accountLoginAction
+		if sjson.Unmarshal(request.Action, &action) != nil || action.Operation != operation.Operation || action.Purpose != "" && action.Purpose != "login" && action.Purpose != "link" || !account.ValidLoginCode(action.ChallengeID, action.Code) {
 			return Err(account.Invalid.Code(), nil)
 		}
 		account.AdoptLegacyAccountSession(*request.LegacyDirectory, *request.Directory)

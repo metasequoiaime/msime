@@ -1700,6 +1700,43 @@ func TestAccountRequestCodeWithoutNetworkValidatesAndDoesNotCallRust(t *testing.
 	}
 }
 
+func TestAccountLegacyCodeLoginWithoutNetworkUsesGoValidation(t *testing.T) {
+	legacy, directory := t.TempDir(), t.TempDir()
+	if err := account.NewFileSessionStorage(legacy, account.NativeLayout).Save(account.SavedSession{Tokens: account.Tokens{
+		AccessToken: strings.Repeat("a", 64), RefreshToken: strings.Repeat("b", 64), TokenType: "Bearer", ExpiresIn: 3600,
+		User: account.User{ID: "synthetic-user"},
+	}, ExpiresAtUnixMS: uint64(time.Now().Add(time.Hour).UnixMilli())}); err != nil {
+		t.Fatal(err)
+	}
+	for _, action := range []string{
+		`{"operation":"request_code","provider":"email","target":"person@example.test"}`,
+		`{"operation":"login","challenge_id":"synthetic-challenge","code":"123456"}`,
+	} {
+		fallback := &accountRustRecorder{}
+		raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + directory + `","legacy_directory":"` + legacy + `","action":` + action + `}`)}, &Deps{Rust: fallback})
+		if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
+			t.Fatalf("action=%s response=%s rust=%v", action, raw, fallback.called)
+		}
+	}
+	if _, err := account.NewFileSessionStorage(directory, account.NativeLayout).Load(); err != nil {
+		t.Fatalf("adopted session missing: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(legacy, account.AccountSessionFile)); !os.IsNotExist(err) {
+		t.Fatalf("legacy session remains: %v", err)
+	}
+
+	for _, action := range []string{
+		`{"operation":"request_code","provider":"unknown","target":"x"}`,
+		`{"operation":"login","challenge_id":"","code":""}`,
+	} {
+		fallback := &accountRustRecorder{}
+		raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + t.TempDir() + `","legacy_directory":"` + t.TempDir() + `","action":` + action + `}`)}, &Deps{Rust: fallback})
+		if string(raw) != `{"error":"account_invalid","ok":false}` || fallback.called {
+			t.Fatalf("invalid action=%s response=%s rust=%v", action, raw, fallback.called)
+		}
+	}
+}
+
 func TestAccountRequestCodeSessionStoreUsesGo(t *testing.T) {
 	network := pluginInstallTestNetwork(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost || r.URL.Path != "/v1/auth/challenges" {
