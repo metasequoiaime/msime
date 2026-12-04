@@ -56,6 +56,14 @@ final class BackspaceSwipeDeletionTests: XCTestCase {
     XCTAssertNil(swipe.deletedText(at: 0), "组码不按文字插回")
   }
 
+  func testGestureHintTexts() {
+    XCTAssertEqual(BackspaceGestureHint.clear, "清空")
+    XCTAssertEqual(BackspaceGestureHint.undo, "撤销")
+    XCTAssertEqual(BackspaceGestureHint.horizontal, "按住左滑删除、右滑撤销删除")
+    XCTAssertEqual(LetterSwipeAction.undo.shortTitle(), BackspaceGestureHint.undo,
+                   "下滑改绑别的动作时提示跟着动作名走，出厂默认这两个字")
+  }
+
   func testCompositionStopsWhenEmptyAndRefusesMismatchedCodes() {
     var swipe = BackspaceSwipeDeletion(unit: .composition(original: "nihao"))
     XCTAssertEqual(swipe.move(to: -5 * step), 5)

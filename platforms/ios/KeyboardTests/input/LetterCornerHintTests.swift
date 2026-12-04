@@ -537,7 +537,7 @@ final class LetterCornerHintTests: XCTestCase {
 
   // MARK: - 底行按键上下滑
 
-  /// 底行按键默认：空格上滑上屏候选译文、回车上滑插入换行，其余都是「无」；显式存的「无」要压住默认，清掉之后又回到默认。
+  /// 底行按键默认：空格上滑上屏候选译文、回车上滑插入换行、删除键下滑撤销，其余都是「无」；显式存的「无」要压住默认，清掉之后又回到默认。
   func testBottomKeySwipeDefaultsAndStoredBindings() {
     let defaults = KeyboardLayoutPreference.defaults
     let stored = defaults.data(forKey: BottomKeySwipePreference.key)
@@ -551,6 +551,10 @@ final class LetterCornerHintTests: XCTestCase {
     XCTAssertEqual(BottomKeySwipePreference.binding(key: .enter, direction: .up).action, .newline,
                    "回车上滑默认换行，给聊天输入框一个不被宿主当发送的出口")
     XCTAssertEqual(BottomKeySwipePreference.binding(key: .enter, direction: .down).action, .none)
+    XCTAssertEqual(BottomKeySwipePreference.binding(key: .backspace, direction: .down).action, .undo,
+                   "删除键下滑出厂默认撤销")
+    XCTAssertEqual(BottomKeySwipePreference.binding(key: .backspace, direction: .up).action, .none,
+                   "上滑清空仍在键上，不归这张表")
     for key in [BottomKeySwipeKey.language, .symbols, .emoji, .punctuation, .period] {
       XCTAssertEqual(BottomKeySwipePreference.binding(key: key, direction: .up).action, .none, key.rawValue)
       XCTAssertEqual(BottomKeySwipePreference.binding(key: key, direction: .down).action, .none, key.rawValue)
@@ -566,6 +570,12 @@ final class LetterCornerHintTests: XCTestCase {
     XCTAssertFalse(BottomKeySwipePreference.binding(key: .enter, direction: .down).isActive)
     BottomKeySwipePreference.set(LetterSwipeBinding(action: .paste), key: .punctuation, direction: .down)
     XCTAssertEqual(BottomKeySwipePreference.binding(key: .punctuation, direction: .down).action, .paste)
+
+    // 删除键下滑显式选「无」能压住出厂撤销，恢复默认后又回来。
+    BottomKeySwipePreference.set(LetterSwipeBinding(action: .none), key: .backspace, direction: .down)
+    XCTAssertEqual(BottomKeySwipePreference.binding(key: .backspace, direction: .down).action, .none)
+    BottomKeySwipePreference.clear(key: .backspace)
+    XCTAssertEqual(BottomKeySwipePreference.binding(key: .backspace, direction: .down).action, .undo)
 
     BottomKeySwipePreference.clear(key: .space)
     XCTAssertEqual(BottomKeySwipePreference.binding(key: .space, direction: .up).action, .commitTranslation,
@@ -747,4 +757,49 @@ final class LetterCornerHintTests: XCTestCase {
     LetterHoldPreference.set([], letter: "e")
     XCTAssertEqual(e.holdOptions?(), [])
   }
+
+  /// 删除键下滑出厂就是撤销：起手方向由手势代理放行，按住时先待命、松手才动正文；显式选「无」后不接。
+  func testBackspaceDownSwipeDefaultsToUndo() {
+    let defaults = KeyboardLayoutPreference.defaults
+    let stored = defaults.data(forKey: BottomKeySwipePreference.key)
+    addTeardownBlock {
+      if let stored { defaults.set(stored, forKey: BottomKeySwipePreference.key) }
+      else { defaults.removeObject(forKey: BottomKeySwipePreference.key) }
+    }
+    BottomKeySwipePreference.reset()
+
+    let controller = makeController(.quanpin)
+    controller.viewWillAppear(false)
+    XCTAssertEqual(controller.configuredBackspaceDownSwipeAction(), .undo)
+
+    let pan = BackspaceDirectionalPan()
+    pan.name = "backspaceSwipe"
+    pan.direction = CGPoint(x: 0, y: 200)
+    XCTAssertTrue(controller.gestureRecognizerShouldBegin(pan))
+    controller.handleBackspaceSwipe(pan)
+    XCTAssertTrue(controller.backspaceDownSwipeArmed)
+    XCTAssertNil(controller.backspaceSwipe, "下滑不占用横滑删除的状态")
+    XCTAssertNil(controller.backspaceClear, "下滑不占用上滑清空的状态")
+    // 取消手势不该动正文，也不会留下待命状态；撤销执行由宿主撤销栈的用例覆盖。
+    pan.phase = .cancelled
+    controller.handleBackspaceSwipe(pan)
+    XCTAssertFalse(controller.backspaceDownSwipeArmed)
+
+    BottomKeySwipePreference.set(LetterSwipeBinding(action: .none), key: .backspace, direction: .down)
+    controller.viewWillAppear(false)
+    XCTAssertNil(controller.configuredBackspaceDownSwipeAction())
+    XCTAssertFalse(controller.gestureRecognizerShouldBegin(pan))
+  }
+}
+
+/// 只用来给 `gestureRecognizerShouldBegin` 和 `handleBackspaceSwipe` 喂方向，不依赖真实触摸。
+private final class BackspaceDirectionalPan: UIPanGestureRecognizer {
+  var phase: UIGestureRecognizer.State = .possible
+  var direction = CGPoint.zero
+  override var state: UIGestureRecognizer.State {
+    get { phase }
+    set { phase = newValue }
+  }
+  override func velocity(in view: UIView?) -> CGPoint { direction }
+  override func translation(in view: UIView?) -> CGPoint { .zero }
 }

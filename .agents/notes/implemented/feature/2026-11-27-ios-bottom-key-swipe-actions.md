@@ -15,7 +15,7 @@ Status: implemented
 - 没有组字、没有候选、没有译文时**什么也不做**：这个动作只写译文，不拿候选原文顶替（点候选和点空格本来就能上屏原文）。译文开关（`CandidateGlossPreference`）、候选来源（`CandidateTranslationStore.sourceGetsNoGloss`）与「仅当前高亮」都沿用候选条那套判定，只有真正画着译文的候选才取得到。
 - 新增 `BottomKeySwipeKey`（空格、中/英、符、表情、回车、常用标点、句号）与 `BottomKeySwipePreference`，配置存本机 App Group 的 `keyboard.gesture.bottomKeySwipeBindings`，不写共享文档、不随账号同步——与字母键的逐键动作同一条理由：手感跟着设备走。
 - 出厂默认只有 `space.up = commitTranslation`，其余键、其余方向都是「无」。显式选「无」会存一条 `action=none` 压住默认（与字母键「无」压住角标同理），`clear(key:)` 删掉这一条后空格上滑又回到「译文」。
-- 不在这张表里的三个键：123 / ABC（上滑已经打开 `#+=`）、⌫（上滑清空、左滑逐格删）、地球（点击交给系统的键盘切换，`allTouchEvents` 上不能加跟踪）。底行之外的同类键一并接上：九键左列的「符」、九键右侧大回车、iPad 第二排的回车。
+- 不在这张表里的两个键：123 / ABC（上滑已经打开 `#+=`）、地球（点击交给系统的键盘切换，`allTouchEvents` 上不能加跟踪）。⌫ 后来加入了这张表、出厂默认下滑撤销，见 [iOS 删除键下滑默认撤销与按住期手势提示](2026-12-04-ios-backspace-swipe-down-undo-hints.md)；上滑清空、左滑逐格删仍是键上自带手势。底行之外的同类键一并接上：九键左列的「符」、九键右侧大回车、iPad 第二排的回车。
 - 手势复用 `KeyboardKeyButton.swipeActions` / `onSwipeAction`，与字母键同一套 `LetterSwipePolicy`（14pt 阈值、先过的方向锁住这次触摸），并要求**纵向占优**：空格左右滑是移光标、常用标点和句号键上横滑也会移光标，斜着滑不该被当成上下滑。空格自己的拖动 pan 本来就只在横向占优时开始（`gestureRecognizerShouldBegin`），所以竖直滑动仍归按键判定，两者不抢。
 - 执行路径拆成三层：`performLetterSwipeAction` 只处理角标与自定义文本，`performBottomSwipeAction` 处理底行自有语义（没有角标，「角标符号」当作不接），其余动作统一走 `performSwipeAction`。底行键**不受**「滑动输入符号」总开关约束：那个开关是字母键角标的总闸，底行本来就没有角标。
 - 设置页「键盘 → 手势」下面新增「底行按键滑动」组：每个键一行，摘要写「上滑 X · 下滑 Y」，点开是 `BottomKeySwipeEditorSheet`，交互与字母键的编辑页相同（每次选择立即写 App Group、可填自定义文本、可单键恢复默认），但选项里没有「角标符号」。
