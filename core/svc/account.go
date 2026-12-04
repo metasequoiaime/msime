@@ -211,6 +211,7 @@ func accountRequestCallWithHost(r *Request, d *Deps, c *wire.Core) []byte {
 	legacyAppleChallengeNoNetwork := request.Directory != nil && request.LegacyDirectory != nil && request.SessionStore == nil && operation.Operation == "apple_challenge"
 	legacyHuaweiChallengeNoNetwork := request.Directory != nil && request.LegacyDirectory != nil && request.SessionStore == nil && operation.Operation == "huawei_challenge"
 	legacyGoogleChallengeNoNetwork := request.Directory != nil && request.LegacyDirectory != nil && request.SessionStore == nil && operation.Operation == "google_challenge"
+	legacyGoogleLoginNoNetwork := request.Directory != nil && request.LegacyDirectory != nil && request.SessionStore == nil && operation.Operation == "google_login"
 	if d.Network == nil && request.Directory != nil && request.LegacyDirectory == nil && request.SessionStore == nil && operation.Operation == "feedback" {
 		if _, err := accountPreparedFeedback(request.Action); err != nil {
 			return accountDetailedError(err)
@@ -400,6 +401,14 @@ func accountRequestCallWithHost(r *Request, d *Deps, c *wire.Core) []byte {
 	if d.Network == nil && legacyGoogleChallengeNoNetwork {
 		var action accountGoogleChallengeAction
 		if sjson.Unmarshal(request.Action, &action) != nil || action.Operation != operation.Operation || action.Purpose != "" && action.Purpose != "login" || action.Purpose == "link" && action.Target != nil || action.Target != nil && !account.ValidGoogleLoopbackTarget(*action.Target) {
+			return Err(account.Invalid.Code(), nil)
+		}
+		account.AdoptLegacyAccountSession(*request.LegacyDirectory, *request.Directory)
+		return Err(account.Unavailable.Code(), nil)
+	}
+	if d.Network == nil && legacyGoogleLoginNoNetwork {
+		var action accountEmptyAction
+		if sjson.Unmarshal(request.Action, &action) != nil || action.Operation != operation.Operation {
 			return Err(account.Invalid.Code(), nil)
 		}
 		account.AdoptLegacyAccountSession(*request.LegacyDirectory, *request.Directory)
