@@ -96,3 +96,7 @@ func (adapter *personalEngine) DictionaryStateStream(resources, userData, cache,
 func (adapter *personalEngine) DictionaryStateMerge(resources, userData, cache, dictionaries string, mainDictionary bool, maximumRecords uint32, stream func([]byte) int64) (string, error) {
 	return adapter.selected.DictionaryStateMerge(resources, userData, cache, dictionaries, mainDictionary, maximumRecords, stream)
 }
+
+func (adapter *personalEngine) DictionaryHabitsMerge(resources, userData, cache, dictionaries string, maximumRecords uint32, stream func([]byte) int64) (string, error) {
+	return adapter.selected.DictionaryHabitsMerge(resources, userData, cache, dictionaries, maximumRecords, stream)
+}

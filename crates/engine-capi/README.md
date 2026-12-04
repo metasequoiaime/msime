@@ -600,7 +600,11 @@ Go 持有跨页共享租约，原语内部也取得共享租约。列表分流�
 
 `msime_engine_dictionary_state_merge` 在独占维护窗口内合并 Go 交付的学习记录，返回写入、保留和跳过统计。Go 负责待合并文件的认领和重试，旧库通过 `StatusUnsupported` 明确报告缺少该函数。
 
-### 以后的追加（1.26 起）
+### ABI 1.26：输入习惯合并
+
+`msime_engine_dictionary_learning_habits_merge` 在独占维护窗口内合并 Go 交付的六类输入习惯，返回写入、保留和修剪统计。Go 负责待合并文件的认领和重试，旧库通过 `StatusUnsupported` 明确报告缺少该函数。
+
+### 以后的追加（1.27 起）
 
 设计 2.4 节其余的函数不在 1.20 里，各自以 1.23 起的追加版本发布，这些名字保留：
 

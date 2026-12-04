@@ -32,19 +32,87 @@ func dictionaryMergePendingLearningCall(optionsRaw, actionRaw []byte, d *Deps) (
 	if serde.Parse(optionsRaw, &options) != nil || options.APIVersion != 1 || options.Preferences.Validate() != nil || options.edition() == nil {
 		return Err("invalid dictionary request", nil), true
 	}
-	if options.PreferencesDirectory == nil || !pathtrust.IsAbs(*options.PreferencesDirectory) || d.AcquireMaintenanceLease == nil || d.DictionaryStateMergeEngine == nil {
+	if options.PreferencesDirectory == nil || !pathtrust.IsAbs(*options.PreferencesDirectory) || d.AcquireMaintenanceLease == nil || (d.DictionaryStateMergeEngine == nil && d.DictionaryHabitsMergeEngine == nil) {
 		return nil, false
 	}
 	preferences := *options.PreferencesDirectory
-	// 输入习惯仍由 Rust 处理时保留完整旧路径，避免只合并一半后提前删除习惯文件。
-	if hasAnyFile(preferences, habitsPendingName, habitsClaimedName, habitsAttemptsName) {
+	if hasAnyFile(preferences, habitsPendingName, habitsClaimedName, habitsAttemptsName) && d.DictionaryHabitsMergeEngine == nil {
 		return nil, false
 	}
 	value, handled := mergeLearningFile(options, preferences, d)
+	if habits := mergeHabitsFile(options, preferences, d); habits != nil {
+		var base map[string]any
+		_ = json.Unmarshal(value, &base)
+		if base == nil {
+			base = map[string]any{"merged": false}
+		}
+		var habitsEnvelope struct {
+			Value json.RawMessage `json:"value"`
+		}
+		if json.Unmarshal(habits, &habitsEnvelope) == nil && len(habitsEnvelope.Value) > 0 {
+			base["habits"] = habitsEnvelope.Value
+		} else {
+			base["habits"] = json.RawMessage(habits)
+		}
+		return OK(base), true
+	}
 	return value, handled
 }
 
+func mergeHabitsFile(options dictionaryHostOptions, preferences string, d *Deps) []byte {
+	if d.DictionaryHabitsMergeEngine == nil {
+		return nil
+	}
+	pending, claimed := filepath.Join(preferences, habitsPendingName), filepath.Join(preferences, habitsClaimedName)
+	attempts := filepath.Join(preferences, habitsAttemptsName)
+	if !filePresent(claimed) && !filePresent(pending) {
+		return nil
+	}
+	lease, err := d.AcquireMaintenanceLease(options.UserData, options.Dictionaries, 0)
+	if err != nil {
+		return Err("dictionary maintenance busy", nil)
+	}
+	defer lease.Close()
+	if !filePresent(claimed) {
+		if err := os.Rename(pending, claimed); err != nil {
+			return Err("snapshot file unavailable", nil)
+		}
+		_ = os.Remove(attempts)
+	}
+	lines, err := snapshot.LearningHabitLines(claimed)
+	if err != nil {
+		_ = os.Remove(claimed)
+		_ = os.Remove(attempts)
+		return Err(err.Error(), nil)
+	}
+	index := 0
+	raw, err := d.DictionaryHabitsMergeEngine.DictionaryHabitsMerge(options.Resources, options.UserData, options.Cache, options.Dictionaries, uint32(maxInt(len(lines), 1)), func(buffer []byte) int64 {
+		if index >= len(lines) || len(lines[index]) > len(buffer) {
+			return 0
+		}
+		copy(buffer, lines[index])
+		index++
+		return int64(len(lines[index-1]))
+	})
+	if err == nil {
+		_ = os.Remove(claimed)
+		_ = os.Remove(attempts)
+		return OK(json.RawMessage(raw))
+	}
+	failures := readAttempts(attempts) + 1
+	if failures >= 3 {
+		_ = os.Remove(claimed)
+		_ = os.Remove(attempts)
+		return Err("habits merge abandoned", nil)
+	}
+	_ = storage.ReplacePrivateFile(attempts, []byte(strconv.Itoa(failures)))
+	return Err("habits merge rejected", nil)
+}
+
 func mergeLearningFile(options dictionaryHostOptions, preferences string, d *Deps) ([]byte, bool) {
+	if d.DictionaryStateMergeEngine == nil {
+		return OK(map[string]any{"merged": false}), true
+	}
 	pending := filepath.Join(preferences, pendingLearningName)
 	claimed := filepath.Join(preferences, claimedLearningName)
 	attempts := filepath.Join(preferences, attemptsLearningName)

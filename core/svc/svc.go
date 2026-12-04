@@ -93,6 +93,7 @@ type Deps struct {
 	// DictionaryStateStreamEngine 提供 Engine 的词库学习状态流原语。
 	DictionaryStateStreamEngine DictionaryStateStreamEngine
 	DictionaryStateMergeEngine  DictionaryStateMergeEngine
+	DictionaryHabitsMergeEngine DictionaryHabitsMergeEngine
 	// ScriptModuleValidator 复用进程唯一 Engine 的模块校验，授权事务由 Go 持有。
 	ScriptModuleValidator ScriptModuleValidator
 	// PersonalDictionaryEngine 提供桌面个人词库的 Engine-owned list/edit/reset 子集。
@@ -307,6 +308,10 @@ type DictionaryStateStreamEngine interface {
 
 type DictionaryStateMergeEngine interface {
 	DictionaryStateMerge(resources, userData, cache, dictionaries string, mainDictionary bool, maximumRecords uint32, stream func([]byte) int64) (string, error)
+}
+
+type DictionaryHabitsMergeEngine interface {
+	DictionaryHabitsMerge(resources, userData, cache, dictionaries string, maximumRecords uint32, stream func([]byte) int64) (string, error)
 }
 
 type PersonalDictionaryEntry struct {

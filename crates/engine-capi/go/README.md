@@ -181,6 +181,10 @@ Linux 的静态 G1 表同时链接系统 `libm`，满足 runtime 中 `rink-core`
 
 `Library.DictionaryStateMerge(paths, mainDictionary, maximumRecords, stream)` 在维护窗口内合并 Go 交付的快照学习记录，并返回 Engine 的合并统计。旧库通过 `StatusUnsupported` 明确报告缺少该函数。
 
+## ABI 1.26：输入习惯合并
+
+`Library.DictionaryHabitsMerge(paths, maximumRecords, stream)` 在维护窗口内合并 Go 交付的输入习惯记录，并返回写入、保留和修剪统计。旧库通过 `StatusUnsupported` 明确报告缺少该函数。
+
 ## ABI 1.6：表情目录
 
 `Library.EmojiCatalog` 让 Engine 读取本地表情、颜文字和符号目录。请求和返回值沿用 `emoji_catalog_request` 的 JSON，插件符号组仍由宿主回退处理。
