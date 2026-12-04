@@ -4,6 +4,7 @@ import androidx.annotation.Nullable;
 import app.msime.android.HostDeepLink;
 import app.msime.android.ListPolicy;
 import app.msime.android.TextPolicy;
+import app.msime.android.UiLocaleText;
 import java.util.Arrays;
 import java.util.List;
 
@@ -159,15 +160,21 @@ public enum PageId {
     /** 能不能从搜索直接打开：要参数才能打开的页面不能。 */
     public boolean searchable() { return !keywords.isEmpty(); }
 
-    /** 标题或任一关键词包含查询（忽略大小写）时为真；空查询不匹配任何页面。 */
+    /** 标题或任一关键词（含台湾繁体在地化译文）包含查询（忽略大小写）时为真；空查询不匹配任何页面。 */
     public boolean matches(String query) {
         String needle = TextPolicy.lowercaseTrimmed(query);
         if (needle.isEmpty()) return false;
-        if (TextPolicy.lowercase(title).contains(needle)) return true;
+        if (matchesText(title, needle)) return true;
         for (String keyword : keywords) {
-            if (TextPolicy.lowercase(keyword).contains(needle)) return true;
+            if (matchesText(keyword, needle)) return true;
         }
         return false;
+    }
+
+    private static boolean matchesText(String candidate, String needle) {
+        if (TextPolicy.lowercase(candidate).contains(needle)) return true;
+        String taiwan = UiLocaleText.toTaiwan(candidate);
+        return !taiwan.equals(candidate) && TextPolicy.lowercase(taiwan).contains(needle);
     }
 
     /** 按页面类名反查；DetailPage 用它取默认标题。不是注册过的页面时返回 null。 */

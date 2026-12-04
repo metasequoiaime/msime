@@ -38,6 +38,7 @@ import app.msime.android.FilePolicy;
 import app.msime.android.HttpBodyPolicy;
 import app.msime.android.ListPolicy;
 import app.msime.android.SyncSwitch;
+import app.msime.android.UiLocaleText;
 import app.msime.android.ViewPolicy;
 import java.io.File;
 import java.io.IOException;
@@ -218,9 +219,9 @@ public final class ProfilePage extends ReloadingDetailPage {
         sectionColumn(target, "账号").addView(header(context, profile, state.avatar()));
 
         GroupCard account = GroupCard.add(sectionColumn(target, "账号"), "账号").withDividers(16);
-        account.nav("昵称", null, profile.displayName(), this::rename);
-        account.nav("水杉 ID", null, profile.id(), () -> copy("水杉 ID", profile.id()));
-        if (!profile.email().isEmpty()) account.value("邮箱", null, profile.email());
+        account.nav("昵称", null, UiLocaleText.raw(profile.displayName()), this::rename);
+        account.nav("水杉 ID", null, UiLocaleText.raw(profile.id()), () -> copy("水杉 ID", profile.id()));
+        if (!profile.email().isEmpty()) account.value("邮箱", null, UiLocaleText.raw(profile.email()));
 
         GroupCard methods = GroupCard.add(sectionColumn(target, "登录方式"), "登录方式").withDividers(16);
         for (String provider : PROVIDERS) {

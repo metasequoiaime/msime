@@ -182,7 +182,7 @@ public final class SymbolPanelView extends LinearLayout {
         setOrientation(VERTICAL);
         int panelPadding = DimensionPolicy.pixels(context, 4);
         setPadding(panelPadding, panelPadding, panelPadding, panelPadding);
-        setContentDescription("符号面板");
+        setContentDescription(UiLocaleText.localize(context, "符号面板"));
         setFocusable(true);
         // 空格、边距和空分类也属于面板，不能让触摸落到底下的键盘。
         setClickable(true);
@@ -191,7 +191,8 @@ public final class SymbolPanelView extends LinearLayout {
         ViewPolicy.bindClick(title, listener::close);
         title.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         // 这个键只是关掉面板，回到打开它的那一层（字母、#+= 或手写），不一定是字母键盘。
-        Button back = buttons.create("返回上一界面", "关闭符号面板", listener::close, true);
+        Button back = buttons.create(UiLocaleText.localize(context, "返回上一界面"),
+            UiLocaleText.localize(context, "关闭符号面板"), listener::close, true);
         styleHeaderButton(back);
         back.setGravity(Gravity.CENTER);
         int mascotEdge = DimensionPolicy.pixels(context, 44);
@@ -212,7 +213,7 @@ public final class SymbolPanelView extends LinearLayout {
         grid.setUseDefaultMargins(false);
         grid.setAlignmentMode(GridLayout.ALIGN_BOUNDS);
         gridScroll.setVerticalScrollBarEnabled(true);
-        gridScroll.setContentDescription("符号网格；每行五个");
+        gridScroll.setContentDescription(UiLocaleText.localize(context, "符号网格；每行五个"));
         gridScroll.setOnScrollChangeListener((view, scrollX, scrollY, oldX, oldY) -> {
             if (showingRadicals()) syncRadicalStroke();
             else if (scrollY > oldY && !view.canScrollVertically(1)) loadNextCatalogPage();
@@ -221,7 +222,7 @@ public final class SymbolPanelView extends LinearLayout {
         radicalRail = LayoutPolicy.column(context);
         radicalRailScroll = new CategorySwipeScrollView(context);
         radicalRailScroll.setVerticalScrollBarEnabled(false);
-        radicalRailScroll.setContentDescription("偏旁笔画分类");
+        radicalRailScroll.setContentDescription(UiLocaleText.localize(context, "偏旁笔画分类"));
         radicalRailScroll.addView(radicalRail, LayoutPolicy.matchWidthWrapParams());
         radicalBody = LayoutPolicy.row(context);
         radicalBody.addView(radicalRailScroll,
@@ -232,10 +233,10 @@ public final class SymbolPanelView extends LinearLayout {
 
         LinearLayout bottom = LayoutPolicy.row(context);
         categoryScroll.setHorizontalScrollBarEnabled(false);
-        categoryScroll.setContentDescription("符号分类栏，左右滑动查看更多分类");
+        categoryScroll.setContentDescription(UiLocaleText.localize(context, "符号分类栏，左右滑动查看更多分类"));
         categoryScroll.addView(categories, LayoutPolicy.frameWrapParams());
         bottom.addView(categoryScroll, LayoutPolicy.weightedMatchParentParams(1));
-        Button bottomDelete = buttons.create("⌫", "删除", listener::delete, true);
+        Button bottomDelete = buttons.create("⌫", UiLocaleText.localize(context, "删除"), listener::delete, true);
         styleFooterButton(bottomDelete, 20);
         bottom.addView(bottomDelete, footerKeyParams(48));
         addView(bottom, LayoutPolicy.matchWidthHeightPx(DimensionPolicy.pixels(getContext(), 48)));
@@ -255,8 +256,9 @@ public final class SymbolPanelView extends LinearLayout {
         List<SymbolPanelModel.Category> values = orderedCategories();
         for (int index = 0; index < values.size(); index++) {
             final int category = index;
-            Button button = buttons.create(values.get(index).title(),
-                "符号分类 " + values.get(index).title(), () -> select(category), true);
+            String title = UiLocaleText.localize(getContext(), values.get(index).title());
+            Button button = buttons.create(title,
+                UiLocaleText.localize(getContext(), "符号分类 ") + title, () -> select(category), true);
             ViewPolicy.setCenteredKeyTextSizeSp(button, 13);
             KeyboardTypographyPolicy.normalizeKeyCap(button);
             ViewPolicy.clearPadding(button);

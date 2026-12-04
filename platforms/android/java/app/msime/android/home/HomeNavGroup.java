@@ -13,6 +13,7 @@ import androidx.annotation.DrawableRes;
 import androidx.annotation.Nullable;
 import app.msime.android.R;
 import app.msime.android.ThemeColorPolicy;
+import app.msime.android.UiLocaleText;
 import app.msime.android.ViewPolicy;
 
 /**
@@ -63,7 +64,7 @@ public final class HomeNavGroup {
         public View view() { return view; }
 
         public void setValue(@Nullable CharSequence text) {
-            ViewPolicy.setTextAndVisibility(value, text);
+            ViewPolicy.setTextAndVisibility(value, UiLocaleText.localize(value.getContext(), text));
         }
 
         public void setVisible(boolean visible) {

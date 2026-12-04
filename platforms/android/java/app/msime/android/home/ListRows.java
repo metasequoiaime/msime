@@ -12,6 +12,7 @@ import androidx.annotation.DrawableRes;
 import androidx.annotation.Nullable;
 import app.msime.android.R;
 import app.msime.android.ThemeColorPolicy;
+import app.msime.android.UiLocaleText;
 import app.msime.android.ViewPolicy;
 import com.google.android.material.imageview.ShapeableImageView;
 
@@ -26,13 +27,14 @@ final class ListRows {
     /** 加一行；action 为 null 时这一行显示为禁用，而不是看起来能点却没反应。 */
     static View add(ViewGroup parent, @DrawableRes int icon, CharSequence title,
             @Nullable CharSequence value, @Nullable Runnable action) {
-        View row = LayoutInflater.from(parent.getContext())
+        Context context = parent.getContext();
+        View row = LayoutInflater.from(context)
             .inflate(R.layout.item_setting_row, parent, false);
         ShapeableImageView badge = row.findViewById(R.id.row_badge);
         badge.setImageResource(icon);
-        ((TextView) row.findViewById(R.id.row_title)).setText(title);
+        ((TextView) row.findViewById(R.id.row_title)).setText(UiLocaleText.localize(context, title));
         TextView detail = row.findViewById(R.id.row_value);
-        ViewPolicy.setTextAndVisibility(detail, value);
+        ViewPolicy.setTextAndVisibility(detail, UiLocaleText.localize(context, value));
         ViewPolicy.setEnabledWithAlpha(row, action != null, 0.5f);
         ViewPolicy.bindOptionalClick(row, action);
         parent.addView(row);
@@ -42,8 +44,8 @@ final class ListRows {
     /** M3 组标题：强调色、14sp、500 字重，与行里的图标左对齐。 */
     static TextView heading(ViewGroup parent, CharSequence text) {
         Context context = parent.getContext();
-        TextView heading = ViewPolicy.headingLabel(context, text, Ui.TEXT_GROUP_TITLE, 500,
-            ThemeColorPolicy.accent(context));
+        TextView heading = ViewPolicy.headingLabel(context, UiLocaleText.localize(context, text),
+            Ui.TEXT_GROUP_TITLE, 500, ThemeColorPolicy.accent(context));
         ViewPolicy.setPaddingDp(context, heading, Ui.NAV_ROW_PADDING_H, 16,
             Ui.NAV_ROW_PADDING_H, 4);
         parent.addView(heading, LayoutPolicy.matchWidthWrapParams());

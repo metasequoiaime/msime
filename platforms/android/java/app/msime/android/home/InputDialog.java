@@ -25,6 +25,7 @@ import app.msime.android.KeyboardGeometry;
 import app.msime.android.ListPolicy;
 import app.msime.android.ScreenCaptureProtection;
 import app.msime.android.TextPolicy;
+import app.msime.android.UiLocaleText;
 import app.msime.android.ViewPolicy;
 import java.util.ArrayList;
 import java.util.List;
@@ -67,7 +68,8 @@ public final class InputDialog {
         ViewPolicy.setBackground(root, DrawablePolicy.rounded(ThemeColorPolicy.sheetBackground(context), DimensionPolicy.pixels(context, Ui.DIALOG_RADIUS)));
         root.setClipToOutline(true);
 
-        TextView heading = ViewPolicy.headingLabel(context, title, Ui.TEXT_DIALOG_TITLE, 600, ThemeColorPolicy.text(context));
+        TextView heading = ViewPolicy.headingLabel(context, UiLocaleText.localize(context, title),
+            Ui.TEXT_DIALOG_TITLE, 600, ThemeColorPolicy.text(context));
         ViewPolicy.setCentered(heading);
         LinearLayout.LayoutParams headingParams = LayoutPolicy.matchWidthWrapParams();
         headingParams.topMargin = DimensionPolicy.pixels(context, 20);
@@ -76,8 +78,8 @@ public final class InputDialog {
         root.addView(heading, headingParams);
 
         if (message != null && message.length() > 0) {
-            TextView note = ViewPolicy.centeredLabel(context, message, Ui.TEXT_SHEET_HEADER, 400,
-                ThemeColorPolicy.subText(context));
+            TextView note = ViewPolicy.centeredLabel(context, UiLocaleText.localize(context, message),
+                Ui.TEXT_SHEET_HEADER, 400, ThemeColorPolicy.subText(context));
             LinearLayout.LayoutParams params = LayoutPolicy.matchWidthWrapParams();
             params.topMargin = DimensionPolicy.pixels(context, 4);
             params.leftMargin = DimensionPolicy.pixels(context, 20);
@@ -91,12 +93,12 @@ public final class InputDialog {
 
         root.addView(LayoutPolicy.divider(context, ThemeColorPolicy.hairline(context), true));
         LinearLayout buttons = LayoutPolicy.row(context);
-        TextView cancel = button("取消", 400, ThemeColorPolicy.accent(context));
+        TextView cancel = button(UiLocaleText.localize(context, "取消"), 400, ThemeColorPolicy.accent(context));
         ViewPolicy.bindClick(cancel, dialog::cancel);
         buttons.addView(cancel,
             LayoutPolicy.weightedHeightPxParams(DimensionPolicy.pixels(context, 48), 1f));
         buttons.addView(LayoutPolicy.divider(context, ThemeColorPolicy.hairline(context), false));
-        primary = button("确定", 600, ThemeColorPolicy.text(context));
+        primary = button(UiLocaleText.localize(context, "确定"), 600, ThemeColorPolicy.text(context));
         ViewPolicy.bindClick(primary, this::submit);
         buttons.addView(primary,
             LayoutPolicy.weightedHeightPxParams(DimensionPolicy.pixels(context, 48), 1f));
@@ -130,7 +132,7 @@ public final class InputDialog {
      */
     public EditText addField(CharSequence hint, @Nullable CharSequence initial, int inputType) {
         EditText input = ViewPolicy.styledInput(context, 15, 400, ThemeColorPolicy.text(context));
-        input.setHint(hint);
+        input.setHint(UiLocaleText.localize(context, hint));
         input.setText(initial);
         ViewPolicy.setSingleLine(input);
         input.setInputType(inputType == 0 ? InputType.TYPE_CLASS_TEXT : inputType);
@@ -160,7 +162,7 @@ public final class InputDialog {
 
     /** 确认按钮的文字（例如「创建」「添加」）和动作；动作按添加顺序收到输入内容，默认去首尾空白，preserveWhitespace 时保留原文。 */
     public InputDialog setPrimary(CharSequence label, Consumer<List<String>> action) {
-        primary.setText(label);
+        primary.setText(UiLocaleText.localize(context, label));
         this.action = action;
         return this;
     }
@@ -173,7 +175,8 @@ public final class InputDialog {
 
     /** 在输入框下方右侧加一个不关闭对话框的附加动作（例如「测试连接」）；可提交条件与确认按钮相同。 */
     public InputDialog addAction(CharSequence label, Consumer<List<String>> action) {
-        TextView button = ViewPolicy.textButton(context, label, Ui.TEXT_ROW_SUBTITLE, 500, ThemeColorPolicy.accent(context),
+        TextView button = ViewPolicy.textButton(context, UiLocaleText.localize(context, label),
+            Ui.TEXT_ROW_SUBTITLE, 500, ThemeColorPolicy.accent(context),
             ViewPolicy.ripple(context), 32);
         ViewPolicy.setHorizontalPaddingDp(context, button, 8);
         ViewPolicy.bindClick(button, () -> {
@@ -196,7 +199,7 @@ public final class InputDialog {
             status = label;
         }
         ViewPolicy.setTextColor(label, error ? ThemeColorPolicy.danger(context) : ThemeColorPolicy.subText(context));
-        ViewPolicy.setTextAndVisibility(label, text);
+        ViewPolicy.setTextAndVisibility(label, UiLocaleText.localize(context, text));
     }
 
     /** 异步动作进行中时置为 true：输入框、确认按钮和附加动作都暂不响应，「取消」仍可用。 */

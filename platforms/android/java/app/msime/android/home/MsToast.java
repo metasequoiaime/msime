@@ -14,6 +14,7 @@ import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 import app.msime.android.ContextPolicy;
+import app.msime.android.UiLocaleText;
 import app.msime.android.ViewPolicy;
 import app.msime.android.KeyboardGeometry;
 import androidx.core.view.ViewCompat;
@@ -30,10 +31,11 @@ public final class MsToast {
     private MsToast() {}
 
     public static void show(Context context, CharSequence text) {
+        CharSequence shown = UiLocaleText.localize(context, text);
         Activity activity = ContextPolicy.activity(context);
         ViewGroup content = activity == null ? null : activity.findViewById(android.R.id.content);
         if (!(content instanceof FrameLayout frame)) {
-            android.widget.Toast.makeText(context.getApplicationContext(), text,
+            android.widget.Toast.makeText(context.getApplicationContext(), shown,
                 android.widget.Toast.LENGTH_SHORT).show();
             return;
         }
@@ -43,7 +45,7 @@ public final class MsToast {
             frame.removeView(previous);
         }
 
-        TextView toast = ViewPolicy.centeredLabel(activity, text, Ui.TEXT_TOAST, 400,
+        TextView toast = ViewPolicy.centeredLabel(activity, shown, Ui.TEXT_TOAST, 400,
             ThemeColorPolicy.color(activity, com.google.android.material.R.attr.colorOnSurfaceInverse));
         toast.setTag(TAG);
         ViewPolicy.setMaxLines(toast, 3);

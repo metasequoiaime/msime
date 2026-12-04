@@ -18,6 +18,7 @@ import androidx.core.view.AccessibilityDelegateCompat;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import app.msime.android.R;
+import app.msime.android.UiLocaleText;
 import app.msime.android.ViewPolicy;
 import app.msime.android.KeyboardGeometry;
 
@@ -31,7 +32,8 @@ final class SheetOptionView {
         ViewPolicy.setMinimumHeightDp(context, row, Ui.SHEET_OPTION_HEIGHT);
         ViewPolicy.makeClickable(row, context, action);
 
-        TextView text = ViewPolicy.centeredLabel(context, nested ? label + " ›" : label,
+        CharSequence shown = UiLocaleText.localize(context, label);
+        TextView text = ViewPolicy.centeredLabel(context, nested ? shown + " ›" : shown,
             Ui.TEXT_SHEET_OPTION, bold ? 600 : 400, color);
         FrameLayout.LayoutParams textParams = LayoutPolicy.frameParamsPx(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -51,12 +53,14 @@ final class SheetOptionView {
             row.addView(check, checkParams);
         }
 
+        CharSequence moreSuffix = UiLocaleText.localize(context, "，更多选项");
+        CharSequence selectedState = UiLocaleText.localize(context, "已选择");
         ViewCompat.setAccessibilityDelegate(row, new AccessibilityDelegateCompat() {
             @Override public void onInitializeAccessibilityNodeInfo(View host, AccessibilityNodeInfoCompat info) {
                 super.onInitializeAccessibilityNodeInfo(host, info);
                 info.setClassName(Button.class.getName());
-                info.setContentDescription(nested ? label + "，更多选项" : label);
-                if (selected) info.setStateDescription("已选择");
+                info.setContentDescription(nested ? shown + moreSuffix.toString() : shown);
+                if (selected) info.setStateDescription(selectedState);
             }
         });
         return row;

@@ -9,6 +9,7 @@ import android.widget.LinearLayout;
 import androidx.annotation.Nullable;
 import app.msime.android.CommonPhrasesStore;
 import app.msime.android.CommunityRequest;
+import app.msime.android.UiLocaleText;
 import app.msime.android.ViewPolicy;
 
 /**
@@ -48,25 +49,31 @@ public final class PhrasesPage extends ReloadingDetailPage {
         categories.nav("默认展开", null, current.expandedCategory().isEmpty()
             ? "不展开" : current.categoryName(current.expandedCategory()), this::chooseExpandedCategory).help("每次打开键盘常用语面板时使用");
         for (CommonPhrasesStore.Category category : current.categories()) {
-            GroupCard.Row row = categories.nav(category.name(), null, "管理", () -> manageCategory(category));
-            row.view().setContentDescription("管理常用语分类 " + category.name());
+            GroupCard.Row row = categories.nav(UiLocaleText.raw(category.name()), null, "管理", () -> manageCategory(category));
+            row.view().setContentDescription(UiLocaleText.localize(requireContext(), "管理常用语分类 ") + category.name());
         }
         categories.button("添加分类", null, "新建", () -> editCategory(null)).help("最多 6 个分类，名称最多 20 字");
         GroupCard list = GroupCard.add(target, "常用语").help("在键盘「常用语」面板中，点一下即可发送。");
         if (current.phrases().isEmpty()) {
             list.note("还没有常用语。添加以后，在键盘的「常用语」面板里点一下就能发送。");
         }
+        String notePrefix = UiLocaleText.localize(requireContext(), "备注：");
+        String tapEditSuffix = UiLocaleText.localize(requireContext(), "，点按修改");
         for (CommonPhrasesStore.Phrase phrase : current.phrases()) {
-            GroupCard.Row row = list.button(phrase.text(),
-                phrase.note().isEmpty() ? null : "备注：" + phrase.note(), "删除", () -> remove(phrase));
+            GroupCard.Row row = list.button(UiLocaleText.raw(phrase.text()),
+                phrase.note().isEmpty() ? null : UiLocaleText.raw(notePrefix + phrase.note()),
+                "删除", () -> remove(phrase));
             row.setSubtitleMaxLines(2);
             // 点整行修改这一条（#5673）；行尾的「删除」按钮自己响应，不会连带打开修改框。
             ViewPolicy.makeClickable(row.view(), requireContext(), () -> showEditDialog(phrase));
-            row.view().setContentDescription(phrase.text() + (phrase.note().isEmpty() ? "" : "，备注：" + phrase.note()) + "，点按修改");
+            row.view().setContentDescription(phrase.text()
+                + (phrase.note().isEmpty() ? "" : "，" + notePrefix + phrase.note()) + tapEditSuffix);
             if (!current.categories().isEmpty()) {
-                GroupCard.Row category = list.nav("分类", null, current.categoryName(phrase.category()),
+                GroupCard.Row category = list.nav("分类", null,
+                    UiLocaleText.raw(current.categoryName(phrase.category())),
                     () -> chooseCategory(phrase));
-                category.view().setContentDescription("设置常用语分类 " + phrase.text());
+                category.view().setContentDescription(
+                    UiLocaleText.localize(requireContext(), "设置常用语分类 ") + phrase.text());
             }
         }
         if (!current.phrases().isEmpty()) list.help("点一条常用语可以修改。");

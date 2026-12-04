@@ -58,13 +58,14 @@ public final class KeyboardLayoutAdjustView extends FrameLayout {
         super(context);
         this.listener = listener;
         ViewPolicy.setInteractive(this, true);
-        setContentDescription("键盘布局调整；键盘上左右拖动调整按键间距，上下拖动调整行间距");
+        setContentDescription(UiLocaleText.localize(context,
+            "键盘布局调整；键盘上左右拖动调整按键间距，上下拖动调整行间距"));
         ViewPolicy.setBackgroundColor(this, Color.TRANSPARENT);
 
         bar = LayoutPolicy.row(context);
         ViewPolicy.setCenteredVertically(bar);
         LayoutPolicy.setSymmetricPaddingDp(bar, getContext(), 8, 4);
-        bar.setContentDescription("键盘高度调整工具栏");
+        bar.setContentDescription(UiLocaleText.localize(context, "键盘高度调整工具栏"));
         ViewPolicy.setFocusable(bar, true);
         bar.setOnTouchListener((ignored, event) -> handleHeightGesture(event));
         addView(bar, barParams());
@@ -75,12 +76,12 @@ public final class KeyboardLayoutAdjustView extends FrameLayout {
         hint = ViewPolicy.centeredText(context, null, 13);
         KeyboardTypographyPolicy.setKeyTextSize(hint, 13);
         ViewPolicy.setMaxLines(hint, 2);
-        hint.setContentDescription("布局调整说明");
+        hint.setContentDescription(UiLocaleText.localize(context, "布局调整说明"));
         bar.addView(hint, LayoutPolicy.weightedMatchParentParams(1));
 
         voiceShortcut = new Switch(context);
-        voiceShortcut.setText("语音");
-        voiceShortcut.setContentDescription("顶部语音入口");
+        voiceShortcut.setText(UiLocaleText.localize(context, "语音"));
+        voiceShortcut.setContentDescription(UiLocaleText.localize(context, "顶部语音入口"));
         voiceShortcut.setOnCheckedChangeListener((ignored, checked) -> listener.voiceShortcut(checked));
         bar.addView(voiceShortcut, LayoutPolicy.wrapMatchParentParams());
 
@@ -210,8 +211,8 @@ public final class KeyboardLayoutAdjustView extends FrameLayout {
 
     private Button button(String title, String description, Runnable action) {
         Button button = ViewPolicy.newPressButton(getContext());
-        button.setText(title);
-        button.setContentDescription(description);
+        button.setText(UiLocaleText.localize(getContext(), title));
+        button.setContentDescription(UiLocaleText.localize(getContext(), description));
         ViewPolicy.bindClick(button, action);
         return button;
     }
@@ -225,10 +226,11 @@ public final class KeyboardLayoutAdjustView extends FrameLayout {
     }
 
     private void updateHint(String override) {
-        hint.setText(override == null
+        hint.setText(UiLocaleText.localize(getContext(), override == null
             ? "拖把手改高度；键盘左右拖改键距、上下拖改行距"
-            : override);
-        hint.setContentDescription(override == null ? "布局调整说明" : override);
+            : override));
+        hint.setContentDescription(UiLocaleText.localize(getContext(),
+            override == null ? "布局调整说明" : override));
     }
 
     /**
