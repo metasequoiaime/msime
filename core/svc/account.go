@@ -196,6 +196,7 @@ func accountRequestCallWithHost(r *Request, d *Deps, c *wire.Core) []byte {
 	legacyVoiceDelete := request.Directory != nil && request.LegacyDirectory != nil && request.SessionStore == nil && operation.Operation == "voice_delete"
 	legacyDataExport := request.Directory != nil && request.LegacyDirectory != nil && request.SessionStore == nil && operation.Operation == "data_export"
 	legacySharedRequest := request.Directory != nil && request.LegacyDirectory != nil && request.SessionStore == nil && (operation.Operation == "chat" || operation.Operation == "chat_models" || operation.Operation == "translate")
+	legacyDiagnosticsManagement := request.Directory != nil && request.LegacyDirectory != nil && request.SessionStore == nil && (operation.Operation == "diagnostics_state" || operation.Operation == "diagnostics_regenerate_token" || operation.Operation == "diagnostics_delete")
 	if d.Network == nil && request.Directory != nil && request.LegacyDirectory == nil && request.SessionStore == nil && operation.Operation == "feedback" {
 		if _, err := accountPreparedFeedback(request.Action); err != nil {
 			return accountDetailedError(err)
@@ -262,6 +263,13 @@ func accountRequestCallWithHost(r *Request, d *Deps, c *wire.Core) []byte {
 	}
 	if d.Network == nil && legacySharedRequest {
 		if err := accountValidateSharedRequest(request.Action, operation.Operation); err != nil {
+			return accountDetailedError(err)
+		}
+		account.AdoptLegacyAccountSession(*request.LegacyDirectory, *request.Directory)
+		return Err(account.Unavailable.Code(), nil)
+	}
+	if d.Network == nil && legacyDiagnosticsManagement {
+		if err := accountValidateDiagnosticsManagement(request.Action); err != nil {
 			return accountDetailedError(err)
 		}
 		account.AdoptLegacyAccountSession(*request.LegacyDirectory, *request.Directory)
