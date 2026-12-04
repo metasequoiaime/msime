@@ -49,7 +49,8 @@ macOS 两个平台直接给 CMake `CMAKE_OSX_DEPLOYMENT_TARGET=13.0`：ONNX Runt
 
 Windows 要在 Windows 上用 MSVC 编，配方在 `.github/workflows/onnxruntime-minimal.yml`：改了这个目录的 Pull Request 上自动编 x64 和 arm64 两份，作为构建附件上传。在 CI 之外自己编时用同样的参数，有两点要注意：
 
-- 关掉调试信息（`CMAKE_MSVC_DEBUG_INFORMATION_FORMAT=` 留空）。`build.py` 在 MinSizeRel 下也默认 `/Zi`，静态库不带 PDB，`.debug$S` 只是让库变大（x64 从 374 MB 到 111 MB）并让链接它的每个程序报 LNK4099。
+- 关掉调试信息（`CMAKE_MSVC_DEBUG_INFORMATION_FORMAT=` 留空）。`build.py` 在 MinSizeRel 下也默认 `/Zi`，静态库不带 PDB，`.debug$S` 只是让库变大并让链接它的每个程序报 LNK4099。
+- 库的大小随编译器版本变化，链接进程序后的大小基本不变。r3 的 x64 库是 MSVC 19.44（Visual Studio 2022）编的，解压后 111 MB；r4 由 `windows-2025` runner 上的 MSVC 19.52（Visual Studio 2026）编出，编译参数相同、成员一一对应，解压后 374 MB：新编译器为每个目标文件多生成了几倍的 COMDAT 函数节，`.debug$S` 合计只有 140 KB。同一次运行重编的 arm64 库也从 20 MB 涨到 42 MB（gzip 后）。两份库分别和只引用 `OrtGetApiBase` 的 DLL 用 `/OPT:REF /OPT:ICF` 链接，结果是 1,854,464 对 1,857,024 字节，所以安装包不受影响，只是构建时多下载约 30 MB。
 - 两种架构都用静态 CRT（`--enable_msvc_static_runtime`，/MT；arm64 另加 `--arm64`）。`platforms/windows/Build-RustOutputs.ps1` 给所有 Windows 的 host-api 开着 `+crt-static`，安装包因此不需要 Visual C++ 运行库；用动态 CRT（/MD）编的库在那里链接失败（LNK1120）。
 
 ## 用它构建 msime
