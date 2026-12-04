@@ -92,6 +92,9 @@ func communityCall(r *Request, d *Deps) []byte {
 		if isCommunityPluginStoreOperation(operation) {
 			return communityStorePlugin(r, d, request, operation, *request.SessionStore)
 		}
+		if isCandidateStoreRemoteOperation(operation) {
+			return communityStoreCandidateRemote(r, d, request, operation, *request.SessionStore)
+		}
 		if isCommunityResourceReadOperation(operation) {
 			return communityStoreResource(r, d, request.Action, operation, *request.SessionStore)
 		}

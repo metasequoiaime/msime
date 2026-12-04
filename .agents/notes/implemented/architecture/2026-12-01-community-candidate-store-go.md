@@ -4,11 +4,11 @@ Status: implemented
 
 ## Problem
 
-候选皮肤的 Go 账号客户端已经实现列表、详情和预览校验，但移动 `session_store` 请求仍把这些只读社区操作交给 Rust。安装、发布和本地同步仍有文件事务，因此不能与只读查询混在同一迁移片中。
+候选皮肤的 Go 账号客户端已经实现列表、详情、预览和远端修改校验，早期迁移只接管了移动 `session_store` 的只读和远端修改请求。安装、发布和本地同步当时仍有文件事务，暂留 Rust，后续已在[候选皮肤移动会话完整迁到 Go](2026-12-04-community-candidate-store-go.md)中接管。
 
 ## Decision
 
-`session_store` 模式的 `candidate_skin_list`、`candidate_skin_detail`、`candidate_skin_preview`、评分、分类和可见性修改由 Go 通过 `HostSessionStorage` 和 `session_store` wire 原语读取宿主会话，再调用账号客户端。Go 继续使用已有的候选皮肤字段、数量、UUID、图片 MIME、文件头和 base64 大小校验。安装、发布和取消发布继续留在 Rust。
+`session_store` 模式的候选皮肤远端操作由 Go 通过 `HostSessionStorage` 和 `session_store` wire 原语读取宿主会话，再调用账号客户端。Go 继续使用已有的候选皮肤字段、数量、UUID、图片 MIME、文件头和 base64 大小校验。安装、发布、取消发布和同步的文件事务后续也由 Go 路径复用。
 
 ## Alternatives considered
 
@@ -16,7 +16,7 @@ Status: implemented
 
 ## Consequences
 
-移动 Go 设置宿主的候选皮肤浏览和远端修改与桌面共用 Go 的会话生命周期、网络和响应校验，Rust 仍持有本地安装、发布及取消发布操作的会话存储兼容路径。
+移动 Go 设置宿主的候选皮肤浏览、远端修改和文件事务与桌面共用 Go 的会话生命周期、网络和响应校验。
 
 ## Verification
 
