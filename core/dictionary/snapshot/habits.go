@@ -9,6 +9,7 @@ import (
 	"errors"
 	"io"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"msime/core/base/pathtrust"
@@ -51,6 +52,44 @@ var (
 	errHabitsFile        = errors.New("invalid habits file")
 	errHabitsDocument    = errors.New("invalid habits document")
 )
+
+// ExportHabitsFromEngine 写出 Engine 提供的输入习惯 JSON 行，并保留本地备份格式的校验和与原子替换契约。
+func ExportHabitsFromEngine(destination string, stream func(func([]byte) bool) (uint64, error)) (map[string]any, error) {
+	if !pathtrust.IsAbs(destination) {
+		return nil, errHabitsPath
+	}
+	header := []byte(`{"type":"header","format":"` + HabitsFormat + `","version":1}` + "\n")
+	body := make([]byte, 0, len(header))
+	body = append(body, header...)
+	records := 0
+	invalid := false
+	skipped, err := stream(func(line []byte) bool {
+		if len(line) == 0 || len(line) > maxHabitsLineBytes || !habitStorable(line) || records >= maxHabitRecords {
+			invalid = true
+			return false
+		}
+		body = append(body, line...)
+		body = append(body, '\n')
+		records++
+		return true
+	})
+	if err != nil {
+		return nil, errHabitsUnavailable
+	}
+	if invalid {
+		return nil, errHabitsDocument
+	}
+	digest := sha256.Sum256(body)
+	footer := `{"type":"footer","records":` + strconv.Itoa(records) + `,"sha256":"` + hex.EncodeToString(digest[:]) + `"}` + "\n"
+	body = append(body, footer...)
+	if _, err := inspectHabitsReader(bytes.NewReader(body)); err != nil {
+		return nil, err
+	}
+	if err := storage.ReplacePrivateFile(destination, body); err != nil {
+		return nil, errHabitsUnavailable
+	}
+	return map[string]any{"path": destination, "habits": records, "skipped": skipped}, nil
+}
 
 // InspectHabits 完整读一遍 `source`（绝对路径），校验格式、条数和校验和，返回输入习惯的条数。只读，对应 `inspect_learning_habits`。
 func InspectHabits(source string) (int, error) {

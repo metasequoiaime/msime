@@ -490,8 +490,8 @@
    "target_kind": "engine",
    "target": "msime_engine_dictionary_read",
    "abi_group": "G8",
-   "why": "list、browse、export、count 和 learning_count 的业务编排由 Go 持有，经 ABI 1.19–1.22 读取原语访问同一 Engine；不代表整个 dictionary 方法已迁移。入口见 core/svc/dictionary_read.go:40 和 core/svc/dictionary_learning_count.go:9。",
-   "gap": "其他写动作、同步与五笔查码适配器的剩余契约差异仍待迁移。未迁移动作仍经 core/svc/dictionary.go:57。"
+   "why": "list、browse、export、count、learning_count 和 export_habits 的业务编排由 Go 持有，经 ABI 1.19–1.23 读取原语访问同一 Engine；不代表整个 dictionary 方法已迁移。入口见 core/svc/dictionary_read.go:40、core/svc/dictionary_learning_count.go:9 和 core/svc/dictionary_learning_habits.go:10。",
+   "gap": "其他写动作、同步与五笔查码适配器的剩余契约差异仍待迁移。未迁移动作仍经 core/svc/dictionary.go:60。"
   },
   "dictionary_collections": {
    "group": "B",

@@ -18,7 +18,7 @@
 #define MSIME_ENGINE_ABI_MAJOR 1
 
 // ABI 次版本，每次追加加一。调用方可以按 `msime_engine_abi_version()` 判断运行时的库有没有某个后加的函数。
-#define MSIME_ENGINE_ABI_MINOR 22
+#define MSIME_ENGINE_ABI_MINOR 23
 
 // 成功。
 #define MSIME_ENGINE_OK 0
@@ -748,6 +748,11 @@ typedef struct msime_engine_paths {
   struct msime_engine_str dictionaries;
 } msime_engine_paths;
 
+// ABI 1.23 起。Engine 向 Go 交付一行输入习惯 JSON，返回 1 继续，0 停止。
+typedef int32_t (*msime_engine_learning_habit_callback)(void *user_data,
+                                                        const uint8_t *buffer,
+                                                        size_t length);
+
 // ABI 1.5 起。Go 交给 Engine 的快照记录读取回调，返回正的 UTF-8 JSON 字节数，0 表示确认 EOF，负数表示流失败。
 typedef ptrdiff_t (*msime_engine_snapshot_record_callback)(void *user_data,
                                                            uint8_t *buffer,
@@ -1093,6 +1098,16 @@ int32_t msime_engine_dictionary_state_revision(const struct msime_engine_paths *
 int32_t msime_engine_dictionary_learning_count(const struct msime_engine_paths *paths,
                                                uint64_t *count,
                                                int64_t *habits);
+
+// ABI 1.23 起。只读扫描 Engine 的输入习惯表，交给 Go 写入本地备份文件。
+// `skipped` 是日志中不适合写入备份格式的行数，学习表读取失败时整个调用失败。
+//
+// # Safety
+// `paths` 按 `msime_engine_paths` 的 `struct_size` 约定可读，`callback` 在调用期间有效，`skipped` 可写一个 `uint64_t`。
+int32_t msime_engine_dictionary_learning_habits(const struct msime_engine_paths *paths,
+                                                msime_engine_learning_habit_callback callback,
+                                                void *user_data,
+                                                uint64_t *skipped);
 
 // ABI 1.5 起。在新建的 `generation` 目录中从 Go 回调流暂存一整代词库状态。
 // 成功时交回 `{resources,user_data,cache,dictionaries}` JSON，使用 `msime_engine_string_free` 释放。

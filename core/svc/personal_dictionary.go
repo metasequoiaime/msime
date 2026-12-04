@@ -364,6 +364,25 @@ func personalDictionaryRequestCall(r *Request, d *Deps) []byte {
 		}
 		return OK(map[string]any{"count": count, "habits": habits})
 	}
+	if operation.Operation == "export_habits" {
+		if d.DictionaryLearningHabitsEngine == nil {
+			return Err("engine_unavailable", nil)
+		}
+		var action struct {
+			Operation   string `json:"operation"`
+			Destination string `json:"destination"`
+		}
+		if json.Unmarshal(request.Action, &action) != nil || action.Operation != operation.Operation || !pathtrust.IsAbs(action.Destination) {
+			return Err("invalid habits path", nil)
+		}
+		value, err := snapshot.ExportHabitsFromEngine(action.Destination, func(emit func([]byte) bool) (uint64, error) {
+			return d.DictionaryLearningHabitsEngine.DictionaryLearningHabits(request.Options.Resources, request.Options.UserData, request.Options.Cache, request.Options.Dictionaries, emit)
+		})
+		if err != nil {
+			return Err(err.Error(), nil)
+		}
+		return OK(value)
+	}
 	if request.Options.Resources == "" || request.Options.UserData == "" || request.Options.Cache == "" || request.Options.Dictionaries == "" {
 		return Err("invalid dictionary buffer", nil)
 	}
@@ -514,7 +533,7 @@ func personalDictionaryRequestCall(r *Request, d *Deps) []byte {
 
 func personalDictionaryKnownRustOperation(operation string) bool {
 	switch operation {
-	case "browse", "updates", "count", "export_snapshot", "queue_learning_merge", "merge_pending_learning", "inspect_snapshot", "export_habits", "inspect_habits", "queue_habits_merge":
+	case "browse", "updates", "count", "export_snapshot", "queue_learning_merge", "inspect_snapshot", "inspect_habits", "queue_habits_merge":
 		return true
 	default:
 		return false
