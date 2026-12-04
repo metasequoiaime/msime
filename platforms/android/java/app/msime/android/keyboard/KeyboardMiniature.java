@@ -82,6 +82,7 @@ public final class KeyboardMiniature {
     private final float candidateTextPx;
     private final Typeface candidateTypeface;
     private final List<Cell> cells = new ArrayList<>();
+    private final Map<KeyFaceRole, KeyFaceGroup> groups;
     private final List<Rail> rails;
     private final String spaceLabel;
     private final boolean spaceMic;
@@ -122,7 +123,7 @@ public final class KeyboardMiniature {
         }
         KeyFaceDomain sideSymbols = side.isEmpty() ? KeyFaceGroups.ATTACHED_TEXTS : KeyFaceGroups.sideSymbols(side);
         KeyFaceDomain sideCorner = KeyFaceGroups.sideCorner(corner);
-        Map<KeyFaceRole, KeyFaceGroup> groups = new EnumMap<>(KeyFaceRole.class);
+        groups = new EnumMap<>(KeyFaceRole.class);
         for (Key key : keys) {
             KeyFaceGroup group = null;
             if (key.role() != null) {
@@ -153,6 +154,12 @@ public final class KeyboardMiniature {
 
     /** 九键左列的底轨（键盘自己的像素坐标）。 */
     public List<Rail> rails() { return rails; }
+
+    /** 候选行那一条的高（px）：键区从这里开始。 */
+    public int topBand() { return topBand; }
+
+    /** 建出来的键组，按角色（设备检查拿它和真键盘的组比字号）。 */
+    public Map<KeyFaceRole, KeyFaceGroup> groups() { return java.util.Collections.unmodifiableMap(groups); }
 
     /** 按 {@code scale} 缩小后画在 {@code canvas} 的原点。 */
     public void draw(Canvas canvas, float scale) {

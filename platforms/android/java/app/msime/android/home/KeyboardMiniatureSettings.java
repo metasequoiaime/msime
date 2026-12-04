@@ -186,7 +186,15 @@ public record KeyboardMiniatureSettings(int keySpacingTenths, int rowSpacingTent
      */
     public KeyboardMiniature build(Context context, KeyboardSkin skin, KeyLayoutStylesPolicy.Kind kind, boolean eighteen,
             TouchKeyStyle.Row style, List<List<KeyLayoutStylesPolicy.Key>> rows) {
-        Frame frame = frame(context, kind, eighteen);
+        return build(context, skin, kind, eighteen, style, rows, 0);
+    }
+
+    /**
+     * 同上，键盘按 {@code widthPx} 宽排（设备检查拿它和同样宽的真键盘逐键比）；0 表示这台设备竖屏时的屏宽。
+     */
+    public KeyboardMiniature build(Context context, KeyboardSkin skin, KeyLayoutStylesPolicy.Kind kind, boolean eighteen,
+            TouchKeyStyle.Row style, List<List<KeyLayoutStylesPolicy.Key>> rows, int widthPx) {
+        Frame frame = frame(context, kind, eighteen, widthPx);
         boolean tallReturn = kind == KeyLayoutStylesPolicy.Kind.NINE && style == TouchKeyStyle.Row.TALL_RETURN;
         KeyboardMiniatureLayout.Plan plan = KeyboardMiniatureLayout.plan(kind, tallReturn, eighteen, rows, frame.metrics());
         boolean nineKeyShuangpin = selected == KeyboardScheme.NINE_KEY_SHUANGPIN && kind == KeyLayoutStylesPolicy.Kind.NINE;
@@ -209,7 +217,7 @@ public record KeyboardMiniatureSettings(int keySpacingTenths, int rowSpacingTent
         int tallest = 0;
         int width = 1;
         for (KeyLayoutStylesPolicy.Kind kind : kinds) {
-            Frame frame = frame(context, kind, eighteen);
+            Frame frame = frame(context, kind, eighteen, 0);
             boolean nine = kind == KeyLayoutStylesPolicy.Kind.NINE;
             TouchKeyStyle.Row style = nine ? TouchKeyStyle.Row.TALL_RETURN : TouchKeyStyle.Row.STANDARD;
             KeyboardMiniatureLayout.Plan plan = KeyboardMiniatureLayout.plan(kind, nine, eighteen,
@@ -225,11 +233,11 @@ public record KeyboardMiniatureSettings(int keySpacingTenths, int rowSpacingTent
             KeyboardMiniatureLayout.Metrics metrics) { }
 
     /** 键盘的宽是这台设备竖屏时的屏宽，高度调整按窗口夹过（{@link KeyboardHeightPolicy#windowHeightAdjustment}），字体缩放与键盘一样封顶。 */
-    private Frame frame(Context context, KeyLayoutStylesPolicy.Kind kind, boolean eighteen) {
+    private Frame frame(Context context, KeyLayoutStylesPolicy.Kind kind, boolean eighteen, int widthPx) {
         DisplayMetrics metrics = context.getResources().getDisplayMetrics();
         Configuration configuration = context.getResources().getConfiguration();
         float density = metrics.density;
-        int width = Math.min(metrics.widthPixels, metrics.heightPixels);
+        int width = widthPx > 0 ? widthPx : Math.min(metrics.widthPixels, metrics.heightPixels);
         int screenHeightDp = Math.max(configuration.screenWidthDp, configuration.screenHeightDp);
         float fontScale = KeyboardTypographyPolicy.keyboardFontScale(configuration.fontScale);
         int touchLayout = switch (kind) {

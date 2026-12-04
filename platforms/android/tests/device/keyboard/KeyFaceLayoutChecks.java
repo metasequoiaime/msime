@@ -24,6 +24,7 @@ import org.json.JSONObject;
  * <ul>
  * <li>键画上的字都在它的组列出来的内容域里（{@code KeyFaceGroup.strayCount} 不增加）：列表漏了的字要等画上时才补进组，键会在打字中途变小。</li>
  * <li>作用相同的键一样大：角色表里没写明有意宽窄不一（{@code KeyFaceRole.mixedWidths}）的组，最宽和最窄、最高和最矮的键都差不过一成五。全组按最小的键格定字号，差得多时大键上的字显得小。</li>
+ * <li>设置页的键盘缩略图（{@code KeyboardMiniature}）画的就是这副键盘：26 键、14 键、18 键和拼音九键在 411、360、320 dp 宽的字母层空闲时，按同样的设置、同样的宽排出缩略图，每个键帽框都与真键盘上的一个键差不过 1 px，没有对不上的键；同一角色的组字号和图标边长相同。候选行那一条不比：键盘的候选行规则另有改动在进行，缩略图调用同一个函数，跟着变。</li>
  * <li>带提示的键（{@code KeyHintButton} 和它的子类：字母键、九键、底行的句号、文本编辑面板的全选）都在键组里：提示只由键组画，键组之外的键不再有自己的排法，漏放进组的键会丢掉角标和底部提示。整棵输入视图都查，包括建好后藏着的面板。</li>
  * </ul>
  *
@@ -83,6 +84,7 @@ final class KeyFaceLayoutChecks {
                             strays[0] = now;
                             inspect(where);
                             ungrouped(where, holder[0].getChildAt(0));
+                            if (state.equals("空闲")) compareMiniature(where, layout[0], widthDp, holder[0].getChildAt(0));
                         });
                     }
                 }
@@ -180,6 +182,128 @@ final class KeyFaceLayoutChecks {
                     + "，高 " + range[2] + "–" + range[3] + " px ×" + spread[1] + "）");
             }
         }
+    }
+
+    /**
+     * 设置页的键盘缩略图与这副真键盘逐键对照（见类说明）。缩略图按服务此刻的共享偏好读设置（{@code KeyboardMiniatureSettings.read}），按真键盘的宽排；键帽框都换算到键区左上角（真键盘的 {@code keyRows}，缩略图的候选行下沿）。
+     */
+    private void compareMiniature(String where, String layoutName, int widthDp, View root) throws Exception {
+        String kindName = switch (layoutName) {
+            case "26 键" -> "TWENTY_SIX";
+            case "14 键", "18 键" -> "FOURTEEN";
+            case "拼音九键" -> "NINE";
+            default -> null;
+        };
+        if (kindName == null || widthDp < 320) return;
+        boolean eighteen = layoutName.equals("18 键");
+        Context target = test.getTargetContext();
+        ClassLoader loader = target.getClassLoader();
+        JSONObject snapshot = (JSONObject) field(type, "preferencesSnapshot").get(service);
+        JSONObject preferences = snapshot == null ? null : snapshot.optJSONObject("preferences");
+        Class<?> settingsType = loader.loadClass("app.msime.android.home.KeyboardMiniatureSettings");
+        Object settings = settingsType.getMethod("read", Context.class, JSONObject.class).invoke(null, target, preferences);
+        Class<?> policy = loader.loadClass("app.msime.android.home.KeyLayoutStylesPolicy");
+        Class<?> kindType = loader.loadClass("app.msime.android.home.KeyLayoutStylesPolicy$Kind");
+        Class<?> rowType = loader.loadClass("app.msime.android.TouchKeyStyle$Row");
+        Object kind = kindType.getField(kindName).get(null);
+        Object standard = rowType.getField("STANDARD").get(null);
+        Object rows = policy.getMethod("keyboard", kindType, rowType, boolean.class, boolean.class)
+            .invoke(null, kind, standard, false, eighteen);
+        Class<?> skinType = loader.loadClass("app.msime.android.KeyboardSkin");
+        Object miniature = settingsType.getMethod("build", Context.class, skinType, kindType, boolean.class, rowType,
+                List.class, int.class)
+            .invoke(settings, target, field(type, "skin").get(service), kind, eighteen, standard, rows, root.getWidth());
+        int band = (int) miniature.getClass().getMethod("topBand").invoke(miniature);
+
+        // 真键盘上的键：键区（键行和底行）里看得见的按键，按键区左上角换算。
+        View keyRows = (View) field(type, "keyRows").get(service);
+        int[] origin = new int[2];
+        keyRows.getLocationInWindow(origin);
+        Class<?> press = loader.loadClass("app.msime.android.KeyboardPressButton");
+        List<int[]> real = new ArrayList<>();
+        List<String> realNames = new ArrayList<>();
+        collectKeys(root, press, origin, real, realNames);
+        boolean[] matched = new boolean[real.size()];
+        List<?> miniatureKeys = (List<?>) miniature.getClass().getMethod("keys").invoke(miniature);
+        // 一副键盘最少也有二十来个键（拼音九键 20 个，含左列三个符号）：少于 15 个说明缩略图没排出来，对照会空过。
+        if (miniatureKeys.size() < 15) problems.add(where + "：缩略图只排出 " + miniatureKeys.size() + " 个键");
+        int pairs = 0;
+        for (Object key : miniatureKeys) {
+            Class<?> keyType = key.getClass();
+            int left = (int) keyType.getMethod("left").invoke(key);
+            int top = (int) keyType.getMethod("top").invoke(key) - band;
+            int right = (int) keyType.getMethod("right").invoke(key);
+            int bottom = (int) keyType.getMethod("bottom").invoke(key) - band;
+            Object face = keyType.getMethod("face").invoke(key);
+            String name = keyType.getMethod("id").invoke(key) + "「" + face.getClass().getMethod("mainText").invoke(face) + "」";
+            int best = -1;
+            int bestDistance = Integer.MAX_VALUE;
+            for (int index = 0; index < real.size(); index++) {
+                int[] box = real.get(index);
+                int distance = Math.max(Math.max(Math.abs(box[0] - left), Math.abs(box[1] - top)),
+                    Math.max(Math.abs(box[2] - right), Math.abs(box[3] - bottom)));
+                if (distance < bestDistance) {
+                    bestDistance = distance;
+                    best = index;
+                }
+            }
+            if (best >= 0 && bestDistance <= 1) {
+                matched[best] = true;
+                pairs++;
+                continue;
+            }
+            problems.add(where + "：缩略图的 " + name + " [" + left + "," + top + "," + right + "," + bottom
+                + "] 在真键盘上没有对应的键" + (best < 0 ? "" : "（最近的是「" + realNames.get(best) + "」"
+                + java.util.Arrays.toString(real.get(best)) + "）"));
+        }
+        android.util.Log.i("KeyboardMiniatureCheck", where + " matched " + pairs + " of " + miniatureKeys.size()
+            + " miniature keys, keyboard has " + real.size());
+        for (int index = 0; index < real.size(); index++)
+            if (!matched[index]) problems.add(where + "：真键盘的「" + realNames.get(index) + "」"
+                + java.util.Arrays.toString(real.get(index)) + " 在缩略图上没有");
+
+        // 同一角色的组：主标签字号和图标边长相同。
+        Object faces = field(type, "imeKeyFaces").get(service);
+        Map<?, ?> keyboardGroups = (Map<?, ?>) method(faces.getClass(), "groups").invoke(faces);
+        Map<?, ?> miniatureGroups = (Map<?, ?>) miniature.getClass().getMethod("groups").invoke(miniature);
+        for (Map.Entry<?, ?> entry : miniatureGroups.entrySet()) {
+            Object keyboardGroup = keyboardGroups.get(entry.getKey());
+            if (keyboardGroup == null) continue;
+            float[] expected = sizes(keyboardGroup);
+            float[] actual = sizes(entry.getValue());
+            if (expected == null || actual == null) continue;
+            if (Math.abs(expected[0] - actual[0]) > .5f || Math.abs(expected[1] - actual[1]) > .5f)
+                problems.add(where + "：" + entry.getKey() + " 缩略图字号 " + actual[0] + " px、图标 " + actual[1]
+                    + " px，键盘是 " + expected[0] + " px、" + expected[1] + " px");
+        }
+    }
+
+    /** 组此刻的主标签字号和图标边长（px）；还没有参数时为 null。 */
+    private static float[] sizes(Object group) throws Exception {
+        Object params = group.getClass().getMethod("params").invoke(group);
+        if (params == null) return null;
+        Object main = params.getClass().getMethod("main").invoke(params);
+        return new float[] {(float) main.getClass().getMethod("sizePx").invoke(main),
+            (float) params.getClass().getMethod("iconPx").invoke(params)};
+    }
+
+    /** {@code view} 下面看得见的按键，键帽框按 {@code origin}（键区左上角）换算；键区上面的工具栏按钮不算。 */
+    private static void collectKeys(View view, Class<?> press, int[] origin, List<int[]> boxes, List<String> names) {
+        if (view.getVisibility() != View.VISIBLE) return;
+        if (press.isInstance(view) && view.getWidth() > 0 && view.getHeight() > 0) {
+            int[] at = new int[2];
+            view.getLocationInWindow(at);
+            int left = at[0] - origin[0];
+            int top = at[1] - origin[1];
+            if (top >= 0) {
+                boxes.add(new int[] {left, top, left + view.getWidth(), top + view.getHeight()});
+                CharSequence text = view instanceof android.widget.TextView label ? label.getText() : "";
+                names.add(String.valueOf(text));
+            }
+        }
+        if (view instanceof ViewGroup group)
+            for (int index = 0; index < group.getChildCount(); index++)
+                collectKeys(group.getChildAt(index), press, origin, boxes, names);
     }
 
     /** {@code view} 和它下面所有不在键组里的带提示键，每个记一条。 */
