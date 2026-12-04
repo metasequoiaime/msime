@@ -19,6 +19,7 @@ MAIN_VALUES = ANDROID / "res/values/strings.xml"
 MAIN_TW = ANDROID / "res/values-zh-rTW/strings.xml"
 EDITIONS_DIR = ANDROID / "editions"
 CATALOG_JAVA = ANDROID / "java/app/msime/android/ZhTwTextCatalog.java"
+S2T_SELF_MAP = ROOT / "scripts/data/zh-tw-s2t-self-map.txt"
 
 PLACEHOLDER_RE = re.compile(r"%(?:\d+\$)?[-#+ 0,(]*\d*(?:\.\d+)?[a-zA-Z%]")
 CJK_RE = re.compile(r"[\u4e00-\u9fff]")
@@ -61,18 +62,101 @@ def extract_catalog_chars(path: Path) -> tuple[str, str]:
     return read_const("SIMPLIFIED_CHARS"), read_const("TRADITIONAL_CHARS")
 
 
-def check_tw_text(path: Path, key: str, value: str, simplified_set: set[str], errors: list[str]) -> None:
+def load_s2t_self_map(path: Path) -> set[str]:
+    """OpenCC s2t 無簡繁差異的字元（見資料檔開頭的來源與產生方式）。"""
+    chars: set[str] = set()
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if len(line) != 1:
+            raise AssertionError(f"{path.relative_to(ROOT)}: 每行必須剛好一個字元：{line!r}")
+        chars.add(line)
+    if not chars:
+        raise AssertionError(f"{path.relative_to(ROOT)}: 沒有任何字元")
+    return chars
+
+
+def check_tw_text(
+    path: Path,
+    key: str,
+    value: str,
+    simplified_map: dict[str, str],
+    s2t_self_map: set[str],
+    errors: list[str],
+) -> None:
     rel = path.relative_to(ROOT)
-    # 檢查簡體字殘留（排除正簡同形或台灣標準寫法，如「台」「群」「里」等非純簡體字；
-    # SIMPLIFIED_CHARS 皆為實際有異體轉換的來源字元，先排除少數雙向同形字）
-    ambiguous_ok = {"复", "干", "系", "制", "折", "注", "游", "面", "只", "才", "表", "回", "合", "向", "板", "清", "台", "里", "后", "发", "并", "周", "志", "松", "准", "划", "冲", "余", "范", "历", "钟", "尽", "当", "着", "须", "据", "联", "启", "链", "账", "点", "线", "为"}
-    strict_simplified = simplified_set - ambiguous_ok
-    bad_chars = sorted({ch for ch in value if ch in strict_simplified})
+    # 簡體殘留判定需同時滿足兩個有依據的條件：
+    # 1. 專案字表（ZhTwTextCatalog）把該字對應到不同的繁體字；
+    # 2. OpenCC s2t 也把該字轉成不同字（s2t_self_map 列出無差異的字）。
+    # 不再使用手寫白名單。
+    bad_chars = sorted(
+        {
+            ch
+            for ch in value
+            if ch in simplified_map and simplified_map[ch] != ch and ch not in s2t_self_map
+        }
+    )
     if bad_chars:
         errors.append(f"{rel} [{key}] 含簡體字元殘留：{''.join(bad_chars)} -> {value}")
     for term in BANNED_TW_TERMS:
         if term in value:
             errors.append(f"{rel} [{key}] 含大陸用語「{term}」 -> {value}")
+
+
+# 前一版腳本的手寫白名單，僅保留在 fixture 中用來示範行為差異，不參與實際檢查。
+LEGACY_AMBIGUOUS_OK = {"复", "干", "系", "制", "折", "注", "游", "面", "只", "才", "表", "回", "合", "向", "板", "清", "台", "里", "后", "发", "并", "周", "志", "松", "准", "划", "冲", "余", "范", "历", "钟", "尽", "当", "着", "须", "据", "联", "启", "链", "账", "点", "线", "为"}
+
+# (字元, 新規則是否應判定為簡體殘留, 說明)
+FIXTURE_CASES = [
+    ("准", True, "舊規則漏（白名單放行），新規則抓"),
+    ("里", True, "舊規則漏（白名單放行），新規則抓"),
+    ("后", True, "舊規則漏（白名單放行），新規則抓"),
+    ("棱", False, "舊規則誤報，新規則不報（OpenCC s2t 無差異）"),
+    ("周", False, "台灣標準寫法，不應誤報"),
+    ("志", False, "台灣標準寫法，不應誤報"),
+    ("松", False, "台灣標準寫法，不應誤報"),
+    ("着", False, "台灣標準寫法，不應誤報"),
+    ("台", False, "台灣標準寫法，不應誤報"),
+    ("裡", False, "台灣標準寫法，不應誤報"),
+    ("著", False, "台灣標準寫法，不應誤報"),
+]
+
+
+def legacy_is_simplified(ch: str, simplified_map: dict[str, str]) -> bool:
+    return ch in simplified_map and simplified_map[ch] != ch and ch not in LEGACY_AMBIGUOUS_OK
+
+
+def is_simplified(ch: str, simplified_map: dict[str, str], s2t_self_map: set[str]) -> bool:
+    return ch in simplified_map and simplified_map[ch] != ch and ch not in s2t_self_map
+
+
+def run_simplified_fixture(simplified_map: dict[str, str], s2t_self_map: set[str]) -> list[str]:
+    errors: list[str] = []
+    missed_by_legacy = 0
+    caught_by_new = 0
+    flagged_by_legacy = 0
+    cleared_by_new = 0
+    print("fixture: simplified detection (legacy whitelist vs catalog+OpenCC evidence)")
+    for ch, expected, note in FIXTURE_CASES:
+        legacy = legacy_is_simplified(ch, simplified_map)
+        new = is_simplified(ch, simplified_map, s2t_self_map)
+        if not legacy and new:
+            missed_by_legacy += 1
+            caught_by_new += 1
+        if legacy and not new:
+            flagged_by_legacy += 1
+            cleared_by_new += 1
+        status = "ok" if new == expected else "FAIL"
+        print(f"  {ch}  legacy={'flag' if legacy else 'miss':4s} new={'flag' if new else 'miss':4s} "
+              f"expected={'flag' if expected else 'miss':4s} {status}  ({note})")
+        if new != expected:
+            errors.append(f"fixture [{ch}] 新規則結果不符預期（expected={expected} new={new}）")
+    print(
+        f"  fixture summary: legacy missed {missed_by_legacy} / new caught {caught_by_new}; "
+        f"legacy false-positive {flagged_by_legacy} / new cleared {cleared_by_new}"
+    )
+    return errors
 
 
 def main() -> None:
@@ -91,7 +175,10 @@ def main() -> None:
         )
     if len(set(simp_chars)) != len(simp_chars):
         errors.append(f"{CATALOG_JAVA.relative_to(ROOT)}: SIMPLIFIED_CHARS 含重複字元")
-    simplified_set = set(simp_chars)
+    simplified_map = dict(zip(simp_chars, trad_chars))
+    if not S2T_SELF_MAP.is_file():
+        sys.exit(f"缺少 {S2T_SELF_MAP.relative_to(ROOT)}")
+    s2t_self_map = load_s2t_self_map(S2T_SELF_MAP)
 
     # 1. 主資源 values/strings.xml 與 values-zh-rTW/strings.xml
     if not MAIN_TW.is_file():
@@ -116,7 +203,7 @@ def main() -> None:
                 f"{MAIN_TW.relative_to(ROOT)} [{key}] 預留位置不一致："
                 f"base={PLACEHOLDER_RE.findall(base_val)} tw={PLACEHOLDER_RE.findall(tw_val)}"
             )
-        check_tw_text(MAIN_TW, key, tw_val, simplified_set, errors)
+        check_tw_text(MAIN_TW, key, tw_val, simplified_map, s2t_self_map, errors)
 
     # 2. 各子版本 editions/*/res/values-zh-rTW/strings.xml
     edition_count = 0
@@ -136,7 +223,7 @@ def main() -> None:
                 f"missing={sorted(eb_keys - et_keys)} extra={sorted(et_keys - eb_keys)}"
             )
         for key, (val, _) in et.items():
-            check_tw_text(edition_tw, key, val, simplified_set, errors)
+            check_tw_text(edition_tw, key, val, simplified_map, s2t_self_map, errors)
 
     # 3. layout / menu XML 不可含硬編碼中文屬性
     for folder in (ANDROID / "res/layout", ANDROID / "res/menu"):
@@ -149,6 +236,10 @@ def main() -> None:
                     errors.append(
                         f"{xml_file.relative_to(ROOT)}:{line_no}: 發現硬編碼中文屬性，請抽離至 strings.xml：{line.strip()}"
                     )
+
+    # 4. fixture：舊規則（手寫白名單）與新規則（字表＋OpenCC 證據）的行為差異
+    fixture_errors = run_simplified_fixture(simplified_map, s2t_self_map)
+    errors.extend(fixture_errors)
 
     if errors:
         for err in errors:
