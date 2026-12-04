@@ -89,6 +89,9 @@ func communityCall(r *Request, d *Deps) []byte {
 		return Err("community_invalid", nil)
 	}
 	if request.SessionStore != nil {
+		if isCommunityPluginStoreOperation(operation) {
+			return communityStorePlugin(r, d, request, operation, *request.SessionStore)
+		}
 		if isCommunityResourceReadOperation(operation) {
 			return communityStoreResource(r, d, request.Action, operation, *request.SessionStore)
 		}
