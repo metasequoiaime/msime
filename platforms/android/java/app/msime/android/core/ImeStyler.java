@@ -302,29 +302,14 @@ final class ImeStyler {
         boolean action = face == KeyboardKeyRole.ACCENT;
         boolean confirm = face == KeyboardKeyRole.RETURN;
         boolean tile = face == KeyboardKeyRole.TILE;
-        String background = confirm ? target.returnBackground()
-            : tile ? (selected ? target.accentSoft() : target.keyBackground())
-            : selected ? target.accent()
-            : action ? target.functionBackground() : target.keyBackground();
-        String foreground = confirm ? target.returnForeground()
-            : tile ? (selected ? target.accentText() : target.keyForeground())
-            : selected ? target.onAccent()
-            : action ? target.functionForeground() : target.keyForeground();
+        String background = KeyCaps.background(target, face, selected);
+        String foreground = KeyCaps.foreground(target, face, selected);
         float density = DimensionPolicy.density(s);
         KeyboardPressButton press = button instanceof KeyboardPressButton key ? key : null;
         // 键帽完全由皮肤、角色、选中状态和密度决定；这几项都没变就留着现在这块，不再每次 render 换一个一样的新 Drawable 让整块键盘重画。
         if (press == null || !press.keepsFace(target, role, selected, density)) {
-            if (target.designed()) {
-                ViewPolicy.setBackground(button, new KeyboardSkinKeyDrawable(target,
-                    color(background), selected || action || confirm, density));
-            } else {
-                GradientDrawable drawable = DrawablePolicy.rounded(color(background),
-                    s.pixels(tile ? MoreToolsLayout.TILE_RADIUS_DP : target.cornerRadius()));
-                int borderWidth = s.pixels(target.borderWidth());
-                if (borderWidth > 0)
-                    drawable.setStroke(borderWidth, color(target.borderColor()));
-                ViewPolicy.setBackground(button, drawable);
-            }
+            ViewPolicy.setBackground(button, KeyCaps.drawable(target, color(background), selected || action || confirm,
+                tile ? MoreToolsLayout.TILE_RADIUS_DP : target.cornerRadius(), density));
             if (press != null) press.rememberFace(target, role, selected, density);
         }
         ViewPolicy.setTextColor(button, color(foreground));
@@ -359,17 +344,7 @@ final class ImeStyler {
         // 记忆键帽时按「开着」当作 KEY 角色，免得开关切换后沿用旧的那块底图。
         KeyboardKeyRole remembered = on ? KeyboardKeyRole.KEY : KeyboardKeyRole.ACCENT;
         if (!key.keepsFace(target, remembered, false, density)) {
-            if (target.designed()) {
-                ViewPolicy.setBackground(key, new KeyboardSkinKeyDrawable(target,
-                    color(background), !on, density));
-            } else {
-                GradientDrawable drawable = DrawablePolicy.rounded(color(background),
-                    s.pixels(target.cornerRadius()));
-                int borderWidth = s.pixels(target.borderWidth());
-                if (borderWidth > 0)
-                    drawable.setStroke(borderWidth, color(target.borderColor()));
-                ViewPolicy.setBackground(key, drawable);
-            }
+            ViewPolicy.setBackground(key, KeyCaps.drawable(target, color(background), !on, target.cornerRadius(), density));
             key.rememberFace(target, remembered, false, density);
         }
         ViewPolicy.setTextColor(key, color(foreground));
