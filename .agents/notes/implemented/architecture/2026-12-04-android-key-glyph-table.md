@@ -68,7 +68,7 @@ Status: implemented
 ## Consequences
 
 - 看得出的变化：#+= 层的全角标点、拼音九键和笔画右列的「！」、日语九键的「、」和「（）」键、底行的「。」按墨迹居中；符号栏的 @ # & _ | ~ 和引号、底行逗号键的半角 , . 回到它们在一行字里的高度；底行句号键和注音九键逗号句号去掉参照字后，字号可能变。
-- 换系统语言后同一个键一样大、标点落在同一处（设备上逐个语言比较键组的大小）。
+- 换系统语言后同一个键一样大、标点落在同一处（JVM 用简体、繁体两种字形的假字体逐个模板核对）。
 - 新的键面模板只选基线锚点；新的标点在语言表里加一行就跟着字形表走。
 - 字母键角标里的全角标点（？！（）、…… 等）落在数字角标的位置上，不再往里缩。
 - 符号面板的「，」「。」「、」放大 1.3 倍，弯引号回到字体里的高度，……、—— 按墨迹居中；按键气泡和日语九键滑动提示里的全角标点按墨迹居中（「，」「。」「、」放大）。
@@ -76,6 +76,6 @@ Status: implemented
 ## Verification
 
 - JVM：`KeyGlyphsSmoke` 按语言表核对每个全角标点的放法、弯引号和半角 ASCII 共用基线、小标点和声调放大往下挪、多个码位的规则，以及码位区段与符号面板只差弯引号和片假名中点；`KeyFaceSolverSmoke.localeVariants` 用简体、繁体两种标点字形的假字体，对每个模板核对两种字形下字号、基线和每个全角标点的墨迹中点相同，`glyphCentring` 核对 `EM` 的中线不随内容域变；`KeyFaceTemplatesSmoke` 核对每个模板的基线锚点；`check-host.sh` 全部通过。
-- 设备（模拟器 API 35）：`smoke.sh --key-faces`；`KeyFaceGroupChecks` 对符号栏、#+= 层、底行逗号和句号核对按字形表居中的字画出来的墨迹中点（容差 `inkTolerance`），@ 不居中；`KeyFaceLocaleChecks` 在 zh-CN、zh-TW 下比较中文键盘每个组的大小。
+- 设备（模拟器 API 35）：`smoke.sh --key-faces`；`KeyFaceGroupChecks` 对符号栏、#+= 层、底行逗号和句号核对按字形表居中的字画出来的墨迹中点（容差 `inkTolerance`），@ 不居中；`KeyFaceLocaleChecks` 核对键组拿到整份语言列表、换语言不重建键行也换了画笔。
 - 键组之外：`GlyphLabelSmoke` 核对气泡和滑动提示的放字算术；`SymbolPanelLayoutDeviceSmoke` 核对面板上「，」放大 1.3 倍、「？」原大、「“」不套居中跨度；`KeyFaceGroupChecks` 在 zh-CN、zh-TW 下把按键气泡离屏画出来，核对「，」「？」的墨迹中点。
 - 右上角：`KeyFaceSolverSmoke.cornerMarks` 核对角标里按墨迹居中的字按放在数字位置上的墨迹量、数字和半角照旧；`KeyFaceGroupChecks` 核对字母键「（」角标的墨迹中点落在「0」的位置上。

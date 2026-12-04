@@ -38,7 +38,7 @@ final class KeyFaceGroupChecks {
     }
 
     /**
-     * 跑这些检查的两份语言列表：简体、繁体手机上全角标点 ，。、：；？！ 是两种字形（ja-JP、ko-KR 的标点不出这两种之外，英文同简体，见 {@link KeyFaceLocaleChecks}），字体缩放 1 和 2 各跟这两种跑一遍。经配置上下文设语言列表，不改进程的默认值。
+     * 跑这些检查的两份语言列表：简体、繁体手机上全角标点 ，。、：；？！ 是两种字形（ja-JP、ko-KR 的标点不出这两种之外，英文同简体，2026-11-29 在模拟器上量过），字体缩放 1 和 2 各跟这两种跑一遍。经配置上下文设语言列表，不改进程的默认值。
      */
     private static final String[] MARK_LOCALES = {"zh-CN", "zh-TW"};
 
