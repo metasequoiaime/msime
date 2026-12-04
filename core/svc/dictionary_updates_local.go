@@ -110,7 +110,21 @@ func dictionaryUpdatesLocalCall(optionsRaw, actionRaw []byte, deps ...*Deps) ([]
 	if action.Command == "automatic" && !dictionaryUpdateAutomaticDue(status, uint64(time.Now().Unix())) {
 		return OK(status), true
 	}
-	if (action.Command == "automatic" || action.Command == "check") && len(deps) > 0 && deps[0] != nil && deps[0].Network != nil {
+	if action.Command == "automatic" && len(deps) > 0 && deps[0] != nil && deps[0].Network != nil {
+		baseline, baselineErr := options.edition().ResourceSet()
+		if baselineErr != nil {
+			return Err("dictionary_update_invalid", nil), true
+		}
+		updateContext := dictionaryUpdateContext(*options.PreferencesDirectory, options, baseline)
+		status.Phase = "checking"
+		status.CheckedAt = uint64(time.Now().Unix())
+		if err := dictionaryWriteUpdateStatus(root, status); err != nil {
+			return Err("dictionary_update_storage", nil), true
+		}
+		go dictionaryRunAutomaticUpdate(updateContext, deps[0].Network)
+		return OK(status), true
+	}
+	if action.Command == "check" && len(deps) > 0 && deps[0] != nil && deps[0].Network != nil {
 		client, err := deps[0].Network.Client(netx.Profile{Endpoint: "https://api.github.com", UserAgent: "msime-dictionary-updater", TotalTimeout: 60 * time.Second, ConnectTimeout: 15 * time.Second, ReadIdleTimeout: 60 * time.Second, HTTPSOnly: true, RedirectLimit: 0})
 		if err == nil {
 			defer client.Close()
@@ -140,7 +154,7 @@ func dictionaryUpdatesLocalCall(optionsRaw, actionRaw []byte, deps ...*Deps) ([]
 				for _, group := range onDemand {
 					onDemandNames = append(onDemandNames, group...)
 				}
-				result, checkErr := resources.CheckDictionaryUpdate(context.Background(), resources.DictionaryUpdateContext{StateRoot: *options.PreferencesDirectory, Resources: options.Resources, Baseline: baseline, Languages: languages, Format: 1, OnDemand: onDemandNames, Fetch: fetch}, action.Command == "automatic")
+				result, checkErr := resources.CheckDictionaryUpdate(context.Background(), resources.DictionaryUpdateContext{StateRoot: *options.PreferencesDirectory, Resources: options.Resources, Baseline: baseline, Languages: languages, Format: 1, OnDemand: onDemandNames, Fetch: fetch}, false)
 				if checkErr == nil {
 					return OK(result), true
 				}
@@ -152,6 +166,43 @@ func dictionaryUpdatesLocalCall(optionsRaw, actionRaw []byte, deps ...*Deps) ([]
 		return nil, false
 	}
 	return OK(status), true
+}
+
+func dictionaryUpdateContext(state string, options dictionaryHostOptions, baseline resources.ResourceSet) resources.DictionaryUpdateContext {
+	languages := ""
+	if options.LanguageDictionaries != nil {
+		languages = *options.LanguageDictionaries
+	}
+	onDemand := resources.OnDemandArtifacts(resources.RustTargetOS(runtime.GOOS))
+	var names []string
+	for _, group := range onDemand {
+		names = append(names, group...)
+	}
+	return resources.DictionaryUpdateContext{StateRoot: state, Resources: options.Resources, Baseline: baseline, Languages: languages, Format: 1, OnDemand: names}
+}
+
+func dictionaryRunAutomaticUpdate(update resources.DictionaryUpdateContext, network *netx.Service) {
+	client, err := network.Client(netx.Profile{Endpoint: "https://api.github.com", UserAgent: "msime-dictionary-updater", TotalTimeout: 60 * time.Second, ConnectTimeout: 15 * time.Second, ReadIdleTimeout: 60 * time.Second, HTTPSOnly: true, RedirectLimit: 0})
+	if err != nil {
+		return
+	}
+	defer client.Close()
+	update.Fetch = func(ctx context.Context, url string) (io.ReadCloser, error) {
+		req, requestErr := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+		if requestErr != nil {
+			return nil, requestErr
+		}
+		response, requestErr := client.Do(req)
+		if requestErr != nil {
+			return nil, requestErr
+		}
+		if response.StatusCode < 200 || response.StatusCode >= 300 {
+			response.Body.Close()
+			return nil, errors.New("http status")
+		}
+		return response.Body, nil
+	}
+	_, _ = resources.CheckDictionaryUpdate(context.Background(), update, true)
 }
 
 func dictionaryUpdateAutomaticDue(status dictionaryUpdateStatus, now uint64) bool {
