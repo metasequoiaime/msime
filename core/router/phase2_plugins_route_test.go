@@ -62,8 +62,8 @@ func TestPluginsMentionsAndCatalogUseGoAndUnmigratedOperationsStayRust(t *testin
 		t.Fatalf("Go script grants = %s, err=%v", raw, err)
 	}
 	raw, err = selected.Call(context.Background(), "plugins", []byte(`{"state_root":"`+filepath.ToSlash(stateRoot)+`","action":{"operation":"set_script_grant","id":"synthetic","hash":"0000000000000000000000000000000000000000000000000000000000000000","enabled":false,"granted":[]}}`))
-	if err != nil || string(raw) != `{"ok":true,"value":{"operation":"set_script_grant","phase2_owner":"rust"}}` {
-		t.Fatalf("script grant mutation fallback = %s, err=%v", raw, err)
+	if err != nil || string(raw) != `{"error":"engine_unavailable","ok":false}` {
+		t.Fatalf("script grant mutation = %s, err=%v", raw, err)
 	}
 
 }

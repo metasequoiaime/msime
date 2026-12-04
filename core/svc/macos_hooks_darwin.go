@@ -9,6 +9,7 @@ import (
 	"sync"
 
 	"msime/core/base/pathtrust"
+	"msime/core/base/sjson"
 	"msime/core/edition"
 	"msime/core/platform/macos"
 	"msime/core/router"
@@ -46,6 +47,8 @@ var macosHooksInBundle = sync.OnceValue(macos.RunningFromAppBundle)
 type macosHooksHost struct {
 	// rust calls the Rust core directly; nil before RouterOptions set it.
 	rust func() router.Caller
+	// syncGo runs the shared Go dictionary sync boundary. It is set for real hosts and nil only in tests that exercise the legacy forwarding seam.
+	syncGo func(*Request) []byte
 	// params is what settings_host.init recorded.
 	params func() (HostParams, bool)
 	// bundleEdition is the edition this process's bundle declares.
@@ -61,6 +64,7 @@ type macosHooksHost struct {
 func macosHooksNewHost(d *Deps) *macosHooksHost {
 	h := &macosHooksHost{
 		rust:          func() router.Caller { return d.Rust },
+		syncGo:        func(r *Request) []byte { return macosHooksDictionarySyncGo(r, d) },
 		params:        d.HostParams,
 		bundleEdition: edition.OfMacosBundle,
 	}
@@ -69,6 +73,27 @@ func macosHooksNewHost(d *Deps) *macosHooksHost {
 		h.postWake = macos.PostDictionaryMaintenance
 	}
 	return h
+}
+
+func macosHooksDictionarySyncGo(r *Request, d *Deps) []byte {
+	object, ok := macosHooksParamsObject(r.Params)
+	if !ok {
+		return Err("invalid_dictionary_sync", nil)
+	}
+	path, ok := object["host_options"].(string)
+	if !ok {
+		return Err("invalid_dictionary_sync", nil)
+	}
+	document, ok := ReadHostOptions(path)
+	if !ok {
+		return Err("storage", nil)
+	}
+	object["host_options"] = document
+	params, err := sjson.Marshal(object)
+	if err != nil {
+		return Err("invalid_dictionary_sync", nil)
+	}
+	return dictionarySyncBoundary(&Request{Ctx: r.Ctx, Method: "dictionary_sync", Params: params, Job: r.Job}, d)
 }
 
 // macosHooksRegister registers dictionary.sync, described as the Rust override describes it (macos_quiesce.rs:24-45, with DICTIONARY_SYNC_ARGS of dictionary.rs:247-258).
@@ -174,10 +199,6 @@ func (h *macosHooksHost) sync(r *Request) []byte {
 
 // forward calls the Rust method of the same name with the same params and answers what it answers; while it runs, the lease below userData, when there is one to watch and this process may post, is read and the input method woken once it is live.
 func (h *macosHooksHost) forward(r *Request, userData string) []byte {
-	rust := h.rust()
-	if rust == nil {
-		return Err(wire.CodeHostUnavailable, nil)
-	}
 	var watching sync.WaitGroup
 	ctx, stop := context.WithCancel(r.Ctx)
 	if userData != "" && h.postWake != nil {
@@ -187,7 +208,17 @@ func (h *macosHooksHost) forward(r *Request, userData string) []byte {
 			h.watch.WatchQuiesceLease(ctx, userData, h.wake)
 		}()
 	}
-	envelope, err := rust.Call(r.Ctx, r.Method, r.Params)
+	var envelope []byte
+	var err error
+	if h.syncGo != nil {
+		envelope = h.syncGo(r)
+	} else if rust := h.rust(); rust != nil {
+		envelope, err = rust.Call(r.Ctx, r.Method, r.Params)
+	} else {
+		stop()
+		watching.Wait()
+		return Err(wire.CodeHostUnavailable, nil)
+	}
 	stop()
 	watching.Wait()
 	if err != nil {
