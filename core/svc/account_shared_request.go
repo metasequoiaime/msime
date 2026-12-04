@@ -139,3 +139,64 @@ func accountSharedRequestCall(r *Request, d *Deps, request accountRequest, opera
 	}
 	return OK(result)
 }
+
+func accountSharedRequestStoreCall(r *Request, d *Deps, raw []byte, store uint64, operation string) []byte {
+	if err := accountValidateSharedRequest(raw, operation); err != nil {
+		return accountDetailedError(err)
+	}
+	api, signedIn, anonymous, _, err := newHostSessionPair(r.Ctx, d, store)
+	if err != nil {
+		return accountDetailedError(err)
+	}
+	defer api.Close()
+	var perform func(*account.BackendClient, string) (any, error)
+	switch operation {
+	case "chat":
+		var action accountSharedChatAction
+		if serde.Parse(raw, &action) != nil {
+			return Err(account.Invalid.Code(), nil)
+		}
+		perform = func(client *account.BackendClient, token string) (any, error) {
+			content, callErr := client.ChatDetailed(r.Ctx, action.Messages, action.Model, token)
+			return map[string]string{"content": content}, callErr
+		}
+	case "chat_models":
+		perform = func(client *account.BackendClient, token string) (any, error) {
+			models, callErr := client.ChatModelsDetailed(r.Ctx, token)
+			return map[string]any{"data": models.Data, "defaultModel": models.DefaultModel}, callErr
+		}
+	case "translate":
+		var action accountSharedTranslateAction
+		if serde.Parse(raw, &action) != nil {
+			return Err(account.Invalid.Code(), nil)
+		}
+		timeout := uint64(10000)
+		if action.TimeoutMS != nil {
+			timeout = *action.TimeoutMS
+		}
+		translation := account.TranslateRequest{Texts: action.Texts, SourceLang: action.SourceLang, TargetLang: action.TargetLang}
+		perform = func(client *account.BackendClient, token string) (any, error) {
+			return client.Translate(r.Ctx, translation, time.Duration(timeout)*time.Millisecond, token)
+		}
+	default:
+		return Err(account.Invalid.Code(), nil)
+	}
+	value, access, err := account.WithSharedAccessToken(r.Ctx, signedIn, anonymous, nil, perform)
+	if err != nil {
+		return accountDetailedError(err)
+	}
+	if operation != "translate" {
+		session := signedIn
+		if access.Anonymous {
+			session = anonymous
+		}
+		user, statusErr := session.Status()
+		if statusErr != nil {
+			return accountDetailedError(statusErr)
+		}
+		if user == nil || user.ID != access.UserID {
+			return accountDetailedError(account.Cancelled)
+		}
+	}
+	return OK(value)
+}

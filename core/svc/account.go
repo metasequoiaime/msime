@@ -443,6 +443,9 @@ func accountRequestCallWithHost(r *Request, d *Deps, c *wire.Core) []byte {
 	if request.SessionStore != nil && operation.Operation == "voice_delete" {
 		return accountVoiceDeleteStoreCall(r, d, request.Action, *request.SessionStore)
 	}
+	if request.SessionStore != nil && (operation.Operation == "chat" || operation.Operation == "chat_models" || operation.Operation == "translate") {
+		return accountSharedRequestStoreCall(r, d, request.Action, *request.SessionStore, operation.Operation)
+	}
 	if request.SessionStore != nil && operation.Operation == "request_code" {
 		return accountRequestCodeStoreCall(r, d, request.Action, *request.SessionStore)
 	}
