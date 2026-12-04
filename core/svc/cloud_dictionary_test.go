@@ -121,6 +121,20 @@ func TestCloudDictionarySessionStoreRestoreCancelIsUnavailableWithoutRustFallbac
 	}
 }
 
+func TestCloudDictionarySessionStoreSnapshotQueueNeedsGoProcessorWithoutRustFallback(t *testing.T) {
+	fallback := &remainingRustFake{}
+	for _, operation := range []string{"snapshot_preview", "snapshot_enqueue"} {
+		got := cloudDictionary(&Request{
+			Ctx:    context.Background(),
+			Method: "cloud_dictionary",
+			Params: []byte(`{"session_store":7,"action":{"operation":"` + operation + `"}}`),
+		}, &Deps{Rust: fallback}, newCloudSnapshotApplications())
+		if string(got) != `{"error":"snapshot_unavailable","ok":false}` || fallback.called("cloud_dictionary") {
+			t.Fatalf("%s = %s, rust=%v", operation, got, fallback.called("cloud_dictionary"))
+		}
+	}
+}
+
 func TestCloudDictionarySessionStoreNativeRestoreIsUnavailableWithoutRustFallback(t *testing.T) {
 	fake := &remainingRustFake{}
 	got := cloudDictionary(&Request{Ctx: context.Background(), Method: "cloud_dictionary", Params: []byte(`{"session_store":7,"action":{"operation":"snapshot_restore_native","token":"synthetic-token"}}`)}, &Deps{Rust: fake}, newCloudSnapshotApplications())
