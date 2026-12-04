@@ -3410,7 +3410,7 @@ int main(int argc, char **argv)
 
         // 英文候选的中文释义也跟随繁体输出和所选变体转换。
         appearance.traditionalOutput = YES;
-        appearance.traditionalChineseVariant = 0;
+        [appearance applySharedInputPreferences:@{@"traditional_chinese_variant": @"s2t"}];
         wideView[@"script_conversion"] = @YES;
         wideView[@"candidates"] = @[@{ @"text": @"apple", @"translation": @"苹果", @"highlighted": @YES }];
         [controller setValue:[wideView copy] forKey:@"view"];
