@@ -6,7 +6,6 @@ import app.msime.android.KeyFaceSlot;
 import app.msime.android.KeyFaceSolver;
 import app.msime.android.KeyFaceTemplate;
 import app.msime.android.KeyFaceTemplates;
-import app.msime.android.KeyHintButton;
 import app.msime.android.TextEditPanelModel;
 import java.util.EnumMap;
 import java.util.List;
@@ -56,10 +55,10 @@ public final class TextEditSelectAllKeyFaceSmoke {
 
         // 字号固定：键再高也不放大，跟随键盘的字体缩放。
         KeyFaceParams tall = solve(74, 120);
-        check(tall.main().sizePx() == 16 && tall.topRight().sizePx() == KeyHintButton.CORNER_HINT_SP,
+        check(tall.main().sizePx() == 16 && tall.topRight().sizePx() == KeyFaceTemplates.CORNER_SP,
             "高键上仍是 16 sp 和角标字号：" + tall.main().sizePx() + " " + tall.topRight().sizePx());
-        check(wide.main().sizePx() == 16 && near(wide.topRight().insetXPx(), KeyHintButton.CORNER_HINT_RIGHT_DP)
-            && near(wide.topRight().insetPx(), KeyHintButton.CORNER_HINT_TOP_DP), "角标离上边、右边与字母键角标相同");
+        check(wide.main().sizePx() == 16 && near(wide.topRight().insetXPx(), KeyFaceTemplates.CORNER_RIGHT_DP)
+            && near(wide.topRight().insetPx(), KeyFaceTemplates.CORNER_TOP_DP), "角标离上边、右边与字母键角标相同");
         KeyFaceParams scaled = solve(165, 50, new KeyFaceEnvironment(1f, 1.15f));
         check(near(scaled.main().sizePx(), 16 * 1.15f), "主标签跟随键盘的字体缩放");
         System.out.println("TextEditSelectAllKeyFaceSmoke passed");

@@ -192,7 +192,7 @@ public final class SpaceKeyFace extends KeyboardPressButton {
         }
     }
 
-    /** 数字页键面：居中画 ␣（本键文字色）；开着长按空格语音时在右上角画小麦克风，颜色与透明度同 {@link NineKeyDigitButton} 的角标数字，位置与九键角标数字（{@link KeyHintButton#CORNER_HINT_TOP_DP}、{@link KeyHintButton#CORNER_HINT_RIGHT_DP}）对齐。 */
+    /** 数字页键面：居中画 ␣（本键文字色）；开着长按空格语音时在右上角画小麦克风，颜色与透明度同 {@link NineKeyDigitButton} 的角标数字，位置与九键角标数字（{@link KeyFaceTemplates#CORNER_TOP_DP}、{@link KeyFaceTemplates#CORNER_RIGHT_DP}）对齐。 */
     private void drawNumberPadFace(Canvas canvas) {
         float glyph = BoundsPolicy.atMost(iconPx(NUMBER_PAD_GLYPH_DP), DimensionPolicy.shorterSide(getWidth(), getHeight()));
         int color = getCurrentTextColor();
@@ -203,8 +203,8 @@ public final class SpaceKeyFace extends KeyboardPressButton {
         // 角上的小麦克风与 ␣ 同比例缩放（设计 14 dp 对 22 dp）。
         float mic = iconPx(NUMBER_PAD_GLYPH_DP) * NUMBER_PAD_MIC_DP / NUMBER_PAD_GLYPH_DP;
         KeyboardIconPaths.draw(canvas, icon, KeyboardIconPaths.Icon.MIC,
-            getWidth() - DimensionPolicy.floatPixels(getContext(), KeyHintButton.CORNER_HINT_RIGHT_DP) - mic,
-            DimensionPolicy.floatPixels(getContext(), KeyHintButton.CORNER_HINT_TOP_DP), mic,
+            getWidth() - DimensionPolicy.floatPixels(getContext(), KeyFaceTemplates.CORNER_RIGHT_DP) - mic,
+            DimensionPolicy.floatPixels(getContext(), KeyFaceTemplates.CORNER_TOP_DP), mic,
             ColorPolicy.withAlpha(cornerHintColor, ColorPolicy.enabledAlpha(isEnabled(), 255, 96)));
     }
 }
