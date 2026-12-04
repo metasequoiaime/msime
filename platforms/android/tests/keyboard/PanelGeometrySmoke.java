@@ -164,5 +164,11 @@ public final class PanelGeometrySmoke {
         equal(PanelGeometry.headroomPx(true, 1f), 80, "wrap-content window gets 80 dp");
         equal(PanelGeometry.headroomPx(true, 2.625f), 210, "80 dp at 420 dpi");
         equal(PanelGeometry.headroomPx(false, 2.625f), 0, "full-height windows get none");
+        // 窗口放不下面板加整段透明高度时让透明高度缩，面板不让：模拟器 API 35 手机横屏、手势导航，窗口 1017 px，面板 830 px。
+        equal(PanelGeometry.fittedHeadroomPx(210, 2337, 900), 210, "room to spare keeps the full headroom");
+        equal(PanelGeometry.fittedHeadroomPx(210, 1017, 830), 187, "landscape keeps only what is left above the panel");
+        equal(PanelGeometry.fittedHeadroomPx(210, 830, 830), 0, "no room left, no headroom");
+        equal(PanelGeometry.fittedHeadroomPx(210, 800, 830), 0, "a panel taller than the window never gets negative headroom");
+        equal(PanelGeometry.fittedHeadroomPx(0, 1017, 830), 0, "full-height windows still get none");
     }
 }

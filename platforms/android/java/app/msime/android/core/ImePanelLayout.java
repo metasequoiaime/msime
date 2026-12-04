@@ -147,7 +147,7 @@ final class ImePanelLayout {
     }
 
     /**
-     * 面板上方的透明高度：写成面板的上外边距，按内容包裹高度的根视图和窗口随之加高（{@link PanelGeometry#headroomPx}）。整个停靠期间不变，只在窗口铺满（API 28、浮动、编辑预览、「键盘调整」）时为 0。
+     * 面板上方的透明高度：写成面板的上外边距，按内容包裹高度的根视图和窗口随之加高（{@link PanelGeometry#headroomPx}）。这里写的是上限，只在窗口铺满（API 28、浮动、编辑预览、「键盘调整」）时为 0；窗口放不下面板加上限时，面板外框量自己时把它缩到剩下的高度（{@link PanelGeometry#fittedHeadroomPx}）。
      *
      * @param params 面板这次要套上的布局参数
      */
