@@ -212,6 +212,7 @@ func accountRequestCallWithHost(r *Request, d *Deps, c *wire.Core) []byte {
 	legacyHuaweiChallengeNoNetwork := request.Directory != nil && request.LegacyDirectory != nil && request.SessionStore == nil && operation.Operation == "huawei_challenge"
 	legacyGoogleChallengeNoNetwork := request.Directory != nil && request.LegacyDirectory != nil && request.SessionStore == nil && operation.Operation == "google_challenge"
 	legacyGoogleLoginNoNetwork := request.Directory != nil && request.LegacyDirectory != nil && request.SessionStore == nil && operation.Operation == "google_login"
+	legacyUploadAvatarNoNetwork := request.Directory != nil && request.LegacyDirectory != nil && request.SessionStore == nil && operation.Operation == "upload_avatar"
 	if d.Network == nil && request.Directory != nil && request.LegacyDirectory == nil && request.SessionStore == nil && operation.Operation == "feedback" {
 		if _, err := accountPreparedFeedback(request.Action); err != nil {
 			return accountDetailedError(err)
@@ -410,6 +411,17 @@ func accountRequestCallWithHost(r *Request, d *Deps, c *wire.Core) []byte {
 		var action accountEmptyAction
 		if sjson.Unmarshal(request.Action, &action) != nil || action.Operation != operation.Operation {
 			return Err(account.Invalid.Code(), nil)
+		}
+		account.AdoptLegacyAccountSession(*request.LegacyDirectory, *request.Directory)
+		return Err(account.Unavailable.Code(), nil)
+	}
+	if d.Network == nil && legacyUploadAvatarNoNetwork {
+		var action accountAvatarUploadAction
+		if sjson.Unmarshal(request.Action, &action) != nil || action.Operation != operation.Operation {
+			return Err(account.Invalid.Code(), nil)
+		}
+		if _, err := account.ReadAvatarUpload(action.Path); err != nil {
+			return accountDetailedError(err)
 		}
 		account.AdoptLegacyAccountSession(*request.LegacyDirectory, *request.Directory)
 		return Err(account.Unavailable.Code(), nil)
