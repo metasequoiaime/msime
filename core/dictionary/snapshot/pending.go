@@ -25,6 +25,38 @@ var (
 	errSnapshotDocument = errors.New("invalid snapshot document")
 )
 
+// LearningRecordLines 校验快照并返回其中可交给 Engine 合并的学习记录行。
+func LearningRecordLines(source string) ([][]byte, Metadata, error) {
+	metadata, err := Inspect(source)
+	if err != nil {
+		return nil, Metadata{}, err
+	}
+	file, err := storage.OpenPrivateFile(source)
+	if err != nil {
+		return nil, Metadata{}, errSnapshotUnavailable
+	}
+	defer file.Close()
+	reader := bufio.NewReaderSize(file, MaxLineBytes)
+	lines := make([][]byte, 0, metadata.EngineRecords)
+	for {
+		line, ok, err := readSnapshotLine(reader)
+		if err != nil {
+			return nil, Metadata{}, err
+		}
+		if !ok {
+			break
+		}
+		object, ok := strictObject(line)
+		if !ok {
+			return nil, Metadata{}, errSnapshotDocument
+		}
+		if isLearningRecord(object) {
+			lines = append(lines, append([]byte(nil), line...))
+		}
+	}
+	return lines, metadata, nil
+}
+
 // QueueLearningMerge 把 `source`（本地备份里的词库快照）中的输入记录挑出来，另存成一份只有这些记录的快照，放在 `preferences` 下等键盘合并。`source` 先按云端格式完整校验，挑出来的文件写完再校验一遍。返回 `{queued, learning}`：快照里没有输入记录（旧版本导出的备份）时 `queued` 为假，什么也不写。还没被认领的一份会被替换。
 func QueueLearningMerge(preferencesDirectory, source string) (map[string]any, error) {
 	if !pathtrust.IsAbs(preferencesDirectory) || !pathtrust.IsAbs(source) {

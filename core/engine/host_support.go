@@ -54,6 +54,11 @@ func (engine *Engine) DictionaryStateStream(resources, userData, cache, dictiona
 	}, stream)
 }
 
+// DictionaryStateMerge 合并 Engine 的词库学习状态。
+func (engine *Engine) DictionaryStateMerge(resources, userData, cache, dictionaries string, mainDictionary bool, maximumRecords uint32, stream func([]byte) int64) (string, error) {
+	return engine.library.DictionaryStateMerge(msimeengine.Paths{Resources: resources, UserData: userData, Cache: cache, Dictionaries: dictionaries}, mainDictionary, maximumRecords, msimeengine.SnapshotRecordStream(stream))
+}
+
 // UserDictionaryList 分页读取用户词库。词库排序、租约和文件格式仍由 Rust 引擎持有。
 func (engine *Engine) UserDictionaryList(resources, userData, cache, dictionaries string, offset, limit uint32) ([]UserDictionaryEntry, bool, error) {
 	page, err := engine.library.UserDictList(msimeengine.Paths{
