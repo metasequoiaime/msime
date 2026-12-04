@@ -481,6 +481,14 @@ func dictionaryInstallSelection(ctx context.Context, update DictionaryUpdateCont
 		return status, ErrDictionaryUpdateInvalid
 	}
 	destination := filepath.Join(generations, generation)
+	if err := storage.RejectSymlink(destination); err != nil {
+		return status, ErrDictionaryUpdateStorage
+	}
+	if _, statErr := os.Lstat(destination); statErr == nil {
+		if removeErr := os.RemoveAll(destination); removeErr != nil {
+			return status, ErrDictionaryUpdateStorage
+		}
+	}
 	if err := os.Rename(filepath.Join(temporary, "set-0"), destination); err != nil {
 		return status, ErrDictionaryUpdateStorage
 	}
