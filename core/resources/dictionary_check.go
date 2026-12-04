@@ -40,16 +40,17 @@ type DictionaryUpdateStatus struct {
 }
 
 type DictionaryUpdateContext struct {
-	StateRoot  string
-	Resources  string
-	Baseline   ResourceSet
-	Languages  string
-	Format     int
-	OnDemand   []string
-	Mirrors    []string
-	Fetch      DictionaryUpdateFetch
-	RangeFetch DictionaryUpdateRangeFetch
-	Now        func() time.Time
+	StateRoot      string
+	Resources      string
+	Baseline       ResourceSet
+	Languages      string
+	Format         int
+	OnDemand       []string
+	Mirrors        []string
+	Fetch          DictionaryUpdateFetch
+	RangeFetch     DictionaryUpdateRangeFetch
+	Now            func() time.Time
+	EnabledAtStart bool
 }
 
 type DictionaryUpdateFetch func(context.Context, string) (io.ReadCloser, error)
@@ -136,6 +137,7 @@ func CheckDictionaryUpdate(ctx context.Context, update DictionaryUpdateContext, 
 	}
 	defer lock.Release()
 	status := dictionaryUpdateStatus(update)
+	update.EnabledAtStart = status.Enabled
 	if automatic && !dictionaryUpdateDue(status, uint64(update.Now().Unix())) {
 		return status, nil
 	}
@@ -644,6 +646,9 @@ func dictionaryInstallArtifact(ctx context.Context, update DictionaryUpdateConte
 }
 
 func dictionarySourceBytes(ctx context.Context, update DictionaryUpdateContext, artifact Artifact) ([]byte, error) {
+	if update.EnabledAtStart && !dictionaryUpdateConfigEnabled(update.StateRoot) {
+		return nil, ErrDictionaryUpdateCancelled
+	}
 	candidates := []string{}
 	if update.Resources != "" {
 		candidates = append(candidates, filepath.Join(update.Resources, artifact.Name))
@@ -657,6 +662,17 @@ func dictionarySourceBytes(ctx context.Context, update DictionaryUpdateContext, 
 		}
 	}
 	return dictionaryFetchPartial(ctx, update, artifact)
+}
+
+func dictionaryUpdateConfigEnabled(state string) bool {
+	data, err := os.ReadFile(filepath.Join(state, languagedictsUpdatesDirectory, "config.json"))
+	if err != nil {
+		return true
+	}
+	var config struct {
+		Enabled bool `json:"enabled"`
+	}
+	return sjson.Unmarshal(data, &config) == nil && config.Enabled
 }
 
 func dictionaryBytesMatch(data []byte, artifact Artifact) bool {
