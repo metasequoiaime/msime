@@ -1,5 +1,8 @@
+import app.msime.android.KeyFaceLayout;
 import app.msime.android.ShuangpinCustomKeypad;
 import app.msime.android.ShuangpinKeyHintPolicy;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 public final class ShuangpinKeyHintPolicySmoke {
@@ -75,6 +78,15 @@ public final class ShuangpinKeyHintPolicySmoke {
                 && !ShuangpinCustomKeypad.validKey("initials", ";")
                 && !ShuangpinCustomKeypad.validKey("zero_initials", ";a"),
             "Custom double-pinyin key validation");
+        // 键盘和设置页的预览都按同一份提示列表留位置（KeyFaceLayout#shuangpinHints）：按表里的次序，去掉空的和重复的。
+        Map<String, String> table = new LinkedHashMap<>();
+        table.put("U", "sh / u");
+        table.put("I", "ch / i");
+        table.put("A", "");
+        table.put("O", "sh / u");
+        check(KeyFaceLayout.shuangpinHints(table).equals(List.of("sh / u", "ch / i")),
+            "Hint list keeps table order and drops empty and repeated hints");
+        check(KeyFaceLayout.shuangpinHints(null).isEmpty(), "Hints switched off give no list");
         System.out.println("Android double-pinyin key hints passed");
     }
 }

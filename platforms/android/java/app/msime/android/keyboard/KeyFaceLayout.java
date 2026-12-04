@@ -28,6 +28,16 @@ public record KeyFaceLayout(int touchLayout, boolean quanpinShift, String nineKe
         shuangpinHints = Collections.unmodifiableList(new ArrayList<>(shuangpinHints == null ? List.of() : shuangpinHints));
     }
 
+    /**
+     * 双拼提示表（{@link ShuangpinKeyHintTables}）里出现的提示，按表里的次序、去掉空的和重复的；{@code table} 为 null（没开提示）时是空表。键盘和设置页的键盘预览都按它列 {@link #shuangpinHints}。
+     */
+    public static List<String> shuangpinHints(java.util.Map<String, String> table) {
+        List<String> hints = new ArrayList<>();
+        if (table != null)
+            for (String hint : table.values()) if (hint != null && !hint.isEmpty() && !hints.contains(hint)) hints.add(hint);
+        return hints;
+    }
+
     /** 这是不是日语九键。 */
     public boolean japaneseNineKey() {
         return touchLayout == KeyboardLayout.JAPANESE_NINE_KEY_LAYOUT;

@@ -6369,42 +6369,10 @@ public final class MSIMEInputService extends InputMethodService {
         boolean shifted = letterCase.usesUppercase();
         JSONObject sharedPreferences = preferencesSnapshot == null
             ? null : preferencesSnapshot.optJSONObject("preferences");
-        String hintRequest = profile;
-        if ("custom".equals(profile) && sharedPreferences != null) {
-            try {
-                JSONObject request = new JSONObject().put("profile", profile);
-                JSONObject table = sharedPreferences.optJSONObject("shuangpin_custom_profile");
-                if (table != null) request.put("table", table);
-                hintRequest = request.toString();
-            } catch (JSONException ignored) {
-                hintRequest = profile;
-            }
-        }
+        String hintRequest = ShuangpinKeyHintTables.request(profile, sharedPreferences);
         if (!hintRequest.equals(shuangpinHintsRequest)) {
             shuangpinHintsRequest = hintRequest;
-            shuangpinHints = java.util.Map.of();
-            if (!profile.isEmpty()) {
-                try {
-                    if ("custom".equals(profile)) {
-                        JSONObject response = new JSONObject(NativeClient.shuangpinCustomLayout(hintRequest));
-                        JSONObject value = response.optBoolean("ok", false) ? response.optJSONObject("value") : null;
-                        if (value != null) {
-                            java.util.Map<String, String> hints = new java.util.LinkedHashMap<>();
-                            JSONArray keys = value.optJSONArray("keys");
-                            if (keys != null) for (int index = 0; index < keys.length(); index++) {
-                                JSONObject key = keys.optJSONObject(index);
-                                if (key != null) hints.put(key.optString("key", ""), key.optString("hint", ""));
-                            }
-                            shuangpinHints = java.util.Map.copyOf(hints);
-                        }
-                    } else {
-                        shuangpinHints = ShuangpinKeyHintPolicy.decode(
-                            NativeClient.shuangpinKeyHints(profile));
-                    }
-                } catch (JSONException | RuntimeException | LinkageError ignored) {
-                    // Native/profile failures hide hints rather than guessing another keymap.
-                }
-            }
+            shuangpinHints = ShuangpinKeyHintTables.load(profile, hintRequest);
         }
         // 提示表换了：先按新表换掉字母组的内容域（KeyFaceLayout#shuangpinHints），再画上新提示。
         imeKeyFaces.refresh();

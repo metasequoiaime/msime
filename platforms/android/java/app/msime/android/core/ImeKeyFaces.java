@@ -257,9 +257,7 @@ final class ImeKeyFaces {
 
     /** 这副键盘的 {@link KeyFaceLayout}：显示的触屏布局和决定键面能画哪些字的设置。 */
     KeyFaceLayout layout() {
-        List<String> hints = new java.util.ArrayList<>();
-        if (s.shuangpinKeyHintsEnabled && s.shuangpinHints != null)
-            for (String hint : s.shuangpinHints.values()) if (hint != null && !hint.isEmpty() && !hints.contains(hint)) hints.add(hint);
+        List<String> hints = KeyFaceLayout.shuangpinHints(s.shuangpinKeyHintsEnabled ? s.shuangpinHints : null);
         return new KeyFaceLayout(s.displayedTouchLayout(s.view), s.quanpinShiftEnabled, s.nineKeyCompositionAction,
             s.localSettings.bool(AndroidLocalSettings.LETTER_CORNER_HINTS), s.punctuationMarks(),
             s.localSettings.bool(AndroidLocalSettings.LANGUAGE_KEY_CYCLE), s.visibleSchemes, hints, s.nineKeyShuangpinDrawn());
