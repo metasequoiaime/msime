@@ -23,6 +23,7 @@ public final class PanelGeometrySmoke {
 
     public static void main(String[] args) {
         topBand();
+        bandMinimum();
         keyRows();
         bottomInset();
         headroom();
@@ -94,6 +95,82 @@ public final class PanelGeometrySmoke {
         equal(b.idle(), 147, "pixel idle band");
         composing = band(37, true, 84, 84, 147, false, true);
         equal(PanelGeometry.topBand(composing).height(composing), 147, "pixel composing band padded");
+    }
+
+    private static PanelGeometry.TopBand floored(PanelGeometry.TopBandInputs in, int minimum, int designMinimum,
+                                                 int entryReadingRow) {
+        return PanelGeometry.topBand(in, new PanelGeometry.BandFloor(minimum, designMinimum, entryReadingRow));
+    }
+
+    /** 顶栏最低 42 dp × 候选栏大小；英文键盘取进入它的那副中文键盘的高度。按 1 倍密度写成 dp 数。 */
+    private static void bandMinimum() {
+        int min = PanelGeometry.BAND_MINIMUM_DP;
+        equal(min, 42, "band minimum matches iOS topRowMinimumHeight");
+        PanelGeometry.BandFloor of = PanelGeometry.BandFloor.of(100, 1f, 0);
+        equal(of.minimum(), 42, "keyboard floor at 100%");
+        equal(PanelGeometry.BandFloor.of(80, 1f, 0).minimum(), 34, "floor scales with the candidate size");
+        equal(PanelGeometry.BandFloor.of(80, 1f, 0).designMinimum(), 42, "design floor stays at 100%");
+        equal(PanelGeometry.BandFloor.of(100, 2.625f, 0).minimum(), 110, "floor in pixels");
+
+        // 不设下限的旧入口与原来一样。
+        PanelGeometry.TopBandInputs idle = band(0, false, 32, 32, 0, true, false);
+        equal(PanelGeometry.topBand(idle).height(idle), 32, "no floor keeps the plain line");
+
+        // 26 键、九键：32 dp 的候选行补到 42，空闲和组字同高，工具栏那一行跟着。
+        PanelGeometry.TopBand b = floored(idle, min, min, 0);
+        equal(b.candidateLine(), 42, "candidate line raised to the minimum");
+        equal(b.idleRow(), 42, "toolbar row follows the raised line");
+        equal(b.height(idle), 42, "26-key idle band at the minimum");
+        equal(b.designRow(), 42, "design row raised too, so icons keep their size at 100%");
+        PanelGeometry.TopBandInputs composing = band(0, false, 32, 32, 0, false, true);
+        equal(floored(composing, min, min, 0).height(composing), 42, "26-key composing band at the minimum");
+
+        // 读音行常驻的 14/18 键已经高过最低高度，不变。
+        idle = band(14, false, 32, 32, 0, true, false);
+        equal(floored(idle, min, min, 0).height(idle), 46, "14/18 band unchanged");
+        composing = band(14, true, 32, 32, 0, false, true);
+        b = floored(composing, min, min, 0);
+        equal(b.candidateLine(), 32, "14/18 candidate line unchanged");
+        equal(b.height(composing), 46, "14/18 composing band unchanged");
+        equal(b.designRow(), 32, "14/18 design row unchanged");
+
+        // 释义行让候选行本来就到最低高度时不变。
+        idle = band(0, false, 42, 42, 0, true, false);
+        equal(floored(idle, min, min, 0).height(idle), 42, "gloss line already at the minimum");
+
+        // 「候选栏大小」80%：最低高度一起缩到 34，设计行仍是 42，按钮和图标按 34/42 缩小。
+        idle = band(0, false, 26, 32, 0, true, false);
+        b = floored(idle, 34, min, 0);
+        equal(b.height(idle), 34, "minimum scales with the candidate size");
+        equal(b.designRow(), 42, "design row stays at the 100% minimum");
+
+        // 单独设置工具栏高度（50%，44 dp）：组字一侧补到 42，空闲一侧仍是 44，组字时垫 2 dp。
+        idle = band(0, false, 32, 32, 44, true, false);
+        equal(floored(idle, min, min, 0).height(idle), 44, "explicit toolbar above the minimum");
+        composing = band(0, false, 32, 32, 44, false, true);
+        b = floored(composing, min, min, 0);
+        equal(b.candidateLine(), 42, "composing line at the minimum under an explicit toolbar");
+        equal(b.spacer(), 2, "composing padded to the explicit toolbar");
+        equal(b.height(composing), 44, "stable band with explicit toolbar");
+
+        // 英文键盘不留读音行。从 14/18 键进来：顶栏是 14 + 32，与 14/18 键同高，打字时也不变。
+        idle = band(0, false, 32, 32, 0, true, false);
+        b = floored(idle, min, min, 14);
+        equal(b.height(idle), 46, "English from 14/18 keeps the 14/18 band");
+        equal(b.designRow(), 46, "English design row follows the entry band");
+        composing = band(0, false, 32, 32, 0, false, true);
+        equal(floored(composing, min, min, 14).height(composing), 46, "English typing does not grow the band");
+        // 从 26 键、九键进来：与它们同高。
+        equal(floored(idle, min, min, 0).height(idle), 42, "English from 26-key matches the 26-key band");
+        // 英文键盘显示常驻的模式标签（准备中）时读音行照常留，总高仍与进入的那副键盘相同。
+        idle = band(14, true, 32, 32, 0, true, false);
+        b = floored(idle, min, min, 14);
+        equal(b.candidateLine(), 32, "mode label row is not counted twice");
+        equal(b.height(idle), 46, "English with a mode label keeps the entry band");
+
+        // 实际密度（2.625）下按像素：42 dp → 110 px，32 dp → 84 px。
+        idle = band(0, false, 84, 84, 0, true, false);
+        equal(floored(idle, 110, 110, 0).height(idle), 110, "pixel band minimum");
     }
 
     private static void keyRows() {

@@ -349,6 +349,8 @@ public final class MSIMEInputService extends InputMethodService {
     boolean candidateCloudBadge = true;
     String candidateAiBadgeStyle = CandidateSourceMark.ROBOT;
     private boolean spellingHeaderReserved = true;
+    /** 英文键盘：进入它的那副中文键盘从空闲起留读音行（14/18 键，或拼音显示在键盘上），英文键盘的顶栏照它留出这一截（{@link PanelGeometry#topBand}）。 */
+    private boolean englishEntryReadingRow;
     CandidateAppearance.Palette candidateAppearance =
         CandidateAppearance.fromSkin(KeyboardSkin.system(false));
     int touchKeySpacingTenths = KeyboardSpacingPolicy.DEFAULT_KEY_SPACING_TENTHS;
@@ -5251,7 +5253,7 @@ public final class MSIMEInputService extends InputMethodService {
             candidateHintRows.rows(this, candidatePronunciations, (wubiCodeHint ? 1 : 0)
                 | (candidateEnglishGloss || candidateTranslationsEnabled ? 2 : 0)
                 | (candidatePronunciationVisible() ? 4 : 0) | (koreanHanjaRows() ? 8 : 0)));
-        imePanelLayout.applyTopBand(reserved, spellingHeaderReserved, inlineAutofill);
+        imePanelLayout.applyTopBand(reserved, spellingHeaderReserved, englishEntryReadingRow, inlineAutofill);
     }
 
     void fail(Throwable error) {
@@ -12941,6 +12943,10 @@ public final class MSIMEInputService extends InputMethodService {
                     preedit == null ? "" : preedit.getText(),
                     status == null || idle && !modeLabel ? "" : status.getText(),
                     ViewPolicy.isVisible(exitLocalModeButton) || ViewPolicy.isVisible(hanjaButton));
+            // 中文键面只在中文时记进 touchLayoutHint，英文时它就是进入英文键盘的那副键盘。
+            englishEntryReadingRow = dedicatedEnglish && SpellingEditorPolicy.reserveHeader(spellingEditorEnabled,
+                toolbarScheme(), CandidatePreeditStylePolicy.keepsSpellingOnKeyboard(spellingPosition)
+                    || SpellingEditorPolicy.keyboardReadingRow(touchLayoutHint()), true, "", "", false);
             // 空闲时这一行只给常驻的模式标签（直接输入、准备中）：简繁切换、设置保存、同步重试、Shift 这类一闪而过的提示若也占这一行，每次出现和消失都把整副键盘顶上去又落回来。临时提示只在失败时以 Toast 说出来。
             ViewPolicy.setVisible(candidateHeader, !hasDiagnostic && spellingHeaderReserved && (!idle || modeLabel));
             if (idle && !modeLabel) announceIdleNotice(preferencesNotice);
