@@ -686,6 +686,38 @@ impl NineKeySession {
         !self.digits.is_empty()
     }
 
+    /// 组字光标前的最后一个音节还差一位韵母，而 `0` 正是它的韵母键：这时按空格等于按 `0`，九键底行因此可以把 0 并进空格那一格
+    /// （米旮旯 3 里 `3` 是 ch，空格补成 chu = `30`；`1` 上没有声母，`10` 拼不出音节，空格照旧交回宿主上屏）。
+    ///
+    /// 只看最后一段还没有锁定的数字：双拼一个音节恰好两位，段长是奇数才可能在等韵母；再核对 `0` 与这一位真能组成音节，
+    /// 免得把打不满的码也接下去。只认九键双拼——14 键和 18 键没有 0 键，全拼九宫格的韵母也不止一位。
+    pub fn space_takes_the_zero_key(&self) -> bool {
+        let table = match self.grid {
+            KeyGrid::NineKeyShuangpin(table) => table,
+            _ => return false,
+        };
+        if self.helpcode.is_some() || self.caret_position() != self.digits.len() {
+            return false;
+        }
+        let end = self.digits.len();
+        let start = self
+            .splits
+            .iter()
+            .copied()
+            .filter(|&split| split <= end)
+            .max()
+            .unwrap_or(0)
+            .max(self.locked_length());
+        let segment = &self.digits[start..end];
+        if segment.len() % 2 == 0 {
+            return false;
+        }
+        segment
+            .as_bytes()
+            .last()
+            .is_some_and(|last| table.has_code([*last, b'0']))
+    }
+
     /// English-only T9 is a mode the host enters deliberately, so it is not gated on the mixed-candidate setting or on the minimum prefix a mixed list needs (nine_key_session.h:22-35).
     pub fn set_english_only(&mut self, english_only: bool) {
         if self.english_only == english_only {

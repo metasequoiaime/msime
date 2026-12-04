@@ -193,6 +193,12 @@ impl Session {
             return self.after_nine_key(result);
         }
         if self.nine_key.active() {
+            // 九键底行把 0 并进空格那一格（`NineKeySession::space_takes_the_zero_key`）：还差韵母键 0 时，空格先接这一位，
+            // 音节打满以后再按空格才上屏。和按 0 键走同一条路，编码、候选和上屏都不变。
+            if value == b' ' && self.nine_key.space_takes_the_zero_key() {
+                let result = self.nine_key.character(b'0');
+                return self.after_nine_key(result);
+            }
             // `'` splits the grid's syllables where the user is typing; any other key is still the host's to handle.
             if value == b'\'' {
                 let result = self.nine_key.character(value);

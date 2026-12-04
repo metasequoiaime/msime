@@ -124,6 +124,51 @@ fn session_multilingual_keeps_a_complete_chinese_candidate_before_the_mixed_alte
 }
 
 #[test]
+fn session_multilingual_keeps_a_whole_english_word_that_crosses_a_syllable_boundary() {
+    let fixture = cold_fixture();
+    Connection::open(fixture.paths.dictionary(assets::ENGLISH_DICTIONARY))
+        .unwrap()
+        .execute_batch("INSERT INTO english_words VALUES('aim','aim',100000);")
+        .unwrap();
+    let mut session = input_session(&fixture, ALL);
+    // `aimo` 的音节切分是 `ai|mo`，`aim` 的结尾落在 `mo` 中间。旧规则要求英文边两端都在
+    // 音节边界上，英文只能到 `ai`，而词典里没有 `ai`，整词 `aim` 一次也出不来。
+    type_input(&mut session, "aimo");
+    let conversion = session
+        .snapshot()
+        .multilingual_conversion
+        .expect("词典里的整词应当能跨音节边界组成混合路径");
+    assert_eq!(text(&conversion), "aim哦");
+    assert_eq!(conversion.segments[0].language, Language::English);
+    assert_eq!(conversion.segments[0].text, "aim");
+}
+
+#[test]
+fn session_multilingual_offers_the_leading_english_segment_after_the_mixed_row() {
+    let fixture = fixture();
+    let mut session = input_session(&fixture, ALL);
+    type_input(&mut session, "hellonihaoohayou");
+    let snapshot = session.snapshot();
+    let mixed = snapshot
+        .candidates
+        .iter()
+        .position(|row| row.word == "hello你好おはよう")
+        .expect("整句混合行应在候选里");
+    let english = snapshot
+        .candidates
+        .iter()
+        .position(|row| row.word == "hello")
+        .expect("开头英文段应单独成行");
+    // 混合行领先时英文段排在它后面：首选仍是整句、空格上屏不变，只想上屏这个词的人往下点一格。
+    assert!(english > mixed, "english={english} mixed={mixed}");
+    assert_eq!(snapshot.candidates[0].word, "hello你好おはよう");
+    // 选中英文段只消耗这一段。
+    let selected = session.select(english);
+    assert_eq!(selected.commit.as_deref(), Some("hello"));
+    assert_eq!(session.snapshot().editing_text, "nihaoohayou");
+}
+
+#[test]
 fn session_multilingual_disabled_and_unselected_providers_do_not_add_the_same_row() {
     let fixture = fixture();
     let mut disabled = input_session(&fixture, &[]);
@@ -385,6 +430,26 @@ fn chinese_interpretation_is_preserved_for_an_ambiguous_mixed_alternative() {
 }
 
 #[test]
+fn a_shifted_english_word_is_not_penalized_for_also_reading_as_chinese() {
+    // `ai` 全小写是「爱」，但按了 Shift 的 `AI` 明确是英文：`zh_word` 项不该因为它也能
+    // 拼成中文词而罚英文边。词库里 `ai` 的品牌写法权重为 0，也走品牌词档而不是生僻词档。
+    let fixture = cold_fixture();
+    fixture.insert("ai", "爱", 1000);
+    Connection::open(fixture.paths.dictionary(assets::ENGLISH_DICTIONARY))
+        .unwrap()
+        .execute_batch("INSERT INTO english_words VALUES('ai','AI',0);")
+        .unwrap();
+    let converted =
+        DictionaryComposer::new(&fixture.paths, &[Language::Chinese, Language::English])
+            .convert_with_cases("nihaoai", "nihaoAI", None)
+            .expect("你好+AI 应能转换");
+    // 混合路径里 `AI` 段取英文，整句是「你好AI」。
+    assert_eq!(text(&converted), "你好AI");
+    // 英文边比中文「爱」便宜，混合路径相对完整中文「你好爱」才有优势（负数）。
+    assert!(converted.advantage < 0);
+}
+
+#[test]
 fn unselected_languages_and_missing_models_do_not_fill_unknown_tails() {
     let fixture = fixture();
     let mut composer =
@@ -526,6 +591,81 @@ fn background_japanese_loading_never_blocks_multilingual_keystrokes() {
     );
 }
 
+/// 各内置双拼方案下「你好」的正确双拼码。声母 n、h 都以自身为键，韵母 i 是 `i` 本身，
+/// `ao` 的键因方案而异：小鹤 `c`、自然码/微软/智能 ABC/搜狗 `k`、首道/加加 `d`、紫光 `q`。
+/// 码虽然不同，切出的全拼音节稳定为 `ni` + `hao`，正好用来做跨方案的中文锚点。
+const NIHAO_CODES: [(crate::types::ShuangpinProfileKind, &str); 5] = [
+    (crate::types::ShuangpinProfileKind::Xiaohe, "nihc"),
+    (crate::types::ShuangpinProfileKind::Ziranma, "nihk"),
+    (crate::types::ShuangpinProfileKind::Shoudao, "nihd"),
+    (crate::types::ShuangpinProfileKind::Microsoft, "nihk"),
+    (crate::types::ShuangpinProfileKind::SmartAbc, "nihk"),
+];
+
+/// 跨双拼方案的混输不变量：同一段「中文 + 含大写英文」按键，无论用哪种内置双拼方案，
+/// 含大写的英文词都必须走英文段。`zh_word` 因 `!has_upper` 恒为 false，不会因为该段
+/// 碰巧也能被方案切成中文音节而把英文边罚贵。这是 v3 修复的回归护栏。
+#[test]
+fn a_shifted_english_word_stays_english_across_every_shuangpin_scheme() {
+    let fixture = cold_fixture();
+    // `ai` 全小写能读成「爱」，但 `AI` 含大写；品牌写法权重 0 也走品牌词档。
+    Connection::open(fixture.paths.dictionary(assets::ENGLISH_DICTIONARY))
+        .unwrap()
+        .execute_batch("INSERT INTO english_words VALUES('ai','AI',0);")
+        .unwrap();
+    for (kind, code) in NIHAO_CODES {
+        let profile = crate::shuangpin::profile::profile(kind).unwrap();
+        let keys = format!("{code}ai");
+        let cases = format!("{code}AI");
+        let converted = DictionaryComposer::new(
+            &fixture.paths,
+            &[Language::Chinese, Language::English],
+        )
+        .convert_with_cases(&keys, &cases, Some(profile))
+        .expect("{kind:?} 下 你好+AI 应能转换");
+        assert_eq!(
+            text(&converted),
+            "你好AI",
+            "{kind:?} 下含大写的 AI 段应取英文而非中文"
+        );
+        // 混合路径比完整中文便宜，才有优势（负数）。
+        assert!(converted.advantage < 0, "{kind:?} 下 advantage 应为负");
+    }
+}
+
+/// 全小写、能切成中文音节的英文词，在不同双拼方案下是否会因 `zh_word` 误判而丢失
+/// 英文段，取决于方案把该串切成什么音节。这里只做「确定性」断言：只要英文词命中
+/// 词库，它必须作为英文边参与解码——英文边直接查词库、不经双拼转换，与方案无关，
+/// 所以跨方案最终混合路径里该段仍是英文。
+#[test]
+fn a_lowercase_english_word_keeps_an_english_edge_across_schemes() {
+    let fixture = cold_fixture();
+    Connection::open(fixture.paths.dictionary(assets::ENGLISH_DICTIONARY))
+        .unwrap()
+        .execute_batch("INSERT INTO english_words VALUES('love','love',1000000);")
+        .unwrap();
+    for (kind, code) in NIHAO_CODES {
+        let profile = crate::shuangpin::profile::profile(kind).unwrap();
+        let keys = format!("{code}love");
+        let converted = DictionaryComposer::new(
+            &fixture.paths,
+            &[Language::Chinese, Language::English],
+        )
+        .convert_with_cases(&keys, &keys, Some(profile))
+        .expect("{kind:?} 下 你好+love 应能转换");
+        // `love` 权重极高，混合路径必然保留英文段 `love`。
+        assert!(
+            converted
+                .segments
+                .iter()
+                .any(|segment| segment.language == Language::English
+                    && segment.text == "love"),
+            "{kind:?} 下 love 应作为英文段保留，实际: {}",
+            text(&converted)
+        );
+    }
+}
+
 #[test]
 fn simultaneous_japanese_mixing_never_waits_for_the_background_model() {
     use crate::japanese::decoder::{JapaneseDictionary, SHARED_CACHE_TEST_LOCK};
@@ -562,4 +702,91 @@ fn simultaneous_japanese_mixing_never_waits_for_the_background_model() {
         early.expect("连续输入与日文混输并用不得等待模型加载"),
         "你好"
     );
+}
+
+/// `ai` 这一段只能取 `AI`：整串能切成音节，英文边不许跨过边界把 `mo` 的 `m` 吃掉。
+/// `aim` 的词频给得比 `AI` 高一个量级，只有边界限制才能让它出局。
+fn boundary_fixture() -> Fixture {
+    let fixture = cold_fixture();
+    fixture
+        .insert("wo", "我", 1000)
+        .insert("zai", "在", 1000)
+        .insert("shi'yong", "使用", 10000)
+        .insert("ai", "爱", 100)
+        .insert("mo'shi", "模式", 1000)
+        .insert("de", "的", 100)
+        .insert("shu'ru'fa", "输入法", 10000);
+    let english = fixture.paths.dictionary(assets::ENGLISH_DICTIONARY);
+    Connection::open(english)
+        .unwrap()
+        .execute_batch(
+            "INSERT INTO english_words VALUES('ai','AI',1000),('aim','aim',10000000);",
+        )
+        .unwrap();
+    fixture
+}
+
+#[test]
+fn english_edges_stop_at_syllable_boundaries() {
+    let fixture = boundary_fixture();
+    let mut composer =
+        DictionaryComposer::new(&fixture.paths, &[Language::Chinese, Language::English]);
+    let conversion = composer.convert("aimoshideshurufa").expect("应给出混合路径");
+    assert_eq!(text(&conversion), "AI模式的输入法");
+    assert_eq!(
+        conversion.segments.first().map(|span| span.input.clone()),
+        Some(0..2)
+    );
+}
+
+/// 整串切不出音节时不加边界限制：`docker` 仍是整词，不退回 `dock`。
+#[test]
+fn unsegmentable_input_still_lets_english_cross_syllables() {
+    let fixture = cold_fixture();
+    fixture.insert("shang", "上", 1000);
+    let english = fixture.paths.dictionary(assets::ENGLISH_DICTIONARY);
+    Connection::open(english)
+        .unwrap()
+        .execute_batch(
+            "INSERT INTO english_words VALUES('dock','dock',100),('docker','docker',10000000);",
+        )
+        .unwrap();
+    let mut composer =
+        DictionaryComposer::new(&fixture.paths, &[Language::Chinese, Language::English]);
+    let conversion = composer.convert("dockershang").expect("应给出混合路径");
+    assert_eq!(text(&conversion), "docker上");
+}
+
+/// 分段点选后当前串以英文开头，候选里直接给出 `AI`，选中只消耗这一段。
+#[test]
+fn session_offers_the_leading_english_segment_after_picking_the_chinese_prefix() {
+    let fixture = boundary_fixture();
+    let mut session = input_session(&fixture, &[Language::Chinese, Language::English]);
+    type_input(&mut session, "wozaishiyongaimoshideshurufa");
+    for word in ["我", "在", "使用"] {
+        let seat = session
+            .snapshot()
+            .candidates
+            .iter()
+            .position(|row| row.word == word)
+            .unwrap_or_else(|| panic!("候选里没有「{word}」"));
+        session.select(seat);
+    }
+    let snapshot = session.snapshot();
+    let seat = snapshot
+        .candidates
+        .iter()
+        .position(|row| row.word == "AI")
+        .expect("分段后应给出开头的英文段");
+    assert_eq!(snapshot.candidates[seat].source as u8, 18);
+    assert_eq!(snapshot.candidates[seat].pinyin, "ai");
+    // 先落盘前面三次点选排队的 n-gram，只比较这一行上屏写了什么。
+    crate::user_dictionary::ngram_store::flush_all();
+    let before = journal_bytes(&fixture);
+    let selected = session.select(seat);
+    assert_eq!(selected.commit.as_deref(), Some("AI"));
+    assert_eq!(session.snapshot().editing_text, "moshideshurufa");
+    // 英文段与整句混合行一样不调词频、不写用户词库。
+    crate::user_dictionary::ngram_store::flush_all();
+    assert_eq!(journal_bytes(&fixture), before);
 }

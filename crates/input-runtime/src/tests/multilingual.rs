@@ -1,7 +1,7 @@
 use super::*;
 use msime_client_core::chinese_conversion::TraditionalVariant;
 use msime_engine::host::session::MultilingualComposition;
-use msime_engine::multilingual::{Conversion, Language, Segment};
+use msime_engine::multilingual::{Conversion, Language, Segment, NO_CHINESE_PATH};
 
 const RAW: &str = "hellowangluochuugoku";
 const WORD: &str = "hello网络中国";
@@ -11,6 +11,7 @@ fn metadata() -> MultilingualComposition {
         raw_input: RAW.into(),
         conversion: Conversion {
             chinese_complete: false,
+            advantage: NO_CHINESE_PATH,
             segments: vec![
                 Segment {
                     input: 0..5,

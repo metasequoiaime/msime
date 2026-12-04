@@ -6435,6 +6435,44 @@ fn repeated_dedicated_english_preserves_english_t9_composition() {
     assert!(session.snapshot().preedit.is_empty());
 }
 
+/// 九键底行把 0 并进空格那一格：还差韵母键 0 时，空格就是 0，音节打满以后再按空格才上屏。
+#[test]
+fn nine_key_shuangpin_space_takes_the_zero_key_while_a_final_is_missing() {
+    let fixture = Fixture::new(QUANPIN_FIXTURE);
+    let mut session = fixture.session();
+    let table = crate::nine_key_shuangpin::resolve(
+        crate::NineKeyShuangpinKind::Migala3,
+        None,
+    )
+    .unwrap();
+    session.set_key_grid(Some(KeyGrid::NineKeyShuangpin(table)));
+    // 3 是 ch，只打了声母：空格补上韵母 0，拼成 chu。
+    assert!(session.character(b'3', false).handled);
+    let space = session.character(b' ', false);
+    assert!(space.handled);
+    assert!(space.commit.is_none());
+    assert_eq!(session.snapshot().editing_text, "30");
+    // 音节已经打满：空格不再当 0，交回宿主上屏。
+    assert!(!session.character(b' ', false).handled);
+    assert_eq!(session.snapshot().editing_text, "30");
+    session.command(Command::Cancel);
+    // 1 上只有韵母，10 拼不出音节：空格不接这一位。
+    assert!(session.character(b'1', false).handled);
+    assert!(!session.character(b' ', false).handled);
+    assert_eq!(session.snapshot().editing_text, "1");
+    session.command(Command::Cancel);
+    // 米旮旯 2 不用 0 键，空格照旧。
+    let migala2 = crate::nine_key_shuangpin::resolve(
+        crate::NineKeyShuangpinKind::Migala2,
+        None,
+    )
+    .unwrap();
+    session.set_key_grid(Some(KeyGrid::NineKeyShuangpin(migala2)));
+    assert!(session.character(b'3', false).handled);
+    assert!(!session.character(b' ', false).handled);
+    assert_eq!(session.snapshot().editing_text, "3");
+}
+
 #[test]
 fn fourteen_key_shuangpin_separates_touch_groups_from_hardware_letters() {
     let fixture = Fixture::new(QUANPIN_FIXTURE);

@@ -364,7 +364,14 @@ impl InputSession {
             selected.source.is_generated_or_fallback() && !selected.canonical_pinyin.is_empty();
         let follows_pinyin =
             self.candidates_follow_pinyin() || selected.scheme == SchemeType::Quanpin;
-        if !((has_dictionary_reading || has_generated_reading)
+        // 混输拆出来的英文段行（`AI`、`docker`）只回答当前串开头那一段：它不是整句混合行，
+        // 选中后按 `pinyin` 的长度继续组字，剩余输入重新查询。整句混合行的 `pinyin` 是整段，
+        // 长度相等，不走这里，仍旧整段上屏。
+        let has_mixed_segment = selected.source == CandidateSource::Multilingual
+            && selected.canonical_pinyin.is_empty()
+            && !selected.pinyin.is_empty()
+            && self.engine.request().raw_input.len() > selected.pinyin.len();
+        if !((has_dictionary_reading || has_generated_reading || has_mixed_segment)
             && self.local_mode == LocalInputMode::None
             && !self.dedicated_english
             && follows_pinyin)
