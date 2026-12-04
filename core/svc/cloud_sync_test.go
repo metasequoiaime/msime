@@ -158,13 +158,13 @@ func TestCloudSyncRejectsInvalidLegacyDirectoryWithoutRust(t *testing.T) {
 	}
 }
 
-func TestCloudSyncRunKeepsLegacyDirectoryOnRust(t *testing.T) {
+func TestCloudSyncRunWithoutEngineStaysInGoBoundary(t *testing.T) {
 	fallback := &cloudSyncRustRecorder{}
 	c := wire.New(wire.Options{})
 	defer c.Close()
 	cloudSyncRegister(c, &Deps{Rust: fallback})
 	raw, err := c.Call(context.Background(), "cloud_sync", []byte(`{"directory":"/synthetic/current","legacy_directory":"/synthetic/legacy","state_directory":"/synthetic/state","action":{"operation":"run","trigger":"manual","capabilities":{"settings":true,"skins":false,"phrases":false,"dictionary":false}}}`))
-	if err != nil || string(raw) != `{"ok":true,"value":{"from":"rust"}}` || !fallback.called {
+	if err != nil || string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
 		t.Fatalf("response=%s err=%v rust=%v", raw, err, fallback.called)
 	}
 }
