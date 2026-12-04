@@ -12,6 +12,8 @@ Status: implemented
 
 已有 Android 本机工具栏尺寸扩展到 50%–150%，仍每步 10%；行高至少 44 dp，图标可继续缩小，按钮点击宽度不缩。默认 100%、缺字段跟随候选栏、旧设置取值和共享候选缩放 50%–200% 均保留。两种状态的总高继续取较高值并补预留，最近复制与内联填充继续同高。
 
+顶栏另有最低高度 42 dp × 候选栏大小，32 dp 的无释义行在 26 键、九键上补到这一高度，见[顶栏最低高度与英文键盘的顶栏](2026-12-04-android-top-band-minimum.md)（#12124）。
+
 对应旧决定：[独立工具栏尺寸](2026-10-26-android-toolbar-size.md)、[独立尺寸切换抖动](../bug-fix/2026-11-08-android-toolbar-size-jitter.md)、[三端候选缩放](2026-10-29-touch-candidate-bar-size.md)。本次只改变 Android 的无释义布局和已有控件范围，不改变上述设置默认值。
 
 ## Alternatives considered
