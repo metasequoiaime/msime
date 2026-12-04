@@ -12,8 +12,10 @@ import java.util.Map;
  * <p>位置没有文字（或不在表里）就当这个键组不用它，不为它留空间。
  */
 public record KeyFaceDomain(Map<KeyFaceSlot, List<String>> texts) {
-    /** 量字的基准字号（像素）：内容域只在这个字号下量一次，其他字号按比例换算。 */
-    public static final float REFERENCE_PX = 100f;
+    /**
+     * 量字的基准字号（像素）：内容域只在这个字号下量一次，其他字号按比例换算。墨迹框（{@code Paint#getTextBounds}）取整到整像素，1000 像素下误差是 0.001 em，100 像素时是 0.01 em，足以让同一个字在两种语言下量出不同的框；量的次数不变（每建一次组量一遍），之后都是算术。
+     */
+    public static final float REFERENCE_PX = 1000f;
 
     public KeyFaceDomain {
         EnumMap<KeyFaceSlot, List<String>> copy = new EnumMap<>(KeyFaceSlot.class);

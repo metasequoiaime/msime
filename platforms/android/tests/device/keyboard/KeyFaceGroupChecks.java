@@ -30,13 +30,26 @@ import org.json.JSONObject;
 final class KeyFaceGroupChecks {
     private KeyFaceGroupChecks() { }
 
+    /**
+     * 按自己的墨迹居中的字，画出来的墨迹中点离该在的位置最多差多少像素：1 dp 再加 1 像素。这是读回像素带来的误差，不是字体的差别：抗锯齿的边缘按颜色阈值算进或算不进墨迹框，墨迹框只能落在整像素上，字的原点也可能被对齐到整像素。字体本身的事实（不同语言的字形、量字的取整）不许放进这个容差，它们由量字精度（{@code KeyFaceDomain#REFERENCE_PX}）和逐个语言的比较管。功能键居中的 {@code 2 * density} 是另一回事，不用它。
+     */
+    static float inkTolerance(float density) {
+        return density + 1;
+    }
+
+    /**
+     * 跑这些检查的两份语言列表：简体、繁体手机上全角标点 ，。、：；？！ 是两种字形（ja-JP、ko-KR 的标点不出这两种之外，英文同简体，见 {@link KeyFaceLocaleChecks}），字体缩放 1 和 2 各跟这两种跑一遍。经配置上下文设语言列表，不改进程的默认值。
+     */
+    private static final String[] MARK_LOCALES = {"zh-CN", "zh-TW"};
+
     static void verify(Instrumentation test) throws Exception {
         AtomicReference<Throwable> failure = new AtomicReference<>();
         test.runOnMainSync(() -> {
-            try {
-                for (float fontScale : new float[] {1f, 2f}) {
+            for (String locales : MARK_LOCALES) for (float fontScale : new float[] {1f, 2f}) {
+                try {
                     Configuration config = new Configuration(test.getTargetContext().getResources().getConfiguration());
                     config.fontScale = fontScale;
+                    config.setLocales(android.os.LocaleList.forLanguageTags(locales));
                     Context context = new ContextThemeWrapper(test.getTargetContext().createConfigurationContext(config),
                         android.R.style.Theme_Material_Light_NoActionBar);
                     for (int height : new int[] {29, 40, 46, 52, 84}) {
@@ -53,8 +66,10 @@ final class KeyFaceGroupChecks {
                         verifyBottomRow(context, height);
                         verifyOutlines(context, height);
                     }
+                } catch (Exception | AssertionError error) {
+                    if (failure.get() == null) failure.set(new AssertionError(locales + "：" + error, error));
                 }
-            } catch (Exception | AssertionError error) { failure.set(error); }
+            }
         });
         if (failure.get() != null) throw new AssertionError("键组字母键面：" + failure.get());
     }
@@ -323,7 +338,7 @@ final class KeyFaceGroupChecks {
         Object cornerParams = product.params(exclamation);
         check(cornerParams != null && product.mainSize(cornerParams) <= product.mainSize(params) + 0.01f,
             "带 0 的 ！ 不应比整栏的符号大：" + where);
-        float tolerance = density + 1;
+        float tolerance = inkTolerance(density);
         for (Button key : keys) {
             String at = key.getText() + " " + where;
             check(key == exclamation || product.params(key) == params, "同一栏的符号参数不同：" + at);
@@ -337,9 +352,9 @@ final class KeyFaceGroupChecks {
                 "符号没有按自己的墨迹居中：" + main + " 格子 " + width + "x" + height + " " + at);
             if (key == exclamation && !ink[0].isEmpty()) check(!Rect.intersects(main, ink[0]), "！ 右上角的 0 压住了 ！：" + at);
         }
-        // 「，」放大 1.3 倍画：墨迹比同字号的「，」高。
+        // 「，」放大 1.3 倍画：墨迹比同字号的「，」高。读回的墨迹边缘按颜色阈值取舍，差 1 像素，与底行逗号的检查相同（繁体字形的「，」在 40 dp 上正好差这 1 像素）。
         Rect comma = draw(keys.get(0))[1];
-        check(comma.height() >= 1.15f * product.inkHeight("，", product.mainSize(params)), "「，」没有放大画：" + comma + " " + where);
+        check(comma.height() + 1 >= 1.15f * product.inkHeight("，", product.mainSize(params)), "「，」没有放大画：" + comma + " " + where);
         keys.get(3).setText("；");
         check(!keys.get(3).isLayoutRequested() && product.params(keys.get(3)) == params, "换符号后请求了重新布局或参数变了：" + where);
     }
@@ -422,7 +437,7 @@ final class KeyFaceGroupChecks {
             if ("ˇ".equals(face)) tone = key;
         }
         for (Button key : keys) layout(key, width, height);
-        float tolerance = density + 1;
+        float tolerance = inkTolerance(density);
         for (Button key : keys) {
             String at = key.getText() + " " + where;
             Object params = product.params(key);
@@ -501,7 +516,7 @@ final class KeyFaceGroupChecks {
         }
         Button period = otherKeys.get(2);
         Rect periodInk = draw(period)[1];
-        float tolerance = density + 1;
+        float tolerance = inkTolerance(density);
         check(Math.abs(periodInk.exactCenterX() - width / 2f) <= tolerance
             && Math.abs(periodInk.exactCenterY() - height / 2f - 0.1f * product.mainSize(otherParams)) <= tolerance,
             "「。」没有按自己的墨迹居中：" + periodInk + " " + where);
@@ -520,7 +535,7 @@ final class KeyFaceGroupChecks {
         int height = Math.round(heightDp * density);
         String where = heightDp + "dp fontScale=" + context.getResources().getConfiguration().fontScale;
         String domains = "app.msime.android.NineKeyFaceDomains";
-        float tolerance = density + 1;
+        float tolerance = inkTolerance(density);
 
         Object tones = product.group("ZHUYIN_TONES", domains, "zhuyinTones", Typeface.DEFAULT, density, scale);
         int toneWidth = Math.round(60 * density), toneHeight = Math.round(heightDp * 4 / 5f * density);
@@ -760,8 +775,11 @@ final class KeyFaceGroupChecks {
             "逗号没画出来或出了键格：" + commaInk + " " + where);
         check(commaInk.height() + 1 >= 1.15f * product.inkHeight("，", product.mainSize(commaParams)),
             "逗号没有放大画：" + commaInk + " " + where);
-        check(!periodInk.isEmpty() && periodInk.exactCenterY() > height / 2f && periodInk.bottom <= height,
-            "句号应沿用字体里的位置、落在键面中线以下：" + periodInk + " " + where);
+        // 句号沿用字体里的位置：画出来的墨迹中线就是这个语言列表下字体给「。」的墨迹中线，从组的基线量。简体、英文手机上它落在键面中线以下，繁体手机上字体本身就把它放在中间。
+        Rect fontPeriod = product.inkBounds("。", product.mainSize(periodParams));
+        float expectedCenter = product.baseline(periodParams, height) + fontPeriod.exactCenterY();
+        check(!periodInk.isEmpty() && Math.abs(periodInk.exactCenterY() - expectedCenter) <= inkTolerance(density)
+            && periodInk.bottom <= height, "句号应沿用字体里的位置：" + periodInk + " 字体给的中线 " + expectedCenter + " " + where);
         commaKey.setText(",");
         check(!commaKey.isLayoutRequested() && product.params(commaKey) == commaParams, "逗号换半角后请求了重新布局或参数变了：" + where);
 
@@ -927,15 +945,23 @@ final class KeyFaceGroupChecks {
         private final Class<?> slot;
         private final Class<?> hintButton;
         private final Class<?> pressButton;
+        /** 这个上下文配置里的整份语言列表（{@code KeyFaceEnvironment#textLocales}）：键组的环境和量字器都用它。 */
+        private final String textLocales;
 
         /** 键组环境里的键帽轮廓；{@code null} 时没有轮廓（只受键格限制）。 */
         Object outline;
 
         Object environment(float density, float fontScale) throws Exception {
             Class<?> type = loader.loadClass("app.msime.android.KeyFaceEnvironment");
-            if (outline == null) return type.getConstructor(float.class, float.class).newInstance(density, fontScale);
-            return type.getConstructor(float.class, float.class, loader.loadClass("app.msime.android.KeyOutline"))
-                .newInstance(density, fontScale, outline);
+            Class<?> outlineType = loader.loadClass("app.msime.android.KeyOutline");
+            return type.getConstructor(float.class, float.class, outlineType, String.class)
+                .newInstance(density, fontScale, outline == null ? outlineType.getField("NONE").get(null) : outline, textLocales);
+        }
+
+        /** 量字器：主标签用 {@code typeface}，画笔设成这个上下文的语言列表，与产品从输入法配置读的一样。 */
+        Object measurer(Typeface typeface) throws Exception {
+            return loader.loadClass("app.msime.android.PaintKeyFaceMeasurer").getConstructor(Typeface.class, String.class)
+                .newInstance(typeface, textLocales);
         }
 
         /** 产品的设计皮肤：中性配色，键形 {@code shape}、材质 {@code material}。 */
@@ -971,6 +997,7 @@ final class KeyFaceGroupChecks {
 
         Product(Context context) throws Exception {
             this.context = context;
+            textLocales = context.getResources().getConfiguration().getLocales().toLanguageTags();
             loader = context.getClassLoader();
             slot = loader.loadClass("app.msime.android.KeyFaceSlot");
             hintButton = loader.loadClass("app.msime.android.ShuangpinHintButton");
@@ -990,8 +1017,7 @@ final class KeyFaceGroupChecks {
             texts.put(slot("TOP_RIGHT"), List.of("1", "2", "?", "（", "@"));
             texts.put(slot("BOTTOM"), List.of("ei", "iu", "ian", "uang"));
             Object domain = loader.loadClass("app.msime.android.KeyFaceDomain").getConstructor(Map.class).newInstance(texts);
-            Object measurer = loader.loadClass("app.msime.android.PaintKeyFaceMeasurer")
-                .getConstructor(Typeface.class).newInstance(Typeface.DEFAULT);
+            Object measurer = measurer(Typeface.DEFAULT);
             Class<?> templateType = loader.loadClass("app.msime.android.KeyFaceTemplate");
             Class<?> environmentType = loader.loadClass("app.msime.android.KeyFaceEnvironment");
             Class<?> domainType = loader.loadClass("app.msime.android.KeyFaceDomain");
@@ -1041,8 +1067,7 @@ final class KeyFaceGroupChecks {
             Object template = loader.loadClass("app.msime.android.KeyFaceTemplates").getField("FUNCTIONS").get(null);
             Object environment = environment(density, fontScale);
             Object domain = functionDomain(touchLayout);
-            Object measurer = loader.loadClass("app.msime.android.PaintKeyFaceMeasurer")
-                .getConstructor(Typeface.class).newInstance(Typeface.DEFAULT);
+            Object measurer = measurer(Typeface.DEFAULT);
             return loader.loadClass("app.msime.android.KeyFaceGroup")
                 .getConstructor(loader.loadClass("app.msime.android.KeyFaceTemplate"),
                     loader.loadClass("app.msime.android.KeyFaceEnvironment"),
@@ -1086,8 +1111,7 @@ final class KeyFaceGroupChecks {
             Object spec = loader.loadClass("app.msime.android.KeyFaceTemplates").getField(template).get(null);
             Object environment = environment(density, fontScale);
             Object texts = loader.loadClass(domainClass).getMethod(domainMethod).invoke(null);
-            Object measurer = loader.loadClass("app.msime.android.PaintKeyFaceMeasurer").getConstructor(Typeface.class)
-                .newInstance(typeface);
+            Object measurer = measurer(typeface);
             return loader.loadClass("app.msime.android.KeyFaceGroup")
                 .getConstructor(loader.loadClass("app.msime.android.KeyFaceTemplate"),
                     loader.loadClass("app.msime.android.KeyFaceEnvironment"),
@@ -1099,8 +1123,7 @@ final class KeyFaceGroupChecks {
         /** 一个组：模板 {@code template}，内容域 {@code domain} 已经建好。 */
         Object group(String template, Object domain, Typeface typeface, float density, float fontScale) throws Exception {
             Object spec = loader.loadClass("app.msime.android.KeyFaceTemplates").getField(template).get(null);
-            Object measurer = loader.loadClass("app.msime.android.PaintKeyFaceMeasurer").getConstructor(Typeface.class)
-                .newInstance(typeface);
+            Object measurer = measurer(typeface);
             return loader.loadClass("app.msime.android.KeyFaceGroup")
                 .getConstructor(loader.loadClass("app.msime.android.KeyFaceTemplate"),
                     loader.loadClass("app.msime.android.KeyFaceEnvironment"),
@@ -1109,13 +1132,25 @@ final class KeyFaceGroupChecks {
                 .newInstance(spec, environment(density, fontScale), domain, measurer);
         }
 
-        /** 默认字体里 {@code text} 在 {@code sizePx} 字号下的墨迹高。 */
+        /** 默认字体、这个上下文的语言列表下 {@code text} 在 {@code sizePx} 字号下的墨迹高。 */
         float inkHeight(String text, float sizePx) {
+            return inkBounds(text, sizePx).height();
+        }
+
+        /** 默认字体、这个上下文的语言列表下 {@code text} 在 {@code sizePx} 字号下的墨迹框，相对基线原点。 */
+        Rect inkBounds(String text, float sizePx) {
             android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+            paint.setTextLocales(android.os.LocaleList.forLanguageTags(textLocales));
             paint.setTextSize(sizePx);
             Rect bounds = new Rect();
             paint.getTextBounds(text, 0, text.length(), bounds);
-            return bounds.height();
+            return bounds;
+        }
+
+        /** 主标签在 {@code height} 高的键格里的基线。 */
+        float baseline(Object params, int height) throws Exception {
+            Object main = params.getClass().getMethod("main").invoke(params);
+            return (float) main.getClass().getMethod("baseline", int.class).invoke(main, height);
         }
 
         /** 九键的组：模板 {@code template}，内容域取 {@code NineKeyFaceDomains} 的 {@code domain}（双拼用一张小表），字体同产品的九键。 */
@@ -1125,8 +1160,7 @@ final class KeyFaceGroupChecks {
             Class<?> domains = loader.loadClass("app.msime.android.NineKeyFaceDomains");
             Object texts = "letters".equals(domain) ? domains.getMethod("letters", loader.loadClass(
                 "app.msime.android.KeyFaceLayout")).invoke(null, layout(1)) : domains.getMethod("digits").invoke(null);
-            Object measurer = loader.loadClass("app.msime.android.PaintKeyFaceMeasurer").getConstructor(Typeface.class)
-                .newInstance(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            Object measurer = measurer(Typeface.create("sans-serif-medium", Typeface.NORMAL));
             return loader.loadClass("app.msime.android.KeyFaceGroup")
                 .getConstructor(loader.loadClass("app.msime.android.KeyFaceTemplate"),
                     loader.loadClass("app.msime.android.KeyFaceEnvironment"),

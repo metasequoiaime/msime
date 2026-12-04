@@ -78,8 +78,10 @@ public final class KeyFaceSolverSmoke {
         domainTexts.put(KeyFaceSlot.MAIN, texts);
         Map<KeyFaceSlot, KeyFaceDomain.SlotMetrics> metrics = new KeyFaceDomain(domainTexts).measure(PUNCTUATION, 0, glyphs);
         KeyFaceDomain.SlotMetrics main = metrics.get(KeyFaceSlot.MAIN);
-        // 最宽的墨迹是 ……（1.8 个字号），最高的是 ？（0.75 个字号）；框以基线为中线。
-        check(near(main.width(), 180) && near(main.inkHeight(), 75) && near(main.inkTop(), -37.5f), "按墨迹量的框不对：" + main);
+        // 最宽的墨迹是 ……（1.8 个字号），最高的是 ？（0.75 个字号）；框以基线为中线。内容域按基准字号量。
+        float em = KeyFaceDomain.REFERENCE_PX;
+        check(near(main.width(), 1.8f * em) && near(main.inkHeight(), 0.75f * em) && near(main.inkTop(), -0.375f * em),
+            "按墨迹量的框不对：" + main);
         for (int[] cell : new int[][] {{160, 93}, {60, 93}, {160, 40}}) {
             Map<KeyFaceSlot, KeyFaceSolver.Cell> cells = Map.of(KeyFaceSlot.MAIN, new KeyFaceSolver.Cell(cell[0], cell[1]));
             KeyFaceParams params = KeyFaceSolver.solve(template, metrics, ENVIRONMENT, cells);
@@ -100,7 +102,7 @@ public final class KeyFaceSolverSmoke {
         }
         // 只有逗号时：放大以后墨迹高 0.39 个字号，往下挪 0.1 个字号，框上下各留 0.195 + 0.1 个字号。
         check(near(new KeyFaceDomain(Map.of(KeyFaceSlot.MAIN, List.of("，"))).measure(PUNCTUATION, 0, glyphs)
-            .get(KeyFaceSlot.MAIN).inkHeight(), 59), "放大的字应按放大、下移后的墨迹量");
+            .get(KeyFaceSlot.MAIN).inkHeight(), 0.59f * em), "放大的字应按放大、下移后的墨迹量");
         check(glyphs.drop("？", 100) == 0, "没登记的字不往下挪");
         try {
             new KeyFaceTemplate("bad", slots, 2, 1, 0, true, 0.15f, ORDER, null, glyphs);
@@ -143,7 +145,9 @@ public final class KeyFaceSolverSmoke {
         // 声调放大后比框高时框跟着长高，仍上下对称于共用基线的字的墨迹中线。
         KeyFaceDomain.SlotMetrics tall = new KeyFaceDomain(Map.of(KeyFaceSlot.MAIN, List.of("ㄅ", "ˊ")))
             .measure(tones, 0, new KeyFaceTemplate.Glyphs(Map.of("ˊ", 10f), 0, false)).get(KeyFaceSlot.MAIN);
-        check(near(tall.inkTop() + tall.inkBottom(), -70) && tall.inkHeight() >= 150 - 0.01f, "框应对称于共用基线的墨迹中线：" + tall);
+        float em = KeyFaceDomain.REFERENCE_PX;
+        check(near(tall.inkTop() + tall.inkBottom(), -0.7f * em) && tall.inkHeight() >= 1.5f * em - 0.01f,
+            "框应对称于共用基线的墨迹中线：" + tall);
     }
 
     /** 画图标、能带角标的模板：图标设计 22 dp（52 dp 键高上），16–26 dp。 */
@@ -213,7 +217,85 @@ public final class KeyFaceSolverSmoke {
         check(byIcons > byText, "图标应按画图标的键的键格算：" + byIcons + " " + byText);
     }
 
+    /**
+     * 全角标点在不同语言下的两种字形：简体、英文手机上 ，。、 靠左下、：；？！ 靠左，繁体手机上都居中。墨迹框是 2026-11-29 在模拟器（API 35，Noto Sans CJK，100 像素）上量的简体字形；繁体字形在这里取同一个框平移到量得的繁体墨迹中点，只差位置。真实的繁体字形框还略有大小差别（？ 宽 0.44 → 0.49 个字号），那由设备上按真实内容域比较键组参数的检查兜着。
+     */
+    static final Map<String, float[]> HANS_INK = Map.of(
+        "，", new float[] {13, -24, 33, 12}, "。", new float[] {4, -25, 35, 7}, "、", new float[] {5, -23, 35, 7},
+        "：", new float[] {17, -64, 33, 1}, "；", new float[] {14, -64, 35, 17}, "？", new float[] {3, -77, 47, 1},
+        "！", new float[] {18, -76, 32, 1});
+    /** 繁体字形的墨迹中点减简体的（同一次测量）。 */
+    static final Map<String, float[]> HANT_SHIFT = Map.of(
+        "，", new float[] {26.5f, -30}, "。", new float[] {31, -29}, "、", new float[] {30, -29.5f},
+        "：", new float[] {25, -6}, "；", new float[] {25, -6}, "？", new float[] {24.5f, 0}, "！", new float[] {25, 0});
+
+    /** 两种字形的假字体：{@code hant} 为真时全角标点按繁体手机的位置画，其他字两边一样（「中」照实量的框）。 */
+    static KeyFaceMeasurer variant(boolean hant) {
+        return new KeyFaceMeasurer() {
+            @Override public float advance(KeyFaceSlot slot, String text, float sizePx) {
+                return (HANS_INK.containsKey(text) || "中".equals(text) ? 1f : 0.6f * text.length()) * sizePx;
+            }
+
+            @Override public Ink ink(KeyFaceSlot slot, String text, float sizePx) {
+                float[] box = HANS_INK.getOrDefault(text, "中".equals(text) ? new float[] {9, -85, 91, 9} : new float[] {5, -70, 55, 0});
+                float[] shift = hant ? HANT_SHIFT.getOrDefault(text, new float[] {0, 0}) : new float[] {0, 0};
+                float k = sizePx / 100f;
+                return new Ink((box[0] + shift[0]) * k, (box[1] + shift[1]) * k, (box[2] + shift[0]) * k, (box[3] + shift[1]) * k);
+            }
+
+            @Override public float ascent(KeyFaceSlot slot, float sizePx) { return -0.93f * sizePx; }
+        };
+    }
+
+    /**
+     * 语言不变：按自己的墨迹居中的模板（{@link KeyFaceTemplate.Glyphs}），在两种字形下字号、基线和退让一样，每个按墨迹居中的字画出来的墨迹中点也一样，所以繁体手机和简体手机上这些键一样大、标点落在同一处。不按墨迹居中、共用基线的模板会随字形挪位，墨迹合起来的框也可能变，那要等全角标点都按墨迹居中（字形表）以后才在这里一起查；今天它们由设备上逐个语言比较键组参数的检查兜着（KeyFaceLocaleChecks）。
+     */
+    static void localeVariants() {
+        KeyFaceMeasurer hans = variant(false), hant = variant(true);
+        int checked = 0;
+        for (KeyFaceRole role : KeyFaceRole.values()) {
+            KeyFaceTemplate template = role.template();
+            KeyFaceTemplate.Glyphs glyphs = template.glyphs();
+            if (glyphs == null) continue;
+            List<String> texts = new java.util.ArrayList<>();
+            for (String mark : HANS_INK.keySet()) if (glyphs.centres(mark)) texts.add(mark);
+            if (texts.isEmpty()) continue;
+            if (!glyphs.every()) texts.add("中");
+            Map<KeyFaceSlot, List<String>> domainTexts = new EnumMap<>(KeyFaceSlot.class);
+            domainTexts.put(KeyFaceSlot.MAIN, texts);
+            KeyFaceDomain domain = new KeyFaceDomain(domainTexts);
+            Map<KeyFaceSlot, KeyFaceDomain.SlotMetrics> hansMetrics = domain.measure(hans, template.pairGapEm(), glyphs);
+            Map<KeyFaceSlot, KeyFaceDomain.SlotMetrics> hantMetrics = domain.measure(hant, template.pairGapEm(), glyphs);
+            for (int[] cell : new int[][] {{160, 156}, {96, 120}, {60, 87}, {160, 60}}) {
+                Map<KeyFaceSlot, KeyFaceSolver.Cell> cells = Map.of(KeyFaceSlot.MAIN, new KeyFaceSolver.Cell(cell[0], cell[1]));
+                KeyFaceParams.Main a = KeyFaceSolver.solve(template, hansMetrics, ENVIRONMENT, cells).main();
+                KeyFaceParams.Main b = KeyFaceSolver.solve(template, hantMetrics, ENVIRONMENT, cells).main();
+                String where = role + " " + cell[0] + "x" + cell[1];
+                check(near(a.sizePx(), b.sizePx()) && near(a.shiftXPx(), b.shiftXPx()) && near(a.boxTopPx(), b.boxTopPx()),
+                    "两种字形下字号和位置应相同：" + where + " " + a + " " + b);
+                for (String text : texts) {
+                    if (!glyphs.centres(text)) continue;
+                    float[] at = new float[4];
+                    int i = 0;
+                    for (KeyFaceMeasurer measurer : new KeyFaceMeasurer[] {hans, hant}) {
+                        KeyFaceParams.Main face = measurer == hans ? a : b;
+                        KeyFaceMeasurer.Ink ink = measurer.ink(KeyFaceSlot.MAIN, text, face.sizePx() * glyphs.scale(text));
+                        float x = face.glyphX(cell[0], ink.left(), ink.right());
+                        float baseline = face.glyphBaseline(cell[1], ink.top(), ink.bottom()) + glyphs.drop(text, face.sizePx());
+                        at[i++] = x + (ink.left() + ink.right()) / 2f;
+                        at[i++] = baseline + (ink.top() + ink.bottom()) / 2f;
+                    }
+                    check(near(at[0], at[2]) && near(at[1], at[3]),
+                        "两种字形下「" + text + "」的墨迹中点应相同：" + where + " " + java.util.Arrays.toString(at));
+                }
+                checked++;
+            }
+        }
+        check(checked > 0, "没有按墨迹居中、画全角标点的模板可查");
+    }
+
     public static void main(String[] args) {
+        localeVariants();
         glyphCentring();
         registeredGlyphs();
         iconDimension();
@@ -226,9 +308,9 @@ public final class KeyFaceSolverSmoke {
         KeyFaceParams centered = solve(false, false, ENVIRONMENT, 300, 150);
         float capCenter = centered.main().baseline(150) + centered.main().inkTopPx() / 2f;
         check(Math.abs(capCenter - 75) < 0.01f, "大写字母应在键格中线上：" + capCenter);
-        // 窄键按最宽的字收字号：W 在基准字号下宽 90。
+        // 窄键按最宽的字收字号：W 宽 0.9 个字号。
         float narrow = solve(false, false, ENVIRONMENT, 60, 150).main().sizePx();
-        check(near(narrow, (60 - 12) * KeyFaceDomain.REFERENCE_PX / 90f), "窄键应按最宽的主标签收字号：" + narrow);
+        check(near(narrow, (60 - 12) / 0.9f), "窄键应按最宽的主标签收字号：" + narrow);
 
         // 内容域里有提示就为它留位置：底部提示占一条，主标签区变矮。
         KeyFaceParams plain = solve(false, false, ENVIRONMENT, 120, 120);

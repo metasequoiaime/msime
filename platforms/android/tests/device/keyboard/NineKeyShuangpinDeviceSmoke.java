@@ -15,20 +15,23 @@ import org.json.JSONObject;
  */
 public final class NineKeyShuangpinDeviceSmoke extends DeviceSmoke {
     private boolean facesOnly;
+    /** {@code -e face_locales}：代替键面语言检查的表，只在本机试用（{@link KeyFaceLocaleChecks#parse}）。 */
+    private String faceLocales;
 
     @Override public void onCreate(android.os.Bundle arguments) {
         facesOnly = arguments != null && "true".equals(arguments.getString("faces_only"));
+        faceLocales = arguments == null ? null : arguments.getString("face_locales");
         super.onCreate(arguments);
     }
 
     @Override protected String successDescription() {
-        return facesOnly ? "九键与 26 键双拼的键面像素边界、字体缩放及提示开关"
+        return facesOnly ? "九键与 26 键双拼的键面像素边界、字体缩放、提示开关及各语言的字形"
             : "nine-key shuangpin faces from the table, two digits per syllable, 0 as a code key, separator initials and a table switch";
     }
 
     @Override protected void runChecks() throws Exception {
         stage = "shuangpin key face geometry";
-        ShuangpinKeyFaceChecks.verify(this);
+        ShuangpinKeyFaceChecks.verify(this, faceLocales);
         if (facesOnly) return;
         File root = getTargetContext().getFilesDir();
         JSONObject options = new JSONObject(new String(
