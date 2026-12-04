@@ -62,14 +62,13 @@ func (c *snapshotQueueRustTestCaller) Call(_ context.Context, method string, par
 	return []byte(`{"ok":true,"value":{"from":"rust"}}`), nil
 }
 
-func TestSnapshotQueueGoBoundaryForwardsValidRequest(t *testing.T) {
-	runner := &snapshotQueueRustTestCaller{}
+func TestSnapshotQueueGoBoundaryReportsUnavailableWithoutProcessor(t *testing.T) {
 	c := wire.New(wire.Options{})
 	defer c.Close()
-	snapshotQueueRegister(c, &Deps{Rust: runner})
+	snapshotQueueRegister(c, &Deps{})
 	raw, err := c.Call(context.Background(), "snapshot_queue", []byte(`{"action":{"operation":"state","directory":"/synthetic"}}`))
-	if err != nil || string(raw) != `{"ok":true,"value":{"from":"rust"}}` || !runner.called {
-		t.Fatalf("response = %s, err=%v, called=%v", raw, err, runner.called)
+	if err != nil || string(raw) != `{"error":"snapshot_unavailable","ok":false}` {
+		t.Fatalf("response = %s, err=%v", raw, err)
 	}
 }
 
