@@ -10,8 +10,10 @@
 # OpenCC's mapping. They are legitimate traditional characters (e.g. 周/志/松/棱/着)
 # and must not be reported.
 #
-# Regenerate (requires `pip install opencc`):
-#   python -c "import opencc; c=opencc.OpenCC('s2t'); print(''.join(ch for ch in '周志松棱着' if c.convert(ch)==ch))"
+# Regenerate / verify (requires `pip install opencc`):
+#   python scripts/test-android-zh-tw-i18n.py --verify-evidence
+# It recomputes {ch for ch in ZhTwTextCatalog.SIMPLIFIED_CHARS if OpenCC("s2t").convert(ch) == ch}
+# and fails when this file drifts from that result.
 #
 # Format: one character per line.
 周
