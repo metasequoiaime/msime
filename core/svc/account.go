@@ -202,6 +202,7 @@ func accountRequestCallWithHost(r *Request, d *Deps, c *wire.Core) []byte {
 	legacyTypingUploadSetNoNetwork := request.Directory != nil && request.LegacyDirectory != nil && request.SessionStore == nil && operation.Operation == "typing_upload_set"
 	legacyTypingUploadNoNetwork := request.Directory != nil && request.LegacyDirectory != nil && request.SessionStore == nil && operation.Operation == "typing_upload"
 	legacyGoogleCancelNoNetwork := request.Directory != nil && request.LegacyDirectory != nil && request.SessionStore == nil && operation.Operation == "google_cancel"
+	legacyLogoutNoNetwork := request.Directory != nil && request.LegacyDirectory != nil && request.SessionStore == nil && operation.Operation == "logout"
 	if d.Network == nil && request.Directory != nil && request.LegacyDirectory == nil && request.SessionStore == nil && operation.Operation == "feedback" {
 		if _, err := accountPreparedFeedback(request.Action); err != nil {
 			return accountDetailedError(err)
@@ -324,6 +325,14 @@ func accountRequestCallWithHost(r *Request, d *Deps, c *wire.Core) []byte {
 		session := account.NewSession(nil, account.NewFileSessionStorage(*request.Directory, account.NativeLayout))
 		session.CancelGoogleSignIn()
 		return OK(nil)
+	}
+	if d.Network == nil && legacyLogoutNoNetwork {
+		var action accountLogoutAction
+		if sjson.Unmarshal(request.Action, &action) != nil || action.Operation != operation.Operation || action.All == nil {
+			return Err(account.Invalid.Code(), nil)
+		}
+		account.AdoptLegacyAccountSession(*request.LegacyDirectory, *request.Directory)
+		return accountLogoutWithoutNetwork(r.Ctx, *request.Directory)
 	}
 	if d.Network == nil && request.Directory != nil && request.LegacyDirectory == nil && request.SessionStore == nil && operation.Operation == "voice_delete" {
 		var action accountEmptyAction
