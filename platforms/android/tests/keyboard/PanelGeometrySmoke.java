@@ -163,6 +163,10 @@ public final class PanelGeometrySmoke {
         check(PanelGeometry.HEADROOM_DP >= readingSp * 1.5f + 3f, "headroom holds the reading strip at its largest");
         equal(PanelGeometry.headroomPx(true, 1f), 80, "wrap-content window gets 80 dp");
         equal(PanelGeometry.headroomPx(true, 2.625f), 210, "80 dp at 420 dpi");
+        equal(PanelGeometry.headroomPx(true, true, 2.625f), 0,
+            "phone landscape keeps the keyboard rows intact");
+        equal(PanelGeometry.headroomPx(true, false, 2.625f), 210,
+            "portrait wrap-content window keeps overlay headroom");
         equal(PanelGeometry.headroomPx(false, 2.625f), 0, "full-height windows get none");
     }
 }

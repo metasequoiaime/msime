@@ -20,7 +20,14 @@ public final class PanelGeometry {
      * @param density 屏幕密度
      */
     public static int headroomPx(boolean wrapContentWindow, float density) {
-        return wrapContentWindow ? DimensionPolicy.pixels(HEADROOM_DP, density) : 0;
+        return headroomPx(wrapContentWindow, false, density);
+    }
+
+    /**
+     * 手机横屏的停靠窗口高度由系统按可用空间封顶。透明留白不能挤占键区，否则最后一排会被压矮；横屏时按键气泡在窗口上沿被裁掉比截断底行更可接受。
+     */
+    public static int headroomPx(boolean wrapContentWindow, boolean phoneLandscape, float density) {
+        return wrapContentWindow && !phoneLandscape ? DimensionPolicy.pixels(HEADROOM_DP, density) : 0;
     }
 
     /**

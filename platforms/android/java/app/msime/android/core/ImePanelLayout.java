@@ -152,7 +152,9 @@ final class ImePanelLayout {
      * @param params 面板这次要套上的布局参数
      */
     void applyHeadroom(FrameLayout.LayoutParams params) {
-        params.topMargin = PanelGeometry.headroomPx(s.headroomWindow(), DimensionPolicy.density(s));
+        boolean phoneLandscape = s.imeBottomBar.phoneLandscapeGestureNavigation();
+        params.topMargin = PanelGeometry.headroomPx(s.headroomWindow(), phoneLandscape,
+            DimensionPolicy.density(s));
     }
 
     /**

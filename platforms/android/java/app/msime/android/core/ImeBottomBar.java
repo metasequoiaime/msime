@@ -194,6 +194,12 @@ final class ImeBottomBar {
             && !KeyboardFormFactorPolicy.expanded(configuration.smallestScreenWidthDp);
     }
 
+    /** 手机横屏且底部是手势区时，停靠窗口的可用高度会封顶，透明顶边距不能挤占键区。 */
+    boolean phoneLandscapeGestureNavigation() {
+        return phoneLandscape() && navigationBottom < KeyboardBottomBarPolicy.THIN_NAVIGATION_MAX_DP
+            && gestureBottom > 0;
+    }
+
     /**
      * 系统是否自己在输入法窗口底部画了收起和切换按钮。Android 13 起原生系统在手势导航下把这一条（`android.inputmethodservice.navigationbar.NavigationBarFrame`）直接加在输入法窗口的 decor 下，三键导航或系统不画时它不存在或不可见。没有公开接口能问，只能按类名看 decor 的直接子视图；国产系统不画这条时，这里是假。
      */
