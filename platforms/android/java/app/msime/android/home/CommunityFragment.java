@@ -58,7 +58,7 @@ public final class CommunityFragment extends Fragment {
     private boolean hasMore;
     private long requestGeneration;
     // 预览按用户自己的布局画。读不到就按 26 键，那是默认值。
-    private KeyLayoutStylesPolicy.Preview layout = KeyLayoutStylesPolicy.Preview.STANDARD;
+    private KeyboardPreview.Keyboard layout = KeyboardPreview.Keyboard.STANDARD;
 
     /** 打开某一类作品的完整列表：皮肤和词库切到「社区」tab 并选中那一类，其余类型压在当前页面上面。 */
     public static void browse(Context context, CommunityRequest.Kind kind) {
@@ -173,7 +173,7 @@ public final class CommunityFragment extends Fragment {
             return KeyboardPreview.layout(context, snapshot == null ? null : snapshot.optJSONObject("preferences"));
         }, value -> {
             // 宿主不可用时 HostTask 交回 null，按标准样式画。
-            layout = value == null ? KeyLayoutStylesPolicy.Preview.STANDARD : value;
+            layout = value == null ? KeyboardPreview.Keyboard.STANDARD : value;
             adapter.setLayout(layout);
         });
         refreshTaken();

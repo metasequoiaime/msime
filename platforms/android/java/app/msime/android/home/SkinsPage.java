@@ -56,7 +56,7 @@ public final class SkinsPage extends ReloadingDetailPage {
     /** 本地皮肤卡：`design` 为 null 是全局主题，否则是皮肤库里的设计。 */
     private record Card(String id, String title, KeyboardSkin skin, @Nullable JSONObject design, boolean selected) {}
 
-    private record Model(List<Card> themes, List<Card> designs, KeyLayoutStylesPolicy.Preview layout) {}
+    private record Model(List<Card> themes, List<Card> designs, KeyboardPreview.Keyboard layout) {}
 
     private static final String COMMUNITY_TAG = "skin-community";
     private boolean catalogueChecked;
@@ -301,7 +301,7 @@ public final class SkinsPage extends ReloadingDetailPage {
         View cell = localCard(context);
         KeyboardPreview preview = cell.findViewById(R.id.community_item_preview);
         preview.setCornerRadiusDp(5f);
-        preview.setKeyboard(card.skin(), model != null ? model.layout() : KeyLayoutStylesPolicy.Preview.STANDARD);
+        preview.setKeyboard(card.skin(), model != null ? model.layout() : KeyboardPreview.Keyboard.STANDARD);
         ViewPolicy.show(preview);
 
         TextView name = cell.findViewById(R.id.community_item_name);

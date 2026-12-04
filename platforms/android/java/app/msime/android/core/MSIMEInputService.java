@@ -6577,7 +6577,7 @@ public final class MSIMEInputService extends InputMethodService {
     }
 
     /** `keys` 数组读成键面；格式不对的项跳过。 */
-    static java.util.List<NineKeyShuangpinKeypad.Face> nineKeyShuangpinFaces(JSONArray keys) {
+    public static java.util.List<NineKeyShuangpinKeypad.Face> nineKeyShuangpinFaces(JSONArray keys) {
         if (keys == null) return java.util.List.of();
         java.util.List<NineKeyShuangpinKeypad.Face> faces = new java.util.ArrayList<>(keys.length());
         for (int index = 0; index < keys.length(); index++) {
