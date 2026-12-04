@@ -52,6 +52,7 @@ final class KeyFaceGroupChecks {
                     config.setLocales(android.os.LocaleList.forLanguageTags(locales));
                     Context context = new ContextThemeWrapper(test.getTargetContext().createConfigurationContext(config),
                         android.R.style.Theme_Material_Light_NoActionBar);
+                    if (fontScale == 1f) verifyPreview(context);
                     for (int height : new int[] {29, 40, 46, 52, 84}) {
                         verifyRow(context, height);
                         verifyFunctions(context, height);
@@ -72,6 +73,41 @@ final class KeyFaceGroupChecks {
             }
         });
         if (failure.get() != null) throw new AssertionError("键组字母键面：" + failure.get());
+    }
+
+    /**
+     * 按键气泡（{@code KeyboardKeyPreview}）按字形表放字：「，」按自己的墨迹居中、放大、比中线低 0.1 个字号，「？」按墨迹居中，与键面相同；在 zh-CN 和 zh-TW 下都一样。
+     */
+    private static void verifyPreview(Context context) throws Exception {
+        ClassLoader loader = context.getClassLoader();
+        float density = context.getResources().getDisplayMetrics().density;
+        View preview = (View) loader.loadClass("app.msime.android.KeyboardKeyPreview").getConstructor(Context.class)
+            .newInstance(context);
+        preview.getClass().getMethod("setColors", int.class, int.class, int.class)
+            .invoke(preview, Color.WHITE, Color.rgb(0, 170, 0), Color.WHITE);
+        float size = (float) loader.loadClass("app.msime.android.KeyboardTypographyPolicy")
+            .getMethod("keySp", Context.class, float.class).invoke(null, context, 30f);
+        String where = "按键气泡 " + context.getResources().getConfiguration().getLocales().toLanguageTags();
+        for (String label : new String[] {"，", "？"}) {
+            preview.getClass().getMethod("show", String.class, float.class, float.class, float.class, float.class, float.class)
+                .invoke(preview, label, 0f, 400f, 60 * density, 1f, 2000f);
+            preview.measure(View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+            preview.layout(0, 0, preview.getMeasuredWidth(), preview.getMeasuredHeight());
+            Bitmap bitmap = Bitmap.createBitmap(preview.getWidth(), preview.getHeight(), Bitmap.Config.ARGB_8888);
+            try {
+                Canvas canvas = new Canvas(bitmap);
+                canvas.drawColor(Color.WHITE);
+                preview.draw(canvas);
+                Rect ink = ink(bitmap, 1);
+                // 气泡的圆角框上下左右留出同样的阴影边距，框的中心就是图的中心。
+                float drop = "，".equals(label) ? 0.1f * size : 0;
+                check(!ink.isEmpty() && Math.abs(ink.exactCenterX() - bitmap.getWidth() / 2f) <= inkTolerance(density)
+                    && Math.abs(ink.exactCenterY() - bitmap.getHeight() / 2f - drop) <= inkTolerance(density),
+                    "「" + label + "」在气泡里没有按自己的墨迹居中：" + ink + " 图 " + bitmap.getWidth() + "x" + bitmap.getHeight()
+                        + " " + where);
+            } finally { bitmap.recycle(); }
+        }
     }
 
     /** 一排宽窄不同的字母键放进同一个组。 */

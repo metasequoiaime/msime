@@ -3,7 +3,7 @@ package app.msime.android;
 import java.util.List;
 
 /**
- * 字形表（{@link KeyGlyphs}）：语言表里的全角标点都按自己的墨迹居中，弯引号和半角 ASCII 保留字形本身的高低；「，」「。」「、」放大 1.3 倍、声调放大 1.8 倍，都往下挪 0.1 个字号；多个码位的文字每个码位都按墨迹居中时才整段居中；按墨迹居中的字不按两个字母分开排。码位区段与符号面板的判断只差弯引号和片假名中点（符号面板改用字形表之前）。期望值从语言表读，不另抄字表。
+ * 字形表（{@link KeyGlyphs}）：语言表里的全角标点都按自己的墨迹居中，弯引号和半角 ASCII 保留字形本身的高低；「，」「。」「、」放大 1.3 倍、声调放大 1.8 倍，都往下挪 0.1 个字号；多个码位的文字每个码位都按墨迹居中时才整段居中；按墨迹居中的字不按两个字母分开排。符号面板的条目同样按这张表放。期望值从语言表读，不另抄字表。
  */
 public final class KeyGlyphsSmoke {
     private KeyGlyphsSmoke() { }
@@ -52,14 +52,17 @@ public final class KeyGlyphsSmoke {
         // 按墨迹居中的字不分开排，两个字母照常分开排。
         check(!KeyFaceDomain.pairs("（）", 0.15f) && KeyFaceDomain.pairs("WE", 0.15f), "只有共用基线的两个字分开排");
 
-        // 码位区段与符号面板的判断只差弯引号和片假名中点。
-        for (int codePoint = 0; codePoint <= 0xFFFF; codePoint++) {
-            if (codePoint >= 0xD800 && codePoint <= 0xDFFF) continue;
-            String text = new String(Character.toChars(codePoint));
-            boolean differs = KeyGlyphs.inkClass(codePoint) != SymbolPanelModel.centersGlyphInk(text);
-            boolean expected = curly.contains(text) || codePoint == 0x30FB;
-            check(differs == expected, String.format("U+%04X 与符号面板的判断%s", codePoint, expected ? "应不同" : "不应不同"));
-        }
+        // 符号面板的条目（面板按字形表放，与键面相同）：靠高低表达含义的字形按字体基线排，全角标点按墨迹居中。
+        for (String baseline : List.of("-", "_", ".", ",", "\"", "'", ";", ":", "|", "~", "`", "@", "0", "A",
+                "一", "５", "Ⅰ", "①", "ｦ", "㋿", "“", "”", "‘", "’",
+                "‗", "₀", "₉", "₊", "ₐ", "⁰", "²", "⁹", "ⁿ", "ⁱ", "′", "″", "‴", "‵", "‚", "„", "‛", "‟",
+                "¨", "¯", "´", "¸", "º", "ª", "⁎", "‥", "⁏", "▁", "▄", "▀", "▔", "⌃", "⌄", "⌢", "⌣",
+                "⏜", "⏝", "⏞", "⏟", "⏠", "⏡", "⎴", "⎵", "‿", "⁀", "﹉", "﹍", "﹎", "﹏", "＿", "￣", "〝", "〞", "〟",
+                "@protonmail.com", "http://", "（笑）", "😀😀"))
+            check(!KeyGlyphs.place(baseline).ink(), "字形本身有高低的字应共用基线：" + baseline);
+        for (String fullWidth : List.of("，", "。", "、", "：", "；", "！", "？", "（", "）", "《", "》",
+                "【", "】", "「", "」", "＠", "－", "～", "…", "—", "·", "︵", "﹁", "……", "——"))
+            check(KeyGlyphs.place(fullWidth).ink(), "全角标点应按墨迹居中：" + fullWidth);
         System.out.println("KeyGlyphsSmoke passed");
     }
 
