@@ -223,9 +223,14 @@ func TestPackageRetainsNativeValidationForOtherTypesAndNonRegularFiles(t *testin
 		t.Fatal(err)
 	}
 	_, err = ReadSource(dir)
-	if !errors.Is(err, ErrNeedsNative) {
-		t.Fatalf("nonregular file did not retain native diagnostic: %v", err)
+	assertFailure(t, err, "plugin_invalid", "link.txt 是符号链接")
+
+	dir = packageFolder(t, map[string][]byte{"plugin.toml": []byte(manifest("effect", "[effect]\nstyle=\"flash\""))})
+	if err := os.Mkdir(filepath.Join(dir, "nested"), 0700); err != nil {
+		t.Fatal(err)
 	}
+	_, err = ReadSource(dir)
+	assertFailure(t, err, "plugin_invalid", "nested 是子文件夹")
 }
 
 func TestArchiveCentralDirectoryBudgetAndMemberLimit(t *testing.T) {
