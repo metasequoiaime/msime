@@ -190,10 +190,18 @@ func accountRequestCallWithHost(r *Request, d *Deps, c *wire.Core) []byte {
 	if operation.Purpose != nil && *operation.Purpose != "login" && *operation.Purpose != "link" {
 		return Err(account.Invalid.Code(), nil)
 	}
+	legacyFeedback := request.Directory != nil && request.LegacyDirectory != nil && request.SessionStore == nil && operation.Operation == "feedback"
 	if d.Network == nil && request.Directory != nil && request.LegacyDirectory == nil && request.SessionStore == nil && operation.Operation == "feedback" {
 		if _, err := accountPreparedFeedback(request.Action); err != nil {
 			return accountDetailedError(err)
 		}
+		return Err(account.Unavailable.Code(), nil)
+	}
+	if d.Network == nil && legacyFeedback {
+		if _, err := accountPreparedFeedback(request.Action); err != nil {
+			return accountDetailedError(err)
+		}
+		account.AdoptLegacyAccountSession(*request.LegacyDirectory, *request.Directory)
 		return Err(account.Unavailable.Code(), nil)
 	}
 	if d.Network == nil && request.Directory != nil && request.LegacyDirectory == nil && request.SessionStore == nil && operation.Operation == "voice_contribution" {
@@ -993,7 +1001,7 @@ func accountRequestCallWithHost(r *Request, d *Deps, c *wire.Core) []byte {
 		}
 		return accountSessionAdoptCall(r.Ctx, *request.Directory, request.Action)
 	}
-	if request.SessionStore != nil || request.Directory == nil || request.LegacyDirectory != nil && !legacyProfile && !legacyProviders && !legacyPreferenceSchema && !legacyPreferencesLoad && !legacyPreferencesUpload && !legacyLogout && !legacyDelete && !legacyAccountDelete && !legacyDataDelete && !legacyDataSummary && !legacyRename && !legacyRemoveAvatar && !legacyGoogleCancel && !legacyGoogleLogin && !legacyAppleChallenge && !legacyGoogleChallenge && !legacyGoogleCodeLogin && !legacyGoogleTokenLogin && !legacyHuaweiChallenge && !legacyHuaweiLogin && !legacyAppleLogin && !legacyRequestCode && !legacyLogin && !legacyAppleWebStart && !legacyAppleWebLogin && !legacyAvatar && !legacyUploadAvatar && !legacySessionsList && !legacySessionRevoke && !legacyQqLinks && !legacyQqLinkRedeem && !legacyQqLinkDelete && !legacyDownloadLink && !legacyPhrasesLoad && !legacyPhrasesSave && !legacyTypingUploadStatus && !legacyTypingUploadSet && !legacyTypingUpload || d.Network == nil {
+	if request.SessionStore != nil || request.Directory == nil || request.LegacyDirectory != nil && !legacyFeedback && !legacyProfile && !legacyProviders && !legacyPreferenceSchema && !legacyPreferencesLoad && !legacyPreferencesUpload && !legacyLogout && !legacyDelete && !legacyAccountDelete && !legacyDataDelete && !legacyDataSummary && !legacyRename && !legacyRemoveAvatar && !legacyGoogleCancel && !legacyGoogleLogin && !legacyAppleChallenge && !legacyGoogleChallenge && !legacyGoogleCodeLogin && !legacyGoogleTokenLogin && !legacyHuaweiChallenge && !legacyHuaweiLogin && !legacyAppleLogin && !legacyRequestCode && !legacyLogin && !legacyAppleWebStart && !legacyAppleWebLogin && !legacyAvatar && !legacyUploadAvatar && !legacySessionsList && !legacySessionRevoke && !legacyQqLinks && !legacyQqLinkRedeem && !legacyQqLinkDelete && !legacyDownloadLink && !legacyPhrasesLoad && !legacyPhrasesSave && !legacyTypingUploadStatus && !legacyTypingUploadSet && !legacyTypingUpload || d.Network == nil {
 		return accountRust(r, d.Rust)
 	}
 	if operation.Operation != "status" && operation.Operation != "providers" && operation.Operation != "profile" && operation.Operation != "request_code" && operation.Operation != "login" && operation.Operation != "logout" && operation.Operation != "delete" && operation.Operation != "account_delete" && operation.Operation != "data_delete" && operation.Operation != "data_summary" && operation.Operation != "forget" && operation.Operation != "preferences_schema" && operation.Operation != "preferences_load" && operation.Operation != "preferences_upload" && operation.Operation != "rename" && operation.Operation != "remove_avatar" && operation.Operation != "avatar" && operation.Operation != "upload_avatar" && operation.Operation != "apple_challenge" && operation.Operation != "apple_login" && operation.Operation != "apple_web_start" && operation.Operation != "apple_web_login" && operation.Operation != "google_challenge" && operation.Operation != "google_code_login" && operation.Operation != "google_token_login" && operation.Operation != "google_cancel" && operation.Operation != "google_login" && operation.Operation != "huawei_challenge" && operation.Operation != "huawei_login" && operation.Operation != "typing_upload_status" && operation.Operation != "typing_upload_set" && operation.Operation != "typing_upload" && operation.Operation != "qq_links" && operation.Operation != "qq_link_redeem" && operation.Operation != "qq_link_delete" && operation.Operation != "download_link" && operation.Operation != "phrases_load" && operation.Operation != "phrases_save" && operation.Operation != "sessions_list" && operation.Operation != "session_revoke" {
