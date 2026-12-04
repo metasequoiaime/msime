@@ -61,7 +61,7 @@ func windowsHandwritingCall(r *Request, d *Deps) []byte {
 		return Err("invalid_stroke", nil)
 	}
 	if d.HandwritingEngine == nil {
-		return handwritingRust(r, d.Rust)
+		return Err("engine_unavailable", nil)
 	}
 	candidates, err := d.HandwritingEngine.HandwritingLocal(*action.Model, strokes)
 	if err != nil {
