@@ -56,7 +56,7 @@ def field(entry: dict, key: str) -> str:
 
 
 def download_guide(edition_ids: list[str], download_base: str, prerelease: bool) -> str:
-    """Android 发布说明开头的下载指引：每个版本一行，写明中文名和 APK，完整版排第一、标为推荐。版本发布页上有六个 APK，不说明的话来下载的人不知道该选哪个。名字和 APK 名都取自版本表，加一个版本不用改文案。"""
+    """Android 发布说明开头的下载指引：每个版本一行，写明中文名和 APK，完整版排第一、标为推荐。版本发布页上有多个版本的 APK，不说明的话来下载的人不知道该选哪个。名字和 APK 名都取自版本表，加一个版本不用改文案。"""
     if FULL not in edition_ids:
         raise SystemExit("the download guide recommends the full edition, which is not in --editions")
     ordered = [FULL] + [edition for edition in edition_ids if edition != FULL]

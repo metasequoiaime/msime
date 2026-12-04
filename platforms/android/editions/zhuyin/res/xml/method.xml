@@ -1,0 +1,4 @@
+<input-method xmlns:android="http://schemas.android.com/apk/res/android" android:settingsActivity="app.msime.android.home.HomeActivity" android:supportsSwitchingToNextInputMethod="true" android:supportsInlineSuggestions="true" android:supportsStylusHandwriting="true">
+    <!-- 与主资源 res/xml/method.xml 相同，只差子类型标签和语言：本版本输入繁体中文注音，子类型登记在 zh_TW 下，系统的语言列表和键盘切换器把它列在中文（台湾）下，并按标签与同时装着的其他版本区分；支持中文手写，因此保留 supportsStylusHandwriting。 -->
+    <subtype android:label="@string/app_name" android:imeSubtypeLocale="zh_TW" android:imeSubtypeMode="keyboard" />
+</input-method>

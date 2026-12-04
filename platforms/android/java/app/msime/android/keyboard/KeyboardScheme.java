@@ -76,7 +76,7 @@ public enum KeyboardScheme {
         return this == HANDWRITING ? edition.defaultScheme() : engineScheme;
     }
 
-    /** 本版本的键盘是否提供这个入口：入口背后的方案在本版本里时提供。手写由 ML Kit 的 `zh-Hani-CN` 模型识别，只认汉字，所以只在提供中文方案的版本里有（full、拼音版、五笔版），日文、越南文和藏文版没有。与 client-core 的 `Edition::offers_touch_scheme` 一致。 */
+    /** 本版本的键盘是否提供这个入口：入口背后的方案在本版本里时提供。手写由 ML Kit 的 `zh-Hani-CN` 模型识别，只认汉字，所以只在提供中文方案的版本里有（full、拼音版、五笔版、注音版），日文、越南文和藏文版没有。与 client-core 的 `Edition::offers_touch_scheme` 一致。 */
     public boolean offeredBy(AppEdition edition) {
         if (this != HANDWRITING) return edition.offers(engineScheme);
         for (KeyboardScheme candidate : values()) {
@@ -318,6 +318,14 @@ public enum KeyboardScheme {
         KeyboardScheme selected = fromPreferenceId(selectedPreferenceId);
         if (selected != null && available.contains(selected)) return selected;
         if (selectedPreferenceId == null && applied != null && available.contains(applied)) return applied;
+        // 列表首位是手写且仍有本版本的输入方案可用时（例如注音版中手写排在大千注音之前），回退到本版本默认方案而非手写，与 client-core 的 TouchKeyboardSchemePreferences::for_edition 一致。
+        if (available.get(0) == HANDWRITING) {
+            KeyboardScheme fallback = fallback(edition);
+            if (available.contains(fallback)) return fallback;
+            for (KeyboardScheme candidate : available) {
+                if (candidate != HANDWRITING) return candidate;
+            }
+        }
         return available.get(0);
     }
 

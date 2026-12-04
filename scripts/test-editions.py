@@ -16,7 +16,7 @@
 - macOS 身份标识：每个字段在所有版本间两两不同（不区分大小写），一个版本的输入法 bundle id 不能是另一个版本输入模式标识符的前缀，钥匙串服务名连同 `.refresh` 和语音服务凭据的服务名（`EditionIdentity.h` 从 bundle id 推出）也不能撞，使用统计目录（同样由 `EditionIdentity.h` 从版本 id 推出）互不嵌套；full 的值等于今天的 Info.plist.in、tauri.macos.conf.json、cask 和安装包名（`dmg_prefix` 字段名沿用 DMG 时代的叫法，现在是 pkg 的文件名前缀）；
 - Windows 身份标识：全部版本的全部 GUID（CLSID、profile、TSF 内部 GUID、Inno AppId）两两不同（不区分大小写），名字类字段两两不同，注册表键互不嵌套，%LOCALAPPDATA% 下的目录名（安装器默认数据目录、状态目录、用户目录）两两不同；每个版本（包括 full）的名字后缀和安装包名按版本 id 推出，安装包名与更新检查（`crates/client-services/src/update_check.rs`，以及 `update-manifest.ts` 给出的占位名）认的形式一致，不是 full 的版本的 host DLL 名也按版本 id 推出；full 的值等于下面固定的那一组，Tauri identifier 等于 tauri.windows.conf.json；没有任何版本的 GUID、显示名、安装目录、注册表键（包括互相嵌套）、环境变量、名字后缀、看门狗任务、安装包名或数据目录标记等于 msime-windows 的（`edition_windows.py` 的 `MSIME_WINDOWS`），否则装上或卸掉这个版本会覆盖或删掉 msime-windows；
 - Linux 身份标识：每个字段在所有版本间两两不同（不区分大小写），一个版本的安装前缀不能嵌在另一个版本的前缀里，由包名推出的 systemd 用户单元、图标和 /usr/bin 命令名也两两不同；不是 full 的版本按版本 id 推出（`msime-linux-<id>`、`/opt/msime-linux-<id>`、`msime-client-<id>`、`msime-<id>`、`app.msime.linux.<id>`）；full 的值等于今天的包名（packaging.cmake 从版本表取）、IBus 组件、Fcitx5 配置、msime-linux-setup 和 tauri.linux.conf.json 里的值；
-- Android 身份标识：applicationId 和 APK 名在所有版本间两两不同（不区分大小写），不是 full 的版本按版本 id 推出（`app.msime.android.<id>`、`msime-client-<id>`），清单里每个 ContentProvider 的 authority 都写成 `${applicationId}.<名字>`，所以各版本的 authority 也两两不同；full 的值等于今天 gradle-app 的 applicationId 和 build-apk.sh 产出的 APK 名，主资源的应用名等于 full 的显示名；其他版本的 `platforms/android/editions/<id>/res` 里应用名等于版本的显示名，覆盖的另外几句与主资源只差产品名，method.xml 与主资源只差子类型标签、语言和手写笔书写声明，子类型的语言是版本输入的那个语言（中文的版本与主资源同为 zh_CN，日文、越南文、藏文版是 ja_JP、vi_VN、bo）；每个版本（包括 full 的主资源）的输入法声明都在且只在 `features.handwriting` 为 true 时写 `android:supportsStylusHandwriting="true"`——手写笔书写用的是同一个中文手写模型（#7080）；
+- Android 身份标识：applicationId 和 APK 名在所有版本间两两不同（不区分大小写），不是 full 的版本按版本 id 推出（`app.msime.android.<id>`、`msime-client-<id>`），清单里每个 ContentProvider 的 authority 都写成 `${applicationId}.<名字>`，所以各版本的 authority 也两两不同；full 的值等于今天 gradle-app 的 applicationId 和 build-apk.sh 产出的 APK 名，主资源的应用名等于 full 的显示名；其他版本的 `platforms/android/editions/<id>/res` 里应用名等于版本的显示名，覆盖的另外几句与主资源只差产品名，method.xml 与主资源只差子类型标签、语言和手写笔书写声明，子类型的语言是版本输入的那个语言（简体中文的版本与主资源同为 zh_CN，注音版是 zh_TW，日文、越南文、藏文版是 ja_JP、vi_VN、bo）；每个版本（包括 full 的主资源）的输入法声明都在且只在 `features.handwriting` 为 true 时写 `android:supportsStylusHandwriting="true"`——手写笔书写用的是同一个中文手写模型（#7080）；
 - 只追加不改写：`shared/contracts/editions.frozen.json` 里的每个版本都还在，冻结的平台标识一字未改，新写入的平台标识必须同时冻结。
 
 不带参数运行时检查仓库里的文件；`--editions` 和 `--frozen` 可以换成别的文件，用来确认某种错误确实会被拦下。
@@ -133,8 +133,8 @@ LINUX_UNITS = ["online.socket", "online.service", "voice.socket", "voice.service
 LINUX_COMMANDS = ["setup", "settings"]
 # full 今天的 Android 标识：applicationId 写在 gradle-app/app/build.gradle.kts 的 defaultConfig 里，APK 名是 build-apk.sh 产出、release-android.yml 发布的文件名。改了 applicationId，已装的用户就收不到覆盖升级，私有数据也换了一个目录。
 FULL_ANDROID = {"application_id": "app.msime.android", "apk_name": "msime-android"}
-# 默认方案是这些语言方案的版本，输入法子类型登记在这个语言下（method.xml 的 imeSubtypeLocale），系统设置的语言列表和键盘切换器把它列在日语、越南语、藏语下；其他版本与主资源相同（zh_CN）。
-ANDROID_SUBTYPE_LOCALES = {"japanese": "ja_JP", "vietnamese": "vi_VN", "tibetan": "bo"}
+# 默认方案是这些方案的版本，输入法子类型登记在这个语言下（method.xml 的 imeSubtypeLocale），系统设置的语言列表和键盘切换器把它列在中文（台湾）、日语、越南语、藏语下；其他版本与主资源相同（zh_CN）。
+ANDROID_SUBTYPE_LOCALES = {"zhuyin": "zh_TW", "japanese": "ja_JP", "vietnamese": "vi_VN", "tibetan": "bo"}
 ANDROID_NAMESPACE = "{http://schemas.android.com/apk/res/android}"
 # macOS 上不写进版本表、由 EditionIdentity.h 从版本身份推出的标识：full 沿用今天的值，其他版本按下面的规则推出。
 FULL_VOICE_PROVIDER_SERVICE = "app.msime.client.voice.providers"
