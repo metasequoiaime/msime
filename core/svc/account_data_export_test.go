@@ -118,6 +118,43 @@ func TestAccountDataExportWithoutNetworkDoesNotCallRust(t *testing.T) {
 	}
 }
 
+func TestAccountDataExportLegacyDirectoryWithoutNetworkUsesGoValidation(t *testing.T) {
+	legacy, directory := t.TempDir(), t.TempDir()
+	seedPluginInstallAccount(t, legacy)
+	destination := filepath.Join(t.TempDir(), "export.zip")
+	params, err := sjson.Marshal(map[string]any{
+		"directory": directory, "legacy_directory": legacy,
+		"action": map[string]string{"operation": "data_export", "destination": destination},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	fallback := &accountRustRecorder{}
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: params}, &Deps{Rust: fallback})
+	if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
+		t.Fatalf("valid response=%s rust=%v", raw, fallback.called)
+	}
+	if _, err := account.NewFileSessionStorage(directory, account.NativeLayout).Load(); err != nil {
+		t.Fatalf("adopted session missing: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(legacy, account.AccountSessionFile)); !os.IsNotExist(err) {
+		t.Fatalf("legacy session remains: %v", err)
+	}
+
+	params, err = sjson.Marshal(map[string]any{
+		"directory": t.TempDir(), "legacy_directory": t.TempDir(),
+		"action": map[string]string{"operation": "data_export", "destination": "relative.zip"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	fallback = &accountRustRecorder{}
+	raw = accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: params}, &Deps{Rust: fallback})
+	if string(raw) != `{"error":"account_invalid","ok":false}` || fallback.called {
+		t.Fatalf("invalid response=%s rust=%v", raw, fallback.called)
+	}
+}
+
 func TestAccountDataExportSessionStoreUsesGo(t *testing.T) {
 	var archive bytes.Buffer
 	zipWriter := zip.NewWriter(&archive)
