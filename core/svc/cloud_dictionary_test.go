@@ -36,6 +36,18 @@ func TestCloudDictionaryNativeBoundaryHandlesRustOnlySnapshotOperation(t *testin
 	}
 }
 
+func TestCloudDictionaryNativeSnapshotWithoutEngineDoesNotUseRust(t *testing.T) {
+	fallback := &remainingRustFake{}
+	got := cloudDictionary(&Request{
+		Ctx:    context.Background(),
+		Method: "cloud_dictionary",
+		Params: []byte(`{"directory":"/synthetic","action":{"operation":"snapshot_export"}}`),
+	}, &Deps{Rust: fallback}, newCloudSnapshotApplications())
+	if string(got) != `{"error":"snapshot_unavailable","ok":false}` || fallback.called("cloud_dictionary") {
+		t.Fatalf("response=%s rust=%v", got, fallback.called("cloud_dictionary"))
+	}
+}
+
 func TestCloudDictionaryBoundaryValidatesBeforeNetwork(t *testing.T) {
 	fake := &remainingRustFake{}
 	c := wire.New(wire.Options{})
