@@ -125,7 +125,7 @@ func TestReconcileCopiesChangesAndPreservesPublicAndForeignPackages(t *testing.T
 		packs:            map[string]account.CandidateSkinPackage{cloudChanged.ID: cloudChanged},
 		detail:           account.CandidateSkinItem{Name: "Existing title", Description: "Existing description"},
 	}
-	report, err := reconcile(context.Background(), root, NativeDrafts{}, withFixtureLibrary(library))
+	report, err := reconcile(context.Background(), root, withFixtureLibrary(library))
 	if err != nil || !slices.Equal(report.Uploaded, []string{localChanged.PackageID}) ||
 		!slices.Equal(report.Downloaded, []string{cloudChanged.PackageID}) ||
 		!slices.Equal(report.DeletedLocal, []string{cloudGone.PackageID}) ||
@@ -177,7 +177,7 @@ func TestReconcileStopsOnlyUploadsAndCanAdoptUnrecordedMatchingRow(t *testing.T)
 				publishErr: stopped.failure,
 				detail:     account.CandidateSkinItem{Name: "Published"},
 			}
-			report, err := reconcile(context.Background(), root, NativeDrafts{}, withFixtureLibrary(library))
+			report, err := reconcile(context.Background(), root, withFixtureLibrary(library))
 			if err != nil || report.Stopped == nil || *report.Stopped != stopped.code ||
 				len(report.Uploaded) != 0 || !slices.Equal(report.Downloaded, []string{pull.PackageID}) || len(report.Skipped) != 0 {
 				t.Fatalf("report: %+v, %v", report, err)
@@ -208,7 +208,7 @@ func TestReconcileProtectsMissingRootAndChangedLogin(t *testing.T) {
 		}},
 		packs: map[string]account.CandidateSkinPackage{pack.ID: pack},
 	}
-	if _, err := reconcile(context.Background(), root, NativeDrafts{}, withFixtureLibrary(library)); err != account.Storage ||
+	if _, err := reconcile(context.Background(), root, withFixtureLibrary(library)); err != account.Storage ||
 		!slices.Equal(library.calls, []string{"list"}) {
 		t.Fatalf("missing root: requests=%v err=%v", library.calls, err)
 	}
@@ -217,7 +217,7 @@ func TestReconcileProtectsMissingRootAndChangedLogin(t *testing.T) {
 	}
 	library.rows[0].RequestSHA256 = "new"
 	library.cancelOnGet = true
-	if _, err := reconcile(context.Background(), root, NativeDrafts{}, withFixtureLibrary(library)); err != account.Cancelled {
+	if _, err := reconcile(context.Background(), root, withFixtureLibrary(library)); err != account.Cancelled {
 		t.Fatalf("changed login: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(root, pack.PackageID)); !os.IsNotExist(err) {
@@ -250,7 +250,7 @@ func TestReconcileMultiScanJPEGInstallsInGo(t *testing.T) {
 		}},
 		packs: map[string]account.CandidateSkinPackage{pack.ID: pack, pull.ID: pull},
 	}
-	report, err := reconcile(context.Background(), root, NativeDrafts{}, withFixtureLibrary(library))
+	report, err := reconcile(context.Background(), root, withFixtureLibrary(library))
 	if err != nil ||
 		!slices.Equal(report.Uploaded, []string{"a-create"}) ||
 		!slices.Equal(report.Downloaded, []string{pack.PackageID, pull.PackageID}) ||
@@ -268,7 +268,7 @@ func TestReconcileMultiScanJPEGInstallsInGo(t *testing.T) {
 	for id, entry := range state.Packages {
 		library.rows = append(library.rows, account.CandidateSkinLibraryEntry{ID: entry.CloudID, PackageID: id, RequestSHA256: entry.CloudDigest})
 	}
-	report, err = reconcile(context.Background(), root, NativeDrafts{}, withFixtureLibrary(library))
+	report, err = reconcile(context.Background(), root, withFixtureLibrary(library))
 	if err != nil || !slices.Equal(library.calls, []string{"list"}) || len(report.Skipped) != 0 {
 		t.Fatalf("unchanged JPEG needed more than a check: report=%+v requests=%v err=%v", report, library.calls, err)
 	}
