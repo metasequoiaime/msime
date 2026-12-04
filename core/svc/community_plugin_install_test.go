@@ -108,7 +108,7 @@ func TestCommunityPluginInstallRequiresStateAndLoginAndKeepsScriptsBeforeEffects
 		recorder := &pluginsRemoveRustRecorder{}
 		directory := filepath.Join(t.TempDir(), "account")
 		response := communityPluginCall(t, &Deps{Rust: recorder}, directory, t.TempDir(), action)
-		if !recorder.called || !bytes.Contains(response, []byte(`"owner":"rust"`)) {
+		if recorder.called || string(response) != string(Err("engine_unavailable", nil)) {
 			t.Fatalf("script boundary: %s", response)
 		}
 		if _, err := os.Stat(directory); !os.IsNotExist(err) {
