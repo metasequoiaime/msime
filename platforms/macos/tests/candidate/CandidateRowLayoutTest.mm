@@ -1384,6 +1384,14 @@ static void TestSelectedGlossColour(RowLayoutClient *client)
     std::filesystem::remove_all(root);
 }
 
+// 候选窗释义跟随繁体输出与变体，避免候选文字已转换而释义仍是简体（#12095）。
+static void TestTraditionalCandidateGloss()
+{
+    NSDictionary *candidate = @{ @"translation": @"软件" };
+    assert([CandidateDisplayTranslation(candidate, NO, NO, YES, 2) isEqualToString:@"軟體"]);
+    assert([CandidateDisplayTranslation(candidate, NO, NO, NO, 0) isEqualToString:@"软件"]);
+}
+
 // 皮肤的收紧和横排均分必须到达真实控制器，不能只在清单读模型里保留字段。
 static void TestFactoryFitAndJustify(RowLayoutClient *client)
 {
@@ -3205,6 +3213,10 @@ int main(int argc, char **argv)
             const NSRect screen = NSScreen.mainScreen.visibleFrame;
             client.caret = NSMakeRect(NSMidX(screen), NSMidY(screen), 1, 20);
             @autoreleasepool { TestHeaderLabelWidths(client); }
+            return 0;
+        }
+        if (argc == 2 && std::string(argv[1]) == "--traditional-gloss") {
+            TestTraditionalCandidateGloss();
             return 0;
         }
         if (argc == 2 && std::string(argv[1]) == "--caret-edit-suffix") {

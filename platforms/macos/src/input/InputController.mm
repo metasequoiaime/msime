@@ -759,13 +759,16 @@ static NSString *CandidateTranslation(NSDictionary *candidate) {
 
 // 绘制用的释义：按 `candidate_translation_show_pos` / `candidate_translation_single_sense` 整理词性标记与义项。
 // 上屏的义项仍取未整理的 CandidateTranslation（Ctrl+Enter 的释义页、Ctrl+数字的释义列都不受这里影响）。
-static NSString *CandidateDisplayTranslation(NSDictionary *candidate, BOOL showPos, BOOL singleSense) {
+static NSString *CandidateDisplayTranslation(NSDictionary *candidate, BOOL showPos, BOOL singleSense,
+                                             BOOL traditional, uint32_t traditionalVariant) {
     NSString *gloss = CandidateTranslation(candidate);
     if (gloss.length == 0) return @"";
     const char *utf8 = gloss.UTF8String;
     const std::string formatted = msime::mac::format_translation_for_display(utf8 ? utf8 : "", showPos, singleSense);
     NSString *display = [[NSString alloc] initWithBytes:formatted.data() length:formatted.size() encoding:NSUTF8StringEncoding];
-    return display ?: gloss;
+    // 候选窗释义和上屏释义使用同一套简繁输出偏好，避免开启繁体输出时
+    // 候选文字已转换而释义仍显示简体（#12095）。
+    return MSIMEChineseOutputString(display ?: gloss, traditional, traditionalVariant);
 }
 
 // 交给会话的释义。来源自带的 U+2028、U+2029 先折成空格：词典、账号和自定义接口都可能原样带着它，不折掉的话读回时会多出一行，第二语言的释义被挤到第三行，按列上屏也会取错列。
@@ -9718,7 +9721,8 @@ static BOOL MSIMEClaimPreferenceRecovery(NSString *directory) {
         } else {
             annotation = MSIMEParenthesizedAnnotation(annotation);
         }
-        NSString *translation = CandidateDisplayTranslation(candidate, _glossShowPos, _glossSingleSense);
+        NSString *translation = CandidateDisplayTranslation(candidate, _glossShowPos, _glossSingleSense,
+                                                             traditional, traditionalVariant);
         NSString *gloss = MSIMECandidateGlossRun(reading, translation);
         // The tooltip and the accessibility label keep the reading apart from the Hanja rather than running the two together.
         NSString *display = hanjaReadings ? (reading.length ? [NSString stringWithFormat:@"%@ %@", text, reading] : text)
