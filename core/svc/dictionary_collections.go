@@ -11,7 +11,6 @@ import (
 	communityresource "msime/core/community/resource"
 	"msime/core/dictionary/collections"
 	"msime/core/dictionary/scel"
-	"msime/core/router"
 	"msime/core/wire"
 )
 
@@ -77,7 +76,6 @@ func dictionaryCollectionsRegister(c *wire.Core, d *Deps) {
 }
 
 func dictionaryCollections(r *Request, d *Deps) []byte {
-	rust := d.Rust
 	if len(r.Params) == 0 || len(r.Params) > dictionaryCollectionsRequestLimit {
 		return Err("invalid dictionary collections buffer", nil)
 	}
@@ -90,7 +88,7 @@ func dictionaryCollections(r *Request, d *Deps) []byte {
 	}
 	var request dictionaryCollectionsRequest
 	if sjson.Unmarshal(r.Params, &request) != nil || len(request.Options) == 0 || len(request.Action) == 0 {
-		return dictionaryCollectionsRust(r, rust)
+		return Err("invalid dictionary collections buffer", nil)
 	}
 	var operation dictionaryCollectionsOperation
 	if sjson.Unmarshal(request.Action, &operation) != nil || operation.Operation == "" {
@@ -102,7 +100,7 @@ func dictionaryCollections(r *Request, d *Deps) []byte {
 	// 选项按 Rust `HostOptions` 的完整契约解析：多成员、缺成员、偏好不合法都由 Rust 的入口给出答复，所以解析不了时交回 Rust。
 	var options dictionaryHostOptions
 	if serde.Parse(request.Options, &options) != nil {
-		return dictionaryCollectionsRust(r, rust)
+		return Err("collections_invalid", nil)
 	}
 	if options.APIVersion != 1 {
 		return Err("unsupported host API version", nil)
@@ -362,15 +360,4 @@ func dictionaryCollectionsWords(list *[]dictionaryCollectionsWord, limit int) ([
 		entries[i] = word
 	}
 	return entries, true
-}
-
-func dictionaryCollectionsRust(r *Request, rust router.Caller) []byte {
-	if rust == nil {
-		return Err(wire.CodeHostUnavailable, nil)
-	}
-	answer, err := rust.Call(r.Ctx, r.Method, r.Params)
-	if err != nil {
-		return Err(wire.CodeHostUnavailable, nil)
-	}
-	return answer
 }
