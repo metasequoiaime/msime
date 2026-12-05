@@ -12,7 +12,7 @@ import java.util.Set;
  *
  * <p>功能键组的字不大过同一副键盘的字母组（{@link KeyFaceRole#leaders}、{@link KeyFaceGroup#capMainAt}）。⇧、⌫ 和底行的 0 是常驻的键，建键行时会挪到别的地方（123 层、底行），所以清空时先把它们拿出组，放回原处时再放进新组（{@link KeyFaceRole#movable}）。
  *
- * <p>皮肤字体、键帽形状、字体缩放或 {@link KeyFaceLayout} 里的设置（角标开关、引号样式、双拼提示表……）变了，{@link #refresh} 在下一次渲染时换掉组的环境和内容域，组里的键随之重画，不重建键行。键画上列表里没有的字是列表漏了（{@link KeyFaceGroup#include}），记一行日志。
+ * <p>皮肤字体、键帽形状、字体缩放、语言列表或 {@link KeyFaceLayout} 里的设置（角标开关、引号样式、双拼提示表……）变了，{@link #refresh} 在下一次渲染时换掉组的环境、量字器和内容域，组里的键随之重画，不重建键行。底行和面板的组建键行时不换，语言列表变了也要靠这里换：画笔不会自己跟着进程换语言。键画上列表里没有的字是列表漏了（{@link KeyFaceGroup#include}），记一行日志。
  */
 final class ImeKeyFaces {
     private static final Set<KeyFaceSlot> NO_HINTS = Set.of();
@@ -193,7 +193,7 @@ final class ImeKeyFaces {
         return KeyFaceGroups.domain(role, inputs.layout(), sideSymbolsDomain, sideCornerDomain, s::nineKeyShuangpinFaces);
     }
 
-    /** 每次渲染时调用：设置、皮肤字体或字体缩放变了就换掉组的内容域；没变时只比较几项。 */
+    /** 每次渲染时调用：设置、皮肤字体、字体缩放或语言列表变了就换掉组的内容域；没变时只比较几项。 */
     void refresh() {
         // 每次渲染都会走到这里（一次渲染几回）：KeyFaceLayout 只读一次，各组拿它比较。
         KeyFaceGroups.Inputs now = inputs();
@@ -209,8 +209,10 @@ final class ImeKeyFaces {
     private KeyFaceGroups.Inputs inputs() {
         Configuration configuration = s.getResources().getConfiguration();
         float density = s.getResources().getDisplayMetrics().density;
+        // 输入法自己的资源配置：系统的语言列表，Android 13 起也可能是给输入法单独设的语言。
         return new KeyFaceGroups.Inputs(density, KeyboardTypographyPolicy.keyboardFontScale(configuration.fontScale),
-            s.skin != null && s.skin.monospaced(), KeyOutline.forSkin(s.skin, density), layout());
+            s.skin != null && s.skin.monospaced(), KeyOutline.forSkin(s.skin, density),
+            configuration.getLocales().toLanguageTags(), layout());
     }
 
     /** 这副键盘的 {@link KeyFaceLayout}：显示的触屏布局和决定键面能画哪些字的设置。 */

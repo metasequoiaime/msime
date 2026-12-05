@@ -5,12 +5,14 @@ import android.app.Instrumentation;
 import android.content.Context;
 import android.content.ContextWrapper;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -64,6 +66,9 @@ final class KeyFaceLayoutChecks {
         // 每种状态单独在主线程上跑一次，中间把主线程让出来：一次跑完一百多种状态会挡住输入事件，被系统判成无响应。
         FrameLayout[] holder = new FrameLayout[1];
         int[] strays = new int[1];
+        // 服务把画过的布局记进共享偏好，下次新建的服务在引擎视图到之前按它建键行；这里最后画的是韩文，不放回去的话，后面的套件新建的服务会先建出韩文键行（底行没有逗号滑动）。
+        SharedPreferences hints = test.getTargetContext().getSharedPreferences("keyboard-layout-hint", Context.MODE_PRIVATE);
+        Map<String, ?> savedHints = new HashMap<>(hints.getAll());
         try {
             onMain(failure, () -> {
                 holder[0] = create(activity);
@@ -92,6 +97,7 @@ final class KeyFaceLayoutChecks {
         } finally {
             test.runOnMainSync(() -> { if (service != null) destroy(); });
             test.runOnMainSync(activity::finish);
+            restore(hints, savedHints);
             // 等这个界面真的关掉、失焦事件派完再返回：随后的检查会长时间占着主线程，失焦事件排在后面超过 5 秒就被判成无响应。
             for (int waited = 0; waited < 50 && !activity.isDestroyed(); waited++) Thread.sleep(100);
             test.waitForIdleSync();
@@ -107,6 +113,16 @@ final class KeyFaceLayoutChecks {
     }
 
     private interface Step { void run() throws Exception; }
+
+    /** 把共享偏好放回跑之前的内容（这个文件里只有整数和字符串）。 */
+    private static void restore(SharedPreferences preferences, Map<String, ?> saved) {
+        SharedPreferences.Editor editor = preferences.edit().clear();
+        for (Map.Entry<String, ?> entry : saved.entrySet()) {
+            if (entry.getValue() instanceof Integer value) editor.putInt(entry.getKey(), value);
+            else if (entry.getValue() instanceof String value) editor.putString(entry.getKey(), value);
+        }
+        editor.commit();
+    }
 
     /** 在主线程上跑一步，出错时记下第一个错误。 */
     private void onMain(AtomicReference<Throwable> failure, Step step) {

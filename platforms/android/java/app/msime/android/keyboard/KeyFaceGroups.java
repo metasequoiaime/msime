@@ -24,8 +24,10 @@ public final class KeyFaceGroups {
      * @param fontScale 键盘的字体缩放（{@link KeyboardTypographyPolicy#keyboardFontScale}）
      * @param monospaced 皮肤要等宽字体
      * @param outline 皮肤的键帽轮廓（{@link KeyOutline#forSkin}）
+     * @param textLocales 量字和画字的语言列表（{@link KeyFaceEnvironment#textLocales}）：资源配置里的整份列表，键盘取输入法服务的，设置页的缩略图取页面的（同一个应用，同一份）
      */
-    public record Inputs(float density, float fontScale, boolean monospaced, KeyOutline outline, KeyFaceLayout layout) { }
+    public record Inputs(float density, float fontScale, boolean monospaced, KeyOutline outline, String textLocales,
+            KeyFaceLayout layout) { }
 
     /** 按 {@code role} 的模板、{@code inputs} 定的环境和字体，以 {@code domain} 为内容域新建一组。 */
     public static KeyFaceGroup create(KeyFaceRole role, Inputs inputs, KeyFaceDomain domain) {
@@ -102,15 +104,17 @@ public final class KeyFaceGroups {
     }
 
     public static KeyFaceEnvironment environment(Inputs inputs) {
-        return new KeyFaceEnvironment(inputs.density(), inputs.fontScale(), inputs.outline());
+        return new KeyFaceEnvironment(inputs.density(), inputs.fontScale(), inputs.outline(), inputs.textLocales());
     }
 
-    /** 九键的键用 `sans-serif-medium`（{@link KeyFaceRole#nineKeyTypeface}），等宽皮肤用等宽字体，与样式通道给键帽的字体相同（ImeStyler）。 */
+    /** 九键的键用 `sans-serif-medium`（{@link KeyFaceRole#nineKeyTypeface}），等宽皮肤用等宽字体，与样式通道给键帽的字体相同（ImeStyler）；画笔设成这副键盘的语言列表。 */
     public static KeyFaceMeasurer measurer(KeyFaceRole role, Inputs inputs) {
-        if (role.bold())
-            return new PaintKeyFaceMeasurer(Typeface.create(inputs.monospaced() ? Typeface.MONOSPACE : Typeface.DEFAULT, Typeface.BOLD));
-        if (inputs.monospaced()) return new PaintKeyFaceMeasurer(Typeface.MONOSPACE);
-        return new PaintKeyFaceMeasurer(role.nineKeyTypeface() ? Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            : Typeface.DEFAULT);
+        return new PaintKeyFaceMeasurer(typeface(role, inputs), inputs.textLocales());
+    }
+
+    private static Typeface typeface(KeyFaceRole role, Inputs inputs) {
+        if (role.bold()) return Typeface.create(inputs.monospaced() ? Typeface.MONOSPACE : Typeface.DEFAULT, Typeface.BOLD);
+        if (inputs.monospaced()) return Typeface.MONOSPACE;
+        return role.nineKeyTypeface() ? Typeface.create("sans-serif-medium", Typeface.NORMAL) : Typeface.DEFAULT;
     }
 }

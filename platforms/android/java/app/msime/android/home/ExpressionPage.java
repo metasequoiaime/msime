@@ -24,7 +24,7 @@ import org.json.JSONObject;
 /**
  * 表达页：标点（使用英文标点、引号样式、方头括号样式、自动补全成对标点、智能标点）、智能（整句候选三档、上屏后联想及联想时候选栏右端的按键样式、英文联想、中英混输、触发字母数、候选带符号、候选带 emoji、候选带颜文字）和发现短语（社区里的前几个短语包，末尾「浏览更多短语」进社区短语的完整列表）。
  *
- * <p>「使用英文标点」是 `chinese_punctuation` 取反显示、写入时取反；整句候选三档写 `sentence_association`：关闭是 `word_lattice=false`，标准是 `word_lattice`，增强是 `word_lattice` 加 `neural_keyboard`。增强的逐键重排模型是资源包 {@link ResourcePacks#RERANK_MODEL}（发布包放不下）：选成增强时开始下载（另有 {@link app.msime.android.RerankModelDownload} 在 Wi-Fi 上替没选过的人下），增强开着而模型没装好时整句候选下面多一行下载状态；装好之前输入法用应用自带的模型，装好后下一次进入输入框换上。切回标准或关闭时卸掉它。发现短语列社区里 `phrase` 类的资源，「添加」经 {@link CommonPhrasesStore#installPack} 装进本机无编码常用语（它会标记云同步的「常用语」），已经装过的包显示「已添加」。
+ * <p>「使用英文标点」是 `chinese_punctuation` 取反显示、写入时取反；整句候选三档写 `sentence_association`：关闭是 `word_lattice=false`，标准是 `word_lattice`，增强是 `word_lattice` 加 `neural_keyboard`。增强的逐键重排模型是资源包 {@link ResourcePacks#RERANK_MODEL}（发布包放不下）：选成增强时开始下载（另有 {@link app.msime.android.RerankModelDownload} 在 Wi-Fi 上替没选过的人下），增强开着而模型没装好时整句候选下面多一行下载状态；装好之前输入法用应用自带的模型，装好后下一次进入输入框换上。切回标准或关闭时只撤掉下载，装好的模型留着，再选增强不用重新下载；这时整句候选下面多一行显示它（过期的也显示，标明增强不再用它），点「删除」腾出空间（#11774）。发现短语列社区里 `phrase` 类的资源，「添加」经 {@link CommonPhrasesStore#installPack} 装进本机无编码常用语（它会标记云同步的「常用语」），已经装过的包显示「已添加」。
  */
 public final class ExpressionPage extends ReloadingDetailPage {
     @Override protected java.util.List<String> sectionTitles() {
@@ -151,7 +151,13 @@ public final class ExpressionPage extends ReloadingDetailPage {
         GroupCard intelligence = GroupCard.add(sectionColumn(target, "智能"), "智能");
         int sentence = sentenceLevel(values.optJSONObject("sentence_association"));
         intelligence.nav("整句候选", null, SENTENCE_LABELS[sentence], () -> pickSentence(sentence)).help(SENTENCE_DESCRIPTION);
-        if (sentence == 2 && rerankModelWanted()) rerankModelRow(intelligence);
+        switch (RerankModelRowPolicy.row(sentence == 2, AppEdition.current().offers("quanpin"),
+                rerankModel == null ? null : rerankModel.state())) {
+            case DOWNLOAD -> rerankModelRow(intelligence);
+            case KEPT -> keptRerankModelRow(intelligence, false);
+            case KEPT_OUTDATED -> keptRerankModelRow(intelligence, true);
+            case NONE -> {}
+        }
         intelligence.toggle("上屏后联想", null,
             values.optBoolean("next_word_prediction", false),
             checked -> savePreferences(edit -> edit.put("next_word_prediction", checked))).help("选词上屏后推荐后续文字，点选、按数字键或空格上屏，继续输入其他内容时消失；使用现有词库，开启学习时也参考个人词序，隐私输入不显示");
@@ -354,13 +360,24 @@ public final class ExpressionPage extends ReloadingDetailPage {
         return rerankModel != null && !rerankModel.installed() && AppEdition.current().offers("quanpin");
     }
 
-    /** 切到标准或关闭：撤掉还没跑的后台下载、停下正在进行的下载，已经装好的模型卸掉（8.3 MB），再选增强时重新下载。卸载结果由 {@link ResourcePackService#remove} 提示。 */
+    /** 切到标准或关闭：撤掉还没跑的后台下载、停下正在进行的下载；已经装好的模型留着（#11774），再选增强时不用重新下载，要腾空间在 {@link #keptRerankModelRow} 那一行删除。 */
     private void releaseRerankModel() {
         String pack = ResourcePacks.RERANK_MODEL;
         app.msime.android.RerankModelDownload.cancelScheduled(requireContext());
         ResourcePackService.Status status = ResourcePackService.status(pack);
         if (status != null && status.running()) ResourcePackService.cancel(pack);
-        else if (rerankModel != null && !"missing".equals(rerankModel.state())) ResourcePackService.remove(requireContext(), pack);
+    }
+
+    /** 增强没开、模型留在本机时的一行：已下载多大，或已过期、增强不再用它；「删除」确认后卸掉，结果由 {@link ResourcePackService#remove} 提示，结束时经监听器重读。 */
+    private void keptRerankModelRow(GroupCard group, boolean outdated) {
+        String pack = ResourcePacks.RERANK_MODEL;
+        String subtitle = outdated ? "已过期，增强不再使用" : "已下载 " + ResourcePackService.size(rerankModel.size());
+        String description = outdated
+            ? "应用更新后换了新模型，本机这份旧的不再使用。再选增强时下载新的并替换它"
+            : "切回标准或关闭后仍保留，再选增强时不用重新下载";
+        group.button(ResourcePackService.title(pack), subtitle, "删除", () -> MessageDialog.confirm(requireContext(),
+            "删除" + ResourcePackService.title(pack) + "？", "删除后再选增强时要重新下载。", "删除",
+            () -> ResourcePackService.remove(requireContext(), pack))).help(description);
     }
 
     /** 增强开着、模型没装好时的一行：需下载多大、下载中 x%、校验中或失败原因；按钮下载、取消或重试。 */
@@ -370,7 +387,7 @@ public final class ExpressionPage extends ReloadingDetailPage {
         String running = ResourcePackService.describe(status);
         String verb = "outdated".equals(rerankModel.state()) ? "需更新 " : "需下载 ";
         String subtitle = running != null ? running : verb + ResourcePackService.size(rerankModel.size());
-        String description = "增强用它逐键重排整句候选，只保存在本机；下载完成前用应用自带的模型。连上 Wi-Fi 时会自动下载，切回标准时卸掉";
+        String description = "增强用它逐键重排整句候选，只保存在本机；下载完成前用应用自带的模型。连上 Wi-Fi 时会自动下载，切回标准后仍保留";
         if (status != null && status.phase() == ResourcePackService.Phase.VERIFYING) {
             group.button(ResourcePackService.title(pack), subtitle, "校验中", () -> {}).help(description).setEnabled(false);
             return;

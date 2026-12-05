@@ -207,8 +207,10 @@ public record KeyboardMiniatureSettings(int keySpacingTenths, int rowSpacingTent
         KeyboardMiniatureFaces.Settings faces = new KeyboardMiniatureFaces.Settings(layout,
             KeyboardMiniatureFaces.idle(selected, engineScheme), style, corners, chinesePunctuation, marks, shuangpinHints,
             shuangpinHintsShown, engineScheme, engineScheme == InputSchemeTraits.SHUANGPIN && kind == KeyLayoutStylesPolicy.Kind.FOURTEEN);
+        // 与键盘一样按这个进程的语言列表量字、画字（键盘读的是输入法的资源配置，同一个应用）。
         KeyFaceGroups.Inputs inputs = new KeyFaceGroups.Inputs(frame.density(), frame.fontScale(), skin.monospaced(),
-            KeyOutline.forSkin(skin, frame.density()), layout);
+            KeyOutline.forSkin(skin, frame.density()), context.getResources().getConfiguration().getLocales().toLanguageTags(),
+            layout);
         return new KeyboardMiniature(skin, inputs, plan.width(), plan.height(), plan.topBand(), frame.band(),
             KeyboardMiniatureFaces.keys(plan, eighteen, faces), KeyboardMiniatureFaces.rails(plan),
             () -> nineKeyShuangpinFaces, spaceLabel, spaceMic);

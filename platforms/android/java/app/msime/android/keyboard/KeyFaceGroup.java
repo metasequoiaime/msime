@@ -222,7 +222,7 @@ public final class KeyFaceGroup {
             next = solved.get(key);
             if (next == null) {
                 if (metrics == null) {
-                    metrics = domain.measure(measurer, template.pairGapEm(), template.glyphs());
+                    metrics = domain.measure(measurer, template.pairGapEm(), template.anchor());
                     measureCount++;
                 }
                 next = KeyFaceSolver.solve(template, metrics, environment, cells, largest, cap, icons);
