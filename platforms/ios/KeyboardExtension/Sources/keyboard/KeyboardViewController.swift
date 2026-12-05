@@ -3515,9 +3515,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     }
     bubble.frame = view.bounds
     bubble.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-    if !moreShortcut.isHidden, moreShortcut.window != nil {
-      bubble.pillTop = moreShortcut.convert(moreShortcut.bounds, to: view).maxY + 10
-    }
+    bubble.pillTop = bubbleTopBelowBrandKey
     view.addSubview(bubble)
     memoryBubble = bubble
     bubble.layoutIfNeeded()
@@ -3529,6 +3527,13 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
   private func dismissMemoryBubble() {
     memoryBubble?.dismiss()
     memoryBubble = nil
+  }
+
+  /// 气泡上沿：品牌键下沿再留 10pt。内存读数气泡和删除键手势提示共用这一处计算，两者高度才对得上。
+  /// 工具栏隐藏、品牌键不在时返回 nil，气泡退到键盘上方三分之一处（`KeyboardMemoryBubble` 的保底位置）。
+  private var bubbleTopBelowBrandKey: CGFloat? {
+    guard !moreShortcut.isHidden, moreShortcut.window != nil else { return nil }
+    return moreShortcut.convert(moreShortcut.bounds, to: view).maxY + 10
   }
 
   /// 删除键手势提示：与内存读数气泡同一副胶囊，盖在键盘上但不接触摸，手势照常送到按键。
@@ -3543,6 +3548,8 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     }
     bubble.frame = view.bounds
     bubble.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    // 与内存读数气泡用同一个上沿，两种气泡一样高。
+    bubble.pillTop = bubbleTopBelowBrandKey
     view.addSubview(bubble)
     gestureHintBubble = bubble
     bubble.layoutIfNeeded()
@@ -5209,14 +5216,27 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
   }
 
   /// 删掉整段正文：先把插入点挪到光标后内容的末尾（`adjustTextPosition` 一次挪不完时也够用），再逐字删除。
-  /// 删完还读得到文字就算失败，由调用方退回缓存方案，不静默吞掉半段。循环上限只是防宿主不理会删除时空转。
+  /// 删完还读得到文字就算失败，由调用方退回缓存方案，不静默吞掉半段。
+  /// 分批删并回读长度，与 `BackspaceClear` 同一条理由：一气连删时宿主刷不出新上下文，按旧长度空转会卡住。
   private func deleteWholeDocument() -> Bool {
     let after = (textDocumentProxy.documentContextAfterInput ?? "").count
     if after > 0 { textDocumentProxy.adjustTextPosition(byCharacterOffset: after) }
     var deleted = 0
-    while let before = textDocumentProxy.documentContextBeforeInput, !before.isEmpty, deleted < 20_000 {
-      textDocumentProxy.deleteBackward()
-      deleted += 1
+    var stalls = 0
+    while deleted < 20_000 {
+      guard let before = textDocumentProxy.documentContextBeforeInput, !before.isEmpty else { break }
+      let step = min(BackspaceClear.batch, before.count)
+      for _ in 0..<step {
+        textDocumentProxy.deleteBackward()
+        deleted += 1
+      }
+      _ = RunLoop.current.run(until: Date())
+      guard (textDocumentProxy.documentContextBeforeInput ?? "").count < before.count else {
+        stalls += 1
+        if stalls >= BackspaceClear.maxStalls { break }
+        continue
+      }
+      stalls = 0
     }
     return documentTextAroundCursor().isEmpty
   }

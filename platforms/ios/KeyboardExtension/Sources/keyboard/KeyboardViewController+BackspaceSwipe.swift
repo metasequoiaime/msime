@@ -147,7 +147,9 @@ extension KeyboardViewController {
       deleteOne: { [weak self] in
         guard let self else { return }
         self.deleteOwnBackward()
-      })
+      },
+      // 每批之后让出一次主线程：宿主的删除是异步的，不歇一口气它刷不出新的 `documentContextBeforeInput`。
+      yield: { _ = RunLoop.current.run(until: Date()) })
     guard deleted > 0, deleted == original.count else { return }
     recordUndoDeletion(text: original, document: document, suffixAfterDelete: suffix)
   }

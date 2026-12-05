@@ -105,24 +105,52 @@ struct BackspaceClearSwipe: Equatable {
   }
 }
 
-/// 清空光标前的文字。`UITextDocumentProxy` 没有按范围删除的接口，只能一个一个 `deleteBackward`；每轮先读光标前的一段，再按读到的字数逐个删，读到空或满轮数就停。
+/// 清空光标前的文字。`UITextDocumentProxy` 没有按范围删除的接口，只能一个一个 `deleteBackward`。
+///
+/// 一次读长度再连删几百上千次会出事：宿主（微信这类自绘输入框）处理删除是异步的，连发期间
+/// `documentContextBeforeInput` 还停在旧值，循环便按同一个旧长度反复删，把主线程占死几十秒——
+/// 表现为删掉前面一段之后卡住。改成小批推进：每批删 `batch` 个就回读并让出主线程一次，
+/// 连续 `maxStalls` 批都没变短就收手，最坏从二十六万次降到几十次。
 enum BackspaceClear {
   /// 每轮最多读、删的字数，与 Android `BackspaceSwipePolicy.CLEAR_CHUNK` 相同。
   static let chunk = 4096
   /// 最多删几轮（约二十六万字），编辑器不配合时也会停下。
   static let maxRounds = 64
+  /// 一批删多少个就回读、让出主线程一次。比按住连删（75ms 一个）密，但足够让宿主处理完队列。
+  static let batch = 16
+  /// 连续几批都没删短才认定这一处删不动；宿主刷新慢时前几批可能读到旧值，留一点重试余量。
+  static let maxStalls = 3
 
-  /// 反复读光标前的文字并逐字删掉，返回删掉的字数。读、删两个操作由调用方给出，便于回归测试。
+  /// 反复读光标前的文字并逐字删掉，返回删掉的字数。读、删、让出三个操作由调用方给出，便于回归测试。
   @discardableResult
-  static func clearBeforeCursor(read: () -> String?, deleteOne: () -> Void) -> Int {
+  static func clearBeforeCursor(read: () -> String?,
+                                deleteOne: () -> Void,
+                                yield: () -> Void = {}) -> Int {
     var deleted = 0
-    for _ in 0..<maxRounds {
+    var rounds = 0
+    var stalls = 0
+    while rounds < maxRounds {
       guard let context = read(), !context.isEmpty else { break }
-      let count = min(context.count, chunk)
-      guard count > 0 else { break }
-      for _ in 0..<count {
-        deleteOne()
-        deleted += 1
+      rounds += 1
+      var remaining = min(context.count, chunk)
+      while remaining > 0 {
+        let before = read()?.count ?? 0
+        guard before > 0 else { return deleted }
+        // 不超过这一步还读得到的字数，免得删进上一段。
+        let step = max(1, min(remaining, batch, before))
+        for _ in 0..<step {
+          deleteOne()
+          deleted += 1
+        }
+        remaining -= step
+        yield()
+        // 一批删完必须真的变短，否则不再按读到的旧长度继续删。
+        if (read()?.count ?? 0) < before {
+          stalls = 0
+          continue
+        }
+        stalls += 1
+        if stalls >= maxStalls { return deleted }
       }
     }
     return deleted

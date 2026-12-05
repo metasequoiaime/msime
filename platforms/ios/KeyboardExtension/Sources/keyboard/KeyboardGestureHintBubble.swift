@@ -22,6 +22,11 @@ final class KeyboardGestureHintBubble: UIView {
 
   let text: String
   var onDismiss: (() -> Void)?
+  /// 气泡上沿在容器里的位置；`nil` 时放在键盘上方三分之一处。与 `KeyboardMemoryBubble` 同名字段，
+  /// 键盘按品牌键的位置算好设进来，两种气泡的高度才对得上。
+  var pillTop: CGFloat? {
+    didSet { if pillTop != oldValue { setNeedsLayout() } }
+  }
 
   init(text: String) {
     self.text = text
@@ -55,7 +60,7 @@ final class KeyboardGestureHintBubble: UIView {
     let textSize = label.sizeThatFits(CGSize(width: max(textWidth, 1), height: .greatestFiniteMagnitude))
     let pillWidth = min(textSize.width, textWidth) + Self.pillInsets.left + Self.pillInsets.right
     let pillHeight = textSize.height + Self.pillInsets.top + Self.pillInsets.bottom
-    let top = min(max(bounds.height / 3, 8), bounds.height - pillHeight - 8)
+    let top = min(max(pillTop ?? bounds.height / 3, 8), bounds.height - pillHeight - 8)
     pill.frame = CGRect(x: ((bounds.width - pillWidth) / 2).rounded(), y: top,
                         width: pillWidth, height: pillHeight)
     label.frame = CGRect(x: Self.pillInsets.left, y: Self.pillInsets.top,
