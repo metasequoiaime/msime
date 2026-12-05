@@ -355,8 +355,8 @@ public final class KeyHeatmapLayoutSmoke {
         check(bottomRow.contains("emojiButton = s.keyId(icon, \"SoftEmoji\")"),
             "the emoji style's 😀 records SoftEmoji, the id the heatmap draws for it");
         check(service.contains("imeKeyFaces.show(shiftButton, KeyFaceSpecs.SHIFT);")
-            && letterRows.contains("String id = separator ? \"Quote\" : \"ShiftLeft\";"),
-            "the 全拼 case key is still 分词 recording Quote, ⇧ recording ShiftLeft otherwise");
+            && letterRows.contains("String id = s.microsoftShiftActsAsFinal() ? \"Semicolon\" : separator ? \"Quote\" : \"ShiftLeft\";"),
+            "Shift 在微软双拼组字时记录 Semicolon，分词时记录 Quote，其他状态记录 ShiftLeft");
         check(layoutRows.contains("weightedMatchParentParams(NineKeyLayout.SIDE_COLUMN_WEIGHT)")
             && layoutRows.contains("else container.addView(grid, LayoutPolicy.weightedMatchParentParams(NineKeyLayout.GRID_WEIGHT));")
             && layoutRows.contains(": KeyPressIds.forNineKeyDigit(key.digit()));")

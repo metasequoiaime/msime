@@ -12,7 +12,12 @@ public final class MicrosoftShuangpinKeyPolicySmoke {
         check(!MicrosoftShuangpinKeyPolicy.visible(false, KeyboardScheme.XIAOHE, "unicode", true));
         check(MicrosoftShuangpinKeyPolicy.routesAsFinal(';', true, false, KeyboardScheme.XIAOHE, "none", true));
         check(!MicrosoftShuangpinKeyPolicy.routesAsFinal(';', false, false, KeyboardScheme.XIAOHE, "none", true));
-        check(MicrosoftShuangpinKeyPolicy.visible(false, KeyboardScheme.MICROSOFT, "none"));
+        check(!MicrosoftShuangpinKeyPolicy.visible(false, KeyboardScheme.MICROSOFT, "none"));
+        check(MicrosoftShuangpinKeyPolicy.usesShiftSemicolon(false, KeyboardScheme.MICROSOFT, "none", false));
+        check(MicrosoftShuangpinKeyPolicy.shiftActsAsFinal(false, KeyboardScheme.MICROSOFT, "none", true, false));
+        check(!MicrosoftShuangpinKeyPolicy.shiftActsAsFinal(false, KeyboardScheme.MICROSOFT, "none", false, false));
+        check(!MicrosoftShuangpinKeyPolicy.usesShiftSemicolon(false, KeyboardScheme.MICROSOFT, "none", true));
+        check(!MicrosoftShuangpinKeyPolicy.usesShiftSemicolon(false, KeyboardScheme.SOGOU, "none", false));
         check(!MicrosoftShuangpinKeyPolicy.visible(true, KeyboardScheme.MICROSOFT, "none"));
         check(!MicrosoftShuangpinKeyPolicy.visible(false, KeyboardScheme.QUANPIN, "none"));
         check(!MicrosoftShuangpinKeyPolicy.visible(false, KeyboardScheme.XIAOHE, "none"));

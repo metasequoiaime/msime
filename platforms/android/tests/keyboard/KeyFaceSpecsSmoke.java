@@ -34,6 +34,10 @@ public final class KeyFaceSpecsSmoke {
         KeyFaceLayout standard = layout(0, false, NineKeyCompositionActionPolicy.SEPARATE, false, List.of());
         check(KeyFaceSpecs.functionTexts(standard, KeyFaceSlot.MAIN).equals(List.of(KeyFaceSpecs.SEPARATOR_FACE)),
             "26 键的功能键组只应有 ⇧ 换成的「分词」：" + KeyFaceSpecs.functionTexts(standard, KeyFaceSlot.MAIN));
+        KeyFaceLayout microsoft = layout(0, false, NineKeyCompositionActionPolicy.SEPARATE, false,
+            List.of(KeyboardScheme.MICROSOFT));
+        check(KeyFaceSpecs.functionTexts(microsoft, KeyFaceSlot.MAIN).equals(List.of(KeyFaceSpecs.SEPARATOR_FACE, ";")),
+            "启用微软双拼时功能键组应包含分号键面：" + KeyFaceSpecs.functionTexts(microsoft, KeyFaceSlot.MAIN));
         check(KeyFaceSpecs.functionTexts(standard, KeyFaceSlot.TOP_RIGHT).isEmpty(), "26 键的功能键组不应为「辅」留位置");
         KeyFaceLayout shiftKept = layout(0, true, NineKeyCompositionActionPolicy.SEPARATE, false, List.of());
         check(KeyFaceSpecs.functionTexts(shiftKept, KeyFaceSlot.MAIN).isEmpty(), "全拼 Shift 切大小写时 ⇧ 不写字");
@@ -126,7 +130,8 @@ public final class KeyFaceSpecsSmoke {
         List<KeyboardScheme> selected = new ArrayList<>();
         selected.add(null);
         for (KeyboardScheme scheme : schemes)
-            if (scheme == KeyboardScheme.QUANPIN || scheme == KeyboardScheme.XIAOHE || scheme.otherLanguage()) selected.add(scheme);
+            if (scheme == KeyboardScheme.QUANPIN || scheme == KeyboardScheme.XIAOHE
+                    || scheme == KeyboardScheme.MICROSOFT || scheme.otherLanguage()) selected.add(scheme);
         List<KeyFaceLive> lives = new ArrayList<>();
         // 14 个开关：组字、符号层、英文、中文会话、无临时模式、锁定大写、辅助码、数字九宫格、注音共用行、中文键面、日语、回车确认、长按译文、长按换行。
         // 全部开关的组合各走一遍（不选方案）；选中的方案和引擎方案只和前五个开关（组字、符号层、英文、中文会话、无临时模式）组合，它们只和这几个开关一起起作用。

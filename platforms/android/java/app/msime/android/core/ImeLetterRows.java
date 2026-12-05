@@ -147,7 +147,7 @@ final class ImeLetterRows {
 
     /** 原按钮执行点击并计数，替身负责绘制；两个身份必须随分词状态一起恢复。 */
     void updateShiftKeyIdentity(boolean separator) {
-        String id = separator ? "Quote" : "ShiftLeft";
+        String id = s.microsoftShiftActsAsFinal() ? "Semicolon" : separator ? "Quote" : "ShiftLeft";
         if (shiftSource != null) s.keyId(shiftSource, id);
         if (s.shiftButton != null) s.keyId(s.shiftButton, id);
         if (s.shiftButton instanceof KeyboardIconKey key) {
