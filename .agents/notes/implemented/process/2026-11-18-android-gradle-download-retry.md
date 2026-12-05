@@ -67,4 +67,6 @@ GRADLE_OPTS: -Dorg.gradle.internal.repository.max.tentatives=6 -Dorg.gradle.inte
 
 2026-11-19 的 develop Native Platform CI（run `44582561170`）在 API 35 的 classpath 预取阶段连续收到 Maven Central `429`。Gradle 自己的六次文件重试和脚本此前的三轮整轮重试都没有拿到一次成功，脚本在 `60s + 120s` 后退出；失败日志中 37 个依赖都因同一限流状态不可见。API 28 同一轮未在该步骤失败，说明仍是 runner 出口的瞬态限流，不是项目坐标缺失。
 
+> 2026-12-05 起改为三轮（等 30、60 秒），CI 先从 Maven Central 镜像下载、出错时换源：长等待在 11-20 之后的 22 次失败里一次都没救回，见 [Maven Central 镜像与换源](2026-12-05-android-maven-central-mirror.md)。
+
 将脚本层整轮预算扩为六次，等待 `60、120、240、480、600` 秒后再放弃。这样仍只对下载类错误重试，单个永久缺依赖、403、脚本错误保持立即失败；总等待上限约 25 分钟，低于 device 作业 120 分钟和 release 作业 45 分钟。合成测试同步覆盖六次尝试和五段退避。
