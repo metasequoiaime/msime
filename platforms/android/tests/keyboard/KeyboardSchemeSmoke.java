@@ -10,6 +10,7 @@ public final class KeyboardSchemeSmoke {
     static final AppEdition FULL = AppEdition.FULL;
     static final AppEdition PINYIN = AppEdition.of("pinyin", "quanpin,shuangpin", "quanpin", true);
     static final AppEdition WUBI = AppEdition.of("wubi", "wubi", "wubi", false);
+    static final AppEdition ZHUYIN = AppEdition.of("zhuyin", "zhuyin", "zhuyin", false);
     static final AppEdition JAPANESE = AppEdition.of("japanese", "japanese", "japanese", false);
     static final AppEdition VIETNAMESE = AppEdition.of("vietnamese", "vietnamese", "vietnamese", false);
     static final AppEdition TIBETAN = AppEdition.of("tibetan", "tibetan", "tibetan", false);
@@ -447,7 +448,25 @@ public final class KeyboardSchemeSmoke {
             check(!KeyboardScheme.HANDWRITING.offeredBy(edition));
         }
         check(KeyboardScheme.HANDWRITING.offeredBy(FULL) && KeyboardScheme.HANDWRITING.offeredBy(PINYIN)
-            && KeyboardScheme.HANDWRITING.offeredBy(WUBI));
+            && KeyboardScheme.HANDWRITING.offeredBy(WUBI) && KeyboardScheme.HANDWRITING.offeredBy(ZHUYIN));
+        // 注音版提供大千注音、注音 9 键与中文手写，默认落在大千注音而不是排在前面的手写。
+        check(!ZHUYIN.isFull() && !ZHUYIN.offersSchemeChoice() && !ZHUYIN.temporaryJapanese()
+            && ZHUYIN.defaultScheme().equals("zhuyin"));
+        check(Arrays.stream(KeyboardScheme.values()).filter(value -> value.offeredBy(ZHUYIN)).toList().equals(
+            List.of(KeyboardScheme.HANDWRITING, KeyboardScheme.ZHUYIN, KeyboardScheme.ZHUYIN_NINE_KEY)));
+        check(KeyboardScheme.fallback(ZHUYIN) == KeyboardScheme.ZHUYIN);
+        check(KeyboardScheme.enabledFromPreferenceIds(null, ZHUYIN).equals(
+            List.of(KeyboardScheme.HANDWRITING, KeyboardScheme.ZHUYIN, KeyboardScheme.ZHUYIN_NINE_KEY)));
+        check(KeyboardScheme.resolveEnabledSelection(null, "quanpin",
+            List.of(KeyboardScheme.HANDWRITING, KeyboardScheme.ZHUYIN, KeyboardScheme.ZHUYIN_NINE_KEY), ZHUYIN)
+            == KeyboardScheme.ZHUYIN);
+        check(KeyboardScheme.resolveEnabledSelection(null, "quanpin",
+            List.of(KeyboardScheme.HANDWRITING, KeyboardScheme.ZHUYIN_NINE_KEY), ZHUYIN)
+            == KeyboardScheme.ZHUYIN_NINE_KEY);
+        check(KeyboardScheme.fromPreferences("zhuyin", "xiaohe", "handwriting", ZHUYIN) == KeyboardScheme.HANDWRITING);
+        check(KeyboardScheme.fromPreferences("zhuyin", "xiaohe", "nine_key", ZHUYIN) == KeyboardScheme.ZHUYIN_NINE_KEY);
+        check(KeyboardScheme.fromPreferences("quanpin", "xiaohe", "twenty_six_key", ZHUYIN) == KeyboardScheme.ZHUYIN);
+        mapping(ZHUYIN, KeyboardScheme.HANDWRITING, "quanpin", "xiaohe", "zhuyin", "zhuyin", "xiaohe");
         check(Arrays.stream(KeyboardScheme.values()).filter(value -> value.offeredBy(JAPANESE)).toList().equals(
             List.of(KeyboardScheme.JAPANESE_NINE_KEY, KeyboardScheme.JAPANESE)));
         check(Arrays.stream(KeyboardScheme.values()).filter(value -> value.offeredBy(VIETNAMESE)).toList().equals(

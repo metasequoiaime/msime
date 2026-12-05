@@ -51,8 +51,8 @@ jobs:
     strategy:
       fail-fast: true
       matrix:
-        edition: [full, wubi, pinyin, japanese, vietnamese, tibetan]
-    # full 和拼音版打瘦包（build-apk.sh 的 MSIME_ANDROID_OMIT_ON_DEMAND）：日文词典、五笔码表、粤拼注音笔画语言词库、非英文离线释义和本地语音运行库都不进 APK，由应用在用户需要时作为资源包下载。日文版的主词库就是日文词典，五笔版的默认方案离不开五笔码表，其余版本没有这些附加资源，照旧按自己的资源锁打包。
+        edition: [full, wubi, pinyin, zhuyin, japanese, vietnamese, tibetan]
+    # full 和拼音版打瘦包（build-apk.sh 的 MSIME_ANDROID_OMIT_ON_DEMAND）：日文词典、五笔码表、粤拼注音笔画语言词库、非英文离线释义和本地语音运行库都不进 APK，由应用在用户需要时作为资源包下载。日文版的主词库就是日文词典，五笔版的默认方案离不开五笔码表，注音版的默认方案离不开注音词库，其余版本没有这些附加资源，照旧按自己的资源锁打包。
     env:
       MSIME_ANDROID_OMIT_ON_DEMAND: "${{ (matrix.edition == 'full' || matrix.edition == 'pinyin') && '1' || '0' }}"
       # Gradle 对 429、5xx 默认只再试两次（等 1、2 秒），随后在这次构建里停用整个仓库；改成一共六次、从 5 秒起每次翻倍（5、10、20、40、80 秒）。只有 repository 这一组属性管依赖下载的重试，network.retry 那组对 429 不起作用。这是 Gradle 的内部属性，升级 Gradle wrapper 时要核对它们仍然生效，做法见 .agents/notes/implemented/process/2026-11-18-android-gradle-download-retry.md。
@@ -70,10 +70,13 @@ jobs:
           if [[ "$EDITION" == full && "$PUBLISH" == true && "$PRERELEASE" != true ]]; then echo "bundle=true" >> "$GITHUB_OUTPUT"; else echo "bundle=false" >> "$GITHUB_OUTPUT"; fi
       # build-apk.sh takes the directory install_resources verified and unpacked, not the repository's
       # resources/ directory -- that one holds the lock files install_resources reads.
-      # build-apk.sh packs target/offline-glosses when it is there. full 和拼音版的瘦包改为按需下载离线释义，只有其余版本还要取；粤拼、注音和笔画词库原先只有 full 随包，现在也按需下载，没有版本再需要它们，所以不再取。
+      # build-apk.sh packs target/offline-glosses when it is there. full 和拼音版的瘦包改为按需下载离线释义，只有其余版本（含注音版）还要取；语言词库只有非瘦包且声明了 language_dictionaries 的版本（注音版，msime-zhuyin.db 与 msime-libchewing_data_LICENSE.txt）需要取。
       - name: Fetch the locked offline candidate glosses
         if: env.MSIME_ANDROID_OMIT_ON_DEMAND != '1'
         run: python3 scripts/fetch_offline_glosses.py
+      - name: Fetch the locked language dictionaries
+        if: env.MSIME_ANDROID_OMIT_ON_DEMAND != '1' && matrix.edition == 'zhuyin'
+        run: python3 scripts/fetch_language_dictionaries.py
       # 瘦包不带的资源包只能靠锁文件里的地址补齐：发布之前用 App 运行时的同一个安装器、同一组 URL 和 SHA-256 把这个版本会下载的资源包装一遍，地址失效或内容漂移就停在这里。拼音版不提供五笔、粤拼、注音和笔画，不用五笔码表和语言词库。
       - name: Install the on-demand resource packs the slim APK downloads
         if: env.MSIME_ANDROID_OMIT_ON_DEMAND == '1'
@@ -98,10 +101,11 @@ jobs:
       - name: Resolve the Gradle build classpath
         run: bash platforms/android/resolve-gradle-classpath.sh
       - name: Build native Android host
-        # 正式版、beta、nightly 和 publish=false 的构建一律用仓库 secrets 里的发布密钥签名（与 platforms/android/scripts/signing.sh 同一规则）：六个版本、各次 nightly 和正式包证书相同，可以互相覆盖安装。每个矩阵 job 自己从 secret 解出密钥放进 $RUNNER_TEMP，用完即删；密钥不经 workflow artifact 或缓存在 job 之间传递。
+        # 正式版、beta、nightly 和 publish=false 的构建一律用仓库 secrets 里的发布密钥签名（与 platforms/android/scripts/signing.sh 同一规则）：各版本、各次 nightly 和正式包证书相同，可以互相覆盖安装。每个矩阵 job 自己从 secret 解出密钥放进 $RUNNER_TEMP，用完即删；密钥不经 workflow artifact 或缓存在 job 之间传递。
         env:
           MSIME_ANDROID_VERSION: "${{ steps.version.outputs.value }}"
           MSIME_EDITION: "${{ matrix.edition }}"
+          MSIME_REQUIRE_LANGUAGE_DICTIONARIES: "${{ matrix.edition == 'zhuyin' && '1' || '0' }}"
           MSIME_REQUIRE_WORDBOOKS: '1'
           # build-apk.sh 把 GitHub APK 的体积和预警线、上限写到这里，下面不论构建成败都上传，nightly 的 android-size 据此开关体积跟踪 issue。
           MSIME_ANDROID_SIZE_REPORT: "${{ github.workspace }}/target/apk-size/${{ matrix.edition }}.json"
@@ -211,7 +215,7 @@ jobs:
           stable='^android-v[0-9]+\.[0-9]+\.[0-9]+$'; [[ "$PRERELEASE" != true ]] || stable=.
           start=$(git tag --list 'android-v*' --sort=-v:refname | grep -vxF "$tag" | grep -E "$stable" | head -1 || true)
           python3 scripts/generate-release-notes.py --platform android --version "$RELEASE" --start-tag "$start" --end-ref "$(git rev-parse HEAD)" --output changes.md
-          # 发布说明开头是从版本表生成的下载指引：六个 APK 各是什么、大多数人该下哪个。
+          # 发布说明开头是从版本表生成的下载指引：各版本 APK 分别是什么、大多数人该下哪个。
           prerelease=(); [[ "$PRERELEASE" == true ]] && prerelease=(--prerelease)
           python3 platforms/android/scripts/edition_android.py download-guide --editions "$editions" \
             --download-base "https://github.com/${GITHUB_REPOSITORY}/releases/download/${tag}/" ${prerelease[@]+"${prerelease[@]}"} > release-notes.md
@@ -224,7 +228,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        edition: [full, wubi, pinyin, japanese, vietnamese, tibetan]
+        edition: [full, wubi, pinyin, zhuyin, japanese, vietnamese, tibetan]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:

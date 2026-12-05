@@ -54,6 +54,24 @@
       }
     },
     {
+      "id": "zhuyin",
+      "display_name": { "zh-Hans": "水杉注音", "en": "MSIME Zhuyin" },
+      "input_schemes": ["zhuyin"],
+      "default_scheme": "zhuyin",
+      "preference_defaults": {},
+      "resources": { "components": ["core"] },
+      "features": { "temporary_japanese": false, "neural_keyboard": false, "offline_glosses": true, "handwriting": true },
+      "language_dictionaries": ["msime-zhuyin.db"],
+      "platforms": {
+        "macos": null,
+        "windows": null,
+        "linux": null,
+        "android": { "application_id": "app.msime.android.zhuyin", "apk_name": "msime-android-zhuyin" },
+        "ios": null,
+        "harmony": null
+      }
+    },
+    {
       "id": "japanese",
       "display_name": { "zh-Hans": "水杉日语", "en": "MSIME Japanese" },
       "input_schemes": ["japanese"],

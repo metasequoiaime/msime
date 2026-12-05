@@ -23,8 +23,8 @@ public final class AppleWebSignIn {
     static final long PENDING_MILLIS = 10 * 60_000L;
     /** 服务端只认这几个 `app`，与 `shared/contracts/editions.json` 的版本一一对应（full 版是不带后缀的包名）。 */
     public static final List<String> APPS = List.of("app.msime.android", "app.msime.android.pinyin",
-        "app.msime.android.wubi", "app.msime.android.japanese", "app.msime.android.vietnamese",
-        "app.msime.android.tibetan");
+        "app.msime.android.wubi", "app.msime.android.zhuyin", "app.msime.android.japanese",
+        "app.msime.android.vietnamese", "app.msime.android.tibetan");
     private static final Object PENDING_LOCK = new Object();
 
     /** 本机等着回调的那一次流程。 */
