@@ -40,6 +40,7 @@ class CheckerFixtureTest(unittest.TestCase):
             ANDROID / f"editions/{EDITION}/res/values/strings.xml",
             ANDROID / f"editions/{EDITION}/res/values-zh-rTW/strings.xml",
             Path("scripts/data/zh-tw-s2t-self-map.txt"),
+            Path("scripts/data/zh-tw-ambiguous-phrases.txt"),
         ]
         for rel in files:
             dst = self.root / rel
@@ -157,6 +158,67 @@ class CheckerFixtureTest(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         self.assertIn("evidence ok", proc.stdout)
         self.assertIn("fixture 取樣 5/5 在 OpenCC s2t 對照表內", proc.stdout)
+        self.assertIn("zh-tw-ambiguous-phrases.txt 片語級證據一致", proc.stdout)
+
+    def test_ambiguous_phrases_not_flagged(self) -> None:
+        # 一對多映射的合法詞境（准許／批准／皇后／公里）不得誤報。
+        path = self._main_tw()
+        original = path.read_text(encoding="utf-8")
+        path.write_text(
+            original.replace('    <string name="app_name">水杉輸入法</string>',
+                             '    <string name="app_name">准許批准皇后公里</string>'),
+            encoding="utf-8",
+        )
+        proc = self._run()
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertNotIn("簡體字元殘留", proc.stdout)
+
+        path.write_text(original, encoding="utf-8")
+        proc = self._run()
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+
+    def test_ambiguous_char_outside_whitelisted_phrase_still_flagged(self) -> None:
+        # 白名單只放行片語內的位置：皇后 合法，但 标准 的 准 仍要抓。
+        path = self._main_tw()
+        original = path.read_text(encoding="utf-8")
+        path.write_text(
+            original.replace('    <string name="app_name">水杉輸入法</string>',
+                             '    <string name="app_name">皇后标准</string>'),
+            encoding="utf-8",
+        )
+        proc = self._run()
+        self.assertEqual(proc.returncode, 1, proc.stdout)
+        self.assertIn("簡體字元殘留：准标", proc.stdout)
+
+        path.write_text(original, encoding="utf-8")
+
+    def test_ambiguous_char_in_non_whitelisted_context_still_flagged(self) -> None:
+        # 不准／里面 不在白名單（正確寫法為 不準／裏面），仍必須判定。
+        path = self._main_tw()
+        original = path.read_text(encoding="utf-8")
+        for value, expected in (("不准", "准"), ("里面", "里")):
+            path.write_text(
+                original.replace('    <string name="app_name">水杉輸入法</string>',
+                                 f'    <string name="app_name">{value}</string>'),
+                encoding="utf-8",
+            )
+            proc = self._run()
+            self.assertEqual(proc.returncode, 1, proc.stdout)
+            self.assertIn(f"簡體字元殘留：{expected}", proc.stdout)
+        path.write_text(original, encoding="utf-8")
+
+    def test_empty_string_value_is_clean(self) -> None:
+        path = self._main_tw()
+        original = path.read_text(encoding="utf-8")
+        path.write_text(
+            original.replace('    <string name="app_name">水杉輸入法</string>',
+                             '    <string name="app_name"></string>'),
+            encoding="utf-8",
+        )
+        proc = self._run()
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+
+        path.write_text(original, encoding="utf-8")
 
     def test_injected_simplified_char_exits_one_then_restores(self) -> None:
         path = self._main_tw()

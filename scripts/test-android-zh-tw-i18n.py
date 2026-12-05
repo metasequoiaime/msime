@@ -6,7 +6,8 @@
 2. 每個非 full 版本（editions/*/res/values/strings.xml）都有對應的 values-zh-rTW/strings.xml 且鍵名一致
    （主檔有、版本缺；版本多出主檔沒有的鍵）；
 3. res/layout/*.xml 與 res/menu/*.xml 不含硬編碼中文 UI 屬性（註解除外）；
-4. 所有 values-zh-rTW/strings.xml 不含簡體殘留字元或常見大陸資訊用語；
+4. 所有 values-zh-rTW/strings.xml 不含簡體殘留字元或常見大陸資訊用語
+   （一對多映射字元在 scripts/data/zh-tw-ambiguous-phrases.txt 的合法詞境內不判定）；
 5. ZhTwTextCatalog.java 的簡繁字表長度一致且無重複來源字元。
 
 CLI 契約：
@@ -80,6 +81,46 @@ def load_s2t_self_map(path: Path) -> set[str]:
     return chars
 
 
+def load_ambiguous_phrases(path: Path) -> list[tuple[str, str]]:
+    """一對多映射字元的合法繁體詞境白名單（片語, 字元）。
+
+    每行格式 <片語>\\t<字元>；片語必須含該字元。片語外的同字出現不受影響。
+    """
+    entries: list[tuple[str, str]] = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        parts = line.split("\t")
+        if len(parts) != 2:
+            raise AssertionError(f"{path}: 每行必須是 <片語>\\t<字元>：{line!r}")
+        phrase, ch = parts[0].strip(), parts[1].strip()
+        if len(ch) != 1 or ch not in phrase:
+            raise AssertionError(f"{path}: 片語 {phrase!r} 不含單一字元 {ch!r}")
+        entries.append((phrase, ch))
+    if not entries:
+        raise AssertionError(f"{path}: 沒有任何片語")
+    return entries
+
+
+def regenerate_ambiguous_phrase_evidence(entries: list[tuple[str, str]]) -> list[str]:
+    """以 OpenCC 片語級轉換重算白名單證據；回傳不成立的條目說明。"""
+    import opencc
+
+    s2t = opencc.OpenCC("s2t")
+    t2s = opencc.OpenCC("t2s")
+    problems: list[str] = []
+    for phrase, ch in entries:
+        # 該字元單獨轉換必須會變，否則不是一對多，白名單沒有意義。
+        if s2t.convert(ch) == ch:
+            problems.append(f"{phrase}/{ch}: 字元單獨 s2t 不變，不是一對多映射")
+            continue
+        # 片語級往返必須還原原片語，證明這是該詞境的合法繁體寫法。
+        roundtrip = s2t.convert(t2s.convert(phrase))
+        if roundtrip != phrase:
+            problems.append(f"{phrase}/{ch}: 片語往返得到 {roundtrip!r}，不是合法繁體詞境")
+    return problems
+
+
 def regenerate_s2t_self_map(simplified_map: dict[str, str]) -> set[str]:
     """以 OpenCC s2t 重算「字表內、s2t 轉換後不變」的字元集合。"""
     import opencc
@@ -107,6 +148,33 @@ def load_opencc_s2t_source_chars() -> set[str]:
     return chars
 
 
+def flagged_positions(
+    value: str,
+    simplified_map: dict[str, str],
+    s2t_self_map: set[str],
+    ambiguous_phrases: list[tuple[str, str]],
+) -> dict[int, str]:
+    """回傳應判為簡體殘留的位置（位置 -> 字元）。
+
+    先以字元級證據找出可疑位置，再扣除落在合法繁體詞境白名單片語內的位置。
+    白名單只放行「該片語中的該字元」，片語外同字的出現仍保留。
+    """
+    suspects = {
+        i: ch
+        for i, ch in enumerate(value)
+        if ch in simplified_map and simplified_map[ch] != ch and ch not in s2t_self_map
+    }
+    if not suspects:
+        return {}
+    excused: set[int] = set()
+    for phrase, ch in ambiguous_phrases:
+        start = value.find(phrase)
+        while start != -1:
+            excused.update(start + offset for offset, pc in enumerate(phrase) if pc == ch)
+            start = value.find(phrase, start + 1)
+    return {i: ch for i, ch in suspects.items() if i not in excused}
+
+
 def check_tw_text(
     path: Path,
     root: Path,
@@ -114,20 +182,15 @@ def check_tw_text(
     value: str,
     simplified_map: dict[str, str],
     s2t_self_map: set[str],
+    ambiguous_phrases: list[tuple[str, str]],
     errors: list[str],
 ) -> None:
     rel = path.relative_to(root)
     # 簡體殘留判定需同時滿足兩個有依據的條件：
     # 1. 專案字表（ZhTwTextCatalog）把該字對應到不同的繁體字；
     # 2. OpenCC s2t 也把該字轉成不同字（s2t_self_map 列出無差異的字）。
-    # 不再使用手寫白名單。
-    bad_chars = sorted(
-        {
-            ch
-            for ch in value
-            if ch in simplified_map and simplified_map[ch] != ch and ch not in s2t_self_map
-        }
-    )
+    # 一對多映射字若落在片語級證據支持的合法詞境內（ambiguous_phrases），不判定。
+    bad_chars = sorted(set(flagged_positions(value, simplified_map, s2t_self_map, ambiguous_phrases).values()))
     if bad_chars:
         errors.append(f"{rel} [{key}] 含簡體字元殘留：{''.join(bad_chars)} -> {value}")
     for term in BANNED_TW_TERMS:
@@ -163,12 +226,12 @@ LEGACY_AMBIGUOUS_OK = {"复", "干", "系", "制", "折", "注", "游", "面", "
 # 類別：
 #   simplified      真陽性：簡體字元，必須判定
 #   false-positive  誤報路徑：合法繁體或不在字表的繁體對應字，不得判定
-#   ambiguous       一對多字元：字表與 OpenCC 都指向繁體，但詞境上可能合法
-#                   （例如「准許」「皇后」「公里」）；目前保守判定，列為已知誤報錨點。
+#   ambiguous       一對多字元：字表與 OpenCC 都指向繁體；單字仍判定，
+#                   但在片語白名單的合法詞境（如「准許」「皇后」「公里」）內不判定。
 FIXTURE_CASES = [
-    ("准", True, "ambiguous", "一對多 准／準：舊白名單放行，字表＋OpenCC 皆轉為準；「准許」為已知詞境誤報"),
-    ("里", True, "ambiguous", "一對多 里／裡：舊白名單放行；「公里」為已知詞境誤報"),
-    ("后", True, "ambiguous", "一對多 后／後：舊白名單放行；「皇后」為已知詞境誤報"),
+    ("准", True, "ambiguous", "一對多 准／準：單字判定；「准許」「批准」詞境由片語白名單放行"),
+    ("里", True, "ambiguous", "一對多 里／裡：單字判定；「公里」詞境由片語白名單放行"),
+    ("后", True, "ambiguous", "一對多 后／後：單字判定；「皇后」詞境由片語白名單放行"),
     ("备", True, "simplified", "备→備"),
     ("说", True, "simplified", "说→說"),
     ("门", True, "simplified", "门→門"),
@@ -195,7 +258,6 @@ FIXTURE_CASES = [
 # 字串層 fixture：整個字串交給真正的 check_tw_text，斷言被判定為簡體殘留的字元集合。
 # 類別：
 #   clean           合法繁體字串，不得有任何判定
-#   known-fp        已知保守誤報（一對多／詞境），目前仍會判定；留作日後改進的回歸錨點
 #   simplified      真陽性字串，必須判定出指定的字元
 STRING_FIXTURE_CASES = [
     ("周遭", set(), "clean", "周 為 identity 對照"),
@@ -209,10 +271,16 @@ STRING_FIXTURE_CASES = [
     ("乾淨", set(), "clean", "淨 不在字表"),
     ("之後", set(), "clean", "後 不在字表"),
     ("玻璃", set(), "clean", "無字表字元"),
-    ("准許", {"准"}, "known-fp", "一對多：詞境合法，但目前保守判定"),
-    ("批准", {"准"}, "known-fp", "一對多：詞境合法，但目前保守判定"),
-    ("皇后", {"后"}, "known-fp", "一對多：詞境合法，但目前保守判定"),
-    ("公里", {"里"}, "known-fp", "一對多：詞境合法，但目前保守判定"),
+    ("", set(), "clean", "邊界：空字串"),
+    ("准許", set(), "clean", "片語白名單：OpenCC 准许 -> 准許 保留 准"),
+    ("批准", set(), "clean", "片語白名單：OpenCC 批准 -> 批准 保留 准"),
+    ("皇后", set(), "clean", "片語白名單：OpenCC 皇后 -> 皇后 保留 后"),
+    ("公里", set(), "clean", "片語白名單：OpenCC 公里 -> 公里 保留 里"),
+    ("不准", {"准"}, "simplified", "邊界：不准 不在白名單（t2s 後 s2t 得到 不準），仍判定"),
+    ("里面", {"里"}, "simplified", "邊界：里面 不在白名單（正確為 裏面），仍判定"),
+    ("皇后标准", {"准", "标"}, "simplified", "混合：白名單片語外的 准 仍判定"),
+    ("公里后面", {"后"}, "simplified", "混合：白名單片語外的 后 仍判定"),
+    ("准許备份", {"备"}, "simplified", "混合：白名單片語內放行、其他簡體字仍判定"),
     ("标准", {"准", "标"}, "simplified", "簡體字串"),
     ("备份", {"备"}, "simplified", "簡體字串"),
     ("后面", {"后"}, "simplified", "簡體字串"),
@@ -267,7 +335,11 @@ def run_simplified_fixture(simplified_map: dict[str, str], s2t_self_map: set[str
     return errors
 
 
-def run_string_fixture(simplified_map: dict[str, str], s2t_self_map: set[str]) -> list[str]:
+def run_string_fixture(
+    simplified_map: dict[str, str],
+    s2t_self_map: set[str],
+    ambiguous_phrases: list[tuple[str, str]],
+) -> list[str]:
     """字串層 fixture：驗證 check_tw_text 與字元規則一致，並斷言每個字串的判定集合。"""
     errors: list[str] = []
     fake_root = Path("fixture-root")
@@ -277,9 +349,9 @@ def run_string_fixture(simplified_map: dict[str, str], s2t_self_map: set[str]) -
     print("fixture: string-level check_tw_text")
     for value, expected, category, note in STRING_FIXTURE_CASES:
         errs: list[str] = []
-        check_tw_text(fake_path, fake_root, "fixture", value, simplified_map, s2t_self_map, errs)
+        check_tw_text(fake_path, fake_root, "fixture", value, simplified_map, s2t_self_map, ambiguous_phrases, errs)
         reported = any("含簡體字元殘留" in err for err in errs)
-        flagged = {ch for ch in value if is_simplified(ch, simplified_map, s2t_self_map)}
+        flagged = set(flagged_positions(value, simplified_map, s2t_self_map, ambiguous_phrases).values())
         ok = flagged == expected and reported == bool(expected)
         category_totals[category] = category_totals.get(category, 0) + 1
         category_ok[category] = category_ok.get(category, 0) + (1 if ok else 0)
@@ -329,6 +401,7 @@ def main(argv: list[str] | None = None) -> None:
     editions_dir = android / "editions"
     catalog_java = android / "java/app/msime/android/ZhTwTextCatalog.java"
     s2t_self_map_path = root / "scripts/data/zh-tw-s2t-self-map.txt"
+    ambiguous_phrases_path = root / "scripts/data/zh-tw-ambiguous-phrases.txt"
 
     errors: list[str] = []
 
@@ -354,6 +427,14 @@ def main(argv: list[str] | None = None) -> None:
         errors.append(
             f"{s2t_self_map_path.relative_to(root)} 含字表已不存在的字元：{''.join(stale)}"
         )
+    if not ambiguous_phrases_path.is_file():
+        sys.exit(f"缺少 {ambiguous_phrases_path.relative_to(root)}")
+    ambiguous_phrases = load_ambiguous_phrases(ambiguous_phrases_path)
+    for phrase, ch in ambiguous_phrases:
+        if ch not in simplified_map or simplified_map[ch] == ch or ch in s2t_self_map:
+            errors.append(
+                f"{ambiguous_phrases_path.relative_to(root)}: {phrase}/{ch} 不是字表中會被判定的字元"
+            )
 
     if args.verify_evidence:
         try:
@@ -391,6 +472,18 @@ def main(argv: list[str] | None = None) -> None:
             f"{len(absent)} 字不在表內（{''.join(absent) or '-'}，同樣視為無簡繁差異）"
         )
 
+        # 片語白名單：每個詞境都必須通過 OpenCC 片語級往返，且該字單獨轉換會變。
+        phrase_problems = regenerate_ambiguous_phrase_evidence(ambiguous_phrases)
+        if phrase_problems:
+            errors.extend(
+                f"{ambiguous_phrases_path.relative_to(root)}: {problem}" for problem in phrase_problems
+            )
+        else:
+            print(
+                f"evidence ok: {ambiguous_phrases_path.relative_to(root)} 片語級證據一致"
+                f"（{len(ambiguous_phrases)} 詞：{'、'.join(phrase for phrase, _ in ambiguous_phrases)}）"
+            )
+
     # 1. 主資源 values/strings.xml 與 values-zh-rTW/strings.xml
     if not main_tw.is_file():
         sys.exit(f"缺少 {main_tw.relative_to(root)}")
@@ -409,7 +502,7 @@ def main(argv: list[str] | None = None) -> None:
                 f"{main_tw.relative_to(root)} [{key}] 預留位置不一致："
                 f"base={PLACEHOLDER_RE.findall(base_val)} tw={PLACEHOLDER_RE.findall(tw_val)}"
             )
-        check_tw_text(main_tw, root, key, tw_val, simplified_map, s2t_self_map, errors)
+        check_tw_text(main_tw, root, key, tw_val, simplified_map, s2t_self_map, ambiguous_phrases, errors)
 
     # 2. 各子版本 editions/*/res/values-zh-rTW/strings.xml
     edition_count = 0
@@ -425,7 +518,7 @@ def main(argv: list[str] | None = None) -> None:
         et_keys = set(et.keys())
         compare_key_sets(edition_base, eb_keys, edition_tw, et_keys, root, errors)
         for key, (val, _) in et.items():
-            check_tw_text(edition_tw, root, key, val, simplified_map, s2t_self_map, errors)
+            check_tw_text(edition_tw, root, key, val, simplified_map, s2t_self_map, ambiguous_phrases, errors)
 
     # 3. layout / menu XML 不可含硬編碼中文屬性
     for folder in (android / "res/layout", android / "res/menu"):
@@ -442,7 +535,7 @@ def main(argv: list[str] | None = None) -> None:
     # 4. fixture：舊規則（手寫白名單）與新規則（字表＋OpenCC 證據）的行為差異
     errors.extend(run_simplified_fixture(simplified_map, s2t_self_map))
     # 5. fixture：字串層（check_tw_text 的實際判定集合）
-    errors.extend(run_string_fixture(simplified_map, s2t_self_map))
+    errors.extend(run_string_fixture(simplified_map, s2t_self_map, ambiguous_phrases))
 
     if errors:
         for err in errors:
