@@ -57,6 +57,8 @@ jobs:
       MSIME_ANDROID_OMIT_ON_DEMAND: "${{ (matrix.edition == 'full' || matrix.edition == 'pinyin') && '1' || '0' }}"
       # Gradle 对 429、5xx 默认只再试两次（等 1、2 秒），随后在这次构建里停用整个仓库；改成一共六次、从 5 秒起每次翻倍（5、10、20、40、80 秒）。只有 repository 这一组属性管依赖下载的重试，network.retry 那组对 429 不起作用。这是 Gradle 的内部属性，升级 Gradle wrapper 时要核对它们仍然生效，做法见 .agents/notes/implemented/process/2026-11-18-android-gradle-download-retry.md。
       GRADLE_OPTS: -Dorg.gradle.internal.repository.max.tentatives=6 -Dorg.gradle.internal.repository.initial.backoff=5000
+      # Maven Central 会把个别 runner 按出口 IP 限流四十分钟以上，重试等不过去（#12154）。设了这个变量，下面的 classpath 预取（resolve-gradle-classpath.sh）就把镜像排在 mavenCentral() 前面，预取和之后的构建都从这个 Google 运营的 Maven Central 镜像下载（与 google() 的 dl.google.com 同属 Google）；镜像出错时预取换回 Maven Central，镜像没有的版本照常退回 Maven Central。只在 CI 设，本地构建不变，见 platforms/android/maven-central-mirror.init.gradle.kts。
+      MSIME_MAVEN_CENTRAL_MIRROR: https://maven-central.storage-download.googleapis.com/maven2/
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {ref: "${{ needs.source.outputs.sha }}", fetch-depth: 0, persist-credentials: false}
