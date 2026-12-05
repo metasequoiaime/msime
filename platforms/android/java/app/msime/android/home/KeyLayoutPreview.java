@@ -51,6 +51,11 @@ final class KeyLayoutPreview extends View {
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
     }
 
+    /** 预览用的皮肤：应用自己的主题（跟随系统的那套）。 */
+    KeyboardSkin skin() {
+        return skin;
+    }
+
     /**
      * 画缩略图要的设置（工作线程上读好的），和预览框的高宽比。
      *

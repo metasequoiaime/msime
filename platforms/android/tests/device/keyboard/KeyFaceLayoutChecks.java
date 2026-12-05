@@ -24,7 +24,7 @@ import org.json.JSONObject;
  * <ul>
  * <li>键画上的字都在它的组列出来的内容域里（{@code KeyFaceGroup.strayCount} 不增加）：列表漏了的字要等画上时才补进组，键会在打字中途变小。</li>
  * <li>作用相同的键一样大：角色表里没写明有意宽窄不一（{@code KeyFaceRole.mixedWidths}）的组，最宽和最窄、最高和最矮的键都差不过一成五。全组按最小的键格定字号，差得多时大键上的字显得小。</li>
- * <li>设置页的键盘缩略图（{@code KeyboardMiniature}）画的就是这副键盘：26 键、14 键、18 键和拼音九键在 411、360、320 dp 宽的字母层空闲时，按同样的设置、同样的宽排出缩略图，每个键帽框都与真键盘上的一个键差不过 1 px，没有对不上的键；同一角色的组字号和图标边长相同。候选行那一条不比：键盘的候选行规则另有改动在进行，缩略图调用同一个函数，跟着变。</li>
+ * <li>设置页的键盘缩略图（{@code KeyboardMiniature}）画的就是这副键盘：26 键、14 键、18 键和拼音九键在 411、360、320 dp 宽的字母层空闲时，按同样的设置、同样的宽排出缩略图，每个键帽框都与真键盘上的一个键差不过 1 px，没有对不上的键；同一角色的组字号和图标边长相同；候选行那一条与键盘的顶栏一样高（差不过 1 px）。</li>
  * <li>带提示的键（{@code KeyHintButton} 和它的子类：字母键、九键、底行的句号、文本编辑面板的全选）都在键组里：提示只由键组画，键组之外的键不再有自己的排法，漏放进组的键会丢掉角标和底部提示。整棵输入视图都查，包括建好后藏着的面板。</li>
  * </ul>
  *
@@ -200,6 +200,8 @@ final class KeyFaceLayoutChecks {
         ClassLoader loader = target.getClassLoader();
         JSONObject snapshot = (JSONObject) field(type, "preferencesSnapshot").get(service);
         JSONObject preferences = snapshot == null ? null : snapshot.optJSONObject("preferences");
+        // 离屏的服务没有偏好快照，也就没应用过偏好：释义按「没有偏好」关着（applyCandidateGlossPreference）。缩略图照这副键盘的设置读。
+        if (preferences == null) preferences = new JSONObject().put("candidate_english_gloss", false);
         Class<?> settingsType = loader.loadClass("app.msime.android.home.KeyboardMiniatureSettings");
         Object settings = settingsType.getMethod("read", Context.class, JSONObject.class).invoke(null, target, preferences);
         Class<?> policy = loader.loadClass("app.msime.android.home.KeyLayoutStylesPolicy");
@@ -214,6 +216,15 @@ final class KeyFaceLayoutChecks {
                 List.class, int.class)
             .invoke(settings, target, field(type, "skin").get(service), kind, eighteen, standard, rows, root.getWidth());
         int band = (int) miniature.getClass().getMethod("topBand").invoke(miniature);
+        // 键盘的顶栏：读音行、工具栏那一行（或最近复制）、候选行和补齐空白里此刻显示着的。
+        int keyboardBand = 0;
+        for (String name : new String[] {"candidateHeader", "shortcutToolbar", "recentClipRow", "candidateLine",
+                "candidateHeightSpacer"}) {
+            View part = (View) field(type, name).get(service);
+            if (part != null && part.getVisibility() == View.VISIBLE) keyboardBand += part.getHeight();
+        }
+        if (Math.abs(keyboardBand - band) > 1)
+            problems.add(where + "：缩略图的候选行那一条 " + band + " px，键盘的顶栏 " + keyboardBand + " px");
 
         // 真键盘上的键：键区（键行和底行）里看得见的按键，按键区左上角换算。
         View keyRows = (View) field(type, "keyRows").get(service);

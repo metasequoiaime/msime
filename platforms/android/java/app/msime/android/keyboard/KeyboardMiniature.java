@@ -49,23 +49,24 @@ public final class KeyboardMiniature {
      * @param textPx 候选字的字号（px，已含字体缩放）
      * @param typeface 候选字的字体（皮肤的字体，量的时候按粗体）
      * @param paddingDp 候选项上下的额外留白（候选外观）
-     * @param readingRow 预留读音行（14/18 键）；按设计的 14 dp 算，不量读音字号
+     * @param readingRowPx 空闲时预留的读音行（14/18 键等）的高度，按键盘的量法（{@link ReadingRowSizing}）；不预留时为 0
      * @param toolbarPercent 单独设置的工具栏尺寸；没设置时为 0
      */
-    public record Band(int glossRows, int scalePercent, float textPx, Typeface typeface, int paddingDp, boolean readingRow,
+    public record Band(int glossRows, int scalePercent, float textPx, Typeface typeface, int paddingDp, int readingRowPx,
             int toolbarPercent) { }
 
-    /** 候选行那一条在空闲时的高度（px）：与键盘的 {@code ImePanelLayout#applyTopBand} 同一条规则（{@link PanelGeometry#topBand}），候选行按 {@link CandidateStripSizing#contentHeightPx} 量。 */
+    /** 候选行那一条在空闲时的高度（px）：与键盘的 {@code ImePanelLayout#applyTopBand} 同一条规则（{@link PanelGeometry#topBand}，下限也按「候选栏大小」取 {@link PanelGeometry.BandFloor#of}），候选行按 {@link CandidateStripSizing#contentHeightPx} 量。 */
     public static int bandPx(Band band, float density) {
-        int readingRow = band.readingRow() ? pixels(ImeToolbar.READING_ROW_DP, density) : 0;
+        int readingRow = band.readingRowPx();
         float content = CandidateStripSizing.contentHeightPx(new TextPaint(Paint.ANTI_ALIAS_FLAG), band.glossRows(),
             Typeface.create(band.typeface(), Typeface.BOLD), band.textPx(), pixels(4000, density)) / density;
         int line = pixels(CandidateStripHeightPolicy.heightDp(band.glossRows(), band.scalePercent(), content,
             band.paddingDp()), density);
         int design = pixels(CandidateStripHeightPolicy.designHeightDp(band.glossRows()), density);
         int toolbar = band.toolbarPercent() > 0 ? pixels(ToolbarSizePolicy.heightDp(band.toolbarPercent()), density) : 0;
-        return PanelGeometry.topBand(new PanelGeometry.TopBandInputs(readingRow, false, line, design, toolbar, true, false))
-            .idle();
+        // 缩略图画的总是中文键盘，没有从别的键盘带进来的读音行。
+        return PanelGeometry.topBand(new PanelGeometry.TopBandInputs(readingRow, false, line, design, toolbar, true, false),
+            PanelGeometry.BandFloor.of(band.scalePercent(), density, 0)).idle();
     }
 
     /** 与键盘服务的 {@code pixels(double)} 相同：四舍五入且至少 1 px。 */

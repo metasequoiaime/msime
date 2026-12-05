@@ -29,6 +29,7 @@ import app.msime.android.NativeClient;
 import app.msime.android.NineKeyShuangpinKeypad;
 import app.msime.android.NumberPolicy;
 import app.msime.android.QuanpinSeparatorPolicy;
+import app.msime.android.ReadingRowSizing;
 import app.msime.android.ResourcePacks;
 import app.msime.android.SchemePreferences;
 import app.msime.android.ShuangpinKeyHintPolicy;
@@ -49,7 +50,7 @@ import org.json.JSONObject;
  * <p>设置页没有引擎会话，键盘从引擎视图取的几项改从引擎读的同一项偏好取：引号和括号样式（{@code quote_style}、{@code bracket_style}）、双拼方案名。另有几处只能取默认：候选翻译走账号的那一路当作没有、读音不额外占行；键盘底栏只有键盘窗口知道系统导航的样子，缩略图不画，下面只留用户设的「键盘底部高度」。
  */
 public record KeyboardMiniatureSettings(int keySpacingTenths, int rowSpacingTenths, int heightAdjustmentDp, int liftDp,
-        int glossRows, int candidateScalePercent, int candidateFontSp, String candidateFont, int toolbarPercent,
+        int glossRows, int candidateScalePercent, int candidateFontSp, int preeditFontSize, String candidateFont, int toolbarPercent,
         boolean spellingOnCandidateBar, boolean chinesePunctuation, ChineseSymbolFaces.Marks marks, boolean quanpinShift,
         String nineKeyAction, boolean corners, boolean languageCycle, List<KeyboardScheme> visibleSchemes,
         KeyboardScheme selected, int engineScheme, Map<String, String> shuangpinHints, boolean shuangpinHintsShown,
@@ -68,6 +69,9 @@ public record KeyboardMiniatureSettings(int keySpacingTenths, int rowSpacingTent
         int scale = CandidateScalePolicy.percent(NumberPolicy.strictInt(prefs, "candidate_scale_percent", 100));
         int fontSp = CandidateScalePolicy.dimension(CandidateAppearance.fontSize(
             NumberPolicy.strictInt(prefs, "candidate_font_size", 16)), scale);
+        // 「预编辑字号」缺省时取候选字号，与键盘一样两者都按「候选栏大小」缩放（`MSIMEInputService#applyCandidateAppearance`）。
+        int preeditSize = CandidateScalePolicy.dimension(CandidateAppearance.fontSize(
+            NumberPolicy.strictInt(prefs, "candidate_preedit_font_size", fontSp)), scale);
         String english = prefs.optString("candidate_english_font", "");
         String font = english.isEmpty() ? prefs.optString("candidate_font_family", "Noto Sans SC") : english;
         // 候选行为释义预留的行数，空闲时没有提示行（`MSIMEInputService#updateCandidateViewportHeight`）。
@@ -101,7 +105,7 @@ public record KeyboardMiniatureSettings(int keySpacingTenths, int rowSpacingTent
         return new KeyboardMiniatureSettings(
             KeyboardSpacingPolicy.keySpacing(NumberPolicy.strictInt(prefs, "touch_key_spacing_tenths", -1)),
             KeyboardSpacingPolicy.rowSpacing(NumberPolicy.strictInt(prefs, "touch_row_spacing_tenths", -1)),
-            adjustment, lift, gloss, scale, fontSp, font, toolbar, candidateBar, chinese, marks(prefs),
+            adjustment, lift, gloss, scale, fontSp, preeditSize, font, toolbar, candidateBar, chinese, marks(prefs),
             prefs.optBoolean(QuanpinSeparatorPolicy.PREFERENCE_KEY, true),
             local.choice(AndroidLocalSettings.NINE_KEY_COMPOSITION_ACTION), local.bool(AndroidLocalSettings.LETTER_CORNER_HINTS),
             local.bool(AndroidLocalSettings.LANGUAGE_KEY_CYCLE), visible, selected, hintScheme, hints,
@@ -194,7 +198,7 @@ public record KeyboardMiniatureSettings(int keySpacingTenths, int rowSpacingTent
      */
     public KeyboardMiniature build(Context context, KeyboardSkin skin, KeyLayoutStylesPolicy.Kind kind, boolean eighteen,
             TouchKeyStyle.Row style, List<List<KeyLayoutStylesPolicy.Key>> rows, int widthPx) {
-        Frame frame = frame(context, kind, eighteen, widthPx);
+        Frame frame = frame(context, kind, eighteen, widthPx, skin.monospaced());
         boolean tallReturn = kind == KeyLayoutStylesPolicy.Kind.NINE && style == TouchKeyStyle.Row.TALL_RETURN;
         KeyboardMiniatureLayout.Plan plan = KeyboardMiniatureLayout.plan(kind, tallReturn, eighteen, rows, frame.metrics());
         boolean nineKeyShuangpin = selected == KeyboardScheme.NINE_KEY_SHUANGPIN && kind == KeyLayoutStylesPolicy.Kind.NINE;
@@ -213,11 +217,11 @@ public record KeyboardMiniatureSettings(int keySpacingTenths, int rowSpacingTent
     /**
      * 本版本提供的几类键盘里最高的那一副的高与宽之比（「按键布局」页的预览框按它定高，切类型、样式或数字行时页面不跳）：26 键和 14/18 键开着数字行、9 键的右侧大回车外框，按此刻的设置排，不画。
      */
-    public float tallestRatio(Context context, List<KeyLayoutStylesPolicy.Kind> kinds, boolean eighteen) {
+    public float tallestRatio(Context context, KeyboardSkin skin, List<KeyLayoutStylesPolicy.Kind> kinds, boolean eighteen) {
         int tallest = 0;
         int width = 1;
         for (KeyLayoutStylesPolicy.Kind kind : kinds) {
-            Frame frame = frame(context, kind, eighteen, 0);
+            Frame frame = frame(context, kind, eighteen, 0, skin.monospaced());
             boolean nine = kind == KeyLayoutStylesPolicy.Kind.NINE;
             TouchKeyStyle.Row style = nine ? TouchKeyStyle.Row.TALL_RETURN : TouchKeyStyle.Row.STANDARD;
             KeyboardMiniatureLayout.Plan plan = KeyboardMiniatureLayout.plan(kind, nine, eighteen,
@@ -232,8 +236,12 @@ public record KeyboardMiniatureSettings(int keySpacingTenths, int rowSpacingTent
     private record Frame(float density, float fontScale, int touchLayout, KeyboardMiniature.Band band,
             KeyboardMiniatureLayout.Metrics metrics) { }
 
-    /** 键盘的宽是这台设备竖屏时的屏宽，高度调整按窗口夹过（{@link KeyboardHeightPolicy#windowHeightAdjustment}），字体缩放与键盘一样封顶。 */
-    private Frame frame(Context context, KeyLayoutStylesPolicy.Kind kind, boolean eighteen, int widthPx) {
+    /**
+     * 键盘的宽是这台设备竖屏时的屏宽，高度调整按窗口夹过（{@link KeyboardHeightPolicy#windowHeightAdjustment}），字体缩放与键盘一样封顶。
+     *
+     * @param monospaced 皮肤用等宽字体：读音行里的按钮按它量
+     */
+    private Frame frame(Context context, KeyLayoutStylesPolicy.Kind kind, boolean eighteen, int widthPx, boolean monospaced) {
         DisplayMetrics metrics = context.getResources().getDisplayMetrics();
         Configuration configuration = context.getResources().getConfiguration();
         float density = metrics.density;
@@ -248,8 +256,10 @@ public record KeyboardMiniatureSettings(int keySpacingTenths, int rowSpacingTent
         boolean readingRow = kind == KeyLayoutStylesPolicy.Kind.FOURTEEN || spellingOnCandidateBar
             || engineScheme != InputSchemeTraits.QUANPIN && engineScheme != InputSchemeTraits.SHUANGPIN
             && engineScheme != InputSchemeTraits.WUBI && engineScheme != InputSchemeTraits.CANTONESE;
+        Typeface typeface = Typeface.create(candidateFont, Typeface.NORMAL);
         KeyboardMiniature.Band band = new KeyboardMiniature.Band(glossRows, candidateScalePercent,
-            candidateFontSp * density * fontScale, Typeface.create(candidateFont, Typeface.NORMAL), 0, readingRow,
+            candidateFontSp * density * fontScale, typeface, 0,
+            readingRow ? ReadingRowSizing.heightPx(density, density * fontScale, preeditFontSize, typeface, monospaced) : 0,
             toolbarPercent);
         return new Frame(density, fontScale, touchLayout, band, new KeyboardMiniatureLayout.Metrics(density, width,
             KeyboardHeightPolicy.windowHeightAdjustment(heightAdjustmentDp, screenHeightDp),

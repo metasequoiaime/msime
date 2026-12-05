@@ -195,7 +195,7 @@ public class KeyLayoutStylesPage extends ReloadingDetailPage {
         target.addView(board, boardParams);
         preview = board;
         KeyboardMiniatureSettings settings = miniatureSettings;
-        if (settings != null) board.setSettings(settings, settings.tallestRatio(context, kinds, eighteen));
+        if (settings != null) board.setSettings(settings, settings.tallestRatio(context, board.skin(), kinds, eighteen));
 
         // 胶囊等宽铺满一行，不横向滚动：每类最多四种、名字最长五个字，等分后放得下；系统字号很大时字跟着缩小（chip 里的 setAutoSizeSp）。
         LinearLayout row = LayoutPolicy.row(context);
