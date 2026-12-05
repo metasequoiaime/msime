@@ -183,12 +183,12 @@ public final class AiSkinPage extends ColumnDetailPage {
     }
 
     /** 工作线程上一并读出的当前皮肤和预览布局。 */
-    private record Current(KeyboardSkin skin, KeyLayoutStylesPolicy.Preview layout) {}
+    private record Current(KeyboardSkin skin, KeyboardPreview.Keyboard layout) {}
 
     @Nullable private State state;
     @Nullable private KeyboardSkin currentSkin;
     /** 预览按用户自己的偏好画底行样式、数字行和两种互换（{@link KeyboardPreview#layout}）；26 键还是 9 键由本页的分段定。偏好读回来之前按标准样式画。 */
-    private KeyLayoutStylesPolicy.Preview previewLayout = KeyLayoutStylesPolicy.Preview.STANDARD;
+    private KeyboardPreview.Keyboard previewLayout = KeyboardPreview.Keyboard.STANDARD;
     private boolean unavailable;
     /** 「使用此皮肤」正在保存；挡住连点存出两份。成功后页面就退出了，所以只在失败时清掉。 */
     private boolean saving;
@@ -252,7 +252,7 @@ public final class AiSkinPage extends ColumnDetailPage {
         }, loaded -> {
             // 宿主不可用时 HostTask 交回 null：沿用页面自己的配色和标准样式。
             currentSkin = loaded == null ? null : loaded.skin();
-            previewLayout = loaded == null ? KeyLayoutStylesPolicy.Preview.STANDARD : loaded.layout();
+            previewLayout = loaded == null ? KeyboardPreview.Keyboard.STANDARD : loaded.layout();
             refreshPreview();
         });
     }

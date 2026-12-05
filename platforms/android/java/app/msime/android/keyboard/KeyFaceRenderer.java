@@ -9,6 +9,20 @@ import android.graphics.Paint;
  * <p>绘制规则见 {@link KeyFaceParams}：主标签按排版宽度水平居中（两个字母的键面分开画、中间按模板的间距），竖直方向按内容域的中线对齐，所以同一组的主标签共用一条基线；字形表（{@link KeyGlyphs}）说按自己的墨迹居中的字（全角标点、声调）例外，墨迹中点落在同一条中线上；右上角提示按文字框靠右上角、在键帽轮廓收进去的地方挪进键帽，底部提示水平居中。
  */
 final class KeyFaceRenderer {
+    /**
+     * 画一个键面要的几样：键格尺寸、各位置的颜色、能不能按，以及键组成员此刻的文字（{@link KeyFaceGroup.Member#faceText}）。按键（{@link KeyboardPressButton}，View 本来就有前三样）是一种；设置页的键盘缩略图没有 View，它的每个键格是另一种。
+     */
+    interface Host extends KeyFaceGroup.Member {
+        int getWidth();
+
+        int getHeight();
+
+        /** 这个位置用的颜色。 */
+        int faceColor(KeyFaceSlot slot);
+
+        boolean isEnabled();
+    }
+
     private final KeyFaceGroup group;
     private boolean prepared;
     private int preparedWidth;
@@ -40,7 +54,7 @@ final class KeyFaceRenderer {
     /** 参数或这个键的文字变了：下次绘制前重新定位。 */
     void stale() { prepared = false; }
 
-    void draw(Canvas canvas, KeyboardPressButton key) {
+    void draw(Canvas canvas, Host key) {
         KeyFaceParams params = group.params();
         int width = key.getWidth();
         int height = key.getHeight();
@@ -82,7 +96,7 @@ final class KeyFaceRenderer {
         return paint;
     }
 
-    private void prepare(KeyboardPressButton key, PaintKeyFaceMeasurer measurer, KeyFaceParams params, int width,
+    private void prepare(Host key, PaintKeyFaceMeasurer measurer, KeyFaceParams params, int width,
             int height) {
         prepared = true;
         preparedParams = params;

@@ -10,7 +10,6 @@ HOME = ROOT / "platforms/android/java/app/msime/android/home"
 UI = HOME / "Ui.java"
 EXPECTED_CALLERS = (
     "CommunityAdapter.java",
-    "KeyboardPreview.java",
     "SkinSwatchView.java",
 )
 

@@ -2,8 +2,11 @@ package app.msime.android;
 
 import android.graphics.Paint;
 import android.graphics.Typeface;
+import android.text.SpannableString;
+import android.text.Spanned;
 import android.text.StaticLayout;
 import android.text.TextPaint;
+import android.text.style.RelativeSizeSpan;
 
 /** 用与候选按钮相同的字体测量稳定行高，空闲时也保留相同空间。 */
 final class CandidateStripSizing {
@@ -34,20 +37,33 @@ final class CandidateStripSizing {
     private int contentHeight(int glossRows, Typeface typeface, float size) {
         if (typeface.equals(measuredTypeface) && size == measuredSize && glossRows == measuredRows)
             return measuredHeight;
-        textPaint.setTypeface(typeface);
-        textPaint.setTextSize(size);
+        measuredHeight = contentHeightPx(textPaint, glossRows, typeface, size, service.pixels(4000));
+        measuredTypeface = typeface;
+        measuredSize = size;
+        measuredRows = glossRows;
+        return measuredHeight;
+    }
+
+    /**
+     * 候选标签连同 {@code glossRows} 行释义的排版高度（px）：样例「Ag汉あ한」按候选标签的排法（{@code MSIMEInputService#candidateLabel}：释义另起一行、0.62 倍字号，含汉字等回退字体的行高）量。键盘量候选条和设置页的键盘缩略图都按它量；颜色不影响高度，样例里也没有候选标签要特别排的符号，所以这里不经服务组标签。
+     */
+    static int contentHeightPx(TextPaint paint, int glossRows, Typeface typeface, float sizePx, int widthPx) {
+        paint.setTypeface(typeface);
+        paint.setTextSize(sizePx);
         String sample = "Ag汉あ한";
         StringBuilder annotation = new StringBuilder();
         for (int row = 0; row < glossRows; row++) {
             if (row > 0) annotation.append('\n');
             annotation.append(sample);
         }
-        CharSequence label = service.candidateLabel("", sample, annotation.toString(), true);
-        measuredHeight = StaticLayout.Builder.obtain(label, 0, label.length(), textPaint, service.pixels(4000))
+        CharSequence label = sample;
+        if (annotation.length() > 0) {
+            SpannableString styled = new SpannableString(sample + "\n" + annotation);
+            styled.setSpan(new RelativeSizeSpan(0.62f), sample.length() + 1, styled.length(),
+                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            label = styled;
+        }
+        return StaticLayout.Builder.obtain(label, 0, label.length(), paint, widthPx)
             .setIncludePad(false).setUseLineSpacingFromFallbacks(true).build().getHeight();
-        measuredTypeface = typeface;
-        measuredSize = size;
-        measuredRows = glossRows;
-        return measuredHeight;
     }
 }

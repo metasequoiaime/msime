@@ -25,7 +25,7 @@ public final class SpaceKeyFace extends KeyboardPressButton {
     public static final float NUMBER_PAD_MIC_DP = 14f;
 
     private final Paint icon = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint label = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final SpaceKeyFacePainter painter = new SpaceKeyFacePainter();
     private String schemeLabel = "";
     private int faceColor = 0xFF56685A;
     private int cornerHintColor = 0xFF8A968C;
@@ -37,7 +37,6 @@ public final class SpaceKeyFace extends KeyboardPressButton {
         super(context);
         KeyboardTypographyPolicy.normalizeKeyCap(this);
         setAllCaps(false);
-        label.setTextAlign(Paint.Align.LEFT);
     }
 
     /** 方案短名；空串时只画麦克风。 */
@@ -162,34 +161,10 @@ public final class SpaceKeyFace extends KeyboardPressButton {
             drawNumberPadFace(canvas);
             return;
         }
-        ViewPolicy.setTextSize(label, labelPx());
-        label.setColor(faceColor);
         boolean overlay = !transientLabel.isEmpty();
         float mic = (showsMic && !overlay) ? BoundsPolicy.atMost(iconPx(MIC_DP), getHeight()) : 0f;
-        float gap = DimensionPolicy.floatPixels(getContext(), GAP_DP);
-        float available = getWidth() - mic - gap - DimensionPolicy.floatPixels(getContext(), 8);
-        String text = overlay ? transientLabel : schemeLabel;
-        // 分离后的窄空格优先显示方案名，避免截成无法辨别方案的「双拼 ·」。
-        int separator = text.lastIndexOf(" · ");
-        if (!overlay && separator >= 0 && label.measureText(text) > available)
-            text = text.substring(separator + 3);
-        // 截到放得下为止；有麦克风时连一个字都放不下就只画麦克风（注音九键右列的空格在 240 dp 宽的键盘上只有约 29 dp，原来留下的一个字画出了键格）。没有麦克风时至少留一个字，空格不会是空白的。
-        while (!text.isEmpty() && label.measureText(text) > available && (text.length() > 1 || mic > 0)) {
-            text = text.substring(0, text.length() - 1);
-        }
-        float textWidth = text.isEmpty() ? 0f : label.measureText(text);
-        float total = contentWidth(mic, gap, textWidth);
-        float left = (getWidth() - total) / 2f;
-        float centerY = getHeight() / 2f;
-        if (mic > 0) {
-            KeyboardIconPaths.draw(canvas, icon, KeyboardIconPaths.Icon.MIC, left,
-                centerY - mic / 2f, mic, faceColor);
-            left += mic + gap;
-        }
-        if (!text.isEmpty()) {
-            Paint.FontMetrics metrics = label.getFontMetrics();
-            canvas.drawText(text, left, centerY - (metrics.ascent + metrics.descent) / 2f, label);
-        }
+        painter.draw(canvas, getWidth(), getHeight(), overlay ? transientLabel : schemeLabel, overlay, mic, labelPx(),
+            DimensionPolicy.density(getContext()), faceColor);
     }
 
     /** 数字页键面：居中画 ␣（本键文字色）；开着长按空格语音时在右上角画小麦克风，颜色与透明度同 {@link NineKeyDigitButton} 的角标数字，位置与九键角标数字（{@link KeyFaceTemplates#CORNER_TOP_DP}、{@link KeyFaceTemplates#CORNER_RIGHT_DP}）对齐。 */

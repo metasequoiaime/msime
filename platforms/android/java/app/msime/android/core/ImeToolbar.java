@@ -354,13 +354,13 @@ final class ImeToolbar {
             candidateHeader.setTouchDelegate(new TouchDelegate(target, s.preedit));
         });
         // 宿主提示通道：正常为空，只有准备中、失败或提示时才有文字。
-        s.status = toolbarText(10);
+        s.status = toolbarText(ReadingRowSizing.STATUS_TEXT_SP);
         ViewPolicy.setMaxLinesEllipsized(s.status, 1);
         ViewPolicy.setEndCenteredVertically(s.status);
         LayoutPolicy.setPaddingDp(s.status, s, 6, 0, 2, 0);
         candidateHeader.addView(s.status, new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-        s.candidatePage = toolbarText(10);
+        s.candidatePage = toolbarText(ReadingRowSizing.STATUS_TEXT_SP);
         candidateHeader.addView(s.candidatePage, new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         s.shortcutBar = LayoutPolicy.row(s);
@@ -428,7 +428,7 @@ final class ImeToolbar {
         s.hanjaButton = hanja;
         ViewPolicy.setAllCapsFalse(s.hanjaButton);
         s.hanjaButton.setText("漢");
-        KeyboardTypographyPolicy.setKeyTextSize(s.hanjaButton, 12);
+        KeyboardTypographyPolicy.setKeyTextSize(s.hanjaButton, ReadingRowSizing.HANJA_TEXT_SP);
         s.hanjaButton.setContentDescription("转换为汉字");
         ViewPolicy.hide(s.hanjaButton);
         bindToolbarAction(s.hanjaButton,
@@ -440,7 +440,7 @@ final class ImeToolbar {
         s.exitLocalModeButton = new KeyboardBorderlessButton(s);
         ViewPolicy.setAllCapsFalse(s.exitLocalModeButton);
         s.exitLocalModeButton.setText("×");
-        KeyboardTypographyPolicy.setKeyTextSize(s.exitLocalModeButton, 14);
+        KeyboardTypographyPolicy.setKeyTextSize(s.exitLocalModeButton, ReadingRowSizing.EXIT_TEXT_SP);
         s.exitLocalModeButton.setContentDescription("退出本地模式");
         ViewPolicy.clearPadding(s.exitLocalModeButton);
         s.imeStyler.styleButton(s.exitLocalModeButton, true);

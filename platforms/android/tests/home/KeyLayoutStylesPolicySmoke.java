@@ -165,7 +165,10 @@ public final class KeyLayoutStylesPolicySmoke {
     private static void twentySixKeyboard() {
         List<List<Key>> rows = KeyLayoutStylesPolicy.keyboard(Kind.TWENTY_SIX, Row.STANDARD, false, false);
         check(faces(rows.get(0)).equals(List.of("Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P")), "first letter row");
-        check(faces(rows.get(1)).equals(List.of("A", "S", "D", "F", "G", "H", "J", "K", "L")), "second letter row fills the row");
+        // 键盘的第二行两端各缩进半格（ImeLetterRows），预览照画：两端是只占宽度的空白格。
+        check(faces(rows.get(1)).equals(List.of("", "A", "S", "D", "F", "G", "H", "J", "K", "L", "")),
+            "second letter row is indented by half a key at both ends");
+        check(rows.get(1).get(0).rows() == 0 && rows.get(1).get(0).weight() == .5f, "the indent only takes width");
         check(faces(rows.get(2)).equals(List.of("⇧", "Z", "X", "C", "V", "B", "N", "M", "⌫")), "third row is ⇧ z–m ⌫");
         check(rows.get(2).get(0).weight() == KeyboardActionRow.DESIGN_LETTER_EDGE_WEIGHT
             && rows.get(2).get(0).tone() == Tone.FUNCTION && rows.get(2).get(0).id().equals("ShiftLeft"), "⇧ is a wide function key");
