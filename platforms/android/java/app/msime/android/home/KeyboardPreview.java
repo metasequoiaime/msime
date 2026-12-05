@@ -50,9 +50,9 @@ public final class KeyboardPreview extends View {
         }
     }
 
-    /** 建好的缩略图按皮肤、那一副和设置缓存：社区列表里很多卡片画同一副键盘，只是皮肤不同。 */
+    /** 建好的缩略图按皮肤、那一副和设置缓存：社区列表里很多卡片画同一副键盘，只是皮肤不同。缓存跨页面留在进程里，所以屏幕、字体缩放和语言列表也进键：键组的画笔记的是建它时的语言（{@code KeyFaceEnvironment#textLocales}），换了系统语言要重建。 */
     private record CacheKey(KeyboardSkin skin, KeyLayoutStylesPolicy.Preview rows, KeyboardMiniatureSettings settings,
-            int width, float density, float fontScale) { }
+            int width, float density, float fontScale, String textLocales) { }
 
     private static final int CACHE_SIZE = 24;
     private static final Map<CacheKey, KeyboardMiniature> CACHE = new LinkedHashMap<>(CACHE_SIZE * 2, .75f, true) {
@@ -126,9 +126,10 @@ public final class KeyboardPreview extends View {
 
     private static KeyboardMiniature miniature(Context context, KeyboardSkin skin, Keyboard keyboard) {
         android.util.DisplayMetrics metrics = context.getResources().getDisplayMetrics();
+        android.content.res.Configuration configuration = context.getResources().getConfiguration();
         CacheKey key = new CacheKey(skin, keyboard.rows(), keyboard.settings(),
-            Math.min(metrics.widthPixels, metrics.heightPixels), metrics.density,
-            context.getResources().getConfiguration().fontScale);
+            Math.min(metrics.widthPixels, metrics.heightPixels), metrics.density, configuration.fontScale,
+            configuration.getLocales().toLanguageTags());
         synchronized (CACHE) {
             KeyboardMiniature cached = CACHE.get(key);
             if (cached != null) return cached;
