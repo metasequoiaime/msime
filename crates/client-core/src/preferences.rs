@@ -586,7 +586,7 @@ pub enum TouchNineKeySwipeDigits {
 }
 
 /// 手机触屏拼音九键字母 flick 的判定距离，三端共用同一范围和默认值。
-pub const TOUCH_NINE_KEY_FLICK_THRESHOLD_RANGE: std::ops::RangeInclusive<u16> = 14..=48;
+pub const TOUCH_NINE_KEY_FLICK_THRESHOLD_RANGE: std::ops::RangeInclusive<u16> = 14..=64;
 pub const TOUCH_NINE_KEY_FLICK_THRESHOLD_STEP: u16 = 2;
 pub const TOUCH_NINE_KEY_FLICK_THRESHOLD_DEFAULT: u16 = 24;
 
@@ -2199,7 +2199,7 @@ pub struct Preferences {
     #[cfg_attr(feature = "preferences-schema", schemars(!skip_serializing_if))]
     #[serde(default, skip_serializing_if = "TouchNineKeySwipeDigits::is_default")]
     pub touch_nine_key_swipe_digits: TouchNineKeySwipeDigits,
-    /// 手机触屏拼音九键字母层上/左/右 flick 的判定距离（dp / pt / vp 按各端物理单位解释），三端同步。14–48、步进 2，默认 24；桌面宿主原样保留、不使用。
+    /// 手机触屏拼音九键字母层上/左/右 flick 的判定距离（dp / pt / vp 按各端物理单位解释），三端同步。14–64、步进 2，默认 24；桌面宿主原样保留、不使用。
     #[cfg_attr(feature = "preferences-schema", schemars(!skip_serializing_if))]
     #[serde(
         default = "default_touch_nine_key_flick_threshold",
@@ -6340,7 +6340,7 @@ pub enum PreferencesError {
     InvalidTouchKeyboardSpacing,
     #[error("分离键盘启用宽度须为 480–1000、步进 20，中间空隙须为 10–40%、步进 5")]
     InvalidTouchKeyboardSplit,
-    #[error("九键 flick 阈值须为 14–48、步进 2")]
+    #[error("九键 flick 阈值须为 14–64、步进 2")]
     InvalidNineKeyFlickThreshold,
     #[error("触控板水平步长须为 4–48 dp，垂直步长须为 8–96 dp")]
     InvalidTextTrackpad,
@@ -6948,7 +6948,7 @@ impl PreferencesStore {
     ///
     /// `nine_key_swipe_digits` 是本机旧设置 `platform.android.nine_key_swipe` 严格解析后的值，没有旧值或旧值不认识时传 [`TouchNineKeySwipeDigits::Off`]：上滑或下滑只在共享字段缺键或明写 `off` 时写入，别的设备选的方向和较新版本的写法都原样留着。
     ///
-    /// `nine_key_flick_threshold` 是本机旧设置「九键滑动距离」`platform.android.nine_key_swipe_distance` 的值，本机没有这个键时传 `None`：只在共享字段 `touch_nine_key_flick_threshold` 盘上缺键、旧值在 14–48 且步进合规、又不是默认 24 时写入；盘上已有的值（别的设备设的，或较新版本的写法）都不覆盖。
+    /// `nine_key_flick_threshold` 是本机旧设置「九键滑动距离」`platform.android.nine_key_swipe_distance` 的值，本机没有这个键时传 `None`：只在共享字段 `touch_nine_key_flick_threshold` 盘上缺键、旧值在旧版允许的 14–48 且步进合规、又不是默认 24 时写入；盘上已有的值（别的设备设的，或较新版本的写法）都不覆盖。
     #[allow(clippy::too_many_arguments)]
     pub fn migrate_android_key_layout(
         &self,

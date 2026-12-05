@@ -10,6 +10,7 @@ public final class NineKeyFlickPolicySmoke {
         check(NineKeyFlickPolicy.letter(0, 0, 0, -24, "abc", 24) == NineKeyFlickPolicy.Letter.NONE, "阈值严格大于");
         check(NineKeyFlickPolicy.letter(0, 0, 0, -25, "a", 24) == NineKeyFlickPolicy.Letter.FIRST, "单字母键仍支持上滑");
         check(NineKeyFlickPolicy.letter(0, 0, -25, 0, "a", 24) == NineKeyFlickPolicy.Letter.NONE, "缺少第二字母无动作");
+        check(NineKeyFlickPolicy.valid(64) && !NineKeyFlickPolicy.valid(65), "上限 64 dp 且仍按 2 dp 递增");
         check("c".equals(NineKeyFlickPolicy.character("abc", NineKeyFlickPolicy.Letter.THIRD)), "字符映射");
         System.out.println("NineKeyFlickPolicySmoke ok");
     }

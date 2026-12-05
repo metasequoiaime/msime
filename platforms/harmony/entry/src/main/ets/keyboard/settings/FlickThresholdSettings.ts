@@ -68,7 +68,7 @@ export class FlickThresholdSettings {
   write(threshold: number): FlickThresholdSettingsState {
     if (!Number.isFinite(threshold) || NineKeyFlickPolicy.threshold(threshold) !== threshold) {
       const current: FlickThresholdSettingsState = this.read();
-      current.error = "滑动距离须为 14–48 之间的偶数";
+      current.error = "滑动距离须为 14–64 之间的偶数";
       return current;
     }
     try {

@@ -1085,7 +1085,7 @@ interface PreparedPreferences {
   touch_language_key_side?: string;
   /** 旧九键数字滑动字段，保留以兼容旧文档；宿主不再使用。 */
   touch_nine_key_swipe_digits?: string;
-  /** 九键字母 flick 判定阈值，14–48、步进 2，默认 24。 */
+  /** 九键字母 flick 判定阈值，14–64、步进 2，默认 24。 */
   touch_nine_key_flick_threshold?: number;
   /** 手机工具栏的五个工具和显示方式；等于默认值时 client-core 不写进文档。 */
   harmony_toolbar?: ToolbarToolsDocument;

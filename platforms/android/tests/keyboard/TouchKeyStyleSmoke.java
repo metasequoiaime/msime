@@ -394,7 +394,7 @@ public final class TouchKeyStyleSmoke {
         check(NineKeyFlickPolicy.threshold(null) == NineKeyFlickPolicy.DEFAULT_THRESHOLD_DP
             && NineKeyFlickPolicy.threshold(24) == 24 && NineKeyFlickPolicy.threshold(40) == 40,
             "the keyboard reads the shared threshold and treats a missing key as 24");
-        check(NineKeyFlickPolicy.threshold(25) == 24 && NineKeyFlickPolicy.threshold(50) == 24
+        check(NineKeyFlickPolicy.threshold(25) == 24 && NineKeyFlickPolicy.threshold(65) == 24
             && NineKeyFlickPolicy.threshold(30.5) == 24 && NineKeyFlickPolicy.threshold("30") == 24,
             "an invalid shared threshold falls back to 24");
         check(!AndroidLocalSettings.spec(AndroidLocalSettings.LONG_SPACE_LAYOUT).synced
