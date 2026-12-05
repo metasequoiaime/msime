@@ -42,7 +42,7 @@ struct KeyboardSettingsView: View {
 
 /// 输入页：语言与方案、中文选项、辅助码、候选翻译和其余输入开关，对应 Android 的 `TypingPage`。
 ///
-/// 各项都以共享偏好文档为准，页面每次写完都重新读回，免得显示一个键盘其实没有的设置。只有「沿用上次的中英文」是例外，它由键盘从 App Group 的 `ImeModeMemoryPreference` 读取。
+/// 各项都以共享偏好文档为准，页面每次写完都重新读回，免得显示一个键盘其实没有的设置。「沿用上次的中英文」（`ImeModeMemoryPreference`）和「空格确认」（`SpaceConfirmPreference`）是本机 App Group 开关。
 struct InputSettingsView: View {
   @ObservedObject private var resourcePacks = IOSResourcePackStore.shared
   /// 最近一次读到的共享文档；拼音纠错和辅助码两行直接读它。
@@ -55,6 +55,7 @@ struct InputSettingsView: View {
   @State private var habits = InputHabitPreference.mirrored
   @State private var startsInEnglish = false
   @State private var remembersImeMode = false
+  @State private var spaceConfirm = SpaceConfirmPreference.isEnabled
   @State private var wubiAutoCommitUnique = true
   @State private var backspaceRevertsSelection = true
   @State private var wubiMixedPinyin = MSIMEAppEdition.wubiMixedPinyinDefault
@@ -518,6 +519,14 @@ struct InputSettingsView: View {
 
   private var additionalChineseRows: some View {
     Group {
+      DesignToggleRow(title: "空格确认",
+                      info: "开启时，组字中按空格直接上屏候选词；关闭后，按空格依次切换高亮候选词，按回车或点选候选词确认",
+                      isOn: Binding(get: { spaceConfirm }, set: { enabled in
+                        spaceConfirm = enabled
+                        SpaceConfirmPreference.isEnabled = enabled
+                      }))
+        .accessibilityIdentifier("spaceConfirmToggle")
+      DesignDivider()
       DesignToggleRow(title: "退格键回退已选候选词",
                       info: "关闭后，退格只删除剩余拼写，保留已选文字；拼写删空时上屏已选文字",
                       isOn: Binding(get: { backspaceRevertsSelection }, set: { enabled in
@@ -627,6 +636,7 @@ struct InputSettingsView: View {
     habits = InputHabitPreference.settings(in: document)
     startsInEnglish = document?["default_ime_mode"] as? String == "english"
     remembersImeMode = ImeModeMemoryPreference.isEnabled()
+    spaceConfirm = SpaceConfirmPreference.isEnabled
     if addableLanguages.isEmpty { addingLanguage = false }
   }
 }
