@@ -5985,6 +5985,13 @@ public final class MSIMEInputService extends InputMethodService {
         return view != null && "custom".equals(view.optString("shuangpin_profile")) && shuangpinHints.containsKey(";");
     }
 
+    boolean microsoftShiftActsAsFinal() {
+        String localMode = view == null ? "none" : InputViewValuePolicy.textOr(view, "local_mode", "none");
+        return view != null && displayedTouchLayout(view) == STANDARD_TOUCH_LAYOUT
+            && MicrosoftShuangpinKeyPolicy.shiftActsAsFinal(dedicatedEnglish, selectedScheme,
+                localMode, hasEngineComposition(), customShuangpinSemicolon());
+    }
+
     private static final String SHUANGPIN_PROFILE_HINT_KEY = "shuangpin_profile";
     private String shuangpinProfileHint;
 
@@ -11386,6 +11393,11 @@ public final class MSIMEInputService extends InputMethodService {
         // toolbar, and what the action row keeps is whatever KeyboardActionRow lists for the surface.
         LinearLayout controls = LayoutPolicy.row(this);
         shiftButton = button(controls, "⇧", () -> {
+            if (microsoftShiftActsAsFinal()) {
+                type(';');
+                render();
+                return;
+            }
             if (usesQuanpinSeparator()) {
                 if (hasEngineComposition()) character('\'');
                 return;
@@ -13106,18 +13118,20 @@ public final class MSIMEInputService extends InputMethodService {
             ViewPolicy.setVisible(shiftButton, KeyboardLayout.carriesLetterCase(shiftLayout)
                 || (!keepsOwnGrid && keyboardLayer != KeyboardLayout.Layer.LETTERS));
             boolean separator = usesQuanpinSeparator();
+            boolean microsoftFinal = microsoftShiftActsAsFinal();
             imeLetterRows.updateShiftKeyIdentity(separator);
             // 画 ⇧ 的图标还是「分词」由键面规格定（KeyFaceSpecs.SHIFT）；画图标时节点文字是读屏和统计用的大小写符号，先换回图标再设，免得把它当成键面的字。
             imeKeyFaces.show(shiftButton, KeyFaceSpecs.SHIFT);
-            if (!separator) shiftButton.setText(letterCase.keyText());
-            ViewPolicy.setSelected(shiftButton, !separator && letterCase.usesUppercase());
-            shiftButton.setActivated(!separator && letterCase.mode() == EnglishLetterCaseState.Mode.CAPS_LOCK);
+            if (!separator && !microsoftFinal) shiftButton.setText(letterCase.keyText());
+            ViewPolicy.setSelected(shiftButton, !separator && !microsoftFinal && letterCase.usesUppercase());
+            shiftButton.setActivated(!separator && !microsoftFinal
+                && letterCase.mode() == EnglishLetterCaseState.Mode.CAPS_LOCK);
             // The final applySkin() traversal styles this attached button once.
-            String caseLabel = separator ? "拼音分词" : shiftLayout == KeyboardLayout.KOREAN_LAYOUT
+            String caseLabel = microsoftFinal ? "分号，微软双拼 ing" : separator ? "拼音分词" : shiftLayout == KeyboardLayout.KOREAN_LAYOUT
                 ? KoreanKeyboardLayout.SHIFT_LABEL
                 : letterCase.accessibilityLabel(dedicatedEnglish || session == 0
                     || letterCaseSchemeActive());
-            String caseValue = separator ? "分隔拼音音节" : letterCase.accessibilityValue();
+            String caseValue = microsoftFinal ? "组字中输入 ing 韵母" : separator ? "分隔拼音音节" : letterCase.accessibilityValue();
             shiftButton.setContentDescription(Build.VERSION.SDK_INT >= 30
                 ? caseLabel : caseLabel + "，" + caseValue);
             if (Build.VERSION.SDK_INT >= 30) shiftButton.setStateDescription(caseValue);

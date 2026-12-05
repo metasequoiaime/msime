@@ -10,18 +10,28 @@ public final class KeyFaceSpecs {
     private KeyFaceSpecs() { }
 
     /** 26 键的 ⇧：平时画 ⇧ 或大写锁定的图标；26 键全拼组字可用分词时（{@link KeyboardLayout#usesQuanpinSeparator}）写「分词」，「全拼 Shift 键切大小写」开着时不换。 */
-    public enum Shift { SHIFT, CAPS_LOCK, SEPARATOR }
+    public enum Shift { SHIFT, CAPS_LOCK, SEPARATOR, MICROSOFT_FINAL }
 
     /** 26 键全拼的 ⇧ 换成的字。 */
     public static final String SEPARATOR_FACE = FourteenKeyLayout.separatorFace(true);
 
     public static final KeyFaceSpec<Shift> SHIFT = new KeyFaceSpec<>() {
         @Override public List<Shift> states(KeyFaceLayout layout) {
+            if (layout.touchLayout() == KeyboardLayout.STANDARD_TOUCH_LAYOUT
+                    && layout.schemes().contains(KeyboardScheme.MICROSOFT)) {
+                return separates(layout) ? List.of(Shift.SHIFT, Shift.CAPS_LOCK, Shift.SEPARATOR,
+                        Shift.MICROSOFT_FINAL) : List.of(Shift.SHIFT, Shift.CAPS_LOCK, Shift.MICROSOFT_FINAL);
+            }
             return separates(layout) ? List.of(Shift.SHIFT, Shift.CAPS_LOCK, Shift.SEPARATOR)
                 : List.of(Shift.SHIFT, Shift.CAPS_LOCK);
         }
 
         @Override public Shift state(KeyFaceLayout layout, KeyFaceLive live) {
+            if (layout.touchLayout() == KeyboardLayout.STANDARD_TOUCH_LAYOUT
+                    && layout.schemes().contains(KeyboardScheme.MICROSOFT)
+                    && live.selected() == KeyboardScheme.MICROSOFT && live.chineseSession()
+                    && live.localModeNone() && live.composing()
+                    && !live.symbols()) return Shift.MICROSOFT_FINAL;
             if (separates(layout) && KeyboardLayout.usesQuanpinSeparator(live.selected() == KeyboardScheme.QUANPIN,
                     live.chineseSession(), live.symbols() ? KeyboardLayout.Layer.SYMBOLS : KeyboardLayout.Layer.LETTERS,
                     layout.touchLayout(), live.localModeNone() ? "none" : "temporary"))
@@ -34,6 +44,7 @@ public final class KeyFaceSpecs {
                 case SHIFT -> KeyFace.icon(KeyboardIconKey.Kind.SHIFT);
                 case CAPS_LOCK -> KeyFace.icon(KeyboardIconKey.Kind.CAPS_LOCK);
                 case SEPARATOR -> KeyFace.text(SEPARATOR_FACE);
+                case MICROSOFT_FINAL -> KeyFace.text(";");
             };
         }
 
