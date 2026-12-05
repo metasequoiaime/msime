@@ -86,11 +86,11 @@ public final class KeyFaceSolver {
         KeyFaceParams.Hint bottom = hint(template, metrics, environment, cells, KeyFaceSlot.BOTTOM, side);
         KeyFaceParams.Hint corner = hint(template, metrics, environment, cells, KeyFaceSlot.TOP_RIGHT, side);
         float bottomInset = bottom == null ? 0 : bottom.insetPx() + bottom.inkHeight() + gap;
-        float size = fit(preferred, main, cell.width() - 2 * mainSide, cell.height() - bottomInset, template.capAligned());
+        float size = fit(preferred, main, cell.width() - 2 * mainSide, cell.height() - bottomInset);
         if (size < minimum && bottom != null) {
             bottom = null;
             bottomInset = 0;
-            size = fit(preferred, main, cell.width() - 2 * mainSide, cell.height(), template.capAligned());
+            size = fit(preferred, main, cell.width() - 2 * mainSide, cell.height());
         }
         if (corner == null || main == null)
             return params(outline, cell, template, icon, KeyFaceTemplate.Strategy.CENTERED, size, 0, 0, bottomInset, main, null, bottom);
@@ -117,8 +117,7 @@ public final class KeyFaceSolver {
         for (KeyFaceTemplate.Strategy strategy : order) {
             switch (strategy) {
                 case CENTERED -> {
-                    if (clear(cell, main, size, 0, 0, bottomInset, cornerLeft, cornerBottom, gap,
-                            template.capAligned()))
+                    if (clear(cell, main, size, 0, 0, bottomInset, cornerLeft, cornerBottom, gap))
                         return params(outline, cell, template, icon, strategy, size, 0, 0, bottomInset, main, corner, bottom);
                 }
                 case SIDE_BY_SIDE -> {
@@ -130,20 +129,18 @@ public final class KeyFaceSolver {
                 }
                 case STACKED -> {
                     float top = cornerBottom + gap;
-                    float stacked = fit(preferred, main, cell.width() - 2 * mainSide, cell.height() - top - bottomInset,
-                        template.capAligned());
+                    float stacked = fit(preferred, main, cell.width() - 2 * mainSide, cell.height() - top - bottomInset);
                     if (stacked >= minimum)
                         return params(outline, cell, template, icon, strategy, stacked, 0, top, bottomInset, main, corner, bottom);
                 }
                 case SHRINK_MAIN -> {
-                    boolean capAligned = template.capAligned();
                     float floor = Math.max(minimum, size * (1 - template.maxShrink()));
                     if (floor <= size
-                            && clear(cell, main, floor, 0, 0, bottomInset, cornerLeft, cornerBottom, gap, capAligned)) {
+                            && clear(cell, main, floor, 0, 0, bottomInset, cornerLeft, cornerBottom, gap)) {
                         float low = floor, high = size;
                         for (int step = 0; step < 24; step++) {
                             float middle = (low + high) / 2f;
-                            if (clear(cell, main, middle, 0, 0, bottomInset, cornerLeft, cornerBottom, gap, capAligned))
+                            if (clear(cell, main, middle, 0, 0, bottomInset, cornerLeft, cornerBottom, gap))
                                 low = middle;
                             else high = middle;
                         }
@@ -195,13 +192,12 @@ public final class KeyFaceSolver {
             measured.inkBottom(size), measured.ascent(size));
     }
 
-    /** 首选字号收到放得下：最宽的文字不超过 {@code width}，墨迹的高度不超过 {@code height}。内容域没有主标签文字（只画图标的键）时原样返回。 */
-    private static float fit(float preferred, KeyFaceDomain.SlotMetrics main, float width, float height,
-            boolean capAligned) {
+    /** 首选字号收到放得下：最宽的文字不超过 {@code width}，按中线居中时墨迹上下都不出 {@code height}（{@link KeyFaceDomain.SlotMetrics#fitHeight}）。内容域没有主标签文字（只画图标的键）时原样返回。 */
+    private static float fit(float preferred, KeyFaceDomain.SlotMetrics main, float width, float height) {
         if (main == null) return preferred;
         float size = preferred;
         if (main.width() > 0) size = Math.min(size, width * KeyFaceDomain.REFERENCE_PX / main.width());
-        float tall = main.alignedHeight(KeyFaceDomain.REFERENCE_PX, capAligned);
+        float tall = main.fitHeight(KeyFaceDomain.REFERENCE_PX);
         if (tall > 0) size = Math.min(size, height * KeyFaceDomain.REFERENCE_PX / tall);
         return Math.max(0, size);
     }
@@ -215,9 +211,8 @@ public final class KeyFaceSolver {
 
     /** 居中（再偏 {@code shift}）的主标签和右上角提示的墨迹是否上下或左右隔开至少 {@code gap}。 */
     private static boolean clear(Cell cell, KeyFaceDomain.SlotMetrics main, float size, float shift, float top,
-            float bottomInset, float cornerLeft, float cornerBottom, float gap, boolean capAligned) {
-        KeyFaceParams.Main face = new KeyFaceParams.Main(size, shift, top, bottomInset, main.inkTop(size),
-            main.inkBottom(size), capAligned);
+            float bottomInset, float cornerLeft, float cornerBottom, float gap) {
+        KeyFaceParams.Main face = main(main, size, shift, top, bottomInset);
         float inkTop = face.baseline(cell.height()) + face.inkTopPx();
         float right = (cell.width() + main.width(size)) / 2f + shift;
         return inkTop >= cornerBottom + gap || right + gap <= cornerLeft;
@@ -226,24 +221,27 @@ public final class KeyFaceSolver {
     private static KeyFaceParams params(KeyOutline outline, Cell cell, KeyFaceTemplate template, float icon,
             KeyFaceTemplate.Strategy strategy, float size, float shift, float top, float bottomInset,
             KeyFaceDomain.SlotMetrics main, KeyFaceParams.Hint corner, KeyFaceParams.Hint bottom) {
-        size = insideOutline(outline, cell, main, size, shift, top, bottomInset, template.capAligned());
-        float inkTop = main == null ? 0 : main.inkTop(size);
-        float inkBottom = main == null ? 0 : main.inkBottom(size);
-        return new KeyFaceParams(strategy,
-            new KeyFaceParams.Main(size, shift, top, bottomInset, inkTop, inkBottom, template.capAligned()), corner, bottom,
-            icon);
+        size = insideOutline(outline, cell, main, size, shift, top, bottomInset);
+        return new KeyFaceParams(strategy, main(main, size, shift, top, bottomInset), corner, bottom, icon);
+    }
+
+    /** 字号 {@code size} 下主标签的参数：墨迹上下沿和中线按内容域换算；内容域没有主标签文字时都是 0。 */
+    private static KeyFaceParams.Main main(KeyFaceDomain.SlotMetrics main, float size, float shift, float top,
+            float bottomInset) {
+        if (main == null) return new KeyFaceParams.Main(size, shift, top, bottomInset, 0, 0, 0);
+        return new KeyFaceParams.Main(size, shift, top, bottomInset, main.inkTop(size), main.inkBottom(size),
+            main.middle(size));
     }
 
     /**
      * 主标签按退让方式摆好以后，在它实际占的几行里还出键帽轮廓（排到角标下方时离圆角近、凸起键帽的面更矮）就再缩小，直到每一行都在轮廓里。缩小只会让主标签离角标更远，不改变退让方式的判断。
      */
     private static float insideOutline(KeyOutline outline, Cell cell, KeyFaceDomain.SlotMetrics main, float size,
-            float shift, float top, float bottomInset, boolean capAligned) {
+            float shift, float top, float bottomInset) {
         if (outline.none() || main == null) return size;
         KeyOutline.Spans spans = outline.spans(cell.width(), cell.height());
         for (int step = 0; step < 40 && size > 0; step++) {
-            KeyFaceParams.Main face = new KeyFaceParams.Main(size, shift, top, bottomInset, main.inkTop(size),
-                main.inkBottom(size), capAligned);
+            KeyFaceParams.Main face = main(main, size, shift, top, bottomInset);
             float baseline = face.baseline(cell.height());
             float left = (cell.width() - main.width(size)) / 2f + shift;
             if (spans.fits(left, baseline + face.inkTopPx(), left + main.width(size), baseline + face.inkBottomPx()))

@@ -6305,10 +6305,11 @@ public final class MSIMEInputService extends InputMethodService {
         ViewPolicy.setVisible(quickPunctuationButton, visible);
         if (!visible) return;
         String face = entries.get(0).face();
-        // 按墨迹居中放大画（全角「，」原样居中时只剩键底一个小点）：放进底行的逗号键组后由组画（KeyFaceTemplates.BOTTOM_COMMA），组外照旧套 span。
-        if (quickPunctuationButton instanceof KeyboardPressButton press && press.faceGroup() != null)
+        // 放进底行的逗号键组后由组画；组外（底行排布之前的第一次渲染）按字形表套 span，放法与组里相同（KeyGlyphs）。
+        KeyGlyphs.Placement placement = KeyGlyphs.place(face);
+        if (quickPunctuationButton instanceof KeyboardPressButton press && press.faceGroup() != null || !placement.ink())
             quickPunctuationButton.setText(face);
-        else CenteredGlyphSpan.apply(quickPunctuationButton, face, 1.3f);
+        else CenteredGlyphSpan.apply(quickPunctuationButton, face, placement);
         boolean question = handwritingMarksShown();
         if (quickPunctuationButton instanceof KeyHintButton hintButton) {
             int layout = imeLetterRows.drawnTouchLayout();
@@ -11149,12 +11150,8 @@ public final class MSIMEInputService extends InputMethodService {
                 paint.setStyle(Paint.Style.FILL);
                 paint.setColor(selected ? onAccentColor : foregroundColor);
                 paint.setFakeBoldText(selected);
-                ViewPolicy.setTextSize(paint, index == 0 ? centerSize : directionSize);
-                Paint.FontMetrics metrics = paint.getFontMetrics();
-                // 字身中线对准格子中线。
-                float baseline = y + cellHeight / 2 - (metrics.ascent + metrics.descent) / 2;
-                float textWidth = paint.measureText(label);
-                canvas.drawText(label, x + (cellWidth - textWidth) / 2, baseline, paint);
+                // 按字形表放在格子中间（GlyphLabel）：全角标点按墨迹居中，假名按字身居中。
+                GlyphLabel.draw(canvas, paint, label, x + cellWidth / 2, y + cellHeight / 2, index == 0 ? centerSize : directionSize);
                 paint.setFakeBoldText(false);
             }
         }

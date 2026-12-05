@@ -12,8 +12,6 @@ public final class BottomRowKeyFaceDomains {
 
     /** 空格键组的参照文字：空格只取键组的字号和麦克风尺寸，方案短名放不下时自己按字截短（{@link SpaceKeyFace}），所以内容域只放一个常见的短名，字号随键高和字体缩放变，不随最长的短名缩小。 */
     public static final String SPACE_LABEL_REFERENCE = "全拼";
-    /** 句号键组的基线参照：键面按汉字的墨迹居中，「。」和写在字里的句号一样落在左下角，不会被当成全组的墨迹居中画成键面正中的圆圈。参照只进内容域，不画在哪个键上。 */
-    static final String PERIOD_BASELINE_REFERENCE = "中";
 
     /** 底行的逗号键：中文「，」、英文「,」、网址框里的「.」、日语的「、」，右上角是长按输入的句号、问号或逗号。 */
     public static KeyFaceDomain comma() {
@@ -23,10 +21,10 @@ public final class BottomRowKeyFaceDomains {
         return new KeyFaceDomain(texts);
     }
 
-    /** 底行的句号键：中文「。」、英文「.」，加上基线参照；手写底行右上角是长按输入的叹号。 */
+    /** 底行的句号键：中文「。」、英文「.」；手写底行右上角是长按输入的叹号。「。」怎么放由字形表定（{@link KeyGlyphs}），位置的参照由模板的 {@link BaselineAnchor#EM} 给，不进内容域。 */
     public static KeyFaceDomain period() {
         Map<KeyFaceSlot, List<String>> texts = new EnumMap<>(KeyFaceSlot.class);
-        texts.put(KeyFaceSlot.MAIN, List.of("。", ".", PERIOD_BASELINE_REFERENCE));
+        texts.put(KeyFaceSlot.MAIN, List.of("。", "."));
         texts.put(KeyFaceSlot.TOP_RIGHT, List.of("！", "!"));
         return new KeyFaceDomain(texts);
     }

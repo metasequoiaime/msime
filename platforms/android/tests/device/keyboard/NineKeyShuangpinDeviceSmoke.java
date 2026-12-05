@@ -22,7 +22,7 @@ public final class NineKeyShuangpinDeviceSmoke extends DeviceSmoke {
     }
 
     @Override protected String successDescription() {
-        return facesOnly ? "九键与 26 键双拼的键面像素边界、字体缩放及提示开关"
+        return facesOnly ? "九键与 26 键双拼的键面像素边界、字体缩放、提示开关及语言列表"
             : "nine-key shuangpin faces from the table, two digits per syllable, 0 as a code key, separator initials and a table switch";
     }
 
