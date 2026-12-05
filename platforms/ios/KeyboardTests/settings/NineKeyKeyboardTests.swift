@@ -5164,10 +5164,11 @@ final class NineKeyKeyboardTests: XCTestCase {
 final class NineKeyFlickTests: XCTestCase {
   func testThresholdPreferenceUsesSharedRangeAndStep() {
     XCTAssertEqual(KeyboardLayoutPreference.nineKeyFlickThresholdDefault, 24)
-    XCTAssertEqual(KeyboardLayoutPreference.nineKeyFlickThresholdRange, 14...48)
+    XCTAssertEqual(KeyboardLayoutPreference.nineKeyFlickThresholdRange, 14...64)
     XCTAssertEqual(KeyboardLayoutPreference.nineKeyFlickThresholdStep, 2)
     XCTAssertEqual(KeyboardLayoutPreference.normalizedNineKeyFlickThreshold(13), 14)
     XCTAssertEqual(KeyboardLayoutPreference.normalizedNineKeyFlickThreshold(47), 48)
+    XCTAssertEqual(KeyboardLayoutPreference.normalizedNineKeyFlickThreshold(64), 64)
     XCTAssertEqual(KeyboardLayoutPreference.sharedNineKeyFlickThreshold(24), 24)
     XCTAssertNil(KeyboardLayoutPreference.sharedNineKeyFlickThreshold(25))
     XCTAssertNil(KeyboardLayoutPreference.sharedNineKeyFlickThreshold("24"))

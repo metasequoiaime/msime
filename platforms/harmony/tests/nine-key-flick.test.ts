@@ -33,7 +33,7 @@ for (const letters of ["", "A"]) {
   assert.equal(gesture.move("1", 1, 100, 60), F.NONE);
   assert.equal(gesture.up("1", 1), F.NONE);
 }
-for (const threshold of [14, 24, 48]) {
+for (const threshold of [14, 24, 64]) {
   const gesture = new NineKeyFlickGesture();
   gesture.down("2", 1, 100, 100, "ABC", threshold);
   assert.equal(gesture.move("2", 1, 100, 100 - threshold), F.NONE);
@@ -63,7 +63,7 @@ for (const threshold of [14, 24, 48]) {
 }
 for (const value of [undefined, null, "24", 13, 25, 49, Number.NaN])
   assert.equal(P.threshold(value), 24);
-for (const value of [14, 24, 48]) assert.equal(P.threshold(value), value);
+for (const value of [14, 24, 64]) assert.equal(P.threshold(value), value);
 assert.equal(P.character("ABC", F.SECOND), "b");
 assert.equal(P.character("A", F.THIRD), "");
 console.log("九键四向 flick 行为回归通过");

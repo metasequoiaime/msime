@@ -4,7 +4,7 @@ package app.msime.android;
 public final class NineKeyFlickPolicy {
     public static final int DEFAULT_THRESHOLD_DP = 24;
     public static final int MIN_THRESHOLD_DP = 14;
-    public static final int MAX_THRESHOLD_DP = 48;
+    public static final int MAX_THRESHOLD_DP = 64;
     public static final int THRESHOLD_STEP_DP = 2;
     public static final String PREFERENCE = "touch_nine_key_flick_threshold";
 
@@ -12,7 +12,7 @@ public final class NineKeyFlickPolicy {
 
     private NineKeyFlickPolicy() {}
 
-    /** 合法的阈值：14–48 dp、步进 2，与 client-core 的 `TOUCH_NINE_KEY_FLICK_THRESHOLD_RANGE` 相同。 */
+    /** 合法的阈值：14–64 dp、步进 2，与 client-core 的 `TOUCH_NINE_KEY_FLICK_THRESHOLD_RANGE` 相同。 */
     public static boolean valid(int value) {
         return value >= MIN_THRESHOLD_DP && value <= MAX_THRESHOLD_DP
             && (value - MIN_THRESHOLD_DP) % THRESHOLD_STEP_DP == 0;
