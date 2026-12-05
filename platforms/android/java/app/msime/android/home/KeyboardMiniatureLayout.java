@@ -72,13 +72,14 @@ public final class KeyboardMiniatureLayout {
         return new Plan(m.widthPx(), y + m.bottomPx(), m.topBandPx(), List.copyOf(b.cells), List.copyOf(b.rails));
     }
 
-    /** 26 键和 14/18 键：数字行（有时）、三行字母和功能行，都是整行铺满键区。14/18 键的三行字母在一个三行高的块里，块高与三行之和差一两个像素时按块高往下排。 */
+    /** 26 键和 14/18 键：数字行（有时，比字母行矮）、三行字母和功能行，都是整行铺满键区。14/18 键的三行字母在一个三行高的块里，块高与三行之和差一两个像素时按块高往下排。 */
     private static int letterRows(Builder b, List<List<KeyLayoutStylesPolicy.Key>> rows, int y, boolean grid,
             KeyFaceRole gridLetters) {
         int last = rows.size() - 1;
         int first = 0;
         if (numberRow(rows.get(0))) {
-            int height = b.rowPx(new KeyboardHeightRole(KeyboardGeometry.KEY_ROW_HEIGHT_DP, 3, 0, true), false);
+            // 数字行按下面的字母行数分摊高度调整，再按字母行的比例缩矮（`ImeLetterRows#addNumberRow`）。
+            int height = b.rowPx(KeyboardHeightRole.numberRow(last - 1), false);
             b.row(rows.get(0), b.edge, y, b.innerWidth, height, (key, index) -> KeyFaceRole.NUMBER_ROW);
             y += height;
             first = 1;

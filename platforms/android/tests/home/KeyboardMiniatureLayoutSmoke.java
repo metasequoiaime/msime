@@ -1,5 +1,7 @@
 import app.msime.android.KeyFaceRole;
+import app.msime.android.KeyboardHeightRole;
 import app.msime.android.KeyboardKeyRole;
+import app.msime.android.PanelGeometry;
 import app.msime.android.TouchKeyStyle;
 import app.msime.android.home.KeyLayoutStylesPolicy;
 import app.msime.android.home.KeyboardMiniatureLayout;
@@ -46,10 +48,27 @@ public final class KeyboardMiniatureLayoutSmoke {
         for (KeyboardMiniatureLayout.Cell key : twentySix.cells())
             check(key.left() >= 0 && key.right() <= 1080 && key.width() > 0 && key.height() > 0, "26 keys: key inside the keyboard");
 
-        // 数字行与第一行字母同高，整副多一行。
+        // 数字行比字母行矮（`KeyboardHeightRole#numberRow`）：键高 52 × 0.8 = 42 dp，px(42) = 116，加两个半行距 136 px；字母行往下挪这么多。
         KeyboardMiniatureLayout.Plan digits = plan(KeyLayoutStylesPolicy.Kind.TWENTY_SIX, TouchKeyStyle.Row.STANDARD, true,
             false, DEFAULT);
-        check(digits.height() == 5 * 163 && cell(digits, "Digit1").face() == KeyFaceRole.NUMBER_ROW, "Number row adds one row");
+        KeyboardMiniatureLayout.Cell one = cell(digits, "Digit1");
+        check(one.face() == KeyFaceRole.NUMBER_ROW && one.top() == 10 && one.height() == 116,
+            "26 keys: the number row is 0.8 of a letter row, got " + one.height() + " px");
+        check(digits.height() == 136 + 4 * 163 && cell(digits, "KeyQ").top() == 136 + 10,
+            "26 keys: the number row adds 136 px, got " + digits.height());
+        KeyboardMiniatureLayout.Plan fourteenDigits = plan(KeyLayoutStylesPolicy.Kind.FOURTEEN, TouchKeyStyle.Row.STANDARD, true,
+            false, DEFAULT);
+        check(cell(fourteenDigits, "Digit1").height() == 116 && fourteenDigits.height() == 136 + 4 * 163,
+            "14 keys: the same number row over the block, got " + fourteenDigits.height());
+        // 调高键盘时数字行按第一行字母分到调整再缩小，与键盘的数字行同一个函数。
+        for (int adjustment : new int[] {-20, 20, 60}) {
+            KeyboardMiniatureLayout.Plan adjusted = plan(KeyLayoutStylesPolicy.Kind.TWENTY_SIX, TouchKeyStyle.Row.STANDARD, true,
+                false, new KeyboardMiniatureLayout.Metrics(2.75f, 1080, adjustment, 60, 70, 0, 0));
+            int expected = PanelGeometry.keyRowPx(KeyboardHeightRole.numberRow(3), adjustment, false, 2.75f, 10);
+            check(cell(adjusted, "Digit1").height() + 20 == expected && cell(adjusted, "KeyQ").top() == expected + 10,
+                "26 keys: number row at " + adjustment + " dp is " + (cell(adjusted, "Digit1").height() + 20) + " px, keyboard "
+                    + expected);
+        }
 
         // 候选行和下面的留白只加在上下。
         KeyboardMiniatureLayout.Plan banded = plan(KeyLayoutStylesPolicy.Kind.TWENTY_SIX, TouchKeyStyle.Row.STANDARD, false,

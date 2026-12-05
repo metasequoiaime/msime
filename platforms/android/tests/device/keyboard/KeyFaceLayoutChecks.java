@@ -26,7 +26,7 @@ import org.json.JSONObject;
  * <ul>
  * <li>键画上的字都在它的组列出来的内容域里（{@code KeyFaceGroup.strayCount} 不增加）：列表漏了的字要等画上时才补进组，键会在打字中途变小。</li>
  * <li>作用相同的键一样大：角色表里没写明有意宽窄不一（{@code KeyFaceRole.mixedWidths}）的组，最宽和最窄、最高和最矮的键都差不过一成五。全组按最小的键格定字号，差得多时大键上的字显得小。</li>
- * <li>设置页的键盘缩略图（{@code KeyboardMiniature}）画的就是这副键盘：26 键、14 键、18 键和拼音九键在 411、360、320 dp 宽的字母层空闲时，按同样的设置、同样的宽排出缩略图，每个键帽框都与真键盘上的一个键差不过 1 px，没有对不上的键；同一角色的组字号和图标边长相同；候选行那一条与键盘的顶栏一样高（差不过 1 px）。</li>
+ * <li>设置页的键盘缩略图（{@code KeyboardMiniature}）画的就是这副键盘：26 键、14 键、18 键和拼音九键在 411、360、320 dp 宽的字母层空闲时（26、14、18 键再加一遍打开数字行的），按同样的设置、同样的宽排出缩略图，每个键帽框都与真键盘上的一个键差不过 1 px，没有对不上的键；同一角色的组字号和图标边长相同；候选行那一条与键盘的顶栏一样高（差不过 1 px）。</li>
  * <li>带提示的键（{@code KeyHintButton} 和它的子类：字母键、九键、底行的句号、文本编辑面板的全选）都在键组里：提示只由键组画，键组之外的键不再有自己的排法，漏放进组的键会丢掉角标和底部提示。整棵输入视图都查，包括建好后藏着的面板。</li>
  * </ul>
  *
@@ -47,6 +47,8 @@ final class KeyFaceLayoutChecks {
         {"日语九键", "{\"scheme\":3,\"touch_keyboard_layout\":\"nine_key\"}"},
         {"韩文", "{\"scheme\":4}"},
     };
+    /** 再打开数字行比一遍缩略图的布局。 */
+    private static final List<String> NUMBER_ROW_LAYOUTS = List.of("26 键", "14 键", "18 键");
 
     private final Instrumentation test;
     private final List<String> problems = new ArrayList<>();
@@ -66,22 +68,28 @@ final class KeyFaceLayoutChecks {
         // 每种状态单独在主线程上跑一次，中间把主线程让出来：一次跑完一百多种状态会挡住输入事件，被系统判成无响应。
         FrameLayout[] holder = new FrameLayout[1];
         int[] strays = new int[1];
+        boolean[] numberRowBefore = new boolean[1];
         // 服务把画过的布局记进共享偏好，下次新建的服务在引擎视图到之前按它建键行；这里最后画的是韩文，不放回去的话，后面的套件新建的服务会先建出韩文键行（底行没有逗号滑动）。
         SharedPreferences hints = test.getTargetContext().getSharedPreferences("keyboard-layout-hint", Context.MODE_PRIVATE);
         Map<String, ?> savedHints = new HashMap<>(hints.getAll());
         try {
             onMain(failure, () -> {
                 holder[0] = create(activity);
+                numberRowBefore[0] = field(type, "numberRowEnabled").getBoolean(service);
                 strays[0] = strayCount();
             });
             for (String[] layout : LAYOUTS) {
                 for (int widthDp : WIDTHS_DP) {
-                    for (String state : new String[] {"空闲", "组字", "123 层"}) {
+                    for (String state : new String[] {"空闲", "组字", "123 层", "数字行"}) {
                         if (failure.get() != null) break;
+                        // 数字行只画在 26、14、18 键上（KeyboardLayout.drawsNumberRow）。
+                        if (state.equals("数字行") && !NUMBER_ROW_LAYOUTS.contains(layout[0])) continue;
                         onMain(failure, () -> {
                             String where = layout[0] + " " + widthDp + "dp " + state;
                             JSONObject view = new JSONObject(layout[1]);
                             if (state.equals("组字")) view.put("editing_text", "a");
+                            boolean digits = state.equals("数字行");
+                            field(type, "numberRowEnabled").setBoolean(service, digits || numberRowBefore[0]);
                             show(holder[0], view, widthDp, state.equals("123 层"));
                             int now = strayCount();
                             if (now != strays[0])
@@ -89,7 +97,8 @@ final class KeyFaceLayoutChecks {
                             strays[0] = now;
                             inspect(where);
                             ungrouped(where, holder[0].getChildAt(0));
-                            if (state.equals("空闲")) compareMiniature(where, layout[0], widthDp, holder[0].getChildAt(0));
+                            if (state.equals("空闲") || digits)
+                                compareMiniature(where, layout[0], widthDp, digits, holder[0].getChildAt(0));
                         });
                     }
                 }
@@ -203,7 +212,7 @@ final class KeyFaceLayoutChecks {
     /**
      * 设置页的键盘缩略图与这副真键盘逐键对照（见类说明）。缩略图按服务此刻的共享偏好读设置（{@code KeyboardMiniatureSettings.read}），按真键盘的宽排；键帽框都换算到键区左上角（真键盘的 {@code keyRows}，缩略图的候选行下沿）。
      */
-    private void compareMiniature(String where, String layoutName, int widthDp, View root) throws Exception {
+    private void compareMiniature(String where, String layoutName, int widthDp, boolean numberRow, View root) throws Exception {
         String kindName = switch (layoutName) {
             case "26 键" -> "TWENTY_SIX";
             case "14 键", "18 键" -> "FOURTEEN";
@@ -226,7 +235,7 @@ final class KeyFaceLayoutChecks {
         Object kind = kindType.getField(kindName).get(null);
         Object standard = rowType.getField("STANDARD").get(null);
         Object rows = policy.getMethod("keyboard", kindType, rowType, boolean.class, boolean.class)
-            .invoke(null, kind, standard, false, eighteen);
+            .invoke(null, kind, standard, numberRow, eighteen);
         Class<?> skinType = loader.loadClass("app.msime.android.KeyboardSkin");
         Object miniature = settingsType.getMethod("build", Context.class, skinType, kindType, boolean.class, rowType,
                 List.class, int.class)
