@@ -541,6 +541,10 @@ bool IsOtherKeyboardKeyDown(std::uint32_t staleModifierMask)
         const auto modifier = ModifierHotkeyBit(code);
         if (modifier != 0 && (staleModifierMask & modifier) != 0)
             continue;
+        // AVRCP 耳机连接时可能只注入媒体键按下而漏掉释放。媒体键不参与
+        // Shift 单按与组合键判定，残留状态不应阻断中英文切换。
+        if (msime::windows::is_media_virtual_key(code))
+            continue;
         if (!IsShiftVk(code) && (GetAsyncKeyState(code) & 0x8000) != 0)
         {
             return true;
