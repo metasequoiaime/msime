@@ -127,30 +127,37 @@ def volcengine_successor_model(successors, endpoint, model):
     return successors.get(model.strip())
 
 
-def probe_chat_body(model, max_tokens=1):
-    """测试配置的对话请求体：`max_tokens` 与思考档位按模型族改写，规则与 `client-providers/src/credential/probe.rs` 一致。
-
-    OpenAI 的 GPT-6 家族不认 `max_tokens`，要 `max_completion_tokens`，并且强制思考；只发 `{"max_tokens": 1}` 时服务直接拒绝，Linux 的配置测试就永远失败（#11833）。gpt-6-luna、gpt-6-sol 用 `reasoning_effort: none`，gpt-6-astra、gpt-6.1-sol 用 `low`；聚合网关的 `openai/gpt-6-sol-2026-10-01` 这类名先去掉最后一个 `/` 前缀再比。glm-5.3 同样只支持 `max_completion_tokens`。其余模型保持原来的 `max_tokens`，探测不为多花的输出预算付钱。
-    """
-    body = {"model": model, "stream": False, "max_tokens": max_tokens,
-            "messages": [{"role": "user", "content": "Reply OK"}]}
+def chat_completion_parameters(model, max_tokens=512):
+    """返回 Chat Completions 的模型族相关输出参数。"""
+    parameters = {"max_tokens": max_tokens}
     canonical = model.rsplit("/", 1)[-1].strip().lower()
 
     def is_family(name):
         return canonical == name or canonical.startswith(name + "-")
 
     if is_family("gpt-6-luna") or is_family("gpt-6-sol"):
-        effort = "none"
+        parameters.pop("max_tokens")
+        parameters["max_completion_tokens"] = 512
+        parameters["reasoning_effort"] = "none"
     elif is_family("gpt-6-astra") or is_family("gpt-6.1-sol"):
-        effort = "low"
+        parameters.pop("max_tokens")
+        parameters["max_completion_tokens"] = 512
+        parameters["reasoning_effort"] = "low"
     elif is_family("glm-5.3"):
-        effort = "low"
-    else:
-        effort = None
-    if effort is not None:
-        body.pop("max_tokens", None)
-        body["max_completion_tokens"] = 512
-        body["reasoning_effort"] = effort
+        parameters.pop("max_tokens")
+        parameters["max_completion_tokens"] = 512
+        parameters["reasoning_effort"] = "low"
+    return parameters
+
+
+def probe_chat_body(model, max_tokens=1):
+    """测试配置的对话请求体：`max_tokens` 与思考档位按模型族改写，规则与 `client-providers/src/credential/probe.rs` 一致。
+
+    OpenAI 的 GPT-6 家族不认 `max_tokens`，要 `max_completion_tokens`，并且强制思考；只发 `{"max_tokens": 1}` 时服务直接拒绝，Linux 的配置测试就永远失败（#11833）。gpt-6-luna、gpt-6-sol 用 `reasoning_effort: none`，gpt-6-astra、gpt-6.1-sol 用 `low`；聚合网关的 `openai/gpt-6-sol-2026-10-01` 这类名先去掉最后一个 `/` 前缀再比。glm-5.3 同样只支持 `max_completion_tokens`。其余模型保持原来的 `max_tokens`，探测不为多花的输出预算付钱。
+    """
+    body = {"model": model, "stream": False,
+            "messages": [{"role": "user", "content": "Reply OK"}]}
+    body.update(chat_completion_parameters(model, max_tokens))
     return body
 
 
