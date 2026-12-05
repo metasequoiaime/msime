@@ -15267,7 +15267,7 @@ private:
       return;
     const bool enabled = document_.Boolean(L"multilingual_input.enabled", false);
     bool_row(group, 0xE774, L"连续多语言输入（实验）",
-             L"开启候选混输后，在全拼 26 键中连续输入所选语言的编码；完整中文优先，混合结果作为备选。至少需要两种可用语言",
+             L"开启候选混输后，在全拼 26 键和双拼中连续输入所选语言的编码；完整中文优先，混合结果作为备选。至少需要两种可用语言",
              L"multilingual_input.enabled", false, true);
     const auto stored = document_.Value(L"multilingual_input.languages");
     const auto languages = stored && stored.ValueType() == JsonValueType::Array

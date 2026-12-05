@@ -214,6 +214,34 @@ impl QuanpinEngine {
         self.dictionary.convert_pinned(syllables, pins)
     }
 
+    /// 带神经重排的钉住转换，供中英混输里的中文段复用整句的键盘句子模型。
+    pub fn convert_pinned_reranked(
+        &mut self,
+        syllables: &[String],
+        pins: &[PinnedSpan],
+    ) -> Vec<PinnedSpan> {
+        self.dictionary.convert_pinned_reranked(syllables, pins)
+    }
+
+    /// 打开键盘句子模型重排（`SentenceAssociationOptions::neural_keyboard`）时加载模型。
+    /// 给的是引用：选项没变时不再复制一份。混输每次候选查询都会同步一次，这条路径按分配次数计预算。
+    pub fn set_sentence_association_ref(
+        &mut self,
+        options: &crate::types::SentenceAssociationOptions,
+    ) {
+        self.dictionary.set_sentence_association_ref(options);
+    }
+
+    /// 神经重排依赖的上文语境。
+    pub fn set_rescoring_context(&mut self, context: &str) {
+        self.dictionary.set_rescoring_context(context);
+    }
+
+    /// 拼整句时给前缀打分的模型，混输中文段与 26 键全拼共用。
+    pub fn set_sentence_scorer(&mut self, scorer: &crate::ordering::SentenceScorerHandle) {
+        self.dictionary.set_sentence_scorer(scorer);
+    }
+
     pub fn reset_cache(&mut self) {
         self.dictionary.reset_cache()
     }

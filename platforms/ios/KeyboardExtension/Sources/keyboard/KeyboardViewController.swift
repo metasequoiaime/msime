@@ -27,6 +27,8 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
   private var keyboardInputContainerView: KeyboardInputContainerView?
 
   private var keyboardHeightConstraint: NSLayoutConstraint?
+  /// 键区自己的高度约束。键盘调整期间窗口会临时撑高，键区靠它钉住高度、贴底不动，多出来的那段留给遮罩。
+  private var keyAreaHeightConstraint: NSLayoutConstraint?
   /// Seeded from the stored setting because updatePreferredKeyboardHeight() runs long before the
   /// first shared-preferences sync; starting at zero discarded the user's height on every load.
   private var sharedKeyboardHeightAdjustment =
@@ -161,6 +163,8 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
   private let characterSetShortcut = UIButton()
   private let fullwidthShortcut = UIButton()
   private let punctuationShortcut = UIButton()
+  /// 「编码显示」：切内嵌 / 编码栏。iOS 独有，是否排在工具栏上由本机开关 `TouchToolbarLocalPreference.preedit` 决定。
+  private let preeditShortcut = UIButton()
   private var clipboardPanel: KeyboardClipboardView?
   private let cloudClipboardAutoReceive = KeyboardCloudClipboardAutoReceive()
   private var clipboardHistoryPreferencesReady = false
@@ -196,6 +200,13 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
   private var adjustSession: KeyboardAdjustSession?
   /// 打开键盘调整时所在输入框的 `documentIdentifier`。`textDidChange` 拿它判断换了输入框，不依赖之前打过字（`asynchronousInputDocument` 只在异步投递字母时才记下）。
   private var adjustDocument: UUID?
+  /// 键盘调整期间临时撑高的那部分窗口（点）：`adjustWindowBase` 是打开时的窗口高度，`adjustWindowPad` 是在它之上额外撑出来的量。
+  ///
+  /// 拖动时键区贴着窗口底部升降，窗口本身只在「键区顶到余量」时才往上撑一截（见 `growAdjustWindowIfNeeded`），直到高度上限。
+  /// 这样每帧改的只是键区，窗口高度在调整期间最多变两三次，宿主不会跟着逐帧重排——这是 #10025 的结论，
+  /// Android 那边靠「铺满透明全高窗口」达到同样的效果，iOS 的输入视图高度就是宿主 insets 的来源，只能用分段撑高来近似。
+  private var adjustWindowBase: CGFloat = 0
+  private var adjustWindowPad: CGFloat = 0
   /// 整块键盘的底部抬高、宽度和水平位置（`KeyboardPlacement`），本机设置，键盘出现时从 App Group 读；遮罩打开期间是预览值。
   private var keyboardPlacement = KeyboardLayoutPreference.placement
   /// 隐私模式，在键盘出现时和点它的磁贴时读取，按键时不读 App Group。
@@ -384,8 +395,11 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
   private var symbolLayerToggle: UIButton?
   /// 123 层的表情键，在底行里紧挨回到字母的那个键。
   private var layerEmojiButton: UIButton!
-  /// 九键外框底行的 0，位于空格键和回车之间。
+  /// 九键外框底行的 0，位于空格键和回车之间。九键双拼的字母层不画它（`nineKeyLetterZeroHidden`）：0 并进了空格，或者方案不用 0。
   private var nineKeyZeroButton: UIButton!
+  /// 并进空格的 0 和它的韵母，画在空格键上下边缘（`updateSpaceZeroHints`）；不并时都藏着。
+  private var spaceZeroHint: UILabel?
+  private var spaceFinalsHint: UILabel?
   /// 九键外框右列的中间键：拼音网格上是分词，其数字层上是句点，笔画键旁边是重输。
   private var nineKeyMiddleButton: UIButton?
   /// 拼音网格 1 键放进候选条的常用标点；为空时候选条画 Engine 的候选。下一次 `render` 换回 Engine 的候选。
@@ -489,9 +503,8 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
   private var inputContext = KeyboardInputContext()
   private(set) var inputScheme: ChineseInputScheme = .editionFallback {
     didSet {
-      if (letterGrid(for: oldValue) == nil) != (letterGrid(for: inputScheme) == nil) {
-        applyReadingRowPlacement()
-      }
+      // 换了方案可能把读音从候选行左边挪到上面（14/18 键、编码栏模式），顶栏高度和约束跟着变。
+      if separateReadingRow(for: oldValue) != separateReadingRow { applyReadingRowPlacement() }
     }
   }
   /// 当前控制器实际应用的布局；App Group 可被设置页随时改写，不能拿镜像判断旧键面。
@@ -907,6 +920,8 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
   private var preeditFontScale: CGFloat = 1
   /// 「候选栏大小」（`candidate_scale_percent`）：顶栏、候选行、读音行和释义行的高度倍数（#10137）。
   private var candidateBarScale: CGFloat = 1
+  /// 上次应用「编码显示」时的模式。这一项在 App Group 里，设置页随时可改；键盘下一次出现（而且没有组字）时才重排读音行。
+  private var appliedPreeditDisplay: PreeditDisplayPreference.Mode?
   /// 每个候选词块的最小高度约束，常量是 `candidateChipMinimumSize.height` 乘以 `candidateBarScale`，「候选栏大小」变化时在 `applyCandidateGlossLayout` 里一起更新。
   private var candidateChipHeightConstraints: [NSLayoutConstraint] = []
   private var candidateFontFamilies: [String] = []
@@ -919,8 +934,33 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
   private var inlineReadingConstraints: [NSLayoutConstraint] = []
   /// 读音并入候选行而此刻没有读音时，把那一段收成零宽，候选从行首开始。
   private var inlineReadingCollapse: NSLayoutConstraint?
-  /// 读音是否在候选行上面单独一行：14 键和 18 键是，它们的拼音选择条排在读音右边。按方案而不是按中英文状态判断，切到英文时顶栏高度不变，按键不跳。
-  private var separateReadingRow: Bool { usesLetterGrid }
+  /// 读音是否在候选行上面单独一行：14 键和 18 键是，它们的拼音选择条排在读音右边；「编码显示」选编码栏模式时，编码只是拼写的方案（拼音、双拼、九键、粤拼、五笔、日语假名、笔画）也改成单独一行。两者都按方案判断，切到英文时顶栏高度不变、按键不跳。
+  private var separateReadingRow: Bool { separateReadingRow(for: inputScheme) }
+
+  /// 按给定方案算同一个判定。换方案时用它比较换之前的样子，只有读音的位置真的变了才重排。
+  private func separateReadingRow(for scheme: ChineseInputScheme) -> Bool {
+    letterGrid(for: scheme) != nil || showsPreeditInReadingRow(for: scheme)
+  }
+
+  /// 编码显示选的是编码栏模式，而且这个方案的编码只是等待转换的拼写（26 键的拼音、双拼、九键、粤拼、五笔、日语假名、笔画字形）。
+  /// 就地组字的方案（韩语、注音、越南语、藏文）写进输入框的就是正文，不看这一项。
+  private var showsPreeditInReadingRow: Bool { showsPreeditInReadingRow(for: inputScheme) }
+
+  private func showsPreeditInReadingRow(for scheme: ChineseInputScheme) -> Bool {
+    // 用已应用的那份模式，不是偏好里的最新值：组字中从工具栏切「编码显示」时，布局和绘制要一起等这次组字结束，
+    // 不能一个先按新值画、另一个还按旧约束摆。
+    (appliedPreeditDisplay ?? PreeditDisplayPreference.mode) == .bar
+      && letterGrid(for: scheme) == nil && !scheme.composesInPlace
+      // 手写没有键盘拼写，候选行上面那一行永远是空的：不让它占高。
+      && scheme != .handwriting
+  }
+
+  /// 内嵌模式下编码已经写在输入框里，候选栏左边不再重复画同一串。中文方案本来只留已选的那半段（`style` 是 `.empty`），
+  /// 日语假名和笔画字形原来会两处各画一次，这里一并收掉。就地组字的方案仍留着那一段：它们的读音不写输入框。
+  private var preeditDuplicatesField: Bool {
+    !separateReadingRow && hasComposition && !typesLetterGrid && !inputScheme.composesInPlace
+  }
+
   /// 根视图在键盘外框（`keyboardFrameGuide`）里的内边距（`KeyboardFormFactor.padding`）：上、前、后、下。
   private var keyboardPaddingConstraints: [NSLayoutConstraint] = []
   /// 键盘外框：整块键盘（工具栏或候选行、按键区和盖在按键上的面板）在键盘视图里占的地方。键盘调整收窄、平移或抬高时它离开视图的边，空出来的地方露出铺满视图的皮肤背景，点在那里不落到任何键上。
@@ -1221,6 +1261,8 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
       viewDidDisappear(false)
       return
     }
+    // 设置页改「编码显示」时键盘一般已经收起；控制器留着的话，这里在空闲时补上那次重排。
+    synchronizePreeditDisplayPreference()
     startIdleMaintenance()
   }
 
@@ -1272,6 +1314,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     readGesturePreferences()
     applyOneHanded()
     updateKeyboardLayoutIfNeeded()
+    synchronizePreeditDisplayPreference()
     // 宿主退到后台后可能保留旧的 `UIInputView` 外框。即使目标高度没有变化，也要让 UIKit 在回前台时重新协商一次。
     keyboardInputContainerView?.refreshPreferredHeight()
     // 隐私模式和输入框都可能在两次出现之间变了，日志开不开要重新判断。
@@ -1339,6 +1382,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
       }
       // The local-mode menu follows the modes the settings app leaves on.
       self.updatePreeditButton()
+      self.synchronizePreeditDisplayPreference()
     }
     candidateGlossEpoch &+= 1
     candidateGlossRequestedGeneration = nil
@@ -1368,7 +1412,9 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
   /// iOS ends a keyboard extension that keeps using too much memory, so a warning is worth a line when a report says the keyboard vanished.
   override func didReceiveMemoryWarning() {
     super.didReceiveMemoryWarning()
-    DiagnosticLog.shared.write("memory_warning \(DiagnosticLog.MemorySample.current().fields)")
+    // 警告这一下的读数只取一次：写进日志和交给稍后弹的气泡用同一个数，两处才不会差出几 MiB。
+    let warning = DiagnosticLog.MemorySample.current()
+    DiagnosticLog.shared.write("memory_warning \(warning.fields)")
     // 收到警告后仍占着可选面板、释义结果或引擎候选缓存的键盘扩展很快会被系统结束。能重建的都丢掉，正在进行的组字和会话保留。
     // 面板开着时收掉是对的（展开的候选网格最占内存），但要留个能看见的痕：不然用户看到的只是「点了展开，键区闪一下就回来」，
     // 日志又只在 App Group 里、未签名的包读不到，这个现象就永远说不清是换代、是内存，还是别的。
@@ -1404,6 +1450,12 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
       DiagnosticLog.shared.write("memory_warning_closed_picker")
       showDiagnostic("内存紧张，已收起展开的候选")
       renderCandidateStrip()
+      // 那行提示只说「内存紧张」，看不出到底占到多少；把警告这一刻的读数一起摆出来，用户才有判断依据：
+      // 是常态占用本来就高，还是某次长句组字或展开网格后没退回去。气泡不接触摸，正在打的字不受影响。
+      // 键盘不在屏幕上时不弹：加在看不见的视图上，只会拖到下次出现时还挂着。
+      if view.window != nil {
+        presentMemoryBubble(sample: warning, interactive: false)
+      }
     }
   }
 
@@ -1694,13 +1746,24 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     ]
     NSLayoutConstraint.activate(keyboardFrameConstraints)
     // 这些常量是设备形态的内边距，由 `applyKeyboardMetrics` 设置。
+    // 顶边这条降到 998：键盘调整期间窗口会临时往上撑高，键区高度由下面那条约束钉住、贴底不动，
+    // 多出来的那段留在键区上方给遮罩（见 `updatePreferredKeyboardHeight`）；平时两者算出来相等，谁赢都一样。
+    let topPadding = root.topAnchor.constraint(equalTo: keyboardFrameGuide.topAnchor)
+    topPadding.priority = .init(998)
     keyboardPaddingConstraints = [
-      root.topAnchor.constraint(equalTo: keyboardFrameGuide.topAnchor),
+      topPadding,
       root.leadingAnchor.constraint(equalTo: keyboardFrameGuide.leadingAnchor),
       root.trailingAnchor.constraint(equalTo: keyboardFrameGuide.trailingAnchor),
       root.bottomAnchor.constraint(equalTo: keyboardFrameGuide.bottomAnchor),
     ]
     NSLayoutConstraint.activate(keyboardPaddingConstraints)
+    // 键区自己的高度：平时等于视图高度减去上下内边距，调整期间窗口撑高它也照旧，键区因此只在窗口里升降、不被拉长。
+    let keyArea = root.heightAnchor.constraint(equalToConstant: 0)
+    keyArea.priority = .init(999)
+    keyArea.isActive = true
+    keyAreaHeightConstraint = keyArea
+    // 先按当前高度设一次，免得建好到第一次 `updatePreferredKeyboardHeight()` 之间布局到 0 高度。
+    applyKeyAreaHeight()
 
     let candidateStrip = makeCandidateStrip()
     root.addArrangedSubview(candidateStrip)
@@ -1793,7 +1856,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     japaneseGlobe.addTarget(
       self, action: #selector(handleInputModeButton(_:event:)), for: .allTouchEvents)
     let japaneseSpace = makeKey(title: "空白", accessibilityLabel: "空白") { [weak self] in
-      self?.countKeyPress(TypingKeyID.space)
+      // 统计记在 `handleSpace` 里，与底行的空格同一处。
       self?.handleSpace()
     }
     japaneseSpace.accessibilityIdentifier = "japaneseSpace"
@@ -2615,6 +2678,9 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
           let face = nineKeyShuangpinLayout?.keys.first { $0.key == String(key.digit) }
           key.button.configuration?.title = String(key.digit)
           key.button.configuration?.subtitle = digits ? nil : face?.compactHint
+          // 有 subtitle 时 `titleAlignment` 默认 `.automatic`，UIKit 会按文本的自然对齐（数字标题在中文字库里偏左）
+          // 去排 title 和 subtitle，键面数字因此整体偏向按键左侧、且随韵母长短偏得多少不一。显式居中，两层切换时位置也不再跳。
+          key.button.configuration?.titleAlignment = .center
           key.button.configuration?.subtitleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
             var attributes = attributes
             attributes.font = .systemFont(ofSize: 11)
@@ -3231,6 +3297,37 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     updateCandidateCanvasMetrics()
   }
 
+  /// 「编码显示」在 App Group 里，设置页随时可改；下一次出现时按新值重排读音行。组字中不动布局，等这次组字结束、键盘再次出现。
+  /// 不是 private：设置页改完这个值之后的布局断言直接驱动它，不必再走一遍 `viewWillAppear`。
+  func synchronizePreeditDisplayPreference() {
+    let mode = PreeditDisplayPreference.mode
+    // 顶栏是照这个值建的，第一次出现只记下来，不必再排一遍。
+    guard let applied = appliedPreeditDisplay else {
+      appliedPreeditDisplay = mode
+      return
+    }
+    guard applied != mode, inlineReadingCollapse != nil, !hasComposition else { return }
+    appliedPreeditDisplay = mode
+    applyReadingRowPlacement()
+  }
+
+  /// 工具栏按钮、功能菜单图块和上下滑动作共用的「编码显示」开关：内嵌 ↔ 编码栏。
+  private func togglePreeditDisplay() {
+    setPreeditDisplay(PreeditDisplayPreference.mode == .bar ? .inline : .bar)
+  }
+
+  /// 与设置 → 候选 里的「编码显示」是同一个值。组字中只写偏好，读音行等这次组字结束、维护定时器再来排
+  /// （`synchronizePreeditDisplayPreference`），这样布局与绘制不会一新一旧。
+  private func setPreeditDisplay(_ mode: PreeditDisplayPreference.Mode) {
+    guard PreeditDisplayPreference.mode != mode else { return }
+    playInputClick()
+    PreeditDisplayPreference.mode = mode
+    synchronizePreeditDisplayPreference()
+    updateShortcutButtons()
+    UIAccessibility.post(notification: .announcement,
+                         argument: mode == .bar ? "编码栏模式" : "内嵌模式")
+  }
+
   /// 14 键的拼音选择条：读音右边、横向滚动的一行按钮，内容与九键左列相同（完整音节，再是下一键上能作声母的大写字母）。它只占读音行，不盖住下面的候选行，三端放在同一个位置。
   /// 返回把选择条左右两端接到读音行上的两条约束，由调用方随读音单独成行时才启用。
   private func installReadingSpellingStrip(in row: UIView) -> [NSLayoutConstraint] {
@@ -3285,7 +3382,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     symbolsShortcut.isHidden = true
     let shortcuts: [UIButton] = [
       moreShortcut, symbolsShortcut, emojiShortcut, phrasesShortcut, clipboardShortcut, skinShortcut, schemeButton,
-      aiShortcut, characterSetShortcut, fullwidthShortcut, punctuationShortcut,
+      aiShortcut, characterSetShortcut, fullwidthShortcut, punctuationShortcut, preeditShortcut,
       replyShortcut, scriptShortcut, dismissShortcut,
     ]
     shortcutSpacer.accessibilityElementsHidden = true
@@ -3383,6 +3480,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
       setChinesePunctuation(!chinesePunctuation)
       updateShortcutButtons()
     }, for: .primaryActionTriggered)
+    preeditShortcut.addAction(UIAction { [weak self] _ in self?.togglePreeditDisplay() }, for: .primaryActionTriggered)
     // 单击立即开功能菜单，不为双击判定留延时；双击是内存读数气泡（`handleBrandDoubleTap`）。
     moreShortcut.addAction(UIAction { [weak self] _ in self?.handleBrandTap() }, for: .primaryActionTriggered)
     symbolsShortcut.addAction(UIAction { [weak self] _ in
@@ -3445,6 +3543,11 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
               label: "中英文标点", id: "punctuationShortcut")
     punctuationShortcut.accessibilityValue = chinesePunctuation ? "中文标点" : "英文标点"
     punctuationShortcut.isEnabled = chinesePunctuationSwitchApplies
+    // 编码显示两档也画成字符：内嵌画「嵌」，编码栏画「栏」，与 简/繁、全/半 同一套开关样式。
+    let showsPreeditBar = PreeditDisplayPreference.mode == .bar
+    configure(preeditShortcut, title: showsPreeditBar ? "栏" : "嵌", symbol: nil,
+              label: "编码显示", id: "preeditShortcut")
+    preeditShortcut.accessibilityValue = showsPreeditBar ? "编码栏模式" : "内嵌模式"
     emojiShortcut.isHidden = !pinned.emoji
     phrasesShortcut.isHidden = !toolbarPhrases
     schemeButton.isHidden = !toolbarScheme
@@ -3454,6 +3557,9 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     characterSetShortcut.isHidden = !pinned.characterSet
     fullwidthShortcut.isHidden = !pinned.fullwidth
     punctuationShortcut.isHidden = !pinned.punctuation
+    // 九键的工具栏是定宽的等宽网格（每格 40pt），多一个按钮就把收起键压成 14pt；这个按钮只排在 26 键样式的工具栏上。
+    let preeditButtonFits = !(isChineseMode && inputScheme.isMandarinNineKey && !isInLocalMode)
+    preeditShortcut.isHidden = !TouchToolbarLocalPreference.preedit || !preeditButtonFits
     let hasTools = optionalShortcuts.contains { !$0.isHidden }
     if hasTools != toolbarHasTools {
       toolbarHasTools = hasTools
@@ -3501,9 +3607,16 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
   }
 
   /// 把读数气泡盖在整块键盘上，位置贴着品牌键下方；已经有气泡时先收掉旧的（连点两下以上只留一个）。
-  private func presentMemoryBubble() {
+  ///
+  /// `interactive` 为 false 是内存警告那一份：不接触摸、不播报，和候选栏那行「内存紧张，已收起展开的候选」一起出现并消失。
+  /// 读数由调用方传进来：警告那条路用的是刚收到警告、还没清理时的读数，和同时写进日志的 `memory_warning` 是同一个数。
+  private func presentMemoryBubble(sample: DiagnosticLog.MemorySample = DiagnosticLog.MemorySample.current(),
+                                   interactive: Bool = true) {
     memoryBubble?.dismiss()
-    let bubble = KeyboardMemoryBubble(sample: DiagnosticLog.MemorySample.current())
+    let bubble = KeyboardMemoryBubble(
+      sample: sample,
+      autoDismissAfter: interactive ? KeyboardMemoryBubble.autoDismissDelay : KeyboardMemoryBubble.warningDismissDelay,
+      interactive: interactive)
     bubble.onDismiss = { [weak self, weak bubble] in
       guard let self, let bubble, memoryBubble === bubble else { return }
       memoryBubble = nil
@@ -3517,7 +3630,10 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     memoryBubble = bubble
     bubble.layoutIfNeeded()
     // 读屏用户听得到同样的三个数：气泡只停 3 秒，等他们自己摸过去就没了。
-    UIAccessibility.post(notification: .announcement, argument: bubble.text)
+    // 警告那一份不播报：用户正连着打字，插一句数字会把按键反馈盖掉，而它本来就是给眼睛看的。
+    if interactive {
+      UIAccessibility.post(notification: .announcement, argument: bubble.text)
+    }
   }
 
   /// 收掉读数气泡：键盘收起时调用（气泡自己到点或被点一下也会走同一条路，并清掉这里的引用）。
@@ -3529,7 +3645,8 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
   /// 工具栏上可以在「键盘工具栏」设置里打开或关掉的按钮，即品牌键和收起键之外的全部按钮。
   private var optionalShortcuts: [UIButton] {
     [emojiShortcut, phrasesShortcut, clipboardShortcut, skinShortcut, schemeButton,
-     aiShortcut, characterSetShortcut, fullwidthShortcut, punctuationShortcut, replyShortcut, scriptShortcut]
+     aiShortcut, characterSetShortcut, fullwidthShortcut, punctuationShortcut, preeditShortcut,
+     replyShortcut, scriptShortcut]
   }
 
   /// 空闲时不显示工具栏内容：显示方式为「隐藏」，或者可选按钮一个都没打开，只剩品牌键和收起键，与 Android 的 `toolbarRowHidden` 一致。iOS 保留顶栏高度，组字时候选行在同一位置出现。26 键「长空格」把 符 挪到工具栏后，这一行总要显示（`toolbarRowKept`），同一块键盘切到英文 26 键时也显示品牌和收起，与 Android、鸿蒙相同；显示方式为「隐藏」时 符 也跟着不画（`updateShortcutButtons`），这一行只剩品牌和收起。
@@ -3580,6 +3697,12 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         guard let self else { return }
         setChinesePunctuation(!chinesePunctuation)
         updateShortcutButtons()
+      },
+      // 图块「编码栏」选中表示编码画在候选行上面单独一行；关掉是内嵌（写进输入框）。与设置 → 候选、工具栏按钮、上下滑动作是同一个值。
+      KeyboardTool(id: "preeditDisplay", title: "编码栏", accessibilityLabel: "编码显示，内嵌或编码栏",
+                   face: .glyph("编"), isToggle: true, selected: PreeditDisplayPreference.mode == .bar,
+                   caption: PreeditDisplayPreference.mode == .bar ? "编码栏" : "内嵌") { [weak self] in
+        self?.togglePreeditDisplay()
       },
       KeyboardTool(id: "fuzzyPinyin", title: "模糊音", face: .glyph("≈"), isToggle: true,
                    selected: FuzzyPinyinPreference.settings(in: session.sharedPreferences)?.enabled == true,
@@ -4374,6 +4497,30 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     return label
   }
 
+  /// 空格键上下边缘的小字：并进空格的 0（上）和它的韵母（下）。键面本身（麦克风与方案短名）居中，两行小字贴着上下边，
+  /// 互不重叠；太长的韵母缩小字号，不撑开按键。只在九键双拼把 0 并进空格时显示（`updateSpaceZeroHints`）。
+  private func attachSpaceEdgeHint(to button: UIButton, top: Bool) -> UILabel {
+    let label = UILabel()
+    label.font = .systemFont(ofSize: 9, weight: .regular)
+    label.textColor = KeyboardTheme.current.secondary
+    label.textAlignment = .center
+    label.numberOfLines = 1
+    label.adjustsFontSizeToFitWidth = true
+    label.minimumScaleFactor = 0.75
+    label.isHidden = true
+    label.isAccessibilityElement = false
+    label.translatesAutoresizingMaskIntoConstraints = false
+    button.addSubview(label)
+    NSLayoutConstraint.activate([
+      label.centerXAnchor.constraint(equalTo: button.centerXAnchor),
+      label.widthAnchor.constraint(lessThanOrEqualTo: button.widthAnchor, constant: -8),
+      top
+        ? label.topAnchor.constraint(equalTo: button.topAnchor, constant: 1)
+        : label.bottomAnchor.constraint(equalTo: button.bottomAnchor, constant: -1),
+    ])
+    return label
+  }
+
   private func makeSymbolRow(_ symbols: [String]) -> UIStackView {
     let row = makeRow()
     for symbol in symbols {
@@ -4830,6 +4977,11 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
       toggleReplyKeyboard()
     case .voiceInput:
       startVoiceFromSpace(held: false)
+    // 编码显示的内嵌 / 编码栏切换，与工具栏按钮、功能菜单图块、设置 → 候选 是同一个值。
+    case .preeditDisplay:
+      togglePreeditDisplay()
+    case .previousScheme:
+      switchToPreviousInputScheme()
     }
   }
 
@@ -5392,6 +5544,11 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     space.accessibilityIdentifier = "spaceKey"
     spaceButton = space
     row.addArrangedSubview(space)
+    // 九键双拼把 0 并进这一格后，键面照百度那样三行排开：上面 0、中间 空格（麦克风和方案短名）、下面韵母，互不重叠。
+    spaceZeroHint = attachSpaceEdgeHint(to: space, top: true)
+    spaceZeroHint?.accessibilityIdentifier = "spaceZeroHint"
+    spaceFinalsHint = attachSpaceEdgeHint(to: space, top: false)
+    spaceFinalsHint?.accessibilityIdentifier = "spaceFinalsHint"
     // 分离式键盘右半的空格：轻点、滑动移动光标和无障碍操作都与左边那个相同，宽度也相同；不分离时隐藏（中缝由 installSplitGaps 插在两者之间）。
     let splitSpace = makeSpaceKey()
     splitSpace.accessibilityIdentifier = "splitSpaceKey"
@@ -5688,8 +5845,8 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
 
   /// 底部那一排的空格键：轻点输入空格或选词，左右滑动移动光标（`handleSpacePan`）。分离式键盘的两个空格都由这里做出来。
   private func makeSpaceKey() -> UIButton {
+    // 统计记在 `handleSpace` 里：九键双拼里这一下可能是 0 键而不是空格（`handleSpace` 里那一段），那一下要记成 0。
     let space = makeKey(title: "空格", accessibilityLabel: "空格") { [weak self] in
-      self?.countKeyPress(TypingKeyID.space)
       self?.handleSpace()
     }
     (space as? KeyboardKeyButton)?.pressSoundClass = .space
@@ -5756,6 +5913,28 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
   /// 底部那一排的两个空格键和数字层右列的空格；第二个只在分离式键盘里显示，第三个只在数字键盘「空格在右列」时显示，标题随第一个一起更新。
   private var spaceKeys: [UIButton] {
     [spaceButton, splitSpaceButton, numberPadColumnSpace].compactMap { $0 }
+  }
+
+  /// 九键双拼方案里 0 键的键面，与 1–9 取自同一张表；方案没用到 0（米旮旯 2）时为 nil。
+  private var nineKeyZeroFace: NineKeyShuangpinLayout.Key? {
+    nineKeyShuangpinLayout?.keys.first { $0.key == "0" }
+  }
+
+  /// 九键双拼把 0 并进空格那一格：0 上只放韵母（米旮旯 3 的 u / ü / ei、辜氏 2 低重码的 in / ing / eng）时，
+  /// 底行不再单画 0，空格变宽、键面自己带 0 与韵母提示，还差韵母键 0 时空格就是 0（`handleSpace`）。
+  /// 0 上还有声母或零声母编码的自定义表不并：那时 0 还要给一个音节开头，藏掉就按不到了。
+  private var nineKeySpaceTakesZero: Bool {
+    guard inputScheme == .nineKeyShuangpin, let zero = nineKeyZeroFace else { return false }
+    return !zero.finals.isEmpty && zero.initials.isEmpty && !zero.zero_initial
+  }
+
+  /// 九键双拼的字母层不单画 0：0 上的码全交给空格了（`nineKeySpaceTakesZero`，米旮旯 3、辜氏 2 低重码），
+  /// 或者方案压根不用 0（米旮旯 2，表里没有这个键）——两种情况下它都只是白占一格。
+  /// 0 上还有声母或零声母编码的自定义表留着，藏掉就按不到了。数字层的 0 是数字键，不看这个。
+  private var nineKeyLetterZeroHidden: Bool {
+    guard inputScheme == .nineKeyShuangpin else { return false }
+    guard let zero = nineKeyZeroFace else { return true }
+    return zero.initials.isEmpty && !zero.zero_initial
   }
 
   private func makeDeleteKey() -> UIButton {
@@ -6743,7 +6922,26 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         space.accessibilityLabel = japanese ? face.label : "空格"
       }
     }
+    updateSpaceZeroHints()
     japaneseKeys?.setComposing(hasComposition)
+  }
+
+  /// 并进空格的 0 和它的韵母：九键双拼的 0 上只有韵母时（`nineKeySpaceTakesZero`）画在空格键的上下边缘，其余时候藏着。
+  /// 键面不单独画 0，所以读屏把「也输入 0」连同韵母说进空格的值里，用户才知道这一格也当 0 用。
+  private func updateSpaceZeroHints() {
+    // 数字层照旧单画 0（数字键），空格上不再重复写一遍。
+    let zero = nineKeySpaceTakesZero && !showsSymbols ? nineKeyZeroFace : nil
+    let hidden = zero == nil
+    if spaceZeroHint?.isHidden != hidden { spaceZeroHint?.isHidden = hidden }
+    if spaceFinalsHint?.isHidden != hidden { spaceFinalsHint?.isHidden = hidden }
+    let finals = zero.map { $0.finals.joined(separator: " ") } ?? ""
+    if spaceZeroHint?.text != "0" { spaceZeroHint?.text = "0" }
+    if spaceFinalsHint?.text != finals { spaceFinalsHint?.text = finals }
+    let color = KeyboardTheme.current.secondary
+    if spaceZeroHint?.textColor != color { spaceZeroHint?.textColor = color }
+    if spaceFinalsHint?.textColor != color { spaceFinalsHint?.textColor = color }
+    let value = zero.map { "也输入 0，韵母 " + $0.finals.joined(separator: " ") }
+    if spaceButton?.accessibilityValue != value { spaceButton?.accessibilityValue = value }
   }
 
   /// 空格键上的麦克风线框图标，尺寸取 Android 的 `SpaceKeyFace.MIC_DP`。
@@ -7149,6 +7347,9 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     }
     let snapshot = applyInputScheme()
     InputSchemePreference.scheme = scheme
+    // 上下滑动作「上一个输入方式」靠这一条：每次切换成功都把被换掉的方案记下来，
+    // 于是连着用两次就在两个方案之间来回切。
+    InputSchemePreference.previousScheme = previous
     if persistShared && !savedCantoneseShuangpin {
       _ = session.setTouchKeyboardScheme(scheme, enabledSchemes: InputSchemePreference.enabledSchemes)
     }
@@ -7160,6 +7361,21 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     // The Korean scheme reserves a line for the 훈음, so the strip height follows the scheme.
     applyCandidateGlossLayout()
     synchronizeReplyKeyboard()
+  }
+
+  /// 上下滑动作「上一个输入方式」：切回最近一次用过的另一个方案。
+  ///
+  /// 记在 `InputSchemePreference.previousScheme` 里，切换成功时由 `selectInputScheme` 写；键盘扩展重启后仍然有效。
+  /// 那个方案已经被用户关掉时什么也不切，给一条提示——不能静默换到别的方案上，用户滑一下是想见到原来那个。
+  /// 「输入方式」指中文方案，所以英文模式下先回中文，否则切了方案屏幕上还是英文。
+  private func switchToPreviousInputScheme() {
+    guard let previous = InputSchemePreference.previousScheme, previous != inputScheme,
+          InputSchemePreference.offeredSchemes.contains(previous) else {
+      showDiagnostic("没有可切换的上一个输入方式")
+      return
+    }
+    if !isChineseMode { toggleInputMode() }
+    selectInputScheme(previous)
   }
 
   /// 工具栏「回复」按钮：面板开着就收起回到原键盘，没开就打开。
@@ -7788,6 +8004,8 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
 
   func showCandidatePanel() {
     closeKeyboardService()
+    // 反过来也一样：编辑条开着时展开网格，编辑条得让位，否则它压在网格第一行上。
+    closeSpellingEditor()
     closeKeyboardPicker()
     playInputClick()
     do {
@@ -8074,11 +8292,11 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     let title = isInLocalMode && visiblePreedit == localModeTrigger
       ? (modeName ?? visiblePreedit)
       : (idle ? (isChineseMode ? "水杉输入法" : "英文输入") : visiblePreedit)
-    // 拼写写进输入框（`showInlineComposition`）时，候选栏不再重复画它；没有可见读音就不保留空白编辑入口，避免连续按键误触。只改画出来的标题：`visiblePreedit` 仍表示正在组字，拼写还没有候选时候选栏照样显示，VoiceOver 仍读出完整标题。日语读音和就地组字的方案不是拼写，照常画。全拼 14 键不写输入框，读音仍单独一行画在候选上面。
+    // 拼写写进输入框（`showInlineComposition`）时，候选栏不再重复画它；没有可见读音就不保留空白编辑入口，避免连续按键误触。只改画出来的标题：`visiblePreedit` 仍表示正在组字，拼写还没有候选时候选栏照样显示，VoiceOver 仍读出完整标题。日语假名、笔画字形也写进了输入框，同样不重复画；就地组字的方案（韩语等）那一段是给人看的读音，照常画。全拼 14 键不写输入框，读音仍单独一行画在候选上面。
     let style: CandidatePreeditStyle = separateReadingRow ? .pinyin : .empty
     // A caret moved into the spelling is drawn even under 「不显示」: the next key acts at that caret, and a hidden one leaves no way to tell where.
     let drawnTitle = idle || title != visiblePreedit || !inputScheme.hasSpellingCaret
-      ? title
+      ? (preeditDuplicatesField && !inputScheme.hasSpellingCaret ? visiblePhrasePrefix : title)
       : visibleCaretSpelling.map { visiblePhrasePrefix + $0 } ?? style.title(
         composition: visiblePreedit, phrasePrefix: visiblePhrasePrefix,
         localModeName: isInLocalMode ? modeName : nil)
@@ -8125,7 +8343,16 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
   private func openSpellingEditor() {
     guard hasComposition, !visiblePreedit.isEmpty, editableSpelling != nil else { return }
     playInputClick()
+    // 编辑条和候选网格各占键盘里的一段：网格装在键区，顶边绑候选栏底边，编辑条也插在候选栏和键区之间，同时开着时编辑条压在网格第一行上，两行字叠在一起。两者不共存，开编辑条先把网格收起。
+    if candidatePanel != nil { closeKeyboardPicker() }
     spellingEditorOpen = true
+    updateSpellingEditor()
+  }
+
+  /// 关上编辑条，不移动引擎光标：展开候选网格时用，用户接着在网格里选词。
+  private func closeSpellingEditor() {
+    guard spellingEditorOpen else { return }
+    spellingEditorOpen = false
     updateSpellingEditor()
   }
 
@@ -8664,9 +8891,13 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
       // 右列中间键退回「.」；九键字母层藏掉它同样只会被空格吃掉份额、没有收益。
       let hidesLanguage = !KeyboardLayoutPreference.geometry.showsBottomLanguage && !nineKeyFrame
       let showsLanguage = !hidesLanguage
+      // 九键双拼的字母层不单画 0（`nineKeyLetterZeroHidden`）：0 上只有韵母时它那一格并给空格，空格键面自己带 0 和韵母提示；
+      // 方案不用 0（米旮旯 2）时同样是白占一格，直接不画。数字层的 0 仍是数字键，照旧画。
+      let hidesLetterZero = !showsSymbols && nineKeyLetterZeroHidden
       let styledRow = styledBottomRow(style: style, letterRows: letterRowsShown, letterGrid: fourteenKeyRows,
                                       numberPad: numberPad, nineKeyDigits: numberPad && (nineKey || strokes || symbolFirstSource),
-                                      tallReturn: tallReturn, language: showsLanguage)
+                                      tallReturn: tallReturn, language: showsLanguage)?
+        .filter { !(hidesLetterZero && $0.slot == .zero) }
       // 「中/英键放在空格左边」（`touch_language_key_side`）：手机底行（26 键一族、14/18 键、大千、手写）和九键外框（字母层、数字层、借来的数字九宫格、右侧大回车）在其余排法之后把中/英排到空格左边；iPad 全尺寸底行、123 / #+= 层不动，隐藏了中/英键时不起作用。
       let languageLeft = activeKeyLayoutStyle.languageKeySide == .left && showsLanguage && (style == .phone || style == .nineKey)
       let styledSlots = Set(styledRow?.map(\.slot) ?? [])
@@ -8735,7 +8966,10 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         }
         key.cornerHint = layerComma ? (symbolLayerIsChinese ? "。" : ".") : nil
       }
-      nineKeyZeroButton.isHidden = style != .nineKey || (!showsSymbols && inputScheme != .nineKeyShuangpin)
+      // 字母层只有九键双拼可能单画 0（`nineKeyLetterZeroHidden`）：米旮旯 2 不用 0，其余内置方案已并进空格，
+      // 自定义表把 0 当声母或零声母时才留着。九键全拼、笔画的字母层本来就没有 0；数字层的 0 是数字键，照旧画。
+      let showsLetterZero = inputScheme == .nineKeyShuangpin && !nineKeyLetterZeroHidden
+      nineKeyZeroButton.isHidden = style != .nineKey || (!showsSymbols && !showsLetterZero)
       bottomLanguageButton?.isHidden = style == .symbolLayer || hidesLanguage
       // 中/英 键的显隐定下来之后，再定它在数字九宫格上是不是句点键，以及右列中间键是 . 还是 =。
       applyLanguageKeyFace()
@@ -9491,7 +9725,23 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
   private func handleSpace() {
     session.flushPendingCharacters()
     flushDeferredInputSnapshot()
-    if !handwriting.isHidden && handwriting.hasInk { _ = handwriting.commitFirst(); return }
+    if !handwriting.isHidden && handwriting.hasInk {
+      countKeyPress(TypingKeyID.space)
+      _ = handwriting.commitFirst()
+      return
+    }
+    // 九键双拼把 0 并进空格那一格（米旮旯 3 的 u / ü / ei 在 0 键上）：还差韵母键 0 时，空格先接这一位，音节打满以后再按空格才上屏。
+    // 这一位到底算不算 0 由 Engine 判断（`space_takes_the_zero_key`），键面画在哪一格都不影响组码；统计与单独按 0 一样记在 0 键上。
+    if inputScheme == .nineKeyShuangpin && !isInLocalMode && hasComposition {
+      let snapshot = session.handleCharacter(" ")
+      if snapshot.isHandled {
+        countKeyPress(numberPadKeyID(0))
+        playInputClick()
+        render(snapshot)
+        return
+      }
+    }
+    countKeyPress(TypingKeyID.space)
     playInputClick(.space)
     // A space right after a committed Chinese mark rewrites it as ASCII and is swallowed: the
     // user is correcting the mark they just typed, not typing a mark and then a space. Checked
@@ -9912,8 +10162,8 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     let fullPinyinGrid = snapshot.gridComposing && typesLetterGrid && (inputScheme == .fourteenKey || inputScheme == .eighteenKey)
     editorSpelling = (shownPreedit, snapshot.gridComposing, fullPinyinGrid ? letterGrid : nil)
     let japaneseReading = inputScheme.isJapanese && !snapshot.reading.isEmpty ? snapshot.reading : nil
-    // 全拼 14 键的组字是组码字母（`buguo`），写进输入框对用户没有意义，与 Android 一样不在输入框里标记，只显示在读音行上。英文模式和本地输入模式画 26 键，组字照常标记。九键的 `preedit` 是数字串（`64426`），写进输入框的是和读音行同一个 `shownPreedit`，即 Engine 给的拼音读音（`ni'hao`）。
-    showInlineComposition(hasComposition && !typesLetterGrid
+    // 全拼 14 键的组字是组码字母（`buguo`），写进输入框对用户没有意义，与 Android 一样不在输入框里标记，只显示在读音行上。编码栏模式同理：编码已经画在候选行上面那一行，输入框里再标一次就上下各一串。英文模式和本地输入模式画 26 键，组字照常标记。九键的 `preedit` 是数字串（`64426`），写进输入框的是和读音行同一个 `shownPreedit`，即 Engine 给的拼音读音（`ni'hao`）。
+    showInlineComposition(hasComposition && !typesLetterGrid && !showsPreeditInReadingRow
       ? InlineCompositionPolicy.markedText(
         inPlace: isChineseMode && inputScheme.composesInPlace, style: .pinyin,
         drawsKeysAsGlyphs: isChineseMode && inputScheme.drawsKeysAsGlyphs, phrasePrefix: snapshot.phrasePrefix, preedit: shownPreedit,
@@ -11498,11 +11748,53 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
       || zhuyinRowViews.first?.isHidden == false
   }
 
-  /// 键盘视图的高度：键盘本身（默认高度加用户的高度调整），再加键盘调整的底部抬高。抬高为 0 时与原来一样。
+  /// 键盘视图的高度。平时是键盘本身（默认高度加用户的高度调整）再加底部抬高；调整期间是「打开时的窗口高度 + 已撑出去的余量」，
+  /// 键区由 `keyAreaHeightConstraint` 单独钉住、贴着窗口底部升降。
   private func updatePreferredKeyboardHeight() {
-    let adjustedHeight = preferredKeyboardHeight + sharedKeyboardHeightAdjustment + keyboardFrame.bottomLift
-    if keyboardHeightConstraint?.constant != adjustedHeight { keyboardHeightConstraint?.constant = adjustedHeight }
-    keyboardInputContainerView?.updatePreferredHeight(adjustedHeight)
+    // 键区高度始终跟预览值走：调整期间往上拖一格，键区就真的高一格、贴着窗口底部往上长。
+    // 窗口高度则在调整期间由基准加余量决定，不跟键区逐帧变，否则宿主按新 insets 反复重排、整块上下跳（#10025）。
+    applyKeyAreaHeight()
+    let keyArea = preferredKeyboardHeight + previewHeightAdjustment
+    let windowHeight = adjustOverlay == nil
+      ? keyArea + keyboardFrame.bottomLift
+      : adjustWindowBase + adjustWindowPad
+    if keyboardHeightConstraint?.constant != windowHeight { keyboardHeightConstraint?.constant = windowHeight }
+    keyboardInputContainerView?.updatePreferredHeight(windowHeight)
+  }
+
+  /// 键区自己的高度：默认高度加预览的高度调整，再减去上下内边距。键盘调整期间窗口会往上撑高，
+  /// 键区靠这条约束钉住高度、贴着窗口底部，多出来的那段留在上方给遮罩。
+  private func applyKeyAreaHeight() {
+    let padding = formFactor.padding
+    let height = preferredKeyboardHeight + previewHeightAdjustment - padding.top - padding.bottom
+    if keyAreaHeightConstraint?.constant != height { keyAreaHeightConstraint?.constant = height }
+  }
+
+  /// 预览用的高度调整量：调整期间以会话为准。打开之后才到的共享文档重读（`viewWillAppear` 里发出的那次）会把
+  /// `sharedKeyboardHeightAdjustment` 换成文档里的值，照它算就会把正在预览的高度顶掉。
+  private var previewHeightAdjustment: CGFloat {
+    adjustSession.map { CGFloat($0.state.heightAdjustment) } ?? sharedKeyboardHeightAdjustment
+  }
+
+  /// 调整期间窗口最多比打开时高多少：键区的高度上限（`adjustmentRange.upperBound`）就摆在窗口里，再高也没用。
+  private var adjustWindowCeiling: CGFloat {
+    let lift = keyboardFrame.bottomLift
+    return max(0, preferredKeyboardHeight + KeyboardHeightPercent.adjustmentRange.upperBound + lift - adjustWindowBase)
+  }
+
+  /// 键区（加底部抬高）比打开时高出多少。键区贴着窗口底部往上长，这个值越大，上方留给拖动的余量越少。
+  private var adjustWindowNeeded: CGFloat {
+    preferredKeyboardHeight + previewHeightAdjustment + keyboardFrame.bottomLift - adjustWindowBase
+  }
+
+  /// 窗口现在比「键区 + 抬高」多出来的空间。打开时先垫出 `adjustWindowLead`，拖动期间键区就在这段余量里升降。
+  private var adjustWindowRoom: CGFloat { adjustWindowPad - adjustWindowNeeded }
+
+  /// 键区顶到余量上限时才往上撑一段（`adjustWindowLead`），直到高度上限。这就是「拖到顶时再撑高一些」：
+  /// 每撑一次宿主重排一次，整个调整过程最多两三次，不会逐帧跳。余量还有的时候窗口不动，键区自己长。
+  private func growAdjustWindowIfNeeded() {
+    guard adjustSession != nil, adjustWindowRoom <= 0 else { return }
+    adjustWindowPad = min(max(0, adjustWindowNeeded + Self.adjustWindowLead), adjustWindowCeiling)
   }
 
   /// 此刻键盘调整的哪些项生效（`KeyboardAdjustCapabilities`）：iPhone 横屏和 iPad 上的手机形态不抬高、不收窄；单手模式和分离式键盘不收窄。
@@ -11531,7 +11823,9 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     let trailing = -max(0, view.bounds.width - frame.leading - frame.width)
     if keyboardFrameConstraints[1].constant != frame.leading { keyboardFrameConstraints[1].constant = frame.leading }
     if keyboardFrameConstraints[2].constant != trailing { keyboardFrameConstraints[2].constant = trailing }
-    if keyboardFrameConstraints[3].constant != -frame.bottomLift { keyboardFrameConstraints[3].constant = -frame.bottomLift }
+    if keyboardFrameConstraints[3].constant != -frame.bottomLift {
+      keyboardFrameConstraints[3].constant = -frame.bottomLift
+    }
   }
 
   /// 当前设备形态下键盘四周的内边距和顶栏下的间距（dc.html `kbPad`、`kbGap`）。iPad 键盘停靠或浮动时设备形态会变。
@@ -11542,6 +11836,8 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     keyboardPaddingConstraints[1].constant = padding.leading
     keyboardPaddingConstraints[2].constant = -padding.trailing
     keyboardPaddingConstraints[3].constant = -padding.bottom
+    // 内边距变了，钉死的键区高度要跟着改，不然键区会比视图高（或矮）一个内边距。
+    applyKeyAreaHeight()
     // 编辑条开着时紧贴在候选栏下面，顶栏下的间距移到编辑条和按键之间，按键的位置不变。
     root.setCustomSpacing(spellingEditorShown ? 0 : formFactor.topRowGap, after: topRow)
     if let editor = spellingEditorBar { root.setCustomSpacing(formFactor.topRowGap, after: editor) }
@@ -11713,6 +12009,9 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     KeyboardHeightPercent.percent(adjustment: adjustment, keyBlock: keyBlock)
   }
 
+  /// 键盘调整期间窗口比「键区 + 抬高」多留的余量（点）。拖到快顶住时再往上撑这么多，直到高度上限。
+  private static let adjustWindowLead: CGFloat = 24
+
   /// 把按键区百分比换回以整点存储的调整值，限制在 `KeyboardHeightPercent.adjustmentRange`（-12…80）内。
   static func heightAdjustment(percent: Int, keyBlock: CGFloat) -> CGFloat {
     KeyboardHeightPercent.adjustment(percent: percent, keyBlock: keyBlock)
@@ -11750,6 +12049,12 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     adjustSession = KeyboardAdjustSession(
       state: KeyboardAdjustState(heightAdjustment: Int(sharedKeyboardHeightAdjustment.rounded()), placement: keyboardPlacement),
       capabilities: adjustCapabilities, containerWidth: view.bounds.width, keyBlock: currentKeyBlockHeight)
+    // 打开时窗口先往上撑一截：拖动期间键区在这段余量里升降，顶到余量才再撑（`growAdjustWindowIfNeeded`）。
+    adjustWindowBase = preferredKeyboardHeight + previewHeightAdjustment + keyboardFrame.bottomLift
+    adjustWindowPad = 0
+    growAdjustWindowIfNeeded()
+    updatePreferredKeyboardHeight()
+    view.layoutIfNeeded()
     updateKeyboardAdjustOverlay()
     UIAccessibility.post(notification: .screenChanged, argument: overlay)
   }
@@ -11763,7 +12068,8 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     }
   }
 
-  /// 改预览并当场画出来：高度和摆放交给键盘，外框和高度约束跟着变。只预览，不保存。
+  /// 改预览并当场画出来：横向的宽度和位置实时放到键盘上；高度和底边抬高也即时生效——键区贴着窗口底部升降，
+  /// 窗口本身只在键区顶到余量时往上撑一截（`growAdjustWindowIfNeeded`），所以拖动全程宿主最多重排两三次，不会逐帧跳。
   private func changeKeyboardAdjust(_ change: (inout KeyboardAdjustSession) -> Void) {
     guard var session = adjustSession else { return }
     change(&session)
@@ -11771,7 +12077,9 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     sharedKeyboardHeightAdjustment = CGFloat(session.state.heightAdjustment)
     keyboardPlacement = session.state.placement
     applyKeyboardPlacement()
+    growAdjustWindowIfNeeded()
     updatePreferredKeyboardHeight()
+    view.layoutIfNeeded()
     updateKeyboardAdjustOverlay()
   }
 
@@ -11783,15 +12091,27 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     session.keyBlock = currentKeyBlockHeight
     adjustSession = session
     overlay.capabilities = session.capabilities
-    overlay.keyboardFrame = keyboardFrameGuide.layoutFrame
+    overlay.keyboardFrame = adjustPreviewFrame(session.state)
     overlay.topGripStrip = toolbarIconInset
     let state = session.state
+    let percent = "\(Self.heightPercent(adjustment: CGFloat(state.heightAdjustment), keyBlock: session.keyBlock))%"
     let lift = "抬高 \(state.placement.bottomLift) 点"
+    // 键区跟着拖动真的在升降，读数把百分比和抬高点数说清楚。
+    overlay.setReadout("高度 \(percent) · \(lift)")
     overlay.setAccessibilityValues(
-      height: "\(Self.heightPercent(adjustment: CGFloat(state.heightAdjustment), keyBlock: session.keyBlock))%",
+      height: percent,
       bottom: lift,
       width: "\(state.placement.widthPercent)%",
       move: session.capabilities.width ? "\(lift)，水平位置 \(state.placement.positionX / 10)%" : lift)
+  }
+
+  /// 调整期间遮罩画的「预览外框」：就是此刻键区在窗口里的真实位置——贴着窗口底部，高度是预览高度，底边按预览的抬高上移。
+  /// 抬高取生效值（`keyboardFrame` 已按能力过滤）：iPhone 横屏不抬起，存下的抬高不该把外框推出视图。
+  private func adjustPreviewFrame(_ state: KeyboardAdjustState) -> CGRect {
+    let guide = keyboardFrameGuide.layoutFrame
+    let height = preferredKeyboardHeight + CGFloat(state.heightAdjustment)
+    let lift = keyboardFrame.bottomLift
+    return CGRect(x: guide.minX, y: view.bounds.height - lift - height, width: guide.width, height: height)
   }
 
   /// 键盘外框上沿到工具栏图标上沿的距离：图标在顶栏里上下居中，跟着顶栏行高等比缩小（`KeyboardToolbarButton.contentScale`）。键盘调整的上沿把手画在这一条里，与 Android 一样在图标之上，收窄时也不压住图标。
@@ -11799,7 +12119,9 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     guard let topRow = compositionContainer else { return 0 }
     let row = topRow.convert(topRow.bounds, to: view)
     let icon = KeyboardToolbarButton.iconSide * KeyboardToolbarButton.contentScale(rowHeight: row.height)
-    return max(0, row.minY - keyboardFrameGuide.layoutFrame.minY + (row.height - icon) / 2)
+    // 基准是键区上沿而不是视图上沿：调整期间窗口会往上撑高一截，用视图上沿算出来的值会大出这一整段，把手就画到遮罩外面去了。
+    let keyAreaTop = view.bounds.height - keyboardFrame.bottomLift - preferredKeyboardHeight - previewHeightAdjustment
+    return max(0, row.minY - keyAreaTop + (row.height - icon) / 2)
   }
 
   /// 离开键盘调整：「确认」、收起键盘、换输入框和切到别的应用都走这里，一律把预览的四项存下，没有取消。高度写 App Group 和共享文档（与设置 App 的「键盘高度」同一份），抬高、宽度和水平位置只写本机 App Group。
@@ -11812,6 +12134,10 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     KeyboardLayoutPreference.placement = keyboardPlacement
     KeyboardLayoutPreference.heightAdjustment = Double(sharedKeyboardHeightAdjustment)
     commitTouchKeyboardGeometry()
+    // 调整期间临时撑出去的窗口在这里收回实际高度：抬高、宽度和高度一起落定，宿主只重排这一次。
+    adjustWindowPad = 0
+    applyKeyboardPlacement()
+    updatePreferredKeyboardHeight()
     UIAccessibility.post(notification: .screenChanged, argument: moreShortcut)
   }
 

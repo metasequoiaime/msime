@@ -92,6 +92,12 @@ fn exhaustive(input: &str, lexemes: &[Lexeme], enabled: &[Language]) -> Option<C
     Some(Conversion {
         segments,
         chinese_complete,
+        // 参考实现里所有词条的切换代价都是零，混合与中文路径的代价差因此是零。
+        advantage: if chinese_complete {
+            0
+        } else {
+            super::NO_CHINESE_PATH
+        },
     })
 }
 
@@ -116,6 +122,8 @@ fn bounded_search_matches_exhaustive_paths_for_all_language_subsets() {
                             text: format!("{language:?}{start}{end}"),
                             language,
                             rank: (next() % 4) as u16,
+                            // 参考实现只验证路径选择与结构序，切换代价一律为零。
+                            switch_cost: 0,
                         });
                     }
                 }

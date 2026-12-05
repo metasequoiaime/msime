@@ -777,6 +777,47 @@ impl QuanpinDictionary {
         decode_pinned(syllables, &mut lookup, &options, pins)
     }
 
+    /// 与 [`Self::convert_pinned`] 相同的钉住转换，但在选首选之前先让已加载的神经重排器对多条
+    /// 候选整句路径重排：与 26 键全拼整句一致，用键盘句子模型在 `rescoring_context` 语境下挑出
+    /// 更贴近语用的整句。没有重排器时退回原首选（等价于 [`Self::convert_pinned`]）。
+    pub fn convert_pinned_reranked(
+        &mut self,
+        syllables: &[String],
+        pins: &[PinnedSpan],
+    ) -> Vec<PinnedSpan> {
+        if self.rerankers.is_empty() {
+            return self.convert_pinned(syllables, pins);
+        }
+        self.validate_row_caches();
+        let personal = Arc::clone(&self.personal);
+        let model = personal.model();
+        let mut options = self.sentence_tables.options(false);
+        options.personal = Some(&*model);
+        options.bigram_memo = Some(&self.bigram_memo);
+        // 神经重排要对多条候选打分，先让格解码多出几条。
+        options.nbest = MAX_RERANK_PATHS;
+        options.emit = MAX_RERANK_PATHS;
+        let span_limit = options.span_limit;
+        let database = &self.database;
+        let lattice_spans = &mut self.lattice_span_cache;
+        let mut lookup =
+            |span: &[String]| cached_lattice_span(database, lattice_spans, span, span_limit);
+        let mut paths = crate::lattice::decode::decode_pinned_paths(
+            syllables,
+            &mut lookup,
+            &options,
+            pins,
+        );
+        let context = self.rescoring_context.clone();
+        for reranker in &mut self.rerankers {
+            reranker.rerank(&mut paths, &context);
+        }
+        let Some(best) = paths.into_iter().next() else {
+            return Vec::new();
+        };
+        crate::lattice::decode::pinned_spans_from_path(best, syllables.len())
+    }
+
     /// Umlaut-normalised canonical key, one complete syllable per Han character, no re-cut; an existing row is OK without a journal write (QD:1215-1268).
     pub fn create_word_from_canonical_pinyin(&mut self, pinyin: &str, word: &str) -> Result<()> {
         // Online rows arrive with the typed spelling; they are stored under the nve/lve/ju keys queries resolve to.
@@ -853,6 +894,15 @@ impl QuanpinDictionary {
             }
         }
         self.reset_cache();
+    }
+
+    /// 同上，但调用方给的是引用：内容没变时不再复制一份。混输每次候选查询都会同步一次，
+    /// `session::tests` 的 preedit 用例按分配次数盯这条路径。
+    pub fn set_sentence_association_ref(&mut self, options: &SentenceAssociationOptions) {
+        if self.sentence_association == *options {
+            return;
+        }
+        self.set_sentence_association(options.clone());
     }
 
     /// Keeps the part of the committed text the rerankers read; while they run it is part of every series slot (`series_slot`).

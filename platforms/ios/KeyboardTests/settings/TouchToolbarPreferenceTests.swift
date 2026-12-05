@@ -54,6 +54,7 @@ final class TouchToolbarPreferenceTests: XCTestCase {
     XCTAssertTrue(TouchToolbarLocalPreference.phrases)
     XCTAssertTrue(TouchToolbarLocalPreference.scheme)
     XCTAssertFalse(TouchToolbarLocalPreference.hidden)
+    XCTAssertFalse(TouchToolbarLocalPreference.preedit, "「编码显示」按钮默认不排进工具栏：九键的等宽网格放不下")
     TouchToolbarLocalPreference.hidden = true
     TouchToolbarLocalPreference.scheme = false
     XCTAssertEqual(defaults.object(forKey: "keyboard.toolbar.hidden") as? Bool, true)
@@ -81,6 +82,21 @@ final class TouchToolbarPreferenceTests: XCTestCase {
                                                    keyLayout: others)?.contains(.symbols) ?? false)
     XCTAssertEqual(KeyboardPreviewToolbarItem.symbols.character, "符")
     XCTAssertNil(KeyboardPreviewToolbarItem.symbols.symbol)
+  }
+
+  /// 「编码显示」按钮是中英文标点之后的最后一项 iOS 独有按钮；本机开关打开时预览才画它，键盘也只在打开时排它。
+  func testThePreviewDrawsTheEncodingButtonAfterPunctuation() {
+    var toolbar = TouchToolbarPreference()
+    toolbar.punctuation = true
+    let layout = TouchKeyLayoutStyle()
+    let shown = KeyboardToolbarPreviewRow.items(toolbar, phrases: false, scheme: false, hidden: false,
+                                                keyLayout: layout, preedit: true)
+    XCTAssertEqual(shown, [.emoji, .skin, .punctuation, .preedit])
+    let hidden = KeyboardToolbarPreviewRow.items(toolbar, phrases: false, scheme: false, hidden: false,
+                                                 keyLayout: layout, preedit: false)
+    XCTAssertEqual(hidden, [.emoji, .skin, .punctuation])
+    XCTAssertEqual(KeyboardPreviewToolbarItem.preedit.character, "栏")
+    XCTAssertNil(KeyboardPreviewToolbarItem.preedit.symbol)
   }
 
   /// 显示方式为「隐藏」或可选按钮全关时，预览不画工具栏内容（nil，只留顶栏高度）；26 键「长空格」时这一行仍要画（空数组，只有品牌和收起），显示方式为「隐藏」时 符 也一起不画，与键盘的 `toolbarRowHidden` 相同。

@@ -1680,6 +1680,50 @@ pub fn decode_pinned(
     let Some(best) = decode_graph(&graph, options, None).into_iter().next() else {
         return Vec::new();
     };
+    pinned_spans_from_path(best, n)
+}
+
+/// 与 [`decode_pinned`] 相同的词网格与钉住约束，但返回按 `options.nbest`/`options.emit` 截断的多条候选路径，
+/// 供调用方在神经重排后再取首选。`n` 是音节数。
+pub fn decode_pinned_paths(
+    syllables: &[String],
+    lookup: &mut LatticeLookup<'_>,
+    options: &LatticeOptions<'_>,
+    pins: &[PinnedSpan],
+) -> Vec<SentencePath> {
+    let n = syllables.len();
+    if n == 0 || pins.iter().any(|pin| pin.start >= pin.end || pin.end > n) {
+        return Vec::new();
+    }
+    let mut graph = build_graph(syllables, lookup, options);
+    for (start, edges) in graph.iter_mut().enumerate() {
+        edges.retain(|edge| {
+            if edge.word.chars().count() != edge.end - start {
+                return false;
+            }
+            pins.iter().all(|pin| {
+                let overlaps = start < pin.end && pin.start < edge.end;
+                !overlaps || (start == pin.start && edge.end == pin.end && edge.word == pin.word)
+            })
+        });
+    }
+    for pin in pins {
+        let column = &mut graph[pin.start];
+        if !column.iter().any(|edge| edge.end == pin.end) {
+            column.push(Edge {
+                end: pin.end,
+                word: pin.word.clone(),
+                key: pin.key.clone(),
+                log_prob: edge_log_prob(1, pin.end - pin.start, options),
+                typo: false,
+            });
+        }
+    }
+    decode_graph(&graph, options, None)
+}
+
+/// 把一条覆盖 `n` 个音节的整句路径切成首尾相接、覆盖全部音节的 `PinnedSpan`。
+pub fn pinned_spans_from_path(best: SentencePath, n: usize) -> Vec<PinnedSpan> {
     let keys: Vec<&str> = best.key.split('\'').collect();
     if keys.len() != n {
         return Vec::new();

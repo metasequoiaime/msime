@@ -8,6 +8,7 @@ struct KeyboardToolbarSettingsView: View {
   @State private var phrases = TouchToolbarLocalPreference.phrases
   @State private var scheme = TouchToolbarLocalPreference.scheme
   @State private var hidden = TouchToolbarLocalPreference.hidden
+  @State private var preedit = TouchToolbarLocalPreference.preedit
   @State private var skin = KeyboardTheme.current
   /// 预览画的字母层底行，同时决定工具栏上有没有 符：26 键「长空格」把 符 从底行挪到工具栏。
   @State private var keyLayout = TouchKeyLayoutStyle.mirrored
@@ -20,13 +21,14 @@ struct KeyboardToolbarSettingsView: View {
     case shared(WritableKeyPath<TouchToolbarPreference, Bool>)
     case phrases
     case scheme
+    case preedit
   }
 
   /// 按设计稿顺序和措辞排列的开关：表情 / 常用语 / 剪贴板 / 皮肤 / 输入方式，之后是 iOS 独有的项。标题是本页自己的；共享的 `TouchToolbarPreference.options` 保留共享设置页的措辞。
   private static let buttons: [(name: String, title: String)] = [
     ("emoji", "表情"), ("phrases", "常用语"), ("clipboard", "剪贴板"), ("skin", "皮肤"), ("scheme", "输入方式"),
     ("ai", "AI 润色"), ("character_set", "简繁切换"), ("fullwidth", "全角 / 半角"),
-    ("punctuation", "中英文标点"),
+    ("punctuation", "中英文标点"), ("preedit", "内嵌 / 编码栏"),
   ]
 
   private static let rows: [(name: String, title: String, source: Source)] =
@@ -34,6 +36,7 @@ struct KeyboardToolbarSettingsView: View {
       switch button.name {
       case "phrases": return (button.name, button.title, .phrases)
       case "scheme": return (button.name, button.title, .scheme)
+      case "preedit": return (button.name, button.title, .preedit)
       default:
         return TouchToolbarPreference.options.first { $0.name == button.name }.map { (button.name, button.title, .shared($0.keyPath)) }
       }
@@ -79,7 +82,8 @@ struct KeyboardToolbarSettingsView: View {
 
   /// 预览工具栏上品牌键和收起键之间的按钮；nil 是键盘空闲时不显示工具栏内容（显示方式为「隐藏」，或者按钮全部关掉、只剩品牌键和收起键），26 键「长空格」时这一行总带着 符；显示方式为「隐藏」时 符 也不画，这一行只剩品牌和收起，与键盘的 `toolbarRowHidden` 一致（`KeyboardToolbarPreviewRow`）。
   private var previewItems: [KeyboardPreviewToolbarItem]? {
-    KeyboardToolbarPreviewRow.items(toolbar, phrases: phrases, scheme: scheme, hidden: hidden, keyLayout: keyLayout)
+    KeyboardToolbarPreviewRow.items(toolbar, phrases: phrases, scheme: scheme, hidden: hidden,
+                                    keyLayout: keyLayout, preedit: preedit)
   }
 
   private var rowHidden: Bool { previewItems == nil }
@@ -114,6 +118,11 @@ struct KeyboardToolbarSettingsView: View {
         TouchToolbarLocalPreference.scheme = enabled
         scheme = enabled
       })
+    case .preedit:
+      return Binding(get: { preedit }, set: { enabled in
+        TouchToolbarLocalPreference.preedit = enabled
+        preedit = enabled
+      })
     }
   }
 
@@ -128,6 +137,7 @@ struct KeyboardToolbarSettingsView: View {
     phrases = TouchToolbarLocalPreference.phrases
     scheme = TouchToolbarLocalPreference.scheme
     hidden = TouchToolbarLocalPreference.hidden
+    preedit = TouchToolbarLocalPreference.preedit
     keyLayout = TouchKeyLayoutStyle.mirrored
     let preferences = MetasequoiaInputSessionBridge.loadSharedPreferences()
     skin = KeyboardTheme.reload(preferences)

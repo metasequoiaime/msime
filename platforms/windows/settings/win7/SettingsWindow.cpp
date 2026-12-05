@@ -1719,7 +1719,7 @@ struct SettingsWindow::State {
     if (SchemeForm::offers("quanpin")) {
       item(L"BUTTON", L"连续多语言输入（实验）", WS_TABSTOP | BS_AUTOCHECKBOX | BS_NOTIFY,
           multilingual_enabled, top, 28);
-      item(L"STATIC", L"开启候选混输后，在全拼 26 键中连续输入所选语言的编码；完整中文优先，混合结果作为备选。至少需要两种可用语言。", SS_LEFT, -1, top + 36, 70);
+      item(L"STATIC", L"开启候选混输后，在全拼 26 键和双拼中连续输入所选语言的编码；完整中文优先，混合结果作为备选。至少需要两种可用语言。", SS_LEFT, -1, top + 36, 70);
       top += 116;
       for (const auto& option : multilingual_options) {
         if constexpr (!MSIME_EDITION_TEMPORARY_JAPANESE) {

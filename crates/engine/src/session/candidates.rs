@@ -699,10 +699,12 @@ impl InputSession {
         MixedJapaneseRow { item, lead }
     }
 
-    /// 只在全串普通全拼里查询连续多语言；其它编码和局部选择不能借用全串路径。
+    /// 只在全串普通全拼或双拼组字里查询连续多语言；其它编码和局部选择不能借用全串路径。
+    /// 双拼按当前方案逐跨度解析中文段，英文词面按用户实际按键的大小写定价。
     fn query_multilingual(&mut self) -> Option<crate::multilingual::Conversion> {
+        let scheme = self.scheme();
         if !self.mixed_candidates_enabled
-            || self.scheme() != SchemeType::Quanpin
+            || !matches!(scheme, SchemeType::Quanpin | SchemeType::Shuangpin)
             || self.local_mode != LocalInputMode::None
             || self.dedicated_english
             || self.prefix_active
@@ -712,9 +714,23 @@ impl InputSession {
         {
             return None;
         }
-        self.multilingual
-            .as_mut()?
-            .convert(&self.engine.request().raw_input)
+        let shuangpin = matches!(scheme, SchemeType::Shuangpin).then(|| self.shuangpin_profile());
+        // 借用两个字段而不是整个 `self`：`convert_with_cases` 要的可变借用落在 `multilingual` 上，
+        // 输入串直接借 `engine` 里已经准备好的那份，不复制——这几个用例按分配次数盯着这条路径。
+        let engine = &self.engine;
+        let multilingual = self.multilingual.as_mut()?;
+        let request = engine.request();
+        // 中文段重排复用 26 键全拼的键盘句子模型与上文语境。
+        multilingual.set_chinese_rerank(
+            &request.sentence_association,
+            &request.sentence_scorer,
+            &request.rescoring_context,
+        );
+        multilingual.convert_with_cases(
+            &request.raw_input,
+            &request.raw_input_with_cases,
+            shuangpin,
+        )
     }
 
     /// 完整中文解释在前，混合路径作为备选；已有同文行保留自己的来源。
@@ -727,10 +743,14 @@ impl InputSession {
             .iter()
             .map(|segment| segment.text.as_str())
             .collect();
-        if items.iter().any(|row| row.word == text) {
-            return;
-        }
-        let position = if conversion.chinese_complete {
+        // 只有含英文段的混合路径才会因为更便宜而提前：日文边的代价仍是零，
+        // 拿它做这个比较会让中文日文混排整体前移，那是另一件事。
+        let english_leads = conversion.advantage < crate::multilingual::MIXED_LEAD_ADVANTAGE
+            && conversion
+                .segments
+                .iter()
+                .any(|segment| segment.language == crate::multilingual::Language::English);
+        let position = if conversion.chinese_complete && !english_leads {
             items
                 .iter()
                 .position(|row| {
@@ -746,16 +766,65 @@ impl InputSession {
             .iter()
             .rposition(|row| row.fixed_position > 0 || row.source == CandidateSource::Contact)
             .map_or(0, |index| index + 1);
-        items.insert(
-            position.max(reserved),
-            WordItem::new(
-                self.engine.request().raw_input.as_str(),
+        let raw_input = self.engine.request().raw_input.as_str();
+        let mut fresh: Vec<WordItem> = Vec::new();
+        // 开头的英文段单独成行：分段点选后这一段是自己选的，候选里直接给出 `AI`、`GitHub`
+        // 这样的词面，选中只消耗这一段（`pinyin` 是这段原文），不必选整句混合行。
+        // 中文段在左的英文段不行：上屏只能从当前串开头消耗。
+        //
+        // 混合行已经领先时（`english_leads`）也留一行，但排在混合行后面：整句仍是首选、空格上屏不变，
+        // 想只上屏这个词的人往下点一格。以前这里不加，`GitHub的流水线又失败了` 的候选里就只有整句，
+        // 看不到 `GitHub`。
+        let mut leading = conversion
+            .segments
+            .first()
+            .filter(|segment| segment.language == crate::multilingual::Language::English)
+            .and_then(|segment| {
+                let consumed = raw_input.get(segment.input.clone()).unwrap_or_default();
+                (!consumed.is_empty()
+                    && !segment.text.is_empty()
+                    && !items.iter().any(|row| row.word == segment.text))
+                    .then(|| {
+                        WordItem::new(
+                            consumed,
+                            segment.text.as_str(),
+                            0,
+                            CandidateSource::Multilingual,
+                            "",
+                        )
+                    })
+            });
+        let mixed_index = items.iter().position(|row| row.word == text);
+        let mixed_missing = mixed_index.is_none();
+        if !english_leads {
+            if let Some(row) = leading.take() {
+                fresh.push(row);
+            }
+        }
+        if mixed_missing {
+            fresh.push(WordItem::new(
+                raw_input,
                 text,
                 0,
                 CandidateSource::Multilingual,
                 "",
-            ),
-        );
+            ));
+        }
+        if english_leads {
+            if let Some(row) = leading {
+                fresh.push(row);
+            }
+        }
+        let mut at = position.max(reserved).min(items.len());
+        // 混合行本来就在列表里时，英文行要紧跟在它后面，不能插到列表最前面顶掉首选。
+        if english_leads {
+            if let Some(index) = mixed_index {
+                at = index + 1;
+            }
+        }
+        for (offset, row) in fresh.into_iter().enumerate() {
+            items.insert(at + offset, row);
+        }
     }
 
     /// 判断粗俗词是不是打全了拼写时对照的输入：光标前缀解码时是光标前那段，否则是整段组字。

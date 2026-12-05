@@ -1,7 +1,7 @@
 use super::*;
 use msime_client_core::chinese_conversion::TraditionalVariant;
 use msime_engine::host::session::MultilingualComposition;
-use msime_engine::multilingual::{Conversion, Language, Segment};
+use msime_engine::multilingual::{Conversion, Language, Segment, NO_CHINESE_PATH};
 
 const RAW: &str = "hellowangluochuugoku";
 const WORD: &str = "hello网络中国";
@@ -11,6 +11,7 @@ fn metadata() -> MultilingualComposition {
         raw_input: RAW.into(),
         conversion: Conversion {
             chinese_complete: false,
+            advantage: NO_CHINESE_PATH,
             segments: vec![
                 Segment {
                     input: 0..5,
@@ -279,7 +280,14 @@ fn multilingual_real_session_preserves_identity_and_segment_output() {
             snapshot.candidate_static_evidence.rotate_left(1);
             runtime.engine_order = (0..count).collect();
             runtime.engine_order.rotate_left(1);
-            assert_ne!(runtime.cached.candidate_sources[0], 18);
+            // 开头的英文段会单独成行，那也是混合来源（`hello`），按来源判断不出「整句混合行已经不在首位」；
+            // 改看编码：整句混合行的编码就是原始输入。
+            assert_ne!(runtime.cached.candidate_codes[0], "hellowangluo");
+            assert_eq!(
+                runtime.cached.candidates[count - 1],
+                "hello网络",
+                "重排应把整句混合行挪到末位"
+            );
         }
         let (action, expected) = match route {
             0 => (Action::Select(row.id), "hello網絡"),

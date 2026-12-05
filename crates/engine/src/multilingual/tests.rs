@@ -8,6 +8,15 @@ fn edge(start: usize, end: usize, text: &str, language: Language) -> Lexeme {
         text: text.to_owned(),
         language,
         rank: 0,
+        switch_cost: 0,
+    }
+}
+
+/// 带语言切换代价的英文边，用于验证代价高于结构序时的取舍。
+fn priced(start: usize, end: usize, text: &str, language: Language, switch_cost: i32) -> Lexeme {
+    Lexeme {
+        switch_cost,
+        ..edge(start, end, text, language)
     }
 }
 
@@ -193,4 +202,54 @@ fn uses_provider_rank_and_stays_deterministic_when_enumeration_order_changes() {
     let reversed = decode("abcde", &edges, ALL).expect("反向枚举有完整路径");
     assert_eq!(forward, reversed);
     assert_eq!(text(&forward), "甲abc");
+}
+
+#[test]
+fn a_priced_english_edge_yields_to_the_cheaper_language_split() {
+    // 两条完整路径都是两段、一次切换，只有代价不同：英文边贵，中文加日文便宜。
+    let path = decode(
+        "abcd",
+        &[
+            priced(0, 2, "ab", Language::English, 300),
+            edge(0, 2, "甲", Language::Chinese),
+            edge(2, 4, "い", Language::Japanese),
+        ],
+        ALL,
+    )
+    .expect("两条路径都完整覆盖输入");
+    assert_eq!(text(&path), "甲い");
+}
+
+#[test]
+fn a_discounted_english_edge_wins_at_equal_structure() {
+    // 同样的两条路径，英文边变成负代价时改由它胜出：代价优先于结构序。
+    let path = decode(
+        "abcd",
+        &[
+            priced(0, 2, "ab", Language::English, -300),
+            edge(0, 2, "甲", Language::Chinese),
+            edge(2, 4, "い", Language::Japanese),
+        ],
+        ALL,
+    )
+    .expect("两条路径都完整覆盖输入");
+    assert_eq!(text(&path), "abい");
+}
+
+#[test]
+fn equal_cost_still_prefers_fewer_lexemes() {
+    // 代价全为零时退回原结构序：两段的完整路径胜过三段的切法。
+    let path = decode(
+        "abcdef",
+        &[
+            edge(0, 4, "甲", Language::Chinese),
+            edge(4, 6, "ab", Language::English),
+            edge(4, 5, "a", Language::English),
+            edge(5, 6, "b", Language::English),
+        ],
+        ALL,
+    )
+    .expect("存在完整混合路径");
+    assert_eq!(text(&path), "甲ab");
+    assert_eq!(path.segments.len(), 2);
 }
