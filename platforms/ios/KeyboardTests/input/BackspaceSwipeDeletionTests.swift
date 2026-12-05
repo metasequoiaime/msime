@@ -56,6 +56,14 @@ final class BackspaceSwipeDeletionTests: XCTestCase {
     XCTAssertNil(swipe.deletedText(at: 0), "组码不按文字插回")
   }
 
+  func testGestureHintTexts() {
+    XCTAssertEqual(BackspaceGestureHint.clear, "清空")
+    XCTAssertEqual(BackspaceGestureHint.undo, "撤销")
+    XCTAssertEqual(BackspaceGestureHint.horizontal, "按住左滑删除、右滑撤销删除")
+    XCTAssertEqual(LetterSwipeAction.undo.shortTitle(), BackspaceGestureHint.undo,
+                   "下滑改绑别的动作时提示跟着动作名走，出厂默认这两个字")
+  }
+
   func testCompositionStopsWhenEmptyAndRefusesMismatchedCodes() {
     var swipe = BackspaceSwipeDeletion(unit: .composition(original: "nihao"))
     XCTAssertEqual(swipe.move(to: -5 * step), 5)
@@ -112,12 +120,25 @@ final class BackspaceClearSwipeTests: XCTestCase {
     XCTAssertTrue(remaining.isEmpty)
   }
 
-  func testClearStopsAtRoundLimit() {
-    var reads = 0
+  /// 宿主不理删除时不能按旧长度空转：连续几批没删短就收手，代价是几十次调用而不是二十六万次。
+  func testClearStopsWhenDeletionMakesNoProgress() {
     let deleted = BackspaceClear.clearBeforeCursor(
-      read: { reads += 1; return "abc" },
+      read: { "abc" },
       deleteOne: {})
-    XCTAssertEqual(reads, BackspaceClear.maxRounds, "编辑器不配合删除时仍会停下")
-    XCTAssertEqual(deleted, 3 * BackspaceClear.maxRounds)
+    XCTAssertEqual(deleted, 3 * BackspaceClear.maxStalls)
+    XCTAssertLessThan(deleted, 3 * BackspaceClear.maxRounds,
+                     "删不动时不该跑满轮数上限")
+  }
+
+  /// 每批之后都让出一次主线程，给宿主刷新 `documentContextBeforeInput` 的机会。
+  func testClearYieldsOncePerBatch() {
+    var remaining = String(repeating: "字", count: 100)
+    var yields = 0
+    let deleted = BackspaceClear.clearBeforeCursor(
+      read: { remaining.isEmpty ? nil : remaining },
+      deleteOne: { remaining.removeLast() },
+      yield: { yields += 1 })
+    XCTAssertEqual(deleted, 100)
+    XCTAssertEqual(yields, 7, "100 个字按每批 16 个分成 7 批")
   }
 }

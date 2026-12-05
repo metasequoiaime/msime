@@ -955,10 +955,12 @@ enum LetterHoldPreference {
 }
 
 /// 底行那些按键的上滑、下滑配置。与 26 键字母不同，这些键本来就没有上下滑动作，
-/// 所以默认全是「无」，只有一个例外：空格上滑上屏当前候选下的译文。
-/// 123 / ABC 键（上滑已打开 #+=）、⌫（上滑清空）、地球键（交给系统的键盘切换）不在这张表里。
+/// 所以默认全是「无」，例外是空格上滑上屏候选译文、回车上滑插入换行、删除键下滑撤销。
+/// 123 / ABC 键（上滑已打开 #+=）、地球键（交给系统的键盘切换）不在这张表里；
+/// ⌫ 的上滑清空、横滑删除仍走它自己的手势，这张表只管它的下滑。
 enum BottomKeySwipeKey: String, CaseIterable, Identifiable {
   case space
+  case backspace
   case language
   case symbols
   case emoji
@@ -972,6 +974,7 @@ enum BottomKeySwipeKey: String, CaseIterable, Identifiable {
   var title: String {
     switch self {
     case .space: "空格键"
+    case .backspace: "删除键"
     case .language: "中/英键"
     case .symbols: "符号键（符）"
     case .emoji: "表情键"
@@ -1001,12 +1004,13 @@ enum BottomKeySwipePreference {
     all[key.rawValue]?[LetterSwipePreference.directionKey(direction)]
   }
 
-  /// 出厂默认：空格上滑上屏候选译文、回车上滑插入换行，其余键、其余方向都是「无」。
+  /// 出厂默认：空格上滑上屏候选译文、回车上滑插入换行、删除键下滑撤销，其余键、其余方向都是「无」。
   /// 回车上滑默认换行是为了聊天输入框（回车被宿主当发送）里也有稳定的换行出口；用户可另行改绑。
   static func defaultBinding(key: BottomKeySwipeKey,
                              direction: KeyboardLayoutPreference.SwipeDirection) -> LetterSwipeBinding {
     if key == .space && direction == .up { return LetterSwipeBinding(action: .commitTranslation) }
     if key == .enter && direction == .up { return LetterSwipeBinding(action: .newline) }
+    if key == .backspace && direction == .down { return LetterSwipeBinding(action: .undo) }
     return .none
   }
 
@@ -1017,7 +1021,7 @@ enum BottomKeySwipePreference {
   }
 
   /// 写入一条配置；`binding` 为 nil 时删掉这一条，回到出厂默认。
-  /// 空格上滑的「无」要照原样存下去才压得住默认的「上屏译文」，不能当成没配过。
+  /// 空格上滑、删除键下滑的「无」要照原样存下去才压得住出厂默认，不能当成没配过。
   static func set(_ binding: LetterSwipeBinding?, key: BottomKeySwipeKey,
                   direction: KeyboardLayoutPreference.SwipeDirection) {
     var table = all

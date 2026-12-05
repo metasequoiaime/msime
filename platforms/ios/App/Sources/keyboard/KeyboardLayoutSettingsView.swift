@@ -564,11 +564,11 @@ struct KeyboardLayoutSettingsView: View {
     }
   }
 
-  /// 底行按键的上下滑：与字母键同一套判定，但默认几乎都是「无」，只有空格上滑上屏候选译文。
-  /// 123 / ABC、⌫、地球键不在这一组：它们本来就各有上下滑或系统手势（见 `BottomKeySwipeKey` 的说明）。
+  /// 底行按键的上下滑：与字母键同一套判定，但默认几乎都是「无」；空格上滑上屏译文、回车上滑换行、删除键下滑撤销。
+  /// 123 / ABC、地球键不在这组；⌫ 的上滑清空、横滑删除仍走它自己的手势，这里只设下滑（见 `BottomKeySwipeKey` 的说明）。
   private var bottomSwipeGroup: some View {
     DesignGroup(title: "底行按键滑动",
-                info: "空格、中/英、符、表情、回车和底行标点键可以各设上滑、下滑一个动作，默认只有空格上滑上屏候选译文，其余为「无」。123 上滑打开 #+=、⌫ 上滑清空已经在键上，不在这里设置。") {
+                info: "空格、中/英、符、表情、回车、底行标点键和删除键可以各设上滑、下滑一个动作；删除键下滑默认是撤销，它的上滑清空、横滑删除仍在键上。123 上滑打开 #+=，不在这里设置。") {
       ForEach(Array(BottomKeySwipeKey.allCases.enumerated()), id: \.element) { pair in
         if pair.offset > 0 { DesignDivider() }
         Button { editingBottomKey = pair.element } label: {
@@ -581,6 +581,7 @@ struct KeyboardLayoutSettingsView: View {
   }
 
   /// 一行里的摘要：先上滑后下滑，动作写短名（「译文」「粘贴」「123」），自定义文本直接写文本。
+  /// 删除键的上滑是键上自带的清空，不在表里配置，摘要照实写。
   private func bottomSwipeSummary(_ key: BottomKeySwipeKey) -> String {
     _ = bottomSwipeRevision
     func face(_ direction: KeyboardLayoutPreference.SwipeDirection) -> String {
@@ -589,6 +590,7 @@ struct KeyboardLayoutSettingsView: View {
       if binding.action == .text { return binding.trimmedText }
       return binding.action.shortTitle()
     }
+    if key == .backspace { return "上滑 清空 · 下滑 \(face(.down))" }
     return "上滑 \(face(.up)) · 下滑 \(face(.down))"
   }
 
@@ -1116,18 +1118,22 @@ private struct BottomKeySwipeEditorSheet: View {
       ScrollView {
         VStack(spacing: 24) {
           DesignGroup(title: key.title,
-                      info: "两个方向各一个动作，选「无」表示这个方向不接。纵向滑动要明显强于横向才算，左右移动光标照常。") {
-            DesignSelectRow(title: "上滑", options: options, selection: $up.action,
-                            sheetTitle: "上滑动作", identifier: "bottomSwipeUpPicker",
-                            onSelect: { action in
-                              up.action = action
-                              BottomKeySwipePreference.set(up, key: key, direction: .up)
-                            })
-            if up.action == .text {
+                      info: key == .backspace
+                        ? "删除键下滑默认是撤销，选「无」就不接。上滑清空、横滑删除仍走键上原有的手势。纵向滑动要明显强于横向才算。"
+                        : "两个方向各一个动作，选「无」表示这个方向不接。纵向滑动要明显强于横向才算，左右移动光标照常。") {
+            if key != .backspace {
+              DesignSelectRow(title: "上滑", options: options, selection: $up.action,
+                              sheetTitle: "上滑动作", identifier: "bottomSwipeUpPicker",
+                              onSelect: { action in
+                                up.action = action
+                                BottomKeySwipePreference.set(up, key: key, direction: .up)
+                              })
+              if up.action == .text {
+                DesignDivider()
+                textField($up, direction: .up)
+              }
               DesignDivider()
-              textField($up, direction: .up)
             }
-            DesignDivider()
             DesignSelectRow(title: "下滑", options: options, selection: $down.action,
                             sheetTitle: "下滑动作", identifier: "bottomSwipeDownPicker",
                             onSelect: { action in
