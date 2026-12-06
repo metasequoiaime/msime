@@ -425,7 +425,7 @@ impl QuanpinDictionary {
         fuzzy: FuzzyPinyinOptions,
         keep: impl FnMut(&WordItem, bool) -> bool,
     ) -> Vec<WordItem> {
-        self.query_filtered_rows_with_autocorrect_filter(raw, segmentation, fuzzy, false, keep)
+        self.query_filtered_rows_with_autocorrect_filter(raw, segmentation, fuzzy, true, keep)
     }
 
     fn query_filtered_rows_with_autocorrect_filter(
@@ -500,9 +500,9 @@ impl QuanpinDictionary {
         fuzzy: FuzzyPinyinOptions,
         mut keep: impl FnMut(&str, &str, &str, bool) -> bool,
     ) -> Vec<WordItem> {
-        let mut rows = self.query(raw, segmentation, 0, fuzzy);
-        rows.retain(|row| keep(&row.word, &row.pinyin, &row.canonical_pinyin, row.fuzzy));
-        rows
+        self.query_filtered_rows(raw, segmentation, fuzzy, |row, _| {
+            keep(&row.word, &row.pinyin, &row.canonical_pinyin, row.fuzzy)
+        })
     }
 
     /// 个人上下文模型的只读视图（与同一份用户日志上的输入会话共用）。九键查一次简拼时取一次，按 `PersonalNgram::word_count` 把用户用过的简拼词排到前面（#6185）；拿着它时不要记录新的使用，记录要写锁。
