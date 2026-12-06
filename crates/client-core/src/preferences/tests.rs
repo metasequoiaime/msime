@@ -1027,7 +1027,7 @@ fn nine_key_flick_threshold_defaults_round_trip_and_validates() {
         .unwrap()
         .get("touch_nine_key_flick_threshold")
         .is_none());
-    for value in [14, 26, 48] {
+    for value in [14, 26, 48, 64] {
         let configured = Preferences {
             touch_nine_key_flick_threshold: value,
             ..Preferences::default()
@@ -1039,7 +1039,7 @@ fn nine_key_flick_threshold_defaults_round_trip_and_validates() {
         );
         assert!(configured.validate().is_ok());
     }
-    for value in [13, 15, 49] {
+    for value in [13, 15, 65] {
         let configured = Preferences {
             touch_nine_key_flick_threshold: value,
             ..Preferences::default()

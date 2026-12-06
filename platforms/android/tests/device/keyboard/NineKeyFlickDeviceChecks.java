@@ -89,9 +89,9 @@ final class NineKeyFlickDeviceChecks {
             expected += "a";
             expect();
             t.stage = "maximum threshold preserves a short tap";
-            t.putSharedPreference("touch_nine_key_flick_threshold", 48);
+            t.putSharedPreference("touch_nine_key_flick_threshold", 64);
             SystemClock.sleep(1300);
-            gesture("ABC", 0, -20, false);
+            gesture("ABC", 0, -60, false);
             t.await(t.described("编辑拼写"));
             t.tap(t.key("⌫"));
             expect();

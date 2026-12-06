@@ -35,7 +35,7 @@ enum KeyboardLayoutPreference {
   static let nineKeyFlickThresholdDocumentKey = "touch_nine_key_flick_threshold"
   static let nineKeyFlickThresholdKey = "keyboard.gesture.nineKeyFlickThreshold"
   static let nineKeyFlickThresholdDefault: Double = 24
-  static let nineKeyFlickThresholdRange: ClosedRange<Double> = 14...48
+  static let nineKeyFlickThresholdRange: ClosedRange<Double> = 14...64
   static let nineKeyFlickThresholdStep: Double = 2
   static var nineKeyFlickThreshold: Double {
     get { spacing(key: nineKeyFlickThresholdKey, fallback: nineKeyFlickThresholdDefault, range: nineKeyFlickThresholdRange) }

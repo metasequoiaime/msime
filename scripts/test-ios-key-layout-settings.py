@@ -312,7 +312,7 @@ class NineKeyFlickSettingsContract(unittest.TestCase):
         source = (ROOT / "platforms/ios/SharedUI/preferences/KeyboardLayoutPreference.swift").read_text()
         self.assertIn('static let nineKeyFlickThresholdDocumentKey = "touch_nine_key_flick_threshold"', source)
         self.assertIn('static let nineKeyFlickThresholdDefault: Double = 24', source)
-        self.assertIn('static let nineKeyFlickThresholdRange: ClosedRange<Double> = 14...48', source)
+        self.assertIn('static let nineKeyFlickThresholdRange: ClosedRange<Double> = 14...64', source)
         self.assertIn('static let nineKeyFlickThresholdStep: Double = 2', source)
         self.assertIn('static func saveNineKeyFlickThreshold(', source)
 
