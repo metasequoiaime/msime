@@ -144,6 +144,8 @@ public final class AndroidLocalSettings {
     public static final String SYMBOL_CATEGORY_ORDER = "platform.android.symbol_category_order";
     /** 中文工具栏上的「随」入口，默认不显示；这里只保存入口可见性，运行时随机开关不持久化。 */
     public static final String TOOLBAR_RANDOM_DIGITS = "platform.android.toolbar_random_digits";
+    /** 工具栏上的「本地输入」入口，默认关闭，可在工具栏设置中打开。 */
+    public static final String TOOLBAR_LOCAL_INPUT = "platform.android.toolbar_local_input";
     /** 工具栏上的「文本编辑」按钮（#6351），点按开关文本编辑面板，默认不显示；同步字段表里没有这个键，先只在本机。 */
     public static final String TOOLBAR_TEXT_EDIT = "platform.android.toolbar_text_edit";
     /** 工具栏排序里的「收起键盘」按钮，默认关闭；默认右侧常驻位仍保留它。 */
@@ -310,6 +312,7 @@ public final class AndroidLocalSettings {
         bool(TOOLBAR_FLOATING, false, false);
         bool(TOOLBAR_TEXT_EDIT, false, false);
         bool(TOOLBAR_RANDOM_DIGITS, false, false);
+        bool(TOOLBAR_LOCAL_INPUT, false, false);
         text(TOOLBAR_ORDER, ToolbarOrderPolicy.format(ToolbarOrderPolicy.DEFAULT_ORDER), false,
             ToolbarOrderPolicy::normalize);
         choice(TOOLBAR_PINNED, ToolbarPinnedPolicy.DEFAULT.id, false, ToolbarPinnedPolicy.choices());

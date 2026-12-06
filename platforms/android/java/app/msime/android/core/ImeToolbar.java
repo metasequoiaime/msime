@@ -72,7 +72,7 @@ final class ImeToolbar {
         shortcutButtons = new Button[] {s.emojiShortcutButton, s.phraseShortcutButton,
             s.clipboardShortcutButton, s.skinButton, s.schemeButton, s.floatingShortcutButton,
             s.textEditShortcutButton, s.undoShortcutButton, s.redoShortcutButton, s.voiceShortcutButton,
-            s.randomDigitsShortcutButton, dismissButton};
+            s.randomDigitsShortcutButton, s.localInputShortcutButton, dismissButton};
         for (Button button : shortcutButtons) bindEditor(button);
         s.imeTextEditPanel.bindShortcut(s.textEditShortcutButton);
         for (Button button : new Button[] {s.moreButton, s.symbolShortcutButton}) {
@@ -298,6 +298,7 @@ final class ImeToolbar {
             case REDO -> s.redoShortcutButton;
             case VOICE -> s.voiceShortcutButton;
             case RANDOM_DIGITS -> s.randomDigitsShortcutButton;
+            case LOCAL_INPUT -> s.localInputShortcutButton;
             case DISMISS -> s.dismissShortcutButton;
         };
     }

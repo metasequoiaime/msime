@@ -149,6 +149,7 @@ public final class KeyboardShortcutButton extends KeyboardPressButton {
                 glyph.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
                 canvas.drawText(icon == KeyboardShortcutIconPolicy.Icon.SYMBOL ? "符" : "随", 50f, 75f, glyph);
             }
+            case LOCAL_INPUT -> KeyboardIconPaths.draw(canvas, paint, KeyboardIconPaths.Icon.LOCAL_INPUT, 38f, 38f, 24f, color);
             case UNDO, REDO -> {
                 if (icon == KeyboardShortcutIconPolicy.Icon.REDO) {
                     canvas.translate(100f, 0f);
@@ -189,6 +190,7 @@ public final class KeyboardShortcutButton extends KeyboardPressButton {
             case FLOATING -> KeyboardIconPaths.Icon.TOOLBAR_FLOATING;
             // 和功能面板「文本编辑」磁贴同一个图标，用户在两处认得出是同一个面板。
             case TEXT_EDIT -> KeyboardIconPaths.Icon.TEXT_EDIT;
+            case LOCAL_INPUT -> KeyboardIconPaths.Icon.LOCAL_INPUT;
             case DISMISS, SETTINGS, REPLY, VOICE, GLOBE, BOOKMARK, UNDO, REDO, SYMBOL, RANDOM_DIGITS ->
                 KeyboardIconPaths.Icon.TOOLBAR_DISMISS;
         };
