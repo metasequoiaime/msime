@@ -2538,6 +2538,7 @@ fn filter_disabled_autocorrect_candidates(
     if autocorrect_types == 0 && fuzzy_rules == 0 {
         if raw.is_empty()
             || raw.contains('\'')
+            || is_complete_pinyin_input(raw)
             || (!segmentation.is_empty() && reads_as_full_pinyin_while_typing(raw))
             || is_prefix(raw)
         {
