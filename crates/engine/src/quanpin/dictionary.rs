@@ -500,7 +500,7 @@ impl QuanpinDictionary {
         fuzzy: FuzzyPinyinOptions,
         mut keep: impl FnMut(&str, &str, &str, bool) -> bool,
     ) -> Vec<WordItem> {
-        let mut rows = self.query_with_autocorrect_filter(raw, segmentation, 0, fuzzy, false);
+        let mut rows = self.query(raw, segmentation, 0, fuzzy);
         rows.retain(|row| keep(&row.word, &row.pinyin, &row.canonical_pinyin, row.fuzzy));
         rows
     }
