@@ -7,7 +7,7 @@
 
 #include "InputControllerPhysicalKeys.h"
 
-namespace metasequoia::mac
+namespace msime::mac
 {
 enum class ControllerKeyAction
 {
@@ -147,4 +147,4 @@ constexpr ControllerKeyAction ClassifyControllerKey(
         return ControllerKeyAction::Character;
     }
 }
-} // namespace metasequoia::mac
+} // namespace msime::mac
