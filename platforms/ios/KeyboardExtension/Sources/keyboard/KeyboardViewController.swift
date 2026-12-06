@@ -119,6 +119,8 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
   private let expandCandidatesButton = UIButton()
   /// 上屏后联想时展开箭头左边的关闭键 ×（#10078 在 Android 定下的三种样式之一），显示与否看 `NextWordPredictionButtons`；点它送取消，不往文档写任何字符。
   private let closePredictionButton = UIButton()
+  /// 上滑清空正文后临时出现的撤销入口；只在这次清空的记录仍可恢复时显示。
+  private let temporaryUndoButton = UIButton()
   /// 候选词块与展开箭头之间那条 1×22 的细线。
   private let expandDivider = UIView()
   private let candidateStrip = CandidateStripRow()
@@ -445,7 +447,8 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
   /// 按住 ⌫ 上滑清空的进度（`BackspaceClearSwipe`）；没有在上滑时为 nil。手势在 `KeyboardViewController+BackspaceSwipe.swift`。
   var backspaceClear: BackspaceClearSwipe?
   /// 键盘自己记下的最近一次批量删除，供滑动撤销整段写回。单个 ⌫ 点按不记，交给宿主撤销栈。
-  private var lastUndoDeletion: KeyboardUndoDeletion?
+  fileprivate var lastUndoDeletion: KeyboardUndoDeletion?
+  fileprivate var temporaryUndoVisible = false
   /// 最近一次快照的组码和光标，横滑删组码时从这里取原码。
   private(set) var lastEditingText = ""
   private(set) var lastEditingCaret = 0
@@ -1567,6 +1570,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     super.viewWillDisappear(animated)
     // 删除记录只在本次键盘显示期间有效：收起时不带着被删文本跨输入框/跨唤起存活。
     lastUndoDeletion = nil
+    temporaryUndoVisible = false
     cloudClipboardAutoReceive.stop()
     clipboardHistoryCapture.stop()
     readAloudSpeaker.stop()
@@ -3090,12 +3094,29 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
       UIAction { [weak self] _ in self?.dismissPrediction() },
       for: .primaryActionTriggered)
 
+    var undoConfiguration = UIButton.Configuration.tinted()
+    undoConfiguration.title = "撤销"
+    undoConfiguration.contentInsets = NSDirectionalEdgeInsets(top: 5, leading: 10, bottom: 5, trailing: 10)
+    undoConfiguration.background.cornerRadius = 9
+    undoConfiguration.baseForegroundColor = KeyboardTheme.current.accent
+    undoConfiguration.titleTextAttributesTransformer = Self.fontTransformer(.body, scale: 1)
+    temporaryUndoButton.configuration = undoConfiguration
+    temporaryUndoButton.accessibilityIdentifier = "temporaryUndoButton"
+    temporaryUndoButton.accessibilityLabel = "撤销删除"
+    temporaryUndoButton.isHidden = true
+    temporaryUndoButton.widthAnchor.constraint(equalToConstant: 56).isActive = true
+    temporaryUndoButton.setContentCompressionResistancePriority(.required, for: .horizontal)
+    temporaryUndoButton.addTarget(self, action: #selector(prepareKeyFeedback), for: .touchDown)
+    temporaryUndoButton.addAction(
+      UIAction { [weak self] _ in self?.performTemporaryUndo() },
+      for: .primaryActionTriggered)
+
     preeditButton.translatesAutoresizingMaskIntoConstraints = false
     compositionRow.addSubview(preeditButton)
     let spellingStripEdges = installReadingSpellingStrip(in: compositionRow)
 
     let content = UIStackView(arrangedSubviews: [
-      candidateScrollView, diagnosticLabel,
+      candidateScrollView, temporaryUndoButton, diagnosticLabel,
       candidateEmptySpacer, expandDivider, closePredictionButton, expandCandidatesButton, exitLocalModeButton, hanjaButton,
     ])
     content.axis = .horizontal
@@ -5020,8 +5041,10 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     // 隐私模式或凭据框下不保留被删文本；与统计、剪贴板历史一样走统一的隐私门闩。
     guard !text.isEmpty, !privacyGate.suppressed else {
       lastUndoDeletion = nil
+      temporaryUndoVisible = false
       return
     }
+    temporaryUndoVisible = false
     let after = suffixAfterDelete ?? (textDocumentProxy.documentContextAfterInput ?? "")
     lastUndoDeletion = KeyboardUndoDeletion(
       text: text,
@@ -5046,6 +5069,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     guard deletion.stillMatches(before: before, after: after,
                                 document: KeyboardHostContext.documentIdentifier(for: textDocumentProxy)) else {
       lastUndoDeletion = nil
+      temporaryUndoVisible = false
       return false
     }
     session.flushPendingCharacters()
@@ -5054,6 +5078,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     // 先清记录再写回：insertSwipeText 会顺手作废旧记录，避免它自己把刚写回的内容登记成新删除。
     let restored = deletion.text
     lastUndoDeletion = nil
+    temporaryUndoVisible = false
     insertSwipeText(restored, countsAsTyping: false)
     return true
   }
@@ -9614,6 +9639,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     // 任何新的正文写入都让「最近一次删除」作废：再撤销时不该把旧文字插到新内容中间。
     // 删除本身走 deleteBackward，不经过这里，所以删除的新记录不会被这一步清掉。
     lastUndoDeletion = nil
+    temporaryUndoVisible = false
     let cursor = cursorSuffix.flatMap { suffix -> Int? in
       guard !suffix.isEmpty, text.utf16.suffix(suffix.utf16.count).elementsEqual(suffix.utf16) else { return nil }
       return text.utf16.count - suffix.utf16.count
@@ -9812,6 +9838,9 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
   }
 
   func deleteOwnBackward() {
+    // 新的删除会替换上一条批量删除记录，临时按钮不能带着旧上下文继续显示。
+    lastUndoDeletion = nil
+    temporaryUndoVisible = false
     showInlineComposition("")
     textDocumentProxy.deleteBackward()
     noteOwnEdit()
@@ -9959,6 +9988,21 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
   // A diagnostic means the key was handled but something behind it failed, so input keeps working
   // and the message is transient. It replaces the candidate strip, which is empty in exactly the
   // cases that produce one, and clears itself on the next key or after a few seconds.
+  private func performTemporaryUndo() {
+    guard temporaryUndoVisible else { return }
+    playInputClick()
+    temporaryUndoVisible = false
+    performHistoryAction(redoing: false)
+    renderCandidateStrip()
+  }
+
+  /// 上滑清空成功后显示候选栏里的临时撤销按钮；记录无效时不制造一个点了没有作用的入口。
+  func showTemporaryUndoIfPossible() {
+    let toolbar = TouchToolbarPreference(in: session.sharedPreferences)
+    temporaryUndoVisible = !toolbar.undo && lastUndoDeletion?.isValid == true && !hasComposition
+    renderCandidateStrip()
+  }
+
   private func showDiagnostic(_ diagnostic: String?) {
     diagnosticDismissTimer?.invalidate()
     diagnosticDismissTimer = nil
@@ -10059,7 +10103,10 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
   private func renderCandidateStrip() {
     exitLocalModeButton.isHidden = !isInLocalMode
     updateHanjaButton()
-    let showsCandidates = isInLocalMode || !visiblePreedit.isEmpty || !visibleCandidates.isEmpty || visibleDiagnostic != nil
+    let showsTemporaryUndo = temporaryUndoVisible
+      && !TouchToolbarPreference(in: session.sharedPreferences).undo
+      && lastUndoDeletion?.isValid == true && !hasComposition
+    let showsCandidates = isInLocalMode || !visiblePreedit.isEmpty || !visibleCandidates.isEmpty || visibleDiagnostic != nil || showsTemporaryUndo
     stripShowsCandidates = showsCandidates
     compositionContainer?.backgroundColor = currentStripBackground(KeyboardTheme.current)
     // 工具栏内容可以隐藏，但 iOS 键盘扩展不能在组字开始和结束时改变顶栏高度；否则 UIKit 会重排键盘，表现为键盘抖动，严重时还会重新选择输入法。
@@ -10067,6 +10114,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     compositionContainer?.canvasVisible = showsCandidates && candidateCanvasActive
     readingRow.isHidden = !showsCandidates
     candidateContent?.isHidden = !showsCandidates
+    temporaryUndoButton.isHidden = !showsTemporaryUndo
     // 系统样式的面板盖着这一行时把内容清空：面板不铺底色，透出的就是这一行原来的底色，展开前后背景一致。
     setCompositionRowContentHidden(panelCoversCompositionRow && candidatePanel != nil)
     updatePreeditButton()
@@ -10145,7 +10193,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     diagnosticLabel.accessibilityLabel = visibleDiagnostic.map { "提示：\($0)" }
     diagnosticLabel.isHidden = visibleDiagnostic == nil
     candidateScrollView.isHidden = visibleCandidates.isEmpty || visibleDiagnostic != nil
-    candidateEmptySpacer.isHidden = !visibleCandidates.isEmpty || visibleDiagnostic != nil
+    candidateEmptySpacer.isHidden = !visibleCandidates.isEmpty || visibleDiagnostic != nil || showsTemporaryUndo
     if candidateCanvasSkin != nil { updateCandidateCanvasMetrics() }
     refreshGlossCard()
   }
@@ -12319,6 +12367,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     preeditButton.configuration?.baseForegroundColor = candidatePalette?.preeditText ?? candidatePalette?.secondary ?? skin.secondary
     expandCandidatesButton.configuration?.baseForegroundColor = candidatePalette?.text ?? skin.keyForeground
     closePredictionButton.configuration?.baseForegroundColor = candidatePalette?.text ?? skin.keyForeground
+    temporaryUndoButton.configuration?.baseForegroundColor = candidatePalette?.accent ?? skin.accent
     renderCandidateStrip()
   }
 
