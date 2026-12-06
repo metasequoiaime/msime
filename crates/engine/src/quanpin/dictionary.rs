@@ -2539,13 +2539,16 @@ fn filter_disabled_autocorrect_candidates(
             if item.pinyin == alias_key {
                 return true;
             }
+            if !segmentation.is_empty()
+                && !segmentation.contains('\'')
+                && item.pinyin == segmentation
+            {
+                return true;
+            }
             if correction_key.as_deref() == Some(item.pinyin.as_str()) {
                 return false;
             }
             item.corrected_from.is_empty()
-                || (!segmentation.is_empty()
-                    && !segmentation.contains('\'')
-                    && item.pinyin == segmentation)
         });
     }
 }
