@@ -433,7 +433,8 @@ fn autocorrect_switch_matrix() {
 
 #[test]
 fn correction_aliases_are_disabled_with_all_autocorrect_switches_off() {
-    let fixture = Fixture::new()
+    let mut fixture = Fixture::new();
+    fixture
         .insert("si'tong", "斯通", 100)
         .insert("xi'tong", "系统", 100);
     let mut dictionary = QuanpinDictionary::new(&fixture.paths);
