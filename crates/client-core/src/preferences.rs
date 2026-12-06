@@ -7013,7 +7013,9 @@ impl PreferencesStore {
             preferences.touch_nine_key_swipe_digits = nine_key_swipe_digits;
         }
         if let Some(threshold) = nine_key_flick_threshold.filter(|value| {
-            TOUCH_NINE_KEY_FLICK_THRESHOLD_RANGE.contains(value)
+            // 这里读取的是 Android 旧本机设置，旧版本上限仍是 48。
+            // 新共享字段虽然已经扩大到 64，不能把新范围倒灌到旧值迁移。
+            (14..=48).contains(value)
                 && (value - TOUCH_NINE_KEY_FLICK_THRESHOLD_RANGE.start())
                     .is_multiple_of(TOUCH_NINE_KEY_FLICK_THRESHOLD_STEP)
                 && *value != TOUCH_NINE_KEY_FLICK_THRESHOLD_DEFAULT
