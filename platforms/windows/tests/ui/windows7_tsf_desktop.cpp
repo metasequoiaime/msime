@@ -341,6 +341,7 @@ int main(int count, char** arguments) {
       if (pid == editor.process.dwProcessId) ++owned_workers;
     }
     std::printf("Owned editor TIP worker count=%u\n", owned_workers);
+#if MSIME_EDITION_LANGID == 0x0804
     for (const auto key : std::string("NIHAO")) press(editor.window, static_cast<WORD>(key));
     wait_for([] {
       const auto candidate = FindWindowW(L"MSIME.Client.Preview.Candidates" MSIME_EDITION_NAME_SUFFIX, nullptr);
@@ -351,6 +352,15 @@ int main(int count, char** arguments) {
     require(profile.restore(), "Cannot restore the original desktop input profile");
     std::printf("PASS %u-bit %s: registered TIP, real keys, visible candidates and Chinese commit\n",
                 static_cast<unsigned>(sizeof(void*) * 8), owned_editor ? "owned editor" : "system Notepad");
+#else
+    // 日语、越南语和藏文版本没有全拼候选列表，改用本版本的单个字母路径核对实际提交。
+    press(editor.window, static_cast<WORD>('A'));
+    press(editor.window, VK_SPACE);
+    wait_for([&] { return !editor.text().empty(); }, "TSF edition input did not commit synthetic text");
+    require(profile.restore(), "Cannot restore the original desktop input profile");
+    std::printf("PASS %u-bit %s: registered TIP, real keys and edition text commit\n",
+                static_cast<unsigned>(sizeof(void*) * 8), owned_editor ? "owned editor" : "system Notepad");
+#endif
     return 0;
   } catch (const std::exception& error) {
     std::fprintf(stderr, "%s\n", error.what()); return 1;
