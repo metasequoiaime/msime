@@ -2537,7 +2537,7 @@ fn filter_disabled_autocorrect_candidates(
         let correction_key = first_correction_cut(raw).map(|cut| join_segments(&cut));
         let correction_active = correction_key
             .as_deref()
-            .is_some_and(|key| !folded_reading_equal(key, raw));
+            .is_some_and(|key| fold_reading(key) != fold_reading(raw));
         if !correction_active {
             return;
         }
