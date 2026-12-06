@@ -916,8 +916,11 @@ impl HostCapabilities {
             music: platform.is_desktop(),
             // macOS 画火花、卡片闪光和连击徽标（TypingEffectPanel.mm）；Windows 画同样的东西，火花在候选窗旁的光标浮层里（TypingEffectOverlay.cpp），卡片闪光和 Power Mode 的抖动在 CandidateWindow.cpp；两个 Linux 宿主在候选栏的辅助行里显示连击数（KeySound.h）；HarmonyOS 在 KeyboardView 上画闪光和连击徽标。Linux 不画任何样式，只显示计数，设置页自己在那里藏起样式控件（`showTypingEffectStyles`）。HarmonyOS 仍在自己的设置投影里按设备形态收窄；Android 和 iOS 都没有接入。
             typing_effects: platform.is_desktop() || platform == HostPlatform::Harmony,
-            // macOS（`InputController.mm` 的 `syncCapsLock`）和 Linux 的两个宿主（IBus 的 `sync_caps_lock`、Fcitx5 的 `syncSessionCapsLock`，都从按键事件带的锁定状态读）报告大写锁定。Windows 的宿主和带实体键盘的移动端接上同一个调用后在这里加上自己。
-            caps_lock_punctuation: matches!(platform, HostPlatform::Macos | HostPlatform::Linux),
+            // macOS（`InputController.mm` 的 `syncCapsLock`）、Linux 的两个宿主（IBus 的 `sync_caps_lock`、Fcitx5 的 `syncSessionCapsLock`）和 Windows Server 都从按键事件带的锁定状态报告大写锁定。
+            caps_lock_punctuation: matches!(
+                platform,
+                HostPlatform::Macos | HostPlatform::Linux | HostPlatform::Windows
+            ),
             // 三个桌面宿主都在自己的按键路径上分辨 Caps Lock 的轻点和长按：macOS 用 IOKit 撤回大写锁定，Windows 用 SendInput 再按一次，Linux 在 X11 会话里用 XKB 撤回（Wayland 会话里由合成器持有锁定状态，宿主撤不回，那里轻点照常是大写锁定）。
             caps_lock_language_switch: platform.is_desktop(),
             shift_letter_entry_switch: platform.is_desktop(),

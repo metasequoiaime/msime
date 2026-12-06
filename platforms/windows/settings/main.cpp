@@ -15740,16 +15740,20 @@ private:
     bool_row(punctuation, 0xE943, L"成对标点自动补全",
              L"输入左侧符号时自动补全右侧符号，并将光标置于中间",
              L"paired_punctuation", false);
-    // 「更多选项」：方头括号样式、智能标点总开关和它的四个细分开关。细分开关只在智能标点打开时才起作用，所以总开关关着时变灰，值不动。搜索落在其中任何一行时展开。Windows 没有「大写锁定时使用英文标点」一行（HostCapabilities 的 caps_lock_punctuation 只在 macOS 为真）。
+    // 「更多选项」：方头括号样式、智能标点总开关和它的四个细分开关，以及大写锁定时使用英文标点。细分开关只在智能标点打开时才起作用，所以总开关关着时变灰，值不动。搜索落在其中任何一行时展开。
     auto rows = add_fold(
         punctuation, L"更多选项",
-        punctuation_more_open_ || focus_row_ == L"方头括号样式" || focus_row_ == L"保留英文的标点" ||
+        punctuation_more_open_ || focus_row_ == L"方头括号样式" || focus_row_ == L"大写锁定时使用英文标点" ||
+            focus_row_ == L"保留英文的标点" ||
             focus_row_ == L"智能标点" ||
             focus_row_ == L"重复标点转中文" || focus_row_ == L"中文标点后按空格转换" ||
             focus_row_ == L"数字后直出" || focus_row_ == L"字母后直出",
         [this](bool expanded) { punctuation_more_open_ = expanded; });
     select_row(rows, 0xE8C1, L"方头括号样式", L"中文标点下 [ ] 键输出的括号",
                L"bracket_style", {{L"solid", L"实心 【 】"}, {L"hollow", L"空心 〖 〗"}}, L"solid");
+    bool_row(rows, 0xE8EE, L"大写锁定时使用英文标点",
+             L"大写锁定打开时，中文模式下没有组字的标点按英文标点输出",
+             L"caps_lock_ascii_punctuation", false);
     // 保留英文的标点（#11890）：21 个键各一个复选框，规则在 PunctuationSettings.h，与 iOS、Android 相同。
     {
       const auto stored = document_.Strings(ps::preserve_english_key);
