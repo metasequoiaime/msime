@@ -402,12 +402,7 @@ impl QuanpinDictionary {
             &self.alternative_segmentations,
         );
         if suppress_disabled_autocorrect {
-            filter_disabled_autocorrect_candidates(
-                &mut result,
-                segmentation,
-                autocorrect_types,
-                fuzzy.rules,
-            );
+            filter_disabled_autocorrect_candidates(&mut result, autocorrect_types, fuzzy.rules);
         }
         if self.corrected_rows_deferred {
             defer_corrected_rows(&mut result, self.first_page_rows.get());
@@ -2524,11 +2519,10 @@ fn defer_corrected_rows(result: &mut [WordItem], first_page_rows: usize) {
 /// 纠错关闭时，纠错读法的候选不能混入公开结果。切分缓存仍保留完整的纠错主读法，避免同一输入因开关不同而互相污染缓存；标记完成后按结果行局部过滤。
 fn filter_disabled_autocorrect_candidates(
     result: &mut Vec<WordItem>,
-    segmentation: &str,
     autocorrect_types: u32,
     fuzzy_rules: u32,
 ) {
-    if autocorrect_types == 0 && segmentation.is_empty() && fuzzy_rules == 0 {
+    if autocorrect_types == 0 && fuzzy_rules == 0 {
         result.retain(|item| item.corrected_from.is_empty());
     }
 }
