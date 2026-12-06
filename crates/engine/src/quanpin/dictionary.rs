@@ -359,6 +359,17 @@ impl QuanpinDictionary {
         autocorrect_types: u32,
         fuzzy: FuzzyPinyinOptions,
     ) -> Vec<WordItem> {
+        self.query_with_autocorrect_filter(raw, segmentation, autocorrect_types, fuzzy, true)
+    }
+
+    fn query_with_autocorrect_filter(
+        &mut self,
+        raw: &str,
+        segmentation: &str,
+        autocorrect_types: u32,
+        fuzzy: FuzzyPinyinOptions,
+        suppress_disabled_autocorrect: bool,
+    ) -> Vec<WordItem> {
         let mut result = self.query_exact(raw, segmentation, autocorrect_types);
         if fuzzy.rules != 0 && !raw.is_empty() {
             // Fuzzy rows are merged here, not in `query_exact`, so the ordinary cache slots stay free of preference-specific rows. The split is of the request's own segmentation, not the normalised one, so a typed `lue` expands under `lue` (quanpin.md §6).
@@ -390,12 +401,14 @@ impl QuanpinDictionary {
             &self.pinyin_segmentation,
             &self.alternative_segmentations,
         );
-        filter_disabled_autocorrect_candidates(
-            &mut result,
-            segmentation,
-            autocorrect_types,
-            fuzzy.rules,
-        );
+        if suppress_disabled_autocorrect {
+            filter_disabled_autocorrect_candidates(
+                &mut result,
+                segmentation,
+                autocorrect_types,
+                fuzzy.rules,
+            );
+        }
         if self.corrected_rows_deferred {
             defer_corrected_rows(&mut result, self.first_page_rows.get());
         }
@@ -410,9 +423,26 @@ impl QuanpinDictionary {
         fuzzy: FuzzyPinyinOptions,
         mut keep: impl FnMut(&WordItem, bool) -> bool,
     ) -> Vec<WordItem> {
+        self.query_filtered_rows_with_autocorrect_filter(raw, segmentation, fuzzy, true, keep)
+    }
+
+    fn query_filtered_rows_with_autocorrect_filter(
+        &mut self,
+        raw: &str,
+        segmentation: &str,
+        fuzzy: FuzzyPinyinOptions,
+        suppress_disabled_autocorrect: bool,
+        mut keep: impl FnMut(&WordItem, bool) -> bool,
+    ) -> Vec<WordItem> {
         if fuzzy.rules != 0 {
             // 模糊合并的去重和站位必须先完成，避免被筛掉的词让另一条同文行复活。
-            let mut rows = self.query(raw, segmentation, 0, fuzzy);
+            let mut rows = self.query_with_autocorrect_filter(
+                raw,
+                segmentation,
+                0,
+                fuzzy,
+                suppress_disabled_autocorrect,
+            );
             rows.retain(|row| keep(row, false));
             return rows;
         }
@@ -453,6 +483,9 @@ impl QuanpinDictionary {
             &self.pinyin_segmentation,
             &self.alternative_segmentations,
         );
+        if suppress_disabled_autocorrect {
+            filter_disabled_autocorrect_candidates(&mut result, segmentation, 0, fuzzy.rules);
+        }
         result
     }
 
@@ -465,9 +498,13 @@ impl QuanpinDictionary {
         fuzzy: FuzzyPinyinOptions,
         mut keep: impl FnMut(&str, &str, &str, bool) -> bool,
     ) -> Vec<WordItem> {
-        self.query_filtered_rows(raw, segmentation, fuzzy, |row, _| {
-            keep(&row.word, &row.pinyin, &row.canonical_pinyin, row.fuzzy)
-        })
+        self.query_filtered_rows_with_autocorrect_filter(
+            raw,
+            segmentation,
+            fuzzy,
+            false,
+            |row, _| keep(&row.word, &row.pinyin, &row.canonical_pinyin, row.fuzzy),
+        )
     }
 
     /// 个人上下文模型的只读视图（与同一份用户日志上的输入会话共用）。九键查一次简拼时取一次，按 `PersonalNgram::word_count` 把用户用过的简拼词排到前面（#6185）；拿着它时不要记录新的使用，记录要写锁。
