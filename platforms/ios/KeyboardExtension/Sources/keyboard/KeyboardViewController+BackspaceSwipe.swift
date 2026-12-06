@@ -104,7 +104,10 @@ extension KeyboardViewController {
       render(session.cancel())
       return
     }
+    lastUndoDeletion = nil
+    temporaryUndoVisible = false
     clearDocumentBeforeCursor()
+    showTemporaryUndoIfPossible()
     if !isChineseMode { refreshEnglishSuggestions() }
   }
 
