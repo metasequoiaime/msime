@@ -10,6 +10,10 @@ Status: implemented
 
 `qp_missing_final_g` 场景显式设置 `autocorrect_types: 3`，继续覆盖默认两类纠错开启时的主切分和标记行为。`bridge_correction_matrix_mask_0` 明确覆盖 `autocorrect_types: 0`，其中 `sahnghao` 的自动纠错候选为空。该差异是关闭纠错后的预期行为，不修改缓存、投影或测试前置条件。
 
+## Consequences
+
+纠错开启的缺尾字母场景继续保留原有候选，纠错掩码为零的场景不再展示自动纠错候选。golden 文件分别固定两种开关状态，避免默认值变化再次模糊测试含义。
+
 ## Verification
 
 CI 负责运行全量引擎单测和 golden。提交前只执行 JSON 解析、格式检查和 `git diff --check`，本机磁盘空间不足以启动完整 Rust 构建。
