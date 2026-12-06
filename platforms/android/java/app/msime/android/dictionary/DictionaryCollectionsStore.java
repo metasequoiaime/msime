@@ -79,6 +79,9 @@ public final class DictionaryCollectionsStore {
     /** 一页词条。 */
     public record WordPage(List<Word> words, boolean hasMore) {}
 
+    /** 一个命名词库的一页词条。 */
+    public record CollectionWordPage(String id, String name, int page, int pageCount, List<Word> words) {}
+
     /** 一个导入来源：client-services 的格式名、展示文字和文件选择器用的 MIME 类型。 */
     public record ImportSource(String format, String label, String[] mimeTypes) {}
 
@@ -106,6 +109,18 @@ public final class DictionaryCollectionsStore {
         try {
             return collections(context, action("flush"), false);
         } catch (JSONException error) {
+            return Result.failed(failureMessage(""));
+        }
+    }
+
+    /** 读取命名词库的一页词条；只读，不触发词库同步。 */
+    public static Result<CollectionWordPage> collectionWords(Context context, String id, int page) {
+        if (id == null || id.isEmpty() || page < 0) return Result.failed(failureMessage("collections_not_found"));
+        try {
+            JSONObject value = collectionValue(context, action("list_words").put("id", id).put("page", page));
+            CollectionWordPage pageValue = parseCollectionWordPageResponse(value);
+            return pageValue == null ? Result.failed(failureMessage("")) : Result.of(pageValue);
+        } catch (JSONException | RuntimeException | LinkageError error) {
             return Result.failed(failureMessage(""));
         }
     }
@@ -740,6 +755,35 @@ public final class DictionaryCollectionsStore {
         return new WordPage(ListPolicy.copyOrEmpty(words), JsonPolicy.strictTrue(value.opt("has_more")));
     }
 
+    /** 解析命名词库分页返回的词条。 */
+    private static CollectionWordPage parseCollectionWordPage(JSONObject value) {
+        if (value == null) return null;
+        String collectionId = JsonPolicy.strictString(value.opt("id"));
+        String name = JsonPolicy.strictString(value.opt("name"));
+        Integer currentPage = JsonPolicy.nonNegativeInteger(value.opt("page"));
+        Integer pageCount = JsonPolicy.nonNegativeInteger(value.opt("page_count"));
+        JSONArray raw = value.optJSONArray("entries");
+        if (collectionId == null || name == null || currentPage == null || pageCount == null || raw == null) return null;
+        List<Word> words = new ArrayList<>(raw.length());
+        for (int index = 0; index < raw.length(); index++) {
+            JSONObject item = raw.optJSONObject(index);
+            if (item == null) return null;
+            String kind = JsonPolicy.strictString(item.opt("kind"));
+            String key = JsonPolicy.strictString(item.opt("key"));
+            String word = JsonPolicy.strictString(item.opt("value"));
+            Long weight = JsonPolicy.strictLong(item.opt("weight"));
+            if (kind == null || key == null || word == null || weight == null) return null;
+            words.add(new Word(kind, key, word, weight, "user"));
+        }
+        return new CollectionWordPage(collectionId, name, currentPage, pageCount,
+            ListPolicy.copyOrEmpty(words));
+    }
+
+    /** 解析集合接口的整份返回，词条分页位于 `word_page` 字段。 */
+    private static CollectionWordPage parseCollectionWordPageResponse(JSONObject value) {
+        return parseCollectionWordPage(value == null ? null : value.optJSONObject("word_page"));
+    }
+
     private static Result<View> collections(Context context, JSONObject action, boolean changesWords) {
         String options = hostOptions(context);
         if (options.isEmpty()) return Result.failed(failureMessage("unavailable"));
@@ -766,6 +810,18 @@ public final class DictionaryCollectionsStore {
                 DictionaryImportSynchronization.notice(outcome)));
         }
         return Result.of(view);
+    }
+
+    private static JSONObject collectionValue(Context context, JSONObject action) {
+        String options = hostOptions(context);
+        if (options.isEmpty()) return null;
+        try {
+            String response = NativeClient.dictionaryCollections(new JSONObject()
+                .put("options", new JSONObject(options)).put("action", action).toString());
+            return value(response);
+        } catch (JSONException | RuntimeException | LinkageError error) {
+            return null;
+        }
     }
 
     private static JSONObject dictionary(Context context, JSONObject action) throws JSONException {
