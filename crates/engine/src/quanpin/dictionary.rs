@@ -2534,9 +2534,15 @@ fn filter_disabled_autocorrect_candidates(
         let mut alias_segments = split_segments(raw);
         normalize_umlaut_aliases(&mut alias_segments);
         let alias_key = join_segments(&alias_segments);
+        let correction_key = first_correction_cut(raw).map(|cut| join_segments(&cut));
         result.retain(|item| {
+            if item.pinyin == alias_key {
+                return true;
+            }
+            if correction_key.as_deref() == Some(item.pinyin.as_str()) {
+                return false;
+            }
             item.corrected_from.is_empty()
-                || item.pinyin == alias_key
                 || (!segmentation.is_empty()
                     && !segmentation.contains('\'')
                     && item.pinyin == segmentation)
