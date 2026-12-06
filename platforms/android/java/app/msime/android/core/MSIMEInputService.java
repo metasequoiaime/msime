@@ -5893,10 +5893,10 @@ public final class MSIMEInputService extends InputMethodService {
     /** 空隙比例是不是用户显式设过，见 {@link #splitKeyboardGapExplicit}。 */
     boolean splitKeyboardGapExplicit() { return splitKeyboardGapExplicit; }
 
-    /** 分离主开关开启、大屏，且方向符合偏好时，26 键一族或韩文键盘分离（{@link SplitKeyboardPolicy#drawn}）；手机横屏另由本机开关和分离后的键宽决定（{@link SplitKeyboardPolicy#phoneDrawn}，#10440）。每次按当前窗口配置重算。 */
+    /** 分离主开关开启、大屏，且方向符合偏好时，26 键一族或韩文键盘分离（数字九宫格跟随其数字层）；手机横屏另由本机开关和分离后的键宽决定（{@link SplitKeyboardPolicy#phoneDrawn}，#10440）。每次按当前窗口配置重算。 */
     boolean splitKeyboardDrawn() {
         // 浮动键盘是一块窄面板，不分成两半。
-        if (floatingDrawn() || imeLetterRows.numberPadDrawn()) return false;
+        if (floatingDrawn()) return false;
         Configuration configuration = getResources().getConfiguration();
         boolean landscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE;
         int touchLayout = displayedTouchLayout(view);
