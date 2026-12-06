@@ -390,7 +390,12 @@ impl QuanpinDictionary {
             &self.pinyin_segmentation,
             &self.alternative_segmentations,
         );
-        filter_disabled_autocorrect_candidates(&mut result, segmentation, autocorrect_types);
+        filter_disabled_autocorrect_candidates(
+            &mut result,
+            segmentation,
+            autocorrect_types,
+            fuzzy.rules,
+        );
         if self.corrected_rows_deferred {
             defer_corrected_rows(&mut result, self.first_page_rows.get());
         }
@@ -2491,8 +2496,9 @@ fn filter_disabled_autocorrect_candidates(
     result: &mut Vec<WordItem>,
     segmentation: &str,
     autocorrect_types: u32,
+    fuzzy_rules: u32,
 ) {
-    if autocorrect_types == 0 && segmentation.is_empty() {
+    if autocorrect_types == 0 && segmentation.is_empty() && fuzzy_rules == 0 {
         result.retain(|item| item.corrected_from.is_empty());
     }
 }
