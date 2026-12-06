@@ -2531,7 +2531,7 @@ fn filter_disabled_autocorrect_candidates(
     fuzzy_rules: u32,
 ) {
     if autocorrect_types == 0 && fuzzy_rules == 0 {
-        if raw.is_empty() || raw.contains('\'') || is_complete_pinyin_input(raw) {
+        if raw.is_empty() || raw.contains('\'') || is_complete_pinyin_input(raw) || is_prefix(raw) {
             return;
         }
         let mut alias_segments = split_segments(raw);
