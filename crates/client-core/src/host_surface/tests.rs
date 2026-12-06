@@ -311,9 +311,8 @@ fn capabilities_describe_each_host() {
     assert!(linux.traditional_chinese_variants);
     assert!(HostCapabilities::for_platform(HostPlatform::Android).traditional_chinese_variants);
     assert!(!windows.traditional_chinese_variants);
-    // 只有向会话报告大写锁定的宿主提供「大写锁定时使用英文标点」，目前是 macOS 和 Linux；快捷短语能力独立按下方矩阵验证。
+    // 只有向会话报告大写锁定的宿主提供「大写锁定时使用英文标点」，目前是桌面三端；快捷短语能力独立按下方矩阵验证。
     for platform in [
-        HostPlatform::Windows,
         HostPlatform::Android,
         HostPlatform::Ios,
         HostPlatform::Harmony,
@@ -321,6 +320,7 @@ fn capabilities_describe_each_host() {
         let host = HostCapabilities::for_platform(platform);
         assert!(!host.caps_lock_punctuation);
     }
+    assert!(windows.caps_lock_punctuation);
     assert!(macos.caps_lock_punctuation && macos.quick_phrase_candidates);
     assert!(linux.caps_lock_punctuation && linux.quick_phrase_candidates);
     // 「移动光标后编辑光标后的部分」只在三个桌面宿主上提供，触屏宿主不列出它。
