@@ -2538,6 +2538,9 @@ fn filter_disabled_autocorrect_candidates(
         let correction_active = correction_key
             .as_deref()
             .is_some_and(|key| !folded_reading_equal(key, raw));
+        if !correction_active {
+            return;
+        }
         result.retain(|item| {
             if item.pinyin == alias_key {
                 return true;
