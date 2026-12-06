@@ -16,7 +16,9 @@
    "helpcodes/xiaohe_helpcode.txt": "你=ab\n拟=cd\n好=ef\n"
   }
  },
- "options": {},
+ "options": {
+  "autocorrect_types": 3
+ },
  "steps": [
   {
    "op": "type",
