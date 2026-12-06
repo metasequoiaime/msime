@@ -17,13 +17,30 @@ flags=()
 [[ "${RELEASE_LATEST:-}" == false ]] && flags+=(--latest=false)
 
 # The commit the tag names, through an annotated tag object if there is one; empty when the tag is not on the remote yet.
-tagged=$(gh api "repos/{owner}/{repo}/commits/$tag" --jq .sha 2>/dev/null || true)
+# 这个接口在找不到 ref 时返回 422 和「No commit found」。其它 API 错误都是真实的发布失败，不能误判成 tag 不匹配或 tag 不存在。
+tagged_error=$(mktemp "${TMPDIR:-/tmp}/msime-publish-tag.XXXXXX")
+release_status=$(mktemp "${TMPDIR:-/tmp}/msime-publish-release-status.XXXXXX")
+release_error=$(mktemp "${TMPDIR:-/tmp}/msime-publish-release.XXXXXX")
+trap 'rm -f "$tagged_error" "$release_status" "$release_error"' EXIT
+if ! tagged=$(gh api "repos/{owner}/{repo}/commits/$tag" --jq .sha 2>"$tagged_error"); then
+  if ! grep -qE 'No commit found|HTTP 404' "$tagged_error"; then
+    cat "$tagged_error" >&2
+    exit 1
+  fi
+  tagged=
+fi
 if [[ -n "$tagged" && "$tagged" != "$target" ]]; then
   echo "Tag $tag points at $tagged, not at $target; a release is published on the commit its tag names and the tag is never moved" >&2
   exit 1
 fi
 
-if ! gh release view "$tag" >/dev/null 2>&1; then
+if ! gh api --include --silent "repos/{owner}/{repo}/releases/tags/$tag" >"$release_status" 2>"$release_error"; then
+  status=$(sed -n 's/^HTTP\/[0-9.]* \([0-9][0-9][0-9]\).*/\1/p' "$release_status" | head -1)
+  if [[ "$status" != 404 ]]; then
+    cat "$release_error" >&2
+    cat "$release_status" >&2
+    exit 1
+  fi
   gh release create "$tag" "$@" --target "$target" --title "$title" --notes-file "$notes" ${flags[@]+"${flags[@]}"}
   exit 0
 fi
