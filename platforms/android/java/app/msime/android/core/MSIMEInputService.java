@@ -9119,7 +9119,7 @@ public final class MSIMEInputService extends InputMethodService {
                     ClipboardHistoryPolicy.rejectionFor(reason), clipboardHistory.limit()));
                 return;
             }
-            if (imePanels.clipboardPanelOpen()) imePanels.renderClipboardHistory();
+            imePanels.refreshClipboardHistoryAfterWrite();
         } catch (IllegalArgumentException | IllegalStateException | SecurityException error) {
             if (announce) notice("无法保存当前剪贴板");
         }
@@ -9366,12 +9366,15 @@ public final class MSIMEInputService extends InputMethodService {
      */
     void setClipboardItemPinned(ClipboardHistory.Item item) {
         if (clipboardHistory == null) return;
+        boolean changed = false;
         try {
             clipboardHistory.setPinned(item.text(), !item.pinned());
+            changed = true;
         } catch (IllegalStateException error) {
             notice("无法修改剪贴板历史");
         }
-        imePanels.renderClipboardHistory();
+        if (changed) imePanels.refreshClipboardHistoryAfterWrite();
+        else imePanels.renderClipboardHistory();
     }
 
     /**
@@ -9387,12 +9390,14 @@ public final class MSIMEInputService extends InputMethodService {
 
     private void removeClipboardItemAfterAuthentication(ClipboardHistory.Item item, boolean restorePanel) {
         if (clipboardHistory == null) return;
+        boolean changed = false;
         try {
-            holdClipboardUndo(clipboardHistory.removeMany(java.util.List.of(item.text())));
-            forgetCurrentClip();
+            changed = holdClipboardUndo(clipboardHistory.removeMany(java.util.List.of(item.text())));
+            if (changed) forgetCurrentClip();
         } catch (IllegalStateException error) {
             notice("无法修改剪贴板历史");
         }
+        if (changed) imePanels.refreshClipboardHistoryAfterWrite();
         renderClipboardAfterDelete(restorePanel);
     }
 
@@ -9407,6 +9412,7 @@ public final class MSIMEInputService extends InputMethodService {
         boolean restorePanel = imePanels.clipboardPanelOpen();
         authenticateClipboardDelete(() -> {
             if (removeClipboardItemsAfterAuthentication(snapshot)) {
+                imePanels.refreshClipboardHistoryAfterWrite();
                 removed.run();
                 renderClipboardAfterDelete(restorePanel);
             } else {
@@ -9499,13 +9505,15 @@ public final class MSIMEInputService extends InputMethodService {
         java.util.List<ClipboardHistory.Item> restore = clipboardUndoTexts;
         clipboardUndoTexts = null;
         main.removeCallbacks(clipboardUndoTick);
+        boolean changed = false;
         try {
             clipboardHistory.restoreMany(restore);
+            changed = true;
             notice("已撤销删除");
         } catch (IllegalStateException error) {
             notice("无法撤销剪贴板删除");
         }
-        imePanels.renderClipboardHistory();
+        if (changed) imePanels.refreshClipboardHistoryAfterWrite();
     }
 
     /**
@@ -9702,13 +9710,17 @@ public final class MSIMEInputService extends InputMethodService {
 
     private void clearClipboardHistoryAfterAuthentication() {
         // 这是用户自己要求的清空，失败要说出来，不能吞掉。
+        boolean changed = false;
         try {
-            if (clipboardHistory != null) clipboardHistory.clear();
+            if (clipboardHistory != null) {
+                clipboardHistory.clear();
+                changed = true;
+            }
             forgetCurrentClip();
         } catch (IllegalStateException error) {
             notice("无法清空剪贴板历史");
         }
-        imePanels.renderClipboardHistory();
+        if (changed) imePanels.refreshClipboardHistoryAfterWrite();
     }
 
     void toggleSoundFromMoreTools() {
