@@ -443,7 +443,7 @@ impl QuanpinDictionary {
                 segmentation,
                 0,
                 fuzzy,
-                suppress_disabled_autocorrect,
+                suppress_disabled_autocorrect || fuzzy.rules == 0,
             );
             rows.retain(|row| keep(row, false));
             return rows;
@@ -485,6 +485,9 @@ impl QuanpinDictionary {
             &self.pinyin_segmentation,
             &self.alternative_segmentations,
         );
+        if suppress_disabled_autocorrect {
+            filter_disabled_autocorrect_candidates(&mut result, raw, segmentation, 0, fuzzy.rules);
+        }
         result
     }
 
@@ -497,7 +500,7 @@ impl QuanpinDictionary {
         fuzzy: FuzzyPinyinOptions,
         mut keep: impl FnMut(&str, &str, &str, bool) -> bool,
     ) -> Vec<WordItem> {
-        let mut rows = self.query_with_autocorrect_filter(raw, segmentation, 0, fuzzy, false);
+        let mut rows = self.query_with_autocorrect_filter(raw, segmentation, 0, fuzzy, true);
         rows.retain(|row| keep(&row.word, &row.pinyin, &row.canonical_pinyin, row.fuzzy));
         rows
     }
@@ -2534,7 +2537,7 @@ fn filter_disabled_autocorrect_candidates(
     if autocorrect_types == 0 && fuzzy_rules == 0 {
         if raw.is_empty()
             || raw.contains('\'')
-            || reads_as_full_pinyin_while_typing(raw)
+            || (!segmentation.is_empty() && reads_as_full_pinyin_while_typing(raw))
             || is_prefix(raw)
         {
             return;
@@ -2559,10 +2562,13 @@ fn filter_disabled_autocorrect_candidates(
             {
                 return true;
             }
+            if !item.corrected_from.is_empty() {
+                return false;
+            }
             if correction_active && correction_key.as_deref() == Some(item.pinyin.as_str()) {
                 return false;
             }
-            item.corrected_from.is_empty()
+            true
         });
     }
 }
