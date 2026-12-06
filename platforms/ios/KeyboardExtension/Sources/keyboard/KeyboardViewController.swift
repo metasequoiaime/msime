@@ -447,8 +447,8 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
   /// 按住 ⌫ 上滑清空的进度（`BackspaceClearSwipe`）；没有在上滑时为 nil。手势在 `KeyboardViewController+BackspaceSwipe.swift`。
   var backspaceClear: BackspaceClearSwipe?
   /// 键盘自己记下的最近一次批量删除，供滑动撤销整段写回。单个 ⌫ 点按不记，交给宿主撤销栈。
-  fileprivate var lastUndoDeletion: KeyboardUndoDeletion?
-  fileprivate var temporaryUndoVisible = false
+  var lastUndoDeletion: KeyboardUndoDeletion?
+  var temporaryUndoVisible = false
   /// 最近一次快照的组码和光标，横滑删组码时从这里取原码。
   private(set) var lastEditingText = ""
   private(set) var lastEditingCaret = 0
