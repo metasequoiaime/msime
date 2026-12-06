@@ -422,6 +422,7 @@ public final class MSIMEInputService extends InputMethodService {
     Button symbolShortcutButton;
     Button voiceShortcutButton;
     Button randomDigitsShortcutButton;
+    Button localInputShortcutButton;
     Button aiPolishShortcutButton;
     Button replyShortcutButton;
     Button phraseShortcutButton;
@@ -503,6 +504,7 @@ public final class MSIMEInputService extends InputMethodService {
     boolean toolbarUndo;
     boolean toolbarRedo;
     boolean toolbarDismiss;
+    boolean toolbarLocalInput;
     /** 收起键没选为常驻、「收起键盘」开关也关着时仍必须露出来的几种状态，每次 render 更新：候选条模式里它是展开软键盘的唯一入口；「显示方式：隐藏」时长空格样式留着的那一行、面板临时露出的那一行，都靠它返回键盘。这时 {@link ImeToolbar} 把它放到右端。 */
     boolean dismissKeyForced;
     /** 浮动键盘（本地设置 FLOATING_KEYBOARD，{@link FloatingKeyboardPolicy}）与它在可移动范围里的位置（千分比）。 */
@@ -3285,6 +3287,7 @@ public final class MSIMEInputService extends InputMethodService {
         return toolbarHidden || !(toolbarEmoji || toolbarPhrase || toolbarClipboard || toolbarSkin
             || toolbarScheme || toolbarFloating || toolbarTextEdit || toolbarUndo || toolbarRedo
             || imeLayoutRows.randomDigitsKeepsToolbarRow() || touchVoiceShortcutEnabled || toolbarDismiss
+            || toolbarLocalInput
             || imeToolbar != null && imeToolbar.pinnedItem() != ToolbarOrderPolicy.Item.DISMISS);
     }
 
@@ -3340,6 +3343,7 @@ public final class MSIMEInputService extends InputMethodService {
         toolbarFloating = localSettings.bool(AndroidLocalSettings.TOOLBAR_FLOATING);
         toolbarTextEdit = localSettings.bool(AndroidLocalSettings.TOOLBAR_TEXT_EDIT);
         toolbarDismiss = localSettings.bool(AndroidLocalSettings.TOOLBAR_DISMISS);
+        toolbarLocalInput = localSettings.bool(AndroidLocalSettings.TOOLBAR_LOCAL_INPUT);
         floatingKeyboard = localSettings.bool(AndroidLocalSettings.FLOATING_KEYBOARD);
         floatingKeyboardAutoLandscape = localSettings.bool(AndroidLocalSettings.FLOATING_KEYBOARD_AUTO_LANDSCAPE);
         caretCandidates = localSettings.bool(AndroidLocalSettings.HARDWARE_CARET_CANDIDATES);
@@ -11461,6 +11465,18 @@ public final class MSIMEInputService extends InputMethodService {
             deferrablePanelToggle(ToolbarOrderPolicy.Item.SKIN,
                 imeToolbar.panelToggle(() -> skinScroll, () -> imePanels.showSkinMenu(skinButton))));
         skinButton.setContentDescription("切换键盘皮肤");
+        localInputShortcutButton = shortcutButton(controls, "本地输入",
+            KeyboardShortcutIconPolicy.Icon.LOCAL_INPUT, () -> {
+                boolean open = localInputToolsOpen;
+                closeToolbarPanels();
+                if (!open) {
+                    imePanels.showFeedbackMenu();
+                    localInputToolsOpen = true;
+                    imeFunctionPanel.renderMoreTools();
+                }
+                render();
+            });
+        localInputShortcutButton.setContentDescription("本地输入");
         layoutSettingsButton = shortcutButton(controls, "设置",
             KeyboardShortcutIconPolicy.Icon.SETTINGS, this::showLayoutSettings);
         layoutSettingsButton.setContentDescription("键盘设置");
@@ -13123,6 +13139,12 @@ public final class MSIMEInputService extends InputMethodService {
         if (redoShortcutButton != null) {
             ViewPolicy.setVisible(redoShortcutButton, toolbarItemVisible(toolbarRedo, ToolbarOrderPolicy.Item.REDO));
             ViewPolicy.setEnabled(redoShortcutButton, imeToolbar.canDispatchHistory());
+        }
+        if (localInputShortcutButton != null) {
+            ViewPolicy.setVisible(localInputShortcutButton,
+                toolbarItemVisible(toolbarLocalInput, ToolbarOrderPolicy.Item.LOCAL_INPUT));
+            ViewPolicy.setEnabled(localInputShortcutButton, supportsLocalTools());
+            ViewPolicy.setSelected(localInputShortcutButton, localInputToolsOpen);
         }
         if (textEditShortcutButton != null) {
             ViewPolicy.setVisible(textEditShortcutButton,
