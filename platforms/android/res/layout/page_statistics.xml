@@ -41,7 +41,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="10dp"
-                android:contentDescription="统计选项"
+                android:contentDescription="@string/statistics_options"
                 app:icon="@drawable/ic_statistics_menu"
                 app:iconTint="?attr/colorOnSurface" />
         </LinearLayout>
@@ -76,7 +76,7 @@
             android:layout_marginTop="20dp"
             android:drawablePadding="4dp"
             android:gravity="center"
-            android:text="统计只保存在本机，不包含输入内容"
+            android:text="@string/statistics_local_only_hint"
             android:textColor="?attr/colorOnSurfaceVariant"
             android:textSize="12sp" />
     </LinearLayout>
