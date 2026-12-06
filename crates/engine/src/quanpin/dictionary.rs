@@ -37,8 +37,7 @@ use crate::pinyin::graph::{
 };
 use crate::pinyin::jianpin::{split_initial_token_paths, QuerySource};
 use crate::pinyin::segment::{
-    cut_pinyin_by_mode, cut_pinyin_greedy, is_complete_pinyin_input, join_segments, split_segments,
-    CutMode,
+    cut_pinyin_by_mode, is_complete_pinyin_input, join_segments, split_segments, CutMode,
 };
 use crate::pinyin::syllables::{
     has_only_complete_pinyin_segments, is_intact, is_prefix, normalize_umlaut_aliases,
@@ -391,6 +390,7 @@ impl QuanpinDictionary {
             &self.pinyin_segmentation,
             &self.alternative_segmentations,
         );
+        filter_disabled_autocorrect_candidates(&mut result, autocorrect_types);
         if self.corrected_rows_deferred {
             defer_corrected_rows(&mut result, self.first_page_rows.get());
         }
@@ -448,6 +448,7 @@ impl QuanpinDictionary {
             &self.pinyin_segmentation,
             &self.alternative_segmentations,
         );
+        filter_disabled_autocorrect_candidates(&mut result, 0);
         result
     }
 
@@ -994,12 +995,7 @@ impl QuanpinDictionary {
                 types,
                 || {
                     let segments = segments.get_or_insert_with(|| {
-                        resolve_cached_segments_for_types(
-                            segmentation_cache,
-                            raw,
-                            segmentation,
-                            types,
-                        )
+                        resolve_cached_segments(segmentation_cache, raw, segmentation)
                     });
                     resolve_series_query(raw, segments, types)
                 },
@@ -1764,8 +1760,7 @@ impl QuanpinDictionary {
             segmentation,
             types,
             || {
-                let segments =
-                    resolve_cached_segments_for_types(segmentation_cache, raw, segmentation, types);
+                let segments = resolve_cached_segments(segmentation_cache, raw, segmentation);
                 resolve_series_query(raw, &segments, types)
             },
             project,
@@ -2337,21 +2332,6 @@ fn resolve_cached_segments(
     segments
 }
 
-/// 自动切分在纠错关闭时必须按字面切分，避免纠错别名绕过开关成为主读法。
-fn resolve_cached_segments_for_types(
-    cache: &mut FifoCache<String, Vec<String>>,
-    raw: &str,
-    segmentation: &str,
-    autocorrect_types: u32,
-) -> Vec<String> {
-    if !segmentation.is_empty() || autocorrect_types != 0 {
-        return resolve_cached_segments(cache, raw, segmentation);
-    }
-    let mut segments = cut_pinyin_greedy(raw, false);
-    normalize_umlaut_aliases(&mut segments);
-    segments
-}
-
 fn lookup_cached_segments(
     cache: &FifoCache<String, Vec<String>>,
     key: &str,
@@ -2505,6 +2485,13 @@ fn defer_corrected_rows(result: &mut [WordItem], first_page_rows: usize) {
     let seat = first_page_rows.min(literal);
     let moved = result.len() - literal;
     result[seat..].rotate_right(moved);
+}
+
+/// 纠错关闭时，纠错读法的候选不能混入公开结果。切分缓存仍保留完整的纠错主读法，避免同一输入因开关不同而互相污染缓存；标记完成后按结果行局部过滤。
+fn filter_disabled_autocorrect_candidates(result: &mut Vec<WordItem>, autocorrect_types: u32) {
+    if autocorrect_types == 0 {
+        result.retain(|item| item.corrected_from.is_empty());
+    }
 }
 
 fn first_correction_cut(pinyin: &str) -> Option<Vec<String>> {
