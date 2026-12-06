@@ -37,7 +37,8 @@ use crate::pinyin::graph::{
 };
 use crate::pinyin::jianpin::{split_initial_token_paths, QuerySource};
 use crate::pinyin::segment::{
-    cut_pinyin_by_mode, is_complete_pinyin_input, join_segments, split_segments, CutMode,
+    cut_pinyin_by_mode, cut_pinyin_greedy, is_complete_pinyin_input, join_segments, split_segments,
+    CutMode,
 };
 use crate::pinyin::syllables::{
     has_only_complete_pinyin_segments, is_intact, is_prefix, normalize_umlaut_aliases,
@@ -993,7 +994,12 @@ impl QuanpinDictionary {
                 types,
                 || {
                     let segments = segments.get_or_insert_with(|| {
-                        resolve_cached_segments(segmentation_cache, raw, segmentation)
+                        resolve_cached_segments_for_types(
+                            segmentation_cache,
+                            raw,
+                            segmentation,
+                            types,
+                        )
                     });
                     resolve_series_query(raw, segments, types)
                 },
@@ -1758,7 +1764,8 @@ impl QuanpinDictionary {
             segmentation,
             types,
             || {
-                let segments = resolve_cached_segments(segmentation_cache, raw, segmentation);
+                let segments =
+                    resolve_cached_segments_for_types(segmentation_cache, raw, segmentation, types);
                 resolve_series_query(raw, &segments, types)
             },
             project,
@@ -2326,6 +2333,21 @@ fn resolve_cached_segments(
     } else {
         split_segments(segmentation)
     };
+    normalize_umlaut_aliases(&mut segments);
+    segments
+}
+
+/// 自动切分在纠错关闭时必须按字面切分，避免纠错别名绕过开关成为主读法。
+fn resolve_cached_segments_for_types(
+    cache: &mut FifoCache<String, Vec<String>>,
+    raw: &str,
+    segmentation: &str,
+    autocorrect_types: u32,
+) -> Vec<String> {
+    if !segmentation.is_empty() || autocorrect_types != 0 {
+        return resolve_cached_segments(cache, raw, segmentation);
+    }
+    let mut segments = cut_pinyin_greedy(raw, false);
     normalize_umlaut_aliases(&mut segments);
     segments
 }

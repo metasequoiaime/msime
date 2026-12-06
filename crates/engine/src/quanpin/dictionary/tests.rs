@@ -431,6 +431,35 @@ fn autocorrect_switch_matrix() {
     assert_ne!(dictionary.pinyin_segmentation, "sun'g");
 }
 
+#[test]
+fn correction_aliases_are_disabled_with_all_autocorrect_switches_off() {
+    let fixture = Fixture::new()
+        .insert("si'tong", "斯通", 100)
+        .insert("xi'tong", "系统", 100);
+    let mut dictionary = QuanpinDictionary::new(&fixture.paths);
+
+    let enabled = query(&mut dictionary, "siton", "", BOTH);
+    assert_eq!(enabled[0].word, "斯通");
+    assert_eq!(enabled[0].corrected_from, "siton");
+    let enabled = query(&mut dictionary, "xiton", "", BOTH);
+    assert_eq!(enabled[0].word, "系统");
+    assert_eq!(enabled[0].corrected_from, "xiton");
+
+    let disabled = query(&mut dictionary, "siton", "", NONE);
+    assert!(!contains(&disabled, "斯通"));
+    assert!(disabled.iter().all(|item| item.corrected_from.is_empty()));
+    let disabled = query(&mut dictionary, "xiton", "", NONE);
+    assert!(!contains(&disabled, "系统"));
+    assert!(disabled.iter().all(|item| item.corrected_from.is_empty()));
+
+    let mut fresh_dictionary = QuanpinDictionary::new(&fixture.paths);
+    let disabled_first = query(&mut fresh_dictionary, "siton", "", NONE);
+    assert!(!contains(&disabled_first, "斯通"));
+    let enabled_after = query(&mut fresh_dictionary, "siton", "", BOTH);
+    assert_eq!(enabled_after[0].word, "斯通");
+    assert_eq!(enabled_after[0].corrected_from, "siton");
+}
+
 /// `wiaini` 想打 `woaini`：`i` 不能开始音节，整串一个读法都没有，纠错前本地候选为空。两字母键 `wi` 把它读成 wo'ai'ni，同成本的 ai/ei/qi/si/wu 开头的读法按词频和它比。
 #[test]
 fn a_two_letter_typo_without_a_reading_is_corrected() {
