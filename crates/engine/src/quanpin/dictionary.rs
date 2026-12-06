@@ -37,7 +37,8 @@ use crate::pinyin::graph::{
 };
 use crate::pinyin::jianpin::{split_initial_token_paths, QuerySource};
 use crate::pinyin::segment::{
-    cut_pinyin_by_mode, is_complete_pinyin_input, join_segments, split_segments, CutMode,
+    cut_pinyin_by_mode, is_complete_pinyin_input, join_segments, reads_as_full_pinyin_while_typing,
+    split_segments, CutMode,
 };
 use crate::pinyin::syllables::{
     has_only_complete_pinyin_segments, is_intact, is_prefix, normalize_umlaut_aliases,
@@ -496,7 +497,7 @@ impl QuanpinDictionary {
         fuzzy: FuzzyPinyinOptions,
         mut keep: impl FnMut(&str, &str, &str, bool) -> bool,
     ) -> Vec<WordItem> {
-        let mut rows = self.query(raw, segmentation, 0, fuzzy);
+        let mut rows = self.query_with_autocorrect_filter(raw, segmentation, 0, fuzzy, false);
         rows.retain(|row| keep(&row.word, &row.pinyin, &row.canonical_pinyin, row.fuzzy));
         rows
     }
@@ -2531,7 +2532,11 @@ fn filter_disabled_autocorrect_candidates(
     fuzzy_rules: u32,
 ) {
     if autocorrect_types == 0 && fuzzy_rules == 0 {
-        if raw.is_empty() || raw.contains('\'') || is_complete_pinyin_input(raw) || is_prefix(raw) {
+        if raw.is_empty()
+            || raw.contains('\'')
+            || reads_as_full_pinyin_while_typing(raw)
+            || is_prefix(raw)
+        {
             return;
         }
         let mut alias_segments = split_segments(raw);
