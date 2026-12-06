@@ -423,7 +423,7 @@ impl QuanpinDictionary {
         fuzzy: FuzzyPinyinOptions,
         mut keep: impl FnMut(&WordItem, bool) -> bool,
     ) -> Vec<WordItem> {
-        self.query_filtered_rows_with_autocorrect_filter(raw, segmentation, fuzzy, true, keep)
+        self.query_filtered_rows_with_autocorrect_filter(raw, segmentation, fuzzy, false, keep)
     }
 
     fn query_filtered_rows_with_autocorrect_filter(
