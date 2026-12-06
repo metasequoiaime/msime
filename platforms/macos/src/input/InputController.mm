@@ -72,6 +72,7 @@
 #include "../core/CandidateBadgePolicy.h"
 #include "../core/FullWidthInput.h"
 #include "InputControllerPhysicalKeys.h"
+#include "InputControllerKeyRouting.h"
 #include "InputSchemeTraits.h"
 #include "CharacterSetOutput.h"
 #include "../core/ModifierTap.h"
@@ -3119,6 +3120,17 @@ void MSIMERecordGlobalVoiceCommit(NSString *text) {
                 [self closeExpandedCandidates];
                 return YES;
             default: {
+                // 展开网格时，- / = 沿用原生输入法的收起动作，不再把它们当作翻页键。
+                // 其它字符仍按原有规则处理，避免改变日语长音和以词定字的输入边界。
+                if (msime::mac::IsCandidateExpandCollapseShortcut(
+                        event.keyCode, [_appearance navigationEnabled:@"minus_equal"], modifiers != 0) &&
+                    !msime::mac::IsJapaneseLongVowelKey(
+                        MSIMEViewScheme(_view), [_view[@"local_mode"] isEqual:@"temporary_japanese"], event.keyCode, 0) &&
+                    !MSIMESpellingSymbolString(_view, event.charactersIgnoringModifiers) &&
+                    ![self wordCharacterClaimsEvent:event]) {
+                    [self closeExpandedCandidates];
+                    return YES;
+                }
                 // 字符翻页键（- =、[ ]、, .）按「翻页方式」里打开的那几组；它们是拼写输入（表达式模式）、日语的长音 -，或被以词定字占用时不算翻页，和普通候选窗的判断一致。
                 const int direction = msime::mac::PhysicalCandidatePageDirection(event.keyCode);
                 NSString *binding = event.keyCode == 27 || event.keyCode == 24 ? @"minus_equal"
@@ -8856,6 +8868,17 @@ static BOOL MSIMEClaimPreferenceRecovery(NSString *directory) {
         return YES;
     }
     // Candidate paging is keyed by the physical ANSI key, matching Windows even when the current keyboard layout produces a different glyph (or no text at all). Unicode '+' is an Engine code-sequence character, the Japanese long-vowel minus remains composition input, and so does any key the Engine spells with (expression mode's '-' and '.'). 日语的 = 不在此列：开着「减号/等号翻页」时它翻到下一页，关掉时落到下面的引擎分派（#12004）。
+    // - / = 在候选窗收起时打开展开网格，展开时由上面的处理收起网格。这样它们与原生输入法一致，展开网格期间不会再触发翻页。
+    if (_panel.isVisible && msime::mac::IsCandidateExpandCollapseShortcut(
+            event.keyCode, [_appearance navigationEnabled:@"minus_equal"],
+            (event.modifierFlags & (NSEventModifierFlagShift | NSEventModifierFlagControl |
+                                    NSEventModifierFlagOption | NSEventModifierFlagCommand)) != 0) &&
+        !msime::mac::IsJapaneseLongVowelKey(
+            MSIMEViewScheme(_view), [_view[@"local_mode"] isEqual:@"temporary_japanese"], event.keyCode, 0) &&
+        !MSIMESpellingSymbolString(_view, event.charactersIgnoringModifiers) &&
+        ![self wordCharacterClaimsEvent:event]) {
+        if ([self openExpandedCandidates]) return YES;
+    }
     const int physicalPageDirection = msime::mac::PhysicalCandidatePageDirection(event.keyCode);
     const BOOL japaneseLongVowel = msime::mac::IsJapaneseLongVowelKey(
         MSIMEViewScheme(_view), [_view[@"local_mode"] isEqual:@"temporary_japanese"],

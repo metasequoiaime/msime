@@ -7,7 +7,7 @@
 
 #include "InputControllerPhysicalKeys.h"
 
-namespace metasequoia::mac
+namespace msime::mac
 {
 enum class ControllerKeyAction
 {
@@ -49,6 +49,11 @@ constexpr CandidatePageShortcut NormalizeCandidatePageShortcut(int value)
 // Candidate paging is a physical-key binding.  The character is still
 // checked for the selected ANSI key so a layout cannot make an unrelated key
 // with the same glyph trigger the shortcut.
+constexpr bool IsCandidateExpandCollapseShortcut(unsigned short keyCode, bool enabled, bool modified)
+{
+    return enabled && !modified && (keyCode == kVK_ANSI_Minus || keyCode == kVK_ANSI_Equal);
+}
+
 constexpr bool IsPhysicalCandidatePageShortcut(unsigned short keyCode, CandidatePageShortcut shortcut, char character)
 {
     switch (shortcut)
@@ -142,4 +147,4 @@ constexpr ControllerKeyAction ClassifyControllerKey(
         return ControllerKeyAction::Character;
     }
 }
-} // namespace metasequoia::mac
+} // namespace msime::mac

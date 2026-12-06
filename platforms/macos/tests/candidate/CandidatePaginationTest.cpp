@@ -5,7 +5,7 @@
 static void require(bool value, const char *message) { if (!value) throw std::runtime_error(message); }
 
 int main() {
-    using namespace metasequoia::mac;
+    using namespace msime::mac;
     require(CandidatePageStart(0, 23, 9) == 0, "first page start");
     require(CandidatePageStart(8, 23, 9) == 0, "selected item stays on first page");
     require(CandidatePageStart(9, 23, 9) == 9, "second page start");
@@ -13,6 +13,10 @@ int main() {
     require(CandidatePageEnd(9, 23, 9) == 17, "second page end");
     require(CandidatePageEnd(18, 23, 9) == 22, "short final page end");
     require(CandidatePageStart(0, 0, 9) == 0 && CandidatePageEnd(0, 0, 9) == 0, "empty page");
+    require(IsCandidateExpandCollapseShortcut(kVK_ANSI_Minus, true, false), "minus toggles candidate expansion");
+    require(IsCandidateExpandCollapseShortcut(kVK_ANSI_Equal, true, false), "equal toggles candidate expansion");
+    require(!IsCandidateExpandCollapseShortcut(kVK_ANSI_Minus, false, false), "disabled minus stays ordinary");
+    require(!IsCandidateExpandCollapseShortcut(kVK_ANSI_Equal, true, true), "modified equal stays ordinary");
     require(ClassifyControllerKey(kVK_PageUp, true) == ControllerKeyAction::MoveCandidatePageUp, "page up key");
     require(ClassifyControllerKey(kVK_PageDown, true) == ControllerKeyAction::MoveCandidatePageDown, "page down key");
     require(ClassifyControllerKey(kVK_ANSI_LeftBracket, true, CandidatePageShortcut::Brackets, '[', false) == ControllerKeyAction::MoveCandidatePageUp, "bracket page up");
