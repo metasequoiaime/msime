@@ -97,20 +97,8 @@
      0,
      8
     ],
-    "candidate_count": 1,
-    "candidates": [
-     {
-      "word": "上好",
-      "pinyin": "shang'hao",
-      "canonical_pinyin": "shang'hao",
-      "source": 0,
-      "scheme": "quanpin",
-      "weight": 100,
-      "corrected_from": "sahnghao",
-      "annotation": "sahnghao",
-      "answers_key": true
-     }
-    ],
+    "candidate_count": 0,
+    "candidates": [],
     "online_query": {
      "scheme": "quanpin",
      "query_text": "shang'hao",

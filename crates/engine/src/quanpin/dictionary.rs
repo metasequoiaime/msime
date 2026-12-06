@@ -37,7 +37,8 @@ use crate::pinyin::graph::{
 };
 use crate::pinyin::jianpin::{split_initial_token_paths, QuerySource};
 use crate::pinyin::segment::{
-    cut_pinyin_by_mode, is_complete_pinyin_input, join_segments, split_segments, CutMode,
+    cut_pinyin_by_mode, is_complete_pinyin_input, join_segments, reads_as_full_pinyin_while_typing,
+    split_segments, CutMode,
 };
 use crate::pinyin::syllables::{
     has_only_complete_pinyin_segments, is_intact, is_prefix, normalize_umlaut_aliases,
@@ -359,6 +360,17 @@ impl QuanpinDictionary {
         autocorrect_types: u32,
         fuzzy: FuzzyPinyinOptions,
     ) -> Vec<WordItem> {
+        self.query_with_autocorrect_filter(raw, segmentation, autocorrect_types, fuzzy, true)
+    }
+
+    fn query_with_autocorrect_filter(
+        &mut self,
+        raw: &str,
+        segmentation: &str,
+        autocorrect_types: u32,
+        fuzzy: FuzzyPinyinOptions,
+        suppress_disabled_autocorrect: bool,
+    ) -> Vec<WordItem> {
         let mut result = self.query_exact(raw, segmentation, autocorrect_types);
         if fuzzy.rules != 0 && !raw.is_empty() {
             // Fuzzy rows are merged here, not in `query_exact`, so the ordinary cache slots stay free of preference-specific rows. The split is of the request's own segmentation, not the normalised one, so a typed `lue` expands under `lue` (quanpin.md §6).
@@ -390,6 +402,15 @@ impl QuanpinDictionary {
             &self.pinyin_segmentation,
             &self.alternative_segmentations,
         );
+        if suppress_disabled_autocorrect {
+            filter_disabled_autocorrect_candidates(
+                &mut result,
+                raw,
+                segmentation,
+                autocorrect_types,
+                fuzzy.rules,
+            );
+        }
         if self.corrected_rows_deferred {
             defer_corrected_rows(&mut result, self.first_page_rows.get());
         }
@@ -402,11 +423,28 @@ impl QuanpinDictionary {
         raw: &str,
         segmentation: &str,
         fuzzy: FuzzyPinyinOptions,
+        keep: impl FnMut(&WordItem, bool) -> bool,
+    ) -> Vec<WordItem> {
+        self.query_filtered_rows_with_autocorrect_filter(raw, segmentation, fuzzy, false, keep)
+    }
+
+    fn query_filtered_rows_with_autocorrect_filter(
+        &mut self,
+        raw: &str,
+        segmentation: &str,
+        fuzzy: FuzzyPinyinOptions,
+        suppress_disabled_autocorrect: bool,
         mut keep: impl FnMut(&WordItem, bool) -> bool,
     ) -> Vec<WordItem> {
         if fuzzy.rules != 0 {
             // 模糊合并的去重和站位必须先完成，避免被筛掉的词让另一条同文行复活。
-            let mut rows = self.query(raw, segmentation, 0, fuzzy);
+            let mut rows = self.query_with_autocorrect_filter(
+                raw,
+                segmentation,
+                0,
+                fuzzy,
+                suppress_disabled_autocorrect,
+            );
             rows.retain(|row| keep(row, false));
             return rows;
         }
@@ -447,6 +485,9 @@ impl QuanpinDictionary {
             &self.pinyin_segmentation,
             &self.alternative_segmentations,
         );
+        if suppress_disabled_autocorrect {
+            filter_disabled_autocorrect_candidates(&mut result, raw, segmentation, 0, fuzzy.rules);
+        }
         result
     }
 
@@ -2483,6 +2524,57 @@ fn defer_corrected_rows(result: &mut [WordItem], first_page_rows: usize) {
     let seat = first_page_rows.min(literal);
     let moved = result.len() - literal;
     result[seat..].rotate_right(moved);
+}
+
+/// 纠错关闭时，纠错读法的候选不能混入公开结果。切分缓存仍保留完整的纠错主读法，避免同一输入因开关不同而互相污染缓存；标记完成后按结果行局部过滤。
+fn filter_disabled_autocorrect_candidates(
+    result: &mut Vec<WordItem>,
+    raw: &str,
+    segmentation: &str,
+    autocorrect_types: u32,
+    fuzzy_rules: u32,
+) {
+    if autocorrect_types == 0 && fuzzy_rules == 0 {
+        if raw.is_empty()
+            || raw.contains('\'')
+            || is_complete_pinyin_input(raw)
+            || (!segmentation.is_empty() && reads_as_full_pinyin_while_typing(raw))
+            || is_prefix(raw)
+        {
+            return;
+        }
+        if !result.iter().any(|item| !item.corrected_from.is_empty()) {
+            return;
+        }
+        let mut alias_segments = split_segments(raw);
+        normalize_umlaut_aliases(&mut alias_segments);
+        let alias_key = join_segments(&alias_segments);
+        let correction_key = first_correction_cut(raw).map(|cut| join_segments(&cut));
+        let correction_active = correction_key
+            .as_deref()
+            .is_some_and(|key| fold_reading(key) != fold_reading(raw));
+        if !correction_active {
+            return;
+        }
+        result.retain(|item| {
+            if item.pinyin == alias_key {
+                return true;
+            }
+            if !segmentation.is_empty()
+                && !segmentation.contains('\'')
+                && item.pinyin == segmentation
+            {
+                return true;
+            }
+            if !item.corrected_from.is_empty() {
+                return false;
+            }
+            if correction_active && correction_key.as_deref() == Some(item.pinyin.as_str()) {
+                return false;
+            }
+            true
+        });
+    }
 }
 
 fn first_correction_cut(pinyin: &str) -> Option<Vec<String>> {
