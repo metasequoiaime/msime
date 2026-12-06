@@ -27,11 +27,14 @@ public final class ms_w2_kb_ViewLogicSmoke {
     }
 
     public static void main(String[] args) {
-        // 皮肤等面板仍使用四列两行网格，20 格分三页。
+        // 皮肤面板竖屏/平板为四列两行，手机横屏为四列一行，分页容量必须跟行数一致。
         int perPage = PagedTileGrid.perPage(4, 2);
         check(perPage == 8, "4x2 grid holds eight tiles");
         check(PagedTileGrid.pageCount(20, perPage) == 3, "twenty tiles span three pages");
         check(PagedTileGrid.pageCount(16, perPage) == 2, "sixteen tiles fill two pages");
+        int landscapePerPage = PagedTileGrid.perPage(4, 1);
+        check(landscapePerPage == 4 && PagedTileGrid.pageOf(4, landscapePerPage) == 1,
+            "phone landscape skin picker uses four tiles per page");
         check(PagedTileGrid.pageCount(0, perPage) == 1, "empty grid still has one page");
         check(PagedTileGrid.pageCount(1, 0) == 1, "zero page capacity is clamped");
         check(PagedTileGrid.pageCount(Integer.MAX_VALUE, 2) == 1_073_741_824,
