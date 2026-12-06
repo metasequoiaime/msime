@@ -37,8 +37,8 @@ use crate::pinyin::graph::{
 };
 use crate::pinyin::jianpin::{split_initial_token_paths, QuerySource};
 use crate::pinyin::segment::{
-    cut_pinyin_by_mode, cut_pinyin_greedy, is_complete_pinyin_input, join_segments,
-    reads_as_full_pinyin_while_typing, split_segments, CutMode,
+    cut_pinyin_by_mode, is_complete_pinyin_input, join_segments, reads_as_full_pinyin_while_typing,
+    split_segments, CutMode,
 };
 use crate::pinyin::syllables::{
     has_only_complete_pinyin_segments, is_intact, is_prefix, normalize_umlaut_aliases,
@@ -1034,12 +1034,7 @@ impl QuanpinDictionary {
                 types,
                 || {
                     let segments = segments.get_or_insert_with(|| {
-                        resolve_cached_segments_for_types(
-                            segmentation_cache,
-                            raw,
-                            segmentation,
-                            types,
-                        )
+                        resolve_cached_segments(segmentation_cache, raw, segmentation)
                     });
                     resolve_series_query(raw, segments, types)
                 },
@@ -1804,8 +1799,7 @@ impl QuanpinDictionary {
             segmentation,
             types,
             || {
-                let segments =
-                    resolve_cached_segments_for_types(segmentation_cache, raw, segmentation, types);
+                let segments = resolve_cached_segments(segmentation_cache, raw, segmentation);
                 resolve_series_query(raw, &segments, types)
             },
             project,
@@ -2377,20 +2371,6 @@ fn resolve_cached_segments(
     segments
 }
 
-fn resolve_cached_segments_for_types(
-    cache: &mut FifoCache<String, Vec<String>>,
-    raw: &str,
-    segmentation: &str,
-    autocorrect_types: u32,
-) -> Vec<String> {
-    if autocorrect_types != 0 || !segmentation.is_empty() {
-        return resolve_cached_segments(cache, raw, segmentation);
-    }
-    let mut segments = cut_pinyin_greedy(raw, false);
-    normalize_umlaut_aliases(&mut segments);
-    segments
-}
-
 fn lookup_cached_segments(
     cache: &FifoCache<String, Vec<String>>,
     key: &str,
@@ -2555,17 +2535,11 @@ fn filter_disabled_autocorrect_candidates(
     fuzzy_rules: u32,
 ) {
     if autocorrect_types == 0 && fuzzy_rules == 0 {
-        if raw.is_empty() || raw.contains('\'') || is_complete_pinyin_input(raw) || is_prefix(raw) {
-            return;
-        }
-        let full_pinyin_correction = if reads_as_full_pinyin_while_typing(raw) {
-            first_correction_cut(raw).map(|cut| join_segments(&cut))
-        } else {
-            None
-        };
-        if full_pinyin_correction
-            .as_deref()
-            .is_none_or(|key| fold_reading(key) == fold_reading(raw))
+        if raw.is_empty()
+            || raw.contains('\'')
+            || is_complete_pinyin_input(raw)
+            || (!segmentation.is_empty() && reads_as_full_pinyin_while_typing(raw))
+            || is_prefix(raw)
         {
             return;
         }
@@ -2575,8 +2549,7 @@ fn filter_disabled_autocorrect_candidates(
         let mut alias_segments = split_segments(raw);
         normalize_umlaut_aliases(&mut alias_segments);
         let alias_key = join_segments(&alias_segments);
-        let correction_key = full_pinyin_correction
-            .or_else(|| first_correction_cut(raw).map(|cut| join_segments(&cut)));
+        let correction_key = first_correction_cut(raw).map(|cut| join_segments(&cut));
         let correction_active = correction_key
             .as_deref()
             .is_some_and(|key| fold_reading(key) != fold_reading(raw));
