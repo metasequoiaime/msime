@@ -72,6 +72,7 @@
 #include "../core/CandidateBadgePolicy.h"
 #include "../core/FullWidthInput.h"
 #include "InputControllerPhysicalKeys.h"
+#include "InputControllerKeyRouting.h"
 #include "InputSchemeTraits.h"
 #include "CharacterSetOutput.h"
 #include "../core/ModifierTap.h"
