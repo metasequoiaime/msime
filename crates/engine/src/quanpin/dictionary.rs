@@ -2535,6 +2535,9 @@ fn filter_disabled_autocorrect_candidates(
         normalize_umlaut_aliases(&mut alias_segments);
         let alias_key = join_segments(&alias_segments);
         let correction_key = first_correction_cut(raw).map(|cut| join_segments(&cut));
+        let correction_active = correction_key
+            .as_deref()
+            .is_some_and(|key| !folded_reading_equal(key, raw));
         result.retain(|item| {
             if item.pinyin == alias_key {
                 return true;
@@ -2545,7 +2548,7 @@ fn filter_disabled_autocorrect_candidates(
             {
                 return true;
             }
-            if correction_key.as_deref() == Some(item.pinyin.as_str()) {
+            if correction_active && correction_key.as_deref() == Some(item.pinyin.as_str()) {
                 return false;
             }
             item.corrected_from.is_empty()
