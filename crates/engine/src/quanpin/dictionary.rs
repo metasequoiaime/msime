@@ -435,7 +435,8 @@ impl QuanpinDictionary {
     ) -> Vec<WordItem> {
         if fuzzy.rules != 0 {
             // 模糊合并的去重和站位必须先完成，避免被筛掉的词让另一条同文行复活。
-            let mut rows = self.query_with_autocorrect_filter(raw, segmentation, 0, fuzzy, false);
+            let mut rows =
+                self.query_with_autocorrect_filter(raw, segmentation, 0, fuzzy, fuzzy.rules == 0);
             rows.retain(|row| keep(row, false));
             return rows;
         }
@@ -476,6 +477,7 @@ impl QuanpinDictionary {
             &self.pinyin_segmentation,
             &self.alternative_segmentations,
         );
+        filter_disabled_autocorrect_candidates(&mut result, segmentation, 0, fuzzy.rules);
         result
     }
 
