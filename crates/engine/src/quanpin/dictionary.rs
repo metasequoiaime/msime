@@ -2543,6 +2543,9 @@ fn filter_disabled_autocorrect_candidates(
         {
             return;
         }
+        if !result.iter().any(|item| !item.corrected_from.is_empty()) {
+            return;
+        }
         let mut alias_segments = split_segments(raw);
         normalize_umlaut_aliases(&mut alias_segments);
         let alias_key = join_segments(&alias_segments);
