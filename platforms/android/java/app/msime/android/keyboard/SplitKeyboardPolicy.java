@@ -160,6 +160,13 @@ public final class SplitKeyboardPolicy {
             - BoundsPolicy.nonNegative(duplicateWeight));
     }
 
+    /** 数字九宫格在左侧符号栏和右侧数字区之间的中缝份额。 */
+    public static float numberPadGapWeight(float sideWeight, float gridWeight, int availableWidthDp,
+                                           int gapPercent, boolean explicit) {
+        return gapWeight(2f * BoundsPolicy.nonNegative(sideWeight) + BoundsPolicy.nonNegative(gridWeight),
+            0f, availableWidthDp, gapPercent, explicit);
+    }
+
     /** 空隙里还要放一个份额为 `duplicateWeight` 的重复键时空隙本身的份额：从 {@link #gapWeight(float)} 里扣掉它，整行的总份额不变，键宽也就和不重复的行一样。 */
     public static float gapWeight(float rowWeight, float duplicateWeight) {
         return gapWeight(rowWeight, duplicateWeight, 0);

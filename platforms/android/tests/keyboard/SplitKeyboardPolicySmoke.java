@@ -14,6 +14,7 @@ public final class SplitKeyboardPolicySmoke {
         portraitOverride();
         configurableBounds();
         explicitGapOnWideScreens();
+        numberPadGap();
         whichLayoutsSplit();
         gapWidth();
         responsiveGapWidth();
@@ -68,6 +69,20 @@ public final class SplitKeyboardPolicySmoke {
                 Math.max(.25f, 1f - 720f / width), "untouched window keeps the key area usable at " + width + " dp");
         }
         close(SplitKeyboardPolicy.gapFraction(-1, 10, true), .10f, "explicit gap with unknown width");
+    }
+
+    /** #12264：数字九宫格左侧符号栏与右侧数字区共享分离中缝。 */
+    private static void numberPadGap() {
+        float gap = SplitKeyboardPolicy.numberPadGapWeight(
+            NineKeyLayout.SIDE_COLUMN_WEIGHT, NineKeyLayout.GRID_WEIGHT, 800, 25, false);
+        float total = 2f * NineKeyLayout.SIDE_COLUMN_WEIGHT + NineKeyLayout.GRID_WEIGHT;
+        close(gap / (total + gap), SplitKeyboardPolicy.GAP_FRACTION,
+            "number-pad gap uses the configured split fraction");
+        check(gap > 0f, "number-pad gap keeps the numeric area separate");
+        float explicit = SplitKeyboardPolicy.numberPadGapWeight(
+            NineKeyLayout.SIDE_COLUMN_WEIGHT, NineKeyLayout.GRID_WEIGHT, 1600, 10, true);
+        close(explicit / (total + explicit), .10f,
+            "number-pad gap honors an explicit wide-screen setting");
     }
 
     private static void whichLayoutsSplit() {

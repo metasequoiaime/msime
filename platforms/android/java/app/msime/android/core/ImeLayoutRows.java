@@ -646,6 +646,8 @@ final class ImeLayoutRows {
             s.pixels(KeyboardGeometry.KEY_ROW_HEIGHT_DP * (tallReturn ? KeyboardHeightPolicy.KEYBOARD_ROW_COUNT : 3))));
 
         boolean digits = s.keyboardLayer == KeyboardLayout.Layer.SYMBOLS;
+        // 数字九宫格也沿用分离式键盘的左右布局：左侧保留常用符号栏，数字网格和功能列放到右侧，中间空隙与 26 键共用同一项设置。
+        boolean splitDigits = digits && s.splitKeyboardDrawn();
         java.util.Arrays.fill(numberDigitKeys, null);
         boolean borrowed = s.displayedTouchLayout(s.view) != MSIMEInputService.QUANPIN_NINE_KEY_LAYOUT;
         // 右侧大回车外框的列宽按画着的键面取：笔画的数字层借的是这块九宫格，沿用笔画外框的份额，和它的字母层是同一个外框，切层时 符、切换键和回车不横移。
@@ -661,12 +663,15 @@ final class ImeLayoutRows {
                 s.imeKeyFaces.attachFunction(more);
             }
             container.addView(tallReturnLeftColumn(sidebar, more), LayoutPolicy.weightedMatchParentParams(tallSide));
+            if (splitDigits) container.addView(splitNumberPadGap(),
+                LayoutPolicy.weightedMatchParentParams(splitNumberPadGapWeight()));
         } else if (digits) {
             LinearLayout left = LayoutPolicy.column(s);
             Button more = s.keyId(s.keyboardKey("#+=", "切换到更多符号", s.imeLetterRows::showMoreSymbols), "SoftLayer");
             s.imeKeyFaces.attachFunction(more);
             addNumberPadSidebar(left, sidebar, more);
             container.addView(left, LayoutPolicy.weightedMatchParentParams(NineKeyLayout.SIDE_COLUMN_WEIGHT));
+            if (splitDigits) container.addView(splitNumberPadGap(), LayoutPolicy.weightedMatchParentParams(splitNumberPadGapWeight()));
         } else container.addView(sidebar, LayoutPolicy.weightedMatchParentParams(NineKeyLayout.SIDE_COLUMN_WEIGHT));
 
         LinearLayout grid = LayoutPolicy.column(s);
@@ -764,6 +769,20 @@ final class ImeLayoutRows {
         s.imeKeyFaces.attach(exclamation, KeyFaceRole.NINE_LETTERS);
         addNineKey(actions, exclamation);
         container.addView(actions, LayoutPolicy.weightedMatchParentParams(NineKeyLayout.SIDE_COLUMN_WEIGHT));
+    }
+
+    /** 数字九宫格分离时插在左侧符号栏与右侧数字区之间的中缝。 */
+    private View splitNumberPadGap() {
+        View gap = new View(s);
+        ViewPolicy.hideFromAccessibility(gap);
+        return gap;
+    }
+
+    /** 数字九宫格与 26 键使用同一套中缝比例和宽屏上限规则。 */
+    private float splitNumberPadGapWeight() {
+        return SplitKeyboardPolicy.numberPadGapWeight(NineKeyLayout.SIDE_COLUMN_WEIGHT, NineKeyLayout.GRID_WEIGHT,
+            s.getResources().getConfiguration().screenWidthDp,
+            s.splitKeyboardGapPercent(), s.splitKeyboardGapExplicit());
     }
 
     /** 空格在底行时数字层右列最下面一格的 ！：按字面上屏，记 `SoftPunctuation`，写法随数字九宫格的标点（{@link NumberPadPunctuation}，英文里是 `!`），不带字母层那个键上滑出 0 的手势（0 就在底行）。 */
