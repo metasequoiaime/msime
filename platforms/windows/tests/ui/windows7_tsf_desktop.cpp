@@ -6,6 +6,7 @@
 #endif
 #include <wrl/client.h>
 #include "../../../../shared/contracts/ipc_negotiation.h"
+#include "keyboard_layout_id.h"
 #include <cstdio>
 #include <functional>
 #include <stdexcept>
@@ -119,11 +120,12 @@ struct InputProfile {
   }
   void activate(HWND editor) {
     // 激活会话内的已注册 TIP，不修改用户的启用状态或默认输入法。
-    const auto chinese = LoadKeyboardLayoutW(L"00000804", KLF_ACTIVATE);
-    require(chinese != nullptr, "Chinese keyboard layout unavailable");
-    // Win7 仅切换调用线程的布局；先让自己创建的编辑器切到相同语言，再激活该语言的 TIP。
+    const auto keyboard_layout_id = msime::windows_test::keyboard_layout_id(MSIME_EDITION_LANGID);
+    const auto layout = LoadKeyboardLayoutW(keyboard_layout_id.c_str(), KLF_ACTIVATE);
+    require(layout != nullptr, "Edition keyboard layout unavailable");
+    // Win7 仅切换调用线程的布局；先让自己创建的编辑器切到本版本注册的语言，再激活该语言的 TIP。
     DWORD_PTR accepted = 0;
-    require(SendMessageTimeoutW(editor, WM_INPUTLANGCHANGEREQUEST, 0, reinterpret_cast<LPARAM>(chinese),
+    require(SendMessageTimeoutW(editor, WM_INPUTLANGCHANGEREQUEST, 0, reinterpret_cast<LPARAM>(layout),
                                 SMTO_ABORTIFHUNG, 2000, &accepted) != 0, "Cannot switch the owned editor input language");
     wait_for([&] { return LOWORD(reinterpret_cast<ULONG_PTR>(GetKeyboardLayout(GetWindowThreadProcessId(editor, nullptr)))) == MSIME_EDITION_LANGID; },
              "Owned editor input language did not switch");
