@@ -339,8 +339,10 @@ func personalDictionaryRequestCall(r *Request, d *Deps) []byte {
 				return raw
 			}
 		}
-		if raw, handled := personalDictionaryStaticRustErrorCall(envelope.Options, envelope.Action, operation.Operation); handled {
-			return raw
+		if operation.Operation != "learning_count" || d.DictionaryLearningCountEngine == nil {
+			if raw, handled := personalDictionaryStaticRustErrorCall(envelope.Options, envelope.Action, operation.Operation); handled {
+				return raw
+			}
 		}
 	}
 	if operation.Operation == "updates" {

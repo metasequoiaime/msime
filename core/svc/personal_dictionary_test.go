@@ -113,7 +113,9 @@ func TestPersonalDictionaryLearningCountUsesGoEngine(t *testing.T) {
 	native := &personalDictionaryRequestEngineFake{answer: []byte(`{"ok":true,"value":{"from":"native"}}`)}
 	habits := uint64(2)
 	personalDictionaryRegister(c, &Deps{DictionaryLearningCountEngine: dictionaryLearningCountEngineFake{count: 7, habits: &habits}, PersonalDictionaryRequestEngine: native})
-	raw, err := c.Call(context.Background(), "personal_dictionary_request", []byte(`{"options":{"resources":"/resources","user_data":"/user","cache":"/cache","dictionaries":"/dictionaries"},"action":{"operation":"learning_count"}}`))
+	options := dictionaryTestOptions(t)
+	params := dictionaryTestJSON(t, map[string]any{"options": options, "action": map[string]any{"operation": "learning_count"}})
+	raw, err := c.Call(context.Background(), "personal_dictionary_request", params)
 	if err != nil || string(raw) != `{"ok":true,"value":{"count":7,"habits":2}}` || native.calls != 0 {
 		t.Fatalf("response=%s err=%v native_calls=%d", raw, err, native.calls)
 	}
