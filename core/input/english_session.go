@@ -2,7 +2,11 @@
 
 package input
 
-import msimeengine "msime/engine-go"
+import (
+	"encoding/json"
+
+	msimeengine "msime/engine-go"
+)
 
 // englishSession 接管专用英文中不会产生候选的 ASCII 守卫输入。
 // 英文字母仍交给底层会话，以保留英文词典候选、在线候选和学习语义。
@@ -72,6 +76,20 @@ func (s *englishSession) Candidate(generation uint64, row uint32) (msimeengine.I
 		Source:     msimeengine.SourceGenerated,
 		Text:       code[1:],
 	}, nil
+}
+
+func (s *englishSession) CandidatesJSON(start, count uint32) (json.RawMessage, error) {
+	view, err := s.Session.View()
+	if err != nil || view.LocalMode != msimeengine.LocalModeTemporaryEnglish || view.CandidateCount != 1 {
+		return s.Session.CandidatesJSON(start, count)
+	}
+	code := view.EditingText
+	if len(code) < 2 || code[0] != 'Y' || start > 0 || count > 1 {
+		return s.Session.CandidatesJSON(start, count)
+	}
+	row := sessionCandidateSnapshotRow{Text: code[1:], Source: uint8(msimeengine.SourceGenerated), Highlighted: view.Highlighted == 0}
+	row.ID.Index = 0
+	return json.Marshal(sessionCandidateSnapshot{Generation: view.Generation, Candidates: []sessionCandidateSnapshotRow{row}})
 }
 
 var _ Session = (*englishSession)(nil)

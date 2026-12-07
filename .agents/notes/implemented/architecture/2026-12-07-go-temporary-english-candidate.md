@@ -8,7 +8,7 @@ Status: implemented
 
 ## Decision
 
-扩展 `englishSession` 的 `Candidate` 读取。在 `LocalModeTemporaryEnglish`、代次匹配且行号为 0 时，去掉不可编辑的 `Y` 前缀并返回原样文本的 `SourceGenerated` 行。其他行继续委托底层，以保留英文词典补全、排序和学习边界。
+扩展 `englishSession` 的 `Candidate` 读取。在 `LocalModeTemporaryEnglish`、代次匹配且行号为 0 时，去掉不可编辑的 `Y` 前缀并返回原样文本的 `SourceGenerated` 行。当视图只有这一行候选时，`CandidatesJSON` 也投影同一行并保留会话代次。存在英文词典补全时继续委托底层，以保留英文词典补全、排序和学习边界。
 
 ## Alternatives considered
 
@@ -18,4 +18,4 @@ Status: implemented
 
 ## Consequences
 
-Go 现在能为真实临时英文会话提供原样首行候选，英文词典补全、状态机、选择和提交仍由 Rust 维护。未运行 Rust/native 完整构建、真实动态库、编辑器或设备验收。
+Go 现在能为真实临时英文会话提供原样首行候选及单行候选快照，英文词典补全、状态机、选择和提交仍由 Rust 维护。未运行 Rust/native 完整构建、真实动态库、编辑器或设备验收。

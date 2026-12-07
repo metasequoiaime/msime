@@ -3,6 +3,7 @@
 package input
 
 import (
+	"encoding/json"
 	"testing"
 
 	msimeengine "msime/engine-go"
@@ -83,8 +84,50 @@ func TestEnglishSessionDelegatesTemporaryEnglishNonFirstRows(t *testing.T) {
 	}
 }
 
+func TestEnglishSessionProjectsTemporaryEnglishCandidatesJSON(t *testing.T) {
+	fake := &englishSnapshotFake{punctuationSessionFake: punctuationSessionFake{view: msimeengine.InputView{
+		LocalMode:      msimeengine.LocalModeTemporaryEnglish,
+		EditingText:    "Yhello",
+		Generation:     7,
+		CandidateCount: 1,
+	}}}
+	rows, err := NewEnglishSession(fake).CandidatesJSON(0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var snapshot sessionCandidateSnapshot
+	if err := json.Unmarshal(rows, &snapshot); err != nil {
+		t.Fatal(err)
+	}
+	if snapshot.Generation != 7 || len(snapshot.Candidates) != 1 || snapshot.Candidates[0].Text != "hello" ||
+		snapshot.Candidates[0].Source != uint8(msimeengine.SourceGenerated) {
+		t.Fatalf("candidates = %s", rows)
+	}
+}
+
+func TestEnglishSessionDelegatesCandidatesJSONWhenDictionaryRowsExist(t *testing.T) {
+	fake := &englishSnapshotFake{punctuationSessionFake: punctuationSessionFake{view: msimeengine.InputView{
+		LocalMode:      msimeengine.LocalModeTemporaryEnglish,
+		EditingText:    "Yhello",
+		Generation:     7,
+		CandidateCount: 2,
+	}}}
+	rows, err := NewEnglishSession(fake).CandidatesJSON(0, 0)
+	if err != nil || string(rows) != `{"delegated":true}` {
+		t.Fatalf("delegated = %s, %v", rows, err)
+	}
+}
+
 type englishCandidateFake struct {
 	punctuationSessionFake
+}
+
+type englishSnapshotFake struct {
+	punctuationSessionFake
+}
+
+func (f *englishSnapshotFake) CandidatesJSON(uint32, uint32) (json.RawMessage, error) {
+	return json.RawMessage(`{"delegated":true}`), nil
 }
 
 func (f *englishCandidateFake) Candidate(uint64, uint32) (msimeengine.InputCandidate, error) {
