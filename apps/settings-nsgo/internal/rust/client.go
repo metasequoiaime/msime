@@ -204,11 +204,6 @@ func gocoreOpen(ctx context.Context, graph Poster, env hostenv.Env, graphID uint
 		setup.cloudSync = source.CloudSyncEngine()
 	}
 	if source, ok := t.(interface {
-		AccountNameEngine() svc.AccountNameEngine
-	}); ok {
-		setup.accountName = source.AccountNameEngine()
-	}
-	if source, ok := t.(interface {
 		AccountIOSSettingsEngine() svc.AccountIOSSettingsEngine
 	}); ok {
 		setup.accountIOSSettings = source.AccountIOSSettingsEngine()

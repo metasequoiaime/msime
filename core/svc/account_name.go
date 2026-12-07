@@ -10,20 +10,13 @@ const accountNameRequestLimit = 16 * 1024
 func init() { addArea("account_name", accountNameRegister) }
 
 // accountNameRegister 注册昵称规范化和展示名计算。
-func accountNameRegister(c *wire.Core, d *Deps) {
-	Handle(c, Spec{Name: "account_name", Shape: wire.ShapeBuf, Args: []wire.Arg{{Name: "request", Enc: wire.EncJSON}}}, func(r *Request) []byte { return accountName(r, d) })
+func accountNameRegister(c *wire.Core, _ *Deps) {
+	Handle(c, Spec{Name: "account_name", Shape: wire.ShapeBuf, Args: []wire.Arg{{Name: "request", Enc: wire.EncJSON}}}, func(r *Request) []byte { return accountName(r) })
 }
 
-func accountName(r *Request, d *Deps) []byte {
+func accountName(r *Request) []byte {
 	if len(r.Params) > accountNameRequestLimit {
 		return Err("account_invalid", nil)
-	}
-	if d != nil && d.AccountNameEngine != nil {
-		answer, err := d.AccountNameEngine.AccountName(r.Params)
-		if err != nil {
-			return Err("account_unavailable", nil)
-		}
-		return answer
 	}
 	var request struct {
 		_    Serde  `serde:"AccountNameRequest,deny_unknown_fields"`

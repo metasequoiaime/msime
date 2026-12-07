@@ -324,29 +324,6 @@ func (e cgoCloudSyncEngine) CloudSync(request []byte) ([]byte, error) {
 	return C.GoBytes(unsafe.Pointer(out), C.int(C.strlen(out))), nil
 }
 
-// AccountNameEngine 让 Go 昵称路由复用 iOS 宿主的原生纯计算边界。
-func (t *cgoTransport) AccountNameEngine() svc.AccountNameEngine {
-	return cgoAccountNameEngine{transport: t}
-}
-
-type cgoAccountNameEngine struct{ transport *cgoTransport }
-
-var _ svc.AccountNameEngine = cgoAccountNameEngine{}
-
-func (e cgoAccountNameEngine) AccountName(request []byte) ([]byte, error) {
-	if e.transport.closed.Load() {
-		return nil, ErrClosed
-	}
-	requestPointer := C.CBytes(request)
-	defer C.free(requestPointer)
-	out := C.msime_client_account_name((*C.uint8_t)(requestPointer), C.size_t(len(request)))
-	if out == nil {
-		return nil, errors.New("rust: msime_client_account_name returned a null envelope")
-	}
-	defer C.msime_client_string_free(out)
-	return C.GoBytes(unsafe.Pointer(out), C.int(C.strlen(out))), nil
-}
-
 // AccountIOSSettingsEngine 让 Go 设置同步路由复用 iOS 宿主的原生映射边界。
 func (t *cgoTransport) AccountIOSSettingsEngine() svc.AccountIOSSettingsEngine {
 	return cgoAccountIOSSettingsEngine{transport: t}
