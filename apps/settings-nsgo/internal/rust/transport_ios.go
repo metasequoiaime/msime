@@ -18,8 +18,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"sync/atomic"
+	"time"
 	"unsafe"
 
 	"github.com/go-json-experiment/json/jsontext"
@@ -222,6 +224,103 @@ func (e cgoDictionaryRequestJSONEngine) DictionaryRequest(request []byte) ([]byt
 	return C.GoBytes(unsafe.Pointer(out), C.int(C.strlen(out))), nil
 }
 
+// PersonalDictionaryEngine 让 Go 个人词库同步复用 iOS 宿主的列表和编辑 ABI。
+func (t *cgoTransport) PersonalDictionaryEngine() svc.PersonalDictionaryEngine {
+	return cgoPersonalDictionaryEngine{transport: t}
+}
+
+type cgoPersonalDictionaryEngine struct{ transport *cgoTransport }
+
+var _ svc.PersonalDictionaryEngine = cgoPersonalDictionaryEngine{}
+
+func (e cgoPersonalDictionaryEngine) UserDictionaryList(resources, userData, cache, dictionaries string, offset, limit uint32) ([]svc.PersonalDictionaryEntry, bool, error) {
+	data, err := e.dictionaryRequest(resources, userData, cache, dictionaries, map[string]any{"operation": "list", "offset": offset, "limit": limit})
+	if err != nil {
+		return nil, false, err
+	}
+	var value struct {
+		Entries []svc.PersonalDictionaryEntry `json:"entries"`
+		HasMore bool                          `json:"has_more"`
+	}
+	if err := json.Unmarshal(data, &value); err != nil {
+		return nil, false, fmt.Errorf("rust: invalid personal dictionary list result: %w", err)
+	}
+	return value.Entries, value.HasMore, nil
+}
+
+func (e cgoPersonalDictionaryEngine) UserDictionaryEdit(resources, userData, cache, dictionaries string, previous, replacement *svc.PersonalDictionaryEntry, requestID string) error {
+	_, err := e.dictionaryRequest(resources, userData, cache, dictionaries, map[string]any{"operation": "edit", "previous": previous, "replacement": replacement, "request_id": requestID})
+	return err
+}
+
+func (e cgoPersonalDictionaryEngine) UserDictionaryReset(resources, userData, cache, dictionaries string) error {
+	_, err := e.dictionaryRequestWithOptions(resources, userData, cache, dictionaries, map[string]any{"operation": "reset"}, true)
+	return err
+}
+
+func (e cgoPersonalDictionaryEngine) dictionaryRequest(resources, userData, cache, dictionaries string, action any) ([]byte, error) {
+	return e.dictionaryRequestWithOptions(resources, userData, cache, dictionaries, action, false)
+}
+
+func (e cgoPersonalDictionaryEngine) dictionaryRequestWithOptions(resources, userData, cache, dictionaries string, action any, reset bool) ([]byte, error) {
+	if e.transport.closed.Load() {
+		return nil, ErrClosed
+	}
+	if len(e.transport.hostOptions) == 0 {
+		return nil, errors.New("rust: iOS host options are unavailable")
+	}
+	var options map[string]json.RawMessage
+	if err := json.Unmarshal(e.transport.hostOptions, &options); err != nil || options == nil {
+		return nil, errors.New("rust: invalid iOS host options")
+	}
+	for name, value := range map[string]string{"resources": resources, "user_data": userData, "cache": cache, "dictionaries": dictionaries} {
+		encoded, err := json.Marshal(value)
+		if err != nil {
+			return nil, err
+		}
+		options[name] = encoded
+	}
+	if reset {
+		// Go owns pending-learning cleanup and collection requeue around this call.
+		delete(options, "preferences_directory")
+	}
+	actionBytes, err := json.Marshal(action)
+	if err != nil {
+		return nil, err
+	}
+	request, err := json.Marshal(struct {
+		Options map[string]json.RawMessage `json:"options"`
+		Action  json.RawMessage            `json:"action"`
+	}{Options: options, Action: actionBytes})
+	if err != nil {
+		return nil, err
+	}
+	answer, err := (cgoDictionaryRequestJSONEngine{transport: e.transport}).DictionaryRequest(request)
+	if err != nil {
+		return nil, err
+	}
+	envelope, err := parseEnvelope(answer)
+	if err != nil {
+		return nil, err
+	}
+	if !envelope.OK {
+		return nil, envelope.Err
+	}
+	return envelope.Value, nil
+}
+
+type cgoNoopMaintenanceLease struct{}
+
+func (cgoNoopMaintenanceLease) Close() error { return nil }
+
+// AcquireMaintenanceLease 保持 Go 批处理边界，实际词库占用由每次 msime_client_dictionary 写入取得。
+func (t *cgoTransport) AcquireMaintenanceLease(_, _ string, _ time.Duration) (io.Closer, error) {
+	if t.closed.Load() {
+		return nil, ErrClosed
+	}
+	return cgoNoopMaintenanceLease{}, nil
+}
+
 // CloudDictionaryEngine 让 Go 云词库路由复用 iOS 宿主原生边界。
 func (t *cgoTransport) CloudDictionaryEngine() svc.CloudDictionaryEngine {
 	return cgoCloudDictionaryEngine{transport: t}
@@ -286,29 +385,6 @@ func (e cgoPersonalDictionaryRequestEngine) PersonalDictionaryRequest(request []
 	out := C.msime_client_personal_dictionary_request((*C.uint8_t)(requestPointer), C.size_t(len(request)))
 	if out == nil {
 		return nil, errors.New("rust: msime_client_personal_dictionary_request returned a null envelope")
-	}
-	defer C.msime_client_string_free(out)
-	return C.GoBytes(unsafe.Pointer(out), C.int(C.strlen(out))), nil
-}
-
-// PersonalDictionarySyncEngine 让 Go 个人词库同步路由复用 iOS 宿主 ABI。
-func (t *cgoTransport) PersonalDictionarySyncEngine() svc.PersonalDictionarySyncEngine {
-	return cgoPersonalDictionarySyncEngine{transport: t}
-}
-
-type cgoPersonalDictionarySyncEngine struct{ transport *cgoTransport }
-
-var _ svc.PersonalDictionarySyncEngine = cgoPersonalDictionarySyncEngine{}
-
-func (e cgoPersonalDictionarySyncEngine) PersonalDictionarySync(request []byte) ([]byte, error) {
-	if e.transport.closed.Load() {
-		return nil, ErrClosed
-	}
-	requestPointer := C.CBytes(request)
-	defer C.free(requestPointer)
-	out := C.msime_client_personal_dictionary_sync((*C.uint8_t)(requestPointer), C.size_t(len(request)))
-	if out == nil {
-		return nil, errors.New("rust: msime_client_personal_dictionary_sync returned a null envelope")
 	}
 	defer C.msime_client_string_free(out)
 	return C.GoBytes(unsafe.Pointer(out), C.int(C.strlen(out))), nil

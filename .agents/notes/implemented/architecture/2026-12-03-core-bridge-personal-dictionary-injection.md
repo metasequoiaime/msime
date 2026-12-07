@@ -24,4 +24,4 @@ Status: implemented
 
 ## iOS 宿主接线
 
-iOS 的 `personal_dictionary_request` 和 `personal_dictionary_sync` 已分别通过 Go 路由接入完整宿主 ABI。请求仍由 `msime_client_personal_dictionary_request` 与 `msime_client_personal_dictionary_sync` 处理，移动端队列、维护租约和跨进程状态继续由 Rust Engine 持有。Go 不复制个人词库同步文件和重试规则，其他平台的 Engine 注入路径保持不变。
+iOS 的 `personal_dictionary_request` 和 `personal_dictionary_sync` 已分别通过 Go 路由接入宿主 ABI。个人词库请求继续使用 `msime_client_personal_dictionary_request` 处理移动端队列和快照，同步改由 Go 队列调用 `PersonalDictionaryEngine`，词条列表和编辑仍经 `msime_client_dictionary`。Go 持有同步状态和重试规则，实际词库写入继续由 Rust Engine 负责，其他平台的 Engine 注入路径保持不变。
