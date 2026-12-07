@@ -95,6 +95,7 @@ func run(ctx context.Context, args []string, lookup func(string) (string, bool),
 	}
 	registerSymbolMethods(core)
 	registerQuickPhraseMethods(core)
+	registerQuickPhraseTableMethods(core)
 	registerDateTimeMethods(core)
 	registerExpressionMethods(core)
 	registerUnitsMethods(core)
