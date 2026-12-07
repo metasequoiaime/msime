@@ -654,10 +654,12 @@ def ai(query, config):
     message = ai_candidate_protocol(query, limit)
     if not isinstance(message, dict):
         return None
-    body = {"model": config["model"], "stream": False, "temperature": 0.2,
-            "max_tokens": 512, "response_format": {"type": "json_object"},
-            "messages": [{"role": "system", "content": prompt},
-                         {"role": "user", "content": json.dumps(message["message"], ensure_ascii=False)}]}
+    # 与配置测试共用按模型族适配的 token 字段。GPT-6 等模型拒绝
+    # `max_tokens`，实际联想请求也必须使用 `max_completion_tokens`。
+    body = probe_chat_body(config["model"], max_tokens=512)
+    body.update({"temperature": 0.2, "response_format": {"type": "json_object"},
+                 "messages": [{"role": "system", "content": prompt},
+                              {"role": "user", "content": json.dumps(message["message"], ensure_ascii=False)}]})
     if config["provider"] == "deepseek" or disables_ark_seed_thinking(
             config["provider"], config["endpoint"], config["model"]):
         body["thinking"] = {"type": "disabled"}
