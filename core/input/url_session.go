@@ -3,6 +3,8 @@
 package input
 
 import (
+	"encoding/json"
+
 	inputurl "msime/core/input/url"
 	msimeengine "msime/engine-go"
 )
@@ -65,27 +67,61 @@ func (s *urlSession) Candidate(generation uint64, row uint32) (msimeengine.Input
 	if err != nil || view.LocalMode != msimeengine.LocalModeURL || generation != view.Generation || row >= uint32(view.CandidateCount) {
 		return s.Session.Candidate(generation, row)
 	}
-	if row == 0 {
-		return msimeengine.InputCandidate{
-			Generation: generation,
-			Row:        0,
-			Seat:       0,
-			Source:     msimeengine.SourceFallback,
-			Text:       view.Preedit,
-		}, nil
-	}
-	completions := append(inputurl.EmailCompletions(view.Preedit), inputurl.TLDCompletions(view.Preedit)...)
-	index := int(row - 1)
-	if index >= len(completions) {
+	results, ok := s.results(view)
+	if !ok || int(row) >= len(results) {
 		return s.Session.Candidate(generation, row)
 	}
-	return msimeengine.InputCandidate{
-		Generation: generation,
-		Row:        row,
-		Seat:       row,
+	return results[row], nil
+}
+
+func (s *urlSession) CandidatesJSON(start, count uint32) (json.RawMessage, error) {
+	view, err := s.Session.View()
+	if err != nil || view.LocalMode != msimeengine.LocalModeURL {
+		return s.Session.CandidatesJSON(start, count)
+	}
+	results, ok := s.results(view)
+	if !ok || len(results) != int(view.CandidateCount) {
+		return s.Session.CandidatesJSON(start, count)
+	}
+	if start >= uint32(len(results)) {
+		return json.Marshal(sessionCandidateSnapshot{Generation: view.Generation, Candidates: []sessionCandidateSnapshotRow{}})
+	}
+	end := uint32(len(results))
+	if count != 0 && count < end-start {
+		end = start + count
+	}
+	rows := make([]sessionCandidateSnapshotRow, 0, end-start)
+	for index, result := range results[start:end] {
+		candidate := sessionCandidateSnapshotRow{Text: result.Text, Source: uint8(result.Source), Highlighted: start+uint32(index) == view.Highlighted}
+		candidate.ID.Index = uint64(start) + uint64(index)
+		rows = append(rows, candidate)
+	}
+	return json.Marshal(sessionCandidateSnapshot{Generation: view.Generation, Candidates: rows})
+}
+
+func (s *urlSession) results(view msimeengine.InputView) ([]msimeengine.InputCandidate, bool) {
+	if view.LocalMode != msimeengine.LocalModeURL {
+		return nil, false
+	}
+	results := []msimeengine.InputCandidate{{
+		Generation: view.Generation,
+		Row:        0,
+		Seat:       0,
 		Source:     msimeengine.SourceFallback,
-		Text:       completions[index],
-	}, nil
+		Text:       view.Preedit,
+	}}
+	completions := append(inputurl.EmailCompletions(view.Preedit), inputurl.TLDCompletions(view.Preedit)...)
+	for index, text := range completions {
+		row := uint32(index + 1)
+		results = append(results, msimeengine.InputCandidate{
+			Generation: view.Generation,
+			Row:        row,
+			Seat:       row,
+			Source:     msimeengine.SourceFallback,
+			Text:       text,
+		})
+	}
+	return results, true
 }
 
 func (s *urlSession) refresh() {

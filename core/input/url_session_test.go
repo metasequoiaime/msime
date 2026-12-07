@@ -3,6 +3,7 @@
 package input
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -78,6 +79,50 @@ func TestURLSessionGeneratesFallbackAndEmailCandidates(t *testing.T) {
 	}
 }
 
+func TestURLSessionProjectsCandidatesJSON(t *testing.T) {
+	fake := &urlSnapshotFake{punctuationSessionFake: punctuationSessionFake{view: msimeengine.InputView{
+		LocalMode:      msimeengine.LocalModeURL,
+		Preedit:        "alice@g",
+		Generation:     7,
+		CandidateCount: 3,
+	}}}
+	rows, err := NewURLSession(fake).CandidatesJSON(0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var snapshot sessionCandidateSnapshot
+	if err := json.Unmarshal(rows, &snapshot); err != nil {
+		t.Fatal(err)
+	}
+	if snapshot.Generation != 7 || len(snapshot.Candidates) != 3 || snapshot.Candidates[0].Text != "alice@g" ||
+		snapshot.Candidates[1].Text != "alice@gmail.com" || snapshot.Candidates[1].Source != uint8(msimeengine.SourceFallback) {
+		t.Fatalf("candidates = %s", rows)
+	}
+	rows, err = NewURLSession(fake).CandidatesJSON(1, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(rows, &snapshot); err != nil {
+		t.Fatal(err)
+	}
+	if len(snapshot.Candidates) != 1 || snapshot.Candidates[0].ID.Index != 1 {
+		t.Fatalf("range = %s", rows)
+	}
+}
+
+func TestURLSessionKeepsCandidatesJSONDelegatedWhenRowsDiffer(t *testing.T) {
+	fake := &urlSnapshotFake{punctuationSessionFake: punctuationSessionFake{view: msimeengine.InputView{
+		LocalMode:      msimeengine.LocalModeURL,
+		Preedit:        "alice@g",
+		Generation:     7,
+		CandidateCount: 5,
+	}}}
+	rows, err := NewURLSession(fake).CandidatesJSON(0, 0)
+	if err != nil || string(rows) != `{"delegated":true}` {
+		t.Fatalf("delegated = %s, %v", rows, err)
+	}
+}
+
 func TestURLSessionDelegatesUnknownCompletionRows(t *testing.T) {
 	fake := &urlCandidateFake{punctuationSessionFake: punctuationSessionFake{view: msimeengine.InputView{
 		LocalMode:      msimeengine.LocalModeURL,
@@ -98,6 +143,14 @@ func TestURLSessionDelegatesUnknownCompletionRows(t *testing.T) {
 
 type urlCandidateFake struct {
 	punctuationSessionFake
+}
+
+type urlSnapshotFake struct {
+	punctuationSessionFake
+}
+
+func (f *urlSnapshotFake) CandidatesJSON(uint32, uint32) (json.RawMessage, error) {
+	return json.RawMessage(`{"delegated":true}`), nil
 }
 
 func (f *urlCandidateFake) Candidate(uint64, uint32) (msimeengine.InputCandidate, error) {

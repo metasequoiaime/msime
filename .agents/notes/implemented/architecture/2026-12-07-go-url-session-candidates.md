@@ -8,7 +8,7 @@ Status: implemented
 
 ## Decision
 
-扩展 `urlSession` 的 `Candidate` 读取。网址模式的第 0 行由 Go 返回当前预编辑兜底文本，后续行按既有顺序合并 Go 邮箱后缀和顶级域名补全，全部标记为 `SourceFallback`。代次、候选计数、未知行和完整候选 JSON 继续委托底层会话。
+扩展 `urlSession` 的 `Candidate` 读取。网址模式的第 0 行由 Go 返回当前预编辑兜底文本，后续行按既有顺序合并 Go 邮箱后缀和顶级域名补全，全部标记为 `SourceFallback`。当 Go 生成的行数量与当前视图候选计数一致时，`CandidatesJSON` 也按同一顺序投影完整候选范围，并保留代次、座位索引和高亮行。数量不一致或未知行时继续委托底层会话。
 
 ## Alternatives considered
 
