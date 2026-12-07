@@ -1,5 +1,6 @@
 #include "../settings/LocalTranslationLauncher.h"
 #include "ClientEngine.h"
+#include "NsgoInputSessionShadow.h"
 #include "../../../common/HostApiString.h"
 #include "../candidates/EmbeddedTranslation.h"
 #include "LinuxEdition.h"
@@ -341,6 +342,8 @@ struct State {
   msime::linux_host::NativeCompose native_compose;
   MsimeVoiceWorker voice_worker;
   uint64_t session = 0;
+  std::unique_ptr<msime::linux_host::NsgoInputSessionShadow> nsgo_input_shadow;
+  bool nsgo_input_active = false;
   uint64_t client_token = 0;
   uint64_t focus_epoch = 0;
   msime::linux_host::KeyRouterAdapter key_router;
@@ -674,7 +677,7 @@ struct State {
   }
   // 把大写锁定报告给会话（msime_client_set_caps_lock），「大写锁定时使用英文标点」才在这个宿主上生效。会话不从别处得知它、新会话从关开始，所以建会话时和每个键分发之前比较会话上次收到的值，变了才报告。
   void sync_caps_lock() {
-    if (!session || session_caps_lock == caps_lock)
+    if (nsgo_input_active || !session || session_caps_lock == caps_lock)
       return;
     response(msime_client_set_caps_lock(session, caps_lock));
     session_caps_lock = caps_lock;
@@ -832,9 +835,10 @@ struct State {
       msime::host_api::discard_string(msime_client_voice_provider_cancel(
           reinterpret_cast<const uint8_t *>(voice_provider_socket.data()),
           voice_provider_socket.size(), voice_generation));
-    if (voice_active && session)
+    if (voice_active && session && !nsgo_input_active)
       msime::host_api::discard_string(msime_client_voice_cancel(session));
-    music.release(session, msime_client_set_active);
+    if (!nsgo_input_active)
+      music.release(session, msime_client_set_active);
     field_traits.reset();
     // The combo lives in the session; the next one starts from none.
     typing_combo = 0;
@@ -857,8 +861,10 @@ struct State {
     clipboard_loading = false;
     clipboard_loaded = false;
     clipboard_items_cache.clear();
-    if (session)
+    if (session && !nsgo_input_active)
       msime::host_api::discard_string(msime_client_destroy(session));
+    nsgo_input_shadow.reset();
+    nsgo_input_active = false;
     session = 0;
     if (focused && client_token != 0)
       key_router.set_lease(
@@ -886,6 +892,7 @@ struct State {
   }
   // 把输入框的属性报告给生命周期核心，变了才调用：IBUS_INPUT_HINT_PRIVATE 按最严处理成 SECURE 加 PRIVATE，IBUS_INPUT_HINT_NO_SPELLCHECK 只报 NO_SPELLCHECK（LifecycleFeedback.h）。密码、PIN、数字一类用途根本不建会话。
   void report_field_traits() {
+    if (nsgo_input_active) return;
     field_traits.sync(session, current_field_traits(), msime_client_set_field_traits);
   }
   uint32_t current_field_traits() const {
@@ -1036,10 +1043,59 @@ struct State {
     // 和 macOS 一样让快捷短语编码参与普通候选：中文模式下直接打编码，展开就混在普通候选里（没学过时排在首页最后），仍可按 Shift+K 进入 K 模式。这是宿主能力，不写进偏好；设置页据 `HostCapabilities.quick_phrase_candidates` 说明这一点。
     options["quick_phrase_candidates"] = true;
     auto encoded = options.dump();
+    const bool nsgo_requested =
+        std::getenv("MSIME_LINUX_NSGO_INPUT_SHADOW") == std::string("1") ||
+        std::getenv("MSIME_LINUX_NSGO_INPUT") == std::string("1");
+    if (nsgo_requested)
+      nsgo_input_shadow = msime::linux_host::NsgoInputSessionShadow::open(encoded);
+    nsgo_input_active = nsgo_input_shadow &&
+                        std::getenv("MSIME_LINUX_NSGO_INPUT") == std::string("1");
     auto bindings =
         msime::linux_host::NavigationBindings::read(options.at("preferences"));
     auto edge_binding = msime::linux_host::WordCharacterBinding::read(
         options.at("preferences"));
+    if (nsgo_input_active) {
+      if (!nsgo_input_shadow->focus(current_field_traits())) {
+        nsgo_input_shadow.reset();
+        nsgo_input_active = false;
+      } else if (const auto go_view = nsgo_input_shadow->view()) {
+        view = *go_view;
+        session = 0;
+        fullwidth = preferences.value("character_width", "halfwidth") == "fullwidth";
+        session_fullwidth = fullwidth;
+        english_mode = dedicated_english_override.value_or(false);
+        chinese_punctuation = punctuation_override.value_or(
+            options.at("preferences").value("chinese_punctuation", true));
+        session_chinese_punctuation = chinese_punctuation;
+        const auto lock = preferences.value("punctuation_lock", std::string("follow"));
+        const auto lock_value = lock == "chinese" ? 1 : lock == "english" ? 2 : 0;
+        if (!nsgo_input_shadow->set_mode(1, chinese_punctuation) ||
+            !nsgo_input_shadow->set_mode(2, preferences.value("paired_punctuation", true)) ||
+            !nsgo_input_shadow->set_mode(3, lock_value) ||
+            !nsgo_input_shadow->set_mode(4, english_mode) ||
+            !nsgo_input_shadow->set_mode(5, fullwidth) ||
+            !nsgo_input_shadow->set_mode(10, preferences.value("candidate_page_size", 6)) ||
+            !nsgo_input_shadow->set_mode(11, private_input) ||
+            !nsgo_input_shadow->set_mode(12, 1)) {
+          nsgo_input_shadow.reset();
+          nsgo_input_active = false;
+        }
+        if (nsgo_input_active) {
+          if (const auto configured_view = nsgo_input_shadow->view()) view = *configured_view;
+        }
+        if (nsgo_input_active) {
+          navigation = bindings;
+          word_character = edge_binding;
+          key_router.set_lease({client_token, focus_epoch,
+                                msime::linux_host::KeyRouterAdapter::lease_token(
+                                    client_token, 0)});
+          return;
+        }
+      } else {
+        nsgo_input_shadow.reset();
+        nsgo_input_active = false;
+      }
+    }
     auto created = host_reply(msime_client_create(
         reinterpret_cast<const uint8_t *>(encoded.data()), encoded.size()));
     // 设置页持着独占词库锁（导入、清除学习数据），而租约还没挂上或已经过期：与上面看到租约时一样不开会话、按键交给应用，等维护做完再建，不当成宿主操作失败。日志每段忙碌只记一条（#9918）。
@@ -1656,6 +1712,7 @@ void commit_text(
 // 背景音乐只在本输入法获得焦点、没有录音时可以播放。这里只告诉生命周期核心本会话是否激活（msime_client_set_active），变了才说；核心记着哪个会话是音乐的所有者，再按字段属性决定：隐私字段（报成 SECURE）里不放，只带不做拼写检查的普通字段照常放。IBus 的两个输入上下文先进后出时，后获得焦点的那个成为所有者，先失焦的那个关不掉它的音乐。State::close 在会话销毁前告诉核心本会话停用。
 void sync_music(IBusEngine *engine) {
   auto &s = state(engine);
+  if (!s.session) return;
   s.music.sync(s.session, s.focused && !s.blocked && !s.voice_active, msime_client_set_active);
 }
 void publish_mode(IBusEngine *engine, bool registration = false);
@@ -2321,6 +2378,8 @@ bool apply(IBusEngine *engine, char *raw,
            std::optional<std::string> space_convert_preceding = std::nullopt,
            char space_convert_key = 0);
 void render(IBusEngine *engine, const Json &view);
+bool process_nsgo_plain_key(IBusEngine *engine, guint key, guint flags);
+bool apply_nsgo_result(IBusEngine *engine, const Json &result);
 void exit_translation_candidates(IBusEngine *engine);
 void render_translation_candidates(IBusEngine *engine);
 void apply_live_preferences(IBusEngine *engine, Json snapshot);
@@ -5499,6 +5558,8 @@ void focus_out(IBusEngine *engine) {
     s.last_smart_punctuation_time = 0;
     s.smart_punctuation_rejected = 0;
     s.paired_tracker.clear();
+    if (s.nsgo_input_active && s.nsgo_input_shadow)
+      (void)s.nsgo_input_shadow->blur();
     sync_music(engine);
     // 离开客户端时上屏打开的韩文音节、注音转换、越南文单词或藏文音节串（`commits_on_blur`）。render() 用 IBUS_ENGINE_PREEDIT_COMMIT 模式画它，所以 IBus 已经把这段预编辑交给了被离开的客户端；这里再上屏运行时的副本会打两遍，或者打进下一个获得焦点的客户端。会话仍然结束它，不留下任何正在组字的内容。
     const int blur_scheme = msime::linux_host::scheme_rules(s.view);
@@ -7970,6 +8031,12 @@ gboolean process_key(IBusEngine *engine, guint key, guint keycode, guint flags) 
     }
     if (!s.input_enabled)
       return;
+    if (process_nsgo_plain_key(engine, key, flags)) {
+      handled = true;
+      return;
+    }
+    if (s.nsgo_input_active)
+      return FALSE;
     if (!s.view.at("focused").get<bool>())
       apply(engine, s.focus_session(true));
     // A key the active local mode or scheme spells with is input before any binding below can claim it: a page key, a paired bracket, smart punctuation or a candidate digit (SpellingSymbols.h). Space is one of them only while a Zhuyin syllable composes, where it is the first tone.
@@ -8827,6 +8894,12 @@ void candidate_clicked(IBusEngine *engine, guint index, guint button,
         show_candidate_menu_hint(engine, s.rendered_view.value("generation", uint64_t{0}));
     } else {
       pointer_turn(engine);
+      if (s.nsgo_input_active && s.nsgo_input_shadow) {
+        const auto result = s.nsgo_input_shadow->select(generation,
+                                                         static_cast<uint32_t>(global_index));
+        if (result && apply_nsgo_result(engine, *result))
+          return;
+      }
       apply(engine, msime_client_select(s.session, generation, global_index));
     }
   });
@@ -9389,6 +9462,126 @@ gboolean reload_preferences(gpointer data) {
 void register_properties(IBusEngine *engine) {
   publish_mode(engine, true);
 }
+bool apply_nsgo_result(IBusEngine *engine, const Json &result) {
+  auto &s = state(engine);
+  if (!s.nsgo_input_active || !s.nsgo_input_shadow || !result.is_object())
+    return false;
+  if ((result.value("flags", uint32_t{0}) & 1u) == 0)
+    return false;
+  const auto view = s.nsgo_input_shadow->view();
+  if (!view) return true;
+  auto normalized = *view;
+  if (normalized.value("candidates", Json::array()).is_array())
+    for (auto &candidate : normalized["candidates"])
+      if (candidate.is_object() && candidate.value("id", Json::object()).is_object())
+        candidate["id"]["session"] = s.session;
+  s.view = std::move(normalized);
+  const auto commit = result.find("commit");
+  if (commit != result.end() && commit->is_string()) {
+    commit_text(engine, commit->get<std::string>());
+    if (const auto effect = s.nsgo_input_shadow->typing_effect(4))
+      s.typing_combo = msime::linux_host::typing_effect_combo(*effect);
+  }
+  render(engine, s.view);
+  return true;
+}
+bool process_nsgo_plain_key(IBusEngine *engine, guint key, guint flags) {
+  auto &s = state(engine);
+  if (!s.nsgo_input_active || !s.nsgo_input_shadow ||
+      (flags & IBUS_RELEASE_MASK) != 0)
+    return false;
+  const auto modifiers = flags & ~(IBUS_SHIFT_MASK | IBUS_LOCK_MASK);
+  const auto unicode = ibus_keyval_to_unicode(key);
+  if (modifiers == 0 && key == IBUS_BackSpace) {
+    const auto result = s.nsgo_input_shadow->command(0);
+    return result && apply_nsgo_result(engine, *result);
+  }
+  if (modifiers == 0 && key == IBUS_Escape) {
+    const auto result = s.nsgo_input_shadow->command(3);
+    return result && apply_nsgo_result(engine, *result);
+  }
+  if (modifiers == 0 && (key == IBUS_space || key == IBUS_KP_Space) &&
+      s.view.value("candidates", Json::array()).is_array() &&
+      !s.view.value("candidates", Json::array()).empty()) {
+    const auto &candidates = s.view.at("candidates");
+    for (const auto &candidate : candidates) {
+      if (!candidate.value("highlighted", false)) continue;
+      const auto &id = candidate.value("id", Json::object());
+      const auto result = s.nsgo_input_shadow->select(
+          id.value("generation", uint64_t{0}),
+          static_cast<uint32_t>(id.value("index", size_t{0})));
+      return result && apply_nsgo_result(engine, *result);
+    }
+  }
+  if (modifiers == 0 && (key == IBUS_Return || key == IBUS_KP_Enter) &&
+      s.view.value("candidates", Json::array()).is_array() &&
+      !s.view.value("candidates", Json::array()).empty()) {
+    const auto &candidates = s.view.at("candidates");
+    for (const auto &candidate : candidates) {
+      if (!candidate.value("highlighted", false)) continue;
+      const auto &id = candidate.value("id", Json::object());
+      const auto result = s.nsgo_input_shadow->select(
+          id.value("generation", uint64_t{0}),
+          static_cast<uint32_t>(id.value("index", size_t{0})));
+      return result && apply_nsgo_result(engine, *result);
+    }
+  }
+  if (modifiers == 0 &&
+      (key == IBUS_space || key == IBUS_KP_Space || key == IBUS_Return ||
+       key == IBUS_KP_Enter)) {
+    const auto press = (key == IBUS_space || key == IBUS_KP_Space) ? 1u : 2u;
+    const auto result = s.nsgo_input_shadow->key(3, 0, 0, press, s.caps_lock);
+    return result && apply_nsgo_result(engine, *result);
+  }
+  if (modifiers == 0 && (key == IBUS_Delete || key == IBUS_KP_Delete)) {
+    const auto result = s.nsgo_input_shadow->command(8);
+    return result && apply_nsgo_result(engine, *result);
+  }
+  if (modifiers == 0 && unicode >= '1' && unicode <= '9' &&
+      s.view.value("candidates", Json::array()).is_array() &&
+      !s.view.value("candidates", Json::array()).empty()) {
+    const auto slot = static_cast<size_t>(unicode - '1');
+    const auto &candidates = s.view.at("candidates");
+    if (slot >= candidates.size()) return true;
+    const auto &id = candidates.at(slot).value("id", Json::object());
+    const auto result = s.nsgo_input_shadow->select(
+        id.value("generation", uint64_t{0}),
+        static_cast<uint32_t>(id.value("index", size_t{0})));
+    return result && apply_nsgo_result(engine, *result);
+  }
+  if (modifiers == 0 && unicode >= 0x20 && unicode <= 0x7eu &&
+      std::ispunct(static_cast<unsigned char>(unicode)) != 0) {
+    const auto result = s.nsgo_input_shadow->key(
+        1, unicode, 0,
+        msime::linux_host::key_sound_class(key), s.caps_lock);
+    return result && apply_nsgo_result(engine, *result);
+  }
+  if (modifiers == 0) {
+    uint32_t command = UINT32_MAX;
+    if (key == IBUS_Left || key == IBUS_KP_Left) command = 4;
+    if (key == IBUS_Right || key == IBUS_KP_Right) command = 5;
+    if (key == IBUS_Home || key == IBUS_KP_Home) command = 6;
+    if (key == IBUS_End || key == IBUS_KP_End) command = 7;
+    if (key == IBUS_Page_Up || key == IBUS_KP_Page_Up) command = 101;
+    if (key == IBUS_Page_Down || key == IBUS_KP_Page_Down) command = 100;
+    if (command != UINT32_MAX) {
+      const auto result = s.nsgo_input_shadow->command(command);
+      return result && apply_nsgo_result(engine, *result);
+    }
+  }
+  if (unicode < 'A' || unicode > 'z' ||
+      (unicode > 'Z' && unicode < 'a'))
+    return false;
+  if (!s.view.value("focused", false)) {
+    if (!s.nsgo_input_shadow->focus()) return false;
+  }
+  const auto result = s.nsgo_input_shadow->key(
+      0, unicode,
+      msime::linux_host::KeyRouterAdapter::modifiers(
+          (flags & IBUS_SHIFT_MASK) != 0, false, false, false),
+      msime::linux_host::key_sound_class(key), s.caps_lock);
+  return result && apply_nsgo_result(engine, *result);
+}
 void destroy(IBusObject *object) {
   auto self = reinterpret_cast<MsimeIbusEngine *>(object);
   if (panel_input_engine == IBUS_ENGINE(object)) panel_input_engine = nullptr;
@@ -9429,9 +9622,30 @@ void key_down(IBusEngine *engine, guint key, guint keycode, guint flags) {
     msime_client_key(s.session, msime::linux_host::lifecycle_silent_turn());
     return;
   }
+  if (s.nsgo_input_shadow && !s.nsgo_input_active) {
+    const auto unicode = ibus_keyval_to_unicode(key);
+    const auto ascii = unicode <= 0x7fu;
+    (void)s.nsgo_input_shadow->key(
+        ascii ? 0u : 3u, ascii ? unicode : 0u,
+        msime::linux_host::KeyRouterAdapter::modifiers(
+            (flags & IBUS_SHIFT_MASK) != 0, (flags & IBUS_CONTROL_MASK) != 0,
+            (flags & IBUS_MOD1_MASK) != 0,
+            (flags & (IBUS_MOD4_MASK | IBUS_SUPER_MASK)) != 0),
+        msime::linux_host::lifecycle_key(
+            msime::linux_host::key_sound_class(key), false),
+        s.caps_lock);
+  }
+  if (s.nsgo_input_active && s.nsgo_input_shadow) {
+    const auto lifecycle = msime::linux_host::lifecycle_key(
+        msime::linux_host::key_sound_class(key), false);
+    if (const auto effect = s.nsgo_input_shadow->typing_effect(lifecycle))
+      s.typing_combo = msime::linux_host::typing_effect_combo(*effect);
+  }
   // Linux 只显示打字特效里的连击数，在候选辅助行的末尾。
-  s.typing_combo = msime::linux_host::typing_effect_combo(msime_client_key(
-      s.session, msime::linux_host::lifecycle_key(msime::linux_host::key_sound_class(key), false)));
+  const auto lifecycle =
+      msime::linux_host::lifecycle_key(msime::linux_host::key_sound_class(key), false);
+  s.typing_combo = msime::linux_host::typing_effect_combo(
+      msime_client_key(s.session, lifecycle));
 }
 // 引擎处理完这个键之后：焦点、录音这些状态已经定下来，同步背景音乐。连击数变了就用面板手里的那一页单独重画辅助行，这个键交给了应用、没有经过 render 时也一样。
 void key_settled(IBusEngine *engine, uint32_t combo_before) {

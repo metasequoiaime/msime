@@ -108,6 +108,7 @@
 #include "../src/core/InputSchemes.h"
 #include "../src/core/CharacterSetTogglePolicy.h"
 #include "../src/core/JsonInteger.h"
+#include "../src/core/NsgoInputSessionShadow.h"
 #include "../src/clipboard/CloudClipboardRoute.h"
 #include "../src/system/TypingStatistics.h"
 #include "SystemTheme.h"
@@ -634,7 +635,8 @@ public:
     key_presses_.forget_held();
     hideVoiceOverlay();
     wave_overlay_.reset();
-    music_.release(session_, msime_client_set_active);
+    if (!nsgo_input_active_)
+      music_.release(session_, msime_client_set_active);
     typing_combo_ = 0;
     key_repeat_.reset();
   }
@@ -647,7 +649,11 @@ public:
     // Every way out of a session passes here, focus loss, deactivation and teardown included, and options_path_ is still the batch's directory.
     releaseFocusResources();
     if (session_) msime_linux_diagnostic_write("focus_out");
-    if (session_) msime::host_api::discard_string(msime_client_destroy(session_));
+    if (session_ && !nsgo_input_active_)
+      msime::host_api::discard_string(msime_client_destroy(session_));
+    nsgo_input_shadow_.reset();
+    nsgo_input_active_ = false;
+    nsgo_input_focused_ = false;
     session_ = 0;
     field_traits_.reset();
     view_ = Json::object();
@@ -763,7 +769,7 @@ public:
   }
   // 失焦后会话留给托盘菜单时用它代替 close()：托盘读到的勾选和点下的开关都落在这个会话上，到下一次有上下文获得焦点才真正关掉（见 FcitxEngine::holdMenuContext）。除了 releaseFocusResources，还要停掉录音、按失焦结束组字和候选，与 IBus 宿主失焦时一样只取视图：要上屏的组字已由 focus_watch_ 或 Fcitx5 自己提交，留着的话之后的菜单动作会把它当成正在输入的文字再提交一次。
   void leaveFocus() {
-    if (!session_) return;
+    if (!session_ && !nsgo_input_active_) return;
 #ifdef MSIME_FCITX5_NATIVE_CANVAS
     // 失焦收起展开的候选（网格或卷轴），候选窗立即撤下。
     discardExpanded();
@@ -771,7 +777,9 @@ public:
 #endif
     cancelVoice();
     releaseFocusResources();
-    if (composingOrCandidates()) {
+    if (nsgo_input_active_ && nsgo_input_shadow_)
+      (void)nsgo_input_shadow_->blur();
+    if (!nsgo_input_active_ && composingOrCandidates()) {
       auto result = response(focusSession(false));
       view_ = result.contains("view") ? result.at("view") : result;
     }
@@ -841,7 +849,7 @@ public:
   }
   // 把大写锁定报告给会话（msime_client_set_caps_lock），「大写锁定时使用英文标点」才在这个宿主上生效。会话不从别处得知它、新会话从关开始，所以每个键分发之前比较会话上次收到的值，变了才报告；打开新会话的那个键也在分发之前报告。
   void syncSessionCapsLock() {
-    if (!session_ || session_caps_lock_ == caps_lock_) return;
+    if (nsgo_input_active_ || !session_ || session_caps_lock_ == caps_lock_) return;
     response(msime_client_set_caps_lock(session_, caps_lock_));
     session_caps_lock_ = caps_lock_;
   }
@@ -1890,7 +1898,7 @@ public:
   bool ensure() {
     if (!menuTarget() || restricted()) { close(); clearPanel(); return false; }
     if (session_ && private_ != privateInput()) { close(); clearPanel(); }
-    if (session_) return true;
+    if (session_ || nsgo_input_active_) return true;
     auto options = readOptions();
     startDictionarySync(options);
     dictionary_user_data_ = options.value("user_data", std::string{});
@@ -2055,6 +2063,41 @@ public:
     // On-device recognition reads the user's dictionary words as hotwords with the same options; see requestVoice.
     voice_host_options_ = options;
     const auto document = options.dump();
+    const bool nsgo_requested =
+        std::getenv("MSIME_LINUX_NSGO_INPUT_SHADOW") == std::string("1") ||
+        std::getenv("MSIME_LINUX_NSGO_INPUT") == std::string("1");
+    if (nsgo_requested)
+      nsgo_input_shadow_ = msime::linux_host::NsgoInputSessionShadow::open(document);
+    nsgo_input_active_ = nsgo_input_shadow_ &&
+                         std::getenv("MSIME_LINUX_NSGO_INPUT") == std::string("1");
+    if (nsgo_input_active_) {
+      const auto go_view = nsgo_input_shadow_->view();
+      if (!go_view) {
+        nsgo_input_shadow_.reset();
+        nsgo_input_active_ = false;
+      } else {
+        view_ = *go_view;
+        session_ = 0;
+        nsgo_input_focused_ = false;
+        const auto lock = options.at("preferences").value("punctuation_lock", std::string("follow"));
+        const auto lock_value = lock == "chinese" ? 1 : lock == "english" ? 2 : 0;
+        if (!nsgo_input_shadow_->set_mode(1, options.at("preferences").value("chinese_punctuation", true)) ||
+            !nsgo_input_shadow_->set_mode(2, options.at("preferences").value("paired_punctuation", true)) ||
+            !nsgo_input_shadow_->set_mode(3, lock_value) ||
+            !nsgo_input_shadow_->set_mode(4, view_.value("dedicated_english", false)) ||
+            !nsgo_input_shadow_->set_mode(5, options.at("preferences").value("character_width", "halfwidth") == "fullwidth") ||
+            !nsgo_input_shadow_->set_mode(10, options.at("preferences").value("candidate_page_size", 6)) ||
+            !nsgo_input_shadow_->set_mode(11, private_) ||
+            !nsgo_input_shadow_->set_mode(12, 1)) {
+          nsgo_input_shadow_.reset();
+          nsgo_input_active_ = false;
+        }
+        if (nsgo_input_active_) {
+          if (const auto configured_view = nsgo_input_shadow_->view()) view_ = *configured_view;
+          return true;
+        }
+      }
+    }
     auto created = hostReply(msime_client_create(reinterpret_cast<const uint8_t *>(document.data()), document.size()));
     // 设置页持着独占词库锁（导入、清除学习数据），而租约还没挂上或已经过期：与上面看到租约时一样把按键交给应用，等维护做完再建会话，不报“请检查运行配置”。日志每段忙碌只记一条，不再每个按键一条（#9918）。
     if (msime::linux_host::defer_session_for_dictionary_maintenance(created, dictionary_busy_noted_, [] {
@@ -3909,6 +3952,12 @@ public:
         commitTranslationCandidate(index);
       return;
     }
+    if (nsgo_input_active_) {
+      if (session != 0 || view_.value("generation", uint64_t{}) != generation) return;
+      const auto result = nsgo_input_shadow_->select(generation, static_cast<uint32_t>(index));
+      if (result) (void)applyNsgoResult(*result);
+      return;
+    }
     if (!ensure() || session_ != session || msime::linux_host::strict_json_value(view_, "generation", uint64_t{}) != generation) return;
     apply(msime_client_select(session_, generation, index));
   }
@@ -4143,6 +4192,8 @@ public:
     return ensure() && toggleInputMode();
   }
   bool key(fcitx::KeyEvent &event);
+  bool processNsgoBasic(fcitx::KeyEvent &event);
+  bool applyNsgoResult(const Json &result);
   // Characters the IME hands back to the application are still typed text: Windows counts them in the statistics (ShouldCountPassthroughChar), so English-mode letters and Chinese-mode keys the Engine declines show up in the daily totals. Keys the IME consumed already recorded their committed text.
   void countPassthroughKey(const fcitx::KeyEvent &event) const {
     if (event.isRelease() || !ic_.hasFocus() || restricted() || !fcitx_typing_statistics.enabled()) return;
@@ -4162,6 +4213,7 @@ public:
   }
   // 背景音乐只在本输入法获得焦点、没有录音时可以播放。这里只告诉生命周期核心本会话是否激活（msime_client_set_active），变了才说；核心记着哪个会话是音乐的所有者，再按字段属性决定：Sensitive 字段（报成 SECURE）里不放，只带 NoSpellCheck 的普通字段照常放。releaseFocusResources() 在离开输入框和会话销毁前告诉核心本会话停用。
   void syncMusic() {
+    if (!session_) return;
     music_.sync(session_, ic_.hasFocus() && !restricted() && !voice_loading_, msime_client_set_active);
   }
   // 一次按下交给生命周期核心：每个打字键，只要中文输入开着、没有在录音，不论之后是引擎还是应用拿走这个键。先比较并报告字段属性，再调 msime_client_key，都在 key() 处理这个键之前，这是顺序契约（msime_client.h），按键音因此排在这个键带来的上屏音前面；Sensitive 字段里核心不出声也不画。松开、单独的修饰键和快捷键不算打字（key_press_sounds），不开新的一轮。录音中按 Esc 取消录音的那个键也不出声：这里读到的是 key() 处理前的状态，录音还在。这里跑在 fcitx5 守护进程里，所以只投递请求：Host API 在发现某个声音打开之前不开音频设备、不起线程，音频出错时只在 stderr 写一行并在本进程关掉声音，不会落到插件里。打字特效的连击数现在就记下，key() 里画出的辅助行用的就是它。
@@ -4177,6 +4229,14 @@ public:
         fcitx::KeyState::Hyper, fcitx::KeyState::Meta});
     if (!msime::linux_host::key_press_sounds(event.isRelease(), event.key().isModifier(), shortcut))
       return;
+    const auto unicode = fcitx::Key::keySymToUnicode(event.key().sym());
+    const bool nsgo_basic = nsgo_input_active_ && !event.isRelease() && !shortcut &&
+        ((unicode >= 'a' && unicode <= 'z') || (unicode >= 'A' && unicode <= 'Z') ||
+         event.key().sym() == FcitxKey_BackSpace || event.key().sym() == FcitxKey_Escape ||
+         event.key().sym() == FcitxKey_space || event.key().sym() == FcitxKey_Return ||
+         event.key().sym() == FcitxKey_KP_Enter ||
+         (event.key().sym() >= FcitxKey_1 && event.key().sym() <= FcitxKey_9));
+    if (nsgo_basic) return;
     const bool repeat = key_repeat_.press(keycode);
     syncFieldTraits();
     // 自动重复的按下不出按键音、不画特效、不动连击，与 macOS 在调用处用 `!event.isARepeat` 挡掉自动重复相同，按住退格或空格时只在第一次按下响一声；但仍开新的一轮，否则按住期间的每次派发共用第一次按下那一轮的脚本 fuel（见 lifecycle_silent_turn）。
@@ -4258,6 +4318,9 @@ public:
     }).detach();
   }
   uint64_t session_ = 0;
+  std::unique_ptr<msime::linux_host::NsgoInputSessionShadow> nsgo_input_shadow_;
+  bool nsgo_input_active_ = false;
+  bool nsgo_input_focused_ = false;
   Json view_ = Json::object();
   Json preferences_ = Json::object();
   Json navigation_ = Json::object();
@@ -9174,10 +9237,127 @@ std::optional<bool> FcitxState::caretShiftHeld() const {
   return std::nullopt;
 }
 
+bool FcitxState::applyNsgoResult(const Json &result) {
+  if (!nsgo_input_active_ || !nsgo_input_shadow_ || !result.is_object()) return false;
+  if ((result.value("flags", uint32_t{0}) & 1u) == 0) return false;
+  const auto next = nsgo_input_shadow_->view();
+  if (!next) return true;
+  view_ = *next;
+  view_["session"] = session_;
+  if (view_.value("candidates", Json::array()).is_array())
+    for (auto &candidate : view_["candidates"])
+      if (candidate.is_object() && candidate.value("id", Json::object()).is_object())
+        candidate["id"]["session"] = session_;
+  if (const auto commit = result.find("commit"); commit != result.end() && commit->is_string())
+    commitText(commit->get<std::string>());
+  render();
+  return true;
+}
+
+bool FcitxState::processNsgoBasic(fcitx::KeyEvent &event) {
+  if (!nsgo_input_active_ || !nsgo_input_shadow_ || event.isRelease() ||
+      !ic_.hasFocus() || !input_enabled_ || restricted() || voice_loading_)
+    return false;
+  const auto &key = event.key();
+  const auto sym = key.sym();
+  const auto states = event.rawKey().states();
+  if (states.testAny(fcitx::KeyStates{fcitx::KeyState::Ctrl, fcitx::KeyState::Alt,
+                                      fcitx::KeyState::Super, fcitx::KeyState::Hyper,
+                                      fcitx::KeyState::Meta, fcitx::KeyState::Mod5}))
+    return false;
+  if (sym == FcitxKey_BackSpace) {
+    const auto result = nsgo_input_shadow_->command(0);
+    return result && applyNsgoResult(*result);
+  }
+  if (sym == FcitxKey_Escape) {
+    const auto result = nsgo_input_shadow_->command(3);
+    return result && applyNsgoResult(*result);
+  }
+  if (sym == FcitxKey_space || sym == FcitxKey_KP_Space ||
+      sym == FcitxKey_Return || sym == FcitxKey_KP_Enter) {
+    const auto candidates = view_.value("candidates", Json::array());
+    if (!candidates.is_array() || candidates.empty()) return false;
+    for (const auto &candidate : candidates) {
+      if (!candidate.value("highlighted", false)) continue;
+      const auto &id = candidate.value("id", Json::object());
+      const auto result = nsgo_input_shadow_->select(
+          id.value("generation", uint64_t{0}),
+          static_cast<uint32_t>(id.value("index", size_t{0})));
+      return result && applyNsgoResult(*result);
+    }
+    const auto press = (sym == FcitxKey_space || sym == FcitxKey_KP_Space) ? 1u : 2u;
+    const auto result = nsgo_input_shadow_->key(3, 0, 0, press, caps_lock_);
+    return result && applyNsgoResult(*result);
+  }
+  if (sym == FcitxKey_Delete || sym == FcitxKey_KP_Delete) {
+    const auto result = nsgo_input_shadow_->command(8);
+    return result && applyNsgoResult(*result);
+  }
+  size_t slot = 0;
+  bool candidate_digit = false;
+  if (sym >= FcitxKey_1 && sym <= FcitxKey_9) {
+    slot = static_cast<size_t>(sym - FcitxKey_1);
+    candidate_digit = true;
+  } else if (sym >= FcitxKey_KP_1 && sym <= FcitxKey_KP_9) {
+    slot = static_cast<size_t>(sym - FcitxKey_KP_1);
+    candidate_digit = true;
+  }
+  const auto candidates = view_.value("candidates", Json::array());
+  if (candidate_digit && candidates.is_array() && !candidates.empty()) {
+    if (slot >= candidates.size()) return true;
+    const auto &id = candidates.at(slot).value("id", Json::object());
+    const auto result = nsgo_input_shadow_->select(
+        id.value("generation", uint64_t{0}),
+        static_cast<uint32_t>(id.value("index", size_t{0})));
+    return result && applyNsgoResult(*result);
+  }
+  if (sym >= 0x20 && sym <= 0x7e &&
+      std::ispunct(static_cast<unsigned char>(sym)) != 0) {
+    const auto result = nsgo_input_shadow_->key(
+        1, static_cast<uint32_t>(sym), 0,
+        msime::linux_host::key_sound_class(static_cast<uint32_t>(sym)), caps_lock_);
+    return result && applyNsgoResult(*result);
+  }
+  {
+    uint32_t command = UINT32_MAX;
+    if (sym == FcitxKey_Left || sym == FcitxKey_KP_Left) command = 4;
+    if (sym == FcitxKey_Right || sym == FcitxKey_KP_Right) command = 5;
+    if (sym == FcitxKey_Home || sym == FcitxKey_KP_Home) command = 6;
+    if (sym == FcitxKey_End || sym == FcitxKey_KP_End) command = 7;
+    if (sym == FcitxKey_Page_Up || sym == FcitxKey_KP_Page_Up) command = 101;
+    if (sym == FcitxKey_Page_Down || sym == FcitxKey_KP_Page_Down) command = 100;
+    if (command != UINT32_MAX) {
+      const auto result = nsgo_input_shadow_->command(command);
+      return result && applyNsgoResult(*result);
+    }
+  }
+  if ((sym < FcitxKey_a || sym > FcitxKey_z) &&
+      (sym < FcitxKey_A || sym > FcitxKey_Z))
+    return false;
+  if (!nsgo_input_focused_) {
+    if (!nsgo_input_shadow_->focus(fieldTraits())) return false;
+    nsgo_input_focused_ = true;
+  }
+  const auto text = fcitx::Key::keySymToUnicode(sym);
+  if (text == 0 || text > 0x7f) return false;
+  const auto result = nsgo_input_shadow_->key(
+      0, static_cast<uint32_t>(text),
+      states.test(fcitx::KeyState::Shift) ? 1u : 0u,
+      msime::linux_host::key_sound_class(static_cast<uint32_t>(sym)), caps_lock_);
+  return result && applyNsgoResult(*result);
+}
+
 bool FcitxState::key(fcitx::KeyEvent &event) {
   const auto &key = event.key();
   const auto sym = key.sym();
   const auto states = key.states();
+  if (nsgo_input_active_ && processNsgoBasic(event)) return true;
+  if (nsgo_input_active_ && !event.isRelease()) return false;
+  if (nsgo_input_active_ && event.isRelease() &&
+      ((sym >= FcitxKey_a && sym <= FcitxKey_z) ||
+       (sym >= FcitxKey_A && sym <= FcitxKey_Z) || sym == FcitxKey_BackSpace ||
+       sym == FcitxKey_space || sym == FcitxKey_Return || sym == FcitxKey_KP_Enter))
+    return true;
   if (!event.isRelease() &&
       (sym == FcitxKey_BackSpace || sym == FcitxKey_Delete || sym == FcitxKey_Left ||
        sym == FcitxKey_Right || sym == FcitxKey_Up || sym == FcitxKey_Down ||

@@ -13,6 +13,7 @@ import (
 	"syscall"
 
 	"msime/core/engine"
+	"msime/core/input"
 	"msime/core/ipc"
 	"msime/core/netx"
 	"msime/core/svc"
@@ -43,6 +44,7 @@ func run(ctx context.Context, args []string, lookup func(string) (string, bool),
 	present := map[string]bool{}
 	flags.Visit(func(value *flag.Flag) { present[value.Name] = true })
 	deps := &svc.Deps{Getenv: getenv}
+	var inputRegistry *input.Registry
 	_, engineSet := lookup("MSIME_ENGINE_LIB")
 	if engineSet || present["engine"] {
 		selected, err := engine.Open(*image)
@@ -51,6 +53,7 @@ func run(ctx context.Context, args []string, lookup func(string) (string, bool),
 			return 1
 		}
 		installEngine(deps, selected)
+		inputRegistry = selected.NewInputRegistry()
 	}
 	listener, err := ipc.ListenUnix(*socket)
 	if err != nil {
@@ -84,6 +87,18 @@ func run(ctx context.Context, args []string, lookup func(string) (string, bool),
 		return 1
 	}
 	defer core.Close()
+	registerURLMethods(core)
+	registerCommandMethods(core)
+	registerUnicodeMethods(core)
+	if inputRegistry != nil {
+		registerInputMethods(core, inputRegistry)
+	}
+	registerSymbolMethods(core)
+	registerQuickPhraseMethods(core)
+	registerDateTimeMethods(core)
+	registerExpressionMethods(core)
+	registerUnitsMethods(core)
+	registerChaiziMethods(core)
 	if err := ipc.Serve(ctx, listener, core); err != nil {
 		fmt.Fprintln(stderr, "msime-core: server:", err)
 		return 1
