@@ -102,7 +102,7 @@ func run(stdin io.Reader, stdout io.Writer, lookupEnv func(string) (string, bool
 			fmt.Fprintf(os.Stderr, "msime-core-bridge: settings host init failed: %v\n", err)
 			return 1
 		}
-		r, err := router.New(rust, svc.RouterOptions(&svc.Deps{Network: netx.NewService(netx.Options{}), Getenv: getenv, E2ECodec: selectedEngine.e2eCodec, ScriptModuleValidator: selectedEngine.scriptValidator, WubiCodesEngine: selectedEngine.wubiCodesEngine, EmojiCatalogEngine: selectedEngine.emojiCatalogEngine, EnglishCompletionsEngine: selectedEngine.englishCompletions, PronunciationEngine: selectedEngine.pronunciationEngine, GlossBreakdownEngine: selectedEngine.glossBreakdownEngine, LearnedTranslationEngine: selectedEngine.learnedTranslation, PersonalDictionaryEngine: selectedEngine.personalDictionary, DictionaryLearningCountEngine: selectedEngine.dictionaryLearningCount, DictionaryLearningHabitsEngine: selectedEngine.dictionaryLearningHabits, DictionaryStateStreamEngine: selectedEngine.dictionaryStateStream, DictionaryStateMergeEngine: selectedEngine.dictionaryStateMerge, DictionaryHabitsMergeEngine: selectedEngine.dictionaryHabitsMerge, HandwritingEngine: selectedEngine.handwritingEngine, SnapshotVersionReader: selectedEngine.snapshotVersion, DictionaryHansEngine: selectedEngine.dictionaryHansEngine, VoiceHotwordsEngine: selectedEngine.voiceHotwords, DictionaryRequestEngine: selectedEngine.dictionaryRequest, DictionaryMutationEngine: selectedEngine.dictionaryMutation, AcquireMaintenanceLease: selectedEngine.maintenance}))
+		r, err := router.New(rust, svc.RouterOptions(&svc.Deps{Network: netx.NewService(netx.Options{}), Getenv: getenv, E2ECodec: selectedEngine.e2eCodec, ScriptModuleValidator: selectedEngine.scriptValidator, WubiCodesEngine: selectedEngine.wubiCodesEngine, EmojiCatalogEngine: selectedEngine.emojiCatalogEngine, EnglishCompletionsEngine: selectedEngine.englishCompletions, PronunciationEngine: selectedEngine.pronunciationEngine, GlossBreakdownEngine: selectedEngine.glossBreakdownEngine, LearnedTranslationEngine: selectedEngine.learnedTranslation, LocalTranslationEngine: bridgeLocalTranslation{child: rust}, PersonalDictionaryEngine: selectedEngine.personalDictionary, DictionaryLearningCountEngine: selectedEngine.dictionaryLearningCount, DictionaryLearningHabitsEngine: selectedEngine.dictionaryLearningHabits, DictionaryStateStreamEngine: selectedEngine.dictionaryStateStream, DictionaryStateMergeEngine: selectedEngine.dictionaryStateMerge, DictionaryHabitsMergeEngine: selectedEngine.dictionaryHabitsMerge, HandwritingEngine: selectedEngine.handwritingEngine, SnapshotVersionReader: selectedEngine.snapshotVersion, DictionaryHansEngine: selectedEngine.dictionaryHansEngine, VoiceHotwordsEngine: selectedEngine.voiceHotwords, DictionaryRequestEngine: selectedEngine.dictionaryRequest, DictionaryMutationEngine: selectedEngine.dictionaryMutation, AcquireMaintenanceLease: selectedEngine.maintenance}))
 		if err != nil {
 			_ = rust.Close()
 			fmt.Fprintf(os.Stderr, "msime-core-bridge: %v\n", err)
@@ -165,6 +165,14 @@ func initHost(lookupEnv func(string) (string, bool)) error {
 
 // goParams hands the router every call, the params of those it sends to a Go method rewritten as serde_json writes them. crates/host-bridge gives the dispatcher Value::to_string of every call's params (main.rs:59), so a Go method's parse errors name the line and column the Rust method's do. The other calls keep their params: the Rust core rewrites them itself.
 type goParams struct{ r *router.Router }
+
+type bridgeLocalTranslation struct{ child *child }
+
+var _ svc.LocalTranslationEngine = bridgeLocalTranslation{}
+
+func (e bridgeLocalTranslation) LocalTranslation(ctx context.Context, method string, request []byte) ([]byte, error) {
+	return e.child.Call(ctx, method, request)
+}
 
 func (g goParams) Call(ctx context.Context, method string, params []byte) ([]byte, error) {
 	if g.reachesGo(method, params) {

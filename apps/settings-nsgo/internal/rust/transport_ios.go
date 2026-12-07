@@ -538,6 +538,15 @@ func (t *cgoTransport) Call(ctx context.Context, method string, params []byte) (
 	return C.GoBytes(unsafe.Pointer(out), C.int(C.strlen(out))), nil
 }
 
+// LocalTranslationEngine 让 Go 路由通过 iOS 宿主的通用 dispatch ABI 执行本地翻译任务。
+func (t *cgoTransport) LocalTranslationEngine() svc.LocalTranslationEngine { return t }
+
+var _ svc.LocalTranslationEngine = (*cgoTransport)(nil)
+
+func (t *cgoTransport) LocalTranslation(ctx context.Context, method string, request []byte) ([]byte, error) {
+	return t.Call(ctx, method, request)
+}
+
 func (t *cgoTransport) Close() error {
 	t.closed.Store(true)
 	return nil

@@ -54,6 +54,8 @@ type Deps struct {
 	GlossBreakdownEngine GlossBreakdownEngine
 	// LearnedTranslationEngine 提供 Engine 的私有已学习释义查询与写入。
 	LearnedTranslationEngine LearnedTranslationEngine
+	// LocalTranslationEngine 提供本地翻译任务的宿主推理边界。
+	LocalTranslationEngine LocalTranslationEngine
 	// DictionaryHansEngine 提供 Engine 的只读汉字导入拼音预览。
 	DictionaryHansEngine DictionaryHansEngine
 	// DictionaryImportEntriesEngine 提供移动宿主的词库导入预览 ABI。
@@ -210,6 +212,11 @@ type GlossBreakdownEngine interface {
 // LearnedTranslationEngine 是私有已学习释义的 Engine 边界。
 type LearnedTranslationEngine interface {
 	LearnedTranslation(request []byte) (json.RawMessage, error)
+}
+
+// LocalTranslationEngine 是本地翻译任务的宿主引擎边界。
+type LocalTranslationEngine interface {
+	LocalTranslation(ctx context.Context, method string, request []byte) ([]byte, error)
 }
 
 // DictionaryHansEngine 是汉字导入拼音预览的 Engine 边界。

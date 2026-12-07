@@ -189,6 +189,11 @@ func gocoreOpen(ctx context.Context, graph Poster, env hostenv.Env, graphID uint
 		setup.community = source.CommunityEngine()
 	}
 	if source, ok := t.(interface {
+		LocalTranslationEngine() svc.LocalTranslationEngine
+	}); ok {
+		setup.localTranslationEngine = source.LocalTranslationEngine()
+	}
+	if source, ok := t.(interface {
 		CloudDictionaryEngine() svc.CloudDictionaryEngine
 	}); ok {
 		setup.cloudDictionary = source.CloudDictionaryEngine()

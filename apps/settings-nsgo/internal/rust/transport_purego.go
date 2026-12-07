@@ -237,6 +237,15 @@ func (t *hostAPITransport) LearnedTranslationEngine() svc.LearnedTranslationEngi
 	return hostAPILearnedTranslation{engine: t.engine}
 }
 
+// LocalTranslationEngine 让 Go 路由通过同一份宿主库执行本地翻译任务。
+func (t *hostAPITransport) LocalTranslationEngine() svc.LocalTranslationEngine { return t }
+
+var _ svc.LocalTranslationEngine = (*hostAPITransport)(nil)
+
+func (t *hostAPITransport) LocalTranslation(ctx context.Context, method string, request []byte) ([]byte, error) {
+	return t.Call(ctx, method, request)
+}
+
 // DictionaryHansEngine 返回同一份 host-api 镜像的汉字导入适配器。
 func (t *hostAPITransport) DictionaryHansEngine() svc.DictionaryHansEngine {
 	return hostAPIDictionaryHans{engine: t.engine}
@@ -451,6 +460,15 @@ func (t *puregoTransport) Call(ctx context.Context, method string, params []byte
 func (t *puregoTransport) Close() error {
 	t.closed.Store(true)
 	return nil
+}
+
+// LocalTranslationEngine 让旧 settings-host 也通过窄边界承载本地翻译，避免 Go 路由直接依赖总 Rust caller。
+func (t *puregoTransport) LocalTranslationEngine() svc.LocalTranslationEngine { return t }
+
+var _ svc.LocalTranslationEngine = (*puregoTransport)(nil)
+
+func (t *puregoTransport) LocalTranslation(ctx context.Context, method string, request []byte) ([]byte, error) {
+	return t.Call(ctx, method, request)
 }
 
 // platformTransport opens the desktop host library named by env.

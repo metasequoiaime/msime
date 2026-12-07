@@ -14,14 +14,14 @@ import (
 
 type localTranslationBoundaryRust struct{}
 
-func (localTranslationBoundaryRust) Call(_ context.Context, method string, params []byte) ([]byte, error) {
+func (localTranslationBoundaryRust) LocalTranslation(_ context.Context, method string, params []byte) ([]byte, error) {
 	return []byte(`{"ok":true,"value":{"owner":"rust","method":"` + method + `","size":` + strconv.Itoa(len(params)) + `}}`), nil
 }
 
 func TestLocalTranslationBoundaryKeepsRustInferenceBehindGoRoute(t *testing.T) {
 	c := wire.New(wire.Options{})
 	defer c.Close()
-	localTranslationRegister(c, &Deps{Rust: localTranslationBoundaryRust{}})
+	localTranslationRegister(c, &Deps{LocalTranslationEngine: localTranslationBoundaryRust{}})
 	for _, method := range []string{"local_translation", "local_translation_batch", "local_translation_query"} {
 		params := []byte(`{"state_root":"/state","request_id":"synthetic","text":"合成文本","target_language":"en"}`)
 		if method == "local_translation_batch" {
@@ -88,7 +88,7 @@ func TestLocalTranslationCancelRejectsEmptyRequestIDBeforeRust(t *testing.T) {
 	rust := localTranslationBoundaryRust{}
 	c := wire.New(wire.Options{})
 	defer c.Close()
-	localTranslationRegister(c, &Deps{Rust: rust})
+	localTranslationRegister(c, &Deps{LocalTranslationEngine: rust})
 	got, err := c.Call(context.Background(), "local_translation_cancel", []byte(`""`))
 	if err != nil || string(got) != `{"error":"local_translation_invalid_input","ok":false}` {
 		t.Fatalf("empty cancel = %s, err=%v", got, err)
@@ -98,7 +98,7 @@ func TestLocalTranslationCancelRejectsEmptyRequestIDBeforeRust(t *testing.T) {
 func TestLocalTranslationInvalidRequestsDoNotReachRust(t *testing.T) {
 	c := wire.New(wire.Options{})
 	defer c.Close()
-	localTranslationRegister(c, &Deps{Rust: localTranslationBoundaryRust{}})
+	localTranslationRegister(c, &Deps{LocalTranslationEngine: localTranslationBoundaryRust{}})
 	cases := []struct {
 		method string
 		params string

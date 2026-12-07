@@ -9,7 +9,6 @@ import (
 
 	"msime/core/base/text"
 	"msime/core/prefs"
-	"msime/core/router"
 	"msime/core/wire"
 )
 
@@ -37,7 +36,7 @@ func localTranslationRegister(c *wire.Core, d *Deps) {
 		if len(r.Params) == 0 || len(r.Params) > localTranslationRequestLimit || !localTranslationRequestValid(r.Params) {
 			return Err("local_translation_invalid_input", nil)
 		}
-		return localTranslationRustBoundary(r, d.Rust)
+		return localTranslationEngine(r, d.LocalTranslationEngine)
 	})
 	Handle(c, Spec{
 		Name:         "local_translation_batch",
@@ -50,13 +49,13 @@ func localTranslationRegister(c *wire.Core, d *Deps) {
 		if len(r.Params) == 0 || len(r.Params) > localTranslationRequestLimit || !localTranslationBatchValid(r.Params) {
 			return Err("local_translation_invalid_input", nil)
 		}
-		return localTranslationRustBoundary(r, d.Rust)
+		return localTranslationEngine(r, d.LocalTranslationEngine)
 	})
 	Handle(c, Spec{
 		Name:  "local_translation_cancel",
 		Shape: wire.ShapeBuf,
 		Args:  []wire.Arg{{Name: "request_id", Enc: wire.EncText}},
-	}, func(r *Request) []byte { return localTranslationCancel(r, d.Rust) })
+	}, func(r *Request) []byte { return localTranslationCancel(r, d.LocalTranslationEngine) })
 	Handle(c, Spec{
 		Name:         "local_translation_query",
 		Flags:        FlagJobRequired,
@@ -68,11 +67,11 @@ func localTranslationRegister(c *wire.Core, d *Deps) {
 		if len(r.Params) == 0 || len(r.Params) > localTranslationRequestLimit || !localTranslationQueryValid(r.Params) {
 			return Err("local_translation_invalid_input", nil)
 		}
-		return localTranslationRustBoundary(r, d.Rust)
+		return localTranslationEngine(r, d.LocalTranslationEngine)
 	})
 }
 
-func localTranslationCancel(r *Request, rust router.Caller) []byte {
+func localTranslationCancel(r *Request, engine LocalTranslationEngine) []byte {
 	args, err := DecodeRow(wire.ShapeBuf, []RowArg{{Name: "request_id", Kind: KindNonEmptyText}}, r.Params)
 	if err != nil {
 		return Err("local_translation_invalid_input", nil)
@@ -80,19 +79,19 @@ func localTranslationCancel(r *Request, rust router.Caller) []byte {
 	if !text.IsBoundedASCIIIdentifier(args[0].(string), 64) {
 		return Err("local_translation_invalid_input", nil)
 	}
-	return localTranslationRustBoundary(r, rust)
+	return localTranslationEngine(r, engine)
 }
 
 const localTranslationRequestLimit = 16 * 1024
 
-func localTranslationRustBoundary(r *Request, rust router.Caller) []byte {
+func localTranslationEngine(r *Request, engine LocalTranslationEngine) []byte {
 	if len(r.Params) == 0 || len(r.Params) > localTranslationRequestLimit {
 		return Err("local_translation_invalid_input", nil)
 	}
-	if rust == nil {
+	if engine == nil {
 		return Err(wire.CodeHostUnavailable, nil)
 	}
-	answer, err := rust.Call(context.WithoutCancel(r.Ctx), r.Method, r.Params)
+	answer, err := engine.LocalTranslation(context.WithoutCancel(r.Ctx), r.Method, r.Params)
 	if err != nil {
 		return Err(wire.CodeHostUnavailable, nil)
 	}
