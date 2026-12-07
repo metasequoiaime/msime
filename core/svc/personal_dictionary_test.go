@@ -133,7 +133,7 @@ func TestPersonalDictionaryEngineTakesPrecedenceForList(t *testing.T) {
 	}
 }
 
-func TestPersonalDictionaryMobileListKeepsNativeQueueWithPreferencesDirectory(t *testing.T) {
+func TestPersonalDictionaryMobileListUsesGoQueueWithPreferencesDirectory(t *testing.T) {
 	c := wire.New(wire.Options{})
 	defer c.Close()
 	native := &personalDictionaryRequestEngineFake{answer: []byte(`{"ok":true,"value":{"from":"native"}}`)}
@@ -143,7 +143,7 @@ func TestPersonalDictionaryMobileListKeepsNativeQueueWithPreferencesDirectory(t 
 		"action":  map[string]any{"operation": "list", "offset": 0, "limit": 10},
 	})
 	raw, err := c.Call(context.Background(), "personal_dictionary_request", params)
-	if err != nil || string(raw) != string(native.answer) || native.calls != 1 {
+	if err != nil || native.calls != 0 || !strings.Contains(string(raw), `"pending_count":0`) {
 		t.Fatalf("response=%s err=%v native_calls=%d", raw, err, native.calls)
 	}
 }

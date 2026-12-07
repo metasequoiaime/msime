@@ -371,6 +371,12 @@ func personalDictionaryRequestCall(r *Request, d *Deps) []byte {
 		}
 		return personalDictionaryNativeRequest(r, d)
 	}
+	if operation.Operation == "list" && request.Options.PreferencesDirectory != "" && pathtrust.IsAbs(request.Options.PreferencesDirectory) {
+		if raw, handled := personalDictionaryMobileListGo(request); handled {
+			return raw
+		}
+		return personalDictionaryNativeRequest(r, d)
+	}
 	if operation.Operation == "reset" && d.PersonalDictionaryRequestEngine != nil && request.Options.PreferencesDirectory != "" && pathtrust.IsAbs(request.Options.PreferencesDirectory) {
 		return Err("learned-data reset is unavailable on mobile", nil)
 	}
@@ -690,6 +696,71 @@ func personalDictionaryQueueEditGo(request personalDictionaryRequest) ([]byte, b
 		return Err("dictionary access unavailable", nil), true
 	}
 	return OK(map[string]any{"pending_count": state.PendingCount(), "queued": true}), true
+}
+
+func personalDictionaryMobileListGo(request personalDictionaryRequest) ([]byte, bool) {
+	var action personalDictionaryListAction
+	if sjson.Unmarshal(request.Action, &action) != nil || action.Operation != "list" || action.Limit == 0 || action.Limit > 1000 || action.Offset > 1_000_000 {
+		return nil, false
+	}
+	kind := ""
+	if action.Kind != nil {
+		kind = personalDictionaryQueueKind(*action.Kind)
+	}
+	store := personal.New(filepath.Join(request.Options.PreferencesDirectory, "PersonalDictionary"))
+	state, err := store.RequestPage(action.Offset, kind, action.Query)
+	if err != nil {
+		return personalDictionaryStoreError(err), true
+	}
+	failed := make([]map[string]any, 0)
+	for _, item := range state.Requests {
+		if item.Status != "failed" {
+			continue
+		}
+		label := "词条"
+		if item.Replacement != nil {
+			label = item.Replacement.Value
+		} else if item.Previous != nil {
+			label = item.Previous.Value
+		}
+		failed = append(failed, map[string]any{"request_id": item.ID, "label": label, "error": item.Error})
+	}
+	entries := make([]personalDictionaryEntry, len(state.Entries))
+	for index, entry := range state.Entries {
+		entries[index] = personalDictionaryEntry{Kind: entry.Kind, Key: entry.Key, Value: entry.Value, Weight: entry.Weight, Source: "user"}
+	}
+	pageKind := any(nil)
+	if state.PageKind != "" {
+		pageKind = state.PageKind
+	}
+	pageQuery := any(nil)
+	if state.PageQuery != "" {
+		pageQuery = state.PageQuery
+	}
+	return OK(map[string]any{
+		"entries": entries, "has_more": state.HasMore, "pending_count": state.PendingCount(),
+		"snapshot_date": state.SnapshotDate, "snapshot_error": nullableString(state.SnapshotError),
+		"page_offset": state.PageOffset, "requested_page_offset": state.RequestedPageOffset,
+		"page_kind": pageKind, "page_query": pageQuery, "failed_requests": failed,
+	}), true
+}
+
+func personalDictionaryStoreError(err error) []byte {
+	switch {
+	case errors.Is(err, personal.ErrBusy):
+		return Err("dictionary_busy", nil)
+	case errors.Is(err, personal.ErrInvalidRequest), errors.Is(err, personal.ErrInvalidState):
+		return Err("invalid dictionary buffer", nil)
+	default:
+		return Err("dictionary access unavailable", nil)
+	}
+}
+
+func nullableString(value string) any {
+	if value == "" {
+		return nil
+	}
+	return value
 }
 
 func personalDictionaryEntryToPersonal(entry *personalDictionaryEntry) *personal.Word {

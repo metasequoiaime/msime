@@ -146,6 +146,26 @@ type ApplyBatch func([]Request) ([]ApplyResult, error)
 
 func New(directory string) *Store { return &Store{directory: directory} }
 
+// RequestPage 记录键盘下一次刷新个人词条页所需的游标和筛选条件，并返回更新后的共享状态。
+func (s *Store) RequestPage(offset uint32, kind, query string) (State, error) {
+	if offset > 1_000_000 || len(query) > maxQueryBytes || !pathtrust.IsAbs(s.directory) {
+		return State{}, ErrInvalidRequest
+	}
+	var state State
+	err := s.update(func(current *State) error {
+		current.RequestedPageOffset = offset
+		current.RequestedKind = kind
+		current.RequestedQuery = query
+		current.RefreshID = uuid.New().String()
+		state = *current
+		return nil
+	})
+	if err != nil {
+		return State{}, err
+	}
+	return state, nil
+}
+
 func (s *Store) update(action func(*State) error) error {
 	if action == nil || !pathtrust.IsAbs(s.directory) {
 		return ErrInvalidRequest
