@@ -468,3 +468,33 @@ func TestPunctuationSessionLeavesDedicatedEnglishDigitsToEngine(t *testing.T) {
 		t.Fatalf("dedicated English digit calls = %d, want 1", fake.keyCalls)
 	}
 }
+
+func TestPunctuationSessionBlocksImplicitCommitWhileGlideSelectionIsRequired(t *testing.T) {
+	fake := &punctuationSessionFake{view: msimeengine.InputView{
+		Flags:      msimeengine.ViewFocused | msimeengine.ViewRequiresCandidateSelection,
+		Generation: 7,
+		Preedit:    "nihao",
+	}}
+	session := NewPunctuationSession(fake, []byte(`{"preferences":{"chinese_punctuation":true}}`))
+	for _, event := range []msimeengine.KeyEvent{
+		{Kind: msimeengine.InputKeyPunct, Codepoint: ','},
+		{Kind: msimeengine.InputKeyPunctASCII, Codepoint: ','},
+	} {
+		result, err := session.Key(event)
+		if err != nil || result.Flags != msimeengine.InputHandled || fake.keyCalls != 0 {
+			t.Fatalf("blocked event = %#v, calls = %d, err = %v", result, fake.keyCalls, err)
+		}
+	}
+	for _, command := range []msimeengine.InputCommand{
+		msimeengine.InputCommandCommitRaw,
+		msimeengine.InputCommandCommitRawWithoutLearning,
+		msimeengine.InputCommandCommitReading,
+		msimeengine.InputCommandFinishComposition,
+		msimeengine.InputCommandFinishOnFocusLoss,
+	} {
+		result, err := session.Command(command)
+		if err != nil || result.Flags != msimeengine.InputHandled || fake.commandCalls != 0 {
+			t.Fatalf("blocked command %d = %#v, calls = %d, err = %v", command, result, fake.commandCalls, err)
+		}
+	}
+}

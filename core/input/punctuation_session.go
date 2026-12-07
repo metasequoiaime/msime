@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"msime/core/input/glide"
 	"msime/core/input/punctuation"
 	"msime/core/input/typingeffect"
 	msimeengine "msime/engine-go"
@@ -221,6 +222,15 @@ func punctuationLockIndex(value int64) int {
 }
 
 func (s *punctuationSession) Key(event msimeengine.KeyEvent) (msimeengine.InputResult, error) {
+	if _, ok := implicitCommitKey(event); ok {
+		view, err := s.Session.View()
+		if err != nil {
+			return msimeengine.InputResult{}, err
+		}
+		if view.Flags&msimeengine.ViewRequiresCandidateSelection != 0 {
+			return glideBlockedResult(view), nil
+		}
+	}
 	if event.Kind == msimeengine.InputKeyChar && event.Modifiers == 0 &&
 		event.Press&msimeengine.PressRepeat == 0 && event.Codepoint >= '0' && event.Codepoint <= '9' {
 		view, err := s.Session.View()
@@ -335,6 +345,21 @@ func (s *punctuationSession) Key(event msimeengine.KeyEvent) (msimeengine.InputR
 }
 
 func (s *punctuationSession) Command(command msimeengine.InputCommand) (msimeengine.InputResult, error) {
+	action := glide.Action{Kind: glide.ActionCommand, Command: command}
+	if command == msimeengine.InputCommandFinishComposition {
+		action = glide.Action{Kind: glide.ActionFinish}
+	} else if command == msimeengine.InputCommandFinishOnFocusLoss {
+		action = glide.Action{Kind: glide.ActionFinishOnFocusLoss}
+	}
+	if glide.IsImplicitCommit(action) {
+		view, err := s.Session.View()
+		if err != nil {
+			return msimeengine.InputResult{}, err
+		}
+		if view.Flags&msimeengine.ViewRequiresCandidateSelection != 0 {
+			return glideBlockedResult(view), nil
+		}
+	}
 	if idleFallbackCommand(command) {
 		view, err := s.Session.View()
 		if err != nil {
@@ -365,6 +390,26 @@ func (s *punctuationSession) Command(command msimeengine.InputCommand) (msimeeng
 		s.policy.ClearQuoteUndo()
 	}
 	return result, nil
+}
+
+func implicitCommitKey(event msimeengine.KeyEvent) (glide.Action, bool) {
+	switch event.Kind {
+	case msimeengine.InputKeyPunct:
+		return glide.Action{Kind: glide.ActionPunctuation}, event.Codepoint <= 0x7f
+	case msimeengine.InputKeyPunctASCII:
+		return glide.Action{Kind: glide.ActionPunctuationASCII}, event.Codepoint <= 0x7f
+	default:
+		return glide.Action{}, false
+	}
+}
+
+func glideBlockedResult(view msimeengine.InputView) msimeengine.InputResult {
+	return msimeengine.InputResult{
+		Flags:      msimeengine.InputHandled,
+		Generation: view.Generation,
+		Caret:      view.PreeditCaret,
+		Preedit:    view.Preedit,
+	}
 }
 
 func idleFallbackCommand(command msimeengine.InputCommand) bool {

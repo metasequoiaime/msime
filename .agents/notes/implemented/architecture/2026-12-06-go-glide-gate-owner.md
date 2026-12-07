@@ -18,4 +18,4 @@ Status: implemented
 
 ## Consequences
 
-Go 输入派发有了与 runtime 对齐的无状态门禁，单测覆盖所有接受和拒绝动作。生产接线仍未切换，后续必须将该谓词放进 Go 会话 dispatch 并用滑行 golden 对照。
+Go 输入派发有了与 runtime 对齐的无状态门禁，单测覆盖所有接受和拒绝动作。`punctuationSession` 现读取 `ViewRequiresCandidateSelection`，在 Go 侧拦住标点、结束组字、失焦结束和三个原始提交命令，返回已处理的空结果，避免这些动作进入 Rust 的隐式确认路径。明确候选选择、滑行解码和提交文本仍由输入会话负责，完整滑行 golden 和真实宿主验收仍待补充。
