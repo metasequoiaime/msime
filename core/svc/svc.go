@@ -70,6 +70,8 @@ type Deps struct {
 	DictionaryRequestEngine DictionaryRequestEngine
 	// DictionaryRequestJSONEngine 提供移动宿主的完整 dictionary 读取请求 ABI。
 	DictionaryRequestJSONEngine DictionaryRequestJSONEngine
+	// DictionaryCountEngine 提供 dictionary count 的窄 Engine 边界。
+	DictionaryCountEngine DictionaryCountEngine
 	// DictionaryMutationEngine 提供同一 Engine 的维护窗口和校验原语。
 	DictionaryMutationEngine DictionaryMutationEngine
 	// DictionaryLearningCountEngine 提供 Engine 的只读学习记录计数原语。
@@ -237,6 +239,11 @@ type DictionaryRequestEngine = query.Engine
 // Host API 的原始 JSON，避免 Go 重建 HostOptions 或复制 Engine 的读取规则。
 type DictionaryRequestJSONEngine interface {
 	DictionaryRequest(request []byte) ([]byte, error)
+}
+
+// DictionaryCountEngine 是 dictionary count 动作的窄宿主边界。
+type DictionaryCountEngine interface {
+	DictionaryCount(request []byte) ([]byte, error)
 }
 
 type DictionaryMutationEngine = mutate.Engine

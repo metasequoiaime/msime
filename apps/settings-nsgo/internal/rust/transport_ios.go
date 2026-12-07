@@ -189,6 +189,19 @@ func (e cgoDictionaryRequestJSONEngine) DictionaryRequest(request []byte) ([]byt
 	return C.GoBytes(unsafe.Pointer(out), C.int(C.strlen(out))), nil
 }
 
+// DictionaryCountEngine 让 Go count 路由复用 iOS 宿主的只读 dictionary ABI。
+func (t *cgoTransport) DictionaryCountEngine() svc.DictionaryCountEngine {
+	return cgoDictionaryCountEngine{transport: t}
+}
+
+type cgoDictionaryCountEngine struct{ transport *cgoTransport }
+
+var _ svc.DictionaryCountEngine = cgoDictionaryCountEngine{}
+
+func (e cgoDictionaryCountEngine) DictionaryCount(request []byte) ([]byte, error) {
+	return (cgoDictionaryRequestJSONEngine{transport: e.transport}).DictionaryRequest(request)
+}
+
 // DictionaryRequestEngine 让 Go 词典查询复用 iOS 宿主的只读 dictionary ABI。
 func (t *cgoTransport) DictionaryRequestEngine() svc.DictionaryRequestEngine {
 	return cgoDictionaryQueryEngine{transport: t}

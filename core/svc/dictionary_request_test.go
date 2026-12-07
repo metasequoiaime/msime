@@ -28,6 +28,16 @@ type dictionaryRequestJSONEngineFake struct {
 	calls   int
 }
 
+type dictionaryCountEngineFake struct {
+	answer []byte
+	calls  int
+}
+
+func (f *dictionaryCountEngineFake) DictionaryCount([]byte) ([]byte, error) {
+	f.calls++
+	return f.answer, nil
+}
+
 func (f *dictionaryRequestJSONEngineFake) DictionaryRequest(request []byte) ([]byte, error) {
 	f.calls++
 	f.request = append([]byte(nil), request...)
@@ -158,6 +168,21 @@ func TestDictionaryReadNativeJSONEngineFailureIsUnavailable(t *testing.T) {
 	c.Close()
 	if err != nil || string(response) != string(Err("engine_unavailable", nil)) || fake.calls != 1 {
 		t.Fatalf("response=%s calls=%d err=%v", response, fake.calls, err)
+	}
+}
+
+func TestDictionaryCountUsesNarrowEngineWhenAvailable(t *testing.T) {
+	count := &dictionaryCountEngineFake{answer: []byte(`{"ok":true,"value":{"count":3,"complete":true,"kinds":{"pinyin":3}}}`)}
+	native := &dictionaryRequestJSONEngineFake{answer: []byte(`{"ok":true,"value":{"from":"native"}}`)}
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	dictionaryRegister(c, &Deps{DictionaryCountEngine: count, DictionaryRequestJSONEngine: native})
+	response, err := c.Call(context.Background(), "dictionary", dictionaryTestJSON(t, map[string]any{
+		"options": dictionaryTestOptions(t),
+		"action":  map[string]any{"operation": "count"},
+	}))
+	if err != nil || string(response) != string(count.answer) || count.calls != 1 || native.calls != 0 {
+		t.Fatalf("response=%s err=%v count_calls=%d native_calls=%d", response, err, count.calls, native.calls)
 	}
 }
 

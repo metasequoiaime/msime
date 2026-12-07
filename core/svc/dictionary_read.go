@@ -37,7 +37,7 @@ type dictionaryCountAction struct {
 	UserOnly  bool            `serde:"user_only,default"`
 }
 
-func dictionaryReadCall(optionsRaw, actionRaw []byte, engine DictionaryRequestEngine, native DictionaryRequestJSONEngine) ([]byte, bool) {
+func dictionaryReadCall(optionsRaw, actionRaw []byte, engine DictionaryRequestEngine, native DictionaryRequestJSONEngine, countEngine DictionaryCountEngine) ([]byte, bool) {
 	var operation struct {
 		Operation string `json:"operation"`
 	}
@@ -84,7 +84,21 @@ func dictionaryReadCall(optionsRaw, actionRaw []byte, engine DictionaryRequestEn
 			return Err(err.Error(), nil), true
 		}
 	}
-	if native != nil && (engine == nil || operation.Operation == "count") {
+	if operation.Operation == "count" && countEngine != nil {
+		request, err := json.Marshal(struct {
+			Options json.RawMessage `json:"options"`
+			Action  json.RawMessage `json:"action"`
+		}{Options: optionsRaw, Action: actionRaw})
+		if err != nil {
+			return Err("invalid dictionary request", nil), true
+		}
+		answer, err := countEngine.DictionaryCount(request)
+		if err != nil {
+			return Err("engine_unavailable", nil), true
+		}
+		return answer, true
+	}
+	if native != nil && engine == nil {
 		request, err := json.Marshal(struct {
 			Options json.RawMessage `json:"options"`
 			Action  json.RawMessage `json:"action"`
