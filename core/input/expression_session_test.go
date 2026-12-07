@@ -100,7 +100,7 @@ func TestExpressionSessionDelegatesStaleInvalidAndUnmatchedRequests(t *testing.T
 	}
 }
 
-func TestExpressionSessionKeepsCandidatesJSONDelegated(t *testing.T) {
+func TestExpressionSessionProjectsCandidatesJSON(t *testing.T) {
 	base := &expressionSessionFake{
 		fakeSession: &fakeSession{},
 		view: msimeengine.InputView{
@@ -112,6 +112,40 @@ func TestExpressionSessionKeepsCandidatesJSONDelegated(t *testing.T) {
 	}
 	session := NewExpressionSession(base)
 	rows, err := session.CandidatesJSON(0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var snapshot sessionCandidateSnapshot
+	if err := json.Unmarshal(rows, &snapshot); err != nil {
+		t.Fatal(err)
+	}
+	if snapshot.Generation != 7 || len(snapshot.Candidates) != 3 || snapshot.Candidates[1].Text != "1+2=3" ||
+		snapshot.Candidates[1].Source != uint8(msimeengine.SourceGenerated) {
+		t.Fatalf("candidates = %s", rows)
+	}
+	rows, err = session.CandidatesJSON(1, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(rows, &snapshot); err != nil {
+		t.Fatal(err)
+	}
+	if len(snapshot.Candidates) != 1 || snapshot.Candidates[0].ID.Index != 1 || snapshot.Candidates[0].Text != "1+2=3" {
+		t.Fatalf("range = %s", rows)
+	}
+}
+
+func TestExpressionSessionKeepsCandidatesJSONDelegatedWhenRowsDiffer(t *testing.T) {
+	base := &expressionSessionFake{
+		fakeSession: &fakeSession{},
+		view: msimeengine.InputView{
+			Generation:     7,
+			LocalMode:      msimeengine.LocalModeExpression,
+			EditingText:    "V1+2",
+			CandidateCount: 4,
+		},
+	}
+	rows, err := NewExpressionSession(base).CandidatesJSON(0, 0)
 	if err != nil || string(rows) != `{"delegated":true}` {
 		t.Fatalf("candidates = %s, %v", rows, err)
 	}
