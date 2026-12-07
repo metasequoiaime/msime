@@ -148,6 +148,21 @@ func TestPersonalDictionaryMobileListKeepsNativeQueueWithPreferencesDirectory(t 
 	}
 }
 
+func TestPersonalDictionaryMobileResetUsesGoUnavailableError(t *testing.T) {
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	native := &personalDictionaryRequestEngineFake{answer: []byte(`{"ok":true,"value":{"from":"native"}}`)}
+	personalDictionaryRegister(c, &Deps{PersonalDictionaryRequestEngine: native})
+	params := dictionaryTestJSON(t, map[string]any{
+		"options": map[string]any{"resources": "/r", "user_data": "/u", "cache": "/c", "dictionaries": "/d", "preferences_directory": t.TempDir()},
+		"action":  map[string]any{"operation": "reset"},
+	})
+	raw, err := c.Call(context.Background(), "personal_dictionary_request", params)
+	if err != nil || string(raw) != `{"error":"learned-data reset is unavailable on mobile","ok":false}` || native.calls != 0 {
+		t.Fatalf("response=%s err=%v native_calls=%d", raw, err, native.calls)
+	}
+}
+
 func TestPersonalDictionarySyncUsesNativeEngine(t *testing.T) {
 	c := wire.New(wire.Options{})
 	defer c.Close()
