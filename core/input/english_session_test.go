@@ -58,6 +58,39 @@ func TestEnglishSessionClearsModeOnFocusOut(t *testing.T) {
 	}
 }
 
+func TestEnglishSessionDelegatesEnabledTemporaryEnglishEntry(t *testing.T) {
+	fake := &punctuationSessionFake{view: msimeengine.InputView{Flags: msimeengine.ViewFocused}}
+	session := NewEnglishSessionWithHost(fake, []byte(`{"preferences":{"local_modes":{"temporary_english":true,"shift_letter_entry":true}}}`))
+	if _, err := session.Key(msimeengine.KeyEvent{Kind: msimeengine.InputKeyChar, Codepoint: 'Y', Modifiers: msimeengine.InputKeyShift}); err != nil {
+		t.Fatal(err)
+	}
+	if fake.keyCalls != 1 {
+		t.Fatalf("temporary entry calls = %d", fake.keyCalls)
+	}
+}
+
+func TestEnglishSessionBlocksDisabledTemporaryEnglishEntry(t *testing.T) {
+	fake := &punctuationSessionFake{view: msimeengine.InputView{Flags: msimeengine.ViewFocused}}
+	session := NewEnglishSessionWithHost(fake, []byte(`{"preferences":{"local_modes":{"temporary_english":false,"shift_letter_entry":true}}}`))
+	result, err := session.Key(msimeengine.KeyEvent{Kind: msimeengine.InputKeyChar, Codepoint: 'Y', Modifiers: msimeengine.InputKeyShift})
+	if err != nil || result.Flags != msimeengine.InputAllowsFallback || fake.keyCalls != 0 {
+		t.Fatalf("disabled temporary entry = %#v, key calls = %d, err = %v", result, fake.keyCalls, err)
+	}
+}
+
+func TestEnglishSessionPassesSecondUppercaseToHost(t *testing.T) {
+	fake := &punctuationSessionFake{view: msimeengine.InputView{Flags: msimeengine.ViewFocused}}
+	session := NewEnglishSessionWithHost(fake, []byte(`{"preferences":{"local_modes":{"temporary_english":true,"shift_letter_entry":true}}}`))
+	first, err := session.Key(msimeengine.KeyEvent{Kind: msimeengine.InputKeyChar, Codepoint: 'Z', Modifiers: msimeengine.InputKeyShift})
+	if err != nil || first.Flags != msimeengine.InputAllowsFallback || fake.keyCalls != 0 {
+		t.Fatalf("first uppercase = %#v, key calls = %d", first, fake.keyCalls)
+	}
+	second, err := session.Key(msimeengine.KeyEvent{Kind: msimeengine.InputKeyChar, Codepoint: 'Y', Modifiers: msimeengine.InputKeyShift})
+	if err != nil || second.Flags != msimeengine.InputAllowsFallback || fake.keyCalls != 0 {
+		t.Fatalf("second uppercase = %#v, key calls = %d", second, fake.keyCalls)
+	}
+}
+
 func TestEnglishSessionGeneratesTemporaryEnglishRawCandidate(t *testing.T) {
 	fake := &englishCandidateFake{punctuationSessionFake: punctuationSessionFake{view: msimeengine.InputView{
 		LocalMode:      msimeengine.LocalModeTemporaryEnglish,
