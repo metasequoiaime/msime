@@ -89,6 +89,9 @@ func communityCall(r *Request, d *Deps) []byte {
 		return Err("community_invalid", nil)
 	}
 	if request.SessionStore != nil {
+		if isCommunityLocalOperation(operation) {
+			return communityLocalCall(r, d, request, operation)
+		}
 		if isCommunityPluginStoreOperation(operation) {
 			return communityStorePlugin(r, d, request, operation, *request.SessionStore)
 		}
@@ -120,6 +123,9 @@ func communityCall(r *Request, d *Deps) []byte {
 	if len(r.Params) > 4<<20 || !communityValidDirectories(request, requireSkins) {
 		return Err("community_invalid", nil)
 	}
+	if isCommunityLocalOperation(operation) {
+		return communityLocalCall(r, d, request, operation)
+	}
 	if operation == "plugin_install" {
 		var action communityPluginInstallAction
 		if serde.Parse(request.Action, &action) != nil || request.StateRoot == nil {
@@ -149,10 +155,39 @@ func communityCall(r *Request, d *Deps) []byte {
 	if remote {
 		return communityRemote(r, d, request, operation, packed)
 	}
+	return communityLocalCall(r, d, request, operation)
+}
+
+func isCommunityLocalOperation(operation string) bool {
+	switch operation {
+	case "candidate_skin_pack_preview", "candidate_skin_add_preview", "candidate_skin_add_license", "plugin_pack_preview":
+		return true
+	default:
+		return false
+	}
+}
+
+func communityLocalCall(_ *Request, d *Deps, request communityRequest, operation string) []byte {
+	if operation == "plugin_pack_preview" {
+		if request.StateRoot == nil || len(*request.StateRoot) > 16<<10 || !pathtrust.IsAbs(*request.StateRoot) {
+			return Err("community_invalid", nil)
+		}
+		packed, err := communityPreparePlugin(request, operation, plugins.Reader{ScriptValidator: d.ScriptModuleValidator})
+		if errors.Is(err, plugins.ErrNeedsNative) {
+			return Err("engine_unavailable", nil)
+		}
+		if err != nil {
+			return communityFailureResponse(err)
+		}
+		return OK(packed.Preview)
+	}
+	if request.SkinsDirectory == nil || len(*request.SkinsDirectory) > 16<<10 || !pathtrust.IsAbs(*request.SkinsDirectory) {
+		return Err("community_invalid", nil)
+	}
 	root := *request.SkinsDirectory
 	var value any
 	var err error
-	switch probe.Action.Operation {
+	switch operation {
 	case "candidate_skin_pack_preview":
 		value, err = communityPreviewPackage(root, request.Action)
 	case "candidate_skin_add_preview":

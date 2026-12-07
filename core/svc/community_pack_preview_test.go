@@ -69,6 +69,38 @@ func TestCommunityPackPreviewUsesLocalGoValidation(t *testing.T) {
 	}
 }
 
+func TestCommunitySessionStorePackPreviewUsesLocalGoValidation(t *testing.T) {
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	deps := &Deps{Rust: skinResourcesRustMustNotRun{}}
+	rustRouteBoundariesRegister(c, deps)
+	candidateSkinEditorRegister(c, deps)
+	req := candidateEditorRequest(t)
+	req.Operation = "create"
+	if raw := callCandidateEditor(t, c, req); !strings.HasPrefix(string(raw), `{"ok":true,`) {
+		t.Fatalf("create = %s", raw)
+	}
+	body, err := sjson.Marshal(map[string]any{
+		"session_store":   uint64(7),
+		"skins_directory": *req.Directory,
+		"action":          map[string]any{"operation": "candidate_skin_pack_preview", "skin_id": req.PackageID, "visibility": "private"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := c.Call(context.Background(), "community", body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var response struct {
+		OK    bool               `json:"ok"`
+		Value editor.PackPreview `json:"value"`
+	}
+	if json.Unmarshal(raw, &response) != nil || !response.OK || response.Value.SuggestedName != "Synthetic" {
+		t.Fatalf("session-store preview = %s", raw)
+	}
+}
+
 func TestCommunitySkinRepairsKeepExistingFilesAndManifest(t *testing.T) {
 	c := wire.New(wire.Options{})
 	defer c.Close()
