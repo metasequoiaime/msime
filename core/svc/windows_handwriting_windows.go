@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"msime/core/base/sjson"
-	"msime/core/router"
 	"msime/core/wire"
 )
 
@@ -44,7 +43,7 @@ func windowsHandwritingCall(r *Request, d *Deps) []byte {
 		return Err("invalid_handwriting_request", nil)
 	}
 	if action.Operation != "recognize" || action.Model == nil {
-		return handwritingRust(r, d.Rust)
+		return Err("engine_unavailable", nil)
 	}
 	if len(*action.Model) > 4096 || strings.ContainsRune(*action.Model, '\x00') || !filepath.IsAbs(*action.Model) {
 		return Err("invalid_handwriting_model", nil)
@@ -54,7 +53,7 @@ func windowsHandwritingCall(r *Request, d *Deps) []byte {
 		language = *action.Request.Language
 	}
 	if language != "zh-CN" {
-		return handwritingRust(r, d.Rust)
+		return Err("engine_unavailable", nil)
 	}
 	strokes, ok := handwritingPanelStrokes(action.Request.Strokes)
 	if !ok {
@@ -68,15 +67,4 @@ func windowsHandwritingCall(r *Request, d *Deps) []byte {
 		return Err("handwriting_unavailable", nil)
 	}
 	return OK(map[string]any{"candidates": candidates})
-}
-
-func handwritingRust(r *Request, rust router.Caller) []byte {
-	if rust == nil {
-		return Err(wire.CodeHostUnavailable, nil)
-	}
-	answer, err := rust.Call(r.Ctx, r.Method, r.Params)
-	if err != nil {
-		return Err(wire.CodeHostUnavailable, nil)
-	}
-	return answer
 }
