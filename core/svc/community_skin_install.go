@@ -50,17 +50,25 @@ func communitySkinInstall(r *Request) []byte {
 	if err != nil || id == uuid.Nil() {
 		return Err("community_invalid", nil)
 	}
-	record, code := keyboardSkinTrialBegin(request.Directory, request.Name, request.Design)
+	value, code := communitySkinInstallValue(request.Directory, id, request.Name, request.Design)
 	if code != "" {
 		return Err(code, nil)
 	}
-	item, err := library.New(request.Directory).ImportDownload(id, request.Name, request.Design)
-	if err != nil {
-		_, _ = keyboardSkinTrialApply(request.Directory, keyboardSkinTrialAction{Operation: "finish", ID: record.ID, Keep: false})
-		return Err(customSkinLibraryCode(err), nil)
+	return OK(value)
+}
+
+func communitySkinInstallValue(directory string, id uuid.UUID, name string, design prefs.TouchKeyboardSkinDesign) (map[string]any, string) {
+	record, code := keyboardSkinTrialBegin(directory, name, design)
+	if code != "" {
+		return nil, code
 	}
-	return OK(map[string]any{
+	item, err := library.New(directory).ImportDownload(id, name, design)
+	if err != nil {
+		_, _ = keyboardSkinTrialApply(directory, keyboardSkinTrialAction{Operation: "finish", ID: record.ID, Keep: false})
+		return nil, customSkinLibraryCode(err)
+	}
+	return map[string]any{
 		"skin":  item,
 		"trial": communitySkinInstallTrial{ID: uuid.MustParse(record.ID), Name: record.Name},
-	})
+	}, ""
 }

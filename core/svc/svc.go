@@ -66,8 +66,6 @@ type Deps struct {
 	DictionaryCollectionsEngine DictionaryCollectionsEngine
 	// UserWordsMirrorEngine 提供移动宿主的个人词条镜像 ABI。
 	UserWordsMirrorEngine UserWordsMirrorEngine
-	// CommunityEngine 提供移动宿主的社区完整请求 ABI。
-	CommunityEngine CommunityEngine
 	// CloudDictionaryEngine 提供移动宿主的云词库原生边界 ABI。
 	CloudDictionaryEngine CloudDictionaryEngine
 	// CloudSyncEngine 提供移动宿主的云同步编排原生边界 ABI。
@@ -244,11 +242,6 @@ type DictionaryCollectionsEngine interface {
 // UserWordsMirrorEngine 是宿主对个人词条镜像请求的窄 ABI。
 type UserWordsMirrorEngine interface {
 	UserWordsMirror(request []byte) ([]byte, error)
-}
-
-// CommunityEngine 是宿主对社区请求的窄 ABI。
-type CommunityEngine interface {
-	Community(request []byte) ([]byte, error)
 }
 
 // CloudDictionaryEngine 是宿主对云词库请求的窄 ABI。

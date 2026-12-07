@@ -39,9 +39,10 @@ func TestCloudSnapshotSessionStoreQueueUsesGoWhenEngineIsAvailable(t *testing.T)
 		}
 	})
 	deps := &Deps{
-		Network:           network,
-		Rust:              rust,
-		SnapshotProcessor: processor,
+		Network:            network,
+		Rust:               rust,
+		SessionStoreEngine: rust,
+		SnapshotProcessor:  processor,
 		AcquireMaintenanceLease: func(string, string, time.Duration) (io.Closer, error) {
 			return nil, errors.New("synthetic maintenance unavailable")
 		},

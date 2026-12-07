@@ -38,10 +38,9 @@ func TestCommunityCandidateSkinNativeImageFailureDoesNotUseRust(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	fake := &communityEngineFake{answer: []byte(`{"ok":true,"value":{"from":"rust"}}`)}
-	raw := communityCall(&Request{Ctx: context.Background(), Method: "community", Params: params}, &Deps{CommunityEngine: fake})
-	if string(raw) != `{"error":"engine_unavailable","ok":false}` || fake.calls != 0 {
-		t.Fatalf("native candidate skin failure = %s, Rust calls=%d", raw, fake.calls)
+	raw := communityCall(&Request{Ctx: context.Background(), Method: "community", Params: params}, &Deps{})
+	if string(raw) != `{"error":"engine_unavailable","ok":false}` {
+		t.Fatalf("native candidate skin failure = %s", raw)
 	}
 }
 

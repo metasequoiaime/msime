@@ -76,7 +76,7 @@ func communityCall(r *Request, d *Deps) []byte {
 	if operation == "" {
 		return Err("community_invalid", nil)
 	}
-	remote := isCandidateRemoteOperation(operation) || isCommunityModerationOperation(operation) || isCommunityResourceOperation(operation) || isCommunityPluginOperation(operation)
+	remote := isCandidateRemoteOperation(operation) || isCommunityModerationOperation(operation) || isCommunityResourceOperation(operation) || isCommunityPluginOperation(operation) || isCommunityKeyboardSkinOperation(operation)
 	switch operation {
 	case "candidate_skin_pack_preview", "candidate_skin_add_preview", "candidate_skin_add_license", "plugin_pack_preview":
 	default:
@@ -110,17 +110,30 @@ func communityCall(r *Request, d *Deps) []byte {
 		if isCandidateRemoteWriteOperation(operation) {
 			return communityStoreCandidateWrite(r, d, request.Action, operation, *request.SessionStore)
 		}
+		if isCommunityKeyboardSkinOperation(operation) {
+			return communityStoreKeyboardSkin(r, d, request, operation, *request.SessionStore)
+		}
 		if operation == "report" {
 			return communityStoreReport(r, d, request.Action, *request.SessionStore)
 		}
 		if isCommunityModerationOperation(operation) {
 			return communityStoreModeration(r, d, request.Action, *request.SessionStore)
 		}
-		return communityRustBoundary(r, d)
+		return Err("community_invalid", nil)
 	}
 	requireSkins := !remote && operation != "plugin_pack_preview" || operation == "candidate_skin_install" || operation == "candidate_skin_unpublish" ||
 		operation == "candidate_skin_publish" || operation == "candidate_skin_sync"
-	if len(r.Params) > 4<<20 || !communityValidDirectories(request, requireSkins) {
+	if communityKeyboardSkinOperationNeedsStateRoot(operation) && (request.StateRoot == nil || len(*request.StateRoot) > 16<<10 || !pathtrust.IsAbs(*request.StateRoot)) {
+		return Err("community_invalid", nil)
+	}
+	if operation == "keyboard_skin_publish" && len(r.Params) > 9_000_000 {
+		return Err("community_invalid", nil)
+	}
+	limit := 4 << 20
+	if operation == "keyboard_skin_publish" {
+		limit = communitySkinInstallRequestLimit
+	}
+	if len(r.Params) > limit || !communityValidDirectories(request, requireSkins) {
 		return Err("community_invalid", nil)
 	}
 	if isCommunityLocalOperation(operation) {
@@ -205,24 +218,6 @@ func communityLocalCall(_ *Request, d *Deps, request communityRequest, operation
 		return communitySkinCatalog(root)
 	}
 	return OK(value)
-}
-
-func communityRustBoundary(r *Request, d *Deps) []byte {
-	if d.CommunityEngine == nil {
-		return Err("engine_unavailable", nil)
-	}
-	if len(r.Params) == 0 || len(r.Params) > communityRequestLimit {
-		return Err("community_invalid", nil)
-	}
-	var object map[string]json.RawMessage
-	if sjson.Unmarshal(r.Params, &object) != nil || object == nil {
-		return Err("community_invalid", nil)
-	}
-	answer, err := d.CommunityEngine.Community(r.Params)
-	if err != nil {
-		return Err("community_unavailable", nil)
-	}
-	return answer
 }
 
 func communitySkinCatalog(root string) []byte {

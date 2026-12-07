@@ -22,6 +22,7 @@ func communityRemote(r *Request, d *Deps, request communityRequest, operation st
 		account.AdoptLegacyAccountSession(*request.LegacyDirectory, directory)
 	}
 	session := account.NewSession(api, account.NewFileSessionStorage(directory, account.NativeLayout))
+	anonymous := account.NewSession(api, account.NewAnonymousSessionStorage(directory))
 	var value any
 	switch {
 	case operation == "candidate_skin_sync":
@@ -34,6 +35,8 @@ func communityRemote(r *Request, d *Deps, request communityRequest, operation st
 		value, err = callCommunityPlugin(r.Ctx, session, request.Action, operation, packed)
 	case isCommunityResourceOperation(operation):
 		value, err = callCommunityResource(r.Ctx, session, request.Action, operation)
+	case isCommunityKeyboardSkinOperation(operation):
+		value, err = communityKeyboardRemote(r.Ctx, api, session, anonymous, request, operation)
 	default:
 		value, err = callCandidateRemote(r.Ctx, session, request, operation)
 	}
@@ -64,6 +67,9 @@ func communityFailureResponse(err error) []byte {
 }
 
 func communityErrorCode(err error) string {
+	if code, ok := err.(communityCodeError); ok {
+		return string(code)
+	}
 	var classified account.Error
 	if errors.As(err, &classified) {
 		return classified.CommunityCode()

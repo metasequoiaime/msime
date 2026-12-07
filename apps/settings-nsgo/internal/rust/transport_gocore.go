@@ -43,7 +43,6 @@ type gocoreSetup struct {
 	dictionaryImportEntries   svc.DictionaryImportEntriesEngine
 	dictionaryCollections     svc.DictionaryCollectionsEngine
 	userWordsMirror           svc.UserWordsMirrorEngine
-	community                 svc.CommunityEngine
 	cloudDictionary           svc.CloudDictionaryEngine
 	cloudSync                 svc.CloudSyncEngine
 	accountGloss              svc.AccountGlossEngine
@@ -56,7 +55,7 @@ type gocoreSetup struct {
 
 // gocoreOptions returns the router.Options that serve core/svc's areas in front of the fallback: svc.Register with the fallback as Deps.Rust, svc's post hooks and, after a successful svc.Init, its dispatch.describe identity (design section 6, S1).
 func gocoreOptions(setup gocoreSetup) router.Options {
-	d := &svc.Deps{Network: netx.NewService(netx.Options{}), PersonalDictionaryEngine: setup.personalDictionaryEngine, PersonalDictionaryRequestEngine: setup.personalDictionaryRequest, PersonalDictionarySyncEngine: setup.personalDictionarySync, DictionaryImportEntriesEngine: setup.dictionaryImportEntries, DictionaryCollectionsEngine: setup.dictionaryCollections, UserWordsMirrorEngine: setup.userWordsMirror, CommunityEngine: setup.community, CloudDictionaryEngine: setup.cloudDictionary, CloudSyncEngine: setup.cloudSync, AccountGlossEngine: setup.accountGloss, AccountNameEngine: setup.accountName, CommonPhrasesEngine: setup.commonPhrases, AccountIOSSettingsEngine: setup.accountIOSSettings, AcquireMaintenanceLease: setup.maintenance, WubiCodesEngine: setup.wubiCodesEngine, DictionaryRequestEngine: setup.dictionaryRequestEngine, DictionaryRequestJSONEngine: setup.dictionaryRequestJSON, E2ECodec: setup.e2eCodec, VoiceHotwordsEngine: setup.voiceHotwordsEngine}
+	d := &svc.Deps{Network: netx.NewService(netx.Options{}), PersonalDictionaryEngine: setup.personalDictionaryEngine, PersonalDictionaryRequestEngine: setup.personalDictionaryRequest, PersonalDictionarySyncEngine: setup.personalDictionarySync, DictionaryImportEntriesEngine: setup.dictionaryImportEntries, DictionaryCollectionsEngine: setup.dictionaryCollections, UserWordsMirrorEngine: setup.userWordsMirror, CloudDictionaryEngine: setup.cloudDictionary, CloudSyncEngine: setup.cloudSync, AccountGlossEngine: setup.accountGloss, AccountNameEngine: setup.accountName, CommonPhrasesEngine: setup.commonPhrases, AccountIOSSettingsEngine: setup.accountIOSSettings, AcquireMaintenanceLease: setup.maintenance, WubiCodesEngine: setup.wubiCodesEngine, DictionaryRequestEngine: setup.dictionaryRequestEngine, DictionaryRequestJSONEngine: setup.dictionaryRequestJSON, E2ECodec: setup.e2eCodec, VoiceHotwordsEngine: setup.voiceHotwordsEngine}
 	d.SnapshotProcessor = setup.snapshotProcessor
 	d.SnapshotQueueEngine = setup.snapshotQueueEngine
 	d.SnapshotVersionReader = setup.snapshotVersionReader

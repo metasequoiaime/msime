@@ -296,29 +296,6 @@ func (e cgoUserWordsMirrorEngine) UserWordsMirror(request []byte) ([]byte, error
 	return C.GoBytes(unsafe.Pointer(out), C.int(C.strlen(out))), nil
 }
 
-// CommunityEngine 让 Go 社区路由复用 iOS 宿主 ABI。
-func (t *cgoTransport) CommunityEngine() svc.CommunityEngine {
-	return cgoCommunityEngine{transport: t}
-}
-
-type cgoCommunityEngine struct{ transport *cgoTransport }
-
-var _ svc.CommunityEngine = cgoCommunityEngine{}
-
-func (e cgoCommunityEngine) Community(request []byte) ([]byte, error) {
-	if e.transport.closed.Load() {
-		return nil, ErrClosed
-	}
-	requestPointer := C.CBytes(request)
-	defer C.free(requestPointer)
-	out := C.msime_client_community((*C.uint8_t)(requestPointer), C.size_t(len(request)))
-	if out == nil {
-		return nil, errors.New("rust: msime_client_community returned a null envelope")
-	}
-	defer C.msime_client_string_free(out)
-	return C.GoBytes(unsafe.Pointer(out), C.int(C.strlen(out))), nil
-}
-
 // CloudDictionaryEngine 让 Go 云词库路由复用 iOS 宿主原生边界。
 func (t *cgoTransport) CloudDictionaryEngine() svc.CloudDictionaryEngine {
 	return cgoCloudDictionaryEngine{transport: t}
