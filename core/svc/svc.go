@@ -62,8 +62,6 @@ type Deps struct {
 	DictionaryHansEngine DictionaryHansEngine
 	// DictionaryImportEntriesEngine 提供移动宿主的词库导入预览 ABI。
 	DictionaryImportEntriesEngine DictionaryImportEntriesEngine
-	// DictionaryCollectionsEngine 提供移动宿主的词库集合完整请求 ABI。
-	DictionaryCollectionsEngine DictionaryCollectionsEngine
 	// UserWordsMirrorEngine 提供移动宿主的个人词条镜像 ABI。
 	UserWordsMirrorEngine UserWordsMirrorEngine
 	// CloudDictionaryEngine 提供移动宿主的云词库原生边界 ABI。
@@ -224,11 +222,6 @@ type DictionaryHansEngine interface {
 // DictionaryImportEntriesEngine 是宿主对完整导入预览请求的窄 ABI。
 type DictionaryImportEntriesEngine interface {
 	DictionaryImportEntries(request, resources []byte) ([]byte, error)
-}
-
-// DictionaryCollectionsEngine 是宿主对词库集合请求的窄 ABI。
-type DictionaryCollectionsEngine interface {
-	DictionaryCollections(request []byte) ([]byte, error)
 }
 
 // UserWordsMirrorEngine 是宿主对个人词条镜像请求的窄 ABI。

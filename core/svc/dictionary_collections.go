@@ -79,13 +79,6 @@ func dictionaryCollections(r *Request, d *Deps) []byte {
 	if len(r.Params) == 0 || len(r.Params) > dictionaryCollectionsRequestLimit {
 		return Err("invalid dictionary collections buffer", nil)
 	}
-	if d.DictionaryCollectionsEngine != nil {
-		answer, err := d.DictionaryCollectionsEngine.DictionaryCollections(r.Params)
-		if err != nil {
-			return Err("engine_unavailable", nil)
-		}
-		return answer
-	}
 	var request dictionaryCollectionsRequest
 	if sjson.Unmarshal(r.Params, &request) != nil || len(request.Options) == 0 || len(request.Action) == 0 {
 		return Err("invalid dictionary collections buffer", nil)

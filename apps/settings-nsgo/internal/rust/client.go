@@ -174,11 +174,6 @@ func gocoreOpen(ctx context.Context, graph Poster, env hostenv.Env, graphID uint
 		setup.dictionaryImportEntries = source.DictionaryImportEntriesEngine()
 	}
 	if source, ok := t.(interface {
-		DictionaryCollectionsEngine() svc.DictionaryCollectionsEngine
-	}); ok {
-		setup.dictionaryCollections = source.DictionaryCollectionsEngine()
-	}
-	if source, ok := t.(interface {
 		UserWordsMirrorEngine() svc.UserWordsMirrorEngine
 	}); ok {
 		setup.userWordsMirror = source.UserWordsMirrorEngine()
