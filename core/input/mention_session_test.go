@@ -81,3 +81,33 @@ func TestMentionSessionKeepsCandidatesJSONDelegated(t *testing.T) {
 		t.Fatalf("candidates = %s, %v", rows, err)
 	}
 }
+
+func TestMentionSessionReloadsPlacePreference(t *testing.T) {
+	base := &mentionSessionFake{
+		fakeSession: &fakeSession{},
+		view: msimeengine.InputView{
+			Generation:     7,
+			LocalMode:      msimeengine.LocalModeMention,
+			EditingText:    "@bj",
+			CandidateCount: 1,
+		},
+		candidate: msimeengine.InputCandidate{Text: "delegated"},
+	}
+	session := NewMentionSession(base, nil, nil)
+	if err := session.Reload([]byte(`{"preferences":{"local_modes":{"mention_places":true}}}`)); err != nil {
+		t.Fatal(err)
+	}
+	candidate, err := session.Candidate(7, 0)
+	if err != nil || candidate.Text != "北京市" {
+		t.Fatalf("enabled candidate = %#v, %v", candidate, err)
+	}
+	base.view.Generation++
+	if err := session.Reload([]byte(`{"preferences":{"local_modes":{"mention_places":false}}}`)); err != nil {
+		t.Fatal(err)
+	}
+	base.view.Generation++
+	candidate, err = session.Candidate(base.view.Generation, 0)
+	if err != nil || candidate.Text != "delegated" {
+		t.Fatalf("disabled candidate = %#v, %v", candidate, err)
+	}
+}

@@ -12,7 +12,7 @@ Status: implemented
 
 将 Engine 使用的 `places.tsv` 原样编译进 `core/input/mention`，Go 在首次查询时解析地名、无声调拼写、首字母索引和上级行政区映射。查询保持 Engine 的源表顺序、完整拼写优先、首字母或完整拼写前缀随后、用户名单同名去重和最多 18 行限制。地名候选的 `Annotation` 使用上级行政区名称，省级条目为空。用户名单继续排在地名前面，用户名单已经提供同名地名时不再追加第二行。
 
-`mentionSession` 在 `mention_places` 开启时调用同一份 Go 查询，仍只接管单行 `Candidate`。输入状态、候选代次、完整候选 JSON、选择、提交和运行时开关更新仍由底层会话维护。`SetTables` 继续只更新用户名单快照，固定地名表不随用户表变化。
+`mentionSession` 在 `mention_places` 开启时调用同一份 Go 查询，仍只接管单行 `Candidate`。输入状态、候选代次、完整候选 JSON、选择和提交仍由底层会话维护。`Reload` 成功后同步 Go 侧的 `mention_places` 开关，`SetTables` 继续只更新用户名单快照，固定地名表不随用户表变化。
 
 固定表的来源、提交和 WTFPL 许可继续由现有 `resources/dictionary-sources.lock.json`、`docs/third-party.md` 和许可证文件说明，不新增运行时文件或网络读取。
 
@@ -26,4 +26,4 @@ Status: implemented
 
 ## Consequences
 
-Go 输入会话在用户名单和内置地名两种 `@` 模式下都能生成单行候选，并保留地名上级行政区释义。Rust 仍保留 `@` 状态机、完整快照和提交 owner，固定地名表暂时在 Rust 与 Go 各保留一份，更新上游地名数据时必须同步两处并用顺序与候选差分测试复核。
+Go 输入会话在用户名单和内置地名两种 `@` 模式下都能生成单行候选，并保留地名上级行政区释义。偏好重载后 Go 与底层会话使用同一份地名开关。Rust 仍保留 `@` 状态机、完整快照和提交 owner，固定地名表暂时在 Rust 与 Go 各保留一份，更新上游地名数据时必须同步两处并用顺序与候选差分测试复核。

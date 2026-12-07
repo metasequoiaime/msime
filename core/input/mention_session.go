@@ -25,6 +25,19 @@ func NewMentionSession(session Session, hostJSON, tablesJSON []byte) Session {
 	return owner
 }
 
+func (s *mentionSession) Reload(document []byte) error {
+	if err := s.Session.Reload(document); err != nil {
+		return err
+	}
+	if document == nil {
+		return nil
+	}
+	s.mu.Lock()
+	s.places = readMentionPlaces(document)
+	s.mu.Unlock()
+	return nil
+}
+
 func (s *mentionSession) SetTables(document []byte) error {
 	if err := s.Session.SetTables(document); err != nil {
 		return err
