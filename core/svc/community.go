@@ -174,7 +174,7 @@ func communityCall(r *Request, d *Deps) []byte {
 
 func communityRustBoundary(r *Request, d *Deps) []byte {
 	if d.CommunityEngine == nil {
-		return rustJSONBoundary(r, d.Rust, communityRequestLimit, "community_invalid")
+		return Err("engine_unavailable", nil)
 	}
 	if len(r.Params) == 0 || len(r.Params) > communityRequestLimit {
 		return Err("community_invalid", nil)

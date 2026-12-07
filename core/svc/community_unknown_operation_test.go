@@ -31,3 +31,12 @@ func TestCommunityUnknownOperationDoesNotFallBackToRust(t *testing.T) {
 		t.Fatalf("unknown operation = %s, rust=%v", raw, fallback.called)
 	}
 }
+
+func TestCommunityMissingEngineDoesNotFallBackToRust(t *testing.T) {
+	fallback := &pluginsRemoveRustRecorder{}
+	request := &Request{Ctx: context.Background(), Method: "community", Params: []byte(`{"session_store":7,"action":{"operation":"candidate_skin_list"}}`)}
+	answer := communityRustBoundary(request, &Deps{Rust: fallback})
+	if string(answer) != `{"error":"engine_unavailable","ok":false}` || fallback.called {
+		t.Fatalf("answer=%s, rust=%v", answer, fallback.called)
+	}
+}
