@@ -189,6 +189,62 @@ func (e cgoDictionaryRequestJSONEngine) DictionaryRequest(request []byte) ([]byt
 	return C.GoBytes(unsafe.Pointer(out), C.int(C.strlen(out))), nil
 }
 
+// DictionaryLearningCountEngine 让 Go 个人词库请求复用 iOS 宿主的学习记录计数 ABI。
+func (t *cgoTransport) DictionaryLearningCountEngine() svc.DictionaryLearningCountEngine {
+	return cgoDictionaryLearningCountEngine{transport: t}
+}
+
+type cgoDictionaryLearningCountEngine struct{ transport *cgoTransport }
+
+var _ svc.DictionaryLearningCountEngine = cgoDictionaryLearningCountEngine{}
+
+func (e cgoDictionaryLearningCountEngine) DictionaryLearningCount(resources, userData, cache, dictionaries string) (uint64, *uint64, error) {
+	if e.transport.closed.Load() {
+		return 0, nil, ErrClosed
+	}
+	if len(e.transport.hostOptions) == 0 {
+		return 0, nil, errors.New("rust: iOS host options are unavailable")
+	}
+	var options map[string]json.RawMessage
+	if err := json.Unmarshal(e.transport.hostOptions, &options); err != nil || options == nil {
+		return 0, nil, errors.New("rust: invalid iOS host options")
+	}
+	for name, value := range map[string]string{"resources": resources, "user_data": userData, "cache": cache, "dictionaries": dictionaries} {
+		encoded, err := json.Marshal(value)
+		if err != nil {
+			return 0, nil, err
+		}
+		options[name] = encoded
+	}
+	action, err := json.Marshal(map[string]any{"operation": "learning_count"})
+	if err != nil {
+		return 0, nil, err
+	}
+	request, err := json.Marshal(map[string]any{"options": options, "action": json.RawMessage(action)})
+	if err != nil {
+		return 0, nil, err
+	}
+	answer, err := (cgoDictionaryRequestJSONEngine{transport: e.transport}).DictionaryRequest(request)
+	if err != nil {
+		return 0, nil, err
+	}
+	envelope, err := parseEnvelope(answer)
+	if err != nil {
+		return 0, nil, err
+	}
+	if !envelope.OK {
+		return 0, nil, envelope.Err
+	}
+	var value struct {
+		Count  uint64  `json:"count"`
+		Habits *uint64 `json:"habits"`
+	}
+	if err := json.Unmarshal(envelope.Value, &value); err != nil {
+		return 0, nil, err
+	}
+	return value.Count, value.Habits, nil
+}
+
 // DictionaryCountEngine 让 Go count 路由复用 iOS 宿主的只读 dictionary ABI。
 func (t *cgoTransport) DictionaryCountEngine() svc.DictionaryCountEngine {
 	return cgoDictionaryCountEngine{transport: t}

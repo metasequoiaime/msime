@@ -580,6 +580,8 @@ func personalDictionaryGoOwnedOperation(operation string, d *Deps) bool {
 	switch operation {
 	case "updates", "import_personal", "queue_edit", "import", "retry", "dismiss_failure", "export":
 		return true
+	case "learning_count":
+		return d.DictionaryLearningCountEngine != nil
 	case "list", "edit", "reset":
 		return d.PersonalDictionaryEngine != nil
 	default:

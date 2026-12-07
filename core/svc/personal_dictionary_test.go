@@ -107,6 +107,18 @@ func TestPersonalDictionaryWubiCodesUsesGoEngine(t *testing.T) {
 	}
 }
 
+func TestPersonalDictionaryLearningCountUsesGoEngine(t *testing.T) {
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	native := &personalDictionaryRequestEngineFake{answer: []byte(`{"ok":true,"value":{"from":"native"}}`)}
+	habits := uint64(2)
+	personalDictionaryRegister(c, &Deps{DictionaryLearningCountEngine: dictionaryLearningCountEngineFake{count: 7, habits: &habits}, PersonalDictionaryRequestEngine: native})
+	raw, err := c.Call(context.Background(), "personal_dictionary_request", []byte(`{"options":{"resources":"/resources","user_data":"/user","cache":"/cache","dictionaries":"/dictionaries"},"action":{"operation":"learning_count"}}`))
+	if err != nil || string(raw) != `{"ok":true,"value":{"count":7,"habits":2}}` || native.calls != 0 {
+		t.Fatalf("response=%s err=%v native_calls=%d", raw, err, native.calls)
+	}
+}
+
 func TestPersonalDictionaryEngineTakesPrecedenceForList(t *testing.T) {
 	c := wire.New(wire.Options{})
 	defer c.Close()

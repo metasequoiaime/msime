@@ -16,40 +16,41 @@ type gocoreSetup struct {
 	// initialized is true when open ran svc.Init for this fallback (the desktop library, before msime_settings_host_init): dispatch.describe then reports svc's identity and the Go handlers read its params. Without it the Go core reports no identity and its handlers see no params, so a svc.Init an earlier client of the process ran never leaks into this one.
 	initialized bool
 	// rustHooks 表示原生设置库会为自己处理的请求执行宿主钩子，Go 钩子因此只处理 Go 请求。
-	rustHooks                 bool
-	wubiCodesEngine           svc.WubiCodesEngine
-	personalDictionaryEngine  svc.PersonalDictionaryEngine
-	personalDictionaryRequest svc.PersonalDictionaryRequestEngine
-	personalDictionarySync    svc.PersonalDictionarySyncEngine
-	maintenance               func(string, string, time.Duration) (io.Closer, error)
-	snapshotProcessor         svc.SnapshotProcessor
-	snapshotQueueEngine       svc.SnapshotQueueEngine
-	snapshotVersionReader     svc.SnapshotVersionReader
-	translationGlossSaver     svc.TranslationGlossSaver
-	candidateGlossProcessor   svc.CandidateGlossProcessor
-	emojiCatalogEngine        svc.EmojiCatalogEngine
-	englishCompletionsEngine  svc.EnglishCompletionsEngine
-	pronunciationEngine       svc.PronunciationEngine
-	handwritingEngine         svc.HandwritingEngine
-	glossBreakdownEngine      svc.GlossBreakdownEngine
-	learnedTranslationEngine  svc.LearnedTranslationEngine
-	localTranslationEngine    svc.LocalTranslationEngine
-	sessionStoreEngine        svc.SessionStoreEngine
-	dictionaryHansEngine      svc.DictionaryHansEngine
-	e2eCodec                  account.E2ECodec
-	voiceHotwordsEngine       svc.VoiceHotwordsEngine
-	dictionaryRequestEngine   svc.DictionaryRequestEngine
-	dictionaryRequestJSON     svc.DictionaryRequestJSONEngine
-	dictionaryCountEngine     svc.DictionaryCountEngine
-	cloudDictionary           svc.CloudDictionaryEngine
-	cloudSync                 svc.CloudSyncEngine
-	dictionaryMutationEngine  svc.DictionaryMutationEngine
-	scriptModuleValidator     svc.ScriptModuleValidator
+	rustHooks                     bool
+	wubiCodesEngine               svc.WubiCodesEngine
+	personalDictionaryEngine      svc.PersonalDictionaryEngine
+	personalDictionaryRequest     svc.PersonalDictionaryRequestEngine
+	personalDictionarySync        svc.PersonalDictionarySyncEngine
+	maintenance                   func(string, string, time.Duration) (io.Closer, error)
+	snapshotProcessor             svc.SnapshotProcessor
+	snapshotQueueEngine           svc.SnapshotQueueEngine
+	snapshotVersionReader         svc.SnapshotVersionReader
+	translationGlossSaver         svc.TranslationGlossSaver
+	candidateGlossProcessor       svc.CandidateGlossProcessor
+	emojiCatalogEngine            svc.EmojiCatalogEngine
+	englishCompletionsEngine      svc.EnglishCompletionsEngine
+	pronunciationEngine           svc.PronunciationEngine
+	handwritingEngine             svc.HandwritingEngine
+	glossBreakdownEngine          svc.GlossBreakdownEngine
+	learnedTranslationEngine      svc.LearnedTranslationEngine
+	localTranslationEngine        svc.LocalTranslationEngine
+	sessionStoreEngine            svc.SessionStoreEngine
+	dictionaryHansEngine          svc.DictionaryHansEngine
+	e2eCodec                      account.E2ECodec
+	voiceHotwordsEngine           svc.VoiceHotwordsEngine
+	dictionaryRequestEngine       svc.DictionaryRequestEngine
+	dictionaryRequestJSON         svc.DictionaryRequestJSONEngine
+	dictionaryCountEngine         svc.DictionaryCountEngine
+	dictionaryLearningCountEngine svc.DictionaryLearningCountEngine
+	cloudDictionary               svc.CloudDictionaryEngine
+	cloudSync                     svc.CloudSyncEngine
+	dictionaryMutationEngine      svc.DictionaryMutationEngine
+	scriptModuleValidator         svc.ScriptModuleValidator
 }
 
 // gocoreOptions returns the router.Options that serve core/svc's areas in front of the fallback: svc.Register with the fallback as Deps.Rust, svc's post hooks and, after a successful svc.Init, its dispatch.describe identity (design section 6, S1).
 func gocoreOptions(setup gocoreSetup) router.Options {
-	d := &svc.Deps{Network: netx.NewService(netx.Options{}), PersonalDictionaryEngine: setup.personalDictionaryEngine, PersonalDictionaryRequestEngine: setup.personalDictionaryRequest, PersonalDictionarySyncEngine: setup.personalDictionarySync, CloudDictionaryEngine: setup.cloudDictionary, CloudSyncEngine: setup.cloudSync, AcquireMaintenanceLease: setup.maintenance, WubiCodesEngine: setup.wubiCodesEngine, DictionaryRequestEngine: setup.dictionaryRequestEngine, DictionaryRequestJSONEngine: setup.dictionaryRequestJSON, DictionaryCountEngine: setup.dictionaryCountEngine, E2ECodec: setup.e2eCodec, VoiceHotwordsEngine: setup.voiceHotwordsEngine}
+	d := &svc.Deps{Network: netx.NewService(netx.Options{}), PersonalDictionaryEngine: setup.personalDictionaryEngine, PersonalDictionaryRequestEngine: setup.personalDictionaryRequest, PersonalDictionarySyncEngine: setup.personalDictionarySync, CloudDictionaryEngine: setup.cloudDictionary, CloudSyncEngine: setup.cloudSync, AcquireMaintenanceLease: setup.maintenance, WubiCodesEngine: setup.wubiCodesEngine, DictionaryRequestEngine: setup.dictionaryRequestEngine, DictionaryRequestJSONEngine: setup.dictionaryRequestJSON, DictionaryCountEngine: setup.dictionaryCountEngine, DictionaryLearningCountEngine: setup.dictionaryLearningCountEngine, E2ECodec: setup.e2eCodec, VoiceHotwordsEngine: setup.voiceHotwordsEngine}
 	d.SnapshotProcessor = setup.snapshotProcessor
 	d.SnapshotQueueEngine = setup.snapshotQueueEngine
 	d.SnapshotVersionReader = setup.snapshotVersionReader

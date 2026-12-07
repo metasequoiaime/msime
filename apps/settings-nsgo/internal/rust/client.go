@@ -174,6 +174,11 @@ func gocoreOpen(ctx context.Context, graph Poster, env hostenv.Env, graphID uint
 		setup.dictionaryCountEngine = source.DictionaryCountEngine()
 	}
 	if source, ok := t.(interface {
+		DictionaryLearningCountEngine() svc.DictionaryLearningCountEngine
+	}); ok {
+		setup.dictionaryLearningCountEngine = source.DictionaryLearningCountEngine()
+	}
+	if source, ok := t.(interface {
 		LocalTranslationEngine() svc.LocalTranslationEngine
 	}); ok {
 		setup.localTranslationEngine = source.LocalTranslationEngine()
