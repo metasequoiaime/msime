@@ -77,3 +77,14 @@ func TestJapaneseSessionBlocksDisabledTemporaryEntry(t *testing.T) {
 		t.Fatalf("disabled entry = %#v, keys = %d, err = %v", result, len(base.keys), err)
 	}
 }
+
+func TestJapaneseSessionLeavesTemporaryEntryToWubi(t *testing.T) {
+	base := &japaneseSessionFake{fakeSession: &fakeSession{}, view: msimeengine.InputView{Flags: msimeengine.ViewFocused, Scheme: msimeengine.SchemeWubi}}
+	session := NewJapaneseSessionWithHost(base, []byte(`{"preferences":{"local_modes":{"temporary_japanese":true,"shift_letter_entry":true}}}`))
+	if _, err := session.Key(msimeengine.KeyEvent{Kind: msimeengine.InputKeyChar, Codepoint: 'R', Modifiers: msimeengine.InputKeyShift}); err != nil {
+		t.Fatal(err)
+	}
+	if len(base.keys) != 1 {
+		t.Fatalf("wubi entry calls = %d", len(base.keys))
+	}
+}

@@ -73,7 +73,7 @@ func (s *japaneseSession) tryTemporaryJapaneseEntry(event msimeengine.KeyEvent) 
 	if err != nil {
 		return msimeengine.InputResult{}, false
 	}
-	if view.LocalMode != msimeengine.LocalModeNone || view.Preedit != "" || view.EditingText != "" || view.Conversion != "" || view.Flags&msimeengine.ViewDedicatedEnglish != 0 || view.Scheme == msimeengine.SchemeJapanese {
+	if view.LocalMode != msimeengine.LocalModeNone || view.Preedit != "" || view.EditingText != "" || view.Conversion != "" || view.Flags&msimeengine.ViewDedicatedEnglish != 0 || (view.Scheme != msimeengine.SchemeQuanpin && view.Scheme != msimeengine.SchemeShuangpin) {
 		return msimeengine.InputResult{}, false
 	}
 	result, err := s.Session.Key(event)
