@@ -11,9 +11,10 @@ import (
 
 type normalCandidateFake struct {
 	*fakeSession
-	view       msimeengine.InputView
-	candidates json.RawMessage
-	delegated  bool
+	view          msimeengine.InputView
+	candidates    json.RawMessage
+	delegated     bool
+	delegatedJSON bool
 }
 
 func (s *normalCandidateFake) View() (msimeengine.InputView, error) { return s.view, nil }
@@ -22,6 +23,7 @@ func (s *normalCandidateFake) Candidate(uint64, uint32) (msimeengine.InputCandid
 	return msimeengine.InputCandidate{Text: "delegated"}, nil
 }
 func (s *normalCandidateFake) CandidatesJSON(uint32, uint32) (json.RawMessage, error) {
+	s.delegatedJSON = true
 	return s.candidates, nil
 }
 
@@ -49,5 +51,39 @@ func TestNormalCandidateSessionDelegatesLocalModes(t *testing.T) {
 	candidate, err := NewNormalCandidateSession(base).Candidate(13, 0)
 	if err != nil || candidate.Text != "delegated" || !base.delegated {
 		t.Fatalf("candidate = %#v, err = %v, delegated = %v", candidate, err, base.delegated)
+	}
+}
+
+func TestNormalCandidateSessionProjectsCandidateSnapshotRange(t *testing.T) {
+	base := &normalCandidateFake{
+		fakeSession: &fakeSession{},
+		view:        msimeengine.InputView{Generation: 13, LocalMode: msimeengine.LocalModeNone, CandidateCount: 2, Highlighted: 1},
+		candidates:  json.RawMessage(`{"generation":13,"candidates":[{"id":{"index":4},"text":"你好","source":0},{"id":{"index":8},"text":"你号","source":2}]}`),
+	}
+	rows, err := NewNormalCandidateSession(base).CandidatesJSON(1, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var snapshot sessionCandidateSnapshot
+	if err := json.Unmarshal(rows, &snapshot); err != nil {
+		t.Fatal(err)
+	}
+	if snapshot.Generation != 13 || len(snapshot.Candidates) != 1 || snapshot.Candidates[0].ID.Index != 8 || !snapshot.Candidates[0].Highlighted {
+		t.Fatalf("snapshot = %#v", snapshot)
+	}
+}
+
+func TestNormalCandidateSessionDelegatesMismatchedCandidateCount(t *testing.T) {
+	base := &normalCandidateFake{
+		fakeSession: &fakeSession{},
+		view:        msimeengine.InputView{Generation: 13, LocalMode: msimeengine.LocalModeNone, CandidateCount: 2},
+		candidates:  json.RawMessage(`{"generation":13,"candidates":[{"id":{"index":4},"text":"你好","source":0}]}`),
+	}
+	_, err := NewNormalCandidateSession(base).CandidatesJSON(0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !base.delegatedJSON {
+		t.Fatal("candidates snapshot was not delegated")
 	}
 }
