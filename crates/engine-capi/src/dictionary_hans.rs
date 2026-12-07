@@ -28,6 +28,23 @@ fn is_han(character: char) -> bool {
     matches!(character as u32, 0x3400..=0x4DBF | 0x4E00..=0x9FFF | 0xF900..=0xFAFF | 0x20000..=0x2FA1F)
 }
 
+pub(crate) fn pinyin_lookup(words: &[String], resources: &str) -> Outcome<Vec<String>> {
+    if !Path::new(resources).is_absolute() {
+        return Err(Failure::invalid("resources path must be absolute"));
+    }
+    let options = msime_engine::host::read_only_layout_options_for(
+        resources,
+        resources,
+        resources,
+        msime_engine::SchemeSet::ALL,
+    )
+    .map_err(|error| failed(error.to_string()))?;
+    Ok(words
+        .iter()
+        .map(|word| msime_engine::host::hanzi_to_pinyin(&options, word))
+        .collect())
+}
+
 fn execute(text: &str, resources: &str) -> Outcome<serde_json::Value> {
     if !Path::new(resources).is_absolute() {
         return Err(Failure::invalid("resources path must be absolute"));
@@ -41,35 +58,32 @@ fn execute(text: &str, resources: &str) -> Outcome<serde_json::Value> {
     {
         return Err(Failure::invalid("invalid dictionary import"));
     }
-    let options = msime_engine::host::read_only_layout_options_for(
-        resources,
-        resources,
-        resources,
-        msime_engine::SchemeSet::ALL,
-    )
-    .map_err(|error| failed(error.to_string()))?;
-    let mut entries = Vec::new();
+    let mut words = Vec::new();
     for line in text.lines() {
         let word = line.trim();
         if word.is_empty() || word.starts_with('#') {
             continue;
         }
-        if entries.len() >= MAX_LINES || word.len() > 1024 || !word.chars().all(is_han) {
+        if words.len() >= MAX_LINES || word.len() > 1024 || !word.chars().all(is_han) {
             return Err(Failure::invalid("invalid dictionary import"));
         }
-        let key = msime_engine::host::hanzi_to_pinyin(&options, word);
+        words.push(word.to_owned());
+    }
+    if words.is_empty() {
+        return Err(Failure::invalid("invalid dictionary import"));
+    }
+    let keys = pinyin_lookup(&words, resources)?;
+    let mut entries = Vec::new();
+    for (word, key) in words.into_iter().zip(keys) {
         if key.is_empty() || key.len() > 256 {
             return Err(failed("dictionary pinyin unavailable".into()));
         }
         entries.push(Entry {
             kind: "pinyin",
             key,
-            value: word.to_owned(),
+            value: word,
             weight: 10_000,
         });
-    }
-    if entries.is_empty() {
-        return Err(Failure::invalid("invalid dictionary import"));
     }
     Ok(json!({"entries": entries}))
 }

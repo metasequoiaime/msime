@@ -540,6 +540,8 @@ ABI 1.27 新增 `msime_engine_gloss_lookup`。它只返回 Go 拆词器请求的
 
 `msime_engine_dictionary_hans_entries` 使用 Engine 的只读主词库把纯汉字文本转换为可导入的拼音词条。
 
+ABI 1.27 新增 `msime_engine_dictionary_hans_lookup`。Engine 只返回词条对应的拼音数组，Go 完成文本过滤、结果限制和导入条目编排。ABI 1.26 及更早库继续提供完整的 `msime_engine_dictionary_hans_entries` 兼容函数。
+
 ### ABI 1.13：Engine 五笔查码
 
 `msime_engine_wubi_codes` 使用 Engine 当前资源和代次中的五笔码表，返回与 `settings_dictionary` 的 `wubi_codes` 操作相同的 JSON。查询只读码表，不取得词库维护租约，Go 设置服务因此可以接管查码而把编辑、导入、快照和同步继续交给 Rust。

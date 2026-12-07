@@ -12,6 +12,7 @@
 mod abi;
 mod build_info;
 mod dictionary_hans;
+mod dictionary_hans_lookup;
 mod dictionary_mutation;
 mod dictionary_read;
 mod dictionary_request;
@@ -51,6 +52,7 @@ pub use abi::{
 };
 pub use build_info::*;
 pub use dictionary_hans::*;
+pub use dictionary_hans_lookup::*;
 pub use dictionary_mutation::*;
 pub use dictionary_read::*;
 pub use dictionary_request::*;

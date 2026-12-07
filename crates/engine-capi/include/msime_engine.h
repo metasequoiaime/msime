@@ -1025,6 +1025,13 @@ int32_t msime_engine_dictionary_hans_entries(const char *text,
                                              size_t resources_length,
                                              char **output);
 
+// ABI 1.27 起。读取 Engine 主词库中一批汉字词条的拼音，Go 负责导入文本和结果编排。
+int32_t msime_engine_dictionary_hans_lookup(const char *request,
+                                            size_t request_length,
+                                            const char *resources,
+                                            size_t resources_length,
+                                            char **output);
+
 // ABI 1.21 起。调用既有 Engine 校验、拼音切分或工作代次读音，不编排业务、不修改词库。
 // validate 返回 `{entry,problem}`，problem 仅为 Engine 固定校验原因；其他操作返回字符串。
 // 输出用 `msime_engine_string_free` 释放。

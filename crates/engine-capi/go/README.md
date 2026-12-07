@@ -215,6 +215,8 @@ ABI 1.27 的库由 Engine 只返回已去重片段的英文释义，Go 完成学
 
 `Library.DictionaryHansEntries` 使用 Engine 的只读主词库把纯汉字文本转换为可导入的拼音词条。
 
+ABI 1.27 的库由 Engine 返回拼音片段，Go 完成导入文本和条目 JSON 编排，旧 ABI 仍回退到完整函数。
+
 ### ABI 1.13：五笔查码
 
 `Library.WubiCodes` 使用 Engine 当前资源和代次中的五笔码表，返回 `settings_dictionary` 的 `wubi_codes` 结果 JSON。查询不取得词库维护租约。
