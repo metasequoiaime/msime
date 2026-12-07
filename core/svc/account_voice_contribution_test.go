@@ -192,3 +192,43 @@ func TestVoiceContributionLegacyDirectoryWithoutNetworkUsesGoValidation(t *testi
 		t.Fatalf("invalid response=%s rust=%v", raw, fallback.called)
 	}
 }
+
+func TestVoiceContributionLegacyDirectoryWithNetworkUsesGo(t *testing.T) {
+	legacy, directory := t.TempDir(), t.TempDir()
+	seedPluginInstallAccount(t, legacy)
+	token := strings.Repeat("e", 64)
+	if err := account.NewAnonymousSessionStorage(directory).Save(account.SavedSession{Tokens: account.Tokens{
+		AccessToken: token, RefreshToken: strings.Repeat("f", 64), TokenType: "Bearer", ExpiresIn: 3600,
+		User: account.User{ID: "synthetic-anonymous"},
+	}, ExpiresAtUnixMS: uint64(time.Now().Add(time.Hour).UnixMilli())}); err != nil {
+		t.Fatal(err)
+	}
+	network := pluginInstallTestNetwork(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != "/v1/voice/contributions" || r.Header.Get("Authorization") != "Bearer "+token {
+			t.Errorf("unexpected contribution request: %s %s", r.Method, r.URL.RequestURI())
+		}
+		w.WriteHeader(http.StatusCreated)
+		_, _ = io.WriteString(w, `{"id":"`+strings.Repeat("a", 64)+`"}`)
+	})
+	params, err := sjson.Marshal(map[string]any{
+		"directory": directory, "legacy_directory": legacy,
+		"action": map[string]string{
+			"operation": "voice_contribution", "language": "zh-CN", "provider": "synthetic",
+			"transcript": "合成文本", "app_version": "1.2.3", "audio": base64.StdEncoding.EncodeToString(credentialSilentWAV()),
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	fallback := &accountRustRecorder{}
+	response := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: params}, &Deps{Network: network, Rust: fallback})
+	if fallback.called || !bytes.Contains(response, []byte(`"ok":true`)) || !bytes.Contains(response, []byte(strings.Repeat("a", 64))) {
+		t.Fatalf("response=%s, rust=%v", response, fallback.called)
+	}
+	if _, err := account.NewFileSessionStorage(directory, account.NativeLayout).Load(); err != nil {
+		t.Fatalf("adopted session missing: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(legacy, account.AccountSessionFile)); !os.IsNotExist(err) {
+		t.Fatalf("legacy session remains: %v", err)
+	}
+}

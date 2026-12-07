@@ -8,7 +8,7 @@ Status: implemented
 
 ## Decision
 
-带目录会话、没有 `session_store`、操作为 `voice_contribution` 的无网络请求，先调用现有 `accountPreparedVoiceContribution`。校验成功后按 `account.AdoptLegacyAccountSession` 的无覆盖规则接管旧目录会话并返回 `account_unavailable`。音频、文本或字段非法时返回现有 Go 错误，不调用 Rust。网络可用时继续使用现有匿名会话和 multipart 上传路径。
+带目录会话、没有 `session_store`、操作为 `voice_contribution` 的请求统一进入 Go 路径。无网络时先调用现有 `accountPreparedVoiceContribution`，校验成功后按 `account.AdoptLegacyAccountSession` 的无覆盖规则接管旧目录会话并返回 `account_unavailable`。音频、文本或字段非法时返回现有 Go 错误，不调用 Rust。网络可用时继续使用现有匿名会话和 multipart 上传路径。
 
 ## Alternatives considered
 
