@@ -70,6 +70,37 @@ func TestExpressionSessionGeneratesArithmeticCandidate(t *testing.T) {
 	}
 }
 
+func TestExpressionSessionDelegatesEnabledEntry(t *testing.T) {
+	base := &expressionSessionFake{fakeSession: &fakeSession{}, view: msimeengine.InputView{Flags: msimeengine.ViewFocused, Scheme: msimeengine.SchemeQuanpin}}
+	session := NewExpressionSessionWithHost(base, []byte(`{"preferences":{"local_modes":{"expression":true,"shift_letter_entry":true}}}`))
+	if _, err := session.Key(msimeengine.KeyEvent{Kind: msimeengine.InputKeyChar, Codepoint: 'V', Modifiers: msimeengine.InputKeyShift}); err != nil {
+		t.Fatal(err)
+	}
+	if len(base.keys) != 1 {
+		t.Fatalf("entry calls = %d", len(base.keys))
+	}
+}
+
+func TestExpressionSessionBlocksDisabledEntry(t *testing.T) {
+	base := &expressionSessionFake{fakeSession: &fakeSession{}, view: msimeengine.InputView{Flags: msimeengine.ViewFocused, Scheme: msimeengine.SchemeQuanpin}}
+	session := NewExpressionSessionWithHost(base, []byte(`{"preferences":{"local_modes":{"expression":false,"shift_letter_entry":true}}}`))
+	result, err := session.Key(msimeengine.KeyEvent{Kind: msimeengine.InputKeyChar, Codepoint: 'V', Modifiers: msimeengine.InputKeyShift})
+	if err != nil || result.Flags != msimeengine.InputAllowsFallback || len(base.keys) != 0 {
+		t.Fatalf("disabled entry = %#v, keys = %d, err = %v", result, len(base.keys), err)
+	}
+}
+
+func TestExpressionSessionLeavesWubiEntryToEngine(t *testing.T) {
+	base := &expressionSessionFake{fakeSession: &fakeSession{}, view: msimeengine.InputView{Flags: msimeengine.ViewFocused, Scheme: msimeengine.SchemeWubi}}
+	session := NewExpressionSessionWithHost(base, []byte(`{"preferences":{"local_modes":{"expression":true,"shift_letter_entry":true}}}`))
+	if _, err := session.Key(msimeengine.KeyEvent{Kind: msimeengine.InputKeyChar, Codepoint: 'V', Modifiers: msimeengine.InputKeyShift}); err != nil {
+		t.Fatal(err)
+	}
+	if len(base.keys) != 1 {
+		t.Fatalf("wubi entry calls = %d", len(base.keys))
+	}
+}
+
 func TestExpressionSessionDelegatesStaleInvalidAndUnmatchedRequests(t *testing.T) {
 	base := &expressionSessionFake{
 		fakeSession:  &fakeSession{},

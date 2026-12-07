@@ -42,7 +42,7 @@ func (engine *Engine) NewInputRegistryWithTables() *input.Registry {
 }
 
 func wrapInputSession(session input.Session, hostJSON, tablesJSON []byte) input.Session {
-	session = input.NewExpressionSession(session)
+	session = input.NewExpressionSessionWithHost(session, hostJSON)
 	session = input.NewDateTimeSession(session)
 	session = input.NewTableSession(session, hostJSON)
 	session = input.NewCommandSession(session, tablesJSONOrHost(hostJSON, tablesJSON))
