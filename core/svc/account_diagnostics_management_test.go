@@ -45,7 +45,7 @@ func TestAccountDiagnosticsSessionStoreUsesGo(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"diagnostics_state","user_id":"synthetic-user"}}`)}, &Deps{Network: network, Rust: rust})
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"diagnostics_state","user_id":"synthetic-user"}}`)}, &Deps{Network: network, Rust: rust, SessionStoreEngine: rust})
 	if !json.Valid(raw) || strings.Contains(string(raw), `"error"`) || !rust.called("session_store") || rust.called("account_access_token") || rust.called("account") {
 		t.Fatalf("response=%s calls=%v", raw, rust.calls)
 	}
@@ -124,7 +124,7 @@ func TestAccountDiagnosticsManagementStaysWithSnapshotOwner(t *testing.T) {
 		}
 		fallback := &accountRustRecorder{}
 		response := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: params},
-			&Deps{Network: network, Rust: fallback})
+			&Deps{Network: network, Rust: fallback, SessionStoreEngine: fallback})
 		if fallback.called || !bytes.Equal(response, tc.want) || calls.Load() != tc.calls {
 			t.Fatalf("%s: unexpected response or routing, requests=%d, rust=%v", tc.operation, calls.Load(), fallback.called)
 		}
@@ -142,7 +142,7 @@ func TestAccountDiagnosticsManagementWithoutNetworkDoesNotCallRust(t *testing.T)
 			if err != nil {
 				t.Fatal(err)
 			}
-			raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: params}, &Deps{Rust: fallback})
+			raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: params}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 			if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
 				t.Fatalf("response=%s, rust=%v", raw, fallback.called)
 			}
@@ -163,7 +163,7 @@ func TestAccountDiagnosticsManagementLegacyDirectoryWithoutNetworkUsesGoValidati
 				t.Fatal(err)
 			}
 			fallback := &accountRustRecorder{}
-			raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: params}, &Deps{Rust: fallback})
+			raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: params}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 			if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
 				t.Fatalf("response=%s rust=%v", raw, fallback.called)
 			}
@@ -184,7 +184,7 @@ func TestAccountDiagnosticsManagementLegacyDirectoryWithoutNetworkUsesGoValidati
 		t.Fatal(err)
 	}
 	fallback := &accountRustRecorder{}
-	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: params}, &Deps{Rust: fallback})
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: params}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 	if string(raw) != `{"error":"account_invalid","ok":false}` || fallback.called {
 		t.Fatalf("invalid response=%s rust=%v", raw, fallback.called)
 	}

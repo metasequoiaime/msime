@@ -78,7 +78,7 @@ func TestVoiceContributionUsesAnonymousAccountAndWAVDuration(t *testing.T) {
 		}
 		fallback := &accountRustRecorder{}
 		response := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: params},
-			&Deps{Network: network, Rust: fallback})
+			&Deps{Network: network, Rust: fallback, SessionStoreEngine: fallback})
 		if fallback.called || !bytes.Equal(response, want) {
 			t.Fatalf("response=%s, want=%s, rust=%v", response, want, fallback.called)
 		}
@@ -133,7 +133,7 @@ func TestVoiceContributionSessionStoreUsesGo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: params}, &Deps{Network: network, Rust: rust})
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: params}, &Deps{Network: network, Rust: rust, SessionStoreEngine: rust})
 	if !strings.Contains(string(raw), `"id":"aaaaaaaa`) || !rust.called("session_store") || rust.called("account_access_token") || rust.called("account") {
 		t.Fatalf("response=%s calls=%v", raw, rust.calls)
 	}
@@ -151,7 +151,7 @@ func TestVoiceContributionWithoutNetworkDoesNotCallRust(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: params}, &Deps{Rust: fallback})
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: params}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 	if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
 		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
 	}
@@ -163,7 +163,7 @@ func TestVoiceContributionWithoutNetworkRejectsInvalidAudioBeforeRust(t *testing
 		Ctx:    context.Background(),
 		Method: "account",
 		Params: []byte(`{"directory":"/synthetic","action":{"operation":"voice_contribution","language":"zh-CN","provider":"synthetic","transcript":"合成文本","app_version":"1.2.3","audio":"bad"}}`),
-	}, &Deps{Rust: fallback})
+	}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 	if string(raw) != `{"error":"account_invalid","ok":false}` || fallback.called {
 		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
 	}
@@ -174,7 +174,7 @@ func TestVoiceContributionLegacyDirectoryWithoutNetworkUsesGoValidation(t *testi
 	seedPluginInstallAccount(t, legacy)
 	params := fmt.Appendf(nil, `{"directory":%q,"legacy_directory":%q,"action":{"operation":"voice_contribution","language":"zh-CN","provider":"synthetic","transcript":"合成文本","app_version":"1.2.3","audio":%q}}`, directory, legacy, base64.StdEncoding.EncodeToString(credentialSilentWAV()))
 	fallback := &accountRustRecorder{}
-	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: params}, &Deps{Rust: fallback})
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: params}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 	if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
 		t.Fatalf("valid response=%s rust=%v", raw, fallback.called)
 	}
@@ -187,7 +187,7 @@ func TestVoiceContributionLegacyDirectoryWithoutNetworkUsesGoValidation(t *testi
 
 	invalid := fmt.Appendf(nil, `{"directory":%q,"legacy_directory":%q,"action":{"operation":"voice_contribution","language":"zh-CN","provider":"synthetic","transcript":"合成文本","app_version":"1.2.3","audio":"bad"}}`, t.TempDir(), t.TempDir())
 	fallback = &accountRustRecorder{}
-	raw = accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: invalid}, &Deps{Rust: fallback})
+	raw = accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: invalid}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 	if string(raw) != `{"error":"account_invalid","ok":false}` || fallback.called {
 		t.Fatalf("invalid response=%s rust=%v", raw, fallback.called)
 	}
@@ -221,7 +221,7 @@ func TestVoiceContributionLegacyDirectoryWithNetworkUsesGo(t *testing.T) {
 		t.Fatal(err)
 	}
 	fallback := &accountRustRecorder{}
-	response := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: params}, &Deps{Network: network, Rust: fallback})
+	response := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: params}, &Deps{Network: network, Rust: fallback, SessionStoreEngine: fallback})
 	if fallback.called || !bytes.Contains(response, []byte(`"ok":true`)) || !bytes.Contains(response, []byte(strings.Repeat("a", 64))) {
 		t.Fatalf("response=%s, rust=%v", response, fallback.called)
 	}

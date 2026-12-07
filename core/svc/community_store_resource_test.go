@@ -23,11 +23,11 @@ func TestCommunityStoreResourceReadUsesGoBoundary(t *testing.T) {
 	if err := store.Save(account.SavedSession{SessionID: &sessionID, ExpiresAtUnixMS: uint64(time.Now().Add(time.Hour).UnixMilli()), Tokens: account.Tokens{AccessToken: strings.Repeat("a", 64), RefreshToken: strings.Repeat("b", 64), TokenType: "Bearer", ExpiresIn: 900, User: account.User{ID: "synthetic-user"}}}); err != nil {
 		t.Fatal(err)
 	}
-	raw := communityCall(&Request{Ctx: context.Background(), Method: "community", Params: []byte(`{"session_store":7,"action":{"operation":"resource_list","kind":"dictionary","scope":"","search":"","offset":0}}`)}, &Deps{Rust: rust})
+	raw := communityCall(&Request{Ctx: context.Background(), Method: "community", Params: []byte(`{"session_store":7,"action":{"operation":"resource_list","kind":"dictionary","scope":"","search":"","offset":0}}`)}, &Deps{Rust: rust, SessionStoreEngine: rust})
 	if string(raw) != `{"error":"community_unavailable","ok":false}` || rust.called("community") {
 		t.Fatalf("response=%s calls=%v", raw, rust.calls)
 	}
-	invalid := communityCall(&Request{Ctx: context.Background(), Method: "community", Params: []byte(`{"session_store":7,"action":{"operation":"resource_list","kind":"unknown","scope":"","search":"","offset":0}}`)}, &Deps{Rust: rust})
+	invalid := communityCall(&Request{Ctx: context.Background(), Method: "community", Params: []byte(`{"session_store":7,"action":{"operation":"resource_list","kind":"unknown","scope":"","search":"","offset":0}}`)}, &Deps{Rust: rust, SessionStoreEngine: rust})
 	if !strings.Contains(string(invalid), "community_unavailable") || rust.called("community") {
 		t.Fatalf("invalid response=%s calls=%v", invalid, rust.calls)
 	}
@@ -63,23 +63,23 @@ func TestCommunityStoreResourceWriteUsesGoHTTP(t *testing.T) {
 	if err := store.Save(account.SavedSession{SessionID: &sessionID, ExpiresAtUnixMS: uint64(time.Now().Add(time.Hour).UnixMilli()), Tokens: account.Tokens{AccessToken: strings.Repeat("a", 64), RefreshToken: strings.Repeat("b", 64), TokenType: "Bearer", ExpiresIn: 900, User: account.User{ID: "synthetic-user"}}}); err != nil {
 		t.Fatal(err)
 	}
-	raw := communityCall(&Request{Ctx: context.Background(), Method: "community", Params: []byte(`{"session_store":7,"action":{"operation":"resource_publish","id":"` + id + `","kind":"phrase","name":"Synthetic","description":"","content":{"phrases":[{"text":"synthetic"}]},"revision":0}}`)}, &Deps{Network: network, Rust: rust})
+	raw := communityCall(&Request{Ctx: context.Background(), Method: "community", Params: []byte(`{"session_store":7,"action":{"operation":"resource_publish","id":"` + id + `","kind":"phrase","name":"Synthetic","description":"","content":{"phrases":[{"text":"synthetic"}]},"revision":0}}`)}, &Deps{Network: network, Rust: rust, SessionStoreEngine: rust})
 	if !strings.Contains(string(raw), `"revision":3`) {
 		t.Fatalf("publish response=%s", raw)
 	}
-	raw = communityCall(&Request{Ctx: context.Background(), Method: "community", Params: []byte(`{"session_store":7,"action":{"operation":"resource_apply","id":"` + id + `","resource_revision":2}}`)}, &Deps{Network: network, Rust: rust})
+	raw = communityCall(&Request{Ctx: context.Background(), Method: "community", Params: []byte(`{"session_store":7,"action":{"operation":"resource_apply","id":"` + id + `","resource_revision":2}}`)}, &Deps{Network: network, Rust: rust, SessionStoreEngine: rust})
 	if !strings.Contains(string(raw), `"imported":3`) {
 		t.Fatalf("apply response=%s", raw)
 	}
-	raw = communityCall(&Request{Ctx: context.Background(), Method: "community", Params: []byte(`{"session_store":7,"action":{"operation":"resource_save","id":"` + id + `","saved":true}}`)}, &Deps{Network: network, Rust: rust})
+	raw = communityCall(&Request{Ctx: context.Background(), Method: "community", Params: []byte(`{"session_store":7,"action":{"operation":"resource_save","id":"` + id + `","saved":true}}`)}, &Deps{Network: network, Rust: rust, SessionStoreEngine: rust})
 	if string(raw) != `{"ok":true,"value":null}` {
 		t.Fatalf("save response=%s", raw)
 	}
-	raw = communityCall(&Request{Ctx: context.Background(), Method: "community", Params: []byte(`{"session_store":7,"action":{"operation":"resource_rate","id":"` + id + `","stars":5}}`)}, &Deps{Network: network, Rust: rust})
+	raw = communityCall(&Request{Ctx: context.Background(), Method: "community", Params: []byte(`{"session_store":7,"action":{"operation":"resource_rate","id":"` + id + `","stars":5}}`)}, &Deps{Network: network, Rust: rust, SessionStoreEngine: rust})
 	if !strings.Contains(string(raw), `"stars":5`) {
 		t.Fatalf("rating response=%s", raw)
 	}
-	raw = communityCall(&Request{Ctx: context.Background(), Method: "community", Params: []byte(`{"session_store":7,"action":{"operation":"resource_unpublish","id":"` + id + `"}}`)}, &Deps{Network: network, Rust: rust})
+	raw = communityCall(&Request{Ctx: context.Background(), Method: "community", Params: []byte(`{"session_store":7,"action":{"operation":"resource_unpublish","id":"` + id + `"}}`)}, &Deps{Network: network, Rust: rust, SessionStoreEngine: rust})
 	if string(raw) != `{"ok":true,"value":null}` {
 		t.Fatalf("unpublish response=%s", raw)
 	}

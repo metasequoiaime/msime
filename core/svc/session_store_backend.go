@@ -77,10 +77,7 @@ func newSessionStoreBackend(ctx context.Context, caller any, store uint64) (*ses
 }
 
 func sessionStoreEngineFor(d *Deps) any {
-	if d.SessionStoreEngine != nil {
-		return d.SessionStoreEngine
-	}
-	return d.Rust
+	return d.SessionStoreEngine
 }
 
 func sessionStoreCallFunction(caller any) func(context.Context, []byte) ([]byte, error) {

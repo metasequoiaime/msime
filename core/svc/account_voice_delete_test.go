@@ -90,7 +90,7 @@ func testVoiceDeleteReauthentication(t *testing.T, directory, legacy string) {
 		Ctx:    context.Background(),
 		Method: "account",
 		Params: append(params, '}'),
-	}, &Deps{Network: network, Rust: fallback})
+	}, &Deps{Network: network, Rust: fallback, SessionStoreEngine: fallback})
 	if fallback.called || string(raw) != `{"ok":true,"value":null}` || voiceDeleteCalls != 2 {
 		t.Fatalf("response=%s, voice=%d, rust=%v", raw, voiceDeleteCalls, fallback.called)
 	}
@@ -110,7 +110,7 @@ func TestVoiceDeleteWithoutAnonymousIdentityDoesNotUseRust(t *testing.T) {
 		Ctx:    context.Background(),
 		Method: "account",
 		Params: []byte(`{"directory":"` + directory + `","action":{"operation":"voice_delete"}}`),
-	}, &Deps{Network: network, Rust: fallback})
+	}, &Deps{Network: network, Rust: fallback, SessionStoreEngine: fallback})
 	if fallback.called || string(raw) != `{"ok":true,"value":null}` {
 		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
 	}
@@ -123,7 +123,7 @@ func TestVoiceDeleteWithoutNetworkAndIdentityDoesNotCallRust(t *testing.T) {
 		Ctx:    context.Background(),
 		Method: "account",
 		Params: []byte(`{"directory":"` + directory + `","action":{"operation":"voice_delete"}}`),
-	}, &Deps{Rust: fallback})
+	}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 	if string(raw) != `{"ok":true,"value":null}` || fallback.called {
 		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
 	}
@@ -139,7 +139,7 @@ func TestVoiceDeleteWithoutNetworkWithIdentityReturnsUnavailable(t *testing.T) {
 		Ctx:    context.Background(),
 		Method: "account",
 		Params: []byte(`{"directory":"` + directory + `","action":{"operation":"voice_delete"}}`),
-	}, &Deps{Rust: fallback})
+	}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 	if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
 		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
 	}
@@ -164,7 +164,7 @@ func TestVoiceDeleteLegacyDirectoryWithoutNetworkUsesGoIdentityBoundary(t *testi
 		Ctx:    context.Background(),
 		Method: "account",
 		Params: []byte(`{"directory":"` + directory + `","legacy_directory":"` + legacy + `","action":{"operation":"voice_delete"}}`),
-	}, &Deps{Rust: fallback})
+	}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 	if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
 		t.Fatalf("response=%s rust=%v", raw, fallback.called)
 	}
@@ -180,7 +180,7 @@ func TestVoiceDeleteLegacyDirectoryWithoutNetworkUsesGoIdentityBoundary(t *testi
 		Ctx:    context.Background(),
 		Method: "account",
 		Params: []byte(`{"directory":"` + t.TempDir() + `","legacy_directory":"` + t.TempDir() + `","action":{"operation":"voice_delete","extra":true}}`),
-	}, &Deps{Rust: fallback})
+	}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 	if string(raw) != `{"error":"account_invalid","ok":false}` || fallback.called {
 		t.Fatalf("invalid response=%s rust=%v", raw, fallback.called)
 	}
@@ -223,7 +223,7 @@ func TestVoiceDeleteSessionStoreUsesGoAndReauthenticates(t *testing.T) {
 	if err := anonymousStore.Save(account.SavedSession{SessionID: &id, ExpiresAtUnixMS: uint64(time.Now().Add(time.Hour).UnixMilli()), Tokens: account.Tokens{AccessToken: strings.Repeat("e", 64), RefreshToken: strings.Repeat("f", 64), TokenType: "Bearer", ExpiresIn: 900, User: account.User{ID: "anonymous-user"}}}); err != nil {
 		t.Fatal(err)
 	}
-	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"voice_delete"}}`)}, &Deps{Network: network, Rust: rust})
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"voice_delete"}}`)}, &Deps{Network: network, Rust: rust, SessionStoreEngine: rust})
 	if string(raw) != `{"ok":true,"value":null}` || !rust.called("session_store") || rust.called("account_access_token") || rust.called("account") {
 		t.Fatalf("response=%s calls=%v", raw, rust.calls)
 	}

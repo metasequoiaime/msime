@@ -78,7 +78,7 @@ func TestAccountDataExportPublishesOnlyCompleteArchive(t *testing.T) {
 			}
 			fallback := &accountRustRecorder{}
 			response := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: params},
-				&Deps{Network: network, Rust: fallback})
+				&Deps{Network: network, Rust: fallback, SessionStoreEngine: fallback})
 			want := OK(map[string]any{"bytes": archive.Len(), "filename": tc.filename, "path": destination})
 			contents := archive.Bytes()
 			if tc.failure != "" {
@@ -112,7 +112,7 @@ func TestAccountDataExportWithoutNetworkDoesNotCallRust(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: params}, &Deps{Rust: fallback})
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: params}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 	if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
 		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
 	}
@@ -130,7 +130,7 @@ func TestAccountDataExportLegacyDirectoryWithoutNetworkUsesGoValidation(t *testi
 		t.Fatal(err)
 	}
 	fallback := &accountRustRecorder{}
-	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: params}, &Deps{Rust: fallback})
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: params}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 	if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
 		t.Fatalf("valid response=%s rust=%v", raw, fallback.called)
 	}
@@ -149,7 +149,7 @@ func TestAccountDataExportLegacyDirectoryWithoutNetworkUsesGoValidation(t *testi
 		t.Fatal(err)
 	}
 	fallback = &accountRustRecorder{}
-	raw = accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: params}, &Deps{Rust: fallback})
+	raw = accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: params}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 	if string(raw) != `{"error":"account_invalid","ok":false}` || fallback.called {
 		t.Fatalf("invalid response=%s rust=%v", raw, fallback.called)
 	}
@@ -187,7 +187,7 @@ func TestAccountDataExportSessionStoreUsesGo(t *testing.T) {
 		t.Fatal(err)
 	}
 	destination := filepath.Join(t.TempDir(), "export.zip")
-	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"data_export","destination":"` + destination + `"}}`)}, &Deps{Network: network, Rust: rust})
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"data_export","destination":"` + destination + `"}}`)}, &Deps{Network: network, Rust: rust, SessionStoreEngine: rust})
 	want := OK(map[string]any{"bytes": archive.Len(), "filename": "account.zip", "path": destination})
 	if string(raw) != string(want) || !rust.called("session_store") || rust.called("account_access_token") || rust.called("account") {
 		t.Fatalf("response=%s want=%s calls=%v", raw, want, rust.calls)

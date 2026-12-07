@@ -25,7 +25,7 @@ func TestAiSkinGenerateValidatesInGoBeforeNetwork(t *testing.T) {
 		`{"directory":"/synthetic","request_id":"bad id","prompt":"合成描述"}`,
 		`{"directory":"/synthetic","session_store":7,"request_id":"synthetic","prompt":"合成描述"}`,
 	} {
-		raw := aiSkinGenerate(&Request{Ctx: context.Background(), Method: "ai_skin_generate", Params: []byte(params)}, &Deps{Rust: fallback})
+		raw := aiSkinGenerate(&Request{Ctx: context.Background(), Method: "ai_skin_generate", Params: []byte(params)}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 		if string(raw) != `{"error":"ai_skin_invalid","ok":false}` {
 			t.Fatalf("params=%s response=%s", params, raw)
 		}
@@ -37,7 +37,7 @@ func TestAiSkinGenerateValidatesInGoBeforeNetwork(t *testing.T) {
 
 func TestAiSkinGenerateSessionStoreNeedsNetworkForGoPipeline(t *testing.T) {
 	fallback := &remainingRustFake{}
-	raw := aiSkinGenerate(&Request{Ctx: context.Background(), Method: "ai_skin_generate", Params: []byte(`{"session_store":7,"request_id":"synthetic","prompt":"合成描述"}`)}, &Deps{Rust: fallback})
+	raw := aiSkinGenerate(&Request{Ctx: context.Background(), Method: "ai_skin_generate", Params: []byte(`{"session_store":7,"request_id":"synthetic","prompt":"合成描述"}`)}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 	if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called("ai_skin_generate") {
 		t.Fatalf("response=%s rust=%v", raw, fallback.called("ai_skin_generate"))
 	}
@@ -81,7 +81,7 @@ func TestAiSkinGenerateRunsDirectoryPipelineInGo(t *testing.T) {
 		}
 	})
 	fallback := &remainingRustFake{}
-	raw := aiSkinGenerate(&Request{Ctx: context.Background(), Method: "ai_skin_generate", Params: []byte(`{"directory":"` + directory + `","request_id":"synthetic-generate","prompt":"合成的竹林设计"}`)}, &Deps{Network: network, Rust: fallback})
+	raw := aiSkinGenerate(&Request{Ctx: context.Background(), Method: "ai_skin_generate", Params: []byte(`{"directory":"` + directory + `","request_id":"synthetic-generate","prompt":"合成的竹林设计"}`)}, &Deps{Network: network, Rust: fallback, SessionStoreEngine: fallback})
 	if !strings.Contains(string(raw), `"ok":true`) || strings.Count(string(raw), `"artwork"`) != 3 || fallback.called("ai_skin_generate") {
 		t.Fatalf("response=%s rust=%v", raw, fallback.called("ai_skin_generate"))
 	}
@@ -129,7 +129,7 @@ func TestAiSkinGenerateUsesSessionStoreWireForSessionStorage(t *testing.T) {
 			t.Fatalf("unexpected session-store AI skin request: %s %s", r.Method, r.URL.Path)
 		}
 	})
-	raw := aiSkinGenerate(&Request{Ctx: context.Background(), Method: "ai_skin_generate", Params: []byte(`{"session_store":7,"request_id":"synthetic-store","prompt":"合成描述"}`)}, &Deps{Network: network, Rust: rust})
+	raw := aiSkinGenerate(&Request{Ctx: context.Background(), Method: "ai_skin_generate", Params: []byte(`{"session_store":7,"request_id":"synthetic-store","prompt":"合成描述"}`)}, &Deps{Network: network, Rust: rust, SessionStoreEngine: rust})
 	if !strings.Contains(string(raw), `"ok":true`) || strings.Count(string(raw), `"artwork"`) != 3 || !rust.called("session_store") || rust.called("account_access_token") || rust.called("ai_skin_generate") {
 		t.Fatalf("response=%s calls=%v", raw, rust.calls)
 	}
@@ -139,6 +139,10 @@ type hostSessionStoreRustFake struct {
 	mu    sync.Mutex
 	calls []string
 	items map[account.SessionStoreItem][]byte
+}
+
+func (f *hostSessionStoreRustFake) SessionStore(ctx context.Context, params []byte) ([]byte, error) {
+	return f.Call(ctx, "session_store", params)
 }
 
 func (f *hostSessionStoreRustFake) Call(_ context.Context, method string, params []byte) ([]byte, error) {

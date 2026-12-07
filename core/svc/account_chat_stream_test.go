@@ -95,7 +95,7 @@ data: [DONE]
 	}); err != nil {
 		t.Fatal(err)
 	}
-	raw := accountChatStream(&Request{Ctx: context.Background(), Method: "account_chat_stream", Params: []byte(`{"session_store":7,"request_id":"synthetic-stream","messages":[{"role":"user","content":"合成"}],"model":"synthetic-model"}`)}, &Deps{Network: network, Rust: rust})
+	raw := accountChatStream(&Request{Ctx: context.Background(), Method: "account_chat_stream", Params: []byte(`{"session_store":7,"request_id":"synthetic-stream","messages":[{"role":"user","content":"合成"}],"model":"synthetic-model"}`)}, &Deps{Network: network, Rust: rust, SessionStoreEngine: rust})
 	if !strings.Contains(string(raw), `"合成"`) || !rust.called("session_store") || rust.called("account_access_token") || rust.called("account_chat_stream") {
 		t.Fatalf("response=%s calls=%v", raw, rust.calls)
 	}

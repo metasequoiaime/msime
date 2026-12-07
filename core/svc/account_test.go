@@ -28,7 +28,7 @@ func TestAccountProvidersSessionStoreUsesGo(t *testing.T) {
 		_, _ = io.WriteString(w, `{"providers":{"email":true,"google":false}}`)
 	})
 	rust := &communityStoreRustFake{}
-	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"providers"}}`)}, &Deps{Network: network, Rust: rust})
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"providers"}}`)}, &Deps{Network: network, Rust: rust, SessionStoreEngine: rust})
 	if string(raw) != `{"ok":true,"value":{"email":true,"phone":false,"apple":false,"google":false,"huawei":false,"apple_web":false}}` || rust.called("account") {
 		t.Fatalf("response=%s calls=%v", raw, rust.calls)
 	}
@@ -66,7 +66,7 @@ func TestAccountPreferencesSessionStoreUsesGo(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, action := range []string{"preferences_schema", "preferences_load"} {
-		raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"` + action + `"}}`)}, &Deps{Network: network, Rust: rust})
+		raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"` + action + `"}}`)}, &Deps{Network: network, Rust: rust, SessionStoreEngine: rust})
 		if !json.Valid(raw) || strings.Contains(string(raw), `"error"`) || !rust.called("session_store") || rust.called("account_access_token") || rust.called("account") {
 			t.Fatalf("action=%s response=%s calls=%v", action, raw, rust.calls)
 		}
@@ -100,7 +100,7 @@ func TestAccountProfileSessionStoreUsesGo(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"profile"}}`)}, &Deps{Network: network, Rust: rust})
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"profile"}}`)}, &Deps{Network: network, Rust: rust, SessionStoreEngine: rust})
 	if !json.Valid(raw) || strings.Contains(string(raw), `"error"`) || !strings.Contains(string(raw), `服务器昵称`) || !rust.called("session_store") || rust.called("account_access_token") || rust.called("account") {
 		t.Fatalf("response=%s calls=%v", raw, rust.calls)
 	}
@@ -137,7 +137,7 @@ func TestAccountRenameSessionStoreUsesGo(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"rename","display_name":"新昵称"}}`)}, &Deps{Network: network, Rust: rust})
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"rename","display_name":"新昵称"}}`)}, &Deps{Network: network, Rust: rust, SessionStoreEngine: rust})
 	if !json.Valid(raw) || strings.Contains(string(raw), `"error"`) || !strings.Contains(string(raw), `新昵称`) || !rust.called("session_store") || rust.called("account_access_token") || rust.called("account") {
 		t.Fatalf("response=%s calls=%v", raw, rust.calls)
 	}
@@ -174,7 +174,7 @@ func TestAccountRemoveAvatarSessionStoreUsesGo(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"remove_avatar"}}`)}, &Deps{Network: network, Rust: rust})
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"remove_avatar"}}`)}, &Deps{Network: network, Rust: rust, SessionStoreEngine: rust})
 	if !json.Valid(raw) || strings.Contains(string(raw), `"error"`) || !rust.called("session_store") || rust.called("account_access_token") || rust.called("account") {
 		t.Fatalf("response=%s calls=%v", raw, rust.calls)
 	}
@@ -199,7 +199,7 @@ func TestAccountStatusWithoutNetworkDoesNotUseRust(t *testing.T) {
 		Ctx:    context.Background(),
 		Method: "account",
 		Params: []byte(`{"directory":"` + t.TempDir() + `","action":{"operation":"status"}}`),
-	}, &Deps{Rust: fallback})
+	}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 	if string(raw) != `{"ok":true,"value":{"user":null}}` || fallback.called {
 		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
 	}
@@ -221,7 +221,7 @@ func TestAccountLegacyStatusUsesGoAfterAdoption(t *testing.T) {
 		Ctx:    context.Background(),
 		Method: "account",
 		Params: []byte(`{"directory":"` + directory + `","legacy_directory":"` + legacy + `","action":{"operation":"status"}}`),
-	}, &Deps{Rust: fallback})
+	}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 	if fallback.called || !json.Valid(raw) || !strings.Contains(string(raw), `"id":"synthetic-user"`) {
 		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
 	}
@@ -249,7 +249,7 @@ func TestAccountLegacyForgetUsesGoAfterAdoption(t *testing.T) {
 		Ctx:    context.Background(),
 		Method: "account",
 		Params: []byte(`{"directory":"` + directory + `","legacy_directory":"` + legacy + `","action":{"operation":"forget"}}`),
-	}, &Deps{Rust: fallback})
+	}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 	if string(raw) != `{"ok":true,"value":null}` || fallback.called {
 		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
 	}
@@ -280,7 +280,7 @@ func TestAccountLegacyProfileUsesGoAfterAdoption(t *testing.T) {
 		Ctx:    context.Background(),
 		Method: "account",
 		Params: []byte(`{"directory":"` + directory + `","legacy_directory":"` + legacy + `","action":{"operation":"profile"}}`),
-	}, &Deps{Network: network, Rust: fallback})
+	}, &Deps{Network: network, Rust: fallback, SessionStoreEngine: fallback})
 	if fallback.called || !json.Valid(raw) || !strings.Contains(string(raw), `"id":"synthetic-user"`) || !strings.Contains(string(raw), `服务器昵称`) {
 		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
 	}
@@ -314,7 +314,7 @@ func TestAccountLegacyProvidersUsesGoAfterAdoption(t *testing.T) {
 		Ctx:    context.Background(),
 		Method: "account",
 		Params: []byte(`{"directory":"` + directory + `","legacy_directory":"` + legacy + `","action":{"operation":"providers"}}`),
-	}, &Deps{Network: network, Rust: fallback})
+	}, &Deps{Network: network, Rust: fallback, SessionStoreEngine: fallback})
 	if fallback.called || !json.Valid(raw) || !strings.Contains(string(raw), `"email":true`) {
 		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
 	}
@@ -344,7 +344,7 @@ func TestAccountLegacyPreferenceSchemaUsesGoAfterAdoption(t *testing.T) {
 		_, _ = w.Write([]byte(`{"fields":{"input.learning":{"type":"boolean"}},"maximum_bytes":1048576,"update_mode":"replace","revision_required":true}`))
 	})
 	fallback := &accountRustRecorder{}
-	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + directory + `","legacy_directory":"` + legacy + `","action":{"operation":"preferences_schema"}}`)}, &Deps{Network: network, Rust: fallback})
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + directory + `","legacy_directory":"` + legacy + `","action":{"operation":"preferences_schema"}}`)}, &Deps{Network: network, Rust: fallback, SessionStoreEngine: fallback})
 	if fallback.called || !json.Valid(raw) || !strings.Contains(string(raw), `"maximumBytes":1048576`) || !strings.Contains(string(raw), `"input.learning"`) {
 		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
 	}
@@ -368,7 +368,7 @@ func TestAccountLegacyPreferencesLoadUsesGoAfterAdoption(t *testing.T) {
 		_, _ = w.Write([]byte(`{"revision":7,"settings":{"input.learning":true}}`))
 	})
 	fallback := &accountRustRecorder{}
-	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + directory + `","legacy_directory":"` + legacy + `","action":{"operation":"preferences_load"}}`)}, &Deps{Network: network, Rust: fallback})
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + directory + `","legacy_directory":"` + legacy + `","action":{"operation":"preferences_load"}}`)}, &Deps{Network: network, Rust: fallback, SessionStoreEngine: fallback})
 	if fallback.called || !json.Valid(raw) || !strings.Contains(string(raw), `"revision":7`) || !strings.Contains(string(raw), `"input.learning":true`) {
 		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
 	}
@@ -404,7 +404,7 @@ func TestAccountLegacyPreferencesUploadUsesGoAfterAdoption(t *testing.T) {
 		}
 	})
 	fallback := &accountRustRecorder{}
-	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + directory + `","legacy_directory":"` + legacy + `","action":{"operation":"preferences_upload","preferences_directory":"` + preferencesDirectory + `"}}`)}, &Deps{Network: network, Rust: fallback})
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + directory + `","legacy_directory":"` + legacy + `","action":{"operation":"preferences_upload","preferences_directory":"` + preferencesDirectory + `"}}`)}, &Deps{Network: network, Rust: fallback, SessionStoreEngine: fallback})
 	if fallback.called || puts != 1 || !json.Valid(raw) || !strings.Contains(string(raw), `"revision":8`) {
 		t.Fatalf("response=%s, puts=%d, rust=%v", raw, puts, fallback.called)
 	}
@@ -438,7 +438,7 @@ func TestAccountLegacyLogoutUsesGoAfterAdoption(t *testing.T) {
 		Ctx:    context.Background(),
 		Method: "account",
 		Params: []byte(`{"directory":"` + directory + `","legacy_directory":"` + legacy + `","action":{"operation":"logout","all":true}}`),
-	}, &Deps{Network: network, Rust: fallback})
+	}, &Deps{Network: network, Rust: fallback, SessionStoreEngine: fallback})
 	if string(raw) != `{"ok":true,"value":null}` || fallback.called {
 		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
 	}
@@ -462,7 +462,7 @@ func TestAccountLogoutWithoutNetworkClearsLocalSessionAndDoesNotCallRust(t *test
 		t.Fatal(err)
 	}
 	fallback := &accountRustRecorder{}
-	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + directory + `","action":{"operation":"logout","all":true}}`)}, &Deps{Rust: fallback})
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + directory + `","action":{"operation":"logout","all":true}}`)}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 	if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
 		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
 	}
@@ -487,7 +487,7 @@ func TestAccountLegacyLogoutWithoutNetworkUsesGoAfterAdoption(t *testing.T) {
 		Ctx:    context.Background(),
 		Method: "account",
 		Params: []byte(`{"directory":"` + directory + `","legacy_directory":"` + legacy + `","action":{"operation":"logout","all":true}}`),
-	}, &Deps{Rust: fallback})
+	}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 	if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
 		t.Fatalf("response=%s rust=%v", raw, fallback.called)
 	}
@@ -503,7 +503,7 @@ func TestAccountLegacyLogoutWithoutNetworkUsesGoAfterAdoption(t *testing.T) {
 		Ctx:    context.Background(),
 		Method: "account",
 		Params: []byte(`{"directory":"` + t.TempDir() + `","legacy_directory":"` + t.TempDir() + `","action":{"operation":"logout"}}`),
-	}, &Deps{Rust: fallback})
+	}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 	if string(raw) != `{"error":"account_invalid","ok":false}` || fallback.called {
 		t.Fatalf("invalid response=%s rust=%v", raw, fallback.called)
 	}
@@ -557,7 +557,7 @@ func TestAccountDeleteClearsSessionEvenWhenVoiceCleanupIsRateLimited(t *testing.
 		Ctx:    context.Background(),
 		Method: "account",
 		Params: []byte(`{"directory":"` + directory + `","action":{"operation":"delete"}}`),
-	}, &Deps{Network: network, Rust: fallback})
+	}, &Deps{Network: network, Rust: fallback, SessionStoreEngine: fallback})
 	if string(raw) != `{"ok":true,"value":{"voice_samples":{"error":"account_rate_limited","ok":false,"retry_after_seconds":60}}}` || fallback.called {
 		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
 	}
@@ -651,7 +651,7 @@ func TestAccountGoogleLoginUsesGoHostBrowser(t *testing.T) {
 		Ctx:    context.Background(),
 		Method: "account",
 		Params: []byte(`{"directory":"` + directory + `","action":{"operation":"google_login"}}`),
-	}, &Deps{Network: network, Rust: fallback}, core)
+	}, &Deps{Network: network, Rust: fallback, SessionStoreEngine: fallback}, core)
 	if err := <-hostErr; err != nil {
 		t.Fatal(err)
 	}
@@ -682,7 +682,7 @@ func TestAccountLegacyDeleteUsesGoAfterAdoption(t *testing.T) {
 		Ctx:    context.Background(),
 		Method: "account",
 		Params: []byte(`{"directory":"` + directory + `","legacy_directory":"` + legacy + `","action":{"operation":"delete"}}`),
-	}, &Deps{Network: network, Rust: fallback})
+	}, &Deps{Network: network, Rust: fallback, SessionStoreEngine: fallback})
 	if string(raw) != `{"ok":true,"value":{"voice_samples":{"ok":true}}}` || fallback.called {
 		t.Fatalf("legacy response=%s, rust=%v", raw, fallback.called)
 	}
@@ -727,7 +727,7 @@ func TestAccountLegacyRenameUsesGoAfterAdoption(t *testing.T) {
 		Ctx:    context.Background(),
 		Method: "account",
 		Params: []byte(`{"directory":"` + directory + `","legacy_directory":"` + legacy + `","action":{"operation":"rename","display_name":"新昵称"}}`),
-	}, &Deps{Network: network, Rust: fallback})
+	}, &Deps{Network: network, Rust: fallback, SessionStoreEngine: fallback})
 	if fallback.called || patch != 1 || profile != 1 || !json.Valid(raw) || !strings.Contains(string(raw), `新昵称`) {
 		t.Fatalf("response=%s, patch=%d, profile=%d, rust=%v", raw, patch, profile, fallback.called)
 	}
@@ -772,7 +772,7 @@ func TestAccountLegacyRemoveAvatarUsesGoAfterAdoption(t *testing.T) {
 		Ctx:    context.Background(),
 		Method: "account",
 		Params: []byte(`{"directory":"` + directory + `","legacy_directory":"` + legacy + `","action":{"operation":"remove_avatar"}}`),
-	}, &Deps{Network: network, Rust: fallback})
+	}, &Deps{Network: network, Rust: fallback, SessionStoreEngine: fallback})
 	if fallback.called || deletes != 1 || profiles != 1 || !json.Valid(raw) || !strings.Contains(string(raw), `"id":"synthetic-user"`) {
 		t.Fatalf("response=%s, deletes=%d, profiles=%d, rust=%v", raw, deletes, profiles, fallback.called)
 	}
@@ -804,7 +804,7 @@ func TestAccountLegacyGoogleCancelUsesGoAfterAdoption(t *testing.T) {
 		Ctx:    context.Background(),
 		Method: "account",
 		Params: []byte(`{"directory":"` + directory + `","legacy_directory":"` + legacy + `","action":{"operation":"google_cancel"}}`),
-	}, &Deps{Network: network, Rust: fallback})
+	}, &Deps{Network: network, Rust: fallback, SessionStoreEngine: fallback})
 	if string(raw) != `{"ok":true,"value":null}` || fallback.called {
 		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
 	}
@@ -832,7 +832,7 @@ func TestAccountLegacyGoogleCancelWithoutNetworkUsesGoAfterAdoption(t *testing.T
 		Ctx:    context.Background(),
 		Method: "account",
 		Params: []byte(`{"directory":"` + directory + `","legacy_directory":"` + legacy + `","action":{"operation":"google_cancel"}}`),
-	}, &Deps{Rust: fallback})
+	}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 	if string(raw) != `{"ok":true,"value":null}` || fallback.called {
 		t.Fatalf("response=%s rust=%v", raw, fallback.called)
 	}
@@ -848,7 +848,7 @@ func TestAccountLegacyGoogleCancelWithoutNetworkUsesGoAfterAdoption(t *testing.T
 		Ctx:    context.Background(),
 		Method: "account",
 		Params: []byte(`{"directory":"` + t.TempDir() + `","legacy_directory":"` + t.TempDir() + `","action":{"operation":"google_cancel","extra":true}}`),
-	}, &Deps{Rust: fallback})
+	}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 	if string(raw) != `{"error":"account_invalid","ok":false}` || fallback.called {
 		t.Fatalf("invalid response=%s rust=%v", raw, fallback.called)
 	}
@@ -876,7 +876,7 @@ func TestAccountLegacyAppleChallengeUsesGoAfterAdoption(t *testing.T) {
 		Ctx:    context.Background(),
 		Method: "account",
 		Params: []byte(`{"directory":"` + directory + `","legacy_directory":"` + legacy + `","action":{"operation":"apple_challenge"}}`),
-	}, &Deps{Network: network, Rust: fallback})
+	}, &Deps{Network: network, Rust: fallback, SessionStoreEngine: fallback})
 	if fallback.called || !json.Valid(raw) || !strings.Contains(string(raw), `"challengeId":"synthetic-apple-challenge"`) {
 		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
 	}
@@ -910,7 +910,7 @@ func TestAccountLegacyGoogleChallengeUsesGoAfterAdoption(t *testing.T) {
 		Ctx:    context.Background(),
 		Method: "account",
 		Params: []byte(`{"directory":"` + directory + `","legacy_directory":"` + legacy + `","action":{"operation":"google_challenge"}}`),
-	}, &Deps{Network: network, Rust: fallback})
+	}, &Deps{Network: network, Rust: fallback, SessionStoreEngine: fallback})
 	if fallback.called || !json.Valid(raw) || !strings.Contains(string(raw), `"challengeId":"synthetic-google-challenge"`) {
 		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
 	}
@@ -947,7 +947,7 @@ func TestAccountLegacyGoogleCodeLoginUsesGoAfterAdoption(t *testing.T) {
 		Ctx:    context.Background(),
 		Method: "account",
 		Params: []byte(`{"directory":"` + directory + `","legacy_directory":"` + legacy + `","action":{"operation":"google_code_login","challenge_id":"synthetic-challenge","code":"synthetic-code"}}`),
-	}, &Deps{Network: network, Rust: fallback})
+	}, &Deps{Network: network, Rust: fallback, SessionStoreEngine: fallback})
 	if fallback.called || !json.Valid(raw) || !strings.Contains(string(raw), `"id":"synthetic-user"`) {
 		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
 	}
@@ -984,7 +984,7 @@ func TestAccountLegacyGoogleTokenLoginUsesGoAfterAdoption(t *testing.T) {
 		Ctx:    context.Background(),
 		Method: "account",
 		Params: []byte(`{"directory":"` + directory + `","legacy_directory":"` + legacy + `","action":{"operation":"google_token_login","challenge_id":"synthetic-challenge","id_token":"header.payload.signature"}}`),
-	}, &Deps{Network: network, Rust: fallback})
+	}, &Deps{Network: network, Rust: fallback, SessionStoreEngine: fallback})
 	if fallback.called || !json.Valid(raw) || !strings.Contains(string(raw), `"id":"synthetic-user"`) {
 		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
 	}
@@ -1021,7 +1021,7 @@ func TestAccountLegacyAppleLoginUsesGoAfterAdoption(t *testing.T) {
 		Ctx:    context.Background(),
 		Method: "account",
 		Params: []byte(`{"directory":"` + directory + `","legacy_directory":"` + legacy + `","action":{"operation":"apple_login","challenge_id":"synthetic-challenge","identity_token":"synthetic-identity-token"}}`),
-	}, &Deps{Network: network, Rust: fallback})
+	}, &Deps{Network: network, Rust: fallback, SessionStoreEngine: fallback})
 	if fallback.called || !json.Valid(raw) || !strings.Contains(string(raw), `"id":"synthetic-user"`) {
 		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
 	}
@@ -1058,7 +1058,7 @@ func TestAccountLegacyRequestCodeUsesGoAfterAdoption(t *testing.T) {
 		Ctx:    context.Background(),
 		Method: "account",
 		Params: []byte(`{"directory":"` + directory + `","legacy_directory":"` + legacy + `","action":{"operation":"request_code","provider":"email","target":"person@example.test"}}`),
-	}, &Deps{Network: network, Rust: fallback})
+	}, &Deps{Network: network, Rust: fallback, SessionStoreEngine: fallback})
 	if fallback.called || !json.Valid(raw) || !strings.Contains(string(raw), `"challengeId":"synthetic-challenge"`) {
 		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
 	}
@@ -1095,7 +1095,7 @@ func TestAccountLegacyLoginUsesGoAfterAdoption(t *testing.T) {
 		Ctx:    context.Background(),
 		Method: "account",
 		Params: []byte(`{"directory":"` + directory + `","legacy_directory":"` + legacy + `","action":{"operation":"login","challenge_id":"synthetic-challenge","code":"123456"}}`),
-	}, &Deps{Network: network, Rust: fallback})
+	}, &Deps{Network: network, Rust: fallback, SessionStoreEngine: fallback})
 	if fallback.called || !json.Valid(raw) || !strings.Contains(string(raw), `"id":"synthetic-user"`) {
 		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
 	}
@@ -1132,7 +1132,7 @@ func TestAccountLegacyAppleWebStartUsesGoAfterAdoption(t *testing.T) {
 		Ctx:    context.Background(),
 		Method: "account",
 		Params: []byte(`{"directory":"` + directory + `","legacy_directory":"` + legacy + `","action":{"operation":"apple_web_start","app":"app.msime.android"}}`),
-	}, &Deps{Network: network, Rust: fallback})
+	}, &Deps{Network: network, Rust: fallback, SessionStoreEngine: fallback})
 	if fallback.called || !json.Valid(raw) || !strings.Contains(string(raw), `"authorizationUrl":"https://appleid.apple.com/auth/authorize?state=synthetic-state"`) || !strings.Contains(string(raw), `"codeVerifier":"`) {
 		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
 	}
@@ -1169,7 +1169,7 @@ func TestAccountLegacyAppleWebLoginUsesGoAfterAdoption(t *testing.T) {
 		Ctx:    context.Background(),
 		Method: "account",
 		Params: []byte(`{"directory":"` + directory + `","legacy_directory":"` + legacy + `","action":{"operation":"apple_web_login","grant":"` + strings.Repeat("g", 42) + `A","code_verifier":"` + strings.Repeat("b", 43) + `"}}`),
-	}, &Deps{Network: network, Rust: fallback})
+	}, &Deps{Network: network, Rust: fallback, SessionStoreEngine: fallback})
 	if fallback.called || !json.Valid(raw) || !strings.Contains(string(raw), `"id":"synthetic-user"`) {
 		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
 	}
@@ -1202,7 +1202,7 @@ func TestAccountLegacyAvatarUsesGoAfterAdoption(t *testing.T) {
 		Ctx:    context.Background(),
 		Method: "account",
 		Params: []byte(`{"directory":"` + directory + `","legacy_directory":"` + legacy + `","action":{"operation":"avatar"}}`),
-	}, &Deps{Network: network, Rust: fallback})
+	}, &Deps{Network: network, Rust: fallback, SessionStoreEngine: fallback})
 	if fallback.called || string(raw) != `{"ok":true,"value":null}` {
 		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
 	}
@@ -1255,7 +1255,7 @@ func TestAccountLegacyUploadAvatarUsesGoAfterAdoption(t *testing.T) {
 		Ctx:    context.Background(),
 		Method: "account",
 		Params: []byte(`{"directory":"` + directory + `","legacy_directory":"` + legacy + `","action":{"operation":"upload_avatar","path":"` + imagePath + `"}}`),
-	}, &Deps{Network: network, Rust: fallback})
+	}, &Deps{Network: network, Rust: fallback, SessionStoreEngine: fallback})
 	if fallback.called || !json.Valid(raw) || !strings.Contains(string(raw), `"id":"legacy-user"`) {
 		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
 	}
@@ -1277,7 +1277,7 @@ func TestAccountUploadAvatarWithoutNetworkValidatesLocallyAndDoesNotCallRust(t *
 		Ctx:    context.Background(),
 		Method: "account",
 		Params: []byte(`{"directory":"` + t.TempDir() + `","action":{"operation":"upload_avatar","path":"` + imagePath + `"}}`),
-	}, &Deps{Rust: fallback})
+	}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 	if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
 		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
 	}
@@ -1296,7 +1296,7 @@ func TestAccountLegacyUploadAvatarWithoutNetworkUsesGoValidation(t *testing.T) {
 		t.Fatal(err)
 	}
 	fallback := &accountRustRecorder{}
-	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + directory + `","legacy_directory":"` + legacy + `","action":{"operation":"upload_avatar","path":"` + imagePath + `"}}`)}, &Deps{Rust: fallback})
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + directory + `","legacy_directory":"` + legacy + `","action":{"operation":"upload_avatar","path":"` + imagePath + `"}}`)}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 	if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
 		t.Fatalf("valid response=%s rust=%v", raw, fallback.called)
 	}
@@ -1308,7 +1308,7 @@ func TestAccountLegacyUploadAvatarWithoutNetworkUsesGoValidation(t *testing.T) {
 	}
 
 	fallback = &accountRustRecorder{}
-	raw = accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + t.TempDir() + `","legacy_directory":"` + t.TempDir() + `","action":{"operation":"upload_avatar","path":"relative.png"}}`)}, &Deps{Rust: fallback})
+	raw = accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + t.TempDir() + `","legacy_directory":"` + t.TempDir() + `","action":{"operation":"upload_avatar","path":"relative.png"}}`)}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 	if string(raw) != `{"error":"account_invalid","ok":false}` || fallback.called {
 		t.Fatalf("invalid response=%s rust=%v", raw, fallback.called)
 	}
@@ -1321,7 +1321,7 @@ func TestAccountForgetWithoutNetworkDoesNotUseRust(t *testing.T) {
 		Ctx:    context.Background(),
 		Method: "account",
 		Params: []byte(`{"directory":"` + directory + `","action":{"operation":"forget"}}`),
-	}, &Deps{Rust: fallback})
+	}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 	if string(raw) != `{"ok":true,"value":null}` || fallback.called {
 		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
 	}
@@ -1416,7 +1416,7 @@ func TestAccountStatusSessionStoreUsesGo(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"status"}}`)}, &Deps{Network: network, Rust: rust})
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"status"}}`)}, &Deps{Network: network, Rust: rust, SessionStoreEngine: rust})
 	if string(raw) != `{"ok":true,"value":{"user":{"id":"synthetic-user","displayName":"合成用户","preferredName":"合成用户","createdAt":"2026-01-01T00:00:00Z"}}}` || !rust.called("session_store") || rust.called("account_access_token") || rust.called("account") {
 		t.Fatalf("response=%s calls=%v", raw, rust.calls)
 	}
@@ -1444,7 +1444,7 @@ func TestAccountStatusSessionStoreAnonymousReturnsEmptyUser(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"status"}}`)}, &Deps{Network: network, Rust: rust})
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"status"}}`)}, &Deps{Network: network, Rust: rust, SessionStoreEngine: rust})
 	if string(raw) != `{"ok":true,"value":{"user":null}}` {
 		t.Fatalf("response=%s", raw)
 	}
@@ -1483,7 +1483,7 @@ func TestAccountAvatarSessionStoreUsesGoWithoutAvatar(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"avatar"}}`)}, &Deps{Network: network, Rust: rust})
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"avatar"}}`)}, &Deps{Network: network, Rust: rust, SessionStoreEngine: rust})
 	if string(raw) != `{"ok":true,"value":null}` || !rust.called("session_store") || rust.called("account_access_token") || rust.called("account") {
 		t.Fatalf("response=%s calls=%v", raw, rust.calls)
 	}
@@ -1524,7 +1524,7 @@ func TestAccountUploadAvatarSessionStoreUsesGo(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"upload_avatar","path":"` + imagePath + `"}}`)}, &Deps{Network: network, Rust: rust})
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"upload_avatar","path":"` + imagePath + `"}}`)}, &Deps{Network: network, Rust: rust, SessionStoreEngine: rust})
 	if !json.Valid(raw) || strings.Contains(string(raw), `"error"`) || !rust.called("session_store") || rust.called("account_access_token") || rust.called("account") {
 		t.Fatalf("response=%s calls=%v", raw, rust.calls)
 	}
@@ -1547,7 +1547,7 @@ func TestAccountLinkPurposeWithoutNetworkDoesNotCallRust(t *testing.T) {
 		Ctx:    context.Background(),
 		Method: "account",
 		Params: []byte(`{"directory":"/synthetic","action":{"operation":"request_code","provider":"email","target":"user@example.com","purpose":"link"}}`),
-	}, &Deps{Rust: fallback})
+	}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 	if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
 		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
 	}
@@ -1572,7 +1572,7 @@ func TestAccountGoogleCancelWithoutNetworkDoesNotCallRust(t *testing.T) {
 		Ctx:    context.Background(),
 		Method: "account",
 		Params: []byte(`{"directory":"` + t.TempDir() + `","action":{"operation":"google_cancel"}}`),
-	}, &Deps{Rust: fallback})
+	}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 	if string(raw) != `{"ok":true,"value":null}` || fallback.called {
 		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
 	}
@@ -1580,7 +1580,7 @@ func TestAccountGoogleCancelWithoutNetworkDoesNotCallRust(t *testing.T) {
 
 func TestAccountGoogleLoginWithoutNetworkDoesNotCallRust(t *testing.T) {
 	fallback := &accountRustRecorder{}
-	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + t.TempDir() + `","action":{"operation":"google_login"}}`)}, &Deps{Rust: fallback})
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + t.TempDir() + `","action":{"operation":"google_login"}}`)}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 	if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
 		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
 	}
@@ -1595,7 +1595,7 @@ func TestAccountLegacyGoogleLoginWithoutNetworkUsesGoValidation(t *testing.T) {
 		t.Fatal(err)
 	}
 	fallback := &accountRustRecorder{}
-	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + directory + `","legacy_directory":"` + legacy + `","action":{"operation":"google_login"}}`)}, &Deps{Rust: fallback})
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + directory + `","legacy_directory":"` + legacy + `","action":{"operation":"google_login"}}`)}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 	if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
 		t.Fatalf("response=%s rust=%v", raw, fallback.called)
 	}
@@ -1607,7 +1607,7 @@ func TestAccountLegacyGoogleLoginWithoutNetworkUsesGoValidation(t *testing.T) {
 	}
 
 	fallback = &accountRustRecorder{}
-	raw = accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + t.TempDir() + `","legacy_directory":"` + t.TempDir() + `","action":{"operation":"google_login","extra":true}}`)}, &Deps{Rust: fallback})
+	raw = accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + t.TempDir() + `","legacy_directory":"` + t.TempDir() + `","action":{"operation":"google_login","extra":true}}`)}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 	if string(raw) != `{"error":"account_invalid","ok":false}` || fallback.called {
 		t.Fatalf("invalid response=%s rust=%v", raw, fallback.called)
 	}
@@ -1628,7 +1628,7 @@ func TestAccountLegacyCredentialLoginsWithoutNetworkUseGoValidation(t *testing.T
 		`{"operation":"huawei_login","challenge_id":"synthetic-challenge","id_token":"synthetic-token"}`,
 	} {
 		fallback := &accountRustRecorder{}
-		raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + directory + `","legacy_directory":"` + legacy + `","action":` + action + `}`)}, &Deps{Rust: fallback})
+		raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + directory + `","legacy_directory":"` + legacy + `","action":` + action + `}`)}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 		if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
 			t.Fatalf("action=%s response=%s rust=%v", action, raw, fallback.called)
 		}
@@ -1647,7 +1647,7 @@ func TestAccountLegacyCredentialLoginsWithoutNetworkUseGoValidation(t *testing.T
 		`{"operation":"huawei_login","challenge_id":"","id_token":""}`,
 	} {
 		fallback := &accountRustRecorder{}
-		raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + t.TempDir() + `","legacy_directory":"` + t.TempDir() + `","action":` + action + `}`)}, &Deps{Rust: fallback})
+		raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + t.TempDir() + `","legacy_directory":"` + t.TempDir() + `","action":` + action + `}`)}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 		if string(raw) != `{"error":"account_invalid","ok":false}` || fallback.called {
 			t.Fatalf("invalid action=%s response=%s rust=%v", action, raw, fallback.called)
 		}
@@ -1660,7 +1660,7 @@ func TestAccountAppleChallengeWithoutNetworkDoesNotCallRust(t *testing.T) {
 		Ctx:    context.Background(),
 		Method: "account",
 		Params: []byte(`{"directory":"` + t.TempDir() + `","action":{"operation":"apple_challenge"}}`),
-	}, &Deps{Rust: fallback})
+	}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 	if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
 		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
 	}
@@ -1673,14 +1673,14 @@ func TestAccountGoogleChallengeWithoutNetworkValidatesLoopbackAndDoesNotCallRust
 	} {
 		t.Run(action, func(t *testing.T) {
 			fallback := &accountRustRecorder{}
-			raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + t.TempDir() + `","action":` + action + `}`)}, &Deps{Rust: fallback})
+			raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + t.TempDir() + `","action":` + action + `}`)}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 			if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
 				t.Fatalf("response=%s, rust=%v", raw, fallback.called)
 			}
 		})
 	}
 	fallback := &accountRustRecorder{}
-	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + t.TempDir() + `","action":{"operation":"google_challenge","target":"bad"}}`)}, &Deps{Rust: fallback})
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + t.TempDir() + `","action":{"operation":"google_challenge","target":"bad"}}`)}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 	if string(raw) != `{"error":"account_invalid","ok":false}` || fallback.called {
 		t.Fatalf("invalid response=%s, rust=%v", raw, fallback.called)
 	}
@@ -1688,12 +1688,12 @@ func TestAccountGoogleChallengeWithoutNetworkValidatesLoopbackAndDoesNotCallRust
 
 func TestAccountGoogleCodeLoginWithoutNetworkValidatesAndDoesNotCallRust(t *testing.T) {
 	fallback := &accountRustRecorder{}
-	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + t.TempDir() + `","action":{"operation":"google_code_login","challenge_id":"synthetic-challenge","code":"synthetic-code"}}`)}, &Deps{Rust: fallback})
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + t.TempDir() + `","action":{"operation":"google_code_login","challenge_id":"synthetic-challenge","code":"synthetic-code"}}`)}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 	if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
 		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
 	}
 	fallback = &accountRustRecorder{}
-	raw = accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + t.TempDir() + `","action":{"operation":"google_code_login","challenge_id":"","code":""}}`)}, &Deps{Rust: fallback})
+	raw = accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + t.TempDir() + `","action":{"operation":"google_code_login","challenge_id":"","code":""}}`)}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 	if string(raw) != `{"error":"account_invalid","ok":false}` || fallback.called {
 		t.Fatalf("invalid response=%s, rust=%v", raw, fallback.called)
 	}
@@ -1701,12 +1701,12 @@ func TestAccountGoogleCodeLoginWithoutNetworkValidatesAndDoesNotCallRust(t *test
 
 func TestAccountAppleLoginWithoutNetworkValidatesAndDoesNotCallRust(t *testing.T) {
 	fallback := &accountRustRecorder{}
-	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + t.TempDir() + `","action":{"operation":"apple_login","challenge_id":"synthetic-challenge","identity_token":"synthetic-token"}}`)}, &Deps{Rust: fallback})
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + t.TempDir() + `","action":{"operation":"apple_login","challenge_id":"synthetic-challenge","identity_token":"synthetic-token"}}`)}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 	if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
 		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
 	}
 	fallback = &accountRustRecorder{}
-	raw = accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + t.TempDir() + `","action":{"operation":"apple_login","challenge_id":"","identity_token":""}}`)}, &Deps{Rust: fallback})
+	raw = accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + t.TempDir() + `","action":{"operation":"apple_login","challenge_id":"","identity_token":""}}`)}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 	if string(raw) != `{"error":"account_invalid","ok":false}` || fallback.called {
 		t.Fatalf("invalid response=%s, rust=%v", raw, fallback.called)
 	}
@@ -1719,13 +1719,13 @@ func TestAccountGoogleTokenLoginWithoutNetworkValidatesAndDoesNotCallRust(t *tes
 		if purpose != "" {
 			action = `{"operation":"google_token_login","challenge_id":"synthetic-challenge","id_token":"synthetic-token","purpose":"` + purpose + `"}`
 		}
-		raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + t.TempDir() + `","action":` + action + `}`)}, &Deps{Rust: fallback})
+		raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + t.TempDir() + `","action":` + action + `}`)}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 		if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
 			t.Fatalf("purpose=%q response=%s, rust=%v", purpose, raw, fallback.called)
 		}
 	}
 	fallback := &accountRustRecorder{}
-	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + t.TempDir() + `","action":{"operation":"google_token_login","challenge_id":"","id_token":""}}`)}, &Deps{Rust: fallback})
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + t.TempDir() + `","action":{"operation":"google_token_login","challenge_id":"","id_token":""}}`)}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 	if string(raw) != `{"error":"account_invalid","ok":false}` || fallback.called {
 		t.Fatalf("invalid response=%s, rust=%v", raw, fallback.called)
 	}
@@ -1738,13 +1738,13 @@ func TestAccountAppleWebStartWithoutNetworkValidatesAndDoesNotCallRust(t *testin
 		if purpose != "" {
 			action = `{"operation":"apple_web_start","app":"app.msime.android","purpose":"` + purpose + `"}`
 		}
-		raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + t.TempDir() + `","action":` + action + `}`)}, &Deps{Rust: fallback})
+		raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + t.TempDir() + `","action":` + action + `}`)}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 		if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
 			t.Fatalf("purpose=%q response=%s, rust=%v", purpose, raw, fallback.called)
 		}
 	}
 	fallback := &accountRustRecorder{}
-	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + t.TempDir() + `","action":{"operation":"apple_web_start","app":"App.Msime"}}`)}, &Deps{Rust: fallback})
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + t.TempDir() + `","action":{"operation":"apple_web_start","app":"App.Msime"}}`)}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 	if string(raw) != `{"error":"account_invalid","ok":false}` || fallback.called {
 		t.Fatalf("invalid response=%s, rust=%v", raw, fallback.called)
 	}
@@ -1757,7 +1757,7 @@ func TestAccountAppleWebLoginWithoutNetworkValidatesAndDoesNotCallRust(t *testin
 		if purpose != "" {
 			action = `{"operation":"apple_web_login","grant":"` + strings.Repeat("g", 42) + `A","code_verifier":"` + strings.Repeat("b", 43) + `","purpose":"` + purpose + `"}`
 		}
-		raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + t.TempDir() + `","action":` + action + `}`)}, &Deps{Rust: fallback})
+		raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + t.TempDir() + `","action":` + action + `}`)}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 		if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
 			t.Fatalf("purpose=%q response=%s, rust=%v", purpose, raw, fallback.called)
 		}
@@ -1767,7 +1767,7 @@ func TestAccountAppleWebLoginWithoutNetworkValidatesAndDoesNotCallRust(t *testin
 		`{"operation":"apple_web_login","grant":"` + strings.Repeat("g", 42) + `A","code_verifier":"short"}`,
 	} {
 		fallback := &accountRustRecorder{}
-		raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + t.TempDir() + `","action":` + action + `}`)}, &Deps{Rust: fallback})
+		raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + t.TempDir() + `","action":` + action + `}`)}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 		if string(raw) != `{"error":"account_invalid","ok":false}` || fallback.called {
 			t.Fatalf("invalid action=%s response=%s, rust=%v", action, raw, fallback.called)
 		}
@@ -1786,7 +1786,7 @@ func TestAccountLegacyAppleWebWithoutNetworkUsesGoValidation(t *testing.T) {
 	login := `{"operation":"apple_web_login","grant":"` + strings.Repeat("g", 42) + `A","code_verifier":"` + strings.Repeat("b", 43) + `"}`
 	for _, action := range []string{start, login} {
 		fallback := &accountRustRecorder{}
-		raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + directory + `","legacy_directory":"` + legacy + `","action":` + action + `}`)}, &Deps{Rust: fallback})
+		raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + directory + `","legacy_directory":"` + legacy + `","action":` + action + `}`)}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 		if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
 			t.Fatalf("action=%s response=%s rust=%v", action, raw, fallback.called)
 		}
@@ -1803,7 +1803,7 @@ func TestAccountLegacyAppleWebWithoutNetworkUsesGoValidation(t *testing.T) {
 		`{"operation":"apple_web_login","grant":"bad","code_verifier":"short"}`,
 	} {
 		fallback := &accountRustRecorder{}
-		raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + t.TempDir() + `","legacy_directory":"` + t.TempDir() + `","action":` + action + `}`)}, &Deps{Rust: fallback})
+		raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + t.TempDir() + `","legacy_directory":"` + t.TempDir() + `","action":` + action + `}`)}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 		if string(raw) != `{"error":"account_invalid","ok":false}` || fallback.called {
 			t.Fatalf("invalid action=%s response=%s rust=%v", action, raw, fallback.called)
 		}
@@ -1817,7 +1817,7 @@ func TestAccountRequestCodeWithoutNetworkValidatesAndDoesNotCallRust(t *testing.
 		`{"operation":"request_code","provider":"email","target":"person@example.test","purpose":"link"}`,
 	} {
 		fallback := &accountRustRecorder{}
-		raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + t.TempDir() + `","action":` + action + `}`)}, &Deps{Rust: fallback})
+		raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + t.TempDir() + `","action":` + action + `}`)}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 		if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
 			t.Fatalf("action=%s response=%s, rust=%v", action, raw, fallback.called)
 		}
@@ -1828,7 +1828,7 @@ func TestAccountRequestCodeWithoutNetworkValidatesAndDoesNotCallRust(t *testing.
 		`{"operation":"request_code","provider":"phone","target":"+8613800000000","purpose":"link"}`,
 	} {
 		fallback := &accountRustRecorder{}
-		raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + t.TempDir() + `","action":` + action + `}`)}, &Deps{Rust: fallback})
+		raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + t.TempDir() + `","action":` + action + `}`)}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 		if string(raw) != `{"error":"account_invalid","ok":false}` || fallback.called {
 			t.Fatalf("invalid action=%s response=%s, rust=%v", action, raw, fallback.called)
 		}
@@ -1848,7 +1848,7 @@ func TestAccountLegacyCodeLoginWithoutNetworkUsesGoValidation(t *testing.T) {
 		`{"operation":"login","challenge_id":"synthetic-challenge","code":"123456"}`,
 	} {
 		fallback := &accountRustRecorder{}
-		raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + directory + `","legacy_directory":"` + legacy + `","action":` + action + `}`)}, &Deps{Rust: fallback})
+		raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + directory + `","legacy_directory":"` + legacy + `","action":` + action + `}`)}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 		if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
 			t.Fatalf("action=%s response=%s rust=%v", action, raw, fallback.called)
 		}
@@ -1865,7 +1865,7 @@ func TestAccountLegacyCodeLoginWithoutNetworkUsesGoValidation(t *testing.T) {
 		`{"operation":"login","challenge_id":"","code":""}`,
 	} {
 		fallback := &accountRustRecorder{}
-		raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + t.TempDir() + `","legacy_directory":"` + t.TempDir() + `","action":` + action + `}`)}, &Deps{Rust: fallback})
+		raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + t.TempDir() + `","legacy_directory":"` + t.TempDir() + `","action":` + action + `}`)}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 		if string(raw) != `{"error":"account_invalid","ok":false}` || fallback.called {
 			t.Fatalf("invalid action=%s response=%s rust=%v", action, raw, fallback.called)
 		}
@@ -1886,7 +1886,7 @@ func TestAccountLegacyChallengesWithoutNetworkUseGoValidation(t *testing.T) {
 		`{"operation":"google_challenge"}`,
 	} {
 		fallback := &accountRustRecorder{}
-		raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + directory + `","legacy_directory":"` + legacy + `","action":` + action + `}`)}, &Deps{Rust: fallback})
+		raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + directory + `","legacy_directory":"` + legacy + `","action":` + action + `}`)}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 		if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
 			t.Fatalf("action=%s response=%s rust=%v", action, raw, fallback.called)
 		}
@@ -1904,7 +1904,7 @@ func TestAccountLegacyChallengesWithoutNetworkUseGoValidation(t *testing.T) {
 		`{"operation":"google_challenge","purpose":"link"}`,
 	} {
 		fallback := &accountRustRecorder{}
-		raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + t.TempDir() + `","legacy_directory":"` + t.TempDir() + `","action":` + action + `}`)}, &Deps{Rust: fallback})
+		raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + t.TempDir() + `","legacy_directory":"` + t.TempDir() + `","action":` + action + `}`)}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 		if string(raw) != `{"error":"account_invalid","ok":false}` || fallback.called {
 			t.Fatalf("invalid action=%s response=%s rust=%v", action, raw, fallback.called)
 		}
@@ -1919,7 +1919,7 @@ func TestAccountRequestCodeSessionStoreUsesGo(t *testing.T) {
 		_, _ = io.WriteString(w, `{"challenge_id":"synthetic-challenge","expires_in":300}`)
 	})
 	rust := &hostSessionStoreRustFake{}
-	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"request_code","provider":"email","target":"person@example.test"}}`)}, &Deps{Network: network, Rust: rust})
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"request_code","provider":"email","target":"person@example.test"}}`)}, &Deps{Network: network, Rust: rust, SessionStoreEngine: rust})
 	if string(raw) != `{"ok":true,"value":{"challengeId":"synthetic-challenge","expiresIn":300}}` || !rust.called("session_store") || rust.called("account_access_token") || rust.called("account") {
 		t.Fatalf("response=%s calls=%v", raw, rust.calls)
 	}
@@ -1933,7 +1933,7 @@ func TestAccountLoginSessionStoreUsesGo(t *testing.T) {
 		_, _ = io.WriteString(w, `{"access_token":"`+strings.Repeat("a", 64)+`","refresh_token":"`+strings.Repeat("b", 64)+`","token_type":"Bearer","expires_in":3600,"user":{"id":"synthetic-user","display_name":"Synthetic User","created_at":"2026-01-01T00:00:00Z"}}`)
 	})
 	rust := &hostSessionStoreRustFake{}
-	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"login","challenge_id":"synthetic-challenge","code":"123456"}}`)}, &Deps{Network: network, Rust: rust})
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"login","challenge_id":"synthetic-challenge","code":"123456"}}`)}, &Deps{Network: network, Rust: rust, SessionStoreEngine: rust})
 	if !strings.Contains(string(raw), `"id":"synthetic-user"`) || !rust.called("session_store") || rust.called("account_access_token") || rust.called("account") {
 		t.Fatalf("response=%s calls=%v", raw, rust.calls)
 	}
@@ -1947,7 +1947,7 @@ func TestAccountGoogleCodeLoginSessionStoreUsesGo(t *testing.T) {
 		_, _ = io.WriteString(w, `{"access_token":"`+strings.Repeat("a", 64)+`","refresh_token":"`+strings.Repeat("b", 64)+`","token_type":"Bearer","expires_in":3600,"user":{"id":"synthetic-google-user","display_name":"Synthetic Google","created_at":"2026-01-01T00:00:00Z"}}`)
 	})
 	rust := &hostSessionStoreRustFake{}
-	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"google_code_login","challenge_id":"synthetic-challenge","code":"synthetic-code"}}`)}, &Deps{Network: network, Rust: rust})
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"google_code_login","challenge_id":"synthetic-challenge","code":"synthetic-code"}}`)}, &Deps{Network: network, Rust: rust, SessionStoreEngine: rust})
 	if !strings.Contains(string(raw), `"id":"synthetic-google-user"`) || !rust.called("session_store") || rust.called("account_access_token") || rust.called("account") {
 		t.Fatalf("response=%s calls=%v", raw, rust.calls)
 	}
@@ -1961,7 +1961,7 @@ func TestAccountGoogleTokenLoginSessionStoreUsesGo(t *testing.T) {
 		_, _ = io.WriteString(w, `{"access_token":"`+strings.Repeat("a", 64)+`","refresh_token":"`+strings.Repeat("b", 64)+`","token_type":"Bearer","expires_in":3600,"user":{"id":"synthetic-google-token-user","display_name":"Synthetic Google Token","created_at":"2026-01-01T00:00:00Z"}}`)
 	})
 	rust := &hostSessionStoreRustFake{}
-	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"google_token_login","challenge_id":"synthetic-challenge","id_token":"a.b-c.d_e"}}`)}, &Deps{Network: network, Rust: rust})
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"google_token_login","challenge_id":"synthetic-challenge","id_token":"a.b-c.d_e"}}`)}, &Deps{Network: network, Rust: rust, SessionStoreEngine: rust})
 	if !strings.Contains(string(raw), `"id":"synthetic-google-token-user"`) || !rust.called("session_store") || rust.called("account_access_token") || rust.called("account") {
 		t.Fatalf("response=%s calls=%v", raw, rust.calls)
 	}
@@ -1975,7 +1975,7 @@ func TestAccountHuaweiLoginSessionStoreUsesGo(t *testing.T) {
 		_, _ = io.WriteString(w, `{"access_token":"`+strings.Repeat("a", 64)+`","refresh_token":"`+strings.Repeat("b", 64)+`","token_type":"Bearer","expires_in":3600,"user":{"id":"synthetic-huawei-user","display_name":"Synthetic Huawei","created_at":"2026-01-01T00:00:00Z"}}`)
 	})
 	rust := &hostSessionStoreRustFake{}
-	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"huawei_login","challenge_id":"synthetic-challenge","id_token":"a.b-c.d_e"}}`)}, &Deps{Network: network, Rust: rust})
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"huawei_login","challenge_id":"synthetic-challenge","id_token":"a.b-c.d_e"}}`)}, &Deps{Network: network, Rust: rust, SessionStoreEngine: rust})
 	if !strings.Contains(string(raw), `"id":"synthetic-huawei-user"`) || !rust.called("session_store") || rust.called("account_access_token") || rust.called("account") {
 		t.Fatalf("response=%s calls=%v", raw, rust.calls)
 	}
@@ -1989,7 +1989,7 @@ func TestAccountHuaweiChallengeSessionStoreUsesGo(t *testing.T) {
 		_, _ = io.WriteString(w, `{"challenge_id":"synthetic-huawei-challenge","expires_in":300,"nonce":"synthetic-huawei-nonce"}`)
 	})
 	rust := &hostSessionStoreRustFake{}
-	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"huawei_challenge"}}`)}, &Deps{Network: network, Rust: rust})
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"huawei_challenge"}}`)}, &Deps{Network: network, Rust: rust, SessionStoreEngine: rust})
 	if string(raw) != `{"ok":true,"value":{"challengeId":"synthetic-huawei-challenge","expiresIn":300,"nonce":"synthetic-huawei-nonce"}}` || !rust.called("session_store") || rust.called("account_access_token") || rust.called("account") {
 		t.Fatalf("response=%s calls=%v", raw, rust.calls)
 	}
@@ -2003,7 +2003,7 @@ func TestAccountAppleLoginSessionStoreUsesGo(t *testing.T) {
 		_, _ = io.WriteString(w, `{"access_token":"`+strings.Repeat("a", 64)+`","refresh_token":"`+strings.Repeat("b", 64)+`","token_type":"Bearer","expires_in":3600,"user":{"id":"synthetic-apple-user","display_name":"Synthetic Apple","created_at":"2026-01-01T00:00:00Z"}}`)
 	})
 	rust := &hostSessionStoreRustFake{}
-	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"apple_login","challenge_id":"synthetic-challenge","identity_token":"synthetic-identity-token"}}`)}, &Deps{Network: network, Rust: rust})
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"apple_login","challenge_id":"synthetic-challenge","identity_token":"synthetic-identity-token"}}`)}, &Deps{Network: network, Rust: rust, SessionStoreEngine: rust})
 	if !strings.Contains(string(raw), `"id":"synthetic-apple-user"`) || !rust.called("session_store") || rust.called("account_access_token") || rust.called("account") {
 		t.Fatalf("response=%s calls=%v", raw, rust.calls)
 	}
@@ -2017,7 +2017,7 @@ func TestAccountAppleChallengeSessionStoreUsesGo(t *testing.T) {
 		_, _ = io.WriteString(w, `{"challenge_id":"synthetic-apple-challenge","expires_in":300,"nonce":"synthetic-apple-nonce"}`)
 	})
 	rust := &hostSessionStoreRustFake{}
-	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"apple_challenge"}}`)}, &Deps{Network: network, Rust: rust})
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"apple_challenge"}}`)}, &Deps{Network: network, Rust: rust, SessionStoreEngine: rust})
 	if string(raw) != `{"ok":true,"value":{"challengeId":"synthetic-apple-challenge","expiresIn":300,"nonce":"synthetic-apple-nonce"}}` || !rust.called("session_store") || rust.called("account_access_token") || rust.called("account") {
 		t.Fatalf("response=%s calls=%v", raw, rust.calls)
 	}
@@ -2031,7 +2031,7 @@ func TestAccountGoogleChallengeSessionStoreUsesGo(t *testing.T) {
 		_, _ = io.WriteString(w, `{"challenge_id":"synthetic-google-challenge","expires_in":300,"nonce":"synthetic-google-nonce"}`)
 	})
 	rust := &hostSessionStoreRustFake{}
-	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"google_challenge"}}`)}, &Deps{Network: network, Rust: rust})
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"google_challenge"}}`)}, &Deps{Network: network, Rust: rust, SessionStoreEngine: rust})
 	if string(raw) != `{"ok":true,"value":{"challengeId":"synthetic-google-challenge","expiresIn":300,"nonce":"synthetic-google-nonce"}}` || !rust.called("session_store") || rust.called("account_access_token") || rust.called("account") {
 		t.Fatalf("response=%s calls=%v", raw, rust.calls)
 	}
@@ -2039,7 +2039,7 @@ func TestAccountGoogleChallengeSessionStoreUsesGo(t *testing.T) {
 
 func TestAccountGoogleCancelSessionStoreUsesGoWithoutRust(t *testing.T) {
 	rust := &hostSessionStoreRustFake{}
-	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"google_cancel"}}`)}, &Deps{Rust: rust})
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"google_cancel"}}`)}, &Deps{Rust: rust, SessionStoreEngine: rust})
 	if string(raw) != `{"ok":true,"value":null}` || !rust.called("session_store") || rust.called("account") {
 		t.Fatalf("response=%s calls=%v", raw, rust.calls)
 	}
@@ -2053,7 +2053,7 @@ func TestAccountAppleWebStartSessionStoreUsesGo(t *testing.T) {
 		_, _ = io.WriteString(w, `{"authorization_url":"https://appleid.apple.com/auth/authorize?state=synthetic","expires_in":300}`)
 	})
 	rust := &hostSessionStoreRustFake{}
-	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"apple_web_start","app":"com.synthetic.app"}}`)}, &Deps{Network: network, Rust: rust})
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"apple_web_start","app":"com.synthetic.app"}}`)}, &Deps{Network: network, Rust: rust, SessionStoreEngine: rust})
 	if !strings.Contains(string(raw), `"authorizationUrl":"https://appleid.apple.com/auth/authorize?state=synthetic"`) || !strings.Contains(string(raw), `"codeVerifier"`) || !rust.called("session_store") || rust.called("account") {
 		t.Fatalf("response=%s calls=%v", raw, rust.calls)
 	}
@@ -2081,7 +2081,7 @@ func TestAccountPreferencesApplySessionStoreUsesGo(t *testing.T) {
 		t.Fatal(err)
 	}
 	params := fmt.Sprintf(`{"session_store":7,"action":{"operation":"preferences_apply","preferences_directory":%q,"user_id":"synthetic-user","preferences":{"revision":7,"settings":{"input.learning":true}}}}`, preferencesStore.Directory())
-	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(params)}, &Deps{Network: network, Rust: rust})
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(params)}, &Deps{Network: network, Rust: rust, SessionStoreEngine: rust})
 	if !strings.Contains(string(raw), `"ok":true`) || !rust.called("session_store") || rust.called("account") {
 		t.Fatalf("response=%s calls=%v", raw, rust.calls)
 	}
@@ -2124,7 +2124,7 @@ func TestAccountPreferencesUploadSessionStoreUsesGo(t *testing.T) {
 		t.Fatal(err)
 	}
 	params := fmt.Sprintf(`{"session_store":7,"action":{"operation":"preferences_upload","preferences_directory":%q}}`, preferencesStore.Directory())
-	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(params)}, &Deps{Network: network, Rust: rust})
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(params)}, &Deps{Network: network, Rust: rust, SessionStoreEngine: rust})
 	if !strings.Contains(string(raw), `"revision":8`) || !rust.called("session_store") || rust.called("account") {
 		t.Fatalf("response=%s calls=%v", raw, rust.calls)
 	}
@@ -2138,7 +2138,7 @@ func TestAccountAppleWebLoginSessionStoreUsesGo(t *testing.T) {
 		_, _ = io.WriteString(w, `{"access_token":"`+strings.Repeat("a", 64)+`","refresh_token":"`+strings.Repeat("b", 64)+`","token_type":"Bearer","expires_in":3600,"user":{"id":"synthetic-apple-web-user","display_name":"Synthetic Apple Web","created_at":"2026-01-01T00:00:00Z"}}`)
 	})
 	rust := &hostSessionStoreRustFake{}
-	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"apple_web_login","grant":"` + strings.Repeat("g", 42) + `A","code_verifier":"` + strings.Repeat("b", 43) + `"}}`)}, &Deps{Network: network, Rust: rust})
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"apple_web_login","grant":"` + strings.Repeat("g", 42) + `A","code_verifier":"` + strings.Repeat("b", 43) + `"}}`)}, &Deps{Network: network, Rust: rust, SessionStoreEngine: rust})
 	if !strings.Contains(string(raw), `"id":"synthetic-apple-web-user"`) || !rust.called("session_store") || rust.called("account_access_token") || rust.called("account") {
 		t.Fatalf("response=%s calls=%v", raw, rust.calls)
 	}
@@ -2151,7 +2151,7 @@ func TestAccountLoginWithoutNetworkValidatesAndDoesNotCallRust(t *testing.T) {
 		if purpose != "" {
 			action = `{"operation":"login","challenge_id":"synthetic-challenge","code":"123456","purpose":"` + purpose + `"}`
 		}
-		raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + t.TempDir() + `","action":` + action + `}`)}, &Deps{Rust: fallback})
+		raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + t.TempDir() + `","action":` + action + `}`)}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 		if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
 			t.Fatalf("purpose=%q response=%s, rust=%v", purpose, raw, fallback.called)
 		}
@@ -2161,7 +2161,7 @@ func TestAccountLoginWithoutNetworkValidatesAndDoesNotCallRust(t *testing.T) {
 		`{"operation":"login","challenge_id":"synthetic-challenge","code":"short"}`,
 	} {
 		fallback := &accountRustRecorder{}
-		raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + t.TempDir() + `","action":` + action + `}`)}, &Deps{Rust: fallback})
+		raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + t.TempDir() + `","action":` + action + `}`)}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 		if string(raw) != `{"error":"account_invalid","ok":false}` || fallback.called {
 			t.Fatalf("invalid action=%s response=%s, rust=%v", action, raw, fallback.called)
 		}

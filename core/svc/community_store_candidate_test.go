@@ -29,7 +29,7 @@ func TestCommunityStoreCandidateReadUsesGoHTTP(t *testing.T) {
 	if err := store.Save(account.SavedSession{SessionID: &id, ExpiresAtUnixMS: uint64(time.Now().Add(time.Hour).UnixMilli()), Tokens: account.Tokens{AccessToken: strings.Repeat("a", 64), RefreshToken: strings.Repeat("b", 64), TokenType: "Bearer", ExpiresIn: 900, User: account.User{ID: "synthetic-user"}}}); err != nil {
 		t.Fatal(err)
 	}
-	raw := communityCall(&Request{Ctx: context.Background(), Method: "community", Params: []byte(`{"session_store":7,"action":{"operation":"candidate_skin_list","offset":0,"search":"","mine":false}}`)}, &Deps{Network: network, Rust: rust})
+	raw := communityCall(&Request{Ctx: context.Background(), Method: "community", Params: []byte(`{"session_store":7,"action":{"operation":"candidate_skin_list","offset":0,"search":"","mine":false}}`)}, &Deps{Network: network, Rust: rust, SessionStoreEngine: rust})
 	if !strings.Contains(string(raw), `"合成皮肤"`) || !rust.called("session_store") || rust.called("account_access_token") || rust.called("community") {
 		t.Fatalf("response=%s calls=%v", raw, rust.calls)
 	}
@@ -52,7 +52,7 @@ func TestCommunityStoreCandidateWriteUsesGoHTTP(t *testing.T) {
 	if err := store.Save(account.SavedSession{SessionID: &id, ExpiresAtUnixMS: uint64(time.Now().Add(time.Hour).UnixMilli()), Tokens: account.Tokens{AccessToken: strings.Repeat("a", 64), RefreshToken: strings.Repeat("b", 64), TokenType: "Bearer", ExpiresIn: 900, User: account.User{ID: "synthetic-user"}}}); err != nil {
 		t.Fatal(err)
 	}
-	raw := communityCall(&Request{Ctx: context.Background(), Method: "community", Params: []byte(`{"session_store":7,"action":{"operation":"candidate_skin_rate","id":"11111111-1111-4111-8111-111111111111","stars":5}}`)}, &Deps{Network: network, Rust: rust})
+	raw := communityCall(&Request{Ctx: context.Background(), Method: "community", Params: []byte(`{"session_store":7,"action":{"operation":"candidate_skin_rate","id":"11111111-1111-4111-8111-111111111111","stars":5}}`)}, &Deps{Network: network, Rust: rust, SessionStoreEngine: rust})
 	if !strings.Contains(string(raw), `"stars":5`) || !rust.called("session_store") || rust.called("account_access_token") || rust.called("community") {
 		t.Fatalf("response=%s calls=%v", raw, rust.calls)
 	}

@@ -34,7 +34,7 @@ func TestCommunityStoreReportUsesGoHTTPWithRustTokenBridge(t *testing.T) {
 		t.Fatal(err)
 	}
 	request := []byte(`{"session_store":7,"action":{"operation":"report","kind":"skins","id":"11111111-1111-4111-8111-111111111111","reason":"其他","detail":"合成报告"}}`)
-	raw := communityCall(&Request{Ctx: context.Background(), Method: "community", Params: request}, &Deps{Network: network, Rust: rust})
+	raw := communityCall(&Request{Ctx: context.Background(), Method: "community", Params: request}, &Deps{Network: network, Rust: rust, SessionStoreEngine: rust})
 	if string(raw) != `{"ok":true,"value":null}` || !rust.called("session_store") || rust.called("account_access_token") || rust.called("community") {
 		t.Fatalf("response=%s calls=%v", raw, rust.calls)
 	}
@@ -68,7 +68,7 @@ func TestCommunityStoreModerationUsesGoHTTP(t *testing.T) {
 		if err := store.Save(account.SavedSession{SessionID: &id, ExpiresAtUnixMS: uint64(time.Now().Add(time.Hour).UnixMilli()), Tokens: account.Tokens{AccessToken: strings.Repeat("a", 64), RefreshToken: strings.Repeat("b", 64), TokenType: "Bearer", ExpiresIn: 900, User: account.User{ID: "synthetic-user"}}}); err != nil {
 			t.Fatal(err)
 		}
-		raw := communityCall(&Request{Ctx: context.Background(), Method: "community", Params: []byte(`{"session_store":7,"action":` + action + `}`)}, &Deps{Network: network, Rust: rust})
+		raw := communityCall(&Request{Ctx: context.Background(), Method: "community", Params: []byte(`{"session_store":7,"action":` + action + `}`)}, &Deps{Network: network, Rust: rust, SessionStoreEngine: rust})
 		if strings.Contains(string(raw), `"host_unavailable"`) || !rust.called("session_store") || rust.called("account_access_token") || rust.called("community") {
 			t.Fatalf("action=%s response=%s calls=%v", action, raw, rust.calls)
 		}

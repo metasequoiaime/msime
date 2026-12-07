@@ -78,7 +78,7 @@ func TestAccountDetailedDeleteUsesGoAndCleansAnonymousVoiceSamples(t *testing.T)
 		Ctx:    context.Background(),
 		Method: "account",
 		Params: []byte(`{"directory":"` + directory + `","action":{"operation":"account_delete"}}`),
-	}, &Deps{Network: network, Rust: fallback})
+	}, &Deps{Network: network, Rust: fallback, SessionStoreEngine: fallback})
 	if fallback.called || string(raw) != `{"ok":true,"value":{"voice_samples":{"ok":true}}}` || deleteCalls != 1 || voiceDeleteCalls != 2 {
 		t.Fatalf("response=%s, delete=%d, voice=%d, rust=%v", raw, deleteCalls, voiceDeleteCalls, fallback.called)
 	}
@@ -125,7 +125,7 @@ func TestAccountDetailedDeleteSessionStoreUsesGoAndCleansAnonymousVoiceSamples(t
 	if err := anonymousStore.Save(account.SavedSession{SessionID: &id, ExpiresAtUnixMS: uint64(time.Now().Add(time.Hour).UnixMilli()), Tokens: account.Tokens{AccessToken: strings.Repeat("e", 64), RefreshToken: strings.Repeat("f", 64), TokenType: "Bearer", ExpiresIn: 900, User: account.User{ID: "anonymous-user"}}}); err != nil {
 		t.Fatal(err)
 	}
-	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"account_delete"}}`)}, &Deps{Network: network, Rust: rust})
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"account_delete"}}`)}, &Deps{Network: network, Rust: rust, SessionStoreEngine: rust})
 	if string(raw) != `{"ok":true,"value":{"voice_samples":{"ok":true}}}` || !rust.called("session_store") || rust.called("account_access_token") || rust.called("account") {
 		t.Fatalf("response=%s calls=%v", raw, rust.calls)
 	}
@@ -151,7 +151,7 @@ func TestAccountDeleteSessionStoreUsesGo(t *testing.T) {
 	if err := store.Save(account.SavedSession{SessionID: &id, ExpiresAtUnixMS: uint64(time.Now().Add(time.Hour).UnixMilli()), Tokens: account.Tokens{AccessToken: strings.Repeat("a", 64), RefreshToken: strings.Repeat("b", 64), TokenType: "Bearer", ExpiresIn: 900, User: account.User{ID: "synthetic-user"}}}); err != nil {
 		t.Fatal(err)
 	}
-	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"delete"}}`)}, &Deps{Network: network, Rust: rust})
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"delete"}}`)}, &Deps{Network: network, Rust: rust, SessionStoreEngine: rust})
 	if string(raw) != `{"ok":true,"value":{"voice_samples":{"ok":true}}}` || !rust.called("session_store") || rust.called("account_access_token") || rust.called("account") {
 		t.Fatalf("response=%s calls=%v", raw, rust.calls)
 	}
@@ -165,7 +165,7 @@ func TestAccountDeleteWithoutNetworkDoesNotCallRust(t *testing.T) {
 				Ctx:    context.Background(),
 				Method: "account",
 				Params: []byte(`{"directory":"` + t.TempDir() + `","action":{"operation":"` + operation + `"}}`),
-			}, &Deps{Rust: fallback})
+			}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 			if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
 				t.Fatalf("response=%s, rust=%v", raw, fallback.called)
 			}
@@ -191,7 +191,7 @@ func TestAccountDeleteLegacyDirectoryWithoutNetworkUsesGoValidation(t *testing.T
 				Ctx:    context.Background(),
 				Method: "account",
 				Params: []byte(`{"directory":"` + directory + `","legacy_directory":"` + legacy + `","action":{"operation":"` + operation + `"}}`),
-			}, &Deps{Rust: fallback})
+			}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 			if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
 				t.Fatalf("response=%s rust=%v", raw, fallback.called)
 			}
@@ -209,7 +209,7 @@ func TestAccountDeleteLegacyDirectoryWithoutNetworkUsesGoValidation(t *testing.T
 		Ctx:    context.Background(),
 		Method: "account",
 		Params: []byte(`{"directory":"` + t.TempDir() + `","legacy_directory":"` + t.TempDir() + `","action":{"operation":"account_delete","extra":true}}`),
-	}, &Deps{Rust: fallback})
+	}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 	if string(raw) != `{"error":"account_invalid","ok":false}` || fallback.called {
 		t.Fatalf("invalid response=%s rust=%v", raw, fallback.called)
 	}
@@ -250,7 +250,7 @@ func TestAccountDetailedDeleteFailureKeepsSessionAndSkipsVoiceCleanup(t *testing
 		Ctx:    context.Background(),
 		Method: "account",
 		Params: []byte(`{"directory":"` + directory + `","action":{"operation":"account_delete"}}`),
-	}, &Deps{Network: network, Rust: fallback})
+	}, &Deps{Network: network, Rust: fallback, SessionStoreEngine: fallback})
 	if fallback.called || string(raw) != `{"error":"account_recent_login_required","ok":false,"retry_after_seconds":12}` || voiceDeleteCalls != 0 {
 		t.Fatalf("response=%s, voice=%d, rust=%v", raw, voiceDeleteCalls, fallback.called)
 	}

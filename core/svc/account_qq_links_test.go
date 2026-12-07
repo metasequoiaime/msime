@@ -49,7 +49,7 @@ func TestAccountQqLinksSessionStoreUsesGo(t *testing.T) {
 		}); err != nil {
 			t.Fatal(err)
 		}
-		raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":` + action + `}`)}, &Deps{Network: network, Rust: rust})
+		raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":` + action + `}`)}, &Deps{Network: network, Rust: rust, SessionStoreEngine: rust})
 		if strings.Contains(string(raw), `"error"`) || !rust.called("session_store") || rust.called("account_access_token") || rust.called("account") {
 			t.Fatalf("action=%s response=%s calls=%v", action, raw, rust.calls)
 		}
@@ -69,7 +69,7 @@ func TestAccountQqLinksRejectInvalidRequestsBeforeRust(t *testing.T) {
 			Ctx:    context.Background(),
 			Method: "account",
 			Params: []byte(`{"directory":"` + t.TempDir() + `","action":` + action + `}`),
-		}, &Deps{Network: network, Rust: fallback})
+		}, &Deps{Network: network, Rust: fallback, SessionStoreEngine: fallback})
 		if string(raw) != `{"error":"account_invalid","ok":false}` {
 			t.Fatalf("action=%s response=%s", action, raw)
 		}
@@ -87,7 +87,7 @@ func TestAccountQqLinksRequiresSignedInAccount(t *testing.T) {
 		Ctx:    context.Background(),
 		Method: "account",
 		Params: []byte(`{"directory":"` + t.TempDir() + `","action":{"operation":"qq_links"}}`),
-	}, &Deps{Network: network, Rust: fallback})
+	}, &Deps{Network: network, Rust: fallback, SessionStoreEngine: fallback})
 	if string(raw) != `{"error":"account_unauthorized","ok":false}` || fallback.called {
 		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
 	}
@@ -99,7 +99,7 @@ func TestAccountQqLinksWithoutNetworkDoesNotCallRust(t *testing.T) {
 		Ctx:    context.Background(),
 		Method: "account",
 		Params: []byte(`{"directory":"` + t.TempDir() + `","action":{"operation":"qq_links"}}`),
-	}, &Deps{Rust: fallback})
+	}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 	if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
 		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
 	}
@@ -111,7 +111,7 @@ func TestAccountQqLinksWithoutNetworkStillRejectsInvalidAction(t *testing.T) {
 		Ctx:    context.Background(),
 		Method: "account",
 		Params: []byte(`{"directory":"` + t.TempDir() + `","action":{"operation":"qq_link_redeem","code":"1234"}}`),
-	}, &Deps{Rust: fallback})
+	}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 	if string(raw) != `{"error":"account_invalid","ok":false}` || fallback.called {
 		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
 	}
@@ -141,7 +141,7 @@ func TestAccountLegacyQqLinksUseGoAfterAdoption(t *testing.T) {
 		Ctx:    context.Background(),
 		Method: "account",
 		Params: []byte(`{"directory":"` + directory + `","legacy_directory":"` + legacy + `","action":{"operation":"qq_links"}}`),
-	}, &Deps{Network: network, Rust: fallback})
+	}, &Deps{Network: network, Rust: fallback, SessionStoreEngine: fallback})
 	if fallback.called || !strings.Contains(string(raw), `"id":"12"`) {
 		t.Fatalf("legacy QQ links = %s, rust=%v", raw, fallback.called)
 	}

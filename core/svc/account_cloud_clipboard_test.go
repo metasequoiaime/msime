@@ -58,7 +58,7 @@ func TestAccountCloudClipboardDirectSessionStoreUsesGoHTTP(t *testing.T) {
 	if err := store.Save(account.SavedSession{SessionID: &id, ExpiresAtUnixMS: uint64(time.Now().Add(time.Hour).UnixMilli()), Tokens: account.Tokens{AccessToken: strings.Repeat("a", 64), RefreshToken: strings.Repeat("b", 64), TokenType: "Bearer", ExpiresIn: 900, User: account.User{ID: "synthetic-user"}}}); err != nil {
 		t.Fatal(err)
 	}
-	raw := accountCloudClipboard(&Request{Ctx: context.Background(), Method: "account_cloud_clipboard", Params: []byte(`{"session_store":7,"action":{"operation":"set_enabled","enabled":false}}`)}, &Deps{Network: network, Rust: rust})
+	raw := accountCloudClipboard(&Request{Ctx: context.Background(), Method: "account_cloud_clipboard", Params: []byte(`{"session_store":7,"action":{"operation":"set_enabled","enabled":false}}`)}, &Deps{Network: network, Rust: rust, SessionStoreEngine: rust})
 	if string(raw) != `{"ok":true,"value":{"enabled":false}}` || !rust.called("session_store") || rust.called("account_access_token") || rust.called("account_cloud_clipboard") {
 		t.Fatalf("response=%s calls=%v", raw, rust.calls)
 	}
@@ -79,7 +79,7 @@ func TestAccountCloudClipboardDirectActionDoesNotRequireEngineOrRust(t *testing.
 		Ctx:    context.Background(),
 		Method: "account_cloud_clipboard",
 		Params: []byte(`{"directory":"/synthetic","action":{"operation":"clear"}}`),
-	}, &Deps{Network: network, Rust: fallback})
+	}, &Deps{Network: network, Rust: fallback, SessionStoreEngine: fallback})
 	if string(raw) != `{"error":"account_unauthorized","ok":false}` {
 		t.Fatalf("response=%s", raw)
 	}
@@ -90,7 +90,7 @@ func TestAccountCloudClipboardDirectActionDoesNotRequireEngineOrRust(t *testing.
 		Ctx:    context.Background(),
 		Method: "account_cloud_clipboard",
 		Params: []byte(`{"directory":"/synthetic","action":{"operation":"list","search":""}}`),
-	}, &Deps{Network: network, Rust: fallback})
+	}, &Deps{Network: network, Rust: fallback, SessionStoreEngine: fallback})
 	if string(raw) != `{"error":"engine_unavailable","ok":false}` {
 		t.Fatalf("E2E action response=%s", raw)
 	}
@@ -105,7 +105,7 @@ func TestAccountCloudClipboardWithoutNetworkDoesNotCallRust(t *testing.T) {
 		Ctx:    context.Background(),
 		Method: "account_cloud_clipboard",
 		Params: []byte(`{"directory":"/synthetic","action":{"operation":"clear"}}`),
-	}, &Deps{Rust: fallback})
+	}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 	if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
 		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
 	}

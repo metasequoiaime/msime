@@ -68,7 +68,7 @@ func TestAccountEnsureAnonymousWithoutNetworkUsesExistingSession(t *testing.T) {
 		t.Fatal(err)
 	}
 	fallback := &accountRustRecorder{}
-	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + directory + `","action":{"operation":"ensure_anonymous"}}`)}, &Deps{Rust: fallback})
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + directory + `","action":{"operation":"ensure_anonymous"}}`)}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 	if string(raw) != `{"ok":true,"value":true}` || fallback.called {
 		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
 	}
@@ -77,7 +77,7 @@ func TestAccountEnsureAnonymousWithoutNetworkUsesExistingSession(t *testing.T) {
 func TestAccountEnsureAnonymousWithoutNetworkWithoutSessionReturnsUnavailable(t *testing.T) {
 	directory := t.TempDir()
 	fallback := &accountRustRecorder{}
-	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + directory + `","action":{"operation":"ensure_anonymous"}}`)}, &Deps{Rust: fallback})
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"directory":"` + directory + `","action":{"operation":"ensure_anonymous"}}`)}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 	if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
 		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
 	}
@@ -117,7 +117,7 @@ func TestAccountAccessTokenUsesHostSessionStoreInGo(t *testing.T) {
 	}, ExpiresAtUnixMS: uint64(time.Now().Add(time.Hour).UnixMilli())}); err != nil {
 		t.Fatal(err)
 	}
-	raw := accountAccessToken(&Request{Ctx: context.Background(), Method: "account_access_token", Params: []byte(`{"session_store":7}`)}, &Deps{Network: network, Rust: rust})
+	raw := accountAccessToken(&Request{Ctx: context.Background(), Method: "account_access_token", Params: []byte(`{"session_store":7}`)}, &Deps{Network: network, Rust: rust, SessionStoreEngine: rust})
 	expected := `{"ok":true,"value":{"access_token":"` + strings.Repeat("a", 64) + `","user_id":"synthetic-user","anonymous":false}}`
 	if string(raw) != expected || !rust.called("session_store") || rust.called("account_access_token") {
 		t.Fatalf("response=%s calls=%v", raw, rust.calls)
@@ -147,7 +147,7 @@ func TestAccountLegacyEnsureAnonymousLeavesSignedInSessionInLegacyDirectory(t *t
 		Ctx:    context.Background(),
 		Method: "account",
 		Params: fmt.Appendf(nil, `{"directory":%q,"legacy_directory":%q,"action":{"operation":"ensure_anonymous"}}`, directory, legacy),
-	}, &Deps{Network: network, Rust: fallback})
+	}, &Deps{Network: network, Rust: fallback, SessionStoreEngine: fallback})
 	if fallback.called || string(raw) != `{"ok":true,"value":true}` {
 		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
 	}
@@ -179,7 +179,7 @@ func TestAccountLegacyEnsureAnonymousWithoutNetworkUsesGoAnonymousBoundary(t *te
 		Ctx:    context.Background(),
 		Method: "account",
 		Params: fmt.Appendf(nil, `{"directory":%q,"legacy_directory":%q,"action":{"operation":"ensure_anonymous"}}`, directory, legacy),
-	}, &Deps{Rust: fallback})
+	}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 	if string(raw) != `{"ok":true,"value":true}` || fallback.called {
 		t.Fatalf("response=%s rust=%v", raw, fallback.called)
 	}
@@ -195,7 +195,7 @@ func TestAccountLegacyEnsureAnonymousWithoutNetworkUsesGoAnonymousBoundary(t *te
 		Ctx:    context.Background(),
 		Method: "account",
 		Params: fmt.Appendf(nil, `{"directory":%q,"legacy_directory":%q,"action":{"operation":"ensure_anonymous","extra":true}}`, t.TempDir(), t.TempDir()),
-	}, &Deps{Rust: fallback})
+	}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 	if string(raw) != `{"error":"account_invalid","ok":false}` || fallback.called {
 		t.Fatalf("invalid response=%s rust=%v", raw, fallback.called)
 	}

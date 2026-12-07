@@ -42,7 +42,7 @@ func TestCloudDictionaryNativeSnapshotWithoutEngineDoesNotUseRust(t *testing.T) 
 		Ctx:    context.Background(),
 		Method: "cloud_dictionary",
 		Params: []byte(`{"directory":"/synthetic","action":{"operation":"snapshot_export"}}`),
-	}, &Deps{Rust: fallback}, newCloudSnapshotApplications())
+	}, &Deps{Rust: fallback, SessionStoreEngine: fallback}, newCloudSnapshotApplications())
 	if string(got) != `{"error":"snapshot_unavailable","ok":false}` || fallback.called("cloud_dictionary") {
 		t.Fatalf("response=%s rust=%v", got, fallback.called("cloud_dictionary"))
 	}
@@ -110,7 +110,7 @@ func TestCloudDictionaryBoundaryUsesGoForSessionStoreAndReportsUnavailableSnapsh
 	if err := store.Save(account.SavedSession{SessionID: &id, ExpiresAtUnixMS: uint64(time.Now().Add(time.Hour).UnixMilli()), Tokens: account.Tokens{AccessToken: strings.Repeat("a", 64), RefreshToken: strings.Repeat("b", 64), TokenType: "Bearer", ExpiresIn: 900, User: account.User{ID: "synthetic-user"}}}); err != nil {
 		t.Fatal(err)
 	}
-	got := cloudDictionary(&Request{Ctx: context.Background(), Method: "cloud_dictionary", Params: []byte(`{"session_store":7,"action":{"operation":"list","kind":"pinyin","offset":0,"search":""}}`)}, &Deps{Network: network, Rust: storeRust}, nil)
+	got := cloudDictionary(&Request{Ctx: context.Background(), Method: "cloud_dictionary", Params: []byte(`{"session_store":7,"action":{"operation":"list","kind":"pinyin","offset":0,"search":""}}`)}, &Deps{Network: network, Rust: storeRust, SessionStoreEngine: storeRust}, nil)
 	if string(got) != `{"ok":true,"value":{"entries":[],"has_more":false}}` || !storeRust.called("session_store") || storeRust.called("account_access_token") || storeRust.called("cloud_dictionary") {
 		t.Fatalf("session store wrapper = %s, calls=%v", got, storeRust.calls)
 	}
@@ -140,7 +140,7 @@ func TestCloudDictionarySessionStoreSnapshotQueueNeedsGoProcessorWithoutRustFall
 			Ctx:    context.Background(),
 			Method: "cloud_dictionary",
 			Params: []byte(`{"session_store":7,"action":{"operation":"` + operation + `"}}`),
-		}, &Deps{Rust: fallback}, newCloudSnapshotApplications())
+		}, &Deps{Rust: fallback, SessionStoreEngine: fallback}, newCloudSnapshotApplications())
 		if string(got) != `{"error":"snapshot_unavailable","ok":false}` || fallback.called("cloud_dictionary") {
 			t.Fatalf("%s = %s, rust=%v", operation, got, fallback.called("cloud_dictionary"))
 		}
@@ -155,7 +155,7 @@ func TestCloudDictionaryDirectorySnapshotQueueNeedsGoProcessorWithoutRustFallbac
 			Ctx:    context.Background(),
 			Method: "cloud_dictionary",
 			Params: []byte(`{"directory":"` + directory + `","action":{"operation":"` + operation + `"}}`),
-		}, &Deps{Rust: fallback}, newCloudSnapshotApplications())
+		}, &Deps{Rust: fallback, SessionStoreEngine: fallback}, newCloudSnapshotApplications())
 		if string(got) != `{"error":"snapshot_unavailable","ok":false}` || fallback.called("cloud_dictionary") {
 			t.Fatalf("%s = %s, rust=%v", operation, got, fallback.called("cloud_dictionary"))
 		}
@@ -232,7 +232,7 @@ func TestCloudDictionaryWithoutNetworkDoesNotCallRust(t *testing.T) {
 		Ctx:    context.Background(),
 		Method: "cloud_dictionary",
 		Params: []byte(`{"directory":"/synthetic","action":{"operation":"changes","after":0,"limit":1}}`),
-	}, &Deps{Rust: fallback}, nil)
+	}, &Deps{Rust: fallback, SessionStoreEngine: fallback}, nil)
 	if string(raw) != `{"error":"account_unavailable","ok":false}` {
 		t.Fatalf("response=%s", raw)
 	}
@@ -266,7 +266,7 @@ func TestCloudDictionaryLegacyDirectoryUsesGoAfterAdoption(t *testing.T) {
 		Ctx:    context.Background(),
 		Method: "cloud_dictionary",
 		Params: []byte(`{"directory":"` + directory + `","legacy_directory":"` + legacy + `","action":{"operation":"list","kind":"pinyin","offset":0,"search":""}}`),
-	}, &Deps{Network: network, Rust: fallback}, nil)
+	}, &Deps{Network: network, Rust: fallback, SessionStoreEngine: fallback}, nil)
 	if fallback.called || !json.Valid(raw) || !strings.Contains(string(raw), `"entries"`) {
 		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
 	}

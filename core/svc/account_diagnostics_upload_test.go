@@ -53,7 +53,7 @@ func TestDiagnosticUploadSessionStoreUsesGo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: params}, &Deps{Network: network, Rust: rust})
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: params}, &Deps{Network: network, Rust: rust, SessionStoreEngine: rust})
 	if !strings.Contains(string(raw), `"id":"aaaaaaaa`) || !rust.called("session_store") || rust.called("account_access_token") || rust.called("account") {
 		t.Fatalf("response=%s calls=%v", raw, rust.calls)
 	}
@@ -116,7 +116,7 @@ func TestDiagnosticUploadBuildsSanitizedPayloadAndBindsReceipt(t *testing.T) {
 		}
 		fallback := &accountRustRecorder{}
 		raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: params},
-			&Deps{Network: network, Rust: fallback})
+			&Deps{Network: network, Rust: fallback, SessionStoreEngine: fallback})
 		if fallback.called || !bytes.Equal(raw, tc.want) {
 			t.Fatalf("unexpected diagnostics response: %s", raw)
 		}
@@ -148,7 +148,7 @@ func TestDiagnosticUploadWithoutNetworkDoesNotCallRust(t *testing.T) {
 		t.Fatal(err)
 	}
 	fallback := &accountRustRecorder{}
-	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: params}, &Deps{Rust: fallback})
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: params}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 	if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
 		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
 	}
@@ -165,7 +165,7 @@ func TestDiagnosticUploadLegacyDirectoryWithoutNetworkUsesGoValidation(t *testin
 	seedPluginInstallAccount(t, legacy)
 	base := `{"directory":"` + directory + `","legacy_directory":"` + legacy + `","action":{"operation":"diagnostics_upload","platform":"macos","app_version":"1.2.3","ttl":"one_day","bundle":{"state_root":"` + logs + `","include":{"input_events":true},"sources":{"input_events":"` + input + `"}}}}`
 	fallback := &accountRustRecorder{}
-	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(base)}, &Deps{Rust: fallback})
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(base)}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 	if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
 		t.Fatalf("valid response=%s rust=%v", raw, fallback.called)
 	}
@@ -178,7 +178,7 @@ func TestDiagnosticUploadLegacyDirectoryWithoutNetworkUsesGoValidation(t *testin
 
 	invalid := `{"directory":"` + t.TempDir() + `","legacy_directory":"` + t.TempDir() + `","action":{"operation":"diagnostics_upload","platform":"macos","app_version":"1.2.3","ttl":"permanent","bundle":{"state_root":"/synthetic/logs","include":{"input_events":true}}}}`
 	fallback = &accountRustRecorder{}
-	raw = accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(invalid)}, &Deps{Rust: fallback})
+	raw = accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(invalid)}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 	if string(raw) != `{"error":"account_invalid","ok":false}` || fallback.called {
 		t.Fatalf("invalid response=%s rust=%v", raw, fallback.called)
 	}

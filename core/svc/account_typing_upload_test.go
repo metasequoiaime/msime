@@ -24,7 +24,7 @@ func TestAccountTypingUploadStatusUsesGoWithoutNetwork(t *testing.T) {
 		Ctx:    context.Background(),
 		Method: "account",
 		Params: []byte(`{"directory":"` + accountDirectory + `","action":{"operation":"typing_upload_status","statistics_directory":"` + statisticsDirectory + `"}}`),
-	}, &Deps{Rust: fallback})
+	}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 	if string(raw) != `{"ok":true,"value":{"enabled":true,"last_upload_ms":null,"signed_in":false}}` || fallback.called {
 		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
 	}
@@ -64,7 +64,7 @@ func TestAccountTypingUploadStatusUsesGoWithNetwork(t *testing.T) {
 		Ctx:    context.Background(),
 		Method: "account",
 		Params: []byte(`{"directory":"` + t.TempDir() + `","action":{"operation":"typing_upload_status","statistics_directory":"` + statisticsDirectory + `"}}`),
-	}, &Deps{Network: network, Rust: fallback})
+	}, &Deps{Network: network, Rust: fallback, SessionStoreEngine: fallback})
 	if string(raw) != `{"ok":true,"value":{"enabled":false,"last_upload_ms":null,"signed_in":false}}` || fallback.called {
 		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
 	}
@@ -76,7 +76,7 @@ func TestAccountTypingUploadStatusRejectsInvalidStatisticsDirectory(t *testing.T
 		Ctx:    context.Background(),
 		Method: "account",
 		Params: []byte(`{"directory":"` + t.TempDir() + `","action":{"operation":"typing_upload_status","statistics_directory":"relative"}}`),
-	}, &Deps{Rust: fallback})
+	}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 	if string(raw) != `{"error":"account_invalid","ok":false}` || fallback.called {
 		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
 	}
@@ -110,7 +110,7 @@ func TestAccountTypingUploadStatusUsesGoForSessionStore(t *testing.T) {
 		Ctx:    context.Background(),
 		Method: "account",
 		Params: []byte(`{"session_store":7,"action":{"operation":"typing_upload_status","statistics_directory":"` + statisticsDirectory + `"}}`),
-	}, &Deps{Network: network, Rust: fallback})
+	}, &Deps{Network: network, Rust: fallback, SessionStoreEngine: fallback})
 	if string(raw) != `{"ok":true,"value":{"enabled":false,"last_upload_ms":null,"signed_in":true}}` || !fallback.called("session_store") || fallback.called("account_access_token") || fallback.called("account") {
 		t.Fatalf("response=%s, rust=%v", raw, fallback.calls)
 	}
@@ -128,7 +128,7 @@ func TestAccountTypingUploadWithoutLoginUsesGoState(t *testing.T) {
 		Ctx:    context.Background(),
 		Method: "account",
 		Params: []byte(`{"directory":"` + t.TempDir() + `","action":{"operation":"typing_upload","statistics_directory":"` + statisticsDirectory + `","day":"2026-11-30","platform":"macos"}}`),
-	}, &Deps{Network: network, Rust: fallback})
+	}, &Deps{Network: network, Rust: fallback, SessionStoreEngine: fallback})
 	if string(raw) != `{"ok":true,"value":{"enabled":true,"last_upload_ms":null,"signed_in":false}}` || fallback.called {
 		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
 	}
@@ -143,7 +143,7 @@ func TestAccountTypingUploadSetRequiresLoginBeforeChangingState(t *testing.T) {
 		Ctx:    context.Background(),
 		Method: "account",
 		Params: []byte(`{"directory":"` + t.TempDir() + `","action":{"operation":"typing_upload_set","statistics_directory":"` + statisticsDirectory + `","enabled":true,"day":"2026-11-30","platform":"macos"}}`),
-	}, &Deps{Network: network, Rust: fallback})
+	}, &Deps{Network: network, Rust: fallback, SessionStoreEngine: fallback})
 	if string(raw) != `{"error":"account_unauthorized","ok":false}` || fallback.called {
 		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
 	}
@@ -159,7 +159,7 @@ func TestAccountTypingUploadSetWithoutNetworkDoesNotCallRust(t *testing.T) {
 		Ctx:    context.Background(),
 		Method: "account",
 		Params: []byte(`{"directory":"` + t.TempDir() + `","action":{"operation":"typing_upload_set","statistics_directory":"` + statisticsDirectory + `","enabled":true,"day":"2026-11-30","platform":"macos"}}`),
-	}, &Deps{Rust: fallback})
+	}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 	if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
 		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
 	}
@@ -172,7 +172,7 @@ func TestAccountTypingUploadWithoutNetworkDoesNotCallRust(t *testing.T) {
 		Ctx:    context.Background(),
 		Method: "account",
 		Params: []byte(`{"directory":"` + t.TempDir() + `","action":{"operation":"typing_upload","statistics_directory":"` + statisticsDirectory + `","day":"2026-11-30","platform":"macos"}}`),
-	}, &Deps{Rust: fallback})
+	}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 	if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
 		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
 	}
@@ -188,7 +188,7 @@ func TestAccountLegacyTypingUploadStatusUsesGoAfterAdoption(t *testing.T) {
 		Ctx:    context.Background(),
 		Method: "account",
 		Params: []byte(`{"directory":"` + directory + `","legacy_directory":"` + legacy + `","action":{"operation":"typing_upload_status","statistics_directory":"` + statisticsDirectory + `"}}`),
-	}, &Deps{Network: network, Rust: fallback})
+	}, &Deps{Network: network, Rust: fallback, SessionStoreEngine: fallback})
 	if string(raw) != `{"ok":true,"value":{"enabled":false,"last_upload_ms":null,"signed_in":false}}` || fallback.called {
 		t.Fatalf("legacy typing upload status = %s, rust=%v", raw, fallback.called)
 	}
@@ -211,7 +211,7 @@ func TestAccountLegacyTypingUploadWithoutNetworkUsesGoBoundaries(t *testing.T) {
 			Ctx:    context.Background(),
 			Method: "account",
 			Params: []byte(`{"directory":"` + directory + `","legacy_directory":"` + legacy + `","action":` + test.action + `}`),
-		}, &Deps{Rust: fallback})
+		}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 		if string(raw) != test.want || fallback.called {
 			t.Fatalf("action=%s response=%s want=%s rust=%v", test.action, raw, test.want, fallback.called)
 		}
@@ -228,7 +228,7 @@ func TestAccountLegacyTypingUploadWithoutNetworkUsesGoBoundaries(t *testing.T) {
 		Ctx:    context.Background(),
 		Method: "account",
 		Params: []byte(`{"directory":"` + t.TempDir() + `","legacy_directory":"` + t.TempDir() + `","action":{"operation":"typing_upload_set","statistics_directory":"` + statisticsDirectory + `","enabled":true,"day":"bad","platform":"macos"}}`),
-	}, &Deps{Rust: fallback})
+	}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 	if string(raw) != `{"error":"account_invalid","ok":false}` || fallback.called {
 		t.Fatalf("invalid response=%s rust=%v", raw, fallback.called)
 	}

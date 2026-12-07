@@ -56,8 +56,8 @@ type Deps struct {
 	LearnedTranslationEngine LearnedTranslationEngine
 	// LocalTranslationEngine 提供本地翻译任务的宿主推理边界。
 	LocalTranslationEngine LocalTranslationEngine
-	// SessionStoreEngine 提供宿主注入会话存储的读写和锁边界。
-	SessionStoreEngine SessionStoreEngine
+	// SessionStoreEngine 提供宿主注入会话存储的读写和锁边界。生产实现应实现 SessionStoreEngine，测试可注入兼容 Call 夹具。
+	SessionStoreEngine any
 	// DictionaryHansEngine 提供 Engine 的只读汉字导入拼音预览。
 	DictionaryHansEngine DictionaryHansEngine
 	// DictionaryImportEntriesEngine 提供移动宿主的词库导入预览 ABI。

@@ -46,7 +46,7 @@ func TestAccountFeedbackSessionStoreUsesGo(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"feedback","type":"bug","text":"合成反馈","platform":"macos","app_version":"1.2.3","edition":"full"}}`)}, &Deps{Network: network, Rust: rust})
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"feedback","type":"bug","text":"合成反馈","platform":"macos","app_version":"1.2.3","edition":"full"}}`)}, &Deps{Network: network, Rust: rust, SessionStoreEngine: rust})
 	if string(raw) != `{"ok":true,"value":{"id":"synthetic-feedback","status":"accepted"}}` || !rust.called("session_store") || rust.called("account_access_token") || rust.called("account") {
 		t.Fatalf("response=%s calls=%v", raw, rust.calls)
 	}
@@ -139,7 +139,7 @@ func TestAccountFeedbackSendsOnlyValidatedFieldsAndImage(t *testing.T) {
 		}
 		fallback := &accountRustRecorder{}
 		response := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: params},
-			&Deps{Network: network, Rust: fallback})
+			&Deps{Network: network, Rust: fallback, SessionStoreEngine: fallback})
 		if fallback.called || !bytes.Equal(response, want) {
 			t.Fatalf("response=%s, want=%s, rust=%v", response, want, fallback.called)
 		}
@@ -155,7 +155,7 @@ func TestAccountFeedbackWithoutNetworkDoesNotCallRust(t *testing.T) {
 		Ctx:    context.Background(),
 		Method: "account",
 		Params: []byte(`{"directory":"/synthetic","action":{"operation":"feedback","type":"bug","text":"合成反馈","platform":"macos","app_version":"1.2.3","edition":"full"}}`),
-	}, &Deps{Rust: fallback})
+	}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 	if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
 		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
 	}
@@ -167,7 +167,7 @@ func TestAccountFeedbackWithoutNetworkRejectsInvalidActionBeforeRust(t *testing.
 		Ctx:    context.Background(),
 		Method: "account",
 		Params: []byte(`{"directory":"/synthetic","action":{"operation":"feedback","type":"bug","text":"","platform":"macos","app_version":"1.2.3","edition":"full"}}`),
-	}, &Deps{Rust: fallback})
+	}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 	if string(raw) != `{"error":"account_invalid","ok":false}` || fallback.called {
 		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
 	}
@@ -186,7 +186,7 @@ func TestAccountFeedbackLegacyDirectoryUsesGoSessionAndKeepsCurrentSession(t *te
 	})
 	fallback := &accountRustRecorder{}
 	params := []byte(`{"directory":"` + directory + `","legacy_directory":"` + legacy + `","action":{"operation":"feedback","type":"bug","text":"合成反馈","platform":"macos","app_version":"1.2.3","edition":"full"}}`)
-	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: params}, &Deps{Network: network, Rust: fallback})
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: params}, &Deps{Network: network, Rust: fallback, SessionStoreEngine: fallback})
 	if string(raw) != `{"ok":true,"value":{"id":"synthetic-feedback","status":"accepted"}}` || fallback.called || requests.Load() != 1 {
 		t.Fatalf("response=%s rust=%v requests=%d", raw, fallback.called, requests.Load())
 	}
@@ -207,7 +207,7 @@ func TestAccountFeedbackLegacyDirectoryUsesGoSessionAndKeepsCurrentSession(t *te
 		_, _ = io.WriteString(w, `{"id":"synthetic-feedback","status":"accepted"}`)
 	})
 	params = []byte(`{"directory":"` + directory + `","legacy_directory":"` + legacyAgain + `","action":{"operation":"feedback","type":"bug","text":"合成反馈","platform":"macos","app_version":"1.2.3","edition":"full"}}`)
-	raw = accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: params}, &Deps{Network: network, Rust: fallback})
+	raw = accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: params}, &Deps{Network: network, Rust: fallback, SessionStoreEngine: fallback})
 	if string(raw) != `{"ok":true,"value":{"id":"synthetic-feedback","status":"accepted"}}` || fallback.called {
 		t.Fatalf("existing-session response=%s rust=%v", raw, fallback.called)
 	}
@@ -226,7 +226,7 @@ func TestAccountFeedbackLegacyDirectoryWithoutNetworkValidatesInGo(t *testing.T)
 			fallback := &accountRustRecorder{}
 			legacy, directory := t.TempDir(), t.TempDir()
 			params := []byte(`{"directory":"` + directory + `","legacy_directory":"` + legacy + `","action":` + test.action + `}`)
-			raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: params}, &Deps{Rust: fallback})
+			raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: params}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 			if string(raw) != test.want || fallback.called {
 				t.Fatalf("response=%s want=%s rust=%v", raw, test.want, fallback.called)
 			}

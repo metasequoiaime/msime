@@ -82,7 +82,7 @@ func TestAccountSharedRequestsUseSavedSessions(t *testing.T) {
 			}
 			fallback := &accountRustRecorder{}
 			response := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: params},
-				&Deps{Network: network, Rust: fallback})
+				&Deps{Network: network, Rust: fallback, SessionStoreEngine: fallback})
 			if fallback.called || !bytes.Equal(response, []byte(tc.want)) {
 				t.Fatalf("response=%s, want=%s, rust=%v", response, tc.want, fallback.called)
 			}
@@ -102,7 +102,7 @@ func TestAccountSharedRequestsWithoutNetworkDoNotCallRust(t *testing.T) {
 				t.Fatal(err)
 			}
 			fallback := &accountRustRecorder{}
-			raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: params}, &Deps{Rust: fallback})
+			raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: params}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 			if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
 				t.Fatalf("response=%s, rust=%v", raw, fallback.called)
 			}
@@ -127,7 +127,7 @@ func TestAccountSharedRequestsLegacyDirectoryWithoutNetworkUseGoValidation(t *te
 				t.Fatal(err)
 			}
 			fallback := &accountRustRecorder{}
-			raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: params}, &Deps{Rust: fallback})
+			raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: params}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 			if string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
 				t.Fatalf("response=%s rust=%v", raw, fallback.called)
 			}
@@ -148,7 +148,7 @@ func TestAccountSharedRequestsLegacyDirectoryWithoutNetworkUseGoValidation(t *te
 		t.Fatal(err)
 	}
 	fallback := &accountRustRecorder{}
-	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: params}, &Deps{Rust: fallback})
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: params}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 	if string(raw) != `{"error":"account_invalid","ok":false}` || fallback.called {
 		t.Fatalf("invalid response=%s rust=%v", raw, fallback.called)
 	}
@@ -220,7 +220,7 @@ func TestAccountSharedRequestsSessionStoreUseGo(t *testing.T) {
 			if marshalErr != nil {
 				t.Fatal(marshalErr)
 			}
-			response := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: params}, &Deps{Network: network, Rust: rust})
+			response := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: params}, &Deps{Network: network, Rust: rust, SessionStoreEngine: rust})
 			if !bytes.Equal(response, []byte(tc.want)) || !rust.called("session_store") {
 				t.Fatalf("response=%s, want=%s, rust=%v", response, tc.want, rust.calls)
 			}

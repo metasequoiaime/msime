@@ -53,7 +53,7 @@ func TestCloudDictionarySnapshotExportFileUsesGoForSessionStore(t *testing.T) {
 	})
 	c := wire.New(wire.Options{})
 	defer c.Close()
-	cloudDictionaryRegister(c, &Deps{Network: network, Rust: rust})
+	cloudDictionaryRegister(c, &Deps{Network: network, Rust: rust, SessionStoreEngine: rust})
 	params := fmt.Appendf(nil, `{"session_store":7,"snapshot_directory":%q,"options":null,"action":{"operation":"snapshot_export_file","path":%q}}`, staging, destination)
 	raw, err := c.Call(context.Background(), "cloud_dictionary", params)
 	if err != nil || rust.called("cloud_dictionary") {
@@ -83,7 +83,7 @@ func TestCloudDictionarySnapshotExportUsesGoForSessionStore(t *testing.T) {
 	})
 	c := wire.New(wire.Options{})
 	defer c.Close()
-	cloudDictionaryRegister(c, &Deps{Network: network, Rust: rust})
+	cloudDictionaryRegister(c, &Deps{Network: network, Rust: rust, SessionStoreEngine: rust})
 	params := fmt.Appendf(nil, `{"session_store":7,"snapshot_directory":%q,"action":{"operation":"snapshot_export"}}`, staging)
 	raw, err := c.Call(context.Background(), "cloud_dictionary", params)
 	if err != nil || rust.called("cloud_dictionary") {
@@ -123,7 +123,7 @@ func TestCloudDictionarySnapshotRestorePreviewUsesGoForSessionStore(t *testing.T
 	})
 	c := wire.New(wire.Options{})
 	defer c.Close()
-	cloudDictionaryRegister(c, &Deps{Network: network, Rust: rust})
+	cloudDictionaryRegister(c, &Deps{Network: network, Rust: rust, SessionStoreEngine: rust})
 	params := fmt.Appendf(nil, `{"session_store":7,"snapshot_directory":%q,"action":{"operation":"snapshot_restore_preview","text":%q}}`, staging, body)
 	raw, err := c.Call(context.Background(), "cloud_dictionary", params)
 	if err != nil || rust.called("cloud_dictionary") {
@@ -171,7 +171,7 @@ func TestCloudDictionarySnapshotRestoreUsesGoForSessionStore(t *testing.T) {
 	})
 	c := wire.New(wire.Options{})
 	defer c.Close()
-	cloudDictionaryRegister(c, &Deps{Network: network, Rust: rust})
+	cloudDictionaryRegister(c, &Deps{Network: network, Rust: rust, SessionStoreEngine: rust})
 	params := fmt.Appendf(nil, `{"session_store":7,"snapshot_directory":%q,"action":{"operation":"snapshot_restore","text":%q,"expected_sha256":%q,"revision":11}}`, staging, body, digest)
 	raw, err := c.Call(context.Background(), "cloud_dictionary", params)
 	if err != nil || rust.called("cloud_dictionary") {
@@ -220,7 +220,7 @@ func TestCloudDictionarySnapshotRestoreFileUsesGoForSessionStore(t *testing.T) {
 	})
 	c := wire.New(wire.Options{})
 	defer c.Close()
-	cloudDictionaryRegister(c, &Deps{Network: network, Rust: rust})
+	cloudDictionaryRegister(c, &Deps{Network: network, Rust: rust, SessionStoreEngine: rust})
 	call := func(action string) []byte {
 		t.Helper()
 		params := fmt.Appendf(nil, `{"session_store":7,"snapshot_directory":%q,"options":null,"action":%s}`, staging, action)

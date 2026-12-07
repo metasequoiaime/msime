@@ -29,7 +29,7 @@ func TestAccountDataDeleteSessionStoreUsesGoWithoutVoice(t *testing.T) {
 	if err := store.Save(account.SavedSession{SessionID: &id, ExpiresAtUnixMS: uint64(time.Now().Add(time.Hour).UnixMilli()), Tokens: account.Tokens{AccessToken: strings.Repeat("a", 64), RefreshToken: strings.Repeat("b", 64), TokenType: "Bearer", ExpiresIn: 900, User: account.User{ID: "synthetic-user"}}}); err != nil {
 		t.Fatal(err)
 	}
-	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"data_delete","sections":["preferences"]}}`)}, &Deps{Network: network, Rust: rust})
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"data_delete","sections":["preferences"]}}`)}, &Deps{Network: network, Rust: rust, SessionStoreEngine: rust})
 	if string(raw) != `{"ok":true,"value":null}` || !rust.called("session_store") || rust.called("account_access_token") || rust.called("account") {
 		t.Fatalf("response=%s calls=%v", raw, rust.calls)
 	}
@@ -63,7 +63,7 @@ func TestAccountDataDeleteSessionStoreUsesGoAndCleansAnonymousVoiceSamples(t *te
 	if err := anonymousStore.Save(account.SavedSession{SessionID: &id, ExpiresAtUnixMS: uint64(time.Now().Add(time.Hour).UnixMilli()), Tokens: account.Tokens{AccessToken: strings.Repeat("e", 64), RefreshToken: strings.Repeat("f", 64), TokenType: "Bearer", ExpiresIn: 900, User: account.User{ID: "anonymous-user"}}}); err != nil {
 		t.Fatal(err)
 	}
-	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"data_delete","sections":["voice"]}}`)}, &Deps{Network: network, Rust: rust})
+	raw := accountRequestCall(&Request{Ctx: context.Background(), Method: "account", Params: []byte(`{"session_store":7,"action":{"operation":"data_delete","sections":["voice"]}}`)}, &Deps{Network: network, Rust: rust, SessionStoreEngine: rust})
 	if string(raw) != `{"ok":true,"value":{"voice_samples":{"ok":true}}}` || !rust.called("session_store") || rust.called("account_access_token") || rust.called("account") {
 		t.Fatalf("response=%s calls=%v", raw, rust.calls)
 	}
@@ -123,7 +123,7 @@ func TestAccountDataDeleteUsesGoAndCleansAnonymousVoiceSamples(t *testing.T) {
 		Ctx:    context.Background(),
 		Method: "account",
 		Params: []byte(`{"directory":"` + directory + `","action":{"operation":"data_delete","sections":["preferences","voice"]}}`),
-	}, &Deps{Network: network, Rust: fallback})
+	}, &Deps{Network: network, Rust: fallback, SessionStoreEngine: fallback})
 	if fallback.called || string(raw) != `{"ok":true,"value":{"voice_samples":{"ok":true}}}` || accountDeleteCalls != 1 || voiceDeleteCalls != 1 {
 		t.Fatalf("response=%s, account=%d, voice=%d, rust=%v", raw, accountDeleteCalls, voiceDeleteCalls, fallback.called)
 	}
@@ -154,7 +154,7 @@ func TestAccountDataDeleteWithoutVoiceDoesNotUseAnonymousSession(t *testing.T) {
 		Ctx:    context.Background(),
 		Method: "account",
 		Params: []byte(`{"directory":"` + directory + `","action":{"operation":"data_delete","sections":["phrases"]}}`),
-	}, &Deps{Network: network, Rust: fallback})
+	}, &Deps{Network: network, Rust: fallback, SessionStoreEngine: fallback})
 	if fallback.called || string(raw) != `{"ok":true,"value":null}` || requests != 1 {
 		t.Fatalf("response=%s, requests=%d, rust=%v", raw, requests, fallback.called)
 	}
@@ -167,7 +167,7 @@ func TestAccountDataDeleteWithoutNetworkDoesNotUseRust(t *testing.T) {
 		Ctx:    context.Background(),
 		Method: "account",
 		Params: []byte(`{"directory":"` + directory + `","action":{"operation":"data_delete","sections":["phrases"]}}`),
-	}, &Deps{Rust: fallback})
+	}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 	if fallback.called || string(raw) != `{"error":"account_unavailable","ok":false}` {
 		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
 	}
@@ -180,7 +180,7 @@ func TestAccountDataDeleteWithoutNetworkRejectsInvalidActionBeforeRust(t *testin
 		Ctx:    context.Background(),
 		Method: "account",
 		Params: []byte(`{"directory":"` + directory + `","action":{"operation":"data_delete","sections":[]}}`),
-	}, &Deps{Rust: fallback})
+	}, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 	if fallback.called || string(raw) != `{"error":"account_invalid","ok":false}` {
 		t.Fatalf("response=%s, rust=%v", raw, fallback.called)
 	}

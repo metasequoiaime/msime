@@ -53,7 +53,7 @@ func TestCloudSyncStatusWithoutSessionUsesGo(t *testing.T) {
 	c := wire.New(wire.Options{})
 	defer c.Close()
 	fallback := &cloudSyncRustRecorder{}
-	cloudSyncRegister(c, &Deps{Rust: fallback})
+	cloudSyncRegister(c, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 	raw, err := c.Call(context.Background(), "cloud_sync", []byte(`{"state_directory":"`+t.TempDir()+`","action":{"operation":"status"}}`))
 	if err != nil || !bytes.Contains(raw, []byte(`"ok":true`)) || fallback.called {
 		t.Fatalf("response=%s err=%v rust=%v", raw, err, fallback.called)
@@ -64,7 +64,7 @@ func TestCloudSyncUnboundStateOperationsUseGo(t *testing.T) {
 	for _, operation := range []string{"set_enabled", "sign_out"} {
 		c := wire.New(wire.Options{})
 		fallback := &cloudSyncRustRecorder{}
-		cloudSyncRegister(c, &Deps{Rust: fallback})
+		cloudSyncRegister(c, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 		params := `{"state_directory":"` + t.TempDir() + `","action":{"operation":"` + operation + `"`
 		if operation == "set_enabled" {
 			params += `,"enabled":false`
@@ -96,7 +96,7 @@ func TestCloudSyncSessionStoreUsesGoLocalState(t *testing.T) {
 		if err := store.Save(account.SavedSession{SessionID: &id, ExpiresAtUnixMS: uint64(time.Now().Add(time.Hour).UnixMilli()), Tokens: account.Tokens{AccessToken: strings.Repeat("a", 64), RefreshToken: strings.Repeat("b", 64), TokenType: "Bearer", ExpiresIn: 900, User: account.User{ID: "synthetic-user"}}}); err != nil {
 			t.Fatal(err)
 		}
-		raw := cloudSync(&Request{Ctx: context.Background(), Method: "cloud_sync", Params: []byte(params)}, &Deps{Rust: rust, Now: func() time.Time { return time.UnixMilli(1_700_000_000_000) }})
+		raw := cloudSync(&Request{Ctx: context.Background(), Method: "cloud_sync", Params: []byte(params)}, &Deps{Rust: rust, SessionStoreEngine: rust, Now: func() time.Time { return time.UnixMilli(1_700_000_000_000) }})
 		if !bytes.Contains(raw, []byte(`"ok":true`)) || !rust.called("session_store") || rust.called("account_access_token") || rust.called("cloud_sync") {
 			t.Fatalf("operation=%s response=%s calls=%v", operation, raw, rust.calls)
 		}
@@ -111,7 +111,7 @@ func TestCloudSyncLocalStateDoesNotNeedNetworkClient(t *testing.T) {
 	fallback := &cloudSyncRustRecorder{}
 	c := wire.New(wire.Options{})
 	defer c.Close()
-	cloudSyncRegister(c, &Deps{Network: network, Rust: fallback})
+	cloudSyncRegister(c, &Deps{Network: network, Rust: fallback, SessionStoreEngine: fallback})
 	raw, err := c.Call(context.Background(), "cloud_sync", []byte(`{"directory":"`+t.TempDir()+`","state_directory":"`+t.TempDir()+`","action":{"operation":"status"}}`))
 	if err != nil || fallback.called || !bytes.Contains(raw, []byte(`"status_line":"云同步已关闭"`)) {
 		t.Fatalf("response=%s err=%v rust=%v", raw, err, fallback.called)
@@ -138,7 +138,7 @@ func TestCloudSyncDirectoryStateUsesGoForLegacyDirectorySession(t *testing.T) {
 			params += `,"enabled":false`
 		}
 		params += `}}`
-		cloudSyncRegister(c, &Deps{Network: &netx.Service{}, Rust: fallback})
+		cloudSyncRegister(c, &Deps{Network: &netx.Service{}, Rust: fallback, SessionStoreEngine: fallback})
 		raw, err := c.Call(context.Background(), "cloud_sync", []byte(params))
 		c.Close()
 		if err != nil || fallback.called || bytes.Contains(raw, []byte(`"from":"rust"`)) {
@@ -151,7 +151,7 @@ func TestCloudSyncRejectsInvalidLegacyDirectoryWithoutRust(t *testing.T) {
 	fallback := &cloudSyncRustRecorder{}
 	c := wire.New(wire.Options{})
 	defer c.Close()
-	cloudSyncRegister(c, &Deps{Rust: fallback})
+	cloudSyncRegister(c, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 	raw, err := c.Call(context.Background(), "cloud_sync", []byte(`{"directory":"/synthetic/current","legacy_directory":"relative","state_directory":"/synthetic/state","action":{"operation":"status"}}`))
 	if err != nil || string(raw) != `{"error":"cloud_sync_invalid","ok":false}` || fallback.called {
 		t.Fatalf("response=%s err=%v rust=%v", raw, err, fallback.called)
@@ -162,7 +162,7 @@ func TestCloudSyncRunWithoutEngineStaysInGoBoundary(t *testing.T) {
 	fallback := &cloudSyncRustRecorder{}
 	c := wire.New(wire.Options{})
 	defer c.Close()
-	cloudSyncRegister(c, &Deps{Rust: fallback})
+	cloudSyncRegister(c, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 	raw, err := c.Call(context.Background(), "cloud_sync", []byte(`{"directory":"/synthetic/current","legacy_directory":"/synthetic/legacy","state_directory":"/synthetic/state","action":{"operation":"run","trigger":"manual","capabilities":{"settings":true,"skins":false,"phrases":false,"dictionary":false}}}`))
 	if err != nil || string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
 		t.Fatalf("response=%s err=%v rust=%v", raw, err, fallback.called)
@@ -181,7 +181,7 @@ func TestCloudSyncDirectoryStateWithoutNetworkDoesNotUseRust(t *testing.T) {
 		params += `}}`
 		raw, err := func() ([]byte, error) {
 			defer c.Close()
-			cloudSyncRegister(c, &Deps{Rust: fallback})
+			cloudSyncRegister(c, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 			return c.Call(context.Background(), "cloud_sync", []byte(params))
 		}()
 		if err != nil || fallback.called || bytes.Contains(raw, []byte(`"from":"rust"`)) {
@@ -198,7 +198,7 @@ func TestCloudSyncDirectorySessionReadFailureDoesNotUseRust(t *testing.T) {
 	fallback := &cloudSyncRustRecorder{}
 	c := wire.New(wire.Options{})
 	defer c.Close()
-	cloudSyncRegister(c, &Deps{Rust: fallback})
+	cloudSyncRegister(c, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 	raw, err := c.Call(context.Background(), "cloud_sync", []byte(`{"directory":"`+directory+`","state_directory":"`+t.TempDir()+`","action":{"operation":"status"}}`))
 	if err != nil || string(raw) != `{"error":"account_storage","ok":false}` || fallback.called {
 		t.Fatalf("response=%s err=%v fallback=%v", raw, err, fallback.called)
@@ -219,7 +219,7 @@ func TestCloudSyncSetEnabledWithoutValueDoesNotUseRust(t *testing.T) {
 	fallback := &cloudSyncRustRecorder{}
 	c := wire.New(wire.Options{})
 	defer c.Close()
-	cloudSyncRegister(c, &Deps{Rust: fallback})
+	cloudSyncRegister(c, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 	raw, err := c.Call(context.Background(), "cloud_sync", []byte(`{"directory":"`+t.TempDir()+`","state_directory":"`+t.TempDir()+`","action":{"operation":"set_enabled"}}`))
 	if err != nil || string(raw) != `{"error":"cloud_sync_invalid","ok":false}` || fallback.called {
 		t.Fatalf("response=%s err=%v fallback=%v", raw, err, fallback.called)
@@ -315,7 +315,7 @@ func TestCloudSyncMalformedBoundaryDoesNotFallBackToRust(t *testing.T) {
 	fallback := &cloudSyncRustRecorder{}
 	c := wire.New(wire.Options{})
 	defer c.Close()
-	cloudSyncRegister(c, &Deps{Rust: fallback})
+	cloudSyncRegister(c, &Deps{Rust: fallback, SessionStoreEngine: fallback})
 	for _, params := range [][]byte{nil, []byte(`{}`), []byte(`{"state_directory":"/state","action":`)} {
 		raw, err := c.Call(context.Background(), "cloud_sync", params)
 		if err != nil || string(raw) != `{"error":"cloud_sync_invalid","ok":false}` || fallback.called {
