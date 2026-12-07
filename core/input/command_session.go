@@ -15,19 +15,52 @@ import (
 // commandSession 接管 `/` 模式中 Go 能独立生成的内置候选，用户命令表和插件行仍由底层会话维护。
 type commandSession struct {
 	Session
-	mu         sync.Mutex
-	table      []command.CommandTableEntry
-	cacheReady bool
-	cacheGen   uint64
-	cacheCode  string
-	cache      []command.Result
+	mu             sync.Mutex
+	table          []command.CommandTableEntry
+	cacheReady     bool
+	cacheGen       uint64
+	cacheCode      string
+	cache          []command.Result
+	commandEnabled bool
 }
 
 // NewCommandSession 在已有会话外接入 `/` 模式的 Go 查询 owner。
 func NewCommandSession(session Session, tablesJSON []byte) Session {
-	owner := &commandSession{Session: session}
+	return NewCommandSessionWithHost(session, tablesJSON, nil)
+}
+
+// NewCommandSessionWithHost 在读取命令表的同时读取宿主命令模式开关。
+func NewCommandSessionWithHost(session Session, tablesJSON, hostJSON []byte) Session {
+	commandEnabled := true
+	if hostJSON != nil {
+		commandEnabled = readCommandEntryEnabled(hostJSON)
+	}
+	owner := &commandSession{Session: session, commandEnabled: commandEnabled}
 	owner.table = readCommandTable(tablesJSON)
 	return owner
+}
+
+func (s *commandSession) Reload(document []byte) error {
+	if err := s.Session.Reload(document); err != nil {
+		return err
+	}
+	if document != nil {
+		s.commandEnabled = readCommandEntryEnabled(document)
+	}
+	return nil
+}
+
+func (s *commandSession) Key(event msimeengine.KeyEvent) (msimeengine.InputResult, error) {
+	if event.Codepoint == '/' && event.Modifiers == 0 && event.Press&msimeengine.PressRepeat == 0 && event.Kind == msimeengine.InputKeyPunct {
+		view, err := s.Session.View()
+		if err != nil {
+			return msimeengine.InputResult{}, err
+		}
+		if view.LocalMode == msimeengine.LocalModeNone && view.EditingText == "" && view.Preedit == "" && !s.commandEnabled {
+			return msimeengine.InputResult{Flags: msimeengine.InputAllowsFallback, Generation: view.Generation, Caret: view.PreeditCaret, Preedit: view.Preedit}, nil
+		}
+	}
+	return s.Session.Key(event)
 }
 
 func (s *commandSession) SetTables(document []byte) error {
@@ -123,6 +156,31 @@ func readCommandTable(document []byte) []command.CommandTableEntry {
 		return nil
 	}
 	return append([]command.CommandTableEntry(nil), envelope.CommandTable...)
+}
+
+func readCommandEntryEnabled(document []byte) bool {
+	var envelope struct {
+		Preferences map[string]json.RawMessage `json:"preferences"`
+	}
+	if json.Unmarshal(document, &envelope) != nil {
+		return true
+	}
+	preferences := envelope.Preferences
+	if raw, ok := preferences["doc"]; ok {
+		var nested struct {
+			Preferences map[string]json.RawMessage `json:"preferences"`
+		}
+		if json.Unmarshal(raw, &nested) == nil && nested.Preferences != nil {
+			preferences = nested.Preferences
+		}
+	}
+	var modes struct {
+		Command *bool `json:"command"`
+	}
+	if json.Unmarshal(preferences["local_modes"], &modes) != nil || modes.Command == nil {
+		return false
+	}
+	return *modes.Command
 }
 
 var _ Session = (*commandSession)(nil)

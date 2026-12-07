@@ -52,6 +52,26 @@ func TestCommandSessionGeneratesBuiltinCandidate(t *testing.T) {
 	}
 }
 
+func TestCommandSessionDelegatesEnabledEntry(t *testing.T) {
+	base := &commandSessionFake{fakeSession: &fakeSession{}, view: msimeengine.InputView{Flags: msimeengine.ViewFocused}}
+	session := NewCommandSession(base, nil)
+	if _, err := session.Key(msimeengine.KeyEvent{Kind: msimeengine.InputKeyPunct, Codepoint: '/'}); err != nil {
+		t.Fatal(err)
+	}
+	if len(base.keys) != 1 {
+		t.Fatalf("entry calls = %d", len(base.keys))
+	}
+}
+
+func TestCommandSessionBlocksDisabledEntry(t *testing.T) {
+	base := &commandSessionFake{fakeSession: &fakeSession{}, view: msimeengine.InputView{Flags: msimeengine.ViewFocused}}
+	session := NewCommandSessionWithHost(base, nil, []byte(`{"preferences":{"local_modes":{"command":false}}}`))
+	result, err := session.Key(msimeengine.KeyEvent{Kind: msimeengine.InputKeyPunct, Codepoint: '/'})
+	if err != nil || result.Flags != msimeengine.InputAllowsFallback || len(base.keys) != 0 {
+		t.Fatalf("disabled entry = %#v, keys = %d, err = %v", result, len(base.keys), err)
+	}
+}
+
 func TestCommandSessionGeneratesTranslationCandidate(t *testing.T) {
 	base := &commandSessionFake{
 		fakeSession: &fakeSession{},
