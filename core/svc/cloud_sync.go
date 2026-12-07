@@ -67,6 +67,12 @@ func cloudSync(r *Request, d *Deps) []byte {
 		return Err("cloud_sync_invalid", nil)
 	}
 	if request.Action.Operation == "run" || request.Action.Operation == "commit" {
+		var envelope struct {
+			Action json.RawMessage `json:"action"`
+		}
+		if sjson.Unmarshal(r.Params, &envelope) != nil || !cloudSyncNativeActionValid(envelope.Action) {
+			return Err("cloud_sync_invalid", nil)
+		}
 		if d.CloudSyncEngine != nil {
 			answer, err := d.CloudSyncEngine.CloudSync(r.Params)
 			if err != nil {
@@ -146,6 +152,42 @@ func cloudSync(r *Request, d *Deps) []byte {
 		return Err(err.Error(), nil)
 	}
 	return OK(map[string]bool{"marked": marked})
+}
+
+// cloudSyncNativeActionValid 在请求进入仍由宿主 Engine 执行的动作前，收紧 Rust ABI 的顶层动作字段。
+func cloudSyncNativeActionValid(raw []byte) bool {
+	var fields map[string]json.RawMessage
+	if len(raw) == 0 || sjson.Unmarshal(raw, &fields) != nil || fields == nil {
+		return false
+	}
+	var operation string
+	if sjson.Unmarshal(fields["operation"], &operation) != nil {
+		return false
+	}
+	allowed := map[string]bool{"operation": true}
+	switch operation {
+	case "run":
+		allowed["trigger"], allowed["choice"], allowed["capabilities"], allowed["host_inputs"] = true, true, true, true
+		if _, ok := fields["trigger"]; !ok {
+			return false
+		}
+		if _, ok := fields["capabilities"]; !ok {
+			return false
+		}
+	case "commit":
+		allowed["run_id"], allowed["host_results"] = true, true
+		if _, ok := fields["run_id"]; !ok {
+			return false
+		}
+	default:
+		return false
+	}
+	for name := range fields {
+		if !allowed[name] {
+			return false
+		}
+	}
+	return true
 }
 
 func cloudSyncDirectoryDisable(r *Request, request *cloudSyncRequest, d *Deps) []byte {

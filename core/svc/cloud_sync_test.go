@@ -27,15 +27,31 @@ func (f *cloudSyncNativeFake) CloudSync([]byte) ([]byte, error) {
 
 func TestCloudSyncRunAndCommitUseNativeBoundary(t *testing.T) {
 	fake := &cloudSyncNativeFake{answer: []byte(`{"ok":true,"value":{"native":true}}`)}
-	for _, operation := range []string{"run", "commit"} {
-		request := []byte(`{"state_directory":"/synthetic/state","action":{"operation":"` + operation + `"}}`)
+	for _, request := range [][]byte{
+		[]byte(`{"state_directory":"/synthetic/state","action":{"operation":"run","trigger":"manual","capabilities":{}}}`),
+		[]byte(`{"state_directory":"/synthetic/state","action":{"operation":"commit","run_id":"synthetic-run"}}`),
+	} {
 		answer := cloudSync(&Request{Ctx: context.Background(), Method: "cloud_sync", Params: request}, &Deps{CloudSyncEngine: fake, Rust: &cloudSyncRustRecorder{}})
 		if string(answer) != string(fake.answer) {
-			t.Fatalf("operation=%s answer=%s", operation, answer)
+			t.Fatalf("answer=%s", answer)
 		}
 	}
 	if fake.calls != 2 {
 		t.Fatalf("native calls=%d, want 2", fake.calls)
+	}
+}
+
+func TestCloudSyncNativeActionRejectsUnknownOrMissingFields(t *testing.T) {
+	fake := &cloudSyncNativeFake{answer: []byte(`{"ok":true}`)}
+	for _, request := range []string{
+		`{"state_directory":"/synthetic/state","action":{"operation":"run","trigger":"manual","capabilities":{},"unexpected":true}}`,
+		`{"state_directory":"/synthetic/state","action":{"operation":"run","trigger":"manual"}}`,
+		`{"state_directory":"/synthetic/state","action":{"operation":"commit","host_results":{}}}`,
+	} {
+		answer := cloudSync(&Request{Ctx: context.Background(), Method: "cloud_sync", Params: []byte(request)}, &Deps{CloudSyncEngine: fake})
+		if string(answer) != `{"error":"cloud_sync_invalid","ok":false}` || fake.calls != 0 {
+			t.Fatalf("request=%s answer=%s calls=%d", request, answer, fake.calls)
+		}
 	}
 }
 
