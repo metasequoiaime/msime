@@ -111,18 +111,44 @@ func TestCommandSessionRefreshesCommandTableOnSetTables(t *testing.T) {
 	}
 }
 
-func TestCommandSessionKeepsCandidatesJSONDelegated(t *testing.T) {
+func TestCommandSessionProjectsCandidatesJSON(t *testing.T) {
 	base := &commandSessionFake{
 		fakeSession: &fakeSession{},
 		view: msimeengine.InputView{
 			Generation:     7,
 			LocalMode:      msimeengine.LocalModeCommand,
 			EditingText:    "/rq",
-			CandidateCount: 20,
+			CandidateCount: 1,
+			Highlighted:    0,
+		},
+	}
+	session := NewCommandSession(base, nil)
+	base.view.EditingText = "/fyhello'world"
+	rows, err := session.CandidatesJSON(0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var snapshot sessionCandidateSnapshot
+	if err := json.Unmarshal(rows, &snapshot); err != nil {
+		t.Fatal(err)
+	}
+	if snapshot.Generation != 7 || len(snapshot.Candidates) != 1 || snapshot.Candidates[0].Text != "hello world" || snapshot.Candidates[0].Code != "fy" {
+		t.Fatalf("candidates = %s", rows)
+	}
+}
+
+func TestCommandSessionKeepsCandidatesJSONDelegatedWhenRowsDiffer(t *testing.T) {
+	base := &commandSessionFake{
+		fakeSession: &fakeSession{},
+		view: msimeengine.InputView{
+			Generation:     7,
+			LocalMode:      msimeengine.LocalModeCommand,
+			EditingText:    "/rq",
+			CandidateCount: 21,
 		},
 	}
 	rows, err := NewCommandSession(base, nil).CandidatesJSON(0, 0)
 	if err != nil || string(rows) != `{"delegated":true}` {
-		t.Fatalf("candidates = %s, %v", rows, err)
+		t.Fatalf("delegated = %s, %v", rows, err)
 	}
 }

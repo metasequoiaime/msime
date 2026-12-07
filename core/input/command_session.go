@@ -50,6 +50,51 @@ func (s *commandSession) Candidate(generation uint64, row uint32) (msimeengine.I
 	if len(code) < 2 || code[0] != '/' {
 		return s.Session.Candidate(generation, row)
 	}
+	results, ok := s.results(generation, code)
+	if !ok || int(row) >= len(results) {
+		return s.Session.Candidate(generation, row)
+	}
+	result := results[row]
+	return msimeengine.InputCandidate{
+		Generation: generation,
+		Row:        row,
+		Seat:       row,
+		Source:     msimeengine.Source(result.Source),
+		Text:       result.Text,
+		Code:       result.Code,
+	}, nil
+}
+
+func (s *commandSession) CandidatesJSON(start, count uint32) (json.RawMessage, error) {
+	view, err := s.Session.View()
+	if err != nil || view.LocalMode != msimeengine.LocalModeCommand {
+		return s.Session.CandidatesJSON(start, count)
+	}
+	code := view.EditingText
+	if len(code) < 2 || code[0] != '/' {
+		return s.Session.CandidatesJSON(start, count)
+	}
+	results, ok := s.results(view.Generation, code)
+	if !ok || len(results) != int(view.CandidateCount) {
+		return s.Session.CandidatesJSON(start, count)
+	}
+	if start >= uint32(len(results)) {
+		return json.Marshal(sessionCandidateSnapshot{Generation: view.Generation, Candidates: []sessionCandidateSnapshotRow{}})
+	}
+	end := uint32(len(results))
+	if count != 0 && count < end-start {
+		end = start + count
+	}
+	rows := make([]sessionCandidateSnapshotRow, 0, end-start)
+	for index, result := range results[start:end] {
+		candidate := sessionCandidateSnapshotRow{Text: result.Text, Code: result.Code, Source: uint8(result.Source), Highlighted: start+uint32(index) == view.Highlighted}
+		candidate.ID.Index = uint64(start) + uint64(index)
+		rows = append(rows, candidate)
+	}
+	return json.Marshal(sessionCandidateSnapshot{Generation: view.Generation, Candidates: rows})
+}
+
+func (s *commandSession) results(generation uint64, code string) ([]command.Result, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if !s.cacheReady || s.cacheGen != generation || s.cacheCode != code {
@@ -67,18 +112,7 @@ func (s *commandSession) Candidate(generation uint64, row uint32) (msimeengine.I
 		s.cacheGen = generation
 		s.cacheCode = code
 	}
-	if int(row) >= len(s.cache) {
-		return s.Session.Candidate(generation, row)
-	}
-	result := s.cache[row]
-	return msimeengine.InputCandidate{
-		Generation: generation,
-		Row:        row,
-		Seat:       row,
-		Source:     msimeengine.Source(result.Source),
-		Text:       result.Text,
-		Code:       result.Code,
-	}, nil
+	return append([]command.Result(nil), s.cache...), true
 }
 
 func readCommandTable(document []byte) []command.CommandTableEntry {
