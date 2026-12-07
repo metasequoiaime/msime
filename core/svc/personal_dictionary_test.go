@@ -95,6 +95,18 @@ func TestPersonalDictionaryRequestUsesNativeEngine(t *testing.T) {
 	}
 }
 
+func TestPersonalDictionaryEngineTakesPrecedenceForList(t *testing.T) {
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	native := &personalDictionaryRequestEngineFake{answer: []byte(`{"ok":true,"value":{"from":"native"}}`)}
+	personalDictionaryRegister(c, &Deps{PersonalDictionaryEngine: personalDictionaryEngineFake{}, PersonalDictionaryRequestEngine: native})
+	raw, err := c.Call(context.Background(), "personal_dictionary_request", []byte(`{"options":{"resources":"/r","user_data":"/u","cache":"/c","dictionaries":"/d"},"action":{"operation":"list","offset":0,"limit":10}}`))
+	want := `{"ok":true,"value":{"entries":[{"kind":"pinyin","key":"ni'hao","value":"你好","weight":10,"source":"user"}],"has_more":false}}`
+	if err != nil || string(raw) != want || native.calls != 0 {
+		t.Fatalf("response=%s err=%v native_calls=%d", raw, err, native.calls)
+	}
+}
+
 func TestPersonalDictionarySyncUsesNativeEngine(t *testing.T) {
 	c := wire.New(wire.Options{})
 	defer c.Close()
