@@ -17,7 +17,7 @@ iOS 将 `voice_hotwords` 默认切换到 Go，路由范围扩展到 `darwin`、`
 ## Consequences
 
 iOS 复用 Go 的语音热词读取逻辑，其他语音入口行为不变，出现回归时可按方法回退 Rust。
-iOS 的 `cgoTransport` 读取启动时提供的完整 `HostOptions` 文档，调用 `msime_client_voice_hotwords`，再把 Rust 已按权重排序的结果映射为 Go 所需的有序窄词条。这样保留偏好和资源代次，不用用只有四个路径的 Go 参数重建 `HostOptions`。
+iOS 的 `cgoTransport` 复用 `PersonalDictionaryEngine` 的 `msime_client_dictionary` 适配，Go 通过四个路径读取真实用户词条并负责热词筛选、排序和规范化。HostOptions 仍由词库 Engine 自己校验，避免单独复制热词 ABI 的结果映射。
 
 ## Verification
 

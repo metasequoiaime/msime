@@ -82,61 +82,25 @@ func (e cgoE2ECodec) E2EOtherIdentity(domain string, stored *string, value strin
 	return msimeengine.E2EOtherIdentity(domain, stored, value)
 }
 
-// VoiceHotwordsEngine 通过 iOS 启动时提供的完整 HostOptions 调用 Rust 热词 ABI。
+// VoiceHotwordsEngine 复用个人词库的 Go Engine 适配器。
 func (t *cgoTransport) VoiceHotwordsEngine() svc.VoiceHotwordsEngine {
-	return cgoVoiceHotwordsEngine{transport: t}
+	return cgoVoiceHotwordsEngine{engine: cgoPersonalDictionaryEngine{transport: t}}
 }
 
-type cgoVoiceHotwordsEngine struct{ transport *cgoTransport }
+type cgoVoiceHotwordsEngine struct{ engine cgoPersonalDictionaryEngine }
 
 var _ svc.VoiceHotwordsEngine = cgoVoiceHotwordsEngine{}
 
-func (e cgoVoiceHotwordsEngine) UserDictionaryList(_, _, _, _ string, offset, limit uint32) ([]svc.VoiceDictionaryEntry, bool, error) {
-	if e.transport.closed.Load() {
-		return nil, false, ErrClosed
-	}
-	if offset != 0 {
-		return nil, false, nil
-	}
-	if len(e.transport.hostOptions) == 0 {
-		return nil, false, errors.New("rust: iOS host options are unavailable")
-	}
-	request, err := json.Marshal(struct {
-		Options json.RawMessage `json:"options"`
-		Limit   uint32          `json:"limit"`
-	}{Options: e.transport.hostOptions, Limit: limit})
+func (e cgoVoiceHotwordsEngine) UserDictionaryList(resources, userData, cache, dictionaries string, offset, limit uint32) ([]svc.VoiceDictionaryEntry, bool, error) {
+	entries, more, err := e.engine.UserDictionaryList(resources, userData, cache, dictionaries, offset, limit)
 	if err != nil {
 		return nil, false, err
 	}
-	requestPointer := C.CBytes(request)
-	defer C.free(requestPointer)
-	out := C.msime_client_voice_hotwords((*C.uint8_t)(requestPointer), C.size_t(len(request)))
-	if out == nil {
-		return nil, false, errors.New("rust: msime_client_voice_hotwords returned a null envelope")
+	rows := make([]svc.VoiceDictionaryEntry, len(entries))
+	for index, entry := range entries {
+		rows[index] = svc.VoiceDictionaryEntry{Kind: entry.Kind, Key: entry.Key, Value: entry.Value, Weight: entry.Weight}
 	}
-	defer C.msime_client_string_free(out)
-	data := C.GoBytes(unsafe.Pointer(out), C.int(C.strlen(out)))
-	envelope, err := parseEnvelope(data)
-	if err != nil {
-		return nil, false, err
-	}
-	if !envelope.OK {
-		return nil, false, envelope.Err
-	}
-	var value struct {
-		Hotwords []struct {
-			Text   string `json:"text"`
-			Pinyin string `json:"pinyin"`
-		} `json:"hotwords"`
-	}
-	if err := json.Unmarshal(envelope.Value, &value); err != nil {
-		return nil, false, fmt.Errorf("rust: invalid voice hotwords result: %w", err)
-	}
-	entries := make([]svc.VoiceDictionaryEntry, 0, len(value.Hotwords))
-	for index, hotword := range value.Hotwords {
-		entries = append(entries, svc.VoiceDictionaryEntry{Kind: "pinyin", Key: hotword.Pinyin, Value: hotword.Text, Weight: int64(len(value.Hotwords) - index)})
-	}
-	return entries, false, nil
+	return rows, more, nil
 }
 
 // SnapshotVersionReader 让 Go 路由复用 iOS 静态宿主库的本地快照版本读取。
