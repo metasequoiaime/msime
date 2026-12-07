@@ -56,6 +56,18 @@ func (l *Library) NewInputSessionWithTables(hostJSON, tablesJSON []byte) (*Input
 		_ = session.worker.close(nil)
 		return nil, err
 	}
+	if settings, _, ok := decodeTypingEffect([]byte(host)); ok {
+		session.typingEffect = settings
+	} else {
+		session.nativeTyping = true
+	}
+	if settings, present, ok := decodeTypingEffect([]byte(tables)); ok {
+		if present {
+			session.typingEffect = settings
+		}
+	} else {
+		session.nativeTyping = true
+	}
 	return session, nil
 }
 
@@ -66,8 +78,15 @@ func (s *InputSession) SetTables(document []byte) error {
 		return err
 	}
 	payload := string(document)
+	settings, present, valid := decodeTypingEffect(document)
 	err = s.do("msime_engine_input_tables_set", func(handle uintptr) int32 {
-		return table.setTables(handle, stringData(payload), uintptr(len(payload)))
+		status := table.setTables(handle, stringData(payload), uintptr(len(payload)))
+		if status == int32(StatusOK) && valid && present {
+			s.typingEffect = settings
+			s.typingCombo = typingEffectCombo{}
+			s.nativeTyping = false
+		}
+		return status
 	})
 	runtime.KeepAlive(payload)
 	return err

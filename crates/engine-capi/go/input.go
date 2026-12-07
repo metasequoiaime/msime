@@ -7,6 +7,7 @@ import (
 	"errors"
 	"runtime"
 	"sync/atomic"
+	"time"
 	"unsafe"
 )
 
@@ -67,9 +68,14 @@ type InputSession struct {
 	functions *inputFunctions
 	worker    *worker
 	// handle 只在 worker 上读写；callbackDepth 供 G5 在调用 Go 回调前后增减，回调期间拒绝所有同步会话入口，防止重入排队死锁。
-	handle        uintptr
-	callbackDepth atomic.Int32
-	scripts       *scriptBinding
+	handle         uintptr
+	callbackDepth  atomic.Int32
+	scripts        *scriptBinding
+	typingEffect   typingEffectSettings
+	typingCombo    typingEffectCombo
+	nativeTyping   bool
+	lifecycleFlags uint32
+	traits         FieldTraits
 }
 
 // NewInputSession 将版本化 host_json 原文交给引擎，在专用线程创建句柄；偏好、edition、surface、路径和严格 JSON 校验沿用 runtime，不由 Go 另设默认值。
@@ -91,6 +97,11 @@ func (l *Library) NewInputSession(hostJSON []byte) (*InputSession, error) {
 	if err != nil {
 		_ = s.worker.close(nil)
 		return nil, err
+	}
+	if settings, _, ok := decodeTypingEffect(hostJSON); ok {
+		s.typingEffect = settings
+	} else {
+		s.nativeTyping = true
 	}
 	return s, nil
 }
@@ -121,11 +132,29 @@ func (s *InputSession) result(function string, body func(uintptr, *cInputResult)
 		result := cInputResult{structSize: uint32(unsafe.Sizeof(cInputResult{}))}
 		status := body(handle, &result)
 		if status == int32(StatusOK) {
+			s.applyGoCommitFeedback(&result)
 			value = result.goValue()
 		}
 		return status
 	})
 	return value, err
+}
+
+func (s *InputSession) applyGoCommitFeedback(result *cInputResult) {
+	flags := InputFlags(result.status)
+	if s.nativeTyping || s.lifecycleFlags&LifecycleFeedback == 0 || flags&InputHasCommit == 0 || result.commitSource == CommitSourceFocusLoss || s.traits&TraitSecure != 0 || s.lifecycleFlags&LifecycleHostHoldsPieces != 0 {
+		return
+	}
+	if s.traits&TraitFullscreen == 0 {
+		result.soundCue = SoundCueCommit
+	} else {
+		result.soundCue = SoundCueNone
+	}
+	event := TypingEventCommit
+	if s.traits&TraitFullscreen != 0 {
+		event |= TypingEventQuiet
+	}
+	result.typingEffect = advanceTypingEffect(s.typingEffect, &s.typingCombo, event, time.Now())
 }
 
 // Close 在 owner 上释放句柄，成功才停止 worker；失败保留句柄和线程以便重试。成功后的重复关闭是空操作，回调期间返回 StatusBusy。
@@ -169,7 +198,14 @@ func (s *InputSession) Reload(document []byte) error {
 // Key 派发一次按键，CapsLock 在该次按键处理之前生效。
 func (s *InputSession) Key(event KeyEvent) (InputResult, error) {
 	key := event.c()
-	return s.result("msime_engine_input_key", func(h uintptr, r *cInputResult) int32 { return s.functions.key(h, &key, r) })
+	return s.result("msime_engine_input_key", func(h uintptr, r *cInputResult) int32 {
+		status := s.functions.key(h, &key, r)
+		if status == int32(StatusOK) && event.Kind == InputKeyPress && !s.nativeTyping {
+			r.typingEffect = advanceFeedbackKey(s.typingEffect, &s.typingCombo, s.lifecycleFlags, s.traits, event.Press)
+			r.soundCue = feedbackKeySoundCue(s.lifecycleFlags, s.traits, event.Press)
+		}
+		return status
+	})
 }
 
 func (s *InputSession) Command(command InputCommand) (InputResult, error) {
@@ -241,13 +277,25 @@ func (s *InputSession) CandidatesJSON(start, count uint32) (json.RawMessage, err
 // SetMode 返回引擎实际启用的数值或位，包含候选页数截断和生命周期位过滤。
 func (s *InputSession) SetMode(mode InputMode, value int64) (int64, error) {
 	var applied int64
-	err := s.do("msime_engine_input_set_mode", func(h uintptr) int32 { return s.functions.setMode(h, uint32(mode), value, &applied) })
+	err := s.do("msime_engine_input_set_mode", func(h uintptr) int32 {
+		status := s.functions.setMode(h, uint32(mode), value, &applied)
+		if status == int32(StatusOK) && mode == InputModeLifecycle {
+			s.lifecycleFlags = uint32(applied)
+		}
+		return status
+	})
 	return applied, err
 }
 
 func (s *InputSession) Focus(field Field) (InputResult, error) {
 	f := field.c()
-	return s.result("msime_engine_input_focus", func(h uintptr, r *cInputResult) int32 { return s.functions.focus(h, &f, r) })
+	return s.result("msime_engine_input_focus", func(h uintptr, r *cInputResult) int32 {
+		status := s.functions.focus(h, &f, r)
+		if status == int32(StatusOK) && field.Op == FocusTraits {
+			s.traits = field.Traits
+		}
+		return status
+	})
 }
 
 func (s *InputSession) ResetCache() error {
@@ -259,7 +307,13 @@ func (s *InputSession) TakeEvents() (json.RawMessage, error) {
 
 func (s *InputSession) TypingEffect(event uint32) (uint32, error) {
 	var answer uint32
-	err := s.do("msime_engine_input_typing_effect", func(h uintptr) int32 { return s.functions.typingEffect(h, event, &answer) })
+	err := s.do("msime_engine_input_typing_effect", func(h uintptr) int32 {
+		if s.nativeTyping {
+			return s.functions.typingEffect(h, event, &answer)
+		}
+		answer = advanceTypingEffect(s.typingEffect, &s.typingCombo, event, time.Now())
+		return int32(StatusOK)
+	})
 	return answer, err
 }
 

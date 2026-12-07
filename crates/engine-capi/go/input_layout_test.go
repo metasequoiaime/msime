@@ -41,7 +41,7 @@ func TestInputLayoutMatchesTheHeader(t *testing.T) {
 }
 
 func TestInputCallbackGateReturnsBusyWithoutQueueing(t *testing.T) {
-	s := &InputSession{worker: newWorker()}
+	s := &InputSession{worker: newWorker(), functions: &inputFunctions{free: func(uintptr) int32 { return int32(StatusOK) }}}
 	defer closeWorker(t, s.worker)
 	err := s.worker.do(func() {
 		s.callbackDepth.Add(1)
