@@ -54,6 +54,28 @@ func TestUnicodeSessionGeneratesCandidateFromCurrentView(t *testing.T) {
 	}
 }
 
+func TestUnicodeSessionUsesGoEntryOptionsBeforeNativeKey(t *testing.T) {
+	base := &unicodeFakeSession{fakeSession: &fakeSession{}, view: msimeengine.InputView{Scheme: msimeengine.SchemeQuanpin}}
+	session := NewUnicodeSessionWithHost(base, []byte(`{"preferences":{"local_modes":{"unicode":false}}}`))
+	result, err := session.Key(msimeengine.KeyEvent{Kind: msimeengine.InputKeyChar, Codepoint: 'U', Modifiers: msimeengine.InputKeyShift})
+	if err != nil || result.Flags != msimeengine.InputAllowsFallback || len(base.keys) != 0 {
+		t.Fatalf("disabled entry = %#v, keys = %#v, err = %v", result, base.keys, err)
+	}
+}
+
+func TestUnicodeSessionAllowsSupportedNativeEntryAndBlocksUppercaseRun(t *testing.T) {
+	base := &unicodeFakeSession{fakeSession: &fakeSession{}, view: msimeengine.InputView{Scheme: msimeengine.SchemeQuanpin}}
+	session := NewUnicodeSession(base)
+	first, err := session.Key(msimeengine.KeyEvent{Kind: msimeengine.InputKeyChar, Codepoint: 'U', Modifiers: msimeengine.InputKeyShift})
+	if err != nil || len(base.keys) != 1 || first.Flags != 0 {
+		t.Fatalf("entry = %#v, keys = %#v, err = %v", first, base.keys, err)
+	}
+	second, err := session.Key(msimeengine.KeyEvent{Kind: msimeengine.InputKeyChar, Codepoint: 'T', Modifiers: msimeengine.InputKeyShift})
+	if err != nil || second.Flags != msimeengine.InputAllowsFallback || len(base.keys) != 1 {
+		t.Fatalf("uppercase run = %#v, keys = %#v, err = %v", second, base.keys, err)
+	}
+}
+
 func TestUnicodeSessionDelegatesStaleAndInvalidRequests(t *testing.T) {
 	base := &unicodeFakeSession{
 		fakeSession: &fakeSession{},

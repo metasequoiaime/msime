@@ -10,20 +10,32 @@ import (
 	msimeengine "msime/engine-go"
 )
 
-// unicodeSession 由 Go 维护已进入 U 模式后的十六进制编辑和候选读取，初始模式识别仍由底层会话维护。
+// unicodeSession 由 Go 维护 Unicode 入口判断、十六进制编辑和候选读取。
 
-// NewUnicodeSession 在已有会话外接入 Unicode 查询 owner。
-func NewUnicodeSession(session Session) Session {
-	owner := &unicodeSession{Session: session}
+// NewUnicodeSession 在已有会话外接入 Unicode 查询 owner，使用默认入口开关。
+func NewUnicodeSession(session Session) Session { return NewUnicodeSessionWithHost(session, nil) }
+
+// NewUnicodeSessionWithHost 在已有会话外接入 Unicode 查询 owner，并读取宿主入口开关。
+func NewUnicodeSessionWithHost(session Session, hostJSON []byte) Session {
+	options := readUnicodeEntryOptions(hostJSON)
+	owner := &unicodeSession{Session: session, unicode: options.unicode, shiftEntry: options.shiftEntry}
 	owner.syncView()
 	return owner
 }
 
 type unicodeSession struct {
 	Session
-	active     bool
-	generation uint64
-	editing    string
+	active               bool
+	generation           uint64
+	editing              string
+	unicode              bool
+	shiftEntry           bool
+	uppercasePassthrough bool
+}
+
+type unicodeEntryOptions struct {
+	unicode    bool
+	shiftEntry bool
 }
 
 func (s *unicodeSession) refreshDelegatedState() {
@@ -129,6 +141,9 @@ func (s *unicodeSession) CandidatesJSON(start, count uint32) (json.RawMessage, e
 
 func (s *unicodeSession) Key(event msimeengine.KeyEvent) (msimeengine.InputResult, error) {
 	if !s.active {
+		if result, handled := s.tryUnicodeEntry(event); handled {
+			return result, nil
+		}
 		result, err := s.Session.Key(event)
 		if err == nil {
 			s.syncView()
@@ -156,6 +171,72 @@ func (s *unicodeSession) Key(event msimeengine.KeyEvent) (msimeengine.InputResul
 	s.editing += string(key)
 	s.generation++
 	return s.viewChanged(msimeengine.InputHandled), nil
+}
+
+func (s *unicodeSession) tryUnicodeEntry(event msimeengine.KeyEvent) (msimeengine.InputResult, bool) {
+	if event.Kind != msimeengine.InputKeyChar || event.Press&msimeengine.PressRepeat != 0 {
+		if event.Codepoint < 'A' || event.Codepoint > 'Z' {
+			s.uppercasePassthrough = false
+		}
+		return msimeengine.InputResult{}, false
+	}
+	if event.Modifiers != msimeengine.InputKeyShift || event.Codepoint < 'A' || event.Codepoint > 'Z' {
+		s.uppercasePassthrough = false
+		return msimeengine.InputResult{}, false
+	}
+	if s.uppercasePassthrough {
+		return msimeengine.InputResult{Flags: msimeengine.InputAllowsFallback}, true
+	}
+	if event.Codepoint != 'U' || !s.unicode || !s.shiftEntry {
+		s.uppercasePassthrough = true
+		return msimeengine.InputResult{Flags: msimeengine.InputAllowsFallback}, true
+	}
+	view, err := s.Session.View()
+	if err != nil || view.LocalMode != msimeengine.LocalModeNone || view.Preedit != "" || view.EditingText != "" || view.Flags&msimeengine.ViewDedicatedEnglish != 0 {
+		return msimeengine.InputResult{}, false
+	}
+	if view.Scheme != msimeengine.SchemeQuanpin && view.Scheme != msimeengine.SchemeShuangpin && view.Scheme != msimeengine.SchemeWubi {
+		s.uppercasePassthrough = true
+		return msimeengine.InputResult{Flags: msimeengine.InputAllowsFallback, Generation: view.Generation}, true
+	}
+	result, err := s.Session.Key(event)
+	if err == nil {
+		s.syncView()
+	}
+	return result, true
+}
+
+func readUnicodeEntryOptions(document []byte) unicodeEntryOptions {
+	options := unicodeEntryOptions{unicode: true, shiftEntry: true}
+	if len(document) == 0 {
+		return options
+	}
+	var envelope struct {
+		Preferences map[string]json.RawMessage `json:"preferences"`
+	}
+	if json.Unmarshal(document, &envelope) != nil {
+		return options
+	}
+	preferences := envelope.Preferences
+	if raw, ok := preferences["doc"]; ok {
+		var nested struct {
+			Preferences map[string]json.RawMessage `json:"preferences"`
+		}
+		if json.Unmarshal(raw, &nested) == nil && nested.Preferences != nil {
+			preferences = nested.Preferences
+		}
+	}
+	var modes map[string]json.RawMessage
+	if json.Unmarshal(preferences["local_modes"], &modes) != nil {
+		return options
+	}
+	if raw, ok := modes["unicode"]; ok {
+		_ = json.Unmarshal(raw, &options.unicode)
+	}
+	if raw, ok := modes["shift_letter_entry"]; ok {
+		_ = json.Unmarshal(raw, &options.shiftEntry)
+	}
+	return options
 }
 
 func (s *unicodeSession) Command(command msimeengine.InputCommand) (msimeengine.InputResult, error) {
