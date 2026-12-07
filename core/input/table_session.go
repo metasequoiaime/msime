@@ -21,6 +21,16 @@ func NewTableSession(session Session, hostJSON []byte) Session {
 	return &tableSession{Session: session, traditionalOutput: readTraditionalOutput(hostJSON)}
 }
 
+func (s *tableSession) Reload(document []byte) error {
+	if err := s.Session.Reload(document); err != nil {
+		return err
+	}
+	if document != nil {
+		s.traditionalOutput = readTraditionalOutput(document)
+	}
+	return nil
+}
+
 func (s *tableSession) Candidate(generation uint64, row uint32) (msimeengine.InputCandidate, error) {
 	view, err := s.Session.View()
 	if err != nil || generation != view.Generation || row >= uint32(view.CandidateCount) {

@@ -110,3 +110,33 @@ func TestTableSessionKeepsCandidatesJSONDelegated(t *testing.T) {
 		t.Fatalf("candidates = %s, %v", rows, err)
 	}
 }
+
+func TestTableSessionReloadsTraditionalOutput(t *testing.T) {
+	base := &tableSessionFake{
+		fakeSession: &fakeSession{},
+		view: msimeengine.InputView{
+			Generation:     7,
+			LocalMode:      msimeengine.LocalModeChaizi,
+			Scheme:         msimeengine.SchemeQuanpin,
+			EditingText:    "Cyanyi",
+			CandidateCount: 20,
+		},
+	}
+	session := NewTableSession(base, nil)
+	if err := session.Reload([]byte(`{"preferences":{"traditional_chinese_output":true}}`)); err != nil {
+		t.Fatal(err)
+	}
+	candidate, err := session.Candidate(7, 6)
+	if err != nil || candidate.Text != "謚" {
+		t.Fatalf("traditional candidate = %#v, %v", candidate, err)
+	}
+	base.view.Generation++
+	if err := session.Reload([]byte(`{"preferences":{"traditional_chinese_output":false}}`)); err != nil {
+		t.Fatal(err)
+	}
+	base.view.Generation++
+	candidate, err = session.Candidate(base.view.Generation, 6)
+	if err != nil || candidate.Text != "誼" {
+		t.Fatalf("simplified preference candidate = %#v, %v", candidate, err)
+	}
+}
