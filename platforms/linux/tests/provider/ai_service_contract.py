@@ -298,6 +298,28 @@ class AiServiceContract(unittest.TestCase):
         online.ai({**query, "ai_assistant": {**options, "prompt_id": "custom", "prompt_custom_1": "synthetic prompt"}}, PRIVATE)
         self.assertEqual(sent, [])
 
+    def test_candidate_request_uses_model_specific_completion_budget(self):
+        # GPT-6 系列拒绝 max_tokens，联想请求必须与配置测试一致。
+        options = {"enabled": True, "provider": "synthetic",
+                   "model": "gpt-6-luna", "endpoint": PRIVATE["endpoint"],
+                   "candidate_limit": 3, "prompt_id": "custom_1",
+                   "prompt_custom_1": "", "prompt_custom_2": "", "prompt_custom_3": ""}
+        query = {"ai_eligible": True, "ai_assistant": options,
+                 "pinyin_segments": ["shu", "ru", "fa"], "ai_context": ""}
+        self.respond({"choices": [{"message": {"content": json.dumps(
+            {"candidates": [{"text": "输入法", "segmentation": ["shu", "ru", "fa"]}]},
+            ensure_ascii=False)}}]})
+        with unittest.mock.patch.object(
+                online, "ai_candidate_protocol",
+                side_effect=[{"message": {"input": "synthetic"}},
+                              ["输入法"]]):
+            rows = online.ai(query, {**PRIVATE, "model": "gpt-6-luna"})
+        self.assertEqual([row["text"] for row in rows], ["输入法"])
+        body = self.requests[0]["body"]
+        self.assertNotIn("max_tokens", body)
+        self.assertEqual(body["max_completion_tokens"], 512)
+        self.assertEqual(body["reasoning_effort"], "none")
+
     def test_pinyin_candidate_metadata_reaches_shared_validation(self):
         options = {"enabled": True, "provider": PRIVATE["provider"],
                    "model": PRIVATE["model"], "endpoint": PRIVATE["endpoint"], "candidate_limit": 3}
