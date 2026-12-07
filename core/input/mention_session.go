@@ -13,14 +13,15 @@ import (
 // mentionSession 接管 @ 模式的名单和内置地点候选，状态仍由底层会话维护。
 type mentionSession struct {
 	Session
-	mu      sync.Mutex
-	entries []mention.Entry
-	places  bool
+	mu             sync.Mutex
+	entries        []mention.Entry
+	places         bool
+	mentionEnabled bool
 }
 
 // NewMentionSession 在已有会话外接入 @ 模式的 Go 查询 owner。
 func NewMentionSession(session Session, hostJSON, tablesJSON []byte) Session {
-	owner := &mentionSession{Session: session, places: readMentionPlaces(hostJSON)}
+	owner := &mentionSession{Session: session, places: readMentionPlaces(hostJSON), mentionEnabled: readMentionEntryEnabled(hostJSON)}
 	owner.entries = readMentionEntries(tablesJSON)
 	return owner
 }
@@ -34,8 +35,22 @@ func (s *mentionSession) Reload(document []byte) error {
 	}
 	s.mu.Lock()
 	s.places = readMentionPlaces(document)
+	s.mentionEnabled = readMentionEntryEnabled(document)
 	s.mu.Unlock()
 	return nil
+}
+
+func (s *mentionSession) Key(event msimeengine.KeyEvent) (msimeengine.InputResult, error) {
+	if (event.Kind == msimeengine.InputKeyChar || event.Kind == msimeengine.InputKeyPunct || event.Kind == msimeengine.InputKeyPunctASCII) && event.Codepoint == '@' && event.Modifiers == 0 && event.Press&msimeengine.PressRepeat == 0 {
+		view, err := s.Session.View()
+		if err != nil {
+			return msimeengine.InputResult{}, err
+		}
+		if view.LocalMode == msimeengine.LocalModeNone && view.EditingText == "" && view.Preedit == "" && !s.mentionEnabled {
+			return msimeengine.InputResult{Flags: msimeengine.InputAllowsFallback, Generation: view.Generation, Caret: view.PreeditCaret, Preedit: view.Preedit}, nil
+		}
+	}
+	return s.Session.Key(event)
 }
 
 func (s *mentionSession) SetTables(document []byte) error {
@@ -132,6 +147,31 @@ func readMentionPlaces(document []byte) bool {
 		return true
 	}
 	return false
+}
+
+func readMentionEntryEnabled(document []byte) bool {
+	var envelope struct {
+		Preferences map[string]json.RawMessage `json:"preferences"`
+	}
+	if json.Unmarshal(document, &envelope) != nil {
+		return true
+	}
+	preferences := envelope.Preferences
+	if raw, ok := preferences["doc"]; ok {
+		var nested struct {
+			Preferences map[string]json.RawMessage `json:"preferences"`
+		}
+		if json.Unmarshal(raw, &nested) == nil && nested.Preferences != nil {
+			preferences = nested.Preferences
+		}
+	}
+	var modes struct {
+		Mention *bool `json:"mention"`
+	}
+	if json.Unmarshal(preferences["local_modes"], &modes) != nil || modes.Mention == nil {
+		return false
+	}
+	return *modes.Mention
 }
 
 var _ Session = (*mentionSession)(nil)

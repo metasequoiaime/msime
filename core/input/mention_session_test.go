@@ -47,6 +47,26 @@ func TestMentionSessionGeneratesNameCandidate(t *testing.T) {
 	}
 }
 
+func TestMentionSessionDelegatesEnabledEntry(t *testing.T) {
+	base := &mentionSessionFake{fakeSession: &fakeSession{}, view: msimeengine.InputView{Flags: msimeengine.ViewFocused}}
+	session := NewMentionSession(base, []byte(`{"preferences":{"local_modes":{"mention":true}}}`), nil)
+	if _, err := session.Key(msimeengine.KeyEvent{Kind: msimeengine.InputKeyPunct, Codepoint: '@'}); err != nil {
+		t.Fatal(err)
+	}
+	if len(base.keys) != 1 {
+		t.Fatalf("entry calls = %d", len(base.keys))
+	}
+}
+
+func TestMentionSessionBlocksDisabledEntry(t *testing.T) {
+	base := &mentionSessionFake{fakeSession: &fakeSession{}, view: msimeengine.InputView{Flags: msimeengine.ViewFocused}}
+	session := NewMentionSession(base, []byte(`{"preferences":{"local_modes":{"mention":false}}}`), nil)
+	result, err := session.Key(msimeengine.KeyEvent{Kind: msimeengine.InputKeyPunct, Codepoint: '@'})
+	if err != nil || result.Flags != msimeengine.InputAllowsFallback || len(base.keys) != 0 {
+		t.Fatalf("disabled entry = %#v, keys = %d, err = %v", result, len(base.keys), err)
+	}
+}
+
 func TestMentionSessionGeneratesPlacesAndDelegatesStaleAndUnknownRows(t *testing.T) {
 	base := &mentionSessionFake{
 		fakeSession:  &fakeSession{},
