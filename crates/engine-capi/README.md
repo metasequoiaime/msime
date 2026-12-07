@@ -532,6 +532,8 @@ G5 表对象只替换出现的键，省略保持、空数组清空：`command_ta
 
 `msime_engine_gloss_breakdown` 读取资源旁的中英文拆词表，返回候选的逐词英文释义。
 
+ABI 1.27 新增 `msime_engine_gloss_lookup`。它只返回 Go 拆词器请求的释义片段，资源数据库仍由 Engine 独占读取，Go 负责学习者短语、最长匹配与结果 JSON。ABI 1.26 及更早库继续提供完整的 `msime_engine_gloss_breakdown` 兼容函数。
+
 `msime_engine_learned_translation` 查询或写入 Engine 所有的私有已学习释义。
 
 `msime_engine_dictionary_hans_entries` 使用 Engine 的只读主词库把纯汉字文本转换为可导入的拼音词条。

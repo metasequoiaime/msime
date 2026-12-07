@@ -205,6 +205,8 @@ Linux 的静态 G1 表同时链接系统 `libm`，满足 runtime 中 `rink-core`
 
 `Library.GlossBreakdown` 让 Engine 读取资源旁的中英文拆词表并生成候选的逐词英文释义。
 
+ABI 1.27 的库由 Engine 只返回已去重片段的英文释义，Go 完成学习者短语、最长匹配和结果编排。旧库仍由 Go 绑定调用 ABI 1.10 的兼容入口。
+
 ## ABI 1.11：已学习释义
 
 `Library.LearnedTranslation` 查询或写入 Engine 所有的私有已学习释义。

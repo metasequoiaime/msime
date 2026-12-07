@@ -20,6 +20,7 @@ mod e2e;
 mod emoji_catalog;
 mod english_completions;
 mod gloss_breakdown;
+mod gloss_lookup;
 mod handwriting;
 mod host_support;
 mod input;
@@ -57,6 +58,7 @@ pub use e2e::*;
 pub use emoji_catalog::*;
 pub use english_completions::*;
 pub use gloss_breakdown::*;
+pub use gloss_lookup::*;
 pub use pronunciation::*;
 // ABI 1.2 的八个模块由各自的工作包填进函数（文件头写着是哪个包）；填之前模块是空的，空模块的 glob 导出会被 rustc 报成 unused import，所以每一行都允许它。填进函数之后这个 allow 不再起作用，也不必删。
 pub use handwriting::*;
@@ -88,7 +90,7 @@ pub use wubi_codes::*;
 /// ABI 主版本。同一个主版本内只追加函数、常量和结构体尾部的字段，不改已有的含义；Linux 的 SONAME 带的就是它（`libmsime_engine.so.1`）。
 pub const MSIME_ENGINE_ABI_MAJOR: u32 = 1;
 /// ABI 次版本，每次追加加一。调用方可以按 `msime_engine_abi_version()` 判断运行时的库有没有某个后加的函数。
-pub const MSIME_ENGINE_ABI_MINOR: u32 = 26;
+pub const MSIME_ENGINE_ABI_MINOR: u32 = 27;
 
 // ---- 返回码 ----
 //

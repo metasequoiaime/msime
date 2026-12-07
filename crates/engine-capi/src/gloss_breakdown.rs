@@ -215,7 +215,7 @@ fn pieces_to_ask(texts: &[String]) -> Vec<String> {
     asked
 }
 
-fn known_pieces(resources: &Path, texts: &[String]) -> Option<HashMap<String, String>> {
+pub(crate) fn known_pieces(resources: &Path, pieces: &[String]) -> Option<HashMap<String, String>> {
     let paths = ["character-glosses", "word-glosses"].map(|directory| {
         resources
             .parent()
@@ -227,7 +227,6 @@ fn known_pieces(resources: &Path, texts: &[String]) -> Option<HashMap<String, St
     {
         return None;
     }
-    let pieces = pieces_to_ask(texts);
     let lookup = |path: &Option<std::path::PathBuf>, asked: &[String]| -> Vec<(String, String)> {
         let Some(path) = path.as_ref().and_then(|path| path.to_str()) else {
             return Vec::new();
@@ -323,7 +322,8 @@ fn query(request: Request, resources: &str) -> Outcome<serde_json::Value> {
         .into_iter()
         .filter(|text| eligible(text))
         .collect::<Vec<_>>();
-    let breakdowns = known_pieces(resources, &texts)
+    let pieces = pieces_to_ask(&texts);
+    let breakdowns = known_pieces(resources, &pieces)
         .map(|known| {
             texts
                 .iter()
