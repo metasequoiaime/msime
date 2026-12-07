@@ -57,3 +57,23 @@ func TestJapaneseSessionDelegatesOtherModesAndBadSnapshots(t *testing.T) {
 		}
 	}
 }
+
+func TestJapaneseSessionDelegatesEnabledTemporaryEntry(t *testing.T) {
+	base := &japaneseSessionFake{fakeSession: &fakeSession{}, view: msimeengine.InputView{Flags: msimeengine.ViewFocused}}
+	session := NewJapaneseSessionWithHost(base, []byte(`{"preferences":{"local_modes":{"temporary_japanese":true,"shift_letter_entry":true}}}`))
+	if _, err := session.Key(msimeengine.KeyEvent{Kind: msimeengine.InputKeyChar, Codepoint: 'R', Modifiers: msimeengine.InputKeyShift}); err != nil {
+		t.Fatal(err)
+	}
+	if len(base.keys) != 1 {
+		t.Fatalf("temporary entry calls = %d", len(base.keys))
+	}
+}
+
+func TestJapaneseSessionBlocksDisabledTemporaryEntry(t *testing.T) {
+	base := &japaneseSessionFake{fakeSession: &fakeSession{}, view: msimeengine.InputView{Flags: msimeengine.ViewFocused}}
+	session := NewJapaneseSessionWithHost(base, []byte(`{"preferences":{"local_modes":{"temporary_japanese":false,"shift_letter_entry":true}}}`))
+	result, err := session.Key(msimeengine.KeyEvent{Kind: msimeengine.InputKeyChar, Codepoint: 'R', Modifiers: msimeengine.InputKeyShift})
+	if err != nil || result.Flags != msimeengine.InputAllowsFallback || len(base.keys) != 0 {
+		t.Fatalf("disabled entry = %#v, keys = %d, err = %v", result, len(base.keys), err)
+	}
+}
