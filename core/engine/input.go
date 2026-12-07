@@ -56,7 +56,8 @@ func wrapInputSession(session input.Session, hostJSON, tablesJSON []byte) input.
 	session = input.NewUnicodeSessionWithHost(session, hostJSON)
 	session = input.NewEnglishSessionWithHost(session, hostJSON)
 	session = input.NewURLSession(session)
-	return input.NewPunctuationSession(session, hostJSON)
+	session = input.NewPunctuationSession(session, hostJSON)
+	return input.NewCandidateViewSession(session)
 }
 
 func tablesJSONOrHost(hostJSON, tablesJSON []byte) []byte {
