@@ -48,7 +48,7 @@ func wrapInputSession(session input.Session, hostJSON, tablesJSON []byte) input.
 	session = input.NewCommandSession(session, tablesJSONOrHost(hostJSON, tablesJSON))
 	session = input.NewMentionSession(session, hostJSON, tablesJSON)
 	session = input.NewQuickPhraseSession(session)
-	session = input.NewEmojiSession(session)
+	session = input.NewEmojiSessionWithHost(session, hostJSON)
 	session = input.NewJapaneseSessionWithHost(session, hostJSON)
 	session = input.NewSuperJianpinSession(session)
 	session = input.NewNormalCandidateSession(session)
