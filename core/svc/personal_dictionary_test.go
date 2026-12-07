@@ -227,9 +227,8 @@ func TestPersonalDictionaryEngineOwnedActionReportsUnavailableWithoutEngine(t *t
 	fallback := &personalDictionaryRustRecorder{}
 	personalDictionaryRegister(c, &Deps{Rust: fallback})
 	for _, action := range []string{
-		`{"operation":"list","offset":0,"limit":10}`,
-		`{"operation":"edit","previous":{"kind":"pinyin","key":"ni'hao","value":"你好","weight":10},"replacement":null,"request_id":"synthetic-request"}`,
-		`{"operation":"reset"}`,
+		`{"operation":"learning_count"}`,
+		`{"operation":"export_habits","destination":"/synthetic/habits"}`,
 	} {
 		raw, err := c.Call(context.Background(), "personal_dictionary_request", []byte(`{"options":{"resources":"/r","user_data":"/u","cache":"/c","dictionaries":"/d"},"action":`+action+`}`))
 		if err != nil || string(raw) != `{"error":"engine_unavailable","ok":false}` {
