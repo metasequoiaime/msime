@@ -66,7 +66,7 @@ func TestMentionSessionGeneratesPlacesAndDelegatesStaleAndUnknownRows(t *testing
 	}
 }
 
-func TestMentionSessionKeepsCandidatesJSONDelegated(t *testing.T) {
+func TestMentionSessionProjectsCandidatesJSON(t *testing.T) {
 	base := &mentionSessionFake{
 		fakeSession: &fakeSession{},
 		view: msimeengine.InputView{
@@ -76,9 +76,43 @@ func TestMentionSessionKeepsCandidatesJSONDelegated(t *testing.T) {
 			CandidateCount: 1,
 		},
 	}
-	rows, err := NewMentionSession(base, nil, nil).CandidatesJSON(0, 0)
+	session := NewMentionSession(base, nil, []byte(`{"mention_entries":[{"text":"张三","key":"zs"}]}`))
+	rows, err := session.CandidatesJSON(0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var snapshot sessionCandidateSnapshot
+	if err := json.Unmarshal(rows, &snapshot); err != nil {
+		t.Fatal(err)
+	}
+	if snapshot.Generation != 7 || len(snapshot.Candidates) != 1 || snapshot.Candidates[0].Text != "张三" {
+		t.Fatalf("candidates = %s", rows)
+	}
+	rows, err = session.CandidatesJSON(1, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(rows, &snapshot); err != nil {
+		t.Fatal(err)
+	}
+	if len(snapshot.Candidates) != 0 {
+		t.Fatalf("range = %s", rows)
+	}
+}
+
+func TestMentionSessionKeepsCandidatesJSONDelegatedWhenRowsDiffer(t *testing.T) {
+	base := &mentionSessionFake{
+		fakeSession: &fakeSession{},
+		view: msimeengine.InputView{
+			Generation:     7,
+			LocalMode:      msimeengine.LocalModeMention,
+			EditingText:    "@zs",
+			CandidateCount: 2,
+		},
+	}
+	rows, err := NewMentionSession(base, nil, []byte(`{"mention_entries":[{"text":"张三","key":"zs"}]}`)).CandidatesJSON(0, 0)
 	if err != nil || string(rows) != `{"delegated":true}` {
-		t.Fatalf("candidates = %s, %v", rows, err)
+		t.Fatalf("delegated = %s, %v", rows, err)
 	}
 }
 

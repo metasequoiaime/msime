@@ -57,10 +57,8 @@ func (s *mentionSession) Candidate(generation uint64, row uint32) (msimeengine.I
 	if len(code) < 2 || code[0] != '@' {
 		return s.Session.Candidate(generation, row)
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	results := mention.QueryWithPlaces(code[1:], s.entries, s.places)
-	if int(row) >= len(results) {
+	results, ok := s.results(code[1:])
+	if !ok || int(row) >= len(results) {
 		return s.Session.Candidate(generation, row)
 	}
 	result := results[row]
@@ -73,6 +71,41 @@ func (s *mentionSession) Candidate(generation uint64, row uint32) (msimeengine.I
 		Code:       result.Code,
 		Annotation: result.Annotation,
 	}, nil
+}
+
+func (s *mentionSession) CandidatesJSON(start, count uint32) (json.RawMessage, error) {
+	view, err := s.Session.View()
+	if err != nil || view.LocalMode != msimeengine.LocalModeMention {
+		return s.Session.CandidatesJSON(start, count)
+	}
+	code := view.EditingText
+	if len(code) < 2 || code[0] != '@' {
+		return s.Session.CandidatesJSON(start, count)
+	}
+	results, ok := s.results(code[1:])
+	if !ok || len(results) != int(view.CandidateCount) {
+		return s.Session.CandidatesJSON(start, count)
+	}
+	if start >= uint32(len(results)) {
+		return json.Marshal(sessionCandidateSnapshot{Generation: view.Generation, Candidates: []sessionCandidateSnapshotRow{}})
+	}
+	end := uint32(len(results))
+	if count != 0 && count < end-start {
+		end = start + count
+	}
+	rows := make([]sessionCandidateSnapshotRow, 0, end-start)
+	for index, result := range results[start:end] {
+		candidate := sessionCandidateSnapshotRow{Text: result.Text, Code: result.Code, Annotation: result.Annotation, Source: uint8(result.Source), Highlighted: start+uint32(index) == view.Highlighted}
+		candidate.ID.Index = uint64(start) + uint64(index)
+		rows = append(rows, candidate)
+	}
+	return json.Marshal(sessionCandidateSnapshot{Generation: view.Generation, Candidates: rows})
+}
+
+func (s *mentionSession) results(code string) ([]mention.Result, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]mention.Result(nil), mention.QueryWithPlaces(code, s.entries, s.places)...), true
 }
 
 func readMentionEntries(document []byte) []mention.Entry {
