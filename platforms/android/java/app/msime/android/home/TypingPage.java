@@ -13,6 +13,7 @@ import app.msime.android.FirstRunPreparation;
 import app.msime.android.AndroidLocalSettings;
 import app.msime.android.CandidateSourceMark;
 import app.msime.android.CandidateTranslationPolicy;
+import app.msime.android.HostDeepLink;
 import app.msime.android.HttpBodyPolicy;
 import app.msime.android.InputFeatureToggle;
 import app.msime.android.KeyboardScheme;
@@ -24,7 +25,7 @@ import app.msime.android.ResourcePackService;
 import app.msime.android.ResourcePacks;
 import app.msime.android.SchemePreferences;
 import app.msime.android.policy.HostOptionsPolicy;
-import app.msime.android.core.InputViewValuePolicy;
+import app.msime.android.policy.ShuangpinLayoutEntryPolicy;
 import app.msime.android.core.InputViewValuePolicy;
 import java.io.IOException;
 import java.io.InputStream;
@@ -301,6 +302,14 @@ public final class TypingPage extends ReloadingDetailPage {
                     "nine_key_shuangpin_profile", NineKeyShuangpinKeypad.DEFAULT_PROFILE));
                 languages.nav("九键双拼方案与自定义", null, NineKeyShuangpinKeypad.profileTitle(table),
                     () -> SettingsNavigator.open(context, PageId.NINE_KEY_SHUANGPIN, null));
+            }
+            if (language == Language.SHUANGPIN && ShuangpinLayoutEntryPolicy.available(shown)) {
+                String layout = InputViewValuePolicy.textOr(preferences, "touch_shuangpin_layout", "twenty_six_key");
+                Bundle keyboardArgs = new Bundle();
+                keyboardArgs.putString(HostDeepLink.ARG_ROW, "中文键盘");
+                languages.nav("双拼键盘布局", null, ShuangpinLayoutEntryPolicy.label(layout),
+                    () -> SettingsNavigator.open(context, PageId.KEYBOARD_OPTIONS, keyboardArgs))
+                    .help("选择普通双拼方案后，在这里选择 26、14 或 18 键");
             }
             if (language == Language.JAPANESE && offered.contains(KeyboardScheme.JAPANESE_NINE_KEY)) {
                 InputFeatureToggle toggle = InputFeatureToggle.JAPANESE_TOGGLE_INPUT;
