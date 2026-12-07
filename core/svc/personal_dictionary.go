@@ -334,6 +334,11 @@ func personalDictionaryRequestCall(r *Request, d *Deps) []byte {
 		Action  json.RawMessage `json:"action"`
 	}
 	if sjson.Unmarshal(r.Params, &envelope) == nil {
+		if operation.Operation == "wubi_codes" {
+			if raw, handled := settingsDictionaryWubiCodes(envelope.Options, envelope.Action, d.WubiCodesEngine); handled {
+				return raw
+			}
+		}
 		if raw, handled := personalDictionaryStaticRustErrorCall(envelope.Options, envelope.Action, operation.Operation); handled {
 			return raw
 		}
