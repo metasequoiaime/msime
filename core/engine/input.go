@@ -25,7 +25,7 @@ func (engine *Engine) NewInputRegistry() *input.Registry {
 		if err != nil {
 			return nil, err
 		}
-		return input.NewPunctuationSession(input.NewURLSession(input.NewEnglishSession(input.NewUnicodeSession(input.NewQuickPhraseSession(input.NewMentionSession(input.NewCommandSession(input.NewTableSession(input.NewDateTimeSession(input.NewExpressionSession(session)), hostJSON), hostJSON), hostJSON, nil))))), hostJSON), nil
+		return wrapInputSession(session, hostJSON, nil), nil
 	})
 }
 
@@ -37,8 +37,29 @@ func (engine *Engine) NewInputRegistryWithTables() *input.Registry {
 		if err != nil {
 			return nil, err
 		}
-		return input.NewPunctuationSession(input.NewURLSession(input.NewEnglishSession(input.NewUnicodeSession(input.NewQuickPhraseSession(input.NewMentionSession(input.NewCommandSession(input.NewTableSession(input.NewDateTimeSession(input.NewExpressionSession(session)), hostJSON), tablesJSON), hostJSON, tablesJSON))))), hostJSON), nil
+		return wrapInputSession(session, hostJSON, tablesJSON), nil
 	})
+}
+
+func wrapInputSession(session input.Session, hostJSON, tablesJSON []byte) input.Session {
+	session = input.NewExpressionSession(session)
+	session = input.NewDateTimeSession(session)
+	session = input.NewTableSession(session, hostJSON)
+	session = input.NewCommandSession(session, tablesJSONOrHost(hostJSON, tablesJSON))
+	session = input.NewMentionSession(session, hostJSON, tablesJSON)
+	session = input.NewQuickPhraseSession(session)
+	session = input.NewEmojiSession(session)
+	session = input.NewUnicodeSession(session)
+	session = input.NewEnglishSession(session)
+	session = input.NewURLSession(session)
+	return input.NewPunctuationSession(session, hostJSON)
+}
+
+func tablesJSONOrHost(hostJSON, tablesJSON []byte) []byte {
+	if tablesJSON != nil {
+		return tablesJSON
+	}
+	return hostJSON
 }
 
 // FlushInputSessions 请求引擎处理当前线程和其他输入会话的待刷新状态。
