@@ -72,9 +72,12 @@ func TestUnicodeSessionDelegatesStaleAndInvalidRequests(t *testing.T) {
 			t.Fatalf("%s candidate = %#v, %v", test.name, candidate, err)
 		}
 	}
-	base.candidateErr = nil
-	base.view.EditingText = "U110000"
-	candidate, err := session.Candidate(7, 0)
+	invalidBase := &unicodeFakeSession{
+		fakeSession: &fakeSession{},
+		view:        msimeengine.InputView{Generation: 7, LocalMode: msimeengine.LocalModeUnicode, EditingText: "U110000"},
+		candidate:   msimeengine.InputCandidate{Text: "delegated"},
+	}
+	candidate, err := NewUnicodeSession(invalidBase).Candidate(7, 0)
 	if err != nil || candidate.Text != "delegated" {
 		t.Fatalf("invalid candidate = %#v, %v", candidate, err)
 	}
@@ -93,5 +96,55 @@ func TestUnicodeSessionKeepsCandidatesJSONDelegated(t *testing.T) {
 	rows, err := session.CandidatesJSON(0, 0)
 	if err != nil || string(rows) != `{"delegated":true}` {
 		t.Fatalf("candidates = %s, %v", rows, err)
+	}
+}
+
+func TestUnicodeSessionOwnsHexEditingAndSelectionAfterModeEntry(t *testing.T) {
+	base := &unicodeFakeSession{
+		fakeSession: &fakeSession{},
+		view: msimeengine.InputView{
+			Generation:  7,
+			LocalMode:   msimeengine.LocalModeUnicode,
+			EditingText: "U",
+			Preedit:     "U",
+		},
+	}
+	session := NewUnicodeSession(base)
+	for _, key := range []rune{'4', '1'} {
+		result, err := session.Key(msimeengine.KeyEvent{Kind: msimeengine.InputKeyChar, Codepoint: key})
+		if err != nil || result.Flags&msimeengine.InputHandled == 0 {
+			t.Fatalf("key %q result=%#v err=%v", key, result, err)
+		}
+	}
+	view, err := session.View()
+	if err != nil || view.EditingText != "U41" || view.Generation != 9 || view.CandidateCount != 1 {
+		t.Fatalf("view=%#v err=%v", view, err)
+	}
+	candidate, err := session.Candidate(9, 0)
+	if err != nil || candidate.Text != "A" || candidate.Code != "U+0041" {
+		t.Fatalf("candidate=%#v err=%v", candidate, err)
+	}
+	result, err := session.Select(9, 0, msimeengine.InputSelect, -1)
+	if err != nil || result.Commit != "A" || result.Flags&msimeengine.InputHasCommit == 0 {
+		t.Fatalf("selection=%#v err=%v", result, err)
+	}
+}
+
+func TestUnicodeSessionBackspaceAndRejectedKeyCommitThroughGoOwner(t *testing.T) {
+	base := &unicodeFakeSession{
+		fakeSession: &fakeSession{},
+		view:        msimeengine.InputView{Generation: 3, LocalMode: msimeengine.LocalModeUnicode, EditingText: "U4"},
+	}
+	session := NewUnicodeSession(base)
+	if _, err := session.Command(msimeengine.InputCommandBackspace); err != nil {
+		t.Fatal(err)
+	}
+	view, err := session.View()
+	if err != nil || view.EditingText != "U" {
+		t.Fatalf("after backspace view=%#v err=%v", view, err)
+	}
+	result, err := session.Key(msimeengine.KeyEvent{Kind: msimeengine.InputKeyChar, Codepoint: 'g'})
+	if err != nil || result.Commit != "U" || result.Flags&msimeengine.InputHasCommit == 0 {
+		t.Fatalf("rejected key=%#v err=%v", result, err)
 	}
 }

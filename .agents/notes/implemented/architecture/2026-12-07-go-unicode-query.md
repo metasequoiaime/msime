@@ -10,7 +10,7 @@ Status: implemented
 
 新增 `core/input/unicodequery`，迁移可选 `+`、1 到 6 位十六进制、Unicode scalar value 校验、`U+%04X` 格式、字符文本、权重和 Generated 来源。`msime-core` 通过 `input_unicode_query` wire 方法公开单行结果，非法码位返回空数组。输入注册表中的会话在读取单行候选时由 Go 生成同一结果，仍使用底层会话的代次校验和非法请求回退。实现不读文件、不读词库、不执行网络操作。
 
-Unicode 本地模式的完整输入状态、光标编辑和提交仍由现有引擎维护。这个切片只迁移独立的码位查询算法，避免复制本地模式状态机。
+Unicode 本地模式的初始入口、光标编辑和跨模式提交仍由现有引擎维护。已进入 `U` 模式后的十六进制增量按键、退格、取消、原始提交和单候选选择由[Unicode 模式增量按键 owner](2026-12-07-go-unicode-session-key-owner.md)继续收窄；本篇仍只记录无状态码位查询规则。
 
 ## Alternatives considered
 
@@ -22,4 +22,4 @@ Unicode 本地模式的完整输入状态、光标编辑和提交仍由现有引
 
 ## Consequences
 
-Go core 已拥有可被桌面宿主调用的 Unicode 码位查询规则，输入会话的单行候选也从 Go owner 返回，Rust 仍负责本地模式状态机和完整候选快照。Go 单测和 wire 测试覆盖合法 scalar、代理项、超范围、格式边界、代次过期和候选回退。未运行真实动态库、Linux 编辑器或设备验收。
+Go core 已拥有可被桌面宿主调用的 Unicode 码位查询规则，输入会话的单行候选也从 Go owner 返回。Rust 仍负责初始本地模式识别和完整候选快照。Go 单测和 wire 测试覆盖合法 scalar、代理项、超范围、格式边界、代次过期和候选回退。未运行真实动态库、Linux 编辑器或设备验收。
