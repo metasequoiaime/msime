@@ -29,6 +29,7 @@ mod library;
 mod online;
 mod options;
 mod pronunciation;
+mod pronunciation_lookup;
 mod rerank;
 mod script_health;
 mod script_validation;
@@ -60,6 +61,7 @@ pub use english_completions::*;
 pub use gloss_breakdown::*;
 pub use gloss_lookup::*;
 pub use pronunciation::*;
+pub use pronunciation_lookup::*;
 // ABI 1.2 的八个模块由各自的工作包填进函数（文件头写着是哪个包）；填之前模块是空的，空模块的 glob 导出会被 rustc 报成 unused import，所以每一行都允许它。填进函数之后这个 allow 不再起作用，也不必删。
 pub use handwriting::*;
 #[allow(unused_imports)]

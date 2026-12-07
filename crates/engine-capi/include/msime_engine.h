@@ -1573,6 +1573,16 @@ int32_t msime_engine_pronunciation(const char *request,
                                    size_t resources_length,
                                    char **output);
 
+// ABI 1.27 起。只读查询 Engine 所有的读音数据库，供 Go 完成释义解析和结果编排。
+//
+// # Safety
+// 非空的 `request`、`resources` 分别指向指定长度的可读 UTF-8 字节，非空的 `output` 可写一个指针。
+int32_t msime_engine_pronunciation_lookup(const char *request,
+                                          size_t request_length,
+                                          const char *resources,
+                                          size_t resources_length,
+                                          char **output);
+
 // 为随后创建、且没有显式模型路径的独立会话登记 `{rerank_models?, settled_model?}`。ONNX 目录由宿主核验，120 MiB 门槛仍在模型加载时读取本进程实际内存；JSON 不接受内存预算参数。
 //
 // # Safety

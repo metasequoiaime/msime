@@ -195,7 +195,7 @@ Linux 的静态 G1 表同时链接系统 `libm`，满足 runtime 中 `rink-core`
 
 ## ABI 1.8：读音查询
 
-`Library.Pronunciation` 让 Engine 读取英文和多语言读音表。请求和返回值沿用 `pronunciation_request` 的 JSON。
+`Library.Pronunciation` 让 Engine 读取英文和多语言读音表。请求和返回值沿用 `pronunciation_request` 的 JSON。ABI 1.27 的库由 Engine 返回读音片段，Go 完成释义行解析和结果编排，旧 ABI 仍回退到完整查询函数。
 
 ## ABI 1.9：单字手写识别
 

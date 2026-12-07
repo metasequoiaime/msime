@@ -528,6 +528,8 @@ G5 表对象只替换出现的键，省略保持、空数组清空：`command_ta
 
 `msime_engine_pronunciation` 读取资源目录旁的英文与多语言读音表，保留 `pronunciation_request` 的代次和请求顺序。
 
+ABI 1.27 新增 `msime_engine_pronunciation_lookup`。Engine 只返回 Go 读音编排器请求的片段，Go 负责英文释义拆词、目标语言首项清洗、大小写回查和最终响应。ABI 1.26 及更早库继续提供完整的 `msime_engine_pronunciation` 兼容函数。
+
 `msime_engine_handwriting_local` 使用随包模型识别一个笔画单元。多字手写的分格与候选组合仍由桌面宿主负责。
 
 `msime_engine_gloss_breakdown` 读取资源旁的中英文拆词表，返回候选的逐词英文释义。

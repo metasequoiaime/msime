@@ -51,7 +51,7 @@ unsafe fn input<'a>(
     unsafe { input_str(pointer, length, name) }
 }
 
-fn database_beside(
+pub(crate) fn database_beside(
     resources: &Path,
     supplementary: Option<&Path>,
     directory: &str,
