@@ -2,15 +2,17 @@ package svc
 
 import (
 	"io/fs"
+	"runtime"
 	"runtime/debug"
 	"strings"
 	"time"
 
 	"msime"
+	"msime/core/base/hostplatform"
 	"msime/core/wire"
 )
 
-// This file is the support area: support.app_info -> {version, release_date}, the version of the app the settings belong to and its release day, which the about page shows and sends with update_check, feedback and diagnostics (crates/host-api/src/dispatch/ext/support.rs:1-100). host-api registers it on every platform it builds for; the Go core only builds the desktop settings, so the area registers it on macOS, Windows and Linux, where package msime embeds the version files.
+// 这里是 support 区域：support.app_info 返回设置所属应用的版本和发布日期，关于页展示它，update_check、反馈和诊断也会携带它（crates/host-api/src/dispatch/ext/support.rs:1-100）。Rust 在每个平台注册该入口，Go 侧覆盖桌面、Android 与 iOS，版本文件由根包统一嵌入。
 //
 // The version is the one the release workflow tags the platform with: supportBuildVersion when the build set it, as MSIME_VERSION is set while compiling host-api (support.rs:47-56, :89), else platforms/<os>/version.txt (msime.PlatformVersions, support.rs:20-45), else host-api's own crate version.
 //
@@ -65,9 +67,17 @@ func supportAppInfo(r *Request, info supportInfo) []byte {
 	return OK(info)
 }
 
-// supportPlatformVersion is PLATFORM_VERSION (support.rs:20-45) for the platform this program was built for: the content of its platforms/<os>/version.txt; false where the Go core embeds none.
+// supportPlatformVersion 读取当前构建平台的 PLATFORM_VERSION（support.rs:20-45），也就是 platforms/<os>/version.txt；没有对应嵌入文件时返回 false。
 func supportPlatformVersion() (string, bool) {
 	platform, ok := compiledPlatform()
+	if !ok {
+		switch runtime.GOOS {
+		case "android":
+			platform, ok = hostplatform.Android, true
+		case "ios":
+			platform, ok = hostplatform.IOS, true
+		}
+	}
 	if !ok {
 		return "", false
 	}

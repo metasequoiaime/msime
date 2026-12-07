@@ -31,6 +31,8 @@ var embedPlatformVersionFiles = []string{
 	"platforms/macos/version.txt",
 	"platforms/windows/version.txt",
 	"platforms/linux/version.txt",
+	"platforms/android/version.txt",
+	"platforms/ios/version.txt",
 }
 
 // embedIncludePlain matches include_str!("<path>") and include_bytes!("<path>"), with the literal path relative to the source file, across line breaks.

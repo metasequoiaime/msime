@@ -203,7 +203,7 @@ func TestPhase2FirstStatefulMethodsAndUnverifiedPlatformsStayRust(t *testing.T) 
 		}
 		for _, platform := range []string{"darwin", "linux", "windows", "android", "ios", "ohos"} {
 			want := router.Rust
-			if platform == "darwin" || platform == "linux" || (platform == "windows" || platform == "ios" || platform == "ohos") && (phase2FirstAllPureMethods[test.method] || (platform != "windows" && phase2FirstMobilePrefsMethods[test.method])) {
+			if platform == "darwin" || platform == "linux" || (platform == "windows" || platform == "ios" || platform == "ohos") && (phase2FirstAllPureMethods[test.method] || phase2FirstMobilePrefsMethods[test.method]) {
 				want = router.Go
 			}
 			if platform == "android" && (phase2FirstAndroidPureMethods[test.method] || phase2FirstAndroidPrefsMethods[test.method]) {
@@ -215,50 +215,23 @@ func TestPhase2FirstStatefulMethodsAndUnverifiedPlatformsStayRust(t *testing.T) 
 		}
 	}
 	for _, method := range []string{"recover_preferences", "repair_preferences", "restore_default_preferences", "save_preferences"} {
-		for _, platform := range []string{"darwin", "linux", "windows"} {
+		for _, platform := range []string{"darwin", "linux", "windows", "android", "ios"} {
 			if table[method].On(platform) != router.Go {
 				t.Fatal("preference maintenance route did not move to Go", method, platform)
 			}
 		}
-		for _, platform := range []string{"android", "ios"} {
-			want := router.Rust
-			if platform == "ios" && (method == "recover_preferences" || method == "repair_preferences" || method == "restore_default_preferences" || method == "save_preferences") {
-				want = router.Go
-			}
-			if table[method].On(platform) != want {
-				t.Fatal("preference maintenance route moved on an unverified platform", method, platform)
-			}
-		}
 	}
 	for _, method := range []string{"load_preferences", "try_load_preferences"} {
-		for _, platform := range []string{"darwin", "linux", "windows"} {
+		for _, platform := range []string{"darwin", "linux", "windows", "android", "ios"} {
 			if table[method].On(platform) != router.Go {
 				t.Fatal("preference load route did not move to Go", method, platform)
 			}
 		}
-		for _, platform := range []string{"android", "ios"} {
-			want := router.Rust
-			if platform == "ios" && (method == "load_preferences" || method == "try_load_preferences") {
-				want = router.Go
-			}
-			if table[method].On(platform) != want {
-				t.Fatal("preference load route has unexpected platform state", method, platform)
-			}
-		}
 	}
 	for _, method := range []string{"export_settings", "import_settings"} {
-		for _, platform := range []string{"darwin", "linux", "windows"} {
+		for _, platform := range []string{"darwin", "linux", "windows", "android", "ios"} {
 			if table[method].On(platform) != router.Go {
 				t.Fatal("settings document route did not move to Go", method, platform)
-			}
-		}
-		for _, platform := range []string{"android", "ios"} {
-			want := router.Rust
-			if platform == "ios" && (method == "export_settings" || method == "import_settings") {
-				want = router.Go
-			}
-			if table[method].On(platform) != want {
-				t.Fatal("settings document route moved on an unverified platform", method, platform)
 			}
 		}
 	}

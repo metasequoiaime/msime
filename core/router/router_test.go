@@ -133,7 +133,58 @@ func TestGeneratedTableRoutesOnlyFirstPureMethodsToGo(t *testing.T) {
 	if len(g) < 200 {
 		t.Fatalf("the generated table lists %d methods", len(g))
 	}
+	consolidatedRoutes := map[string][]string{
+		"client_agent":                            {"darwin", "linux", "windows", "android", "ios", "ohos"},
+		"custom_translation_plan":                 {"darwin", "linux", "windows", "android", "ios", "ohos"},
+		"default_preferences":                     {"darwin", "linux", "windows", "android", "ios", "ohos"},
+		"text_trackpad_options":                   {"darwin", "linux", "windows", "android", "ios", "ohos"},
+		"toggle_hotkey_chords":                    {"darwin", "linux", "windows", "android", "ios", "ohos"},
+		"touch_quick_symbols":                     {"darwin", "linux", "windows", "android", "ios", "ohos"},
+		"account":                                 {"darwin", "linux", "windows", "ios", "ohos"},
+		"account_access_token":                    {"darwin", "linux", "windows", "android", "ios"},
+		"ai_skin_plan":                            {"darwin", "linux", "windows", "android", "ios"},
+		"export_settings":                         {"darwin", "linux", "windows", "android", "ios"},
+		"helpcode_schemas":                        {"darwin", "linux", "windows", "android", "ios"},
+		"import_settings":                         {"darwin", "linux", "windows", "android", "ios"},
+		"keyboard_skin_trial":                     {"darwin", "linux", "windows", "android", "ios"},
+		"load_preferences":                        {"darwin", "linux", "windows", "android", "ios"},
+		"recover_preferences":                     {"darwin", "linux", "windows", "android", "ios"},
+		"repair_preferences":                      {"darwin", "linux", "windows", "android", "ios"},
+		"restore_default_preferences":             {"darwin", "linux", "windows", "android", "ios"},
+		"save_preferences":                        {"darwin", "linux", "windows", "android", "ios"},
+		"settings.builtin_shuangpin_table":        {"darwin", "linux", "windows", "android", "ios"},
+		"settings.validate_shuangpin_custom_profile": {"darwin", "linux", "windows", "android", "ios"},
+		"support.app_info":                        {"darwin", "linux", "windows", "android", "ios"},
+		"telemetry_begin":                         {"darwin", "linux", "windows", "android", "ios"},
+		"telemetry_clear":                         {"darwin", "linux", "windows", "android", "ios"},
+		"telemetry_consent":                       {"darwin", "linux", "windows", "android", "ios"},
+		"telemetry_end":                           {"darwin", "linux", "windows", "android", "ios"},
+		"telemetry_flush":                         {"darwin", "linux", "windows", "android", "ios"},
+		"telemetry_record_crash":                  {"darwin", "linux", "windows", "android", "ios"},
+		"try_load_preferences":                    {"darwin", "linux", "windows", "android", "ios"},
+		"vocabulary.review":                       {"darwin", "linux", "windows", "android", "ios"},
+		"vocabulary_due_count":                    {"darwin", "linux", "windows", "android", "ios"},
+		"vocabulary_review":                       {"darwin", "linux", "windows", "android", "ios"},
+		"update_check":                            {"darwin", "linux", "windows", "android"},
+		"account_cloud_clipboard":                 {"darwin", "linux", "windows", "ios"},
+		"account_chat_cancel":                     {"darwin", "windows", "android", "ios"},
+		"account_chat_stream":                     {"darwin", "windows", "android", "ios"},
+		"ai_test":                                 {"darwin", "windows", "android", "ios"},
+		"providers.ai_models":                     {"darwin", "windows", "android", "ios"},
+		"providers.ai_test":                       {"darwin", "windows", "android", "ios"},
+		"ai_models":                               {"darwin", "windows", "ios"},
+		"providers.test_api_credential":           {"darwin", "windows", "ios"},
+		"test_api_credential":                     {"darwin", "windows", "ios"},
+		"test_voice_credential":                   {"darwin", "windows", "ios"},
+		"mobile_clipboard_history":                {"android", "ios"},
+	}
 	for name, rt := range g {
+		if want, ok := consolidatedRoutes[name]; ok {
+			if rt.State != Go || strings.Join(rt.GOOS, ",") != strings.Join(want, ",") {
+				t.Errorf("%s route = %+v, want go %v", name, rt, want)
+			}
+			continue
+		}
 		if phase2IOSResourcePackInstallGoMethods[name] {
 			if rt.State != Go || len(rt.GOOS) != 5 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "android" || rt.GOOS[4] != "ios" {
 				t.Errorf("%s route = %+v", name, rt)

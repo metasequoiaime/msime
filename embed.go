@@ -13,9 +13,9 @@ var EditionsJSON []byte
 //go:embed resources/*.lock.json resources/editions/*.lock.json resources/grammar-models.catalog.json
 var ResourceLocks embed.FS
 
-// PlatformVersions holds the desktop platforms' release version files under their repository-relative paths (platforms/<platform>/version.txt), the files crates/host-api/src/dispatch/ext/support.rs:20-28 includes as PLATFORM_VERSION.
+// PlatformVersions 持有各已迁移平台的版本文件（platforms/<platform>/version.txt），对应 crates/host-api/src/dispatch/ext/support.rs:20-28 的 PLATFORM_VERSION。
 //
-//go:embed platforms/macos/version.txt platforms/windows/version.txt platforms/linux/version.txt
+//go:embed platforms/macos/version.txt platforms/windows/version.txt platforms/linux/version.txt platforms/android/version.txt platforms/ios/version.txt
 var PlatformVersions embed.FS
 
 // GoogleCallbackTemplate 与 Rust 桌面监听共用原页面；这里只嵌入资源，不承载业务判断。

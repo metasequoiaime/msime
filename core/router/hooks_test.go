@@ -239,13 +239,13 @@ func TestGeneratedTableKeepsMobileRustExceptPlatformMigrations(t *testing.T) {
 			continue
 		}
 		if name == "load_preferences" || name == "try_load_preferences" {
-			if rt.On("ios") != Go || rt.On("android") != Rust || rt.On("ohos") != Rust || rt.On("darwin") != Go || rt.On("linux") != Go || rt.On("windows") != Go {
+			if rt.On("ios") != Go || rt.On("android") != Go || rt.On("ohos") != Rust || rt.On("darwin") != Go || rt.On("linux") != Go || rt.On("windows") != Go {
 				t.Errorf("%s has unexpected load preferences routes", name)
 			}
 			continue
 		}
 		if name == "recover_preferences" || name == "repair_preferences" || name == "restore_default_preferences" || name == "save_preferences" {
-			if rt.On("ios") != Go || rt.On("android") != Rust || rt.On("ohos") != Rust || rt.On("darwin") != Go || rt.On("linux") != Go || rt.On("windows") != Go {
+			if rt.On("ios") != Go || rt.On("android") != Go || rt.On("ohos") != Rust || rt.On("darwin") != Go || rt.On("linux") != Go || rt.On("windows") != Go {
 				t.Errorf("%s has unexpected restore preferences routes", name)
 			}
 			continue
@@ -305,7 +305,7 @@ func TestGeneratedTableKeepsMobileRustExceptPlatformMigrations(t *testing.T) {
 			continue
 		}
 		if name == "default_preferences" || name == "text_trackpad_options" || name == "toggle_hotkey_chords" || name == "touch_quick_symbols" {
-			if rt.On("ios") != Go || rt.On("ohos") != Go || rt.On("android") != Go || rt.On("darwin") != Go || rt.On("linux") != Go || rt.On("windows") != Rust {
+			if rt.On("ios") != Go || rt.On("ohos") != Go || rt.On("android") != Go || rt.On("darwin") != Go || rt.On("linux") != Go || rt.On("windows") != Go {
 				t.Errorf("%s has unexpected preference routes", name)
 			}
 			continue
@@ -383,8 +383,8 @@ func TestGeneratedTableKeepsMobileRustExceptPlatformMigrations(t *testing.T) {
 			continue
 		}
 		if name == "custom_translation_plan" {
-			if rt.On("ios") != Rust || rt.On("ohos") != Go || rt.On("android") != Go || rt.On("darwin") != Go || rt.On("linux") != Go || rt.On("windows") != Go {
-				t.Errorf("%s has unexpected HarmonyOS translation-plan routes", name)
+			if rt.On("ios") != Go || rt.On("ohos") != Go || rt.On("android") != Go || rt.On("darwin") != Go || rt.On("linux") != Go || rt.On("windows") != Go {
+				t.Errorf("%s has unexpected translation-plan routes", name)
 			}
 			continue
 		}
@@ -539,7 +539,7 @@ func TestGeneratedTableKeepsMobileRustExceptPlatformMigrations(t *testing.T) {
 			continue
 		}
 		if name == "export_settings" || name == "import_settings" || name == "telemetry_consent" {
-			if rt.On("ios") != Go || rt.On("android") != Rust || rt.On("darwin") != Go || rt.On("linux") != Go || rt.On("windows") != Go {
+			if rt.On("ios") != Go || rt.On("android") != Go || rt.On("darwin") != Go || rt.On("linux") != Go || rt.On("windows") != Go {
 				t.Errorf("%s has unexpected settings document routes", name)
 			}
 			continue
@@ -677,12 +677,60 @@ func TestGeneratedTableKeepsMobileRustExceptPlatformMigrations(t *testing.T) {
 			continue
 		}
 		if name == "helpcode_schemas" {
-			if rt.On("ios") != Go || rt.On("android") != Rust {
+			if rt.On("ios") != Go || rt.On("android") != Go || rt.On("darwin") != Go || rt.On("linux") != Go || rt.On("windows") != Go {
 				t.Errorf("%s has unexpected mobile routes", name)
 			}
 			continue
 		}
-		if name == "ai_provider_catalog" || name == "ai_provider_update" || name == "ai_translation_http_request" || name == "app_theme_catalog" || name == "check_toggle_hotkey" || name == "client_agent" || name == "common_phrases" || name == "cross_commit_spacing" || name == "dictionary_collections" || name == "default_preferences" || name == "doubao_auth_headers" || name == "format_translation_gloss" || name == "host_capabilities" || name == "keyboard_skin_design" || name == "keyboard_skin_trial" || name == "language_cycle" || name == "list_font_families" || name == "markdown_to_html" || name == "migrate_android_key_layout" || name == "mobile_clipboard_history" || name == "mobile_voice_configuration" || name == "parse_ai_response" || name == "parse_ai_translation_response" || name == "parse_custom_translation_response" || name == "parse_niutrans_translation_response" || name == "parse_surface_route" || name == "parse_tencent_translation_response" || name == "personal_wordbook_drain" || name == "personal_wordbook_merge" || name == "read_aloud_text" || name == "resolve_app_theme" || name == "resolve_font_families" || name == "resolve_theme" || name == "resource_pack_cancel" || name == "resource_packs" || name == "shuangpin_key_hints" || name == "shuangpin_zero_initials" || name == "skin_catalog" || name == "text_trackpad_options" || name == "theme_catalog" || name == "toggle_hotkey_chords" || name == "touch_quick_symbols" || name == "translation_endpoint_issue" || name == "vocabulary_due_count" || name == "vocabulary_review" || name == "vocabulary.review" || name == "nine_key_shuangpin_layout" || name == "convert_to_traditional" || name == "simplified_to_traditional" || name == "voice_endpoint_issue" || name == "voice_credential_issue" || name == "voice_hotword_correct" || name == "voice_normalize_numbers" || name == "voice_punctuation" || name == "voice_provider_update" {
+		if name == "client_agent" {
+			if rt.On("ios") != Go || rt.On("android") != Go || rt.On("ohos") != Go || rt.On("darwin") != Go || rt.On("linux") != Go || rt.On("windows") != Go {
+				t.Errorf("%s has unexpected client agent routes", name)
+			}
+			continue
+		}
+		if name == "mobile_clipboard_history" {
+			if rt.On("ios") != Go || rt.On("android") != Go {
+				t.Errorf("%s has unexpected mobile clipboard routes", name)
+			}
+			continue
+		}
+		if name == "account" {
+			if rt.On("ios") != Go || rt.On("android") != Rust || rt.On("ohos") != Go || rt.On("darwin") != Go || rt.On("linux") != Go || rt.On("windows") != Go {
+				t.Errorf("%s has unexpected account routes", name)
+			}
+			continue
+		}
+		if name == "account_cloud_clipboard" {
+			if rt.On("ios") != Go || rt.On("android") != Rust || rt.On("darwin") != Go || rt.On("linux") != Go || rt.On("windows") != Go {
+				t.Errorf("%s has unexpected account cloud clipboard routes", name)
+			}
+			continue
+		}
+		if name == "update_check" {
+			if rt.On("ios") != Rust || rt.On("android") != Go || rt.On("darwin") != Go || rt.On("linux") != Go || rt.On("windows") != Go {
+				t.Errorf("%s has unexpected update check routes", name)
+			}
+			continue
+		}
+		if name == "ai_models" || name == "test_api_credential" || name == "providers.test_api_credential" || name == "test_voice_credential" {
+			if rt.On("ios") != Go || rt.On("android") != Rust || rt.On("darwin") != Go || rt.On("windows") != Go {
+				t.Errorf("%s has unexpected iOS desktop-provider routes", name)
+			}
+			continue
+		}
+		if name == "ai_test" || name == "providers.ai_test" || name == "providers.ai_models" || name == "account_chat_cancel" || name == "account_chat_stream" {
+			if rt.On("ios") != Go || rt.On("android") != Go || rt.On("darwin") != Go || rt.On("windows") != Go {
+				t.Errorf("%s has unexpected mobile provider routes", name)
+			}
+			continue
+		}
+		if name == "account_access_token" || name == "ai_skin_plan" || name == "keyboard_skin_trial" || name == "settings.builtin_shuangpin_table" || name == "settings.validate_shuangpin_custom_profile" || name == "support.app_info" || name == "telemetry_begin" || name == "telemetry_clear" || name == "telemetry_end" || name == "telemetry_flush" || name == "telemetry_record_crash" || name == "vocabulary_due_count" || name == "vocabulary_review" || name == "vocabulary.review" {
+			if rt.On("ios") != Go || rt.On("android") != Go || rt.On("darwin") != Go || rt.On("linux") != Go || rt.On("windows") != Go {
+				t.Errorf("%s has unexpected cross-platform routes", name)
+			}
+			continue
+		}
+		if name == "ai_provider_catalog" || name == "ai_provider_update" || name == "ai_translation_http_request" || name == "app_theme_catalog" || name == "check_toggle_hotkey" || name == "common_phrases" || name == "cross_commit_spacing" || name == "dictionary_collections" || name == "default_preferences" || name == "doubao_auth_headers" || name == "format_translation_gloss" || name == "host_capabilities" || name == "keyboard_skin_design" || name == "language_cycle" || name == "list_font_families" || name == "markdown_to_html" || name == "migrate_android_key_layout" || name == "mobile_voice_configuration" || name == "parse_ai_response" || name == "parse_ai_translation_response" || name == "parse_custom_translation_response" || name == "parse_niutrans_translation_response" || name == "parse_surface_route" || name == "parse_tencent_translation_response" || name == "personal_wordbook_drain" || name == "personal_wordbook_merge" || name == "read_aloud_text" || name == "resolve_app_theme" || name == "resolve_font_families" || name == "resolve_theme" || name == "resource_pack_cancel" || name == "resource_packs" || name == "shuangpin_key_hints" || name == "shuangpin_zero_initials" || name == "skin_catalog" || name == "text_trackpad_options" || name == "theme_catalog" || name == "toggle_hotkey_chords" || name == "touch_quick_symbols" || name == "translation_endpoint_issue" || name == "nine_key_shuangpin_layout" || name == "convert_to_traditional" || name == "simplified_to_traditional" || name == "voice_endpoint_issue" || name == "voice_credential_issue" || name == "voice_hotword_correct" || name == "voice_normalize_numbers" || name == "voice_punctuation" || name == "voice_provider_update" {
 			if rt.On("ios") != Rust || rt.On("android") != Go {
 				t.Errorf("%s has unexpected mobile routes", name)
 			}

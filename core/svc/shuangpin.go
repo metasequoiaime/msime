@@ -39,9 +39,6 @@ type shuangpinTableParams struct {
 }
 
 func shuangpinRegister(core *wire.Core, _ *Deps) {
-	if _, ok := compiledPlatform(); !ok {
-		return
-	}
 	Handle(core, Spec{Name: "settings.validate_shuangpin_custom_profile", Shape: wire.ShapeMulti, Args: []wire.Arg{{Name: "profile", Enc: wire.EncJSON}}}, shuangpinValidate)
 	Handle(core, Spec{Name: "settings.builtin_shuangpin_table", Shape: wire.ShapeMulti, Args: []wire.Arg{{Name: "name", Enc: wire.EncText}}}, shuangpinBuiltin)
 }
