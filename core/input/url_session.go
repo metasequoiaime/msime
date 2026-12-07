@@ -60,6 +60,34 @@ func (s *urlSession) Focus(field msimeengine.Field) (msimeengine.InputResult, er
 	return result, err
 }
 
+func (s *urlSession) Candidate(generation uint64, row uint32) (msimeengine.InputCandidate, error) {
+	view, err := s.Session.View()
+	if err != nil || view.LocalMode != msimeengine.LocalModeURL || generation != view.Generation || row >= uint32(view.CandidateCount) {
+		return s.Session.Candidate(generation, row)
+	}
+	if row == 0 {
+		return msimeengine.InputCandidate{
+			Generation: generation,
+			Row:        0,
+			Seat:       0,
+			Source:     msimeengine.SourceFallback,
+			Text:       view.Preedit,
+		}, nil
+	}
+	completions := append(inputurl.EmailCompletions(view.Preedit), inputurl.TLDCompletions(view.Preedit)...)
+	index := int(row - 1)
+	if index >= len(completions) {
+		return s.Session.Candidate(generation, row)
+	}
+	return msimeengine.InputCandidate{
+		Generation: generation,
+		Row:        row,
+		Seat:       row,
+		Source:     msimeengine.SourceFallback,
+		Text:       completions[index],
+	}, nil
+}
+
 func (s *urlSession) refresh() {
 	view, err := s.Session.View()
 	s.active = err == nil && view.LocalMode == msimeengine.LocalModeURL
