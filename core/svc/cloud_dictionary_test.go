@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -45,6 +46,41 @@ func TestCloudDictionaryNativeSnapshotWithoutEngineDoesNotUseRust(t *testing.T) 
 	}, &Deps{Rust: fallback, SessionStoreEngine: fallback}, newCloudSnapshotApplications())
 	if string(got) != `{"error":"snapshot_unavailable","ok":false}` || fallback.called("cloud_dictionary") {
 		t.Fatalf("response=%s rust=%v", got, fallback.called("cloud_dictionary"))
+	}
+}
+
+func TestCloudDictionaryDirectoryTextSnapshotUsesGo(t *testing.T) {
+	directory := t.TempDir()
+	staging := t.TempDir()
+	if err := account.NewFileSessionStorage(directory, account.NativeLayout).Save(account.SavedSession{
+		Tokens:          account.Tokens{AccessToken: strings.Repeat("a", 64), RefreshToken: strings.Repeat("b", 64), TokenType: "Bearer", ExpiresIn: 3600, User: account.User{ID: "synthetic-user"}},
+		ExpiresAtUnixMS: uint64(time.Now().Add(time.Hour).UnixMilli()),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	body, digest := syntheticCloudDictionaryBackup(7)
+	network := pluginInstallTestNetwork(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.RequestURI() != "/v1/users/me/dictionary/snapshot" || r.Header.Get("Authorization") != "Bearer "+strings.Repeat("a", 64) {
+			t.Fatalf("unexpected snapshot request: %s %s", r.Method, r.URL.RequestURI())
+		}
+		_, _ = io.WriteString(w, body)
+	})
+	native := &cloudDictionaryNativeFake{answer: []byte(`{"ok":true,"value":{"native":true}}`)}
+	fallback := &remainingRustFake{}
+	request := fmt.Appendf(nil, `{"directory":%q,"snapshot_directory":%q,"action":{"operation":"snapshot_export"}}`, directory, staging)
+	answer := cloudDictionary(&Request{Ctx: context.Background(), Method: "cloud_dictionary", Params: request}, &Deps{Network: network, CloudDictionaryEngine: native, Rust: fallback}, newCloudSnapshotApplications())
+	var envelope struct {
+		OK    bool `json:"ok"`
+		Value struct {
+			Text     string `json:"text"`
+			Filename string `json:"filename"`
+			Snapshot struct {
+				SHA256 string `json:"sha256"`
+			} `json:"snapshot"`
+		} `json:"value"`
+	}
+	if err := json.Unmarshal(answer, &envelope); err != nil || !envelope.OK || envelope.Value.Text != body || envelope.Value.Filename != "msime-dictionary-snapshot.ndjson" || envelope.Value.Snapshot.SHA256 != digest || native.calls != 0 || fallback.called("cloud_dictionary") {
+		t.Fatalf("answer=%s err=%v native_calls=%d rust=%v", answer, err, native.calls, fallback.called("cloud_dictionary"))
 	}
 }
 

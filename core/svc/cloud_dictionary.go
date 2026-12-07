@@ -139,6 +139,15 @@ func cloudDictionary(r *Request, d *Deps, snapshots *cloudSnapshotApplications) 
 	if fileRestore {
 		return cloudDictionaryRestoreFile(r, d, call, operation.Operation)
 	}
+	if operation.Operation == "snapshot_export" && call.SnapshotDir != nil {
+		return cloudDictionarySnapshotExport(r, d, call)
+	}
+	if operation.Operation == "snapshot_restore_preview" && call.SnapshotDir != nil {
+		return cloudDictionarySnapshotRestorePreview(r, d, call)
+	}
+	if operation.Operation == "snapshot_restore" && call.SnapshotDir != nil {
+		return cloudDictionarySnapshotRestore(r, d, call)
+	}
 	if d.CloudDictionaryEngine != nil && cloudDictionarySnapshotOperation(operation.Operation) {
 		return cloudDictionaryNative(r, d)
 	}
