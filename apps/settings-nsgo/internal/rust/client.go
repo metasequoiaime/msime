@@ -209,11 +209,6 @@ func gocoreOpen(ctx context.Context, graph Poster, env hostenv.Env, graphID uint
 		setup.accountName = source.AccountNameEngine()
 	}
 	if source, ok := t.(interface {
-		CommonPhrasesEngine() svc.CommonPhrasesEngine
-	}); ok {
-		setup.commonPhrases = source.CommonPhrasesEngine()
-	}
-	if source, ok := t.(interface {
 		AccountIOSSettingsEngine() svc.AccountIOSSettingsEngine
 	}); ok {
 		setup.accountIOSSettings = source.AccountIOSSettingsEngine()

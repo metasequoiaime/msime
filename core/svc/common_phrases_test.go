@@ -9,24 +9,6 @@ import (
 	"msime/core/wire"
 )
 
-type commonPhrasesNativeFake struct {
-	answer []byte
-	calls  int
-}
-
-func (f *commonPhrasesNativeFake) CommonPhrases([]byte) ([]byte, error) {
-	f.calls++
-	return f.answer, nil
-}
-
-func TestCommonPhrasesUsesNativeBoundaryWhenAvailable(t *testing.T) {
-	fake := &commonPhrasesNativeFake{answer: []byte(`{"ok":true,"value":{"native":true}}`)}
-	answer := commonPhrases(&Request{Method: "common_phrases", Params: []byte(`{"directory":"/synthetic","action":{"operation":"load"}}`)}, &Deps{CommonPhrasesEngine: fake})
-	if string(answer) != string(fake.answer) || fake.calls != 1 {
-		t.Fatalf("answer=%s calls=%d", answer, fake.calls)
-	}
-}
-
 func TestCommonPhrasesHandlerPersistsAndReportsStableErrors(t *testing.T) {
 	directory := t.TempDir()
 	callRaw := func(params map[string]any) map[string]any {
@@ -79,7 +61,7 @@ func TestCommonPhrasesHandlerPersistsAndReportsStableErrors(t *testing.T) {
 func TestCommonPhrasesMethodDescriptionIsRegistered(t *testing.T) {
 	core := wire.New(wire.Options{})
 	defer core.Close()
-	commonPhrasesRegister(core, &Deps{})
+	commonPhrasesRegister(core, nil)
 	method, ok := core.Lookup("common_phrases")
 	if !ok || method.Shape != wire.ShapeBuf || len(method.Args) != 1 || method.Args[0].Enc != wire.EncJSON {
 		t.Fatalf("method = %#v, found=%v", method, ok)

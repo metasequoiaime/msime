@@ -347,29 +347,6 @@ func (e cgoAccountNameEngine) AccountName(request []byte) ([]byte, error) {
 	return C.GoBytes(unsafe.Pointer(out), C.int(C.strlen(out))), nil
 }
 
-// CommonPhrasesEngine 让 Go 常用语路由复用 iOS 宿主的原生存储边界。
-func (t *cgoTransport) CommonPhrasesEngine() svc.CommonPhrasesEngine {
-	return cgoCommonPhrasesEngine{transport: t}
-}
-
-type cgoCommonPhrasesEngine struct{ transport *cgoTransport }
-
-var _ svc.CommonPhrasesEngine = cgoCommonPhrasesEngine{}
-
-func (e cgoCommonPhrasesEngine) CommonPhrases(request []byte) ([]byte, error) {
-	if e.transport.closed.Load() {
-		return nil, ErrClosed
-	}
-	requestPointer := C.CBytes(request)
-	defer C.free(requestPointer)
-	out := C.msime_client_common_phrases((*C.uint8_t)(requestPointer), C.size_t(len(request)))
-	if out == nil {
-		return nil, errors.New("rust: msime_client_common_phrases returned a null envelope")
-	}
-	defer C.msime_client_string_free(out)
-	return C.GoBytes(unsafe.Pointer(out), C.int(C.strlen(out))), nil
-}
-
 // AccountIOSSettingsEngine 让 Go 设置同步路由复用 iOS 宿主的原生映射边界。
 func (t *cgoTransport) AccountIOSSettingsEngine() svc.AccountIOSSettingsEngine {
 	return cgoAccountIOSSettingsEngine{transport: t}
