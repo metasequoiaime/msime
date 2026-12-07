@@ -777,7 +777,9 @@ jobs:
         with:
           name: msime-input-probe-arm64-${{ matrix.edition }}-${{ needs.release.outputs.version }}
           path: probe
-      - name: Start the installed Server and type through the TIP
+      # 探针固定输入中文「NIHAO」并断言「你好」。日文、越南文和藏文版本没有中文输入方案，安装/注册验收仍在上一 job 完成，这条中文输入验收只对三种中文版本运行。
+      - name: Start the installed Server and type through the Chinese TIP
+        if: ${{ matrix.edition == 'full' || matrix.edition == 'pinyin' || matrix.edition == 'wubi' }}
         shell: pwsh
         env: {VERSION: "${{ needs.release.outputs.version }}", EDITION: "${{ matrix.edition }}"}
         run: |
