@@ -26,6 +26,6 @@ Status: implemented
 
 ## iOS 宿主接线
 
-iOS 将 `personal_dictionary_request` 也切到 Go 路由，但不复用桌面的 `PersonalDictionaryEngine` 子集。`cgoTransport` 注入完整 `PersonalDictionaryRequestEngine`，把原始请求交给 `msime_client_personal_dictionary_request`，由 Rust Engine 继续拥有移动端队列、快照、学习记录和跨进程状态。Go 只负责路由边界，不重建这些文件语义。`personal_dictionary_sync` 及其他平台保持原路由。
+iOS 将 `personal_dictionary_request` 接到 Go 路由。`cgoTransport` 仍注入完整 `PersonalDictionaryRequestEngine`，作为列表、编辑、重置、同步队列、快照和其他未迁移动作的原生回退。个人词库导入队列、队列编辑、文本导入、失败重试、失败清除、导出和更新状态等已经由 Go 持有的操作先在 Go 路由执行，不再经过 `msime_client_personal_dictionary_request`。Go 不重建 Engine 的词库文件、维护租约或移动端快照语义。`personal_dictionary_sync` 及其他平台保持原路由。
 
 新增的 iOS 路由保留 `MSIME_CORE_ROUTE=personal_dictionary_request=rust` 回退。iOS 宿主链接测试因本机没有 `libmsime_host_api.a` 未运行，不能据此声称真机或模拟器验证完成。

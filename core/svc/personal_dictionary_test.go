@@ -330,9 +330,10 @@ func TestPersonalDictionaryFailureActionsUseGoQueue(t *testing.T) {
 		t.Fatal(err)
 	}
 	fallback := &personalDictionaryRustRecorder{}
+	native := &personalDictionaryRequestEngineFake{answer: []byte(`{"ok":true,"value":{"from":"native"}}`)}
 	c := wire.New(wire.Options{})
 	defer c.Close()
-	personalDictionaryRegister(c, &Deps{Rust: fallback})
+	personalDictionaryRegister(c, &Deps{Rust: fallback, PersonalDictionaryRequestEngine: native})
 	options := `{"resources":"/r","user_data":"/u","cache":"/c","dictionaries":"/d","preferences_directory":"` + directory + `"}`
 	for _, operation := range []string{"retry", "dismiss_failure"} {
 		raw, callErr := c.Call(context.Background(), "personal_dictionary_request", []byte(`{"options":`+options+`,"action":{"operation":"`+operation+`","request_id":"synthetic-request"}}`))
@@ -340,8 +341,8 @@ func TestPersonalDictionaryFailureActionsUseGoQueue(t *testing.T) {
 		if operation == "dismiss_failure" {
 			want = `{"ok":true,"value":{"pending_count":0}}`
 		}
-		if callErr != nil || fallback.called || string(raw) != want {
-			t.Fatalf("%s response=%s err=%v rust=%v", operation, raw, callErr, fallback.called)
+		if callErr != nil || fallback.called || native.calls != 0 || string(raw) != want {
+			t.Fatalf("%s response=%s err=%v rust=%v native_calls=%d", operation, raw, callErr, fallback.called, native.calls)
 		}
 		if operation == "retry" {
 			state, err := store.Read()
@@ -397,14 +398,15 @@ func TestPersonalDictionaryExportUsesGoQueueSnapshot(t *testing.T) {
 func TestPersonalDictionaryImportPersonalUsesGoQueueForCanonicalEntries(t *testing.T) {
 	directory := t.TempDir()
 	fallback := &personalDictionaryRustRecorder{}
+	native := &personalDictionaryRequestEngineFake{answer: []byte(`{"ok":true,"value":{"from":"native"}}`)}
 	c := wire.New(wire.Options{})
 	defer c.Close()
-	personalDictionaryRegister(c, &Deps{Rust: fallback})
+	personalDictionaryRegister(c, &Deps{Rust: fallback, PersonalDictionaryRequestEngine: native})
 	options := `{"resources":"/r","user_data":"/u","cache":"/c","dictionaries":"/d","preferences_directory":"` + directory + `"}`
 	file := `{"format":"msime-personal-dictionary","version":1,"entries":[{"kind":"pinyin","key":"ni'hao","value":"你好","weight":100},{"kind":"english","key":"ime","value":"输入法","weight":2}]}`
 	raw, err := c.Call(context.Background(), "personal_dictionary_request", []byte(`{"options":`+options+`,"action":{"operation":"import_personal","text":`+strconv.Quote(file)+`,"request_id":"synthetic-import"}}`))
-	if err != nil || fallback.called || string(raw) != `{"ok":true,"value":{"pending_count":2,"queued":true}}` {
-		t.Fatalf("response=%s err=%v rust=%v", raw, err, fallback.called)
+	if err != nil || fallback.called || native.calls != 0 || string(raw) != `{"ok":true,"value":{"pending_count":2,"queued":true}}` {
+		t.Fatalf("response=%s err=%v rust=%v native_calls=%d", raw, err, fallback.called, native.calls)
 	}
 	state, err := personal.New(filepath.Join(directory, "PersonalDictionary")).Read()
 	if err != nil || len(state.Requests) != 2 || state.Requests[0].Status != "pending" {

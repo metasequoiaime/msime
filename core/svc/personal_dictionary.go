@@ -321,20 +321,13 @@ func personalDictionaryRequestCall(r *Request, d *Deps) []byte {
 	if len(r.Params) == 0 || len(r.Params) > personalDictionaryRequestLimit {
 		return Err("invalid dictionary buffer", nil)
 	}
-	if d.PersonalDictionaryRequestEngine != nil {
-		answer, err := d.PersonalDictionaryRequestEngine.PersonalDictionaryRequest(r.Params)
-		if err != nil {
-			return Err("engine_unavailable", nil)
-		}
-		return answer
-	}
 	var request personalDictionaryRequest
 	if sjson.Unmarshal(r.Params, &request) != nil || len(request.Action) == 0 {
-		return Err("invalid dictionary buffer", nil)
+		return personalDictionaryNativeRequest(r, d)
 	}
 	var operation personalDictionaryAction
 	if json.Unmarshal(request.Action, &operation) != nil {
-		return Err("invalid dictionary buffer", nil)
+		return personalDictionaryNativeRequest(r, d)
 	}
 	var envelope struct {
 		Options json.RawMessage `json:"options"`
@@ -351,21 +344,34 @@ func personalDictionaryRequestCall(r *Request, d *Deps) []byte {
 				return raw
 			}
 		}
+		return personalDictionaryNativeRequest(r, d)
 	}
 	if operation.Operation == "import_personal" && request.Options.PreferencesDirectory != "" && pathtrust.IsAbs(request.Options.PreferencesDirectory) {
 		if raw, handled := personalDictionaryImportPersonalGo(request); handled {
 			return raw
 		}
+		return personalDictionaryNativeRequest(r, d)
 	}
 	if operation.Operation == "queue_edit" && request.Options.PreferencesDirectory != "" && pathtrust.IsAbs(request.Options.PreferencesDirectory) {
 		if raw, handled := personalDictionaryQueueEditGo(request); handled {
 			return raw
 		}
+		return personalDictionaryNativeRequest(r, d)
 	}
 	if operation.Operation == "import" && request.Options.PreferencesDirectory != "" && pathtrust.IsAbs(request.Options.PreferencesDirectory) {
 		if raw, handled := personalDictionaryImportTextGo(request); handled {
 			return raw
 		}
+		return personalDictionaryNativeRequest(r, d)
+	}
+	if (operation.Operation == "import_personal" || operation.Operation == "queue_edit" || operation.Operation == "import") && (request.Options.PreferencesDirectory == "" || !pathtrust.IsAbs(request.Options.PreferencesDirectory)) {
+		return personalDictionaryNativeRequest(r, d)
+	}
+	if (operation.Operation == "retry" || operation.Operation == "dismiss_failure" || operation.Operation == "export") && (request.Options.Resources == "" || request.Options.UserData == "" || request.Options.Cache == "" || request.Options.Dictionaries == "" || request.Options.PreferencesDirectory == "" || !pathtrust.IsAbs(request.Options.PreferencesDirectory)) {
+		return personalDictionaryNativeRequest(r, d)
+	}
+	if !personalDictionaryGoOwnedOperation(operation.Operation) {
+		return personalDictionaryNativeRequest(r, d)
 	}
 	if operation.Operation == "learning_count" {
 		if d.DictionaryLearningCountEngine == nil {
@@ -561,8 +567,28 @@ func personalDictionaryRequestCall(r *Request, d *Deps) []byte {
 		result["collections_requeued"] = queued
 		return OK(result)
 	default:
+		return personalDictionaryNativeRequest(r, d)
+	}
+}
+
+func personalDictionaryGoOwnedOperation(operation string) bool {
+	switch operation {
+	case "updates", "import_personal", "queue_edit", "import", "retry", "dismiss_failure", "export":
+		return true
+	default:
+		return false
+	}
+}
+
+func personalDictionaryNativeRequest(r *Request, d *Deps) []byte {
+	if d.PersonalDictionaryRequestEngine == nil {
 		return Err("invalid dictionary buffer", nil)
 	}
+	answer, err := d.PersonalDictionaryRequestEngine.PersonalDictionaryRequest(r.Params)
+	if err != nil {
+		return Err("engine_unavailable", nil)
+	}
+	return answer
 }
 
 func personalDictionaryImportTextGo(request personalDictionaryRequest) ([]byte, bool) {
