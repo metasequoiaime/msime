@@ -30,6 +30,22 @@ func TestAccountInvalidPurposeDoesNotUseRust(t *testing.T) {
 	}
 }
 
+func TestAccountKnownOperationsDoNotUseRustWithoutNetwork(t *testing.T) {
+	for operation := range accountKnownOperations {
+		t.Run(operation, func(t *testing.T) {
+			fallback := &accountRustRecorder{}
+			raw := accountRequestCall(&Request{
+				Ctx:    context.Background(),
+				Method: "account",
+				Params: []byte(`{"directory":"/synthetic","action":{"operation":"` + operation + `"}}`),
+			}, &Deps{Rust: fallback})
+			if fallback.called {
+				t.Fatalf("operation reached Rust: %s", raw)
+			}
+		})
+	}
+}
+
 func TestAccountSessionAdoptUsesGo(t *testing.T) {
 	fallback := &accountRustRecorder{}
 	directory := t.TempDir()
