@@ -6,12 +6,28 @@ import (
 	"encoding/json"
 
 	"msime/core/input/quickphrase"
+	msimeengine "msime/engine-go"
 )
 
 // NewQuickPhraseSession 在输入会话外接入快捷短语表 owner。
 func NewQuickPhraseSession(session Session) Session { return &quickPhraseSession{Session: session} }
 
 type quickPhraseSession struct{ Session }
+
+func (s *quickPhraseSession) Candidate(generation uint64, row uint32) (msimeengine.InputCandidate, error) {
+	view, err := s.Session.View()
+	if err != nil || generation != view.Generation || row >= view.CandidateCount || view.LocalMode != msimeengine.LocalModeQuickPhrase {
+		return s.Session.Candidate(generation, row)
+	}
+	raw, err := s.Session.CandidatesJSON(0, 0)
+	if err != nil {
+		return s.Session.Candidate(generation, row)
+	}
+	if candidate, ok := readSessionCandidate(raw, generation, row); ok {
+		return candidate, nil
+	}
+	return s.Session.Candidate(generation, row)
+}
 
 func (s *quickPhraseSession) SetTables(document []byte) error {
 	return s.Session.SetTables(PrepareQuickPhraseTables(document))
