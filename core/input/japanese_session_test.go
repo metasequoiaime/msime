@@ -11,9 +11,10 @@ import (
 
 type japaneseSessionFake struct {
 	*fakeSession
-	view       msimeengine.InputView
-	candidates json.RawMessage
-	delegated  bool
+	view          msimeengine.InputView
+	candidates    json.RawMessage
+	delegated     bool
+	delegatedJSON bool
 }
 
 func (s *japaneseSessionFake) View() (msimeengine.InputView, error) { return s.view, nil }
@@ -22,6 +23,7 @@ func (s *japaneseSessionFake) Candidate(uint64, uint32) (msimeengine.InputCandid
 	return msimeengine.InputCandidate{Text: "delegated"}, nil
 }
 func (s *japaneseSessionFake) CandidatesJSON(uint32, uint32) (json.RawMessage, error) {
+	s.delegatedJSON = true
 	return s.candidates, nil
 }
 
@@ -55,6 +57,40 @@ func TestJapaneseSessionDelegatesOtherModesAndBadSnapshots(t *testing.T) {
 		if err != nil || candidate.Text != "delegated" || !base.delegated {
 			t.Fatalf("mode %d candidate = %#v, err = %v, delegated = %v", mode, candidate, err, base.delegated)
 		}
+	}
+}
+
+func TestJapaneseSessionProjectsCandidateSnapshotRange(t *testing.T) {
+	base := &japaneseSessionFake{
+		fakeSession: &fakeSession{},
+		view:        msimeengine.InputView{Generation: 9, LocalMode: msimeengine.LocalModeTemporaryJapanese, CandidateCount: 2, Highlighted: 1},
+		candidates:  json.RawMessage(`{"generation":9,"candidates":[{"id":{"index":2},"text":"かな","source":7},{"id":{"index":6},"text":"仮名","source":7}]}`),
+	}
+	rows, err := NewJapaneseSession(base).CandidatesJSON(1, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var snapshot sessionCandidateSnapshot
+	if err := json.Unmarshal(rows, &snapshot); err != nil {
+		t.Fatal(err)
+	}
+	if snapshot.Generation != 9 || len(snapshot.Candidates) != 1 || snapshot.Candidates[0].ID.Index != 6 || !snapshot.Candidates[0].Highlighted {
+		t.Fatalf("snapshot = %#v", snapshot)
+	}
+}
+
+func TestJapaneseSessionDelegatesMismatchedCandidateCount(t *testing.T) {
+	base := &japaneseSessionFake{
+		fakeSession: &fakeSession{},
+		view:        msimeengine.InputView{Generation: 9, LocalMode: msimeengine.LocalModeTemporaryJapanese, CandidateCount: 2},
+		candidates:  json.RawMessage(`{"generation":9,"candidates":[{"id":{"index":2},"text":"かな","source":7}]}`),
+	}
+	_, err := NewJapaneseSession(base).CandidatesJSON(0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !base.delegatedJSON {
+		t.Fatal("candidates snapshot was not delegated")
 	}
 }
 
