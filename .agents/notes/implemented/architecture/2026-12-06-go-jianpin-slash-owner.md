@@ -8,7 +8,7 @@ Status: implemented
 
 ## Decision
 
-新增 `core/input/jianpin`，提供 `Conditions.Ready`、`Enter`、`LocalState.EscapeReady` 和 `Revert`。`core/input/jianpin_session.go` 在生产会话的 `/` 事件前调用同一门禁，并在底层模式切换后同步最小状态快照。实现保留双拼、模式开关、最少三个小写 ASCII 字符、中文标点、辅助码冲突、候选滑行、光标和编辑状态等门槛。候选查询、学习、提交链和 runtime 高亮仍由上层负责。
+新增 `core/input/jianpin`，提供 `Conditions.Ready`、`Enter`、`LocalState.EscapeReady` 和 `Revert`。`core/input/jianpin_session.go` 在生产会话的 `Shift+J` 和 `/` 事件前调用 Go 门禁，并在底层模式切换后同步最小状态快照。实现保留双拼、模式开关、最少三个小写 ASCII 字符、中文标点、辅助码冲突、候选滑行、光标和编辑状态等门槛。候选查询、学习、提交链和 runtime 高亮仍由上层负责。
 
 ## Alternatives considered
 
@@ -18,4 +18,4 @@ Status: implemented
 
 ## Consequences
 
-Go 会话现在在底层输入前执行后置简拼门禁，检测到其它功能已发布 `/` 时仍交给底层，门禁关闭时把未接管的输入交还宿主。候选高亮恢复和真实动态库 golden 接线仍未完成。
+Go 会话现在在底层输入前执行后置简拼和 `Shift+J` 入口门禁，检测到其它功能已发布 `/` 时仍交给底层，门禁关闭时把未接管的输入交还宿主。候选高亮恢复和真实动态库 golden 接线仍未完成。

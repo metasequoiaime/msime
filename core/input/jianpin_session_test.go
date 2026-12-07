@@ -124,3 +124,23 @@ func TestJianpinSessionIgnoresOtherKeys(t *testing.T) {
 		t.Fatalf("other key delegated = %#v", base.keys)
 	}
 }
+
+func TestJianpinSessionDelegatesEnabledShiftEntry(t *testing.T) {
+	base := &jianpinSessionFake{fakeSession: &fakeSession{}, view: msimeengine.InputView{Flags: msimeengine.ViewFocused, Scheme: msimeengine.SchemeShuangpin}}
+	session := NewJianpinSession(base, []byte(`{"preferences":{"local_modes":{"super_jianpin":true,"shift_letter_entry":true}}}`))
+	if _, err := session.Key(msimeengine.KeyEvent{Kind: msimeengine.InputKeyChar, Codepoint: 'J', Modifiers: msimeengine.InputKeyShift}); err != nil {
+		t.Fatal(err)
+	}
+	if len(base.keys) != 1 {
+		t.Fatalf("entry calls = %d", len(base.keys))
+	}
+}
+
+func TestJianpinSessionBlocksDisabledShiftEntry(t *testing.T) {
+	base := &jianpinSessionFake{fakeSession: &fakeSession{}, view: msimeengine.InputView{Flags: msimeengine.ViewFocused, Scheme: msimeengine.SchemeShuangpin}}
+	session := NewJianpinSession(base, []byte(`{"preferences":{"local_modes":{"super_jianpin":false,"shift_letter_entry":true}}}`))
+	result, err := session.Key(msimeengine.KeyEvent{Kind: msimeengine.InputKeyChar, Codepoint: 'J', Modifiers: msimeengine.InputKeyShift})
+	if err != nil || result.Flags != msimeengine.InputAllowsFallback || len(base.keys) != 0 {
+		t.Fatalf("disabled entry = %#v, keys = %d, err = %v", result, len(base.keys), err)
+	}
+}

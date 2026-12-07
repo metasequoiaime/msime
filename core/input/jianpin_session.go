@@ -18,9 +18,10 @@ func NewJianpinSession(session Session, hostJSON []byte) Session {
 
 type jianpinSession struct {
 	Session
-	preferences jianpinPreferences
-	state       jianpin.LocalState
-	tracking    bool
+	preferences          jianpinPreferences
+	state                jianpin.LocalState
+	tracking             bool
+	uppercasePassthrough bool
 }
 
 type jianpinPreferences struct {
@@ -32,6 +33,7 @@ type jianpinPreferences struct {
 	directHelpcodeSlash bool
 	triggerSlash        bool
 	enumerationSlash    bool
+	shiftEntry          bool
 }
 
 func (s *jianpinSession) Reload(document []byte) error {
@@ -47,6 +49,9 @@ func (s *jianpinSession) Key(event msimeengine.KeyEvent) (msimeengine.InputResul
 	view, err := s.Session.View()
 	if err != nil {
 		return msimeengine.InputResult{}, err
+	}
+	if result, handled := s.trySuperJianpinEntry(event, view); handled {
+		return result, nil
 	}
 
 	if isJianpinSlash(event) {
@@ -71,6 +76,34 @@ func (s *jianpinSession) Key(event msimeengine.KeyEvent) (msimeengine.InputResul
 		s.syncState()
 	}
 	return result, err
+}
+
+func (s *jianpinSession) trySuperJianpinEntry(event msimeengine.KeyEvent, view msimeengine.InputView) (msimeengine.InputResult, bool) {
+	if event.Kind != msimeengine.InputKeyChar || event.Press&msimeengine.PressRepeat != 0 {
+		if event.Codepoint < 'A' || event.Codepoint > 'Z' {
+			s.uppercasePassthrough = false
+		}
+		return msimeengine.InputResult{}, false
+	}
+	if event.Modifiers != msimeengine.InputKeyShift || event.Codepoint < 'A' || event.Codepoint > 'Z' {
+		s.uppercasePassthrough = false
+		return msimeengine.InputResult{}, false
+	}
+	if s.uppercasePassthrough {
+		return msimeengine.InputResult{Flags: msimeengine.InputAllowsFallback}, true
+	}
+	if event.Codepoint != 'J' || !s.preferences.superJianpin || !s.preferences.shiftEntry {
+		s.uppercasePassthrough = true
+		return msimeengine.InputResult{Flags: msimeengine.InputAllowsFallback}, true
+	}
+	if view.LocalMode != msimeengine.LocalModeNone || view.Preedit != "" || view.EditingText != "" || view.Conversion != "" || view.Flags&msimeengine.ViewDedicatedEnglish != 0 || (view.Scheme != msimeengine.SchemeQuanpin && view.Scheme != msimeengine.SchemeShuangpin) {
+		return msimeengine.InputResult{}, false
+	}
+	result, err := s.Session.Key(event)
+	if err == nil {
+		s.uppercasePassthrough = false
+	}
+	return result, true
 }
 
 func (s *jianpinSession) SetMode(mode msimeengine.InputMode, value int64) (int64, error) {
@@ -172,7 +205,7 @@ func jianpinFallback(view msimeengine.InputView) msimeengine.InputResult {
 }
 
 func parseJianpinPreferences(document []byte) jianpinPreferences {
-	p := jianpinPreferences{superJianpin: true, superJianpinSlash: true, chinesePunct: true}
+	p := jianpinPreferences{superJianpin: true, superJianpinSlash: true, chinesePunct: true, shiftEntry: true}
 	var envelope struct {
 		Preferences map[string]json.RawMessage `json:"preferences"`
 	}
@@ -210,6 +243,9 @@ func parseJianpinPreferences(document []byte) jianpinPreferences {
 			}
 			if value, ok := modes["super_jianpin_slash"]; ok {
 				_ = json.Unmarshal(value, &p.superJianpinSlash)
+			}
+			if value, ok := modes["shift_letter_entry"]; ok {
+				_ = json.Unmarshal(value, &p.shiftEntry)
 			}
 		}
 	}
