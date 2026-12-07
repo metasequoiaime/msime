@@ -3,6 +3,8 @@
 package msimeengine
 
 import (
+	"encoding/json"
+	"path/filepath"
 	"runtime"
 	"unsafe"
 )
@@ -22,6 +24,9 @@ var emojiCatalogGroup = registerGroup(&group{
 
 // EmojiCatalog 读取 Engine 资源目录中的本地表情、颜文字和符号目录。
 func (l *Library) EmojiCatalog(query, resources []byte) ([]byte, error) {
+	if result, handled, err := emojiCatalogBoundary(query, resources); handled {
+		return result, err
+	}
 	table, err := groupTable[*emojiCatalogFunctions](l, emojiCatalogGroup, "msime_engine_emoji_catalog")
 	if err != nil {
 		return nil, err
@@ -36,6 +41,46 @@ func (l *Library) EmojiCatalog(query, resources []byte) ([]byte, error) {
 		return nil, err
 	}
 	return []byte(l.takeString(out)), nil
+}
+
+type emojiCatalogRequest struct {
+	Search                 string `json:"search"`
+	Category               string `json:"category"`
+	Limit                  *uint8 `json:"limit"`
+	Offset                 uint64 `json:"offset"`
+	Group                  string `json:"group"`
+	ListGroups             bool   `json:"list_groups"`
+	ListSymbolGroups       bool   `json:"list_symbol_groups"`
+	Parent                 string `json:"parent"`
+	Cursor                 bool   `json:"cursor"`
+	ListPluginSymbolGroups bool   `json:"list_plugin_symbol_groups"`
+}
+
+func emojiCatalogBoundary(query, resources []byte) ([]byte, bool, error) {
+	if query == nil || resources == nil {
+		return nil, false, nil
+	}
+	if len(query) > 16_384 || len(resources) > 4_096 || !filepath.IsAbs(string(resources)) {
+		return nil, false, nil
+	}
+	var input emojiCatalogRequest
+	if err := json.Unmarshal(query, &input); err != nil {
+		return nil, false, nil
+	}
+	limit := uint8(48)
+	if input.Limit != nil {
+		limit = *input.Limit
+	}
+	if limit == 0 {
+		return nil, false, nil
+	}
+	if input.ListPluginSymbolGroups {
+		return nil, true, &Error{Function: "msime_engine_emoji_catalog", Status: StatusUnsupported, Message: "plugin symbol groups belong to the host"}
+	}
+	if input.Parent != "" && input.Category != "symbols" {
+		return nil, false, nil
+	}
+	return nil, false, nil
 }
 
 func bytesData(value []byte) *byte {
