@@ -37,13 +37,6 @@ func dictionaryImportEntries(r *Request, d *Deps) []byte {
 	if len(request) > dictionaryImportRequestLimit || len(resources) > dictionaryImportResourcesLimit {
 		return Err("invalid dictionary buffer", nil)
 	}
-	if d.DictionaryImportEntriesEngine != nil {
-		answer, err := d.DictionaryImportEntriesEngine.DictionaryImportEntries(request, []byte(resources))
-		if err != nil {
-			return Err("engine_unavailable", nil)
-		}
-		return answer
-	}
 	var input dictionaryImportRequest
 	if err := json.Unmarshal(request, &input); err != nil {
 		return Err("invalid dictionary import", nil)

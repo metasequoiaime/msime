@@ -60,8 +60,6 @@ type Deps struct {
 	SessionStoreEngine any
 	// DictionaryHansEngine 提供 Engine 的只读汉字导入拼音预览。
 	DictionaryHansEngine DictionaryHansEngine
-	// DictionaryImportEntriesEngine 提供移动宿主的词库导入预览 ABI。
-	DictionaryImportEntriesEngine DictionaryImportEntriesEngine
 	// UserWordsMirrorEngine 提供移动宿主的个人词条镜像 ABI。
 	UserWordsMirrorEngine UserWordsMirrorEngine
 	// CloudDictionaryEngine 提供移动宿主的云词库原生边界 ABI。
@@ -217,11 +215,6 @@ type SessionStoreEngine interface {
 // DictionaryHansEngine 是汉字导入拼音预览的 Engine 边界。
 type DictionaryHansEngine interface {
 	DictionaryHansEntries(text []byte, resources string) (json.RawMessage, error)
-}
-
-// DictionaryImportEntriesEngine 是宿主对完整导入预览请求的窄 ABI。
-type DictionaryImportEntriesEngine interface {
-	DictionaryImportEntries(request, resources []byte) ([]byte, error)
 }
 
 // UserWordsMirrorEngine 是宿主对个人词条镜像请求的窄 ABI。
