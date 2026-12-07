@@ -5,9 +5,9 @@ import android.view.MotionEvent;
 import android.widget.Button;
 
 /**
- * 十四／十八键的分词键上滑放下网格辅助码的分隔符（{@link GridHelpcodePolicy}）。
+ * 十四／十八键的分词键点按或上滑放下网格辅助码的分隔符（{@link GridHelpcodePolicy}）。
  *
- * <p>这次组字不能用网格辅助码（`grid_helpcode_available` 为假）或还没滑过阈值时，整次触摸照常交给按钮：点按仍是分词或打开符号面板。滑过阈值的那一刻给按钮补一个 CANCEL，它就不再点按；松手时放下分隔符，引擎收下了才与按钮的点按一样算一次按键、给一次按键反馈。
+ * <p>输入两码后，点按直接放下分隔符；只有一码或没有组字时仍把点击交给按钮，照常分词或打开符号面板。上滑过阈值时给按钮补一个 CANCEL，它就不再点按；松手时放下分隔符，引擎收下了才与按钮的点按一样算一次按键、给一次按键反馈。
  */
 final class ImeGridHelpcodeEntry {
     private ImeGridHelpcodeEntry() {}
@@ -37,14 +37,19 @@ final class ImeGridHelpcodeEntry {
                     return true;
                 }
                 case MotionEvent.ACTION_UP -> {
-                    if (!entering[0]) return false;
-                    entering[0] = false;
-                    // 上滑和松手之间组字可能已经变了（光标移进组码、被别的更新上屏）；引擎不收时不给反馈、不计键。
-                    if (s.gridHelpcode(GridHelpcodePolicy.BEGIN, (char) 0)) {
-                        s.imeKeyFeedback.playFeedback(key);
-                        s.countKey(key);
+                    if (entering[0]) {
+                        entering[0] = false;
+                        // 上滑和松手之间组字可能已经变了（光标移进组码、被别的更新上屏）；引擎不收时不给反馈、不计键。
+                        return begin(s, key);
                     }
-                    return true;
+                    if (GridHelpcodePolicy.tapBeginsHelpcode(
+                            s.displayedTouchLayout(s.view) == KeyboardLayout.EIGHTEEN_KEY_LAYOUT,
+                            available(s),
+                            InputViewValuePolicy.editingText(s.view),
+                            InputViewValuePolicy.textOr(s.view, "grid_helpcode_display", ""))) {
+                        return begin(s, key);
+                    }
+                    return false;
                 }
                 case MotionEvent.ACTION_CANCEL -> {
                     boolean consumed = entering[0];
@@ -56,6 +61,13 @@ final class ImeGridHelpcodeEntry {
                 }
             }
         });
+    }
+
+    private static boolean begin(MSIMEInputService s, Button key) {
+        if (!s.gridHelpcode(GridHelpcodePolicy.BEGIN, (char) 0)) return false;
+        s.imeKeyFeedback.playFeedback(key);
+        s.countKey(key);
+        return true;
     }
 
     /** 视图说这次组字能用网格辅助码。 */
