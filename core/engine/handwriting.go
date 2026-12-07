@@ -1,8 +1,6 @@
 package engine
 
-import (
-	"encoding/json"
-)
+import "msime/core/handwriting"
 
 // HandwritingPoint 是 420×420 画布上的一个笔画点。
 type HandwritingPoint struct {
@@ -12,21 +10,13 @@ type HandwritingPoint struct {
 
 // HandwritingLocal 对一个分格后的笔画单元执行 Engine 识别。
 func (engine *Engine) HandwritingLocal(model string, strokes [][]HandwritingPoint) ([]string, error) {
-	request, err := json.Marshal(struct {
-		Strokes [][]HandwritingPoint `json:"strokes"`
-	}{strokes})
-	if err != nil {
-		return nil, err
+	_ = engine
+	converted := make([][]handwriting.Point, len(strokes))
+	for i, stroke := range strokes {
+		converted[i] = make([]handwriting.Point, len(stroke))
+		for j, point := range stroke {
+			converted[i][j] = handwriting.Point{X: point.X, Y: point.Y}
+		}
 	}
-	value, err := engine.library.HandwritingLocal(request, model)
-	if err != nil {
-		return nil, err
-	}
-	var response struct {
-		Candidates []string `json:"candidates"`
-	}
-	if err := json.Unmarshal(value, &response); err != nil {
-		return nil, err
-	}
-	return response.Candidates, nil
+	return handwriting.Recognize(model, converted, 420, 420)
 }
