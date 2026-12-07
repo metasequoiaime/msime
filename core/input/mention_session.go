@@ -10,7 +10,7 @@ import (
 	msimeengine "msime/engine-go"
 )
 
-// mentionSession 接管没有内置地点目录的 @ 模式名单候选，地点和状态仍由底层会话维护。
+// mentionSession 接管 @ 模式的名单和内置地点候选，状态仍由底层会话维护。
 type mentionSession struct {
 	Session
 	mu      sync.Mutex
@@ -46,10 +46,7 @@ func (s *mentionSession) Candidate(generation uint64, row uint32) (msimeengine.I
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.places {
-		return s.Session.Candidate(generation, row)
-	}
-	results := mention.Query(code[1:], s.entries)
+	results := mention.QueryWithPlaces(code[1:], s.entries, s.places)
 	if int(row) >= len(results) {
 		return s.Session.Candidate(generation, row)
 	}
@@ -61,6 +58,7 @@ func (s *mentionSession) Candidate(generation uint64, row uint32) (msimeengine.I
 		Source:     msimeengine.Source(result.Source),
 		Text:       result.Text,
 		Code:       result.Code,
+		Annotation: result.Annotation,
 	}, nil
 }
 

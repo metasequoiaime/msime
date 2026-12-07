@@ -47,17 +47,17 @@ func TestMentionSessionGeneratesNameCandidate(t *testing.T) {
 	}
 }
 
-func TestMentionSessionDelegatesPlacesStaleAndUnknownRows(t *testing.T) {
+func TestMentionSessionGeneratesPlacesAndDelegatesStaleAndUnknownRows(t *testing.T) {
 	base := &mentionSessionFake{
 		fakeSession:  &fakeSession{},
 		candidate:    msimeengine.InputCandidate{Text: "delegated"},
 		candidateErr: errors.New("delegated error"),
-		view:         msimeengine.InputView{Generation: 7, LocalMode: msimeengine.LocalModeMention, EditingText: "@zs", CandidateCount: 1},
+		view:         msimeengine.InputView{Generation: 7, LocalMode: msimeengine.LocalModeMention, EditingText: "@bj", CandidateCount: 1},
 	}
 	places := []byte(`{"preferences":{"local_modes":{"mention_places":true}}}`)
 	session := NewMentionSession(base, places, []byte(`{"mention_entries":[{"text":"张三","key":"zs"}]}`))
 	candidate, err := session.Candidate(7, 0)
-	if !errors.Is(err, base.candidateErr) || candidate.Text != "delegated" {
+	if err != nil || candidate.Text != "北京市" || candidate.Annotation != "" {
 		t.Fatalf("places candidate = %#v, %v", candidate, err)
 	}
 	candidate, err = session.Candidate(6, 0)

@@ -18,9 +18,10 @@ type Entry struct {
 }
 
 type Result struct {
-	Text   string
-	Code   string
-	Source uint32
+	Text       string
+	Code       string
+	Source     uint32
+	Annotation string
 }
 
 // UsableTable 按引擎规则过滤名单，保留首次出现的文本。
@@ -46,6 +47,11 @@ func UsableTable(entries []Entry) []Entry {
 
 // Query 按完整拼音或首字母匹配名单。地点目录由宿主另行保留时返回空结果，调用方应继续委托底层会话。
 func Query(code string, entries []Entry) []Result {
+	return QueryWithPlaces(code, entries, false)
+}
+
+// QueryWithPlaces 按名单优先、内置地名随后生成 @ 模式候选。
+func QueryWithPlaces(code string, entries []Entry, withPlaces bool) []Result {
 	exact := make([]Entry, 0, ResultLimit)
 	prefix := make([]Entry, 0, ResultLimit)
 	for _, entry := range entries {
@@ -62,6 +68,13 @@ func Query(code string, entries []Entry) []Result {
 	result := make([]Result, len(rows))
 	for index, entry := range rows {
 		result[index] = Result{Text: entry.Text, Code: entry.Key, Source: SourceGenerated}
+	}
+	if withPlaces && code != "" && len(result) < ResultLimit {
+		existing := make(map[string]struct{}, len(result))
+		for _, entry := range result {
+			existing[entry.Text] = struct{}{}
+		}
+		result = append(result, loadPlaces().query(code, existing, ResultLimit-len(result))...)
 	}
 	return result
 }
