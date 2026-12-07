@@ -148,6 +148,9 @@ func cloudDictionary(r *Request, d *Deps, snapshots *cloudSnapshotApplications) 
 	if operation.Operation == "snapshot_restore" && call.SnapshotDir != nil {
 		return cloudDictionarySnapshotRestore(r, d, call)
 	}
+	if cloudDictionarySnapshotStateOperation(operation.Operation) {
+		return snapshots.call(r, d, call, operation.Operation)
+	}
 	if d.CloudDictionaryEngine != nil && cloudDictionarySnapshotOperation(operation.Operation) {
 		return cloudDictionaryNative(r, d)
 	}

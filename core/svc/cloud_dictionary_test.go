@@ -49,6 +49,19 @@ func TestCloudDictionaryNativeSnapshotWithoutEngineDoesNotUseRust(t *testing.T) 
 	}
 }
 
+func TestCloudDictionaryDirectorySnapshotStateUsesGoWithNativeEngine(t *testing.T) {
+	fake := &cloudDictionaryNativeFake{answer: []byte(`{"ok":true,"value":{"native":true}}`)}
+	fallback := &remainingRustFake{}
+	directory := t.TempDir()
+	for _, operation := range []string{"snapshot_status", "snapshot_cancel"} {
+		params := fmt.Sprintf(`{"directory":%q,"snapshot_directory":%q,"options":{"user_data":%q,"dictionaries":%q},"action":{"operation":%q}}`, directory, t.TempDir(), filepath.Join(directory, "user-data"), filepath.Join(directory, "dictionaries"), operation)
+		answer := cloudDictionary(&Request{Ctx: context.Background(), Method: "cloud_dictionary", Params: []byte(params)}, &Deps{CloudDictionaryEngine: fake, Rust: fallback}, newCloudSnapshotApplications())
+		if fake.calls != 0 || fallback.called("cloud_dictionary") || operation == "snapshot_status" && !bytes.Contains(answer, []byte(`"ok":true`)) || operation == "snapshot_cancel" && !bytes.Contains(answer, []byte(`"error":"account_unavailable"`)) {
+			t.Fatalf("operation=%s answer=%s native_calls=%d rust=%v", operation, answer, fake.calls, fallback.called("cloud_dictionary"))
+		}
+	}
+}
+
 func TestCloudDictionaryDirectoryTextSnapshotUsesGo(t *testing.T) {
 	directory := t.TempDir()
 	staging := t.TempDir()
