@@ -13,7 +13,12 @@ import (
 // tableSession 接管 C/S 模式的固定表候选查询，输入状态和提交仍由底层会话维护。
 type tableSession struct {
 	Session
-	traditionalOutput bool
+	traditionalOutput    bool
+	dateTime             bool
+	quickPhrase          bool
+	symbol               bool
+	shiftEntry           bool
+	uppercasePassthrough bool
 }
 
 type tableCandidate struct {
@@ -24,7 +29,8 @@ type tableCandidate struct {
 
 // NewTableSession 在已有会话外接入 C/S 模式的 Go 查询 owner。
 func NewTableSession(session Session, hostJSON []byte) Session {
-	return &tableSession{Session: session, traditionalOutput: readTraditionalOutput(hostJSON)}
+	options := readTableEntryOptions(hostJSON)
+	return &tableSession{Session: session, traditionalOutput: readTraditionalOutput(hostJSON), dateTime: options.dateTime, quickPhrase: options.quickPhrase, symbol: options.symbol, shiftEntry: options.shiftEntry}
 }
 
 func (s *tableSession) Reload(document []byte) error {
@@ -33,8 +39,97 @@ func (s *tableSession) Reload(document []byte) error {
 	}
 	if document != nil {
 		s.traditionalOutput = readTraditionalOutput(document)
+		options := readTableEntryOptions(document)
+		s.dateTime, s.quickPhrase, s.symbol, s.shiftEntry = options.dateTime, options.quickPhrase, options.symbol, options.shiftEntry
 	}
 	return nil
+}
+
+func (s *tableSession) Focus(field msimeengine.Field) (msimeengine.InputResult, error) {
+	result, err := s.Session.Focus(field)
+	if err == nil && (field.Op == msimeengine.FocusOut || field.Op == msimeengine.FocusDeactivate) {
+		s.uppercasePassthrough = false
+	}
+	return result, err
+}
+
+func (s *tableSession) Key(event msimeengine.KeyEvent) (msimeengine.InputResult, error) {
+	if result, handled := s.tryTableModeEntry(event); handled {
+		return result, nil
+	}
+	return s.Session.Key(event)
+}
+
+func (s *tableSession) tryTableModeEntry(event msimeengine.KeyEvent) (msimeengine.InputResult, bool) {
+	if event.Kind != msimeengine.InputKeyChar || event.Press&msimeengine.PressRepeat != 0 {
+		if event.Codepoint < 'A' || event.Codepoint > 'Z' {
+			s.uppercasePassthrough = false
+		}
+		return msimeengine.InputResult{}, false
+	}
+	if event.Modifiers != msimeengine.InputKeyShift || event.Codepoint < 'A' || event.Codepoint > 'Z' {
+		s.uppercasePassthrough = false
+		return msimeengine.InputResult{}, false
+	}
+	if s.uppercasePassthrough {
+		return msimeengine.InputResult{Flags: msimeengine.InputAllowsFallback}, true
+	}
+	enabled := map[rune]bool{'T': s.dateTime, 'K': s.quickPhrase, 'S': s.symbol}[event.Codepoint]
+	if !enabled || !s.shiftEntry {
+		s.uppercasePassthrough = true
+		return msimeengine.InputResult{Flags: msimeengine.InputAllowsFallback}, true
+	}
+	view, err := s.Session.View()
+	if err != nil {
+		return msimeengine.InputResult{}, false
+	}
+	if view.LocalMode != msimeengine.LocalModeNone || view.Preedit != "" || view.EditingText != "" || view.Conversion != "" || view.Flags&msimeengine.ViewDedicatedEnglish != 0 || (view.Scheme != msimeengine.SchemeQuanpin && view.Scheme != msimeengine.SchemeShuangpin && view.Scheme != msimeengine.SchemeWubi) {
+		return msimeengine.InputResult{}, false
+	}
+	result, err := s.Session.Key(event)
+	if err == nil {
+		s.uppercasePassthrough = false
+	}
+	return result, true
+}
+
+type tableEntryOptions struct {
+	dateTime, quickPhrase, symbol, shiftEntry bool
+}
+
+func readTableEntryOptions(document []byte) tableEntryOptions {
+	options := tableEntryOptions{dateTime: true, quickPhrase: true, symbol: true, shiftEntry: true}
+	var envelope struct {
+		Preferences map[string]json.RawMessage `json:"preferences"`
+	}
+	if json.Unmarshal(document, &envelope) != nil {
+		return options
+	}
+	preferences := envelope.Preferences
+	if raw, ok := preferences["doc"]; ok {
+		var nested struct {
+			Preferences map[string]json.RawMessage `json:"preferences"`
+		}
+		if json.Unmarshal(raw, &nested) == nil && nested.Preferences != nil {
+			preferences = nested.Preferences
+		}
+	}
+	var modes map[string]json.RawMessage
+	if raw, ok := preferences["local_modes"]; ok && json.Unmarshal(raw, &modes) == nil {
+		if value, ok := modes["date_time"]; ok {
+			_ = json.Unmarshal(value, &options.dateTime)
+		}
+		if value, ok := modes["quick_phrase"]; ok {
+			_ = json.Unmarshal(value, &options.quickPhrase)
+		}
+		if value, ok := modes["symbol"]; ok {
+			_ = json.Unmarshal(value, &options.symbol)
+		}
+		if value, ok := modes["shift_letter_entry"]; ok {
+			_ = json.Unmarshal(value, &options.shiftEntry)
+		}
+	}
+	return options
 }
 
 func (s *tableSession) Candidate(generation uint64, row uint32) (msimeengine.InputCandidate, error) {

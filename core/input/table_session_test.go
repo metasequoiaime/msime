@@ -174,3 +174,36 @@ func TestTableSessionReloadsTraditionalOutput(t *testing.T) {
 		t.Fatalf("simplified preference candidate = %#v, %v", candidate, err)
 	}
 }
+
+func TestTableSessionDelegatesEnabledTableModeEntry(t *testing.T) {
+	base := &tableSessionFake{fakeSession: &fakeSession{}, view: msimeengine.InputView{Flags: msimeengine.ViewFocused, Scheme: msimeengine.SchemeQuanpin}}
+	session := NewTableSession(base, []byte(`{"preferences":{"local_modes":{"date_time":true,"quick_phrase":true,"symbol":true,"shift_letter_entry":true}}}`))
+	for _, codepoint := range []rune{'T', 'K', 'S'} {
+		if _, err := session.Key(msimeengine.KeyEvent{Kind: msimeengine.InputKeyChar, Codepoint: codepoint, Modifiers: msimeengine.InputKeyShift}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(base.keys) != 3 {
+		t.Fatalf("entry calls = %d", len(base.keys))
+	}
+}
+
+func TestTableSessionBlocksDisabledTableModeEntry(t *testing.T) {
+	base := &tableSessionFake{fakeSession: &fakeSession{}, view: msimeengine.InputView{Flags: msimeengine.ViewFocused, Scheme: msimeengine.SchemeQuanpin}}
+	session := NewTableSession(base, []byte(`{"preferences":{"local_modes":{"date_time":false,"quick_phrase":true,"symbol":true,"shift_letter_entry":true}}}`))
+	result, err := session.Key(msimeengine.KeyEvent{Kind: msimeengine.InputKeyChar, Codepoint: 'T', Modifiers: msimeengine.InputKeyShift})
+	if err != nil || result.Flags != msimeengine.InputAllowsFallback || len(base.keys) != 0 {
+		t.Fatalf("disabled entry = %#v, keys = %d, err = %v", result, len(base.keys), err)
+	}
+}
+
+func TestTableSessionLeavesWubiTableModesAvailable(t *testing.T) {
+	base := &tableSessionFake{fakeSession: &fakeSession{}, view: msimeengine.InputView{Flags: msimeengine.ViewFocused, Scheme: msimeengine.SchemeWubi}}
+	session := NewTableSession(base, nil)
+	if _, err := session.Key(msimeengine.KeyEvent{Kind: msimeengine.InputKeyChar, Codepoint: 'S', Modifiers: msimeengine.InputKeyShift}); err != nil {
+		t.Fatal(err)
+	}
+	if len(base.keys) != 1 {
+		t.Fatalf("wubi symbol entry calls = %d", len(base.keys))
+	}
+}
