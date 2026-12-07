@@ -26,7 +26,7 @@ func communityStorePlugin(r *Request, d *Deps, request communityRequest, operati
 		var err error
 		packed, err = communityPreparePlugin(request, operation, plugins.Reader{ScriptValidator: d.ScriptModuleValidator})
 		if errors.Is(err, plugins.ErrNeedsNative) {
-			return communityRustBoundary(r, d)
+			return Err("engine_unavailable", nil)
 		}
 		if err != nil {
 			return communityFailureResponse(err)
@@ -51,7 +51,7 @@ func communityStorePlugin(r *Request, d *Deps, request communityRequest, operati
 		return communityStoreReportError(err)
 	}
 	if operation == "plugin_install" {
-		value, err := communityInstallPlugin(r.Ctx, d.Rust, signedIn, request, plugins.Reader{ScriptValidator: d.ScriptModuleValidator})
+		value, err := communityInstallPlugin(r.Ctx, signedIn, request, plugins.Reader{ScriptValidator: d.ScriptModuleValidator})
 		if err != nil {
 			return communityFailureResponse(err)
 		}

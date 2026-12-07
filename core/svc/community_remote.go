@@ -29,7 +29,7 @@ func communityRemote(r *Request, d *Deps, request communityRequest, operation st
 	case isCommunityModerationOperation(operation):
 		value, err = callCommunityModeration(r.Ctx, api, session, directory, request.Action, operation)
 	case operation == "plugin_install":
-		value, err = communityInstallPlugin(r.Ctx, d.Rust, session, request, plugins.Reader{ScriptValidator: d.ScriptModuleValidator})
+		value, err = communityInstallPlugin(r.Ctx, session, request, plugins.Reader{ScriptValidator: d.ScriptModuleValidator})
 	case isCommunityPluginOperation(operation):
 		value, err = callCommunityPlugin(r.Ctx, session, request.Action, operation, packed)
 	case isCommunityResourceOperation(operation):

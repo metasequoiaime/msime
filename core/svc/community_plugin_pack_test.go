@@ -111,7 +111,7 @@ func TestCommunityPluginPublishChecksLocalPackageBeforeAccount(t *testing.T) {
 	}
 }
 
-func TestCommunityPluginPackRetainsNativeBeforeAccountEffects(t *testing.T) {
+func TestCommunityPluginPackRequiresScriptEngineBeforeAccountEffects(t *testing.T) {
 	if plugins.Script.Supported() {
 		for _, operation := range []string{"plugin_pack_preview", "plugin_publish"} {
 			rust := &pluginsRemoveRustRecorder{}
@@ -123,8 +123,8 @@ func TestCommunityPluginPackRetainsNativeBeforeAccountEffects(t *testing.T) {
 				action["description"] = ""
 			}
 			response := communityPluginCall(t, &Deps{Rust: rust}, directory, t.TempDir(), action)
-			if !rust.called || string(response) != `{"ok":true,"value":{"owner":"rust"}}` {
-				t.Fatalf("missing pure fallback: %s", response)
+			if rust.called || string(response) != `{"error":"engine_unavailable","ok":false}` {
+				t.Fatalf("script validation boundary: %s", response)
 			}
 			if _, err := os.Stat(directory); !os.IsNotExist(err) {
 				t.Fatalf("fallback changed account storage: %v", err)

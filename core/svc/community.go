@@ -137,7 +137,7 @@ func communityCall(r *Request, d *Deps) []byte {
 		var err error
 		packed, err = communityPreparePlugin(request, operation, plugins.Reader{ScriptValidator: d.ScriptModuleValidator})
 		if errors.Is(err, plugins.ErrNeedsNative) {
-			return communityRustBoundary(r, d)
+			return Err("engine_unavailable", nil)
 		}
 		if err != nil {
 			return communityFailureResponse(err)

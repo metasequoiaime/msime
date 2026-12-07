@@ -8,7 +8,6 @@ import (
 	"msime/core/base/pathtrust"
 	"msime/core/base/serde"
 	"msime/core/plugins"
-	"msime/core/router"
 	"uuid"
 )
 
@@ -20,7 +19,7 @@ type communityPluginInstallAction struct {
 	PluginID  string       `serde:"plugin_id"`
 }
 
-func communityInstallPlugin(ctx context.Context, rust router.Caller, session *account.Session, request communityRequest, reader plugins.Reader) (any, error) {
+func communityInstallPlugin(ctx context.Context, session *account.Session, request communityRequest, reader plugins.Reader) (any, error) {
 	var action communityPluginInstallAction
 	if serde.Parse(request.Action, &action) != nil || request.StateRoot == nil {
 		return nil, account.Invalid
@@ -33,18 +32,18 @@ func communityInstallPlugin(ctx context.Context, rust router.Caller, session *ac
 	if err != nil {
 		return nil, err
 	}
-	return communityInstallPluginDownload(ctx, rust, pathtrust.Join(*request.StateRoot, "plugins"), &download, action.Kind, action.PluginID, reader)
+	return communityInstallPluginDownload(ctx, pathtrust.Join(*request.StateRoot, "plugins"), &download, action.Kind, action.PluginID, reader)
 }
 
 // 下载之后只处理这份字节，任何错误都不得重放整个 community 操作。
-func communityInstallPluginDownload(ctx context.Context, rust router.Caller, root string, download *plugins.CommunityDownload, kind plugins.Kind, id string, reader plugins.Reader) (any, error) {
+func communityInstallPluginDownload(ctx context.Context, root string, download *plugins.CommunityDownload, kind plugins.Kind, id string, reader plugins.Reader) (any, error) {
 	archive, err := plugins.VerifyCommunityDownload(download, kind, id)
 	if err != nil {
 		return nil, err
 	}
 	pack, err := reader.ReadArchiveBytes(archive)
 	if errors.Is(err, plugins.ErrNeedsNative) {
-		pack, err = communityValidateNativePluginArchive(ctx, rust, archive, download, reader)
+		return nil, &plugins.Error{Code: "engine_unavailable"}
 	}
 	if err == nil {
 		err = plugins.CheckCommunityPackage(pack, download)
