@@ -88,13 +88,6 @@ func userWordsMirrorCall(r *Request, d *Deps) []byte {
 	if len(r.Params) == 0 || len(r.Params) > userWordsMirrorRequestLimit {
 		return Err("invalid_user_words_mirror", nil)
 	}
-	if d.UserWordsMirrorEngine != nil {
-		answer, err := d.UserWordsMirrorEngine.UserWordsMirror(r.Params)
-		if err != nil {
-			return Err("engine_unavailable", nil)
-		}
-		return answer
-	}
 	var request userWordsMirrorRequest
 	if json.Unmarshal(r.Params, &request) != nil || request.Operation == "" || request.Directory == "" {
 		return Err("invalid_user_words_mirror", nil)
