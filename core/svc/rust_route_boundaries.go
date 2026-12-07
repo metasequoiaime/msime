@@ -1,7 +1,6 @@
 package svc
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -17,7 +16,6 @@ import (
 	"msime/core/clipboard/webdav"
 	dictionarysync "msime/core/dictionary/sync"
 	"msime/core/netx"
-	"msime/core/router"
 	"msime/core/wire"
 )
 
@@ -207,24 +205,6 @@ func dictionarySyncNotConfigured(request dictionarySyncBoundaryRequest) bool {
 		return false
 	}
 	return options.Preferences.DictionarySyncWebDav.IsZero()
-}
-
-func rustJSONBoundary(r *Request, rust router.Caller, limit int, invalid string) []byte {
-	if len(r.Params) == 0 || len(r.Params) > limit {
-		return Err(invalid, nil)
-	}
-	var object map[string]json.RawMessage
-	if sjson.Unmarshal(r.Params, &object) != nil || object == nil {
-		return Err(invalid, nil)
-	}
-	if rust == nil {
-		return Err(wire.CodeHostUnavailable, nil)
-	}
-	answer, err := rust.Call(context.WithoutCancel(r.Ctx), r.Method, r.Params)
-	if err != nil {
-		return Err(wire.CodeHostUnavailable, nil)
-	}
-	return answer
 }
 
 func dictionarySyncOptionsConfigured(request dictionarySyncBoundaryRequest) bool {
