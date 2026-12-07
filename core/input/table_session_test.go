@@ -7,6 +7,7 @@ import (
 	"errors"
 	"testing"
 
+	"msime/core/input/symbol"
 	msimeengine "msime/engine-go"
 )
 
@@ -95,19 +96,52 @@ func TestTableSessionDelegatesStaleInvalidAndUnmatchedRequests(t *testing.T) {
 	}
 }
 
-func TestTableSessionKeepsCandidatesJSONDelegated(t *testing.T) {
+func TestTableSessionProjectsSymbolCandidatesJSON(t *testing.T) {
 	base := &tableSessionFake{
 		fakeSession: &fakeSession{},
 		view: msimeengine.InputView{
 			Generation:     7,
 			LocalMode:      msimeengine.LocalModeSymbol,
 			EditingText:    "Sxl",
-			CandidateCount: 200,
+			CandidateCount: uint32(len(symbol.Query("xl"))),
+		},
+	}
+	rows, err := NewTableSession(base, nil).CandidatesJSON(0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var snapshot sessionCandidateSnapshot
+	if err := json.Unmarshal(rows, &snapshot); err != nil {
+		t.Fatal(err)
+	}
+	if snapshot.Generation != 7 || len(snapshot.Candidates) != len(symbol.Query("xl")) || snapshot.Candidates[0].Text != "α" {
+		t.Fatalf("candidates = %s", rows)
+	}
+	rows, err = NewTableSession(base, nil).CandidatesJSON(1, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(rows, &snapshot); err != nil {
+		t.Fatal(err)
+	}
+	if len(snapshot.Candidates) != 1 || snapshot.Candidates[0].ID.Index != 1 {
+		t.Fatalf("range = %s", rows)
+	}
+}
+
+func TestTableSessionKeepsCandidatesJSONDelegatedWhenRowsDiffer(t *testing.T) {
+	base := &tableSessionFake{
+		fakeSession: &fakeSession{},
+		view: msimeengine.InputView{
+			Generation:     7,
+			LocalMode:      msimeengine.LocalModeSymbol,
+			EditingText:    "Sxl",
+			CandidateCount: 201,
 		},
 	}
 	rows, err := NewTableSession(base, nil).CandidatesJSON(0, 0)
 	if err != nil || string(rows) != `{"delegated":true}` {
-		t.Fatalf("candidates = %s, %v", rows, err)
+		t.Fatalf("delegated = %s, %v", rows, err)
 	}
 }
 

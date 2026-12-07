@@ -16,6 +16,12 @@ type tableSession struct {
 	traditionalOutput bool
 }
 
+type tableCandidate struct {
+	text   string
+	code   string
+	source msimeengine.Source
+}
+
 // NewTableSession 在已有会话外接入 C/S 模式的 Go 查询 owner。
 func NewTableSession(session Session, hostJSON []byte) Session {
 	return &tableSession{Session: session, traditionalOutput: readTraditionalOutput(hostJSON)}
@@ -36,40 +42,69 @@ func (s *tableSession) Candidate(generation uint64, row uint32) (msimeengine.Inp
 	if err != nil || generation != view.Generation || row >= uint32(view.CandidateCount) {
 		return s.Session.Candidate(generation, row)
 	}
-	code := view.EditingText
-	if len(code) < 2 {
+	results, ok := s.results(view)
+	if !ok || int(row) >= len(results) {
 		return s.Session.Candidate(generation, row)
 	}
-	var text string
-	var codeValue string
-	var source msimeengine.Source
-	switch {
-	case view.LocalMode == msimeengine.LocalModeChaizi && (view.Scheme == msimeengine.SchemeQuanpin || view.Scheme == msimeengine.SchemeWubi):
-		results := chaizi.Query(code[1:], s.traditionalOutput)
-		if int(row) >= len(results) {
-			return s.Session.Candidate(generation, row)
-		}
-		text = results[row].Text
-		codeValue = results[row].Pinyin
-		source = msimeengine.Source(results[row].Source)
-	case view.LocalMode == msimeengine.LocalModeSymbol:
-		results := symbol.Query(code[1:])
-		if int(row) >= len(results) {
-			return s.Session.Candidate(generation, row)
-		}
-		text = results[row].Text
-		source = msimeengine.Source(results[row].Source)
-	default:
-		return s.Session.Candidate(generation, row)
-	}
+	result := results[row]
 	return msimeengine.InputCandidate{
 		Generation: generation,
 		Row:        row,
 		Seat:       row,
-		Source:     source,
-		Text:       text,
-		Code:       codeValue,
+		Source:     result.source,
+		Text:       result.text,
+		Code:       result.code,
 	}, nil
+}
+
+func (s *tableSession) CandidatesJSON(start, count uint32) (json.RawMessage, error) {
+	view, err := s.Session.View()
+	if err != nil {
+		return s.Session.CandidatesJSON(start, count)
+	}
+	results, ok := s.results(view)
+	if !ok || len(results) != int(view.CandidateCount) {
+		return s.Session.CandidatesJSON(start, count)
+	}
+	if start >= uint32(len(results)) {
+		return json.Marshal(sessionCandidateSnapshot{Generation: view.Generation, Candidates: []sessionCandidateSnapshotRow{}})
+	}
+	end := uint32(len(results))
+	if count != 0 && count < end-start {
+		end = start + count
+	}
+	rows := make([]sessionCandidateSnapshotRow, 0, end-start)
+	for index, result := range results[start:end] {
+		candidate := sessionCandidateSnapshotRow{Text: result.text, Code: result.code, Source: uint8(result.source), Highlighted: start+uint32(index) == view.Highlighted}
+		candidate.ID.Index = uint64(start) + uint64(index)
+		rows = append(rows, candidate)
+	}
+	return json.Marshal(sessionCandidateSnapshot{Generation: view.Generation, Candidates: rows})
+}
+
+func (s *tableSession) results(view msimeengine.InputView) ([]tableCandidate, bool) {
+	if len(view.EditingText) < 2 {
+		return nil, false
+	}
+	code := view.EditingText[1:]
+	switch {
+	case view.LocalMode == msimeengine.LocalModeChaizi && (view.Scheme == msimeengine.SchemeQuanpin || view.Scheme == msimeengine.SchemeWubi):
+		rows := chaizi.Query(code, s.traditionalOutput)
+		results := make([]tableCandidate, len(rows))
+		for index, row := range rows {
+			results[index] = tableCandidate{text: row.Text, code: row.Pinyin, source: msimeengine.Source(row.Source)}
+		}
+		return results, true
+	case view.LocalMode == msimeengine.LocalModeSymbol:
+		rows := symbol.Query(code)
+		results := make([]tableCandidate, len(rows))
+		for index, row := range rows {
+			results[index] = tableCandidate{text: row.Text, source: msimeengine.Source(row.Source)}
+		}
+		return results, true
+	default:
+		return nil, false
+	}
 }
 
 func readTraditionalOutput(document []byte) bool {
