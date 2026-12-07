@@ -592,6 +592,41 @@ fn next_word_prediction_uses_learned_transitions_only_when_learning_is_enabled()
 }
 
 #[test]
+fn next_word_prediction_works_after_wubi_selection() {
+    let fixture = Fixture::new(
+        "CREATE TABLE wubi86(key TEXT,value TEXT,weight INTEGER);\
+INSERT INTO wubi86 VALUES('aa','式',100);",
+    );
+    let store =
+        crate::user_dictionary::ngram_store::PersonalNgramStore::for_journal(&fixture.journal());
+    store
+        .record(&[crate::lattice::personal::PersonalTransition {
+            earlier: String::new(),
+            previous: "式".into(),
+            word: "合成词".into(),
+            times: 3,
+        }])
+        .unwrap();
+
+    let mut session = fixture.session_with(|options| {
+        options.scheme = SchemeType::Wubi;
+        options.next_word_prediction = true;
+        options.learning = true;
+    });
+    type_text(&mut session, "aa");
+    assert_eq!(
+        select_word(&mut session, "式").commit.as_deref(),
+        Some("式")
+    );
+    assert!(session.snapshot().prediction);
+    assert!(session
+        .snapshot()
+        .candidates
+        .iter()
+        .any(|row| row.word == "合成词"));
+}
+
+#[test]
 fn next_word_prediction_reset_does_not_learn_across_the_discarded_context() {
     let fixture = prediction_fixture();
     let mut session = fixture.session_with(|options| options.next_word_prediction = true);

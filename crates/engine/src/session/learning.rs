@@ -832,7 +832,7 @@ impl InputSession {
         learned_sentence_word: bool,
         composition_left: bool,
     ) -> Option<String> {
-        // Wubi never reaches here with a context: personal_context_applies() admits only quanpin and shuangpin.
+        // 五笔不参与整句模型上下文，个人联想使用 `personal_prediction_applies` 单独判断。
         let Some(selected) = selected else {
             self.close_open_wubi_run();
             self.chain.reset();
@@ -883,7 +883,15 @@ impl InputSession {
             .map(|_| diagnostics::PERSONAL_CONTEXT_NOT_PERSISTED.to_owned())
     }
 
-    /// learning, personal context, engine view, quanpin or shuangpin.
+    /// 上屏后联想读取个人相邻词时的开关和状态。五笔不参与整句模型重排，但仍可使用这份个人记录。
+    pub(super) fn personal_prediction_applies(&self) -> bool {
+        self.learning_enabled
+            && self.personal_context_enabled
+            && self.local_mode == LocalInputMode::None
+            && !self.dedicated_english
+    }
+
+    /// 学习、个人上下文、引擎视图和全拼或双拼均适用时，才参与整句模型上下文。
     pub(super) fn personal_context_applies(&self) -> bool {
         self.learning_enabled
             && self.personal_context_enabled
