@@ -1,0 +1,83 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+package input
+
+import (
+	"encoding/json"
+	"errors"
+	"testing"
+
+	msimeengine "msime/engine-go"
+)
+
+type mentionSessionFake struct {
+	*fakeSession
+	view         msimeengine.InputView
+	candidate    msimeengine.InputCandidate
+	candidateErr error
+}
+
+func (s *mentionSessionFake) View() (msimeengine.InputView, error) { return s.view, nil }
+
+func (s *mentionSessionFake) Candidate(uint64, uint32) (msimeengine.InputCandidate, error) {
+	return s.candidate, s.candidateErr
+}
+
+func (s *mentionSessionFake) CandidatesJSON(uint32, uint32) (json.RawMessage, error) {
+	return json.RawMessage(`{"delegated":true}`), nil
+}
+
+func TestMentionSessionGeneratesNameCandidate(t *testing.T) {
+	base := &mentionSessionFake{
+		fakeSession: &fakeSession{},
+		view: msimeengine.InputView{
+			Generation:     7,
+			LocalMode:      msimeengine.LocalModeMention,
+			EditingText:    "@zs",
+			CandidateCount: 1,
+		},
+	}
+	session := NewMentionSession(base, nil, []byte(`{"mention_entries":[{"text":"张三","key":"zhang'san"}]}`))
+	candidate, err := session.Candidate(7, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if candidate.Generation != 7 || candidate.Source != msimeengine.SourceGenerated || candidate.Text != "张三" || candidate.Code != "zhang'san" {
+		t.Fatalf("candidate = %#v", candidate)
+	}
+}
+
+func TestMentionSessionDelegatesPlacesStaleAndUnknownRows(t *testing.T) {
+	base := &mentionSessionFake{
+		fakeSession:  &fakeSession{},
+		candidate:    msimeengine.InputCandidate{Text: "delegated"},
+		candidateErr: errors.New("delegated error"),
+		view:         msimeengine.InputView{Generation: 7, LocalMode: msimeengine.LocalModeMention, EditingText: "@zs", CandidateCount: 1},
+	}
+	places := []byte(`{"preferences":{"local_modes":{"mention_places":true}}}`)
+	session := NewMentionSession(base, places, []byte(`{"mention_entries":[{"text":"张三","key":"zs"}]}`))
+	candidate, err := session.Candidate(7, 0)
+	if !errors.Is(err, base.candidateErr) || candidate.Text != "delegated" {
+		t.Fatalf("places candidate = %#v, %v", candidate, err)
+	}
+	candidate, err = session.Candidate(6, 0)
+	if !errors.Is(err, base.candidateErr) || candidate.Text != "delegated" {
+		t.Fatalf("stale candidate = %#v, %v", candidate, err)
+	}
+}
+
+func TestMentionSessionKeepsCandidatesJSONDelegated(t *testing.T) {
+	base := &mentionSessionFake{
+		fakeSession: &fakeSession{},
+		view: msimeengine.InputView{
+			Generation:     7,
+			LocalMode:      msimeengine.LocalModeMention,
+			EditingText:    "@zs",
+			CandidateCount: 1,
+		},
+	}
+	rows, err := NewMentionSession(base, nil, nil).CandidatesJSON(0, 0)
+	if err != nil || string(rows) != `{"delegated":true}` {
+		t.Fatalf("candidates = %s, %v", rows, err)
+	}
+}

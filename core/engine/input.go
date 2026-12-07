@@ -25,7 +25,7 @@ func (engine *Engine) NewInputRegistry() *input.Registry {
 		if err != nil {
 			return nil, err
 		}
-		return input.NewPunctuationSession(input.NewURLSession(input.NewEnglishSession(input.NewUnicodeSession(input.NewCommandSession(input.NewTableSession(input.NewDateTimeSession(input.NewExpressionSession(session)), hostJSON), hostJSON)))), hostJSON), nil
+		return input.NewPunctuationSession(input.NewURLSession(input.NewEnglishSession(input.NewUnicodeSession(input.NewMentionSession(input.NewCommandSession(input.NewTableSession(input.NewDateTimeSession(input.NewExpressionSession(session)), hostJSON), hostJSON), hostJSON, nil)))), hostJSON), nil
 	})
 }
 
@@ -36,7 +36,7 @@ func (engine *Engine) NewInputRegistryWithTables() *input.Registry {
 		if err != nil {
 			return nil, err
 		}
-		return input.NewPunctuationSession(input.NewURLSession(input.NewEnglishSession(input.NewUnicodeSession(input.NewCommandSession(input.NewTableSession(input.NewDateTimeSession(input.NewExpressionSession(session)), hostJSON), tablesJSON)))), hostJSON), nil
+		return input.NewPunctuationSession(input.NewURLSession(input.NewEnglishSession(input.NewUnicodeSession(input.NewMentionSession(input.NewCommandSession(input.NewTableSession(input.NewDateTimeSession(input.NewExpressionSession(session)), hostJSON), tablesJSON), hostJSON, tablesJSON)))), hostJSON), nil
 	})
 }
 
