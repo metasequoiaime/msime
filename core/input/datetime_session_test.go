@@ -80,7 +80,7 @@ func TestDateTimeSessionDelegatesStaleInvalidAndUnknownRequests(t *testing.T) {
 	}
 }
 
-func TestDateTimeSessionKeepsCandidatesJSONDelegated(t *testing.T) {
+func TestDateTimeSessionProjectsCandidatesJSON(t *testing.T) {
 	base := &datetimeSessionFake{
 		fakeSession: &fakeSession{},
 		view: msimeengine.InputView{
@@ -92,7 +92,41 @@ func TestDateTimeSessionKeepsCandidatesJSONDelegated(t *testing.T) {
 	}
 	session := NewDateTimeSession(base)
 	rows, err := session.CandidatesJSON(0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var snapshot sessionCandidateSnapshot
+	if err := json.Unmarshal(rows, &snapshot); err != nil {
+		t.Fatal(err)
+	}
+	if snapshot.Generation != 7 || len(snapshot.Candidates) != 20 || snapshot.Candidates[0].Text == "" ||
+		snapshot.Candidates[0].Source != uint8(msimeengine.SourceGenerated) {
+		t.Fatalf("candidates = %s", rows)
+	}
+	rows, err = session.CandidatesJSON(1, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(rows, &snapshot); err != nil {
+		t.Fatal(err)
+	}
+	if len(snapshot.Candidates) != 2 || snapshot.Candidates[0].ID.Index != 1 {
+		t.Fatalf("range = %s", rows)
+	}
+}
+
+func TestDateTimeSessionKeepsCandidatesJSONDelegatedWhenRowsDiffer(t *testing.T) {
+	base := &datetimeSessionFake{
+		fakeSession: &fakeSession{},
+		view: msimeengine.InputView{
+			Generation:     7,
+			LocalMode:      msimeengine.LocalModeDateTime,
+			EditingText:    "Trq",
+			CandidateCount: 21,
+		},
+	}
+	rows, err := NewDateTimeSession(base).CandidatesJSON(0, 0)
 	if err != nil || string(rows) != `{"delegated":true}` {
-		t.Fatalf("candidates = %s, %v", rows, err)
+		t.Fatalf("delegated = %s, %v", rows, err)
 	}
 }
