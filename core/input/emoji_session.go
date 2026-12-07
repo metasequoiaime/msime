@@ -137,4 +137,32 @@ func (s *emojiSession) Candidate(generation uint64, row uint32) (msimeengine.Inp
 	return s.Session.Candidate(generation, row)
 }
 
+func (s *emojiSession) CandidatesJSON(start, count uint32) (json.RawMessage, error) {
+	view, err := s.Session.View()
+	if err != nil || (view.LocalMode != msimeengine.LocalModeEmoji && view.LocalMode != msimeengine.LocalModeKaomoji) {
+		return s.Session.CandidatesJSON(start, count)
+	}
+	raw, err := s.Session.CandidatesJSON(0, 0)
+	if err != nil {
+		return s.Session.CandidatesJSON(start, count)
+	}
+	var snapshot sessionCandidateSnapshot
+	if json.Unmarshal(raw, &snapshot) != nil || snapshot.Generation != view.Generation || len(snapshot.Candidates) != int(view.CandidateCount) {
+		return s.Session.CandidatesJSON(start, count)
+	}
+	if start >= uint32(len(snapshot.Candidates)) {
+		return json.Marshal(sessionCandidateSnapshot{Generation: view.Generation, Candidates: []sessionCandidateSnapshotRow{}})
+	}
+	end := uint32(len(snapshot.Candidates))
+	if count != 0 && count < end-start {
+		end = start + count
+	}
+	rows := make([]sessionCandidateSnapshotRow, 0, end-start)
+	for index, row := range snapshot.Candidates[start:end] {
+		row.Highlighted = start+uint32(index) == view.Highlighted
+		rows = append(rows, row)
+	}
+	return json.Marshal(sessionCandidateSnapshot{Generation: view.Generation, Candidates: rows})
+}
+
 var _ Session = (*emojiSession)(nil)

@@ -11,9 +11,10 @@ import (
 
 type emojiSessionFake struct {
 	*fakeSession
-	view         msimeengine.InputView
-	candidates   json.RawMessage
-	delegatedRow uint32
+	view          msimeengine.InputView
+	candidates    json.RawMessage
+	delegatedRow  uint32
+	delegatedJSON bool
 }
 
 func (s *emojiSessionFake) View() (msimeengine.InputView, error) { return s.view, nil }
@@ -22,6 +23,7 @@ func (s *emojiSessionFake) Candidate(_ uint64, row uint32) (msimeengine.InputCan
 	return msimeengine.InputCandidate{Text: "delegated"}, nil
 }
 func (s *emojiSessionFake) CandidatesJSON(uint32, uint32) (json.RawMessage, error) {
+	s.delegatedJSON = true
 	return s.candidates, nil
 }
 
@@ -52,6 +54,40 @@ func TestEmojiSessionDelegatesMalformedSnapshot(t *testing.T) {
 	candidate, err := NewEmojiSession(base).Candidate(7, 0)
 	if err != nil || candidate.Text != "delegated" || base.delegatedRow != 0 {
 		t.Fatalf("candidate = %#v, err = %v, delegated row = %d", candidate, err, base.delegatedRow)
+	}
+}
+
+func TestEmojiSessionProjectsCandidateSnapshotRange(t *testing.T) {
+	base := &emojiSessionFake{
+		fakeSession: &fakeSession{},
+		view:        msimeengine.InputView{Generation: 7, LocalMode: msimeengine.LocalModeKaomoji, CandidateCount: 2, Highlighted: 1},
+		candidates:  json.RawMessage(`{"generation":7,"candidates":[{"id":{"index":3},"text":"😀","source":6},{"id":{"index":5},"text":"🙂","source":6}]}`),
+	}
+	rows, err := NewEmojiSession(base).CandidatesJSON(1, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var snapshot sessionCandidateSnapshot
+	if err := json.Unmarshal(rows, &snapshot); err != nil {
+		t.Fatal(err)
+	}
+	if snapshot.Generation != 7 || len(snapshot.Candidates) != 1 || snapshot.Candidates[0].ID.Index != 5 || !snapshot.Candidates[0].Highlighted {
+		t.Fatalf("snapshot = %#v", snapshot)
+	}
+}
+
+func TestEmojiSessionDelegatesMismatchedCandidateCount(t *testing.T) {
+	base := &emojiSessionFake{
+		fakeSession: &fakeSession{},
+		view:        msimeengine.InputView{Generation: 7, LocalMode: msimeengine.LocalModeEmoji, CandidateCount: 2},
+		candidates:  json.RawMessage(`{"generation":7,"candidates":[{"id":{"index":3},"text":"😀","source":6}]}`),
+	}
+	_, err := NewEmojiSession(base).CandidatesJSON(0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !base.delegatedJSON {
+		t.Fatal("candidates snapshot was not delegated")
 	}
 }
 
