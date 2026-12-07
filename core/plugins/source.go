@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"unicode/utf8"
@@ -176,6 +177,21 @@ func readFolder(source string) (map[string][]byte, error) {
 	return files, nil
 }
 
+// archivePathParts 与 Rust 的 Path::components 保持平台语义：Unix 把反斜杠当作文件名字符，Windows 把它当作分隔符。
+func archivePathParts(name string) []string {
+	separators := "/"
+	if runtime.GOOS == "windows" {
+		separators += `\`
+	}
+	parts := make([]string, 0, 2)
+	for _, part := range strings.FieldsFunc(name, func(r rune) bool { return strings.ContainsRune(separators, r) }) {
+		if part != "." {
+			parts = append(parts, part)
+		}
+	}
+	return parts
+}
+
 // ZIP 中央目录解析有独立读取预算，不能等分配全部条目后才检查数量。
 type directoryBudget struct {
 	reader  io.ReaderAt
@@ -252,19 +268,10 @@ func readArchiveAt(input io.ReaderAt, size int64) (map[string][]byte, error) {
 				return nil, &Error{Code: "plugin_archive", Detail: fmt.Sprintf("%s 不是普通的相对文件路径", name)}
 			}
 		}
-		// 反斜杠在 Unix 与 Windows 上的路径组件含义不同，迁移前交回原生解析。
-		if strings.Contains(name, `\`) {
-			return nil, ErrNeedsNative
-		}
 		if !utf8.ValidString(name) {
-			return nil, ErrNeedsNative
+			return nil, archiveError()
 		}
-		parts := make([]string, 0, 2)
-		for _, part := range strings.Split(name, "/") {
-			if part != "" && part != "." {
-				parts = append(parts, part)
-			}
-		}
+		parts := archivePathParts(name)
 		if len(parts) == 0 {
 			return nil, archiveError()
 		}

@@ -143,6 +143,31 @@ func zipSource(t *testing.T, names []string, data [][]byte) string {
 	return path
 }
 
+func zipSourceWithRawName(t *testing.T, name, data []byte) string {
+	t.Helper()
+	if len(name) != len("plugin.toml") {
+		t.Fatalf("raw ZIP name must preserve the fixture header length")
+	}
+	var buffer bytes.Buffer
+	writer := zip.NewWriter(&buffer)
+	member, err := writer.Create("plugin.toml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := member.Write(data); err != nil {
+		t.Fatal(err)
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+	encoded := bytes.ReplaceAll(buffer.Bytes(), []byte("plugin.toml"), name)
+	path := filepath.Join(t.TempDir(), "source.zip")
+	if err := os.WriteFile(path, encoded, 0600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
 func TestPackageArchiveLayoutAndIgnoredMembers(t *testing.T) {
 	content := []byte(manifest("effect", "[effect]\nstyle=\"flash\""))
 	source := zipSource(t, []string{"wrapper/", "__MACOSX/._plugin.toml", "wrapper/.hidden/ignored", "wrapper/plugin.toml", "wrapper/NOTICE.md"}, [][]byte{nil, nil, nil, content, []byte("synthetic")})
@@ -163,6 +188,33 @@ func TestPackageArchiveLayoutAndIgnoredMembers(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestPackageArchivePathUsesHostSeparatorsWithoutNativeFallback(t *testing.T) {
+	content := []byte(manifest("effect", "[effect]\nstyle=\"flash\""))
+	source := zipSource(t, []string{`wrapper\plugin.toml`}, [][]byte{content})
+	pack, err := ReadSource(source)
+	if errors.Is(err, ErrNeedsNative) {
+		t.Fatalf("archive path still requires native validation: %v", err)
+	}
+	if runtime.GOOS == "windows" {
+		if err != nil || len(pack.Files) != 1 {
+			t.Fatalf("Windows archive path: %#v, %v", pack, err)
+		}
+		return
+	}
+	assertFailure(t, err, "plugin_invalid", `wrapper\plugin.toml 不是有效的文件名`)
+}
+
+func TestPackageArchiveRejectsNonUTF8NamesWithoutNativeFallback(t *testing.T) {
+	content := []byte(manifest("effect", "[effect]\nstyle=\"flash\""))
+	name := []byte{0xff, 'l', 'u', 'g', 'i', 'n', '.', 't', 'o', 'm', 'l'}
+	source := zipSourceWithRawName(t, name, content)
+	_, err := ReadSource(source)
+	if errors.Is(err, ErrNeedsNative) {
+		t.Fatalf("non-UTF-8 archive name still requires native validation: %v", err)
+	}
+	assertFailure(t, err, "plugin_archive", "不是有效的 zip 文件，或用了不支持的压缩方式")
 }
 
 func TestPackageSourceLimitsAndNotices(t *testing.T) {

@@ -8,7 +8,7 @@ Status: implemented
 
 ## Decision
 
-`plugins.Reader` 在打开文件前使用 `Lstat` 核对目录成员。符号链接、子目录、非普通文件和非 UTF-8 文件名直接返回 `plugin_invalid`，并保留原子导入不会创建插件目录的行为。ZIP 中反斜杠路径、需要原生字符集处理的成员和脚本模块校验仍保持原有原生边界，因为它们存在跨平台路径或执行时规则差异。
+`plugins.Reader` 在打开文件前使用 `Lstat` 核对目录成员。符号链接、子目录、非普通文件和非 UTF-8 文件名直接返回 `plugin_invalid`，并保留原子导入不会创建插件目录的行为。ZIP 中脚本模块校验仍保持 Engine 边界。ZIP 反斜杠路径和成员字符集边界随后由[归档路径边界](2026-12-05-plugin-archive-path-boundary.md)接管。
 
 ## Alternatives considered
 
