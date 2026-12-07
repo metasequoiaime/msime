@@ -91,7 +91,7 @@ func TestUnicodeSessionDelegatesStaleAndInvalidRequests(t *testing.T) {
 	}
 }
 
-func TestUnicodeSessionKeepsCandidatesJSONDelegated(t *testing.T) {
+func TestUnicodeSessionProjectsCandidatesJSONAfterGoEditing(t *testing.T) {
 	base := &unicodeFakeSession{
 		fakeSession: &fakeSession{},
 		view: msimeengine.InputView{
@@ -99,6 +99,31 @@ func TestUnicodeSessionKeepsCandidatesJSONDelegated(t *testing.T) {
 			LocalMode:   msimeengine.LocalModeUnicode,
 			EditingText: "U41",
 		},
+	}
+	session := NewUnicodeSession(base)
+	rows, err := session.CandidatesJSON(0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var snapshot sessionCandidateSnapshot
+	if err := json.Unmarshal(rows, &snapshot); err != nil {
+		t.Fatal(err)
+	}
+	if snapshot.Generation != 7 || len(snapshot.Candidates) != 1 || snapshot.Candidates[0].Text != "A" ||
+		snapshot.Candidates[0].Code != "U+0041" || snapshot.Candidates[0].Source != uint8(msimeengine.SourceGenerated) ||
+		!snapshot.Candidates[0].Highlighted {
+		t.Fatalf("candidates = %s", rows)
+	}
+	rows, err = session.CandidatesJSON(1, 0)
+	if err != nil || string(rows) != `{"generation":7,"candidates":[]}` {
+		t.Fatalf("range = %s, %v", rows, err)
+	}
+}
+
+func TestUnicodeSessionDelegatesCandidatesJSONWhenInactive(t *testing.T) {
+	base := &unicodeFakeSession{
+		fakeSession: &fakeSession{},
+		view:        msimeengine.InputView{LocalMode: msimeengine.LocalModeNone},
 	}
 	session := NewUnicodeSession(base)
 	rows, err := session.CandidatesJSON(0, 0)

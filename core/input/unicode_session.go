@@ -107,6 +107,26 @@ func (s *unicodeSession) ViewJSON() (json.RawMessage, error) {
 	return encoded, nil
 }
 
+func (s *unicodeSession) CandidatesJSON(start, count uint32) (json.RawMessage, error) {
+	if !s.active {
+		return s.Session.CandidatesJSON(start, count)
+	}
+	if start > 0 {
+		return json.Marshal(sessionCandidateSnapshot{Generation: s.generation, Candidates: []sessionCandidateSnapshotRow{}})
+	}
+	result, ok := unicodequery.Query(strings.TrimPrefix(s.editing, "U"))
+	if !ok {
+		return json.Marshal(sessionCandidateSnapshot{Generation: s.generation, Candidates: []sessionCandidateSnapshotRow{}})
+	}
+	var candidate sessionCandidateSnapshotRow
+	candidate.ID.Index = 0
+	candidate.Text = result.Text
+	candidate.Code = result.Pinyin
+	candidate.Source = uint8(result.Source)
+	candidate.Highlighted = true
+	return json.Marshal(sessionCandidateSnapshot{Generation: s.generation, Candidates: []sessionCandidateSnapshotRow{candidate}})
+}
+
 func (s *unicodeSession) Key(event msimeengine.KeyEvent) (msimeengine.InputResult, error) {
 	if !s.active {
 		result, err := s.Session.Key(event)
