@@ -39,7 +39,7 @@ func communityRemote(r *Request, d *Deps, request communityRequest, operation st
 	}
 	switch {
 	case errors.Is(err, editor.ErrNeedsNative):
-		return communityRustBoundary(r, d)
+		return Err("engine_unavailable", nil)
 	case err != nil:
 		return communityFailureResponse(err)
 	case operation == "candidate_skin_install":
@@ -50,6 +50,9 @@ func communityRemote(r *Request, d *Deps, request communityRequest, operation st
 }
 
 func communityFailureResponse(err error) []byte {
+	if errors.Is(err, editor.ErrNeedsNative) {
+		return Err("engine_unavailable", nil)
+	}
 	var failure *plugins.Error
 	if errors.As(err, &failure) {
 		if failure.Detail != "" {

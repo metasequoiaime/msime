@@ -161,7 +161,7 @@ func communityCall(r *Request, d *Deps) []byte {
 		err = communityRepairLicense(root, request.Action)
 	}
 	if errors.Is(err, editor.ErrNeedsNative) {
-		return communityRustBoundary(r, d)
+		return Err("engine_unavailable", nil)
 	}
 	if err != nil {
 		return candidateSkinError(err)
