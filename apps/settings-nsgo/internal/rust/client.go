@@ -126,11 +126,6 @@ func gocoreOpen(ctx context.Context, graph Poster, env hostenv.Env, graphID uint
 	}
 	setup := gocoreSetupFor(initializes)
 	if source, ok := t.(interface {
-		DictionaryValidationEngine() svc.DictionaryValidationEngine
-	}); ok {
-		setup.dictionaryValidationEngine = source.DictionaryValidationEngine()
-	}
-	if source, ok := t.(interface {
 		WubiCodesEngine() svc.WubiCodesEngine
 	}); ok {
 		setup.wubiCodesEngine = source.WubiCodesEngine()

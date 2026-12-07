@@ -36,3 +36,17 @@ var acceptedSyllables = func() map[string]bool {
 	}
 	return set
 }()
+
+var intactSyllables = func() map[string]bool {
+	set := make(map[string]bool, 421)
+	for word := range strings.FieldsSeq(intactPinyin) {
+		set[word] = true
+	}
+	return set
+}()
+
+// IsAcceptedSyllable reports whether a complete pinyin syllable belongs to the Engine's table.
+func IsAcceptedSyllable(value string) bool { return acceptedSyllables[value] }
+
+// IsIntactSyllable reports whether a complete pinyin syllable is in the dictionary validator's 421-item table.
+func IsIntactSyllable(value string) bool { return intactSyllables[value] }

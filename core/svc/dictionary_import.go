@@ -48,7 +48,7 @@ func dictionaryImportEntries(r *Request, d *Deps) []byte {
 	if err := json.Unmarshal(request, &input); err != nil {
 		return Err("invalid dictionary import", nil)
 	}
-	if d.DictionaryValidationEngine == nil && d.DictionaryHansEngine == nil {
+	if d.DictionaryHansEngine == nil && strings.EqualFold(input.Format, "hans") {
 		return Err("engine_unavailable", nil)
 	}
 	if strings.EqualFold(input.Format, "hans") {
@@ -67,16 +67,13 @@ func dictionaryImportEntries(r *Request, d *Deps) []byte {
 		}
 		return OK(map[string]any{"applied": len(result.Entries), "failed": 0, "truncated": false, "swapped": false, "first_failures": []any{}, "entries": result.Entries})
 	}
-	if d.DictionaryValidationEngine == nil {
-		return Err("engine_unavailable", nil)
-	}
 	report, err := importx.Parse(input.Kind, input.Format, input.Text, 1<<20)
 	if err != nil {
 		return Err(err.Error(), nil)
 	}
 	entries := make([]DictionaryValidationEntry, 0, len(report.Entries))
 	for _, entry := range report.Entries {
-		normalized, validateErr := d.DictionaryValidationEngine.UserDictionaryValidate(DictionaryValidationEntry{Kind: string(input.Kind), Key: entry.Key, Value: entry.Value, Weight: entry.Weight})
+		normalized, validateErr := dictionaryValidation(DictionaryValidationEntry{Kind: string(input.Kind), Key: entry.Key, Value: entry.Value, Weight: entry.Weight})
 		if validateErr != nil {
 			report.Failed++
 			if len(report.FirstFailures) < importx.ReportedFailures {

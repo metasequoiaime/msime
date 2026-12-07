@@ -25,7 +25,6 @@ func installEngine(deps *svc.Deps, selected *engine.Engine) {
 	deps.DictionaryHansEngine = &engineServices{selected}
 	deps.WubiCodesEngine = selected
 	deps.VoiceHotwordsEngine = &engineServices{selected}
-	deps.DictionaryValidationEngine = &engineServices{selected}
 	deps.PersonalDictionaryEngine = &personalEngine{selected}
 	deps.AcquireMaintenanceLease = func(userData, dictionaries string, timeout time.Duration) (io.Closer, error) {
 		lease, err := selected.AcquireMaintenanceLease(userData, dictionaries, timeout)
@@ -48,10 +47,6 @@ func (adapter *engineServices) UserDictionaryList(resources, userData, cache, di
 		out[i] = svc.VoiceDictionaryEntry{Kind: entry.Kind, Key: entry.Key, Value: entry.Value, Weight: entry.Weight}
 	}
 	return out, more, nil
-}
-func (adapter *engineServices) UserDictionaryValidate(entry svc.DictionaryValidationEntry) (svc.DictionaryValidationEntry, error) {
-	out, err := adapter.selected.UserDictionaryValidate(engine.UserDictionaryEntry{Kind: entry.Kind, Key: entry.Key, Value: entry.Value, Weight: entry.Weight})
-	return svc.DictionaryValidationEntry{Kind: out.Kind, Key: out.Key, Value: out.Value, Weight: out.Weight}, err
 }
 
 // 个人词条和热词的结果模型不同，适配类型分别满足业务端口，不把原生库类型带进 svc。

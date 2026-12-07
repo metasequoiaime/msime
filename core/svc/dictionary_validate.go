@@ -12,7 +12,7 @@ type dictionaryValidateRequest struct {
 	Kind   string `json:"kind"`
 	Key    string `json:"key"`
 	Value  string `json:"value"`
-	Weight int64  `json:"weight"`
+	Weight *int64 `json:"weight"`
 }
 
 func init() { addArea("dictionary_validate", dictionaryValidateRegister) }
@@ -22,10 +22,10 @@ func dictionaryValidateRegister(c *wire.Core, d *Deps) {
 		Name:  "dictionary_validate",
 		Shape: wire.ShapeBuf,
 		Args:  []wire.Arg{{Name: "request", Enc: wire.EncJSON}},
-	}, func(r *Request) []byte { return dictionaryValidate(r, d.DictionaryValidationEngine) })
+	}, func(r *Request) []byte { return dictionaryValidate(r, d) })
 }
 
-func dictionaryValidate(r *Request, engine DictionaryValidationEngine) []byte {
+func dictionaryValidate(r *Request, d *Deps) []byte {
 	if len(r.Params) == 0 || len(r.Params) > dictionaryValidateRequestLimit {
 		return Err("invalid dictionary buffer", nil)
 	}
@@ -33,12 +33,11 @@ func dictionaryValidate(r *Request, engine DictionaryValidationEngine) []byte {
 	if err := sjson.Unmarshal(r.Params, &request); err != nil {
 		return Err("invalid dictionary entry", nil)
 	}
-	if engine == nil {
-		return Err("engine_unavailable", nil)
+	weight := int64(100_000)
+	if request.Weight != nil {
+		weight = *request.Weight
 	}
-	normalized, err := engine.UserDictionaryValidate(DictionaryValidationEntry{
-		Kind: request.Kind, Key: request.Key, Value: request.Value, Weight: request.Weight,
-	})
+	normalized, err := dictionaryValidation(DictionaryValidationEntry{Kind: request.Kind, Key: request.Key, Value: request.Value, Weight: weight})
 	if err != nil {
 		return Err("invalid dictionary entry", nil)
 	}

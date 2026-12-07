@@ -77,12 +77,6 @@ func TestEngineQueriesDoNotFallBackToRustWithoutEngine(t *testing.T) {
 			method:   "translation_gloss_save",
 			params:   `{"request":{"target_language":"en","items":[]},"user_data":"/synthetic/user"}`,
 		},
-		{
-			name:     "dictionary import",
-			register: dictionaryImportRegister,
-			method:   "dictionary_import_entries",
-			params:   `{"request":{"kind":"pinyin","format":"standard","text":"合成\t he'cheng\n"},"resources":"/synthetic/resources"}`,
-		},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

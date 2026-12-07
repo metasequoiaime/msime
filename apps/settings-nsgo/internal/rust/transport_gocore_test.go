@@ -449,7 +449,7 @@ func TestGocoreSetupForPicksTheHookScopeByFallback(t *testing.T) {
 		{"mobile transport", false, gocoreSetup{}},
 	} {
 		got := gocoreSetupFor(tc.initializes)
-		if got.initialized != tc.want.initialized || got.rustHooks != tc.want.rustHooks || got.dictionaryValidationEngine != nil || got.wubiCodesEngine != nil || got.personalDictionaryEngine != nil || got.maintenance != nil {
+		if got.initialized != tc.want.initialized || got.rustHooks != tc.want.rustHooks || got.wubiCodesEngine != nil || got.personalDictionaryEngine != nil || got.maintenance != nil {
 			t.Errorf("%s: setup = %+v, want initialized=%t rustHooks=%t and no runtime providers", tc.name, got, tc.want.initialized, tc.want.rustHooks)
 		}
 	}

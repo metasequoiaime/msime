@@ -151,11 +151,6 @@ func openSettingsHost(lib library) (Transport, error) {
 	return t, nil
 }
 
-// DictionaryValidationEngine 返回同一份 host-api 镜像的个人词条校验适配器。
-func (t *hostAPITransport) DictionaryValidationEngine() svc.DictionaryValidationEngine {
-	return hostAPIDictionary{engine: t.engine}
-}
-
 // WubiCodesEngine 返回同一份 host-api 镜像的五笔查码适配器。
 func (t *hostAPITransport) WubiCodesEngine() svc.WubiCodesEngine {
 	return hostAPIDictionary{engine: t.engine}
@@ -379,16 +374,6 @@ func (s hostAPICandidateGlossProcessor) ProcessCandidateGloss(request []byte, re
 	runtime.KeepAlive(request)
 	runtime.KeepAlive(resourcesBytes)
 	return takeCString(out, s.host.free)
-}
-
-func (s hostAPIDictionary) UserDictionaryValidate(entry svc.DictionaryValidationEntry) (svc.DictionaryValidationEntry, error) {
-	normalized, err := s.engine.UserDictionaryValidate(engine.UserDictionaryEntry{
-		Kind: entry.Kind, Key: entry.Key, Value: entry.Value, Weight: entry.Weight,
-	})
-	if err != nil {
-		return svc.DictionaryValidationEntry{}, err
-	}
-	return svc.DictionaryValidationEntry{Kind: normalized.Kind, Key: normalized.Key, Value: normalized.Value, Weight: normalized.Weight}, nil
 }
 
 func (s hostAPIDictionary) UserDictionaryList(resources, userData, cache, dictionaries string, offset, limit uint32) ([]svc.VoiceDictionaryEntry, bool, error) {

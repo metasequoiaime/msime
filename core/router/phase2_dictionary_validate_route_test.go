@@ -12,18 +12,10 @@ import (
 	"msime/core/wire"
 )
 
-type dictionaryValidateRouteEngine struct{}
-
-func (dictionaryValidateRouteEngine) UserDictionaryValidate(entry svc.DictionaryValidationEntry) (svc.DictionaryValidationEntry, error) {
-	entry.Key = "normalized"
-	entry.Weight = 100000
-	return entry, nil
-}
-
 func TestDictionaryValidateRouteUsesGoWithEngineAndRustWithout(t *testing.T) {
 	methodCore := wire.New(wire.Options{})
 	defer methodCore.Close()
-	svc.Register(methodCore, &svc.Deps{DictionaryValidationEngine: dictionaryValidateRouteEngine{}})
+	svc.Register(methodCore, &svc.Deps{})
 	method, ok := methodCore.Lookup("dictionary_validate")
 	if !ok {
 		t.Fatal("dictionary_validate is not registered")
@@ -35,7 +27,7 @@ func TestDictionaryValidateRouteUsesGoWithEngineAndRustWithout(t *testing.T) {
 		})
 		return fallback
 	}
-	selected, err := router.New(newFallback(), svc.RouterOptions(&svc.Deps{DictionaryValidationEngine: dictionaryValidateRouteEngine{}}))
+	selected, err := router.New(newFallback(), svc.RouterOptions(&svc.Deps{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +49,7 @@ func TestDictionaryValidateRouteUsesGoWithEngineAndRustWithout(t *testing.T) {
 		t.Fatalf("Go route without engine = %s", selected.State("dictionary_validate"))
 	}
 	raw, err = selected.Call(context.Background(), "dictionary_validate", []byte(`{"kind":"english","key":"dont","value":"don't"}`))
-	if err != nil || string(raw) != `{"error":"engine_unavailable","ok":false}` {
-		t.Fatalf("missing engine response = %s, err=%v", raw, err)
+	if err != nil || string(raw) != `{"ok":true,"value":{"kind":"english","key":"dont","value":"don't","weight":100000}}` {
+		t.Fatalf("Go validation without engine = %s, err=%v", raw, err)
 	}
 }

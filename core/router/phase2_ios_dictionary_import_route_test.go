@@ -12,16 +12,10 @@ import (
 	"msime/core/wire"
 )
 
-type iosDictionaryImportValidationEngine struct{}
-
-func (iosDictionaryImportValidationEngine) UserDictionaryValidate(entry svc.DictionaryValidationEntry) (svc.DictionaryValidationEntry, error) {
-	return entry, nil
-}
-
 func TestIOSDictionaryImportRouteUsesGoAndCanRollBack(t *testing.T) {
 	methodCore := wire.New(wire.Options{})
 	defer methodCore.Close()
-	svc.Register(methodCore, &svc.Deps{DictionaryValidationEngine: iosDictionaryImportValidationEngine{}})
+	svc.Register(methodCore, &svc.Deps{})
 	method, ok := methodCore.Lookup("dictionary_import_entries")
 	if !ok {
 		t.Fatal("dictionary_import_entries is not registered")
@@ -34,7 +28,7 @@ func TestIOSDictionaryImportRouteUsesGoAndCanRollBack(t *testing.T) {
 	params := []byte(`{"request":{"kind":"pinyin","format":"standard","text":"合成\t he'cheng\n"},"resources":"/synthetic/resources"}`)
 
 	t.Setenv(router.EnvRoute, "")
-	selected, err := router.New(fallback, svc.RouterOptions(&svc.Deps{DictionaryValidationEngine: iosDictionaryImportValidationEngine{}}))
+	selected, err := router.New(fallback, svc.RouterOptions(&svc.Deps{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,7 +45,7 @@ func TestIOSDictionaryImportRouteUsesGoAndCanRollBack(t *testing.T) {
 	}
 
 	t.Setenv(router.EnvRoute, "dictionary_import_entries=rust")
-	rolled, err := router.New(fallback, svc.RouterOptions(&svc.Deps{DictionaryValidationEngine: iosDictionaryImportValidationEngine{}}))
+	rolled, err := router.New(fallback, svc.RouterOptions(&svc.Deps{}))
 	if err != nil {
 		t.Fatal(err)
 	}

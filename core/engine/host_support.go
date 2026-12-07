@@ -1,9 +1,12 @@
 package engine
 
 import (
+	"encoding/json"
 	"time"
 
 	"github.com/go-json-experiment/json/jsontext"
+	"msime/core/prefs"
+	"msime/core/shuangpin"
 	msimeengine "msime/engine-go"
 )
 
@@ -13,17 +16,6 @@ type UserDictionaryEntry struct {
 	Key    string
 	Value  string
 	Weight int64
-}
-
-// UserDictionaryValidate 调用引擎规范化一条新增个人词条。
-func (engine *Engine) UserDictionaryValidate(entry UserDictionaryEntry) (UserDictionaryEntry, error) {
-	normalized, err := engine.library.UserDictValidate(msimeengine.Entry{
-		Kind: entry.Kind, Key: entry.Key, Value: entry.Value, Weight: entry.Weight,
-	})
-	if err != nil {
-		return UserDictionaryEntry{}, err
-	}
-	return UserDictionaryEntry{Kind: normalized.Kind, Key: normalized.Key, Value: normalized.Value, Weight: normalized.Weight}, nil
 }
 
 // DictionaryStateRevision 返回引擎计算的本机词库日志修订号。
@@ -94,19 +86,27 @@ func (engine *Engine) UserDictionaryReset(resources, userData, cache, dictionari
 	return engine.library.ResetLearning(msimeengine.Paths{Resources: resources, UserData: userData, Cache: cache, Dictionaries: dictionaries})
 }
 
-// EngineShuangpinCustom 复用绑定的双拼表类型，不另行定义或转换方案格式。
-type EngineShuangpinCustom = msimeengine.ShuangpinCustom
+// EngineShuangpinCustom 是设置页和 Go Engine 共用的双拼表类型。
+type EngineShuangpinCustom = prefs.ShuangpinCustomProfile
 
 // BuiltinShuangpinTable 返回内置方案的原始 JSON；custom 返回 null，错误保留绑定的状态和消息。
 func (engine *Engine) BuiltinShuangpinTable(name string) (jsontext.Value, error) {
-	value, err := engine.library.BuiltinShuangpinTable(name)
+	profile, ok := prefs.ParseShuangpinProfile(name)
+	if !ok {
+		return nil, &msimeengine.Error{Function: "msime_engine_shuangpin_tables", Status: msimeengine.StatusInvalidArgument, Message: "unknown shuangpin profile"}
+	}
+	if profile == prefs.ShuangpinCustom {
+		return jsontext.Value("null"), nil
+	}
+	table := shuangpin.Builtin(profile)
+	value, err := json.Marshal(table)
 	return jsontext.Value(value), err
 }
 
 // CheckShuangpinCustomProfile 返回 Rust 判定的第一个结构化问题，可用的方案返回 null。
 func (engine *Engine) CheckShuangpinCustomProfile(profile EngineShuangpinCustom) (jsontext.Value, error) {
-	value, err := engine.library.CheckShuangpinCustomProfile(profile)
-	return jsontext.Value(value), err
+	problem, err := json.Marshal(shuangpin.Check(profile))
+	return jsontext.Value(problem), err
 }
 
 // EngineLease 独占持有词库维护租约。调用方必须 Close；没有自动释放的 finalizer。

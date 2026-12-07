@@ -26,8 +26,6 @@ type Deps struct {
 	Network *netx.Service
 	// InstallNetwork 是 Store 和监视器使用的内存安装端口。提供 Network 时始终从该拥有者派生；仅注册底层区域时也可直接注入安装端口，不创建另一个 HTTP 服务。
 	InstallNetwork func(prefs.NetworkPreferences)
-	// DictionaryValidationEngine 是 dictionary_validate 使用的同一进程引擎适配器。
-	DictionaryValidationEngine DictionaryValidationEngine
 	// E2ECodec 是进程唯一引擎提供的端到端驱动；账号层只使用无 I/O 的数据接口。
 	E2ECodec account.E2ECodec
 	// VoiceHotwordsEngine 为离线语音热词读取用户词库分页；未注入时返回 engine_unavailable。
@@ -131,11 +129,6 @@ type DictionaryValidationEntry struct {
 	Key    string `json:"key"`
 	Value  string `json:"value"`
 	Weight int64  `json:"weight"`
-}
-
-// DictionaryValidationEngine 是 dictionary_validate 所需的引擎能力。
-type DictionaryValidationEngine interface {
-	UserDictionaryValidate(DictionaryValidationEntry) (DictionaryValidationEntry, error)
 }
 
 // SnapshotPrepareRequest 是 Go worker 交给 Engine 适配器的准备参数。
