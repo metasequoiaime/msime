@@ -377,7 +377,7 @@ func personalDictionaryRequestCall(r *Request, d *Deps) []byte {
 	if (operation.Operation == "retry" || operation.Operation == "dismiss_failure" || operation.Operation == "export") && (request.Options.Resources == "" || request.Options.UserData == "" || request.Options.Cache == "" || request.Options.Dictionaries == "" || request.Options.PreferencesDirectory == "" || !pathtrust.IsAbs(request.Options.PreferencesDirectory)) {
 		return personalDictionaryNativeRequest(r, d)
 	}
-	if d.PersonalDictionaryRequestEngine != nil && !personalDictionaryGoOwnedOperation(operation.Operation, d) {
+	if d.PersonalDictionaryRequestEngine != nil && !personalDictionaryGoOwnedOperation(operation.Operation, d, request.Options.PreferencesDirectory) {
 		return personalDictionaryNativeRequest(r, d)
 	}
 	if operation.Operation == "learning_count" {
@@ -578,14 +578,14 @@ func personalDictionaryRequestCall(r *Request, d *Deps) []byte {
 	}
 }
 
-func personalDictionaryGoOwnedOperation(operation string, d *Deps) bool {
+func personalDictionaryGoOwnedOperation(operation string, d *Deps, preferencesDirectory string) bool {
 	switch operation {
 	case "updates", "import_personal", "queue_edit", "import", "retry", "dismiss_failure", "export":
 		return true
 	case "learning_count":
 		return d.DictionaryLearningCountEngine != nil
 	case "list", "edit", "reset":
-		return d.PersonalDictionaryEngine != nil
+		return d.PersonalDictionaryEngine != nil && preferencesDirectory == ""
 	default:
 		return false
 	}

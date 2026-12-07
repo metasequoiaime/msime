@@ -133,6 +133,21 @@ func TestPersonalDictionaryEngineTakesPrecedenceForList(t *testing.T) {
 	}
 }
 
+func TestPersonalDictionaryMobileListKeepsNativeQueueWithPreferencesDirectory(t *testing.T) {
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	native := &personalDictionaryRequestEngineFake{answer: []byte(`{"ok":true,"value":{"from":"native"}}`)}
+	personalDictionaryRegister(c, &Deps{PersonalDictionaryEngine: personalDictionaryEngineFake{}, PersonalDictionaryRequestEngine: native})
+	params := dictionaryTestJSON(t, map[string]any{
+		"options": map[string]any{"resources": "/r", "user_data": "/u", "cache": "/c", "dictionaries": "/d", "preferences_directory": t.TempDir()},
+		"action":  map[string]any{"operation": "list", "offset": 0, "limit": 10},
+	})
+	raw, err := c.Call(context.Background(), "personal_dictionary_request", params)
+	if err != nil || string(raw) != string(native.answer) || native.calls != 1 {
+		t.Fatalf("response=%s err=%v native_calls=%d", raw, err, native.calls)
+	}
+}
+
 func TestPersonalDictionarySyncUsesNativeEngine(t *testing.T) {
 	c := wire.New(wire.Options{})
 	defer c.Close()
