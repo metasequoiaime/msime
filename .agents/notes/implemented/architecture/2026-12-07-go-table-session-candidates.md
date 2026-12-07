@@ -8,7 +8,7 @@ Status: implemented
 
 ## Decision
 
-在 `core/input` 增加 `tableSession` 包装器，并在两个输入注册表工厂中接入。`C` 模式在全拼和五笔方案下调用 Go 拆字表，双拼继续委托底层以保留其自定义双拼转全拼规则。`S` 模式调用 Go 符号分组、名称和 LaTeX 表。包装器也在宿主会话交给底层前复用 `local_modes.date_time`、`quick_phrase`、`symbol` 和 `shift_letter_entry` 的 `Shift+T/K/S` 门禁。包装器只在代次匹配、行号有效且视图编辑串带有对应入口标记时生成单行候选，繁体输出沿用 host 文档中的 `traditional_chinese_output`。
+在 `core/input` 增加 `tableSession` 包装器，并在两个输入注册表工厂中接入。`C` 模式在全拼和五笔方案下调用 Go 拆字表，双拼继续委托底层以保留其自定义双拼转全拼规则。`S` 模式调用 Go 符号分组、名称和 LaTeX 表。包装器也在宿主会话交给底层前复用 `local_modes.date_time`、`quick_phrase`、`symbol`、显式 `chaizi` 和 `shift_letter_entry` 的 `Shift+T/K/S/C` 门禁。包装器只在代次匹配、行号有效且视图编辑串带有对应入口标记时生成单行候选，繁体输出沿用 host 文档中的 `traditional_chinese_output`。
 
 当 Go 固定表查询结果数量与当前视图候选计数相同时，`CandidatesJSON` 也按同一顺序投影完整候选范围，并保留代次、座位索引、代码和高亮行。数量不一致时继续委托底层，避免遗漏引擎扩展行。候选代次、输入状态机、选择和提交继续委托底层会话。`Reload` 成功后同步 Go 侧的繁体输出偏好。
 

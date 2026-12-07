@@ -207,3 +207,23 @@ func TestTableSessionLeavesWubiTableModesAvailable(t *testing.T) {
 		t.Fatalf("wubi symbol entry calls = %d", len(base.keys))
 	}
 }
+
+func TestTableSessionDelegatesEnabledChaiziEntry(t *testing.T) {
+	base := &tableSessionFake{fakeSession: &fakeSession{}, view: msimeengine.InputView{Flags: msimeengine.ViewFocused, Scheme: msimeengine.SchemeQuanpin}}
+	session := NewTableSession(base, []byte(`{"preferences":{"local_modes":{"chaizi":true,"shift_letter_entry":true}}}`))
+	if _, err := session.Key(msimeengine.KeyEvent{Kind: msimeengine.InputKeyChar, Codepoint: 'C', Modifiers: msimeengine.InputKeyShift}); err != nil {
+		t.Fatal(err)
+	}
+	if len(base.keys) != 1 {
+		t.Fatalf("chaizi entry calls = %d", len(base.keys))
+	}
+}
+
+func TestTableSessionBlocksDisabledChaiziEntry(t *testing.T) {
+	base := &tableSessionFake{fakeSession: &fakeSession{}, view: msimeengine.InputView{Flags: msimeengine.ViewFocused, Scheme: msimeengine.SchemeQuanpin}}
+	session := NewTableSession(base, []byte(`{"preferences":{"local_modes":{"chaizi":false,"shift_letter_entry":true}}}`))
+	result, err := session.Key(msimeengine.KeyEvent{Kind: msimeengine.InputKeyChar, Codepoint: 'C', Modifiers: msimeengine.InputKeyShift})
+	if err != nil || result.Flags != msimeengine.InputAllowsFallback || len(base.keys) != 0 {
+		t.Fatalf("disabled chaizi = %#v, keys = %d, err = %v", result, len(base.keys), err)
+	}
+}

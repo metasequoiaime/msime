@@ -17,6 +17,7 @@ type tableSession struct {
 	dateTime             bool
 	quickPhrase          bool
 	symbol               bool
+	chaizi               *bool
 	shiftEntry           bool
 	uppercasePassthrough bool
 }
@@ -30,7 +31,7 @@ type tableCandidate struct {
 // NewTableSession 在已有会话外接入 C/S 模式的 Go 查询 owner。
 func NewTableSession(session Session, hostJSON []byte) Session {
 	options := readTableEntryOptions(hostJSON)
-	return &tableSession{Session: session, traditionalOutput: readTraditionalOutput(hostJSON), dateTime: options.dateTime, quickPhrase: options.quickPhrase, symbol: options.symbol, shiftEntry: options.shiftEntry}
+	return &tableSession{Session: session, traditionalOutput: readTraditionalOutput(hostJSON), dateTime: options.dateTime, quickPhrase: options.quickPhrase, symbol: options.symbol, chaizi: options.chaizi, shiftEntry: options.shiftEntry}
 }
 
 func (s *tableSession) Reload(document []byte) error {
@@ -40,7 +41,7 @@ func (s *tableSession) Reload(document []byte) error {
 	if document != nil {
 		s.traditionalOutput = readTraditionalOutput(document)
 		options := readTableEntryOptions(document)
-		s.dateTime, s.quickPhrase, s.symbol, s.shiftEntry = options.dateTime, options.quickPhrase, options.symbol, options.shiftEntry
+		s.dateTime, s.quickPhrase, s.symbol, s.chaizi, s.shiftEntry = options.dateTime, options.quickPhrase, options.symbol, options.chaizi, options.shiftEntry
 	}
 	return nil
 }
@@ -74,7 +75,13 @@ func (s *tableSession) tryTableModeEntry(event msimeengine.KeyEvent) (msimeengin
 	if s.uppercasePassthrough {
 		return msimeengine.InputResult{Flags: msimeengine.InputAllowsFallback}, true
 	}
-	enabled := map[rune]bool{'T': s.dateTime, 'K': s.quickPhrase, 'S': s.symbol}[event.Codepoint]
+	enabled, known := map[rune]bool{'T': s.dateTime, 'K': s.quickPhrase, 'S': s.symbol}[event.Codepoint]
+	if event.Codepoint == 'C' && s.chaizi != nil {
+		enabled, known = *s.chaizi, true
+	}
+	if !known {
+		return msimeengine.InputResult{}, false
+	}
 	if !enabled || !s.shiftEntry {
 		s.uppercasePassthrough = true
 		return msimeengine.InputResult{Flags: msimeengine.InputAllowsFallback}, true
@@ -95,6 +102,7 @@ func (s *tableSession) tryTableModeEntry(event msimeengine.KeyEvent) (msimeengin
 
 type tableEntryOptions struct {
 	dateTime, quickPhrase, symbol, shiftEntry bool
+	chaizi                                    *bool
 }
 
 func readTableEntryOptions(document []byte) tableEntryOptions {
@@ -124,6 +132,12 @@ func readTableEntryOptions(document []byte) tableEntryOptions {
 		}
 		if value, ok := modes["symbol"]; ok {
 			_ = json.Unmarshal(value, &options.symbol)
+		}
+		if value, ok := modes["chaizi"]; ok {
+			var enabled bool
+			if json.Unmarshal(value, &enabled) == nil {
+				options.chaizi = &enabled
+			}
 		}
 		if value, ok := modes["shift_letter_entry"]; ok {
 			_ = json.Unmarshal(value, &options.shiftEntry)
