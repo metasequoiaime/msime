@@ -353,8 +353,14 @@ int main(int count, char** arguments) {
     std::printf("PASS %u-bit %s: registered TIP, real keys, visible candidates and Chinese commit\n",
                 static_cast<unsigned>(sizeof(void*) * 8), owned_editor ? "owned editor" : "system Notepad");
 #else
-    // 日语、越南语和藏文版本没有全拼候选列表，改用本版本的单个字母路径核对实际提交。
+    // 日语和越南语版本可以用单个字母提交。藏文需要先组成一个 Wylie 音节，
+    // 否则单独的 A 可能只是未完成的组字，空格不会产生可提交文本。
+#if MSIME_EDITION_LANGID == 0x0451
+    press(editor.window, static_cast<WORD>('K'));
     press(editor.window, static_cast<WORD>('A'));
+#else
+    press(editor.window, static_cast<WORD>('A'));
+#endif
     press(editor.window, VK_SPACE);
     wait_for([&] { return !editor.text().empty(); }, "TSF edition input did not commit synthetic text");
     require(profile.restore(), "Cannot restore the original desktop input profile");
