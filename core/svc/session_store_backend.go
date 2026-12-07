@@ -7,13 +7,12 @@ import (
 	"time"
 
 	"msime/core/account"
-	"msime/core/router"
 	"msime/core/wire"
 )
 
 type sessionStoreBackend struct {
 	ctx    context.Context
-	rust   router.Caller
+	callFn func(context.Context, []byte) ([]byte, error)
 	store  uint64
 	layout account.SessionFileLayout
 	shared bool
@@ -36,7 +35,7 @@ func newHostSessionPair(ctx context.Context, d *Deps, store uint64) (*account.Ba
 }
 
 func newHostSessionPairWithAPI(ctx context.Context, d *Deps, store uint64, api *account.BackendClient) (*account.Session, *account.Session, *sessionStoreBackend, error) {
-	backend, locks, err := newSessionStoreBackend(ctx, d.Rust, store)
+	backend, locks, err := newSessionStoreBackend(ctx, sessionStoreEngineFor(d), store)
 	if err != nil {
 		return nil, nil, nil, err
 	}
@@ -45,11 +44,15 @@ func newHostSessionPairWithAPI(ctx context.Context, d *Deps, store uint64, api *
 	return signedIn, anonymous, backend, nil
 }
 
-func newSessionStoreBackend(ctx context.Context, rust router.Caller, store uint64) (*sessionStoreBackend, *account.HostStoreLocks, error) {
-	if rust == nil || store == 0 {
+func newSessionStoreBackend(ctx context.Context, caller any, store uint64) (*sessionStoreBackend, *account.HostStoreLocks, error) {
+	if store == 0 {
 		return nil, nil, account.Unavailable
 	}
-	backend := &sessionStoreBackend{ctx: ctx, rust: rust, store: store}
+	callFn := sessionStoreCallFunction(caller)
+	if callFn == nil {
+		return nil, nil, account.Unavailable
+	}
+	backend := &sessionStoreBackend{ctx: ctx, callFn: callFn, store: store}
 	value, err := backend.call(map[string]any{"operation": "info"})
 	if err != nil {
 		return nil, nil, err
@@ -73,12 +76,36 @@ func newSessionStoreBackend(ctx context.Context, rust router.Caller, store uint6
 	return backend, account.NewHostStoreLocks(), nil
 }
 
+func sessionStoreEngineFor(d *Deps) any {
+	if d.SessionStoreEngine != nil {
+		return d.SessionStoreEngine
+	}
+	return d.Rust
+}
+
+func sessionStoreCallFunction(caller any) func(context.Context, []byte) ([]byte, error) {
+	switch value := caller.(type) {
+	case SessionStoreEngine:
+		return func(ctx context.Context, params []byte) ([]byte, error) {
+			return value.SessionStore(ctx, params)
+		}
+	case interface {
+		Call(context.Context, string, []byte) ([]byte, error)
+	}:
+		return func(ctx context.Context, params []byte) ([]byte, error) {
+			return value.Call(ctx, "session_store", params)
+		}
+	default:
+		return nil
+	}
+}
+
 func (b *sessionStoreBackend) call(action map[string]any) (json.RawMessage, error) {
 	params, err := json.Marshal(map[string]any{"session_store": b.store, "action": action})
 	if err != nil {
 		return nil, account.Invalid
 	}
-	answer, err := b.rust.Call(b.ctx, "session_store", params)
+	answer, err := b.callFn(b.ctx, params)
 	if err != nil {
 		return nil, account.Unavailable
 	}

@@ -547,6 +547,14 @@ func (t *cgoTransport) LocalTranslation(ctx context.Context, method string, requ
 	return t.Call(ctx, method, request)
 }
 
+func (t *cgoTransport) SessionStoreEngine() svc.SessionStoreEngine { return t }
+
+var _ svc.SessionStoreEngine = (*cgoTransport)(nil)
+
+func (t *cgoTransport) SessionStore(ctx context.Context, request []byte) ([]byte, error) {
+	return t.Call(ctx, "session_store", request)
+}
+
 func (t *cgoTransport) Close() error {
 	t.closed.Store(true)
 	return nil

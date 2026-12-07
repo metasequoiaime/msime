@@ -11,6 +11,12 @@ import (
 
 type sessionStoreBackendFake struct{}
 
+type sessionStoreEngineFake struct{ sessionStoreBackendFake }
+
+func (sessionStoreEngineFake) SessionStore(ctx context.Context, request []byte) ([]byte, error) {
+	return sessionStoreBackendFake{}.Call(ctx, "session_store", request)
+}
+
 func (sessionStoreBackendFake) Call(_ context.Context, method string, params []byte) ([]byte, error) {
 	if method != "session_store" {
 		return nil, context.Canceled
@@ -59,5 +65,12 @@ func TestSessionStoreBackendUsesWirePrimitives(t *testing.T) {
 	backend.Unlock(account.StoreAccount, 7)
 	if err := backend.Remove(account.StoreClipboardKeystore); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestSessionStoreBackendAcceptsNarrowEngine(t *testing.T) {
+	backend, locks, err := newSessionStoreBackend(context.Background(), sessionStoreEngineFake{}, 7)
+	if err != nil || backend == nil || locks == nil {
+		t.Fatalf("backend=%v locks=%v err=%v", backend, locks, err)
 	}
 }

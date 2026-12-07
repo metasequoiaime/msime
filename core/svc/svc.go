@@ -56,6 +56,8 @@ type Deps struct {
 	LearnedTranslationEngine LearnedTranslationEngine
 	// LocalTranslationEngine 提供本地翻译任务的宿主推理边界。
 	LocalTranslationEngine LocalTranslationEngine
+	// SessionStoreEngine 提供宿主注入会话存储的读写和锁边界。
+	SessionStoreEngine SessionStoreEngine
 	// DictionaryHansEngine 提供 Engine 的只读汉字导入拼音预览。
 	DictionaryHansEngine DictionaryHansEngine
 	// DictionaryImportEntriesEngine 提供移动宿主的词库导入预览 ABI。
@@ -217,6 +219,11 @@ type LearnedTranslationEngine interface {
 // LocalTranslationEngine 是本地翻译任务的宿主引擎边界。
 type LocalTranslationEngine interface {
 	LocalTranslation(ctx context.Context, method string, request []byte) ([]byte, error)
+}
+
+// SessionStoreEngine 是宿主注入会话存储的窄边界。
+type SessionStoreEngine interface {
+	SessionStore(ctx context.Context, request []byte) ([]byte, error)
 }
 
 // DictionaryHansEngine 是汉字导入拼音预览的 Engine 边界。

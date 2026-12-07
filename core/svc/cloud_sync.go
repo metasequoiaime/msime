@@ -162,7 +162,7 @@ func cloudSyncUnboundState(request *cloudSyncRequest, d *Deps) []byte {
 }
 
 func cloudSyncStoreAccountState(r *Request, request *cloudSyncRequest, d *Deps) []byte {
-	backend, locks, err := newSessionStoreBackend(r.Ctx, d.Rust, *request.SessionStore)
+	backend, locks, err := newSessionStoreBackend(r.Ctx, sessionStoreEngineFor(d), *request.SessionStore)
 	if err != nil {
 		return Err(accountAccessTokenError(err), nil)
 	}

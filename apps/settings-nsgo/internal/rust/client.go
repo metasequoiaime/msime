@@ -194,6 +194,11 @@ func gocoreOpen(ctx context.Context, graph Poster, env hostenv.Env, graphID uint
 		setup.localTranslationEngine = source.LocalTranslationEngine()
 	}
 	if source, ok := t.(interface {
+		SessionStoreEngine() svc.SessionStoreEngine
+	}); ok {
+		setup.sessionStoreEngine = source.SessionStoreEngine()
+	}
+	if source, ok := t.(interface {
 		CloudDictionaryEngine() svc.CloudDictionaryEngine
 	}); ok {
 		setup.cloudDictionary = source.CloudDictionaryEngine()

@@ -34,6 +34,7 @@ type gocoreSetup struct {
 	glossBreakdownEngine      svc.GlossBreakdownEngine
 	learnedTranslationEngine  svc.LearnedTranslationEngine
 	localTranslationEngine    svc.LocalTranslationEngine
+	sessionStoreEngine        svc.SessionStoreEngine
 	dictionaryHansEngine      svc.DictionaryHansEngine
 	e2eCodec                  account.E2ECodec
 	voiceHotwordsEngine       svc.VoiceHotwordsEngine
@@ -85,6 +86,7 @@ func gocoreOptions(setup gocoreSetup) router.Options {
 	d.GlossBreakdownEngine = setup.glossBreakdownEngine
 	d.LearnedTranslationEngine = setup.learnedTranslationEngine
 	d.LocalTranslationEngine = setup.localTranslationEngine
+	d.SessionStoreEngine = setup.sessionStoreEngine
 	d.DictionaryHansEngine = setup.dictionaryHansEngine
 	if !setup.initialized {
 		d.HostParams = func() (svc.HostParams, bool) { return svc.HostParams{}, false }

@@ -246,6 +246,14 @@ func (t *hostAPITransport) LocalTranslation(ctx context.Context, method string, 
 	return t.Call(ctx, method, request)
 }
 
+func (t *hostAPITransport) SessionStoreEngine() svc.SessionStoreEngine { return t }
+
+var _ svc.SessionStoreEngine = (*hostAPITransport)(nil)
+
+func (t *hostAPITransport) SessionStore(ctx context.Context, request []byte) ([]byte, error) {
+	return t.Call(ctx, "session_store", request)
+}
+
 // DictionaryHansEngine 返回同一份 host-api 镜像的汉字导入适配器。
 func (t *hostAPITransport) DictionaryHansEngine() svc.DictionaryHansEngine {
 	return hostAPIDictionaryHans{engine: t.engine}
@@ -469,6 +477,14 @@ var _ svc.LocalTranslationEngine = (*puregoTransport)(nil)
 
 func (t *puregoTransport) LocalTranslation(ctx context.Context, method string, request []byte) ([]byte, error) {
 	return t.Call(ctx, method, request)
+}
+
+func (t *puregoTransport) SessionStoreEngine() svc.SessionStoreEngine { return t }
+
+var _ svc.SessionStoreEngine = (*puregoTransport)(nil)
+
+func (t *puregoTransport) SessionStore(ctx context.Context, request []byte) ([]byte, error) {
+	return t.Call(ctx, "session_store", request)
 }
 
 // platformTransport opens the desktop host library named by env.

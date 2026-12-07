@@ -84,7 +84,7 @@ func accountCloudClipboard(r *Request, d *Deps) []byte {
 			return Err(accountAccessTokenError(err), nil)
 		}
 		defer api.Close()
-		backend, locks, err := newSessionStoreBackend(r.Ctx, d.Rust, *request.SessionStore)
+		backend, locks, err := newSessionStoreBackend(r.Ctx, sessionStoreEngineFor(d), *request.SessionStore)
 		if err != nil {
 			return Err(accountAccessTokenError(err), nil)
 		}

@@ -127,7 +127,7 @@ func accountAccessToken(r *Request, d *Deps) []byte {
 	defer api.Close()
 	var accountSession, anonymousSession *account.Session
 	if request.SessionStore != nil {
-		backend, locks, err := newSessionStoreBackend(r.Ctx, d.Rust, *request.SessionStore)
+		backend, locks, err := newSessionStoreBackend(r.Ctx, sessionStoreEngineFor(d), *request.SessionStore)
 		if err != nil {
 			return Err(accountAccessTokenError(err), nil)
 		}

@@ -54,7 +54,7 @@ func accountGoogleCancelStoreCall(r *Request, d *Deps, raw []byte, store uint64)
 	if sjson.Unmarshal(raw, &action) != nil || action.Operation != "google_cancel" {
 		return Err(account.Invalid.Code(), nil)
 	}
-	if _, _, err := newSessionStoreBackend(r.Ctx, d.Rust, store); err != nil {
+	if _, _, err := newSessionStoreBackend(r.Ctx, sessionStoreEngineFor(d), store); err != nil {
 		return Err(accountAccessTokenError(err), nil)
 	}
 	googleStoreSessions.Lock()
