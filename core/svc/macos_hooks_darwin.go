@@ -43,11 +43,9 @@ const (
 // macosHooksInBundle is whether this process runs from an application bundle, decided once as register decides it (macos_typing_statistics.rs:93-99).
 var macosHooksInBundle = sync.OnceValue(macos.RunningFromAppBundle)
 
-// macosHooksHost is how the area reaches the Rust core and the input method; tests replace every member.
+// macosHooksHost is how the area reaches the Go dictionary sync boundary and the input method; tests replace every member.
 type macosHooksHost struct {
-	// rust calls the Rust core directly; nil before RouterOptions set it.
-	rust func() router.Caller
-	// syncGo 调用共享 Go 词库同步边界；真实宿主会设置它，只有测试旧转发接缝时才为空。
+	// syncGo 调用共享 Go 词库同步边界。
 	syncGo func(*Request) []byte
 	// params is what settings_host.init recorded.
 	params func() (HostParams, bool)
@@ -63,7 +61,6 @@ type macosHooksHost struct {
 // macosHooksNewHost is the host of a real process: it posts only from an application bundle.
 func macosHooksNewHost(d *Deps) *macosHooksHost {
 	h := &macosHooksHost{
-		rust:          func() router.Caller { return d.Rust },
 		syncGo:        func(r *Request) []byte { return macosHooksDictionarySyncGo(r, d) },
 		params:        d.HostParams,
 		bundleEdition: edition.OfMacosBundle,
@@ -210,15 +207,12 @@ func (h *macosHooksHost) forward(r *Request, userData string) []byte {
 	}
 	var envelope []byte
 	var err error
-	if h.syncGo != nil {
-		envelope = h.syncGo(r)
-	} else if rust := h.rust(); rust != nil {
-		envelope, err = rust.Call(r.Ctx, r.Method, r.Params)
-	} else {
+	if h.syncGo == nil {
 		stop()
 		watching.Wait()
 		return Err(wire.CodeHostUnavailable, nil)
 	}
+	envelope = h.syncGo(r)
 	stop()
 	watching.Wait()
 	if err != nil {

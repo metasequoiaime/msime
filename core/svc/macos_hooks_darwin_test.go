@@ -75,7 +75,16 @@ func (r *macosHooksTestRust) Call(_ context.Context, method string, params []byt
 // macosHooksTestHost is an area host over rust and poster, with init having named params (none when params is nil) and a bundle declaring full.
 func macosHooksTestHost(rust router.Caller, poster *macosHooksTestPoster, params *HostParams) *macosHooksHost {
 	return &macosHooksHost{
-		rust: func() router.Caller { return rust },
+		syncGo: func(r *Request) []byte {
+			if rust == nil {
+				return Err(wire.CodeHostUnavailable, nil)
+			}
+			envelope, err := rust.Call(r.Ctx, r.Method, r.Params)
+			if err != nil {
+				return Err(wire.CodeHostUnavailable, nil)
+			}
+			return envelope
+		},
 		params: func() (HostParams, bool) {
 			if params == nil {
 				return HostParams{}, false
