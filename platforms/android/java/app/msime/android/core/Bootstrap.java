@@ -154,10 +154,11 @@ public final class Bootstrap {
             String stamp = Long.toString(context.getPackageManager()
                 .getPackageInfo(context.getPackageName(), 0).lastUpdateTime);
             File marker = new File(destination, ".package");
-            if (Files.isRegularFile(marker.toPath(), LinkOption.NOFOLLOW_LINKS)
-                    && stamp.equals(readMarker(marker.toPath()))) return;
-            ensureSafeDirectory(destination.toPath());
             String[] names = context.getAssets().list("helpcodes");
+            if (Files.isRegularFile(marker.toPath(), LinkOption.NOFOLLOW_LINKS)
+                    && stamp.equals(readMarker(marker.toPath()))
+                    && completeAssetSet(destination, names)) return;
+            ensureSafeDirectory(destination.toPath());
             for (String name : names == null ? new String[0] : names) {
                 requireAssetName(name);
                 try (InputStream input = context.getAssets().open("helpcodes/" + name)) {
@@ -169,6 +170,22 @@ public final class Bootstrap {
             // Bootstrap has no editor or session input; never use this logging for keystrokes.
             android.util.Log.w("MSIMEBootstrap", "Helpcode table extraction failed", error);
         }
+    }
+
+    /** 版本标记可复用的前提是 APK 中的每个辅助码资源仍是安全的普通文件。 */
+    static boolean completeAssetSet(File destination, String[] names) {
+        if (destination == null || names == null || names.length == 0) return false;
+        for (String name : names) {
+            try {
+                requireAssetName(name);
+            } catch (IllegalArgumentException error) {
+                return false;
+            }
+            java.nio.file.Path file = new File(destination, name).toPath();
+            if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)
+                    || !SafePaths.isSingleLink(file)) return false;
+        }
+        return true;
     }
 
     /**
