@@ -3,7 +3,9 @@ package cloudsync
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+	"time"
 
 	"msime/core/dictionary/snapshot"
 )
@@ -12,6 +14,26 @@ func TestMarkDirtyDoesNothingWhenDisabled(t *testing.T) {
 	marked, err := MarkDirty(t.TempDir(), "settings")
 	if err != nil || marked {
 		t.Fatalf("marked=%v err=%v", marked, err)
+	}
+}
+
+func TestDisableKeepingLocalClosesCloudClearedState(t *testing.T) {
+	root := t.TempDir()
+	directory := filepath.Join(root, directoryName)
+	if err := os.MkdirAll(directory, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	state := `{"version":2,"enabled":true,"account_id":"synthetic-account","state_version":4,"sections":{"settings":{"cleared":true},"skins":{},"phrases":{},"dictionary":{"choice":"use_cloud"}}}`
+	if err := os.WriteFile(filepath.Join(directory, "state.json"), []byte(state), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	value, err := DisableKeepingLocal(root, "synthetic-account", time.UnixMilli(1_700_000_000_000))
+	if err != nil || value["outcome"] != nil || value["enabled"] != false || value["disabled_on_cloud_cleared"] != true {
+		t.Fatalf("value=%#v err=%v", value, err)
+	}
+	data, err := os.ReadFile(filepath.Join(directory, "state.json"))
+	if err != nil || strings.Contains(string(data), `"choice":"use_cloud"`) {
+		t.Fatalf("state=%s err=%v", data, err)
 	}
 }
 

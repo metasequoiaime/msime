@@ -24,6 +24,7 @@ type cloudSyncRequest struct {
 
 type cloudSyncAction struct {
 	Operation string          `json:"operation"`
+	Choice    string          `json:"choice"`
 	Section   string          `json:"section"`
 	Enabled   *bool           `json:"enabled"`
 	IosV1     json.RawMessage `json:"ios_v1"`
@@ -54,6 +55,15 @@ func cloudSync(r *Request, d *Deps) []byte {
 		return Err("cloud_sync_invalid", nil)
 	case "mark_dirty", "dictionary_reset", "peek", "status", "set_enabled", "sign_out", "import_legacy", "run", "commit":
 	default:
+		return Err("cloud_sync_invalid", nil)
+	}
+	if request.Action.Operation == "run" && request.Action.Choice == "disable" {
+		if request.SessionStore != nil {
+			return cloudSyncStoreDisable(r, &request, d)
+		}
+		if cloudSyncDirectorySessionValid(&request) {
+			return cloudSyncDirectoryDisable(r, &request, d)
+		}
 		return Err("cloud_sync_invalid", nil)
 	}
 	if request.Action.Operation == "run" || request.Action.Operation == "commit" {
@@ -136,6 +146,51 @@ func cloudSync(r *Request, d *Deps) []byte {
 		return Err(err.Error(), nil)
 	}
 	return OK(map[string]bool{"marked": marked})
+}
+
+func cloudSyncDirectoryDisable(r *Request, request *cloudSyncRequest, d *Deps) []byte {
+	if request.LegacyDirectory != nil {
+		account.AdoptLegacyAccountSession(*request.LegacyDirectory, *request.Directory)
+	}
+	session := account.NewSession(nil, account.NewFileSessionStorage(*request.Directory, account.NativeLayout))
+	var userID string
+	if err := session.WithCurrentIdentity(func(identity *account.SessionIdentity) error {
+		if identity == nil {
+			return account.Unauthorized
+		}
+		userID = identity.UserID
+		return nil
+	}); err != nil {
+		return Err(accountAccessTokenError(err), nil)
+	}
+	value, err := cloudsync.DisableKeepingLocal(request.StateDirectory, userID, cloudSyncNow(d))
+	if err != nil {
+		return Err(err.Error(), nil)
+	}
+	return OK(value)
+}
+
+func cloudSyncStoreDisable(r *Request, request *cloudSyncRequest, d *Deps) []byte {
+	backend, locks, err := newSessionStoreBackend(r.Ctx, sessionStoreEngineFor(d), *request.SessionStore)
+	if err != nil {
+		return Err(accountAccessTokenError(err), nil)
+	}
+	session := account.NewSession(nil, account.NewHostSessionStorage(backend, account.AccountSlot, locks))
+	var userID string
+	if err := session.WithCurrentIdentity(func(identity *account.SessionIdentity) error {
+		if identity == nil {
+			return account.Unauthorized
+		}
+		userID = identity.UserID
+		return nil
+	}); err != nil {
+		return Err(accountAccessTokenError(err), nil)
+	}
+	value, err := cloudsync.DisableKeepingLocal(request.StateDirectory, userID, cloudSyncNow(d))
+	if err != nil {
+		return Err(err.Error(), nil)
+	}
+	return OK(value)
 }
 
 func cloudSyncUnboundState(request *cloudSyncRequest, d *Deps) []byte {

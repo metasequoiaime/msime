@@ -131,6 +131,70 @@ func SetEnabled(stateDirectory string, accountID *string, enabled bool, now time
 	return statusValue(state, uint64(maxInt64(now.UnixMilli(), 0))), nil
 }
 
+// DisableKeepingLocal 在「云端被清空」提示中关闭同步并保留本机数据。
+func DisableKeepingLocal(stateDirectory, accountID string, now time.Time) (map[string]any, error) {
+	if !pathtrust.IsAbs(stateDirectory) || accountID == "" {
+		return nil, ErrInvalid
+	}
+	directory := filepath.Join(stateDirectory, directoryName)
+	ok, err := storage.CreateDirectoryAndCheck(directory)
+	if err != nil || !ok {
+		return nil, ErrStorage
+	}
+	private, err := storage.OpenPrivateDirectory(directory)
+	if err != nil {
+		return nil, ErrStorage
+	}
+	defer private.Close()
+	lockFile, err := private.OpenLockFile("state.lock")
+	if err != nil {
+		return nil, ErrStorage
+	}
+	lock, err := filelock.Exclusive(lockFile)
+	if err != nil {
+		return nil, ErrStorage
+	}
+	defer lock.Release()
+	state, err := readState(private)
+	if err != nil {
+		return nil, err
+	}
+	if current, _ := state["account_id"].(string); current != accountID {
+		state = resetState(state, accountID)
+	}
+	if !boolValue(state["enabled"]) {
+		return skippedDisable("disabled", state, now), nil
+	}
+	cleared := false
+	sections, _ := state["sections"].(map[string]any)
+	for _, name := range []string{"settings", "skins", "phrases", "dictionary"} {
+		section, _ := sections[name].(map[string]any)
+		if boolValue(section["cleared"]) {
+			cleared = true
+			break
+		}
+	}
+	if !cleared {
+		return skippedDisable("not_cloud_cleared", state, now), nil
+	}
+	state["enabled"] = false
+	state["import_closed"] = true
+	state["disabled_on_cloud_cleared"] = true
+	state["pending_choice"] = nil
+	if dictionary, _ := sections["dictionary"].(map[string]any); dictionary != nil {
+		dictionary["choice"] = nil
+	}
+	state["state_version"] = numberValue(state["state_version"]) + 1
+	if err := writeState(private, state); err != nil {
+		return nil, err
+	}
+	return statusValue(state, uint64(maxInt64(now.UnixMilli(), 0))), nil
+}
+
+func skippedDisable(reason string, state map[string]any, now time.Time) map[string]any {
+	return map[string]any{"outcome": "skipped", "reason": reason, "status": statusValue(state, uint64(maxInt64(now.UnixMilli(), 0)))}
+}
+
 // SignOut 清空同步进度，并尝试取消旧账号排队中的词库快照。
 func SignOut(stateDirectory, snapshotDirectory string, now time.Time) (map[string]any, error) {
 	if !pathtrust.IsAbs(stateDirectory) {

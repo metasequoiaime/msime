@@ -39,6 +39,17 @@ func TestCloudSyncRunAndCommitUseNativeBoundary(t *testing.T) {
 	}
 }
 
+func TestCloudSyncDisableChoiceStaysInGoBoundary(t *testing.T) {
+	fake := &cloudSyncNativeFake{answer: []byte(`{"ok":true,"value":{"native":true}}`)}
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	cloudSyncRegister(c, &Deps{CloudSyncEngine: fake})
+	raw, err := c.Call(context.Background(), "cloud_sync", []byte(`{"directory":"`+t.TempDir()+`","state_directory":"`+t.TempDir()+`","action":{"operation":"run","trigger":"choice","choice":"disable"}}`))
+	if err != nil || string(raw) != `{"error":"account_unauthorized","ok":false}` || fake.calls != 0 {
+		t.Fatalf("response=%s err=%v calls=%d", raw, err, fake.calls)
+	}
+}
+
 func TestCloudSyncMarkDirtyUsesGo(t *testing.T) {
 	c := wire.New(wire.Options{})
 	defer c.Close()
