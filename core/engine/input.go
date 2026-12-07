@@ -52,6 +52,7 @@ func wrapInputSession(session input.Session, hostJSON, tablesJSON []byte) input.
 	session = input.NewJapaneseSession(session)
 	session = input.NewSuperJianpinSession(session)
 	session = input.NewNormalCandidateSession(session)
+	session = input.NewJianpinSession(session, hostJSON)
 	session = input.NewUnicodeSessionWithHost(session, hostJSON)
 	session = input.NewEnglishSession(session)
 	session = input.NewURLSession(session)
