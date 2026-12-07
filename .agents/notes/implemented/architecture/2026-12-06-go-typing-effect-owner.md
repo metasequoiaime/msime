@@ -18,4 +18,4 @@ Status: implemented
 
 ## Consequences
 
-Go 具备与 Rust ABI 对齐的连击答案计算，测试覆盖重置、里程碑、静音和饱和。`core/input.NewPunctuationSession` 已在输入会话的 `TypingEffect` 入口接入该 owner，设置从会话偏好的 `plugins` 段或顶层 `typing_effect` 文档读取，G5 表更新也会覆盖设置，Rust 仍保留给其它未迁移的反馈路径。
+Go 具备与 Rust ABI 对齐的连击答案计算，测试覆盖重置、里程碑、静音和饱和。生产宿主尚未接入该包，后续需要在 Go 会话反馈路径切换并回放输入 golden。

@@ -57,6 +57,11 @@ func TestAdvanceMilestonesSoundAndSaturation(t *testing.T) {
 	if got := Advance(settings, &combo, msimeengine.TypingEventOther, start); got&msimeengine.TypingComboMask != msimeengine.TypingComboMask {
 		t.Fatalf("saturated count = %d", got&msimeengine.TypingComboMask)
 	}
+	combo = Combo{count: ^uint32(0), last: start, tier: 4}
+	Advance(settings, &combo, msimeengine.TypingEventOther, start)
+	if combo.count != ^uint32(0) {
+		t.Fatalf("counter wrapped to %d", combo.count)
+	}
 	muted := Combo{}
 	answer := uint32(0)
 	for index := 1; index <= 10; index++ {

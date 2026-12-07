@@ -56,7 +56,9 @@ func Advance(settings Settings, combo *Combo, event uint32, now time.Time) uint3
 	if !settings.ComboCounter || code == msimeengine.TypingEventBackspace || code == msimeengine.TypingEventDelete {
 		*combo = Combo{}
 	} else if code != msimeengine.TypingEventCommit && event&msimeengine.TypingEventRepeat == 0 {
-		combo.count++
+		if combo.count != ^uint32(0) {
+			combo.count++
+		}
 		combo.last = now
 		tier := uint8(0)
 		for _, milestone := range comboMilestones {
