@@ -25,7 +25,7 @@ func (engine *Engine) NewInputRegistry() *input.Registry {
 		if err != nil {
 			return nil, err
 		}
-		return input.NewPunctuationSession(input.NewUnicodeSession(session), hostJSON), nil
+		return input.NewPunctuationSession(input.NewUnicodeSession(input.NewExpressionSession(session)), hostJSON), nil
 	})
 }
 
@@ -36,7 +36,7 @@ func (engine *Engine) NewInputRegistryWithTables() *input.Registry {
 		if err != nil {
 			return nil, err
 		}
-		return input.NewPunctuationSession(input.NewUnicodeSession(session), hostJSON), nil
+		return input.NewPunctuationSession(input.NewUnicodeSession(input.NewExpressionSession(session)), hostJSON), nil
 	})
 }
 
