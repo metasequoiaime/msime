@@ -20,18 +20,3 @@ func TestInputSymbolQueryUsesGoPolicy(t *testing.T) {
 	}
 }
 
-func containsBytes(value, wanted []byte) bool {
-	for index := 0; index+len(wanted) <= len(value); index++ {
-		match := true
-		for offset := range wanted {
-			if value[index+offset] != wanted[offset] {
-				match = false
-				break
-			}
-		}
-		if match {
-			return true
-		}
-	}
-	return false
-}
