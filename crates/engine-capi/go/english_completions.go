@@ -19,6 +19,9 @@ var englishCompletionsGroup = registerGroup(&group{
 
 // EnglishCompletions 执行 Engine 的英文补全与纠错查询。
 func (l *Library) EnglishCompletions(request []byte, resources string) ([]byte, error) {
+	if result, handled, err := englishCanonicalCorrection(request, resources); handled {
+		return result, err
+	}
 	table, err := groupTable[*englishCompletionsFunctions](l, englishCompletionsGroup, "msime_engine_english_completions")
 	if err != nil {
 		return nil, err
