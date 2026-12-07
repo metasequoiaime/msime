@@ -48,41 +48,12 @@ func (l *Library) E2EDrive(request []byte) (json.RawMessage, error) {
 	return l.e2eJSON(request, false)
 }
 
-// E2EHasIdentity 由 Rust 验证不透明密钥串，不在 Go 中解析设备私钥或协议格式。
+// E2EHasIdentity 由共享 Go 实现校验不透明密钥串，不需要加载 Engine 动态库。
 func (l *Library) E2EHasIdentity(domain, value string) (bool, error) {
-	request, err := json.Marshal(struct {
-		Op     string `json:"op"`
-		Domain string `json:"domain"`
-		Value  string `json:"value"`
-	}{"valid", domain, value})
-	if err != nil {
-		return false, err
-	}
-	result, err := l.e2eJSON(request, true)
-	if err != nil {
-		return false, err
-	}
-	var valid bool
-	err = json.Unmarshal(result, &valid)
-	return valid, err
+	return E2EHasIdentity(domain, value)
 }
 
-// E2EOtherIdentity 返回不能被 value 覆盖的存储身份；nil 表示允许保存。
+// E2EOtherIdentity 由共享 Go 实现返回不能被 value 覆盖的存储身份。
 func (l *Library) E2EOtherIdentity(domain string, stored *string, value string) (*string, error) {
-	request, err := json.Marshal(struct {
-		Op     string  `json:"op"`
-		Domain string  `json:"domain"`
-		Value  string  `json:"value"`
-		Stored *string `json:"stored"`
-	}{"other_identity", domain, value, stored})
-	if err != nil {
-		return nil, err
-	}
-	result, err := l.e2eJSON(request, true)
-	if err != nil {
-		return nil, err
-	}
-	var conflict *string
-	err = json.Unmarshal(result, &conflict)
-	return conflict, err
+	return E2EOtherIdentity(domain, stored, value)
 }

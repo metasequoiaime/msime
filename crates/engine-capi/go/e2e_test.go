@@ -7,17 +7,17 @@ import (
 	"testing"
 )
 
-func TestE2EUnavailableOnAnOlderABI(t *testing.T) {
+func TestE2EDriveUnavailableOnAnOlderABI(t *testing.T) {
 	for _, minor := range []uint32{1, 2} {
 		library := &Library{abi: 1<<16 | minor}
 		if _, err := library.E2EDrive([]byte(`{}`)); !errors.Is(err, StatusUnsupported) {
 			t.Fatal("older ABI did not reject E2E drive", err)
 		}
-		if _, err := library.E2EHasIdentity("clipboard", "synthetic"); !errors.Is(err, StatusUnsupported) {
-			t.Fatal("older ABI did not reject identity inspection", err)
+		if valid, err := library.E2EHasIdentity("clipboard", "synthetic"); err != nil || valid {
+			t.Fatalf("pure identity inspection = %v, %v", valid, err)
 		}
-		if _, err := library.E2EOtherIdentity("clipboard", nil, "synthetic"); !errors.Is(err, StatusUnsupported) {
-			t.Fatal("older ABI did not reject identity comparison", err)
+		if conflict, err := library.E2EOtherIdentity("clipboard", nil, "synthetic"); err != nil || conflict != nil {
+			t.Fatalf("pure identity comparison = %v, %v", conflict, err)
 		}
 	}
 }

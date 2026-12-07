@@ -27,6 +27,7 @@ import (
 
 	"msime/core/account"
 	"msime/core/svc"
+	msimeengine "msime/engine-go"
 	"msime/settings-nsgo/internal/hostenv"
 )
 
@@ -65,12 +66,18 @@ func (e cgoE2ECodec) E2EDrive(request []byte) (jsontext.Value, error) {
 	return jsontext.Value(envelope.Value), nil
 }
 
-func (e cgoE2ECodec) E2EHasIdentity(string, string) (bool, error) {
-	return false, errors.New("rust: iOS E2E identity inspection is unavailable through host-api")
+func (e cgoE2ECodec) E2EHasIdentity(domain, value string) (bool, error) {
+	if e.transport.closed.Load() {
+		return false, ErrClosed
+	}
+	return msimeengine.E2EHasIdentity(domain, value)
 }
 
-func (e cgoE2ECodec) E2EOtherIdentity(string, *string, string) (*string, error) {
-	return nil, errors.New("rust: iOS E2E identity inspection is unavailable through host-api")
+func (e cgoE2ECodec) E2EOtherIdentity(domain string, stored *string, value string) (*string, error) {
+	if e.transport.closed.Load() {
+		return nil, ErrClosed
+	}
+	return msimeengine.E2EOtherIdentity(domain, stored, value)
 }
 
 // VoiceHotwordsEngine 通过 iOS 启动时提供的完整 HostOptions 调用 Rust 热词 ABI。
