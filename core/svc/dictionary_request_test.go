@@ -131,6 +131,22 @@ func TestDictionaryReadUsesNativeJSONEngine(t *testing.T) {
 	}
 }
 
+func TestDictionaryReadUsesGoQueryEngineWhenBothAreAvailable(t *testing.T) {
+	queryEngine := &dictionaryRequestEngineFake{}
+	native := &dictionaryRequestJSONEngineFake{answer: []byte(`{"ok":true,"value":{"from":"native"}}`)}
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	dictionaryRegister(c, &Deps{DictionaryRequestEngine: queryEngine, DictionaryRequestJSONEngine: native})
+	response, err := c.Call(context.Background(), "dictionary", dictionaryTestJSON(t, map[string]any{
+		"options": dictionaryTestOptions(t),
+		"action":  map[string]any{"operation": "list", "offset": 0, "limit": 10},
+	}))
+	want := `{"ok":true,"value":{"entries":[{"key":"ni'hao","kind":"pinyin","source":"user","value":"你好","weight":10}],"has_more":false}}`
+	if err != nil || string(response) != want || queryEngine.calls != 1 || native.calls != 0 {
+		t.Fatalf("response=%s err=%v query_calls=%d native_calls=%d", response, err, queryEngine.calls, native.calls)
+	}
+}
+
 func TestDictionaryReadNativeJSONEngineFailureIsUnavailable(t *testing.T) {
 	fake := &dictionaryRequestJSONEngineFake{err: errors.New("synthetic native failure")}
 	c := wire.New(wire.Options{})

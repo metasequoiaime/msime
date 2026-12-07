@@ -28,6 +28,7 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 
 	"msime/core/account"
+	"msime/core/dictionary/query"
 	"msime/core/svc"
 	msimeengine "msime/engine-go"
 	"msime/settings-nsgo/internal/hostenv"
@@ -186,6 +187,135 @@ func (e cgoDictionaryRequestJSONEngine) DictionaryRequest(request []byte) ([]byt
 	}
 	defer C.msime_client_string_free(out)
 	return C.GoBytes(unsafe.Pointer(out), C.int(C.strlen(out))), nil
+}
+
+// DictionaryRequestEngine 让 Go 词典查询复用 iOS 宿主的只读 dictionary ABI。
+func (t *cgoTransport) DictionaryRequestEngine() svc.DictionaryRequestEngine {
+	return cgoDictionaryQueryEngine{transport: t}
+}
+
+type cgoDictionaryQueryEngine struct{ transport *cgoTransport }
+
+var _ svc.DictionaryRequestEngine = cgoDictionaryQueryEngine{}
+
+func (e cgoDictionaryQueryEngine) OpenDictionaryReader(paths query.Paths) (query.Reader, error) {
+	if e.transport.closed.Load() {
+		return nil, ErrClosed
+	}
+	return &cgoDictionaryReader{transport: e.transport, paths: paths}, nil
+}
+
+type cgoDictionaryReader struct {
+	transport *cgoTransport
+	paths     query.Paths
+}
+
+func (r *cgoDictionaryReader) Close() error { return nil }
+
+func (r *cgoDictionaryReader) Read(request query.ReadRequest) (query.RawPage, error) {
+	if r.transport.closed.Load() {
+		return query.RawPage{}, ErrClosed
+	}
+	action := map[string]any{"offset": request.Offset, "limit": request.Limit}
+	switch request.Operation {
+	case "personal", "table":
+		action["operation"] = "list"
+		if request.Kind != "" {
+			action["kind"] = request.Kind
+		}
+		if request.Query != "" {
+			action["query"] = request.Query
+		}
+		if request.Operation == "personal" {
+			action["user_only"] = true
+		}
+	case "resource":
+		action["operation"] = "browse"
+		action["kind"] = request.Kind
+		action["query"] = request.Query
+	case "export":
+		action["operation"] = "export"
+		action["kind"] = request.Kind
+		action["format"] = "standard"
+	case "export_all":
+		return query.RawPage{}, query.ErrRead
+	default:
+		return query.RawPage{}, query.ErrRead
+	}
+	options, err := r.options()
+	if err != nil {
+		return query.RawPage{}, err
+	}
+	requestBytes, err := json.Marshal(map[string]any{"options": options, "action": action})
+	if err != nil {
+		return query.RawPage{}, err
+	}
+	answer, err := (cgoDictionaryRequestJSONEngine{transport: r.transport}).DictionaryRequest(requestBytes)
+	if err != nil {
+		return query.RawPage{}, err
+	}
+	envelope, err := parseEnvelope(answer)
+	if err != nil {
+		return query.RawPage{}, err
+	}
+	if !envelope.OK {
+		return query.RawPage{}, cgoDictionaryQueryError(envelope.Err)
+	}
+	var value struct {
+		Entries []struct {
+			Kind   string `json:"kind"`
+			Key    string `json:"key"`
+			Value  string `json:"value"`
+			Weight int64  `json:"weight"`
+			Source string `json:"source"`
+		} `json:"entries"`
+		HasMore   bool `json:"has_more"`
+		Available bool `json:"available"`
+	}
+	if err := json.Unmarshal(envelope.Value, &value); err != nil {
+		return query.RawPage{}, err
+	}
+	page := query.RawPage{HasMore: value.HasMore, Available: value.Available}
+	for _, entry := range value.Entries {
+		page.Entries = append(page.Entries, query.RawEntry{Kind: entry.Kind, Key: entry.Key, Value: entry.Value, Weight: entry.Weight, UserInserted: entry.Source == "user"})
+	}
+	return page, nil
+}
+
+func (r *cgoDictionaryReader) options() (map[string]json.RawMessage, error) {
+	if len(r.transport.hostOptions) == 0 {
+		return nil, errors.New("rust: iOS host options are unavailable")
+	}
+	var options map[string]json.RawMessage
+	if err := json.Unmarshal(r.transport.hostOptions, &options); err != nil || options == nil {
+		return nil, errors.New("rust: invalid iOS host options")
+	}
+	for name, value := range map[string]string{"resources": r.paths.Resources, "user_data": r.paths.UserData, "cache": r.paths.Cache, "dictionaries": r.paths.Dictionaries} {
+		encoded, err := json.Marshal(value)
+		if err != nil {
+			return nil, err
+		}
+		options[name] = encoded
+	}
+	return options, nil
+}
+
+func cgoDictionaryQueryError(err *Error) error {
+	if err == nil {
+		return query.ErrRead
+	}
+	switch err.Code {
+	case "dictionary maintenance busy":
+		return query.ErrBusy
+	case "dictionary access unavailable":
+		return query.ErrAccess
+	case "invalid dictionary page":
+		return query.ErrPage
+	case "invalid dictionary export":
+		return query.ErrExport
+	default:
+		return query.ErrRead
+	}
 }
 
 // WubiCodesEngine 让 Go 五笔查码路由复用 iOS 宿主的只读词库 ABI。

@@ -84,7 +84,7 @@ func dictionaryReadCall(optionsRaw, actionRaw []byte, engine DictionaryRequestEn
 			return Err(err.Error(), nil), true
 		}
 	}
-	if native != nil {
+	if native != nil && (engine == nil || operation.Operation == "count") {
 		request, err := json.Marshal(struct {
 			Options json.RawMessage `json:"options"`
 			Action  json.RawMessage `json:"action"`
