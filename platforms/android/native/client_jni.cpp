@@ -1072,7 +1072,6 @@ constexpr jsize kImportRequestLimit = 1200000;
 constexpr jsize kPluginsRequestLimit = 8 * 1024 * 1024;
 constexpr jsize kCommunityLibraryLimit = 4000000;
 constexpr jsize kSkinTrialLimit = 16384;
-constexpr jsize kCommunitySkinInstallLimit = 9000000;
 constexpr jsize kKeySoundPackLimit = 65536;
 constexpr jsize kCommonPhrasesLimit = 4 * 1024 * 1024;
 constexpr jsize kDictionaryCollectionsLimit = 17 * 1024 * 1024;
