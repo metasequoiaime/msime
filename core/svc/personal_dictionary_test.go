@@ -163,6 +163,22 @@ func TestPersonalDictionaryMobileResetUsesGoUnavailableError(t *testing.T) {
 	}
 }
 
+func TestPersonalDictionaryMobileEditUsesGoQueue(t *testing.T) {
+	directory := t.TempDir()
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	native := &personalDictionaryRequestEngineFake{answer: []byte(`{"ok":true,"value":{"from":"native"}}`)}
+	personalDictionaryRegister(c, &Deps{PersonalDictionaryRequestEngine: native})
+	params := dictionaryTestJSON(t, map[string]any{
+		"options": map[string]any{"resources": "/r", "user_data": "/u", "cache": "/c", "dictionaries": "/d", "preferences_directory": directory},
+		"action":  map[string]any{"operation": "edit", "previous": nil, "replacement": map[string]any{"kind": "pinyin", "key": "ni'hao", "value": "你好", "weight": 10}, "request_id": "mobile-edit"},
+	})
+	raw, err := c.Call(context.Background(), "personal_dictionary_request", params)
+	if err != nil || string(raw) != `{"ok":true,"value":{"pending_count":1,"queued":true}}` || native.calls != 0 {
+		t.Fatalf("response=%s err=%v native_calls=%d", raw, err, native.calls)
+	}
+}
+
 func TestPersonalDictionarySyncUsesNativeEngine(t *testing.T) {
 	c := wire.New(wire.Options{})
 	defer c.Close()

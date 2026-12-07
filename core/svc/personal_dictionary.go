@@ -359,7 +359,7 @@ func personalDictionaryRequestCall(r *Request, d *Deps) []byte {
 		}
 		return personalDictionaryNativeRequest(r, d)
 	}
-	if operation.Operation == "queue_edit" && request.Options.PreferencesDirectory != "" && pathtrust.IsAbs(request.Options.PreferencesDirectory) {
+	if (operation.Operation == "queue_edit" || operation.Operation == "edit") && request.Options.PreferencesDirectory != "" && pathtrust.IsAbs(request.Options.PreferencesDirectory) {
 		if raw, handled := personalDictionaryQueueEditGo(request); handled {
 			return raw
 		}
@@ -374,7 +374,7 @@ func personalDictionaryRequestCall(r *Request, d *Deps) []byte {
 	if operation.Operation == "reset" && d.PersonalDictionaryRequestEngine != nil && request.Options.PreferencesDirectory != "" && pathtrust.IsAbs(request.Options.PreferencesDirectory) {
 		return Err("learned-data reset is unavailable on mobile", nil)
 	}
-	if (operation.Operation == "import_personal" || operation.Operation == "queue_edit" || operation.Operation == "import") && (request.Options.PreferencesDirectory == "" || !pathtrust.IsAbs(request.Options.PreferencesDirectory)) {
+	if (operation.Operation == "import_personal" || operation.Operation == "queue_edit" || operation.Operation == "edit" || operation.Operation == "import") && (request.Options.PreferencesDirectory == "" || !pathtrust.IsAbs(request.Options.PreferencesDirectory)) {
 		return personalDictionaryNativeRequest(r, d)
 	}
 	if (operation.Operation == "retry" || operation.Operation == "dismiss_failure" || operation.Operation == "export") && (request.Options.Resources == "" || request.Options.UserData == "" || request.Options.Cache == "" || request.Options.Dictionaries == "" || request.Options.PreferencesDirectory == "" || !pathtrust.IsAbs(request.Options.PreferencesDirectory)) {
@@ -673,7 +673,7 @@ func personalDictionaryQueueKind(value string) string {
 
 func personalDictionaryQueueEditGo(request personalDictionaryRequest) ([]byte, bool) {
 	var action personalDictionaryEditAction
-	if sjson.Unmarshal(request.Action, &action) != nil || action.Operation != "queue_edit" || action.RequestID == "" || action.Previous == nil && action.Replacement == nil {
+	if sjson.Unmarshal(request.Action, &action) != nil || (action.Operation != "queue_edit" && action.Operation != "edit") || action.RequestID == "" || action.Previous == nil && action.Replacement == nil {
 		return nil, false
 	}
 	previous := personalDictionaryEntryToPersonal(action.Previous)
