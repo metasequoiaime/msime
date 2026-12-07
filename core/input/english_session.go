@@ -56,4 +56,22 @@ func (s *englishSession) Key(event msimeengine.KeyEvent) (msimeengine.InputResul
 	}, nil
 }
 
+func (s *englishSession) Candidate(generation uint64, row uint32) (msimeengine.InputCandidate, error) {
+	view, err := s.Session.View()
+	if err != nil || view.LocalMode != msimeengine.LocalModeTemporaryEnglish || generation != view.Generation || row != 0 {
+		return s.Session.Candidate(generation, row)
+	}
+	code := view.EditingText
+	if len(code) < 2 || code[0] != 'Y' {
+		return s.Session.Candidate(generation, row)
+	}
+	return msimeengine.InputCandidate{
+		Generation: generation,
+		Row:        0,
+		Seat:       0,
+		Source:     msimeengine.SourceGenerated,
+		Text:       code[1:],
+	}, nil
+}
+
 var _ Session = (*englishSession)(nil)

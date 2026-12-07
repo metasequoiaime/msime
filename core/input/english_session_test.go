@@ -56,3 +56,37 @@ func TestEnglishSessionClearsModeOnFocusOut(t *testing.T) {
 		t.Fatalf("post-focus-out key calls = %d, want 1", fake.keyCalls)
 	}
 }
+
+func TestEnglishSessionGeneratesTemporaryEnglishRawCandidate(t *testing.T) {
+	fake := &englishCandidateFake{punctuationSessionFake: punctuationSessionFake{view: msimeengine.InputView{
+		LocalMode:      msimeengine.LocalModeTemporaryEnglish,
+		EditingText:    "Yhello",
+		Generation:     7,
+		CandidateCount: 3,
+	}}}
+	candidate, err := NewEnglishSession(fake).Candidate(7, 0)
+	if err != nil || candidate.Text != "hello" || candidate.Source != msimeengine.SourceGenerated {
+		t.Fatalf("candidate = %#v, %v", candidate, err)
+	}
+}
+
+func TestEnglishSessionDelegatesTemporaryEnglishNonFirstRows(t *testing.T) {
+	fake := &englishCandidateFake{punctuationSessionFake: punctuationSessionFake{view: msimeengine.InputView{
+		LocalMode:      msimeengine.LocalModeTemporaryEnglish,
+		EditingText:    "Yhello",
+		Generation:     7,
+		CandidateCount: 3,
+	}}}
+	candidate, err := NewEnglishSession(fake).Candidate(7, 1)
+	if err != nil || candidate.Text != "delegated" {
+		t.Fatalf("candidate = %#v, %v", candidate, err)
+	}
+}
+
+type englishCandidateFake struct {
+	punctuationSessionFake
+}
+
+func (f *englishCandidateFake) Candidate(uint64, uint32) (msimeengine.InputCandidate, error) {
+	return msimeengine.InputCandidate{Text: "delegated"}, nil
+}
