@@ -3,6 +3,7 @@
 package input
 
 import (
+	"encoding/json"
 	"strings"
 
 	"msime/core/input/unicodequery"
@@ -62,6 +63,48 @@ func (s *unicodeSession) View() (msimeengine.InputView, error) {
 		view.CandidateCount = 1
 	}
 	return view, nil
+}
+
+func (s *unicodeSession) ViewJSON() (json.RawMessage, error) {
+	raw, err := s.Session.ViewJSON()
+	if err != nil || !s.active {
+		return raw, err
+	}
+	var document map[string]any
+	if json.Unmarshal(raw, &document) != nil {
+		return raw, nil
+	}
+	result, ok := unicodequery.Query(strings.TrimPrefix(s.editing, "U"))
+	document["local_mode"] = "unicode"
+	document["editing_text"] = s.editing
+	document["preedit"] = s.editing
+	document["caret_position"] = len(s.editing)
+	document["preedit_caret"] = len(s.editing)
+	document["generation"] = s.generation
+	document["candidates"] = []any{}
+	if ok {
+		document["candidate_list_open"] = true
+		document["page"] = 0
+		document["page_count"] = 1
+		document["page_size"] = 1
+		document["candidates"] = []any{map[string]any{
+			"annotation":     "",
+			"code":           result.Pinyin,
+			"canonical_code": result.Pinyin,
+			"corrected":      false,
+			"fixed_position": 0,
+			"highlighted":    true,
+			"id":             map[string]any{"generation": s.generation, "index": 0},
+			"source":         uint32(msimeengine.SourceGenerated),
+			"text":           result.Text,
+			"weight":         result.Weight,
+		}}
+	}
+	encoded, marshalErr := json.Marshal(document)
+	if marshalErr != nil {
+		return raw, nil
+	}
+	return encoded, nil
 }
 
 func (s *unicodeSession) Key(event msimeengine.KeyEvent) (msimeengine.InputResult, error) {

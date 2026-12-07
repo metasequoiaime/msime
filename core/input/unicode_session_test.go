@@ -15,6 +15,7 @@ type unicodeFakeSession struct {
 	view         msimeengine.InputView
 	candidate    msimeengine.InputCandidate
 	candidateErr error
+	viewJSON     json.RawMessage
 }
 
 func (s *unicodeFakeSession) View() (msimeengine.InputView, error) { return s.view, nil }
@@ -24,6 +25,13 @@ func (s *unicodeFakeSession) Candidate(uint64, uint32) (msimeengine.InputCandida
 }
 
 func (s *unicodeFakeSession) CandidatesJSON(uint32, uint32) (json.RawMessage, error) {
+	return json.RawMessage(`{"delegated":true}`), nil
+}
+
+func (s *unicodeFakeSession) ViewJSON() (json.RawMessage, error) {
+	if s.viewJSON != nil {
+		return s.viewJSON, nil
+	}
 	return json.RawMessage(`{"delegated":true}`), nil
 }
 
@@ -146,5 +154,32 @@ func TestUnicodeSessionBackspaceAndRejectedKeyCommitThroughGoOwner(t *testing.T)
 	result, err := session.Key(msimeengine.KeyEvent{Kind: msimeengine.InputKeyChar, Codepoint: 'g'})
 	if err != nil || result.Commit != "U" || result.Flags&msimeengine.InputHasCommit == 0 {
 		t.Fatalf("rejected key=%#v err=%v", result, err)
+	}
+}
+
+func TestUnicodeSessionProjectsViewJSONAfterGoEditing(t *testing.T) {
+	base := &unicodeFakeSession{
+		fakeSession: &fakeSession{},
+		view:        msimeengine.InputView{Generation: 7, LocalMode: msimeengine.LocalModeUnicode, EditingText: "U"},
+		viewJSON:    json.RawMessage(`{"local_mode":"unicode","candidates":[]}`),
+	}
+	session := NewUnicodeSession(base)
+	if _, err := session.Key(msimeengine.KeyEvent{Kind: msimeengine.InputKeyChar, Codepoint: '4'}); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := session.ViewJSON()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var view map[string]any
+	if err := json.Unmarshal(raw, &view); err != nil {
+		t.Fatal(err)
+	}
+	if view["editing_text"] != "U4" || view["preedit"] != "U4" || view["local_mode"] != "unicode" {
+		t.Fatalf("view = %s", raw)
+	}
+	rows, ok := view["candidates"].([]any)
+	if !ok || len(rows) != 1 || rows[0].(map[string]any)["text"] != "\x04" {
+		t.Fatalf("candidates = %s", raw)
 	}
 }
