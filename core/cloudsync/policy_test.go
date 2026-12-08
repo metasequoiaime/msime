@@ -255,6 +255,15 @@ func TestPersonalKindAndBatchWords(t *testing.T) {
 	}
 }
 
+func TestPersonalImportWeightAndIdentity(t *testing.T) {
+	if PersonalImportWeight(-3) != 1 || PersonalImportWeight(0) != 1 || PersonalImportWeight(7) != 7 || PersonalImportWeight(MaxPersonalImportWeight+1) != MaxPersonalImportWeight {
+		t.Fatal("personal import weight bounds changed")
+	}
+	if got := PersonalWordIdentity("quickPhrase", "a:b", "合成"); got != "quickPhrase:3:a:b合成" {
+		t.Fatalf("identity = %q", got)
+	}
+}
+
 func TestFailureMessageMatchesCloudSyncPolicy(t *testing.T) {
 	if got := FailureMessage(account.Failure{Err: account.Cancelled}); got != nil {
 		t.Fatalf("cancelled failure = %q", *got)

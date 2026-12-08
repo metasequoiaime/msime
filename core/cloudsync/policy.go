@@ -17,6 +17,8 @@ import (
 	"msime/core/prefs"
 )
 
+const MaxPersonalImportWeight int64 = 100_000_000
+
 const (
 	ThrottleMillis         uint64 = 5 * 60 * 1000
 	DirtyDebounceMillis    uint64 = 30 * 1000
@@ -412,6 +414,22 @@ type DictionaryWord struct {
 	Key    string
 	Value  string
 	Weight int64
+}
+
+// PersonalImportWeight 将云端词条权重收敛到新词导入允许的范围。
+func PersonalImportWeight(weight int64) int64 {
+	if weight < 1 {
+		return 1
+	}
+	if weight > MaxPersonalImportWeight {
+		return MaxPersonalImportWeight
+	}
+	return weight
+}
+
+// PersonalWordIdentity 生成个人词库使用的长度前缀身份，权重不参与身份。
+func PersonalWordIdentity(kind, key, value string) string {
+	return fmt.Sprintf("%s:%d:%s%s", kind, len(key), key, value)
 }
 
 // PersonalKind 将快照词种归一化为本地个人词库接受的名称。
