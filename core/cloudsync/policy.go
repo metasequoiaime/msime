@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"msime/core/account"
@@ -24,6 +25,15 @@ const (
 	SkinFieldLimitBytes           = 786_432
 	SkinLibraryKey                = "platform.android.custom_keyboard_skins"
 )
+
+var localOnlyFragments = [...]string{
+	"incognito",
+	"developer_options",
+	"diagnostic_log",
+	"contribute_audio",
+	"english_online_candidates",
+	"update_channel",
+}
 
 type Mode string
 
@@ -140,6 +150,49 @@ func DictionaryFirstRun(cloudHasData, localHasWords bool, choice *Choice) (Mode,
 
 func UploadBlocked(pendingQueueCount int, snapshotPending bool) bool {
 	return pendingQueueCount > 0 || snapshotPending
+}
+
+// IsLocalOnly 报告设置键是否只对当前设备有意义。
+func IsLocalOnly(key string) bool {
+	for _, fragment := range localOnlyFragments {
+		if strings.Contains(key, fragment) {
+			return true
+		}
+	}
+	return false
+}
+
+// FilterLocalOnly 原地移除不应上传的设备本地设置。
+func FilterLocalOnly(settings map[string]prefs.AccountPreferenceValue) {
+	for key := range settings {
+		if IsLocalOnly(key) {
+			delete(settings, key)
+		}
+	}
+}
+
+// FilterWithinSchema 原地只保留服务端字段表中的设置键。
+func FilterWithinSchema(settings map[string]prefs.AccountPreferenceValue, schema account.PreferenceSchema) {
+	for key := range settings {
+		if _, ok := schema.Fields[key]; !ok {
+			delete(settings, key)
+		}
+	}
+}
+
+// SettingsTypeMismatch 报告字段表中的设置值是否类型不匹配。服务端的
+// number 字段允许本地整数值。
+func SettingsTypeMismatch(settings map[string]prefs.AccountPreferenceValue, schema account.PreferenceSchema) bool {
+	for key, value := range settings {
+		field, ok := schema.Fields[key]
+		if !ok {
+			continue
+		}
+		if field.ValueType != value.Kind().String() && !(field.ValueType == "number" && value.Kind() == prefs.AccountPreferenceInteger) {
+			return true
+		}
+	}
+	return false
 }
 
 func PreferenceValueDigest(value prefs.AccountPreferenceValue) string {

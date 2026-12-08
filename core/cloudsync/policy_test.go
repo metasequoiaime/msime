@@ -70,6 +70,41 @@ func TestPolicyTimingAndProtection(t *testing.T) {
 	}
 }
 
+func TestSettingsFiltersMatchCloudSyncPolicy(t *testing.T) {
+	if !IsLocalOnly("platform.incognito.enabled") || !IsLocalOnly("platform.update_channel") || IsLocalOnly("input.schema") {
+		t.Fatal("local-only key detection mismatch")
+	}
+	settings := map[string]prefs.AccountPreferenceValue{
+		"platform.incognito.enabled": prefs.AccountBoolean(true),
+		"input.enabled":              prefs.AccountBoolean(true),
+		"future.value":               prefs.AccountString("合成"),
+	}
+	FilterLocalOnly(settings)
+	if _, ok := settings["platform.incognito.enabled"]; ok {
+		t.Fatal("local-only setting survived filtering")
+	}
+	schema := account.PreferenceSchema{Fields: map[string]account.PreferenceField{
+		"input.enabled": {ValueType: "boolean"},
+	}}
+	FilterWithinSchema(settings, schema)
+	if len(settings) != 1 {
+		t.Fatalf("schema-filtered settings = %#v", settings)
+	}
+	if SettingsTypeMismatch(settings, schema) {
+		t.Fatal("matching setting reported as mismatch")
+	}
+	settings["input.enabled"] = prefs.AccountString("错误类型")
+	if !SettingsTypeMismatch(settings, schema) {
+		t.Fatal("mismatched setting was accepted")
+	}
+	numberSchema := account.PreferenceSchema{Fields: map[string]account.PreferenceField{
+		"input.limit": {ValueType: "number"},
+	}}
+	if SettingsTypeMismatch(map[string]prefs.AccountPreferenceValue{"input.limit": prefs.AccountInteger(2)}, numberSchema) {
+		t.Fatal("integer was rejected for number field")
+	}
+}
+
 func TestPolicyValidationAndStall(t *testing.T) {
 	for _, value := range []string{"active", "enable", "choice", "manual"} {
 		if !ValidTrigger(value) {
