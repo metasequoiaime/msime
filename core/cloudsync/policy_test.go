@@ -102,6 +102,31 @@ func TestGateMatchesCloudSyncMachine(t *testing.T) {
 	}
 }
 
+func TestDecideSectionMatchesCloudSyncMachine(t *testing.T) {
+	cursor := int64(3)
+	choice := ChoiceMerge
+	decision, complete := DecideSection(SectionInput{Section: SectionPhrases, Cursor: &cursor, Dirty: true}, CloudProbe{Revision: 3, HasData: true}, LocalProbe{})
+	if !complete || decision.Mode != ModeUpload {
+		t.Fatalf("incremental upload = %#v complete=%v", decision, complete)
+	}
+	decision, complete = DecideSection(SectionInput{Section: SectionPhrases, BasePresent: true, Cursor: &cursor}, CloudProbe{Revision: 4, HasData: false}, LocalProbe{HasData: true})
+	if complete || decision.ChoiceReason == nil || *decision.ChoiceReason != ChoiceCloudCleared {
+		t.Fatalf("cloud-cleared choice = %#v complete=%v", decision, complete)
+	}
+	decision, complete = DecideSection(SectionInput{Section: SectionPhrases, BasePresent: true, Cursor: &cursor, Choice: &choice}, CloudProbe{Revision: 4, HasData: false}, LocalProbe{HasData: true})
+	if !complete || decision.Mode != ModeMerge || !decision.AwaitingChoice {
+		t.Fatalf("cloud-cleared merge = %#v complete=%v", decision, complete)
+	}
+	decision, complete = DecideSection(SectionInput{Section: SectionDictionary, Cursor: &cursor}, CloudProbe{Revision: 4, HasData: true}, LocalProbe{Activation: SnapshotLost, HasData: true})
+	if !complete || decision.Mode != ModeMerge {
+		t.Fatalf("lost snapshot merge = %#v complete=%v", decision, complete)
+	}
+	decision, complete = DecideSection(SectionInput{Section: SectionSettings, BasePresent: true}, CloudProbe{Revision: 4, HasData: true}, LocalProbe{})
+	if complete || decision.ChoiceReason == nil || *decision.ChoiceReason != ChoiceFirstRun {
+		t.Fatalf("first-run choice = %#v complete=%v", decision, complete)
+	}
+}
+
 func TestSettingsFiltersMatchCloudSyncPolicy(t *testing.T) {
 	if !IsLocalOnly("platform.incognito.enabled") || !IsLocalOnly("platform.update_channel") || IsLocalOnly("input.schema") {
 		t.Fatal("local-only key detection mismatch")

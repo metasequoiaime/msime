@@ -121,6 +121,102 @@ const (
 	ChoiceUseCloud Choice = "use_cloud"
 )
 
+type Section string
+
+const (
+	SectionSettings   Section = "settings"
+	SectionSkins      Section = "skins"
+	SectionPhrases    Section = "phrases"
+	SectionDictionary Section = "dictionary"
+)
+
+type SnapshotActivation string
+
+const (
+	SnapshotIdle    SnapshotActivation = "idle"
+	SnapshotWaiting SnapshotActivation = "waiting"
+	SnapshotLost    SnapshotActivation = "lost"
+)
+
+type SectionInput struct {
+	Section     Section
+	Cursor      *int64
+	Dirty       bool
+	BasePresent bool
+	Cleared     bool
+	Choice      *Choice
+}
+
+type CloudProbe struct {
+	Revision      int64
+	HasData       bool
+	ResetAndEmpty bool
+}
+
+type LocalProbe struct {
+	HasData      bool
+	ContentDirty bool
+	Activation   SnapshotActivation
+}
+
+type ChoiceReason string
+
+const (
+	ChoiceFirstRun     ChoiceReason = "first_run"
+	ChoiceCloudCleared ChoiceReason = "cloud_cleared"
+)
+
+type SectionDecision struct {
+	Mode           Mode
+	AwaitingChoice bool
+	ChoiceReason   *ChoiceReason
+}
+
+// DecideSection 在云端和本机探针都读完后决定这一类的模式。
+func DecideSection(input SectionInput, cloud CloudProbe, local LocalProbe) (SectionDecision, bool) {
+	changed := CloudChanged(input.Cursor, cloud.Revision)
+	clearedNow := false
+	if input.Section == SectionDictionary {
+		clearedNow = input.Cursor != nil && changed && cloud.ResetAndEmpty
+	} else {
+		clearedNow = CloudCleared(input.BasePresent, input.Cursor, cloud.Revision, !cloud.HasData)
+	}
+	awaiting := input.Cleared || clearedNow
+	if input.Cursor != nil && !awaiting {
+		if input.Section == SectionDictionary && local.Activation == SnapshotLost {
+			if local.HasData {
+				return SectionDecision{Mode: ModeMerge}, true
+			}
+			return SectionDecision{Mode: ModeDownload}, true
+		}
+		return SectionDecision{Mode: Incremental(changed, input.Dirty || local.ContentDirty)}, true
+	}
+	reason := ChoiceFirstRun
+	if awaiting {
+		reason = ChoiceCloudCleared
+	}
+	if !cloud.HasData && !awaiting {
+		if local.HasData {
+			return SectionDecision{Mode: ModeUpload}, true
+		}
+		return SectionDecision{Mode: ModeNone}, true
+	}
+	if input.Choice == nil {
+		return SectionDecision{ChoiceReason: &reason}, false
+	}
+	choice := *input.Choice
+	if choice == ChoiceUseCloud && UseCloudProtected(cloud.Revision, cloud.HasData, local.HasData) {
+		choice = ChoiceMerge
+	}
+	var mode Mode
+	if input.Section == SectionDictionary {
+		mode, _ = DictionaryFirstRun(true, local.HasData, &choice)
+	} else {
+		mode, _ = FirstRun(true, &choice)
+	}
+	return SectionDecision{Mode: mode, AwaitingChoice: awaiting}, true
+}
+
 func ValidTrigger(value string) bool {
 	switch value {
 	case "active", "enable", "choice", "manual":
