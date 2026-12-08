@@ -116,3 +116,39 @@ func TestPeekMissingDirectoryReturnsClosedStatus(t *testing.T) {
 		t.Fatalf("value=%v err=%v", value, err)
 	}
 }
+
+func TestStatusLineMatchesCloudSyncPolicyPriority(t *testing.T) {
+	for _, test := range []struct {
+		name       string
+		enabled    bool
+		disabled   bool
+		failure    any
+		cleared    bool
+		trimmed    bool
+		unheld     int
+		lastSynced any
+		want       string
+	}{
+		{name: "closed", want: "云同步已关闭"},
+		{name: "closed after clear", disabled: true, want: "云端数据已被清空，已关闭同步，本机数据没有改动"},
+		{name: "failure", enabled: true, failure: map[string]any{"message": "合成失败"}, want: "合成失败"},
+		{name: "cleared", enabled: true, cleared: true, want: "云端数据已被清空，请选择合并、使用云端或关闭同步"},
+		{name: "trimmed", enabled: true, trimmed: true, want: "自定义皮肤太多，只同步了最近的设计"},
+		{name: "unheld", enabled: true, unheld: 2, want: "云端有 2 条常用语超出本机上限，未下载但已保留"},
+		{name: "never synced", enabled: true, want: "云同步已开启 · 尚未同步"},
+		{name: "recent", enabled: true, lastSynced: uint64(1_700_000_000_000), want: "已同步 · 最近 2 小时前"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			got := StatusLine(test.enabled, test.disabled, test.failure, test.cleared, test.trimmed, test.unheld, test.lastSynced, 1_700_007_200_000)
+			if got != test.want {
+				t.Fatalf("status line = %q, want %q", got, test.want)
+			}
+		})
+	}
+}
+
+func TestRelativeAgoHandlesClockRewind(t *testing.T) {
+	if got := relativeAgo(1_000, 2_000); got != "刚刚" {
+		t.Fatalf("rewound clock = %q", got)
+	}
+}

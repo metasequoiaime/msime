@@ -498,29 +498,8 @@ func statusValue(state map[string]any, now uint64) map[string]any {
 		}
 	}
 	failure := state["failure"]
-	statusLine := "云同步已关闭"
 	disabledOnCleared := boolValue(state["disabled_on_cloud_cleared"])
-	if enabled {
-		if failureMap, ok := failure.(map[string]any); ok {
-			if message, ok := failureMap["message"].(string); ok && message != "" {
-				statusLine = message
-			} else {
-				statusLine = "同步失败，稍后自动重试"
-			}
-		} else if cloudCleared {
-			statusLine = "云端数据已清空，等待选择：合并、使用云端或关闭同步"
-		} else if boolValue(notices["skins_trimmed"]) {
-			statusLine = "自定义皮肤太多，只同步了最近的设计"
-		} else if unheld > 0 {
-			statusLine = "云端有 " + fmt.Sprint(unheld) + " 条常用语超出本机上限，未下载但已保留"
-		} else if lastSynced == nil {
-			statusLine = "云同步已开启 · 尚未同步"
-		} else {
-			statusLine = "已同步 · 最近 " + relativeAgo(now, numberValue(lastSynced))
-		}
-	} else if disabledOnCleared {
-		statusLine = "云端数据已清空，云同步已关闭并保留本机数据"
-	}
+	statusLine := StatusLine(enabled, disabledOnCleared, failure, cloudCleared, boolValue(notices["skins_trimmed"]), unheld, lastSynced, now)
 	running := false
 	if run, ok := state["run"].(map[string]any); ok {
 		started := numberValue(run["started_ms"])
@@ -555,6 +534,34 @@ func relativeAgo(now, then uint64) string {
 		return fmt.Sprintf("%d 小时前", hours)
 	}
 	return fmt.Sprintf("%d 天前", hours/24)
+}
+
+// StatusLine 按云同步策略的固定优先级生成状态行。
+func StatusLine(enabled, disabledOnCleared bool, failure any, cloudCleared, skinsTrimmed bool, unheld int, lastSynced any, now uint64) string {
+	if !enabled {
+		if disabledOnCleared {
+			return "云端数据已被清空，已关闭同步，本机数据没有改动"
+		}
+		return "云同步已关闭"
+	}
+	if failureMap, ok := failure.(map[string]any); ok {
+		if message, ok := failureMap["message"].(string); ok && message != "" {
+			return message
+		}
+	}
+	if cloudCleared {
+		return "云端数据已被清空，请选择合并、使用云端或关闭同步"
+	}
+	if skinsTrimmed {
+		return "自定义皮肤太多，只同步了最近的设计"
+	}
+	if unheld > 0 {
+		return "云端有 " + fmt.Sprint(unheld) + " 条常用语超出本机上限，未下载但已保留"
+	}
+	if lastSynced == nil {
+		return "云同步已开启 · 尚未同步"
+	}
+	return "已同步 · 最近 " + relativeAgo(now, numberValue(lastSynced))
 }
 
 func boolValue(value any) bool { parsed, ok := value.(bool); return ok && parsed }
