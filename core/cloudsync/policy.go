@@ -284,6 +284,60 @@ func PhraseTextValid(value string) bool {
 	return value != "" && text.IsBoundedUTF16(value, 2000)
 }
 
+// DictionaryWord 是云端快照中个人词条的最小形状。
+type DictionaryWord struct {
+	Kind   string
+	Key    string
+	Value  string
+	Weight int64
+}
+
+// PersonalKind 将快照词种归一化为本地个人词库接受的名称。
+func PersonalKind(kind string) (string, bool) {
+	switch kind {
+	case "pinyin", "wubi", "wubi98", "english":
+		return kind, true
+	case "quick", "quick_phrase", "quickPhrase":
+		return "quickPhrase", true
+	case "wubixsj":
+		return "", false
+	default:
+		return "", false
+	}
+}
+
+// BatchWords 丢弃不支持、空键值和重复词条，并按批大小切分剩余词条。
+// 批大小为零时按一处理。
+func BatchWords(words []DictionaryWord, size int) [][]DictionaryWord {
+	if size < 1 {
+		size = 1
+	}
+	seen := make(map[string]struct{}, len(words))
+	result := make([][]DictionaryWord, 0, (len(words)+size-1)/size)
+	current := make([]DictionaryWord, 0, min(size, len(words)))
+	for _, word := range words {
+		kind, ok := PersonalKind(word.Kind)
+		if !ok || word.Key == "" || word.Value == "" {
+			continue
+		}
+		identity := kind + "\x00" + word.Key + "\x00" + word.Value
+		if _, exists := seen[identity]; exists {
+			continue
+		}
+		seen[identity] = struct{}{}
+		word.Kind = kind
+		current = append(current, word)
+		if len(current) == size {
+			result = append(result, current)
+			current = make([]DictionaryWord, 0, size)
+		}
+	}
+	if len(current) > 0 {
+		result = append(result, current)
+	}
+	return result
+}
+
 func phraseSide(local []LocalPhrase, cloud []account.Phrase, unheld map[string]struct{}) map[string]struct{} {
 	side := make(map[string]struct{}, len(local)+len(unheld))
 	for _, phrase := range local {

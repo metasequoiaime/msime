@@ -135,6 +135,44 @@ func TestPhraseMergeAndLocalPlanUseTextIdentity(t *testing.T) {
 	}
 }
 
+func TestPersonalKindAndBatchWords(t *testing.T) {
+	for _, test := range []struct {
+		input string
+		want  string
+		ok    bool
+	}{
+		{input: "pinyin", want: "pinyin", ok: true},
+		{input: "quick", want: "quickPhrase", ok: true},
+		{input: "quick_phrase", want: "quickPhrase", ok: true},
+		{input: "quickPhrase", want: "quickPhrase", ok: true},
+		{input: "wubixsj"},
+		{input: "unknown"},
+	} {
+		got, ok := PersonalKind(test.input)
+		if got != test.want || ok != test.ok {
+			t.Fatalf("PersonalKind(%q) = %q, %v", test.input, got, ok)
+		}
+	}
+	words := []DictionaryWord{
+		{Kind: "pinyin", Key: "ni", Value: "你", Weight: 1},
+		{Kind: "pinyin", Key: "ni", Value: "你", Weight: 2},
+		{Kind: "quick", Key: "dz", Value: "地址", Weight: 3},
+		{Kind: "unknown", Key: "x", Value: "y"},
+		{Kind: "pinyin", Key: "", Value: "空"},
+		{Kind: "wubi", Key: "wq", Value: "你", Weight: 4},
+	}
+	batches := BatchWords(words, 2)
+	if len(batches) != 2 || len(batches[0]) != 2 || len(batches[1]) != 1 {
+		t.Fatalf("batches = %#v", batches)
+	}
+	if batches[0][1].Kind != "quickPhrase" || batches[1][0].Kind != "wubi" {
+		t.Fatalf("normalized batches = %#v", batches)
+	}
+	if got := BatchWords(words, 0); len(got) != 3 || len(got[0]) != 1 {
+		t.Fatalf("zero-sized batches = %#v", got)
+	}
+}
+
 func TestSkinBudgetAndReadable(t *testing.T) {
 	if got := SkinBudget(0); got != SkinFieldLimitBytes {
 		t.Fatalf("empty document budget = %d", got)
