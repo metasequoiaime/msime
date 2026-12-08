@@ -1,6 +1,13 @@
 package cloudsync
 
-import "time"
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"time"
+
+	"msime/core/base/sjson"
+	"msime/core/prefs"
+)
 
 const (
 	ThrottleMillis      uint64 = 5 * 60 * 1000
@@ -125,4 +132,35 @@ func DictionaryFirstRun(cloudHasData, localHasWords bool, choice *Choice) (Mode,
 
 func UploadBlocked(pendingQueueCount int, snapshotPending bool) bool {
 	return pendingQueueCount > 0 || snapshotPending
+}
+
+func PreferenceValueDigest(value prefs.AccountPreferenceValue) string {
+	data, err := sjson.Marshal(value)
+	if err != nil {
+		return ""
+	}
+	digest := sha256.Sum256(data)
+	return hex.EncodeToString(digest[:])
+}
+
+func PreferenceDigests(settings map[string]prefs.AccountPreferenceValue) map[string]string {
+	digests := make(map[string]string, len(settings))
+	for key, value := range settings {
+		digests[key] = PreferenceValueDigest(value)
+	}
+	return digests
+}
+
+func MergeSettings(cloud, local map[string]prefs.AccountPreferenceValue, base map[string]string) map[string]prefs.AccountPreferenceValue {
+	merged := make(map[string]prefs.AccountPreferenceValue, len(cloud)+len(local))
+	for key, value := range cloud {
+		merged[key] = value
+	}
+	for key, value := range local {
+		digest := PreferenceValueDigest(value)
+		if base == nil || base[key] != digest {
+			merged[key] = value
+		}
+	}
+	return merged
 }

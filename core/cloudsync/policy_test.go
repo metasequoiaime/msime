@@ -1,6 +1,10 @@
 package cloudsync
 
-import "testing"
+import (
+	"testing"
+
+	"msime/core/prefs"
+)
 
 func TestPolicyModes(t *testing.T) {
 	merge := ChoiceMerge
@@ -77,5 +81,35 @@ func TestPolicyValidationAndStall(t *testing.T) {
 	}
 	if StallDuration(0) != StallDuration(1) || StallDuration(2) <= StallDuration(1) || StallDuration(100) != StallDuration(20) {
 		t.Fatal("stall duration boundaries")
+	}
+}
+
+func TestPreferenceMergeUsesCloudAsBaseAndLocalChangesAsOverride(t *testing.T) {
+	cloud := map[string]prefs.AccountPreferenceValue{
+		"unchanged":  prefs.AccountString("cloud"),
+		"cloud_only": prefs.AccountBoolean(true),
+		"changed":    prefs.AccountString("cloud"),
+	}
+	local := map[string]prefs.AccountPreferenceValue{
+		"unchanged":  prefs.AccountString("local-old"),
+		"changed":    prefs.AccountString("local-new"),
+		"local_only": prefs.AccountInteger(3),
+	}
+	base := PreferenceDigests(map[string]prefs.AccountPreferenceValue{
+		"unchanged": prefs.AccountString("local-old"),
+		"changed":   prefs.AccountString("old"),
+	})
+	merged := MergeSettings(cloud, local, base)
+	if text, _ := merged["unchanged"].Text(); text != "cloud" {
+		t.Fatalf("unchanged = %q", text)
+	}
+	if text, _ := merged["changed"].Text(); text != "local-new" {
+		t.Fatalf("changed = %q", text)
+	}
+	if value, ok := merged["local_only"].Integer(); !ok || value != 3 {
+		t.Fatalf("local-only = %#v", merged["local_only"])
+	}
+	if text, _ := merged["cloud_only"].Bool(); !text {
+		t.Fatal("cloud-only value was lost")
 	}
 }
