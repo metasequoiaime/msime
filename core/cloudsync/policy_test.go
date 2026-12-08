@@ -72,6 +72,36 @@ func TestPolicyTimingAndProtection(t *testing.T) {
 	}
 }
 
+func TestGateMatchesCloudSyncMachine(t *testing.T) {
+	now := uint64(1_700_000_000_000)
+	if ok, reason := Gate(GateState{}, now, "manual", false, nil); ok || reason != SkipSignedOut {
+		t.Fatalf("signed-out gate = %v, %q", ok, reason)
+	}
+	state := GateState{AccountID: "synthetic-user", Enabled: true}
+	last := now - ThrottleMillis + 1
+	state.LastAttempt = &last
+	if ok, reason := Gate(state, now, "active", false, nil); ok || reason != SkipThrottled {
+		t.Fatalf("throttled gate = %v, %q", ok, reason)
+	}
+	last = now - DirtyDebounceMillis
+	state.LastAttempt = &last
+	if ok, reason := Gate(state, now, "active", true, nil); !ok || reason != "" {
+		t.Fatalf("forced gate = %v, %q", ok, reason)
+	}
+	lease := now - 1
+	state.LeaseStarted = &lease
+	if ok, reason := Gate(state, now, "manual", false, nil); ok || reason != SkipBusy {
+		t.Fatalf("busy gate = %v, %q", ok, reason)
+	}
+	if ok, reason := DisableGate(state); ok || reason != SkipNotCloudCleared {
+		t.Fatalf("disable gate without clear = %v, %q", ok, reason)
+	}
+	state.CloudCleared = true
+	if ok, reason := DisableGate(state); !ok || reason != "" {
+		t.Fatalf("disable gate = %v, %q", ok, reason)
+	}
+}
+
 func TestSettingsFiltersMatchCloudSyncPolicy(t *testing.T) {
 	if !IsLocalOnly("platform.incognito.enabled") || !IsLocalOnly("platform.update_channel") || IsLocalOnly("input.schema") {
 		t.Fatal("local-only key detection mismatch")

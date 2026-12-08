@@ -25,10 +25,76 @@ const (
 	MaxBackoffMillis       uint64 = 24 * 60 * 60 * 1000
 	StallBaseMillis        uint64 = ThrottleMillis
 	MaxStallMillis         uint64 = 6 * 60 * 60 * 1000
+	LeaseMillis            uint64 = 180 * 1000
 	SkinDocumentLimitBytes        = 900 * 1024
 	SkinFieldLimitBytes           = 786_432
 	SkinLibraryKey                = "platform.android.custom_keyboard_skins"
 )
+
+type GateSection struct{ Dirty bool }
+
+type GateState struct {
+	AccountID    string
+	Enabled      bool
+	BackoffUntil *uint64
+	LastAttempt  *uint64
+	LeaseStarted *uint64
+	CloudCleared bool
+	Sections     map[string]GateSection
+}
+
+type SkipReason string
+
+const (
+	SkipSignedOut       SkipReason = "signed_out"
+	SkipDisabled        SkipReason = "disabled"
+	SkipBackoff         SkipReason = "backoff"
+	SkipThrottled       SkipReason = "throttled"
+	SkipBusy            SkipReason = "busy"
+	SkipNotCloudCleared SkipReason = "not_cloud_cleared"
+)
+
+// Gate 判断一轮同步是否可以开始。
+func Gate(state GateState, now uint64, trigger string, chosen bool, sections []string) (bool, SkipReason) {
+	if state.AccountID == "" {
+		return false, SkipSignedOut
+	}
+	if !state.Enabled {
+		return false, SkipDisabled
+	}
+	if state.BackoffUntil != nil && *state.BackoffUntil > now {
+		return false, SkipBackoff
+	}
+	forced := trigger != "active" || chosen
+	anyDirty := false
+	for _, section := range sections {
+		if state.Sections[section].Dirty {
+			anyDirty = true
+			break
+		}
+	}
+	if !forced && !Due(now, state.LastAttempt, anyDirty) {
+		return false, SkipThrottled
+	}
+	if state.LeaseStarted != nil && *state.LeaseStarted <= now && now-*state.LeaseStarted < LeaseMillis {
+		return false, SkipBusy
+	}
+	return true, ""
+}
+
+// DisableGate 判断能否在云端被清空的提示中关闭同步并保留本机。
+func DisableGate(state GateState) (bool, SkipReason) {
+	if state.AccountID == "" {
+		return false, SkipSignedOut
+	}
+	if !state.Enabled {
+		return false, SkipDisabled
+	}
+	if !state.CloudCleared {
+		return false, SkipNotCloudCleared
+	}
+	return true, ""
+}
 
 var localOnlyFragments = [...]string{
 	"incognito",
