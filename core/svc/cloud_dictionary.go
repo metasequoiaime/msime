@@ -84,11 +84,11 @@ func cloudDictionary(r *Request, d *Deps, snapshots *cloudSnapshotApplications) 
 			}
 			return cloudDictionaryRestoreFile(r, d, call, operation.Operation)
 		}
-		if d.CloudDictionaryEngine != nil && cloudDictionarySnapshotOperation(operation.Operation) {
-			return cloudDictionaryNative(r, d)
-		}
 		if cloudDictionarySnapshotQueueOperation(operation.Operation) && (d.SnapshotProcessor != nil && d.AcquireMaintenanceLease != nil || cloudDictionarySnapshotStateOperation(operation.Operation)) {
 			return snapshots.call(r, d, call, operation.Operation)
+		}
+		if d.CloudDictionaryEngine != nil && cloudDictionarySnapshotOperation(operation.Operation) {
+			return cloudDictionaryNative(r, d)
 		}
 		if cloudDictionarySnapshotQueueOperation(operation.Operation) {
 			return Err("snapshot_unavailable", nil)
@@ -154,14 +154,14 @@ func cloudDictionary(r *Request, d *Deps, snapshots *cloudSnapshotApplications) 
 	if cloudDictionarySnapshotStateOperation(operation.Operation) {
 		return snapshots.call(r, d, call, operation.Operation)
 	}
+	if cloudDictionarySnapshotQueueOperation(operation.Operation) && d.SnapshotProcessor != nil && d.AcquireMaintenanceLease != nil {
+		return snapshots.call(r, d, call, operation.Operation)
+	}
 	if d.CloudDictionaryEngine != nil && cloudDictionarySnapshotOperation(operation.Operation) {
 		return cloudDictionaryNative(r, d)
 	}
 	switch operation.Operation {
 	case "snapshot_preview", "snapshot_enqueue", "snapshot_status", "snapshot_cancel":
-		if d.SnapshotProcessor != nil && d.AcquireMaintenanceLease != nil || cloudDictionarySnapshotStateOperation(operation.Operation) {
-			return snapshots.call(r, d, call, operation.Operation)
-		}
 		return Err("snapshot_unavailable", nil)
 	}
 	if !cloudDictionaryActionValid(call.Action) {
