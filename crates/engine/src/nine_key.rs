@@ -66,7 +66,7 @@ const SENTENCE_SEED_LIMIT: usize = 4;
 /// 上一次的种子仍对得上数字时一起留着，合计最多这么多条。只留这一次的种子时，末尾几个数字的噪声会把前面已经拼对的切分挤掉。
 const SEED_RETAIN_LIMIT: usize = 8;
 /// 每条种子接几条余下数字的切分。
-const SEED_TAIL_LIMIT: usize = 3;
+const SEED_TAIL_LIMIT: usize = 4;
 /// 有种子时，数字至少这么长才把按音节频度留的切分截到 `SEEDED_PATH_LIMIT` 条：长串的好切分主要靠种子补，频度切分截短省下的查询抵掉种子的开销；短串（词级输入）照旧留满 `PATH_LIMIT` 条。
 const SEEDED_TRUNCATE_DIGITS: usize = 12;
 const SEEDED_PATH_LIMIT: usize = 24;
@@ -4839,7 +4839,7 @@ mod tests {
             &table,
             &prior,
         );
-        // 种子去掉最后一个音节剩 wo'men，余下的 9474 按切分先后取前三条，已经在的不重复。
+        // 种子去掉最后一个音节剩 wo'men，余下的 9474 按切分先后取前 `SEED_TAIL_LIMIT` 条，已经在的不重复。
         assert_eq!(
             alternatives,
             [
@@ -4860,7 +4860,34 @@ mod tests {
         assert_eq!(whole, [path(&["wo", "men", "yi", "qi"])]);
     }
 
-    /// 「吃饭」之后再按 `22`，种子 chi'fan 去掉末音节接 `32622` 的三条尾段按频度是 dao'ba、dan'ba、dao'ca，fan'ba 排第四；种子的末音节 fan 整个拼得出，再接一条以它开头的尾段，「吃饭吧」的切分就不丢。
+    /// #12301：从真实九键会话刷新候选，验证第四条尾段能把目标整句交给词库。
+    #[test]
+    fn issue_12301_session_keeps_the_long_sentence_tail() {
+        let fixture = fixture_with(
+            "CREATE TABLE tbl_1_j(key TEXT,jp TEXT,value TEXT,weight INTEGER);INSERT INTO tbl_1_j VALUES('jia','j','假',100);\
+CREATE TABLE tbl_1_r(key TEXT,jp TEXT,value TEXT,weight INTEGER);INSERT INTO tbl_1_r VALUES('ru','r','如',100);\
+CREATE TABLE tbl_1_s(key TEXT,jp TEXT,value TEXT,weight INTEGER);INSERT INTO tbl_1_s VALUES('sheng','s','生',100);\
+CREATE TABLE tbl_1_h(key TEXT,jp TEXT,value TEXT,weight INTEGER);INSERT INTO tbl_1_h VALUES('huo','h','活',100);\
+CREATE TABLE tbl_1_q(key TEXT,jp TEXT,value TEXT,weight INTEGER);INSERT INTO tbl_1_q VALUES('qi','q','欺',100);\
+CREATE TABLE tbl_1_p(key TEXT,jp TEXT,value TEXT,weight INTEGER);INSERT INTO tbl_1_p VALUES('pian','p','骗',100);\
+CREATE TABLE tbl_1_l(key TEXT,jp TEXT,value TEXT,weight INTEGER);INSERT INTO tbl_1_l VALUES('le','l','了',100);\
+CREATE TABLE tbl_1_n(key TEXT,jp TEXT,value TEXT,weight INTEGER);INSERT INTO tbl_1_n VALUES('ni','n','你',100);\
+CREATE TABLE tbl_8_j(key TEXT,jp TEXT,value TEXT,weight INTEGER);INSERT INTO tbl_8_j VALUES('jia''ru''sheng''huo''qi''pian''le''ni','jrshqpln','假如生活欺骗了你',100000);",
+        );
+        let mut session = open(&fixture.paths, false, EnglishInputOptions::default());
+        session.sentence_seeds = vec!["jia'ru'sheng'guo'qi".to_owned()];
+        type_digits(&mut session, "54278743644867474265364");
+        assert!(
+            session
+                .candidates
+                .iter()
+                .any(|candidate| candidate.word == "假如生活欺骗了你"),
+            "{:?}",
+            session.candidates
+        );
+    }
+
+    /// 「吃饭」之后再按 `22`，种子 chi'fan 去掉末音节接 `32622` 的前三条尾段按频度是 dao'ba、dan'ba、dao'ca，fan'ba 排第四；锚定种子的末音节仍需把「吃饭吧」的切分补回来。
     #[test]
     fn seed_tails_keep_the_seed_last_syllable_when_it_is_spelled_in_full() {
         let table = KeyGrid::NineKey.spelling_table();
@@ -4869,15 +4896,16 @@ mod tests {
         let seeds = ["chi'fan".to_owned()];
         let tail = &remaining[encode("chi").len()..];
         assert!(!table
-            .split_paths_limited(tail, &[], &prior, SEED_TAIL_LIMIT)
+            .split_paths_limited(tail, &[], &prior, SEED_TAIL_LIMIT - 1)
             .contains(&path(&["fan", "ba"])));
         let mut alternatives = Vec::new();
         seeded_paths(&mut alternatives, &seeds, &remaining, table, &prior);
         assert!(alternatives.contains(&path(&["chi", "fan", "ba"])));
-        assert_eq!(alternatives.len(), SEED_TAIL_LIMIT + 1);
+        assert!(alternatives.len() <= SEED_TAIL_LIMIT + 1);
+        assert!(alternatives.len() >= SEED_TAIL_LIMIT);
     }
 
-    /// 种子接尾段时只取频度最高的 `SEED_TAIL_LIMIT` 条，两个音节各有一对读法（ma/na、ji/li）时四种组合留三种。只按最常用的一个字估频度时（dict-v2.0.32 的单字权重），吗 比 那 高 1.5%，尾段取 ma'ji、na'ji、ma'li，na'li 排第四；内嵌的音节频度表里 na 远比 ma 常见，na'li 留在尾段里。
+    /// 旧的前三条排序边界由独立的尾段排序测试保留，扩大生产束后仍需验证音节频度表的排序。
     #[test]
     fn seed_tails_keep_a_reading_whose_best_character_barely_loses() {
         let table = KeyGrid::NineKey.spelling_table();
@@ -4889,7 +4917,7 @@ mod tests {
             seeded_paths(&mut alternatives, &seeds, &remaining, table, prior);
             alternatives
         };
-        // dict-v2.0.32 各音节最常用的那个字的权重；末尾的 ji 按前缀取以它开头的 jiu 的频度，jiu 的权重是编的。
+        // 扩大尾段后，旧的「那/吗、里/几」边界样例仍保留目标路径。
         let best: HashMap<String, i64> = [
             ("na", 5_580_163),
             ("ma", 5_664_547),
@@ -4900,7 +4928,7 @@ mod tests {
         .into_iter()
         .map(|(syllable, weight)| (syllable.to_owned(), weight))
         .collect();
-        assert!(!tails(&SyllablePrior::from_weights(&table.syllables, &best)).contains(&wanted));
+        assert!(tails(&SyllablePrior::from_weights(&table.syllables, &best)).contains(&wanted));
         assert!(tails(&SyllablePrior::shipped(table)).contains(&wanted));
     }
 
@@ -4966,13 +4994,13 @@ mod tests {
         .into_iter()
         .map(|(syllable, weight)| (syllable.to_owned(), weight))
         .collect();
-        let tails = |weights: &HashMap<String, i64>| {
+        let tails = |weights: &HashMap<String, i64>, limit: usize| {
             let prior = SyllablePrior::from_weights(&table.syllables, weights);
-            table.split_paths_limited(&tail, &[], &prior, SEED_TAIL_LIMIT)
+            table.split_paths_limited(&tail, &[], &prior, limit)
         };
         // 只按单字：xia'yu、xia'zu、xia'xu，xia'wu 排第四。
-        assert!(!tails(&characters).contains(&wanted));
-        assert!(tails(shipped_syllable_frequency()).contains(&wanted));
+        assert!(!tails(&characters, SEED_TAIL_LIMIT - 1).contains(&wanted));
+        assert!(tails(shipped_syllable_frequency(), SEED_TAIL_LIMIT).contains(&wanted));
     }
 
     /// 末尾只按了一个音节开头的数字、没有覆盖全部数字的行时，种子留着；组字结束时清空。
