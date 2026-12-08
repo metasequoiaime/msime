@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
+	"uuid"
 
 	"msime/core/account"
 	"msime/core/base/serde"
@@ -303,6 +305,72 @@ func MergePhrases(local []LocalPhrase, cloud []account.Phrase, base, unheld map[
 type PhraseLocalPlan struct {
 	Add    []string
 	Remove []string
+}
+
+type PhraseProblem string
+
+const (
+	PhraseOverLimit PhraseProblem = "phrases_over_limit"
+	PhraseTooLarge  PhraseProblem = "phrases_too_large"
+)
+
+func (problem PhraseProblem) Error() string { return string(problem) }
+
+const phraseIDAlphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+
+// GeneratedPhraseID 生成服务端接受的 16 位常用语 ID。
+func GeneratedPhraseID() string {
+	value := uuid.NewV4()
+	var id [16]byte
+	for index := range id {
+		id[index] = phraseIDAlphabet[int(value[index]&63)]
+	}
+	return string(id[:])
+}
+
+// RepairPhrases 清理合并后的常用语，使其重新符合服务端约束。
+func RepairPhrases(phrases []account.Phrase, revision int64, newID func() string) ([]account.Phrase, error) {
+	if newID == nil {
+		newID = GeneratedPhraseID
+	}
+	texts := make(map[string]struct{}, len(phrases))
+	ids := make(map[string]struct{}, len(phrases))
+	repaired := make([]account.Phrase, 0, len(phrases))
+	for _, phrase := range phrases {
+		if phrase.Text == "" || strings.ContainsRune(phrase.Text, 0) || !text.IsBoundedUTF16(phrase.Text, 2000) {
+			continue
+		}
+		if _, exists := texts[phrase.Text]; exists {
+			continue
+		}
+		texts[phrase.Text] = struct{}{}
+		if strings.ContainsFunc(phrase.Group, unicode.IsControl) || !text.IsBoundedUTF16(phrase.Group, 32) {
+			phrase.Group = ""
+		}
+		for !account.ValidPhraseID(phrase.ID) {
+			phrase.ID = newID()
+		}
+		for {
+			if _, exists := ids[phrase.ID]; !exists {
+				break
+			}
+			phrase.ID = newID()
+		}
+		ids[phrase.ID] = struct{}{}
+		phrase.Position = int64(len(repaired))
+		repaired = append(repaired, phrase)
+	}
+	if len(repaired) > 500 {
+		return nil, PhraseOverLimit
+	}
+	if !account.ValidPhrases(repaired) {
+		return nil, PhraseOverLimit
+	}
+	body, err := sjson.Marshal(account.Phrases{Revision: revision, Phrases: repaired})
+	if err != nil || len(body) > 256*1024 {
+		return nil, PhraseTooLarge
+	}
+	return repaired, nil
 }
 
 func PhraseLocalPlanFor(local []LocalPhrase, target []account.Phrase) PhraseLocalPlan {

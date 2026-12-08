@@ -1,6 +1,8 @@
 package cloudsync
 
 import (
+	"fmt"
+	"strings"
 	"testing"
 
 	"msime/core/account"
@@ -171,6 +173,47 @@ func TestPhraseMergeAndLocalPlanUseTextIdentity(t *testing.T) {
 	}
 	if PhraseTextValid("") || PhraseTextValid(string(make([]rune, 2001))) {
 		t.Fatal("invalid phrase text accepted")
+	}
+}
+
+func TestRepairPhrasesSanitizesMergedValues(t *testing.T) {
+	ids := []string{"generated-one", "generated-two"}
+	nextID := func() string {
+		value := ids[0]
+		ids = ids[1:]
+		return value
+	}
+	phrases, err := RepairPhrases([]account.Phrase{
+		{ID: "bad id", Text: "保留", Group: "正常", Position: 99},
+		{ID: "duplicate", Text: "保留", Group: "重复正文", Position: 98},
+		{ID: "generated-one", Text: "第二条", Group: "有\x00控制符", Position: 97},
+		{ID: "valid", Text: "", Group: "空正文"},
+	}, 7, nextID)
+	if err != nil || len(phrases) != 2 {
+		t.Fatalf("phrases=%#v err=%v", phrases, err)
+	}
+	if phrases[0].ID != "generated-one" || phrases[0].Position != 0 || phrases[1].ID != "generated-two" || phrases[1].Group != "" || phrases[1].Position != 1 {
+		t.Fatalf("repaired phrases=%#v", phrases)
+	}
+	if _, err := RepairPhrases([]account.Phrase{{ID: "valid", Text: "合成"}}, 7, func() string { return "valid" }); err != nil {
+		t.Fatalf("valid phrase repair failed: %v", err)
+	}
+}
+
+func TestRepairPhrasesReportsServiceLimits(t *testing.T) {
+	tooMany := make([]account.Phrase, 501)
+	for index := range tooMany {
+		tooMany[index] = account.Phrase{ID: "id-" + fmt.Sprint(index), Text: "词" + fmt.Sprint(index)}
+	}
+	if _, err := RepairPhrases(tooMany, 1, GeneratedPhraseID); err != PhraseOverLimit {
+		t.Fatalf("too many phrases error = %v", err)
+	}
+	large := make([]account.Phrase, 500)
+	for index := range large {
+		large[index] = account.Phrase{ID: "large-" + fmt.Sprint(index), Text: strings.Repeat("合成", 997) + fmt.Sprint(index)}
+	}
+	if _, err := RepairPhrases(large, 1, GeneratedPhraseID); err != PhraseTooLarge {
+		t.Fatalf("large phrases error = %v", err)
 	}
 }
 
