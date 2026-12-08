@@ -207,7 +207,7 @@ private:
            expanded_variant_ == value.traditional_variant;
   }
   // 繁体输出时候选显示的是繁体，所以每条读音按繁体文字再存一份。在锁外做：繁简转换要调用共享层。
-  uint32_t current_variant() const {
+  uint32_t current_variant() {
     std::lock_guard lock(mutex_);
     return latest_ ? latest_->traditional_variant : 0;
   }
