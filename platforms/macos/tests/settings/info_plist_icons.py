@@ -23,7 +23,7 @@ ICON_KEYS = (
 PRODUCT_LOGO = "MSIMEClientInputMethodMenuIcon.tiff"
 # 模式标识后缀 → 状态项大字文件名里的那一段（MSIMEClientInputMethodMenuIcon<名>.tiff）。
 GLYPH_NAMES = {
-    "Hans": "Chinese", "Shuangpin": "Shuangpin", "Wubi": "Wubi", "Cantonese": "Cantonese", "Zhuyin": "Zhuyin",
+    "Hans": "Chinese", "Hant": "Chinese", "Shuangpin": "Shuangpin", "Wubi": "Wubi", "Cantonese": "Cantonese", "Zhuyin": "Zhuyin",
     "Japanese": "Japanese", "Korean": "Korean", "Vietnamese": "Vietnamese", "Tibetan": "Tibetan", "Stroke": "Stroke",
     "Roman": "English",
 }

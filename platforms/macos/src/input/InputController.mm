@@ -5740,7 +5740,7 @@ static NSUInteger MSIMEAdaptiveHighlightIndex(NSArray<NSDictionary *> *entries, 
     if (![_session isKindOfClass:MSIMEClientSession.class]) return NO;
     return MSIMEEnableInputMode(identifier, TISCreateInputSourceList, TISEnableInputSource) == noErr;
 }
-// 让输入菜单里选中的模式（中、双、五、粤、注、英、日、한、越、藏或笔）与中英文状态和实际运行的方案保持一致。系统报告过的切换已经记为当前显示的模式，所以这里不会把它回声回去。
+// 让输入菜单里选中的模式（中、繁、双、五、粤、注、英、日、한、越、藏或笔）与中英文状态和实际运行的方案保持一致。系统报告过的切换已经记为当前显示的模式，所以这里不会把它回声回去。
 //
 // 所有方案切换都会走到这里——不论来自输入菜单、两个设置窗口、Tauri 设置页还是用户选中的模式——所以按需模式也在这里打开：实际运行的方案从上次同步的方案（lastSyncedInputScheme，跨启动保留）变成粤拼、注音、越南文、藏文或笔画时，先启用对应模式再选中它。这里看的是实际生效的方案，所以词库装好之前就选了的方案，在词库到位时才算选中。方案和上次同步的一样时不启用任何模式，用户从输入菜单移除的模式不会在每次启动时被加回来。第一次同步（还没有 lastSyncedInputScheme）落在这五个方案上同样启用：这个持久记录是后来才加的，加上它之前就在用粤拼的人，否则要先切走再切回来才能看到「粤」。模式没能打开时不记录这次切换，下一次同步再试。macOS 27 不允许进程启用键盘输入模式，`TISEnableInputSource` 在那里返回 noErr 而状态不变，所以这里在那个版本上打不开任何模式，只是照常记录；用户要在系统设置里自己添加，设置页的「菜单栏入口」会说明去哪里加。
 - (void)syncSystemInputModeForClient:(id)client {
@@ -5752,7 +5752,8 @@ static NSUInteger MSIMEAdaptiveHighlightIndex(NSArray<NSDictionary *> *entries, 
         NSString *optIn = MSIMEOptInInputModeToEnable(synced, scheme, YES);
         if (!optIn || [self enableOptInInputMode:optIn]) _appearance.lastSyncedInputScheme = scheme;
     }
-    NSString *mode = MSIMEInputModeID(MSIMEInputModeFor(_appearance.englishMode, scheme));
+    MSIMESystemInputModeState &state = MSIMESharedSystemInputModeState();
+    NSString *mode = MSIMEInputModeID(MSIMEInputModeForCurrentSystem(_appearance.englishMode, scheme, state.current));
     const BOOL selected = MSIMESelectSystemInputMode(MSIMESharedSystemInputModeState(), mode, client, [self inputModeAvailability]);
     // 控制器自己请求系统换入口的每一次都记下，和 input_mode_report 对着看，才分得清一份报告是这次请求的回执还是用户选的。
     if (selected) msime_macos_diagnostic_writef("input_mode_select mode=%s", MSIMESharedSystemInputModeState().current.pathExtension.UTF8String ?: "");
@@ -5801,7 +5802,7 @@ static NSUInteger MSIMEAdaptiveHighlightIndex(NSArray<NSDictionary *> *entries, 
 // 控制器此刻的输入模式：英文模式是「英」，其余按实际运行的方案（MSIMEEffectiveInputScheme）。
 - (NSString *)currentInputModeID {
     NSString *scheme = MSIMEEffectiveInputScheme(_appearance.inputScheme, _appearance.lastChineseScheme, [self inputSchemeHostOptions]);
-    return MSIMEInputModeID(MSIMEInputModeFor(_appearance.englishMode, scheme));
+    return MSIMEInputModeID(MSIMEInputModeForCurrentSystem(_appearance.englishMode, scheme, MSIMESharedSystemInputModeState().current));
 }
 // 把菜单栏状态项摆成 `mode`，nil 表示隐藏。只有输入法进程（Info.plist 声明了 IMK 连接名）真的往菜单栏放东西；测试进程不碰菜单栏，测试经 inputModeStatusItemPresenter 换上替身。
 - (void)presentInputModeStatusItem:(NSString *)mode {
@@ -5859,6 +5860,10 @@ static NSUInteger MSIMEAdaptiveHighlightIndex(NSArray<NSDictionary *> *entries, 
     // Moving from 英 to 日 changes two things, and each change syncs the menu bar on its own: between them it would select 中 or 英 again and the system would report that back as a new choice. Holding `selecting` keeps both quiet, and the sync below selects the one mode they add up to. 英 leaves the scheme alone, so returning to any other mode afterwards finds it where it was.
     state.selecting = true;
     const MSIMEInputMode mode = MSIMEInputModeForID(value);
+    if (mode == MSIMEInputMode::TraditionalPinyin) {
+        if (![_appearance.inputScheme isEqualToString:@"quanpin"])
+            [self switchToSelectedInputModeScheme:@"quanpin"];
+    }
     NSString *scheme = _appearance.inputScheme;
     const BOOL reportConfirmsEnglishToChineseSwitch = englishToChineseModeSwitchPending &&
         switchInHandled && mode == MSIMEInputMode::Chinese;
