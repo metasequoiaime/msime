@@ -142,6 +142,28 @@ func TestCloudSyncSessionStoreUsesGoLocalState(t *testing.T) {
 	}
 }
 
+func TestCloudSyncSessionStoreStateDoesNotRefreshExpiredToken(t *testing.T) {
+	rust := &hostSessionStoreRustFake{}
+	backend, locks, err := newSessionStoreBackend(context.Background(), rust, 7)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store := account.NewHostSessionStorage(backend, account.AccountSlot, locks)
+	if err := store.Save(account.SavedSession{
+		ExpiresAtUnixMS: 1,
+		Tokens: account.Tokens{
+			AccessToken: strings.Repeat("a", 64), RefreshToken: strings.Repeat("b", 64), TokenType: "Bearer", ExpiresIn: 900,
+			User: account.User{ID: "synthetic-expired-user"},
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	raw := cloudSync(&Request{Ctx: context.Background(), Method: "cloud_sync", Params: []byte(`{"session_store":7,"state_directory":"` + t.TempDir() + `","action":{"operation":"status"}}`)}, &Deps{Rust: rust, SessionStoreEngine: rust, Now: func() time.Time { return time.UnixMilli(1_700_000_000_000) }})
+	if !bytes.Contains(raw, []byte(`"ok":true`)) || !rust.called("session_store") || rust.called("account_access_token") || rust.called("cloud_sync") {
+		t.Fatalf("response=%s calls=%v", raw, rust.calls)
+	}
+}
+
 func TestCloudSyncLocalStateDoesNotNeedNetworkClient(t *testing.T) {
 	network := &netx.Service{}
 	if err := network.Close(); err != nil {

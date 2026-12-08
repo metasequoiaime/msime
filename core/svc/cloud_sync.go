@@ -270,20 +270,27 @@ func cloudSyncUnboundState(request *cloudSyncRequest, d *Deps) []byte {
 	return OK(value)
 }
 
+func cloudSyncSessionUserID(session *account.Session) (*string, error) {
+	var userID *string
+	err := session.WithCurrentIdentity(func(identity *account.SessionIdentity) error {
+		if identity != nil {
+			value := identity.UserID
+			userID = &value
+		}
+		return nil
+	})
+	return userID, err
+}
+
 func cloudSyncStoreAccountState(r *Request, request *cloudSyncRequest, d *Deps) []byte {
 	backend, locks, err := newSessionStoreBackend(r.Ctx, sessionStoreEngineFor(d), *request.SessionStore)
 	if err != nil {
 		return Err(accountAccessTokenError(err), nil)
 	}
 	signedIn := account.NewSession(nil, account.NewHostSessionStorage(backend, account.AccountSlot, locks))
-	anonymous := account.NewSession(nil, account.NewHostSessionStorage(backend, account.AnonymousSlot, locks))
-	access, err := account.SharedAccessTokenIn(r.Ctx, signedIn, anonymous, nil, nil)
+	identity, err := cloudSyncSessionUserID(signedIn)
 	if err != nil {
 		return Err(accountAccessTokenError(err), nil)
-	}
-	var identity *string
-	if !access.Anonymous {
-		identity = &access.UserID
 	}
 	now := cloudSyncNow(d)
 	var value map[string]any
