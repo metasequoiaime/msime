@@ -57,6 +57,14 @@ func cloudSync(r *Request, d *Deps) []byte {
 	default:
 		return Err("cloud_sync_invalid", nil)
 	}
+	if request.Action.Operation == "run" || request.Action.Operation == "commit" {
+		var envelope struct {
+			Action json.RawMessage `json:"action"`
+		}
+		if sjson.Unmarshal(r.Params, &envelope) != nil || !cloudSyncNativeActionValid(envelope.Action) {
+			return Err("cloud_sync_invalid", nil)
+		}
+	}
 	if request.Action.Operation == "run" && request.Action.Choice == "disable" {
 		if request.SessionStore != nil {
 			return cloudSyncStoreDisable(r, &request, d)
@@ -67,12 +75,6 @@ func cloudSync(r *Request, d *Deps) []byte {
 		return Err("cloud_sync_invalid", nil)
 	}
 	if request.Action.Operation == "run" || request.Action.Operation == "commit" {
-		var envelope struct {
-			Action json.RawMessage `json:"action"`
-		}
-		if sjson.Unmarshal(r.Params, &envelope) != nil || !cloudSyncNativeActionValid(envelope.Action) {
-			return Err("cloud_sync_invalid", nil)
-		}
 		if d.CloudSyncEngine != nil {
 			answer, err := d.CloudSyncEngine.CloudSync(r.Params)
 			if err != nil {
@@ -168,15 +170,23 @@ func cloudSyncNativeActionValid(raw []byte) bool {
 	switch operation {
 	case "run":
 		allowed["trigger"], allowed["choice"], allowed["capabilities"], allowed["host_inputs"] = true, true, true, true
-		if _, ok := fields["trigger"]; !ok {
+		var trigger string
+		if sjson.Unmarshal(fields["trigger"], &trigger) != nil || !cloudSyncTriggerValid(trigger) {
 			return false
 		}
 		if _, ok := fields["capabilities"]; !ok {
 			return false
 		}
+		if choice, ok := fields["choice"]; ok {
+			var value string
+			if sjson.Unmarshal(choice, &value) != nil || !cloudSyncChoiceValid(value) || value == "disable" && trigger != "choice" {
+				return false
+			}
+		}
 	case "commit":
 		allowed["run_id"], allowed["host_results"] = true, true
-		if _, ok := fields["run_id"]; !ok {
+		var runID string
+		if sjson.Unmarshal(fields["run_id"], &runID) != nil || runID == "" {
 			return false
 		}
 	default:
@@ -188,6 +198,24 @@ func cloudSyncNativeActionValid(raw []byte) bool {
 		}
 	}
 	return true
+}
+
+func cloudSyncTriggerValid(value string) bool {
+	switch value {
+	case "active", "enable", "choice", "manual":
+		return true
+	default:
+		return false
+	}
+}
+
+func cloudSyncChoiceValid(value string) bool {
+	switch value {
+	case "merge", "use_cloud", "disable":
+		return true
+	default:
+		return false
+	}
 }
 
 func cloudSyncDirectoryDisable(r *Request, request *cloudSyncRequest, d *Deps) []byte {

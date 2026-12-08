@@ -46,7 +46,10 @@ func TestCloudSyncNativeActionRejectsUnknownOrMissingFields(t *testing.T) {
 	for _, request := range []string{
 		`{"state_directory":"/synthetic/state","action":{"operation":"run","trigger":"manual","capabilities":{},"unexpected":true}}`,
 		`{"state_directory":"/synthetic/state","action":{"operation":"run","trigger":"manual"}}`,
+		`{"state_directory":"/synthetic/state","action":{"operation":"run","trigger":"unknown","capabilities":{}}}`,
+		`{"state_directory":"/synthetic/state","action":{"operation":"run","trigger":"manual","choice":"disable","capabilities":{}}}`,
 		`{"state_directory":"/synthetic/state","action":{"operation":"commit","host_results":{}}}`,
+		`{"state_directory":"/synthetic/state","action":{"operation":"commit","run_id":""}}`,
 	} {
 		answer := cloudSync(&Request{Ctx: context.Background(), Method: "cloud_sync", Params: []byte(request)}, &Deps{CloudSyncEngine: fake})
 		if string(answer) != `{"error":"cloud_sync_invalid","ok":false}` || fake.calls != 0 {
@@ -60,7 +63,7 @@ func TestCloudSyncDisableChoiceStaysInGoBoundary(t *testing.T) {
 	c := wire.New(wire.Options{})
 	defer c.Close()
 	cloudSyncRegister(c, &Deps{CloudSyncEngine: fake})
-	raw, err := c.Call(context.Background(), "cloud_sync", []byte(`{"directory":"`+t.TempDir()+`","state_directory":"`+t.TempDir()+`","action":{"operation":"run","trigger":"choice","choice":"disable"}}`))
+	raw, err := c.Call(context.Background(), "cloud_sync", []byte(`{"directory":"`+t.TempDir()+`","state_directory":"`+t.TempDir()+`","action":{"operation":"run","trigger":"choice","choice":"disable","capabilities":{}}}`))
 	if err != nil || string(raw) != `{"error":"account_unauthorized","ok":false}` || fake.calls != 0 {
 		t.Fatalf("response=%s err=%v calls=%d", raw, err, fake.calls)
 	}

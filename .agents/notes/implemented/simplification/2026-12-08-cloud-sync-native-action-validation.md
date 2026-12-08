@@ -8,7 +8,7 @@ Status: implemented
 
 ## Decision
 
-Go 在调用 `CloudSyncEngine` 前校验 `run` 和 `commit` 的顶层动作字段。`run` 必须带 `trigger` 和 `capabilities`，`commit` 必须带 `run_id`，两者都拒绝未声明的顶层字段。嵌套宿主数据和实际同步编排继续由原生 Engine 持有。
+Go 在调用 `CloudSyncEngine` 前校验 `run` 和 `commit` 的顶层动作字段。`run` 必须带合法的 `trigger` 和 `capabilities`，`choice` 只能是 `merge`、`use_cloud` 或 `disable`，其中 `disable` 只接受 `trigger:"choice"`；`commit` 必须带非空 `run_id`，两者都拒绝未声明的顶层字段。嵌套宿主数据和实际同步编排继续由原生 Engine 持有。
 
 ## Alternatives considered
 
