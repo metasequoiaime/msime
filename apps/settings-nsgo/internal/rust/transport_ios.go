@@ -513,11 +513,6 @@ func (t *cgoTransport) AcquireMaintenanceLease(_, _ string, _ time.Duration) (io
 	return cgoNoopMaintenanceLease{}, nil
 }
 
-// CloudDictionaryEngine 让 Go 云词库路由复用 iOS 宿主原生边界。
-func (t *cgoTransport) CloudDictionaryEngine() svc.CloudDictionaryEngine {
-	return cgoCloudDictionaryEngine{transport: t}
-}
-
 // CloudSyncEngine 让 Go 云同步路由复用 iOS 宿主的原生编排边界。
 func (t *cgoTransport) CloudSyncEngine() svc.CloudSyncEngine {
 	return cgoCloudSyncEngine{transport: t}
@@ -536,24 +531,6 @@ func (e cgoCloudSyncEngine) CloudSync(request []byte) ([]byte, error) {
 	out := C.msime_client_cloud_sync((*C.uint8_t)(requestPointer), C.size_t(len(request)))
 	if out == nil {
 		return nil, errors.New("rust: msime_client_cloud_sync returned a null envelope")
-	}
-	defer C.msime_client_string_free(out)
-	return C.GoBytes(unsafe.Pointer(out), C.int(C.strlen(out))), nil
-}
-
-type cgoCloudDictionaryEngine struct{ transport *cgoTransport }
-
-var _ svc.CloudDictionaryEngine = cgoCloudDictionaryEngine{}
-
-func (e cgoCloudDictionaryEngine) CloudDictionary(request []byte) ([]byte, error) {
-	if e.transport.closed.Load() {
-		return nil, ErrClosed
-	}
-	requestPointer := C.CBytes(request)
-	defer C.free(requestPointer)
-	out := C.msime_client_cloud_dictionary((*C.uint8_t)(requestPointer), C.size_t(len(request)))
-	if out == nil {
-		return nil, errors.New("rust: msime_client_cloud_dictionary returned a null envelope")
 	}
 	defer C.msime_client_string_free(out)
 	return C.GoBytes(unsafe.Pointer(out), C.int(C.strlen(out))), nil
