@@ -5,7 +5,9 @@ import (
 	"encoding/hex"
 	"time"
 
+	"msime/core/account"
 	"msime/core/base/sjson"
+	"msime/core/base/text"
 	"msime/core/prefs"
 )
 
@@ -163,4 +165,129 @@ func MergeSettings(cloud, local map[string]prefs.AccountPreferenceValue, base ma
 		}
 	}
 	return merged
+}
+
+type LocalPhrase struct {
+	ID   string
+	Text string
+}
+
+func TextDigest(value string) string {
+	digest := sha256.Sum256([]byte(value))
+	return hex.EncodeToString(digest[:])
+}
+
+func TextDigests(values []string) map[string]struct{} {
+	digests := make(map[string]struct{}, len(values))
+	for _, value := range values {
+		digests[TextDigest(value)] = struct{}{}
+	}
+	return digests
+}
+
+func PhrasesContentDirty(local []LocalPhrase, cloud []account.Phrase, base map[string]struct{}, unheld map[string]struct{}) bool {
+	if base == nil {
+		return false
+	}
+	side := phraseSide(local, cloud, unheld)
+	if len(side) != len(base) {
+		return true
+	}
+	for value := range side {
+		if _, ok := base[TextDigest(value)]; !ok {
+			return true
+		}
+	}
+	return false
+}
+
+func MergePhrases(local []LocalPhrase, cloud []account.Phrase, base, unheld map[string]struct{}) []account.Phrase {
+	cloudByText := make(map[string]account.Phrase, len(cloud))
+	for _, phrase := range cloud {
+		if _, exists := cloudByText[phrase.Text]; !exists {
+			cloudByText[phrase.Text] = phrase
+		}
+	}
+	inBase := func(value string) bool {
+		if base == nil {
+			return false
+		}
+		_, ok := base[TextDigest(value)]
+		return ok
+	}
+	side := phraseSide(local, cloud, unheld)
+	seen := make(map[string]struct{})
+	merged := make([]account.Phrase, 0, len(local)+len(cloud))
+	for _, phrase := range local {
+		if _, exists := seen[phrase.Text]; exists {
+			continue
+		}
+		seen[phrase.Text] = struct{}{}
+		if cloudPhrase, exists := cloudByText[phrase.Text]; exists {
+			merged = append(merged, cloudPhrase)
+		} else if !inBase(phrase.Text) {
+			merged = append(merged, account.Phrase{ID: phrase.ID, Text: phrase.Text})
+		}
+	}
+	for _, phrase := range cloud {
+		if _, exists := seen[phrase.Text]; exists {
+			continue
+		}
+		seen[phrase.Text] = struct{}{}
+		if _, present := side[phrase.Text]; present || !inBase(phrase.Text) {
+			merged = append(merged, phrase)
+		}
+	}
+	return merged
+}
+
+type PhraseLocalPlan struct {
+	Add    []string
+	Remove []string
+}
+
+func PhraseLocalPlanFor(local []LocalPhrase, target []account.Phrase) PhraseLocalPlan {
+	wanted := make(map[string]struct{}, len(target))
+	for _, phrase := range target {
+		wanted[phrase.Text] = struct{}{}
+	}
+	present := make(map[string]struct{}, len(local))
+	for _, phrase := range local {
+		present[phrase.Text] = struct{}{}
+	}
+	added := make(map[string]struct{})
+	plan := PhraseLocalPlan{}
+	for _, phrase := range target {
+		if _, ok := present[phrase.Text]; ok {
+			continue
+		}
+		if _, ok := added[phrase.Text]; ok {
+			continue
+		}
+		added[phrase.Text] = struct{}{}
+		plan.Add = append(plan.Add, phrase.Text)
+	}
+	for _, phrase := range local {
+		if _, ok := wanted[phrase.Text]; !ok {
+			plan.Remove = append(plan.Remove, phrase.ID)
+		}
+	}
+	return plan
+}
+
+func PhraseTextValid(value string) bool {
+	return value != "" && text.IsBoundedUTF16(value, 2000)
+}
+
+func phraseSide(local []LocalPhrase, cloud []account.Phrase, unheld map[string]struct{}) map[string]struct{} {
+	side := make(map[string]struct{}, len(local)+len(unheld))
+	for _, phrase := range local {
+		side[phrase.Text] = struct{}{}
+	}
+	for _, phrase := range cloud {
+		if _, ok := unheld[TextDigest(phrase.Text)]; ok {
+			side[phrase.Text] = struct{}{}
+		}
+	}
+	return side
 }

@@ -3,6 +3,7 @@ package cloudsync
 import (
 	"testing"
 
+	"msime/core/account"
 	"msime/core/prefs"
 )
 
@@ -111,5 +112,25 @@ func TestPreferenceMergeUsesCloudAsBaseAndLocalChangesAsOverride(t *testing.T) {
 	}
 	if text, _ := merged["cloud_only"].Bool(); !text {
 		t.Fatal("cloud-only value was lost")
+	}
+}
+
+func TestPhraseMergeAndLocalPlanUseTextIdentity(t *testing.T) {
+	local := []LocalPhrase{{ID: "local-new", Text: "新词"}, {ID: "local-old", Text: "旧词"}}
+	cloud := []account.Phrase{{ID: "cloud-old", Text: "旧词", Group: "g", Position: 4}, {ID: "cloud-only", Text: "云端词", Position: 2}}
+	base := TextDigests([]string{"旧词"})
+	merged := MergePhrases(local, cloud, base, nil)
+	if len(merged) != 3 || merged[0].Text != "新词" || merged[1].ID != "cloud-old" || merged[2].Text != "云端词" {
+		t.Fatalf("merged=%#v", merged)
+	}
+	plan := PhraseLocalPlanFor([]LocalPhrase{{ID: "local-old", Text: "旧词"}, {ID: "remove", Text: "删掉"}}, merged)
+	if len(plan.Add) != 2 || plan.Add[0] != "新词" || plan.Add[1] != "云端词" || len(plan.Remove) != 1 || plan.Remove[0] != "remove" {
+		t.Fatalf("plan=%#v", plan)
+	}
+	if !PhrasesContentDirty(local, cloud, base, nil) {
+		t.Fatal("new local phrase should mark content dirty")
+	}
+	if PhraseTextValid("") || PhraseTextValid(string(make([]rune, 2001))) {
+		t.Fatal("invalid phrase text accepted")
 	}
 }
