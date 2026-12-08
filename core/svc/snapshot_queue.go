@@ -121,15 +121,20 @@ func snapshotQueue(r *Request, d *Deps) []byte {
 		return OK(state)
 	}
 	var processed snapshotQueueProcessAction
-	if d.SnapshotQueueEngine != nil && sjson.Unmarshal(operationBytes, &processed) == nil && processed.Operation == "process" {
+	if sjson.Unmarshal(operationBytes, &processed) == nil && processed.Operation == "process" {
+		if !snapshotQueueProcessActionValid(processed) {
+			return Err("snapshot_invalid", nil)
+		}
+		if d.SnapshotProcessor != nil {
+			return snapshotQueueProcess(r, d.SnapshotProcessor, processed)
+		}
+	}
+	if d.SnapshotQueueEngine != nil && processed.Operation == "process" {
 		answer, err := d.SnapshotQueueEngine.SnapshotQueue(operationBytes)
 		if err != nil {
 			return Err("snapshot_unavailable", nil)
 		}
 		return answer
-	}
-	if d.SnapshotProcessor != nil && sjson.Unmarshal(operationBytes, &processed) == nil && processed.Operation == "process" {
-		return snapshotQueueProcess(r, d.SnapshotProcessor, processed)
 	}
 	var stateAction snapshotQueueStateAction
 	if sjson.Unmarshal(operationBytes, &stateAction) == nil && stateAction.Operation == "state" {
@@ -180,6 +185,10 @@ func snapshotQueue(r *Request, d *Deps) []byte {
 		return OK(state)
 	}
 	return Err("snapshot_unavailable", nil)
+}
+
+func snapshotQueueProcessActionValid(action snapshotQueueProcessAction) bool {
+	return len(action.Options) != 0 && string(action.Options) != "null" && action.StagingRoot != "" && pathtrust.IsAbs(action.StagingRoot)
 }
 
 func snapshotQueueKnownOperation(operation string) bool {

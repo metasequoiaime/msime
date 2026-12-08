@@ -19,6 +19,13 @@ import (
 
 type snapshotQueueRustTestCaller struct{ called bool }
 
+type snapshotQueueNativeEngineFake struct{ calls int }
+
+func (f *snapshotQueueNativeEngineFake) SnapshotQueue([]byte) ([]byte, error) {
+	f.calls++
+	return []byte(`{"ok":true,"value":{"from":"native"}}`), nil
+}
+
 type snapshotQueueProcessorFake struct{}
 
 func (snapshotQueueProcessorFake) PreviewLocalVersion([]byte) (string, error) {
@@ -216,6 +223,34 @@ func TestSnapshotQueueGoBoundaryProcessesIdleQueueWithoutEngineWork(t *testing.T
 	raw, err := c.Call(context.Background(), "snapshot_queue", []byte(`{"operation":"process","directory":"`+directory+`","staging_root":"/synthetic/staging","options":{},"skip_when_idle":true}`))
 	if err != nil || string(raw) != `{"ok":true,"value":{"version":1,"localVersion":null,"request":null}}` {
 		t.Fatalf("response = %s, err=%v", raw, err)
+	}
+}
+
+func TestSnapshotQueueGoProcessorPrecedesNativeProcessEngine(t *testing.T) {
+	directory := t.TempDir()
+	native := &snapshotQueueNativeEngineFake{}
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	snapshotQueueRegister(c, &Deps{SnapshotProcessor: snapshotQueueProcessorFake{}, SnapshotQueueEngine: native})
+	raw, err := c.Call(context.Background(), "snapshot_queue", []byte(`{"operation":"process","directory":"`+directory+`","staging_root":"/synthetic/staging","options":{},"skip_when_idle":true}`))
+	if err != nil || !strings.Contains(string(raw), `"request":null`) || native.calls != 0 {
+		t.Fatalf("response=%s err=%v native_calls=%d", raw, err, native.calls)
+	}
+}
+
+func TestSnapshotQueueNativeProcessInvalidShapeStopsBeforeEngine(t *testing.T) {
+	native := &snapshotQueueNativeEngineFake{}
+	c := wire.New(wire.Options{})
+	defer c.Close()
+	snapshotQueueRegister(c, &Deps{SnapshotQueueEngine: native})
+	for _, request := range []string{
+		`{"operation":"process","directory":"/synthetic","staging_root":"relative","options":{}}`,
+		`{"operation":"process","directory":"/synthetic","staging_root":"/synthetic/staging"}`,
+	} {
+		raw, err := c.Call(context.Background(), "snapshot_queue", []byte(request))
+		if err != nil || string(raw) != `{"error":"snapshot_invalid","ok":false}` || native.calls != 0 {
+			t.Fatalf("request=%s response=%s err=%v native_calls=%d", request, raw, err, native.calls)
+		}
 	}
 }
 
