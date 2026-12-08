@@ -7,6 +7,10 @@ import (
 	"msime/core/prefs"
 )
 
+func failureWith(status uint16, code string) account.Failure {
+	return account.Failure{Err: account.Unavailable, Status: &status, ServerCode: &code}
+}
+
 func TestPolicyModes(t *testing.T) {
 	merge := ChoiceMerge
 	useCloud := ChoiceUseCloud
@@ -170,6 +174,52 @@ func TestPersonalKindAndBatchWords(t *testing.T) {
 	}
 	if got := BatchWords(words, 0); len(got) != 3 || len(got[0]) != 1 {
 		t.Fatalf("zero-sized batches = %#v", got)
+	}
+}
+
+func TestFailureMessageMatchesCloudSyncPolicy(t *testing.T) {
+	if got := FailureMessage(account.Failure{Err: account.Cancelled}); got != nil {
+		t.Fatalf("cancelled failure = %q", *got)
+	}
+	if got := FailureMessage(account.NetworkFailure()); got == nil || *got != "网络不可用，稍后自动重试" {
+		t.Fatalf("network failure = %v", got)
+	}
+	if got := FailureMessage(failureWith(401, "anything")); got == nil || *got != "登录已失效，请重新登录后再同步" {
+		t.Fatalf("unauthorized failure = %v", got)
+	}
+	for _, test := range []struct {
+		status uint16
+		code   string
+		want   string
+	}{
+		{503, "provider_disabled", "云同步暂时不可用"},
+		{400, "invalid_dictionary_entry", "词库里有云端暂不支持的词条，词库没有同步（invalid_dictionary_entry）"},
+		{400, "invalid_phrases", "常用语超出云端限制（最多 500 条，每条最多 2000 字），常用语没有同步"},
+		{429, "other", "云端暂时繁忙，稍后自动重试（HTTP 429）"},
+		{400, "other", "同步失败（HTTP 400 other）"},
+	} {
+		got := FailureMessage(failureWith(test.status, test.code))
+		if got == nil || *got != test.want {
+			t.Fatalf("%d/%s = %v, want %q", test.status, test.code, got, test.want)
+		}
+	}
+	code := "revision_conflict"
+	status := uint16(409)
+	if !IsConflict(&status, &code) || IsConflict(&status, nil) {
+		t.Fatal("conflict detection mismatch")
+	}
+}
+
+func TestLocalMessageMatchesCloudSyncPolicy(t *testing.T) {
+	for reason, want := range map[string]string{
+		"phrases_over_limit":       "常用语超出云端限制（最多 500 条，每条最多 2000 字），常用语没有同步",
+		"phrases_too_large":        "常用语超出云端 256 KiB 的大小限制，常用语没有同步",
+		"dictionary_merge_pending": "云端的词还在排队导入本机，用过键盘以后会接着同步",
+		"unknown":                  "同步失败，稍后自动重试",
+	} {
+		if got := LocalMessage(reason); got != want {
+			t.Fatalf("LocalMessage(%q) = %q, want %q", reason, got, want)
+		}
 	}
 }
 

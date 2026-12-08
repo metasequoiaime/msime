@@ -3,6 +3,7 @@ package cloudsync
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
 	"slices"
 	"time"
 
@@ -337,6 +338,110 @@ func BatchWords(words []DictionaryWord, size int) [][]DictionaryWord {
 	}
 	return result
 }
+
+const (
+	networkMessage             = "网络不可用，稍后自动重试"
+	signedOutMessage           = "登录已失效，请重新登录后再同步"
+	busyMessage                = "云端暂时繁忙，稍后自动重试"
+	phrasesOverLimitMessage    = "常用语超出云端限制（最多 500 条，每条最多 2000 字），常用语没有同步"
+	phrasesTooLargeMessage     = "常用语超出云端 256 KiB 的大小限制，常用语没有同步"
+	schemaTypeMismatchMessage  = "有设置项的类型与云端字段表不符，设置没有同步"
+	settingsTooLargeMessage    = "设置超出云端的大小限制，设置没有同步"
+	settingsStorageMessage     = "设置同步失败，稍后自动重试"
+	phrasesStorageMessage      = "常用语同步失败，稍后自动重试"
+	dictionaryStorageMessage   = "词库同步失败，稍后自动重试"
+	dictionaryMergePendingMsg  = "云端的词还在排队导入本机，用过键盘以后会接着同步"
+	dictionaryMergeRejectedMsg = "云端词库里有本机导入不了的词，为了不从云端删掉它们，词库暂停同步"
+	dictionaryMergeBlockedMsg  = "个人词库里有没保存成功的修改，处理以后词库才会接着同步"
+	defaultLocalFailureMessage = "同步失败，稍后自动重试"
+)
+
+// IsConflict 判断服务端是否报告了同步 CAS 冲突。
+func IsConflict(status *uint16, code *string) bool {
+	return status != nil && *status == 409 && code != nil && *code == "revision_conflict"
+}
+
+// FailureMessage 将账号请求失败转换成云同步状态行文案。返回 nil 表示这一轮
+// 因账号代次变化而作废，不应写入同步状态。
+func FailureMessage(failure account.Failure) *string {
+	code := ""
+	if failure.ServerCode != nil {
+		code = *failure.ServerCode
+	}
+	if failure.Status == nil {
+		if failure.Err == account.Cancelled {
+			return nil
+		}
+		if failure.Err == account.Unauthorized {
+			return stringPointer(signedOutMessage)
+		}
+		return stringPointer(networkMessage)
+	}
+	status := *failure.Status
+	if status == 401 {
+		return stringPointer(signedOutMessage)
+	}
+	if status == 503 && (code == "provider_disabled" || code == "service_disabled") {
+		return stringPointer("云同步暂时不可用")
+	}
+	switch code {
+	case "invalid_dictionary_snapshot", "invalid_dictionary_entry":
+		return stringPointer("词库里有云端暂不支持的词条，词库没有同步（" + code + "）")
+	case "dictionary_limit":
+		return stringPointer("云端词库最多保存 10 万条，词库没有同步")
+	case "snapshot_too_large":
+		return stringPointer("词库太大，无法同步到云端")
+	case "invalid_preference_field", "invalid_preferences":
+		return stringPointer("有设置项云端不认识，设置没有同步（" + code + "）")
+	case "invalid_phrases":
+		return stringPointer(phrasesOverLimitMessage)
+	case "account_banned":
+		return stringPointer("账号已被停用，无法同步")
+	case "rate_limit_exceeded":
+		return stringPointer("同步太频繁，稍后自动重试")
+	case "snapshot_restore_busy", "engine_unavailable", "auth_unavailable", "dictionary_timeout":
+		return stringPointer(busyMessage)
+	}
+	if status == 429 || status >= 500 {
+		return stringPointer(fmt.Sprintf("%s（HTTP %d）", busyMessage, status))
+	}
+	if code != "" {
+		return stringPointer(fmt.Sprintf("同步失败（HTTP %d %s）", status, code))
+	}
+	return stringPointer(fmt.Sprintf("同步失败（HTTP %d）", status))
+}
+
+// LocalMessage 将本机云同步失败原因转换为用户文案。
+func LocalMessage(reason string) string {
+	switch reason {
+	case "phrases_over_limit":
+		return phrasesOverLimitMessage
+	case "phrases_too_large":
+		return phrasesTooLargeMessage
+	case "schema_type_mismatch":
+		return schemaTypeMismatchMessage
+	case "settings_too_large":
+		return settingsTooLargeMessage
+	case "invalid_response":
+		return busyMessage
+	case "settings_storage":
+		return settingsStorageMessage
+	case "phrases_storage":
+		return phrasesStorageMessage
+	case "dictionary_storage":
+		return dictionaryStorageMessage
+	case "dictionary_merge_pending":
+		return dictionaryMergePendingMsg
+	case "dictionary_merge_rejected":
+		return dictionaryMergeRejectedMsg
+	case "dictionary_merge_blocked":
+		return dictionaryMergeBlockedMsg
+	default:
+		return defaultLocalFailureMessage
+	}
+}
+
+func stringPointer(value string) *string { return &value }
 
 func phraseSide(local []LocalPhrase, cloud []account.Phrase, unheld map[string]struct{}) map[string]struct{} {
 	side := make(map[string]struct{}, len(local)+len(unheld))
