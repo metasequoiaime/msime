@@ -87,14 +87,8 @@ func cloudDictionary(r *Request, d *Deps, snapshots *cloudSnapshotApplications) 
 		if cloudDictionarySnapshotQueueOperation(operation.Operation) && (d.SnapshotProcessor != nil && d.AcquireMaintenanceLease != nil || cloudDictionarySnapshotStateOperation(operation.Operation)) {
 			return snapshots.call(r, d, call, operation.Operation)
 		}
-		if d.CloudDictionaryEngine != nil && cloudDictionarySnapshotOperation(operation.Operation) {
-			return cloudDictionaryNative(r, d)
-		}
 		if cloudDictionarySnapshotQueueOperation(operation.Operation) {
 			return Err("snapshot_unavailable", nil)
-		}
-		if cloudDictionarySnapshotOperation(operation.Operation) {
-			return cloudDictionaryNative(r, d)
 		}
 		if !cloudDictionaryActionValid(call.Action) {
 			return Err("invalid_cloud_dictionary", nil)
@@ -157,17 +151,14 @@ func cloudDictionary(r *Request, d *Deps, snapshots *cloudSnapshotApplications) 
 	if cloudDictionarySnapshotQueueOperation(operation.Operation) && d.SnapshotProcessor != nil && d.AcquireMaintenanceLease != nil {
 		return snapshots.call(r, d, call, operation.Operation)
 	}
-	if d.CloudDictionaryEngine != nil && cloudDictionarySnapshotOperation(operation.Operation) {
-		return cloudDictionaryNative(r, d)
-	}
 	switch operation.Operation {
 	case "snapshot_preview", "snapshot_enqueue", "snapshot_status", "snapshot_cancel":
 		return Err("snapshot_unavailable", nil)
 	}
+	if cloudDictionarySnapshotOperation(operation.Operation) {
+		return Err("snapshot_unavailable", nil)
+	}
 	if !cloudDictionaryActionValid(call.Action) {
-		if cloudDictionarySnapshotOperation(operation.Operation) {
-			return cloudDictionaryNative(r, d)
-		}
 		return Err("invalid_cloud_dictionary", nil)
 	}
 	session, closeSession, err := call.openSession(r.Ctx, d)
@@ -270,17 +261,6 @@ func cloudDictionarySnapshotQueueOperation(operation string) bool {
 	default:
 		return false
 	}
-}
-
-func cloudDictionaryNative(r *Request, d *Deps) []byte {
-	if d.CloudDictionaryEngine != nil {
-		answer, err := d.CloudDictionaryEngine.CloudDictionary(r.Params)
-		if err != nil {
-			return Err("account_unavailable", nil)
-		}
-		return answer
-	}
-	return Err("snapshot_unavailable", nil)
 }
 
 func cloudDictionaryActionValid(raw []byte) bool {

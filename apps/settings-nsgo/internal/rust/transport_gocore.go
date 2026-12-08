@@ -23,7 +23,6 @@ type gocoreSetup struct {
 	personalDictionarySync        svc.PersonalDictionarySyncEngine
 	maintenance                   func(string, string, time.Duration) (io.Closer, error)
 	snapshotProcessor             svc.SnapshotProcessor
-	snapshotQueueEngine           svc.SnapshotQueueEngine
 	snapshotVersionReader         svc.SnapshotVersionReader
 	translationGlossSaver         svc.TranslationGlossSaver
 	candidateGlossProcessor       svc.CandidateGlossProcessor
@@ -42,7 +41,6 @@ type gocoreSetup struct {
 	dictionaryRequestJSON         svc.DictionaryRequestJSONEngine
 	dictionaryCountEngine         svc.DictionaryCountEngine
 	dictionaryLearningCountEngine svc.DictionaryLearningCountEngine
-	cloudDictionary               svc.CloudDictionaryEngine
 	cloudSync                     svc.CloudSyncEngine
 	dictionaryMutationEngine      svc.DictionaryMutationEngine
 	scriptModuleValidator         svc.ScriptModuleValidator
@@ -50,9 +48,8 @@ type gocoreSetup struct {
 
 // gocoreOptions returns the router.Options that serve core/svc's areas in front of the fallback: svc.Register with the fallback as Deps.Rust, svc's post hooks and, after a successful svc.Init, its dispatch.describe identity (design section 6, S1).
 func gocoreOptions(setup gocoreSetup) router.Options {
-	d := &svc.Deps{Network: netx.NewService(netx.Options{}), PersonalDictionaryEngine: setup.personalDictionaryEngine, PersonalDictionaryRequestEngine: setup.personalDictionaryRequest, PersonalDictionarySyncEngine: setup.personalDictionarySync, CloudDictionaryEngine: setup.cloudDictionary, CloudSyncEngine: setup.cloudSync, AcquireMaintenanceLease: setup.maintenance, WubiCodesEngine: setup.wubiCodesEngine, DictionaryRequestEngine: setup.dictionaryRequestEngine, DictionaryRequestJSONEngine: setup.dictionaryRequestJSON, DictionaryCountEngine: setup.dictionaryCountEngine, DictionaryLearningCountEngine: setup.dictionaryLearningCountEngine, E2ECodec: setup.e2eCodec, VoiceHotwordsEngine: setup.voiceHotwordsEngine}
+	d := &svc.Deps{Network: netx.NewService(netx.Options{}), PersonalDictionaryEngine: setup.personalDictionaryEngine, PersonalDictionaryRequestEngine: setup.personalDictionaryRequest, PersonalDictionarySyncEngine: setup.personalDictionarySync, CloudSyncEngine: setup.cloudSync, AcquireMaintenanceLease: setup.maintenance, WubiCodesEngine: setup.wubiCodesEngine, DictionaryRequestEngine: setup.dictionaryRequestEngine, DictionaryRequestJSONEngine: setup.dictionaryRequestJSON, DictionaryCountEngine: setup.dictionaryCountEngine, DictionaryLearningCountEngine: setup.dictionaryLearningCountEngine, E2ECodec: setup.e2eCodec, VoiceHotwordsEngine: setup.voiceHotwordsEngine}
 	d.SnapshotProcessor = setup.snapshotProcessor
-	d.SnapshotQueueEngine = setup.snapshotQueueEngine
 	d.SnapshotVersionReader = setup.snapshotVersionReader
 	d.DictionaryMutationEngine = setup.dictionaryMutationEngine
 	if engine, ok := setup.personalDictionaryEngine.(svc.DictionaryLearningCountEngine); ok {

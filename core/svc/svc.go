@@ -34,8 +34,6 @@ type Deps struct {
 	AcquireMaintenanceLease func(userData, dictionaries string, timeout time.Duration) (io.Closer, error)
 	// SnapshotProcessor 提供快照 process 的 Engine 准备与激活适配器；未注入时保留 Rust 的完整处理路径。
 	SnapshotProcessor SnapshotProcessor
-	// SnapshotQueueEngine 提供宿主原生快照队列的完整 process 请求；用于无法在 Go 中承载 native 回调的移动宿主。
-	SnapshotQueueEngine SnapshotQueueEngine
 	// SnapshotVersionReader 提供不需要完整 process 适配器的本机版本读取；未注入时由 SnapshotProcessor 或 Rust 处理。
 	SnapshotVersionReader SnapshotVersionReader
 	// TranslationGlossSaver 提供桌面释义缓存写入适配器。
@@ -60,8 +58,6 @@ type Deps struct {
 	SessionStoreEngine any
 	// DictionaryHansEngine 提供 Engine 的只读汉字导入拼音预览。
 	DictionaryHansEngine DictionaryHansEngine
-	// CloudDictionaryEngine 提供移动宿主的云词库原生边界 ABI。
-	CloudDictionaryEngine CloudDictionaryEngine
 	// CloudSyncEngine 提供移动宿主的云同步编排原生边界 ABI。
 	CloudSyncEngine CloudSyncEngine
 	// WubiCodesEngine 提供 Engine 的只读五笔查码。
@@ -146,11 +142,6 @@ type SnapshotProcessor interface {
 	PrepareSnapshot(ctx context.Context, request SnapshotPrepareRequest) (PreparedSnapshot, error)
 }
 
-// SnapshotQueueEngine 是快照队列 native process 的完整请求边界。
-type SnapshotQueueEngine interface {
-	SnapshotQueue(request []byte) ([]byte, error)
-}
-
 // SnapshotVersionReader 是 snapshot_version 与快照队列活动 state 的 Engine 版本读取边界。
 type SnapshotVersionReader interface {
 	PreviewLocalVersion(options []byte) (string, error)
@@ -215,11 +206,6 @@ type SessionStoreEngine interface {
 // DictionaryHansEngine 是汉字导入拼音预览的 Engine 边界。
 type DictionaryHansEngine interface {
 	DictionaryHansEntries(text []byte, resources string) (json.RawMessage, error)
-}
-
-// CloudDictionaryEngine 是宿主对云词库请求的窄 ABI。
-type CloudDictionaryEngine interface {
-	CloudDictionary(request []byte) ([]byte, error)
 }
 
 // CloudSyncEngine 是宿主对云同步运行与提交请求的窄 ABI。

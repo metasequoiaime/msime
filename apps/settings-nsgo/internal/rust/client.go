@@ -189,11 +189,6 @@ func gocoreOpen(ctx context.Context, graph Poster, env hostenv.Env, graphID uint
 		setup.sessionStoreEngine = source.SessionStoreEngine()
 	}
 	if source, ok := t.(interface {
-		CloudDictionaryEngine() svc.CloudDictionaryEngine
-	}); ok {
-		setup.cloudDictionary = source.CloudDictionaryEngine()
-	}
-	if source, ok := t.(interface {
 		CloudSyncEngine() svc.CloudSyncEngine
 	}); ok {
 		setup.cloudSync = source.CloudSyncEngine()
@@ -212,11 +207,6 @@ func gocoreOpen(ctx context.Context, graph Poster, env hostenv.Env, graphID uint
 		SnapshotProcessor() svc.SnapshotProcessor
 	}); ok {
 		setup.snapshotProcessor = source.SnapshotProcessor()
-	}
-	if source, ok := t.(interface {
-		SnapshotQueueEngine() svc.SnapshotQueueEngine
-	}); ok {
-		setup.snapshotQueueEngine = source.SnapshotQueueEngine()
 	}
 	if source, ok := t.(interface {
 		SnapshotVersionReader() svc.SnapshotVersionReader

@@ -18,32 +18,20 @@ import (
 	"uuid"
 )
 
-type cloudDictionaryNativeFake struct {
-	answer []byte
-	calls  int
-}
-
-func (f *cloudDictionaryNativeFake) CloudDictionary([]byte) ([]byte, error) {
-	f.calls++
-	return f.answer, nil
-}
-
 func TestCloudDictionaryNativeBoundaryHandlesRustOnlySnapshotOperation(t *testing.T) {
-	fake := &cloudDictionaryNativeFake{answer: []byte(`{"ok":true,"value":{"native":true}}`)}
 	request := []byte(`{"directory":"/tmp/synthetic-account","options":{"resources":"/synthetic/resources"},"snapshot_directory":"/tmp/synthetic-snapshots","action":{"operation":"snapshot_preview"}}`)
-	answer := cloudDictionary(&Request{Ctx: context.Background(), Method: "cloud_dictionary", Params: request}, &Deps{CloudDictionaryEngine: fake}, newCloudSnapshotApplications())
-	if string(answer) != string(fake.answer) || fake.calls != 1 {
-		t.Fatalf("answer=%s calls=%d", answer, fake.calls)
+	answer := cloudDictionary(&Request{Ctx: context.Background(), Method: "cloud_dictionary", Params: request}, &Deps{}, newCloudSnapshotApplications())
+	if string(answer) != `{"error":"snapshot_unavailable","ok":false}` {
+		t.Fatalf("answer=%s", answer)
 	}
 }
 
 func TestCloudDictionaryNativeRestoreOperationsStayUnavailable(t *testing.T) {
-	fake := &cloudDictionaryNativeFake{answer: []byte(`{"ok":true,"value":{"native":true}}`)}
 	for _, operation := range []string{"snapshot_restore_native", "snapshot_restore_cancel", "snapshot_choose_restore"} {
 		request := []byte(`{"directory":"/synthetic-account","options":{"resources":"/synthetic/resources"},"snapshot_directory":"/synthetic-snapshots","action":{"operation":"` + operation + `"}}`)
-		answer := cloudDictionary(&Request{Ctx: context.Background(), Method: "cloud_dictionary", Params: request}, &Deps{CloudDictionaryEngine: fake}, newCloudSnapshotApplications())
-		if string(answer) != `{"error":"snapshot_unavailable","ok":false}` || fake.calls != 0 {
-			t.Fatalf("operation=%s answer=%s calls=%d", operation, answer, fake.calls)
+		answer := cloudDictionary(&Request{Ctx: context.Background(), Method: "cloud_dictionary", Params: request}, &Deps{}, newCloudSnapshotApplications())
+		if string(answer) != `{"error":"snapshot_unavailable","ok":false}` {
+			t.Fatalf("operation=%s answer=%s", operation, answer)
 		}
 	}
 }
@@ -61,14 +49,13 @@ func TestCloudDictionaryNativeSnapshotWithoutEngineDoesNotUseRust(t *testing.T) 
 }
 
 func TestCloudDictionaryDirectorySnapshotStateUsesGoWithNativeEngine(t *testing.T) {
-	fake := &cloudDictionaryNativeFake{answer: []byte(`{"ok":true,"value":{"native":true}}`)}
 	fallback := &remainingRustFake{}
 	directory := t.TempDir()
 	for _, operation := range []string{"snapshot_status", "snapshot_cancel"} {
 		params := fmt.Sprintf(`{"directory":%q,"snapshot_directory":%q,"options":{"user_data":%q,"dictionaries":%q},"action":{"operation":%q}}`, directory, t.TempDir(), filepath.Join(directory, "user-data"), filepath.Join(directory, "dictionaries"), operation)
-		answer := cloudDictionary(&Request{Ctx: context.Background(), Method: "cloud_dictionary", Params: []byte(params)}, &Deps{CloudDictionaryEngine: fake, Rust: fallback}, newCloudSnapshotApplications())
-		if fake.calls != 0 || fallback.called("cloud_dictionary") || operation == "snapshot_status" && !bytes.Contains(answer, []byte(`"ok":true`)) || operation == "snapshot_cancel" && !bytes.Contains(answer, []byte(`"error":"account_unavailable"`)) {
-			t.Fatalf("operation=%s answer=%s native_calls=%d rust=%v", operation, answer, fake.calls, fallback.called("cloud_dictionary"))
+		answer := cloudDictionary(&Request{Ctx: context.Background(), Method: "cloud_dictionary", Params: []byte(params)}, &Deps{Rust: fallback}, newCloudSnapshotApplications())
+		if fallback.called("cloud_dictionary") || operation == "snapshot_status" && !bytes.Contains(answer, []byte(`"ok":true`)) || operation == "snapshot_cancel" && !bytes.Contains(answer, []byte(`"error":"account_unavailable"`)) {
+			t.Fatalf("operation=%s answer=%s rust=%v", operation, answer, fallback.called("cloud_dictionary"))
 		}
 	}
 }
@@ -89,10 +76,9 @@ func TestCloudDictionaryDirectoryTextSnapshotUsesGo(t *testing.T) {
 		}
 		_, _ = io.WriteString(w, body)
 	})
-	native := &cloudDictionaryNativeFake{answer: []byte(`{"ok":true,"value":{"native":true}}`)}
 	fallback := &remainingRustFake{}
 	request := fmt.Appendf(nil, `{"directory":%q,"snapshot_directory":%q,"action":{"operation":"snapshot_export"}}`, directory, staging)
-	answer := cloudDictionary(&Request{Ctx: context.Background(), Method: "cloud_dictionary", Params: request}, &Deps{Network: network, CloudDictionaryEngine: native, Rust: fallback}, newCloudSnapshotApplications())
+	answer := cloudDictionary(&Request{Ctx: context.Background(), Method: "cloud_dictionary", Params: request}, &Deps{Network: network, Rust: fallback}, newCloudSnapshotApplications())
 	var envelope struct {
 		OK    bool `json:"ok"`
 		Value struct {
@@ -103,8 +89,8 @@ func TestCloudDictionaryDirectoryTextSnapshotUsesGo(t *testing.T) {
 			} `json:"snapshot"`
 		} `json:"value"`
 	}
-	if err := json.Unmarshal(answer, &envelope); err != nil || !envelope.OK || envelope.Value.Text != body || envelope.Value.Filename != "msime-dictionary-snapshot.ndjson" || envelope.Value.Snapshot.SHA256 != digest || native.calls != 0 || fallback.called("cloud_dictionary") {
-		t.Fatalf("answer=%s err=%v native_calls=%d rust=%v", answer, err, native.calls, fallback.called("cloud_dictionary"))
+	if err := json.Unmarshal(answer, &envelope); err != nil || !envelope.OK || envelope.Value.Text != body || envelope.Value.Filename != "msime-dictionary-snapshot.ndjson" || envelope.Value.Snapshot.SHA256 != digest || fallback.called("cloud_dictionary") {
+		t.Fatalf("answer=%s err=%v rust=%v", answer, err, fallback.called("cloud_dictionary"))
 	}
 }
 

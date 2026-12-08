@@ -22,7 +22,6 @@ func TestCloudSnapshotSessionStoreQueueUsesGoWhenEngineIsAvailable(t *testing.T)
 	dictionaries := filepath.Join(userData, "dictionaries")
 	staging := filepath.Join(root, "staging")
 	processor := &cloudSnapshotApplyTestProcessor{version: cloudSnapshotApplyTestVersion}
-	native := &cloudDictionaryNativeFake{answer: []byte(`{"ok":true,"value":{"native":true}}`)}
 	network := pluginInstallTestNetwork(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "Bearer "+token {
 			t.Fatalf("unexpected token")
@@ -40,11 +39,10 @@ func TestCloudSnapshotSessionStoreQueueUsesGoWhenEngineIsAvailable(t *testing.T)
 		}
 	})
 	deps := &Deps{
-		Network:               network,
-		Rust:                  rust,
-		SessionStoreEngine:    rust,
-		CloudDictionaryEngine: native,
-		SnapshotProcessor:     processor,
+		Network:            network,
+		Rust:               rust,
+		SessionStoreEngine: rust,
+		SnapshotProcessor:  processor,
 		AcquireMaintenanceLease: func(string, string, time.Duration) (io.Closer, error) {
 			return nil, errors.New("synthetic maintenance unavailable")
 		},
@@ -56,8 +54,8 @@ func TestCloudSnapshotSessionStoreQueueUsesGoWhenEngineIsAvailable(t *testing.T)
 		t.Helper()
 		params := fmt.Appendf(nil, `{"session_store":7,"snapshot_directory":%q,"options":{"user_data":%q,"dictionaries":%q},"action":%s}`, staging, userData, dictionaries, action)
 		raw, err := c.Call(context.Background(), "cloud_dictionary", params)
-		if err != nil || rust.called("cloud_dictionary") || native.calls != 0 {
-			t.Fatalf("snapshot queue response=%s, err=%v, Rust=%v, native_calls=%d", raw, err, rust.called("cloud_dictionary"), native.calls)
+		if err != nil || rust.called("cloud_dictionary") {
+			t.Fatalf("snapshot queue response=%s, err=%v, Rust=%v", raw, err, rust.called("cloud_dictionary"))
 		}
 		return raw
 	}

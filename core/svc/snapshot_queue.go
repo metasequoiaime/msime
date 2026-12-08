@@ -128,13 +128,7 @@ func snapshotQueue(r *Request, d *Deps) []byte {
 		if d.SnapshotProcessor != nil {
 			return snapshotQueueProcess(r, d.SnapshotProcessor, processed)
 		}
-	}
-	if d.SnapshotQueueEngine != nil && processed.Operation == "process" {
-		answer, err := d.SnapshotQueueEngine.SnapshotQueue(operationBytes)
-		if err != nil {
-			return Err("snapshot_unavailable", nil)
-		}
-		return answer
+		return Err("snapshot_unavailable", nil)
 	}
 	var stateAction snapshotQueueStateAction
 	if sjson.Unmarshal(operationBytes, &stateAction) == nil && stateAction.Operation == "state" {
