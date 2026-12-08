@@ -18,6 +18,8 @@ type cloudSyncRequest struct {
 	LegacyDirectory        *string         `json:"legacy_directory"`
 	SessionStore           *uint64         `json:"session_store"`
 	StateDirectory         string          `json:"state_directory"`
+	PreferencesDirectory   *string         `json:"preferences_directory"`
+	Options                json.RawMessage `json:"options"`
 	SnapshotQueueDirectory string          `json:"snapshot_queue_directory,omitzero"`
 	Action                 cloudSyncAction `json:"action"`
 }

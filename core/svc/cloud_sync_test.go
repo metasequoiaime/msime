@@ -41,6 +41,15 @@ func TestCloudSyncRunAndCommitUseNativeBoundary(t *testing.T) {
 	}
 }
 
+func TestCloudSyncRunEnvelopeKeepsNativeFields(t *testing.T) {
+	fake := &cloudSyncNativeFake{answer: []byte(`{"ok":true,"value":{"native":true}}`)}
+	request := []byte(`{"state_directory":"/synthetic/state","preferences_directory":"/synthetic/preferences","options":{"preferences_directory":"/synthetic/preferences"},"snapshot_queue_directory":"/synthetic/queue","action":{"operation":"run","trigger":"manual","capabilities":{}}}`)
+	answer := cloudSync(&Request{Ctx: context.Background(), Method: "cloud_sync", Params: request}, &Deps{CloudSyncEngine: fake})
+	if string(answer) != string(fake.answer) || fake.calls != 1 {
+		t.Fatalf("answer=%s calls=%d", answer, fake.calls)
+	}
+}
+
 func TestCloudSyncNativeActionRejectsUnknownOrMissingFields(t *testing.T) {
 	fake := &cloudSyncNativeFake{answer: []byte(`{"ok":true}`)}
 	for _, request := range []string{
