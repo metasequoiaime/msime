@@ -148,6 +148,9 @@ func cloudDictionary(r *Request, d *Deps, snapshots *cloudSnapshotApplications) 
 	if operation.Operation == "snapshot_restore" && call.SnapshotDir != nil {
 		return cloudDictionarySnapshotRestore(r, d, call)
 	}
+	if cloudDictionaryNativeRestoreOperation(operation.Operation) {
+		return Err("snapshot_unavailable", nil)
+	}
 	if cloudDictionarySnapshotStateOperation(operation.Operation) {
 		return snapshots.call(r, d, call, operation.Operation)
 	}
@@ -192,6 +195,15 @@ func cloudDictionary(r *Request, d *Deps, snapshots *cloudSnapshotApplications) 
 		})
 	}
 	return OK(json.RawMessage(value))
+}
+
+func cloudDictionaryNativeRestoreOperation(operation string) bool {
+	switch operation {
+	case "snapshot_restore_native", "snapshot_restore_cancel", "snapshot_choose_restore":
+		return true
+	default:
+		return false
+	}
 }
 
 func cloudDictionarySnapshotStateOperation(operation string) bool {

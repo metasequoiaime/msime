@@ -30,10 +30,21 @@ func (f *cloudDictionaryNativeFake) CloudDictionary([]byte) ([]byte, error) {
 
 func TestCloudDictionaryNativeBoundaryHandlesRustOnlySnapshotOperation(t *testing.T) {
 	fake := &cloudDictionaryNativeFake{answer: []byte(`{"ok":true,"value":{"native":true}}`)}
-	request := []byte(`{"directory":"/tmp/synthetic-account","options":{"resources":"/synthetic/resources"},"snapshot_directory":"/tmp/synthetic-snapshots","action":{"operation":"snapshot_restore_native"}}`)
+	request := []byte(`{"directory":"/tmp/synthetic-account","options":{"resources":"/synthetic/resources"},"snapshot_directory":"/tmp/synthetic-snapshots","action":{"operation":"snapshot_preview"}}`)
 	answer := cloudDictionary(&Request{Ctx: context.Background(), Method: "cloud_dictionary", Params: request}, &Deps{CloudDictionaryEngine: fake}, newCloudSnapshotApplications())
 	if string(answer) != string(fake.answer) || fake.calls != 1 {
 		t.Fatalf("answer=%s calls=%d", answer, fake.calls)
+	}
+}
+
+func TestCloudDictionaryNativeRestoreOperationsStayUnavailable(t *testing.T) {
+	fake := &cloudDictionaryNativeFake{answer: []byte(`{"ok":true,"value":{"native":true}}`)}
+	for _, operation := range []string{"snapshot_restore_native", "snapshot_restore_cancel", "snapshot_choose_restore"} {
+		request := []byte(`{"directory":"/synthetic-account","options":{"resources":"/synthetic/resources"},"snapshot_directory":"/synthetic-snapshots","action":{"operation":"` + operation + `"}}`)
+		answer := cloudDictionary(&Request{Ctx: context.Background(), Method: "cloud_dictionary", Params: request}, &Deps{CloudDictionaryEngine: fake}, newCloudSnapshotApplications())
+		if string(answer) != `{"error":"snapshot_unavailable","ok":false}` || fake.calls != 0 {
+			t.Fatalf("operation=%s answer=%s calls=%d", operation, answer, fake.calls)
+		}
 	}
 }
 
