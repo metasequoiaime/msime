@@ -53,6 +53,7 @@ SCHEME_MODES = {
     "stroke": "Stroke",
 }
 PRIMARY = "Hans"
+TRADITIONAL_PINYIN = "Hant"
 ENGLISH = "Roman"
 # 和 .Hans 一样归在「简体中文」下的模式：主模式借用它们时只换图标和名字。
 SIMPLIFIED_CHINESE_MODES = {"Hans", "Shuangpin", "Wubi"}
@@ -84,6 +85,8 @@ def mode_plan(entry: dict) -> dict[str, str]:
     schemes = entry["input_schemes"]
     primary_source = PRIMARY if "quanpin" in schemes else SCHEME_MODES[entry["default_scheme"]]
     plan = {PRIMARY: primary_source}
+    if "quanpin" in schemes:
+        plan[TRADITIONAL_PINYIN] = TRADITIONAL_PINYIN
     for scheme in schemes:
         suffix = SCHEME_MODES[scheme]
         if suffix not in (PRIMARY, primary_source):

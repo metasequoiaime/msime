@@ -20,6 +20,7 @@ export interface MacosInputModeEntry {
 /** 顺序与输入法菜单一致，名字与 `platforms/macos/resources/*.lproj/InfoPlist.strings` 一致，语言对应 Info.plist.in 里各模式的 `TISIntendedLanguage`。 */
 export const macosInputModeEntries: readonly MacosInputModeEntry[] = [
   { mode: "Hans", name: "水杉全拼", scheme: null, language: "简体中文" },
+  { mode: "Hant", name: "水杉繁体全拼", scheme: null, language: "繁体中文" },
   { mode: "Shuangpin", name: "水杉双拼", scheme: "shuangpin", language: "简体中文" },
   { mode: "Wubi", name: "水杉五笔", scheme: "wubi", language: "简体中文" },
   { mode: "Cantonese", name: "水杉粤语", scheme: "cantonese", language: "粤语" },
@@ -45,6 +46,7 @@ export function macosInputModeEntriesFor(edition?: EditionInfo): readonly MacosI
     : (macosInputModeEntries.find((entry) => entry.scheme === edition.default_scheme) ?? null);
   return macosInputModeEntries.flatMap((entry) => {
     if (primary && entry.mode === primary.mode) return [];
+    if (entry.mode === "Hant" && !edition.input_schemes.includes("quanpin")) return [];
     if (entry.scheme !== null && !edition.input_schemes.includes(entry.scheme)) return [];
     const source = entry.mode === "Hans" && primary ? primary : entry;
     const language =

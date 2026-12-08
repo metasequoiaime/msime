@@ -36,14 +36,15 @@ function client(): MacosInputModesClient {
 
 test("纯模型按宿主方案筛选缺失入口，按语言首次出现的顺序分组", () => {
   const missing = missingMacosInputModeEntries([prefix + "Hans"], options.inputSchemes);
-  expect(missing.map((entry) => entry.mode)).toEqual(["Cantonese", "Roman"]);
+  expect(missing.map((entry) => entry.mode)).toEqual(["Hant", "Cantonese", "Roman"]);
   expect(groupMacosInputModeEntries(missing)).toEqual([
-    { language: "粤语", entries: [missing[0]] },
-    { language: "简体中文", entries: [missing[1]] },
+    { language: "繁体中文", entries: [missing[0]] },
+    { language: "粤语", entries: [missing[1]] },
+    { language: "简体中文", entries: [missing[2]] },
   ]);
   expect(
     missingMacosInputModeEntries([prefix + "NotHans"], ["quanpin"]).map((entry) => entry.mode),
-  ).toEqual(["Hans", "Roman"]);
+  ).toEqual(["Hans", "Hant", "Roman"]);
 });
 
 test("公共状态独立读取列表、定位当前缺失方案并在焦点恢复时刷新", async () => {
@@ -52,8 +53,8 @@ test("公共状态独立读取列表、定位当前缺失方案并在焦点恢�
     useMacosInputModes({ ...options, client: current, onError: vi.fn() }),
   );
   await waitFor(() => expect(hook.result.current.current?.mode).toBe("Cantonese"));
-  expect(hook.result.current.missing.map((entry) => entry.mode)).toEqual(["Cantonese", "Roman"]);
-  expect(hook.result.current.groups.map((group) => group.language)).toEqual(["粤语", "简体中文"]);
+  expect(hook.result.current.missing.map((entry) => entry.mode)).toEqual(["Hant", "Cantonese", "Roman"]);
+  expect(hook.result.current.groups.map((group) => group.language)).toEqual(["繁体中文", "粤语", "简体中文"]);
   act(() => window.dispatchEvent(new Event("focus")));
   await waitFor(() => expect(current.enabled).toHaveBeenCalledTimes(2));
 });
@@ -71,7 +72,7 @@ test("重叠读取只接受最新回答，读取失败后隐藏列表并能恢�
   });
   await act(async () => second.resolve([prefix + "Hans", prefix + "Roman", prefix + "Cantonese"]));
   await act(async () => first.resolve([prefix + "Hans"]));
-  expect(hook.result.current.missing).toEqual([]);
+  expect(hook.result.current.missing.map((entry) => entry.mode)).toEqual(["Hant"]);
   vi.mocked(current.enabled).mockRejectedValueOnce(new Error("合成读取错误"));
   await act(async () => hook.result.current.refresh());
   expect(hook.result.current.enabled).toBeNull();
@@ -105,7 +106,7 @@ test("展示参数变化只重新计算，旧客户端回答不能覆盖当前�
     onError: vi.fn(),
   });
   expect(hook.result.current.current).toBeUndefined();
-  expect(hook.result.current.missing.map((entry) => entry.mode)).toEqual(["Roman"]);
+  expect(hook.result.current.missing.map((entry) => entry.mode)).toEqual(["Hant", "Roman"]);
   expect(current.enabled).toHaveBeenCalledTimes(1);
 });
 
