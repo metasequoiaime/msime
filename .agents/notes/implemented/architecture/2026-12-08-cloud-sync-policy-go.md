@@ -17,7 +17,7 @@ Status: implemented
 
 ## Consequences
 
-Go 已拥有可复用且有单元测试的云同步纯策略，当前 Rust `run/commit` 的网络和提交 owner 保持不变。后续状态机切片可以直接复用这些模式和时间规则。
+Go 已拥有可复用且有单元测试的云同步纯策略，当前 Rust `run/commit` 的网络和提交 owner 保持不变。皮肤库的预算、数组格式判断、按更新时间裁剪和按 `id` 合并也由同一策略包持有。后续状态机切片可以直接复用这些模式和时间规则。
 
 ## Verification
 

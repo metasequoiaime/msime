@@ -134,3 +134,45 @@ func TestPhraseMergeAndLocalPlanUseTextIdentity(t *testing.T) {
 		t.Fatal("invalid phrase text accepted")
 	}
 }
+
+func TestSkinBudgetAndReadable(t *testing.T) {
+	if got := SkinBudget(0); got != SkinFieldLimitBytes {
+		t.Fatalf("empty document budget = %d", got)
+	}
+	if got := SkinBudget(SkinDocumentLimitBytes); got != 0 {
+		t.Fatalf("full document budget = %d", got)
+	}
+	if !SkinLibraryReadable(`[{}]`) || SkinLibraryReadable(`{}`) || SkinLibraryReadable(`invalid`) {
+		t.Fatal("skin library readability mismatch")
+	}
+}
+
+func TestTrimSkinLibraryKeepsNewestWithinBudget(t *testing.T) {
+	library := `[{"id":"old","updated_at":1,"name":"旧"},{"id":"new","updated_at":2,"name":"新"}]`
+	trimmed, total, kept, ok := TrimSkinLibrary(library, len(`[{"id":"new","name":"新","updated_at":2}]`))
+	if !ok || total != 2 || kept != 1 || trimmed != `[{"id":"new","name":"新","updated_at":2}]` {
+		t.Fatalf("trimmed=%q total=%d kept=%d ok=%v", trimmed, total, kept, ok)
+	}
+	if _, _, _, ok := TrimSkinLibrary(`{}`, 100); ok {
+		t.Fatal("object accepted as skin library")
+	}
+}
+
+func TestMergeSkinLibrariesUsesNewestAndKeepsLocalOrder(t *testing.T) {
+	local := `[{"id":"same","updated_at":2,"name":"本机"},{"id":"local","updated_at":1},{"name":"无 id"}]`
+	cloud := `[{"id":"same","updated_at":3,"name":"云端"},{"id":"cloud","updated_at":4},{"updated_at":9}]`
+	merged, ok := MergeSkinLibraries(local, cloud)
+	want := `[{"id":"same","name":"云端","updated_at":3},{"id":"local","updated_at":1},{"id":"cloud","updated_at":4}]`
+	if !ok || merged != want {
+		t.Fatalf("merged=%q want=%q ok=%v", merged, want, ok)
+	}
+	local = `[{"id":"same","updated_at":3,"name":"本机"}]`
+	cloud = `[{"id":"same","updated_at":3,"name":"云端"}]`
+	merged, ok = MergeSkinLibraries(local, cloud)
+	if !ok || merged != `[{"id":"same","name":"本机","updated_at":3}]` {
+		t.Fatalf("equal timestamp must keep local: %q", merged)
+	}
+	if _, ok := MergeSkinLibraries(`[]`, `{}`); ok {
+		t.Fatal("invalid cloud library accepted")
+	}
+}

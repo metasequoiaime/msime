@@ -3,20 +3,25 @@ package cloudsync
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"slices"
 	"time"
 
 	"msime/core/account"
+	"msime/core/base/serde"
 	"msime/core/base/sjson"
 	"msime/core/base/text"
 	"msime/core/prefs"
 )
 
 const (
-	ThrottleMillis      uint64 = 5 * 60 * 1000
-	DirtyDebounceMillis uint64 = 30 * 1000
-	MaxBackoffMillis    uint64 = 24 * 60 * 60 * 1000
-	StallBaseMillis     uint64 = ThrottleMillis
-	MaxStallMillis      uint64 = 6 * 60 * 60 * 1000
+	ThrottleMillis         uint64 = 5 * 60 * 1000
+	DirtyDebounceMillis    uint64 = 30 * 1000
+	MaxBackoffMillis       uint64 = 24 * 60 * 60 * 1000
+	StallBaseMillis        uint64 = ThrottleMillis
+	MaxStallMillis         uint64 = 6 * 60 * 60 * 1000
+	SkinDocumentLimitBytes        = 900 * 1024
+	SkinFieldLimitBytes           = 786_432
+	SkinLibraryKey                = "platform.android.custom_keyboard_skins"
 )
 
 type Mode string
@@ -290,4 +295,157 @@ func phraseSide(local []LocalPhrase, cloud []account.Phrase, unheld map[string]s
 		}
 	}
 	return side
+}
+
+// SkinBudget 返回皮肤库在偏好文档中可以占用的字节数。文档中的键和值
+// 还需要为 JSON 的键名、引号和冒号预留固定开销。
+func SkinBudget(otherDocumentBytes int) int {
+	overhead := len(SkinLibraryKey) + 8
+	budget := SkinDocumentLimitBytes - otherDocumentBytes - overhead
+	if budget < 0 {
+		budget = 0
+	}
+	if budget > SkinFieldLimitBytes {
+		budget = SkinFieldLimitBytes
+	}
+	return budget
+}
+
+func skinLibraryItems(library string) ([]any, bool) {
+	value, err := serde.ParseValue([]byte(library))
+	if err != nil {
+		return nil, false
+	}
+	items, ok := value.([]any)
+	return items, ok
+}
+
+// SkinLibraryReadable 报告皮肤库是否为 JSON 数组。
+func SkinLibraryReadable(library string) bool {
+	_, ok := skinLibraryItems(library)
+	return ok
+}
+
+func skinUpdatedAt(item any) uint64 {
+	object, ok := item.(map[string]any)
+	if !ok {
+		return 0
+	}
+	value, ok := object["updated_at"]
+	if !ok {
+		return 0
+	}
+	switch value := value.(type) {
+	case uint64:
+		return value
+	case uint32:
+		return uint64(value)
+	case uint:
+		return uint64(value)
+	case uint16:
+		return uint64(value)
+	case uint8:
+		return uint64(value)
+	default:
+		return 0
+	}
+}
+
+// TrimSkinLibrary 按更新时间从新到旧保留能放入预算的设计。返回裁剪后的
+// JSON、原始数量和保留数量；输入不是 JSON 数组时返回 false。
+func TrimSkinLibrary(library string, budget int) (trimmed string, total, kept int, ok bool) {
+	items, ok := skinLibraryItems(library)
+	if !ok {
+		return "", 0, 0, false
+	}
+	total = len(items)
+	slices.SortStableFunc(items, func(left, right any) int {
+		leftAt, rightAt := skinUpdatedAt(left), skinUpdatedAt(right)
+		switch {
+		case leftAt > rightAt:
+			return -1
+		case leftAt < rightAt:
+			return 1
+		default:
+			return 0
+		}
+	})
+	selected := make([]any, 0, len(items))
+	used := 2
+	for _, item := range items {
+		encoded, err := sjson.Marshal(item)
+		if err != nil {
+			return "", 0, 0, false
+		}
+		size := len(encoded)
+		if len(selected) > 0 {
+			size++
+		}
+		if used+size > budget {
+			break
+		}
+		used += size
+		selected = append(selected, item)
+	}
+	encoded, err := sjson.Marshal(selected)
+	if err != nil {
+		return "", 0, 0, false
+	}
+	return string(encoded), total, len(selected), true
+}
+
+func skinID(item any) (string, bool) {
+	object, ok := item.(map[string]any)
+	if !ok {
+		return "", false
+	}
+	id, ok := object["id"].(string)
+	return id, ok
+}
+
+// MergeSkinLibraries 按字符串 id 合并两份皮肤库。同一 id 的更新时间较晚
+// 者胜出，时间相同时保留本机项。输出顺序为本机项在前，云端独有项追加。
+// 任一输入不是 JSON 数组时返回 false。
+func MergeSkinLibraries(local, cloud string) (string, bool) {
+	localItems, ok := skinLibraryItems(local)
+	if !ok {
+		return "", false
+	}
+	cloudItems, ok := skinLibraryItems(cloud)
+	if !ok {
+		return "", false
+	}
+	merged := make([]any, 0, len(localItems)+len(cloudItems))
+	indices := make(map[string]int, len(localItems))
+	for _, item := range localItems {
+		id, ok := skinID(item)
+		if !ok {
+			continue
+		}
+		if _, exists := indices[id]; exists {
+			continue
+		}
+		indices[id] = len(merged)
+		merged = append(merged, item)
+	}
+	for _, item := range cloudItems {
+		id, ok := skinID(item)
+		if !ok {
+			continue
+		}
+		position, exists := indices[id]
+		if !exists {
+			indices[id] = len(merged)
+			merged = append(merged, item)
+			continue
+		}
+		if skinUpdatedAt(item) > skinUpdatedAt(merged[position]) {
+			merged[position] = item
+		}
+	}
+	encoded, err := sjson.Marshal(merged)
+	if err != nil {
+		return "", false
+	}
+	return string(encoded), true
 }
