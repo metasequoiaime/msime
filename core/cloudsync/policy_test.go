@@ -127,6 +127,26 @@ func TestDecideSectionMatchesCloudSyncMachine(t *testing.T) {
 	}
 }
 
+func TestCommitDecisionAndConflictRetry(t *testing.T) {
+	flags := CommitDecisionFor(SectionDictionary, ModeDownload, false, SnapshotIdle)
+	if flags.ClearDirty || flags.MarkDirty || flags.ClearActivation || flags.ResetCleared {
+		t.Fatalf("download flags = %#v", flags)
+	}
+	flags = CommitDecisionFor(SectionDictionary, ModeMerge, true, SnapshotWaiting)
+	if flags.ClearDirty || !flags.MarkDirty || !flags.ResetCleared || flags.ClearActivation {
+		t.Fatalf("merge flags = %#v", flags)
+	}
+	flags = CommitDecisionFor(SectionPhrases, ModeMerge, false, SnapshotIdle)
+	if !flags.ClearDirty || flags.MarkDirty || flags.ClearActivation {
+		t.Fatalf("phrase flags = %#v", flags)
+	}
+	status := uint16(409)
+	code := "revision_conflict"
+	if !ConflictRetry(0, &status, &code) || !ConflictRetry(1, &status, &code) || ConflictRetry(2, &status, &code) {
+		t.Fatal("conflict retry limit mismatch")
+	}
+}
+
 func TestSettingsFiltersMatchCloudSyncPolicy(t *testing.T) {
 	if !IsLocalOnly("platform.incognito.enabled") || !IsLocalOnly("platform.update_channel") || IsLocalOnly("input.schema") {
 		t.Fatal("local-only key detection mismatch")

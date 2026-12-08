@@ -172,6 +172,29 @@ type SectionDecision struct {
 	ChoiceReason   *ChoiceReason
 }
 
+type CommitDecision struct {
+	ClearDirty      bool
+	MarkDirty       bool
+	ResetCleared    bool
+	ClearActivation bool
+}
+
+// CommitDecisionFor 计算分类完成后应如何推进状态标记。
+func CommitDecisionFor(section Section, mode Mode, awaitingChoice bool, activation SnapshotActivation) CommitDecision {
+	dictionary := section == SectionDictionary
+	return CommitDecision{
+		ClearDirty:      !(dictionary && (mode == ModeDownload || mode == ModeMerge)),
+		MarkDirty:       dictionary && mode == ModeMerge,
+		ResetCleared:    awaitingChoice,
+		ClearActivation: dictionary && mode != ModeDownload && activation != SnapshotWaiting,
+	}
+}
+
+// ConflictRetry 报告 PUT 遇到 CAS 冲突后是否还能重新拉取并按合并重试。
+func ConflictRetry(retries uint32, status *uint16, code *string) bool {
+	return retries < 2 && IsConflict(status, code)
+}
+
 // DecideSection 在云端和本机探针都读完后决定这一类的模式。
 func DecideSection(input SectionInput, cloud CloudProbe, local LocalProbe) (SectionDecision, bool) {
 	changed := CloudChanged(input.Cursor, cloud.Revision)
