@@ -1,5 +1,6 @@
 #include "ServerSession.h"
 #include "../../../common/HostApiString.h"
+#include "../../../common/ChineseTextConversion.h"
 #include "CandidateCompletionPolicy.h"
 #include "EditPolicy.h"
 #include "InputSchemeTraits.h"
@@ -43,6 +44,11 @@ bool translation_preferences_changed(const nlohmann::json &before,
 }
 
 // 视图里高亮的那一行；没有候选时为空。
+uint32_t preference_variant(const nlohmann::json &preferences) {
+  const auto value = preferences.value("traditional_chinese_variant", nlohmann::json("s2t"));
+  return value.is_string() ? msime::host_api::traditional_variant_code(value.get<std::string>()) : 0;
+}
+
 std::optional<HighlightedSeat> highlighted_seat(const nlohmann::json &view) {
   for (const auto &candidate : view.at("candidates"))
     if (candidate.at("highlighted").get<bool>())
@@ -75,8 +81,9 @@ ServerSession::ServerSession(uint64_t client_id, const std::string &options)
     throw std::invalid_argument("Invalid Windows session configuration");
   const auto document = nlohmann::json::parse(options);
   preferences_ = document.value("preferences", nlohmann::json::object());
-  traditional_output_ = document.value("preferences", nlohmann::json::object())
-                            .value("traditional_chinese_output", false);
+  const auto preferences = document.value("preferences", nlohmann::json::object());
+  traditional_output_ = preferences.value("traditional_chinese_output", false);
+  traditional_variant_ = preference_variant(preferences);
   const auto prepared = phrase_preedit_options(options);
   auto created = response(msime_client_create(
       reinterpret_cast<const uint8_t *>(prepared.data()), prepared.size()));
@@ -634,6 +641,7 @@ nlohmann::json ServerSession::update_preferences(uint64_t epoch,
     clear_online(1);
   traditional_output_ = next_preferences.value(
       "traditional_chinese_output", false);
+  traditional_variant_ = preference_variant(next_preferences);
   if (translation_changed && result.contains("view") &&
       result.at("view").is_object() &&
       result.at("view").at("generation").is_number_unsigned()) {

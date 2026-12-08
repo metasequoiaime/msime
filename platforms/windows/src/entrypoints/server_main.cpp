@@ -3,6 +3,7 @@
 #include "../../../shared/contracts/windows_ipc.h"
 #include "../../compat/WindowsDpi.h"
 #include "../../../common/HostApiString.h"
+#include "../../../common/ChineseTextConversion.h"
 #include "AuxListener.h"
 #include "VoiceTheme.h"
 #include "CandidateAppearance.h"
@@ -1520,6 +1521,10 @@ int wmain(int argc, wchar_t **argv) {
           next.polish_prompt_custom_3 = input.value("polish_prompt_custom_3", std::string{});
           const auto next_scheme = running_scheme(preferences, language_dictionaries);
           next.traditional_output = displayed_character_set_output(preferences, next_scheme);
+          const auto variant = preferences.value("traditional_chinese_variant", nlohmann::json("s2t"));
+          next.traditional_variant = variant.is_string()
+              ? msime::host_api::traditional_variant_code(variant.get<std::string>())
+              : 0;
           std::lock_guard lock(*voice_config_mutex);
           *voice_config = std::move(next);
         };
