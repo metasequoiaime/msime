@@ -1,0 +1,27 @@
+# Agent Note: 云同步纯策略切片接入 Go
+
+Status: implemented
+
+## Problem
+
+云同步 `run/commit` 仍由 Rust 编排，但 Go 入口已经复制了触发器和回答值的合法性判断。节流、首次/增量模式、云端清空和词库保护等无副作用规则仍只有 Rust policy，后续 Go 编排若继续各自复制会产生规则分叉。
+
+## Decision
+
+新增 `core/cloudsync` 纯策略包，承载首次/增量模式、节流、提示时间、云端修订变化、云端清空、词库首次同步和上传阻塞判断，并由 `cloud_sync` 请求校验复用触发器与回答值。策略包不读写文件、不联网、不调用宿主 Engine。
+
+## Alternatives considered
+
+- 继续把合法性和节流常量留在 `svc`。改动小，但会让后续状态机迁移继续产生第二份规则。
+- 直接把完整云同步状态机一次迁到 Go。它还依赖网络会话、宿主写回、快照队列和提交租约，切片无法独立验证。
+
+## Consequences
+
+Go 已拥有可复用且有单元测试的云同步纯策略，当前 Rust `run/commit` 的网络和提交 owner 保持不变。后续状态机切片可以直接复用这些模式和时间规则。
+
+## Verification
+
+- `go test ./core/cloudsync ./core/svc -count=1`
+- `go vet ./core/cloudsync ./core/svc`
+- `pnpm run verify-notes`
+- `git diff --check`

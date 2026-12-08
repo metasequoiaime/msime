@@ -171,7 +171,7 @@ func cloudSyncNativeActionValid(raw []byte) bool {
 	case "run":
 		allowed["trigger"], allowed["choice"], allowed["capabilities"], allowed["host_inputs"] = true, true, true, true
 		var trigger string
-		if sjson.Unmarshal(fields["trigger"], &trigger) != nil || !cloudSyncTriggerValid(trigger) {
+		if sjson.Unmarshal(fields["trigger"], &trigger) != nil || !cloudsync.ValidTrigger(trigger) {
 			return false
 		}
 		if _, ok := fields["capabilities"]; !ok {
@@ -179,7 +179,7 @@ func cloudSyncNativeActionValid(raw []byte) bool {
 		}
 		if choice, ok := fields["choice"]; ok {
 			var value string
-			if sjson.Unmarshal(choice, &value) != nil || !cloudSyncChoiceValid(value) || value == "disable" && trigger != "choice" {
+			if sjson.Unmarshal(choice, &value) != nil || !cloudsync.ValidChoice(value) || value == "disable" && trigger != "choice" {
 				return false
 			}
 		}
@@ -198,24 +198,6 @@ func cloudSyncNativeActionValid(raw []byte) bool {
 		}
 	}
 	return true
-}
-
-func cloudSyncTriggerValid(value string) bool {
-	switch value {
-	case "active", "enable", "choice", "manual":
-		return true
-	default:
-		return false
-	}
-}
-
-func cloudSyncChoiceValid(value string) bool {
-	switch value {
-	case "merge", "use_cloud", "disable":
-		return true
-	default:
-		return false
-	}
 }
 
 func cloudSyncDirectoryDisable(r *Request, request *cloudSyncRequest, d *Deps) []byte {

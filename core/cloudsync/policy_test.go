@@ -1,0 +1,81 @@
+package cloudsync
+
+import "testing"
+
+func TestPolicyModes(t *testing.T) {
+	merge := ChoiceMerge
+	useCloud := ChoiceUseCloud
+	if mode, ok := FirstRun(false, nil); !ok || mode != ModeUpload {
+		t.Fatalf("empty cloud first run = %q, %v", mode, ok)
+	}
+	if mode, ok := FirstRun(true, nil); ok || mode != ModeNone {
+		t.Fatalf("cloud first run without choice = %q, %v", mode, ok)
+	}
+	if mode, _ := FirstRun(true, &merge); mode != ModeMerge {
+		t.Fatalf("merge first run = %q", mode)
+	}
+	if mode, _ := FirstRun(true, &useCloud); mode != ModeDownload {
+		t.Fatalf("use cloud first run = %q", mode)
+	}
+	for _, test := range []struct {
+		cloud, local bool
+		want         Mode
+	}{
+		{false, false, ModeNone}, {false, true, ModeUpload}, {true, false, ModeDownload}, {true, true, ModeMerge},
+	} {
+		if got := Incremental(test.cloud, test.local); got != test.want {
+			t.Fatalf("incremental(%v,%v) = %q, want %q", test.cloud, test.local, got, test.want)
+		}
+	}
+	if mode, _ := DictionaryFirstRun(true, false, &merge); mode != ModeDownload {
+		t.Fatalf("empty local dictionary first run = %q", mode)
+	}
+}
+
+func TestPolicyTimingAndProtection(t *testing.T) {
+	last := uint64(1_000_000)
+	if Due(last+DirtyDebounceMillis-1, &last, true) || !Due(last+DirtyDebounceMillis, &last, true) {
+		t.Fatal("dirty debounce boundary")
+	}
+	if Due(last+ThrottleMillis-1, &last, false) || !Due(last+ThrottleMillis, &last, false) {
+		t.Fatal("throttle boundary")
+	}
+	if !Due(last-1, &last, false) || !Due(last+1, nil, false) {
+		t.Fatal("clock rewind and missing attempt")
+	}
+	if !PromptDue(last+ThrottleMillis, &last, false) || !PromptDue(last, &last, true) {
+		t.Fatal("prompt due")
+	}
+	if !UseCloudProtected(0, false, true) || UseCloudProtected(3, true, true) {
+		t.Fatal("use-cloud protection")
+	}
+	cursor := int64(7)
+	if !CloudChanged(&cursor, 8) || CloudChanged(&cursor, 7) || !CloudChanged(nil, 7) {
+		t.Fatal("cloud revision change")
+	}
+	if !CloudCleared(true, &cursor, 8, true) || CloudCleared(false, &cursor, 8, true) {
+		t.Fatal("cloud cleared")
+	}
+	if !UploadBlocked(1, false) || !UploadBlocked(0, true) || UploadBlocked(0, false) {
+		t.Fatal("upload blocked")
+	}
+}
+
+func TestPolicyValidationAndStall(t *testing.T) {
+	for _, value := range []string{"active", "enable", "choice", "manual"} {
+		if !ValidTrigger(value) {
+			t.Fatalf("trigger %q rejected", value)
+		}
+	}
+	for _, value := range []string{"merge", "use_cloud", "disable"} {
+		if !ValidChoice(value) {
+			t.Fatalf("choice %q rejected", value)
+		}
+	}
+	if ValidTrigger("other") || ValidChoice("other") {
+		t.Fatal("unknown policy value accepted")
+	}
+	if StallDuration(0) != StallDuration(1) || StallDuration(2) <= StallDuration(1) || StallDuration(100) != StallDuration(20) {
+		t.Fatal("stall duration boundaries")
+	}
+}
