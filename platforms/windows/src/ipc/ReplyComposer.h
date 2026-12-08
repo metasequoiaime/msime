@@ -66,6 +66,7 @@ struct PendingReply {
   // A copied, bounded candidate-translation query, submitted after delivery.
   std::optional<std::string> translation_query = std::nullopt;
   bool traditional_output = false;
+  uint32_t traditional_variant = 0;
   // 只有真正切换英文候选的回复带此字段；送达确认后才交给 HUD。
   std::optional<bool> dedicated_english_change = std::nullopt;
   // The exact text this reply puts into the document, set only on replies that
@@ -209,6 +210,7 @@ private:
   bool cursor_supported_;
   std::optional<PendingReply> pending_;
   bool traditional_output_ = false;
+  uint32_t traditional_variant_ = 0;
   bool translation_page_active_ = false;
   // 最近一次打开的释义页的编号，只增不减，所以关掉的页、上一张页的编号都不会再等于 translation_page()。
   uint64_t translation_page_serial_ = 0;

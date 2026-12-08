@@ -1602,7 +1602,12 @@ struct SettingsWindow::State {
         traditional_output, 76, 160);
     for (const auto* title : {L"简体", L"繁体"})
       SendMessageW(output, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(title));
-    item(L"STATIC", L"", SS_LEFT, output_description, 120, 62);
+    item(L"STATIC", L"繁体变体", SS_LEFT, -1, 120, 24);
+    const auto variant = item(WC_COMBOBOXW, L"繁体变体", WS_TABSTOP | CBS_DROPDOWNLIST | WS_VSCROLL,
+        traditional_variant, 154, 160);
+    for (const auto* title : {L"标准繁体", L"台湾正体", L"台湾用词"})
+      SendMessageW(variant, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(title));
+    item(L"STATIC", L"", SS_LEFT, output_description, 198, 62);
     item(L"BUTTON", L"中英文之间加空格", WS_TABSTOP | BS_AUTOCHECKBOX | BS_NOTIFY,
         chinese_english_spacing, 202, 28);
     item(L"STATIC", L"一次上屏的文字里，汉字与英文字母、数字相邻处自动加一个空格，如「用Rust写」上屏为「用 Rust 写」。两次上屏之间不加；网址、日期等快捷模式和全角输入不受影响，译文和释义上屏、常用语、剪贴板和语音结果也不加。", SS_LEFT, -1, 240, 96);
@@ -2140,9 +2145,13 @@ struct SettingsWindow::State {
     const bool traditional = cantonese
                                  ? !preferences.value("cantonese_simplified_output", false)
                                  : preferences.value("traditional_chinese_output", false);
+    const auto variant = preferences.value("traditional_chinese_variant", std::string("s2t"));
+    const int variant_choice = variant == "s2tw" ? 1 : variant == "s2twp" ? 2 : 0;
     SendMessageW(GetDlgItem(body, traditional_output), CB_SETCURSEL, traditional ? 1 : 0, 0);
+    SendMessageW(GetDlgItem(body, traditional_variant), CB_SETCURSEL, variant_choice, 0);
+    EnableWindow(GetDlgItem(body, traditional_variant), traditional && !cantonese);
     const auto description = input::chinese_output_description(traditional,
-        wide_id(scheme));
+        wide_id(scheme), wide_id(variant));
     SetWindowTextW(GetDlgItem(body, output_description), description.c_str());
     SendMessageW(GetDlgItem(body, chinese_english_spacing), BM_SETCHECK,
         preferences.value("chinese_english_spacing", false) ? BST_CHECKED : BST_UNCHECKED, 0);
@@ -3106,6 +3115,11 @@ struct SettingsWindow::State {
         job.changes.push_back({{"cantonese_simplified_output"}, selected == 0});
       else
         job.changes.push_back({{"traditional_chinese_output"}, selected == 1});
+    } else if (id == traditional_variant && HIWORD(command) == CBN_SELCHANGE) {
+      const auto selected = SendMessageW(GetDlgItem(body, id), CB_GETCURSEL, 0, 0);
+      if (selected < 0 || selected > 2) return;
+      job.changes.push_back({{"traditional_chinese_variant"},
+                             selected == 1 ? "s2tw" : selected == 2 ? "s2twp" : "s2t"});
     } else if (id == mixed_first_page_count && HIWORD(command) == CBN_SELCHANGE) {
       const auto selected = SendMessageW(GetDlgItem(body, id), CB_GETCURSEL, 0, 0);
       if (selected < 0 || selected > 2) return;

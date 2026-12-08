@@ -36,6 +36,10 @@ int main() {
     const std::string invalid("\xff\xfe invalid", 11);
     require(simplified_to_traditional(invalid, true) == invalid);
 
+    // Taiwan variants use the shared phrase and character tables. `s2tw` keeps 吃 and uses 裡面; `s2twp` additionally uses Taiwan vocabulary.
+    require(simplified_to_traditional("吃里面", true, 1) == "吃裡面");
+    require(simplified_to_traditional("软件", true, 2) == "軟體");
+
     // Phrase-level: 发 is 髮 in 头发 and 發 in 发展, which no character table can decide.
     require(simplified_to_traditional("头发", true) == "頭髮");
     require(simplified_to_traditional("发展", true) == "發展");

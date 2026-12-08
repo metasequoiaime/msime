@@ -114,6 +114,10 @@ public:
     check_thread();
     return traditional_output_;
   }
+  uint32_t traditional_variant() const {
+    check_thread();
+    return traditional_variant_;
+  }
   nlohmann::json page_candidate(uint64_t epoch, uint64_t session,
                                 uint64_t generation, bool previous,
                                 unsigned steps);
@@ -165,6 +169,7 @@ private:
   bool active_ = false;
   bool input_enabled_ = true;
   bool traditional_output_ = false;
+  uint32_t traditional_variant_ = 0;
   nlohmann::json preferences_ = nlohmann::json::object();
   bool lifecycle_active_ = false;
   uint32_t field_traits_ = 0;

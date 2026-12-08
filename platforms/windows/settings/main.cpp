@@ -15402,15 +15402,16 @@ private:
 
     if (in_tab(tab, L"output")) {
       auto output = add_group(page, L"输出");
-      // 「中文输出」与共享页 TraditionalChineseOutputSection 一样是简体 / 繁体两段；粤拼的存储值是简体开关，其他方案仍是繁体开关。
+      // 「中文输出」主行保持简体 / 繁体两段；选繁体时再显示共享偏好里的变体行。
       const auto scheme = document_.String(L"scheme", MSIME_EDITION_DEFAULT_SCHEME_W);
       const bool cantonese = scheme == L"cantonese";
       const bool traditional = cantonese
                                    ? !document_.Boolean(L"cantonese_simplified_output", false)
                                    : document_.Boolean(L"traditional_chinese_output", false);
+      const auto stored_variant = document_.String(L"traditional_chinese_variant", L"s2t");
+      const auto variant = stored_variant == L"s2tw" || stored_variant == L"s2twp" ? stored_variant : L"s2t";
       add_row(output, 0xE8C1, L"中文输出",
-              ism::chinese_output_description(
-                  traditional, scheme),
+              ism::chinese_output_description(traditional, scheme, variant),
               segmented_control(L"中文输出", {{L"simplified", L"简体"}, {L"s2t", L"繁体"}},
                                 traditional ? L"s2t" : L"simplified",
                                 [this, cantonese](std::wstring const &value) {
@@ -15421,6 +15422,19 @@ private:
                                       doc.SetBoolean(L"traditional_chinese_output", value == L"s2t");
                                   }, true);
                                 }));
+      if (traditional && !cantonese) {
+        add_row(output, 0xE8C1, L"繁体变体",
+                L"选择标准繁体、台湾正体或台湾惯用词；切换简体时保留此选择",
+                segmented_control(L"繁体变体",
+                                  {{L"s2t", L"标准繁体"}, {L"s2tw", L"台湾正体"},
+                                   {L"s2twp", L"台湾用词"}},
+                                  variant,
+                                  [this](std::wstring const &value) {
+                                    change([&](PreferencesDocument &doc) {
+                                      doc.SetString(L"traditional_chinese_variant", value);
+                                    }, true);
+                                  }));
+      }
       bool_row(output, 0xE8D2, L"中英文之间加空格",
                L"一次上屏的文字里，汉字与英文字母、数字相邻处自动加一个空格，如「用Rust写」上屏为「用 Rust 写」。两次上屏之间不加；网址、日期等快捷模式和全角输入不受影响，译文和释义上屏、常用语、剪贴板和语音结果也不加",
                L"chinese_english_spacing", false);

@@ -326,6 +326,7 @@ char *msime_client_remove_candidate(uint64_t, uint64_t, size_t) { return transit
 char *msime_client_fix_candidate_position(uint64_t, uint64_t, size_t, uint8_t) { return transition(nullptr); }
 char *msime_client_clear_candidate_position(uint64_t, uint64_t, size_t) { return transition(nullptr); }
 char *msime_client_simplified_to_traditional(const uint8_t *, size_t) { return nullptr; }
+char *msime_client_convert_to_traditional(const uint8_t *, size_t, uint32_t) { return nullptr; }
 char *msime_client_typing_statistics(const uint8_t *, size_t) { return answer(nullptr); }
 int32_t msime_client_typing_statistics_enabled(const uint8_t *, size_t) { return 0; }
 }

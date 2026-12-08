@@ -1109,7 +1109,7 @@ void VoiceInputSession::finish(std::vector<float> samples, std::size_t captured_
                             }};
   // 繁体输出打开、当前方案做简繁转换时，原生语音三条路线上屏的都是转换后的繁体，与 macOS applyVoiceResult（模拟按键和粘贴）及 TSF 路线经 displayTransition 转换一致；打字统计也记转换后的文字。开关在投递这一刻读，录音中途切换按最新状态。面板的审阅录音把原文交给面板，由面板决定怎样上屏。
   if (!review && config_provider_().traditional_output)
-    final_text = simplified_to_traditional(final_text, true);
+    final_text = simplified_to_traditional(final_text, true, config_provider_().traditional_variant);
   // 实际送出的 UTF-16 单元数；SendInput 中途因前台换了而停下时只是前面一段。
   std::size_t delivered = 0;
   std::wstring converted;

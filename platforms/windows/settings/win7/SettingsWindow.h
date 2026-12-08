@@ -29,7 +29,7 @@ enum ControlId {
   mixed_quick_phrase_help, mixed_quick_phrase_first_help, wubi_phrase_placement_help,
   word_character_keys = 400, backspace_reverts, escape_keeps_selected_word, navigation_minus_equal, navigation_comma_period,
   navigation_brackets, navigation_mouse_wheel, navigation_arrows, navigation_left_right,
-  traditional_output = 500, output_description, chinese_english_spacing, fullwidth_output,
+  traditional_output = 500, traditional_variant, output_description, chinese_english_spacing, fullwidth_output,
   punctuation_mode = 600, quote_style, bracket_style, paired_punctuation, smart_punctuation,
   smart_description, smart_repeat, smart_space_convert, smart_direct_digit, smart_direct_letter,
   cloud_candidates = 700, cloud_source, cloud_endpoint, cloud_method, cloud_headers, cloud_body,
