@@ -574,31 +574,53 @@ final class LetterCornerHintTests: XCTestCase {
     XCTAssertNil(BottomKeySwipePreference.stored(key: .punctuation, direction: .down))
   }
 
-  /// 空格键挂上调好的上下滑：上滑默认是「上屏候选译文」，下滑不接；底行不跟字母键的「滑动输入符号」总开关。
-  func testSpaceKeyCarriesTheTranslationSwipe() throws {
+  /// 空格上滑让给扇形菜单（原来的「上屏候选译文」成了菜单里的一格），按键本身不再接上滑；
+  /// 下滑仍按 `BottomKeySwipePreference` 走。偏好层的出厂默认不动，重置设置后仍是「译文」。
+  /// 「手势」里关掉扇形菜单后，上滑回到这张表的配置。
+  func testSpaceKeyHandsUpSwipeToArcFanAndKeepsDownSwipe() throws {
     let defaults = KeyboardLayoutPreference.defaults
     let storedTable = defaults.data(forKey: BottomKeySwipePreference.key)
     let storedSymbols = defaults.object(forKey: KeyboardLayoutPreference.swipeSymbolsKey)
+    let storedFanEnabled = SpaceArcFanPreference.defaults.object(forKey: SpaceArcFanPreference.enabledKey)
     addTeardownBlock {
       if let storedTable { defaults.set(storedTable, forKey: BottomKeySwipePreference.key) }
       else { defaults.removeObject(forKey: BottomKeySwipePreference.key) }
       if let storedSymbols { defaults.set(storedSymbols, forKey: KeyboardLayoutPreference.swipeSymbolsKey) }
       else { defaults.removeObject(forKey: KeyboardLayoutPreference.swipeSymbolsKey) }
+      if let storedFanEnabled {
+        SpaceArcFanPreference.defaults.set(storedFanEnabled, forKey: SpaceArcFanPreference.enabledKey)
+      } else {
+        SpaceArcFanPreference.defaults.removeObject(forKey: SpaceArcFanPreference.enabledKey)
+      }
     }
     BottomKeySwipePreference.reset()
     KeyboardLayoutPreference.swipeSymbols = false
+    SpaceArcFanPreference.isEnabled = true
 
     let controller = makeController(.quanpin)
     controller.viewWillAppear(false)
     let space = try XCTUnwrap(try button("spaceKey", in: controller) as? KeyboardKeyButton)
-    XCTAssertEqual(space.swipeActions?(.up), .commitTranslation, "总开关关着时底行照常")
+    XCTAssertNil(space.swipeActions?(.up), "上滑由扇形菜单接管，按键不接")
     XCTAssertNil(space.swipeActions?(.down), "下滑默认不接")
     XCTAssertNotNil(space.onSwipeAction)
+    // 上滑是「让给菜单」而不是「出厂默认改成无」：偏好层的默认值仍是译文。
+    XCTAssertEqual(BottomKeySwipePreference.binding(key: .space, direction: .up).action, .commitTranslation)
+    XCTAssertTrue(space.gestureRecognizers?.contains { $0.name == "spaceArcFanPan" } ?? false,
+                  "空格上挂着扇形菜单的 pan")
 
-    BottomKeySwipePreference.set(LetterSwipeBinding(action: .none), key: .space, direction: .up)
+    // 下滑配成粘贴后照常生效，上滑仍然不接。
+    BottomKeySwipePreference.set(LetterSwipeBinding(action: .paste), key: .space, direction: .down)
     controller.viewWillAppear(false)
-    let reset = try XCTUnwrap(try button("spaceKey", in: controller) as? KeyboardKeyButton)
-    XCTAssertNil(reset.swipeActions?(.up), "存了「无」之后上滑不接")
+    let configured = try XCTUnwrap(try button("spaceKey", in: controller) as? KeyboardKeyButton)
+    XCTAssertEqual(configured.swipeActions?(.down), .paste)
+    XCTAssertNil(configured.swipeActions?(.up), "下滑有配置也不影响上滑让给菜单")
+
+    // 关掉扇形菜单：上滑回到「底行按键滑动」的配置；下拉测试仍留着粘贴。
+    SpaceArcFanPreference.isEnabled = false
+    controller.viewWillAppear(false)
+    let disabled = try XCTUnwrap(try button("spaceKey", in: controller) as? KeyboardKeyButton)
+    XCTAssertEqual(disabled.swipeActions?(.up), .commitTranslation, "关掉菜单后上滑回到出厂配置")
+    XCTAssertEqual(disabled.swipeActions?(.down), .paste)
   }
 
   /// 键面底部那行提示：9pt 的 `KeyboardBottomHintLabel`，与 10pt 的右上角标分开。

@@ -444,6 +444,8 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
   var backspaceSwipe: BackspaceSwipeDeletion?
   /// 按住 ⌫ 上滑清空的进度（`BackspaceClearSwipe`）；没有在上滑时为 nil。手势在 `KeyboardViewController+BackspaceSwipe.swift`。
   var backspaceClear: BackspaceClearSwipe?
+  /// 空格弧形上滑的两层五格扇形菜单；手势在 `KeyboardViewController+SpaceArcFan.swift`，几何与绘制在 `SpaceArcFanMenu.swift`。
+  let spaceArcFan = SpaceArcFanMenuController()
   /// 键盘自己记下的最近一次批量删除，供滑动撤销整段写回。单个 ⌫ 点按不记，交给宿主撤销栈。
   private var lastUndoDeletion: KeyboardUndoDeletion?
   /// 最近一次快照的组码和光标，横滑删组码时从这里取原码。
@@ -4734,8 +4736,17 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
   private func installBottomKeySwipe(_ button: UIButton, as key: BottomKeySwipeKey) {
     guard let button = button as? KeyboardKeyButton else { return }
     button.cornerHintRequiresVerticalDominance = true
-    button.swipeActions = { [weak self] direction in
-      self?.bottomKeySwipeAction(for: key, direction: direction)
+    if key == .space {
+      // 空格上滑让给扇形菜单（原来上滑的「候选译文」是菜单里的一格）；下滑仍按设置走。
+      // 「手势」里关掉扇形菜单后，上滑回到这张表里的配置（出厂是上屏候选译文）。
+      button.swipeActions = { [weak self] direction in
+        guard direction == .down || !SpaceArcFanPreference.isEnabled else { return nil }
+        return self?.bottomKeySwipeAction(for: key, direction: direction)
+      }
+    } else {
+      button.swipeActions = { [weak self] direction in
+        self?.bottomKeySwipeAction(for: key, direction: direction)
+      }
     }
     button.onSwipeAction = { [weak self] action, direction in
       self?.performBottomSwipeAction(action, key: key, direction: direction)
@@ -4758,8 +4769,9 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
   }
 
   /// 与具体按键无关的滑动动作：粘贴、复制、切键盘、切模式、打开面板，以及上屏候选译文。
-  /// 都先结束组字再动正文。
-  private func performSwipeAction(_ action: LetterSwipeAction) {
+  /// 都先结束组字再动正文。扇形菜单的十格也走这里（`KeyboardViewController+SpaceArcFan.swift`），
+  /// 所以两处可选的动作和落地行为永远只有这一份。
+  func performSwipeAction(_ action: LetterSwipeAction) {
     switch action {
     case .none, .symbol, .text:
       return
@@ -4830,6 +4842,17 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
       toggleReplyKeyboard()
     case .voiceInput:
       startVoiceFromSpace(held: false)
+    // 工具栏那几个按钮的动作：滑动一下等于点它们，省去先抬手再点。
+    case .functionPanel:
+      showMorePicker()
+    case .appSettings:
+      openApp(KeyboardAppLauncher.homeURL)
+    case .skin:
+      showSkinPicker()
+    case .schemePicker:
+      showSchemePicker()
+    case .dismissKeyboard:
+      dismissOrReturnToKeys()
     }
   }
 
@@ -5709,9 +5732,10 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     hold.cancelsTouchesInView = true
     hold.delegate = self
     space.addGestureRecognizer(hold)
-    // 上滑、下滑（`BottomKeySwipePreference`）：默认上滑上屏候选译文，下滑不接。
-    // 空格自己的拖动只在横向占优时开始（`gestureRecognizerShouldBegin`），所以竖直滑动仍归按键判定。
+    // 上滑改为弹出扇形菜单（`KeyboardViewController+SpaceArcFan.swift`），原来上滑的候选译文挪进菜单第一格；
+    // 下滑仍走 `BottomKeySwipePreference`。空格自己的拖动只在横向占优时开始，向上弧滑由扇形 pan 接管。
     installBottomKeySwipe(space, as: .space)
+    installSpaceArcFan(on: space)
     return space
   }
 
@@ -9338,6 +9362,9 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     if gestureRecognizer.name == "spaceVoiceHold" {
       return (spaceVoiceArmed || (!spaceVoiceEnabled && (handwriting.isHidden || !handwriting.hasInk))) && !cursorMovement.isActive
     }
+    if gestureRecognizer.name == Self.spaceArcFanPanName, let pan = gestureRecognizer as? UIPanGestureRecognizer {
+      return spaceArcFanClaims(pan.velocity(in: view))
+    }
     if gestureRecognizer.name == "layoutToggleSymbolsHold" { return !showsSymbols }
     if gestureRecognizer.name == "backspaceSwipe", let pan = gestureRecognizer as? UIPanGestureRecognizer {
       let velocity = pan.velocity(in: view)
@@ -9355,7 +9382,8 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     if gestureRecognizer.name == "nineKeyDigitHold" { return !showsSymbols }
     guard gestureRecognizer.name == "spaceCursorPan", let pan = gestureRecognizer as? UIPanGestureRecognizer else { return true }
     let velocity = pan.velocity(in: view)
-    return !cursorMovement.isActive && abs(velocity.x) > abs(velocity.y)
+    // 向上带弧度的滑动让给扇形菜单，纯横滑仍然是移光标。
+    return !cursorMovement.isActive && abs(velocity.x) > abs(velocity.y) && !spaceArcFanClaims(velocity)
   }
 
   /// 候选栏的下滑展开与候选列表的横向滚动是同一次手势里的两件事：往左右拖照常滚，往下拖过阈值就展开。两者并行识别，滚动不被那个手势拦住。

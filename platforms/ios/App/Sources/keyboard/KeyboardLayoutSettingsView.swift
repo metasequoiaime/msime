@@ -37,6 +37,8 @@ struct KeyboardLayoutSettingsView: View {
   /// 九键 flick 的共享判定阈值，三端使用同一范围和默认值。
   @State private var nineKeyFlickThreshold = KeyboardLayoutPreference.nineKeyFlickThreshold
   @State private var spaceVoice = KeyboardLayoutPreference.spaceVoice
+  /// 「空格弧滑扇形菜单」：关掉后空格上滑回到「底行按键滑动」里的配置。本机开关，存 App Group。
+  @State private var spaceArcFanEnabled = SpaceArcFanPreference.isEnabled
   @State private var quickSymbols = KeyboardLayoutPreference.quickPunctuationSymbols.joined()
   /// 「返回主键盘符号」：在符号页写出这些符号后回到字母键盘；空列表就是关闭。
   @State private var returnSymbols = KeyboardLayoutPreference.returnToLettersSymbols.joined()
@@ -561,6 +563,22 @@ struct KeyboardLayoutSettingsView: View {
                         KeyboardLayoutPreference.spaceVoice = enabled
                       }))
       .accessibilityIdentifier("appSpaceVoiceSwitch")
+      DesignDivider()
+      // 扇形菜单是空格上滑的行为，给它一个本机开关：关掉后上滑回到「底行按键滑动」里的配置。
+      DesignToggleRow(title: "空格弧滑扇形菜单",
+                      info: "按住空格向上弧滑，弹出两层五格菜单，松手落在哪一格就执行哪一格；关掉后空格上滑回到「底行按键滑动」里的设置",
+                      isOn: Binding(get: { spaceArcFanEnabled }, set: { enabled in
+                        spaceArcFanEnabled = enabled
+                        SpaceArcFanPreference.isEnabled = enabled
+                      }))
+      .accessibilityIdentifier("appSpaceArcFanSwitch")
+      DesignDivider()
+      NavigationLink(destination: SpaceArcFanSettingsView()) {
+        DesignNavRowLabel(title: "扇形菜单", info: "空格弧滑菜单的动作和背景透明度",
+                          value: spaceArcFanEnabled ? nil : "已关闭")
+      }
+      .buttonStyle(PressFillButtonStyle())
+      .accessibilityIdentifier("spaceArcFanSettingsLink")
     }
   }
 
@@ -848,6 +866,7 @@ struct KeyboardLayoutSettingsView: View {
     letterCornerHints = KeyboardLayoutPreference.letterCornerHints
     letterSwipeHint = KeyboardLayoutPreference.letterSwipeHint
     spaceVoice = KeyboardLayoutPreference.spaceVoice
+    spaceArcFanEnabled = SpaceArcFanPreference.isEnabled
     quickSymbols = KeyboardLayoutPreference.quickPunctuationSymbols.joined()
     returnSymbols = KeyboardLayoutPreference.returnToLettersSymbols.joined()
     keySoundPack = KeySoundPackPolicy.selectedPack(in: preferences)

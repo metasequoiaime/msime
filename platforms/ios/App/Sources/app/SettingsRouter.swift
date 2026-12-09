@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 键盘发来的深链接落到哪里。键盘会打开 `<scheme>://settings[/<page>]`、`<scheme>://feedback`、`<scheme>://about`、`<scheme>://voice` 和 `<scheme>://voice-session`（scheme 为 `MSIMEAppEdition.urlScheme`）；各 tab 视图观察发布出来的路由并推入页面，所以应用已在运行时打开的链接和冷启动落到同一个页面。
+/// 键盘发来的深链接落到哪里。键盘会打开 `<scheme>://settings[/<page>]`、`<scheme>://home`、`<scheme>://feedback`、`<scheme>://about`、`<scheme>://voice` 和 `<scheme>://voice-session`（scheme 为 `MSIMEAppEdition.urlScheme`）；`home` 由 `MetasequoiaImeApp` 直接落在首页（`SettingsRouter` 不参与），其余各 tab 视图观察发布出来的路由并推入页面，所以应用已在运行时打开的链接和冷启动落到同一个页面。
 final class SettingsRouter: ObservableObject {
   /// 我的 tab 从链接或键盘菜单推入的页面。
   enum AccountRoute: String, Hashable, Identifiable {
