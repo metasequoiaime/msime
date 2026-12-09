@@ -5,10 +5,12 @@
 #include "provider_response_cli.h"
 #include "../core/LocalResourcePaths.h"
 #include "provider_socket_cli.h"
+#include "provider_core_request.h"
 
 #include <array>
 #include <iostream>
 #include <string>
+#include <cstdlib>
 
 std::string local_resources(int argc, char **argv, bool *local) {
   *local = argc >= 2 && std::string(argv[1]) == "--local";
@@ -32,6 +34,14 @@ int main(int argc, char **argv) {
   const auto target = local_resources(argc, argv, &local);
   if (target.empty() || target[0] != '/')
     return 2;
+  if (!local) {
+    if (const auto *core_socket = std::getenv("MSIME_CORE_SOCKET");
+        core_socket && *core_socket) {
+      return msime::linux_host::provider_core_request(
+          core_socket, "emoji_provider_request", target,
+          std::cin, std::cout, 16384);
+    }
+  }
   std::array<char, 16385> buffer;
   const auto request_length = msime::linux_host::read_bounded_cli_input(std::cin, buffer);
   if (!request_length)

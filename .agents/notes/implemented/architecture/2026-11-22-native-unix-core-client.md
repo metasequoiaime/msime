@@ -12,6 +12,8 @@ Status: implemented
 
 Linux `msime-linux-dictionary` 在显式 `MSIME_CORE_SOCKET` 下使用该客户端调用已有 Go `dictionary`；选中后不启动本地 Rust 业务，也不在失败后回退。原安装包尚未分发或激活 daemon，所以默认入口暂时保持；后续完成部署后统一切换并删除旧链接。Go 服务尚未覆盖的动作保持明确不可用，不能把本片当作词库全量迁移。
 
+Linux 的 provider 命令、剪贴板采集命令和准备工具在显式 `MSIME_CORE_SOCKET` 下复用同一客户端调用 Go Core。云词库、云剪贴板、在线候选、翻译、远端手写、远端表情和非流式语音分别调用各自的 `*_provider_request`，剪贴板采集调用 `capture_clipboard_history`，准备工具的云候选偏好读写调用 `load_preferences` 与 `save_preferences`，把请求交给 Go。Core 连接失败或业务失败直接退出，不重放 Rust provider；未配置 daemon 时继续走原有 Host API。`--local` 的本地表情和本地手写、`--stream` 语音仍使用各自的本地或流式路径，不经过 provider daemon。
+
 ## 既有笔记审计
 
 - [全量设计](../../proposed/architecture/2026-11-15-nsgo-go-core.md)为部分重叠，保留 P4 的全部宿主、部署和退出条件。
@@ -29,6 +31,8 @@ Linux `msime-linux-dictionary` 在显式 `MSIME_CORE_SOCKET` 下使用该客户�
 macOS 与 Linux 的实际 C++ 客户端均与真实 Go wire Core 完成并发、原始重复字段与 U64、期限、在途取消及迟到回复、推送、关闭、64 个待答名额、坏版本／控制帧、严格 1 MiB 边界、截断和路径权限测试。Linux 上地址／未定义行为检测、C++ ThreadSanitizer、Go race 和 vet 通过。Linux root 容器实际运行其他 uid 的监听进程，再把文件元数据改成本用户，以 C++ 客户端在 RPC 前拒绝该服务，证明内核身份校验独立于路径元数据。
 
 实际构建的 `msime-linux-dictionary` 经 socket 到达 Go handler，保留重复字段与内部空白；Go 返回错误以及端点缺失时均失败退出，不重放 Rust 请求。进一步以真实 Engine 库、Go `svc.NewStandalone` 和此 Linux 命令完成合成词库列表读取。旧入口、默认设置和原有 Rust 链接没有删除，不据此声称词库所有动作或宿主全量迁移已完成。
+
+provider CoreClient 的新增 C++ translation unit、七个 provider 入口、剪贴板采集入口和准备工具已用 AppleClang C++17、`-Wall -Wextra -Werror` 和仓库的 nlohmann-json 头完成语法检查。Linux CMake 完整配置在当前 macOS 因缺少 `ibus-1.0` 开发包未能启动，真实 Linux 构建未检查。
 
 每轮先预热 100 次，再测 2000 次 4 KiB 业务 JSON 往返。未优化 C++（`-O0`）macOS p99 为 641.4、658.8、625.3 µs，Linux 为 3161.5、1924.0、1441.4 µs，Linux 三次均超过 1 ms。保留这些结果，检查脚本默认仍为 `-O0`。显式 `-O2` 不改断言、请求、期限或阈值，Linux p99 为 246.0、243.9、258.8 µs；不能用该结果抹去未优化构建的缺口。macOS `-O2` 的三轮 p99 为 207.5、272.0、194.0 µs。
 

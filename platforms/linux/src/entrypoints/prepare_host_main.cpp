@@ -6,6 +6,7 @@
 #include "../core/PrepareState.h"
 #include "../core/RuntimeOptionsRefresh.h"
 #include "../core/RuntimeOptionsFile.h"
+#include "UnixCoreClient.h"
 
 #include <cerrno>
 #include <cstdlib>
@@ -15,6 +16,7 @@
 #include <iostream>
 #include <nlohmann/json.hpp>
 #include <optional>
+#include <memory>
 #include <stdexcept>
 #include <string>
 #include <sys/stat.h>
@@ -133,14 +135,35 @@ int refresh(const std::filesystem::path &options) {
 // 云候选新装默认关闭；首次配置时用户的选择（与 Windows 安装器的「联网功能」页相同）在输入法第一次启动前写进偏好。
 void record_cloud_candidates(const std::filesystem::path &state, nlohmann::json &options, bool enabled) {
   const auto directory = state.string();
-  auto snapshot = value_of(msime::host_api::own_string(
-      msime_client_load_preferences(reinterpret_cast<const uint8_t *>(directory.data()), directory.size())));
+  std::unique_ptr<msime::core_ipc::UnixCoreClient> core_client;
+  if (const auto *core_socket = std::getenv("MSIME_CORE_SOCKET");
+      core_socket && *core_socket) {
+    msime::core_ipc::Error error;
+    core_client = msime::core_ipc::UnixCoreClient::connect(core_socket, error);
+    if (!core_client) throw std::runtime_error("core unavailable");
+  }
+  const auto call = [&](const std::string &method, const nlohmann::json &params) {
+    if (core_client) {
+      const auto result = core_client->call(method, params);
+      if (!result || !result.value.value("ok", false))
+        throw std::runtime_error("core call failed");
+      return result.value.at("value");
+    }
+    if (method == "load_preferences") {
+      return value_of(msime::host_api::own_string(msime_client_load_preferences(
+          reinterpret_cast<const uint8_t *>(directory.data()), directory.size())));
+    }
+    const auto document = params.at("snapshot").dump();
+    return value_of(msime::host_api::own_string(msime_client_save_preferences(
+        reinterpret_cast<const uint8_t *>(directory.data()), directory.size(),
+        params.at("expected_revision").get<uint64_t>(),
+        reinterpret_cast<const uint8_t *>(document.data()), document.size())));
+  };
+  auto snapshot = call("load_preferences", directory);
   snapshot.at("preferences")["cloud_candidates"] = enabled;
   const auto revision = snapshot.at("revision").get<uint64_t>();
-  const auto document = snapshot.dump();
-  const auto saved = value_of(msime::host_api::own_string(
-      msime_client_save_preferences(reinterpret_cast<const uint8_t *>(directory.data()), directory.size(), revision,
-                                    reinterpret_cast<const uint8_t *>(document.data()), document.size())));
+  const auto saved = call("save_preferences", nlohmann::json{
+      {"expected_revision", revision}, {"snapshot", snapshot}});
   options["preferences"] = saved.at("preferences");
 }
 } // namespace

@@ -4,11 +4,13 @@
 #include "../core/BoundedCliInput.h"
 #include "../providers/provider_response_cli.h"
 #include "../providers/provider_socket_cli.h"
+#include "../providers/provider_core_request.h"
 
 #include <array>
 #include <iostream>
 #include <nlohmann/json.hpp>
 #include <string>
+#include <cstdlib>
 
 namespace {
 void print_stream_update(const uint8_t *text, size_t length, bool final,
@@ -33,6 +35,14 @@ int main(int argc, char **argv) {
       "MSIME_VOICE_PROVIDER_SOCKET", "voice.sock");
   if (socket_path.empty())
     return 2;
+  if (!stream) {
+    if (const auto *core_socket = std::getenv("MSIME_CORE_SOCKET");
+        core_socket && *core_socket) {
+      return msime::linux_host::provider_core_request(
+          core_socket, "voice_provider_request", socket_path,
+          std::cin, std::cout, 16384);
+    }
+  }
   msime::linux_host::AuxiliaryCrashCapture crash_capture("voice");
   std::array<char, 16385> buffer;
   const auto request_length = msime::linux_host::read_bounded_cli_input(std::cin, buffer);

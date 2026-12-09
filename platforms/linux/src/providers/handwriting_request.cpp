@@ -5,6 +5,7 @@
 #include "provider_response_cli.h"
 #include "../core/LocalResourcePaths.h"
 #include "provider_socket_cli.h"
+#include "provider_core_request.h"
 
 #include <array>
 #include <cstdlib>
@@ -45,6 +46,14 @@ int main(int argc, char **argv) {
       : msime_cli_provider_socket(argc, argv, "MSIME_HANDWRITING_PROVIDER_SOCKET", "handwriting.sock");
   if (endpoint.empty() || endpoint[0] != '/')
     return 2;
+  if (!local) {
+    if (const auto *core_socket = std::getenv("MSIME_CORE_SOCKET");
+        core_socket && *core_socket) {
+      return msime::linux_host::provider_core_request(
+          core_socket, "handwriting_provider_request", endpoint,
+          std::cin, std::cout, 262144);
+    }
+  }
   std::array<char, 262145> buffer;
   const auto request_length = msime::linux_host::read_bounded_cli_input(std::cin, buffer);
   if (!request_length)
