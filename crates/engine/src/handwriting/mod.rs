@@ -1,14 +1,9 @@
-//! Handwriting: the candidate policy for provider replies (`include/metasequoia/handwriting_candidates.h`), applied on every platform, and the offline recognizer the desktop hosts run on the packaged zinnia model (`recognizer`, over a Rust port of zinnia in `features` and `model`).
+//! Handwriting: the candidate policy for provider replies (`include/metasequoia/handwriting_candidates.h`), applied on every platform, and the offline recognizer exposed through the Engine C ABI on hosts that package the zinnia model.
 
-// Android 使用 ML Kit；鸿蒙直接使用离线笔画模型，不经过图片文字识别。
-#[cfg(not(target_os = "android"))]
 mod features;
-#[cfg(not(target_os = "android"))]
 mod model;
-#[cfg(not(target_os = "android"))]
 mod recognizer;
 
-#[cfg(not(target_os = "android"))]
 pub use recognizer::handwriting_recognize;
 
 pub const MAX_CANDIDATES: usize = 12;

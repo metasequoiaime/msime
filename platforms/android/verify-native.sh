@@ -16,8 +16,8 @@ case "$abi" in
   *) echo "Unsupported ABI" >&2; exit 1 ;;
 esac
 # The two speech runtime libraries are prebuilt upstream (pinned in resources/voice-runtime.lock.json) and link libc++ statically; they are held to the same architecture and 16KB alignment, with an allowlist that adds only what sherpa-onnx itself needs.
-# 三个宿主库必须在；语音运行库在 build-native.sh --omit-voice-runtime 时不在目录里（改由资源包 voice-runtime 下载），在的时候照样逐项检查。两个库要么都在要么都不在：libsherpa-onnx-c-api.so 按 soname 依赖 libonnxruntime.so，只带一个时本地识别必然加载失败。
-libraries=(libmsime_host_api.so libmsime_android.so libmsime_core.so libc++_shared.so)
+# 四个宿主库必须在；语音运行库在 build-native.sh --omit-voice-runtime 时不在目录里（改由资源包 voice-runtime 下载），在的时候照样逐项检查。两个库要么都在要么都不在：libsherpa-onnx-c-api.so 按 soname 依赖 libonnxruntime.so，只带一个时本地识别必然加载失败。
+libraries=(libmsime_host_api.so libmsime_android.so libmsime_core.so libmsime_engine.so libc++_shared.so)
 runtime_present=()
 for name in libsherpa-onnx-c-api.so libonnxruntime.so; do
   if [[ -e "$library_dir/$name" ]]; then runtime_present+=("$name"); fi
@@ -40,6 +40,7 @@ for name in "${libraries[@]}"; do
   while IFS= read -r dependency; do
     case "$dependency" in
       libc.so|libm.so|libdl.so|liblog.so|libc++_shared.so|libmsime_host_api.so|'') ;;
+      libmsime_engine.so) [[ "$name" == libmsime_core.so ]] || { echo "Unexpected dynamic dependency: $name -> $dependency" >&2; exit 1; } ;;
       libandroid.so|libonnxruntime.so) [[ "$name" == libsherpa-onnx-c-api.so ]] || { echo "Unexpected dynamic dependency: $name -> $dependency" >&2; exit 1; } ;;
       # Microphone capture in host-api goes through cpal, which links AAudio where the Engine's miniaudio used to dlopen it. AAudio is a public NDK library from API 26, below this host's minSdk 28.
       libaaudio.so) [[ "$name" == libmsime_host_api.so ]] || { echo "Unexpected dynamic dependency: $name -> $dependency" >&2; exit 1; } ;;

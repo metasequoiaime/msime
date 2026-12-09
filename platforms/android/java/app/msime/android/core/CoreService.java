@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.os.Binder;
 import android.os.IBinder;
 import android.util.Log;
+import java.io.File;
 
 /** Android :core 的 Service 外壳，绑定期间持有 Go Core 和 abstract socket。 */
 public final class CoreService extends Service {
@@ -16,7 +17,9 @@ public final class CoreService extends Service {
         super.onCreate();
         String socket = CoreSocketName.forPackage(getPackageName());
         try {
-            GoCore.start(socket);
+            String engine = new File(getApplicationInfo().nativeLibraryDir, "libmsime_engine.so").getAbsolutePath();
+            if (!new File(engine).isFile()) engine = "";
+            GoCore.start(socket, engine);
         } catch (RuntimeException error) {
             Log.e(TAG, "failed to start Go Core", error);
             stopSelf();

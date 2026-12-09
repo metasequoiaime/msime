@@ -36,11 +36,23 @@ compiler="$toolchain/bin/${compiler_target}28-clang"
 output="$repo_root/target/android/jniLibs/$abi"
 rm -rf "$output"
 mkdir -p "$output"
-# :core 以 c-shared JNI 库加载纯 Go service。这里有意不链接 Engine，Engine 的 cgo 所有者
-# 在 Android :core 的后续接线切片中加入。
+# :core 的 Go service 通过静态变体绑定进程唯一的 Engine C ABI。引擎库独立留在 APK 的
+# jniLibs 目录，Go c-shared 只记录同一目录下的 DT_NEEDED，Java 启动时把它的绝对路径交给 Go。
+engine_flags=(
+  "CC_${rust_target//-/_}=$compiler"
+  "AR_${rust_target//-/_}=$toolchain/bin/llvm-ar"
+  "$cargo_linker=$compiler"
+  "CARGO_TARGET_DIR=$repo_root/target/android-cargo"
+  "CARGO_PROFILE_RELEASE_DEBUG=line-tables-only"
+  "CARGO_PROFILE_RELEASE_STRIP=none"
+  "RUSTFLAGS=-C link-arg=-Wl,-z,max-page-size=16384 -C link-arg=-Wl,--build-id=sha1 -C link-arg=-Wl,--pack-dyn-relocs=relr -C link-arg=-Wl,--use-android-relr-tags -C link-arg=-Wl,-soname,libmsime_engine.so"
+)
+env "${engine_flags[@]}" cargo build -p msime-engine-capi --release --locked --target "$rust_target"
+cp "$repo_root/target/android-cargo/$rust_target/release/libmsime_engine_capi.so" "$output/libmsime_engine.so"
+"$toolchain/bin/llvm-readelf" -dW "$output/libmsime_engine.so" | grep -E 'NEEDED|SONAME'
 GOTOOLCHAIN=local GOOS=android GOARCH="$go_arch" CGO_ENABLED=1 CC="$compiler" CXX="$compiler++" \
-  CGO_LDFLAGS="-Wl,-z,max-page-size=16384" \
-  go build -trimpath -buildmode=c-shared \
+  CGO_LDFLAGS="-L$output -Wl,-z,max-page-size=16384" \
+  go build -trimpath -buildmode=c-shared -tags msime_engine_static \
     -ldflags "-extldflags=-Wl,-z,max-page-size=16384 -extldflags=-Wl,-soname,libmsime_core.so" \
     -o "$output/libmsime_core.so" ./cmd/msime-core-android
 rm -f "$output/libmsime_core.h"

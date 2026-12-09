@@ -20,10 +20,12 @@ import (
 	"unsafe"
 
 	"msime/core/androidservice"
+	"msime/core/svc"
 )
 
 type startRequest struct {
 	Socket string `json:"socket"`
+	Engine string `json:"engine"`
 }
 
 var serviceState struct {
@@ -62,7 +64,11 @@ func start(raw []byte) (map[string]any, error) {
 	if serviceState.service != nil {
 		return nil, errors.New("Android core is already started")
 	}
-	service, err := androidservice.Start(context.Background(), request.Socket, os.Getenv)
+	deps := &svc.Deps{}
+	if err := configureAndroidEngine(deps, request.Engine); err != nil {
+		return nil, err
+	}
+	service, err := androidservice.StartWithDeps(context.Background(), request.Socket, os.Getenv, deps)
 	if err != nil {
 		return nil, err
 	}

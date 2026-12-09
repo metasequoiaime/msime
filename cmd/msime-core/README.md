@@ -11,7 +11,7 @@ target/msime-core --socket "$TMPDIR/msime-$UID/core.sock" \
 
 Linux 的 Engine 使用 `.so`。socket 路径必须绝对且短于系统 `sun_path` 限制；调用方选取可信的临时根，服务只创建缺失的最后一级目录。macOS 的 `$TMPDIR` 必须已设置，Linux 可显式选择 `/run/user/<uid>/msime/core.sock`。目录须为当前用户拥有的 0700，socket 为 0600；已有共享目录会报错，不修改其权限。每个目录只容纳一个实例，`core.lock` 保留到后续启动复用。
 
-Android 使用 abstract socket 名称，例如 `msime-core-full`，不创建文件节点，也不接受路径分隔符。监听端和拨号端都通过 `SO_PEERCRED` 检查对端 UID，名称按 Linux `sun_path` 的 106 字节上限校验。Java `CoreClient` 使用同一名称连接，`:core` 的服务生命周期仍由 Android Service 管理。
+Android 使用 abstract socket 名称，例如 `msime-core-full`，不创建文件节点，也不接受路径分隔符。监听端和拨号端都通过 `SO_PEERCRED` 检查对端 UID，名称按 Linux `sun_path` 的 106 字节上限校验。Java `CoreClient` 使用同一名称连接，`:core` 的服务生命周期仍由 Android Service 管理。Android 的生产 c-shared 构建以 `msime_engine_static` 接入同目录的 `libmsime_engine.so`，`:core` 启动时把该库路径传入 Go service；不带这个构建标签时仍可生成无 Engine 的纯 Go service。
 
 `--socket`、`--host-options`、`--engine` 分别可用 `MSIME_CORE_SOCKET`、`MSIME_CLIENT_HOST_OPTIONS`、`MSIME_ENGINE_LIB` 传入。参数优先于环境；显式空的 host-options／engine 报错，不猜默认值。不指定 Engine 也能运行纯 Go 业务，但相应引擎操作不可用。`--edition` 可选择已有发行版 id。宿主路径应由包装器或安装包给出，不从当前工作目录推断。
 
@@ -25,7 +25,7 @@ NSGo 设置应用显式设置 `MSIME_CORE_SOCKET` 后直接连接服务，复用
 
 客户端最多 64 个待答请求和 64 条缓冲推送；服务端最多 32 个连接、每连接 16 个在途调用，普通请求和 `events.poll` 各有 32 个全局名额。请求限额返回 `core_busy`，推送或发送队列溢出会关闭连接。握手和写入有 5 秒超时。超大请求在发送前拒绝，超大应答返回 `core_response_too_large`。
 
-此入口尚未包含 Windows named pipe、systemd/socket activation、空闲退出、超大内容按路径交付或原生 IME 全量接线。Android 的 cgo Engine 注入仍未完成，当前 `:core` 只提供无引擎 Go service。不要据此移除旧平台宿主。决策与验证见[实施笔记](../../.agents/notes/implemented/architecture/2026-11-22-unix-core-ipc-go.md)。
+此入口尚未包含 Windows named pipe、systemd/socket activation、空闲退出、超大内容按路径交付或原生 IME 全量接线。Android 的 Engine 已能由 cgo 绑定注入 `core/svc`，输入会话仍由旧 JNI 提供，设备验收尚未完成。不要据此移除旧平台宿主。决策与验证见[实施笔记](../../.agents/notes/implemented/architecture/2026-11-22-unix-core-ipc-go.md)。
 
 ## 验证
 

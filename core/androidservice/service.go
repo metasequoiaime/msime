@@ -27,6 +27,12 @@ type Service struct {
 
 // Start 初始化 Android service，并开始接受 core-ipc/v1 连接。
 func Start(parent context.Context, socket string, getenv func(string) string) (*Service, error) {
+	return StartWithDeps(parent, socket, getenv, &svc.Deps{})
+}
+
+// StartWithDeps 初始化 Android service，并使用调用方提供的 Engine 与其他依赖。
+// deps 的 Network、Getenv 和 Now 由 service 填充，其他字段保持调用方注入的值。
+func StartWithDeps(parent context.Context, socket string, getenv func(string) string, deps *svc.Deps) (*Service, error) {
 	if parent == nil {
 		parent = context.Background()
 	}
@@ -35,6 +41,9 @@ func Start(parent context.Context, socket string, getenv func(string) string) (*
 	}
 	if getenv == nil {
 		getenv = os.Getenv
+	}
+	if deps == nil {
+		deps = &svc.Deps{}
 	}
 	listener, err := ipc.ListenUnix(socket)
 	if err != nil {
@@ -50,7 +59,9 @@ func Start(parent context.Context, socket string, getenv func(string) string) (*
 		return nil, errors.New("android core: invalid host configuration")
 	}
 	network := netx.NewService(netx.Options{})
-	core, err := svc.NewStandalone(&svc.Deps{Getenv: getenv, Network: network})
+	deps.Getenv = getenv
+	deps.Network = network
+	core, err := svc.NewStandalone(deps)
 	if err != nil {
 		_ = network.Close()
 		_ = listener.Close()

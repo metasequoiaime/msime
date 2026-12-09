@@ -15,9 +15,10 @@ final class GoCore {
     private static native byte[] nativeStart(byte[] request);
     private static native boolean nativeStop();
 
-    static JSONObject start(String socket) {
+    static JSONObject start(String socket, String engine) {
         try {
             JSONObject request = new JSONObject().put("socket", socket);
+            if (engine != null && !engine.isEmpty()) request.put("engine", engine);
             return result(nativeStart(request.toString().getBytes(StandardCharsets.UTF_8)));
         } catch (JSONException error) {
             throw new IllegalStateException("invalid Android core start request", error);

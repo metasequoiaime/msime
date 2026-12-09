@@ -62,7 +62,6 @@ pub mod zhuyin;
 
 pub use access::DictionaryAccess;
 pub use error::{EngineError, ErrorCode, Result};
-#[cfg(not(target_os = "android"))]
 pub use handwriting::handwriting_recognize;
 pub use handwriting::order_handwriting_candidates;
 pub use logging::{set_log_sink, LogSink};
@@ -125,7 +124,7 @@ pub use user_dictionary::replay::{replay as replay_user_dictionary, ReplayResult
 pub use user_dictionary::reset::{reset_learned_data, reset_learned_data_for};
 pub use user_dictionary::state::{
     dictionary_state_revision, stage_dictionary_state, stage_dictionary_state_for,
-    stream_dictionary_state, DictionaryStateRecord, DictionaryStateMerge, DEFAULT_MAXIMUM_RECORDS,
+    stream_dictionary_state, DictionaryStateMerge, DictionaryStateRecord, DEFAULT_MAXIMUM_RECORDS,
 };
 pub fn merge_dictionary_state_paths(
     paths: &RuntimePaths,
