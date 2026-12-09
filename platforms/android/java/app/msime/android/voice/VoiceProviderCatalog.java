@@ -1,5 +1,7 @@
 package app.msime.android;
 
+import android.content.Context;
+import app.msime.android.core.CoreClientCalls;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -32,11 +34,13 @@ public final class VoiceProviderCatalog {
         this.defaultDoubaoEndpoint = defaultDoubaoEndpoint;
     }
 
-    /** 纯计算 JNI；失败快照不提供猜测的服务或接口，不改当前配置。 */
-    public static VoiceProviderCatalog read() {
+    /** 纯计算 Go Core；失败快照不提供猜测的服务或接口，不改当前配置。 */
+    public static VoiceProviderCatalog read(Context context) {
         try {
-            return parse(NativeClient.voiceProviderCatalog());
-        } catch (JSONException | IllegalArgumentException | LinkageError error) {
+            String raw = CoreClientCalls.voiceProviderCatalog(context);
+            if (!CoreClientCalls.isEnvelope(raw)) raw = NativeClient.voiceProviderCatalog();
+            return parse(raw);
+        } catch (Exception | LinkageError error) {
             return unavailable();
         }
     }

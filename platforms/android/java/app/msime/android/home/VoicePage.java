@@ -161,7 +161,7 @@ public final class VoicePage extends ReloadingDetailPage {
             DoubaoAsrPolicy.PROVIDER.equals(InputViewValuePolicy.textOr(preferences.optJSONObject("voice_input"),
                 "asr_provider", "")), runtimeReady, runtime, configuration.provider(),
             models, modelsError, configuration.polish() != null,
-            VoiceRecognitionActivity.available(context), VoiceProviderCatalog.read());
+            VoiceRecognitionActivity.available(context), VoiceProviderCatalog.read(context));
     }
 
     /** 安装包自带语音运行库：按名字能载入。没带时载入失败，按需下载的资源包补上它。 */

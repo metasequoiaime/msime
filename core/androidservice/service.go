@@ -1,0 +1,81 @@
+// Package androidservice 持有 Android :core 进程里的 Go service。
+package androidservice
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"os"
+	"sync"
+
+	"msime/core/ipc"
+	"msime/core/netx"
+	"msime/core/svc"
+	"msime/core/wire"
+)
+
+// Service 是一个进程范围内的 Go Core 及其 abstract 本地 socket。
+type Service struct {
+	cancel context.CancelFunc
+	done   chan error
+	core   *wire.Core
+
+	waitOnce  sync.Once
+	closeOnce sync.Once
+	err       error
+}
+
+// Start 初始化 Android service，并开始接受 core-ipc/v1 连接。
+func Start(parent context.Context, socket string, getenv func(string) string) (*Service, error) {
+	if parent == nil {
+		parent = context.Background()
+	}
+	if socket == "" {
+		return nil, errors.New("android core: socket name is empty")
+	}
+	if getenv == nil {
+		getenv = os.Getenv
+	}
+	listener, err := ipc.ListenUnix(socket)
+	if err != nil {
+		return nil, err
+	}
+	request, _ := json.Marshal(map[string]string{"platform": "android"})
+	initialized, err := wire.ParseEnvelope(svc.Init(request))
+	if err != nil || !initialized.OK {
+		_ = listener.Close()
+		if err != nil {
+			return nil, err
+		}
+		return nil, errors.New("android core: invalid host configuration")
+	}
+	network := netx.NewService(netx.Options{})
+	core, err := svc.NewStandalone(&svc.Deps{Getenv: getenv, Network: network})
+	if err != nil {
+		_ = network.Close()
+		_ = listener.Close()
+		return nil, err
+	}
+	ctx, cancel := context.WithCancel(parent)
+	service := &Service{cancel: cancel, done: make(chan error, 1), core: core}
+	go func() {
+		service.done <- ipc.Serve(ctx, listener, core)
+	}()
+	return service, nil
+}
+
+// Wait 等待监听器停止，并返回监听器错误。
+func (service *Service) Wait() error {
+	service.waitOnce.Do(func() { service.err = <-service.done })
+	return service.err
+}
+
+// Close 停止监听器并关闭 service 的 wire Core。
+func (service *Service) Close() error {
+	service.closeOnce.Do(func() {
+		service.cancel()
+		_ = service.Wait()
+		_ = service.core.Close()
+	})
+	return service.err
+}

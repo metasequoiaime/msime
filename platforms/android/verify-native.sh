@@ -17,7 +17,7 @@ case "$abi" in
 esac
 # The two speech runtime libraries are prebuilt upstream (pinned in resources/voice-runtime.lock.json) and link libc++ statically; they are held to the same architecture and 16KB alignment, with an allowlist that adds only what sherpa-onnx itself needs.
 # 三个宿主库必须在；语音运行库在 build-native.sh --omit-voice-runtime 时不在目录里（改由资源包 voice-runtime 下载），在的时候照样逐项检查。两个库要么都在要么都不在：libsherpa-onnx-c-api.so 按 soname 依赖 libonnxruntime.so，只带一个时本地识别必然加载失败。
-libraries=(libmsime_host_api.so libmsime_android.so libc++_shared.so)
+libraries=(libmsime_host_api.so libmsime_android.so libmsime_core.so libc++_shared.so)
 runtime_present=()
 for name in libsherpa-onnx-c-api.so libonnxruntime.so; do
   if [[ -e "$library_dir/$name" ]]; then runtime_present+=("$name"); fi
@@ -85,6 +85,11 @@ for method in textTrackpadOptionsRaw worldClockRaw aiProviderCatalogRaw aiProvid
 done
 # 注入的会话存储的回调可能在 Rust 自己起的线程上发生，要经 JNI_OnLoad 记下的 JavaVM 取 env；没有导出它时 ART 不会调用，回调一律按失败返回。
 grep -Eq "GLOBAL +DEFAULT +[0-9]+ +JNI_OnLoad$" <<< "$symbols" || { echo "Missing JNI export: JNI_OnLoad" >&2; exit 1; }
+core_symbols=$("$readelf_tool" --dyn-syms --wide "$library_dir/libmsime_core.so")
+for method in Java_app_msime_android_core_GoCore_nativeStart Java_app_msime_android_core_GoCore_nativeStop; do
+  grep -Eq "GLOBAL +DEFAULT +[0-9]+ +${method}$" <<< "$core_symbols" || { echo "Missing Go Core JNI export: $method" >&2; exit 1; }
+done
+echo "libmsime_core.so: Go Core JNI exports passed"
 nm_tool="${readelf_tool%/llvm-readelf}/llvm-nm"
 [[ -x "$nm_tool" ]] || { echo "llvm-nm is required beside llvm-readelf" >&2; exit 1; }
 host_symbols=$("$nm_tool" -C --defined-only "$library_dir/libmsime_host_api.so")

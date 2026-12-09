@@ -14,7 +14,9 @@ import app.msime.android.MSIMEInputService;
 import app.msime.android.NativeClient;
 import app.msime.android.TranslationServiceSettingsPolicy;
 import app.msime.android.TranslationServiceSettingsPolicy.Choice;
+import app.msime.android.core.CoreClientCalls;
 import app.msime.android.core.InputViewValuePolicy;
+import java.io.IOException;
 import java.util.function.Function;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -64,7 +66,14 @@ public final class TranslationServicePage extends ReloadingDetailPage {
         boolean buildable = false;
         try {
             if (!endpoint.isEmpty()) {
-                JSONObject value = envelope(NativeClient.translationEndpointIssue(endpoint));
+                String response;
+                try {
+                    response = CoreClientCalls.translationEndpointIssue(context, endpoint);
+                    if (!CoreClientCalls.isEnvelope(response)) response = NativeClient.translationEndpointIssue(endpoint);
+                } catch (IOException | RuntimeException | LinkageError coreUnavailable) {
+                    response = NativeClient.translationEndpointIssue(endpoint);
+                }
+                JSONObject value = envelope(response);
                 issue = value == null ? "" : JsonPolicy.strictStringOrEmpty(value.opt("issue"));
             }
             JSONObject custom = preferences.optJSONObject("custom_translation");

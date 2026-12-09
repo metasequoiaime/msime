@@ -38,6 +38,7 @@ import app.msime.android.ResourcePackService;
 import app.msime.android.ResourcePacks;
 import app.msime.android.SchemePreferences;
 import app.msime.android.core.InputViewValuePolicy;
+import app.msime.android.core.CoreBinding;
 import app.msime.android.policy.HostOptionsPolicy;
 import app.msime.android.core.Telemetry;
 import app.msime.android.R;
@@ -60,6 +61,7 @@ import com.google.android.material.bottomnavigation.BottomNavigationView;
  * <p>本 Activity 是 exported 的：{@link HostDeepLink} 形式的 Intent 在 `onCreate`（首次创建时）和 `onNewIntent` 里解析，页面只按 `PageId` 的枚举名映射，不认识的忽略，参数只影响导航。
  */
 public final class HomeActivity extends AppCompatActivity {
+    private CoreBinding coreBinding;
     private static final String STATE_TAB = "home-tab";
     /** Set while a first-launch splash is on screen, so that a rotation mid-splash still hands over to onboarding. */
     private static final String STATE_ONBOARDING_AFTER_INTRO = "home-onboarding-after-intro";
@@ -116,6 +118,8 @@ public final class HomeActivity extends AppCompatActivity {
         String cached = AppThemeController.cachedSeason(this);
         if (cached != null) drawnSeason = cached;
         super.onCreate(state);
+        coreBinding = new CoreBinding(this);
+        coreBinding.start();
         // 「防止截屏」（#10098）：窗口显示前按本地设置加上 FLAG_SECURE。
         ScreenCaptureProtection.apply(this);
         Telemetry.start(this);
@@ -530,6 +534,7 @@ public final class HomeActivity extends AppCompatActivity {
     @Override protected void onDestroy() {
         FirstRunPreparation.stopObserving(dictionaryPreparation);
         stopBreath();
+        if (coreBinding != null) coreBinding.close();
         themeWorker.shutdownNow();
         super.onDestroy();
     }

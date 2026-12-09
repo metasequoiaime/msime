@@ -54,7 +54,7 @@ type initAnswer struct {
 	SettingsHost int    `json:"settings_host"`
 }
 
-// compiledPlatform is the platform this program was built for; Init refuses any other (lib.rs:89-100). Only the desktop has a settings host.
+// compiledPlatform is the platform this program was built for; Init refuses any other (lib.rs:89-100).
 func compiledPlatform() (hostplatform.Platform, bool) {
 	switch runtime.GOOS {
 	case "darwin":
@@ -63,6 +63,8 @@ func compiledPlatform() (hostplatform.Platform, bool) {
 		return hostplatform.Windows, true
 	case "linux":
 		return hostplatform.Linux, true
+	case "android":
+		return hostplatform.Android, true
 	}
 	return 0, false
 }

@@ -10,6 +10,7 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import app.msime.android.core.CoreClientCalls;
 import java.text.Collator;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -161,7 +162,14 @@ public final class WorldClockCityActivity extends Activity {
             try {
                 JSONObject action = new JSONObject().put("operation", "add").put("id", id);
                 JSONObject request = new JSONObject().put("directory", directory).put("action", action);
-                JSONObject response = new JSONObject(NativeClient.worldClock(request.toString()));
+                String raw;
+                try {
+                    raw = CoreClientCalls.worldClock(this, request.toString());
+                    if (!CoreClientCalls.isEnvelope(raw)) raw = NativeClient.worldClock(request.toString());
+                } catch (Exception | LinkageError coreUnavailable) {
+                    raw = NativeClient.worldClock(request.toString());
+                }
+                JSONObject response = new JSONObject(raw);
                 error = response.optBoolean("ok") ? "" : response.optString("error", "world_clock_io");
             } catch (JSONException | RuntimeException | LinkageError unavailable) { }
             String failure = error;

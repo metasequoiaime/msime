@@ -22,7 +22,7 @@ import app.msime.android.ResourcePackService;
 import app.msime.android.ResourcePacks;
 import app.msime.android.SchemePreferences;
 import app.msime.android.policy.HostOptionsPolicy;
-import app.msime.android.core.InputViewValuePolicy;
+import app.msime.android.core.CoreClientCalls;
 import app.msime.android.core.InputViewValuePolicy;
 import java.io.IOException;
 import java.io.InputStream;
@@ -180,7 +180,7 @@ public final class TypingPage extends ReloadingDetailPage {
         for (String[] entry : TARGET_LANGUAGES) targets.add(entry[0]);
         return new State(preferences, AndroidLocalSettings.load(context), HostStore.languageDictionaries(context), Set.copyOf(packs),
             Map.copyOf(resourcePacks), Set.copyOf(CandidateTranslationPolicy.offlineTargets(targets, resources)),
-            helpcodeSchemas(), helpcodePacks(context));
+            helpcodeSchemas(context), helpcodePacks(context));
     }
 
     /** 已导入的辅助码表：`msime_client_plugins` 的 `catalog` 里 `kind = "helpcode"` 的包。读不出来时为空，方案列表照样列出内置方案。 */
@@ -215,11 +215,16 @@ public final class TypingPage extends ReloadingDetailPage {
     }
 
     /** host capabilities 的 `helpcode_schemas`（字符串 id，或 `{id|schema, name|title}`）；没有或读不懂时是内置列表。 */
-    private static List<String[]> helpcodeSchemas() {
+    private static List<String[]> helpcodeSchemas(Context context) {
         // catch 和返回都要用到它，所以声明在 try 外面；读到列表后再按它的长度预留容量。
         List<String[]> schemas = new ArrayList<>(HELPCODE_DEFAULTS.length);
         try {
-            JSONObject root = new JSONObject(NativeClient.hostCapabilities("android"));
+            JSONObject root;
+            try {
+                root = new JSONObject(CoreClientCalls.hostCapabilities(context));
+            } catch (Exception coreUnavailable) {
+                root = new JSONObject(NativeClient.hostCapabilities("android"));
+            }
             JSONObject value = JsonPolicy.objectValue(root);
             JSONArray listed = value == null ? null : value.optJSONArray("helpcode_schemas");
             if (listed != null) schemas = new ArrayList<>(listed.length());

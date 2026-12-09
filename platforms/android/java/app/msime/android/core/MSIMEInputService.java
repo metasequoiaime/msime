@@ -5,6 +5,7 @@ import app.msime.android.LayoutPolicy;
 
 import android.inputmethodservice.InputMethodService;
 import app.msime.android.core.Telemetry;
+import app.msime.android.core.CoreBinding;
 import app.msime.android.core.InputViewValuePolicy;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
@@ -87,6 +88,7 @@ import org.json.JSONObject;
 
 /** Preview system host. No algorithms, pagination state or persistent input logs live here. */
 public final class MSIMEInputService extends InputMethodService {
+    private CoreBinding coreBinding;
     private static final int STANDARD_TOUCH_LAYOUT = 0;
     static final int QUANPIN_NINE_KEY_LAYOUT = 1;
     static final int JAPANESE_NINE_KEY_LAYOUT = 2;
@@ -2164,6 +2166,8 @@ public final class MSIMEInputService extends InputMethodService {
             theme = getResources().getIdentifier("Theme.MSIME.InputMethod", "style", "app.msime.android");
         if (theme != 0) setTheme(theme);
         super.onCreate();
+        coreBinding = new CoreBinding(this);
+        coreBinding.start();
         getContentResolver().registerContentObserver(
             Settings.Secure.getUriFor(Settings.Secure.DEFAULT_INPUT_METHOD), false, inputMethodWatcher);
         if (Build.VERSION.SDK_INT >= 30) inlineAutofill = new ImeInlineAutofill(this);
@@ -2457,6 +2461,7 @@ public final class MSIMEInputService extends InputMethodService {
     }
 
     @Override public void onDestroy() {
+        if (coreBinding != null) coreBinding.close();
         if (readAloudSpeaker != null) readAloudSpeaker.shutdown();
         if (imeOcr != null) imeOcr.destroy();
         operationNotice.cancel();

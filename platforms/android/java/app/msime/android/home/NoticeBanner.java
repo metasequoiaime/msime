@@ -15,6 +15,7 @@ import app.msime.android.JsonPolicy;
 import app.msime.android.R;
 import app.msime.android.TextPolicy;
 import app.msime.android.ViewPolicy;
+import app.msime.android.core.CoreClientCalls;
 import io.noties.markwon.AbstractMarkwonPlugin;
 import io.noties.markwon.Markwon;
 import io.noties.markwon.MarkwonConfiguration;
@@ -49,7 +50,14 @@ final class NoticeBanner {
                 .put("directory", directory(context))
                 .put("platform", "android")
                 .put("channel", "app");
-            JSONObject root = new JSONObject(NativeClient.notices(request.toString()));
+            String raw;
+            try {
+                raw = CoreClientCalls.call(context, "notices", request.toString());
+                if (!CoreClientCalls.isEnvelope(raw)) raw = NativeClient.notices(request.toString());
+            } catch (Exception | LinkageError coreUnavailable) {
+                raw = NativeClient.notices(request.toString());
+            }
+            JSONObject root = new JSONObject(raw);
             JSONObject value = JsonPolicy.objectValue(root);
             JSONArray items = value == null ? null : value.optJSONArray("items");
             List<Notice> notices = new ArrayList<>(items == null ? 0 : items.length());
@@ -98,7 +106,14 @@ final class NoticeBanner {
     private static Boolean dismiss(Context context, String id) {
         try {
             JSONObject request = new JSONObject().put("directory", directory(context)).put("id", id);
-            JSONObject response = new JSONObject(NativeClient.noticeDismiss(request.toString()));
+            String raw;
+            try {
+                raw = CoreClientCalls.call(context, "notice_dismiss", request.toString());
+                if (!CoreClientCalls.isEnvelope(raw)) raw = NativeClient.noticeDismiss(request.toString());
+            } catch (Exception | LinkageError coreUnavailable) {
+                raw = NativeClient.noticeDismiss(request.toString());
+            }
+            JSONObject response = new JSONObject(raw);
             return JsonPolicy.strictTrue(response.opt("ok"));
         } catch (Exception | LinkageError error) {
             android.util.Log.i("MSIMENotices", "Dismissal not saved", error);

@@ -14,6 +14,7 @@ import app.msime.android.SyncSwitch;
 import app.msime.android.TypingStatisticsDocument;
 import app.msime.android.TypingStatisticsModel;
 import app.msime.android.policy.HostOptionsPolicy;
+import app.msime.android.core.CoreClientCalls;
 import app.msime.android.core.InputViewValuePolicy;
 import java.io.File;
 import java.nio.file.Paths;
@@ -77,7 +78,14 @@ public final class HostStore {
     @Nullable public static JSONObject loadPreferences(Context context) {
         String directory = directory(context);
         if (directory.isEmpty()) return null;
-        return value(call(() -> NativeClient.loadPreferences(directory)));
+        String response;
+        try {
+            response = CoreClientCalls.loadPreferences(context, directory);
+            if (!CoreClientCalls.isEnvelope(response)) response = NativeClient.loadPreferences(directory);
+        } catch (Exception | LinkageError coreUnavailable) {
+            response = NativeClient.loadPreferences(directory);
+        }
+        return value(response);
     }
 
     /**
@@ -100,7 +108,14 @@ public final class HostStore {
         } catch (JSONException error) {
             return null;
         }
-        JSONObject saved = value(call(() -> NativeClient.savePreferences(directory, revision, document)));
+        String response;
+        try {
+            response = CoreClientCalls.savePreferences(context, directory, revision, document);
+            if (!CoreClientCalls.isEnvelope(response)) response = NativeClient.savePreferences(directory, revision, document);
+        } catch (Exception | LinkageError coreUnavailable) {
+            response = NativeClient.savePreferences(directory, revision, document);
+        }
+        JSONObject saved = value(response);
         // Every user write marks settings dirty here, so no caller can forget it and lose the edit to the next cloud download. Cloud downloads go through NativeClient.accountSettingsApply, not this method, so they never mark themselves dirty.
         if (saved != null) SyncSignals.markDirty(context, SyncSwitch.SETTINGS);
         return saved;

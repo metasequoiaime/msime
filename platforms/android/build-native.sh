@@ -11,8 +11,8 @@ case "${2:-}" in
   *) echo "usage: build-native.sh [arm64-v8a|x86_64] [--omit-voice-runtime]" >&2; exit 1 ;;
 esac
 case "$abi" in
-  arm64-v8a) rust_target=aarch64-linux-android; compiler_target=aarch64-linux-android; triplet=arm64-msime-android; cargo_linker=CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER ;;
-  x86_64) rust_target=x86_64-linux-android; compiler_target=x86_64-linux-android; triplet=x64-msime-android; cargo_linker=CARGO_TARGET_X86_64_LINUX_ANDROID_LINKER ;;
+  arm64-v8a) rust_target=aarch64-linux-android; compiler_target=aarch64-linux-android; triplet=arm64-msime-android; cargo_linker=CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER; go_arch=arm64 ;;
+  x86_64) rust_target=x86_64-linux-android; compiler_target=x86_64-linux-android; triplet=x64-msime-android; cargo_linker=CARGO_TARGET_X86_64_LINUX_ANDROID_LINKER; go_arch=amd64 ;;
   *) echo "Supported ABIs: arm64-v8a, x86_64" >&2; exit 1 ;;
 esac
 android_sdk=${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}
@@ -36,6 +36,14 @@ compiler="$toolchain/bin/${compiler_target}28-clang"
 output="$repo_root/target/android/jniLibs/$abi"
 rm -rf "$output"
 mkdir -p "$output"
+# :core 以 c-shared JNI 库加载纯 Go service。这里有意不链接 Engine，Engine 的 cgo 所有者
+# 在 Android :core 的后续接线切片中加入。
+GOTOOLCHAIN=local GOOS=android GOARCH="$go_arch" CGO_ENABLED=1 CC="$compiler" CXX="$compiler++" \
+  CGO_LDFLAGS="-Wl,-z,max-page-size=16384" \
+  go build -trimpath -buildmode=c-shared \
+    -ldflags "-extldflags=-Wl,-z,max-page-size=16384 -extldflags=-Wl,-soname,libmsime_core.so" \
+    -o "$output/libmsime_core.so" ./cmd/msime-core-android
+rm -f "$output/libmsime_core.h"
 # 真正构建该 ABI 时必须运行身份和源码行回归，工具缺失不能作为跳过。
 MSIME_ANDROID_NDK="$ndk" python3 scripts/test-android-crash-symbols.py --require-tools --target "$rust_target"
 # vcpkg provides only nlohmann-json, which shared/voice/LocalAsr.cpp includes. Manifest installs reconcile their root, so the ABIs are kept apart and one build cannot uninstall the other ABI's copy.

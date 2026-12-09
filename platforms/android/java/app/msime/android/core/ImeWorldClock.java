@@ -6,6 +6,7 @@ import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.PopupMenu;
 import android.widget.TextView;
+import app.msime.android.core.CoreClientCalls;
 import java.util.ArrayDeque;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -112,7 +113,14 @@ final class ImeWorldClock {
                 Object value = null;
                 String failure = "";
                 try {
-                    JSONObject response = new JSONObject(NativeClient.worldClock(request.toString()));
+                    String raw;
+                    try {
+                        raw = CoreClientCalls.worldClock(s, request.toString());
+                        if (!CoreClientCalls.isEnvelope(raw)) raw = NativeClient.worldClock(request.toString());
+                    } catch (Exception | LinkageError coreUnavailable) {
+                        raw = NativeClient.worldClock(request.toString());
+                    }
+                    JSONObject response = new JSONObject(raw);
                     if (response.optBoolean("ok")) value = response.get("value");
                     else failure = response.optString("error", "world_clock_io");
                 } catch (JSONException | RuntimeException | LinkageError unavailable) { failure = "world_clock_io"; }

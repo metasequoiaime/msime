@@ -11,6 +11,7 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.Nullable;
 import app.msime.android.JsonPolicy;
 import app.msime.android.NativeClient;
+import app.msime.android.core.CoreClientCalls;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -125,7 +126,14 @@ public final class ContactsPage extends ReloadingDetailPage {
     private static JSONObject request(Context context, JSONObject action) throws JSONException {
         JSONObject request = new JSONObject().put("state_root", HostStore.directory(context))
             .put("sound_packs", JSONObject.NULL).put("action", action);
-        return new JSONObject(NativeClient.plugins(request.toString()));
+        String encoded = request.toString();
+        try {
+            JSONObject response = new JSONObject(CoreClientCalls.call(context, "plugins", encoded));
+            if (CoreClientCalls.isEnvelope(response.toString())) return response;
+        } catch (Exception | LinkageError coreUnavailable) {
+            // Go Core 不可用时保留现有 JNI 路径，继续完成本地存储操作。
+        }
+        return new JSONObject(NativeClient.plugins(encoded));
     }
 
     private void showMessage(String text) {

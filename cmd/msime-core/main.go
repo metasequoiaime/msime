@@ -1,3 +1,5 @@
+//go:build !android
+
 // Command msime-core 在当前用户的本机端点提供独立 Go 服务，不启动 Rust dispatcher。
 package main
 
