@@ -10,18 +10,22 @@ import (
 	"time"
 
 	"msime/core/account"
+	"msime/core/base/sjson"
+	"msime/core/cloudsync"
 	"msime/core/netx"
 	"msime/core/wire"
 	"uuid"
 )
 
 type cloudSyncNativeFake struct {
-	answer []byte
-	calls  int
+	answer  []byte
+	calls   int
+	request []byte
 }
 
-func (f *cloudSyncNativeFake) CloudSync([]byte) ([]byte, error) {
+func (f *cloudSyncNativeFake) CloudSync(request []byte) ([]byte, error) {
 	f.calls++
+	f.request = append([]byte(nil), request...)
 	return f.answer, nil
 }
 
@@ -41,6 +45,136 @@ func TestCloudSyncRunAndCommitUseNativeBoundary(t *testing.T) {
 	}
 }
 
+func TestCloudSyncGateStateSkipsBeforeNativeRun(t *testing.T) {
+	now := uint64(1_700_000_000_000)
+	status := map[string]any{
+		"account_id":      "account-synthetic",
+		"enabled":         true,
+		"last_attempt_ms": now - cloudsync.ThrottleMillis + 1,
+		"sections": map[string]any{
+			"settings": map[string]any{"dirty": false, "cleared": false},
+		},
+	}
+	state := cloudSyncGateState(status, now)
+	if allowed, reason := cloudsync.Gate(state, now, "active", false, []string{"settings"}); allowed || reason != cloudsync.SkipThrottled {
+		t.Fatalf("gate = %v, %q", allowed, reason)
+	}
+	sections := cloudSyncGateSections(map[string]bool{"settings": true, "skins_library": true, "phrases": true, "dictionary": true})
+	if len(sections) != 4 || sections[1] != "skins" {
+		t.Fatalf("sections = %#v", sections)
+	}
+}
+
+func TestCloudSyncNativeRunReceivesGoLease(t *testing.T) {
+	now := time.UnixMilli(1_700_000_000_000)
+	userID := "synthetic-user"
+	directory := t.TempDir()
+	sessionID := uuid.MustParse("33333333-3333-4333-8333-333333333333")
+	storage := account.NewFileSessionStorage(directory, account.NativeLayout)
+	if err := storage.Save(account.SavedSession{
+		SessionID:       &sessionID,
+		ExpiresAtUnixMS: uint64(now.Add(time.Hour).UnixMilli()),
+		Tokens: account.Tokens{
+			AccessToken:  strings.Repeat("a", 64),
+			RefreshToken: strings.Repeat("b", 64),
+			TokenType:    "Bearer",
+			ExpiresIn:    900,
+			User:         account.User{ID: userID},
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	stateDirectory := t.TempDir()
+	if _, err := cloudsync.SetEnabled(stateDirectory, &userID, true, now); err != nil {
+		t.Fatal(err)
+	}
+	fake := &cloudSyncNativeFake{answer: []byte(`{"ok":true,"value":{"native":true}}`)}
+	request := []byte(`{"directory":"` + directory + `","state_directory":"` + stateDirectory + `","action":{"operation":"run","trigger":"manual","capabilities":{"settings":true,"phrases":false,"dictionary":false}}}`)
+	answer := cloudSync(&Request{Ctx: context.Background(), Method: "cloud_sync", Params: request}, &Deps{CloudSyncEngine: fake, Now: func() time.Time { return now }})
+	if string(answer) != string(fake.answer) || fake.calls != 1 {
+		t.Fatalf("answer=%s calls=%d", answer, fake.calls)
+	}
+	var envelope map[string]any
+	if err := sjson.Unmarshal(fake.request, &envelope); err != nil {
+		t.Fatal(err)
+	}
+	action, _ := envelope["action"].(map[string]any)
+	leaseID, _ := action["go_lease_id"].(string)
+	if leaseID == "" {
+		t.Fatalf("native action has no Go lease: %#v", action)
+	}
+	status, err := cloudsync.Status(stateDirectory, &userID, now)
+	if err != nil || status["running"] != true {
+		t.Fatalf("status=%#v err=%v", status, err)
+	}
+}
+
+func TestCloudSyncRunDisabledSkipsWithoutNativeEngine(t *testing.T) {
+	runtime := &hostSessionStoreRustFake{}
+	backend, locks, err := newSessionStoreBackend(context.Background(), runtime, 7)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store := account.NewHostSessionStorage(backend, account.AccountSlot, locks)
+	userID := "synthetic-user"
+	sessionID := uuid.MustParse("11111111-1111-4111-8111-111111111111")
+	if err := store.Save(account.SavedSession{SessionID: &sessionID, ExpiresAtUnixMS: uint64(time.Now().Add(time.Hour).UnixMilli()), Tokens: account.Tokens{AccessToken: strings.Repeat("a", 64), RefreshToken: strings.Repeat("b", 64), TokenType: "Bearer", ExpiresIn: 900, User: account.User{ID: userID}}}); err != nil {
+		t.Fatal(err)
+	}
+	stateDirectory := t.TempDir()
+	if _, err := cloudsync.SetEnabled(stateDirectory, &userID, false, time.UnixMilli(1_700_000_000_000)); err != nil {
+		t.Fatal(err)
+	}
+	params := []byte(`{"session_store":7,"state_directory":"` + stateDirectory + `","action":{"operation":"run","trigger":"manual","capabilities":{"settings":true}}}`)
+	answer := cloudSync(&Request{Ctx: context.Background(), Method: "cloud_sync", Params: params}, &Deps{SessionStoreEngine: runtime, Now: func() time.Time { return time.UnixMilli(1_700_000_000_000) }})
+	if !bytes.Contains(answer, []byte(`"outcome":"skipped"`)) || !bytes.Contains(answer, []byte(`"reason":"disabled"`)) || bytes.Contains(answer, []byte(`account_unavailable`)) {
+		t.Fatalf("answer=%s", answer)
+	}
+}
+
+func TestCloudSyncCommitUsesGoPendingWithoutNativeEngine(t *testing.T) {
+	runtime := &hostSessionStoreRustFake{}
+	backend, locks, err := newSessionStoreBackend(context.Background(), runtime, 7)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store := account.NewHostSessionStorage(backend, account.AccountSlot, locks)
+	userID := "synthetic-user"
+	sessionID := uuid.MustParse("22222222-2222-4222-8222-222222222222")
+	if err := store.Save(account.SavedSession{SessionID: &sessionID, ExpiresAtUnixMS: uint64(time.Now().Add(time.Hour).UnixMilli()), Tokens: account.Tokens{AccessToken: strings.Repeat("a", 64), RefreshToken: strings.Repeat("b", 64), TokenType: "Bearer", ExpiresIn: 900, User: account.User{ID: userID}}}); err != nil {
+		t.Fatal(err)
+	}
+	stateDirectory := t.TempDir()
+	cloudDir := filepath.Join(stateDirectory, "cloud-sync")
+	if err := os.MkdirAll(cloudDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	write := func(name string, value any) {
+		data, marshalErr := sjson.Marshal(value)
+		if marshalErr != nil {
+			t.Fatal(marshalErr)
+		}
+		if writeErr := os.WriteFile(filepath.Join(cloudDir, name), data, 0o600); writeErr != nil {
+			t.Fatal(writeErr)
+		}
+	}
+	write("state.json", map[string]any{
+		"version": uint64(2), "enabled": true, "account_id": userID, "state_version": uint64(1),
+		"sections": map[string]any{"settings": map[string]any{}},
+		"run":      map[string]any{"id": "synthetic-run", "user_id": userID, "state_version": uint64(1)},
+	})
+	write("pending.json", map[string]any{
+		"run_id":   "synthetic-run",
+		"progress": map[string]any{"synced": true, "sections": map[string]any{}},
+	})
+	sessionStore := uint64(7)
+	request := &cloudSyncRequest{SessionStore: &sessionStore, StateDirectory: stateDirectory, Action: cloudSyncAction{Operation: "commit", RunID: "synthetic-run"}}
+	answer, handled := cloudSyncCommitPending(&Request{Ctx: context.Background()}, request, &Deps{SessionStoreEngine: runtime, Now: func() time.Time { return time.UnixMilli(1_700_000_000_000) }})
+	if !handled || !bytes.Contains(answer, []byte(`"last_synced_ms":1700000000000`)) {
+		t.Fatalf("handled=%v answer=%s", handled, answer)
+	}
+}
+
 func TestCloudSyncRunEnvelopeKeepsNativeFields(t *testing.T) {
 	fake := &cloudSyncNativeFake{answer: []byte(`{"ok":true,"value":{"native":true}}`)}
 	request := []byte(`{"state_directory":"/synthetic/state","preferences_directory":"/synthetic/preferences","options":{"preferences_directory":"/synthetic/preferences"},"snapshot_queue_directory":"/synthetic/queue","action":{"operation":"run","trigger":"manual","capabilities":{}}}`)
@@ -56,6 +190,9 @@ func TestCloudSyncNativeActionRejectsUnknownOrMissingFields(t *testing.T) {
 		`{"state_directory":"/synthetic/state","action":{"operation":"run","trigger":"manual","capabilities":{},"unexpected":true}}`,
 		`{"state_directory":"/synthetic/state","action":{"operation":"run","trigger":"manual"}}`,
 		`{"state_directory":"/synthetic/state","action":{"operation":"run","trigger":"unknown","capabilities":{}}}`,
+		`{"state_directory":"/synthetic/state","action":{"operation":"run","trigger":"manual","capabilities":{"settings":"yes"}}}`,
+		`{"state_directory":"/synthetic/state","action":{"operation":"run","trigger":"manual","capabilities":{},"host_inputs":{"unexpected":true}}}`,
+		`{"state_directory":"/synthetic/state","action":{"operation":"run","trigger":"manual","capabilities":{},"host_inputs":{"excluded_phrase_texts":[7]}}}`,
 		`{"state_directory":"/synthetic/state","action":{"operation":"run","trigger":"manual","choice":"disable","capabilities":{}}}`,
 		`{"state_directory":"/synthetic/state","action":{"operation":"commit","host_results":{}}}`,
 		`{"state_directory":"/synthetic/state","action":{"operation":"commit","run_id":""}}`,
@@ -224,7 +361,7 @@ func TestCloudSyncRunWithoutEngineStaysInGoBoundary(t *testing.T) {
 	c := wire.New(wire.Options{})
 	defer c.Close()
 	cloudSyncRegister(c, &Deps{Rust: fallback, SessionStoreEngine: fallback})
-	raw, err := c.Call(context.Background(), "cloud_sync", []byte(`{"directory":"/synthetic/current","legacy_directory":"/synthetic/legacy","state_directory":"/synthetic/state","action":{"operation":"run","trigger":"manual","capabilities":{"settings":true,"skins":false,"phrases":false,"dictionary":false}}}`))
+	raw, err := c.Call(context.Background(), "cloud_sync", []byte(`{"directory":"/synthetic/current","legacy_directory":"/synthetic/legacy","state_directory":"/synthetic/state","action":{"operation":"run","trigger":"manual","capabilities":{"settings":true,"skins_library":false,"phrases":false,"dictionary":false}}}`))
 	if err != nil || string(raw) != `{"error":"account_unavailable","ok":false}` || fallback.called {
 		t.Fatalf("response=%s err=%v rust=%v", raw, err, fallback.called)
 	}

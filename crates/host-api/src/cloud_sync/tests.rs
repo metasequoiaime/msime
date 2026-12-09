@@ -620,6 +620,7 @@ impl Fixture {
                 excluded_phrase_texts: Vec::new(),
             },
             now,
+            None,
         )
         .unwrap()
     }
@@ -642,6 +643,43 @@ fn settings_and_phrases() -> Capabilities {
         phrases: true,
         ..Capabilities::default()
     }
+}
+
+#[test]
+fn a_go_owned_lease_is_reused_without_a_second_begin() {
+    let fixture = Fixture::new();
+    fixture.enable();
+    fixture
+        .store
+        .update(|state| {
+            state.last_attempt_ms = Some(NOW);
+            state.bump();
+            state.run = Some(RunLease {
+                id: "go-lease".into(),
+                user_id: USER.into(),
+                state_version: state.state_version,
+                started_ms: NOW,
+                choice: None,
+            });
+        })
+        .unwrap();
+    let result = run(
+        &fixture.session,
+        &fixture.store,
+        &fixture.local,
+        RunRequest {
+            trigger: Trigger::Manual,
+            choice: None,
+            capabilities: settings_and_phrases(),
+            settings_locked: false,
+            excluded_phrase_texts: Vec::new(),
+        },
+        NOW,
+        Some("go-lease"),
+    )
+    .unwrap();
+    assert_eq!(result["outcome"], "done", "{result}");
+    assert!(fixture.state().run.is_none());
 }
 
 fn string(value: &str) -> AccountPreferenceValue {
@@ -2897,6 +2935,7 @@ fn a_harmony_upload_keeps_the_scheme_and_layout_it_left_out() {
             &local,
             settings_only(),
             NOW,
+            None,
         )
         .unwrap();
         assert_eq!(
@@ -2927,6 +2966,7 @@ fn a_harmony_upload_keeps_the_scheme_and_layout_it_left_out() {
             &local,
             settings_only(),
             NOW + 600_000,
+            None,
         )
         .unwrap();
         assert_eq!(
@@ -3835,6 +3875,7 @@ fn a_learned_data_reset_marked_for_upload_replaces_the_cloud_copy() {
                 excluded_phrase_texts: Vec::new(),
             },
             now,
+            None,
         )
         .unwrap()
     };

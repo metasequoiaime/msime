@@ -14,7 +14,7 @@ use msime_client_core::ios_keyboard::IosKeyboardPreferences;
 use msime_client_core::preferences::{PreferencesError, PreferencesStore};
 use msime_client_services::account::cloud_sync::machine::{
     disable_gate, gate, ChoiceReason, CloudProbe, Event, HttpFailure, LocalProbe, SectionCommit,
-    SectionInput, SectionMachine, SnapshotActivation, Step, Trigger, WriteTarget,
+    SectionInput, SectionMachine, SkipReason, SnapshotActivation, Step, Trigger, WriteTarget,
 };
 use msime_client_services::account::cloud_sync::policy::{
     self, Choice, LocalPhrase, Mode, Section, StatusLine,
@@ -1186,6 +1186,7 @@ pub(crate) fn run<A: AccountApi, S: AccountSessionStorage, L: SyncLocal>(
     local: &L,
     request: RunRequest,
     now_ms: u64,
+    go_lease_id: Option<&str>,
 ) -> Result<Value, String> {
     let identity = match identity(session) {
         Ok(identity) => identity,
@@ -1216,6 +1217,16 @@ pub(crate) fn run<A: AccountApi, S: AccountSessionStorage, L: SyncLocal>(
     let (begun, snapshot, dictionary_stalled) = store
         .update(|state| {
             state.reconcile(user.as_deref());
+            if let Some(go_lease_id) = go_lease_id {
+                let lease = state
+                    .run
+                    .as_ref()
+                    .filter(|lease| {
+                        lease.id == go_lease_id && Some(lease.user_id.as_str()) == user.as_deref()
+                    })
+                    .cloned();
+                return (lease.ok_or(SkipReason::Busy), state.clone(), false);
+            }
             let choice = request.choice.or(state.pending_choice);
             // 词库合并在退避里：回到前台时这一轮不碰词库，它的待上传标记也不把节流缩到 30 秒。另一轮在跑时用户做的选择（`pending_choice`）这一轮就用掉，词库这时跳过就把它给词库的那一份丢了，下一轮又要问，所以记着它时词库这一轮不等退避；它不让这一轮跳过节流，用掉以后照常退避。
             let dictionary_stalled = capabilities.dictionary

@@ -18,6 +18,7 @@ import (
 )
 
 const MaxPersonalImportWeight int64 = 100_000_000
+const MaxConflictRetries uint32 = 2
 
 const (
 	ThrottleMillis         uint64 = 5 * 60 * 1000
@@ -154,9 +155,10 @@ type CloudProbe struct {
 }
 
 type LocalProbe struct {
-	HasData      bool
-	ContentDirty bool
-	Activation   SnapshotActivation
+	HasData       bool
+	ContentDirty  bool
+	UploadBlocked bool
+	Activation    SnapshotActivation
 }
 
 type ChoiceReason string
@@ -192,7 +194,7 @@ func CommitDecisionFor(section Section, mode Mode, awaitingChoice bool, activati
 
 // ConflictRetry 报告 PUT 遇到 CAS 冲突后是否还能重新拉取并按合并重试。
 func ConflictRetry(retries uint32, status *uint16, code *string) bool {
-	return retries < 2 && IsConflict(status, code)
+	return retries < MaxConflictRetries && IsConflict(status, code)
 }
 
 // DecideSection 在云端和本机探针都读完后决定这一类的模式。

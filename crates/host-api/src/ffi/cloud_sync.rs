@@ -71,6 +71,9 @@ enum Action {
         capabilities: Capabilities,
         #[serde(default)]
         host_inputs: HostInputs,
+        /// Go 已在状态锁内建立的租约；存在时跳过 Rust 自己的 gate 和 begin_run。
+        #[serde(default)]
+        go_lease_id: Option<String>,
     },
     Commit {
         run_id: String,
@@ -192,6 +195,7 @@ fn perform(request: CloudSyncRequest) -> Result<Value, String> {
             choice,
             capabilities,
             mut host_inputs,
+            go_lease_id,
         } => {
             if trigger == Trigger::Choice && choice.is_none()
                 // 「关闭同步」只是对提示的回答，不能跟着回到前台、打开开关或手动同步一起来。
@@ -228,6 +232,7 @@ fn perform(request: CloudSyncRequest) -> Result<Value, String> {
                     excluded_phrase_texts: excluded,
                 },
                 now,
+                go_lease_id.as_deref(),
             )
         }
         Action::Commit {
