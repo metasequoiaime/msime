@@ -318,7 +318,7 @@ private struct MainTabView: View {
     .environmentObject(navigation)
     .environmentObject(router)
     .tint(MetasequoiaTheme.accent)
-    // 键盘发来的本版本 URL scheme（`MSIMEAppEdition.urlScheme`，full 是 msime://）：settings[/页面]、feedback、about、voice、voice-session。不加这一条应用照样会被拉起来,但会停在上次离开的那个标签页 —— 用户是从键盘面板点过来的,落点应该是对应的页面；认不出的链接落在设置。
+    // 键盘发来的本版本 URL scheme（`MSIMEAppEdition.urlScheme`，full 是 msime://）：settings[/页面]、home、feedback、about、voice、voice-session。不加这一条应用照样会被拉起来,但会停在上次离开的那个标签页 —— 用户是从键盘面板点过来的,落点应该是对应的页面；认不出的链接落在设置。
     .onOpenURL { url in
       #if canImport(GoogleSignIn)
       // Google 登录的回调（scheme 是倒序的 iOS client ID）交还给 GoogleSignIn；它不认的链接返回 false。
@@ -327,6 +327,14 @@ private struct MainTabView: View {
       guard url.scheme == MSIMEAppEdition.urlScheme else { return }
       if url.host == "voice-session" {
         openVoiceSession()
+        return
+      }
+      // 键盘的「App 设置」滑动动作（`KeyboardAppLauncher.homeURL`）：只把用户送回首页，不指名任何设置页。
+      // 手机靠 `settingsReselection` 让设置根页面清掉推入的页面，iPad 靠它重建分栏。
+      if url.host == "home" {
+        navigation.tab = .settings
+        navigation.settingsReselection += 1
+        navigation.settingsChat = false
         return
       }
       // 链接指名了设置页时先回到设置根页面：切走标签页时那条栈原样保留，不回根页面用户会停在上次在那里打开的更深一层页面，而不是链接要的页面。手机上由设置根页面消费请求时自己弹栈（`SettingsView.consumeRequestedPage`），这里只收起 AI 对话、重建 iPad 的分栏。
