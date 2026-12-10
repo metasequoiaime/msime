@@ -42,7 +42,7 @@ final class SpaceCopyDeviceChecks {
         test.tap(test.described("更多"));
         test.tap(test.described("剪贴板").and(AccessibilityNodeInfo::isEnabled));
         test.await(test.described("粘贴当前剪贴板"));
-        test.await(test.described("开启剪贴板历史"));
+        test.await(test.described("密码框只支持主动粘贴，不读取或保存剪贴板内容"));
         for (var window : test.automation.getWindows())
             if (test.find(window.getRoot(), test.described("剪贴板分类 云端")) != null)
                 throw new AssertionError("密码框打开了云剪贴板入口");
