@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 表达：输入的文字如何输出，对应 Android 的 `ExpressionPage`。标点分组放三个日常标点开关，其余规则在标点页，点一行就到；智能分组放整句联想、上屏后联想及其联想栏按键、英文联想；常用语打开键盘常用语面板发送的那些短语。
+/// 表达：输入的文字如何输出，对应 Android 的 `ExpressionPage`。标点分组放五个日常标点开关（使用英文标点、成对标点、引号包裹选中文字、括号包裹选中文字、智能标点），其余规则在标点页，点一行就到；智能分组放整句联想、上屏后联想及其联想栏按键、英文联想；常用语打开键盘常用语面板发送的那些短语。
 ///
 /// 标点开关、整句联想和上屏后联想读写共享偏好文档，键盘下次出现时应用。英文联想沿用 App Group 开关（`EnglishSuggestionsPreference`），控制原文及唯一纠错候选和空格默认纠错；不增加第二个开关。
 struct ExpressionSettingsView: View {
@@ -8,6 +8,8 @@ struct ExpressionSettingsView: View {
   private var englishSuggestions = true
   @State private var chinesePunctuation = true
   @State private var paired = true
+  @State private var quoteWrap = true
+  @State private var bracketWrap = true
   @State private var smart = true
   @State private var lock = "follow"
   @State private var sentenceLevel = SentenceAssociationPreference.Level.enhanced
@@ -32,6 +34,16 @@ struct ExpressionSettingsView: View {
           DesignToggleRow(title: "自动补全成对标点", info: "输入左侧括号或引号时同时补上右侧",
                           isOn: stored("paired_punctuation", $paired, group: .punctuation))
             .accessibilityIdentifier("pairedPunctuationToggle")
+          DesignDivider()
+          DesignToggleRow(title: "引号包裹选中文字",
+                          info: "选中文字后按 “ ‘ 「 『 或 \" ' {，用一对引号包住选中的文字",
+                          isOn: stored("quote_wrap_selection", $quoteWrap, group: .punctuation))
+            .accessibilityIdentifier("quoteWrapSelectionToggle")
+          DesignDivider()
+          DesignToggleRow(title: "括号包裹选中文字",
+                          info: "选中文字后按 （ 【 〖 〔 ［ ｛ 或 ( [，用一对括号包住选中的文字；书名号《》不包",
+                          isOn: stored("bracket_wrap_selection", $bracketWrap, group: .punctuation))
+            .accessibilityIdentifier("bracketWrapSelectionToggle")
           DesignDivider()
           DesignToggleRow(title: "智能标点", info: "字母或数字后的 , . : 使用英文标点",
                           isOn: stored("smart_punctuation", $smart, group: .punctuation))
@@ -127,6 +139,8 @@ struct ExpressionSettingsView: View {
     guard let preferences = MetasequoiaInputSessionBridge.loadSharedPreferences() else { return }
     chinesePunctuation = preferences["chinese_punctuation"] as? Bool ?? true
     paired = preferences["paired_punctuation"] as? Bool ?? true
+    quoteWrap = preferences["quote_wrap_selection"] as? Bool ?? true
+    bracketWrap = preferences["bracket_wrap_selection"] as? Bool ?? true
     smart = preferences["smart_punctuation"] as? Bool ?? true
     lock = preferences["punctuation_lock"] as? String ?? "follow"
     sentenceLevel = SentenceAssociationPreference.level(in: preferences)

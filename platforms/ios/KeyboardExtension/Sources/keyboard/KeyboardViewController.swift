@@ -4666,6 +4666,8 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
       refreshEnglishSuggestions()
       return
     }
+    // 123 层和 #+= 层上的中文引号、括号键是字面插入的，选中文字时同样包住选区。
+    if wrapSelectionInPair(text) { return }
     render(session.finishComposition())
     insertDirectText(text)
   }
@@ -6107,6 +6109,11 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
          let punctuation = Self.lockedEnglishPunctuationInput(
            for: symbol, enumerationCommaBackslash: currentEnumerationCommaBackslash,
            enumerationCommaSlash: currentEnumerationCommaSlash) {
+        // 锁定的中文标点同样包住选区：这时标点键出的是中文标点，与中文模式下的那一下没有区别。
+        if wrapSelectionInPair(punctuation) {
+          refreshEnglishSuggestions()
+          return
+        }
         let preceding = KeyboardPunctuationContext.precedingScalar(textDocumentProxy.documentContextBeforeInput)
         let snapshot = session.handlePunctuationWithContext(punctuation, preceding: preceding)
         if snapshot.isHandled {
@@ -6200,6 +6207,8 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
       insertDirectText(symbol)
       return
     }
+    // 选中文字后按成对标点键：用这一对把选中的文字包住。选中一段话再按引号或括号，原来的结果是选区被这一个标点顶掉。保留英文的键会写出 ASCII 标点，那时不包，与键面一致。
+    if !currentPreserveEnglishPunctuation.contains(punctuation), wrapSelectionInPair(punctuation) { return }
     let editor = smartPunctuationEditor
     // Pressing the same mark again right after it landed as ASCII means the user wanted the
     // Chinese one after all. The shared layer decides; it declines unless the document still
@@ -6257,6 +6266,28 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     textDocumentProxy.adjustTextPosition(byCharacterOffset: -1)
     noteOwnEdit()
     pairedPunctuation.push(closing: completion.closing, editor: editor)
+  }
+
+  /// 选中文字后输入成对标点：用这一对把选中的文字包住，返回 true 表示已经上屏、调用方不要再写这个标点。
+  ///
+  /// 整段 `前半个 + 选区 + 后半个` 一次写进文档：编辑器把这次插入当作替换选区，光标落在后半个之后，撤销也只需一步。
+  /// 组字中不做——按标点键是结束组字，这时读到的选区不可靠；选区为空时也不做，那是普通的一个标点。
+  /// 不经过 Engine：引擎一次只写一个标点，也不认识「包住选区」这件事；前后两半都写完了，引号交替相当于原地两次、
+  /// 书名号嵌套也回到原处，不需要替引擎补一次，下一个键仍按原来那一下该出的字出。
+  /// 引号与括号各由一个开关管（`SelectionWrapPolicy`），关着的那一类在这里就以 false 返回、按原来的路上屏。
+  /// 不是 private：键盘行为测试直接驱动它。
+  @discardableResult
+  func wrapSelectionInPair(_ input: String) -> Bool {
+    guard !hasComposition,
+          let selection = textDocumentProxy.selectedText, !selection.isEmpty,
+          let wrapped = SelectionWrapPolicy.wrapped(selection, input: input,
+                                                    cornerQuotes: currentCornerQuotes,
+                                                    hollowBrackets: currentHollowBrackets,
+                                                    preferences: session.sharedPreferences)
+    else { return false }
+    clearSmartPunctuationArming()
+    insertOwnText(wrapped, countsAsTyping: false)
+    return true
   }
 
   /// Milliseconds on the host's own clock, for the two-second repeat window.
@@ -11966,11 +11997,13 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
       $0.isEmpty ? nil : KeyboardSymbolPanelView.Catalog.engine(resources: $0, plugins: plugins)
     }
     let panel = KeyboardSymbolPanelView(catalog: catalog, recents: KeyboardSymbolRecents.stored, onInsert: { [weak self] symbol in
-      self?.countKeyPress(TypingKeyID.character(symbol))
-      self?.playInputClick()
-      self?.insertOwnText(symbol, source: .local)
+      guard let self else { return }
+      self.countKeyPress(TypingKeyID.character(symbol))
+      self.playInputClick()
+      // 面板上的引号、括号是字面插入的；选中文字时用这一对把选中的文字包住，仍然记进最近使用、照常回到字母键盘。
+      if !self.wrapSelectionInPair(symbol) { self.insertOwnText(symbol, source: .local) }
       KeyboardSymbolRecents.record(symbol)
-      self?.returnToLettersAfterSymbol(face: symbol)
+      self.returnToLettersAfterSymbol(face: symbol)
     }, onDelete: { [weak self] in
       self?.countKeyPress(TypingKeyID.backspace)
       self?.deleteOwnBackward()
