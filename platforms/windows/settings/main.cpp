@@ -11118,7 +11118,7 @@ private:
         auto button = button_control(std::to_wstring(value) + L" 星",
                                      [this, value] { gallery_rate<Item>(value); },
                                      !gallery.action_busy)
-                          .as<Button>();
+                          .template as<Button>();
         A11y::SetName(button, hstring(L"评 " + std::to_wstring(value) + L" 星"));
         stars.Children().Append(button);
       }
@@ -11130,7 +11130,7 @@ private:
       auto button = button_control(unpublish_label, [this] {
         gallery_for<Item>().confirm_unpublish = true;
         redraw_gallery<Item>();
-      }, !gallery.action_busy).as<Button>();
+      }, !gallery.action_busy).template as<Button>();
       button.Foreground(brush(danger_color()));
       body.Children().Append(button);
     }
@@ -11151,7 +11151,7 @@ private:
       auto button = button_control(L"举报", [this] {
         gallery_for<Item>().report_open = true;
         redraw_gallery<Item>();
-      }, !gallery.action_busy).as<Button>();
+      }, !gallery.action_busy).template as<Button>();
       button.Foreground(brush(danger_color()));
       body.Children().Append(button);
       return;
@@ -11190,7 +11190,7 @@ private:
     actions.Spacing(8);
     auto submit = button_control(L"提交举报", [this] { gallery_report<Item>(); },
                                  !gallery.action_busy && !gallery.report_reason.empty())
-                      .as<Button>();
+                      .template as<Button>();
     submit.Foreground(brush(danger_color()));
     actions.Children().Append(submit);
     actions.Children().Append(button_control(L"取消", [this] {
