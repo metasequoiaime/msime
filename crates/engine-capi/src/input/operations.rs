@@ -6,6 +6,7 @@ use msime_engine_runtime::lifecycle::{Call, InputClass};
 use msime_engine_runtime::session::{actions, standalone::HOST_JSON_LIMIT};
 use msime_engine_runtime::{Action, CandidateId, Transition};
 use output::Stamp;
+use serde::Deserialize;
 use std::ffi::c_char;
 
 fn failed(error: String) -> Failure {
@@ -618,7 +619,7 @@ pub unsafe extern "C" fn msime_engine_input_grid_key(
     })
 }
 
-/// 按候选代次选择九键拼写；SET_FILTER 在 P1 保留为 UNSUPPORTED。
+/// 选择九键拼写或更新九键候选筛选。
 ///
 /// # Safety
 /// 句柄有效，arg 非空时有 len 个可读字节，可选输出满足布局约定。
@@ -628,13 +629,40 @@ pub unsafe extern "C" fn msime_engine_input_nine_key(
     op: u32,
     generation: u64,
     index: u32,
-    _arg: *const c_char,
-    _len: usize,
+    arg: *const c_char,
+    len: usize,
     result: *mut msime_engine_input_result,
 ) -> i32 {
     with_input(input, |state| {
+        if op == MSIME_ENGINE_NINE_KEY_SET_FILTER {
+            #[derive(Deserialize)]
+            #[serde(deny_unknown_fields)]
+            struct Filter {
+                single_character: bool,
+                strokes: String,
+            }
+            if len == 0 || len > 4096 {
+                return Err(Failure::invalid("invalid nine-key filter"));
+            }
+            let text = unsafe { input_str(arg, len, "nine-key filter") }?;
+            let filter: Filter = serde_json::from_str(text)
+                .map_err(|_| Failure::invalid("invalid nine-key filter"))?;
+            if filter.strokes.len() > 64
+                || !filter
+                    .strokes
+                    .bytes()
+                    .all(|byte| matches!(byte, b'h' | b's' | b'p' | b'n' | b'z'))
+            {
+                return Err(Failure::invalid("invalid nine-key strokes"));
+            }
+            let action = Action::SetNineKeyFilter {
+                single_character: filter.single_character,
+                strokes: filter.strokes,
+            };
+            return unsafe { dispatch(state, action, None, result) };
+        }
         if op != MSIME_ENGINE_NINE_KEY_CHOOSE_SPELLING {
-            return Err(unsupported("nine-key operation is not supported in P1"));
+            return Err(unsupported("unknown nine-key operation"));
         }
         state.revision(generation)?;
         let action =

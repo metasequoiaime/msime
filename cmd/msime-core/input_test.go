@@ -58,6 +58,25 @@ func (*wireInputSession) BalancePaired(string) (msimeengine.InputResult, error) 
 	return msimeengine.InputResult{}, nil
 }
 func (*wireInputSession) TypingEffect(uint32) (uint32, error) { return 7, nil }
+func (*wireInputSession) PendingQuery(msimeengine.OnlineKind) (json.RawMessage, error) {
+	return json.RawMessage(`{"generation":4}`), nil
+}
+func (*wireInputSession) ApplyOnline(uint64, msimeengine.OnlineKind, []byte) (msimeengine.InputResult, error) {
+	return msimeengine.InputResult{Generation: 5}, nil
+}
+func (*wireInputSession) ClearOnline(msimeengine.OnlineKind) (msimeengine.InputResult, error) {
+	return msimeengine.InputResult{Generation: 6}, nil
+}
+func (*wireInputSession) SetAICredential([]byte) error { return nil }
+func (*wireInputSession) StartSettled() (msimeengine.SettledResult, error) {
+	return msimeengine.SettledResult{Status: msimeengine.SettledPending, Token: 9}, nil
+}
+func (*wireInputSession) PollSettled(uint64, bool) (msimeengine.SettledResult, error) {
+	return msimeengine.SettledResult{Status: msimeengine.SettledContinue}, nil
+}
+func (*wireInputSession) RerankSettled() (msimeengine.SettledResult, error) {
+	return msimeengine.SettledResult{Status: msimeengine.SettledDone}, nil
+}
 
 func TestInputMethodsUseRegistrySessionNumbers(t *testing.T) {
 	var session *wireInputSession
@@ -148,6 +167,23 @@ func TestInputMethodsUseRegistrySessionNumbers(t *testing.T) {
 	nineEnvelope, nineParseErr := wire.ParseEnvelope(nine)
 	if err != nil || nineParseErr != nil || !nineEnvelope.OK {
 		t.Fatalf("nine key = %s, %v", nine, err)
+	}
+	pending, err := core.Call(context.Background(), "input_session_pending_query", []byte(`{"session":1,"kind":0}`))
+	if err != nil || string(pending) != `{"ok":true,"value":{"generation":4}}` {
+		t.Fatalf("pending query = %s, %v", pending, err)
+	}
+	applyOnline, err := core.Call(context.Background(), "input_session_apply_online", []byte(`{"session":1,"generation":4,"kind":0,"document":{"op":"resolve"}}`))
+	applyEnvelope, applyParseErr := wire.ParseEnvelope(applyOnline)
+	if err != nil || applyParseErr != nil || !applyEnvelope.OK {
+		t.Fatalf("apply online = %s, %v", applyOnline, err)
+	}
+	credential, err := core.Call(context.Background(), "input_session_set_ai_credential", []byte(`{"session":1,"token":"synthetic-token"}`))
+	if err != nil || string(credential) != `{"ok":true,"value":null}` {
+		t.Fatalf("AI credential = %s, %v", credential, err)
+	}
+	settled, err := core.Call(context.Background(), "input_session_settled_start", []byte(`{"session":1}`))
+	if err != nil || string(settled) != `{"ok":true,"value":{"current":false,"moved":false,"status":"pending","token":9}}` {
+		t.Fatalf("settled start = %s, %v", settled, err)
 	}
 	effect, err := core.Call(context.Background(), "input_session_typing_effect", []byte(`{"session":1,"event":0}`))
 	if err != nil || string(effect) != `{"ok":true,"value":{"answer":7}}` {

@@ -89,13 +89,15 @@ if ! rg -q 'ShuangpinKeyHintPolicy\.profileWithoutView\(' \
   echo "Double-pinyin key hints must keep the remembered profile while the view is briefly missing" >&2
   exit 1
 fi
-# 26 键双拼的按下点（#10018）只经 type(char, View) 的最后一步送给引擎：辅助码的 Shift、英文直出、标点、字母网格和实体键盘都照常走 msime_client_character。哪一键带按下点由 TouchPointPolicySmoke 覆盖；接线在 InputMethodService 里，JVM 冒烟碰不到，这里钉住：NativeClient.touchCharacter 全宿主只有一处调用，在 touchCharacter 里，而它只由 type(char, View) 在 ImeTouchPoints.geometryFor 给出代次时调用。
+# 26 键双拼的按下点（#10018）只经 type(char, View) 的最后一步送给引擎：辅助码的 Shift、英文直出、标点、字母网格和实体键盘都照常走 msime_client_character。哪一键带按下点由 TouchPointPolicySmoke 覆盖；会话 transport 选择 Go Core 时走 IPC，回退 JNI 时仍只由 transport 的 touchCharacter 适配，不能让 type 的其他分支直接碰 JNI。
 android_java="$repo_root/platforms/android/java/app/msime/android"
-touch_calls=$({ rg -c 'NativeClient\.touchCharacter\(' "$android_java" || true; } | awk -F: '{ total += $2 } END { print total + 0 }')
 type_body=$(sed -n '/^    void type(char key, View source) {$/,/^    }$/p' "$android_java/core/MSIMEInputService.java")
 touch_body=$(sed -n '/^    private boolean touchCharacter(int ascii, int geometryId, float x, float y) {$/,/^    }$/p' \
   "$android_java/core/MSIMEInputService.java")
-if [[ "$touch_calls" != 1 ]] || ! rg -q 'NativeClient\.touchCharacter\(' <<< "$touch_body" \
+transport_body=$(sed -n '/^    String touchCharacter(int ascii, int geometryId, float x, float y) {$/,/^    }$/p' \
+  "$android_java/InputSessionTransport.java")
+if ! rg -q 'NativeClient\.touchCharacter\(' <<< "$transport_body" \
+  || ! rg -q 'sessionTransport\.touchCharacter\(' <<< "$touch_body" \
   || ! rg -q 'imeTouchPoints\.geometryFor\(' <<< "$type_body" \
   || [[ $(rg -c 'touchCharacter\(output' "$android_java/core/MSIMEInputService.java") != 1 ]] \
   || ! rg -q 'touchCharacter\(output' <<< "$type_body"; then
@@ -225,9 +227,9 @@ if ! rg -q 'SymbolPanelEntryPolicy\.opens\(s\.connection != null, s\.symbolPanel
   echo "The Android symbol panel must open without an engine session, and password fields must not pair or remember symbols" >&2
   exit 1
 fi
-# 没读到实时偏好时按记住的全拼九键建会话（#10389，.agents/notes/implemented/bug-fix/2026-10-31-android-nine-key-first-frame.md）。改哪种组合由 TouchLayoutHintPolicySmoke 覆盖；接线在 InputMethodService 里，JVM 冒烟碰不到，这里钉住：只在 livePreferences 为 null 时取选项里的偏好副本，用 touchLayoutHint() 经 TouchLayoutHintPolicy.startupTouchKeyboardLayout 算布局，写回副本的 touch_keyboard_layout 在 NativeClient.create 之前；displayedTouchLayout 只在没有视图时用记住的布局，有视图时按视图画，不再经 TouchLayoutHintPolicy 让提示压过视图。
+# 没读到实时偏好时按记住的全拼九键建会话（#10389，.agents/notes/implemented/bug-fix/2026-10-31-android-nine-key-first-frame.md）。改哪种组合由 TouchLayoutHintPolicySmoke 覆盖；接线在 InputMethodService 里，JVM 冒烟碰不到，这里钉住：只在 livePreferences 为 null 时取选项里的偏好副本，用 touchLayoutHint() 经 TouchLayoutHintPolicy.startupTouchKeyboardLayout 算布局，写回副本的 touch_keyboard_layout 在统一 transport 建会话之前；displayedTouchLayout 只在没有视图时用记住的布局，有视图时按视图画，不再经 TouchLayoutHintPolicy 让提示压过视图。
 startup_seed_match=$(rg -n -m 1 'startupPreferences\.put\("touch_keyboard_layout", startupLayout\)' <<< "$start_session_body" || true)
-startup_create_match=$(rg -n -m 1 'String created = NativeClient\.create\(options\.toString\(\)\);' <<< "$start_session_body" || true)
+startup_create_match=$(rg -n -m 1 'sessionTransport = InputSessionTransport\.open\(this, options\.toString\(\)\);' <<< "$start_session_body" || true)
 startup_seed_line=${startup_seed_match%%:*}
 startup_create_line=${startup_create_match%%:*}
 displayed_layout_body=$(sed -n '/^    int displayedTouchLayout(JSONObject value) {$/,/^    }$/p' "$service_java")
@@ -238,7 +240,7 @@ if ! rg -q 'livePreferences == null \? options\.optJSONObject\("preferences"\) :
   || ! rg -q 'if \(value == null\) return touchLayoutHint\(\);' <<< "$displayed_layout_body" \
   || [ "$(rg -c 'touchLayoutHint\(\)' <<< "$displayed_layout_body")" != 1 ] \
   || rg -q 'TouchLayoutHintPolicy' <<< "$displayed_layout_body"; then
-  echo "Android must seed the startup preference copy with the remembered nine-key layout before NativeClient.create when live preferences are missing, and draw from the engine view once it exists (#10389)" >&2
+  echo "Android must seed the startup preference copy with the remembered nine-key layout before the input transport opens when live preferences are missing, and draw from the engine view once it exists (#10389)" >&2
   exit 1
 fi
 # 首帧布局诊断（#10389，.agents/notes/implemented/bug-fix/2026-11-01-android-first-frame-layout-diagnostics.md）。种类怎么取由 TouchLayoutDiagnosticsSmoke 覆盖，种类清单由 ImePrivacyGateSmoke 和 client-services 的诊断包测试钉住；接线在 InputMethodService 里，JVM 冒烟碰不到，这里钉住：会话到达前画的布局在 NativeClient.create 之前取（focus 可能已经按会话重画键区），窗口没显示时不取（键行是上一个输入框留下的）；会话建好后记偏好来源（是否读到实时偏好、副本是否按提示改过）、会话到达前画的布局和会话给出的布局；实时偏好在建会话时应用上就在建会话里记应用后的布局，否则在 reloadPreferences 里有快照时记，不看重读前有没有快照（键盘里的保存或触控板可能先换上快照），每个会话只记一次、会话结束时清掉标记；不认识的布局不交给日志。

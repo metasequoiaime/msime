@@ -25,7 +25,7 @@ NSGo 设置应用显式设置 `MSIME_CORE_SOCKET` 后直接连接服务，复用
 
 客户端最多 64 个待答请求和 64 条缓冲推送；服务端最多 32 个连接、每连接 16 个在途调用，普通请求和 `events.poll` 各有 32 个全局名额。请求限额返回 `core_busy`，推送或发送队列溢出会关闭连接。握手和写入有 5 秒超时。超大请求在发送前拒绝，超大应答返回 `core_response_too_large`。
 
-此入口尚未包含 Windows named pipe、systemd/socket activation、空闲退出、超大内容按路径交付或原生 IME 全量接线。Android 的 Engine 已能由 cgo 绑定注入 `core/svc`，输入会话仍由旧 JNI 提供，设备验收尚未完成。不要据此移除旧平台宿主。决策与验证见[实施笔记](../../.agents/notes/implemented/architecture/2026-11-22-unix-core-ipc-go.md)。
+此入口尚未包含 Windows named pipe、systemd/socket activation、空闲退出、超大内容按路径交付或原生 IME 全量接线。Android 的 Engine 已能由 cgo 绑定注入 `core/svc`，`:core` 同时注册 `input_session_*` 路由，Java 输入宿主已把生命周期、按键、候选、模式和停顿重排接到统一 transport，滑行、智能标点、候选释义与在线特殊请求仍在迁移中，设备验收尚未完成。不要据此移除旧平台宿主。决策与验证见[实施笔记](../../.agents/notes/implemented/architecture/2026-11-22-unix-core-ipc-go.md)。
 
 ## 验证
 

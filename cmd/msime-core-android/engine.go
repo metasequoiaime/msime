@@ -8,21 +8,22 @@ import (
 	"time"
 
 	"msime/core/engine"
+	"msime/core/input"
 	"msime/core/svc"
 )
 
 // configureAndroidEngine 把 Android :core 的进程唯一 Engine 接到 Go service 的窄接口。
 // 输入会话仍由后续 Android IPC 切片接入，这里先覆盖 svc 的词库、脚本和离线查询边界。
-func configureAndroidEngine(deps *svc.Deps, path string) error {
+func configureAndroidEngine(deps *svc.Deps, path string) (*input.Registry, error) {
 	if path == "" {
-		return fmt.Errorf("android core engine: linked Engine path is empty")
+		return nil, fmt.Errorf("android core engine: linked Engine path is empty")
 	}
 	selected, err := engine.Open(path)
 	if err != nil {
-		return fmt.Errorf("android core engine: %w", err)
+		return nil, fmt.Errorf("android core engine: %w", err)
 	}
 	installAndroidEngine(deps, selected)
-	return nil
+	return selected.NewInputRegistry(), nil
 }
 
 func installAndroidEngine(deps *svc.Deps, selected *engine.Engine) {

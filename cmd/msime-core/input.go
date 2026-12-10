@@ -1,5 +1,3 @@
-//go:build !android
-
 package main
 
 import (
@@ -47,9 +45,42 @@ type inputFocusRequest struct {
 	Traits  uint32 `json:"traits"`
 }
 
+type inputOnlineQueryRequest struct {
+	sjson.DenyUnknownFields
+	Session uint64 `json:"session"`
+	Kind    uint32 `json:"kind"`
+}
+
+type inputOnlineApplyRequest struct {
+	sjson.DenyUnknownFields
+	Session    uint64          `json:"session"`
+	Generation uint64          `json:"generation"`
+	Kind       uint32          `json:"kind"`
+	Document   json.RawMessage `json:"document"`
+}
+
+type inputOnlineClearRequest struct {
+	sjson.DenyUnknownFields
+	Session uint64 `json:"session"`
+	Kind    uint32 `json:"kind"`
+}
+
+type inputAICredentialRequest struct {
+	sjson.DenyUnknownFields
+	Session uint64 `json:"session"`
+	Token   string `json:"token"`
+}
+
+type inputSettledPollRequest struct {
+	sjson.DenyUnknownFields
+	Session uint64 `json:"session"`
+	Token   uint64 `json:"token"`
+	Accept  bool   `json:"accept"`
+}
+
 func registerInputMethods(core *wire.Core, registry *input.Registry) {
 	core.OnClose(func() { _ = registry.CloseAll() })
-	core.Handle(wire.Method{Name: "input_session_open", Args: []wire.Arg{{Name: "host_json", Enc: wire.EncJSON}}}, func(_ context.Context, params json.RawMessage) (any, error) {
+	core.Handle(wire.Method{Name: "input_session_open", Args: []wire.Arg{{Name: "host_json", Enc: wire.EncJSON}, {Name: "tables_json", Enc: wire.EncJSON}}}, func(_ context.Context, params json.RawMessage) (any, error) {
 		if len(params) > inputSessionRequestLimit {
 			return nil, wire.Fail("input_invalid", nil)
 		}
@@ -111,16 +142,29 @@ func registerInputMethods(core *wire.Core, registry *input.Registry) {
 		}
 		return inputResult(result), nil
 	})
-	core.Handle(wire.Method{Name: "input_session_select", Shape: wire.ShapeMulti, Args: []wire.Arg{{Name: "session", Enc: wire.EncU64}, {Name: "generation", Enc: wire.EncU64}, {Name: "index", Enc: wire.EncU64}, {Name: "op", Enc: wire.EncU64}}}, func(_ context.Context, params json.RawMessage) (any, error) {
-		args, err := svc.DecodeRow(wire.ShapeMulti, []svc.RowArg{{Name: "session", Kind: svc.KindU64}, {Name: "generation", Kind: svc.KindU64}, {Name: "index", Kind: svc.KindU32}, {Name: "op", Kind: svc.KindU8}}, params)
-		if err != nil {
-			return nil, wire.InvalidParams("input_session_select", err.Error())
-		}
-		result, err := registry.Select(args[0].(uint64), args[1].(uint64), uint32(args[2].(uint64)), msimeengine.InputSelectOp(args[3].(uint64)), 0)
+	selectValues := func(session, generation, index, op uint64, position int32) (any, error) {
+		result, err := registry.Select(session, generation, uint32(index), msimeengine.InputSelectOp(op), position)
 		if err != nil {
 			return nil, wire.Fail("input_error", map[string]any{"detail": err.Error()})
 		}
 		return inputResult(result), nil
+	}
+	selectRequest := func(params json.RawMessage) (any, error) {
+		args, err := svc.DecodeRow(wire.ShapeMulti, []svc.RowArg{{Name: "session", Kind: svc.KindU64}, {Name: "generation", Kind: svc.KindU64}, {Name: "index", Kind: svc.KindU32}, {Name: "op", Kind: svc.KindU8}}, params)
+		if err != nil {
+			return nil, wire.InvalidParams("input_session_select", err.Error())
+		}
+		return selectValues(args[0].(uint64), args[1].(uint64), args[2].(uint64), args[3].(uint64), 0)
+	}
+	core.Handle(wire.Method{Name: "input_session_select", Shape: wire.ShapeMulti, Args: []wire.Arg{{Name: "session", Enc: wire.EncU64}, {Name: "generation", Enc: wire.EncU64}, {Name: "index", Enc: wire.EncU64}, {Name: "op", Enc: wire.EncU64}}}, func(_ context.Context, params json.RawMessage) (any, error) {
+		return selectRequest(params)
+	})
+	core.Handle(wire.Method{Name: "input_session_select_position", Shape: wire.ShapeMulti, Args: []wire.Arg{{Name: "session", Enc: wire.EncU64}, {Name: "generation", Enc: wire.EncU64}, {Name: "index", Enc: wire.EncU64}, {Name: "op", Enc: wire.EncU64}, {Name: "position", Enc: wire.EncU64}}}, func(_ context.Context, params json.RawMessage) (any, error) {
+		args, err := svc.DecodeRow(wire.ShapeMulti, []svc.RowArg{{Name: "session", Kind: svc.KindU64}, {Name: "generation", Kind: svc.KindU64}, {Name: "index", Kind: svc.KindU32}, {Name: "op", Kind: svc.KindU8}, {Name: "position", Kind: svc.KindU8}}, params)
+		if err != nil {
+			return nil, wire.InvalidParams("input_session_select_position", err.Error())
+		}
+		return selectValues(args[0].(uint64), args[1].(uint64), args[2].(uint64), args[3].(uint64), int32(args[4].(uint64)))
 	})
 	core.Handle(wire.Method{Name: "input_session_select_edge", Shape: wire.ShapeMulti, Args: []wire.Arg{{Name: "session", Enc: wire.EncU64}, {Name: "generation", Enc: wire.EncU64}, {Name: "index", Enc: wire.EncU64}, {Name: "edge", Enc: wire.EncU64}}}, func(_ context.Context, params json.RawMessage) (any, error) {
 		args, err := svc.DecodeRow(wire.ShapeMulti, []svc.RowArg{{Name: "session", Kind: svc.KindU64}, {Name: "generation", Kind: svc.KindU64}, {Name: "index", Kind: svc.KindU32}, {Name: "edge", Kind: svc.KindU8}}, params)
@@ -165,6 +209,82 @@ func registerInputMethods(core *wire.Core, registry *input.Registry) {
 			return nil, wire.Fail("input_error", map[string]any{"detail": err.Error()})
 		}
 		return map[string]int64{"applied": applied}, nil
+	})
+	core.Handle(wire.Method{Name: "input_session_pending_query"}, func(_ context.Context, params json.RawMessage) (any, error) {
+		var request inputOnlineQueryRequest
+		if sjson.Unmarshal(params, &request) != nil || request.Session == 0 {
+			return nil, wire.Fail("input_invalid", nil)
+		}
+		query, err := registry.PendingQuery(request.Session, msimeengine.OnlineKind(request.Kind))
+		if err != nil {
+			return nil, wire.Fail("input_error", map[string]any{"detail": err.Error()})
+		}
+		return query, nil
+	})
+	core.Handle(wire.Method{Name: "input_session_apply_online"}, func(_ context.Context, params json.RawMessage) (any, error) {
+		var request inputOnlineApplyRequest
+		if sjson.Unmarshal(params, &request) != nil || request.Session == 0 || len(request.Document) == 0 {
+			return nil, wire.Fail("input_invalid", nil)
+		}
+		result, err := registry.ApplyOnline(request.Session, request.Generation, msimeengine.OnlineKind(request.Kind), request.Document)
+		if err != nil {
+			return nil, wire.Fail("input_error", map[string]any{"detail": err.Error()})
+		}
+		return inputResult(result), nil
+	})
+	core.Handle(wire.Method{Name: "input_session_clear_online"}, func(_ context.Context, params json.RawMessage) (any, error) {
+		var request inputOnlineClearRequest
+		if sjson.Unmarshal(params, &request) != nil || request.Session == 0 {
+			return nil, wire.Fail("input_invalid", nil)
+		}
+		result, err := registry.ClearOnline(request.Session, msimeengine.OnlineKind(request.Kind))
+		if err != nil {
+			return nil, wire.Fail("input_error", map[string]any{"detail": err.Error()})
+		}
+		return inputResult(result), nil
+	})
+	core.Handle(wire.Method{Name: "input_session_set_ai_credential"}, func(_ context.Context, params json.RawMessage) (any, error) {
+		var request inputAICredentialRequest
+		if sjson.Unmarshal(params, &request) != nil || request.Session == 0 {
+			return nil, wire.Fail("input_invalid", nil)
+		}
+		if err := registry.SetAICredential(request.Session, []byte(request.Token)); err != nil {
+			return nil, wire.Fail("input_error", map[string]any{"detail": err.Error()})
+		}
+		return nil, nil
+	})
+	core.Handle(wire.Method{Name: "input_session_settled_start", Shape: wire.ShapeMulti, Args: []wire.Arg{{Name: "session", Enc: wire.EncU64}}}, func(_ context.Context, params json.RawMessage) (any, error) {
+		args, err := svc.DecodeRow(wire.ShapeMulti, []svc.RowArg{{Name: "session", Kind: svc.KindU64}}, params)
+		if err != nil {
+			return nil, wire.InvalidParams("input_session_settled_start", err.Error())
+		}
+		result, err := registry.StartSettled(args[0].(uint64))
+		if err != nil {
+			return nil, wire.Fail("input_error", map[string]any{"detail": err.Error()})
+		}
+		return settledResult(registry, args[0].(uint64), result)
+	})
+	core.Handle(wire.Method{Name: "input_session_settled_poll"}, func(_ context.Context, params json.RawMessage) (any, error) {
+		var request inputSettledPollRequest
+		if sjson.Unmarshal(params, &request) != nil || request.Session == 0 || request.Token == 0 {
+			return nil, wire.Fail("input_invalid", nil)
+		}
+		result, err := registry.PollSettled(request.Session, request.Token, request.Accept)
+		if err != nil {
+			return nil, wire.Fail("input_error", map[string]any{"detail": err.Error()})
+		}
+		return settledResult(registry, request.Session, result)
+	})
+	core.Handle(wire.Method{Name: "input_session_settled_rerank", Shape: wire.ShapeMulti, Args: []wire.Arg{{Name: "session", Enc: wire.EncU64}}}, func(_ context.Context, params json.RawMessage) (any, error) {
+		args, err := svc.DecodeRow(wire.ShapeMulti, []svc.RowArg{{Name: "session", Kind: svc.KindU64}}, params)
+		if err != nil {
+			return nil, wire.InvalidParams("input_session_settled_rerank", err.Error())
+		}
+		result, err := registry.RerankSettled(args[0].(uint64))
+		if err != nil {
+			return nil, wire.Fail("input_error", map[string]any{"detail": err.Error()})
+		}
+		return settledResult(registry, args[0].(uint64), result)
 	})
 	core.Handle(wire.Method{Name: "input_session_focus"}, func(_ context.Context, params json.RawMessage) (any, error) {
 		var request inputFocusRequest
@@ -302,4 +422,25 @@ func inputCandidate(candidate msimeengine.InputCandidate) map[string]any {
 		"code": candidate.Code, "annotation": candidate.Annotation, "translation": candidate.Translation,
 		"script_annotation": candidate.ScriptAnnotation,
 	}
+}
+
+func settledResult(registry *input.Registry, session uint64, result msimeengine.SettledResult) (map[string]any, error) {
+	status := "done"
+	if result.Status == msimeengine.SettledPending {
+		status = "pending"
+	} else if result.Status == msimeengine.SettledContinue {
+		status = "continue"
+	}
+	answer := map[string]any{
+		"status": status, "token": result.Token, "moved": result.Moved,
+		"current": result.Current,
+	}
+	if result.ViewChanged {
+		view, err := registry.ViewJSON(session)
+		if err != nil {
+			return nil, err
+		}
+		answer["view"] = view
+	}
+	return answer, nil
 }

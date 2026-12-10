@@ -658,7 +658,7 @@
 // `msime_engine_input_nine_key` 的 `op`：从 View.nine_key_spellings 选一项（`generation`、`index`），同 `msime_client_choose_nine_key_spelling`（msime_client.h:1013）。
 #define MSIME_ENGINE_NINE_KEY_CHOOSE_SPELLING 0
 
-// 保留给 G2 的九键筛选（`msime_client_set_nine_key_filter`，msime_client.h:1017），1.2 的库返回 `MSIME_ENGINE_UNSUPPORTED`。
+// 九键候选筛选（`msime_client_set_nine_key_filter`，msime_client.h:1017）。arg 是 `{single_character,strokes}` JSON。
 #define MSIME_ENGINE_NINE_KEY_SET_FILTER 1
 
 // 云候选（`msime_client_online_query`，msime_client.h:1054；`apply_cloud_response`、`apply_online_candidate(s)`、`resolve_online_candidates`）。

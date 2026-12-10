@@ -687,7 +687,7 @@ fn key_kinds_geometry_and_g2_subset_follow_runtime_actions() {
                 null_mut(),
             )
         },
-        MSIME_ENGINE_UNSUPPORTED
+        MSIME_ENGINE_INVALID_ARGUMENT
     );
     assert_eq!(
         unsafe { msime_engine_input_balance_paired(input.raw, c"<".as_ptr(), 1, null_mut()) },
@@ -830,6 +830,36 @@ fn g2_grid_and_nine_key_spelling_change_the_live_runtime_view() {
             .dispatch(actions::character(*byte, false), None)
             .unwrap();
     }
+    let filter = br#"{"single_character":true,"strokes":"h"}"#;
+    let mut filtered = result();
+    assert_eq!(
+        unsafe {
+            msime_engine_input_nine_key(
+                input.raw,
+                MSIME_ENGINE_NINE_KEY_SET_FILTER,
+                0,
+                0,
+                filter.as_ptr().cast(),
+                filter.len(),
+                &mut filtered,
+            )
+        },
+        MSIME_ENGINE_OK
+    );
+    runtime
+        .dispatch(
+            msime_engine_runtime::Action::SetNineKeyFilter {
+                single_character: true,
+                strokes: "h".to_owned(),
+            },
+            None,
+        )
+        .unwrap();
+    assert_oracle(
+        &input.view_json(),
+        runtime.input().view_value().unwrap(),
+        "nine-key filter",
+    );
     let before: Value = serde_json::from_str(&input.view_json()).unwrap();
     assert!(!before["nine_key_spellings"].as_array().unwrap().is_empty());
     let mut selected = result();

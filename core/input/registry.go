@@ -41,6 +41,21 @@ type Session interface {
 	TypingEffect(uint32) (uint32, error)
 }
 
+// OnlineSession 是输入会话的可选在线能力。基础 Session 保持稳定，未实现在线 ABI 的测试替身和旧 Engine 不需要伪造这些方法。
+type OnlineSession interface {
+	PendingQuery(msimeengine.OnlineKind) (json.RawMessage, error)
+	ApplyOnline(uint64, msimeengine.OnlineKind, []byte) (msimeengine.InputResult, error)
+	ClearOnline(msimeengine.OnlineKind) (msimeengine.InputResult, error)
+	SetAICredential([]byte) error
+}
+
+// SettledSession 是输入会话的可选停顿重排能力。
+type SettledSession interface {
+	StartSettled() (msimeengine.SettledResult, error)
+	PollSettled(uint64, bool) (msimeengine.SettledResult, error)
+	RerankSettled() (msimeengine.SettledResult, error)
+}
+
 // Factory 创建一个输入会话。实现必须复制或消费 hostJSON 后再返回，因为 Registry 不会保留调用方切片。
 type Factory func(hostJSON []byte) (Session, error)
 
@@ -291,6 +306,107 @@ func (r *Registry) TypingEffect(id uint64, event uint32) (uint32, error) {
 		return err
 	})
 	return answer, err
+}
+
+// PendingQuery 复制指定在线种类的待发请求。
+func (r *Registry) PendingQuery(id uint64, kind msimeengine.OnlineKind) (json.RawMessage, error) {
+	var query json.RawMessage
+	err := r.Do(id, func(session Session) error {
+		online, ok := session.(OnlineSession)
+		if !ok {
+			return errors.New("input: online capability is unavailable")
+		}
+		var err error
+		query, err = online.PendingQuery(kind)
+		return err
+	})
+	return query, err
+}
+
+// ApplyOnline 应用指定在线种类的回包。
+func (r *Registry) ApplyOnline(id, generation uint64, kind msimeengine.OnlineKind, document []byte) (msimeengine.InputResult, error) {
+	var result msimeengine.InputResult
+	err := r.Do(id, func(session Session) error {
+		online, ok := session.(OnlineSession)
+		if !ok {
+			return errors.New("input: online capability is unavailable")
+		}
+		var err error
+		result, err = online.ApplyOnline(generation, kind, document)
+		return err
+	})
+	return result, err
+}
+
+// ClearOnline 清理指定在线种类的会话状态。
+func (r *Registry) ClearOnline(id uint64, kind msimeengine.OnlineKind) (msimeengine.InputResult, error) {
+	var result msimeengine.InputResult
+	err := r.Do(id, func(session Session) error {
+		online, ok := session.(OnlineSession)
+		if !ok {
+			return errors.New("input: online capability is unavailable")
+		}
+		var err error
+		result, err = online.ClearOnline(kind)
+		return err
+	})
+	return result, err
+}
+
+// SetAICredential 更新会话内存中的 AI 凭据。
+func (r *Registry) SetAICredential(id uint64, token []byte) error {
+	return r.Do(id, func(session Session) error {
+		online, ok := session.(OnlineSession)
+		if !ok {
+			return errors.New("input: online capability is unavailable")
+		}
+		return online.SetAICredential(token)
+	})
+}
+
+// StartSettled 启动会话的停顿重排。
+func (r *Registry) StartSettled(id uint64) (msimeengine.SettledResult, error) {
+	var result msimeengine.SettledResult
+	err := r.Do(id, func(session Session) error {
+		settled, ok := session.(SettledSession)
+		if !ok {
+			return errors.New("input: settled capability is unavailable")
+		}
+		var err error
+		result, err = settled.StartSettled()
+		return err
+	})
+	return result, err
+}
+
+// PollSettled 轮询会话的停顿重排令牌。
+func (r *Registry) PollSettled(id, token uint64, accept bool) (msimeengine.SettledResult, error) {
+	var result msimeengine.SettledResult
+	err := r.Do(id, func(session Session) error {
+		settled, ok := session.(SettledSession)
+		if !ok {
+			return errors.New("input: settled capability is unavailable")
+		}
+		var err error
+		result, err = settled.PollSettled(token, accept)
+		return err
+	})
+	return result, err
+}
+
+// RerankSettled 在调用线程完成一片停顿重排。
+func (r *Registry) RerankSettled(id uint64) (msimeengine.SettledResult, error) {
+	var result msimeengine.SettledResult
+	err := r.Do(id, func(session Session) error {
+		settled, ok := session.(SettledSession)
+		if !ok {
+			return errors.New("input: settled capability is unavailable")
+		}
+		var err error
+		result, err = settled.RerankSettled()
+		return err
+	})
+	return result, err
 }
 
 // View 读取热路径视图。

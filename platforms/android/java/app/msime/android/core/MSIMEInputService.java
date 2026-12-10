@@ -6,6 +6,7 @@ import app.msime.android.LayoutPolicy;
 import android.inputmethodservice.InputMethodService;
 import app.msime.android.core.Telemetry;
 import app.msime.android.core.CoreBinding;
+import app.msime.android.core.CoreInputClient;
 import app.msime.android.core.InputViewValuePolicy;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
@@ -157,6 +158,7 @@ public final class MSIMEInputService extends InputMethodService {
     /** 「我的词条」经 WebDAV 网盘同步在键盘进程里的触发（改词后记录、按 Rust 给的间隔定时），见 {@link ImeDictionarySync}。 */
     private ImeDictionarySync imeDictionarySync;
     long session;
+    private InputSessionTransport sessionTransport;
     InputConnection connection;
     private EditorBridge bridge = new EditorBridge();
     // 隐藏状态属于当前编辑器的整段组字，不能随每次 apply 创建的 Sink 重置。
@@ -2002,12 +2004,12 @@ public final class MSIMEInputService extends InputMethodService {
             EditorPolicy.prefersLatin(editorInputType), currentDocumentIdentifier, dedicatedEnglish);
         if (englishOverride != null) dedicatedEnglish = englishOverride;
         try {
-            apply(NativeClient.focus(session, false));
-            apply(NativeClient.focus(session, true));
+            apply(sessionTransport.focus(false));
+            apply(sessionTransport.focus(true));
             markPrivateSession();
             // markPrivateSession 失败时已经经 fail 停掉会话并排上恢复，不能再碰已销毁的句柄。
             if (session == 0) return;
-            view = value(NativeClient.setEnglishMode(session, dedicatedEnglish));
+            view = value(sessionTransport.setEnglishMode(dedicatedEnglish));
         } catch (JSONException | LinkageError error) {
             // 与会话中途的引擎失败同样处理：停掉会话，按这个输入框的运行时选项重建。
             fail(error);
@@ -2438,7 +2440,7 @@ public final class MSIMEInputService extends InputMethodService {
             if (session != 0) {
                 // A live session owns its provider until destroy; reset its Engine caches as well
                 // as dropping the process-level pin, matching the iOS memory-warning boundary.
-                apply(NativeClient.resetCache(session));
+                apply(sessionTransport.resetCache());
             }
         } catch (JSONException | RuntimeException | LinkageError ignored) {
             // Memory callbacks must never break the IME; the process cache is still released below.
@@ -2451,7 +2453,7 @@ public final class MSIMEInputService extends InputMethodService {
     @Override public void onLowMemory() {
         super.onLowMemory();
         try {
-            if (session != 0) apply(NativeClient.resetCache(session));
+            if (session != 0) apply(sessionTransport.resetCache());
         } catch (JSONException | RuntimeException | LinkageError ignored) {
             // Memory callbacks must never break the IME; the process cache is still released below.
         } finally {
@@ -2658,12 +2660,17 @@ public final class MSIMEInputService extends InputMethodService {
         invalidateCandidateGlosses();
         if (!keepSession) stopSessionState();
         else clearEnglishSuggestions();
-        if (!keepSession && session != 0) {
+        if (!keepSession && (session != 0 || sessionTransport != null)) {
             // 换输入框、切应用时旧会话在主线程上销毁（写出选词和延迟学习），正排在新输入框的键盘弹出前面，单独记下耗时（#9916）。
             long destroyStartedAt = SystemClock.uptimeMillis();
-            try { if (finish && connection != null) apply(NativeClient.command(session, 2)); }
+            try { if (finish && connection != null && session != 0 && sessionTransport != null)
+                apply(sessionTransport.command(2)); }
             catch (Exception | LinkageError ignored) { /* Never log editor text or native responses. */ }
-            try { NativeClient.destroy(session); } catch (LinkageError ignored) { }
+            try {
+                if (sessionTransport != null) sessionTransport.close();
+                else NativeClient.destroy(session);
+            } catch (LinkageError ignored) { }
+            sessionTransport = null;
             session = 0;
             schedulePersonalLearningFlush();
             imeDebugOverlay.recordPerf(DiagnosticEventKind.ENGINE_SESSION_DESTROY,
@@ -2909,7 +2916,8 @@ public final class MSIMEInputService extends InputMethodService {
             int firstDrawnLayout = imeWindowVisible ? imeLetterRows.drawnTouchLayout() : -1;
             // 建会话在主线程上，这段时间里点按都要排队（#10086），单独记下它的耗时，与整段等待分开看。
             long createStartedAt = SystemClock.uptimeMillis();
-            String created = NativeClient.create(options.toString());
+            sessionTransport = InputSessionTransport.open(this, options.toString());
+            String created = sessionTransport.createdEnvelope();
             long createMillis = SystemClock.uptimeMillis() - createStartedAt;
             JSONObject response = new JSONObject(created);
             if ("dictionary maintenance busy".equals(response.optString("error"))
@@ -2942,9 +2950,9 @@ public final class MSIMEInputService extends InputMethodService {
                 && ((parent != null && new File(parent, "pronunciations/en-phonetic.db").isFile())
                     || ((candidatePronunciationPackInstalled || candidateTargetPronunciationPackInstalled)
                         && !candidateGlossStateRoot.isEmpty()));
-            apply(NativeClient.focus(session, true));
+            apply(sessionTransport.focus(true));
             markPrivateSession();
-            view = value(NativeClient.setEnglishMode(session, dedicatedEnglish));
+            view = value(sessionTransport.setEnglishMode(dedicatedEnglish));
             applyCharacterWidth(fullWidthPreference);
             applyChinesePunctuation(chinesePunctuationPreference);
             // focus 可能先按会话的临时中英状态重画键区；恢复编辑器模式后，以实际画出的键区为准，不能比较建会话前预测的布局。
@@ -3308,11 +3316,11 @@ public final class MSIMEInputService extends InputMethodService {
         if (session == 0) return;
         try {
             // 隐私设置返回布尔值，先校验信封，再单独读取候选视图。
-            JSONObject result = new JSONObject(NativeClient.setPrivateSession(session, learningSuppressed()));
+            JSONObject result = new JSONObject(sessionTransport.setPrivateSession(learningSuppressed()));
             if (!strictBoolean(result, "ok"))
                 throw new InputFailurePolicy.Failure(InputFailurePolicy.Reason.RUNTIME_REJECTED);
             strictBoolean(result, "value");
-            view = value(NativeClient.view(session));
+            view = value(sessionTransport.view());
         } catch (JSONException | LinkageError error) { fail(error); }
     }
 
@@ -3964,7 +3972,7 @@ public final class MSIMEInputService extends InputMethodService {
         JSONObject sessionSnapshot = new JSONObject(accepted.toString());
         // Keep the accepted disk snapshot intact while enforcing editor privacy in this session.
         if (learningSuppressed()) sessionSnapshot.getJSONObject("preferences").put("learning", false);
-        JSONObject result = value(NativeClient.updatePreferences(session, sessionSnapshot.toString()));
+        JSONObject result = value(sessionTransport.updatePreferences(sessionSnapshot.toString()));
         markPrivateSession();
         boolean geometryChanged = touchKeySpacingTenths != nextKeySpacing
             || touchRowSpacingTenths != nextRowSpacing
@@ -4114,8 +4122,7 @@ public final class MSIMEInputService extends InputMethodService {
             long generation = CandidateGlossPolicy.strictOr(view.opt("generation"), -1);
             if (generation >= 0) {
                 try {
-                    JSONObject cleared = value(NativeClient.applyTranslations(
-                        session, generation, "[]"));
+                    JSONObject cleared = value(sessionTransport.applyTranslations(generation, "[]"));
                     if (CandidateGlossPolicy.isApplied(cleared.opt("applied")))
                         view = cleared.getJSONObject("view");
                 } catch (JSONException | RuntimeException | LinkageError ignored) {
@@ -4496,12 +4503,12 @@ public final class MSIMEInputService extends InputMethodService {
 
     /** 完整候选会放出暂扣尾部并可能重排座位，读取后必须同步同一代视图。 */
     JSONObject currentCandidateSnapshot() throws JSONException {
-        return followCandidateGeneration(value(NativeClient.allCandidates(session)));
+        return followCandidateGeneration(value(sessionTransport.candidates(0, 0)));
     }
 
-    /** 横向候选条按需取的一段（{@link NativeClient#candidateRange}）。取到放出来的末尾之后再要会放出暂扣尾部并换一代，同样要同步同一代视图。 */
+    /** 横向候选条按需取的一段。取到放出来的末尾之后再要会放出暂扣尾部并换一代，同样要同步同一代视图。 */
     JSONObject candidateRangeSnapshot(int start, int count) throws JSONException {
-        return followCandidateGeneration(value(NativeClient.candidateRange(session, start, count)));
+        return followCandidateGeneration(value(sessionTransport.candidates(start, count)));
     }
 
     /**
@@ -4518,7 +4525,7 @@ public final class MSIMEInputService extends InputMethodService {
         if (strictCandidateLong(snapshot, "session") != session)
             throw new JSONException("Unexpected candidate session");
         if (!sameCandidateVersion(snapshot, view)) {
-            JSONObject next = value(NativeClient.view(session));
+            JSONObject next = value(sessionTransport.view());
             if (!sameCandidateVersion(snapshot, next))
                 throw new JSONException("Unexpected candidate generation");
             imeTranslationSenses.followOnlineRefresh(next);
@@ -4616,8 +4623,8 @@ public final class MSIMEInputService extends InputMethodService {
         }
         try {
             if (new JSONArray(translations).length() == 0) return;
-            JSONObject applied = value(NativeClient.applyTranslations(
-                token.session(), token.generation(), translations));
+            JSONObject applied = value(sessionTransport.applyTranslations(
+                token.generation(), translations));
             if (!CandidateGlossPolicy.isApplied(applied.opt("applied"))) return;
             JSONObject next = applied.getJSONObject("view");
             if (CandidateGlossPolicy.strictOr(next.opt("session"), Long.MIN_VALUE) != token.session()
@@ -4702,7 +4709,7 @@ public final class MSIMEInputService extends InputMethodService {
         JSONArray translations = mergedCandidateGlosses(generation, true);
         if (translations.length() == 0 && !allowEmpty) return null;
         try {
-            JSONObject applied = value(NativeClient.applyTranslations(session, generation,
+            JSONObject applied = value(sessionTransport.applyTranslations(generation,
                 translations.toString()));
             if (!CandidateGlossPolicy.isApplied(applied.opt("applied"))) return null;
             JSONObject next = applied.getJSONObject("view");
@@ -4834,7 +4841,7 @@ public final class MSIMEInputService extends InputMethodService {
      */
     private JSONObject onlineQuery(long targetSession) {
         try {
-            JSONObject envelope = new JSONObject(NativeClient.onlineQuery(targetSession));
+            JSONObject envelope = new JSONObject(sessionTransport.onlineQuery(0));
             return JsonPolicy.objectValue(envelope);
         } catch (JSONException | RuntimeException | LinkageError error) {
             return null;
@@ -4869,7 +4876,7 @@ public final class MSIMEInputService extends InputMethodService {
     private void clearOnlineProvider(int source) {
         if (session == 0) return;
         try {
-            JSONObject envelope = new JSONObject(NativeClient.clearOnlineCandidates(session, source));
+            JSONObject envelope = new JSONObject(sessionTransport.clearOnline(source));
             if (JsonPolicy.strictTrue(envelope.opt("ok"))) {
                 JSONObject result = envelope.optJSONObject("value");
                 // 清除候选返回的是 {applied, view}，外层操作结果不能当作候选视图；偏好未变时轮询不会重新应用快照来纠正它。
@@ -4991,11 +4998,11 @@ public final class MSIMEInputService extends InputMethodService {
             @Override public void remove(Runnable task) { main.removeCallbacks(task); }
         }, new PauseRerankController.Bridge<>() {
             @Override public PauseRerankController.Reply<JSONObject> start(long handle) throws JSONException {
-                return pauseRerankReply(NativeClient.startSettledRerank(handle));
+                return pauseRerankReply(sessionTransport.startSettled());
             }
             @Override public PauseRerankController.Reply<JSONObject> poll(long handle, long token,
                     boolean accept) throws JSONException {
-                return pauseRerankReply(NativeClient.pollSettledRerank(handle, token, accept));
+                return pauseRerankReply(sessionTransport.pollSettled(token, accept));
             }
         }, () -> session, next -> {
             view = next;
@@ -5033,7 +5040,7 @@ public final class MSIMEInputService extends InputMethodService {
                     String body = OnlineCandidateTransport.cloud(descriptor);
                     if (OnlineCandidatePolicy.acceptsCloudBody(body)) {
                         String refreshed = applyOnlineResult(targetSession, epoch,
-                            () -> NativeClient.applyCloudResponse(targetSession, document, body));
+                        () -> sessionTransport.applyCloudResponse(document, body));
                         cloudComplete = refreshed != null;
                         if (refreshed != null) aiDocument = refreshed;
                     }
@@ -5062,8 +5069,7 @@ public final class MSIMEInputService extends InputMethodService {
             for (String candidate : candidates) payload.put(candidate);
             final String finalDocument = aiDocument;
             aiComplete = applyOnlineResult(targetSession, epoch,
-                () -> NativeClient.applyOnlineCandidates(
-                    targetSession, finalDocument, payload.toString(), 1)) != null;
+                () -> sessionTransport.applyOnlineCandidates(finalDocument, payload.toString(), 1)) != null;
         } catch (JSONException | RuntimeException | LinkageError ignored) {
             // 在线候选是可选能力，解析或服务异常交给 finally 触发下一次重试。
         } finally {
@@ -5071,7 +5077,7 @@ public final class MSIMEInputService extends InputMethodService {
             if (!aiComplete && aiResolveDocument != null && epoch == onlineEpoch) {
                 final String resolveDocument = aiResolveDocument;
                 applyOnlineResult(targetSession, epoch,
-                    () -> NativeClient.resolveOnlineCandidates(targetSession, resolveDocument, 1));
+                    () -> sessionTransport.resolveOnlineCandidates(resolveDocument, 1));
                 // AI 这一边到此为止：只有云候选失败时才释放签名重试，重试也不再问 AI（见 aiResolvedSignature）。
                 aiResolvedSignature = requestSignature;
                 aiComplete = true;
@@ -5269,7 +5275,7 @@ public final class MSIMEInputService extends InputMethodService {
         clearQuickDeleteUndo();
         if (session == 0) return false;
         try {
-            return apply(timedEngineCall(() -> NativeClient.character(session, ascii, shifted)));
+            return apply(timedEngineCall(() -> sessionTransport.character(ascii, shifted)));
         } catch (JSONException | LinkageError error) { fail(error); return true; }
     }
 
@@ -5279,7 +5285,7 @@ public final class MSIMEInputService extends InputMethodService {
         clearQuickDeleteUndo();
         if (session == 0) return false;
         try {
-            return apply(timedEngineCall(() -> NativeClient.touchCharacter(session, ascii, false, geometryId, x, y)));
+            return apply(timedEngineCall(() -> sessionTransport.touchCharacter(ascii, geometryId, x, y)));
         } catch (JSONException | LinkageError error) { fail(error); return true; }
     }
 
@@ -5287,7 +5293,7 @@ public final class MSIMEInputService extends InputMethodService {
     boolean registerKeyGeometry(String json) {
         if (session == 0) return false;
         try {
-            value(NativeClient.setKeyGeometry(session, json));
+            value(sessionTransport.setKeyGeometry(json));
             return true;
         } catch (JSONException | LinkageError error) {
             return false;
@@ -5301,7 +5307,7 @@ public final class MSIMEInputService extends InputMethodService {
         clearQuickDeleteUndo();
         if (session == 0) return false;
         try {
-            return apply(timedEngineCall(() -> NativeClient.gridKey(session, letter)));
+            return apply(timedEngineCall(() -> sessionTransport.gridKey(letter, 0)));
         } catch (JSONException | LinkageError error) { fail(error); return true; }
     }
 
@@ -5310,7 +5316,7 @@ public final class MSIMEInputService extends InputMethodService {
         clearQuickDeleteUndo();
         if (session == 0) return false;
         try {
-            return apply(timedEngineCall(() -> NativeClient.gridHelpcode(session, op, letter)));
+            return apply(timedEngineCall(() -> sessionTransport.gridKey(letter, op)));
         } catch (JSONException | LinkageError error) { fail(error); return true; }
     }
 
@@ -5336,7 +5342,8 @@ public final class MSIMEInputService extends InputMethodService {
     /** 一笔滑行抬手（{@link ImeGlideTyping}）：请求见 {@link GlideTypingPolicy#request}。引擎不收（handled=false）时什么也不输入。 */
     void glide(String request) {
         if (session == 0) return;
-        try { apply(timedEngineCall(() -> NativeClient.glide(session, request))); }
+        if (sessionTransport.usesCore()) return;
+        try { apply(timedEngineCall(() -> sessionTransport.glide(request))); }
         catch (JSONException | LinkageError error) { fail(error); }
     }
 
@@ -5345,14 +5352,18 @@ public final class MSIMEInputService extends InputMethodService {
         if (code == 0) clearQuickDeleteUndo();
         if (session == 0) return false;
         try {
-            return apply(timedEngineCall(() -> NativeClient.command(session, code)));
+            return apply(timedEngineCall(() -> sessionTransport.command(code)));
         } catch (JSONException | LinkageError error) { fail(error); return true; }
     }
 
     /** 全拼九键组字时的候选筛选（只留单字、首字笔顺前缀），响应照常经 apply 重画。 */
     void setNineKeyFilter(boolean singleCharacter, String strokes) {
         if (session == 0) return;
-        try { apply(timedEngineCall(() -> NativeClient.setNineKeyFilter(session, singleCharacter, strokes))); }
+        try {
+            String argument = new JSONObject().put("single_character", singleCharacter)
+                .put("strokes", strokes).toString();
+            apply(timedEngineCall(() -> sessionTransport.nineKey(1, 0, 0, argument)));
+        }
         catch (JSONException | LinkageError error) { fail(error); }
     }
 
@@ -5386,7 +5397,7 @@ public final class MSIMEInputService extends InputMethodService {
                 return;
             }
             String response = null;
-            for (int step = 0; step < moves[1]; step++) response = NativeClient.command(session, moves[0]);
+            for (int step = 0; step < moves[1]; step++) response = sessionTransport.command(moves[0]);
             apply(response);
         } catch (JSONException | LinkageError error) { fail(error); }
     }
@@ -5504,7 +5515,7 @@ public final class MSIMEInputService extends InputMethodService {
             // Zhuyin's marks are bopomofo keys or its Shift overlay, which the Engine writes in any state, so smart punctuation neither replaces them nor arms on what they commit (as on macOS).
             if (zhuyinSchemeActive()) {
                 clearSmartPunctuationSnapshots();
-                return apply(timedEngineCall(() -> NativeClient.punctuationWithContext(session, ascii, preceding)));
+                return apply(timedEngineCall(() -> sessionTransport.punctuationWithContext(ascii, preceding)));
             }
             JSONObject decision = smartPunctuationDecision((char) ascii, before);
             // `isNull` first: org.json's optString hands back the four-letter string "null" for a
@@ -5527,7 +5538,7 @@ public final class MSIMEInputService extends InputMethodService {
                 }
             }
             String response = reopenPairedQuote(
-                timedEngineCall(() -> NativeClient.punctuationWithContext(session, ascii, preceding)), ascii);
+                timedEngineCall(() -> sessionTransport.punctuationWithContext(ascii, preceding)), ascii);
             boolean handled = apply(response);
             PairedPunctuationPolicy.Completion completion = pairedCompletion(response, ascii);
             if (completion != null && commitClosingMark(completion.closing(), typingSource())) {
@@ -5599,7 +5610,7 @@ public final class MSIMEInputService extends InputMethodService {
 
     private void balanceBookTitleAfterAutoClose() {
         try {
-            value(NativeClient.balancePairedPunctuationAfterAutoClose(session, '<'));
+            value(sessionTransport.balancePaired("<"));
         } catch (JSONException | RuntimeException | LinkageError ignored) {
             // 平衡失败只影响下一次 < 是《还是〈，不影响已经上屏的文字。
         }
@@ -5622,7 +5633,7 @@ public final class MSIMEInputService extends InputMethodService {
                 .put("editor_generation", editorContextRevision)
                 .put("repeat", smartRepeatSnapshot == null ? JSONObject.NULL : smartRepeatSnapshot)
                 .put("space", smartSpaceSnapshot == null ? JSONObject.NULL : smartSpaceSnapshot);
-            return value(NativeClient.smartPunctuationDecide(session, request.toString()));
+            return value(sessionTransport.smartPunctuationDecide(request.toString()));
         } catch (Exception | LinkageError ignored) {
             return null;
         }
@@ -5637,7 +5648,7 @@ public final class MSIMEInputService extends InputMethodService {
                 .put("timestamp_ms", SystemClock.elapsedRealtime())
                 .put("editor_generation", editorContextRevision)
                 .put("auto_closed_pair", autoClosedPair);
-            JSONObject armed = value(NativeClient.smartPunctuationArm(session, request.toString()));
+            JSONObject armed = value(sessionTransport.smartPunctuationArm(request.toString()));
             smartRepeatSnapshot = armed.isNull("repeat") ? null : armed.getJSONObject("repeat");
             smartSpaceSnapshot = armed.isNull("space") ? null : armed.getJSONObject("space");
         } catch (Exception | LinkageError ignored) {
@@ -6093,7 +6104,7 @@ public final class MSIMEInputService extends InputMethodService {
     }
 
     /**
-     * 会话建好时写三条性能记录（只在用户打开「记录输入日志」且隐私判断允许时写，见 {@link ImeDebugOverlay#recordPerf}）：主线程上 `NativeClient.create` 的耗时，主线程上从开始建会话到按实时偏好画完的整段（#9916，这一段里点按都在排队），以及从这一代启动排上到会话可用的整段等待。只有毫秒数，不带输入内容和路径。下次有人反馈「键盘弹出来要等」时，从诊断包就能看出慢在建会话本身、应用偏好和重画，还是前面的词库同步和偏好读取（`engine_startup_*`）。
+     * 会话建好时写三条性能记录（只在用户打开「记录输入日志」且隐私判断允许时写，见 {@link ImeDebugOverlay#recordPerf}）：主线程上统一 transport 建会话的耗时，主线程上从开始建会话到按实时偏好画完的整段（#9916，这一段里点按都在排队），以及从这一代启动排上到会话可用的整段等待。只有毫秒数，不带输入内容和路径。下次有人反馈「键盘弹出来要等」时，从诊断包就能看出慢在建会话本身、应用偏好和重画，还是前面的词库同步和偏好读取（`engine_startup_*`）。
      */
     private void recordEngineSessionTiming(long createMillis, long mainThreadMillis) {
         imeDebugOverlay.recordPerf(DiagnosticEventKind.ENGINE_SESSION_CREATE, createMillis);
@@ -6409,7 +6420,7 @@ public final class MSIMEInputService extends InputMethodService {
         try {
             if (dedicatedEnglish) command(3); else command(2);
             if (session == 0) return;
-            JSONObject nextView = value(NativeClient.setEnglishMode(session, nextEnglish));
+            JSONObject nextView = value(sessionTransport.setEnglishMode(nextEnglish));
             dedicatedEnglish = nextEnglish;
             if (rememberMode && inputModeStore != null) {
                 inputModeStore.remember(imeModeScope, currentEditorPackage, nextEnglish);
@@ -6952,7 +6963,7 @@ public final class MSIMEInputService extends InputMethodService {
         if (!ownEcho && selectionChanged && session != 0 && view != null && view.optBoolean("prediction", false)) {
             try {
                 // 新位置也切断个人词序与重排上下文，不能把随后选中的词记成旧位置的后续词。
-                view = value(NativeClient.focus(session, true)).getJSONObject("view");
+                view = value(sessionTransport.focus(true)).getJSONObject("view");
                 render();
             } catch (JSONException | LinkageError error) { fail(error); }
         }
@@ -6978,10 +6989,10 @@ public final class MSIMEInputService extends InputMethodService {
                 // 韩语汉字列表打开时第一次取消只关闭列表（msime_client.h），要再取消一次才丢掉编辑器里已作为文字保留的音节。注音的第一次取消只关闭列表，越南语和藏文的只退回原始按键，所以它们留下的组字还要再取消一次。
                 JSONObject cancelled = null;
                 for (int cancels = KoreanInputPolicy.cancelsToDiscard(koreanHanjaListOpen()); cancels > 0; cancels--)
-                    cancelled = value(NativeClient.command(session, 3));
+                    cancelled = value(sessionTransport.command(3));
                 JSONObject left = cancelled == null ? null : cancelled.optJSONObject("view");
                 if (keepsComposition && left != null && !InputViewValuePolicy.editingText(left).isEmpty())
-                    value(NativeClient.command(session, 3));
+                    value(sessionTransport.command(3));
             } catch (JSONException | LinkageError error) { fail(error); }
             // Stroke marks its stroke glyphs, which are not text the user wrote (`commits_on_blur` is false): finishing the region would leave 一丨 in the document, so the region is removed and the tapped selection put back.
             if (connection != null && strokeCompositionMarked()) {
@@ -7463,7 +7474,7 @@ public final class MSIMEInputService extends InputMethodService {
         fullWidthInput = fullwidth;
         if (session == 0) return;
         try {
-            view = value(NativeClient.setCharacterWidth(session, fullwidth));
+            view = value(sessionTransport.setCharacterWidth(fullwidth));
             fullWidthInput = CharacterWidthPolicy.viewIsFullWidth(
                 view.optString(CharacterWidthPolicy.VIEW_KEY, "Halfwidth"));
         } catch (JSONException | LinkageError error) {
@@ -7477,7 +7488,7 @@ public final class MSIMEInputService extends InputMethodService {
         chinesePunctuation = enabled;
         if (session == 0) return;
         try {
-            view = value(NativeClient.setChinesePunctuation(session, enabled));
+            view = value(sessionTransport.setChinesePunctuation(enabled));
         } catch (JSONException | LinkageError error) {
             imeDebugOverlay.showDiagnostic("标点状态未能同步到输入引擎");
         }
@@ -8822,7 +8833,7 @@ public final class MSIMEInputService extends InputMethodService {
         final long expectedRevision;
         try {
             // Scheme replacement is never deferred: complete Engine composition first.
-            apply(NativeClient.command(targetSession, 2));
+            apply(sessionTransport.command(2));
             if (session != targetSession || preferencesSnapshot == null
                     || !targetDirectory.equals(preferencesDirectory)) return false;
             pending = new JSONObject(preferencesSnapshot.toString());
@@ -9698,7 +9709,7 @@ public final class MSIMEInputService extends InputMethodService {
     private boolean runMaintenanceChord(int action) {
         try {
             if (action == HardwareMaintenancePolicy.RESET_CACHE) {
-                apply(NativeClient.resetCache(session));
+                apply(sessionTransport.resetCache());
                 imeDebugOverlay.showDiagnostic("已清除候选缓存");
                 return true;
             }
@@ -9707,8 +9718,8 @@ public final class MSIMEInputService extends InputMethodService {
             JSONObject id = candidate == null ? null : candidate.optJSONObject("id");
             if (id == null || CandidateGlossPolicy.strictOr(id.opt("session"), Long.MIN_VALUE)
                     != session) return false;
-            if (!apply(NativeClient.removeCandidate(session, strictCandidateLong(id, "generation"),
-                                                    strictCandidateLong(id, "index")))) {
+            if (!apply(sessionTransport.select(strictCandidateLong(id, "generation"),
+                                               strictCandidateLong(id, "index"), 3, 0))) {
                 imeDebugOverlay.showDiagnostic("当前候选不支持此操作");
             } else {
                 imeDictionarySync.localChange();
@@ -9781,12 +9792,10 @@ public final class MSIMEInputService extends InputMethodService {
             long generation = strictCandidateLong(id, "generation");
             long index = strictCandidateLong(id, "index");
             String result = switch (action) {
-                case PROMOTE -> NativeClient.pinCandidate(session, generation, index);
-                case FIX_FIRST -> NativeClient.fixCandidatePosition(
-                    session, generation, index, action.fixedPosition());
-                case CLEAR_POSITION -> NativeClient.clearCandidatePosition(
-                    session, generation, index);
-                case REMOVE -> NativeClient.removeCandidate(session, generation, index);
+                case PROMOTE -> sessionTransport.select(generation, index, 2, 0);
+                case FIX_FIRST -> sessionTransport.select(generation, index, 4, action.fixedPosition());
+                case CLEAR_POSITION -> sessionTransport.select(generation, index, 5, 0);
+                case REMOVE -> sessionTransport.select(generation, index, 3, 0);
             };
             if (!apply(result)) {
                 imeDebugOverlay.showDiagnostic("当前候选不支持此操作");
@@ -10154,7 +10163,7 @@ public final class MSIMEInputService extends InputMethodService {
             InputViewValuePolicy.integer(candidate, "source", -1));
         try {
             candidatePanelOpen = false;
-            if (apply(NativeClient.selectEdge(session, strictCandidateLong(id, "generation"),
+            if (apply(sessionTransport.selectEdge(strictCandidateLong(id, "generation"),
                                               strictCandidateLong(id, "index"), edge.code()))) return true;
             // Declined: the Engine kept the composition, so end it here before the host commits.
             String fallback = CandidateTextPolicy.fallbackCommit(displayed, edge);
@@ -10186,8 +10195,8 @@ public final class MSIMEInputService extends InputMethodService {
             return;
         candidatePanelOpen = false;
         try {
-            apply(NativeClient.select(session, strictCandidateLong(id, "generation"),
-                                      strictCandidateLong(id, "index")));
+            apply(sessionTransport.select(strictCandidateLong(id, "generation"),
+                                      strictCandidateLong(id, "index"), 0, 0));
         } catch (JSONException | LinkageError error) { fail(error); }
     }
 
@@ -10202,8 +10211,8 @@ public final class MSIMEInputService extends InputMethodService {
         imeKeyFeedback.playFeedback(button);
         closeCandidatePanel();
         try {
-            apply(NativeClient.selectAnyCandidate(session, strictCandidateLong(id, "generation"),
-                strictCandidateLong(id, "index")));
+            apply(sessionTransport.select(strictCandidateLong(id, "generation"),
+                strictCandidateLong(id, "index"), 1, 0));
         } catch (JSONException | LinkageError error) { fail(error); }
     }
 
@@ -10217,8 +10226,8 @@ public final class MSIMEInputService extends InputMethodService {
             return false;
         candidatePanelOpen = false;
         try {
-            apply(NativeClient.select(session, strictCandidateLong(id, "generation"),
-                                      strictCandidateLong(id, "index")));
+            apply(sessionTransport.select(strictCandidateLong(id, "generation"),
+                                      strictCandidateLong(id, "index"), 0, 0));
             return true;
         } catch (JSONException | LinkageError error) {
             fail(error);
@@ -10320,8 +10329,8 @@ public final class MSIMEInputService extends InputMethodService {
         renderingSuppressed = true;
         boolean keepsOpen;
         try {
-            boolean handled = apply(NativeClient.selectAnyCandidate(session,
-                strictCandidateLong(id, "generation"), strictCandidateLong(id, "index")));
+            boolean handled = apply(sessionTransport.select(strictCandidateLong(id, "generation"),
+                strictCandidateLong(id, "index"), 1, 0));
             keepsOpen = view != null && CandidatePanelSelectionPolicy.keepsOpen(handled, selectedSession,
                 session, InputViewValuePolicy.editingText(view));
             String strokes = keepsOpen && nineKeyPanel && imeNineKeyPanel.eligible()
@@ -10329,8 +10338,10 @@ public final class MSIMEInputService extends InputMethodService {
                     InputViewValuePolicy.textOr(view, "nine_key_strokes", ""))
                 : null;
             if (strokes != null)
-                apply(NativeClient.setNineKeyFilter(session,
-                    InputViewValuePolicy.booleanValue(view, "nine_key_single_character", false), strokes));
+                apply(sessionTransport.nineKey(1, 0, 0, new JSONObject()
+                    .put("single_character", InputViewValuePolicy.booleanValue(
+                        view, "nine_key_single_character", false))
+                    .put("strokes", strokes).toString()));
         } catch (JSONException | LinkageError error) {
             renderingSuppressed = previousSuppressed;
             fail(error);

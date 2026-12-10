@@ -2,6 +2,9 @@
 
 package main
 
-import "msime/core/svc"
+import (
+	"msime/core/input"
+	"msime/core/svc"
+)
 
-func configureAndroidEngine(*svc.Deps, string) error { return nil }
+func configureAndroidEngine(*svc.Deps, string) (*input.Registry, error) { return nil, nil }

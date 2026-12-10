@@ -578,7 +578,7 @@ pub const MSIME_ENGINE_GRID_HELPCODE_GROUP: u32 = 4;
 
 /// `msime_engine_input_nine_key` 的 `op`：从 View.nine_key_spellings 选一项（`generation`、`index`），同 `msime_client_choose_nine_key_spelling`（msime_client.h:1013）。
 pub const MSIME_ENGINE_NINE_KEY_CHOOSE_SPELLING: u32 = 0;
-/// 保留给 G2 的九键筛选（`msime_client_set_nine_key_filter`，msime_client.h:1017），1.2 的库返回 `MSIME_ENGINE_UNSUPPORTED`。
+/// 九键候选筛选（`msime_client_set_nine_key_filter`，msime_client.h:1017）。参数是 `{single_character,strokes}` JSON。
 pub const MSIME_ENGINE_NINE_KEY_SET_FILTER: u32 = 1;
 
 // ---- G3 在线（`msime_engine_input_pending_query` 等的 `kind`） ----

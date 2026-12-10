@@ -72,6 +72,40 @@ func (s *fakeSession) BalancePaired(string) (msimeengine.InputResult, error) {
 }
 func (*fakeSession) TypingEffect(uint32) (uint32, error) { return 0, nil }
 
+type capabilitySession struct {
+	*fakeSession
+	token []byte
+}
+
+func (*capabilitySession) PendingQuery(msimeengine.OnlineKind) (json.RawMessage, error) {
+	return json.RawMessage(`{"generation":7}`), nil
+}
+
+func (*capabilitySession) ApplyOnline(uint64, msimeengine.OnlineKind, []byte) (msimeengine.InputResult, error) {
+	return msimeengine.InputResult{Generation: 8}, nil
+}
+
+func (*capabilitySession) ClearOnline(msimeengine.OnlineKind) (msimeengine.InputResult, error) {
+	return msimeengine.InputResult{Generation: 9}, nil
+}
+
+func (s *capabilitySession) SetAICredential(token []byte) error {
+	s.token = append([]byte(nil), token...)
+	return nil
+}
+
+func (*capabilitySession) StartSettled() (msimeengine.SettledResult, error) {
+	return msimeengine.SettledResult{Status: msimeengine.SettledPending, Token: 11}, nil
+}
+
+func (*capabilitySession) PollSettled(uint64, bool) (msimeengine.SettledResult, error) {
+	return msimeengine.SettledResult{Status: msimeengine.SettledContinue}, nil
+}
+
+func (*capabilitySession) RerankSettled() (msimeengine.SettledResult, error) {
+	return msimeengine.SettledResult{Status: msimeengine.SettledDone, Moved: true}, nil
+}
+
 func TestRegistryCopiesHostDocumentAndSerializesClose(t *testing.T) {
 	var got []byte
 	fake := &fakeSession{}
@@ -105,6 +139,37 @@ func TestRegistryCopiesHostDocumentAndSerializesClose(t *testing.T) {
 	}
 	if err := registry.Do(id, func(Session) error { return nil }); !errors.Is(err, ErrUnknownSession) {
 		t.Fatalf("Do after close = %v", err)
+	}
+}
+
+func TestRegistryOptionalInputCapabilities(t *testing.T) {
+	fake := &capabilitySession{fakeSession: &fakeSession{}}
+	registry := NewRegistry(func([]byte) (Session, error) { return fake, nil })
+	id, err := registry.Open([]byte("host"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	query, err := registry.PendingQuery(id, msimeengine.OnlineCloud)
+	if err != nil || string(query) != `{"generation":7}` {
+		t.Fatalf("pending query = %s, %v", query, err)
+	}
+	result, err := registry.ApplyOnline(id, 7, msimeengine.OnlineCloud, []byte(`{"ok":true}`))
+	if err != nil || result.Generation != 8 {
+		t.Fatalf("apply online = %#v, %v", result, err)
+	}
+	if err := registry.SetAICredential(id, []byte("token")); err != nil || string(fake.token) != "token" {
+		t.Fatalf("credential = %q, %v", fake.token, err)
+	}
+	started, err := registry.StartSettled(id)
+	if err != nil || started.Token != 11 {
+		t.Fatalf("settled start = %#v, %v", started, err)
+	}
+	if _, err := registry.PollSettled(id, 11, false); err != nil {
+		t.Fatal(err)
+	}
+	finished, err := registry.RerankSettled(id)
+	if err != nil || !finished.Moved {
+		t.Fatalf("settled rerank = %#v, %v", finished, err)
 	}
 }
 

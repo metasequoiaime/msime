@@ -33,6 +33,15 @@ func Start(parent context.Context, socket string, getenv func(string) string) (*
 // StartWithDeps 初始化 Android service，并使用调用方提供的 Engine 与其他依赖。
 // deps 的 Network、Getenv 和 Now 由 service 填充，其他字段保持调用方注入的值。
 func StartWithDeps(parent context.Context, socket string, getenv func(string) string, deps *svc.Deps) (*Service, error) {
+	return startWithDeps(parent, socket, getenv, deps, nil)
+}
+
+// StartWithDepsAndRegistration 初始化 service 后让调用方在同一个 wire Core 上注册宿主专用方法。
+func StartWithDepsAndRegistration(parent context.Context, socket string, getenv func(string) string, deps *svc.Deps, register func(*wire.Core)) (*Service, error) {
+	return startWithDeps(parent, socket, getenv, deps, register)
+}
+
+func startWithDeps(parent context.Context, socket string, getenv func(string) string, deps *svc.Deps, register func(*wire.Core)) (*Service, error) {
 	if parent == nil {
 		parent = context.Background()
 	}
@@ -66,6 +75,9 @@ func StartWithDeps(parent context.Context, socket string, getenv func(string) st
 		_ = network.Close()
 		_ = listener.Close()
 		return nil, err
+	}
+	if register != nil {
+		register(core)
 	}
 	ctx, cancel := context.WithCancel(parent)
 	service := &Service{cancel: cancel, done: make(chan error, 1), core: core}

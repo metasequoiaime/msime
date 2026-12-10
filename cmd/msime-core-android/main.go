@@ -21,6 +21,7 @@ import (
 
 	"msime/core/androidservice"
 	"msime/core/svc"
+	"msime/core/wire"
 )
 
 type startRequest struct {
@@ -65,10 +66,15 @@ func start(raw []byte) (map[string]any, error) {
 		return nil, errors.New("Android core is already started")
 	}
 	deps := &svc.Deps{}
-	if err := configureAndroidEngine(deps, request.Engine); err != nil {
+	registry, err := configureAndroidEngine(deps, request.Engine)
+	if err != nil {
 		return nil, err
 	}
-	service, err := androidservice.StartWithDeps(context.Background(), request.Socket, os.Getenv, deps)
+	var register func(*wire.Core)
+	if registry != nil {
+		register = func(core *wire.Core) { registerInputMethods(core, registry) }
+	}
+	service, err := androidservice.StartWithDepsAndRegistration(context.Background(), request.Socket, os.Getenv, deps, register)
 	if err != nil {
 		return nil, err
 	}
