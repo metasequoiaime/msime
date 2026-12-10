@@ -6,6 +6,7 @@
 #endif
 #include <wrl/client.h>
 #include "../../../../shared/contracts/ipc_negotiation.h"
+#include "keyboard_layout_id.h"
 #include <cstdio>
 #include <functional>
 #include <stdexcept>
@@ -119,11 +120,12 @@ struct InputProfile {
   }
   void activate(HWND editor) {
     // 激活会话内的已注册 TIP，不修改用户的启用状态或默认输入法。
-    const auto chinese = LoadKeyboardLayoutW(L"00000804", KLF_ACTIVATE);
-    require(chinese != nullptr, "Chinese keyboard layout unavailable");
-    // Win7 仅切换调用线程的布局；先让自己创建的编辑器切到相同语言，再激活该语言的 TIP。
+    const auto keyboard_layout_id = msime::windows_test::keyboard_layout_id(MSIME_EDITION_LANGID);
+    const auto layout = LoadKeyboardLayoutW(keyboard_layout_id.c_str(), KLF_ACTIVATE);
+    require(layout != nullptr, "Edition keyboard layout unavailable");
+    // Win7 仅切换调用线程的布局；先让自己创建的编辑器切到本版本注册的语言，再激活该语言的 TIP。
     DWORD_PTR accepted = 0;
-    require(SendMessageTimeoutW(editor, WM_INPUTLANGCHANGEREQUEST, 0, reinterpret_cast<LPARAM>(chinese),
+    require(SendMessageTimeoutW(editor, WM_INPUTLANGCHANGEREQUEST, 0, reinterpret_cast<LPARAM>(layout),
                                 SMTO_ABORTIFHUNG, 2000, &accepted) != 0, "Cannot switch the owned editor input language");
     wait_for([&] { return LOWORD(reinterpret_cast<ULONG_PTR>(GetKeyboardLayout(GetWindowThreadProcessId(editor, nullptr)))) == MSIME_EDITION_LANGID; },
              "Owned editor input language did not switch");
@@ -339,6 +341,7 @@ int main(int count, char** arguments) {
       if (pid == editor.process.dwProcessId) ++owned_workers;
     }
     std::printf("Owned editor TIP worker count=%u\n", owned_workers);
+#if MSIME_EDITION_LANGID == 0x0804
     for (const auto key : std::string("NIHAO")) press(editor.window, static_cast<WORD>(key));
     wait_for([] {
       const auto candidate = FindWindowW(L"MSIME.Client.Preview.Candidates" MSIME_EDITION_NAME_SUFFIX, nullptr);
@@ -349,6 +352,21 @@ int main(int count, char** arguments) {
     require(profile.restore(), "Cannot restore the original desktop input profile");
     std::printf("PASS %u-bit %s: registered TIP, real keys, visible candidates and Chinese commit\n",
                 static_cast<unsigned>(sizeof(void*) * 8), owned_editor ? "owned editor" : "system Notepad");
+#else
+    // 日语和越南语版本可以用单个字母提交。藏文需要先组成一个 Wylie 音节，
+    // 否则单独的 A 可能只是未完成的组字，空格不会产生可提交文本。
+#if MSIME_EDITION_LANGID == 0x0451
+    press(editor.window, static_cast<WORD>('K'));
+    press(editor.window, static_cast<WORD>('A'));
+#else
+    press(editor.window, static_cast<WORD>('A'));
+#endif
+    press(editor.window, VK_SPACE);
+    wait_for([&] { return !editor.text().empty(); }, "TSF edition input did not commit synthetic text");
+    require(profile.restore(), "Cannot restore the original desktop input profile");
+    std::printf("PASS %u-bit %s: registered TIP, real keys and edition text commit\n",
+                static_cast<unsigned>(sizeof(void*) * 8), owned_editor ? "owned editor" : "system Notepad");
+#endif
     return 0;
   } catch (const std::exception& error) {
     std::fprintf(stderr, "%s\n", error.what()); return 1;
