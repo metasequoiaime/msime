@@ -2,6 +2,7 @@
 
 mod cxx_sort;
 pub mod decode;
+pub(crate) mod fuzzy;
 pub mod merge;
 pub mod neural;
 pub mod ngram;
