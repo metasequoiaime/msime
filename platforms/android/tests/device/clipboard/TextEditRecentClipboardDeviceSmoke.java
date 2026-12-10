@@ -59,6 +59,7 @@ public final class TextEditRecentClipboardDeviceSmoke extends DeviceSmoke {
         JSONObject values = new JSONObject(options.getJSONObject("preferences").toString())
             .put("scheme", "quanpin").put("touch_keyboard_layout", "twenty_six_key")
             .put("privacy_mode", false).put("clipboard_history", true)
+            .put("touch_toolbar", new JSONObject().put("clipboard", true))
             .put("touch_keyboard_schemes", new JSONObject().put("enabled", new JSONArray().put("quanpin"))
                 .put("selected", "quanpin"));
         JSONObject settings = originalLocal == null ? new JSONObject().put("version", 1)
