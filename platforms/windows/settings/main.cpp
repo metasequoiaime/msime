@@ -10999,7 +10999,7 @@ private:
   template <typename Item> StackPanel community_detail_frame(StackPanel const &page) {
     auto &gallery = gallery_for<Item>();
     auto back = button_control(L"← 社区", [this] { gallery_close<Item>(); }, !gallery.action_busy)
-                    .as<Button>();
+                    .template as<Button>();
     A11y::SetName(back, L"返回社区");
     back.HorizontalAlignment(HorizontalAlignment::Left);
     page.Children().Append(back);
