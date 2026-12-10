@@ -58,6 +58,10 @@ public final class SpaceCopyEditorActivity extends Activity {
 
             @Override public void onInitializeAccessibilityNodeInfo(android.view.accessibility.AccessibilityNodeInfo info) {
                 super.onInitializeAccessibilityNodeInfo(info);
+                if (getIntent().hasExtra("expected-paste")) {
+                    info.getExtras().putBoolean("synthetic-paste-matches",
+                        getIntent().getStringExtra("expected-paste").contentEquals(getText()));
+                }
                 info.getExtras().putInt("synthetic-copy-attempts", copies);
                 info.getExtras().putInt("synthetic-select-all-attempts", selections);
                 // 系统只为非空文本发布标准选区；合成夹具单独暴露真实 EditText 选区以验证空框。

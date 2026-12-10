@@ -17,6 +17,7 @@ import org.json.JSONObject;
 
 /** #8104、#8175：在真实编辑器里检查选择状态、全选复制剪切、顶部预览与返回键。 */
 public final class TextEditRecentClipboardDeviceSmoke extends DeviceSmoke {
+    private boolean passwordPasteOnly;
     private boolean spaceCopyOnly;
     private boolean layoutOnly;
     private boolean reportedDisplay;
@@ -26,6 +27,7 @@ public final class TextEditRecentClipboardDeviceSmoke extends DeviceSmoke {
     private static final String PREVIEW = "粘贴最近复制的内容：" + TEXT;
 
     @Override public void onCreate(Bundle arguments) {
+        passwordPasteOnly = arguments != null && "true".equals(arguments.getString("password-paste"));
         spaceCopyOnly = arguments != null && "true".equals(arguments.getString("space-copy-only"));
         reportedDisplay = arguments != null && "true".equals(arguments.getString("reported-display"));
         layoutOnly = arguments != null && "true".equals(arguments.getString("layout-only"));
@@ -35,6 +37,7 @@ public final class TextEditRecentClipboardDeviceSmoke extends DeviceSmoke {
     }
 
     @Override protected String successDescription() {
+        if (passwordPasteOnly) return "密码框关闭本机历史时的单次系统粘贴";
         if (pinnedOnly) return "pinned text editor opens from real clipboard preview without moving the keyboard or changing editor text";
         if (layoutOnly) return "saved/cancelled/reset side order, document boundaries, newline-only return and all sixteen keys in portrait, landscape, one-handed and floating modes";
         if (trackpadOnly) return "text trackpad through system editors, selection, temporary mode and key receiver";
@@ -64,8 +67,13 @@ public final class TextEditRecentClipboardDeviceSmoke extends DeviceSmoke {
             .put("platform.android.space_cursor", true).put("platform.android.space_voice", true)
             .put("platform.android.clipboard_suggestion", true).put("platform.android.toolbar_hidden", false);
         try {
+            if (passwordPasteOnly) values.put("clipboard_history", false);
             save(preferences, ++revision, values);
             publish(local, settings.toString().getBytes(StandardCharsets.UTF_8));
+            if (passwordPasteOnly) {
+                new SpaceCopyDeviceChecks(this).passwordPaste();
+                return;
+            }
             if (pinnedOnly) {
                 new ToolbarPinnedClipboardDeviceChecks(this).run(local, settings);
                 return;

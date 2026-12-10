@@ -34,6 +34,24 @@ final class SpaceCopyDeviceChecks {
         finally { if (pressed) release(true); }
     }
 
+    void passwordPaste() throws Exception {
+        clipboard = test.getTargetContext().getSystemService(ClipboardManager.class);
+        test.restartIme();
+        open("--ez password true --ez empty true --es expected-paste " + SENTINEL);
+        seed();
+        test.tap(test.described("剪贴板").and(AccessibilityNodeInfo::isEnabled));
+        test.await(test.described("粘贴当前剪贴板"));
+        test.await(test.described("开启剪贴板历史"));
+        for (var window : test.automation.getWindows())
+            if (test.find(window.getRoot(), test.described("剪贴板分类 云端")) != null)
+                throw new AssertionError("密码框打开了云剪贴板入口");
+        absentPreview();
+        test.await(test.field(SOURCE).and(node -> node.getExtras().getInt("synthetic-selection-end", -1) == 0));
+        test.tap(test.described("粘贴当前剪贴板"));
+        test.await(test.field(SOURCE).and(node -> node.getExtras().getBoolean("synthetic-paste-matches")));
+        expectClipboard(SENTINEL);
+    }
+
     private void checks(boolean preview) throws Exception {
         test.stage = "space copy open synthetic editor";
         test.restartIme();
