@@ -11,6 +11,7 @@ import app.msime.android.NativeClient;
 import app.msime.android.NumberPolicy;
 import app.msime.android.policy.HostOptionsPolicy;
 import app.msime.android.policy.KeySoundPackPolicy;
+import app.msime.android.core.CoreClientCalls;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
@@ -29,7 +30,9 @@ final class KeySoundPacks {
         List<KeySoundPackPolicy.Entry> entries = new ArrayList<>();
         try {
             JSONObject request = roots(context).put("action", new JSONObject().put("operation", "catalog"));
-            JSONObject value = JsonPolicy.objectValue(new JSONObject(NativeClient.plugins(request.toString())));
+            String raw = CoreClientCalls.plugins(context, request.toString());
+            if (!CoreClientCalls.isEnvelope(raw)) raw = NativeClient.plugins(request.toString());
+            JSONObject value = JsonPolicy.objectValue(new JSONObject(raw));
             JSONArray packages = value == null ? null : value.optJSONArray("packages");
             for (int index = 0; packages != null && index < packages.length(); index++) {
                 JSONObject pack = packages.optJSONObject(index);
@@ -51,7 +54,9 @@ final class KeySoundPacks {
         String sample;
         try {
             JSONObject request = roots(context).put("pack", pack);
-            JSONObject value = JsonPolicy.objectValue(new JSONObject(NativeClient.keySoundPack(request.toString())));
+            String raw = CoreClientCalls.keySoundPack(context, request.toString());
+            if (!CoreClientCalls.isEnvelope(raw)) raw = NativeClient.keySoundPack(request.toString());
+            JSONObject value = JsonPolicy.objectValue(new JSONObject(raw));
             JSONObject sounds = value == null ? null : value.optJSONObject("sounds");
             sample = sounds == null ? "" : JsonPolicy.strictStringOrEmpty(sounds.opt("default"));
         } catch (JSONException | RuntimeException | LinkageError error) {

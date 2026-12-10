@@ -5,9 +5,13 @@ import android.content.Context;
 import android.os.Looper;
 import androidx.annotation.Nullable;
 import app.msime.android.home.HostStore;
+import app.msime.android.core.CoreClientCalls;
+import app.msime.android.core.CoreJobClient;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -18,6 +22,7 @@ import org.json.JSONObject;
  * <p>模型装在 {@code filesDir/voice-models/<id>}，与 HarmonyOS 和 Tauri 合包的位置相同；共享层给出的 {@code path} 就是 {@code voice_input.asr_model_path} 要写的值，键盘的本机识别器只认 {@code filesDir} 下的模型目录（{@link LocalAsrPolicy#installed}）。下载和资源包一样只在主进程的工作线程上跑，由 {@link ResourcePackService} 统一排队、出进度通知和取消。
  */
 public final class LocalVoiceModels {
+    private static final ConcurrentMap<String, CoreJobClient.Call> CORE_CALLS = new ConcurrentHashMap<>();
     /** 目录里的一个模型。{@code path} 是装好后的目录，没装时也给出，写进偏好前要先确认 {@code installed}。 */
     public record Model(String id, String title, String description, boolean streaming, boolean installed,
             String path, long archiveSize, long installedSize, String memory, boolean desktopOnly,
@@ -59,6 +64,38 @@ public final class LocalVoiceModels {
         }
     }
 
+    public static List<Model> list(Context context) throws ResourcePacks.Failure {
+        try {
+            JSONObject request = new JSONObject().put("root", root(context.getFilesDir()).getAbsolutePath());
+            String raw = CoreClientCalls.voiceLocalModels(context, request.toString());
+            if (CoreClientCalls.isEnvelope(raw)) return parseModels(raw);
+        } catch (java.io.IOException | RuntimeException | LinkageError ignored) {
+            // Core 不可用时回退旧宿主。
+        }
+        return list(context.getFilesDir());
+    }
+
+    private static List<Model> parseModels(String raw) throws ResourcePacks.Failure {
+        try {
+            JSONArray models = new JSONObject(raw).getJSONObject("value").getJSONArray("models");
+            ArrayList<Model> result = new ArrayList<>(models.length());
+            for (int index = 0; index < models.length(); index++) {
+                JSONObject model = models.getJSONObject(index);
+                boolean installed = JsonPolicy.strictTrue(model.opt("installed"));
+                boolean desktopOnly = JsonPolicy.strictTrue(model.opt("desktop_only"));
+                if (!LocalVoiceModelPolicy.visible(desktopOnly, installed)) continue;
+                result.add(new Model(model.getString("id"), JsonPolicy.strictStringOrEmpty(model.opt("title")),
+                    JsonPolicy.strictStringOrEmpty(model.opt("description")), JsonPolicy.strictTrue(model.opt("streaming")),
+                    installed, JsonPolicy.strictStringOrEmpty(model.opt("path")), model.optLong("archive_size", 0),
+                    model.optLong("installed_size", 0), JsonPolicy.strictStringOrEmpty(model.opt("memory")),
+                    desktopOnly, ResourcePacks.importFiles(model.optJSONArray("import_files"))));
+            }
+            return ListPolicy.copyOrEmpty(result);
+        } catch (JSONException error) {
+            throw new ResourcePacks.Failure("invalid local model response");
+        }
+    }
+
     /**
      * 下载、校验并发布一个模型，返回装好的目录。阻塞到结束（几十到几百 MB），只在主进程的工作线程上调用。
      *
@@ -83,8 +120,24 @@ public final class LocalVoiceModels {
                     // 读不懂的一次进度只是少画一格，安装本身照常进行。
                 }
             };
-            return value(NativeClient.voiceLocalModelInstall(request.toString(), listener))
-                .getJSONObject("value").getString("path");
+            CoreJobClient.Call coreCall = new CoreJobClient.Call();
+            CORE_CALLS.put(id, coreCall);
+            try {
+                String raw = CoreJobClient.run(context, "voice_local_model_install", request.toString(), coreCall,
+                    new CoreJobClient.Listener() {
+                        @Override public void onDelta(String text) {}
+                        @Override public void onProgress(JSONObject data) {
+                            if (progress != null) progress.onProgress(data.optString("stage", ""),
+                                data.optLong("downloaded", 0), data.optLong("total", 0));
+                        }
+                    });
+                return value(raw).getJSONObject("value").getString("path");
+            } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
+                return value(NativeClient.voiceLocalModelInstall(request.toString(), listener))
+                    .getJSONObject("value").getString("path");
+            } finally {
+                CORE_CALLS.remove(id, coreCall);
+            }
         } catch (JSONException error) {
             throw new ResourcePacks.Failure("invalid local model response");
         }
@@ -92,7 +145,10 @@ public final class LocalVoiceModels {
 
     /** 停下正在安装的 {@code id}；任何线程，立即返回。 */
     public static void cancel(String id) {
-        if (id != null) NativeClient.voiceLocalModelCancel("{\"id\":" + JSONObject.quote(id) + "}");
+        if (id == null) return;
+        CoreJobClient.Call core = CORE_CALLS.remove(id);
+        if (core != null) core.cancel();
+        else NativeClient.voiceLocalModelCancel("{\"id\":" + JSONObject.quote(id) + "}");
     }
 
     /** 删除一个已装的模型。正在安装时共享层拒绝（{@code local_model_install_running}）。工作线程。 */
@@ -101,7 +157,14 @@ public final class LocalVoiceModels {
             JSONObject request = new JSONObject()
                 .put("root", root(context.getFilesDir()).getAbsolutePath())
                 .put("id", id);
-            value(NativeClient.voiceLocalModelRemove(request.toString()));
+            String raw;
+            try {
+                raw = CoreClientCalls.voiceLocalModelRemove(context, request.toString());
+                if (!CoreClientCalls.isEnvelope(raw)) raw = NativeClient.voiceLocalModelRemove(request.toString());
+            } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
+                raw = NativeClient.voiceLocalModelRemove(request.toString());
+            }
+            value(raw);
         } catch (JSONException error) {
             throw new ResourcePacks.Failure("invalid local model response");
         }

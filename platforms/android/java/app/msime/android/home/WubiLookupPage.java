@@ -18,6 +18,7 @@ import app.msime.android.JsonPolicy;
 import app.msime.android.KeyboardScheme;
 import app.msime.android.LayoutPolicy;
 import app.msime.android.NativeClient;
+import app.msime.android.core.CoreClientCalls;
 import app.msime.android.ThemeColorPolicy;
 import app.msime.android.ViewPolicy;
 import app.msime.android.WubiCodeLookupPolicy;
@@ -147,7 +148,14 @@ public final class WubiLookupPage extends DetailPage {
             JSONObject request = new JSONObject()
                 .put("options", new JSONObject(CloudSync.hostOptions(context)))
                 .put("action", new JSONObject().put("operation", "wubi_codes").put("text", text));
-            JSONObject value = CloudSync.nativeValue(NativeClient.personalDictionaryRequest(request.toString()));
+            String raw;
+            try {
+                raw = CoreClientCalls.personalDictionaryRequest(context, request.toString());
+                if (!CoreClientCalls.isEnvelope(raw)) raw = NativeClient.personalDictionaryRequest(request.toString());
+            } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
+                raw = NativeClient.personalDictionaryRequest(request.toString());
+            }
+            JSONObject value = CloudSync.nativeValue(raw);
             JSONArray characters = value.optJSONArray("characters");
             if (characters == null) return Result.failure();
             List<WubiCodeLookupPolicy.Codes> listed = new ArrayList<>(characters.length());

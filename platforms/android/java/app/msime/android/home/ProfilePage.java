@@ -324,7 +324,7 @@ public final class ProfilePage extends ReloadingDetailPage {
         Loaded state = loaded;
         if (state == null || state.profile() == null || state.sessionId().isEmpty()) return;
         String expectedSessionId = state.sessionId();
-        AccountNamePolicy.Presentation name = AccountNamePolicy.present(state.profile().displayName());
+        AccountNamePolicy.Presentation name = AccountNamePolicy.present(requireContext(), state.profile().displayName());
         if (name == null) {
             MsToast.show(requireContext(), "昵称校验暂不可用，请稍后重试");
             return;
@@ -334,7 +334,7 @@ public final class ProfilePage extends ReloadingDetailPage {
         dialog.addField("昵称", state.profile().displayName(), 0)
             .setFilters(new InputFilter[] {new InputFilter.LengthFilter(name.maximumUtf16Units())});
         dialog.setValidator(values -> {
-            AccountNamePolicy.Presentation draft = AccountNamePolicy.present(values.get(0));
+            AccountNamePolicy.Presentation draft = AccountNamePolicy.present(requireContext(), values.get(0));
             return draft != null && draft.valid();
         });
         dialog.setPrimary("保存", values -> run(context -> {

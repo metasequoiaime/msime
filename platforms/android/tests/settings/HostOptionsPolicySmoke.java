@@ -1,4 +1,5 @@
 import app.msime.android.policy.HostOptionsPolicy;
+import org.json.JSONObject;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -34,6 +35,22 @@ public final class HostOptionsPolicySmoke {
             Files.writeString(hardlinkExternal, valid);
             Files.createLink(hardlink, hardlinkExternal);
             check(HostOptionsPolicy.read(hardlink.toFile()).isEmpty(), "a hard-linked options file is refused");
+
+            String core = HostOptionsPolicy.coreInputHostJson(
+                "{\"resources\":\"/data/resources\",\"user_data\":\"/data/user\","
+                    + "\"cache\":\"/data/cache\",\"dictionaries\":\"/data/dictionaries\","
+                    + "\"preferences_directory\":\"/data/state\",\"edition\":\"full\","
+                    + "\"preferences\":{\"scheme\":\"quanpin\",\"candidate_page_size\":6,"
+                    + "\"learning\":true,\"chinese_punctuation\":true}}");
+            JSONObject coreDocument = new JSONObject(core);
+            check(coreDocument.getJSONObject("paths").getString("resources").equals("/data/resources"),
+                "Core host paths are nested under paths");
+            check(coreDocument.getJSONObject("preferences").getJSONObject("doc")
+                    .getJSONObject("preferences").has("scheme"),
+                "Core preferences carry the Android preference snapshot");
+            check(coreDocument.getString("surface").equals("touch"), "Core sessions use the touch surface");
+            check(coreDocument.getJSONObject("host").getBoolean("pause_rerank"),
+                "Android keeps pause reranking enabled");
         } finally {
             try (Stream<Path> paths = Files.walk(root)) {
                 paths.sorted(Comparator.reverseOrder()).forEach(path -> {

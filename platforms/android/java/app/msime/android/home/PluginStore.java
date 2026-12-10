@@ -10,6 +10,7 @@ import app.msime.android.NativeClient;
 import app.msime.android.NumberPolicy;
 import app.msime.android.RustAccount;
 import app.msime.android.policy.HostOptionsPolicy;
+import app.msime.android.core.CoreClientCalls;
 import app.msime.android.policy.PluginCatalogPolicy;
 import app.msime.android.policy.PluginEditorPolicy;
 import java.io.File;
@@ -192,7 +193,14 @@ final class PluginStore {
                 .put("state_root", directory)
                 .put("sound_packs", packs == null ? JSONObject.NULL : packs.getAbsolutePath())
                 .put("action", action);
-            JSONObject response = new JSONObject(NativeClient.plugins(request.toString()));
+            String raw;
+            try {
+                raw = CoreClientCalls.plugins(context, request.toString());
+                if (!CoreClientCalls.isEnvelope(raw)) raw = NativeClient.plugins(request.toString());
+            } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
+                raw = NativeClient.plugins(request.toString());
+            }
+            JSONObject response = new JSONObject(raw);
             if (!JsonPolicy.strictTrue(response.opt("ok"))) {
                 return Result.failed(JsonPolicy.strictStringOrEmpty(response.opt("error")),
                     JsonPolicy.strictStringOrEmpty(response.opt("detail")));

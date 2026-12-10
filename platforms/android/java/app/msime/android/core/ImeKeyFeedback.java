@@ -8,6 +8,7 @@ import android.media.SoundPool;
 import android.view.View;
 import android.view.ViewParent;
 import app.msime.android.policy.HostOptionsPolicy;
+import app.msime.android.core.CoreClientCalls;
 import java.io.File;
 import java.lang.ref.WeakReference;
 import java.util.Map;
@@ -272,7 +273,14 @@ final class ImeKeyFeedback implements KeyboardKeyArea.PressListener {
             loader.execute(() -> {
                 PackSounds next = null;
                 try {
-                    JSONObject root = new JSONObject(NativeClient.keySoundPack(body));
+                    String raw;
+                    try {
+                        raw = CoreClientCalls.keySoundPack(s, body);
+                        if (!CoreClientCalls.isEnvelope(raw)) raw = NativeClient.keySoundPack(body);
+                    } catch (Exception | LinkageError unavailable) {
+                        raw = NativeClient.keySoundPack(body);
+                    }
+                    JSONObject root = new JSONObject(raw);
                     JSONObject value = JsonPolicy.objectValue(root);
                     JSONObject files = value == null ? null : value.optJSONObject("sounds");
                     if (value != null && "keys".equals(JsonPolicy.strictString(value.opt("mode")))

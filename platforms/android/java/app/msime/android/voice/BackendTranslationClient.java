@@ -1,6 +1,7 @@
 package app.msime.android;
 
 import android.content.Context;
+import app.msime.android.core.CoreClientCalls;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -45,7 +46,8 @@ public final class BackendTranslationClient implements CandidateTranslationStore
     private final Tokens tokens;
 
     public BackendTranslationClient(Context context) {
-        this(BackendTranslationClient::httpExchange, sharedTokens(context.getApplicationContext()));
+        this(rust(context.getApplicationContext()), BackendTranslationClient::httpExchange,
+            sharedTokens(context.getApplicationContext()));
     }
 
     /** 设备冒烟用：请求和解读走真的 Rust，HTTP 和令牌换成内存实现。 */
@@ -61,6 +63,48 @@ public final class BackendTranslationClient implements CandidateTranslationStore
 
     private static Tokens sharedTokens(Context application) {
         return rejected -> new BackendAnonymousAccount(application).accessToken(rejected);
+    }
+
+    private static Gloss rust(Context context) {
+        return new Gloss() {
+            @Override public Plan request(List<String> texts, String target) throws Exception {
+                JSONObject plan = call(new JSONObject().put("operation", "request")
+                    .put("texts", new JSONArray(texts)).put("source_lang", "ZH").put("target_lang", target));
+                return new Plan(JsonPolicy.strictStringOrEmpty(plan.opt("method")),
+                    JsonPolicy.strictStringOrEmpty(plan.opt("path")),
+                    TextPolicy.utf8Bytes(JsonPolicy.strictStringOrEmpty(plan.opt("body"))));
+            }
+
+            @Override public List<String> parse(List<String> texts, int status, byte[] body, String retryAfter)
+                    throws Exception {
+                JSONObject request = new JSONObject().put("operation", "parse")
+                    .put("texts", new JSONArray(texts)).put("status", status).put("body", TextPolicy.utf8(body));
+                if (retryAfter != null) request.put("retry_after", retryAfter);
+                JSONArray values = call(request).optJSONArray("translations");
+                if (values == null || values.length() != texts.size())
+                    throw new AccountStore.Failure("account_unavailable", 0);
+                ArrayList<String> result = new ArrayList<>(values.length());
+                for (int index = 0; index < values.length(); index++) {
+                    Object value = values.opt(index);
+                    result.add(value instanceof String text ? text : null);
+                }
+                return result;
+            }
+
+            private JSONObject call(JSONObject request) throws Exception {
+                String raw;
+                try {
+                    raw = CoreClientCalls.accountGloss(context, request.toString());
+                    if (!CoreClientCalls.isEnvelope(raw)) raw = NativeClient.accountGloss(request.toString());
+                } catch (IOException | RuntimeException | LinkageError unavailable) {
+                    raw = NativeClient.accountGloss(request.toString());
+                }
+                Object value = AccountStore.value(raw);
+                if (!(value instanceof JSONObject answer))
+                    throw new AccountStore.Failure("account_unavailable", 0);
+                return answer;
+            }
+        };
     }
 
     @Override public List<String> translate(List<String> texts, String target) throws Exception {

@@ -16,6 +16,7 @@ import app.msime.android.TypingStatisticsModel;
 import app.msime.android.policy.HostOptionsPolicy;
 import app.msime.android.core.CoreClientCalls;
 import app.msime.android.core.InputViewValuePolicy;
+import app.msime.android.core.CoreClientCalls;
 import java.io.File;
 import java.nio.file.Paths;
 import java.time.LocalDate;
@@ -206,14 +207,43 @@ public final class HostStore {
             InputViewValuePolicy.textOr(preferences, "screen_keyboard_theme", "follow"),
             InputViewValuePolicy.textOr(preferences, "theme", "system"), systemDark);
         if (!preferences.optString(KeyboardSkinModeChoice.key(dark), "").startsWith("design:"))
-            return keyboardSkin(preferences, systemDark, seed);
+            return keyboardSkinWithContext(context, preferences, systemDark, seed, List.of());
         List<CustomSkinLibrary.Item> library = List.of();
         String directory = directory(context);
         if (!directory.isEmpty()) try { library = CustomSkinLibrary.read(Paths.get(directory)); }
         catch (java.io.IOException | RuntimeException error) {
             android.util.Log.w("MSIMESettings", "Custom skin library unreadable", error);
         }
-        return keyboardSkin(preferences, systemDark, seed, library);
+        return keyboardSkinWithContext(context, preferences, systemDark, seed, library);
+    }
+
+    private static KeyboardSkin keyboardSkinWithContext(Context context, JSONObject preferences,
+            boolean systemDark, AppThemePalette.Seed seed, List<CustomSkinLibrary.Item> library) {
+        boolean dark = KeyboardSkin.resolveDark(
+            InputViewValuePolicy.textOr(preferences, "screen_keyboard_theme", "follow"),
+            InputViewValuePolicy.textOr(preferences, "theme", "system"), systemDark);
+        KeyboardSkinModeChoice.Selected selected = KeyboardSkinModeChoice.selected(preferences, dark, library);
+        String globalTheme = KeyboardSkin.effectiveTheme(themeCatalog(), selected.theme(), dark);
+        JSONObject customTheme = preferences.optJSONObject("custom_theme");
+        if (selected.libraryId() != null) {
+            try {
+                customTheme = customTheme == null ? new JSONObject() : new JSONObject(customTheme.toString());
+                customTheme.put("keyboard", selected.design());
+            } catch (JSONException error) { return KeyboardSkin.system(dark, seed); }
+        }
+        JSONObject requestTheme = customTheme;
+        JSONObject theme = value(call(() -> {
+            String request = KeyboardSkin.themeRequest(globalTheme, requestTheme, dark);
+            try {
+                String response = CoreClientCalls.resolveTheme(context, request);
+                return CoreClientCalls.isEnvelope(response) ? response : NativeClient.resolveTheme(request);
+            } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
+                return NativeClient.resolveTheme(request);
+            }
+        }));
+        if (theme == null) return KeyboardSkin.system(dark, seed);
+        return KeyboardSkin.resolved(theme, KeyboardSkin.themeTitle(themeCatalog(), globalTheme), dark,
+            customTheme == null ? null : customTheme.optJSONObject("keyboard"));
     }
 
     /**
@@ -287,7 +317,16 @@ public final class HostStore {
         } catch (JSONException error) {
             return null;
         }
-        return value(call(() -> NativeClient.typingStatistics(request)));
+        return value(call(() -> {
+            String response;
+            try {
+                response = CoreClientCalls.typingStatistics(context, request);
+                if (!CoreClientCalls.isEnvelope(response)) response = NativeClient.typingStatistics(request);
+            } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
+                response = NativeClient.typingStatistics(request);
+            }
+            return response;
+        }));
     }
 
     /**

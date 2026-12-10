@@ -169,7 +169,7 @@ public final class OfflineVoiceRecognitionActivity extends Activity {
             loadMascot();
             File files = getFilesDir();
             String directory = HostOptionsPolicy.readOption(files, "preferences_directory");
-            VoiceConfiguration configuration = VoiceConfiguration.read(directory, UUID.randomUUID().toString());
+            VoiceConfiguration configuration = VoiceConfiguration.read(this, directory, UUID.randomUUID().toString());
             if (session.finished()) return;
             if (!"local".equals(configuration.provider()) || configuration.localModel() == null
                     || configuration.localModel().isEmpty()) {
@@ -185,7 +185,7 @@ public final class OfflineVoiceRecognitionActivity extends Activity {
                 if (session.finished()) return;
                 // 离线识别窗口由「完成」结束、不按停顿判停，判停灵敏度在这里换不来好处，传 0 让阈值保持 0.5。
                 recognizer.vadSensitivity(0);
-                String text = recognizer.recognize(configuration.localModel(), files.toPath(), language,
+                String text = recognizer.recognize(this, configuration.localModel(), files.toPath(), language,
                     HostOptionsPolicy.readRuntimeOptions(files), null, null, new LocalAsrRecognizer.Listener() {
                         @Override public void onPartial(String text) {
                             runOnUiThread(() -> {
@@ -199,7 +199,7 @@ public final class OfflineVoiceRecognitionActivity extends Activity {
                         }
                     });
                 // 语音标点与键盘里同一个偏好；只剩标点时 returnResult 按没有结果回给调用方。
-                String result = VoicePunctuation.apply(text, configuration.punctuationMode());
+                String result = VoicePunctuation.apply(this, text, configuration.punctuationMode());
                 runOnUiThread(() -> {
                     if (!failed) returnResult(result);
                 });

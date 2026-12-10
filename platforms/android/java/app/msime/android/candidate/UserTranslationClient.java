@@ -1,5 +1,7 @@
 package app.msime.android;
 
+import android.content.Context;
+import app.msime.android.core.CoreClientCalls;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -31,12 +33,22 @@ public final class UserTranslationClient implements CandidateTranslationStore.Se
 
     private final CandidateTranslationRoute route;
     private final UserTranslationMemory memory;
+    private final Context context;
 
     public UserTranslationClient(CandidateTranslationRoute route) {
-        this(route, new UserTranslationMemory(() -> TimeUnit.NANOSECONDS.toMillis(System.nanoTime())));
+        this(null, route, new UserTranslationMemory(() -> TimeUnit.NANOSECONDS.toMillis(System.nanoTime())));
     }
 
     UserTranslationClient(CandidateTranslationRoute route, UserTranslationMemory memory) {
+        this(null, route, memory);
+    }
+
+    public UserTranslationClient(Context context, CandidateTranslationRoute route) {
+        this(context, route, new UserTranslationMemory(() -> TimeUnit.NANOSECONDS.toMillis(System.nanoTime())));
+    }
+
+    private UserTranslationClient(Context context, CandidateTranslationRoute route, UserTranslationMemory memory) {
+        this.context = context;
         this.route = route;
         this.memory = memory;
     }
@@ -94,11 +106,13 @@ public final class UserTranslationClient implements CandidateTranslationStore.Se
     }
 
     private String aliyun(String word, String language) throws JSONException {
-        JSONObject descriptor = AliyunTranslationPolicy.request(route, word, language);
+        JSONObject descriptor = descriptor(aliyunRequest(new JSONObject().put("operation", "request")
+            .put("config", AliyunTranslationPolicy.config(route)).put("text", word)
+            .put("source_language", "zh").put("target_language", language).toString()));
         if (descriptor == null) return null;
         byte[] body = TranslationHttpTransport.post(descriptor);
         if (body == null) { memory.unreachable(); return null; }
-        JSONObject parsed = AliyunTranslationPolicy.parse(body);
+        JSONObject parsed = aliyunParse(body);
         if (parsed == null || !JsonPolicy.strictTrue(parsed.opt("valid"))) {
             memory.failed(language, word);
             return null;
@@ -112,18 +126,16 @@ public final class UserTranslationClient implements CandidateTranslationStore.Se
                 .put("app_id", route.appId()).put("apikey", route.apiKey()))
             .put("text", word).put("source_language", "zh").put("target_language", language)
             .put("timestamp", Long.toString(System.currentTimeMillis()));
-        JSONObject descriptor = descriptor(NativeClient.niutransTranslationHttpRequest(request.toString()));
+        JSONObject descriptor = descriptor(niutransDescriptor(request.toString()));
         if (descriptor == null) return null;
         byte[] body = TranslationHttpTransport.post(descriptor);
         if (body == null) {
             memory.unreachable();
             return null;
         }
-        if (NativeClient.niutransTranslationReplyFailed(body)) {
-            memory.failed(language, word);
-            return null;
-        }
-        return answer(language, word, stringValue(NativeClient.parseNiuTransTranslationResponse(body)));
+        String parsed = parseNiuTrans(body);
+        if (parsed == null) { memory.failed(language, word); return null; }
+        return answer(language, word, parsed);
     }
 
     private String custom(String word, String language) throws JSONException {
@@ -132,18 +144,16 @@ public final class UserTranslationClient implements CandidateTranslationStore.Se
                 .put("endpoint", route.endpoint()).put("api_key", route.apiKey()))
             .put("text", word).put("source_language", "zh").put("target_language", language);
         // DeepL 地址没填密钥之类，共享层构造不出请求：这个词不联网，也就谈不上额度，不记退避。
-        JSONObject descriptor = descriptor(NativeClient.customTranslationHttpRequest(request.toString()));
+        JSONObject descriptor = descriptor(customDescriptor(request.toString()));
         if (descriptor == null) return null;
         byte[] body = TranslationHttpTransport.post(descriptor);
         if (body == null) {
             memory.unreachable();
             return null;
         }
-        if (NativeClient.customTranslationReplyFailed(body)) {
-            memory.failed(language, word);
-            return null;
-        }
-        return answer(language, word, stringValue(NativeClient.parseCustomTranslationResponse(body)));
+        String parsed = parseCustom(body);
+        if (parsed == null) { memory.failed(language, word); return null; }
+        return answer(language, word, parsed);
     }
 
     /** 使用当前 AI 凭据构造并解析一次 AI 候选翻译。 */
@@ -153,20 +163,18 @@ public final class UserTranslationClient implements CandidateTranslationStore.Se
         JSONObject config = new JSONObject()
             .put("enabled", true).put("provider", route.aiProvider()).put("endpoint", route.endpoint())
             .put("model", route.aiModel()).put("tokens", tokens);
-        JSONObject descriptor = descriptor(NativeClient.aiTranslationHttpRequest(
-            config.toString(), word, "zh", language));
+        String request = new JSONObject().put("config", config).put("input", new JSONObject()
+            .put("text", word).put("source_language", "zh").put("target_language", language)).toString();
+        JSONObject descriptor = descriptor(aiDescriptor(request, config.toString(), word, language));
         if (descriptor == null) return null;
         byte[] body = TranslationHttpTransport.post(descriptor);
         if (body == null) {
             memory.unreachable();
             return null;
         }
-        if (NativeClient.aiTranslationReplyFailed(body)) {
-            memory.failed(language, word);
-            return null;
-        }
-        return answer(language, word,
-            stringValue(NativeClient.parseAiTranslationResponse(body)));
+        String parsed = parseAi(body);
+        if (parsed == null) { memory.failed(language, word); return null; }
+        return answer(language, word, parsed);
     }
 
     private void tencent(List<String> texts, List<Integer> batch, String language, List<String> result)
@@ -178,7 +186,7 @@ public final class UserTranslationClient implements CandidateTranslationStore.Se
                 .put("secret_key", route.secretKey()).put("region", route.region()))
             .put("texts", words).put("source_language", "zh").put("target_language", language)
             .put("timestamp", TimeUnit.MILLISECONDS.toSeconds(System.currentTimeMillis()));
-        JSONObject descriptor = descriptor(NativeClient.tencentTranslationHttpRequest(request.toString()));
+        JSONObject descriptor = descriptor(tencentDescriptor(request.toString()));
         if (descriptor == null) return;
         byte[] body = TranslationHttpTransport.post(descriptor);
         if (body == null) {
@@ -186,7 +194,7 @@ public final class UserTranslationClient implements CandidateTranslationStore.Se
             return;
         }
         // 共享解析器对报错的回复（凭据、额度、限流）整个返回 null；这些都是整个账号的问题，按服务不可达退避。
-        JSONArray glosses = arrayValue(NativeClient.parseTencentTranslationResponse(body, batch.size()));
+        JSONArray glosses = arrayValue(parseTencent(body, batch.size()));
         if (glosses == null || glosses.length() != batch.size()) {
             memory.unreachable();
             return;
@@ -210,6 +218,117 @@ public final class UserTranslationClient implements CandidateTranslationStore.Se
     private static JSONObject descriptor(String envelope) throws JSONException {
         Object value = envelopeValue(envelope);
         return value instanceof JSONObject ? (JSONObject) value : null;
+    }
+
+    private String customDescriptor(String request) {
+        if (context == null) return NativeClient.customTranslationHttpRequest(request);
+        try {
+            String raw = CoreClientCalls.customTranslationHttpRequest(context, request);
+            return CoreClientCalls.isEnvelope(raw) ? raw : NativeClient.customTranslationHttpRequest(request);
+        } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
+            return NativeClient.customTranslationHttpRequest(request);
+        }
+    }
+
+    private String niutransDescriptor(String request) {
+        if (context == null) return NativeClient.niutransTranslationHttpRequest(request);
+        try {
+            String raw = CoreClientCalls.niutransTranslationHttpRequest(context, request);
+            return CoreClientCalls.isEnvelope(raw) ? raw : NativeClient.niutransTranslationHttpRequest(request);
+        } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
+            return NativeClient.niutransTranslationHttpRequest(request);
+        }
+    }
+
+    private String tencentDescriptor(String request) {
+        if (context == null) return NativeClient.tencentTranslationHttpRequest(request);
+        try {
+            String raw = CoreClientCalls.tencentTranslationHttpRequest(context, request);
+            return CoreClientCalls.isEnvelope(raw) ? raw : NativeClient.tencentTranslationHttpRequest(request);
+        } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
+            return NativeClient.tencentTranslationHttpRequest(request);
+        }
+    }
+
+    private String aliyunRequest(String request) {
+        if (context == null) return NativeClient.aliyunTranslation(request);
+        try {
+            String raw = CoreClientCalls.aliyunTranslation(context, request);
+            return CoreClientCalls.isEnvelope(raw) ? raw : NativeClient.aliyunTranslation(request);
+        } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
+            return NativeClient.aliyunTranslation(request);
+        }
+    }
+
+    private JSONObject aliyunParse(byte[] body) throws JSONException {
+        String request = new JSONObject().put("operation", "parse")
+            .put("body_base64", java.util.Base64.getEncoder().encodeToString(body)).toString();
+        if (context != null) {
+            try {
+                String raw = CoreClientCalls.aliyunTranslation(context, request);
+                if (CoreClientCalls.isEnvelope(raw)) {
+                    Object value = envelopeValue(raw);
+                    return value instanceof JSONObject ? (JSONObject) value : null;
+                }
+            } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
+                // Core 不可用时回退旧解析器。
+            }
+        }
+        return AliyunTranslationPolicy.parse(body);
+    }
+
+    private String aiDescriptor(String request, String legacyConfig, String word, String language) {
+        if (context == null) return NativeClient.aiTranslationHttpRequest(legacyConfig, word, "zh", language);
+        try {
+            String raw = CoreClientCalls.aiTranslationHttpRequest(context, request);
+            return CoreClientCalls.isEnvelope(raw) ? raw : NativeClient.aiTranslationHttpRequest(legacyConfig, word, "zh", language);
+        } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
+            return NativeClient.aiTranslationHttpRequest(legacyConfig, word, "zh", language);
+        }
+    }
+
+    private String parseCustom(byte[] body) throws JSONException {
+        return parseText(body, "custom");
+    }
+
+    private String parseNiuTrans(byte[] body) throws JSONException {
+        return parseText(body, "niutrans");
+    }
+
+    private String parseAi(byte[] body) throws JSONException {
+        return parseText(body, "ai");
+    }
+
+    private String parseText(byte[] body, String kind) throws JSONException {
+        try {
+            if (context != null) {
+                String raw = switch (kind) {
+                    case "custom" -> CoreClientCalls.parseCustomTranslationResponse(context, TextPolicy.utf8(body));
+                    case "niutrans" -> CoreClientCalls.parseNiuTransTranslationResponse(context, TextPolicy.utf8(body));
+                    default -> CoreClientCalls.parseAiTranslationResponse(context, TextPolicy.utf8(body));
+                };
+                if (CoreClientCalls.isEnvelope(raw)) return stringValue(raw);
+            }
+        } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
+            // Core 不可用时回退旧解析器。
+        }
+        return stringValue(switch (kind) {
+            case "custom" -> NativeClient.parseCustomTranslationResponse(body);
+            case "niutrans" -> NativeClient.parseNiuTransTranslationResponse(body);
+            default -> NativeClient.parseAiTranslationResponse(body);
+        });
+    }
+
+    private JSONArray parseTencent(byte[] body, int expected) throws JSONException {
+        try {
+            if (context != null) {
+                String raw = CoreClientCalls.parseTencentTranslationResponse(context, TextPolicy.utf8(body), expected);
+                if (CoreClientCalls.isEnvelope(raw)) return arrayValue(raw);
+            }
+        } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
+            // Core 不可用时回退旧解析器。
+        }
+        return arrayValue(NativeClient.parseTencentTranslationResponse(body, expected));
     }
 
     private static String stringValue(String envelope) throws JSONException {

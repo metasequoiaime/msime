@@ -20,6 +20,7 @@ import (
 	"unsafe"
 
 	"msime/core/androidservice"
+	inputdispatch "msime/core/input/dispatch"
 	"msime/core/svc"
 	"msime/core/wire"
 )
@@ -72,7 +73,7 @@ func start(raw []byte) (map[string]any, error) {
 	}
 	var register func(*wire.Core)
 	if registry != nil {
-		register = func(core *wire.Core) { registerInputMethods(core, registry) }
+		register = func(core *wire.Core) { inputdispatch.Register(core, registry) }
 	}
 	service, err := androidservice.StartWithDepsAndRegistration(context.Background(), request.Socket, os.Getenv, deps, register)
 	if err != nil {

@@ -1,5 +1,7 @@
 package app.msime.android;
 
+import android.content.Context;
+import app.msime.android.core.CoreClientCalls;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -17,6 +19,18 @@ public final class AccountNamePolicy {
             return parse(NativeClient.accountName(request));
         } catch (JSONException | IllegalArgumentException | LinkageError error) {
             return null;
+        }
+    }
+
+    public static Presentation present(Context context, String name) {
+        if (name == null || name.length() > 16 * 1024 || !TextPolicy.validUnicode(name)) return null;
+        try {
+            String request = new JSONObject().put("name", name).put("id", "").toString();
+            String raw = CoreClientCalls.accountName(context, request);
+            if (!CoreClientCalls.isEnvelope(raw)) raw = NativeClient.accountName(request);
+            return parse(raw);
+        } catch (java.io.IOException | JSONException | IllegalArgumentException | LinkageError error) {
+            return present(name);
         }
     }
 

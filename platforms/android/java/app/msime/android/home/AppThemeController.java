@@ -37,8 +37,8 @@ final class AppThemeController {
         if (preferences == null) return false;
         String theme = AndroidLocalSettings.load(context).choice(AndroidLocalSettings.APP_THEME);
         int month = LocalDate.now(ZoneId.systemDefault()).getMonthValue();
-        JSONObject light = AppThemeResolver.resolve(theme, month, false);
-        JSONObject dark = AppThemeResolver.resolve(theme, month, true);
+        JSONObject light = AppThemeResolver.resolve(context, theme, month, false);
+        JSONObject dark = AppThemeResolver.resolve(context, theme, month, true);
         if (light == null || dark == null || AppThemePalette.Seed.fromResolved(light, dark) == null) return false;
         String season = light.optString("season", "");
         SharedPreferences store = store(context);

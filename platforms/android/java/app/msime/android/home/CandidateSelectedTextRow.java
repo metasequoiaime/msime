@@ -59,6 +59,6 @@ final class CandidateSelectedTextRow {
 
     /** 在最新文档上请求并应用共享补丁，桥接失败时沿用原保存失败流程。 */
     private static void save(Fragment page, String value, Runnable reload) {
-        KeyboardSheets.save(page, preferences -> CandidateSelectedTextUpdate.apply(preferences, value), reload, reload);
+        KeyboardSheets.save(page, preferences -> CandidateSelectedTextUpdate.apply(page.requireContext(), preferences, value), reload, reload);
     }
 }

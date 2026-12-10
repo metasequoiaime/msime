@@ -1,6 +1,7 @@
 package app.msime.android;
 
 import android.content.Context;
+import app.msime.android.core.CoreClientCalls;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Path;
@@ -49,9 +50,19 @@ public final class DictionarySnapshotQueue {
         return object;
     }
 
+    public static JSONObject read(Context context, Path directory) throws Failure {
+        Object state = importAndroidV1(context, directory).opt("state");
+        if (!(state instanceof JSONObject object)) throw new Failure("snapshot_unavailable");
+        return object;
+    }
+
     /** 旧版 Java 队列的 `state.bin` 就地转成 `state.json`：`{imported, state}`。幂等，主进程启动时调一次。 */
     public static JSONObject importAndroidV1(Path directory) throws Failure {
         return call(request("import_android_v1", directory));
+    }
+
+    public static JSONObject importAndroidV1(Context context, Path directory) throws Failure {
+        return call(context, request("import_android_v1", directory));
     }
 
     /** 键盘最后一次发布的本机词库版本（`local-v1:<代次>:<摘要>`）；还没发布过时为 null。 */
@@ -80,10 +91,32 @@ public final class DictionarySnapshotQueue {
         }
     }
 
+    public static JSONObject enqueue(Context context, Path directory, Path source, String owner,
+            long cloudRevision, String expectedLocalVersion, String fileSha256,
+            boolean keepLocalLearning) throws Failure {
+        try {
+            return call(context, request("enqueue", directory)
+                .put("source", source.toAbsolutePath().toString())
+                .put("account_id", owner).put("cloud_revision", cloudRevision)
+                .put("expected_local_version", expectedLocalVersion)
+                .put("file_sha256", fileSha256).put("keep_local_learning", keepLocalLearning));
+        } catch (JSONException invalid) {
+            throw new Failure("snapshot_invalid");
+        }
+    }
+
     /** 取消 `accountId` 还在排队或准备中的请求（退出登录、换账号），等正在持锁的激活做完。返回取消以后的状态。 */
     public static JSONObject cancel(Path directory, String accountId) throws Failure {
         try {
             return call(request("cancel", directory).put("account_id", accountId));
+        } catch (JSONException invalid) {
+            throw new Failure("snapshot_invalid");
+        }
+    }
+
+    public static JSONObject cancel(Context context, Path directory, String accountId) throws Failure {
+        try {
+            return call(context, request("cancel", directory).put("account_id", accountId));
         } catch (JSONException invalid) {
             throw new Failure("snapshot_invalid");
         }
@@ -102,6 +135,19 @@ public final class DictionarySnapshotQueue {
                 .put("options", new JSONObject(options));
             if (accountId != null) request.put("account_id", accountId);
             return call(request);
+        } catch (JSONException invalid) {
+            throw new Failure("snapshot_invalid");
+        }
+    }
+
+    public static JSONObject process(Context context, Path directory, Path stagingDirectory,
+            String options, String accountId) throws Failure {
+        try {
+            JSONObject request = request("process", directory)
+                .put("staging_root", stagingDirectory.toAbsolutePath().normalize().toString())
+                .put("options", new JSONObject(options));
+            if (accountId != null) request.put("account_id", accountId);
+            return call(context, request);
         } catch (JSONException invalid) {
             throw new Failure("snapshot_invalid");
         }
@@ -141,5 +187,28 @@ public final class DictionarySnapshotQueue {
         JSONObject value = JsonPolicy.objectValue(root);
         if (value == null) throw new Failure("snapshot_unavailable");
         return value;
+    }
+
+    private static JSONObject call(Context context, JSONObject request) throws Failure {
+        try {
+            String response = CoreClientCalls.snapshotQueue(context, request.toString());
+            if (CoreClientCalls.isEnvelope(response)) return parse(response);
+        } catch (java.io.IOException | RuntimeException | LinkageError ignored) {
+            // Core 不可用时回退旧宿主。
+        }
+        return call(request);
+    }
+
+    private static JSONObject parse(String response) throws Failure {
+        try {
+            JSONObject root = new JSONObject(response);
+            if (!JsonPolicy.strictTrue(root.opt("ok")))
+                throw new Failure(JsonPolicy.strictString(root.opt("error")));
+            JSONObject value = JsonPolicy.objectValue(root);
+            if (value == null) throw new Failure("snapshot_unavailable");
+            return value;
+        } catch (JSONException | RuntimeException malformed) {
+            throw new Failure("snapshot_unavailable");
+        }
     }
 }

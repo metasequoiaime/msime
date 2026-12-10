@@ -4,6 +4,7 @@ import android.content.Context;
 import android.os.Build;
 import app.msime.android.clipboard.CloudClipboardRelayPolicy;
 import app.msime.android.policy.HostOptionsPolicy;
+import app.msime.android.core.CoreClientCalls;
 import java.io.File;
 import java.nio.file.Paths;
 import java.security.GeneralSecurityException;
@@ -30,9 +31,10 @@ public final class CloudClipboardRelay implements CloudClipboardApi.Backend {
     /** 打开时偏好里的中继（或 WebDAV 网盘），这一页的每个请求都发往它。令牌、账号和应用密码是凭据，不写日志。 */
     private final Relay relay;
     private final CloudClipboardE2e.Local local;
+    private final Context context;
 
     private CloudClipboardRelay(String preferencesDirectory, String keystoreDirectory, String deviceName,
-            Relay relay, CloudClipboardKeystore.Sealer sealer) {
+            Relay relay, CloudClipboardKeystore.Sealer sealer, Context context) {
         this.preferencesDirectory = preferencesDirectory;
         this.keystoreDirectory = keystoreDirectory;
         this.deviceName = deviceName;
@@ -40,6 +42,7 @@ public final class CloudClipboardRelay implements CloudClipboardApi.Backend {
         this.relay = relay;
         this.local = new CloudClipboardE2e.Local(CloudClipboardNativeDriver.INSTANCE,
             CloudClipboardKeystore.forRelay(Paths.get(keystoreDirectory), binding, sealer), deviceName);
+        this.context = context;
     }
 
     /** 偏好里的一份中继配置和它的绑定。`webdav` 为真时是 WebDAV 网盘（`docs/cloud-clipboard-webdav.md`）：`token` 为空，用 `username` 和 `password`；否则是 HTTP 中继，后两项为空。 */
@@ -49,8 +52,10 @@ public final class CloudClipboardRelay implements CloudClipboardApi.Backend {
      * 按偏好里现在的中继打开：记下这一刻的地址、令牌和绑定（{@link CloudClipboardRelayPolicy#binding}），之后据此认出地址或令牌换过。没有配置中继时抛出 `relay_not_configured`，偏好读不了时抛出 `storage`。读文件，要在工作线程上调用。
      */
     public static CloudClipboardRelay open(Context context) throws CloudApi.Failure {
-        return open(preferencesDirectory(context), keystoreDirectory(context), deviceName(),
-            CloudClipboardKeystore.relaySealer(context));
+        Relay relay = currentRelay(preferencesDirectory(context));
+        if (relay == null) throw failure(CloudClipboardRelayPolicy.CODE_NOT_CONFIGURED);
+        return new CloudClipboardRelay(preferencesDirectory(context), keystoreDirectory(context), deviceName(), relay,
+            CloudClipboardKeystore.relaySealer(context), context.getApplicationContext());
     }
 
     /** 同上，目录、设备名和加密密钥串的 AndroidKeyStore 密钥由调用方给出；设备冒烟用临时目录经它跑这一层。 */
@@ -58,15 +63,18 @@ public final class CloudClipboardRelay implements CloudClipboardApi.Backend {
             CloudClipboardKeystore.Sealer sealer) throws CloudApi.Failure {
         Relay relay = currentRelay(preferencesDirectory);
         if (relay == null) throw failure(CloudClipboardRelayPolicy.CODE_NOT_CONFIGURED);
-        return new CloudClipboardRelay(preferencesDirectory, keystoreDirectory, deviceName, relay, sealer);
+        return new CloudClipboardRelay(preferencesDirectory, keystoreDirectory, deviceName, relay, sealer, null);
     }
 
     /**
      * 键盘面板在后台线程上真正发请求之前的选路。`relay` 和 `binding` 是面板在主线程上按内存里的偏好快照记下的（{@link #binding(JSONObject)}），快照可能晚于偏好文件，所以这里再问一次共享层：两边都说走水杉账号时返回 null，调用方经账号发；两边都是中继且绑定相同时返回这条中继；其余情况（中继设置刚改过）一律抛出 `relay_changed`，绝不在配置了中继时退回账号，也不发到刚换掉的中继。读文件，要在工作线程上调用。
      */
     public static CloudClipboardRelay forPanel(Context context, boolean relay, String binding) throws CloudApi.Failure {
-        return forPanel(preferencesDirectory(context), keystoreDirectory(context), deviceName(),
-            CloudClipboardKeystore.relaySealer(context), relay, binding);
+        if (relay != selected(preferencesDirectory(context))) throw failure(CloudClipboardRelayPolicy.CODE_CHANGED);
+        if (!relay) return null;
+        CloudClipboardRelay route = open(context);
+        if (!route.binding.equals(binding)) throw failure(CloudClipboardRelayPolicy.CODE_CHANGED);
+        return route;
     }
 
     /** 同上，目录、设备名和 AndroidKeyStore 密钥由调用方给出；设备冒烟用临时目录经它核对选路。 */
@@ -114,7 +122,14 @@ public final class CloudClipboardRelay implements CloudClipboardApi.Backend {
             throw failure("invalid_cloud_clipboard");
         }
         try {
-            value(NativeClient.cloudClipboardWebDavProbe(request));
+            String raw;
+            try {
+                raw = CoreClientCalls.cloudClipboardWebDavProbe(context, request);
+                if (!CoreClientCalls.isEnvelope(raw)) raw = NativeClient.cloudClipboardWebDavProbe(request);
+            } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
+                raw = NativeClient.cloudClipboardWebDavProbe(request);
+            }
+            value(raw);
         } catch (IllegalArgumentException tooLarge) {
             throw failure(CloudClipboardRelayPolicy.CODE_NOT_CONFIGURED);
         }
@@ -197,7 +212,16 @@ public final class CloudClipboardRelay implements CloudClipboardApi.Backend {
             }
             request.put("method", method).put("path", path);
             if (body != null) request.put("body", body);
-            value = value(NativeClient.relayCloudClipboardExchange(request.toString()));
+            String raw = context == null ? NativeClient.relayCloudClipboardExchange(request.toString())
+                : CoreClientCalls.relayCloudClipboardExchange(context, request.toString());
+            if (context != null && !CoreClientCalls.isEnvelope(raw)) raw = NativeClient.relayCloudClipboardExchange(request.toString());
+            value = value(raw);
+        } catch (java.io.IOException unavailable) {
+            try {
+                value = value(NativeClient.relayCloudClipboardExchange(request.toString()));
+            } catch (JSONException | IllegalArgumentException malformed) {
+                throw failure("invalid_cloud_clipboard");
+            }
         } catch (JSONException | IllegalArgumentException malformed) {
             throw failure("invalid_cloud_clipboard");
         }
@@ -255,7 +279,15 @@ public final class CloudClipboardRelay implements CloudClipboardApi.Backend {
             .put("directory", keystoreDirectory)
             .put("device_name", deviceName)
             .put("action", action);
-        return value(NativeClient.relayCloudClipboard(request.toString()));
+        String raw;
+        try {
+            raw = context == null ? NativeClient.relayCloudClipboard(request.toString())
+                : CoreClientCalls.relayCloudClipboard(context, request.toString());
+            if (context != null && !CoreClientCalls.isEnvelope(raw)) raw = NativeClient.relayCloudClipboard(request.toString());
+        } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
+            raw = NativeClient.relayCloudClipboard(request.toString());
+        }
+        return value(raw);
     }
 
     /** 拆共享层的 `{"ok":true,"value":{…}}`；`ok` 不是真正的 true 时以 `error` 为错误码抛出。 */

@@ -4,6 +4,7 @@ import app.msime.android.LayoutPolicy;
 
 
 import app.msime.android.core.InputViewValuePolicy;
+import app.msime.android.core.CoreClientCalls;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
@@ -236,7 +237,7 @@ final class ImeLayoutRows {
         long generation = ++pinyinGeneration;
         try {
             pinyinWorker.execute(() -> {
-                String pinyin = pinyinOf(text, resources);
+                String pinyin = pinyinOf(text, resources, s);
                 if (pinyin.isEmpty()) return;
                 s.main.post(() -> {
                     if (generation != pinyinGeneration || s.handwritingCanvas == null
@@ -251,9 +252,17 @@ final class ImeLayoutRows {
     }
 
     /** 内置词库里这个词的规范读音（多个音节以空格分开）；查不到时为空串。在工作线程调用。 */
-    static String pinyinOf(String text, String resources) {
+    static String pinyinOf(String text, String resources, MSIMEInputService service) {
         try {
-            JSONObject root = new JSONObject(NativeClient.dictionaryHansEntries(text, resources));
+            String response;
+            try {
+                response = CoreClientCalls.dictionaryHansEntries(service, text, resources);
+                if (!CoreClientCalls.isEnvelope(response))
+                    response = NativeClient.dictionaryHansEntries(text, resources);
+            } catch (Exception | LinkageError unavailable) {
+                response = NativeClient.dictionaryHansEntries(text, resources);
+            }
+            JSONObject root = new JSONObject(response);
             JSONObject value = JsonPolicy.objectValue(root);
             JSONArray entries = value == null ? null : value.optJSONArray("entries");
             JSONObject entry = entries == null || entries.length() == 0 ? null : entries.optJSONObject(0);

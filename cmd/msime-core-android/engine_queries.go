@@ -2,7 +2,11 @@
 
 package main
 
-import "encoding/json"
+import (
+	"encoding/json"
+
+	"msime/core/svc"
+)
 
 func (adapter *androidEngineServices) EmojiCatalog(request []byte, resources string) (json.RawMessage, error) {
 	return adapter.selected.EmojiCatalog(request, resources)
@@ -18,6 +22,14 @@ func (adapter *androidEngineServices) Pronunciation(request []byte, resources st
 
 func (adapter *androidEngineServices) GlossBreakdown(request []byte, resources string) (json.RawMessage, error) {
 	return adapter.selected.GlossBreakdown(request, resources)
+}
+
+func (adapter *androidEngineServices) ProcessCandidateGloss(request []byte, resources string) ([]byte, error) {
+	value, err := adapter.selected.CandidateGloss(request, resources)
+	if err != nil {
+		return nil, err
+	}
+	return svc.OK(json.RawMessage(value)), nil
 }
 
 func (adapter *androidEngineServices) LearnedTranslation(request []byte) (json.RawMessage, error) {

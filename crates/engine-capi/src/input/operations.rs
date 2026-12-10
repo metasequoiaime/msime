@@ -4,7 +4,7 @@ use crate::abi::{check_output, input_str, read_sized, write_owned, Failure, Outc
 use crate::*;
 use msime_engine_runtime::lifecycle::{Call, InputClass};
 use msime_engine_runtime::session::{actions, standalone::HOST_JSON_LIMIT};
-use msime_engine_runtime::{Action, CandidateId, Transition};
+use msime_engine_runtime::{Action, CandidateId, GlideKeyboard, GlidePoint, Transition};
 use output::Stamp;
 use serde::Deserialize;
 use std::ffi::c_char;
@@ -668,6 +668,83 @@ pub unsafe extern "C" fn msime_engine_input_nine_key(
         let action =
             actions::choose_nine_key_spelling(state.session.handle(), generation, index as usize);
         unsafe { dispatch(state, action, None, result) }
+    })
+}
+
+/// 派发一笔滑行输入。请求 JSON 与旧 `msime_client_glide` 相同。
+///
+/// # Safety
+/// 句柄有效，非空 `request` 指向 `len` 个可读字节，可选输出满足结构体布局约定。
+#[no_mangle]
+pub unsafe extern "C" fn msime_engine_input_glide(
+    input: *mut msime_engine_input,
+    request: *const c_char,
+    len: usize,
+    result: *mut msime_engine_input_result,
+) -> i32 {
+    with_input(input, |state| {
+        if len == 0 || len > 65_536 {
+            return Err(Failure::invalid("invalid glide request"));
+        }
+        let text = unsafe { input_str(request, len, "glide request") }?;
+        #[derive(Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct GlideRequest {
+            keys: Vec<[f32; 2]>,
+            key_width: f32,
+            key_height: f32,
+            points: Vec<Vec<f32>>,
+            #[serde(default)]
+            bilingual: bool,
+        }
+        let request: GlideRequest =
+            serde_json::from_str(text).map_err(|_| Failure::invalid("invalid glide request"))?;
+        let centers: [[f32; 2]; 26] = request
+            .keys
+            .try_into()
+            .map_err(|_| Failure::invalid("glide request needs 26 letter keys"))?;
+        let keyboard = GlideKeyboard {
+            centers: centers.map(|[x, y]| (x, y)),
+            key_width: request.key_width,
+            key_height: request.key_height,
+        };
+        if !keyboard.is_valid() {
+            return Err(Failure::invalid("invalid glide keyboard"));
+        }
+        if request.points.len() < 2 || request.points.len() > 1_024 {
+            return Err(Failure::invalid("invalid glide stroke"));
+        }
+        let points = request
+            .points
+            .iter()
+            .map(|point| match point.as_slice() {
+                [x, y] if x.is_finite() && y.is_finite() => Ok(GlidePoint {
+                    x: *x,
+                    y: *y,
+                    time_ms: None,
+                }),
+                [x, y, ms] if x.is_finite() && y.is_finite() && ms.is_finite() && *ms >= 0.0 => {
+                    Ok(GlidePoint {
+                        x: *x,
+                        y: *y,
+                        time_ms: Some(ms.min(u32::MAX as f32) as u32),
+                    })
+                }
+                _ => Err(Failure::invalid("invalid glide stroke")),
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        unsafe {
+            dispatch(
+                state,
+                Action::Glide {
+                    keyboard: Box::new(keyboard),
+                    points,
+                    bilingual: request.bilingual,
+                },
+                None,
+                result,
+            )
+        }
     })
 }
 

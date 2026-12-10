@@ -2,6 +2,7 @@ package app.msime.android;
 
 import android.app.Application;
 import android.content.Context;
+import app.msime.android.core.CoreClientCalls;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -60,7 +61,7 @@ public final class RustCloudSync {
             }
             if (AccountSessionRoutingPolicy.ownsSession(Application.getProcessName(), application.getPackageName())) {
                 try {
-                    DictionarySnapshotQueue.importAndroidV1(queue);
+                    DictionarySnapshotQueue.importAndroidV1(application, queue);
                 } catch (DictionarySnapshotQueue.Failure unreadable) {
                     // 旧队列读不懂时 Rust 两份文件都不动；下面导入同步进度时也读不出它，词库游标不导入。
                 }
@@ -269,6 +270,13 @@ public final class RustCloudSync {
         } catch (JSONException impossible) {
             throw new AccountStore.Failure("cloud_sync_invalid", 0);
         }
-        return AccountStore.value(NativeClient.cloudSync(request));
+        String raw;
+        try {
+            raw = CoreClientCalls.cloudSync(context, request);
+            if (!CoreClientCalls.isEnvelope(raw)) raw = NativeClient.cloudSync(request);
+        } catch (IOException | RuntimeException | LinkageError unavailable) {
+            raw = NativeClient.cloudSync(request);
+        }
+        return AccountStore.value(raw);
     }
 }

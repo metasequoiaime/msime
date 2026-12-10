@@ -4,6 +4,7 @@ import android.content.ComponentCallbacks2;
 import android.content.Context;
 import android.content.res.Configuration;
 import android.media.AudioRecord;
+import app.msime.android.core.CoreClientCalls;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -188,6 +189,13 @@ public final class LocalAsrRecognizer {
     public String recognize(String modelDirectory, Path trustedRoot, String language, String hostOptions,
                             String[] hotwordTexts, String[] hotwordPinyin,
                             Listener listener) throws Refused {
+        return recognize(null, modelDirectory, trustedRoot, language, hostOptions,
+            hotwordTexts, hotwordPinyin, listener);
+    }
+
+    public String recognize(Context context, String modelDirectory, Path trustedRoot, String language,
+                            String hostOptions, String[] hotwordTexts, String[] hotwordPinyin,
+                            Listener listener) throws Refused {
         checkCancelled();
         diagnostic(DiagnosticEventKind.VOICE_LOCAL_MODEL_CHECK);
         checkCancelled();
@@ -197,7 +205,7 @@ public final class LocalAsrRecognizer {
         String hotwordMode = manifestString(manifest, "hotwords");
         String kind = manifestString(manifest, "kind");
         JSONArray hotwords = supplied(hotwordTexts, hotwordPinyin);
-        if (hotwords.length() == 0) hotwords = hotwords(hostOptions);
+        if (hotwords.length() == 0) hotwords = hotwords(context, hostOptions);
         checkCancelled();
         diagnostic(DiagnosticEventKind.VOICE_LOCAL_RUNTIME_CHECK);
         checkCancelled();
@@ -234,9 +242,9 @@ public final class LocalAsrRecognizer {
             String text = decode(created, capture, audio, listener);
             if (captureFailed.get()) throw new Refused(Failure.UNAVAILABLE);
             if (LocalAsrPolicy.correctsByPinyin(hotwordMode) && hotwords.length() > 0) {
-                text = corrected(text, hotwords);
+                text = corrected(context, text, hotwords);
             }
-            text = numbersNormalized(text, kind);
+            text = numbersNormalized(context, text, kind);
             text = TextPolicy.trimmed(text);
             if (text.isEmpty()) throw new Refused(Failure.EMPTY);
             return text;
@@ -418,20 +426,24 @@ public final class LocalAsrRecognizer {
     /**
      * The user's pinyin words, heaviest first. Best effort: a busy or unavailable dictionary costs only the bias, so any failure is an empty list rather than a failed dictation.
      */
-    private static JSONArray hotwords(String hostOptions) {
+    private static JSONArray hotwords(Context context, String hostOptions) {
         if (hostOptions == null || hostOptions.isEmpty()) return new JSONArray();
         try {
             JSONObject request = new JSONObject()
                 .put("options", new JSONObject(hostOptions))
                 .put("limit", LocalAsrPolicy.HOTWORD_LIMIT);
-            JSONObject response = new JSONObject(NativeClient.voiceHotwords(request.toString()));
+            String raw = context == null ? NativeClient.voiceHotwords(request.toString())
+                : CoreClientCalls.voiceHotwords(context, request.toString());
+            if (context != null && !CoreClientCalls.isEnvelope(raw)) raw = NativeClient.voiceHotwords(request.toString());
+            JSONObject response = new JSONObject(raw);
             if (!JsonPolicy.strictTrue(response.opt("ok"))) {
                 return new JSONArray();
             }
             JSONObject value = JsonPolicy.objectValue(response);
             JSONArray words = value == null ? null : value.optJSONArray("hotwords");
             return words == null ? new JSONArray() : words;
-        } catch (JSONException | RuntimeException | LinkageError error) {
+        } catch (java.io.IOException | JSONException | RuntimeException | LinkageError error) {
+            if (context != null) return hotwords(null, hostOptions);
             return new JSONArray();
         }
     }
@@ -464,31 +476,59 @@ public final class LocalAsrRecognizer {
     }
 
     /** The shared pinyin correction, or the transcript unchanged if it cannot run. */
-    private static String corrected(String text, JSONArray hotwords) {
+    private static String corrected(Context context, String text, JSONArray hotwords) {
         try {
             JSONObject request = new JSONObject().put("text", text).put("hotwords", hotwords);
-            JSONObject response = new JSONObject(NativeClient.voiceHotwordCorrect(request.toString()));
+            String raw = context == null ? NativeClient.voiceHotwordCorrect(request.toString())
+                : CoreClientCalls.voiceHotwordCorrect(context, request.toString());
+            if (context != null && !CoreClientCalls.isEnvelope(raw))
+                raw = NativeClient.voiceHotwordCorrect(request.toString());
+            JSONObject response = new JSONObject(raw);
             JSONObject value = JsonPolicy.objectValue(response);
             if (value == null || value.isNull("text")) return text;
             String corrected = LocalAsrPolicy.transcript(value.opt("text"));
             return corrected.isEmpty() ? text : corrected;
-        } catch (JSONException | RuntimeException error) {
-            return text;
+        } catch (java.io.IOException | JSONException | RuntimeException | LinkageError error) {
+            if (context == null) return text;
+            try {
+                JSONObject response = new JSONObject(NativeClient.voiceHotwordCorrect(
+                    new JSONObject().put("text", text).put("hotwords", hotwords).toString()));
+                JSONObject value = JsonPolicy.objectValue(response);
+                if (value == null || value.isNull("text")) return text;
+                String corrected = LocalAsrPolicy.transcript(value.opt("text"));
+                return corrected.isEmpty() ? text : corrected;
+            } catch (JSONException | RuntimeException | LinkageError ignored) {
+                return text;
+            }
         }
     }
 
     /** 共享层按模型 kind 把最终文本里的汉字数字改成数字；kind 不需要改写时共享层原样返回。调用失败时退回未改写的文本，数字写法不值得让一次识别失败。 */
-    private static String numbersNormalized(String text, String kind) {
+    private static String numbersNormalized(Context context, String text, String kind) {
         if (kind.isEmpty() || text.isEmpty()) return text;
         try {
             JSONObject request = new JSONObject().put("text", text).put("kind", kind);
-            JSONObject response = new JSONObject(NativeClient.voiceNormalizeNumbers(request.toString()));
+            String raw = context == null ? NativeClient.voiceNormalizeNumbers(request.toString())
+                : CoreClientCalls.voiceNormalizeNumbers(context, request.toString());
+            if (context != null && !CoreClientCalls.isEnvelope(raw))
+                raw = NativeClient.voiceNormalizeNumbers(request.toString());
+            JSONObject response = new JSONObject(raw);
             JSONObject value = JsonPolicy.objectValue(response);
             if (value == null || value.isNull("text")) return text;
             String normalized = LocalAsrPolicy.transcript(value.opt("text"));
             return normalized.isEmpty() ? text : normalized;
-        } catch (JSONException | RuntimeException | LinkageError error) {
-            return text;
+        } catch (java.io.IOException | JSONException | RuntimeException | LinkageError error) {
+            if (context == null) return text;
+            try {
+                JSONObject response = new JSONObject(NativeClient.voiceNormalizeNumbers(
+                    new JSONObject().put("text", text).put("kind", kind).toString()));
+                JSONObject value = JsonPolicy.objectValue(response);
+                if (value == null || value.isNull("text")) return text;
+                String normalized = LocalAsrPolicy.transcript(value.opt("text"));
+                return normalized.isEmpty() ? text : normalized;
+            } catch (JSONException | RuntimeException | LinkageError ignored) {
+                return text;
+            }
         }
     }
 

@@ -1,6 +1,7 @@
 package app.msime.android;
 
 import android.content.Context;
+import app.msime.android.core.CoreClientCalls;
 import app.msime.android.policy.HostOptionsPolicy;
 import java.io.File;
 import java.io.IOException;
@@ -470,10 +471,16 @@ public final class CommonPhrasesStore {
         if (action == null) return Result.failed(failureMessage(""));
         String directory = preferencesDirectory(context);
         if (directory.isEmpty()) return Result.failed(failureMessage("unavailable"));
-        final String response;
+        String response;
         try {
-            response = NativeClient.commonPhrases(new JSONObject()
-                .put("directory", directory).put("action", action).toString());
+            String request = new JSONObject().put("directory", directory).put("action", action).toString();
+            try {
+                response = CoreClientCalls.commonPhrases(context, request);
+                if (!CoreClientCalls.isEnvelope(response))
+                    response = NativeClient.commonPhrases(request);
+            } catch (Exception | LinkageError unavailable) {
+                response = NativeClient.commonPhrases(request);
+            }
         } catch (JSONException | RuntimeException | LinkageError error) {
             return Result.failed(failureMessage(""));
         }

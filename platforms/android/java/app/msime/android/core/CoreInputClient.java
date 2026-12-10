@@ -157,6 +157,61 @@ public final class CoreInputClient implements AutoCloseable {
             + ",\"kind\":" + kind + "}");
     }
 
+    public String aiRequestForQuery(long session, String query) throws IOException {
+        return client.call("input_session_ai_request", "{\"session\":" + session
+            + ",\"query\":" + requiredJson(query, "AI query") + "}");
+    }
+
+    public String pronunciation(String request, String resources) throws IOException {
+        return client.call("pronunciation_request", "{\"request\":"
+            + requiredJson(request, "pronunciation request") + ",\"resources\":"
+            + CoreJson.quote(resources == null ? "" : resources) + "}");
+    }
+
+    public String englishCompletions(String request, String resources) throws IOException {
+        return client.call("english_completions_request", "{\"request\":"
+            + requiredJson(request, "English completion request") + ",\"resources\":"
+            + CoreJson.quote(resources == null ? "" : resources) + "}");
+    }
+
+    public String englishCorrections(String request, String resources) throws IOException {
+        return client.call("english_completions_request", "{\"request\":"
+            + requiredJson(request, "English correction request") + ",\"resources\":"
+            + CoreJson.quote(resources == null ? "" : resources) + "}");
+    }
+
+    public String emojiCatalog(String query, String resources) throws IOException {
+        return client.call("emoji_catalog_request", "{\"query\":"
+            + requiredJson(query, "emoji catalog query") + ",\"resources\":"
+            + CoreJson.quote(resources == null ? "" : resources) + "}");
+    }
+
+    public String candidateGloss(String request, String resources) throws IOException {
+        return client.call("candidate_gloss_request", "{\"request\":"
+            + requiredJson(request, "candidate gloss request") + ",\"resources\":"
+            + CoreJson.quote(resources == null ? "" : resources) + "}");
+    }
+
+    public String convertToTraditional(String text, int variant) throws IOException {
+        return client.call("convert_to_traditional", "{\"text\":"
+            + CoreJson.quote(text == null ? "" : text) + ",\"variant\":" + variant + "}");
+    }
+
+    public String smartPunctuationArm(long session, String request) throws IOException {
+        return client.call("input_session_smart_punctuation_arm", "{\"session\":" + session
+            + ",\"request\":" + requiredJson(request, "smart punctuation request") + "}");
+    }
+
+    public String glide(long session, String request) throws IOException {
+        return client.call("input_session_glide", "{\"session\":" + session
+            + ",\"request\":" + requiredJson(request, "glide request") + "}");
+    }
+
+    public String smartPunctuationDecide(long session, String request) throws IOException {
+        return client.call("input_session_smart_punctuation_decide", "{\"session\":" + session
+            + ",\"request\":" + requiredJson(request, "smart punctuation request") + "}");
+    }
+
     public String applyOnline(long session, long generation, int kind, String document)
             throws IOException {
         return client.call("input_session_apply_online", "{\"session\":" + session

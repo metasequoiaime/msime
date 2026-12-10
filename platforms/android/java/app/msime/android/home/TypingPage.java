@@ -211,7 +211,14 @@ public final class TypingPage extends ReloadingDetailPage {
             .put("state_root", HostStore.directory(context))
             .put("sound_packs", JSONObject.NULL)
             .put("action", action);
-        return new JSONObject(NativeClient.plugins(request.toString()));
+        String raw;
+        try {
+            raw = CoreClientCalls.plugins(context, request.toString());
+            if (!CoreClientCalls.isEnvelope(raw)) raw = NativeClient.plugins(request.toString());
+        } catch (Exception | LinkageError unavailable) {
+            raw = NativeClient.plugins(request.toString());
+        }
+        return new JSONObject(raw);
     }
 
     /** host capabilities 的 `helpcode_schemas`（字符串 id，或 `{id|schema, name|title}`）；没有或读不懂时是内置列表。 */

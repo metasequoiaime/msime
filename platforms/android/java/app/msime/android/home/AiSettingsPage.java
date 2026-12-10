@@ -50,7 +50,7 @@ public final class AiSettingsPage extends ReloadingDetailPage {
     private long editGeneration;
 
     @Override protected void reload() {
-        HostTask.run(this, context -> new State(KeyboardSheets.preferences(context), AiProviderSettings.catalog()), this::render);
+        HostTask.run(this, context -> new State(KeyboardSheets.preferences(context), AiProviderSettings.catalog(context)), this::render);
         // 社区目录每次打开这一页只读一次，读到之后再按刚读的偏好整页重画。
         if (!repliesRequested) {
             repliesRequested = true;
@@ -137,7 +137,7 @@ public final class AiSettingsPage extends ReloadingDetailPage {
         }
         GroupCard.Row[] enabledRow = new GroupCard.Row[1];
         enabledRow[0] = service.toggle("启用 AI 入口", null, enabled, checked -> {
-            if (checked && !AiEndpointPolicy.allowed(endpoint)) {
+            if (checked && !AiEndpointPolicy.allowed(requireContext(), endpoint)) {
                 enabledRow[0].setChecked(false);
                 String reason = endpointProblem(endpoint);
                 MsToast.show(requireContext(), reason != null ? reason : "请先填写一个 https 端点，或本机、局域网的 http 端点");
@@ -204,7 +204,7 @@ public final class AiSettingsPage extends ReloadingDetailPage {
         for (AiProviderSettings.Provider entry : catalog) {
             if (entry.desktopOnly() && !entry.id().equals(current)) continue;
             sheet.option(entry.title(), entry.id().equals(current),
-                () -> saveAi(ai -> AiProviderSettings.switchProvider(ai, entry.id())));
+                () -> saveAi(ai -> AiProviderSettings.switchProvider(requireContext(), ai, entry.id())));
         }
         sheet.show();
     }
@@ -237,14 +237,14 @@ public final class AiSettingsPage extends ReloadingDetailPage {
         reload();
         HostTask.runNetwork(this, context -> {
             try {
-                return AiProviderSettings.fetchModels(request.endpoint(), request.token());
+                return AiProviderSettings.fetchModels(context, request.endpoint(), request.token());
             } catch (JSONException | IllegalArgumentException | LinkageError error) {
                 return List.<String>of();
             }
         }, result -> HostTask.run(this, KeyboardSheets::preferences, preferences -> {
             modelsBusy = false;
             JSONObject latest = preferences == null ? null : preferences.optJSONObject("ai_assistant");
-            if (generation != editGeneration || latest == null || !request.equals(modelRequest(latest, AiProviderSettings.catalog()))) {
+            if (generation != editGeneration || latest == null || !request.equals(modelRequest(latest, AiProviderSettings.catalog(requireContext())))) {
                 reload();
                 return;
             }
@@ -265,7 +265,7 @@ public final class AiSettingsPage extends ReloadingDetailPage {
             String value = values.get(0);
             String reason = value.isEmpty() ? null : endpointProblem(value);
             field.setError(reason);
-            return value.isEmpty() ? !enabled : AiEndpointPolicy.allowed(value);
+            return value.isEmpty() ? !enabled : AiEndpointPolicy.allowed(requireContext(), value);
         });
         dialog.setPrimary("保存", values -> saveAi(next -> next.put("endpoint", values.get(0))));
         dialog.show();
@@ -309,14 +309,14 @@ public final class AiSettingsPage extends ReloadingDetailPage {
             JSONObject ai = KeyboardSheets.child(preferences, "ai_assistant");
             edit.apply(ai);
             if (ai.optBoolean("enabled", false)
-                    && !AiEndpointPolicy.allowed(InputViewValuePolicy.textOr(ai, "endpoint", "")))
+                    && !AiEndpointPolicy.allowed(requireContext(), InputViewValuePolicy.textOr(ai, "endpoint", "")))
                 throw new JSONException("endpoint is not allowed");
         }, this::reload, this::reload);
     }
 
     /** 公网 http 地址被拒绝的原因；其他情况（包括地址可用或格式不对）为 null。 */
-    @Nullable private static String endpointProblem(String endpoint) {
-        return !endpoint.isEmpty() && AiEndpointPolicy.check(endpoint) == AiEndpointPolicy.Result.CLEARTEXT_PUBLIC
+    @Nullable private String endpointProblem(String endpoint) {
+        return !endpoint.isEmpty() && AiEndpointPolicy.check(requireContext(), endpoint) == AiEndpointPolicy.Result.CLEARTEXT_PUBLIC
             ? AiEndpointPolicy.CLEARTEXT_REASON : null;
     }
 

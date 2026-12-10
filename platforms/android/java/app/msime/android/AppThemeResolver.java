@@ -1,5 +1,7 @@
 package app.msime.android;
 
+import android.content.Context;
+import app.msime.android.core.CoreClientCalls;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -14,6 +16,16 @@ public final class AppThemeResolver {
             return JsonPolicy.objectValue(root);
         } catch (JSONException | RuntimeException | LinkageError error) {
             return null;
+        }
+    }
+
+    public static JSONObject resolve(Context context, String theme, int month, boolean dark) {
+        try {
+            String raw = CoreClientCalls.resolveAppTheme(context, theme, month, dark);
+            if (!CoreClientCalls.isEnvelope(raw)) raw = NativeClient.resolveAppTheme(theme, month, dark);
+            return JsonPolicy.objectValue(new JSONObject(raw));
+        } catch (java.io.IOException | JSONException | RuntimeException | LinkageError error) {
+            return resolve(theme, month, dark);
         }
     }
 }

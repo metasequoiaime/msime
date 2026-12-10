@@ -357,7 +357,7 @@ final class ImePanels {
         s.emojiWorker.execute(() -> {
             List<SymbolPanelModel.Category> categories;
             try {
-                categories = SymbolPanelModel.pluginCategories(decodePluginSymbolGroups(NativeClient.emojiCatalog(query, resources)));
+                categories = SymbolPanelModel.pluginCategories(decodePluginSymbolGroups(s.emojiCatalog(query, resources)));
             } catch (JSONException | RuntimeException | LinkageError error) {
                 categories = List.of();
             }
@@ -3217,7 +3217,7 @@ final class ImePanels {
         s.emojiWorker.execute(() -> {
             SymbolCatalogPage page = null;
             try {
-                page = decodeSymbolCatalogPage(NativeClient.emojiCatalog(query, resources), offset, category.kaomoji());
+                page = decodeSymbolCatalogPage(s.emojiCatalog(query, resources), offset, category.kaomoji());
                 page = new SymbolCatalogPage(SymbolPanelModel.renderableCatalogItems(page.items(),
                     category.kaomoji(), s.emojiGlyphPaint::hasGlyph), page.nextOffset(), page.complete());
             } catch (JSONException | RuntimeException | LinkageError ignored) {

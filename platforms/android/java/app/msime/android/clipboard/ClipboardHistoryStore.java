@@ -2,6 +2,7 @@ package app.msime.android;
 
 import android.content.Context;
 import android.util.Log;
+import app.msime.android.core.CoreClientCalls;
 import app.msime.android.policy.HostOptionsPolicy;
 import java.io.File;
 import java.util.ArrayList;
@@ -20,25 +21,31 @@ public final class ClipboardHistoryStore {
     private static final String TAG = "MSIMEClipboard";
     private final String directory;
     private final String preferencesDirectory;
+    private final Context context;
     private int limit = ClipboardHistoryPolicy.DEFAULT_LIMIT;
 
     /**
      * @param directory 历史根目录；共享存储把文件放在其下的 `MSIME` 目录
      */
     public ClipboardHistoryStore(File directory) {
-        this(directory, null);
+        this(directory, null, null);
     }
 
     public ClipboardHistoryStore(File directory, String preferencesDirectory) {
+        this(directory, preferencesDirectory, null);
+    }
+
+    private ClipboardHistoryStore(File directory, String preferencesDirectory, Context context) {
         this.directory = directory == null ? null : directory.getAbsolutePath();
         this.preferencesDirectory = preferencesDirectory;
+        this.context = context;
     }
 
     /** 历史按访客模式隔离；容量始终从键盘共用的偏好目录读取。 */
     public static ClipboardHistoryStore forMode(Context context, ClipboardModePolicy.Mode mode) {
         File files = context.getFilesDir();
         return new ClipboardHistoryStore(ClipboardModePolicy.directory(files, mode),
-            HostOptionsPolicy.readOption(files, "preferences_directory"));
+            HostOptionsPolicy.readOption(files, "preferences_directory"), context);
     }
 
     public static ClipboardHistoryStore forContext(Context context) {
@@ -253,7 +260,15 @@ public final class ClipboardHistoryStore {
         JSONObject payload = new JSONObject().put("directory", directory).put("action", action);
         if (preferencesDirectory != null && !preferencesDirectory.isEmpty())
             payload.put("preferences_directory", preferencesDirectory);
-        JSONObject response = new JSONObject(NativeClient.mobileClipboardHistory(payload.toString()));
+        String raw;
+        try {
+            raw = context == null ? null : CoreClientCalls.call(context, "mobile_clipboard_history", payload.toString());
+        } catch (Exception | LinkageError unavailable) {
+            raw = null;
+        }
+        if (raw == null || !CoreClientCalls.isEnvelope(raw))
+            raw = NativeClient.mobileClipboardHistory(payload.toString());
+        JSONObject response = new JSONObject(raw);
         String operation = action.optString("operation", "unknown");
         if (!JsonPolicy.strictTrue(response.opt("ok"))) {
                 // Name the operation and carry the shared entry's own reason. Without them a

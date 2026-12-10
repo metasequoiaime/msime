@@ -1,5 +1,7 @@
 package app.msime.android;
 
+import android.content.Context;
+import app.msime.android.core.CoreClientCalls;
 import java.io.IOException;
 import java.net.Proxy;
 import java.net.URI;
@@ -63,8 +65,16 @@ public final class AiEndpointPolicy {
         return verdict(endpoint).result;
     }
 
+    public static Result check(Context context, String endpoint) {
+        return verdict(context, endpoint).result;
+    }
+
     public static boolean allowed(String endpoint) {
         return check(endpoint) == Result.ALLOWED;
+    }
+
+    public static boolean allowed(Context context, String endpoint) {
+        return check(context, endpoint) == Result.ALLOWED;
     }
 
     /** 发请求用的地址（去掉首尾空白后解析，主机总是 ASCII），不通过时为 null。 */
@@ -73,9 +83,18 @@ public final class AiEndpointPolicy {
         return verdict.result == Result.ALLOWED ? sendable(endpoint, verdict.origin) : null;
     }
 
+    public static URI uri(Context context, String endpoint) {
+        Verdict verdict = rustVerdict(context, endpoint);
+        return verdict.result == Result.ALLOWED ? sendable(endpoint, verdict.origin) : null;
+    }
+
     /** 保存 Token 用的来源键 `scheme://host:port`，由 Rust 算出，与设置页、iOS 和桌面端逐字相同；地址不通过时为 null。 */
     public static String credentialOrigin(String endpoint) {
         return verdict(endpoint).origin;
+    }
+
+    public static String credentialOrigin(Context context, String endpoint) {
+        return verdict(context, endpoint).origin;
     }
 
     /** 本机、局域网的 http 地址必须直连：系统或 Wi-Fi 设置的代理会收到明文 Token，而代理可能在公网上。https 地址照旧按系统设置走。 */
@@ -94,10 +113,29 @@ public final class AiEndpointPolicy {
         return verdict.result == Result.ALLOWED && sendable(endpoint, verdict.origin) == null ? Verdict.INVALID : verdict;
     }
 
+    private static Verdict verdict(Context context, String endpoint) {
+        Verdict verdict = rustVerdict(context, endpoint);
+        return verdict.result == Result.ALLOWED && sendable(endpoint, verdict.origin) == null ? Verdict.INVALID : verdict;
+    }
+
     private static Verdict rustVerdict(String endpoint) {
         String value = endpoint == null ? "" : endpoint;
         Checker current = checker;
         return current != null ? current.check(value) : Native.check(value);
+    }
+
+    private static Verdict rustVerdict(Context context, String endpoint) {
+        if (context == null) return rustVerdict(endpoint);
+        String value = endpoint == null ? "" : endpoint;
+        Checker current = checker;
+        if (current != null) return current.check(value);
+        try {
+            String raw = CoreClientCalls.aiEndpointCheck(context, value);
+            if (CoreClientCalls.isEnvelope(raw)) return Native.parse(raw);
+        } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
+            // Core 不可用时回退旧 JNI 校验。
+        }
+        return Native.check(value);
     }
 
     /** Rust 已放行的地址构造成 {@link URI}。java.net.URI 认不出主机时（国际化域名会被当成 registry authority，主机为 null），把 `://` 之后到第一个 `/` 或 `?` 为止的主机部分换成 Rust 来源键里的主机和端口（默认端口不写）；Rust 已拒收用户名、密码、片段和反斜杠，这一段只会是主机和端口。仍然构造不出时为 null。 */
@@ -140,7 +178,15 @@ public final class AiEndpointPolicy {
     private static final class Native {
         static Verdict check(String endpoint) {
             try {
-                JSONObject envelope = new JSONObject(NativeClient.aiEndpointCheck(endpoint));
+                return parse(NativeClient.aiEndpointCheck(endpoint));
+            } catch (JSONException error) {
+                return Verdict.INVALID;
+            }
+        }
+
+        static Verdict parse(String response) {
+            try {
+                JSONObject envelope = new JSONObject(response);
                 JSONObject value = envelope.optBoolean("ok") ? envelope.optJSONObject("value") : null;
                 if (value == null || !value.has("problem")) return Verdict.INVALID;
                 Object problem = value.get("problem");

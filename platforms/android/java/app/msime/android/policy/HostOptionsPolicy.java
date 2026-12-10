@@ -59,4 +59,54 @@ public final class HostOptionsPolicy {
             return "";
         }
     }
+
+    /**
+     * 将 Android 的旧 HostOptions 文档转换成 Go Core 独立输入会话所需的 host_json。
+     *
+     * <p>两份文档的 api_version 虽然相同，结构却不同。Core 会话要求把四个引擎路径放在
+     * paths 下，并用 preferences.dir 指向共享偏好目录，不能把 HostOptions 直接透传。
+     */
+    public static String coreInputHostJson(String options) throws JSONException {
+        JSONObject source = new JSONObject(options == null ? "" : options);
+        String resources = requiredAbsolute(source, "resources");
+        String userData = requiredAbsolute(source, "user_data");
+        String cache = requiredAbsolute(source, "cache");
+        String dictionaries = requiredAbsolute(source, "dictionaries");
+        String state = requiredAbsolute(source, "preferences_directory");
+
+        JSONObject paths = new JSONObject()
+            .put("resources", resources)
+            .put("user_data", userData)
+            .put("cache", cache)
+            .put("dictionaries", dictionaries)
+            .put("state", state);
+        JSONObject host = new JSONObject()
+            .put("phrase_preedit", true)
+            .put("selection_statistics", false)
+            .put("keyboard_reranker", false)
+            .put("pause_rerank", true);
+        JSONObject preferences = source.optJSONObject("preferences");
+        if (preferences == null) throw new JSONException("Core host option preferences must be an object");
+        JSONObject preferenceDocument = new JSONObject()
+            .put("format_version", 1)
+            .put("revision", 0)
+            .put("preferences", preferences);
+        JSONObject result = new JSONObject()
+            .put("api_version", 1)
+            .put("paths", paths)
+            .put("preferences", new JSONObject().put("doc", preferenceDocument))
+            .put("surface", "touch")
+            .put("host", host)
+            .put("statistics", true);
+        String edition = JsonPolicy.strictStringOrEmpty(source.opt("edition"));
+        if (!edition.isEmpty()) result.put("edition", edition);
+        return result.toString();
+    }
+
+    private static String requiredAbsolute(JSONObject source, String key) throws JSONException {
+        String value = JsonPolicy.strictStringOrEmpty(source.opt(key));
+        if (value.isEmpty() || !new File(value).isAbsolute())
+            throw new JSONException("Core host option " + key + " must be absolute");
+        return value;
+    }
 }

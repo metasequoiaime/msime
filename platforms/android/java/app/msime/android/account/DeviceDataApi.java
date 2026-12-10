@@ -97,7 +97,7 @@ public final class DeviceDataApi {
 
     /** 改昵称：规范化和合法性都由共享 Rust 计算。 */
     public Profile rename(String displayName) throws AccountStore.Failure {
-        AccountNamePolicy.Presentation name = AccountNamePolicy.present(displayName);
+        AccountNamePolicy.Presentation name = AccountNamePolicy.present(application, displayName);
         if (name == null || !name.valid()) throw new AccountStore.Failure("account_invalid", 0);
         try {
             return parseProfile(call(op("rename").put("display_name", name.normalized())));

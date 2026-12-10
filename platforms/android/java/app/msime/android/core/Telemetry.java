@@ -156,7 +156,7 @@ public final class Telemetry {
             stopCapture(app, true);
             inputProcess = false;
         }
-        if (!endingSession.isEmpty()) call(() -> NativeClient.telemetryEnd(
+        if (!endingSession.isEmpty()) call(() -> telemetry(app, "end",
             new JSONObject(directoryRequest(app)).put("session", endingSession).toString()));
     }
 
@@ -300,7 +300,7 @@ public final class Telemetry {
 
     private static void flush(Context app) {
         Capture capture = armedCapture;
-        if (capture != null) call(() -> NativeClient.telemetryFlush(request(app, capture.preferences, capture.epoch)));
+        if (capture != null) call(() -> telemetry(app, "flush", request(app, capture.preferences, capture.epoch)));
         long watch;
         synchronized (Telemetry.class) { watch = watchGeneration; }
         // 网络返回的 enabled 可能已经过期，重新读取此刻的共享同意再决定是否停用。
@@ -333,7 +333,8 @@ public final class Telemetry {
     /** 不可读保持错误；共享层在真实偏好锁下确保代次，不能由布尔缓存绕过。 */
     private static Consent sharedConsent(Context app) throws Exception {
         String preferences = reportingPreferences(app);
-        JSONObject root = new JSONObject(NativeClient.telemetryConsent(new JSONObject().put("directory", preferences).put("edition", AppEdition.current().id()).toString()));
+        JSONObject root = new JSONObject(telemetry(app, "consent",
+            new JSONObject().put("directory", preferences).put("edition", AppEdition.current().id()).toString()));
         JSONObject value = JsonPolicy.objectValue(root);
         Boolean enabled = JsonPolicy.strictBoolean(value == null ? null : value.opt("enabled"));
         if (enabled == null) throw new IllegalStateException("diagnostic consent");
@@ -344,7 +345,7 @@ public final class Telemetry {
     }
 
     private static void clearDisabled(Context app, String preferences) {
-        call(() -> NativeClient.telemetryClear(new JSONObject(directoryRequest(app))
+        call(() -> telemetry(app, "clear", new JSONObject(directoryRequest(app))
             .put("preferences_directory", preferences).toString()));
     }
 
@@ -420,7 +421,7 @@ public final class Telemetry {
                     // 新 epoch 或偏好目录需要新会话；旧会话若已被撤回清理，end 只会返回未找到。
                     if (sessionBegun && !sessionId.isEmpty()) {
                         String previous = sessionId;
-                        call(() -> NativeClient.telemetryEnd(new JSONObject(directoryRequest(app)).put("session", previous).toString()));
+                        call(() -> telemetry(app, "end", new JSONObject(directoryRequest(app)).put("session", previous).toString()));
                     }
                     stopCapture(app, true);
                     Consent current = sharedConsent(app);
@@ -430,9 +431,9 @@ public final class Telemetry {
                         clearDisabled(app, current.preferences);
                         return;
                     }
-                    JSONObject value = call(() -> NativeClient.telemetryBegin(
+                    JSONObject value = call(() -> new JSONObject(telemetry(app, "begin",
                         new JSONObject(request(app, current.preferences, current.state.epoch)).put("capture_only", captureOnly)
-                            .put("component", captureOnly ? "application" : "keyboard").toString()));
+                            .put("component", captureOnly ? "application" : "keyboard").toString())));
                     if (value == null) throw new IllegalStateException("diagnostic begin");
                     sessionId = captureOnly ? "" : value.optString("session_id", "");
                     sessionBegun = !captureOnly && !sessionId.isEmpty();
@@ -512,7 +513,7 @@ public final class Telemetry {
                         .put("revision", "unknown").put("run", "").put("attempt", "").put("arch", "unknown")
                         .put("component", original.component);
                     String header = "MSIME-CRASH/1 " + identity + "\n";
-                    call(() -> NativeClient.telemetryRecordCrash(new JSONObject(directoryRequest(app))
+                    call(() -> telemetry(app, "record_crash", new JSONObject(directoryRequest(app))
                         .put("outside_session", true).put("diagnostic_capture", id)
                         .put("consent_epoch", state.epoch).put("preferences_directory", current.preferences)
                         .put("diagnostic_begin_unix_ms", exit.getTimestamp()).put("diagnostic_end_unix_ms", exit.getTimestamp())
@@ -561,6 +562,32 @@ public final class Telemetry {
 
     private interface Call {
         String run() throws Exception;
+    }
+
+    private static String telemetry(Context app, String operation, String request) throws Exception {
+        try {
+            String raw = switch (operation) {
+                case "begin" -> CoreClientCalls.telemetryBegin(app, request);
+                case "clear" -> CoreClientCalls.telemetryClear(app, request);
+                case "consent" -> CoreClientCalls.telemetryConsent(app, request);
+                case "end" -> CoreClientCalls.telemetryEnd(app, request);
+                case "flush" -> CoreClientCalls.telemetryFlush(app, request);
+                case "record_crash" -> CoreClientCalls.telemetryRecordCrash(app, request);
+                default -> throw new IllegalArgumentException("unknown telemetry operation");
+            };
+            if (CoreClientCalls.isEnvelope(raw)) return raw;
+        } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
+            // Core 不可用时回退旧宿主。
+        }
+        return switch (operation) {
+            case "begin" -> NativeClient.telemetryBegin(request);
+            case "clear" -> NativeClient.telemetryClear(request);
+            case "consent" -> NativeClient.telemetryConsent(request);
+            case "end" -> NativeClient.telemetryEnd(request);
+            case "flush" -> NativeClient.telemetryFlush(request);
+            case "record_crash" -> NativeClient.telemetryRecordCrash(request);
+            default -> throw new IllegalArgumentException("unknown telemetry operation");
+        };
     }
 
     /** Reporting is best effort: a reporter that cannot load or answer is logged and skipped, never a failure of the keyboard. */

@@ -15,6 +15,7 @@ import app.msime.android.NativeClient;
 import app.msime.android.RustCloudSync;
 import app.msime.android.SyncSignals;
 import app.msime.android.policy.HostOptionsPolicy;
+import app.msime.android.core.CoreClientCalls;
 import java.io.File;
 import java.io.IOException;
 import java.lang.ref.WeakReference;
@@ -132,7 +133,14 @@ public final class CloudSync {
             .put("cloud", document)
             .put("schema", schema)
             .put("feedback", hostFeedback(context));
-        JSONObject value = nativeValue(NativeClient.accountSettingsApply(request.toString()));
+        String raw;
+        try {
+            raw = CoreClientCalls.accountSettingsApply(context, request.toString());
+            if (!CoreClientCalls.isEnvelope(raw)) raw = NativeClient.accountSettingsApply(request.toString());
+        } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
+            raw = NativeClient.accountSettingsApply(request.toString());
+        }
+        JSONObject value = nativeValue(raw);
         JSONObject applied = value.optJSONObject("feedback");
         if (applied != null) {
             KeyboardFeedbackStore.save(context, KeyboardFeedbackStore.fromValues(
@@ -146,6 +154,19 @@ public final class CloudSync {
         if (local != null) AndroidLocalSettings.applySynced(context, map(local));
         JSONArray skipped = value.optJSONArray("skipped");
         if (skipped != null && skipped.length() > 0) Log.i(TAG, "settings skipped on this device: " + skipped);
+    }
+
+    static JSONObject exportSettings(Context context, String directory) throws IOException, JSONException {
+        String request = new JSONObject().put("preferences_directory", directory)
+            .put("feedback", hostFeedback(context)).toString();
+        String raw;
+        try {
+            raw = CoreClientCalls.accountSettingsExport(context, request);
+            if (!CoreClientCalls.isEnvelope(raw)) raw = NativeClient.accountSettingsExport(request);
+        } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
+            raw = NativeClient.accountSettingsExport(request);
+        }
+        return nativeValue(raw).getJSONObject("settings");
     }
 
     /** 宿主当前的按键反馈，设置文档的导出和应用都要带上它。 */
@@ -173,16 +194,15 @@ public final class CloudSync {
         JSONObject action = new JSONObject().put("operation", "export_snapshot")
             .put("destination", destination.toAbsolutePath().toString());
         if (includeLearning) action.put("include_learning", true);
-        return nativeValue(NativeClient.dictionary(new JSONObject()
-            .put("options", new JSONObject(hostOptions(context)))
-            .put("action", action).toString()));
+        return dictionaryValue(context, new JSONObject().put("options", new JSONObject(hostOptions(context)))
+            .put("action", action).toString());
     }
 
     /** 本机用户词库里的词数（不含内置词库）。 */
     static int userWordCount(Context context) throws IOException, JSONException {
-        JSONObject value = nativeValue(NativeClient.dictionary(new JSONObject()
+        JSONObject value = dictionaryValue(context, new JSONObject()
             .put("options", new JSONObject(hostOptions(context)))
-            .put("action", new JSONObject().put("operation", "count").put("user_only", true)).toString()));
+            .put("action", new JSONObject().put("operation", "count").put("user_only", true)).toString());
         Integer count = JsonPolicy.nonNegativeInteger(value.opt("count"));
         return count == null ? 0 : count;
     }
@@ -191,10 +211,10 @@ public final class CloudSync {
     static void enqueueDictionarySnapshot(Context context, Path file, String owner, long revision)
             throws IOException, DictionarySnapshotQueue.Failure {
         Path queue = DictionarySnapshotQueue.directory(context);
-        String localVersion = DictionarySnapshotQueue.localVersion(DictionarySnapshotQueue.read(queue));
+        String localVersion = DictionarySnapshotQueue.localVersion(DictionarySnapshotQueue.read(context, queue));
         if (localVersion == null) throw new IOException("keyboard has not published a dictionary version yet");
         // 本地备份恢复：备份自己带着输入记录，整份换成备份里的那份，不保留本机学习。
-        DictionarySnapshotQueue.enqueue(queue, file.toAbsolutePath(), owner, revision, localVersion,
+        DictionarySnapshotQueue.enqueue(context, queue, file.toAbsolutePath(), owner, revision, localVersion,
             DigestPolicy.sha256Hex(file), false);
     }
 
@@ -207,6 +227,17 @@ public final class CloudSync {
             throw new IllegalStateException(root.optString("error", "native call failed"));
         JSONObject value = JsonPolicy.objectValue(root);
         return value == null ? new JSONObject() : value;
+    }
+
+    static JSONObject dictionaryValue(Context context, String request)
+            throws IOException, JSONException {
+        try {
+            String response = CoreClientCalls.dictionary(context, request);
+            if (CoreClientCalls.isEnvelope(response)) return nativeValue(response);
+        } catch (RuntimeException | LinkageError ignored) {
+            // Core 不可用时回退旧宿主。
+        }
+        return nativeValue(NativeClient.dictionary(request));
     }
 
     static Map<String, Object> map(JSONObject settings) {

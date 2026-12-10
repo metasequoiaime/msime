@@ -15,6 +15,7 @@ import app.msime.android.NineKeyShuangpinKeypad;
 import app.msime.android.SchemePreferences;
 import app.msime.android.TextPolicy;
 import app.msime.android.core.InputViewValuePolicy;
+import app.msime.android.core.CoreClientCalls;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -75,7 +76,7 @@ public final class NineKeyShuangpinPage extends ReloadingDetailPage {
     }
 
     /** 保存着的自定义表；没有时是米旮旯 3 的表，作为编辑的起点。 */
-    private static JSONObject initialDraft(JSONObject preferences) {
+    private JSONObject initialDraft(JSONObject preferences) {
         JSONObject saved = preferences.optJSONObject("nine_key_shuangpin_custom_profile");
         if (saved != null && saved.length() > 0) return copy(saved);
         JSONObject builtin = layout(NineKeyShuangpinKeypad.DEFAULT_PROFILE, null);
@@ -307,14 +308,23 @@ public final class NineKeyShuangpinPage extends ReloadingDetailPage {
     // ---- 表 ----
 
     /** host-api 给出的方案样子（`effective`、`table`、`problem`、`keys`）；`table` 只在 `custom` 时带上。取不到时为 null。 */
-    @Nullable private static JSONObject layout(String profile, @Nullable JSONObject table) {
+    @Nullable private JSONObject layout(String profile, @Nullable JSONObject table) {
         try {
             JSONObject request = new JSONObject().put("profile", profile);
             if (table != null) request.put("table", table);
-            JSONObject response = new JSONObject(NativeClient.nineKeyShuangpinLayout(request.toString()));
-            return response.optBoolean("ok", false) ? response.optJSONObject("value") : null;
+            String raw = CoreClientCalls.nineKeyShuangpinLayout(requireContext(), request.toString());
+            if (!CoreClientCalls.isEnvelope(raw)) raw = NativeClient.nineKeyShuangpinLayout(request.toString());
+            JSONObject response = new JSONObject(raw);
+            return JsonPolicy.strictTrue(response.opt("ok")) ? response.optJSONObject("value") : null;
         } catch (JSONException | RuntimeException | LinkageError error) {
-            return null;
+            try {
+                JSONObject request = new JSONObject().put("profile", profile);
+                if (table != null) request.put("table", table);
+                JSONObject response = new JSONObject(NativeClient.nineKeyShuangpinLayout(request.toString()));
+                return JsonPolicy.strictTrue(response.opt("ok")) ? response.optJSONObject("value") : null;
+            } catch (JSONException | RuntimeException | LinkageError ignored) {
+                return null;
+            }
         }
     }
 

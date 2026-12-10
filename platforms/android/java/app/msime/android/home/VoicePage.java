@@ -146,13 +146,13 @@ public final class VoicePage extends ReloadingDetailPage {
     @Nullable private static State read(Context context) {
         JSONObject preferences = KeyboardSheets.preferences(context);
         if (preferences == null) return null;
-        VoiceConfiguration configuration = VoiceConfiguration.read(HostStore.directory(context), "settings");
+        VoiceConfiguration configuration = VoiceConfiguration.read(context, HostStore.directory(context), "settings");
         ResourcePacks.Pack runtime = ResourcePacks.pack(context.getFilesDir(), ResourcePacks.VOICE_RUNTIME);
         boolean runtimeReady = (runtime != null && runtime.installed()) || bundledRuntime();
         List<LocalVoiceModels.Model> models = List.of();
         String modelsError = null;
         try {
-            models = LocalVoiceModels.list(context.getFilesDir());
+            models = LocalVoiceModels.list(context);
         } catch (ResourcePacks.Failure error) {
             modelsError = error.code();
         }
@@ -271,19 +271,19 @@ public final class VoicePage extends ReloadingDetailPage {
         String provider = InputViewValuePolicy.textOr(voice, "asr_provider", "");
         GroupCard service = GroupCard.add(sectionColumn(target, "服务"), "识别服务");
         String status = VoiceProviderPolicy.LOCAL.equals(provider)
-            ? VoiceProviderPolicy.localStatus(selectedModel(voice, state) != null, state.runtimeReady())
-            : VoiceProviderPolicy.status(provider, state.resolvedProvider(), state.platformRecognizerAvailable());
+            ? VoiceProviderPolicy.localStatus(requireContext(), selectedModel(voice, state) != null, state.runtimeReady())
+            : VoiceProviderPolicy.status(requireContext(), provider, state.resolvedProvider(), state.platformRecognizerAvailable());
         if (!state.catalog().available()) service.note("服务目录暂不可用，请稍后返回重试。");
         service.nav("识别服务", status, state.catalog().asrLabel(provider), () -> pickProvider(provider, state))
             .setEnabled(state.catalog().available());
-        if (!VoiceProviderPolicy.network(provider)) return;
+        if (!VoiceProviderPolicy.network(requireContext(), provider)) return;
 
         String box = TextPolicy.trimUnicodeWhitespace(InputViewValuePolicy.textOr(voice, "asr_token", ""));
         JSONObject slots = voice.optJSONObject("asr_tokens");
         boolean hasToken = hasToken(box, slots, provider);
         String endpoint = InputViewValuePolicy.textOr(voice, "asr_endpoint", "").trim();
         if (DoubaoAsrPolicy.isStreaming(provider)) {
-            boolean legacy = VoiceProviderPolicy.legacyAuth(InputViewValuePolicy.textOr(voice, "doubao_auth_mode", ""));
+            boolean legacy = VoiceProviderPolicy.legacyAuth(requireContext(), InputViewValuePolicy.textOr(voice, "doubao_auth_mode", ""));
             service.nav("鉴权方式", null, legacy ? "App ID + Access Token" : "API Key", () -> pickAuthMode(legacy));
             if (legacy) {
                 String appId = TextPolicy.trimUnicodeWhitespace(InputViewValuePolicy.textOr(voice, "asr_app_key", ""));
@@ -294,7 +294,7 @@ public final class VoicePage extends ReloadingDetailPage {
             service.nav(tokenTitle, null, hasToken ? "已设置" : "未设置", () -> editToken("asr", provider, tokenTitle));
             String endpointLabel = state.catalog().available() ? state.catalog().doubaoEndpointLabel(endpoint)
                 : endpoint.isEmpty() ? "默认" : HomeTextPolicy.shortLabel(endpoint);
-            service.nav("识别接口", VoiceProviderPolicy.endpointProblem(provider, endpoint),
+            service.nav("识别接口", VoiceProviderPolicy.endpointProblem(requireContext(), provider, endpoint),
                 endpointLabel, () -> pickDoubaoEndpoint(provider, endpoint, state.catalog()))
                 .setEnabled(state.catalog().available());
             String resource = InputViewValuePolicy.textOr(voice, "asr_resource_id", "").trim();
@@ -309,7 +309,7 @@ public final class VoicePage extends ReloadingDetailPage {
         String model = InputViewValuePolicy.textOr(voice, "asr_model", "").trim();
         service.nav("模型", null, model.isEmpty() ? "默认" : HomeTextPolicy.shortLabel(model), () -> editText("模型",
             "留空使用该服务的默认识别模型", model, value -> saveVoice("asr_model", value)));
-        String problem = VoiceProviderPolicy.endpointProblem(provider, endpoint);
+        String problem = VoiceProviderPolicy.endpointProblem(requireContext(), provider, endpoint);
         service.nav("接口地址", problem, endpoint.isEmpty() ? "默认" : HomeTextPolicy.shortLabel(endpoint),
             () -> editEndpoint("asr", provider, endpoint));
         testRow(service, "voice.asr");
@@ -341,7 +341,7 @@ public final class VoicePage extends ReloadingDetailPage {
             JSONObject voice = KeyboardSheets.child(preferences, "voice_input");
             String from = InputViewValuePolicy.textOr(voice, "asr_provider", "");
             if (provider.equals(from)) return;
-            VoiceProviderSettings.switchProvider(voice, "asr", provider);
+            VoiceProviderSettings.switchProvider(requireContext(), voice, "asr", provider);
             if (VoiceProviderPolicy.LOCAL.equals(provider) && installedModel != null
                     && InputViewValuePolicy.textOr(voice, "asr_model_path", "").trim().isEmpty())
                 voice.put("asr_model_path", installedModel);
@@ -549,7 +549,7 @@ public final class VoicePage extends ReloadingDetailPage {
         EditText field = dialog.addField("留空表示删除", "",
             InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         dialog.setValidator(values -> {
-            boolean valid = VoiceProviderPolicy.validCredential(provider, values.get(0));
+            boolean valid = VoiceProviderPolicy.validCredential(requireContext(), provider, values.get(0));
             field.setError(valid ? null : "含有不能用的字符");
             return valid;
         });
@@ -567,7 +567,7 @@ public final class VoicePage extends ReloadingDetailPage {
         InputDialog dialog = new InputDialog(requireContext(), "App ID", "火山引擎控制台里应用的 App ID");
         EditText field = dialog.addField("App ID", current, InputType.TYPE_CLASS_TEXT);
         dialog.setValidator(values -> {
-            boolean valid = VoiceProviderPolicy.validCredential(provider, values.get(0));
+            boolean valid = VoiceProviderPolicy.validCredential(requireContext(), provider, values.get(0));
             field.setError(valid ? null : "含有不能用的字符");
             return valid;
         });
@@ -583,7 +583,7 @@ public final class VoicePage extends ReloadingDetailPage {
         EditText field = dialog.addField(streaming ? "wss://" : "https://", current,
             InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         dialog.setValidator(values -> {
-            String problem = VoiceProviderPolicy.endpointProblem(provider, values.get(0));
+            String problem = VoiceProviderPolicy.endpointProblem(requireContext(), provider, values.get(0));
             field.setError(problem);
             return problem == null;
         });
@@ -617,7 +617,7 @@ public final class VoicePage extends ReloadingDetailPage {
         String box = TextPolicy.trimUnicodeWhitespace(InputViewValuePolicy.textOr(voice, "polish_token", ""));
         JSONObject slots = voice.optJSONObject("polish_tokens");
         boolean hasToken = hasToken(box, slots, provider);
-        String status = VoicePolishSettingsPolicy.status(enabled, state.polishConfigured(), hasToken);
+        String status = VoicePolishSettingsPolicy.status(requireContext(), enabled, state.polishConfigured(), hasToken);
         // 两个开关在共享设置页一起写，任一个开着键盘就会润色，所以关的时候两个都关。
         polish.toggle("润色识别结果", status, enabled, checked -> savePreferences(
             preferences -> {
@@ -634,7 +634,7 @@ public final class VoicePage extends ReloadingDetailPage {
         polish.nav("润色模型", null, model.isEmpty() ? "默认" : HomeTextPolicy.shortLabel(model), () -> editText("润色模型",
             "留空使用该服务的默认模型", model, value -> saveVoice("polish_model", value)));
         String endpoint = InputViewValuePolicy.textOr(voice, "polish_endpoint", "").trim();
-        polish.nav("润色接口地址", VoiceProviderPolicy.endpointProblem(provider, endpoint),
+        polish.nav("润色接口地址", VoiceProviderPolicy.endpointProblem(requireContext(), provider, endpoint),
             endpoint.isEmpty() ? "默认" : HomeTextPolicy.shortLabel(endpoint), () -> editEndpoint("polish", provider, endpoint));
         String prompt = InputViewValuePolicy.textOr(voice, "polish_prompt_id", "");
         polish.nav("润色方案", null, VoicePolishSettingsPolicy.promptLabel(prompt), () -> pickPrompt(prompt));
@@ -666,7 +666,7 @@ public final class VoicePage extends ReloadingDetailPage {
             JSONObject voice = KeyboardSheets.child(preferences, "voice_input");
             String from = InputViewValuePolicy.textOr(voice, "polish_provider", "");
             if (provider.equals(from)) return;
-            VoiceProviderSettings.switchProvider(voice, "polish", provider);
+            VoiceProviderSettings.switchProvider(requireContext(), voice, "polish", provider);
         });
     }
 

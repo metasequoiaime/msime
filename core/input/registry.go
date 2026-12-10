@@ -8,8 +8,45 @@ import (
 	"errors"
 	"sync"
 
+	"msime/core/base/sjson"
+	"msime/core/input/smartpunct"
 	msimeengine "msime/engine-go"
 )
+
+// SmartPunctuationSettings 是宿主当前偏好的智能标点开关和顿号键来源。
+type SmartPunctuationSettings = smartpunct.Settings
+
+type smartPunctuationArmRequest struct {
+	sjson.DenyUnknownFields
+	ASCII            uint8  `json:"ascii"`
+	Commit           string `json:"commit"`
+	TimestampMillis  uint64 `json:"timestamp_ms"`
+	EditorGeneration uint64 `json:"editor_generation"`
+	AutoClosedPair   bool   `json:"auto_closed_pair"`
+}
+
+type smartPunctuationRepeatSnapshot struct {
+	ASCII            uint8  `json:"ascii"`
+	Committed        string `json:"committed"`
+	TimestampMillis  uint64 `json:"timestamp_ms"`
+	EditorGeneration uint64 `json:"editor_generation"`
+}
+
+type smartPunctuationSpaceSnapshot struct {
+	Chinese          string `json:"chinese"`
+	ASCII            uint8  `json:"ascii"`
+	EditorGeneration uint64 `json:"editor_generation"`
+}
+
+type smartPunctuationDecideRequest struct {
+	sjson.DenyUnknownFields
+	Character        uint8                           `json:"character"`
+	Preceding        *string                         `json:"preceding"`
+	TimestampMillis  uint64                          `json:"timestamp_ms"`
+	EditorGeneration uint64                          `json:"editor_generation"`
+	Repeat           *smartPunctuationRepeatSnapshot `json:"repeat"`
+	Space            *smartPunctuationSpaceSnapshot  `json:"space"`
+}
 
 // ErrUnknownSession 表示调用引用了不存在的会话编号。
 var ErrUnknownSession = errors.New("input: unknown session")
@@ -56,6 +93,11 @@ type SettledSession interface {
 	RerankSettled() (msimeengine.SettledResult, error)
 }
 
+// GlideSession 是输入会话的可选滑行能力。
+type GlideSession interface {
+	Glide([]byte) (msimeengine.InputResult, error)
+}
+
 // Factory 创建一个输入会话。实现必须复制或消费 hostJSON 后再返回，因为 Registry 不会保留调用方切片。
 type Factory func(hostJSON []byte) (Session, error)
 
@@ -63,9 +105,10 @@ type Factory func(hostJSON []byte) (Session, error)
 type TablesFactory func(hostJSON, tablesJSON []byte) (Session, error)
 
 type entry struct {
-	mu      sync.Mutex
-	session Session
-	closed  bool
+	mu       sync.Mutex
+	session  Session
+	hostJSON []byte
+	closed   bool
 }
 
 // Registry 为每个输入会话分配进程内编号，并串行化操作和 Close。
@@ -80,12 +123,17 @@ type Registry struct {
 
 // NewRegistry 返回一个空的输入会话注册表。
 func NewRegistry(factory Factory) *Registry {
-	return &Registry{factory: factory, sessions: make(map[uint64]*entry)}
+	return NewRegistryWithFactories(factory, nil)
+}
+
+// NewRegistryWithFactories 支持有表快照和无表快照的会话共用编号空间。
+func NewRegistryWithFactories(factory Factory, tables TablesFactory) *Registry {
+	return &Registry{factory: factory, tables: tables, sessions: make(map[uint64]*entry)}
 }
 
 // NewRegistryWithTables 返回使用 G5 表快照创建会话的注册表。
 func NewRegistryWithTables(factory TablesFactory) *Registry {
-	return &Registry{tables: factory, sessions: make(map[uint64]*entry)}
+	return NewRegistryWithFactories(nil, factory)
 }
 
 // Open 创建会话并返回注册表编号。编号从 1 开始，0 保留为无效值。
@@ -93,7 +141,7 @@ func (r *Registry) Open(hostJSON []byte) (uint64, error) {
 	if r == nil || r.factory == nil {
 		return 0, errors.New("input: no session factory")
 	}
-	return r.open(func() (Session, error) {
+	return r.open(hostJSON, func() (Session, error) {
 		return r.factory(append([]byte(nil), hostJSON...))
 	})
 }
@@ -103,12 +151,12 @@ func (r *Registry) OpenWithTables(hostJSON, tablesJSON []byte) (uint64, error) {
 	if r == nil || r.tables == nil {
 		return 0, errors.New("input: no tables session factory")
 	}
-	return r.open(func() (Session, error) {
+	return r.open(hostJSON, func() (Session, error) {
 		return r.tables(append([]byte(nil), hostJSON...), append([]byte(nil), tablesJSON...))
 	})
 }
 
-func (r *Registry) open(create func() (Session, error)) (uint64, error) {
+func (r *Registry) open(hostJSON []byte, create func() (Session, error)) (uint64, error) {
 	session, err := create()
 	if err != nil {
 		return 0, err
@@ -124,8 +172,22 @@ func (r *Registry) open(create func() (Session, error)) (uint64, error) {
 	}
 	r.nextID++
 	id := r.nextID
-	r.sessions[id] = &entry{session: session}
+	r.sessions[id] = &entry{session: session, hostJSON: append([]byte(nil), hostJSON...)}
 	return id, nil
+}
+
+// HostJSON 返回创建会话时的宿主文档副本，旁路请求只用它定位共享状态目录。
+func (r *Registry) HostJSON(id uint64) ([]byte, error) {
+	entry, err := r.lookup(id)
+	if err != nil {
+		return nil, err
+	}
+	entry.mu.Lock()
+	defer entry.mu.Unlock()
+	if entry.closed {
+		return nil, ErrClosed
+	}
+	return append([]byte(nil), entry.hostJSON...), nil
 }
 
 // Do 在指定会话上执行一个操作。操作完成前 Close 会等待，Close 失败时会话仍可继续使用。
@@ -286,6 +348,21 @@ func (r *Registry) NineKey(id uint64, op msimeengine.NineKeyOp, generation uint6
 	return result, err
 }
 
+// Glide 派发一笔滑行输入。旧 Engine 没有该可选能力时返回明确错误。
+func (r *Registry) Glide(id uint64, request []byte) (msimeengine.InputResult, error) {
+	var result msimeengine.InputResult
+	err := r.Do(id, func(session Session) error {
+		glide, ok := session.(GlideSession)
+		if !ok {
+			return errors.New("input: glide capability unavailable")
+		}
+		var err error
+		result, err = glide.Glide(request)
+		return err
+	})
+	return result, err
+}
+
 // BalancePaired 通知引擎宿主已经自动补齐成对标点。
 func (r *Registry) BalancePaired(id uint64, opening string) (msimeengine.InputResult, error) {
 	var result msimeengine.InputResult
@@ -306,6 +383,108 @@ func (r *Registry) TypingEffect(id uint64, event uint32) (uint32, error) {
 		return err
 	})
 	return answer, err
+}
+
+// SmartPunctuationArm 根据当前宿主偏好为下一次智能标点操作生成快照。
+func (r *Registry) SmartPunctuationArm(id uint64, document []byte, settings SmartPunctuationSettings) (json.RawMessage, error) {
+	var request smartPunctuationArmRequest
+	if err := sjson.Unmarshal(document, &request); err != nil {
+		return nil, err
+	}
+	entry, err := r.lookup(id)
+	if err != nil {
+		return nil, err
+	}
+	entry.mu.Lock()
+	defer entry.mu.Unlock()
+	if entry.closed {
+		return nil, ErrClosed
+	}
+	view, err := entry.session.View()
+	if err != nil {
+		return nil, err
+	}
+	repeat, repeatOK := smartpunct.ArmRepeat(request.ASCII, request.Commit, request.TimestampMillis, request.EditorGeneration)
+	if !settings.Enabled || !settings.RepeatEnabled || !smartPunctuationSchemeAllowsRepeat(view.Scheme) {
+		repeatOK = false
+	}
+	space, spaceOK := smartpunct.ArmSpace(request.Commit, request.AutoClosedPair, request.EditorGeneration, request.ASCII, settings)
+	response := map[string]any{"repeat": nil, "space": nil}
+	if repeatOK {
+		response["repeat"] = smartPunctuationRepeatSnapshot{
+			ASCII: repeat.ASCII, Committed: string(repeat.Committed),
+			TimestampMillis: repeat.TimestampMillis, EditorGeneration: repeat.EditorGeneration,
+		}
+	}
+	if spaceOK {
+		response["space"] = smartPunctuationSpaceSnapshot{
+			Chinese: string(space.Chinese), ASCII: space.ASCII, EditorGeneration: space.EditorGeneration,
+		}
+	}
+	return json.Marshal(response)
+}
+
+func smartPunctuationSchemeAllowsRepeat(scheme msimeengine.Scheme) bool {
+	return scheme != msimeengine.SchemeKorean && scheme != msimeengine.SchemeZhuyin && scheme != msimeengine.SchemeVietnamese && scheme != msimeengine.SchemeTibetan
+}
+
+// SmartPunctuationDecide 在 Go Core 中执行智能标点快照的代次和文档上下文校验。
+func (r *Registry) SmartPunctuationDecide(id uint64, document []byte, settings SmartPunctuationSettings) (json.RawMessage, error) {
+	var request smartPunctuationDecideRequest
+	if err := sjson.Unmarshal(document, &request); err != nil {
+		return nil, err
+	}
+	entry, err := r.lookup(id)
+	if err != nil {
+		return nil, err
+	}
+	entry.mu.Lock()
+	defer entry.mu.Unlock()
+	if entry.closed {
+		return nil, ErrClosed
+	}
+	view, err := entry.session.View()
+	if err != nil {
+		return nil, err
+	}
+	var preceding rune
+	hasPreceding := request.Preceding != nil && *request.Preceding != ""
+	if hasPreceding {
+		runes := []rune(*request.Preceding)
+		if len(runes) != 1 {
+			return nil, errors.New("input: preceding must be one scalar")
+		}
+		preceding = runes[0]
+	}
+	var repeat *smartpunct.RepeatSnapshot
+	if request.Repeat != nil {
+		runes := []rune(request.Repeat.Committed)
+		if len(runes) != 1 {
+			return nil, errors.New("input: committed must be one scalar")
+		}
+		repeat = &smartpunct.RepeatSnapshot{ASCII: request.Repeat.ASCII, Committed: runes[0], TimestampMillis: request.Repeat.TimestampMillis, EditorGeneration: request.Repeat.EditorGeneration}
+	}
+	replace, replaceOK := smartpunct.ShouldReplaceRepeat(repeat, request.Character, preceding, hasPreceding, request.TimestampMillis, request.EditorGeneration, view.CandidateCount, view.Preedit != "" || view.EditingText != "" || view.Conversion != "", settings, view.Scheme != msimeengine.SchemeKorean && view.Scheme != msimeengine.SchemeZhuyin && view.Scheme != msimeengine.SchemeVietnamese && view.Scheme != msimeengine.SchemeTibetan)
+	var space *smartpunct.SpaceSnapshot
+	if request.Space != nil {
+		runes := []rune(request.Space.Chinese)
+		if len(runes) != 1 {
+			return nil, errors.New("input: chinese must be one scalar")
+		}
+		space = &smartpunct.SpaceSnapshot{Chinese: runes[0], ASCII: request.Space.ASCII, EditorGeneration: request.Space.EditorGeneration}
+	}
+	spaceASCII, spaceOK := smartpunct.DecideSpace(space, request.Character, preceding, hasPreceding, view.Preedit != "" || view.EditingText != "" || view.Conversion != "", request.EditorGeneration)
+	if !settings.Enabled || !settings.SpaceConvertEnabled {
+		spaceOK = false
+	}
+	response := map[string]any{"replace_with": nil, "space_ascii": nil}
+	if replaceOK {
+		response["replace_with"] = string(replace)
+	}
+	if spaceOK {
+		response["space_ascii"] = spaceASCII
+	}
+	return json.Marshal(response)
 }
 
 // PendingQuery 复制指定在线种类的待发请求。

@@ -1,6 +1,7 @@
 package app.msime.android;
 
 import android.content.Context;
+import app.msime.android.core.CoreClientCalls;
 import java.io.File;
 import java.io.IOException;
 import java.util.LinkedHashMap;
@@ -100,8 +101,14 @@ public final class KeyLayoutStyleMigration {
                         NineKeySidebarPolicy.DEFAULT_LETTER_SYMBOLS);
                     List<String> nineKeyDigitSymbols = legacyTable(local, AndroidLocalSettings.NINE_KEY_DIGIT_SYMBOLS,
                         NineKeySidebarPolicy.DEFAULT_DIGIT_SYMBOLS);
-                    JSONObject snapshot = JsonPolicy.objectValue(new JSONObject(
-                        NativeClient.loadPreferences(preferencesDirectory)));
+                    String raw;
+                    try {
+                        raw = CoreClientCalls.loadPreferences(context, preferencesDirectory);
+                        if (!CoreClientCalls.isEnvelope(raw)) raw = NativeClient.loadPreferences(preferencesDirectory);
+                    } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
+                        raw = NativeClient.loadPreferences(preferencesDirectory);
+                    }
+                    JSONObject snapshot = JsonPolicy.objectValue(new JSONObject(raw));
                     if (snapshot == null) return false;
                     // 在共享修订号之后复查旧键来源：恢复会先删旧键再写共享值，另一进程不能拿恢复前的旧值为这个新修订号背书。
                     if (!local.equals(AndroidLocalSettings.load(context))) continue;
@@ -114,7 +121,14 @@ public final class KeyLayoutStyleMigration {
                     // 本机没有这个旧键时不带这个字段，等于没有旧值；有时原样交给 client-core，由它在偏好锁里决定写不写。
                     if (local.has(AndroidLocalSettings.NINE_KEY_SWIPE))
                         request.put("nine_key_swipe", local.choice(AndroidLocalSettings.NINE_KEY_SWIPE));
-                    JSONObject saved = JsonPolicy.objectValue(new JSONObject(NativeClient.migrateKeyLayout(request.toString())));
+                    String migration;
+                    try {
+                        migration = CoreClientCalls.migrateAndroidKeyLayout(context, request.toString());
+                        if (!CoreClientCalls.isEnvelope(migration)) migration = NativeClient.migrateKeyLayout(request.toString());
+                    } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
+                        migration = NativeClient.migrateKeyLayout(request.toString());
+                    }
+                    JSONObject saved = JsonPolicy.objectValue(new JSONObject(migration));
                     // 修订号不对：别处刚改过共享偏好，重读后按新值再算一遍。
                     if (saved == null) continue;
                     if (PreferencesRevisionPolicy.read(saved.opt("revision"), -1) != revision)

@@ -3,11 +3,15 @@ package app.msime.android;
 import android.app.Application;
 import android.content.Context;
 import android.os.Looper;
+import app.msime.android.core.CoreClientCalls;
+import app.msime.android.core.CoreJobClient;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -20,6 +24,7 @@ import org.json.JSONObject;
  * <p>下载只在主进程里跑，同一个资源包同一时间只有一个安装（共享层另有 {@code resource_pack_busy} 保证）。:ime 进程只读状态和已发布的文件，从不安装或收编：两个进程同时装同一个包会互相清掉对方的暂存目录。
  */
 public final class ResourcePacks {
+    private static final ConcurrentMap<String, CoreJobClient.Call> CORE_CALLS = new ConcurrentHashMap<>();
     public static final String JAPANESE = "japanese";
     public static final String LANGUAGE_DICTIONARIES = "language-dictionaries";
     /** 五笔码表 `msime-wubi.db`：full 和拼音版的瘦包不带它（拼音版不提供五笔，从不下载），五笔版随包。 */
@@ -107,7 +112,33 @@ public final class ResourcePacks {
     }
 
     public static List<Pack> list(Context context) throws Failure {
+        try {
+            JSONObject request = new JSONObject().put("state_root", stateRoot(context.getFilesDir()).getAbsolutePath());
+            String raw = CoreClientCalls.resourcePacks(context, request.toString());
+            if (CoreClientCalls.isEnvelope(raw)) return parseList(raw);
+        } catch (java.io.IOException | RuntimeException | LinkageError ignored) {
+            // Core 不可用时回退旧宿主。
+        }
         return list(context.getFilesDir());
+    }
+
+    private static List<Pack> parseList(String response) throws Failure {
+        try {
+            JSONArray packs = new JSONObject(response).getJSONArray("value");
+            ArrayList<Pack> result = new ArrayList<>(packs.length());
+            for (int index = 0; index < packs.length(); index++) {
+                JSONObject pack = packs.getJSONObject(index);
+                JSONArray schemes = pack.optJSONArray("schemes");
+                ArrayList<String> ids = new ArrayList<>(schemes == null ? 0 : schemes.length());
+                for (int scheme = 0; schemes != null && scheme < schemes.length(); scheme++)
+                    ids.add(schemes.getString(scheme));
+                result.add(new Pack(pack.getString("id"), pack.getString("state"),
+                    pack.optLong("size", 0), ListPolicy.copyOrEmpty(ids), importFiles(pack.optJSONArray("import_files"))));
+            }
+            return ListPolicy.copyOrEmpty(result);
+        } catch (JSONException error) {
+            throw new Failure("invalid resource pack response");
+        }
     }
 
     /** 某个资源包的状态；不认识的 id 或读不出状态时为 null。 */
@@ -176,8 +207,33 @@ public final class ResourcePacks {
             }
             if (mirrors.length() > 0) request.put("sources", mirrors);
             if (files != null) request.put("files", new JSONArray(files));
-            File directory = new File(value(NativeClient.resourcePackInstall(request.toString(), progress))
-                .getJSONObject("value").getString("path"));
+            CoreJobClient.Call coreCall = new CoreJobClient.Call();
+            CORE_CALLS.put(id, coreCall);
+            File directory;
+            try {
+                String raw = CoreJobClient.run(context, "resource_pack_install", request.toString(), coreCall,
+                    new CoreJobClient.Listener() {
+                        @Override public void onDelta(String text) {}
+                        @Override public void onProgress(JSONObject data) {
+                            if (progress == null) return;
+                            try {
+                                progress.onProgress(new JSONObject()
+                                    .put("stage", data.optString("phase", ""))
+                                    .put("downloaded", data.optLong("done", 0))
+                                    .put("total", data.optLong("total", 0)).toString()
+                                    .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                            } catch (JSONException ignored) {
+                                // 进度字段固定，不应因一次编码失败中断安装。
+                            }
+                        }
+                    });
+                directory = new File(value(raw).getJSONObject("value").getString("path"));
+            } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
+                directory = new File(value(NativeClient.resourcePackInstall(request.toString(), progress))
+                    .getJSONObject("value").getString("path"));
+            } finally {
+                CORE_CALLS.remove(id, coreCall);
+            }
             // 共享层先校验并整体发布，主进程最后封为只读；输入法拒绝加载未完成封存的文件。
             if (OCR_MODULE.equals(id) && !new File(directory, "msime-ocr-v1.apk").setReadOnly())
                 throw new Failure("ocr_module_permissions");
@@ -189,7 +245,10 @@ public final class ResourcePacks {
 
     /** 停下正在安装的 {@code id}；任何线程，立即返回。 */
     public static void cancel(String id) {
-        if (id != null) NativeClient.resourcePackCancel(id);
+        if (id == null) return;
+        CoreJobClient.Call core = CORE_CALLS.remove(id);
+        if (core != null) core.cancel();
+        else NativeClient.resourcePackCancel(id);
     }
 
     /** 主进程工作线程卸载已发布的资源包，安装中拒绝；不删除用户原来下载的文件。
@@ -202,7 +261,14 @@ public final class ResourcePacks {
             JSONObject request = new JSONObject()
                 .put("state_root", stateRoot(context.getFilesDir()).getAbsolutePath())
                 .put("pack", id);
-            JSONObject envelope = value(NativeClient.resourcePackRemove(request.toString()));
+            String raw;
+            try {
+                raw = CoreClientCalls.resourcePackRemove(context, request.toString());
+                if (!CoreClientCalls.isEnvelope(raw)) raw = NativeClient.resourcePackRemove(request.toString());
+            } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
+                raw = NativeClient.resourcePackRemove(request.toString());
+            }
+            JSONObject envelope = value(raw);
             JSONObject result = envelope.optJSONObject("value");
             Boolean removed = result == null ? null : JsonPolicy.strictBoolean(result.opt("removed"));
             if (removed == null) throw new Failure("invalid resource pack response");
@@ -225,6 +291,24 @@ public final class ResourcePacks {
                 .put("source", source.getAbsolutePath());
             return new File(value(NativeClient.resourcePackAdopt(request.toString()))
                 .getJSONObject("value").getString("path"));
+        } catch (JSONException error) {
+            throw new Failure("invalid resource pack response");
+        }
+    }
+
+    static File adopt(Context context, String id, File source) throws Failure {
+        try {
+            JSONObject request = new JSONObject()
+                .put("state_root", stateRoot(context.getFilesDir()).getAbsolutePath())
+                .put("pack", id).put("source", source.getAbsolutePath());
+            String raw;
+            try {
+                raw = CoreClientCalls.resourcePackAdopt(context, request.toString());
+                if (!CoreClientCalls.isEnvelope(raw)) raw = NativeClient.resourcePackAdopt(request.toString());
+            } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
+                raw = NativeClient.resourcePackAdopt(request.toString());
+            }
+            return new File(value(raw).getJSONObject("value").getString("path"));
         } catch (JSONException error) {
             throw new Failure("invalid resource pack response");
         }

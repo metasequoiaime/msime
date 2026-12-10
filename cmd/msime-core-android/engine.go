@@ -36,6 +36,7 @@ func installAndroidEngine(deps *svc.Deps, selected *engine.Engine) {
 	deps.EnglishCompletionsEngine = &androidEngineServices{selected}
 	deps.PronunciationEngine = &androidEngineServices{selected}
 	deps.GlossBreakdownEngine = &androidEngineServices{selected}
+	deps.CandidateGlossProcessor = &androidEngineServices{selected}
 	deps.LearnedTranslationEngine = &androidEngineServices{selected}
 	deps.DictionaryHansEngine = &androidEngineServices{selected}
 	deps.WubiCodesEngine = selected

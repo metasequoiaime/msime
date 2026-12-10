@@ -7,6 +7,7 @@ import android.inputmethodservice.InputMethodService;
 import app.msime.android.core.Telemetry;
 import app.msime.android.core.CoreBinding;
 import app.msime.android.core.CoreInputClient;
+import app.msime.android.core.CoreClientCalls;
 import app.msime.android.core.InputViewValuePolicy;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
@@ -1243,7 +1244,7 @@ public final class MSIMEInputService extends InputMethodService {
             preferencesWorker.execute(() -> {
                 final String response;
                 try {
-                    response = candidateSkinResolver.read(directory);
+                    response = candidateSkinResolver.read(this, directory);
                 } catch (RuntimeException | LinkageError error) {
                     return;
                 }
@@ -1466,8 +1467,9 @@ public final class MSIMEInputService extends InputMethodService {
         try {
             typingStatisticsWorker.execute(() -> {
                 try {
-                    NativeClient.typingStatistics(request);
-                } catch (RuntimeException | LinkageError ignored) {
+                    String raw = CoreClientCalls.typingStatistics(this, request);
+                    if (!CoreClientCalls.isEnvelope(raw)) NativeClient.typingStatistics(request);
+                } catch (Exception | LinkageError ignored) {
                 }
             });
         } catch (RuntimeException ignored) {
@@ -1482,7 +1484,9 @@ public final class MSIMEInputService extends InputMethodService {
         try {
             typingStatisticsWorker.execute(() -> {
                 try {
-                    JSONObject result = new JSONObject(NativeClient.typingStatistics(request));
+                    String raw = CoreClientCalls.typingStatistics(this, request);
+                    if (!CoreClientCalls.isEnvelope(raw)) raw = NativeClient.typingStatistics(request);
+                    JSONObject result = new JSONObject(raw);
                     if (!JsonPolicy.strictTrue(result.opt("ok"))) {
                         reportTypingStatisticsFailure(lifecycleGeneration);
                     } else if (nothingRecorded != null) {
@@ -1528,8 +1532,14 @@ public final class MSIMEInputService extends InputMethodService {
             typingStatisticsWorker.execute(() -> {
                 boolean read;
                 try {
-                    read = NativeClient.typingStatisticsEnabled(directory);
-                } catch (RuntimeException | LinkageError error) {
+                    String raw = CoreClientCalls.typingStatisticsEnabled(this, directory);
+                    if (CoreClientCalls.isEnvelope(raw)) {
+                        JSONObject envelope = new JSONObject(raw);
+                        read = envelope.optBoolean("ok") && envelope.optBoolean("value");
+                    } else {
+                        read = NativeClient.typingStatisticsEnabled(directory);
+                    }
+                } catch (Exception | LinkageError error) {
                     read = false;
                 }
                 boolean enabled = read;
@@ -2824,7 +2834,9 @@ public final class MSIMEInputService extends InputMethodService {
                 String notice = "";
                 long syncStartedAt = SystemClock.uptimeMillis();
                 try {
-                    JSONObject sync = value(NativeClient.personalDictionarySync(options));
+                    String rawSync = CoreClientCalls.personalDictionarySync(this, options);
+                    if (!CoreClientCalls.isEnvelope(rawSync)) rawSync = NativeClient.personalDictionarySync(options);
+                    JSONObject sync = value(rawSync);
                     if (sync.optString("snapshot_error", "").length() > 0) {
                         notice = " · 个人词库同步稍后重试";
                     }
@@ -2871,7 +2883,7 @@ public final class MSIMEInputService extends InputMethodService {
                 return new EngineStartOptions(optionsText, null);
             // 读实时偏好之前把本机旧的长空格和数字行设置迁进共享偏好，这次会话就按迁移后的底行和数字行画。
             KeyLayoutStyleMigration.migrate(this, directory);
-            String response = candidateSkinResolver.read(directory);
+            String response = candidateSkinResolver.read(this, directory);
             JSONObject envelope = new JSONObject(response);
             JSONObject live = JsonPolicy.strictTrue(envelope.opt("ok"))
                 ? envelope.getJSONObject("value").optJSONObject("preferences") : null;
@@ -3071,7 +3083,7 @@ public final class MSIMEInputService extends InputMethodService {
                     if (deferrable && generation != dictionarySnapshotGeneration) return;
                     try {
                         Path root = DictionarySnapshotQueue.directory(application);
-                        DictionarySnapshotWorker.process(root, root.resolve("staging"), options,
+                        DictionarySnapshotWorker.process(this, root, root.resolve("staging"), options,
                             () -> SyncSignals.accountId(application));
                         if (deferrable) main.post(dictionarySnapshotBacklog::settled);
                     }
@@ -3336,7 +3348,7 @@ public final class MSIMEInputService extends InputMethodService {
         if (ai != null && ai.optBoolean("enabled", false)) {
             try {
                 String endpoint = InputViewValuePolicy.textOr(ai, "endpoint", "");
-                String origin = AiPolishConfiguration.credentialOrigin(endpoint);
+                String origin = AiEndpointPolicy.credentialOrigin(this, endpoint);
                 JSONObject tokens = ai.optJSONObject("tokens");
                 String token = tokens == null ? "" : tokens.optString(origin, "");
                 String prompt = ai.optString(
@@ -3489,7 +3501,7 @@ public final class MSIMEInputService extends InputMethodService {
         candidateTranslationRoute = next;
         if (userTranslationStore != null) userTranslationStore.clear();
         if (userTranslationClient == null || !userTranslationClient.route().equals(next))
-            userTranslationClient = next.userService() ? new UserTranslationClient(next) : null;
+            userTranslationClient = next.userService() ? new UserTranslationClient(this, next) : null;
         userTranslationStore = userTranslationClient != null
             ? new CandidateTranslationStore(userTranslationClient, candidateTranslationWorker, main,
                 generation -> applyUserCandidateTranslations(generation))
@@ -3619,7 +3631,7 @@ public final class MSIMEInputService extends InputMethodService {
             candidateGlossWorker.execute(() -> {
                 try {
                     java.util.Map<String, String> readings = CandidatePronunciationModel.decode(
-                        NativeClient.candidatePronunciations(request, resources, supplementaryResources), generation);
+                        sessionTransport.pronunciation(request, resources, supplementaryResources), generation);
                     main.post(() -> {
                         if (!candidatePronunciationVisible() || session != requestedSession
                                 || candidatePronunciationEpoch != requestedEpoch || view == null
@@ -3711,7 +3723,8 @@ public final class MSIMEInputService extends InputMethodService {
             : InputViewValuePolicy.textOr(context, "local_mode", "none");
         return AndroidChineseTextConversion.outputString(
             text, traditionalChineseOutput, traditionalChineseVariant,
-            dedicatedEnglish, scheme, localMode);
+            dedicatedEnglish, scheme, localMode,
+            value -> convertToTraditional(value, ChineseOutputPolicy.traditionalVariantCode(traditionalChineseVariant)));
     }
 
     String chineseCandidateOutput(String text, JSONObject context, int source) {
@@ -3721,7 +3734,8 @@ public final class MSIMEInputService extends InputMethodService {
             : InputViewValuePolicy.textOr(view, "local_mode", "none"))
             : InputViewValuePolicy.textOr(context, "local_mode", "none");
         return AndroidChineseTextConversion.candidateOutput(text, traditionalChineseOutput,
-            traditionalChineseVariant, dedicatedEnglish, scheme, localMode, source);
+            traditionalChineseVariant, dedicatedEnglish, scheme, localMode, source,
+            value -> convertToTraditional(value, ChineseOutputPolicy.traditionalVariantCode(traditionalChineseVariant)));
     }
 
     private String candidateAppearanceKey() {
@@ -4395,7 +4409,7 @@ public final class MSIMEInputService extends InputMethodService {
                 try {
                     // 共享引擎给出完整展示：有纠错时只有原文与纠错，原文已是完整的词时只有原文，否则原文后接前缀补全；空格提交仍只查询唯一纠错。
                     EnglishSuggestionModel.Result result = EnglishSuggestionModel.decode(
-                        NativeClient.englishSuggestions(prefix, resources));
+                        sessionTransport.englishCompletions(prefix, resources));
                     main.post(() -> applyEnglishSuggestions(epoch, prefix, result));
                 } catch (Exception | LinkageError ignored) {
                     // Completion failures are optional display state and never block input.
@@ -4511,6 +4525,50 @@ public final class MSIMEInputService extends InputMethodService {
         return followCandidateGeneration(value(sessionTransport.candidates(start, count)));
     }
 
+    String candidateGlossesForTransport(String request, String resources, String stateRoot) {
+        return sessionTransport.candidateGlosses(request, resources, stateRoot);
+    }
+
+    String emojiCatalog(String query, String resources) {
+        return sessionTransport.emojiCatalog(query, resources);
+    }
+
+    private String convertToTraditional(String text, int variant) {
+        return sessionTransport == null
+            ? NativeClient.convertToTraditional(text, variant)
+            : sessionTransport.convertToTraditional(text, variant);
+    }
+
+    private String shuangpinKeyHints(String profile) {
+        try {
+            String raw = CoreClientCalls.shuangpinKeyHints(this, profile);
+            return CoreClientCalls.isEnvelope(raw) && new JSONObject(raw).optBoolean("ok")
+                ? raw : NativeClient.shuangpinKeyHints(profile);
+        } catch (Exception | LinkageError error) {
+            return NativeClient.shuangpinKeyHints(profile);
+        }
+    }
+
+    private String resolveTheme(String request) {
+        try {
+            String raw = CoreClientCalls.resolveTheme(this, request);
+            return CoreClientCalls.isEnvelope(raw) && new JSONObject(raw).optBoolean("ok")
+                ? raw : NativeClient.resolveTheme(request);
+        } catch (Exception | LinkageError error) {
+            return NativeClient.resolveTheme(request);
+        }
+    }
+
+    private String themeCatalogRequest() {
+        try {
+            String raw = CoreClientCalls.themeCatalog(this);
+            return CoreClientCalls.isEnvelope(raw) && new JSONObject(raw).optBoolean("ok")
+                ? raw : NativeClient.themeCatalog();
+        } catch (Exception | LinkageError error) {
+            return NativeClient.themeCatalog();
+        }
+    }
+
     /**
      * 释义和音标要覆盖的候选：展开面板（含九键面板）开着时是整代（{@link #currentCandidateSnapshot}），否则是引擎已经放出来的那一段。
      *
@@ -4580,7 +4638,7 @@ public final class MSIMEInputService extends InputMethodService {
             candidateGlossWorker.execute(() -> {
                 try {
                     CandidateGlossModel.Result result = CandidateGlossModel.decode(
-                        NativeClient.candidateGlosses(request, targetResources));
+                        sessionTransport.candidateGlosses(request, targetResources, null));
                     java.util.Map<String, java.util.Map<String, String>> offline = null;
                     if (!targetRequests.isEmpty() || englishTarget) {
                         offline = new java.util.HashMap<>(targetRequests.size() + 1);
@@ -4588,7 +4646,7 @@ public final class MSIMEInputService extends InputMethodService {
                         for (java.util.Map.Entry<String, String> target : targetRequests.entrySet()) {
                             try {
                                 CandidateGlossModel.Result glosses = CandidateGlossModel.decode(
-                                    NativeClient.candidateGlosses(target.getValue(), targetResources, targetStateRoot));
+                                    sessionTransport.candidateGlosses(target.getValue(), targetResources, targetStateRoot));
                                 if (glosses.generation() == generation)
                                     offline.put(target.getKey(), glossMap(glosses));
                             } catch (JSONException | RuntimeException | LinkageError error) {
@@ -5060,7 +5118,7 @@ public final class MSIMEInputService extends InputMethodService {
             // 这个组字问过 AI 而没有结果：不再发请求。
             if (requestSignature.equals(aiResolvedSignature)) return;
             JSONObject descriptor = aiRequestDescriptor(onSessionThread(targetSession, epoch,
-                () -> NativeClient.aiRequestForQuery(targetSession, queryDocument)));
+                () -> sessionTransport.aiRequestForQuery(queryDocument)));
             if (descriptor == null) return;
             java.util.List<String> candidates = OnlineCandidatePolicy.aiCandidates(
                 aiCandidateTexts(OnlineCandidateTransport.ai(descriptor)), limit);
@@ -5342,7 +5400,6 @@ public final class MSIMEInputService extends InputMethodService {
     /** 一笔滑行抬手（{@link ImeGlideTyping}）：请求见 {@link GlideTypingPolicy#request}。引擎不收（handled=false）时什么也不输入。 */
     void glide(String request) {
         if (session == 0) return;
-        if (sessionTransport.usesCore()) return;
         try { apply(timedEngineCall(() -> sessionTransport.glide(request))); }
         catch (JSONException | LinkageError error) { fail(error); }
     }
@@ -5681,7 +5738,7 @@ public final class MSIMEInputService extends InputMethodService {
         if (!typed.equals(englishCorrectionRejectedPrefix) && !candidateGlossResources.isEmpty()) {
             try {
                 EnglishSuggestionModel.Result result = EnglishSuggestionModel.decode(
-                    NativeClient.englishCorrections(typed, candidateGlossResources));
+                    sessionTransport.englishCorrections(typed, candidateGlossResources));
                 if (result != null && typed.equals(result.prefix()) && result.items().size() == 2
                         && typed.equals(result.items().get(0)))
                     candidate = result.items().get(1);
@@ -6317,7 +6374,7 @@ public final class MSIMEInputService extends InputMethodService {
             if (!profile.isEmpty()) {
                 try {
                     shuangpinHints = ShuangpinKeyHintPolicy.decode(
-                        NativeClient.shuangpinKeyHints(profile));
+                        shuangpinKeyHints(profile));
                 } catch (RuntimeException | LinkageError ignored) {
                     // Native/profile failures hide hints rather than guessing another keymap.
                 }
@@ -6503,7 +6560,14 @@ public final class MSIMEInputService extends InputMethodService {
         nineKeyShuangpinRequest = request;
         nineKeyShuangpinFaces = java.util.List.of();
         try {
-            JSONObject response = new JSONObject(NativeClient.nineKeyShuangpinLayout(request));
+            String raw;
+            try {
+                raw = CoreClientCalls.nineKeyShuangpinLayout(this, request);
+                if (!CoreClientCalls.isEnvelope(raw)) raw = NativeClient.nineKeyShuangpinLayout(request);
+            } catch (Exception | LinkageError unavailable) {
+                raw = NativeClient.nineKeyShuangpinLayout(request);
+            }
+            JSONObject response = new JSONObject(raw);
             JSONObject value = response.optBoolean("ok", false) ? response.optJSONObject("value") : null;
             if (value != null) nineKeyShuangpinFaces = nineKeyShuangpinFaces(value.optJSONArray("keys"));
         } catch (JSONException | RuntimeException | LinkageError ignored) {
@@ -7425,7 +7489,7 @@ public final class MSIMEInputService extends InputMethodService {
         if (cached != null) return cached;
         KeyboardSkin resolved;
         try {
-            resolved = KeyboardSkin.resolved(value(NativeClient.resolveTheme(request)),
+            resolved = KeyboardSkin.resolved(value(resolveTheme(request)),
                 themeTitle(globalTheme), dark, design);
         } catch (JSONException | LinkageError error) {
             return KeyboardSkin.system(dark);
@@ -7439,7 +7503,7 @@ public final class MSIMEInputService extends InputMethodService {
     JSONArray themeCatalog() {
         if (themeCatalog != null) return themeCatalog;
         try {
-            themeCatalog = value(NativeClient.themeCatalog()).getJSONArray("themes");
+            themeCatalog = value(themeCatalogRequest()).getJSONArray("themes");
         } catch (JSONException | LinkageError error) {
             return new JSONArray();
         }
@@ -7774,7 +7838,7 @@ public final class MSIMEInputService extends InputMethodService {
                     page = EmojiCombinationCatalog.page(emojiCombinationItems, offset, EmojiCatalogModel.PAGE_SIZE);
                 } else {
                     page = EmojiCatalogModel.renderable(decodeEmojiPage(
-                        NativeClient.emojiCatalog(query, resources), offset, category),
+                        sessionTransport.emojiCatalog(query, resources), offset, category),
                         emojiGlyphPaint::hasGlyph);
                 }
             }
@@ -8280,7 +8344,7 @@ public final class MSIMEInputService extends InputMethodService {
         // The configuration the settings app resolves, read through the same shared entry. This
         // keyboard's voice button used to launch the platform recogniser unconditionally, so a
         // user who had configured a provider got it from the settings panel and not from here.
-        VoiceConfiguration configured = VoiceConfiguration.read(preferencesDirectory, requestId);
+        VoiceConfiguration configured = VoiceConfiguration.read(this, preferencesDirectory, requestId);
         if (configured.provider() == null && !VoiceRecognitionActivity.available(this)) {
             // 只有没配置服务商时才走到这里。原来只在读音行写一行小字，大多数不带系统识别服务的国产手机上，长按空格看起来就是没反应；现在打开引导面板，一键去设置里下载本地模型或选服务商。
             showVoiceSetup("这台手机没有系统语音识别服务。下载本地离线模型后就能用，录音不离开本机；也可以选择在线识别服务。");
@@ -8523,7 +8587,7 @@ public final class MSIMEInputService extends InputMethodService {
         Button recognize = button(voiceResultPanel, "开始语音识别",
             this::startVoiceRecognition);
         recognize.setLayoutParams(LayoutPolicy.matchWidthWrapParams());
-        VoiceConfiguration configured = VoiceConfiguration.read(preferencesDirectory, "ime-preview");
+        VoiceConfiguration configured = VoiceConfiguration.read(this, preferencesDirectory, "ime-preview");
         boolean platformRecognizerAvailable = VoiceRecognitionActivity.available(this);
         ViewPolicy.setEnabled(recognize, voiceInputEnabled
             && (platformRecognizerAvailable || configured.provider() != null));
@@ -9832,7 +9896,19 @@ public final class MSIMEInputService extends InputMethodService {
 
     /** 这一行候选「朗读」要读的英文；本机没装语音引擎或没有能读的英文时为 null，菜单就不出这一项。打开菜单时在主线程调用。 */
     String readAloudText(String text, String translation) {
-        String spoken = NativeClient.readAloudText(text, translation);
+        String spoken = null;
+        try {
+            JSONObject request = new JSONObject().put("candidate", text).put("gloss", translation == null ? "" : translation);
+            String raw = CoreClientCalls.readAloudText(this, request.toString());
+            if (CoreClientCalls.isEnvelope(raw) && new JSONObject(raw).optBoolean("ok")) {
+                JSONObject value = new JSONObject(raw);
+                if (value.optBoolean("ok")) spoken = value.isNull("value") ? null : value.optString("value", null);
+            } else {
+                spoken = NativeClient.readAloudText(text, translation);
+            }
+        } catch (Exception | LinkageError unavailable) {
+            spoken = NativeClient.readAloudText(text, translation);
+        }
         return CandidateManagementAction.offersReadAloud(spoken, ReadAloudSpeaker.engineInstalled(this)) ? spoken : null;
     }
 
@@ -9859,9 +9935,20 @@ public final class MSIMEInputService extends InputMethodService {
             commonPhrasesWorker.execute(() -> {
                 String answer;
                 try {
-                    answer = NativeClient.personalWordbookAdd(directory, text, translation, reading);
+                    JSONObject request = new JSONObject().put("directory", directory)
+                        .put("candidate", text).put("gloss", translation).put("pronunciation", reading);
+                    answer = CoreClientCalls.personalWordbookAdd(this, request.toString());
+                    if (CoreClientCalls.isEnvelope(answer) && new JSONObject(answer).optBoolean("ok")) {
+                        JSONObject envelope = new JSONObject(answer);
+                        JSONObject value = envelope.optJSONObject("value");
+                        answer = value == null ? null : value.optString("notice", null);
+                    } else {
+                        answer = NativeClient.personalWordbookAdd(directory, text, translation, reading);
+                    }
                 } catch (RuntimeException | LinkageError error) {
-                    answer = null;
+                    try {
+                        answer = NativeClient.personalWordbookAdd(directory, text, translation, reading);
+                    } catch (RuntimeException | LinkageError fallback) { answer = null; }
                 }
                 String shown = answer == null ? PERSONAL_WORDBOOK_FAILURE : answer;
                 main.post(() -> notice(shown));

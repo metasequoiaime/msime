@@ -1,5 +1,7 @@
 package app.msime.android;
 
+import android.content.Context;
+import app.msime.android.core.CoreClientCalls;
 import android.animation.ValueAnimator;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
@@ -66,8 +68,14 @@ public final class CandidateCanvasAssets {
     /** 两个明暗槽共享同一读取批次的资源缓存；上次内容相同的位图也继续复用。 */
     static CandidateCanvasAssets load(String directory, String id, boolean dark,
             Map<String, Image> cache, Map<String, Image> previous) throws JSONException, IOException {
+        return load(null, directory, id, dark, cache, previous);
+    }
+
+    static CandidateCanvasAssets load(Context context, String directory, String id, boolean dark,
+            Map<String, Image> cache, Map<String, Image> previous) throws JSONException, IOException {
         JSONObject query = new JSONObject().put("directory", directory).put("id", id);
-        JSONObject manifest = value(NativeClient.skinPackage(query.toString()));
+        String manifestRaw = context == null ? NativeClient.skinPackage(query.toString()) : skinPackage(context, query.toString());
+        JSONObject manifest = value(manifestRaw);
         if (manifest == null) return null;
         boolean canvas = JsonPolicy.strictTrue(manifest.opt("canvas"));
         StringBuilder fingerprint = new StringBuilder(manifest.toString()).append(dark);
@@ -78,8 +86,10 @@ public final class CandidateCanvasAssets {
             Image result = null;
             try {
                 // base64 而不是默认的 `bytes` 数组：数组在共享层每个字节建一个 JSON 值（1 MiB 的图峰值约 64 MiB，8 MiB 的资源上限约 512 MiB），org.json 再为每个字节建一个对象；base64 两边都只是图片大小的几倍。
-                JSONObject resource = value(NativeClient.skinResource(new JSONObject(query.toString())
-                    .put("relative", relative).put("kind", "image").put("encoding", "base64").toString()));
+                String resourceRequest = new JSONObject(query.toString())
+                    .put("relative", relative).put("kind", "image").put("encoding", "base64").toString();
+                JSONObject resource = value(context == null ? NativeClient.skinResource(resourceRequest)
+                    : skinResource(context, resourceRequest));
                 String encoded = resource == null ? null : JsonPolicy.strictString(resource.opt("bytesBase64"));
                 // 1 MiB 的 base64 长度，解码前先挡掉更大的图。
                 if (encoded == null || encoded.isEmpty() || encoded.length() > 1_398_104) throw new IOException();
@@ -127,6 +137,26 @@ public final class CandidateCanvasAssets {
         if (panel == null && widgets.isEmpty() && banner == null) return null;
         return new CandidateCanvasAssets(manifest, canvas, panel, banner, widgets,
             digest(fingerprint.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+    }
+
+    private static String skinPackage(Context context, String request) {
+        try {
+            String response = CoreClientCalls.skinPackage(context, request);
+            if (CoreClientCalls.isEnvelope(response)) return response;
+        } catch (java.io.IOException | RuntimeException | LinkageError ignored) {
+            // Core 不可用时回退旧宿主。
+        }
+        return NativeClient.skinPackage(request);
+    }
+
+    private static String skinResource(Context context, String request) {
+        try {
+            String response = CoreClientCalls.skinResource(context, request);
+            if (CoreClientCalls.isEnvelope(response)) return response;
+        } catch (java.io.IOException | RuntimeException | LinkageError ignored) {
+            // Core 不可用时回退旧宿主。
+        }
+        return NativeClient.skinResource(request);
     }
 
     private static JSONObject value(String response) throws JSONException {

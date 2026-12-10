@@ -1,5 +1,7 @@
 package app.msime.android;
 
+import android.content.Context;
+import app.msime.android.core.CoreClientCalls;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -18,6 +20,18 @@ public final class TextEditButtonOrder {
             return read(response.getJSONObject("value").getJSONArray(TextEditPanelModel.ORDER_PREFERENCE));
         } catch (JSONException error) {
             throw new IllegalStateException("Text edit defaults unavailable", error);
+        }
+    }
+
+    public static List<TextEditPanelModel.Action> defaults(Context context) {
+        try {
+            String response = CoreClientCalls.defaultPreferences(context);
+            if (!CoreClientCalls.isEnvelope(response)) response = NativeClient.defaultPreferences();
+            JSONObject root = new JSONObject(response);
+            if (!JsonPolicy.strictTrue(root.opt("ok"))) throw new JSONException("Defaults unavailable");
+            return read(root.getJSONObject("value").getJSONArray(TextEditPanelModel.ORDER_PREFERENCE));
+        } catch (java.io.IOException | JSONException | RuntimeException | LinkageError error) {
+            return defaults();
         }
     }
 

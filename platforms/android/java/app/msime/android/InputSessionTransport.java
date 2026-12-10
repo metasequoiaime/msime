@@ -2,6 +2,7 @@ package app.msime.android;
 
 import android.content.Context;
 import app.msime.android.core.CoreInputClient;
+import app.msime.android.policy.HostOptionsPolicy;
 import java.io.IOException;
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -23,7 +24,7 @@ final class InputSessionTransport implements AutoCloseable {
         try {
             CoreInputClient client = CoreInputClient.connect(context);
             try {
-                long session = client.open(options, null);
+                long session = client.open(HostOptionsPolicy.coreInputHostJson(options), null);
                 return new InputSessionTransport(client, session,
                     "{\"ok\":true,\"value\":{\"session\":" + session + "}}");
             } catch (IOException | RuntimeException error) {
@@ -120,24 +121,100 @@ final class InputSessionTransport implements AutoCloseable {
         return applyOnlineAnswer(query, source, answer -> answer.put("op", "resolve"));
     }
 
+    String aiRequestForQuery(String query) {
+        if (core == null) return NativeClient.aiRequestForQuery(session, query);
+        return call(() -> core.aiRequestForQuery(session, query));
+    }
+
+    String pronunciation(String request, String resources, String supplementaryResources) {
+        if (core == null) return NativeClient.candidatePronunciations(request, resources, supplementaryResources);
+        if (supplementaryResources != null && !supplementaryResources.isEmpty()) {
+            try {
+                request = new JSONObject(request).put("supplementary_resources", supplementaryResources).toString();
+            } catch (JSONException error) {
+                return unsupported();
+            }
+        }
+        String query = request;
+        return call(() -> core.pronunciation(query, resources));
+    }
+
+    String englishCompletions(String prefix, String resources) {
+        if (core == null) return NativeClient.englishSuggestions(prefix, resources);
+        try {
+            String request = new JSONObject().put("prefix", prefix)
+                .put("limit", 12).put("correction", true).put("completions", true).toString();
+            return call(() -> core.englishCompletions(request, resources));
+        } catch (JSONException error) {
+            return unsupported();
+        }
+    }
+
+    String englishCorrections(String prefix, String resources) {
+        if (core == null) return NativeClient.englishCorrections(prefix, resources);
+        try {
+            String request = new JSONObject().put("prefix", prefix)
+                .put("limit", 2).put("correction", true).put("completions", false).toString();
+            String result = call(() -> core.englishCorrections(request, resources));
+            return result.startsWith("{\"ok\":false")
+                ? NativeClient.englishCorrections(prefix, resources) : result;
+        } catch (JSONException | RuntimeException error) {
+            return NativeClient.englishCorrections(prefix, resources);
+        }
+    }
+
+    String emojiCatalog(String query, String resources) {
+        if (core == null) return NativeClient.emojiCatalog(query, resources);
+        String result = call(() -> core.emojiCatalog(query, resources));
+        return result.startsWith("{\"ok\":false") ? NativeClient.emojiCatalog(query, resources) : result;
+    }
+
+    String convertToTraditional(String text, int variant) {
+        if (core == null) return NativeClient.convertToTraditional(text, variant);
+        String result = call(() -> core.convertToTraditional(text, variant));
+        try {
+            JSONObject envelope = new JSONObject(result);
+            return envelope.optBoolean("ok") ? envelope.optString("value", text)
+                : NativeClient.convertToTraditional(text, variant);
+        } catch (JSONException | RuntimeException error) {
+            return NativeClient.convertToTraditional(text, variant);
+        }
+    }
+
+    String candidateGlosses(String request, String resources, String stateRoot) {
+        if (core == null) return NativeClient.candidateGlosses(request, resources, stateRoot);
+        try {
+            if (stateRoot != null && !stateRoot.isEmpty()) {
+                request = new JSONObject(request).put("state_root", stateRoot).toString();
+            }
+            String query = request;
+            String result = call(() -> core.candidateGloss(query, resources));
+            return result.startsWith("{\"ok\":false")
+                ? NativeClient.candidateGlosses(query, resources) : result;
+        } catch (JSONException | RuntimeException error) {
+            return unsupported();
+        }
+    }
+
     String applyTranslations(long generation, String translations) {
         if (core == null) return NativeClient.applyTranslations(session, generation, translations);
-        return unsupported();
+        return call(() -> core.applyOnline(session, generation, 2, translations));
     }
 
     String glide(String request) {
         if (core == null) return NativeClient.glide(session, request);
-        return unsupported();
+        String result = call(() -> core.glide(session, request));
+        return result.startsWith("{\"ok\":false") ? NativeClient.glide(session, request) : result;
     }
 
     String smartPunctuationArm(String request) {
         if (core == null) return NativeClient.smartPunctuationArm(session, request);
-        return unsupported();
+        return call(() -> core.smartPunctuationArm(session, request));
     }
 
     String smartPunctuationDecide(String request) {
         if (core == null) return NativeClient.smartPunctuationDecide(session, request);
-        return unsupported();
+        return call(() -> core.smartPunctuationDecide(session, request));
     }
 
     String setKeyGeometry(String geometry) {

@@ -11,6 +11,7 @@
 
 mod abi;
 mod build_info;
+mod candidate_gloss;
 mod dictionary_hans;
 mod dictionary_hans_lookup;
 mod dictionary_mutation;
@@ -51,6 +52,7 @@ pub use abi::{
     msime_engine_storage_read, msime_engine_storage_write, msime_engine_str,
 };
 pub use build_info::*;
+pub use candidate_gloss::*;
 pub use dictionary_hans::*;
 pub use dictionary_hans_lookup::*;
 pub use dictionary_mutation::*;
@@ -94,7 +96,7 @@ pub use wubi_codes::*;
 /// ABI 主版本。同一个主版本内只追加函数、常量和结构体尾部的字段，不改已有的含义；Linux 的 SONAME 带的就是它（`libmsime_engine.so.1`）。
 pub const MSIME_ENGINE_ABI_MAJOR: u32 = 1;
 /// ABI 次版本，每次追加加一。调用方可以按 `msime_engine_abi_version()` 判断运行时的库有没有某个后加的函数。
-pub const MSIME_ENGINE_ABI_MINOR: u32 = 27;
+pub const MSIME_ENGINE_ABI_MINOR: u32 = 29;
 
 // ---- 返回码 ----
 //

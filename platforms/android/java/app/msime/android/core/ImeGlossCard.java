@@ -256,10 +256,10 @@ final class ImeGlossCard {
                 HashMap<String, String> found = new HashMap<>(languages.size() + 1);
                 try {
                     JSONArray candidates = new JSONArray().put(new JSONObject().put("text", raw).put("source", source));
-                    putGloss(found, "en", NativeClient.candidateGlosses(
-                        CandidateGlossModel.request(0, candidates), resources), raw);
+                    putGloss(found, "en", s.candidateGlossesForTransport(
+                        CandidateGlossModel.request(0, candidates), resources, null), raw);
                     for (String language : languages) {
-                        putGloss(found, language, NativeClient.candidateGlosses(
+                        putGloss(found, language, s.candidateGlossesForTransport(
                             CandidateGlossModel.request(0, candidates, language), resources, stateRoot), raw);
                     }
                 } catch (JSONException | RuntimeException | LinkageError ignored) {

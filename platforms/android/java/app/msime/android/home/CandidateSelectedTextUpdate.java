@@ -1,5 +1,7 @@
 package app.msime.android.home;
 
+import android.content.Context;
+import app.msime.android.core.CoreClientCalls;
 import app.msime.android.CandidateSelectedTextPolicy;
 import app.msime.android.JsonPolicy;
 import app.msime.android.NativeClient;
@@ -11,13 +13,28 @@ final class CandidateSelectedTextUpdate {
     private CandidateSelectedTextUpdate() {}
 
     static void apply(JSONObject preferences, String value) throws JSONException {
+        apply(null, preferences, value);
+    }
+
+    static void apply(Context context, JSONObject preferences, String value) throws JSONException {
         JSONObject request = new JSONObject().put("current", preferences.opt("global_theme"))
             .put("value", value == null ? JSONObject.NULL : value);
         JSONObject patch;
         try {
-            patch = JsonPolicy.objectValue(new JSONObject(NativeClient.candidateColorUpdate(request.toString())));
-        } catch (IllegalArgumentException | LinkageError error) {
-            throw invalid();
+            String raw = context == null ? NativeClient.candidateColorUpdate(request.toString())
+                : CoreClientCalls.candidateColorUpdate(context, request.toString());
+            if (context != null && !CoreClientCalls.isEnvelope(raw)) raw = NativeClient.candidateColorUpdate(request.toString());
+            patch = JsonPolicy.objectValue(new JSONObject(raw));
+        } catch (java.io.IOException | IllegalArgumentException | LinkageError error) {
+            if (context != null) {
+                try {
+                    patch = JsonPolicy.objectValue(new JSONObject(NativeClient.candidateColorUpdate(request.toString())));
+                } catch (JSONException | RuntimeException | LinkageError fallback) {
+                    throw invalid();
+                }
+            } else {
+                throw invalid();
+            }
         }
         if (patch == null || !patch.has("selected_text") || !(patch.opt("reset_skins") instanceof Boolean))
             throw invalid();

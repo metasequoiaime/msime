@@ -33,6 +33,7 @@ import app.msime.android.NativeClient;
 import app.msime.android.JsonPolicy;
 import app.msime.android.NumberPolicy;
 import app.msime.android.PreferencesRevisionPolicy;
+import app.msime.android.core.CoreClientCalls;
 import app.msime.android.SyncSignals;
 import app.msime.android.SyncSwitch;
 import app.msime.android.TimestampDisplayPolicy;
@@ -643,7 +644,14 @@ public final class DeveloperPage extends ReloadingDetailPage {
                     if (directory.isEmpty() || current == null) return null;
                     long revision = PreferencesRevisionPolicy.read(current.opt("revision"), -1);
                     if (revision < 0) return null;
-                    JSONObject restored = envelopeValue(NativeClient.restoreDefaultPreferences(directory, revision));
+                    String raw;
+                    try {
+                        raw = CoreClientCalls.restoreDefaultPreferences(context, directory, revision);
+                        if (!CoreClientCalls.isEnvelope(raw)) raw = NativeClient.restoreDefaultPreferences(directory, revision);
+                    } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
+                        raw = NativeClient.restoreDefaultPreferences(directory, revision);
+                    }
+                    JSONObject restored = envelopeValue(raw);
                     if (restored == null) return null;
                     try {
                         AndroidLocalSettings.restoreDefaults(context);

@@ -30,7 +30,7 @@ NSGo 设置应用显式设置 `MSIME_CORE_SOCKET` 后直接连接服务，复用
 ## 验证
 
 ```sh
-go test -race ./core/ipc ./core/wire ./core/svc ./cmd/msime-core ./apps/settings-nsgo/internal/rust
+go test -race ./core/ipc ./core/wire ./core/svc ./core/input/dispatch ./core/engine ./cmd/msime-core ./apps/settings-nsgo/internal/rust
 go test ./core/ipc -run '^$' -bench BenchmarkUnix4096RoundTrip -benchtime 2000x
 go test ./core/ipc -run '^$' -fuzz FuzzReadFrame -fuzztime 10s
 GOOS=android GOARCH=arm64 CGO_ENABLED=0 go test -c -o target/android-core-ipc/ipc.test ./core/ipc

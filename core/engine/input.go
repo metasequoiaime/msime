@@ -20,28 +20,46 @@ func (engine *Engine) NewInputSessionWithTables(hostJSON, tablesJSON []byte) (*I
 
 // NewInputRegistry 创建使用当前引擎的共享输入会话注册表。注册表负责编号、串行调用和关闭失败重试。
 func (engine *Engine) NewInputRegistry() *input.Registry {
-	return input.NewRegistry(func(hostJSON []byte) (input.Session, error) {
+	return input.NewRegistryWithFactories(func(hostJSON []byte) (input.Session, error) {
 		session, err := engine.NewInputSession(hostJSON)
 		if err != nil {
 			return nil, err
 		}
 		return wrapInputSession(session, hostJSON, nil), nil
-	})
+	}, engine.newInputWithTables)
 }
 
 // NewInputRegistryWithTables 创建使用当前引擎和 G5 表快照的共享输入会话注册表。
 func (engine *Engine) NewInputRegistryWithTables() *input.Registry {
-	return input.NewRegistryWithTables(func(hostJSON, tablesJSON []byte) (input.Session, error) {
-		tablesJSON = input.PrepareQuickPhraseTables(tablesJSON)
-		session, err := engine.NewInputSessionWithTables(hostJSON, tablesJSON)
-		if err != nil {
-			return nil, err
-		}
-		return wrapInputSession(session, hostJSON, tablesJSON), nil
-	})
+	return input.NewRegistryWithTables(engine.newInputWithTables)
 }
 
-func wrapInputSession(session input.Session, hostJSON, tablesJSON []byte) input.Session {
+func (engine *Engine) newInputWithTables(hostJSON, tablesJSON []byte) (input.Session, error) {
+	tablesJSON = input.PrepareQuickPhraseTables(tablesJSON)
+	session, err := engine.NewInputSessionWithTables(hostJSON, tablesJSON)
+	if err != nil {
+		return nil, err
+	}
+	return wrapInputSession(session, hostJSON, tablesJSON), nil
+}
+
+// 包装层接管基础输入方法，在线与重排仍由同一个引擎会话处理。
+type inputSessionCapabilities struct {
+	input.Session
+	input.OnlineSession
+	input.SettledSession
+	input.GlideSession
+}
+
+type inputEngineSession interface {
+	input.Session
+	input.OnlineSession
+	input.SettledSession
+	input.GlideSession
+}
+
+func wrapInputSession(native inputEngineSession, hostJSON, tablesJSON []byte) input.Session {
+	var session input.Session = native
 	session = input.NewExpressionSessionWithHost(session, hostJSON)
 	session = input.NewDateTimeSession(session)
 	session = input.NewTableSession(session, hostJSON)
@@ -57,7 +75,9 @@ func wrapInputSession(session input.Session, hostJSON, tablesJSON []byte) input.
 	session = input.NewEnglishSessionWithHost(session, hostJSON)
 	session = input.NewURLSession(session)
 	session = input.NewPunctuationSession(session, hostJSON)
-	return input.NewCandidateViewSession(session)
+	return &inputSessionCapabilities{
+		Session: input.NewCandidateViewSession(session), OnlineSession: native, SettledSession: native, GlideSession: native,
+	}
 }
 
 func tablesJSONOrHost(hostJSON, tablesJSON []byte) []byte {

@@ -3,6 +3,7 @@ package app.msime.android;
 import android.app.Application;
 import android.content.Context;
 import android.os.Build;
+import app.msime.android.core.CoreClientCalls;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -93,7 +94,14 @@ public final class AccountStore {
                 .put("device", Build.MODEL == null ? "" : Build.MODEL)
                 .put("system", "Android " + (Build.VERSION.RELEASE == null ? "" : Build.VERSION.RELEASE))
                 .put("edition", AppEdition.current().id());
-            Object agent = value(NativeClient.clientAgent(request.toString()));
+            String raw;
+            try {
+                raw = CoreClientCalls.clientAgent(application, request.toString());
+                if (!CoreClientCalls.isEnvelope(raw)) raw = NativeClient.clientAgent(request.toString());
+            } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
+                raw = NativeClient.clientAgent(request.toString());
+            }
+            Object agent = value(raw);
             return agent instanceof String text && !text.isEmpty() ? text : null;
         } catch (Failure | JSONException | RuntimeException error) {
             return null;
@@ -121,7 +129,14 @@ public final class AccountStore {
         } catch (JSONException impossible) {
             throw new Failure("account_invalid", 0);
         }
-        Object value = value(NativeClient.accountAccessToken(request));
+        Object value;
+        try {
+            String raw = CoreClientCalls.accountAccessToken(context, request);
+            if (!CoreClientCalls.isEnvelope(raw)) raw = NativeClient.accountAccessToken(request);
+            value = value(raw);
+        } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
+            value = value(NativeClient.accountAccessToken(request));
+        }
         if (!(value instanceof JSONObject token)) throw new Failure("account_unavailable", 0);
         return token;
     }

@@ -23,6 +23,7 @@ type engineProviders struct {
 	englishCompletions       svc.EnglishCompletionsEngine
 	pronunciationEngine      svc.PronunciationEngine
 	glossBreakdownEngine     svc.GlossBreakdownEngine
+	candidateGlossProcessor  svc.CandidateGlossProcessor
 	learnedTranslation       svc.LearnedTranslationEngine
 	personalDictionary       svc.PersonalDictionaryEngine
 	handwritingEngine        svc.HandwritingEngine
@@ -57,6 +58,7 @@ func engineOpen(lookupEnv func(string) (string, bool)) (engineProviders, error) 
 		englishCompletions:       &engineEnglishCompletions{selected: selected},
 		pronunciationEngine:      &enginePronunciation{selected: selected},
 		glossBreakdownEngine:     &engineGlossBreakdown{selected: selected},
+		candidateGlossProcessor:  &engineCandidateGloss{selected: selected},
 		learnedTranslation:       &engineLearnedTranslation{selected: selected},
 		personalDictionary:       &enginePersonalDictionary{selected: selected},
 		handwritingEngine:        &engineHandwriting{selected: selected},
@@ -105,6 +107,16 @@ type engineGlossBreakdown struct{ selected *engine.Engine }
 
 func (adapter *engineGlossBreakdown) GlossBreakdown(request []byte, resources string) (json.RawMessage, error) {
 	return adapter.selected.GlossBreakdown(json.RawMessage(request), resources)
+}
+
+type engineCandidateGloss struct{ selected *engine.Engine }
+
+func (adapter *engineCandidateGloss) ProcessCandidateGloss(request []byte, resources string) ([]byte, error) {
+	value, err := adapter.selected.CandidateGloss(request, resources)
+	if err != nil {
+		return nil, err
+	}
+	return svc.OK(json.RawMessage(value)), nil
 }
 
 type engineLearnedTranslation struct{ selected *engine.Engine }

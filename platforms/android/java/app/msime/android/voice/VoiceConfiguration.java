@@ -1,5 +1,7 @@
 package app.msime.android;
 
+import android.content.Context;
+import app.msime.android.core.CoreClientCalls;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -111,6 +113,18 @@ public final class VoiceConfiguration {
         } catch (RuntimeException | LinkageError error) {
             return none();
         }
+    }
+
+    /** 优先从 Android Go Core 读取共享解析，连接失败时保留 JNI 回退。 */
+    public static VoiceConfiguration read(Context context, String directory, String requestId) {
+        if (directory == null || directory.isEmpty()) return none();
+        try {
+            String response = CoreClientCalls.mobileVoiceConfiguration(context, directory);
+            if (CoreClientCalls.isEnvelope(response)) return decode(response, requestId);
+        } catch (java.io.IOException | RuntimeException | LinkageError ignored) {
+            // Core 不可用时继续使用旧宿主查询。
+        }
+        return read(directory, requestId);
     }
 
     /**

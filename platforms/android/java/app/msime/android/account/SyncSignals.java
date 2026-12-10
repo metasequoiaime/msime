@@ -4,6 +4,7 @@ import android.app.Application;
 import android.content.Context;
 import android.net.Uri;
 import android.os.Bundle;
+import app.msime.android.core.CoreClientCalls;
 import java.io.File;
 import java.io.IOException;
 import org.json.JSONException;
@@ -38,7 +39,9 @@ public final class SyncSignals {
         if (!SyncSwitch.validSection(section)) throw new IllegalArgumentException("unknown sync section");
         RustCloudSync.migrate(context);
         try {
-            return markDirty(stateDirectory(context), section);
+            JSONObject value = call(context, stateDirectory(context),
+                new JSONObject().put("operation", "mark_dirty").put("section", section), null);
+            return value != null && JsonPolicy.strictTrue(value.opt("marked"));
         } catch (IOException unavailable) {
             return false;
         }
@@ -64,7 +67,8 @@ public final class SyncSignals {
         try {
             JSONObject extra = new JSONObject()
                 .put("snapshot_queue_directory", DictionarySnapshotQueue.directory(context).toString());
-            JSONObject value = call(stateDirectory(context), new JSONObject().put("operation", "dictionary_reset"), extra);
+            JSONObject value = call(context, stateDirectory(context),
+                new JSONObject().put("operation", "dictionary_reset"), extra);
             return value != null && JsonPolicy.strictTrue(value.opt("marked"));
         } catch (IOException | JSONException unavailable) {
             return false;
@@ -75,7 +79,9 @@ public final class SyncSignals {
     public static boolean enabled(Context context) {
         RustCloudSync.migrate(context);
         try {
-            return enabled(stateDirectory(context));
+            JSONObject value = call(context, stateDirectory(context),
+                new JSONObject().put("operation", "peek"), null);
+            return value != null && JsonPolicy.strictTrue(value.opt("enabled"));
         } catch (IOException unavailable) {
             return false;
         }
@@ -122,11 +128,27 @@ public final class SyncSignals {
      * @param extra 请求里另外要带的字段（`import_legacy` 和 `dictionary_reset` 的 `snapshot_queue_directory`），没有时为 null
      */
     static JSONObject call(String stateDirectory, JSONObject action, JSONObject extra) throws JSONException {
+        return call(null, stateDirectory, action, extra);
+    }
+
+    private static JSONObject call(Context context, String stateDirectory, JSONObject action, JSONObject extra)
+            throws JSONException {
         JSONObject request = extra == null ? new JSONObject() : new JSONObject(extra.toString());
         request.put("state_directory", stateDirectory).put("action", action);
         final JSONObject root;
         try {
-            root = new JSONObject(NativeClient.cloudSync(request.toString()));
+            String raw;
+            if (context == null) {
+                raw = NativeClient.cloudSync(request.toString());
+            } else {
+                try {
+                    raw = CoreClientCalls.cloudSync(context, request.toString());
+                    if (!CoreClientCalls.isEnvelope(raw)) raw = NativeClient.cloudSync(request.toString());
+                } catch (IOException | RuntimeException | LinkageError unavailable) {
+                    raw = NativeClient.cloudSync(request.toString());
+                }
+            }
+            root = new JSONObject(raw);
         } catch (JSONException | RuntimeException | LinkageError malformed) {
             return null;
         }

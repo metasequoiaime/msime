@@ -1,5 +1,7 @@
 package app.msime.android;
 
+import android.content.Context;
+import app.msime.android.core.CoreClientCalls;
 import android.media.AudioRecord;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -124,10 +126,16 @@ public final class DoubaoRecognizer {
     public String recognize(String endpoint, String[] headers, boolean itn, boolean punctuation,
                             boolean ddc, String boostingTableId, Listener listener)
             throws HttpAsrRecognizer.Refused {
+        return recognize(null, endpoint, headers, itn, punctuation, ddc, boostingTableId, listener);
+    }
+
+    public String recognize(Context context, String endpoint, String[] headers, boolean itn,
+                            boolean punctuation, boolean ddc, String boostingTableId, Listener listener)
+            throws HttpAsrRecognizer.Refused {
         capped = false;
         interruption = null;
         // 地址或起始帧在本机就构造不出来，是服务配置的问题。
-        Endpoint descriptor = Endpoint.parse(endpoint);
+        Endpoint descriptor = Endpoint.parse(context, endpoint);
         if (descriptor == null) throw new HttpAsrRecognizer.Refused(HttpAsrRecognizer.Failure.SERVICE);
         byte[] start = NativeClient.doubaoStartFrame(itn, punctuation, ddc, boostingTableId);
         if (start == null) throw new HttpAsrRecognizer.Refused(HttpAsrRecognizer.Failure.SERVICE);
@@ -400,9 +408,10 @@ public final class DoubaoRecognizer {
         }
 
         /** URL 语法只由共享 Rust 解析器决定；Java 只校验类型化信封。 */
-        private static Endpoint parse(String endpoint) {
+        private static Endpoint parse(Context context, String endpoint) {
             try {
-                String response = NativeClient.voiceWebSocketEndpoint(endpoint);
+                String response = context == null ? NativeClient.voiceWebSocketEndpoint(endpoint)
+                    : endpointFromCore(context, endpoint);
                 if (response == null || response.length() > 32768
                         || TextPolicy.utf8Length(response) > 32768) return null;
                 JSONObject root = new JSONObject(response);
@@ -419,6 +428,16 @@ public final class DoubaoRecognizer {
             } catch (JSONException | RuntimeException | LinkageError error) {
                 return null;
             }
+        }
+
+        private static String endpointFromCore(Context context, String endpoint) {
+            try {
+                String response = CoreClientCalls.voiceWebSocketEndpoint(context, endpoint);
+                if (CoreClientCalls.isEnvelope(response)) return response;
+            } catch (IOException | RuntimeException | LinkageError ignored) {
+                // Core 不可用时交给旧宿主解析。
+            }
+            return NativeClient.voiceWebSocketEndpoint(endpoint);
         }
 
         private static boolean validField(String value, int maximumBytes) {

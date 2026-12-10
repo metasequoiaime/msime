@@ -289,7 +289,7 @@ final class SignIn {
     static void cancelPendingSnapshot(Context context, String accountId) {
         if (accountId == null || accountId.isEmpty()) return;
         try {
-            DictionarySnapshotQueue.cancel(DictionarySnapshotQueue.directory(context), accountId);
+            DictionarySnapshotQueue.cancel(context, DictionarySnapshotQueue.directory(context), accountId);
         } catch (DictionarySnapshotQueue.Failure | IOException ignored) {
             // 退出登录不能因过期的同步队列损坏而失败；下次队列维护会继续处理。
         }

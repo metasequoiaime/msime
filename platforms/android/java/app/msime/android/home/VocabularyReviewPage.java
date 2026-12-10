@@ -15,8 +15,10 @@ import app.msime.android.JsonPolicy;
 import app.msime.android.LayoutPolicy;
 import app.msime.android.NativeClient;
 import app.msime.android.ReadAloudSpeaker;
+import app.msime.android.core.CoreClientCalls;
 import app.msime.android.ThemeColorPolicy;
 import app.msime.android.ViewPolicy;
+import app.msime.android.core.CoreClientCalls;
 import app.msime.android.VocabularyReviewDocument;
 import app.msime.android.VocabularyReviewModel;
 import app.msime.android.VocabularyReviewText;
@@ -131,7 +133,7 @@ public final class VocabularyReviewPage extends ReloadingDetailPage {
     private static Outcome call(Context context, JSONObject action) {
         String request = request(context, action);
         if (request == null) return Outcome.failed(VocabularyReviewText.UNAVAILABLE);
-        return answer(NativeClient.vocabularyReview(request));
+        return answer(vocabularyReview(context, request));
     }
 
     /** 共享入口的请求：状态目录、内置词书的资源根、插件目录、本机的今天和动作。 */
@@ -166,6 +168,16 @@ public final class VocabularyReviewPage extends ReloadingDetailPage {
         } catch (JSONException error) {
             return Outcome.failed(VocabularyReviewText.UNAVAILABLE);
         }
+    }
+
+    private static String vocabularyReview(Context context, String request) {
+        try {
+            String response = CoreClientCalls.call(context, "vocabulary_review", request);
+            if (CoreClientCalls.isEnvelope(response)) return response;
+        } catch (java.io.IOException | RuntimeException | LinkageError ignored) {
+            // Core 不可用时回退旧宿主。
+        }
+        return NativeClient.vocabularyReview(request);
     }
 
     // ---- 渲染 ----
@@ -209,7 +221,17 @@ public final class VocabularyReviewPage extends ReloadingDetailPage {
         } else {
             review.addView(cardFace(context, card));
             // 词头是英文、本机又装着语音引擎时，卡片下面有「朗读」；它不翻开卡片，也不作答。
-            String spoken = NativeClient.readAloudText(card.word(), "");
+            String spoken = null;
+            try {
+                String request = new JSONObject().put("candidate", card.word()).put("gloss", "").toString();
+                String raw = CoreClientCalls.readAloudText(context, request);
+                if (!CoreClientCalls.isEnvelope(raw)) raw = NativeClient.readAloudText(card.word(), "");
+                JSONObject envelope = new JSONObject(raw);
+                spoken = JsonPolicy.strictTrue(envelope.opt("ok")) && !envelope.isNull("value")
+                    ? JsonPolicy.strictString(envelope.opt("value")) : null;
+            } catch (Exception | LinkageError unavailable) {
+                spoken = NativeClient.readAloudText(card.word(), "");
+            }
             if (spoken != null && ReadAloudSpeaker.engineInstalled(context))
                 review.addView(readAloudButton(context, card.word(), spoken));
             review.addView(answerButtons(context));
@@ -411,6 +433,6 @@ public final class VocabularyReviewPage extends ReloadingDetailPage {
         // 文本贴着上限时，加上目录和日期的整份请求会被入口按大小拒掉；那仍是「文件太大，不是可用的词表」，不是存储坏了。
         if (request.getBytes(StandardCharsets.UTF_8).length > VocabularyReviewText.MAX_IMPORT_BYTES)
             return Outcome.failed(VocabularyReviewText.UNREADABLE);
-        return answer(NativeClient.vocabularyReview(request));
+        return answer(vocabularyReview(context, request));
     }
 }

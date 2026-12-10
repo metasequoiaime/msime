@@ -23,6 +23,7 @@ func installEngine(deps *svc.Deps, selected *engine.Engine) {
 	deps.EnglishCompletionsEngine = &engineServices{selected}
 	deps.PronunciationEngine = &engineServices{selected}
 	deps.GlossBreakdownEngine = &engineServices{selected}
+	deps.CandidateGlossProcessor = &engineServices{selected}
 	deps.LearnedTranslationEngine = &engineServices{selected}
 	deps.DictionaryHansEngine = &engineServices{selected}
 	deps.WubiCodesEngine = selected

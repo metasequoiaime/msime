@@ -16,6 +16,7 @@ import (
 
 	"msime/core/engine"
 	"msime/core/input"
+	inputdispatch "msime/core/input/dispatch"
 	"msime/core/ipc"
 	"msime/core/netx"
 	"msime/core/svc"
@@ -93,7 +94,7 @@ func run(ctx context.Context, args []string, lookup func(string) (string, bool),
 	registerCommandMethods(core)
 	registerUnicodeMethods(core)
 	if inputRegistry != nil {
-		registerInputMethods(core, inputRegistry)
+		inputdispatch.Register(core, inputRegistry)
 	}
 	registerSymbolMethods(core)
 	registerQuickPhraseMethods(core)

@@ -540,7 +540,7 @@ public final class VoiceRecognitionActivity extends Activity {
             try {
                 // 识别窗口由「完成」结束、不按停顿判停，判停灵敏度在这里换不来好处，传 0 让阈值保持 0.5。
                 running.vadSensitivity(0);
-                text = running.recognize(modelDirectory, files == null ? null : files.toPath(), language,
+                text = running.recognize(this, modelDirectory, files == null ? null : files.toPath(), language,
                     HostOptionsPolicy.readRuntimeOptions(files),
                     hotwordTexts, hotwordPinyin,
                     partial -> runOnUiThread(() -> {
@@ -585,7 +585,7 @@ public final class VoiceRecognitionActivity extends Activity {
             String message = null;
             String notice = null;
             try {
-                text = running.recognize(endpoint, headers, itn, punctuation, ddc, boosting,
+                text = running.recognize(this, endpoint, headers, itn, punctuation, ddc, boosting,
                     null);
                 HttpAsrRecognizer.Failure interrupted = running.interruption();
                 if (interrupted != null) {
@@ -710,8 +710,8 @@ public final class VoiceRecognitionActivity extends Activity {
     @SuppressWarnings("deprecation")
     private void saveResult(String recognized) {
         File files = getFilesDir();
-        String text = VoicePunctuation.apply(recognized, files == null ? VoicePunctuation.AUTO
-            : VoiceConfiguration.read(HostOptionsPolicy.readOption(files, "preferences_directory"),
+        String text = VoicePunctuation.apply(this, recognized, files == null ? VoicePunctuation.AUTO
+            : VoiceConfiguration.read(this, HostOptionsPolicy.readOption(files, "preferences_directory"),
                 getIntent().getStringExtra(EXTRA_REQUEST_ID)).punctuationMode());
         if (text != null && text.isEmpty() && recognized != null && !recognized.isEmpty()) {
             diagnostic(DiagnosticEventKind.VOICE_EMPTY);

@@ -1,5 +1,7 @@
 package app.msime.android;
 
+import android.content.Context;
+import app.msime.android.core.CoreClientCalls;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -20,21 +22,26 @@ public final class VoiceProviderPolicy {
     private VoiceProviderPolicy() {}
 
     /** 要联网、要密钥的服务：除系统识别和本地模型以外的全部。 */
-    public static boolean network(String provider) {
-        return parsePolicyField(policy(provider, ""), "network");
+    public static boolean network(Context context, String provider) {
+        return parsePolicyField(policy(context, provider, ""), "network");
     }
 
     /** 豆包旧版鉴权要另填 App ID；其他模式和服务只要一个密钥。 */
-    public static boolean legacyAuth(String mode) {
-        return parsePolicyField(policy("", mode), "legacy_auth");
+    public static boolean legacyAuth(Context context, String mode) {
+        return parsePolicyField(policy(context, "", mode), "legacy_auth");
     }
 
-    private static String policy(String provider, String mode) {
+    private static String policy(Context context, String provider, String mode) {
         try {
+            String response = CoreClientCalls.mobileVoicePolicy(context, provider, mode);
+            return CoreClientCalls.isEnvelope(response) ? response : NativeClient.mobileVoicePolicy(
+                provider == null ? "" : provider, mode == null ? "" : mode);
+        } catch (java.io.IOException error) {
             return NativeClient.mobileVoicePolicy(provider == null ? "" : provider,
                 mode == null ? "" : mode);
         } catch (IllegalArgumentException | LinkageError error) {
-            return null;
+            return NativeClient.mobileVoicePolicy(provider == null ? "" : provider,
+                mode == null ? "" : mode);
         }
     }
 
@@ -50,11 +57,59 @@ public final class VoiceProviderPolicy {
     }
 
     /** 密钥、App ID 能不能存：规则由共享 Rust 预检，桥接失败时拒绝保存。 */
+    public static boolean validCredential(Context context, String provider, String value) {
+        try {
+            String response = CoreClientCalls.voiceCredentialIssue(context, provider, value);
+            if (!CoreClientCalls.isEnvelope(response)) response = NativeClient.voiceCredentialIssue(
+                provider == null ? "" : provider, value == null ? "" : value);
+            return credentialAccepted(response);
+        } catch (java.io.IOException | IllegalArgumentException | LinkageError error) {
+            return credentialAccepted(NativeClient.voiceCredentialIssue(provider == null ? "" : provider,
+                value == null ? "" : value));
+        }
+    }
+
+    public static String endpointProblem(Context context, String provider, String endpoint) {
+        try {
+            String response = CoreClientCalls.voiceEndpointIssue(context, endpoint,
+                DoubaoAsrPolicy.isStreaming(provider));
+            if (!CoreClientCalls.isEnvelope(response)) response = NativeClient.voiceEndpointIssue(
+                endpoint == null ? "" : endpoint, DoubaoAsrPolicy.isStreaming(provider));
+            return endpointIssue(response);
+        } catch (java.io.IOException | IllegalArgumentException | LinkageError error) {
+            return endpointIssue(NativeClient.voiceEndpointIssue(endpoint == null ? "" : endpoint,
+                DoubaoAsrPolicy.isStreaming(provider)));
+        }
+    }
+
+    public static String localStatus(Context context, boolean modelReady, boolean runtimeReady) {
+        return sharedStatus(context, LOCAL, false, true, modelReady, runtimeReady);
+    }
+
+    public static String status(Context context, String provider, String resolved, boolean platformAvailable) {
+        return sharedStatus(context, provider == null ? "" : provider, resolved != null, platformAvailable,
+            true, true);
+    }
+
+    private static String sharedStatus(Context context, String provider, boolean resolved,
+            boolean platformAvailable, boolean modelReady, boolean runtimeReady) {
+        try {
+            String response = CoreClientCalls.mobileVoiceStatus(context, provider, resolved,
+                platformAvailable, modelReady, runtimeReady);
+            if (!CoreClientCalls.isEnvelope(response)) response = NativeClient.mobileVoiceStatus(provider,
+                resolved, platformAvailable, modelReady, runtimeReady);
+            return parseStatus(response);
+        } catch (java.io.IOException | IllegalArgumentException | LinkageError error) {
+            return parseStatus(NativeClient.mobileVoiceStatus(provider, resolved, platformAvailable,
+                modelReady, runtimeReady));
+        }
+    }
+
+    /** 兼容旧调用方的 JNI 入口，新的 Android 页面应传入 Context。 */
     public static boolean validCredential(String provider, String value) {
         try {
-            String response = NativeClient.voiceCredentialIssue(provider == null ? "" : provider,
-                value == null ? "" : value);
-            return credentialAccepted(response);
+            return credentialAccepted(NativeClient.voiceCredentialIssue(provider == null ? "" : provider,
+                value == null ? "" : value));
         } catch (IllegalArgumentException | LinkageError error) {
             return false;
         }

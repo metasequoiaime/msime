@@ -1,6 +1,7 @@
 package app.msime.android;
 
 import android.content.Context;
+import app.msime.android.core.CoreClientCalls;
 import app.msime.android.policy.HostOptionsPolicy;
 import java.util.ArrayList;
 import java.util.List;
@@ -114,8 +115,9 @@ public final class DictionaryCollectionsStore {
         if (options.isEmpty()) return Result.failed(failureMessage("unavailable"));
         final String response;
         try {
-            response = NativeClient.dictionaryCollections(new JSONObject()
-                .put("options", new JSONObject(options)).put("action", action("flush")).toString());
+            String request = new JSONObject().put("options", new JSONObject(options))
+                .put("action", action("flush")).toString();
+            response = dictionaryCollections(context, request);
         } catch (JSONException | RuntimeException | LinkageError error) {
             return Result.failed(failureMessage(""));
         }
@@ -145,8 +147,9 @@ public final class DictionaryCollectionsStore {
         if (options.isEmpty()) return Result.failed(failureMessage("unavailable"));
         final String response;
         try {
-            response = NativeClient.dictionary(new JSONObject()
-                .put("options", new JSONObject(options)).put("action", action("reset")).toString());
+            String request = new JSONObject().put("options", new JSONObject(options))
+                .put("action", action("reset")).toString();
+            response = dictionary(context, request);
         } catch (JSONException | RuntimeException | LinkageError error) {
             return Result.failed(resetFailureMessage(""));
         }
@@ -158,7 +161,7 @@ public final class DictionaryCollectionsStore {
         boolean collectionsFailed = value.has("collections_error");
         int requeued = JsonPolicy.nonNegativeInteger(value.opt("collections_requeued"), 0);
         if (requeued == 0) return Result.of(new ResetReport(0, 0, collectionsFailed, unsynced));
-        Result<DictionaryImportSynchronization.Batch> written = synchronize(options, 2000);
+        Result<DictionaryImportSynchronization.Batch> written = synchronize(context, options, 2000);
         return Result.of(new ResetReport(requeued, written.ok() ? written.value().pending() : requeued, false, unsynced));
     }
 
@@ -174,11 +177,17 @@ public final class DictionaryCollectionsStore {
     }
 
     private static Result<DictionaryImportSynchronization.Batch> synchronize(String options, int budgetMillis) {
+        return synchronize(null, options, budgetMillis);
+    }
+
+    private static Result<DictionaryImportSynchronization.Batch> synchronize(Context context, String options,
+            int budgetMillis) {
         if (options.isEmpty()) return Result.failed(failureMessage("unavailable"));
         try {
-            JSONObject synchronizedWords = value(NativeClient.dictionaryCollections(new JSONObject()
-                .put("options", new JSONObject(options)).put("action", action("synchronize")
-                    .put("budget_millis", budgetMillis)).toString()));
+            String request = new JSONObject().put("options", new JSONObject(options))
+                .put("action", action("synchronize").put("budget_millis", budgetMillis)).toString();
+            String raw = dictionaryCollections(context, request);
+            JSONObject synchronizedWords = value(raw);
             if (synchronizedWords == null) return Result.failed(failureMessage(""));
             int pending = JsonPolicy.nonNegativeInteger(synchronizedWords.opt("pending_count"), -1);
             int sent = JsonPolicy.nonNegativeInteger(synchronizedWords.opt("sent"), -1);
@@ -197,8 +206,10 @@ public final class DictionaryCollectionsStore {
         String options = hostOptions(context);
         if (options.isEmpty()) return Result.failed(failureMessage("unavailable"));
         try {
-            JSONObject value = value(NativeClient.dictionaryCollections(new JSONObject()
-                .put("options", new JSONObject(options)).put("action", action("load")).toString()));
+            String request = new JSONObject().put("options", new JSONObject(options))
+                .put("action", action("load")).toString();
+            String response = dictionaryCollections(context, request);
+            JSONObject value = value(response);
             if (value == null) return Result.failed(failureMessage(""));
             Integer pending = JsonPolicy.nonNegativeInteger(value.opt("outbox_pending"));
             return pending == null ? Result.failed(failureMessage("")) : Result.of(pending);
@@ -377,8 +388,9 @@ public final class DictionaryCollectionsStore {
         try {
             JSONObject action = action("edit").put("previous", JSONObject.NULL)
                 .put("replacement", entry(word)).put("request_id", UUID.randomUUID().toString());
-            String response = NativeClient.personalDictionaryRequest(new JSONObject()
-                .put("options", new JSONObject(options)).put("action", action).toString());
+            String request = new JSONObject().put("options", new JSONObject(options))
+                .put("action", action).toString();
+            String response = personalDictionaryRequest(context, request);
             JSONObject value = value(response);
             if (value == null) return Result.failed(failureMessage(errorOf(response)));
             SyncSignals.markDirty(context, SyncSwitch.DICTIONARY);
@@ -406,8 +418,9 @@ public final class DictionaryCollectionsStore {
                 entries.put(new JSONObject().put("kind", word.kind()).put("key", word.key())
                     .put("value", word.value()).put("weight", word.weight()));
             }
-            response = NativeClient.dictionaryCollections(new JSONObject().put("options", new JSONObject(options))
-                .put("action", action("queue_words").put("entries", entries)).toString());
+            String request = new JSONObject().put("options", new JSONObject(options))
+                .put("action", action("queue_words").put("entries", entries)).toString();
+            response = dictionaryCollections(context, request);
         } catch (JSONException | RuntimeException | LinkageError error) {
             return Result.failed(failureMessage(""));
         }
@@ -664,8 +677,9 @@ public final class DictionaryCollectionsStore {
         if (options.isEmpty()) return Result.failed(failureMessage("unavailable"));
         final String response;
         try {
-            response = NativeClient.dictionaryCollections(new JSONObject()
-                .put("options", new JSONObject(options)).put("action", action).toString());
+            String request = new JSONObject().put("options", new JSONObject(options))
+                .put("action", action).toString();
+            response = dictionaryCollections(context, request);
         } catch (JSONException | RuntimeException | LinkageError error) {
             return Result.failed(failureMessage(""));
         }
@@ -675,7 +689,7 @@ public final class DictionaryCollectionsStore {
         View view = parseView(value);
         if (view.importReport() != null) {
             DictionaryImportSynchronization.Outcome outcome = DictionaryImportSynchronization.run(() -> {
-                Result<DictionaryImportSynchronization.Batch> synchronizedWords = synchronize(options, 2000);
+                Result<DictionaryImportSynchronization.Batch> synchronizedWords = synchronize(context, options, 2000);
                 if (!synchronizedWords.ok()) throw new IllegalStateException("dictionary synchronization unavailable");
                 return synchronizedWords.value();
             }, System::nanoTime);
@@ -691,11 +705,43 @@ public final class DictionaryCollectionsStore {
         String options = hostOptions(context);
         if (options.isEmpty()) return null;
         try {
-            return value(NativeClient.dictionary(new JSONObject()
-                .put("options", new JSONObject(options)).put("action", action).toString()));
+            String request = new JSONObject().put("options", new JSONObject(options))
+                .put("action", action).toString();
+            String response = dictionary(context, request);
+            return value(response);
         } catch (RuntimeException | LinkageError error) {
             return null;
         }
+    }
+
+    private static String dictionaryCollections(Context context, String request) {
+        try {
+            String response = CoreClientCalls.dictionaryCollections(context, request);
+            if (CoreClientCalls.isEnvelope(response)) return response;
+        } catch (java.io.IOException | RuntimeException | LinkageError ignored) {
+            // Core 不可用时回退旧宿主。
+        }
+        return NativeClient.dictionaryCollections(request);
+    }
+
+    private static String dictionary(Context context, String request) {
+        try {
+            String response = CoreClientCalls.dictionary(context, request);
+            if (CoreClientCalls.isEnvelope(response)) return response;
+        } catch (java.io.IOException | RuntimeException | LinkageError ignored) {
+            // Core 不可用时回退旧宿主。
+        }
+        return NativeClient.dictionary(request);
+    }
+
+    private static String personalDictionaryRequest(Context context, String request) {
+        try {
+            String response = CoreClientCalls.personalDictionaryRequest(context, request);
+            if (CoreClientCalls.isEnvelope(response)) return response;
+        } catch (java.io.IOException | RuntimeException | LinkageError ignored) {
+            // Core 不可用时回退旧宿主。
+        }
+        return NativeClient.personalDictionaryRequest(request);
     }
 
     /** 个人词库队列和集合接口用的词条写法（`PersonalWord`：kind 用驼峰写法）。 */

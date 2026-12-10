@@ -125,10 +125,7 @@ final class LocalBackup {
             dictionary = work.resolve("export-dictionary.ndjson");
             habitsFile = work.resolve("export-habits.ndjson");
             archive = work.resolve(defaultName(context));
-            JSONObject settings = CloudSync.nativeValue(NativeClient.accountSettingsExport(
-                new JSONObject().put("preferences_directory", directory)
-                    .put("feedback", CloudSync.hostFeedback(context)).toString()))
-                .getJSONObject("settings");
+            JSONObject settings = CloudSync.exportSettings(context, directory);
             settings.remove(SKINS_KEY);
             JSONObject local = new JSONObject();
             for (Map.Entry<String, Object> entry : AndroidLocalSettings.load(context).explicit().entrySet()) {
@@ -205,10 +202,10 @@ final class LocalBackup {
     @Nullable private static Integer exportHabits(Context context, Path file) {
         try {
             Files.deleteIfExists(file);
-            JSONObject value = CloudSync.nativeValue(NativeClient.dictionary(new JSONObject()
+            JSONObject value = CloudSync.dictionaryValue(context, new JSONObject()
                 .put("options", new JSONObject(CloudSync.hostOptions(context)))
                 .put("action", new JSONObject().put("operation", "export_habits")
-                    .put("destination", file.toAbsolutePath().toString())).toString()));
+                    .put("destination", file.toAbsolutePath().toString())).toString());
             Integer habits = JsonPolicy.nonNegativeInteger(value.opt("habits"));
             if (habits == null) throw new IOException("habits count missing");
             return habits;
@@ -390,10 +387,10 @@ final class LocalBackup {
             try (InputStream input = zip.getInputStream(entry)) {
                 copyBounded(input, file, limit);
             }
-            CloudSync.nativeValue(NativeClient.dictionary(new JSONObject()
+            CloudSync.dictionaryValue(context, new JSONObject()
                 .put("options", new JSONObject(CloudSync.hostOptions(context)))
                 .put("action", new JSONObject().put("operation", operation)
-                    .put("source", file.toAbsolutePath().toString())).toString()));
+                    .put("source", file.toAbsolutePath().toString())).toString());
             return true;
         } catch (JSONException | RuntimeException rejected) {
             Log.w(TAG, "backup entry rejected: " + name, rejected);
@@ -492,10 +489,7 @@ final class LocalBackup {
             // 先完成旧键迁移，避免在共享设置导出和本地设置快照之间被另一进程迁移，撤销时丢掉旧选择。
             if (!KeyLayoutStyleMigration.migrate(context, directory))
                 throw new IOException("key layout migration failed before undo capture");
-            JSONObject settings = CloudSync.nativeValue(NativeClient.accountSettingsExport(
-                new JSONObject().put("preferences_directory", directory)
-                    .put("feedback", CloudSync.hostFeedback(context)).toString()))
-                .getJSONObject("settings");
+            JSONObject settings = CloudSync.exportSettings(context, directory);
             settings.remove(SKINS_KEY);
             return new Undo(settings, KeyboardFeedbackStore.load(context),
                 new LinkedHashMap<>(AndroidLocalSettings.load(context).explicit()),
@@ -752,9 +746,9 @@ final class LocalBackup {
     /** 本机日志里输入记录和输入习惯的条数之和（`learning_count` 的 `count` 加 `habits`），不含用户自己的词：整份激活会把两者都换掉。任何一个读不出来时为 null，恢复改走合并。 */
     @Nullable private static Integer localLearningCount(Context context) {
         try {
-            JSONObject value = CloudSync.nativeValue(NativeClient.dictionary(new JSONObject()
+            JSONObject value = CloudSync.dictionaryValue(context, new JSONObject()
                 .put("options", new JSONObject(CloudSync.hostOptions(context)))
-                .put("action", new JSONObject().put("operation", "learning_count")).toString()));
+                .put("action", new JSONObject().put("operation", "learning_count")).toString());
             Integer learning = JsonPolicy.nonNegativeInteger(value.opt("count"));
             Integer habits = JsonPolicy.nonNegativeInteger(value.opt("habits"));
             return learning == null || habits == null ? null : learning + habits;
@@ -767,10 +761,10 @@ final class LocalBackup {
     /** 把快照里的输入记录排给键盘合并（`queue_learning_merge`），返回排进去的条数；快照里没有输入记录时返回 0。失败时在 `failed` 里记下「输入记录」，不影响词的恢复。 */
     private static int queueLearning(Context context, Path file, List<String> failed) {
         try {
-            JSONObject value = CloudSync.nativeValue(NativeClient.dictionary(new JSONObject()
+            JSONObject value = CloudSync.dictionaryValue(context, new JSONObject()
                 .put("options", new JSONObject(CloudSync.hostOptions(context)))
                 .put("action", new JSONObject().put("operation", "queue_learning_merge")
-                    .put("source", file.toAbsolutePath().toString())).toString()));
+                    .put("source", file.toAbsolutePath().toString())).toString());
             if (!JsonPolicy.strictTrue(value.opt("queued"))) return 0;
             Integer learning = JsonPolicy.nonNegativeInteger(value.opt("learning"));
             return learning == null ? 0 : learning;
@@ -791,10 +785,10 @@ final class LocalBackup {
             try (InputStream input = zip.getInputStream(entry)) {
                 copyBounded(input, file, LocalBackupPolicy.MAX_HABITS_BYTES);
             }
-            JSONObject value = CloudSync.nativeValue(NativeClient.dictionary(new JSONObject()
+            JSONObject value = CloudSync.dictionaryValue(context, new JSONObject()
                 .put("options", new JSONObject(CloudSync.hostOptions(context)))
                 .put("action", new JSONObject().put("operation", "queue_habits_merge")
-                    .put("source", file.toAbsolutePath().toString())).toString()));
+                    .put("source", file.toAbsolutePath().toString())).toString());
             if (!JsonPolicy.strictTrue(value.opt("queued"))) return 0;
             Integer habits = JsonPolicy.nonNegativeInteger(value.opt("habits"));
             return habits == null ? 0 : habits;

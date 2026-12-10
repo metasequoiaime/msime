@@ -1,5 +1,7 @@
 package app.msime.android;
 
+import java.util.function.UnaryOperator;
+
 /**
  * Simplified to Traditional output, through the conversion every other host uses.
  *
@@ -17,19 +19,18 @@ public final class AndroidChineseTextConversion {
     private AndroidChineseTextConversion() {}
 
     public static String outputString(String text, boolean traditional, String variant,
-                                      boolean dedicatedEnglish, int scheme, String localMode) {
+                                      boolean dedicatedEnglish, int scheme, String localMode,
+                                      UnaryOperator<String> converter) {
         boolean applies = ChineseOutputPolicy.applies(dedicatedEnglish, scheme, localMode);
         return ChineseOutputPolicy.output(text, traditional, applies,
-            value -> NativeClient.convertToTraditional(value,
-                ChineseOutputPolicy.traditionalVariantCode(variant)));
+            converter);
     }
 
     public static String candidateOutput(String text, boolean traditional, String variant,
                                          boolean dedicatedEnglish, int scheme, String localMode,
-                                         int source) {
+                                         int source, UnaryOperator<String> convert) {
         return ChineseOutputPolicy.candidateOutput(text, traditional,
             ChineseOutputPolicy.applies(dedicatedEnglish, scheme, localMode), source,
-            value -> NativeClient.convertToTraditional(value,
-                ChineseOutputPolicy.traditionalVariantCode(variant)));
+            convert);
     }
 }

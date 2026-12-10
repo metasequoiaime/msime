@@ -3,6 +3,7 @@ package app.msime.android;
 import app.msime.android.LayoutPolicy;
 
 import app.msime.android.policy.HostOptionsPolicy;
+import app.msime.android.core.CoreClientCalls;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.Bitmap;
@@ -151,7 +152,7 @@ final class ImeVoiceEntry {
         if (!s.voiceInsertionReady()) return false;
         JSONObject voice = voicePreferences();
         String requestId = "ime-keyboard-" + Long.toUnsignedString(SystemClock.uptimeMillis());
-        VoiceConfiguration configured = VoiceConfiguration.read(s.preferencesDirectory, requestId);
+        VoiceConfiguration configured = VoiceConfiguration.read(s, s.preferencesDirectory, requestId);
         File files = s.getFilesDir();
         String fallbackModel = JsonPolicy.strictStringOrEmpty(voice.opt("asr_model_path"));
         boolean fallbackInstalled = files != null && LocalAsrPolicy.usable(LocalAsrPolicy.PROVIDER, fallbackModel)
@@ -233,7 +234,7 @@ final class ImeVoiceEntry {
                         // 上面挑引擎时已经把 `files` 为 null 的情况算过了，这里直接解引用会让取不到
                         // files 目录的设备吃一个 NPE，再被下面的兜底改写成那句泛泛的提示；把 null 交给
                         // 识别器当「模型不可用」处理，用户看到的就是对得上的文案。
-                        text = runningLocal.recognize(model, files == null ? null : files.toPath(),
+                        text = runningLocal.recognize(s, model, files == null ? null : files.toPath(),
                             language, options, null, null, new LocalAsrRecognizer.Listener() {
                                 @Override public void onPartial(String partial) {
                                     s.main.post(() -> heard(session, partial, true));
@@ -253,7 +254,7 @@ final class ImeVoiceEntry {
                             configured.endpoint(), configured.model(), configured.token());
                         if (runningUpload.capped()) notice = VoiceFailurePolicy.capped(HttpAsrRecognizer.MAX_MILLIS);
                     } else if (runningStream != null && stream != null) {
-                        text = runningStream.recognize(stream.endpoint(), stream.headers(), stream.itn(),
+                        text = runningStream.recognize(s, stream.endpoint(), stream.headers(), stream.itn(),
                             stream.punctuation(), stream.ddc(), stream.boostingTableId(),
                             (update, last) -> s.main.post(() -> heard(session, update, false)));
                         pcm = runningStream.retainedAudio();
@@ -277,7 +278,7 @@ final class ImeVoiceEntry {
                     diagnostic(session, refused.diagnosticKind());
                     failure = LocalAsrPolicy.failureMessage(refused.failure(), refused.runtimeMissing());
                     emptyFailure = refused.failure() == LocalAsrRecognizer.Failure.EMPTY;
-                } catch (RuntimeException | LinkageError error) {
+                } catch (Exception | LinkageError error) {
                     // ZIP 只记固定异常类别，logcat 仅补异常类名，不写消息、路径或凭据。
                     diagnostic(session, VoiceDiagnostics.unexpected(error));
                     ImeLog.w("Voice engine failed: "
@@ -802,7 +803,7 @@ final class ImeVoiceEntry {
     private void delivered(long session, String recognized, String reportedFailure, boolean emptyFailure,
                            String notice, byte[] pcm, long elapsedMillis, String language, String provider) {
         if (session != generation) return;
-        String text = VoicePunctuation.apply(recognized, punctuationMode);
+        String text = VoicePunctuation.apply(s, recognized, punctuationMode);
         // 识别出了内容、去掉标点后什么都不剩：与识别窗口一样提示没有识别到文字，不能无声收起。
         boolean noText = text == null || text.isEmpty();
         boolean punctuationOnly = noText && recognized != null && !recognized.isEmpty();
@@ -899,7 +900,8 @@ final class ImeVoiceEntry {
         try {
             worker.execute(() -> {
                 try {
-                    NativeClient.typingStatistics(request);
+                    String raw = CoreClientCalls.typingStatistics(s, request);
+                    if (!CoreClientCalls.isEnvelope(raw)) NativeClient.typingStatistics(request);
                 } catch (RuntimeException | LinkageError error) {
                     ImeLog.w("Voice duration not recorded");
                 }

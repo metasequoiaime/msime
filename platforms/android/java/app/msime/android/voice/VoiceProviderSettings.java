@@ -1,5 +1,7 @@
 package app.msime.android;
 
+import android.content.Context;
+import app.msime.android.core.CoreClientCalls;
 import java.util.Iterator;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -9,7 +11,8 @@ public final class VoiceProviderSettings {
     private VoiceProviderSettings() {}
 
     /** 在待保存的语音文档上应用补丁；调用方在工作线程读最新偏好，失败时不能保存。 */
-    public static void switchProvider(JSONObject voice, String prefix, String provider) throws JSONException {
+    public static void switchProvider(Context context, JSONObject voice, String prefix, String provider)
+            throws JSONException {
         if (voice == null || !("asr".equals(prefix) || "polish".equals(prefix))
                 || provider == null || provider.isEmpty()) throw invalid();
         if (provider.equals(JsonPolicy.strictStringOrEmpty(voice.opt(prefix + "_provider")))) return;
@@ -20,9 +23,21 @@ public final class VoiceProviderSettings {
         JSONObject request = new JSONObject().put("service", "voice." + prefix).put("provider", provider)
             .put("field_policy", "clear").put("current", current);
         try {
-            applyPatch(voice, prefix, provider, NativeClient.voiceProviderUpdate(request.toString()));
+            String response = CoreClientCalls.voiceProviderUpdate(context, request.toString());
+            if (CoreClientCalls.isEnvelope(response)) {
+                JSONObject envelope = new JSONObject(response);
+                if (!JsonPolicy.strictTrue(envelope.opt("ok"))) throw invalid();
+                Object value = envelope.opt("value");
+                if (!(value instanceof JSONObject)) throw invalid();
+                response = value.toString();
+            } else {
+                response = NativeClient.voiceProviderUpdate(request.toString());
+            }
+            applyPatch(voice, prefix, provider, response);
         } catch (IllegalArgumentException | LinkageError error) {
-            throw invalid();
+            applyPatch(voice, prefix, provider, NativeClient.voiceProviderUpdate(request.toString()));
+        } catch (java.io.IOException error) {
+            applyPatch(voice, prefix, provider, NativeClient.voiceProviderUpdate(request.toString()));
         }
     }
 

@@ -32,7 +32,7 @@ final class TextEditOrderSheet {
         GroupCard actions = GroupCard.add(sheet.content(), null);
         resetRow = actions.button("恢复默认顺序", null, "重置", () -> {
             if (saving) return;
-            originalOrder = TextEditButtonOrder.defaults();
+            originalOrder = TextEditButtonOrder.defaults(owner.requireContext());
             rows.setItems(TextEditPanelModel.visibleOrder(originalOrder));
         });
         saveRow = actions.button("保存按钮顺序", null, "保存", this::save);

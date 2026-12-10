@@ -217,6 +217,10 @@ ABI 1.27 的库由 Engine 只返回已去重片段的英文释义，Go 完成学
 
 ABI 1.27 的库由 Engine 返回拼音片段，Go 完成导入文本和条目 JSON 编排，旧 ABI 仍回退到完整函数。
 
+`Library.CandidateGloss` 使用 ABI 1.28 的 Engine 候选释义窄接口。Engine 读取英文和非英文离线释义表，Go 绑定保留按 ABI 版本绑定的方式，旧库返回 `StatusUnsupported`。
+
+`InputSession.Glide` 使用 ABI 1.29 的 Engine 滑行入口。旧库返回 `StatusUnsupported`，Android 传输层回退原生会话。
+
 ### ABI 1.13：五笔查码
 
 `Library.WubiCodes` 使用 Engine 当前资源和代次中的五笔码表，返回 `settings_dictionary` 的 `wubi_codes` 结果 JSON。查询不取得词库维护租约。

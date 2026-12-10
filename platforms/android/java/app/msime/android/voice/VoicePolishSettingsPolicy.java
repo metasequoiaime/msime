@@ -1,5 +1,8 @@
 package app.msime.android;
 
+import android.content.Context;
+import app.msime.android.core.CoreClientCalls;
+
 /**
  * 设置页「润色」组和两个「测试」按钮的规则：提示词方案、自定义方案存在哪个字段、润色眼下为什么不生效。
  *
@@ -37,12 +40,19 @@ public final class VoicePolishSettingsPolicy {
      *
      * @param configured 共享解析给出了润色配置（`VoiceConfiguration#polish` 不为 null）
      */
-    public static String status(boolean enabled, boolean configured, boolean hasToken) {
+    public static String status(Context context, boolean enabled, boolean configured, boolean hasToken) {
         try {
-            return VoiceProviderPolicy.parseStatus(
-                NativeClient.mobileVoicePolishStatus(enabled, configured, hasToken));
-        } catch (IllegalArgumentException | LinkageError error) {
-            return null;
+            String response = CoreClientCalls.mobileVoicePolishStatus(context, enabled, configured, hasToken);
+            if (!CoreClientCalls.isEnvelope(response)) response = NativeClient.mobileVoicePolishStatus(
+                enabled, configured, hasToken);
+            return VoiceProviderPolicy.parseStatus(response);
+        } catch (java.io.IOException | IllegalArgumentException | LinkageError error) {
+            try {
+                return VoiceProviderPolicy.parseStatus(
+                    NativeClient.mobileVoicePolishStatus(enabled, configured, hasToken));
+            } catch (IllegalArgumentException | LinkageError ignored) {
+                return null;
+            }
         }
     }
 

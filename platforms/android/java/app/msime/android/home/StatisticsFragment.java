@@ -33,6 +33,7 @@ import app.msime.android.SystemAuthenticators;
 import app.msime.android.AuthenticationPauseTracker;
 import app.msime.android.DrawablePolicy;
 import app.msime.android.JsonPolicy;
+import app.msime.android.core.CoreClientCalls;
 import app.msime.android.BoundsPolicy;
 import app.msime.android.DictionaryCollectionsStore;
 import app.msime.android.KeyHeatmapLayout;
@@ -326,7 +327,14 @@ public final class StatisticsFragment extends HomeTabFragment {
                 .put("options", new JSONObject(HostOptionsPolicy.readRuntimeOptions(context.getFilesDir())))
                 .put("action", new JSONObject().put("operation", "count").put("kind", "pinyin")
                     .put("user_only", true));
-            JSONObject root = new JSONObject(NativeClient.dictionary(request.toString()));
+            String raw;
+            try {
+                raw = CoreClientCalls.dictionary(context, request.toString());
+                if (!CoreClientCalls.isEnvelope(raw)) raw = NativeClient.dictionary(request.toString());
+            } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
+                raw = NativeClient.dictionary(request.toString());
+            }
+            JSONObject root = new JSONObject(raw);
             if (!JsonPolicy.strictTrue(root.opt("ok"))) return null;
             JSONObject value = JsonPolicy.objectValue(root);
             if (value == null || !value.has("count")) return null;

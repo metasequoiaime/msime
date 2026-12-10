@@ -18,7 +18,7 @@
 #define MSIME_ENGINE_ABI_MAJOR 1
 
 // ABI 次版本，每次追加加一。调用方可以按 `msime_engine_abi_version()` 判断运行时的库有没有某个后加的函数。
-#define MSIME_ENGINE_ABI_MINOR 27
+#define MSIME_ENGINE_ABI_MINOR 29
 
 // 成功。
 #define MSIME_ENGINE_OK 0
@@ -1015,6 +1015,16 @@ extern "C" {
 // 非空 `output` 可写一个指针。
 int32_t msime_engine_build_info(char **output);
 
+// ABI 1.28 起。读取 Engine 所有者持有的候选释义词典并返回位置安全的结果。
+//
+// # Safety
+// 非空的 `request`、`resources` 分别指向指定长度的可读 UTF-8 字节，非空的 `output` 可写一个指针。
+int32_t msime_engine_candidate_gloss(const char *request,
+                                     size_t request_length,
+                                     const char *resources,
+                                     size_t resources_length,
+                                     char **output);
+
 // ABI 1.12 起。使用 Engine 的只读主词库把纯汉字文本转成可导入的拼音词条。
 //
 // # Safety
@@ -1412,6 +1422,15 @@ int32_t msime_engine_input_nine_key(struct msime_engine_input *input,
                                     const char *_arg,
                                     size_t _len,
                                     struct msime_engine_input_result *result);
+
+// 派发一笔滑行输入。请求 JSON 与旧 `msime_client_glide` 相同。
+//
+// # Safety
+// 句柄有效，非空 `request` 指向 `len` 个可读字节，可选输出满足结构体布局约定。
+int32_t msime_engine_input_glide(struct msime_engine_input *input,
+                                 const char *request,
+                                 size_t len,
+                                 struct msime_engine_input_result *result);
 
 // 宿主自动补全了闭标点后，通知引擎平衡对应的 ASCII 开标点。
 //

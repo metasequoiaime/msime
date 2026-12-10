@@ -542,6 +542,10 @@ ABI 1.27 新增 `msime_engine_gloss_lookup`。它只返回 Go 拆词器请求的
 
 ABI 1.27 新增 `msime_engine_dictionary_hans_lookup`。Engine 只返回词条对应的拼音数组，Go 完成文本过滤、结果限制和导入条目编排。ABI 1.26 及更早库继续提供完整的 `msime_engine_dictionary_hans_entries` 兼容函数。
 
+ABI 1.28 新增 `msime_engine_candidate_gloss`。Engine 持有英文和非英文离线释义数据库，Go service 通过窄接口请求候选释义，返回带代次的位置安全结果。移动宿主在查询失败时保留原生回退。
+
+ABI 1.29 新增 `msime_engine_input_glide`。它接收旧 `msime_client_glide` 的轨迹 JSON，在独立输入会话的 owner 线程上执行滑行动作并返回同一份结果结构。旧 ABI 没有此函数时，移动宿主保留原生回退。
+
 ### ABI 1.13：Engine 五笔查码
 
 `msime_engine_wubi_codes` 使用 Engine 当前资源和代次中的五笔码表，返回与 `settings_dictionary` 的 `wubi_codes` 操作相同的 JSON。查询只读码表，不取得词库维护租约，Go 设置服务因此可以接管查码而把编辑、导入、快照和同步继续交给 Rust。
@@ -615,7 +619,7 @@ Go 持有跨页共享租约，原语内部也取得共享租约。列表分流�
 设计 2.4 节其余的函数不在 1.20 里，各自以 1.23 起的追加版本发布，这些名字保留：
 
 - G1：`msime_engine_input_reload_resolved`。
-- G2：`msime_engine_input_glide`、`msime_engine_input_smart_punctuation`、`msime_engine_input_english_completions`、`msime_engine_cross_commit_spacing`、`msime_engine_language_cycle`，以及 `MSIME_ENGINE_NINE_KEY_SET_FILTER` 与会话模式 `DISPLAY_PAGE`（`msime_client_set_display_page`，:1040）。
+- G2：`msime_engine_input_smart_punctuation`、`msime_engine_input_english_completions`、`msime_engine_cross_commit_spacing`、`msime_engine_language_cycle`，以及 `MSIME_ENGINE_NINE_KEY_SET_FILTER` 与会话模式 `DISPLAY_PAGE`（`msime_client_set_display_page`，:1040）。
 - G3：`msime_engine_codec_request`、`msime_engine_codec_parse`（在线编解码器，含设计 10.1 问题 10 的账号类协议）。
 - G5：`msime_engine_script_run`（`msime-pack run`）。
 - G8：`msime_engine_dictionary_request`、`msime_engine_dictionary_state_export`、`msime_engine_dictionary_state_merge`、`msime_engine_learning_export`、`msime_engine_learning_merge`、`msime_engine_snapshot_stage`、`msime_engine_snapshot_discard`、`msime_engine_prepare_host`、`msime_engine_gloss_request`、`msime_engine_handwriting`、`msime_engine_convert_chinese`、`msime_engine_hanzi_to_pinyin`、`msime_engine_validate`、`msime_engine_backend_execute`、`msime_engine_release_gloss_caches`，以及 `msime_engine_shuangpin_tables` 的其余 op（按键提示、零声母、九键双拼布局、辅助码表）。

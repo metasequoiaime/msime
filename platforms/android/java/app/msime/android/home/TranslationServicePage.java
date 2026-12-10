@@ -16,6 +16,7 @@ import app.msime.android.TranslationServiceSettingsPolicy;
 import app.msime.android.TranslationServiceSettingsPolicy.Choice;
 import app.msime.android.core.CoreClientCalls;
 import app.msime.android.core.InputViewValuePolicy;
+import app.msime.android.core.CoreClientCalls;
 import java.io.IOException;
 import java.util.function.Function;
 import org.json.JSONException;
@@ -81,8 +82,14 @@ public final class TranslationServicePage extends ReloadingDetailPage {
                 .put("config", new JSONObject().put("enabled", true).put("endpoint", endpoint)
                     .put("api_key", InputViewValuePolicy.text(custom, "api_key")))
                 .put("text", "你好").put("source_language", "zh").put("target_language", "en");
-            buildable = !endpoint.isEmpty()
-                && envelope(NativeClient.customTranslationHttpRequest(probe.toString())) != null;
+            String raw;
+            try {
+                raw = CoreClientCalls.customTranslationHttpRequest(context, probe.toString());
+                if (!CoreClientCalls.isEnvelope(raw)) raw = NativeClient.customTranslationHttpRequest(probe.toString());
+            } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
+                raw = NativeClient.customTranslationHttpRequest(probe.toString());
+            }
+            buildable = !endpoint.isEmpty() && envelope(raw) != null;
         } catch (JSONException | RuntimeException | LinkageError error) {
             // 共享库没加载上或回答读不懂：不显示提示，按凭据不完整处理。
         }

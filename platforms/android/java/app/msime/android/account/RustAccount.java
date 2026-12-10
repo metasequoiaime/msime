@@ -1,7 +1,11 @@
 package app.msime.android;
 
 import android.content.Context;
+import app.msime.android.core.CoreClientCalls;
+import app.msime.android.core.CoreJobClient;
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -18,6 +22,7 @@ public final class RustAccount {
     private static final ActiveRequests CHATS = new ActiveRequests(id -> cancel(id, true));
     /** 进行中的 AI 皮肤生成；退出登录时一起取消。 */
     private static final ActiveRequests SKINS = new ActiveRequests(id -> cancel(id, false));
+    private static final ConcurrentMap<String, CoreJobClient.Call> CORE_CALLS = new ConcurrentHashMap<>();
 
     private RustAccount() {}
 
@@ -108,6 +113,12 @@ public final class RustAccount {
         } catch (JSONException impossible) {
             throw new AccountStore.Failure("community_invalid", 0);
         }
+        try {
+            String raw = CoreClientCalls.community(context, request);
+            if (CoreClientCalls.isEnvelope(raw)) return AccountStore.value(raw);
+        } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
+            // Core 不可用时回退旧宿主。
+        }
         return AccountStore.value(NativeClient.community(request));
     }
 
@@ -139,8 +150,22 @@ public final class RustAccount {
             } catch (JSONException impossible) {
                 throw new AccountStore.Failure("account_invalid", 0);
             }
-            Object value = AccountStore.value(NativeClient.accountChatStream(request,
-                text -> listener.onDelta(new String(text, StandardCharsets.UTF_8))));
+            Object value;
+            CoreJobClient.Call coreCall = new CoreJobClient.Call();
+            call.attachCore(coreCall);
+            try {
+                String raw = CoreJobClient.run(context, "account_chat_stream", request, coreCall,
+                    new CoreJobClient.Listener() {
+                        @Override public void onDelta(String text) { listener.onDelta(text); }
+                        @Override public void onProgress(JSONObject data) {}
+                    });
+                value = AccountStore.value(raw);
+            } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
+                value = AccountStore.value(NativeClient.accountChatStream(request,
+                    text -> listener.onDelta(new String(text, StandardCharsets.UTF_8))));
+            } finally {
+                call.detachCore(coreCall);
+            }
             String content = value instanceof JSONObject reply ? JsonPolicy.strictStringOrEmpty(reply.opt("content")) : "";
             if (content.isEmpty()) throw new AccountStore.Failure("account_unavailable", 0);
             return content;
@@ -183,7 +208,23 @@ public final class RustAccount {
             } catch (JSONException impossible) {
                 throw new AccountStore.Failure("ai_skin_invalid", 0);
             }
-            Object value = AccountStore.value(NativeClient.aiSkinGenerate(request, progress::onProgress));
+            Object value;
+            CoreJobClient.Call coreCall = new CoreJobClient.Call();
+            call.attachCore(coreCall);
+            try {
+                String raw = CoreJobClient.run(context, "ai_skin_generate", request, coreCall,
+                    new CoreJobClient.Listener() {
+                        @Override public void onDelta(String text) {}
+                        @Override public void onProgress(JSONObject data) {
+                            progress.onProgress(data.optInt("completed", 0));
+                        }
+                    });
+                value = AccountStore.value(raw);
+            } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
+                value = AccountStore.value(NativeClient.aiSkinGenerate(request, progress::onProgress));
+            } finally {
+                call.detachCore(coreCall);
+            }
             if (!(value instanceof JSONArray proposals)) throw new AccountStore.Failure("ai_skin_invalid", 0);
             return proposals;
         } finally {
@@ -199,6 +240,11 @@ public final class RustAccount {
     }
 
     private static void cancel(String id, boolean chat) {
+        CoreJobClient.Call core = CORE_CALLS.remove(id);
+        if (core != null) {
+            core.cancel();
+            return;
+        }
         try {
             String request = new JSONObject().put("request_id", id).toString();
             if (chat) NativeClient.accountChatCancel(request);
@@ -215,16 +261,20 @@ public final class RustAccount {
         private String id;
         private boolean chat;
         private boolean cancelled;
+        private CoreJobClient.Call core;
 
         public void cancel() {
             String running;
             boolean isChat;
+            CoreJobClient.Call coreCall;
             synchronized (this) {
                 cancelled = true;
                 running = id;
                 isChat = chat;
+                coreCall = core;
             }
-            if (running != null) RustAccount.cancel(running, isChat);
+            if (coreCall != null) coreCall.cancel();
+            else if (running != null) RustAccount.cancel(running, isChat);
         }
 
         public synchronized boolean cancelled() { return cancelled; }
@@ -238,6 +288,19 @@ public final class RustAccount {
 
         synchronized void detach(String value) {
             if (value.equals(id)) id = null;
+        }
+
+        synchronized void attachCore(CoreJobClient.Call value) {
+            core = value;
+            if (id != null) CORE_CALLS.put(id, value);
+            if (cancelled) value.cancel();
+        }
+
+        synchronized void detachCore(CoreJobClient.Call value) {
+            if (core == value) {
+                core = null;
+                if (id != null) CORE_CALLS.remove(id, value);
+            }
         }
     }
 

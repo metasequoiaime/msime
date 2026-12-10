@@ -149,7 +149,7 @@ final class ImeStyler {
         int month = LocalDate.now(ZoneId.systemDefault()).getMonthValue();
         if (seed != null && theme.equals(seedTheme) && month == seedMonth) return false;
         AppThemePalette.Seed next = AppThemePalette.Seed.fromResolved(
-            AppThemeResolver.resolve(theme, month, false), AppThemeResolver.resolve(theme, month, true));
+            AppThemeResolver.resolve(s, theme, month, false), AppThemeResolver.resolve(s, theme, month, true));
         if (next == null) next = AppThemePalette.Seed.AUTUMN;
         boolean changed = seed == null || !seed.id.equals(next.id) || !seed.season.equals(next.season);
         seedTheme = theme;

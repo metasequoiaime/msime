@@ -8,6 +8,7 @@ import android.content.res.Resources;
 import android.graphics.Bitmap;
 import android.os.Build;
 import android.system.Os;
+import app.msime.android.core.CoreClientCalls;
 import dalvik.system.DexClassLoader;
 import java.io.File;
 import java.lang.reflect.Method;
@@ -28,9 +29,17 @@ public final class OcrRuntime implements AutoCloseable {
     /** 哈希整个模块并初始化识别器，只能在工作线程上调用。 */
     public static synchronized OcrRuntime open(Context context) throws Exception {
         if (AppVersionPolicy.playDistribution()) throw new IllegalStateException("ocr_distribution");
-        JSONObject response = new JSONObject(NativeClient.resourcePackVerify(new JSONObject()
+        String request = new JSONObject()
             .put("state_root", ResourcePacks.stateRoot(context.getFilesDir()).getAbsolutePath())
-            .put("pack", ResourcePacks.OCR_MODULE).toString()));
+            .put("pack", ResourcePacks.OCR_MODULE).toString();
+        String raw;
+        try {
+            raw = CoreClientCalls.resourcePackVerify(context, request);
+            if (!CoreClientCalls.isEnvelope(raw)) raw = NativeClient.resourcePackVerify(request);
+        } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
+            raw = NativeClient.resourcePackVerify(request);
+        }
+        JSONObject response = new JSONObject(raw);
         if (!response.optBoolean("ok")) throw new IllegalStateException("ocr_module_unavailable");
         File apk = new File(response.getJSONObject("value").getString("path"), APK);
         if ((Os.stat(apk.getAbsolutePath()).st_mode & 0222) != 0)

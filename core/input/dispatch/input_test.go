@@ -1,17 +1,40 @@
-package main
+package dispatch
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"testing"
 
 	"msime/core/input"
+	"msime/core/prefs"
 	"msime/core/wire"
 	msimeengine "msime/engine-go"
 )
 
 type wireInputSession struct {
 	closed bool
+}
+
+func TestSmartPunctuationMethodsUseCurrentSessionView(t *testing.T) {
+	preferences, err := json.Marshal(prefs.DefaultPreferences())
+	if err != nil {
+		t.Fatal(err)
+	}
+	host := append([]byte(`{"preferences":`), preferences...)
+	host = append(host, '}')
+	registry := input.NewRegistry(func([]byte) (input.Session, error) { return &wireInputSession{}, nil })
+	core := wire.New(wire.Options{})
+	defer core.Close()
+	Register(core, registry)
+	open, err := core.Call(context.Background(), "input_session_open", append([]byte(`{"host_json":`), append(host, '}')...))
+	if err != nil || string(open) != `{"ok":true,"value":{"session":1}}` {
+		t.Fatalf("open = %s, %v", open, err)
+	}
+	arm, err := core.Call(context.Background(), "input_session_smart_punctuation_arm", []byte(`{"session":1,"request":{"ascii":44,"commit":",","timestamp_ms":10,"editor_generation":1,"auto_closed_pair":false}}`))
+	if err != nil || !bytes.Contains(arm, []byte(`"repeat"`)) || !bytes.Contains(arm, []byte(`"ascii":44`)) {
+		t.Fatalf("arm = %s, %v", arm, err)
+	}
 }
 
 func (s *wireInputSession) Close() error         { s.closed = true; return nil }
@@ -80,17 +103,31 @@ func (*wireInputSession) RerankSettled() (msimeengine.SettledResult, error) {
 
 func TestInputMethodsUseRegistrySessionNumbers(t *testing.T) {
 	var session *wireInputSession
-	registry := input.NewRegistry(func([]byte) (input.Session, error) {
+	tablesSession := &wireInputSession{}
+	registry := input.NewRegistryWithFactories(func([]byte) (input.Session, error) {
 		session = &wireInputSession{}
 		return session, nil
+	}, func(host, tables []byte) (input.Session, error) {
+		if string(host) != `{"api_version":1}` || string(tables) != `{"command_table":[]}` {
+			t.Fatalf("factory received host %s and tables %s", host, tables)
+		}
+		return tablesSession, nil
 	})
 	core := wire.New(wire.Options{})
 	defer core.Close()
-	registerInputMethods(core, registry)
+	Register(core, registry)
 
 	open, err := core.Call(context.Background(), "input_session_open", []byte(`{"host_json":{"api_version":1}}`))
 	if err != nil || string(open) != `{"ok":true,"value":{"session":1}}` {
 		t.Fatalf("open = %s, %v", open, err)
+	}
+	openTables, err := core.Call(context.Background(), "input_session_open", []byte(`{"host_json":{"api_version":1},"tables_json":{"command_table":[]}}`))
+	if err != nil || string(openTables) != `{"ok":true,"value":{"session":2}}` {
+		t.Fatalf("open with tables = %s, %v", openTables, err)
+	}
+	closeTables, err := core.Call(context.Background(), "input_session_close", []byte(`{"session":2}`))
+	if err != nil || string(closeTables) != `{"ok":true,"value":null}` || !tablesSession.closed || session.closed {
+		t.Fatalf("close with tables = %s, %v, closed=%v", closeTables, err, tablesSession.closed)
 	}
 	key, err := core.Call(context.Background(), "input_session_key", []byte(`{"session":1,"event":{"kind":0,"codepoint":110}}`))
 	if err != nil || string(key) != `{"ok":true,"value":{"answer":0,"caret":0,"commit":"","commit_cursor_suffix":"","commit_local_mode":0,"commit_scheme":0,"commit_source":0,"diagnostic":"","efficiency_rank":0,"flags":1,"generation":0,"preedit":"","selected_position":0,"sound_cue":0,"tail_chars":0,"typing_effect":0}}` {
@@ -172,10 +209,19 @@ func TestInputMethodsUseRegistrySessionNumbers(t *testing.T) {
 	if err != nil || string(pending) != `{"ok":true,"value":{"generation":4}}` {
 		t.Fatalf("pending query = %s, %v", pending, err)
 	}
+	aiRequest, err := core.Call(context.Background(), "input_session_ai_request", []byte(`{"session":1,"query":{"ai_eligible":false}}`))
+	if err != nil || string(aiRequest) != `{"ok":true,"value":null}` {
+		t.Fatalf("AI request = %s, %v", aiRequest, err)
+	}
 	applyOnline, err := core.Call(context.Background(), "input_session_apply_online", []byte(`{"session":1,"generation":4,"kind":0,"document":{"op":"resolve"}}`))
 	applyEnvelope, applyParseErr := wire.ParseEnvelope(applyOnline)
 	if err != nil || applyParseErr != nil || !applyEnvelope.OK {
 		t.Fatalf("apply online = %s, %v", applyOnline, err)
+	}
+	applyTranslations, err := core.Call(context.Background(), "input_session_apply_online", []byte(`{"session":1,"generation":4,"kind":2,"document":[{"text":"合成","translation":"synthetic"}]}`))
+	applyTranslationsEnvelope, applyTranslationsParseErr := wire.ParseEnvelope(applyTranslations)
+	if err != nil || applyTranslationsParseErr != nil || !applyTranslationsEnvelope.OK {
+		t.Fatalf("apply translations = %s, %v", applyTranslations, err)
 	}
 	credential, err := core.Call(context.Background(), "input_session_set_ai_credential", []byte(`{"session":1,"token":"synthetic-token"}`))
 	if err != nil || string(credential) != `{"ok":true,"value":null}` {

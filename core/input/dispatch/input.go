@@ -1,11 +1,15 @@
-package main
+// Package dispatch 注册桌面和 Android 共用的输入会话 RPC。
+package dispatch
 
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 
 	"msime/core/base/sjson"
 	"msime/core/input"
+	"msime/core/prefs"
+	"msime/core/providers/ai"
 	"msime/core/svc"
 	"msime/core/wire"
 	msimeengine "msime/engine-go"
@@ -78,7 +82,56 @@ type inputSettledPollRequest struct {
 	Accept  bool   `json:"accept"`
 }
 
-func registerInputMethods(core *wire.Core, registry *input.Registry) {
+type inputAIRequestRequest struct {
+	sjson.DenyUnknownFields
+	Session uint64          `json:"session"`
+	Query   json.RawMessage `json:"query"`
+}
+
+type inputHostDocument struct {
+	Preferences json.RawMessage `json:"preferences"`
+}
+
+type inputPreferencesSource struct {
+	sjson.DenyUnknownFields
+	Dir string          `json:"dir"`
+	Doc json.RawMessage `json:"doc"`
+}
+
+type inputPreferencesDocument struct {
+	Preferences json.RawMessage `json:"preferences"`
+}
+
+type inputOnlineQuery struct {
+	Mode           string         `json:"mode"`
+	AIContext      string         `json:"ai_context"`
+	QueryText      string         `json:"query_text"`
+	PinyinSegments []string       `json:"pinyin_segments"`
+	AIEligible     bool           `json:"ai_eligible"`
+	AIAssistant    *inputAIConfig `json:"ai_assistant"`
+}
+
+type inputAIConfig struct {
+	Enabled        bool   `json:"enabled"`
+	Provider       string `json:"provider"`
+	Model          string `json:"model"`
+	Endpoint       string `json:"endpoint"`
+	CandidateLimit uint8  `json:"candidate_limit"`
+	Thinking       string `json:"thinking"`
+	PromptID       string `json:"prompt_id"`
+	PromptCustom1  string `json:"prompt_custom_1"`
+	PromptCustom2  string `json:"prompt_custom_2"`
+	PromptCustom3  string `json:"prompt_custom_3"`
+}
+
+type smartPunctuationRequest struct {
+	sjson.DenyUnknownFields
+	Session uint64          `json:"session"`
+	Request json.RawMessage `json:"request"`
+}
+
+// Register 把输入会话的 wire 契约接到同一注册表。
+func Register(core *wire.Core, registry *input.Registry) {
 	core.OnClose(func() { _ = registry.CloseAll() })
 	core.Handle(wire.Method{Name: "input_session_open", Args: []wire.Arg{{Name: "host_json", Enc: wire.EncJSON}, {Name: "tables_json", Enc: wire.EncJSON}}}, func(_ context.Context, params json.RawMessage) (any, error) {
 		if len(params) > inputSessionRequestLimit {
@@ -219,7 +272,48 @@ func registerInputMethods(core *wire.Core, registry *input.Registry) {
 		if err != nil {
 			return nil, wire.Fail("input_error", map[string]any{"detail": err.Error()})
 		}
-		return query, nil
+		return inputAddAIConfig(registry, request.Session, query), nil
+	})
+	core.Handle(wire.Method{Name: "input_session_ai_request"}, func(_ context.Context, params json.RawMessage) (any, error) {
+		var request inputAIRequestRequest
+		if sjson.Unmarshal(params, &request) != nil || request.Session == 0 || len(request.Query) == 0 {
+			return nil, wire.Fail("input_invalid", nil)
+		}
+		descriptor, failure := inputAIRequest(registry, request.Session, request.Query)
+		if failure != "" {
+			return nil, wire.Fail("input_error", map[string]any{"detail": failure})
+		}
+		return descriptor, nil
+	})
+	core.Handle(wire.Method{Name: "input_session_smart_punctuation_arm"}, func(_ context.Context, params json.RawMessage) (any, error) {
+		var request smartPunctuationRequest
+		if sjson.Unmarshal(params, &request) != nil || request.Session == 0 || len(request.Request) == 0 {
+			return nil, wire.Fail("input_invalid", nil)
+		}
+		preferences, err := inputPreferences(registry, request.Session)
+		if err != nil {
+			return nil, wire.Fail("input_error", map[string]any{"detail": err.Error()})
+		}
+		answer, err := registry.SmartPunctuationArm(request.Session, request.Request, smartPunctuationSettings(preferences))
+		if err != nil {
+			return nil, wire.Fail("input_error", map[string]any{"detail": err.Error()})
+		}
+		return answer, nil
+	})
+	core.Handle(wire.Method{Name: "input_session_smart_punctuation_decide"}, func(_ context.Context, params json.RawMessage) (any, error) {
+		var request smartPunctuationRequest
+		if sjson.Unmarshal(params, &request) != nil || request.Session == 0 || len(request.Request) == 0 {
+			return nil, wire.Fail("input_invalid", nil)
+		}
+		preferences, err := inputPreferences(registry, request.Session)
+		if err != nil {
+			return nil, wire.Fail("input_error", map[string]any{"detail": err.Error()})
+		}
+		answer, err := registry.SmartPunctuationDecide(request.Session, request.Request, smartPunctuationSettings(preferences))
+		if err != nil {
+			return nil, wire.Fail("input_error", map[string]any{"detail": err.Error()})
+		}
+		return answer, nil
 	})
 	core.Handle(wire.Method{Name: "input_session_apply_online"}, func(_ context.Context, params json.RawMessage) (any, error) {
 		var request inputOnlineApplyRequest
@@ -361,6 +455,17 @@ func registerInputMethods(core *wire.Core, registry *input.Registry) {
 		}
 		return inputResult(result), nil
 	})
+	core.Handle(wire.Method{Name: "input_session_glide", Shape: wire.ShapeMulti, Args: []wire.Arg{{Name: "session", Enc: wire.EncU64}, {Name: "request", Enc: wire.EncJSON}}}, func(_ context.Context, params json.RawMessage) (any, error) {
+		args, err := svc.DecodeRow(wire.ShapeMulti, []svc.RowArg{{Name: "session", Kind: svc.KindU64}, {Name: "request", Kind: svc.KindJSON}}, params)
+		if err != nil {
+			return nil, wire.InvalidParams("input_session_glide", err.Error())
+		}
+		result, err := registry.Glide(args[0].(uint64), args[1].([]byte))
+		if err != nil {
+			return nil, wire.Fail("input_error", map[string]any{"detail": err.Error()})
+		}
+		return inputResult(result), nil
+	})
 	core.Handle(wire.Method{Name: "input_session_typing_effect", Shape: wire.ShapeMulti, Args: []wire.Arg{{Name: "session", Enc: wire.EncU64}, {Name: "event", Enc: wire.EncU64}}}, func(_ context.Context, params json.RawMessage) (any, error) {
 		args, err := svc.DecodeRow(wire.ShapeMulti, []svc.RowArg{{Name: "session", Kind: svc.KindU64}, {Name: "event", Kind: svc.KindU32}}, params)
 		if err != nil {
@@ -393,6 +498,117 @@ func registerInputMethods(core *wire.Core, registry *input.Registry) {
 		}
 		return nil, nil
 	})
+}
+
+func smartPunctuationSettings(preferences prefs.Preferences) input.SmartPunctuationSettings {
+	return input.SmartPunctuationSettings{
+		Enabled:             preferences.SmartPunctuation,
+		RepeatEnabled:       preferences.SmartPunctuationRepeat,
+		SpaceConvertEnabled: preferences.SmartPunctuationSpaceConvert,
+		CommaBackslash:      preferences.EnumerationCommaBackslash,
+		CommaSlash:          preferences.EnumerationCommaSlash,
+	}
+}
+
+func inputAddAIConfig(registry *input.Registry, session uint64, raw json.RawMessage) json.RawMessage {
+	if len(raw) == 0 || string(raw) == "null" {
+		return raw
+	}
+	var query map[string]json.RawMessage
+	if json.Unmarshal(raw, &query) != nil {
+		return raw
+	}
+	var eligible bool
+	if value, ok := query["ai_eligible"]; !ok || json.Unmarshal(value, &eligible) != nil || !eligible {
+		return raw
+	}
+	preferences, err := inputPreferences(registry, session)
+	if err != nil || !preferences.AiAssistant.Enabled {
+		return raw
+	}
+	config := inputAIConfigFrom(preferences.AiAssistant)
+	encoded, err := json.Marshal(config)
+	if err != nil {
+		return raw
+	}
+	query["ai_assistant"] = encoded
+	encoded, err = json.Marshal(query)
+	if err != nil {
+		return raw
+	}
+	return encoded
+}
+
+func inputAIRequest(registry *input.Registry, session uint64, raw json.RawMessage) (any, string) {
+	var query inputOnlineQuery
+	if json.Unmarshal(raw, &query) != nil {
+		return nil, "invalid AI query document"
+	}
+	if !query.AIEligible || query.AIAssistant == nil || !query.AIAssistant.Enabled {
+		return nil, ""
+	}
+	preferences, err := inputPreferences(registry, session)
+	if err != nil {
+		return nil, "input session preferences unavailable"
+	}
+	config := preferences.AiAssistant
+	if !inputAIConfigMatches(query.AIAssistant, config) {
+		return nil, "AI provider configuration is stale"
+	}
+	inputText := ""
+	if query.Mode == "english" {
+		inputText = query.QueryText
+	}
+	descriptor, failure := ai.BuildHTTPDescriptor(config, ai.SuggestionRequest{
+		Mode: query.Mode, Input: inputText, SegmentedPinyin: query.PinyinSegments,
+		Context: query.AIContext, CandidateLimit: config.CandidateLimit,
+	})
+	return descriptor, failure
+}
+
+func inputPreferences(registry *input.Registry, session uint64) (prefs.Preferences, error) {
+	host, err := registry.HostJSON(session)
+	if err != nil {
+		return prefs.Preferences{}, err
+	}
+	var document inputHostDocument
+	if sjson.Unmarshal(host, &document) != nil {
+		return prefs.Preferences{}, fmt.Errorf("invalid input host document")
+	}
+	var source inputPreferencesSource
+	if sjson.Unmarshal(document.Preferences, &source) == nil && source.Dir != "" {
+		runtime, loadErr := prefs.NewPreferencesStore(source.Dir).LoadForRuntimeWithoutWriting()
+		if loadErr != nil {
+			return prefs.Preferences{}, loadErr
+		}
+		return runtime.Snapshot.Preferences, nil
+	}
+	if len(source.Doc) != 0 {
+		var snapshot inputPreferencesDocument
+		if sjson.Unmarshal(source.Doc, &snapshot) == nil {
+			var direct prefs.Preferences
+			if err := sjson.Unmarshal(snapshot.Preferences, &direct); err == nil {
+				return direct, nil
+			}
+		}
+	}
+	var direct prefs.Preferences
+	if err := sjson.Unmarshal(document.Preferences, &direct); err != nil {
+		return prefs.Preferences{}, err
+	}
+	return direct, nil
+}
+
+func inputAIConfigFrom(config prefs.AiAssistantPreferences) inputAIConfig {
+	return inputAIConfig{Enabled: config.Enabled, Provider: config.Provider, Model: config.Model,
+		Endpoint: config.Endpoint, CandidateLimit: config.CandidateLimit, Thinking: config.Thinking,
+		PromptID: config.PromptID, PromptCustom1: config.PromptCustom1, PromptCustom2: config.PromptCustom2,
+		PromptCustom3: config.PromptCustom3}
+}
+
+func inputAIConfigMatches(value *inputAIConfig, config prefs.AiAssistantPreferences) bool {
+	want := inputAIConfigFrom(config)
+	return *value == want
 }
 
 func inputKey(event inputKeyEvent) msimeengine.KeyEvent {

@@ -4,6 +4,7 @@ import android.content.Context;
 import android.os.Build;
 import app.msime.android.policy.DictionarySyncPolicy;
 import app.msime.android.policy.HostOptionsPolicy;
+import app.msime.android.core.CoreClientCalls;
 import java.io.File;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -42,23 +43,27 @@ public final class DictionaryWebDavSync {
     private final String options;
     private final String directory;
     private final String deviceName;
+    private final Context context;
 
-    private DictionaryWebDavSync(String options, String directory, String deviceName) {
+    private DictionaryWebDavSync(String options, String directory, String deviceName, Context context) {
         this.options = options;
         this.directory = directory;
         this.deviceName = deviceName;
+        this.context = context;
     }
 
     /** 按本应用的 runtime-options.json 和 noBackupFilesDir 打开；首次设置之前（还没有 runtime-options.json）不可能配置过网盘，抛出 `dictionary_sync_not_configured`。读文件，要在工作线程上调用。 */
     public static DictionaryWebDavSync open(Context context) throws Failure {
-        return open(HostOptionsPolicy.readRuntimeOptions(context.getFilesDir()), directory(context),
-            CloudClipboardE2e.deviceName(Build.MANUFACTURER, Build.MODEL));
+        String options = HostOptionsPolicy.readRuntimeOptions(context.getFilesDir());
+        if (options == null || options.isEmpty()) throw new Failure(DictionarySyncPolicy.CODE_NOT_CONFIGURED);
+        return new DictionaryWebDavSync(options, directory(context),
+            CloudClipboardE2e.deviceName(Build.MANUFACTURER, Build.MODEL), context.getApplicationContext());
     }
 
     /** 同上，HostOptions、目录和设备名由调用方给出；设备冒烟（另一个包）用临时目录经它跑这一层。 */
     public static DictionaryWebDavSync open(String options, String directory, String deviceName) throws Failure {
         if (options == null || options.isEmpty()) throw new Failure(DictionarySyncPolicy.CODE_NOT_CONFIGURED);
-        return new DictionaryWebDavSync(options, directory, deviceName);
+        return new DictionaryWebDavSync(options, directory, deviceName, null);
     }
 
     /** 本机同步状态和词库密钥串的目录：`noBackupFilesDir/dictionary-sync`，由 Rust 第一次用到时建成只有本应用能进。 */
@@ -163,7 +168,19 @@ public final class DictionaryWebDavSync {
                 .put("directory", directory)
                 .put("action", action);
             if (deviceName != null && !deviceName.isEmpty()) request.put("device_name", deviceName);
-            response = NativeClient.dictionarySync(request.toString());
+            if (context == null) response = NativeClient.dictionarySync(request.toString());
+            else {
+                response = CoreClientCalls.call(context, "dictionary_sync", request.toString());
+                if (!CoreClientCalls.isEnvelope(response)) response = NativeClient.dictionarySync(request.toString());
+            }
+        } catch (java.io.IOException unavailable) {
+            try {
+                response = NativeClient.dictionarySync(new JSONObject()
+                    .put("options", new JSONObject(options)).put("directory", directory)
+                    .put("action", action).toString());
+            } catch (JSONException | RuntimeException | LinkageError malformed) {
+                throw new Failure("invalid_response");
+            }
         } catch (JSONException | IllegalArgumentException malformed) {
             throw new Failure(DictionarySyncPolicy.CODE_INVALID);
         } catch (RuntimeException | LinkageError unavailable) {
