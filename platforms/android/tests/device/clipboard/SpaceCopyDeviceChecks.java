@@ -39,6 +39,7 @@ final class SpaceCopyDeviceChecks {
         test.restartIme();
         open("--ez password true --ez empty true --es expected-paste " + SENTINEL);
         seed();
+        test.tap(test.described("更多"));
         test.tap(test.described("剪贴板").and(AccessibilityNodeInfo::isEnabled));
         test.await(test.described("粘贴当前剪贴板"));
         test.await(test.described("开启剪贴板历史"));
