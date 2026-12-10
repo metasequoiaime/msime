@@ -271,6 +271,7 @@ pub struct QuanpinDictionary {
     /// octagram `.gram` 语法模型；路径由 `set_sentence_association` 给定、经
     /// `GramDb::shared` 进程内共享，缺失或非法时为 `None` 退回无搭配打分。
     collocation_db: Option<Arc<crate::lattice::octagram::GramDb>>,
+    sentence_fuzzy: FuzzyPinyinOptions,
     sentence_alternatives: bool,
     /// 每条切分至少解出几条整句读法，0 为默认的 [`SENTENCE_PATHS`]；宿主挂了逐键打分器时由 runtime 经 `QueryRequest::sentence_pool` 给出。
     sentence_pool: usize,
@@ -337,6 +338,7 @@ impl QuanpinDictionary {
             beam_model_owner: None,
             beam_model_segments: Vec::new(),
             collocation_db: None,
+            sentence_fuzzy: FuzzyPinyinOptions::default(),
             sentence_alternatives: false,
             sentence_pool: 0,
             sentence_association: SentenceAssociationOptions::default(),
@@ -359,6 +361,7 @@ impl QuanpinDictionary {
         autocorrect_types: u32,
         fuzzy: FuzzyPinyinOptions,
     ) -> Vec<WordItem> {
+        self.set_sentence_fuzzy(fuzzy);
         let mut result = self.query_exact(raw, segmentation, autocorrect_types);
         if fuzzy.rules != 0 && !raw.is_empty() {
             // Fuzzy rows are merged here, not in `query_exact`, so the ordinary cache slots stay free of preference-specific rows. The split is of the request's own segmentation, not the normalised one, so a typed `lue` expands under `lue` (quanpin.md §6).
@@ -410,6 +413,7 @@ impl QuanpinDictionary {
             rows.retain(|row| keep(row, false));
             return rows;
         }
+        self.set_sentence_fuzzy(fuzzy);
         let mut result =
             self.query_exact_projected(raw, segmentation, 0, ColdRows::Borrow, |rows, cached| {
                 match rows {
@@ -792,6 +796,15 @@ impl QuanpinDictionary {
             return Err(EngineError::invalid(ENTRY_REJECTED));
         }
         self.insert_new_word(&join_segments(&segments), word)
+    }
+
+    fn set_sentence_fuzzy(&mut self, fuzzy: FuzzyPinyinOptions) {
+        if self.sentence_fuzzy != fuzzy {
+            self.sentence_fuzzy = fuzzy;
+            self.series_cache.clear();
+            self.sentence_decode_cache.clear();
+            self.beam_prefixes.clear();
+        }
     }
 
     /// A change clears the row and series caches.
@@ -1517,7 +1530,17 @@ impl QuanpinDictionary {
             )
         } else {
             let span_count = lattice_span_count(segments.len(), options.max_phrase_syllables);
-            let decoded = if span_count <= LATTICE_SPAN_CACHE_CAPACITY {
+            let fuzzy = self.sentence_fuzzy;
+            let expand = fuzzy.rules != 0
+                && segments
+                    .iter()
+                    .any(|part| fuzzy_variant_count(part, fuzzy) > 1)
+                // A complete fuzzy dictionary word already occupies the
+                // whole-input slot. Keep the stand-in sentence path on the
+                // literal lattice so the existing exact-before-sentence
+                // ordering remains intact.
+                && !crate::lattice::fuzzy::has_whole_word(database, segments, fuzzy);
+            let decoded = if !expand && span_count <= LATTICE_SPAN_CACHE_CAPACITY {
                 warm_lattice_span_cache(
                     database,
                     &mut self.lattice_span_cache,
@@ -1544,8 +1567,15 @@ impl QuanpinDictionary {
                 )
             } else {
                 let lattice_spans = &mut self.lattice_span_cache;
-                let mut lookup = |span: &[String]| {
+                let mut exact = |span: &[String]| {
                     cached_lattice_span(database, lattice_spans, span, span_limit)
+                };
+                let mut lookup = |span: &[String]| {
+                    if expand && has_only_complete_pinyin_segments(span) {
+                        crate::lattice::fuzzy::lookup(&mut exact, span, span_limit, fuzzy)
+                    } else {
+                        exact(span)
+                    }
                 };
                 let mut resume = BeamResume {
                     syllables: segments,
@@ -1581,6 +1611,13 @@ impl QuanpinDictionary {
                 )
             })
         };
+
+        if self.sentence_fuzzy.rules != 0 {
+            for row in result.iter_mut().filter(|row| row.sentence_association) {
+                row.fuzzy =
+                    !crate::lattice::fuzzy::follows_typed_reading(&row.canonical_pinyin, segments);
+            }
+        }
 
         // A sentence that reads one or more syllables as a typo of another. It leads only when it beats the literal sentence by the lead margin per typo, sits right behind the first sentence row when it beats it by the second-seat margin, and otherwise follows the whole-sentence rows, so a weaker correction is offered without displacing what was typed.
         let Some(typo) = typo else {
@@ -2576,3 +2613,7 @@ mod online_cache_update_tests;
 #[cfg(test)]
 #[path = "dictionary/online_beam_context_tests.rs"]
 mod online_beam_context_tests;
+
+#[cfg(test)]
+#[path = "dictionary/fuzzy_sentence_tests.rs"]
+mod fuzzy_sentence_tests;
