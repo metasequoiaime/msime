@@ -9905,7 +9905,7 @@ public final class MSIMEInputService extends InputMethodService {
         try {
             JSONObject request = new JSONObject().put("candidate", text).put("gloss", translation == null ? "" : translation);
             String raw = CoreClientCalls.readAloudText(this, request.toString());
-            if (CoreClientCalls.isEnvelope(raw) && new JSONObject(raw).optBoolean("ok")) {
+            if (CoreClientCalls.isEnvelope(raw)) {
                 JSONObject value = new JSONObject(raw);
                 if (value.optBoolean("ok")) spoken = value.isNull("value") ? null : value.optString("value", null);
             } else {
@@ -9943,10 +9943,12 @@ public final class MSIMEInputService extends InputMethodService {
                     JSONObject request = new JSONObject().put("directory", directory)
                         .put("candidate", text).put("gloss", translation).put("pronunciation", reading);
                     answer = CoreClientCalls.personalWordbookAdd(this, request.toString());
-                    if (CoreClientCalls.isEnvelope(answer) && new JSONObject(answer).optBoolean("ok")) {
+                    if (CoreClientCalls.isEnvelope(answer)) {
                         JSONObject envelope = new JSONObject(answer);
-                        JSONObject value = envelope.optJSONObject("value");
-                        answer = value == null ? null : value.optString("notice", null);
+                        if (envelope.optBoolean("ok")) {
+                            JSONObject value = envelope.optJSONObject("value");
+                            answer = value == null ? null : value.optString("notice", null);
+                        } else answer = null;
                     } else {
                         answer = NativeClient.personalWordbookAdd(directory, text, translation, reading);
                     }
