@@ -16,14 +16,35 @@ flags=()
 [[ "${PRERELEASE:-false}" == true ]] && flags+=(--prerelease)
 [[ "${RELEASE_LATEST:-}" == false ]] && flags+=(--latest=false)
 
-# The commit the tag names, through an annotated tag object if there is one; empty when the tag is not on the remote yet.
-tagged=$(gh api "repos/{owner}/{repo}/commits/$tag" --jq .sha 2>/dev/null || true)
-if [[ -n "$tagged" && "$tagged" != "$target" ]]; then
+# 读取 tag 指向的提交，附注 tag 优先使用解引用后的提交。
+# 从检出的远端 ref 读取，不调用 commits API：API 失败时可能把 JSON 错误正文
+# 写到标准输出，而那不是提交 SHA。
+listed=$(git ls-remote --tags origin "refs/tags/$tag" "refs/tags/$tag^{}")
+tagged=$(awk -v ref="refs/tags/$tag" '$2 == ref "^{}" { peeled = $1 } $2 == ref { plain = $1 } END { print (peeled != "" ? peeled : plain) }' <<< "$listed")
+if [[ -z "$tagged" ]]; then
+  echo "Tag $tag was not found on origin; refusing to publish without the immutable tag" >&2
+  exit 1
+fi
+if [[ "$tagged" != "$target" ]]; then
   echo "Tag $tag points at $tagged, not at $target; a release is published on the commit its tag names and the tag is never moved" >&2
   exit 1
 fi
 
-if ! gh release view "$tag" >/dev/null 2>&1; then
+release_response=""
+if release_response=$(gh api --include "repos/{owner}/{repo}/releases/tags/$tag" 2>&1); then
+  release_exists=true
+else
+  release_status=$?
+  release_code=$(sed -nE 's#^HTTP/[^ ]+[[:space:]]+([0-9]{3}).*#\1#p' <<< "$release_response" | tail -n 1)
+  if [[ "$release_code" == 404 ]]; then
+    release_exists=false
+  else
+    printf '%s\n' "$release_response" >&2
+    exit "$release_status"
+  fi
+fi
+
+if [[ "$release_exists" == false ]]; then
   gh release create "$tag" "$@" --target "$target" --title "$title" --notes-file "$notes" ${flags[@]+"${flags[@]}"}
   exit 0
 fi
