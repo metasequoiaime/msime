@@ -173,6 +173,10 @@ public final class CoreClientCalls {
         return call(context, "telemetry_record_crash", request == null ? "null" : request);
     }
 
+    public static String diagnosticBundle(Context context, String request) throws IOException {
+        return call(context, "diagnostic_bundle", request == null ? "null" : request);
+    }
+
     public static String voiceHotwords(Context context, String request) throws IOException {
         return call(context, "voice_hotwords", request == null ? "null" : request);
     }

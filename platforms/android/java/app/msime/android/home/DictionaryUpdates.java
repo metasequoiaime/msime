@@ -2,6 +2,7 @@ package app.msime.android.home;
 
 import android.content.Context;
 import app.msime.android.NativeClient;
+import app.msime.android.core.CoreClientCalls;
 import app.msime.android.policy.HostOptionsPolicy;
 import org.json.JSONObject;
 
@@ -15,8 +16,16 @@ final class DictionaryUpdates {
             if (options.isEmpty()) return null;
             JSONObject action = new JSONObject().put("operation", "updates").put("command", command);
             if (enabled != null) action.put("enabled", enabled);
-            JSONObject reply = new JSONObject(NativeClient.personalDictionaryRequest(new JSONObject()
-                .put("options", new JSONObject(options)).put("action", action).toString()));
+            String request = new JSONObject().put("options", new JSONObject(options))
+                .put("action", action).toString();
+            String raw;
+            try {
+                raw = CoreClientCalls.personalDictionaryRequest(context, request);
+                if (!CoreClientCalls.isEnvelope(raw)) raw = NativeClient.personalDictionaryRequest(request);
+            } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
+                raw = NativeClient.personalDictionaryRequest(request);
+            }
+            JSONObject reply = new JSONObject(raw);
             return reply.optBoolean("ok") ? reply.optJSONObject("value") : null;
         } catch (Exception | LinkageError error) {
             return null;

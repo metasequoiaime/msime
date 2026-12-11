@@ -777,7 +777,14 @@ public final class DeveloperPage extends ReloadingDetailPage {
         if (request == null) return null;
         try {
             request.put("destination", destination.getAbsolutePath());
-            JSONObject value = envelopeValue(NativeClient.diagnosticBundle(request.toString()));
+            String raw;
+            try {
+                raw = CoreClientCalls.diagnosticBundle(context, request.toString());
+                if (!CoreClientCalls.isEnvelope(raw)) raw = NativeClient.diagnosticBundle(request.toString());
+            } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
+                raw = NativeClient.diagnosticBundle(request.toString());
+            }
+            JSONObject value = envelopeValue(raw);
             if (value == null) return null;
             String path = value.optString("path", destination.getAbsolutePath());
             return new File(path).isFile() ? path : null;

@@ -159,6 +159,9 @@ Android 阿里云翻译设置页的目录、字段校验和选路在带 `Context
 英文补全和纠错查询也复用 Core service 的 `english_completions_request`。Android 继续由宿主提供资源目录与前缀，Go service 调用已注入的 Engine 查询接口，Core 失败时回退原 JNI。
 
 桌面 daemon 和 Android 的 cgo 服务都经 `core/input/dispatch` 注册 RPC，参数解码和返回信封由同一组测试覆盖。Rust 引擎仍执行底层组字和数据库访问。Android 产品的 HostOptions 转换、会话应答投影和设备上的编辑器交互需要各自的行为验收。
+Android 开发者页导出诊断包优先复用 `diagnostic_bundle` Go service，诊断目录扫描、脱敏和 zip 写入仍由共享服务完成，Android 只负责目标路径和文件存在性检查，Core 连接失败时回退 JNI。
+
+Android 词库更新页的检查、下载和状态动作在带 `Context` 的路径上优先复用 `personal_dictionary_request` Go service，更新状态展示和宿主排期保持不变，Core 连接失败时回退 JNI。
 
 Android 键盘和翻译设置页的 AI 候选翻译选路在带 `Context` 的路径上优先使用 `ai_endpoint_check`，无上下文的 JVM 与兼容入口继续使用原策略。
 
