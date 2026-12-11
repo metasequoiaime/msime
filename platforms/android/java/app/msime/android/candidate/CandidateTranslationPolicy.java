@@ -1,5 +1,6 @@
 package app.msime.android;
 
+import android.content.Context;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
@@ -186,6 +187,30 @@ public final class CandidateTranslationPolicy {
         String token = credentialTrimmed(aiToken);
         return !provider.isEmpty() && !endpoint.isEmpty() && !model.isEmpty()
                 && usableCredential(token) && AiEndpointPolicy.allowed(endpoint)
+            ? CandidateTranslationRoute.ai(provider, endpoint, model, token)
+            : CandidateTranslationRoute.NONE;
+    }
+
+    /** 与 {@link #route} 相同，但由 Android 宿主把 AI 地址校验交给 Go Core。 */
+    public static CandidateTranslationRoute route(Context context, boolean candidateTranslations,
+            boolean translationAccount, boolean niutransEnabled, String niutransAppId, String niutransApiKey,
+            boolean customEnabled, String customEndpoint, String customApiKey,
+            boolean tencentEnabled, String tencentSecretId, String tencentSecretKey, String tencentRegion,
+            boolean translationAi, String aiProvider, String aiEndpoint, String aiModel, String aiToken) {
+        CandidateTranslationRoute existing = route(candidateTranslations, translationAccount,
+            niutransEnabled, niutransAppId, niutransApiKey, customEnabled, customEndpoint, customApiKey,
+            tencentEnabled, tencentSecretId, tencentSecretKey, tencentRegion);
+        if (existing.provider() != CandidateTranslationRoute.Provider.NONE || !candidateTranslations
+                || !translationAi || niutransEnabled || customEnabled || tencentEnabled)
+            return existing;
+        String provider = credentialTrimmed(aiProvider);
+        String endpoint = credentialTrimmed(aiEndpoint);
+        String model = credentialTrimmed(aiModel);
+        String token = credentialTrimmed(aiToken);
+        boolean allowed = context == null ? AiEndpointPolicy.allowed(endpoint)
+            : AiEndpointPolicy.allowed(context, endpoint);
+        return !provider.isEmpty() && !endpoint.isEmpty() && !model.isEmpty()
+                && usableCredential(token) && allowed
             ? CandidateTranslationRoute.ai(provider, endpoint, model, token)
             : CandidateTranslationRoute.NONE;
     }

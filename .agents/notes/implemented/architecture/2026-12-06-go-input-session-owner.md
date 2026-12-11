@@ -159,3 +159,7 @@ Android 阿里云翻译设置页的目录、字段校验和选路在带 `Context
 英文补全和纠错查询也复用 Core service 的 `english_completions_request`。Android 继续由宿主提供资源目录与前缀，Go service 调用已注入的 Engine 查询接口，Core 失败时回退原 JNI。
 
 桌面 daemon 和 Android 的 cgo 服务都经 `core/input/dispatch` 注册 RPC，参数解码和返回信封由同一组测试覆盖。Rust 引擎仍执行底层组字和数据库访问。Android 产品的 HostOptions 转换、会话应答投影和设备上的编辑器交互需要各自的行为验收。
+
+Android 键盘和翻译设置页的 AI 候选翻译选路在带 `Context` 的路径上优先使用 `ai_endpoint_check`，无上下文的 JVM 与兼容入口继续使用原策略。
+
+Android 在线候选的实际传输校验也在键盘带 `Context` 的路径上复用 `ai_endpoint_check`，避免描述器执行阶段再次直接调用 JNI；无上下文的传输测试入口保持原策略。

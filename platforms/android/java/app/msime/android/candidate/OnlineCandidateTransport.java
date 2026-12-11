@@ -1,5 +1,6 @@
 package app.msime.android;
 
+import android.content.Context;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -32,6 +33,10 @@ public final class OnlineCandidateTransport {
 
     /** 执行共享云候选描述符；命中本机缓存时直接交回响应，不建立连接。 */
     public static String cloud(JSONObject descriptor) {
+        return cloud(null, descriptor);
+    }
+
+    public static String cloud(Context context, JSONObject descriptor) {
         if (descriptor == null) return null;
         String cached = JsonPolicy.strictString(descriptor.opt("cached_response"));
         if (cached != null) return OnlineCandidatePolicy.acceptsCloudBody(cached) ? cached : null;
@@ -45,8 +50,8 @@ public final class OnlineCandidateTransport {
         ScheduledFuture<?> watchdog = null;
         try {
             String rawUrl = JsonPolicy.strictString(descriptor.opt("url"));
-            if (!OnlineCandidatePolicy.validAiURL(rawUrl)) return null;
-            URL target = AiEndpointPolicy.uri(rawUrl).toURL();
+            if (!OnlineCandidatePolicy.validAiURL(context, rawUrl)) return null;
+            URL target = (context == null ? AiEndpointPolicy.uri(rawUrl) : AiEndpointPolicy.uri(context, rawUrl)).toURL();
             String method = descriptor.optString("method", "");
             if (!"GET".equals(method) && !"POST".equals(method)) return null;
             connection = (HttpURLConnection) AiEndpointPolicy.open(target);
@@ -82,11 +87,15 @@ public final class OnlineCandidateTransport {
 
     /** POST the descriptor the session built. Returns null when the provider is unusable. */
     public static String ai(JSONObject descriptor) {
+        return ai(null, descriptor);
+    }
+
+    public static String ai(Context context, JSONObject descriptor) {
         HttpURLConnection connection = null;
         try {
             String rawUrl = JsonPolicy.strictString(descriptor.opt("url"));
-            if (!OnlineCandidatePolicy.validAiURL(rawUrl)) return null;
-            URL target = AiEndpointPolicy.uri(rawUrl).toURL();
+            if (!OnlineCandidatePolicy.validAiURL(context, rawUrl)) return null;
+            URL target = (context == null ? AiEndpointPolicy.uri(rawUrl) : AiEndpointPolicy.uri(context, rawUrl)).toURL();
             byte[] payload = TextPolicy.utf8Bytes(descriptor.getJSONObject("body").toString());
             connection = (HttpURLConnection) AiEndpointPolicy.open(target);
             HttpConnectionPolicy.rejectRedirects(connection);

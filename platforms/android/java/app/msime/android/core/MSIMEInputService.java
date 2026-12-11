@@ -3433,7 +3433,7 @@ public final class MSIMEInputService extends InputMethodService {
         boolean nextEnabled = preferences == null
             || preferences.optBoolean("candidate_translations", true);
         boolean nextAccount = candidateTranslationAccountFrom(preferences);
-        CandidateTranslationRoute nextRoute = candidateTranslationRouteFrom(preferences);
+        CandidateTranslationRoute nextRoute = candidateTranslationRouteFrom(this, preferences);
         java.util.List<String> nextTargets = translationTargetsFrom(preferences);
         CandidateTranslationPolicy.Scope nextScope = translationScopeFrom(preferences);
         // 换范围不清缓存（问过的词照样有效），只让离线释义按新的一代重新交给共享层。
@@ -3459,6 +3459,10 @@ public final class MSIMEInputService extends InputMethodService {
 
     /** 候选翻译的路由，规则在 {@link CandidateTranslationPolicy#route}；没有偏好时什么都不发。腾讯缺 `enabled` 时按共享层的默认值算开着，但没有凭据照样选不中。「翻译服务」设置页也用它判断 AI 辅助的配置能不能用，与键盘读同一份规则。 */
     public static CandidateTranslationRoute candidateTranslationRouteFrom(JSONObject preferences) {
+        return candidateTranslationRouteFrom(null, preferences);
+    }
+
+    public static CandidateTranslationRoute candidateTranslationRouteFrom(Context context, JSONObject preferences) {
         if (preferences == null) return CandidateTranslationRoute.NONE;
         JSONObject aliyun = preferences.optJSONObject("aliyun_translation");
         if (AliyunTranslationPolicy.enabled(aliyun))
@@ -3468,13 +3472,14 @@ public final class MSIMEInputService extends InputMethodService {
         JSONObject tencent = preferences.optJSONObject("tencent_tmt");
         JSONObject ai = preferences.optJSONObject("ai_assistant");
         String aiEndpoint = translationProviderText(ai, "endpoint");
-        String aiOrigin = AiEndpointPolicy.credentialOrigin(aiEndpoint);
+        String aiOrigin = context == null ? AiEndpointPolicy.credentialOrigin(aiEndpoint)
+            : AiEndpointPolicy.credentialOrigin(context, aiEndpoint);
         String aiToken = ai == null ? "" : ai.optJSONObject("tokens") == null || aiOrigin == null
             ? translationProviderText(ai, "token")
             : JsonPolicy.strictStringOrEmpty(ai.optJSONObject("tokens").opt(aiOrigin));
         if (aiToken.isEmpty() && ai != null && "deepseek".equals(translationProviderText(ai, "provider")))
             aiToken = translationProviderText(ai, "token");
-        return CandidateTranslationPolicy.route(
+        return CandidateTranslationPolicy.route(context,
             preferences.optBoolean("candidate_translations", true),
             preferences.optBoolean("translation_account", false),
             translationProviderEnabled(niutrans, false), translationProviderText(niutrans, "app_id"),
@@ -3949,7 +3954,7 @@ public final class MSIMEInputService extends InputMethodService {
             InputViewValuePolicy.textOr(preferences, "touch_spelling_position", null));
         boolean nextCandidateTranslations = preferences.optBoolean("candidate_translations", true);
         boolean nextCandidateTranslationAccount = candidateTranslationAccountFrom(preferences);
-        CandidateTranslationRoute nextCandidateTranslationRoute = candidateTranslationRouteFrom(preferences);
+        CandidateTranslationRoute nextCandidateTranslationRoute = candidateTranslationRouteFrom(this, preferences);
         boolean nextEnglishSuggestions = preferences.optBoolean("english_suggestions", true);
         java.util.List<String> nextTranslationTargets = translationTargetsFrom(preferences);
         CandidateTranslationPolicy.Scope nextTranslationScope = translationScopeFrom(preferences);
@@ -5095,7 +5100,7 @@ public final class MSIMEInputService extends InputMethodService {
             if (requestsCloud(query)) {
                 JSONObject descriptor = query.optJSONObject("cloud_request");
                 if (descriptor != null) {
-                    String body = OnlineCandidateTransport.cloud(descriptor);
+                    String body = OnlineCandidateTransport.cloud(this, descriptor);
                     if (OnlineCandidatePolicy.acceptsCloudBody(body)) {
                         String refreshed = applyOnlineResult(targetSession, epoch,
                         () -> sessionTransport.applyCloudResponse(document, body));
@@ -5121,7 +5126,7 @@ public final class MSIMEInputService extends InputMethodService {
                 () -> sessionTransport.aiRequestForQuery(queryDocument)));
             if (descriptor == null) return;
             java.util.List<String> candidates = OnlineCandidatePolicy.aiCandidates(
-                aiCandidateTexts(OnlineCandidateTransport.ai(descriptor)), limit);
+                aiCandidateTexts(OnlineCandidateTransport.ai(this, descriptor)), limit);
             if (candidates.isEmpty()) return;
             JSONArray payload = new JSONArray();
             for (String candidate : candidates) payload.put(candidate);

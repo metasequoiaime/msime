@@ -94,27 +94,27 @@ public final class TranslationServicePage extends ReloadingDetailPage {
             // 共享库没加载上或回答读不懂：不显示提示，按凭据不完整处理。
         }
         JSONObject ai = preferences.optJSONObject("ai_assistant");
-        return new State(preferences, issue, buildable, aiReady(ai), aiSummary(ai));
+        return new State(preferences, issue, buildable, aiReady(context, ai), aiSummary(context, ai));
     }
 
     /** AI 辅助的配置能不能用：只拿 `ai_assistant` 一段、当作选了 AI 辅助交给键盘的同一个选路，避免页面和键盘各算一套。 */
-    private static boolean aiReady(@Nullable JSONObject ai) {
+    private static boolean aiReady(Context context, @Nullable JSONObject ai) {
         if (ai == null) return false;
         try {
             JSONObject probe = new JSONObject().put("translation_ai", true).put("ai_assistant", ai)
                 .put("tencent_tmt", new JSONObject().put("enabled", false));
-            return MSIMEInputService.candidateTranslationRouteFrom(probe).provider() == CandidateTranslationRoute.Provider.AI;
+            return MSIMEInputService.candidateTranslationRouteFrom(context, probe).provider() == CandidateTranslationRoute.Provider.AI;
         } catch (JSONException | RuntimeException | LinkageError error) {
             return false;
         }
     }
 
     /** 「当前服务商与模型」一行的值，与共享设置页的写法相同；没有配置时为空。 */
-    private static String aiSummary(@Nullable JSONObject ai) {
+    private static String aiSummary(Context context, @Nullable JSONObject ai) {
         String provider = InputViewValuePolicy.text(ai, "provider");
         if (provider.isEmpty()) return "";
         String title = provider;
-        for (AiProviderSettings.Provider entry : AiProviderSettings.catalog()) {
+        for (AiProviderSettings.Provider entry : AiProviderSettings.catalog(context)) {
             if (entry.id().equals(provider)) title = entry.title();
         }
         String model = InputViewValuePolicy.text(ai, "model");
