@@ -1,6 +1,15 @@
 #!/usr/bin/env bash
 set -euo pipefail
 repo_root=$(cd "$(dirname "$0")/../.." && pwd)
+# Windows (Git Bash/MSYS) 下 cargo、clang、llvm-readobj 都是原生程序，不认 /c/... 的 POSIX 路径；
+# 统一转成 C:/... 混合风格，bash 内建命令同样接受这一风格。
+case "$(uname -s)" in
+  MINGW*|MSYS*|CYGWIN*)
+    if command -v cygpath >/dev/null; then
+      repo_root=$(cygpath -m "$repo_root")
+    fi
+    ;;
+esac
 cd "$repo_root"
 abi=${1:-arm64-v8a}
 case "$abi" in
@@ -39,12 +48,27 @@ if [[ "$abi" == arm64-v8a ]]; then
   ort_env=(ORT_LIB_LOCATION="$ort_location" ORT_CXX_STDLIB=c++_shared)
   cargo_features=(--features onnx-rerank)
 fi
-env "CC_${underscored}=$compiler" "CXX_${underscored}=${compiler}++" \
-  "AR_${underscored}=$ndk/llvm/bin/llvm-ar" "$cargo_linker=$compiler" \
-  CARGO_TARGET_DIR="$repo_root/target/ohos-cargo" \
-  CARGO_PROFILE_RELEASE_DEBUG=line-tables-only CARGO_PROFILE_RELEASE_STRIP=none \
-  ${ort_env[@]+"${ort_env[@]}"} \
-  cargo rustc -p msime-host-api ${cargo_features[@]+"${cargo_features[@]}"} --target "$rust_target" --release --locked -- \
+# Windows 下 cargo/构建脚本（cc crate、rustc 的 linker）无法 spawn 无扩展名的 POSIX 包装脚本；
+# NDK 的 llvm/bin 里为每个目标提供了同参数的 .cmd 垫片（移植工程生成），bash 内部的编译/链接调用仍走原包装脚本。
+compiler_cmd="$compiler"
+compiler_cmd_pp="${compiler}++"
+case "$(uname -s)" in
+  MINGW*|MSYS*|CYGWIN*)
+    compiler_cmd="$ndk/llvm/bin/${rust_target}-clang.cmd"
+    compiler_cmd_pp="$ndk/llvm/bin/${rust_target}-clang++.cmd"
+    [[ -f "$compiler_cmd" ]] || { echo "Missing $compiler_cmd; create the .cmd wrappers beside the NDK's clang wrappers" >&2; exit 1; }
+    ;;
+esac
+# 用 export 而不是 `env VAR=... cargo`：部分 Windows 沙箱环境下 `env` 形态会让 cargo 静默退出（exit 0、无产物），
+# export 前缀形态行为正常；变量名带目标三元组的下划线形式，两者等价。
+export CC_${underscored}=$compiler_cmd
+export CXX_${underscored}=$compiler_cmd_pp
+export AR_${underscored}=$ndk/llvm/bin/llvm-ar
+export "$cargo_linker=$compiler_cmd"
+export CARGO_TARGET_DIR="$repo_root/target/ohos-cargo"
+export CARGO_PROFILE_RELEASE_DEBUG=line-tables-only CARGO_PROFILE_RELEASE_STRIP=none
+for entry in ${ort_env[@]+"${ort_env[@]}"}; do export "$entry"; done
+cargo rustc -p msime-host-api ${cargo_features[@]+"${cargo_features[@]}"} --target "$rust_target" --release --locked -- \
     -C link-arg=-Wl,--build-id=sha1
 if [[ "$abi" == arm64-v8a ]]; then
   mkdir -p "$repo_root/target/ohos-cargo"
