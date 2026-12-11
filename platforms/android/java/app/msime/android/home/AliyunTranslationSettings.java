@@ -13,17 +13,17 @@ final class AliyunTranslationSettings {
 
     static void render(TranslationServicePage page, LinearLayout column, JSONObject config) {
         GroupCard group = GroupCard.add(column, "阿里云机器翻译");
-        JSONObject catalog = AliyunTranslationPolicy.catalog();
+        JSONObject catalog = AliyunTranslationPolicy.catalog(page.requireContext());
         if (catalog == null) { group.note("共享服务目录暂不可用，请稍后重试"); return; }
         group.nav("AccessKey ID", null, filled(config, "access_key_id"), () -> page.edit(
             "AccessKey ID", null, "", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS,
-            value -> AliyunTranslationPolicy.issue(config, "access_key_id", value), "aliyun_translation", "access_key_id"));
+            value -> AliyunTranslationPolicy.issue(page.requireContext(), config, "access_key_id", value), "aliyun_translation", "access_key_id"));
         group.nav("AccessKey Secret", null, filled(config, "access_key_secret"), () -> page.edit(
             "AccessKey Secret", null, "", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD,
-            value -> AliyunTranslationPolicy.issue(config, "access_key_secret", value), "aliyun_translation", "access_key_secret"));
+            value -> AliyunTranslationPolicy.issue(page.requireContext(), config, "access_key_secret", value), "aliyun_translation", "access_key_secret"));
         choice(page, group, config, catalog.optJSONArray("regions"), "region", "地域");
         choice(page, group, config, catalog.optJSONArray("editions"), "edition", "版本");
-        if ("professional".equals(AliyunTranslationPolicy.text(config, "edition")))
+        if ("professional".equals(AliyunTranslationPolicy.text(page.requireContext(), config, "edition")))
             choice(page, group, config, catalog.optJSONArray("scenes"), "scene", "专业场景");
         group.help("使用阿里云机器翻译 AccessKey，保存在本机，不随设置同步。建议使用只授予机器翻译权限的 RAM 子账号。通用版与专业版需分别开通，按所选地域、版本和场景调用并计费。");
     }

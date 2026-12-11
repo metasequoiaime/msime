@@ -146,6 +146,8 @@ Android 本地语音模型安装和取消通过 `CoreJobClient` 使用 Go 的 `v
 
 Android 资源包安装和取消也通过 `CoreJobClient` 使用 Go 的 `resource_pack_install` 任务及 `resource_pack_cancel`，保留现有前台服务的阶段和进度回调，OCR 安装完成后的只读封存仍由 Android 执行，Core 任务连接不可用时回退 JNI。
 
+Android 阿里云翻译设置页的目录、字段校验和选路在带 `Context` 的路径上优先使用 `aliyun_translation` Go service，连接失败时回退 JNI；无上下文的共享策略入口保持原有行为。
+
 本地语音从用户词库读取热词复用 `voice_hotwords`，热词不可用时继续按原有最佳努力语义返回空列表。
 
 账号访问令牌刷新复用 `account_access_token`，Rust 回退路径仍保留会话存储和错误处理。

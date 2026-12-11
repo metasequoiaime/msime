@@ -231,7 +231,7 @@ public final class TranslationServicePage extends ReloadingDetailPage {
     private void renderTest(LinearLayout target, Choice selected, JSONObject niutrans, JSONObject custom,
             JSONObject tencent, JSONObject aliyun, boolean customBuildable) {
         GroupCard group = GroupCard.add(sectionColumn(target, "配置"), null);
-        CandidateTranslationRoute route = selected == Choice.ALIYUN ? AliyunTranslationPolicy.route(true, aliyun)
+        CandidateTranslationRoute route = selected == Choice.ALIYUN ? AliyunTranslationPolicy.route(requireContext(), true, aliyun)
             : CandidateTranslationPolicy.route(true, false,
             selected == Choice.NIUTRANS, InputViewValuePolicy.text(niutrans, "app_id"), InputViewValuePolicy.text(niutrans, "apikey"),
             selected == Choice.CUSTOM, InputViewValuePolicy.text(custom, "endpoint"), InputViewValuePolicy.text(custom, "api_key"),

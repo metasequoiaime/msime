@@ -1,5 +1,7 @@
 package app.msime.android;
 
+import android.content.Context;
+import app.msime.android.core.CoreClientCalls;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -16,8 +18,27 @@ public final class AliyunTranslationPolicy {
         }
     }
 
+    public static JSONObject call(Context context, JSONObject request) {
+        if (context == null) return call(request);
+        try {
+            String raw = CoreClientCalls.aliyunTranslation(context, request.toString());
+            if (CoreClientCalls.isEnvelope(raw)) {
+                JSONObject envelope = new JSONObject(raw);
+                return JsonPolicy.strictTrue(envelope.opt("ok")) ? envelope.optJSONObject("value") : null;
+            }
+        } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
+            // Core 不可用时回退旧 JNI 路径。
+        }
+        return call(request);
+    }
+
     public static JSONObject catalog() {
         try { return call(new JSONObject().put("operation", "catalog")); }
+        catch (JSONException impossible) { return null; }
+    }
+
+    public static JSONObject catalog(Context context) {
+        try { return call(context, new JSONObject().put("operation", "catalog")); }
         catch (JSONException impossible) { return null; }
     }
 
@@ -26,9 +47,13 @@ public final class AliyunTranslationPolicy {
     }
 
     public static CandidateTranslationRoute route(boolean translations, JSONObject config) {
+        return route(null, translations, config);
+    }
+
+    public static CandidateTranslationRoute route(Context context, boolean translations, JSONObject config) {
         if (!translations || !enabled(config)) return CandidateTranslationRoute.NONE;
         try {
-            JSONObject result = call(new JSONObject().put("operation", "validate").put("config", config));
+            JSONObject result = call(context, new JSONObject().put("operation", "validate").put("config", config));
             if (result == null || !JsonPolicy.strictTrue(result.opt("ready"))) return CandidateTranslationRoute.NONE;
             return CandidateTranslationRoute.aliyun(text(config, "access_key_id"), text(config, "access_key_secret"),
                 text(config, "region"), text(config, "edition"), text(config, "scene"));
@@ -36,17 +61,25 @@ public final class AliyunTranslationPolicy {
     }
 
     public static String issue(JSONObject config, String key, String value) {
+        return issue(null, config, key, value);
+    }
+
+    public static String issue(Context context, JSONObject config, String key, String value) {
         try {
             JSONObject updated = new JSONObject(config.toString()).put(key, value);
-            JSONObject result = call(new JSONObject().put("operation", "validate").put("config", updated));
+            JSONObject result = call(context, new JSONObject().put("operation", "validate").put("config", updated));
             if (result == null) return "共享配置校验暂不可用，请稍后重试";
             return result.isNull("issue") ? null : JsonPolicy.strictStringOrEmpty(result.opt("issue"));
         } catch (JSONException impossible) { return "读取配置失败"; }
     }
 
     public static String text(JSONObject config, String key) {
+        return text(null, config, key);
+    }
+
+    public static String text(Context context, JSONObject config, String key) {
         if (config != null && config.has(key)) return JsonPolicy.strictStringOrEmpty(config.opt(key));
-        JSONObject catalog = catalog();
+        JSONObject catalog = catalog(context);
         JSONObject defaults = catalog == null ? null : catalog.optJSONObject("defaults");
         return defaults == null ? "" : JsonPolicy.strictStringOrEmpty(defaults.opt(key));
     }
