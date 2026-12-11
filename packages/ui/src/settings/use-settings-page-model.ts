@@ -194,6 +194,7 @@ export function useSettingsPageModel({
     ios: iosPlatform,
     mobile: mobilePlatform,
     windows: windowsPlatform,
+    host,
     clientHostedPlatform,
   });
   const [snapshot, setSnapshot] = useState<Snapshot>();
