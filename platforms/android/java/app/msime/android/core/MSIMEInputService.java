@@ -1288,6 +1288,17 @@ public final class MSIMEInputService extends InputMethodService {
         return value(response);
     }
 
+    /** 输入法进程的偏好写回优先经 Go Core，业务失败 envelope 交给原有保存结果处理，连接或协议不可用时才回退 JNI。 */
+    private String savePreferencesCore(String directory, long revision, String snapshot) {
+        try {
+            String response = CoreClientCalls.savePreferences(this, directory, revision, snapshot);
+            if (CoreClientCalls.isEnvelope(response)) return response;
+        } catch (Exception | LinkageError ignored) {
+            // Core 不可用时继续使用旧宿主写回。
+        }
+        return NativeClient.savePreferences(directory, revision, snapshot);
+    }
+
     private JSONObject value(String response) throws JSONException {
         JSONObject envelope = new JSONObject(response);
         Object ok = envelope.opt("ok");
@@ -8065,7 +8076,7 @@ public final class MSIMEInputService extends InputMethodService {
             preferencesWorker.execute(() -> {
                 String response;
                 try {
-                    response = NativeClient.savePreferences(targetDirectory, expectedRevision, pending.toString());
+                    response = savePreferencesCore(targetDirectory, expectedRevision, pending.toString());
                     // 本地的按键动画只在偏好写入成功后再写：CAS 冲突时界面回到原皮肤，磁盘上也不能留下新动画。
                     if (animation != null && response != null
                             && JsonPolicy.strictTrue(new JSONObject(response).opt("ok"))) {
@@ -8233,7 +8244,7 @@ public final class MSIMEInputService extends InputMethodService {
             preferencesWorker.execute(() -> {
                 String response;
                 try {
-                    response = NativeClient.savePreferences(
+                    response = savePreferencesCore(
                         targetDirectory, expectedRevision, pending.toString());
                 } catch (Exception | LinkageError error) {
                     response = null;
@@ -8784,7 +8795,7 @@ public final class MSIMEInputService extends InputMethodService {
         } : null;
         java.util.function.Supplier<String> writeShared = sharedDocument == null ? null : () -> {
             try {
-                return NativeClient.savePreferences(targetDirectory, sharedRevision,
+                return savePreferencesCore(targetDirectory, sharedRevision,
                     sharedDocument.toString());
             } catch (Exception | LinkageError error) {
                 return null;
@@ -8937,7 +8948,7 @@ public final class MSIMEInputService extends InputMethodService {
         Runnable save = () -> {
             String response;
             try {
-                response = NativeClient.savePreferences(targetDirectory, expectedRevision, pending.toString());
+                response = savePreferencesCore(targetDirectory, expectedRevision, pending.toString());
             } catch (Exception | LinkageError error) {
                 response = null;
             }
@@ -11951,7 +11962,7 @@ public final class MSIMEInputService extends InputMethodService {
         Runnable save = () -> {
             String response;
             try {
-                response = NativeClient.savePreferences(targetDirectory, expectedRevision,
+                response = savePreferencesCore(targetDirectory, expectedRevision,
                     pending.toString());
             } catch (Exception | LinkageError error) {
                 response = null;
