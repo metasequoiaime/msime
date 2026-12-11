@@ -90,6 +90,8 @@ Android 主进程通过 `resource_packs` 读取资源包目录状态，Core 失�
 
 云同步和本地备份共用的词库快照导出、词数读取经 `CloudSync.dictionaryValue` 复用 `dictionary`，Core 连接失败时回退 JNI。
 
+Android 剪贴板导出在生成文件前读取隐私开关时复用 `load_preferences`。导出流程仍由 Android 持有文件选择、快照生成和二次隐私检查，Core 返回业务失败时保留读取失败语义，只有连接或协议不可用时才回退 JNI。
+
 Android 快照队列的迁移、状态读取、排队、取消和激活在带 `Context` 的宿主路径上复用 `snapshot_queue`，Core 连接失败时回退 JNI；目录安全检查、账号归属和激活时序仍由 Android 保持。
 
 本地备份的输入习惯导出、备份条目校验、学习记录统计和恢复合并复用 `dictionary`，Core 连接失败时回退 JNI。

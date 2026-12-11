@@ -1,6 +1,7 @@
 package app.msime.android;
 
 import app.msime.android.policy.HostOptionsPolicy;
+import app.msime.android.core.CoreClientCalls;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Context;
@@ -84,7 +85,14 @@ public final class ClipboardExport {
         String directory = HostOptionsPolicy.readOption(context.getFilesDir(), "preferences_directory");
         if (directory.isEmpty()) return null;
         try {
-            JSONObject response = new JSONObject(NativeClient.loadPreferences(directory));
+            String raw;
+            try {
+                raw = CoreClientCalls.loadPreferences(context, directory);
+                if (!CoreClientCalls.isEnvelope(raw)) raw = NativeClient.loadPreferences(directory);
+            } catch (Exception | LinkageError unavailable) {
+                raw = NativeClient.loadPreferences(directory);
+            }
+            JSONObject response = new JSONObject(raw);
             if (!JsonPolicy.strictTrue(response.opt("ok"))) return null;
             JSONObject snapshot = JsonPolicy.objectValue(response);
             return snapshot == null ? null : snapshot.optJSONObject("preferences");
