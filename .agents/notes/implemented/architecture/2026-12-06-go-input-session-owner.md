@@ -134,6 +134,8 @@ Android 的自动云同步状态、开关、旧状态迁移、脏标记、词库
 Android 文本编辑面板的触控板开关读写复用 `load_preferences` 与 `save_preferences`。面板仍在 `preferencesWorker` 上串行读取、按修订号写回并把成功快照交回输入服务，Core 返回业务失败 envelope 时直接沿用原有失败提示，只有连接或协议不可用时才回退 JNI。
 设置页带 `Context` 的键盘主题解析复用 `resolve_theme`，自定义皮肤库和种子配色仍由 Android 宿主组合。
 
+Android 设置页的主题目录、内置皮肤预览和账号页皮肤名称读取复用 `theme_catalog`。无上下文的 JVM 预览入口继续使用 JNI，带 `Context` 的原生设置路径优先使用 Go Core，业务失败 envelope 保留为空目录语义，只有连接或协议不可用时才回退 JNI。
+
 翻译设置页的自定义服务请求可构造性检查复用 `custom_translation_http_request`，Core 连接失败时回退 JNI。
 
 五笔查码页的 `wubi_codes` 查询复用 `personal_dictionary_request`，Core 连接失败时回退 JNI。

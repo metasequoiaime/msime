@@ -217,7 +217,7 @@ public final class AccountFragment extends HomeTabFragment {
         Local state = local;
         Remote online = remote;
         GroupCard group = GroupCard.add(groups, "我的内容").withDividers(56);
-        row(group, R.drawable.ic_ms_palette, "我的皮肤", null, skinName(state == null ? null : state.preferences(),
+        row(group, R.drawable.ic_ms_palette, "我的皮肤", null, skinName(context, state == null ? null : state.preferences(),
                 AppMode.dark(requireContext())),
             () -> SettingsNavigator.open(context, PageId.SKINS, null));
         row(group, R.drawable.ic_ms_menu_book, "我的词库", null, null,
@@ -239,7 +239,7 @@ public final class AccountFragment extends HomeTabFragment {
     }
 
     /** 当前键盘明暗对应的皮肤名；设计库引用由皮肤页显示具体名字。 */
-    @Nullable private static String skinName(@Nullable JSONObject preferences, boolean systemDark) {
+    @Nullable private static String skinName(Context context, @Nullable JSONObject preferences, boolean systemDark) {
         if (preferences == null) return null;
         boolean dark = app.msime.android.KeyboardSkin.resolveDark(
             preferences.optString("screen_keyboard_theme", "follow"),
@@ -248,7 +248,7 @@ public final class AccountFragment extends HomeTabFragment {
         if (modeChoice.startsWith("design:")) return "我的皮肤";
         String id = modeChoice.startsWith("theme:") ? modeChoice.substring("theme:".length())
             : InputViewValuePolicy.textOr(preferences, "global_theme", "system");
-        JSONArray themes = HostStore.themeCatalog();
+        JSONArray themes = HostStore.themeCatalog(context);
         for (int index = 0; index < themes.length(); index++) {
             JSONObject entry = themes.optJSONObject(index);
             if (entry != null && id.equals(InputViewValuePolicy.textOr(entry, "id", "")))

@@ -139,6 +139,23 @@ public final class HostStore {
      */
     public static JSONArray themeCatalog() {
         JSONObject catalog = value(call(NativeClient::themeCatalog));
+        return themes(catalog);
+    }
+
+    /** 设置页带 Context 的主题目录查询优先走 Go Core，无上下文的预览与 JVM 入口继续使用旧宿主。 */
+    public static JSONArray themeCatalog(Context context) {
+        JSONObject catalog;
+        try {
+            String response = CoreClientCalls.themeCatalog(context);
+            if (!CoreClientCalls.isEnvelope(response)) response = NativeClient.themeCatalog();
+            catalog = value(response);
+        } catch (Exception | LinkageError unavailable) {
+            catalog = value(NativeClient.themeCatalog());
+        }
+        return themes(catalog);
+    }
+
+    private static JSONArray themes(JSONObject catalog) {
         JSONArray themes = catalog == null ? null : catalog.optJSONArray("themes");
         return themes == null ? new JSONArray() : themes;
     }
@@ -223,7 +240,8 @@ public final class HostStore {
             InputViewValuePolicy.textOr(preferences, "screen_keyboard_theme", "follow"),
             InputViewValuePolicy.textOr(preferences, "theme", "system"), systemDark);
         KeyboardSkinModeChoice.Selected selected = KeyboardSkinModeChoice.selected(preferences, dark, library);
-        String globalTheme = KeyboardSkin.effectiveTheme(themeCatalog(), selected.theme(), dark);
+        JSONArray catalog = themeCatalog(context);
+        String globalTheme = KeyboardSkin.effectiveTheme(catalog, selected.theme(), dark);
         JSONObject customTheme = preferences.optJSONObject("custom_theme");
         if (selected.libraryId() != null) {
             try {
@@ -242,7 +260,7 @@ public final class HostStore {
             }
         }));
         if (theme == null) return KeyboardSkin.system(dark, seed);
-        return KeyboardSkin.resolved(theme, KeyboardSkin.themeTitle(themeCatalog(), globalTheme), dark,
+        return KeyboardSkin.resolved(theme, KeyboardSkin.themeTitle(catalog, globalTheme), dark,
             customTheme == null ? null : customTheme.optJSONObject("keyboard"));
     }
 

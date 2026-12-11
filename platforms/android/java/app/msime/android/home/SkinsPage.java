@@ -56,7 +56,8 @@ public final class SkinsPage extends ReloadingDetailPage {
     /** 本地皮肤卡：`design` 为 null 是全局主题，否则是皮肤库里的设计。 */
     private record Card(String id, String title, KeyboardSkin skin, @Nullable JSONObject design, boolean selected) {}
 
-    private record Model(List<Card> themes, List<Card> designs, KeyLayoutStylesPolicy.Preview layout) {}
+    private record Model(List<Card> themes, List<Card> designs, JSONArray catalog,
+            KeyLayoutStylesPolicy.Preview layout) {}
 
     private static final String COMMUNITY_TAG = "skin-community";
     private boolean catalogueChecked;
@@ -175,7 +176,7 @@ public final class SkinsPage extends ReloadingDetailPage {
     @Nullable private static Model read(Context context, boolean systemDark, boolean keyboardDark, String season) {
         JSONObject preferences = KeyboardSheets.preferences(context);
         if (preferences == null) return null;
-        JSONArray catalog = HostStore.themeCatalog();
+        JSONArray catalog = HostStore.themeCatalog(context);
         String directory = HostStore.directory(context);
         List<CustomSkinLibrary.Item> storedDesigns = List.of();
         if (!directory.isEmpty()) try { storedDesigns = CustomSkinLibrary.read(Paths.get(directory)); }
@@ -198,7 +199,7 @@ public final class SkinsPage extends ReloadingDetailPage {
                 JSONObject probe = new JSONObject(preferences.toString()).put("global_theme", id)
                     .put("screen_keyboard_theme", keyboardDark ? "dark" : "light");
                 probe.remove(KeyboardSkinModeChoice.key(keyboardDark));
-                KeyboardSkin skin = HostStore.keyboardSkin(probe, systemDark, HostStore.seed(context));
+                KeyboardSkin skin = HostStore.keyboardSkin(context, probe, systemDark, HostStore.seed(context));
                 themes.add(new Card(id, title, skin, null, id.equals(current)));
             }
         } catch (JSONException error) {
@@ -218,7 +219,7 @@ public final class SkinsPage extends ReloadingDetailPage {
             }
         }
         // 卡片上的预览按用户自己的键盘画：键盘类型、所选底行样式、数字行和两种互换。
-        return new Model(themes, designs, KeyboardPreview.layout(context, preferences));
+        return new Model(themes, designs, catalog, KeyboardPreview.layout(context, preferences));
     }
 
     private void render(@Nullable Model model) {
@@ -245,12 +246,12 @@ public final class SkinsPage extends ReloadingDetailPage {
         }
         if (section == 0) {
             List<View> cards = new ArrayList<>(model.themes().size());
-            for (Card card : model.themes()) cards.add(card(context, card));
+            for (Card card : model.themes()) cards.add(card(context, card, model.catalog()));
             grid(target, cards);
         } else if (section == 1) {
             List<View> cards = new ArrayList<>(model.designs().size() + 1);
             if (!AiSkinPage.hidden(context)) cards.add(aiCard(context));
-            for (Card card : model.designs()) cards.add(card(context, card));
+            for (Card card : model.designs()) cards.add(card(context, card, model.catalog()));
             if (cards.isEmpty()) GroupCard.add(target, null).note("还没有保存的皮肤。可到社区获取喜欢的皮肤。");
             else {
                 LinearLayout actions = LayoutPolicy.row(context);
@@ -297,7 +298,7 @@ public final class SkinsPage extends ReloadingDetailPage {
         return cell;
     }
 
-    private View card(Context context, Card card) {
+    private View card(Context context, Card card, JSONArray catalog) {
         View cell = localCard(context);
         KeyboardPreview preview = cell.findViewById(R.id.community_item_preview);
         preview.setCornerRadiusDp(5f);
@@ -309,7 +310,7 @@ public final class SkinsPage extends ReloadingDetailPage {
         ViewPolicy.setTextColor(name, card.selected() ? ThemeColorPolicy.accent(context) : ThemeColorPolicy.text(context));
         String scope = card.design() != null ? "浅深均可选 · 外观固定"
             : "system".equals(card.id()) ? "跟随明暗"
-            : "light".equals(KeyboardSkin.themeAppearance(HostStore.themeCatalog(), card.id()))
+            : "light".equals(KeyboardSkin.themeAppearance(catalog, card.id()))
                 ? "仅适配浅色" : "仅适配深色";
         cell.setContentDescription("皮肤 " + card.title() + "，" + scope);
         TextView scopeLabel = cell.findViewById(R.id.community_item_category);
