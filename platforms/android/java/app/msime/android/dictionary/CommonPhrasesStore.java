@@ -29,7 +29,7 @@ import org.json.JSONObject;
 /**
  * 无编码常用语的唯一读写入口：设置里的常用语页、键盘的「常用语」面板和云同步都经过这里，不各自拼请求。
  *
- * <p>数据存在偏好目录下的 `CommonPhrases.json`，由 client-services 加文件锁原子读写（`msime_client_common_phrases`），设置进程和 `:ime` 进程共用同一份。每次操作都返回整份列表，调用方直接重画。每次写成功后经 {@link SyncSignals#markDirty} 标记「常用语」分类有本机改动，同步关闭时那一步什么也不做。
+ * <p>数据存在偏好目录下的 `CommonPhrases.json`，由 Go Core 的 `common_phrases` 路由加文件锁原子读写，设置进程和 `:ime` 进程共用同一份。每次操作都返回整份列表，调用方直接重画。每次写成功后经 {@link SyncSignals#markDirty} 标记「常用语」分类有本机改动，同步关闭时那一步什么也不做。
  *
  * <p>所有方法都会读写磁盘并等文件锁，只能在工作线程调用。失败不抛异常，而是一个带可直接展示原因的 {@link Result}。
  */
@@ -394,7 +394,7 @@ public final class CommonPhrasesStore {
         return !TextPolicy.hasControlExceptNewline(text);
     }
 
-    /** 仅用于确认按钮的即时反馈；保存仍由 Rust 校验。 */
+    /** 仅用于确认按钮的即时反馈；保存仍由 Go Core 校验。 */
     public static boolean validNote(String note) {
         return note != null && note.length() <= MAX_PHRASE_UNITS
             && !TextPolicy.hasControlExceptNewline(note);
@@ -414,6 +414,7 @@ public final class CommonPhrasesStore {
             case "common_phrases_too_large": return "常用语太多，存不下了，请先删掉一些。";
             case "common_phrases_not_found": return "这条常用语已经不在了，列表已刷新。";
             case "common_phrases_corrupt": return "常用语文件已损坏，为避免丢失没有改动它。";
+            case "common_phrases_unavailable": return "常用语服务暂不可用，请稍后重试。";
             case "unavailable": return "词库还没准备好，请先完成首次设置。";
             default: return "常用语保存失败，请稍后重试。";
         }
@@ -474,15 +475,13 @@ public final class CommonPhrasesStore {
         String response;
         try {
             String request = new JSONObject().put("directory", directory).put("action", action).toString();
-            try {
-                response = CoreClientCalls.commonPhrases(context, request);
-                if (!CoreClientCalls.isEnvelope(response))
-                    response = NativeClient.commonPhrases(request);
-            } catch (Exception | LinkageError unavailable) {
-                response = NativeClient.commonPhrases(request);
-            }
+            response = CoreClientCalls.commonPhrases(context, request);
+            if (!CoreClientCalls.isEnvelope(response))
+                return Result.failed(failureMessage("common_phrases_unavailable"));
         } catch (JSONException | RuntimeException | LinkageError error) {
             return Result.failed(failureMessage(""));
+        } catch (IOException unavailable) {
+            return Result.failed(failureMessage("common_phrases_unavailable"));
         }
         try {
             JSONObject root = new JSONObject(response == null ? "" : response);

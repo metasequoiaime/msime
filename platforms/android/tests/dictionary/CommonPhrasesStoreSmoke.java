@@ -30,6 +30,7 @@ public final class CommonPhrasesStoreSmoke {
         check(CommonPhrasesStore.failureMessage("common_phrases_duplicate").contains("已经有"));
         check(CommonPhrasesStore.failureMessage(null).equals(CommonPhrasesStore.failureMessage("whatever")));
         check(!CommonPhrasesStore.failureMessage("common_phrases_io").contains("common_phrases"));
+        check(CommonPhrasesStore.failureMessage("common_phrases_unavailable").contains("暂不可用"));
 
         CommonPhrasesStore.Document document = new CommonPhrasesStore.Document(List.of(
             new CommonPhrasesStore.Phrase("a", "马上到", ""),
