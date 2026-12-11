@@ -4547,8 +4547,7 @@ public final class MSIMEInputService extends InputMethodService {
     private String shuangpinKeyHints(String profile) {
         try {
             String raw = CoreClientCalls.shuangpinKeyHints(this, profile);
-            return CoreClientCalls.isEnvelope(raw) && new JSONObject(raw).optBoolean("ok")
-                ? raw : NativeClient.shuangpinKeyHints(profile);
+            return CoreClientCalls.isEnvelope(raw) ? raw : NativeClient.shuangpinKeyHints(profile);
         } catch (Exception | LinkageError error) {
             return NativeClient.shuangpinKeyHints(profile);
         }
@@ -4557,8 +4556,7 @@ public final class MSIMEInputService extends InputMethodService {
     private String resolveTheme(String request) {
         try {
             String raw = CoreClientCalls.resolveTheme(this, request);
-            return CoreClientCalls.isEnvelope(raw) && new JSONObject(raw).optBoolean("ok")
-                ? raw : NativeClient.resolveTheme(request);
+            return CoreClientCalls.isEnvelope(raw) ? raw : NativeClient.resolveTheme(request);
         } catch (Exception | LinkageError error) {
             return NativeClient.resolveTheme(request);
         }
@@ -4567,8 +4565,7 @@ public final class MSIMEInputService extends InputMethodService {
     private String themeCatalogRequest() {
         try {
             String raw = CoreClientCalls.themeCatalog(this);
-            return CoreClientCalls.isEnvelope(raw) && new JSONObject(raw).optBoolean("ok")
-                ? raw : NativeClient.themeCatalog();
+            return CoreClientCalls.isEnvelope(raw) ? raw : NativeClient.themeCatalog();
         } catch (Exception | LinkageError error) {
             return NativeClient.themeCatalog();
         }
