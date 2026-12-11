@@ -565,29 +565,17 @@ public final class Telemetry {
     }
 
     private static String telemetry(Context app, String operation, String request) throws Exception {
-        try {
-            String raw = switch (operation) {
-                case "begin" -> CoreClientCalls.telemetryBegin(app, request);
-                case "clear" -> CoreClientCalls.telemetryClear(app, request);
-                case "consent" -> CoreClientCalls.telemetryConsent(app, request);
-                case "end" -> CoreClientCalls.telemetryEnd(app, request);
-                case "flush" -> CoreClientCalls.telemetryFlush(app, request);
-                case "record_crash" -> CoreClientCalls.telemetryRecordCrash(app, request);
-                default -> throw new IllegalArgumentException("unknown telemetry operation");
-            };
-            if (CoreClientCalls.isEnvelope(raw)) return raw;
-        } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
-            // Core 不可用时回退旧宿主。
-        }
-        return switch (operation) {
-            case "begin" -> NativeClient.telemetryBegin(request);
-            case "clear" -> NativeClient.telemetryClear(request);
-            case "consent" -> NativeClient.telemetryConsent(request);
-            case "end" -> NativeClient.telemetryEnd(request);
-            case "flush" -> NativeClient.telemetryFlush(request);
-            case "record_crash" -> NativeClient.telemetryRecordCrash(request);
+        String raw = switch (operation) {
+            case "begin" -> CoreClientCalls.telemetryBegin(app, request);
+            case "clear" -> CoreClientCalls.telemetryClear(app, request);
+            case "consent" -> CoreClientCalls.telemetryConsent(app, request);
+            case "end" -> CoreClientCalls.telemetryEnd(app, request);
+            case "flush" -> CoreClientCalls.telemetryFlush(app, request);
+            case "record_crash" -> CoreClientCalls.telemetryRecordCrash(app, request);
             default -> throw new IllegalArgumentException("unknown telemetry operation");
         };
+        if (CoreClientCalls.isEnvelope(raw)) return raw;
+        throw new IllegalStateException("Go Core telemetry returned an invalid envelope");
     }
 
     /** Reporting is best effort: a reporter that cannot load or answer is logged and skipped, never a failure of the keyboard. */
