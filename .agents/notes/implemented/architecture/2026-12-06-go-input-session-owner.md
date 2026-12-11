@@ -78,6 +78,8 @@ Android 语音最终标点处理复用 `voice_punctuation`。识别窗口、离�
 
 Android 词库集合页的集合读写、学习记录重置、同步队列、内置词库操作和个人词库入队复用 `dictionary_collections`、`dictionary` 与 `personal_dictionary_request`。共享调用 helper 统一保留 JNI 回退，词库锁、队列和同步状态仍由原有宿主流程维护。
 
+Android 设置页的词库更新检查、下载和状态动作也复用 `personal_dictionary_request`。设置页继续组装 `HostOptions` 与动作、解析状态并展示错误，Core 返回业务失败 envelope 时直接保留失败结果，只有连接或协议不可用时才回退 JNI。
+
 Android 主进程通过 `resource_packs` 读取资源包目录状态，Core 失败时回退 JNI；安装、取消和收编仍保留原有进度与线程约束，等待独立迁移切片。
 
 键盘候选皮肤在无会话重载和实时偏好读取时复用 `load_preferences`，Core 连接失败时回退 JNI；皮肤资源与候选主题解析仍按现有资源缓存流程处理。
