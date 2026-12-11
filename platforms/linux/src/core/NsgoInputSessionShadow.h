@@ -12,6 +12,8 @@ namespace msime::linux_host {
 // Rust 仍负责当前上屏和候选结果，影子会话只验证 Go owner 能否接住宿主生命周期。
 class NsgoInputSessionShadow final {
 public:
+  static bool primary_enabled();
+  static bool shadow_enabled();
   static std::unique_ptr<NsgoInputSessionShadow> open(const std::string &host_json);
   ~NsgoInputSessionShadow();
 

@@ -347,6 +347,7 @@ ibus_click_fence = ibus_clicked.index('s.rendered_view.value("generation", uint6
 assert ibus_click_fence < ibus_clicked.index("if (s.translation_candidates_active) {") < ibus_clicked.index("pointer_turn(engine);")
 assert ibus_click_fence < ibus_clicked.index("msime_client_select(s.session, generation, global_index)")
 ibus_click_dispatches = (
+    "s.nsgo_input_shadow->select(",
     "apply(engine, msime_client_select(",
     "apply(engine, msime_client_command(",
     "commit_translation_candidate(engine,",

@@ -2063,13 +2063,11 @@ public:
     // On-device recognition reads the user's dictionary words as hotwords with the same options; see requestVoice.
     voice_host_options_ = options;
     const auto document = options.dump();
-    const bool nsgo_requested =
-        std::getenv("MSIME_LINUX_NSGO_INPUT_SHADOW") == std::string("1") ||
-        std::getenv("MSIME_LINUX_NSGO_INPUT") == std::string("1");
-    if (nsgo_requested)
-      nsgo_input_shadow_ = msime::linux_host::NsgoInputSessionShadow::open(document);
-    nsgo_input_active_ = nsgo_input_shadow_ &&
-                         std::getenv("MSIME_LINUX_NSGO_INPUT") == std::string("1");
+    using msime::linux_host::NsgoInputSessionShadow;
+    const bool nsgo_primary = NsgoInputSessionShadow::primary_enabled();
+    if (nsgo_primary || NsgoInputSessionShadow::shadow_enabled())
+      nsgo_input_shadow_ = NsgoInputSessionShadow::open(document);
+    nsgo_input_active_ = nsgo_primary && nsgo_input_shadow_ != nullptr;
     if (nsgo_input_active_) {
       const auto go_view = nsgo_input_shadow_->view();
       if (!go_view) {

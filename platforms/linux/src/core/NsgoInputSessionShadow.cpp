@@ -18,6 +18,11 @@ namespace msime::linux_host {
 namespace {
 using Json = nlohmann::json;
 
+bool env_enabled(const char *name) {
+  const auto *value = std::getenv(name);
+  return value && value[0] == '1' && value[1] == '\0';
+}
+
 bool successful(const msime::core_ipc::Result &result) {
   return result && result.value.is_object() && result.value.value("ok", false) &&
          result.value.contains("value");
@@ -58,6 +63,14 @@ struct NsgoInputSessionShadow::State {
   std::unique_ptr<msime::core_ipc::UnixCoreClient> client;
   std::uint64_t session = 0;
 };
+
+bool NsgoInputSessionShadow::primary_enabled() {
+  return env_enabled("MSIME_LINUX_NSGO_INPUT");
+}
+
+bool NsgoInputSessionShadow::shadow_enabled() {
+  return env_enabled("MSIME_LINUX_NSGO_INPUT_SHADOW");
+}
 
 std::unique_ptr<NsgoInputSessionShadow> NsgoInputSessionShadow::open(
     const std::string &host_json) {

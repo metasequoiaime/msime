@@ -1043,13 +1043,11 @@ struct State {
     // 和 macOS 一样让快捷短语编码参与普通候选：中文模式下直接打编码，展开就混在普通候选里（没学过时排在首页最后），仍可按 Shift+K 进入 K 模式。这是宿主能力，不写进偏好；设置页据 `HostCapabilities.quick_phrase_candidates` 说明这一点。
     options["quick_phrase_candidates"] = true;
     auto encoded = options.dump();
-    const bool nsgo_requested =
-        std::getenv("MSIME_LINUX_NSGO_INPUT_SHADOW") == std::string("1") ||
-        std::getenv("MSIME_LINUX_NSGO_INPUT") == std::string("1");
-    if (nsgo_requested)
-      nsgo_input_shadow = msime::linux_host::NsgoInputSessionShadow::open(encoded);
-    nsgo_input_active = nsgo_input_shadow &&
-                        std::getenv("MSIME_LINUX_NSGO_INPUT") == std::string("1");
+    using msime::linux_host::NsgoInputSessionShadow;
+    const bool nsgo_primary = NsgoInputSessionShadow::primary_enabled();
+    if (nsgo_primary || NsgoInputSessionShadow::shadow_enabled())
+      nsgo_input_shadow = NsgoInputSessionShadow::open(encoded);
+    nsgo_input_active = nsgo_primary && nsgo_input_shadow != nullptr;
     auto bindings =
         msime::linux_host::NavigationBindings::read(options.at("preferences"));
     auto edge_binding = msime::linux_host::WordCharacterBinding::read(
@@ -8036,7 +8034,7 @@ gboolean process_key(IBusEngine *engine, guint key, guint keycode, guint flags) 
       return;
     }
     if (s.nsgo_input_active)
-      return FALSE;
+      return;
     if (!s.view.at("focused").get<bool>())
       apply(engine, s.focus_session(true));
     // A key the active local mode or scheme spells with is input before any binding below can claim it: a page key, a paired bracket, smart punctuation or a candidate digit (SpellingSymbols.h). Space is one of them only while a Zhuyin syllable composes, where it is the first tone.

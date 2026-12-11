@@ -22,7 +22,7 @@ IBus Go-only 主路径的非重复按键生命周期反馈也调用 Go `input_se
 
 `MSIME_CORE_SOCKET` 仍是唯一 socket 位置来源。开发或实验环境额外设置绝对路径的 `MSIME_CORE_PROGRAM` 时，客户端首次连接失败会用 `posix_spawn` 启动该程序，传入 `--socket`，并透传 `MSIME_CLIENT_HOST_OPTIONS` 和 `MSIME_ENGINE_LIB`，随后以短轮询等待握手。默认不自动拉起，避免改变发行版现有服务管理方式。多个宿主上下文共享同一自动拉起的 Core，最后一个 Go session 关闭时才回收该子进程。
 
-影子接线使用已有 `shared/core-ipc/UnixCoreClient`，不在 Linux 宿主复制 Unix socket 的权限、握手、帧和并发规则。未设置环境变量时行为与原宿主一致。
+影子接线使用已有 `shared/core-ipc/UnixCoreClient`，不在 Linux 宿主复制 Unix socket 的权限、握手、帧和并发规则。两个宿主通过 `NsgoInputSessionShadow` 读取进程环境，只有值为 `1` 才开启对应路径。未设置的变量由 `getenv` 返回空指针，直接拿它和 `std::string` 比较会在默认建会话路径崩溃。
 
 ## Alternatives considered
 
@@ -32,4 +32,4 @@ IBus Go-only 主路径的非重复按键生命周期反馈也调用 Go `input_se
 
 Linux 宿主现在具备一个可在真实 IBus 进程中开启的 Go 输入会话接缝，可先观察会话建立和逐键 wire 结果，也可以用主路径开关让普通拼音字母和候选基础选择由 Go 返回结果驱动。影子路径额外产生一次 IPC 调用，主路径开关失败时回退到 Rust。当前迁移范围仍限于这些输入动作，Rust 引擎尚未删除。
 
-验证覆盖 Go wire 和 C++ 客户端的静态接线。未运行完整 Linux CMake、Rust 动态库构建、真实 IBus 编辑器或设备验收。
+验证覆盖 Go wire 和 C++ 客户端的静态接线。Debian 容器的 IBus 和 Fcitx5 原生目标均可编译。Fcitx5 主题优先级测试以未设置 NSGo 开关的环境创建两个真实会话，覆盖默认建会话路径。真实 IBus 编辑器和 Go 主路径仍需验收。
