@@ -106,7 +106,7 @@ public final class CloudClipboardPage extends ReloadingDetailPage {
         });
         NetworkTask.run(this, () -> {
             // 配置了中继就只走中继，以共享层的判断为准；读不了偏好或中继配置不合规时抛出，不退回水杉账号。
-            if (CloudClipboardRelay.selected(CloudClipboardRelay.preferencesDirectory(application))) {
+            if (CloudClipboardRelay.selected(application, CloudClipboardRelay.preferencesDirectory(application))) {
                 CloudClipboardApi api = new CloudClipboardApi(CloudClipboardRelay.open(application));
                 return new Loaded(api, api.load());
             }

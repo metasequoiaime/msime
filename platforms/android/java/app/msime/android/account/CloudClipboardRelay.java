@@ -52,7 +52,7 @@ public final class CloudClipboardRelay implements CloudClipboardApi.Backend {
      * 按偏好里现在的中继打开：记下这一刻的地址、令牌和绑定（{@link CloudClipboardRelayPolicy#binding}），之后据此认出地址或令牌换过。没有配置中继时抛出 `relay_not_configured`，偏好读不了时抛出 `storage`。读文件，要在工作线程上调用。
      */
     public static CloudClipboardRelay open(Context context) throws CloudApi.Failure {
-        Relay relay = currentRelay(preferencesDirectory(context));
+        Relay relay = currentRelay(context, preferencesDirectory(context));
         if (relay == null) throw failure(CloudClipboardRelayPolicy.CODE_NOT_CONFIGURED);
         return new CloudClipboardRelay(preferencesDirectory(context), keystoreDirectory(context), deviceName(), relay,
             CloudClipboardKeystore.relaySealer(context), context.getApplicationContext());
@@ -104,6 +104,21 @@ public final class CloudClipboardRelay implements CloudClipboardApi.Backend {
     public static boolean selected(String preferencesDirectory) throws CloudApi.Failure {
         if (preferencesDirectory == null || preferencesDirectory.isEmpty()) return false;
         JSONObject value = value(NativeClient.cloudClipboardSource(preferencesDirectory));
+        return selectedValue(value);
+    }
+
+    public static boolean selected(Context context, String preferencesDirectory) throws CloudApi.Failure {
+        if (preferencesDirectory == null || preferencesDirectory.isEmpty()) return false;
+        try {
+            String raw = CoreClientCalls.cloudClipboardSource(context, preferencesDirectory);
+            if (CoreClientCalls.isEnvelope(raw)) return selectedValue(value(raw));
+        } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
+            // Core 不可用时回退旧宿主。
+        }
+        return selected(preferencesDirectory);
+    }
+
+    private static boolean selectedValue(JSONObject value) throws CloudApi.Failure {
         CloudClipboardRelayPolicy.Route route = CloudClipboardRelayPolicy.route(
             JsonPolicy.strictString(value.opt("source")));
         if (route == null) throw failure("invalid_response");
@@ -160,6 +175,21 @@ public final class CloudClipboardRelay implements CloudClipboardApi.Backend {
     private static Relay currentRelay(String preferencesDirectory) throws CloudApi.Failure {
         if (preferencesDirectory == null || preferencesDirectory.isEmpty()) return null;
         JSONObject snapshot = value(NativeClient.loadPreferences(preferencesDirectory));
+        return relayFromSnapshot(snapshot);
+    }
+
+    private static Relay currentRelay(Context context, String preferencesDirectory) throws CloudApi.Failure {
+        if (preferencesDirectory == null || preferencesDirectory.isEmpty()) return null;
+        try {
+            String raw = CoreClientCalls.loadPreferences(context, preferencesDirectory);
+            if (CoreClientCalls.isEnvelope(raw)) return relayFromSnapshot(value(raw));
+        } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
+            // Core 不可用时回退旧宿主。
+        }
+        return currentRelay(preferencesDirectory);
+    }
+
+    private static Relay relayFromSnapshot(JSONObject snapshot) throws CloudApi.Failure {
         JSONObject preferences = snapshot.optJSONObject("preferences");
         if (preferences == null) throw failure("storage");
         String binding = binding(preferences);

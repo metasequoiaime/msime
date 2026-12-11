@@ -330,7 +330,7 @@ func TestGeneratedTableRoutesOnlyFirstPureMethodsToGo(t *testing.T) {
 				t.Errorf("%s route = %+v", name, rt)
 			}
 		} else if phase2IOSCloudClipboardSourceGoMethods[name] {
-			if rt.State != Go || len(rt.GOOS) != 4 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "ios" {
+			if rt.State != Go || len(rt.GOOS) != 5 || rt.GOOS[0] != "android" || rt.GOOS[1] != "darwin" || rt.GOOS[2] != "linux" || rt.GOOS[3] != "windows" || rt.GOOS[4] != "ios" {
 				t.Errorf("%s route = %+v", name, rt)
 			}
 		} else if phase2DesktopGoMethods[name] {

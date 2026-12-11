@@ -159,7 +159,11 @@ Android 阿里云翻译设置页的目录、字段校验和选路在带 `Context
 英文补全和纠错查询也复用 Core service 的 `english_completions_request`。Android 继续由宿主提供资源目录与前缀，Go service 调用已注入的 Engine 查询接口，Core 失败时回退原 JNI。
 
 桌面 daemon 和 Android 的 cgo 服务都经 `core/input/dispatch` 注册 RPC，参数解码和返回信封由同一组测试覆盖。Rust 引擎仍执行底层组字和数据库访问。Android 产品的 HostOptions 转换、会话应答投影和设备上的编辑器交互需要各自的行为验收。
-Android 键盘的双拼键提示、主题解析和主题目录在收到 Go Core 的失败 envelope 时直接保留失败结果，不重复提交 JNI；只有连接或协议不可用才回退 JNI。
+Android 云剪贴板的中继/账号选路使用 `cloud_clipboard_source` Go service。路由表把 Android 纳入该纯本地配置查询，端到端加密传输和 AndroidKeyStore 仍由宿主持有，Core 连接失败时回退 JNI。
+
+Android 带 `Context` 的中继打开路径也优先通过 `load_preferences` Go route 读取配置，设备冒烟和无上下文兼容入口继续使用旧读取路径。
+
+Android 键盘的双拼键提示、主题解析和主题目录在收到 Go Core 的失败 envelope 时直接保留失败结果，不重复提交 JNI；只有连接或协议不可用时才回退 JNI。
 
 Android 键盘的朗读文本和生词本写入在 Core 返回完整 envelope 时直接消费成功或失败结果，不把业务失败 envelope 重复提交 JNI；只有连接或协议不可用时才回退 JNI。
 
@@ -169,4 +173,4 @@ Android 词库更新页的检查、下载和状态动作在带 `Context` 的路�
 
 Android 键盘和翻译设置页的 AI 候选翻译选路在带 `Context` 的路径上优先使用 `ai_endpoint_check`，无上下文的 JVM 与兼容入口继续使用原策略。
 
-Android 在线候选的实际传输校验也在键盘带 `Context` 的路径上复用 `ai_endpoint_check`，避免描述器执行阶段再次直接调用 JNI；无上下文的传输测试入口保持原策略.
+Android 在线候选的实际传输校验也在键盘带 `Context` 的路径上复用 `ai_endpoint_check`，避免描述器执行阶段再次直接调用 JNI；无上下文的传输测试入口保持原策略。

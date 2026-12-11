@@ -294,6 +294,10 @@ public final class CoreClientCalls {
         return call(context, "cloud_sync", request == null ? "null" : request);
     }
 
+    public static String cloudClipboardSource(Context context, String directory) throws IOException {
+        return call(context, "cloud_clipboard_source", CoreJson.quote(directory == null ? "" : directory));
+    }
+
     public static String candidateColorUpdate(Context context, String request) throws IOException {
         return call(context, "candidate_color_update", request == null ? "null" : request);
     }

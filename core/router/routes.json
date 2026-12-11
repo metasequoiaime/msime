@@ -36,7 +36,7 @@
     "client_agent": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios", "ohos"]},
     "cloud_clipboard_e2e": {"state": "go", "goos": ["darwin", "linux", "windows", "ios"]},
     "cloud_clipboard_provider_request": {"state": "go", "goos": ["linux"]},
-    "cloud_clipboard_source": {"state": "go", "goos": ["darwin", "linux", "windows", "ios"]},
+    "cloud_clipboard_source": {"state": "go", "goos": ["android", "darwin", "linux", "windows", "ios"]},
     "cloud_clipboard_webdav_probe": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios"]},
     "cloud_dictionary": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios", "ohos"]},
     "cloud_dictionary_provider_request": {"state": "go", "goos": ["linux"]},
