@@ -990,7 +990,7 @@ pub fn runner_up_order_pinned<'a, R: OrderRowSource<'a> + ?Sized>(
 ) -> Option<Vec<usize>> {
     // The lattice runs from two syllables (a single syllable is never decoded), so a shorter candidate reached the list some other way and is not a reading of the same sentence. Japanese kana are the case that proves it: あ and ア are both Generated and both one character. Two rather than three because two-syllable keys are where the lattice's runner-up readings otherwise fill the first page ahead of dictionary words: on quanpin-words-v1 this moves two-syllable top5 from 0.883 to 0.924 with top1 unchanged.
     const SENTENCE_SYLLABLES: usize = 2;
-    // From this many characters a reading is a sentence rather than a word, and the page keeps `SENTENCE_READINGS` of them.
+    // 从这个字数起，读法算整句；没有整句池时首页保留 `SENTENCE_READINGS` 条。
     const LONG_SENTENCE_CHARACTERS: usize = 3;
     const SENTENCE_READINGS: usize = 3;
 
@@ -1029,7 +1029,16 @@ pub fn runner_up_order_pinned<'a, R: OrderRowSource<'a> + ?Sized>(
     if width < SENTENCE_SYLLABLES {
         return None;
     }
-    let keep = if width >= LONG_SENTENCE_CHARACTERS {
+    // 整句池为模型多解的读法只保留首条在首页。其余读法仍保留在候选表中，用户可以翻页选择，
+    // 但不会在逐键重排时和词库词一起占满首页。没有整句池时保持原来的长句三条规则。
+    let pooled = pool > crate::lattice::decode::SENTENCE_PATHS
+        && matches!(
+            scheme_type(scheme),
+            Some(SchemeType::Quanpin | SchemeType::Wubi)
+        );
+    let keep = if pooled {
+        1
+    } else if width >= LONG_SENTENCE_CHARACTERS {
         SENTENCE_READINGS
     } else {
         1
@@ -1044,12 +1053,7 @@ pub fn runner_up_order_pinned<'a, R: OrderRowSource<'a> + ?Sized>(
         let row = rows.get(index);
         Some(index) != pinned && reading(index, &row) && row.text.chars().count() == width
     };
-    // 整句池让引擎挪过座位时（见 [`runner_up_order_pooled`]），字数不同、同样读满整串的词网格行是另一种切分的读法。只有全拼和五笔的拼音回退走全拼引擎的整句池。
-    let pooled = pool > crate::lattice::decode::SENTENCE_PATHS
-        && matches!(
-            scheme_type(scheme),
-            Some(SchemeType::Quanpin | SchemeType::Wubi)
-        );
+    // 整句池让引擎挪过座位时（见 [`runner_up_order_pooled`]），字数不同、同样读满整串的词网格行是另一种切分的读法。
     let other_reading = |index: usize| {
         let row = rows.get(index);
         let characters = row.text.chars().count();
@@ -1510,6 +1514,22 @@ mod tests {
     }
 
     #[test]
+    fn pooled_long_sentences_keep_only_the_first_reading() {
+        let rows = [
+            row("今天天气", LATTICE_SOURCE),
+            row("今天", 0),
+            row("金天天气", LATTICE_SOURCE),
+            row("今天添气", LATTICE_SOURCE),
+            row("今添天气", LATTICE_SOURCE),
+            row("金", 0),
+        ];
+        assert_eq!(
+            runner_up_order_pooled(0, &rows, &[], SENTENCE_POOL),
+            Some(vec![0, 1, 5, 2, 3, 4])
+        );
+    }
+
+    #[test]
     fn two_character_readings_keep_only_the_first() {
         let rows = [
             row("你好", LATTICE_SOURCE),
@@ -1562,7 +1582,7 @@ mod tests {
         );
     }
 
-    /// wuliji：首条读法三个字，后面留的两条只从同一种切分的读法里取。另一种切分排在最前的读法后面没有读满整串的词库词时留在原位，其余挪到表尾。
+    /// wuliji：整句池下首条读法留在首页，其余同一种切分的读法移到表尾。另一种切分排在最前的读法后面没有读满整串的词库词时留在原位。
     #[test]
     fn kept_readings_come_from_the_leading_segmentation() {
         let partial = |text| OrderRow {
@@ -1581,7 +1601,7 @@ mod tests {
         ];
         assert_eq!(
             runner_up_order_pooled(0, &rows, &[], 32),
-            Some(vec![0, 1, 3, 4, 2, 6, 5, 7])
+            Some(vec![0, 1, 2, 6, 3, 4, 5, 7])
         );
     }
 
