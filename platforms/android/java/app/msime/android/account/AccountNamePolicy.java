@@ -5,7 +5,7 @@ import app.msime.android.core.CoreClientCalls;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-/** 昵称编辑与提交只消费共享 Rust 的规范化、合法性和长度上限。 */
+/** 昵称编辑与提交只消费 Go Core 的规范化、合法性和长度上限。 */
 public final class AccountNamePolicy {
     private AccountNamePolicy() {}
 
@@ -27,10 +27,10 @@ public final class AccountNamePolicy {
         try {
             String request = new JSONObject().put("name", name).put("id", "").toString();
             String raw = CoreClientCalls.accountName(context, request);
-            if (!CoreClientCalls.isEnvelope(raw)) raw = NativeClient.accountName(request);
+            if (!CoreClientCalls.isEnvelope(raw)) return null;
             return parse(raw);
         } catch (java.io.IOException | JSONException | IllegalArgumentException | LinkageError error) {
-            return present(name);
+            return null;
         }
     }
 
