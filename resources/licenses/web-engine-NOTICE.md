@@ -3315,7 +3315,7 @@ Note
 | `rusqlite` | 0.43.0 | MIT | L45 |
 | `serde` | 1.0.229 | MIT OR Apache-2.0 | L32、L22 |
 | `serde_core` | 1.0.229 | MIT OR Apache-2.0 | L32、L22 |
-| `serde_json` | 1.0.154 | MIT OR Apache-2.0 | L32、L22 |
+| `serde_json` | 1.0.157 | MIT OR Apache-2.0 | L32、L22 |
 | `sha2` | 0.11.1 | MIT OR Apache-2.0 | L06、L46 |
 | `siphasher` | 1.0.3 | MIT/Apache-2.0 | L47 |
 | `slab` | 0.4.12 | MIT | L48 |
@@ -5037,7 +5037,7 @@ SOFTWARE.
 
 ### L22（LICENSE-MIT）
 
-用于：`fastrand` 2.5.0、`itoa` 1.0.18、`once_cell` 1.21.4、`pin-project-lite` 0.2.17、`serde` 1.0.229、`serde_core` 1.0.229、`serde_json` 1.0.154、`thiserror` 2.0.21、`unicode-ident` 1.0.24、`zmij` 1.0.23
+用于：`fastrand` 2.5.0、`itoa` 1.0.18、`once_cell` 1.21.4、`pin-project-lite` 0.2.17、`serde` 1.0.229、`serde_core` 1.0.229、`serde_json` 1.0.157、`thiserror` 2.0.21、`unicode-ident` 1.0.24、`zmij` 1.0.23
 
 ````text
 Permission is hereby granted, free of charge, to any
@@ -5699,7 +5699,7 @@ DEALINGS IN THE SOFTWARE.
 
 ### L32（LICENSE-APACHE）
 
-用于：`itoa` 1.0.18、`libc` 0.2.191、`serde` 1.0.229、`serde_core` 1.0.229、`serde_json` 1.0.154、`thiserror` 2.0.21、`unicode-ident` 1.0.24
+用于：`itoa` 1.0.18、`libc` 0.2.191、`serde` 1.0.229、`serde_core` 1.0.229、`serde_json` 1.0.157、`thiserror` 2.0.21、`unicode-ident` 1.0.24
 
 ````text
                               Apache License
