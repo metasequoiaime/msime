@@ -793,9 +793,30 @@ final class ImeTextEditPanel {
         s.preferencesWorker.execute(() -> {
             JSONObject saved = null;
             try {
-                JSONObject pending = s.nativeValue(NativeClient.loadPreferences(directory));
+                String loaded;
+                try {
+                    loaded = CoreClientCalls.loadPreferences(s, directory);
+                    if (!CoreClientCalls.isEnvelope(loaded)) {
+                        loaded = NativeClient.loadPreferences(directory);
+                    }
+                } catch (Exception | LinkageError unavailable) {
+                    loaded = NativeClient.loadPreferences(directory);
+                }
+                JSONObject pending = s.nativeValue(loaded);
                 pending.getJSONObject("preferences").getJSONObject("android_text_trackpad").put("enabled", enabled);
-                saved = s.nativeValue(NativeClient.savePreferences(directory, pending.getLong("revision"), pending.toString()));
+                String response;
+                try {
+                    response = CoreClientCalls.savePreferences(s, directory, pending.getLong("revision"),
+                        pending.toString());
+                    if (!CoreClientCalls.isEnvelope(response)) {
+                        response = NativeClient.savePreferences(directory, pending.getLong("revision"),
+                            pending.toString());
+                    }
+                } catch (Exception | LinkageError unavailable) {
+                    response = NativeClient.savePreferences(directory, pending.getLong("revision"),
+                        pending.toString());
+                }
+                saved = s.nativeValue(response);
             } catch (JSONException | RuntimeException | LinkageError ignored) { }
             JSONObject result = saved;
             s.main.post(() -> {

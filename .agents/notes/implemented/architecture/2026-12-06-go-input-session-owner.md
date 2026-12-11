@@ -126,6 +126,8 @@ Android 旧键位设置迁移在读取共享偏好修订号时复用 `load_prefe
 
 Android 的自动云同步状态、开关、旧状态迁移、脏标记、词库重置和同步轮次优先经 Go Core 的 `cloud_sync` 路由。请求仍由 `RustCloudSync` 组装并保留账号会话、快照队列和宿主写回边界，`SyncSignals` 在带 `Context` 的真实宿主路径上也使用同一条路由；Core 连接失败才回退 JNI，失败 envelope 不重复执行旧入口。无 `Context` 的纯 JVM/设备冒烟辅助入口继续直接调用 JNI，以保持既有测试隔离。
 
+Android 文本编辑面板的触控板开关读写复用 `load_preferences` 与 `save_preferences`。面板仍在 `preferencesWorker` 上串行读取、按修订号写回并把成功快照交回输入服务，Core 返回业务失败 envelope 时直接沿用原有失败提示，只有连接或协议不可用时才回退 JNI。
+
 设置页带 `Context` 的键盘主题解析复用 `resolve_theme`，自定义皮肤库和种子配色仍由 Android 宿主组合。
 
 翻译设置页的自定义服务请求可构造性检查复用 `custom_translation_http_request`，Core 连接失败时回退 JNI。
