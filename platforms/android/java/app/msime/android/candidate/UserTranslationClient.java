@@ -35,14 +35,6 @@ public final class UserTranslationClient implements CandidateTranslationStore.Se
     private final UserTranslationMemory memory;
     private final Context context;
 
-    public UserTranslationClient(CandidateTranslationRoute route) {
-        this(null, route, new UserTranslationMemory(() -> TimeUnit.NANOSECONDS.toMillis(System.nanoTime())));
-    }
-
-    UserTranslationClient(CandidateTranslationRoute route, UserTranslationMemory memory) {
-        this(null, route, memory);
-    }
-
     public UserTranslationClient(Context context, CandidateTranslationRoute route) {
         this(context, route, new UserTranslationMemory(() -> TimeUnit.NANOSECONDS.toMillis(System.nanoTime())));
     }
@@ -165,7 +157,7 @@ public final class UserTranslationClient implements CandidateTranslationStore.Se
             .put("model", route.aiModel()).put("tokens", tokens);
         String request = new JSONObject().put("config", config).put("input", new JSONObject()
             .put("text", word).put("source_language", "zh").put("target_language", language)).toString();
-        JSONObject descriptor = descriptor(aiDescriptor(request, config.toString(), word, language));
+        JSONObject descriptor = descriptor(aiDescriptor(request));
         if (descriptor == null) return null;
         byte[] body = TranslationHttpTransport.post(descriptor);
         if (body == null) {
@@ -221,7 +213,6 @@ public final class UserTranslationClient implements CandidateTranslationStore.Se
     }
 
     private String customDescriptor(String request) {
-        if (context == null) return NativeClient.customTranslationHttpRequest(request);
         try {
             String raw = CoreClientCalls.customTranslationHttpRequest(context, request);
             return CoreClientCalls.isEnvelope(raw) ? raw : null;
@@ -231,7 +222,6 @@ public final class UserTranslationClient implements CandidateTranslationStore.Se
     }
 
     private String niutransDescriptor(String request) {
-        if (context == null) return NativeClient.niutransTranslationHttpRequest(request);
         try {
             String raw = CoreClientCalls.niutransTranslationHttpRequest(context, request);
             return CoreClientCalls.isEnvelope(raw) ? raw : null;
@@ -241,7 +231,6 @@ public final class UserTranslationClient implements CandidateTranslationStore.Se
     }
 
     private String tencentDescriptor(String request) {
-        if (context == null) return NativeClient.tencentTranslationHttpRequest(request);
         try {
             String raw = CoreClientCalls.tencentTranslationHttpRequest(context, request);
             return CoreClientCalls.isEnvelope(raw) ? raw : null;
@@ -251,7 +240,6 @@ public final class UserTranslationClient implements CandidateTranslationStore.Se
     }
 
     private String aliyunRequest(String request) {
-        if (context == null) return NativeClient.aliyunTranslation(request);
         try {
             String raw = CoreClientCalls.aliyunTranslation(context, request);
             return CoreClientCalls.isEnvelope(raw) ? raw : null;
@@ -263,7 +251,6 @@ public final class UserTranslationClient implements CandidateTranslationStore.Se
     private JSONObject aliyunParse(byte[] body) throws JSONException {
         String request = new JSONObject().put("operation", "parse")
             .put("body_base64", java.util.Base64.getEncoder().encodeToString(body)).toString();
-        if (context == null) return AliyunTranslationPolicy.parse(body);
         try {
             String raw = CoreClientCalls.aliyunTranslation(context, request);
             if (!CoreClientCalls.isEnvelope(raw)) return null;
@@ -274,8 +261,7 @@ public final class UserTranslationClient implements CandidateTranslationStore.Se
         }
     }
 
-    private String aiDescriptor(String request, String legacyConfig, String word, String language) {
-        if (context == null) return NativeClient.aiTranslationHttpRequest(legacyConfig, word, "zh", language);
+    private String aiDescriptor(String request) {
         try {
             String raw = CoreClientCalls.aiTranslationHttpRequest(context, request);
             return CoreClientCalls.isEnvelope(raw) ? raw : null;
@@ -297,11 +283,6 @@ public final class UserTranslationClient implements CandidateTranslationStore.Se
     }
 
     private String parseText(byte[] body, String kind) throws JSONException {
-        if (context == null) return stringValue(switch (kind) {
-            case "custom" -> NativeClient.parseCustomTranslationResponse(body);
-            case "niutrans" -> NativeClient.parseNiuTransTranslationResponse(body);
-            default -> NativeClient.parseAiTranslationResponse(body);
-        });
         try {
             String raw = switch (kind) {
                 case "custom" -> CoreClientCalls.parseCustomTranslationResponse(context, TextPolicy.utf8(body));
@@ -315,7 +296,6 @@ public final class UserTranslationClient implements CandidateTranslationStore.Se
     }
 
     private JSONArray parseTencent(byte[] body, int expected) throws JSONException {
-        if (context == null) return arrayValue(NativeClient.parseTencentTranslationResponse(body, expected));
         try {
             String raw = CoreClientCalls.parseTencentTranslationResponse(context, TextPolicy.utf8(body), expected);
             return CoreClientCalls.isEnvelope(raw) ? arrayValue(raw) : null;
