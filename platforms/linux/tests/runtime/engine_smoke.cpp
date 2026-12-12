@@ -2252,6 +2252,49 @@ int main(int argc, char **argv) {
       g_object_unref(stale_surrounding);
       require(key(IBUS_period) && seen.committed == ".",
               "IBus did not use forwarded digit context when the cursor position was stale");
+      // 编辑器更新了真实 surrounding 后，不能继续沿用上一次中文上屏的过期类别。
+      struct NativeSurroundingCase {
+        const char *text;
+        guint cursor;
+        const char *expected;
+      };
+      for (const auto &test : {NativeSurroundingCase{"a尾", 1, "."},
+                               NativeSurroundingCase{"中1尾", 2, "."},
+                               NativeSurroundingCase{"A中尾", 2, "。"},
+                               NativeSurroundingCase{"尾", 0, "。"}}) {
+        auto current = ibus_text_new_from_static_string(test.text);
+        g_object_ref_sink(current);
+        IBUS_ENGINE_GET_CLASS(engine)->set_surrounding_text(engine, current, test.cursor, test.cursor);
+        seen.committed.clear();
+        require(key(IBUS_period), "Native surrounding punctuation was not consumed");
+        g_object_unref(current);
+        require(seen.committed == test.expected,
+                ("Native surrounding punctuation used the wrong context: committed=[" +
+                 seen.committed + "]")
+                    .c_str());
+      }
+      // Firefox 可能在引擎上屏中文短语后继续发布旧的 ASCII 组字内容。
+      // 下一次标点应依据已上屏的中文末尾，而不是这段过期内容。
+      invoke("Reset");
+      seen.committed.clear();
+      auto stale_after_commit = ibus_text_new_from_static_string("old");
+      g_object_ref_sink(stale_after_commit);
+      IBUS_ENGINE_GET_CLASS(engine)->set_surrounding_text(engine, stale_after_commit, 3, 3);
+      phrase();
+      require(key(IBUS_space), "Chinese phrase could not be committed before the stale surrounding check");
+      settle_lookup();
+      require(seen.committed == "你好",
+              ("Chinese phrase commit differed before stale surrounding check: committed=[" +
+               seen.committed + "]")
+                  .c_str());
+      seen.committed.clear();
+      IBUS_ENGINE_GET_CLASS(engine)->set_surrounding_text(engine, stale_after_commit, 3, 3);
+      require(key(':'), "Punctuation key after stale post-commit surrounding was not consumed");
+      g_object_unref(stale_after_commit);
+      require(seen.committed == "：",
+              ("Stale ASCII surrounding changed Chinese punctuation after a Chinese commit: committed=[" +
+               seen.committed + "]")
+                  .c_str());
       invoke("FocusOut");
     }
     for (const auto *scope : {"app", "global"}) {
