@@ -25,8 +25,11 @@ def main():
         (path for path in candidates if (path / "llvm/bin/llvm-readelf").is_file()), candidates[0])
     tools = ndk / "llvm/bin"
     prefix = str(tools / "llvm-")
+    # Windows 的 NDK 把工具命名为 llvm-readelf.exe；is_file 不会补 PATHEXT，两种命名都接受。
+    def has_tool(name: str) -> bool:
+        return (tools / name).is_file() or (tools / f"{name}.exe").is_file()
     if not shutil.which("rustc") or not shutil.which("rustup") or not all(
-        (tools / name).is_file() for name in ("llvm-readelf", "llvm-nm", "llvm-addr2line")
+        has_tool(name) for name in ("llvm-readelf", "llvm-nm", "llvm-addr2line")
     ):
         if arguments.require_tools:
             raise SystemExit("鸿蒙符号回归需要 Rust 与 OpenHarmony NDK")
@@ -35,7 +38,7 @@ def main():
     installed = subprocess.check_output(["rustup", "target", "list", "--installed"], text=True).splitlines()
     targets = [target for target in ("aarch64-unknown-linux-ohos", "armv7-unknown-linux-ohos",
                                    "x86_64-unknown-linux-ohos")
-               if target in installed and (tools / (target + "-clang")).is_file()]
+               if target in installed and ((tools / (target + "-clang")).is_file() or (tools / (target + "-clang.exe")).is_file())]
     if arguments.target:
         targets = [target for target in targets if target == arguments.target]
     if not targets:
@@ -61,10 +64,14 @@ def main():
             output = directory / rust
             output.mkdir()
             binary = output / "libmsime-synthetic.so"
+            # Windows 的 rustc 无法 spawn 无扩展名的 POSIX 包装脚本，有 .cmd 垫片时优先用（build-native.sh 同规则）。
+            linker = tools / (rust + "-clang")
+            if sys.platform == "win32" and (tools / (rust + "-clang.cmd")).is_file():
+                linker = tools / (rust + "-clang.cmd")
             subprocess.run([
                 "rustc", "--edition=2021", "--crate-type=cdylib", "--target", rust,
                 "-C", "panic=abort", "-C", "debuginfo=line-tables-only",
-                "-C", "linker=" + str(tools / (rust + "-clang")),
+                "-C", "linker=" + str(linker),
                 *flags, str(source), "-o", str(binary),
             ], check=True)
             archive = directory / (rust + ".zip")

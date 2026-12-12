@@ -4,6 +4,8 @@
     "products": [
       {
         "name": "default",
+        // 最低 API 与上游一致：上游 `platforms/harmony/build-profile.json5` 用 6.0.1(21) 作兼容/目标。
+        // compile 不写，交给 DevEco 26.0.1 SDK 的默认值，与上游写法一致。
         "compatibleSdkVersion": "6.0.1(21)",
         "targetSdkVersion": "6.0.1(21)",
         "runtimeOS": "HarmonyOS",
