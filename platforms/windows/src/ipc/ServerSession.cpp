@@ -259,6 +259,7 @@ KeyResult ServerSession::key(const FanyImeNamedpipeData &packet,
   // 韩文和注音只在列表打开时有候选，这时数字从中选择；越南文和藏文没有候选。其他情况下数字是文字，引擎作为字符收到时要么拼写它，要么让它结束组字。
   const bool selection_digit =
       digit_key >= '1' && digit_key <= '9' &&
+      !is_numpad_digit_key(packet.keycode) &&
       !(current.is_object() &&
         scheme::AlwaysInlinePreedit(static_cast<int>(current.value("scheme", 0u))) &&
         current.at("candidates").empty());
@@ -287,6 +288,17 @@ KeyResult ServerSession::key(const FanyImeNamedpipeData &packet,
               {"commit", nullptr},
               {"diagnostic", nullptr},
               {"view", view()}};
+  } else if (action.kind == KeyKind::Character &&
+             is_numpad_digit_key(packet.keycode) &&
+             current.value("prediction", false) == false &&
+             !current.at("candidates").empty()) {
+    // 小键盘数字是应用数字：先把当前拼写原样上屏，再把数字接在后面，避免 Engine 将未处理的数字回退成候选选择。
+    result = response(msime_client_command(session_, MSIME_FINISH_COMPOSITION));
+    if (!result.at("commit").is_string())
+      throw std::logic_error("Shared host did not finish composition for numpad digit");
+    result["commit"] = result.at("commit").get<std::string>() +
+                        static_cast<char>(action.value);
+    result["handled"] = true;
   } else if (action.kind == KeyKind::Character) {
     const bool grouped = (packet.modifiers_down & PipeMetadata::GroupedPanelKey) != 0;
     if (grouped && modifiers != 0) throw std::invalid_argument("Modified grouped panel key");
