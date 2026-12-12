@@ -23,18 +23,10 @@ final class CandidateSelectedTextUpdate {
         try {
             String raw = context == null ? NativeClient.candidateColorUpdate(request.toString())
                 : CoreClientCalls.candidateColorUpdate(context, request.toString());
-            if (context != null && !CoreClientCalls.isEnvelope(raw)) raw = NativeClient.candidateColorUpdate(request.toString());
+            if (context != null && !CoreClientCalls.isEnvelope(raw)) throw invalid();
             patch = JsonPolicy.objectValue(new JSONObject(raw));
         } catch (java.io.IOException | IllegalArgumentException | LinkageError error) {
-            if (context != null) {
-                try {
-                    patch = JsonPolicy.objectValue(new JSONObject(NativeClient.candidateColorUpdate(request.toString())));
-                } catch (JSONException | RuntimeException | LinkageError fallback) {
-                    throw invalid();
-                }
-            } else {
-                throw invalid();
-            }
+            throw invalid();
         }
         if (patch == null || !patch.has("selected_text") || !(patch.opt("reset_skins") instanceof Boolean))
             throw invalid();
