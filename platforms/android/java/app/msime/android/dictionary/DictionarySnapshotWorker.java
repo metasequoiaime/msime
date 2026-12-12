@@ -6,7 +6,7 @@ import app.msime.android.core.CoreClientCalls;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-/** 键盘会话结束以后才准备和激活词库快照；认领、准备和激活都在 Rust 的快照队列里（{@link DictionarySnapshotQueue#process}，#8201 迁移计划 5d）。 */
+    /** 键盘会话结束以后才准备和激活词库快照；认领、准备和激活都在共享快照队列里（{@link DictionarySnapshotQueue#process}，#8201 迁移计划 5d）。 */
 public final class DictionarySnapshotWorker {
     private DictionarySnapshotWorker() {}
 
@@ -28,21 +28,16 @@ public final class DictionarySnapshotWorker {
             String request = new JSONObject().put("options", new JSONObject(options))
                 .put("action", new JSONObject().put("operation", "merge_pending_learning")).toString();
             String response = CoreClientCalls.dictionary(context, request);
-            if (!CoreClientCalls.isEnvelope(response)) NativeClient.dictionary(request);
+            if (!CoreClientCalls.isEnvelope(response)) return;
         } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
-            try {
-                NativeClient.dictionary(new JSONObject().put("options", new JSONObject(options))
-                    .put("action", new JSONObject().put("operation", "merge_pending_learning")).toString());
-            } catch (JSONException | RuntimeException | LinkageError ignored) {
-                // 下次空闲再试。
-            }
+            // 下次空闲再试。
         } catch (JSONException ignored) {
             // 下次空闲再试；快照处理不能因为它失败。
         }
     }
 
     /**
-     * 每次都交给 Rust 处理一次：它先发布本机词库版本（主进程排快照时要比对它），再认领、准备、激活排着的请求。
+     * 每次都交给共享快照队列处理一次：它先发布本机词库版本（主进程排快照时要比对它），再认领、准备、激活排着的请求。
      *
      * <p>当前账号要经 provider 问主进程（一次 binder 调用），所以只在排着的请求属于某个账号时才问；没有请求、或者是本地备份恢复的请求（不属于任何账号）时不问，按「不知道」交给 Rust。读状态和处理之间主进程刚排进来的请求这一次按「不知道」原样留着，下次空闲再处理。
      */
