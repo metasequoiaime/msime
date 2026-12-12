@@ -12,7 +12,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 /**
- * 用用户自己选的服务（小牛、自定义、腾讯、阿里云）给候选词翻译，写法照 iOS 的 {@code TranslationProviderClient}。每个请求都由共享层构造（签名、鉴权头和 DeepL 与 DeepLX 的格式差别都在 Rust 里），每个回复都由共享层解析，这里只决定发哪些词、用 {@link TranslationHttpTransport} 搬字节。
+ * 用用户自己选的服务（小牛、自定义、腾讯、阿里云）给候选词翻译，写法照 iOS 的 {@code TranslationProviderClient}。每个请求和回复都由共享层构造、解析，这里只决定发哪些词、用 {@link TranslationHttpTransport} 搬字节。
  *
  * <ul>
  * <li>只翻译不超过 {@link #MAX_SOURCE_CODE_POINTS} 个字的词，按码点计，与共享层按 Unicode 标量计数一致；更长的词不发。</li>
@@ -224,9 +224,9 @@ public final class UserTranslationClient implements CandidateTranslationStore.Se
         if (context == null) return NativeClient.customTranslationHttpRequest(request);
         try {
             String raw = CoreClientCalls.customTranslationHttpRequest(context, request);
-            return CoreClientCalls.isEnvelope(raw) ? raw : NativeClient.customTranslationHttpRequest(request);
+            return CoreClientCalls.isEnvelope(raw) ? raw : null;
         } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
-            return NativeClient.customTranslationHttpRequest(request);
+            return null;
         }
     }
 
@@ -234,9 +234,9 @@ public final class UserTranslationClient implements CandidateTranslationStore.Se
         if (context == null) return NativeClient.niutransTranslationHttpRequest(request);
         try {
             String raw = CoreClientCalls.niutransTranslationHttpRequest(context, request);
-            return CoreClientCalls.isEnvelope(raw) ? raw : NativeClient.niutransTranslationHttpRequest(request);
+            return CoreClientCalls.isEnvelope(raw) ? raw : null;
         } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
-            return NativeClient.niutransTranslationHttpRequest(request);
+            return null;
         }
     }
 
@@ -244,9 +244,9 @@ public final class UserTranslationClient implements CandidateTranslationStore.Se
         if (context == null) return NativeClient.tencentTranslationHttpRequest(request);
         try {
             String raw = CoreClientCalls.tencentTranslationHttpRequest(context, request);
-            return CoreClientCalls.isEnvelope(raw) ? raw : NativeClient.tencentTranslationHttpRequest(request);
+            return CoreClientCalls.isEnvelope(raw) ? raw : null;
         } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
-            return NativeClient.tencentTranslationHttpRequest(request);
+            return null;
         }
     }
 
@@ -254,36 +254,33 @@ public final class UserTranslationClient implements CandidateTranslationStore.Se
         if (context == null) return NativeClient.aliyunTranslation(request);
         try {
             String raw = CoreClientCalls.aliyunTranslation(context, request);
-            return CoreClientCalls.isEnvelope(raw) ? raw : NativeClient.aliyunTranslation(request);
+            return CoreClientCalls.isEnvelope(raw) ? raw : null;
         } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
-            return NativeClient.aliyunTranslation(request);
+            return null;
         }
     }
 
     private JSONObject aliyunParse(byte[] body) throws JSONException {
         String request = new JSONObject().put("operation", "parse")
             .put("body_base64", java.util.Base64.getEncoder().encodeToString(body)).toString();
-        if (context != null) {
-            try {
-                String raw = CoreClientCalls.aliyunTranslation(context, request);
-                if (CoreClientCalls.isEnvelope(raw)) {
-                    Object value = envelopeValue(raw);
-                    return value instanceof JSONObject ? (JSONObject) value : null;
-                }
-            } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
-                // Core 不可用时回退旧解析器。
-            }
+        if (context == null) return AliyunTranslationPolicy.parse(body);
+        try {
+            String raw = CoreClientCalls.aliyunTranslation(context, request);
+            if (!CoreClientCalls.isEnvelope(raw)) return null;
+            Object value = envelopeValue(raw);
+            return value instanceof JSONObject ? (JSONObject) value : null;
+        } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
+            return null;
         }
-        return AliyunTranslationPolicy.parse(body);
     }
 
     private String aiDescriptor(String request, String legacyConfig, String word, String language) {
         if (context == null) return NativeClient.aiTranslationHttpRequest(legacyConfig, word, "zh", language);
         try {
             String raw = CoreClientCalls.aiTranslationHttpRequest(context, request);
-            return CoreClientCalls.isEnvelope(raw) ? raw : NativeClient.aiTranslationHttpRequest(legacyConfig, word, "zh", language);
+            return CoreClientCalls.isEnvelope(raw) ? raw : null;
         } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
-            return NativeClient.aiTranslationHttpRequest(legacyConfig, word, "zh", language);
+            return null;
         }
     }
 
@@ -300,35 +297,31 @@ public final class UserTranslationClient implements CandidateTranslationStore.Se
     }
 
     private String parseText(byte[] body, String kind) throws JSONException {
-        try {
-            if (context != null) {
-                String raw = switch (kind) {
-                    case "custom" -> CoreClientCalls.parseCustomTranslationResponse(context, TextPolicy.utf8(body));
-                    case "niutrans" -> CoreClientCalls.parseNiuTransTranslationResponse(context, TextPolicy.utf8(body));
-                    default -> CoreClientCalls.parseAiTranslationResponse(context, TextPolicy.utf8(body));
-                };
-                if (CoreClientCalls.isEnvelope(raw)) return stringValue(raw);
-            }
-        } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
-            // Core 不可用时回退旧解析器。
-        }
-        return stringValue(switch (kind) {
+        if (context == null) return stringValue(switch (kind) {
             case "custom" -> NativeClient.parseCustomTranslationResponse(body);
             case "niutrans" -> NativeClient.parseNiuTransTranslationResponse(body);
             default -> NativeClient.parseAiTranslationResponse(body);
         });
+        try {
+            String raw = switch (kind) {
+                case "custom" -> CoreClientCalls.parseCustomTranslationResponse(context, TextPolicy.utf8(body));
+                case "niutrans" -> CoreClientCalls.parseNiuTransTranslationResponse(context, TextPolicy.utf8(body));
+                default -> CoreClientCalls.parseAiTranslationResponse(context, TextPolicy.utf8(body));
+            };
+            return CoreClientCalls.isEnvelope(raw) ? stringValue(raw) : null;
+        } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
+            return null;
+        }
     }
 
     private JSONArray parseTencent(byte[] body, int expected) throws JSONException {
+        if (context == null) return arrayValue(NativeClient.parseTencentTranslationResponse(body, expected));
         try {
-            if (context != null) {
-                String raw = CoreClientCalls.parseTencentTranslationResponse(context, TextPolicy.utf8(body), expected);
-                if (CoreClientCalls.isEnvelope(raw)) return arrayValue(raw);
-            }
+            String raw = CoreClientCalls.parseTencentTranslationResponse(context, TextPolicy.utf8(body), expected);
+            return CoreClientCalls.isEnvelope(raw) ? arrayValue(raw) : null;
         } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
-            // Core 不可用时回退旧解析器。
+            return null;
         }
-        return arrayValue(NativeClient.parseTencentTranslationResponse(body, expected));
     }
 
     private static String stringValue(String envelope) throws JSONException {
