@@ -74,7 +74,8 @@ public final class CandidateCanvasAssets {
     static CandidateCanvasAssets load(Context context, String directory, String id, boolean dark,
             Map<String, Image> cache, Map<String, Image> previous) throws JSONException, IOException {
         JSONObject query = new JSONObject().put("directory", directory).put("id", id);
-        String manifestRaw = context == null ? NativeClient.skinPackage(query.toString()) : skinPackage(context, query.toString());
+        String manifestRaw = context == null ? NativeClient.skinPackage(query.toString())
+            : CoreClientCalls.skinPackage(context, query.toString());
         JSONObject manifest = value(manifestRaw);
         if (manifest == null) return null;
         boolean canvas = JsonPolicy.strictTrue(manifest.opt("canvas"));
@@ -89,7 +90,7 @@ public final class CandidateCanvasAssets {
                 String resourceRequest = new JSONObject(query.toString())
                     .put("relative", relative).put("kind", "image").put("encoding", "base64").toString();
                 JSONObject resource = value(context == null ? NativeClient.skinResource(resourceRequest)
-                    : skinResource(context, resourceRequest));
+                    : CoreClientCalls.skinResource(context, resourceRequest));
                 String encoded = resource == null ? null : JsonPolicy.strictString(resource.opt("bytesBase64"));
                 // 1 MiB 的 base64 长度，解码前先挡掉更大的图。
                 if (encoded == null || encoded.isEmpty() || encoded.length() > 1_398_104) throw new IOException();
@@ -137,26 +138,6 @@ public final class CandidateCanvasAssets {
         if (panel == null && widgets.isEmpty() && banner == null) return null;
         return new CandidateCanvasAssets(manifest, canvas, panel, banner, widgets,
             digest(fingerprint.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)));
-    }
-
-    private static String skinPackage(Context context, String request) {
-        try {
-            String response = CoreClientCalls.skinPackage(context, request);
-            if (CoreClientCalls.isEnvelope(response)) return response;
-        } catch (java.io.IOException | RuntimeException | LinkageError ignored) {
-            // Core 不可用时回退旧宿主。
-        }
-        return NativeClient.skinPackage(request);
-    }
-
-    private static String skinResource(Context context, String request) {
-        try {
-            String response = CoreClientCalls.skinResource(context, request);
-            if (CoreClientCalls.isEnvelope(response)) return response;
-        } catch (java.io.IOException | RuntimeException | LinkageError ignored) {
-            // Core 不可用时回退旧宿主。
-        }
-        return NativeClient.skinResource(request);
     }
 
     private static JSONObject value(String response) throws JSONException {
