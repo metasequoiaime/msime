@@ -14676,6 +14676,9 @@ private:
     bool_row(word, 0xE8AB, L"退格键回退已选候选词",
              L"关闭后，退格只删除剩余拼写，保留已选文字；拼写删空时上屏已选文字。",
              L"backspace_reverts_selection", true);
+    bool_row(word, 0xE8C1, L"二三候选",
+             L"开启后，组字时按 ; 选第二个候选、按 ' 选第三个候选；组字中的 ' 不再作为音节分隔符。",
+             L"second_third_candidate.enabled", false, true);
     bool_row(word, 0xE8AB, L"Esc 保留已选词",
              L"造词时按 Esc 只清除还没选的拼音、保留已选的词，再按一次 Esc 整体取消。",
              L"escape_keeps_selected_word", false);
