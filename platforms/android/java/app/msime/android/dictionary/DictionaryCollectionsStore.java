@@ -729,9 +729,9 @@ public final class DictionaryCollectionsStore {
             String response = CoreClientCalls.dictionary(context, request);
             if (CoreClientCalls.isEnvelope(response)) return response;
         } catch (java.io.IOException | RuntimeException | LinkageError ignored) {
-            // Core 不可用时回退旧宿主。
+            // Core 不可用时由调用方显示已有失败状态。
         }
-        return NativeClient.dictionary(request);
+        return "{\"ok\":false,\"error\":\"dictionary_unavailable\"}";
     }
 
     private static String personalDictionaryRequest(Context context, String request) {
