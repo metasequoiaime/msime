@@ -328,19 +328,15 @@ public final class StatisticsFragment extends HomeTabFragment {
                 .put("action", new JSONObject().put("operation", "count").put("kind", "pinyin")
                     .put("user_only", true));
             String raw;
-            try {
-                raw = CoreClientCalls.dictionary(context, request.toString());
-                if (!CoreClientCalls.isEnvelope(raw)) raw = NativeClient.dictionary(request.toString());
-            } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
-                raw = NativeClient.dictionary(request.toString());
-            }
+            raw = CoreClientCalls.dictionary(context, request.toString());
+            if (!CoreClientCalls.isEnvelope(raw)) return null;
             JSONObject root = new JSONObject(raw);
             if (!JsonPolicy.strictTrue(root.opt("ok"))) return null;
             JSONObject value = JsonPolicy.objectValue(root);
             if (value == null || !value.has("count")) return null;
             Long count = JsonPolicy.strictLong(value.opt("count"));
             return count == null ? null : BoundsPolicy.nonNegative(count);
-        } catch (JSONException | RuntimeException | LinkageError error) {
+        } catch (java.io.IOException | JSONException | RuntimeException | LinkageError error) {
             return null;
         }
     }
