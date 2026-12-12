@@ -26,24 +26,15 @@ public final class CandidateSkinResolver {
     private Object lastPackageStamp;
     private String lastResponse;
 
-    /** 与偏好重读共用工作线程；每次重新校验包，资源更新不要求同时修改偏好或清单。 */
-    public String read(String directory) {
-        return read(null, directory, true);
-    }
-
     public String read(Context context, String directory) {
         return read(context, directory, true);
     }
 
     /**
-     * {@link #read(String)}；`fresh` 为假时是键盘显示期间每秒一次的轮询：偏好文件和指名候选包里的文件（inode、修改时间、大小）都与上次整套读取时相同，就原样交回上次的响应，不再经 JNI 读偏好、解析皮肤、逐张取图做 base64 和摘要。
+     * {@link #read(Context, String)}；`fresh` 为假时是键盘显示期间每秒一次的轮询：偏好文件和指名候选包里的文件（inode、修改时间、大小）都与上次整套读取时相同，就原样交回上次的响应，不再重复读取偏好、解析皮肤、逐张取图做 base64 和摘要。
      *
      * <p>原先这一套每秒都做，自定义候选皮肤明暗两份各重读、重校验一遍全部图片，低端机上是持续的发热与耗电。设置页保存偏好是原子替换，安装或改包会改到包目录里的条目，所以都会让戳变；键盘每次显示的第一次读取（`fresh`）仍整套重读，戳漏看的同秒同大小改写最多留到下次显示。
      */
-    public String read(String directory, boolean fresh) {
-        return read(null, directory, fresh);
-    }
-
     public String read(Context context, String directory, boolean fresh) {
         Object preferencesStamp = CandidateSkinStamp.file(Paths.get(directory, "preferences.json"));
         if (!fresh && lastResponse != null && preferencesStamp != null && directory.equals(lastDirectory)
@@ -89,7 +80,6 @@ public final class CandidateSkinResolver {
     }
 
     private static String preferences(Context context, String directory) {
-        if (context == null) return NativeClient.loadPreferences(directory);
         try {
             String response = CoreClientCalls.loadPreferences(context, directory);
             if (CoreClientCalls.isEnvelope(response)) return response;
@@ -168,16 +158,13 @@ public final class CandidateSkinResolver {
     }
 
     private static String theme(Context context, String request) {
-        if (context != null) {
-            try {
-                String response = CoreClientCalls.resolveTheme(context, request);
-                if (CoreClientCalls.isEnvelope(response)) return response;
-            } catch (java.io.IOException | RuntimeException | LinkageError ignored) {
-                // Core 不可用时由调用方沿用无结果路径。
-            }
-            return "{\"ok\":false,\"error\":{\"code\":\"theme_unavailable\"}}";
+        try {
+            String response = CoreClientCalls.resolveTheme(context, request);
+            if (CoreClientCalls.isEnvelope(response)) return response;
+        } catch (java.io.IOException | RuntimeException | LinkageError ignored) {
+            // Core 不可用时由调用方沿用无结果路径。
         }
-        return NativeClient.resolveTheme(request);
+        return "{\"ok\":false,\"error\":{\"code\":\"theme_unavailable\"}}";
     }
 
     /** 不触碰文件系统，也不把旧请求的包颜色套到刚切换的主题上。 */
