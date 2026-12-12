@@ -177,11 +177,11 @@ public final class CloudClipboardRelay implements CloudClipboardApi.Backend {
         if (preferencesDirectory == null || preferencesDirectory.isEmpty()) return null;
         try {
             String raw = CoreClientCalls.loadPreferences(context, preferencesDirectory);
-            if (CoreClientCalls.isEnvelope(raw)) return relayFromSnapshot(value(raw));
+            if (!CoreClientCalls.isEnvelope(raw)) throw failure("invalid_response");
+            return relayFromSnapshot(value(raw));
         } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
-            // Core 不可用时回退旧宿主。
+            throw failure("invalid_response");
         }
-        return currentRelay(preferencesDirectory);
     }
 
     private static Relay relayFromSnapshot(JSONObject snapshot) throws CloudApi.Failure {
