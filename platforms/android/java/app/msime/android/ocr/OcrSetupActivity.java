@@ -80,7 +80,7 @@ public final class OcrSetupActivity extends Activity implements ResourcePackServ
 
     private void refresh() {
         worker.execute(() -> {
-            ResourcePacks.Pack found = ResourcePacks.pack(getFilesDir(), ResourcePacks.OCR_MODULE);
+            ResourcePacks.Pack found = ResourcePacks.pack(this, ResourcePacks.OCR_MODULE);
             runOnUiThread(() -> {
                 if (isDestroyed()) return;
                 pack = found;

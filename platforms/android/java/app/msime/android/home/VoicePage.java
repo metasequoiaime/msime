@@ -147,7 +147,7 @@ public final class VoicePage extends ReloadingDetailPage {
         JSONObject preferences = KeyboardSheets.preferences(context);
         if (preferences == null) return null;
         VoiceConfiguration configuration = VoiceConfiguration.read(context, HostStore.directory(context), "settings");
-        ResourcePacks.Pack runtime = ResourcePacks.pack(context.getFilesDir(), ResourcePacks.VOICE_RUNTIME);
+        ResourcePacks.Pack runtime = ResourcePacks.pack(context, ResourcePacks.VOICE_RUNTIME);
         boolean runtimeReady = (runtime != null && runtime.installed()) || bundledRuntime();
         List<LocalVoiceModels.Model> models = List.of();
         String modelsError = null;

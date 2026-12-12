@@ -266,7 +266,7 @@ public final class HomeActivity extends AppCompatActivity {
             JSONObject snapshot = HostStore.prepared(this) ? HostStore.loadPreferences(this) : null;
             JSONObject preferences = snapshot == null ? null : snapshot.optJSONObject("preferences");
             if (!app.msime.android.RerankModelDownload.wanted(preferences)) return;
-            ResourcePacks.Pack pack = ResourcePacks.pack(getFilesDir(), ResourcePacks.RERANK_MODEL);
+            ResourcePacks.Pack pack = ResourcePacks.pack(this, ResourcePacks.RERANK_MODEL);
             if (pack == null) return;
             java.util.Set<String> installed = pack.installed() ? java.util.Set.of(pack.id()) : java.util.Set.of();
             app.msime.android.RerankModelDownload.scheduleIfWanted(this, preferences, installed);
@@ -313,7 +313,7 @@ public final class HomeActivity extends AppCompatActivity {
             // 先按偏好排除不用五笔的人，免得每次回到前台都经 JNI 列一遍资源包。
             if (!KeyboardScheme.wubiTableWanted(scheme, lastChinese, enabledIds, java.util.Set.of(), edition)) return;
             if (Bootstrap.adoptionPending(getFilesDir(), ResourcePacks.WUBI)) return;
-            ResourcePacks.Pack pack = ResourcePacks.pack(getFilesDir(), ResourcePacks.WUBI);
+            ResourcePacks.Pack pack = ResourcePacks.pack(this, ResourcePacks.WUBI);
             if (pack == null) return;
             java.util.Set<String> packs = KeyboardScheme.availablePacks(
                 id -> ResourcePacks.WUBI.equals(id) && pack.installed(),

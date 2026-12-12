@@ -42,7 +42,7 @@ public final class RerankModelJobService extends JobService {
         String pack = ResourcePacks.RERANK_MODEL;
         JSONObject snapshot = HostStore.prepared(context) ? HostStore.loadPreferences(context) : null;
         if (!RerankModelDownload.wanted(snapshot == null ? null : snapshot.optJSONObject("preferences"))) return false;
-        ResourcePacks.Pack listed = ResourcePacks.pack(context.getFilesDir(), pack);
+        ResourcePacks.Pack listed = ResourcePacks.pack(context, pack);
         if (listed == null || listed.installed()) return false;
         // 设置页那边的状态只在主线程上改：先在主线程上占住，正在下（设置页刚点了下载）或正在卸载时不下。
         AtomicBoolean claimed = new AtomicBoolean();

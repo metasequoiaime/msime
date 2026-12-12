@@ -151,6 +151,16 @@ public final class ResourcePacks {
         return null;
     }
 
+    /** 通过 Go Core 读取某个资源包的状态；设置进程和键盘进程都应优先使用这个入口。 */
+    public static Pack pack(Context context, String id) {
+        try {
+            for (Pack pack : list(context)) if (pack.id().equals(id)) return pack;
+        } catch (Failure error) {
+            android.util.Log.w("MSIMEResourcePacks", "Resource pack state unavailable: " + error.code());
+        }
+        return null;
+    }
+
     /** 已完整安装的资源包 id，一次 JNI 列出就得到全部，键盘在 onStartInput 里用它而不是逐个问 {@link #installed}。读不出状态时为空集合。 */
     public static java.util.Set<String> installedIds(Context context) {
         java.util.Set<String> ids = new java.util.HashSet<>();

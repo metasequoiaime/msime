@@ -89,7 +89,7 @@ public final class ExpressionPage extends ReloadingDetailPage {
             CommonPhrasesStore.Result phrases = CommonPhrasesStore.load(context);
             Set<String> packs = new HashSet<>(phrases.ok() ? phrases.document().packs().size() : 0);
             if (phrases.ok()) for (CommonPhrasesStore.Pack pack : phrases.document().packs()) packs.add(pack.id());
-            return new Loaded(values, packs, ResourcePacks.pack(context.getFilesDir(), ResourcePacks.RERANK_MODEL));
+            return new Loaded(values, packs, ResourcePacks.pack(context, ResourcePacks.RERANK_MODEL));
         }, result -> {
             loaded = true;
             preferences = result == null ? null : result.preferences();
