@@ -1288,15 +1288,15 @@ public final class MSIMEInputService extends InputMethodService {
         return value(response);
     }
 
-    /** 输入法进程的偏好写回优先经 Go Core，业务失败 envelope 交给原有保存结果处理，连接或协议不可用时才回退 JNI。 */
+    /** 输入法进程的偏好写回只经 Go Core，业务失败和连接异常交给各调用方的原有保存结果处理。 */
     private String savePreferencesCore(String directory, long revision, String snapshot) {
         try {
             String response = CoreClientCalls.savePreferences(this, directory, revision, snapshot);
             if (CoreClientCalls.isEnvelope(response)) return response;
         } catch (Exception | LinkageError ignored) {
-            // Core 不可用时继续使用旧宿主写回。
+            // Core 不可用时由调用方显示原有保存失败状态。
         }
-        return NativeClient.savePreferences(directory, revision, snapshot);
+        return null;
     }
 
     private JSONObject value(String response) throws JSONException {
