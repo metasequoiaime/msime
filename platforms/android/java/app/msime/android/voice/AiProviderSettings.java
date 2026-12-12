@@ -18,14 +18,6 @@ public final class AiProviderSettings {
 
     private AiProviderSettings() {}
 
-    public static List<Provider> catalog() {
-        try {
-            return parseCatalog(NativeClient.aiProviderCatalog());
-        } catch (JSONException | IllegalArgumentException | LinkageError error) {
-            return List.of();
-        }
-    }
-
     public static List<Provider> catalog(Context context) {
         try {
             String raw = CoreClientCalls.aiProviderCatalog(context);
@@ -56,10 +48,6 @@ public final class AiProviderSettings {
     }
 
     /** 只传公开字段，并在完整核对补丁后更新文档；凭据槽和提示词保持原值。接口地址/模型的每提供方槽位随补丁写回文档。 */
-    public static void switchProvider(JSONObject ai, String provider) throws JSONException {
-        switchProvider(null, ai, provider);
-    }
-
     public static void switchProvider(Context context, JSONObject ai, String provider) throws JSONException {
         JSONObject current = new JSONObject().put("enabled", ai.optBoolean("enabled", false));
         for (String key : new String[] {"provider", "endpoint", "model"})
@@ -71,9 +59,8 @@ public final class AiProviderSettings {
         JSONObject request = new JSONObject().put("provider", provider).put("current", current);
         JSONObject patch;
         try {
-            String raw = context == null ? NativeClient.aiProviderUpdate(request.toString())
-                : CoreClientCalls.aiProviderUpdate(context, request.toString());
-            if (context != null && !CoreClientCalls.isEnvelope(raw)) throw invalid();
+            String raw = CoreClientCalls.aiProviderUpdate(context, request.toString());
+            if (!CoreClientCalls.isEnvelope(raw)) throw invalid();
             patch = JsonPolicy.objectValue(new JSONObject(raw));
             if (patch == null || !provider.equals(text(patch, "provider"))
                     || !(patch.opt("enabled") instanceof Boolean)) throw invalid();
@@ -86,11 +73,6 @@ public final class AiProviderSettings {
         }
         for (String key : new String[] {"enabled", "provider", "endpoint", "model", "endpoints", "models"})
             ai.put(key, patch.get(key));
-    }
-
-    public static List<String> fetchModels(String endpoint, String token) throws JSONException {
-        JSONObject request = new JSONObject().put("endpoint", endpoint).put("token", token);
-        return strings(arrayValue(NativeClient.aiModels(request.toString())));
     }
 
     public static List<String> fetchModels(Context context, String endpoint, String token) throws JSONException {

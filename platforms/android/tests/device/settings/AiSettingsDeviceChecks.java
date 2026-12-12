@@ -28,7 +28,7 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-/** 原生 AI 页与真实 JNI 的设备回归；只用合成凭据和回环服务，最后恢复原 AI 设置。 */
+/** 原生 AI 页与 Go Core 路由的设备回归；只用合成凭据和回环服务，最后恢复原 AI 设置。 */
 public abstract class AiSettingsDeviceChecks extends DeviceSmoke {
     private Activity activity;
     private Object page;
@@ -43,7 +43,7 @@ public abstract class AiSettingsDeviceChecks extends DeviceSmoke {
         settingsType = loader.loadClass("app.msime.android.AiProviderSettings");
         storeType = loader.loadClass("app.msime.android.home.HostStore");
         pageType = loader.loadClass("app.msime.android.home.AiSettingsPage");
-        stage = "AI preset JNI and strict catalog parsing";
+        stage = "AI preset Go Core and strict catalog parsing";
         contracts(loader);
         JSONObject original = new JSONObject(ai().toString());
         try {
@@ -175,8 +175,9 @@ public abstract class AiSettingsDeviceChecks extends DeviceSmoke {
     }
 
     private void contracts(ClassLoader loader) throws Exception {
-        Class<?> nativeType = loader.loadClass("app.msime.android.NativeClient");
-        String raw = (String) nativeType.getMethod("aiProviderCatalog").invoke(null);
+        Class<?> coreType = loader.loadClass("app.msime.android.core.CoreClientCalls");
+        String raw = (String) coreType.getMethod("aiProviderCatalog", Context.class)
+            .invoke(null, getTargetContext());
         Method parse = settingsType.getMethod("parseCatalog", String.class);
         List<?> catalog = (List<?>) parse.invoke(null, raw);
         JSONArray catalogEntries = new JSONObject(raw).getJSONArray("value");
@@ -203,13 +204,13 @@ public abstract class AiSettingsDeviceChecks extends DeviceSmoke {
         for (int index = 0; index < catalogEntries.length(); index++)
             if ("openai".equals(catalogEntries.getJSONObject(index).getString("id"))) openai = catalogEntries.getJSONObject(index);
         check(openai != null, "共享目录包含 openai");
-        Method switchProvider = settingsType.getMethod("switchProvider", JSONObject.class, String.class);
-        switchProvider.invoke(null, ai, "openai");
+        Method switchProvider = settingsType.getMethod("switchProvider", Context.class, JSONObject.class, String.class);
+        switchProvider.invoke(null, getTargetContext(), ai, "openai");
         check(openai.getString("endpoint").equals(ai.getString("endpoint")), "切到没有槽位的服务商时用它的预设地址");
         check(openai.getString("model").equals(ai.getString("model")), "切到没有槽位的服务商时用它的预设模型");
         check("https://fixture.invalid/custom".equals(ai.getJSONObject("endpoints").getString("deepseek")), "自定义地址存进原服务商的槽位");
         check("synthetic-custom".equals(ai.getJSONObject("models").getString("deepseek")), "自定义模型存进原服务商的槽位");
-        switchProvider.invoke(null, ai, "deepseek");
+        switchProvider.invoke(null, getTargetContext(), ai, "deepseek");
         check("https://fixture.invalid/custom".equals(ai.getString("endpoint")), "切回时恢复自定义地址");
         check("synthetic-custom".equals(ai.getString("model")), "切回时恢复自定义模型");
         check("合成凭据🍃".equals(ai.getJSONObject("tokens").getString("https://fixture.invalid:443")), "合成 origin 凭据不变");

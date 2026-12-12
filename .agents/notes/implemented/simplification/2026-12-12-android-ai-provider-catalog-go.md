@@ -18,6 +18,8 @@ Android AI 服务目录已经优先调用 Go Core 的 `ai_provider_catalog`，�
 
 Android 真实 AI 服务目录只有 Go Core 一个业务 owner。Core 不可用时目录为空，用户现有配置不被改写，稍后可重试。
 
+后续兼容入口收窄见[Android AI 设置兼容入口收窄](2026-12-12-android-ai-provider-compat-go.md)。
+
 ## Verification
 
 通过 `GOTOOLCHAIN=go1.27.4 go test ./core/svc ./core/router ./apps/settings-nsgo/internal/rust -count=1`、`GOTOOLCHAIN=go1.27.4 go vet ./core/svc ./core/router ./apps/settings-nsgo/internal/rust`、`python3 scripts/test-go-no-sqlite.py`、`pnpm run verify-notes` 和 `git diff --check`。Android 全量编译仍受主线其他 Java 编译错误阻断，未据此宣称设备验收完成。
