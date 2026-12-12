@@ -8,15 +8,15 @@ Android 带 `Context` 的剪贴板历史存储已经优先调用 Go Core 的 `mo
 
 ## Decision
 
-带 `Context` 的剪贴板历史请求只接受 Go Core 的完整信封；Core 业务失败、连接异常或协议异常沿用现有不可用错误。无 `Context` 的纯文件测试和兼容构造入口继续使用原 JNI 边界，不改变其隔离语义。
+带 `Context` 的剪贴板历史请求只接受 Go Core 的完整信封；Core 业务失败、连接异常或协议异常沿用现有不可用错误。设备冒烟也通过带 `Context` 的产品构造入口验证，旧的无上下文构造器和 JNI 请求分支一并移除。
 
 ## Alternatives considered
 
-保留 JNI 回退可以兼容 Core 未启动的旧宿主，但会隐藏 Go Core 接线问题并造成跨 owner 文件锁竞争。把无上下文的测试入口也收口会改变测试夹具和独立键盘路径的边界，超出本片。
+保留 JNI 回退可以兼容 Core 未启动的旧宿主，但会隐藏 Go Core 接线问题并造成跨 owner 文件锁竞争。设备冒烟原先直接构造无上下文存储，继续保留会让验证绕过产品路径，因此改用 `forMode(Context, MAIN)`。
 
 ## Consequences
 
-Android 设置页和真实键盘 Context 路径的剪贴板历史业务只有 Go Core 一个 owner；Core 不可用时明确失败并等待上层重试，历史格式、目录和模型转换保持不变。
+Android 设置页、真实键盘和设备冒烟的剪贴板历史业务只有 Go Core 一个 owner；Core 不可用时明确失败并等待上层重试，历史格式、目录和模型转换保持不变。
 
 ## Verification
 

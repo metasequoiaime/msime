@@ -27,14 +27,6 @@ public final class ClipboardHistoryStore {
     /**
      * @param directory 历史根目录；共享存储把文件放在其下的 `MSIME` 目录
      */
-    public ClipboardHistoryStore(File directory) {
-        this(directory, null, null);
-    }
-
-    public ClipboardHistoryStore(File directory, String preferencesDirectory) {
-        this(directory, preferencesDirectory, null);
-    }
-
     private ClipboardHistoryStore(File directory, String preferencesDirectory, Context context) {
         this.directory = directory == null ? null : directory.getAbsolutePath();
         this.preferencesDirectory = preferencesDirectory;
@@ -261,17 +253,13 @@ public final class ClipboardHistoryStore {
         if (preferencesDirectory != null && !preferencesDirectory.isEmpty())
             payload.put("preferences_directory", preferencesDirectory);
         String raw;
-        if (context == null) {
-            raw = NativeClient.mobileClipboardHistory(payload.toString());
-        } else {
-            try {
-                raw = CoreClientCalls.call(context, "mobile_clipboard_history", payload.toString());
-                if (!CoreClientCalls.isEnvelope(raw)) raw = null;
-            } catch (Exception | LinkageError unavailable) {
-                raw = null;
-            }
-            if (raw == null) throw new JSONException("clipboard history core unavailable");
+        try {
+            raw = CoreClientCalls.call(context, "mobile_clipboard_history", payload.toString());
+            if (!CoreClientCalls.isEnvelope(raw)) raw = null;
+        } catch (Exception | LinkageError unavailable) {
+            raw = null;
         }
+        if (raw == null) throw new JSONException("clipboard history core unavailable");
         JSONObject response = new JSONObject(raw);
         String operation = action.optString("operation", "unknown");
         if (!JsonPolicy.strictTrue(response.opt("ok"))) {

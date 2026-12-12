@@ -14,6 +14,12 @@ def main() -> int:
     policy = POLICY.read_text(encoding="utf-8")
     store = STORE.read_text(encoding="utf-8")
     smoke = SMOKE.read_text(encoding="utf-8")
+    if "NativeClient.mobileClipboardHistory" in store:
+        print(f"{STORE}: 不应保留剪贴板历史 JNI 调用", file=sys.stderr)
+        return 1
+    if "getConstructor(File.class)" in (ROOT / "platforms/android/tests/device/settings/ClipboardExportDeviceSmoke.java").read_text(encoding="utf-8"):
+        print("ClipboardExportDeviceSmoke: 应通过带 Context 的 forMode 创建历史存储", file=sys.stderr)
+        return 1
     for method in ("strictString", "strictBoolean"):
         if f"{method}(Object raw)" in policy:
             print(f"{POLICY}: 不应保留 {method} 转发方法", file=sys.stderr)

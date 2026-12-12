@@ -74,8 +74,11 @@ public final class ClipboardExportDeviceSmoke extends Instrumentation {
             ClassLoader loader = getTargetContext().getClassLoader();
             settings = loader.loadClass("app.msime.android.AndroidLocalSettings");
             host = loader.loadClass("app.msime.android.home.HostStore");
-            store = loader.loadClass("app.msime.android.ClipboardHistoryStore").getConstructor(File.class)
-                .newInstance(getTargetContext().getFilesDir());
+            Class<?> storeType = loader.loadClass("app.msime.android.ClipboardHistoryStore");
+            Class<?> modeType = loader.loadClass("app.msime.android.ClipboardModePolicy$Mode");
+            Object main = Enum.valueOf((Class) modeType, "MAIN");
+            store = storeType.getMethod("forMode", android.content.Context.class, modeType)
+                .invoke(null, getTargetContext(), main);
             if (phase.equals("select")) select(); else verify();
             code = Activity.RESULT_OK;
             result.putString("stream", "MSIME_DEVICE_SMOKE_PASSED: clipboard export " + phase + "\n");
