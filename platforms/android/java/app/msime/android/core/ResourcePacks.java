@@ -264,9 +264,9 @@ public final class ResourcePacks {
             String raw;
             try {
                 raw = CoreClientCalls.resourcePackRemove(context, request.toString());
-                if (!CoreClientCalls.isEnvelope(raw)) raw = NativeClient.resourcePackRemove(request.toString());
+                if (!CoreClientCalls.isEnvelope(raw)) throw new Failure("resource pack unavailable");
             } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
-                raw = NativeClient.resourcePackRemove(request.toString());
+                throw new Failure("resource pack unavailable");
             }
             JSONObject envelope = value(raw);
             JSONObject result = envelope.optJSONObject("value");
@@ -304,9 +304,9 @@ public final class ResourcePacks {
             String raw;
             try {
                 raw = CoreClientCalls.resourcePackAdopt(context, request.toString());
-                if (!CoreClientCalls.isEnvelope(raw)) raw = NativeClient.resourcePackAdopt(request.toString());
+                if (!CoreClientCalls.isEnvelope(raw)) throw new Failure("resource pack unavailable");
             } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
-                raw = NativeClient.resourcePackAdopt(request.toString());
+                throw new Failure("resource pack unavailable");
             }
             return new File(value(raw).getJSONObject("value").getString("path"));
         } catch (JSONException error) {
