@@ -172,9 +172,9 @@ final class InputSessionTransport implements AutoCloseable {
         try {
             JSONObject envelope = new JSONObject(result);
             return envelope.optBoolean("ok") ? envelope.optString("value", text)
-                : NativeClient.convertToTraditional(text, variant);
+                : text;
         } catch (JSONException | RuntimeException error) {
-            return NativeClient.convertToTraditional(text, variant);
+            return text;
         }
     }
 
