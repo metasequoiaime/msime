@@ -15,7 +15,7 @@ import org.json.JSONObject;
 
 /**
  * Android 本机剪贴板历史的共享存储适配。主模式和访客模式分别存文件，设置页与键盘在各自模式下读同一份历史。
- * 排序、容量、淘汰、固定项和磁盘格式由共享 Rust 存储决定；此类转换键盘绘制所需的模型。
+ * 排序、容量、淘汰、固定项和磁盘格式由 Go Core 的 `mobile_clipboard_history` 存储决定；此类转换键盘绘制所需的模型。
  */
 public final class ClipboardHistoryStore {
     private static final String TAG = "MSIMEClipboard";
@@ -261,13 +261,17 @@ public final class ClipboardHistoryStore {
         if (preferencesDirectory != null && !preferencesDirectory.isEmpty())
             payload.put("preferences_directory", preferencesDirectory);
         String raw;
-        try {
-            raw = context == null ? null : CoreClientCalls.call(context, "mobile_clipboard_history", payload.toString());
-        } catch (Exception | LinkageError unavailable) {
-            raw = null;
-        }
-        if (raw == null || !CoreClientCalls.isEnvelope(raw))
+        if (context == null) {
             raw = NativeClient.mobileClipboardHistory(payload.toString());
+        } else {
+            try {
+                raw = CoreClientCalls.call(context, "mobile_clipboard_history", payload.toString());
+                if (!CoreClientCalls.isEnvelope(raw)) raw = null;
+            } catch (Exception | LinkageError unavailable) {
+                raw = null;
+            }
+            if (raw == null) throw new JSONException("clipboard history core unavailable");
+        }
         JSONObject response = new JSONObject(raw);
         String operation = action.optString("operation", "unknown");
         if (!JsonPolicy.strictTrue(response.opt("ok"))) {
