@@ -18,6 +18,8 @@ Android 云剪贴板中继的普通操作和端到端 HTTP 交换已经有 Go Co
 
 Android 云剪贴板真实操作统一由 Go Core 处理，Core 失败时显式失败，不会静默改变后端。
 
+无上下文中继打开和选路入口随后已移除，见[Android 云剪贴板中继移除无上下文 JNI 入口](2026-12-12-android-cloud-relay-no-jni-entry.md)。
+
 ## Verification
 
 通过 `GOTOOLCHAIN=go1.27.4 go test ./core/svc ./core/router ./apps/settings-nsgo/internal/rust -count=1`、`GOTOOLCHAIN=go1.27.4 go vet ./core/svc ./core/router ./apps/settings-nsgo/internal/rust`、`python3 scripts/test-go-no-sqlite.py`、`pnpm run verify-notes` 和 `git diff --check`。Android 全量编译仍受主线既有 Java 编译错误阻断，未据此宣称设备验收完成。

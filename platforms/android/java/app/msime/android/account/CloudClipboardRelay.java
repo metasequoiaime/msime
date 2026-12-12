@@ -58,31 +58,33 @@ public final class CloudClipboardRelay implements CloudClipboardApi.Backend {
             CloudClipboardKeystore.relaySealer(context), context.getApplicationContext());
     }
 
-    /** 同上，目录、设备名和加密密钥串的 AndroidKeyStore 密钥由调用方给出；设备冒烟用临时目录经它跑这一层。 */
-    static CloudClipboardRelay open(String preferencesDirectory, String keystoreDirectory, String deviceName,
-            CloudClipboardKeystore.Sealer sealer) throws CloudApi.Failure {
-        Relay relay = currentRelay(preferencesDirectory);
+    /** 同上，目录、设备名和加密密钥串的 AndroidKeyStore 密钥由调用方给出；设备冒烟用临时目录经 Go Core 跑这一层。 */
+    static CloudClipboardRelay open(Context context, String preferencesDirectory, String keystoreDirectory,
+            String deviceName, CloudClipboardKeystore.Sealer sealer) throws CloudApi.Failure {
+        Relay relay = currentRelay(context, preferencesDirectory);
         if (relay == null) throw failure(CloudClipboardRelayPolicy.CODE_NOT_CONFIGURED);
-        return new CloudClipboardRelay(preferencesDirectory, keystoreDirectory, deviceName, relay, sealer, null);
+        return new CloudClipboardRelay(preferencesDirectory, keystoreDirectory, deviceName, relay, sealer,
+            context.getApplicationContext());
     }
 
     /**
      * 键盘面板在后台线程上真正发请求之前的选路。`relay` 和 `binding` 是面板在主线程上按内存里的偏好快照记下的（{@link #binding(JSONObject)}），快照可能晚于偏好文件，所以这里再问一次共享层：两边都说走水杉账号时返回 null，调用方经账号发；两边都是中继且绑定相同时返回这条中继；其余情况（中继设置刚改过）一律抛出 `relay_changed`，绝不在配置了中继时退回账号，也不发到刚换掉的中继。读文件，要在工作线程上调用。
      */
     public static CloudClipboardRelay forPanel(Context context, boolean relay, String binding) throws CloudApi.Failure {
-        if (relay != selected(preferencesDirectory(context))) throw failure(CloudClipboardRelayPolicy.CODE_CHANGED);
+        if (relay != selected(context, preferencesDirectory(context))) throw failure(CloudClipboardRelayPolicy.CODE_CHANGED);
         if (!relay) return null;
         CloudClipboardRelay route = open(context);
         if (!route.binding.equals(binding)) throw failure(CloudClipboardRelayPolicy.CODE_CHANGED);
         return route;
     }
 
-    /** 同上，目录、设备名和 AndroidKeyStore 密钥由调用方给出；设备冒烟用临时目录经它核对选路。 */
-    static CloudClipboardRelay forPanel(String preferencesDirectory, String keystoreDirectory, String deviceName,
-            CloudClipboardKeystore.Sealer sealer, boolean relay, String binding) throws CloudApi.Failure {
-        if (relay != selected(preferencesDirectory)) throw failure(CloudClipboardRelayPolicy.CODE_CHANGED);
+    /** 同上，目录、设备名和 AndroidKeyStore 密钥由调用方给出；设备冒烟用临时目录经 Go Core 核对选路。 */
+    static CloudClipboardRelay forPanel(Context context, String preferencesDirectory, String keystoreDirectory,
+            String deviceName, CloudClipboardKeystore.Sealer sealer, boolean relay, String binding)
+            throws CloudApi.Failure {
+        if (relay != selected(context, preferencesDirectory)) throw failure(CloudClipboardRelayPolicy.CODE_CHANGED);
         if (!relay) return null;
-        CloudClipboardRelay route = open(preferencesDirectory, keystoreDirectory, deviceName, sealer);
+        CloudClipboardRelay route = open(context, preferencesDirectory, keystoreDirectory, deviceName, sealer);
         if (!route.binding.equals(binding)) throw failure(CloudClipboardRelayPolicy.CODE_CHANGED);
         return route;
     }
@@ -101,12 +103,6 @@ public final class CloudClipboardRelay implements CloudClipboardApi.Backend {
     /**
      * 云剪贴板这时该走中继还是水杉账号，以共享层为准。偏好目录还没有时（首次设置之前）不可能配置过中继，按水杉账号处理。读不了偏好（`storage`）或中继配置不合规（`relay_not_configured`）时抛出，调用方按失败处理，不改走账号。只读文件、不联网，但要在工作线程上调用。
      */
-    public static boolean selected(String preferencesDirectory) throws CloudApi.Failure {
-        if (preferencesDirectory == null || preferencesDirectory.isEmpty()) return false;
-        JSONObject value = value(NativeClient.cloudClipboardSource(preferencesDirectory));
-        return selectedValue(value);
-    }
-
     public static boolean selected(Context context, String preferencesDirectory) throws CloudApi.Failure {
         if (preferencesDirectory == null || preferencesDirectory.isEmpty()) return false;
         try {
@@ -161,16 +157,9 @@ public final class CloudClipboardRelay implements CloudClipboardApi.Backend {
     }
 
     /** 偏好文件里现在的中继绑定；没配置时为空串，读不了时抛出 `storage`。读文件，要在工作线程上调用。 */
-    public static String currentBinding(String preferencesDirectory) throws CloudApi.Failure {
-        Relay relay = currentRelay(preferencesDirectory);
+    private static String currentBinding(Context context, String preferencesDirectory) throws CloudApi.Failure {
+        Relay relay = currentRelay(context, preferencesDirectory);
         return relay == null ? "" : relay.binding();
-    }
-
-    /** 偏好文件里现在的中继；没配置时为 null，读不了时抛出 `storage`。 */
-    private static Relay currentRelay(String preferencesDirectory) throws CloudApi.Failure {
-        if (preferencesDirectory == null || preferencesDirectory.isEmpty()) return null;
-        JSONObject snapshot = value(NativeClient.loadPreferences(preferencesDirectory));
-        return relayFromSnapshot(snapshot);
     }
 
     private static Relay currentRelay(Context context, String preferencesDirectory) throws CloudApi.Failure {
@@ -237,9 +226,8 @@ public final class CloudClipboardRelay implements CloudClipboardApi.Backend {
             }
             request.put("method", method).put("path", path);
             if (body != null) request.put("body", body);
-            String raw = context == null ? NativeClient.relayCloudClipboardExchange(request.toString())
-                : CoreClientCalls.relayCloudClipboardExchange(context, request.toString());
-            if (context != null && !CoreClientCalls.isEnvelope(raw)) throw failure("invalid_response");
+            String raw = CoreClientCalls.relayCloudClipboardExchange(context, request.toString());
+            if (!CoreClientCalls.isEnvelope(raw)) throw failure("invalid_response");
             value = value(raw);
         } catch (java.io.IOException unavailable) {
             throw failure("invalid_cloud_clipboard");
@@ -278,7 +266,7 @@ public final class CloudClipboardRelay implements CloudClipboardApi.Backend {
 
     /** 偏好里的中继还是打开时那一个；换了地址或令牌（网盘是地址或账号）、改回了水杉账号都抛出 `relay_changed`。 */
     @Override public void requireCurrent() throws CloudApi.Failure {
-        if (!binding.equals(currentBinding(preferencesDirectory))) throw failure(CloudClipboardRelayPolicy.CODE_CHANGED);
+        if (!binding.equals(currentBinding(context, preferencesDirectory))) throw failure(CloudClipboardRelayPolicy.CODE_CHANGED);
     }
 
     private void direct(String operation, String key, Object value) throws CloudApi.Failure {
@@ -302,9 +290,8 @@ public final class CloudClipboardRelay implements CloudClipboardApi.Backend {
             .put("action", action);
         String raw;
         try {
-            raw = context == null ? NativeClient.relayCloudClipboard(request.toString())
-                : CoreClientCalls.relayCloudClipboard(context, request.toString());
-            if (context != null && !CoreClientCalls.isEnvelope(raw)) throw failure("invalid_response");
+            raw = CoreClientCalls.relayCloudClipboard(context, request.toString());
+            if (!CoreClientCalls.isEnvelope(raw)) throw failure("invalid_response");
         } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
             throw failure("invalid_cloud_clipboard");
         }

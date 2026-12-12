@@ -76,7 +76,7 @@ public final class CloudClipboardRelayDeviceSmoke extends Instrumentation {
         int code;
         try (Relay relay = new Relay()) {
             sealer = smokeSealer();
-            run(relay, scratch, keysA, keysB, keysC, keysJ);
+            run(getTargetContext(), relay, scratch, keysA, keysB, keysC, keysJ);
             result.putString("stream",
                 "MSIME_DEVICE_SMOKE_PASSED: cloud clipboard relay over JNI: source, prefix, bearer token, register, approve, encrypted add, list, pin, delete, unauthorized and unavailable; through CloudClipboardRelay, CloudClipboardApi and BackendAccount: AndroidKeyStore-sealed keystore, exchange, keyboard route, settings overview, approve, remove, pin, retention, delete, clear, relay_changed, unauthorized and unavailable\n");
             code = Activity.RESULT_OK;
@@ -101,7 +101,7 @@ public final class CloudClipboardRelayDeviceSmoke extends Instrumentation {
         finish(code, result);
     }
 
-    private static void run(Relay relay, File scratch, File keysA, File keysB, File keysC, File keysJ)
+    private static void run(Context target, Relay relay, File scratch, File keysA, File keysB, File keysC, File keysJ)
             throws Exception {
         delete(scratch);
         File preferences = new File(scratch, "state");
@@ -113,10 +113,10 @@ public final class CloudClipboardRelayDeviceSmoke extends Instrumentation {
         check("relay_not_configured".equals(error(relay(directory, keysA, "Device A", list()))),
             "the relay entry refuses without a relay");
         // 键盘的选路：没配置中继时按账号读写（返回 null），面板以为是中继时不发；设置页打不开中继。
-        check(forPanel(directory, keysA, false, "") == null, "without a relay the keyboard goes through the account");
-        check(CODE_CHANGED.equals(failureCode(() -> forPanel(directory, keysA, true, STALE_BINDING))),
+        check(forPanel(target, directory, keysA, false, "") == null, "without a relay the keyboard goes through the account");
+        check(CODE_CHANGED.equals(failureCode(() -> forPanel(target, directory, keysA, true, STALE_BINDING))),
             "a keyboard that still thinks it is on a relay sends nothing once the relay is gone");
-        check("relay_not_configured".equals(failureCode(() -> openRelay(directory, keysA, "Device A"))),
+        check("relay_not_configured".equals(failureCode(() -> openRelay(target, directory, keysA, "Device A"))),
             "the settings page cannot open a relay that is not configured");
 
         String url = "http://127.0.0.1:" + relay.port() + PREFIX + "/";
@@ -162,27 +162,27 @@ public final class CloudClipboardRelayDeviceSmoke extends Instrumentation {
         check(relay.server.items.isEmpty(), "delete reaches the relay");
 
         String binding = relayBinding(directory);
-        CloudClipboardApi settingsJ = glue(relay, directory, keysA, keysC, keysJ, binding);
+        CloudClipboardApi settingsJ = glue(target, relay, directory, keysA, keysC, keysJ, binding);
 
         // 令牌被拒是 relay_unauthorized，不会被当成水杉账号未登录。
         configure(directory, url, "synthetic-relay-token-0002");
         check("relay_unauthorized".equals(error(relay(directory, keysA, "Device A", list()))),
             "a rejected token is relay_unauthorized");
-        check("relay_unauthorized".equals(failureCode(() -> new CloudClipboardApi(openRelay(directory, keysJ, "Device J")).list(""))),
+        check("relay_unauthorized".equals(failureCode(() -> new CloudClipboardApi(openRelay(target, directory, keysJ, "Device J")).list(""))),
             "a rejected token is relay_unauthorized through the exchange too");
         // 换了令牌：已打开的设置页和键盘按旧绑定发的请求都不再发出。
         check(CODE_CHANGED.equals(failureCode(() -> {
             settingsJ.requireCurrentSession();
             return null;
         })), "a settings page opened on the old token is relay_changed");
-        check(CODE_CHANGED.equals(failureCode(() -> forPanel(directory, keysJ, true, binding))),
+        check(CODE_CHANGED.equals(failureCode(() -> forPanel(target, directory, keysJ, true, binding))),
             "a keyboard holding the old binding sends nothing to the new relay");
         check(!binding.equals(relayBinding(directory)), "a new token is a new binding");
         // 没有服务的回环端口：连不上是 relay_unavailable。
         configure(directory, "http://127.0.0.1:" + relay.closedPort() + PREFIX, TOKEN);
         check("relay_unavailable".equals(error(relay(directory, keysA, "Device A", list()))),
             "an unreachable relay is relay_unavailable");
-        check("relay_unavailable".equals(failureCode(() -> new CloudClipboardApi(openRelay(directory, keysJ, "Device J")).list(""))),
+        check("relay_unavailable".equals(failureCode(() -> new CloudClipboardApi(openRelay(target, directory, keysJ, "Device J")).list(""))),
             "an unreachable relay is relay_unavailable through the exchange too");
         check("invalid_cloud_clipboard".equals(error(relay(directory, keysA, "Device A",
             new JSONObject().put("operation", "pin").put("id", "short").put("pinned", true)))),
@@ -192,19 +192,19 @@ public final class CloudClipboardRelayDeviceSmoke extends Instrumentation {
     /**
      * 经设置页和键盘实际用的 Java 这一层走一遍：此时中继上已有密钥，设备 A、B（经共享入口）已批准，没有条目。设备 J 经设置页的读法登记、等待、被 A 批准，之后由它当键盘和设置页；设备 C 是再新的一台，由 J 在设置页上批准，最后被 J 移除。返回设备 J 的设置页接口，调用方换令牌后再用它核对 `relay_changed`。
      */
-    private static CloudClipboardApi glue(Relay relay, String directory, File keysA, File keysC, File keysJ, String binding)
+    private static CloudClipboardApi glue(Context target, Relay relay, String directory, File keysA, File keysC, File keysJ, String binding)
             throws Exception {
         check(binding.startsWith("relay:") && !binding.contains(TOKEN), "the binding names the relay without the token");
         int before = relay.requests();
         // 配置了中继：面板按账号来问被拒，绑定对不上被拒，都不联网。
-        check(CODE_CHANGED.equals(failureCode(() -> forPanel(directory, keysJ, false, "synthetic-account"))),
+        check(CODE_CHANGED.equals(failureCode(() -> forPanel(target, directory, keysJ, false, "synthetic-account"))),
             "a configured relay never lets the keyboard fall back to the account");
-        check(CODE_CHANGED.equals(failureCode(() -> forPanel(directory, keysJ, true, STALE_BINDING))),
+        check(CODE_CHANGED.equals(failureCode(() -> forPanel(target, directory, keysJ, true, STALE_BINDING))),
             "a binding from another relay is refused");
         check(relay.requests() == before, "refused routes send nothing");
 
         // 设备 J：设置页打开时登记并等待；密钥串用 AndroidKeyStore 加密写进 noBackupFilesDir 下的那份。
-        CloudClipboardApi settingsJ = new CloudClipboardApi(openRelay(directory, keysJ, "Device J"));
+        CloudClipboardApi settingsJ = new CloudClipboardApi(openRelay(target, directory, keysJ, "Device J"));
         settingsJ.requireCurrentSession();
         CloudClipboardApi.Overview waitingJ = settingsJ.load();
         check(CloudClipboardApi.STATUS_PENDING.equals(waitingJ.devices().status()), "a new device waits on the settings page");
@@ -223,7 +223,7 @@ public final class CloudClipboardRelayDeviceSmoke extends Instrumentation {
         value(relay(directory, keysA, "Device A", new JSONObject().put("operation", "approve").put("device_id", idJ)));
 
         // 键盘：上传一条、读列表，都经 BackendAccount 解析中继的回答；设备 A 解得开 J 上传的那条。
-        CloudClipboardApi.Backend keyboard = forPanel(directory, keysJ, true, binding);
+        CloudClipboardApi.Backend keyboard = forPanel(target, directory, keysJ, true, binding);
         check(keyboard != null, "the keyboard on a relay gets the relay");
         BackendAccount.ClipboardItem uploaded = clipboardItem(keyboard.drive(CloudClipboardE2e.Operation.add(TEXT)));
         check(TEXT.equals(uploaded.text()) && CloudClipboardApi.validId(uploaded.id()), "the keyboard reads the relay's add result");
@@ -245,7 +245,7 @@ public final class CloudClipboardRelayDeviceSmoke extends Instrumentation {
             && uploaded.id().equals(overviewJ.page().items().get(0).id()), "the settings page reads the relay's list");
 
         // 第四台设备 C 经设置页登记并等待，J 在设置页上核对码、批准。
-        CloudClipboardApi settingsC = new CloudClipboardApi(openRelay(directory, keysC, "Device C"));
+        CloudClipboardApi settingsC = new CloudClipboardApi(openRelay(target, directory, keysC, "Device C"));
         CloudClipboardApi.Overview waiting = settingsC.load();
         check(CloudClipboardApi.STATUS_PENDING.equals(waiting.devices().status()) && waiting.page().items().isEmpty()
             && waiting.page().retentionDays() == -1, "another new device waits on the settings page");
@@ -328,18 +328,18 @@ public final class CloudClipboardRelayDeviceSmoke extends Instrumentation {
     }
 
     /** 设置页打开中继的那一步（`CloudClipboardRelay.open`），目录、设备名和 AndroidKeyStore 密钥换成冒烟自己的。 */
-    private static CloudClipboardApi.Backend openRelay(String directory, File keystore, String device) throws Exception {
+    private static CloudClipboardApi.Backend openRelay(Context target, String directory, File keystore, String device) throws Exception {
         return (CloudClipboardApi.Backend) invoke(RELAY, "open",
-            new Class<?>[] {String.class, String.class, String.class, Class.forName(SEALER)},
-            directory, keystore.getAbsolutePath(), device, sealer);
+            new Class<?>[] {Context.class, String.class, String.class, String.class, Class.forName(SEALER)},
+            target, directory, keystore.getAbsolutePath(), device, sealer);
     }
 
     /** 键盘后台线程上的选路（`CloudClipboardRelay.forPanel`）：null 是走账号。 */
-    private static CloudClipboardApi.Backend forPanel(String directory, File keystore, boolean relay, String binding)
+    private static CloudClipboardApi.Backend forPanel(Context target, String directory, File keystore, boolean relay, String binding)
             throws Exception {
         return (CloudClipboardApi.Backend) invoke(RELAY, "forPanel",
-            new Class<?>[] {String.class, String.class, String.class, Class.forName(SEALER), boolean.class, String.class},
-            directory, keystore.getAbsolutePath(), "Device J", sealer, relay, binding);
+            new Class<?>[] {Context.class, String.class, String.class, String.class, Class.forName(SEALER), boolean.class, String.class},
+            target, directory, keystore.getAbsolutePath(), "Device J", sealer, relay, binding);
     }
 
     /** 键盘在主线程上按偏好快照记下的绑定（`CloudClipboardRelay.binding`）。 */
