@@ -151,6 +151,10 @@ export interface HostCapabilities {
   input_method_framework?: string;
   /** 设备型号（Linux 的 DMI 厂商与产品名）。 */
   device_model?: string;
+  /** 设备自报的形态（`deviceInfo.deviceType`）：`phone` / `tablet` / `2in1` / `pc` 等；「关于」页页首按真实形态显示平台标签，不再一律写 2in1。缺省按平台默认。 */
+  device_type?: string;
+  /** 设备自报的系统显示名（非华为的 OpenHarmony 系设备报 `OpenHarmony`，不再印 HarmonyOS）；缺省按平台名。 */
+  os_name?: string;
   /** 运行中的 Linux 宿主报告的、画候选列表的桌面面板为什么不理会候选字体、颜色和皮肤；面板全都照办时缺省。`ibus_panel` 是部分不生效：IBus 面板接收字体和颜色，不接收圆角、内边距、不透明度、水杉 logo 和皮肤的装饰图，也不描边（Linux 本来就不给边框色取色器）。 */
   candidate_panel_limit?: "gnome_shell" | "fcitx_theme" | "kimpanel" | "ibus_panel";
   /** 宿主播放 `plugins` 中的音效包：按键音、旋律、上屏音和成就提示音。 */

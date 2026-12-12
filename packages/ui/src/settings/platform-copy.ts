@@ -1,3 +1,5 @@
+import { harmonyIsHuawei, harmonyOsName } from "./label-helpers";
+
 export interface PlatformCopyContext {
   android: boolean;
   linux: boolean;
@@ -5,6 +7,8 @@ export interface PlatformCopyContext {
   harmony: boolean;
   ios: boolean;
   mobile: boolean;
+  /** 宿主自报的系统显示名；鸿蒙系设备用它区分 HarmonyOS 与 OpenHarmony。 */
+  host?: { os_name?: string };
 }
 
 export interface PlatformCopy {
@@ -22,6 +26,7 @@ export function platformCopy({
   harmony,
   ios,
   mobile,
+  host,
 }: PlatformCopyContext): PlatformCopy {
   const helpIntro = android
     ? "水杉输入法是一款 Android 平台的中文输入法，通过系统输入法服务接入应用。"
@@ -30,7 +35,7 @@ export function platformCopy({
       : macos
         ? "水杉输入法是一款 macOS 平台的中文输入法，通过系统输入法组件接入应用。"
         : harmony
-          ? "水杉输入法是一款 HarmonyOS 平台的中文输入法，通过系统输入法服务接入应用。"
+          ? `水杉输入法是一款 ${harmonyOsName(host)} 平台的中文输入法，通过系统输入法服务接入应用。`
           : ios
             ? "水杉输入法是一款 iOS 平台的中文输入法，通过键盘扩展接入应用。"
             : "水杉输入法是一款 Windows 平台的中文输入法。目前支持 Windows 11/Windows 10 平台。";
@@ -54,7 +59,9 @@ export function platformCopy({
       : macos
         ? "候选词翻译默认不联网，在翻译服务里选择自己的服务，或选择水杉账号把当前页的中文候选词发送到 api.msime.app 之后才会发请求；语音识别和 AI 功能仅在用户配置并启用对应服务时联网；日常拼音输入无需联网。"
         : harmony
-          ? "豆包语音识别仅在用户配置并启用时联网；也可使用 HarmonyOS 系统语音识别。原始音频只在本次识别期间处理。"
+          ? harmonyIsHuawei(host)
+            ? `豆包语音识别仅在用户配置并启用时联网；也可使用 ${harmonyOsName(host)} 系统语音识别。原始音频只在本次识别期间处理。`
+            : "豆包语音识别仅在用户配置并启用时联网。原始音频只在本次识别期间处理。"
           : ios
             ? "键盘扩展的日常拼音输入无需联网；账号、云同步、AI 和语音功能仅在用户启用时联网。"
             : "语音识别和 AI 联想需要自行填入 API 和 token。云候选目前支持谷歌的云接口，请注意网络问题。";

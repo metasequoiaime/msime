@@ -29,6 +29,16 @@ export class HarmonyHuaweiSignIn {
     this.account = account;
   }
 
+  /**
+   * 设备有没有华为账号服务（HMS 的 HuaweiID 授权能力）。设置页据它决定画不画「华为账号登录」入口：
+   * KaihongOS 等非华为设备没有 HMS，`canIUse` 回 false，入口就不画；华为渠道的鸿蒙设备回 true。
+   * syscap 是 `SystemCapability.AuthenticationServices.HuaweiID.Auth`（`@hms.core.authentication` 的 @syscap），
+   * 不是 `SystemCapability.Account.AccountKit`——后者不存在，`canIUse` 恒为 false，会把华为设备也误判成非华为。
+   */
+  static available(): boolean {
+    return canIUse('SystemCapability.AuthenticationServices.HuaweiID.Auth');
+  }
+
   /** 完成一次华为账号登录，返回与 Rust `login` 同形状的回复文档（`{user}`）。 */
   async signIn(): Promise<string> {
     KeyboardLog.info('huawei sign-in: started');

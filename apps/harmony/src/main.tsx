@@ -150,6 +150,8 @@ interface NativeBridge {
   nineKeyShuangpinLayout(request: string): string;
   /** 昵称草稿的共享纯计算，不读取登录会话。 */
   accountName(request: string): string;
+  /** 设备有没有华为账号服务（Account Kit 系统能力）。非华为设备（KaihongOS 等无 HMS）为 false，共享账号页据此不画「华为账号登录」。 */
+  huaweiAccountAvailable(): boolean;
   cloudDictionaryDownload(entry: string): string;
   typingStatistics(action: string): string;
   /**
@@ -804,15 +806,21 @@ function accountClient(native: NativeBridge): AccountClient {
         code,
       }),
     // 宿主经 Account Kit 拉起华为账号授权页，challenge、nonce 和 ID token 都在原生层，页面只看到登录结果。
-    huaweiLogin: async () =>
-      unwrap<{ user: AccountUser | null }>(
-        await bridgeRequest(
-          native,
-          "account",
-          JSON.stringify({ operation: "huawei_sign_in" }),
-          HUAWEI_SIGN_IN_TIMEOUT_MS,
-        ),
-      ),
+    // 非华为设备（KaihongOS 等，`huaweiAccountAvailable` 为 false）不提供 huaweiLogin，共享账号页据此不画
+    // 「华为账号登录」；旧版 HAP 没有这个方法时照旧提供（华为渠道设备）。
+    ...(typeof native.huaweiAccountAvailable === "function" && native.huaweiAccountAvailable() === false
+      ? {}
+      : {
+          huaweiLogin: async () =>
+            unwrap<{ user: AccountUser | null }>(
+              await bridgeRequest(
+                native,
+                "account",
+                JSON.stringify({ operation: "huawei_sign_in" }),
+                HUAWEI_SIGN_IN_TIMEOUT_MS,
+              ),
+            ),
+        }),
     ...(HARMONY_GOOGLE_SIGN_IN ? googleSignIn(native) : {}),
     profile: () => request<AccountProfile>({ operation: "profile" }),
     rename: (displayName) =>
