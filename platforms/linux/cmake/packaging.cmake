@@ -97,14 +97,20 @@ endif()
 # The autostart entry is the package's one file under /etc: the RPM counterpart of the Debian conffile above.
 set(CPACK_RPM_USER_FILELIST "%config(noreplace) ${MSIME_XDG_AUTOSTART_DIR}/${MSIME_EDITION_PACKAGE}-clipboard.desktop")
 # The maintainer scripts are the Debian ones, which dispatch on dpkg's arguments. RPM passes the number of installed instances instead (%post: 1 on install, 2 or more on upgrade; %preun: 0 on removal, 1 or more on upgrade), so each script is prefixed with the translation to the dpkg call it corresponds to.
+file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/rpm")
+configure_file(cmake/rpm-icon-cache.sh.in
+               "${CMAKE_CURRENT_BINARY_DIR}/rpm/icon-cache.sh" @ONLY)
+file(READ "${CMAKE_CURRENT_BINARY_DIR}/rpm/icon-cache.sh" MSIME_RPM_ICON_CACHE)
 file(READ "${CMAKE_CURRENT_BINARY_DIR}/debian/postinst" MSIME_DEB_POSTINST)
 file(READ "${CMAKE_CURRENT_BINARY_DIR}/debian/prerm" MSIME_DEB_PRERM)
 file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/rpm/post"
-     "if [ \"$1\" -ge 2 ]; then set -- configure upgrade; else set -- configure; fi\n${MSIME_DEB_POSTINST}")
+     "if [ \"$1\" -ge 2 ]; then set -- configure upgrade; else set -- configure; fi\n${MSIME_DEB_POSTINST}${MSIME_RPM_ICON_CACHE}")
 file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/rpm/preun"
      "if [ \"$1\" = 0 ]; then set -- remove; else set -- upgrade; fi\n${MSIME_DEB_PRERM}")
+file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/rpm/postun" "${MSIME_RPM_ICON_CACHE}")
 set(CPACK_RPM_POST_INSTALL_SCRIPT_FILE "${CMAKE_CURRENT_BINARY_DIR}/rpm/post")
 set(CPACK_RPM_PRE_UNINSTALL_SCRIPT_FILE "${CMAKE_CURRENT_BINARY_DIR}/rpm/preun")
+set(CPACK_RPM_POST_UNINSTALL_SCRIPT_FILE "${CMAKE_CURRENT_BINARY_DIR}/rpm/postun")
 
 # The license (as copyright) and the third-party notices are installed by CMakeLists.txt for every install; configuration already failed there if any of them was missing.
 install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/README.md"

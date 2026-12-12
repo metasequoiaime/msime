@@ -1,0 +1,7 @@
+# Fedora 的 GNOME Shell 依赖 hicolor 缓存发现按名字引用的桌面图标，安装和卸载后
+# 都尝试刷新；没有对应工具时保持事务成功，让发行版自己的触发器接管。
+if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+  gtk-update-icon-cache -f -t "@CMAKE_INSTALL_FULL_DATADIR@/icons/hicolor" >/dev/null 2>&1 || :
+elif command -v gtk4-update-icon-cache >/dev/null 2>&1; then
+  gtk4-update-icon-cache -f -t "@CMAKE_INSTALL_FULL_DATADIR@/icons/hicolor" >/dev/null 2>&1 || :
+fi
