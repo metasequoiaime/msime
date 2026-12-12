@@ -900,8 +900,7 @@ final class ImeVoiceEntry {
         try {
             worker.execute(() -> {
                 try {
-                    String raw = CoreClientCalls.typingStatistics(s, request);
-                    if (!CoreClientCalls.isEnvelope(raw)) NativeClient.typingStatistics(request);
+                    CoreClientCalls.typingStatistics(s, request);
                 } catch (RuntimeException | LinkageError error) {
                     ImeLog.w("Voice duration not recorded");
                 }
