@@ -225,12 +225,13 @@ public final class VocabularyReviewPage extends ReloadingDetailPage {
             try {
                 String request = new JSONObject().put("candidate", card.word()).put("gloss", "").toString();
                 String raw = CoreClientCalls.readAloudText(context, request);
-                if (!CoreClientCalls.isEnvelope(raw)) raw = NativeClient.readAloudText(card.word(), "");
+                if (!CoreClientCalls.isEnvelope(raw)) raw = null;
+                if (raw == null) throw new JSONException("read aloud unavailable");
                 JSONObject envelope = new JSONObject(raw);
                 spoken = JsonPolicy.strictTrue(envelope.opt("ok")) && !envelope.isNull("value")
                     ? JsonPolicy.strictString(envelope.opt("value")) : null;
             } catch (Exception | LinkageError unavailable) {
-                spoken = NativeClient.readAloudText(card.word(), "");
+                spoken = null;
             }
             if (spoken != null && ReadAloudSpeaker.engineInstalled(context))
                 review.addView(readAloudButton(context, card.word(), spoken));
