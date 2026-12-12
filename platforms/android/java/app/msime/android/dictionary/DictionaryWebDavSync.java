@@ -171,16 +171,10 @@ public final class DictionaryWebDavSync {
             if (context == null) response = NativeClient.dictionarySync(request.toString());
             else {
                 response = CoreClientCalls.call(context, "dictionary_sync", request.toString());
-                if (!CoreClientCalls.isEnvelope(response)) response = NativeClient.dictionarySync(request.toString());
+                if (!CoreClientCalls.isEnvelope(response)) throw new Failure("invalid_response");
             }
         } catch (java.io.IOException unavailable) {
-            try {
-                response = NativeClient.dictionarySync(new JSONObject()
-                    .put("options", new JSONObject(options)).put("directory", directory)
-                    .put("action", action).toString());
-            } catch (JSONException | RuntimeException | LinkageError malformed) {
-                throw new Failure("invalid_response");
-            }
+            throw new Failure("invalid_response");
         } catch (JSONException | IllegalArgumentException malformed) {
             throw new Failure(DictionarySyncPolicy.CODE_INVALID);
         } catch (RuntimeException | LinkageError unavailable) {
