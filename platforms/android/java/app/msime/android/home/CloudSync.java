@@ -136,9 +136,10 @@ public final class CloudSync {
         String raw;
         try {
             raw = CoreClientCalls.accountSettingsApply(context, request.toString());
-            if (!CoreClientCalls.isEnvelope(raw)) raw = NativeClient.accountSettingsApply(request.toString());
+            if (!CoreClientCalls.isEnvelope(raw)) throw new IOException("account settings unavailable");
         } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
-            raw = NativeClient.accountSettingsApply(request.toString());
+            if (unavailable instanceof java.io.IOException error) throw error;
+            throw new IOException("account settings unavailable", unavailable);
         }
         JSONObject value = nativeValue(raw);
         JSONObject applied = value.optJSONObject("feedback");
@@ -162,9 +163,10 @@ public final class CloudSync {
         String raw;
         try {
             raw = CoreClientCalls.accountSettingsExport(context, request);
-            if (!CoreClientCalls.isEnvelope(raw)) raw = NativeClient.accountSettingsExport(request);
+            if (!CoreClientCalls.isEnvelope(raw)) throw new IOException("account settings unavailable");
         } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
-            raw = NativeClient.accountSettingsExport(request);
+            if (unavailable instanceof java.io.IOException error) throw error;
+            throw new IOException("account settings unavailable", unavailable);
         }
         return nativeValue(raw).getJSONObject("settings");
     }
