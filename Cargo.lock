@@ -2986,9 +2986,9 @@ checksum = "112b39cec0b298b6c1999fee3e31427f74f676e4cb9879ed1a121b43661a4154"
 
 [[package]]
 name = "lunar-lite"
-version = "0.1.0"
+version = "2.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0e2ae9ff1fa47d912aada89a2f1e63d7a92a858261bd12c9f8366e4c5719e016"
+checksum = "4db5a58e0cff519b37a66e5163dbd4811c0c913a48a1ad8a62cfcd6d66e7f812"
 dependencies = [
  "thiserror 2.0.21",
 ]
