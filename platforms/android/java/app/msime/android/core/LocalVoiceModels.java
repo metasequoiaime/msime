@@ -73,7 +73,6 @@ public final class LocalVoiceModels {
         } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
             throw new ResourcePacks.Failure("local_model_unavailable");
         }
-        return list(context.getFilesDir());
     }
 
     private static List<Model> parseModels(String raw) throws ResourcePacks.Failure {
