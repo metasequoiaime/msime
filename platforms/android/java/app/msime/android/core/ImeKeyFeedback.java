@@ -276,9 +276,9 @@ final class ImeKeyFeedback implements KeyboardKeyArea.PressListener {
                     String raw;
                     try {
                         raw = CoreClientCalls.keySoundPack(s, body);
-                        if (!CoreClientCalls.isEnvelope(raw)) raw = NativeClient.keySoundPack(body);
+                        if (!CoreClientCalls.isEnvelope(raw)) return;
                     } catch (Exception | LinkageError unavailable) {
-                        raw = NativeClient.keySoundPack(body);
+                        return;
                     }
                     JSONObject root = new JSONObject(raw);
                     JSONObject value = JsonPolicy.objectValue(root);
