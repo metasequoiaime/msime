@@ -29,7 +29,6 @@ import app.msime.android.DiagnosticsApi;
 import app.msime.android.RustAccount;
 import app.msime.android.FilePolicy;
 import app.msime.android.McpUploadSwitchPolicy;
-import app.msime.android.NativeClient;
 import app.msime.android.JsonPolicy;
 import app.msime.android.NumberPolicy;
 import app.msime.android.PreferencesRevisionPolicy;
@@ -647,9 +646,9 @@ public final class DeveloperPage extends ReloadingDetailPage {
                     String raw;
                     try {
                         raw = CoreClientCalls.restoreDefaultPreferences(context, directory, revision);
-                        if (!CoreClientCalls.isEnvelope(raw)) raw = NativeClient.restoreDefaultPreferences(directory, revision);
+                        if (!CoreClientCalls.isEnvelope(raw)) return null;
                     } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
-                        raw = NativeClient.restoreDefaultPreferences(directory, revision);
+                        return null;
                     }
                     JSONObject restored = envelopeValue(raw);
                     if (restored == null) return null;
@@ -745,7 +744,7 @@ public final class DeveloperPage extends ReloadingDetailPage {
     }
 
     /**
-     * 诊断包的读取范围 `{state_root, include, sources}`：导出诊断包时再加上 destination 交给 `NativeClient.diagnosticBundle`，MCP 上传时原样交给 Rust 的 diagnostics_upload。源文件是键盘写的 `<files>/diagnostics/*.jsonl` 和 Telemetry 的崩溃记录目录，不存在的传 null。状态目录还没准备好时为 null。
+     * 诊断包的读取范围 `{state_root, include, sources}`：导出诊断包时再加上 destination 交给共享核心，MCP 上传时原样交给 Rust 的 diagnostics_upload。源文件是键盘写的 `<files>/diagnostics/*.jsonl` 和 Telemetry 的崩溃记录目录，不存在的传 null。状态目录还没准备好时为 null。
      */
     @Nullable private static JSONObject bundleRequest(Context context, DiagnosticsApi.Include include) {
         String stateRoot = HostStore.directory(context);
@@ -780,9 +779,9 @@ public final class DeveloperPage extends ReloadingDetailPage {
             String raw;
             try {
                 raw = CoreClientCalls.diagnosticBundle(context, request.toString());
-                if (!CoreClientCalls.isEnvelope(raw)) raw = NativeClient.diagnosticBundle(request.toString());
+                if (!CoreClientCalls.isEnvelope(raw)) return null;
             } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
-                raw = NativeClient.diagnosticBundle(request.toString());
+                return null;
             }
             JSONObject value = envelopeValue(raw);
             if (value == null) return null;
