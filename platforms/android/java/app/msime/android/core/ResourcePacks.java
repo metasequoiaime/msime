@@ -297,24 +297,6 @@ public final class ResourcePacks {
         }
     }
 
-    /**
-     * 把 {@code source} 里属于资源包 {@code id} 的文件收编为已安装的资源包，不重新下载：同一文件系统内改名移走（不复制），按编译进来的锁核对长度和 SHA-256 后发布。失败时文件原样放回 {@code source}。同一组字节已经装好时直接返回，{@code source} 不动。
-     *
-     * <p>只给 Bootstrap 在主进程升级时用；要哈希整组文件，在工作线程上调用。
-     */
-    static File adopt(File files, String id, File source) throws Failure {
-        try {
-            JSONObject request = new JSONObject()
-                .put("state_root", stateRoot(files).getAbsolutePath())
-                .put("pack", id)
-                .put("source", source.getAbsolutePath());
-            return new File(value(NativeClient.resourcePackAdopt(request.toString()))
-                .getJSONObject("value").getString("path"));
-        } catch (JSONException error) {
-            throw new Failure("invalid resource pack response");
-        }
-    }
-
     static File adopt(Context context, String id, File source) throws Failure {
         try {
             JSONObject request = new JSONObject()
