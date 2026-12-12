@@ -317,6 +317,10 @@ func TestGeneratedTableRoutesOnlyFirstPureMethodsToGo(t *testing.T) {
 			if rt.State != Go || len(rt.GOOS) != 4 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "ios" {
 				t.Errorf("%s route = %+v", name, rt)
 			}
+		} else if phase2AndroidPersonalDictionarySyncGoMethods[name] {
+			if rt.State != Go || len(rt.GOOS) != 5 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "android" || rt.GOOS[4] != "ios" {
+				t.Errorf("%s route = %+v", name, rt)
+			}
 		} else if phase2IOSPersonalDictionarySyncGoMethods[name] {
 			if rt.State != Go || len(rt.GOOS) != 4 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "ios" {
 				t.Errorf("%s route = %+v", name, rt)
@@ -637,6 +641,11 @@ func TestGeneratedTableRoutesOnlyFirstPureMethodsToGo(t *testing.T) {
 	for name := range phase2IOSPersonalDictionarySyncGoMethods {
 		if _, ok := g[name]; !ok {
 			t.Errorf("missing iOS personal dictionary sync Go route %s", name)
+		}
+	}
+	for name := range phase2AndroidPersonalDictionarySyncGoMethods {
+		if _, ok := g[name]; !ok {
+			t.Errorf("missing Android personal dictionary sync Go route %s", name)
 		}
 	}
 	for name := range phase2IOSCloudClipboardSourceGoMethods {
@@ -1059,6 +1068,8 @@ var phase2IOSPersonalDictionaryRequestGoMethods = map[string]bool{"personal_dict
 
 var phase2IOSPersonalDictionarySyncGoMethods = map[string]bool{"personal_dictionary_sync": true}
 
+var phase2AndroidPersonalDictionarySyncGoMethods = map[string]bool{"personal_dictionary_sync": true}
+
 var phase2IOSEmojiCatalogGoMethods = map[string]bool{"emoji_catalog_request": true}
 
 var phase2IOSEnglishCompletionsGoMethods = map[string]bool{"english_completions_request": true}
@@ -1431,6 +1442,11 @@ func phase2FirstRustFixtureNew(fallback Fallback, opts Options) (*Router, error)
 		}
 	}
 	for name := range phase2IOSPersonalDictionarySyncGoMethods {
+		if _, ok := generated[name]; ok {
+			routes[name] = Rust
+		}
+	}
+	for name := range phase2AndroidPersonalDictionarySyncGoMethods {
 		if _, ok := generated[name]; ok {
 			routes[name] = Rust
 		}

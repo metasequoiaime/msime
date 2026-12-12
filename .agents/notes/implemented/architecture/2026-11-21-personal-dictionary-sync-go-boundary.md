@@ -17,7 +17,7 @@ Go 在 macOS、Linux 和 Windows 默认接管 `personal_dictionary_sync`。入�
 
 ## Consequences
 
-桌面个人词库同步现在经过 Go 路由，空闲刷新页可以不启动 Rust dispatcher，参数错误和缺少 fallback 的行为可在 Go 核心测试。Rust 仍是待应用队列和维护窗口的 owner，`MSIME_CORE_ROUTE=personal_dictionary_sync=rust` 可显式回退。后续若迁移完整同步业务，必须复用当前 Go 入口，并补入 Engine 批处理和维护租约能力后再删除 pending 请求的 fallback。
+桌面个人词库同步现在经过 Go 路由，空闲刷新页可以不启动 Rust dispatcher，参数错误和缺少 fallback 的行为可在 Go 核心测试。Rust 仍是待应用队列和维护窗口的 owner，`MSIME_CORE_ROUTE=personal_dictionary_sync=rust` 可显式回退。后续若迁移完整同步业务，必须复用当前 Go 入口，并补入 Engine 批处理和维护租约能力后再删除 pending 请求的 fallback。Android 的这一前置条件已在[Android 个人词库同步改走 Go Core](2026-12-13-android-personal-dictionary-sync-go.md)中兑现，Android 路由现按该后续决定处理。
 
 定向测试覆盖有效请求转发、空闲刷新页、请求上限和缺少 Rust fallback 的 envelope，路由生成表和桌面路由分类也同步更新。
 
