@@ -4558,9 +4558,9 @@ public final class MSIMEInputService extends InputMethodService {
     private String shuangpinKeyHints(String profile) {
         try {
             String raw = CoreClientCalls.shuangpinKeyHints(this, profile);
-            return CoreClientCalls.isEnvelope(raw) ? raw : NativeClient.shuangpinKeyHints(profile);
+            return CoreClientCalls.isEnvelope(raw) ? raw : "{\"ok\":false,\"error\":{\"code\":\"shuangpin_hints_unavailable\"}}";
         } catch (Exception | LinkageError error) {
-            return NativeClient.shuangpinKeyHints(profile);
+            return "{\"ok\":false,\"error\":{\"code\":\"shuangpin_hints_unavailable\"}}";
         }
     }
 
