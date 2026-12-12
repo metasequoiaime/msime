@@ -165,58 +165,6 @@ public final class HostStore {
         return value(call(NativeClient::textTrackpadOptions));
     }
 
-    /** 按当前键盘明暗解析皮肤；传入的设计库用于找到专用槽位的设计，缺项时回退旧主题。 */
-    public static KeyboardSkin keyboardSkin(JSONObject preferences, boolean systemDark) {
-        return keyboardSkin(preferences, systemDark, List.of());
-    }
-
-    public static KeyboardSkin keyboardSkin(JSONObject preferences, boolean systemDark,
-            List<CustomSkinLibrary.Item> library) {
-        boolean dark = KeyboardSkin.resolveDark(
-            InputViewValuePolicy.textOr(preferences, "screen_keyboard_theme", "follow"),
-            InputViewValuePolicy.textOr(preferences, "theme", "system"), systemDark);
-        KeyboardSkinModeChoice.Selected selected = KeyboardSkinModeChoice.selected(preferences, dark, library);
-        String globalTheme = KeyboardSkin.effectiveTheme(themeCatalog(),
-            selected.theme(), dark);
-        JSONObject customTheme = preferences.optJSONObject("custom_theme");
-        if (selected.libraryId() != null) {
-            try {
-                customTheme = customTheme == null ? new JSONObject() : new JSONObject(customTheme.toString());
-                customTheme.put("keyboard", selected.design());
-            } catch (JSONException error) { return KeyboardSkin.system(dark); }
-        }
-        JSONObject requestTheme = customTheme;
-        JSONObject theme = value(call(() -> NativeClient.resolveTheme(
-            KeyboardSkin.themeRequest(globalTheme, requestTheme, dark))));
-        if (theme == null) return KeyboardSkin.system(dark);
-        return KeyboardSkin.resolved(theme, KeyboardSkin.themeTitle(themeCatalog(), globalTheme),
-            dark, customTheme == null ? null : customTheme.optJSONObject("keyboard"));
-    }
-
-    /**
-     * {@link #keyboardSkin(JSONObject, boolean)} with the app theme's seed for the 跟随系统 skin.
-     *
-     * <p>当前键盘明暗实际选中跟随系统时，键盘颜色由应用主题当前季节的种子推导（设计令牌 §1.4），与 `:ime` 画出来的一致，所以直接用 {@link KeyboardSkin#system(boolean, AppThemePalette.Seed)}；其他皮肤按同一份模式槽位解析。
-     *
-     * @param seed the app theme's seed, normally {@link #seed(Context)}; null draws the unseeded palette
-     */
-    public static KeyboardSkin keyboardSkin(JSONObject preferences, boolean systemDark,
-            AppThemePalette.Seed seed) {
-        return keyboardSkin(preferences, systemDark, seed, List.of());
-    }
-
-    public static KeyboardSkin keyboardSkin(JSONObject preferences, boolean systemDark,
-            AppThemePalette.Seed seed, List<CustomSkinLibrary.Item> library) {
-        boolean dark = KeyboardSkin.resolveDark(
-            InputViewValuePolicy.textOr(preferences, "screen_keyboard_theme", "follow"),
-            InputViewValuePolicy.textOr(preferences, "theme", "system"), systemDark);
-        // 所选主题属于另一种明暗时键盘按跟随系统画，这里也要走跟随系统的种子配色。
-        if (!"system".equals(KeyboardSkin.effectiveTheme(themeCatalog(),
-                KeyboardSkinModeChoice.selected(preferences, dark, library).theme(), dark)))
-            return keyboardSkin(preferences, systemDark, library);
-        return KeyboardSkin.system(dark, seed);
-    }
-
     /** 设置页工作线程读取本机设计库后解析当前键盘皮肤；库失效时沿用旧主题。 */
     public static KeyboardSkin keyboardSkin(Context context, JSONObject preferences, boolean systemDark,
             AppThemePalette.Seed seed) {
