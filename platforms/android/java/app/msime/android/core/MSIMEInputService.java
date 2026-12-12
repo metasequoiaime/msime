@@ -6555,7 +6555,7 @@ public final class MSIMEInputService extends InputMethodService {
             && displayedTouchLayout(view) == QUANPIN_NINE_KEY_LAYOUT;
     }
 
-    // 九键双拼的键面按偏好里的方案和自定义表从 host-api 取（NativeClient.nineKeyShuangpinLayout），请求没变时沿用上一次的结果；取不到时为空，键面退回只印数字。
+    // 九键双拼的键面按偏好里的方案和自定义表从 Go Core 取，请求没变时沿用上一次的结果；取不到时为空，键面退回只印数字。
     private String nineKeyShuangpinRequest = "";
     private java.util.List<NineKeyShuangpinKeypad.Face> nineKeyShuangpinFaces = java.util.List.of();
 
@@ -6576,9 +6576,9 @@ public final class MSIMEInputService extends InputMethodService {
             String raw;
             try {
                 raw = CoreClientCalls.nineKeyShuangpinLayout(this, request);
-                if (!CoreClientCalls.isEnvelope(raw)) raw = NativeClient.nineKeyShuangpinLayout(request);
+                if (!CoreClientCalls.isEnvelope(raw)) raw = "{\"ok\":false,\"error\":{\"code\":\"nine_key_layout_unavailable\"}}";
             } catch (Exception | LinkageError unavailable) {
-                raw = NativeClient.nineKeyShuangpinLayout(request);
+                raw = "{\"ok\":false,\"error\":{\"code\":\"nine_key_layout_unavailable\"}}";
             }
             JSONObject response = new JSONObject(raw);
             JSONObject value = response.optBoolean("ok", false) ? response.optJSONObject("value") : null;

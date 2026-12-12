@@ -1,23 +1,23 @@
-# Agent Note: Android 九键双拼布局移除 JNI Rust 回退
+# Agent Note: Android 九键双拼键面移除 JNI Rust 回退
 
 Status: implemented
 
 ## Problem
 
-Android 九键双拼设置页已经优先调用 Go Core 的 `nine_key_shuangpin_layout`，但 Core 连接失败或返回非信封时仍重新调用 `NativeClient.nineKeyShuangpinLayout`。布局校验和错误说明因此可能来自两个 owner。
+Android 键盘的九键双拼键面已经通过 `nine_key_shuangpin_layout` 调用 Go Core，但 Core 连接失败或返回非信封时仍调用 `NativeClient.nineKeyShuangpinLayout`。同一个键面请求因此可能在 Go 和 Rust 两个业务 owner 之间切换，Go 路由接线问题也会被旧实现隐藏。
 
 ## Decision
 
-九键双拼布局查询只接受 Go Core 的完整信封。Core 连接、协议或业务失败返回既有的空布局结果，不再调用 JNI Rust，表编辑、导入导出和错误展示逻辑保持不变。
+九键双拼键面只接受 Go Core 返回的完整信封。业务失败、连接异常或协议异常都返回 `nine_key_layout_unavailable` 错误信封，由现有解析逻辑将不可用结果收敛为空键面，键盘继续显示数字键。`NativeClient.nineKeyShuangpinLayout` 不再作为该入口的运行时回退。
 
 ## Alternatives considered
 
-保留 JNI 回退可以让设置页在 Core 暂时不可用时继续校验，但会掩盖共享布局接线问题并使校验规则分叉。把 Android 表编辑界面迁入 Go 会跨越原生输入控件和文件选择器边界，超出本片。
+保留 JNI 回退可以在 Core 暂时不可用时继续显示字母键面，但会让同一请求在两个 owner 间切换并掩盖共享路由问题。把九键键面解析和原生键盘布局一起迁入 Go 会跨越输入会话、偏好快照和 Android View 生命周期边界，超出本片范围。
 
 ## Consequences
 
-Android 九键双拼布局校验只有 Go Core 一个业务 owner。Core 不可用时当前编辑内容不通过校验，用户可以稍后重试，偏好文件不会写入第二套结果。
+Android 九键双拼键面的业务来源固定为 Go Core，Core 不可用时退回既有的纯数字键面，重新进入键盘后可以再次请求。Rust C ABI 和无 `Context` 的其他宿主入口保持不变。
 
 ## Verification
 
-通过 `GOTOOLCHAIN=go1.27.4 go test ./core/svc ./core/router ./apps/settings-nsgo/internal/rust -count=1`、`GOTOOLCHAIN=go1.27.4 go vet ./core/svc ./core/router ./apps/settings-nsgo/internal/rust`、`python3 scripts/test-go-no-sqlite.py`、`pnpm run verify-notes` 和 `git diff --check`。Android 全量编译仍受主线其他 Java 编译错误阻断，未据此宣称设备验收完成。
+通过 `GOTOOLCHAIN=go1.27.4 go test ./core/svc ./core/router ./apps/settings-nsgo/internal/rust -count=1`、`GOTOOLCHAIN=go1.27.4 go vet ./core/svc ./core/router ./apps/settings-nsgo/internal/rust`、`python3 scripts/test-go-no-sqlite.py`、`pnpm run verify-notes` 和 `git diff --check`。Android 全量编译仍受主线既有 Java 编译错误阻断，未据此宣称设备验收完成。
