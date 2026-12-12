@@ -10,7 +10,6 @@ import androidx.annotation.Nullable;
 import app.msime.android.AppEdition;
 import app.msime.android.HttpBodyPolicy;
 import app.msime.android.KeyboardScheme;
-import app.msime.android.NativeClient;
 import app.msime.android.NineKeyShuangpinKeypad;
 import app.msime.android.SchemePreferences;
 import app.msime.android.TextPolicy;
@@ -28,7 +27,7 @@ import org.json.JSONObject;
 /**
  * 九键双拼页（#6572）：选用哪张表（米旮旯 3、米旮旯 2、辜氏 2 低重码或自定义），看当前表每个数字键上的声母和韵母，编辑、导入、导出自定义表。
  *
- * <p>表的内容、校验和键面都来自 host-api 的 `msime_client_nine_key_shuangpin_layout`（{@link NativeClient#nineKeyShuangpinLayout}），本页不另存键位也不自己判断表合不合法：编辑中的表每改一格就问一次，问题带着出错的单位显示在表下面，能用时才能保存。自定义表存在共享偏好 `nine_key_shuangpin_custom_profile`，形状与 26 键的 `shuangpin_custom_profile` 相同，键是数字；导入导出的文件就是这个 JSON。
+ * <p>表的内容、校验和键面都来自共享 `nine_key_shuangpin_layout`，本页不另存键位也不自己判断表合不合法：编辑中的表每改一格就问一次，问题带着出错的单位显示在表下面，能用时才能保存。自定义表存在共享偏好 `nine_key_shuangpin_custom_profile`，形状与 26 键的 `shuangpin_custom_profile` 相同，键是数字；导入导出的文件就是这个 JSON。
  */
 public final class NineKeyShuangpinPage extends ReloadingDetailPage {
     @Override protected java.util.List<String> sectionTitles() {
@@ -313,18 +312,11 @@ public final class NineKeyShuangpinPage extends ReloadingDetailPage {
             JSONObject request = new JSONObject().put("profile", profile);
             if (table != null) request.put("table", table);
             String raw = CoreClientCalls.nineKeyShuangpinLayout(requireContext(), request.toString());
-            if (!CoreClientCalls.isEnvelope(raw)) raw = NativeClient.nineKeyShuangpinLayout(request.toString());
+            if (!CoreClientCalls.isEnvelope(raw)) return null;
             JSONObject response = new JSONObject(raw);
             return JsonPolicy.strictTrue(response.opt("ok")) ? response.optJSONObject("value") : null;
-        } catch (JSONException | RuntimeException | LinkageError error) {
-            try {
-                JSONObject request = new JSONObject().put("profile", profile);
-                if (table != null) request.put("table", table);
-                JSONObject response = new JSONObject(NativeClient.nineKeyShuangpinLayout(request.toString()));
-                return JsonPolicy.strictTrue(response.opt("ok")) ? response.optJSONObject("value") : null;
-            } catch (JSONException | RuntimeException | LinkageError ignored) {
-                return null;
-            }
+        } catch (java.io.IOException | JSONException | RuntimeException | LinkageError error) {
+            return null;
         }
     }
 
