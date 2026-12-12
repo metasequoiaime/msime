@@ -3290,46 +3290,46 @@ Note
 | `libc` | 0.2.191 | MIT OR Apache-2.0 | L32、L33 |
 | `log` | 0.4.34 | MIT OR Apache-2.0 | L04、L05 |
 | `lru` | 0.19.2 | MIT | L34 |
-| `lunar-lite` | 0.1.0 | MIT | L35 |
+| `lunar-lite` | 2.0.1 | MIT | L35、L36 |
 | `memchr` | 2.8.3 | Unlicense OR MIT | L01、L02、L03 |
-| `memmap2` | 0.9.12 | MIT OR Apache-2.0 | L36、L37 |
+| `memmap2` | 0.9.12 | MIT OR Apache-2.0 | L37、L38 |
 | `msime-engine` | 0.2.0 | MPL-2.0 AND BSD-3-Clause AND BSD-2-Clause AND CC-BY-3.0 AND Unicode-3.0 AND Apache-2.0 AND Apache-2.0 WITH LLVM-exception AND MIT AND WTFPL | 本项目，见上文 `crates/engine/LICENSE` |
 | `msime-engine-wasm` | 0.1.0 | GPL-3.0-only | 本项目，见上文 `LICENSE` |
 | `msime-path-trust` | 0.1.0 | MPL-2.0 | 本项目，见上文 `crates/engine/LICENSE` |
-| `nom` | 8.0.0 | MIT | L38 |
+| `nom` | 8.0.0 | MIT | L39 |
 | `num-bigint` | 0.4.8 | MIT OR Apache-2.0 | L04、L05 |
-| `num-conv` | 0.2.2 | MIT OR Apache-2.0 | L39、L40 |
+| `num-conv` | 0.2.2 | MIT OR Apache-2.0 | L40、L41 |
 | `num-integer` | 0.1.47 | MIT OR Apache-2.0 | L04、L05 |
 | `num-rational` | 0.4.2 | MIT OR Apache-2.0 | L04、L05 |
 | `num-traits` | 0.2.19 | MIT OR Apache-2.0 | L04、L05 |
 | `once_cell` | 1.21.4 | MIT OR Apache-2.0 | L04、L22 |
-| `phf` | 0.11.3 | MIT | L41 |
-| `phf_shared` | 0.11.3 | MIT | L41 |
-| `pin-project-lite` | 0.2.17 | Apache-2.0 OR MIT | L39、L22 |
-| `powerfmt` | 0.2.0 | MIT OR Apache-2.0 | L42、L43 |
+| `phf` | 0.11.3 | MIT | L42 |
+| `phf_shared` | 0.11.3 | MIT | L42 |
+| `pin-project-lite` | 0.2.17 | Apache-2.0 OR MIT | L40、L22 |
+| `powerfmt` | 0.2.0 | MIT OR Apache-2.0 | L43、L44 |
 | `regex` | 1.13.2 | MIT OR Apache-2.0 | L04、L05 |
 | `regex-automata` | 0.4.19 | MIT OR Apache-2.0 | L04、L05 |
 | `regex-syntax` | 0.8.12 | MIT OR Apache-2.0 | L04、L05 |
-| `rink-core` | 0.9.0 | MPL-2.0 | L44 |
+| `rink-core` | 0.9.0 | MPL-2.0 | L45 |
 | `rsqlite-vfs` | 0.2.0 | MIT | 未附带 |
-| `rusqlite` | 0.43.0 | MIT | L45 |
+| `rusqlite` | 0.43.0 | MIT | L46 |
 | `serde` | 1.0.229 | MIT OR Apache-2.0 | L32、L22 |
 | `serde_core` | 1.0.229 | MIT OR Apache-2.0 | L32、L22 |
 | `serde_json` | 1.0.154 | MIT OR Apache-2.0 | L32、L22 |
-| `sha2` | 0.11.1 | MIT OR Apache-2.0 | L06、L46 |
-| `siphasher` | 1.0.3 | MIT/Apache-2.0 | L47 |
-| `slab` | 0.4.12 | MIT | L48 |
-| `smallvec` | 1.16.0 | MIT OR Apache-2.0 | L04、L49 |
-| `sqlite-wasm-rs` | 0.6.3 | MIT | L50 |
-| `strsim` | 0.10.0 | MIT | L51 |
-| `tempfile` | 3.27.0 | MIT OR Apache-2.0 | L04、L52 |
+| `sha2` | 0.11.1 | MIT OR Apache-2.0 | L06、L47 |
+| `siphasher` | 1.0.3 | MIT/Apache-2.0 | L48 |
+| `slab` | 0.4.12 | MIT | L49 |
+| `smallvec` | 1.16.0 | MIT OR Apache-2.0 | L04、L50 |
+| `sqlite-wasm-rs` | 0.6.3 | MIT | L51 |
+| `strsim` | 0.10.0 | MIT | L52 |
+| `tempfile` | 3.27.0 | MIT OR Apache-2.0 | L04、L53 |
 | `thiserror` | 2.0.21 | MIT OR Apache-2.0 | L32、L22 |
-| `time` | 0.3.55 | MIT OR Apache-2.0 | L39、L53 |
-| `time-core` | 0.1.9 | MIT OR Apache-2.0 | L39、L53 |
-| `typenum` | 1.20.1 | MIT OR Apache-2.0 | L54、L55、L56 |
-| `unicode-ident` | 1.0.24 | (MIT OR Apache-2.0) AND Unicode-3.0 | L32、L22、L57 |
-| `unicode-segmentation` | 1.13.3 | MIT OR Apache-2.0 | L58、L04、L59 |
-| `vi` | 0.8.0 | 见 license-file | L60 |
+| `time` | 0.3.55 | MIT OR Apache-2.0 | L40、L54 |
+| `time-core` | 0.1.9 | MIT OR Apache-2.0 | L40、L54 |
+| `typenum` | 1.20.1 | MIT OR Apache-2.0 | L55、L56、L57 |
+| `unicode-ident` | 1.0.24 | (MIT OR Apache-2.0) AND Unicode-3.0 | L32、L22、L58 |
+| `unicode-segmentation` | 1.13.3 | MIT OR Apache-2.0 | L59、L04、L60 |
+| `vi` | 0.8.0 | 见 license-file | L61 |
 | `wasm-bindgen` | 0.2.128 | MIT OR Apache-2.0 | L04、L08 |
 | `wasm-bindgen-shared` | 0.2.128 | MIT OR Apache-2.0 | L04、L08 |
 | `zmij` | 1.0.23 | MIT | L22 |
@@ -5942,7 +5942,7 @@ SOFTWARE.
 
 ### L35（LICENSE）
 
-用于：`lunar-lite` 0.1.0
+用于：`lunar-lite` 2.0.1
 
 ````text
 MIT License
@@ -5968,7 +5968,52 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ````
 
-### L36（LICENSE-APACHE）
+### L36（LICENSE-THIRD-PARTY.md）
+
+用于：`lunar-lite` 2.0.1
+
+````text
+# Third-Party Licenses
+
+`lunar-lite` includes an internal astronomical backend for new-moon and
+solar-term calculation. Portions of that backend — including numerical series
+constants, ΔT tables, calibration tables, the compressed leap-month encoding,
+and several calculation formulas — are adapted from the MIT-licensed project
+[`6tail/tyme4rs`](https://github.com/6tail/tyme4rs).
+
+This is an independent adaptation. It does not imply any endorsement of, or
+collaboration or affiliation with, `6tail` or the `tyme4rs` project.
+
+The upstream MIT license notice is reproduced below as required.
+
+## 6tail/tyme4rs
+
+```
+MIT License
+
+Copyright (c) 2024 6tail
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+````
+
+### L37（LICENSE-APACHE）
 
 用于：`memmap2` 0.9.12
 
@@ -6176,7 +6221,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 ````
 
-### L37（LICENSE-MIT）
+### L38（LICENSE-MIT）
 
 用于：`memmap2` 0.9.12
 
@@ -6209,7 +6254,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ````
 
-### L38（LICENSE）
+### L39（LICENSE）
 
 用于：`nom` 8.0.0
 
@@ -6236,7 +6281,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ````
 
-### L39（LICENSE-Apache）
+### L40（LICENSE-Apache）
 
 用于：`num-conv` 0.2.2、`pin-project-lite` 0.2.17、`time` 0.3.55、`time-core` 0.1.9
 
@@ -6420,7 +6465,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    END OF TERMS AND CONDITIONS
 ````
 
-### L40（LICENSE-MIT）
+### L41（LICENSE-MIT）
 
 用于：`num-conv` 0.2.2
 
@@ -6446,7 +6491,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ````
 
-### L41（LICENSE）
+### L42（LICENSE）
 
 用于：`phf` 0.11.3、`phf_shared` 0.11.3
 
@@ -6473,7 +6518,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ````
 
-### L42（LICENSE-Apache）
+### L43（LICENSE-Apache）
 
 用于：`powerfmt` 0.2.0
 
@@ -6682,7 +6727,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    limitations under the License.
 ````
 
-### L43（LICENSE-MIT）
+### L44（LICENSE-MIT）
 
 用于：`powerfmt` 0.2.0
 
@@ -6708,7 +6753,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ````
 
-### L44（MPL-2.0.txt）
+### L45（MPL-2.0.txt）
 
 用于：`rink-core` 0.9.0
 
@@ -7088,7 +7133,7 @@ Exhibit B - "Incompatible With Secondary Licenses" Notice
   defined by the Mozilla Public License, v. 2.0.
 ````
 
-### L45（LICENSE）
+### L46（LICENSE）
 
 用于：`rusqlite` 0.43.0
 
@@ -7114,7 +7159,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ````
 
-### L46（LICENSE-MIT）
+### L47（LICENSE-MIT）
 
 用于：`sha2` 0.11.1
 
@@ -7149,7 +7194,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ````
 
-### L47（COPYING）
+### L48（COPYING）
 
 用于：`siphasher` 1.0.3
 
@@ -7163,7 +7208,7 @@ http://www.apache.org/licenses/LICENSE-2.0> or the MIT license
 option.
 ````
 
-### L48（LICENSE）
+### L49（LICENSE）
 
 用于：`slab` 0.4.12
 
@@ -7195,7 +7240,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ````
 
-### L49（LICENSE-MIT）
+### L50（LICENSE-MIT）
 
 用于：`smallvec` 1.16.0
 
@@ -7227,7 +7272,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ````
 
-### L50（LICENSE）
+### L51（LICENSE）
 
 用于：`sqlite-wasm-rs` 0.6.3
 
@@ -7255,7 +7300,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ````
 
-### L51（LICENSE）
+### L52（LICENSE）
 
 用于：`strsim` 0.10.0
 
@@ -7285,7 +7330,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ````
 
-### L52（LICENSE-MIT）
+### L53（LICENSE-MIT）
 
 用于：`tempfile` 3.27.0
 
@@ -7317,7 +7362,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ````
 
-### L53（LICENSE-MIT）
+### L54（LICENSE-MIT）
 
 用于：`time` 0.3.55、`time-core` 0.1.9
 
@@ -7343,7 +7388,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ````
 
-### L54（LICENSE）
+### L55（LICENSE）
 
 用于：`typenum` 1.20.1
 
@@ -7351,7 +7396,7 @@ SOFTWARE.
 MIT OR Apache-2.0
 ````
 
-### L55（LICENSE-APACHE）
+### L56（LICENSE-APACHE）
 
 用于：`typenum` 1.20.1
 
@@ -7559,7 +7604,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 ````
 
-### L56（LICENSE-MIT）
+### L57（LICENSE-MIT）
 
 用于：`typenum` 1.20.1
 
@@ -7587,7 +7632,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ````
 
-### L57（LICENSE-UNICODE）
+### L58（LICENSE-UNICODE）
 
 用于：`unicode-ident` 1.0.24
 
@@ -7633,7 +7678,7 @@ dealings in these Data Files or Software without prior written
 authorization of the copyright holder.
 ````
 
-### L58（COPYRIGHT）
+### L59（COPYRIGHT）
 
 用于：`unicode-segmentation` 1.13.3
 
@@ -7647,7 +7692,7 @@ notice may not be copied, modified, or distributed except
 according to those terms.
 ````
 
-### L59（LICENSE-MIT）
+### L60（LICENSE-MIT）
 
 用于：`unicode-segmentation` 1.13.3
 
@@ -7679,7 +7724,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ````
 
-### L60（LICENSE）
+### L61（LICENSE）
 
 用于：`vi` 0.8.0
 
