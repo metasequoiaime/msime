@@ -753,9 +753,9 @@ public final class DictionaryCollectionsStore {
             String response = CoreClientCalls.personalDictionaryRequest(context, request);
             if (CoreClientCalls.isEnvelope(response)) return response;
         } catch (java.io.IOException | RuntimeException | LinkageError ignored) {
-            // Core 不可用时回退旧宿主。
+            // Core 不可用时由调用方显示已有失败状态。
         }
-        return NativeClient.personalDictionaryRequest(request);
+        return "{\"ok\":false,\"error\":\"personal_dictionary_unavailable\"}";
     }
 
     /** 个人词库队列和集合接口用的词条写法（`PersonalWord`：kind 用驼峰写法）。 */

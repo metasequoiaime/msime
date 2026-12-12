@@ -4,15 +4,15 @@ Status: implemented
 
 ## Problem
 
-Android 词库集合页的普通集合读写、文本/SCEL 导入、社区安装、匹配和队列操作已经由 Go `dictionary_collections` 覆盖，但 helper 在 Core 连接失败或协议异常时仍把所有请求交给 `NativeClient.dictionaryCollections`。不需要 Engine 的集合文件和 outbox 事务因此可能在 Go 与 Rust 两个 owner 间切换。
+Android 词库集合页的普通集合读写、文本/SCEL 导入、社区安装、匹配和队列操作已经由 Go `dictionary_collections` 覆盖，但 helper 在 Core 连接失败或协议异常时仍把不需要 Engine 的请求交给旧宿主。个人词条队列另由 `personal_dictionary_request` 处理，本片移除其 JNI 回退。
 
 ## Decision
 
-带 `Context` 的集合请求只接受 Go Core 的完整信封。普通集合操作、文本/SCEL 导入、社区安装、匹配、排队和刷新在 Core 不可用时返回 `collections_unavailable`。`synchronize` 以及 `format:"hans"` 的导入仍可回到 JNI Rust，因为它们需要个人词库 Engine 或汉字查码能力。无 `Context` 的兼容入口保持原行为。
+带 `Context` 的集合请求只接受 Go Core 的完整信封。普通集合操作、文本/SCEL 导入、社区安装、匹配、排队和刷新在 Core 不可用时返回 `collections_unavailable`。`synchronize` 以及 `format:"hans"` 的导入仍可回到 JNI Rust，因为它们需要个人词库 Engine 或汉字查码能力。个人词条队列的 `personal_dictionary_request` 不再回退。无 `Context` 的兼容入口保持原行为。
 
 ## Alternatives considered
 
-删除所有 fallback 会同时迁移个人词库同步、汉字查码和 Engine 接线，超出本切片。保留所有操作的 fallback 则继续让纯文件集合事务跨语言切换，因此只保留明确依赖 Rust/Engine 的两类请求。
+删除所有 fallback 会同时迁移个人词库同步、汉字查码和 Engine 接线，超出本切片。保留所有操作的 fallback 则继续让纯文件集合事务跨语言切换，因此集合请求只保留明确依赖 Rust/Engine 的两类请求，个人词条队列单独收口。
 
 ## Consequences
 
