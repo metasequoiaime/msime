@@ -13,6 +13,7 @@ import app.msime.android.CommunityCatalog;
 import app.msime.android.CommunityRequest;
 import app.msime.android.TextPolicy;
 import app.msime.android.core.InputViewValuePolicy;
+import app.msime.android.policy.AiModelChoicesPolicy;
 import java.util.List;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -45,6 +46,8 @@ public final class AiSettingsPage extends ReloadingDetailPage {
     }
 
     private List<String> fetchedModels = List.of();
+    /** 当前请求是否成功返回了非空目录；成功后不再混入已经可能下线的预设模型。 */
+    private boolean fetchedCatalogReady;
     @Nullable private ModelRequest fetchedFor;
     private boolean modelsBusy;
     @Nullable private String modelsStatus;
@@ -71,6 +74,7 @@ public final class AiSettingsPage extends ReloadingDetailPage {
         modelsBusy = false;
         fetchedFor = null;
         fetchedModels = List.of();
+        fetchedCatalogReady = false;
     }
 
     private void render(@Nullable State state) {
@@ -112,18 +116,17 @@ public final class AiSettingsPage extends ReloadingDetailPage {
         service.nav("凭据", !origin.isEmpty() ? "只用于 " + origin
                 : problem != null ? "公网端点必须用 https，凭据不会明文发出" : "先填写端点", hasToken ? "已设置" : "未设置",
             origin.isEmpty() ? null : () -> editToken(origin));
-        java.util.LinkedHashSet<String> choices = new java.util.LinkedHashSet<>();
-        if (!model.isEmpty()) choices.add(model);
-        if (selected != null) choices.addAll(selected.models());
+        List<String> presets = selected == null ? List.of() : selected.models();
         ModelRequest request = modelRequest(ai, catalog);
         if (!request.equals(fetchedFor)) {
             fetchedFor = request;
             fetchedModels = List.of();
+            fetchedCatalogReady = false;
             modelsStatus = null;
         }
-        choices.addAll(fetchedModels);
+        List<String> choices = AiModelChoicesPolicy.choices(model, presets, fetchedModels, fetchedCatalogReady);
         service.nav("模型", null, model.isEmpty() ? "未设置" : model,
-            () -> pickModel(model, List.copyOf(choices))).help("从列表选择，也可以自定义模型名称");
+            () -> pickModel(model, choices)).help("从列表选择，也可以自定义模型名称");
         service.nav("获取模型列表", modelsStatus,
             modelsBusy ? "获取中…" : null,
             modelsBusy || origin.isEmpty() ? null : () -> fetchModels(request))
@@ -268,6 +271,7 @@ public final class AiSettingsPage extends ReloadingDetailPage {
             }
             fetchedFor = request;
             fetchedModels = result == null ? List.of() : result;
+            fetchedCatalogReady = !fetchedModels.isEmpty();
             modelsStatus = fetchedModels.isEmpty() ? "获取失败，可使用预设或手动填写模型名称" : "已获取 " + fetchedModels.size() + " 个模型";
             reload();
         }));
