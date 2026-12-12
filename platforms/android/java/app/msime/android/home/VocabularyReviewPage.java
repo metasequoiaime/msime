@@ -13,12 +13,10 @@ import app.msime.android.DimensionPolicy;
 import app.msime.android.HttpBodyPolicy;
 import app.msime.android.JsonPolicy;
 import app.msime.android.LayoutPolicy;
-import app.msime.android.NativeClient;
 import app.msime.android.ReadAloudSpeaker;
 import app.msime.android.core.CoreClientCalls;
 import app.msime.android.ThemeColorPolicy;
 import app.msime.android.ViewPolicy;
-import app.msime.android.core.CoreClientCalls;
 import app.msime.android.VocabularyReviewDocument;
 import app.msime.android.VocabularyReviewModel;
 import app.msime.android.VocabularyReviewText;
@@ -33,7 +31,7 @@ import org.json.JSONObject;
 /**
  * 背单词：词书、每日新词、导入与删除词表、复习卡片和清空进度，与 iOS 的 `VocabularyReviewSettingsView` 和共享设置页同样的内容和文字。
  *
- * <p>这里不做任何排期。间隔、难易系数、一次遗忘的代价和队列的顺序都归 `client-services::vocabulary`，经 `NativeClient.vocabularyReview`（C ABI `msime_client_vocabulary_review`）返回完整状态；页面只画 {@link VocabularyReviewModel}，报告按下了哪个按钮。
+ * <p>这里不做任何排期。间隔、难易系数、一次遗忘的代价和队列的顺序都归 `client-services::vocabulary`，经 Go Core 的 `vocabulary_review` 返回完整状态；页面只画 {@link VocabularyReviewModel}，报告按下了哪个按钮。
  *
  * <p>进度放在共享状态目录（与打字统计同一个：偏好目录，还没有配置时是 `bootstrap/state`），与 Tauri 合包的背单词页是同一份。内置词书由 Bootstrap 解到 `files/bootstrap/wordbooks`，所以资源根传 `files/bootstrap`：共享层在它下面的 `wordbooks/` 里找书，不向上找；这个目录不随词库在线更新变动。
  *
@@ -159,6 +157,7 @@ public final class VocabularyReviewPage extends ReloadingDetailPage {
     }
 
     private static Outcome answer(String response) {
+        if (response == null) return Outcome.failed(VocabularyReviewText.UNAVAILABLE);
         try {
             JSONObject root = new JSONObject(response);
             if (!JsonPolicy.strictTrue(root.opt("ok")))
@@ -175,9 +174,9 @@ public final class VocabularyReviewPage extends ReloadingDetailPage {
             String response = CoreClientCalls.call(context, "vocabulary_review", request);
             if (CoreClientCalls.isEnvelope(response)) return response;
         } catch (java.io.IOException | RuntimeException | LinkageError ignored) {
-            // Core 不可用时回退旧宿主。
+            // Core 不可用时沿用页面的不可用状态。
         }
-        return NativeClient.vocabularyReview(request);
+        return null;
     }
 
     // ---- 渲染 ----
