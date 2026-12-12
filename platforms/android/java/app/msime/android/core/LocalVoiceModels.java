@@ -39,31 +39,6 @@ public final class LocalVoiceModels {
         return new File(files, "voice-models");
     }
 
-    /** 目录里手机上可用的模型，顺序同目录。读不出来时抛 {@link ResourcePacks.Failure}。只读目录，但仍在工作线程上调用。 */
-    public static List<Model> list(File files) throws ResourcePacks.Failure {
-        try {
-            JSONObject request = new JSONObject().put("root", root(files).getAbsolutePath());
-            JSONArray models = value(NativeClient.voiceLocalModels(request.toString()))
-                .getJSONObject("value").getJSONArray("models");
-            ArrayList<Model> result = new ArrayList<>(models.length());
-            for (int index = 0; index < models.length(); index++) {
-                JSONObject model = models.getJSONObject(index);
-                boolean installed = JsonPolicy.strictTrue(model.opt("installed"));
-                boolean desktopOnly = JsonPolicy.strictTrue(model.opt("desktop_only"));
-                if (!LocalVoiceModelPolicy.visible(desktopOnly, installed)) continue;
-                result.add(new Model(model.getString("id"), JsonPolicy.strictStringOrEmpty(model.opt("title")),
-                    JsonPolicy.strictStringOrEmpty(model.opt("description")),
-                    JsonPolicy.strictTrue(model.opt("streaming")), installed,
-                    JsonPolicy.strictStringOrEmpty(model.opt("path")), model.optLong("archive_size", 0),
-                    model.optLong("installed_size", 0), JsonPolicy.strictStringOrEmpty(model.opt("memory")),
-                    desktopOnly, ResourcePacks.importFiles(model.optJSONArray("import_files"))));
-            }
-            return ListPolicy.copyOrEmpty(result);
-        } catch (JSONException error) {
-            throw new ResourcePacks.Failure("invalid local model response");
-        }
-    }
-
     public static List<Model> list(Context context) throws ResourcePacks.Failure {
         try {
             JSONObject request = new JSONObject().put("root", root(context.getFilesDir()).getAbsolutePath());
