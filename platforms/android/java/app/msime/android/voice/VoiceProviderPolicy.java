@@ -55,12 +55,9 @@ public final class VoiceProviderPolicy {
     public static boolean validCredential(Context context, String provider, String value) {
         try {
             String response = CoreClientCalls.voiceCredentialIssue(context, provider, value);
-            if (!CoreClientCalls.isEnvelope(response)) response = NativeClient.voiceCredentialIssue(
-                provider == null ? "" : provider, value == null ? "" : value);
-            return credentialAccepted(response);
+            return CoreClientCalls.isEnvelope(response) && credentialAccepted(response);
         } catch (java.io.IOException | IllegalArgumentException | LinkageError error) {
-            return credentialAccepted(NativeClient.voiceCredentialIssue(provider == null ? "" : provider,
-                value == null ? "" : value));
+            return false;
         }
     }
 
@@ -68,12 +65,9 @@ public final class VoiceProviderPolicy {
         try {
             String response = CoreClientCalls.voiceEndpointIssue(context, endpoint,
                 DoubaoAsrPolicy.isStreaming(provider));
-            if (!CoreClientCalls.isEnvelope(response)) response = NativeClient.voiceEndpointIssue(
-                endpoint == null ? "" : endpoint, DoubaoAsrPolicy.isStreaming(provider));
-            return endpointIssue(response);
+            return CoreClientCalls.isEnvelope(response) ? endpointIssue(response) : ENDPOINT_UNAVAILABLE;
         } catch (java.io.IOException | IllegalArgumentException | LinkageError error) {
-            return endpointIssue(NativeClient.voiceEndpointIssue(endpoint == null ? "" : endpoint,
-                DoubaoAsrPolicy.isStreaming(provider)));
+            return ENDPOINT_UNAVAILABLE;
         }
     }
 
@@ -91,12 +85,9 @@ public final class VoiceProviderPolicy {
         try {
             String response = CoreClientCalls.mobileVoiceStatus(context, provider, resolved,
                 platformAvailable, modelReady, runtimeReady);
-            if (!CoreClientCalls.isEnvelope(response)) response = NativeClient.mobileVoiceStatus(provider,
-                resolved, platformAvailable, modelReady, runtimeReady);
-            return parseStatus(response);
+            return CoreClientCalls.isEnvelope(response) ? parseStatus(response) : null;
         } catch (java.io.IOException | IllegalArgumentException | LinkageError error) {
-            return parseStatus(NativeClient.mobileVoiceStatus(provider, resolved, platformAvailable,
-                modelReady, runtimeReady));
+            return null;
         }
     }
 
