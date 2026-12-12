@@ -22,10 +22,10 @@ public final class AppThemeResolver {
     public static JSONObject resolve(Context context, String theme, int month, boolean dark) {
         try {
             String raw = CoreClientCalls.resolveAppTheme(context, theme, month, dark);
-            if (!CoreClientCalls.isEnvelope(raw)) raw = NativeClient.resolveAppTheme(theme, month, dark);
+            if (!CoreClientCalls.isEnvelope(raw)) return null;
             return JsonPolicy.objectValue(new JSONObject(raw));
         } catch (java.io.IOException | JSONException | RuntimeException | LinkageError error) {
-            return resolve(theme, month, dark);
+            return null;
         }
     }
 }
