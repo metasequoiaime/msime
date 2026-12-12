@@ -5,6 +5,7 @@ import { KeyboardSession } from './KeyboardSession';
 import { ToolbarState, ToolbarButton, FloatingToolbarLayout } from './FloatingToolbarLayout';
 import { GlobalTheme } from './skin/GlobalTheme';
 import { ToolbarSkin, ToolbarSkinPolicy } from './ToolbarSkinPolicy';
+import { FloatingToolbarIcon } from './FloatingToolbarIcon';
 import { ToolbarDragGesture } from './ToolbarDragGesture';
 import { toolbarWindowPosition } from './ToolbarWindowPosition';
 
@@ -153,16 +154,22 @@ struct FloatingToolbar {
           .height(this.dividerHeight())
           .backgroundColor(this.toolbarSkin.dividerColor)
         ForEach(this.buttons, (button: ToolbarButton) => {
-          Text(FloatingToolbarLayout.face(button, this.state))
-            .fontSize((button === ToolbarButton.SETTINGS ? this.fontSize - 2 : this.fontSize) * this.scaleFactor())
-          .fontColor(button === ToolbarButton.SETTINGS
-            ? this.toolbarSkin.settingsColor : this.toolbarSkin.buttonColor)
-          .fontFamily(button === ToolbarButton.INPUT_MODE
-            && (this.state.english || this.state.temporaryEnglish)
-            ? this.toolbarSkin.englishFontFamily : this.toolbarSkin.fontFamily)
+          Column() {
+            FloatingToolbarIcon({
+              button: button,
+              face: FloatingToolbarLayout.face(button, this.state),
+              color: button === ToolbarButton.SETTINGS
+                ? this.toolbarSkin.settingsColor : this.toolbarSkin.buttonColor,
+              fontSize: (button === ToolbarButton.SETTINGS ? this.fontSize - 2 : this.fontSize)
+                * this.scaleFactor(),
+              fontFamily: button === ToolbarButton.INPUT_MODE
+                && (this.state.english || this.state.temporaryEnglish)
+                ? this.toolbarSkin.englishFontFamily : this.toolbarSkin.fontFamily
+            })
+          }
           .borderWidth({ bottom: button === ToolbarButton.INPUT_MODE && this.state.temporaryEnglish ? 1 : 0 })
           .borderColor(this.toolbarSkin.buttonColor)
-          .textAlign(TextAlign.Center)
+          .justifyContent(FlexAlign.Center)
           .width(FloatingToolbarLayout.buttonWidthVp(this.scaleFactor()))
           .height(this.toolbarHeight() - FloatingToolbarLayout.edgeInsetVp(this.scaleFactor()))
           .borderRadius(6 * this.scaleFactor())

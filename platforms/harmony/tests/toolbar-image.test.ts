@@ -6,6 +6,8 @@ import {
   ToolbarButton,
   FloatingToolbarLayout,
 } from "../entry/src/main/ets/keyboard/FloatingToolbarLayout";
+import { FloatingToolbarIconPolicy } from "../entry/src/main/ets/keyboard/FloatingToolbarIconPolicy";
+import { KeyboardIconPaths } from "../entry/src/main/ets/keyboard/KeyboardIconPaths";
 
 let checks = 0;
 function check(value: boolean, message: string): void {
@@ -65,5 +67,25 @@ check(
   Policy.shown([ToolbarButton.INPUT_MODE], { ...state, temporaryEnglish: true })[0][1] ===
     "en-candidate",
   "临时英文仍有独立状态图",
+);
+check(
+  FloatingToolbarIconPolicy.path(ToolbarButton.SCREEN_KEYBOARD) === KeyboardIconPaths.FLOATING,
+  "屏幕键盘按钮使用固定线条图标",
+);
+check(
+  FloatingToolbarIconPolicy.path(ToolbarButton.VOICE) === KeyboardIconPaths.VOICE,
+  "语音按钮使用固定线条图标",
+);
+check(
+  FloatingToolbarIconPolicy.path(ToolbarButton.SETTINGS) === KeyboardIconPaths.SETTINGS,
+  "设置按钮使用固定线条图标",
+);
+check(
+  FloatingToolbarIconPolicy.stroke(ToolbarButton.VOICE) === KeyboardIconPaths.PANEL_STROKE,
+  "动作图标沿用功能面板线宽",
+);
+check(
+  FloatingToolbarIconPolicy.path(ToolbarButton.INPUT_MODE) === null,
+  "输入模式按钮继续显示状态文字",
 );
 console.log(`图片工具栏 ${checks} 项断言通过`);
