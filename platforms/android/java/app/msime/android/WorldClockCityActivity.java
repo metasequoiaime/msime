@@ -165,10 +165,11 @@ public final class WorldClockCityActivity extends Activity {
                 String raw;
                 try {
                     raw = CoreClientCalls.worldClock(this, request.toString());
-                    if (!CoreClientCalls.isEnvelope(raw)) raw = NativeClient.worldClock(request.toString());
+                    if (!CoreClientCalls.isEnvelope(raw)) raw = null;
                 } catch (Exception | LinkageError coreUnavailable) {
-                    raw = NativeClient.worldClock(request.toString());
+                    raw = null;
                 }
+                if (raw == null) throw new JSONException("world clock core unavailable");
                 JSONObject response = new JSONObject(raw);
                 error = response.optBoolean("ok") ? "" : response.optString("error", "world_clock_io");
             } catch (JSONException | RuntimeException | LinkageError unavailable) { }
