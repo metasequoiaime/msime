@@ -97,10 +97,10 @@ public final class AiProviderSettings {
         JSONObject request = new JSONObject().put("endpoint", endpoint).put("token", token);
         try {
             String raw = CoreClientCalls.aiModels(context, request.toString());
-            if (!CoreClientCalls.isEnvelope(raw)) raw = NativeClient.aiModels(request.toString());
+            if (!CoreClientCalls.isEnvelope(raw)) throw invalid();
             return strings(arrayValue(raw));
         } catch (java.io.IOException | RuntimeException | LinkageError error) {
-            return fetchModels(endpoint, token);
+            throw invalid();
         }
     }
 
