@@ -32,13 +32,8 @@ public final class OcrRuntime implements AutoCloseable {
         String request = new JSONObject()
             .put("state_root", ResourcePacks.stateRoot(context.getFilesDir()).getAbsolutePath())
             .put("pack", ResourcePacks.OCR_MODULE).toString();
-        String raw;
-        try {
-            raw = CoreClientCalls.resourcePackVerify(context, request);
-            if (!CoreClientCalls.isEnvelope(raw)) raw = NativeClient.resourcePackVerify(request);
-        } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
-            raw = NativeClient.resourcePackVerify(request);
-        }
+        String raw = CoreClientCalls.resourcePackVerify(context, request);
+        if (!CoreClientCalls.isEnvelope(raw)) throw new IllegalStateException("ocr_module_unavailable");
         JSONObject response = new JSONObject(raw);
         if (!response.optBoolean("ok")) throw new IllegalStateException("ocr_module_unavailable");
         File apk = new File(response.getJSONObject("value").getString("path"), APK);
