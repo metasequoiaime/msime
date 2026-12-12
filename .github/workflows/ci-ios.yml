@@ -140,6 +140,9 @@ jobs:
             brew install cocoapods
           fi
           pod --version
+      # Depot runner 可能保留只有 rustc、没有 cargo 的半成品 pinned toolchain；先用仓库的重试安装入口补齐 cargo，再运行资源示例和 iOS 构建。
+      - name: Install pinned Rust toolchain
+        run: bash scripts/rustup-install.sh aarch64-apple-ios-sim
       - name: Test shared account transport and session lifecycle
         run: swift test --package-path shared/backend
       - name: Test standalone voice transport lifecycle
@@ -257,6 +260,9 @@ jobs:
             brew install cocoapods
           fi
           pod --version
+      # 与 arm64 主 job 一样显式安装 rust-toolchain.toml 及模拟器目标，避免 runner 的半成品 rustup 状态让词库打包在 cargo 之前失败。
+      - name: Install pinned Rust toolchain
+        run: bash scripts/rustup-install.sh aarch64-apple-ios-sim
       - name: Test shared account transport and session lifecycle
         run: swift test --package-path shared/backend
       - name: Validate keyboard configuration
