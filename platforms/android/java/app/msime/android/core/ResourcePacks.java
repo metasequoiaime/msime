@@ -229,8 +229,7 @@ public final class ResourcePacks {
                     });
                 directory = new File(value(raw).getJSONObject("value").getString("path"));
             } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
-                directory = new File(value(NativeClient.resourcePackInstall(request.toString(), progress))
-                    .getJSONObject("value").getString("path"));
+                throw new Failure("resource pack unavailable");
             } finally {
                 CORE_CALLS.remove(id, coreCall);
             }
