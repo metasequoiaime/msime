@@ -11,7 +11,7 @@ import org.json.JSONObject;
 /**
  * 词库快照激活队列的 Java 一侧（#8201 迁移计划 5d）：状态、排队和取消经 Go Core 的 {@code snapshot_queue} 处理，只有需要 Engine 准备与激活的 {@code process} 保留 Rust 宿主边界，在队列目录的 `state.lock` 上用 flock 互斥。这里只拼请求、读回答。
  *
- * <p>原来这里是 Java 自己的一份实现，状态写在 `state.bin`、用 Java 的文件锁（fcntl）加锁，与 Rust 的 flock 互相看不见，所以主进程（云同步、本地备份、Tauri 合包的插件、退出登录）和 `:ime`（空闲时激活）在同一组提交里一起改调 Rust。旧版本留下的 `state.bin` 由 Rust 就地转成 `state.json`（{@link #read}，主进程启动时先做一次；任何会改队列的操作持锁时也先做），排着的快照文件两边同名、原样留着。
+ * <p>原来这里是 Java 自己的一份实现，状态写在 `state.bin`、用 Java 的文件锁（fcntl）加锁，与 Rust 的 flock 互相看不见，所以主进程（云同步、本地备份、Tauri 合包的插件、退出登录）和 `:ime`（空闲时激活）在同一组提交里一起改调 Rust。旧版本留下的 `state.bin` 由 Go Core 就地转成 `state.json`（{@link #read}，主进程启动时先做一次；任何会改队列的操作持锁时也先做），排着的快照文件两边同名、原样留着。
  *
  * <p>不读会话，两个进程都能调；都会读写文件，放在工作线程上。
  */
@@ -44,12 +44,6 @@ public final class DictionarySnapshotQueue {
     /**
      * 读出队列状态 `{version, localVersion, request}`（形状同 Rust 的 `SnapshotQueueState`）。经 `import_android_v1`：还没转换的旧队列这一步顺带在锁里转成 `state.json`；已经转换过（目录里没有 `state.bin`）、或目录不存在时什么也不改，也不创建目录，而且不取 `state.lock`，不会排在 `:ime` 正持锁的激活后面。只读不会发布本机词库版本，`localVersion` 是键盘最后一次发布的。
      */
-    public static JSONObject read(Path directory) throws Failure {
-        Object state = importAndroidV1(directory).opt("state");
-        if (!(state instanceof JSONObject object)) throw new Failure("snapshot_unavailable");
-        return object;
-    }
-
     public static JSONObject read(Context context, Path directory) throws Failure {
         Object state = importAndroidV1(context, directory).opt("state");
         if (!(state instanceof JSONObject object)) throw new Failure("snapshot_unavailable");
@@ -57,10 +51,6 @@ public final class DictionarySnapshotQueue {
     }
 
     /** 旧版 Java 队列的 `state.bin` 就地转成 `state.json`：`{imported, state}`。幂等，主进程启动时调一次。 */
-    public static JSONObject importAndroidV1(Path directory) throws Failure {
-        return call(request("import_android_v1", directory));
-    }
-
     public static JSONObject importAndroidV1(Context context, Path directory) throws Failure {
         return call(context, request("import_android_v1", directory));
     }
@@ -76,21 +66,6 @@ public final class DictionarySnapshotQueue {
      * @param owner 请求的所有者：云同步是账号 id，本地备份是 {@link #LOCAL_RESTORE_OWNER}
      * @param keepLocalLearning 激活时把本机学到的东西并进新的一代（Rust 的 `keep_local_learning`）：云词库「应用到本机」为真，云端快照不带输入记录；本地备份恢复为假，备份自己带着输入记录
      */
-    public static JSONObject enqueue(Path directory, Path source, String owner, long cloudRevision,
-            String expectedLocalVersion, String fileSha256, boolean keepLocalLearning) throws Failure {
-        try {
-            return call(request("enqueue", directory)
-                .put("source", source.toAbsolutePath().toString())
-                .put("account_id", owner)
-                .put("cloud_revision", cloudRevision)
-                .put("expected_local_version", expectedLocalVersion)
-                .put("file_sha256", fileSha256)
-                .put("keep_local_learning", keepLocalLearning));
-        } catch (JSONException invalid) {
-            throw new Failure("snapshot_invalid");
-        }
-    }
-
     public static JSONObject enqueue(Context context, Path directory, Path source, String owner,
             long cloudRevision, String expectedLocalVersion, String fileSha256,
             boolean keepLocalLearning) throws Failure {
@@ -106,14 +81,6 @@ public final class DictionarySnapshotQueue {
     }
 
     /** 取消 `accountId` 还在排队或准备中的请求（退出登录、换账号），等正在持锁的激活做完。返回取消以后的状态。 */
-    public static JSONObject cancel(Path directory, String accountId) throws Failure {
-        try {
-            return call(request("cancel", directory).put("account_id", accountId));
-        } catch (JSONException invalid) {
-            throw new Failure("snapshot_invalid");
-        }
-    }
-
     public static JSONObject cancel(Context context, Path directory, String accountId) throws Failure {
         try {
             return call(context, request("cancel", directory).put("account_id", accountId));
@@ -127,19 +94,6 @@ public final class DictionarySnapshotQueue {
      *
      * @param accountId 当前账号；null 表示不知道（provider 不可达），属于账号的请求原样留到下次，本地备份的请求照样激活；空串表示没有登录，属于账号的请求取消
      */
-    public static JSONObject process(Path directory, Path stagingDirectory, String options, String accountId)
-            throws Failure {
-        try {
-            JSONObject request = request("process", directory)
-                .put("staging_root", stagingDirectory.toAbsolutePath().normalize().toString())
-                .put("options", new JSONObject(options));
-            if (accountId != null) request.put("account_id", accountId);
-            return call(request);
-        } catch (JSONException invalid) {
-            throw new Failure("snapshot_invalid");
-        }
-    }
-
     public static JSONObject process(Context context, Path directory, Path stagingDirectory,
             String options, String accountId) throws Failure {
         try {
@@ -175,8 +129,19 @@ public final class DictionarySnapshotQueue {
         }
     }
 
-    /** 信封 `{ok, value}` 或 `{ok:false, error}`；读不懂时按 snapshot_unavailable。 */
-    private static JSONObject call(JSONObject request) throws Failure {
+    private static JSONObject call(Context context, JSONObject request) throws Failure {
+        try {
+            String response = CoreClientCalls.snapshotQueue(context, request.toString());
+            if (CoreClientCalls.isEnvelope(response)) return parse(response);
+        } catch (java.io.IOException | RuntimeException | LinkageError ignored) {
+            // 只有 process 还需要 Rust Engine 的准备和激活能力。
+        }
+        if ("process".equals(request.optString("operation"))) return callEngine(request);
+        throw new Failure("snapshot_unavailable");
+    }
+
+    /** 只有快照激活需要 Engine 的原生能力，Core 不可用时保留这一条底层边界。 */
+    private static JSONObject callEngine(JSONObject request) throws Failure {
         final JSONObject root;
         try {
             root = new JSONObject(NativeClient.snapshotQueue(request.toString()));
@@ -187,17 +152,6 @@ public final class DictionarySnapshotQueue {
         JSONObject value = JsonPolicy.objectValue(root);
         if (value == null) throw new Failure("snapshot_unavailable");
         return value;
-    }
-
-    private static JSONObject call(Context context, JSONObject request) throws Failure {
-        try {
-            String response = CoreClientCalls.snapshotQueue(context, request.toString());
-            if (CoreClientCalls.isEnvelope(response)) return parse(response);
-        } catch (java.io.IOException | RuntimeException | LinkageError ignored) {
-            // 只有 process 还需要 Rust Engine 的准备和激活能力。
-        }
-        if ("process".equals(request.optString("operation"))) return call(request);
-        throw new Failure("snapshot_unavailable");
     }
 
     private static JSONObject parse(String response) throws Failure {
