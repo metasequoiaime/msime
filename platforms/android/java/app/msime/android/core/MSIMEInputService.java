@@ -1465,7 +1465,7 @@ public final class MSIMEInputService extends InputMethodService {
     }
 
     /**
-     * Queue one flush for {@code directory}; its result is ignored. A native library older than the flush operation answers with an error, and it wrote every commit already. When the queue is full the counts stay in the store, which writes them on the next commit after half a minute or before any other request for that directory.
+     * Queue one flush for {@code directory}; its result is ignored. Core 返回错误时，之前已经记录的计数仍由本地 store 按既有节奏写入。队列满时计数留在 store 中，半分钟后的下一次提交或该目录的其他请求会再次触发写入。
      */
     private void submitTypingStatisticsFlush(String directory) {
         final String request;
@@ -1478,8 +1478,7 @@ public final class MSIMEInputService extends InputMethodService {
         try {
             typingStatisticsWorker.execute(() -> {
                 try {
-                    String raw = CoreClientCalls.typingStatistics(this, request);
-                    if (!CoreClientCalls.isEnvelope(raw)) NativeClient.typingStatistics(request);
+                    CoreClientCalls.typingStatistics(this, request);
                 } catch (Exception | LinkageError ignored) {
                 }
             });
@@ -1496,7 +1495,9 @@ public final class MSIMEInputService extends InputMethodService {
             typingStatisticsWorker.execute(() -> {
                 try {
                     String raw = CoreClientCalls.typingStatistics(this, request);
-                    if (!CoreClientCalls.isEnvelope(raw)) raw = NativeClient.typingStatistics(request);
+                    if (!CoreClientCalls.isEnvelope(raw)) {
+                        raw = "{\"ok\":false,\"error\":{\"code\":\"typing_statistics_unavailable\"}}";
+                    }
                     JSONObject result = new JSONObject(raw);
                     if (!JsonPolicy.strictTrue(result.opt("ok"))) {
                         reportTypingStatisticsFailure(lifecycleGeneration);
@@ -1548,7 +1549,7 @@ public final class MSIMEInputService extends InputMethodService {
                         JSONObject envelope = new JSONObject(raw);
                         read = envelope.optBoolean("ok") && envelope.optBoolean("value");
                     } else {
-                        read = NativeClient.typingStatisticsEnabled(directory);
+                        read = false;
                     }
                 } catch (Exception | LinkageError error) {
                     read = false;
