@@ -1,12 +1,11 @@
 package app.msime.android.home;
 
 import android.content.Context;
-import app.msime.android.NativeClient;
 import app.msime.android.core.CoreClientCalls;
 import app.msime.android.policy.HostOptionsPolicy;
 import org.json.JSONObject;
 
-/** 原生设置只传递动作；版本、节流、下载与校验由共享 Rust 实现。 */
+/** 原生设置只传递动作；版本、节流、下载与校验由共享服务实现。 */
 final class DictionaryUpdates {
     private DictionaryUpdates() {}
 
@@ -18,13 +17,8 @@ final class DictionaryUpdates {
             if (enabled != null) action.put("enabled", enabled);
             String request = new JSONObject().put("options", new JSONObject(options))
                 .put("action", action).toString();
-            String raw;
-            try {
-                raw = CoreClientCalls.personalDictionaryRequest(context, request);
-                if (!CoreClientCalls.isEnvelope(raw)) raw = NativeClient.personalDictionaryRequest(request);
-            } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
-                raw = NativeClient.personalDictionaryRequest(request);
-            }
+            String raw = CoreClientCalls.personalDictionaryRequest(context, request);
+            if (!CoreClientCalls.isEnvelope(raw)) return null;
             JSONObject reply = new JSONObject(raw);
             return reply.optBoolean("ok") ? reply.optJSONObject("value") : null;
         } catch (Exception | LinkageError error) {
