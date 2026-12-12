@@ -174,8 +174,9 @@ public final class CandidateSkinResolver {
                 String response = CoreClientCalls.resolveTheme(context, request);
                 if (CoreClientCalls.isEnvelope(response)) return response;
             } catch (java.io.IOException | RuntimeException | LinkageError ignored) {
-                // Core 不可用时回退旧宿主。
+                // Core 不可用时由调用方沿用无结果路径。
             }
+            return "{\"ok\":false,\"error\":{\"code\":\"theme_unavailable\"}}";
         }
         return NativeClient.resolveTheme(request);
     }

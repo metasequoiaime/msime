@@ -4567,18 +4567,18 @@ public final class MSIMEInputService extends InputMethodService {
     private String resolveTheme(String request) {
         try {
             String raw = CoreClientCalls.resolveTheme(this, request);
-            return CoreClientCalls.isEnvelope(raw) ? raw : NativeClient.resolveTheme(request);
+            return CoreClientCalls.isEnvelope(raw) ? raw : "{\"ok\":false,\"error\":{\"code\":\"theme_unavailable\"}}";
         } catch (Exception | LinkageError error) {
-            return NativeClient.resolveTheme(request);
+            return "{\"ok\":false,\"error\":{\"code\":\"theme_unavailable\"}}";
         }
     }
 
     private String themeCatalogRequest() {
         try {
             String raw = CoreClientCalls.themeCatalog(this);
-            return CoreClientCalls.isEnvelope(raw) ? raw : NativeClient.themeCatalog();
+            return CoreClientCalls.isEnvelope(raw) ? raw : "{\"ok\":false,\"error\":{\"code\":\"theme_unavailable\"}}";
         } catch (Exception | LinkageError error) {
-            return NativeClient.themeCatalog();
+            return "{\"ok\":false,\"error\":{\"code\":\"theme_unavailable\"}}";
         }
     }
 

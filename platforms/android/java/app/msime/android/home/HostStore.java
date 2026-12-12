@@ -142,7 +142,7 @@ public final class HostStore {
         return themes(catalog);
     }
 
-    /** 设置页带 Context 的主题目录查询优先走 Go Core，无上下文的预览与 JVM 入口继续使用旧宿主。 */
+    /** 设置页带 Context 的主题目录查询只接受 Go Core 的结果，无上下文入口保留给旧宿主预览。 */
     public static JSONArray themeCatalog(Context context) {
         JSONObject catalog;
         try {
