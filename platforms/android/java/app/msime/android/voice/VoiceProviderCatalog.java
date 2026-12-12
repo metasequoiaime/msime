@@ -38,7 +38,7 @@ public final class VoiceProviderCatalog {
     public static VoiceProviderCatalog read(Context context) {
         try {
             String raw = CoreClientCalls.voiceProviderCatalog(context);
-            if (!CoreClientCalls.isEnvelope(raw)) raw = NativeClient.voiceProviderCatalog();
+            if (!CoreClientCalls.isEnvelope(raw)) return unavailable();
             return parse(raw);
         } catch (Exception | LinkageError error) {
             return unavailable();
