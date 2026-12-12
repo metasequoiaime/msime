@@ -198,8 +198,7 @@ final class InputSessionTransport implements AutoCloseable {
 
     String glide(String request) {
         if (core == null) return NativeClient.glide(session, request);
-        String result = call(() -> core.glide(session, request));
-        return result.startsWith("{\"ok\":false") ? NativeClient.glide(session, request) : result;
+        return call(() -> core.glide(session, request));
     }
 
     String smartPunctuationArm(String request) {
