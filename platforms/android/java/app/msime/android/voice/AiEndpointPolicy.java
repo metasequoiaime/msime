@@ -133,9 +133,9 @@ public final class AiEndpointPolicy {
             String raw = CoreClientCalls.aiEndpointCheck(context, value);
             if (CoreClientCalls.isEnvelope(raw)) return Native.parse(raw);
         } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
-            // Core 不可用时回退旧 JNI 校验。
+            // Core 不可用时按不合规处理，避免在带 Context 的真实路径回退 JNI Rust。
         }
-        return Native.check(value);
+        return Verdict.INVALID;
     }
 
     /** Rust 已放行的地址构造成 {@link URI}。java.net.URI 认不出主机时（国际化域名会被当成 registry authority，主机为 null），把 `://` 之后到第一个 `/` 或 `?` 为止的主机部分换成 Rust 来源键里的主机和端口（默认端口不写）；Rust 已拒收用户名、密码、片段和反斜杠，这一段只会是主机和端口。仍然构造不出时为 null。 */
