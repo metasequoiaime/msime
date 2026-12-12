@@ -18,7 +18,7 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-/** 离线时钟的原生面板；规则和落盘由共享 Rust 持有，宿主只管理视图和回调代次。 */
+/** 离线时钟的原生面板；规则和落盘由共享服务持有，宿主只管理视图和回调代次。 */
 final class ImeWorldClock {
     private final MSIMEInputService s;
     private boolean active;
@@ -113,17 +113,14 @@ final class ImeWorldClock {
                 Object value = null;
                 String failure = "";
                 try {
-                    String raw;
-                    try {
-                        raw = CoreClientCalls.worldClock(s, request.toString());
-                        if (!CoreClientCalls.isEnvelope(raw)) raw = NativeClient.worldClock(request.toString());
-                    } catch (Exception | LinkageError coreUnavailable) {
-                        raw = NativeClient.worldClock(request.toString());
-                    }
+                    String raw = CoreClientCalls.worldClock(s, request.toString());
+                    if (!CoreClientCalls.isEnvelope(raw)) throw new JSONException("world clock core unavailable");
                     JSONObject response = new JSONObject(raw);
                     if (response.optBoolean("ok")) value = response.get("value");
                     else failure = response.optString("error", "world_clock_io");
-                } catch (JSONException | RuntimeException | LinkageError unavailable) { failure = "world_clock_io"; }
+                } catch (java.io.IOException | JSONException | RuntimeException | LinkageError unavailable) {
+                    failure = "world_clock_io";
+                }
                 final Object result = value;
                 final String reason = failure;
                 s.main.post(() -> {
