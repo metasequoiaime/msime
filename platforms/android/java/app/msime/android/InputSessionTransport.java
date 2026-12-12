@@ -155,11 +155,9 @@ final class InputSessionTransport implements AutoCloseable {
         try {
             String request = new JSONObject().put("prefix", prefix)
                 .put("limit", 2).put("correction", true).put("completions", false).toString();
-            String result = call(() -> core.englishCorrections(request, resources));
-            return result.startsWith("{\"ok\":false")
-                ? NativeClient.englishCorrections(prefix, resources) : result;
-        } catch (JSONException | RuntimeException error) {
-            return NativeClient.englishCorrections(prefix, resources);
+            return call(() -> core.englishCorrections(request, resources));
+        } catch (JSONException error) {
+            return unsupported();
         }
     }
 
