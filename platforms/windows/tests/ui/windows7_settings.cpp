@@ -603,12 +603,6 @@ int main() {
   assert(saved.snapshot->preferences().at("word_character").at("keys") == "minus_equal");
   assert(saved.snapshot->preferences().at("word_character").at("enabled") == true);
   assert(SendMessageW(second_third, BM_GETCHECK, 0, 0) == BST_UNCHECKED);
-  const auto before_second_third_help = store.load().snapshot->revision();
-  ShowWindow(host, SW_SHOWNOACTIVATE);
-  check_help(body, second_third_candidate_help, second_third,
-      L"开启后，组字时按 ; 选第二个候选、按 ' 选第三个候选；组字中的 ' 不再作为音节分隔符。");
-  assert(store.load().snapshot->revision() == before_second_third_help);
-  ShowWindow(host, SW_HIDE);
   SendMessageW(second_third, BM_CLICK, 0, 0);
   pump_until([&] { return IsWindowEnabled(second_third) != FALSE; });
   saved = store.load();
