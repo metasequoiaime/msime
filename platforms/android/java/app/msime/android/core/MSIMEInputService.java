@@ -3478,7 +3478,7 @@ public final class MSIMEInputService extends InputMethodService {
         if (preferences == null) return CandidateTranslationRoute.NONE;
         JSONObject aliyun = preferences.optJSONObject("aliyun_translation");
         if (AliyunTranslationPolicy.enabled(aliyun))
-            return AliyunTranslationPolicy.route(preferences.optBoolean("candidate_translations", true), aliyun);
+            return AliyunTranslationPolicy.route(context, preferences.optBoolean("candidate_translations", true), aliyun);
         JSONObject niutrans = preferences.optJSONObject("niutrans");
         JSONObject custom = preferences.optJSONObject("custom_translation");
         JSONObject tencent = preferences.optJSONObject("tencent_tmt");
