@@ -185,9 +185,7 @@ final class InputSessionTransport implements AutoCloseable {
                 request = new JSONObject(request).put("state_root", stateRoot).toString();
             }
             String query = request;
-            String result = call(() -> core.candidateGloss(query, resources));
-            return result.startsWith("{\"ok\":false")
-                ? NativeClient.candidateGlosses(query, resources) : result;
+            return call(() -> core.candidateGloss(query, resources));
         } catch (JSONException | RuntimeException error) {
             return unsupported();
         }
