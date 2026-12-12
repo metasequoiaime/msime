@@ -497,7 +497,7 @@ func TestGeneratedTableKeepsMobileRustExceptPlatformMigrations(t *testing.T) {
 			continue
 		}
 		if name == "personal_dictionary_request" {
-			if rt.On("ios") != Go || rt.On("android") != Rust {
+			if rt.On("ios") != Go || rt.On("android") != Go {
 				t.Errorf("%s has unexpected personal dictionary routes", name)
 			}
 			continue

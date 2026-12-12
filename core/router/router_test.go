@@ -313,6 +313,10 @@ func TestGeneratedTableRoutesOnlyFirstPureMethodsToGo(t *testing.T) {
 			if rt.State != Go || len(rt.GOOS) != 4 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "ios" {
 				t.Errorf("%s route = %+v", name, rt)
 			}
+		} else if phase2AndroidPersonalDictionaryRequestGoMethods[name] {
+			if rt.State != Go || len(rt.GOOS) != 5 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "android" || rt.GOOS[4] != "ios" {
+				t.Errorf("%s route = %+v", name, rt)
+			}
 		} else if phase2IOSPersonalDictionaryRequestGoMethods[name] {
 			if rt.State != Go || len(rt.GOOS) != 4 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "ios" {
 				t.Errorf("%s route = %+v", name, rt)
@@ -640,6 +644,11 @@ func TestGeneratedTableRoutesOnlyFirstPureMethodsToGo(t *testing.T) {
 	for name := range phase2IOSPersonalDictionaryRequestGoMethods {
 		if _, ok := g[name]; !ok {
 			t.Errorf("missing iOS personal dictionary Go route %s", name)
+		}
+	}
+	for name := range phase2AndroidPersonalDictionaryRequestGoMethods {
+		if _, ok := g[name]; !ok {
+			t.Errorf("missing Android personal dictionary Go route %s", name)
 		}
 	}
 	for name := range phase2IOSPersonalDictionarySyncGoMethods {
@@ -1070,6 +1079,8 @@ var phase2IOSDictionaryValidateGoMethods = map[string]bool{"dictionary_validate"
 
 var phase2IOSPersonalDictionaryRequestGoMethods = map[string]bool{"personal_dictionary_request": true}
 
+var phase2AndroidPersonalDictionaryRequestGoMethods = map[string]bool{"personal_dictionary_request": true}
+
 var phase2IOSPersonalDictionarySyncGoMethods = map[string]bool{"personal_dictionary_sync": true}
 
 var phase2AndroidPersonalDictionarySyncGoMethods = map[string]bool{"personal_dictionary_sync": true}
@@ -1448,6 +1459,11 @@ func phase2FirstRustFixtureNew(fallback Fallback, opts Options) (*Router, error)
 		}
 	}
 	for name := range phase2IOSPersonalDictionaryRequestGoMethods {
+		if _, ok := generated[name]; ok {
+			routes[name] = Rust
+		}
+	}
+	for name := range phase2AndroidPersonalDictionaryRequestGoMethods {
 		if _, ok := generated[name]; ok {
 			routes[name] = Rust
 		}

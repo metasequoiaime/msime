@@ -8,7 +8,7 @@ Android 的输入法启动同步已经通过 `CoreClientCalls.personalDictionary
 
 ## Decision
 
-Android 的 `personal_dictionary_sync` 默认由 Go Core 处理。Go 使用 Android 进程唯一的 Engine 和维护租约刷新 `PersonalDictionaryStore`，处理空队列刷新以及带待应用请求的批次同步。Java 继续负责启动时机、空闲重试和提示，`MSIME_CORE_ROUTE=personal_dictionary_sync=rust` 保留为逐方法回退。移动个人词库请求 `personal_dictionary_request` 仍保持既有 Android Rust 边界，本片不扩大到另一个入口。
+Android 的 `personal_dictionary_sync` 默认由 Go Core 处理。Go 使用 Android 进程唯一的 Engine 和维护租约刷新 `PersonalDictionaryStore`，处理空队列刷新以及带待应用请求的批次同步。Java 继续负责启动时机、空闲重试和提示，`MSIME_CORE_ROUTE=personal_dictionary_sync=rust` 保留为逐方法回退。移动个人词库请求后来由[Android 个人词库请求改走 Go Core](../architecture/2026-12-13-android-personal-dictionary-request-go-route.md)单独切换，本片只记录同步入口。
 
 这项决定收窄并取代[个人词库同步 Go 边界](2026-11-21-personal-dictionary-sync-go-boundary.md)中“Android 专用调用继续由 Rust 负责”的事实。原决定建立时 Android Go Core 尚未注入 Engine 与维护租约，当前宿主接线已经补齐，因此不再保留该平台差异。
 

@@ -16,7 +16,7 @@ Android 词库集合页的个人词条队列已经调用 Go Core 的 `personal_d
 
 ## Consequences
 
-Android 个人词条队列的业务来源固定为 Go Core。Core 不可用时不会写入旧 Rust 队列，调用方沿用既有失败提示，用户可以稍后重试。词库集合同步和汉字导入的现有兼容入口保持不变。
+Android 个人词条队列的业务来源固定为 Go Core。Core 不可用时不会写入旧 Rust 队列，调用方沿用既有失败提示，用户可以稍后重试。随后 Android 的完整 `personal_dictionary_request` 路由也由[Android 个人词库请求改走 Go Core](../architecture/2026-12-13-android-personal-dictionary-request-go-route.md)补齐，移动端 reset 的不可用边界保持不变。词库集合同步和汉字导入的现有兼容入口保持不变。
 
 ## Verification
 

@@ -86,6 +86,8 @@ type Deps struct {
 	PersonalDictionaryRequestEngine PersonalDictionaryRequestEngine
 	// PersonalDictionarySyncEngine 提供移动宿主的个人词库队列同步 ABI。
 	PersonalDictionarySyncEngine PersonalDictionarySyncEngine
+	// MobilePersonalDictionary 标记移动宿主的个人词库请求边界。
+	MobilePersonalDictionary bool
 	// Rust calls the Rust core directly, past routing and post hooks (router.Options.RegisterWithRust). RouterOptions sets it before Register runs; it is nil when Register is called without a Rust core.
 	Rust router.Caller
 	// HostParams returns the params of the last successful Init; Params when nil.

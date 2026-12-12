@@ -377,7 +377,7 @@ func personalDictionaryRequestCall(r *Request, d *Deps) []byte {
 		}
 		return personalDictionaryNativeRequest(r, d)
 	}
-	if operation.Operation == "reset" && d.PersonalDictionaryRequestEngine != nil && request.Options.PreferencesDirectory != "" && pathtrust.IsAbs(request.Options.PreferencesDirectory) {
+	if operation.Operation == "reset" && (d.MobilePersonalDictionary || d.PersonalDictionaryRequestEngine != nil) && request.Options.PreferencesDirectory != "" && pathtrust.IsAbs(request.Options.PreferencesDirectory) {
 		return Err("learned-data reset is unavailable on mobile", nil)
 	}
 	if (operation.Operation == "import_personal" || operation.Operation == "queue_edit" || operation.Operation == "edit" || operation.Operation == "import") && (request.Options.PreferencesDirectory == "" || !pathtrust.IsAbs(request.Options.PreferencesDirectory)) {

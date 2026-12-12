@@ -66,7 +66,7 @@ func start(raw []byte) (map[string]any, error) {
 	if serviceState.service != nil {
 		return nil, errors.New("Android core is already started")
 	}
-	deps := &svc.Deps{}
+	deps := &svc.Deps{MobilePersonalDictionary: true}
 	registry, err := configureAndroidEngine(deps, request.Engine)
 	if err != nil {
 		return nil, err

@@ -153,7 +153,7 @@
     "parse_niutrans_translation_response": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios", "ohos"]},
     "parse_surface_route": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios", "ohos"]},
     "parse_tencent_translation_response": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios", "ohos"]},
-    "personal_dictionary_request": {"state": "go", "goos": ["darwin", "linux", "windows", "ios"]},
+    "personal_dictionary_request": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios"]},
     "personal_dictionary_sync": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios"]},
     "personal_wordbook_add": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios"]},
     "personal_wordbook_drain": {"state": "go", "goos": ["android"]},
