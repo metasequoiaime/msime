@@ -67,7 +67,7 @@ public final class RustCloudSync {
                 }
             }
             try {
-                migrated = importLegacy(SyncSignals.stateDirectory(application),
+                migrated = importLegacy(application, SyncSignals.stateDirectory(application),
                     preferences(application, SyncSwitch.STORE), preferences(application, LEGACY_STATUS), queue);
             } catch (IOException unavailable) {
                 // 拿不到私有目录时下次再试。
@@ -80,12 +80,12 @@ public final class RustCloudSync {
      *
      * @param queue 词库快照激活队列的目录：队列里还有这个账号没应用的快照时，Rust 把它记成等激活的快照，第一轮不整份上传
      */
-    static boolean importLegacy(String stateDirectory, JSONObject sync, JSONObject status, Path queue) {
+    static boolean importLegacy(Context context, String stateDirectory, JSONObject sync, JSONObject status, Path queue) {
         try {
             JSONObject action = new JSONObject().put("operation", "import_legacy")
                 .put("android", new JSONObject().put("sync_v1", sync).put("cloud_sync_status", status));
             JSONObject extra = new JSONObject().put("snapshot_queue_directory", queue.toString());
-            return SyncSignals.call(stateDirectory, action, extra) != null;
+            return SyncSignals.call(context, stateDirectory, action, extra) != null;
         } catch (JSONException unavailable) {
             return false;
         }

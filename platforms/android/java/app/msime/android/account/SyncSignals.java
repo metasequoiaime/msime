@@ -47,10 +47,11 @@ public final class SyncSignals {
         }
     }
 
-    /** {@link #markDirty(Context, String)} 在给定的状态目录上做；设备冒烟用它对着临时目录核对。 */
-    static boolean markDirty(String stateDirectory, String section) {
+    /** {@link #markDirty(Context, String)} 在给定的状态目录上做；设备冒烟用它经 Go Core 核对临时目录。 */
+    static boolean markDirty(Context context, String stateDirectory, String section) {
         try {
-            JSONObject value = call(stateDirectory, new JSONObject().put("operation", "mark_dirty").put("section", section), null);
+            JSONObject value = call(context, stateDirectory,
+                new JSONObject().put("operation", "mark_dirty").put("section", section), null);
             return value != null && JsonPolicy.strictTrue(value.opt("marked"));
         } catch (JSONException unavailable) {
             return false;
@@ -87,10 +88,10 @@ public final class SyncSignals {
         }
     }
 
-    /** {@link #enabled(Context)} 在给定的状态目录上做。 */
-    static boolean enabled(String stateDirectory) {
+    /** {@link #enabled(Context)} 在给定的状态目录上做；设备冒烟用它经 Go Core 核对临时目录。 */
+    static boolean enabled(Context context, String stateDirectory) {
         try {
-            JSONObject value = call(stateDirectory, new JSONObject().put("operation", "peek"), null);
+            JSONObject value = call(context, stateDirectory, new JSONObject().put("operation", "peek"), null);
             return value != null && JsonPolicy.strictTrue(value.opt("enabled"));
         } catch (JSONException unavailable) {
             return false;
@@ -127,26 +128,18 @@ public final class SyncSignals {
      *
      * @param extra 请求里另外要带的字段（`import_legacy` 和 `dictionary_reset` 的 `snapshot_queue_directory`），没有时为 null
      */
-    static JSONObject call(String stateDirectory, JSONObject action, JSONObject extra) throws JSONException {
-        return call(null, stateDirectory, action, extra);
-    }
-
-    private static JSONObject call(Context context, String stateDirectory, JSONObject action, JSONObject extra)
+    static JSONObject call(Context context, String stateDirectory, JSONObject action, JSONObject extra)
             throws JSONException {
         JSONObject request = extra == null ? new JSONObject() : new JSONObject(extra.toString());
         request.put("state_directory", stateDirectory).put("action", action);
         final JSONObject root;
         try {
             String raw;
-            if (context == null) {
-                raw = NativeClient.cloudSync(request.toString());
-            } else {
-                try {
-                    raw = CoreClientCalls.cloudSync(context, request.toString());
-                    if (!CoreClientCalls.isEnvelope(raw)) return null;
-                } catch (IOException | RuntimeException | LinkageError unavailable) {
-                    return null;
-                }
+            try {
+                raw = CoreClientCalls.cloudSync(context, request.toString());
+                if (!CoreClientCalls.isEnvelope(raw)) return null;
+            } catch (IOException | RuntimeException | LinkageError unavailable) {
+                return null;
             }
             root = new JSONObject(raw);
         } catch (JSONException | RuntimeException | LinkageError malformed) {

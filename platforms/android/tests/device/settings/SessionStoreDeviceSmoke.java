@@ -244,14 +244,14 @@ public final class SessionStoreDeviceSmoke extends Instrumentation {
         Class<?> queueType = loader.loadClass("app.msime.android.DictionarySnapshotQueue");
         Method preferences = sync.getDeclaredMethod("preferences", Map.class);
         preferences.setAccessible(true);
-        Method importLegacy = sync.getDeclaredMethod("importLegacy", String.class, JSONObject.class, JSONObject.class,
+        Method importLegacy = sync.getDeclaredMethod("importLegacy", android.content.Context.class, String.class, JSONObject.class, JSONObject.class,
             java.nio.file.Path.class);
         importLegacy.setAccessible(true);
-        Method markDirty = signals.getDeclaredMethod("markDirty", String.class, String.class);
+        Method markDirty = signals.getDeclaredMethod("markDirty", android.content.Context.class, String.class, String.class);
         markDirty.setAccessible(true);
-        Method enabled = signals.getDeclaredMethod("enabled", String.class);
+        Method enabled = signals.getDeclaredMethod("enabled", android.content.Context.class, String.class);
         enabled.setAccessible(true);
-        Method peek = signals.getDeclaredMethod("call", String.class, JSONObject.class, JSONObject.class);
+        Method peek = signals.getDeclaredMethod("call", android.content.Context.class, String.class, JSONObject.class, JSONObject.class);
         peek.setAccessible(true);
         Method importV1 = queueType.getMethod("importAndroidV1", java.nio.file.Path.class);
         Method read = queueType.getMethod("read", java.nio.file.Path.class);
@@ -289,16 +289,16 @@ public final class SessionStoreDeviceSmoke extends Instrumentation {
                 legacyStateBin(local, id, account, local, sha256(snapshot), 7));
 
             File fresh = new File(root, "fresh");
-            check(!(Boolean) enabled.invoke(null, fresh.getAbsolutePath()), "a fresh state reads as off");
-            check(!(Boolean) markDirty.invoke(null, fresh.getAbsolutePath(), "phrases"), "nothing is marked while off");
+            check(!(Boolean) enabled.invoke(null, target, fresh.getAbsolutePath()), "a fresh state reads as off");
+            check(!(Boolean) markDirty.invoke(null, target, fresh.getAbsolutePath(), "phrases"), "nothing is marked while off");
 
             // 与产品启动时的顺序相同：先转换旧队列，再导入旧同步进度。
             JSONObject converted = (JSONObject) importV1.invoke(null, queue.toPath());
             check(converted.getBoolean("imported"), "convert the old queue first: " + converted);
             File state = new File(root, "state");
-            check((Boolean) importLegacy.invoke(null, state.getAbsolutePath(), syncV1, statusV1, queue.toPath()),
+            check((Boolean) importLegacy.invoke(null, target, state.getAbsolutePath(), syncV1, statusV1, queue.toPath()),
                 "import_legacy did not answer");
-            JSONObject imported = ((JSONObject) peek.invoke(null, state.getAbsolutePath(),
+            JSONObject imported = ((JSONObject) peek.invoke(null, target, state.getAbsolutePath(),
                 new JSONObject().put("operation", "peek"), null));
             check(imported.getBoolean("enabled") && account.equals(imported.getString("account_id")),
                 "the old switch and account were not imported: " + imported);
@@ -308,9 +308,9 @@ public final class SessionStoreDeviceSmoke extends Instrumentation {
             check(sections.getJSONObject("dictionary").getInt("cursor") == 7,
                 "a dictionary cursor with a queued snapshot for the account is kept: " + sections);
             check(imported.getInt("unheld_phrases") == 1, "unheld phrases: " + imported);
-            check((Boolean) enabled.invoke(null, state.getAbsolutePath()), "peek reads the imported switch");
-            check((Boolean) markDirty.invoke(null, state.getAbsolutePath(), "phrases"), "a local edit is marked");
-            check(((JSONObject) peek.invoke(null, state.getAbsolutePath(), new JSONObject().put("operation", "peek"), null))
+            check((Boolean) enabled.invoke(null, target, state.getAbsolutePath()), "peek reads the imported switch");
+            check((Boolean) markDirty.invoke(null, target, state.getAbsolutePath(), "phrases"), "a local edit is marked");
+            check(((JSONObject) peek.invoke(null, target, state.getAbsolutePath(), new JSONObject().put("operation", "peek"), null))
                 .getJSONObject("sections").getJSONObject("phrases").getBoolean("dirty"), "the phrases mark is in Rust's state");
 
             // 读不懂的旧队列：词库游标不导入，第一轮按首次同步处理。
@@ -318,9 +318,9 @@ public final class SessionStoreDeviceSmoke extends Instrumentation {
             check(broken.mkdirs(), "broken queue directory");
             java.nio.file.Files.write(new File(broken, "state.bin").toPath(), new byte[] {1, 2, 3});
             File other = new File(root, "other-state");
-            check((Boolean) importLegacy.invoke(null, other.getAbsolutePath(), syncV1, statusV1, broken.toPath()),
+            check((Boolean) importLegacy.invoke(null, target, other.getAbsolutePath(), syncV1, statusV1, broken.toPath()),
                 "import_legacy did not answer for an unreadable queue");
-            JSONObject unknown = (JSONObject) peek.invoke(null, other.getAbsolutePath(),
+            JSONObject unknown = (JSONObject) peek.invoke(null, target, other.getAbsolutePath(),
                 new JSONObject().put("operation", "peek"), null);
             check(unknown.getJSONObject("sections").getJSONObject("dictionary").isNull("cursor")
                 && unknown.getJSONObject("sections").getJSONObject("settings").getInt("cursor") == 3,

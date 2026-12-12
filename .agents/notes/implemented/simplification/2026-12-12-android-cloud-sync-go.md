@@ -10,6 +10,8 @@ Android 无会话同步信号和带会话同步任务都已经有 Go Core 的 `c
 
 带 `Context` 的两类云同步调用只接受 Go Core 的完整信封。同步信号失败返回既有 `null`，带会话任务失败抛出 `cloud_sync_unavailable`。无上下文兼容路径保持不变。
 
+设备迁移辅助随后已改为带 `Context` 的 Go Core 路径，见[Android 云同步迁移辅助移除无上下文 JNI 入口](2026-12-12-android-cloud-sync-no-jni-entry.md)。
+
 ## Alternatives considered
 
 保留回退会让同步状态文件和账号会话在两个 owner 之间切换，可能重复提交或丢失进度。把同步状态机迁到 Java 超出本片，因此只收口路由边界。
