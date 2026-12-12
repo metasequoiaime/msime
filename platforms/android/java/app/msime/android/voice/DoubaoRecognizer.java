@@ -435,9 +435,9 @@ public final class DoubaoRecognizer {
                 String response = CoreClientCalls.voiceWebSocketEndpoint(context, endpoint);
                 if (CoreClientCalls.isEnvelope(response)) return response;
             } catch (IOException | RuntimeException | LinkageError ignored) {
-                // Core 不可用时交给旧宿主解析。
+                // Core 不可用时沿用无效 endpoint 处理。
             }
-            return NativeClient.voiceWebSocketEndpoint(endpoint);
+            return "{\"ok\":false,\"error\":{\"code\":\"voice_endpoint_unavailable\"}}";
         }
 
         private static boolean validField(String value, int maximumBytes) {
