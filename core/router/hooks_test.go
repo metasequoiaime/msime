@@ -718,13 +718,13 @@ func TestGeneratedTableKeepsMobileRustExceptPlatformMigrations(t *testing.T) {
 			}
 			continue
 		}
-		if name == "test_api_credential" || name == "providers.test_api_credential" || name == "test_voice_credential" {
+		if name == "providers.test_api_credential" {
 			if rt.On("ios") != Go || rt.On("android") != Rust || rt.On("darwin") != Go || rt.On("windows") != Go {
 				t.Errorf("%s has unexpected iOS desktop-provider routes", name)
 			}
 			continue
 		}
-		if name == "ai_models" || name == "ai_test" || name == "providers.ai_test" || name == "providers.ai_models" || name == "account_chat_cancel" || name == "account_chat_stream" {
+		if name == "ai_models" || name == "ai_test" || name == "providers.ai_test" || name == "providers.ai_models" || name == "test_api_credential" || name == "test_voice_credential" || name == "account_chat_cancel" || name == "account_chat_stream" {
 			if rt.On("ios") != Go || rt.On("android") != Go || rt.On("darwin") != Go || rt.On("windows") != Go {
 				t.Errorf("%s has unexpected mobile provider routes", name)
 			}

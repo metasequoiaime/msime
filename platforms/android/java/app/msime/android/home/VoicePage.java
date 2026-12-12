@@ -695,7 +695,7 @@ public final class VoicePage extends ReloadingDetailPage {
         group.button("测试连接", null, "测试", () -> {
             MsToast.show(requireContext(), "正在测试…");
             if (!testing.add(service)) return;
-            HostTask.runNetwork(this, context -> ServiceCredentialTest.voice(HostStore.directory(context), service), result -> {
+            HostTask.runNetwork(this, context -> ServiceCredentialTest.voice(context, HostStore.directory(context), service), result -> {
                 testing.remove(service);
                 if (!isAdded()) return;
                 MessageDialog.show(requireContext(), VoicePolishSettingsPolicy.testTitle(result.ok()), result.message());

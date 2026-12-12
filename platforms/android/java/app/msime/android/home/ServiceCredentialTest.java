@@ -1,8 +1,8 @@
 package app.msime.android.home;
 
-import androidx.annotation.Nullable;
+import android.content.Context;
 import app.msime.android.JsonPolicy;
-import app.msime.android.NativeClient;
+import app.msime.android.core.CoreClientCalls;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -14,29 +14,29 @@ final class ServiceCredentialTest {
 
     private ServiceCredentialTest() {}
 
-    static Result voice(String preferencesDirectory, String service) {
+    static Result voice(Context context, String preferencesDirectory, String service) {
         try {
             JSONObject request = new JSONObject()
                 .put("preferences_directory", preferencesDirectory)
                 .put("service", service);
-            JSONObject value = new JSONObject(NativeClient.testVoiceCredential(request.toString()))
+            JSONObject value = new JSONObject(CoreClientCalls.testVoiceCredential(context, request.toString()))
                 .optJSONObject("value");
             if (value == null) return failed();
             return new Result(value.optBoolean("ok", false), value.optString("message", ""));
-        } catch (JSONException | RuntimeException | LinkageError error) {
+        } catch (JSONException | java.io.IOException | RuntimeException | LinkageError error) {
             return failed();
         }
     }
 
-    static Result api(String service, JSONObject config) {
+    static Result api(Context context, String service, JSONObject config) {
         try {
             JSONObject request = new JSONObject().put("service", service).put("config", config);
-            JSONObject root = new JSONObject(NativeClient.testApiCredential(request.toString()));
+            JSONObject root = new JSONObject(CoreClientCalls.testApiCredential(context, request.toString()));
             JSONObject value = JsonPolicy.objectValue(root);
             if (value == null) return failed();
             return new Result(JsonPolicy.strictBoolean(value.opt("ok"), false),
                 JsonPolicy.strictStringOrEmpty(value.opt("message")));
-        } catch (JSONException | RuntimeException | LinkageError error) {
+        } catch (JSONException | java.io.IOException | RuntimeException | LinkageError error) {
             return failed();
         }
     }

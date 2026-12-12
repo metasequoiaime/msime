@@ -258,6 +258,14 @@ public final class CoreClientCalls {
         return call(context, "ai_models", request == null ? "null" : request);
     }
 
+    public static String testVoiceCredential(Context context, String request) throws IOException {
+        return call(context, "test_voice_credential", request == null ? "null" : request);
+    }
+
+    public static String testApiCredential(Context context, String request) throws IOException {
+        return call(context, "test_api_credential", request == null ? "null" : request);
+    }
+
     public static String cloudClipboardWebDavProbe(Context context, String request) throws IOException {
         return call(context, "cloud_clipboard_webdav_probe", request == null ? "null" : request);
     }

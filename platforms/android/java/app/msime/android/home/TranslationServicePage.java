@@ -242,7 +242,7 @@ public final class TranslationServicePage extends ReloadingDetailPage {
             testing = true;
             MsToast.show(requireContext(), "正在测试…");
             JSONObject config = testConfig(selected, niutrans, custom, tencent, aliyun);
-            HostTask.runNetwork(this, context -> ServiceCredentialTest.api(selected.testService(), config), result -> {
+            HostTask.runNetwork(this, context -> ServiceCredentialTest.api(context, selected.testService(), config), result -> {
                 testing = false;
                 if (!isAdded()) return;
                 MessageDialog.show(requireContext(), result.ok() ? "测试成功" : "测试未通过", result.message());
