@@ -85,7 +85,7 @@ public final class AccountStore {
     }
 
     /**
-     * 本宿主自报的 User-Agent，由 Rust 拼装和清洗：`msime-android/<versionName> (<Build.MODEL>; Android <RELEASE>; edition=<id>)`。服务端在「我的设备」里按登录时的它显示这台设备。拼不出时为 null，请求以 MSIME/Android 发出。
+     * 本宿主自报的 User-Agent，由 Go Core 拼装和清洗：`msime-android/<versionName> (<Build.MODEL>; Android <RELEASE>; edition=<id>)`。服务端在「我的设备」里按登录时的它显示这台设备。拼不出时为 null，请求以 MSIME/Android 发出。
      */
     static String clientAgent(Context context) {
         try {
@@ -94,16 +94,11 @@ public final class AccountStore {
                 .put("device", Build.MODEL == null ? "" : Build.MODEL)
                 .put("system", "Android " + (Build.VERSION.RELEASE == null ? "" : Build.VERSION.RELEASE))
                 .put("edition", AppEdition.current().id());
-            String raw;
-            try {
-                raw = CoreClientCalls.clientAgent(application, request.toString());
-                if (!CoreClientCalls.isEnvelope(raw)) raw = NativeClient.clientAgent(request.toString());
-            } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
-                raw = NativeClient.clientAgent(request.toString());
-            }
+            String raw = CoreClientCalls.clientAgent(context, request.toString());
+            if (!CoreClientCalls.isEnvelope(raw)) return null;
             Object agent = value(raw);
             return agent instanceof String text && !text.isEmpty() ? text : null;
-        } catch (Failure | JSONException | RuntimeException error) {
+        } catch (Failure | JSONException | java.io.IOException | RuntimeException | LinkageError error) {
             return null;
         }
     }

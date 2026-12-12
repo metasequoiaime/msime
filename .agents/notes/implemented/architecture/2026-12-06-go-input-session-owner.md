@@ -124,7 +124,7 @@ Android 旧键位设置迁移在读取共享偏好修订号时复用 `load_prefe
 
 社区目录、插件下载和举报等 `community` 操作在 Android 主进程带 `Context` 的路径上优先经 Go Core，账号会话和匿名重试逻辑仍由 `RustAccount` 维护，Core 连接失败时回退 JNI。
 
-账号客户端标识和昵称规范化分别复用 `client_agent`、`account_name`，账号会话注册、网络请求和匿名身份仍由原有 `AccountStore` 管理。
+账号客户端标识和昵称规范化分别复用 Go 的 `client_agent`、`account_name`，账号会话注册、网络请求和匿名身份仍由原有 `AccountStore` 管理；昵称与客户端标识的 Android 带 `Context` 路径不再回退 JNI。
 
 云同步和本地备份的设置文档导出、应用复用 `account_settings_export`、`account_settings_apply`，Android 本地反馈、皮肤库和本地设置仍由宿主写回。
 
