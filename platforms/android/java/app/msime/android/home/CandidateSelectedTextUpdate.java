@@ -4,7 +4,6 @@ import android.content.Context;
 import app.msime.android.core.CoreClientCalls;
 import app.msime.android.CandidateSelectedTextPolicy;
 import app.msime.android.JsonPolicy;
-import app.msime.android.NativeClient;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -12,18 +11,13 @@ import org.json.JSONObject;
 final class CandidateSelectedTextUpdate {
     private CandidateSelectedTextUpdate() {}
 
-    static void apply(JSONObject preferences, String value) throws JSONException {
-        apply(null, preferences, value);
-    }
-
     static void apply(Context context, JSONObject preferences, String value) throws JSONException {
         JSONObject request = new JSONObject().put("current", preferences.opt("global_theme"))
             .put("value", value == null ? JSONObject.NULL : value);
         JSONObject patch;
         try {
-            String raw = context == null ? NativeClient.candidateColorUpdate(request.toString())
-                : CoreClientCalls.candidateColorUpdate(context, request.toString());
-            if (context != null && !CoreClientCalls.isEnvelope(raw)) throw invalid();
+            String raw = CoreClientCalls.candidateColorUpdate(context, request.toString());
+            if (!CoreClientCalls.isEnvelope(raw)) throw invalid();
             patch = JsonPolicy.objectValue(new JSONObject(raw));
         } catch (java.io.IOException | IllegalArgumentException | LinkageError error) {
             throw invalid();

@@ -8,15 +8,15 @@ Android 候选选中文字颜色补丁已经有 Go Core 的 `candidate_color_upd
 
 ## Decision
 
-带 `Context` 的补丁只接受 Go Core 的完整信封，失败时沿用 `candidate_color_update_failed`。无上下文兼容入口保持不变。
+补丁只接受带 `Context` 的 Go Core 完整信封，失败时沿用 `candidate_color_update_failed`。仓库内唯一调用方已经提供 `Context`，无上下文兼容入口随后删除。
 
 ## Alternatives considered
 
-保留回退会让主题和候选皮肤重置规则在两个实现之间分叉。把颜色补丁规则复制到 Java 会产生新的 owner，因此不采用。
+保留无上下文入口会让主题和候选皮肤重置规则继续暴露第二个业务 owner。把颜色补丁规则复制到 Java 会产生新的 owner，因此不采用。
 
 ## Consequences
 
-Android 真实候选颜色更新统一由 Go Core 计算，Core 失败时不会写入另一份 Rust 结果。
+Android 候选颜色更新统一由带 `Context` 的 Go Core 计算，Core 失败时不会写入另一份 Rust 结果。
 
 ## Verification
 
