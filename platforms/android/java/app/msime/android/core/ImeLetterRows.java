@@ -765,7 +765,8 @@ final class ImeLetterRows {
             String input = s.shuangpinKeyInputs.get(index);
             if (";".equals(input)) continue;
             Button key = s.shuangpinKeyButtons.get(index);
-            key.setText(LetterKeyFacePolicy.face(input, chineseMode, japanese, localMode, shifted));
+            key.setText(LetterKeyFacePolicy.face(input, chineseMode, japanese, localMode, shifted,
+                s.localSettings.bool(AndroidLocalSettings.LETTER_KEY_LOWERCASE)));
             key.setContentDescription(LetterKeyFacePolicy.accessibilityLabel(
                 input, chineseMode, localMode, shifted));
         }
@@ -982,7 +983,8 @@ final class ImeLetterRows {
                 ? s.symbolFace(key)
                 : koreanKeycaps ? KoreanKeyboardLayout.face(key, shifted)
                 : zhuyinKeycaps ? ZhuyinKeyboardLayout.face(key)
-                : LetterKeyFacePolicy.face(key, chineseMode, japanese, localMode, shifted);
+                : LetterKeyFacePolicy.face(key, chineseMode, japanese, localMode, shifted,
+                    s.localSettings.bool(AndroidLocalSettings.LETTER_KEY_LOWERCASE));
             Button keyButton;
             if (standardLetters && builtJapaneseRomaji
                     && JapaneseRomajiLayout.LONG_VOWEL_INPUT.equals(input)) {

@@ -130,6 +130,10 @@ public class KeyboardOptionsPage extends ReloadingDetailPage {
         layout.toggle("英文自动大写", null,
             settings.bool(AndroidLocalSettings.AUTO_CAPITALIZATION),
             checked -> saveLocalSetting(AndroidLocalSettings.AUTO_CAPITALIZATION, checked)).help("按输入框要求自动大写句首、单词首字母或全部字母；默认关闭，需要大写时按 Shift");
+        layout.toggle("中文 26 键显示小写字母", null,
+            settings.bool(AndroidLocalSettings.LETTER_KEY_LOWERCASE),
+            checked -> saveLocalSetting(AndroidLocalSettings.LETTER_KEY_LOWERCASE, checked))
+            .help("只改变中文 26 键的键帽显示，不改变实际输入；默认显示大写，英文和其他键盘不受影响");
         layout.toggle("交换语言键与数字键", null,
             settings.bool(AndroidLocalSettings.SWAP_LANGUAGE_NUMBER_KEYS),
             checked -> saveLocalSetting(AndroidLocalSettings.SWAP_LANGUAGE_NUMBER_KEYS, checked)).help("语言键放到左侧，数字键移到原语言键位置；英文和外语键盘一起调整");

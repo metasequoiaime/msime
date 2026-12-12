@@ -7,7 +7,14 @@ public final class LetterKeyFacePolicy {
     /** 中文模式下中文方案（全拼、双拼、五笔、粤拼等）的 26 个字母键面画大写，与搜狗、微信、百度、豆包的拼音 26 键一致，送给 Engine 的仍是小写拼写；与 iOS 的 `updateLetterCaseControls` 和鸿蒙的 `LetterKeyFacePolicy.ts` 同一条规则。日语罗马字照日文键盘的惯例不画大写；中文的本地输入模式（英文补全、Unicode、快捷短语等）按字面输入，也不画大写。其余情况（英文模式、日语罗马字、本地输入模式）平时画小写，只有下一键真的会输入大写时（{@link #typesUppercase}）才画大写。越南语、藏文的字母区分大小写，调用方传入的 chineseMode 对它们为 false，键面按 Shift 画大小写。 */
     public static boolean displaysUppercase(boolean chineseMode, boolean japanese,
             boolean localMode, boolean shifted) {
-        return chineseMode && !japanese && !localMode || typesUppercase(chineseMode, localMode, shifted);
+        return displaysUppercase(chineseMode, japanese, localMode, shifted, false);
+    }
+
+    /** 中文 26 键的键帽可选择显示小写；实际输入大小写仍由 {@code shifted} 决定。 */
+    public static boolean displaysUppercase(boolean chineseMode, boolean japanese,
+            boolean localMode, boolean shifted, boolean lowercaseChinese) {
+        return chineseMode && !japanese && !localMode && !lowercaseChinese
+            || typesUppercase(chineseMode, localMode, shifted);
     }
 
     /** 下一键是否真的输入大写：按了 Shift 时 type() 送的是大写，中文模式下也一样（Shift 在辅助码、字母组词里不切英文而是锁大写）。唯一的例外是中文的本地输入模式：那里按字面输入，不当作大写。 */
@@ -17,8 +24,13 @@ public final class LetterKeyFacePolicy {
 
     public static String face(String lowercase, boolean chineseMode, boolean japanese,
             boolean localMode, boolean shifted) {
+        return face(lowercase, chineseMode, japanese, localMode, shifted, false);
+    }
+
+    public static String face(String lowercase, boolean chineseMode, boolean japanese,
+            boolean localMode, boolean shifted, boolean lowercaseChinese) {
         if (lowercase == null || lowercase.isEmpty()) return "";
-        return displaysUppercase(chineseMode, japanese, localMode, shifted)
+        return displaysUppercase(chineseMode, japanese, localMode, shifted, lowercaseChinese)
             ? TextPolicy.uppercase(lowercase) : TextPolicy.lowercase(lowercase);
     }
 

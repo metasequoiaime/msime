@@ -52,6 +52,7 @@ public final class AndroidLocalSettingsSmoke {
     private static void defaults() {
         AndroidLocalSettings.Snapshot settings = AndroidLocalSettings.defaults();
         check(!settings.bool(AndroidLocalSettings.AUTO_CAPITALIZATION), "English defaults to lowercase");
+        check(!settings.bool(AndroidLocalSettings.LETTER_KEY_LOWERCASE), "Chinese letter keys default to uppercase");
         check("siji".equals(settings.choice(AndroidLocalSettings.APP_THEME)), "app theme default");
         check("off".equals(settings.choice(AndroidLocalSettings.ONE_HANDED)), "one-handed default");
         check(!settings.bool(AndroidLocalSettings.SPLIT_KEYBOARD), "split keyboard is off by default");
