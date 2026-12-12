@@ -172,9 +172,10 @@ public final class ResourcePacks {
         return SetPolicy.copyOrEmpty(ids);
     }
 
-    /** 资源包已完整安装且与编译进来的锁一致。读不出状态时按未安装处理。 */
+    /** 资源包已完整安装且与编译进来的锁一致。主进程经 Go Core 读取状态，读不出时按未安装处理。 */
     public static boolean installed(Context context, String id) {
-        return installed(context.getFilesDir(), id);
+        Pack pack = pack(context, id);
+        return pack != null && pack.installed();
     }
 
     public static boolean installed(File files, String id) {
