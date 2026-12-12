@@ -438,9 +438,7 @@ inline size_t candidate_view_preedit_caret(const nlohmann::json &view, std::stri
 }
 inline std::string corrected_annotation_prefix(const PresentationCandidate &candidate,
                                                const nlohmann::json &view) {
-  // The view does not expose corrected_from separately. Only classify an
-  // annotation as the original spelling when it exactly matches the raw
-  // editing text, which avoids deleting a helpcode in compact modes.
+  // view 没有单独暴露 corrected_from。只有注释与原始编辑文本完全相同时才视为原始拼写，避免在紧凑模式下误删辅助码。
   if (!candidate.corrected || candidate.annotation.empty())
     return {};
   for (const char *key : {"editing_text", "preedit"})
