@@ -239,14 +239,10 @@ public final class CloudClipboardRelay implements CloudClipboardApi.Backend {
             if (body != null) request.put("body", body);
             String raw = context == null ? NativeClient.relayCloudClipboardExchange(request.toString())
                 : CoreClientCalls.relayCloudClipboardExchange(context, request.toString());
-            if (context != null && !CoreClientCalls.isEnvelope(raw)) raw = NativeClient.relayCloudClipboardExchange(request.toString());
+            if (context != null && !CoreClientCalls.isEnvelope(raw)) throw failure("invalid_response");
             value = value(raw);
         } catch (java.io.IOException unavailable) {
-            try {
-                value = value(NativeClient.relayCloudClipboardExchange(request.toString()));
-            } catch (JSONException | IllegalArgumentException malformed) {
-                throw failure("invalid_cloud_clipboard");
-            }
+            throw failure("invalid_cloud_clipboard");
         } catch (JSONException | IllegalArgumentException malformed) {
             throw failure("invalid_cloud_clipboard");
         }
@@ -308,9 +304,9 @@ public final class CloudClipboardRelay implements CloudClipboardApi.Backend {
         try {
             raw = context == null ? NativeClient.relayCloudClipboard(request.toString())
                 : CoreClientCalls.relayCloudClipboard(context, request.toString());
-            if (context != null && !CoreClientCalls.isEnvelope(raw)) raw = NativeClient.relayCloudClipboard(request.toString());
+            if (context != null && !CoreClientCalls.isEnvelope(raw)) throw failure("invalid_response");
         } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
-            raw = NativeClient.relayCloudClipboard(request.toString());
+            throw failure("invalid_cloud_clipboard");
         }
         return value(raw);
     }
