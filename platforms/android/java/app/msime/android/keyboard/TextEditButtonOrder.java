@@ -26,12 +26,12 @@ public final class TextEditButtonOrder {
     public static List<TextEditPanelModel.Action> defaults(Context context) {
         try {
             String response = CoreClientCalls.defaultPreferences(context);
-            if (!CoreClientCalls.isEnvelope(response)) response = NativeClient.defaultPreferences();
+            if (!CoreClientCalls.isEnvelope(response)) return List.of();
             JSONObject root = new JSONObject(response);
             if (!JsonPolicy.strictTrue(root.opt("ok"))) throw new JSONException("Defaults unavailable");
             return read(root.getJSONObject("value").getJSONArray(TextEditPanelModel.ORDER_PREFERENCE));
         } catch (java.io.IOException | JSONException | RuntimeException | LinkageError error) {
-            return defaults();
+            return List.of();
         }
     }
 
