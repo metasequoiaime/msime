@@ -147,10 +147,10 @@ public final class HostStore {
         JSONObject catalog;
         try {
             String response = CoreClientCalls.themeCatalog(context);
-            if (!CoreClientCalls.isEnvelope(response)) response = NativeClient.themeCatalog();
+            if (!CoreClientCalls.isEnvelope(response)) return new JSONArray();
             catalog = value(response);
         } catch (Exception | LinkageError unavailable) {
-            catalog = value(NativeClient.themeCatalog());
+            return new JSONArray();
         }
         return themes(catalog);
     }
