@@ -13285,6 +13285,17 @@ fn url_scheme_colon_in_quanpin_and_shuangpin() {
         );
         assert_eq!(session.snapshot().local_mode, LocalInputMode::None);
 
+        // `http:` 与 `www.` 是双拼中文状态下输入网址的常用入口。
+        for (prefix, key) in [("http", b':'), ("www", b'.')] {
+            type_text(&mut session, prefix);
+            assert!(session.punctuation(key).handled);
+            assert_eq!(session.snapshot().local_mode, LocalInputMode::Url);
+            assert_eq!(session.snapshot().preedit, format!("{prefix}{}", key as char));
+            type_url(&mut session, "example.com");
+            assert_eq!(session.snapshot().preedit, format!("{prefix}{}example.com", key as char));
+            session.command(Command::Cancel);
+        }
+
         // `ftp` 用 `.` 和 `:` 都能进入。
         for key in *b".:" {
             type_text(&mut session, "ftp");
