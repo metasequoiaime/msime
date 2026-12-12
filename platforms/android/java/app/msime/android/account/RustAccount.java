@@ -117,9 +117,9 @@ public final class RustAccount {
             String raw = CoreClientCalls.community(context, request);
             if (CoreClientCalls.isEnvelope(raw)) return AccountStore.value(raw);
         } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
-            // Core 不可用时回退旧宿主。
+            // Core 不可用时沿用社区失败语义。
         }
-        return AccountStore.value(NativeClient.community(request));
+        throw new AccountStore.Failure("community_unavailable", 0);
     }
 
     /** 云剪贴板的账号路径（{@code msime_client_account_cloud_clipboard}）：这里只用不涉及内容的开关、保留时长、置顶、删除和清空；列表、上传和设备管理仍是 Java 的端到端加密驱动。 */
