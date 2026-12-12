@@ -50,13 +50,8 @@ final class NoticeBanner {
                 .put("directory", directory(context))
                 .put("platform", "android")
                 .put("channel", "app");
-            String raw;
-            try {
-                raw = CoreClientCalls.call(context, "notices", request.toString());
-                if (!CoreClientCalls.isEnvelope(raw)) raw = NativeClient.notices(request.toString());
-            } catch (Exception | LinkageError coreUnavailable) {
-                raw = NativeClient.notices(request.toString());
-            }
+            String raw = CoreClientCalls.call(context, "notices", request.toString());
+            if (!CoreClientCalls.isEnvelope(raw)) return List.of();
             JSONObject root = new JSONObject(raw);
             JSONObject value = JsonPolicy.objectValue(root);
             JSONArray items = value == null ? null : value.optJSONArray("items");
@@ -106,13 +101,8 @@ final class NoticeBanner {
     private static Boolean dismiss(Context context, String id) {
         try {
             JSONObject request = new JSONObject().put("directory", directory(context)).put("id", id);
-            String raw;
-            try {
-                raw = CoreClientCalls.call(context, "notice_dismiss", request.toString());
-                if (!CoreClientCalls.isEnvelope(raw)) raw = NativeClient.noticeDismiss(request.toString());
-            } catch (Exception | LinkageError coreUnavailable) {
-                raw = NativeClient.noticeDismiss(request.toString());
-            }
+            String raw = CoreClientCalls.call(context, "notice_dismiss", request.toString());
+            if (!CoreClientCalls.isEnvelope(raw)) return false;
             JSONObject response = new JSONObject(raw);
             return JsonPolicy.strictTrue(response.opt("ok"));
         } catch (Exception | LinkageError error) {
