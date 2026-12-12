@@ -12,6 +12,7 @@ public final class SettingsSearchAnchorPolicySmoke {
 
     public static void main(String[] arguments) {
         anchor();
+        normalization();
         target();
         sections();
         labels();
@@ -30,6 +31,17 @@ public final class SettingsSearchAnchorPolicySmoke {
         check(SettingsSearchAnchorPolicy.anchor(keywords, "   ") == null, "a blank query has no anchor");
         check("组字时保留 Shift".equals(SettingsSearchAnchorPolicy.anchor(List.of("组字时保留 Shift", "Shift"), "SHIFT")),
             "matching ignores case like PageId#matches and returns the keyword in its own spelling");
+    }
+
+    private static void normalization() {
+        check("设置".equals(SettingsSearchAnchorPolicy.normalizeQuery("設定", value -> "设置")),
+            "traditional queries use the shared converter result before matching");
+        check("键盘".equals(SettingsSearchAnchorPolicy.normalizeQuery(" 键盤 ", value -> "键盘")),
+            "normalization trims the query before conversion");
+        check("未知".equals(SettingsSearchAnchorPolicy.normalizeQuery("未知", value -> null)),
+            "a failed conversion keeps the user's query");
+        check("".equals(SettingsSearchAnchorPolicy.normalizeQuery("   ", value -> "不应调用")),
+            "blank queries stay blank without conversion");
     }
 
     private static void target() {

@@ -35,6 +35,7 @@ import app.msime.android.TouchKeyStyle;
 import app.msime.android.ViewPolicy;
 import app.msime.android.core.InputViewValuePolicy;
 import app.msime.android.core.InputViewValuePolicy;
+import app.msime.android.NativeClient;
 import com.google.android.material.button.MaterialButton;
 import java.util.ArrayList;
 import java.util.List;
@@ -317,8 +318,9 @@ public final class KeyboardFragment extends HomeTabFragment {
     private void applySearch() {
         View view = getView();
         if (view == null) return;
-        String query = TextPolicy.lowercase(
-            ((SearchPill) view.findViewById(R.id.keyboard_search)).query());
+        String query = TextPolicy.lowercase(SettingsSearchAnchorPolicy.normalizeQuery(
+            ((SearchPill) view.findViewById(R.id.keyboard_search)).query(),
+            NativeClient::traditionalToSimplified));
         boolean active = !query.isEmpty();
         ViewPolicy.setVisible(view.findViewById(R.id.keyboard_notices), !active);
         ViewPolicy.setVisible(view.findViewById(R.id.keyboard_status_card), !active);

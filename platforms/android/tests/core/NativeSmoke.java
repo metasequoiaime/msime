@@ -7,7 +7,9 @@ import java.util.regex.Pattern;
 public final class NativeSmoke {
     static void success(String response) { if (!response.contains("\"ok\":true")) throw new AssertionError(response); }
     public static void main(String[] args) throws Exception {
-        if (!"喫".equals(NativeClient.convertToTraditional("吃", 0))
+        if (!"设置".equals(NativeClient.traditionalToSimplified("設定"))
+                || !"头发".equals(NativeClient.traditionalToSimplified("頭髮"))
+                || !"喫".equals(NativeClient.convertToTraditional("吃", 0))
                 || !"吃".equals(NativeClient.convertToTraditional("吃", 1))
                 || !"裏面".equals(NativeClient.convertToTraditional("里面", 0))
                 || !"裡面".equals(NativeClient.convertToTraditional("里面", 1))
