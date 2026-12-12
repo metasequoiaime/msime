@@ -17,14 +17,23 @@ HARNESS = r'''
 #include <iostream>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 using namespace msime::windows;
+enum class CandidateCorrectionDisplay : unsigned { Full = 0, Marker = 1, Hidden = 2 };
+struct PresentedCandidate {
+  bool corrected = false;
+  std::string annotation;
+  std::string correction_annotation;
+};
 struct CandidatePresentation {
   FocusLease lease;
   uint64_t generation = 1;
   bool visible = true;
   bool composition_ended = false;
   std::string preedit = "mo'xing";
+  std::vector<PresentedCandidate> candidates;
+  explicit CandidatePresentation(FocusLease value) : lease(value) {}
 };
 struct DpiScope {};
 struct Painting { explicit Painting(int) {} bool dc = true; };
@@ -33,6 +42,7 @@ struct CandidateWindow {
   std::function<bool(const FocusLease &)> lease_current_;
   std::optional<CandidatePresentation> shown_, exit_value_, observed_;
   bool finishing_animation_ = false;
+  CandidateCorrectionDisplay correction_display_ = CandidateCorrectionDisplay::Full;
   int window_ = 1, hides = 0, immediate_hides = 0;
   void hide() { ++hides; }
   void hide_immediately() {
