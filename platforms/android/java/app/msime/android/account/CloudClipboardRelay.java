@@ -111,11 +111,11 @@ public final class CloudClipboardRelay implements CloudClipboardApi.Backend {
         if (preferencesDirectory == null || preferencesDirectory.isEmpty()) return false;
         try {
             String raw = CoreClientCalls.cloudClipboardSource(context, preferencesDirectory);
-            if (CoreClientCalls.isEnvelope(raw)) return selectedValue(value(raw));
+            if (!CoreClientCalls.isEnvelope(raw)) throw failure("invalid_response");
+            return selectedValue(value(raw));
         } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
-            // Core 不可用时回退旧宿主。
+            throw failure("invalid_response");
         }
-        return selected(preferencesDirectory);
     }
 
     private static boolean selectedValue(JSONObject value) throws CloudApi.Failure {
@@ -137,16 +137,11 @@ public final class CloudClipboardRelay implements CloudClipboardApi.Backend {
             throw failure("invalid_cloud_clipboard");
         }
         try {
-            String raw;
-            try {
-                raw = CoreClientCalls.cloudClipboardWebDavProbe(context, request);
-                if (!CoreClientCalls.isEnvelope(raw)) raw = NativeClient.cloudClipboardWebDavProbe(request);
-            } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
-                raw = NativeClient.cloudClipboardWebDavProbe(request);
-            }
+            String raw = CoreClientCalls.cloudClipboardWebDavProbe(context, request);
+            if (!CoreClientCalls.isEnvelope(raw)) throw failure("invalid_response");
             value(raw);
-        } catch (IllegalArgumentException tooLarge) {
-            throw failure(CloudClipboardRelayPolicy.CODE_NOT_CONFIGURED);
+        } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
+            throw failure("invalid_response");
         }
     }
 
