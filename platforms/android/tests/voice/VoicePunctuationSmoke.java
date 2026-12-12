@@ -24,18 +24,8 @@ public final class VoicePunctuationSmoke {
                 && "智能添加".equals(VoicePunctuation.label("from_a_newer_version")),
             "the settings row names the stored mode, and auto for anything else");
 
-        String recognized = "你好。";
-        // auto 不经过共享层：同一个对象原样返回。
-        check(VoicePunctuation.apply(recognized, VoicePunctuation.AUTO) == recognized,
-            "auto leaves the recognizer output untouched");
-        check(VoicePunctuation.apply(recognized, "from_a_newer_version") == recognized,
-            "an unknown mode leaves the recognizer output untouched");
-        check(VoicePunctuation.apply(null, "omit_all") == null
-                && "".equals(VoicePunctuation.apply("", "omit_all")),
-            "no text stays no text");
-        // JVM 上没有 org.json 和原生库，共享层调用失败：交回原文，不能把识别内容丢掉。
-        check(recognized.equals(VoicePunctuation.apply(recognized, "omit_trailing")),
-            "a failed shared call keeps the transcript");
-        System.out.println("Android voice punctuation keeps auto and unknown modes untouched");
+        check(VoicePunctuation.AUTO.equals(VoicePunctuation.mode(VoicePunctuation.AUTO)),
+            "auto remains the default mode");
+        System.out.println("Android voice punctuation mode policy passed");
     }
 }

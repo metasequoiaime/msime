@@ -18,6 +18,8 @@ Android 带 `Context` 的语音标点处理已经有 Go Core 的 `voice_punctuat
 
 Android 真实语音结果的标点规则统一由 Go Core 决定，Core 暂时不可用时不会改写或丢弃原文。
 
+后续兼容入口收窄见[Android 语音标点兼容入口收窄](2026-12-12-android-voice-punctuation-compat-go.md)。
+
 ## Verification
 
 通过 `GOTOOLCHAIN=go1.27.4 go test ./core/svc ./core/router ./apps/settings-nsgo/internal/rust -count=1`、`GOTOOLCHAIN=go1.27.4 go vet ./core/svc ./core/router ./apps/settings-nsgo/internal/rust`、`python3 scripts/test-go-no-sqlite.py`、`pnpm run verify-notes` 和 `git diff --check`。Android 全量编译仍受主线既有 Java 编译错误阻断，未据此宣称设备验收完成。

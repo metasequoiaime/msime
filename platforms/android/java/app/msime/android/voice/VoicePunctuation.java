@@ -38,13 +38,6 @@ public final class VoicePunctuation {
         return LABELS[0];
     }
 
-    /**
-     * 按 `mode` 处理一段最终识别结果。{@link #AUTO}、空文本不经过共享层。整段只有标点时返回空串，调用方按没有识别到文字处理。共享层调用失败时返回原文：标点没去掉不值得让这次识别的内容丢掉。
-     */
-    public static String apply(String text, String mode) {
-        return apply(null, text, mode);
-    }
-
     /** 带 Context 的真实路径经 Go Core 处理，Core 失败时保留原文。 */
     public static String apply(Context context, String text, String mode) {
         if (text == null || text.isEmpty() || AUTO.equals(mode(mode))) return text;
