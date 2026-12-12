@@ -73,7 +73,7 @@ public final class AiProviderSettings {
         try {
             String raw = context == null ? NativeClient.aiProviderUpdate(request.toString())
                 : CoreClientCalls.aiProviderUpdate(context, request.toString());
-            if (context != null && !CoreClientCalls.isEnvelope(raw)) raw = NativeClient.aiProviderUpdate(request.toString());
+            if (context != null && !CoreClientCalls.isEnvelope(raw)) throw invalid();
             patch = JsonPolicy.objectValue(new JSONObject(raw));
             if (patch == null || !provider.equals(text(patch, "provider"))
                     || !(patch.opt("enabled") instanceof Boolean)) throw invalid();
@@ -82,10 +82,6 @@ public final class AiProviderSettings {
             if (!(patch.opt("endpoints") instanceof JSONObject) || !(patch.opt("models") instanceof JSONObject))
                 throw invalid();
         } catch (java.io.IOException | IllegalArgumentException | LinkageError error) {
-            if (context != null) {
-                switchProvider(null, ai, provider);
-                return;
-            }
             throw invalid();
         }
         for (String key : new String[] {"enabled", "provider", "endpoint", "model", "endpoints", "models"})
