@@ -11,7 +11,6 @@ import app.msime.android.DictionarySnapshotQueue;
 import app.msime.android.DigestPolicy;
 import app.msime.android.JsonPolicy;
 import app.msime.android.KeyboardFeedbackStore;
-import app.msime.android.NativeClient;
 import app.msime.android.RustCloudSync;
 import app.msime.android.SyncSignals;
 import app.msime.android.policy.HostOptionsPolicy;
