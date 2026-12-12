@@ -116,13 +116,8 @@ public final class KeyLayoutStyleMigration {
                     // 本机没有这个旧键时不带这个字段，等于没有旧值；有时原样交给 client-core，由它在偏好锁里决定写不写。
                     if (local.has(AndroidLocalSettings.NINE_KEY_SWIPE))
                         request.put("nine_key_swipe", local.choice(AndroidLocalSettings.NINE_KEY_SWIPE));
-                    String migration;
-                    try {
-                        migration = CoreClientCalls.migrateAndroidKeyLayout(context, request.toString());
-                        if (!CoreClientCalls.isEnvelope(migration)) migration = NativeClient.migrateKeyLayout(request.toString());
-                    } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
-                        migration = NativeClient.migrateKeyLayout(request.toString());
-                    }
+                    String migration = CoreClientCalls.migrateAndroidKeyLayout(context, request.toString());
+                    if (!CoreClientCalls.isEnvelope(migration)) return false;
                     JSONObject saved = JsonPolicy.objectValue(new JSONObject(migration));
                     // 修订号不对：别处刚改过共享偏好，重读后按新值再算一遍。
                     if (saved == null) continue;
