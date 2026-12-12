@@ -219,7 +219,7 @@ public final class RustAccount {
                     });
                 value = AccountStore.value(raw);
             } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
-                value = AccountStore.value(NativeClient.aiSkinGenerate(request, progress::onProgress));
+                throw new AccountStore.Failure("account_unavailable", 0);
             } finally {
                 call.detachCore(coreCall);
             }
