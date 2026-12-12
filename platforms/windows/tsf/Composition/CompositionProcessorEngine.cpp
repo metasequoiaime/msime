@@ -21,6 +21,7 @@
 #include "Ipc.h"
 #include "FanyUtils.h"
 #include "FanyLog.h"
+#include "../../src/input/InputKeyPolicy.h"
 #include "../../common/SecondThirdCandidatePolicy.h"
 #include "../../common/WubiCandidateSelectionPolicy.h"
 #include "../../common/PreservedEnglishPunctuation.h"
@@ -2301,7 +2302,8 @@ BOOL CCompositionProcessorEngine::IsVirtualKeyNeed( //
     }
 
     // 候选组字时小键盘数字保留给普通数字输入，主键盘数字仍由候选键表负责选词。
-    if (candidateMode != CANDIDATE_NONE && uCode >= 0x61u && uCode <= 0x69u)
+    if (candidateMode != CANDIDATE_NONE &&
+        msime::windows::is_numpad_digit_character(uCode, pwch ? *pwch : 0))
     {
         if (pKeyState)
         {

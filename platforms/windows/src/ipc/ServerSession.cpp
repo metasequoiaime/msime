@@ -289,7 +289,7 @@ KeyResult ServerSession::key(const FanyImeNamedpipeData &packet,
               {"diagnostic", nullptr},
               {"view", view()}};
   } else if (action.kind == KeyKind::Character &&
-             is_numpad_digit_key(packet.keycode) &&
+             is_numpad_digit_character(packet.keycode, packet.wch) &&
              current.value("prediction", false) == false &&
              !current.at("candidates").empty()) {
     // 小键盘数字是应用数字：先把当前拼写原样上屏，再把数字接在后面，避免 Engine 将未处理的数字回退成候选选择。

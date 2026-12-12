@@ -2355,8 +2355,8 @@ bool CMetasequoiaIME::_ClassifyDeferredKeyDown(_In_ ITfContext *pContext, WPARAM
             if (capturedModifiers == 0)
                 return setKeyState(CATEGORY_CANDIDATE, FUNCTION_SELECT_BY_NUMBER);
         }
-        if (shadow.inputLength > 0 && capturedModifiers == 0 && *classifiedCode >= 0x61u &&
-            *classifiedCode <= 0x69u)
+        if (shadow.inputLength > 0 && capturedModifiers == 0 &&
+            msime::windows::is_numpad_digit_character(*classifiedCode, *classifiedWch))
         {
             // 候选组字时小键盘数字输入数字，主键盘数字仍选候选。
             return setKeyState(CATEGORY_COMPOSING, FUNCTION_INPUT);

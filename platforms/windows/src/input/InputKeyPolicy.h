@@ -30,6 +30,13 @@ constexpr bool is_numpad_digit_key(uint32_t keycode) {
   return keycode >= kVirtualKeyNumpad0 && keycode <= kVirtualKeyNumpad9;
 }
 
+// 只有 NumLock 打开、系统实际翻译出数字时才把小键盘键当作数字。
+// NumLock 关闭时同一组虚拟键代表 Home、方向键等导航操作，不能被候选组字吃掉。
+constexpr bool is_numpad_digit_character(uint32_t keycode, uint32_t character) {
+  return is_numpad_digit_key(keycode) && character >= static_cast<uint32_t>('0') &&
+         character <= static_cast<uint32_t>('9');
+}
+
 constexpr bool is_backend_independent_reset_key(uint32_t keycode) {
   return keycode == kVirtualKeyShift || keycode == kVirtualKeyEscape ||
          keycode == kVirtualKeyLeftShift || keycode == kVirtualKeyRightShift;
