@@ -69,6 +69,7 @@ import app.msime.android.candidate.EnglishSuggestionModel;
 import app.msime.android.CandidateTranslationPolicy;
 import app.msime.android.keyboard.EnglishSuggestionPolicy;
 import app.msime.android.policy.CompositionStopPolicy;
+import app.msime.android.policy.DoubleSpacePeriodPolicy;
 import app.msime.android.policy.HostOptionsPolicy;
 import app.msime.android.policy.QuickPhrasePreferencePolicy;
 import app.msime.android.core.InputViewValuePolicy;
@@ -988,6 +989,8 @@ public final class MSIMEInputService extends InputMethodService {
     /** Editor-owned smart-punctuation snapshots; never persisted or sent to the UI. */
     private JSONObject smartRepeatSnapshot;
     private JSONObject smartSpaceSnapshot;
+    /** 上一次确认上屏的普通空格，用于 Android 本地双击空格句号。 */
+    private long lastSpaceCommitAt;
     SharedPreferences emojiPreferences;
     java.util.List<String> emojiRecents = java.util.List.of();
     java.util.List<EmojiCatalogModel.Item> emojiItems = java.util.List.of();
@@ -5728,6 +5731,19 @@ public final class MSIMEInputService extends InputMethodService {
 
     void space() {
         if (connection == null) return;
+        long now = android.os.SystemClock.uptimeMillis();
+        CharSequence before = getTextBeforeCursor();
+        boolean previousCharacterIsSpace = before != null && before.length() > 0
+            && before.charAt(before.length() - 1) == ' ';
+        String doubleSpaceReplacement = DoubleSpacePeriodPolicy.replacement(
+            localSettings.bool(AndroidLocalSettings.SPACE_DOUBLE_TAP_PERIOD), now,
+            lastSpaceCommitAt, previousCharacterIsSpace, dedicatedEnglish);
+        if (doubleSpaceReplacement != null && deleteBeforeCursor(1)) {
+            lastSpaceCommitAt = 0L;
+            commitText(doubleSpaceReplacement);
+            return;
+        }
+        lastSpaceCommitAt = 0L;
         if (commitFirstHandwritingCandidate()) return;
         // Space on a composing Zhuyin conversion is tone 1 or opens its list, as on a hardware keyboard; the commit command below would end the conversion and drop the pending syllable.
         if (session != 0 && view != null && ZhuyinInputPolicy.spaceIsEngineKey(zhuyinSchemeActive(),
@@ -5763,13 +5779,19 @@ public final class MSIMEInputService extends InputMethodService {
         }
         if (directEnglishActive()) {
             commitEnglishLiteral(' ');
+            CharSequence after = getTextBeforeCursor();
+            if (after != null && after.length() > 0 && after.charAt(after.length() - 1) == ' ') {
+                lastSpaceCommitAt = android.os.SystemClock.uptimeMillis();
+            }
             return;
         }
         if (dedicatedEnglish) {
             if (session != 0) command(1);
-            if (connection != null) commitText(fullWidthOutput(" "));
+            if (connection != null) {
+                if (commitText(fullWidthOutput(" "))) lastSpaceCommitAt = android.os.SystemClock.uptimeMillis();
+            }
         } else if (!command(1)) {
-            commitText(fullWidthOutput(" "));
+            if (commitText(fullWidthOutput(" "))) lastSpaceCommitAt = android.os.SystemClock.uptimeMillis();
         }
     }
 
