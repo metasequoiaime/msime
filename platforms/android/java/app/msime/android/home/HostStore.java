@@ -82,9 +82,9 @@ public final class HostStore {
         String response;
         try {
             response = CoreClientCalls.loadPreferences(context, directory);
-            if (!CoreClientCalls.isEnvelope(response)) response = NativeClient.loadPreferences(directory);
+            if (!CoreClientCalls.isEnvelope(response)) return null;
         } catch (Exception | LinkageError coreUnavailable) {
-            response = NativeClient.loadPreferences(directory);
+            return null;
         }
         return value(response);
     }
