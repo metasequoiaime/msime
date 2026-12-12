@@ -26,6 +26,10 @@ constexpr uint32_t normalize_numpad_digit_key(uint32_t keycode) {
              : keycode;
 }
 
+constexpr bool is_numpad_digit_key(uint32_t keycode) {
+  return keycode >= kVirtualKeyNumpad0 && keycode <= kVirtualKeyNumpad9;
+}
+
 constexpr bool is_backend_independent_reset_key(uint32_t keycode) {
   return keycode == kVirtualKeyShift || keycode == kVirtualKeyEscape ||
          keycode == kVirtualKeyLeftShift || keycode == kVirtualKeyRightShift;

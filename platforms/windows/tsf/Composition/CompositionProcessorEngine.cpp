@@ -2300,6 +2300,17 @@ BOOL CCompositionProcessorEngine::IsVirtualKeyNeed( //
         fComposing = FALSE;
     }
 
+    // 候选组字时小键盘数字保留给普通数字输入，主键盘数字仍由候选键表负责选词。
+    if (candidateMode != CANDIDATE_NONE && uCode >= 0x61u && uCode <= 0x69u)
+    {
+        if (pKeyState)
+        {
+            pKeyState->Category = CATEGORY_COMPOSING;
+            pKeyState->Function = FUNCTION_INPUT;
+        }
+        return TRUE;
+    }
+
     // 按字符送入共享会话，选择与标点回退由同一份候选视图决定，不预先把键改成数字。
     if (pwch && msime::windows::wubi_candidate_character(
             Global::WubiCandidateKeys.load(std::memory_order_relaxed),

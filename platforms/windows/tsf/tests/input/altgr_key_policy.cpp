@@ -26,7 +26,7 @@ int main() {
     check(CharacterModifiers(0b110u, L'[', 0x35u) == 0b110u, "AZERTY AltGr+5 is not a bare 5");
     check(CharacterModifiers(0b110u, L'{', 0x37u) == 0b110u, "German AltGr+7 is not a bare 7");
     check(CharacterModifiers(0b110u, L']', 0x39u) == 0b110u, "German AltGr+9 is not a bare 9");
-    check(CharacterModifiers(0b110u, L'#', 0x63u) == 0b110u, "a numpad digit is not a bare digit either");
+    check(CharacterModifiers(0b110u, L'#', 0x63u) == 0u, "a numpad digit stays ordinary input");
     check(CharacterModifiers(0b110u, L'}', 0x30u) == 0u, "AltGr+0 types, since 0 never selects");
 
     // Without a printable character the chord is still a shortcut.
