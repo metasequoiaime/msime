@@ -4846,6 +4846,7 @@ mod tests {
                 path(&["wo", "men", "xi", "pi"]),
                 path(&["wo", "men", "xi", "qi"]),
                 path(&["wo", "men", "yi", "pi"]),
+                path(&["wo", "men", "yi", "qi"]),
             ]
         );
         // 前半截正好拼完全部数字时加它自己。
