@@ -9,7 +9,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 /**
- * 词库快照激活队列的 Java 一侧（#8201 迁移计划 5d）：状态、排队、取消、认领和激活都在 Rust 的 {@code msime_client_snapshot_queue} 里，在队列目录的 `state.lock` 上用 flock 互斥。这里只拼请求、读回答。
+ * 词库快照激活队列的 Java 一侧（#8201 迁移计划 5d）：状态、排队和取消经 Go Core 的 {@code snapshot_queue} 处理，只有需要 Engine 准备与激活的 {@code process} 保留 Rust 宿主边界，在队列目录的 `state.lock` 上用 flock 互斥。这里只拼请求、读回答。
  *
  * <p>原来这里是 Java 自己的一份实现，状态写在 `state.bin`、用 Java 的文件锁（fcntl）加锁，与 Rust 的 flock 互相看不见，所以主进程（云同步、本地备份、Tauri 合包的插件、退出登录）和 `:ime`（空闲时激活）在同一组提交里一起改调 Rust。旧版本留下的 `state.bin` 由 Rust 就地转成 `state.json`（{@link #read}，主进程启动时先做一次；任何会改队列的操作持锁时也先做），排着的快照文件两边同名、原样留着。
  *
@@ -42,7 +42,7 @@ public final class DictionarySnapshotQueue {
     }
 
     /**
-     * 读出队列状态 `{version, localVersion, request}`（形状同 Rust 的 `SnapshotQueueState`）。经 `import_android_v1`：还没转换的旧队列这一步顺带在锁里转成 `state.json`；已经转换过（目录里没有 `state.bin`）、或目录不存在时什么也不改，也不创建目录，而且不取 `state.lock`，不会排在 `:ime` 正持锁的激活后面，`state.json` 由 Rust 不持锁地读。只读不会发布本机词库版本，`localVersion` 是键盘最后一次发布的。
+     * 读出队列状态 `{version, localVersion, request}`（形状同 Rust 的 `SnapshotQueueState`）。经 `import_android_v1`：还没转换的旧队列这一步顺带在锁里转成 `state.json`；已经转换过（目录里没有 `state.bin`）、或目录不存在时什么也不改，也不创建目录，而且不取 `state.lock`，不会排在 `:ime` 正持锁的激活后面。只读不会发布本机词库版本，`localVersion` 是键盘最后一次发布的。
      */
     public static JSONObject read(Path directory) throws Failure {
         Object state = importAndroidV1(directory).opt("state");
@@ -194,9 +194,10 @@ public final class DictionarySnapshotQueue {
             String response = CoreClientCalls.snapshotQueue(context, request.toString());
             if (CoreClientCalls.isEnvelope(response)) return parse(response);
         } catch (java.io.IOException | RuntimeException | LinkageError ignored) {
-            // Core 不可用时回退旧宿主。
+            // 只有 process 还需要 Rust Engine 的准备和激活能力。
         }
-        return call(request);
+        if ("process".equals(request.optString("operation"))) return call(request);
+        throw new Failure("snapshot_unavailable");
     }
 
     private static JSONObject parse(String response) throws Failure {
