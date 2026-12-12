@@ -115,16 +115,16 @@ public final class VoiceConfiguration {
         }
     }
 
-    /** 优先从 Android Go Core 读取共享解析，连接失败时保留 JNI 回退。 */
+    /** 带 Context 的真实路径只从 Android Go Core 读取共享解析。 */
     public static VoiceConfiguration read(Context context, String directory, String requestId) {
         if (directory == null || directory.isEmpty()) return none();
         try {
             String response = CoreClientCalls.mobileVoiceConfiguration(context, directory);
             if (CoreClientCalls.isEnvelope(response)) return decode(response, requestId);
         } catch (java.io.IOException | RuntimeException | LinkageError ignored) {
-            // Core 不可用时继续使用旧宿主查询。
+            // Core 不可用时按未配置处理。
         }
-        return read(directory, requestId);
+        return none();
     }
 
     /**
