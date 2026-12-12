@@ -336,14 +336,8 @@ public final class HostStore {
             return null;
         }
         return value(call(() -> {
-            String response;
-            try {
-                response = CoreClientCalls.typingStatistics(context, request);
-                if (!CoreClientCalls.isEnvelope(response)) response = NativeClient.typingStatistics(request);
-            } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
-                response = NativeClient.typingStatistics(request);
-            }
-            return response;
+            String response = CoreClientCalls.typingStatistics(context, request);
+            return CoreClientCalls.isEnvelope(response) ? response : null;
         }));
     }
 
