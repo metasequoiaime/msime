@@ -43,16 +43,9 @@ public final class VoicePolishSettingsPolicy {
     public static String status(Context context, boolean enabled, boolean configured, boolean hasToken) {
         try {
             String response = CoreClientCalls.mobileVoicePolishStatus(context, enabled, configured, hasToken);
-            if (!CoreClientCalls.isEnvelope(response)) response = NativeClient.mobileVoicePolishStatus(
-                enabled, configured, hasToken);
-            return VoiceProviderPolicy.parseStatus(response);
+            return CoreClientCalls.isEnvelope(response) ? VoiceProviderPolicy.parseStatus(response) : null;
         } catch (java.io.IOException | IllegalArgumentException | LinkageError error) {
-            try {
-                return VoiceProviderPolicy.parseStatus(
-                    NativeClient.mobileVoicePolishStatus(enabled, configured, hasToken));
-            } catch (IllegalArgumentException | LinkageError ignored) {
-                return null;
-            }
+            return null;
         }
     }
 
