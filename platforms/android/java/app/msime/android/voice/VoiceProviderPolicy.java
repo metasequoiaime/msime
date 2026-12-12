@@ -120,44 +120,6 @@ public final class VoiceProviderPolicy {
         return ENDPOINT_UNAVAILABLE;
     }
 
-    /** 读取共享层计算的本地模型状态文案。 */
-    public static String localStatus(boolean modelReady, boolean runtimeReady) {
-        return sharedStatus(LOCAL, false, true, modelReady, runtimeReady);
-    }
-
-    /**
-     * 「识别服务」行的说明：选了要密钥的服务、共享解析却没给出配置时，说明键盘眼下其实在用系统识别。
-     *
-     * @param resolved 共享解析给出的服务（`VoiceConfiguration#provider`），没有配置时为 null
-     */
-    public static String status(String provider, String resolved) {
-        return status(provider, resolved, true);
-    }
-
-    /**
-     * 「识别服务」行的说明，并把系统识别服务是否真的存在纳入回退提示。
-     *
-     * <p>设置页以前只看共享解析结果：没有云端密钥时写「暂用系统识别」，即使设备没有
-     * {@code RecognitionService} 也会这样写。这样的用户按语音键只能得到失败提示，却在
-     * 设置页看不出该改用本地模型或豆包。
-     */
-    public static String status(String provider, String resolved, boolean platformAvailable) {
-        return sharedStatus(provider == null ? "" : provider, resolved != null, platformAvailable,
-            true, true);
-    }
-
-    /** 只接受共享层完整成功信封和字符串或 null 状态。 */
-    private static String sharedStatus(String provider, boolean resolved, boolean platformAvailable,
-            boolean modelReady, boolean runtimeReady) {
-        try {
-            String response = NativeClient.mobileVoiceStatus(provider, resolved, platformAvailable,
-                modelReady, runtimeReady);
-            return parseStatus(response);
-        } catch (IllegalArgumentException | LinkageError error) {
-            return null;
-        }
-    }
-
     /** 只解析共享层成功信封，拒绝缺字段、错误类型和无界文本。 */
     static String parseStatus(String response) {
         try {

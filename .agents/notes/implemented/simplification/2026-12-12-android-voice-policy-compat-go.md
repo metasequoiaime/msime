@@ -18,6 +18,8 @@ Android 语音凭据和接口地址校验已经由带 `Context` 的 Go Core 路�
 
 Android 设置页的凭据和接口地址校验只有 Go Core 一个业务入口，Core 不可用时沿用既有拒绝保存和暂不可用提示。纯 Java 冒烟不再依赖 JNI 方法，设备冒烟仍验证真实 Go Core 请求、严格字段解析和运行时地址描述。底层 JNI 导出暂时保留，后续删除时需要同步 `NativeClient`、`client_jni.cpp`、验证脚本和导出清单。
 
+剩余模式兼容入口随后收窄见[Android 语音策略模式兼容入口收窄](2026-12-12-android-voice-policy-mode-compat-go.md)。
+
 ## Verification
 
 通过 `pnpm run verify-notes`、`git diff --check`、`GOTOOLCHAIN=go1.27.4 go test ./core/svc ./core/router ./apps/settings-nsgo/internal/rust -count=1`、`GOTOOLCHAIN=go1.27.4 go vet ./core/svc ./core/router ./apps/settings-nsgo/internal/rust` 和 `python3 scripts/test-go-no-sqlite.py`。Android 全量编译和设备验收仍受主线已有 Java 编译错误与本机未配置 `ANDROID_SDK_ROOT` 阻断。

@@ -38,16 +38,21 @@ public final class VoiceProviderSettingsDeviceSmoke extends Instrumentation {
                 && !(Boolean) credential.invoke(null, getTargetContext(), "doubao", "密钥")
                 && !(Boolean) credential.invoke(null, getTargetContext(), "openai", "x".repeat(16 * 1024 + 1)),
             "Go Core 拒绝控制字符、豆包非 ASCII 和超长凭据");
-        Method network = policy.getMethod("network", String.class);
-        check((Boolean) network.invoke(null, "openai") && (Boolean) network.invoke(null, "doubao")
-                && !(Boolean) network.invoke(null, "system") && !(Boolean) network.invoke(null, "local")
-                && !(Boolean) network.invoke(null, "") && !(Boolean) network.invoke(null, (Object) null),
-            "共享 JNI 统一服务是否联网的判断");
-        Method legacyAuth = policy.getMethod("legacyAuth", String.class);
-        check((Boolean) legacyAuth.invoke(null, "legacy") && (Boolean) legacyAuth.invoke(null, " legacy ")
-                && !(Boolean) legacyAuth.invoke(null, "") && !(Boolean) legacyAuth.invoke(null, "api_key")
-                && !(Boolean) legacyAuth.invoke(null, (Object) null),
-            "共享 JNI 统一豆包旧版鉴权模式的判断");
+        Method network = policy.getMethod("network", Context.class, String.class);
+        check((Boolean) network.invoke(null, getTargetContext(), "openai")
+                && (Boolean) network.invoke(null, getTargetContext(), "doubao")
+                && !(Boolean) network.invoke(null, getTargetContext(), "system")
+                && !(Boolean) network.invoke(null, getTargetContext(), "local")
+                && !(Boolean) network.invoke(null, getTargetContext(), "")
+                && !(Boolean) network.invoke(null, getTargetContext(), (Object) null),
+            "Go Core 统一服务是否联网的判断");
+        Method legacyAuth = policy.getMethod("legacyAuth", Context.class, String.class);
+        check((Boolean) legacyAuth.invoke(null, getTargetContext(), "legacy")
+                && (Boolean) legacyAuth.invoke(null, getTargetContext(), " legacy ")
+                && !(Boolean) legacyAuth.invoke(null, getTargetContext(), "")
+                && !(Boolean) legacyAuth.invoke(null, getTargetContext(), "api_key")
+                && !(Boolean) legacyAuth.invoke(null, getTargetContext(), (Object) null),
+            "Go Core 统一豆包旧版鉴权模式的判断");
         Method trim = loader.loadClass("app.msime.android.TextPolicy")
             .getMethod("trimUnicodeWhitespace", String.class);
         Method hasToken = loader.loadClass("app.msime.android.home.VoicePage")
@@ -64,25 +69,28 @@ public final class VoiceProviderSettingsDeviceSmoke extends Instrumentation {
             check((Boolean) credential.invoke(null, getTargetContext(), "doubao", wrapped)
                     && "synthetic-key".equals(trim.invoke(null, wrapped)), "豆包预检与保存裁剪一致");
         }
-        Method status = policy.getMethod("status", String.class, String.class, boolean.class);
-        check("密钥未填写完整，暂用系统识别".equals(status.invoke(null, "doubao", null, true)),
-            "共享 JNI 返回云端服务的回退状态");
+        Method status = policy.getMethod("status", Context.class, String.class, String.class, boolean.class);
+        check("密钥未填写完整，暂用系统识别".equals(
+                status.invoke(null, getTargetContext(), "doubao", null, true)),
+            "Go Core 返回云端服务的回退状态");
         check("没有可用的系统识别服务，可改用本地模型或豆包".equals(
-                status.invoke(null, "system", null, false)),
-            "共享 JNI 返回系统识别不可用状态");
-        check("使用设备自带的语音识别服务".equals(status.invoke(null, null, null, true))
-                && "使用设备自带的语音识别服务".equals(status.invoke(null, "", null, true)),
+                status.invoke(null, getTargetContext(), "system", null, false)),
+            "Go Core 返回系统识别不可用状态");
+        check("使用设备自带的语音识别服务".equals(
+                    status.invoke(null, getTargetContext(), null, null, true))
+                && "使用设备自带的语音识别服务".equals(
+                    status.invoke(null, getTargetContext(), "", null, true)),
             "未选择服务时空 UTF-8 请求仍按系统识别解释");
-        Method localStatus = policy.getMethod("localStatus", boolean.class, boolean.class);
+        Method localStatus = policy.getMethod("localStatus", Context.class, boolean.class, boolean.class);
         check("还需准备本地语音运行库，请在下方「本地识别准备」下载或导入".equals(
-                localStatus.invoke(null, true, false)),
-            "共享 JNI 返回本地运行库状态");
-        check(localStatus.invoke(null, true, true) == null
-                && status.invoke(null, "openai", "openai", false) == null
-                && status.invoke(null, "local", "local", true) == null,
+                localStatus.invoke(null, getTargetContext(), true, false)),
+            "Go Core 返回本地运行库状态");
+        check(localStatus.invoke(null, getTargetContext(), true, true) == null
+                && status.invoke(null, getTargetContext(), "openai", "openai", false) == null
+                && status.invoke(null, getTargetContext(), "local", "local", true) == null,
             "已就绪的配置无需状态提示");
         check("还没有选用可用模型，请在下方「本地模型」选用、下载或导入".equals(
-                localStatus.invoke(null, false, false)),
+                localStatus.invoke(null, getTargetContext(), false, false)),
             "缺少模型时优先提示模型");
         Class<?> polishPolicy = loader.loadClass("app.msime.android.VoicePolishSettingsPolicy");
         Method polishStatus = polishPolicy.getMethod("status", boolean.class, boolean.class, boolean.class);
