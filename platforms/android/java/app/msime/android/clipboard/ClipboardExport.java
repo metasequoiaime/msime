@@ -88,9 +88,9 @@ public final class ClipboardExport {
             String raw;
             try {
                 raw = CoreClientCalls.loadPreferences(context, directory);
-                if (!CoreClientCalls.isEnvelope(raw)) raw = NativeClient.loadPreferences(directory);
+                if (!CoreClientCalls.isEnvelope(raw)) return null;
             } catch (Exception | LinkageError unavailable) {
-                raw = NativeClient.loadPreferences(directory);
+                return null;
             }
             JSONObject response = new JSONObject(raw);
             if (!JsonPolicy.strictTrue(response.opt("ok"))) return null;
