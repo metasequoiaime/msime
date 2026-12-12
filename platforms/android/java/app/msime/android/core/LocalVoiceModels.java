@@ -68,9 +68,10 @@ public final class LocalVoiceModels {
         try {
             JSONObject request = new JSONObject().put("root", root(context.getFilesDir()).getAbsolutePath());
             String raw = CoreClientCalls.voiceLocalModels(context, request.toString());
-            if (CoreClientCalls.isEnvelope(raw)) return parseModels(raw);
-        } catch (java.io.IOException | RuntimeException | LinkageError ignored) {
-            // Core 不可用时回退旧宿主。
+            if (!CoreClientCalls.isEnvelope(raw)) throw new ResourcePacks.Failure("local_model_unavailable");
+            return parseModels(raw);
+        } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
+            throw new ResourcePacks.Failure("local_model_unavailable");
         }
         return list(context.getFilesDir());
     }
@@ -133,8 +134,7 @@ public final class LocalVoiceModels {
                     });
                 return value(raw).getJSONObject("value").getString("path");
             } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
-                return value(NativeClient.voiceLocalModelInstall(request.toString(), listener))
-                    .getJSONObject("value").getString("path");
+                throw new ResourcePacks.Failure("local_model_unavailable");
             } finally {
                 CORE_CALLS.remove(id, coreCall);
             }
@@ -157,14 +157,11 @@ public final class LocalVoiceModels {
             JSONObject request = new JSONObject()
                 .put("root", root(context.getFilesDir()).getAbsolutePath())
                 .put("id", id);
-            String raw;
-            try {
-                raw = CoreClientCalls.voiceLocalModelRemove(context, request.toString());
-                if (!CoreClientCalls.isEnvelope(raw)) raw = NativeClient.voiceLocalModelRemove(request.toString());
-            } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
-                raw = NativeClient.voiceLocalModelRemove(request.toString());
-            }
+            String raw = CoreClientCalls.voiceLocalModelRemove(context, request.toString());
+            if (!CoreClientCalls.isEnvelope(raw)) throw new ResourcePacks.Failure("local_model_unavailable");
             value(raw);
+        } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
+            throw new ResourcePacks.Failure("local_model_unavailable");
         } catch (JSONException error) {
             throw new ResourcePacks.Failure("invalid local model response");
         }
