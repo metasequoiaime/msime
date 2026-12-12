@@ -1,14 +1,14 @@
-# Agent Note: Android AI 模型列表移除 JNI Rust 回退
+# Agent Note: Android AI 模型列表统一走 Go Core
 
 Status: implemented
 
 ## Problem
 
-Android AI 模型列表请求已经优先调用 Go Core 的 `ai_models`，但 Core 连接失败或返回非信封时仍调用 `NativeClient.aiModels`。模型列表因此可能来自不同的服务配置 owner。
+Android AI 模型列表请求已经优先调用 Go Core 的 `ai_models`，但 Core 连接失败或返回非信封时仍调用 `NativeClient.aiModels`。模型列表因此可能来自不同的服务配置 owner。此前路由表还没有把基础 `ai_models` 列入 Android，导致带 `Context` 的 Java 调用在 Android 仍解析为 Rust。
 
 ## Decision
 
-带 `Context` 的 AI 模型列表只接受 Go Core 的完整信封。Core 连接、协议或业务失败统一抛出既有 `ai_settings_invalid`，不递归调用无上下文 JNI 入口。无 `Context` 的兼容入口保持不变。
+Android 的基础 `ai_models` 路由加入 Go Core。带 `Context` 的 AI 模型列表只接受 Go Core 的完整信封。Core 连接、协议或业务失败统一抛出既有 `ai_settings_invalid`，不递归调用无上下文 JNI 入口。无 `Context` 的兼容入口保持不变。
 
 ## Alternatives considered
 
@@ -20,4 +20,4 @@ Android 真实 AI 模型列表只有 Go Core 一个业务 owner。Core 不可用
 
 ## Verification
 
-通过 `GOTOOLCHAIN=go1.27.4 go test ./core/svc ./core/router ./apps/settings-nsgo/internal/rust -count=1`、`GOTOOLCHAIN=go1.27.4 go vet ./core/svc ./core/router ./apps/settings-nsgo/internal/rust`、`python3 scripts/test-go-no-sqlite.py`、`pnpm run verify-notes` 和 `git diff --check`。Android 全量编译仍受主线其他 Java 编译错误阻断，未据此宣称设备验收完成。
+通过 `GOTOOLCHAIN=go1.27.4 go test ./core/svc ./core/router ./apps/settings-nsgo/internal/rust -count=1`、`GOTOOLCHAIN=go1.27.4 go vet ./core/svc ./core/router ./apps/settings-nsgo/internal/rust`、`python3 scripts/test-go-no-sqlite.py`、`pnpm run verify-notes` 和 `git diff --check`。新增 Android 构建标签测试覆盖默认 Go 路由与环境变量回退，但本机未配置 `ANDROID_SDK_ROOT`，Android 全量编译和设备验收未完成，不能据此宣称已在设备验证。

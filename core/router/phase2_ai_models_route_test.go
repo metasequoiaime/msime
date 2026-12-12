@@ -9,7 +9,7 @@ import (
 	"msime/core/wire"
 )
 
-func TestAIModelsUsesGoOnDesktopAndRustElsewhere(t *testing.T) {
+func TestAIModelsUsesGoOnDesktopAndRustOnOtherHostPlatforms(t *testing.T) {
 	fallback := wire.New(wire.Options{Platform: runtime.GOOS})
 	defer fallback.Close()
 	svc.Register(fallback, &svc.Deps{})

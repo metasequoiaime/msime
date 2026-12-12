@@ -17,7 +17,7 @@
     "account_settings_export": {"state": "go", "goos": ["android"]},
     "ai_endpoint_check": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios", "ohos"]},
     "ai_http_request": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios"]},
-    "ai_models": {"state": "go", "goos": ["darwin", "windows", "ios"]},
+    "ai_models": {"state": "go", "goos": ["darwin", "windows", "android", "ios"]},
     "ai_provider_catalog": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios"]},
     "ai_provider_update": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios"]},
     "ai_skin_cancel": {"state": "go", "goos": ["darwin", "linux", "windows", "android", "ios", "ohos"]},

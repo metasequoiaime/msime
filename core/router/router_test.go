@@ -172,7 +172,7 @@ func TestGeneratedTableRoutesOnlyFirstPureMethodsToGo(t *testing.T) {
 		"ai_test":                                 {"darwin", "windows", "android", "ios"},
 		"providers.ai_models":                     {"darwin", "windows", "android", "ios"},
 		"providers.ai_test":                       {"darwin", "windows", "android", "ios"},
-		"ai_models":                               {"darwin", "windows", "ios"},
+		"ai_models":                               {"darwin", "windows", "android", "ios"},
 		"providers.test_api_credential":           {"darwin", "windows", "ios"},
 		"test_api_credential":                     {"darwin", "windows", "ios"},
 		"test_voice_credential":                   {"darwin", "windows", "ios"},
