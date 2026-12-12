@@ -163,8 +163,7 @@ final class InputSessionTransport implements AutoCloseable {
 
     String emojiCatalog(String query, String resources) {
         if (core == null) return NativeClient.emojiCatalog(query, resources);
-        String result = call(() -> core.emojiCatalog(query, resources));
-        return result.startsWith("{\"ok\":false") ? NativeClient.emojiCatalog(query, resources) : result;
+        return call(() -> core.emojiCatalog(query, resources));
     }
 
     String convertToTraditional(String text, int variant) {
