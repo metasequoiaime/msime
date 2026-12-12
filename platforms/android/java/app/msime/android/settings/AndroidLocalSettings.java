@@ -55,6 +55,8 @@ public final class AndroidLocalSettings {
     public static final String LETTER_CORNER_HINTS = "platform.android.letter_corner_hints";
     public static final String SPACE_CURSOR = "platform.android.space_cursor";
     public static final String SPACE_VOICE = "platform.android.space_voice";
+    /** 双击空格在句末输入句号，默认关，只在本机保存。 */
+    public static final String SPACE_DOUBLE_TAP_PERIOD = "platform.android.space_double_tap_period";
     public static final String KEY_ANIMATION = "platform.android.key_animation";
     public static final String TOOLBAR_PHRASE = "platform.android.toolbar_phrase";
     public static final String TOOLBAR_SCHEME = "platform.android.toolbar_scheme";
@@ -251,6 +253,7 @@ public final class AndroidLocalSettings {
         bool(LETTER_CORNER_HINTS, true, true);
         bool(SPACE_CURSOR, true, true);
         bool(SPACE_VOICE, true, true);
+        bool(SPACE_DOUBLE_TAP_PERIOD, false, false);
         choice(KEY_ANIMATION, "none", true, "none", "bounce", "ripple", "glow", "lift");
         bool(TOOLBAR_PHRASE, true, true);
         bool(TOOLBAR_SCHEME, true, true);
