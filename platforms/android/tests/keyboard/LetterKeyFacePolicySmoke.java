@@ -7,6 +7,12 @@ public final class LetterKeyFacePolicySmoke {
             "Chinese mode draws uppercase faces");
         check(LetterKeyFacePolicy.face("a", true, false, false, false).equals("A"),
             "Chinese face is uppercase");
+        check(!LetterKeyFacePolicy.displaysUppercase(true, false, false, false, false),
+            "Chinese lowercase-face option is respected");
+        check(LetterKeyFacePolicy.face("a", true, false, false, false, false).equals("a"),
+            "Chinese lowercase-face option draws lowercase");
+        check(LetterKeyFacePolicy.face("a", true, false, false, true, false).equals("A"),
+            "Chinese lowercase-face option still draws typed uppercase");
         check(LetterKeyFacePolicy.accessibilityLabel("a", true, false, false)
             .equals("字母 A"), "Chinese uppercase face is not announced as shift");
         // type() 在 Shift 锁定时送大写，中文模式也不例外：键面和读屏都要说大写。

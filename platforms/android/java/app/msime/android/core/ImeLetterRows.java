@@ -107,6 +107,8 @@ final class ImeLetterRows {
     private Boolean builtLayerSymbolFirst;
     /** 当前键行若是 {@link #rebuildKeyRows} 的通用分支在字母层建的，记下按哪个布局建；其他分支建的为 -1。只有这种键行能就地换大小写（{@link #refreshLetterCase}）。 */
     private int builtLetterLayout = -1;
+    /** 通用字母键行建立时采用的中文键面大小写开关。 */
+    private boolean builtUppercaseChineseFaces;
     /** 分离式键盘建行时第二行有没有算上微软双拼的 `;` 键（{@link #microsoftTenKeys}）；它决定两半的切分位置和内侧 G 是否重复，变了只能重建，不能就地换大小写。 */
     private boolean builtMicrosoftTenKeys;
     /** 通用分支建的韩文键帽和它们的 QWERTY 字母，Shift 换的是双辅音键面，就地改它们（{@link #refreshLetterCase}）。 */
@@ -761,11 +763,13 @@ final class ImeLetterRows {
         boolean localMode = s.view != null
             && !"none".equals(JsonPolicy.strictStringOrEmpty(s.view.opt("local_mode")));
         boolean shifted = s.letterCase.usesUppercase();
+        boolean uppercaseChineseFaces = !s.localSettings.bool(AndroidLocalSettings.CHINESE_LETTER_LOWERCASE);
         for (int index = 0; index < s.shuangpinKeyButtons.size(); index++) {
             String input = s.shuangpinKeyInputs.get(index);
             if (";".equals(input)) continue;
             Button key = s.shuangpinKeyButtons.get(index);
-            key.setText(LetterKeyFacePolicy.face(input, chineseMode, japanese, localMode, shifted));
+            key.setText(LetterKeyFacePolicy.face(input, chineseMode, japanese, localMode, shifted,
+                uppercaseChineseFaces));
             key.setContentDescription(LetterKeyFacePolicy.accessibilityLabel(
                 input, chineseMode, localMode, shifted));
         }
@@ -776,6 +780,13 @@ final class ImeLetterRows {
             key.setContentDescription(KoreanKeyboardLayout.accessibilityLabel(input, shifted));
         }
         return true;
+    }
+
+    /** 中文键面开关变化时，字母键的数量和位置不变，只需要就地换文字。 */
+    boolean letterCaseFacesStale() {
+        return builtLetterLayout >= 0
+            && builtUppercaseChineseFaces
+                != !s.localSettings.bool(AndroidLocalSettings.CHINESE_LETTER_LOWERCASE);
     }
 
     private int drawnTouchLayout = -1;
@@ -840,6 +851,7 @@ final class ImeLetterRows {
         builtLayerLongSpace = null;
         builtLayerSymbolFirst = null;
         builtLetterLayout = -1;
+        builtUppercaseChineseFaces = !s.localSettings.bool(AndroidLocalSettings.CHINESE_LETTER_LOWERCASE);
         builtJapaneseRomaji = japaneseRomaji();
         koreanKeyButtons.clear();
         koreanKeyInputs.clear();
@@ -949,6 +961,7 @@ final class ImeLetterRows {
         boolean localMode = s.view != null
             && !"none".equals(JsonPolicy.strictStringOrEmpty(s.view.opt("local_mode")));
         boolean shifted = s.letterCase.usesUppercase();
+        boolean uppercaseChineseFaces = !s.localSettings.bool(AndroidLocalSettings.CHINESE_LETTER_LOWERCASE);
         boolean koreanKeycaps = s.keyboardLayer == KeyboardLayout.Layer.LETTERS
             && s.displayedTouchLayout(s.view) == KeyboardLayout.KOREAN_LAYOUT;
         boolean zhuyinLayout = s.displayedTouchLayout(s.view) == KeyboardLayout.ZHUYIN_LAYOUT;
@@ -982,7 +995,8 @@ final class ImeLetterRows {
                 ? s.symbolFace(key)
                 : koreanKeycaps ? KoreanKeyboardLayout.face(key, shifted)
                 : zhuyinKeycaps ? ZhuyinKeyboardLayout.face(key)
-                : LetterKeyFacePolicy.face(key, chineseMode, japanese, localMode, shifted);
+                : LetterKeyFacePolicy.face(key, chineseMode, japanese, localMode, shifted,
+                    uppercaseChineseFaces);
             Button keyButton;
             if (standardLetters && builtJapaneseRomaji
                     && JapaneseRomajiLayout.LONG_VOWEL_INPUT.equals(input)) {

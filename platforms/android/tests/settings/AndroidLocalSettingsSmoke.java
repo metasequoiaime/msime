@@ -52,6 +52,7 @@ public final class AndroidLocalSettingsSmoke {
     private static void defaults() {
         AndroidLocalSettings.Snapshot settings = AndroidLocalSettings.defaults();
         check(!settings.bool(AndroidLocalSettings.AUTO_CAPITALIZATION), "English defaults to lowercase");
+        check(!settings.bool(AndroidLocalSettings.CHINESE_LETTER_LOWERCASE), "Chinese letter faces default to uppercase");
         check("siji".equals(settings.choice(AndroidLocalSettings.APP_THEME)), "app theme default");
         check("off".equals(settings.choice(AndroidLocalSettings.ONE_HANDED)), "one-handed default");
         check(!settings.bool(AndroidLocalSettings.SPLIT_KEYBOARD), "split keyboard is off by default");
@@ -173,6 +174,11 @@ public final class AndroidLocalSettingsSmoke {
             AndroidLocalSettings.accepted(Map.of(AndroidLocalSettings.AUTO_CAPITALIZATION, true)));
         check(enabled.bool(AndroidLocalSettings.AUTO_CAPITALIZATION), "explicit opt-in is respected");
         check(!enabled.synced().containsKey(AndroidLocalSettings.AUTO_CAPITALIZATION), "opt-in is not synced");
+        AndroidLocalSettings.Spec letterCase = AndroidLocalSettings.spec(AndroidLocalSettings.CHINESE_LETTER_LOWERCASE);
+        check(!letterCase.synced && letterCase.accept("true") == null, "Chinese letter face setting stays local and typed");
+        AndroidLocalSettings.Snapshot lowercase = new AndroidLocalSettings.Snapshot(
+            AndroidLocalSettings.accepted(Map.of(AndroidLocalSettings.CHINESE_LETTER_LOWERCASE, true)));
+        check(lowercase.bool(AndroidLocalSettings.CHINESE_LETTER_LOWERCASE), "lowercase letter face opt-in is respected");
     }
 
     private static void diagnosticDirectorySetting() {

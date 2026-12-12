@@ -91,6 +91,8 @@ public final class AndroidLocalSettings {
     public static final String SWAP_LANGUAGE_NUMBER_KEYS = "platform.android.swap_language_number_keys";
     /** 英文是否按编辑器标记自动大写，默认关闭，只在本机保存；手动 Shift 不受影响。 */
     public static final String AUTO_CAPITALIZATION = "platform.android.auto_capitalization";
+    /** 中文 26 键字母键面是否显示小写，默认关闭，只在本机保存；实际送给引擎的大小写不受影响。 */
+    public static final String CHINESE_LETTER_LOWERCASE = "platform.android.chinese_letter_lowercase";
     /** 剪贴板面板一行排几条（{@link ClipboardLayoutPolicy}）：`one` 单列、`two` 双列，默认单列。同步字段表里没有这个键，只在本机。 */
     public static final String CLIPBOARD_COLUMNS = "platform.android.clipboard_columns";
     /** 剪贴板详情底部「插入」「返回」操作行的水平对齐，默认左对齐，只在本机。 */
@@ -275,6 +277,7 @@ public final class AndroidLocalSettings {
         bool(LANGUAGE_KEY_CYCLE, false, false);
         bool(SWAP_LANGUAGE_NUMBER_KEYS, false, false);
         bool(AUTO_CAPITALIZATION, false, false);
+        bool(CHINESE_LETTER_LOWERCASE, false, false);
         choice(CLIPBOARD_COLUMNS, ClipboardLayoutPolicy.ONE_COLUMN, false,
             ClipboardLayoutPolicy.ONE_COLUMN, ClipboardLayoutPolicy.TWO_COLUMNS);
         choice(CLIPBOARD_DETAIL_ACTION_ALIGNMENT, ClipboardDetailActionPolicy.LEFT, false,
