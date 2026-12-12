@@ -45,30 +45,26 @@ public final class VoicePunctuation {
         return apply(null, text, mode);
     }
 
-    /** 优先经 Go Core 处理，Core 连接失败时回退 JNI。 */
+    /** 带 Context 的真实路径经 Go Core 处理，Core 失败时保留原文。 */
     public static String apply(Context context, String text, String mode) {
         if (text == null || text.isEmpty() || AUTO.equals(mode(mode))) return text;
         try {
             JSONObject request = new JSONObject().put("text", text).put("mode", mode(mode));
-            String response = context == null
-                ? NativeClient.voicePunctuation(request.toString())
-                : CoreClientCalls.voicePunctuation(context, request.toString());
-            if (context != null && !CoreClientCalls.isEnvelope(response))
-                response = NativeClient.voicePunctuation(request.toString());
+            if (context == null) {
+                String response = NativeClient.voicePunctuation(request.toString());
+                JSONObject value = JsonPolicy.objectValue(new JSONObject(response));
+                if (value == null) return text;
+                String processed = JsonPolicy.strictString(value.opt("text"));
+                return processed == null ? text : processed;
+            }
+            String response = CoreClientCalls.voicePunctuation(context, request.toString());
+            if (!CoreClientCalls.isEnvelope(response)) return text;
             JSONObject value = JsonPolicy.objectValue(new JSONObject(response));
             if (value == null) return text;
             String processed = JsonPolicy.strictString(value.opt("text"));
             return processed == null ? text : processed;
         } catch (java.io.IOException | JSONException | RuntimeException | LinkageError error) {
-            if (context == null) return text;
-            try {
-                JSONObject value = JsonPolicy.objectValue(new JSONObject(NativeClient.voicePunctuation(
-                    new JSONObject().put("text", text).put("mode", mode(mode)).toString())));
-                String processed = value == null ? null : JsonPolicy.strictString(value.opt("text"));
-                return processed == null ? text : processed;
-            } catch (JSONException | RuntimeException | LinkageError ignored) {
-                return text;
-            }
+            return text;
         }
     }
 }
