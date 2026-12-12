@@ -46,7 +46,7 @@ public final class BackendTranslationClient implements CandidateTranslationStore
     private final Tokens tokens;
 
     public BackendTranslationClient(Context context) {
-        this(rust(context.getApplicationContext()), BackendTranslationClient::httpExchange,
+        this(core(context.getApplicationContext()), BackendTranslationClient::httpExchange,
             sharedTokens(context.getApplicationContext()));
     }
 
@@ -65,7 +65,7 @@ public final class BackendTranslationClient implements CandidateTranslationStore
         return rejected -> new BackendAnonymousAccount(application).accessToken(rejected);
     }
 
-    private static Gloss rust(Context context) {
+    private static Gloss core(Context context) {
         return new Gloss() {
             @Override public Plan request(List<String> texts, String target) throws Exception {
                 JSONObject plan = call(new JSONObject().put("operation", "request")
@@ -95,9 +95,9 @@ public final class BackendTranslationClient implements CandidateTranslationStore
                 String raw;
                 try {
                     raw = CoreClientCalls.accountGloss(context, request.toString());
-                    if (!CoreClientCalls.isEnvelope(raw)) raw = NativeClient.accountGloss(request.toString());
+                    if (!CoreClientCalls.isEnvelope(raw)) throw new AccountStore.Failure("account_unavailable", 0);
                 } catch (IOException | RuntimeException | LinkageError unavailable) {
-                    raw = NativeClient.accountGloss(request.toString());
+                    throw new AccountStore.Failure("account_unavailable", 0);
                 }
                 Object value = AccountStore.value(raw);
                 if (!(value instanceof JSONObject answer))
