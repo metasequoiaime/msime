@@ -27,7 +27,6 @@ enum ControlId {
   diagnostic_command_line_candidates,
   escape_keeps_selected_word_help = 390, enter_learns_english_word_help,
   mixed_quick_phrase_help, mixed_quick_phrase_first_help, wubi_phrase_placement_help,
-  second_third_candidate_help,
   word_character_keys = 400, second_third_candidate, backspace_reverts, escape_keeps_selected_word, navigation_minus_equal, navigation_comma_period,
   navigation_brackets, navigation_mouse_wheel, navigation_arrows, navigation_left_right,
   traditional_output = 500, output_description, chinese_english_spacing, fullwidth_output,

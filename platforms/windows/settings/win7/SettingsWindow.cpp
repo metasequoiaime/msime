@@ -1569,8 +1569,6 @@ struct SettingsWindow::State {
         word_character_keys, 130, 180);
     item(L"BUTTON", L"二三候选", WS_TABSTOP | BS_AUTOCHECKBOX | BS_NOTIFY,
         second_third_candidate, 180, 28);
-    row_help(second_third_candidate_help, L"二三候选",
-        L"开启后，组字时按 ; 选第二个候选、按 ' 选第三个候选；组字中的 ' 不再作为音节分隔符。");
     item(L"BUTTON", L"退格键回退已选候选词", WS_TABSTOP | BS_AUTOCHECKBOX | BS_NOTIFY,
         backspace_reverts, 222, 28);
     item(L"STATIC", L"关闭后，退格只删除剩余拼写，保留已选文字；拼写删空时上屏已选文字。", SS_LEFT, -1, 258, 48);
