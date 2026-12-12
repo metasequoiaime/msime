@@ -9956,13 +9956,9 @@ public final class MSIMEInputService extends InputMethodService {
                             JSONObject value = envelope.optJSONObject("value");
                             answer = value == null ? null : value.optString("notice", null);
                         } else answer = null;
-                    } else {
-                        answer = NativeClient.personalWordbookAdd(directory, text, translation, reading);
-                    }
+                    } else answer = null;
                 } catch (RuntimeException | LinkageError error) {
-                    try {
-                        answer = NativeClient.personalWordbookAdd(directory, text, translation, reading);
-                    } catch (RuntimeException | LinkageError fallback) { answer = null; }
+                    answer = null;
                 }
                 String shown = answer == null ? PERSONAL_WORDBOOK_FAILURE : answer;
                 main.post(() -> notice(shown));
