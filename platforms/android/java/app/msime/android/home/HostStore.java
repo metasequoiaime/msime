@@ -112,9 +112,9 @@ public final class HostStore {
         String response;
         try {
             response = CoreClientCalls.savePreferences(context, directory, revision, document);
-            if (!CoreClientCalls.isEnvelope(response)) response = NativeClient.savePreferences(directory, revision, document);
+            if (!CoreClientCalls.isEnvelope(response)) return null;
         } catch (Exception | LinkageError coreUnavailable) {
-            response = NativeClient.savePreferences(directory, revision, document);
+            return null;
         }
         JSONObject saved = value(response);
         // Every user write marks settings dirty here, so no caller can forget it and lose the edit to the next cloud download. Cloud downloads go through NativeClient.accountSettingsApply, not this method, so they never mark themselves dirty.
