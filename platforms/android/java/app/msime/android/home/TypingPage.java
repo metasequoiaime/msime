@@ -476,7 +476,7 @@ public final class TypingPage extends ReloadingDetailPage {
         }
         boolean running = status != null && status.running();
         group.button(title, subtitle, running ? "取消" : status == null ? "下载" : "重试", () -> {
-            if (running) ResourcePackService.cancel(pack);
+            if (running) ResourcePackService.cancel(requireContext(), pack);
             else ResourcePackService.request(requireContext(), pack, packSize(state, pack));
         }).help(description);
     }
@@ -487,7 +487,7 @@ public final class TypingPage extends ReloadingDetailPage {
         OptionSheet sheet = new OptionSheet(context, language.title, packState(state, pack));
         ResourcePackService.Status status = ResourcePackService.status(pack);
         if (status != null && status.running()) {
-            sheet.option("取消下载", false, () -> ResourcePackService.cancel(pack));
+            sheet.option("取消下载", false, () -> ResourcePackService.cancel(requireContext(), pack));
         } else {
             long size = packSize(state, pack);
             String label = status == null ? "下载" + ResourcePackService.title(pack)

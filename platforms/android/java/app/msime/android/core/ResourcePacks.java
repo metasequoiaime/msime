@@ -243,11 +243,21 @@ public final class ResourcePacks {
     }
 
     /** 停下正在安装的 {@code id}；任何线程，立即返回。 */
-    public static void cancel(String id) {
+    public static void cancel(Context context, String id) {
         if (id == null) return;
         CoreJobClient.Call core = CORE_CALLS.remove(id);
-        if (core != null) core.cancel();
-        else NativeClient.resourcePackCancel(id);
+        if (core != null) {
+            core.cancel();
+            return;
+        }
+        try {
+            String response = CoreClientCalls.resourcePackCancel(context, id);
+            if (!CoreClientCalls.isEnvelope(response)) {
+                throw new java.io.IOException("resource pack cancel returned no envelope");
+            }
+        } catch (java.io.IOException | RuntimeException | LinkageError ignored) {
+            // 取消没有同步结果，Core 不可用时保持已有下载状态，等待下一次状态刷新。
+        }
     }
 
     /** 主进程工作线程卸载已发布的资源包，安装中拒绝；不删除用户原来下载的文件。

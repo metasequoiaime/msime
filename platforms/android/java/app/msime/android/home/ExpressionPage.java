@@ -315,7 +315,7 @@ public final class ExpressionPage extends ReloadingDetailPage {
         String pack = ResourcePacks.RERANK_MODEL;
         app.msime.android.RerankModelDownload.cancelScheduled(requireContext());
         ResourcePackService.Status status = ResourcePackService.status(pack);
-        if (status != null && status.running()) ResourcePackService.cancel(pack);
+        if (status != null && status.running()) ResourcePackService.cancel(requireContext(), pack);
         else if (rerankModel != null && !"missing".equals(rerankModel.state())) ResourcePackService.remove(requireContext(), pack);
     }
 
@@ -333,7 +333,7 @@ public final class ExpressionPage extends ReloadingDetailPage {
         }
         boolean active = status != null && status.running();
         group.button(ResourcePackService.title(pack), subtitle, active ? "取消" : status == null ? "下载" : "重试", () -> {
-            if (active) ResourcePackService.cancel(pack);
+            if (active) ResourcePackService.cancel(requireContext(), pack);
             else ResourcePackService.request(requireContext(), pack, rerankModel.size());
         }).help(description);
     }

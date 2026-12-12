@@ -214,6 +214,10 @@ public final class CoreClientCalls {
         return call(context, "resource_packs", request == null ? "null" : request);
     }
 
+    public static String resourcePackCancel(Context context, String pack) throws IOException {
+        return call(context, "resource_pack_cancel", CoreJson.quote(pack == null ? "" : pack));
+    }
+
     public static String snapshotQueue(Context context, String request) throws IOException {
         return call(context, "snapshot_queue", request == null ? "null" : request);
     }

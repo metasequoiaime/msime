@@ -255,15 +255,15 @@ public final class ResourcePackService extends Service {
     }
 
     /** 停下这个资源包的下载；已下载的部分留着，下次接着下。 */
-    public static void cancel(String pack) {
+    public static void cancel(Context context, String pack) {
         Status current = STATUS.get(pack);
         if (current != null && current.running()) CANCELLING.add(pack);
-        cancelInstall(pack);
+        cancelInstall(context, pack);
     }
 
-    private static void cancelInstall(String pack) {
+    private static void cancelInstall(Context context, String pack) {
         if (isVoiceModel(pack)) LocalVoiceModels.cancel(pack.substring(VOICE_MODEL_PREFIX.length()));
-        else ResourcePacks.cancel(pack);
+        else ResourcePacks.cancel(context, pack);
     }
 
     /** 资源包给用户看的名字。 */
@@ -357,7 +357,7 @@ public final class ResourcePackService extends Service {
         String pack = intent == null ? null : intent.getStringExtra(EXTRA_PACK);
         if (ACTION_CANCEL.equals(action)) {
             List<String> running = runningPacks();
-            for (String each : running) cancel(each);
+            for (String each : running) cancel(this, each);
             // 下载已经结束后才点到的取消：这次启动的服务没有事可做，不留在后台。
             if (running.isEmpty()) stopSelf(startId);
             return START_NOT_STICKY;
@@ -390,7 +390,7 @@ public final class ResourcePackService extends Service {
 
     /** Android 15 起 dataSync 前台服务每天有时长上限，到点时系统要求立即停下：取消全部下载，已下的部分留着续传。 */
     @Override public void onTimeout(int startId, int fgsType) {
-        for (String running : runningPacks()) cancel(running);
+        for (String running : runningPacks()) cancel(this, running);
         stop();
     }
 

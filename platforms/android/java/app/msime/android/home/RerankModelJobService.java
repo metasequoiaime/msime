@@ -31,7 +31,7 @@ public final class RerankModelJobService extends JobService {
 
     /** 系统停下任务（网络换成了按流量计费、电量低等）：取消下载，留着已下的部分，条件满足时再跑。 */
     @Override public boolean onStopJob(JobParameters params) {
-        ResourcePacks.cancel(ResourcePacks.RERANK_MODEL);
+        ResourcePacks.cancel(getApplicationContext(), ResourcePacks.RERANK_MODEL);
         Thread running = worker;
         if (running != null) running.interrupt();
         return true;

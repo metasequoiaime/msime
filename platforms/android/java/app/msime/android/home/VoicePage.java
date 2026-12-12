@@ -387,7 +387,7 @@ public final class VoicePage extends ReloadingDetailPage {
                 case DOWNLOAD -> group.button(model.title(),
                     LocalVoiceModelPolicy.summary(model.description(), model.archiveSize(), model.memory()), "下载", start);
                 case RETRY -> group.button(model.title(), running, "重试", start);
-                case CANCEL -> group.button(model.title(), running, "取消", () -> ResourcePackService.cancel(key));
+                case CANCEL -> group.button(model.title(), running, "取消", () -> ResourcePackService.cancel(requireContext(), key));
                 case VERIFYING -> group.button(model.title(), running, "校验中", () -> {}).setEnabled(false);
             }
         }
@@ -785,7 +785,7 @@ public final class VoicePage extends ReloadingDetailPage {
         }
         boolean downloading = status != null && status.running();
         group.button("本地语音运行库", subtitle, downloading ? "取消" : status == null ? "下载" : "重试", () -> {
-            if (downloading) ResourcePackService.cancel(pack);
+            if (downloading) ResourcePackService.cancel(requireContext(), pack);
             else requestRuntime(state);
         });
     }
