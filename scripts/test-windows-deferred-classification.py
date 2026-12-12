@@ -30,6 +30,7 @@ HARNESS = r'''
 #include "AltGrKeyPolicy.h"
 #include "SmartPunctuationDeferralPolicy.h"
 #include "HostKoreanKey.h"
+#include "InputKeyPolicy.h"
 using std::min;
 using UINT = unsigned;
 using WCHAR = wchar_t;
@@ -839,6 +840,7 @@ def main() -> int:
         unit.write_text(harness + body + TESTS)
         subprocess.run([compiler, "-std=c++17", "-Wall", "-Wextra", "-Werror", "-DMSIME_EDITION_FULL",
                         "-I" + str(ROOT / "platforms/windows/common"),
+                        "-I" + str(ROOT / "platforms/windows/src/input"),
                         "-I" + str(ROOT / "crates/host-api/include"),
                         "-I" + str(ROOT / "platforms/windows/tsf/Global"),
                         "-I" + str(ROOT / "platforms/windows/tsf"), str(unit), "-o", str(binary)], check=True)
