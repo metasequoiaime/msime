@@ -186,13 +186,6 @@ public final class LocalAsrRecognizer {
      * @param hostOptions the runtime options document (HostOptions) the hotwords are read with when none are supplied; empty skips hotwords
      * @param hotwordTexts the words the shared layer already resolved (the Tauri request's `hotwords`), parallel to `hotwordPinyin`; null or empty reads them through `hostOptions` instead
      */
-    public String recognize(String modelDirectory, Path trustedRoot, String language, String hostOptions,
-                            String[] hotwordTexts, String[] hotwordPinyin,
-                            Listener listener) throws Refused {
-        return recognize(null, modelDirectory, trustedRoot, language, hostOptions,
-            hotwordTexts, hotwordPinyin, listener);
-    }
-
     public String recognize(Context context, String modelDirectory, Path trustedRoot, String language,
                             String hostOptions, String[] hotwordTexts, String[] hotwordPinyin,
                             Listener listener) throws Refused {
@@ -432,9 +425,8 @@ public final class LocalAsrRecognizer {
             JSONObject request = new JSONObject()
                 .put("options", new JSONObject(hostOptions))
                 .put("limit", LocalAsrPolicy.HOTWORD_LIMIT);
-            String raw = context == null ? NativeClient.voiceHotwords(request.toString())
-                : CoreClientCalls.voiceHotwords(context, request.toString());
-            if (context != null && !CoreClientCalls.isEnvelope(raw)) return new JSONArray();
+            String raw = CoreClientCalls.voiceHotwords(context, request.toString());
+            if (!CoreClientCalls.isEnvelope(raw)) return new JSONArray();
             JSONObject response = new JSONObject(raw);
             if (!JsonPolicy.strictTrue(response.opt("ok"))) {
                 return new JSONArray();
@@ -478,9 +470,8 @@ public final class LocalAsrRecognizer {
     private static String corrected(Context context, String text, JSONArray hotwords) {
         try {
             JSONObject request = new JSONObject().put("text", text).put("hotwords", hotwords);
-            String raw = context == null ? NativeClient.voiceHotwordCorrect(request.toString())
-                : CoreClientCalls.voiceHotwordCorrect(context, request.toString());
-            if (context != null && !CoreClientCalls.isEnvelope(raw)) return text;
+            String raw = CoreClientCalls.voiceHotwordCorrect(context, request.toString());
+            if (!CoreClientCalls.isEnvelope(raw)) return text;
             JSONObject response = new JSONObject(raw);
             JSONObject value = JsonPolicy.objectValue(response);
             if (value == null || value.isNull("text")) return text;
@@ -496,9 +487,8 @@ public final class LocalAsrRecognizer {
         if (kind.isEmpty() || text.isEmpty()) return text;
         try {
             JSONObject request = new JSONObject().put("text", text).put("kind", kind);
-            String raw = context == null ? NativeClient.voiceNormalizeNumbers(request.toString())
-                : CoreClientCalls.voiceNormalizeNumbers(context, request.toString());
-            if (context != null && !CoreClientCalls.isEnvelope(raw)) return text;
+            String raw = CoreClientCalls.voiceNormalizeNumbers(context, request.toString());
+            if (!CoreClientCalls.isEnvelope(raw)) return text;
             JSONObject response = new JSONObject(raw);
             JSONObject value = JsonPolicy.objectValue(response);
             if (value == null || value.isNull("text")) return text;
