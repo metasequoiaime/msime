@@ -18,6 +18,8 @@ Android 带 `Context` 的语音配置已经由 Go Core 的 `mobile_voice_configu
 
 Android 真实语音配置只有 Go Core 一个来源，Core 暂时不可用时不会使用旧 Rust 快照误发请求。
 
+后续无上下文兼容入口收窄见[Android 语音配置兼容入口收窄](2026-12-12-android-voice-configuration-compat-go.md)。
+
 ## Verification
 
 通过 `GOTOOLCHAIN=go1.27.4 go test ./core/svc ./core/router ./apps/settings-nsgo/internal/rust -count=1`、`GOTOOLCHAIN=go1.27.4 go vet ./core/svc ./core/router ./apps/settings-nsgo/internal/rust`、`python3 scripts/test-go-no-sqlite.py`、`pnpm run verify-notes` 和 `git diff --check`。Android 全量编译仍受主线既有 Java 编译错误阻断，未据此宣称设备验收完成。

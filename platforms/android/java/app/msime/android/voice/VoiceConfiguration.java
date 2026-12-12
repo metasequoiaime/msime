@@ -105,16 +105,6 @@ public final class VoiceConfiguration {
         return localModel;
     }
 
-    /** Read the shared resolution for this preferences directory; failures mean "not configured". */
-    public static VoiceConfiguration read(String directory, String requestId) {
-        if (directory == null || directory.isEmpty()) return none();
-        try {
-            return decode(NativeClient.mobileVoiceConfiguration(directory), requestId);
-        } catch (RuntimeException | LinkageError error) {
-            return none();
-        }
-    }
-
     /** 带 Context 的真实路径只从 Android Go Core 读取共享解析。 */
     public static VoiceConfiguration read(Context context, String directory, String requestId) {
         if (directory == null || directory.isEmpty()) return none();
