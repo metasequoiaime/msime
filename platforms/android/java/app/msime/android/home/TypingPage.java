@@ -15,7 +15,6 @@ import app.msime.android.CandidateTranslationPolicy;
 import app.msime.android.HttpBodyPolicy;
 import app.msime.android.InputFeatureToggle;
 import app.msime.android.KeyboardScheme;
-import app.msime.android.NativeClient;
 import app.msime.android.NineKeyShuangpinKeypad;
 import app.msime.android.JsonPolicy;
 import app.msime.android.ResourcePackService;
@@ -44,7 +43,7 @@ import org.json.JSONObject;
  *
  * <p>日语的日文词典，粤拼、注音和笔画共用的语言词库，以及英文以外目标语言的离线释义都是按需下载的资源包（{@link ResourcePacks}）。还没下载的方案照样列在「添加方案」里，标出要下载的大小；添加时先把方案写进 `enabled`，再经 {@link ResourcePackService} 下载（按流量计费的网络先确认），词典到达前键盘不列出它，装好后下一次进入输入框就出现。已经添加、词典还没到的方案在列表里显示下载状态：需下载、下载中 x%、校验中、失败和原因，点开可以下载、取消、重试或移除。页面从不自己发起下载，只响应用户的点击。
  *
- * <p>辅助码方案列表先是内置方案，来自 `NativeClient.hostCapabilities` 的 `helpcode_schemas`，没有这个字段时用不含郑码的内置列表（P14）；后面是用户导入的码表（#7176），即 `msime_client_plugins` 的 `catalog` 里 `kind = "helpcode"` 的包。开关和方案都写进当前方案所属的那一份（双拼用 `shuangpin_helpcode`，其余用 `quanpin_helpcode`），选导入的码表写 `plugins.helpcode_pack_*`，规则见 {@link HelpcodeChoicePolicy}；关掉时不再列出方案。「导入辅助码表…」经系统文件选择器（SAF）选一个 `.txt`，严格按 UTF-8 解码后交给 `import_helpcode_table`，成功后自动选中它；「管理已导入的码表」里可以删除，删的是正在用的码表时退回内置方案。共享的辅助码设置没有「部首 / 笔画 / 混合」模式，所以本页不提供模式选择。
+ * <p>辅助码方案列表先是内置方案，来自共享 `host_capabilities` 的 `helpcode_schemas`，没有这个字段时用不含郑码的内置列表（P14）；后面是用户导入的码表（#7176），即 `msime_client_plugins` 的 `catalog` 里 `kind = "helpcode"` 的包。开关和方案都写进当前方案所属的那一份（双拼用 `shuangpin_helpcode`，其余用 `quanpin_helpcode`），选导入的码表写 `plugins.helpcode_pack_*`，规则见 {@link HelpcodeChoicePolicy}；关掉时不再列出方案。「导入辅助码表…」经系统文件选择器（SAF）选一个 `.txt`，严格按 UTF-8 解码后交给 `import_helpcode_table`，成功后自动选中它；「管理已导入的码表」里可以删除，删的是正在用的码表时退回内置方案。共享的辅助码设置没有「部首 / 笔画 / 混合」模式，所以本页不提供模式选择。
  */
 public final class TypingPage extends ReloadingDetailPage {
     @Override protected java.util.List<String> sectionTitles() {
@@ -225,12 +224,9 @@ public final class TypingPage extends ReloadingDetailPage {
         // catch 和返回都要用到它，所以声明在 try 外面；读到列表后再按它的长度预留容量。
         List<String[]> schemas = new ArrayList<>(HELPCODE_DEFAULTS.length);
         try {
-            JSONObject root;
-            try {
-                root = new JSONObject(CoreClientCalls.hostCapabilities(context));
-            } catch (Exception coreUnavailable) {
-                root = new JSONObject(NativeClient.hostCapabilities("android"));
-            }
+            String raw = CoreClientCalls.hostCapabilities(context);
+            if (!CoreClientCalls.isEnvelope(raw)) throw new JSONException("host capabilities core unavailable");
+            JSONObject root = new JSONObject(raw);
             JSONObject value = JsonPolicy.objectValue(root);
             JSONArray listed = value == null ? null : value.optJSONArray("helpcode_schemas");
             if (listed != null) schemas = new ArrayList<>(listed.length());
@@ -247,7 +243,7 @@ public final class TypingPage extends ReloadingDetailPage {
                     }
                 }
             }
-        } catch (JSONException | RuntimeException | LinkageError error) {
+        } catch (java.io.IOException | JSONException | RuntimeException | LinkageError error) {
             schemas.clear();
         }
         if (schemas.isEmpty()) for (String[] entry : HELPCODE_DEFAULTS) schemas.add(entry);
