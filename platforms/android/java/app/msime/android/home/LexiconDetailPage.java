@@ -32,7 +32,7 @@ import java.util.Locale;
  *
  * <p>内置词库里自己加的词点按后可以修改词、编码和权重，或者删除（规则见 {@link LexiconEntryPolicy}）；随词库安装的和输入时学到的词标「内置」，只读。
  *
- * <p>集合接口没有列出单个集合词条的操作，所以命名词库只显示条数，搜索和导出只对内置词库提供。
+ * <p>命名词库的词条按页读取并展示，搜索和导出只对内置词库提供。
  */
 public final class LexiconDetailPage extends ReloadingDetailPage {
     @Override protected java.util.List<String> sectionTitles() {
@@ -46,7 +46,7 @@ public final class LexiconDetailPage extends ReloadingDetailPage {
 
     /** 内置词库时 `collection` 为空、`count` 是总条数；命名词库时 `collection` 非空。 */
     private record Model(@Nullable DictionaryCollectionsStore.Collection collection, long count,
-                         List<DictionaryCollectionsStore.Word> words, String failure) {}
+                         List<DictionaryCollectionsStore.Word> words, int page, int pageCount, String failure) {}
 
     private final Handler main = MainThreadPolicy.mainHandler();
     private final ActivityResultLauncher<String> createDocument =
@@ -116,14 +116,18 @@ public final class LexiconDetailPage extends ReloadingDetailPage {
             DictionaryCollectionsStore.Result<DictionaryCollectionsStore.WordPage> page =
                 DictionaryCollectionsStore.words(context, kind, "", 0, PAGE_SIZE);
             return new Model(null, count.ok() ? count.value() : -1,
-                page.ok() ? page.value().words() : List.of(), page.ok() ? "" : page.failure());
+                page.ok() ? page.value().words() : List.of(), 0, 1, page.ok() ? "" : page.failure());
         }
         // 和词库列表页一样，打开时顺手送一批待写入的词条，显示的剩余条数也就是最新的。
         DictionaryCollectionsStore.Result<DictionaryCollectionsStore.View> view = DictionaryCollectionsStore.flush(context);
-        if (!view.ok()) return new Model(null, -1, List.of(), view.failure());
+        if (!view.ok()) return new Model(null, -1, List.of(), 0, 0, view.failure());
         DictionaryCollectionsStore.Collection collection = view.value().find(id);
-        if (collection == null) return new Model(null, -1, List.of(), DictionaryCollectionsStore.failureMessage("collections_not_found"));
-        return new Model(collection, collection.entryCount(), List.of(), "");
+        if (collection == null) return new Model(null, -1, List.of(), 0, 0, DictionaryCollectionsStore.failureMessage("collections_not_found"));
+        DictionaryCollectionsStore.Result<DictionaryCollectionsStore.CollectionWordPage> page =
+            DictionaryCollectionsStore.collectionWords(context, id, 0);
+        return new Model(collection, collection.entryCount(), page.ok() ? page.value().words() : List.of(),
+            page.ok() ? page.value().page() : 0, page.ok() ? page.value().pageCount() : 0,
+            page.ok() ? "" : page.failure());
     }
 
     // ---- 渲染 ----
@@ -191,12 +195,47 @@ public final class LexiconDetailPage extends ReloadingDetailPage {
             if (collection != null) {
                 String total = "这个词库有 " + NumberPolicy.groupedCount(collection.entryCount());
                 // 待写入的词由键盘在每次收起后自动分批写完（MSIMEInputService 的空闲同步），这里只告诉用户正在进行、不用做什么。
-                card.note(collection.pending() > 0
+                String notice = collection.pending() > 0
                     ? total + "，其中 " + collection.pending() + " 条正在写入键盘。每次用完键盘、收起后会自动接着写，不需要手动操作。"
-                    : total + "。新加的词在下次打开键盘时生效。");
+                    : total + "。新加的词在下次打开键盘时生效。";
+                for (DictionaryCollectionsStore.Word word : shown) {
+                    card.value(word.value(), DictionaryCollectionsStore.displayCode(word.key()),
+                        String.format(Locale.ROOT, "%d", word.weight()));
+                }
+                if (!current.failure().isEmpty()) notice = current.failure();
+                else if (shown.isEmpty()) notice = "还没有词条。";
+                card.note(notice);
+                if (current.pageCount() > 1) {
+                    int page = current.page();
+                    int pageCount = current.pageCount();
+                    String pageLabel = "第 " + (page + 1) + " / " + pageCount + " 页";
+                    card.nav("上一页", null, pageLabel,
+                        page > 0 ? () -> loadCollectionPage(page - 1) : null);
+                    card.nav("下一页", null, pageLabel,
+                        page + 1 < pageCount ? () -> loadCollectionPage(page + 1) : null);
+                }
             }
         }
         card.addView(accentRow("+", "添加词条", this::showAddDialog));
+    }
+
+    /** 读取命名词库的下一页；翻页只换词条，不重新读取集合元数据或冲掉待写入状态。 */
+    private void loadCollectionPage(int page) {
+        Model current = model;
+        if (current == null || current.collection() == null
+            || page < 0 || page >= current.pageCount() || page == current.page()) return;
+        String id = current.collection().id();
+        HostTask.run(this, context -> DictionaryCollectionsStore.collectionWords(context, id, page), result -> {
+            if (result == null || !result.ok()) {
+                MsToast.show(requireContext(), result == null
+                    ? DictionaryCollectionsStore.failureMessage("") : result.failure());
+                return;
+            }
+            DictionaryCollectionsStore.CollectionWordPage next = result.value();
+            model = new Model(current.collection(), current.count(), next.words(), next.page(), next.pageCount(), "");
+            shown = new ArrayList<>(next.words());
+            renderEntries();
+        });
     }
 
     private View accentRow(@Nullable String glyph, String title, Runnable action) {
