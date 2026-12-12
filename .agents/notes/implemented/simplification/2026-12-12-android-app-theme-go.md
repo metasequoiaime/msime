@@ -8,7 +8,7 @@ Android 真实宿主的应用主题解析已经优先调用 Go Core 的 `resolve
 
 ## Decision
 
-带 `Context` 的应用主题解析只接受 Go Core 的完整信封。Core 连接、协议或业务失败返回空调色板，由调用方沿用既有不可用处理。无 `Context` 的纯计算兼容入口继续使用旧 JNI 边界。
+带 `Context` 的应用主题解析只接受 Go Core 的完整信封。Core 连接、协议或业务失败返回空调色板，由调用方沿用既有不可用处理。应用主题解析不再保留无 `Context` 的 JNI 入口，键盘着色器和设置页都传入宿主 `Context`。
 
 ## Alternatives considered
 
@@ -16,7 +16,7 @@ Android 真实宿主的应用主题解析已经优先调用 Go Core 的 `resolve
 
 ## Consequences
 
-Android 真实宿主的应用主题解析只有 Go Core 一个 owner。Core 不可用时主题调用方使用既有安全默认值，主题入口和调色板格式不变。
+Android 真实宿主的应用主题解析只有 Go Core 一个 owner。Core 不可用时主题调用方使用既有安全默认值，主题入口和调色板格式不变；删除了无调用方的 JNI 兼容入口。
 
 ## Verification
 

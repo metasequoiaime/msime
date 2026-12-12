@@ -9,16 +9,7 @@ import org.json.JSONObject;
 public final class AppThemeResolver {
     private AppThemeResolver() {}
 
-    /** Returns the resolved palette, or null when the native host is unavailable or rejects it. */
-    public static JSONObject resolve(String theme, int month, boolean dark) {
-        try {
-            JSONObject root = new JSONObject(NativeClient.resolveAppTheme(theme, month, dark));
-            return JsonPolicy.objectValue(root);
-        } catch (JSONException | RuntimeException | LinkageError error) {
-            return null;
-        }
-    }
-
+    /** Go Core 不可用或拒绝请求时返回 null。 */
     public static JSONObject resolve(Context context, String theme, int month, boolean dark) {
         try {
             String raw = CoreClientCalls.resolveAppTheme(context, theme, month, dark);
