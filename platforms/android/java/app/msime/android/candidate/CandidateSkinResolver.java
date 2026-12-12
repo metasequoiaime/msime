@@ -89,15 +89,14 @@ public final class CandidateSkinResolver {
     }
 
     private static String preferences(Context context, String directory) {
-        if (context != null) {
-            try {
-                String response = CoreClientCalls.loadPreferences(context, directory);
-                if (CoreClientCalls.isEnvelope(response)) return response;
-            } catch (java.io.IOException | RuntimeException | LinkageError ignored) {
-                // Core 不可用时回退旧宿主。
-            }
+        if (context == null) return NativeClient.loadPreferences(directory);
+        try {
+            String response = CoreClientCalls.loadPreferences(context, directory);
+            if (CoreClientCalls.isEnvelope(response)) return response;
+        } catch (java.io.IOException | RuntimeException | LinkageError ignored) {
+            // Core 不可用时沿用候选皮肤失效处理。
         }
-        return NativeClient.loadPreferences(directory);
+        return "{\"ok\":false,\"error\":{\"code\":\"preferences_unavailable\"}}";
     }
 
     /** 浅、深两个槽指名的候选包（`custom_theme.candidate_skin` 与 `candidate_skin_dark`），与共享解析器按明暗取槽的字段相同。 */
