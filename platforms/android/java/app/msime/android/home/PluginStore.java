@@ -194,12 +194,8 @@ final class PluginStore {
                 .put("sound_packs", packs == null ? JSONObject.NULL : packs.getAbsolutePath())
                 .put("action", action);
             String raw;
-            try {
-                raw = CoreClientCalls.plugins(context, request.toString());
-                if (!CoreClientCalls.isEnvelope(raw)) raw = NativeClient.plugins(request.toString());
-            } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
-                raw = NativeClient.plugins(request.toString());
-            }
+            raw = CoreClientCalls.plugins(context, request.toString());
+            if (!CoreClientCalls.isEnvelope(raw)) return Result.failed("storage", "");
             JSONObject response = new JSONObject(raw);
             if (!JsonPolicy.strictTrue(response.opt("ok"))) {
                 return Result.failed(JsonPolicy.strictStringOrEmpty(response.opt("error")),
@@ -207,7 +203,7 @@ final class PluginStore {
             }
             JSONObject value = response.optJSONObject("value");
             return Result.ok(value == null ? new JSONObject() : value);
-        } catch (JSONException | RuntimeException | LinkageError error) {
+        } catch (java.io.IOException | JSONException | RuntimeException | LinkageError error) {
             return Result.failed("storage", "");
         }
     }
