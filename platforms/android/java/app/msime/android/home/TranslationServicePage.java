@@ -11,7 +11,6 @@ import app.msime.android.CandidateTranslationPolicy;
 import app.msime.android.CandidateTranslationRoute;
 import app.msime.android.JsonPolicy;
 import app.msime.android.MSIMEInputService;
-import app.msime.android.NativeClient;
 import app.msime.android.TranslationServiceSettingsPolicy;
 import app.msime.android.TranslationServiceSettingsPolicy.Choice;
 import app.msime.android.core.CoreClientCalls;
@@ -219,7 +218,7 @@ public final class TranslationServicePage extends ReloadingDetailPage {
             endpoint.isEmpty() ? "未设置" : HomeTextPolicy.shortLabel(endpoint), () -> edit("接口地址",
                 "兼容 DeepLX 的 POST 接口，例如 http://127.0.0.1:1188/translate；或 DeepL 官方 API https://api-free.deepl.com/v2/translate",
                 endpoint, InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI,
-                TranslationServicePage::endpointProblem, "custom_translation", "endpoint"))
+                value -> endpointProblem(requireContext(), value), "custom_translation", "endpoint"))
             .help("https 地址，或本机回环的 http 地址");
         group.nav("API Key", null, filled(InputViewValuePolicy.text(custom, "api_key")),
             () -> edit("API Key", "DeepL 填 Auth Key（Free 密钥以 :fx 结尾），保存在本机；留空表示不需要", "",
@@ -333,12 +332,14 @@ public final class TranslationServicePage extends ReloadingDetailPage {
     }
 
     /** 接口地址能不能存，问共享层：它与保存偏好时的校验是同一条规则，带下划线的主机名、国际化域名这类 https 地址不会被页面误拒。 */
-    @Nullable private static String endpointProblem(String value) {
+    @Nullable private static String endpointProblem(Context context, String value) {
         Boolean accepted = null;
         String issue = "";
         if (!value.isEmpty()) {
             try {
-                JSONObject result = envelope(NativeClient.translationEndpointIssue(value));
+                String response = CoreClientCalls.translationEndpointIssue(context, value);
+                if (!CoreClientCalls.isEnvelope(response)) return TranslationServiceSettingsPolicy.endpointProblem(value);
+                JSONObject result = envelope(response);
                 Object raw = result == null ? null : result.opt("accepted");
                 if (raw instanceof Boolean) {
                     accepted = (Boolean) raw;
