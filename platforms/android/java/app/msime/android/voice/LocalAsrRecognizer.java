@@ -434,7 +434,7 @@ public final class LocalAsrRecognizer {
                 .put("limit", LocalAsrPolicy.HOTWORD_LIMIT);
             String raw = context == null ? NativeClient.voiceHotwords(request.toString())
                 : CoreClientCalls.voiceHotwords(context, request.toString());
-            if (context != null && !CoreClientCalls.isEnvelope(raw)) raw = NativeClient.voiceHotwords(request.toString());
+            if (context != null && !CoreClientCalls.isEnvelope(raw)) return new JSONArray();
             JSONObject response = new JSONObject(raw);
             if (!JsonPolicy.strictTrue(response.opt("ok"))) {
                 return new JSONArray();
@@ -443,7 +443,6 @@ public final class LocalAsrRecognizer {
             JSONArray words = value == null ? null : value.optJSONArray("hotwords");
             return words == null ? new JSONArray() : words;
         } catch (java.io.IOException | JSONException | RuntimeException | LinkageError error) {
-            if (context != null) return hotwords(null, hostOptions);
             return new JSONArray();
         }
     }
@@ -481,25 +480,14 @@ public final class LocalAsrRecognizer {
             JSONObject request = new JSONObject().put("text", text).put("hotwords", hotwords);
             String raw = context == null ? NativeClient.voiceHotwordCorrect(request.toString())
                 : CoreClientCalls.voiceHotwordCorrect(context, request.toString());
-            if (context != null && !CoreClientCalls.isEnvelope(raw))
-                raw = NativeClient.voiceHotwordCorrect(request.toString());
+            if (context != null && !CoreClientCalls.isEnvelope(raw)) return text;
             JSONObject response = new JSONObject(raw);
             JSONObject value = JsonPolicy.objectValue(response);
             if (value == null || value.isNull("text")) return text;
             String corrected = LocalAsrPolicy.transcript(value.opt("text"));
             return corrected.isEmpty() ? text : corrected;
         } catch (java.io.IOException | JSONException | RuntimeException | LinkageError error) {
-            if (context == null) return text;
-            try {
-                JSONObject response = new JSONObject(NativeClient.voiceHotwordCorrect(
-                    new JSONObject().put("text", text).put("hotwords", hotwords).toString()));
-                JSONObject value = JsonPolicy.objectValue(response);
-                if (value == null || value.isNull("text")) return text;
-                String corrected = LocalAsrPolicy.transcript(value.opt("text"));
-                return corrected.isEmpty() ? text : corrected;
-            } catch (JSONException | RuntimeException | LinkageError ignored) {
-                return text;
-            }
+            return text;
         }
     }
 
@@ -510,25 +498,14 @@ public final class LocalAsrRecognizer {
             JSONObject request = new JSONObject().put("text", text).put("kind", kind);
             String raw = context == null ? NativeClient.voiceNormalizeNumbers(request.toString())
                 : CoreClientCalls.voiceNormalizeNumbers(context, request.toString());
-            if (context != null && !CoreClientCalls.isEnvelope(raw))
-                raw = NativeClient.voiceNormalizeNumbers(request.toString());
+            if (context != null && !CoreClientCalls.isEnvelope(raw)) return text;
             JSONObject response = new JSONObject(raw);
             JSONObject value = JsonPolicy.objectValue(response);
             if (value == null || value.isNull("text")) return text;
             String normalized = LocalAsrPolicy.transcript(value.opt("text"));
             return normalized.isEmpty() ? text : normalized;
         } catch (java.io.IOException | JSONException | RuntimeException | LinkageError error) {
-            if (context == null) return text;
-            try {
-                JSONObject response = new JSONObject(NativeClient.voiceNormalizeNumbers(
-                    new JSONObject().put("text", text).put("kind", kind).toString()));
-                JSONObject value = JsonPolicy.objectValue(response);
-                if (value == null || value.isNull("text")) return text;
-                String normalized = LocalAsrPolicy.transcript(value.opt("text"));
-                return normalized.isEmpty() ? text : normalized;
-            } catch (JSONException | RuntimeException | LinkageError ignored) {
-                return text;
-            }
+            return text;
         }
     }
 
