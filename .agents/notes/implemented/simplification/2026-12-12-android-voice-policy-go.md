@@ -18,6 +18,8 @@ Android 语音服务的网络策略查询在 Go Core 返回无效结果或连接
 
 Android 语音服务网络和旧版鉴权策略统一由 Go Core 决定，Core 不可用时不会猜测为需要联网或旧版鉴权。
 
+后续兼容入口收窄见[Android 语音策略兼容入口收窄](2026-12-12-android-voice-policy-compat-go.md)。
+
 ## Verification
 
 通过 `GOTOOLCHAIN=go1.27.4 go test ./core/svc ./core/router ./apps/settings-nsgo/internal/rust -count=1`、`GOTOOLCHAIN=go1.27.4 go vet ./core/svc ./core/router ./apps/settings-nsgo/internal/rust`、`python3 scripts/test-go-no-sqlite.py`、`pnpm run verify-notes` 和 `git diff --check`。Android 全量编译仍受主线既有 Java 编译错误阻断，未据此宣称设备验收完成。

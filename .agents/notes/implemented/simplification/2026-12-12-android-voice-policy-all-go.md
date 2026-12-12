@@ -18,6 +18,8 @@ Android 语音策略的凭据校验、接口地址校验和运行状态查询已
 
 Android 语音策略的真实业务来源统一为 Go Core，Core 暂时不可用时不会继续用旧 Rust 规则判断凭据、接口或状态。
 
+后续兼容入口收窄见[Android 语音策略兼容入口收窄](2026-12-12-android-voice-policy-compat-go.md)。
+
 ## Verification
 
 通过 `GOTOOLCHAIN=go1.27.4 go test ./core/svc ./core/router ./apps/settings-nsgo/internal/rust -count=1`、`GOTOOLCHAIN=go1.27.4 go vet ./core/svc ./core/router ./apps/settings-nsgo/internal/rust`、`python3 scripts/test-go-no-sqlite.py`、`pnpm run verify-notes` 和 `git diff --check`。Android 全量编译仍受主线既有 Java 编译错误阻断，未据此宣称设备验收完成。

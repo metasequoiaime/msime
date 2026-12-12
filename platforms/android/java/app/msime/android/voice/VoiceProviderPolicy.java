@@ -6,7 +6,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 /**
- * 设置页「识别服务」的凭据校验与状态文案；服务目录、接口提示和换服务补丁经原生桥读取共享 Rust。
+ * 设置页「识别服务」的凭据校验与状态文案；带 Context 的设置页路径经 Go Core 读取共享规则，旧状态适配仍保留原生桥边界。
  *
  * <p>这里不推导任何默认接口或模型。键盘经 `msime_client_mobile_voice_configuration` 读共享解析，`asr_endpoint` 和 `asr_model` 留空时由共享层补上该服务的默认值，所以切换服务时把这两项清空就够了，不需要在 Java 里再放一份默认值表。共享设置页切换时会保留不是任何预设的自定义地址；这里不保留，因为那个地址是为上一个服务填的，留着它会把新服务的密钥发到旧服务的主机上。
  *
@@ -91,16 +91,6 @@ public final class VoiceProviderPolicy {
         }
     }
 
-    /** 兼容旧调用方的 JNI 入口，新的 Android 页面应传入 Context。 */
-    public static boolean validCredential(String provider, String value) {
-        try {
-            return credentialAccepted(NativeClient.voiceCredentialIssue(provider == null ? "" : provider,
-                value == null ? "" : value));
-        } catch (IllegalArgumentException | LinkageError error) {
-            return false;
-        }
-    }
-
     /** 只接受共享层的严格成功信封；不把字符串布尔值或缺字段当成允许保存。 */
     private static boolean credentialAccepted(String response) {
         try {
@@ -109,16 +99,6 @@ public final class VoiceProviderPolicy {
             return Boolean.TRUE.equals(JsonPolicy.strictBoolean(value.opt("accepted")));
         } catch (JSONException error) {
             return false;
-        }
-    }
-
-    /** 读取共享运行时规则的设置提示；留空用默认值，失败时返回错误提示并阻止保存。 */
-    public static String endpointProblem(String provider, String endpoint) {
-        try {
-            return endpointIssue(NativeClient.voiceEndpointIssue(endpoint == null ? "" : endpoint,
-                DoubaoAsrPolicy.isStreaming(provider)));
-        } catch (IllegalArgumentException | LinkageError error) {
-            return ENDPOINT_UNAVAILABLE;
         }
     }
 

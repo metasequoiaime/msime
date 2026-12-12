@@ -2,13 +2,14 @@ package app.msime.android.test;
 
 import android.app.Activity;
 import android.app.Instrumentation;
+import android.content.Context;
 import android.os.Bundle;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-/** 只用合成内存文档验证产品的语音服务切换与真实 JNI，不保存或发送凭据。 */
+/** 只用合成内存文档验证产品的语音服务切换与共享路由，不保存或发送凭据。 */
 public final class VoiceProviderSettingsDeviceSmoke extends Instrumentation {
     @Override public void onCreate(Bundle arguments) { super.onCreate(arguments); start(); }
 
@@ -29,13 +30,14 @@ public final class VoiceProviderSettingsDeviceSmoke extends Instrumentation {
         ClassLoader loader = getTargetContext().getClassLoader();
         Class<?> type = loader.loadClass("app.msime.android.VoiceProviderSettings");
         Class<?> policy = loader.loadClass("app.msime.android.VoiceProviderPolicy");
-        Method credential = policy.getMethod("validCredential", String.class, String.class);
-        check((Boolean) credential.invoke(null, "openai", "") && (Boolean) credential.invoke(null, "openai", "密钥"),
-            "共享 JNI 接受空值和 Unicode 凭据");
-        check(!(Boolean) credential.invoke(null, "openai", "key\nvalue")
-                && !(Boolean) credential.invoke(null, "doubao", "密钥")
-                && !(Boolean) credential.invoke(null, "openai", "x".repeat(16 * 1024 + 1)),
-            "共享 JNI 拒绝控制字符、豆包非 ASCII 和超长凭据");
+        Method credential = policy.getMethod("validCredential", Context.class, String.class, String.class);
+        check((Boolean) credential.invoke(null, getTargetContext(), "openai", "")
+                && (Boolean) credential.invoke(null, getTargetContext(), "openai", "密钥"),
+            "Go Core 接受空值和 Unicode 凭据");
+        check(!(Boolean) credential.invoke(null, getTargetContext(), "openai", "key\nvalue")
+                && !(Boolean) credential.invoke(null, getTargetContext(), "doubao", "密钥")
+                && !(Boolean) credential.invoke(null, getTargetContext(), "openai", "x".repeat(16 * 1024 + 1)),
+            "Go Core 拒绝控制字符、豆包非 ASCII 和超长凭据");
         Method network = policy.getMethod("network", String.class);
         check((Boolean) network.invoke(null, "openai") && (Boolean) network.invoke(null, "doubao")
                 && !(Boolean) network.invoke(null, "system") && !(Boolean) network.invoke(null, "local")
@@ -52,14 +54,14 @@ public final class VoiceProviderSettingsDeviceSmoke extends Instrumentation {
             .getDeclaredMethod("hasToken", String.class, JSONObject.class, String.class);
         hasToken.setAccessible(true);
         for (String whitespace : new String[] {"\u0085", "\u00a0", "\u202f", "\u3000"}) {
-            check((Boolean) credential.invoke(null, "doubao", whitespace), "共享预检允许空白删除");
+            check((Boolean) credential.invoke(null, getTargetContext(), "doubao", whitespace), "共享预检允许空白删除");
             String normalized = (String) trim.invoke(null, whitespace);
             check(normalized.isEmpty(), "保存时使用与 Rust 相同的空白裁剪");
             check(!(Boolean) hasToken.invoke(null, normalized, null, "openai"), "空白当前凭据显示为未设置");
             check(!(Boolean) hasToken.invoke(null, "", new JSONObject().put("openai", whitespace), "openai"),
                 "旧空白槽位显示为未设置");
             String wrapped = whitespace + "synthetic-key" + whitespace;
-            check((Boolean) credential.invoke(null, "doubao", wrapped)
+            check((Boolean) credential.invoke(null, getTargetContext(), "doubao", wrapped)
                     && "synthetic-key".equals(trim.invoke(null, wrapped)), "豆包预检与保存裁剪一致");
         }
         Method status = policy.getMethod("status", String.class, String.class, boolean.class);

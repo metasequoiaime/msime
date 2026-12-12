@@ -2,12 +2,13 @@ package app.msime.android.test;
 
 import android.app.Activity;
 import android.app.Instrumentation;
+import android.content.Context;
 import android.os.Bundle;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import org.json.JSONObject;
 
-/** 使用合成地址验证设置页经真实 JNI 复用语音运行时校验；不保存偏好、不联网。 */
+/** 使用合成地址验证设置页经 Go Core 复用语音运行时校验；不保存偏好、不联网。 */
 public final class VoiceEndpointSettingsDeviceSmoke extends Instrumentation {
     @Override public void onCreate(Bundle arguments) { super.onCreate(arguments); start(); }
 
@@ -26,23 +27,23 @@ public final class VoiceEndpointSettingsDeviceSmoke extends Instrumentation {
     private void runCases() throws Exception {
         ClassLoader loader = getTargetContext().getClassLoader();
         Class<?> policy = loader.loadClass("app.msime.android.VoiceProviderPolicy");
-        Method check = policy.getMethod("endpointProblem", String.class, String.class);
+        Method check = policy.getMethod("endpointProblem", Context.class, String.class, String.class);
         for (String invalid : new String[] {
                 "https://example.invalid:bad/v1", "https://[broken/v1", "https://bad host/v1",
                 "https:///v1", "https://user:synthetic@example.invalid/v1", "https://example.invalid/v1#fragment",
                 "https://example.invalid/path@synthetic", "HTTPS://example.invalid/v1",
                 "http://example.invalid/v1", "wss://example.invalid/v1", "https://example.invalid/\u0000",
                 "https://example.invalid/" + "合".repeat(800)}) {
-            require(check.invoke(null, "openai", invalid) != null, "上传服务拒绝无效地址");
+            require(check.invoke(null, getTargetContext(), "openai", invalid) != null, "上传服务拒绝无效地址");
         }
         for (String valid : new String[] {"", "  ", "https://example.invalid/v1", " https://example.invalid/v1 ",
                 "https://例子.invalid/合成🍃"}) {
-            require(check.invoke(null, "openai", valid) == null, "设置页接受运行时支持的地址或空值");
+            require(check.invoke(null, getTargetContext(), "openai", valid) == null, "设置页接受运行时支持的地址或空值");
         }
-        require(check.invoke(null, "openai", null) == null, "缺省地址使用默认值");
-        require(check.invoke(null, "doubao", "wss://example.invalid/stream") == null, "豆包使用安全流式地址");
-        require(check.invoke(null, "doubao", "https://example.invalid/stream") != null, "豆包不接受上传式协议");
-        require(check.invoke(null, "openai", "\ud800") != null, "无效 UTF-16 不能在传输中变成可接受的替代字符");
+        require(check.invoke(null, getTargetContext(), "openai", null) == null, "缺省地址使用默认值");
+        require(check.invoke(null, getTargetContext(), "doubao", "wss://example.invalid/stream") == null, "豆包使用安全流式地址");
+        require(check.invoke(null, getTargetContext(), "doubao", "https://example.invalid/stream") != null, "豆包不接受上传式协议");
+        require(check.invoke(null, getTargetContext(), "openai", "\ud800") != null, "无效 UTF-16 不能在传输中变成可接受的替代字符");
 
         Method parse = policy.getDeclaredMethod("endpointIssue", String.class);
         parse.setAccessible(true);
