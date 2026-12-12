@@ -705,15 +705,6 @@ public final class NativeClient {
     /** 由 Rust 拼出本宿主自报的 User-Agent（{@code msime_client_client_agent}）。不联网，任意线程。 */
     static String clientAgent(String request) { return TextPolicy.utf8(clientAgentRaw(utf8(request))); }
 
-    /** 昵称的共享纯计算；严格 UTF-8，传输上限与 C 接口一致。 */
-    public static String accountName(String request) {
-        if (request == null || request.length() > 16 * 1024 || !TextPolicy.validUnicode(request))
-            throw new IllegalArgumentException("Invalid account name request");
-        byte[] payload = utf8(request);
-        if (payload.length > 16 * 1024) throw new IllegalArgumentException("Invalid account name request");
-        return TextPolicy.utf8(accountNameRaw(payload));
-    }
-
     /** 账号操作（{@code msime_client_account}），请求带 {@code session_store}。除 status 和 forget 外都阻塞网络，经存储的调用都不能放在主线程上。 */
     static String account(String request) { return TextPolicy.utf8(accountRaw(utf8(request))); }
 
@@ -1342,7 +1333,6 @@ public final class NativeClient {
     // 账号与云端（#8201）：会话由 Rust 持有，经 SessionStore 注入的存储读写；登录、令牌和刷新经 AccountStore 调用，其余入口经上面各自的包装调用；cloudDictionaryRaw 是 5a 按头文件接好的入口，产品还没有调用方，只有设备冒烟核对请求不合法码，是否删由负责人定。
     private static native byte[] sessionStoreRegisterRaw(SessionStore store, byte[] clientAgent);
     private static native byte[] clientAgentRaw(byte[] request);
-    private static native byte[] accountNameRaw(byte[] request);
     private static native byte[] accountRaw(byte[] request);
     private static native byte[] accountAccessTokenRaw(byte[] request);
     private static native byte[] accountCloudClipboardRaw(byte[] request);

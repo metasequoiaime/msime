@@ -12,16 +12,6 @@ public final class AccountNamePolicy {
     public record Presentation(String normalized, boolean valid, int maximumChars, int maximumUtf16Units) {}
 
     /** 纯计算，不读账号或联网；传输、链接或响应失败时拒绝保存。 */
-    public static Presentation present(String name) {
-        if (name == null || name.length() > 16 * 1024 || !TextPolicy.validUnicode(name)) return null;
-        try {
-            String request = new JSONObject().put("name", name).put("id", "").toString();
-            return parse(NativeClient.accountName(request));
-        } catch (JSONException | IllegalArgumentException | LinkageError error) {
-            return null;
-        }
-    }
-
     public static Presentation present(Context context, String name) {
         if (name == null || name.length() > 16 * 1024 || !TextPolicy.validUnicode(name)) return null;
         try {
