@@ -254,9 +254,9 @@ public final class HostStore {
             String request = KeyboardSkin.themeRequest(globalTheme, requestTheme, dark);
             try {
                 String response = CoreClientCalls.resolveTheme(context, request);
-                return CoreClientCalls.isEnvelope(response) ? response : NativeClient.resolveTheme(request);
+                return CoreClientCalls.isEnvelope(response) ? response : null;
             } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
-                return NativeClient.resolveTheme(request);
+                return null;
             }
         }));
         if (theme == null) return KeyboardSkin.system(dark, seed);
