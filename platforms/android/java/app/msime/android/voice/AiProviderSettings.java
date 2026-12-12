@@ -10,7 +10,7 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-/** AI 目录和切换补丁的 JSON 适配；公开预设与规则来自共享 Rust，不记录凭据。 */
+/** AI 目录和切换补丁的 JSON 适配；公开预设与规则来自共享服务，不记录凭据。 */
 public final class AiProviderSettings {
     public record Provider(String id, String title, List<String> models, String documentation, boolean desktopOnly, boolean usesToken) {
         public Provider { models = List.copyOf(models); }
@@ -29,10 +29,10 @@ public final class AiProviderSettings {
     public static List<Provider> catalog(Context context) {
         try {
             String raw = CoreClientCalls.aiProviderCatalog(context);
-            if (!CoreClientCalls.isEnvelope(raw)) raw = NativeClient.aiProviderCatalog();
+            if (!CoreClientCalls.isEnvelope(raw)) return List.of();
             return parseCatalog(raw);
         } catch (java.io.IOException | JSONException | IllegalArgumentException | LinkageError error) {
-            return catalog();
+            return List.of();
         }
     }
 
