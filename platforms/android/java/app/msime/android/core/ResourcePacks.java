@@ -117,9 +117,9 @@ public final class ResourcePacks {
             String raw = CoreClientCalls.resourcePacks(context, request.toString());
             if (CoreClientCalls.isEnvelope(raw)) return parseList(raw);
         } catch (java.io.IOException | RuntimeException | LinkageError ignored) {
-            // Core 不可用时回退旧宿主。
+            // Core 不可用时保持资源包列表不可用，由上层显示重试状态。
         }
-        return list(context.getFilesDir());
+        throw new Failure("resource_pack_unavailable");
     }
 
     private static List<Pack> parseList(String response) throws Failure {
