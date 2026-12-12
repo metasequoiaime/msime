@@ -8,7 +8,7 @@ Android 设置页和后台任务的若干资源包状态查询仍调用 `Resourc
 
 ## Decision
 
-能取得 Android `Context` 的资源包状态查询统一使用 `ResourcePacks.pack(Context, id)`，通过 Go Core 的 `resource_packs` 读取完整列表后选出目标包。启动引导中必须在早期文件准备阶段使用的 `pack(File, id)`、`installed(File, id)` 兼容入口暂时保留，因为这些调用尚未具备本片所需的 Core 生命周期条件。
+能取得 Android `Context` 的资源包状态查询统一使用 `ResourcePacks.pack(Context, id)`，通过 Go Core 的 `resource_packs` 读取完整列表后选出目标包。启动引导的早期资源包收编和状态判断另由 [Bootstrap 资源包收编只走 Go Core](2026-12-12-android-bootstrap-resource-pack-adopt-go.md) 收窄；输入法本地语音运行库仍保留无上下文目录读取。
 
 ## Alternatives considered
 
@@ -16,7 +16,7 @@ Android 设置页和后台任务的若干资源包状态查询仍调用 `Resourc
 
 ## Consequences
 
-Android 运行时的资源包状态读取只有 Go Core 一个业务 owner，Core 不可用时沿用现有空状态和失败日志处理。Bootstrap 的早期兼容入口仍可能读取 Rust，未在本片宣称全部资源包状态路径已迁移。
+Android 运行时与 Bootstrap 的资源包状态读取只有 Go Core 一个业务 owner，Core 不可用时沿用现有空状态和失败日志处理。输入法本地语音运行库的无上下文目录读取属于兼容边界，不负责资源包状态事务。
 
 ## Verification
 

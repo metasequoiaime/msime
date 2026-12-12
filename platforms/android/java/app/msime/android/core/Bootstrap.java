@@ -34,7 +34,7 @@ public final class Bootstrap {
             File configuration = new File(root, "runtime-options.json");
             File resources = new File(root, "bootstrap/resources");
             // 必须在刷新和 extractDictionary 之前：extractDictionary 会把新安装包的锁里没有的文件移出资源目录，老用户已解压的日文词典和五笔码表要先收编。
-            adoptOnDemandGroups(context, root, resources);
+            adoptOnDemandGroups(context, resources);
             if (existingConfiguration(configuration)) {
                 refreshExistingConfiguration(context, configuration, resources);
                 return false;
@@ -135,7 +135,7 @@ public final class Bootstrap {
                 }
             }
             writeAtomically(new File(staging, ".package").toPath(), stamp.getBytes(StandardCharsets.UTF_8));
-            adoptPrevious(context.getFilesDir(), staging, destination, ResourcePacks.OFFLINE_GLOSSES);
+            adoptPrevious(context, staging, destination, ResourcePacks.OFFLINE_GLOSSES);
             deleteTree(destination);
             Files.move(staging.toPath(), destination.toPath(), StandardCopyOption.ATOMIC_MOVE);
         } catch (Exception error) {
@@ -195,7 +195,7 @@ public final class Bootstrap {
                 }
             }
             writeAtomically(new File(staging, ".package").toPath(), stamp.getBytes(StandardCharsets.UTF_8));
-            adoptPrevious(context.getFilesDir(), staging, destination, ResourcePacks.LANGUAGE_DICTIONARIES);
+            adoptPrevious(context, staging, destination, ResourcePacks.LANGUAGE_DICTIONARIES);
             deleteTree(destination);
             Files.move(staging.toPath(), destination.toPath(), StandardCopyOption.ATOMIC_MOVE);
         } catch (Exception error) {
@@ -369,7 +369,7 @@ public final class Bootstrap {
      *
      * <p>进程在收编途中被杀时，这组文件（或其中几个）留在共享层的暂存目录里，资源目录里一个也不剩或只剩几个。所以资源包还没装好时，资源目录里没有这组文件也照样调用一次收编：共享层先按暂存目录里的来源记录把文件放回原处，再照常收编。
      */
-    private static void adoptOnDemandGroups(Context context, File root, File resources) {
+    private static void adoptOnDemandGroups(Context context, File resources) {
         java.util.Set<String> packaged;
         try {
             packaged = packagedArtifacts(context);
@@ -388,8 +388,8 @@ public final class Bootstrap {
                     }
                     continue;
                 }
-                adoptFrom(root, resources, group, !ResourcePacks.installed(root, group.pack()));
-                adoptFrom(root, pending(resources, group), group, false);
+                adoptFrom(context, resources, group, !ResourcePacks.installed(context, group.pack()));
+                adoptFrom(context, pending(resources, group), group, false);
             } catch (Exception | LinkageError error) {
                 android.util.Log.w("MSIMEBootstrap", "On-demand dictionary adoption failed: " + group.pack(), error);
             }
@@ -397,7 +397,7 @@ public final class Bootstrap {
     }
 
     /** 收编 `directory` 里的那组文件；`directory` 里一个也没有时，只有 `recover` 为真才调用（让共享层放回被打断的收编移走的文件）。 */
-    private static void adoptFrom(File root, File directory, OnDemandGroup group, boolean recover) throws IOException {
+    private static void adoptFrom(Context context, File directory, OnDemandGroup group, boolean recover) throws IOException {
         boolean present = false;
         for (String name : group.artifacts()) {
             present |= Files.exists(new File(directory, name).toPath(), LinkOption.NOFOLLOW_LINKS);
@@ -405,7 +405,7 @@ public final class Bootstrap {
         if (!present && !recover) return;
         if (!Files.isDirectory(directory.toPath(), LinkOption.NOFOLLOW_LINKS)) return;
         try {
-            ResourcePacks.adopt(root, group.pack(), directory);
+            ResourcePacks.adopt(context, group.pack(), directory);
         } catch (ResourcePacks.Failure failure) {
             // 本来就没有这组文件时缺文件是常态，不记日志。
             if (present || !"local_model_missing_file".equals(failure.code()))
@@ -420,13 +420,13 @@ public final class Bootstrap {
      *
      * <p>上一次收编在途中被杀时，`previous` 里的 `.db` 已经挪进共享层的暂存目录，而 `.package` 标记还是旧的，所以这一步会再走一次。资源包还没装好时即使 `previous` 里没有 `.db` 也调用一次收编，共享层先把那些文件放回 `previous` 再照常收编。
      */
-    private static void adoptPrevious(File root, File staging, File previous, String pack) {
+    private static void adoptPrevious(Context context, File staging, File previous, String pack) {
         if (containsDatabase(staging)) return;
         boolean present = containsDatabase(previous);
-        if (!present && (ResourcePacks.installed(root, pack)
+        if (!present && (ResourcePacks.installed(context, pack)
                 || !Files.isDirectory(previous.toPath(), LinkOption.NOFOLLOW_LINKS))) return;
         try {
-            ResourcePacks.adopt(root, pack, previous);
+            ResourcePacks.adopt(context, pack, previous);
         } catch (ResourcePacks.Failure failure) {
             if (present || !"local_model_missing_file".equals(failure.code()))
                 android.util.Log.w("MSIMEBootstrap", "Resource pack adoption failed: " + pack + " " + failure.code());
@@ -478,9 +478,9 @@ public final class Bootstrap {
                         java.util.Set<String> packaged = packagedArtifacts(context);
                         for (OnDemandGroup group : ON_DEMAND_GROUPS) {
                             if (packaged.containsAll(group.artifacts())
-                                    && !ResourcePacks.installed(context.getFilesDir(), group.pack())) {
+                                    && !ResourcePacks.installed(context, group.pack())) {
                                 try {
-                                    ResourcePacks.adopt(context.getFilesDir(), group.pack(), resources);
+                                    ResourcePacks.adopt(context, group.pack(), resources);
                                 } catch (ResourcePacks.Failure failure) {
                                     android.util.Log.w("MSIMEBootstrap", "Bundled on-demand adoption failed: "
                                         + group.pack() + " " + failure.code());
@@ -543,7 +543,7 @@ public final class Bootstrap {
                 present |= Files.exists(file, LinkOption.NOFOLLOW_LINKS);
                 complete &= Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS) && SafePaths.isSingleLink(file);
             }
-            if (complete || (!present && ResourcePacks.installed(context.getFilesDir(), group.pack()))) continue;
+            if (complete || (!present && ResourcePacks.installed(context, group.pack()))) continue;
             ensureSafeDirectory(resources.toPath());
             if (group == WUBI_GROUP) {
                 // 先落标记再复制：复制途中被杀，下次启动仍会补齐并重新准备代次。
