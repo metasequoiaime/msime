@@ -34,7 +34,7 @@ import org.json.JSONObject;
 /**
  * 五笔查码（#6789）：输入或粘贴汉字，列出每个字（以及整段词）的 86 和 98 五笔编码。
  *
- * <p>与共享设置页的「五笔查码」一组同样的文字和排法（规则在 {@link WubiCodeLookupPolicy}）。安卓的产品是这个原生宿主，没有 WebView，共享设置页那一组到不了用户手里，所以在这里原生画一遍。查码走词库请求 `wubi_codes`（{@link NativeClient#personalDictionaryRequest}）：host-api 在入口直接回答，不进个人词库队列，在设置应用进程里只读打开 `msime-wubi.db`，不需要键盘在跑，也不挡键盘的词库维护。
+ * <p>与共享设置页的「五笔查码」一组同样的文字和排法（规则在 {@link WubiCodeLookupPolicy}）。安卓的产品是这个原生宿主，没有 WebView，共享设置页那一组到不了用户手里，所以在这里原生画一遍。查码走 Go Core 的 `personal_dictionary_request`：host-api 在入口直接回答，不进个人词库队列，在设置应用进程里只读打开 `msime-wubi.db`，不需要键盘在跑，也不挡键盘的词库维护。
  */
 public final class WubiLookupPage extends DetailPage {
     /** 一次查码的结果：失败时 {@link #failed} 为真，其余字段为空。 */
@@ -148,13 +148,8 @@ public final class WubiLookupPage extends DetailPage {
             JSONObject request = new JSONObject()
                 .put("options", new JSONObject(CloudSync.hostOptions(context)))
                 .put("action", new JSONObject().put("operation", "wubi_codes").put("text", text));
-            String raw;
-            try {
-                raw = CoreClientCalls.personalDictionaryRequest(context, request.toString());
-                if (!CoreClientCalls.isEnvelope(raw)) raw = NativeClient.personalDictionaryRequest(request.toString());
-            } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
-                raw = NativeClient.personalDictionaryRequest(request.toString());
-            }
+            String raw = CoreClientCalls.personalDictionaryRequest(context, request.toString());
+            if (!CoreClientCalls.isEnvelope(raw)) return Result.failure();
             JSONObject value = CloudSync.nativeValue(raw);
             JSONArray characters = value.optJSONArray("characters");
             if (characters == null) return Result.failure();
