@@ -254,14 +254,8 @@ final class ImeLayoutRows {
     /** 内置词库里这个词的规范读音（多个音节以空格分开）；查不到时为空串。在工作线程调用。 */
     static String pinyinOf(String text, String resources, MSIMEInputService service) {
         try {
-            String response;
-            try {
-                response = CoreClientCalls.dictionaryHansEntries(service, text, resources);
-                if (!CoreClientCalls.isEnvelope(response))
-                    response = NativeClient.dictionaryHansEntries(text, resources);
-            } catch (Exception | LinkageError unavailable) {
-                response = NativeClient.dictionaryHansEntries(text, resources);
-            }
+            String response = CoreClientCalls.dictionaryHansEntries(service, text, resources);
+            if (!CoreClientCalls.isEnvelope(response)) throw new JSONException("dictionary core unavailable");
             JSONObject root = new JSONObject(response);
             JSONObject value = JsonPolicy.objectValue(root);
             JSONArray entries = value == null ? null : value.optJSONArray("entries");
@@ -269,7 +263,7 @@ final class ImeLayoutRows {
             return entry == null ? ""
                 : TextPolicy.trimmed(JsonPolicy.strictStringOrEmpty(entry.opt("key"))
                     .replace('\'', ' '));
-        } catch (JSONException | RuntimeException | LinkageError error) {
+        } catch (java.io.IOException | JSONException | RuntimeException | LinkageError error) {
             return "";
         }
     }
