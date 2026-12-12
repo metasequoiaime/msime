@@ -3,7 +3,6 @@ package app.msime.android;
 import android.content.Context;
 import app.msime.android.core.CoreClientCalls;
 import app.msime.android.core.CoreJobClient;
-import java.nio.charset.StandardCharsets;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import org.json.JSONArray;
@@ -161,8 +160,7 @@ public final class RustAccount {
                     });
                 value = AccountStore.value(raw);
             } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
-                value = AccountStore.value(NativeClient.accountChatStream(request,
-                    text -> listener.onDelta(new String(text, StandardCharsets.UTF_8))));
+                throw new AccountStore.Failure("account_unavailable", 0);
             } finally {
                 call.detachCore(coreCall);
             }
