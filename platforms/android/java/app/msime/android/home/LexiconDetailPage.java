@@ -205,9 +205,37 @@ public final class LexiconDetailPage extends ReloadingDetailPage {
                 if (!current.failure().isEmpty()) notice = current.failure();
                 else if (shown.isEmpty()) notice = "还没有词条。";
                 card.note(notice);
+                if (current.pageCount() > 1) {
+                    int page = current.page();
+                    int pageCount = current.pageCount();
+                    String pageLabel = "第 " + (page + 1) + " / " + pageCount + " 页";
+                    card.nav("上一页", null, pageLabel,
+                        page > 0 ? () -> loadCollectionPage(page - 1) : null);
+                    card.nav("下一页", null, pageLabel,
+                        page + 1 < pageCount ? () -> loadCollectionPage(page + 1) : null);
+                }
             }
         }
         card.addView(accentRow("+", "添加词条", this::showAddDialog));
+    }
+
+    /** 读取命名词库的下一页；翻页只换词条，不重新读取集合元数据或冲掉待写入状态。 */
+    private void loadCollectionPage(int page) {
+        Model current = model;
+        if (current == null || current.collection() == null
+            || page < 0 || page >= current.pageCount() || page == current.page()) return;
+        String id = current.collection().id();
+        HostTask.run(this, context -> DictionaryCollectionsStore.collectionWords(context, id, page), result -> {
+            if (result == null || !result.ok()) {
+                MsToast.show(requireContext(), result == null
+                    ? DictionaryCollectionsStore.failureMessage("") : result.failure());
+                return;
+            }
+            DictionaryCollectionsStore.CollectionWordPage next = result.value();
+            model = new Model(current.collection(), current.count(), next.words(), next.page(), next.pageCount(), "");
+            shown = new ArrayList<>(next.words());
+            renderEntries();
+        });
     }
 
     private View accentRow(@Nullable String glyph, String title, Runnable action) {
