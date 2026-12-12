@@ -8,7 +8,7 @@ var generated = map[string]Route{
 	"account_access_token":                       {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios"}},
 	"account_chat_cancel":                        {State: Go, GOOS: []string{"darwin", "windows", "android", "ios"}},
 	"account_chat_stream":                        {State: Go, GOOS: []string{"darwin", "windows", "android", "ios"}},
-	"account_cloud_clipboard":                    {State: Go, GOOS: []string{"darwin", "linux", "windows", "ios"}},
+	"account_cloud_clipboard":                    {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios"}},
 	"account_gloss":                              {State: Go, GOOS: []string{"darwin", "linux", "windows", "android", "ios"}},
 	"account_harmony_settings_apply":             {State: Go, GOOS: []string{"ohos"}},
 	"account_harmony_settings_export":            {State: Go, GOOS: []string{"ohos"}},

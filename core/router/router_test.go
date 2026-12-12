@@ -166,7 +166,7 @@ func TestGeneratedTableRoutesOnlyFirstPureMethodsToGo(t *testing.T) {
 		"vocabulary_due_count":                    {"darwin", "linux", "windows", "android", "ios"},
 		"vocabulary_review":                       {"darwin", "linux", "windows", "android", "ios"},
 		"update_check":                            {"darwin", "linux", "windows", "android"},
-		"account_cloud_clipboard":                 {"darwin", "linux", "windows", "ios"},
+		"account_cloud_clipboard":                 {"darwin", "linux", "windows", "android", "ios"},
 		"account_chat_cancel":                     {"darwin", "windows", "android", "ios"},
 		"account_chat_stream":                     {"darwin", "windows", "android", "ios"},
 		"ai_test":                                 {"darwin", "windows", "android", "ios"},

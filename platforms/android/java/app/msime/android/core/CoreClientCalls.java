@@ -294,6 +294,10 @@ public final class CoreClientCalls {
         return call(context, "account_access_token", request == null ? "null" : request);
     }
 
+    public static String accountCloudClipboard(Context context, String request) throws IOException {
+        return call(context, "account_cloud_clipboard", request == null ? "null" : request);
+    }
+
     public static String accountGloss(Context context, String request) throws IOException {
         return call(context, "account_gloss", request == null ? "null" : request);
     }

@@ -121,7 +121,7 @@ public final class RustAccount {
         throw new AccountStore.Failure("community_unavailable", 0);
     }
 
-    /** 云剪贴板的账号路径（{@code msime_client_account_cloud_clipboard}）：这里只用不涉及内容的开关、保留时长、置顶、删除和清空；列表、上传和设备管理仍是 Java 的端到端加密驱动。 */
+    /** 云剪贴板的账号路径（{@code account_cloud_clipboard}）：这里只用不涉及内容的开关、保留时长、置顶、删除和清空；列表、上传和设备管理仍是 Java 的端到端加密驱动。 */
     public static Object cloudClipboard(Context context, JSONObject action) throws AccountStore.Failure {
         final String request;
         try {
@@ -129,7 +129,13 @@ public final class RustAccount {
         } catch (JSONException impossible) {
             throw new AccountStore.Failure("invalid_cloud_clipboard", 0);
         }
-        return AccountStore.value(NativeClient.accountCloudClipboard(request));
+        try {
+            String raw = CoreClientCalls.accountCloudClipboard(context, request);
+            if (CoreClientCalls.isEnvelope(raw)) return AccountStore.value(raw);
+        } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
+            // Core 不可用时沿用云剪贴板失败语义。
+        }
+        throw new AccountStore.Failure("account_unavailable", 0);
     }
 
     /**

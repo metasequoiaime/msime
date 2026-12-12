@@ -245,7 +245,7 @@ public final class CloudClipboardApi {
             rust(object("operation", "clear", null, null));
         }
 
-        /** 经 Rust 做一个不涉及内容的操作，前后核对登录的仍是页面打开时的账号；Rust 的错误码换成页面认得的 {@link CloudApi.Failure}。 */
+        /** 经 Go Core 做一个不涉及内容的操作，前后核对登录的仍是页面打开时的账号；Core 的错误码换成页面认得的 {@link CloudApi.Failure}。 */
         private void rust(JSONObject action) throws CloudApi.Failure {
             try {
                 RustAccount.requireUser(context, userId);
