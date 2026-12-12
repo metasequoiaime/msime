@@ -143,9 +143,9 @@ public final class SyncSignals {
             } else {
                 try {
                     raw = CoreClientCalls.cloudSync(context, request.toString());
-                    if (!CoreClientCalls.isEnvelope(raw)) raw = NativeClient.cloudSync(request.toString());
+                    if (!CoreClientCalls.isEnvelope(raw)) return null;
                 } catch (IOException | RuntimeException | LinkageError unavailable) {
-                    raw = NativeClient.cloudSync(request.toString());
+                    return null;
                 }
             }
             root = new JSONObject(raw);

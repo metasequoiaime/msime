@@ -273,9 +273,9 @@ public final class RustCloudSync {
         String raw;
         try {
             raw = CoreClientCalls.cloudSync(context, request);
-            if (!CoreClientCalls.isEnvelope(raw)) raw = NativeClient.cloudSync(request);
+            if (!CoreClientCalls.isEnvelope(raw)) throw new AccountStore.Failure("cloud_sync_unavailable", 0);
         } catch (IOException | RuntimeException | LinkageError unavailable) {
-            raw = NativeClient.cloudSync(request);
+            throw new AccountStore.Failure("cloud_sync_unavailable", 0);
         }
         return AccountStore.value(raw);
     }
