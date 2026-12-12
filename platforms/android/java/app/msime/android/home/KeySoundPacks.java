@@ -31,7 +31,7 @@ final class KeySoundPacks {
         try {
             JSONObject request = roots(context).put("action", new JSONObject().put("operation", "catalog"));
             String raw = CoreClientCalls.plugins(context, request.toString());
-            if (!CoreClientCalls.isEnvelope(raw)) raw = NativeClient.plugins(request.toString());
+            if (!CoreClientCalls.isEnvelope(raw)) return List.of();
             JSONObject value = JsonPolicy.objectValue(new JSONObject(raw));
             JSONArray packages = value == null ? null : value.optJSONArray("packages");
             for (int index = 0; packages != null && index < packages.length(); index++) {
@@ -55,7 +55,7 @@ final class KeySoundPacks {
         try {
             JSONObject request = roots(context).put("pack", pack);
             String raw = CoreClientCalls.keySoundPack(context, request.toString());
-            if (!CoreClientCalls.isEnvelope(raw)) raw = NativeClient.keySoundPack(request.toString());
+            if (!CoreClientCalls.isEnvelope(raw)) return;
             JSONObject value = JsonPolicy.objectValue(new JSONObject(raw));
             JSONObject sounds = value == null ? null : value.optJSONObject("sounds");
             sample = sounds == null ? "" : JsonPolicy.strictStringOrEmpty(sounds.opt("default"));
