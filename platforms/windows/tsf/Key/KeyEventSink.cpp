@@ -37,6 +37,7 @@
 #include "../../../common/ToggleHotkeyChord.h"
 #include "../HostConfiguration.h"
 #include "../../compat/WindowsVersion.h"
+#include "../../src/input/InputKeyPolicy.h"
 #include <atomic>
 #include <chrono>
 #include "../../../../shared/contracts/ipc_negotiation.h"
