@@ -9917,11 +9917,9 @@ public final class MSIMEInputService extends InputMethodService {
             if (CoreClientCalls.isEnvelope(raw)) {
                 JSONObject value = new JSONObject(raw);
                 if (value.optBoolean("ok")) spoken = value.isNull("value") ? null : value.optString("value", null);
-            } else {
-                spoken = NativeClient.readAloudText(text, translation);
             }
         } catch (Exception | LinkageError unavailable) {
-            spoken = NativeClient.readAloudText(text, translation);
+            spoken = null;
         }
         return CandidateManagementAction.offersReadAloud(spoken, ReadAloudSpeaker.engineInstalled(this)) ? spoken : null;
     }
