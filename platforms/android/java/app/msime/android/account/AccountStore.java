@@ -127,10 +127,10 @@ public final class AccountStore {
         Object value;
         try {
             String raw = CoreClientCalls.accountAccessToken(context, request);
-            if (!CoreClientCalls.isEnvelope(raw)) raw = NativeClient.accountAccessToken(request);
+            if (!CoreClientCalls.isEnvelope(raw)) throw new Failure("account_unavailable", 0);
             value = value(raw);
         } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
-            value = value(NativeClient.accountAccessToken(request));
+            throw new Failure("account_unavailable", 0);
         }
         if (!(value instanceof JSONObject token)) throw new Failure("account_unavailable", 0);
         return token;
