@@ -43,13 +43,6 @@ public final class VoicePunctuation {
         if (text == null || text.isEmpty() || AUTO.equals(mode(mode))) return text;
         try {
             JSONObject request = new JSONObject().put("text", text).put("mode", mode(mode));
-            if (context == null) {
-                String response = NativeClient.voicePunctuation(request.toString());
-                JSONObject value = JsonPolicy.objectValue(new JSONObject(response));
-                if (value == null) return text;
-                String processed = JsonPolicy.strictString(value.opt("text"));
-                return processed == null ? text : processed;
-            }
             String response = CoreClientCalls.voicePunctuation(context, request.toString());
             if (!CoreClientCalls.isEnvelope(response)) return text;
             JSONObject value = JsonPolicy.objectValue(new JSONObject(response));
