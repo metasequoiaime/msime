@@ -101,13 +101,8 @@ public final class KeyLayoutStyleMigration {
                         NineKeySidebarPolicy.DEFAULT_LETTER_SYMBOLS);
                     List<String> nineKeyDigitSymbols = legacyTable(local, AndroidLocalSettings.NINE_KEY_DIGIT_SYMBOLS,
                         NineKeySidebarPolicy.DEFAULT_DIGIT_SYMBOLS);
-                    String raw;
-                    try {
-                        raw = CoreClientCalls.loadPreferences(context, preferencesDirectory);
-                        if (!CoreClientCalls.isEnvelope(raw)) raw = NativeClient.loadPreferences(preferencesDirectory);
-                    } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
-                        raw = NativeClient.loadPreferences(preferencesDirectory);
-                    }
+                    String raw = CoreClientCalls.loadPreferences(context, preferencesDirectory);
+                    if (!CoreClientCalls.isEnvelope(raw)) return false;
                     JSONObject snapshot = JsonPolicy.objectValue(new JSONObject(raw));
                     if (snapshot == null) return false;
                     // 在共享修订号之后复查旧键来源：恢复会先删旧键再写共享值，另一进程不能拿恢复前的旧值为这个新修订号背书。
