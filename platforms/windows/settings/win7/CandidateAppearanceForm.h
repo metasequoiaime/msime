@@ -292,7 +292,7 @@ public:
 
 private:
   struct EnumField { int id; const char* key; const wchar_t* title; size_t count; std::array<const char*, 3> values; std::array<const wchar_t*, 3> titles; };
-  static constexpr std::array<EnumField, 3> enum_fields{{
+  static constexpr std::array<EnumField, 4> enum_fields{{
       {appearance_layout, "candidate_layout", L"候选项排列方式", 2, {"horizontal", "vertical"}, {L"横向", L"纵向"}},
       {appearance_correction_display, "candidate_correction_display", L"纠错标注", 3, {"full", "marker", "hidden"}, {L"完整标注", L"仅显示星号", L"关闭"}},
       {appearance_preedit, "candidate_preedit_style", L"候选窗口预编辑", 2, {"pinyin", "empty"}, {L"拼音分词", L"不显示"}},
