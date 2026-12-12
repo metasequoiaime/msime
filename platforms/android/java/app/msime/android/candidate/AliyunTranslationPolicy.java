@@ -27,9 +27,9 @@ public final class AliyunTranslationPolicy {
                 return JsonPolicy.strictTrue(envelope.opt("ok")) ? envelope.optJSONObject("value") : null;
             }
         } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
-            // Core 不可用时回退旧 JNI 路径。
+            // Core 不可用时返回空结果，由真实调用方沿用不可用语义。
         }
-        return call(request);
+        return null;
     }
 
     public static JSONObject catalog() {
