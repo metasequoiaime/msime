@@ -70,9 +70,9 @@ public final class TranslationServicePage extends ReloadingDetailPage {
                 String response;
                 try {
                     response = CoreClientCalls.translationEndpointIssue(context, endpoint);
-                    if (!CoreClientCalls.isEnvelope(response)) response = NativeClient.translationEndpointIssue(endpoint);
+                    if (!CoreClientCalls.isEnvelope(response)) response = null;
                 } catch (IOException | RuntimeException | LinkageError coreUnavailable) {
-                    response = NativeClient.translationEndpointIssue(endpoint);
+                    response = null;
                 }
                 JSONObject value = envelope(response);
                 issue = value == null ? "" : JsonPolicy.strictStringOrEmpty(value.opt("issue"));
@@ -85,9 +85,9 @@ public final class TranslationServicePage extends ReloadingDetailPage {
             String raw;
             try {
                 raw = CoreClientCalls.customTranslationHttpRequest(context, probe.toString());
-                if (!CoreClientCalls.isEnvelope(raw)) raw = NativeClient.customTranslationHttpRequest(probe.toString());
+                if (!CoreClientCalls.isEnvelope(raw)) raw = null;
             } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
-                raw = NativeClient.customTranslationHttpRequest(probe.toString());
+                raw = null;
             }
             buildable = !endpoint.isEmpty() && envelope(raw) != null;
         } catch (JSONException | RuntimeException | LinkageError error) {
