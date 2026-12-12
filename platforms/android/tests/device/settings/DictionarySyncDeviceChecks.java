@@ -13,9 +13,9 @@ import java.nio.file.Files;
 import org.json.JSONObject;
 
 /**
- * 由 {@link CloudClipboardRelayDeviceSmoke} 带 `-e dictionary-sync true` 时调用（设备测试包的 instrumentation 已经满 100 个，不再另加一个），在应用进程里经 JNI 跑「我的词条」网盘同步的入口 `msime_client_dictionary_sync`，以及设置页和键盘用的 Java 这一层（{@link DictionaryWebDavSync}）。
+ * 由 {@link CloudClipboardRelayDeviceSmoke} 带 `-e dictionary-sync true` 时调用（设备测试包的 instrumentation 已经满 100 个，不再另加一个），在应用进程里直接核对「我的词条」网盘同步的 JNI 入口 `msime_client_dictionary_sync`，并经 Go Core 跑设置页和键盘用的 Java 这一层（{@link DictionaryWebDavSync}）。
  *
- * <p>JVM 冒烟碰不到 Rust 的落盘和联网；这里验证 JNI 导出和请求形状、没配置时的 `dictionary_sync_not_configured`、不合规请求在联网前被拒、`local_change` 不联网、连不上的网盘是 `dictionary_sync_unavailable`（同步和测试连接都是），以及同步目录在应用的 noBackupFilesDir 下建得起、锁文件写得进、目录只有本应用能进（SELinux 和目录权限只有设备上才有）。网盘是一个没有服务在听的回环端口，不连外网；用的是临时的偏好目录和临时的同步目录，不碰应用自己的偏好和 `noBackupFilesDir/dictionary-sync`。完整的配对、互传和抢序号由 `crates/clipboard-relay/tests/dictionary_webdav_flow.rs` 对着真实的 WebDAV 服务端覆盖。
+ * <p>JVM 冒烟碰不到 Rust 的落盘和联网；这里验证 JNI 原生入口和请求形状、没配置时的 `dictionary_sync_not_configured`、不合规请求在联网前被拒、`local_change` 不联网、连不上的网盘是 `dictionary_sync_unavailable`（同步和测试连接都是），以及同步目录在应用的 noBackupFilesDir 下建得起、锁文件写得进、目录只有本应用能进（SELinux 和目录权限只有设备上才有）。网盘是一个没有服务在听的回环端口，不连外网；用的是临时的偏好目录和临时的同步目录，不碰应用自己的偏好和 `noBackupFilesDir/dictionary-sync`。Java 的 `DictionaryWebDavSync` 这一层通过 Go Core 验证。完整的配对、互传和抢序号由 `crates/clipboard-relay/tests/dictionary_webdav_flow.rs` 对着真实的 WebDAV 服务端覆盖。
  */
 final class DictionarySyncDeviceChecks {
     private DictionarySyncDeviceChecks() {}
@@ -57,7 +57,7 @@ final class DictionarySyncDeviceChecks {
         check(DictionarySyncPolicy.CODE_NOT_CONFIGURED.equals(error(sync(options, path, run("periodic")))),
             "run without a WebDAV folder is dictionary_sync_not_configured");
         check(!directory.exists(), "nothing is written before the WebDAV folder is configured");
-        check(DictionarySyncPolicy.CODE_NOT_CONFIGURED.equals(failure(() -> bridge(options, path).status())),
+        check(DictionarySyncPolicy.CODE_NOT_CONFIGURED.equals(failure(() -> bridge(target, options, path).status())),
             "the Java layer reports dictionary_sync_not_configured too");
 
         // 不合规的请求在联网前被拒。
@@ -108,7 +108,7 @@ final class DictionarySyncDeviceChecks {
             "probing an unreachable folder is dictionary_sync_unavailable");
 
         // 设置页和键盘经 Java 这一层走同样的路。
-        DictionaryWebDavSync bridge = bridge(options, path);
+        DictionaryWebDavSync bridge = bridge(target, options, path);
         DictionaryWebDavSync.Status status = bridge.status();
         check(status.deviceId() == null && !status.approved(), "the Java layer reads the status");
         check(!DictionarySyncPolicy.imeMayRun(status.deviceId()), "the keyboard does not run before the settings page registers");
@@ -150,8 +150,8 @@ final class DictionarySyncDeviceChecks {
         throw new AssertionError("the call was expected to fail");
     }
 
-    private static DictionaryWebDavSync bridge(String options, String directory) throws Exception {
-        return DictionaryWebDavSync.open(options, directory, "Synthetic Device");
+    private static DictionaryWebDavSync bridge(Context target, String options, String directory) throws Exception {
+        return DictionaryWebDavSync.open(target, options, directory, "Synthetic Device");
     }
 
     private static JSONObject status() throws Exception {

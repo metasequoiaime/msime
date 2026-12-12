@@ -18,6 +18,8 @@ Android WebDAV 字典同步带 `Context` 的调用已经路由到 Go Core 的 `d
 
 Android 真实字典同步只有 Go Core 一个业务 owner，Core 失败时明确失败并沿用现有错误处理。
 
+无上下文兼容入口随后已移除，见[Android 字典同步移除无上下文 JNI 入口](2026-12-12-android-dictionary-sync-no-jni-entry.md)。
+
 ## Verification
 
 通过 `GOTOOLCHAIN=go1.27.4 go test ./core/svc ./core/router ./apps/settings-nsgo/internal/rust -count=1`、`GOTOOLCHAIN=go1.27.4 go vet ./core/svc ./core/router ./apps/settings-nsgo/internal/rust`、`python3 scripts/test-go-no-sqlite.py`、`pnpm run verify-notes` 和 `git diff --check`。Android 全量编译仍受主线既有 Java 编译错误阻断，未据此宣称设备验收完成。

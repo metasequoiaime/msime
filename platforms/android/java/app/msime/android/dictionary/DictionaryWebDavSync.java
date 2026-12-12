@@ -60,10 +60,11 @@ public final class DictionaryWebDavSync {
             CloudClipboardE2e.deviceName(Build.MANUFACTURER, Build.MODEL), context.getApplicationContext());
     }
 
-    /** 同上，HostOptions、目录和设备名由调用方给出；设备冒烟（另一个包）用临时目录经它跑这一层。 */
-    public static DictionaryWebDavSync open(String options, String directory, String deviceName) throws Failure {
+    /** 同上，HostOptions、目录和设备名由调用方给出；设备冒烟用临时目录经 Go Core 跑这一层。 */
+    public static DictionaryWebDavSync open(Context context, String options, String directory, String deviceName)
+            throws Failure {
         if (options == null || options.isEmpty()) throw new Failure(DictionarySyncPolicy.CODE_NOT_CONFIGURED);
-        return new DictionaryWebDavSync(options, directory, deviceName, null);
+        return new DictionaryWebDavSync(options, directory, deviceName, context.getApplicationContext());
     }
 
     /** 本机同步状态和词库密钥串的目录：`noBackupFilesDir/dictionary-sync`，由 Rust 第一次用到时建成只有本应用能进。 */
@@ -168,11 +169,8 @@ public final class DictionaryWebDavSync {
                 .put("directory", directory)
                 .put("action", action);
             if (deviceName != null && !deviceName.isEmpty()) request.put("device_name", deviceName);
-            if (context == null) response = NativeClient.dictionarySync(request.toString());
-            else {
-                response = CoreClientCalls.call(context, "dictionary_sync", request.toString());
-                if (!CoreClientCalls.isEnvelope(response)) throw new Failure("invalid_response");
-            }
+            response = CoreClientCalls.call(context, "dictionary_sync", request.toString());
+            if (!CoreClientCalls.isEnvelope(response)) throw new Failure("invalid_response");
         } catch (java.io.IOException unavailable) {
             throw new Failure("invalid_response");
         } catch (JSONException | IllegalArgumentException malformed) {
