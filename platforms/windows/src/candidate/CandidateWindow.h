@@ -335,6 +335,7 @@ private:
   unsigned reserved_gloss_lines_ = 0;
   // 共享偏好 `show_candidate_page_number`，经 set_layout 即时生效；关掉时首行不画页码和翻页箭头。
   bool show_page_number_ = true;
+  CandidateCorrectionDisplay correction_display_ = CandidateCorrectionDisplay::Full;
   // Configured supplementary faces, in order, for the per-glyph fallback chain.
   // Minimum card width asked for by the active skin package, in DIPs.
   double skin_min_width_ = 0.0;

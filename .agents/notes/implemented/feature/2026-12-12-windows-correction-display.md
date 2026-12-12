@@ -1,0 +1,28 @@
+# Agent Note: Windows 纠错候选标注显示
+
+Status: implemented
+
+## 问题
+
+Issue #12068 反馈 Windows 横排候选把纠错星号和原始拼写附在每个候选后面，重复占用候选栏空间，并希望提供显示选择。
+
+## 决定
+
+共享偏好新增 `candidate_correction_display`，取值为 `full`、`marker`、`hidden`。缺字段按 `full` 读取，默认值保持现有 Windows 外观。该字段进入设置同步，便于同一账号的 Windows 设置保持一致。现代 WinUI 与 Win7 设置均提供同一选择。
+
+本次只接线 Windows 候选窗。`full` 同时显示星号和纠错原始拼写，`marker` 只显示星号，`hidden` 两者都隐藏。候选的选择身份、上屏文字和非纠错辅助码不变。候选窗仅在注释与当前原始输入完全相同时把它视作纠错原始拼写，避免把辅助码误删。
+
+## 后果与边界
+
+macOS、Linux、Android、iOS、HarmonyOS 和共享网页候选宿主尚未接入该字段。本 PR 使用 `Refs #12068`，待这些宿主分别实现并验证后再判断 issue 是否关闭。
+
+## 验证
+
+- `cargo fmt --all -- --check`
+- `git diff --check`
+- `cargo test -p msime-client-core candidate_correction_display_defaults_to_full_and_round_trips --lib`
+- Windows 原生与 Win7 回归测试已补充候选布局偏好解析、原子发布三档值，以及纠错原始拼写与辅助码共存的投影字段。Windows 构建与设备验收留给 CI 和 Windows 环境。
+
+## Alternatives considered
+
+无

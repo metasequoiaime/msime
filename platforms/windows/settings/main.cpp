@@ -13238,6 +13238,12 @@ private:
                   {{L"horizontal", L"横向"}, {L"vertical", L"纵向"}},
                   L"vertical");
       candidate_page_size_row(layout);
+      // 纠错标注三档仅在 Windows 候选窗接线；缺字段按完整标注，保持旧文档外观不变。
+      select_row(layout, 0xE8D4, L"纠错标注",
+                 L"关闭星号和括号中的原始拼写，或只保留星号。辅助码等其他候选注释照常显示。",
+                 L"candidate_correction_display",
+                 {{L"full", L"完整标注"}, {L"marker", L"仅显示星号"}, {L"hidden", L"关闭"}},
+                 L"full", true);
       // 与共享设置「候选窗口」页的同名开关相同（`HostCapabilities::candidate_page_number`，`candidate-page-number-section.tsx`）：候选窗首行的「1 / 3」和 ‹ › 一起隐藏（`CandidateLayoutSettings.h`），缺值读成开（#10709）。预览只画一页样例，没有页码，不用重画。
       bool_row(layout, 0xE8A9, L"显示页码和翻页按钮",
                L"关闭后候选窗不再显示「1 / 3」和 ‹ ›，仍可用键盘翻页；鼠标滚轮翻页默认关闭，需要时在「输入 › 选词与翻页」里打开。",

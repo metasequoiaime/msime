@@ -57,7 +57,7 @@ enum ControlId {
   gloss_scope,
   translation_provider_control = 1200, translation_local_model, translation_tencent_first = 1210,
   translation_niutrans_first = 1230, translation_custom_first = 1250,
-  appearance_layout = 1300, appearance_page_size, appearance_logo, appearance_follow,
+  appearance_layout = 1300, appearance_page_size, appearance_logo, appearance_follow, appearance_correction_display,
   appearance_font_preset, appearance_font_family, appearance_english_font, appearance_fonts_save,
   appearance_fonts_refresh, appearance_fonts_status, appearance_font_size, appearance_preedit_size,
   appearance_scale, appearance_opacity, appearance_radius, appearance_item_padding_vertical, appearance_item_spacing,

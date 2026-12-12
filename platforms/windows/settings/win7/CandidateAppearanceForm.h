@@ -107,6 +107,8 @@ public:
 
   static bool valid(const Json& preferences) {
     for (const auto& field : enum_fields) {
+      // 新增的纠错标注偏好对旧文档可缺省，按完整标注显示。
+      if (!preferences.contains(field.key) && std::string_view(field.key) == "candidate_correction_display") continue;
       if (!preferences.contains(field.key) || !preferences.at(field.key).is_string()) return false;
       bool known = false;
       for (size_t index = 0; index < field.count; ++index) known = known || preferences.at(field.key) == field.values[index];
@@ -143,9 +145,11 @@ public:
   void refresh(const Json& preferences) {
     refreshing_ = true;
     preferences_ = preferences;
-    for (const auto& field : enum_fields)
+    for (const auto& field : enum_fields) {
+      const auto current = preferences.value(field.key, field.key == std::string("candidate_correction_display") ? "full" : "");
       for (size_t index = 0; index < field.count; ++index)
-        if (preferences.at(field.key) == field.values[index]) SendMessageW(get(field.id), CB_SETCURSEL, index, 0);
+        if (current == field.values[index]) SendMessageW(get(field.id), CB_SETCURSEL, index, 0);
+    }
     numbers(appearance_page_size, 3, 9, 1, preferences.at("candidate_page_size").get<int>(), false);
     for (const auto& field : number_fields)
       numbers(field.id, field.low, field.high, field.step, preferences.value(field.key, -1), field.optional);
@@ -290,6 +294,7 @@ private:
   struct EnumField { int id; const char* key; const wchar_t* title; size_t count; std::array<const char*, 3> values; std::array<const wchar_t*, 3> titles; };
   static constexpr std::array<EnumField, 3> enum_fields{{
       {appearance_layout, "candidate_layout", L"候选项排列方式", 2, {"horizontal", "vertical"}, {L"横向", L"纵向"}},
+      {appearance_correction_display, "candidate_correction_display", L"纠错标注", 3, {"full", "marker", "hidden"}, {L"完整标注", L"仅显示星号", L"关闭"}},
       {appearance_preedit, "candidate_preedit_style", L"候选窗口预编辑", 2, {"pinyin", "empty"}, {L"拼音分词", L"不显示"}},
       {appearance_inline, "tsf_preedit_style", L"行内预编辑", 3, {"raw", "pinyin", "empty"}, {L"原始按键", L"拼音分词", L"不显示"}},
   }};

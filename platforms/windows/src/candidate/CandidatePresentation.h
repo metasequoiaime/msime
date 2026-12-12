@@ -35,6 +35,8 @@ struct PresentationCandidate {
   // the exact value selected by the candidate identity.
   bool corrected = false;
   std::string annotation;
+  // 纠错候选的原始拼写独立于辅助码保留，非完整标注模式只过滤这一段。
+  std::string correction_annotation;
   std::string badge;
   uint8_t fixed_position = 0;
   std::string translation;
@@ -434,6 +436,20 @@ inline size_t candidate_view_preedit_caret(const nlohmann::json &view, std::stri
   }
   return bytes;
 }
+inline std::string corrected_annotation_prefix(const PresentationCandidate &candidate,
+                                               const nlohmann::json &view) {
+  // The view does not expose corrected_from separately. Only classify an
+  // annotation as the original spelling when it exactly matches the raw
+  // editing text, which avoids deleting a helpcode in compact modes.
+  if (!candidate.corrected || candidate.annotation.empty())
+    return {};
+  for (const char *key : {"editing_text", "preedit"})
+    if (view.contains(key) && view.at(key).is_string() &&
+        view.at(key).get_ref<const std::string &>() == candidate.annotation)
+      return candidate.annotation;
+  return {};
+}
+
 inline CandidatePresentation
 candidate_presentation_from_view(const FocusLease &lease,
                                  const nlohmann::json &view, int x, int y,
@@ -487,6 +503,7 @@ candidate_presentation_from_view(const FocusLease &lease,
         candidate.value("fixed_position", uint8_t{}),
         candidate.value("translation", std::string{}),
         candidate_actions_available(view.value("scheme", 0u), candidate_source)};
+    item.correction_annotation = corrected_annotation_prefix(item, view);
     item.pending = candidate_source == candidate_source_ai_pending || candidate_source == candidate_source_cloud_pending;
     // 释义页上的义项不是 Engine 的候选，置顶、删除、固定排位都无从谈起，菜单里不给。
     if (output.translation_page)
@@ -581,6 +598,7 @@ candidate_presentation(const FocusLease &lease, const PendingReply &reply,
         candidate.value("fixed_position", uint8_t{}),
         candidate.value("translation", std::string{}),
         candidate_actions_available(view.value("scheme", 0u), candidate_source)};
+    item.correction_annotation = corrected_annotation_prefix(item, view);
     item.pending = candidate_source == candidate_source_ai_pending || candidate_source == candidate_source_cloud_pending;
     // 释义页上的义项不是 Engine 的候选，置顶、删除、固定排位都无从谈起，菜单里不给。
     if (output.translation_page)

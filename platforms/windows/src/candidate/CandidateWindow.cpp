@@ -634,13 +634,15 @@ void CandidateWindow::set_layout(CandidateLayoutSettings settings) {
       wubi_code_hint_ == settings.wubi_code_hint &&
       show_app_logo_ == settings.show_app_logo &&
       reserved_gloss_lines_ == settings.reserved_gloss_lines &&
-      show_page_number_ == settings.show_page_number)
+      show_page_number_ == settings.show_page_number &&
+      correction_display_ == settings.correction_display)
     return;
   horizontal_ = settings.horizontal;
   show_preedit_ = settings.show_preedit;
   show_preedit_area_ = settings.show_preedit_area;
   show_app_logo_ = settings.show_app_logo;
   show_page_number_ = settings.show_page_number;
+  correction_display_ = settings.correction_display;
   reserved_gloss_lines_ = settings.reserved_gloss_lines;
   // The hint is applied by the reader; remembering it here is what repaints an unchanged generation when it is toggled.
   wubi_code_hint_ = settings.wubi_code_hint;
@@ -910,6 +912,17 @@ void CandidateWindow::keep_on_top() {
 }
 void CandidateWindow::reposition() {
   auto value = read_presentation();
+  if (value && value->visible && correction_display_ != CandidateCorrectionDisplay::Full) {
+    for (auto &candidate : value->candidates) {
+      if (!candidate.corrected)
+        continue;
+      if (!candidate.correction_annotation.empty() &&
+          candidate.annotation == candidate.correction_annotation)
+        candidate.annotation.clear();
+      if (correction_display_ == CandidateCorrectionDisplay::Hidden)
+        candidate.corrected = false;
+    }
+  }
   if (!value || !value->visible) {
     hide_for(value);
     return;
