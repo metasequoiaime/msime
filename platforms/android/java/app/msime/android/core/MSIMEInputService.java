@@ -2847,7 +2847,7 @@ public final class MSIMEInputService extends InputMethodService {
                 long syncStartedAt = SystemClock.uptimeMillis();
                 try {
                     String rawSync = CoreClientCalls.personalDictionarySync(this, options);
-                    if (!CoreClientCalls.isEnvelope(rawSync)) rawSync = NativeClient.personalDictionarySync(options);
+                    if (!CoreClientCalls.isEnvelope(rawSync)) throw new IllegalStateException("personal dictionary sync unavailable");
                     JSONObject sync = value(rawSync);
                     if (sync.optString("snapshot_error", "").length() > 0) {
                         notice = " · 个人词库同步稍后重试";
