@@ -143,11 +143,21 @@ public final class LocalVoiceModels {
     }
 
     /** 停下正在安装的 {@code id}；任何线程，立即返回。 */
-    public static void cancel(String id) {
+    public static void cancel(Context context, String id) {
         if (id == null) return;
         CoreJobClient.Call core = CORE_CALLS.remove(id);
-        if (core != null) core.cancel();
-        else NativeClient.voiceLocalModelCancel("{\"id\":" + JSONObject.quote(id) + "}");
+        if (core != null) {
+            core.cancel();
+            return;
+        }
+        try {
+            String response = CoreClientCalls.voiceLocalModelCancel(context, id);
+            if (!CoreClientCalls.isEnvelope(response)) {
+                throw new java.io.IOException("local model cancel returned no envelope");
+            }
+        } catch (java.io.IOException | RuntimeException | LinkageError ignored) {
+            // 取消没有同步结果，Core 不可用时保持模型下载状态，等待下一次状态刷新。
+        }
     }
 
     /** 删除一个已装的模型。正在安装时共享层拒绝（{@code local_model_install_running}）。工作线程。 */

@@ -262,7 +262,7 @@ public final class ResourcePackService extends Service {
     }
 
     private static void cancelInstall(Context context, String pack) {
-        if (isVoiceModel(pack)) LocalVoiceModels.cancel(pack.substring(VOICE_MODEL_PREFIX.length()));
+        if (isVoiceModel(pack)) LocalVoiceModels.cancel(context, pack.substring(VOICE_MODEL_PREFIX.length()));
         else ResourcePacks.cancel(context, pack);
     }
 

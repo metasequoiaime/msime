@@ -238,6 +238,10 @@ public final class CoreClientCalls {
         return call(context, "voice_local_models", request == null ? "null" : request);
     }
 
+    public static String voiceLocalModelCancel(Context context, String id) throws IOException {
+        return call(context, "voice_local_model_cancel", CoreJson.quote(id == null ? "" : id));
+    }
+
     public static String voiceLocalModelRemove(Context context, String request) throws IOException {
         return call(context, "voice_local_model_remove", request == null ? "null" : request);
     }
