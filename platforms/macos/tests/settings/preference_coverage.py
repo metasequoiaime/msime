@@ -94,6 +94,7 @@ NOT_APPLICABLE = {
     "zhuyin_simplified_output": "仅 HarmonyOS 注音宿主复用简繁按钮转换候选与上屏文字；macOS 没有该注音简体输出入口",
     "next_word_prediction_buttons": "只有触屏键盘在上屏后联想的候选栏右端画关闭键与展开键；macOS 的联想画在普通候选窗里，Esc 关闭、点选上屏，没有这两个键可放，共享设置页桌面输入页的「上屏后联想」不列出这一行（`showButtons={false}`）",
     "game_compatibility": "Windows TSF only: whether the TIP skips ITfUIElementMgr for games that declare UI-less and draw nothing; macOS has no UI-less host contract",
+    "candidate_correction_display": "仅 Windows 候选窗消费纠错标注显示方式；本次按 issue #12068 只接入 Windows，macOS 候选窗保持现有完整标注且没有对应设置入口",
     "candidate_cloud_badge": "仅 Windows 原生候选窗消费云候选来源角标开关；macOS 候选窗在本 issue 范围内继续固定显示云来源徽标，macOS 设置页不提供这一项",
     "inline_preedit_fallback": "仅 Linux Fcitx5 在应用不支持行内预编辑时把编码代画到候选面板；macOS 的 IMK 客户端都接受标记文本，没有这种回退，共享设置页只在 Linux 显示此项",
     "show_candidate_preedit_area": "仅 Windows 候选窗使用的首行区域开关；macOS 候选窗的预编辑区域版式固定，不提供此设置入口，也不读取该字段",

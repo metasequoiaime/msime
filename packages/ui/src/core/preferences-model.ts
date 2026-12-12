@@ -81,6 +81,8 @@ export type Preferences = PunctuationPreferences &
     candidate_translations?: boolean;
     /** 候选词翻译画在哪些候选下面：`highlighted` 只翻译当前高亮的候选（缺省，新装和旧文档都是它），`all` 翻译当前页每个候选。「显示英文释义」的离线释义不受它限制。见 `crates/client-core/src/preferences.rs` 的 `CandidateTranslationScope`。 */
     candidate_translation_scope?: CandidateTranslationScope;
+    /** Windows 候选窗纠错标注显示方式。其他宿主暂不消费。 */
+    candidate_correction_display?: "full" | "marker" | "hidden";
     candidate_english_gloss?: boolean;
     candidate_pronunciation?: boolean;
     /** 候选译文中显示 n.、v. 等词性标记；缺省为开启（对齐 Windows v0.11.1 出厂配置）。 */

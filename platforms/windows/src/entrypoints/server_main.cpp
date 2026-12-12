@@ -1298,7 +1298,8 @@ int wmain(int argc, wchar_t **argv) {
             config.candidate_show_preedit_area, true,
             stored_candidate_layout.show_app_logo,
             stored_candidate_layout.reserved_gloss_lines,
-            stored_candidate_layout.show_page_number}
+            stored_candidate_layout.show_page_number,
+            stored_candidate_layout.correction_display}
             .encode());
     auto candidate_cloud_badge = std::make_shared<std::atomic<bool>>(
         prepared.at("value").at("preferences").value("candidate_cloud_badge", true));

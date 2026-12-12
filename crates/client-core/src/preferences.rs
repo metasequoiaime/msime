@@ -161,6 +161,45 @@ impl CandidateTranslationScope {
     }
 }
 
+/// Windows 候选窗如何显示引擎纠错候选的星号与原始拼写注释。默认保留现有的完整标注，其他宿主暂时保留该偏好，待各自候选窗接线。
+#[cfg_attr(feature = "preferences-schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum CandidateCorrectionDisplay {
+    /// 候选文字后的纠错星号和括号中的原始拼写都显示。
+    #[default]
+    Full,
+    /// 只显示候选文字后的轻量星号。
+    Marker,
+    /// 不显示纠错星号和原始拼写注释。
+    Hidden,
+}
+
+impl CandidateCorrectionDisplay {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Full => "full",
+            Self::Marker => "marker",
+            Self::Hidden => "hidden",
+        }
+    }
+
+    fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
+impl<'de> Deserialize<'de> for CandidateCorrectionDisplay {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let value = String::deserialize(deserializer)?;
+        Ok(match value.as_str() {
+            "marker" => Self::Marker,
+            "hidden" => Self::Hidden,
+            _ => Self::Full,
+        })
+    }
+}
+
 impl<'de> Deserialize<'de> for CandidateTranslationScope {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         // 不认识的字符串按默认的「仅当前高亮」；不是字符串照样报错，和其他字段的类型错误一致。
@@ -2550,6 +2589,12 @@ pub struct Preferences {
     /// 候选词翻译的范围，见 [`CandidateTranslationScope`]。新装和缺字段的旧文档都是「仅当前高亮」。
     #[serde(default)]
     pub candidate_translation_scope: CandidateTranslationScope,
+    /// Windows 候选窗纠错候选的标记显示方式。缺字段按完整标注读取，保证旧文档的候选外观不变。
+    #[serde(
+        default,
+        skip_serializing_if = "CandidateCorrectionDisplay::is_default"
+    )]
+    pub candidate_correction_display: CandidateCorrectionDisplay,
     /// Show bounded offline English glosses from the packaged Engine dictionary.
     #[serde(default)]
     pub candidate_english_gloss: bool,
@@ -5150,6 +5195,7 @@ impl Default for Preferences {
             network: crate::network::NetworkPreferences::default(),
             candidate_translations: false,
             candidate_translation_scope: CandidateTranslationScope::Highlighted,
+            candidate_correction_display: CandidateCorrectionDisplay::default(),
             candidate_english_gloss: false,
             candidate_pronunciation: false,
             // 候选释义与角标的显示默认值对齐 Windows v0.11.1 的出厂配置。
