@@ -34,14 +34,9 @@ public final class VoiceProviderPolicy {
     private static String policy(Context context, String provider, String mode) {
         try {
             String response = CoreClientCalls.mobileVoicePolicy(context, provider, mode);
-            return CoreClientCalls.isEnvelope(response) ? response : NativeClient.mobileVoicePolicy(
-                provider == null ? "" : provider, mode == null ? "" : mode);
-        } catch (java.io.IOException error) {
-            return NativeClient.mobileVoicePolicy(provider == null ? "" : provider,
-                mode == null ? "" : mode);
-        } catch (IllegalArgumentException | LinkageError error) {
-            return NativeClient.mobileVoicePolicy(provider == null ? "" : provider,
-                mode == null ? "" : mode);
+            return CoreClientCalls.isEnvelope(response) ? response : null;
+        } catch (java.io.IOException | IllegalArgumentException | LinkageError error) {
+            return null;
         }
     }
 
