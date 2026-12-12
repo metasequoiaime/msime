@@ -237,9 +237,9 @@ public final class CloudSync {
             String response = CoreClientCalls.dictionary(context, request);
             if (CoreClientCalls.isEnvelope(response)) return nativeValue(response);
         } catch (RuntimeException | LinkageError ignored) {
-            // Core 不可用时回退旧宿主。
+            // Core 不可用时由调用方显示备份或同步失败。
         }
-        return nativeValue(NativeClient.dictionary(request));
+        throw new IOException("dictionary core unavailable");
     }
 
     static Map<String, Object> map(JSONObject settings) {
