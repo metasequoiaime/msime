@@ -6,7 +6,7 @@ import java.util.Iterator;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-/** 语音服务切换的 JSON 适配层；换槽和字段策略由共享 Rust 计算，不记录凭据。 */
+/** 语音服务切换的 JSON 适配层；换槽和字段策略由共享服务计算，不记录凭据。 */
 public final class VoiceProviderSettings {
     private VoiceProviderSettings() {}
 
@@ -24,20 +24,15 @@ public final class VoiceProviderSettings {
             .put("field_policy", "clear").put("current", current);
         try {
             String response = CoreClientCalls.voiceProviderUpdate(context, request.toString());
-            if (CoreClientCalls.isEnvelope(response)) {
-                JSONObject envelope = new JSONObject(response);
-                if (!JsonPolicy.strictTrue(envelope.opt("ok"))) throw invalid();
-                Object value = envelope.opt("value");
-                if (!(value instanceof JSONObject)) throw invalid();
-                response = value.toString();
-            } else {
-                response = NativeClient.voiceProviderUpdate(request.toString());
-            }
+            if (!CoreClientCalls.isEnvelope(response)) throw invalid();
+            JSONObject envelope = new JSONObject(response);
+            if (!JsonPolicy.strictTrue(envelope.opt("ok"))) throw invalid();
+            Object value = envelope.opt("value");
+            if (!(value instanceof JSONObject)) throw invalid();
+            response = value.toString();
             applyPatch(voice, prefix, provider, response);
-        } catch (IllegalArgumentException | LinkageError error) {
-            applyPatch(voice, prefix, provider, NativeClient.voiceProviderUpdate(request.toString()));
-        } catch (java.io.IOException error) {
-            applyPatch(voice, prefix, provider, NativeClient.voiceProviderUpdate(request.toString()));
+        } catch (java.io.IOException | RuntimeException | LinkageError error) {
+            throw invalid();
         }
     }
 
