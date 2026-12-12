@@ -555,11 +555,37 @@ struct State {
   bool smart_punctuation_shadow_valid = false;
   // 最近一次转发给应用的 ASCII 字母或数字，只保留到紧接着的智能标点，用来覆盖客户端发布的过期光标位置。
   std::optional<unsigned char> smart_punctuation_passthrough;
+  // 最近一次由输入法自己上屏的末字符是否为 ASCII 字母或数字。Firefox 可能在提交后继续发布旧 surrounding，临时值用来识别这类过期前文。
+  std::optional<bool> smart_punctuation_commit_alphanumeric;
+  // 提交前输入框发布的 surrounding 快照。只有后续仍收到同一份内容和光标位置时，才把它视为客户端尚未刷新的旧前文。
+  bool smart_punctuation_commit_snapshot_valid = false;
+  std::string smart_punctuation_commit_snapshot;
+  guint smart_punctuation_commit_snapshot_cursor = 0;
+  guint smart_punctuation_commit_snapshot_anchor = 0;
   void forget_smart_punctuation_passthrough() {
     smart_punctuation_passthrough.reset();
   }
   void remember_smart_punctuation_commit(const std::string &text) {
     forget_smart_punctuation_passthrough();
+    smart_punctuation_commit_snapshot_valid = surrounding_valid;
+    if (surrounding_valid) {
+      smart_punctuation_commit_snapshot = surrounding_text;
+      smart_punctuation_commit_snapshot_cursor = surrounding_cursor;
+      smart_punctuation_commit_snapshot_anchor = surrounding_anchor;
+    } else {
+      smart_punctuation_commit_snapshot.clear();
+      smart_punctuation_commit_snapshot_cursor = 0;
+      smart_punctuation_commit_snapshot_anchor = 0;
+    }
+    if (!text.empty()) {
+      const auto last = static_cast<unsigned char>(text.back());
+      smart_punctuation_commit_alphanumeric =
+          last < 0x80 && ((last >= '0' && last <= '9') ||
+                          (last >= 'A' && last <= 'Z') ||
+                          (last >= 'a' && last <= 'z'));
+    } else {
+      smart_punctuation_commit_alphanumeric.reset();
+    }
     if (!focused || blocked || private_input) {
       smart_punctuation_shadow.clear();
       smart_punctuation_shadow_valid = false;
@@ -586,11 +612,13 @@ struct State {
       forget_smart_punctuation_shadow();
       return;
     }
+    smart_punctuation_commit_alphanumeric.reset();
     smart_punctuation_passthrough = static_cast<unsigned char>(key);
   }
   void forget_smart_punctuation_shadow() {
     smart_punctuation_shadow.clear();
     smart_punctuation_shadow_valid = false;
+    smart_punctuation_commit_alphanumeric.reset();
     forget_smart_punctuation_passthrough();
   }
   void erase_smart_punctuation_shadow_last() {
@@ -2178,13 +2206,21 @@ bool smart_punctuation_preceded_by_ascii_alphanumeric(const State &s) {
   // A commit replaces the selection, so inspect the character before its start.
   const auto cursor = surrounding_byte_offset(
       s, std::min(s.surrounding_cursor, s.surrounding_anchor));
-  if (cursor == 0)
+  if (cursor == 0) {
+    if (s.smart_punctuation_commit_alphanumeric)
+      return *s.smart_punctuation_commit_alphanumeric;
     return s.smart_punctuation_passthrough &&
            smart_punctuation_keeps_ascii_after(s, *s.smart_punctuation_passthrough);
+  }
   const auto value = static_cast<unsigned char>(surrounding[cursor - 1]);
   // A UTF-8 continuation byte means the preceding code point is non-ASCII.
-  if (is_ascii_alphanumeric(value))
+  if (is_ascii_alphanumeric(value)) {
+    // Firefox 可能在中文上屏后继续报告旧的 ASCII 组字内容。此时暂以内存中最近一次上屏结果为准。
+    if (s.smart_punctuation_commit_alphanumeric &&
+        !*s.smart_punctuation_commit_alphanumeric)
+      return false;
     return smart_punctuation_keeps_ascii_after(s, value);
+  }
   return s.smart_punctuation_passthrough &&
          smart_punctuation_keeps_ascii_after(s, *s.smart_punctuation_passthrough);
 }
@@ -5386,6 +5422,17 @@ void set_surrounding(IBusEngine *engine, IBusText *text, guint cursor, guint anc
     s.smart_punctuation_shadow.clear();
     s.smart_punctuation_shadow_valid = false;
     // 保留刚转发的字母或数字到下一次智能标点；部分客户端在按键后重复发布旧的 surrounding text。
+    const auto *value = ibus_text_get_text(text);
+    const std::string incoming = value ? value : "";
+    const bool same_as_commit_snapshot =
+        s.smart_punctuation_commit_snapshot_valid &&
+        s.smart_punctuation_commit_snapshot == incoming &&
+        s.smart_punctuation_commit_snapshot_cursor == cursor &&
+        s.smart_punctuation_commit_snapshot_anchor == anchor;
+    if (!same_as_commit_snapshot)
+      s.smart_punctuation_commit_alphanumeric.reset();
+  } else {
+    s.smart_punctuation_commit_alphanumeric.reset();
   }
   s.surrounding_valid = text != nullptr;
   s.surrounding_text = text && ibus_text_get_text(text) ? ibus_text_get_text(text) : "";
@@ -7915,9 +7962,9 @@ gboolean process_key(IBusEngine *engine, guint key, guint keycode, guint flags) 
   const bool narrow_scheme = korean_scheme || vietnamese_scheme || tibetan_scheme;
   const bool without_host_punctuation = korean_scheme || zhuyin_scheme || vietnamese_scheme || tibetan_scheme;
   if (!release &&
-      (!s.smart_punctuation_passthrough ||
-       !(modifiers == 0 && is_smart_punctuation_key(key)))) {
+      !(modifiers == 0 && is_smart_punctuation_key(key))) {
     s.forget_smart_punctuation_passthrough();
+    s.smart_punctuation_commit_alphanumeric.reset();
   }
   const auto fullwidth_idle_commit = [&](guint value) {
     if (!s.fullwidth || narrow_scheme || value < 0x21 || value > 0x7e)
