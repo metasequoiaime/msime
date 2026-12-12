@@ -719,23 +719,9 @@ public final class DictionaryCollectionsStore {
             String response = CoreClientCalls.dictionaryCollections(context, request);
             if (CoreClientCalls.isEnvelope(response)) return response;
         } catch (java.io.IOException | RuntimeException | LinkageError ignored) {
-            // 只有同步和汉字词表导入还需要 Rust/Engine 能力。
+            // Core 不可用时由调用方显示已有失败状态。
         }
-        return requiresNativeDictionaryCollections(request)
-            ? NativeClient.dictionaryCollections(request)
-            : "{\"ok\":false,\"error\":\"collections_unavailable\"}";
-    }
-
-    private static boolean requiresNativeDictionaryCollections(String request) {
-        try {
-            JSONObject action = new JSONObject(request).optJSONObject("action");
-            if (action == null) return false;
-            String operation = action.optString("operation", "");
-            return "synchronize".equals(operation)
-                || "import".equals(operation) && "hans".equals(action.optString("format", ""));
-        } catch (JSONException error) {
-            return false;
-        }
+        return "{\"ok\":false,\"error\":\"collections_unavailable\"}";
     }
 
     private static String dictionary(Context context, String request) {
