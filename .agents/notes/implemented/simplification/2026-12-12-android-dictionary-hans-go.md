@@ -4,11 +4,11 @@ Status: implemented
 
 ## Problem
 
-Android 键盘手写结果的汉字读音查询已经优先调用 Go Core 的 `dictionary_hans_entries`，但 Core 连接失败或返回非信封时仍调用 `NativeClient.dictionaryHansEntries`。读音查询因此可能在 Go 与 Rust 两个 owner 之间切换。
+Android 键盘手写结果的汉字读音查询已经通过 `CoreClientCalls.dictionaryHansEntries` 调用 Go Core 的 `dictionary_hans_entries`，但路由表此前仍把 Android 解析为 Rust，且 Core 连接失败或返回非信封时仍调用 `NativeClient.dictionaryHansEntries`。读音查询因此可能在 Go 与 Rust 两个 owner 之间切换。
 
 ## Decision
 
-手写结果的读音查询只接受 Go Core 的完整信封。Core 连接、协议或业务失败沿用既有空字符串结果，不再调用 JNI Rust，手写状态和异步代次校验保持不变。
+Android 的 `dictionary_hans_entries` 路由加入 Go Core。手写结果的读音查询只接受 Go Core 的完整信封。Core 连接、协议或业务失败沿用既有空字符串结果，不再调用 JNI Rust，手写状态和异步代次校验保持不变。
 
 ## Alternatives considered
 

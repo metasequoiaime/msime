@@ -577,6 +577,10 @@ func TestGeneratedTableRoutesOnlyFirstPureMethodsToGo(t *testing.T) {
 			if rt.State != Go || len(rt.GOOS) != 6 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "android" || rt.GOOS[4] != "ios" || rt.GOOS[5] != "ohos" {
 				t.Errorf("%s route = %+v", name, rt)
 			}
+		} else if phase2AndroidDictionaryHansGoMethods[name] {
+			if rt.State != Go || len(rt.GOOS) != 5 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "android" || rt.GOOS[4] != "ios" {
+				t.Errorf("%s route = %+v", name, rt)
+			}
 		} else if phase2IOSCandidateGlossGoMethods[name] || phase2IOSDictionaryHansGoMethods[name] || phase2IOSDictionaryImportGoMethods[name] {
 			if rt.State != Go || len(rt.GOOS) != 4 || rt.GOOS[0] != "darwin" || rt.GOOS[1] != "linux" || rt.GOOS[2] != "windows" || rt.GOOS[3] != "ios" {
 				t.Errorf("%s route = %+v", name, rt)
@@ -1080,6 +1084,8 @@ var phase2IOSCandidateGlossGoMethods = map[string]bool{"candidate_gloss_request"
 
 var phase2IOSDictionaryHansGoMethods = map[string]bool{"dictionary_hans_entries": true}
 
+var phase2AndroidDictionaryHansGoMethods = map[string]bool{"dictionary_hans_entries": true}
+
 var phase2IOSGlossBreakdownGoMethods = map[string]bool{"gloss_breakdown_request": true}
 
 var phase2IOSLearnedTranslationGoMethods = map[string]bool{"learned_translation_request": true}
@@ -1262,6 +1268,11 @@ func phase2FirstRustFixtureNew(fallback Fallback, opts Options) (*Router, error)
 		}
 	}
 	for name := range phase2IOSDictionaryHansGoMethods {
+		if _, ok := generated[name]; ok {
+			routes[name] = Rust
+		}
+	}
+	for name := range phase2AndroidDictionaryHansGoMethods {
 		if _, ok := generated[name]; ok {
 			routes[name] = Rust
 		}

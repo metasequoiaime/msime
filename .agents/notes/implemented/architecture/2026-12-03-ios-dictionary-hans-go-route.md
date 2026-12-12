@@ -20,7 +20,7 @@ iOS 将 `dictionary_hans_entries` 默认切换到 Go，路由范围扩展为 `da
 
 - iOS 复用 Go 的请求边界、资源限制和 Engine 适配器，异常时仍可按方法回退 Rust。
 - iOS 的 `cgoTransport` 通过 `msime_client_dictionary_hans_entries` 提供 `DictionaryHansEngine`，所以默认 Go 路由会调用既有 Rust Engine，而不会因依赖未注入返回 `engine_unavailable`。
-- 本切片不改变词典数据、资源路径协议、Android 路由或 iOS Swift 调用方式。
+- 本切片不改变词典数据、资源路径协议或 iOS Swift 调用方式。Android 路由后来由[Android 汉字读音查询改走 Go Core](2026-12-13-android-dictionary-hans-go-route.md)补齐。
 - 本机未完成 iOS 宿主真机或模拟器验收。Go 的 iOS 标记定向路由测试作为本地覆盖，宿主验收需在具备对应环境时补跑。
 
 ## Verification
