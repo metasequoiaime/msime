@@ -9095,32 +9095,47 @@ public final class MSIMEInputService extends InputMethodService {
      */
     void captureClipboard(ClipboardCapturePolicy.Trigger trigger, boolean announce) {
         if (!imePrivacyGate.allows(ImePrivacyGate.Record.CLIPBOARD_HISTORY)) {
+            // 只记原因，不记内容：无痕输入开着时这条路径每天都会跑到。
+            ImeLog.i("clipboard capture skipped: " + imePrivacyGate.clipboardSilence());
             if (announce) notice("隐私模式或当前输入框下不保存剪贴板");
             return;
         }
-        if (!imePrivacyGate.capturesClipboard()) return;
+        if (!imePrivacyGate.capturesClipboard()) {
+            ImeLog.i("clipboard capture skipped: history off or store unavailable");
+            return;
+        }
         try {
             PrimaryClip clip = readPrimaryClip();
             if (clip == null) {
+                ImeLog.i("clipboard capture skipped: no capturable text in the clipboard");
                 if (announce) notice(ClipboardHistoryPolicy.message(
                     ClipboardHistoryPolicy.Rejection.EMPTY, clipboardHistory.limit()));
                 return;
             }
-            if (clip.sensitive()) return;
+            if (clip.sensitive()) {
+                ImeLog.i("clipboard capture skipped: clipboard marked sensitive");
+                return;
+            }
             String identity = clip.identity();
-            if (!ClipboardCapturePolicy.captures(trigger, identity, handledClipIdentity())) return;
+            if (!ClipboardCapturePolicy.captures(trigger, identity, handledClipIdentity())) {
+                ImeLog.i("clipboard capture skipped: already handled");
+                return;
+            }
             // The shared store refuses rather than throws, and says which refusal it is. Deciding
             // that here as well is what made this host disagree with the store it writes into.
             String reason = clipboardHistory.add(clip.text());
             // 存储有了答复才记为已处理：收下了，或者明确拒收（拒收的内容同样不该在每次打开面板时再试一遍）。存储写不进去时 add 会抛异常，那一条不记，下次打开面板补读时还会再试，否则它就永远进不了历史。
             rememberHandledClip(identity);
             if (reason != null) {
+                ImeLog.w("clipboard capture refused: " + reason);
                 if (announce) notice(ClipboardHistoryPolicy.message(
                     ClipboardHistoryPolicy.rejectionFor(reason), clipboardHistory.limit()));
                 return;
             }
             if (imePanels.clipboardPanelOpen()) imePanels.renderClipboardHistory();
         } catch (IllegalArgumentException | IllegalStateException | SecurityException error) {
+            // 存储写不进去或系统拒绝读取时只有类型可记，异常信息可能带着内容。
+            ImeLog.w("clipboard capture failed: " + error.getClass().getSimpleName());
             if (announce) notice("无法保存当前剪贴板");
         }
     }
