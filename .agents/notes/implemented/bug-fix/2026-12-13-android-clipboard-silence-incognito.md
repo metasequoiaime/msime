@@ -16,6 +16,8 @@ Status: implemented
 
 `captureClipboard()` 的每个失败分支各写一条 `ImeLog.i`（无痕/密码框、历史关着或存储没建好、剪贴板里没有可保存的文本、内容被系统标为敏感、这一条已经处理过），拒绝和异常各一条 `ImeLog.w`。只记原因，不记内容。
 
+`platforms/android/check-host.sh` 里那条「存储答复之后才记为已处理」的检查原来用 `rg -A 30` 截取函数体：`captureClipboard` 多几句日志就把 `rememberHandledClip` 顶出窗口，Android host 在 23 秒里失败。这是顺序检查，不是距离检查，改成按缩进取出整个函数体再比较先后，往后加诊断不会再误报。
+
 ## Alternatives considered
 
 - **只在键盘上加一个无痕标记**：更贴近「用户不知道自己开着」这个根源，但要在候选区占一行，和「直接输入」「准备中」这类常驻标签抢位置，改动落在无法离线验证的布局代码上；而用户看到"空"的地方就是剪贴板面板，先在这里把话说清，标记留给下一项。
@@ -34,3 +36,4 @@ Status: implemented
 - 新增 `platforms/android/tests/clipboard/ClipboardSilenceSmoke.java`：覆盖四种判断、三种同时成立时的优先级（无痕 > 密码框 > 不学习）、三种文案各不相同且都提到能动手的那一处，以及 `NONE`/`null` 不带说明。
 - JVM 冒烟：本机（Windows + JDK 27 + `android-35/android.jar`）编译全部非 `home/`、非 androidx/ML Kit 的客户端源码与 404 个冒烟源文件后逐个运行，366 个通过、34 个失败；失败全部是 Windows 文件系统不支持 POSIX 权限、符号链接、`fileKey()`，以及需要从仓库根读契约文件的既有环境限制。`ImePrivacyGateSmoke` 的那条 inode 断言在暂存本次改动后的基线里同样失败，与本次改动无关。
 - 设备上未验证：面板的新空状态和「关闭无痕输入」按钮需要构建 APK 才能看，本次没有构建。
+- `bash platforms/android/check-host.sh` 在 WSL（Linux JDK）上跑到了逐文件 `javac` 那一步，所有 guard（含本次改的那条顺序检查）通过；`javac` 因本机 JDK 版本较新，报 `KeyboardActionRowSmoke` 的 `dangling-doc-comments` 警告被 `-Werror` 拦下，与本次改动无关。
