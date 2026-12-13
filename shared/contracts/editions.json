@@ -60,7 +60,7 @@
       "default_scheme": "zhuyin",
       "preference_defaults": {},
       "resources": { "components": ["core"] },
-      "features": { "temporary_japanese": false, "neural_keyboard": false, "offline_glosses": true, "handwriting": true },
+      "features": { "temporary_japanese": false, "neural_keyboard": false, "offline_glosses": true, "handwriting": false },
       "language_dictionaries": ["msime-zhuyin.db"],
       "platforms": {
         "macos": null,

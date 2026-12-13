@@ -338,12 +338,18 @@ def check_editions(errors: list[str], table: dict, frozen: dict) -> None:
         if "sentence-model" in chosen and not entry["features"]["neural_keyboard"]:
             errors.append(f"{where}: ships the sentence-model component but neural_keyboard is off")
         writes_chinese = bool(CHINESE_SCHEMES & set(schemes))
+        expected_features = {
+            "offline_glosses": writes_chinese,
+            # 注音版不提供手写：当前 Android 手写模型是简体中文，转繁体会造成选字和字形体验偏差。
+            "handwriting": writes_chinese and entry["id"] != "zhuyin",
+        }
         for feature in CHINESE_FEATURES:
             enabled = entry["features"][feature]
+            expected = expected_features[feature]
             if not isinstance(enabled, bool):
                 errors.append(f"{where}: features.{feature} must be a boolean")
-            elif enabled != writes_chinese:
-                errors.append(f"{where}: features.{feature} must be {str(writes_chinese).lower()}, because the edition {'offers' if writes_chinese else 'offers none of'} the Chinese schemes {sorted(CHINESE_SCHEMES)}")
+            elif enabled != expected:
+                errors.append(f"{where}: features.{feature} must be {str(expected).lower()}")
 
         dictionaries = entry["language_dictionaries"]
         for name in dictionaries:

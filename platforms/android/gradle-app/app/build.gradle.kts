@@ -66,7 +66,10 @@ data class AndroidEdition(
     val inputSchemes: List<String>,
     val defaultScheme: String,
     val temporaryJapanese: Boolean,
+    val features: EditionFeatures,
 )
+
+data class EditionFeatures(val handwriting: Boolean)
 
 val baseApplicationId = "app.msime.android"
 @Suppress("UNCHECKED_CAST")
@@ -80,6 +83,9 @@ val androidEditions = (JsonSlurper().parse(hostRoot.resolve("../../shared/contra
             inputSchemes = entry["input_schemes"] as List<String>,
             defaultScheme = entry["default_scheme"] as String,
             temporaryJapanese = (entry["features"] as Map<String, Any?>)["temporary_japanese"] as Boolean,
+            features = (entry["features"] as Map<String, Any?>).let { features ->
+                EditionFeatures(handwriting = features["handwriting"] as Boolean)
+            },
         )
     }
 check(androidEditions.firstOrNull()?.let { it.id == "full" && it.applicationId == baseApplicationId } == true) {
@@ -205,6 +211,7 @@ android {
                 buildConfigField("String", "EDITION_INPUT_SCHEMES", "\"${edition.inputSchemes.joinToString(",")}\"")
                 buildConfigField("String", "EDITION_DEFAULT_SCHEME", "\"${edition.defaultScheme}\"")
                 buildConfigField("boolean", "EDITION_TEMPORARY_JAPANESE", edition.temporaryJapanese.toString())
+                buildConfigField("boolean", "EDITION_HANDWRITING", edition.features.handwriting.toString())
             }
         }
     }
