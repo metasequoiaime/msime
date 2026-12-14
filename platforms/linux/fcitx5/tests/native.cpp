@@ -4860,6 +4860,31 @@ int main(int argc, char **argv) {
     require(key(FcitxKey_n), "panel preedit composition");
     require(ic.inputPanel().preedit().toString() == "n", "server preedit without client support");
     {
+      const auto savedView = state->view_;
+      const auto savedPreferences = state->preferences_;
+      ic.setCapabilityFlags(fcitx::CapabilityFlag::Preedit);
+      state->preferences_["tsf_preedit_style"] = "raw";
+      state->preferences_["candidate_preedit_style"] = "pinyin";
+      state->view_.update(Json{{"scheme", 0}, {"dedicated_english", false}, {"local_mode", "none"},
+                               {"editing_text", "uuu"}, {"preedit", ""}, {"caret_position", 3},
+                               {"candidates", Json::array()}});
+      state->render();
+      require(!ic.inputPanel().candidateList() && ic.inputPanel().auxDown().toString() == "uuu|" &&
+                  ic.inputPanel().clientPreedit().toString() == "uuu",
+              "全拼空页保留拼写，不创建可选项");
+      state->preferences_["candidate_preedit_style"] = "empty";
+      state->render();
+      require(ic.inputPanel().auxDown().empty(), "隐藏候选拼写时不额外显示空页");
+      state->preferences_["candidate_preedit_style"] = "pinyin";
+      ic.setCapabilityFlags(fcitx::CapabilityFlag::NoFlag);
+      state->render();
+      require(ic.inputPanel().preedit().toString() == "uuu" && ic.inputPanel().auxDown().empty(),
+              "已有服务端预编辑时只显示一次");
+      state->view_ = savedView;
+      state->preferences_ = savedPreferences;
+      state->render();
+    }
+    {
       const auto savedPreferences = state->preferences_;
       state->preferences_["tsf_preedit_style"] = "raw";
       state->preferences_["candidate_preedit_style"] = "empty";
