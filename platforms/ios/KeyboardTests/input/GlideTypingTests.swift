@@ -105,6 +105,27 @@ final class GlideTypingTests: XCTestCase {
     XCTAssertEqual(mixed["points"] as? [[Double]], original["points"] as? [[Double]])
   }
 
+  func testCantoneseGlideIncludesTheSemicolonAsASeparateFinalKey() throws {
+    let semicolon = CGRect(x: 342, y: 48, width: 22, height: 40)
+    let frames = Self.frames + [semicolon]
+    let start = Self.center("m")
+    let end = CGPoint(x: semicolon.midX, y: semicolon.midY)
+    let m = try XCTUnwrap(GlideTyping.letters.firstIndex(of: "m"))
+    XCTAssertTrue(GlideTyping.startsGlide(downKey: m, down: start, current: end, frames: frames))
+    XCTAssertFalse(GlideTyping.startsGlide(downKey: GlideTyping.letters.count, down: end, current: start, frames: frames))
+    let samples = [
+      GlideTyping.Sample(x: start.x, y: start.y, milliseconds: 0),
+      GlideTyping.Sample(x: end.x, y: end.y, milliseconds: 110),
+    ]
+    let request = try decode(XCTUnwrap(GlideTyping.request(frames: frames, samples: samples)))
+    XCTAssertEqual((request["keys"] as? [[Double]])?.count, 26)
+    XCTAssertEqual(request["key_width"] as? Double, 30)
+    XCTAssertEqual(request["semicolon"] as? [Double], [Double(end.x), Double(end.y)])
+    XCTAssertNil(request["bilingual"])
+    XCTAssertNil(GlideTyping.request(frames: frames, samples: samples, bilingual: true))
+    XCTAssertNil(GlideTyping.request(frames: Self.frames + [.null], samples: samples))
+  }
+
   func testDownsamplingKeepsBothEndsWithinTheLimit() {
     let short = Array(0..<10)
     XCTAssertEqual(GlideTyping.downsampled(short, limit: 10), short)
@@ -211,7 +232,7 @@ final class GlideTypingTests: XCTestCase {
 
     _ = bridge.switchToWubi()
     let refused = bridge.glide(request)
-    XCTAssertFalse(refused.isHandled, "只有全拼解码滑行")
+    XCTAssertFalse(refused.isHandled, "五笔拒绝滑行")
     XCTAssertTrue(refused.editingText.isEmpty)
   }
 
@@ -247,13 +268,22 @@ final class GlideTypingTests: XCTestCase {
     XCTAssertEqual(KeyboardLayoutPreference.defaults.object(forKey: KeyboardLayoutPreference.glideTypingKey) as? Bool, true)
   }
 
-  func testGlideIsArmedOnlyOnTheQuanpinLettersWithTheSettingOn() throws {
+  func testGlideIsArmedOnlyForSupportedLetterLayoutsWithTheSettingOn() throws {
     let previous = InputSchemePreference.scheme
     defer { InputSchemePreference.scheme = previous }
     XCTAssertTrue(try gesture(keyboard(.quanpin, glide: true)).isArmed())
     XCTAssertFalse(try gesture(keyboard(.quanpin, glide: false)).isArmed(), "默认关")
     XCTAssertFalse(try gesture(keyboard(.nineKey, glide: true)).isArmed())
     XCTAssertFalse(try gesture(keyboard(.shuangpin, glide: true)).isArmed())
+    XCTAssertFalse(try gesture(keyboard(.cantonese, glide: true)).isArmed(), "完整粤拼不走粤语双拼解码")
+    let cantonese = keyboard(.cantoneseShuangpin, glide: true)
+    let cantoneseGlide = try gesture(cantonese)
+    XCTAssertTrue(cantoneseGlide.isArmed())
+    let final = try XCTUnwrap(nodes(cantonese.view).first { $0.accessibilityIdentifier == "microsoftFinalKey" })
+    XCTAssertNil(cantoneseGlide.letterIndex(final), "只能从字母键起笔")
+    XCTAssertEqual(cantoneseGlide.keyFrames().last, KeyAreaStackView.layoutFrame(of: final, in: try keyArea(cantonese)))
+    XCTAssertEqual(cantoneseGlide.keyFrames().count, GlideTyping.cantoneseKeyCount)
+    XCTAssertFalse(try gesture(keyboard(.cantoneseShuangpin, glide: false)).isArmed())
     XCTAssertFalse(try gesture(keyboard(.korean, glide: true)).isArmed(), "韩文键帽")
 
     // 切到 123 符号层后不滑行。

@@ -467,7 +467,7 @@ struct KeyboardLayoutSettingsView: View {
   }
 
   private var gestureGroup: some View {
-    DesignGroup(title: "手势", info: "滑行输入只在全拼 26 键的字母键盘上生效，轻点照常输入单个字母。") {
+    DesignGroup(title: "手势", info: "滑行输入在全拼和粤语双拼的 26 键字母层生效，轻点照常输入单个字母。") {
       DesignToggleRow(title: "滑动输入符号", info: "总开关：开启后字母键按「滑动方向」和下面的每键设置执行上滑、下滑动作（默认出角标）；关闭后字母键不响应上下滑，长按仍输入角标",
                       isOn: Binding(get: { swipeSymbols }, set: { enabled in
                         swipeSymbols = enabled
@@ -525,7 +525,7 @@ struct KeyboardLayoutSettingsView: View {
           .accessibilityHint("手指移动超过这个距离才输入上、左或右方向对应的字母；数字请长按输入")
         DesignDivider()
       }
-      DesignToggleRow(title: "滑行输入", info: "在字母键上连续滑动输入拼音，停留可确认经过的键",
+      DesignToggleRow(title: "滑行输入", info: "在字母键上连续滑动输入拼音。粤语双拼可以滑到分号键输入韵母。",
                       isOn: Binding(get: { glideTyping }, set: { enabled in
                         glideTyping = enabled
                         KeyboardLayoutPreference.glideTyping = enabled
@@ -540,7 +540,7 @@ struct KeyboardLayoutSettingsView: View {
                       }))
         .accessibilityIdentifier("appBilingualGlideSwitch")
       DesignDivider()
-      DesignToggleRow(title: "横滑键盘移动光标", info: "无组字时从字符键左右滑动；开启滑行输入时，字母键优先输入拼音",
+      DesignToggleRow(title: "横滑键盘移动光标", info: "无组字时从字符键左右滑动；滑行输入可用时，字母键优先组字",
                       isOn: Binding(get: { cursorSwipe }, set: { enabled in
                         cursorSwipe = enabled
                         KeyboardLayoutPreference.cursorSwipe = enabled

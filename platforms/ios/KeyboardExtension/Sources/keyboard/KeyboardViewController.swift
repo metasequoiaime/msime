@@ -2085,9 +2085,11 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
       }
       return nil
     }
-    glideGesture.keyFrames = { [weak self, weak root] in
-      guard let self, let root else { return [] }
-      return glideLetterKeys.map { KeyAreaStackView.layoutFrame(of: $0, in: root) }
+    glideGesture.keyFrames = { [weak self] in
+      guard let self, let layout = currentKeyLayout else { return [] }
+      guard inputScheme == .cantoneseShuangpin else { return layout.letters }
+      guard let semicolon = layout.semicolon else { return [] }
+      return layout.letters + [semicolon]
     }
     glideGesture.onBegan = { [weak self, weak root] in
       guard let self, let root else { return }
@@ -2108,11 +2110,12 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     root.addGestureRecognizer(glideGesture)
   }
 
-  /// 此刻按下的字母键能否开始滑行：开关打开；显示的是全拼 26 键的字母层，不是符号层、九键、手写、笔画、注音或韩文键帽；中文模式而不是英文；没有本地输入模式；Shift 也没有把下一个字母变成辅助码。
+  /// 此刻按下的字母键能否开始滑行：开关打开；显示的是全拼或粤语双拼 26 键的字母层，不是符号层、九键、手写、笔画、注音或韩文键帽；中文模式而不是英文；没有本地输入模式；Shift 也没有把下一个字母变成辅助码。
   private var glideTypingArmed: Bool {
-    glideTypingEnabled && isChineseMode && inputScheme == .quanpin && !isInLocalMode && !showsSymbols
-      && !replyKeyboardShown && !entersHelpcode && glideLetterKeys.count == GlideTyping.letters.count
-      && letterRowViews.allSatisfy { !$0.isHidden }
+    let usesCantonese = inputScheme == .cantoneseShuangpin && microsoftFinalKey?.isHidden == false
+    return glideTypingEnabled && isChineseMode && (inputScheme == .quanpin || usesCantonese)
+      && !usesLetterGrid && !isInLocalMode && !showsSymbols && !replyKeyboardShown && !entersHelpcode
+      && glideLetterKeys.count == GlideTyping.letters.count && letterRowViews.allSatisfy { !$0.isHidden }
   }
 
   /// 滑行结束：键区重新接受新的手指，轨迹抬手时淡出，被打断时直接清空。
@@ -2212,7 +2215,10 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
   /// 抬手：把这一笔交给 Engine，回应像轻点字母键那样渲染。Engine 不处理（方案或模式不对、解不出音节）时丢掉这一笔，一个键也不输入。
   private func typeGlide(_ samples: [GlideTyping.Sample], frames: [CGRect]) {
     synchronizeInputSchemePreference()
-    guard glideTypingArmed, let request = GlideTyping.request(frames: frames, samples: samples, bilingual: bilingualGlideEnabled) else { return }
+    let usesCantonese = inputScheme == .cantoneseShuangpin
+    guard glideTypingArmed, frames.count == (usesCantonese ? GlideTyping.cantoneseKeyCount : GlideTyping.letters.count),
+          let request = GlideTyping.request(frames: frames, samples: samples,
+                                           bilingual: !usesCantonese && bilingualGlideEnabled) else { return }
     let snapshot = session.glide(request)
     guard snapshot.isHandled else { return }
     render(snapshot)
@@ -10263,7 +10269,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
       }
       defer {
         CandidateStripSizing.apply(to: chip, word: page[offset], viewport: candidateScrollView,
-                                   enabled: bilingualGlideEnabled && glideTypingArmed, hasAlternatives: page.count > 1,
+                                   enabled: bilingualGlideEnabled && inputScheme == .quanpin && glideTypingArmed, hasAlternatives: page.count > 1,
                                    spacing: candidateStack.spacing)
       }
       if !visibleEmailSuffixes.isEmpty {
