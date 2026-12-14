@@ -154,14 +154,18 @@ public final class Bootstrap {
             String stamp = Long.toString(context.getPackageManager()
                 .getPackageInfo(context.getPackageName(), 0).lastUpdateTime);
             File marker = new File(destination, ".package");
-            if (Files.isRegularFile(marker.toPath(), LinkOption.NOFOLLOW_LINKS)
-                    && stamp.equals(readMarker(marker.toPath()))) return;
-            ensureSafeDirectory(destination.toPath());
             String[] names = context.getAssets().list("helpcodes");
+            if (Files.isRegularFile(marker.toPath(), LinkOption.NOFOLLOW_LINKS)
+                    && stamp.equals(readMarker(marker.toPath()))
+                    && completeAssetSet(destination, names)) return;
+            ensureSafeDirectory(destination.toPath());
             for (String name : names == null ? new String[0] : names) {
                 requireAssetName(name);
+                java.nio.file.Path target = new File(destination, name).toPath();
+                // 同名真实目录会阻塞原子改名（EISDIR），先删掉空或残留目录；符号链接不进此分支，由 copyAsset 原子替换且不跟随。
+                if (Files.isDirectory(target, LinkOption.NOFOLLOW_LINKS)) deleteTree(target.toFile());
                 try (InputStream input = context.getAssets().open("helpcodes/" + name)) {
-                    copyAsset(input, new File(destination, name).toPath());
+                    copyAsset(input, target);
                 }
             }
             writeAtomically(marker.toPath(), stamp.getBytes(StandardCharsets.UTF_8));
@@ -169,6 +173,24 @@ public final class Bootstrap {
             // Bootstrap has no editor or session input; never use this logging for keystrokes.
             android.util.Log.w("MSIMEBootstrap", "Helpcode table extraction failed", error);
         }
+    }
+
+    /** 版本标记可复用的前提是目标目录本身是真实目录，且 APK 中的每个辅助码资源仍是安全的普通单链接文件。 */
+    static boolean completeAssetSet(File destination, String[] names) {
+        if (destination == null
+                || !Files.isDirectory(destination.toPath(), LinkOption.NOFOLLOW_LINKS)
+                || names == null || names.length == 0) return false;
+        for (String name : names) {
+            try {
+                requireAssetName(name);
+            } catch (IllegalArgumentException error) {
+                return false;
+            }
+            java.nio.file.Path file = new File(destination, name).toPath();
+            if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)
+                    || !SafePaths.isSingleLink(file)) return false;
+        }
+        return true;
     }
 
     /**

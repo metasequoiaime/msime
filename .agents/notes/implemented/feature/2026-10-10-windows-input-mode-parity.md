@@ -51,6 +51,12 @@ Server 换客户端时用 `process_image_base_name`（`src/system/ProcessImageNa
 
 **MCP 也能读写这两项。** `crates/mcp-server/src/preferences.rs` 的 `get_preferences` 显示 `app_input_mode_rules`（模式沿用 `default_ime_mode` 的 `chinese`/`english`）和 `shuangpin_keymap_hint`（从没设置过时为 null，macOS 这时仍读本机旧设置）；`update_preferences` 可以整张替换规则表（`{}` 清空）、开关键位提示。规则表的合法性由存储层的同一条校验判定，不合法时整次更新被拒、原表不变，不在 MCP 里另写一份规则。
 
+### 单按 Ctrl 与待处理按键（#12282）
+
+设置 Ctrl 切换中英文时，前一个按键、焦点确认或偏好更新还没完成，两个 TSF 松开入口都会在检查切换键前返回。宿主看到了松开，切换请求却没有进队列。现在把单按 Ctrl 的匹配移到这次提前返回之前，像 Shift 一样排在先前按键之后。韩文右 Ctrl 转汉字仍优先，松开仍交给应用，重复通知只匹配一次。
+
+`scripts/test-windows-deferred-ctrl-release.py` 执行两个实际入口及松开匹配方法。旧代码已有一键排队时漏掉切换。回归覆盖左右 Ctrl、重复通知、组合键取消、韩文优先、超时和关闭快捷键。
+
 ## Alternatives considered
 
 - **在 Windows 写入编辑器前再转换整段文字。** 可以直接修复可见的字母和 ASCII 符号，但会绕开共享层对网址、插件与方案的例外，还会使 TIP 与 Server 对本地上屏内容的核对不一致。同步宽度状态即可复用既有共享转换。

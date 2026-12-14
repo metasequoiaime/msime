@@ -82,11 +82,20 @@ int main() {
   check(wubi_candidate_keys_description(false) == L"请输入两个不同的单个英文标点。",
         "the description of an invalid pair");
 
-  // 中文输出的说明随选项和方案变。
+  // 中文输出的说明随选项、繁体变体和方案变。
   check(chinese_output_description(false, L"quanpin") == L"按简体中文提交", "simplified");
   check(chinese_output_description(true, L"quanpin") ==
             L"将提交的简体中文转换为繁体中文（OpenCC 标准繁体）",
         "traditional");
+  check(chinese_output_description(true, L"quanpin", L"s2tw") ==
+            L"将提交的简体中文转换为台湾正体字形（OpenCC s2tw）",
+        "traditional s2tw");
+  check(chinese_output_description(true, L"quanpin", L"s2twp") ==
+            L"转换为台湾正体字形，并换用台湾惯用词（OpenCC s2twp）",
+        "traditional s2twp");
+  check(chinese_output_description(true, L"quanpin", L"unknown") ==
+            L"将提交的简体中文转换为繁体中文（OpenCC 标准繁体）",
+        "traditional unknown falls back to s2t");
   check(chinese_output_description(true, L"cantonese") ==
             L"将提交的简体中文转换为繁体中文（OpenCC 标准繁体）。粤拼词库原字为繁体",
         "Cantonese keeps dictionary traditional output");
@@ -155,9 +164,11 @@ int main() {
   check(groups.size() == 4, "four fuzzy groups");
 
   // 按键速查：Tab 和 PageUp / PageDown 总算开着，其余看偏好。
-  check(paging_keys_on(paging_keys[3], false) && paging_keys_on(paging_keys[4], false),
+  check(paging_keys_on(paging_keys[3], false, false) && paging_keys_on(paging_keys[4], false, false),
         "Tab and PageUp / PageDown are always on");
-  check(!paging_keys_on(paging_keys[2], false) && paging_keys_on(paging_keys[2], true),
+  check(!paging_keys_on(paging_keys[3], true, true) && paging_keys_on(paging_keys[4], false, true),
+        "Tab can move the highlight while Page Up and Page Down keep paging");
+  check(!paging_keys_on(paging_keys[2], false, false) && paging_keys_on(paging_keys[2], true, false),
         "brackets follow the preference");
 
   // 「双拼预编辑」三档：顺序和文字与共享页相同，两个布尔的换算与 preedit-preferences.ts 相同（#10717）。

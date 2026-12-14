@@ -69,6 +69,16 @@ test("leaves out what the host cannot report instead of writing 未知", () => {
     { label: "应用版本", value: "v1.2.0" },
     { label: "系统", value: "Windows" },
   ]);
+  // 宿主上报 os_name 时优先显示上报的系统名（例如 OpenHarmony 设备）。
+  expect(
+    systemInfoEntries({
+      appVersion: "1.2.0",
+      host: { platform: "harmony", os_name: "OpenHarmony", os_version: "5.0.0" },
+    }),
+  ).toEqual([
+    { label: "应用版本", value: "v1.2.0" },
+    { label: "系统", value: "OpenHarmony 5.0.0" },
+  ]);
 });
 
 test("names the edition next to the version when it is not full", () => {

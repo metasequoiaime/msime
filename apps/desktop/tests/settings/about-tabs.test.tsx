@@ -100,3 +100,24 @@ test.each([
       .map((tab) => tab.textContent),
   ).toEqual(expected);
 });
+
+test("关于页页首按设备上报的 os_name 与 device_type 显示平台标签", async () => {
+  render(
+    <SettingsPage
+      initialPage="about"
+      client={{
+        ...client(),
+        host: testHost({
+          platform: "harmony",
+          mobile_settings: false,
+          panel_windows: true,
+          os_name: "OpenHarmony",
+          device_type: "pc",
+        }),
+      }}
+    />,
+  );
+  const about = await screen.findByRole("group", { name: "关于" });
+  expect(within(about).getByText(/OpenHarmony PC/)).toBeTruthy();
+  expect(within(about).queryByText(/HarmonyOS 2in1/)).toBeNull();
+});

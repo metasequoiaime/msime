@@ -939,6 +939,13 @@ public final class NativeClient {
         return converted == null ? null : TextPolicy.utf8(converted);
     }
 
+    /** 用共享的 OpenCC `t2s` 词组表把繁体中文转为简体中文；失败时返回 null。 */
+    public static String traditionalToSimplified(String text) {
+        if (text == null || text.isEmpty()) return text;
+        byte[] converted = traditionalToSimplifiedRaw(text.getBytes(StandardCharsets.UTF_8));
+        return converted == null ? null : TextPolicy.utf8(converted);
+    }
+
     /** 按共享偏好的 OpenCC 变体转换文本；未知编号由 host-api 拒绝，调用方保留原文。 */
     public static String convertToTraditional(String text, int variant) {
         if (text == null || text.isEmpty()) return text;
@@ -1265,6 +1272,7 @@ public final class NativeClient {
     private static native byte[] voiceWebSocketEndpointRaw(byte[] endpoint);
     private static native byte[] voiceProviderUpdateRaw(byte[] request);
     private static native byte[] simplifiedToTraditionalRaw(byte[] text);
+    private static native byte[] traditionalToSimplifiedRaw(byte[] text);
     private static native byte[] convertToTraditionalRaw(byte[] text, int variant);
     private static native byte[] resetCacheRaw(long session);
     private static native byte[] startSettledRerankRaw(long session);

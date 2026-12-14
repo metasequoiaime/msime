@@ -14,7 +14,8 @@ pub use expansion::{expand_quick_phrase, QuickPhraseExpansion};
 
 pub const RESULT_LIMIT: usize = 100;
 /// 宿主短语表最多保留的行数，多出的按启用顺序丢弃。
-pub const TABLE_LIMIT: usize = 8192;
+// 覆盖宿主允许同时启用的 16 个包，每包至多 2,000 行。
+pub const TABLE_LIMIT: usize = 32_000;
 /// 宿主短语的编码长度上限。
 pub const KEY_LIMIT: usize = 32;
 /// 宿主短语文本的 UTF-16 长度上限，与 Windows 候选管道的文本字段一致（`CandidateTextMaxLength`）。
