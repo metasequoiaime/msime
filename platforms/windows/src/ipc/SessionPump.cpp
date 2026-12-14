@@ -167,6 +167,8 @@ PumpResult SessionPump::run(const PipeTicket &ticket) {
               if (!transport_.current(ticket))
                 return;
               auto delivered_packet = packet;
+              // 候选是否保留只认输入线程的处理结果。
+              delivered_packet.modifiers_down &= ~internal_retained_late_hide;
               const bool late_hide =
                   packet.event_type == FanyImePipeEventType::HideCandidateWnd &&
                   input_.current_task_wait() >= std::chrono::milliseconds(24);
@@ -180,6 +182,8 @@ PumpResult SessionPump::run(const PipeTicket &ticket) {
                   delivered_packet.modifiers_down |= internal_continuation_hide;
                 if (disposition == HideCandidateDisposition::PredictionKept)
                   delivered_packet.modifiers_down |= internal_prediction_hide;
+                if (disposition == HideCandidateDisposition::Late)
+                  delivered_packet.modifiers_down |= internal_retained_late_hide;
               }
               if (route.route &&
                   packet.event_type == FanyImePipeEventType::ShowCandidateWnd &&

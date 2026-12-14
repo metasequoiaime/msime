@@ -56,6 +56,8 @@ TIP 的 `_HandleCandidateFinalize`（空格、候选列表里的回车，以及�
 
 ## Consequences
 
+[Windows 的 Tab 移动候选选项](2026-12-14-windows-tab-candidate-navigation.md)开启时，Tab 和 Shift+Tab 移动候选高亮。默认仍按本文的释义列规则处理，Alt/Ctrl+数字在两种设置下均可直接上屏释义。
+
 - **收益**：Windows 能按列上屏释义，键位和 macOS 一致（Alt 对应 Option）；选「水杉账号」后候选释义可用，不需要自备密钥，未登录也能用匿名账号。Ctrl+Enter 释义页用数字或空格挑义项不再上屏拼音。
 - **代价与已知上限**：
   - 回车不上屏预选的列，预选后按方向键、字母等任何键都会取消预选；鼠标点选候选照常上屏候选本身（macOS 点选也上屏预选列）。
