@@ -16,7 +16,11 @@ Status: implemented
 
 1. **输入法（root，不分图形或命令行）。** 源是 `"$2/<设置应用>/Contents/Resources/<输入法>.app"`，不是真实目录或是符号链接就不装。登录用户（有正常登录用户时）的 `~/Library/Input Methods` 里已经有一份时不碰系统目录：用户副本优先，与设置应用的 `installed_bundle_path_in` 相同，那份由设置应用更新。否则装进 `/Library/Input Methods`：在同一目录里建 0700 的隐藏暂存目录（`.<输入法>.app.pkg-staging-<pid>`，不以 `.app` 结尾），`ditto` 进去，`chown -R root:wheel`，目录 0755、文件 0644、带执行位的 0755（与 `make_readable_by_everyone` 和更新助手一致），核对可执行文件和 `CFBundleIdentifier`、`codesign --verify --deep --strict`，全部通过后把旧的改名挪开、新的改名进来、删掉旧的；任何一步失败都清掉暂存，挪开过旧的就挪回来。已装的一份构建号（`CFBundleVersion`）更大，或者相同且随附的不带修订或修订相同（`MSIMEInputSourceRevision`），并且校验通过时不动它，与设置应用的 `refresh_decision` 一致、从不降级；校验不过的一律替换。构建号按长度再按字典序比较，不经过 shell 的 64 位整数。`$3` 不是 `/`（装到别的卷）时什么都不做。
 2. **更新助手（root）。** 系统目录里有可用的输入法时，从 `Contents/MacOS/msime-system-updater` 和 `Contents/Resources/app.msime.system-updater.plist`（`packaged_system_updater` 读的同两个文件）装到 `/Library/PrivilegedHelperTools/app.msime.system-updater`（755）和 `/Library/LaunchDaemons/app.msime.system-updater.plist`（644），收件目录 1777，`launchctl bootout` 后 `bootstrap`、失败隔两秒再试一次，与 `SYSTEM_INSTALL_SCRIPT` 逐项相同。用户副本优先、系统目录没有输入法时不装：助手从不新建安装，装上也无事可做。
-3. **登录用户这一侧（只在图形安装、有正常登录用户时）。** 沿用原来的判断：控制台用户不是 root、loginwindow、_mbsetupuser，uid 不小于 501。以 `launchctl asuser <uid> sudo -u <user> -H` 运行：`lsregister -f` 已装的 bundle、跑它的 `--register-input-source`；刚换过 bundle 时再停掉该用户正在运行的旧输入法进程，并像 `refresh_system_input_source_lists` 那样退出系统设置和键盘设置扩展、清掉「添加」对话框的输入源缓存、结束两个切换器进程。顺序与设置应用相同：先登记再停进程。最后 `open -n` 设置应用。
+3. **登录用户这一侧（只在图形安装、有正常登录用户时）。** 沿用原来的判断：控制台用户不是 root、loginwindow、_mbsetupuser，uid 不小于 501。以 `launchctl asuser <uid> sudo -u <user> -H` 运行：`lsregister -f` 已装的 bundle、跑它的 `--register-input-source`；刚换过 bundle 时再停掉该用户正在运行的旧输入法进程。换过 bundle 或当前会话需要补登记时，像 `refresh_system_input_source_lists` 那样退出系统设置和键盘设置扩展、清掉「添加」对话框的输入源缓存、结束两个切换器进程。顺序与设置应用相同：先登记再停进程。最后 `open -n` 设置应用。
+
+2026-12-14 补充（#12364）。报告者在 macOS 26.6.2 装好 0.61.0 后立即打开「简体中文」的添加列表，截图里没有水杉。截图无法区分是注册表没更新，还是键盘设置沿用了旧缓存。原脚本只根据登记进程的返回值记成功或失败，失败后直接打开设置应用。此时磁盘版本相同，启动检查只报已是最新，不会再安装。同一版本再装一遍即便补登记成功，原脚本也会跳过[添加窗口的缓存刷新](2026-11-28-macos-first-install-without-logout.md)。
+
+图形安装现在用随包输入法的 `--input-source-registered` 在登录用户的新进程里只读查询相同标识符。磁盘副本无需替换时先查一次，明确缺失时补登记也要刷新列表，不停原输入法进程。登记成功后再查，退出码 0 才记成功。登记失败或新进程仍报告缺失（3）时，间隔一秒重试，最多三次。其他查询错误只记无法确认，不据此重复登记。始终缺失时保留已安装的副本，仍打开设置应用走原有的登录提示。命令行安装、无图形会话、版本比较和用户已移除的模式都按原规则处理。
 
 **装完仍然打开设置应用。** 它不是为了安装，而是为了准备用户数据：输入法建会话靠 `~/Library/Application Support/app.msime.macos/runtime-options.json`，这份文件只由设置应用第一次启动时从内嵌的 `EngineResources` 准备（`platforms/macos/README.md` 的「词库准备与 Tauri 设置应用」），没有它输入法把每个键原样交给应用。输入法装好并校验通过时 `first_install_pending_for` 为假，设置应用直接进设置页，启动检查报「已是最新」。输入法没装上（源损坏、签名校验不过、目录异常）时打开的就是原来的首次安装窗口，它是兜底，代码不删。用户副本优先时打开它，由它的启动检查去更新那份副本。
 
@@ -27,6 +31,8 @@ Status: implemented
 ### 契约测试
 
 `scripts/test-macos-package-resources.py` 的 `check_postinstall` 对每个版本做静态检查（四个名字、`set -u`、所有 `exit` 都是 0、用户判断、`as_user`、`open -n`、bash 语法，装了 shellcheck 时跑它），`check_updater_install_matches_app` 逐项比对 postinstall 与 `SYSTEM_INSTALL_SCRIPT` 和 `SYSTEM_UPDATER_*` 常量的路径、权限和载入命令，任何一边改了另一边不跟着改就失败。`run_postinstall_cases` 在完整版和五笔版上真跑渲染出的脚本：把 `stat`、`id`、`dscl`、`chown`、`codesign`、`launchctl`、`lsregister` 换成记账的桩，把 `/Library` 下的路径换到临时目录（被替换的每一处都必须原样出现在脚本里），`ditto`、`find`、`chmod`、`mv`、`plutil` 是真的。场景有：全新安装（内容、权限、框架链接、无暂存残留、root 属主、签名校验、助手的权限和载入、用户一侧的顺序和身份）、升级、同构建号不动、同构建号新修订替换、已装更新不降级、已装更新但损坏替换、暂存校验不过保留旧版并打开设置应用、用户副本优先、命令行安装、登录窗口、没带助手、没有内嵌输入法或它是链接、没有参数、装到别的卷。
+
+#12364 增加了登记首次失败、新进程首次查不到、持续缺失、探针返回未知和同版本补登记五种场景。完整版与五笔版的合成安装都在临时目录验证旧缓存是否清掉、探针在刷新之前运行、失败时仍打开设置应用。没有改动开发机的真实输入源，也没有在报告者的 macOS 26.6.2 上验收。
 
 ## Historical audit
 
