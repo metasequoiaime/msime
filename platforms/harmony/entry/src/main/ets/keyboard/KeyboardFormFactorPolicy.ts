@@ -1,13 +1,15 @@
 /**
- * The form-factor boundary for the Harmony input-method panel.
+ * 鸿蒙输入法面板的设备形态边界。
  *
- * A 2-in-1 has physical keys and therefore gets a candidate window plus an optional toolbar.
- * Phones and tablets get the touch keyboard. Keep this decision independent of the device-info
- * singleton so the most important product distinction can be tested without a device.
+ * 带实体键盘的设备（二合一设备 `2in1`，以及自报 `deviceType: "pc"` 的 KaihongOS PC 设备）
+ * 使用桌面候选窗和可选悬浮工具栏；手机和平板使用触屏键盘。
+ * 保持这一判定不直接依赖 `deviceInfo` 单例，便于无设备单测覆盖核心形态分界。
  */
 export class KeyboardFormFactorPolicy {
   static isDesktop(deviceType: string | null | undefined): boolean {
-    return deviceType === "2in1";
+    // KaihongOS 的 PC 设备自报 `deviceType: "pc"`，大小写不敏感；未知形态按触屏处理。
+    const type = (deviceType ?? "").toLowerCase();
+    return type === "2in1" || type === "pc";
   }
 
   /** 手机横屏：屏幕宽大于高，且最短边不到 600vp。平板和折叠屏的内屏不算，界线与 Android 的 `smallestScreenWidthDp` 相同。 */

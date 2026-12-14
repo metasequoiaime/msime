@@ -15,6 +15,7 @@
 #import "../core/ProcessExitGuard.h"
 #import "../core/UpdateController.h"
 #import "../core/NativeSettingsLauncher.h"
+#import "../dictionary/NativeSettingsDictionaryLifecycle.h"
 #import "MSIMEClientSession.h"
 #import "../candidate/CandidateSkin.h"
 #import "../voice/VoiceAudioMuter.h"
@@ -164,26 +165,36 @@ int main(int argc, const char *argv[]) {
             MSIMEUsageReportingStop();
             return 0;
         }
-        // 原生设置窗口（shared/settings-ui），从输入菜单的「更多设置…」以新进程打开（NativeSettingsLauncher.h）。与上面的本地翻译窗口一样在 IMKServer、脚本插件、词库同步和设置同步之前返回：这个进程只读写偏好文档，崩溃不影响打字。同一个状态目录上已经开着一个时，窗口桥把页名交给它，本进程直接退出。
+        // 原生设置窗口（shared/settings-ui），从输入菜单的「更多设置…」以新进程打开（NativeSettingsLauncher.h）。与上面的本地翻译窗口一样在 IMKServer、脚本插件、词库同步和设置同步之前返回：这个进程通过 Rust 读写偏好和管理本地词库，崩溃不影响打字。同一个状态目录上已经开着一个时，窗口桥把页名交给它，本进程直接退出。
         if (nativeSettingsPage) {
             if (!reportingDirectory) return 1;
             MSIMESettingsCrashReportingStart(reportingDirectory);
             [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
             Class bridge = NSClassFromString(@"MSIMEBackendWindowBridge");
             id shared = [bridge respondsToSelector:@selector(shared)] ? [bridge performSelector:@selector(shared)] : nil;
-            SEL show = NSSelectorFromString(@"showNativeSettingsWithPage:stateRoot:enabledInputModes:");
+            SEL show = NSSelectorFromString(@"showNativeSettingsWithPage:stateRoot:enabledInputModes:openDictionaryCollections:");
             if (![shared respondsToSelector:show]) {
                 MSIMEUsageReportingStop();
                 return 1;
             }
             NSArray<NSString *> *schemes = MSIMENativeSettingsEnabledSchemes(MSIMEEditionInfo(), MSIMEInputSourceIsEnabled);
-            using MSIMEShowNativeSettings = BOOL (*)(id, SEL, NSString *, NSString *, NSArray<NSString *> *);
-            id closeObserver = [NSNotificationCenter.defaultCenter addObserverForName:NSWindowWillCloseNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *notification) {
-                NSWindow *window = notification.object;
-                if ([window.identifier isEqualToString:@"MSIMENativeSettings"]) [NSApp terminate:nil];
-            }];
-            if (reinterpret_cast<MSIMEShowNativeSettings>(objc_msgSend)(shared, show, nativeSettingsPage.length ? nativeSettingsPage : nil, reportingDirectory, schemes)) [NSApp run];
-            [NSNotificationCenter.defaultCenter removeObserver:closeObserver];
+            // NSApp 的 delegate 不持有对象，整个设置进程都需要它接管退出。
+            __attribute__((objc_precise_lifetime)) MSIMENativeSettingsDictionaryLifecycle *lifecycle =
+                [MSIMENativeSettingsDictionaryLifecycle new];
+            NSApp.delegate = lifecycle;
+            __weak MSIMENativeSettingsDictionaryLifecycle *weakLifecycle = lifecycle;
+            BOOL (^openDictionaryCollections)(void) = ^BOOL {
+                NSDictionary *options = MSIMELoadRuntimeOptions();
+                if (![reportingDirectory isEqual:options[@"preferences_directory"]]) return NO;
+                MSIMEDictionaryCollectionsWindow *window = [MSIMEDictionaryCollectionsWindow showFromSettingsWithOptions:options];
+                if (!window) return NO;
+                weakLifecycle.collections = window;
+                return YES;
+            };
+            using MSIMEShowNativeSettings = BOOL (*)(id, SEL, NSString *, NSString *, NSArray<NSString *> *, BOOL (^)(void));
+            if (reinterpret_cast<MSIMEShowNativeSettings>(objc_msgSend)(shared, show, nativeSettingsPage.length ? nativeSettingsPage : nil,
+                    reportingDirectory, schemes, openDictionaryCollections)) [NSApp run];
+            NSApp.delegate = nil;
             MSIMEUsageReportingStop();
             return 0;
         }

@@ -76,6 +76,8 @@ pub struct EngineOptions {
     pub force_cantonese_shuangpin: bool,
     /// 粤拼候选的输出转换（`SessionOptions::cantonese_output_conversion`）；`None` 输出繁体。
     pub cantonese_output_conversion: Option<TextConversion>,
+    /// 在普通粤拼和粤语双拼候选后显示词典里的完整读音。
+    pub cantonese_reading: bool,
     pub learning: bool,
     /// 回车上屏英文拼写时是否学进英文词库（`SessionOptions::learn_english_on_enter`）。参照实现出厂为开。门面同时打开 `SessionOptions::learn_typed_spellings_on_enter`，所以学的不只是专用英文里打的词。
     pub learn_english_on_enter: bool,
@@ -303,6 +305,7 @@ fn options_for_paths(paths: &RuntimePaths, enabled_schemes: SchemeSet) -> Engine
         shuangpin_preedit_separated: false,
         force_cantonese_shuangpin: false,
         cantonese_output_conversion: None,
+        cantonese_reading: false,
         single_character_only: false,
         caret_edit_suffix: false,
         learning: false,

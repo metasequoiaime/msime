@@ -3,6 +3,7 @@
 #include "../../../shared/contracts/windows_ipc.h"
 #include "../../compat/WindowsDpi.h"
 #include "../../../common/HostApiString.h"
+#include "../../../common/ChineseTextConversion.h"
 #include "AuxListener.h"
 #include "VoiceTheme.h"
 #include "CandidateAppearance.h"
@@ -1299,7 +1300,8 @@ int wmain(int argc, wchar_t **argv) {
             config.candidate_show_preedit_area, true,
             stored_candidate_layout.show_app_logo,
             stored_candidate_layout.reserved_gloss_lines,
-            stored_candidate_layout.show_page_number}
+            stored_candidate_layout.show_page_number,
+            stored_candidate_layout.correction_display}
             .encode());
     auto candidate_cloud_badge = std::make_shared<std::atomic<bool>>(
         prepared.at("value").at("preferences").value("candidate_cloud_badge", true));
@@ -1521,6 +1523,10 @@ int wmain(int argc, wchar_t **argv) {
           next.polish_prompt_custom_3 = input.value("polish_prompt_custom_3", std::string{});
           const auto next_scheme = running_scheme(preferences, language_dictionaries);
           next.traditional_output = displayed_character_set_output(preferences, next_scheme);
+          const auto variant = preferences.value("traditional_chinese_variant", nlohmann::json("s2t"));
+          next.traditional_variant = variant.is_string()
+              ? msime::host_api::traditional_variant_code(variant.get<std::string>())
+              : 0;
           std::lock_guard lock(*voice_config_mutex);
           *voice_config = std::move(next);
         };
@@ -1787,6 +1793,8 @@ int wmain(int argc, wchar_t **argv) {
         static_cast<unsigned>(config.candidate_font_size),
         static_cast<unsigned>(config.candidate_preedit_font_size),
         candidate_regular_font_weight};
+    if (const auto fonts = candidate_font_settings(prepared.at("value").at("preferences")))
+      candidate_settings.fonts.han_family = fonts->han_family;
     candidate_settings.layout = CandidateLayoutSettings::decode(candidate_layout->load(std::memory_order_acquire));
     candidate_settings.mouse_wheel = candidate_mouse_wheel->load(std::memory_order_acquire);
     DesktopCandidates candidates({
@@ -1996,8 +2004,8 @@ int wmain(int argc, wchar_t **argv) {
       return std::optional<bool>(
           traditional_output->load(std::memory_order_acquire));
     });
-    const ShellLaunchContext shell_context{
-        config.state_root, config.state_root / L"runtime-options.json"};
+    const ShellLaunchContext shell_context =
+        server_shell_context(config.state_root, config_path, production);
     const auto launch_shell = [&](const ShellSurfaceRequest &request) {
       const auto executable =
           shell_executable(shell_directory, configured_shell, request, panel_host);
@@ -2834,10 +2842,9 @@ int wmain(int argc, wchar_t **argv) {
         }
       }
       const bool fullscreen = presentation != ForegroundPresentation::Windowed;
-      // The DLL's activation edges, not the mode view: a temporary focus
-      // suspension (Win+. for instance) empties the view without deactivating
-      // anything, and gating on the view made the toolbar blink away each time.
-      const bool ime_now_active = ime_active.load(std::memory_order_acquire);
+      // 临时失焦（如 Win+.）时模式快照会读空，但会话仍在。只有真正停用或断开后才收起工具栏和菜单。
+      const bool ime_now_active =
+          ime_active.load(std::memory_order_acquire) && server.mode_active();
       const bool show_toolbar = ShouldShowFloatingToolbar(
           toolbar_visible, fullscreen, ime_now_active);
       // 工具栏的弹出菜单开着时用户正在用它，不算空闲。

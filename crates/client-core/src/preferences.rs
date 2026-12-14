@@ -161,6 +161,45 @@ impl CandidateTranslationScope {
     }
 }
 
+/// Windows 候选窗如何显示引擎纠错候选的星号与原始拼写注释。默认保留现有的完整标注，其他宿主暂时保留该偏好，待各自候选窗接线。
+#[cfg_attr(feature = "preferences-schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum CandidateCorrectionDisplay {
+    /// 候选文字后的纠错星号和括号中的原始拼写都显示。
+    #[default]
+    Full,
+    /// 只显示候选文字后的轻量星号。
+    Marker,
+    /// 不显示纠错星号和原始拼写注释。
+    Hidden,
+}
+
+impl CandidateCorrectionDisplay {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Full => "full",
+            Self::Marker => "marker",
+            Self::Hidden => "hidden",
+        }
+    }
+
+    fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
+impl<'de> Deserialize<'de> for CandidateCorrectionDisplay {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let value = String::deserialize(deserializer)?;
+        Ok(match value.as_str() {
+            "marker" => Self::Marker,
+            "hidden" => Self::Hidden,
+            _ => Self::Full,
+        })
+    }
+}
+
 impl<'de> Deserialize<'de> for CandidateTranslationScope {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         // 不认识的字符串按默认的「仅当前高亮」；不是字符串照样报错，和其他字段的类型错误一致。
@@ -2377,6 +2416,10 @@ pub struct Preferences {
     #[cfg_attr(feature = "preferences-schema", schemars(!skip_serializing_if))]
     #[serde(default, skip_serializing_if = "is_false")]
     pub cantonese_simplified_output: bool,
+    /// 粤拼候选后附上该词条的完整粤拼，默认关闭。只影响显示，不改变上屏和学习。
+    #[cfg_attr(feature = "preferences-schema", schemars(!skip_serializing_if))]
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub cantonese_reading: bool,
     /// 鸿蒙注音输出简体：注音词库是繁体，鸿蒙宿主在显示与上屏边界做繁转简。与 `traditional_chinese_output` 互不影响，注音下的简繁按钮切换的是它；默认关，即注音照旧输出繁体。其他宿主保留这个字段但不使用。
     #[serde(default, skip_serializing_if = "is_false")]
     pub zhuyin_simplified_output: bool,
@@ -2421,6 +2464,14 @@ pub struct Preferences {
     pub smart_punctuation_migrated: bool,
     #[serde(default = "enabled_by_default")]
     pub paired_punctuation: bool,
+    /// 选中文字后按引号键时，用一对引号把选中的文字包住，而不是让这一个引号顶掉选区（iOS 表达页的「引号包裹选中文字」）。行为在宿主：引擎只按一次按键写一个引号，选区要宿主自己读、自己写回去，所以其他宿主保留这个字段但不使用。默认开，等于默认值时不写进文档，没有这个键的旧版本照样能读。
+    #[cfg_attr(feature = "preferences-schema", schemars(!skip_serializing_if))]
+    #[serde(default = "enabled_by_default", skip_serializing_if = "is_true")]
+    pub quote_wrap_selection: bool,
+    /// 与 `quote_wrap_selection` 同一条路，管括号：左圆括号键出 `（）`，左方括号键出 `【】` 或 `〖〗`（`bracket_style`），以及键面上的前括号。书名号不在此列，`《》` 的嵌套层数由引擎维护。默认开，等于默认值时不写进文档。
+    #[cfg_attr(feature = "preferences-schema", schemars(!skip_serializing_if))]
+    #[serde(default = "enabled_by_default", skip_serializing_if = "is_true")]
+    pub bracket_wrap_selection: bool,
     #[serde(default)]
     pub punctuation_lock: PunctuationLock,
     /// 大写锁定打开时，中文模式下没有组字时的标点按英文标点输出，和切到英文模式时一样（`punctuation_lock` 为 `chinese` 时仍是中文标点）。只有向会话报告大写锁定状态的宿主（`HostCapabilities::caps_lock_punctuation`）会用到它。默认关，打开前的行为不变。
@@ -2550,6 +2601,12 @@ pub struct Preferences {
     /// 候选词翻译的范围，见 [`CandidateTranslationScope`]。新装和缺字段的旧文档都是「仅当前高亮」。
     #[serde(default)]
     pub candidate_translation_scope: CandidateTranslationScope,
+    /// Windows 候选窗纠错候选的标记显示方式。缺字段按完整标注读取，保证旧文档的候选外观不变。
+    #[serde(
+        default,
+        skip_serializing_if = "CandidateCorrectionDisplay::is_default"
+    )]
+    pub candidate_correction_display: CandidateCorrectionDisplay,
     /// Show bounded offline English glosses from the packaged Engine dictionary.
     #[serde(default)]
     pub candidate_english_gloss: bool,
@@ -4061,6 +4118,10 @@ pub struct NavigationPreferences {
     pub comma_period: bool,
     pub brackets: bool,
     pub tab: bool,
+    /// Windows 普通候选页用 Tab 和 Shift+Tab 移动高亮，默认关闭。
+    #[cfg_attr(feature = "preferences-schema", schemars(!skip_serializing_if))]
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub tab_moves_candidate: bool,
     pub page_up_down: bool,
     #[cfg_attr(feature = "preferences-schema", schemars(!skip_serializing_if))]
     #[serde(default, skip_serializing_if = "is_false")]
@@ -4081,6 +4142,7 @@ impl Default for NavigationPreferences {
             comma_period: true,
             brackets: false,
             tab: true,
+            tab_moves_candidate: false,
             page_up_down: true,
             mouse_wheel: false,
             arrows: true,
@@ -5106,6 +5168,7 @@ impl Default for Preferences {
             traditional_chinese_output: false,
             traditional_chinese_variant: TraditionalVariant::default(),
             cantonese_simplified_output: false,
+            cantonese_reading: false,
             zhuyin_simplified_output: false,
             chinese_english_spacing: false,
             cross_commit_spacing: false,
@@ -5118,6 +5181,8 @@ impl Default for Preferences {
             smart_punctuation_direct_letter: smart_punctuation_default(),
             smart_punctuation_migrated: true,
             paired_punctuation: true,
+            quote_wrap_selection: true,
+            bracket_wrap_selection: true,
             punctuation_lock: PunctuationLock::Follow,
             caps_lock_ascii_punctuation: false,
             quote_style: QuoteStyle::Curly,
@@ -5150,6 +5215,7 @@ impl Default for Preferences {
             network: crate::network::NetworkPreferences::default(),
             candidate_translations: false,
             candidate_translation_scope: CandidateTranslationScope::Highlighted,
+            candidate_correction_display: CandidateCorrectionDisplay::default(),
             candidate_english_gloss: false,
             candidate_pronunciation: false,
             // 候选释义与角标的显示默认值对齐 Windows v0.11.1 的出厂配置。
