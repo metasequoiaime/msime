@@ -15,6 +15,7 @@ declare module "@ohos.hilog" {
 declare module "@ohos.deviceInfo" {
   const deviceInfo: {
     osFullName: string;
+    displayVersion: string;
     deviceType: string;
     DeviceTypes: {
       TYPE_2IN1: string;
