@@ -46,14 +46,17 @@ constexpr CandidatePageShortcut NormalizeCandidatePageShortcut(int value)
     }
 }
 
+// 日语长音用减号，日语候选翻页用等号。两种输入入口都保留原来的按键处理。
+constexpr bool IsCandidateExpandCollapseShortcut(unsigned short keyCode, bool enabled, bool modified,
+                                                  int scheme, bool temporaryJapanese)
+{
+    return enabled && !modified && (keyCode == kVK_ANSI_Minus || keyCode == kVK_ANSI_Equal) &&
+           !IsJapaneseMinusEqualKey(scheme, temporaryJapanese, keyCode, 0);
+}
+
 // Candidate paging is a physical-key binding.  The character is still
 // checked for the selected ANSI key so a layout cannot make an unrelated key
 // with the same glyph trigger the shortcut.
-constexpr bool IsCandidateExpandCollapseShortcut(unsigned short keyCode, bool enabled, bool modified)
-{
-    return enabled && !modified && (keyCode == kVK_ANSI_Minus || keyCode == kVK_ANSI_Equal);
-}
-
 constexpr bool IsPhysicalCandidatePageShortcut(unsigned short keyCode, CandidatePageShortcut shortcut, char character)
 {
     switch (shortcut)
