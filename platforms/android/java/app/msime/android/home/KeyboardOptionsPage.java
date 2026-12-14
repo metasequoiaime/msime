@@ -41,6 +41,7 @@ import app.msime.android.ClipboardUndoPolicy;
 import app.msime.android.ClipboardAuthenticationActivity;
 import app.msime.android.ClipboardDeleteAuthenticationPolicy;
 import app.msime.android.ColorPolicy;
+import app.msime.android.GridKeyGesturePolicy;
 import app.msime.android.KeyboardFeedbackPreferences;
 import app.msime.android.KeyboardFeedbackStore;
 import app.msime.android.KeyboardScheme;
@@ -295,12 +296,20 @@ public class KeyboardOptionsPage extends ReloadingDetailPage {
         boolean swipeSymbols = settings.bool(AndroidLocalSettings.SWIPE_DOWN_SYMBOLS);
         gestures.toggle("滑动输入符号", null, swipeSymbols,
             checked -> KeyboardSheets.saveLocal(this, AndroidLocalSettings.SWIPE_DOWN_SYMBOLS, checked,
-                this::reload, this::reload)).help("沿设定方向滑动输入角标，中文时反方向打开字母与符号选项；关闭后仍可长按");
+                this::reload, this::reload)).help("沿设定方向滑动输入角标，中文时反方向默认打开字母与符号选项；关闭后仍可长按");
         String swipeDirection = settings.choice(AndroidLocalSettings.SWIPE_SYMBOLS_DIRECTION);
         GroupCard.Row[] directionRow = new GroupCard.Row[1];
         directionRow[0] = gestures.nav("滑动方向", null,
-            swipeDirectionLabel(swipeDirection), () -> pickSwipeDirection(swipeDirection, directionRow[0])).help("该方向直接输入角标，中文时反方向打开选项；关闭滑动输入符号后两种滑动都不生效");
+            swipeDirectionLabel(swipeDirection), () -> pickSwipeDirection(swipeDirection, directionRow[0])).help("该方向直接输入角标，中文时反方向默认打开选项；关闭滑动输入符号后两种滑动都不生效");
         directionRow[0].setEnabled(swipeSymbols);
+        if (KeyboardScheme.QUANPIN_EIGHTEEN_KEY.offeredBy(edition)) {
+            String key = GridKeyGesturePolicy.EIGHTEEN_SWIPE_OPTIONS;
+            gestures.toggle("18 键反向滑动弹出选项", null,
+                GridKeyGesturePolicy.oppositeOptions(true, preferences.opt(key)),
+                checked -> savePreference(key, checked))
+                .help("向输入符号的反方向滑动时展开字母和符号。关闭后反向滑动按点按处理，仍可长按打开选项")
+                .setEnabled(swipeSymbols);
+        }
         gestures.slider("滑动距离", null, SwipeHintPolicy.MIN_THRESHOLD_DP, SwipeHintPolicy.MAX_THRESHOLD_DP,
             SwipeHintPolicy.THRESHOLD_STEP_DP, settings.integer(AndroidLocalSettings.SWIPE_SYMBOLS_DISTANCE),
             value -> value + " dp", value -> saveLocalSetting(AndroidLocalSettings.SWIPE_SYMBOLS_DISTANCE, value))

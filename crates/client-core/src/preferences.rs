@@ -2210,6 +2210,10 @@ pub struct Preferences {
     #[cfg_attr(feature = "preferences-schema", schemars(!skip_serializing_if))]
     #[serde(default, skip_serializing_if = "is_false")]
     pub touch_nine_key_precise: bool,
+    /// Android 18 键沿符号的反方向滑动时弹出字母和符号选项；缺省保留原行为。
+    #[cfg_attr(feature = "preferences-schema", schemars(!skip_serializing_if))]
+    #[serde(default = "enabled_by_default", skip_serializing_if = "is_true")]
+    pub touch_eighteen_key_swipe_options: bool,
     /// 仅 Android 使用，其他宿主原样保留。
     #[serde(default)]
     pub android_text_trackpad: TextTrackpadPreferences,
@@ -5061,6 +5065,7 @@ impl Default for Preferences {
             touch_nine_key_swipe_digits: TouchNineKeySwipeDigits::default(),
             touch_nine_key_flick_threshold: TOUCH_NINE_KEY_FLICK_THRESHOLD_DEFAULT,
             touch_nine_key_precise: false,
+            touch_eighteen_key_swipe_options: true,
             touch_quick_punctuation_symbols: default_touch_quick_symbols(),
             touch_return_to_letters_symbols: default_return_to_letters_symbols(),
             touch_toolbar: TouchToolbarPreferences::default(),
