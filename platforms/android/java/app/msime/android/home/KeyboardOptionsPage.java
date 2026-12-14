@@ -213,7 +213,7 @@ public class KeyboardOptionsPage extends ReloadingDetailPage {
         if (showLargeScreenOptions) {
             layout.toggle("分离式键盘", null,
                 settings.bool(AndroidLocalSettings.SPLIT_KEYBOARD),
-                checked -> saveLocalSetting(AndroidLocalSettings.SPLIT_KEYBOARD, checked)).help("默认仅在大屏横屏时生效：26 键和韩文键盘分成左右两半，方便双手握持时用拇指输入；右半边也有 G 和 V");
+                checked -> saveLocalSetting(AndroidLocalSettings.SPLIT_KEYBOARD, checked)).help("默认仅在大屏横屏时生效。26 键和韩文键盘分成两半，右侧也有 G 和 V；数字页左侧保留符号栏、右侧放数字键；中文九键左侧显示数字键盘，右侧保留完整九键");
             layout.toggle("竖屏也分离", null,
                 preferences.optBoolean(SplitKeyboardPolicy.PORTRAIT_PREFERENCE, false),
                 checked -> savePreference(SplitKeyboardPolicy.PORTRAIT_PREFERENCE, checked)).help("平板或折叠屏内屏竖放时也分离；回到窄外屏后自动使用完整键盘")
@@ -226,6 +226,7 @@ public class KeyboardOptionsPage extends ReloadingDetailPage {
             layout.slider("分离中间空隙", SplitKeyboardPolicy.MIN_GAP_PERCENT, SplitKeyboardPolicy.MAX_GAP_PERCENT,
                 SplitKeyboardPolicy.GAP_PERCENT_STEP, settings.integer(AndroidLocalSettings.SPLIT_KEYBOARD_GAP),
                 value -> value + "%", value -> saveLocalSetting(AndroidLocalSettings.SPLIT_KEYBOARD_GAP, value))
+                .help("超过 40% 时，窄窗口会自动缩小空隙，避免按键过窄；窗口变宽后恢复所选比例")
                 .setEnabled(splitEnabled);
             // #10203：大屏单手模式空出来的一侧放数字键盘。写共享偏好（随账号同步），三端标题和说明逐字相同；不认识的取值（以后的文本编辑面板）按关显示。
             boolean sidePad = OneHandSidePadPolicy.parse(JsonPolicy.strictString(
@@ -237,15 +238,16 @@ public class KeyboardOptionsPage extends ReloadingDetailPage {
             // #10440：手机用独立的本机开关，不随账号同步，免得继承平板上的分离主开关。
             layout.toggle("手机横屏分离式键盘", null,
                 settings.bool(AndroidLocalSettings.SPLIT_KEYBOARD_PHONE_LANDSCAPE),
-                checked -> saveLocalSetting(AndroidLocalSettings.SPLIT_KEYBOARD_PHONE_LANDSCAPE, checked)).help("开启后仅在横屏时生效：26 键和韩文键盘分成左右两半，方便双手握持时用拇指输入；按键盘实际可用宽度判断，分开后按键太窄时（例如分屏）仍用完整键盘");
+                checked -> saveLocalSetting(AndroidLocalSettings.SPLIT_KEYBOARD_PHONE_LANDSCAPE, checked)).help("开启后仅在横屏时生效：26 键和韩文键盘分成左右两半，数字页左侧保留符号栏、右侧放数字键，方便双手握持时用拇指输入；按键盘实际可用宽度判断，分开后按键太窄时（例如分屏）仍用完整键盘");
         }
+        boolean perApp = settings.bool(AndroidLocalSettings.FLOATING_KEYBOARD_PER_APP);
         GroupCard.Row[] bottomHeight = new GroupCard.Row[1];
         GroupCard.Row[] floatingRow = new GroupCard.Row[1];
         floatingRow[0] = layout.toggle("浮动键盘", null,
             settings.bool(AndroidLocalSettings.FLOATING_KEYBOARD),
             checked -> {
                 saveLocalSetting(AndroidLocalSettings.FLOATING_KEYBOARD, checked);
-                if (bottomHeight[0] != null) bottomHeight[0].setEnabled(!checked);
+                if (bottomHeight[0] != null) bottomHeight[0].setEnabled(perApp || !checked);
             }).help("键盘缩小成一块面板悬在应用上面，按住顶部横条拖动位置；也可以在功能面板或工具栏按钮里切换");
         boolean autoLandscape = settings.bool(AndroidLocalSettings.FLOATING_KEYBOARD_AUTO_LANDSCAPE);
         layout.toggle("横屏自动浮动键盘", null, autoLandscape,
@@ -253,21 +255,34 @@ public class KeyboardOptionsPage extends ReloadingDetailPage {
                 checked, this::reload, this::reload))
             .help("横屏时自动使用浮动面板，竖屏恢复停靠；打开后忽略上面的手动浮动开关，外接键盘候选栏仍停在底部");
         floatingRow[0].setEnabled(!autoLandscape);
+        layout.toggle("按应用记住浮动状态", null, perApp,
+            checked -> KeyboardSheets.saveLocal(this, AndroidLocalSettings.FLOATING_KEYBOARD_PER_APP,
+                checked, this::reload, this::reload))
+            .help("在键盘上切换浮动或停靠，只影响当前应用。未切换过的应用沿用上面的浮动键盘设置。横屏自动浮动开启时暂停记忆")
+            .setEnabled(!autoLandscape);
         if (showLargeScreenOptions) {
             layout.toggle("物理键盘时候选栏跟随光标", null,
                 settings.bool(AndroidLocalSettings.HARDWARE_CARET_CANDIDATES),
                 checked -> saveLocalSetting(AndroidLocalSettings.HARDWARE_CARET_CANDIDATES, checked)).help("接实体键盘打字时，候选栏显示在输入光标旁，靠近屏幕底部时显示在光标上方；不打字时不显示工具栏。应用不提供光标位置时仍停在屏幕底部");
         }
-        layout.toggle("键盘底栏", null,
-            settings.bool(AndroidLocalSettings.BOTTOM_BAR),
-            checked -> saveLocalSetting(AndroidLocalSettings.BOTTOM_BAR, checked)).help("仅在全面屏手势导航下生效：键盘下方加一条栏，左边切换输入法、右边剪贴板，中间左右滑动移动光标，同时把按键抬离屏幕底边");
+        boolean bottomBar = settings.bool(AndroidLocalSettings.BOTTOM_BAR);
+        GroupCard.Row[] phraseRow = new GroupCard.Row[1];
+        layout.toggle("键盘底栏", null, bottomBar, checked -> {
+            saveLocalSetting(AndroidLocalSettings.BOTTOM_BAR, checked);
+            phraseRow[0].setEnabled(checked);
+        }).help("默认在系统没有输入法按钮的手势导航下显示。左侧切换输入法，右侧打开剪贴板，中间左右滑动移动光标");
+        phraseRow[0] = layout.toggle("底栏常用语和剪贴板", null,
+            settings.bool(AndroidLocalSettings.BOTTOM_BAR_PHRASE),
+            checked -> saveLocalSetting(AndroidLocalSettings.BOTTOM_BAR_PHRASE, checked))
+            .help("左下角点按打开常用语，长按切换输入法。右下角打开剪贴板。有系统输入法按钮或使用三键导航时也显示，手机横屏、浮动和收起键区时隐藏");
+        phraseRow[0].setEnabled(bottomBar);
         // #10447：只有一个「目标总距离」滑块，底栏画着时它的 40 dp 计在里面；沿用 bottom_padding 和 bottom_padding_height 两个旧字段，拖到 0 只关开关、保留原高度。
         // 浮动键盘时运行时不垫高（extraPaddingDp），滑块置灰；手机横屏和外接键盘收起键区是键盘当时的状态，设置页判断不了，写进说明。
         bottomHeight[0] = layout.slider("键盘底部高度", null,
             KeyboardBottomBarPolicy.MIN_PADDING_DP, KeyboardBottomBarPolicy.MAX_PADDING_DP, KeyboardBottomBarPolicy.PADDING_STEP_DP,
             AndroidLocalSettings.bottomHeightDp(settings), value -> value + " dp",
             value -> saveLocalSettings(AndroidLocalSettings.bottomHeightEdits(value))).help("抬高整块键盘，按键大小不变。底栏显示时，40 dp 以内由底栏占用；浮动键盘、手机横屏和接实体键盘收起键区时不生效。");
-        bottomHeight[0].setEnabled(FloatingKeyboardPolicy.canAdjustDockedBottomHeight(
+        bottomHeight[0].setEnabled(perApp || FloatingKeyboardPolicy.canAdjustDockedBottomHeight(
             settings.bool(AndroidLocalSettings.FLOATING_KEYBOARD), autoLandscape));
 
         GroupCard feedback = GroupCard.add(sectionColumn(target, "反馈"), "按键反馈");
@@ -446,19 +461,27 @@ public class KeyboardOptionsPage extends ReloadingDetailPage {
             () -> pickClipboardDetailActionAlignment(detailActionAlignment))
             .help("剪贴板详情底部的「插入」和「返回」按键靠左或靠右排列");
         // 删除剪贴板记录（单条或多选）后可撤销的秒数（#10073、#10080），只影响之后的删除；键盘每次删除时读这一项。
+        boolean undo = settings.bool(AndroidLocalSettings.CLIPBOARD_UNDO_ENABLED);
+        clipboard.toggle("删除后可撤销", null, undo,
+            checked -> KeyboardSheets.saveLocal(this, AndroidLocalSettings.CLIPBOARD_UNDO_ENABLED, checked,
+                this::reload, this::reload)).help("关闭后，删除单条或多条记录立即生效，无法恢复");
         int undoSeconds = settings.integer(AndroidLocalSettings.CLIPBOARD_UNDO_SECONDS);
-        clipboard.nav("撤销时长", null,
-            ClipboardUndoPolicy.settingLabel(undoSeconds), () -> pickClipboardUndoSeconds(undoSeconds)).help("删除记录后，剪贴板面板右下角的「撤销」按钮保留几秒");
+        clipboard.nav("撤销时长", null, ClipboardUndoPolicy.settingLabel(undoSeconds),
+            undo ? () -> pickClipboardUndoSeconds(undoSeconds) : null).help("删除记录后，剪贴板面板右下角的「撤销」按钮保留几秒");
         boolean deleteAuthentication = settings.bool(AndroidLocalSettings.CLIPBOARD_DELETE_AUTHENTICATION);
         GroupCard.Row[] deleteAuthenticationRow = new GroupCard.Row[1];
         deleteAuthenticationRow[0] = clipboard.toggle("剪贴板删除数据验证", null,
             deleteAuthentication,
             checked -> requestClipboardDeleteAuthentication(deleteAuthenticationRow[0], deleteAuthentication, checked)).help("单条或多选删除前要求指纹、图案或密码等系统认证；访客剪贴板始终要求认证，撤销删除不再认证");
+        clipboard.toggle("在键盘显示剪贴板分类", null,
+            settings.bool(AndroidLocalSettings.CLIPBOARD_CATEGORIES_VISIBLE),
+            checked -> saveLocalSetting(AndroidLocalSettings.CLIPBOARD_CATEGORIES_VISIBLE, checked))
+            .help("隐藏分类入口和记录上的分类名，已有分类仍可在设置中管理");
         clipboard.nav("剪贴板分类", null, "管理",
             () -> SettingsNavigator.open(requireContext(), PageId.CLIPBOARD_CATEGORIES, null)).help("自定义分类名称，在键盘中手动移动记录");
         int historyLimit = ClipboardHistoryPolicy.limit(preferences);
         clipboard.nav("历史记录上限", null,
-            historyLimit + " 条", () -> pickClipboardLimit(historyLimit)).help("达到上限后，最旧的未固定记录会被新记录替换");
+            historyLimit + " 条", () -> pickClipboardLimit(historyLimit)).help("可选 50 至 1000 条，满时替换最旧的未固定记录。单条超过 10000 个字符（按字素簇计）或 100000 个 UTF-8 字节时不保存");
 
     }
 

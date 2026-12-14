@@ -111,7 +111,9 @@ import { CandidateAnnotationPreferencePolicy } from './candidate/CandidateAnnota
 import { CandidateManagementAction } from './candidate/CandidateManagementAction';
 import { NextWordPredictionPolicy, PredictionButtons } from './candidate/NextWordPredictionPolicy';
 import { CandidateGlossPolicy, CandidatePronunciationPolicy } from './candidate/CandidateGlossPolicy';
-import { CorrectionMarkPolicy } from './candidate/CorrectionMarkPolicy';
+import {
+  CandidateCorrectionDisplayPolicy, CandidateCorrectionPresentation
+} from './candidate/CandidateCorrectionDisplayPolicy';
 import {
   CandidateGlossLayoutPolicy, CandidateGlossProviderState
 } from './candidate/CandidateGlossLayoutPolicy';
@@ -217,6 +219,8 @@ interface Candidate {
   code: string;
   /** An Engine-derived display suffix, never part of what gets committed. */
   annotation: string;
+  /** 引擎修正了该候选的原始拼写。 */
+  corrected?: boolean;
   /** Optional translation attached by the shared Engine for this generation. */
   translation?: string | null;
   /** 「仅当前高亮」生效、这一页会请求释义时，高亮那一行为真；为假时 JSON 里没有这个键。2in1 候选窗据此在同一页里保持宽度，见 `CandidateWidthPolicy.steadyWidthVp`。 */
@@ -244,6 +248,7 @@ export interface CandidateEntry {
   readonly translation: string | null;
   /** 引擎把这一行作为有把握的纠错放在首选（`confident_correction`），视图据此画强调色下划线、读屏加「，已纠正」。 */
   readonly confidentCorrection: boolean;
+  readonly correctionMarker?: boolean;
   /** 「显示读音」打开时这一行的读音（英文 `/…/` 音标，日文和韩文罗马字，法、西、俄、德语的 IPA），画在释义下面单独一行；没有读音或开关关着时为 ""。只用于显示，从不上屏。 */
   readonly pronunciation: string;
 }
@@ -528,12 +533,14 @@ export interface ExpandedCandidate {
   readonly hunEum: string;
   /** 同 CandidateEntry.confidentCorrection。 */
   readonly confidentCorrection: boolean;
+  readonly correctionMarker?: boolean;
   /** 释义卡片拿去查译文的 Engine 原文和来源（显示的 `text` 可能已转成繁体）。只用于查译文，不是管理操作的序号。 */
   readonly subject: TranslationCandidate;
 }
 
 interface CandidateSnapshot {
   generation: number;
+  preedit?: string;
   candidates: Candidate[];
 }
 
@@ -991,6 +998,7 @@ interface PreparedPreferences {
   next_word_prediction_buttons?: string;
   navigation: PreparedNavigationPreferences;
   candidate_layout: string;
+  candidate_correction_display?: string;
   candidate_preedit_style: string;
   /** Inline spelling in the document; the 2in1 draws it as editor preview text. */
   tsf_preedit_style?: string;
@@ -5877,10 +5885,12 @@ export class KeyboardSession implements HardwareKeyTarget {
       if (!CandidatePresentationPolicy.isVisible(candidate.source)) {
         continue;
       }
+      const correction: CandidateCorrectionPresentation = this.candidateCorrection(candidate,
+        view.editing_text, view.preedit);
       entries.push({
         text: this.asTraditional(candidate.text, candidate.source),
         highlighted: candidate.highlighted,
-        badge: CandidatePresentationPolicy.badge(candidate.source),
+        badge: CandidatePresentationPolicy.badge(candidate.source) + (correction.marker ? ' *' : ''),
         fixedPosition: candidate.fixed_position,
         source: candidate.source,
         translation: TranslationPolicy.sourceGetsNoGloss(candidate.source)
@@ -5892,15 +5902,16 @@ export class KeyboardSession implements HardwareKeyTarget {
           this.wubiCodeHint, view.scheme,
           view.local_mode, view.answered_by_pinyin_fallback),
         annotation: CandidateGlossPolicy.annotation(
-          CandidateGlossPolicy.slotAnnotation(hanja, candidate.annotation),
+          CandidateGlossPolicy.slotAnnotation(hanja, correction.annotation),
           TranslationPolicy.sourceGetsNoGloss(candidate.source) ? null : candidate.translation ?? null,
           this.candidateGlossEnabled),
         annotationIsTranslation: CandidateGlossPolicy.annotationIsTranslation(
-          CandidateGlossPolicy.slotAnnotation(hanja, candidate.annotation),
+          CandidateGlossPolicy.slotAnnotation(hanja, correction.annotation),
           TranslationPolicy.sourceGetsNoGloss(candidate.source) ? null : candidate.translation ?? null,
           this.candidateGlossEnabled),
         hunEum: CandidateGlossPolicy.hunEum(hanja, candidate.annotation),
-        confidentCorrection: CorrectionMarkPolicy.confident(candidate.confident_correction),
+        confidentCorrection: correction.confident,
+        correctionMarker: correction.marker,
         pronunciation: this.candidatePronunciation(candidate)
       });
     }
@@ -5952,6 +5963,12 @@ export class KeyboardSession implements HardwareKeyTarget {
     this.refreshCaretSuggestions();
   }
 
+  private candidateCorrection(candidate: Candidate, editing: string,
+    preedit: string): CandidateCorrectionPresentation {
+    return CandidateCorrectionDisplayPolicy.project(this.preparedPreferences?.candidate_correction_display,
+      candidate, editing, preedit);
+  }
+
   private publishCurrentCandidates(): void {
     const view: EngineView | undefined = this.lastView;
     if (view === undefined || this.onChanged === undefined) return;
@@ -5962,9 +5979,11 @@ export class KeyboardSession implements HardwareKeyTarget {
       if (!CandidatePresentationPolicy.isVisible(candidate.source)) {
         continue;
       }
+      const correction: CandidateCorrectionPresentation = this.candidateCorrection(candidate,
+        view.editing_text, view.preedit);
       entries.push({
         text: this.asTraditional(candidate.text, candidate.source), highlighted: candidate.highlighted,
-        badge: CandidatePresentationPolicy.badge(candidate.source),
+        badge: CandidatePresentationPolicy.badge(candidate.source) + (correction.marker ? ' *' : ''),
         fixedPosition: candidate.fixed_position, source: candidate.source,
         translation: TranslationPolicy.sourceGetsNoGloss(candidate.source)
           ? null : candidate.translation ?? null,
@@ -5973,15 +5992,16 @@ export class KeyboardSession implements HardwareKeyTarget {
           this.wubiCodeHint, view.scheme,
           view.local_mode, view.answered_by_pinyin_fallback),
         annotation: CandidateGlossPolicy.annotation(
-          CandidateGlossPolicy.slotAnnotation(hanja, candidate.annotation),
+          CandidateGlossPolicy.slotAnnotation(hanja, correction.annotation),
           TranslationPolicy.sourceGetsNoGloss(candidate.source) ? null : candidate.translation ?? null,
           this.candidateGlossEnabled),
         annotationIsTranslation: CandidateGlossPolicy.annotationIsTranslation(
-          CandidateGlossPolicy.slotAnnotation(hanja, candidate.annotation),
+          CandidateGlossPolicy.slotAnnotation(hanja, correction.annotation),
           TranslationPolicy.sourceGetsNoGloss(candidate.source) ? null : candidate.translation ?? null,
           this.candidateGlossEnabled),
         hunEum: CandidateGlossPolicy.hunEum(hanja, candidate.annotation),
-        confidentCorrection: CorrectionMarkPolicy.confident(candidate.confident_correction),
+        confidentCorrection: correction.confident,
+        correctionMarker: correction.marker,
         pronunciation: this.candidatePronunciation(candidate)
       });
     }
@@ -8021,7 +8041,7 @@ export class KeyboardSession implements HardwareKeyTarget {
     return typeof value === 'string' ? value as string : null;
   }
 
-  changePreferences(changes: Map<string, Object>): boolean {
+  changePreferences(changes: Map<string, Object>, pickerSelection?: SchemeDefinition): boolean {
     if (this.handle === 0) {
       return false;
     }
@@ -8038,6 +8058,11 @@ export class KeyboardSession implements HardwareKeyTarget {
       changes.forEach((value: Object, key: string): void => {
         snapshot.preferences[key] = value;
       });
+      if (pickerSelection !== undefined) {
+        const schemes: PreparedTouchKeyboardSchemes | undefined =
+          snapshot.preferences['touch_keyboard_schemes'] as PreparedTouchKeyboardSchemes | undefined;
+        snapshot.preferences['touch_keyboard_schemes'] = KeyboardScheme.pickerSelection(schemes?.enabled, pickerSelection);
+      }
       const nextClipboardHistory: boolean = ClipboardHistoryPreferencePolicy.enabled(
         snapshot.preferences['clipboard_history']);
       snapshot.revision = expected + 1;
@@ -9004,18 +9029,21 @@ export class KeyboardSession implements HardwareKeyTarget {
           response.value.candidates, [index], 0, this.handle);
         if (id === null || id.generation !== response.value.generation) continue;
         this.expandedCandidateIdentities.push(id);
+        const correction: CandidateCorrectionPresentation = this.candidateCorrection(candidate,
+          this.lastView?.editing_text ?? '', response.value.preedit ?? '');
         entries.push({
           text: this.asTraditional(candidate.text, candidate.source),
           annotation: CandidateGlossPolicy.annotation(
-            CandidateGlossPolicy.slotAnnotation(hanja, candidate.annotation),
+            CandidateGlossPolicy.slotAnnotation(hanja, correction.annotation),
             TranslationPolicy.sourceGetsNoGloss(candidate.source) ? null : candidate.translation ?? null,
             this.candidateGlossEnabled),
           annotationIsTranslation: CandidateGlossPolicy.annotationIsTranslation(
-            CandidateGlossPolicy.slotAnnotation(hanja, candidate.annotation),
+            CandidateGlossPolicy.slotAnnotation(hanja, correction.annotation),
             TranslationPolicy.sourceGetsNoGloss(candidate.source) ? null : candidate.translation ?? null,
             this.candidateGlossEnabled),
           hunEum: CandidateGlossPolicy.hunEum(hanja, candidate.annotation),
-          confidentCorrection: CorrectionMarkPolicy.confident(candidate.confident_correction),
+          confidentCorrection: correction.confident,
+          correctionMarker: correction.marker,
           subject: { text: candidate.text, source: candidate.source }
         });
       }

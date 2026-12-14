@@ -422,6 +422,7 @@ public final class ToolbarEdgesDeviceSmoke extends Instrumentation {
             checkClipboardUndoFloating(type, service, panels, header, surface, scroll, cards, density);
             checkClipboardDeleteRestoresPanelAfterAuthentication(type, service, panels, surface);
             checkClipboardSingleDeleteUndo(type, service, panels, cards);
+            checkClipboardOptions(type, service, panels, header, loader);
             check((Boolean) method(panels.getClass(), "clipboardPanelOpen").invoke(panels),
                 "visible clipboard surface is not reported open");
             method(type, "render").invoke(service);
@@ -747,6 +748,48 @@ public final class ToolbarEdgesDeviceSmoke extends Instrumentation {
             if (child instanceof ViewGroup group) result.addAll(describedViews(group, text));
         }
         return result;
+    }
+
+    /** 关闭分类时回到完整列表，关掉撤销后真实删除不再保留快照或启动倒数。 */
+    private static void checkClipboardOptions(Class<?> type, Object service, Object panels,
+            ViewGroup header, ClassLoader loader) throws Exception {
+        Field settings = field(type, "localSettings");
+        Object original = settings.get(service);
+        Constructor<?> snapshot = loader.loadClass("app.msime.android.AndroidLocalSettings$Snapshot")
+            .getDeclaredConstructor(Map.class);
+        snapshot.setAccessible(true);
+        Method render = method(panels.getClass(), "renderClipboardHistory");
+        Field category = field(panels.getClass(), "clipboardCategory");
+        Object history = field(type, "clipboardHistory").get(service);
+        Method load = history.getClass().getMethod("load");
+        String target = "合成剪贴板记录 6";
+        try {
+            settings.set(service, snapshot.newInstance(Map.of(
+                "platform.android.clipboard_undo_enabled", false,
+                "platform.android.clipboard_categories_visible", false)));
+            category.set(panels, "");
+            render.invoke(panels);
+            check(category.get(panels) == null, "hidden category still filters the history");
+            check(descendant(header, view -> describedAs(view, "选择本机剪贴板分类")) == null,
+                "hidden category picker still visible");
+            check(descendant(header, view -> describedAs(view, "剪贴板分类 本机")) != null,
+                "local tab disappeared together with categories");
+            Object before = item(load.invoke(history), target);
+            check(before != null, "missing synthetic history item");
+            method(type, "removeClipboardItemAfterAuthentication", before.getClass(), boolean.class)
+                .invoke(service, before, false);
+            check(item(load.invoke(history), target) == null, "disabling undo prevented deletion");
+            check(field(type, "clipboardUndoTexts").get(service) == null
+                && ((View) field(type, "clipboardUndoButton").get(service)).getVisibility() == View.GONE,
+                "disabled undo kept a snapshot or a floating action");
+        } finally {
+            settings.set(service, original);
+            if (item(load.invoke(history), target) == null)
+                history.getClass().getMethod("add", String.class).invoke(history, target);
+            render.invoke(panels);
+        }
+        check(descendant(header, view -> describedAs(view, "选择本机剪贴板分类")) != null,
+            "default category picker not restored");
     }
 
     /** #11288：详情底部「插入」「返回」随本机设置保持左对齐或右对齐。 */

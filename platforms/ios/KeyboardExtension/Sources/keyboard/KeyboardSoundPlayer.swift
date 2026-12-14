@@ -8,7 +8,7 @@ import AVFoundation
 @MainActor
 final class KeyboardSoundPlayer {
   /// 每个样本的播放器数：快速连打时上一声还没放完，下一声用另一只，不把它从头掐断。
-  static let voicesPerSample = 3
+  nonisolated static let voicesPerSample = 3
 
   /// 已经加载好的样本；没有时为 nil。
   private(set) var loaded: KeySoundPackPolicy.Samples?
@@ -16,6 +16,8 @@ final class KeyboardSoundPlayer {
   private var cursor: [URL: Int] = [:]
   /// 正在加载或已经加载的包；nil 表示什么也不要。
   private var target: String?
+  /// 同一样本的播放器全都启动失败时，下一轮偏好同步需要重建，按键时不读盘。
+  private var rebuildOnNextRequest = false
   /// 每次换目标都前进，被新的选择赶超的那次加载回来后直接丢弃。
   private var generation: UInt64 = 0
   private let queue = DispatchQueue(label: "app.msime.ios.key-sound", qos: .userInitiated)
@@ -28,8 +30,9 @@ final class KeyboardSoundPlayer {
     self.resolve = resolve
   }
 
-  /// 要 `pack` 的样本，nil 时放掉已加载的。同一个包已经加载或正在加载时什么也不做，所以键盘每次出现、每次重读偏好后都可以调用。`completion` 只给测试等加载结束，在主线程调用。
+  /// 要 `pack` 的样本，nil 时放掉已加载的。同一个包仍可播放或正在加载时什么也不做，所以键盘每次出现、每次重读偏好后都可以调用。`completion` 只给测试等加载结束，在主线程调用。
   func want(_ pack: String?, completion: (@MainActor () -> Void)? = nil) {
+    if rebuildOnNextRequest { release() }
     guard pack != target else { completion?(); return }
     guard let pack else {
       release()
@@ -54,18 +57,27 @@ final class KeyboardSoundPlayer {
   }
 
   /// 播放一个样本，`file` 来自 `KeySoundPackPolicy.playback`。这个样本没能加载时用普通键的；什么都没有或播放失败时返回 false，调用方退回系统按键声。
-  func play(_ file: URL, gain: Float) -> Bool {
+  func play(_ file: URL, gain: Float, start: (AVAudioPlayer) -> Bool = { $0.play() }) -> Bool {
     guard let loaded, let players = voices[file] ?? voices[loaded.standard], !players.isEmpty else { return false }
-    let index = cursor[file, default: 0] % players.count
-    cursor[file] = index + 1
-    let player = players[index]
-    player.volume = gain
-    player.currentTime = 0
-    return player.play()
+    let first = cursor[file, default: 0]
+    // 一只播放器失效时继续试已准备好的下一只，避免快速连打时隔几下就听见系统音。
+    for offset in players.indices {
+      let index = (first + offset) % players.count
+      let player = players[index]
+      player.volume = gain
+      player.currentTime = 0
+      if start(player) {
+        cursor[file] = index + 1
+        return true
+      }
+    }
+    rebuildOnNextRequest = true
+    return false
   }
 
   /// 放掉播放器，还在路上的加载回来后也丢掉；下一次 `want` 重新加载。收到内存警告时调用。
   func release() {
+    rebuildOnNextRequest = false
     target = nil
     generation &+= 1
     loaded = nil

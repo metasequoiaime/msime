@@ -38,9 +38,19 @@ fn words(items: &[WordItem]) -> Vec<&str> {
 #[test]
 fn segmentation_cache_lookup_borrows_query_key() {
     let mut cache = FifoCache::new(2);
-    cache.insert("ni".to_owned(), vec!["ni".to_owned()]);
+    cache.insert(
+        "ni".to_owned(),
+        CachedSegments {
+            literal: Some(vec!["ni".to_owned()]),
+            correction: Some(vec!["ni".to_owned()]),
+        },
+    );
     assert_eq!(
-        lookup_cached_segments(&cache, "ni"),
+        lookup_cached_segments(&cache, "ni", CutMode::Correction),
+        Some(vec!["ni".to_owned()])
+    );
+    assert_eq!(
+        lookup_cached_segments(&cache, "ni", CutMode::Greedy),
         Some(vec!["ni".to_owned()])
     );
 }
@@ -429,6 +439,83 @@ fn autocorrect_switch_matrix() {
     // A neighbor head never composes with a tail.
     query(&mut dictionary, "shng", "sh'n'g", BOTH);
     assert_ne!(dictionary.pinyin_segmentation, "sun'g");
+}
+
+#[test]
+fn correction_aliases_are_disabled_with_all_autocorrect_switches_off() {
+    let fixture = Fixture::new();
+    fixture
+        .insert("si'tong", "斯通", 100)
+        .insert("xi'tong", "系统", 100)
+        .insert("zhong'guo", "中国", 200)
+        .insert("shang", "上", 200);
+    let mut dictionary = QuanpinDictionary::new(&fixture.paths);
+
+    // 纠错开启时，自动切分别名（on->ong、ahng->hang）照旧生效并打标。
+    let enabled = query(&mut dictionary, "siton", "", BOTH);
+    assert_eq!(enabled[0].word, "斯通");
+    assert_eq!(enabled[0].pinyin, "si'tong");
+    assert_eq!(enabled[0].corrected_from, "siton");
+    let enabled = query(&mut dictionary, "xiton", "", BOTH);
+    assert_eq!(enabled[0].word, "系统");
+    assert_eq!(enabled[0].pinyin, "xi'tong");
+    assert_eq!(enabled[0].corrected_from, "xiton");
+    let enabled = query(&mut dictionary, "zhonguo", "", BOTH);
+    assert_eq!(enabled[0].word, "中国");
+    assert_eq!(enabled[0].corrected_from, "zhonguo");
+    let enabled = query(&mut dictionary, "sahng", "", BOTH);
+    assert_eq!(enabled[0].word, "上");
+    assert_eq!(enabled[0].corrected_from, "sahng");
+
+    // 纠错全关时，自动切分改为字面切分：siton/xiton 仅按字面前缀 si'ton/xi'ton 匹配且不标纠错，zhonguo/sahng 不再命中纠错别名。
+    for fuzzy in [
+        FuzzyPinyinOptions { rules: 0 },
+        FuzzyPinyinOptions {
+            rules: crate::types::fuzzy_rule::Z_ZH | crate::types::fuzzy_rule::IN_ING,
+        },
+    ] {
+        let disabled_siton = dictionary.query("siton", "", NONE, fuzzy);
+        assert_eq!(dictionary.pinyin_segmentation, "si'ton");
+        assert!(disabled_siton
+            .iter()
+            .all(|item| item.corrected_from.is_empty()));
+        assert!(disabled_siton
+            .iter()
+            .any(|item| item.word == "斯通" && item.pinyin == "si'ton"));
+
+        let disabled_xiton = dictionary.query("xiton", "", NONE, fuzzy);
+        assert_eq!(dictionary.pinyin_segmentation, "xi'ton");
+        assert!(disabled_xiton
+            .iter()
+            .all(|item| item.corrected_from.is_empty()));
+        assert!(disabled_xiton
+            .iter()
+            .any(|item| item.word == "系统" && item.pinyin == "xi'ton"));
+
+        let disabled_zhonguo = dictionary.query("zhonguo", "", NONE, fuzzy);
+        assert_eq!(dictionary.pinyin_segmentation, "zhon'guo");
+        assert!(!contains(&disabled_zhonguo, "中国"));
+        assert!(disabled_zhonguo
+            .iter()
+            .all(|item| item.corrected_from.is_empty()));
+
+        let disabled_sahng = dictionary.query("sahng", "", NONE, fuzzy);
+        assert_eq!(dictionary.pinyin_segmentation, "sa'h'n'g");
+        assert!(!contains(&disabled_sahng, "上"));
+        assert!(disabled_sahng
+            .iter()
+            .all(|item| item.corrected_from.is_empty()));
+    }
+
+    // 先关后开时切分缓存彼此隔离，不互相污染。
+    let mut fresh_dictionary = QuanpinDictionary::new(&fixture.paths);
+    let disabled_first = query(&mut fresh_dictionary, "zhonguo", "", NONE);
+    assert!(!contains(&disabled_first, "中国"));
+    assert_eq!(fresh_dictionary.pinyin_segmentation, "zhon'guo");
+    let enabled_after = query(&mut fresh_dictionary, "zhonguo", "", BOTH);
+    assert_eq!(enabled_after[0].word, "中国");
+    assert_eq!(enabled_after[0].corrected_from, "zhonguo");
+    assert_eq!(fresh_dictionary.pinyin_segmentation, "zhong'guo");
 }
 
 /// `wiaini` 想打 `woaini`：`i` 不能开始音节，整串一个读法都没有，纠错前本地候选为空。两字母键 `wi` 把它读成 wo'ai'ni，同成本的 ai/ei/qi/si/wu 开头的读法按词频和它比。

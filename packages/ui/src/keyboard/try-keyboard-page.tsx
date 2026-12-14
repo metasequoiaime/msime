@@ -1,3 +1,4 @@
+import { useSettingsText } from "../settings/settings-language";
 import { isComposingKeyEvent } from "../core/ime-key-event";
 import { SendStopButton } from "../core/send-stop-button";
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
@@ -54,10 +55,17 @@ export function TryKeyboardPage({
   switchAway?: boolean;
 }) {
   const state = useImeSetupState(actions?.setup);
+  const text = useSettingsText();
+  const greetingText = chat
+    ? text(GREETING, "Hello, I’m Metasequoia IME. Try typing a message, such as shuishan.")
+    : text(
+        GREETING_WITHOUT_CHAT,
+        "Hello, I’m Metasequoia IME. Try typing below, for example shuishan.",
+      );
   const greeting = (): Bubble => ({
     id: 0,
     role: "notice",
-    content: chat ? GREETING : GREETING_WITHOUT_CHAT,
+    content: greetingText,
   });
   const [bubbles, setBubbles] = useState<Bubble[]>(() => [greeting()]);
   const [draft, setDraft] = useState("");
@@ -198,12 +206,15 @@ export function TryKeyboardPage({
   const runHostAction = useHostAction();
 
   return (
-    <section className="flex min-h-0 flex-1 flex-col gap-2.5" aria-label="试用键盘">
+    <section
+      className="flex min-h-0 flex-1 flex-col gap-2.5"
+      aria-label={text("试用键盘", "Try Keyboard")}
+    >
       <div
         ref={log}
         className="-mx-1 flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-1 pt-1 pb-2"
         role="log"
-        aria-label="对话"
+        aria-label={text("对话", "Conversation")}
         onClick={openLink}
         onAuxClick={openLink}
       >
@@ -227,7 +238,7 @@ export function TryKeyboardPage({
               key={bubble.id}
               className={`${bubbleBase} m-0 self-start whitespace-pre-wrap bg-[var(--p-group-bg)] [color:var(--p-text)]`}
             >
-              {bubble.content}
+              {bubble.id === 0 ? greetingText : bubble.content}
             </p>
           ),
         )}
@@ -236,7 +247,7 @@ export function TryKeyboardPage({
             className={`${bubbleBase} m-0 self-start bg-[var(--p-group-bg)] [color:var(--p-sub)]`}
             role="status"
           >
-            正在回复…
+            {text("正在回复…", "Replying…")}
           </p>
         )}
         {loginNeeded && onLogin && (
@@ -245,7 +256,7 @@ export function TryKeyboardPage({
             className={`${chip} self-start [color:var(--p-accent-text,var(--accent-color))]`}
             onClick={onLogin}
           >
-            登录后使用 AI
+            {text("登录后使用 AI", "Sign in to use AI")}
           </button>
         )}
       </div>
@@ -253,10 +264,10 @@ export function TryKeyboardPage({
         {switchAction && (
           <button type="button" className={chip} onClick={() => runHostAction(switchAction)}>
             {state?.enabled === false
-              ? "水杉还没启用？点此开启"
+              ? text("水杉还没启用？点此开启", "Enable Metasequoia IME")
               : state?.current === false
-                ? "当前不是水杉输入法？点此切换"
-                : "切换输入法"}
+                ? text("当前不是水杉输入法？点此切换", "Switch to Metasequoia IME")
+                : text("切换输入法", "Switch Input Method")}
           </button>
         )}
         {focused && (
@@ -268,7 +279,7 @@ export function TryKeyboardPage({
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => field.current?.blur()}
           >
-            收起键盘
+            {text("收起键盘", "Hide Keyboard")}
           </button>
         )}
         <button
@@ -279,20 +290,20 @@ export function TryKeyboardPage({
           onMouseDown={(event) => event.preventDefault()}
           onClick={clear}
         >
-          清空
+          {text("清空", "Clear")}
         </button>
       </div>
       {notReady && !switchAction && (
         <p className="m-0 shrink-0 px-1 text-[13px] [color:var(--p-sub)]">
-          先完成设置，键盘才会是水杉
+          {text("先完成设置，键盘才会是水杉", "Finish setup to use Metasequoia IME.")}
         </p>
       )}
       <div className="flex shrink-0 items-end gap-2 pb-[env(safe-area-inset-bottom,0px)]">
         <textarea
           ref={field}
           rows={1}
-          aria-label="试用键盘输入框"
-          placeholder="打字试试"
+          aria-label={text("试用键盘输入框", "Keyboard test input")}
+          placeholder={text("打字试试", "Try typing")}
           value={draft}
           maxLength={DRAFT_LIMIT}
           enterKeyHint={chat ? "send" : "enter"}

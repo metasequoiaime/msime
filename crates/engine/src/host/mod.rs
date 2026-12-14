@@ -42,8 +42,8 @@ pub use dictionary::{
     dictionary_validate, dictionary_validate_previous, habit_is_storable, merge_dictionary_state,
     merge_learning_habits, replay_user_dictionary, reset_learned_data, stage_dictionary_state,
     stream_dictionary_state, stream_learning_habits, DictionaryApplied, DictionaryEdit,
-    DictionaryEntry, DictionaryKind, DictionaryPage, DictionaryStateMerge, LearningHabit,
-    LearningHabitsMerge, SnapshotReadError,
+    DictionaryEntry, DictionaryInsertPolicy, DictionaryKind, DictionaryPage, DictionaryStateMerge,
+    LearningHabit, LearningHabitsMerge, SnapshotReadError,
 };
 pub use glosses::{
     candidate_glosses, candidate_glosses_with_user, candidate_target_glosses, english_completions,

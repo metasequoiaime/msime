@@ -137,6 +137,8 @@ public:
   bool passthrough_key(uint64_t token, uint32_t key_class);
   // TIP 报来的字段属性（Main 事件 FieldTraits，FanyImeFieldTraits 的位）。属于这个客户端而不是哪一次焦点，所以不要租约：立刻连同全屏前台一起交给核心，之后的激活和每个键都按它算。旧 TIP 从不报，属性保持未知。
   void set_field_traits(uint32_t traits);
+  // 向当前客户端的共享会话同步大写锁定状态，不要求持有焦点租约。
+  void set_caps_lock(bool enabled);
   // Explicit host composition termination, preserving the active focus lease.
   bool cancel_composition(const FocusLease &lease);
   // 延迟到达的隐藏可能是方向键之后、已经过期的宿主通知；组字仍在进行时只收起候选界面，不取消会话。

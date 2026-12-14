@@ -20,6 +20,8 @@ Status: implemented
 - 只在按键音开着**而且**有完全访问时加载包（`wantedPack`）。没有完全访问、包还在加载、加载失败、或刚换包还没加载好时退回 `playInputClick()`。没有完全访问时开启按键音仍当场提示「按键音需要开启键盘的“允许完全访问”。」
 - 音量取 `plugins.key_sound.volume`，只认 0–100 的整数，其余按 client-core 的默认 50，按振幅线性缩放，与鸿蒙 `AudioVolumePolicy.gain` 相同。
 
+**播放器失效（#12061）。** 已准备好的播放器也可能在 `play()` 时返回失败。原来直接退回系统音，轮到这一只播放器就再失败一次。若全都失败，同一个包下次出现时又会命中缓存，一直退回系统音。现在按轮换顺序试完这个样本已经准备好的播放器，有一只能播就不回退。全部启动失败时本次仍用系统音，下一次键盘出现或重读偏好时才重建播放器，避免在按键路径读盘。没有完全访问、内存警告释放及换包加载期间的规则不变。
+
 **设置 App。** 键盘页「按键反馈」组在「按键音」下面加一行「音效」，显示当前包名，按键音关着时置灰不可点。列表是 `msime_client_plugins` 的 `catalog` 里 `kind = "sound"`、`mode = "keys"` 的包，按目录顺序（client-services 把内置包排在前面）；选中的包本机没有（例如从桌面同步来的旋律包）时在末尾补一项「id（本机没有）」。选中后经 `updateSharedPreferences` 写 `plugins.key_sound.pack`，`key_sound` 里的其他键原样保留，并试听这个包的普通键样本。`MetasequoiaInputSessionBridge.plugins` 因此改为传随包的 `sound_packs`（以前是 null），辅助码页的目录只取 `kind = "helpcode"`，不受影响。
 
 ## 试听为什么用系统声音
