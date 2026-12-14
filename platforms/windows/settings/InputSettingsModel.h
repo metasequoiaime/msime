@@ -108,11 +108,18 @@ inline std::wstring_view wubi_candidate_keys_description(bool valid) {
                : L"请输入两个不同的单个英文标点。";
 }
 
-// 「中文输出」一行的说明，随选项和方案变。Windows 不认繁体变体（`HostCapabilities.traditional_chinese_variants` 目前 Linux 与 macOS 为真），只有简体和标准繁体两项。
-inline std::wstring chinese_output_description(bool traditional, std::wstring_view scheme) {
-  std::wstring description = traditional
-                                 ? L"将提交的简体中文转换为繁体中文（OpenCC 标准繁体）"
-                                 : L"按简体中文提交";
+// 「中文输出」一行的说明，随选项、繁体变体和方案变。缺键或未知变体按标准繁体。
+inline std::wstring chinese_output_description(bool traditional, std::wstring_view scheme,
+                                                std::wstring_view variant = L"s2t") {
+  std::wstring description;
+  if (!traditional)
+    description = L"按简体中文提交";
+  else if (variant == L"s2tw")
+    description = L"将提交的简体中文转换为台湾正体字形（OpenCC s2tw）";
+  else if (variant == L"s2twp")
+    description = L"转换为台湾正体字形，并换用台湾惯用词（OpenCC s2twp）";
+  else
+    description = L"将提交的简体中文转换为繁体中文（OpenCC 标准繁体）";
   if (scheme == L"cantonese")
     description += traditional ? L"。粤拼词库原字为繁体" : L"。粤拼由引擎转换为简体";
   else if (scheme == L"zhuyin")
@@ -226,7 +233,11 @@ struct PagingKeys {
   std::wstring_view chord;
 };
 
-// 按键速查「向前 / 向后翻页」一行列出的几组键，顺序与输入页的翻页方式相同。Windows 上 Tab 和 PageUp / PageDown 两组固定开启（`HostCapabilities.tab_page_paging_switches` 为假），速查按实际生效的样子列出它们，不看文档里存的值（共享页 effectiveNavigation）。
+inline constexpr wchar_t tab_moves_candidate_title[] = L"Tab 移动候选";
+inline constexpr wchar_t tab_moves_candidate_help[] =
+    L"在候选窗口中，Tab 移到后一项，Shift+Tab 移到前一项。中文组字时按空格上屏高亮项。Page Up / Page Down 继续翻页，Alt / Ctrl + 数字可直接选择释义。";
+
+// 速查按当前键位列出翻页方式，Windows 不读取 tab 和 page_up_down 的存储值。
 inline constexpr std::array<PagingKeys, 5> paging_keys{{
     {L"minus_equal", L"- / ="},
     {L"comma_period", L", / ."},
@@ -235,9 +246,11 @@ inline constexpr std::array<PagingKeys, 5> paging_keys{{
     {L"page_up_down", L"Page Up / Page Down"},
 }};
 
-// 这组翻页键在速查里算不算开着：Tab 和 PageUp / PageDown 总是开，其余看偏好。
-inline bool paging_keys_on(PagingKeys const &keys, bool stored) {
-  return keys.id == L"tab" || keys.id == L"page_up_down" || stored;
+inline bool paging_keys_on(PagingKeys const &keys, bool stored,
+                           bool tab_moves_candidate) {
+  if (keys.id == L"tab")
+    return !tab_moves_candidate;
+  return keys.id == L"page_up_down" || stored;
 }
 
 // 「双拼预编辑」的三档，顺序和文字与共享页 `preedit-style-options.ts` 的 shuangpin 一组相同。共享偏好里是两个布尔：`shuangpin_preedit_uses_raw`（假为拼音分词）和只在它为真时才读的 `shuangpin_preedit_separated`（双拼分隔，缺省为假），换算与共享页 `preedit-preferences.ts` 的 shuangpinPreeditStyle / shuangpinPreeditPatch 相同。

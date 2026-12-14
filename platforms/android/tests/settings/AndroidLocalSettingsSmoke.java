@@ -87,6 +87,14 @@ public final class AndroidLocalSettingsSmoke {
             "press feedback stays on this device");
         check(settings.bool(AndroidLocalSettings.TOOLBAR_PHRASE), "toolbar phrase default");
         check(settings.bool(AndroidLocalSettings.TOOLBAR_SCHEME), "toolbar scheme default");
+        for (String control : new String[] {AndroidLocalSettings.CLIPBOARD_UNDO_ENABLED,
+                AndroidLocalSettings.CLIPBOARD_CATEGORIES_VISIBLE}) {
+            check(settings.bool(control), "clipboard control default");
+            AndroidLocalSettings.Snapshot hiddenControl = new AndroidLocalSettings.Snapshot(
+                AndroidLocalSettings.accepted(Map.of(control, false)));
+            check(!hiddenControl.bool(control) && !hiddenControl.synced().containsKey(control),
+                "clipboard control stays on device");
+        }
         check(!settings.bool(AndroidLocalSettings.TOOLBAR_HIDDEN), "toolbar hidden default");
         check(!settings.has(AndroidLocalSettings.TOOLBAR_SIZE_PERCENT), "toolbar size follows candidates by default");
         check(settings.integer(AndroidLocalSettings.TOOLBAR_SIZE_PERCENT) == 100, "toolbar size fallback");

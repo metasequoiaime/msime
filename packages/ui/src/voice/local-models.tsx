@@ -4,15 +4,18 @@ import { SettingsManagerBlock } from "../settings/settings-manager-block";
 import { InfoTip } from "../core/info-tip";
 import { rowTitle } from "../core/platform-controls-style";
 import { ActionButton } from "../core/action-button";
+import { useSettingsText } from "../settings/settings-language";
 import {
+  englishLocalModel,
   formatModelBytes,
-  localModelErrorMessage,
-  localModelImportErrorMessage,
+  localModelErrorText,
+  localModelImportErrorText,
   localModelInUse,
   localModelLanguages,
   localModelProgressPercent,
   localModelStageLabel,
   visibleLocalModels,
+  type LocalModelText,
 } from "./local-model-helpers";
 import { StatusMessage } from "../core/status-message";
 import { trackAsyncSubscription } from "../core/async-subscription";
@@ -83,8 +86,6 @@ export type LocalVoiceModelClient = {
 const inlineLink =
   "m-0 inline cursor-pointer border-0 bg-transparent p-0 text-left text-xs [font-family:inherit] [color:var(--p-accent-text,var(--accent-color))] underline-offset-2 hover:underline active:underline";
 
-const localModelNote = "模型下载到本机后完全离线运行，录音不会上传。点击“使用”后生效。";
-
 /**
  * The on-device models the `local` provider can run: what each is, what it costs, and download, use and remove.
  *
@@ -112,8 +113,9 @@ export function LocalModelManager({
   }) => Promise<boolean>;
   openExternalUrl?: (url: string) => Promise<void>;
 }) {
+  const text = useSettingsText();
   const [list, setList] = useState<LocalVoiceModelList>();
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState<LocalModelText | null>(null);
   const [progress, setProgress] = useState<Record<string, LocalVoiceModelProgress>>({});
   const [installing, setInstalling] = useState<Record<string, boolean>>({});
   const [removing, setRemoving] = useState<Record<string, boolean>>({});
@@ -138,14 +140,14 @@ export function LocalModelManager({
       if (current(generation) && request === refreshRequest.current) setList(next);
     } catch (error) {
       if (current(generation) && request === refreshRequest.current)
-        setNotice(localModelErrorMessage(error) ?? "");
+        setNotice(localModelErrorText(error));
     }
   };
 
   useEffect(() => {
     const generation = clientGeneration.current;
     setList(undefined);
-    setNotice("");
+    setNotice(null);
     setProgress({});
     setInstalling({});
     setRemoving({});
@@ -162,7 +164,7 @@ export function LocalModelManager({
   const install = async (model: LocalVoiceModel) => {
     const generation = clientGeneration.current;
     if (!current(generation)) return;
-    setNotice("");
+    setNotice(null);
     setInstalling((current) => ({ ...current, [model.id]: true }));
     setProgress((current) => ({
       ...current,
@@ -171,12 +173,17 @@ export function LocalModelManager({
     try {
       const path = await client.install(model.id);
       if (!current(generation)) return;
-      setNotice(`「${model.title}」已下载。`);
+      setNotice([`「${model.title}」已下载。`, `${englishLocalModel(model).title} downloaded.`]);
       // A first model is what the user downloaded it for; a later one waits to be picked.
       if (!modelPathRef.current.trim()) onUseRef.current(path);
     } catch (error) {
       if (current(generation))
-        setNotice(localModelErrorMessage(error) ?? `已取消下载「${model.title}」。`);
+        setNotice(
+          localModelErrorText(error) ?? [
+            `已取消下载「${model.title}」。`,
+            `Download canceled for ${englishLocalModel(model).title}.`,
+          ],
+        );
     } finally {
       if (current(generation)) {
         setInstalling((current) => ({ ...current, [model.id]: false }));
@@ -193,19 +200,24 @@ export function LocalModelManager({
   const importFiles = async (model: LocalVoiceModel) => {
     const generation = clientGeneration.current;
     if (!client.import || !current(generation)) return;
-    setNotice("");
+    setNotice(null);
     setImporting((current) => ({ ...current, [model.id]: true }));
     try {
       const path = await client.import(model.id);
       if (!current(generation)) return;
       // 用户关掉了选择器，不算失败。
       if (path === null) return;
-      setNotice(`「${model.title}」已导入。`);
+      setNotice([`「${model.title}」已导入。`, `${englishLocalModel(model).title} imported.`]);
       // 和下载一样：第一个装上的模型直接用上，之后的等用户选。
       if (!modelPathRef.current.trim()) onUseRef.current(path);
     } catch (error) {
       if (current(generation))
-        setNotice(localModelImportErrorMessage(error) ?? `已取消导入「${model.title}」。`);
+        setNotice(
+          localModelImportErrorText(error) ?? [
+            `已取消导入「${model.title}」。`,
+            `Import canceled for ${englishLocalModel(model).title}.`,
+          ],
+        );
     } finally {
       if (current(generation)) {
         setImporting((current) => ({ ...current, [model.id]: false }));
@@ -222,23 +234,30 @@ export function LocalModelManager({
   const remove = async (model: LocalVoiceModel) => {
     const generation = clientGeneration.current;
     if (!current(generation)) return;
+    const title = englishLocalModel(model).title;
     const confirmed = await confirm({
-      title: "删除本地模型",
+      title: text("删除本地模型", "Delete local model"),
       message: localModelInUse(model, modelPath)
-        ? `「${model.title}」正在使用。删除后本地识别将不可用，直到选择其他模型。确定删除？`
-        : `确定删除「${model.title}」？需要时可以重新下载。`,
-      confirmLabel: "删除",
+        ? text(
+            `「${model.title}」正在使用。删除后本地识别将不可用，直到选择其他模型。确定删除？`,
+            `${title} is in use. On-device recognition will be unavailable until you select another model. Delete it?`,
+          )
+        : text(
+            `确定删除「${model.title}」？需要时可以重新下载。`,
+            `Delete ${title}? You can download it again later.`,
+          ),
+      confirmLabel: text("删除", "Delete"),
       danger: true,
     });
     if (!confirmed || !current(generation)) return;
-    setNotice("");
+    setNotice(null);
     setRemoving((current) => ({ ...current, [model.id]: true }));
     try {
       await client.remove(model.id);
       if (!current(generation)) return;
       onRemoved(model);
     } catch (error) {
-      if (current(generation)) setNotice(localModelErrorMessage(error) ?? "");
+      if (current(generation)) setNotice(localModelErrorText(error));
     } finally {
       if (current(generation)) {
         setRemoving((current) => ({ ...current, [model.id]: false }));
@@ -248,44 +267,70 @@ export function LocalModelManager({
   };
 
   const models = list ? visibleLocalModels(list.models, mobile, modelPath) : [];
+  const heading = text("本地识别模型", "On-device speech models");
   return (
-    <SettingsManagerBlock role="group" aria-label="本地识别模型">
+    <SettingsManagerBlock role="group" aria-label={heading}>
       <div className="flex items-center gap-1">
         <span className={rowTitle} data-row-title="">
-          本地识别模型
+          {heading}
         </span>
-        <InfoTip subject="本地识别模型">{localModelNote}</InfoTip>
+        <InfoTip subject={heading}>
+          {text(
+            "模型下载到本机后完全离线运行，录音不会上传。点击“使用”后生效。",
+            "Downloaded models run offline. Recordings stay on this device. Select Use to activate a model.",
+          )}
+        </InfoTip>
       </div>
-      {!list && !notice && <p>正在读取模型列表…</p>}
-      <ul className="m-0 grid list-none gap-3 p-0" aria-label="可用的本地模型">
+      {!list && !notice && <p>{text("正在读取模型列表…", "Loading models…")}</p>}
+      <ul
+        className="m-0 grid list-none gap-3 p-0"
+        aria-label={text("可用的本地模型", "Available on-device models")}
+      >
         {models.map((model) => {
           const inUse = localModelInUse(model, modelPath);
           const running = installing[model.id] === true;
           const importRunning = importing[model.id] === true;
           const current = progress[model.id];
           const percent = localModelProgressPercent(current);
+          const englishModel = englishLocalModel(model);
+          const title = text(model.title, englishModel.title);
+          const languages = localModelLanguages(model.languages, text);
+          const downloadSize = formatModelBytes(model.archive_size, text);
+          const disk = formatModelBytes(model.installed_size, text);
+          const memory = formatModelBytes(model.memory, text);
           return (
             <li
               key={model.id}
-              aria-label={model.title}
+              aria-label={title}
               className="grid min-w-0 gap-1 rounded-lg border border-[var(--border,#d0d0d0)] p-3 [overflow-wrap:anywhere]"
             >
               <div className="flex flex-wrap items-center gap-2">
-                <strong>{model.title}</strong>
-                {model.streaming && <span className="text-xs opacity-70">流式</span>}
-                {model.default && <span className="text-xs opacity-70">推荐</span>}
-                {inUse && <span className="text-xs font-semibold">正在使用</span>}
-                {model.installed && !inUse && <span className="text-xs opacity-70">已下载</span>}
+                <strong>{title}</strong>
+                {model.streaming && (
+                  <span className="text-xs opacity-70">{text("流式", "Streaming")}</span>
+                )}
+                {model.default && (
+                  <span className="text-xs opacity-70">{text("推荐", "Recommended")}</span>
+                )}
+                {inUse && (
+                  <span className="text-xs font-semibold">{text("正在使用", "In use")}</span>
+                )}
+                {model.installed && !inUse && (
+                  <span className="text-xs opacity-70">{text("已下载", "Downloaded")}</span>
+                )}
               </div>
-              <p>{model.description}</p>
+              <p>{text(model.description, englishModel.description)}</p>
               <p className="text-xs opacity-70">
-                语言：{localModelLanguages(model.languages)} · 下载{" "}
-                {formatModelBytes(model.archive_size)} · 占用磁盘{" "}
-                {formatModelBytes(model.installed_size)} · 运行内存约{" "}
-                {formatModelBytes(model.memory)}
+                {text(
+                  `语言：${languages} · 下载 ${downloadSize} · 占用磁盘 ${disk} · 运行内存约 ${memory}`,
+                  `Languages: ${languages} · Download ${downloadSize} · Disk ${disk} · Memory about ${memory}`,
+                )}
               </p>
               <p className="text-xs opacity-70">
-                许可：{model.license_spdx}。{model.license_notice} 来源：
+                {text(
+                  `许可：${model.license_spdx}。${model.license_notice} 来源：`,
+                  `License: ${model.license_spdx}. ${model.license_notice} Source: `,
+                )}
                 {openExternalUrl ? (
                   <ActionButton
                     action={() => void openExternalUrl(model.license_source).catch(() => undefined)}
@@ -295,40 +340,53 @@ export function LocalModelManager({
                 ) : (
                   <span>{model.license_source}</span>
                 )}
-                {model.license_terms && <span>（条款：{model.license_terms}）</span>}
+                {model.license_terms && (
+                  <span>
+                    {text(`（条款：${model.license_terms}）`, ` (Terms: ${model.license_terms})`)}
+                  </span>
+                )}
               </p>
               {!model.installed && client.import && model.import_files.length > 0 && (
                 <p className="text-xs opacity-70">
-                  不联网安装：先下载{" "}
-                  {model.import_files.map((file, index) => (
-                    <span key={file.url}>
-                      {index > 0 && "、"}
-                      {openExternalUrl ? (
-                        <ActionButton
-                          action={() => void openExternalUrl(file.url).catch(() => undefined)}
-                          className={inlineLink}
-                          label={`${file.name}（${formatModelBytes(file.size)}）`}
-                        />
-                      ) : (
-                        <span>
-                          {file.name}（{formatModelBytes(file.size)}）：{file.url}
-                        </span>
-                      )}
-                    </span>
-                  ))}
-                  ，再点“从文件导入”一起选中。文件改过名也能认出。
+                  {text("不联网安装：先下载 ", "Install offline: Download ")}
+                  {model.import_files.map((file, index) => {
+                    const size = formatModelBytes(file.size, text);
+                    const label = text(`${file.name}（${size}）`, `${file.name} (${size})`);
+                    return (
+                      <span key={file.url}>
+                        {index > 0 && text("、", ", ")}
+                        {openExternalUrl ? (
+                          <ActionButton
+                            action={() => void openExternalUrl(file.url).catch(() => undefined)}
+                            className={inlineLink}
+                            label={label}
+                          />
+                        ) : (
+                          <span>{text(`${label}：${file.url}`, `${label}: ${file.url}`)}</span>
+                        )}
+                      </span>
+                    );
+                  })}
+                  {text(
+                    "，再点“从文件导入”一起选中。文件改过名也能认出。",
+                    ", then select them together with Import from files. Renamed files are accepted.",
+                  )}
                 </p>
               )}
               {(running || (importRunning && current)) && (
                 <div className="flex items-center gap-2">
                   <progress
-                    aria-label={`${model.title} ${importRunning ? "导入" : "下载"}进度`}
+                    aria-label={
+                      importRunning
+                        ? text(`${title} 导入进度`, `${title} import progress`)
+                        : text(`${title} 下载进度`, `${title} download progress`)
+                    }
                     max={100}
                     value={percent}
                     className="min-w-0 flex-1"
                   />
                   <span className="text-xs">
-                    {localModelStageLabel(current?.stage ?? "")} {percent}%
+                    {localModelStageLabel(current?.stage ?? "", text)} {percent}%
                   </span>
                 </div>
               )}
@@ -337,7 +395,11 @@ export function LocalModelManager({
                   <ActionButton
                     action={() => void client.cancel(model.id).catch(() => undefined)}
                     className="secondary m-0"
-                    label={importRunning ? "取消导入" : "取消下载"}
+                    label={
+                      importRunning
+                        ? text("取消导入", "Cancel import")
+                        : text("取消下载", "Cancel download")
+                    }
                   />
                 ) : model.installed ? (
                   <>
@@ -345,13 +407,13 @@ export function LocalModelManager({
                       action={() => onUse(model.path)}
                       className="primary"
                       disabled={inUse || removing[model.id] === true}
-                      label={inUse ? "使用中" : "使用"}
+                      label={inUse ? text("使用中", "In use") : text("使用", "Use")}
                     />
                     <ActionButton
                       action={() => void remove(model)}
                       className="secondary m-0"
                       disabled={removing[model.id] === true}
-                      label="删除"
+                      label={text("删除", "Delete")}
                     />
                   </>
                 ) : (
@@ -359,13 +421,13 @@ export function LocalModelManager({
                     <ActionButton
                       action={() => void install(model)}
                       className="primary"
-                      label={`下载（${formatModelBytes(model.archive_size)}）`}
+                      label={text(`下载（${downloadSize}）`, `Download (${downloadSize})`)}
                     />
                     {client.import && (
                       <ActionButton
                         action={() => void importFiles(model)}
                         className="secondary m-0"
-                        label="从文件导入"
+                        label={text("从文件导入", "Import from files")}
                       />
                     )}
                   </>
@@ -375,7 +437,7 @@ export function LocalModelManager({
           );
         })}
       </ul>
-      {notice && <StatusMessage role="status">{notice}</StatusMessage>}
+      {notice && <StatusMessage role="status">{text(...notice)}</StatusMessage>}
     </SettingsManagerBlock>
   );
 }

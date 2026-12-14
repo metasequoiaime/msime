@@ -1,3 +1,4 @@
+import { useSettingsText } from "./settings-language";
 import * as settings from "./settings-style";
 import type { SettingsSaveState } from "./use-settings-persistence";
 import { ActionButton } from "./action-button";
@@ -26,6 +27,7 @@ export function SettingsActionsFooter({
   onRetry,
   onReload,
 }: SettingsActionsFooterProps) {
+  const text = useSettingsText();
   const failed = saveState === "failed";
   return (
     <footer className={settings.settingsActions}>
@@ -36,7 +38,11 @@ export function SettingsActionsFooter({
         <span role="alert">{saveError}</span>
       ) : (
         <span aria-live="polite">
-          {saveState === "saving" ? "正在保存…" : saveState === "saved" ? "已保存" : ""}
+          {saveState === "saving"
+            ? text("正在保存…", "Saving…")
+            : saveState === "saved"
+              ? text("已保存", "Saved")
+              : ""}
         </span>
       )}
       {failed && <ActionButton action={onRetry} disabled={busy} label="重试" />}

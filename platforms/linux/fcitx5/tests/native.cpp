@@ -632,6 +632,23 @@ void pronunciationRow() {
           "没有读音时释义照旧");
 }
 
+// 粤拼词条的完整读音在候选字后，译文仍占独立的释义行。
+void cantoneseReadingRow() {
+  Json candidate{{"text", "你好"}, {"translation", "synthetic gloss"},
+                 {"id", Json{{"session", 1}, {"generation", 1}, {"index", 0}}}};
+  const auto check = [&](const std::string &word) {
+    const FcitxCandidate row(nullptr, candidate, false, true, std::string());
+    const auto &shown = static_cast<const fcitx::CandidateWord &>(row).text();
+    require(shown.toString() == word + "\nsynthetic gloss" &&
+                row.display().word == word && row.display().translation == "synthetic gloss" &&
+                row.text() == "你好",
+            "Fcitx5 的候选正文、粤拼注释和释义分别渲染，选词只提交正文");
+  };
+  check("你好");
+  candidate["annotation"] = "nei hou";
+  check("你好(nei hou)");
+}
+
 void emojiGroupResultFencing() {
   const Json current = Json{{"_generation", 7}, {"_category", "symbols"}};
   require(emojiGroupsResultCurrent(current, 7, "symbols"),
@@ -1492,6 +1509,7 @@ int main(int argc, char **argv) {
       translationPreferenceChangesIncludeAccount();
       reservedTranslationRow();
       pronunciationRow();
+      cantoneseReadingRow();
       const auto sentence = FcitxState::sentenceTranslationQuery(
           Json{{"generation", 17}, {"candidates", Json::array()},
                {"gloss_query", Json{{"generation", 17}, {"provider", "none"}, {"candidates", Json::array()}}}},
@@ -3368,7 +3386,11 @@ int main(int argc, char **argv) {
           require(!action->name().empty(), "every option group entry is registered");
           if (!action->isSeparator()) ++grouped;
         }
-      require(grouped == 42, ("option groups hold the moved status actions: " + std::to_string(grouped)).c_str());
+      require(engine.cantonese_reading_action_.appliesTo(msime::linux_host::scheme::Cantonese) &&
+                  !engine.cantonese_reading_action_.appliesTo(msime::linux_host::scheme::Quanpin) &&
+                  !engine.cantonese_reading_action_.isChecked(&ic),
+              "粤拼读音仅在粤拼方案可用，默认关闭");
+      require(grouped == 43, ("option groups hold the moved status actions: " + std::to_string(grouped)).c_str());
       for (auto *menu : {&engine.scheme_menu_, &engine.desktop_tools_menu_, &engine.helpcode_schema_menu_})
         for (auto *action : menu->actions())
           require(!action->name().empty(), "scheme and desktop tools entries are registered");
@@ -4454,7 +4476,8 @@ int main(int argc, char **argv) {
                 ic.inputPanel().clientPreedit().toString() == "ni",
             "composition before voice input");
     const auto committedBeforeVoice = ic.committed;
-    auto voiceProvider = std::async(std::launch::async, [voiceServer] {
+    std::atomic<bool> releaseVoiceResult{false};
+    auto voiceProvider = std::async(std::launch::async, [voiceServer, &releaseVoiceResult] {
       pollfd ready{voiceServer, POLLIN, 0};
       if (poll(&ready, 1, kProviderAcceptMs) <= 0) { close(voiceServer); return false; }
       const int client = accept(voiceServer, nullptr, nullptr);
@@ -4466,6 +4489,13 @@ int main(int argc, char **argv) {
         generation = Json::parse(request, request + std::max<ssize_t>(count, 0))
                          .at("query").at("generation").get<uint64_t>();
       } catch (...) {}
+      const auto recording = Json{{"ok", true}, {"type", "status"}, {"generation", generation},
+                                  {"phase", "recording"}}.dump() + "\n";
+      const bool recordingSent = send(client, recording.data(), recording.size(), MSG_NOSIGNAL) ==
+                                 static_cast<ssize_t>(recording.size());
+      const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(3);
+      while (!releaseVoiceResult.load() && std::chrono::steady_clock::now() < deadline)
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
       const auto partial = Json{{"ok", true}, {"type", "partial"}, {"generation", generation},
                                 {"text", "语音中"}}.dump() + "\n";
       const auto status = Json{{"ok", true}, {"type", "status"}, {"generation", generation},
@@ -4485,14 +4515,23 @@ int main(int argc, char **argv) {
       const bool finalSent = send(client, final.data(), final.size(), MSG_NOSIGNAL) ==
                              static_cast<ssize_t>(final.size());
       close(client); close(voiceServer);
-      return valid && partialSent && statusSent && levelSent && finalSent;
+      return valid && recordingSent && partialSent && statusSent && levelSent && finalSent;
     });
     fcitx::KeyEvent voiceHotkey(&ic,
         fcitx::Key(FcitxKey_F9, fcitx::KeyStates{fcitx::KeyState::Ctrl}));
     engine.keyEvent(entry, voiceHotkey);
     require(voiceHotkey.accepted(), "Ctrl+F9 starts voice input");
-    require(!state->wave_overlay_.actions_visible() && state->wave_overlay_.listening,
-            "voice start shows the bare wave; the round actions wait for a Space lock or recognition");
+    require(!state->wave_overlay_visible_ && !state->wave_overlay_.listening &&
+                ic.inputPanel().auxUp().toString().find("正在录音") == std::string::npos,
+            "Fcitx5 在采集就绪前显示了录音状态");
+    const auto recordingDeadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+    while (!state->wave_overlay_.listening && std::chrono::steady_clock::now() < recordingDeadline) {
+      state->refreshVoice();
+      std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    require(state->wave_overlay_.listening && !state->wave_overlay_.actions_visible(),
+            "Fcitx5 在采集就绪后没有显示普通录音的波形");
+    releaseVoiceResult = true;
     bool observedVoicePartial = false;
     bool observedVoicePreedit = false;
     const auto voiceDeadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);

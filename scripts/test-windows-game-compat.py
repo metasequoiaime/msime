@@ -58,6 +58,23 @@ bool IsCandidatePinnedTopLeftProcess(const std::wstring& name) { return name == 
 }
 class CMetasequoiaIME {
 public:
+ struct Host {
+  bool ready = true;
+  bool lastCapsLock = false;
+  int capsLockCalls = 0;
+  bool valid() const { return ready; }
+  bool caps_lock(bool enabled, std::string*, std::string*) {
+   lastCapsLock = enabled;
+   ++capsLockCalls;
+   return true;
+  }
+ };
+ struct Engine {
+  Host host;
+  Host* GetHostEngineAdapter() { return &host; }
+ };
+ Engine engine;
+ Engine* _pCompositionProcessorEngine = &engine;
  HWND _msgWndHandle = reinterpret_cast<HWND>(1);
  bool armedBefore = false;
  int refreshes = 0;
@@ -161,6 +178,7 @@ int main() {
    toggle = !before;
    ime._ApplyCapsLockEdge((GetKeyState(VK_CAPITAL) & 1) != 0);
    assert(Global::CapsLockEnabled.load() == !before);
+   assert(ime.engine.host.lastCapsLock == !before);
    assert(ime.armedBefore == before && ime.refreshes == refreshes + 1);
   }
  }

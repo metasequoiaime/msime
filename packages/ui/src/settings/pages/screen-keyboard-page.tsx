@@ -1,3 +1,4 @@
+import { useSettingsText } from "../settings-language";
 import { MobileKeyboardFeedbackSettings } from "../mobile-keyboard-feedback-settings";
 import { keyboardThemeId } from "../../theme/global-theme";
 import { ScreenKeyboardPreview } from "../../keyboard/screen-keyboard-preview";
@@ -53,11 +54,11 @@ const harmonyLayoutGroups: readonly (readonly (readonly [
   ],
 ];
 
-const harmonyLayoutTitles: Record<HarmonyKeyboardLayout, string> = {
-  twenty_six_key: "26 键",
-  fourteen_key: "14 键",
-  eighteen_key: "18 键",
-  nine_key: "9 键",
+const harmonyLayoutKeyCounts: Record<HarmonyKeyboardLayout, number> = {
+  twenty_six_key: 26,
+  fourteen_key: 14,
+  eighteen_key: 18,
+  nine_key: 9,
 };
 
 /**
@@ -78,17 +79,18 @@ function HarmonyChineseKeyboardRow({
   onShuangpinLayoutChange: (layout: "twenty_six_key" | "fourteen_key" | "eighteen_key") => void;
   onWubiLayoutChange: (layout: "twenty_six_key" | "fourteen_key") => void;
 }) {
+  const text = useSettingsText();
   // 五笔的 26 / 14 键单独存在 `touch_wubi_layout`，只改它，不动 `scheme`、`wubi_profile` 和启用列表，86 / 98 版共用这一个选择。
   if (selected === "wubi") {
     return (
       <SelectRow
-        title="五笔键盘"
-        aria-label="五笔键盘"
+        title={text("五笔键盘", "Wubi keyboard")}
+        aria-label={text("五笔键盘", "Wubi keyboard")}
         value={wubiLayout}
         onChange={(event) => onWubiLayoutChange(event.target.value as typeof wubiLayout)}
       >
-        <option value="twenty_six_key">26 键</option>
-        <option value="fourteen_key">14 键</option>
+        <option value="twenty_six_key">{text("26 键", "26 keys")}</option>
+        <option value="fourteen_key">{text("14 键", "14 keys")}</option>
       </SelectRow>
     );
   }
@@ -100,14 +102,14 @@ function HarmonyChineseKeyboardRow({
   if (shuangpin) {
     return (
       <SelectRow
-        title="中文键盘"
-        aria-label="中文键盘"
+        title={text("中文键盘", "Chinese keyboard")}
+        aria-label={text("中文键盘", "Chinese keyboard")}
         value={shuangpinLayout}
         onChange={(event) => onShuangpinLayoutChange(event.target.value as typeof shuangpinLayout)}
       >
-        <option value="twenty_six_key">26 键</option>
-        <option value="fourteen_key">14 键</option>
-        <option value="eighteen_key">18 键</option>
+        <option value="twenty_six_key">{text("26 键", "26 keys")}</option>
+        <option value="fourteen_key">{text("14 键", "14 keys")}</option>
+        <option value="eighteen_key">{text("18 键", "18 keys")}</option>
       </SelectRow>
     );
   }
@@ -117,9 +119,16 @@ function HarmonyChineseKeyboardRow({
   const current = group?.find(([, scheme]) => scheme === selected)?.[0] ?? "twenty_six_key";
   return (
     <SelectRow
-      title="中文键盘"
-      aria-label="中文键盘"
-      detail={group ? undefined : "当前方案只有一种键盘，在「输入」里换方案"}
+      title={text("中文键盘", "Chinese keyboard")}
+      aria-label={text("中文键盘", "Chinese keyboard")}
+      detail={
+        group
+          ? undefined
+          : text(
+              "当前方案只有一种键盘，在「输入」里换方案",
+              "This input scheme has one layout. Change schemes under Input.",
+            )
+      }
       disabled={!group}
       value={current}
       onChange={(event) => {
@@ -129,7 +138,7 @@ function HarmonyChineseKeyboardRow({
     >
       {(group ?? harmonyLayoutGroups[0]).map(([layout]) => (
         <option key={layout} value={layout}>
-          {harmonyLayoutTitles[layout]}
+          {text(`${harmonyLayoutKeyCounts[layout]} 键`, `${harmonyLayoutKeyCounts[layout]} keys`)}
         </option>
       ))}
     </SelectRow>
@@ -138,6 +147,7 @@ function HarmonyChineseKeyboardRow({
 
 /** The 屏幕键盘 page of the settings form. */
 export function ScreenKeyboardSettingsPage() {
+  const text = useSettingsText();
   const {
     client,
     mobilePlatform,
@@ -262,7 +272,7 @@ export function ScreenKeyboardSettingsPage() {
   // 在预览上拖动调的是同一个间距；间距不可调的宿主上预览只是静态的样子。
   const draggablePreview = showTouchKeyboardSpacing ? (
     <div
-      aria-label="拖动预览调整键盘间距"
+      aria-label={text("拖动预览调整键盘间距", "Drag the preview to adjust keyboard spacing")}
       onPointerDown={beginTouchGeometryDrag}
       onPointerMove={updateTouchGeometryDrag}
       onPointerUp={endTouchGeometryDrag}
@@ -276,31 +286,45 @@ export function ScreenKeyboardSettingsPage() {
   );
   // HarmonyOS 手机上预览是「尺寸」卡片的第一行，下面就是它调的滑块，底下一行说明可以直接拖。
   const phonePreview = (
-    <div className={settings.phoneKeyboardPreview} role="group" aria-label="屏幕键盘预览">
+    <div
+      className={settings.phoneKeyboardPreview}
+      role="group"
+      aria-label={text("屏幕键盘预览", "On-screen keyboard preview")}
+    >
       {draggablePreview}
-      <p className={settings.phoneKeyboardPreviewHint}>在预览上左右拖动调键距，上下拖动调行距</p>
+      <p className={settings.phoneKeyboardPreviewHint}>
+        {text(
+          "在预览上左右拖动调键距，上下拖动调行距",
+          "Drag horizontally to adjust key spacing or vertically to adjust row spacing.",
+        )}
+      </p>
     </div>
   );
   // 其他宿主的预览放在它所展示的尺寸控件上方。启动按钮只在宿主能唤出自己的屏幕键盘面板时才存在。
   const keyboardPreview = (
-    <GroupList title="屏幕键盘">
+    <GroupList title={text("屏幕键盘", "On-screen Keyboard")}>
       {client.openScreenKeyboard && (
         <OpenPanelRow
-          title="打开屏幕键盘"
-          description="使用鼠标或触控方式输入文字与快捷按键"
+          title={text("打开屏幕键盘", "Open on-screen keyboard")}
+          description={text(
+            "使用鼠标或触控方式输入文字与快捷按键",
+            "Type text and shortcuts using a mouse or touch.",
+          )}
           action={() => openPanel(client.openScreenKeyboard)}
           className={`secondary ${settings.openButton}`}
         />
       )}
-      <SettingsPreviewBlock aria-label="屏幕键盘预览">{draggablePreview}</SettingsPreviewBlock>
+      <SettingsPreviewBlock aria-label={text("屏幕键盘预览", "On-screen keyboard preview")}>
+        {draggablePreview}
+      </SettingsPreviewBlock>
     </GroupList>
   );
   const { tabList, panel } = useSettingsTabs(
     [
-      { id: "keyboard", title: "键盘" },
-      { id: "handwriting", title: "手写" },
+      { id: "keyboard", title: text("键盘", "Keyboard") },
+      { id: "handwriting", title: text("手写", "Handwriting") },
     ] as const,
-    "键盘手写分类",
+    text("键盘手写分类", "Keyboard and handwriting"),
     handwritingOnScreenKeyboardPage,
     introTabs["screen-keyboard"],
     (tab) => selectIntroTab("screen-keyboard", tab),
@@ -330,7 +354,7 @@ export function ScreenKeyboardSettingsPage() {
                   />
                   {keyLayoutOffered && (
                     <LinkRow
-                      title="按键布局"
+                      title={text("按键布局", "Key layout")}
                       description={keyLayoutEntryDescription}
                       onClick={() => openKeyLayoutSubview(true)}
                     />
@@ -477,13 +501,19 @@ export function ScreenKeyboardSettingsPage() {
           />
           {/* 键盘自己的明暗覆盖与其他按界面的覆盖一起放在「主题 › 高级」下（dc.html）；这一行只是指向那里。全局主题、「我的皮肤」和它的编辑器也都在「主题」页。各界面一律跟随颜色模式的宿主（`surfaceThemesFollow`，macOS、Windows、Linux 和 HarmonyOS）没有「高级」组，键盘跟随「主题」页的颜色模式和主题，描述照实说。HarmonyOS 手机的皮肤页只有网格、没有「高级」，这一行指向的东西不存在，所以不画。 */}
           {!harmonyPhone && (
-            <GroupList title="外观">
+            <GroupList title={text("外观", "Appearance")}>
               <LinkRow
-                title="屏幕键盘外观"
+                title={text("屏幕键盘外观", "On-screen keyboard appearance")}
                 description={
                   surfaceThemesFollow
-                    ? "屏幕键盘跟随「主题」页的颜色模式和主题"
-                    : "主题与明暗外观在「主题」页的「高级」中设置"
+                    ? text(
+                        "屏幕键盘跟随「主题」页的颜色模式和主题",
+                        "The on-screen keyboard follows the color mode and theme under Themes.",
+                      )
+                    : text(
+                        "主题与明暗外观在「主题」页的「高级」中设置",
+                        "Choose the keyboard theme and color mode under Themes › Advanced.",
+                      )
                 }
                 onClick={() => selectPage("skin")}
               />
@@ -499,7 +529,11 @@ export function ScreenKeyboardSettingsPage() {
     <SettingsPageFieldset
       disabled={busy}
       hidden={page !== "screen-keyboard"}
-      ariaLabel={handwritingOnScreenKeyboardPage ? screenKeyboardAndHandwritingTitle : "屏幕键盘"}
+      ariaLabel={
+        handwritingOnScreenKeyboardPage
+          ? text(screenKeyboardAndHandwritingTitle, "Keyboard & Handwriting")
+          : text("屏幕键盘", "On-screen Keyboard")
+      }
     >
       {keyLayoutOffered ? (
         <>
@@ -508,7 +542,7 @@ export function ScreenKeyboardSettingsPage() {
             <div className="flex flex-col gap-6">{body}</div>
           </SettingsSearchReveal>
           <SettingsSearchReveal
-            label="按键布局"
+            label={text("按键布局", "Key layout")}
             hidden={keyLayoutSubview !== true}
             onReveal={() => {
               if (keyLayoutSubview !== true) openKeyLayoutSubview(true);
@@ -518,10 +552,14 @@ export function ScreenKeyboardSettingsPage() {
               className={fullScreenSurface}
               role="dialog"
               aria-modal="true"
-              aria-label="按键布局"
+              aria-label={text("按键布局", "Key layout")}
             >
               <section className={fullScreenColumn}>
-                <SettingsPageHeader title="按键布局" onBack={closeKeyLayout} level={2} />
+                <SettingsPageHeader
+                  title={text("按键布局", "Key layout")}
+                  onBack={closeKeyLayout}
+                  level={2}
+                />
                 <TouchKeyLayoutSettings
                   preferences={draft}
                   scheme={selectedTouchKeyboardScheme}
