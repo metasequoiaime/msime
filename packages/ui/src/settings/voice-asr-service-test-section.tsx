@@ -1,3 +1,4 @@
+import { useSettingsText } from "./settings-language";
 import type { ReactNode } from "react";
 import type { VoiceInputPreferences } from "../index";
 import { isAsrServiceProvider } from "../voice/voice-providers";
@@ -28,6 +29,7 @@ export function VoiceAsrServiceTestSection({
   doubaoAuthMode,
   credentialTestControl,
 }: VoiceAsrServiceTestSectionProps) {
+  const text = useSettingsText();
   const provider = voiceInput.asr_provider ?? "";
   if (!available || !isAsrServiceProvider(provider)) return null;
 
@@ -36,7 +38,9 @@ export function VoiceAsrServiceTestSection({
       <VoiceSyntheticSilenceNotice />
       {credentialTestControl(
         "voice.asr",
-        provider === "doubao" ? "测试豆包识别配置" : "测试语音识别配置",
+        provider === "doubao"
+          ? text("测试豆包识别配置", "Test Doubao recognition settings")
+          : text("测试语音识别配置", "Test recognition settings"),
         asrServiceCredentialTestConfig(voiceInput, doubaoAuthMode),
         asrServiceCredentialTestDisabled(voiceInput, doubaoAuthMode),
       )}

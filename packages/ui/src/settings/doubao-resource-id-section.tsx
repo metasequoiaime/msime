@@ -1,3 +1,4 @@
+import { useSettingsText } from "./settings-language";
 import { TextInputRow } from "./text-input-row";
 
 export interface DoubaoResourceIdSectionProps {
@@ -7,11 +8,13 @@ export interface DoubaoResourceIdSectionProps {
 
 /** Doubao resource identifier used by the selected voice provider. */
 export function DoubaoResourceIdSection({ value, onChange }: DoubaoResourceIdSectionProps) {
+  const text = useSettingsText();
+  const label = text("Doubao 资源 ID", "Doubao resource ID");
   return (
     <TextInputRow
-      title="Doubao 资源 ID"
-      description="仅豆包识别使用"
-      label="Doubao 资源 ID"
+      title={label}
+      description={text("仅豆包识别使用", "Used only by Doubao recognition.")}
+      label={label}
       value={value}
       onChange={onChange}
     />

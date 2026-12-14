@@ -515,12 +515,6 @@ const CLIPBOARD_TAB_CLOUD: string = 'cloud';
 // Enough results to scroll through; a one-letter search would otherwise lay out the whole catalog.
 const EMOJI_SEARCH_LIMIT: number = 512;
 
-/** The shared touch-scheme record this view writes when the picker changes scheme. */
-interface TouchKeyboardSchemes {
-  enabled: string[];
-  selected: string;
-}
-
 /** One tab across the top of the emoji surface, in the order they are drawn. */
 interface EmojiPanelTab {
   id: string;
@@ -2756,20 +2750,11 @@ struct KeyboardView {
     // Every field one scheme decides moves together, including the record of the Chinese scheme a
     // Japanese choice replaces; writing the Engine's scheme alone is what loses it.
     const changes: Map<string, Object> = KeyboardSession.shared.schemeChanges(candidate);
-    // 共享校验会拒绝未启用的已选方案。选择器只提供已启用的方案；但面板的「手写」磁贴可以在用户于选择器中关闭手写时选中它，所以选中时一并启用。
-    const enabled: string[] = this.settings.enabledSchemes.includes(candidate.preferenceId)
-      ? this.settings.enabledSchemes : this.settings.enabledSchemes.concat([candidate.preferenceId]);
-    const schemes: TouchKeyboardSchemes = {
-      enabled: enabled, selected: candidate.preferenceId
-    };
-    changes.set('touch_keyboard_schemes', schemes);
-    if (!KeyboardSession.shared.changePreferences(changes)) {
+    if (!KeyboardSession.shared.changePreferences(changes, candidate)) {
       return false;
     }
     this.schemeBeforeHandwriting = null;
-    if (enabled !== this.settings.enabledSchemes) {
-      this.settings = KeyboardSession.shared.preferences();
-    }
+    this.settings = KeyboardSession.shared.preferences();
     KeyboardSession.shared.useScheme(KeyboardScheme.engineSchemeOf(candidate),
       changes.get('shuangpin_profile') as string);
     if (this.english) {

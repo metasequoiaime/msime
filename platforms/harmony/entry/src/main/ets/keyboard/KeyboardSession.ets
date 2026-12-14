@@ -8021,7 +8021,7 @@ export class KeyboardSession implements HardwareKeyTarget {
     return typeof value === 'string' ? value as string : null;
   }
 
-  changePreferences(changes: Map<string, Object>): boolean {
+  changePreferences(changes: Map<string, Object>, pickerSelection?: SchemeDefinition): boolean {
     if (this.handle === 0) {
       return false;
     }
@@ -8038,6 +8038,11 @@ export class KeyboardSession implements HardwareKeyTarget {
       changes.forEach((value: Object, key: string): void => {
         snapshot.preferences[key] = value;
       });
+      if (pickerSelection !== undefined) {
+        const schemes: PreparedTouchKeyboardSchemes | undefined =
+          snapshot.preferences['touch_keyboard_schemes'] as PreparedTouchKeyboardSchemes | undefined;
+        snapshot.preferences['touch_keyboard_schemes'] = KeyboardScheme.pickerSelection(schemes?.enabled, pickerSelection);
+      }
       const nextClipboardHistory: boolean = ClipboardHistoryPreferencePolicy.enabled(
         snapshot.preferences['clipboard_history']);
       snapshot.revision = expected + 1;

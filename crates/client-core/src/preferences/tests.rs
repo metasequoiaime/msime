@@ -5174,6 +5174,7 @@ fn navigation_accepts_windows_candidate_arrow_alias() {
     let parsed: NavigationPreferences = serde_json::from_value(value).unwrap();
     assert!(!parsed.arrows);
     assert!(parsed.mouse_wheel);
+    assert!(!parsed.tab_moves_candidate);
     // 旧文档没有这个键时按出厂值读作开（Windows `candidate_horizontal_arrow_navigation` 出厂关，差异已记录）。
     assert!(parsed.left_right);
 }
@@ -5217,6 +5218,7 @@ fn navigation_defaults_and_independent_flags_roundtrip() {
             comma_period: false,
             brackets: true,
             tab: false,
+            tab_moves_candidate: true,
             page_up_down: false,
             mouse_wheel: false,
             arrows: false,
