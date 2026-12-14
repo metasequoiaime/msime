@@ -248,3 +248,36 @@ fn literal_alternative_series_shared_prefixes_keep_the_original_sparse_threshold
         "已在主路径显示的八行仍满足稀疏门槛，不能额外回退到 di"
     );
 }
+
+#[test]
+fn literal_er_tail_keeps_a_competing_abbreviation_available() {
+    for (raw, full, preferred, short, canonical, word) in [
+        ("bier", "bi'er", "比尔", "bie'r", "bie'ren", "别人"),
+        ("quer", "qu'er", "去而", "que'r", "que'ren", "确认"),
+    ] {
+        let fixture = Fixture::new();
+        fixture.insert(full, preferred, 100);
+        fixture.insert(canonical, word, 10_000);
+        let mut dictionary = QuanpinDictionary::new(&fixture.paths);
+        for types in [0, TYPO_EDGE_TYPES] {
+            let explicit = dictionary.query(short, "", types, FuzzyPinyinOptions::default());
+            assert_eq!(explicit[0].word, word);
+            let literal = dictionary.query(full, "", types, FuzzyPinyinOptions::default());
+            assert_eq!(literal[0].word, preferred);
+            assert!(literal.iter().all(|row| row.word != word));
+
+            for _ in 0..2 {
+                let rows = dictionary.query(raw, full, types, FuzzyPinyinOptions::default());
+                assert_eq!(rows[0].word, preferred);
+                let alternative = rows
+                    .iter()
+                    .find(|row| row.word == word)
+                    .expect("无手动边界时，同一串字母的简拼候选应当可选");
+                assert_eq!(alternative.pinyin, short);
+                assert_eq!(alternative.canonical_pinyin, canonical);
+                assert!(alternative.corrected_from.is_empty());
+                assert!(!alternative.fuzzy);
+            }
+        }
+    }
+}
