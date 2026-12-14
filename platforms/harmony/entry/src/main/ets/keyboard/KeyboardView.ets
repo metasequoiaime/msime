@@ -4759,7 +4759,7 @@ struct KeyboardView {
         candidate.annotationIsTranslation ? null : annotation,
         candidate.annotationIsTranslation ? annotation : null, true)
       + CandidatePronunciationPolicy.accessibilitySuffix(candidate.pronunciation)
-      + CorrectionMarkPolicy.accessibilitySuffix(candidate.confidentCorrection);
+      + CorrectionMarkPolicy.accessibilitySuffix(candidate.confidentCorrection || candidate.correctionMarker === true);
     return KeyAccessibilityPolicy.candidate(index + 1, candidate.text, candidate.hint, suffix);
   }
 
@@ -10229,7 +10229,7 @@ struct KeyboardView {
   /** 一个格子跨几列：普通词一列，长的（如整句或日文转换结果）多列，这样能完整读到，而不是只截到开头几个字。 */
   private expandedSpan(index: number): number {
     if (index < 0 || index >= this.expanded.length) return 1;
-    const natural: number = ExpandedCandidateLayout.width(this.expanded[index].text, this.expandedFontSize(),
+    const natural: number = ExpandedCandidateLayout.width(this.expandedCandidateText(index), this.expandedFontSize(),
       EXPANDED_CELL_PADDING_VP, this.expandedInnerWidth());
     return ExpandedCandidateLayout.span(natural, this.expandedColumnWidth(), EXPANDED_GAP_VP, this.expandedColumns());
   }
@@ -10251,7 +10251,12 @@ struct KeyboardView {
 
   /** 供 `ForEach` 标识一个展开格的内容：它的位置、文字、是否高亮、是否标成首选纠错以及占几列（行尾那格的宽度会随后面的候选变）。 */
   private expandedCellKey(cell: ExpandedCandidateCell): string {
-    return `${cell.index}:${this.expanded[cell.index].text}:${this.expandedHighlighted(cell.index)}:${this.expanded[cell.index].confidentCorrection}:${cell.span}`;
+    return `${cell.index}:${this.expandedCandidateText(cell.index)}:${this.expandedHighlighted(cell.index)}:${this.expanded[cell.index].confidentCorrection}:${cell.span}`;
+  }
+
+  private expandedCandidateText(index: number): string {
+    const candidate: ExpandedCandidate = this.expanded[index];
+    return candidate.text + (candidate.correctionMarker === true ? ' *' : '');
   }
 
   /** 当工具条显示的是网格所列列表的开头时，网格标出工具条高亮的那个候选。 */
@@ -10263,9 +10268,10 @@ struct KeyboardView {
   /** 读屏对一个格子朗读的内容：序号、词，以及工具条会在其下方绘制的注释。 */
   private expandedLabel(index: number): string {
     const gloss: string = this.expandedGlossLine(index);
-    return KeyAccessibilityPolicy.candidate(index + 1, this.expanded[index].text, '',
+    const candidate: ExpandedCandidate = this.expanded[index];
+    return KeyAccessibilityPolicy.candidate(index + 1, candidate.text, '',
       (gloss.length > 0 ? `，${gloss}` : '')
-        + CorrectionMarkPolicy.accessibilitySuffix(this.expanded[index].confidentCorrection));
+        + CorrectionMarkPolicy.accessibilitySuffix(candidate.confidentCorrection || candidate.correctionMarker === true));
   }
 
   /**
@@ -10320,7 +10326,7 @@ struct KeyboardView {
         ForEach(this.expandedRows(), (row: ExpandedCandidateCell[]) => {
           Row({ space: EXPANDED_GAP_VP }) {
             ForEach(row, (cell: ExpandedCandidateCell) => {
-              Text(this.expanded[cell.index].text)
+              Text(this.expandedCandidateText(cell.index))
                 .width(this.expandedCandidateWidth(cell.span))
                 .height(this.expandedCellHeight())
                 .padding({ left: EXPANDED_CELL_PADDING_VP, right: EXPANDED_CELL_PADDING_VP })

@@ -883,6 +883,12 @@ jobs:
           # 资源包的逐文件发布只在 Windows 上编译（`#[cfg(not(unix))]`）：目录里有打开的句柄时 NTFS 拒绝改名目录，映射着的文件删不掉，这几条行为只有在这里跑得到。交叉编译作业只编 `platforms/windows/tests/`，不执行这条路径。
           cargo test --locked -p msime-client-providers --lib voice::local_models::tests::
           if ($LASTEXITCODE -ne 0) { throw 'Windows model pack install tests failed' }
+      - name: Windows 用户词库合并
+        if: ${{ needs.changes.outputs.windows == 'true' }}
+        shell: pwsh
+        run: |
+          cargo test --locked -p msime-host-api --lib -- cloud_sync::tests::manual_merge_ ffi::account::tests::signed_out_calls_report_unauthorized_and_cancel_is_harmless
+          if ($LASTEXITCODE -ne 0) { throw 'Windows 用户词库合并测试失败' }
       - name: Build and test Windows 7 handwriting host
         if: ${{ needs.changes.outputs.windows == 'true' }}
         shell: pwsh

@@ -37,25 +37,28 @@ public final class KeyboardHeightDeviceSmoke extends DeviceSmoke {
     private static final float PANEL_MIN_TILE_DP = 44f;
 
     private boolean portraitOnly;
+    private boolean splitGapOnly;
     private boolean panelFitOnly;
     private String panelShotPrefix;
 
     @Override public void onCreate(Bundle arguments) {
         portraitOnly = arguments != null && "true".equals(arguments.getString("portrait-split"));
+        splitGapOnly = arguments != null && "true".equals(arguments.getString("split-gap"));
         panelFitOnly = arguments != null && "true".equals(arguments.getString("panel-fit"));
         panelShotPrefix = arguments == null ? null : arguments.getString("panel-shots");
         super.onCreate(arguments);
     }
 
     @Override protected String successDescription() {
+        if (splitGapOnly) return "大屏分离空隙 40% 与 60% 实测";
         if (portraitOnly) return "portrait split live setting, native control and narrow cover window fallback";
         if (panelFitOnly) return "function panel and input-scheme picker fit without vertical scrolling at every keyboard height";
         return "keyboard adjust overlay: height, bottom lift, width, position, reset, confirm and save on hide; editor frame fixed while adjusting; persistence, restart, bottom padding, panels that fit the original 75%–110% range and a bottom row as tall as the letter rows";
     }
 
     @Override protected void runChecks() throws Exception {
-        PortraitSplitDeviceChecks.run(this);
-        if (portraitOnly) return;
+        PortraitSplitDeviceChecks.run(this, splitGapOnly);
+        if (portraitOnly || splitGapOnly) return;
         File root = getTargetContext().getFilesDir();
         JSONObject options = new JSONObject(new String(Files.readAllBytes(
             new File(root, "runtime-options.json").toPath()), StandardCharsets.UTF_8));

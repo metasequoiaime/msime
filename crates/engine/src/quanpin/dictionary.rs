@@ -54,7 +54,9 @@ use crate::user_dictionary::journal::{has_matching_user_weight, record_user_inse
 use crate::user_dictionary::ngram_store::PersonalNgramStore;
 use crate::user_dictionary::typo_profile::PersonalTypoProfile;
 
-use super::fuzzy_completion_order::lead_whole_fuzzy_before_completion;
+use super::fuzzy_completion_order::{
+    lead_whole_fuzzy_before_completion, mark_fuzzy_tail_completions,
+};
 use super::series::{
     append_unique_words, defer_pooled_sentences, fold_reading, has_corrected_cut,
     lead_literal_abbreviation_phrases, mark_autocorrect_candidates, merge_alternative_rows,
@@ -381,6 +383,7 @@ impl QuanpinDictionary {
             };
             let typed = fuzzy_segmentation(segmentation, &normalized_segments);
             let rows = self.fuzzy_candidates(typed.as_ref(), fuzzy);
+            mark_fuzzy_tail_completions(&mut result, &rows, raw);
             // 同词的字面前缀不能遮住覆盖更多输入的模糊整词。
             merge_series_by_coverage(&mut result, rows);
             promote_learned_fuzzy_rows(&mut result, &self.paths.user(USER_JOURNAL));
@@ -1697,6 +1700,7 @@ impl QuanpinDictionary {
                     syllables: segments,
                     cache: &mut self.beam_prefixes,
                     personal_version,
+                    fuzzy_expanded: false,
                 };
                 decode_lattice_borrowed(
                     segments,
@@ -1717,18 +1721,18 @@ impl QuanpinDictionary {
                         exact(span)
                     }
                 };
-                // 展开模糊跨度时图边顺序与字面图不同，不与字面图共用前缀束缓存，避免跨查询复用错位边下标。
-                let mut resume = (!expand).then_some(BeamResume {
+                let mut resume = BeamResume {
                     syllables: segments,
                     cache: &mut self.beam_prefixes,
                     personal_version,
-                });
+                    fuzzy_expanded: expand,
+                };
                 decode_lattice(
                     segments,
                     &mut lookup,
                     &options,
                     typo_source,
-                    resume.as_mut(),
+                    Some(&mut resume),
                 )
             };
             if let Some(decoded) = &decoded {

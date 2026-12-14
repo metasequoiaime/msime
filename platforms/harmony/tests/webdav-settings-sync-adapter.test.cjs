@@ -8,6 +8,17 @@ const vm = require('node:vm');
 const pages = path.join(__dirname, '../entry/src/main/ets/pages');
 const modulePath = path.resolve(__dirname, '../../../target/harmony-tests/entry/src/main/ets/pages/WebDavSettingsSync.js');
 const { WebDavSettingsSync } = require(modulePath);
+const resources = path.resolve(pages, '../../resources');
+const strings = Object.fromEntries(['base', 'en'].map((locale) => [locale, new Map(
+  JSON.parse(fs.readFileSync(path.join(resources, locale, 'element/string.json'), 'utf8'))
+    .string.map(({ name, value }) => [name, value]),
+)]));
+let language = 'base';
+function resourceText(ref, ...parameters) {
+  const value = strings[language].get(ref.replace(/^app\.string\./, ''));
+  assert.equal(typeof value, 'string', `缺少 ${language} 资源 ${ref}`);
+  return value.replace(/%(\d+)\$s/g, (_, index) => parameters[Number(index) - 1]);
+}
 
 function methods(file, names) {
   const source = fs.readFileSync(path.join(pages, file), 'utf8');
@@ -87,13 +98,13 @@ class Host {
   ${methods('Settings.ets', ['webDavSettingsSync', 'loadPreferences', 'savePreferences'])}
 }
 class Panel {
-  ${methods('WebDavSettingsSyncPanel.ets', ['execute', 'perform', 'reload', 'applyConfiguration', 'readDevice', 'save', 'listDevices', 'sync'])}
+  ${methods('WebDavSettingsSyncPanel.ets', ['execute', 'perform', 'operationError', 'reload', 'applyConfiguration', 'readDevice', 'save', 'stop', 'listDevices', 'approve', 'sync', 'deviceLabel'])}
 }
 `;
 const { Host, Panel } = vm.runInNewContext(
   `${stripTypeScriptTypes(program)}; ({ Host, Panel })`,
   {
-    client, WebDavSettingsSync, HarmonyPrivacyConsent: { networkAllowed: () => allowed },
+    client, WebDavSettingsSync, $r: resourceText, HarmonyPrivacyConsent: { networkAllowed: () => allowed },
     PreferencesErrorCode: { rewrite: text => text },
     HarmonyTelemetry: { preferencesChanged() {} },
   },
@@ -165,9 +176,35 @@ function checkCredentialIsolation() {
   assert.equal(saved.preferences.settings_sync_webdav, undefined);
 }
 
-checkSettingsFlow().then(() => {
+async function checkEnglishPanel() {
+  language = 'en';
+  const panel = new Panel();
+  let dialog;
+  Object.assign(panel, {
+    active: true, busy: false,
+    getUIContext: () => ({ showAlertDialog(value) { dialog = value; } }),
+    request: async () => reply({ network: true, report: { Ok: { conflicts: [] } } }),
+  });
+  panel.stop();
+  assert.equal(dialog.title, 'Stop settings sync?');
+  assert.equal(dialog.primaryButton.value, 'Cancel');
+  panel.approve(other);
+  assert.equal(dialog.title, 'Approve this device?');
+  assert.equal(dialog.message, `Check the verification code ${other.code} shown on the other device.`);
+  assert.equal(panel.deviceLabel(own), `This device · ${own.code}`);
+  assert.equal(panel.deviceLabel(other), `Pending · ${other.code}`);
+  assert.equal(panel.deviceLabel({ ...other, approved: true }), `Approved · ${other.code}`);
+  await panel.perform(() => panel.sync());
+  assert.equal(panel.message, 'Settings synced');
+  panel.request = async () => JSON.stringify({ ok: false, error: 'conflict' });
+  await panel.perform(() => panel.sync());
+  assert.equal(panel.message, 'Settings changed. Reload before saving.');
+}
+
+checkSettingsFlow().then(async () => {
   checkCredentialIsolation();
-  console.log('鸿蒙原生 WebDAV 设置：离线保存、授权、设备批准、手动同步、冲突、凭据隔离通过');
+  await checkEnglishPanel();
+  console.log('鸿蒙原生 WebDAV 设置：离线保存、授权、设备批准、手动同步、冲突、凭据隔离及英文反馈通过');
 }).catch((error) => {
   console.error(error);
   process.exitCode = 1;
