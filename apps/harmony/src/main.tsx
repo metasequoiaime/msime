@@ -5,6 +5,7 @@ import { StrictMode } from "react";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
+  SettingsLanguageContext,
   SettingsPage,
   SettingsStartupPage,
   WelcomeFlowPage,
@@ -2144,14 +2145,16 @@ function HarmonySettings({
   const dark = useDocumentDark();
   const appTheme = useResolvedAppTheme(client.appTheme, dark);
   const withLaunch = (content: ReactNode) => (
-    <HarmonyLaunch
-      mobile={client.host?.mobile_settings !== false}
-      appTheme={appTheme}
-      chrome={client.chrome}
-      dark={dark}
-    >
-      {content}
-    </HarmonyLaunch>
+    <SettingsLanguageContext.Provider value={language}>
+      <HarmonyLaunch
+        mobile={client.host?.mobile_settings !== false}
+        appTheme={appTheme}
+        chrome={client.chrome}
+        dark={dark}
+      >
+        {content}
+      </HarmonyLaunch>
+    </SettingsLanguageContext.Provider>
   );
   if (bootstrapRequired) {
     // 流程中选的方案正是那一步的意义所在；丢掉它会让用户的键盘仍是他们刚刚放弃的布局。写入方式与移动端宿主相同，这样在它们之间同步的配置含义一致。「跳过」也保留它：提前离开引导不等于放弃已在其中做出的选择。
