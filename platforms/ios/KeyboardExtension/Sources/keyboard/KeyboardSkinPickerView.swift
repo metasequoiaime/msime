@@ -275,10 +275,14 @@ final class KeyboardSkinMiniature: UIView {
     defer { context.restoreGState() }
     context.scaleBy(x: scale, y: scale)
     let canvas = CGRect(x: 0, y: 0, width: Self.canvasWidth, height: max(Self.canvasHeight, bounds.height / scale))
-    let backdrop = KeyboardSkinBackgroundView(frame: canvas)
-    backdrop.skin = skin
-    backdrop.overrideUserInterfaceStyle = traitCollection.userInterfaceStyle
-    backdrop.drawArtwork()
+    // 取缩放后的实际像素，保留设计画布的裁剪位置。每格画完就释放临时照片。
+    autoreleasepool {
+      let pixels = context.convertToDeviceSpace(canvas).standardized.size
+      let backdrop = KeyboardSkinBackgroundView(frame: canvas, previewPixels: pixels)
+      backdrop.skin = skin
+      backdrop.overrideUserInterfaceStyle = traitCollection.userInterfaceStyle
+      backdrop.drawArtwork()
+    }
 
     let width = Self.canvasWidth - 2 * Self.sidePadding
     drawToolbar(in: CGRect(x: Self.sidePadding, y: 0, width: width, height: Self.toolbarHeight))
