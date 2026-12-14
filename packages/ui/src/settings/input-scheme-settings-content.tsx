@@ -1,3 +1,4 @@
+import { useSettingsText } from "./settings-language";
 import type { EditionInfo } from "../core/host-capabilities";
 import type { InputScheme } from "../core/input-scheme";
 import type { Preferences } from "../core/preferences-model";
@@ -94,6 +95,7 @@ export function InputSchemeSettingsContent({
   wubiCodeLookup,
   onEditCustomShuangpin,
 }: InputSchemeSettingsContentProps) {
+  const text = useSettingsText();
   // 方案改动立即写入草稿（随自动保存生效），需要词库的方案再在后台下载，不等下载完成。
   const onSchemeChange = (patch: Partial<Preferences>) => {
     onPreferencesChange(patch);
@@ -179,7 +181,7 @@ export function InputSchemeSettingsContent({
       touchOptions.some(([scheme]) => scheme === "vietnamese");
     return (
       <>
-        <GroupList title="语言与方案">
+        <GroupList title={text("语言与方案", "Languages & Input Schemes")}>
           <LanguageCard
             available={touchOptions.map(([scheme]) => scheme)}
             enabled={touchKeyboardSchemes.enabled}
@@ -217,7 +219,7 @@ export function InputSchemeSettingsContent({
   }
   return (
     <>
-      <GroupList title="方案">
+      <GroupList title={text("方案", "Input Schemes")}>
         <InputModeSection
           scheme={preferences.scheme}
           lastChineseScheme={preferences.last_chinese_scheme}

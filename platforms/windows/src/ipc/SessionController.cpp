@@ -121,6 +121,8 @@ SessionController::SessionController(
             if (route.route) {
               candidates_.event(*route.route, packet);
               modes_.event(*route.route, packet);
+            } else if (route.terminal && route.cleanup) {
+              modes_.deactivated(*route.cleanup);
             }
             return event_(route, packet);
           },
@@ -737,48 +739,27 @@ bool SessionController::send_tsf_config(const TsfLocalConfig &config) {
   }
   return all_sent;
 }
-namespace {
-// Long enough for an import of a large personal dictionary, short enough that
-// a maintenance process which dies mid-operation cannot leave input broken for
-// more than this.
-constexpr auto quiesce_budget = std::chrono::seconds(30);
-} // namespace
 bool SessionController::quiesce_dictionaries() {
   if (stopping_.load())
     return false;
-  auto done = std::make_shared<std::atomic<bool>>(false);
-  auto submitted = input_.submit([done](InputState &state) {
-    state.quiesce_dictionaries();
-    done->store(true);
+  const auto reply_deadline =
+      std::chrono::steady_clock::now() + std::chrono::seconds(2);
+  auto released = std::make_shared<bool>(false);
+  auto submitted = input_.submit([released, reply_deadline](InputState &state) {
+    *released = state.try_quiesce_dictionaries(reply_deadline);
   });
-  if (!submitted)
-    return false;
-  // Tearing down sessions is local work, but it waits behind whatever the
-  // queue is already doing, so this is more generous than the Aux deactivate.
-  if (submitted->wait_for(std::chrono::seconds(2)) != std::future_status::ready)
-    return false;
-  if (submitted->get() != InputTaskStatus::Completed || !done->load())
-    return false;
-  quiesce_deadline_.store(
-      (std::chrono::steady_clock::now() + quiesce_budget)
-          .time_since_epoch()
-          .count());
-  return true;
+  // 释放会话是本地工作，但需要等正在执行的输入任务结束。
+  return submitted &&
+         submitted->wait_until(reply_deadline) == std::future_status::ready &&
+         submitted->get() == InputTaskStatus::Completed && *released;
 }
 bool SessionController::resume_dictionaries() {
-  auto done = std::make_shared<std::atomic<bool>>(false);
-  auto submitted = input_.submit([done](InputState &state) {
+  auto submitted = input_.submit([](InputState &state) {
     state.resume_dictionaries();
-    done->store(true);
   });
-  // Clear the deadline first: a resume that fails to be admitted must not be
-  // retried forever by the watchdog on every tick.
-  quiesce_deadline_.store(0);
-  if (!submitted)
-    return false;
-  if (submitted->wait_for(std::chrono::seconds(2)) != std::future_status::ready)
-    return false;
-  return submitted->get() == InputTaskStatus::Completed && done->load();
+  return submitted &&
+         submitted->wait_for(std::chrono::seconds(2)) == std::future_status::ready &&
+         submitted->get() == InputTaskStatus::Completed;
 }
 bool SessionController::deactivate_terminal(uint64_t client, uint64_t token) {
   if (!client || !token || stopping_.load())
@@ -786,8 +767,11 @@ bool SessionController::deactivate_terminal(uint64_t client, uint64_t token) {
   auto result = std::make_shared<std::atomic<bool>>(false);
   // DLL 只等 150 ms；上游把 ClientDeactivated 归在 Foreground（event_listener_task_class.cpp），
   // 这条兜底同样属于用户正在等的焦点切换。
-  auto submitted = input_.submit([client, token, result](InputState &state) {
-    result->store(state.deactivate_terminal(client, token));
+  auto submitted = input_.submit([this, client, token, result](InputState &state) {
+    const bool accepted = state.deactivate_terminal(client, token);
+    if (accepted)
+      modes_.deactivated_aux(client, token);
+    result->store(accepted);
   }, InputTaskPriority::Foreground);
   // A full or stopped queue is not a deactivation. Answering anyway would tell
   // the DLL a teardown happened when the request never even ran.
@@ -970,13 +954,6 @@ void SessionController::run() {
         break;
       }
       run_settled_rerank();
-      // A maintenance process that died between quiesce and resume would
-      // otherwise leave every client without a session for good.
-      if (const auto deadline = quiesce_deadline_.load();
-          deadline != 0 &&
-          std::chrono::steady_clock::now().time_since_epoch().count() >=
-              deadline)
-        (void)resume_dictionaries();
       if (ticket)
         workers_.submit(*ticket);
     }

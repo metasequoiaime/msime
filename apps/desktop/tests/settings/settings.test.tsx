@@ -3749,12 +3749,14 @@ test("dictionary manager pages through entries instead of loading the whole dict
   render(<SettingsPage client={client} />);
   await settingsReady();
   fireEvent.click(screen.getByRole("button", { name: /^(词库|词库管理)$/ }));
+  // 类型切换会取消上一条防抖查询，先等这个用例预设的空页返回。
+  await waitFor(() => expect(list).toHaveBeenCalledTimes(1));
   fireEvent.change(await screen.findByLabelText("本地词库类型"), { target: { value: "pinyin" } });
   await waitFor(() => expect(list).toHaveBeenCalledTimes(2));
   expect(await screen.findByText("第 1–100 条，后面还有结果")).toBeDefined();
   // This case selected 拼音, so that is the kind the host is asked for.
   expect(list).toHaveBeenCalledWith(0, 100, "pinyin", "");
-  // 防抖查询只发出一次；前一次是切换词库类型时的初始空结果。
+  // 切换类型只发出一次防抖查询，前一次调用返回进入页面时的空页。
   expect(list).toHaveBeenCalledTimes(2);
   expect(screen.getByRole("button", { name: "上一页" })).toHaveProperty("disabled", true);
   const results = screen.getByRole("list", { name: "词库查询结果" });
