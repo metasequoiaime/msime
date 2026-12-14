@@ -155,9 +155,11 @@ int main() {
   check(groups.size() == 4, "four fuzzy groups");
 
   // 按键速查：Tab 和 PageUp / PageDown 总算开着，其余看偏好。
-  check(paging_keys_on(paging_keys[3], false) && paging_keys_on(paging_keys[4], false),
+  check(paging_keys_on(paging_keys[3], false, false) && paging_keys_on(paging_keys[4], false, false),
         "Tab and PageUp / PageDown are always on");
-  check(!paging_keys_on(paging_keys[2], false) && paging_keys_on(paging_keys[2], true),
+  check(!paging_keys_on(paging_keys[3], true, true) && paging_keys_on(paging_keys[4], false, true),
+        "Tab can move the highlight while Page Up and Page Down keep paging");
+  check(!paging_keys_on(paging_keys[2], false, false) && paging_keys_on(paging_keys[2], true, false),
         "brackets follow the preference");
 
   // 「双拼预编辑」三档：顺序和文字与共享页相同，两个布尔的换算与 preedit-preferences.ts 相同（#10717）。

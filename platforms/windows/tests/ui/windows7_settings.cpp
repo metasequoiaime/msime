@@ -654,6 +654,14 @@ int main() {
   SendMessageW(mouse, BM_CLICK, 0, 0);
   pump_until([&] { return IsWindowEnabled(mouse) != FALSE; });
   assert(!store.load().snapshot->preferences().at("navigation").contains("mouse_wheel"));
+  const HWND move_candidate = GetDlgItem(body, navigation_tab_moves_candidate);
+  assert(move_candidate && SendMessageW(move_candidate, BM_GETCHECK, 0, 0) == BST_UNCHECKED);
+  SendMessageW(move_candidate, BM_CLICK, 0, 0);
+  pump_until([&] { return IsWindowEnabled(move_candidate) != FALSE; });
+  assert(store.load().snapshot->preferences().at("navigation").at("tab_moves_candidate") == true);
+  SendMessageW(move_candidate, BM_CLICK, 0, 0);
+  pump_until([&] { return IsWindowEnabled(move_candidate) != FALSE; });
+  assert(!store.load().snapshot->preferences().at("navigation").contains("tab_moves_candidate"));
   select_word(L"关闭");
   saved = store.load();
   assert(saved.snapshot->preferences().at("word_character").at("keys") == "minus_equal");

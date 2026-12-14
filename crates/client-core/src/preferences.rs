@@ -4073,6 +4073,10 @@ pub struct NavigationPreferences {
     pub comma_period: bool,
     pub brackets: bool,
     pub tab: bool,
+    /// Windows 普通候选页用 Tab 和 Shift+Tab 移动高亮，默认关闭。
+    #[cfg_attr(feature = "preferences-schema", schemars(!skip_serializing_if))]
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub tab_moves_candidate: bool,
     pub page_up_down: bool,
     #[cfg_attr(feature = "preferences-schema", schemars(!skip_serializing_if))]
     #[serde(default, skip_serializing_if = "is_false")]
@@ -4093,6 +4097,7 @@ impl Default for NavigationPreferences {
             comma_period: true,
             brackets: false,
             tab: true,
+            tab_moves_candidate: false,
             page_up_down: true,
             mouse_wheel: false,
             arrows: true,
