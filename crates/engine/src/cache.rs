@@ -41,6 +41,15 @@ impl<K: Hash + Eq, V: Clone> FifoCache<K, V> {
         self.entries.peek(key)
     }
 
+    /// 按借用键原地更新已有槽，不改变 FIFO 插入年龄。
+    pub fn get_mut_by<Q>(&mut self, key: &Q) -> Option<&mut V>
+    where
+        K: Borrow<Q>,
+        Q: Hash + Eq + ?Sized,
+    {
+        self.entries.peek_mut(key)
+    }
+
     pub fn contains(&self, key: &K) -> bool {
         self.entries.contains(key)
     }
