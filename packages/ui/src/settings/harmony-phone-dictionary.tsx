@@ -150,6 +150,7 @@ export function HarmonyPhoneDictionary() {
     (view?.formats ?? []).filter(
       (format) => !binaryCollectionFormat(format) || Boolean(collections?.importBytes),
     ),
+    text,
   );
   const learning = draft?.learning ?? true;
   const vocabulary = pageEntry("vocabulary");
@@ -209,8 +210,11 @@ export function HarmonyPhoneDictionary() {
                   <PlusGlyph />
                 </Badge>
               }
-              title="添加词库"
-              description="新建一个空词库，或从文件导入"
+              title={text("添加词库", "Add dictionary")}
+              description={text(
+                "新建一个空词库，或从文件导入",
+                "Create an empty dictionary or import a file",
+              )}
               disabled={busy}
               onClick={() => setAddingDictionary(true)}
             />
@@ -282,7 +286,10 @@ export function HarmonyPhoneDictionary() {
           onClose={() => setCreating(false)}
           onSubmit={async (name) => {
             const before = new Set(view?.collections.map((item) => item.id));
-            const next = await run(() => collections.create(name), `已新建「${name}」`);
+            const next = await run(
+              () => collections.create(name),
+              () => currentText.current(`已新建「${name}」`, `Created “${name}”`),
+            );
             if (!next) return;
             setCreating(false);
             const created = next.collections.find((item) => !before.has(item.id));
@@ -306,6 +313,7 @@ export function HarmonyPhoneDictionary() {
               collections,
               source,
               file,
+              text: (chinese, translated) => currentText.current(chinese, translated),
               isCurrent,
               run,
             });

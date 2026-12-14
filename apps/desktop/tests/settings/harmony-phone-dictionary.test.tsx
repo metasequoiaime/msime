@@ -512,6 +512,44 @@ test("新建词库 checks the name, creates the dictionary and opens it", async 
   expect(await screen.findByRole("heading", { name: "游戏" })).toBeTruthy();
 });
 
+test("英语新建词库处理空名称、取消、失败与成功", async () => {
+  const { collections, changeLanguage } = setup({ language: "en" });
+  const open = async () => {
+    fireEvent.click(await screen.findByText("Add dictionary", { exact: true }));
+    const sheet = screen.getByRole("dialog", { name: "Add dictionary" });
+    fireEvent.click(within(sheet).getByRole("button", { name: "Create empty dictionary" }));
+    return screen.getByRole("dialog", { name: "New dictionary" });
+  };
+  let dialog = await open();
+  fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+  expect(collections.create).not.toHaveBeenCalled();
+  dialog = await open();
+  fireEvent.click(within(dialog).getByRole("button", { name: "Create" }));
+  expect((await within(dialog).findByRole("alert")).textContent).toBe(
+    "Use 1–32 characters for the dictionary name.",
+  );
+  expect(collections.create).not.toHaveBeenCalled();
+  changeLanguage("zh-CN");
+  expect(within(dialog).getByRole("alert").textContent).toBe("词库名需要 1–32 个字。");
+  changeLanguage("en");
+  const field = within(dialog).getByRole("textbox", { name: "Dictionary name" });
+  fireEvent.change(field, { target: { value: "  合成示例  " } });
+  vi.mocked(collections.create).mockRejectedValueOnce({ code: "collections_limit" });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Create" }));
+  expect(await screen.findByText("The dictionary limit has been reached.")).toBeTruthy();
+  expect(field).toHaveProperty("value", "  合成示例  ");
+  await waitFor(() =>
+    expect(within(dialog).getByRole("button", { name: "Create" })).toHaveProperty(
+      "disabled",
+      false,
+    ),
+  );
+  fireEvent.click(within(dialog).getByRole("button", { name: "Create" }));
+  expect(await screen.findByRole("heading", { name: "合成示例" })).toBeTruthy();
+  expect(await screen.findByText("Created “合成示例”")).toBeTruthy();
+  expect(vi.mocked(collections.create).mock.calls).toEqual([["合成示例"], ["合成示例"]]);
+});
+
 test("英语命名词库详情保留表单、原编码和操作语义", async () => {
   const { collections, changeLanguage } = setup({ language: "en" });
   const installed = await screen.findByRole("region", { name: "Installed dictionaries" });
@@ -864,6 +902,56 @@ test("a host that cannot send bytes does not offer the Sogou cell dictionary", a
   fireEvent.click(await screen.findByText("添加词库"));
   const sheet = await screen.findByRole("dialog", { name: "添加词库" });
   expect(within(sheet).queryByRole("button", { name: "导入搜狗细胞词库" })).toBeNull();
+});
+
+test("英语导入取消不提交，失败和成功提示保留原文本与二进制内容", async () => {
+  const { collections, changeLanguage } = setup({ language: "en", scel: true, importBytes: true });
+  const pick = async (source: string, file?: File) => {
+    fireEvent.click(await screen.findByText("Add dictionary", { exact: true }));
+    const sheet = screen.getByRole("dialog", { name: "Add dictionary" });
+    fireEvent.click(within(sheet).getByRole("button", { name: source }));
+    const input = screen.getByLabelText("Choose dictionary file");
+    Object.defineProperty(input, "files", { configurable: true, value: file ? [file] : [] });
+    fireEvent.change(input);
+  };
+  await pick("Import text file");
+  expect(collections.importFile).not.toHaveBeenCalled();
+
+  vi.mocked(collections.importFile).mockRejectedValueOnce({ code: "import_empty" });
+  await pick("Import text file", new File([], "Empty.txt"));
+  expect(await screen.findByText("The file is empty.")).toBeTruthy();
+  expect(collections.importFile).toHaveBeenCalledWith("Empty", "txt", "");
+
+  const data = "合成\thecheng\t10\n";
+  const result = deferred<DictionaryCollectionsView>();
+  vi.mocked(collections.importFile).mockReturnValueOnce(result.promise);
+  await pick("Import text file", new File([data], "Example.dict.yaml"));
+  await waitFor(() =>
+    expect(collections.importFile).toHaveBeenLastCalledWith("Example", "rime", data),
+  );
+  changeLanguage("zh-CN");
+  changeLanguage("en");
+  await act(async () =>
+    result.resolve({
+      ...viewOf([work, slang], [...formats, "scel"]),
+      import: { imported: 2, duplicates: 1, failed: 3, truncated: true, swapped: false },
+    }),
+  );
+  expect(
+    await screen.findByText(
+      "Imported “Example”. Entries imported: 2. Duplicates skipped: 1. Unreadable lines: 3. The dictionary is full.",
+    ),
+  ).toBeTruthy();
+  expect(collections.importFile).toHaveBeenCalledTimes(2);
+
+  const bytes = new Uint8Array([0x40, 0x15, 0, 0, 0xff]);
+  await pick("Import Sogou .scel dictionary", new File([bytes], "Example.scel"));
+  expect(
+    await screen.findByText(
+      /Imported “Example”. Entries imported: 2. Unreadable lines: 1.*for personal use on this device/,
+    ),
+  ).toBeTruthy();
+  expect(collections.importBytes).toHaveBeenCalledExactlyOnceWith("Example", "scel", "QBUAAP8=");
 });
 
 test("细胞词库导入保留客户端方法接收者", async () => {

@@ -122,30 +122,36 @@ export function DictionaryNameDialog({
   onClose: () => void;
   onSubmit: (name: string) => Promise<void>;
 }) {
+  const text = useSettingsText();
   const [name, setName] = useState("");
-  const [error, setError] = useState("");
+  const [invalidName, setInvalidName] = useState(false);
   return (
     <FormDialog
-      title="新建词库"
-      submitLabel="创建"
-      error={error}
+      title={text("新建词库", "New dictionary")}
+      submitLabel={text("创建", "Create")}
+      cancelLabel={text("取消", "Cancel")}
+      error={
+        invalidName
+          ? text("词库名需要 1–32 个字。", "Use 1–32 characters for the dictionary name.")
+          : ""
+      }
       onClose={onClose}
       onSubmit={async () => {
         const trimmed = name.trim();
         if (!validCollectionName(trimmed)) {
-          setError("词库名需要 1–32 个字。");
+          setInvalidName(true);
           return;
         }
         await onSubmit(trimmed);
       }}
     >
       <DialogField
-        label="词库名称"
+        label={text("词库名称", "Dictionary name")}
         value={name}
-        placeholder="比如「工作」「游戏」"
+        placeholder={text("比如「工作」「游戏」", "e.g. Work or Games")}
         onChange={(value) => {
           setName(value);
-          setError("");
+          setInvalidName(false);
         }}
       />
     </FormDialog>

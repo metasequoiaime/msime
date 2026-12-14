@@ -149,27 +149,38 @@ export interface CollectionImportSource {
 }
 
 /** 「导入词库」的来源：只列 client-services 接受的格式，按「文本、搜狗、Rime、纯汉字」排。`standard` 和 `windows` 是文本文件的两种列顺序，client-services 在 `txt` 里自动识别，不单独列出。与 Android 的 `importSources` 相同。 */
-export function collectionImportSources(formats: readonly string[]): CollectionImportSource[] {
+export function collectionImportSources(
+  formats: readonly string[],
+  text: SettingsText = (chinese) => chinese,
+): CollectionImportSource[] {
   const sources: CollectionImportSource[] = [];
   if (formats.includes("txt")) {
-    sources.push({ format: "txt", title: "导入文本文件", accept: ".txt,text/plain" });
+    sources.push({
+      format: "txt",
+      title: text("导入文本文件", "Import text file"),
+      accept: ".txt,text/plain",
+    });
   }
   if (formats.includes("scel")) {
     sources.push({
       format: "scel",
-      title: "导入搜狗细胞词库",
+      title: text("导入搜狗细胞词库", "Import Sogou .scel dictionary"),
       accept: ".scel,application/octet-stream",
     });
   }
   if (formats.includes("rime")) {
     sources.push({
       format: "rime",
-      title: "导入 Rime 词典",
+      title: text("导入 Rime 词典", "Import Rime dictionary"),
       accept: ".yaml,.yml,text/plain",
     });
   }
   if (formats.includes("hans")) {
-    sources.push({ format: "hans", title: "导入纯汉字词表", accept: ".txt,text/plain" });
+    sources.push({
+      format: "hans",
+      title: text("导入纯汉字词表", "Import Chinese word list"),
+      accept: ".txt,text/plain",
+    });
   }
   return sources;
 }
@@ -178,13 +189,22 @@ export function collectionImportSources(formats: readonly string[]): CollectionI
 export function collectionImportMessage(
   name: string,
   report: DictionaryCollectionImportReport | undefined,
+  text: SettingsText = (chinese) => chinese,
 ): string {
-  if (!report) return `已导入「${name}」`;
-  let message = `已导入「${name}」，${report.imported} 条`;
-  if (report.duplicates > 0) message += `，跳过重复 ${report.duplicates} 条`;
-  if (report.failed > 0) message += `，${report.failed} 行无法识别`;
-  if (report.truncated) message += "，词库已满";
-  return message;
+  const imported = text(`已导入「${name}」`, `Imported “${name}”`);
+  const end = text("", ".");
+  if (!report) return imported + end;
+  const parts = [imported, text(`${report.imported} 条`, `Entries imported: ${report.imported}`)];
+  if (report.duplicates > 0) {
+    parts.push(
+      text(`跳过重复 ${report.duplicates} 条`, `Duplicates skipped: ${report.duplicates}`),
+    );
+  }
+  if (report.failed > 0) {
+    parts.push(text(`${report.failed} 行无法识别`, `Unreadable lines: ${report.failed}`));
+  }
+  if (report.truncated) parts.push(text("词库已满", "The dictionary is full"));
+  return parts.join(text("，", ". ")) + end;
 }
 
 /** 将 client-services 的错误码用于显示。简体中文文案沿用 Android 的 `failureMessage`。 */
