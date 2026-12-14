@@ -34,6 +34,29 @@ int main() {
   assert(!candidate_text_has_han(std::u16string_view{}));
   assert(!candidate_text_has_han(std::u16string_view{u"1 / 5 input \U0001f600"}));
   assert(candidate_text_has_han(std::u16string_view{u"input \U00020000"}));
+  // 默认主字体（如 Windows 未装 Noto Sans SC）和跨平台同步主字体（如 PingFang SC）回退到首个已安装的回退字体。
+  const auto has_windows_fonts = [](const std::string &name) {
+    return name == "Microsoft YaHei" || name == "SimSun";
+  };
+  assert(resolve_candidate_han_font(
+             std::optional<std::string>{"SimSun"},
+             std::vector<std::string>{"SimSun", "Microsoft YaHei"}, has_windows_fonts) == "SimSun");
+  assert(resolve_candidate_han_font(
+             std::optional<std::string>{"Noto Sans SC"},
+             std::vector<std::string>{"Noto Sans SC", "Microsoft YaHei"}, has_windows_fonts) ==
+         "Microsoft YaHei");
+  assert(resolve_candidate_han_font(
+             std::optional<std::string>{"PingFang SC"},
+             std::vector<std::string>{"PingFang SC", "Microsoft YaHei", "Noto Sans SC"},
+             has_windows_fonts) == "Microsoft YaHei");
+  assert(resolve_candidate_han_font(
+             std::optional<std::string>{},
+             std::vector<std::string>{"Microsoft YaHei"}, has_windows_fonts)
+             .empty());
+  assert(resolve_candidate_han_font(
+             std::optional<std::string>{"Missing A"},
+             std::vector<std::string>{"Missing B"}, has_windows_fonts)
+             .empty());
   // 四档字重换成 DirectWrite 的数值；预编辑至少半粗，候选选粗体时一起变粗。
   for (const auto &[id, weight, preedit] :
        {std::tuple{"regular", 400u, 600u}, std::tuple{"medium", 500u, 600u},

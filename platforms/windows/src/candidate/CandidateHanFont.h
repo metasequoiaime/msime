@@ -1,7 +1,9 @@
 #pragma once
 
 #include "../input/CandidateTextPolicy.h"
+#include <optional>
 #include <string_view>
+#include <vector>
 
 namespace msime::windows {
 namespace candidate_han_font_detail {
@@ -44,5 +46,17 @@ void for_each_candidate_han_run(std::basic_string_view<CodeUnit> text, Apply app
     }
   }
   if (start != no_run) apply(start, text.size() - start);
+}
+
+// 按主字体→回退列表的顺序解析已安装的汉字字体；未设置主字体时保持空，沿用现有字体链。
+template <typename String, typename IsInstalled>
+String resolve_candidate_han_font(const std::optional<String> &han_family,
+                                  const std::vector<String> &fallback,
+                                  IsInstalled is_installed) {
+  if (!han_family) return {};
+  if (is_installed(*han_family)) return *han_family;
+  for (const auto &name : fallback)
+    if (is_installed(name)) return name;
+  return {};
 }
 }

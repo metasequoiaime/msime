@@ -321,7 +321,8 @@ private:
   std::wstring configured_font_family_;
   std::wstring configured_han_font_family_;
   const wchar_t *han_font_family() const {
-    return skin_font_family_.empty() && !configured_han_font_family_.empty()
+    return skin_font_family_.empty() && !configured_han_font_family_.empty() &&
+                   configured_han_font_family_ != font_family_
                ? configured_han_font_family_.c_str() : nullptr;
   }
   // The installed, alias-mapped skin font_family; empty when the active skin names none.

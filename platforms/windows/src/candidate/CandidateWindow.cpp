@@ -576,14 +576,14 @@ bool CandidateWindow::set_fonts(const CandidateFontSettings &settings) {
         }
       }
     }
+    const auto raw_han = settings.han_family
+                             ? std::optional<std::wstring>{wide(*settings.han_family)}
+                             : std::nullopt;
+    auto han = resolve_candidate_han_font(raw_han, fallback, installed_font);
+    if (!han.empty()) han = native_font_alias(han);
     primary = native_font_alias(primary);
     for (auto &name : fallback)
       name = native_font_alias(name);
-    std::wstring han;
-    if (settings.han_family) {
-      const auto family = native_font_alias(wide(*settings.han_family));
-      if (installed_font(family)) han = family;
-    }
     auto remembered = settings;
     configured_font_family_ = std::move(primary);
     configured_han_font_family_ = std::move(han);
