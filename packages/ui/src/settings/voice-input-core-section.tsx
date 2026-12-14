@@ -1,3 +1,4 @@
+import { useSettingsText } from "./settings-language";
 import type { ReactNode } from "react";
 import { GroupList } from "../core/platform-controls";
 import { ASR_PROVIDER_OPTIONS } from "../voice/voice-provider-options";
@@ -9,6 +10,8 @@ import {
   mobileVoiceLanguageValue,
 } from "../voice/voice-language-options";
 import { VoiceProviderRow } from "./voice-provider-row";
+import { useOptionalSettingsForm } from "./settings-form-context";
+import { harmonyIsHuawei, harmonyOsName } from "./label-helpers";
 import { SelectRow } from "./select-row";
 import { SwitchRow } from "./switch-row";
 import { TextInputRow } from "./text-input-row";
@@ -58,41 +61,67 @@ export function VoiceInputServiceRows({
   onEnabledChange,
   onProviderChange,
 }: VoiceInputServiceRowsProps) {
+  // 系统识别器（鸿蒙上即 CoreSpeechKit）只有带 HMS 的华为设备才有；非华为的 OpenHarmony 设备（KaihongOS 等）
+  // 不画这个选项，写死的「HarmonyOS」也换成设备自报的系统名。
+  const host = useOptionalSettingsForm()?.host;
+  const osName = harmonyOsName(host);
+  const huaweiDevice = harmonyIsHuawei(host);
+  const text = useSettingsText();
   return (
     <>
       <SwitchRow
-        title="语音输入"
-        description="使用语音识别将录音转换为文字"
-        aria-label="启用语音输入"
+        title={text("语音输入", "Voice input")}
+        description={text(
+          "使用语音识别将录音转换为文字",
+          "Transcribe audio into text with speech recognition.",
+        )}
+        aria-label={text("启用语音输入", "Enable voice input")}
         checked={enabled}
         onChange={onEnabledChange}
       />
       {showProviderSettings && (
         <VoiceProviderRow
-          title="识别服务"
+          title={text("识别服务", "Recognition service")}
           options={ASR_PROVIDER_OPTIONS}
-          ariaLabel="识别服务"
+          ariaLabel={text("识别服务", "Recognition service")}
           value={provider}
           onChange={onProviderChange}
         >
-          {macos && <option value="system">macOS 系统识别</option>}
-          {windows && <option value="system">Windows 系统识别</option>}
-          {localVoiceAvailable && <option value="local">本地模型（离线）</option>}
+          {macos && (
+            <option value="system">{text("macOS 系统识别", "macOS speech recognition")}</option>
+          )}
+          {windows && (
+            <option value="system">{text("Windows 系统识别", "Windows speech recognition")}</option>
+          )}
+          {localVoiceAvailable && (
+            <option value="local">{text("本地模型（离线）", "On-device model (offline)")}</option>
+          )}
           {!localVoiceAvailable && provider === "local" && (
             <option value="local" disabled>
-              本地模型（当前平台不可用）
+              {text("本地模型（当前平台不可用）", "On-device model (unavailable on this platform)")}
             </option>
           )}
-          {harmony && <option value="system">HarmonyOS 系统识别</option>}
-          {android && <option value="system">Android 系统识别</option>}
-          {!nativeVoicePlatform && provider === "system" && (
+          {harmony && huaweiDevice && (
+            <option value="system">
+              {text(`${osName} 系统识别`, `${osName} speech recognition`)}
+            </option>
+          )}
+          {android && (
+            <option value="system">{text("Android 系统识别", "Android speech recognition")}</option>
+          )}
+          {/* 非华为的鸿蒙设备没有系统识别器：选中它时留一行禁用的当前值，下拉里不再出现可选的系统识别。 */}
+          {(!nativeVoicePlatform || (harmony && !huaweiDevice)) && provider === "system" && (
             <option value="system" disabled>
-              系统识别（当前平台不可用）
+              {text(
+                "系统识别（当前平台不可用）",
+                "System speech recognition (unavailable on this platform)",
+              )}
             </option>
           )}
           {harmonyUnsupportedAsr && (
             <option value={provider} disabled>
-              {provider}（当前 HarmonyOS 版本不可用）
+              {provider}
+              {text(`（当前 ${osName} 版本不可用）`, ` (unavailable on this ${osName} version)`)}
             </option>
           )}
         </VoiceProviderRow>
@@ -115,12 +144,17 @@ export function MobileVoiceLanguageRow({
   systemVoice,
   onLanguageChange,
 }: MobileVoiceLanguageRowProps) {
+  const text = useSettingsText();
   const known = mobileVoiceLanguageOf(language);
   return (
     <SelectRow
-      title="识别语言"
-      description={systemVoice ? "系统识别只支持普通话" : undefined}
-      aria-label="识别语言"
+      title={text("识别语言", "Recognition language")}
+      description={
+        systemVoice
+          ? text("系统识别只支持普通话", "The system recognizer supports Mandarin only.")
+          : undefined
+      }
+      aria-label={text("识别语言", "Recognition language")}
       value={known ?? language}
       onChange={(event) => {
         const next = mobileVoiceLanguageOf(event.target.value);
@@ -136,7 +170,12 @@ export function MobileVoiceLanguageRow({
           value={choice.value}
           disabled={!mobileVoiceLanguageSupported(choice.value, systemVoice)}
         >
-          {choice.label}
+          {text(
+            choice.label,
+            { "zh-cn": "Mandarin", yue: "Cantonese", en: "English", auto: "Automatic" }[
+              choice.value
+            ] ?? choice.label,
+          )}
         </option>
       ))}
       {known === null && <option value={language}>{language}</option>}
@@ -154,17 +193,23 @@ export function VoiceInputCoreSection({
   children,
   ...serviceRows
 }: VoiceInputCoreSectionProps) {
+  const text = useSettingsText();
   return (
-    <GroupList title="识别">
+    <GroupList title={text("识别", "Recognition")}>
       <VoiceInputServiceRows {...serviceRows} />
       {serviceRow}
       {!hideLanguage && (
         <TextInputRow
-          title="识别语言"
+          title={text("识别语言", "Recognition language")}
           description={
-            systemVoice ? "选择明确的语言代码，例如 zh-CN、en-US；可用语言由系统决定" : undefined
+            systemVoice
+              ? text(
+                  "选择明确的语言代码，例如 zh-CN、en-US；可用语言由系统决定",
+                  "Enter a language code such as zh-CN or en-US. Available languages depend on your system.",
+                )
+              : undefined
           }
-          label="识别语言"
+          label={text("识别语言", "Recognition language")}
           maxLength={64}
           list="settings-voice-language-options"
           value={language}

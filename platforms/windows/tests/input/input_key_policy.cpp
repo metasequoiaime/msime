@@ -4,6 +4,15 @@
 int main() {
   using msime::windows::should_learn_entered_english_word;
   using msime::windows::normalize_numpad_digit_key;
+  using msime::windows::is_numpad_digit_key;
+  using msime::windows::is_numpad_digit_character;
+  assert(is_numpad_digit_key(0x60));
+  assert(is_numpad_digit_key(0x69));
+  assert(!is_numpad_digit_key('9'));
+  assert(is_numpad_digit_character(0x60, '0'));
+  assert(is_numpad_digit_character(0x69, '9'));
+  assert(!is_numpad_digit_character(0x68, 0));
+  assert(!is_numpad_digit_character('9', '9'));
   using msime::windows::is_backend_independent_reset_key;
   assert(normalize_numpad_digit_key(0x60) == '0');
   assert(normalize_numpad_digit_key(0x69) == '9');

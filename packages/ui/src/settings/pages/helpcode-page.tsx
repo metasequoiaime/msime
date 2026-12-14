@@ -6,6 +6,7 @@ import { ActionRow } from "../action-row";
 import { SwitchRow } from "../switch-row";
 import { pluginPreferences } from "../plugin-preferences";
 import { SettingsPageFieldset } from "../settings-page-fieldset";
+import { useSettingsText } from "../settings-language";
 
 import {
   defaultHelpcode,
@@ -38,6 +39,16 @@ const packKeys = {
   quanpin_helpcode: "helpcode_pack_quanpin",
   shuangpin_helpcode: "helpcode_pack_shuangpin",
 } as const;
+
+const englishSchemaNames: Partial<Record<HelpcodeSchema, string>> = {
+  lantian: "Lantian Xiaoyudian",
+  ziranma: "Ziranma",
+  shouyou2_0: "Shouyou 2.0",
+  shouyouplus: "Shouyou Plus",
+  xiaohe: "Xiaohe",
+  jiajia: "Jiajia",
+  wubi86: "Wubi 86",
+};
 
 function customSchemaLabel(schema: CustomHelpcodeSchema): string {
   if (schema.name && schema.name_en && schema.name !== schema.name_en) {
@@ -73,19 +84,19 @@ export function HelpcodeSettingsPage({
   hidden = false,
   ...group
 }: HelpcodeSettingsPageProps) {
+  const text = useSettingsText();
   return (
-    <SettingsPageFieldset disabled={disabled} hidden={hidden} ariaLabel="辅助码">
+    <SettingsPageFieldset
+      disabled={disabled}
+      hidden={hidden}
+      ariaLabel={text("辅助码", "Auxiliary Codes")}
+    >
       <HelpcodeSettingsGroup {...group} />
     </SettingsPageFieldset>
   );
 }
 
 export type HelpcodeSettingsGroupProps = Omit<HelpcodeSettingsPageProps, "disabled" | "hidden">;
-
-const families = [
-  ["quanpin_helpcode", "全拼"],
-  ["shuangpin_helpcode", "双拼"],
-] as const;
 
 /** 桌面和触屏宿主共用的「辅助码」组，放在输入页的进阶区（旧的 `helpcode` 路由会打开输入页）。 */
 export function HelpcodeSettingsGroup({
@@ -102,12 +113,27 @@ export function HelpcodeSettingsGroup({
   importStatus,
   onChange,
 }: HelpcodeSettingsGroupProps) {
+  const text = useSettingsText();
+  const familyLabels = {
+    quanpin_helpcode: text("全拼", "Full Pinyin"),
+    shuangpin_helpcode: text("双拼", "Double Pinyin"),
+  };
+  const families = [
+    ["quanpin_helpcode", familyLabels.quanpin_helpcode],
+    ["shuangpin_helpcode", familyLabels.shuangpin_helpcode],
+  ] as const;
+  const groupTitle = text("辅助码", "Auxiliary Codes");
+  const schemaTitle = (label: string) =>
+    text(`${label}辅助码方案`, `${label} auxiliary code scheme`);
   const plugins = pluginPreferences(draft);
   const schemaOptions = [
-    ...helpcodeSchemaOptions,
+    ...helpcodeSchemaOptions.map(([schema, label]): readonly [HelpcodeSchema, string] => [
+      schema,
+      text(label, englishSchemaNames[schema] ?? label),
+    ]),
     ...customSchemas.map((schema): readonly [HelpcodeSchema, string] => [
       schema.schema,
-      customSchemaLabel(schema),
+      text(customSchemaLabel(schema), schema.name_en || customSchemaLabel(schema)),
     ]),
   ];
   const currentOf = (key: HelpcodeKey) =>
@@ -120,7 +146,7 @@ export function HelpcodeSettingsGroup({
     const current = currentOf(key);
     return (
       <SwitchRow
-        title={`${label}辅助码`}
+        title={text(`${label}辅助码`, `${label} auxiliary codes`)}
         checked={current.enabled}
         onChange={(enabled) => onChange({ [key]: { ...current, enabled } })}
       />
@@ -135,18 +161,23 @@ export function HelpcodeSettingsGroup({
     const packOptions = packs
       .map((pack): readonly [string, string] => [
         `${PACK_PREFIX}${pack.id}`,
-        `${pack.name}（插件）`,
+        text(`${pack.name}（插件）`, `${pack.name} (plugin)`),
       ])
       .concat(
         selectedPack && !packs.some((pack) => pack.id === selectedPack)
-          ? [[`${PACK_PREFIX}${selectedPack}`, `${selectedPack}（插件，未找到）`] as const]
+          ? [
+              [
+                `${PACK_PREFIX}${selectedPack}`,
+                text(`${selectedPack}（插件，未找到）`, `${selectedPack} (plugin unavailable)`),
+              ] as const,
+            ]
           : [],
       );
     return (
       <SelectRow
         title={title}
         description={description}
-        aria-label={title === `${label}辅助码方案` ? undefined : `${label}辅助码方案`}
+        aria-label={title === schemaTitle(label) ? undefined : schemaTitle(label)}
         disabled={!current.enabled}
         value={selectedPack ? `${PACK_PREFIX}${selectedPack}` : current.schema}
         onChange={(event) => {
@@ -188,8 +219,11 @@ export function HelpcodeSettingsGroup({
     const current = currentOf(key);
     return (
       <SelectRow
-        title={`${label}辅助码触发键`}
-        description="组字末尾按所选标点，再输入一到两个辅助码字母。Shift 加字母仍可使用；微软双拼的分号优先补全韵母。"
+        title={text(`${label}辅助码触发键`, `${label} auxiliary code trigger`)}
+        description={text(
+          "组字末尾按所选标点，再输入一到两个辅助码字母。Shift 加字母仍可使用；微软双拼的分号优先补全韵母。",
+          "Press the selected punctuation key at the end of a composition, then type one or two code letters. Shift plus a letter also works. In Microsoft Double Pinyin, the semicolon completes the final first.",
+        )}
         disabled={!current.enabled}
         value={current.trigger_key ?? ""}
         onChange={(event) =>
@@ -201,7 +235,7 @@ export function HelpcodeSettingsGroup({
           })
         }
       >
-        <option value="">Shift + 字母</option>
+        <option value="">{text("Shift + 字母", "Shift + letter")}</option>
         {[";", "/", "\\", "`", "="].map((key) => (
           <option key={key} value={key}>
             {key}
@@ -214,25 +248,28 @@ export function HelpcodeSettingsGroup({
   const importRow = (key: HelpcodeKey, label: string) =>
     onImport && (
       <ActionRow
-        title="导入辅助码表"
-        description="UTF-8 文本，最大 1 MiB，每行「字=码」，码为一到两个小写字母。"
-        label={importBusy ? "导入中…" : "导入…"}
-        ariaLabel={`导入${label}辅助码表`}
+        title={text("导入辅助码表", "Import auxiliary code table")}
+        description={text(
+          "UTF-8 文本，最大 1 MiB，每行「字=码」，码为一到两个小写字母。",
+          "Use a UTF-8 text file up to 1 MiB. Put one character=code entry on each line, with one or two lowercase letters per code.",
+        )}
+        label={importBusy ? text("导入中…", "Importing…") : text("导入…", "Import…")}
+        ariaLabel={text(`导入${label}辅助码表`, `Import ${label} auxiliary code table`)}
         ariaBusy={importBusy}
         disabled={importBusy}
         action={() => onImport(key)}
       />
     );
   const importNote = importStatus && (
-    <SettingsGroupNote>
-      <span role="status">{importStatus}</span>
-    </SettingsGroupNote>
+    <SettingsGroupNote role="status">{importStatus}</SettingsGroupNote>
   );
 
   const displayRow = (key: HelpcodeKey, label: string) => {
     const current = currentOf(key);
-    // Named after its own scheme, the way the reference window names these: both rows are on the page at once, so one shared wording left two switches with the same accessible name and nothing to tell a screen reader -- or a test -- which one it had.
-    const display = mobile ? `在候选栏中显示${label}辅助码` : `在候选窗口中显示${label}辅助码`;
+    // 两族选项可以同时出现，开关的可访问名称需要说明它控制哪一种。
+    const display = mobile
+      ? text(`在候选栏中显示${label}辅助码`, `Show ${label} codes in the candidate bar`)
+      : text(`在候选窗口中显示${label}辅助码`, `Show ${label} codes in the candidate window`);
     return (
       <SwitchRow
         title={display}
@@ -248,8 +285,11 @@ export function HelpcodeSettingsGroup({
     const current = currentOf(key);
     return (
       <SwitchRow
-        title={`${label}一码严格筛选`}
-        description="关闭时一码只把匹配项前移；打开后排除辅助码不匹配的候选。两码本来就是严格筛选。"
+        title={text(`${label}一码严格筛选`, `${label} strict filtering with one letter`)}
+        description={text(
+          "关闭时一码只把匹配项前移；打开后排除辅助码不匹配的候选。两码本来就是严格筛选。",
+          "With this off, one letter moves matches to the front. With it on, one letter filters out other candidates. Two letters always filter.",
+        )}
         disabled={!current.enabled}
         checked={current.strict_filter}
         onChange={(strict_filter) => onChange({ [key]: { ...current, strict_filter } })}
@@ -273,86 +313,128 @@ export function HelpcodeSettingsGroup({
       <Fragment>
         {showManualTab && (
           <SwitchRow
-            title={`${label}手动辅助码（Tab）`}
-            description="按 Tab 后才输入辅助码；关闭后恢复其它触发设置"
+            title={text(`${label}手动辅助码（Tab）`, `${label} manual auxiliary codes (Tab)`)}
+            description={text(
+              "按 Tab 后才输入辅助码；关闭后恢复其它触发设置",
+              "Press Tab before entering a code. Turning this off restores the other triggers.",
+            )}
             disabled={!current.enabled}
             checked={modes.manual_tab}
             onChange={(manual_tab) => setModes({ manual_tab })}
           />
         )}
         <SwitchRow
-          title={`${label}末尾直接辅助码`}
-          description="完整音节后直接接辅助码；打开时末尾间接触发不生效"
+          title={text(`${label}末尾直接辅助码`, `${label} direct codes at the end`)}
+          description={text(
+            "完整音节后直接接辅助码；打开时末尾间接触发不生效",
+            "Type the code immediately after a full syllable. This disables the indirect triggers at the end.",
+          )}
           disabled={disabled}
           checked={modes.direct}
           onChange={(direct) => setModes({ direct })}
         />
         <SwitchRow
-          title={`${label}末尾间接触发（分号）`}
-          description="完整音节后按分号，再输入一到两个辅助码字母；微软双拼的分号优先补全韵母"
+          title={text(`${label}末尾间接触发（分号）`, `${label} end trigger (semicolon)`)}
+          description={text(
+            "完整音节后按分号，再输入一到两个辅助码字母；微软双拼的分号优先补全韵母",
+            "Press the semicolon after a full syllable, then type one or two code letters. In Microsoft Double Pinyin, the semicolon completes the final first.",
+          )}
           disabled={endTriggerDisabled}
           checked={modes.trigger_semicolon}
           onChange={(trigger_semicolon) => setModes({ trigger_semicolon })}
         />
         <SwitchRow
-          title={`${label}末尾间接触发（反引号）`}
-          description="完整音节后按反引号，再输入一到两个辅助码字母"
+          title={text(`${label}末尾间接触发（反引号）`, `${label} end trigger (backtick)`)}
+          description={text(
+            "完整音节后按反引号，再输入一到两个辅助码字母",
+            "Press the backtick after a full syllable, then type one or two code letters.",
+          )}
           disabled={endTriggerDisabled}
           checked={modes.trigger_backtick}
           onChange={(trigger_backtick) => setModes({ trigger_backtick })}
         />
         <SwitchRow
-          title={`${label}末尾间接触发（大写字母）`}
-          description="完整音节后输入大写字母作为辅助码"
+          title={text(
+            `${label}末尾间接触发（大写字母）`,
+            `${label} end trigger (uppercase letter)`,
+          )}
+          description={text(
+            "完整音节后输入大写字母作为辅助码",
+            "Type an uppercase letter as the code after a full syllable.",
+          )}
           disabled={endTriggerDisabled}
           checked={modes.trigger_uppercase}
           onChange={(trigger_uppercase) => setModes({ trigger_uppercase })}
         />
         <SwitchRow
-          title={`${label}句中间接辅助码`}
-          description="触发键把它前面的音节标上辅助码，约束带进整句，后面还能接着打"
+          title={text(`${label}句中间接辅助码`, `${label} mid-sentence codes with a trigger`)}
+          description={text(
+            "触发键把它前面的音节标上辅助码，约束带进整句，后面还能接着打",
+            "Use a trigger to add a code to the preceding syllable, then keep typing the sentence.",
+          )}
           disabled={disabled}
           checked={modes.mid_sentence}
           onChange={(mid_sentence) => setModes({ mid_sentence })}
         />
         <SwitchRow
-          title={`${label}句中触发键（反引号）`}
-          description="用反引号在句中标记辅助码"
+          title={text(`${label}句中触发键（反引号）`, `${label} mid-sentence trigger (backtick)`)}
+          description={text(
+            "用反引号在句中标记辅助码",
+            "Use the backtick to enter a code within a sentence.",
+          )}
           disabled={disabled || !modes.mid_sentence}
           checked={modes.mid_sentence_backtick}
           onChange={(mid_sentence_backtick) => setModes({ mid_sentence_backtick })}
         />
         <SwitchRow
-          title={`${label}句中触发键（分号）`}
-          description="用分号在句中标记辅助码；微软双拼的分号优先补全韵母"
+          title={text(`${label}句中触发键（分号）`, `${label} mid-sentence trigger (semicolon)`)}
+          description={text(
+            "用分号在句中标记辅助码；微软双拼的分号优先补全韵母",
+            "Use the semicolon to enter a code within a sentence. In Microsoft Double Pinyin, the semicolon completes the final first.",
+          )}
           disabled={disabled || !modes.mid_sentence}
           checked={modes.mid_sentence_semicolon}
           onChange={(mid_sentence_semicolon) => setModes({ mid_sentence_semicolon })}
         />
         <SwitchRow
-          title={`${label}句中触发键（大写字母）`}
-          description="完整音节后输入大写字母在句中标记辅助码"
+          title={text(
+            `${label}句中触发键（大写字母）`,
+            `${label} mid-sentence trigger (uppercase letter)`,
+          )}
+          description={text(
+            "完整音节后输入大写字母在句中标记辅助码",
+            "Type an uppercase letter after a full syllable to enter a code within a sentence.",
+          )}
           disabled={disabled || !modes.mid_sentence}
           checked={modes.mid_sentence_uppercase}
           onChange={(mid_sentence_uppercase) => setModes({ mid_sentence_uppercase })}
         />
         <SwitchRow
-          title={`${label}逐音节直接辅助码`}
-          description="不要引导键，逐音节接辅码；三码自动识别，四码单独敲时直接定字"
+          title={text(`${label}逐音节直接辅助码`, `${label} direct codes after each syllable`)}
+          description={text(
+            "不要引导键，逐音节接辅码；三码自动识别，四码单独敲时直接定字",
+            "Type the code after each syllable without a trigger. The IME recognizes three keys automatically and selects a character when you type four keys on their own.",
+          )}
           disabled={disabled}
           checked={modes.direct_helpcode}
           onChange={(direct_helpcode) => setModes({ direct_helpcode })}
         />
         <SwitchRow
-          title={`${label}逐音节直接（/ 结束）`}
-          description="用 / 结束一位或两位辅码"
+          title={text(`${label}逐音节直接（/ 结束）`, `${label} direct codes (end with /)`)}
+          description={text("用 / 结束一位或两位辅码", "Type / to end a one- or two-letter code.")}
           disabled={disabled || !modes.direct_helpcode}
           checked={modes.direct_helpcode_slash}
           onChange={(direct_helpcode_slash) => setModes({ direct_helpcode_slash })}
         />
         <SwitchRow
-          title={`${label}逐音节直接（第二码大写结束）`}
-          description="第二位辅码敲大写来结束一段"
+          title={text(
+            `${label}逐音节直接（第二码大写结束）`,
+            `${label} direct codes (uppercase second letter)`,
+          )}
+          description={text(
+            "第二位辅码敲大写来结束一段",
+            "Capitalize the second code letter to end the code.",
+          )}
           disabled={disabled || !modes.direct_helpcode}
           checked={modes.direct_helpcode_uppercase}
           onChange={(direct_helpcode_uppercase) => setModes({ direct_helpcode_uppercase })}
@@ -363,18 +445,20 @@ export function HelpcodeSettingsGroup({
 
   const shiftNote = showShiftEntry && (
     <SettingsGroupNote>
-      全拼或双拼组字时，按 Shift
-      再输入的字母作为辅助码交给输入引擎，用于缩小候选。五笔、日语、韩语、粤拼、注音、笔画、越南语、藏文和快捷模式不使用辅助码。
+      {text(
+        "全拼或双拼组字时，按 Shift 再输入的字母作为辅助码交给输入引擎，用于缩小候选。五笔、日语、韩语、粤拼、注音、笔画、越南语、藏文和快捷模式不使用辅助码。",
+        "While composing in Full Pinyin or Double Pinyin, press Shift and type a letter to narrow candidates with an auxiliary code. Auxiliary codes are unavailable in Wubi, Japanese, Korean, Cantonese Pinyin, Zhuyin, Stroke, Vietnamese, Tibetan, and shortcut modes.",
+      )}
     </SettingsGroupNote>
   );
 
   if (activeFamily && !mobile) {
-    const activeLabel = activeFamily === "shuangpin_helpcode" ? "双拼" : "全拼";
+    const activeLabel = familyLabels[activeFamily];
     return (
-      <GroupList title="辅助码">
+      <GroupList title={groupTitle}>
         {shiftNote}
         {enabledRow(activeFamily, activeLabel)}
-        {schemaRow(activeFamily, activeLabel, `${activeLabel}辅助码方案`)}
+        {schemaRow(activeFamily, activeLabel, schemaTitle(activeLabel))}
         {importRow(activeFamily, activeLabel)}
         {importNote}
         {triggerRow(activeFamily, activeLabel)}
@@ -387,7 +471,7 @@ export function HelpcodeSettingsGroup({
             .map(([key, label]) => (
               <Fragment key={key}>
                 {enabledRow(key, label)}
-                {schemaRow(key, label, `${label}辅助码方案`)}
+                {schemaRow(key, label, schemaTitle(label))}
                 {importRow(key, label)}
                 {triggerRow(key, label)}
                 {displayRow(key, label)}
@@ -400,10 +484,10 @@ export function HelpcodeSettingsGroup({
   }
 
   if (activeFamily) {
-    const activeLabel = activeFamily === "shuangpin_helpcode" ? "双拼" : "全拼";
+    const activeLabel = familyLabels[activeFamily];
     return (
-      <GroupList title="辅助码">
-        {schemaRow(activeFamily, activeLabel, "辅助码方案", activeLabel)}
+      <GroupList title={groupTitle}>
+        {schemaRow(activeFamily, activeLabel, text("辅助码方案", "Code scheme"), activeLabel)}
         {importRow(activeFamily, activeLabel)}
         {importNote}
         <MoreOptions>
@@ -411,7 +495,7 @@ export function HelpcodeSettingsGroup({
           {families.map(([key, label]) => (
             <Fragment key={key}>
               {enabledRow(key, label)}
-              {key !== activeFamily && schemaRow(key, label, `${label}辅助码方案`)}
+              {key !== activeFamily && schemaRow(key, label, schemaTitle(label))}
               {triggerRow(key, label)}
               {displayRow(key, label)}
               {strictFilterRow(key, label)}
@@ -424,14 +508,14 @@ export function HelpcodeSettingsGroup({
   }
 
   return (
-    <GroupList title="辅助码">
+    <GroupList title={groupTitle}>
       {shiftNote}
       {importNote}
       {/* 全拼在前，和输入方案选择器「全拼、双拼」的顺序一致。 */}
       {families.map(([key, label]) => (
         <Fragment key={key}>
           {enabledRow(key, label)}
-          {schemaRow(key, label, `${label}辅助码方案`)}
+          {schemaRow(key, label, schemaTitle(label))}
           {importRow(key, label)}
           {triggerRow(key, label)}
           {displayRow(key, label)}

@@ -263,6 +263,88 @@ void local_mode_trigger_tests(const std::string &options) {
   session.deactivate(epoch);
 }
 
+// 大写锁定时使用英文标点（#11789）：通过真实的 ServerSession::set_caps_lock -> msime_client_set_caps_lock
+// 验证空闲标点改道 ASCII、组字中与固定中文标点保持中文、关闭大写锁定后恢复中文标点。
+void caps_lock_punctuation_tests(const std::string &options) {
+  using namespace msime::windows;
+  auto document = Json::parse(options);
+  auto &preferences = document["preferences"];
+  preferences["chinese_punctuation"] = true;
+  preferences["caps_lock_ascii_punctuation"] = true;
+  preferences["punctuation_lock"] = "follow";
+  preferences["local_modes"]["command"] = true;
+  ServerSession session(44, document.dump());
+  const uint64_t epoch = 1;
+  session.activate(epoch);
+  uint64_t request = 1;
+  auto make_packet = [&](uint32_t keycode, wchar_t ch, uint32_t modifiers = 0) {
+    FanyImeNamedpipeData packet{};
+    packet.event_type = FanyImePipeEventType::KeyEvent;
+    packet.client_id = 44;
+    packet.request_id = request++;
+    packet.keycode = keycode;
+    packet.wch = static_cast<FanyImeWireChar>(ch);
+    packet.modifiers_down = modifiers;
+    return packet;
+  };
+
+  // 大写锁定关闭时，空闲标点仍按中文标点输出。
+  {
+    const auto reply = session.punctuation(make_packet(0xBD, L'_', 1), epoch);
+    require(reply.transition.at("handled").get<bool>() &&
+                reply.transition.at("commit") == "——",
+            "大写锁定关闭时，空闲下划线应仍出中文破折号");
+  }
+  // 大写锁定打开且开关打开时，空闲标点改走 ASCII（handled: false），不触发命令模式。
+  session.set_caps_lock(true);
+  {
+    const auto reply = session.punctuation(make_packet(0xBD, L'_', 1), epoch);
+    require(!reply.transition.at("handled").get<bool>() &&
+                reply.transition.at("commit").is_null(),
+            "大写锁定开启时，空闲下划线应交回宿主输出 ASCII");
+  }
+  {
+    const auto reply = session.key(make_packet(0xBF, L'/', 0), epoch);
+    require(!reply.transition.at("handled").get<bool>() &&
+                session.view().at("local_mode") == "none",
+            "大写锁定开启时，空闲斜杠不应打开命令模式");
+  }
+  // 组字中的标点不受大写锁定影响，仍由引擎按中文标点提交。
+  {
+    const auto typed = session.key(make_packet('A', L'a', 0), epoch);
+    require(typed.transition.at("handled").get<bool>() &&
+                !session.view().at("editing_text").get<std::string>().empty(),
+            "组字前应成功进入组字态");
+    const auto reply = session.punctuation(make_packet(0xBE, L'.', 0), epoch);
+    const auto commit = reply.transition.at("commit");
+    require(reply.transition.at("handled").get<bool>() && commit.is_string() &&
+                commit.get<std::string>().find("。") != std::string::npos,
+            "组字中按句点应仍按中文标点输出");
+  }
+  // 标点锁定为「始终中文标点」时，大写锁定开启仍输出中文标点。
+  {
+    auto locked = preferences;
+    locked["punctuation_lock"] = "chinese";
+    session.update_preferences(
+        epoch, Json{{"format_version", 1}, {"revision", 2}, {"preferences", locked}}.dump());
+    const auto reply = session.punctuation(make_packet(0xBD, L'_', 1), epoch);
+    require(reply.transition.at("handled").get<bool>() &&
+                reply.transition.at("commit") == "——",
+            "固定中文标点模式下，大写锁定不应改成英文标点");
+    session.update_preferences(
+        epoch, Json{{"format_version", 1}, {"revision", 3}, {"preferences", preferences}}.dump());
+  }
+  // 关闭大写锁定后恢复中文标点。
+  session.set_caps_lock(false);
+  {
+    const auto reply = session.punctuation(make_packet(0xBD, L'_', 1), epoch);
+    require(reply.transition.at("handled").get<bool>() &&
+                reply.transition.at("commit") == "——",
+            "关闭大写锁定后应恢复中文标点");
+  }
+  session.deactivate(epoch);
+}
+
 #ifdef _WIN32
 int wmain(int argc, wchar_t **argv) {
 #else
@@ -307,6 +389,7 @@ int main(int argc, char **argv) {
 #endif
     if (local_modes_only) {
       local_mode_trigger_tests(options.dump());
+      caps_lock_punctuation_tests(options.dump());
       std::cout << "Windows Server boundary: local-mode routing passed\n";
       return 0;
     }
@@ -484,6 +567,12 @@ int main(int argc, char **argv) {
                   focused.view().at("editing_text").get<std::string>().empty(),
               "A late hide after ordinary input preserved the composition");
       packet.request_id = 6;
+      // 上一步已取消组字。先用同一个键重新开始，再测试方向键布防。
+      require(focused.key(first.pending, packet, ReplyPath::Composition) &&
+                  focused.confirm(first.pending, packet.request_id) &&
+                  !focused.view().at("editing_text").get<std::string>().empty(),
+              "Candidate hide fixture could not start another composition");
+      packet.request_id = 7;
       packet.keycode = 0x26;
       packet.wch = 0;
       packet.modifiers_down = 0;
@@ -982,8 +1071,14 @@ int main(int argc, char **argv) {
               require(state.quiesce_dictionaries() == 0,
                       "New connection reacquired a dictionary session");
               state.publish_preferences(latest_snapshot);
+              // 即使没有收到恢复请求，到期仍给原连接重建会话。
+              state.resume_expired_dictionary_maintenance(
+                  std::chrono::steady_clock::now() + std::chrono::seconds(30));
+              require(!state.quiesced(), "Dictionary maintenance did not expire");
+              require(state.quiesce_dictionaries() == 2,
+                      "Maintenance expiry did not rebuild the sessions");
               require(state.resume_dictionaries() == 2,
-                      "Maintenance did not rebuild the session");
+                      "Explicit resume did not rebuild the sessions");
               require(state.resume_dictionaries() == 0,
                       "Repeated resume rebuilt existing sessions");
             });
@@ -1786,6 +1881,7 @@ int main(int argc, char **argv) {
               "Final reply retained stale prefix");
     }
     local_mode_trigger_tests(options.dump());
+    caps_lock_punctuation_tests(options.dump());
     if (argc == 2)
       local_mode_tests(options.dump());
     std::cout << "Windows Server boundary: shared session, routing and input "
