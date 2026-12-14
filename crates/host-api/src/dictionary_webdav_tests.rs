@@ -78,6 +78,47 @@ fn the_engine_dictionary_reads_my_words_and_writes_bounded_batches() {
     assert_eq!(local.words().unwrap().len(), 3);
 }
 
+#[test]
+fn a_download_keeps_the_weight_of_a_word_added_after_reading_local_words() {
+    let root = tempfile::tempdir().unwrap();
+    let options = host_options_with_main_dictionary(root.path());
+    rusqlite::Connection::open(root.path().join("dictionaries/msime-pinyin.db"))
+        .unwrap()
+        .execute("INSERT INTO tbl_2_n VALUES ('ni''hao','nh','拟好',200)", [])
+        .unwrap();
+    let engine = engine(&options);
+    let mut local = EngineDictionary::new(&engine, false);
+    assert!(local.words().unwrap().is_empty());
+
+    // 远端词条到达之前，本地设置页已加了同一个个人词条。
+    seed(&options, &[("pinyin", "ni'hao", "你好")]);
+    let existing = WordKey::new(WordKind::Pinyin, "ni'hao", "你好").unwrap();
+    let missing = WordKey::new(WordKind::Pinyin, "ni'men", "你们").unwrap();
+    let bundled = WordKey::new(WordKind::Pinyin, "ni'hao", "拟好").unwrap();
+    let incoming = [
+        change(existing.clone(), true, "1"),
+        change(missing.clone(), true, "2"),
+        change(bundled.clone(), true, "3"),
+    ];
+    assert_eq!(
+        local.apply(&incoming).unwrap(),
+        vec![LocalOutcome::Applied; 3]
+    );
+    assert_eq!(
+        local.apply(&incoming).unwrap(),
+        vec![LocalOutcome::Applied; 3]
+    );
+    local.release();
+
+    assert_eq!(
+        local.words().unwrap(),
+        BTreeSet::from([existing.clone(), missing.clone(), bundled.clone()])
+    );
+    assert_eq!(local.weights[&existing], 100);
+    assert_eq!(local.weights[&missing], 100_000);
+    assert_eq!(local.weights[&bundled], 100_000);
+}
+
 /// 网盘上的格式没有粤语这个类别：WebDAV 同步既不读出本机的粤语词，收到了也不写进来；同一台设备上两份词库之间的交换照样带上它们。
 #[test]
 fn cantonese_words_stay_out_of_the_webdav_sync_but_not_out_of_the_mirror() {

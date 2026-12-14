@@ -49,6 +49,10 @@ final class ImeCompositionEditor {
         container.post(() -> container.setLayoutParams(params));
     }
 
+    View root() {
+        return container;
+    }
+
     void open() {
         if (!s.spellingEditorEnabled || !s.compositionEditable()) return;
         open = true;

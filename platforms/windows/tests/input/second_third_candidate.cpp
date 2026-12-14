@@ -158,6 +158,20 @@ void route_tests(const std::filesystem::path &root) {
     require(dates.editing().empty(), "'\\'' left the composition open");
   }
 
+  // 左右 Shift 的位次请求与分号/单引号开关独立，空页不传入字符，也不切换模式。
+  {
+    Fixture dates(serialized, false);
+    auto current = dates.open_dates();
+    auto chosen = dates.press(FanyImeProtocol::ShiftSelectSecondCandidate, 0);
+    require(chosen && chosen->committed_text == current[1], "Left Shift did not select the second row");
+    current = dates.open_dates();
+    chosen = dates.press(FanyImeProtocol::ShiftSelectThirdCandidate, 0);
+    require(chosen && chosen->committed_text == current[2], "Right Shift did not select the third row");
+    const auto empty = dates.press(FanyImeProtocol::ShiftSelectThirdCandidate, 0);
+    require(empty && empty->encoded && !empty->committed_text && dates.editing().empty(),
+            "An empty late Shift request changed the composition");
+  }
+
   // 关着时 ';' 不选第二行。
   {
     Fixture dates(serialized, false);

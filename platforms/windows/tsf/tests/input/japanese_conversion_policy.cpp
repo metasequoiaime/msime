@@ -1,3 +1,4 @@
+#include "../../CandidateNumberDispatch.h"
 #include "../../Global/JapaneseConversionPolicy.h"
 #include <cstdio>
 #include <cstdlib>
@@ -23,6 +24,22 @@ int main() {
     check(!JapaneseSpaceReplyKeepsComposition(FanyImeReplyType::OutofRange, true), "out of range is not a conversion");
     check(!JapaneseSpaceReplyKeepsComposition(FanyImeReplyType::UiLessComposition, true), "UILess composition is not a conversion");
     check(!JapaneseSpaceReplyKeepsComposition(FanyImeReplyType::NavigationIgnored, false), "other schemes keep their rule");
+
+    // 只有日语空格的导航回执才开始转换；非空格选词键（如 Shift 选词或数字键）收到 NavigationIgnored 仅保留组字。
+    using msime::tsf::CandidateFinalizeNoOp;
+    using msime::tsf::ClassifyCandidateFinalizeNoOp;
+    check(ClassifyCandidateFinalizeNoOp(FanyImeReplyType::NavigationIgnored, true,
+                                        JapaneseSpaceReplyKeepsComposition(FanyImeReplyType::NavigationIgnored, true)) ==
+              CandidateFinalizeNoOp::StartJapaneseConversion,
+          "Japanese Space NavigationIgnored starts conversion");
+    check(ClassifyCandidateFinalizeNoOp(FanyImeReplyType::NavigationIgnored, false,
+                                        JapaneseSpaceReplyKeepsComposition(FanyImeReplyType::NavigationIgnored, true)) ==
+              CandidateFinalizeNoOp::KeepComposition,
+          "Japanese non-Space NavigationIgnored keeps composition without starting conversion");
+    check(ClassifyCandidateFinalizeNoOp(FanyImeReplyType::NavigationIgnored, false,
+                                        JapaneseSpaceReplyKeepsComposition(FanyImeReplyType::NavigationIgnored, false)) ==
+              CandidateFinalizeNoOp::KeepComposition,
+          "non-Japanese NavigationIgnored keeps composition instead of falling through to commit");
 
     // 回车：同一段组字、同一段读音、裸回车时上屏高亮候选，否则是假名。
     const JapaneseConversionMark mark{7, "nihon"};

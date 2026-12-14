@@ -1115,7 +1115,7 @@ HRESULT CMetasequoiaIME::_HandleCancelVoiceComposition(TfEditCookie ec, _In_ ITf
 //----------------------------------------------------------------------------
 
 HRESULT CMetasequoiaIME::_HandleCompositionInput(TfEditCookie ec, _In_ ITfContext *pContext, WCHAR wch,
-                                                 uint64_t requestId, bool groupedPanelKey)
+                                                 uint64_t requestId, bool groupedPanelKey, UINT keycode)
 {
     HRESULT workerResult = S_OK;
     ITfRange *pRangeComposition = nullptr;
@@ -1209,7 +1209,7 @@ HRESULT CMetasequoiaIME::_HandleCompositionInput(TfEditCookie ec, _In_ ITfContex
         const bool shift = !groupedPanelKey && (GetKeyState(VK_SHIFT) & 0x8000) != 0;
         if (wch > 0x7f)
             workerResult = S_FALSE;
-        else if (!host->panel_character(static_cast<uint8_t>(wch), shift, groupedPanelKey, &raw, &error) ||
+        else if (!host->panel_character(static_cast<uint8_t>(wch), shift, groupedPanelKey, &raw, &error, keycode) ||
                  !msime::tsf::EngineSessionAdapter::parse_result(raw, &result, &error))
             workerResult = E_FAIL;
         else
@@ -2272,6 +2272,25 @@ std::wstring CMetasequoiaIME::_PrefetchPunctuationCommitText(UINT code, WCHAR wc
         // Numpad '.' keeps ASCII '.' in Chinese punctuation mode. It is checked after the highlighted-candidate commit, so with candidates open it ends the composition with the candidate followed by '.' instead of discarding the candidate.
         return L".";
     }
+    // 大写锁定时使用英文标点（#11789）：空闲态直接按 ASCII 标点预取，全角模式按共享宽度表展开，不推进中文标点表状态。
+    const bool capsLockAscii = Global::CapsLockAsciiPunctuationActive(
+        Global::CapsLockAsciiPunctuationEnabled.load(std::memory_order_relaxed),
+        Global::CapsLockEnabled.load(std::memory_order_relaxed),
+        Global::PunctuationLockMode.load(std::memory_order_relaxed),
+        !Global::DedicatedEnglish.active(GetTickCount64()) &&
+            msime::windows::scheme::HostSmartPunctuation(Global::InputModeScheme.load(std::memory_order_relaxed)),
+        _IsComposing() != FALSE || _candidateMode != CANDIDATE_NONE);
+    if (capsLockAscii && wch >= L' ' && wch <= L'~')
+    {
+        std::wstring literal(1, wch);
+        BOOL fullwidth = FALSE;
+        CCompartment(_pThreadMgr, _tfClientId, Global::MetasequoiaIMEGuidCompartmentDoubleSingleByte)
+            ._GetCompartmentBOOL(fullwidth);
+        if (fullwidth)
+            return FanyUtils::string_to_wstring(msime::windows::fullwidth_ascii_text(
+                FanyUtils::wstring_to_string(literal)));
+        return literal;
+    }
     if (CCompositionProcessorEngine::IsSmartAsciiPunctuationKey(wch) &&
         Global::SmartPunctuationEnabled.load(std::memory_order_relaxed))
     {
@@ -2324,9 +2343,18 @@ HRESULT CMetasequoiaIME::_HandleCompositionPunctuation(TfEditCookie ec, _In_ ITf
     const bool hasPendingPunctuationCommitText = !pendingPunctuationCommitText.empty();
     std::wstring punctuationStr;
     // 独立智能标点需要编辑器前文和后续手势状态，交给下方原有流程；组字中的标点仍由宿主会话处理。
-    const bool standaloneSmartPunctuation = !_IsComposing() && _candidateMode == CANDIDATE_NONE &&
+    // 大写锁定时使用英文标点（#11789）：空闲态直接输出字面 ASCII 标点，不落入中文标点表。
+    const bool idlePunctuation = !_IsComposing() && _candidateMode == CANDIDATE_NONE;
+    const bool capsLockAscii = Global::CapsLockAsciiPunctuationActive(
+        Global::CapsLockAsciiPunctuationEnabled.load(std::memory_order_relaxed),
+        Global::CapsLockEnabled.load(std::memory_order_relaxed),
+        Global::PunctuationLockMode.load(std::memory_order_relaxed),
+        !Global::DedicatedEnglish.active(GetTickCount64()) &&
+            msime::windows::scheme::HostSmartPunctuation(Global::InputModeScheme.load(std::memory_order_relaxed)),
+        !idlePunctuation);
+    const bool standaloneSmartPunctuation = idlePunctuation &&
                                             CCompositionProcessorEngine::IsSmartAsciiPunctuationKey(wch);
-    if (!hasPendingPunctuationCommitText && !standaloneSmartPunctuation)
+    if (!hasPendingPunctuationCommitText && !standaloneSmartPunctuation && !capsLockAscii)
     {
         if (auto *host = pCompositionProcessorEngine->GetHostEngineAdapter(); host && host->valid())
         {
@@ -2424,14 +2452,35 @@ HRESULT CMetasequoiaIME::_HandleCompositionPunctuation(TfEditCookie ec, _In_ ITf
     WCHAR smartPunctuationBeforeChar = 0;
     if (!hasPendingPunctuationCommitText && punctuationStr.empty() && code != VK_DECIMAL)
     {
-        // Pure punctuation (no candidate prefix): choose ASCII vs Chinese from
-        // the character immediately before the caret / composition.
-        const WCHAR preceding = _GetPrecedingCharForSmartPunctuation(ec, pContext);
-        smartPunctuationBeforeChar = preceding;
-        punctuationStr = _ResolveSmartPunctuation(wch, preceding);
+        if (capsLockAscii && wch >= L' ' && wch <= L'~')
+        {
+            // 大写锁定时使用英文标点：空闲态按字面 ASCII 输出，全角模式按共享宽度表展开，不落入中文标点表。
+            punctuationStr.assign(1, wch);
+            BOOL fullwidth = FALSE;
+            CCompartment(_pThreadMgr, _tfClientId, Global::MetasequoiaIMEGuidCompartmentDoubleSingleByte)
+                ._GetCompartmentBOOL(fullwidth);
+            if (fullwidth)
+                punctuationStr = FanyUtils::string_to_wstring(msime::windows::fullwidth_ascii_text(
+                    FanyUtils::wstring_to_string(punctuationStr)));
+            _ResetSmartPunctuationHistory();
+            if (!punctuationStr.empty())
+            {
+                _smartPunctuationShadowChar = punctuationStr.back();
+                _smartPunctuationShadowValid = true;
+            }
+        }
+        else
+        {
+            // Pure punctuation (no candidate prefix): choose ASCII vs Chinese from
+            // the character immediately before the caret / composition.
+            const WCHAR preceding = _GetPrecedingCharForSmartPunctuation(ec, pContext);
+            smartPunctuationBeforeChar = preceding;
+            punctuationStr = _ResolveSmartPunctuation(wch, preceding);
+        }
     }
 
-    const bool pairedPunctuationEnabled = Global::PairedPunctuationEnabled.load(std::memory_order_relaxed) &&
+    const bool pairedPunctuationEnabled = !capsLockAscii &&
+                                          Global::PairedPunctuationEnabled.load(std::memory_order_relaxed) &&
                                           !Global::IsPairedPunctuationExcludedProcess(Global::current_process_name);
     if (pairedPunctuationEnabled && !_IsComposing() && _candidateMode == CANDIDATE_NONE)
     {
