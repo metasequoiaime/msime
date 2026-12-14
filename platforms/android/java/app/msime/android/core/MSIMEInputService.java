@@ -11828,16 +11828,21 @@ public final class MSIMEInputService extends InputMethodService {
         return KeyboardAdjustPolicy.keysCollapsed(hardwareKeyboardMode, keyboardAdjustActive, hardwareKeysCollapsed());
     }
 
+    /** 26 键/韩文拆行分离或中文九键两侧分离此刻是否生效：用于停靠宽度调整，避免把两侧键区向中间挤压。 */
+    private boolean anySplitKeyboardDrawn() {
+        return splitKeyboardDrawn() || (imeFrame != null && imeFrame.splitNineKey() != null);
+    }
+
     /** 此刻哪几项生效（{@link KeyboardAdjustPolicy.Availability}）：调整期间实体键盘的候选条模式会临时展开键区，所以按候选条模式本身判断「收起键区」，与关上遮罩后的状态一致。 */
     private KeyboardAdjustPolicy.Availability keyboardAdjustAvailability() {
         return KeyboardAdjustPolicy.Availability.of(overlayDrawn(), keyboardAdjustKeysCollapsed(),
-            imeBottomBar.phoneLandscape(), ImeFrame.oneHanded(ImeFrame.effectiveOneHanded(this)), splitKeyboardDrawn());
+            imeBottomBar.phoneLandscape(), ImeFrame.oneHanded(ImeFrame.effectiveOneHanded(this)), anySplitKeyboardDrawn());
     }
 
     /** 宽度与水平位置此刻是否作用在停靠键盘上：条件同底部抬高（{@link KeyboardBottomBarPolicy#extraPaddingDp}），另外单手模式和分离式键盘时不生效。 */
     private boolean keyboardWidthApplies() {
         return !overlayDrawn() && !keyboardAdjustKeysCollapsed() && !imeBottomBar.phoneLandscape()
-            && !ImeFrame.oneHanded(ImeFrame.effectiveOneHanded(this)) && !splitKeyboardDrawn();
+            && !ImeFrame.oneHanded(ImeFrame.effectiveOneHanded(this)) && !anySplitKeyboardDrawn();
     }
 
     /** 键盘外框在可用宽度 {@code availablePx} 里两侧各空出多少像素：调整期间按预览，否则按本地设置；宽度不生效时两侧都是 0。由外框测量时调用。 */
