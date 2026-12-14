@@ -179,6 +179,8 @@ static CGPathRef MSIMECreateCandidateCornerPath(NSRect rect, std::array<double, 
 
 @interface MSIMECandidateButton : NSButton <MSIMECandidateSelectionFillHost>
 @property(nonatomic, copy) NSDictionary *candidateID;
+// 保留运行时发布的原始候选，组字装饰、标号、简繁转换与释义只用于绘制。
+@property(nonatomic, copy) NSDictionary *candidateSelection;
 @property(nonatomic, strong) NSFont *numberFont;
 @property(nonatomic) BOOL candidateHighlighted;
 @property(nonatomic) BOOL candidateFixed;
@@ -234,6 +236,11 @@ static CGPathRef MSIMECreateCandidateCornerPath(NSRect rect, std::array<double, 
 @implementation MSIMECandidateButton
 {
     NSTrackingArea *_candidateTrackingArea;
+}
+- (void)setCandidateSelection:(NSDictionary *)candidateSelection
+{
+    _candidateSelection = [candidateSelection copy];
+    self.candidateID = _candidateSelection[@"id"];
 }
 - (NSMenu *)menuForEvent:(NSEvent *)event
 {
