@@ -377,13 +377,55 @@ def request_capture_command(options, default_backend, default_device):
                            device or (default_device if not backend else None))
 
 
-def command(args, data=None, timeout=2, max_output=0):
+def command(args, data=None, timeout=2, max_output=0, stop=None):
     if timeout <= 0 or max_output < 0 or (data is not None and max_output):
         raise ValueError("invalid command bounds")
     if not max_output:
-        subprocess.run(args, input=data, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                       timeout=timeout, check=True)
-        return b""
+        if stop is None:
+            subprocess.run(args, input=data, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                           timeout=timeout, check=True)
+            return b""
+        if stop.is_set():
+            return b""
+        deadline = time.monotonic() + timeout
+        process = subprocess.Popen(
+            args,
+            stdin=subprocess.PIPE if data is not None else subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        payload = data
+        try:
+            while True:
+                if stop.is_set():
+                    return b""
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise subprocess.TimeoutExpired(args, timeout)
+                try:
+                    process.communicate(payload, timeout=min(0.05, remaining))
+                    break
+                except subprocess.TimeoutExpired:
+                    # communicate 在超时重试时保留未写完的输入，后续不再重复传入。
+                    payload = None
+            if stop.is_set():
+                return b""
+            if process.returncode != 0:
+                raise subprocess.CalledProcessError(process.returncode, args)
+            return b""
+        finally:
+            if process.poll() is None:
+                try:
+                    process.terminate()
+                except ProcessLookupError:
+                    pass
+                try:
+                    process.wait(timeout=0.2)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait()
+            if process.stdin is not None:
+                process.stdin.close()
     deadline = time.monotonic() + timeout
     process = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                stderr=subprocess.DEVNULL)
@@ -457,7 +499,7 @@ def host_library_path():
     return Path(__file__).resolve().parent / HOST_LIBRARY
 
 
-def cue(options, start):
+def cue(options, start, stop=None):
     if not options.get("sound_enabled", True) or not options.get("start_sound" if start else "end_sound", True):
         return
     players = (
@@ -467,16 +509,19 @@ def cue(options, start):
     )
     audio = None
     for args in players:
+        if stop is not None and stop.is_set():
+            return
         if not shutil.which(args[0]):
             continue
         if audio is None:
             audio = cue_audio(start)
         try:
-            command(args, audio, timeout=max(2, len(audio) / (RATE * 2) + 1))
+            command(args, audio, timeout=max(2, len(audio) / (RATE * 2) + 1), stop=stop)
             return
         except Exception:
-            # An installed client does not imply its audio service is usable.
-            # Try the next native backend; optional cues never abort recording.
+            if stop is not None and stop.is_set():
+                return
+            # 已安装的播放器不代表对应音频服务可用，继续尝试下一个原生后端；提示音失败不得中止录音。
             continue
 
 
@@ -786,7 +831,7 @@ class Session:
 
 
 def capture(session, connection, args, seconds, options, on_audio=None, on_tick=None, on_level=None,
-            max_bytes=MAX_AUDIO - 44):
+            on_started=None, max_bytes=MAX_AUDIO - 44):
     pcm = bytearray()
     recorded = 0
     pending_sample = b""
@@ -794,12 +839,36 @@ def capture(session, connection, args, seconds, options, on_audio=None, on_tick=
     process = None
     muted = []
     mute_watch = None
+    feedback = None
+    feedback_stop = threading.Event()
     level_energy = 0
     level_samples = 0
     last_level = time.monotonic()
 
-    def append(chunk):
-        nonlocal recorded, pending_sample, level_energy, level_samples, last_level
+    class FeedbackStop:
+        def is_set(self):
+            return session.stopped.is_set() or feedback_stop.is_set()
+
+    stop_signal = FeedbackStop()
+
+    def start_feedback():
+        nonlocal mute_watch
+        seen_streams = set()
+        journal = getattr(session, "mute_journal", None)
+        if journal is not None:
+            journal.recover()
+        if stop_signal.is_set():
+            return
+        mute_enabled = options.get("mute_system_audio", False)
+        mute_audio(mute_enabled, session, muted=muted, seen=seen_streams)
+        if not stop_signal.is_set():
+            # 在启动 AudioMuteWatch 前播放开始提示音，避免轮询把提示音自身静音并写入恢复日志。
+            cue(options, True, stop=stop_signal)
+        if mute_enabled and not stop_signal.is_set():
+            mute_watch = AudioMuteWatch(session, muted, seen_streams)
+
+    def append(chunk, *, report_start=False):
+        nonlocal recorded, pending_sample, level_energy, level_samples, last_level, feedback
         if session.cancelled.is_set():
             return
         # Pipe reads can split a 16-bit sample between chunks. Never forward
@@ -810,6 +879,13 @@ def capture(session, connection, args, seconds, options, on_audio=None, on_tick=
         chunk = chunk[:aligned]
         if not chunk:
             return
+        if report_start and recorded == 0 and not session.stopped.is_set():
+            if on_started:
+                on_started()
+            # 播放或枚举播放流阻塞时，仍需持续读取采集进程的 PCM。
+            worker = threading.Thread(target=start_feedback, daemon=True)
+            worker.start()
+            feedback = worker
         recorded += len(chunk)
         if on_level:
             # Match Windows AudioCallback's RMS floor and visual compression.
@@ -829,23 +905,12 @@ def capture(session, connection, args, seconds, options, on_audio=None, on_tick=
     try:
         if session.stopped.is_set():
             return b"", 0
-        cue(options, True)
-        if session.stopped.is_set():
-            return b"", 0
-        seen_streams = set()
-        if getattr(session, "mute_journal", None) is not None:
-            session.mute_journal.recover()
-        muted = mute_audio(options.get("mute_system_audio", False), session, seen=seen_streams)
-        if options.get("mute_system_audio", False) and not session.stopped.is_set():
-            mute_watch = AudioMuteWatch(session, muted, seen_streams)
-        if session.stopped.is_set():
-            return b"", 0
         process = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                                    stdin=subprocess.DEVNULL)
         os.set_blocking(process.stdout.fileno(), False)
-        deadline = time.monotonic() + seconds
+        deadline = None
         last_audio = time.monotonic()
-        while not session.stopped.is_set() and time.monotonic() < deadline:
+        while not session.stopped.is_set() and (deadline is None or time.monotonic() < deadline):
             if on_tick:
                 on_tick()
                 if session.stopped.is_set():
@@ -862,8 +927,12 @@ def capture(session, connection, args, seconds, options, on_audio=None, on_tick=
                 if chunk == b"":
                     raise ValueError("capture stopped unexpectedly")
                 if chunk:
-                    last_audio = time.monotonic()
-                    append(chunk)
+                    before = recorded
+                    append(chunk, report_start=True)
+                    if recorded != before:
+                        last_audio = time.monotonic()
+                        if before == 0:
+                            deadline = last_audio + seconds
                     if recorded >= limit:
                         break
             # Silence still produces PCM samples. No bytes means a stalled
@@ -912,6 +981,9 @@ def capture(session, connection, args, seconds, options, on_audio=None, on_tick=
             # Process cleanup must not prevent restoring streams we muted.
             try:
                 try:
+                    feedback_stop.set()
+                    if feedback:
+                        feedback.join()
                     if mute_watch:
                         mute_watch.stop()
                 finally:
@@ -920,7 +992,8 @@ def capture(session, connection, args, seconds, options, on_audio=None, on_tick=
                         session.mute_journal.recover()
             finally:
                 try:
-                    cue(options, False)
+                    if feedback:
+                        cue(options, False)
                 finally:
                     session.capture_done.set()
 
@@ -1100,14 +1173,14 @@ class Handler(socketserver.StreamRequestHandler):
                     if recognizer.done.is_set():
                         session.stopped.set()
 
-                if not session.stopped.is_set():
-                    self.status(query, generation, "recording")
                 events = query.get("events")
                 level_update = (lambda value: self.level(generation, value)) if (
                     query.get("stream") and isinstance(events, list) and "level" in events) else None
                 pcm, recorded = capture(session, self.request, capture_args, self.server.seconds, options,
                                         recognizer.feed if recognizer else None, tick if recognizer else None,
-                                        level_update, capture_byte_limit(asr["provider"]))
+                                        level_update,
+                                        lambda: self.status(query, generation, "recording"),
+                                        capture_byte_limit(asr["provider"]))
             finally:
                 # Also covers recognizer initialization failures before capture().
                 self.server.microphone.release()
