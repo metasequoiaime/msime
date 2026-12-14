@@ -63,13 +63,13 @@ class LocalProvider(unittest.TestCase):
             self.process.stderr.close()
         self.directory.cleanup()
 
-    def start(self, helper):
+    def start(self, helper, max_recording_seconds=2):
         # No --config file exists: on-device recognition must not need one. PATH holds only the fake recorder; cue players are optional.
         environment = {"PATH": str(self.bin), "LC_ALL": "C.UTF-8", "MSIME_VOICE_LOCAL_HELPER": str(helper),
                        "FAKE_HELPER_LOG": str(self.log), "FAKE_RECORDER_STARTED": str(self.recorder_started)}
         self.process = subprocess.Popen(
             [sys.executable, "-S", str(PROVIDER), str(self.socket), "--config", str(self.root / "voice-provider.json"),
-             "--capture", "pulse", "--max-recording-seconds", "2"],
+             "--capture", "pulse", "--max-recording-seconds", str(max_recording_seconds)],
             env=environment, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
         for _ in range(200):
             if self.process.poll() is not None:
@@ -171,6 +171,14 @@ wait({str(first_byte)!r})
 os.write(1, bytes(1))
 Path({str(first_byte_written)!r}).touch()
 wait({str(second_byte)!r})
+# 提示音释放前按实时速率持续输出 PCM，避免立刻打满录音上限提前结束会话。
+os.write(1, bytes(4096))
+while not Path({str(cue_release)!r}).exists():
+    time.sleep(0.02)
+    try:
+        os.write(1, bytes(640))
+    except BrokenPipeError:
+        raise SystemExit(0)
 os.execl({shutil.which("cat")!r}, "cat", "/dev/zero")
 """)
         player = self.bin / "paplay"
@@ -185,7 +193,7 @@ while not Path({str(cue_release)!r}).exists():
     time.sleep(0.01)
 """)
         player.chmod(0o755)
-        self.start(self.fake)
+        self.start(self.fake, max_recording_seconds=5)
         client, replies = self.voice(5, self.options(sound_enabled=True, end_sound=False))
         with client, replies:
             self.wait_for_file(self.recorder_started)
@@ -220,6 +228,21 @@ while not Path({str(cue_release)!r}).exists():
         state_file = self.root / "pactl-state.json"
         cue_active = self.root / "cue.active"
         state_file.write_text(json.dumps({"music_muted": False, "cue_muted": False}), encoding="utf-8")
+        # 按 16kHz 单声道 16 位 PCM 实时速率输出，避免 /dev/zero 在提示音启动前打满录音上限。
+        self.recorder.write_text(f"""#!{sys.executable}
+import os
+import time
+
+chunk = bytes(640)
+while True:
+    try:
+        os.write(1, chunk)
+    except BrokenPipeError:
+        break
+    time.sleep(0.02)
+""")
+        self.recorder.chmod(0o755)
+        owner_pid = os.getpid()
         pactl = self.bin / "pactl"
         pactl.write_text(f"""#!{sys.executable}
 import json
@@ -232,10 +255,12 @@ state = json.loads(state_path.read_text(encoding="utf-8"))
 args = sys.argv[1:]
 if args[:3] == ["--format=json", "list", "sink-inputs"]:
     streams = [{{"index": 7, "mute": state["music_muted"],
-                 "properties": {{"object.serial": 107, "application.name": "music"}}}}]
+                 "properties": {{"object.serial": 107, "application.name": "music",
+                                 "application.process.id": {str(owner_pid)!r}}}}}]
     if cue_active.exists():
         streams.append({{"index": 99, "mute": state["cue_muted"],
-                         "properties": {{"object.serial": 199, "application.name": "paplay"}}}})
+                         "properties": {{"object.serial": 199, "application.name": "paplay",
+                                         "application.process.id": {str(owner_pid)!r}}}}})
     print(json.dumps(streams))
 elif len(args) == 3 and args[0] == "set-sink-input-mute":
     idx = int(args[1])
@@ -258,12 +283,15 @@ Path({str(cue_active)!r}).touch()
 time.sleep(10)
 """)
         player.chmod(0o755)
-        self.start(self.fake)
+        self.start(self.fake, max_recording_seconds=10)
         client, replies = self.voice(
             6, self.options(sound_enabled=True, end_sound=False, mute_system_audio=True))
         with client, replies:
             self.assertEqual(self.read(replies), {"generation": 6, "type": "status", "phase": "recording", "ok": True})
             self.wait_for_file(cue_active)
+            mid_state = json.loads(state_file.read_text(encoding="utf-8"))
+            self.assertTrue(mid_state["music_muted"], "开始录音时应先静音已有播放流")
+            self.assertFalse(mid_state["cue_muted"], "开始提示音不得被静音")
             # 等待至少 0.3 秒 PCM 到达本地识别器，同时让提示音保持阻塞。
             deadline = time.monotonic() + 2
             while sum(r.get("bytes", 0) for r in self.requests()) < 9600 and time.monotonic() < deadline:
