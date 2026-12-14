@@ -6,6 +6,8 @@ mod worker;
 pub use worker::{Pending, Worker};
 
 #[cfg(any(feature = "runtime", test))]
+mod load_policy;
+#[cfg(any(feature = "runtime", test))]
 mod prompt;
 #[cfg(feature = "runtime")]
 mod runtime;
