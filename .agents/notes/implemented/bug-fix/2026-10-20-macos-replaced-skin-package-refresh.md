@@ -44,34 +44,38 @@ Status: implemented
 
 ## HarmonyOS
 
-键盘（`InputMethodExtensionAbility`）和设置应用各有一份 `files/state`，键盘这边的 `state/skins` 只有一个写入方：`SharedStateMirror` 把设置应用发布的 `skins` 整棵复制到旁边，再用 `StagedResources.replaceDirectory` 换入（见[鸿蒙共享沙箱](../architecture/2026-10-09-harmony-ime-shared-sandbox.md)）。导入发生在扩展 `onCreate`（会话启动前）和每次 `KeyboardSession.attach` 的 `syncSharedState` 里；键盘自己从不安装或改写皮肤包，图库、皮肤编辑器、文件夹导入都在设置应用一侧。
+键盘（`InputMethodExtensionAbility`）和设置应用各有一份 `files/state`，键盘这边的 `state/skins` 由 `SharedStateMirror` 把设置应用发布的目录复制到旁边，再用 `StagedResources.replaceDirectory` 换入（见[鸿蒙共享沙箱](../architecture/2026-10-09-harmony-ime-shared-sandbox.md)）。键盘自己不安装或改写皮肤包，图库、皮肤编辑器和文件夹导入都在设置应用一侧。
 
-所以 HarmonyOS 只在 `attach` 一处检查，紧跟 `reloadChangedPreferences`：
+[#11639](https://github.com/metasequoiaime/msime/issues/11639) 的皮肤同步另有两处前置缺口：发布端按文件路径、大小与秒级时间判断目录变化，同一秒替换成相同大小时不会发布。只有 `skins` 指纹变化时，已显示的键盘也不会触发原先的偏好轮询。
+
+- 发布端给 `skins` 的文件身份加上 inode，并优先取纳秒修改时间。缺少纳秒字段时仍以 inode 识别原子替换。该目录由设置应用单向发布，导入方复制出的新 inode 不会回发。清单指明有目录但共享副本暂时读不到时先保留本机皮肤，待下次导入。清单标明删除时正常清除本机镜像。
+- 除扩展启动和获得焦点外，2in1 在现有的 500 毫秒清单轮询中同时检查 `skins` 指纹。组字或本地输入模式先等空闲。没有新清单时不遍历目录，导入完成后再检查选中皮肤的身份。
 
 - `applyAppearance` 开头取两个槽位（`custom_theme.candidate_skin` 与 `candidate_skin_dark`）选中的包目录和 `skin.toml` 的身份；读任何图片之前，再一次性取这次要画的图的身份：装饰图、背景图、canvas 包在当前明暗下的面板与挂件（`CandidateCanvasPolicy.resourcePaths`，加载和检查共用这一份清单，暂时缺失的路径也记），以及工具栏包 `[toolbar_image]` 的各张状态图（`ToolbarImagePolicy.paths`，路径取自同一份包目录清单）。只在 2in1 上取，触屏键盘不画它们。读取之后不再重取，读的过程中图片被改写时，记下的仍是读之前的身份，下一次检查会发现。路径规则和拼身份的逻辑在 `keyboard/candidate/CandidateSkinPackageIdentity.ts`，键盘侧用 `fs.statSync` 取 `ino`、`mtimeNs`（没有时用秒级 `mtime`）和 `size`；鸿蒙的 `fs.Stat` 没有设备号。
-- `KeyboardSession.reloadReplacedSkinPackages()` 重新取这两份身份，变了就用当前的 `preparedPreferences` 再跑一次 `applyAppearance` 并 `refreshToolbar()`，返回 true 时 `attach` 调视图的 `onViewPreferencesReloaded` 重画。它不重建引擎会话，也不调扩展的 `onPreferencesReloaded`（那是给按键绑定和状态面板用的，设置没变）。修订号变了的情况由 `restartIdleSession` 里的 `start` 重新应用并记下新身份，这一步随后比较相同，不会重复读包。
+- `KeyboardSession.reloadReplacedSkinPackages()` 重新取这两份身份，变了就用当前的 `preparedPreferences` 再跑一次 `applyAppearance` 并 `refreshToolbar()`，返回 true 时通知视图重画。该检查在 `attach` 及电脑键盘正在显示时成功导入皮肤后运行，不重建引擎会话。修订号变了的情况由 `restartIdleSession` 里的 `start` 重新应用并记下新身份，这一步随后比较相同，不会重复读包。
 
-镜像每次导入 `skins` 都换掉整棵目录，每个包目录都是新建的，所以只要设置应用发布过皮肤目录的任何变化，选中包的目录 inode 就会变，键盘重新应用一次外观；没有导入时只是 2 到 4 次 `stat`。不在候选窗出现时检查：键盘的皮肤目录在两次 `attach` 之间不会变，那里查只是白做 `stat`。
+镜像每次导入 `skins` 都换掉整棵目录。选中包的新目录 inode 会触发一次外观重载，触屏键盘仍在获得焦点时检查选中包。
 
 ## Alternatives considered
 
 - **把包文件的身份并进 `-themeResolutionKey`**：一处改动，所有已有的 `-resolveSelectedSkinIfChanged` 调用点自动获得检查。但 `-canvasAssetsForDark:` 在每次绘制里被调用不止一次，`-preferencesChanged` 在每次设置改动时也调用它，检查会从「每次组字开始一次」变成「每次绘制若干次」；而且仍然要另找一个不依赖偏好变化的调用点，单靠它解决不了同名替换。
 - **照 Windows 对包里每个文件算 `mtime` 和大小**：能发现任何文件的原地改写，包括 canvas 素材和工具栏样式表。代价是每次检查要列目录、`stat` 包里所有文件；macOS 上所有正规写入都经暂存加 rename，目录 inode 已经能发现它们，没必要每秒遍历目录。
 - **对皮肤目录挂 FSEvents 或 dispatch source**：零轮询、即时。但要处理目录本身被 rename 换掉之后监视的描述符指向旧目录、重新挂载、去抖和跨线程投递，复杂度远高于几次 `stat`，而输入法本来就有每秒一次的轮询可以搭车。
-- **HarmonyOS 上看 `syncSharedState` 的导入结果，`imported` 含 `skins` 就重新应用**：零次额外 `stat`，信号准确，而且今天键盘的皮肤目录确实只有镜像这一个写入方。不用，是因为它把外观刷新绑在镜像条目名和「键盘不写皮肤」这个现状上：以后键盘侧多一个写入方（比如在键盘里切换或试用皮肤包），或者镜像改成按包增量复制，它就悄悄失效；文件身份不关心是谁、怎么写进来的，与 macOS、Windows 是同一个契约，代价只是每次获得焦点几次 `stat`。
+- **HarmonyOS 成功导入 `skins` 就直接重载外观**：能省掉一次本地文件身份检查，但会把外观重载绑在共享镜像上，也无法区分其他皮肤更新和当前包变化。导入结果负责唤起检查，选中包的文件身份决定是否真的重载；焦点恢复沿用同一个身份检查。
 - **让 MCP 的替换顺带改一下偏好文档的 revision**：输入法现有的轮询就会重新应用。但这只修 MCP 一条路径（皮肤编辑器、文件夹导入、手工改包仍然过时），还让一个只写皮肤目录的工具去写偏好文档，跨了它的写入边界。
 - **图库重新打开或刷新时清空预览缓存**：不依赖服务端字段。但列表里的 `updated_at` 已经能精确说明哪一款换过，清空会让没换过的预览也重新下载。
 
 ## Consequences
 
 - **收益**：经 MCP、皮肤编辑器、图库重装或文件夹导入替换正在用的皮肤后，下一次出现的候选窗就画新包，候选窗正显示时一秒内重画，不必重启输入法；悬浮工具栏同时换上新调色板。图库里作者替换过的作品在下一次列表或详情读取后显示新预览。
-- **代价与已知上限**：macOS 只看目录、`skin.toml` 和装饰图、背景图，手工原地改写 canvas 素材或工具栏样式表而不动这几个文件时不会被发现，要等下一次 `-reloadSkins`（打开设置窗口等）。HarmonyOS 另外覆盖当前明暗的 canvas 面板、挂件和工具栏状态图，仍不看工具栏样式表；inode、修改时间和大小三者都不变的改写两边都发现不了。替换发生在两次轮询之间、候选窗又一直开着时，最多晚一秒。iOS 仍然过时，见「其他平台」。HarmonyOS 上替换要等键盘下一次获得焦点才生效：设置应用发布有 300 ms 合并，键盘在两次 `attach` 之间不导入；镜像的目录指纹按秒级修改时间和大小算，同一秒内大小不变的改写不会被发布，下一次变化时一起带过去。
+- **代价与已知上限**：macOS 只看目录、`skin.toml` 和装饰图、背景图，手工原地改写 canvas 素材或工具栏样式表而不动这几个文件时要等下一次 `-reloadSkins`。HarmonyOS 发布端按文件身份检查皮肤目录，文件的 inode、可获得的修改时间及大小都相同的原地改写仍可能延迟。设置端将发布合并在 300 毫秒内，电脑键盘发布后在下一次空闲轮询开始导入，光标和当前引擎会话继续使用。触屏键盘与 iOS 的导入时机维持原有生命周期。
 
 ## Verification
 
 - `platforms/macos/tests/candidate/SkinPackageReplaceTest.mm`（ctest `skin-package-replace`）：按安装的暂存加 rename 方式整包替换，断言替换前解析结果仍是旧包（复现原问题），`-reloadReplacedSkinPackages` 之后装饰带高度、宽度和装饰图像素尺寸都是新包的；再分别原地改写装饰图、原地改写 `skin.toml`、删掉再装回，每次都读到新内容，什么都没变时返回 NO。
 - `platforms/harmony/tests/candidate-skin-package-identity.test.ts`（`platforms/harmony/tests/run.sh` 里随其他测试一起跑）：在临时目录里按安装的暂存加 rename 替换包、按镜像的方式换掉整棵 `skins`、原地改写装饰图、原地改写 `skin.toml`、删掉再装回，每次身份都要变，什么都没变时不变；两个槽位同一款只 stat 一次，不像包名的 id 不拼路径；并检查 `KeyboardSession.ets` 在读包之前记身份、`attach` 在修订号检查之后调用 `reloadReplacedSkinPackages`。`platforms/harmony/tests/candidate-canvas-reload-adapter.test.cjs` 用合成文件和模拟的资源接口执行会话里实际的 `applyAppearance` 资源加载段（含末尾的工具栏图片读取）、`readCandidateCanvas`、`readToolbarImage` 和 `reloadReplacedSkinPackages`：canvas 面板与挂件的同名更新、缺失与恢复、浅深色切换、触屏模式和清除选中皮肤；读取期间改写面板图或工具栏状态图（包带 `[toolbar_image]` 时），下一次检查都要返回 true 并读到新内容。这些都没有在 ArkUI 设备上做视觉验收。改过 `.ets` 后本机 `hvigorw assembleHap` 通过（ArkTS 编译无新告警）。没有在鸿蒙设备或模拟器上跑过：本机没有连着的 `hdc` 目标，键盘重画新装饰这一步只由接线检查和编译覆盖。
 - `apps/desktop/tests/community/use-community-candidate-skin-gallery.test.tsx`：同一发布 id 换了 `updated_at` 后重新读取预览，给出新图，再取同一 revision 时复用。
+- `live-skin-mirror-adapter.test.cjs` 在合成目录上执行真实镜像和会话方法，覆盖同秒同大小改写、同时间戳改名替换、组字后刷新、临时读不到目录后重试、清单删除与单次重画。此次变更仍需签名 HAP 和鸿蒙电脑的原生候选窗、工具栏及皮肤来源验收。
 
 ## Existing notes audit
 
