@@ -85,23 +85,25 @@ std::wstring caption(HWND window) {
   return value;
 }
 
+BOOL CALLBACK find_help_popup(HWND window, LPARAM data) {
+  auto& result = *reinterpret_cast<std::pair<HWND, HWND>*>(data);
+  wchar_t type[64]{};
+  GetClassNameW(window, type, 64);
+  TOOLINFOW tool{};
+  tool.cbSize = sizeof(tool);
+  tool.hwnd = result.first;
+  tool.uId = reinterpret_cast<UINT_PTR>(result.first);
+  if (lstrcmpiW(type, TOOLTIPS_CLASSW) == 0 &&
+      SendMessageW(window, TTM_GETTOOLINFOW, 0, reinterpret_cast<LPARAM>(&tool))) {
+    result.second = window;
+    return FALSE;
+  }
+  return TRUE;
+}
+
 HWND help_popup(HWND button) {
   std::pair<HWND, HWND> found{button, nullptr};
-  EnumThreadWindows(GetCurrentThreadId(), [](HWND window, LPARAM data) -> BOOL {
-    auto& result = *reinterpret_cast<std::pair<HWND, HWND>*>(data);
-    wchar_t type[64]{};
-    GetClassNameW(window, type, 64);
-    TOOLINFOW tool{};
-    tool.cbSize = sizeof(tool);
-    tool.hwnd = result.first;
-    tool.uId = reinterpret_cast<UINT_PTR>(result.first);
-    if (lstrcmpiW(type, TOOLTIPS_CLASSW) == 0 &&
-        SendMessageW(window, TTM_GETTOOLINFOW, 0, reinterpret_cast<LPARAM>(&tool))) {
-      result.second = window;
-      return FALSE;
-    }
-    return TRUE;
-  }, reinterpret_cast<LPARAM>(&found));
+  EnumThreadWindows(GetCurrentThreadId(), find_help_popup, reinterpret_cast<LPARAM>(&found));
   return found.second;
 }
 
@@ -666,6 +668,7 @@ int main() {
   assert((GetWindowLongPtrW(GetDlgItem(body, traditional_output), GWL_STYLE) & WS_VISIBLE) != 0);
   assert(store.load().snapshot->revision() == saved.snapshot->revision());
   const auto before_output = saved.snapshot->preferences();
+  assert(!before_output.contains("traditional_chinese_variant"));
   const bool old_traditional = before_output.at("traditional_chinese_output").get<bool>();
   select_value(traditional_output, old_traditional ? 0 : 1);
   saved = store.load();
@@ -673,6 +676,27 @@ int main() {
   assert(saved.snapshot->preferences().value("traditional_chinese_variant", "s2t") ==
       before_output.value("traditional_chinese_variant", "s2t"));
   assert(caption(GetDlgItem(body, output_description)).find(old_traditional ? L"简体" : L"繁体") != std::wstring::npos);
+  const HWND variant = GetDlgItem(body, traditional_variant);
+  assert(variant);
+  if (old_traditional) select_value(traditional_output, 1);
+  assert((GetWindowLongPtrW(variant, GWL_STYLE) & WS_VISIBLE) != 0);
+  RECT description_bounds{}, spacing_bounds{};
+  assert(GetWindowRect(GetDlgItem(body, output_description), &description_bounds));
+  assert(GetWindowRect(GetDlgItem(body, chinese_english_spacing), &spacing_bounds));
+  assert(description_bounds.bottom <= spacing_bounds.top);
+  assert(SendMessageW(variant, CB_GETCURSEL, 0, 0) == 0);
+  select_value(traditional_variant, 1);
+  assert(store.load().snapshot->preferences().at("traditional_chinese_variant") == "s2tw");
+  select_value(traditional_variant, 2);
+  assert(store.load().snapshot->preferences().at("traditional_chinese_variant") == "s2twp");
+  select_value(traditional_output, 0);
+  assert((GetWindowLongPtrW(variant, GWL_STYLE) & WS_VISIBLE) == 0);
+  assert(store.load().snapshot->preferences().at("traditional_chinese_variant") == "s2twp");
+  select_value(traditional_output, 1);
+  assert(SendMessageW(variant, CB_GETCURSEL, 0, 0) == 2);
+  select_value(traditional_variant, 0);
+  assert(!store.load().snapshot->preferences().contains("traditional_chinese_variant"));
+  if (old_traditional) select_value(traditional_output, 0);
   const bool old_spacing = saved.snapshot->preferences().value("chinese_english_spacing", false);
   click(chinese_english_spacing);
   assert(store.load().snapshot->preferences().value("chinese_english_spacing", false) != old_spacing);

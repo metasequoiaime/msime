@@ -10,7 +10,7 @@ Status: implemented
 
 Windows Server 会话从偏好读取 `traditional_chinese_variant`，通过共享的 `traditional_variant_code` 映射为 `msime_client_convert_to_traditional` 的 0、1、2 编号。缺键、非字符串和未知值都按 `s2t`。ReplyComposer 将编号与繁体开关一起传给候选提交、光标尾段、释义页和释义列路径，CandidatePresentation 与 CandidateMailbox 为候选显示、异步翻译、完整候选展开和读音索引复用同一编号。语音结果也使用当前变体。
 
-Windows HostCapabilities 打开 `traditional_chinese_variants`。原生设置的「中文输出」保持简体 / 繁体主选择，选繁体时显示独立的变体行，列出标准繁体、台湾正体、台湾用词。选择简体只关闭繁体开关，重新选择繁体档时写入相应变体并保留既有变体。Win7 设置窗口同步提供主选择和变体行。
+Windows HostCapabilities 打开 `traditional_chinese_variants`。原生设置的「中文输出」保留简体 / 繁体主选择，选繁体时显示独立的变体行，列出标准繁体、台湾正体、台湾用词。切到简体后仍保存原变体，切回繁体时读回。Win7 设置允许首次选择台湾变体时补写共享存储省略的 `traditional_chinese_variant`，选择标准繁体时仍由共享层省略该字段。Win7 复用可折叠设置行的布局，变体行隐藏时收回高度，显示时给输出状态和空格选项各自留够位置。
 
 ## Alternatives considered
 
@@ -24,4 +24,4 @@ Windows 的候选、上屏、释义、候选展开、语音结果和设置描述
 
 ## Verification
 
-`cargo test -p msime-client-core host_surface --lib` 通过 40 项，覆盖 Windows 能力位矩阵。已运行 `cargo fmt --all -- --check` 与 `git diff --check`。Windows C++ 宿主构建、设置窗口交互和真实输入验收留给 Windows CI/本机复验。
+`cargo test -p msime-client-core host_surface --lib` 通过 40 项，覆盖 Windows 能力位矩阵。Windows x64 MSVC 的转换与回复合成回归通过。兼容设置的定向原生窗口验收覆盖缺键时首次保存、简繁切换保留选择、重启读回及输出状态不挡住空格选项。Windows 交互桌面上的现代设置、真实编辑器输入和语音仍待复验。
