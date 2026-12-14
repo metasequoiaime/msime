@@ -121,6 +121,8 @@ SessionController::SessionController(
             if (route.route) {
               candidates_.event(*route.route, packet);
               modes_.event(*route.route, packet);
+            } else if (route.terminal && route.cleanup) {
+              modes_.deactivated(*route.cleanup);
             }
             return event_(route, packet);
           },
@@ -765,8 +767,11 @@ bool SessionController::deactivate_terminal(uint64_t client, uint64_t token) {
   auto result = std::make_shared<std::atomic<bool>>(false);
   // DLL 只等 150 ms；上游把 ClientDeactivated 归在 Foreground（event_listener_task_class.cpp），
   // 这条兜底同样属于用户正在等的焦点切换。
-  auto submitted = input_.submit([client, token, result](InputState &state) {
-    result->store(state.deactivate_terminal(client, token));
+  auto submitted = input_.submit([this, client, token, result](InputState &state) {
+    const bool accepted = state.deactivate_terminal(client, token);
+    if (accepted)
+      modes_.deactivated_aux(client, token);
+    result->store(accepted);
   }, InputTaskPriority::Foreground);
   // A full or stopped queue is not a deactivation. Answering anyway would tell
   // the DLL a teardown happened when the request never even ran.
