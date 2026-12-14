@@ -1,3 +1,5 @@
+export type TouchShuangpinSettingsMessage = "" | "unavailable" | "read" | "conflict" | "save";
+
 export interface ShuangpinOption {
   profile: string;
   title: string;
@@ -38,7 +40,7 @@ export interface ShuangpinSettingsBridge {
 export class TouchShuangpinSettings {
   options: ShuangpinOption[] = [];
   profile: string = "";
-  message: string = "";
+  message: TouchShuangpinSettingsMessage = "";
   ready: boolean = false;
 
   constructor(
@@ -71,11 +73,11 @@ export class TouchShuangpinSettings {
       this.options = value.options;
       this.profile = value.profile;
       this.ready = true;
-      if (this.options.length === 0) this.message = "当前版本不提供双拼";
+      if (this.options.length === 0) this.message = "unavailable";
     } catch {
       this.options = [];
       this.profile = "";
-      this.message = "读取双拼设置失败，请重试";
+      this.message = "read";
     }
   }
 
@@ -85,7 +87,7 @@ export class TouchShuangpinSettings {
       !this.options.some((option: ShuangpinOption): boolean => option.profile === profile)
     )
       return;
-    let notice: string = "";
+    let notice: TouchShuangpinSettingsMessage = "";
     try {
       const snapshot: PreferencesSnapshot = this.snapshot();
       snapshot.preferences = this.plan(snapshot, profile).preferences;
@@ -94,10 +96,10 @@ export class TouchShuangpinSettings {
       ) as PreferencesReply;
       if (!saved.ok || saved.value === undefined) {
         notice =
-          saved.error === "conflict" ? "设置已在其他位置更新，请重新选择" : "保存失败，请重试";
+          saved.error === "conflict" ? "conflict" : "save";
       }
     } catch {
-      notice = "保存失败，请重试";
+      notice = "save";
     }
     this.load();
     if (notice.length > 0 && this.ready) this.message = notice;

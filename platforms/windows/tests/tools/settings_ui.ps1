@@ -1602,11 +1602,14 @@ try {
                     Select-PageTab $window 'clip-tab-clipboard' '历史记录上限'
                 }
                 if ($page -eq 'typing') {
-                    # 其余五个标签逐个截图；「二三候选」照 macOS 不在设置里，偏好本身不动。拼音纠错不叫「自动纠错」，是「高级选项」里按方案出现的全拼纠错 / 双拼纠错组，见 Assert-PinyinAutocorrect。
+                    # 其余五个标签逐个截图。二三候选在 Windows 的「选词与翻页」中提供，拼音纠错不叫「自动纠错」，是「高级选项」里按方案出现的全拼纠错 / 双拼纠错组，见 Assert-PinyinAutocorrect。
                     foreach ($pair in @(@('mode', '默认中英文'), @('selection', '以词定字'), @('candidates', '云候选来源'), @('output', '中文输出'), @('advanced', '启用模糊音'))) {
                         Select-PageTab $window "input-tab-$($pair[0])" $pair[1]
                         $content = Find-ById $window 'settings-content'
-                        foreach ($name in @('二三候选', '自动纠错')) {
+                        if ($pair[0] -eq 'selection' -and -not (Find-ByName $content '二三候选')) {
+                            throw 'Input selection tab is missing 二三候选'
+                        }
+                        foreach ($name in @('自动纠错')) {
                             if (Find-ByName $content $name) { throw "Input page still shows $name" }
                         }
                         if ($pair[0] -eq 'selection' -and -not (Find-ByName $content 'Esc 保留已选词')) {

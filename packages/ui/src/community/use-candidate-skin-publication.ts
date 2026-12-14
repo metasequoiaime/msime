@@ -25,7 +25,7 @@ export interface CandidateSkinPublicationOptions {
   /** 本机可选皮肤；未提供时仅使用初始皮肤。 */
   localSkins?: () => Promise<SkinCatalog>;
   initialSkinId?: string;
-  openSkinDirectory?: () => Promise<void>;
+  openSkinDirectory?: () => Promise<void | boolean>;
   /** 读取包内图片，为缺少预览的皮肤生成预览图。 */
   readImage?: SkinImageReader;
   onPublished: (skin: CommunityCandidateSkin) => void | Promise<void>;

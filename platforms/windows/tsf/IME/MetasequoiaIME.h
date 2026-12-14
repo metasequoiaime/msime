@@ -293,7 +293,8 @@ class CMetasequoiaIME : public ITfTextInputProcessorEx,
     HRESULT _HandleSmartPunctuationRevert(TfEditCookie ec, _In_ ITfContext *pContext, UINT code, WCHAR wch);
 
     // key event handlers for composition object.
-    HRESULT _HandleCompositionInput(TfEditCookie ec, _In_ ITfContext *pContext, WCHAR wch, uint64_t requestId, bool groupedPanelKey = false);
+    HRESULT _HandleCompositionInput(TfEditCookie ec, _In_ ITfContext *pContext, WCHAR wch,
+                                    uint64_t requestId, bool groupedPanelKey, UINT keycode);
     HRESULT _HandleCompositionFinalize(TfEditCookie ec, _In_ ITfContext *pContext, BOOL fCandidateList);
     HRESULT _HandleCompositionConvert(TfEditCookie ec, _In_ ITfContext *pContext, BOOL isWildcardSearch);
     HRESULT _HandleCompositionBackspace(TfEditCookie ec, _In_ ITfContext *pContext, uint64_t requestId);
@@ -875,6 +876,8 @@ class CMetasequoiaIME : public ITfTextInputProcessorEx,
     std::atomic<UINT> _workerPipeGeneration;
     HANDLE _ipcStopEvent;
     std::atomic<bool> _shouldStopIpcThread;
+    // 宿主线程独占。连接失败的退避定时器到期前，合并同一焦点上的重连请求。
+    bool _ipcReconnectTimerArmed = false;
     UINT _ipcReconnectDelayMs;
     UINT _ipcConsecutiveFailures;
     std::mutex _pendingCommitCandidateMutex;
@@ -932,6 +935,7 @@ class CMetasequoiaIME : public ITfTextInputProcessorEx,
     bool _deferredProjectedUrlMode;
     bool _deferredProjectedPhraseActive;
     bool _deferredProjectedKoreanHanjaListOpen;
+    bool _deferredProjectedOrdinaryComposition;
     uint64_t _deferredKeyFocusGeneration;
     bool _deferredKeyDrainPosted;
     bool _serverUnavailableFallbackActive;

@@ -13,6 +13,7 @@
 #include "ShuangpinKeymapLayout.h"
 #include "TranslationDisplay.h"
 #include "WubiCodeHintPolicy.h"
+#include <cstdint>
 #include <algorithm>
 #include <memory>
 #include <string>
@@ -279,6 +280,7 @@ struct CandidatePresentation {
   size_t preedit_caret = std::string::npos;
   std::vector<PresentationCandidate> candidates;
   bool traditional_output = false;
+  uint32_t traditional_variant = 0;
   // The 0-based page on show and how many pages the Engine has so far, for the pager in the preedit row. Both zero draw no pager. The count grows as the user pages, because the Engine fetches candidates lazily.
   size_t page = 0;
   size_t page_count = 0;
@@ -327,7 +329,7 @@ inline size_t candidate_caret_edit_dim(const CandidatePresentation &value,
 // 把 view 的光标后编辑两项抄进 output：caret_edit_suffix 不在时就是没有生效。固定那段按首选的来源和输出模式换成候选文字的写法（candidate_output），候选窗才能按字节比对它。Ctrl+Enter 释义页上的义项不是光标后那段的候选，不带这两项。
 inline void candidate_presentation_caret_edit(CandidatePresentation &output,
                                               const nlohmann::json &view,
-                                              bool traditional_output) {
+                                              bool traditional_output, uint32_t traditional_variant = 0) {
   output.caret_edit_suffix = !output.translation_page && view.value("caret_edit_suffix", false);
   output.caret_edit_prefix.clear();
   if (!output.caret_edit_suffix)
@@ -338,7 +340,7 @@ inline void candidate_presentation_caret_edit(CandidatePresentation &output,
   for (const auto &candidate : view.at("candidates"))
     if (candidate.at("id").at("index").get<size_t>() == 0) {
       output.caret_edit_prefix =
-          candidate_output(prefix, traditional_output, candidate.value("source", uint8_t{}));
+          candidate_output(prefix, traditional_output, candidate.value("source", uint8_t{}), traditional_variant);
       return;
     }
 }
@@ -439,7 +441,8 @@ candidate_presentation_from_view(const FocusLease &lease,
                                  const nlohmann::json &view, int x, int y,
                                  const std::string &prefix,
                                  bool traditional_output = false,
-                                 bool show_cloud_badge = true) {
+                                 bool show_cloud_badge = true,
+                                 uint32_t traditional_variant = 0) {
   // Named rather than positional: this is an aggregate, so inserting a field
   // above silently shifts every following initializer onto the wrong member.
   CandidatePresentation output{};
@@ -462,6 +465,7 @@ candidate_presentation_from_view(const FocusLease &lease,
       text.size() > 4096 - prefix.size() || view.at("candidates").size() > 9)
     throw std::invalid_argument("Oversized candidate presentation");
   output.traditional_output = traditional_output;
+  output.traditional_variant = traditional_variant;
   output.preedit = prediction ? std::string{} : prefix + text;
   // 插入点见 candidate_view_preedit_caret；宿主加在前面的已选词段把它整体后移。
   const auto caret = candidate_view_preedit_caret(view, text);
@@ -479,7 +483,7 @@ candidate_presentation_from_view(const FocusLease &lease,
         id.at("session").get<uint64_t>(), id.at("generation").get<uint64_t>(),
         id.at("index").get<size_t>(),
         candidate_output(candidate.at("text").get<std::string>(),
-                         traditional_output, candidate_source),
+                         traditional_output, candidate_source, traditional_variant),
         candidate.at("highlighted").get<bool>(),
         candidate.value("corrected", false),
         candidate.value("annotation", std::string{}),
@@ -508,7 +512,7 @@ candidate_presentation_from_view(const FocusLease &lease,
   if (!output.candidates.empty() && highlighted != 1)
     throw std::invalid_argument("Invalid candidate highlight");
   candidate_presentation_page(output, view);
-  candidate_presentation_caret_edit(output, view, traditional_output);
+  candidate_presentation_caret_edit(output, view, traditional_output, traditional_variant);
   output.pointer_input = !scheme::KeyboardOnlyCandidateList(
       static_cast<int>(view.value("scheme", 0u)));
   output.shows_glosses = candidate_view_shows_glosses(view);
@@ -555,6 +559,7 @@ candidate_presentation(const FocusLease &lease, const PendingReply &reply,
       view.at("candidates").size() > 9)
     throw std::invalid_argument("Oversized candidate presentation");
   output.traditional_output = reply.traditional_output;
+  output.traditional_variant = reply.traditional_variant;
   // 联想没有拼音；上屏的前缀已经进了文档，不再画。
   output.preedit = prediction ? std::string{} : reply.next_prefix + text;
   // 和异步刷新的投影放同一个插入点。这条路径以前不带光标，候选窗每次按键重画都把它丢掉，拼音行里从来看不到插入点。
@@ -573,7 +578,7 @@ candidate_presentation(const FocusLease &lease, const PendingReply &reply,
         id.at("session").get<uint64_t>(), id.at("generation").get<uint64_t>(),
         id.at("index").get<size_t>(),
         candidate_output(candidate.at("text").get<std::string>(),
-                         reply.traditional_output, candidate_source),
+                         reply.traditional_output, candidate_source, reply.traditional_variant),
         candidate.at("highlighted").get<bool>(),
         candidate.value("corrected", false),
         candidate.value("annotation", std::string{}),
@@ -602,7 +607,7 @@ candidate_presentation(const FocusLease &lease, const PendingReply &reply,
   if (!output.candidates.empty() && highlighted != 1)
     throw std::invalid_argument("Invalid candidate highlight");
   candidate_presentation_page(output, view);
-  candidate_presentation_caret_edit(output, view, reply.traditional_output);
+  candidate_presentation_caret_edit(output, view, reply.traditional_output, reply.traditional_variant);
   output.pointer_input = !scheme::KeyboardOnlyCandidateList(
       static_cast<int>(view.value("scheme", 0u)));
   output.shows_glosses = candidate_view_shows_glosses(view);

@@ -5,6 +5,7 @@ mod bilingual_glide_quality;
 mod fuzzy_heaviest;
 mod helpcode_demotion;
 mod invalid_pinyin;
+mod quick_phrase_positions;
 mod sentence_excluded;
 mod shuangpin_mixed_initials;
 
@@ -2089,8 +2090,8 @@ fn caret_prefix_expands_its_own_initial_list() {
     let (grew, allocations) =
         crate::ime::personal_rerank::allocations::count(|| session.expand_initial_candidates());
     assert!(grew);
-    // 候选行字段是 `SharedString`：克隆行只加引用计数，新建行的每个非空字段多一个 `Arc`。
-    assert_eq!(allocations, 207, "光标前缀展开申请次数：{allocations}");
+    // 纠错关闭时直接走字面切分，省去纠错别名动态规划分配。
+    assert_eq!(allocations, 205, "光标前缀展开申请次数：{allocations}");
     let widened = words(&session);
     assert_eq!(widened.len(), 30);
     assert!(widened.contains(&"丝".to_owned()), "{widened:?}");
@@ -2224,6 +2225,62 @@ fn short_exact_mixed_english_keeps_chinese_first_and_commits_without_a_mode_swit
         });
         type_text(&mut session, "he");
         assert!(!words(&session).contains(&"HE".to_owned()));
+    }
+}
+
+#[test]
+fn selecting_short_mixed_english_can_make_it_the_first_candidate() {
+    let fixture = Fixture::new(&format!(
+        "{HELLO_FIXTURE}\nCREATE TABLE tbl_2_o(key TEXT,jp TEXT,value TEXT,weight INTEGER);\n\
+         INSERT INTO tbl_2_o VALUES('ou''kan','ok','偶看',100);"
+    ))
+    .with_english("INSERT INTO english_words VALUES('ok','OK',1000),('he','HE',842847219);");
+    let configure = |options: &mut SessionOptions| {
+        options.english.mixed_candidates = true;
+        options.english.minimum_prefix = 5;
+        options.helpcode = false;
+        options.frequency.mode = FrequencyAdjustmentMode::Promote;
+        options.frequency.trigger_count = 2;
+        options.learning = true;
+    };
+    let mut without_learning = fixture.session_with(|options| {
+        configure(options);
+        options.learning = false;
+    });
+    for _ in 0..3 {
+        type_text(&mut without_learning, "ok");
+        assert_eq!(&words(&without_learning)[..2], ["偶看", "OK"]);
+        assert_eq!(
+            select_word(&mut without_learning, "OK").commit.as_deref(),
+            Some("OK")
+        );
+    }
+    drop(without_learning);
+
+    let mut session = fixture.session_with(configure);
+    for _ in 0..2 {
+        type_text(&mut session, "ok");
+        assert_eq!(&words(&session)[..2], ["偶看", "OK"]);
+        let selected = select_word(&mut session, "OK");
+        assert_eq!(selected.commit.as_deref(), Some("OK"));
+        assert_eq!(selected.diagnostic, None);
+    }
+    drop(session);
+
+    let mut session = fixture.session_with(configure);
+    type_text(&mut session, "ok");
+    assert_eq!(&words(&session)[..2], ["OK", "偶看"]);
+    assert_eq!(
+        session.command(Command::CommitCandidate).commit.as_deref(),
+        Some("OK")
+    );
+    for _ in 0..3 {
+        type_text(&mut session, "he");
+        assert_eq!(&words(&session)[..2], ["和", "HE"]);
+        assert_eq!(
+            select_word(&mut session, "HE").commit.as_deref(),
+            Some("HE")
+        );
     }
 }
 
@@ -4378,6 +4435,107 @@ fn a_rebuilt_session_corrects_with_its_new_profile() {
     }
 }
 
+/// #12067：全拼关闭全部纠错开关后，主切分与线上查询均改走字面切分，不再触发 `on->ong`/`ahng->hang` 别名纠错，
+/// 开启模糊音也不绕过；同时保留出厂默认（纠错开启）对照行为。
+#[test]
+fn quanpin_disabling_all_autocorrect_switches_uses_literal_segmentation_end_to_end() {
+    let fixture = Fixture::new(
+        "CREATE TABLE tbl_2_s(key TEXT,jp TEXT,value TEXT,weight INTEGER);\
+         INSERT INTO tbl_2_s VALUES('si''tong','st','斯通',200);\
+         CREATE TABLE tbl_2_x(key TEXT,jp TEXT,value TEXT,weight INTEGER);\
+         INSERT INTO tbl_2_x VALUES('xi''tong','xt','系统',200);\
+         CREATE TABLE tbl_2_z(key TEXT,jp TEXT,value TEXT,weight INTEGER);\
+         INSERT INTO tbl_2_z VALUES('zhong''guo','zg','中国',200);\
+         CREATE TABLE tbl_1_s(key TEXT,jp TEXT,value TEXT,weight INTEGER);\
+         INSERT INTO tbl_1_s VALUES('shang','s','上',200);",
+    );
+
+    // 纠错关闭（无论是否开启模糊音）：siton/xiton 走字面前缀 si'ton/xi'ton 且不标纠错；
+    // sahng/zhonguo 走字面切分、不产出纠错候选，且线上查询不发送纠错后的读音。
+    for fuzzy_rules in [
+        0,
+        crate::types::fuzzy_rule::Z_ZH | crate::types::fuzzy_rule::IN_ING,
+    ] {
+        let mut session = fixture.session_with(|options| {
+            options.autocorrect_types = 0;
+            options.fuzzy_pinyin = crate::types::FuzzyPinyinOptions { rules: fuzzy_rules };
+        });
+
+        for (typed, expected_seg, expected_word) in [
+            ("siton", "si'ton", Some("斯通")),
+            ("xiton", "xi'ton", Some("系统")),
+            ("sahng", "sa'h'n'g", None),
+            ("zhonguo", "zhon'guo", None),
+        ] {
+            type_text(&mut session, typed);
+            let snapshot = session.snapshot();
+            assert_eq!(
+                snapshot.raw_segmentation, expected_seg,
+                "{typed} fuzzy={fuzzy_rules}"
+            );
+            assert_eq!(
+                snapshot.normalized_segmentation, expected_seg,
+                "{typed} fuzzy={fuzzy_rules}"
+            );
+            assert!(
+                snapshot
+                    .candidates
+                    .iter()
+                    .all(|row| row.corrected_from.is_empty()),
+                "{typed} fuzzy={fuzzy_rules}: {:?}",
+                snapshot.candidates
+            );
+            if let Some(word) = expected_word {
+                assert!(
+                    snapshot
+                        .candidates
+                        .iter()
+                        .any(|row| row.word == word && row.pinyin == expected_seg),
+                    "{typed} fuzzy={fuzzy_rules}: {:?}",
+                    snapshot.candidates
+                );
+            } else {
+                assert!(
+                    snapshot.candidates.is_empty(),
+                    "{typed} fuzzy={fuzzy_rules}: {:?}",
+                    snapshot.candidates
+                );
+            }
+            let online = session.online_query().expect("全拼输入应产出在线查询");
+            assert_eq!(
+                online.query_text, expected_seg,
+                "{typed} online_query fuzzy={fuzzy_rules}"
+            );
+            session.command(Command::Cancel);
+        }
+    }
+
+    // 出厂默认（纠错开启）对照：别名纠错继续按预期工作并标记 corrected_from。
+    let default_types = crate::types::request_autocorrect_mask(true, true);
+    let mut enabled_session = fixture.session_with(|options| {
+        options.autocorrect_types = default_types;
+    });
+    for (typed, expected_seg, expected_word) in [
+        ("siton", "si'tong", "斯通"),
+        ("xiton", "xi'tong", "系统"),
+        ("sahng", "shang", "上"),
+        ("zhonguo", "zhong'guo", "中国"),
+    ] {
+        type_text(&mut enabled_session, typed);
+        let snapshot = enabled_session.snapshot();
+        assert_eq!(snapshot.raw_segmentation, expected_seg, "{typed}");
+        assert!(
+            snapshot
+                .candidates
+                .iter()
+                .any(|row| row.word == expected_word && row.corrected_from == typed),
+            "{typed}: {:?}",
+            snapshot.candidates
+        );
+        enabled_session.command(Command::Cancel);
+    }
+}
+
 // ---- wubi mixed routing (overlays.md §3.3) ----
 
 /// 同一词面在简码和全码各有一行：固定后显示行的编码换成全码，取消仍须作用于同一词面。
@@ -4477,8 +4635,8 @@ fn ignored_scheme_key_does_not_clone_preedit_for_change_detection() {
     });
 
     assert!(!result.handled);
-    // 候选行字段是 `SharedString`：克隆行只加引用计数，新建行的每个非空字段多一个 `Arc`。
-    assert_eq!(allocations, 19);
+    // 纠错关闭时直接走字面切分，省去纠错别名动态规划分配。
+    assert_eq!(allocations, 10);
 }
 
 #[test]
@@ -4499,8 +4657,8 @@ fn typing_at_the_end_does_not_build_the_preedit_twice_for_caret_detection() {
         .filter(|row| row.pinyin == "ni'h")
         .count();
     assert_eq!(matched_rows, 5);
-    // SharedString 克隆只增加引用计数，候选行重建的分配预算低于旧实现。
-    assert_eq!(allocations, 98);
+    // 纠错关闭时直接走字面切分，省去纠错别名动态规划分配。
+    assert_eq!(allocations, 96);
 }
 
 #[test]
@@ -4513,8 +4671,8 @@ fn backspacing_at_the_end_does_not_build_the_preedit_twice_for_caret_detection()
         crate::ime::personal_rerank::allocations::count(|| session.command(Command::Backspace));
 
     assert!(result.handled);
-    // 候选行字段是 `SharedString`：克隆行只加引用计数，新建行的每个非空字段多一个 `Arc`。
-    assert_eq!(allocations, 11);
+    // 纠错关闭时直接走字面切分，省去纠错别名动态规划分配。
+    assert_eq!(allocations, 9);
 }
 
 #[test]
@@ -4575,8 +4733,8 @@ fn setting_the_caret_does_not_build_editing_text_to_clamp_it() {
     });
 
     assert_eq!(session.snapshot().caret_position, 2);
-    // 候选行字段是 `SharedString`：克隆行只加引用计数，新建行的每个非空字段多一个 `Arc`。
-    assert_eq!(allocations, 18);
+    // 纠错关闭时直接走字面切分，省去纠错别名动态规划分配。
+    assert_eq!(allocations, 15);
 }
 
 #[test]
@@ -4589,9 +4747,9 @@ fn moving_the_caret_does_not_build_the_preedit_twice() {
         crate::ime::personal_rerank::allocations::count(|| session.command(Command::MoveLeft));
 
     assert!(result.handled);
-    // 候选行字段是 `SharedString`：克隆行只加引用计数，新建行的每个非空字段多一个 `Arc`。
+    // 纠错关闭时直接走字面切分，省去纠错别名动态规划分配。
     assert_eq!(
-        allocations, 18,
+        allocations, 15,
         "光标移动复用编辑文本长度后的分配次数：{allocations}"
     );
 }
@@ -4607,8 +4765,8 @@ fn typing_at_a_caret_reuses_the_editing_text_length() {
         crate::ime::personal_rerank::allocations::count(|| session.character(b'x', false));
 
     assert!(result.handled);
-    // 候选行字段是 `SharedString`：克隆行只加引用计数，新建行的每个非空字段多一个 `Arc`。
-    assert_eq!(allocations, 164, "光标处输入的分配次数：{allocations}");
+    // 纠错关闭时直接走字面切分，省去纠错别名动态规划分配。
+    assert_eq!(allocations, 158, "光标处输入的分配次数：{allocations}");
 }
 
 #[test]
