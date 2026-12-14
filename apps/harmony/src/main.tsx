@@ -227,7 +227,7 @@ interface NativeBridge {
 
 declare global {
   // eslint-disable-next-line no-var
-  var msimeHarmonyPreferencesChanged: ((reply: string) => void) | undefined;
+  var msimeHarmonyPreferencesChanged: ((reply: string) => boolean) | undefined;
   // 宿主把 `{enabled,current}` 值本身作为脚本字面量传进来。
   // eslint-disable-next-line no-var
   var msimeHarmonySetupChanged: ((state: unknown) => void) | undefined;
@@ -1698,9 +1698,10 @@ function makeClient(
       globalThis.msimeHarmonyPreferencesChanged = (reply: string) => {
         try {
           listener(unwrap<Snapshot>(reply));
+          return true;
         } catch {
-          // A document this cannot read is not worth interrupting the page for; the next save still
-          // has the store's revision check behind it.
+          // 未收到可用快照，下一次窗口激活仍需重试。
+          return false;
         }
       };
       return () => {

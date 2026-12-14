@@ -1,5 +1,6 @@
 #pragma once
 #include "CandidateActionAvailability.h"
+#include "CandidateCorrectionDisplay.h"
 #include "CandidateExpandPanel.h"
 #include "CandidateGlossReadings.h"
 #include "ChineseTextConversion.h"
@@ -36,6 +37,8 @@ struct PresentationCandidate {
   // the exact value selected by the candidate identity.
   bool corrected = false;
   std::string annotation;
+  // 纠错候选的原始拼写独立于辅助码保留，非完整标注模式只过滤这一段。
+  std::string correction_annotation;
   std::string badge;
   uint8_t fixed_position = 0;
   std::string translation;
@@ -436,6 +439,32 @@ inline size_t candidate_view_preedit_caret(const nlohmann::json &view, std::stri
   }
   return bytes;
 }
+// 与引擎 `quanpin::series::fold_reading` 一致：去掉 ASCII 隔音符 `'` 并将 ASCII 大写转为小写。
+inline std::string fold_correction_reading(std::string_view text) {
+  std::string folded;
+  folded.reserve(text.size());
+  for (const char ch : text) {
+    if (ch == '\'')
+      continue;
+    folded.push_back(ch >= 'A' && ch <= 'Z' ? static_cast<char>(ch - 'A' + 'a') : ch);
+  }
+  return folded;
+}
+inline std::string corrected_annotation_prefix(const PresentationCandidate &candidate,
+                                               const nlohmann::json &view) {
+  // view 没有单独暴露 corrected_from。引擎写入 corrected_from 时会经 fold_reading 去掉隔音符 `'` 并将 ASCII 大写转小写；按同一规则与原始编辑文本或 preedit 对齐才视为纠错原始拼写，避免误删辅助码。
+  if (!candidate.corrected || candidate.annotation.empty())
+    return {};
+  for (const char *key : {"editing_text", "preedit"}) {
+    if (!view.contains(key) || !view.at(key).is_string())
+      continue;
+    const auto &raw = view.at(key).get_ref<const std::string &>();
+    if (raw == candidate.annotation || fold_correction_reading(raw) == candidate.annotation)
+      return candidate.annotation;
+  }
+  return {};
+}
+
 inline CandidatePresentation
 candidate_presentation_from_view(const FocusLease &lease,
                                  const nlohmann::json &view, int x, int y,
@@ -487,10 +516,12 @@ candidate_presentation_from_view(const FocusLease &lease,
         candidate.at("highlighted").get<bool>(),
         candidate.value("corrected", false),
         candidate.value("annotation", std::string{}),
+        {},
         candidate_source == 2 && show_cloud_badge ? " ☁️" : candidate_source == 3 ? " 🤖" : "",
         candidate.value("fixed_position", uint8_t{}),
         candidate.value("translation", std::string{}),
         candidate_actions_available(view.value("scheme", 0u), candidate_source)};
+    item.correction_annotation = corrected_annotation_prefix(item, view);
     item.pending = candidate_source == candidate_source_ai_pending || candidate_source == candidate_source_cloud_pending;
     // 释义页上的义项不是 Engine 的候选，置顶、删除、固定排位都无从谈起，菜单里不给。
     if (output.translation_page)
@@ -582,10 +613,12 @@ candidate_presentation(const FocusLease &lease, const PendingReply &reply,
         candidate.at("highlighted").get<bool>(),
         candidate.value("corrected", false),
         candidate.value("annotation", std::string{}),
+        {},
         candidate_source == 2 && show_cloud_badge ? " ☁️" : candidate_source == 3 ? " 🤖" : "",
         candidate.value("fixed_position", uint8_t{}),
         candidate.value("translation", std::string{}),
         candidate_actions_available(view.value("scheme", 0u), candidate_source)};
+    item.correction_annotation = corrected_annotation_prefix(item, view);
     item.pending = candidate_source == candidate_source_ai_pending || candidate_source == candidate_source_cloud_pending;
     // 释义页上的义项不是 Engine 的候选，置顶、删除、固定排位都无从谈起，菜单里不给。
     if (output.translation_page)

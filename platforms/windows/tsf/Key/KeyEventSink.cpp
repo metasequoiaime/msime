@@ -29,6 +29,7 @@
 #include "../HostPrediction.h"
 #include "../../common/PipeMetadata.h"
 #include "../../common/SecondThirdCandidatePolicy.h"
+#include "../../common/ShiftCandidatePolicy.h"
 #include "../../common/WubiCandidateSelectionPolicy.h"
 #include "../../common/VimMode.h"
 #include "../../common/TrilingualCycle.h"
@@ -750,6 +751,7 @@ void CMetasequoiaIME::_UninitBareShiftKeyboardHook()
     }
 
     _bareShiftDownMask = 0;
+    _bareShiftOverlapped = false;
     _bareShiftArmed = false;
     _bareShiftFocusGeneration = 0;
     _bareShiftExpireTick = 0;
@@ -776,6 +778,7 @@ LRESULT CALLBACK CMetasequoiaIME::_BareShiftKeyboardHookProc(int code, WPARAM wP
                 {
                     if (owner->_bareShiftDownMask == 0)
                     {
+                        owner->_bareShiftOverlapped = false;
                         owner->_staleModifierMaskAfterFocusLoss &=
                             ~msime::windows::kModifierHotkeyShift;
                         owner->_bareShiftArmed = !IsOtherKeyboardKeyDown(
@@ -789,6 +792,8 @@ LRESULT CALLBACK CMetasequoiaIME::_BareShiftKeyboardHookProc(int code, WPARAM wP
                         owner->_bareShiftExpireTick =
                             GetTickCount64() + static_cast<ULONGLONG>(kModifierHotkeyToggleLimit.count());
                     }
+                    if ((owner->_bareShiftDownMask & ~shiftBit) != 0)
+                        owner->_bareShiftOverlapped = true;
                     owner->_bareShiftDownMask |= shiftBit;
                 }
             }
@@ -802,7 +807,8 @@ LRESULT CALLBACK CMetasequoiaIME::_BareShiftKeyboardHookProc(int code, WPARAM wP
                     owner->_bareShiftArmed = false;
                     if (shouldPost && owner->_msgWndHandle != nullptr)
                     {
-                        PostMessage(owner->_msgWndHandle, WM_BareShiftRelease, owner->_bareShiftSequence, 0);
+                        PostMessage(owner->_msgWndHandle, WM_BareShiftRelease, owner->_bareShiftSequence,
+                                    owner->_bareShiftOverlapped ? 0 : MAKELPARAM(virtualKey, scanCode));
                     }
                 }
             }
@@ -826,12 +832,12 @@ void CMetasequoiaIME::_MarkBareShiftHandled()
     }
 }
 
-void CMetasequoiaIME::_HandleHookedBareShiftRelease(UINT sequence)
+void CMetasequoiaIME::_HandleHookedBareShiftRelease(UINT sequence, UINT virtualKey, UINT scanCode)
 {
     if (_bareShiftHook == nullptr || sequence == 0 || sequence != _bareShiftSequence ||
         sequence == _bareShiftHandledSequence || _bareShiftFocusGeneration != _deferredKeyFocusGeneration ||
         !Global::g_connected || _pThreadMgr == nullptr || _pCompositionProcessorEngine == nullptr ||
-        (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0 || !FanyUtils::ReadConfiguredSwitchLanguageHotkeys().shift)
+        (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0)
     {
         return;
     }
@@ -855,8 +861,7 @@ void CMetasequoiaIME::_HandleHookedBareShiftRelease(UINT sequence)
         return;
     }
 
-    BOOL eaten = FALSE;
-    const bool queued = _QueueInputHotkey(context, Global::MetasequoiaIMEGuidImeModePreserveKey, &eaten);
+    const bool queued = _QueueBareShiftTap(context, virtualKey, scanCode, virtualKey != 0);
     DebugTsfIssue47(L"bare-shift-hook-release", FANY_IME_NO_REQUEST_ID, VK_SHIFT, L'\0', 0, 0, queued ? 1 : 0,
                     _IsComposing(),
                     _pCompositionProcessorEngine ? _pCompositionProcessorEngine->GetVirtualKeyLength() : 0, S_OK);
@@ -1069,7 +1074,8 @@ bool CMetasequoiaIME::_MatchModifierReleaseHotkey(WPARAM wParam, _Out_ GUID *hot
     // 布防记录证明这次单按过；不依赖宿主可能陈旧的 GetKeyState。
     if (IsShiftVk(code) && _shiftHotkeyArmed)
     {
-        const bool fire = now < _modifierHotkeyExpire && FanyUtils::ReadConfiguredSwitchLanguageHotkeys().shift;
+        const auto hotkeys = FanyUtils::ReadConfiguredSwitchLanguageHotkeys();
+        const bool fire = now < _modifierHotkeyExpire && (hotkeys.shift || hotkeys.shift_select_candidates);
         _shiftHotkeyArmed = false;
         _ctrlHotkeyArmed = false;
         if (fire)
@@ -1117,6 +1123,12 @@ bool CMetasequoiaIME::_QueueCapsLockTap(_In_ ITfContext *pContext, WPARAM wParam
     }
     // 撤回的那一下带自注入标记，OnTestKeyDown 直接放行、不会再记大写锁定状态，所以在这里记成关。Server 的低级钩子也计入那一下，随后推来的状态同样是关。
     Global::CapsLockEnabled.store(false, std::memory_order_relaxed);
+    if (auto *host = _pCompositionProcessorEngine ? _pCompositionProcessorEngine->GetHostEngineAdapter() : nullptr;
+        host && host->valid())
+    {
+        std::string ignored, error;
+        (void)host->caps_lock(false, &ignored, &error);
+    }
     _RequestLanguageBarCapsIconRefresh();
     // 和单按 Shift 走同一个切换：组字中先上屏原文再切换。
     BOOL queued = FALSE;
@@ -1471,6 +1483,13 @@ BOOL CMetasequoiaIME::_IsKeyEaten(         //
             !freshCompositionState &&
             (isComposing || (candidateMode != CANDIDATE_NONE) ||
              (pCompositionProcessorEngine && pCompositionProcessorEngine->GetVirtualKeyLength() > 0));
+        // 大写锁定时使用英文标点（#11789）：空闲中文态、未锁定始终中文标点且方案支持宿主智能标点时生效。
+        const bool capsLockAsciiPunctuation = Global::CapsLockAsciiPunctuationActive(
+            Global::CapsLockAsciiPunctuationEnabled.load(std::memory_order_relaxed), isCapsLockOn,
+            Global::PunctuationLockMode.load(std::memory_order_relaxed),
+            !Global::DedicatedEnglish.active(GetTickCount64()) &&
+                msime::windows::scheme::HostSmartPunctuation(scheme),
+            isInputInProgress);
 
         // A following space is a local document rewrite only when the last
         // commit armed the smart-punctuation action. Candidate conversion and
@@ -1485,7 +1504,8 @@ BOOL CMetasequoiaIME::_IsKeyEaten(         //
             }
             return TRUE;
         }
-        if (!isInputInProgress && candidateMode == CANDIDATE_NONE && _CanRevertSmartPunctuation(wch))
+        if (!isInputInProgress && candidateMode == CANDIDATE_NONE && !capsLockAsciiPunctuation &&
+            _CanRevertSmartPunctuation(wch))
         {
             if (pKeyState)
             {
@@ -1514,8 +1534,9 @@ BOOL CMetasequoiaIME::_IsKeyEaten(         //
         // "/" and "@" open their modes on an empty composition instead of typing a mark: they start the composition, and the Server hands them to the Engine as its first character.
         if (!isInputInProgress && candidateMode == CANDIDATE_NONE &&
             Global::OpensLocalMode(wch, false,
-                                   isPunctuation != FALSE && Global::PunctuationLockMode.load(std::memory_order_relaxed) !=
-                                                                 Global::PunctuationLock::AlwaysEnglish,
+                                   isPunctuation != FALSE && !capsLockAsciiPunctuation &&
+                                       Global::PunctuationLockMode.load(std::memory_order_relaxed) !=
+                                           Global::PunctuationLock::AlwaysEnglish,
                                    Global::CommandModeEnabled.load(std::memory_order_relaxed),
                                    Global::MentionModeEnabled.load(std::memory_order_relaxed)))
         {
@@ -1549,7 +1570,20 @@ BOOL CMetasequoiaIME::_IsKeyEaten(         //
     if (pCompositionProcessorEngine->IsPunctuation(wch))
     {
         const CANDIDATE_MODE candidateMode = freshCompositionState ? CANDIDATE_NONE : _candidateMode;
-        if ((candidateMode == CANDIDATE_NONE || candidateMode == CANDIDATE_INCREMENTAL) && isPunctuation)
+        const bool isCapsLockOn = (GetKeyState(VK_CAPITAL) & 0x0001) != 0;
+        const bool isInputInProgress =
+            !freshCompositionState &&
+            (_IsComposing() != FALSE || (candidateMode != CANDIDATE_NONE) ||
+             (pCompositionProcessorEngine && pCompositionProcessorEngine->GetVirtualKeyLength() > 0));
+        // 大写锁定时使用英文标点：空闲态跳过中文标点路径，半角直通应用、全角继续落入下方全角分支。
+        const bool capsLockAsciiPunctuation = Global::CapsLockAsciiPunctuationActive(
+            Global::CapsLockAsciiPunctuationEnabled.load(std::memory_order_relaxed), isCapsLockOn,
+            Global::PunctuationLockMode.load(std::memory_order_relaxed),
+            isOpen != FALSE && !Global::DedicatedEnglish.active(GetTickCount64()) &&
+                msime::windows::scheme::HostSmartPunctuation(scheme),
+            isInputInProgress);
+        if ((candidateMode == CANDIDATE_NONE || candidateMode == CANDIDATE_INCREMENTAL) && isPunctuation &&
+            !capsLockAsciiPunctuation)
         {
             if (pKeyState)
             {
@@ -1698,6 +1732,7 @@ STDAPI CMetasequoiaIME::OnSetFocus(BOOL fForeground)
     _ctrlHotkeyArmed = false;
     _bareShiftArmed = false;
     _bareShiftDownMask = 0;
+    _bareShiftOverlapped = false;
     _backspaceHoldArmed = false;
 
     return S_OK;
@@ -2298,6 +2333,12 @@ bool CMetasequoiaIME::_ClassifyDeferredKeyDown(_In_ ITfContext *pContext, WPARAM
         }
     }
 
+    const bool deferredCapsLockAscii = Global::CapsLockAsciiPunctuationActive(
+        Global::CapsLockAsciiPunctuationEnabled.load(std::memory_order_relaxed), capsLockOn,
+        Global::PunctuationLockMode.load(std::memory_order_relaxed),
+        shadow.imeOpen && !Global::DedicatedEnglish.active(GetTickCount64()) &&
+            msime::windows::scheme::HostSmartPunctuation(scheme),
+        shadow.inputLength > 0 || shadow.candidateActive || shadow.phraseActive);
     _KEYSTROKE_STATE inputState = {};
     WCHAR inputWch = *classifiedWch;
     bool isInputKey = false;
@@ -2329,8 +2370,9 @@ bool CMetasequoiaIME::_ClassifyDeferredKeyDown(_In_ ITfContext *pContext, WPARAM
         // Match the normal path: "/" and "@" open their modes on an empty composition.
         if (!isInputKey && shadow.inputLength == 0 && !shadow.candidateActive && !shadow.phraseActive &&
             Global::OpensLocalMode(*classifiedWch, false,
-                                   shadow.punctuationOpen && Global::PunctuationLockMode.load(std::memory_order_relaxed) !=
-                                                                 Global::PunctuationLock::AlwaysEnglish,
+                                   shadow.punctuationOpen && !deferredCapsLockAscii &&
+                                       Global::PunctuationLockMode.load(std::memory_order_relaxed) !=
+                                           Global::PunctuationLock::AlwaysEnglish,
                                    Global::CommandModeEnabled.load(std::memory_order_relaxed),
                                    Global::MentionModeEnabled.load(std::memory_order_relaxed)))
         {
@@ -2483,7 +2525,7 @@ bool CMetasequoiaIME::_ClassifyDeferredKeyDown(_In_ ITfContext *pContext, WPARAM
         return false;
     }
 
-    if (shadow.punctuationOpen && _pCompositionProcessorEngine->IsPunctuation(*classifiedWch))
+    if (shadow.punctuationOpen && !deferredCapsLockAscii && _pCompositionProcessorEngine->IsPunctuation(*classifiedWch))
     {
         return setKeyState(CATEGORY_COMPOSING, FUNCTION_PUNCTUATION);
     }
@@ -2693,6 +2735,12 @@ void CMetasequoiaIME::_NoteFieldTraitsForServer()
 void CMetasequoiaIME::_ApplyCapsLockEdge(bool enabled)
 {
     Global::CapsLockEnabled.store(enabled, std::memory_order_relaxed);
+    if (auto *host = _pCompositionProcessorEngine ? _pCompositionProcessorEngine->GetHostEngineAdapter() : nullptr;
+        host && host->valid())
+    {
+        std::string ignored, error;
+        (void)host->caps_lock(enabled, &ignored, &error);
+    }
     _RequestLanguageBarCapsIconRefresh();
     _ArmCapsLockTap(!enabled);
 }
@@ -3401,6 +3449,8 @@ void CMetasequoiaIME::_DrainOneDeferredKeyDown()
         MarkNamedpipeSessionDirtyForOwner(this);
         return;
     }
+    if (key.kind == DeferredKeyDown::Kind::ShiftTap && !_ResolveDeferredShiftTap(replayToken))
+        return;
     if (!_ResolveDeferredKeyClassification(replayToken)) return;
     BOOL eaten = FALSE;
     if (key.kind == DeferredKeyDown::Kind::ApplicationKey)
@@ -3456,6 +3506,12 @@ void CMetasequoiaIME::_DrainOneDeferredKeyDown()
     }
     if (_serverUnavailableFallbackActive)
     {
+        if (msime::windows::shift_candidate_request_slot(static_cast<UINT>(key.wParam)))
+        {
+            // 已决定选词的重试不能改成上屏原文。
+            _CompleteDeferredKeyReplay(replayToken);
+            return;
+        }
         _KEYSTROKE_STATE offlineState = key.keyState;
         if (offlineState.Function == FUNCTION_TOGGLE_CHARACTER_SET || offlineState.Function == FUNCTION_TOGGLE_JAPANESE)
         {
@@ -3820,6 +3876,8 @@ CMetasequoiaIME::KeyDownDispatchResult CMetasequoiaIME::_DispatchKeyDown(
             return KeyDownDispatchResult::Complete;
         }
 
+        if (msime::windows::shift_candidate_request_slot(code) && !SupportsShiftCandidateSelection())
+            return KeyDownDispatchResult::Complete;
         if (KeystrokeState.Function == FUNCTION_TOGGLE_CHARACTER_SET && !SupportsCharacterSetShortcut())
         {
             // The transport may have been replaced by an older Server after
@@ -4051,14 +4109,12 @@ STDAPI CMetasequoiaIME::OnTestKeyUp(ITfContext *pContext, WPARAM wParam, LPARAM 
 
     if (IsShiftVk(LOWORD(wParam)))
     {
-        // TSF does not call OnKeyUp after a FALSE test result. Claim and
-        // queue the bare-Shift toggle here while leaving its release visible.
-        // Hosts that never route the release here (Word, mintty) fall back to
-        // the bare-Shift keyboard hook, which _MarkBareShiftHandled() disarms.
+        // 返回 FALSE 后 TSF 不再调用 OnKeyUp。在这里排入单按动作，
+        // 松开事件仍交给应用。没有交来松开的宿主由钩子补上。
         GUID hotkeyGuid = {};
-        BOOL queued = FALSE;
-        const bool toggled =
-            _MatchModifierReleaseHotkey(wParam, &hotkeyGuid) && _QueueInputHotkey(pContext, hotkeyGuid, &queued);
+        const bool toggled = _MatchModifierReleaseHotkey(wParam, &hotkeyGuid) &&
+            _QueueBareShiftTap(pContext, LOWORD(wParam), (static_cast<UINT>(lParam) >> 16) & 0xff,
+                               !_bareShiftOverlapped);
         if (toggled)
         {
             _MarkBareShiftHandled();
@@ -4137,9 +4193,9 @@ STDAPI CMetasequoiaIME::OnKeyUp(ITfContext *pContext, WPARAM wParam, LPARAM lPar
     {
         // Defend against hosts that offer KeyUp without a preceding test.
         GUID hotkeyGuid = {};
-        BOOL queued = FALSE;
-        const bool toggled =
-            _MatchModifierReleaseHotkey(wParam, &hotkeyGuid) && _QueueInputHotkey(pContext, hotkeyGuid, &queued);
+        const bool toggled = _MatchModifierReleaseHotkey(wParam, &hotkeyGuid) &&
+            _QueueBareShiftTap(pContext, LOWORD(wParam), (static_cast<UINT>(lParam) >> 16) & 0xff,
+                               !_bareShiftOverlapped);
         if (toggled)
         {
             _MarkBareShiftHandled();

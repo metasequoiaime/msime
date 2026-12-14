@@ -10,7 +10,7 @@ import android.view.View;
 import android.view.ViewGroup;
 
 /**
- * 删除键长按或上滑时在键上方弹出的「快速删除」框（#5585、#8321）。位置和待命的判断都在 {@link BackspaceSwipePolicy}，这里只负责把删除键换算到自己的坐标系并画框：删除未待命时用按键底色加细边，撤回未待命时用固定灰底和灰色细边；待命时换成强调色，表示松手就执行对应操作。不接收触摸，读屏也不念它，手势仍由删除键自己的触摸监听处理。
+ * 删除键长按或上滑时在键上方弹出的「快速删除」框（#5585、#8321）。位置和待命的判断都在 {@link BackspaceSwipePolicy}，这里只负责把删除键换算到自己的坐标系并画框：未待命时用皮肤按键底色混入强调色，加细边；待命时换成强调色，表示松手就执行对应操作。不接收触摸，读屏也不念它，手势仍由删除键自己的触摸监听处理。
  */
 final class QuickDeleteOverlay extends View {
     static final String LABEL = "快速删除";
@@ -58,7 +58,7 @@ final class QuickDeleteOverlay extends View {
         show(key, armed, false);
     }
 
-    /** 撤回提示复用浮层，下滑待命前使用灰底和边框区分键盘背景。 */
+    /** 撤回提示复用浮层，下滑待命前保留皮肤边框。 */
     void show(View key, boolean armed, boolean undo) {
         View frame = frame();
         frame.getLocationOnScreen(ownLocation);
@@ -91,8 +91,8 @@ final class QuickDeleteOverlay extends View {
         float radius = DimensionPolicy.floatPixels(10, density);
         KeyboardSkin skin = s.imeStyler.themed(s.skin);
         paint.setStyle(Paint.Style.FILL);
-        paint.setColor(undo && !armed ? Color.LTGRAY
-            : Color.parseColor(armed ? skin.accent() : skin.keyBackground()));
+        int accent = Color.parseColor(skin.accent());
+        paint.setColor(armed ? accent : ColorPolicy.blend(Color.parseColor(skin.keyBackground()), accent, .15f));
         // 和日语九键的 flick 浮层一样先带一层投影：框要看得出压在键盘上面，而不是键盘本身的一部分。
         paint.setShadowLayer(DimensionPolicy.floatPixels(10, density), 0,
             DimensionPolicy.floatPixels(3, density), 0x40000000);
@@ -101,13 +101,12 @@ final class QuickDeleteOverlay extends View {
         paint.clearShadowLayer();
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(BoundsPolicy.bounded(density, 1f, Float.MAX_VALUE));
-        paint.setColor(undo && !armed ? Color.GRAY : Color.parseColor(skin.hairline()));
+        paint.setColor(Color.parseColor(skin.hairline()));
         canvas.drawRoundRect(current.left(), current.top(), current.right(), current.bottom(),
             radius, radius, paint);
         paint.setStyle(Paint.Style.FILL);
-        paint.setColor(undo && !armed ? Color.DKGRAY
-            : Color.parseColor(armed ? skin.onAccent() : skin.keyForeground()));
-        ViewPolicy.setTextSize(paint, KeyboardTypographyPolicy.keySp(getContext(), 15));
+        paint.setColor(Color.parseColor(armed ? skin.onAccent() : skin.keyForeground()));
+        ViewPolicy.setTextSize(paint, KeyboardTypographyPolicy.keySp(getContext(), 13));
         ViewPolicy.setTypeface(paint, Typeface.DEFAULT_BOLD);
         Paint.FontMetrics metrics = paint.getFontMetrics();
         float baseline = (current.top() + current.bottom()) / 2 - (metrics.ascent + metrics.descent) / 2;

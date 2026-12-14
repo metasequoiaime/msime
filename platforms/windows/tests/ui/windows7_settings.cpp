@@ -6,6 +6,7 @@
 #include "../../settings/win7/StatisticsData.h"
 #include "../../settings/win7/HelpcodeForm.h"
 #include "../../settings/InputSettingsModel.h"
+#include "../../settings/ShiftCandidateSettingsModel.h"
 #include "../../../../shared/contracts/msime_edition.h"
 
 #include <commctrl.h>
@@ -224,6 +225,18 @@ int main() {
   // `next_word_prediction` 同样关着时不写，也只能补布尔值。
   assert(!restored.snapshot->preferences().contains("next_word_prediction"));
   assert(store.save(*restored.snapshot, {{{"next_word_prediction"}, "invalid"}}).outcome == Outcome::invalid_change);
+  // 缺失 `caps_lock_ascii_punctuation` 的旧快照只能补布尔值，并可正常保存再恢复关闭。
+  {
+    auto omitted = *restored.snapshot;
+    omitted.document.at("preferences").erase("caps_lock_ascii_punctuation");
+    assert(store.save(omitted, {{{"caps_lock_ascii_punctuation"}, "invalid"}}).outcome == Outcome::invalid_change);
+    const auto enabled_caps = store.save(omitted, {{{"caps_lock_ascii_punctuation"}, true}});
+    assert(enabled_caps.outcome == Outcome::saved &&
+           enabled_caps.snapshot->preferences().at("caps_lock_ascii_punctuation") == true);
+    restored = store.save(*enabled_caps.snapshot, {{{"caps_lock_ascii_punctuation"}, false}});
+    assert(restored.outcome == Outcome::saved &&
+           restored.snapshot->preferences().at("caps_lock_ascii_punctuation") == false);
+  }
   auto rejected = store.save(*restored.snapshot, {{{"keybindings", "switch_language_caps_lock"}, "invalid"}});
   assert(rejected.outcome == Outcome::storage);
   assert(store.load().snapshot->revision() == restored.snapshot->revision());
@@ -572,7 +585,8 @@ int main() {
   const HWND brackets = GetDlgItem(body, navigation_brackets);
   const HWND backspace = GetDlgItem(body, backspace_reverts);
   const HWND escape_keeps = GetDlgItem(body, escape_keeps_selected_word);
-  assert(word && second_third && brackets && backspace && escape_keeps);
+  const HWND shift_candidate = GetDlgItem(body, shift_candidate_selection);
+  assert(word && second_third && brackets && backspace && escape_keeps && shift_candidate);
   assert((GetWindowLongPtrW(word, GWL_STYLE) & WS_VISIBLE) != 0);
   assert(store.load().snapshot->revision() == saved.snapshot->revision());
   auto selection_seed = store.save(*saved.snapshot, {{{"word_character", "enabled"}, false},
@@ -627,6 +641,7 @@ int main() {
   ShowWindow(host, SW_SHOWNOACTIVATE);
   check_help(body, second_third_candidate_help, second_third,
       L"开启后，组字时按 ; 选第二个候选、按 ' 选第三个候选；组字中的 ' 不再作为音节分隔符。");
+  check_help(body, shift_candidate_help, shift_candidate, msime::settings::shift_candidate::help);
   check_help(body, escape_keeps_selected_word_help, escape_keeps,
       L"造词时按 Esc 只清除还没选的拼音、保留已选的词，再按一次 Esc 整体取消。");
   assert(store.load().snapshot->revision() == before_escape_help);
@@ -648,6 +663,18 @@ int main() {
   pump_until([&] { return IsWindowEnabled(escape_keeps) != FALSE; });
   assert(!store.load().snapshot->preferences().contains("escape_keeps_selected_word"));
   assert(SendMessageW(escape_keeps, BM_GETCHECK, 0, 0) == BST_UNCHECKED);
+  assert(!store.load().snapshot->preferences().at("keybindings").contains("shift_tap_select_candidates"));
+  assert(SendMessageW(shift_candidate, BM_GETCHECK, 0, 0) == BST_UNCHECKED);
+  const bool previous_shift_switch = store.load().snapshot->preferences().at("keybindings").at("switch_language_shift");
+  SendMessageW(shift_candidate, BM_CLICK, 0, 0);
+  pump_until([&] { return IsWindowEnabled(shift_candidate) != FALSE; });
+  assert(store.load().snapshot->preferences().at("keybindings").at("shift_tap_select_candidates") == true);
+  assert(store.load().snapshot->preferences().at("keybindings").at("switch_language_shift") == previous_shift_switch);
+  assert(SendMessageW(shift_candidate, BM_GETCHECK, 0, 0) == BST_CHECKED);
+  SendMessageW(shift_candidate, BM_CLICK, 0, 0);
+  pump_until([&] { return IsWindowEnabled(shift_candidate) != FALSE; });
+  assert(!store.load().snapshot->preferences().at("keybindings").contains("shift_tap_select_candidates"));
+  assert(SendMessageW(shift_candidate, BM_GETCHECK, 0, 0) == BST_UNCHECKED);
   const HWND mouse = GetDlgItem(body, navigation_mouse_wheel);
   assert(mouse && SendMessageW(mouse, BM_GETCHECK, 0, 0) == BST_UNCHECKED);
   SendMessageW(mouse, BM_CLICK, 0, 0);
@@ -773,11 +800,33 @@ int main() {
   click(smart_punctuation);
   assert(!IsWindowEnabled(GetDlgItem(body, smart_direct_digit)));
   assert(!IsWindowEnabled(GetDlgItem(body, smart_direct_letter)));
+  assert(IsWindowEnabled(GetDlgItem(body, caps_lock_ascii_punctuation)));
   click(smart_punctuation);
   saved = store.load();
   assert(saved.snapshot->preferences().at("smart_punctuation_direct_digit") == true);
   assert(saved.snapshot->preferences().at("smart_punctuation_direct_letter") == true);
   assert(saved.snapshot->preferences().at("smart_punctuation_repeat") == repeat);
+  // 大写锁定时使用英文标点（#11789）：默认关，说明收进「?」气泡，独立于智能标点，且缺失该键的旧快照也能经 optional_boolean 保存。
+  {
+    const HWND caps_ascii = GetDlgItem(body, caps_lock_ascii_punctuation);
+    assert(caps_ascii && caption(caps_ascii) == L"大写锁定时使用英文标点");
+    assert(SendMessageW(caps_ascii, BM_GETCHECK, 0, 0) == BST_UNCHECKED);
+    assert(!saved.snapshot->preferences().value("caps_lock_ascii_punctuation", false));
+    const auto before_caps_help = saved.snapshot->revision();
+    ShowWindow(host, SW_SHOWNOACTIVATE);
+    check_help(body, caps_lock_ascii_punctuation_help, caps_ascii,
+        L"大写锁定打开时，中文模式下没有组字的标点按英文标点输出。");
+    ShowWindow(host, SW_HIDE);
+    assert(store.load().snapshot->revision() == before_caps_help);
+    click(caps_lock_ascii_punctuation);
+    saved = store.load();
+    assert(saved.snapshot->preferences().at("caps_lock_ascii_punctuation") == true);
+    assert(SendMessageW(caps_ascii, BM_GETCHECK, 0, 0) == BST_CHECKED);
+    click(caps_lock_ascii_punctuation);
+    saved = store.load();
+    assert(saved.snapshot->preferences().at("caps_lock_ascii_punctuation") == false);
+    assert(SendMessageW(caps_ascii, BM_GETCHECK, 0, 0) == BST_UNCHECKED);
+  }
   assert(saved.snapshot->preferences().at("ai_assistant").at("tokens") == tokens);
   // 混输总开关仅改变可用状态，保留子项与其他宿主使用的最短触发长度。
   select_page(3);
@@ -1594,6 +1643,15 @@ int main() {
   select_value(appearance_layout, 0);
   assert(store.load().snapshot->preferences().at("candidate_layout") == "horizontal");
   assert(selected_number(appearance_scale) == 173);
+  // 纠错标注默认缺键按「完整标注」显示；首次切到仅星号或关闭必须允许写入，切回完整标注后恢复缺键。
+  assert(!store.load().snapshot->preferences().contains("candidate_correction_display"));
+  assert(SendMessageW(GetDlgItem(body, appearance_correction_display), CB_GETCURSEL, 0, 0) == 0);
+  select_value(appearance_correction_display, 1);
+  assert(store.load().snapshot->preferences().at("candidate_correction_display") == "marker");
+  select_value(appearance_correction_display, 2);
+  assert(store.load().snapshot->preferences().at("candidate_correction_display") == "hidden");
+  select_value(appearance_correction_display, 0);
+  assert(!store.load().snapshot->preferences().contains("candidate_correction_display"));
   select_value(appearance_radius, 0);
   assert(!store.load().snapshot->preferences().contains("candidate_corner_radius"));
   select_value(appearance_radius, 9);

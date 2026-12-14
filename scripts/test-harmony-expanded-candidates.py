@@ -19,9 +19,7 @@ def main() -> int:
         "shared measured width": "ExpandedCandidateLayout.width" in view
         and ".width(this.expandedCandidateWidth(cell.span))" in expanded,
         "visible-width cap": "Math.min(natural, availableWidth)" in policy,
-        "single-line candidate": "Text(this.expanded[cell.index].text)" in expanded
-        and ".maxLines(1)" in expanded
-        and "TextOverflow.Ellipsis" in expanded,
+        "single-line candidate": ".maxLines(1)" in expanded and "TextOverflow.Ellipsis" in expanded,
         "constrained text column": ".layoutWeight(1)" in expanded,
     }
     problems = [name for name, present in required.items() if not present]

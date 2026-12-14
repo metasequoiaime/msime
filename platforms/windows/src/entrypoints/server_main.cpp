@@ -836,6 +836,9 @@ msime::windows::TsfLocalConfig tsf_local_config(
       if (key.is_string() && key.get_ref<const std::string &>().size() == 1)
         preserved.push_back(key.get_ref<const std::string &>()[0]);
   config.preserve_english = msime::windows::preserved_english_mask(preserved);
+  // 大写锁定时使用英文标点（#11789）：缺键保持默认关。
+  config.caps_lock_ascii_punctuation =
+      preferences.value("caps_lock_ascii_punctuation", false);
   return config;
 }
 
@@ -1300,7 +1303,8 @@ int wmain(int argc, wchar_t **argv) {
             config.candidate_show_preedit_area, true,
             stored_candidate_layout.show_app_logo,
             stored_candidate_layout.reserved_gloss_lines,
-            stored_candidate_layout.show_page_number}
+            stored_candidate_layout.show_page_number,
+            stored_candidate_layout.correction_display}
             .encode());
     auto candidate_cloud_badge = std::make_shared<std::atomic<bool>>(
         prepared.at("value").at("preferences").value("candidate_cloud_badge", true));
@@ -1345,6 +1349,7 @@ int wmain(int argc, wchar_t **argv) {
                       FanyImeProtocol::UiLessCandidates |
                       FanyImeProtocol::HostOnlineCandidates |
                       FanyImeProtocol::GroupedPanelKeys |
+                      FanyImeProtocol::ShiftCandidateSelection |
                       FanyImeProtocol::OrderedPreferences |
                       FanyImeProtocol::GameHostCandidate |
                       FanyImeProtocol::FieldTraits |
@@ -1356,6 +1361,7 @@ int wmain(int argc, wchar_t **argv) {
                       FanyImeProtocol::UiLessCandidates |
                       FanyImeProtocol::HostOnlineCandidates |
                       FanyImeProtocol::GroupedPanelKeys |
+                      FanyImeProtocol::ShiftCandidateSelection |
                       FanyImeProtocol::OrderedPreferences |
                       FanyImeProtocol::GameHostCandidate |
                       FanyImeProtocol::FieldTraits | FanyImeProtocol::QuickPhraseCursor |
@@ -2497,6 +2503,7 @@ int wmain(int argc, wchar_t **argv) {
     bool quns_cost_logged = false;
     msime::windows::TsfConfigDeliveryTracker tsf_config_delivery;
     uint64_t caps_lock_applied_revision = 0;
+    uint64_t caps_lock_session_applied_revision = 0;
     // 后台更新检查只在受管理的 Server 里做：预览实例是开发和测试用的，不该替用户联网，也不该弹通知。线程五分钟后第一次调用共享层，之后每小时一次（UpdateNotifier.h）；有新版本时弹一个临时的通知区域气泡，点它和托盘的「关于」一样打开设置窗口的「关于」页。记录放在本用户的目录（UpdateRecordDirectory.h）而不是状态根：安装后的状态根整台机器共用，几个用户共用一份「提醒过哪个构建」会让后登录的用户收不到通知。拿不到这个目录或建不出窗口时只记一条诊断，不影响输入。
     startup_stage = "update_notifier";
     std::optional<UpdateNotifier> update_notifier;
@@ -2832,6 +2839,12 @@ int wmain(int argc, wchar_t **argv) {
         toolbar.set_language_state(language);
       }
       const auto current_caps_lock_revision = caps_lock_revision.snapshot();
+      if (current_caps_lock_revision != caps_lock_session_applied_revision) {
+        const bool enabled = caps_lock.load(std::memory_order_acquire);
+        if (server.set_caps_lock(enabled) &&
+            caps_lock_revision.is_current(current_caps_lock_revision))
+          caps_lock_session_applied_revision = current_caps_lock_revision;
+      }
       if (current_caps_lock_revision != caps_lock_applied_revision) {
         if (const auto view = server.mode_view()) {
           const bool enabled = caps_lock.load(std::memory_order_acquire);

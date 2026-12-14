@@ -161,6 +161,45 @@ impl CandidateTranslationScope {
     }
 }
 
+/// Windows 候选窗如何显示引擎纠错候选的星号与原始拼写注释。默认保留现有的完整标注，其他宿主暂时保留该偏好，待各自候选窗接线。
+#[cfg_attr(feature = "preferences-schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum CandidateCorrectionDisplay {
+    /// 候选文字后的纠错星号和括号中的原始拼写都显示。
+    #[default]
+    Full,
+    /// 只显示候选文字后的轻量星号。
+    Marker,
+    /// 不显示纠错星号和原始拼写注释。
+    Hidden,
+}
+
+impl CandidateCorrectionDisplay {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Full => "full",
+            Self::Marker => "marker",
+            Self::Hidden => "hidden",
+        }
+    }
+
+    fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
+impl<'de> Deserialize<'de> for CandidateCorrectionDisplay {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let value = String::deserialize(deserializer)?;
+        Ok(match value.as_str() {
+            "marker" => Self::Marker,
+            "hidden" => Self::Hidden,
+            _ => Self::Full,
+        })
+    }
+}
+
 impl<'de> Deserialize<'de> for CandidateTranslationScope {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         // 不认识的字符串按默认的「仅当前高亮」；不是字符串照样报错，和其他字段的类型错误一致。
@@ -2562,6 +2601,12 @@ pub struct Preferences {
     /// 候选词翻译的范围，见 [`CandidateTranslationScope`]。新装和缺字段的旧文档都是「仅当前高亮」。
     #[serde(default)]
     pub candidate_translation_scope: CandidateTranslationScope,
+    /// Windows 候选窗纠错候选的标记显示方式。缺字段按完整标注读取，保证旧文档的候选外观不变。
+    #[serde(
+        default,
+        skip_serializing_if = "CandidateCorrectionDisplay::is_default"
+    )]
+    pub candidate_correction_display: CandidateCorrectionDisplay,
     /// Show bounded offline English glosses from the packaged Engine dictionary.
     #[serde(default)]
     pub candidate_english_gloss: bool,
@@ -4117,6 +4162,9 @@ pub struct KeybindingPreferences {
     /// macOS 单按 Shift 从中文切到英文后，本次英文状态里的字母直接输出大写，再次切换或从其它入口改变中英文时恢复普通英文。默认关闭，缺字段的旧文档读成关闭；只有 macOS 宿主读它，界面随 macOS 原生设置迁移接入。
     #[serde(default)]
     pub shift_tap_uppercase_english: bool,
+    /// Windows 候选出现时，单按左 Shift 选第二项，右 Shift 选第三项。关闭时沿用单按切换。
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub shift_tap_select_candidates: bool,
     /// macOS 按住左 Option 约 400 毫秒（期间没有别的键或修饰键）打开表情与符号面板；右 Option 不受影响，短按和组合键照常交给应用，安全输入期间不生效。默认关闭，缺字段的旧文档读成关闭；只有 macOS 宿主读它，界面随 macOS 原生设置迁移接入。
     #[serde(default)]
     pub symbol_panel_left_option_hold: bool,
@@ -4558,6 +4606,7 @@ impl Default for KeybindingPreferences {
             switch_language_shift: true,
             switch_language_shift_requires_editable: false,
             shift_tap_uppercase_english: false,
+            shift_tap_select_candidates: false,
             symbol_panel_left_option_hold: false,
             switch_language_ctrl: false,
             switch_language_ctrl_space: true,
@@ -5170,6 +5219,7 @@ impl Default for Preferences {
             network: crate::network::NetworkPreferences::default(),
             candidate_translations: false,
             candidate_translation_scope: CandidateTranslationScope::Highlighted,
+            candidate_correction_display: CandidateCorrectionDisplay::default(),
             candidate_english_gloss: false,
             candidate_pronunciation: false,
             // 候选释义与角标的显示默认值对齐 Windows v0.11.1 的出厂配置。
