@@ -67,7 +67,7 @@ final class KeyboardCandidatePanelView: CandidateCanvasHostView, UICollectionVie
   /// 引擎改过拼写的候选（`corrected`）的下标：候选字后面画 `*`，注释里的原串已经由键盘控制器去掉（#11844）。
   private var corrections: Set<Int>
   private let display: (String) -> String
-  private let onSelect: (Int) -> Void
+  private var onSelect: (Int) -> Void
   /// 长按候选块：打开释义卡片（#10915），参数是候选在列表里的位置。与候选条共用：在候选条里能看释义、管理词条的长按，展开列表后不应失效。
   private let onLongPress: (Int) -> Void
   /// 以选中样式绘制的候选（`accentSoft` 底、强调色半粗体文字），即候选条中高亮的那个，默认是第一个。
@@ -368,13 +368,14 @@ final class KeyboardCandidatePanelView: CandidateCanvasHostView, UICollectionVie
   /// 换成另一代候选，面板不关。九键面板里选拼音、退格或筛选之后回到列表开头；只是 AI 行变了（回答插进第一页最后一格、多出来的接在末尾）时 `keepingScrollPosition` 留在原处，不跳回开头（#6888）。
   func reload(candidates: [String], annotations: [KeyboardCandidateAnnotation], markers: [[CandidateMarker]],
               aiPlaceholders: Set<Int> = [], confidentCorrections: Set<Int> = [], corrections: Set<Int> = [],
-              keepingScrollPosition: Bool = false) {
+              keepingScrollPosition: Bool = false, onSelect: ((Int) -> Void)? = nil) {
     self.candidates = candidates
     self.annotations = annotations
     self.markers = markers
     self.aiPlaceholders = aiPlaceholders
     self.confidentCorrections = confidentCorrections
     self.corrections = corrections
+    if let onSelect { self.onSelect = onSelect }
     count.text = "\(candidates.count) 个候选"
     if !keepingScrollPosition { scrollView.setContentOffset(.zero, animated: false) }
     rebuildChips()
@@ -577,7 +578,7 @@ final class KeyboardCandidatePanelView: CandidateCanvasHostView, UICollectionVie
     if interactive {
       let action = UIAction.Identifier("candidateSelect")
       chip.removeAction(identifiedBy: action, for: .primaryActionTriggered)
-      chip.addAction(UIAction(identifier: action) { [weak self] _ in self?.onSelect(index) }, for: .primaryActionTriggered)
+      chip.addAction(UIAction(identifier: action) { [onSelect] _ in onSelect(index) }, for: .primaryActionTriggered)
       chip.candidateIndex = index
       if chip.gestureRecognizers?.contains(where: { $0 is UILongPressGestureRecognizer }) != true {
         let hold = UILongPressGestureRecognizer(target: self, action: #selector(holdCandidate(_:)))
