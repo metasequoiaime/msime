@@ -38,6 +38,7 @@ import { KeyboardSession } from '../keyboard/KeyboardSession';
 import { StagedResources } from '../keyboard/StagedResources';
 import { KeyboardScheme } from '../keyboard/KeyboardScheme';
 import { HarmonyAccountCloudBridge } from '../account/HarmonyAccountCloudBridge';
+import { HarmonyHuaweiSignIn } from '../account/HarmonyHuaweiSignIn';
 import { AccountSessionAdoption } from '../account/AccountSessionAdoption';
 import { utf8Length, utf8WriteComplete } from '../keyboard/Utf8';
 import { TextPolicy } from '../keyboard/TextPolicy';
@@ -1034,7 +1035,7 @@ struct Settings {
                   'dictionaryManifest', 'dictionary', 'nineKeyShuangpinLayout', 'accountName', 'cloudDictionaryDownload',
                   'typingStatistics', 'openExternalUrl', 'copyText',
                   'openSystemKeyboardSettings', 'listVoiceCaptureDevices', 'listFontFamilies',
-                  'keyboardFeedback', 'onboardingStatus',
+                  'keyboardFeedback', 'onboardingStatus', 'huaweiAccountAvailable',
                   'showInputMethodPicker', 'importSkinFolder', 'startRequest', 'plugins',
                   'resourcePacks', 'resourcePackCancel',
                   'setupStatus', 'refreshSetupStatus', 'oobeStatus', 'retryOobeResources', 'appTheme', 'setSystemBars', 'splashSeen', 'markSplashSeen',
@@ -2634,6 +2635,12 @@ class SettingsBridge {
       if (release !== null) {
         value['os_version'] = release;
       }
+      // 设备真实形态与系统显示名：「关于」页页首按真实形态写（2in1 还是 KaihongOS 的 PC 级设备），
+      // 非华为设备（没有 HMS / Account Kit）把系统名显示成 OpenHarmony，不再印 HarmonyOS。
+      value['device_type'] = deviceInfo.deviceType;
+      if (!HarmonyHuaweiSignIn.available()) {
+        value['os_name'] = 'OpenHarmony';
+      }
       // Cantonese, Zhuyin and Stroke are offered only with their dictionary installed, as the desktop app's `drop_uninstalled_language_schemes` does; the keyboard leaves such a scheme out of its picker by the same rule.
       const schemes: Object | undefined = value['input_schemes'];
       if (Array.isArray(schemes)) {
@@ -3833,6 +3840,11 @@ class SettingsBridge {
     return JSON.stringify({
       ok: true, value: this.onboardingRequired && !this.onboardingDone, ready: this.onboardingReady, error: ''
     } as OnboardingReply);
+  }
+
+  /** 设备有没有华为账号服务（Account Kit）。没有时（KaihongOS 等非华为设备）共享设置页不画「华为账号登录」入口。 */
+  huaweiAccountAvailable(): boolean {
+    return HarmonyHuaweiSignIn.available();
   }
 
   /**

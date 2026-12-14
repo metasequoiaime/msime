@@ -77,6 +77,19 @@ public:
     std::lock_guard lock(mutex_);
     return !stopped_ && latest_.has_value();
   }
+  // 主通道已区分临时失焦与真正停用。旧会话迟到的停用不能收走新会话的工具栏。
+  void deactivated(const FocusLease &lease) {
+    std::lock_guard lock(mutex_);
+    if (latest_ && matches(latest_->lease, lease))
+      latest_.reset();
+  }
+  // 主通道写失败时，Aux 只带客户端和焦点令牌。仅在输入队列确认停用后调用。
+  void deactivated_aux(uint64_t client, uint64_t token) {
+    std::lock_guard lock(mutex_);
+    if (latest_ && latest_->lease.transport.client == client &&
+        latest_->lease.token == token)
+      latest_.reset();
+  }
   void disconnected(const PipeTicket &ticket) {
     std::lock_guard lock(mutex_);
     if (latest_ && same_ticket(latest_->lease.transport, ticket))
