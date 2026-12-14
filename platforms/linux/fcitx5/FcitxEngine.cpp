@@ -46,6 +46,7 @@
 #include "../src/candidates/CandidateRowText.h"
 #include "../src/candidates/CandidateSources.h"
 #include "../src/candidates/CandidatePalette.h"
+#include "../src/candidates/EmptyCandidatePreedit.h"
 #include "../src/candidates/CandidateColors.h"
 #include "../src/candidates/CandidateFcitxTheme.h"
 #include "../src/candidates/FcitxThemeLogo.h"
@@ -8970,6 +8971,13 @@ void FcitxState::render() {
     // Look up the registered factory via the owning engine for stable candidate callbacks.
     if (engine_) ic_.inputPanel().setCandidateList(std::make_unique<FcitxPage>(*this, &engine_->factory_));
     ic_.inputPanel().setAuxDown(fcitx::Text(candidateAux()));
+  } else if (!editing.empty() && ic_.inputPanel().preedit().empty() && !restricted() &&
+             !ic_.capabilityFlags().test(fcitx::CapabilityFlag::Sensitive) &&
+             !emoji_search_mode_ && !voice_loading_ && voice_preedit_.empty() &&
+             !msime::linux_host::conversion_preedit(view_).active) {
+    // 客户端行内预编辑不占面板。全拼的空页仍在辅助行显示拼写，已有面板预编辑时不重复。
+    const auto spelling = msime::linux_host::empty_candidate_preedit(view_, preferences_);
+    if (!spelling.empty()) ic_.inputPanel().setAuxDown(fcitx::Text(spelling));
   }
   if (emoji_search_mode_)
     ic_.inputPanel().setAuxUp(fcitx::Text("Emoji 搜索：" + emoji_search_));
