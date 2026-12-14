@@ -1,4 +1,41 @@
+use std::collections::HashSet;
+
 use crate::types::WordItem;
+
+/// 同一词条既是末音节补全又完整命中模糊读法时，保留完整匹配的语义。
+pub(super) fn mark_fuzzy_tail_completions(
+    rows: &mut [WordItem],
+    fuzzy_rows: &[WordItem],
+    raw: &str,
+) {
+    let letters = matched_letters(raw);
+    let completions: HashSet<_> = fuzzy_rows
+        .iter()
+        .take_while(|row| matched_letters(&row.pinyin) == letters)
+        .filter(|row| {
+            row.canonical_pinyin
+                .strip_prefix(row.pinyin.as_str())
+                .is_some_and(|tail| !tail.is_empty() && !tail.contains('\''))
+        })
+        .map(reading_and_word)
+        .collect();
+    if completions.is_empty() {
+        return;
+    }
+    for row in rows.iter_mut().filter(|row| row.source.is_dictionary()) {
+        if completions.contains(&reading_and_word(row)) {
+            row.fuzzy = true;
+        }
+    }
+}
+
+fn reading_and_word(row: &WordItem) -> (&str, &str, &str) {
+    (
+        row.pinyin.as_str(),
+        row.canonical_pinyin.as_str(),
+        row.word.as_str(),
+    )
+}
 
 /// 整词按用户启用的模糊读法覆盖全部输入时，不能再被多出音节的补全词压住。
 pub(super) fn lead_whole_fuzzy_before_completion(rows: &mut [WordItem], raw: &str) {
@@ -96,6 +133,42 @@ mod tests {
         let words: Vec<_> = plain.iter().map(|row| row.word.as_str()).collect();
         assert_eq!(&words[..3], &["吃苦", "吃苦耐劳", "吃苦头"], "{words:?}");
         assert!(!words.contains(&"词库"));
+    }
+
+    #[test]
+    fn fuzzy_whole_word_wins_over_its_own_tail_completion() {
+        let fixture = Fixture::new();
+        fixture
+            .insert("wo", "我", 10_000)
+            .insert("yi'jin", "一斤", 10_000)
+            .insert("wo'yi'jing", "我已经", 100_000);
+        let mut dictionary = QuanpinDictionary::new(&fixture.paths);
+        let input = "woyijin";
+        let typed = "wo'yi'jin";
+        let fuzzy = FuzzyPinyinOptions {
+            rules: fuzzy_rule::IN_ING,
+        };
+
+        let plain = dictionary.query(input, typed, 0, FuzzyPinyinOptions::default());
+        assert_eq!(plain[0].word, "我一斤");
+        let completion = plain.iter().find(|row| row.word == "我已经").unwrap();
+        assert!(!completion.fuzzy);
+
+        for _ in 0..2 {
+            let rows = dictionary.query(input, typed, 0, fuzzy);
+            assert_eq!(rows[0].word, "我已经");
+            assert!(rows[0].fuzzy);
+            assert_eq!(rows[0].pinyin, typed);
+            assert_eq!(rows[0].canonical_pinyin, "wo'yi'jing");
+            assert_eq!(rows.iter().filter(|row| row.word == "我已经").count(), 1);
+        }
+
+        fixture.insert(typed, "我一进", 1);
+        let mut dictionary = QuanpinDictionary::new(&fixture.paths);
+        let rows = dictionary.query(input, typed, 0, fuzzy);
+        assert_eq!(rows[0].word, "我一进");
+        assert!(!rows[0].fuzzy);
+        assert!(rows.iter().any(|row| row.word == "我已经" && row.fuzzy));
     }
 
     #[test]

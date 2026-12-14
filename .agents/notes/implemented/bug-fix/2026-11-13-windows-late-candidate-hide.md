@@ -6,11 +6,15 @@ Status: implemented
 
 Windows 宿主在方向键翻候选时，候选视图的确认和 `HideCandidateWnd` 可能因输入队列拥塞交错。旧路径先在 `FocusedSession::hide_candidate` 里取消当前组字，再把事件标成 `internal_late_event` 交给候选信箱做 24 毫秒宽限。于是过期的隐藏通知会清空 Engine 会话，候选窗即使短暂保留也无法继续点选或输入。
 
+[#12101](https://github.com/metasequoiaime/msime/issues/12101) 报告预编辑仍可输入时候选窗偶发消失。当前 Windows 的合成用例复现了后续一条路径：Engine 保留组字，但候选信箱的宽限到期后清掉了这一代视图。TIP 随后对同一焦点租约发 `ShowCandidateWnd` 时，只撤掉了隐藏标志，已清掉的候选要等再按一键才会重新生成。
+
 ## Decision
 
 `SessionPump` 在处理事件任务开始时先根据队列等待时间判定延迟隐藏，并把这个事实传给 `InputState::hide_candidate`。`FocusedSession` 对仍有 `editing_text` 的延迟隐藏返回独立的 `Late` disposition，保留已确认的组字；候选信箱继续按原有 `internal_late_event` 规则延迟收起界面。正常隐藏仍立即取消组字，已结束的会话和上屏后联想沿用原有分支。
 
-回归测试在 Windows Server 冒烟中直接验证：延迟隐藏保持合成文本，普通隐藏清空合成文本。
+输入线程把 `Late` disposition 标到内部事件副本，候选信箱在宽限到期时收起候选并保留这次组字的视图。同租约的下一次 `ShowCandidateWnd` 可以恢复该视图。普通取消和宽限期间到达的较新取消仍清空视图，焦点或连接代次改变后也不能读到旧候选。
+
+Windows Server 冒烟覆盖延迟隐藏保留组字、普通隐藏清空组字。主线夹具在取消后直接测试方向键，因当前没有组字而无法布防。夹具用同一按键重新开始一段组字，再执行原方向键和断言。候选信箱用例覆盖收起后同租约 Show 恢复候选，以及取消组字后 Show 不再恢复旧候选。
 
 ## Alternatives considered
 

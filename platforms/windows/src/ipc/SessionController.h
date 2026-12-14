@@ -57,6 +57,8 @@ public:
   // delivered, not that TSF applied the mode. Never call from input/event callbacks.
   ModeRequestResult request_mode(const FocusLease &lease, WorkerMode mode);
   bool send_caps_lock(const FocusLease &lease, bool enabled);
+  // 外部线程同步大写锁定状态到输入队列里的共享会话，不要求当前存在焦点客户端。
+  bool set_caps_lock(bool enabled);
   // External maintenance callback. The Engine operation remains queue-owned.
   bool reset_cache();
   // 外部偏好写入完成后唤醒监视器，让当前会话尽快收到新快照。
@@ -125,11 +127,7 @@ public:
   bool deactivate_terminal(uint64_t client, uint64_t token);
   // Aux 管道的 KeySound：把 TIP 交给应用的一次按下排进输入队列，不等它执行。按键音晚了就没有意义，队列满或正在停止时直接丢掉，这不是输入，不需要让焦点失效。
   void passthrough_key(uint64_t client, uint64_t token, uint32_t key_class);
-  // Release every Engine session so another process can take the exclusive
-  // dictionary lock, and rebuild them afterwards. Called on the Aux listener
-  // thread. A quiesce that is never resumed would leave the IME dead, so it
-  // carries its own deadline and the control loop resumes without being
-  // asked once it passes.
+  // Aux 监听线程请求释放或恢复引擎会话，输入队列负责维护和到期恢复。
   bool quiesce_dictionaries();
   bool resume_dictionaries();
   std::optional<PreferenceMonitorStatus> preferences_status() const {
@@ -172,8 +170,6 @@ private:
   SessionWorkers workers_;
   std::unique_ptr<PreferenceMonitor> preferences_;
   std::atomic<bool> stopping_{false};
-  // Monotonic deadline for an outstanding quiesce; zero when not quiesced.
-  std::atomic<std::chrono::steady_clock::rep> quiesce_deadline_{0};
   std::atomic<ControllerFailure> failure_{ControllerFailure::None};
   std::mutex stop_mutex_;
   std::thread control_;

@@ -1,4 +1,4 @@
-//! The C++ `CircularBuffer`: a bounded map that evicts the oldest *insertion*. Reads do not refresh an entry and re-inserting a key keeps its age, so this is FIFO, not LRU. The goldens depend on which entries survive (online rows inserted into the series cache in particular), so the semantics are kept exactly on top of `lru::LruCache` by never promoting.
+//! C++ `CircularBuffer` 的有界映射。读取和覆盖已有键都保留插入顺序，缓存满时淘汰最早插入的项。整句建图预热可显式延长条目的保留时间。
 
 use std::borrow::Borrow;
 use std::hash::Hash;
@@ -41,6 +41,15 @@ impl<K: Hash + Eq, V: Clone> FifoCache<K, V> {
         self.entries.peek(key)
     }
 
+    /// 按借用键原地更新已有槽，不改变 FIFO 插入年龄。
+    pub fn get_mut_by<Q>(&mut self, key: &Q) -> Option<&mut V>
+    where
+        K: Borrow<Q>,
+        Q: Hash + Eq + ?Sized,
+    {
+        self.entries.peek_mut(key)
+    }
+
     pub fn contains(&self, key: &K) -> bool {
         self.entries.contains(key)
     }
@@ -69,6 +78,11 @@ impl<K: Hash + Eq, V: Clone> FifoCache<K, V> {
 
     pub fn remove(&mut self, key: &K) -> Option<V> {
         self.entries.pop(key)
+    }
+
+    /// 保留现有节点，将它移到插入顺序的末尾。
+    pub fn promote(&mut self, key: &K) {
+        self.entries.promote(key);
     }
 
     pub fn clear(&mut self) {

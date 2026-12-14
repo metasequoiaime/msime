@@ -66,6 +66,7 @@ import android.widget.TextView;
 import android.widget.HorizontalScrollView;
 import android.widget.Toast;
 import app.msime.android.candidate.EnglishSuggestionModel;
+import app.msime.android.candidate.EnglishSuggestionGlossPolicy;
 import app.msime.android.CandidateTranslationPolicy;
 import app.msime.android.keyboard.EnglishSuggestionPolicy;
 import app.msime.android.policy.CompositionStopPolicy;
@@ -325,6 +326,8 @@ public final class MSIMEInputService extends InputMethodService {
     private long candidateOfflineGlossSession;
     private long candidateOfflineGlossGeneration = -1;
     private java.util.List<String> englishSuggestions = java.util.List.of();
+    /** 英文建议对应的本地中文释义；只在用户打开「离线释义」时填充。 */
+    private java.util.Map<String, String> englishSuggestionGlosses = java.util.Map.of();
     private String englishSuggestionPrefix = "";
     /** 第二行是否为纠错；等待查询时只显示原文，点它仍按拒绝纠错处理。 */
     private boolean englishSuggestionCorrected;
@@ -3284,23 +3287,25 @@ public final class MSIMEInputService extends InputMethodService {
         return !toolbarEmoji || toolbarHidden;
     }
 
-    /** 空闲时没有工具按钮就隐藏整行；中文 26 键选了长空格时始终给顶部符号入口留一行，切到英文也留着（{@link #longSpaceToolbarRowKept}）。 */
+    /** 空闲时没有工具按钮就隐藏整行；中文 26 键选了长空格并开启顶部符号入口时给它留一行，切到英文也留着（{@link #longSpaceToolbarRowKept}）。 */
     boolean toolbarRowHidden() {
         if (longSpaceToolbarRowKept()) return false;
         return toolbarHidden || !(toolbarEmoji || toolbarPhrase || toolbarClipboard || toolbarSkin
             || toolbarScheme || toolbarFloating || toolbarTextEdit || toolbarUndo || toolbarRedo
             || imeLayoutRows.randomDigitsKeepsToolbarRow() || touchVoiceShortcutEnabled || toolbarDismiss
-            || imeToolbar != null && imeToolbar.pinnedItem() != ToolbarOrderPolicy.Item.DISMISS);
+            || imeToolbar != null && (imeToolbar.hasEditShortcuts()
+                || imeToolbar.pinnedItem() != ToolbarOrderPolicy.Item.DISMISS));
     }
 
     boolean toolbarItemVisible(boolean enabled, ToolbarOrderPolicy.Item item) {
         return enabled || imeToolbar != null && imeToolbar.isPinned(item);
     }
 
-    /** 工具栏这一行藏着时，打开的面板要不要把它临时显示出来：多数面板（表情等）的返回键就是工具栏上的收起键。剪贴板面板开着、底栏也画着时不用，底栏的剪贴板键再点一次就关上面板。 */
+    /** 工具栏这一行藏着时，打开的面板要不要把它临时显示出来：多数面板（表情等）的返回键就是工具栏上的收起键。底栏画着时，剪贴板以及启用了底栏常用语时的常用语面板可直接再点底栏按钮关闭，不用拉出工具栏。 */
     private boolean toolbarExitNeeded() {
-        if (!anyToolbarPanelOpen()) return false;
-        return !(ViewPolicy.isVisible(clipboardSurface) && imeBottomBar.shown());
+        return KeyboardBottomBarPolicy.toolbarExitNeeded(anyToolbarPanelOpen(), imeBottomBar.shown(),
+            ViewPolicy.isVisible(clipboardSurface), ViewPolicy.isVisible(phraseScroll),
+            localSettings.bool(AndroidLocalSettings.BOTTOM_BAR_PHRASE));
     }
 
     /** `touch_toolbar` 的按钮开关，以及功能面板直接切换的模糊音、单手、隐私三项；缺键时按 Android 的默认值读。 */
@@ -3332,6 +3337,7 @@ public final class MSIMEInputService extends InputMethodService {
         toolbarPhrase = localSettings.bool(AndroidLocalSettings.TOOLBAR_PHRASE);
         toolbarScheme = localSettings.bool(AndroidLocalSettings.TOOLBAR_SCHEME);
         toolbarHidden = localSettings.bool(AndroidLocalSettings.TOOLBAR_HIDDEN);
+        if (symbolPanel != null) imeStickers.bindSymbolHeader(symbolPanel);
         clipboardColumns = ClipboardLayoutPolicy.columns(
             localSettings.choice(AndroidLocalSettings.CLIPBOARD_COLUMNS));
         clipboardDetailActionsRight = ClipboardDetailActionPolicy.isRight(
@@ -3345,7 +3351,7 @@ public final class MSIMEInputService extends InputMethodService {
         toolbarFloating = localSettings.bool(AndroidLocalSettings.TOOLBAR_FLOATING);
         toolbarTextEdit = localSettings.bool(AndroidLocalSettings.TOOLBAR_TEXT_EDIT);
         toolbarDismiss = localSettings.bool(AndroidLocalSettings.TOOLBAR_DISMISS);
-        floatingKeyboard = localSettings.bool(AndroidLocalSettings.FLOATING_KEYBOARD);
+        floatingKeyboard = AppFloatingKeyboard.enabled(localSettings, currentEditorPackage);
         floatingKeyboardAutoLandscape = localSettings.bool(AndroidLocalSettings.FLOATING_KEYBOARD_AUTO_LANDSCAPE);
         caretCandidates = localSettings.bool(AndroidLocalSettings.HARDWARE_CARET_CANDIDATES);
         // 拖动进行中不让重读覆盖手指下的位置；松手后的保存会把它写回文件。
@@ -3477,6 +3483,8 @@ public final class MSIMEInputService extends InputMethodService {
             && preferences.optBoolean("candidate_english_gloss", true);
         if (candidateEnglishGloss != next) invalidateCandidateGlosses();
         candidateEnglishGloss = next;
+        if (next && directEnglishActive() && !englishSuggestions.isEmpty())
+            englishSuggestionGlosses = lookUpEnglishSuggestionGlosses(englishSuggestions);
         boolean pronunciation = preferences != null
             && preferences.optBoolean("candidate_pronunciation", false);
         if (candidatePronunciationEnabled != pronunciation) invalidateCandidatePronunciations();
@@ -3604,6 +3612,7 @@ public final class MSIMEInputService extends InputMethodService {
 
     private void invalidateCandidateGlosses() {
         candidateGlossLookup.clear();
+        englishSuggestionGlosses = java.util.Map.of();
         candidateGlossEpoch = candidateGlossEpoch == Long.MAX_VALUE ? 0 : candidateGlossEpoch + 1;
         candidateGlossRequestedSession = 0;
         candidateGlossRequestedGeneration = -1;
@@ -4097,6 +4106,8 @@ public final class MSIMEInputService extends InputMethodService {
         if (candidateEnglishGloss != nextCandidateGloss || candidateTranslationScope != nextTranslationScope)
             invalidateCandidateGlosses();
         candidateEnglishGloss = nextCandidateGloss;
+        if (nextCandidateGloss && directEnglishActive() && !englishSuggestions.isEmpty())
+            englishSuggestionGlosses = lookUpEnglishSuggestionGlosses(englishSuggestions);
         if (candidatePronunciationEnabled != nextCandidatePronunciation) invalidateCandidatePronunciations();
         candidatePronunciationEnabled = nextCandidatePronunciation;
         if (englishSuggestionsEnabled != nextEnglishSuggestions) clearEnglishSuggestions();
@@ -4334,6 +4345,7 @@ public final class MSIMEInputService extends InputMethodService {
         englishSuggestionRequestedPrefix = "";
         englishSuggestionPrefix = "";
         englishSuggestions = java.util.List.of();
+        englishSuggestionGlosses = java.util.Map.of();
         englishSuggestionCorrected = false;
     }
 
@@ -4466,12 +4478,19 @@ public final class MSIMEInputService extends InputMethodService {
                     || !prefix.equals(englishWordBeforeCursor())
                     || !prefix.equals(result.prefix())) return;
             englishSuggestions = result.items();
+            englishSuggestionGlosses = lookUpEnglishSuggestionGlosses(result.items());
             englishSuggestionCorrected = result.corrected();
             englishSuggestionPrefix = prefix;
             render();
         } finally {
             editorReads.close();
         }
+    }
+
+    private java.util.Map<String, String> lookUpEnglishSuggestionGlosses(java.util.List<String> suggestions) {
+        long generation = view == null ? 0L : CandidateGlossPolicy.strictOr(view.opt("generation"), 0L);
+        return EnglishSuggestionGlossPolicy.lookUp(candidateGlossLookup, generation, suggestions,
+            candidateEnglishGloss, candidateGlossResources, !learningSuppressed());
     }
 
     private void useEnglishSuggestion(int slot, Button button) {
@@ -4529,8 +4548,9 @@ public final class MSIMEInputService extends InputMethodService {
             ViewPolicy.show(button);
             String reading = candidatePronunciationVisible()
                 ? candidatePronunciations.getOrDefault(CandidatePronunciationPolicy.key("en", text), "") : "";
-            String annotation = CandidatePronunciationPolicy.suggestionAnnotation(
-                candidatePronunciationVisible(), reading);
+            String gloss = candidateEnglishGloss ? englishSuggestionGlosses.getOrDefault(text, "") : "";
+            String annotation = EnglishSuggestionGlossPolicy.annotation(gloss,
+                CandidatePronunciationPolicy.suggestionAnnotation(candidatePronunciationVisible(), reading));
             button.setText(candidateLabel("", text, annotation, false));
             int labelLines = candidateLabelLines(annotation);
             ViewPolicy.setFixedLines(button, labelLines);
@@ -4539,8 +4559,7 @@ public final class MSIMEInputService extends InputMethodService {
             if (candidatePronunciationVisible())
                 button.setEllipsize(android.text.TextUtils.TruncateAt.END);
             KeyboardTypographyPolicy.setKeyTextSize(button, candidateFontSize);
-            button.setContentDescription("英文建议 " + (slot + 1) + "：" + text
-                + (reading.isEmpty() ? "" : "，音标：" + reading));
+            button.setContentDescription(EnglishSuggestionGlossPolicy.accessibilityDescription(slot, text, gloss, reading));
             imeStyler.styleButton(button, false);
             ViewPolicy.setTypeface(button, imeStyler.candidateTypeface());
             activeCandidates.addView(button, new LinearLayout.LayoutParams(
@@ -5932,10 +5951,10 @@ public final class MSIMEInputService extends InputMethodService {
     /** 空隙比例是不是用户显式设过，见 {@link #splitKeyboardGapExplicit}。 */
     boolean splitKeyboardGapExplicit() { return splitKeyboardGapExplicit; }
 
-    /** 分离主开关开启、大屏，且方向符合偏好时，26 键一族或韩文键盘分离（{@link SplitKeyboardPolicy#drawn}）；手机横屏另由本机开关和分离后的键宽决定（{@link SplitKeyboardPolicy#phoneDrawn}，#10440）。每次按当前窗口配置重算。 */
+    /** 分离主开关开启、大屏，且方向符合偏好时，26 键一族或韩文键盘分离（数字九宫格跟随其数字层）；手机横屏另由本机开关和分离后的键宽决定（{@link SplitKeyboardPolicy#phoneDrawn}，#10440）。每次按当前窗口配置重算。 */
     boolean splitKeyboardDrawn() {
         // 浮动键盘是一块窄面板，不分成两半。
-        if (floatingDrawn() || imeLetterRows.numberPadDrawn()) return false;
+        if (floatingDrawn()) return false;
         Configuration configuration = getResources().getConfiguration();
         boolean landscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE;
         int touchLayout = displayedTouchLayout(view);
@@ -6299,8 +6318,9 @@ public final class MSIMEInputService extends InputMethodService {
             && bottomRowStyle(layout) == TouchKeyStyle.Row.LONG_SPACE;
     }
 
-    /** 长空格样式让工具栏那一行一直留着（{@link TouchKeyStyle.Styles#keepsToolbarRow}）：看这块键盘中文时的键面，不看此刻的中/英，切换时键盘高度不跳。英文模式下 {@link #displayedTouchLayout} 一律是 26 键，中文键面取最后一次中文时记下的那块（{@link #touchLayoutHint}，只在中文时更新），样式仍按该中文方案读取。数字字段和密码框保留标准底行，不留。 */
+    /** 长空格样式开启「符」键时让工具栏那一行一直留着（{@link TouchKeyStyle.Styles#keepsToolbarRow}）：看这块键盘中文时的键面，不看此刻的中/英，切换时键盘高度不跳。英文模式下 {@link #displayedTouchLayout} 一律是 26 键，中文键面取最后一次中文时记下的那块（{@link #touchLayoutHint}，只在中文时更新），样式仍按该中文方案读取。数字字段和密码框保留标准底行，不留。 */
     boolean longSpaceToolbarRowKept() {
+        if (!localSettings.bool(AndroidLocalSettings.TOOLBAR_SYMBOL)) return false;
         if (directNumberPad() || EditorPolicy.password(editorInputType)) return false;
         int chineseLayout = dedicatedEnglish ? touchLayoutHint() : displayedTouchLayout(view);
         return touchKeyStyles.keepsToolbarRow(chineseLayout, view == null ? -1 : InputViewValuePolicy.scheme(view, -1));
@@ -9382,6 +9402,8 @@ public final class MSIMEInputService extends InputMethodService {
 
     /** 最近复制那一行现在该显示的快捷键（#10079），见 {@link RecentClipboardSuggestion#quickAction}；`image` 为真时这一条是图片。 */
     String recentClipQuickAction(boolean image) {
+        if (!localSettings.bool(AndroidLocalSettings.CLIPBOARD_CATEGORIES_VISIBLE)
+                && RecentClipboardSuggestion.ACTION_CATEGORY.equals(clipboardSuggestionActionKind)) return null;
         return RecentClipboardSuggestion.quickAction(clipboardSuggestionActionEnabled,
             clipboardSuggestionActionKind, image);
     }
@@ -9514,8 +9536,14 @@ public final class MSIMEInputService extends InputMethodService {
      */
     private boolean holdClipboardUndo(java.util.List<ClipboardHistory.Item> removed) {
         if (removed.isEmpty()) return false;
-        clipboardUndoTexts = removed;
         main.removeCallbacks(clipboardUndoTick);
+        if (!localSettings.bool(AndroidLocalSettings.CLIPBOARD_UNDO_ENABLED)) {
+            clipboardUndoTexts = null;
+            clipboardUndoDeadline = 0;
+            notice("已删除 " + removed.size() + " 条记录");
+            return true;
+        }
+        clipboardUndoTexts = removed;
         int seconds = ClipboardUndoPolicy.seconds(clipboardUndoSeconds);
         long now = SystemClock.uptimeMillis();
         clipboardUndoDeadline = ClipboardUndoPolicy.deadline(now, seconds);
@@ -11217,8 +11245,11 @@ public final class MSIMEInputService extends InputMethodService {
             int heightMode = MeasureSpec.getMode(heightMeasureSpec);
             boolean fitHeadroom = headroomCap > 0 && own != null && heightMode == MeasureSpec.AT_MOST;
             int available = fitHeadroom ? MeasureSpec.getSize(heightMeasureSpec) + own.topMargin : 0;
-            measureChildWithMargins(base, widthMeasureSpec, 0, fitHeadroom
-                ? MeasureSpec.makeMeasureSpec(available, MeasureSpec.AT_MOST) : heightMeasureSpec, 0);
+            int baseHeightSpec = fitHeadroom
+                ? MeasureSpec.makeMeasureSpec(available, MeasureSpec.AT_MOST) : heightMeasureSpec;
+            measureChildWithMargins(base, widthMeasureSpec, 0, baseHeightSpec, 0);
+            if (service != null && service.imeFrame.alignCandidates(base))
+                measureChildWithMargins(base, widthMeasureSpec, 0, baseHeightSpec, 0);
             int height = base.getMeasuredHeight() + getPaddingTop() + getPaddingBottom();
             if (fitHeadroom) own.topMargin = PanelGeometry.fittedHeadroomPx(headroomCap, available, height);
             else if (headroomCap > 0 && own != null && heightMode == MeasureSpec.UNSPECIFIED) own.topMargin = headroomCap;
@@ -11347,7 +11378,7 @@ public final class MSIMEInputService extends InputMethodService {
         nineKeySpellingScroll.setContentDescription("九键拼音选择");
         nineKeySpellingScroll.addView(nineKeySpellings);
         ViewPolicy.hide(nineKeySpellingScroll);
-        candidates = LayoutPolicy.row(this);
+        candidates = new CandidateTouchRow(this);
         // 这一行拿到的是候选行的整高（HorizontalScrollView 不带参数 addView 时按 MATCH_PARENT 量高），候选按钮只有一行字高；不设纵向居中时 LinearLayout 按顶端摆，候选词和首选 chip 都贴在候选条上半截（#10749）。九键拼音行同样居中（ImeLayoutRows）。
         ViewPolicy.setCenteredVertically(candidates);
         horizontalCandidateScroll = new HorizontalScrollView(this);
@@ -11885,16 +11916,21 @@ public final class MSIMEInputService extends InputMethodService {
         return KeyboardAdjustPolicy.keysCollapsed(hardwareKeyboardMode, keyboardAdjustActive, hardwareKeysCollapsed());
     }
 
+    /** 26 键/韩文拆行分离或中文九键两侧分离此刻是否生效：用于停靠宽度调整，避免把两侧键区向中间挤压。 */
+    private boolean anySplitKeyboardDrawn() {
+        return splitKeyboardDrawn() || (imeFrame != null && imeFrame.splitNineKey() != null);
+    }
+
     /** 此刻哪几项生效（{@link KeyboardAdjustPolicy.Availability}）：调整期间实体键盘的候选条模式会临时展开键区，所以按候选条模式本身判断「收起键区」，与关上遮罩后的状态一致。 */
     private KeyboardAdjustPolicy.Availability keyboardAdjustAvailability() {
         return KeyboardAdjustPolicy.Availability.of(overlayDrawn(), keyboardAdjustKeysCollapsed(),
-            imeBottomBar.phoneLandscape(), ImeFrame.oneHanded(ImeFrame.effectiveOneHanded(this)), splitKeyboardDrawn());
+            imeBottomBar.phoneLandscape(), ImeFrame.oneHanded(ImeFrame.effectiveOneHanded(this)), anySplitKeyboardDrawn());
     }
 
     /** 宽度与水平位置此刻是否作用在停靠键盘上：条件同底部抬高（{@link KeyboardBottomBarPolicy#extraPaddingDp}），另外单手模式和分离式键盘时不生效。 */
     private boolean keyboardWidthApplies() {
         return !overlayDrawn() && !keyboardAdjustKeysCollapsed() && !imeBottomBar.phoneLandscape()
-            && !ImeFrame.oneHanded(ImeFrame.effectiveOneHanded(this)) && !splitKeyboardDrawn();
+            && !ImeFrame.oneHanded(ImeFrame.effectiveOneHanded(this)) && !anySplitKeyboardDrawn();
     }
 
     /** 键盘外框在可用宽度 {@code availablePx} 里两侧各空出多少像素：调整期间按预览，否则按本地设置；宽度不生效时两侧都是 0。由外框测量时调用。 */
@@ -12189,7 +12225,17 @@ public final class MSIMEInputService extends InputMethodService {
     }
 
     private void setFloatingKeyboard(boolean enabled) {
-        saveLocalPanelSetting("浮动键盘", AndroidLocalSettings.FLOATING_KEYBOARD, enabled);
+        if (localSettings.bool(AndroidLocalSettings.FLOATING_KEYBOARD_PER_APP)) {
+            if (floatingKeyboardAutoLandscape) {
+                notice("请先关闭横屏自动浮动键盘");
+                return;
+            }
+            String records = AppFloatingKeyboard.remember(localSettings, currentEditorPackage, enabled);
+            if (records == null) notice("无法识别当前应用");
+            else saveLocalPanelSetting("浮动键盘", AndroidLocalSettings.FLOATING_KEYBOARD_APPS, records);
+        } else {
+            saveLocalPanelSetting("浮动键盘", AndroidLocalSettings.FLOATING_KEYBOARD, enabled);
+        }
     }
 
     /** 浮动键盘此刻是否生效（{@link FloatingKeyboardPolicy#active}）：横屏自动浮动时随方向切换，外接键盘的候选条模式里停在底部。 */
@@ -12857,12 +12903,15 @@ public final class MSIMEInputService extends InputMethodService {
             String editingText = view == null ? "" : InputViewValuePolicy.editingText(view);
             boolean offersLocalModes = idle && supportsLocalTools();
             String localModeKey = view == null ? "none" : InputViewValuePolicy.textOr(view, "local_mode", "none");
-                    String reading = InputViewValuePolicy.textOr(view, "display_reading",
+            int viewScheme = InputViewValuePolicy.scheme(view, -1);
+            String reading = InputViewValuePolicy.textOr(view, "display_reading",
                 InputViewValuePolicy.textOr(view, "reading", ""));
+            boolean drawnKeyGrid = view != null && drawsKeyGrid(displayedTouchLayout(view));
+            // 隔着显示分隔时光标画在哪一侧，看这次组字是不是在组码网格里打的（九键、14 键、18 键的退格先删切分），不看按键是不是数字，也不看 key_grid：网格开着时硬件键盘的字母照样走 26 键，退格删的是分隔前的字母。五笔 14 键网格组字不能编辑也看它。
+            boolean caretKeyGrid = InputViewValuePolicy.booleanValue(view, "grid_composing", false);
             // 九键的 editing_text 只是按下的数字。读音行显示引擎给的首选读法拼音（94'26 显示 xi'an）；全拼九键上首行是英文词时是这个词的字母（4663 显示 good），多按或按错一键切不成音节时切不开的那一键显示成键上的一个字母（6442677 显示 ni'hao's's），都不出数字。引擎没给读音（九键双拼的首行给不出读音、英文专用模式）时退回 preedit（带拆分分界和选过的拼音，如 ni'426）。14 键同样显示 `nine_key_reading`，引擎在首行是英文词时也给出读音，不让组码字母（bugao）出现在读音行上。
             String nineKeyPreedit = "";
-            if (view != null && "none".equals(localModeKey)
-                    && drawsKeyGrid(displayedTouchLayout(view))) {
+            if (drawnKeyGrid && "none".equals(localModeKey)) {
                 nineKeyPreedit = InputViewValuePolicy.textOr(view, "nine_key_reading", "");
                 if (nineKeyPreedit.isEmpty()) nineKeyPreedit = InputViewValuePolicy.textOr(view, "preedit", "");
                 // 网格辅助码只画在读音行上，不进输入框的组字区。
@@ -12870,6 +12919,12 @@ public final class MSIMEInputService extends InputMethodService {
             }
             String spelling = !nineKeyPreedit.isEmpty() ? nineKeyPreedit
                 : reading.isEmpty() ? editingText : reading;
+            // 普通全拼在两处使用同一段分词，切换显示位置时保留引擎插入的隔音符。
+            if (viewScheme == InputSchemeTraits.QUANPIN && !dedicatedEnglish && "none".equals(localModeKey)
+                    && !drawnKeyGrid && !caretKeyGrid) {
+                String segmented = InputViewValuePolicy.textOr(view, "preedit", "");
+                if (!segmented.isEmpty()) spelling = segmented;
+            }
             String localModeTitle = "none".equals(localModeKey) ? spelling : editingText;
             // 本地模式自己的名字说明正在哪个模式里，不是拼写，所以照常画；模式在触发键之后拼写的内容和其他拼写一样，写进输入框后就不画。
             boolean localModeName = false;
@@ -12885,17 +12940,15 @@ public final class MSIMEInputService extends InputMethodService {
             boolean spellingInEditor = view != null && connection != null && !editorCompositionSuppressed
                 && !composingText(view, editingText, true).isEmpty();
             localModeTitle = CandidatePreeditStylePolicy.composedText(CandidatePreeditStylePolicy.style(
-                spellingPosition, InputViewValuePolicy.scheme(view, -1), spellingInEditor),
+                spellingPosition, viewScheme, spellingInEditor),
                 localModeTitle, localModeName);
             boolean idleTitle = idle && editingText.isEmpty();
             // 新设计去掉了空闲时的品牌药丸：空闲时读音行整行隐藏，品牌标在工具栏最左。
             brandPillVisible = false;
             String phrasePrefix = chineseOutput(InputViewValuePolicy.textOr(view, "phrase_prefix", ""), view);
-            // 隔着显示分隔时光标画在哪一侧，看这次组字是不是在组码网格里打的（九键、14 键、18 键的退格先删切分），不看按键是不是数字，也不看 key_grid：网格开着时硬件键盘的字母照样走 26 键，退格删的是分隔前的字母。五笔 14 键网格组字不能编辑也看它。
-            boolean caretKeyGrid = InputViewValuePolicy.booleanValue(view, "grid_composing", false);
             // 组字光标（#5613）：点读音行把光标移到点中的字母前；光标被移离末尾时画进读音行（「不显示」也画，下一个键就作用在那里）。读音对不上按键时退回画原始按键。
             boolean caretEditable = !idleTitle && view != null && CompositionCaretPolicy.editable(
-                InputViewValuePolicy.scheme(view, -1), localModeKey, dedicatedEnglish, editingText, caretKeyGrid);
+                viewScheme, localModeKey, dedicatedEnglish, editingText, caretKeyGrid);
             int caret = caretEditable
                 ? InputViewValuePolicy.integer(view, "caret_position", editingText.length())
                 : editingText.length();
@@ -13125,7 +13178,8 @@ public final class MSIMEInputService extends InputMethodService {
             symbolPanelButton.setContentDescription(imeLayoutRows.symbolPanelContentDescription());
         }
         if (symbolShortcutButton != null) {
-            ViewPolicy.setVisible(symbolShortcutButton, longSpaceLayoutActive());
+            ViewPolicy.setVisible(symbolShortcutButton,
+                longSpaceLayoutActive() && localSettings.bool(AndroidLocalSettings.TOOLBAR_SYMBOL));
             ViewPolicy.setEnabled(symbolShortcutButton, SymbolPanelEntryPolicy.opens(connection != null, symbolPanel != null));
             ViewPolicy.setSelected(symbolShortcutButton, ViewPolicy.isVisible(symbolPanel));
         }
@@ -13181,6 +13235,7 @@ public final class MSIMEInputService extends InputMethodService {
             if (Build.VERSION.SDK_INT >= 30)
                 floatingShortcutButton.setStateDescription(floating ? "已开启" : "已关闭");
         }
+        imeToolbar.updateEditShortcuts();
         if (undoShortcutButton != null) {
             ViewPolicy.setVisible(undoShortcutButton, toolbarItemVisible(toolbarUndo, ToolbarOrderPolicy.Item.UNDO));
             ViewPolicy.setEnabled(undoShortcutButton, imeToolbar.canDispatchHistory());
