@@ -510,6 +510,23 @@ final class ImeLetterRows {
         row.addView(second, spaceIndex + 2, LayoutPolicy.weightedMatchParentParams(right));
     }
 
+    /**
+     * 分离式数字九宫格的底行：按 {@link SplitKeyboardPolicy#numberPadActionRowSplit} 缩放左右两段各键份额并在 0 / 空格前插入中缝，使左段、中缝与右段和上方数字九宫格前三行垂直对齐，且 0 始终留在右侧 1–9 下方。
+     */
+    void splitNumberPadActionRow(LinearLayout row, java.util.List<KeyboardActionRow.DesignEntry> entries) {
+        if (entries == null || entries.isEmpty() || row.getChildCount() != entries.size()) {
+            splitRow(row);
+            return;
+        }
+        SplitKeyboardPolicy.NumberPadActionRowSplit plan = SplitKeyboardPolicy.numberPadActionRowSplit(
+            entries, splitWidthDp(), s.splitKeyboardGapPercent(), s.splitKeyboardGapExplicit());
+        float[] weights = plan.keyWeights();
+        for (int index = 0; index < weights.length; index++) {
+            row.getChildAt(index).setLayoutParams(LayoutPolicy.weightedMatchParentParams(weights[index]));
+        }
+        row.addView(splitGap(), plan.cutIndex(), LayoutPolicy.weightedMatchParentParams(plan.gapWeight()));
+    }
+
     /** 26 键第二排两端的半键缩进：和 14/18 键「宽窄」第二排的占位格一样，建完这一排后指定所属的键（{@link KeyboardSpacer#setOwner}），点在里面不丢。 */
     private KeyboardSpacer indent() {
         return new KeyboardSpacer(s);

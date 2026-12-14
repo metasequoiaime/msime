@@ -663,7 +663,7 @@ final class ImeBottomRow {
         String signature = layout + ":" + numberPad + ":" + globe + ":" + ownBottom + ":" + split + ":" + swapLanguageNumber
             + ":" + english + ":" + style + ":" + symbolFirst + ":" + numberPadSpace.resolved() + ":" + languageLeft
             + ":" + shuangpinZero
-            + (split ? ":" + s.imeLetterRows.splitWidthDp() : "")
+            + (split ? ":" + s.imeLetterRows.splitWidthDp() + ":" + s.splitKeyboardGapPercent() + ":" + s.splitKeyboardGapExplicit() : "")
             + (split && s.quickPunctuationButton != null ? ":" + s.quickPunctuationButton.getVisibility() : "");
         // 数字九宫格的底行跟着进入它的键面排：返回键留在原来 123 那一格（签名里已有 layout，换入口会重排）。
         java.util.List<KeyboardActionRow.DesignEntry> entries = ownBottom ? java.util.List.of()
@@ -686,9 +686,12 @@ final class ImeBottomRow {
         }
         s.actionRowSignature = signature;
         s.actionRow.removeAllViews();
+        java.util.List<KeyboardActionRow.DesignEntry> placed = split && numberPad
+            ? new java.util.ArrayList<>(entries.size()) : null;
         for (KeyboardActionRow.DesignEntry entry : entries) {
             Button key = actionRowKey(entry.slot());
             if (key == null) continue;
+            if (placed != null) placed.add(entry);
             placeKey(s.actionRow, entry.slot(), key, LayoutPolicy.weightedMatchParentParams(entry.weight()));
         }
         // 样式第一次把句号键排进底行时它刚建好，键面还是建键时的「.」，这里按当前标点模式补上。
@@ -696,7 +699,10 @@ final class ImeBottomRow {
         // The quick punctuation key hides itself when the scheme has no punctuation to offer, and
         // the loop above just told every slot it was visible.
         if (!ownBottom) s.updateQuickPunctuation();
-        if (split) s.imeLetterRows.splitSpaceRow(s.actionRow);
+        if (split) {
+            if (numberPad) s.imeLetterRows.splitNumberPadActionRow(s.actionRow, placed);
+            else s.imeLetterRows.splitSpaceRow(s.actionRow);
+        }
         s.imeStyler.applyKeyboardGeometry();
     }
 }

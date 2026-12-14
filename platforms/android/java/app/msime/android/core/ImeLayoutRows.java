@@ -653,6 +653,11 @@ final class ImeLayoutRows {
         // 右侧大回车外框的列宽按画着的键面取：笔画的数字层借的是这块九宫格，沿用笔画外框的份额，和它的字母层是同一个外框，切层时 符、切换键和回车不横移。
         int frameLayout = s.displayedTouchLayout(s.view);
         float tallSide = KeyboardActionRow.tallReturnSideWeight(frameLayout);
+        float tallGrid = KeyboardActionRow.tallReturnGridWeight(frameLayout);
+        SplitKeyboardPolicy.NumberPadSplit splitFrame = splitDigits
+            ? splitNumberPad(tallReturn ? tallSide : NineKeyLayout.SIDE_COLUMN_WEIGHT,
+                tallReturn ? tallGrid : NineKeyLayout.GRID_WEIGHT)
+            : null;
         // 左列是一整条底轨、符号不画键帽（字母层与 iOS 相同）；数字层的运算符底轨占前两行，#+= 占第三行。左列符号可滚动和自定义；数字层右列是删除、小数点和最下面一格：空格在右列时（Android 原来的排法）是带语音手势的空格、0 移到底行中间，空格在底行时是 ！（借用数字页同样如此，见 `touch_number_pad_space`）。
         FrameLayout sidebar = symbolSidebar(digits, false, tallReturn, true);
         attachSpellings(sidebar, SpellingPlacement.SIDEBAR);
@@ -662,16 +667,22 @@ final class ImeLayoutRows {
                 more = s.keyId(s.keyboardKey("#+=", "切换到更多符号", s.imeLetterRows::showMoreSymbols), "SoftLayer");
                 s.imeKeyFaces.attachFunction(more);
             }
-            container.addView(tallReturnLeftColumn(sidebar, more), LayoutPolicy.weightedMatchParentParams(tallSide));
-            if (splitDigits) container.addView(splitNumberPadGap(),
-                LayoutPolicy.weightedMatchParentParams(splitNumberPadGapWeight()));
+            if (splitFrame != null) {
+                container.addView(tallReturnLeftColumn(sidebar, more),
+                    LayoutPolicy.weightedMatchParentParams(splitFrame.leftWeight()));
+                container.addView(splitNumberPadGap(), LayoutPolicy.weightedMatchParentParams(splitFrame.gapWeight()));
+            } else {
+                container.addView(tallReturnLeftColumn(sidebar, more), LayoutPolicy.weightedMatchParentParams(tallSide));
+            }
         } else if (digits) {
             LinearLayout left = LayoutPolicy.column(s);
             Button more = s.keyId(s.keyboardKey("#+=", "切换到更多符号", s.imeLetterRows::showMoreSymbols), "SoftLayer");
             s.imeKeyFaces.attachFunction(more);
             addNumberPadSidebar(left, sidebar, more);
-            container.addView(left, LayoutPolicy.weightedMatchParentParams(NineKeyLayout.SIDE_COLUMN_WEIGHT));
-            if (splitDigits) container.addView(splitNumberPadGap(), LayoutPolicy.weightedMatchParentParams(splitNumberPadGapWeight()));
+            container.addView(left, LayoutPolicy.weightedMatchParentParams(
+                splitFrame != null ? splitFrame.leftWeight() : NineKeyLayout.SIDE_COLUMN_WEIGHT));
+            if (splitFrame != null) container.addView(splitNumberPadGap(),
+                LayoutPolicy.weightedMatchParentParams(splitFrame.gapWeight()));
         } else container.addView(sidebar, LayoutPolicy.weightedMatchParentParams(NineKeyLayout.SIDE_COLUMN_WEIGHT));
 
         LinearLayout grid = LayoutPolicy.column(s);
@@ -719,9 +730,13 @@ final class ImeLayoutRows {
             }
             grid.addView(row, LayoutPolicy.weightedWidthParams(1));
         }
-        if (tallReturn) container.addView(tallReturnMiddleColumn(grid, KeyboardActionRow.tallReturnGridShare(frameLayout), digits),
-            LayoutPolicy.weightedMatchParentParams(KeyboardActionRow.tallReturnGridWeight(frameLayout)));
-        else container.addView(grid, LayoutPolicy.weightedMatchParentParams(NineKeyLayout.GRID_WEIGHT));
+        if (tallReturn) {
+            LinearLayout middle = tallReturnMiddleColumn(grid, KeyboardActionRow.tallReturnGridShare(frameLayout), digits);
+            if (splitFrame != null) container.addView(middle, LayoutPolicy.weightedMatchParentParams(splitFrame.gridWeight()));
+            else container.addView(middle, LayoutPolicy.weightedMatchParentParams(KeyboardActionRow.tallReturnGridWeight(frameLayout)));
+        } else if (splitFrame != null) {
+            container.addView(grid, LayoutPolicy.weightedMatchParentParams(splitFrame.gridWeight()));
+        } else container.addView(grid, LayoutPolicy.weightedMatchParentParams(NineKeyLayout.GRID_WEIGHT));
 
         LinearLayout actions = LayoutPolicy.column(s);
         Runnable deleteAction = borrowed ? s::deleteFromHandwriting : () -> {
@@ -738,7 +753,8 @@ final class ImeLayoutRows {
             else addNineKey(actions, nineKeyRewriteKey());
             if (digits) attachLastNineDigit(actions);
             addTallReturnKey(actions);
-            container.addView(actions, LayoutPolicy.weightedMatchParentParams(tallSide));
+            if (splitFrame != null) container.addView(actions, LayoutPolicy.weightedMatchParentParams(splitFrame.actionsWeight()));
+            else container.addView(actions, LayoutPolicy.weightedMatchParentParams(tallSide));
             hideActionRowForTallReturn();
             return;
         }
@@ -753,7 +769,8 @@ final class ImeLayoutRows {
             else addNineKey(actions, nineKeyDigitExclamationKey());
             // 重建数字网格时空格换了父容器，即使底行签名相同也要重新确认归属。
             s.actionRowSignature = "";
-            container.addView(actions, LayoutPolicy.weightedMatchParentParams(NineKeyLayout.SIDE_COLUMN_WEIGHT));
+            container.addView(actions, LayoutPolicy.weightedMatchParentParams(
+                splitFrame != null ? splitFrame.actionsWeight() : NineKeyLayout.SIDE_COLUMN_WEIGHT));
             return;
         }
         addNineKey(actions, nineKeyRewriteKey());
@@ -778,10 +795,10 @@ final class ImeLayoutRows {
         return gap;
     }
 
-    /** 数字九宫格与 26 键使用同一套中缝比例和宽屏上限规则。 */
-    private float splitNumberPadGapWeight() {
-        return SplitKeyboardPolicy.numberPadGapWeight(NineKeyLayout.SIDE_COLUMN_WEIGHT, NineKeyLayout.GRID_WEIGHT,
-            s.getResources().getConfiguration().screenWidthDp,
+    /** 数字九宫格与 26 键共用同一套可用宽度、中缝比例和宽屏上限规则。 */
+    private SplitKeyboardPolicy.NumberPadSplit splitNumberPad(float sideWeight, float gridWeight) {
+        return SplitKeyboardPolicy.numberPadSplit(sideWeight, gridWeight,
+            s.imeLetterRows.splitWidthDp(),
             s.splitKeyboardGapPercent(), s.splitKeyboardGapExplicit());
     }
 
