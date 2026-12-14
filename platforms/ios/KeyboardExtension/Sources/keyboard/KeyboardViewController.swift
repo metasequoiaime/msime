@@ -9639,7 +9639,16 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     session.flushPendingCharacters()
     flushDeferredInputSnapshot()
     defer { finishTemporaryEnglish() }
-    if !handwriting.isHidden && handwriting.hasInk { _ = handwriting.commitFirst(); return }
+    if !handwriting.isHidden && handwriting.hasInk {
+      let index = spaceSelectedCandidateIndex
+      spaceSelectedCandidateIndex = nil
+      if let index, handwritingResults.indices.contains(index) {
+        if handwriting.use(at: index) { handwritingResults = [] }
+      } else {
+        _ = handwriting.commitFirst()
+      }
+      return
+    }
     playInputClick(.enter)
     if inputScheme.isJapanese && hasComposition {
       let index = japaneseConversionIndex
@@ -9652,7 +9661,11 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     if let index = spaceSelectedCandidateIndex {
       spaceSelectedCandidateIndex = nil
       if visibleCandidateEngineIndices.indices.contains(index) {
-        render(session.selectCandidate(at: UInt(visibleCandidateEngineIndices[index])))
+        if visibleCandidateIdentities.indices.contains(index), let identity = visibleCandidateIdentities[index] {
+          render(session.selectCandidate(generation: identity.generation, globalIndex: identity.index))
+        } else {
+          render(session.selectCandidate(at: UInt(visibleCandidateEngineIndices[index])))
+        }
         return
       }
     }

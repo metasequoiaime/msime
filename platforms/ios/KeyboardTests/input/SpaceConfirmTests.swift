@@ -4,7 +4,7 @@ import XCTest
 
 /// 「空格确认」（Space Confirm）开关的持久化、策略和键盘端行为回归测试：
 /// - 默认开启（保持现有空格直接上屏行为）；
-/// - 关闭后，组字中轻点空格仅高亮选中目标候选词，不写入文档、不循环切换、保持组字，点选候选词仍正常上屏；
+/// - 关闭后，组字中轻点空格依次高亮候选词（末尾回卷），不写入文档、保持组字，按回车或点选候选词正常上屏；
 /// - 覆盖 26 键全拼、26 键小鹤双拼、无候选普通空格、编辑继续输入、英文模式与日文转换模式交互。
 @MainActor
 final class SpaceConfirmTests: XCTestCase {
@@ -171,6 +171,19 @@ final class SpaceConfirmTests: XCTestCase {
     // 无组字时轻点空格仍插入普通空格。
     try tapSpace(in: onController)
     XCTAssertEqual(document.insertions, [expectedWord, " "], "无候选时空格照常输入普通空格")
+
+    // 空格高亮第 2 个候选后，按回车应直接提交当前高亮候选。
+    document.reset()
+    try tapLetters("nihao", in: onController)
+    let secondWord = try candidateTitle(at: 2, in: onController)
+    XCTAssertFalse(secondWord.isEmpty)
+    try tapSpace(in: onController)
+    try tapSpace(in: onController)
+    let returnButton = try XCTUnwrap(
+      descendants(onController.view).first { $0.accessibilityIdentifier == "returnKey" && !$0.isHidden } as? UIButton)
+    returnButton.sendActions(for: .primaryActionTriggered)
+    XCTAssertEqual(document.insertions, [secondWord], "回车应上屏空格高亮选中的候选词")
+    XCTAssertFalse(onController.hasComposition)
   }
 
   func testXiaoheShuangpinRespectsSpaceConfirmSwitch() throws {
