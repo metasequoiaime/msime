@@ -1,7 +1,6 @@
-import { FlickThresholdSettings, FlickThresholdSettingsState } from '../keyboard/settings/FlickThresholdSettings';
+import { FlickThresholdSettings, FlickThresholdSettingsError, FlickThresholdSettingsState } from '../keyboard/settings/FlickThresholdSettings';
 import { NineKeyFlickPolicy } from '../keyboard/input/NineKeyFlickPolicy';
 
-const FLICK_HELP: string = '滑动超过此距离后输入字母：上滑第一个、左滑第二个、右滑第三个。距离越小越容易触发；数字用长按输入。';
 
 @Component
 export struct NineKeyFlickPanel {
@@ -11,7 +10,7 @@ export struct NineKeyFlickPanel {
   @Prop @Watch('reload') refresh: number = 0;
   @State private threshold: number = NineKeyFlickPolicy.DEFAULT_THRESHOLD_VP;
   @State private ready: boolean = false;
-  @State private error: string = '';
+  @State private error: FlickThresholdSettingsError = '';
 
   aboutToAppear(): void { this.reload(); }
 
@@ -33,20 +32,28 @@ export struct NineKeyFlickPanel {
     }
   }
 
+  private errorMessage(): Resource {
+    switch (this.error) {
+      case 'distance': return $r('app.string.settings_flick_distance_invalid');
+      case 'read': return $r('app.string.settings_read_failed');
+      default: return $r('app.string.settings_save_or_conflict');
+    }
+  }
+
   build() {
     Column({ space: 24 }) {
       Row({ space: 16 }) {
-        Button('返回').onClick((): void => this.back())
-        Text('九键四向滑动').fontSize(22).fontWeight(FontWeight.Bold).layoutWeight(1)
+        Button($r('app.string.settings_back')).onClick((): void => this.back())
+        Text($r('app.string.settings_nine_key_swipes')).fontSize(22).fontWeight(FontWeight.Bold).layoutWeight(1)
       }.width('100%')
       Column({ space: 12 }) {
         Row({ space: 8 }) {
-          Text('滑动距离').fontSize(16)
+          Text($r('app.string.settings_flick_distance')).fontSize(16)
           Button('?').type(ButtonType.Circle).width(28).height(28)
-            .accessibilityText(`滑动距离的说明：${FLICK_HELP}`)
+            .accessibilityText($r('app.string.settings_flick_help'))
             .onClick((): void => {
-              this.getUIContext().showAlertDialog({ title: '滑动距离', message: FLICK_HELP,
-                confirm: { value: '好', action: (): void => {} } });
+              this.getUIContext().showAlertDialog({ title: $r('app.string.settings_flick_distance'), message: $r('app.string.settings_flick_help'),
+                confirm: { value: $r('app.string.settings_ok'), action: (): void => {} } });
             })
           Blank()
           Text(`${this.threshold}`).fontSize(16)
@@ -54,13 +61,13 @@ export struct NineKeyFlickPanel {
         Slider({ value: this.threshold, min: NineKeyFlickPolicy.MIN_THRESHOLD_VP,
           max: NineKeyFlickPolicy.MAX_THRESHOLD_VP, step: NineKeyFlickPolicy.THRESHOLD_STEP_VP })
           .enabled(this.ready)
-          .accessibilityText('九键滑动距离')
+          .accessibilityText($r('app.string.settings_flick_accessibility'))
           .onChange((value: number, mode: SliderChangeMode): void => this.change(value, mode))
       }.width('100%')
       if (this.error.length > 0) {
         Row({ space: 12 }) {
-          Text(this.error).fontColor($r('sys.color.font_secondary')).layoutWeight(1)
-          Button('重试').onClick((): void => this.reload())
+          Text(this.errorMessage()).fontColor($r('sys.color.font_secondary')).layoutWeight(1)
+          Button($r('app.string.settings_retry')).onClick((): void => this.reload())
         }.width('100%')
       }
       Blank()
