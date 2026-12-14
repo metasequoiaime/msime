@@ -9,9 +9,12 @@ inline bool MSIMEKeepWubiForm(NSDictionary *view, NSDictionary *row) {
         ![view[@"local_mode"] isEqual:@"none"] || [view[@"answered_by_pinyin_fallback"] isEqual:@YES] ||
         [view[@"dedicated_english"] isEqual:@YES] || ![row isKindOfClass:NSDictionary.class] ||
         !([row[@"source"] isEqual:@0] || [row[@"source"] isEqual:@1])) return false;
+    id text = row[@"text"];
     id code = row[@"code"];
+    // 「於」另有 ywu/ywuy；把 gf、gfk 也转成「於」会丢掉姓氏「于」。
+    if ([text isEqual:@"于"] && ([code isEqual:@"gf"] || [code isEqual:@"gfk"])) return true;
     // 「餘」有自己的五笔编码。86 版的「余」为 wtu，98 版和新世纪版为 wgs、wgsu。
-    return [row[@"text"] isEqual:@"余"] && ([code isEqual:@"wtu"] || [code isEqual:@"wgs"] || [code isEqual:@"wgsu"]);
+    return [text isEqual:@"余"] && ([code isEqual:@"wtu"] || [code isEqual:@"wgs"] || [code isEqual:@"wgsu"]);
 }
 
 inline bool MSIMEKeepWubiCommit(NSDictionary *view, NSDictionary *context, NSString *commit) {
