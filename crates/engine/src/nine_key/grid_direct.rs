@@ -3,7 +3,7 @@
 use std::cmp::Reverse;
 use std::collections::HashMap;
 
-use super::{KeyGrid, NineKeySession, SpellingTable, QUERY_PATH_LIMIT};
+use super::{KeyGrid, NineKeySession, SpellingTable, DIGIT_LIMIT, QUERY_PATH_LIMIT};
 use crate::helpcode::SharedKeymap;
 use crate::quanpin::dictionary::RowCacheBatch;
 use crate::shared_string::SharedString;
@@ -12,20 +12,181 @@ use crate::types::{FuzzyPinyinOptions, WordItem};
 pub(super) struct GridDirect {
     table: SharedKeymap,
     uppercase: bool,
+    slash: bool,
 }
 
 impl NineKeySession {
-    pub(crate) fn set_grid_direct(&mut self, table: Option<SharedKeymap>, uppercase: bool) {
-        self.direct = table.map(|table| GridDirect { table, uppercase });
+    pub(crate) fn set_grid_direct(
+        &mut self,
+        table: Option<SharedKeymap>,
+        uppercase: bool,
+        slash: bool,
+    ) {
+        self.direct = table.map(|table| GridDirect {
+            table,
+            uppercase,
+            slash,
+        });
+    }
+
+    pub(crate) fn grid_direct_slash_available(&self) -> bool {
+        let Some(direct) = self.direct.as_ref().filter(|direct| direct.slash) else {
+            return false;
+        };
+        if self.helpcode.is_some() || self.caret.is_some() || self.digits.len() >= DIGIT_LIMIT {
+            return false;
+        }
+        if self.digits.len() < 3 || self.digits.ends_with('/') {
+            return false;
+        }
+        let input = GridDirectInput::new(
+            self.grid.spelling_table(),
+            &self.digits,
+            &self.locked,
+            &self.splits,
+            self.initial.map(|initial| initial.letter),
+        );
+        input.can_accept_slash(direct)
+    }
+
+    pub(crate) fn append_grid_direct_slash(&mut self) -> bool {
+        if !self.grid_direct_slash_available() {
+            return false;
+        }
+        self.digits.push('/');
+        self.refresh();
+        true
+    }
+
+    pub(super) fn has_direct_marker(&self) -> bool {
+        self.direct.is_some() && self.digits.contains('/')
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct GridDirectInput<'a> {
+    spellings: &'static SpellingTable,
+    digits: &'a str,
+    locked: &'a [String],
+    splits: &'a [usize],
+    initial: Option<u8>,
+}
+
+impl<'a> GridDirectInput<'a> {
+    pub(super) fn new(
+        spellings: &'static SpellingTable,
+        digits: &'a str,
+        locked: &'a [String],
+        splits: &'a [usize],
+        initial: Option<u8>,
+    ) -> Self {
+        Self {
+            spellings,
+            digits,
+            locked,
+            splits,
+            initial,
+        }
+    }
+
+    fn syllables(self, offset: usize, index: usize) -> impl Iterator<Item = &'static str> + 'a {
+        self.digits
+            .get(offset..offset + 2)
+            .and_then(|pair| self.spellings.by_code.get(pair))
+            .into_iter()
+            .flatten()
+            .filter(move |(syllable, intact)| {
+                *intact
+                    && self
+                        .locked
+                        .get(index)
+                        .is_none_or(|locked| syllable == locked)
+                    && (index != self.locked.len()
+                        || self
+                            .initial
+                            .is_none_or(|letter| syllable.as_bytes().first() == Some(&letter)))
+            })
+            .map(|(syllable, _)| syllable.as_str())
+    }
+
+    fn part(self, direct: &GridDirect, offset: usize, width: usize) -> Option<(&'a str, usize)> {
+        let start = offset + 2;
+        let code = self.digits.get(start..start + width)?;
+        if !code.bytes().all(|key| key.is_ascii_alphabetic()) {
+            return None;
+        }
+        let close = self.closes_at(direct, start + width, width);
+        let end = start + width + usize::from(close);
+        if self.digits.len() - end == 1 {
+            return None;
+        }
+        if (width > 0 && start < self.locked.len() * 2)
+            || self
+                .splits
+                .iter()
+                .any(|&split| offset < split && split < end)
+        {
+            return None;
+        }
+        if width == 2
+            && !close
+            && self.digits.len() != 4
+            && !(direct.uppercase && code.as_bytes()[1].is_ascii_uppercase())
+        {
+            return None;
+        }
+        Some((code, end))
+    }
+
+    fn closes_at(self, direct: &GridDirect, end: usize, width: usize) -> bool {
+        width > 0 && direct.slash && self.digits.as_bytes().get(end) == Some(&b'/')
+    }
+
+    fn can_accept_slash(self, direct: &GridDirect) -> bool {
+        let mut reachable = [false; DIGIT_LIMIT + 1];
+        reachable[0] = true;
+        // 锁定范围内始终每音节两键。之后只有首个未锁定音节受到首字母限制。
+        let locked_end = self.locked.len() * 2;
+        for offset in 0..self.digits.len() {
+            if !reachable[offset] {
+                continue;
+            }
+            let index = if offset <= locked_end {
+                offset / 2
+            } else {
+                self.locked.len() + 1
+            };
+            if self.syllables(offset, index).next().is_none() {
+                continue;
+            }
+            let start = offset + 2;
+            if (1..=2).contains(&self.digits.len().saturating_sub(start))
+                && start >= locked_end
+                && self.digits.as_bytes()[start..]
+                    .iter()
+                    .all(u8::is_ascii_alphabetic)
+                && !self
+                    .splits
+                    .iter()
+                    .any(|&split| offset < split && split < self.digits.len())
+            {
+                return true;
+            }
+            for width in [1, 2, 0] {
+                if let Some((_, end)) = self.part(direct, offset, width) {
+                    reachable[end] = true;
+                }
+            }
+        }
+        false
     }
 }
 
 struct Search<'a, 'db> {
     dictionary: &'a mut RowCacheBatch<'db>,
     direct: &'a GridDirect,
-    spellings: &'static SpellingTable,
     keyboard: KeyGrid,
-    digits: &'a str,
+    input: GridDirectInput<'a>,
     budget: usize,
     queries: usize,
     sentences: bool,
@@ -38,23 +199,22 @@ impl GridDirect {
         &self,
         dictionary: &mut RowCacheBatch<'_>,
         grid: KeyGrid,
-        digits: &str,
+        input: GridDirectInput<'_>,
     ) -> Vec<WordItem> {
         let keyboard = match grid {
             KeyGrid::FourteenKeyShuangpin(_) => KeyGrid::FourteenKey,
             KeyGrid::EighteenKeyShuangpin(_) => KeyGrid::EighteenKey,
             _ => return Vec::new(),
         };
-        if digits.len() < 3 {
+        if input.digits.len() < 3 {
             return Vec::new();
         }
         let sentences = dictionary.grid_sentence_enabled();
         let mut search = Search {
             dictionary,
             direct: self,
-            spellings: grid.spelling_table(),
             keyboard,
-            digits,
+            input,
             budget: 512,
             queries: QUERY_PATH_LIMIT,
             sentences,
@@ -68,7 +228,7 @@ impl GridDirect {
         if search.rows.is_empty() {
             return search.rows;
         }
-        let covered = SharedString::from(digits);
+        let covered = SharedString::from(input.digits);
         for row in &mut search.rows {
             if row.canonical_pinyin.is_empty() {
                 row.canonical_pinyin = row.pinyin.clone();
@@ -137,7 +297,7 @@ impl<'a> Search<'a, '_> {
             return;
         }
         self.budget -= 1;
-        if offset == self.digits.len() {
+        if offset == self.input.digits.len() {
             if codes.iter().all(|code| code.is_empty()) {
                 return;
             }
@@ -162,41 +322,22 @@ impl<'a> Search<'a, '_> {
             self.rows.extend(rows);
             return;
         }
-        let digits = self.digits;
-        let Some(pair) = digits.get(offset..offset + 2) else {
-            return;
-        };
-        let Some(syllables) = self.spellings.by_code.get(pair) else {
-            return;
-        };
-        let start = offset + 2;
         let old = reading.len();
+        let index = codes.len();
         for width in [1, 2, 0] {
-            let Some(code) = digits.get(start..start + width) else {
+            let Some((code, end)) = self.input.part(self.direct, offset, width) else {
                 continue;
             };
-            if digits.len() == start + width + 1 {
-                continue;
-            }
-            if width == 2
-                && digits.len() != 4
-                && !(self.direct.uppercase && code.as_bytes()[1].is_ascii_uppercase())
-            {
-                continue;
-            }
-            for (syllable, intact) in syllables {
+            for syllable in self.input.syllables(offset, index) {
                 if self.budget == 0 || self.queries == 0 {
                     return;
-                }
-                if !intact {
-                    continue;
                 }
                 if old != 0 {
                     reading.push('\'');
                 }
                 reading.push_str(syllable);
                 codes.push(code);
-                self.visit(start + width, reading, codes);
+                self.visit(end, reading, codes);
                 codes.pop();
                 reading.truncate(old);
             }

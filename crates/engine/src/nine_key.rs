@@ -1123,6 +1123,9 @@ impl NineKeySession {
         let mut index = first_index;
         while self.active() {
             if self.candidates.is_empty() {
+                if self.has_direct_marker() {
+                    break;
+                }
                 if self.grid.takes_exact_letters() {
                     self.digits.make_ascii_lowercase();
                 }
@@ -1159,6 +1162,11 @@ impl NineKeySession {
         match command {
             Command::CommitCandidate => return self.select(0),
             Command::CommitRaw => {
+                if self.candidates.is_empty() && self.has_direct_marker() {
+                    self.clear_composition();
+                    self.refresh();
+                    return KeyResult::handled();
+                }
                 // 14 键的组码只是每组的首字母（按「你好」的键是 `bugao`），不是用户想写的字母：原样上屏改为结束组字、逐段取首选，与 `finish(0)` 相同。没有候选时只剩组码可上屏。
                 if !self.grid.offers_raw_key() && !self.candidates.is_empty() {
                     return self.finish(0);
@@ -1517,6 +1525,7 @@ impl NineKeySession {
         self.lock_undo.resize_with(self.locked.len(), || None);
         let grid = self.grid;
         let precise = self.precise();
+        let direct_marker = self.has_direct_marker();
         let table = grid.spelling_table();
         let locked_length = self.locked_length();
         let remaining = remaining_digits(&self.digits, locked_length);
@@ -1829,12 +1838,19 @@ impl NineKeySession {
                 }
             }
         }
-        if let Some(direct) = self
-            .direct
-            .as_ref()
-            .filter(|_| self.locked.is_empty() && initial.is_none() && splits.is_empty())
-        {
-            for candidate in direct.candidates(&mut dictionary, grid, remaining) {
+        if let Some(direct) = &self.direct {
+            if direct_marker {
+                candidates.clear();
+                leading.clear();
+            }
+            let input = grid_direct::GridDirectInput::new(
+                table,
+                &self.digits,
+                &self.locked,
+                &self.splits,
+                initial,
+            );
+            for candidate in direct.candidates(&mut dictionary, grid, input) {
                 if !self.single_character_only || !is_han_phrase(&candidate.word) {
                     push_ranked(
                         &mut candidates,

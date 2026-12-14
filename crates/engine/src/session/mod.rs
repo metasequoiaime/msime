@@ -193,6 +193,9 @@ impl Session {
             return self.after_nine_key(result);
         }
         if self.nine_key.active() {
+            if value == b'/' && self.nine_key.append_grid_direct_slash() {
+                return KeyResult::handled();
+            }
             // `'` splits the grid's syllables where the user is typing; any other key is still the host's to handle.
             if value == b'\'' {
                 let result = self.nine_key.character(value);
@@ -342,6 +345,7 @@ impl Session {
                     .clone()
                     .filter(|table| direct && !table.is_empty()),
                 modes.direct_helpcode_uppercase,
+                modes.direct_helpcode_slash,
             );
         }
         let result = self.nine_key.character(code);
@@ -476,6 +480,9 @@ impl Session {
         self.input.pending_touch = None;
         if !self.nine_key.active() {
             return self.input.handle_punctuation(value);
+        }
+        if value == b'/' && self.nine_key.append_grid_direct_slash() {
+            return KeyResult::handled();
         }
         // 网格辅助码筛空时标点不上屏，组字留着。
         if self.nine_key.grid_helpcode_blocks() {
@@ -946,6 +953,9 @@ impl Session {
                 snapshot.scheme,
             );
             snapshot.grid_helpcode_available = self.grid_helpcode_available();
+            if self.nine_key.grid_direct_slash_available() {
+                snapshot.spelling_symbols.push('/');
+            }
             return snapshot;
         }
         let input = &self.input;

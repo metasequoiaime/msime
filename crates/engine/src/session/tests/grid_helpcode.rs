@@ -691,6 +691,66 @@ fn grid_direct_helpcode_matches_the_character_inside_a_phrase() {
 }
 
 #[test]
+fn grid_direct_helpcode_accepts_slash_between_locked_and_unlocked_syllables() {
+    let fixture = Fixture::new(SQL);
+    for grid in layouts().into_iter().filter(|grid| shuangpin(*grid)) {
+        let mut session = session_with(&fixture, grid, |options| {
+            options.shuangpin_helpcode_modes.direct_helpcode = true;
+        });
+        type_reading(&mut session, grid, "ni");
+        assert!(!session.snapshot().spelling_symbols.contains('/'));
+        let choice = session
+            .snapshot()
+            .nine_key_spellings
+            .iter()
+            .position(|syllable| syllable == "ni")
+            .unwrap();
+        assert!(session.choose_nine_key_spelling(choice).handled);
+        session.grid_key(b'c');
+        session.grid_key(b'd');
+        let before = session.snapshot();
+        assert!(before.spelling_symbols.contains('/'));
+        let result = session.character(b'/', false);
+        assert!(result.handled && result.commit.is_none());
+        assert_eq!(
+            session.snapshot().editing_text,
+            format!("{}/", before.editing_text)
+        );
+        assert!(!session.snapshot().spelling_symbols.contains('/'));
+        assert!(session.command(Command::Backspace).handled);
+        assert_eq!(session.snapshot().editing_text, before.editing_text);
+        assert!(session.punctuation(b'/').handled);
+        type_reading(&mut session, grid, "hao");
+        let full = whole_words(&session);
+        assert!(full.iter().any(|word| word == "拟好"), "{grid:?}");
+        assert!(!full.iter().any(|word| word == "你好"), "{grid:?}");
+        let index = words(&session)
+            .iter()
+            .position(|word| word == "拟好")
+            .unwrap();
+        assert_eq!(session.select(index).commit.as_deref(), Some("拟好"));
+        assert!(session.snapshot().editing_text.is_empty());
+    }
+}
+
+#[test]
+fn grid_direct_helpcode_slash_off_keeps_the_existing_punctuation_path() {
+    let fixture = Fixture::new(SQL);
+    for grid in layouts().into_iter().filter(|grid| shuangpin(*grid)) {
+        let mut session = session_with(&fixture, grid, |options| {
+            options.shuangpin_helpcode_modes.direct_helpcode = true;
+            options.shuangpin_helpcode_modes.direct_helpcode_slash = false;
+        });
+        type_reading(&mut session, grid, "ni");
+        session.grid_key(b'c');
+        let snapshot = session.snapshot();
+        assert!(!snapshot.spelling_symbols.contains('/'));
+        assert!(!session.character(b'/', false).handled);
+        assert_eq!(session.snapshot().editing_text, snapshot.editing_text);
+    }
+}
+
+#[test]
 fn grid_direct_helpcode_builds_a_sentence_without_the_phrase_in_the_dictionary() {
     let fixture = Fixture::new(
         "CREATE TABLE tbl_1_n(key TEXT,jp TEXT,value TEXT,weight INTEGER);

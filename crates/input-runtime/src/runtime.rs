@@ -1886,6 +1886,10 @@ impl<E: InputEngine> Runtime<E> {
             // 暂存词段后不开放新模式；Tab 仅在剩余拼写能接收末尾辅助码时由引擎公布。
             spelling_symbols: if self.phrase_prefix.is_empty() || self.cached.local_mode != "none" {
                 self.cached.spelling_symbols.clone()
+            } else if self.grid_spells_helpcode_slash(b'/')
+                && self.cached.spelling_symbols.contains('/')
+            {
+                "/".into()
             } else if self.cached.spelling_symbols.contains('\t') {
                 "\t".to_owned()
             } else {
@@ -3796,7 +3800,9 @@ impl<E: InputEngine> Runtime<E> {
     fn punctuation(&mut self, value: u8) -> Result<EngineResult, RuntimeError> {
         // A symbol the Engine spells with (an operator in the expression mode) or opens a mode with (`/` with nothing composed) is input, whichever route the host chose for the key: finishing first would commit the half-typed spelling. A phrase still being held is a composition too, and the mark has to end it rather than open a mode after it.
         if self.cached.spelling_symbols.as_bytes().contains(&value)
-            && (self.cached.local_mode != "none" || self.phrase_prefix.is_empty())
+            && (self.cached.local_mode != "none"
+                || self.phrase_prefix.is_empty()
+                || self.grid_spells_helpcode_slash(value))
         {
             return self.engine.character(value, false);
         }
@@ -3809,6 +3815,14 @@ impl<E: InputEngine> Runtime<E> {
             return self.engine.punctuation(value);
         }
         self.finish_with_punctuation(value)
+    }
+
+    fn grid_spells_helpcode_slash(&self, value: u8) -> bool {
+        value == b'/'
+            && matches!(
+                self.cached.key_grid,
+                Some(KeyGrid::FourteenKeyShuangpin(_) | KeyGrid::EighteenKeyShuangpin(_))
+            )
     }
 
     /// 从宿主高亮的那一行结束组字，再把标点接在后面：普通标点键走到最后就是这一步，撤回 `/` 转出来的超级简拼之后的 `//` 也直接走这一步（`jianpin_slash`）。
@@ -3883,7 +3897,9 @@ impl<E: InputEngine> Runtime<E> {
                     .is_some_and(|scheme| !scheme.opens_table_modes())
                     || (!self.cached.editing_text.is_empty()
                         && !matches!(value, b'/' | b'@' | b'.' | b':'))));
-        if spells && self.cached.spelling_symbols.as_bytes().contains(&value) {
+        if (spells || self.grid_spells_helpcode_slash(value))
+            && self.cached.spelling_symbols.as_bytes().contains(&value)
+        {
             return self.engine.character(value, false);
         }
         if value == b'\'' && self.engine.takes_local_separator() {
@@ -4270,6 +4286,7 @@ impl<E: InputEngine> Runtime<E> {
                 if value != b'\t'
                     && !self.phrase_prefix.is_empty()
                     && self.cached.local_mode == "none"
+                    && !self.grid_spells_helpcode_slash(value)
                     && self.cached.spelling_symbols.as_bytes().contains(&value) =>
             {
                 self.punctuation(value)
