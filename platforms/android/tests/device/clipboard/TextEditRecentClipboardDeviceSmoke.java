@@ -59,7 +59,6 @@ public final class TextEditRecentClipboardDeviceSmoke extends DeviceSmoke {
         JSONObject values = new JSONObject(options.getJSONObject("preferences").toString())
             .put("scheme", "quanpin").put("touch_keyboard_layout", "twenty_six_key")
             .put("privacy_mode", false).put("clipboard_history", true)
-            .put("touch_toolbar", new JSONObject().put("clipboard", true))
             .put("touch_keyboard_schemes", new JSONObject().put("enabled", new JSONArray().put("quanpin"))
                 .put("selected", "quanpin"));
         JSONObject settings = originalLocal == null ? new JSONObject().put("version", 1)
@@ -68,7 +67,10 @@ public final class TextEditRecentClipboardDeviceSmoke extends DeviceSmoke {
             .put("platform.android.space_cursor", true).put("platform.android.space_voice", true)
             .put("platform.android.clipboard_suggestion", true).put("platform.android.toolbar_hidden", false);
         try {
-            if (passwordPasteOnly) values.put("clipboard_history", false);
+            if (passwordPasteOnly) {
+                values.put("clipboard_history", false)
+                    .put("touch_toolbar", new JSONObject().put("clipboard", true));
+            }
             save(preferences, ++revision, values);
             publish(local, settings.toString().getBytes(StandardCharsets.UTF_8));
             if (passwordPasteOnly) {

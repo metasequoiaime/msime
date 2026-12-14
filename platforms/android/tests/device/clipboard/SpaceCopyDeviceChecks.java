@@ -38,6 +38,17 @@ final class SpaceCopyDeviceChecks {
         clipboard = test.getTargetContext().getSystemService(ClipboardManager.class);
         test.restartIme();
         open("--ez password true --ez empty true --es expected-paste " + SENTINEL);
+        // 先在合成编辑器取得焦点后保存原剪贴板。后面的详情验收会在打开面板时补录当前内容。
+        ClipData original = clipboard.getPrimaryClip();
+        try {
+            checkPasswordPaste();
+        } finally {
+            if (original == null) clipboard.clearPrimaryClip();
+            else clipboard.setPrimaryClip(original);
+        }
+    }
+
+    private void checkPasswordPaste() throws Exception {
         seed();
         test.tap(test.described("更多"));
         test.tap(test.described("剪贴板").and(AccessibilityNodeInfo::isEnabled));
