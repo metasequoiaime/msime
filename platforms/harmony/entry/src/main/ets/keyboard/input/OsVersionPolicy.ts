@@ -1,43 +1,37 @@
-/**
- * The OS release, as the feedback report should carry it.
- *
- * The shared feedback page attaches the operating system version so a report says which release it
- * came from. A host that cannot supply one is not left with a blank: the page falls back to naming
- * the platform and pasting the web view's user agent. That fallback is what this host was doing —
- * a report from HarmonyOS said `平台：harmony` and then quoted a browser engine string, which
- * identifies the WebView rather than the system anyone would need to reproduce the problem on.
- *
- * `deviceInfo.osFullName` is formatted `<name>-<major>.<minor>.<feature>.<build>`. The page prints
- * it after the platform's own name, so the leading product name is dropped: `HarmonyOS 6.0.1.115`
- * rather than `HarmonyOS OpenHarmony-6.0.1.115`.
- *
- * Nothing is invented. This string goes into a report a user files, so it reports what the system
- * says or nothing at all — the same rule the macOS host applies to the value it reads out of
- * `SystemVersion.plist`.
- */
-
-/** Long enough for any release string, short enough that a stray value cannot fill a report. */
+/** 设置应用报告用户可核对的软件版本，账号诊断仍读底层系统版本。 */
 const MAX_VERSION_CHARACTERS = 64;
 
 export class OsVersionPolicy {
-  /**
-   * The release to attach, or null when what the system reported is not one.
-   *
-   * A value with no digit in it is not a version however it is formatted, and returning it would
-   * put a word where a release number belongs. Null is the honest answer, and the page already
-   * knows what to do with it.
-   */
+  /** 设置页和反馈报告用系统「软件更新」展示的产品版本，取不到才退回底层系统构建版本。 */
+  static settingsVersion(
+    displayVersion: string | undefined,
+    osFullName: string | undefined,
+  ): string | null {
+    const value = OsVersionPolicy.versionField(displayVersion);
+    if (value === null) return OsVersionPolicy.release(osFullName);
+    // 产品版本可以带机型前缀、括号中的构建信息或末尾的 SP 标记，只取四段软件版本号。
+    const product = /^(?:[A-Z0-9-]+\s+)?(\d+\.\d+\.\d+\.\d+)(?:\s*(?:\([^()]+\)|SP\d+))?$/i.exec(
+      value,
+    );
+    return product === null ? OsVersionPolicy.release(osFullName) : product[1];
+  }
+
+  /** 从系统版本字段读出构建版本，没有有效数值时返回 null。 */
   static release(osFullName: string | undefined): string | null {
-    if (typeof osFullName !== "string") return null;
-    const trimmed = osFullName.trim();
-    if (trimmed.length === 0 || trimmed.length > MAX_VERSION_CHARACTERS) return null;
-    // eslint-disable-next-line no-control-regex
-    if (/[\u0000-\u001f\u007f]/.test(trimmed)) return null;
-    // The product name before the first hyphen is dropped because the page prints the platform's
-    // own name in front of this. A value with no hyphen is taken whole: it is already the version.
+    const trimmed = OsVersionPolicy.versionField(osFullName);
+    if (trimmed === null) return null;
+    // 页面会加上平台名称；这里去掉系统版本字段中首个连字符之前的名称。
     const separator = trimmed.indexOf("-");
     const version = separator < 0 ? trimmed : trimmed.slice(separator + 1).trim();
     if (version.length === 0) return null;
     return /[0-9]/.test(version) ? version : null;
+  }
+
+  private static versionField(value: string | undefined): string | null {
+    if (typeof value !== "string" || value.length > MAX_VERSION_CHARACTERS) return null;
+    // eslint-disable-next-line no-control-regex
+    if (/[\u0000-\u001f\u007f]/.test(value)) return null;
+    const trimmed = value.trim();
+    return trimmed.length === 0 ? null : trimmed;
   }
 }
