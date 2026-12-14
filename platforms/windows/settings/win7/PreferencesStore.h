@@ -60,6 +60,8 @@ public:
       const bool optional_boolean = change.value.is_boolean() &&
           (change.path == std::vector<std::string>{"navigation", "mouse_wheel"} ||
            change.path == std::vector<std::string>{"navigation", "tab_moves_candidate"} ||
+           // 「左右 Shift 选词」（#12401）缺省关闭时共享序列化省略，首次开启需补出叶字段。
+           change.path == std::vector<std::string>{"keybindings", "shift_tap_select_candidates"} ||
            change.path == std::vector<std::string>{"backspace_reverts_selection"} ||
            change.path == std::vector<std::string>{"escape_keeps_selected_word"} ||
            change.path == std::vector<std::string>{"second_third_candidate", "enabled"} ||

@@ -47,6 +47,7 @@
 #include "StatisticsForm.h"
 #include "ToolbarPreview.h"
 #include "../InputSettingsModel.h"
+#include "../ShiftCandidateSettingsModel.h"
 #include "../PunctuationSettings.h"
 #include "../FloatingToolbarSizeModel.h"
 #include "../SettingsStateDirectory.h"
@@ -1592,7 +1593,10 @@ struct SettingsWindow::State {
         top += 40;
       }
     }
-    selection_height = top + 16;
+    item(L"BUTTON", shift_candidate::title, WS_TABSTOP | BS_AUTOCHECKBOX | BS_NOTIFY,
+         shift_candidate_selection, top, 28);
+    row_help(shift_candidate_help, shift_candidate::title, shift_candidate::help);
+    selection_height = top + 56;
   }
 
   HWND surface_row(Surface target, const wchar_t* type, const wchar_t* text, DWORD style,
@@ -1820,7 +1824,7 @@ struct SettingsWindow::State {
     EnableWindow(GetDlgItem(body, toolbar_theme), enabled);
     for (int id : {diagnostic_server, diagnostic_tsf, diagnostic_command_line_candidates, export_settings, import_settings})
       EnableWindow(GetDlgItem(body, id), enabled);
-    for (int id : {word_character_keys, second_third_candidate, backspace_reverts, escape_keeps_selected_word})
+    for (int id : {word_character_keys, second_third_candidate, backspace_reverts, escape_keeps_selected_word, shift_candidate_selection})
       EnableWindow(GetDlgItem(body, id), enabled);
     for (const auto& field : navigation_checks) EnableWindow(GetDlgItem(body, field.id), enabled);
     for (int id : {traditional_output, chinese_english_spacing, fullwidth_output,
@@ -2077,6 +2081,8 @@ struct SettingsWindow::State {
     };
     for (const auto* name : switch_fields) if (!has(name)) return false;
     for (const auto& field : check_fields) if (!has(field.second)) return false;
+    if (keys->contains("shift_tap_select_candidates") && !keys->at("shift_tap_select_candidates").is_boolean())
+      return false;
     const auto toolbar = preferences.find("floating_toolbar");
     if (toolbar == preferences.end() || !toolbar->is_object()) return false;
     for (const auto& field : toolbar_checks) {
@@ -2239,6 +2245,9 @@ struct SettingsWindow::State {
         second_third->value("enabled", false);
     SendMessageW(GetDlgItem(body, second_third_candidate), BM_SETCHECK,
         second_third_enabled ? BST_CHECKED : BST_UNCHECKED, 0);
+    SendMessageW(GetDlgItem(body, shift_candidate_selection), BM_SETCHECK,
+        preferences.value("keybindings", Json::object()).value("shift_tap_select_candidates", false)
+            ? BST_CHECKED : BST_UNCHECKED, 0);
     SendMessageW(GetDlgItem(body, escape_keeps_selected_word), BM_SETCHECK,
         preferences.value("escape_keeps_selected_word", false) ? BST_CHECKED : BST_UNCHECKED, 0);
     for (const auto& field : navigation_checks)
@@ -3243,6 +3252,9 @@ struct SettingsWindow::State {
             SendMessageW(GetDlgItem(body, id), BM_GETCHECK, 0, 0) == BST_CHECKED});
       if (id == second_third_candidate)
         job.changes.push_back({{"second_third_candidate", "enabled"},
+            SendMessageW(GetDlgItem(body, id), BM_GETCHECK, 0, 0) == BST_CHECKED});
+      if (id == shift_candidate_selection)
+        job.changes.push_back({{"keybindings", "shift_tap_select_candidates"},
             SendMessageW(GetDlgItem(body, id), BM_GETCHECK, 0, 0) == BST_CHECKED});
       if (id == escape_keeps_selected_word)
         job.changes.push_back({{"escape_keeps_selected_word"},

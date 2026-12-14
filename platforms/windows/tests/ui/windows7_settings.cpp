@@ -6,6 +6,7 @@
 #include "../../settings/win7/StatisticsData.h"
 #include "../../settings/win7/HelpcodeForm.h"
 #include "../../settings/InputSettingsModel.h"
+#include "../../settings/ShiftCandidateSettingsModel.h"
 #include "../../../../shared/contracts/msime_edition.h"
 
 #include <commctrl.h>
@@ -572,7 +573,8 @@ int main() {
   const HWND brackets = GetDlgItem(body, navigation_brackets);
   const HWND backspace = GetDlgItem(body, backspace_reverts);
   const HWND escape_keeps = GetDlgItem(body, escape_keeps_selected_word);
-  assert(word && second_third && brackets && backspace && escape_keeps);
+  const HWND shift_candidate = GetDlgItem(body, shift_candidate_selection);
+  assert(word && second_third && brackets && backspace && escape_keeps && shift_candidate);
   assert((GetWindowLongPtrW(word, GWL_STYLE) & WS_VISIBLE) != 0);
   assert(store.load().snapshot->revision() == saved.snapshot->revision());
   auto selection_seed = store.save(*saved.snapshot, {{{"word_character", "enabled"}, false},
@@ -627,6 +629,7 @@ int main() {
   ShowWindow(host, SW_SHOWNOACTIVATE);
   check_help(body, second_third_candidate_help, second_third,
       L"开启后，组字时按 ; 选第二个候选、按 ' 选第三个候选；组字中的 ' 不再作为音节分隔符。");
+  check_help(body, shift_candidate_help, shift_candidate, msime::settings::shift_candidate::help);
   check_help(body, escape_keeps_selected_word_help, escape_keeps,
       L"造词时按 Esc 只清除还没选的拼音、保留已选的词，再按一次 Esc 整体取消。");
   assert(store.load().snapshot->revision() == before_escape_help);
@@ -648,6 +651,18 @@ int main() {
   pump_until([&] { return IsWindowEnabled(escape_keeps) != FALSE; });
   assert(!store.load().snapshot->preferences().contains("escape_keeps_selected_word"));
   assert(SendMessageW(escape_keeps, BM_GETCHECK, 0, 0) == BST_UNCHECKED);
+  assert(!store.load().snapshot->preferences().at("keybindings").contains("shift_tap_select_candidates"));
+  assert(SendMessageW(shift_candidate, BM_GETCHECK, 0, 0) == BST_UNCHECKED);
+  const bool previous_shift_switch = store.load().snapshot->preferences().at("keybindings").at("switch_language_shift");
+  SendMessageW(shift_candidate, BM_CLICK, 0, 0);
+  pump_until([&] { return IsWindowEnabled(shift_candidate) != FALSE; });
+  assert(store.load().snapshot->preferences().at("keybindings").at("shift_tap_select_candidates") == true);
+  assert(store.load().snapshot->preferences().at("keybindings").at("switch_language_shift") == previous_shift_switch);
+  assert(SendMessageW(shift_candidate, BM_GETCHECK, 0, 0) == BST_CHECKED);
+  SendMessageW(shift_candidate, BM_CLICK, 0, 0);
+  pump_until([&] { return IsWindowEnabled(shift_candidate) != FALSE; });
+  assert(!store.load().snapshot->preferences().at("keybindings").contains("shift_tap_select_candidates"));
+  assert(SendMessageW(shift_candidate, BM_GETCHECK, 0, 0) == BST_UNCHECKED);
   const HWND mouse = GetDlgItem(body, navigation_mouse_wheel);
   assert(mouse && SendMessageW(mouse, BM_GETCHECK, 0, 0) == BST_UNCHECKED);
   SendMessageW(mouse, BM_CLICK, 0, 0);

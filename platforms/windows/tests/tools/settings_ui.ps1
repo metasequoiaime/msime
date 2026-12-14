@@ -1615,6 +1615,9 @@ try {
                         if ($pair[0] -eq 'selection' -and -not (Find-ByName $content 'Esc 保留已选词')) {
                             throw 'Input selection tab is missing Esc 保留已选词'
                         }
+                        if ($pair[0] -eq 'selection' -and -not (Find-ByName $content '左右 Shift 选词')) {
+                            throw 'Input selection tab is missing the Shift candidate control'
+                        }
                         if ($pair[0] -eq 'candidates' -and -not (Find-ByName $content '回车学英文词')) {
                             throw 'Input candidates tab is missing 回车学英文词'
                         }

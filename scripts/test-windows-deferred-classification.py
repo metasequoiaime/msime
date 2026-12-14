@@ -28,6 +28,8 @@ HARNESS = r'''
 #include "WubiCandidateSelectionPolicy.h"
 #include "LocalModeKeyPolicy.h"
 #include "AltGrKeyPolicy.h"
+#include "CandidateSources.h"
+#include "ShiftCandidatePolicy.h"
 #include "SmartPunctuationDeferralPolicy.h"
 #include "HostKoreanKey.h"
 #include "InputKeyPolicy.h"
@@ -56,6 +58,8 @@ constexpr int S_OK = 0;
 void PostOwnerMessageWithSyncFallback(void *, UINT) {}
 bool EnsureNamedpipeFocusSessionActivated() { return true; }
 bool SupportsGroupedPanelKeys() { return true; }
+bool shiftCandidateSelectionSupported = true;
+bool SupportsShiftCandidateSelection() { return shiftCandidateSelectionSupported; }
 struct CMetasequoiaIME;
 void MarkNamedpipeSessionDirtyForOwner(CMetasequoiaIME *) {}
 template<typename... Args> void DebugTsfKeyLatency(Args...) {}
@@ -88,7 +92,13 @@ std::atomic<PunctuationLock> PunctuationLockMode{PunctuationLock::Normal};
 struct { bool value = false; bool active(ULONGLONG) const { return value; } } DedicatedEnglish;
 std::set<WCHAR> CommitWithHighlightedCandPunc;
 bool IsUiLessMode() { return false; }
+constexpr GUID MetasequoiaIMEGuidImeModePreserveKey = 1;
 std::atomic_bool TsfDiagnosticLogEnabled{false};
+}
+namespace FanyUtils {
+struct SwitchLanguageHotkeys { bool shift = true, ctrl = true, shift_select_candidates = false; };
+SwitchLanguageHotkeys hotkeys;
+SwitchLanguageHotkeys ReadConfiguredSwitchLanguageHotkeys() { return hotkeys; }
 }
 // 生产代码里的诊断日志在测试里关闭，记录进空实现即可。
 void QueueTsfDiagnosticLog(const std::wstring &) {}
@@ -123,14 +133,35 @@ struct KeyCompositionState {
     std::size_t caret = 0;
     bool unicodeMode = false, urlMode = false, phraseActive = false, ordinaryComposition = true;
 };
+struct FakeHostEngineAdapter {
+    bool isValid = false;
+    bool valid() const { return isValid; }
+    bool view(std::string *out, std::string *) const { *out = "ok"; return true; }
+};
+std::vector<unsigned> fakeParsedCandidateSources;
+bool EngineSessionAdapter::parse_result(const std::string &, EngineResult *out, std::string *) {
+    out->view.candidates.clear();
+    for (unsigned source : fakeParsedCandidateSources) {
+        EngineCandidate candidate{};
+        candidate.source = source;
+        out->view.candidates.push_back(candidate);
+    }
+    return true;
 }
+}
+struct CandidatePresenter {
+    std::size_t count = 0;
+    std::size_t _GetCount() const { return count; }
+};
 struct Engine {
     msime::tsf::KeyCompositionState current;
+    msime::tsf::FakeHostEngineAdapter host;
     bool imeOpen = true, punctuationOpen = false, fullwidth = false;
     std::function<void()> onRead;
     BOOL GetIMEMode(void *, int) const { if (onRead) onRead(); return imeOpen; }
     BOOL GetPunctuationMode(void *, int) const { return punctuationOpen; }
     BOOL GetDoubleSingleByteMode(void *, int) const { return fullwidth; }
+    msime::tsf::FakeHostEngineAdapter *GetHostEngineAdapter() { return host.isValid ? &host : nullptr; }
     auto GetKeyCompositionState() const { return current; }
     std::size_t GetVirtualKeyLength() const { return 0; }
     enum class PreservedKeyAction { None, ToggleImeMode };
@@ -170,8 +201,13 @@ struct CMetasequoiaIME {
     bool _RefreshDeferredRecoveryPrefix(ITfContext *) { return true; }
     bool _IsComposing() const { return !_pCompositionProcessorEngine->current.rawInput.empty() || _pCompositionProcessorEngine->current.phraseActive; }
     bool _IsKoreanHanjaListOpen() const { return false; }
-    bool disabled = false;
+    bool disabled = false, secure = false;
+    std::size_t predictionRows = 0;
+    CandidatePresenter *_pCandidateListUIPresenter = nullptr;
     BOOL _IsKeyboardDisabled() const { return disabled; }
+    BOOL _IsSecureMode() const { return secure; }
+    std::size_t _PredictionRows() const { return predictionRows; }
+    bool _IsPredictionVisible() const { return predictionRows != 0; }
     WCHAR ConvertVKey(UINT vk) const { return vk >= 'A' && vk <= 'Z' ? WCHAR(vk + 32) : WCHAR(vk); }
     bool _DeferredKeyQueueHasCapacity() const { return _deferredKeyDowns.size() < 64; }
     void _ScheduleDeferredKeyDownDrain() {}
@@ -189,6 +225,7 @@ struct CMetasequoiaIME {
     std::atomic<bool> _localSessionResetPending{false};
     void *_msgWndHandle = nullptr;
     std::vector<KEYSTROKE_FUNCTION> dispatched;
+    std::vector<GUID> preservedDispatched;
     std::wstring applicationText;
     UINT applicationKey = 0;
     int completions = 0, retries = 0;
@@ -199,6 +236,7 @@ struct CMetasequoiaIME {
     // 生产派发类型
     bool _ResolveDeferredKeyClassification(uint64_t);
     void _DrainOneDeferredKeyDown();
+    bool _ResolveDeferredShiftTap(uint64_t);
     // 生产焦点声明
     bool _IsDeferredKeyReplayCurrent(uint64_t token, uint64_t generation, ITfContext *context) const {
         return _hasDeferredKeyInFlight && token == _deferredKeyReplayToken && generation == _deferredKeyFocusGeneration && context == _deferredKeyInFlight.context;
@@ -246,7 +284,9 @@ struct CMetasequoiaIME {
         observedGrouped = state->groupedPanelKey;
         return dispatchRetry ? KeyDownDispatchResult::Retry : KeyDownDispatchResult::Complete;
     }
-    void _DispatchPreservedKey(ITfContext *, GUID, BOOL *, uint64_t, bool, uint64_t) {}
+    void _DispatchPreservedKey(ITfContext *, GUID guid, BOOL *, uint64_t, bool, uint64_t) {
+        preservedDispatched.push_back(guid);
+    }
     // 生产分类声明
 };
 '''
@@ -791,6 +831,78 @@ int main() {
         check(f.ime.dispatched.size() == 1 && f.context.refs == 1,
               "owner-query suspension resumes once after reset");
     }
+    // 单按左右 Shift 选词与语言切换决议（真实生产 _ResolveDeferredShiftTap）：
+    // 键盘停用（非编辑/空上下文）或安全模式只能禁止选词，仍须保留单按 Shift 切换中英文。
+    for (bool testDisabled : {true, false}) {
+        for (bool shiftToggle : {true, false}) {
+            Fixture f;
+            f.ime._ClearDeferredKeyDowns();
+            FanyUtils::hotkeys = {shiftToggle, true, true};
+            shiftCandidateSelectionSupported = true;
+            f.ime.disabled = testDisabled;
+            f.ime.secure = !testDisabled;
+            f.ime._candidateMode = CANDIDATE_INCREMENTAL;
+            f.ime.predictionRows = 3;
+            CMetasequoiaIME::DeferredKeyDown tap{};
+            tap.kind = CMetasequoiaIME::DeferredKeyDown::Kind::ShiftTap;
+            tap.context = &f.context;
+            tap.wParam = FanyImeProtocol::ShiftSelectSecondCandidate;
+            tap.focusGeneration = f.ime._deferredKeyFocusGeneration;
+            tap.foregroundWindow = foregroundWindow;
+            f.context.AddRef();
+            f.ime._deferredKeyDowns.push_back(tap);
+            f.ime._DrainOneDeferredKeyDown();
+            if (shiftToggle) {
+                check(f.ime.preservedDispatched.size() == 1 &&
+                          f.ime.preservedDispatched[0] == Global::MetasequoiaIMEGuidImeModePreserveKey &&
+                          f.ime.dispatched.empty(),
+                      "disabled/secure context falls back to language toggle instead of dropping bare Shift or selecting");
+            } else {
+                check(f.ime.preservedDispatched.empty() && f.ime.dispatched.empty() && f.ime.completions == 1,
+                      "disabled/secure context ignores bare Shift when language toggle is off");
+            }
+        }
+    }
+    // 正常可编辑且非安全模式：有足够可见候选时选词，无候选时回落切换中英文，失焦时丢弃。
+    {
+        Fixture f;
+        f.ime._ClearDeferredKeyDowns();
+        FanyUtils::hotkeys = {true, true, true};
+        shiftCandidateSelectionSupported = true;
+        f.ime._candidateMode = CANDIDATE_INCREMENTAL;
+        f.engine.host.isValid = true;
+        msime::tsf::fakeParsedCandidateSources = {0u, 0u, 0u};
+        CMetasequoiaIME::DeferredKeyDown tap{};
+        tap.kind = CMetasequoiaIME::DeferredKeyDown::Kind::ShiftTap;
+        tap.context = &f.context;
+        tap.wParam = FanyImeProtocol::ShiftSelectThirdCandidate;
+        tap.focusGeneration = f.ime._deferredKeyFocusGeneration;
+        tap.foregroundWindow = foregroundWindow;
+        f.context.AddRef();
+        f.ime._deferredKeyDowns.push_back(tap);
+        f.ime._DrainOneDeferredKeyDown();
+        check(f.ime.dispatched.size() == 1 && f.ime.dispatched[0] == FUNCTION_SELECT_BY_NUMBER &&
+                  f.ime.preservedDispatched.empty(),
+              "editable non-secure context selects candidate when enough visible rows exist");
+    }
+    {
+        Fixture f;
+        f.ime._ClearDeferredKeyDowns();
+        FanyUtils::hotkeys = {true, true, true};
+        shiftCandidateSelectionSupported = true;
+        f.thread.focused = false;
+        CMetasequoiaIME::DeferredKeyDown tap{};
+        tap.kind = CMetasequoiaIME::DeferredKeyDown::Kind::ShiftTap;
+        tap.context = &f.context;
+        tap.wParam = FanyImeProtocol::ShiftSelectSecondCandidate;
+        tap.focusGeneration = f.ime._deferredKeyFocusGeneration;
+        tap.foregroundWindow = foregroundWindow;
+        f.context.AddRef();
+        f.ime._deferredKeyDowns.push_back(tap);
+        f.ime._DrainOneDeferredKeyDown();
+        check(f.ime.dispatched.empty() && f.ime.preservedDispatched.empty() && f.ime.completions == 1,
+              "lost focus drops queued bare Shift without toggling or selecting");
+    }
     // 普通中文组字在屏障后收到小键盘数字：先走 FUNCTION_INPUT 原样上屏并清空投影，后续小键盘数字与空格不再当成组字。
     {
         Fixture f(FUNCTION_INPUT);
@@ -989,6 +1101,8 @@ def main() -> int:
     body += between(sink, "bool CMetasequoiaIME::_ClassifyDeferredKeyDown(", "//+---------------------------------------------------------------------------")
     body += between(sink, "bool CMetasequoiaIME::_QueueDeferredKeyDown(", "bool CMetasequoiaIME::_QueueDeferredPreservedKey(")
     body += between(sink, "bool CMetasequoiaIME::_ResolveDeferredKeyClassification(", "//+---------------------------------------------------------------------------")
+    shift_tap = (ROOT / "platforms/windows/tsf/Key/ShiftCandidateTap.cpp").read_text()
+    body += shift_tap[shift_tap.index("bool CMetasequoiaIME::_ResolveDeferredShiftTap("):]
     with tempfile.TemporaryDirectory(prefix="msime-deferred-classification-") as directory:
         unit = pathlib.Path(directory) / "classification.cpp"
         binary = pathlib.Path(directory) / "classification"

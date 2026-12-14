@@ -45,15 +45,16 @@ constexpr GUID MetasequoiaIMEGuidImeModePreserveKey03 = 3;
 void UpdateModifiers(WPARAM, LPARAM) {}
 }
 namespace FanyUtils {
-struct Keys { bool shift = true, ctrl = true; } keys;
+struct Keys { bool shift = true, ctrl = true, shift_select_candidates = false; } keys;
 Keys ReadConfiguredSwitchLanguageHotkeys() { return keys; }
 }
 struct CMetasequoiaIME {
-    bool _shiftHotkeyArmed = false, _ctrlHotkeyArmed = true, hanja = false;
+    bool _shiftHotkeyArmed = false, _ctrlHotkeyArmed = true, _bareShiftOverlapped = false, hanja = false;
     std::chrono::steady_clock::time_point _modifierHotkeyExpire =
         std::chrono::steady_clock::now() + std::chrono::seconds(5);
     std::vector<GUID> queue{7};
     bool _HasDeferredKeyBarrier() const { return !queue.empty(); }
+    bool _QueueBareShiftTap(ITfContext*, UINT, UINT, bool) { return false; }
     bool _QueueCapsLockTap(ITfContext*, WPARAM) { return false; }
     bool _QueueKoreanHanjaTap(ITfContext*, WPARAM key, LPARAM) {
         return hanja && key == VK_RCONTROL;
