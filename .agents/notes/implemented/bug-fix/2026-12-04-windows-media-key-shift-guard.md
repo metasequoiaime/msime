@@ -4,7 +4,7 @@ Status: implemented
 
 ## Problem
 
-Windows 连接蓝牙耳机时，AVRCP 可能注入播放/暂停媒体键按下事件而缺少对应释放。`IsOtherKeyboardKeyDown` 扫描 `VK_BACK` 到 `0xFE`，把残留的 `VK_MEDIA_PLAY_PAUSE` 当成普通组合键，导致两条单按 Shift 中英文切换路径同时不再布防。
+#12114 报告连接蓝牙耳机后，`GetAsyncKeyState` 持续返回 `VK_MEDIA_PLAY_PAUSE` 按下，单独发送释放事件后状态与 Shift 切换均恢复。现场观察到了注入事件，发送者仍未确定。`IsOtherKeyboardKeyDown` 把残留的媒体键状态当成普通组合键，导致两条 Shift 轻按切换路径都无法布防。
 
 ## Decision
 
@@ -17,4 +17,8 @@ Shift 单按的“其他按键按下”扫描忽略媒体控制和启动应用�
 
 ## Consequences
 
-媒体键残留不再让左右 Shift 永久失效。普通按键仍阻止单按 Shift，避免把真实组合键当作切换操作。修复需要 Windows 原生测试和报告者蓝牙耳机复验，当前 macOS 主机只可完成交叉编译与策略测试。
+媒体键的状态留给 Windows 和应用处理。两条 Shift 轻按路径都继续由同一套按键扫描判断普通组合键。报告中的耳机连接流程仍需在实际环境复验。
+
+## Testing
+
+`scripts/test-windows-shift-chord.py` 运行实际线程钩子和 TSF 轻按判定，把 `GetAsyncKeyState` 设成持续报告 `0xB3` 按下。核对左右 Shift 在两条路径都能布防，另有普通字母同时按下时两条路径都拒绝切换。
