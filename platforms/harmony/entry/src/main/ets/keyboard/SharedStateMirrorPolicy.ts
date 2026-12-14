@@ -73,7 +73,7 @@ export interface PublishPlan {
 export interface ListedFile {
   readonly path: string;
   readonly size: number;
-  readonly mtime: number;
+  readonly stamp: string;
 }
 
 export interface StatisticsSwitch {
@@ -420,10 +420,10 @@ export class SharedStateMirrorPolicy {
     }
   }
 
-  /** 目录的指纹：每个文件的相对路径、大小和修改时间，按路径排序。空目录与不存在不同，前者也会被复制过去。 */
+  /** 目录的指纹：每个文件的相对路径、大小和身份，按路径排序。空目录也会被复制过去。 */
   static directoryFingerprint(files: ListedFile[]): string {
     const lines: string[] = files
-      .map((file: ListedFile): string => `${file.path}\u0000${file.size}\u0000${file.mtime}`)
+      .map((file: ListedFile): string => `${file.path}\u0000${file.size}\u0000${file.stamp}`)
       .sort();
     return SharedStateMirrorPolicy.fingerprintText(`dir\u0001${lines.join("\u0001")}`);
   }
