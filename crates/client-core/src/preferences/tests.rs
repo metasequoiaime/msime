@@ -2405,6 +2405,49 @@ fn candidate_translation_scope_defaults_to_highlighted_for_new_and_legacy_docume
 }
 
 #[test]
+fn candidate_correction_display_defaults_to_full_and_round_trips() {
+    use crate::preferences::CandidateCorrectionDisplay;
+    let defaults = Preferences::default();
+    assert_eq!(
+        defaults.candidate_correction_display,
+        CandidateCorrectionDisplay::Full
+    );
+    let written = serde_json::to_value(&defaults).unwrap();
+    assert!(!written
+        .as_object()
+        .unwrap()
+        .contains_key("candidate_correction_display"));
+    let mut legacy = written.clone();
+    legacy["candidate_correction_display"] = serde_json::json!("hidden");
+    let parsed = serde_json::from_value::<Preferences>(legacy).unwrap();
+    assert_eq!(
+        parsed.candidate_correction_display,
+        CandidateCorrectionDisplay::Hidden
+    );
+    for (raw, expected) in [
+        ("full", CandidateCorrectionDisplay::Full),
+        ("marker", CandidateCorrectionDisplay::Marker),
+        ("hidden", CandidateCorrectionDisplay::Hidden),
+        ("future", CandidateCorrectionDisplay::Full),
+    ] {
+        let mut document = written.clone();
+        document["candidate_correction_display"] = serde_json::json!(raw);
+        let parsed = serde_json::from_value::<Preferences>(document).unwrap();
+        assert_eq!(parsed.candidate_correction_display, expected, "{raw}");
+    }
+    let marker = Preferences {
+        candidate_correction_display: CandidateCorrectionDisplay::Marker,
+        ..defaults
+    };
+    let round_tripped =
+        serde_json::from_str::<Preferences>(&serde_json::to_string(&marker).unwrap()).unwrap();
+    assert_eq!(
+        round_tripped.candidate_correction_display,
+        CandidateCorrectionDisplay::Marker
+    );
+}
+
+#[test]
 fn candidate_badge_defaults_follow_windows_factory_config() {
     let defaults = Preferences::default();
     assert!(defaults.candidate_fixed_badge);
@@ -5163,6 +5206,7 @@ fn navigation_accepts_windows_candidate_arrow_alias() {
     let parsed: NavigationPreferences = serde_json::from_value(value).unwrap();
     assert!(!parsed.arrows);
     assert!(parsed.mouse_wheel);
+    assert!(!parsed.tab_moves_candidate);
     // 旧文档没有这个键时按出厂值读作开（Windows `candidate_horizontal_arrow_navigation` 出厂关，差异已记录）。
     assert!(parsed.left_right);
 }
@@ -5206,6 +5250,7 @@ fn navigation_defaults_and_independent_flags_roundtrip() {
             comma_period: false,
             brackets: true,
             tab: false,
+            tab_moves_candidate: true,
             page_up_down: false,
             mouse_wheel: false,
             arrows: false,

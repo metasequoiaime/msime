@@ -74,8 +74,8 @@ assert.equal(panel.settingMessage(), 'Couldn’t load Double Pinyin settings. Tr
 locale = 'base';
 assert.equal(panel.settingMessage(), '读取双拼设置失败，请重试');
 const hostSource = fs.readFileSync(path.join(sources, 'pages/Settings.ets'), 'utf8');
-function method(name) {
-  const result = hostSource.match(new RegExp(`^  (?:private )?${name}\\([^]*?^  }`, 'm'));
+function method(name, source = hostSource) {
+  const result = source.match(new RegExp(`^  (?:private )?${name}\\([^]*?^  }`, 'm'));
   assert.ok(result, name); return result[0];
 }
 const entry = {};
@@ -107,3 +107,82 @@ bridge.webview = { runJavaScript(script) { delivered.push(script); return Promis
 bridge.refreshPreferencesIfChanged(); assert.equal(delivered.length, 0);
 bridge.refreshPreferencesIfChanged(true); assert.equal(delivered.length, 1);
 console.log('双拼原生面板、前台刷新、返回、授权恢复和网页快照刷新通过');
+
+const { KeyboardScheme } = require(path.join(compiled, 'keyboard/KeyboardScheme.js'));
+const sessionSource = fs.readFileSync(path.join(sources, 'keyboard/KeyboardSession.ets'), 'utf8');
+const viewSource = fs.readFileSync(path.join(sources, 'keyboard/KeyboardView.ets'), 'utf8');
+const saved = {
+  scheme: 'quanpin',
+  last_chinese_scheme: 'quanpin',
+  shuangpin_profile: 'xiaohe',
+  touch_keyboard_schemes: { enabled: ['quanpin', 'xiaohe', 'japanese', 'cantonese'], selected: 'quanpin' }
+};
+let savedRevision = 1;
+const previousSnapshot = () => ({ format_version: 1, revision: savedRevision, preferences: saved });
+const { Session } = evaluate(`export class Session {
+  ${method('schemeChanges', sessionSource)}
+  ${method('changePreferences', sessionSource)}
+  ${method('text', sessionSource)}
+}`, {}, {
+  KeyboardScheme,
+  client: {
+    loadPreferences: () => JSON.stringify({ ok: true, value: previousSnapshot() }),
+    updatePreferences: () => JSON.stringify({ ok: true, value: { view: null } }),
+    savePreferences: (_directory, expected, document) => {
+      assert.equal(expected, savedRevision);
+      Object.assign(saved, JSON.parse(document).preferences);
+      savedRevision++;
+      return JSON.stringify({ ok: true, value: previousSnapshot() });
+    },
+  },
+  ClipboardHistoryPreferencePolicy: { enabled: () => false, shouldClearHistory: () => false },
+  EngineViewValuePolicy: { isValid: () => false },
+  PrivacyGate: { sessionPreferences: (snapshot) => JSON.stringify(snapshot) },
+});
+const session = new Session();
+session.handle = 1;
+session.refreshPreparedPreferences = () => {};
+
+let cantoneseInstalled = false;
+session.preferences = () => ({
+  enabledSchemes: KeyboardScheme.withInstalledDictionaries(
+    KeyboardScheme.enabledFromPreferenceIds(saved.touch_keyboard_schemes?.enabled ?? null),
+    () => cantoneseInstalled,
+  ).map(scheme => scheme.preferenceId),
+});
+session.loadPreferenceDocument = () => saved;
+session.useScheme = () => {};
+session.setKeyGrid = () => {};
+const { View } = evaluate(`export class View { ${method('selectScheme', viewSource)} }`, {}, {
+  KeyboardScheme, KeyboardSession: { shared: session }, SURFACE_NONE: 'none'
+});
+const view = new View();
+Object.assign(view, {
+  settings: session.preferences(), leaveComposition() {}, hasHandwritingContext: () => false,
+  offersFourteenKey: () => false, offersEighteenKey: () => false, keyGrid: () => 0, show() {},
+});
+assert.deepEqual(view.settings.enabledSchemes, ['quanpin', 'xiaohe', 'japanese']);
+assert.equal(view.selectScheme(KeyboardScheme.JAPANESE), true);
+assert.deepEqual(saved.touch_keyboard_schemes, {
+  enabled: ['quanpin', 'xiaohe', 'japanese', 'cantonese'],
+  selected: 'japanese',
+}, '选择已启用的日语不能删掉词典暂缺的粤拼');
+assert.equal(saved.scheme, 'japanese');
+assert.equal(view.scheme, KeyboardScheme.JAPANESE);
+assert.equal(view.selectScheme(KeyboardScheme.XIAOHE), true);
+assert.equal(saved.scheme, 'shuangpin');
+assert.equal(saved.shuangpin_profile, 'xiaohe');
+assert.equal(saved.touch_keyboard_schemes.selected, 'xiaohe');
+cantoneseInstalled = true;
+assert.ok(session.preferences().enabledSchemes.includes('cantonese'), '词典就绪时恢复用户原选项');
+
+assert.equal(view.selectScheme(KeyboardScheme.HANDWRITING), true);
+assert.deepEqual(saved.touch_keyboard_schemes.enabled, ['quanpin', 'xiaohe', 'japanese', 'cantonese', 'handwriting']);
+assert.equal(saved.touch_keyboard_schemes.selected, 'handwriting');
+delete saved.touch_keyboard_schemes;
+assert.equal(view.selectScheme(KeyboardScheme.QUANPIN), true);
+assert.deepEqual(saved.touch_keyboard_schemes, {
+  enabled: KeyboardScheme.DEFAULT_ENABLED.map(scheme => scheme.preferenceId),
+  selected: 'quanpin',
+}, '旧文档没有列表时仍沿用原默认方案');
+console.log('输入方式选择保留已配置方案，词典就绪后恢复可见');

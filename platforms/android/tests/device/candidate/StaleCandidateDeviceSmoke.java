@@ -77,6 +77,9 @@ public final class StaleCandidateDeviceSmoke extends Instrumentation {
                 Button staleButton = (Button) expanded.invoke(candidates, vanished);
                 Method newStrip = candidates.getClass().getDeclaredMethod("newStripCandidateButton");
                 newStrip.setAccessible(true);
+                stage = "候选条边缘和间隙触摸";
+                CandidateTouchRowDeviceChecks.run((android.widget.LinearLayout) field(type, "candidates").get(service),
+                    (Button) newStrip.invoke(candidates), (Button) newStrip.invoke(candidates));
                 Button staleStrip = (Button) newStrip.invoke(candidates);
                 // 实例是 ContactCandidateButton 子类，反射查找必须使用方法声明的 KeyboardPressButton 参数。
                 Method bindStrip = candidates.getClass().getDeclaredMethod("bindStripCandidateButton",
