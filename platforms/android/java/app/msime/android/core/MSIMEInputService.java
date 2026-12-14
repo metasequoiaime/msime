@@ -70,6 +70,7 @@ import app.msime.android.candidate.EnglishSuggestionGlossPolicy;
 import app.msime.android.CandidateTranslationPolicy;
 import app.msime.android.keyboard.EnglishSuggestionPolicy;
 import app.msime.android.policy.CompositionStopPolicy;
+import app.msime.android.policy.DoubleSpacePeriodPolicy;
 import app.msime.android.policy.HostOptionsPolicy;
 import app.msime.android.policy.QuickPhrasePreferencePolicy;
 import app.msime.android.core.InputViewValuePolicy;
@@ -991,6 +992,8 @@ public final class MSIMEInputService extends InputMethodService {
     /** Editor-owned smart-punctuation snapshots; never persisted or sent to the UI. */
     private JSONObject smartRepeatSnapshot;
     private JSONObject smartSpaceSnapshot;
+    /** 上一次确认上屏的普通空格，用于 Android 本地双击空格句号。 */
+    private long lastSpaceCommitAt;
     SharedPreferences emojiPreferences;
     java.util.List<String> emojiRecents = java.util.List.of();
     java.util.List<EmojiCatalogModel.Item> emojiItems = java.util.List.of();
@@ -1617,6 +1620,7 @@ public final class MSIMEInputService extends InputMethodService {
     }
 
     boolean commitText(String text, TypingSource source) {
+        lastSpaceCommitAt = 0L;
         clearQuickDeleteUndo();
         dropDeferredToolbarTaps();
         editorReads.invalidate();
@@ -1639,6 +1643,7 @@ public final class MSIMEInputService extends InputMethodService {
 
     /** 删光标前 `length` 个 UTF-16 单元，并记下删完后的选区预期，免得这次删除迟到的回报把紧接着开始的新组字取消掉。有选区或组字区时删的位置由编辑器决定，追踪器会自己作废预期。 */
     boolean deleteBeforeCursor(int length) {
+        lastSpaceCommitAt = 0L;
         clearQuickDeleteUndo();
         editorReads.invalidate();
         pairedPunctuationStack.clear();
@@ -4209,6 +4214,7 @@ public final class MSIMEInputService extends InputMethodService {
     }
 
     boolean apply(String response) throws JSONException {
+        lastSpaceCommitAt = 0L;
         JSONObject result = value(response);
         JSONObject next = result.getJSONObject("view");
         // 偏好改了样式时，引擎在空闲重建后的那次转换里才换样式，键面在这里跟上。
@@ -5654,6 +5660,7 @@ public final class MSIMEInputService extends InputMethodService {
     }
 
     private void clearSmartPunctuationSnapshots() {
+        lastSpaceCommitAt = 0L;
         clearQuickDeleteUndo();
         smartRepeatSnapshot = null;
         smartSpaceSnapshot = null;
@@ -5747,10 +5754,16 @@ public final class MSIMEInputService extends InputMethodService {
 
     void space() {
         if (connection == null) return;
-        if (commitFirstHandwritingCandidate()) return;
+        if (commitFirstHandwritingCandidate()) {
+            lastSpaceCommitAt = 0L;
+            return;
+        }
         // Space on a composing Zhuyin conversion is tone 1 or opens its list, as on a hardware keyboard; the commit command below would end the conversion and drop the pending syllable.
         if (session != 0 && view != null && ZhuyinInputPolicy.spaceIsEngineKey(zhuyinSchemeActive(),
-                InputViewValuePolicy.textOr(view, "spelling_symbols", "")) && character(' ', false)) return;
+                InputViewValuePolicy.textOr(view, "spelling_symbols", "")) && character(' ', false)) {
+            lastSpaceCommitAt = 0L;
+            return;
+        }
         JSONObject spaceDecision = smartPunctuationDecision(' ', getTextBeforeCursor());
         if (spaceDecision != null && !spaceDecision.isNull("space_ascii")) {
             int ascii = InputViewValuePolicy.integer(spaceDecision, "space_ascii", 0);
@@ -5767,6 +5780,7 @@ public final class MSIMEInputService extends InputMethodService {
             JSONObject first = count > 0 ? candidates.optJSONObject(0) : null;
             int firstSource = InputViewValuePolicy.integer(first, "source", -1);
             if (!editingText.isEmpty() && JapaneseSpacePolicy.converts(count, firstSource)) {
+                lastSpaceCommitAt = 0L;
                 if (japaneseConversionIndex == null
                         || !editingText.equals(japaneseConversionEditingText)) {
                     japaneseConversionIndex = 0;
@@ -5780,15 +5794,40 @@ public final class MSIMEInputService extends InputMethodService {
                 return;
             }
         }
+        long previousSpaceAt = lastSpaceCommitAt;
+        lastSpaceCommitAt = 0L;
+        if (previousSpaceAt > 0L && !hasEngineComposition()) {
+            String doubleSpaceReplacement = DoubleSpacePeriodPolicy.replacement(
+                localSettings.bool(AndroidLocalSettings.SPACE_DOUBLE_TAP_PERIOD),
+                SystemClock.uptimeMillis(), previousSpaceAt,
+                DoubleSpacePeriodPolicy.isReplaceableSpaceContext(getTextBeforeCursor()), dedicatedEnglish);
+            if (doubleSpaceReplacement != null && deleteBeforeCursor(1)) {
+                commitText(doubleSpaceReplacement);
+                return;
+            }
+        }
         if (directEnglishActive()) {
             commitEnglishLiteral(' ');
+            if (DoubleSpacePeriodPolicy.isReplaceableSpaceContext(getTextBeforeCursor())) {
+                lastSpaceCommitAt = SystemClock.uptimeMillis();
+            }
             return;
         }
         if (dedicatedEnglish) {
             if (session != 0) command(1);
-            if (connection != null) commitText(fullWidthOutput(" "));
+            if (connection != null) {
+                String spaceText = fullWidthOutput(" ");
+                if (commitText(spaceText) && DoubleSpacePeriodPolicy.canArm(spaceText)
+                        && DoubleSpacePeriodPolicy.isReplaceableSpaceContext(getTextBeforeCursor())) {
+                    lastSpaceCommitAt = SystemClock.uptimeMillis();
+                }
+            }
         } else if (!command(1)) {
-            commitText(fullWidthOutput(" "));
+            String spaceText = fullWidthOutput(" ");
+            if (commitText(spaceText) && DoubleSpacePeriodPolicy.canArm(spaceText)
+                    && DoubleSpacePeriodPolicy.isReplaceableSpaceContext(getTextBeforeCursor())) {
+                lastSpaceCommitAt = SystemClock.uptimeMillis();
+            }
         }
     }
 
@@ -7043,7 +7082,10 @@ public final class MSIMEInputService extends InputMethodService {
                 render();
             } catch (JSONException | LinkageError error) { fail(error); }
         }
-        if (!ownEcho && selectionChanged) englishCorrectionRejectedPrefix = "";
+        if (!ownEcho && selectionChanged) {
+            englishCorrectionRejectedPrefix = "";
+            lastSpaceCommitAt = 0L;
+        }
         if (!ownEcho && quickDeleteUndo != null && !quickDeleteUndo.atSelection(newStart, newEnd)) {
             // 分段删除的中间选区回报可能迟到；按编辑器此刻的真实位置核对，不能仅凭旧回报丢掉备份。
             canUndoQuickDelete();
