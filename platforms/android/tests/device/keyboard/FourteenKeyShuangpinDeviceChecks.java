@@ -37,6 +37,61 @@ final class FourteenKeyShuangpinDeviceChecks {
         new FourteenKeyShuangpinDeviceChecks(test, true).run();
     }
 
+    static void runDirectHelpcode(DeviceSmoke test) throws Exception {
+        new FourteenKeyShuangpinDeviceChecks(test, false).directHelpcode();
+        new FourteenKeyShuangpinDeviceChecks(test, true).directHelpcode();
+    }
+
+    private void directHelpcode() throws Exception {
+        File root = t.getTargetContext().getFilesDir();
+        JSONObject options = new JSONObject(new String(Files.readAllBytes(new File(root,
+            "runtime-options.json").toPath()), StandardCharsets.UTF_8));
+        preferences = new File(options.getString("preferences_directory"), "preferences.json");
+        File local = new File(root, "bootstrap/state/android-settings.json");
+        byte[] original = preferences.exists() ? Files.readAllBytes(preferences.toPath()) : null;
+        byte[] originalLocal = local.exists() ? Files.readAllBytes(local.toPath()) : null;
+        revision = original == null ? 0 : new JSONObject(new String(original,
+            StandardCharsets.UTF_8)).getLong("revision");
+        JSONObject localDocument = originalLocal == null ? new JSONObject().put("version", 1)
+            : new JSONObject(new String(originalLocal, StandardCharsets.UTF_8));
+        JSONObject localSettings = localDocument.optJSONObject("settings");
+        if (localSettings == null) localSettings = new JSONObject();
+        localSettings.put("platform.android.swipe_down_symbols", true)
+            .put("platform.android.swipe_symbols_direction", "up")
+            .put("platform.android.swipe_symbols_distance", 14);
+        configured = new JSONObject(options.getJSONObject("preferences").toString())
+            .put("scheme", "shuangpin").put("shuangpin_profile", "xiaohe")
+            .put("touch_shuangpin_layout", layout).put("ime_mode_scope", "global")
+            .put("default_ime_mode", "chinese").put("traditional_chinese_output", false)
+            .put("cloud_candidates", false).put("learning", false)
+            .put("touch_keyboard_schemes", new JSONObject().put("enabled",
+                new JSONArray().put("quanpin").put("xiaohe")).put("selected", "xiaohe"))
+            .put("shuangpin_helpcode", new JSONObject().put("enabled", true).put("schema", "xiaohe")
+                .put("modes", new JSONObject().put("direct_helpcode", true)));
+        try {
+            t.stage = layoutTitle + " 双拼直接辅码的斜杠和锁音";
+            t.publish(local, localDocument.put("settings", localSettings).toString().getBytes(StandardCharsets.UTF_8));
+            save();
+            t.restartIme();
+            editor(false);
+            t.selectChineseKeyboard();
+            groups("B N", "U I");
+            t.tap(t.described("选择拼音 ni"));
+            // 小鹤辅码中「你」是 rx。点选所在字母组，两码以 M 键上滑的斜杠结束。
+            if (eighteen) groups("R T", "X C");
+            else groups("E R", "Z X");
+            GridSwipeTouch.swipeVertically(t, "字母 M", -36);
+            groups("G H", "C V");
+            t.tap(candidate("你好"));
+            t.await(t.field("msime-test-plain").and(node -> DeviceSmoke.equalsText("你好", node.getText())));
+        } finally {
+            t.shellDiscard("am start -f 0x10008000 -n app.msime.android/app.msime.android.home.HomeActivity");
+            if (original == null) Files.deleteIfExists(preferences.toPath()); else t.publish(preferences, original);
+            if (originalLocal == null) Files.deleteIfExists(local.toPath()); else t.publish(local, originalLocal);
+            t.restartIme();
+        }
+    }
+
     private void run() throws Exception {
         File root = t.getTargetContext().getFilesDir();
         JSONObject options = new JSONObject(new String(Files.readAllBytes(new File(root, "runtime-options.json").toPath()), StandardCharsets.UTF_8));
