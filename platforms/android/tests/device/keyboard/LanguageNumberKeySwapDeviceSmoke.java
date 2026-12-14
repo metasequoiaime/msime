@@ -94,6 +94,38 @@ public final class LanguageNumberKeySwapDeviceSmoke extends DeviceSmoke {
                     }
                 }
             }
+            // 三种键盘共用同一个实际落点。覆盖报告里的右侧大回车、符在前、交换语言键，以及未交换的右侧位置。
+            for (boolean swapped : new boolean[] {false, true}) {
+                stage = "固定中英日轮换键 " + swapped;
+                JSONObject values = new JSONObject(options.getJSONObject("preferences").toString())
+                    .put("scheme", "quanpin").put("touch_keyboard_layout", "nine_key")
+                    .put("ime_mode_scope", "global").put("default_ime_mode", "chinese")
+                    .put("touch_nine_key_style", "tall_return").put("touch_twenty_six_symbol_first", true)
+                    .put("touch_keyboard_schemes", new JSONObject().put("enabled",
+                        new JSONArray().put("nine_key").put("japanese_nine_key")).put("selected", "nine_key"));
+                publish(preferences, new JSONObject().put("format_version", 1).put("revision", ++revision)
+                    .put("preferences", values).toString().getBytes(StandardCharsets.UTF_8));
+                publish(local, new JSONObject().put("version", 1).put("settings", new JSONObject()
+                    .put(SETTING, swapped).put("platform.android.language_key_cycle", true))
+                    .toString().getBytes(StandardCharsets.UTF_8));
+                restartIme();
+                openEditor();
+                await(key("ABC"));
+                Rect anchor = new Rect();
+                awaitStableBounds(languageKey()).getBoundsInScreen(anchor);
+                // 日语九键的语言键面是「あ」，与假名同字，必须同时匹配切换动作。
+                Predicate<AccessibilityNodeInfo> cycleKey = languageKey().or(node -> node.isClickable()
+                    && equalsText("あ", node.getText()) && node.getContentDescription() != null
+                    && node.getContentDescription().toString().contains("切换到"));
+                for (String next : new String[] {"q", "あ", "ABC"}) {
+                    Rect current = new Rect();
+                    awaitStableBounds(cycleKey).getBoundsInScreen(current);
+                    if (!current.contains(anchor.centerX(), anchor.centerY()))
+                        throw new AssertionError("轮换键离开首次落点 " + anchor + " → " + current);
+                    shellDiscard("input tap " + anchor.centerX() + " " + anchor.centerY());
+                    await(key(next));
+                }
+            }
         } finally {
             shellDiscard("am start -W -n app.msime.android/app.msime.android.home.HomeActivity");
             if (original == null) Files.deleteIfExists(preferences.toPath()); else publish(preferences, original);
