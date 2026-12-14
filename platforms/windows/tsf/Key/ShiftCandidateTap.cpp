@@ -45,8 +45,10 @@ bool CMetasequoiaIME::_ResolveDeferredShiftTap(uint64_t replayToken)
     ITfContext *context = captured.context;
     context->AddRef();
     const auto hotkeys = FanyUtils::ReadConfiguredSwitchLanguageHotkeys();
-    const bool enabled = _pCompositionProcessorEngine && _pThreadMgr &&
-                         !_IsKeyboardDisabled() && !_IsSecureMode();
+    const bool enabled = _pCompositionProcessorEngine && _pThreadMgr;
+    // 键盘停用、空上下文或安全模式只禁止候选选词，仍保留单按 Shift 切换中英文。
+    const bool selectionAllowed = enabled && hotkeys.shift_select_candidates &&
+                                  !_IsKeyboardDisabled() && !_IsSecureMode();
     const bool ownerCurrent = _IsDeferredKeyOwnerCurrent(context, captured.focusGeneration,
                                                          captured.foregroundWindow, true);
     context->Release();
@@ -69,7 +71,7 @@ bool CMetasequoiaIME::_ResolveDeferredShiftTap(uint64_t replayToken)
         _CompleteDeferredKeyReplay(replayToken);
         return false;
     }
-    const bool canSelect = hotkeys.shift_select_candidates && !_serverUnavailableFallbackActive &&
+    const bool canSelect = selectionAllowed && !_serverUnavailableFallbackActive &&
                            SupportsShiftCandidateSelection() &&
                            _pCompositionProcessorEngine->GetIMEMode(_pThreadMgr, _tfClientId) != FALSE;
     if (!_IsDeferredKeyReplayCurrent(replayToken, captured.focusGeneration, captured.context))

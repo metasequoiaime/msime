@@ -1236,7 +1236,9 @@ std::optional<PendingReply> ReplyComposer::configured_key(
                     (packet.modifiers_down & FanyImePipeFlags::UiLess) != 0);
   }
   const auto panel_view = session.view();
-  if (const auto slot = shift_candidate_request_slot(packet.keycode)) {
+  if (const auto slot = packet.event_type == FanyImePipeEventType::KeyEvent
+                            ? shift_candidate_request_slot(packet.keycode)
+                            : std::nullopt) {
     // 固定选当前页的候选本身。释义预选或数字拼写规则不能截走这个请求。
     armed_gloss_column_ = 0;
     translation_page_active_ = false;

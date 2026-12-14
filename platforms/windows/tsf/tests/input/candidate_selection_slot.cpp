@@ -59,6 +59,33 @@ int main() {
     require(msime::tsf::CompleteServerCandidateSelection(reply, 0, [&] { called = true; return 1; }) == 1 && called,
             "A text or unavailable reply was mistaken for an acknowledged no-op");
   }
+  // 无宿主会话路径（_HandleCandidateFinalize）收到 NavigationIgnored 时必须保留组字，
+  // 既不能落入兜底上屏原文，也不能把非空格的选词键误记为日语空格转换。
+  using msime::tsf::CandidateFinalizeNoOp;
+  using msime::tsf::ClassifyCandidateFinalizeNoOp;
+  require(ClassifyCandidateFinalizeNoOp(FanyImeReplyType::NavigationIgnored, false, false) ==
+              CandidateFinalizeNoOp::KeepComposition &&
+          ClassifyCandidateFinalizeNoOp(FanyImeReplyType::NavigationIgnored, false, true) ==
+              CandidateFinalizeNoOp::KeepComposition &&
+          ClassifyCandidateFinalizeNoOp(FanyImeReplyType::NavigationIgnored, true, false) ==
+              CandidateFinalizeNoOp::KeepComposition &&
+          ClassifyCandidateFinalizeNoOp(FanyImeReplyType::NavigationIgnored, true, true) ==
+              CandidateFinalizeNoOp::StartJapaneseConversion &&
+          ClassifyCandidateFinalizeNoOp(FanyImeReplyType::MoveSelectionNext, true, true) ==
+              CandidateFinalizeNoOp::StartJapaneseConversion &&
+          ClassifyCandidateFinalizeNoOp(FanyImeReplyType::MoveSelectionNext, false, true) ==
+              CandidateFinalizeNoOp::None &&
+          ClassifyCandidateFinalizeNoOp(FanyImeReplyType::OutofRange, false, false) ==
+              CandidateFinalizeNoOp::KeepComposition &&
+          ClassifyCandidateFinalizeNoOp(FanyImeReplyType::OutofRange, true, true) ==
+              CandidateFinalizeNoOp::KeepComposition &&
+          ClassifyCandidateFinalizeNoOp(FanyImeReplyType::Normal, false, false) ==
+              CandidateFinalizeNoOp::None &&
+          ClassifyCandidateFinalizeNoOp(FanyImeReplyType::NeedToCreateWord, true, false) ==
+              CandidateFinalizeNoOp::None &&
+          ClassifyCandidateFinalizeNoOp(FanyImeReplyType::CommitExactText, false, false) ==
+              CandidateFinalizeNoOp::None,
+          "Finalize no-op classification failed to preserve composition or misclassified Japanese space conversion");
   require(candidate_selection_slot(0xBA, ';') == std::optional<std::size_t>(1) &&
               candidate_selection_slot(0xDE, '\'') == std::optional<std::size_t>(2) &&
               candidate_selection_slot('1', '1') == std::optional<std::size_t>(0) &&

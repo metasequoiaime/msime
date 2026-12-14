@@ -334,7 +334,8 @@ HRESULT CKeyStateComposing::HandleKeyConvert(KeyHandlerEditSessionDTO dto)
         const HRESULT hr = _pTextService->_HandleConversionKey(dto.ec, dto.pContext, false, dto.requestId, &conversion);
         if (conversion)
             return hr;
-        return _pTextService->_HandleCandidateFinalize(dto.ec, dto.pContext, dto.requestId, dto.prefetchedText);
+        return _pTextService->_HandleCandidateFinalize(dto.ec, dto.pContext, dto.requestId, dto.prefetchedText,
+                                                     /*spaceKey=*/true);
     }
     // VK_SPACE
     return _pTextService->_HandleCompositionConvert(dto.ec, dto.pContext, FALSE);
@@ -425,7 +426,8 @@ HRESULT CKeyStateCandidate::HandleKeyConvert(KeyHandlerEditSessionDTO dto)
         const HRESULT hr = _pTextService->_HandleConversionKey(dto.ec, dto.pContext, false, dto.requestId, &conversion);
         if (conversion)
             return hr;
-        return _pTextService->_HandleCandidateFinalize(dto.ec, dto.pContext, dto.requestId, dto.prefetchedText);
+        return _pTextService->_HandleCandidateFinalize(dto.ec, dto.pContext, dto.requestId, dto.prefetchedText,
+                                                     /*spaceKey=*/true);
     }
     // Send candidate string to client when pressing VK_SPACE
     return _pTextService->_HandleCandidateConvert(dto.ec, dto.pContext, dto.requestId, dto.prefetchedText);
