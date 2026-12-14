@@ -52,9 +52,17 @@ bool CCandidateSessionState::GetSelectedCandidate(CCandidateListItem *item) cons
     return true;
 }
 
+std::optional<msime::tsf::EngineCandidateIdentity> CCandidateSessionState::GetSelectedEngineIdentity() const
+{
+    if (_currentSelection >= _candidateList.Count()) return std::nullopt;
+    const auto &identity = _candidateList.GetAt(_currentSelection)->_EngineIdentity;
+    if (identity.session == 0) return std::nullopt;
+    return identity;
+}
+
 bool CCandidateSessionState::HoldsEnginePage() const
 {
-    return _candidateList.Count() != 0 && _candidateList.GetAt(0)->_EngineSession != 0;
+    return _candidateList.Count() != 0 && _candidateList.GetAt(0)->_EngineIdentity.session != 0;
 }
 
 void CCandidateSessionState::SetScrollInfo(_In_ int nMax, _In_ int nPage)

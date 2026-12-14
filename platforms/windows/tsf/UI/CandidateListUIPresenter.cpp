@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <cwchar>
 #include <string>
+#include <utility>
 #include <debugapi.h>
 #include <intsafe.h>
 #include <minwindef.h>
@@ -518,6 +519,23 @@ HRESULT CMetasequoiaIME::_SelectHighlightedHostCandidate(TfEditCookie ec, _In_ I
     case msime::tsf::HostSelectionOutcome::Selected:
         break;
     }
+    return _ApplySelectedHostCandidate(ec, pContext, raw);
+}
+
+HRESULT CMetasequoiaIME::_SelectUiLessCandidate(TfEditCookie ec, ITfContext *pContext,
+                                               const msime::tsf::EngineCandidateIdentity &candidate)
+{
+    auto *engine = GetCompositionProcessorEngine();
+    auto *host = engine ? engine->GetHostEngineAdapter() : nullptr;
+    std::string raw;
+    if (!host || !host->select_checked(candidate, &raw, nullptr)) return S_FALSE;
+    return _ApplySelectedHostCandidate(ec, pContext, raw);
+}
+
+HRESULT CMetasequoiaIME::_ApplySelectedHostCandidate(TfEditCookie ec, ITfContext *pContext,
+                                                    const std::string &raw)
+{
+    std::string error;
     msime::tsf::EngineResult selected;
     if (!msime::tsf::EngineSessionAdapter::parse_result(raw, &selected, &error))
         return S_FALSE;
@@ -994,8 +1012,21 @@ STDAPI CCandidateListUIPresenter::GetCurrentPage(UINT *puPage)
 
 STDAPI CCandidateListUIPresenter::SetSelection(UINT nIndex)
 {
+    _uiLessSelection.reset();
+    if (nIndex >= _candidateState.GetCount())
+    {
+        // 即使应用忽略错误后仍调用 Finalize，也不确认之前的高亮项。
+        if (!_isShowMode) _uiLessSelection = UiLessSelection{};
+        return E_INVALIDARG;
+    }
     _candidateState.SetSelectionSilently(nIndex);
 
+    if (!_isShowMode && _pTextService)
+    {
+        if (auto candidate = _candidateState.GetSelectedEngineIdentity())
+            _uiLessSelection = UiLessSelection{std::move(*candidate), _pTextService->_CaptureFocusSessionToken(),
+                                               _pTextService->_CaptureCompositionEpoch()};
+    }
     return S_OK;
 }
 
@@ -1224,7 +1255,7 @@ void CCandidateListUIPresenter::_SetText(_In_ CMetasequoiaImeArray<CCandidateLis
                                          BOOL isAddFindKeyCode)
 {
     PerfTimer timer;
-    if (pCandidateList && pCandidateList->Count() && pCandidateList->GetAt(0)->_EngineSession != 0)
+    if (pCandidateList && pCandidateList->Count() && pCandidateList->GetAt(0)->_EngineIdentity.session != 0)
     {
         // Render the host snapshot and its identities together, including in UIless mode.
         _candidateState.Clear();
@@ -1499,7 +1530,7 @@ VOID CCandidateListUIPresenter::_LayoutDestroyNotification()
 
 HRESULT CCandidateListUIPresenter::_CandidateChangeNotification(_In_ enum CANDWND_ACTION action)
 {
-    if (_pTextService == nullptr)
+    if (_pTextService == nullptr || _asyncCleanupPending)
     {
         return E_FAIL;
     }
@@ -1511,6 +1542,21 @@ HRESULT CCandidateListUIPresenter::_CandidateChangeNotification(_In_ enum CANDWN
     ITfDocumentMgr *pDocumentMgr = nullptr;
     ITfContext *pContext = nullptr;
     CKeyHandlerEditSession *pEditSession = nullptr;
+    const auto focus = _pTextService->_CaptureFocusSessionToken();
+    const auto epoch = _pTextService->_CaptureCompositionEpoch();
+    std::optional<msime::tsf::EngineCandidateIdentity> candidate;
+    auto uiLessSelection = std::exchange(_uiLessSelection, std::nullopt);
+    if (uiLessSelection)
+    {
+        if (uiLessSelection->focusToken != focus || uiLessSelection->compositionEpoch != epoch)
+            return S_FALSE;
+        candidate = std::move(uiLessSelection->candidate);
+    }
+    else if (!_isShowMode)
+    {
+        // 宿主可直接确认已高亮项。允许异步取得编辑锁，先复制这一行。
+        candidate = _candidateState.GetSelectedEngineIdentity();
+    }
 
     _KEYSTROKE_STATE KeyState;
     KeyState.Category = _Category;
@@ -1555,7 +1601,7 @@ HRESULT CCandidateListUIPresenter::_CandidateChangeNotification(_In_ enum CANDWN
 
     pEditSession = new (std::nothrow) CKeyHandlerEditSession(
         _pTextService, pContext, 0, 0, KeyState, FANY_IME_NO_REQUEST_ID, {}, {},
-        _pTextService->_CaptureFocusSessionToken(), 0, _pTextService->_CaptureCompositionEpoch());
+        focus, 0, epoch, 0, std::nullopt, std::move(candidate));
     if (nullptr != pEditSession)
     {
         HRESULT hrSession = S_OK;
@@ -1745,6 +1791,7 @@ Exit:
 
 HRESULT CCandidateListUIPresenter::EndUIElement()
 {
+    _uiLessSelection.reset();
     HRESULT hr = S_OK;
 
     ITfThreadMgr *pThreadMgr = _pTextService->_GetThreadMgr();

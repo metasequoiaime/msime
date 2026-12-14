@@ -7,6 +7,7 @@
 #include "MetasequoiaIMEBaseStructure.h"
 #include "KeyHandlerEditSession.h"
 #include "TfTextLayoutSink.h"
+#include <optional>
 #include <string>
 #include "../../../../shared/contracts/uiless_page.h"
 
@@ -161,7 +162,15 @@ class CCandidateListUIPresenter : public CTfTextLayoutSink,
     BOOL _candidateWindowVisible;
 
   private:
+    struct UiLessSelection
+    {
+        msime::tsf::EngineCandidateIdentity candidate;
+        uint64_t focusToken;
+        uint64_t compositionEpoch;
+    };
+
     CCandidateSessionState _candidateState;
+    std::optional<UiLessSelection> _uiLessSelection;
     CCandidateRange *_pIndexRange;
     KEYSTROKE_CATEGORY _Category;
     DWORD _updatedFlags;

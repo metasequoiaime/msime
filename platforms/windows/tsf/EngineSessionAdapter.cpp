@@ -4,6 +4,7 @@
 #include "../../common/HostApiString.h"
 #include "../common/PanelCharacter.h"
 #include "../common/PhrasePreeditOptions.h"
+#include <limits>
 #include <nlohmann/json.hpp>
 namespace msime::tsf {
 using json = nlohmann::json;
@@ -79,6 +80,14 @@ bool EngineSessionAdapter::command(uint32_t value, std::string *out, std::string
 bool EngineSessionAdapter::select(uint64_t generation, std::size_t index, std::string *out, std::string *error) {
   if (!session_) { if (error) *error = "Engine session is not created"; return false; }
   return response(msime_client_select(session_, generation, index), out, error);
+}
+bool EngineSessionAdapter::select_checked(const EngineCandidateIdentity &candidate, std::string *out,
+                                          std::string *error) {
+  if (!session_ || candidate.session != session_ ||
+      candidate.source > (std::numeric_limits<uint8_t>::max)()) return false;
+  return response(msime_client_select_checked(session_, candidate.generation, candidate.index,
+      reinterpret_cast<const uint8_t *>(candidate.text.data()), candidate.text.size(),
+      static_cast<uint8_t>(candidate.source)), out, error);
 }
 bool EngineSessionAdapter::select_edge(uint64_t generation, std::size_t index,
                                        uint8_t edge, std::string *out,

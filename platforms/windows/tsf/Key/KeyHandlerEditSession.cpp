@@ -101,6 +101,10 @@ STDAPI CKeyHandlerEditSession::DoEditSession(TfEditCookie ec)
         hResult = _pTextService->_CommitServerExactText(ec, _pContext, _prefetchedText, _cursorSuffix);
         deferredReplayCompletion.applied = hResult == S_OK;
     }
+    else if (_uiLessCandidate)
+    {
+        hResult = _pTextService->_SelectUiLessCandidate(ec, _pContext, *_uiLessCandidate);
+    }
     else if (pKeyStateCategory)
     {
         KeyHandlerEditSessionDTO keyHandlerEditSessioDTO(ec, _pContext, _uCode, _wch, _KeyState.Function, _requestId,

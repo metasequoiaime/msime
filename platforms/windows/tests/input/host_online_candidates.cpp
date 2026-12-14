@@ -1,4 +1,5 @@
 #include "ipc/HostCandidateRelay.h"
+#include "../../common/CandidateSources.h"
 #include "../../tsf/EngineSessionAdapter.h"
 #include <chrono>
 #include <cstdio>
@@ -84,6 +85,12 @@ int main(int argc, char **argv) {
     for (const auto &item : view.at("candidates"))
         require(item.at("id").at("session") == view.at("session") &&
                 item.at("id").at("generation") == view.at("generation"), "all candidate identities belong to local view");
+    const auto identity = [](const json &item) -> msime::tsf::EngineCandidateIdentity {
+        const auto &id = item.at("id");
+        return {id.at("session"), id.at("generation"), id.at("index"),
+                item.at("text"), item.at("source")};
+    };
+    const auto beforeCloud = identity(view.at("candidates").at(0));
     const std::string body = R"(["SUCCESS", [["nihao", ["呢好"]]]])";
     const auto cloud = relay.update(lease, 0, *query, body);
     require(cloud && tip.apply_online_update(assemble(*cloud)), "cloud follows AI without borrowing Server session identity");
@@ -116,10 +123,23 @@ int main(int argc, char **argv) {
     require(tip.command(MSIME_PREVIOUS_PAGE, &raw, &error), "local page returns");
     require(tip.view(&raw, &error), "selection view available");
     view = json::parse(raw).at("value");
+    require(!tip.select_checked(beforeCloud, &raw, &error),
+            "old displayed row rejected after an online candidate update");
     bool selected = false;
     for (const auto &item : view.at("candidates")) if (item.at("text") == "呢好") {
-        const auto id = item.at("id");
-        require(tip.select(id.at("generation"), id.at("index"), &raw, &error), "new local candidate selectable");
+        const auto shown = identity(item);
+        auto stale = shown;
+        stale.text = "另一个词";
+        require(!tip.select_checked(stale, &raw, &error), "same-generation text mismatch rejected");
+        stale = shown;
+        stale.source = candidate_source_database;
+        require(!tip.select_checked(stale, &raw, &error), "same-generation source mismatch rejected");
+        stale = shown;
+        stale.session = server.view().at("session");
+        require(!tip.select_checked(stale, &raw, &error), "another session's candidate rejected");
+        require(tip.view(&raw, &error) && json::parse(raw).at("value") == view,
+                "rejected selection keeps the full local composition and candidates");
+        require(tip.select_checked(shown, &raw, &error), "new local candidate selectable");
         require(json::parse(raw).at("value").at("commit") == "呢好", "selection commits displayed candidate");
         selected = true; break;
     }

@@ -383,6 +383,9 @@ class CMetasequoiaIME : public ITfTextInputProcessorEx,
     // 宿主会话拥有组字时，在宿主会话里选中 Server 对这个键选的那一项（`serverReply` 是它回复的 candidate_string，`serverMsgType` 是回复类型，见 HostServerSelection.h）；没有回复可读时传 nullptr，选候选窗高亮的那一项。选完了就上屏并结束组字，只选了一段（分段选词）就按宿主会话剩下的原文继续组字。数字键和空格都走这里，宿主会话因此和 Server 一样前进，之后的 Shift、回车不会再把已经上屏或选过的拼音交出来。候选窗与宿主会话的候选列表对不上（代次过期）、回复里什么都没选、宿主会话里找不到唯一的那个词或选择失败时返回 S_FALSE，什么也不写。
     HRESULT _SelectHighlightedHostCandidate(TfEditCookie ec, _In_ ITfContext *pContext, UINT serverMsgType = 0,
                                             _In_opt_ const std::wstring *serverReply = nullptr);
+    HRESULT _SelectUiLessCandidate(TfEditCookie ec, ITfContext *pContext,
+                                  const msime::tsf::EngineCandidateIdentity &candidate);
+    HRESULT _ApplySelectedHostCandidate(TfEditCookie ec, ITfContext *pContext, const std::string &raw);
     // typedKey：产生这个答复的字符键，宿主会话在没有组字时不收它时，按上屏这个字符处理（DeclinedIdleCharacterCommit）；不是字符键的答复传 '\0'。
     HRESULT _ApplyHostCompositionResult(TfEditCookie ec, ITfContext *pContext,
                                          const msime::tsf::EngineResult &result, bool serverCommit = false,
