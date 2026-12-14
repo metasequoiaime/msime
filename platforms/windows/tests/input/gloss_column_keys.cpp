@@ -238,6 +238,34 @@ int main() {
   require(!composer.translation_page_key(session, key(0x20, 0, u' '), epoch),
           "a key without CandidateActive left the sense page open");
 
+  // 开启 Tab 移动候选后，两种 Tab 都离开释义页，空格选词而不是选义项。
+  auto moves_candidate = preference_navigation(nlohmann::json::object());
+  moves_candidate.tab_moves_candidate = true;
+  for (uint32_t modifiers : {0u, 1u}) {
+    composer.cancel();
+    session.cancel_composition(epoch);
+    compose("hello; hi");
+    translation = key(0x0D, 2u);
+    reply = composer.configured_key(session, translation, epoch, TsfPreeditStyle::Pinyin, moves_candidate);
+    require(reply && reply->source.transition.at("view").value("translation_page", 0u) != 0u,
+            "the candidate Tab setting allowed Ctrl+Enter to open the senses");
+    composer.confirm_delivery(42, epoch, translation.request_id);
+    tab = key(0x09, modifiers);
+    reply = composer.configured_key(session, tab, epoch, TsfPreeditStyle::Pinyin, moves_candidate);
+    require(reply && reply->encoded &&
+                reply->encoded->packet.msg_type == (modifiers ? FanyImeReplyType::MoveSelectionPrevious
+                                                             : FanyImeReplyType::MoveSelectionNext) &&
+                !reply->source.transition.at("view").contains("translation_page") &&
+                composer.armed_gloss_column() == 0,
+            "candidate Tab left the sense page and moved the normal candidate highlight");
+    composer.confirm_delivery(42, epoch, tab.request_id);
+    space = key(0x20, 0, u' ');
+    reply = composer.configured_key(session, space, epoch, TsfPreeditStyle::Pinyin, moves_candidate);
+    require(reply && reply->committed_text == std::optional<std::string>("你好"),
+            "Space committed the candidate instead of a gloss");
+    composer.confirm_delivery(42, epoch, space.request_id);
+  }
+
   // 释义页开着时 AI 候选到达，Engine 换了代次；候选窗仍画着释义页（CandidateMailbox::refresh_view 不拿 Engine 的列表盖掉它），按画出来的那一页拼的点击照常上屏它点的义项。
   composer.cancel();
   session.cancel_composition(epoch);

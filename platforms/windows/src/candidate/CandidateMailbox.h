@@ -92,7 +92,7 @@ public:
   // readings 是同一次翻译算出的读音，替换上一次的；之后同样文字的候选（下一个键、翻页回来）也挂得上，直到下一次翻译或偏好变化。
   void translations(const FocusLease &lease, const nlohmann::json &view,
                     CandidateReadings readings = {}) {
-    auto keyed = keyed_readings(std::move(readings));
+    auto keyed = keyed_readings(std::move(readings), current_variant());
     {
       std::lock_guard lock(mutex_);
       readings_ = std::move(keyed);
@@ -101,7 +101,7 @@ public:
   }
   // 这一页没有新释义可交给会话、只有读音：换上新的读音，重新挂到眼下的候选上，并发布一个新快照让候选窗重画。
   void readings(const FocusLease &lease, CandidateReadings readings) {
-    auto keyed = keyed_readings(std::move(readings));
+    auto keyed = keyed_readings(std::move(readings), current_variant());
     std::lock_guard lock(mutex_);
     readings_ = std::move(keyed);
     if (stopped_ || !latest_ || latest_->lease.epoch != lease.epoch ||
@@ -152,25 +152,29 @@ public:
   void expanded(const FocusLease &lease, uint64_t session, uint64_t generation,
                 std::vector<ExpandedCandidate> items) {
     bool traditional = false;
+    uint32_t variant = 0;
     {
       std::lock_guard lock(mutex_);
       if (!expansion_matches_locked(lease, session, generation))
         return;
       traditional = latest_->traditional_output;
+      variant = latest_->traditional_variant;
     }
     if (traditional)
       for (auto &item : items)
-        item.text = candidate_output(item.text, true, item.source);
+        item.text = candidate_output(item.text, true, item.source, variant);
     auto shared = std::make_shared<const std::vector<ExpandedCandidate>>(std::move(items));
     std::lock_guard lock(mutex_);
     // 换算期间切换了简繁：这份文字已经不对，等下一次取。
     if (!expansion_matches_locked(lease, session, generation) ||
-        latest_->traditional_output != traditional)
+        latest_->traditional_output != traditional ||
+        latest_->traditional_variant != variant)
       return;
     expanded_ = std::move(shared);
     expanded_session_ = session;
     expanded_generation_ = generation;
     expanded_traditional_ = traditional;
+    expanded_variant_ = variant;
     latest_->render_serial = ++render_serial_;
   }
 
@@ -193,19 +197,25 @@ private:
     expanded_session_ = 0;
     expanded_generation_ = 0;
     expanded_traditional_ = false;
+    expanded_variant_ = 0;
   }
   // 手里的完整列表是不是这一页的：同一会话、同一代，文字按同一种简繁换算过。切换简繁（Ctrl+Shift+F）只换投影、不换代次，不比简繁的话网格会停在旧的字形上，点哪个都因文字对不上被拒绝。
   bool expanded_current_locked(const CandidatePresentation &value) const {
     return expanded_ && expanded_session_ == value.session &&
            expanded_generation_ == value.generation &&
-           expanded_traditional_ == value.traditional_output;
+           expanded_traditional_ == value.traditional_output &&
+           expanded_variant_ == value.traditional_variant;
   }
   // 繁体输出时候选显示的是繁体，所以每条读音按繁体文字再存一份。在锁外做：繁简转换要调用共享层。
-  static CandidateReadings keyed_readings(CandidateReadings readings) {
+  uint32_t current_variant() {
+    std::lock_guard lock(mutex_);
+    return latest_ ? latest_->traditional_variant : 0;
+  }
+  static CandidateReadings keyed_readings(CandidateReadings readings, uint32_t variant) {
     CandidateReadings keyed;
     keyed.reserve(readings.size() * 2);
     for (auto &[text, reading] : readings) {
-      auto traditional = simplified_to_traditional(text, true);
+      auto traditional = simplified_to_traditional(text, true, variant);
       if (traditional != text)
         keyed.emplace(std::move(traditional), reading);
       keyed.emplace(text, std::move(reading));
@@ -246,7 +256,7 @@ private:
       latest_ =
           candidate_presentation_from_view(lease, view, latest_->x, latest_->y,
                                            prefix, latest_->traditional_output,
-                                           cloud_badge_enabled());
+                                           cloud_badge_enabled(), latest_->traditional_variant);
       latest_->game_host = game_host;
       latest_->caret_anchor_known = caret_anchor_known;
       latest_->caret_anchor_x = caret_anchor_x;
@@ -305,18 +315,27 @@ public:
       // already superseded by a later key. Normal commits and focus changes
       // must disappear immediately, preserving the typing snap.
       if ((packet.modifiers_down & internal_late_event) != 0) {
-        if (!pending_hide_)
-          pending_hide_ = std::chrono::steady_clock::now() + hide_grace;
+        const bool retain_view =
+            (packet.modifiers_down & internal_retained_late_hide) != 0;
+        if (!retain_view && suppressed_) {
+          // 候选已收起时，组字取消可以立即清空，避免紧随其后的 Show 恢复旧内容。
+          pending_hide_.reset();
+          clear_view_locked();
+          break;
+        }
+        if (!pending_hide_) {
+          pending_hide_ = PendingHide{std::chrono::steady_clock::now() + hide_grace,
+                                      retain_view};
+        } else {
+          pending_hide_->retain_view = pending_hide_->retain_view && retain_view;
+        }
       } else {
         pending_hide_.reset();
         suppressed_ = true;
         // 上屏、取消之后跟来的这个隐藏只是确认组字已经结束，保留投递时记下的原因。
         if (latest_->visible)
           latest_->composition_ended = english_mode;
-        latest_->visible = false;
-        latest_->preedit.clear();
-        latest_->candidates.clear();
-        clear_expansion_locked();
+        clear_view_locked();
       }
       break;
     case FanyImePipeEventType::ShowCandidateWnd:
@@ -426,24 +445,37 @@ public:
 private:
   static constexpr auto hide_grace = std::chrono::milliseconds(24);
 
-  void apply_pending_hide_locked() {
-    if (!pending_hide_ || std::chrono::steady_clock::now() < *pending_hide_)
-      return;
-    pending_hide_.reset();
-    if (!latest_)
-      return;
-    suppressed_ = true;
+  struct PendingHide {
+    std::chrono::steady_clock::time_point deadline;
+    bool retain_view;
+  };
+
+  void clear_view_locked() {
     latest_->visible = false;
     latest_->preedit.clear();
     latest_->candidates.clear();
     clear_expansion_locked();
   }
 
+  void apply_pending_hide_locked() {
+    if (!pending_hide_ || std::chrono::steady_clock::now() < pending_hide_->deadline)
+      return;
+    const bool retain_view = pending_hide_->retain_view;
+    pending_hide_.reset();
+    if (!latest_)
+      return;
+    suppressed_ = true;
+    if (retain_view)
+      clear_expansion_locked();
+    else
+      clear_view_locked();
+  }
+
   std::mutex mutex_;
   std::shared_ptr<std::atomic<bool>> show_cloud_badge_;
   bool stopped_ = false;
   bool suppressed_ = false;
-  std::optional<std::chrono::steady_clock::time_point> pending_hide_;
+  std::optional<PendingHide> pending_hide_;
   std::optional<CandidatePresentation> latest_;
   // 最近一次翻译算出的读音，按候选文字存，见 translations()。
   CandidateReadings readings_;
@@ -452,6 +484,7 @@ private:
   std::shared_ptr<const std::vector<ExpandedCandidate>> expanded_;
   uint64_t expanded_session_ = 0, expanded_generation_ = 0;
   bool expanded_traditional_ = false;
+  uint32_t expanded_variant_ = 0;
   std::optional<FocusLease> rendered_lease_;
   uint64_t rendered_generation_ = 0;
   uint64_t render_serial_ = 0;
