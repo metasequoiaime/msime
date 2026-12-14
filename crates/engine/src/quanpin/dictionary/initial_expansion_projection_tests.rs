@@ -57,7 +57,7 @@ impl QuanpinDictionary {
         }
         *candidates = merged;
         self.cache.insert(code.to_string(), expanded.into());
-        let segments = self.resolve_segments(raw, segmentation);
+        let segments = self.resolve_segments(raw, segmentation, autocorrect_types);
         let resolution = self.resolution(raw, segmentation, &segments, autocorrect_types);
         let key = self.series_slot(&series_cache_key(
             raw,
