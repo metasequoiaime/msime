@@ -161,3 +161,78 @@ test("鸿蒙标点选择面板与帮助跟随语言，并保存同一个引号�
   expect(client.load).toHaveBeenCalledTimes(initialLoads);
   expect(client.save).toHaveBeenCalledTimes(1);
 });
+
+test("语音服务配置切换语言时保留子页、密钥和展开状态", async () => {
+  const client = clientFor("harmony", true);
+  const preferences: Snapshot["preferences"] = {
+    ...initial.preferences,
+    voice_input: {
+      enabled: true,
+      asr_provider: "doubao",
+      asr_token: "fixture-key",
+      language: "",
+    },
+  };
+  vi.mocked(client.load).mockResolvedValue({ ...initial, preferences });
+  vi.mocked(client.save).mockImplementation(async (revision, next) => ({
+    ...initial,
+    revision: revision + 1,
+    preferences: next,
+  }));
+  const native = { settingsLanguage: vi.fn().mockReturnValue("zh-CN") };
+  function Host() {
+    return (
+      <SettingsPage
+        client={client}
+        initialPage="voice"
+        language={useHarmonySettingsLanguage(native)}
+      />
+    );
+  }
+  render(<Host />);
+  await settingsFormReady();
+  fireEvent.click(screen.getByRole("button", { name: "服务配置" }));
+  const dialog = screen.getByRole("dialog", { name: "服务配置" });
+  const details = within(dialog)
+    .getByText("更多选项", { selector: "summary span" })
+    .closest("details");
+  if (!details) throw new Error("找不到语音服务的更多选项");
+  details.open = true;
+  const initialLoads = vi.mocked(client.load).mock.calls.length;
+
+  native.settingsLanguage.mockReturnValue("en-GB");
+  act(() => window.dispatchEvent(new Event("focus")));
+  expect(screen.getByRole("dialog", { name: "Service settings" })).toBe(dialog);
+  expect(details.open).toBe(true);
+  expect(within(details).getByRole("switch", { name: "Format numbers" })).toBeTruthy();
+  const key = within(dialog).getByLabelText("Doubao API Key") as HTMLInputElement;
+  expect(key.type).toBe("password");
+  expect(key.value).toBe("fixture-key");
+  fireEvent.click(within(dialog).getByRole("button", { name: "Show Doubao API Key" }));
+  expect(key.type).toBe("text");
+  fireEvent.click(within(dialog).getByRole("button", { name: "Hide Doubao API Key" }));
+  expect(key.type).toBe("password");
+  expect(client.save).not.toHaveBeenCalled();
+
+  fireEvent.click(within(dialog).getByRole("button", { name: /^Streaming endpoint/ }));
+  const picker = screen.getByRole("dialog", { name: "Streaming endpoint" });
+  fireEvent.click(within(picker).getByRole("button", { name: "Whole sentence" }));
+  await waitFor(() =>
+    expect(client.save).toHaveBeenCalledWith(
+      1,
+      expect.objectContaining({
+        voice_input: expect.objectContaining({
+          asr_token: "fixture-key",
+          asr_endpoint: "wss://openspeech.bytedance.com/api/v3/sauc/bigmodel_nostream",
+        }),
+      }),
+    ),
+  );
+
+  native.settingsLanguage.mockReturnValue("zh-CN");
+  act(() => window.dispatchEvent(new Event("focus")));
+  expect(screen.getByRole("dialog", { name: "服务配置" })).toBe(dialog);
+  expect(within(dialog).getByRole("button", { name: /^流式接口.*整句流式/ })).toBeTruthy();
+  expect(client.load).toHaveBeenCalledTimes(initialLoads);
+  expect(client.save).toHaveBeenCalledTimes(1);
+});
