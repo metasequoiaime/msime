@@ -42,6 +42,13 @@ final class ImeCandidatePanelCue {
             FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
     }
 
+    void alignHorizontal(int left, int right) {
+        if (pill == null || !(pill.getLayoutParams() instanceof FrameLayout.LayoutParams params)) return;
+        // FrameLayout 把左右外边距之差直接加到居中位置，候选面板中心只移动差值的一半。
+        params.leftMargin = left / 2;
+        params.rightMargin = right / 2;
+    }
+
     void alignBelow(int top) {
         if (pill != null && pill.getLayoutParams() instanceof FrameLayout.LayoutParams params
                 && params.topMargin != top + s.pixels(TOP_GAP_DP)) {

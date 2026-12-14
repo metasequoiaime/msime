@@ -22,7 +22,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 /**
- * 键盘底栏（{@link KeyboardBottomBarPolicy}）：垫在键区下面、导航栏上面的一条，左边切换输入法，右边剪贴板，中间左右滑动移动光标。
+ * 键盘底栏（{@link KeyboardBottomBarPolicy}）：垫在键区下面、导航栏上面的一条，左边切换输入法或常用语，右边剪贴板，中间左右滑动移动光标。
  *
  * <p>底栏不在键盘的竖向一列里，而是叠在外框（{@link MSIMEInputService#keyboardSurface}）底部：画着的时候键盘列的底部内边距在导航栏那一截之上再加一条底栏的高度，底栏就落在这段内边距里。外框的各个覆盖面板按键盘列的底部内边距让出底边（见 `PanelSurface`），所以剪贴板、表情这些面板打开时底栏仍露在下面，点剪贴板按钮可以直接关上面板。
  */
@@ -30,6 +30,7 @@ final class ImeBottomBar {
     private final MSIMEInputService s;
     private LinearLayout bar;
     private KeyboardShortcutButton switchButton;
+    private KeyboardShortcutButton phraseButton;
     private KeyboardShortcutButton clipboardButton;
     private TextView track;
     /** 中间滑动区自己的光标移动状态，与空格键的互不干扰。 */
@@ -60,6 +61,15 @@ final class ImeBottomBar {
         s.imeStyler.styleButton(switchButton, true);
         s.bindCountedAction(switchButton, this::showInputMethodPicker);
         bar.addView(switchButton, buttonParams());
+        phraseButton = new KeyboardShortcutButton(s, KeyboardShortcutIconPolicy.Icon.PHRASE);
+        ViewPolicy.setAllCapsFalse(phraseButton);
+        phraseButton.setText("常用语");
+        phraseButton.setContentDescription("底栏常用语");
+        s.imeStyler.styleButton(phraseButton, true);
+        s.bindCountedAction(phraseButton,
+            s.imeToolbar.panelToggle(() -> s.phraseScroll, s.imePanels::showCommonPhrases));
+        s.bindInputMethodPicker(phraseButton);
+        bar.addView(phraseButton, buttonParams());
         track = new TextView(s);
         ViewPolicy.setCentered(track);
         KeyboardTypographyPolicy.setKeyTextSize(track, 12);
@@ -184,7 +194,7 @@ final class ImeBottomBar {
         if (bar == null) return false;
         return KeyboardBottomBarPolicy.shown(s.localSettings.bool(AndroidLocalSettings.BOTTOM_BAR),
             systemDrawsImeButtons(), navigationKnown, s.floatingDrawn(), s.hardwareKeysCollapsed(), phoneLandscape(),
-            DimensionPolicy.fromPixels(s, navigationBottom));
+            DimensionPolicy.fromPixels(s, navigationBottom), s.localSettings.bool(AndroidLocalSettings.BOTTOM_BAR_PHRASE));
     }
 
     /** 手机（`smallestScreenWidthDp` < 600）横屏：底栏、底部抬高和「键盘调整」的宽度与位置都不生效。 */
@@ -227,7 +237,12 @@ final class ImeBottomBar {
         PanelGeometry.BottomInset inset = PanelGeometry.bottomInset(false, insets.bottom, shown, margin,
             s.pixels(KeyboardBottomBarPolicy.BAR_HEIGHT_DP), s.pixels(s.keyboardLiftDp(shown)));
         s.imePanelLayout.applyBottomInset(keyboard, bar, shown, inset, insets.left, insets.top, insets.right);
-        if (bar != null) ViewPolicy.setVisibleIfChanged(bar, shown);
+        if (bar != null) {
+            boolean phrase = s.localSettings.bool(AndroidLocalSettings.BOTTOM_BAR_PHRASE);
+            ViewPolicy.setVisibleIfChanged(switchButton, !phrase);
+            ViewPolicy.setVisibleIfChanged(phraseButton, phrase);
+            ViewPolicy.setVisibleIfChanged(bar, shown);
+        }
     }
 
     /** 「键盘调整」打开期间底栏和键区一样只是预览，读屏不进去；关上后交还。 */
@@ -235,13 +250,14 @@ final class ImeBottomBar {
         if (bar != null && bar.getImportantForAccessibility() != mode) bar.setImportantForAccessibility(mode);
     }
 
-    /** 每次 render 末尾按皮肤给两个按钮上色；剪贴板面板开着时剪贴板按钮画成选中。 */
+    /** 每次 render 末尾按皮肤给两个按钮上色；面板开着时对应的按钮画成选中。 */
     void style(int iconColor, int activeIconColor, int activeBackgroundColor) {
         if (bar == null) return;
-        for (KeyboardShortcutButton button : new KeyboardShortcutButton[] {switchButton, clipboardButton}) {
+        for (KeyboardShortcutButton button : new KeyboardShortcutButton[] {switchButton, phraseButton, clipboardButton}) {
             button.setActiveFill(activeBackgroundColor);
             button.setIconColors(iconColor, activeIconColor);
         }
+        ViewPolicy.setSelected(phraseButton, ViewPolicy.isVisible(s.phraseScroll));
         ViewPolicy.setSelected(clipboardButton,
             ViewPolicy.isVisible(s.clipboardSurface));
         ViewPolicy.setTextColor(track, Color.argb(160, Color.red(iconColor), Color.green(iconColor),

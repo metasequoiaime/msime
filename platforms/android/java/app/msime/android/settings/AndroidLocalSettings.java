@@ -55,6 +55,8 @@ public final class AndroidLocalSettings {
     public static final String LETTER_CORNER_HINTS = "platform.android.letter_corner_hints";
     public static final String SPACE_CURSOR = "platform.android.space_cursor";
     public static final String SPACE_VOICE = "platform.android.space_voice";
+    /** 双击空格在句末输入句号，默认关，只在本机保存。 */
+    public static final String SPACE_DOUBLE_TAP_PERIOD = "platform.android.space_double_tap_period";
     public static final String KEY_ANIMATION = "platform.android.key_animation";
     public static final String TOOLBAR_PHRASE = "platform.android.toolbar_phrase";
     public static final String TOOLBAR_SCHEME = "platform.android.toolbar_scheme";
@@ -91,6 +93,8 @@ public final class AndroidLocalSettings {
     public static final String SWAP_LANGUAGE_NUMBER_KEYS = "platform.android.swap_language_number_keys";
     /** 英文是否按编辑器标记自动大写，默认关闭，只在本机保存；手动 Shift 不受影响。 */
     public static final String AUTO_CAPITALIZATION = "platform.android.auto_capitalization";
+    /** 中文 26 键字母键帽大小写（{@link LetterKeyFacePolicy}）：`upper` 大写、`lower` 小写、`shift` 跟随 Shift，默认大写，只在本机保存；不改变实际输入。 */
+    public static final String CHINESE_KEY_CASE = "platform.android.chinese_key_case";
     /** 剪贴板面板一行排几条（{@link ClipboardLayoutPolicy}）：`one` 单列、`two` 双列，默认单列。同步字段表里没有这个键，只在本机。 */
     public static final String CLIPBOARD_COLUMNS = "platform.android.clipboard_columns";
     /** 剪贴板详情底部「插入」「返回」操作行的水平对齐，默认左对齐，只在本机。 */
@@ -99,6 +103,8 @@ public final class AndroidLocalSettings {
     public static final String CLIPBOARD_SUGGESTION = "platform.android.clipboard_suggestion";
     /** 剪贴板删除记录（单条或多选）后可撤销的秒数（{@link ClipboardUndoPolicy}，#10073、#10080），5 到 9 秒，默认 5 秒。同步字段表里没有这个键，只在本机。 */
     public static final String CLIPBOARD_UNDO_SECONDS = "platform.android.clipboard_undo_seconds";
+    public static final String CLIPBOARD_UNDO_ENABLED = "platform.android.clipboard_undo_enabled";
+    public static final String CLIPBOARD_CATEGORIES_VISIBLE = "platform.android.clipboard_categories_visible";
     /** 单条或多选删除剪贴板记录前是否要求系统认证（#10408）；访客模式下始终要求认证。只在本机，默认关。 */
     public static final String CLIPBOARD_DELETE_AUTHENTICATION = "platform.android.clipboard_delete_authentication";
     /** 「复制后自动显示快捷键」（#10079）：最近复制那一行在预览右边多一个分词或分类快捷键，默认开，好让用户知道有这个功能；最近复制不显示时它也不显示。只在本机。 */
@@ -111,6 +117,8 @@ public final class AndroidLocalSettings {
     public static final String NINE_KEY_SWIPE = "platform.android.nine_key_swipe";
     /** 旧版的「九键滑动距离」（dp，{@link NineKeySwipePolicy#MIN_THRESHOLD_DP}..{@link NineKeySwipePolicy#MAX_THRESHOLD_DP}，默认 {@link NineKeySwipePolicy#DEFAULT_THRESHOLD_DP}），只在本机。现在由三端共用的共享偏好 `touch_nine_key_flick_threshold`（{@link NineKeyFlickPolicy#PREFERENCE}）接替，这个键只由 {@link KeyLayoutStyleMigration} 读一次、迁完即删；留着声明是为了读出升级前写下的值。 */
     public static final String NINE_KEY_SWIPE_DISTANCE = "platform.android.nine_key_swipe_distance";
+    /** 拼音九键空闲时滑动输入字母，关闭后越过阈值也按原键点按。 */
+    public static final String NINE_KEY_FLICK_LETTERS = "platform.android.nine_key_flick_letters";
     /** 拼音九键组字时 1 键的动作：`separate` 分词（默认），`rewrite` 重输；只在本机，不随账号同步。 */
     public static final String NINE_KEY_COMPOSITION_ACTION = "platform.android.nine_key_composition_action";
     /** 旧版的九键左侧符号（字母键面那张表，用空格分开），只在本机。现在由共享偏好 `touch_nine_key_sidebar_symbols`（{@link NineKeySidebarPolicy#LETTER_PREFERENCE}）接替，这个键只由 {@link KeyLayoutStyleMigration} 读一次、迁完即删；留着声明是为了读出升级前写下的值（不认识的键在读取时会被丢掉）。同步的 `platform.android.nine_key_symbols` 与它同名，但走共享偏好，不经这个文件。 */
@@ -125,6 +133,8 @@ public final class AndroidLocalSettings {
     public static final String KEYBOARD_HEIGHT_ADJUSTMENT_LARGE = "platform.android.keyboard_height_adjustment_large";
     /** 浮动键盘（{@link FloatingKeyboardPolicy}），默认关。位置与屏幕尺寸相关，开关与位置都只在本机，不随账号同步。 */
     public static final String FLOATING_KEYBOARD = "platform.android.floating_keyboard";
+    public static final String FLOATING_KEYBOARD_PER_APP = "platform.android.floating_keyboard_per_app";
+    public static final String FLOATING_KEYBOARD_APPS = "platform.android.floating_keyboard_apps";
     /** 横屏时自动浮动、竖屏时停靠（#11346），默认关；打开后忽略手动浮动开关，只在本机保存。 */
     public static final String FLOATING_KEYBOARD_AUTO_LANDSCAPE = "platform.android.floating_keyboard_auto_landscape";
     /** 浮动键盘在可移动范围里的水平 / 竖直位置，千分比（0 最左 / 最上，1000 最右 / 最下）。 */
@@ -146,12 +156,22 @@ public final class AndroidLocalSettings {
     public static final String TOOLBAR_RANDOM_DIGITS = "platform.android.toolbar_random_digits";
     /** 工具栏上的「本地输入」入口，默认关闭，可在工具栏设置中打开。 */
     public static final String TOOLBAR_LOCAL_INPUT = "platform.android.toolbar_local_input";
+    /** 中文 26 键长空格样式的工具栏「符」键。 */
+    public static final String TOOLBAR_SYMBOL = "platform.android.toolbar_symbol";
+    /** 符号面板整行返回按钮两端的装饰。 */
+    public static final String SYMBOL_RETURN_MASCOTS = "platform.android.symbol_return_mascots";
     /** 工具栏上的「文本编辑」按钮（#6351），点按开关文本编辑面板，默认不显示；同步字段表里没有这个键，先只在本机。 */
     public static final String TOOLBAR_TEXT_EDIT = "platform.android.toolbar_text_edit";
+    public static final String TOOLBAR_SELECT_ALL = "platform.android.toolbar_select_all";
+    public static final String TOOLBAR_CUT = "platform.android.toolbar_cut";
+    public static final String TOOLBAR_COPY = "platform.android.toolbar_copy";
+    public static final String TOOLBAR_PASTE = "platform.android.toolbar_paste";
     /** 工具栏排序里的「收起键盘」按钮，默认关闭；默认右侧常驻位仍保留它。 */
     public static final String TOOLBAR_DISMISS = "platform.android.toolbar_dismiss";
     /** 手势导航下垫在键区下面的底栏（{@link KeyboardBottomBarPolicy}），默认开。是否出现还取决于导航栏的高度，换一台设备时意义不同，同步字段表里也没有这个键，只在本机。 */
     public static final String BOTTOM_BAR = "platform.android.bottom_bar";
+    /** 左下角点按常用语、长按切换输入法，右下角仍为剪贴板。只保存在本机。 */
+    public static final String BOTTOM_BAR_PHRASE = "platform.android.bottom_bar_phrase";
     /** 键区下面垫一段不可点的空白（{@link KeyboardBottomBarPolicy#paddingShown}），把回车等底行键抬离屏幕底边（#6392），默认关。和键盘底栏一样与设备的导航方式有关，同步字段表里也没有这个键，只在本机。 */
     public static final String BOTTOM_PADDING = "platform.android.bottom_padding";
     /** 底部留白目标高度（dp），独立于按键高度，只在本机保存。 */
@@ -253,6 +273,7 @@ public final class AndroidLocalSettings {
         bool(LETTER_CORNER_HINTS, true, true);
         bool(SPACE_CURSOR, true, true);
         bool(SPACE_VOICE, true, true);
+        bool(SPACE_DOUBLE_TAP_PERIOD, false, false);
         choice(KEY_ANIMATION, "none", true, "none", "bounce", "ripple", "glow", "lift");
         bool(TOOLBAR_PHRASE, true, true);
         bool(TOOLBAR_SCHEME, true, true);
@@ -277,11 +298,15 @@ public final class AndroidLocalSettings {
         bool(LANGUAGE_KEY_CYCLE, false, false);
         bool(SWAP_LANGUAGE_NUMBER_KEYS, false, false);
         bool(AUTO_CAPITALIZATION, false, false);
+        choice(CHINESE_KEY_CASE, LetterKeyFacePolicy.UPPER, false,
+            LetterKeyFacePolicy.UPPER, LetterKeyFacePolicy.LOWER, LetterKeyFacePolicy.FOLLOW_SHIFT);
         choice(CLIPBOARD_COLUMNS, ClipboardLayoutPolicy.ONE_COLUMN, false,
             ClipboardLayoutPolicy.ONE_COLUMN, ClipboardLayoutPolicy.TWO_COLUMNS);
         choice(CLIPBOARD_DETAIL_ACTION_ALIGNMENT, ClipboardDetailActionPolicy.LEFT, false,
             ClipboardDetailActionPolicy.LEFT, ClipboardDetailActionPolicy.RIGHT);
         bool(CLIPBOARD_SUGGESTION, true, false);
+        bool(CLIPBOARD_UNDO_ENABLED, true, false);
+        bool(CLIPBOARD_CATEGORIES_VISIBLE, true, false);
         integer(CLIPBOARD_UNDO_SECONDS, ClipboardUndoPolicy.DEFAULT_SECONDS, false,
             ClipboardUndoPolicy.MIN_SECONDS, ClipboardUndoPolicy.MAX_SECONDS, 1);
         bool(CLIPBOARD_DELETE_AUTHENTICATION, false, false);
@@ -293,6 +318,7 @@ public final class AndroidLocalSettings {
             SwipeHintPolicy.DOWN);
         integer(NINE_KEY_SWIPE_DISTANCE, NineKeySwipePolicy.DEFAULT_THRESHOLD_DP, false,
             NineKeySwipePolicy.MIN_THRESHOLD_DP, NineKeySwipePolicy.MAX_THRESHOLD_DP, NineKeySwipePolicy.THRESHOLD_STEP_DP);
+        bool(NINE_KEY_FLICK_LETTERS, true, false);
         choice(NINE_KEY_COMPOSITION_ACTION, NineKeyCompositionActionPolicy.SEPARATE, false,
             NineKeyCompositionActionPolicy.SEPARATE, NineKeyCompositionActionPolicy.REWRITE);
         text(NINE_KEY_SYMBOLS, NineKeySidebarPolicy.format(NineKeySidebarPolicy.DEFAULT_LETTER_SYMBOLS), false,
@@ -303,6 +329,8 @@ public final class AndroidLocalSettings {
         integer(KEYBOARD_HEIGHT_ADJUSTMENT, 0, false, HEIGHT_ADJUSTMENT_MIN, HEIGHT_ADJUSTMENT_MAX, 1);
         integer(KEYBOARD_HEIGHT_ADJUSTMENT_LARGE, 0, false, HEIGHT_ADJUSTMENT_MIN, HEIGHT_ADJUSTMENT_MAX, 1);
         bool(FLOATING_KEYBOARD, false, false);
+        bool(FLOATING_KEYBOARD_PER_APP, false, false);
+        text(FLOATING_KEYBOARD_APPS, "", false, AppFloatingKeyboard::normalize);
         bool(FLOATING_KEYBOARD_AUTO_LANDSCAPE, false, false);
         integer(FLOATING_KEYBOARD_X, FloatingKeyboardPolicy.DEFAULT_X_FRACTION, false, 0,
             FloatingKeyboardPolicy.MAX_FRACTION, 1);
@@ -311,8 +339,14 @@ public final class AndroidLocalSettings {
         bool(HARDWARE_CARET_CANDIDATES, false, false);
         bool(TOOLBAR_FLOATING, false, false);
         bool(TOOLBAR_TEXT_EDIT, false, false);
+        bool(TOOLBAR_SELECT_ALL, false, false);
+        bool(TOOLBAR_CUT, false, false);
+        bool(TOOLBAR_COPY, false, false);
+        bool(TOOLBAR_PASTE, false, false);
         bool(TOOLBAR_RANDOM_DIGITS, false, false);
         bool(TOOLBAR_LOCAL_INPUT, false, false);
+        bool(TOOLBAR_SYMBOL, true, false);
+        bool(SYMBOL_RETURN_MASCOTS, true, false);
         text(TOOLBAR_ORDER, ToolbarOrderPolicy.format(ToolbarOrderPolicy.DEFAULT_ORDER), false,
             ToolbarOrderPolicy::normalize);
         choice(TOOLBAR_PINNED, ToolbarPinnedPolicy.DEFAULT.id, false, ToolbarPinnedPolicy.choices());
@@ -322,6 +356,7 @@ public final class AndroidLocalSettings {
         text(SYMBOL_CATEGORY_ORDER, SymbolCategoryOrderPolicy.format(SymbolCategoryOrderPolicy.DEFAULT_ORDER), false,
             SymbolCategoryOrderPolicy::normalize);
         bool(BOTTOM_BAR, true, false);
+        bool(BOTTOM_BAR_PHRASE, false, false);
         bool(BOTTOM_PADDING, false, false);
         integer(BOTTOM_PADDING_HEIGHT, KeyboardBottomBarPolicy.DEFAULT_PADDING_DP, false,
             KeyboardBottomBarPolicy.MIN_PADDING_DP, KeyboardBottomBarPolicy.MAX_PADDING_DP, 1);

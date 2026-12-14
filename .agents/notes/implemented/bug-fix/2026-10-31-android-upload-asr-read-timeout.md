@@ -31,7 +31,11 @@ Status: implemented
 | 60 秒录音的 `chat_audio`（约 2.6 MB） | 约 216 秒 |
 | `MAX_AUDIO_BYTES` 及更大 | 240 秒（封顶） |
 
-连接超时仍是固定 15 秒：建立连接与请求体大小无关。失败分类不变，本机读超时仍是 `TIMEOUT`，服务端回 408/504 仍是 `SERVICE_TIMEOUT`。等待期间用户点取消照样立即断开连接（`HttpAsrRecognizer.cancel`）。
+连接超时仍是固定 15 秒。建立连接与请求体大小无关。本机读超时仍是 `TIMEOUT`，客户端读到 408/504 时记 `SERVICE_TIMEOUT`。等待期间用户点取消会断开连接（`HttpAsrRecognizer.cancel`）。
+
+### 上传中断
+
+Android 12 实体机上的回环服务读完请求头就发 413 或 408，并关闭连接。55 秒合成 PCM 的请求体还留在客户端，此时 `HttpURLConnection` 在写入时抛出异常，应用读不到 HTTP 状态。`HttpAsrRecognizer` 把此时的 I/O 异常报告为 `UPLOAD_INTERRUPTED`，提醒用户重试或缩短录音。实际读到 413、408 或 504 时仍用服务端状态分类。上传期间的连接断开也会给出上传中断提示，因为两个情形可产生相同的写异常。诊断继续使用原有传输失败类别，取消优先。
 
 ## Alternatives considered
 
@@ -39,6 +43,7 @@ Status: implemented
 - **按录音时长而不是请求体字节算。** 时长更贴近服务端的识别时间。不用它，是因为本机等的大头是上传，上传量由字节决定：同样 60 秒，`chat_audio` 的 Base64 比 `multipart` 大三分之一。字节和时长成正比，按字节算也覆盖了识别时间的增长。
 - **压缩音频（如 Opus/FLAC）再上传，缩短上传时间。** 根上减少等待。不用它，是因为 OpenAI 兼容接口与百炼接受的格式各不相同，要逐家确认，还要引入编码器依赖；这不是修超时该做的范围。
 - **把整句上传的单次上限从 60 秒降下来。** 能保证不超时。不用它，是因为这直接截断用户的口述，#9886 的验收要的是在服务支持的时长内识别完整。
+- **写入失败后从同一连接读取 HTTP 状态。** 如果连接仍可读，就能保留服务端给出的原因。Android 12 的受控测试中，写失败后调用 `getResponseCode()` 仍抛出 `Broken pipe`。加 `Expect: 100-continue` 或改用默认缓冲模式也未取回状态。客户端只说明实际失败阶段。
 
 ## Consequences
 
@@ -50,6 +55,7 @@ Status: implemented
 
 - `platforms/android/tests/voice/HttpAsrPolicySmoke.java`：空请求体取 60 秒底线，每 16 KiB 加 1 秒，5 秒短句在 60 到 70 秒之间，60 秒 `multipart` 在 170 到 180 秒之间，60 秒 `chat_audio` 大于 `multipart` 且在 210 到 240 秒之间，`MAX_AUDIO_BYTES` 和 `Integer.MAX_VALUE` 都封顶在 240 秒且不溢出，请求体越大读超时不会越短。
 - `platforms/android/check-host.sh` 编译并运行全部 Android JVM 冒烟。
+- Android 12 实体机用 HTTPS 回环服务上传 5 秒和 55 秒的合成 PCM，均收到合成结果。覆盖空回复、收完整个请求后返回 413、在上传中途拒绝和在上传完成后断开。原报告使用的服务和模式仍未知。
 
 ### 既有笔记审计
 

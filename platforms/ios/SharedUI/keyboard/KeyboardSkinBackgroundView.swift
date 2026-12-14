@@ -3,6 +3,7 @@ import SwiftUI
 
 // A solid colour is only `backgroundColor`: the view itself has no `draw(_:)`, so it holds no keyboard-sized bitmap (#11830). Gradients, photos and patterns are drawn by an artwork subview that exists only while the skin has one.
 final class KeyboardSkinBackgroundView: UIView {
+  private var previewPixels: CGSize?
   private var photoData: Data?
   private var photoImage: UIImage?
   private var artwork: ArtworkView?
@@ -10,9 +11,19 @@ final class KeyboardSkinBackgroundView: UIView {
     didSet {
       backgroundColor = skin.background
       let data = skin.design?.photo
-      if data != photoData { photoData = data; photoImage = data.flatMap { SkinPhotoData.image(from: $0) } }
+      if data != photoData {
+        photoData = data
+        // 换肤时先释放上一张壁纸的解码缓冲，再解码新图。
+        photoImage = nil
+        photoImage = data.flatMap { SkinPhotoData.image(from: $0, filling: previewPixels) }
+      }
       updateArtwork()
     }
+  }
+
+  convenience init(frame: CGRect, previewPixels: CGSize) {
+    self.init(frame: frame)
+    self.previewPixels = previewPixels
   }
 
   override init(frame: CGRect) {
