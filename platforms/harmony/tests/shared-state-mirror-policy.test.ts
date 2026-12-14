@@ -88,16 +88,16 @@ group("preferences fingerprints ignore the revision and key order", () => {
 
 group("directory fingerprints follow names, sizes and times but not listing order", () => {
   const one = SharedStateMirrorPolicy.directoryFingerprint([
-    { path: "a/skin.toml", size: 10, mtime: 1 },
-    { path: "b.png", size: 20, mtime: 2 },
+    { path: "a/skin.toml", size: 10, stamp: "1" },
+    { path: "b.png", size: 20, stamp: "2" },
   ]);
   const same = SharedStateMirrorPolicy.directoryFingerprint([
-    { path: "b.png", size: 20, mtime: 2 },
-    { path: "a/skin.toml", size: 10, mtime: 1 },
+    { path: "b.png", size: 20, stamp: "2" },
+    { path: "a/skin.toml", size: 10, stamp: "1" },
   ]);
   const grown = SharedStateMirrorPolicy.directoryFingerprint([
-    { path: "a/skin.toml", size: 11, mtime: 1 },
-    { path: "b.png", size: 20, mtime: 2 },
+    { path: "a/skin.toml", size: 11, stamp: "1" },
+    { path: "b.png", size: 20, stamp: "2" },
   ]);
   check(one === same, "listing order does not matter");
   check(one !== grown, "a resized file changes the fingerprint");

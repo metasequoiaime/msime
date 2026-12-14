@@ -372,7 +372,22 @@ class PartialPublishingTests(unittest.TestCase):
         state = self.publish({"android"})
         self.assertEqual(state["platforms"]["harmony"]["files"][0]["name"], "entry-default-unsigned.hap")
         self.assertEqual(state["platforms"]["windows"]["files"][0]["name"], "MetasequoiaIME-Full_Setup_v0.1.0.exe")
+        self.assertIn("unsigned HAP 供开发使用", self.client.current["body"])
+        self.assertNotIn("每日构建使用带输入法数据共享授权的发布签名", self.client.current["body"])
         self.assert_manifest_matches()
+
+    def test_signed_harmony_replaces_unsigned_and_stays_signed_when_next_build_fails(self):
+        self.client.repository = "metasequoiaime/msime"
+        self.client.files["msime-harmony-1.2.2-unsigned-nightly.9.1.hap"] = self.client.files.pop("old-harmony.hap")
+        artifact = self.source / "harmony" / "msime-harmony-1.2.3"
+        (artifact / "new-harmony.hap").rename(artifact / "msime-harmony-1.2.3.hap")
+        signed_name = "msime-harmony-1.2.3-nightly.10.1.hap"
+        for build, platforms in (("10.1", {"harmony"}), ("11.1", {"windows"})):
+            state = self.publish(platforms, build_id=build)
+            self.assertEqual(state["platforms"]["harmony"]["files"][0]["name"], signed_name)
+            self.assertIn("每日构建使用带输入法数据共享授权的发布签名", self.client.current["body"])
+            self.assertNotIn("unsigned HAP 供开发使用", self.client.current["body"])
+            self.assert_manifest_matches()
 
     def test_workflow_environment_reaches_the_incremental_publisher(self):
         import json
