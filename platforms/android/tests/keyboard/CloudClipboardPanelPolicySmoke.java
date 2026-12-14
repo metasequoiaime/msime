@@ -19,9 +19,11 @@ public final class CloudClipboardPanelPolicySmoke {
             InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD, true), "a PIN field hides the cloud half");
         check(!CloudClipboardPanelPolicy.cloudAllowed(text, false), "a private field (no personalised learning) hides the cloud half");
 
-        check(CloudClipboardPanelPolicy.panelAvailable(true, false), "local history alone opens the panel");
-        check(CloudClipboardPanelPolicy.panelAvailable(false, true), "the cloud half alone opens the panel");
-        check(!CloudClipboardPanelPolicy.panelAvailable(false, false), "nothing to show keeps the panel closed");
+        check(CloudClipboardPanelPolicy.panelAvailable(true, false, false), "local history alone opens the panel");
+        check(CloudClipboardPanelPolicy.panelAvailable(false, true, false), "the cloud half alone opens the panel");
+        check(!CloudClipboardPanelPolicy.panelAvailable(false, false, false), "nothing to show keeps the panel closed");
+
+        check(CloudClipboardPanelPolicy.panelAvailable(false, false, true), "密码框可在历史关闭时手动粘贴");
 
         check(CloudClipboardPanelPolicy.initialTab(Tab.CLOUD, false) == Tab.LOCAL, "a sensitive field never opens on the cloud half");
         check(CloudClipboardPanelPolicy.initialTab(Tab.LOCAL, true) == Tab.LOCAL, "with local history off the panel still opens on the local half, where it can be turned on");
