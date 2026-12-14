@@ -14,6 +14,24 @@ public final class LetterKeyFacePolicySmoke {
             "Chinese shift draws the uppercase it sends");
         check(LetterKeyFacePolicy.accessibilityLabel("a", true, false, true)
             .equals("大写 A"), "Chinese shift is announced");
+        // 中文外观偏好只作用于普通中文键面，输入和读屏仍按真实 Shift 状态判断。
+        for (boolean shift : new boolean[] {false, true}) {
+            String expected = shift ? "A" : "a";
+            check(LetterKeyFacePolicy.face("a", true, false, false, shift, "lower").equals("a"),
+                "fixed lowercase keycap");
+            check(LetterKeyFacePolicy.face("a", true, false, false, shift, "shift").equals(expected),
+                "Chinese keycap follows Shift");
+            check(LetterKeyFacePolicy.face("a", true, false, false, shift, "unknown").equals("A"),
+                "unknown presentation preserves default");
+            for (String style : new String[] {"upper", "lower", "shift"}) {
+                check(LetterKeyFacePolicy.face("a", false, false, false, shift, style).equals(expected),
+                    "English case unaffected");
+                check(LetterKeyFacePolicy.face("a", true, true, false, shift, style).equals(expected),
+                    "Japanese case unaffected");
+                check(LetterKeyFacePolicy.face("a", true, false, true, shift, style).equals("a"),
+                    "local mode unaffected");
+            }
+        }
         // 英文模式平时画小写，Shift 才画大写。
         check(!LetterKeyFacePolicy.displaysUppercase(false, false, false, false),
             "English starts lowercase");

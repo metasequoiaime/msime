@@ -761,11 +761,12 @@ final class ImeLetterRows {
         boolean localMode = s.view != null
             && !"none".equals(JsonPolicy.strictStringOrEmpty(s.view.opt("local_mode")));
         boolean shifted = s.letterCase.usesUppercase();
+        String keyCase = s.localSettings.choice(AndroidLocalSettings.CHINESE_KEY_CASE);
         for (int index = 0; index < s.shuangpinKeyButtons.size(); index++) {
             String input = s.shuangpinKeyInputs.get(index);
             if (";".equals(input)) continue;
             Button key = s.shuangpinKeyButtons.get(index);
-            key.setText(LetterKeyFacePolicy.face(input, chineseMode, japanese, localMode, shifted));
+            key.setText(LetterKeyFacePolicy.face(input, chineseMode, japanese, localMode, shifted, keyCase));
             key.setContentDescription(LetterKeyFacePolicy.accessibilityLabel(
                 input, chineseMode, localMode, shifted));
         }
@@ -949,6 +950,7 @@ final class ImeLetterRows {
         boolean localMode = s.view != null
             && !"none".equals(JsonPolicy.strictStringOrEmpty(s.view.opt("local_mode")));
         boolean shifted = s.letterCase.usesUppercase();
+        String keyCase = s.localSettings.choice(AndroidLocalSettings.CHINESE_KEY_CASE);
         boolean koreanKeycaps = s.keyboardLayer == KeyboardLayout.Layer.LETTERS
             && s.displayedTouchLayout(s.view) == KeyboardLayout.KOREAN_LAYOUT;
         boolean zhuyinLayout = s.displayedTouchLayout(s.view) == KeyboardLayout.ZHUYIN_LAYOUT;
@@ -982,7 +984,7 @@ final class ImeLetterRows {
                 ? s.symbolFace(key)
                 : koreanKeycaps ? KoreanKeyboardLayout.face(key, shifted)
                 : zhuyinKeycaps ? ZhuyinKeyboardLayout.face(key)
-                : LetterKeyFacePolicy.face(key, chineseMode, japanese, localMode, shifted);
+                : LetterKeyFacePolicy.face(key, chineseMode, japanese, localMode, shifted, keyCase);
             Button keyButton;
             if (standardLetters && builtJapaneseRomaji
                     && JapaneseRomajiLayout.LONG_VOWEL_INPUT.equals(input)) {

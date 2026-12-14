@@ -1,10 +1,14 @@
 package app.msime.android;
 
-/** Keeps the visible letter face separate from the case sent to the input engine. */
+/** 字母键面与实际送入引擎的大小写分开处理。 */
 public final class LetterKeyFacePolicy {
     private LetterKeyFacePolicy() { }
 
-    /** 中文模式下中文方案（全拼、双拼、五笔、粤拼等）的 26 个字母键面画大写，与搜狗、微信、百度、豆包的拼音 26 键一致，送给 Engine 的仍是小写拼写；与 iOS 的 `updateLetterCaseControls` 和鸿蒙的 `LetterKeyFacePolicy.ts` 同一条规则。日语罗马字照日文键盘的惯例不画大写；中文的本地输入模式（英文补全、Unicode、快捷短语等）按字面输入，也不画大写。其余情况（英文模式、日语罗马字、本地输入模式）平时画小写，只有下一键真的会输入大写时（{@link #typesUppercase}）才画大写。越南语、藏文的字母区分大小写，调用方传入的 chineseMode 对它们为 false，键面按 Shift 画大小写。 */
+    public static final String UPPER = "upper";
+    public static final String LOWER = "lower";
+    public static final String FOLLOW_SHIFT = "shift";
+
+    /** 缺省保留中文大写键面。英文、日语罗马字和本地输入模式只看实际输入的大小写。 */
     public static boolean displaysUppercase(boolean chineseMode, boolean japanese,
             boolean localMode, boolean shifted) {
         return chineseMode && !japanese && !localMode || typesUppercase(chineseMode, localMode, shifted);
@@ -17,7 +21,17 @@ public final class LetterKeyFacePolicy {
 
     public static String face(String lowercase, boolean chineseMode, boolean japanese,
             boolean localMode, boolean shifted) {
+        return face(lowercase, chineseMode, japanese, localMode, shifted, UPPER);
+    }
+
+    public static String face(String lowercase, boolean chineseMode, boolean japanese,
+            boolean localMode, boolean shifted, String keyCase) {
         if (lowercase == null || lowercase.isEmpty()) return "";
+        if (chineseMode && !japanese && !localMode) {
+            if (LOWER.equals(keyCase)) return TextPolicy.lowercase(lowercase);
+            if (FOLLOW_SHIFT.equals(keyCase)) return shifted
+                ? TextPolicy.uppercase(lowercase) : TextPolicy.lowercase(lowercase);
+        }
         return displaysUppercase(chineseMode, japanese, localMode, shifted)
             ? TextPolicy.uppercase(lowercase) : TextPolicy.lowercase(lowercase);
     }
