@@ -136,8 +136,9 @@ constexpr std::array<NavigationCheck, 6> navigation_checks{{
     {navigation_arrows, "arrows", L"上 / 下（移动候选项）"},
     {navigation_left_right, "left_right", L"左 / 右（移动候选项）"},
 }};
-constexpr std::array<NavigationCheck, 6> punctuation_checks{{
+constexpr std::array<NavigationCheck, 7> punctuation_checks{{
     {paired_punctuation, "paired_punctuation", L"成对标点自动补全"},
+    {caps_lock_ascii_punctuation, "caps_lock_ascii_punctuation", L"大写锁定时使用英文标点"},
     {smart_punctuation, "smart_punctuation", L"智能标点"},
     {smart_repeat, "smart_punctuation_repeat", L"重复标点转中文"},
     {smart_space_convert, "smart_punctuation_space_convert", L"中文标点后按空格转换"},
@@ -1635,8 +1636,9 @@ struct SettingsWindow::State {
         bracket_style, 460, 160);
     for (const auto* title : {L"实心 【 】", L"空心 〖 〗"})
       SendMessageW(brackets, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(title));
-    constexpr std::array<const wchar_t*, 6> descriptions{{
+    constexpr std::array<const wchar_t*, 7> descriptions{{
         L"输入左侧符号时自动补全右侧符号，并将光标置于中间。",
+        L"大写锁定打开时，中文模式下没有组字的标点按英文标点输出。",
         L"",
         L"智能标点输出英文标点后，2 秒内再次输入同一标点时替换为中文标点。",
         L"刚输入中文标点后按空格，转换为对应英文标点。",
@@ -1647,10 +1649,15 @@ struct SettingsWindow::State {
     for (size_t index = 0; index < punctuation_checks.size(); ++index) {
       const auto& field = punctuation_checks[index];
       item(L"BUTTON", field.label, WS_TABSTOP | BS_AUTOCHECKBOX | BS_NOTIFY, field.id, top, 28);
-      const int height = field.id == smart_punctuation ? 96 : 48;
-      item(L"STATIC", descriptions[index], SS_LEFT, field.id == smart_punctuation ? smart_description : -1,
-          top + 36, height);
-      top += height + 56;
+      if (field.id == caps_lock_ascii_punctuation) {
+        row_help(caps_lock_ascii_punctuation_help, field.label, descriptions[index]);
+        top += 44;
+      } else {
+        const int height = field.id == smart_punctuation ? 96 : 48;
+        item(L"STATIC", descriptions[index], SS_LEFT, field.id == smart_punctuation ? smart_description : -1,
+            top + 36, height);
+        top += height + 56;
+      }
     }
     punctuation_height = top + 16;
   }
@@ -1798,7 +1805,8 @@ struct SettingsWindow::State {
     const bool smart = snapshot && snapshot->preferences().value("smart_punctuation", false);
     for (const auto& field : punctuation_checks)
       EnableWindow(GetDlgItem(body, field.id), enabled &&
-          (field.id == paired_punctuation || field.id == smart_punctuation || smart));
+          (field.id == paired_punctuation || field.id == caps_lock_ascii_punctuation ||
+           field.id == smart_punctuation || smart));
     const bool mixed = snapshot && snapshot->preferences().at("mixed_input").value("enabled", true);
     for (const auto& field : candidate_checks)
       if (const auto control = GetDlgItem(body, field.id))
@@ -2079,8 +2087,13 @@ struct SettingsWindow::State {
     if (preferences.contains("escape_keeps_selected_word") && !preferences.at("escape_keeps_selected_word").is_boolean()) return false;
     for (const auto* name : {"traditional_chinese_output", "chinese_punctuation"})
       if (!preferences.contains(name) || !preferences.at(name).is_boolean()) return false;
-    for (const auto& field : punctuation_checks)
-      if (!preferences.contains(field.field) || !preferences.at(field.field).is_boolean()) return false;
+    for (const auto& field : punctuation_checks) {
+      if (!preferences.contains(field.field)) {
+        if (field.id == caps_lock_ascii_punctuation) continue;
+        return false;
+      }
+      if (!preferences.at(field.field).is_boolean()) return false;
+    }
     if (preferences.contains("chinese_english_spacing") && !preferences.at("chinese_english_spacing").is_boolean())
       return false;
     for (const auto* name : {"character_width", "punctuation_lock", "scheme"})
@@ -2161,7 +2174,7 @@ struct SettingsWindow::State {
     select(bracket_style, bracket_values, preferences.value("bracket_style", std::string("solid")));
     for (const auto& field : punctuation_checks)
       SendMessageW(GetDlgItem(body, field.id), BM_SETCHECK,
-          preferences.at(field.field).get<bool>() ? BST_CHECKED : BST_UNCHECKED, 0);
+          preferences.value(field.field, false) ? BST_CHECKED : BST_UNCHECKED, 0);
     const bool inert = ps::smart_punctuation_inert(preferences.at("smart_punctuation").get<bool>(),
         preferences.at("smart_punctuation_direct_digit").get<bool>(),
         preferences.at("smart_punctuation_direct_letter").get<bool>());

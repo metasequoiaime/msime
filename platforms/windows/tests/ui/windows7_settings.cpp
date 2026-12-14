@@ -222,6 +222,18 @@ int main() {
   // `next_word_prediction` 同样关着时不写，也只能补布尔值。
   assert(!restored.snapshot->preferences().contains("next_word_prediction"));
   assert(store.save(*restored.snapshot, {{{"next_word_prediction"}, "invalid"}}).outcome == Outcome::invalid_change);
+  // 缺失 `caps_lock_ascii_punctuation` 的旧快照只能补布尔值，并可正常保存再恢复关闭。
+  {
+    auto omitted = *restored.snapshot;
+    omitted.document.at("preferences").erase("caps_lock_ascii_punctuation");
+    assert(store.save(omitted, {{{"caps_lock_ascii_punctuation"}, "invalid"}}).outcome == Outcome::invalid_change);
+    const auto enabled_caps = store.save(omitted, {{{"caps_lock_ascii_punctuation"}, true}});
+    assert(enabled_caps.outcome == Outcome::saved &&
+           enabled_caps.snapshot->preferences().at("caps_lock_ascii_punctuation") == true);
+    restored = store.save(*enabled_caps.snapshot, {{{"caps_lock_ascii_punctuation"}, false}});
+    assert(restored.outcome == Outcome::saved &&
+           restored.snapshot->preferences().at("caps_lock_ascii_punctuation") == false);
+  }
   auto rejected = store.save(*restored.snapshot, {{{"keybindings", "switch_language_caps_lock"}, "invalid"}});
   assert(rejected.outcome == Outcome::storage);
   assert(store.load().snapshot->revision() == restored.snapshot->revision());
@@ -728,11 +740,33 @@ int main() {
   click(smart_punctuation);
   assert(!IsWindowEnabled(GetDlgItem(body, smart_direct_digit)));
   assert(!IsWindowEnabled(GetDlgItem(body, smart_direct_letter)));
+  assert(IsWindowEnabled(GetDlgItem(body, caps_lock_ascii_punctuation)));
   click(smart_punctuation);
   saved = store.load();
   assert(saved.snapshot->preferences().at("smart_punctuation_direct_digit") == true);
   assert(saved.snapshot->preferences().at("smart_punctuation_direct_letter") == true);
   assert(saved.snapshot->preferences().at("smart_punctuation_repeat") == repeat);
+  // 大写锁定时使用英文标点（#11789）：默认关，说明收进「?」气泡，独立于智能标点，且缺失该键的旧快照也能经 optional_boolean 保存。
+  {
+    const HWND caps_ascii = GetDlgItem(body, caps_lock_ascii_punctuation);
+    assert(caps_ascii && caption(caps_ascii) == L"大写锁定时使用英文标点");
+    assert(SendMessageW(caps_ascii, BM_GETCHECK, 0, 0) == BST_UNCHECKED);
+    assert(!saved.snapshot->preferences().value("caps_lock_ascii_punctuation", false));
+    const auto before_caps_help = saved.snapshot->revision();
+    ShowWindow(host, SW_SHOWNOACTIVATE);
+    check_help(body, caps_lock_ascii_punctuation_help, caps_ascii,
+        L"大写锁定打开时，中文模式下没有组字的标点按英文标点输出。");
+    ShowWindow(host, SW_HIDE);
+    assert(store.load().snapshot->revision() == before_caps_help);
+    click(caps_lock_ascii_punctuation);
+    saved = store.load();
+    assert(saved.snapshot->preferences().at("caps_lock_ascii_punctuation") == true);
+    assert(SendMessageW(caps_ascii, BM_GETCHECK, 0, 0) == BST_CHECKED);
+    click(caps_lock_ascii_punctuation);
+    saved = store.load();
+    assert(saved.snapshot->preferences().at("caps_lock_ascii_punctuation") == false);
+    assert(SendMessageW(caps_ascii, BM_GETCHECK, 0, 0) == BST_UNCHECKED);
+  }
   assert(saved.snapshot->preferences().at("ai_assistant").at("tokens") == tokens);
   // 混输总开关仅改变可用状态，保留子项与其他宿主使用的最短触发长度。
   select_page(3);
