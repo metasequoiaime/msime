@@ -162,6 +162,8 @@ Java 宿主按 `java/app/msime/android/<feature>/` 分为 `account`、`candidate
 
 空闲工具栏的排法与 iOS、鸿蒙相同：品牌键固定在行首，其余可见工具和收起键聚到行尾，工具是 40 dp 的格子、相邻两格间隔 8 dp，图标间距不随可见工具的数量和工具栏尺寸变化（`ToolbarClusterPolicy`，`ToolbarClusterPolicySmoke` 覆盖）。品牌键、长空格样式的「符」和收起键在滚动区之外，保持 44 dp 的点击区；中间的工具放不下时横向滚动，起始位置露出算式结果和用户排在最前面的工具。真实布局由设备套件的 `ToolbarEdgesDeviceSmoke` 在 240、320、600 dp 宽下核对；决定见[Android 与鸿蒙空闲工具栏图标聚拢到右侧](../../.agents/notes/implemented/bug-fix/2026-11-12-touch-toolbar-cluster.md)。
 
+「键盘工具栏」里可以分别打开全选、剪切、复制和粘贴，调整顺序，或选一项放在右侧常驻。四项默认隐藏，开关仅在本机保存。点按后直接对当前输入框执行文本编辑面板的同名动作，密码框禁用剪切和复制。
+
 功能面板第 3 页的「文本编辑」打开文本编辑面板；设置「键盘工具栏」里打开「文本编辑」（本地设置 `platform.android.toolbar_text_edit`，默认关，只在本机，#6351）后，工具栏上也有一个按钮直接开关它（#5625，`ImeTextEditPanel`，键与动作在无 Android 依赖的 `TextEditPanelModel`）：和常用语、剪贴板面板一样盖在键区上、顶边对齐工具栏下沿，收起键此时是「返回键盘」。4 × 4 的布局照 Gboard 的编辑面板：左边 ← 和 → 各占三行，中间一列 ↑、选择、↓，下面一行 移到开头、移到结尾、删除，右边一列 全选、复制、剪切、粘贴。打开前先由 Engine 完成组字，之后所有动作直接作用于编辑器：方向键发 DPAD 按键事件，「选择」开着时先按下左 Shift 再发带 Shift 的方向键（EditText 只认文字缓冲里记着的 Shift，WebView 看事件的 meta），延伸选区；开头和结尾是 Ctrl+Home / Ctrl+End，到整篇文档的两端；全选、复制、剪切、粘贴走 `InputConnection.performContextMenuAction`，编辑器不支持粘贴时退回到直接上屏剪贴板里的文字，复制和剪切不退回（那要宿主自己读选中的文字，会绕过密码框禁止复制的规则）；删除发退格键事件，有选区时删选区，按住连发、上滑同样有快速删除。方向键和删除按住连发，节奏与删除键相同。剪切、粘贴和删除之后「选择」自动关闭。`TextEditPanelModelSmoke` 验证 4 × 4 网格的覆盖、按键码、修饰键与菜单动作。
 
 输入模式的默认值和记忆范围也消费共享偏好：`default_ime_mode` 决定没有历史记录时进入中文还是英文，`ime_mode_scope=app` 时按 `EditorInfo.packageName` 记住用户手动切换，`global` 时所有编辑器共享同一个手动选择。包名只作为受限键名保存，不保存编辑器文本；邮箱和密码字段触发的临时英文覆盖不会写入记忆，离开字段后恢复切换前的模式；只带 `TYPE_TEXT_FLAG_NO_SUGGESTIONS` 的字段（#5998）和 URI 字段（#9725）不触发这层覆盖，按上面的默认值和记忆进框。包名缺失或格式异常时退回默认模式。

@@ -3288,7 +3288,8 @@ public final class MSIMEInputService extends InputMethodService {
         return toolbarHidden || !(toolbarEmoji || toolbarPhrase || toolbarClipboard || toolbarSkin
             || toolbarScheme || toolbarFloating || toolbarTextEdit || toolbarUndo || toolbarRedo
             || imeLayoutRows.randomDigitsKeepsToolbarRow() || touchVoiceShortcutEnabled || toolbarDismiss
-            || imeToolbar != null && imeToolbar.pinnedItem() != ToolbarOrderPolicy.Item.DISMISS);
+            || imeToolbar != null && (imeToolbar.hasEditShortcuts()
+                || imeToolbar.pinnedItem() != ToolbarOrderPolicy.Item.DISMISS));
     }
 
     boolean toolbarItemVisible(boolean enabled, ToolbarOrderPolicy.Item item) {
@@ -13165,6 +13166,7 @@ public final class MSIMEInputService extends InputMethodService {
             if (Build.VERSION.SDK_INT >= 30)
                 floatingShortcutButton.setStateDescription(floating ? "已开启" : "已关闭");
         }
+        imeToolbar.updateEditShortcuts();
         if (undoShortcutButton != null) {
             ViewPolicy.setVisible(undoShortcutButton, toolbarItemVisible(toolbarUndo, ToolbarOrderPolicy.Item.UNDO));
             ViewPolicy.setEnabled(undoShortcutButton, imeToolbar.canDispatchHistory());
