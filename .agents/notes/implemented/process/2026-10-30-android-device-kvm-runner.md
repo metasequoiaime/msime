@@ -40,3 +40,5 @@ Status: implemented
 API 37 的定向运行 `42809951810` 在首次安装阶段报相同存储错误，尚未进入界面测试，因此不能用来判断 #11161 的重叠触摸。原日志只在第二次安装前记录 `/data`，现在在 Rust 设备单测前后和首次安装前记录可用空间。cargo runner 每次覆盖同一个 `core-tests` 文件，原本会把最后一个程序留在设备；现在通过退出清理只移除这个已结束的程序，成功和失败都保留原退出码，不删除测试目录或其他文件。合成 adb 用例覆盖成功、测试失败、上传失败、清理失败及拒绝非测试 AVD；是否足以解除 API 37 的安装失败仍需实际设备运行证明，不将残留程序直接认定为唯一根因。
 
 #12143 的 [API 37 定向运行](https://github.com/metasequoiaime/msime/actions/runs/49227532303/job/151443406740) 在核心单测通过并完成清理后，首次装包仍报 `INSTALL_FAILED_INSUFFICIENT_STORAGE`。安装前 `/data` 只有 719912 KiB 可用，设备日志显示 userdata 文件系统共 204800 个 4 KiB 块。API 37 专用 AVD 启动时加 [`-partition-size 4096`](https://developer.android.com/studio/run/emulator-commandline)，给 APK 暂存、安装副本和解包留出空间。常规与发布矩阵的 API 28 和 35 沿用原启动参数，崩溃专项和正式用例都继续执行。
+
+[扩大分区后的 API 37 重跑](https://github.com/metasequoiaime/msime/actions/runs/49231741977/job/151457024920) 首次安装前有 3914600 KiB 可用，三个 APK 全部装上。崩溃验收原来把设备名单限制在 API 28/35，导致后续剪贴板用例仍未开始。三个实际运行的遥测脚本在修改设备状态前，共用序列号、AVD 名与 SDK 的校验。API 37 只认 `emulator-5584`、`msime-client-test-api37` 与报告的 SDK 37。API 28 和 35 的原有覆盖范围保留。合成 adb 夹具覆盖三种正确身份和错误序列号、名称或 SDK，后者在设备状态修改前停止。
