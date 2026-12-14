@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, test, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { SettingsPage, settingsLanguage, type SettingsClient, type Snapshot } from "@msime/ui";
 import { useHarmonySettingsLanguage } from "../../../harmony/src/settings-language";
 import { testHost } from "../support/host";
@@ -99,4 +99,54 @@ test("鸿蒙二合一的侧栏提供英语入口，其他宿主沿用原页面�
   render(<SettingsPage client={clientFor("linux", false)} initialPage="input" language="en" />);
   await settingsFormReady();
   expect(screen.getByRole("navigation", { name: "设置分类" })).toBeTruthy();
+});
+
+test("鸿蒙标点选择面板与帮助跟随语言，并保存同一个引号样式字段", async () => {
+  const client = clientFor("harmony", true);
+  vi.mocked(client.save).mockImplementation(async (revision, preferences) => ({
+    format_version: 1,
+    revision: revision + 1,
+    preferences,
+  }));
+  const native = { settingsLanguage: vi.fn().mockReturnValue("zh-CN") };
+  function Host() {
+    return (
+      <SettingsPage
+        client={client}
+        initialPage="expression"
+        language={useHarmonySettingsLanguage(native)}
+      />
+    );
+  }
+  render(<Host />);
+  await settingsFormReady();
+  const initialLoads = vi.mocked(client.load).mock.calls.length;
+  const expand = screen
+    .getAllByText("更多选项", { selector: "summary span" })
+    .find((label) => label.closest("fieldset")?.getAttribute("aria-label") === "表达");
+  expect(expand).toBeTruthy();
+  const details = expand?.closest("details");
+  if (!details) throw new Error("找不到标点更多选项");
+  details.open = true;
+  expect(within(details).getByRole("button", { name: /引号样式/ })).toBeTruthy();
+
+  native.settingsLanguage.mockReturnValue("en-US");
+  act(() => window.dispatchEvent(new Event("focus")));
+  expect(details.open).toBe(true);
+  expect(within(details).getByRole("button", { name: /Help for Smart punctuation:/ })).toBeTruthy();
+  fireEvent.click(within(details).getByRole("button", { name: /^Quotation marks/ }));
+  const dialog = screen.getByRole("dialog", { name: "Quotation marks" });
+  expect(within(dialog).getByRole("button", { name: "Cancel" })).toBeTruthy();
+  expect(client.save).not.toHaveBeenCalled();
+  fireEvent.click(within(dialog).getByRole("button", { name: "Corner quotes 「 」『 』" }));
+  await waitFor(() => {
+    expect(client.save).toHaveBeenCalledWith(1, expect.objectContaining({ quote_style: "corner" }));
+  });
+  expect(vi.mocked(client.save).mock.calls).toHaveLength(1);
+
+  native.settingsLanguage.mockReturnValue("zh-CN");
+  act(() => window.dispatchEvent(new Event("focus")));
+  expect(within(details).getByRole("button", { name: /^引号样式.*直角引号/ })).toBeTruthy();
+  expect(client.load).toHaveBeenCalledTimes(initialLoads);
+  expect(client.save).toHaveBeenCalledTimes(1);
 });

@@ -1,3 +1,4 @@
+import { useSettingsText } from "./settings-language";
 import {
   grammarModelPack,
   keyboardRerankLevel,
@@ -202,28 +203,32 @@ function KeyboardRerankRow({
   value: SentenceAssociationPreferences | undefined;
   onChange: (value: SentenceAssociationPreferences) => void;
 }) {
+  const text = useSettingsText();
   return (
     <SelectRow
-      title="整句联想"
-      description="更准确，但更耗电"
+      title={text("整句联想", "Sentence suggestions")}
+      description={text(
+        "更准确，但更耗电",
+        "Enhanced mode is more accurate and uses more battery.",
+      )}
       value={String(keyboardRerankLevel(value))}
       onChange={(event) => onChange({ ...value, neural_keyboard: event.target.value === "2" })}
     >
       {sentenceAssociationLevelLabels
         .filter(([option]) => option > 0)
-        .map(([option, label]) => (
+        .map(([option, label, english]) => (
           <option key={option} value={String(option)}>
-            {label}
+            {text(label, english)}
           </option>
         ))}
     </SelectRow>
   );
 }
 
-const sentenceAssociationLevelLabels: readonly [SentenceAssociationLevel, string][] = [
-  [0, "关闭"],
-  [1, "标准"],
-  [2, "增强"],
+const sentenceAssociationLevelLabels: readonly [SentenceAssociationLevel, string, string][] = [
+  [0, "关闭", "Off"],
+  [1, "标准", "Standard"],
+  [2, "增强", "Enhanced"],
 ];
 
 export interface SentenceAssociationLevelRowProps {
@@ -239,12 +244,16 @@ export function SentenceAssociationLevelRow({
   neuralKeyboard = true,
   onChange,
 }: SentenceAssociationLevelRowProps) {
+  const text = useSettingsText();
   // 没有键盘模型的版本没有「增强」可显示；`host-api` 在那里保持 `neural_keyboard` 关闭，所以存储的「增强」显示为它实际运行的「标准」。
   const level = Math.min(sentenceAssociationLevel(value), neuralKeyboard ? 2 : 1);
   return (
     <SelectRow
-      title="整句联想"
-      description="更准确，但更耗电"
+      title={text("整句联想", "Sentence suggestions")}
+      description={text(
+        "更准确，但更耗电",
+        "Enhanced mode is more accurate and uses more battery.",
+      )}
       value={String(level)}
       onChange={(event) =>
         onChange(
@@ -257,9 +266,9 @@ export function SentenceAssociationLevelRow({
     >
       {sentenceAssociationLevelLabels
         .filter(([option]) => neuralKeyboard || option < 2)
-        .map(([option, label]) => (
+        .map(([option, label, english]) => (
           <option key={option} value={String(option)}>
-            {label}
+            {text(label, english)}
           </option>
         ))}
     </SelectRow>

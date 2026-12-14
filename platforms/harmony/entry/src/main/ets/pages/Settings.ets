@@ -671,6 +671,7 @@ struct Settings {
   });
   // 隐私政策的授权弹窗。`privacyGranted` 是当前版本是否已同意，从「隐私」页重新打开时弹窗据此多显示一句撤回的说明。
   @State privacyGranted: boolean = false;
+  @State privacyEnglish: boolean = false;
   @State private showDictionaryGroups: boolean = false;
   @State private showKeyboardLetterWidths: boolean = false;
   @State private keyboardLetterWidthsRefresh: number = 0;
@@ -688,6 +689,7 @@ struct Settings {
   private privacyDialog: CustomDialogController = new CustomDialogController({
     builder: PrivacyConsentDialog({
       granted: $privacyGranted,
+      english: $privacyEnglish,
       onDecide: (granted: boolean): void => this.decidePrivacy(granted),
       onOpenDocument: (url: string): void => this.bridge.openExternalUrl(url)
     }),
@@ -776,6 +778,7 @@ struct Settings {
   private openPrivacyDialog(required: boolean): void {
     this.privacyRequired = required;
     this.privacyGranted = HarmonyPrivacyConsent.networkAllowed();
+    this.privacyEnglish = PrivacyConsentPolicy.usesEnglish(this.bridge.settingsLanguage());
     this.privacyDialog.open();
   }
 

@@ -86,7 +86,7 @@ export function wubiProfileTitle(profile: Preferences["wubi_profile"]): string {
   return wubiProfileTitles[knownWubiProfile(profile)];
 }
 
-function touchKeyboardSchemeOptionTitle(
+export function touchKeyboardSchemeOptionTitle(
   scheme: TouchKeyboardScheme,
   language: SettingsLanguage = "zh-CN",
 ): string {
