@@ -5,7 +5,7 @@
 //! 本机词库的写法：
 //!
 //! - 读：`stream_dictionary_state` 在一个只读事务里读出全部日志行，取 `user_inserted` 而且没删的那些——「我的词条」列表里的词，同一时刻的一致视图。
-//! - 写：一批最多 128 项，经 `dictionary_edit_batch` 在一个事务里写；加入用默认权重，删除带上刚读到的权重（Engine 要核对它）；请求编号由核心给，重试幂等。
+//! - 写：一批最多 128 项，经 `dictionary_edit_batch` 在一个事务里写。已有个人词条保留本机权重，新增个人词条使用默认权重。删除带上刚读到的权重（Engine 要核对它）。请求编号由核心给，重试幂等。
 //! - 维护权：每批写之前取独占维护权，写完就放，从不跨网络请求持有。拿不到时：桌面端（Linux、macOS、Windows）在用户手动同步或打开设置时经 `QuiescedHosts` 请输入法让出词库（遇忙以 50 毫秒间隔在 2500 毫秒预算内重试，租约 30 秒，写完这一轮就撤）；自动同步和移动端不打扰输入会话，直接答「忙」，这一轮不写，按 5 秒、30 秒、2 分钟、10 分钟后再试。
 //!
 //! 整个调用会联网（`status` 除外），宿主放在工作线程上，输入线程从不等它。
@@ -25,6 +25,7 @@ use msime_client_services::dictionary_webdav::{
 use msime_client_services::dictionary_webdav_scheduler::{
     fingerprint, Round, Scheduler, SchedulerHost, Watched, BACKGROUND_LOCK_WAIT,
 };
+use msime_engine::host::DictionaryInsertPolicy;
 use std::collections::{BTreeSet, HashMap};
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::time::Duration;
@@ -223,8 +224,8 @@ impl<'a> EngineDictionary<'a> {
                 previous: entries[*index].0.as_ref(),
                 replacement: entries[*index].1.as_ref(),
                 request_id: &changes[*index].0.request_id,
-                // 加入时就是要它成为「我的词条」：主词库里已有同样的词也写一行用户词，否则它不会出现在这台设备的列表里，下一次核对会当成本机删掉了。
-                preserve_existing: false,
+                // 初次读取之后可能已加了同一个个人词条。只有主词库里有这行时，仍应登记成个人词条。
+                insert_policy: DictionaryInsertPolicy::KeepPersonal,
             })
             .collect();
         if edits.is_empty() {
