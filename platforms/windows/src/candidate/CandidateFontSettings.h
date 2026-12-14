@@ -16,6 +16,7 @@ struct CandidateFontSettings {
   unsigned preedit_size = 15;
   // 共享偏好 `candidate_font_weight` 的 OpenType 字重，画候选窗里除预编辑外的全部文字。
   unsigned weight = candidate_regular_font_weight;
+  std::optional<std::string> han_family = std::nullopt;
   unsigned preedit_weight() const { return candidate_preedit_font_weight(weight); }
   bool valid() const {
     const auto name_valid = [](const std::string &name) {
@@ -23,7 +24,7 @@ struct CandidateFontSettings {
              std::none_of(name.begin(), name.end(),
                           [](unsigned char c) { return c < 32 || c == 127; });
     };
-    return name_valid(family) && fallback.size() <= 32 &&
+    return name_valid(family) && (!han_family || name_valid(*han_family)) && fallback.size() <= 32 &&
            std::all_of(fallback.begin(), fallback.end(), name_valid) &&
            size >= 12 && size <= 32 && preedit_size >= 12 && preedit_size <= 32 &&
            candidate_font_weight_valid(weight);
@@ -31,7 +32,7 @@ struct CandidateFontSettings {
   bool operator==(const CandidateFontSettings &other) const {
     return family == other.family && fallback == other.fallback &&
            size == other.size && preedit_size == other.preedit_size &&
-           weight == other.weight;
+           weight == other.weight && han_family == other.han_family;
   }
 };
 
@@ -47,6 +48,9 @@ candidate_font_settings(const nlohmann::json &preferences) {
         !preferences.at("candidate_english_font").is_null())
       result.family =
           preferences.at("candidate_english_font").get<std::string>();
+    if (const auto family = preferences.find("candidate_font_family");
+        family != preferences.end() && !family->is_null())
+      result.han_family = family->get<std::string>();
     result.fallback = preferences.value(
         "candidate_fallback_fonts",
         std::vector<std::string>{"Noto Sans SC", "Microsoft YaHei"});
