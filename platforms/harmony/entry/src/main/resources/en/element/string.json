@@ -55,6 +55,130 @@
     {
       "name": "settings_dictionary_groups",
       "value": "Dictionary Groups"
+    },
+    {
+      "name": "settings_back",
+      "value": "Back"
+    },
+    {
+      "name": "settings_ok",
+      "value": "OK"
+    },
+    {
+      "name": "settings_retry",
+      "value": "Retry"
+    },
+    {
+      "name": "settings_refresh",
+      "value": "Refresh"
+    },
+    {
+      "name": "settings_read_failed",
+      "value": "Couldn’t load settings. Try again."
+    },
+    {
+      "name": "settings_save_or_conflict",
+      "value": "Couldn’t save, or settings changed. Try again."
+    },
+    {
+      "name": "settings_letter_widths",
+      "value": "14/18-key letter widths"
+    },
+    {
+      "name": "settings_letter_widths_title",
+      "value": "Letter widths"
+    },
+    {
+      "name": "settings_letter_widths_accessibility_help",
+      "value": "Help for letter widths"
+    },
+    {
+      "name": "settings_letter_widths_help",
+      "value": "In the mixed-width layout, keys with two letters are wider than keys with one. Applies to 14- and 18-key Full Pinyin and Double Pinyin."
+    },
+    {
+      "name": "settings_letter_widths_equal",
+      "value": "Equal"
+    },
+    {
+      "name": "settings_letter_widths_mixed",
+      "value": "Mixed"
+    },
+    {
+      "name": "settings_flick_distance",
+      "value": "Swipe distance"
+    },
+    {
+      "name": "settings_flick_accessibility",
+      "value": "9-key swipe distance"
+    },
+    {
+      "name": "settings_flick_help",
+      "value": "Swipe past this distance to type a letter. Swipe up for the first letter, left for the second, or right for the third. A shorter distance triggers swipes sooner. Press and hold to type a number."
+    },
+    {
+      "name": "settings_flick_distance_invalid",
+      "value": "Swipe distance must be an even number from 14 to 48."
+    },
+    {
+      "name": "settings_shuangpin_help",
+      "value": "Choose a Double Pinyin layout to switch to it and add it to your enabled input schemes. Your other input schemes stay enabled."
+    },
+    {
+      "name": "settings_shuangpin_current_custom",
+      "value": "Current layout: Custom"
+    },
+    {
+      "name": "settings_shuangpin_unavailable",
+      "value": "This edition does not offer Double Pinyin."
+    },
+    {
+      "name": "settings_shuangpin_read_failed",
+      "value": "Couldn’t load Double Pinyin settings. Try again."
+    },
+    {
+      "name": "settings_shuangpin_conflict",
+      "value": "Settings changed elsewhere. Choose a layout again."
+    },
+    {
+      "name": "settings_shuangpin_save_failed",
+      "value": "Couldn’t save. Try again."
+    },
+    {
+      "name": "settings_shuangpin_xiaohe",
+      "value": "Xiaohe Double Pinyin"
+    },
+    {
+      "name": "settings_shuangpin_ziranma",
+      "value": "Ziranma Double Pinyin"
+    },
+    {
+      "name": "settings_shuangpin_microsoft",
+      "value": "Microsoft Double Pinyin"
+    },
+    {
+      "name": "settings_shuangpin_shoudao",
+      "value": "Shoudao Double Pinyin"
+    },
+    {
+      "name": "settings_shuangpin_sogou",
+      "value": "Sogou Double Pinyin"
+    },
+    {
+      "name": "settings_shuangpin_jiajia",
+      "value": "Jiajia Double Pinyin"
+    },
+    {
+      "name": "settings_shuangpin_ziguang",
+      "value": "Ziguang Double Pinyin"
+    },
+    {
+      "name": "settings_shuangpin_smart_abc",
+      "value": "Smart ABC Double Pinyin"
+    },
+    {
+      "name": "settings_shuangpin_guobiao",
+      "value": "Guobiao Double Pinyin"
     }
   ]
 }

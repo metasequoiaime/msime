@@ -24,9 +24,21 @@ const original = fs.readFileSync(path.join(sources, 'pages/TouchShuangpinPanel.e
 const panelSource = (original.slice(0, original.indexOf('  build()')) + '}')
   .replace('@Component', '').replace('export struct ', 'export class ')
   .replace(/@Prop @Watch\('refresh'\)/g, '').replace(/@State /g, '');
+let locale = 'base';
+const labels = new Map(['base', 'en'].map(language => [
+  language,
+  new Map(JSON.parse(fs.readFileSync(path.join(sources, '../resources', language, 'element/string.json'), 'utf8'))
+    .string.map(({ name, value }) => [name, value]))
+]));
 const { TouchShuangpinPanel } = evaluate(panelSource, {
   '../keyboard/AppEdition': { AppEdition: { current: () => ({ id: 'full' }) } },
   '../keyboard/settings/TouchShuangpinSettings': require(path.join(compiled, 'keyboard/settings/TouchShuangpinSettings.js'))
+}, {
+  $r(id) {
+    const value = labels.get(locale).get(id.replace('app.string.', ''));
+    assert.ok(value, id);
+    return value;
+  }
 });
 let profile = 'xiaohe'; let revision = 4; let writes = 0;
 const panel = new TouchShuangpinPanel();
@@ -46,11 +58,21 @@ panel.bridge = {
 panel.aboutToAppear();
 assert.equal(writes, 0);
 assert.equal(panel.options.length, 1);
+assert.equal(panel.profileTitle(panel.options[0]), '搜狗双拼');
+locale = 'en';
+assert.equal(panel.profileTitle(panel.options[0]), 'Sogou Double Pinyin');
+assert.equal(panel.profileTitle({ profile: 'future', title: 'Future layout' }), 'Future layout');
+assert.equal(writes, 0, '切换文案不写入输入方案');
 panel.select('sogou');
 assert.equal(panel.profile, 'sogou');
 assert.equal(writes, 1);
 profile = 'xiaohe'; panel.refresh();
 assert.equal(panel.profile, 'xiaohe', '前台刷新回读外部修改');
+panel.bridge.loadPreferences = () => JSON.stringify({ ok: false });
+panel.refresh();
+assert.equal(panel.settingMessage(), 'Couldn’t load Double Pinyin settings. Try again.');
+locale = 'base';
+assert.equal(panel.settingMessage(), '读取双拼设置失败，请重试');
 const hostSource = fs.readFileSync(path.join(sources, 'pages/Settings.ets'), 'utf8');
 function method(name) {
   const result = hostSource.match(new RegExp(`^  (?:private )?${name}\\([^]*?^  }`, 'm'));

@@ -55,6 +55,130 @@
     {
       "name": "settings_dictionary_groups",
       "value": "词库分组"
+    },
+    {
+      "name": "settings_back",
+      "value": "返回"
+    },
+    {
+      "name": "settings_ok",
+      "value": "好"
+    },
+    {
+      "name": "settings_retry",
+      "value": "重试"
+    },
+    {
+      "name": "settings_refresh",
+      "value": "刷新"
+    },
+    {
+      "name": "settings_read_failed",
+      "value": "读取设置失败，请重试"
+    },
+    {
+      "name": "settings_save_or_conflict",
+      "value": "保存失败或设置已变化，请重试"
+    },
+    {
+      "name": "settings_letter_widths",
+      "value": "14/18 键字母宽度"
+    },
+    {
+      "name": "settings_letter_widths_title",
+      "value": "字母宽度"
+    },
+    {
+      "name": "settings_letter_widths_accessibility_help",
+      "value": "字母宽度说明"
+    },
+    {
+      "name": "settings_letter_widths_help",
+      "value": "宽窄布局中，双字母键比单字母键更宽。适用于全拼和双拼的 14 键、18 键。"
+    },
+    {
+      "name": "settings_letter_widths_equal",
+      "value": "等宽"
+    },
+    {
+      "name": "settings_letter_widths_mixed",
+      "value": "宽窄"
+    },
+    {
+      "name": "settings_flick_distance",
+      "value": "滑动距离"
+    },
+    {
+      "name": "settings_flick_accessibility",
+      "value": "九键滑动距离"
+    },
+    {
+      "name": "settings_flick_help",
+      "value": "滑动超过此距离后输入字母：上滑第一个、左滑第二个、右滑第三个。距离越小越容易触发；数字用长按输入。"
+    },
+    {
+      "name": "settings_flick_distance_invalid",
+      "value": "滑动距离须为 14–48 之间的偶数"
+    },
+    {
+      "name": "settings_shuangpin_help",
+      "value": "选择后切换为该双拼，并添加到已启用输入方式；其他输入方式保留。"
+    },
+    {
+      "name": "settings_shuangpin_current_custom",
+      "value": "当前方案：自定义"
+    },
+    {
+      "name": "settings_shuangpin_unavailable",
+      "value": "当前版本不提供双拼"
+    },
+    {
+      "name": "settings_shuangpin_read_failed",
+      "value": "读取双拼设置失败，请重试"
+    },
+    {
+      "name": "settings_shuangpin_conflict",
+      "value": "设置已在其他位置更新，请重新选择"
+    },
+    {
+      "name": "settings_shuangpin_save_failed",
+      "value": "保存失败，请重试"
+    },
+    {
+      "name": "settings_shuangpin_xiaohe",
+      "value": "小鹤双拼"
+    },
+    {
+      "name": "settings_shuangpin_ziranma",
+      "value": "自然码双拼"
+    },
+    {
+      "name": "settings_shuangpin_microsoft",
+      "value": "微软双拼"
+    },
+    {
+      "name": "settings_shuangpin_shoudao",
+      "value": "首道双拼"
+    },
+    {
+      "name": "settings_shuangpin_sogou",
+      "value": "搜狗双拼"
+    },
+    {
+      "name": "settings_shuangpin_jiajia",
+      "value": "加加双拼"
+    },
+    {
+      "name": "settings_shuangpin_ziguang",
+      "value": "紫光双拼"
+    },
+    {
+      "name": "settings_shuangpin_smart_abc",
+      "value": "智能 ABC 双拼"
+    },
+    {
+      "name": "settings_shuangpin_guobiao",
+      "value": "国标双拼"
     }
   ]
 }
