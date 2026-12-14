@@ -12136,6 +12136,11 @@ public final class MSIMEInputService extends InputMethodService {
         saveLocalPanelSetting("无痕输入", AndroidLocalSettings.INCOGNITO, !incognitoEnabled);
     }
 
+    /** 剪贴板面板上的「关闭无痕输入」：明确写入 false，保存完成后由 {@link #finishLocalPanelSetting} 重画开着的剪贴板面板。 */
+    void disableIncognito() {
+        saveLocalPanelSetting("无痕输入", AndroidLocalSettings.INCOGNITO, false);
+    }
+
     /** 功能面板「浮动键盘」与工具栏的浮动键盘按钮：切换浮动 / 停靠。 */
     void toggleFloatingKeyboard() {
         setFloatingKeyboard(!floatingKeyboard);
@@ -12561,6 +12566,7 @@ public final class MSIMEInputService extends InputMethodService {
         panelPreferenceSaving = true;
         final long operation = ++localSettingSaveGeneration;
         imeFunctionPanel.renderMoreTools();
+        if (imePanels.clipboardPanelOpen()) imePanels.renderClipboardHistory();
         Runnable save = () -> {
             AndroidLocalSettings.Snapshot saved;
             try {
@@ -12585,6 +12591,7 @@ public final class MSIMEInputService extends InputMethodService {
             preferencesNotice = " · " + label + "保存失败，保留原设置";
             notice(label + "未能保存");
             render();
+            if (imePanels.clipboardPanelOpen()) imePanels.renderClipboardHistory();
             return;
         }
         boolean wasIncognito = incognitoEnabled;
@@ -12597,6 +12604,7 @@ public final class MSIMEInputService extends InputMethodService {
             privacySessionRestartPending = true;
         }
         render();
+        if (imePanels.clipboardPanelOpen()) imePanels.renderClipboardHistory();
     }
 
     /**
