@@ -53,7 +53,7 @@ public final class CommunityAdapter extends RecyclerView.Adapter<CommunityAdapte
     private final Map<String, Action> actions = new HashMap<>(CommunityRequest.PAGE_SIZE);
     private final Consumer<CommunityCatalog.Item> onOpen;
     private final Consumer<CommunityCatalog.Item> onAction;
-    private KeyLayoutStylesPolicy.Preview layout = KeyLayoutStylesPolicy.Preview.STANDARD;
+    private KeyboardPreview.Keyboard layout = KeyboardPreview.Keyboard.STANDARD;
 
     /**
      * @param onOpen open the detail sheet (larger preview, description, 举报)
@@ -114,7 +114,7 @@ public final class CommunityAdapter extends RecyclerView.Adapter<CommunityAdapte
     }
 
     /** 皮肤卡片上的预览按读卡人自己的键盘画（{@link KeyboardPreview#layout}）：作品不带作者的键位，读卡人想看的是这款皮肤装到自己键盘上的样子。 */
-    public void setLayout(KeyLayoutStylesPolicy.Preview value) {
+    public void setLayout(KeyboardPreview.Keyboard value) {
         if (layout.equals(value)) return;
         layout = value;
         notifyDataSetChanged();

@@ -6305,10 +6305,11 @@ public final class MSIMEInputService extends InputMethodService {
         ViewPolicy.setVisible(quickPunctuationButton, visible);
         if (!visible) return;
         String face = entries.get(0).face();
-        // 按墨迹居中放大画（全角「，」原样居中时只剩键底一个小点）：放进底行的逗号键组后由组画（KeyFaceTemplates.BOTTOM_COMMA），组外照旧套 span。
-        if (quickPunctuationButton instanceof KeyboardPressButton press && press.faceGroup() != null)
+        // 放进底行的逗号键组后由组画；组外（底行排布之前的第一次渲染）按字形表套 span，放法与组里相同（KeyGlyphs）。
+        KeyGlyphs.Placement placement = KeyGlyphs.place(face);
+        if (quickPunctuationButton instanceof KeyboardPressButton press && press.faceGroup() != null || !placement.ink())
             quickPunctuationButton.setText(face);
-        else CenteredGlyphSpan.apply(quickPunctuationButton, face, 1.3f);
+        else CenteredGlyphSpan.apply(quickPunctuationButton, face, placement);
         boolean question = handwritingMarksShown();
         if (quickPunctuationButton instanceof KeyHintButton hintButton) {
             int layout = imeLetterRows.drawnTouchLayout();
@@ -6369,42 +6370,10 @@ public final class MSIMEInputService extends InputMethodService {
         boolean shifted = letterCase.usesUppercase();
         JSONObject sharedPreferences = preferencesSnapshot == null
             ? null : preferencesSnapshot.optJSONObject("preferences");
-        String hintRequest = profile;
-        if ("custom".equals(profile) && sharedPreferences != null) {
-            try {
-                JSONObject request = new JSONObject().put("profile", profile);
-                JSONObject table = sharedPreferences.optJSONObject("shuangpin_custom_profile");
-                if (table != null) request.put("table", table);
-                hintRequest = request.toString();
-            } catch (JSONException ignored) {
-                hintRequest = profile;
-            }
-        }
+        String hintRequest = ShuangpinKeyHintTables.request(profile, sharedPreferences);
         if (!hintRequest.equals(shuangpinHintsRequest)) {
             shuangpinHintsRequest = hintRequest;
-            shuangpinHints = java.util.Map.of();
-            if (!profile.isEmpty()) {
-                try {
-                    if ("custom".equals(profile)) {
-                        JSONObject response = new JSONObject(NativeClient.shuangpinCustomLayout(hintRequest));
-                        JSONObject value = response.optBoolean("ok", false) ? response.optJSONObject("value") : null;
-                        if (value != null) {
-                            java.util.Map<String, String> hints = new java.util.LinkedHashMap<>();
-                            JSONArray keys = value.optJSONArray("keys");
-                            if (keys != null) for (int index = 0; index < keys.length(); index++) {
-                                JSONObject key = keys.optJSONObject(index);
-                                if (key != null) hints.put(key.optString("key", ""), key.optString("hint", ""));
-                            }
-                            shuangpinHints = java.util.Map.copyOf(hints);
-                        }
-                    } else {
-                        shuangpinHints = ShuangpinKeyHintPolicy.decode(
-                            NativeClient.shuangpinKeyHints(profile));
-                    }
-                } catch (JSONException | RuntimeException | LinkageError ignored) {
-                    // Native/profile failures hide hints rather than guessing another keymap.
-                }
-            }
+            shuangpinHints = ShuangpinKeyHintTables.load(profile, hintRequest);
         }
         // 提示表换了：先按新表换掉字母组的内容域（KeyFaceLayout#shuangpinHints），再画上新提示。
         imeKeyFaces.refresh();
@@ -6609,7 +6578,7 @@ public final class MSIMEInputService extends InputMethodService {
     }
 
     /** `keys` 数组读成键面；格式不对的项跳过。 */
-    static java.util.List<NineKeyShuangpinKeypad.Face> nineKeyShuangpinFaces(JSONArray keys) {
+    public static java.util.List<NineKeyShuangpinKeypad.Face> nineKeyShuangpinFaces(JSONArray keys) {
         if (keys == null) return java.util.List.of();
         java.util.List<NineKeyShuangpinKeypad.Face> faces = new java.util.ArrayList<>(keys.length());
         for (int index = 0; index < keys.length(); index++) {
@@ -11149,12 +11118,8 @@ public final class MSIMEInputService extends InputMethodService {
                 paint.setStyle(Paint.Style.FILL);
                 paint.setColor(selected ? onAccentColor : foregroundColor);
                 paint.setFakeBoldText(selected);
-                ViewPolicy.setTextSize(paint, index == 0 ? centerSize : directionSize);
-                Paint.FontMetrics metrics = paint.getFontMetrics();
-                // 字身中线对准格子中线。
-                float baseline = y + cellHeight / 2 - (metrics.ascent + metrics.descent) / 2;
-                float textWidth = paint.measureText(label);
-                canvas.drawText(label, x + (cellWidth - textWidth) / 2, baseline, paint);
+                // 按字形表放在格子中间（GlyphLabel）：全角标点按墨迹居中，假名按字身居中。
+                GlyphLabel.draw(canvas, paint, label, x + cellWidth / 2, y + cellHeight / 2, index == 0 ? centerSize : directionSize);
                 paint.setFakeBoldText(false);
             }
         }
@@ -13031,8 +12996,7 @@ public final class MSIMEInputService extends InputMethodService {
         }
         if (clipboardShortcutButton != null) {
             ViewPolicy.setVisible(clipboardShortcutButton, toolbarItemVisible(toolbarClipboard, ToolbarOrderPolicy.Item.CLIPBOARD));
-            ViewPolicy.setEnabled(clipboardShortcutButton, CloudClipboardPanelPolicy.panelAvailable(
-                clipboardHistoryEnabled, imePanels.cloudClipboardAllowed()));
+            ViewPolicy.setEnabled(clipboardShortcutButton, imePanels.clipboardEntryAvailable());
             ViewPolicy.setSelected(clipboardShortcutButton, imePanels.clipboardPanelOpen());
         }
         if (dismissShortcutButton != null) {

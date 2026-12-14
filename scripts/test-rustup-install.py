@@ -49,6 +49,46 @@ class RustupInstallTests(unittest.TestCase):
             sleeps = (fake / "sleeps").read_text().split() if (fake / "sleeps").exists() else []
             return result, calls, sleeps
 
+    def test_ios_jobs_ignore_broken_preinstall_and_share_the_new_home_with_later_steps(self):
+        with tempfile.TemporaryDirectory(prefix="msime ios rustup ") as directory:
+            root = Path(directory).resolve()
+            broken = root / "preinstalled"
+            broken.mkdir()
+            (broken / "cargo-clippy").write_text("残留")
+            rustup = root / "rustup"
+            rustup.write_text("""#!/usr/bin/env bash
+set -eu
+test ! -e "$RUSTUP_HOME/cargo-clippy"
+if [[ "$1" == toolchain ]]; then
+  touch "$RUSTUP_HOME/cargo"
+else
+  test -f "$RUSTUP_HOME/cargo"
+  echo "$*" > "$RUSTUP_HOME/target"
+fi
+""")
+            rustup.chmod(0o755)
+            env = dict(os.environ, RUNNER_TEMP=str(root), RUSTUP_HOME=str(broken),
+                       PATH=f"{root}{os.pathsep}{os.environ['PATH']}")
+            homes = []
+            for targets in (["aarch64-apple-ios-sim"], []):
+                github_env = root / f"env-{len(homes)}"
+                env["GITHUB_ENV"] = str(github_env)
+                result = subprocess.run(["bash", str(ROOT / "platforms/ios/scripts/ci-rustup.sh"), *targets],
+                                        cwd=root, env=env, capture_output=True, text=True, timeout=60)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                key, value = github_env.read_text().strip().split("=", 1)
+                self.assertEqual(key, "RUSTUP_HOME")
+                home = Path(value)
+                self.assertEqual(home.parent, root)
+                self.assertTrue((home / "cargo").is_file())
+                if targets:
+                    self.assertEqual((home / "target").read_text().strip(), "target add aarch64-apple-ios-sim")
+                else:
+                    self.assertFalse((home / "target").exists())
+                homes.append(home)
+            self.assertNotEqual(*homes)
+            self.assertEqual((broken / "cargo-clippy").read_text(), "残留")
+
     def test_installs_toolchain_and_targets_once_when_nothing_fails(self):
         result, calls, sleeps = self.run_script("wasm32-unknown-unknown")
         self.assertEqual(result.returncode, 0, result.stderr)
