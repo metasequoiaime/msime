@@ -254,6 +254,9 @@ public final class ToolbarEdgesDeviceSmoke extends Instrumentation {
                 field(type, "editorInputType").setInt(service, android.text.InputType.TYPE_CLASS_TEXT);
                 field(type, "touchLayoutHint").setInt(service, 0);
                 field(type, "connection").set(service, connection);
+                // 键行按建时的布局记下「画着的是哪块键盘」，底行跟它走；服务建键行时读的是共享偏好里上次的布局（别的套件可能留下韩文等），换成 26 键后要重建一次。
+                Object rows = field(type, "imeLetterRows").get(service);
+                method(rows.getClass(), "rebuildKeyRows").invoke(rows);
                 method(type, "updateQuickPunctuation").invoke(service);
                 Button comma = (Button) field(type, "quickPunctuationButton").get(service);
                 comma.setEnabled(true);

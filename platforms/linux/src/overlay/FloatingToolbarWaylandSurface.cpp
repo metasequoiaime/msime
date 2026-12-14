@@ -3,6 +3,7 @@
 #include <wayland-client.h>
 
 #include <linux/input-event-codes.h>
+#include <poll.h>
 #include <sys/mman.h>
 #include <unistd.h>
 
@@ -69,6 +70,7 @@ class WaylandToolbar final : public FloatingToolbarSurface {
   void update_layout();
   void redraw();
   void open_menu(std::vector<FloatingToolbarMenuItem> items);
+  bool pump_events();
   void flush();
 
   OverlayLoop loop_;
@@ -168,13 +170,42 @@ bool WaylandToolbar::connect() {
     return false;
   }
   watch_ = loop_.watch(wl_display_get_fd(display_), [this] {
-    if (wl_display_dispatch(display_) < 0) {
+    if (!pump_events()) {
       disconnect();
       return;
     }
     flush();
   });
   return true;
+}
+
+bool WaylandToolbar::pump_events() {
+  if (!display_) return false;
+  if (wl_display_dispatch_pending(display_) < 0) return false;
+  if (wl_display_prepare_read(display_) != 0) return true;
+
+  const auto flush_result = wl_display_flush(display_);
+  if (flush_result < 0 && errno != EAGAIN) {
+    wl_display_cancel_read(display_);
+    return false;
+  }
+
+  pollfd descriptor{wl_display_get_fd(display_), POLLIN, 0};
+  const int ready = poll(&descriptor, 1, 0);
+  if (ready < 0) {
+    wl_display_cancel_read(display_);
+    return errno == EINTR;
+  }
+  if (ready > 0 && (descriptor.revents & (POLLERR | POLLHUP | POLLNVAL))) {
+    wl_display_cancel_read(display_);
+    return false;
+  }
+  if (ready > 0 && (descriptor.revents & POLLIN)) {
+    if (wl_display_read_events(display_) < 0) return false;
+  } else {
+    wl_display_cancel_read(display_);
+  }
+  return wl_display_dispatch_pending(display_) >= 0;
 }
 
 void WaylandToolbar::add_global(wl_registry *registry, uint32_t id, const char *name, uint32_t version) {

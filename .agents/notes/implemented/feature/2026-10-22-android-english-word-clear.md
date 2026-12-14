@@ -14,6 +14,8 @@ Status: implemented
 
 ## Related notes
 
+英文键盘不再留读音行，「清除」入口随之去掉，见[顶栏最低高度与英文键盘的顶栏](2026-12-04-android-top-band-minimum.md)（#12124）；下文 `candidateIdle` 与 `idle` 的两层空闲和当前词的识别规则仍有效。
+
 「清除」的字号大于读音，同行高度及按钮显示前的预留由[读音行尺寸](../bug-fix/2026-10-09-android-reading-font-size.md)统一计算，避免文字底部裁剪或输入时键盘跳高（#10057）。
 
 检索 `独立英文`、`专用英文`、`英文工具栏`、`退出本地模式` 的活跃笔记。[手机英文纠错](../../implemented/feature/2026-10-16-mobile-english-correction.md)部分重叠，继续拥有直输和重新核对当前词的规则；本篇补清除入口。[专用英文切换](../../implemented/bug-fix/2026-10-16-dedicated-english-held-phrase.md)管理引擎组字，和此处已直输的当前词无关，其余候选算法与其他平台笔记无关。

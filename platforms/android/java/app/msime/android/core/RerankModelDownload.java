@@ -61,7 +61,7 @@ public final class RerankModelDownload {
         scheduler.schedule(job);
     }
 
-    /** 用户切回「标准」或「关闭」：撤掉还没跑的任务；之后再开「增强」时重新排。 */
+    /** 用户切回「标准」或「关闭」：撤掉还没跑的任务（已装好的模型留着）；之后再开「增强」而模型缺或过期时重新排。 */
     public static void cancelScheduled(Context context) {
         SCHEDULED.set(false);
         JobScheduler scheduler = context.getSystemService(JobScheduler.class);

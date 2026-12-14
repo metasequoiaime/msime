@@ -1,3 +1,4 @@
+import app.msime.android.BaselineAnchor;
 import app.msime.android.BottomRowKeyFaceDomains;
 import app.msime.android.KeyFaceDomain;
 import app.msime.android.KeyFaceSlot;
@@ -13,7 +14,7 @@ public final class BottomRowKeyFaceDomainsSmoke {
 
         KeyFaceDomain period = BottomRowKeyFaceDomains.period();
         check(period.contains(KeyFaceSlot.MAIN, "。") && period.contains(KeyFaceSlot.MAIN, ".")
-            && period.contains(KeyFaceSlot.MAIN, "中"), "句号键缺键面或基线参照");
+            && !period.texts().get(KeyFaceSlot.MAIN).contains(BaselineAnchor.EM_REFERENCE), "句号键只列它画的字，不放参照汉字");
         check(period.contains(KeyFaceSlot.TOP_RIGHT, "！"), "句号键缺手写底行的叹号角标");
 
         KeyFaceDomain space = BottomRowKeyFaceDomains.space();

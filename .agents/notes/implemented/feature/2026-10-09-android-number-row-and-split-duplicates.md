@@ -2,6 +2,8 @@
 
 Status: implemented
 
+数字行与第一行字母同高的决定由[数字行按字母行的比例缩矮](2026-12-04-android-number-row-height-ratio.md)取代：数字行键高现在是字母行的 0.8（不低于 36 dp、不高过字母行）；本篇的开关、画不画的条件和数字输入规则继续适用。
+
 数字行「只在本机、不随账号同步」的决定由[触屏按键布局样式](2026-10-27-touch-key-layout-styles.md)部分取代：开关成为共享偏好 `touch_number_row`，随账号同步；本篇的画法、高度门槛与数字输入规则继续适用。
 
 切换数字符号页时缩高的决定由[数字符号页第五排](../../implemented/bug-fix/2026-10-16-number-symbol-extra-row.md)部分取代，其他布局的数字行边界与输入语义不变。

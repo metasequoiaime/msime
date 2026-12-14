@@ -12,23 +12,21 @@ JAVA = ROOT / "platforms/android/java/app/msime/android"
 HARNESS = r'''
 package app.msime.android;
 import java.util.*;
+import org.json.JSONObject;
+
+// 取表走真的 ShuangpinKeyHintTables，它调的原生库换成这个桩。
+final class NativeClient {
+    static String requested="";
+    static String shuangpinKeyHints(String profile) {
+        requested=profile;
+        return "{\"ok\":true,\"value\":{\"I\":\"gw / i\"}}";
+    }
+    static String shuangpinCustomLayout(String request) {
+        return "{\"ok\":true,\"value\":{\"keys\":[]}}";
+    }
+}
 
 public final class HostHintsSmoke {
-    static final class JSONException extends Exception { }
-    static final class JSONArray {
-        int length() { return 0; }
-        JSONObject optJSONObject(int index) { return null; }
-    }
-    static final class JSONObject {
-        JSONObject() { }
-        JSONObject(String value) throws JSONException { }
-        JSONObject put(String key, Object value) throws JSONException { return this; }
-        JSONObject optJSONObject(String key) { return null; }
-        JSONArray optJSONArray(String key) { return null; }
-        boolean optBoolean(String key, boolean fallback) { return fallback; }
-        String optString(String key, String fallback) { return fallback; }
-        @Override public String toString() { return "{}"; }
-    }
     static final class View { int scheme; String profile;
         View(int scheme, String profile) { this.scheme=scheme; this.profile=profile; } }
     static final class InputViewValuePolicy {
@@ -53,16 +51,6 @@ public final class HostHintsSmoke {
     static final class LetterCase { boolean usesUppercase() { return false; } }
     static final class LetterKeyFacePolicy {
         static String accessibilityLabel(String key, boolean chinese, boolean local, boolean shifted) { return key; }
-    }
-    static final class NativeClient {
-        static String requested="";
-        static String shuangpinKeyHints(String profile) {
-            requested=profile;
-            return "{\"ok\":true,\"value\":{\"I\":\"gw / i\"}}";
-        }
-        static String shuangpinCustomLayout(String request) {
-            return "{\"ok\":true,\"value\":{\"keys\":[]}}";
-        }
     }
     View view=new View(5, "");
     Selected selectedScheme=new Selected();
@@ -112,6 +100,25 @@ public final class HostHintsSmoke {
 }
 '''
 
+# 宿主 JVM 没有 org.json；方法和 ShuangpinKeyHintTables 只用到这几样，桩成空的。
+JSON_STUBS = {
+    "JSONException": "public class JSONException extends Exception { }",
+    "JSONArray": """public class JSONArray {
+    public int length() { return 0; }
+    public JSONObject optJSONObject(int index) { return null; }
+}""",
+    "JSONObject": """public class JSONObject {
+    public JSONObject() { }
+    public JSONObject(String value) throws JSONException { }
+    public JSONObject put(String key, Object value) throws JSONException { return this; }
+    public JSONObject optJSONObject(String key) { return null; }
+    public JSONArray optJSONArray(String key) { return null; }
+    public boolean optBoolean(String key, boolean fallback) { return fallback; }
+    public String optString(String key, String fallback) { return fallback; }
+    @Override public String toString() { return "{}"; }
+}""",
+}
+
 
 def main():
     if not shutil.which("javac") or not shutil.which("java"):
@@ -125,11 +132,18 @@ def main():
         root = Path(directory)
         harness = root / "HostHintsSmoke.java"
         harness.write_text(HARNESS.replace("__METHOD__", method))
+        stubs = []
+        for name, body in JSON_STUBS.items():
+            stub = root / "org/json" / f"{name}.java"
+            stub.parent.mkdir(parents=True, exist_ok=True)
+            stub.write_text(f"package org.json;\n{body}\n")
+            stubs.append(str(stub))
         subprocess.run([
             "javac", "-encoding", "UTF-8", "-d", directory,
             str(JAVA / "keyboard/ShuangpinKeyHintPolicy.java"),
+            str(JAVA / "keyboard/ShuangpinKeyHintTables.java"),
             str(JAVA / "policy/InputSchemeTraits.java"),
-            str(JAVA / "TextPolicy.java"), str(harness),
+            str(JAVA / "TextPolicy.java"), str(harness), *stubs,
         ], check=True)
         subprocess.run(["java", "-cp", directory, "app.msime.android.HostHintsSmoke"], check=True)
 
