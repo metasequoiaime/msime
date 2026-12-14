@@ -36,6 +36,7 @@ public final class CandidateCanvasDeviceSmoke extends DeviceSmoke {
     }
 
     @Override protected String successDescription() {
+        if ("spelling".equals(compact)) return "26 键全拼候选栏的音节分隔、分隔符处的光标和上屏";
         if (compact != null) return "紧凑候选行、工具栏尺寸与空闲／组字／上屏的稳定窗口";
         return capacityOnly
             ? "clipboard capacity and live continuous copies survive an input method restart"

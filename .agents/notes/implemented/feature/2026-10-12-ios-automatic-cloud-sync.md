@@ -17,6 +17,7 @@ iOS 原生应用「我的 › 同步」只有一页手动操作（「设置同�
   - **差异：账号绑定在每次运行和打开「我的」时对账，不在登录流程里写。** iOS 有三条登录路径（验证码、Apple、Google）和三条退出路径（退出、注销、清除失效登录），都经 `BackendAccountSession`；会话里每次登录都有一个新的 `sessionID`，刷新令牌时不变。状态里记下（账号 id，`sessionID`），对账时与钥匙串里的当前会话比较：不同（换账号、退出后重新登录、已退出）就清空全部进度、关掉开关、`bindingGeneration` 加一，与 `SyncSwitch.clear` 加 `bindAccount` 的结果相同。匿名账号存在另一个会话里（`BackendAnonymousAccount`），`BackendAccountSession.shared` 只有真实登录，所以「只给真实账号同步」自然成立。
 - **调度（`CloudSync`，App）**：与 `SyncMergePolicy.due` 相同的节流：距上次尝试满 5 分钟，或任一分类有待上传改动且满 30 秒；上次尝试时间在运行前写入；同一时刻只跑一次（主 actor 上的标志）。
   - **差异：前台触发点是 `scenePhase` 变为 `.active`**（`MetasequoiaImeApp`），对应 Android 的 `HomeActivity.onResume`。打开开关时不等节流立刻跑一次，与 `runNow` 相同。
+  - 2026-12-14 补充（#12061）：回前台的检查尚未返回时，旧调度只保留用户的首次选择，丢掉开启开关触发的立即同步。前台检查或「我的」页的旧状态也可能在开关写入成功之后才回来，覆盖界面上的新状态。现在仍一次只跑一轮，用户的开启或首次选择等当前轮结束再跑，重复的前台检查可以合并。每次成功写开关或退出登录都换代，清掉旧请求和弹窗，旧检查不能再回填状态或弹出选择。关闭或退出后不再补跑此前排队的开启请求。Rust 仍负责账号、进度和合并规则。替身测试挂起前台检查或状态查询，等打开或关闭成功后才交回旧值，核对请求顺序、开关和弹窗。没有据此推断同一报告里的登录闪退和按键音原因。
   - 第一次同步某个分类而云端已有数据时，弹「云端已有同步数据」，选项「合并」「使用云端」，文案与 Android 相同；取消则什么也不做，5 分钟后回到前台再问。提示挂在应用根视图上，不依赖当时在哪个标签页。
   - 模式表、409 `revision_conflict` 时重新拉取并按「本机为后写」合并、最多重试 2 次、失败原因文案，全部放进 `shared/backend` 的纯函数 `BackendSyncPolicy`，与 `SyncMergePolicy` 和 `CloudSync.message` 一一对应，Swift 包测试直接覆盖。
 - **设置**：沿用 `IOSCloudSettings.snapshot()` / `apply(_:)` 和 `BackendPreferencesClient`。上传 = 云端文档为底、本机值覆盖（`mergedPreferences`，只上传服务端字段表里有的键），上传后把结果应用回本机（云端独有的键落到本机，与 Android 相同）；下载直接 `apply`。上传前和应用前都去掉本地专属的键（隐私模式、开发者选项、诊断日志、语音贡献）。

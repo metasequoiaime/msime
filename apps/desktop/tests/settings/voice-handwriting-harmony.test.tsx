@@ -6,6 +6,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import {
   SettingsPage,
   type MobileKeyboardFeedback,
+  type SettingsClient,
   type SettingsLanguage,
   type Snapshot,
 } from "@msime/ui";
@@ -52,6 +53,7 @@ function renderSettings({
   aiGeneration,
   osName,
   language,
+  testApiCredential,
 }: {
   page: string;
   preferences?: Record<string, unknown>;
@@ -66,6 +68,7 @@ function renderSettings({
   /** 宿主自报的系统显示名（非华为设备报 `OpenHarmony`）。 */
   osName?: string;
   language?: SettingsLanguage;
+  testApiCredential?: SettingsClient["testApiCredential"];
 }) {
   const save = vi.fn().mockImplementation(async (_revision: number, next: unknown) => ({
     ...snapshot(),
@@ -80,6 +83,7 @@ function renderSettings({
       client={{
         load: vi.fn().mockResolvedValue(snapshot(preferences)),
         save,
+        testApiCredential,
         host: testHost({
           platform: "harmony",
           mobile_settings: mobile,
@@ -280,6 +284,52 @@ test("the phone voice page keeps service details behind 服务配置", async () 
   fireEvent.click(within(dialog).getByRole("button", { name: "返回" }));
   expect(await screen.findByRole("button", { name: "服务配置" })).toBeTruthy();
   expect(screen.queryByRole("dialog", { name: "服务配置" })).toBeNull();
+});
+
+test("二合一的英文识别配置保留原有的模型、凭据和测试请求", async () => {
+  const testApiCredential = vi.fn().mockResolvedValue({ ok: true, message: "Connected" });
+  renderSettings({
+    page: "voice",
+    mobile: false,
+    language: "en",
+    testApiCredential,
+    preferences: {
+      voice_input: {
+        enabled: true,
+        asr_provider: "siliconflow",
+        asr_token: "fixture-key",
+        asr_model: "fixture-model",
+        asr_endpoint: "https://speech.example.test/recognition",
+      },
+    },
+  });
+  await settingsFormReady();
+  fireEvent.click(screen.getByRole("button", { name: "Service settings" }));
+  const config = within(screen.getByRole("region", { name: "Service settings" }));
+  expect((config.getByLabelText("Recognition API token") as HTMLInputElement).value).toBe(
+    "fixture-key",
+  );
+  expect((config.getByLabelText("Recognition model (custom)") as HTMLInputElement).value).toBe(
+    "fixture-model",
+  );
+  expect((config.getByLabelText("Recognition endpoint URL") as HTMLInputElement).value).toBe(
+    "https://speech.example.test/recognition",
+  );
+  expect(config.getByText(/one second of synthetic silence/)).toBeTruthy();
+  const testSettings = config.getByRole("button", { name: "Test recognition settings" });
+  expect(testSettings.textContent).toBe("Test settings");
+  fireEvent.click(testSettings);
+  expect((await config.findByRole("status")).textContent).toBe("Connected");
+  expect(testApiCredential).toHaveBeenCalledOnce();
+  expect(testApiCredential).toHaveBeenCalledWith(
+    "voice.asr",
+    expect.objectContaining({
+      provider: "siliconflow",
+      token: "fixture-key",
+      model: "fixture-model",
+      endpoint: "https://speech.example.test/recognition",
+    }),
+  );
 });
 
 // 豆包的状态与键盘的判断一致：密钥可以在分槽里；一项都没填是系统识别，填了一部分是没填完整。

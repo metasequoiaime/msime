@@ -5,9 +5,9 @@ import android.view.MotionEvent;
 import android.widget.Button;
 
 /**
- * 十四／十八键的分词键上滑放下网格辅助码的分隔符（{@link GridHelpcodePolicy}）。
+ * 十四／十八键的分词键上滑、以及十八键输入两码后单击放下网格辅助码的分隔符（{@link GridHelpcodePolicy}）。
  *
- * <p>这次组字不能用网格辅助码（`grid_helpcode_available` 为假）或还没滑过阈值时，整次触摸照常交给按钮：点按仍是分词或打开符号面板。滑过阈值的那一刻给按钮补一个 CANCEL，它就不再点按；松手时放下分隔符，引擎收下了才与按钮的点按一样算一次按键、给一次按键反馈。
+ * <p>上滑逻辑挂在触摸监听上：这次组字不能用网格辅助码（`grid_helpcode_available` 为假）或还没滑过阈值时，整次触摸照常交给按钮；滑过阈值的那一刻给按钮补一个 CANCEL，它就不再点按，松手时放下分隔符，引擎收下了才与按钮的点按一样算一次按键、给一次按键反馈。十八键输入至少两码后的单击经按钮既有点击回调调用 {@link #tryTap}，从而复用按钮的按压态、滑出取消和无障碍点击。
  */
 final class ImeGridHelpcodeEntry {
     private ImeGridHelpcodeEntry() {}
@@ -56,6 +56,18 @@ final class ImeGridHelpcodeEntry {
                 }
             }
         });
+    }
+
+    /** 十八键分词键单击时尝试直接进入网格辅助码；条件不满足或引擎未接收时返回 false，由调用方继续走原分词／符号动作。 */
+    static boolean tryTap(MSIMEInputService s) {
+        if (!GridHelpcodePolicy.tapBeginsHelpcode(
+                s.displayedTouchLayout(s.view) == KeyboardLayout.EIGHTEEN_KEY_LAYOUT,
+                available(s),
+                InputViewValuePolicy.editingText(s.view),
+                InputViewValuePolicy.textOr(s.view, "grid_helpcode_display", ""))) {
+            return false;
+        }
+        return s.gridHelpcode(GridHelpcodePolicy.BEGIN, (char) 0);
     }
 
     /** 视图说这次组字能用网格辅助码。 */

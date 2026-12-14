@@ -25,9 +25,11 @@ final class PortraitSplitDeviceChecks {
 
     private PortraitSplitDeviceChecks(DeviceSmoke test) { this.test = test; }
 
-    static void run(DeviceSmoke test) throws Exception { new PortraitSplitDeviceChecks(test).run(); }
+    static void run(DeviceSmoke test, boolean splitGapOnly) throws Exception {
+        new PortraitSplitDeviceChecks(test).run(splitGapOnly);
+    }
 
-    private void run() throws Exception {
+    private void run(boolean splitGapOnly) throws Exception {
         File root = test.getTargetContext().getFilesDir().getCanonicalFile();
         JSONObject options = json(new File(root, "runtime-options.json"));
         File directory = new File(options.getString("preferences_directory")).getCanonicalFile();
@@ -59,6 +61,11 @@ final class PortraitSplitDeviceChecks {
             test.shellDiscard("settings put system accelerometer_rotation 0");
             test.shellDiscard("settings put system user_rotation 0");
             test.shellDiscard("wm density 240");
+            if (splitGapOnly) {
+                resize("1800x1200", true, true);
+                expectWideGaps(local, localDocument);
+                return;
+            }
             resize("1600x2000", true, false);
             test.shellDiscard("am start -W -n app.msime.android/app.msime.android.home.HomeActivity");
             test.restartIme();
@@ -153,6 +160,11 @@ final class PortraitSplitDeviceChecks {
             expectSplit(true);
             expectTabletKeyWidth("q");
             test.shellDiscard("screencap -p /data/local/tmp/msime-tablet-shuangpin.png");
+            test.stage = "分离中缝宽屏上限";
+            snapshot.put("scheme", "quanpin").put("touch_keyboard_schemes",
+                new JSONObject().put("enabled", new JSONArray().put("quanpin")).put("selected", "quanpin"));
+            setPortrait(false);
+            expectWideGaps(local, localDocument);
         } finally {
             restore(preferences, saved);
             restore(local, savedLocal);
@@ -161,6 +173,25 @@ final class PortraitSplitDeviceChecks {
             restoreSystem("user_rotation", rotation);
             restoreSystem("accelerometer_rotation", automatic);
             test.shellDiscard("am start -W -n app.msime.android/app.msime.android.home.HomeActivity");
+        }
+    }
+
+    /** 相邻键间距从中缝中扣除，避免把普通键距也算在空隙比例里。 */
+    private void expectWideGaps(File local, JSONObject document) throws Exception {
+        for (int percent : new int[] {40, 60}) {
+            test.stage = "分离中缝 " + percent + "%";
+            document.getJSONObject("settings").put("platform.android.split_keyboard_gap", percent);
+            test.publish(local, document.toString().getBytes(StandardCharsets.UTF_8));
+            test.restartIme();
+            openEditor();
+            expectSplit(true);
+            Rect q = bounds(test.awaitStableBounds(test.key("q")));
+            int spacing = bounds(test.await(test.key("w"))).left - q.right;
+            int width = bounds(test.await(test.key("p"))).right - q.left + spacing;
+            int gap = bounds(test.await(test.key("y"))).left - bounds(test.await(test.key("t"))).right - spacing;
+            test.shellDiscard("screencap -p /data/local/tmp/msime-split-gap-" + percent + ".png");
+            if (Math.abs(gap - width * percent / 100f) > 5)
+                throw new AssertionError("分离中缝不符合设置：" + gap + " / " + width);
         }
     }
 

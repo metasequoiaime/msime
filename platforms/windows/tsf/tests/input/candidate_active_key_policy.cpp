@@ -23,7 +23,7 @@ int main() {
     check(CandidateKeyReportsActiveList(0x20u, 0), "Space commits the armed column or the first sense");
     for (unsigned key = '1'; key <= '9'; ++key)
         check(CandidateKeyReportsActiveList(key, 0), "a bare digit commits the armed column or a sense");
-    check(CandidateKeyReportsActiveList(0x61u, 0) && CandidateKeyReportsActiveList(0x69u, 0), "a numpad digit picks a sense too");
+    check(!CandidateKeyReportsActiveList(0x61u, 0) && !CandidateKeyReportsActiveList(0x69u, 0), "a numpad digit stays ordinary input");
     for (unsigned key : {0x21u, 0x22u, 0x23u, 0x24u, 0x26u, 0x28u})
         check(CandidateKeyReportsActiveList(key, 0), "paging keys stay on the sense page");
     check(CandidateKeyReportsActiveList('1', alt), "Alt+1 commits the first gloss column");

@@ -6,6 +6,7 @@
 #endif
 #include <wrl/client.h>
 #include "../../../../shared/contracts/ipc_negotiation.h"
+#include "keyboard_layout_id.h"
 #include <cstdio>
 #include <functional>
 #include <stdexcept>
@@ -24,6 +25,13 @@ constexpr TfClientId TF_CLIENTID_NULL = 0;
 constexpr DWORD TF_IPPMF_FORSESSION = 0x20000000;
 #endif
 using Microsoft::WRL::ComPtr;
+constexpr UINT load_edition_layout_message = WM_APP + 1;
+
+HKL load_edition_layout() {
+  const auto layout_id = msime::windows_test::keyboard_layout_id(MSIME_EDITION_LANGID);
+  return LoadKeyboardLayoutW(layout_id.c_str(), KLF_ACTIVATE);
+}
+
 void require(bool value, const char* reason) {
   if (!value) throw std::runtime_error(reason);
 }
@@ -117,14 +125,25 @@ struct InputProfile {
     saved = manager->GetActiveProfile(GUID_TFCAT_TIP_KEYBOARD, &previous) == S_OK;
     require(saved, "Cannot preserve the original desktop input profile");
   }
-  void activate(HWND editor) {
+  void activate(HWND editor, bool owned_editor) {
     // 激活会话内的已注册 TIP，不修改用户的启用状态或默认输入法。
-    const auto chinese = LoadKeyboardLayoutW(L"00000804", KLF_ACTIVATE);
-    require(chinese != nullptr, "Chinese keyboard layout unavailable");
-    // Win7 仅切换调用线程的布局；先让自己创建的编辑器切到相同语言，再激活该语言的 TIP。
-    DWORD_PTR accepted = 0;
-    require(SendMessageTimeoutW(editor, WM_INPUTLANGCHANGEREQUEST, 0, reinterpret_cast<LPARAM>(chinese),
-                                SMTO_ABORTIFHUNG, 2000, &accepted) != 0, "Cannot switch the owned editor input language");
+    if (owned_editor) {
+      // Windows 8 起，只允许持有键盘焦点的进程加载布局。由探针的编辑器进程执行。
+      DWORD_PTR loaded = 0;
+      require(SendMessageTimeoutW(editor, load_edition_layout_message, 0, 0,
+                                  SMTO_ABORTIFHUNG, 2000, &loaded) != 0 && loaded != 0,
+              "Cannot load the edition layout in the focused editor");
+      if (LOWORD(reinterpret_cast<ULONG_PTR>(GetKeyboardLayout(0))) != MSIME_EDITION_LANGID)
+        require(ActivateKeyboardLayout(reinterpret_cast<HKL>(loaded), 0) != nullptr,
+                "Cannot switch the probe thread to the edition language");
+    } else {
+      // Win7 的旧记事本由父进程加载布局，再用系统消息切换编辑器线程。
+      const auto layout = load_edition_layout();
+      require(layout != nullptr, "Edition keyboard layout unavailable");
+      require(SendMessageTimeoutW(editor, WM_INPUTLANGCHANGEREQUEST, 0, reinterpret_cast<LPARAM>(layout),
+                                  SMTO_ABORTIFHUNG, 2000, nullptr) != 0,
+              "Cannot switch the owned editor input language");
+    }
     wait_for([&] { return LOWORD(reinterpret_cast<ULONG_PTR>(GetKeyboardLayout(GetWindowThreadProcessId(editor, nullptr)))) == MSIME_EDITION_LANGID; },
              "Owned editor input language did not switch");
     constexpr CLSID service = MSIME_EDITION_CLSID;
@@ -169,6 +188,10 @@ LRESULT CALLBACK owned_editor_proc(HWND window, UINT message, WPARAM wparam, LPA
   case WM_SETFOCUS:
     if (const auto edit = FindWindowExW(window, nullptr, L"Edit", nullptr)) SetFocus(edit);
     return 0;
+  case load_edition_layout_message: {
+    const auto layout = load_edition_layout();
+    return layout && ActivateKeyboardLayout(layout, 0) ? reinterpret_cast<LRESULT>(layout) : 0;
+  }
   case WM_DESTROY:
     PostQuitMessage(0);
     return 0;
@@ -272,14 +295,14 @@ struct Editor {
       throw;
     }
   }
-  void chinese_mode() const {
+  void open_ime() const {
     // 只打开本测试编辑器的临时输入状态，不修改产品的英文出厂默认值。
     const auto ime = ImmGetDefaultIMEWnd(edit);
     require(ime != nullptr, "The owned editor has no default IME window");
     DWORD_PTR ignored = 0;
     require(SendMessageTimeoutW(ime, WM_IME_CONTROL, IMC_SETOPENSTATUS, TRUE,
                                 SMTO_ABORTIFHUNG, 2000, &ignored) != 0,
-            "Cannot select Chinese mode in the owned editor");
+            "Cannot open the IME in the owned editor");
     pump();
   }
   std::wstring text() const {
@@ -326,9 +349,9 @@ int main(int count, char** arguments) {
     InputProfile profile;
     Editor editor(owned_editor); editor.ready(); editor.foreground();
     require(editor.text().empty(), "The new Notepad document must be empty");
-    profile.activate(editor.window);
+    profile.activate(editor.window, owned_editor);
     Sleep(1000); pump();
-    editor.chinese_mode();
+    editor.open_ime();
     std::printf("Owned editor layout=%08lx; probe layout=%08lx\n",
         static_cast<unsigned long>(reinterpret_cast<ULONG_PTR>(GetKeyboardLayout(GetWindowThreadProcessId(editor.window, nullptr)))),
         static_cast<unsigned long>(reinterpret_cast<ULONG_PTR>(GetKeyboardLayout(0))));
@@ -339,6 +362,7 @@ int main(int count, char** arguments) {
       if (pid == editor.process.dwProcessId) ++owned_workers;
     }
     std::printf("Owned editor TIP worker count=%u\n", owned_workers);
+#if MSIME_EDITION_LANGID == 0x0804
     for (const auto key : std::string("NIHAO")) press(editor.window, static_cast<WORD>(key));
     wait_for([] {
       const auto candidate = FindWindowW(L"MSIME.Client.Preview.Candidates" MSIME_EDITION_NAME_SUFFIX, nullptr);
@@ -349,6 +373,32 @@ int main(int count, char** arguments) {
     require(profile.restore(), "Cannot restore the original desktop input profile");
     std::printf("PASS %u-bit %s: registered TIP, real keys, visible candidates and Chinese commit\n",
                 static_cast<unsigned>(sizeof(void*) * 8), owned_editor ? "owned editor" : "system Notepad");
+#else
+#if MSIME_EDITION_LANGID == 0x0411
+    // 日语直接用回车确认假名。空格只打开转换。
+    constexpr char keys[] = "A";
+    constexpr WORD commit_key = VK_RETURN;
+    constexpr wchar_t expected[] = L"\u3042";
+#elif MSIME_EDITION_LANGID == 0x042A
+    // Telex 的 F 为前一个音节加重音，空格结束组字并原样写入分隔符。
+    constexpr char keys[] = "HOAF";
+    constexpr WORD commit_key = VK_SPACE;
+    constexpr wchar_t expected[] = L"ho\u00e0 ";
+#elif MSIME_EDITION_LANGID == 0x0451
+    // 空格提交 Wylie 音节并带上藏文音节点。
+    constexpr char keys[] = "BKRA";
+    constexpr WORD commit_key = VK_SPACE;
+    constexpr wchar_t expected[] = L"\u0f56\u0f40\u0fb2\u0f0b";
+#else
+#error Unsupported edition language for the desktop input probe
+#endif
+    for (const auto key : std::string(keys)) press(editor.window, static_cast<WORD>(key));
+    press(editor.window, commit_key);
+    wait_for([&] { return editor.text() == expected; }, "TSF input did not commit the expected text for this edition");
+    require(profile.restore(), "Cannot restore the original desktop input profile");
+    std::printf("PASS %u-bit %s: registered TIP, real keys and edition text commit\n",
+                static_cast<unsigned>(sizeof(void*) * 8), owned_editor ? "owned editor" : "system Notepad");
+#endif
     return 0;
   } catch (const std::exception& error) {
     std::fprintf(stderr, "%s\n", error.what()); return 1;
