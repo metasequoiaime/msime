@@ -107,6 +107,7 @@ public final class LocalBackupPolicy {
         return key != null && !key.equals(AndroidLocalSettings.VOICE_CONTRIBUTE_AUDIO)
             && !key.equals(AndroidLocalSettings.SCREEN_CAPTURE_PROTECTION)
             && !key.equals(AndroidLocalSettings.SCREEN_CAPTURE_PROTECTION_ENABLED_BEFORE)
+            && !key.equals(AndroidLocalSettings.FLOATING_KEYBOARD_APPS)
             && !key.equals(AndroidLocalSettings.CLIPBOARD_EXPORT_TREE)
             && !key.equals(AndroidLocalSettings.BACKUP_EXPORT_TREE)
             && !key.startsWith(DEVELOPER_PREFIX);

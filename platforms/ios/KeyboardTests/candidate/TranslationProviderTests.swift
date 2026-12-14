@@ -465,6 +465,37 @@ final class TranslationProviderTests: XCTestCase {
   }
 
   @MainActor
+  func testFirstCandidateGlossAppearsWhileTheNextRequestIsStillRunning() async {
+    actor SlowSecondReply: OnlineCandidateTransport {
+      let secondStarted: XCTestExpectation
+      var requests = 0
+
+      init(secondStarted: XCTestExpectation) { self.secondStarted = secondStarted }
+
+      func fetch(_ request: OnlineCandidateRequest) async -> Data? {
+        requests += 1
+        if requests == 1 { return Data(#"{"code":200,"data":"hello"}"#.utf8) }
+        secondStarted.fulfill()
+        try? await Task.sleep(for: .seconds(30))
+        return nil
+      }
+    }
+
+    let secondStarted = expectation(description: "第二个候选已发出请求")
+    let transport = SlowSecondReply(secondStarted: secondStarted)
+    let service = ProviderCandidateTranslationService(
+      route: .custom(endpoint: "https://example.com/translate", apiKey: ""),
+      client: TranslationProviderClient(transport: transport, now: fixedDate)
+    )
+    let store = CandidateTranslationStore(service: service, scope: "custom")
+    defer { store.cancel() }
+    store.refresh(words: ["你好", "世界"], codes: ["EN"])
+    await fulfillment(of: [secondStarted], timeout: 3)
+    XCTAssertEqual(store.gloss(word: "你好", code: "EN"), "hello")
+    XCTAssertNil(store.gloss(word: "世界", code: "EN"))
+  }
+
+  @MainActor
   func testStoreDropsGlossesWhenTheProviderChanges() async throws {
     struct Fixed: CandidateTranslationService {
       let gloss: String
