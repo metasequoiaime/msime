@@ -11321,7 +11321,7 @@ public final class MSIMEInputService extends InputMethodService {
         nineKeySpellingScroll.setContentDescription("九键拼音选择");
         nineKeySpellingScroll.addView(nineKeySpellings);
         ViewPolicy.hide(nineKeySpellingScroll);
-        candidates = LayoutPolicy.row(this);
+        candidates = new CandidateTouchRow(this);
         // 这一行拿到的是候选行的整高（HorizontalScrollView 不带参数 addView 时按 MATCH_PARENT 量高），候选按钮只有一行字高；不设纵向居中时 LinearLayout 按顶端摆，候选词和首选 chip 都贴在候选条上半截（#10749）。九键拼音行同样居中（ImeLayoutRows）。
         ViewPolicy.setCenteredVertically(candidates);
         horizontalCandidateScroll = new HorizontalScrollView(this);
