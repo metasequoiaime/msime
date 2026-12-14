@@ -165,6 +165,10 @@ fn build_session(bytes: &[u8], usage: SessionUse) -> Result<Value, String> {
     runtime.set_backspace_reverts_selection(applied.backspace_reverts_selection);
     runtime.set_escape_keeps_selected_word(applied.escape_keeps_selected_word);
     runtime.set_left_right_navigation(applied.navigation.left_right);
+    runtime.set_prediction_space_selects(crate::prediction_space_selects(
+        crate::ffi::host::compiled_platform(),
+        &applied,
+    ));
     runtime.set_vertical_candidates(crate::host_vertical_candidates(applied.candidate_layout));
     runtime.set_wubi_auto_commit_unique(applied.wubi_auto_commit_unique);
     runtime.set_wubi_fifth_code_top_commit(applied.wubi_fifth_code_top_commit);

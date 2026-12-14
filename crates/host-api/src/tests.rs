@@ -14,6 +14,21 @@ mod mobile_clipboard_retention;
 mod model_reload_dedup;
 
 #[test]
+fn next_word_prediction_space_opt_out_only_applies_to_android() {
+    let mut preferences = Preferences::default();
+    assert!(prediction_space_selects(
+        HostPlatform::Android,
+        &preferences
+    ));
+    preferences.next_word_prediction_space_selects = false;
+    assert!(!prediction_space_selects(
+        HostPlatform::Android,
+        &preferences
+    ));
+    assert!(prediction_space_selects(HostPlatform::Ios, &preferences));
+}
+
+#[test]
 fn telemetry_test_origin_rejects_before_storage_or_network() {
     use crate::ffi::reporting::*;
     let root = tempfile::tempdir().unwrap();
