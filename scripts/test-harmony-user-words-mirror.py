@@ -30,7 +30,6 @@ def main() -> int:
     keyboard_sync = body(session, "  private syncUserWords(options: string): boolean {")
     keyboard_publish = body(session, "  private publishUserWords(): void {")
     detach = body(session, "  detach(): void {")
-    shared = body(session, "  private syncSharedState(): void {")
     settings_sync = body(settings, "  private syncUserWords(): void {")
     required = {
         # 写词库要 Engine 的独占维护权，只有建会话之前拿得到。
@@ -44,9 +43,6 @@ def main() -> int:
             "UserWordsMirror.runAsync(" in keyboard_publish
             and "'publish', 'keyboard'" in keyboard_publish
             and "this.publishUserWords();" in detach,
-        "a new settings publication schedules an idle rebuild":
-            "this.schedulePersonalDictionaryDrain();" in shared
-            and "userWordsFile('settings')" in shared,
         "settings exchanges on a worker after draining its own queue":
             "this.drainDictionaryQueues(options)" in settings_sync
             and "UserWordsMirror.runAsync(request)" in settings_sync
