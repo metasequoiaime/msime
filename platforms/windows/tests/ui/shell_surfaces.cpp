@@ -180,6 +180,19 @@ int main() {
     require(!contains(configured_entries,
                       L"MSIME_CLIENT_HOST_OPTIONS=C:\\stale\\runtime-options.json"));
 
+    // 偏好目录与发布目录分开时，表情和云剪贴板必须拿到 Server 真正读过的文件。
+    const auto options = std::filesystem::path(LR"(C:\runtime\runtime-options.json)");
+    const auto split = server_shell_context(context.state_root, options, true);
+    for (auto command : {TrayMenuCommand::OpenEmojiPanel, TrayMenuCommand::OpenCloudClipboard}) {
+      const auto values = entries(shell_environment_block(
+          stale_paths.c_str(), *shell_surface_request(command), &split));
+      require(contains(values, L"MSIME_CLIENT_STATE_DIR=" + context.state_root.wstring()));
+      require(contains(values, L"MSIME_CLIENT_HOST_OPTIONS=" + options.wstring()));
+      require(!contains(values, L"MSIME_CLIENT_HOST_OPTIONS=" + context.host_options.wstring()));
+    }
+    const auto preview = server_shell_context(context.state_root, LR"(C:\runtime\preview.json)", false);
+    require(preview.host_options == context.host_options);
+
     // Nothing but a short lowercase identifier may reach the child.
     for (const char *invalid : {"emoji panel", "Emoji", "emoji=1", "../etc"}) {
       bool rejected = false;
