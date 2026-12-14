@@ -36,6 +36,7 @@
 #include "ReplacedProgram.h"
 #include "SmartPunctuationSpace.h"
 #include "SmartPunctuationChoice.h"
+#include "SmartPunctuationContext.h"
 #include "SpellingSymbols.h"
 #include "PreparePaths.h"
 #include "LocalModeSwitches.h"
@@ -562,6 +563,8 @@ struct State {
   std::string smart_punctuation_commit_snapshot;
   guint smart_punctuation_commit_snapshot_cursor = 0;
   guint smart_punctuation_commit_snapshot_anchor = 0;
+  std::string smart_punctuation_inline_preedit;
+  std::optional<msime::linux_host::StalePreeditSurrounding> smart_punctuation_stale_preedit;
   void forget_smart_punctuation_passthrough() {
     smart_punctuation_passthrough.reset();
   }
@@ -571,6 +574,7 @@ struct State {
     smart_punctuation_commit_snapshot.clear();
     smart_punctuation_commit_snapshot_cursor = 0;
     smart_punctuation_commit_snapshot_anchor = 0;
+    smart_punctuation_stale_preedit.reset();
   }
   void remember_smart_punctuation_commit(const std::string &text) {
     forget_smart_punctuation_passthrough();
@@ -592,6 +596,12 @@ struct State {
         smart_punctuation_commit_snapshot_anchor = 0;
       }
       smart_punctuation_commit_last = static_cast<unsigned char>(text.back());
+      smart_punctuation_stale_preedit =
+          smart_punctuation && surrounding_valid && !surrounding_utf16
+              ? msime::linux_host::stale_preedit_surrounding(
+                    surrounding_text, surrounding_cursor, surrounding_anchor,
+                    smart_punctuation_inline_preedit, text)
+              : std::nullopt;
     } else {
       forget_smart_punctuation_commit();
     }
@@ -4249,6 +4259,7 @@ void clear(IBusEngine *engine) {
   s.translation_options.clear();
   s.translation_page = 0;
   s.translation_cursor = 0;
+  s.smart_punctuation_inline_preedit.clear();
   ibus_engine_update_preedit_text_with_mode(
       engine, ibus_text_new_from_static_string(""), 0, FALSE,
       IBUS_ENGINE_PREEDIT_CLEAR);
@@ -4468,6 +4479,7 @@ void hide_wave_overlay(IBusEngine *engine) {
   sync_wave_overlay_sources(engine);
 }
 void render(IBusEngine *engine, const Json &view) {
+  state(engine).smart_punctuation_inline_preedit.clear();
   sync_shuangpin_keymap(engine, view);
   sync_vocabulary_row(engine);
   // 每一帧渲染都收起右键自绘菜单：选择动作、翻页或输入变化都会触发渲染，菜单与组字一起消失。
@@ -4576,13 +4588,16 @@ void render(IBusEngine *engine, const Json &view) {
     } else if (style != "empty" || always_inline) {
       underline_preedit(preedit_text, preedit_length);
     }
+    const bool show_inline = (style != "empty" || always_inline) && !text.empty();
     ibus_engine_update_preedit_text_with_mode(
         engine, preedit_text,
         static_cast<guint>(style == "raw" && !always_inline
                                ? composed.caret_scalars
                                : msime::linux_host::utf8_scalar_count(text)),
-        (style != "empty" || always_inline) && !text.empty(),
-        always_inline ? IBUS_ENGINE_PREEDIT_COMMIT : IBUS_ENGINE_PREEDIT_CLEAR);
+        show_inline, always_inline ? IBUS_ENGINE_PREEDIT_COMMIT : IBUS_ENGINE_PREEDIT_CLEAR);
+    if (show_inline && state(engine).smart_punctuation &&
+        !state(engine).blocked && !state(engine).private_input)
+      state(engine).smart_punctuation_inline_preedit = std::move(text);
   }
   // 云候选的占位席位（来源 15）选不中，不画也不占序号：它后面每一行的数字都往前挪一位（CandidateSources.h）。这里画出来的就是这一页看得见的行，`rendered_candidates` 也存这一份，点选、数字键和右键动作都按它。
   const auto candidates =
@@ -5429,7 +5444,9 @@ void set_surrounding(IBusEngine *engine, IBusText *text, guint cursor, guint anc
         s.smart_punctuation_commit_snapshot == incoming &&
         s.smart_punctuation_commit_snapshot_cursor == cursor &&
         s.smart_punctuation_commit_snapshot_anchor == anchor;
-    if (!same_as_commit_snapshot)
+    const bool old_marked_text = s.smart_punctuation_stale_preedit &&
+        s.smart_punctuation_stale_preedit->matches(incoming, cursor, anchor);
+    if (!same_as_commit_snapshot && !old_marked_text)
       s.forget_smart_punctuation_commit();
   } else {
     s.forget_smart_punctuation_commit();

@@ -2297,6 +2297,26 @@ int main(int argc, char **argv) {
               ("Stale ASCII surrounding changed Chinese punctuation after a Chinese commit: committed=[" +
                seen.committed + "]")
                   .c_str());
+      // Firefox 会在中文提交后短暂重发带旧标记拼音的前文。
+      invoke("Reset");
+      auto context_before_preedit = ibus_text_new_from_static_string("a");
+      g_object_ref_sink(context_before_preedit);
+      IBUS_ENGINE_GET_CLASS(engine)->set_surrounding_text(engine, context_before_preedit, 1, 1);
+      g_object_unref(context_before_preedit);
+      seen.committed.clear();
+      phrase();
+      require(key(IBUS_space), "Chinese phrase could not be committed before stale preedit");
+      settle_lookup();
+      require(seen.committed == "你好", "Chinese phrase did not commit before stale preedit");
+      auto stale_preedit = ibus_text_new_from_static_string("anihao");
+      g_object_ref_sink(stale_preedit);
+      IBUS_ENGINE_GET_CLASS(engine)->set_surrounding_text(engine, stale_preedit, 3, 3);
+      g_object_unref(stale_preedit);
+      seen.committed.clear();
+      require(key(':', IBUS_SHIFT_MASK), "Shift colon after stale preedit was not consumed");
+      require(seen.committed == "：",
+              ("Firefox stale marked spelling changed the Chinese colon: committed=[" +
+               seen.committed + "]").c_str());
       invoke("FocusOut");
     }
     for (const auto *scope : {"app", "global"}) {
