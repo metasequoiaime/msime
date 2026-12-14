@@ -1143,8 +1143,9 @@ if ! rg -q 'ClipboardCapturePolicy\.captures' \
   exit 1
 fi
 # 存储有了答复才把这一条记为已处理：写入抛异常时先记下，之后打开面板的补读就永远跳过它，它再也进不了历史。
-capture_body=$(rg -A 30 'void captureClipboard\(' \
-  "$repo_root/platforms/android/java/app/msime/android/core/MSIMEInputService.java" || true)
+# 取整个函数体比较先后，不按固定行数截断：这是顺序检查，不是距离检查。这个函数里的诊断会越加越多（每个失败分支各一条 ImeLog），按行数窗口截断时，往后每加一句日志都会让这里误报。
+capture_body=$(awk '/void captureClipboard\(/ { inside = 1 } inside { print } inside && /^    }$/ { exit }' \
+  "$repo_root/platforms/android/java/app/msime/android/core/MSIMEInputService.java")
 capture_add_line=$(printf '%s\n' "$capture_body" | rg -n 'clipboardHistory\.add\(' | head -n 1 | cut -d: -f1 || true)
 capture_remember_line=$(printf '%s\n' "$capture_body" | rg -n 'rememberHandledClip\(identity\)' | head -n 1 | cut -d: -f1 || true)
 if [[ -z "$capture_add_line" || -z "$capture_remember_line" \

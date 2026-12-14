@@ -1112,13 +1112,16 @@ struct KeyboardView {
       // A URI or password field opens in Latin whatever the user last chose, so the face has to
       // follow or it would claim a language the Engine is not composing in.
       this.english = KeyboardSession.shared.isEnglish();
-      // 会话在每次获得焦点时重读按键反馈文件，设置应用所做的改动（字母键手势、滑行输入、手写板）就从这里进来，不带偏好修订号；视图的手势跟随这份副本。
+      // 获得焦点时用会话刚读入的反馈，焦点留在原处时由 onViewFeedbackReloaded 更新。
       this.feedback = KeyboardSession.shared.feedbackSettings();
       // 带进这个编辑框的组字，要等它的属性说明是否接受预上屏文字后才知道拼写写不写得进输入框。
       this.compositionInField = KeyboardSession.shared.compositionInField();
       this.applyEditorFace();
       this.applyAutomaticCase();
       this.syncCloudClipboardEditor();
+    };
+    KeyboardSession.shared.onViewFeedbackReloaded = (feedback: FeedbackSettings): void => {
+      this.feedback = feedback;
     };
     KeyboardSession.shared.onViewPreferencesReloaded = (): void => {
       // The settings page saved while this view was alive; draw what it saved instead of what the view read when it appeared.
@@ -1274,6 +1277,7 @@ struct KeyboardView {
       this.effectTimer = -1;
     }
     KeyboardSession.shared.onEditorChanged = undefined;
+    KeyboardSession.shared.onViewFeedbackReloaded = undefined;
     KeyboardSession.shared.onViewPreferencesReloaded = undefined;
     KeyboardSession.shared.onReplyContextChanged = undefined;
     KeyboardSession.shared.onPanelHidden = undefined;

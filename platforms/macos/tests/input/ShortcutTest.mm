@@ -18432,6 +18432,38 @@ int main(int argc, char **argv) {
             assert([client.committed isEqual:convert ? @"漢語" : @"汉语"]);
             assert([transition[@"commit"] isEqual:@"汉语"]);
         }
+        // 五笔按字形区分「于」和「於」。新视图已经切到拼音，仍按选字时的视图判断。
+        for (NSString *code in @[@"gf", @"gfk", @"yu"]) {
+            NSString *expected = [code isEqual:@"yu"] ? @"於" : @"于";
+            NSDictionary *context = @{@"scheme": @2, @"local_mode": @"none", @"script_conversion": @YES};
+            NSMutableDictionary *view = [scriptView mutableCopy];
+            [view addEntriesFromDictionary:context];
+            view[@"editing_text"] = code;
+            view[@"preedit"] = code;
+            view[@"candidates"] = @[@{@"text": @"于", @"code": code, @"source": @0, @"highlighted": @YES, @"id": word[@"id"]}];
+            [controller setValue:view forKey:@"view"];
+            [controller renderCandidates];
+            assert([PageButton(layoutPanel.contentView, 0).toolTip isEqual:expected]);
+            [controller apply:@{@"handled": @YES, @"commit": @"于，", @"commit_context": context,
+                                @"view": @{@"scheme": @0, @"editing_text": @"", @"candidates": @[]}}];
+            assert([client.committed isEqual:[expected stringByAppendingString:@"，"]]);
+        }
+        // 五笔按字形区分「余」和「餘」。新视图已经切到拼音，仍按选字时的视图判断。
+        for (NSString *code in @[@"wtu", @"wgs", @"wgsu", @"yu"]) {
+            NSString *expected = [code isEqual:@"yu"] ? @"餘" : @"余";
+            NSDictionary *context = @{@"scheme": @2, @"local_mode": @"none", @"script_conversion": @YES};
+            NSMutableDictionary *view = [scriptView mutableCopy];
+            [view addEntriesFromDictionary:context];
+            view[@"editing_text"] = code;
+            view[@"preedit"] = code;
+            view[@"candidates"] = @[@{@"text": @"余", @"code": code, @"source": @0, @"highlighted": @YES, @"id": word[@"id"]}];
+            [controller setValue:view forKey:@"view"];
+            [controller renderCandidates];
+            assert([PageButton(layoutPanel.contentView, 0).toolTip isEqual:expected]);
+            [controller apply:@{@"handled": @YES, @"commit": @"余，", @"commit_context": context,
+                                @"view": @{@"scheme": @0, @"editing_text": @"", @"candidates": @[]}}];
+            assert([client.committed isEqual:[expected stringByAppendingString:@"，"]]);
+        }
         NSMutableDictionary *japaneseView = [scriptView mutableCopy];
         japaneseView[@"local_mode"] = @"temporary_japanese";
         japaneseView[@"script_conversion"] = @NO;

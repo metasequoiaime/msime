@@ -876,6 +876,8 @@ class CMetasequoiaIME : public ITfTextInputProcessorEx,
     std::atomic<UINT> _workerPipeGeneration;
     HANDLE _ipcStopEvent;
     std::atomic<bool> _shouldStopIpcThread;
+    // 宿主线程独占。连接失败的退避定时器到期前，合并同一焦点上的重连请求。
+    bool _ipcReconnectTimerArmed = false;
     UINT _ipcReconnectDelayMs;
     UINT _ipcConsecutiveFailures;
     std::mutex _pendingCommitCandidateMutex;
