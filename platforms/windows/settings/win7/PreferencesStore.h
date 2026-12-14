@@ -85,6 +85,8 @@ public:
           (change.path == std::vector<std::string>{"quote_style"} ||
            change.path == std::vector<std::string>{"bracket_style"} ||
            change.path == std::vector<std::string>{"last_chinese_scheme"} ||
+           // 纠错标注缺省 `full` 时共享序列化不写这一项，第一次改为仅星号或关闭时要能补上叶字段。
+           change.path == std::vector<std::string>{"candidate_correction_display"} ||
            // 五笔自造词位置缺省 `bottom` 时共享序列化不写这一项，第一次选「置顶」要能补上叶字段。
            change.path == std::vector<std::string>{"wubi_phrase_placement"} ||
            // 语音标点是 auto 时共享序列化不写这一项，第一次改成别的取值要能补上叶字段。

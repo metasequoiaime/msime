@@ -43,6 +43,11 @@ public:
     }
     note(L"每页候选项数量", 24);
     control(appearance_page_size, WC_COMBOBOXW, L"每页候选项数量", WS_TABSTOP | CBS_DROPDOWNLIST | WS_VSCROLL, 180);
+    for (const auto& field : enum_fields) {
+      if (field.id != appearance_correction_display) continue;
+      note(field.title, 24);
+      add_options(control(field.id, WC_COMBOBOXW, field.title, WS_TABSTOP | CBS_DROPDOWNLIST | WS_VSCROLL, 180), field);
+    }
     // 共享偏好 `show_candidate_page_number`：候选窗首行的「1 / 3」和 ‹ › 一起隐藏，缺值读成开（#10709）。
     control(appearance_page_number, L"BUTTON", L"显示页码和翻页按钮", WS_TABSTOP | BS_AUTOCHECKBOX);
     note(L"关闭后仍可用键盘翻页；鼠标滚轮翻页默认关闭，需要时在「输入 › 选词与翻页」的翻页方式中打开。");
@@ -75,7 +80,7 @@ public:
     note(L"预编辑", 28);
     control(appearance_preedit_area, L"BUTTON", L"显示候选窗预编辑区", WS_TABSTOP | BS_AUTOCHECKBOX);
     for (const auto& field : enum_fields) {
-      if (field.id == appearance_layout) continue;
+      if (field.id == appearance_layout || field.id == appearance_correction_display) continue;
       note(field.title, 24);
       add_options(control(field.id, WC_COMBOBOXW, field.title, WS_TABSTOP | CBS_DROPDOWNLIST | WS_VSCROLL, 180), field);
     }
