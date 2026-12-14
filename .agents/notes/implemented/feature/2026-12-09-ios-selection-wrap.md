@@ -25,6 +25,7 @@ Status: implemented
 
 - 引号：`"` `'` 按引号样式（`quote_style`）取——弯引号下 `“”` `‘’`，直角引号下 `『』` `「」`，与键面和成对标点补全同一组字；`{` 在契约里固定出 `「」`；键面与符号面板上的字面前引号 `“` `‘` `「` `『` 按它自己那一组取，不管当前样式是哪一种。
 - 括号：`(` 出 `（）`；`[` 按方头括号样式（`bracket_style`）出 `【】` 或 `〖〗`；键面与符号面板上的前括号 `（` `【` `〖` `〔` `［` `｛` 按字面取。
+- 日语方案（`japanese: true`）：与 `KeyboardViewController.japaneseSymbolFaces` 逐字一致，`[` 出 `「」`、`{` 出 `『』`（归引号开关）、`(` 出 `（）`（归括号开关），`"` `'` 保持 ASCII 不包；避免日语 123 / `#+=` 层上的 `「`、`『` 经 `.symbol("[")` / `.symbol("{")` 误包成 `【】` / `「」`。
 - 其他键一律返回空：顿号、逗号、句号、后半个都不是「前半个」。
 
 **书名号不在这条路上。** `《》` `〈〉` 的嵌套层数由引擎维护（外层 `《》`、内层 `〈〉`），绕过引擎写一对就分不清此刻该用哪一组；要包书名号，得让引擎报告当前层数或提供一个「按层数取字」的查询，那是另一件事。所以选区内按 `《` 仍只出一个书名号。
@@ -33,16 +34,18 @@ Status: implemented
 
 **四个入口，都是「按下的不是这两类标点、或管它的开关关着就按原路走」。**
 
-- `handleSymbol` 的中文标点路由，在把 ASCII 键交给 Engine 之前；
-- 标点锁定为中文时的英文模式，在 `lockedEnglishPunctuationInput` 之后（这时标点键出的仍是中文标点）；
-- `insertSymbolLayerLiteral`：123 层和 `#+=` 层上的中文标点是字面插入的；
-- 符号面板的 `onInsert`：面板上的标点同样是字面插入，包住之后仍记进最近使用、照常回到字母键盘。
+- `handleSymbol` 的中文标点路由，在把 ASCII 键交给 Engine 之前（注音符号行同步在 `zhuyinSymbolText` 后对字面中文前标点生效）；
+- 标点锁定为中文时的英文模式，在 `lockedEnglishPunctuationInput` 之后（这时标点键出的仍是中文标点，但仍避开 `preserve_english_punctuation`）；
+- `insertSymbolLayerLiteral`：123 层和 `#+=` 层上的中文标点是字面插入的；其中的 ASCII 键经 `SelectionWrapPolicy.allowsAsciiKey` 门禁，只在中文标点生效、不在本地模式、非韩/越/藏方案且未设保留英文时包住；
+- 符号面板的 `onInsert`：面板上的中文标点同样是字面插入，包住之后仍记进最近使用、照常回到字母键盘；只认字面中文前标点（`allowAsciiKeys: false`），免得在「英文」分页或英文模式下点 ASCII 标点被包成中文标点。
 
 **不做的情况。**
 
 - 组字中：按标点键是结束组字，这时读到的选区不可靠。
-- `preserve_english_punctuation` 里的键：Engine 会写出 ASCII 标点，包住就成了中文标点，与键面对不上。
-- 韩文、越南文、藏文等 ASCII 方案：同上。
+- `preserve_english_punctuation` 里的键（中文模式及锁定中文标点的英文模式）：Engine 会写出 ASCII 标点，包住就成了中文标点，与键面对不上。
+- 英文标点模式（`chinese_punctuation == false` 或 `punctuation_lock == "english"`）与本地模式下的 ASCII 键：同上，路由按英文标点输出，ASCII 键不包成中文标点；字面点下的中文标点键仍按字面包住。
+- 韩文、越南文、藏文等 ASCII 方案（`inputScheme.writesAsciiPunctuation`）：由 `allowsAsciiKey` 显式拦下（`KeyboardPunctuationContext.engineInput` 对单字节 ASCII 标点直接返回原键，不走 `asciiMarks` 分支）。
+- 符号面板「英文」分页里的 ASCII 符号：用户在英文分页点的是 ASCII 字符本身，传 `allowAsciiKeys: false` 不转成中文标点。
 - 没有选区：那是普通的一个标点，仍走原来的标点路由（智能标点、成对标点补全、跨过后半个都不变）。
 
 **不经过 Engine 的理由。** 引擎的引号交替是按键保存的开关式状态（`last_alternating_quote`），一次前引号一次后引号；书名号嵌套是计数。包住选区写的是一个完整的一对，交替该走两次、净变化为零，嵌套也该回到原处，所以这条路上既不调 `handlePunctuationWithContext`，也不动那两个状态：下一个键仍按原来该出的字出。只有一种情况会看出差别——用户此前留下一个没关的前引号（例如打了 `“` 再选中文字包引号），这时下一个引号是后半个，正好关掉外面那一对；成对标点自动补全开着时宿主每次都会把后引号改回前引号（`reopenQuote`），这个差别看不出来。
@@ -79,5 +82,5 @@ Status: implemented
 - `python3 scripts/test-preferences-field-parity.py`：42 个共享类型一致，两个键都按 `RUST_ONLY` 登记。
 - `platforms/macos/tests/settings/preference_coverage.py` / `scripts/test-macos-preference-coverage.py`：两个键按 `NOT_APPLICABLE` 登记并写明 macOS 没有触屏选区路径；文档注释里的 ASCII 括号改成文字，避免干扰 `struct_fields()` 的括号配对。上游 PR 的 `macOS 15 arm64` 曾一次报 16 项（2 个新字段 + 14 个被解析错位的已豁免字段），两处都修好后本地脚本 0 失败、单测 4/4 通过。
 - `cargo fmt -p msime-client-core -- --check`、`test-ios-settings-group-header-linkage.py`、`test-ios-disabled-row-info-tip.py`、笔记的 tree/format 两个校验器：都过。
-- Swift 单测：本机（Windows）没有 Xcode，由 fork 的 `iOS Simulator (fork)` 给出结论——`SelectionWrapTests` 的 9 个用例全过（`MSIMEKeyboardTests`、`MSIMESharedTests`、`MSIMEDoubaoTransportTests` 三个套件都是 0 failures），同一次运行的 `iOS unsigned IPA (fork)` 里 `Build the device app` 也过。上游 PR 上的 `iOS Simulator` 会再跑一遍。
-- 未在真机或真实编辑器（备忘录、微信、Safari 地址栏）里确认：选区的读法、光标落点与撤销步数需要真机确认。
+- Swift 单测：`SelectionWrapTests` 覆盖对应表、开关独立性、日语映射、`allowAsciiKeys` / `allowsAsciiKey` 门禁及控制器真实写回，由 GitHub Actions `iOS Simulator` 执行验证。
+- 真机确认：已在 iOS 真机上确认选中文字按引号键得到一对引号包住选区、按括号键得到一对括号包住选区。

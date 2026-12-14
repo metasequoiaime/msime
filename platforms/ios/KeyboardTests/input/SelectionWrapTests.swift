@@ -207,6 +207,73 @@ final class SelectionWrapTests: XCTestCase {
     XCTAssertEqual(document.text, "这是一段")
   }
 
+  /// 日语方案下 `[` 出「」、`{` 出『』（归引号开关）、`(` 出（）（归括号开关），`"` `'` 保持 ASCII 不包；字面前标点仍按字面取。
+  func testJapaneseMappingMatchesJapaneseSymbolFaces() {
+    let bracket = SelectionWrapPolicy.pair(for: "[", cornerQuotes: false, hollowBrackets: false, japanese: true)
+    XCTAssertEqual(bracket?.pair, SelectionWrapPolicy.Pair(opening: "「", closing: "」"))
+    XCTAssertEqual(bracket?.group, .quotes)
+    let brace = SelectionWrapPolicy.pair(for: "{", cornerQuotes: false, hollowBrackets: false, japanese: true)
+    XCTAssertEqual(brace?.pair, SelectionWrapPolicy.Pair(opening: "『", closing: "』"))
+    XCTAssertEqual(brace?.group, .quotes)
+    let paren = SelectionWrapPolicy.pair(for: "(", cornerQuotes: false, hollowBrackets: false, japanese: true)
+    XCTAssertEqual(paren?.pair, SelectionWrapPolicy.Pair(opening: "（", closing: "）"))
+    XCTAssertEqual(paren?.group, .brackets)
+    XCTAssertNil(SelectionWrapPolicy.pair(for: "\"", cornerQuotes: false, hollowBrackets: false, japanese: true))
+    XCTAssertNil(SelectionWrapPolicy.pair(for: "'", cornerQuotes: false, hollowBrackets: false, japanese: true))
+    // 日语方案下 `[` 归引号开关，关掉引号开关就不包。
+    let quotesOff: [String: Any] = ["quote_wrap_selection": false, "bracket_wrap_selection": true]
+    XCTAssertNil(SelectionWrapPolicy.wrapped("テスト", input: "[", cornerQuotes: false, hollowBrackets: false,
+                                             japanese: true, preferences: quotesOff))
+    XCTAssertEqual(SelectionWrapPolicy.wrapped("テスト", input: "(", cornerQuotes: false, hollowBrackets: false,
+                                               japanese: true, preferences: quotesOff), "（テスト）")
+  }
+
+  /// 关闭 ASCII 键映射时（符号面板「英文」分页、英文标点模式等），ASCII 引号/括号不包，字面中文前标点仍照常包。
+  func testLiteralOnlyModeSkipsAsciiKeys() {
+    for ascii in ["\"", "'", "{", "(", "["] {
+      XCTAssertNil(SelectionWrapPolicy.pair(for: ascii, cornerQuotes: false, hollowBrackets: false,
+                                            allowAsciiKeys: false), ascii)
+    }
+    for literal in ["“", "‘", "「", "『", "（", "【", "〖", "〔", "［", "｛"] {
+      XCTAssertNotNil(SelectionWrapPolicy.pair(for: literal, cornerQuotes: false, hollowBrackets: false,
+                                               allowAsciiKeys: false), literal)
+    }
+  }
+
+  /// ASCII 键路由门禁：本地模式、韩/越/藏等 ASCII 方案、英文标点模式以及中文模式下设为保留英文的键一律不包；日语方案不看中文的保留英文清单。
+  func testAllowsAsciiKeyGate() {
+    XCTAssertTrue(SelectionWrapPolicy.allowsAsciiKey("\"", localMode: false, asciiPunctuationScheme: false,
+                                                     chinesePunctuation: true, japanese: false, preserveEnglish: ""))
+    XCTAssertFalse(SelectionWrapPolicy.allowsAsciiKey("\"", localMode: true, asciiPunctuationScheme: false,
+                                                      chinesePunctuation: true, japanese: false, preserveEnglish: ""))
+    XCTAssertFalse(SelectionWrapPolicy.allowsAsciiKey("\"", localMode: false, asciiPunctuationScheme: true,
+                                                      chinesePunctuation: true, japanese: false, preserveEnglish: ""))
+    XCTAssertFalse(SelectionWrapPolicy.allowsAsciiKey("\"", localMode: false, asciiPunctuationScheme: false,
+                                                      chinesePunctuation: false, japanese: false, preserveEnglish: ""))
+    XCTAssertFalse(SelectionWrapPolicy.allowsAsciiKey("\"", localMode: false, asciiPunctuationScheme: false,
+                                                      chinesePunctuation: true, japanese: false, preserveEnglish: "\"("))
+    XCTAssertTrue(SelectionWrapPolicy.allowsAsciiKey("[", localMode: false, asciiPunctuationScheme: false,
+                                                     chinesePunctuation: true, japanese: false, preserveEnglish: "\"("))
+    // 日语方案不套用中文的保留英文清单。
+    XCTAssertTrue(SelectionWrapPolicy.allowsAsciiKey("[", localMode: false, asciiPunctuationScheme: false,
+                                                     chinesePunctuation: true, japanese: true, preserveEnglish: "["))
+  }
+
+  /// 控制器上带 japanese 与 allowAsciiKeys 参数时的真实写回行为。
+  func testControllerRespectsJapaneseAndLiteralOnlyFlags() throws {
+    let jpDoc = Document(text: "これはテスト。", selection: "テスト")
+    try attach(jpDoc)
+    let jpController = makeController()
+    XCTAssertTrue(jpController.wrapSelectionInPair("[", japanese: true))
+    XCTAssertEqual(jpDoc.text, "これは「テスト」。")
+
+    let asciiDoc = Document(text: "hello world", selection: "world")
+    try attach(asciiDoc)
+    let asciiController = makeController()
+    XCTAssertFalse(asciiController.wrapSelectionInPair("\"", allowAsciiKeys: false))
+    XCTAssertEqual(asciiDoc.text, "hello world")
+  }
+
   /// 选中的文字旁按的不是成对标点、或者按的是后半个时不动它，选区留给那一个标点替换。
   func testOnlyOpeningMarksWrap() throws {
     let document = Document(text: "这是一段文字。", selection: "文字")

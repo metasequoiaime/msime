@@ -4666,8 +4666,13 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
       refreshEnglishSuggestions()
       return
     }
-    // 123 层和 #+= 层上的中文引号、括号键是字面插入的，选中文字时同样包住选区。
-    if wrapSelectionInPair(text) { return }
+    // 123 层和 #+= 层上的中文引号、括号键是字面插入的，选中文字时同样包住选区；
+    // ASCII 键（如字母角标 " (、#+= 层 [ {）只在中文标点生效、不在本地模式、非韩/越/藏方案且未设保留英文时按中文/日文映射包住。
+    let allowAscii = SelectionWrapPolicy.allowsAsciiKey(
+      text, localMode: isInLocalMode, asciiPunctuationScheme: inputScheme.writesAsciiPunctuation,
+      chinesePunctuation: symbolLayerEngineWritesChinesePunctuation,
+      japanese: inputScheme.isJapanese, preserveEnglish: currentPreserveEnglishPunctuation)
+    if wrapSelectionInPair(text, japanese: inputScheme.isJapanese, allowAsciiKeys: allowAscii) { return }
     render(session.finishComposition())
     insertDirectText(text)
   }
@@ -6109,8 +6114,9 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
          let punctuation = Self.lockedEnglishPunctuationInput(
            for: symbol, enumerationCommaBackslash: currentEnumerationCommaBackslash,
            enumerationCommaSlash: currentEnumerationCommaSlash) {
-        // 锁定的中文标点同样包住选区：这时标点键出的是中文标点，与中文模式下的那一下没有区别。
-        if wrapSelectionInPair(punctuation) {
+        // 锁定的中文标点同样包住选区：这时标点键出的是中文标点，与中文模式下的那一下没有区别；保留英文的键仍按原路写出 ASCII。
+        if !currentPreserveEnglishPunctuation.contains(punctuation),
+           wrapSelectionInPair(punctuation) {
           refreshEnglishSuggestions()
           return
         }
@@ -6129,13 +6135,15 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
 
     // Zhuyin spells with the digit row and with , . / ; -, so the symbol panel cannot hand its keys to the Engine: they would type ㄅ or ㄝ or pick a list row. The panel commits the conversion and types the mark itself, as the key draws it: the Chinese face for an ASCII mark that has one while Chinese punctuation is on, the ASCII mark otherwise.
     if typesZhuyin {
-      render(session.finishComposition())
-      insertDirectText(Self.zhuyinSymbolText(
+      let text = Self.zhuyinSymbolText(
         symbol, chinesePunctuation: zhuyinWritesChinesePunctuation,
         cornerQuotes: currentCornerQuotes, hollowBrackets: currentHollowBrackets,
         enumerationCommaBackslash: currentEnumerationCommaBackslash,
         enumerationCommaSlash: currentEnumerationCommaSlash,
-        preserveEnglish: currentPreserveEnglishPunctuation))
+        preserveEnglish: currentPreserveEnglishPunctuation)
+      if wrapSelectionInPair(text, allowAsciiKeys: false) { return }
+      render(session.finishComposition())
+      insertDirectText(text)
       return
     }
 
@@ -6207,8 +6215,12 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
       insertDirectText(symbol)
       return
     }
-    // 选中文字后按成对标点键：用这一对把选中的文字包住。选中一段话再按引号或括号，原来的结果是选区被这一个标点顶掉。保留英文的键会写出 ASCII 标点，那时不包，与键面一致。
-    if !currentPreserveEnglishPunctuation.contains(punctuation), wrapSelectionInPair(punctuation) { return }
+    // 选中文字后按成对标点键：用这一对把选中的文字包住。只在当前路由真的写出中文/日文标点时包住（不在本地模式、非韩/越/藏 ASCII 方案、中文标点开启，且中文模式下该键未设为保留英文）。
+    if SelectionWrapPolicy.allowsAsciiKey(
+         punctuation, localMode: isInLocalMode, asciiPunctuationScheme: inputScheme.writesAsciiPunctuation,
+         chinesePunctuation: symbolLayerEngineWritesChinesePunctuation,
+         japanese: inputScheme.isJapanese, preserveEnglish: currentPreserveEnglishPunctuation),
+       wrapSelectionInPair(punctuation, japanese: inputScheme.isJapanese) { return }
     let editor = smartPunctuationEditor
     // Pressing the same mark again right after it landed as ASCII means the user wanted the
     // Chinese one after all. The shared layer decides; it declines unless the document still
@@ -6277,12 +6289,14 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
   /// 引号与括号各由一个开关管（`SelectionWrapPolicy`），关着的那一类在这里就以 false 返回、按原来的路上屏。
   /// 不是 private：键盘行为测试直接驱动它。
   @discardableResult
-  func wrapSelectionInPair(_ input: String) -> Bool {
+  func wrapSelectionInPair(_ input: String, japanese: Bool = false, allowAsciiKeys: Bool = true) -> Bool {
     guard !hasComposition,
           let selection = textDocumentProxy.selectedText, !selection.isEmpty,
           let wrapped = SelectionWrapPolicy.wrapped(selection, input: input,
                                                     cornerQuotes: currentCornerQuotes,
                                                     hollowBrackets: currentHollowBrackets,
+                                                    japanese: japanese,
+                                                    allowAsciiKeys: allowAsciiKeys,
                                                     preferences: session.sharedPreferences)
     else { return false }
     clearSmartPunctuationArming()
@@ -12000,8 +12014,9 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
       guard let self else { return }
       self.countKeyPress(TypingKeyID.character(symbol))
       self.playInputClick()
-      // 面板上的引号、括号是字面插入的；选中文字时用这一对把选中的文字包住，仍然记进最近使用、照常回到字母键盘。
-      if !self.wrapSelectionInPair(symbol) { self.insertOwnText(symbol, source: .local) }
+      // 面板上的中文引号、括号是字面插入的；选中文字时用这一对把选中的文字包住，仍然记进最近使用、照常回到字母键盘。
+      // 只认字面中文前标点（allowAsciiKeys: false），免得在「英文」分页或英文模式下点 ASCII 引号/括号被包成中文标点。
+      if !self.wrapSelectionInPair(symbol, allowAsciiKeys: false) { self.insertOwnText(symbol, source: .local) }
       KeyboardSymbolRecents.record(symbol)
       self.returnToLettersAfterSymbol(face: symbol)
     }, onDelete: { [weak self] in
