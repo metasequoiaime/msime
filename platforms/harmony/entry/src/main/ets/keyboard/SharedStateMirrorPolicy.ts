@@ -330,7 +330,7 @@ export class SharedStateMirrorPolicy {
       if (preferences !== undefined && preferences !== null) {
         return SharedStateMirrorPolicy.fingerprintText(
           SharedStateMirrorPolicy.canonical(
-            SharedStateMirrorPolicy.withoutReportingConsent(preferences),
+            SharedStateMirrorPolicy.withoutLocalFields(preferences),
           ),
         );
       }
@@ -340,19 +340,41 @@ export class SharedStateMirrorPolicy {
     return SharedStateMirrorPolicy.fingerprintText(documentText);
   }
 
-  private static withoutReportingConsent(preferences: Object): Object {
+  private static withoutLocalFields(preferences: Object): Object {
     const fields = preferences as Record<string, Object>;
     const result: Record<string, Object> = {};
     for (const key of Object.keys(fields))
-      if (key !== "usage_reporting_consent") result[key] = fields[key];
+      if (key !== "usage_reporting_consent" && key !== "settings_sync_webdav") {
+        result[key] = fields[key];
+      }
     return result;
   }
 
-  /** 设置应用导入键盘改动时保留自己的统计开关；键盘的陈旧副本不能替用户重新同意。 */
+  /** 网盘连接只归设置应用，发布的偏好快照不夹带这一段。 */
+  static preferencesPublication(documentText: string): string | null {
+    try {
+      const document = JSON.parse(documentText) as PreferencesDocument;
+      const preferences = document?.preferences as Record<string, Object> | undefined;
+      if (
+        preferences === undefined ||
+        preferences === null ||
+        Array.isArray(preferences) ||
+        typeof preferences !== "object"
+      )
+        return null;
+      if (preferences.settings_sync_webdav === undefined) return documentText;
+      delete preferences.settings_sync_webdav;
+      return JSON.stringify(document);
+    } catch {
+      return null;
+    }
+  }
+
+  /** 设置应用导入键盘改动时保留自己的统计开关和 WebDAV 连接。 */
   static preferencesImport(
     documentText: string,
     localText: string,
-    preserveReporting: boolean,
+    preserveSettingsAppFields: boolean,
   ): string | null {
     try {
       const incoming: unknown = JSON.parse(documentText);
@@ -377,14 +399,18 @@ export class SharedStateMirrorPolicy {
         Array.isArray(current)
       )
         return null;
-      const preferences = SharedStateMirrorPolicy.withoutReportingConsent(source) as Record<
+      const preferences = SharedStateMirrorPolicy.withoutLocalFields(source) as Record<
         string,
         unknown
       >;
-      if (preserveReporting) {
-        const enabled: unknown = (current as Record<string, unknown>).usage_reporting;
+      if (preserveSettingsAppFields) {
+        const localFields = current as Record<string, unknown>;
+        const enabled: unknown = localFields.usage_reporting;
         if (typeof enabled !== "boolean") return null;
         preferences.usage_reporting = enabled;
+        if (localFields.settings_sync_webdav !== undefined) {
+          preferences.settings_sync_webdav = localFields.settings_sync_webdav;
+        }
       }
       const snapshot = local as Record<string, unknown>;
       snapshot.preferences = preferences;
