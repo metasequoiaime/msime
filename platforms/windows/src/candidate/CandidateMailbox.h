@@ -339,10 +339,12 @@ public:
       }
       break;
     case FanyImePipeEventType::ShowCandidateWnd:
-      pending_hide_.reset();
       suppressed_ = (packet.modifiers_down & FanyImePipeFlags::UiLess) != 0;
       [[fallthrough]];
     case FanyImePipeEventType::MoveCandidateWnd:
+      // 引擎已取消组字时，新的位置可以更新，旧候选必须清掉。
+      if (pending_hide_ && !pending_hide_->retain_view)
+        clear_view_locked();
       pending_hide_.reset();
       // The host may take over candidate rendering without another key or
       // Show event. A move can suppress display, never revive hidden content.
