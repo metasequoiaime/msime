@@ -30,7 +30,7 @@ public final class NineKeyDigitButton extends KeyHintButton {
         return slot == KeyFaceSlot.TOP_RIGHT ? digitText : super.faceText(slot);
     }
 
-    @Override protected int faceColor(KeyFaceSlot slot) {
+    @Override public int faceColor(KeyFaceSlot slot) {
         return slot == KeyFaceSlot.TOP_RIGHT ? digitColor : super.faceColor(slot);
     }
 

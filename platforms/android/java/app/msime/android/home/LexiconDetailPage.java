@@ -9,14 +9,18 @@ import android.content.Context;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
+import android.text.InputType;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.LinearLayout;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.Nullable;
 import app.msime.android.DictionaryCollectionsStore;
+import app.msime.android.LexiconEntryPolicy;
 import app.msime.android.NumberPolicy;
+import app.msime.android.ViewPolicy;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -25,6 +29,8 @@ import java.util.Locale;
  * 词库详情：启用开关、搜索词条、词条列表（词、带撇号的拼音、权重）、添加词条和导出。
  *
  * <p>参数是 {@link #ARG_ID}（集合 id，内置拼音词库是 {@link DictionaryCollectionsStore#BUILTIN_PINYIN}，粤语词库是 {@link DictionaryCollectionsStore#BUILTIN_CANTONESE}）和 {@link #ARG_NAME}（标题）。粤语词库只有用户自己加的粤语词，编码是以空格分隔的粤拼。内置词库常开，开关置灰；它的新词经个人词库队列写入，因为键盘活着时直接编辑会返回 busy，键盘下次启动时应用。命名词库的启用、停用和加词由 client-services 分批送进同一个队列。
+ *
+ * <p>内置词库里自己加的词点按后可以修改词、编码和权重，或者删除（规则见 {@link LexiconEntryPolicy}）；随词库安装的和输入时学到的词标「内置」，只读。
  *
  * <p>集合接口没有列出单个集合词条的操作，所以命名词库只显示条数，搜索和导出只对内置词库提供。
  */
@@ -98,6 +104,8 @@ public final class LexiconDetailPage extends ReloadingDetailPage {
             model = result;
             shown = new ArrayList<>(result.words());
             render();
+            // 搜索着时刷新（例如刚改完一条），按同一个搜索词重新查，列表不跳回自己的词。
+            if (!query.isEmpty()) search(++searchGeneration, query);
         });
     }
 
@@ -177,10 +185,7 @@ public final class LexiconDetailPage extends ReloadingDetailPage {
                     ? "还没有自己加的粤语词。加进来的词在粤语方案里打同样的粤拼时出现。"
                     : "还没有自己添加或学到的词。输入拼音可以搜索内置词条。");
             }
-            for (DictionaryCollectionsStore.Word word : shown) {
-                card.value(word.value(), cantonese() ? word.key() : DictionaryCollectionsStore.displayCode(word.key()),
-                    String.format(Locale.ROOT, "%d", word.weight()));
-            }
+            for (DictionaryCollectionsStore.Word word : shown) entryRow(card, word);
         } else {
             DictionaryCollectionsStore.Collection collection = current.collection();
             if (collection != null) {
@@ -251,6 +256,89 @@ public final class LexiconDetailPage extends ReloadingDetailPage {
             }
             reload();
         });
+    }
+
+    // ---- 修改和删除词条 ----
+
+    private String displayCode(DictionaryCollectionsStore.Word word) {
+        return cantonese() ? word.key() : DictionaryCollectionsStore.displayCode(word.key());
+    }
+
+    private void entryRow(GroupCard card, DictionaryCollectionsStore.Word word) {
+        String code = displayCode(word);
+        String weight = String.format(Locale.ROOT, "%d", word.weight());
+        if (!LexiconEntryPolicy.editable(word)) {
+            card.value(word.value(), code + " · 内置", weight);
+            return;
+        }
+        GroupCard.Row row = card.value(word.value(), code, weight);
+        ViewPolicy.makeClickable(row.view(), requireContext(), () -> showEntryActions(word));
+        row.view().setContentDescription(word.value() + "，" + code + "，权重 " + weight + "，点按修改或删除");
+    }
+
+    private void showEntryActions(DictionaryCollectionsStore.Word word) {
+        hideKeyboard();
+        new OptionSheet(requireContext(), word.value(), displayCode(word))
+            .option("修改", false, () -> showEditDialog(word))
+            .destructive("删除", () -> MessageDialog.confirm(requireContext(), "删除词条？",
+                LexiconEntryPolicy.deleteMessage(word, displayCode(word)), "删除", () -> write(word, null)))
+            .show();
+    }
+
+    private void showEditDialog(DictionaryCollectionsStore.Word word) {
+        boolean cantonese = cantonese();
+        InputDialog dialog = new InputDialog(requireContext(), "修改词条", null);
+        dialog.addField("词语", word.value(), 0);
+        dialog.addField(cantonese ? "粤拼，例如 nei hou" : "拼音，例如 shui'shan",
+            cantonese ? word.key() : word.key().replace('’', '\''),
+            InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
+        dialog.addField("权重", String.format(Locale.ROOT, "%d", word.weight()), InputType.TYPE_CLASS_NUMBER);
+        dialog.setValidator(values -> {
+            DictionaryCollectionsStore.Word replacement = replacement(word, values);
+            return replacement != null && LexiconEntryPolicy.changed(word, replacement);
+        });
+        dialog.setPrimary("保存", values -> {
+            DictionaryCollectionsStore.Word replacement = replacement(word, values);
+            if (replacement != null) write(word, replacement);
+        });
+        dialog.show();
+    }
+
+    @Nullable private DictionaryCollectionsStore.Word replacement(DictionaryCollectionsStore.Word word, List<String> values) {
+        String code = cantonese() ? DictionaryCollectionsStore.normalizeCantonese(values.get(1))
+            : DictionaryCollectionsStore.normalizePinyin(values.get(1));
+        return LexiconEntryPolicy.replacement(word, values.get(0), code, values.get(2));
+    }
+
+    /** 写一条修改（`replacement` 为 null 时删除）。直接写进了词库就重读列表；排进队列的在本页先照改后的样子显示。 */
+    private void write(DictionaryCollectionsStore.Word previous, @Nullable DictionaryCollectionsStore.Word replacement) {
+        hideKeyboard();
+        HostTask.run(this, context -> DictionaryCollectionsStore.editWord(context, previous, replacement), result -> {
+            if (result == null || !result.ok()) {
+                MsToast.show(requireContext(), result == null ? DictionaryCollectionsStore.failureMessage("") : result.failure());
+                return;
+            }
+            MsToast.show(requireContext(), LexiconEntryPolicy.doneMessage(result.value(), replacement == null));
+            if (result.value() == LexiconEntryPolicy.Outcome.APPLIED) {
+                reload();
+                return;
+            }
+            int index = shown.indexOf(previous);
+            if (index >= 0) {
+                if (replacement == null) shown.remove(index);
+                else shown.set(index, replacement);
+            }
+            renderEntries();
+        });
+    }
+
+    /** 收起本页的键盘（搜索框或修改框留下的），弹出菜单和写入后的列表不被它挡住。 */
+    private void hideKeyboard() {
+        View focus = requireActivity().getCurrentFocus();
+        if (focus == null) return;
+        focus.clearFocus();
+        InputMethodManager manager = requireContext().getSystemService(InputMethodManager.class);
+        if (manager != null) manager.hideSoftInputFromWindow(focus.getWindowToken(), 0);
     }
 
     private void showAddDialog() {

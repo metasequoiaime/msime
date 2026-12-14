@@ -1376,9 +1376,19 @@ final class ImePanels {
         });
     }
 
+    private boolean passwordPasteAvailable() {
+        return s.connection != null && EditorPolicy.password(s.editorInputType);
+    }
+
+    boolean clipboardEntryAvailable() {
+        return CloudClipboardPanelPolicy.panelAvailable(s.clipboardHistoryEnabled, cloudClipboardAllowed(),
+            passwordPasteAvailable());
+    }
+
     void showClipboardHistory() {
-        boolean cloudAllowed = cloudClipboardTabAvailable();
-        if (!CloudClipboardPanelPolicy.panelAvailable(s.clipboardHistoryEnabled, cloudAllowed)
+        boolean passwordPaste = passwordPasteAvailable();
+        boolean cloudAllowed = !passwordPaste && cloudClipboardTabAvailable();
+        if (!CloudClipboardPanelPolicy.panelAvailable(s.clipboardHistoryEnabled, cloudAllowed, passwordPaste)
                 || s.clipboardSurface == null) return;
         // Clipboard entries are independent editor text. Finish the active composition when the
         // panel opens, matching the symbol and emoji panels instead of leaving stale preedit behind
@@ -1401,9 +1411,9 @@ final class ImePanels {
         clipboardSelectedTexts.clear();
         endClipboardSegmentation();
         resetClipboardCategoryPicker();
-        // 补读一次：键盘进程没在运行时复制的内容，监听收不到。
-        s.captureClipboard(ClipboardCapturePolicy.Trigger.PANEL_OPENED, false);
-        if (s.clipboardTab == CloudClipboardPanelPolicy.Tab.LOCAL && s.clipboardHistoryEnabled) {
+        // 密码框只允许编辑器主动粘贴，不读取当前剪贴板，也不补写或后台读取本机历史。
+        if (!passwordPaste) s.captureClipboard(ClipboardCapturePolicy.Trigger.PANEL_OPENED, false);
+        if (!passwordPaste && s.clipboardTab == CloudClipboardPanelPolicy.Tab.LOCAL && s.clipboardHistoryEnabled) {
             startClipboardHistoryLoad();
         } else {
             invalidateClipboardHistoryLoad();
@@ -1483,7 +1493,7 @@ final class ImePanels {
         clipboardSelectedTexts.clear();
         endClipboardSegmentation();
         resetClipboardCategoryPicker();
-        if (tab == CloudClipboardPanelPolicy.Tab.LOCAL && s.clipboardHistoryEnabled) {
+        if (!passwordPasteAvailable() && tab == CloudClipboardPanelPolicy.Tab.LOCAL && s.clipboardHistoryEnabled) {
             startClipboardHistoryLoad();
         } else {
             invalidateClipboardHistoryLoad();
@@ -1511,7 +1521,8 @@ final class ImePanels {
 
     /** 共享存储发生写入时让旧快照失效；面板打开时立即后台重读。 */
     void refreshClipboardHistoryAfterWrite() {
-        if (clipboardPanelOpen() && s.clipboardTab == CloudClipboardPanelPolicy.Tab.LOCAL
+        if (clipboardPanelOpen() && !passwordPasteAvailable()
+                && s.clipboardTab == CloudClipboardPanelPolicy.Tab.LOCAL
                 && s.clipboardHistoryEnabled) {
             startClipboardHistoryLoad();
         } else {
@@ -1928,10 +1939,11 @@ final class ImePanels {
             renderClipboardDetail(clipboardDetailItem);
             return;
         }
-        boolean cloudAllowed = cloudClipboardTabAvailable();
+        boolean passwordPaste = passwordPasteAvailable();
+        boolean cloudAllowed = !passwordPaste && cloudClipboardTabAvailable();
         if (!cloudAllowed && s.clipboardTab == CloudClipboardPanelPolicy.Tab.CLOUD) {
             s.clipboardTab = CloudClipboardPanelPolicy.Tab.LOCAL;
-            if (s.clipboardHistoryEnabled) {
+            if (!passwordPaste && s.clipboardHistoryEnabled) {
                 startClipboardHistoryLoad();
                 return;
             }
@@ -1944,7 +1956,7 @@ final class ImePanels {
         java.util.List<TextView> notes = new java.util.ArrayList<>(2);
         // 顶行、筛选和列表重画共用后台读出的快照。
         java.util.List<ClipboardHistory.Item> items = null;
-        if (!cloud && s.clipboardHistoryEnabled && clipboardHistorySnapshot != null) {
+        if (!passwordPaste && !cloud && s.clipboardHistoryEnabled && clipboardHistorySnapshot != null) {
             items = clipboardHistorySnapshot;
             clipboardCategoryLabel();
             if (clipboardCategory != null) {
@@ -1970,7 +1982,7 @@ final class ImePanels {
         LinearLayout moreSlot = null;
         boolean selecting = !cloud && s.clipboardHistoryEnabled && clipboardSelectionMode;
         // 等待确认清空时顶行整行给问句和两个按钮，分段先让出位置，窄屏上也放得下。
-        if (!confirmingClear && !selecting) {
+        if (!confirmingClear && !selecting && !passwordPaste) {
             Button local = clipboardAction(header, clipboardCategoryLabel(), () -> {
                 if (cloud) selectClipboardTab(CloudClipboardPanelPolicy.Tab.LOCAL);
                 boolean choosing = !clipboardCategoryChoosing;
@@ -2060,40 +2072,52 @@ final class ImePanels {
             ViewPolicy.setEnabled(remove, !clipboardSelectedTexts.isEmpty());
         } else {
             // 顶行只留常用的搜索和多选，用得少的分类、导出、清空收进最右边的「更多」，常见宽度下一行放得下、不用横滑（#10037）。删除后的「撤销」不在顶行，浮在面板右下角（#10073，`updateClipboardUndo`）。
-            clipboardUndoAllowed = s.clipboardHistoryEnabled;
-            if (s.clipboardHistoryEnabled) {
-                // 「搜索」打开应用里可搜索的剪贴板历史页（#5973）：键盘里没有可输入的文本框，查询框放在应用里。没有可搜的记录（空或读不出）时不放。
-                if (items != null && !items.isEmpty()) {
-                    // 搜索通过认证后会关掉面板、去应用里的搜索页，重开面板时菜单已经收起，这里不必另外收。
-                    Button search = clipboardAction(header, "搜索", s::openClipboardSearch);
-                    search.setContentDescription("在水杉应用里搜索剪贴板历史");
+            if (passwordPaste) {
+                clipboardAction(header, "粘贴", () -> {
+                    if (!passwordPasteAvailable()) return;
+                    if (InputConnectionGuard.performContextMenuAction(s.connection, android.R.id.paste)) {
+                        s.closeClipboardHistory();
+                        s.render();
+                    } else {
+                        s.notice("当前输入框未接受粘贴");
+                    }
+                }).setContentDescription("粘贴当前剪贴板");
+            } else {
+                clipboardUndoAllowed = s.clipboardHistoryEnabled;
+                if (s.clipboardHistoryEnabled) {
+                    // 「搜索」打开应用里可搜索的剪贴板历史页（#5973）：键盘里没有可输入的文本框，查询框放在应用里。没有可搜的记录（空或读不出）时不放。
+                    if (items != null && !items.isEmpty()) {
+                        // 搜索通过认证后会关掉面板、去应用里的搜索页，重开面板时菜单已经收起，这里不必另外收。
+                        Button search = clipboardAction(header, "搜索", s::openClipboardSearch);
+                        search.setContentDescription("在水杉应用里搜索剪贴板历史");
+                    }
+                    clipboardAction(header, "多选", () -> {
+                        resetClipboardCategoryPicker();
+                        clipboardMoreOpen = false;
+                        clipboardSelectionMode = true;
+                        clipboardSelectedTexts.clear();
+                        clipboardActionText = null;
+                        clipboardSwipedText = null;
+                        renderClipboardHistory();
+                    });
                 }
-                clipboardAction(header, "多选", () -> {
+                // 历史没开时菜单里只有「分类」，入口照旧在，和原来顶行一直有「分类」一致。
+                // 「更多」不进横向滚动，钉在顶行最右边：云端分段、很长的分类名或大字号让顶行超宽时，横滑的只是左边那些按钮，「更多」始终在键盘宽度以内。
+                moreSlot = LayoutPolicy.row(s);
+                ViewPolicy.setCenteredVertically(moreSlot);
+                Button more = clipboardAction(moreSlot, clipboardMoreOpen ? "更多 ▴" : "更多 ▾", () -> {
+                    boolean open = !clipboardMoreOpen;
                     resetClipboardCategoryPicker();
-                    clipboardMoreOpen = false;
-                    clipboardSelectionMode = true;
-                    clipboardSelectedTexts.clear();
+                    clipboardMoreOpen = open;
                     clipboardActionText = null;
                     clipboardSwipedText = null;
+                    // 菜单浮在列表上面、不随列表滚动，滚到哪里打开都看得见，列表停在原处（#10969）。
                     renderClipboardHistory();
                 });
+                more.setContentDescription("更多剪贴板操作");
+                ViewPolicy.setSelected(more, clipboardMoreOpen);
+                if (Build.VERSION.SDK_INT >= 30) more.setStateDescription(clipboardMoreOpen ? "已展开" : "已收起");
             }
-            // 历史没开时菜单里只有「分类」，入口照旧在，和原来顶行一直有「分类」一致。
-            // 「更多」不进横向滚动，钉在顶行最右边：云端分段、很长的分类名或大字号让顶行超宽时，横滑的只是左边那些按钮，「更多」始终在键盘宽度以内。
-            moreSlot = LayoutPolicy.row(s);
-            ViewPolicy.setCenteredVertically(moreSlot);
-            Button more = clipboardAction(moreSlot, clipboardMoreOpen ? "更多 ▴" : "更多 ▾", () -> {
-                boolean open = !clipboardMoreOpen;
-                resetClipboardCategoryPicker();
-                clipboardMoreOpen = open;
-                clipboardActionText = null;
-                clipboardSwipedText = null;
-                // 菜单浮在列表上面、不随列表滚动，滚到哪里打开都看得见，列表停在原处（#10969）。
-                renderClipboardHistory();
-            });
-            more.setContentDescription("更多剪贴板操作");
-            ViewPolicy.setSelected(more, clipboardMoreOpen);
-            if (Build.VERSION.SDK_INT >= 30) more.setStateDescription(clipboardMoreOpen ? "已展开" : "已收起");
         }
         if (confirmingClear) {
             // 确认行不放进横向滚动：HorizontalScrollView 按 UNSPECIFIED 宽度量顶行，带权重的问句会被量成整句宽，窄屏或大字号时整行比键盘宽，「清空」被挤到右侧屏外，要横滑才点得到（#10027、#10030）。直接挂在顶栏下按键盘宽度 EXACTLY 量，问句只分到两个按钮剩下的宽度。
@@ -2113,17 +2137,19 @@ final class ImePanels {
         }
         updateClipboardUndo();
         // 分类选择器和「更多」菜单互斥：打开一个就收起另一个，这里再按选择器优先兜一次。
-        clipboardMoreMenu = !cloud && !confirmingClear && !selecting && clipboardMoreOpen
+        clipboardMoreMenu = !passwordPaste && !cloud && !confirmingClear && !selecting && clipboardMoreOpen
             && !clipboardCategoryChoosing && clipboardCategoryMovingText == null
             ? renderClipboardMoreMenu(items) : null;
-        if (!cloud && s.clipboardHistoryEnabled && items != null
+        if (!passwordPaste && !cloud && s.clipboardHistoryEnabled && items != null
             && (clipboardCategoryChoosing || clipboardCategoryMovingText != null)) {
             renderClipboardCategoryPicker();
             s.imeStyler.applySkin();
             updateClipboardBackToTop();
             return;
         }
-        if (cloud) {
+        if (passwordPaste) {
+            notes.add(clipboardNote("密码框只支持主动粘贴，不读取或保存剪贴板内容"));
+        } else if (cloud) {
             renderCloudClipboard(notes);
         } else if (!s.clipboardHistoryEnabled) {
             // 原来只有一句「可在设置中开启」，用户在键盘里看到的是一个空面板，以为剪贴板调不出来。开关就放在这里，和设置「隐私」里的「剪贴板历史」是同一项；默认仍是关，记录复制内容要用户自己点开。
@@ -2138,9 +2164,29 @@ final class ImePanels {
         } else if (items == null) {
             notes.add(clipboardNote(ClipboardHistoryLoadPolicy.status(clipboardHistoryLoading)));
         } else {
-            if (items.isEmpty()) notes.add(clipboardNote(clipboardCategory == null
-                ? "复制的文字会自动出现在这里，点按即可插入\n只保存在本机"
-                : "此分类还没有记录，长按记录后可移动分类"));
+            if (items.isEmpty()) {
+                // 无痕输入、密码框和「不记录输入内容」的输入框都读得到剪贴板，只是故意不记；
+                // 「全部」视图为空时说清是哪一个，别让用户对着一片空以为复制没生效；自定义空分类仍保留分类提示。
+                ClipboardHistoryPolicy.Silence silence = clipboardCategory == null
+                    ? s.imePrivacyGate.clipboardSilence() : ClipboardHistoryPolicy.Silence.NONE;
+                if (silence != ClipboardHistoryPolicy.Silence.NONE) {
+                    notes.add(clipboardNote(ClipboardHistoryPolicy.silenceMessage(silence)));
+                    // 三种里只有无痕输入是键盘上的开关，就在面板里给一个关掉的入口。
+                    if (silence == ClipboardHistoryPolicy.Silence.INCOGNITO) {
+                        KeyboardPressButton disable = phraseButton(KeyboardKeyRole.RETURN, "关闭无痕输入",
+                            "关闭无痕输入", s::disableIncognito);
+                        ViewPolicy.setEnabled(disable, !s.panelPreferenceSaving);
+                        LayoutPolicy.setHorizontalPaddingDp(disable, s, 24);
+                        LinearLayout.LayoutParams params = LayoutPolicy.wrapParams();
+                        params.gravity = Gravity.CENTER_HORIZONTAL;
+                        s.clipboardPanel.addView(disable, params);
+                    }
+                } else {
+                    notes.add(clipboardNote(clipboardCategory == null
+                        ? "复制的文字会自动出现在这里，点按即可插入\n只保存在本机"
+                        : "此分类还没有记录，长按记录后可移动分类"));
+                }
+            }
             java.util.List<ClipboardHistory.Item> visibleItems = items;
             if (clipboardSwipedText != null
                     && visibleItems.stream().noneMatch(item -> item.text().equals(clipboardSwipedText))) {
@@ -2255,6 +2301,7 @@ final class ImePanels {
                 final java.util.List<ClipboardHistory.Item> loaded = items;
                 s.main.post(() -> {
                     if (history != s.clipboardHistory || !s.clipboardHistoryEnabled
+                            || passwordPasteAvailable()
                             || !ClipboardHistoryLoadPolicy.accepts(generation, clipboardHistoryLoadGeneration,
                             clipboardPanelOpen(), s.clipboardTab == CloudClipboardPanelPolicy.Tab.LOCAL)) return;
                     clipboardHistoryLoading = false;

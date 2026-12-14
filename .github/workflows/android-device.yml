@@ -44,6 +44,8 @@ jobs:
       MSIME_ANDROID_ABIS: x86_64
       # 放宽 Gradle 下载依赖时的重试，理由和取值见 release-android.yml 的同名设置。
       GRADLE_OPTS: -Dorg.gradle.internal.repository.max.tentatives=6 -Dorg.gradle.internal.repository.initial.backoff=5000
+      # 从 Maven Central 镜像下载 Gradle 依赖，镜像出错时换回 Maven Central，理由见 release-android.yml 的同名设置。
+      MSIME_MAVEN_CENTRAL_MIRROR: https://maven-central.storage-download.googleapis.com/maven2/
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
