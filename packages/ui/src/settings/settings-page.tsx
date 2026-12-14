@@ -1,3 +1,4 @@
+import { SettingsLanguageContext, useSettingsText } from "./settings-language";
 import { SettingsFeaturePages } from "./settings-feature-pages";
 import { SettingsPreferencesForm } from "./settings-preferences-form";
 import { useSettingsPageModel, type SettingsPageProps } from "./use-settings-page-model";
@@ -44,13 +45,18 @@ export function SettingsPage(props: SettingsPageProps) {
     <ScreenKeyboardLayoutContext.Provider
       value={screenKeyboardLayoutFor(props.client.host?.platform)}
     >
-      <SettingsShell {...props} />
+      <SettingsLanguageContext.Provider
+        value={props.client.host?.platform === "harmony" ? (props.language ?? "zh-CN") : "zh-CN"}
+      >
+        <SettingsShell {...props} />
+      </SettingsLanguageContext.Provider>
     </ScreenKeyboardLayoutContext.Provider>
   );
 }
 
 function SettingsShell(props: SettingsPageProps) {
   const { onReplayOnboarding } = props;
+  const text = useSettingsText();
   const model = useSettingsPageModel(props);
   const {
     client,
@@ -306,7 +312,7 @@ function SettingsShell(props: SettingsPageProps) {
                     <button
                       type="button"
                       className={settings.collapsedBackButton}
-                      aria-label="返回"
+                      aria-label={text("返回", "Back")}
                       onClick={goBack}
                     >
                       <FluentIcon name="arrow_left" size={22} />
@@ -340,7 +346,7 @@ function SettingsShell(props: SettingsPageProps) {
                     type="button"
                     className={settings.backLink}
                     // 名称指明返回目标，避免与侧栏出现两个同名的「反馈」按钮。
-                    aria-label={`返回${parentPage.title}`}
+                    aria-label={text(`返回${parentPage.title}`, `Back to ${parentPage.title}`)}
                     onClick={() => selectPage(parentPage.id)}
                   >
                     <span aria-hidden="true">‹ </span>

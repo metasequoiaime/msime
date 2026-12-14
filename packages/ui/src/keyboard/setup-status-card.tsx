@@ -1,4 +1,5 @@
-import { useLayoutEffect, useState } from "react";
+import { useContext, useLayoutEffect, useState } from "react";
+import { SettingsLanguageContext, useSettingsText } from "../settings/settings-language";
 import type { Preferences } from "../core/preferences-model";
 import type { ImeSetupClient, ImeSetupState, OobeClient, OobeState } from "../core/host-contracts";
 import { MsimeMark } from "../core/brand-logo";
@@ -155,13 +156,18 @@ function SetupCheck({
   actionLabel: string;
   onAction?: () => void;
 }) {
+  const text = useSettingsText();
   return (
     <div className="flex min-h-5 items-center gap-2.5 text-[14px]">
       <CheckBadge done={done} />
       <span className="min-w-0 flex-1">
         {label}
         <span className="sr-only">
-          {done === true ? "，已完成" : done === false ? "，未完成" : ""}
+          {done === true
+            ? text("，已完成", ", done")
+            : done === false
+              ? text("，未完成", ", pending")
+              : ""}
         </span>
       </span>
       {onAction && (
@@ -198,18 +204,20 @@ export function SetupStatusCard({
   const enabled = oobe ? oobe.systemEnabled : (state?.enabled ?? null);
   const current = oobe ? oobe.systemCurrent : (state?.current ?? null);
   const resources = oobe?.resourcesReady ?? null;
-  const scheme = touchKeyboardSchemeTitle(preferences);
+  const language = useContext(SettingsLanguageContext);
+  const text = useSettingsText();
+  const scheme = touchKeyboardSchemeTitle(preferences, language);
   const status =
     resources === false
-      ? "需要准备运行资源"
+      ? text("需要准备运行资源", "Resources need to be prepared")
       : enabled === true && current === true
-        ? "已启用"
+        ? text("已启用", "Enabled")
         : enabled === false || current === false
-          ? "尚未完成设置"
+          ? text("尚未完成设置", "Setup incomplete")
           : oobe
-            ? "请在系统设置中确认"
+            ? text("请在系统设置中确认", "Check system settings")
             : reporting
-              ? "检查中"
+              ? text("检查中", "Checking…")
               : null;
   // 检查待处理时提供对应步骤；宿主无法回答时始终提供。
   const offered = (done: boolean | null) =>
@@ -222,7 +230,7 @@ export function SetupStatusCard({
     <div
       className="flex flex-col gap-3.5 rounded-[20px] bg-[var(--p-group-bg)] p-4 [color:var(--p-text)]"
       role="group"
-      aria-label="水杉输入法状态"
+      aria-label={text("水杉输入法状态", "Metasequoia IME status")}
     >
       <div className="flex items-center gap-3">
         <span className="flex size-[52px] shrink-0 items-center justify-center" aria-hidden="true">
@@ -238,24 +246,24 @@ export function SetupStatusCard({
       <div className="flex flex-col gap-2">
         {actions?.oobe && (
           <SetupCheck
-            label="运行资源已准备"
+            label={text("运行资源已准备", "Resources ready")}
             done={resources}
-            actionLabel="立即准备"
+            actionLabel={text("立即准备", "Prepare")}
             onAction={
               resources === false && prepareResources ? () => run(prepareResources) : undefined
             }
           />
         )}
         <SetupCheck
-          label="已在系统中启用"
+          label={text("已在系统中启用", "Enabled in system settings")}
           done={enabled}
-          actionLabel="去开启"
+          actionLabel={text("去开启", "Enable")}
           onAction={offered(enabled) && enable ? () => run(enable) : undefined}
         />
         <SetupCheck
-          label="设为默认输入法"
+          label={text("设为默认输入法", "Default input method")}
           done={current}
-          actionLabel="设为默认"
+          actionLabel={text("设为默认", "Set as Default")}
           onAction={offered(current) && makeDefault ? () => run(makeDefault) : undefined}
         />
       </div>
@@ -265,7 +273,7 @@ export function SetupStatusCard({
         onClick={onTry}
       >
         <FluentIcon name="keyboard" size={16} />
-        试用键盘
+        {text("试用键盘", "Try Keyboard")}
       </button>
     </div>
   );
@@ -275,19 +283,23 @@ export function SetupStatusCard({
  * 鸿蒙 2in1 的设置警告，由外壳画在「输入」和「关于」顶部：一个橙色的 !，说明还缺什么以及修复它的那一步。两项检查都通过时不渲染，任一项未知时也不渲染，所以无法判断的宿主不会误报。
  */
 export function SetupWarningStrip({ actions }: { actions?: SetupActions }) {
+  const text = useSettingsText();
   const state = useImeSetupState(actions?.setup);
   const run = useHostAction();
   if (!state || state.enabled === null || state.current === null) return null;
   if (state.enabled && state.current) return null;
   const step = state.enabled
     ? {
-        text: "水杉输入法还不是默认输入法",
-        label: "设为默认",
+        text: text("水杉输入法还不是默认输入法", "Metasequoia IME is not the default input method"),
+        label: text("设为默认", "Set as Default"),
         action: actions?.showInputMethodPicker,
       }
     : {
-        text: "水杉输入法尚未在「系统 → 输入法」中添加",
-        label: "去添加",
+        text: text(
+          "水杉输入法尚未在「系统 → 输入法」中添加",
+          "Metasequoia IME is not enabled in system settings",
+        ),
+        label: text("去添加", "Enable"),
         action: actions?.openSystemKeyboardSettings,
       };
   const { action } = step;

@@ -1,3 +1,4 @@
+import { useSettingsText } from "./settings-language";
 import { isComposingKeyEvent } from "../core/ime-key-event";
 import { SearchGlyph } from "../core/search-glyph";
 import type { SettingsPageGroup } from "./settings-page-projections";
@@ -26,6 +27,7 @@ export function SettingsNavigationSearch({
   onSelectPage,
   resultNavigation,
 }: SettingsNavigationSearchProps) {
+  const text = useSettingsText();
   return (
     <>
       <SearchGlyph className={settings.searchGlyph} />
@@ -38,8 +40,8 @@ export function SettingsNavigationSearch({
             : undefined
         }
         className={settings.searchInput}
-        aria-label="搜索设置"
-        placeholder="搜索"
+        aria-label={text("搜索设置", "Search settings")}
+        placeholder={text("搜索", "Search")}
         value={value}
         onChange={(event) => onChange(event.target.value)}
         onKeyDown={(event) => {

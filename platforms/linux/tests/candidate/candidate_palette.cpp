@@ -1,5 +1,6 @@
 #include "../src/candidates/CandidateColors.h"
 #include "../src/candidates/CandidatePalette.h"
+#include "../src/candidates/EmptyCandidatePreedit.h"
 
 #include <algorithm>
 #include <cassert>
@@ -241,6 +242,28 @@ int main() {
   assert(candidate_theme_selection(Json{{"global_theme", "paper"}, {"candidate_layout", "horizontal"}}) ==
          candidate_theme_selection(Json{{"global_theme", "paper"}, {"candidate_layout", "vertical"}}));
   assert(candidate_theme_selection(Json(nullptr)) == candidate_theme_selection(Json::array({Json(1)})));
+
+  // 空页只显示正在输入的全拼，不沿用上一页，也不替用户打开已关闭的拼音行。
+  {
+    Json view{{"scheme", 0}, {"preedit", ""}};
+    const auto defaults = Json::object();
+    assert(host::empty_candidate_preedit(view, defaults).empty());
+    for (const std::string raw : {"u", "i", "v", "uuu"}) {
+      view["editing_text"] = raw;
+      assert(host::empty_candidate_preedit(view, defaults) == raw + "|");
+    }
+    view["caret_position"] = 1;
+    assert(host::empty_candidate_preedit(view, defaults) == "u|uu");
+    assert(host::empty_candidate_preedit(view, Json{{"candidate_preedit_style", "empty"}}).empty());
+    view["local_mode"] = "command";
+    assert(host::empty_candidate_preedit(view, defaults).empty());
+    view["local_mode"] = "none";
+    view["dedicated_english"] = true;
+    assert(host::empty_candidate_preedit(view, defaults).empty());
+    view["dedicated_english"] = false;
+    view["scheme"] = 4;
+    assert(host::empty_candidate_preedit(view, defaults).empty());
+  }
 
   // 显示的就是按键原文时按 caret_position（字节）放，preedit_caret 不参与。
   assert(msime::linux_host::candidate_preedit_with_caret("nihao", "nihao", 0, std::nullopt) ==

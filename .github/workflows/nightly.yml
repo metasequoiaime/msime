@@ -88,10 +88,14 @@ jobs:
 
   harmony:
     name: HarmonyOS nightly
+    # 官方每日构建只给 main 用发布 Profile 签名，分支上的构建不能换掉用户下载的已签名 HAP。
+    if: ${{ github.repository != 'metasequoiaime/msime' || github.ref == 'refs/heads/main' }}
     uses: ./.github/workflows/release-harmony.yml
     with:
       prerelease: true
       publish: false
+      sign: ${{ github.repository == 'metasequoiaime/msime' }}
+      appgallery: none
     secrets: inherit
 
   windows:
