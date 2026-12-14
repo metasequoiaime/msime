@@ -2844,10 +2844,9 @@ int wmain(int argc, wchar_t **argv) {
         }
       }
       const bool fullscreen = presentation != ForegroundPresentation::Windowed;
-      // The DLL's activation edges, not the mode view: a temporary focus
-      // suspension (Win+. for instance) empties the view without deactivating
-      // anything, and gating on the view made the toolbar blink away each time.
-      const bool ime_now_active = ime_active.load(std::memory_order_acquire);
+      // 临时失焦（如 Win+.）时模式快照会读空，但会话仍在。只有真正停用或断开后才收起工具栏和菜单。
+      const bool ime_now_active =
+          ime_active.load(std::memory_order_acquire) && server.mode_active();
       const bool show_toolbar = ShouldShowFloatingToolbar(
           toolbar_visible, fullscreen, ime_now_active);
       // 工具栏的弹出菜单开着时用户正在用它，不算空闲。

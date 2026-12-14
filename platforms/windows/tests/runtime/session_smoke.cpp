@@ -567,6 +567,12 @@ int main(int argc, char **argv) {
                   focused.view().at("editing_text").get<std::string>().empty(),
               "A late hide after ordinary input preserved the composition");
       packet.request_id = 6;
+      // 上一步已取消组字。先用同一个键重新开始，再测试方向键布防。
+      require(focused.key(first.pending, packet, ReplyPath::Composition) &&
+                  focused.confirm(first.pending, packet.request_id) &&
+                  !focused.view().at("editing_text").get<std::string>().empty(),
+              "Candidate hide fixture could not start another composition");
+      packet.request_id = 7;
       packet.keycode = 0x26;
       packet.wch = 0;
       packet.modifiers_down = 0;

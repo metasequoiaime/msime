@@ -26,6 +26,7 @@ HARNESS = r'''
 #include "CharacterWidthText.h"
 #include "HostPunctuationResult.h"
 #include "InputSchemeTraits.h"
+#include "SmartPunctuationForwardedKey.h"
 
 #define _In_
 using WCHAR = wchar_t;
@@ -42,6 +43,13 @@ constexpr HRESULT S_OK = 0, E_FAIL = -2, E_INVALIDARG = -3;
 constexpr int CP_UTF8 = 0, MB_ERR_INVALID_CHARS = 0, ERROR_BROKEN_PIPE = 109, TF_DEFAULT_SELECTION = 0;
 constexpr int TF_ANCHOR_START = 0, TF_ANCHOR_END = 1;
 constexpr UINT VK_DECIMAL = 0x6E, VK_OEM_PERIOD = 0xBE, VK_OEM_1 = 0xBA, VK_OEM_COMMA = 0xBC;
+enum : UINT {
+    VK_SHIFT = 0x10, VK_CONTROL, VK_MENU, VK_CAPITAL = 0x14, VK_LSHIFT = 0xa0, VK_RSHIFT, VK_LCONTROL,
+    VK_RCONTROL, VK_LMENU, VK_RMENU, VK_BACK = 8, VK_TAB, VK_RETURN = 13, VK_ESCAPE = 27,
+    VK_PRIOR = 33, VK_NEXT, VK_END, VK_HOME, VK_LEFT, VK_UP, VK_RIGHT, VK_DOWN, VK_INSERT = 45,
+    VK_DELETE, VK_LWIN = 91, VK_RWIN,
+};
+int GetAsyncKeyState(UINT) { return 0; }
 constexpr uint64_t FANY_IME_NO_REQUEST_ID = 0;
 bool SUCCEEDED(HRESULT hr) { return hr >= 0; }
 bool FAILED(HRESULT hr) { return hr < 0; }
@@ -55,6 +63,7 @@ WCHAR GetPairedPunctuationClosing(const std::wstring &) { return 0; }
 struct PerfTimer { double ElapsedMs() const { return 0; } };
 
 namespace Global {
+WCHAR LayoutCharacterOfForwardedKey(UINT code) { return code == L'A' ? L'a' : 0; }
 bool fullwidth = false;
 constexpr int MetasequoiaIMEGuidCompartmentDoubleSingleByte = 0;
 std::atomic<bool> SmartPunctuationEnabled{true};
@@ -259,6 +268,7 @@ public:
     void _ClearSmartPunctuationSpace();
     void _ClearSmartPunctuationRevert();
     void _InvalidateSmartPunctuationShadow();
+    void _UpdateSmartPunctuationShadow(UINT code, WCHAR wch, bool isEaten);
     void _NoteSmartPunctuationDocumentText(WCHAR wch);
 };
 
@@ -309,6 +319,34 @@ void expectSameAsNormal(const std::wstring &document, bool readable, bool shadow
 
 int main() {
     for (int i = 0; i < 0x5f; ++i) Global::FullWidthCharTable[i] = static_cast<WCHAR>(i == 0 ? 0x3000 : 0xFF00 + i);
+
+    // #12292：带屏障时英文直通也可能给出字符。字母后已经插入标点，切中文再按冒号应读到最新前文。
+    for (bool readable : {false, true}) {
+        for (WCHAR forwarded : {L',', L'.', L':'}) {
+            CMetasequoiaIME ime;
+            ime.readable = readable;
+            ime._UpdateSmartPunctuationShadow(L'A', 0, false);
+            ime.document = L"a";
+            const UINT code = forwarded == L',' ? VK_OEM_COMMA : forwarded == L'.' ? VK_OEM_PERIOD : VK_OEM_1;
+            ime._UpdateSmartPunctuationShadow(code, forwarded, false);
+            ime.document += forwarded;
+            ime._UpdateSmartPunctuationShadow(VK_SHIFT, 0, false);
+            ime._UpdateSmartPunctuationShadow(VK_OEM_1, L':', true);
+            normalPunctuation(ime, VK_OEM_1, L':');
+            check(ime.document == std::wstring(L"a") + forwarded + L"：", "转发标点后不能沿用更早的字母前文");
+        }
+    }
+    for (bool direct : {false, true}) {
+        CMetasequoiaIME ime;
+        Global::SmartPunctuationDirectLetterEnabled = direct;
+        ime._UpdateSmartPunctuationShadow(L'A', 0, false);
+        ime.document = L"a";
+        ime._UpdateSmartPunctuationShadow(VK_SHIFT, 0, false);
+        ime._UpdateSmartPunctuationShadow(VK_OEM_1, L':', true);
+        normalPunctuation(ime, VK_OEM_1, L':');
+        check(ime.document == (direct ? L"a:" : L"a："), "紧跟字母时按字母直出开关决议");
+    }
+    Global::SmartPunctuationDirectLetterEnabled = true;
 
     // 1. 问题本身：「1.」之后再按 `.`，前文是 `.` 不是数字，正常决议出「。」。修复前这里写进的是 `.`，得到「1..」。
     {
@@ -477,8 +515,6 @@ def harness_source() -> str:
                    '\nWCHAR CMetasequoiaIME::_GetPairedPunctuationClosingFor(')
     body += method(composition, 'void CMetasequoiaIME::_ResetSmartPunctuationHistory()', '\n}\n') + '\n}\n'
     body += method(composition, 'void CMetasequoiaIME::_InvalidateSmartPunctuationShadow()',
-                   '\nvoid CMetasequoiaIME::_UpdateSmartPunctuationShadow(')
-    body += method(composition, 'void CMetasequoiaIME::_NoteSmartPunctuationDocumentText(',
                    '\nvoid CMetasequoiaIME::_NoteKeyForSmartPunctuation(')
     body += method(composition, 'std::wstring CMetasequoiaIME::_ResolveSmartPunctuation(', separator)
     body += method(engine, 'BOOL CCompositionProcessorEngine::IsSmartAsciiPunctuationKey(',
