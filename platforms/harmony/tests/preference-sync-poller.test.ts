@@ -38,19 +38,34 @@ function manifest(fingerprint: string): MirrorManifest {
 console.log("Harmony preference sync poller");
 
 group("preference tokens ignore revision-only manifest changes", () => {
+  const initial = manifest("same");
+  const initialToken = SharedStateSyncPolicy.liveSettingsToken(initial, true);
   check(
-    SharedStateSyncPolicy.preferencesToken(manifest("same")) === "same",
-    "the preferences fingerprint is the poll token",
+    SharedStateSyncPolicy.liveSettingsToken(manifest("changed"), true) !== initialToken,
+    "a changed preference fingerprint triggers a poll",
   );
   check(
-    SharedStateSyncPolicy.preferencesToken({
-      ...manifest("same"),
-      entries: [{ name: "preferences", fingerprint: "same", changedMs: 2 }],
-    }) === "same",
+    SharedStateSyncPolicy.liveSettingsToken(
+      { ...initial, entries: [{ name: "preferences", fingerprint: "same", changedMs: 2 }] },
+      true,
+    ) === initialToken,
     "the changed timestamp alone does not trigger a session rebuild",
   );
+  const skinUpdate: MirrorManifest = {
+    ...initial,
+    entries: [...initial.entries, { name: "skins", fingerprint: "updated", changedMs: 3 }],
+  };
   check(
-    SharedStateSyncPolicy.preferencesToken(null) === "",
+    SharedStateSyncPolicy.liveSettingsToken(skinUpdate, true) !== initialToken,
+    "a replacement skin is observable with unchanged preferences on a computer",
+  );
+  check(
+    SharedStateSyncPolicy.liveSettingsToken(skinUpdate, false) ===
+      SharedStateSyncPolicy.liveSettingsToken(initial, false),
+    "mobile keyboards do not start importing on skin-only changes",
+  );
+  check(
+    SharedStateSyncPolicy.liveSettingsToken(null, true) === "",
     "an absent manifest has an empty token",
   );
 });
