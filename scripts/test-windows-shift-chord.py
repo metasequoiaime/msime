@@ -60,6 +60,8 @@ struct CMetasequoiaIME {
   static CMetasequoiaIME *_bareShiftHookOwner;
   HHOOK _bareShiftHook = reinterpret_cast<HHOOK>(1);
   BYTE _bareShiftDownMask = 0;
+  BYTE _tsfShiftDownMask = 0;
+  bool _tsfShiftOverlapped = false;
   bool _bareShiftArmed = false, _shiftHotkeyArmed = false, _ctrlHotkeyArmed = false;
   bool _bareShiftOverlapped = false;
   std::uint32_t _staleModifierMaskAfterFocusLoss = 0;
@@ -70,7 +72,7 @@ struct CMetasequoiaIME {
   struct { void interrupt() {} } _capsLockTap;
   static LRESULT CALLBACK _BareShiftKeyboardHookProc(int, WPARAM, LPARAM);
   void _TrackModifierHotkeyArming(WPARAM, LPARAM, bool);
-  bool _MatchModifierReleaseHotkey(WPARAM, GUID *);
+  bool _MatchModifierReleaseHotkey(WPARAM, LPARAM, GUID *);
 };
 CMetasequoiaIME *CMetasequoiaIME::_bareShiftHookOwner = nullptr;
 
@@ -104,14 +106,14 @@ bool release(CMetasequoiaIME &ime, UINT shift = VK_SHIFT) {
   physical[VK_SHIFT] = false;
   if (ime._bareShiftHook) hook(shift, true, shift == VK_RSHIFT);
   GUID action = 0;
-  return ime._MatchModifierReleaseHotkey(shift, &action);
+  return ime._MatchModifierReleaseHotkey(shift, edge(true, shift == VK_RSHIFT), &action);
 }
 int main() {
   CMetasequoiaIME ime;
   GUID action = 0;
   reset(ime); press(ime);
   require(release(ime) && posted == 1, "a bare Shift must keep both TSF and hook routes available");
-  require(!ime._MatchModifierReleaseHotkey(VK_SHIFT, &action), "a duplicate TSF release must not toggle twice");
+  require(!ime._MatchModifierReleaseHotkey(VK_SHIFT, edge(true), &action), "a duplicate TSF release must not toggle twice");
 
   for (UINT shift : {VK_LSHIFT, VK_RSHIFT}) {
     // 模拟媒体控制键的按下状态早已残留，Shift 的两条路径都没有收到其按下事件。
@@ -149,7 +151,7 @@ int main() {
   require(!release(ime), "a duplicate Shift notification must not rearm a chord");
 
   reset(ime); press(ime);
-  require(!ime._MatchModifierReleaseHotkey(VK_SHIFT, &action),
+  require(!ime._MatchModifierReleaseHotkey(VK_SHIFT, edge(true), &action),
           "a release callback while Shift is still physically held must not toggle");
   require(release(ime), "an early release callback must not consume the real bare release");
 
@@ -165,41 +167,71 @@ int main() {
   for (UINT shift : {VK_SHIFT, VK_LSHIFT, VK_RSHIFT}) {
     reset(ime); ime._bareShiftHook = nullptr;
     ime._TrackModifierHotkeyArming(shift, edge(false, shift == VK_RSHIFT), false);
-    require(ime._MatchModifierReleaseHotkey(shift, &action),
+    require(ime._MatchModifierReleaseHotkey(shift, edge(true, shift == VK_RSHIFT), &action),
             "#12098: a queued bare Shift must survive physical release before dispatch");
-    require(!ime._MatchModifierReleaseHotkey(shift, &action), "delayed release only toggles once");
+    require(!ime._MatchModifierReleaseHotkey(shift, edge(true, shift == VK_RSHIFT), &action), "delayed release only toggles once");
 
     reset(ime); ime._bareShiftHook = nullptr;
     ime._TrackModifierHotkeyArming(shift, edge(false, shift == VK_RSHIFT), false);
     ime._TrackModifierHotkeyArming('A', edge(false), false);
-    require(!ime._MatchModifierReleaseHotkey(shift, &action), "queued Shift+A remains a chord");
+    require(!ime._MatchModifierReleaseHotkey(shift, edge(true, shift == VK_RSHIFT), &action), "queued Shift+A remains a chord");
 
     for (UINT held : {VK_CONTROL, VK_MENU, VK_LWIN, UINT('A')}) {
       reset(ime); ime._bareShiftHook = nullptr; physical[held] = true;
       ime._TrackModifierHotkeyArming(shift, edge(false, shift == VK_RSHIFT), false);
       physical[held] = false;
-      require(!ime._MatchModifierReleaseHotkey(shift, &action), "held key still blocks queued Shift");
+      require(!ime._MatchModifierReleaseHotkey(shift, edge(true, shift == VK_RSHIFT), &action), "held key still blocks queued Shift");
     }
   }
 
   reset(ime); ime._bareShiftHook = nullptr; press(ime);
   require(release(ime) && posted == 0, "a bare tap must work when no hook is installed");
 
+  // 两侧 Shift 消息一起延迟交付时，第一侧松开还不能切换。
+  reset(ime); ime._bareShiftHook = nullptr;
+  ime._TrackModifierHotkeyArming(VK_LSHIFT, edge(false), false);
+  ime._TrackModifierHotkeyArming(VK_RSHIFT, edge(false, true), false);
+  require(!ime._MatchModifierReleaseHotkey(VK_LSHIFT, edge(true), &action),
+          "a delayed first release must wait for the other observed Shift");
+  require(!ime._MatchModifierReleaseHotkey(VK_LSHIFT, edge(true), &action),
+          "a repeated first release must not consume the other observed Shift");
+  require(ime._MatchModifierReleaseHotkey(VK_RSHIFT, edge(true, true), &action),
+          "a delayed final release keeps the overlap eligible for a language toggle");
+  require(ime._tsfShiftOverlapped, "overlapping Shift taps must not select a sided candidate");
+
+  ime._TrackModifierHotkeyArming(VK_SHIFT, edge(false, true), false);
+  require(ime._MatchModifierReleaseHotkey(VK_SHIFT, edge(true, true), &action) && !ime._tsfShiftOverlapped,
+          "the following right Shift tap still resolves as a single side");
+
+  reset(ime); ime._bareShiftHook = nullptr;
+  ime._TrackModifierHotkeyArming(VK_SHIFT, 1, false);
+  require(ime._MatchModifierReleaseHotkey(VK_RSHIFT, edge(true, true), &action),
+          "a side-specific release can complete a tap whose down reported no scan code");
+
+  reset(ime); ime._bareShiftHook = nullptr;
+  ime._TrackModifierHotkeyArming(VK_LSHIFT, edge(false), false);
+  ime._TrackModifierHotkeyArming(VK_RSHIFT, edge(false, true), false);
+  require(!ime._MatchModifierReleaseHotkey(VK_LSHIFT, edge(true), &action),
+          "the first Shift release must leave time to observe the chord");
+  ime._TrackModifierHotkeyArming('A', edge(false), false);
+  require(!ime._MatchModifierReleaseHotkey(VK_RSHIFT, edge(true, true), &action),
+          "a queued key between the two Shift releases cancels the toggle");
+
   reset(ime); physical[VK_SHIFT] = true;
   // 钩子虽然安装了，但这轮先从 TSF 进入，不能把未观察到按下误当作组合键已经取消。
   ime._TrackModifierHotkeyArming(VK_SHIFT, edge(false), false);
   physical[VK_SHIFT] = false;
-  require(ime._MatchModifierReleaseHotkey(VK_SHIFT, &action),
+  require(ime._MatchModifierReleaseHotkey(VK_SHIFT, edge(true), &action),
           "an installed hook without an observed down must not disable a TSF bare tap");
 
   reset(ime); press(ime);
   hook(VK_RSHIFT, false, true);
   ime._TrackModifierHotkeyArming(VK_RSHIFT, edge(false, true), false);
   hook(VK_LSHIFT, true);
-  require(!ime._MatchModifierReleaseHotkey(VK_LSHIFT, &action),
+  require(!ime._MatchModifierReleaseHotkey(VK_LSHIFT, edge(true), &action),
           "releasing one of two held Shift keys must not toggle");
   physical[VK_SHIFT] = false; hook(VK_RSHIFT, true, true);
-  require(ime._MatchModifierReleaseHotkey(VK_RSHIFT, &action) && posted == 1,
+  require(ime._MatchModifierReleaseHotkey(VK_RSHIFT, edge(true, true), &action) && posted == 1,
           "releasing the final Shift must keep a bare tap available once");
 
   reset(ime); press(ime);
@@ -209,19 +241,19 @@ int main() {
   reset(ime); press(ime);
   physical[VK_SHIFT] = false;
   ime._modifierHotkeyExpire = std::chrono::steady_clock::now() - std::chrono::milliseconds(1);
-  require(!ime._MatchModifierReleaseHotkey(VK_SHIFT, &action), "a long hold must not toggle");
+  require(!ime._MatchModifierReleaseHotkey(VK_SHIFT, edge(true), &action), "a long hold must not toggle");
   reset(ime); press(ime); FanyUtils::hotkeys.shift = false;
   require(!release(ime), "the Shift preference must still be respected");
   reset(ime); press(ime); FanyUtils::hotkeys.shift = false;
   FanyUtils::hotkeys.shift_select_candidates = true;
   require(release(ime), "selection is independent of the language-toggle switch");
   reset(ime); press(ime);
-  require(!ime._MatchModifierReleaseHotkey(VK_SHIFT, nullptr), "a null output must be rejected");
+  require(!ime._MatchModifierReleaseHotkey(VK_SHIFT, edge(true), nullptr), "a null output must be rejected");
 
   reset(ime); physical[VK_CONTROL] = true;
   ime._TrackModifierHotkeyArming(VK_CONTROL, edge(false), false);
   physical[VK_CONTROL] = false;
-  require(ime._MatchModifierReleaseHotkey(VK_CONTROL, &action) && action == 3,
+  require(ime._MatchModifierReleaseHotkey(VK_CONTROL, edge(true), &action) && action == 3,
           "the existing Ctrl toggle must keep working");
   std::cout << "Shift chords: cancellation, duplicate notifications, physical release, held media key and TSF-only taps passed\n";
 }
@@ -240,7 +272,7 @@ def main() -> int:
         return 0
     source = (ROOT / "platforms/windows/tsf/Key/KeyEventSink.cpp").read_text(encoding="utf-8")
     signatures = ["bool IsShiftVk(", "bool IsControlVk(", "bool IsAltVk(",
-                  "bool IsWinVk(", "std::uint32_t ModifierHotkeyBit(",
+                  "bool IsWinVk(", "BYTE ShiftHotkeySide(", "std::uint32_t ModifierHotkeyBit(",
                   "std::uint32_t CaptureModifierHotkeyPhysicalState(",
                   "bool IsOtherKeyboardKeyDown(",
                   "bool IsOnlyModifierPhysicallyDown(",

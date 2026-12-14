@@ -53,6 +53,7 @@ struct CMetasequoiaIME {
  static CMetasequoiaIME* _bareShiftHookOwner;
  void* _bareShiftHook=nullptr; void* _msgWndHandle=this;
  BYTE _bareShiftDownMask=0; bool _bareShiftArmed=false, _bareShiftOverlapped=false;
+ BYTE _tsfShiftDownMask=0; bool _tsfShiftOverlapped=false;
  UINT _bareShiftSequence=0; std::uint64_t _bareShiftFocusGeneration=0,
  _deferredKeyFocusGeneration=1; ULONGLONG _bareShiftExpireTick=0;
  bool _shiftHotkeyArmed=false, _ctrlHotkeyArmed=false;
@@ -61,7 +62,7 @@ struct CMetasequoiaIME {
  struct { void interrupt() {} } _capsLockTap;
  static LRESULT CALLBACK _BareShiftKeyboardHookProc(int,WPARAM,LPARAM);
  void _TrackModifierHotkeyArming(WPARAM,LPARAM,bool);
- bool _MatchModifierReleaseHotkey(WPARAM,GUID*);
+ bool _MatchModifierReleaseHotkey(WPARAM,LPARAM,GUID*);
 };
 CMetasequoiaIME* CMetasequoiaIME::_bareShiftHookOwner=nullptr;
 '''
@@ -96,12 +97,12 @@ int main() {
   }
   {
    Fixture f; f.press(); f.hook(letter); GUID guid=0;
-   check(!f.ime._MatchModifierReleaseHotkey(VK_SHIFT,&guid),
+   check(!f.ime._MatchModifierReleaseHotkey(VK_SHIFT,Fixture::flags(VK_SHIFT,true),&guid),
          "hook-only chord must cancel TSF Shift toggle");
   }
   {
    Fixture f; f.press(); f.tsf(letter); f.hook(letter); f.hook(VK_SHIFT,true); GUID guid=0;
-   check(posted==0 && !f.ime._MatchModifierReleaseHotkey(VK_SHIFT,&guid),
+   check(posted==0 && !f.ime._MatchModifierReleaseHotkey(VK_SHIFT,Fixture::flags(VK_SHIFT,true),&guid),
          "both observers keep chords from toggling");
   }
  }
@@ -113,14 +114,14 @@ int main() {
   }
   {
    Fixture f; f.tsf(shift); GUID guid=0;
-   check(f.ime._MatchModifierReleaseHotkey(shift,&guid),"bare Shift still matches TSF release");
-   check(!f.ime._MatchModifierReleaseHotkey(shift,&guid),"duplicate TSF release must not toggle");
+   check(f.ime._MatchModifierReleaseHotkey(shift,Fixture::flags(shift,true),&guid),"bare Shift still matches TSF release");
+   check(!f.ime._MatchModifierReleaseHotkey(shift,Fixture::flags(shift,true),&guid),"duplicate TSF release must not toggle");
   }
   {
    Fixture f; f.hook(shift); f.tsf(shift); f.tsf('A');
    f.ime._TrackModifierHotkeyArming(shift,Fixture::flags(shift)|0x40000000,false);
    f.hook(shift,true); GUID guid=0;
-   check(posted==0 && !f.ime._MatchModifierReleaseHotkey(shift,&guid),
+   check(posted==0 && !f.ime._MatchModifierReleaseHotkey(shift,Fixture::flags(shift,true),&guid),
          "Shift repeat cannot rearm a chord");
   }
  }

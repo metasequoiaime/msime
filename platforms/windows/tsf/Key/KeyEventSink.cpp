@@ -577,6 +577,12 @@ bool IsWinVk(UINT code)
     return code == VK_LWIN || code == VK_RWIN;
 }
 
+BYTE ShiftHotkeySide(UINT code, LPARAM flags)
+{
+    const UINT scanCode = (static_cast<UINT>(flags) >> 16) & 0x00ffu;
+    return code == VK_RSHIFT || (code == VK_SHIFT && scanCode == 0x36) ? 0x02 : 0x01;
+}
+
 std::uint32_t ModifierHotkeyBit(UINT code)
 {
     if (IsShiftVk(code))
@@ -752,6 +758,8 @@ void CMetasequoiaIME::_UninitBareShiftKeyboardHook()
 
     _bareShiftDownMask = 0;
     _bareShiftOverlapped = false;
+    _tsfShiftDownMask = 0;
+    _tsfShiftOverlapped = false;
     _bareShiftArmed = false;
     _bareShiftFocusGeneration = 0;
     _bareShiftExpireTick = 0;
@@ -771,7 +779,7 @@ LRESULT CALLBACK CMetasequoiaIME::_BareShiftKeyboardHookProc(int code, WPARAM wP
         if (isShift)
         {
             const UINT scanCode = (static_cast<UINT>(lParam) >> 16) & 0x00ffu;
-            const BYTE shiftBit = scanCode == 0x36 ? 0x02 : 0x01;
+            const BYTE shiftBit = ShiftHotkeySide(virtualKey, lParam);
             if (!isKeyUp)
             {
                 if (!wasDown)
@@ -870,6 +878,7 @@ void CMetasequoiaIME::_HandleHookedBareShiftRelease(UINT sequence, UINT virtualK
         _bareShiftHandledSequence = sequence;
         _shiftHotkeyArmed = false;
         _ctrlHotkeyArmed = false;
+        _tsfShiftDownMask = 0;
         Global::IsShiftKeyDownOnly = FALSE;
         Global::PureShiftKeyDown = FALSE;
         Global::PureShiftKeyUp = FALSE;
@@ -921,10 +930,21 @@ void CMetasequoiaIME::_TrackModifierHotkeyArming(WPARAM wParam, LPARAM lParam, b
     const auto now = std::chrono::steady_clock::now();
     // 首次按下消息已经证明按过 Shift，出队时实体键可能早已松开（#12098）。
     // 仍排除已按住的普通键和其他修饰键，也不能重新布防钩子已取消的组合键。
-    if (isShift && !IsOtherKeyboardKeyDown(_staleModifierMaskAfterFocusLoss) &&
-        (_bareShiftHook == nullptr || _bareShiftDownMask == 0 || _bareShiftArmed))
+    if (isShift)
     {
-        _shiftHotkeyArmed = true;
+        const BYTE side = ShiftHotkeySide(code, lParam);
+        const BYTE previous = _tsfShiftDownMask;
+        _tsfShiftDownMask |= side;
+        if (previous != 0)
+        {
+            _tsfShiftOverlapped |= (previous & ~side) != 0;
+            if (_shiftHotkeyArmed && IsOtherKeyboardKeyDown(_staleModifierMaskAfterFocusLoss))
+                _shiftHotkeyArmed = false;
+            return;
+        }
+        _tsfShiftOverlapped = false;
+        _shiftHotkeyArmed = !IsOtherKeyboardKeyDown(_staleModifierMaskAfterFocusLoss) &&
+            (_bareShiftHook == nullptr || _bareShiftDownMask == 0 || _bareShiftArmed);
         _ctrlHotkeyArmed = false;
         _modifierHotkeyExpire = now + kModifierHotkeyToggleLimit;
         return;
@@ -1054,7 +1074,7 @@ bool CMetasequoiaIME::_MatchCloudClipboardHotkey(WPARAM wParam)
     return !Global::CloudClipboardChordTypesCharacter(ctrl, alt, win, produced > 1 ? 1 : produced, character[0]);
 }
 
-bool CMetasequoiaIME::_MatchModifierReleaseHotkey(WPARAM wParam, _Out_ GUID *hotkeyGuid)
+bool CMetasequoiaIME::_MatchModifierReleaseHotkey(WPARAM wParam, LPARAM lParam, _Out_ GUID *hotkeyGuid)
 {
     if (hotkeyGuid == nullptr)
     {
@@ -1064,10 +1084,14 @@ bool CMetasequoiaIME::_MatchModifierReleaseHotkey(WPARAM wParam, _Out_ GUID *hot
     const UINT code = LOWORD(wParam);
     const auto now = std::chrono::steady_clock::now();
 
-    // 实体仍按住时不能靠宿主的松开回调切换，保留布防等待真实松开。
-    if (IsShiftVk(code) && (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0)
+    if (IsShiftVk(code))
     {
-        return false;
+        // 宿主迟交两侧 Shift 时，实体键可能都已松开，仍按已收到的两侧边沿等最后一次松开。
+        _tsfShiftDownMask = _tsfShiftOverlapped
+            ? static_cast<BYTE>(_tsfShiftDownMask & ~ShiftHotkeySide(code, lParam))
+            : BYTE{0};
+        if (_tsfShiftDownMask != 0 || (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0)
+            return false;
     }
 
     // 布防记录证明这次单按过；不依赖宿主可能陈旧的 GetKeyState。
@@ -1732,6 +1756,8 @@ STDAPI CMetasequoiaIME::OnSetFocus(BOOL fForeground)
     _bareShiftArmed = false;
     _bareShiftDownMask = 0;
     _bareShiftOverlapped = false;
+    _tsfShiftDownMask = 0;
+    _tsfShiftOverlapped = false;
     _backspaceHoldArmed = false;
 
     return S_OK;
@@ -4111,9 +4137,9 @@ STDAPI CMetasequoiaIME::OnTestKeyUp(ITfContext *pContext, WPARAM wParam, LPARAM 
         // 返回 FALSE 后 TSF 不再调用 OnKeyUp。在这里排入单按动作，
         // 松开事件仍交给应用。没有交来松开的宿主由钩子补上。
         GUID hotkeyGuid = {};
-        const bool toggled = _MatchModifierReleaseHotkey(wParam, &hotkeyGuid) &&
+        const bool toggled = _MatchModifierReleaseHotkey(wParam, lParam, &hotkeyGuid) &&
             _QueueBareShiftTap(pContext, LOWORD(wParam), (static_cast<UINT>(lParam) >> 16) & 0xff,
-                               !_bareShiftOverlapped);
+                               !_bareShiftOverlapped && !_tsfShiftOverlapped);
         if (toggled)
         {
             _MarkBareShiftHandled();
@@ -4144,7 +4170,7 @@ STDAPI CMetasequoiaIME::OnTestKeyUp(ITfContext *pContext, WPARAM wParam, LPARAM 
     // 把单按 Ctrl 排在先前按键之后，再判断是否有未完成的按键（#12282）。
     // 松开仍交给应用；匹配后已清除布防，两个入口连续调用也只切换一次。
     GUID hotkeyGuid = {};
-    if (_MatchModifierReleaseHotkey(wParam, &hotkeyGuid))
+    if (_MatchModifierReleaseHotkey(wParam, lParam, &hotkeyGuid))
     {
         BOOL hotkeyQueued = FALSE;
         (void)_QueueInputHotkey(pContext, hotkeyGuid, &hotkeyQueued);
@@ -4192,9 +4218,9 @@ STDAPI CMetasequoiaIME::OnKeyUp(ITfContext *pContext, WPARAM wParam, LPARAM lPar
     {
         // Defend against hosts that offer KeyUp without a preceding test.
         GUID hotkeyGuid = {};
-        const bool toggled = _MatchModifierReleaseHotkey(wParam, &hotkeyGuid) &&
+        const bool toggled = _MatchModifierReleaseHotkey(wParam, lParam, &hotkeyGuid) &&
             _QueueBareShiftTap(pContext, LOWORD(wParam), (static_cast<UINT>(lParam) >> 16) & 0xff,
-                               !_bareShiftOverlapped);
+                               !_bareShiftOverlapped && !_tsfShiftOverlapped);
         if (toggled)
         {
             _MarkBareShiftHandled();
@@ -4222,7 +4248,7 @@ STDAPI CMetasequoiaIME::OnKeyUp(ITfContext *pContext, WPARAM wParam, LPARAM lPar
     }
 
     GUID hotkeyGuid = {};
-    if (_MatchModifierReleaseHotkey(wParam, &hotkeyGuid))
+    if (_MatchModifierReleaseHotkey(wParam, lParam, &hotkeyGuid))
     {
         BOOL hotkeyQueued = FALSE;
         (void)_QueueInputHotkey(pContext, hotkeyGuid, &hotkeyQueued);
