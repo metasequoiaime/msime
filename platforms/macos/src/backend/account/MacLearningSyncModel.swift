@@ -13,16 +13,17 @@ final class MacLearningSyncModel: ObservableObject {
   @Published private(set) var needsRemoval = false
 
   private let userID: String
-  private let hostOptions: @MainActor () throws -> [String: Any]
+  private let hostOptions: @MainActor () async throws -> [String: Any]
   private let account: BackendRustAccount?
   private let deviceName: String
   private var binding: BackendRustLearningSync?
   private var pending: Task<Void, Never>?
   private var roundOptions: [String: Any]?
+  private var roundCancellation: Task<Void, Never>?
   private var visible = false
 
   init(userID: String, account: BackendRustAccount? = .shared,
-       hostOptions: @escaping @MainActor () throws -> [String: Any] = MacLocalDictionary.hostOptions,
+       hostOptions: @escaping @MainActor () async throws -> [String: Any] = MacLearningSyncRuntime.options,
        deviceName: String = MacCloudClipboardDriver.deviceName) {
     self.userID = userID
     self.account = account
@@ -42,9 +43,7 @@ final class MacLearningSyncModel: ObservableObject {
 
   func close() {
     visible = false
-    guard let binding, let roundOptions else { return }
-    pending?.cancel()
-    Task { try? await binding.cancel(roundOptions) }
+    cancelRound()
   }
 
   @discardableResult func refresh(automatic: Bool = false) -> Task<Void, Never>? {
@@ -94,11 +93,28 @@ final class MacLearningSyncModel: ObservableObject {
   }
 
   private func sync(_ binding: BackendRustLearningSync, options: [String: Any], automatic: Bool) async throws {
+    let current = try await hostOptions()
     guard visible else { return }
-    roundOptions = options
-    defer { roundOptions = nil }
-    let result = try await MacLocalDictionary.wakingInputSessions {
-      try await binding.sync(options, automatic: automatic)
+    guard MacLearningSyncRuntime.canContinue(options, current) else {
+      message = "请确认本机学习已开启，再刷新后同步。"
+      return
+    }
+    roundOptions = current
+    let monitor = Task {
+      while !Task.isCancelled {
+        do { try await Task.sleep(for: .seconds(1)) }
+        catch { return }
+        let current = try? await hostOptions()
+        guard !Task.isCancelled else { return }
+        if let current, MacLearningSyncRuntime.canContinue(options, current) { continue }
+        cancelRound()
+        message = "输入设置或词库已变化，本轮同步已取消。"
+        return
+      }
+    }
+    defer { monitor.cancel(); roundOptions = nil }
+    let result = try await MacLocalDictionary.wakingInputSessions(acrossProcesses: true) {
+      try await binding.sync(current, automatic: automatic)
     }
     schedule = result.status
     guard let round = result.round else {
@@ -117,6 +133,12 @@ final class MacLearningSyncModel: ObservableObject {
     }
   }
 
+  private func cancelRound() {
+    guard let binding, let roundOptions, roundCancellation == nil else { return }
+    pending?.cancel()
+    roundCancellation = Task { try? await binding.cancel(roundOptions) }
+  }
+
   @discardableResult private func perform(
     _ action: @escaping @MainActor (BackendRustLearningSync, [String: Any]) async throws -> Void
   ) -> Task<Void, Never>? {
@@ -131,7 +153,9 @@ final class MacLearningSyncModel: ObservableObject {
         if let binding, !current.matches(binding) { throw BackendRustClient.Failure(code: "account_unauthorized") }
         binding = current
         guard visible else { return }
-        try await action(current, try hostOptions())
+        let options = try await hostOptions()
+        guard visible else { return }
+        try await action(current, options)
       } catch is CancellationError {
       } catch {
         if needsRemoval {
@@ -142,6 +166,8 @@ final class MacLearningSyncModel: ObservableObject {
           message = error.localizedDescription
         }
       }
+      await roundCancellation?.value
+      roundCancellation = nil
     }
     pending = task
     return task

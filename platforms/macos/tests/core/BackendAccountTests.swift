@@ -724,7 +724,12 @@ private final class CloudPreferences: @unchecked Sendable {
   @MainActor static func rustLearningSyncModel() async throws {
     let login = ["user_id": "synthetic-user", "session_id": "00000000-0000-4000-8000-000000000001"]
     let release = DispatchSemaphore(value: 0)
-    let options = ["preferences_directory": "/synthetic-learning-state"]
+    let options: [String: Any] = [
+      "preferences_directory": "/synthetic-learning-state", "user_data": "/synthetic-user-data",
+      "resources": "/synthetic-resources", "cache": "/synthetic-cache",
+      "dictionaries": "/synthetic-generation-a", "preferences": ["learning": true],
+    ]
+    var currentOptions = options
     FakeRust.answer { call in
       let off = ["enabled": false, "upload_paused": false]
       let on = ["enabled": true, "upload_paused": false]
@@ -749,7 +754,7 @@ private final class CloudPreferences: @unchecked Sendable {
       try require(condition())
     }
     let model = MacLearningSyncModel(userID: "synthetic-user", account: FakeRust.account,
-                                     hostOptions: { options }, deviceName: "合成 Mac")
+                                     hostOptions: { currentOptions }, deviceName: "合成 Mac")
     let observation = Task { await model.observe() }
     defer { observation.cancel(); release.signal() }
     try await waitFor { model.schedule?.enabled == false && !model.busy }
@@ -766,11 +771,26 @@ private final class CloudPreferences: @unchecked Sendable {
     try await waitFor { model.schedule?.enabled == true && !model.busy }
     model.syncNow()
     try await waitFor { FakeRust.calls("learning_sync_scheduled").last?.action["automatic"] as? Bool == false }
-    model.close()
+    currentOptions["dictionaries"] = "/synthetic-generation-b"
     try await waitFor { !FakeRust.calls("learning_cancel_scheduled").isEmpty }
     release.signal()
     try await waitFor { !model.busy }
-    try require(FakeRust.calls("learning_cancel_scheduled").last?.action["options"] as? [String: String] == options)
+    let cancelledOptions = FakeRust.calls("learning_cancel_scheduled").last?.action["options"] as? [String: Any]
+    try require(cancelledOptions?["dictionaries"] as? String == "/synthetic-generation-a")
+    model.syncNow()
+    try await waitFor {
+      let activeOptions = FakeRust.calls("learning_sync_scheduled").last?.action["options"] as? [String: Any]
+      return activeOptions?["dictionaries"] as? String == "/synthetic-generation-b"
+    }
+    model.close()
+    try await waitFor { FakeRust.calls("learning_cancel_scheduled").count == 2 }
+    release.signal()
+    try await waitFor { !model.busy }
+    let closedOptions = FakeRust.calls("learning_cancel_scheduled").last?.action["options"] as? [String: Any]
+    try require(closedOptions?["dictionaries"] as? String == "/synthetic-generation-b")
+    var learningDisabled = options
+    learningDisabled["preferences"] = ["learning": false]
+    try require(!MacLearningSyncRuntime.canContinue(options, learningDisabled))
   }
 
   @MainActor static func main() async throws {
