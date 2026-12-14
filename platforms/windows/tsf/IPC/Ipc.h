@@ -47,6 +47,7 @@ bool SupportsTrilingualCycle();
 // Server 认得 OpenCloudClipboard 事件（协商到 FanyImeProtocol::CloudClipboardShortcut，#11677）。
 bool SupportsCloudClipboardShortcut();
 bool SupportsGroupedPanelKeys();
+bool SupportsShiftCandidateSelection();
 bool SupportsOrderedPreferences();
 bool SupportsGameHostCandidate();
 bool SupportsKeyboardCompositionCancel(_In_ const void *owner);

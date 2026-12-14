@@ -6,6 +6,7 @@
 #include "../../settings/win7/StatisticsData.h"
 #include "../../settings/win7/HelpcodeForm.h"
 #include "../../settings/InputSettingsModel.h"
+#include "../../settings/ShiftCandidateSettingsModel.h"
 #include "../../../../shared/contracts/msime_edition.h"
 
 #include <commctrl.h>
@@ -85,23 +86,25 @@ std::wstring caption(HWND window) {
   return value;
 }
 
+BOOL CALLBACK find_help_popup(HWND window, LPARAM data) {
+  auto& result = *reinterpret_cast<std::pair<HWND, HWND>*>(data);
+  wchar_t type[64]{};
+  GetClassNameW(window, type, 64);
+  TOOLINFOW tool{};
+  tool.cbSize = sizeof(tool);
+  tool.hwnd = result.first;
+  tool.uId = reinterpret_cast<UINT_PTR>(result.first);
+  if (lstrcmpiW(type, TOOLTIPS_CLASSW) == 0 &&
+      SendMessageW(window, TTM_GETTOOLINFOW, 0, reinterpret_cast<LPARAM>(&tool))) {
+    result.second = window;
+    return FALSE;
+  }
+  return TRUE;
+}
+
 HWND help_popup(HWND button) {
   std::pair<HWND, HWND> found{button, nullptr};
-  EnumThreadWindows(GetCurrentThreadId(), [](HWND window, LPARAM data) -> BOOL {
-    auto& result = *reinterpret_cast<std::pair<HWND, HWND>*>(data);
-    wchar_t type[64]{};
-    GetClassNameW(window, type, 64);
-    TOOLINFOW tool{};
-    tool.cbSize = sizeof(tool);
-    tool.hwnd = result.first;
-    tool.uId = reinterpret_cast<UINT_PTR>(result.first);
-    if (lstrcmpiW(type, TOOLTIPS_CLASSW) == 0 &&
-        SendMessageW(window, TTM_GETTOOLINFOW, 0, reinterpret_cast<LPARAM>(&tool))) {
-      result.second = window;
-      return FALSE;
-    }
-    return TRUE;
-  }, reinterpret_cast<LPARAM>(&found));
+  EnumThreadWindows(GetCurrentThreadId(), find_help_popup, reinterpret_cast<LPARAM>(&found));
   return found.second;
 }
 
@@ -578,10 +581,12 @@ int main() {
   select_page(3);
   select_tab(L"选词与翻页");
   const HWND word = GetDlgItem(body, word_character_keys);
+  const HWND second_third = GetDlgItem(body, second_third_candidate);
   const HWND brackets = GetDlgItem(body, navigation_brackets);
   const HWND backspace = GetDlgItem(body, backspace_reverts);
   const HWND escape_keeps = GetDlgItem(body, escape_keeps_selected_word);
-  assert(word && brackets && backspace && escape_keeps);
+  const HWND shift_candidate = GetDlgItem(body, shift_candidate_selection);
+  assert(word && second_third && brackets && backspace && escape_keeps && shift_candidate);
   assert((GetWindowLongPtrW(word, GWL_STYLE) & WS_VISIBLE) != 0);
   assert(store.load().snapshot->revision() == saved.snapshot->revision());
   auto selection_seed = store.save(*saved.snapshot, {{{"word_character", "enabled"}, false},
@@ -613,6 +618,16 @@ int main() {
   saved = store.load();
   assert(saved.snapshot->preferences().at("word_character").at("keys") == "minus_equal");
   assert(saved.snapshot->preferences().at("word_character").at("enabled") == true);
+  assert(SendMessageW(second_third, BM_GETCHECK, 0, 0) == BST_UNCHECKED);
+  SendMessageW(second_third, BM_CLICK, 0, 0);
+  pump_until([&] { return IsWindowEnabled(second_third) != FALSE; });
+  saved = store.load();
+  assert(saved.snapshot->preferences().at("second_third_candidate").at("enabled") == true);
+  assert(saved.snapshot->preferences().at("second_third_candidate").value("keys", "semicolon_quote") == "semicolon_quote");
+  SendMessageW(second_third, BM_CLICK, 0, 0);
+  pump_until([&] { return IsWindowEnabled(second_third) != FALSE; });
+  saved = store.load();
+  assert(saved.snapshot->preferences().value("second_third_candidate", Json::object()).value("enabled", false) == false);
   const bool previous_backspace = saved.snapshot->preferences().value("backspace_reverts_selection", true);
   SendMessageW(backspace, BM_CLICK, 0, 0);
   pump_until([&] { return IsWindowEnabled(backspace) != FALSE; });
@@ -624,6 +639,9 @@ int main() {
   const auto before_escape_help = store.load().snapshot->revision();
   // 气泡只能在可见窗口上显示；原有控件测试此前无需显示宿主。
   ShowWindow(host, SW_SHOWNOACTIVATE);
+  check_help(body, second_third_candidate_help, second_third,
+      L"开启后，组字时按 ; 选第二个候选、按 ' 选第三个候选；组字中的 ' 不再作为音节分隔符。");
+  check_help(body, shift_candidate_help, shift_candidate, msime::settings::shift_candidate::help);
   check_help(body, escape_keeps_selected_word_help, escape_keeps,
       L"造词时按 Esc 只清除还没选的拼音、保留已选的词，再按一次 Esc 整体取消。");
   assert(store.load().snapshot->revision() == before_escape_help);
@@ -645,6 +663,18 @@ int main() {
   pump_until([&] { return IsWindowEnabled(escape_keeps) != FALSE; });
   assert(!store.load().snapshot->preferences().contains("escape_keeps_selected_word"));
   assert(SendMessageW(escape_keeps, BM_GETCHECK, 0, 0) == BST_UNCHECKED);
+  assert(!store.load().snapshot->preferences().at("keybindings").contains("shift_tap_select_candidates"));
+  assert(SendMessageW(shift_candidate, BM_GETCHECK, 0, 0) == BST_UNCHECKED);
+  const bool previous_shift_switch = store.load().snapshot->preferences().at("keybindings").at("switch_language_shift");
+  SendMessageW(shift_candidate, BM_CLICK, 0, 0);
+  pump_until([&] { return IsWindowEnabled(shift_candidate) != FALSE; });
+  assert(store.load().snapshot->preferences().at("keybindings").at("shift_tap_select_candidates") == true);
+  assert(store.load().snapshot->preferences().at("keybindings").at("switch_language_shift") == previous_shift_switch);
+  assert(SendMessageW(shift_candidate, BM_GETCHECK, 0, 0) == BST_CHECKED);
+  SendMessageW(shift_candidate, BM_CLICK, 0, 0);
+  pump_until([&] { return IsWindowEnabled(shift_candidate) != FALSE; });
+  assert(!store.load().snapshot->preferences().at("keybindings").contains("shift_tap_select_candidates"));
+  assert(SendMessageW(shift_candidate, BM_GETCHECK, 0, 0) == BST_UNCHECKED);
   const HWND mouse = GetDlgItem(body, navigation_mouse_wheel);
   assert(mouse && SendMessageW(mouse, BM_GETCHECK, 0, 0) == BST_UNCHECKED);
   SendMessageW(mouse, BM_CLICK, 0, 0);
@@ -653,6 +683,14 @@ int main() {
   SendMessageW(mouse, BM_CLICK, 0, 0);
   pump_until([&] { return IsWindowEnabled(mouse) != FALSE; });
   assert(!store.load().snapshot->preferences().at("navigation").contains("mouse_wheel"));
+  const HWND move_candidate = GetDlgItem(body, navigation_tab_moves_candidate);
+  assert(move_candidate && SendMessageW(move_candidate, BM_GETCHECK, 0, 0) == BST_UNCHECKED);
+  SendMessageW(move_candidate, BM_CLICK, 0, 0);
+  pump_until([&] { return IsWindowEnabled(move_candidate) != FALSE; });
+  assert(store.load().snapshot->preferences().at("navigation").at("tab_moves_candidate") == true);
+  SendMessageW(move_candidate, BM_CLICK, 0, 0);
+  pump_until([&] { return IsWindowEnabled(move_candidate) != FALSE; });
+  assert(!store.load().snapshot->preferences().at("navigation").contains("tab_moves_candidate"));
   select_word(L"关闭");
   saved = store.load();
   assert(saved.snapshot->preferences().at("word_character").at("keys") == "minus_equal");
@@ -678,6 +716,7 @@ int main() {
   assert((GetWindowLongPtrW(GetDlgItem(body, traditional_output), GWL_STYLE) & WS_VISIBLE) != 0);
   assert(store.load().snapshot->revision() == saved.snapshot->revision());
   const auto before_output = saved.snapshot->preferences();
+  assert(!before_output.contains("traditional_chinese_variant"));
   const bool old_traditional = before_output.at("traditional_chinese_output").get<bool>();
   select_value(traditional_output, old_traditional ? 0 : 1);
   saved = store.load();
@@ -685,6 +724,27 @@ int main() {
   assert(saved.snapshot->preferences().value("traditional_chinese_variant", "s2t") ==
       before_output.value("traditional_chinese_variant", "s2t"));
   assert(caption(GetDlgItem(body, output_description)).find(old_traditional ? L"简体" : L"繁体") != std::wstring::npos);
+  const HWND variant = GetDlgItem(body, traditional_variant);
+  assert(variant);
+  if (old_traditional) select_value(traditional_output, 1);
+  assert((GetWindowLongPtrW(variant, GWL_STYLE) & WS_VISIBLE) != 0);
+  RECT description_bounds{}, spacing_bounds{};
+  assert(GetWindowRect(GetDlgItem(body, output_description), &description_bounds));
+  assert(GetWindowRect(GetDlgItem(body, chinese_english_spacing), &spacing_bounds));
+  assert(description_bounds.bottom <= spacing_bounds.top);
+  assert(SendMessageW(variant, CB_GETCURSEL, 0, 0) == 0);
+  select_value(traditional_variant, 1);
+  assert(store.load().snapshot->preferences().at("traditional_chinese_variant") == "s2tw");
+  select_value(traditional_variant, 2);
+  assert(store.load().snapshot->preferences().at("traditional_chinese_variant") == "s2twp");
+  select_value(traditional_output, 0);
+  assert((GetWindowLongPtrW(variant, GWL_STYLE) & WS_VISIBLE) == 0);
+  assert(store.load().snapshot->preferences().at("traditional_chinese_variant") == "s2twp");
+  select_value(traditional_output, 1);
+  assert(SendMessageW(variant, CB_GETCURSEL, 0, 0) == 2);
+  select_value(traditional_variant, 0);
+  assert(!store.load().snapshot->preferences().contains("traditional_chinese_variant"));
+  if (old_traditional) select_value(traditional_output, 0);
   const bool old_spacing = saved.snapshot->preferences().value("chinese_english_spacing", false);
   click(chinese_english_spacing);
   assert(store.load().snapshot->preferences().value("chinese_english_spacing", false) != old_spacing);
@@ -1583,6 +1643,15 @@ int main() {
   select_value(appearance_layout, 0);
   assert(store.load().snapshot->preferences().at("candidate_layout") == "horizontal");
   assert(selected_number(appearance_scale) == 173);
+  // 纠错标注默认缺键按「完整标注」显示；首次切到仅星号或关闭必须允许写入，切回完整标注后恢复缺键。
+  assert(!store.load().snapshot->preferences().contains("candidate_correction_display"));
+  assert(SendMessageW(GetDlgItem(body, appearance_correction_display), CB_GETCURSEL, 0, 0) == 0);
+  select_value(appearance_correction_display, 1);
+  assert(store.load().snapshot->preferences().at("candidate_correction_display") == "marker");
+  select_value(appearance_correction_display, 2);
+  assert(store.load().snapshot->preferences().at("candidate_correction_display") == "hidden");
+  select_value(appearance_correction_display, 0);
+  assert(!store.load().snapshot->preferences().contains("candidate_correction_display"));
   select_value(appearance_radius, 0);
   assert(!store.load().snapshot->preferences().contains("candidate_corner_radius"));
   select_value(appearance_radius, 9);

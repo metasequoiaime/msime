@@ -76,13 +76,34 @@ impl QuanpinScheme {
 
     /// 将全拼请求写入已有存储，避免逐键刷新重复分配按键和切分字符串。
     pub fn build_request_into(&self, request: &mut QueryRequest) {
-        Self::build_request_from_raw_into(&self.raw, &self.raw, request);
+        self.build_request_into_with_mode(request, CutMode::Correction);
+    }
+
+    /// 按指定切分模式写入全拼请求；关闭全部纠错时直接使用字面切分，避免先按纠错别名切分再重切。
+    pub fn build_request_into_with_mode(&self, request: &mut QueryRequest, mode: CutMode) {
+        Self::build_request_from_raw_into_with_mode(&self.raw, &self.raw, mode, request);
     }
 
     /// 从原文直接写入查询请求，光标前缀查询不必创建临时方案。
+    #[cfg(test)]
     pub fn build_request_from_raw_into(
         raw: &str,
         raw_with_cases: &str,
+        request: &mut QueryRequest,
+    ) {
+        Self::build_request_from_raw_into_with_mode(
+            raw,
+            raw_with_cases,
+            CutMode::Correction,
+            request,
+        );
+    }
+
+    /// 从原文直接按指定切分模式写入查询请求。
+    pub fn build_request_from_raw_into_with_mode(
+        raw: &str,
+        raw_with_cases: &str,
+        mode: CutMode,
         request: &mut QueryRequest,
     ) {
         request.scheme = SchemeType::Quanpin;
@@ -123,7 +144,7 @@ impl QuanpinScheme {
         );
         request.raw_input_with_cases.clear();
         request.raw_input_with_cases.push_str(pinyin_with_cases);
-        Self::apply_segmentation(request, CutMode::Correction);
+        Self::apply_segmentation(request, mode);
     }
 
     /// The raw letters, case kept.

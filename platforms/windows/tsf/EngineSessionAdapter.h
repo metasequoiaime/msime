@@ -68,7 +68,7 @@ public:
     return key_typing_source_.source(scheme, dedicated, chinese);
   }
   bool character(uint8_t, bool, std::string *, std::string *);
-  bool panel_character(uint8_t, bool, bool, std::string *, std::string *);
+  bool panel_character(uint8_t, bool, bool, std::string *, std::string *, uint32_t keycode = 0);
   bool command(uint32_t, std::string *, std::string *);
   bool select(uint64_t, std::size_t, std::string *, std::string *);
   bool select_edge(uint64_t, std::size_t, uint8_t, std::string *, std::string *);

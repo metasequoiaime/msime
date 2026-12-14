@@ -12,6 +12,7 @@ use crate::pinyin::autocorrect::{
     autocorrect_cut_detail, looks_like_syllable_with_jianpin_tail, AutocorrectCutSegment,
 };
 use crate::pinyin::segment::is_complete_pinyin_input;
+use crate::pinyin::syllables::{is_intact, is_prefix};
 use crate::shuangpin::query::{
     detect_active_double_helpcode_length, effective_input_length, is_complete_input,
     raw_length_for_effective_prefix, remove_manual_delimiters, standalone_direct_helpcode,
@@ -225,9 +226,21 @@ pub(super) fn build_quanpin_autocorrect_display<'a>(request: &'a QueryRequest) -
         request.enable_quanpin_autocorrect_neighbor,
     );
     let letters_rewritten = !folded_letters_equal(base, cased);
-    // 完整拼音保留已有切分，尾部隔音符不参与完整性判定，避免被纠错重新切开。
+    // 完整拼音或仅末音节尚未打完时，沿用已有的字面切分，避免显示用的纠错搜索重划音节。
     if !letters_rewritten
-        && (types == 0 || is_complete_pinyin_input(request.raw_input.trim_end_matches('\'')))
+        && (types == 0
+            || is_complete_pinyin_input(request.raw_input.trim_end_matches('\''))
+            || base
+                .trim_end_matches('\'')
+                .rsplit_once('\'')
+                .is_some_and(|(prefix, tail)| {
+                    is_prefix(tail)
+                        && prefix.split('\'').all(is_intact)
+                        && base
+                            .split('\'')
+                            .flat_map(str::bytes)
+                            .eq(cased.split('\'').flat_map(str::bytes))
+                }))
     {
         return Cow::Borrowed(base);
     }
@@ -979,6 +992,19 @@ mod tests {
         // With both switches off the scheme's greedy separators stay, but an alias rewrite is still undone.
         assert_eq!(display("shabg", false, false), "sha'b'g");
         assert_eq!(display("sahng", false, false), "sahng");
+    }
+
+    #[test]
+    fn legal_quanpin_preedit_keeps_syllables_with_an_unfinished_tail() {
+        for (typed, shown) in [
+            ("nengbe", "neng'be"),
+            ("yongsougo", "yong'sou'go"),
+            ("yong'sou'go", "yong'sou'go"),
+            ("nenggoube", "neng'gou'be"),
+            ("wozaishiyongsougo", "wo'zai'shi'yong'sou'go"),
+        ] {
+            assert_eq!(display(typed, true, true), shown, "{typed}");
+        }
     }
 
     #[test]

@@ -527,6 +527,7 @@ CMetasequoiaIME::CMetasequoiaIME()
     _deferredProjectedUrlMode = false;
     _deferredProjectedPhraseActive = false;
     _deferredProjectedKoreanHanjaListOpen = false;
+    _deferredProjectedOrdinaryComposition = true;
     _deferredKeyFocusGeneration = 1;
     _deferredKeyDrainPosted = false;
     _serverUnavailableFallbackActive = false;
@@ -2795,7 +2796,7 @@ LRESULT CALLBACK CMetasequoiaIME_WindowProc(HWND hWnd, UINT message, WPARAM wPar
         break;
     }
     case WM_BareShiftRelease:
-        pIME->_HandleHookedBareShiftRelease(static_cast<UINT>(wParam));
+        pIME->_HandleHookedBareShiftRelease(static_cast<UINT>(wParam), LOWORD(lParam), HIWORD(lParam));
         return 0;
 
     case WM_CheckGlobalCompartment: {

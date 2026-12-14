@@ -1,5 +1,6 @@
 #include "ServerSession.h"
 #include "../../../common/HostApiString.h"
+#include "../../../common/ChineseTextConversion.h"
 #include "CandidateCompletionPolicy.h"
 #include "EditPolicy.h"
 #include "InputSchemeTraits.h"
@@ -43,6 +44,11 @@ bool translation_preferences_changed(const nlohmann::json &before,
 }
 
 // 视图里高亮的那一行；没有候选时为空。
+uint32_t preference_variant(const nlohmann::json &preferences) {
+  const auto value = preferences.value("traditional_chinese_variant", nlohmann::json("s2t"));
+  return value.is_string() ? msime::host_api::traditional_variant_code(value.get<std::string>()) : 0;
+}
+
 std::optional<HighlightedSeat> highlighted_seat(const nlohmann::json &view) {
   for (const auto &candidate : view.at("candidates"))
     if (candidate.at("highlighted").get<bool>())
@@ -75,8 +81,9 @@ ServerSession::ServerSession(uint64_t client_id, const std::string &options)
     throw std::invalid_argument("Invalid Windows session configuration");
   const auto document = nlohmann::json::parse(options);
   preferences_ = document.value("preferences", nlohmann::json::object());
-  traditional_output_ = document.value("preferences", nlohmann::json::object())
-                            .value("traditional_chinese_output", false);
+  const auto preferences = document.value("preferences", nlohmann::json::object());
+  traditional_output_ = preferences.value("traditional_chinese_output", false);
+  traditional_variant_ = preference_variant(preferences);
   const auto prepared = phrase_preedit_options(options);
   auto created = response(msime_client_create(
       reinterpret_cast<const uint8_t *>(prepared.data()), prepared.size()));
@@ -259,6 +266,7 @@ KeyResult ServerSession::key(const FanyImeNamedpipeData &packet,
   // 韩文和注音只在列表打开时有候选，这时数字从中选择；越南文和藏文没有候选。其他情况下数字是文字，引擎作为字符收到时要么拼写它，要么让它结束组字。
   const bool selection_digit =
       digit_key >= '1' && digit_key <= '9' &&
+      !(modifiers == 0 && numpad_digit_commits_raw(current, packet.keycode, packet.wch)) &&
       !(current.is_object() &&
         scheme::AlwaysInlinePreedit(static_cast<int>(current.value("scheme", 0u))) &&
         current.at("candidates").empty());
@@ -290,7 +298,8 @@ KeyResult ServerSession::key(const FanyImeNamedpipeData &packet,
   } else if (action.kind == KeyKind::Character) {
     const bool grouped = (packet.modifiers_down & PipeMetadata::GroupedPanelKey) != 0;
     if (grouped && modifiers != 0) throw std::invalid_argument("Modified grouped panel key");
-    result = panel_character(session_, current, static_cast<uint8_t>(action.value), action.shift, grouped);
+    result = panel_character(session_, current, static_cast<uint8_t>(action.value), action.shift, grouped,
+                             modifiers == 0 ? packet.keycode : 0);
   } else {
     if ((action.value == MSIME_BACKSPACE_SEGMENT || action.value == MSIME_MOVE_LEFT_SEGMENT ||
          action.value == MSIME_MOVE_RIGHT_SEGMENT) && current.at("editing_text").get<std::string>().empty() &&
@@ -634,6 +643,7 @@ nlohmann::json ServerSession::update_preferences(uint64_t epoch,
     clear_online(1);
   traditional_output_ = next_preferences.value(
       "traditional_chinese_output", false);
+  traditional_variant_ = preference_variant(next_preferences);
   if (translation_changed && result.contains("view") &&
       result.at("view").is_object() &&
       result.at("view").at("generation").is_number_unsigned()) {

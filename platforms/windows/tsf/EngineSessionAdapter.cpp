@@ -64,11 +64,11 @@ bool EngineSessionAdapter::character(uint8_t value, bool shift, std::string *out
   return response(msime_client_character(session_, value, shift), out, error);
 }
 bool EngineSessionAdapter::panel_character(uint8_t value, bool shift, bool grouped,
-                                            std::string *out, std::string *error) {
+                                            std::string *out, std::string *error, uint32_t keycode) {
   if (!session_) return false;
   try {
     const auto current = msime::windows::panel_response(msime_client_view(session_));
-    const auto result = msime::windows::panel_character(session_, current, value, shift, grouped);
+    const auto result = msime::windows::panel_character(session_, current, value, shift, grouped, keycode);
     observe_key_typing_source(key_typing_source_, result);
     if (out) *out = json{{"ok", true}, {"value", result}}.dump();
     return true;

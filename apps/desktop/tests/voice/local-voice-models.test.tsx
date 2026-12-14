@@ -20,6 +20,7 @@ import {
   type LocalVoiceModel,
   type LocalVoiceModelClient,
   type LocalVoiceModelProgress,
+  type SettingsLanguage,
   type Snapshot,
 } from "@msime/ui";
 
@@ -591,6 +592,62 @@ const snapshot: Snapshot = {
     },
   },
 };
+
+test("鸿蒙本地语音模型随设置语言显示，进行中的下载继续使用原模型标识", async () => {
+  const fake = fakeClient([streaming, sense, nano]);
+  fake.client.import = vi.fn(async () => null);
+  const save = vi.fn(async (_revision: number, preferences: Snapshot["preferences"]) => ({
+    ...snapshot,
+    revision: snapshot.revision + 1,
+    preferences,
+  }));
+  const client = {
+    load: vi.fn(async () => snapshot),
+    save,
+    host: testHost({ platform: "harmony", mobile_settings: true }),
+    localVoiceModels: fake.client,
+  };
+  const settings = (language: SettingsLanguage) => (
+    <SettingsPage client={client} initialPage="voice" language={language} />
+  );
+  const view = render(settings("en"));
+  fireEvent.click(await screen.findByRole("button", { name: "Service settings" }));
+  const service = screen.getByRole("dialog", { name: "Service settings" });
+  const modelGroup = within(service).getByRole("group", { name: "On-device speech models" });
+  const card = within(
+    await within(modelGroup).findByRole("listitem", {
+      name: "Chinese–English streaming",
+    }),
+  );
+  expect(card.getByText(/Languages: Chinese, English/)).toBeTruthy();
+  expect(card.getByRole("button", { name: "Import from files" })).toBeTruthy();
+  expect(within(modelGroup).queryByRole("listitem", { name: "High accuracy" })).toBeNull();
+  fireEvent.click(within(service).getByText("More options"));
+  expect(within(service).getByLabelText("Model download mirror")).toBeTruthy();
+  expect(within(service).getByLabelText("On-device model directory")).toBeTruthy();
+
+  fireEvent.click(card.getByRole("button", { name: "Download (134 MB)" }));
+  expect(fake.client.install).toHaveBeenCalledExactlyOnceWith(streaming.id);
+  fake.emit({ id: streaming.id, stage: "verify", downloaded: 50, total: 100 });
+  expect(card.getByText("Verifying 50%")).toBeTruthy();
+
+  view.rerender(settings("zh-CN"));
+  const chineseService = screen.getByRole("dialog", { name: "服务配置" });
+  expect(within(chineseService).getByText("校验中 50%")).toBeTruthy();
+  expect(within(chineseService).getByText("更多选项").closest("details")?.open).toBe(true);
+  expect(fake.client.list).toHaveBeenCalledTimes(1);
+  expect(client.load).toHaveBeenCalledTimes(1);
+  expect(save).not.toHaveBeenCalled();
+
+  await fake.finish(streaming.path);
+  expect(screen.getByText("「中英流式」已下载。")).toBeTruthy();
+  view.rerender(settings("en"));
+  expect(screen.getByText("Chinese–English streaming downloaded.")).toBeTruthy();
+  saveSettingsNow();
+  await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+  expect(save.mock.calls[0][1].voice_input?.asr_model_path).toBe(streaming.path);
+  expect(save.mock.calls[0][1].voice_input?.language).toBe("zh-CN");
+});
 
 // 语音页把本地模型放进「识别服务配置」组：模型列表在组里，下载镜像和手动目录收在默认关闭的「更多选项」里。
 test("the voice page keeps the local models in the service group with the mirror folded away", async () => {
