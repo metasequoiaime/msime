@@ -4454,7 +4454,8 @@ int main(int argc, char **argv) {
                 ic.inputPanel().clientPreedit().toString() == "ni",
             "composition before voice input");
     const auto committedBeforeVoice = ic.committed;
-    auto voiceProvider = std::async(std::launch::async, [voiceServer] {
+    std::atomic<bool> releaseVoiceResult{false};
+    auto voiceProvider = std::async(std::launch::async, [voiceServer, &releaseVoiceResult] {
       pollfd ready{voiceServer, POLLIN, 0};
       if (poll(&ready, 1, kProviderAcceptMs) <= 0) { close(voiceServer); return false; }
       const int client = accept(voiceServer, nullptr, nullptr);
@@ -4466,6 +4467,13 @@ int main(int argc, char **argv) {
         generation = Json::parse(request, request + std::max<ssize_t>(count, 0))
                          .at("query").at("generation").get<uint64_t>();
       } catch (...) {}
+      const auto recording = Json{{"ok", true}, {"type", "status"}, {"generation", generation},
+                                  {"phase", "recording"}}.dump() + "\n";
+      const bool recordingSent = send(client, recording.data(), recording.size(), MSG_NOSIGNAL) ==
+                                 static_cast<ssize_t>(recording.size());
+      const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(3);
+      while (!releaseVoiceResult.load() && std::chrono::steady_clock::now() < deadline)
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
       const auto partial = Json{{"ok", true}, {"type", "partial"}, {"generation", generation},
                                 {"text", "语音中"}}.dump() + "\n";
       const auto status = Json{{"ok", true}, {"type", "status"}, {"generation", generation},
@@ -4485,14 +4493,23 @@ int main(int argc, char **argv) {
       const bool finalSent = send(client, final.data(), final.size(), MSG_NOSIGNAL) ==
                              static_cast<ssize_t>(final.size());
       close(client); close(voiceServer);
-      return valid && partialSent && statusSent && levelSent && finalSent;
+      return valid && recordingSent && partialSent && statusSent && levelSent && finalSent;
     });
     fcitx::KeyEvent voiceHotkey(&ic,
         fcitx::Key(FcitxKey_F9, fcitx::KeyStates{fcitx::KeyState::Ctrl}));
     engine.keyEvent(entry, voiceHotkey);
     require(voiceHotkey.accepted(), "Ctrl+F9 starts voice input");
-    require(!state->wave_overlay_.actions_visible() && state->wave_overlay_.listening,
-            "voice start shows the bare wave; the round actions wait for a Space lock or recognition");
+    require(!state->wave_overlay_visible_ && !state->wave_overlay_.listening &&
+                ic.inputPanel().auxUp().toString().find("正在录音") == std::string::npos,
+            "Fcitx5 在采集就绪前显示了录音状态");
+    const auto recordingDeadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+    while (!state->wave_overlay_.listening && std::chrono::steady_clock::now() < recordingDeadline) {
+      state->refreshVoice();
+      std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    require(state->wave_overlay_.listening && !state->wave_overlay_.actions_visible(),
+            "Fcitx5 在采集就绪后没有显示普通录音的波形");
+    releaseVoiceResult = true;
     bool observedVoicePartial = false;
     bool observedVoicePreedit = false;
     const auto voiceDeadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);

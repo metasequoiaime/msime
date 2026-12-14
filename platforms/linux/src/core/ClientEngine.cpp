@@ -73,6 +73,7 @@
 #include "../candidates/ReadAloud.h"
 #include "../candidates/CandidateLocalModeLabels.h"
 #include "../candidates/CandidatePanelStatus.h"
+#include "../candidates/GnomeLookupPage.h"
 #include "../candidates/CandidateScriptAnnotation.h"
 #include "../candidates/CandidateRowText.h"
 #include "../candidates/CandidatePronunciation.h"
@@ -360,6 +361,7 @@ struct State {
   // asynchronous Engine refresh cannot make that index resolve against a
   // different page.
   Json rendered_candidates = Json::array();
+  msime::linux_host::GnomeLookupPage rendered_lookup;
   // Ctrl+Enter can expose multiple senses as a short-lived Linux-native
   // candidate page. Keep the Engine view immutable while that page is shown.
   bool translation_candidates_active = false;
@@ -3462,7 +3464,7 @@ void publish_mode(IBusEngine *engine, bool registration) {
   const auto global_theme = msime::linux_host::current_theme_choice(
       theme_preferences, themes, msime::linux_host::candidate_dark_theme(theme_preferences, system_dark));
   auto property = input_mode_property(engine);
-  const auto voice_label = s.voice_active
+  const auto voice_label = s.voice_active && !s.voice_phase.empty()
       ? (s.voice_space_locked && !s.voice_stopping
              ? std::string("录音已锁定") : s.voice_phase)
       : std::string(msime::linux_host::menu_label::kVoice);
@@ -4460,9 +4462,9 @@ void render(IBusEngine *engine, const Json &view) {
     s.rendered_view = nullptr;
     publish_candidate_properties(engine);
     s.wave_overlay.status = s.voice_phase;
-    s.wave_overlay.locked = s.voice_space_locked && !s.voice_stopping;
-    s.wave_overlay.listening = !s.voice_stopping;
-    if (s.wave_overlay_dismissed)
+    s.wave_overlay.listening = !s.voice_phase.empty() && !s.voice_stopping;
+    s.wave_overlay.locked = s.voice_space_locked && s.wave_overlay.listening;
+    if (s.wave_overlay_dismissed || s.voice_phase.empty())
       hide_wave_overlay(engine);
     else
       present_wave_overlay(engine);
@@ -4575,6 +4577,12 @@ void render(IBusEngine *engine, const Json &view) {
   auto table = ibus_lookup_table_new(static_cast<guint>(candidates.size()), 0,
                                      TRUE, FALSE);
   ibus_lookup_table_set_orientation(table, state(engine).candidate_orientation);
+  const auto lookup = msime::linux_host::GnomeLookupPage::for_panel(
+      candidate_panel_is_gnome_shell(), state(engine).show_candidate_page_number,
+      view.value("page", size_t{0}), view.value("page_count", size_t{0}), candidates.size());
+  for (size_t i = 0; i < lookup.prefix; ++i)
+    ibus_lookup_table_append_candidate(table, ibus_text_new_from_static_string(""));
+  size_t cursor = 0;
   const auto caret_edit = msime::linux_host::caret_edit_suffix(view);
   for (size_t index = 0; index < candidates.size(); ++index) {
     const auto &candidate = candidates.at(index);
@@ -4703,13 +4711,16 @@ void render(IBusEngine *engine, const Json &view) {
       ibus_text_append_attribute(label_text, IBUS_ATTR_TYPE_BACKGROUND,
                                  *row_background, 0, G_MAXUINT);
     ibus_lookup_table_append_label(table, label_text);
-    if (highlighted)
-      ibus_lookup_table_set_cursor_pos(table, static_cast<guint>(index));
+    if (highlighted) cursor = index;
   }
+  if (lookup.has_next)
+    ibus_lookup_table_append_candidate(table, ibus_text_new_from_static_string(""));
+  ibus_lookup_table_set_cursor_pos(table, static_cast<guint>(lookup.prefix + cursor));
   ibus_engine_update_lookup_table(engine, table, TRUE);
   auto &s = state(engine);
   s.rendered_view = view;
   s.rendered_candidates = candidates;
+  s.rendered_lookup = lookup;
   s.rendered_scheme = view.value("scheme", 255);
   s.rendered_session = s.session;
   schedule_candidate_properties(engine);
@@ -5067,10 +5078,9 @@ void voice_start_impl(IBusEngine *engine) {
   const auto focus_epoch = s.focus_epoch;
   s.voice_active = true;
   sync_music(engine);
-  s.voice_phase = msime::linux_host::kVoiceStatusRecording;
+  s.voice_phase.clear();
   s.voice_level.reset();
   s.wave_overlay.reset();
-  s.wave_overlay.listening = true;
   s.wave_overlay_dismissed = false;
   s.voice_stopping = false;
   s.voice_generation = generation;
@@ -5132,11 +5142,16 @@ void voice_start_impl(IBusEngine *engine) {
                                       result->focus_epoch))
               return G_SOURCE_REMOVE;
             if (s.voice_level != result->level) {
+              const bool capture_ready = s.voice_phase.empty();
+              if (capture_ready)
+                s.voice_phase = msime::linux_host::kVoiceStatusRecording;
               s.voice_level = result->level;
               s.wave_overlay.set_input_level(result->level / 10.0f);
-              // 画出来的波形在下一帧取用音量；只有文本回退的音量条需要重画。
-              if (!s.wave_overlay_surface || !s.wave_overlay_surface->animates())
+              // 浮层出现后的音量由动画帧读取，辅助文本需要重画。
+              if (capture_ready || !s.wave_overlay_surface || !s.wave_overlay_surface->animates())
                 render(result->engine, s.view);
+              if (capture_ready)
+                publish_mode(result->engine);
             }
             return G_SOURCE_REMOVE;
           }, result, nullptr);
@@ -5183,6 +5198,9 @@ void voice_start_impl(IBusEngine *engine) {
                                         result->focus_epoch))
                 return G_SOURCE_REMOVE;
               auto text = msime_voice_bound_result(std::move(result->text));
+              const bool capture_ready = s.voice_phase.empty() && !text.empty();
+              if (capture_ready)
+                s.voice_phase = msime::linux_host::kVoiceStatusRecording;
               if (result->inline_preedit) {
                 s.voice_preedit = std::move(text);
                 s.voice_transcript.clear();
@@ -5193,6 +5211,8 @@ void voice_start_impl(IBusEngine *engine) {
                 s.voice_preedit.clear();
               }
               render(result->engine, s.view);
+              if (capture_ready)
+                publish_mode(result->engine);
               return G_SOURCE_REMOVE;
             },
             result, nullptr);
@@ -8928,13 +8948,15 @@ void candidate_clicked(IBusEngine *engine, guint index, guint button,
       state(engine).blocked || !state(engine).input_enabled) return;
   guarded(engine, "candidate_clicked", [&] {
     auto &s = state(engine);
-    // IBus 的点击只带面板上那一页里的槽位号，指的是面板正显示的那份快照：滚轮和点选都先确认快照还属于本会话、还是当前这一代（滚轮事件在 IBus 收起候选表之后还可能到达），再从快照里取被点那一行的身份，不在点击时按当前状态重新算。没通过的点击什么都不做，也不开新的一轮：MSIME_KEY_POINTER 只报给真正派发的点击，与 macOS 一致。落后的选择交给运行时会被拒绝，而拒绝在 guarded 里会关掉会话、丢掉组字。
+    // IBus 的点击只带槽位号，指的是面板正显示的那份快照：滚轮和点选都先确认快照还属于本会话、还是当前这一代（滚轮事件在 IBus 收起候选表之后还可能到达），再从快照里取被点那一行的身份，不在点击时按当前状态重新算。没通过的点击什么都不做，也不开新的一轮：MSIME_KEY_POINTER 只报给真正派发的点击，与 macOS 一致。落后的选择交给运行时会被拒绝，而拒绝在 guarded 里会关掉会话、丢掉组字。
     if (!s.session || s.rendered_session != s.session ||
         !s.rendered_candidates.is_array() || s.rendered_candidates.empty() ||
         !s.rendered_view.is_object() || !s.view.is_object() ||
         s.rendered_view.value("generation", uint64_t{0}) !=
             s.view.value("generation", uint64_t{0}))
       return;
+    if (button == 1)
+      index = static_cast<guint>(s.rendered_lookup.clicked_slot(index));
     if (s.translation_candidates_active) {
       // 面板上必须正是当前这一页译文：快照的 translation_page 由 render_translation_candidates 写入，别的视图没有它。
       const auto rendered_page = s.rendered_view.find("translation_page");
