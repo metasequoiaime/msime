@@ -178,6 +178,15 @@ class ReleaseSigning(unittest.TestCase):
         self.assertIn('echo "path=$hap" >> "$GITHUB_OUTPUT"', locate)
         self.assertIn("UNSIGNED_HAP: ${{ steps.hap.outputs.path }}", workflow)
 
+    def test_official_main_nightly_requests_signing_without_releasing(self):
+        nightly = (ROOT / ".github/workflows/nightly.yml").read_text()
+        job = nightly.split("\n  harmony:\n", 1)[1].split("\n  windows:\n", 1)[0]
+        self.assertIn("uses: ./.github/workflows/release-harmony.yml", job)
+        self.assertIn("github.repository != 'metasequoiaime/msime' || github.ref == 'refs/heads/main'", job)
+        self.assertIn("sign: ${{ github.repository == 'metasequoiaime/msime' }}", job)
+        self.assertIn("publish: false", job)
+        self.assertIn("appgallery: none", job)
+
     def test_market_packer_preserves_hap_signature(self):
         source = (ROOT / "platforms/harmony/sign-release.py").read_text()
         self.assertIn('"--replace-pack-info", "false"', source)

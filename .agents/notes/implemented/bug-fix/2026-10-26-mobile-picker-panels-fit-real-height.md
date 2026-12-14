@@ -34,7 +34,7 @@ Status: implemented
   - ScrollView 第一遍不限高量子视图，只有子视图比它矮时才按视口高度再量一遍。所以不限高那一遍网格报最矮的排法（两行、磁贴 44 dp），让第二遍拿到真实高度。
   - LinearLayout 的权重在不限高时还会拿 0 高再量一遍，所以测量只记下排法，行数到 `onLayout` 才生效，页点更新 post 到下一帧，避免一次布局里行数来回翻、反复 requestLayout。
   - 功能面板的磁贴按拿到的高度自己算比例。#11545 补上字体内容边界：自绘标签只按 `descent-ascent` 和固定 52 dp 缩放时，大字体或越出该行框的字形即使在原尺寸磁贴上也会被裁底。`FunctionTileGeometry` 用图标、间距和字体 `top/bottom` 与实际标签墨迹的包络决定整体缩放，并用完整字形顶部算标签基线；触控磁贴、行数、页数和 44 dp 下限不变。输入方式卡片先按原尺寸量内容，再整体 `setScale` 居中。输入方式面板的网格改为拿去页点以外的全部高度（权重 1），选中项所在的页等排版后再算（`revealOnLayout`）。
-- **iOS**：`KeyboardPagedGridView.pickerLayout(preferredRows:height:rowHeight:)` 加 `pickerMinTileHeight = 44`。选择面板用 `init(columns:pickerRows:rowHeight:columnGap:sidePadding:)` 建网格，在 `layoutSubviews` 里按滚动区的真实高度排：行数变了就重新分页，并停在原来那页第一个图块所在的页；只是比例变了就原地改行高约束。`KeyboardFunctionTileView` 和输入方式卡片按格子高度自己缩放。皮肤面板仍是固定行数。
+- **iOS**：`KeyboardPagedGridView.pickerLayout(preferredRows:height:rowHeight:)` 加 `pickerMinTileHeight = 44`。选择面板用 `init(columns:pickerRows:rowHeight:columnGap:sidePadding:)` 建网格，在 `layoutSubviews` 里按滚动区的真实高度排：行数变了就重新分页，并停在原来那页第一个图块所在的页；只是比例变了就原地改行高约束。`KeyboardFunctionTileView` 和输入方式卡片按格子高度自己缩放。皮肤面板的单行规则见 [iOS 横屏皮肤选择器](2026-12-14-ios-landscape-skin-picker.md)。
 - **鸿蒙**：`FunctionPanelPolicy.pickerGrid(phoneLandscape, gridVp, rowHeightVp)` 返回 `{ rows, scale, rowHeight, rowsGap }`，常数是 `THREE_ROW_GAP_VP`、`TWO_ROW_GAP_VP`、`MIN_TILE_VP`。`PanelTile` 用 `contentScale` 显式缩放各个尺寸。鸿蒙的面板高度本来就精确，不需要测量回调。
 
 各档结果（默认行距）：

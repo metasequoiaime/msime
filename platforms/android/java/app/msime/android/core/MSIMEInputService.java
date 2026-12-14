@@ -9095,32 +9095,47 @@ public final class MSIMEInputService extends InputMethodService {
      */
     void captureClipboard(ClipboardCapturePolicy.Trigger trigger, boolean announce) {
         if (!imePrivacyGate.allows(ImePrivacyGate.Record.CLIPBOARD_HISTORY)) {
+            // 只记原因，不记内容：无痕输入开着时这条路径每天都会跑到。
+            ImeLog.i("clipboard capture skipped: " + imePrivacyGate.clipboardSilence());
             if (announce) notice("隐私模式或当前输入框下不保存剪贴板");
             return;
         }
-        if (!imePrivacyGate.capturesClipboard()) return;
+        if (!imePrivacyGate.capturesClipboard()) {
+            ImeLog.i("clipboard capture skipped: history off or store unavailable");
+            return;
+        }
         try {
             PrimaryClip clip = readPrimaryClip();
             if (clip == null) {
+                ImeLog.i("clipboard capture skipped: no capturable text in the clipboard");
                 if (announce) notice(ClipboardHistoryPolicy.message(
                     ClipboardHistoryPolicy.Rejection.EMPTY, clipboardHistory.limit()));
                 return;
             }
-            if (clip.sensitive()) return;
+            if (clip.sensitive()) {
+                ImeLog.i("clipboard capture skipped: clipboard marked sensitive");
+                return;
+            }
             String identity = clip.identity();
-            if (!ClipboardCapturePolicy.captures(trigger, identity, handledClipIdentity())) return;
+            if (!ClipboardCapturePolicy.captures(trigger, identity, handledClipIdentity())) {
+                ImeLog.i("clipboard capture skipped: already handled");
+                return;
+            }
             // The shared store refuses rather than throws, and says which refusal it is. Deciding
             // that here as well is what made this host disagree with the store it writes into.
             String reason = clipboardHistory.add(clip.text());
             // 存储有了答复才记为已处理：收下了，或者明确拒收（拒收的内容同样不该在每次打开面板时再试一遍）。存储写不进去时 add 会抛异常，那一条不记，下次打开面板补读时还会再试，否则它就永远进不了历史。
             rememberHandledClip(identity);
             if (reason != null) {
+                ImeLog.w("clipboard capture refused: " + reason);
                 if (announce) notice(ClipboardHistoryPolicy.message(
                     ClipboardHistoryPolicy.rejectionFor(reason), clipboardHistory.limit()));
                 return;
             }
             if (imePanels.clipboardPanelOpen()) imePanels.renderClipboardHistory();
         } catch (IllegalArgumentException | IllegalStateException | SecurityException error) {
+            // 存储写不进去或系统拒绝读取时只有类型可记，异常信息可能带着内容。
+            ImeLog.w("clipboard capture failed: " + error.getClass().getSimpleName());
             if (announce) notice("无法保存当前剪贴板");
         }
     }
@@ -12121,6 +12136,11 @@ public final class MSIMEInputService extends InputMethodService {
         saveLocalPanelSetting("无痕输入", AndroidLocalSettings.INCOGNITO, !incognitoEnabled);
     }
 
+    /** 剪贴板面板上的「关闭无痕输入」：明确写入 false，保存完成后由 {@link #finishLocalPanelSetting} 重画开着的剪贴板面板。 */
+    void disableIncognito() {
+        saveLocalPanelSetting("无痕输入", AndroidLocalSettings.INCOGNITO, false);
+    }
+
     /** 功能面板「浮动键盘」与工具栏的浮动键盘按钮：切换浮动 / 停靠。 */
     void toggleFloatingKeyboard() {
         setFloatingKeyboard(!floatingKeyboard);
@@ -12546,6 +12566,7 @@ public final class MSIMEInputService extends InputMethodService {
         panelPreferenceSaving = true;
         final long operation = ++localSettingSaveGeneration;
         imeFunctionPanel.renderMoreTools();
+        if (imePanels.clipboardPanelOpen()) imePanels.renderClipboardHistory();
         Runnable save = () -> {
             AndroidLocalSettings.Snapshot saved;
             try {
@@ -12570,6 +12591,7 @@ public final class MSIMEInputService extends InputMethodService {
             preferencesNotice = " · " + label + "保存失败，保留原设置";
             notice(label + "未能保存");
             render();
+            if (imePanels.clipboardPanelOpen()) imePanels.renderClipboardHistory();
             return;
         }
         boolean wasIncognito = incognitoEnabled;
@@ -12582,6 +12604,7 @@ public final class MSIMEInputService extends InputMethodService {
             privacySessionRestartPending = true;
         }
         render();
+        if (imePanels.clipboardPanelOpen()) imePanels.renderClipboardHistory();
     }
 
     /**
@@ -12717,6 +12740,7 @@ public final class MSIMEInputService extends InputMethodService {
             imeLetterRows.rebuildKeyRows();
         // 数字页没重建时，临时模式等的进出也会改变随机数字的资格，键面跟着换。
         imeLayoutRows.syncNumberDigitFaces();
+        imeLetterRows.syncChineseKeyCase();
         updateSymbolKeyFaces();
         updateLetterCornerHints();
         updateShuangpinKeyHints();
@@ -12996,8 +13020,7 @@ public final class MSIMEInputService extends InputMethodService {
         }
         if (clipboardShortcutButton != null) {
             ViewPolicy.setVisible(clipboardShortcutButton, toolbarItemVisible(toolbarClipboard, ToolbarOrderPolicy.Item.CLIPBOARD));
-            ViewPolicy.setEnabled(clipboardShortcutButton, CloudClipboardPanelPolicy.panelAvailable(
-                clipboardHistoryEnabled, imePanels.cloudClipboardAllowed()));
+            ViewPolicy.setEnabled(clipboardShortcutButton, imePanels.clipboardEntryAvailable());
             ViewPolicy.setSelected(clipboardShortcutButton, imePanels.clipboardPanelOpen());
         }
         if (dismissShortcutButton != null) {

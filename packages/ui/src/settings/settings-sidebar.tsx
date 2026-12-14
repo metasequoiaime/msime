@@ -1,3 +1,4 @@
+import { useSettingsText } from "./settings-language";
 import type { ReactNode } from "react";
 import { NavItem } from "../core/platform-controls";
 import { logo } from "./settings-options";
@@ -33,12 +34,13 @@ export function SettingsSidebar({
   windowDragHandlers,
   selectPage,
 }: SettingsSidebarProps) {
+  const text = useSettingsText();
   const { macShell, ipadShell, ipadSidebarShown, sidebarBrandShown, searchInSidebar } =
     presentation;
   return (
     <nav
       className={`${settings.sidebar} ${ipadSidebarShown ? "" : "ipad:hidden"}`}
-      aria-label="设置分类"
+      aria-label={text("设置分类", "Settings categories")}
     >
       {macShell && (
         <div className={settings.macosDragRow} data-window-drag="" {...windowDragHandlers} />
@@ -53,7 +55,7 @@ export function SettingsSidebar({
           {...(macShell ? windowDragHandlers : {})}
         >
           <img src={logo} alt="" draggable={false} />
-          <span>水杉输入法</span>
+          <span>{text("水杉输入法", "Metasequoia IME")}</span>
         </div>
       )}
       {searchInSidebar && <label className={settings.sidebarSearch}>{navSearchField}</label>}
@@ -74,7 +76,7 @@ export function SettingsSidebar({
       </div>
       {!navSearchResults && shownSidebarGroups.length === 0 && (
         <p className={settings.sidebarEmpty} role="status">
-          没有匹配的设置
+          {text("没有匹配的设置", "No matching settings")}
         </p>
       )}
       {preview && <p className={settings.previewLabel}>客户端预览版</p>}
