@@ -1115,7 +1115,7 @@ HRESULT CMetasequoiaIME::_HandleCancelVoiceComposition(TfEditCookie ec, _In_ ITf
 //----------------------------------------------------------------------------
 
 HRESULT CMetasequoiaIME::_HandleCompositionInput(TfEditCookie ec, _In_ ITfContext *pContext, WCHAR wch,
-                                                 uint64_t requestId, bool groupedPanelKey)
+                                                 uint64_t requestId, bool groupedPanelKey, UINT keycode)
 {
     HRESULT workerResult = S_OK;
     ITfRange *pRangeComposition = nullptr;
@@ -1209,7 +1209,7 @@ HRESULT CMetasequoiaIME::_HandleCompositionInput(TfEditCookie ec, _In_ ITfContex
         const bool shift = !groupedPanelKey && (GetKeyState(VK_SHIFT) & 0x8000) != 0;
         if (wch > 0x7f)
             workerResult = S_FALSE;
-        else if (!host->panel_character(static_cast<uint8_t>(wch), shift, groupedPanelKey, &raw, &error) ||
+        else if (!host->panel_character(static_cast<uint8_t>(wch), shift, groupedPanelKey, &raw, &error, keycode) ||
                  !msime::tsf::EngineSessionAdapter::parse_result(raw, &result, &error))
             workerResult = E_FAIL;
         else

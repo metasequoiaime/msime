@@ -373,10 +373,7 @@ void FloatingToolbarWindow::refresh(bool enabled) {
     // there is still something to keep it for, or a client that went away
     // would leave the toolbar on screen for good.
     if (!value) {
-      // active() waits for the mailbox lock instead of try-ing it, so it
-      // answers what the snapshot cannot: whether a focused client is on file.
-      // Cleared by disconnect and shutdown, so it goes false exactly when the
-      // toolbar has nothing left to describe.
+      // 快照读空可能只是锁忙。停用、断开或关机才清掉会话，临时失焦则保留。
       const bool active = active_reader_ && active_reader_();
       if (!active || !shown_) hide();
       return;
