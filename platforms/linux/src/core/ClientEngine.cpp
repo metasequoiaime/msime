@@ -4772,11 +4772,12 @@ bool commit_translation_candidate(IBusEngine *engine, size_t index) {
   (void)apply(engine, msime_client_command(s.session, MSIME_CANCEL_AFTER_HOST_COMMIT));
   return true;
 }
-bool apply(IBusEngine *engine, char *raw, PunctuationPairMode pair_mode,
-           bool *pair_inserted, std::optional<std::string> space_convert_preceding,
-           char space_convert_key) {
+bool apply_result(IBusEngine *engine, const Json &result,
+                  PunctuationPairMode pair_mode = PunctuationPairMode::Unpaired,
+                  bool *pair_inserted = nullptr,
+                  std::optional<std::string> space_convert_preceding = std::nullopt,
+                  char space_convert_key = 0) {
   if (pair_inserted) *pair_inserted = false;
-  auto result = response(raw);
   const auto &commit = result.at("commit");
   if (commit.is_string()) {
     auto text = commit.get<std::string>();
@@ -4840,6 +4841,12 @@ bool apply(IBusEngine *engine, char *raw, PunctuationPairMode pair_mode,
   translation_schedule(engine);
   settled_rerank_schedule(engine);
   return result.at("handled").get<bool>();
+}
+bool apply(IBusEngine *engine, char *raw, PunctuationPairMode pair_mode,
+           bool *pair_inserted, std::optional<std::string> space_convert_preceding,
+           char space_convert_key) {
+  return apply_result(engine, response(raw), pair_mode, pair_inserted,
+                      std::move(space_convert_preceding), space_convert_key);
 }
 template <class F> void guarded(IBusEngine *engine, const char *operation, F action) noexcept {
   try {
@@ -9025,8 +9032,14 @@ void candidate_clicked(IBusEngine *engine, guint index, guint button,
           show_candidate_menu_hint(engine, rendered_generation);
       }
     } else {
+      if (source < 0 || source > UINT8_MAX) return;
+      const auto &drawn = entry.at("text").get_ref<const std::string &>();
       pointer_turn(engine);
-      apply(engine, msime_client_select(s.session, generation, global_index));
+      const auto reply = host_reply(msime_client_select_checked(
+          s.session, generation, global_index, reinterpret_cast<const uint8_t *>(drawn.data()),
+          drawn.size(), static_cast<uint8_t>(source)));
+      // 普通身份失配不清理会话，下一个按键仍能接着原来的组字。
+      if (reply.at("ok").get<bool>()) apply_result(engine, reply.at("value"));
     }
   });
 }
