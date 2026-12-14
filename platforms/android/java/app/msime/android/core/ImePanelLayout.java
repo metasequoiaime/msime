@@ -2,11 +2,14 @@ package app.msime.android;
 
 import android.graphics.Paint;
 import android.graphics.Typeface;
+import android.text.TextPaint;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * 面板高度的唯一写入处：顶栏各行、键区各排和键盘列的底部留白都在这里按 {@link PanelGeometry} 算出的值写进视图。
@@ -22,6 +25,7 @@ final class ImePanelLayout {
     private int readingDesign = -1;
     private int readingHeaderPadding = -1;
     private int readingHeight;
+    private final TextPaint readingPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
 
     ImePanelLayout(MSIMEInputService s) {
         this.s = s;
@@ -63,7 +67,7 @@ final class ImePanelLayout {
     }
 
     /**
-     * 读音行至少是设计的 14 dp，读音字号放不下时按读音文字的实际高度加上和候选行之间的间距加高（{@link ReadingRowPolicy}）。读音行里按钮（「×」「漢」等）的字号和字体留白可能比读音大，也一起量；收起时仍预留同一行高，避免输入时键盘跳动。
+     * 读音行至少是设计的 14 dp，读音字号放不下时按读音文字的实际高度加上和候选行之间的间距加高（{@link ReadingRowPolicy}）。读音行里按钮（「×」「漢」等）的字号和字体留白可能比读音大，也一起量；收起时仍预留同一行高，避免输入时键盘跳动。量法在 {@link ReadingRowSizing}，设置页的键盘缩略图照同一组标签量。
      */
     private int readingRowPx(boolean reserved) {
         if (!reserved) return 0;
@@ -78,14 +82,16 @@ final class ImePanelLayout {
         readingSizes = new float[labels];
         readingFaces = new Typeface[labels];
         readingPaddings = new int[labels];
-        int height = 0;
+        List<ReadingRowSizing.Label> measured = new ArrayList<>(labels);
         for (int index = 0; index < labels; index++) {
             TextView label = readingLabel(index, preedit, header);
             readingSizes[index] = label == null ? -1 : label.getTextSize();
             readingFaces[index] = label == null ? null : label.getTypeface();
             readingPaddings[index] = label == null ? 0 : padding(label);
-            if (label != null) height = Math.max(height, readingLabelHeight(label, design, headerPadding));
+            if (label != null) measured.add(new ReadingRowSizing.Label(label.getTextSize(), label.getTypeface(),
+                label.getIncludeFontPadding(), label.getCompoundPaddingTop() + label.getCompoundPaddingBottom()));
         }
+        int height = ReadingRowSizing.heightPx(design, measured, headerPadding, readingPaint);
         readingDesign = design;
         readingHeaderPadding = headerPadding;
         readingHeight = height;
@@ -119,14 +125,6 @@ final class ImePanelLayout {
     private static int padding(TextView label) {
         int padding = label.getCompoundPaddingTop() + label.getCompoundPaddingBottom();
         return label.getIncludeFontPadding() ? -1 - padding : padding;
-    }
-
-    private static int readingLabelHeight(TextView label, int design, int headerPadding) {
-        Paint.FontMetricsInt metrics = label.getPaint().getFontMetricsInt();
-        int top = label.getIncludeFontPadding() ? metrics.top : metrics.ascent;
-        int bottom = label.getIncludeFontPadding() ? metrics.bottom : metrics.descent;
-        return ReadingRowPolicy.heightPx(design, top, bottom,
-            label.getCompoundPaddingTop() + label.getCompoundPaddingBottom() + headerPadding);
     }
 
     /** 键区：按 tag 上的 {@link KeyboardHeightRole} 给整棵树里的每一行、每一块定高。整棵树用同一个当前窗口里实际要画的高度调整。 */

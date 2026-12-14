@@ -67,7 +67,8 @@ public final class KeyboardPreviewLayoutSmoke {
             "without preferences the preview is the standard 26-key keyboard");
         check(faces(last(rows)).equals(List.of("123", "符", "。", "空格", "，", "中", "↵")), "standard 26-key bottom row");
         check(!faces(last(rows)).equals(List.of("123", "，", "空格", "。", "中", "↵")), "the old hard-coded bottom row is gone");
-        check(faces(rows.get(1)).size() == 9 && faces(rows.get(1)).get(0).equals("A"), "second letter row, Chinese-mode faces");
+        check(faces(rows.get(1)).size() == 11 && faces(rows.get(1)).get(1).equals("A"),
+            "second letter row, Chinese-mode faces, indented by half a key at both ends");
     }
 
     private static void followsStyle() {

@@ -22,6 +22,16 @@ public final class ChineseSymbolFaces {
 
     private ChineseSymbolFaces() {}
 
+    /** 中文键面会画的全部标点（缺省样式），字形表的冒烟按它核对哪些按墨迹居中（{@link KeyGlyphs}）。 */
+    static java.util.Collection<String> chineseMarks() {
+        return java.util.Collections.unmodifiableCollection(CHINESE_FACES.values());
+    }
+
+    /** 日文键面会画的全部标点。 */
+    static java.util.Collection<String> japaneseMarks() {
+        return java.util.Collections.unmodifiableCollection(JAPANESE_FACES.values());
+    }
+
     /** 日语标点键面：ASCII 键按日文表出字，表外的键保持原样（引擎同样原样上屏）。 */
     public static String japaneseFace(String ascii) {
         return ascii == null ? "" : JAPANESE_FACES.getOrDefault(ascii, ascii);

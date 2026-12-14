@@ -319,10 +319,21 @@ public final class KeyLayoutStylesPolicy {
             boolean symbolFirst, boolean languageLeft, FourteenKeyLetterWidths.Mode letterWidths) {
         boolean digits = drawsNumberRow(kind, numberRow);
         return switch (kind) {
-            case TWENTY_SIX -> converted(KeyHeatmapLayout.soft(offered(kind, style), digits, symbolFirst, languageLeft));
+            case TWENTY_SIX -> indentedSecondRow(converted(KeyHeatmapLayout.soft(offered(kind, style), digits, symbolFirst,
+                languageLeft)), digits ? 2 : 1);
             case NINE -> nineActionColumn(converted(KeyHeatmapLayout.nine(offered(kind, style), languageLeft)));
             case FOURTEEN -> fourteen(offered(kind, style), digits, eighteen, languageLeft, letterWidths);
         };
+    }
+
+    /** 26 键第二行（A–L）两端各缩进半格，与键盘相同（`ImeLetterRows`：九个字母加两端各 0.5 份的空白，共 10 份）；热力图那张表的第二行铺满整行（KeyHeatmapLayoutSmoke 钉着），这里补上缩进。 */
+    private static List<List<Key>> indentedSecondRow(List<List<Key>> rows, int index) {
+        List<List<Key>> result = new ArrayList<>(rows);
+        List<Key> row = new ArrayList<>(rows.get(index));
+        row.add(0, new Key("", .5f, "", Tone.CHARACTER, 0));
+        row.add(new Key("", .5f, "", Tone.CHARACTER, 0));
+        result.set(index, List.copyOf(row));
+        return List.copyOf(result);
     }
 
     /** 九键右列（⌫、重输，以及标准外框最下面的 ！）在键盘上都是功能键（`ImeLayoutRows` 给它们 `KeyboardKeyRole.ACCENT`）；！ 与左栏的符号同记 `SoftPunctuation`，按 id 分不出来，这里按位置把右列改成功能键，回车不变。 */
