@@ -12996,8 +12996,7 @@ public final class MSIMEInputService extends InputMethodService {
         }
         if (clipboardShortcutButton != null) {
             ViewPolicy.setVisible(clipboardShortcutButton, toolbarItemVisible(toolbarClipboard, ToolbarOrderPolicy.Item.CLIPBOARD));
-            ViewPolicy.setEnabled(clipboardShortcutButton, CloudClipboardPanelPolicy.panelAvailable(
-                clipboardHistoryEnabled, imePanels.cloudClipboardAllowed()));
+            ViewPolicy.setEnabled(clipboardShortcutButton, imePanels.clipboardEntryAvailable());
             ViewPolicy.setSelected(clipboardShortcutButton, imePanels.clipboardPanelOpen());
         }
         if (dismissShortcutButton != null) {
