@@ -18,5 +18,5 @@ fn shift_candidate_selection_uses_an_independent_opt_in() {
     let read: Preferences = serde_json::from_value(written).unwrap();
     assert!(read.keybindings.shift_tap_select_candidates);
     assert!(!read.keybindings.switch_language_shift);
-    assert_eq!(read.second_third_candidate.slot(b'\'';'\''), Some(1));
+    assert_eq!(read.second_third_candidate.slot(b';'), Some(1));
 }
