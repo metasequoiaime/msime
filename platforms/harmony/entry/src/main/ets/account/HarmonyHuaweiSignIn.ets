@@ -41,6 +41,10 @@ export class HarmonyHuaweiSignIn {
 
   /** 完成一次华为账号登录，返回与 Rust `login` 同形状的回复文档（`{user}`）。 */
   async signIn(): Promise<string> {
+    if (!HarmonyHuaweiSignIn.available()) {
+      KeyboardLog.warn('huawei sign-in: Account Kit capability unavailable on this device');
+      return this.failure('account_unavailable');
+    }
     KeyboardLog.info('huawei sign-in: started');
     const challengeDocument: string = await this.account(huaweiChallengeAction());
     const challenge: HuaweiChallenge | null = huaweiChallenge(challengeDocument);

@@ -45,6 +45,7 @@ function renderSettings({
   devices = false,
   voiceHotkeys,
   aiGeneration,
+  osName,
 }: {
   page: string;
   preferences?: Record<string, unknown>;
@@ -56,6 +57,8 @@ function renderSettings({
   devices?: boolean;
   /** 宿主报的 `ai_generation`；缺省按鸿蒙现在的值（关），语音页没有 AI 润色。 */
   aiGeneration?: boolean;
+  /** 宿主自报的系统显示名（非华为设备报 `OpenHarmony`）。 */
+  osName?: string;
 }) {
   const save = vi.fn().mockImplementation(async (_revision: number, next: unknown) => ({
     ...snapshot(),
@@ -78,6 +81,7 @@ function renderSettings({
           voice_capture_devices: devices,
           ...(voiceHotkeys === undefined ? {} : { voice_hotkeys: voiceHotkeys }),
           ...(aiGeneration === undefined ? {} : { ai_generation: aiGeneration }),
+          ...(osName === undefined ? {} : { os_name: osName }),
         }),
         ...(devices ? { listVoiceCaptureDevices: vi.fn().mockResolvedValue([]) } : {}),
         openSystemKeyboardSettings: vi.fn(),
@@ -789,4 +793,20 @@ test("the 2-in-1 keyboard page offers no Wubi 14-key layout", async () => {
   const page = screen.getByRole("group", { name: "键盘与手写" });
   expect(within(page).queryByText("五笔键盘")).toBeNull();
   expect(within(page).queryByText("QW")).toBeNull();
+});
+
+test("非华为 OpenHarmony 设备不提供系统语音识别，已有 system 配置展示为当前平台不可用", async () => {
+  renderSettings({
+    page: "voice",
+    mobile: false,
+    osName: "OpenHarmony",
+    preferences: { voice_input: { enabled: true, language: "zh-CN", asr_provider: "system" } },
+  });
+  await settingsFormReady();
+  const select = screen.getByRole("combobox", { name: "识别服务" });
+  expect(within(select).queryByRole("option", { name: /系统识别$/ })).toBeNull();
+  const fallback = within(select).getByRole("option", {
+    name: "系统识别（当前平台不可用）",
+  }) as HTMLOptionElement;
+  expect(fallback.disabled).toBe(true);
 });

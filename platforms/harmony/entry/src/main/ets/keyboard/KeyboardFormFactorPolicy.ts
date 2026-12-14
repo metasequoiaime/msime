@@ -1,10 +1,9 @@
 /**
- * The form-factor boundary for the Harmony input-method panel.
+ * 鸿蒙输入法面板的设备形态边界。
  *
- * A machine with physical keys (a 2-in-1, and KaihongOS's PC-class devices, which report
- * `deviceType: "pc"`) gets a candidate window plus an optional toolbar. Phones and tablets get the
- * touch keyboard. Keep this decision independent of the device-info singleton so the most important
- * product distinction can be tested without a device.
+ * 带实体键盘的设备（二合一设备 `2in1`，以及自报 `deviceType: "pc"` 的 KaihongOS PC 设备）
+ * 使用桌面候选窗和可选悬浮工具栏；手机和平板使用触屏键盘。
+ * 保持这一判定不直接依赖 `deviceInfo` 单例，便于无设备单测覆盖核心形态分界。
  */
 export class KeyboardFormFactorPolicy {
   static isDesktop(deviceType: string | null | undefined): boolean {

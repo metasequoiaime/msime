@@ -20,7 +20,7 @@ import { androidPrivacyUrl, downloadMirrorPrefix, privacyUrl } from "../app-reso
 import { describeUpdateVersion, mirrorDownloadUrl, updateChannelOf } from "../update-manifest";
 import { SelectRow } from "../select-row";
 import { SystemInfoSection } from "../system-info-section";
-import { schemeTitle } from "../label-helpers";
+import { harmonyOsName, schemeTitle } from "../label-helpers";
 import { aboutTabs } from "../about-tabs";
 import { useSettingsTabs } from "../use-settings-tabs";
 import { formatAppVersion } from "../use-app-release-date";
@@ -36,7 +36,7 @@ function aboutPlatformLabel(
   host: { os_name?: string; device_type?: string } | undefined,
   settingsPlatform: string,
 ): string {
-  const osName = host?.os_name ?? "HarmonyOS";
+  const osName = harmonyOsName(host);
   const type = (host?.device_type ?? "").toLowerCase();
   // 只按真实形态区分桌面级设备：`pc`（KaihongOS 的 PC）与 `2in1`；手机和平板保持原来的系统名，不加后缀。
   if (type === "pc") return `${osName} PC`;

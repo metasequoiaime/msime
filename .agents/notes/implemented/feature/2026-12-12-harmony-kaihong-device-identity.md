@@ -32,7 +32,6 @@ Status: implemented
 - 关于页页首按 `device_type` 显示真实形态：`pc` → `PC`、`2in1` → `2in1`，手机平板保持系统名。
 - 系统信息与支持诊断优先用 `os_name`。
 - 帮助首段、联网说明、语音「识别服务」、键盘手写标题都按系统名取词；非华为设备不画「HarmonyOS 系统识别」选项，也不显示「也可使用 HarmonyOS 系统语音识别」那句（开鸿没有 CoreSpeechKit）。
-- 设置页顶部那排开发者快捷按钮只在 `BuildProfile.DEBUG` 构建里出现，正式包不再盖在页面右上角。
 
 ## Alternatives considered
 

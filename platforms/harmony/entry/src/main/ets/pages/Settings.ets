@@ -983,9 +983,7 @@ struct Settings {
   build() {
     Stack() {
     Column() {
-      // 开发者快捷入口（键盘布局/双拼方案/自定义双拼/九键四向滑动/词库分组）：这几项在共享设置页里都有正式入口，
-      // 这一排裸按钮只有调试时有用，正式包里会盖在设置页右上角。仅在 debug 构建显示。
-      if (BuildProfile.DEBUG && !this.launchCover && !this.privacyRequired) {
+      if (!this.launchCover && !this.privacyRequired) {
       Flex({ direction: FlexDirection.Row, wrap: FlexWrap.Wrap, justifyContent: FlexAlign.End }) {
         Button('键盘布局').onClick((): void => { this.showKeyboardLetterWidths = true; })
         Button('双拼方案').onClick((): void => { this.showShuangpin = true; })
