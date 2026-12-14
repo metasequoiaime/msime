@@ -9357,6 +9357,8 @@ public final class MSIMEInputService extends InputMethodService {
 
     /** 最近复制那一行现在该显示的快捷键（#10079），见 {@link RecentClipboardSuggestion#quickAction}；`image` 为真时这一条是图片。 */
     String recentClipQuickAction(boolean image) {
+        if (!localSettings.bool(AndroidLocalSettings.CLIPBOARD_CATEGORIES_VISIBLE)
+                && RecentClipboardSuggestion.ACTION_CATEGORY.equals(clipboardSuggestionActionKind)) return null;
         return RecentClipboardSuggestion.quickAction(clipboardSuggestionActionEnabled,
             clipboardSuggestionActionKind, image);
     }
@@ -9489,8 +9491,14 @@ public final class MSIMEInputService extends InputMethodService {
      */
     private boolean holdClipboardUndo(java.util.List<ClipboardHistory.Item> removed) {
         if (removed.isEmpty()) return false;
-        clipboardUndoTexts = removed;
         main.removeCallbacks(clipboardUndoTick);
+        if (!localSettings.bool(AndroidLocalSettings.CLIPBOARD_UNDO_ENABLED)) {
+            clipboardUndoTexts = null;
+            clipboardUndoDeadline = 0;
+            notice("已删除 " + removed.size() + " 条记录");
+            return true;
+        }
+        clipboardUndoTexts = removed;
         int seconds = ClipboardUndoPolicy.seconds(clipboardUndoSeconds);
         long now = SystemClock.uptimeMillis();
         clipboardUndoDeadline = ClipboardUndoPolicy.deadline(now, seconds);

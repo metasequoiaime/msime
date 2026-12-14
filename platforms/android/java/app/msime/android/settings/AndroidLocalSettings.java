@@ -101,6 +101,8 @@ public final class AndroidLocalSettings {
     public static final String CLIPBOARD_SUGGESTION = "platform.android.clipboard_suggestion";
     /** 剪贴板删除记录（单条或多选）后可撤销的秒数（{@link ClipboardUndoPolicy}，#10073、#10080），5 到 9 秒，默认 5 秒。同步字段表里没有这个键，只在本机。 */
     public static final String CLIPBOARD_UNDO_SECONDS = "platform.android.clipboard_undo_seconds";
+    public static final String CLIPBOARD_UNDO_ENABLED = "platform.android.clipboard_undo_enabled";
+    public static final String CLIPBOARD_CATEGORIES_VISIBLE = "platform.android.clipboard_categories_visible";
     /** 单条或多选删除剪贴板记录前是否要求系统认证（#10408）；访客模式下始终要求认证。只在本机，默认关。 */
     public static final String CLIPBOARD_DELETE_AUTHENTICATION = "platform.android.clipboard_delete_authentication";
     /** 「复制后自动显示快捷键」（#10079）：最近复制那一行在预览右边多一个分词或分类快捷键，默认开，好让用户知道有这个功能；最近复制不显示时它也不显示。只在本机。 */
@@ -290,6 +292,8 @@ public final class AndroidLocalSettings {
         choice(CLIPBOARD_DETAIL_ACTION_ALIGNMENT, ClipboardDetailActionPolicy.LEFT, false,
             ClipboardDetailActionPolicy.LEFT, ClipboardDetailActionPolicy.RIGHT);
         bool(CLIPBOARD_SUGGESTION, true, false);
+        bool(CLIPBOARD_UNDO_ENABLED, true, false);
+        bool(CLIPBOARD_CATEGORIES_VISIBLE, true, false);
         integer(CLIPBOARD_UNDO_SECONDS, ClipboardUndoPolicy.DEFAULT_SECONDS, false,
             ClipboardUndoPolicy.MIN_SECONDS, ClipboardUndoPolicy.MAX_SECONDS, 1);
         bool(CLIPBOARD_DELETE_AUTHENTICATION, false, false);
