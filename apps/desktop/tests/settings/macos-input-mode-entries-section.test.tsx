@@ -54,7 +54,7 @@ test("names the language each missing entry sits under in the add dialog", async
   render(
     <MacosInputModeEntriesSection
       client={client(
-        ["Hans", "Shuangpin", "Wubi", "Roman", "Japanese", "Korean", "Vietnamese"].map(
+        ["Hans", "Hant", "Shuangpin", "Wubi", "Roman", "Japanese", "Korean", "Vietnamese"].map(
           (mode) => prefix + mode,
         ),
       )}
@@ -85,7 +85,7 @@ test("keeps the instructions and the full list folded until asked for", async ()
     />,
   );
 
-  const toggle = await screen.findByRole("button", { name: /查看怎么添加和全部 10 个入口/ });
+  const toggle = await screen.findByRole("button", { name: /查看怎么添加和全部 11 个入口/ });
   expect(toggle.getAttribute("aria-expanded")).toBe("false");
   expect(screen.queryByRole("list", { name: "还没加入的入口" })).toBeNull();
   expect(screen.getByText(/左下角「\+」/).closest("[hidden]")).not.toBeNull();
@@ -114,11 +114,10 @@ test("leads with the current scheme's entry when it is missing", async () => {
     "输入法菜单里还没有当前方案的「水杉粤语」，请到「系统设置 › 键盘 › 文字输入 › 输入法」的「粤语」下添加。",
   );
   expect(text).not.toContain("重新登录");
-  // 简体中文下的几个入口排在同一行，不再各写一遍语言。
-  expect((await missingGroups())[0]).toEqual([
-    "简体中文",
-    ["水杉双拼", "水杉五笔", "水杉笔画", "水杉英文"],
-  ]);
+  // 同语言下的多个入口排在同一行，不再各写一遍语言。
+  const groups = await missingGroups();
+  expect(groups[0]).toEqual(["繁体中文", ["水杉繁体全拼", "水杉注音"]]);
+  expect(groups[1]).toEqual(["简体中文", ["水杉双拼", "水杉五笔", "水杉笔画", "水杉英文"]]);
 });
 
 test("leads with the Stroke entry when Stroke is the current scheme", async () => {
@@ -177,8 +176,8 @@ test("leaves out the entries of schemes the host does not offer", async () => {
     />,
   );
 
-  expect(await screen.findByText("输入法菜单里已经有水杉输入法的全部入口。")).toBeTruthy();
-  expect(screen.queryByRole("button", { name: "打开键盘设置" })).toBeNull();
+  expect(await screen.findByText(/还有 1 个入口没加进输入法菜单/)).toBeTruthy();
+  expect(screen.getByRole("button", { name: "打开键盘设置" })).toBeTruthy();
 });
 
 test("shows nothing when the input source list cannot be read", async () => {
@@ -216,7 +215,10 @@ test("reads the list again while the user is in System Settings", async () => {
     await vi.advanceTimersByTimeAsync(3000);
   });
   await vi.waitFor(() => expect(screen.queryByText(/输入法菜单里还没有当前方案/)).toBeNull());
-  expect(await missingGroups()).toEqual([["简体中文", ["水杉英文"]]]);
+  expect(await missingGroups()).toEqual([
+    ["繁体中文", ["水杉繁体全拼"]],
+    ["简体中文", ["水杉英文"]],
+  ]);
 });
 
 test("reports a failure when opening keyboard settings fails", async () => {
@@ -270,6 +272,7 @@ test("full keeps the table and each edition lists only its own entries under its
     }).map(({ mode, name }) => [mode, name]),
   ).toEqual([
     ["Hans", "水杉全拼"],
+    ["Hant", "水杉繁体全拼"],
     ["Shuangpin", "水杉双拼"],
     ["Roman", "水杉英文"],
   ]);
@@ -378,14 +381,14 @@ test("更换客户端后先隐藏上一份入口列表，等待当前客户端�
   const view = render(
     <MacosInputModeEntriesSection
       {...props}
-      client={client([prefix + "Hans", prefix + "Roman"])}
+      client={client([prefix + "Hans", prefix + "Hant", prefix + "Roman"])}
     />,
   );
   expect(await screen.findByText("输入法菜单里已经有水杉输入法的全部入口。")).toBeTruthy();
   view.rerender(<MacosInputModeEntriesSection {...props} client={next} />);
   expect(screen.queryByText("输入法菜单里已经有水杉输入法的全部入口。")).toBeNull();
   await act(async () => resolve([prefix + "Hans"]));
-  expect(await screen.findByText(/还有 1 个入口/)).toBeTruthy();
+  expect(await screen.findByText(/还有 2 个入口/)).toBeTruthy();
 });
 
 test("更换客户端后停止上一份打开系统设置的轮询窗口", async () => {
