@@ -81,6 +81,7 @@ struct Cloud {
     snapshot_uploads: usize,
     manual_snapshot: Option<Vec<u8>>,
     additions: Vec<(String, String, i64)>,
+    reject_add_words: HashSet<String>,
     switch_account_on_download: Option<SharedStorage>,
     /// 每次上传的快照原文，按上传顺序。
     uploaded_snapshots: Vec<String>,
@@ -110,6 +111,7 @@ impl Default for Cloud {
             snapshot_uploads: 0,
             manual_snapshot: None,
             additions: Vec::new(),
+            reject_add_words: HashSet::new(),
             switch_account_on_download: None,
             uploaded_snapshots: Vec::new(),
             switch_account_on_phrases: None,
@@ -319,9 +321,11 @@ impl AccountApi for FakeApi {
         weight: i64,
         _: &str,
     ) -> Result<msime_client_services::account::AccountDictionaryChange, AccountError> {
-        self.cloud()
-            .additions
-            .push((code.into(), word.into(), weight));
+        let mut cloud = self.cloud();
+        if cloud.reject_add_words.contains(word) {
+            return Err(AccountError::Invalid);
+        }
+        cloud.additions.push((code.into(), word.into(), weight));
         Ok(msime_client_services::account::AccountDictionaryChange {
             revision: 2,
             previous: None,
@@ -4172,4 +4176,32 @@ fn manual_merge_rejects_a_login_change_during_download_before_writing() {
     );
     assert_eq!(user_words(&options), ["你好"]);
     assert!(fixture.api.cloud().additions.is_empty());
+}
+
+#[test]
+fn manual_merge_skips_entries_rejected_as_invalid_during_upload() {
+    let fixture = Fixture::new();
+    let here = crate::tests::host_options_with_main_dictionary(&fixture.state_directory);
+    let remote = tempfile::tempdir().unwrap();
+    let there = crate::tests::host_options_with_main_dictionary(remote.path());
+    add_user_word(&here, "ni'hao", "你好", "valid-local");
+    add_user_word(&here, "na'shui", "拿水", "invalid-for-cloud");
+    let file = remote.path().join("empty-remote.ndjson");
+    HostLocal {
+        options: Some(there),
+        ..host_local(remote.path(), HostInputs::default())
+    }
+    .export_dictionary(&file)
+    .unwrap();
+    fixture.api.cloud().manual_snapshot = Some(std::fs::read(file).unwrap());
+    fixture.api.cloud().reject_add_words.insert("拿水".into());
+
+    assert_eq!(
+        manual::merge(&fixture.session, USER, here).unwrap(),
+        json!({"sent": 1, "added": 0, "skipped": 1, "more": false})
+    );
+    assert_eq!(
+        fixture.api.cloud().additions,
+        [("ni'hao".into(), "你好".into(), 100)]
+    );
 }

@@ -82,21 +82,31 @@ pub(crate) fn merge<A: AccountApi, S: AccountSessionStorage>(
             more = true;
             break;
         }
-        let kind = if word.kind == "quick" {
-            "quick_phrase"
-        } else {
-            &word.kind
+        let kind = match word.kind.as_str() {
+            "quick" | "quickPhrase" => "quick_phrase",
+            other => other,
         };
         let action = json!({"operation": "edit", "previous": null,
             "replacement": {"kind": kind, "key": entry.key, "value": entry.value, "weight": entry.weight},
             "request_id": msime_client_core::uuid::Uuid::new_v4().to_string()});
         let options = local.options()?;
-        session
+        match session
             .with_generation(generation, Some(&user), || {
                 Ok(crate::settings_dictionary::request(options, &action, || {}))
             })
-            .map_err(code)??;
-        added += 1;
+            .map_err(code)?
+        {
+            Ok(_) => added += 1,
+            // 单条云端词条被本机词库规则拒收（如只读预置词或缺少对应语言词库）时跳过，避免每次合并都卡在同一条上。
+            Err(
+                "dictionary_invalid_entry"
+                | "dictionary_invalid_word"
+                | "dictionary_bundled_readonly"
+                | "dictionary_pinyin_unavailable",
+            ) => skipped += 1,
+            Err("storage" | "dictionary_unavailable") => return Err(STORAGE.into()),
+            Err(error) => return Err(error.to_owned()),
+        }
     }
     for (id, word) in &here {
         if there.contains_key(id) {
@@ -110,13 +120,15 @@ pub(crate) fn merge<A: AccountApi, S: AccountSessionStorage>(
             more = true;
             break;
         }
-        session
-            .authenticated_as(&user, generation, |api, token| {
-                api.add_dictionary(kind, &word.key, &word.value, word.weight, token)
-                    .map_err(Into::into)
-            })
-            .map_err(|failure| failure.code().to_owned())?;
-        sent += 1;
+        match session.authenticated_as(&user, generation, |api, token| {
+            api.add_dictionary(kind, &word.key, &word.value, word.weight, token)
+                .map_err(Into::into)
+        }) {
+            Ok(_) => sent += 1,
+            // 单条本机词条不符合云端新增规则（如历史含数字的快捷短语编码或过长拼音编码）时跳过，不阻塞其余词条上传。
+            Err(failure) if failure.code() == "account_invalid" => skipped += 1,
+            Err(failure) => return Err(failure.code().to_owned()),
+        }
     }
     session
         .with_generation(generation, Some(&user), || Ok(()))
