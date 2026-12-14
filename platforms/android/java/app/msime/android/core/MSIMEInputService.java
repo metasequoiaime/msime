@@ -4151,13 +4151,14 @@ public final class MSIMEInputService extends InputMethodService {
         refreshModeSkinLibrary(preferences);
         imeTextEditPanel.applyPreferences(preferences);
         if (!clipboardHistoryEnabled && clipboardHistory != null) {
+            imePanels.invalidateClipboardHistoryLoad();
             clipboardHistory.clearQuietly();
             // The cloud half does not depend on this switch; only a panel left with nothing to show closes.
             if (imePanels.clipboardPanelOpen() && imePanels.cloudClipboardAllowed()) imePanels.renderClipboardHistory();
             else closeClipboardHistory();
         } else if (clipboardTurnedOn && imePanels.clipboardPanelOpen()) {
-            // A panel opened before the first live read says the history is off; replace that with the history.
-            imePanels.renderClipboardHistory();
+            if (clipboardTab == CloudClipboardPanelPolicy.Tab.LOCAL) imePanels.refreshClipboardHistoryAfterWrite();
+            else imePanels.renderClipboardHistory();
         }
         view = nextView;
         setChineseOutputChoice(nextTraditional, nextTraditionalVariant, nextCantoneseSimplified);
@@ -7672,6 +7673,7 @@ public final class MSIMEInputService extends InputMethodService {
     }
 
     void closeClipboardHistory() {
+        imePanels.invalidateClipboardHistoryLoad();
         imePanels.resetClipboardCategoryPicker();
         imePanels.dismissClipboardPreview();
         imePanels.clearClipboardDetail();
@@ -11602,7 +11604,12 @@ public final class MSIMEInputService extends InputMethodService {
         FrameLayout.LayoutParams moreOverlayParams = LayoutPolicy.frameMatchParentParams();
         moreOverlayParams.topMargin = pixels(32);
         clipboardSurface.addView(clipboardMoreOverlay, moreOverlayParams);
-        clipboardScroll.setOnScrollChangeListener((view, x, y, oldX, oldY) -> imePanels.updateClipboardBackToTop());
+        clipboardScroll.setOnScrollChangeListener((view, x, y, oldX, oldY) -> {
+            imePanels.updateClipboardBackToTop();
+            imePanels.clipboardCards.scheduleAppend();
+        });
+        clipboardPanel.addOnLayoutChangeListener((view, l, t, r, b, oldL, oldT, oldR, oldB) ->
+            imePanels.clipboardCards.scheduleAppend());
         ViewPolicy.hide(clipboardSurface);
         keyboardSurface.addView(clipboardSurface, LayoutPolicy.frameMatchParentParams());
         schemePanel = LayoutPolicy.column(this);

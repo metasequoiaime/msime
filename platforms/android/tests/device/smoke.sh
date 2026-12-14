@@ -23,6 +23,7 @@ theme=false
 key_faces=false
 spelling_editor=false
 clipboard_selection=false
+clipboard_large_history=false
 voice_empty=false
 # 单次 instrumentation 默认不设上限：完整套件里 NumberPadDeviceSmoke 一项就要跑约 6.5 分钟，整套的总时长由 workflow 的 timeout-minutes 兜底。需要给单次运行加上限时设置 MSIME_DEVICE_INSTRUMENTATION_TIMEOUT_SECONDS（秒）。
 instrumentation_timeout_seconds=${MSIME_DEVICE_INSTRUMENTATION_TIMEOUT_SECONDS:-}
@@ -48,8 +49,9 @@ for option in "${@:2}"; do
     --key-faces) key_faces=true ;;
     --spelling-editor) spelling_editor=true ;;
     --clipboard-selection) clipboard_selection=true ;;
+    --clipboard-large-history) clipboard_large_history=true ;;
     --voice-empty) voice_empty=true ;;
-    *) echo "usage: smoke.sh [emulator-5580] [--core] [--risk] [--settings] [--handwriting] [--statistics] [--feedback] [--diagnostics] [--text-edit-layout] [--trackpad-layout] [--oobe] [--crash-only] [--pr] [--release] [--space-copy] [--theme] [--key-faces] [--spelling-editor] [--voice-empty] [--clipboard-selection]" >&2; exit 1 ;;
+    *) echo "usage: smoke.sh [emulator-5580] [--core] [--risk] [--settings] [--handwriting] [--statistics] [--feedback] [--diagnostics] [--text-edit-layout] [--trackpad-layout] [--oobe] [--crash-only] [--pr] [--release] [--space-copy] [--theme] [--key-faces] [--spelling-editor] [--voice-empty] [--clipboard-selection] [--clipboard-large-history]" >&2; exit 1 ;;
   esac
 done
 [[ "$serial" == emulator-* ]] || { echo "Only the dedicated emulator is supported" >&2; exit 1; }
@@ -348,6 +350,10 @@ fi
 if [[ "$clipboard_selection" == true ]]; then
   check "Clipboard selection acceptance failed" MSIME_DEVICE_SMOKE_PASSED run_instrumentation app.msime.android.test/app.msime.android.test.ClipboardSegmentDragDeviceSmoke -e selection-only true
   finish "Dedicated Android AVD: clipboard selection acceptance passed"
+fi
+if [[ "$clipboard_large_history" == true ]]; then
+  check "大量剪贴板记录首屏与滚动验收失败" MSIME_DEVICE_SMOKE_PASSED run_instrumentation app.msime.android.test/app.msime.android.test.ClipboardSegmentDragDeviceSmoke -e large-history true
+  finish "Dedicated Android AVD: large clipboard history acceptance passed"
 fi
 if [[ "$voice_empty" == true ]]; then
   check_script "空语音顶部提示验收失败" platforms/android/tests/device/voice-lifecycle.sh "$serial" empty

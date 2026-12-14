@@ -53,12 +53,13 @@ final class ImePanels {
     /** 剪贴板面板首次打开时，历史快照在后台读取，避免把文件锁和 JSON 解析放在主线程。 */
     private long clipboardHistoryLoadGeneration;
     private boolean clipboardHistoryLoading;
-    private boolean clipboardHistoryLoadFailed;
-    private java.util.List<ClipboardHistory.Item> clipboardItemsForRender;
+    private java.util.List<ClipboardHistory.Item> clipboardHistorySnapshot;
+    final ImeClipboardCardList clipboardCards;
 
     ImePanels(MSIMEInputService s) {
         this.s = s;
         clipboardPreview = new ClipboardTextPreview(s);
+        clipboardCards = new ImeClipboardCardList(s);
         autoCloudClipboard = new ImeCloudClipboardAutoReceive(s);
     }
 
@@ -1491,19 +1492,18 @@ final class ImePanels {
     }
 
     /** 使在途读取失效，避免切到云端后旧结果只清掉内容而留下加载状态。 */
-    private void invalidateClipboardHistoryLoad() {
+    void invalidateClipboardHistoryLoad() {
         clipboardHistoryLoadGeneration++;
         clipboardHistoryLoading = false;
-        clipboardHistoryLoadFailed = false;
-        clipboardItemsForRender = null;
+        clipboardHistorySnapshot = null;
+        clipboardCards.reset();
     }
 
     /** 在本机页重新读取一份快照，所有写入和切回本机都走同一条路径。 */
     private void startClipboardHistoryLoad() {
         clipboardHistoryLoadGeneration++;
         clipboardHistoryLoading = true;
-        clipboardHistoryLoadFailed = false;
-        clipboardItemsForRender = null;
+        clipboardHistorySnapshot = null;
         long generation = clipboardHistoryLoadGeneration;
         renderClipboardHistory();
         loadClipboardHistoryAsync(generation);
@@ -1903,6 +1903,7 @@ final class ImePanels {
     }
 
     void renderClipboardHistory() {
+        clipboardCards.clearRenderer();
         dismissClipboardPreview();
         clipboardListedActionItem = null;
         if (s.clipboardPanel == null || s.clipboardHistory == null) return;
@@ -1928,32 +1929,31 @@ final class ImePanels {
             return;
         }
         boolean cloudAllowed = cloudClipboardTabAvailable();
-        if (!cloudAllowed) s.clipboardTab = CloudClipboardPanelPolicy.Tab.LOCAL;
+        if (!cloudAllowed && s.clipboardTab == CloudClipboardPanelPolicy.Tab.CLOUD) {
+            s.clipboardTab = CloudClipboardPanelPolicy.Tab.LOCAL;
+            if (s.clipboardHistoryEnabled) {
+                startClipboardHistoryLoad();
+                return;
+            }
+        }
         boolean cloud = s.clipboardTab == CloudClipboardPanelPolicy.Tab.CLOUD;
         if (!cloud && clipboardSegments != null) {
             renderClipboardSegmentation();
             return;
         }
         java.util.List<TextView> notes = new java.util.ArrayList<>(2);
-        // 本机历史在画顶行之前读一次：顶行的条数和下面的卡片用的是同一份，不读第二次。读不出来时 items 为 null，提示照旧画在下面。
+        // 顶行、筛选和列表重画共用后台读出的快照。
         java.util.List<ClipboardHistory.Item> items = null;
-        if (!cloud && s.clipboardHistoryEnabled && !clipboardHistoryLoading
-                && !clipboardHistoryLoadFailed) {
-            try {
-                items = clipboardItemsForRender == null ? s.clipboardHistory.load() : clipboardItemsForRender;
-                clipboardItemsForRender = null;
-                clipboardCategoryLabel();
-                if (clipboardCategory != null) {
-                    java.util.List<ClipboardHistory.Item> filtered = new java.util.ArrayList<>();
-                    for (ClipboardHistory.Item item : items) {
-                        if (clipboardCategory.isEmpty() ? item.categoryId() == null
-                            : clipboardCategory.equals(item.categoryId())) filtered.add(item);
-                    }
-                    items = filtered;
+        if (!cloud && s.clipboardHistoryEnabled && clipboardHistorySnapshot != null) {
+            items = clipboardHistorySnapshot;
+            clipboardCategoryLabel();
+            if (clipboardCategory != null) {
+                java.util.List<ClipboardHistory.Item> filtered = new java.util.ArrayList<>();
+                for (ClipboardHistory.Item item : items) {
+                    if (clipboardCategory.isEmpty() ? item.categoryId() == null
+                        : clipboardCategory.equals(item.categoryId())) filtered.add(item);
                 }
-            } catch (RuntimeException error) {
-                items = null;
-                clipboardHistoryLoadFailed = true;
+                items = filtered;
             }
         }
         // 多选时选中的记录可能已经不在了（多选中照样能左滑删除、长按删除，别处也可能删掉或清空）：每次重画都按刚读出的这份历史收窄选择，不然顶行条数、①②③④ 的序号和 4 项上限都会把它算进去，「插入」还会插进一条已经删掉的文字（#10411）。换分类时会退出多选，所以 items 就是当前能选的全部记录。
@@ -2141,99 +2141,108 @@ final class ImePanels {
             if (items.isEmpty()) notes.add(clipboardNote(clipboardCategory == null
                 ? "复制的文字会自动出现在这里，点按即可插入\n只保存在本机"
                 : "此分类还没有记录，长按记录后可移动分类"));
-            long now = System.currentTimeMillis();
-            int columns = s.clipboardColumns;
-            float reveal = ClipboardSwipePolicy.revealWidth(DimensionPolicy.density(s),
-                clipboardCellWidth(columns) - (clipboardSelectionMode ? 0 : s.pixels(38)));
-            boolean swipedPresent = false;
-            ClipboardHistory.Item actionItem = null;
-            for (int index = 0; index < items.size(); index++) {
-                ClipboardHistory.Item item = items.get(index);
-                String categoryName = "本机";
-                for (ClipboardHistoryStore.Category category : s.clipboardHistory.categories())
-                    if (category.id().equals(item.categoryId())) { categoryName = category.name(); break; }
-                String meta = (item.pinned() ? "已置顶 · " : "") + categoryName + " · "
-                    + RelativeTimePolicy.timestampAgo(item.timestamp(), now);
-                boolean managed = item.text().equals(clipboardActionText);
-                boolean swiped = item.text().equals(clipboardSwipedText);
-                swipedPresent |= swiped;
-                Button card = newClipboardCard(item.text(), meta, managed, () -> {
-                    if (clipboardSelectionMode) {
-                        if (clipboardSelectedTexts.contains(item.text())) {
-                            clipboardSelectedTexts.remove(item.text());
-                        } else if (ClipboardSelectionPolicy.canSelect(clipboardSelectedTexts.size())) {
-                            clipboardSelectedTexts.add(item.text());
-                        } else {
-                            s.notice("最多只能选择 " + ClipboardSelectionPolicy.MAX_SELECTIONS + " 项");
-                        }
-                        renderClipboardHistory();
-                        return;
-                    }
-                    // 有一条左滑打开着时，点任何一张卡片只把它收回，不插入。
-                    if (clipboardSwipedText != null) {
-                        closeClipboardSwipe();
-                        return;
-                    }
-                    s.insertClipboardText(item.text());
-                });
-                card.setContentDescription((item.pinned() ? "已置顶；" : "") + "点按插入剪贴板记录，左滑删除，右滑查看详情，长按管理");
-                // 选中项的序号按点选先后算（LinkedHashSet 的迭代顺序），取消一项后后面的各项在这次重画时自然前移（#10411）。
-                int ordinal = clipboardSelectionMode
-                    ? ClipboardSelectionPolicy.ordinal(clipboardSelectedTexts, item.text()) : -1;
-                if (clipboardSelectionMode) {
-                    card.setContentDescription(ClipboardSelectionPolicy.selectedDescription(ordinal)
-                        + "点按选择剪贴板记录");
-                    ViewPolicy.setSelected(card, ordinal >= 0);
-                    // 右上角要留给序号角标，正文右边多让出一截，长文字不会压在角标底下。
-                    if (ClipboardSelectionPolicy.hasOrdinalBadge(ordinal))
-                        LayoutPolicy.setPaddingDp(card, s, 12, 8, 30, 8);
-                }
-                card.setOnLongClickListener(ignored -> {
-                    s.imeKeyFeedback.playFeedback(card);
-                    clipboardActionText = item.text();
-                    clipboardClearPending = false;
-                    clipboardMoreOpen = false;
-                    clipboardSwipedText = null;
-                    renderClipboardHistory();
-                    return true;
-                });
-                View cell = clipboardSwipeCell(card, item, swiped, reveal, ordinal);
-                if (!clipboardSelectionMode) {
-                    LinearLayout withDetail = LayoutPolicy.row(s);
-                    KeyboardIconKey detail = new KeyboardIconKey(s, KeyboardIconKey.Kind.INFO);
-                    detail.setKeyboardRole(KeyboardKeyRole.GLYPH);
-                    detail.setText("详情");
-                    detail.setContentDescription("查看这条剪贴板记录详情");
-                    ViewPolicy.clearMinimumSize(detail);
-                    ViewPolicy.clearStateListAnimator(detail);
-                    ViewPolicy.setPadding(detail, 0, 0, 0, 0);
-                    bindFeedbackAction(detail, () -> openClipboardDetail(
-                        item, ClipboardDetailPolicy.Origin.LIST));
-                    detail.setLayoutParams(new LinearLayout.LayoutParams(s.pixels(38),
-                        LinearLayout.LayoutParams.MATCH_PARENT));
-                    withDetail.addView(cell, new LinearLayout.LayoutParams(0,
-                        LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-                    cell = withDetail;
-                }
-                placeClipboardCell(index, items.size(), cell);
-                if (managed) {
-                    actionItem = item;
-                    clipboardListedActionItem = item;
-                }
-                // 操作行放在这条所在那一行的下面：双列时跨在两条下方，不插进两条中间。
-                boolean rowEnds = index == items.size() - 1
-                    || ClipboardLayoutPolicy.row(index + 1, columns) != ClipboardLayoutPolicy.row(index, columns);
-                if (rowEnds && actionItem != null) {
-                    renderClipboardItemActions(actionItem, cloudAllowed);
-                    actionItem = null;
-                }
+            java.util.List<ClipboardHistory.Item> visibleItems = items;
+            if (clipboardSwipedText != null
+                    && visibleItems.stream().noneMatch(item -> item.text().equals(clipboardSwipedText))) {
+                clipboardSwipedText = null;
             }
-            // 打开着的那一条已经不在了（别处删掉或清空）：不再记着它。
-            if (!swipedPresent) clipboardSwipedText = null;
+            clipboardCards.show(visibleItems, (from, to) ->
+                renderClipboardRows(visibleItems, from, to, cloudAllowed));
         }
         s.imeStyler.applySkin();
         for (TextView note : notes) ViewPolicy.setTextColor(note, ImeStyler.fade(s.skin.keyForeground(), .6));
         s.clipboardScroll.post(this::updateClipboardBackToTop);
+    }
+
+    private void renderClipboardRows(java.util.List<ClipboardHistory.Item> items, int from, int to,
+            boolean cloudAllowed) {
+        long now = System.currentTimeMillis();
+        int columns = s.clipboardColumns;
+        float reveal = ClipboardSwipePolicy.revealWidth(DimensionPolicy.density(s),
+            clipboardCellWidth(columns) - (clipboardSelectionMode ? 0 : s.pixels(38)));
+        ClipboardHistory.Item actionItem = null;
+        var categories = s.clipboardHistory.categories();
+        for (int index = from; index < to; index++) {
+            ClipboardHistory.Item item = items.get(index);
+            String categoryName = "本机";
+            for (ClipboardHistoryStore.Category category : categories)
+                if (category.id().equals(item.categoryId())) { categoryName = category.name(); break; }
+            String meta = (item.pinned() ? "已置顶 · " : "") + categoryName + " · "
+                + RelativeTimePolicy.timestampAgo(item.timestamp(), now);
+            boolean managed = item.text().equals(clipboardActionText);
+            boolean swiped = item.text().equals(clipboardSwipedText);
+            Button card = newClipboardCard(item.text(), meta, managed, () -> {
+                if (clipboardSelectionMode) {
+                    if (clipboardSelectedTexts.contains(item.text())) {
+                        clipboardSelectedTexts.remove(item.text());
+                    } else if (ClipboardSelectionPolicy.canSelect(clipboardSelectedTexts.size())) {
+                        clipboardSelectedTexts.add(item.text());
+                    } else {
+                        s.notice("最多只能选择 " + ClipboardSelectionPolicy.MAX_SELECTIONS + " 项");
+                    }
+                    renderClipboardHistory();
+                    return;
+                }
+                // 有一条左滑打开着时，点任何一张卡片只把它收回，不插入。
+                if (clipboardSwipedText != null) {
+                    closeClipboardSwipe();
+                    return;
+                }
+                s.insertClipboardText(item.text());
+            });
+            card.setContentDescription((item.pinned() ? "已置顶；" : "") + "点按插入剪贴板记录，左滑删除，右滑查看详情，长按管理");
+            // 选中项的序号按点选先后算（LinkedHashSet 的迭代顺序），取消一项后后面的各项在这次重画时自然前移（#10411）。
+            int ordinal = clipboardSelectionMode
+                ? ClipboardSelectionPolicy.ordinal(clipboardSelectedTexts, item.text()) : -1;
+            if (clipboardSelectionMode) {
+                card.setContentDescription(ClipboardSelectionPolicy.selectedDescription(ordinal)
+                    + "点按选择剪贴板记录");
+                ViewPolicy.setSelected(card, ordinal >= 0);
+                // 右上角要留给序号角标，正文右边多让出一截，长文字不会压在角标底下。
+                if (ClipboardSelectionPolicy.hasOrdinalBadge(ordinal))
+                    LayoutPolicy.setPaddingDp(card, s, 12, 8, 30, 8);
+            }
+            card.setOnLongClickListener(ignored -> {
+                s.imeKeyFeedback.playFeedback(card);
+                clipboardActionText = item.text();
+                clipboardClearPending = false;
+                clipboardMoreOpen = false;
+                clipboardSwipedText = null;
+                renderClipboardHistory();
+                return true;
+            });
+            View cell = clipboardSwipeCell(card, item, swiped, reveal, ordinal);
+            if (!clipboardSelectionMode) {
+                LinearLayout withDetail = LayoutPolicy.row(s);
+                KeyboardIconKey detail = new KeyboardIconKey(s, KeyboardIconKey.Kind.INFO);
+                detail.setKeyboardRole(KeyboardKeyRole.GLYPH);
+                detail.setText("详情");
+                detail.setContentDescription("查看这条剪贴板记录详情");
+                ViewPolicy.clearMinimumSize(detail);
+                ViewPolicy.clearStateListAnimator(detail);
+                ViewPolicy.setPadding(detail, 0, 0, 0, 0);
+                bindFeedbackAction(detail, () -> openClipboardDetail(
+                    item, ClipboardDetailPolicy.Origin.LIST));
+                detail.setLayoutParams(new LinearLayout.LayoutParams(s.pixels(38),
+                    LinearLayout.LayoutParams.MATCH_PARENT));
+                withDetail.addView(cell, new LinearLayout.LayoutParams(0,
+                    LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+                cell = withDetail;
+            }
+            placeClipboardCell(index, items.size(), cell);
+            if (from > 0) s.imeStyler.applySkinToView(cell);
+            if (managed) {
+                actionItem = item;
+                clipboardListedActionItem = item;
+            }
+            // 操作行放在这条所在那一行的下面：双列时跨在两条下方，不插进两条中间。
+            boolean rowEnds = index == items.size() - 1
+                || ClipboardLayoutPolicy.row(index + 1, columns) != ClipboardLayoutPolicy.row(index, columns);
+            if (rowEnds && actionItem != null) {
+                renderClipboardItemActions(actionItem, cloudAllowed, from > 0);
+                actionItem = null;
+            }
+        }
     }
 
     private void loadClipboardHistoryAsync(long generation) {
@@ -2245,17 +2254,16 @@ final class ImePanels {
                 catch (RuntimeException ignored) { }
                 final java.util.List<ClipboardHistory.Item> loaded = items;
                 s.main.post(() -> {
-                    if (!ClipboardHistoryLoadPolicy.accepts(generation, clipboardHistoryLoadGeneration,
+                    if (history != s.clipboardHistory || !s.clipboardHistoryEnabled
+                            || !ClipboardHistoryLoadPolicy.accepts(generation, clipboardHistoryLoadGeneration,
                             clipboardPanelOpen(), s.clipboardTab == CloudClipboardPanelPolicy.Tab.LOCAL)) return;
                     clipboardHistoryLoading = false;
-                    clipboardHistoryLoadFailed = loaded == null;
-                    clipboardItemsForRender = loaded;
+                    clipboardHistorySnapshot = loaded;
                     renderClipboardHistory();
                 });
             });
         } catch (java.util.concurrent.RejectedExecutionException error) {
             clipboardHistoryLoading = false;
-            clipboardHistoryLoadFailed = true;
             renderClipboardHistory();
         }
     }
@@ -2403,7 +2411,7 @@ final class ImePanels {
      *
      * <p>原来是 `PopupMenu`：弹出菜单是可获得焦点的窗口，打开时编辑器的窗口失去焦点，在 Via 这类用系统 WebView 的浏览器里键盘随即被收起（#5653）。画在面板里的按钮不会碰窗口焦点。
      */
-    private void renderClipboardItemActions(ClipboardHistory.Item item, boolean cloudAllowed) {
+    private void renderClipboardItemActions(ClipboardHistory.Item item, boolean cloudAllowed, boolean appended) {
         // 操作分两行：一行放不下「添加到常用语」「发到云剪贴板」两个长按钮和其余几个短按钮，挤在一行时每个按钮都被截成省略号。阅读顺序是 固定、删除、编辑、分词、分享、移动分类、添加到常用语、发到云剪贴板、收起。
         LinearLayout row = addClipboardItemActionRow();
         clipboardItemAction(row, item.pinned() ? "取消固定" : "固定", () -> {
@@ -2449,6 +2457,10 @@ final class ImePanels {
             clipboardActionText = null;
             renderClipboardHistory();
         });
+        if (appended) {
+            s.imeStyler.applySkinToView(row);
+            s.imeStyler.applySkinToView(more);
+        }
     }
 
     /** 操作行里的一行：加在面板里当前位置（紧贴被长按那条的下方），返回给调用方往里放按钮。 */
