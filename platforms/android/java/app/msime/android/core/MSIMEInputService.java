@@ -11191,8 +11191,11 @@ public final class MSIMEInputService extends InputMethodService {
             int heightMode = MeasureSpec.getMode(heightMeasureSpec);
             boolean fitHeadroom = headroomCap > 0 && own != null && heightMode == MeasureSpec.AT_MOST;
             int available = fitHeadroom ? MeasureSpec.getSize(heightMeasureSpec) + own.topMargin : 0;
-            measureChildWithMargins(base, widthMeasureSpec, 0, fitHeadroom
-                ? MeasureSpec.makeMeasureSpec(available, MeasureSpec.AT_MOST) : heightMeasureSpec, 0);
+            int baseHeightSpec = fitHeadroom
+                ? MeasureSpec.makeMeasureSpec(available, MeasureSpec.AT_MOST) : heightMeasureSpec;
+            measureChildWithMargins(base, widthMeasureSpec, 0, baseHeightSpec, 0);
+            if (service != null && service.imeFrame.alignCandidates(base))
+                measureChildWithMargins(base, widthMeasureSpec, 0, baseHeightSpec, 0);
             int height = base.getMeasuredHeight() + getPaddingTop() + getPaddingBottom();
             if (fitHeadroom) own.topMargin = PanelGeometry.fittedHeadroomPx(headroomCap, available, height);
             else if (headroomCap > 0 && own != null && heightMode == MeasureSpec.UNSPECIFIED) own.topMargin = headroomCap;
