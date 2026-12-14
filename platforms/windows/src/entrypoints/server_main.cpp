@@ -1995,8 +1995,8 @@ int wmain(int argc, wchar_t **argv) {
       return std::optional<bool>(
           traditional_output->load(std::memory_order_acquire));
     });
-    const ShellLaunchContext shell_context{
-        config.state_root, config.state_root / L"runtime-options.json"};
+    const ShellLaunchContext shell_context =
+        server_shell_context(config.state_root, config_path, production);
     const auto launch_shell = [&](const ShellSurfaceRequest &request) {
       const auto executable =
           shell_executable(shell_directory, configured_shell, request, panel_host);
