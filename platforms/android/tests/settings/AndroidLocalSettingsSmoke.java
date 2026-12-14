@@ -95,6 +95,21 @@ public final class AndroidLocalSettingsSmoke {
             check(!hiddenControl.bool(control) && !hiddenControl.synced().containsKey(control),
                 "clipboard control stays on device");
         }
+        String symbolKey = AndroidLocalSettings.TOOLBAR_SYMBOL;
+        String mascots = AndroidLocalSettings.SYMBOL_RETURN_MASCOTS;
+        check(settings.bool(symbolKey) && settings.bool(mascots), "existing symbol defaults");
+        AndroidLocalSettings.Snapshot invalidSymbols = new AndroidLocalSettings.Snapshot(
+            AndroidLocalSettings.accepted(Map.of(symbolKey, "false", mascots, 0)));
+        check(invalidSymbols.bool(symbolKey) && invalidSymbols.bool(mascots), "invalid symbol values fall back");
+        for (boolean key : new boolean[] {true, false}) {
+            for (boolean art : new boolean[] {true, false}) {
+                AndroidLocalSettings.Snapshot choices = new AndroidLocalSettings.Snapshot(
+                    AndroidLocalSettings.accepted(Map.of(symbolKey, key, mascots, art)));
+                check(choices.bool(symbolKey) == key && choices.bool(mascots) == art, "independent symbol options");
+                check(!choices.synced().containsKey(symbolKey) && !choices.synced().containsKey(mascots),
+                    "symbol options stay local");
+            }
+        }
         check(!settings.bool(AndroidLocalSettings.TOOLBAR_HIDDEN), "toolbar hidden default");
         check(!settings.has(AndroidLocalSettings.TOOLBAR_SIZE_PERCENT), "toolbar size follows candidates by default");
         check(settings.integer(AndroidLocalSettings.TOOLBAR_SIZE_PERCENT) == 100, "toolbar size fallback");

@@ -150,6 +150,10 @@ public final class AndroidLocalSettings {
     public static final String SYMBOL_CATEGORY_ORDER = "platform.android.symbol_category_order";
     /** 中文工具栏上的「随」入口，默认不显示；这里只保存入口可见性，运行时随机开关不持久化。 */
     public static final String TOOLBAR_RANDOM_DIGITS = "platform.android.toolbar_random_digits";
+    /** 中文 26 键长空格样式的工具栏「符」键。 */
+    public static final String TOOLBAR_SYMBOL = "platform.android.toolbar_symbol";
+    /** 符号面板整行返回按钮两端的装饰。 */
+    public static final String SYMBOL_RETURN_MASCOTS = "platform.android.symbol_return_mascots";
     /** 工具栏上的「文本编辑」按钮（#6351），点按开关文本编辑面板，默认不显示；同步字段表里没有这个键，先只在本机。 */
     public static final String TOOLBAR_TEXT_EDIT = "platform.android.toolbar_text_edit";
     public static final String TOOLBAR_SELECT_ALL = "platform.android.toolbar_select_all";
@@ -332,6 +336,8 @@ public final class AndroidLocalSettings {
         bool(TOOLBAR_COPY, false, false);
         bool(TOOLBAR_PASTE, false, false);
         bool(TOOLBAR_RANDOM_DIGITS, false, false);
+        bool(TOOLBAR_SYMBOL, true, false);
+        bool(SYMBOL_RETURN_MASCOTS, true, false);
         text(TOOLBAR_ORDER, ToolbarOrderPolicy.format(ToolbarOrderPolicy.DEFAULT_ORDER), false,
             ToolbarOrderPolicy::normalize);
         choice(TOOLBAR_PINNED, ToolbarPinnedPolicy.DEFAULT.id, false, ToolbarPinnedPolicy.choices());
