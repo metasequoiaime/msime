@@ -165,7 +165,8 @@ public final class TouchKeyStyle {
                 offersAny(edition, KeyboardScheme.QUANPIN, KeyboardScheme.XIAOHE, KeyboardScheme.WUBI, KeyboardScheme.CANTONESE),
                 offersAny(edition, KeyboardScheme.QUANPIN_FOURTEEN_KEY, KeyboardScheme.QUANPIN_EIGHTEEN_KEY,
                     KeyboardScheme.XIAOHE, KeyboardScheme.WUBI),
-                offersAny(edition, KeyboardScheme.QUANPIN_NINE_KEY, KeyboardScheme.NINE_KEY_SHUANGPIN, KeyboardScheme.STROKE));
+                offersAny(edition, KeyboardScheme.QUANPIN_NINE_KEY, KeyboardScheme.NINE_KEY_SHUANGPIN,
+                    KeyboardScheme.CANTONESE_NINE_KEY, KeyboardScheme.STROKE));
         }
 
         /** 至少有一组：键盘页列出「按键布局」入口。 */
