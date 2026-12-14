@@ -22,7 +22,9 @@ public final class SplitKeyboardPolicy {
     public static final int THRESHOLD_STEP_DP = 20;
     /** 中间空隙百分比的有界设置，默认保持原来的 25%。 */
     public static final int MIN_GAP_PERCENT = 10;
-    public static final int MAX_GAP_PERCENT = 40;
+    public static final int MAX_GAP_PERCENT = 60;
+    /** 旧范围内的选择不随窗口收缩而改变。 */
+    private static final int ORIGINAL_MAX_GAP_PERCENT = 40;
     public static final int DEFAULT_GAP_PERCENT = 25;
     public static final int GAP_PERCENT_STEP = 5;
     /** 两侧原始键区的合计上限；重复 G/V 仍从中缝借一个键宽。 */
@@ -136,6 +138,12 @@ public final class SplitKeyboardPolicy {
      */
     public static float gapFraction(int availableWidthDp, int gapPercent, boolean explicit) {
         float chosen = BoundsPolicy.bounded(gapPercent, MIN_GAP_PERCENT, MAX_GAP_PERCENT) / 100f;
+        if (gapPercent > ORIGINAL_MAX_GAP_PERCENT) {
+            // 新增的宽缝沿用手机分离的 36 dp 键帽下限。第一排十个键，按最大键距预留宽度。
+            float keyArea = 10f * (PHONE_MIN_LETTER_KEY_WIDTH_DP + KeyboardSpacingPolicy.MAX_KEY_SPACING_TENTHS / 10f);
+            float limit = availableWidthDp > 0 ? 1f - keyArea / availableWidthDp : 0f;
+            chosen = Math.min(chosen, Math.max(ORIGINAL_MAX_GAP_PERCENT / 100f, limit));
+        }
         if (explicit) return chosen;
         return Math.max(chosen, availableWidthDp <= 0 ? 0f
             : 1f - (float) MAX_KEY_AREA_WIDTH_DP / availableWidthDp);
