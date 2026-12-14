@@ -11,7 +11,7 @@ import java.util.List;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-/** 用 Android 的真实 JSON 实现核对润色回复，不访问网络或用户资料。 */
+/** 在 Android 上核对语音回复与自动上屏。转写上传只访问回环测试服务。 */
 public final class VoicePolishReplyDeviceSmoke extends Instrumentation {
     private static final String POLISHED = "synthetic polished text";
 
@@ -21,6 +21,7 @@ public final class VoicePolishReplyDeviceSmoke extends Instrumentation {
         Bundle result = new Bundle();
         try {
             VoiceAutoInsertDeviceCases.run(this);
+            HttpAsrUploadDeviceCases.run();
             // 直接调用产品的私有解析入口，不为测试扩大生产 API。
             Method parser = VoicePolisher.class.getDeclaredMethod("content", String.class);
             Method asrStatus = HttpAsrResponsePolicy.class.getDeclaredMethod("responseAllowed", String.class);
