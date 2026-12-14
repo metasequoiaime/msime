@@ -1,4 +1,5 @@
 #pragma once
+#include "../UiLessCandidateSelection.h"
 #include "../HostFocusState.h"
 #include "../WubiCommitOwner.h"
 #include "../PreferenceBarrier.h"
@@ -384,7 +385,7 @@ class CMetasequoiaIME : public ITfTextInputProcessorEx,
     HRESULT _SelectHighlightedHostCandidate(TfEditCookie ec, _In_ ITfContext *pContext, UINT serverMsgType = 0,
                                             _In_opt_ const std::wstring *serverReply = nullptr);
     HRESULT _SelectUiLessCandidate(TfEditCookie ec, ITfContext *pContext,
-                                  const msime::tsf::EngineCandidateIdentity &candidate);
+                                  const msime::tsf::UiLessCandidateSelection &candidate);
     HRESULT _ApplySelectedHostCandidate(TfEditCookie ec, ITfContext *pContext, const std::string &raw);
     // typedKey：产生这个答复的字符键，宿主会话在没有组字时不收它时，按上屏这个字符处理（DeclinedIdleCharacterCommit）；不是字符键的答复传 '\0'。
     HRESULT _ApplyHostCompositionResult(TfEditCookie ec, ITfContext *pContext,
@@ -464,7 +465,8 @@ class CMetasequoiaIME : public ITfTextInputProcessorEx,
   private:
     // functions for the composition object.
     HRESULT _HandleCompositionInputWorker(_In_ CCompositionProcessorEngine *pCompositionProcessorEngine,
-                                          TfEditCookie ec, _In_ ITfContext *pContext, uint64_t requestId);
+                                          TfEditCookie ec, _In_ ITfContext *pContext, uint64_t requestId,
+                                          bool preserveUiLessPage = false);
     HRESULT _CreateAndStartCandidate(_In_ CCompositionProcessorEngine *pCompositionProcessorEngine, TfEditCookie ec,
                                      _In_ ITfContext *pContext);
     // localSlotSelected：数字键在 presenter 这一页上选中了按键位置的那一项。宿主会话这一页比 Server 那一页短时为假，这时仍要读 Server 的回复跟着选，只是读不到回复时不再退回本地高亮项。

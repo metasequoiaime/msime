@@ -116,7 +116,14 @@ SessionController::SessionController(
         }
       }),
       workers_(
-          transport, input_, focus_, clients, std::move(key),
+          transport, input_, focus_, clients,
+          [this, key = std::move(key)](InputState &state, const FocusLease &lease,
+                                      const FanyImeNamedpipeData &packet) {
+            auto reply = key(state, lease, packet);
+            if (reply)
+              uiless_candidates_.prepare(lease, *reply, packet);
+            return reply;
+          },
           [this](const FocusRoute &route, const FanyImeNamedpipeData &packet) {
             if (route.route) {
               candidates_.event(*route.route, packet);
@@ -179,6 +186,9 @@ SessionController::SessionController(
            [this](const FocusLease &lease) {
              if (presentation_.open_cloud_clipboard)
                presentation_.open_cloud_clipboard(lease);
+           },
+           [this](const FocusLease &lease, const FanyImeUiLessSelection::Request &request) {
+             select_uiless(lease, request);
            }},
           transactions_) {
   if (!event_ || !healthy_ || !stop_service_ || interval.count() < 1 ||
@@ -226,13 +236,6 @@ SessionController::request_selection(const FocusLease &lease, uint64_t session,
   std::unique_lock transaction(*transactions_, std::try_to_lock);
   if (!transaction.owns_lock())
     return SelectionRequestResult::Busy;
-  const auto fail = [&] {
-    focus_.invalidate(lease.transport);
-    transport_.close(lease.transport);
-    failure_ = ControllerFailure::Control;
-    request_stop();
-    return SelectionRequestResult::Failed;
-  };
   try {
     const auto shown = candidate_view();
     if (!shown || !shown->visible || shown->session != session ||
@@ -276,51 +279,101 @@ SessionController::request_selection(const FocusLease &lease, uint64_t session,
                                          translation_page, selection);
     }, InputTaskPriority::Foreground);
     if (!prepared || prepared->get() != InputTaskStatus::Completed)
-      return fail();
+      return fail_selection(lease);
     if (!pending)
       return SelectionRequestResult::Rejected;
-    if (!pending->ui_selection || stopping_ ||
-        deliver_ui_selection(transport_, focus_, lease,
-                             *pending->ui_selection) != UiDeliveryResult::Sent)
-      return fail();
-    bool delivered = false;
-    auto confirmed = input_.submit([&](InputState &state) {
-      if (stopping_)
-        return;
-      delivered = state.ui_delivered(
-          lease, pending->source.transition.at("view").at("generation"));
-      if (delivered) {
-        const bool active = focus_.with_active(lease, [&] {
-          if (!transport_.current(lease.transport)) {
-            delivered = false;
-            return;
-          }
-          // UI has no key packet. Preserve the last confirmed screen anchor;
-          // id zero and ui_selection distinguish this callback from key input.
-          FanyImeNamedpipeData packet{};
-          packet.client_id = lease.transport.client;
-          packet.event_type = FanyImePipeEventType::KeyEvent;
-          packet.point[0] = painted->x;
-          packet.point[1] = painted->y;
-          // 点选也要保住游戏会话标记，否则点选之后的快照会按普通宿主处理。
-          packet.modifiers_down = painted->game_host ? PipeMetadata::GameHost : 0;
-          candidates_.delivered(lease, *pending, packet);
-          if (presentation_.delivered)
-            presentation_.delivered(lease, *pending, packet);
-        });
-        delivered = delivered && active;
-        // 只选了一部分、组字还在时候选窗不关，展开也还开着。
-        if (delivered)
-          refresh_expansion(lease);
-      }
-    }, InputTaskPriority::Foreground);
-    if (!confirmed || confirmed->get() != InputTaskStatus::Completed ||
-        !delivered)
-      return fail();
-    return SelectionRequestResult::Sent;
+    // 保留最后确认的候选窗锚点。请求号 0 表明这次不是键盘派发。
+    FanyImeNamedpipeData packet{};
+    packet.client_id = lease.transport.client;
+    packet.event_type = FanyImePipeEventType::KeyEvent;
+    packet.point[0] = painted->x;
+    packet.point[1] = painted->y;
+    packet.modifiers_down = painted->game_host ? PipeMetadata::GameHost : 0;
+    return deliver_selection(lease, *pending, packet) ? SelectionRequestResult::Sent
+                                                        : fail_selection(lease);
   } catch (...) {
-    return fail();
+    return fail_selection(lease);
   }
+}
+void SessionController::select_uiless(const FocusLease &lease,
+                                      const FanyImeUiLessSelection::Request &request) {
+  // SessionPump 持有事务锁，选择和结果投递必须排在相邻按键之间。
+  try {
+    bool failed = false;
+    auto result = input_.submit([&](InputState &state) {
+      if (stopping_ || !transport_.current(lease.transport))
+        return;
+      const auto selected = uiless_candidates_.selection(lease, request);
+      if (!selected)
+        return;
+      const auto pending = state.select_candidate(
+          lease, selected->session, selected->generation, selected->row.index,
+          selected->translation_page, selected->row.candidate, true);
+      if (!pending)
+        return;
+      uiless_candidates_.selected(*pending);
+      FanyImeNamedpipeData packet{};
+      packet.client_id = lease.transport.client;
+      packet.event_type = FanyImePipeEventType::KeyEvent;
+      packet.modifiers_down = FanyImePipeFlags::UiLess | FanyImePipeFlags::ServerUiLessCandidates;
+      // 后台任务不能在选择与回执之间发布一张仍用旧组字前缀的页面。
+      failed = !send_selection(lease, *pending) ||
+               !confirm_selection(state, lease, *pending, packet);
+    }, InputTaskPriority::Foreground);
+    if ((!result && !stopping_) ||
+        (result && (result->get() != InputTaskStatus::Completed || failed))) {
+      focus_.invalidate(lease.transport);
+      transport_.close(lease.transport);
+    }
+  } catch (...) {
+    focus_.invalidate(lease.transport);
+    transport_.close(lease.transport);
+  }
+}
+bool SessionController::send_selection(const FocusLease &lease,
+                                       const PendingReply &pending) {
+  return pending.ui_selection && !stopping_ &&
+         deliver_ui_selection(transport_, focus_, lease,
+                              *pending.ui_selection) == UiDeliveryResult::Sent;
+}
+bool SessionController::confirm_selection(InputState &state, const FocusLease &lease,
+                                          const PendingReply &pending,
+                                          const FanyImeNamedpipeData &packet) {
+  const auto &view = pending.source.transition.at("view");
+  if (stopping_ || !state.ui_delivered(lease, view.at("generation")))
+    return false;
+  bool delivered = false;
+  focus_.with_active(lease, [&] {
+    if (!transport_.current(lease.transport))
+      return;
+    candidates_.delivered(lease, pending, packet);
+    if (presentation_.delivered)
+      presentation_.delivered(lease, pending, packet);
+    delivered = true;
+  });
+  if (delivered && (packet.modifiers_down & FanyImePipeFlags::ServerUiLessCandidates))
+    push_uiless_candidates(lease, view);
+  else if (delivered)
+    refresh_expansion(lease);
+  return delivered;
+}
+bool SessionController::deliver_selection(const FocusLease &lease,
+                                          const PendingReply &pending,
+                                          FanyImeNamedpipeData packet) {
+  if (!send_selection(lease, pending))
+    return false;
+  bool delivered = false;
+  auto confirmed = input_.submit([&](InputState &state) {
+    delivered = confirm_selection(state, lease, pending, packet);
+  }, InputTaskPriority::Foreground);
+  return confirmed && confirmed->get() == InputTaskStatus::Completed && delivered;
+}
+SelectionRequestResult SessionController::fail_selection(const FocusLease &lease) {
+  focus_.invalidate(lease.transport);
+  transport_.close(lease.transport);
+  failure_ = ControllerFailure::Control;
+  request_stop();
+  return SelectionRequestResult::Failed;
 }
 void SessionController::set_candidate_expansion(const FocusLease &lease, bool open) {
   candidates_.expansion(lease, open);

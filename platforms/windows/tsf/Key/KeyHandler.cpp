@@ -1333,7 +1333,8 @@ HRESULT CMetasequoiaIME::_ApplyHostCompositionResult(TfEditCookie ec, ITfContext
 //----------------------------------------------------------------------------
 
 HRESULT CMetasequoiaIME::_HandleCompositionInputWorker(_In_ CCompositionProcessorEngine *pCompositionProcessorEngine,
-                                                       TfEditCookie ec, _In_ ITfContext *pContext, uint64_t requestId)
+                                                       TfEditCookie ec, _In_ ITfContext *pContext, uint64_t requestId,
+                                                       bool preserveUiLessPage)
 {
     ++_editorOperationSerial;
     HRESULT hr = S_OK;
@@ -1591,7 +1592,7 @@ HRESULT CMetasequoiaIME::_HandleCompositionInputWorker(_In_ CCompositionProcesso
                 _pCandidateListUIPresenter->_ApplyUiLessPayload(uiLessPage);
             }
             PerfTimer clearListTimer;
-            if (!gotUiLessComposition || !uiLessPage.hasPage)
+            if (!preserveUiLessPage && (!gotUiLessComposition || !uiLessPage.hasPage))
             {
                 _pCandidateListUIPresenter->_ClearList();
             }
@@ -1609,7 +1610,7 @@ HRESULT CMetasequoiaIME::_HandleCompositionInputWorker(_In_ CCompositionProcesso
             setTextElapsedMs = setTextTimer.ElapsedMs();
         }
     }
-    else if (_pCandidateListUIPresenter &&
+    else if (!preserveUiLessPage && _pCandidateListUIPresenter &&
              msime::windows::scheme::OpensCandidateList(Global::InputModeScheme.load(std::memory_order_relaxed)))
     {
         // A letter typed into an open Hanja or Zhuyin list closed it and keeps composing: the presenter goes with the list, quietly (see _DeleteCandidateList).
@@ -1622,6 +1623,10 @@ HRESULT CMetasequoiaIME::_HandleCompositionInputWorker(_In_ CCompositionProcesso
             if (!uiLessPage.hasPage)
                 _pCandidateListUIPresenter->_ClearList();
             _pCandidateListUIPresenter->_ApplyUiLessPayload(uiLessPage);
+            _pCandidateListUIPresenter->_NotifyUiLessHost();
+        }
+        else if (preserveUiLessPage)
+        {
             _pCandidateListUIPresenter->_NotifyUiLessHost();
         }
         else

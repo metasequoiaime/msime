@@ -139,6 +139,12 @@ public:
   }
 
 private:
+  void select_uiless(const FocusLease &, const FanyImeUiLessSelection::Request &);
+  bool send_selection(const FocusLease &, const PendingReply &);
+  bool confirm_selection(InputState &, const FocusLease &, const PendingReply &,
+                         const FanyImeNamedpipeData &);
+  bool deliver_selection(const FocusLease &, const PendingReply &, FanyImeNamedpipeData);
+  SelectionRequestResult fail_selection(const FocusLease &);
   void run();
   // 展开开着、而手里的完整候选列表不是眼下这一代时，排一个任务去取（CandidateMailbox::expansion_due）。同一时刻最多排一个；取的时候引擎代次前进了，就先发布新的 view，再交出列表。只在发布了新一页之后调用，不阻塞。
   void refresh_expansion(const FocusLease &lease);

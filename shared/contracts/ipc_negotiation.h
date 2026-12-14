@@ -41,6 +41,8 @@ constexpr std::uint32_t TrilingualCycleToJapanese = 0x0Au;
 constexpr std::uint32_t TrilingualCycleToChinese = 0x0Bu;
 // 可选：TIP 认出用户录的「打开云剪贴板」快捷键（偏好 keybindings.open_cloud_clipboard）后，发一个没有回复的 Main 事件 FanyImePipeEventType::OpenCloudClipboard，Server 照托盘「云剪贴板」那一行打开面板。TIP 只在协商到这一位之后才吃这个组合键；协商不到时（新 TIP 配旧 Server）把它交给应用，旧 Server 也不会收到它不认识、会当作非法帧断开连接的事件。和 JapaneseToggleShortcut 一样不放进 Capabilities 和 RequiredCapabilities。
 constexpr std::uint32_t CloudClipboardShortcut = 1u << 15;
+// 可选：Server 自绘页的最后一段使用发布页号，TIP 用它确认精确快照。
+constexpr std::uint32_t CheckedUiLessSelection = 1u << 16;
 constexpr std::uint32_t Capabilities = RequestIds | FocusEpochs | FramedVoice;
 constexpr std::uint32_t RequiredCapabilities = RequestIds | FocusEpochs;
 

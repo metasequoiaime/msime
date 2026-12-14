@@ -71,7 +71,7 @@ public:
   std::optional<PendingReply> select_candidate(const FocusLease &lease,
       uint64_t session, uint64_t generation, size_t index,
       uint64_t translation_page,
-      const CandidateSelection &selection);
+      const CandidateSelection &selection, bool server_uiless = false);
   // 卷轴展开：为眼下这一页取完整候选列表。有等待送达确认的回复、释义页开着、没有候选或候选只能用键盘选时不取，返回空。
   std::optional<CandidateExpansionFetch> expanded_candidates(const FocusLease &lease);
   std::optional<nlohmann::json>

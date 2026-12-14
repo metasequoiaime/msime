@@ -1,6 +1,7 @@
 #pragma once
 #include "InputQueue.h"
 #include "MainTransport.h"
+#include "uiless_selection.h"
 
 namespace msime::windows {
 enum class PumpResult {
@@ -45,6 +46,8 @@ public:
     std::function<void(const FocusLease &)> mode_event;
     // 管道线程，当前焦点的客户端发来 OpenCloudClipboard（TIP 认出了「打开云剪贴板」快捷键，#11677）、并且这条连接协商过 CloudClipboardShortcut 时。和 mode_event 一样只能做不阻塞的通知（记下请求、叫醒界面线程），面板由界面线程照托盘那一行打开。没设时这个事件被忽略。
     std::function<void(const FocusLease &)> open_cloud_clipboard;
+    // Main 管道线程持有事务锁，控制器在输入队列上核对焦点与已发布页。
+    std::function<void(const FocusLease &, const FanyImeUiLessSelection::Request &)> select_uiless;
   };
   SessionPump(MainTransport &transport, InputQueue &input, FocusGate &focus,
               KeyHandler key, EventHandler event, Presentation presentation = {},

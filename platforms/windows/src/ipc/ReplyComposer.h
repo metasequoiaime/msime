@@ -184,7 +184,7 @@ public:
   std::optional<PendingReply> select_candidate(ServerSession &session,
       uint64_t expected_session, uint64_t generation, size_t index,
       uint64_t translation_page, const CandidateSelection &selection,
-      bool continuation_supported = false);
+      bool continuation_supported = false, bool server_uiless = false);
   // Ctrl+Enter 打开的释义页的编号，没有打开时为 0。每打开一页取一个新编号，写进这一页 view 的 translation_page，候选窗画出来、点击原样带回。
   uint64_t translation_page() const {
     return translation_page_active_ ? translation_page_serial_ : 0;

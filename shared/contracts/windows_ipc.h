@@ -120,6 +120,8 @@ constexpr std::uint32_t PairedPunctuationAutoClosed = 16;
 constexpr std::uint32_t FieldTraits = 17;
 // TIP 认出「打开云剪贴板」快捷键（#11677），请 Server 打开云剪贴板面板。没有载荷，也没有回复；Server 只接受当前持有焦点的客户端发来的这一条。只在协商到 FanyImeProtocol::CloudClipboardShortcut 之后发送。
 constexpr std::uint32_t OpenCloudClipboard = 18;
+// 应用自绘候选窗确认 Server 发布的可选快照。详见 uiless_selection.h。
+constexpr std::uint32_t UiLessSelect = 19;
 constexpr std::uint32_t IMESwitch = 7;
 constexpr std::uint32_t PuncSwitch = 8;
 constexpr std::uint32_t DoubleSingleByteSwitch = 9;

@@ -1,4 +1,6 @@
 #include "ipc/ReplyComposer.h"
+#include "ipc/UiLessCandidateSync.h"
+#include <cstring>
 #include "../../tsf/EngineSessionAdapter.h"
 #include "../../tsf/HostCandidateContinuation.h"
 #include "../../tsf/HostRawCommit.h"
@@ -15,7 +17,84 @@ std::filesystem::path fixture;
 void require(bool value, const char *message) {
   if (!value) { std::fprintf(stderr, "FAIL: %s\n", message); std::exit(EXIT_FAILURE); }
 }
-enum class Action { Backspace, Keyboard, Segment, SegmentRestore, SegmentMark, Cancel, Raw, Finish, Multiple, OldDefault };
+void uiless_selection(ReplyComposer &composer, ServerSession &server) {
+  phase = "checked UI-less candidate selection";
+  const auto capabilities = FanyImeProtocol::UiLessCandidates |
+                            FanyImeProtocol::CheckedUiLessSelection;
+  const FocusLease lease{PipeTicket{42, {1, 2, 3}, capabilities}, 1, 69};
+  UiLessCandidateSync sync;
+  FanyImeNamedpipeData packet{};
+  packet.client_id = lease.transport.client;
+  packet.event_type = FanyImePipeEventType::KeyEvent;
+  packet.modifiers_down = FanyImePipeFlags::UiLess | FanyImePipeFlags::ServerUiLessCandidates;
+  const auto publish = [&](std::string_view letters) {
+    std::uint64_t page = 0;
+    for (unsigned char letter : letters) {
+      ++packet.request_id;
+      packet.keycode = letter - 'a' + 'A';
+      packet.wch = letter;
+      auto reply = composer.basic_key(server, packet, lease.epoch, TsfPreeditStyle::Local);
+      require(reply && reply->encoded && *reply->encoded &&
+              reply->encoded->packet.msg_type == FanyImeReplyType::UiLessComposition,
+              "Server prepared an actual UI-less reply");
+      sync.prepare(lease, *reply, packet);
+      const auto &wire = reply->encoded->packet.candidate_string;
+      const std::wstring text(std::begin(wire),
+                              std::find(std::begin(wire), std::end(wire), FanyImeWireChar{}));
+      page = FanyImeUiLessPage::Parse(text).generation;
+      composer.confirm_delivery(lease.transport.client, lease.epoch, packet.request_id);
+      sync.delivered(lease, *reply, packet);
+    }
+    return page;
+  };
+  const auto old_page = publish("wo");
+  const auto page = publish("shi");
+  require(old_page && page > old_page, "two different pages have been published");
+  const auto before = server.view();
+  const auto found = std::find_if(before.at("candidates").begin(), before.at("candidates").end(),
+                                  [](const auto &row) { return row.at("text") == "我"; });
+  require(found != before.at("candidates").end(), "synthetic partial row exists");
+  const auto index = static_cast<uint32_t>(found - before.at("candidates").begin());
+  require(!sync.selection(lease, {old_page, index, lease.token}) && server.view() == before,
+          "obsolete display page never reaches candidate selection");
+  const auto select = [&](uint64_t target_page, uint32_t row) {
+    const auto picked = sync.selection(lease, {target_page, row, lease.token});
+    require(picked.has_value(), "published row preserved");
+    auto reply = composer.select_candidate(server, picked->session, picked->generation,
+        picked->row.index, picked->translation_page, picked->row.candidate, true, true);
+    require(reply && reply->ui_selection, "selection invokes the checked Server session");
+    sync.selected(*reply);
+    composer.confirm_ui_delivery(lease.transport.client, lease.epoch, server.view().at("generation"));
+    return *reply;
+  };
+  const auto partial = select(page, index);
+  const auto &frames = *partial.ui_selection;
+  require(frames.before_trigger && frames.worker_prefix.empty() &&
+          !partial.committed_text && partial.next_prefix == "我" &&
+          frames.worker.size() == sizeof(FanyImeNamedpipeDataToTsfWorkerThread) &&
+          frames.worker[0] == FanyImeWorkerReplyType::CommitCurCandidate && frames.worker[4] == 0,
+          "partial selection uses id-zero worker trigger without committing to the editor");
+  FanyImeNamedpipeDataToTsf response{};
+  require(frames.before_trigger->size() == sizeof(response), "partial Main reply stays bounded");
+  std::memcpy(&response, frames.before_trigger->data(), sizeof(response));
+  require(response.request_id == 0 && response.msg_type == FanyImeReplyType::NeedToCreateWord,
+          "TIP partial worker trigger has a matching Main result");
+  require(!sync.selection(lease, {page, index, lease.token}), "duplicate selection cannot replay");
+  const auto after = server.view();
+  const auto refreshed = sync.updated(lease, after);
+  require(refreshed && refreshed->size() == sizeof(FanyImeNamedpipeDataToTsfWorkerThread),
+          "partial selection publishes the remaining candidate page");
+  FanyImeNamedpipeDataToTsfWorkerThread worker{};
+  std::memcpy(&worker, refreshed->data(), sizeof(worker));
+  const auto latest = FanyImeUiLessPage::Parse(std::wstring(std::begin(worker.data),
+      std::find(std::begin(worker.data), std::end(worker.data), FanyImeWireChar{})));
+  const auto final = select(latest.generation, 0);
+  require(final.committed_text == std::optional<std::string>("我是") &&
+          !final.ui_selection->before_trigger &&
+          final.ui_selection->worker == ui_complete_selection("我是")->worker,
+          "final row commits the selected prefix and remaining candidate exactly once");
+}
+enum class Action { Backspace, Keyboard, Segment, SegmentRestore, SegmentMark, Cancel, Raw, Finish, Multiple, OldDefault, UiLess };
 void scenario(bool initial, bool change, Action action = Action::Backspace) {
   const auto root = std::filesystem::temp_directory_path() /
       ("msime-backspace-phrase-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
@@ -45,6 +124,10 @@ void scenario(bool initial, bool change, Action action = Action::Backspace) {
   std::string raw, error;
   require(tip.create(options.dump(), &error) && tip.focus(true, &raw, &error), "TIP session created");
   ReplyComposer composer(42, 1);
+  if (action == Action::UiLess) {
+    uiless_selection(composer, server);
+    return;
+  }
   uint64_t request = 0;
   const auto same = [&] {
     require(tip.view(&raw, &error), "TIP view available");
@@ -228,6 +311,7 @@ int main(int argc, char **argv) {
         scenario(initial, false, action);
     }
     scenario(true, false, Action::OldDefault);
+    scenario(true, false, Action::UiLess);
   } catch (const std::exception &error) {
     std::fprintf(stderr, "FAIL at %s: %s\n", phase, error.what());
     return EXIT_FAILURE;

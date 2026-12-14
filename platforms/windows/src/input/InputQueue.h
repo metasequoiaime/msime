@@ -88,7 +88,7 @@ public:
   std::optional<PendingReply> select_candidate(
       const FocusLease &lease, uint64_t session, uint64_t generation, size_t index,
       uint64_t translation_page,
-      const CandidateSelection &selection);
+      const CandidateSelection &selection, bool server_uiless = false);
   std::optional<CandidateExpansionFetch> expanded_candidates(const FocusLease &lease);
   std::optional<nlohmann::json>
   candidate_action(const FocusLease &lease, uint64_t session,

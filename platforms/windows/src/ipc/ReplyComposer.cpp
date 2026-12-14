@@ -662,7 +662,7 @@ void ReplyComposer::confirm_delivery(uint64_t client, uint64_t epoch,
 std::optional<PendingReply> ReplyComposer::select_candidate(ServerSession &session,
     uint64_t expected_session, uint64_t generation, size_t index,
     uint64_t translation_page, const CandidateSelection &selection,
-    bool continuation_supported) {
+    bool continuation_supported, bool server_uiless) {
   if (pending_ || !session.input_enabled()) return std::nullopt;
   traditional_output_ = traditional_projection(session);
   const auto view = session.view();
@@ -720,8 +720,11 @@ std::optional<PendingReply> ReplyComposer::select_candidate(ServerSession &sessi
   next.next_prefix = runtime_phrase_ ? next_view.value("phrase_prefix", std::string{}) : prefix_;
   next.source = {client_, epoch_, 0, true, std::move(transition)};
   next.traditional_output = traditional_output_;
-  if (delta.empty() && !cursor) {
-    if (continuation_supported && next.source.transition.value("handled", false)) {
+  // 部分选词的前缀可能已经留在 Runtime，旧 TIP 的键击缓冲仍需要收到新状态。
+  const bool server_continues = server_uiless && !raw.empty() &&
+      (raw != raw_before || next.next_prefix != prefix_);
+  if (delta.empty() && !cursor && !server_continues) {
+    if (!server_uiless && continuation_supported && next.source.transition.value("handled", false)) {
       const auto transaction = static_cast<uint16_t>(generation) == 0 ? uint16_t{1} : static_cast<uint16_t>(generation);
       next.ui_selection = ui_continued_selection(candidate_continuation_request(
           view, selection, next.source.transition.at("view")), transaction);
@@ -734,7 +737,8 @@ std::optional<PendingReply> ReplyComposer::select_candidate(ServerSession &sessi
     next.next_prefix.clear();
     next.committed_text = (runtime_phrase_ ? std::string{} : prefix_) + output_delta;
   } else {
-    next.next_prefix = (runtime_phrase_ ? std::string{} : prefix_) + output_delta;
+    if (!delta.empty() || cursor)
+      next.next_prefix = (runtime_phrase_ ? std::string{} : prefix_) + output_delta;
     const auto &raw_after = next.source.transition.at("view").at("editing_text").get<std::string>();
     if (raw_after.size() < raw_before.size() &&
         raw_before.compare(raw_before.size() - raw_after.size(),

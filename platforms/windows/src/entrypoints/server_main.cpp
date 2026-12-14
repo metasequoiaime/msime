@@ -1341,6 +1341,7 @@ int wmain(int argc, wchar_t **argv) {
                       FanyImeProtocol::CharacterSetShortcut |
                       FanyImeProtocol::CandidateContinuation |
                       FanyImeProtocol::UiLessCandidates |
+                      FanyImeProtocol::CheckedUiLessSelection |
                       FanyImeProtocol::HostOnlineCandidates |
                       FanyImeProtocol::GroupedPanelKeys |
                       FanyImeProtocol::OrderedPreferences |
@@ -1352,6 +1353,7 @@ int wmain(int argc, wchar_t **argv) {
                    : (FanyImeProtocol::RequiredCapabilities |
                       FanyImeProtocol::CandidateContinuation |
                       FanyImeProtocol::UiLessCandidates |
+                      FanyImeProtocol::CheckedUiLessSelection |
                       FanyImeProtocol::HostOnlineCandidates |
                       FanyImeProtocol::GroupedPanelKeys |
                       FanyImeProtocol::OrderedPreferences |

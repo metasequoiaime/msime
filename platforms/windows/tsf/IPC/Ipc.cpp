@@ -549,7 +549,7 @@ bool WritePipeHello(HANDLE hPipeHandle, UINT pipeRole)
             FanyImeProtocol::Hello(GetPipeClientId(), NextProtocolId(nextRequestId),
                                    FanyImeProtocol::Capabilities | FanyImeProtocol::CharacterSetShortcut |
                                        FanyImeProtocol::CandidateContinuation |
-                                       FanyImeProtocol::UiLessCandidates |
+                                       FanyImeProtocol::UiLessCandidates | FanyImeProtocol::CheckedUiLessSelection |
                       FanyImeProtocol::HostOnlineCandidates | FanyImeProtocol::GroupedPanelKeys |
                       FanyImeProtocol::OrderedPreferences |
                                        FanyImeProtocol::KeyboardCompositionCancel |
@@ -983,6 +983,12 @@ bool SupportsCloudClipboardShortcut()
            (negotiatedServerCapabilities & FanyImeProtocol::CloudClipboardShortcut) != 0;
 }
 
+bool SupportsCheckedUiLessSelection()
+{
+    return hPipe && hPipe != INVALID_HANDLE_VALUE &&
+           (negotiatedServerCapabilities & FanyImeProtocol::CheckedUiLessSelection) != 0;
+}
+
 void Global::ResetForcedOverlayAnchor()
 {
     if (Global::ForceOverlayCandidate)
@@ -1375,6 +1381,12 @@ bool SendToNamedpipe(bool *deliveryAmbiguous = nullptr)
         deliveredFieldTraits = observedFieldTraits;
     }
 
+    if (packet.event_type == FanyImePipeEventType::UiLessSelect)
+    {
+        const auto request = FanyImeUiLessSelection::Decode(packet);
+        if (!SupportsCheckedUiLessSelection() || !request || request->focus != GetNamedpipeFocusToken())
+            return false;
+    }
     DWORD bytesWritten = 0;
     if (WriteFile(hPipe, &packet, sizeof(packet), &bytesWritten, nullptr) && bytesWritten == sizeof(packet))
     {
@@ -1918,6 +1930,14 @@ int SendPairedPunctuationAutoClosedToServerViaNamedPipe(WCHAR opening)
     SendToNamedpipe();
 
     return 0;
+}
+
+bool SendCheckedUiLessSelection(const FanyImeUiLessSelection::Request &request)
+{
+    if (!SupportsCheckedUiLessSelection() || request.focus != GetNamedpipeFocusToken())
+        return false;
+    namedpipeData = FanyImeUiLessSelection::Encode(request);
+    return SendToNamedpipe();
 }
 
 int SendOpenCloudClipboardToServerViaNamedPipe()

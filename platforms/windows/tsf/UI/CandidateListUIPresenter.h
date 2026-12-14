@@ -164,11 +164,12 @@ class CCandidateListUIPresenter : public CTfTextLayoutSink,
   private:
     struct UiLessSelection
     {
-        msime::tsf::EngineCandidateIdentity candidate;
-        uint64_t focusToken;
-        uint64_t compositionEpoch;
+        std::optional<msime::tsf::UiLessCandidateSelection> candidate;
+        uint64_t focusToken = 0;
+        uint64_t compositionEpoch = 0;
     };
 
+    std::optional<msime::tsf::UiLessCandidateSelection> _CaptureUiLessSelection() const;
     CCandidateSessionState _candidateState;
     std::optional<UiLessSelection> _uiLessSelection;
     CCandidateRange *_pIndexRange;
@@ -181,4 +182,6 @@ class CCandidateListUIPresenter : public CTfTextLayoutSink,
     BOOL _asyncCleanupPending;
     std::wstring _lastUiLessCandidatePage;
     std::uint64_t _lastUiLessGeneration = 0;
+    std::uint64_t _serverUiLessPage = 0;
+    std::uint64_t _serverUiLessFocus = 0;
 };

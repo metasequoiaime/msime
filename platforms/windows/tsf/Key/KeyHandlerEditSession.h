@@ -2,7 +2,7 @@
 
 #include "EditSession.h"
 #include "Globals.h"
-#include "../EngineCandidateIdentity.h"
+#include "../UiLessCandidateSelection.h"
 #include <cstdint>
 #include <string>
 #include <utility>
@@ -16,7 +16,7 @@ class CKeyHandlerEditSession : public CEditSessionBase
                            std::wstring prefetchedText = {}, uint64_t focusToken = 0, UINT localResetToken = 0,
                            uint64_t expectedCompositionEpoch = 0, uint64_t deferredReplayToken = 0,
                            std::optional<std::size_t> cursorSuffix = std::nullopt,
-                           std::optional<msime::tsf::EngineCandidateIdentity> uiLessCandidate = std::nullopt)
+                           std::optional<msime::tsf::UiLessCandidateSelection> uiLessCandidate = std::nullopt)
         : CEditSessionBase(pTextService, pContext)
     {
         _uCode = uCode;
@@ -51,6 +51,6 @@ class CKeyHandlerEditSession : public CEditSessionBase
     uint64_t _deferredReplayToken;
     std::wstring _prefetchedText;
     std::optional<std::size_t> _cursorSuffix;
-    std::optional<msime::tsf::EngineCandidateIdentity> _uiLessCandidate;
+    std::optional<msime::tsf::UiLessCandidateSelection> _uiLessCandidate;
     LARGE_INTEGER _requestStartQpc;
 };

@@ -171,5 +171,129 @@ int main() {
     const auto empty = FanyImeUiLessPage::Parse(frame_text(*frame));
     require(empty.hasPage && empty.page.empty() && empty.generation == 44);
   }
+  {
+    using FanyImeUiLessSelection::Request;
+    static_assert(sizeof(FanyImeNamedpipeData) == 304);
+    static_assert(sizeof(FanyImeNamedpipeDataToTsf) == 416);
+    static_assert(sizeof(FanyImeNamedpipeDataToTsfWorkerThread) == 404);
+    constexpr auto old_capabilities = FanyImeProtocol::Capabilities | FanyImeProtocol::UiLessCandidates;
+    constexpr auto checked_capabilities = old_capabilities | FanyImeProtocol::CheckedUiLessSelection;
+    const auto hello = FanyImeProtocol::Hello(42, 10, checked_capabilities);
+    const auto old_peer = FanyImeProtocol::Negotiate(hello, old_capabilities);
+    const auto new_peer = FanyImeProtocol::Negotiate(hello, checked_capabilities);
+    require(old_peer.accepted && old_peer.capabilities == old_capabilities);
+    require(new_peer.accepted && new_peer.capabilities == checked_capabilities);
+    const auto hello_reply = FanyImeProtocol::Reply(hello, new_peer);
+    require(FanyImeProtocol::AcceptReply(hello_reply, 10) &&
+            FanyImeProtocol::ReplyCapabilities(hello_reply) == checked_capabilities);
+    const auto decoded = FanyImeUiLessSelection::Decode(FanyImeUiLessSelection::Encode(
+        Request{90000, 2, 0x1122000044550088ull}));
+    require(decoded && decoded->page == 90000 && decoded->row == 2 &&
+            decoded->focus == 0x1122000044550088ull);
+    auto malformed = FanyImeUiLessSelection::Encode(*decoded);
+    malformed.pinyin_length = 3;
+    require(!FanyImeUiLessSelection::Decode(malformed));
+
+    UiLessCandidateSync sync;
+    FocusLease lease{PipeTicket{42, {1, 2, 3}}, 7, 9};
+    lease.transport.capabilities |= FanyImeProtocol::UiLessCandidates;
+    const auto candidate = [](uint64_t generation, size_t index, unsigned source,
+                              bool highlighted) {
+      return nlohmann::json{{"text", "同词"}, {"highlighted", highlighted},
+                            {"source", source},
+                            {"id", {{"session", 12}, {"generation", generation}, {"index", index}}}};
+    };
+    nlohmann::json view = {{"session", 12}, {"generation", 20}, {"focused", true},
+                           {"editing_text", "ni"}, {"preedit", "ni"},
+                           {"candidates", {candidate(20, 4, 0, true), candidate(20, 5, 2, false)}}};
+    FanyImeNamedpipeData packet{};
+    packet.modifiers_down = FanyImePipeFlags::UiLess | FanyImePipeFlags::ServerUiLessCandidates;
+    const auto reply_for = [&](uint64_t request) {
+      PendingReply reply;
+      reply.source.transition = {{"view", view}};
+      reply.encoded = uiless_reply(request, "ni", {"同词", "同词"}, 0,
+                                   view.at("generation").get<uint64_t>());
+      return reply;
+    };
+    const auto number = [](const PendingReply &reply) {
+      const auto text = payload(*reply.encoded);
+      const auto parsed = FanyImeUiLessPage::Parse(std::wstring(text.begin(), text.end()));
+      require(parsed.hasPage);
+      return parsed.generation;
+    };
+    auto reply = reply_for(30);
+    sync.prepare(lease, reply, packet);
+    sync.delivered(lease, reply, packet);
+    require(number(reply) == 20 && !sync.selection(lease, {20, 0, lease.token}));
+
+    lease.transport.capabilities |= FanyImeProtocol::CheckedUiLessSelection;
+    reply = reply_for(31);
+    sync.prepare(lease, reply, packet);
+    const auto first = number(reply);
+    require(first && first != 20 && !sync.selection(lease, {first, 0, lease.token}));
+    sync.delivered(lease, reply, packet);
+    const auto a = sync.selection(lease, {first, 0, lease.token});
+    const auto b = sync.selection(lease, {first, 1, lease.token});
+    require(a && b && a->session == 12 && a->generation == 20 &&
+            a->row.index == 4 && b->row.index == 5 &&
+            a->row.candidate.text == b->row.candidate.text &&
+            a->row.candidate.source == 0 && b->row.candidate.source == 2);
+    require(!sync.selection(lease, {first, 2, lease.token}));
+    auto stale = lease;
+    ++stale.epoch;
+    require(!sync.selection(stale, {first, 0, lease.token}));
+    stale = lease;
+    ++stale.token;
+    require(!sync.selection(stale, {first, 1, stale.token}));
+    stale = lease;
+    ++stale.transport.generations[0];
+    require(!sync.selection(stale, {first, 1, stale.token}));
+    stale = lease;
+    stale.transport.capabilities = old_capabilities;
+    require(!sync.selection(stale, {first, 1, stale.token}));
+    require(!sync.selection(lease, {first, 1, lease.token + 1}));
+
+    view["generation"] = 21;
+    view["candidates"] = {candidate(21, 7, 0, true), candidate(21, 8, 15, false),
+                          candidate(21, 9, 2, false)};
+    const auto frame = sync.updated(lease, view);
+    require(frame && frame->size() == sizeof(FanyImeNamedpipeDataToTsfWorkerThread));
+    const auto second = FanyImeUiLessPage::Parse(frame_text(*frame));
+    require(second.hasPage && second.page == L"同词,同词" && second.generation > first);
+    require(!sync.selection(lease, {first, 1, lease.token}));
+    const auto late = sync.selection(lease, {second.generation, 1, lease.token});
+    require(late && late->generation == 21 && late->row.index == 9 && late->row.candidate.source == 2);
+
+    // 同一代引擎视图也可能重新发布：新同步页覆盖原异步页，旧行号不能用在新页上。
+    view["candidates"] = {candidate(21, 9, 2, true), candidate(21, 7, 0, false)};
+    reply = reply_for(32);
+    sync.prepare(lease, reply, packet);
+    const auto third = number(reply);
+    require(third > second.generation);
+    sync.delivered(lease, reply, packet);
+    require(!sync.selection(lease, {second.generation, 0, lease.token}));
+    const auto current = sync.selection(lease, {third, 0, lease.token});
+    require(current && current->row.index == 9 && current->row.candidate.source == 2);
+    // 异步页在同步确认前先送达时，同步回执不得恢复旧行或降低引擎代次。
+    view["generation"] = 22;
+    view["candidates"] = {candidate(22, 1, 0, true), candidate(22, 2, 2, false)};
+    auto pending = reply_for(33);
+    sync.prepare(lease, pending, packet);
+    const auto pending_number = number(pending);
+    view["generation"] = 23;
+    view["candidates"] = {candidate(23, 2, 2, true), candidate(23, 1, 0, false)};
+    const auto overtaking = sync.updated(lease, view);
+    require(overtaking.has_value());
+    const auto latest = FanyImeUiLessPage::Parse(frame_text(*overtaking));
+    require(latest.hasPage && latest.generation > pending_number);
+    sync.delivered(lease, pending, packet);
+    require(!sync.selection(lease, {third, 0, lease.token}) &&
+            !sync.selection(lease, {pending_number, 0, lease.token}));
+    const auto selected = sync.selection(lease, {latest.generation, 0, lease.token});
+    require(selected && selected->generation == 23 && selected->row.index == 2);
+    require(!sync.updated(lease, view));
+    sync.clear_selection();
+    require(!sync.selection(lease, {latest.generation, 0, lease.token}));
+  }
   return 0;
 }
