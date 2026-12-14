@@ -1036,7 +1036,7 @@ struct Settings {
                   'typingStatistics', 'openExternalUrl', 'copyText',
                   'openSystemKeyboardSettings', 'listVoiceCaptureDevices', 'listFontFamilies',
                   'keyboardFeedback', 'onboardingStatus', 'huaweiAccountAvailable',
-                  'showInputMethodPicker', 'importSkinFolder', 'startRequest', 'plugins',
+                  'showInputMethodPicker', 'startRequest', 'plugins',
                   'resourcePacks', 'resourcePackCancel',
                   'setupStatus', 'refreshSetupStatus', 'oobeStatus', 'retryOobeResources', 'appTheme', 'setSystemBars', 'splashSeen', 'markSplashSeen',
                   'onboardingStarted', 'onboardingFinished', 'pendingPage', 'launchPainted', 'privacyConsent'],
@@ -1427,21 +1427,24 @@ class SettingsBridge {
    * stylesheet inside one and refuses anything else, so importing a single file would import
    * something the catalog would then decline to list.
    */
-  /** 同步桥接立即返回，选择器和导入完成后向用户反馈结果。 */
-  importSkinFolder(): string {
-    this.runSkinImport().then((raw: string): void => {
+  /** 目录安装完成后提示用户并通知设置页刷新，取消或失败由原生选择器和提示处理。 */
+  private async importSkinFolder(): Promise<string> {
+    let imported: boolean = false;
+    try {
+      const raw: string = await this.runSkinImport();
       const reply: TextReply = JSON.parse(raw) as TextReply;
+      imported = reply.ok && typeof reply.value === 'string' && reply.value.length > 0;
       const feedback: SkinImportFeedback = SkinImportPolicy.feedback(
         reply.ok, reply.value, reply.error, this.sharedMirror !== null);
       if (feedback.publish) this.schedulePublish();
       if (feedback.message.length > 0) {
         this.uiContext?.getPromptAction().showToast({ message: feedback.message, duration: 4000 });
       }
-    }).catch((error: Object): void => {
+    } catch (error) {
       KeyboardLog.error(`skin import failed: ${describeError(error)}`);
       this.uiContext?.getPromptAction().showToast({ message: '导入皮肤失败', duration: 4000 });
-    });
-    return JSON.stringify({ ok: true, value: '', error: '' } as TextReply);
+    }
+    return JSON.stringify({ ok: true, value: imported });
   }
 
   private async runSkinImport(): Promise<string> {
@@ -1675,6 +1678,8 @@ class SettingsBridge {
         KeyboardLog.error(`plugin import failed: ${describeError(error)}`);
         deliver(JSON.stringify({ ok: false, error: 'storage' }));
       });
+    } else if (kind === 'skin_import') {
+      this.importSkinFolder().then(deliver).catch(failed);
     } else if (kind === 'candidate_skin_editor') {
       this.candidateSkinEditor(payload).then(deliver).catch((error: Object): void => {
         KeyboardLog.error(`candidate skin editor request failed: ${describeError(error)}`);
