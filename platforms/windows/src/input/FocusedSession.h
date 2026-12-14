@@ -204,7 +204,7 @@ private:
   uint64_t shown_prediction_generation_ = 0;
   // TIP 最近一次报的字段属性；旧 TIP 没协商到 FieldTraits，一直为空。
   std::optional<uint32_t> tip_field_traits_;
-  // 空时用 foreground_is_fullscreen(GetForegroundWindow())。
+  // 空时用 foreground_mutes_typing_audio(GetForegroundWindow())。
   std::function<bool()> fullscreen_check_;
 };
 } // namespace msime::windows
