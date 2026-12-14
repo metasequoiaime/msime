@@ -27,6 +27,7 @@ HARNESS = r'''
 #include "SecondThirdCandidatePolicy.h"
 #include "WubiCandidateSelectionPolicy.h"
 #include "LocalModeKeyPolicy.h"
+#include "PunctuationModePolicy.h"
 #include "AltGrKeyPolicy.h"
 #include "CandidateSources.h"
 #include "ShiftCandidatePolicy.h"
@@ -85,10 +86,10 @@ namespace Global {
 bool g_connected = true;
 std::atomic<int> InputModeScheme{msime::windows::scheme::Quanpin}, InputModeIndicator{'0'};
 std::atomic<bool> SecondThirdCandidateEnabled{false}, MicrosoftShuangpinEnabled{false},
-    ExpressionModeEnabled{false}, CommandModeEnabled{false}, MentionModeEnabled{false};
+    ExpressionModeEnabled{false}, CommandModeEnabled{false}, MentionModeEnabled{false},
+    CapsLockAsciiPunctuationEnabled{false};
 std::atomic<unsigned> WubiCandidateKeys{0};
-enum class PunctuationLock { AlwaysEnglish, Normal };
-std::atomic<PunctuationLock> PunctuationLockMode{PunctuationLock::Normal};
+std::atomic<int> PunctuationLockMode{PunctuationLock::Follow};
 struct { bool value = false; bool active(ULONGLONG) const { return value; } } DedicatedEnglish;
 std::set<WCHAR> CommitWithHighlightedCandPunc;
 bool IsUiLessMode() { return false; }

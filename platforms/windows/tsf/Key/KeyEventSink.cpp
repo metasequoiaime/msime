@@ -1123,6 +1123,12 @@ bool CMetasequoiaIME::_QueueCapsLockTap(_In_ ITfContext *pContext, WPARAM wParam
     }
     // 撤回的那一下带自注入标记，OnTestKeyDown 直接放行、不会再记大写锁定状态，所以在这里记成关。Server 的低级钩子也计入那一下，随后推来的状态同样是关。
     Global::CapsLockEnabled.store(false, std::memory_order_relaxed);
+    if (auto *host = _pCompositionProcessorEngine ? _pCompositionProcessorEngine->GetHostEngineAdapter() : nullptr;
+        host && host->valid())
+    {
+        std::string ignored, error;
+        (void)host->caps_lock(false, &ignored, &error);
+    }
     _RequestLanguageBarCapsIconRefresh();
     // 和单按 Shift 走同一个切换：组字中先上屏原文再切换。
     BOOL queued = FALSE;
@@ -1477,6 +1483,13 @@ BOOL CMetasequoiaIME::_IsKeyEaten(         //
             !freshCompositionState &&
             (isComposing || (candidateMode != CANDIDATE_NONE) ||
              (pCompositionProcessorEngine && pCompositionProcessorEngine->GetVirtualKeyLength() > 0));
+        // 大写锁定时使用英文标点（#11789）：空闲中文态、未锁定始终中文标点且方案支持宿主智能标点时生效。
+        const bool capsLockAsciiPunctuation = Global::CapsLockAsciiPunctuationActive(
+            Global::CapsLockAsciiPunctuationEnabled.load(std::memory_order_relaxed), isCapsLockOn,
+            Global::PunctuationLockMode.load(std::memory_order_relaxed),
+            !Global::DedicatedEnglish.active(GetTickCount64()) &&
+                msime::windows::scheme::HostSmartPunctuation(scheme),
+            isInputInProgress);
 
         // A following space is a local document rewrite only when the last
         // commit armed the smart-punctuation action. Candidate conversion and
@@ -1491,7 +1504,8 @@ BOOL CMetasequoiaIME::_IsKeyEaten(         //
             }
             return TRUE;
         }
-        if (!isInputInProgress && candidateMode == CANDIDATE_NONE && _CanRevertSmartPunctuation(wch))
+        if (!isInputInProgress && candidateMode == CANDIDATE_NONE && !capsLockAsciiPunctuation &&
+            _CanRevertSmartPunctuation(wch))
         {
             if (pKeyState)
             {
@@ -1520,8 +1534,9 @@ BOOL CMetasequoiaIME::_IsKeyEaten(         //
         // "/" and "@" open their modes on an empty composition instead of typing a mark: they start the composition, and the Server hands them to the Engine as its first character.
         if (!isInputInProgress && candidateMode == CANDIDATE_NONE &&
             Global::OpensLocalMode(wch, false,
-                                   isPunctuation != FALSE && Global::PunctuationLockMode.load(std::memory_order_relaxed) !=
-                                                                 Global::PunctuationLock::AlwaysEnglish,
+                                   isPunctuation != FALSE && !capsLockAsciiPunctuation &&
+                                       Global::PunctuationLockMode.load(std::memory_order_relaxed) !=
+                                           Global::PunctuationLock::AlwaysEnglish,
                                    Global::CommandModeEnabled.load(std::memory_order_relaxed),
                                    Global::MentionModeEnabled.load(std::memory_order_relaxed)))
         {
@@ -1555,7 +1570,20 @@ BOOL CMetasequoiaIME::_IsKeyEaten(         //
     if (pCompositionProcessorEngine->IsPunctuation(wch))
     {
         const CANDIDATE_MODE candidateMode = freshCompositionState ? CANDIDATE_NONE : _candidateMode;
-        if ((candidateMode == CANDIDATE_NONE || candidateMode == CANDIDATE_INCREMENTAL) && isPunctuation)
+        const bool isCapsLockOn = (GetKeyState(VK_CAPITAL) & 0x0001) != 0;
+        const bool isInputInProgress =
+            !freshCompositionState &&
+            (_IsComposing() != FALSE || (candidateMode != CANDIDATE_NONE) ||
+             (pCompositionProcessorEngine && pCompositionProcessorEngine->GetVirtualKeyLength() > 0));
+        // 大写锁定时使用英文标点：空闲态跳过中文标点路径，半角直通应用、全角继续落入下方全角分支。
+        const bool capsLockAsciiPunctuation = Global::CapsLockAsciiPunctuationActive(
+            Global::CapsLockAsciiPunctuationEnabled.load(std::memory_order_relaxed), isCapsLockOn,
+            Global::PunctuationLockMode.load(std::memory_order_relaxed),
+            isOpen != FALSE && !Global::DedicatedEnglish.active(GetTickCount64()) &&
+                msime::windows::scheme::HostSmartPunctuation(scheme),
+            isInputInProgress);
+        if ((candidateMode == CANDIDATE_NONE || candidateMode == CANDIDATE_INCREMENTAL) && isPunctuation &&
+            !capsLockAsciiPunctuation)
         {
             if (pKeyState)
             {
@@ -2305,6 +2333,12 @@ bool CMetasequoiaIME::_ClassifyDeferredKeyDown(_In_ ITfContext *pContext, WPARAM
         }
     }
 
+    const bool deferredCapsLockAscii = Global::CapsLockAsciiPunctuationActive(
+        Global::CapsLockAsciiPunctuationEnabled.load(std::memory_order_relaxed), capsLockOn,
+        Global::PunctuationLockMode.load(std::memory_order_relaxed),
+        shadow.imeOpen && !Global::DedicatedEnglish.active(GetTickCount64()) &&
+            msime::windows::scheme::HostSmartPunctuation(scheme),
+        shadow.inputLength > 0 || shadow.candidateActive || shadow.phraseActive);
     _KEYSTROKE_STATE inputState = {};
     WCHAR inputWch = *classifiedWch;
     bool isInputKey = false;
@@ -2336,8 +2370,9 @@ bool CMetasequoiaIME::_ClassifyDeferredKeyDown(_In_ ITfContext *pContext, WPARAM
         // Match the normal path: "/" and "@" open their modes on an empty composition.
         if (!isInputKey && shadow.inputLength == 0 && !shadow.candidateActive && !shadow.phraseActive &&
             Global::OpensLocalMode(*classifiedWch, false,
-                                   shadow.punctuationOpen && Global::PunctuationLockMode.load(std::memory_order_relaxed) !=
-                                                                 Global::PunctuationLock::AlwaysEnglish,
+                                   shadow.punctuationOpen && !deferredCapsLockAscii &&
+                                       Global::PunctuationLockMode.load(std::memory_order_relaxed) !=
+                                           Global::PunctuationLock::AlwaysEnglish,
                                    Global::CommandModeEnabled.load(std::memory_order_relaxed),
                                    Global::MentionModeEnabled.load(std::memory_order_relaxed)))
         {
@@ -2490,7 +2525,7 @@ bool CMetasequoiaIME::_ClassifyDeferredKeyDown(_In_ ITfContext *pContext, WPARAM
         return false;
     }
 
-    if (shadow.punctuationOpen && _pCompositionProcessorEngine->IsPunctuation(*classifiedWch))
+    if (shadow.punctuationOpen && !deferredCapsLockAscii && _pCompositionProcessorEngine->IsPunctuation(*classifiedWch))
     {
         return setKeyState(CATEGORY_COMPOSING, FUNCTION_PUNCTUATION);
     }
@@ -2700,6 +2735,12 @@ void CMetasequoiaIME::_NoteFieldTraitsForServer()
 void CMetasequoiaIME::_ApplyCapsLockEdge(bool enabled)
 {
     Global::CapsLockEnabled.store(enabled, std::memory_order_relaxed);
+    if (auto *host = _pCompositionProcessorEngine ? _pCompositionProcessorEngine->GetHostEngineAdapter() : nullptr;
+        host && host->valid())
+    {
+        std::string ignored, error;
+        (void)host->caps_lock(enabled, &ignored, &error);
+    }
     _RequestLanguageBarCapsIconRefresh();
     _ArmCapsLockTap(!enabled);
 }

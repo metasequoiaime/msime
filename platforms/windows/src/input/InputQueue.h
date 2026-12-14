@@ -36,6 +36,8 @@ public:
   bool passthrough_key(uint64_t client, uint64_t token, uint32_t key_class);
   // TIP 经 Main 管道报来的字段属性（FieldTraits）。属于这个客户端，不要求持有焦点；记在客户端上，词库维护后重建的会话也拿得到。连接已被替换的旧票据什么都不做。
   bool set_field_traits(const PipeTicket &ticket, const FanyImeNamedpipeData &packet);
+  // 记录并向所有存活会话同步大写锁定状态；新建连接和词库维护恢复后的会话也会立即收到当前状态。
+  bool set_caps_lock(bool enabled);
   // Dictionary maintenance runs in another process and needs the exclusive
   // file lock that every Engine session holds a share of. Dropping the
   // sessions is what releases it: the Engine has the dictionary files open,
@@ -197,6 +199,7 @@ private:
   std::optional<PreferenceSnapshot> preferences_;
   // 暂停、续期和恢复由同一输入线程处理，管道超时不影响已执行的维护。
   std::optional<std::chrono::steady_clock::time_point> dictionary_maintenance_deadline_;
+  bool caps_lock_ = false;
   std::unordered_map<uint64_t, Client> clients_;
 };
 

@@ -67,6 +67,7 @@ public:
            change.path == std::vector<std::string>{"second_third_candidate", "enabled"} ||
            change.path == std::vector<std::string>{"enter_learns_english_word"} ||
            change.path == std::vector<std::string>{"chinese_english_spacing"} ||
+           change.path == std::vector<std::string>{"caps_lock_ascii_punctuation"} ||
            change.path == std::vector<std::string>{"caret_edit_suffix"} ||
            change.path == std::vector<std::string>{"next_word_prediction"} ||
            change.path == std::vector<std::string>{"shuangpin_keymap_hint"} ||
