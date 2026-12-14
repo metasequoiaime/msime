@@ -22,10 +22,14 @@ Status: implemented
 - **`KeyboardSkinBackgroundView` 的纯色只是 `backgroundColor`。** 视图本身不重写 `draw(_:)`；渐变、照片和花纹由私有子视图 `ArtworkView` 画，这个子视图只在皮肤有其中之一时存在，绘制代码原样移进 `drawArtwork()`。纯色皮肤不再有键盘大小的位图；有素材的皮肤照旧有一块。
 - **皮肤选择器的缩略图改调新入口。** `KeyboardSkinMiniature` 原来直接调 `surface.draw(_:)` 和 `backdrop.draw(_:)`，现在用 `surface.layer.render(in:)` 和 `backdrop.drawArtwork()`，并把缩略图的 `userInterfaceStyle` 传给按键表面。`layer.render(in:)` 会套用遮罩，新测试里玻璃高光被裁在键形之内的像素断言同时证明了这一点。
 
+#11989 提到换肤后回到系统键盘，缺少对应的崩溃或内存终止日志。可独立重现的问题是选择器把每格的照片按完整键盘的上限解码。改为按当前绘图上下文里缩略图画布占用的实际像素解码，读出照片方向后按铺满所需的长边向上取整。竖图和全景图都保留原来的裁剪位置，仍以 1536 像素封顶。每格绘制结束释放临时对象，切换主键盘壁纸时先释放旧照片。主键盘和保存的图像分辨率不变。
+
 ## Alternatives considered
 
 - **保留 `draw(_:)`，在键盘收起时释放位图（#10944 的方向）** — 这条最强的理由是改动小、绘制代码一行不动，[#10944](https://github.com/metasequoiaime/msime/issues/10944) 也正是要求收起时释放视图和皮肤位图，[键盘根视图改用普通 UIView](2026-11-05-ios-keyboard-plain-root-view.md) 之后整棵键盘视图（包括这些位图）已经随控制器一起释放。不采用：#11830 的进程是在前台、正在打字时被结束的，位图在键盘显示期间一直需要，收起时释放压不低显示时的峰值。
 - **继续用 `draw(_:)`，但把纯色键改成 `backgroundColor` + `layer.cornerRadius`，只对有材质的键画位图（#11830 报告里建议的做法）** — 理由是报告者用的正是纯色键、改法最直观。不采用：`SkinKeySurfaceView` 支持的键形（`ticket` 票券形、`pebble` 卵石形）不是圆角矩形，`cornerRadius` 表达不了；描边、阴影和凸起底座也还要位图，最后会是两套渲染路径并存。图层合成一套代码覆盖所有键形和材质。
+
+按格子的最长边统一缩图，计算简单且用量容易估算。但竖图铺满横向画布时，需要足够的短边像素，直接取长边会导致裁剪后再放大。
 
 ## Consequences
 
@@ -34,6 +38,8 @@ Status: implemented
 - **未验证 / 重访信号**：真机上的内存效果还没有量。拿到 iPad Pro 12.9 寸上 Instruments 的数据后，如果这次的改动没有让自定义皮肤接近跟随系统的占用，说明主因在别处，要按 Allocations 的结果另找，并更正本篇 Problem 里的估算。如果离屏渲染在低端设备上表现为掉帧，考虑给有材质的键改用不需要遮罩的画法。#11830 里「跟随系统时偶尔闪烁、跳动」不在这次改动范围内。
 
 ## Verification
+
+#11989 的合成图片在 macOS 上用同一段 ImageIO 代码解码，2048 × 1024 的 JPEG 在 240 × 180 像素的缩略图中由 1536 × 768 缩为 360 × 180，方向为 6 时从 768 × 1536 缩为 240 × 480。按行字节数乘高度分别为 4718592、259200 和 460800 字节。这是单张图片解码后的大小，不能代替扩展峰值或真机的内存终止记录。
 
 - `MSIMEKeyboardTests/KeyboardSkinTests` 新增 `testSkinKeySurfaceIsLayerBackedAndPaintsItsParts`（用 `layer.render(in:)` 取像素，检查填充、描边、圆角透明、凸起底座是填充色叠 0.28 黑、凸起高光、玻璃高光被裁在键形内、动态填充色随真实 `UIWindow` 的外观切换、类上没有 `draw(_:)` 重写）和 `testSolidSkinBackdropHasNoDrawnBitmap`（`KeyboardSkinBackgroundView` 没有 `draw(_:)` 重写，`ArtworkView` 只在渐变、照片或花纹时存在）。已有的 `testKeyStylesSurviveSavingAndRenderDistinctSurfaces`（16 种键形 × 材质组合仍渲染出互不相同的表面）、`testGradientAndPhotoRenderInKeyboardBackdrop`、`testCommunityPreviewDoesNotChangeActiveDesign` 照旧通过。
 

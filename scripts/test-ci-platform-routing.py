@@ -75,6 +75,11 @@ class CIPlatformRouting(unittest.TestCase):
         self.assertEqual("true", route("ci-macos.yml", "crates/engine/src/lib.rs")["build"])
         self.assertEqual("true", route("ci-ios.yml", "crates/engine/src/lib.rs")["build"])
 
+    def test_ios_toolchain_installers_reach_simulator(self):
+        for path in ("platforms/ios/scripts/ci-rustup.sh", "scripts/rustup-install.sh"):
+            with self.subTest(path=path):
+                self.assertEqual("true", route("ci-ios.yml", path)["build"])
+
     def test_platform_only_changes_do_not_build_other_hosts(self):
         for directory, (native, macos, ios) in PLATFORM_ROUTES.items():
             path = f"platforms/{directory}/src/example.txt"

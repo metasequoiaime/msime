@@ -462,10 +462,12 @@ fn settings_page_from_route(route: Option<SurfaceRoute>) -> Option<String> {
 }
 
 #[tauri::command]
-async fn list_font_families(app: tauri::AppHandle) -> Result<Vec<String>, CommandError> {
+async fn list_font_families(
+    app: tauri::AppHandle,
+) -> Result<Vec<system_fonts::FontChoice>, CommandError> {
     let listed = {
         let _ = app;
-        tauri::async_runtime::spawn_blocking(system_fonts::list)
+        tauri::async_runtime::spawn_blocking(system_fonts::choices)
     };
     listed
         .await
