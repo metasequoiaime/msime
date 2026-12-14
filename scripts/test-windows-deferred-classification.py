@@ -193,6 +193,7 @@ struct CMetasequoiaIME {
     // 生产派发类型
     bool _ResolveDeferredKeyClassification(uint64_t);
     void _DrainOneDeferredKeyDown();
+    bool _ResolveDeferredShiftTap(uint64_t) { std::abort(); }
     // 生产焦点声明
     bool _IsDeferredKeyReplayCurrent(uint64_t token, uint64_t generation, ITfContext *context) const {
         return _hasDeferredKeyInFlight && token == _deferredKeyReplayToken && generation == _deferredKeyFocusGeneration && context == _deferredKeyInFlight.context;
