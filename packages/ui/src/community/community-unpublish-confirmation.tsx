@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useSettingsText } from "../settings/settings-language";
 import { CommunityConfirmation } from "./community-confirmation";
 
 export interface CommunityUnpublishConfirmationProps {
@@ -19,8 +20,9 @@ export function CommunityUnpublishConfirmation({
   onConfirm,
   onCancel,
   actionsClassName,
-  confirmLabel = "确认下架",
+  confirmLabel,
 }: CommunityUnpublishConfirmationProps) {
+  const text = useSettingsText();
   return (
     <CommunityConfirmation
       ariaLabel={ariaLabel}
@@ -28,7 +30,7 @@ export function CommunityUnpublishConfirmation({
       actionBusy={actionBusy}
       onConfirm={onConfirm}
       onCancel={onCancel}
-      confirmLabel={confirmLabel}
+      confirmLabel={confirmLabel ?? text("确认下架", "Confirm removal")}
       actionsClassName={actionsClassName}
     />
   );

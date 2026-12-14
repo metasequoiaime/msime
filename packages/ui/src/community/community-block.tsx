@@ -11,7 +11,9 @@ import {
 import { ActionButton } from "../core/action-button";
 import { GroupList, Row } from "../core/platform-controls";
 import { useToast } from "../core/toast";
+import { useLatestRef } from "../core/use-latest-ref";
 import { useMountedRef } from "../settings/use-mounted-ref";
+import { useSettingsText } from "../settings/settings-language";
 import { errorCode } from "../core/error-code";
 import { CommunityConfirmationActions } from "./community-confirmation-actions";
 import { CommunityErrorAlert } from "./community-error-alert";
@@ -94,6 +96,8 @@ export function CommunityBlockAuthorSection({
   actionBusy,
   onBlocked,
 }: CommunityBlockAuthorSectionProps) {
+  const text = useSettingsText();
+  const currentText = useLatestRef(text);
   const blocks = useCommunityBlocks();
   const toast = useToast();
   const mounted = useMountedRef();
@@ -103,7 +107,7 @@ export function CommunityBlockAuthorSection({
   const [signInRequired, setSignInRequired] = useState(false);
   if (!blocks) return null;
   const fail = (failure: unknown) => {
-    const message = communityBlockMessage(failure, true);
+    const message = communityBlockMessage(failure, true, currentText.current);
     if (message === null) return;
     setError(message);
     setSignInRequired(errorCode(failure) === "community_unauthorized");
@@ -117,7 +121,7 @@ export function CommunityBlockAuthorSection({
       if (!mounted.current) return;
       if (signedIn) setConfirming(true);
       else {
-        setError(communityBlockSignInMessage);
+        setError(currentText.current(communityBlockSignInMessage, "Sign in to block an author."));
         setSignInRequired(true);
       }
     } catch (failure) {
@@ -132,7 +136,8 @@ export function CommunityBlockAuthorSection({
       const blocked = await blocks.client.block(kind, id);
       if (!mounted.current) return;
       setConfirming(false);
-      const notice = communityBlockedNotice(blocked.name || author);
+      const name = blocked.name || author;
+      const notice = currentText.current(communityBlockedNotice(name), `Blocked “${name}”.`);
       toast(notice);
       onBlocked(notice);
     } catch (failure) {
@@ -143,7 +148,10 @@ export function CommunityBlockAuthorSection({
       if (mounted.current) setBusy(false);
     }
   };
-  const title = communityBlockConfirmTitle(author);
+  const title = text(communityBlockConfirmTitle(author), `Block “${author}”?`);
+  const settingsPath = blocks.mobile
+    ? "Me › Privacy › Blocked Authors"
+    : "About › Licenses & Privacy › Blocked Authors";
   return (
     <>
       {error && (
@@ -156,20 +164,25 @@ export function CommunityBlockAuthorSection({
       {confirming ? (
         <div className={style.confirmation} role="alertdialog" aria-label={title}>
           <p className="font-semibold">{title}</p>
-          <p>{communityBlockConfirmMessage(blocks.mobile)}</p>
+          <p>
+            {text(
+              communityBlockConfirmMessage(blocks.mobile),
+              `Posts by this author will be hidden. You can unblock them in ${settingsPath}.`,
+            )}
+          </p>
           <CommunityConfirmationActions>
             <ActionButton
               action={block}
               className="danger"
               disabled={busy}
               ariaBusy={busy}
-              label="屏蔽"
+              label={text("屏蔽", "Block")}
             />
             <ActionButton
               action={() => setConfirming(false)}
               disabled={busy}
               ariaBusy={busy}
-              label="取消"
+              label={text("取消", "Cancel")}
             />
           </CommunityConfirmationActions>
         </div>
@@ -178,7 +191,7 @@ export function CommunityBlockAuthorSection({
           action={start}
           className="danger-text self-start pt-0"
           disabled={actionBusy || busy}
-          label="屏蔽作者"
+          label={text("屏蔽作者", "Block author")}
         />
       )}
     </>

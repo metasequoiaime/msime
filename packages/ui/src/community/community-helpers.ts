@@ -1,23 +1,35 @@
 import { errorCode } from "../core/error-code";
 import { runAsyncAction } from "../core/async-action";
 import { pluginErrorMessage } from "../settings/plugins-section";
+import type { SettingsText } from "../settings/settings-language";
 import type { CommunityResourceKind, CommunityResourceScope } from "./community-resource-model";
 import { communityBlockLimit, communityBlockSignInMessage } from "./community-block-model";
 
 export type Identified = { id: string };
 
-/** The sentences for the server's refusals the user has to act on, the same on every community page and on every host: the content screening rejected the text (`422 blocked_content`, the service itself is up), the screening could not run (`503 screening_unavailable`) or the account is banned (`403 account_banned`). */
-export function communityModerationMessage(error: unknown): string | undefined {
+const chineseText: SettingsText = (chinese) => chinese;
+
+/** 按本地错误码显示审核拒绝（422）、审核服务故障（503）和账号封禁（403）。 */
+export function communityModerationMessage(
+  error: unknown,
+  text: SettingsText = chineseText,
+): string | undefined {
   switch (errorCode(error)) {
     case "community_blocked_content":
     case "account_blocked_content":
-      return "内容包含不允许发布的词语，请修改后再提交";
+      return text(
+        "内容包含不允许发布的词语，请修改后再提交",
+        "This content contains words that cannot be published. Edit it and try again.",
+      );
     case "community_screening_unavailable":
     case "account_screening_unavailable":
-      return "审核服务暂时不可用，请稍后重试";
+      return text(
+        "审核服务暂时不可用，请稍后重试",
+        "Content review is temporarily unavailable. Try again later.",
+      );
     case "community_account_banned":
     case "account_banned":
-      return "该账号已被封禁，暂时无法使用账号相关功能";
+      return text("该账号已被封禁，暂时无法使用账号相关功能", "This account has been suspended.");
   }
   return undefined;
 }
@@ -43,37 +55,73 @@ const communityStatusMessages: Record<CommunityStatusCode, string> = {
   community_invalid: "内容无效，请修改后重试。",
 };
 
+const englishCommunityStatusMessages: Record<CommunityStatusCode, string> = {
+  community_forbidden: "You do not have permission to do this.",
+  community_unauthorized: "Sign in to continue.",
+  community_not_found: "This item is unavailable or has been removed.",
+  community_cancelled: "Your sign-in status changed. Reload and try again.",
+  community_storage: "Could not read your sign-in status. Check your device security settings.",
+  community_conflict:
+    "This item changed or the publishing limit was reached. Refresh and try again.",
+  community_rate_limited: "Too many requests. Try again later.",
+  community_invalid: "This content is invalid. Edit it and try again.",
+};
+
 function communityStatusMessage(
   error: unknown,
   overrides: Partial<Record<CommunityStatusCode, string>> = {},
+  text: SettingsText = chineseText,
 ): string | undefined {
   const code = errorCode(error);
   if (!code || !Object.prototype.hasOwnProperty.call(communityStatusMessages, code))
     return undefined;
   const statusCode = code as CommunityStatusCode;
-  return overrides[statusCode] ?? communityStatusMessages[statusCode];
+  return (
+    overrides[statusCode] ??
+    text(communityStatusMessages[statusCode], englishCommunityStatusMessages[statusCode])
+  );
 }
 
-export function resourceMessage(error: unknown): string {
-  const moderation = communityModerationMessage(error);
-  const status = communityStatusMessage(error, {
-    community_storage: "无法安全保存本地模板，请稍后重试。",
-  });
+export function resourceMessage(error: unknown, text: SettingsText = chineseText): string {
+  const moderation = communityModerationMessage(error, text);
+  const status = communityStatusMessage(
+    error,
+    {
+      community_storage: text(
+        "无法安全保存本地模板，请稍后重试。",
+        "Could not save the local template. Try again later.",
+      ),
+    },
+    text,
+  );
   if (moderation) return moderation;
   if (status) return status;
   switch (errorCode(error)) {
     case "community_resource_library_format":
-      return "本地模板库无法读取，请检查后重试。";
+      return text(
+        "本地模板库无法读取，请检查后重试。",
+        "Could not read the local template library. Try again.",
+      );
   }
-  return "社区暂时不可用，请稍后重试。";
+  return text(
+    "社区暂时不可用，请稍后重试。",
+    "The community is temporarily unavailable. Try again later.",
+  );
 }
 
 export function resourceKindTitle(kind: CommunityResourceKind): string {
   return kind === "dictionary" ? "词库" : "回复模板";
 }
 
-export function resourceScopeTitle(scope: CommunityResourceScope): string {
-  return scope === "mine" ? "我的作品" : scope === "saved" ? "收藏" : "全部";
+export function resourceScopeTitle(
+  scope: CommunityResourceScope,
+  text: SettingsText = chineseText,
+): string {
+  return scope === "mine"
+    ? text("我的作品", "My posts")
+    : scope === "saved"
+      ? text("收藏", "Saved")
+      : text("全部", "All");
 }
 
 export function communitySkinMessage(error: unknown): string {
@@ -216,17 +264,29 @@ export function communityLicenseLine(license: {
 /**
  * 屏蔽作者、读名单和取消屏蔽失败时的说明。`community_cancelled`（请求途中账号换了）不说话，返回 null。`blocking` 为真时是「屏蔽」这一步：服务端的 `community_invalid` 只可能是屏蔽自己的作品，`community_conflict` 是达到了屏蔽上限，没有登录时是请用户登录的那句（调用方另给「去登录」）。
  */
-export function communityBlockMessage(error: unknown, blocking = false): string | null {
+export function communityBlockMessage(
+  error: unknown,
+  blocking = false,
+  text: SettingsText = chineseText,
+): string | null {
   const code = errorCode(error);
   if (code === "community_cancelled") return null;
-  if (code === "community_unauthorized") return communityBlockSignInMessage;
-  if (blocking && code === "community_invalid") return "不能屏蔽自己。";
+  if (code === "community_unauthorized")
+    return text(communityBlockSignInMessage, "Sign in to block an author.");
+  if (blocking && code === "community_invalid")
+    return text("不能屏蔽自己。", "You cannot block yourself.");
   if (blocking && code === "community_conflict")
-    return `最多屏蔽 ${communityBlockLimit} 位作者，请先取消一些。`;
+    return text(
+      `最多屏蔽 ${communityBlockLimit} 位作者，请先取消一些。`,
+      `You can block up to ${communityBlockLimit} authors. Unblock an author to continue.`,
+    );
   return (
-    communityModerationMessage(error) ??
-    communityStatusMessage(error) ??
-    "社区暂时不可用，请稍后重试。"
+    communityModerationMessage(error, text) ??
+    communityStatusMessage(error, {}, text) ??
+    text(
+      "社区暂时不可用，请稍后重试。",
+      "The community is temporarily unavailable. Try again later.",
+    )
   );
 }
 
@@ -320,6 +380,12 @@ export function appendUniqueById<T extends Identified>(current: T[], incoming: T
   return [...current, ...additions];
 }
 
-export function communityRating(count: number, average: number): string {
-  return count === 0 ? "暂无评分" : `${average.toFixed(1)} 分`;
+export function communityRating(
+  count: number,
+  average: number,
+  text: SettingsText = chineseText,
+): string {
+  return count === 0
+    ? text("暂无评分", "No ratings yet")
+    : text(`${average.toFixed(1)} 分`, average.toFixed(1));
 }

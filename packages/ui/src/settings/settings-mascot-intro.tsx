@@ -2,10 +2,12 @@ import type { ReactNode } from "react";
 import { MascotIllustration, type MascotScene } from "../core/mascot";
 import type { SettingsPageId } from "./settings-page-registry";
 import type { SettingsIntroTabs } from "./use-settings-intro-tabs";
+import { useSettingsText } from "./settings-language";
 
 interface SettingsMascotIntro {
   scene: MascotScene;
   description: string;
+  englishDescription?: string;
 }
 
 const introductions: Partial<Record<SettingsPageId, SettingsMascotIntro>> = {
@@ -27,7 +29,11 @@ const introductions: Partial<Record<SettingsPageId, SettingsMascotIntro>> = {
   plugins: { scene: "settings", description: "管理插件与功能扩展。" },
   ai: { scene: "notes", description: "配置候选辅助与文本处理服务。" },
   account: { scene: "sync", description: "管理账号与跨设备设置同步。" },
-  community: { scene: "welcome", description: "发现主题、词库与社区作品。" },
+  community: {
+    scene: "welcome",
+    description: "发现主题、词库与社区作品。",
+    englishDescription: "Explore themes, dictionaries, and other community creations.",
+  },
   developer: { scene: "settings", description: "检查输入法状态与维护工具。" },
   mcp: { scene: "settings", description: "配置 AI 助手与输入法的连接。" },
   "usage-reporting": { scene: "privacy", description: "了解匿名使用统计发送哪些内容。" },
@@ -64,8 +70,10 @@ export function settingsMascotIntro(page: SettingsPageId, tabs: SettingsIntroTab
 export function SettingsMascotIntro({
   scene,
   description,
+  englishDescription,
   children,
 }: SettingsMascotIntro & { children?: ReactNode }) {
+  const text = useSettingsText();
   return (
     <div
       data-settings-mascot-intro=""
@@ -73,7 +81,9 @@ export function SettingsMascotIntro({
     >
       <div className="min-w-0 flex-1">
         {children}
-        <p className="m-0 text-[13px] leading-relaxed text-secondary">{description}</p>
+        <p className="m-0 text-[13px] leading-relaxed text-secondary">
+          {text(description, englishDescription ?? description)}
+        </p>
       </div>
       <MascotIllustration
         scene={scene}

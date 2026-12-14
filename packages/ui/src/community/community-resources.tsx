@@ -5,7 +5,7 @@ import {
 import { CommunityResourceDetail } from "./community-resource-detail";
 import { CommunityResourceEditor } from "./community-resource-editor";
 import { CommunitySearchForm } from "./community-search-form";
-import { resourceKindTitle } from "./community-helpers";
+import { resourceKindTitle, resourceScopeTitle } from "./community-helpers";
 import * as style from "./community-style";
 import { CommunityResourceCard } from "./community-resource-card";
 import { CommunityHarmonyResourceRow } from "./community-harmony-resource-row";
@@ -18,6 +18,7 @@ import { CommunityGalleryFeedback } from "./community-gallery-feedback";
 import { ActionButton } from "../core/action-button";
 import { CommunityGalleryGrid } from "./community-gallery-grid";
 import { CommunityPageShell } from "./community-page-shell";
+import { useSettingsText } from "../settings/settings-language";
 import {
   type CommunityResourceScope,
   type CommunityResourceClient,
@@ -54,6 +55,11 @@ export function CommunityResourcesPage({
   historyPage,
   contributions = true,
 }: CommunityResourcesPageProps) {
+  const text = useSettingsText();
+  const category = kind === "dictionary" ? "dictionaries" : "reply templates";
+  const searchLabel = text(`搜索${resourceKindTitle(kind)}`, `Search ${category}`);
+  const emptyMessage = text(`这里还没有${resourceKindTitle(kind)}作品。`, `No ${category} found.`);
+  const loadingText = text("正在读取社区…", "Loading community posts…");
   const {
     scope,
     search,
@@ -96,31 +102,31 @@ export function CommunityResourcesPage({
       />
     );
   if (look === "harmony") {
-    const scopes: { scope: CommunityResourceScope; label: string }[] = [
-      { scope: "", label: "全部" },
-      { scope: "saved", label: "收藏" },
-      { scope: "mine", label: "我的作品" },
-    ];
+    const scopes: CommunityResourceScope[] = ["", "saved", "mine"];
     return (
       <div className={style.harmonyPage}>
         <CommunitySearchForm
           look="harmony"
-          label={`搜索${resourceKindTitle(kind)}`}
+          label={searchLabel}
           value={search}
           onChange={onSearchChange}
           onSubmit={() => void load(false, search)}
         />
         <div className={style.harmonyChips}>
-          <div className="contents" role="group" aria-label={`${resourceKindTitle(kind)}范围`}>
+          <div
+            className="contents"
+            role="group"
+            aria-label={text(`${resourceKindTitle(kind)}范围`, `Filter ${category}`)}
+          >
             {scopes.map((option) => (
               <button
-                key={option.scope || "all"}
+                key={option || "all"}
                 type="button"
                 className={style.harmonyChip}
-                aria-pressed={scope === option.scope}
-                onClick={() => onScopeChange(option.scope)}
+                aria-pressed={scope === option}
+                onClick={() => onScopeChange(option)}
               >
-                {option.label}
+                {resourceScopeTitle(option, text)}
               </button>
             ))}
           </div>
@@ -128,7 +134,7 @@ export function CommunityResourcesPage({
             <>
               <span className={style.harmonyChipDivider} aria-hidden="true" />
               <button type="button" className={style.harmonyChipAction} onClick={openEditor}>
-                发布作品
+                {text("发布作品", "Publish")}
               </button>
             </>
           )}
@@ -137,13 +143,17 @@ export function CommunityResourcesPage({
           error={error}
           empty={
             !busy && items.length === 0 ? (
-              <p className={style.harmonyNotice}>这里还没有{resourceKindTitle(kind)}作品。</p>
+              <p className={style.harmonyNotice}>{emptyMessage}</p>
             ) : undefined
           }
         />
         {items.length > 0 && (
           <div className="flex min-w-0 flex-col">
-            {kind === "reply" && <h3 className={style.harmonySectionTitle}>AI 回复模板</h3>}
+            {kind === "reply" && (
+              <h3 className={style.harmonySectionTitle}>
+                {text("AI 回复模板", "AI reply templates")}
+              </h3>
+            )}
             <div className={style.harmonyList}>
               {items.map((item) => (
                 <CommunityHarmonyResourceRow
@@ -161,7 +171,7 @@ export function CommunityResourcesPage({
           look="harmony"
           hasMore={more}
           busy={busy}
-          loadingText="正在读取社区…"
+          loadingText={loadingText}
           onLoadMore={() => void load(true)}
         />
         {editing && contributions && (
@@ -179,38 +189,50 @@ export function CommunityResourcesPage({
   return (
     <CommunityPageShell>
       <CommunityGalleryHeader
-        searchLabel={`搜索${resourceKindTitle(kind)}`}
+        searchLabel={searchLabel}
         search={search}
         onSearchChange={onSearchChange}
         onSearchSubmit={() => void load(false, search)}
         title={
           scope === "mine"
-            ? `我的${resourceKindTitle(kind)}作品`
+            ? text(`我的${resourceKindTitle(kind)}作品`, `My ${category}`)
             : scope === "saved"
-              ? `收藏的${resourceKindTitle(kind)}`
+              ? text(`收藏的${resourceKindTitle(kind)}`, `Saved ${category}`)
               : kind === "dictionary"
-                ? "好词，随手可得"
-                : "找到舒服的表达"
+                ? text("好词，随手可得", "Community dictionaries")
+                : text("找到舒服的表达", "Community reply templates")
         }
         note={
           kind === "dictionary"
-            ? "把常用词带进云词库，让输入更顺手"
-            : "收藏喜欢的语气，给每次回应一点灵感"
+            ? text(
+                "把常用词带进云词库，让输入更顺手",
+                "Find and add dictionaries shared by other users.",
+              )
+            : text(
+                "收藏喜欢的语气，给每次回应一点灵感",
+                "Find and save reply templates shared by other users.",
+              )
         }
       >
         <CommunityResourceScopeButtons
-          resourceLabel={resourceKindTitle(kind)}
+          resourceLabel={text(resourceKindTitle(kind), category)}
           scope={scope}
           onScopeChange={onScopeChange}
         />
-        {contributions && <ActionButton action={openEditor} className="primary" label="发布作品" />}
+        {contributions && (
+          <ActionButton
+            action={openEditor}
+            className="primary"
+            label={text("发布作品", "Publish")}
+          />
+        )}
       </CommunityGalleryHeader>
       <CommunityGalleryFeedback
         error={error}
         notice={notice && <CommunityActionNotice>{notice}</CommunityActionNotice>}
         empty={
           !busy && items.length === 0 ? (
-            <CommunityNotice>这里还没有{resourceKindTitle(kind)}作品。</CommunityNotice>
+            <CommunityNotice>{emptyMessage}</CommunityNotice>
           ) : undefined
         }
       />
@@ -222,7 +244,7 @@ export function CommunityResourcesPage({
       <CommunityGalleryLoadMore
         hasMore={more}
         busy={busy}
-        loadingText="正在读取社区…"
+        loadingText={loadingText}
         onLoadMore={() => void load(true)}
       />
       {editing && contributions && (

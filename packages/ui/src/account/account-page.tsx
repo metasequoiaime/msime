@@ -19,6 +19,7 @@ import { useToast } from "../core/toast";
 import { useTemporaryFlag } from "../core/use-temporary-flag";
 import { privacyUrl } from "../settings/app-resources";
 import type { SettingsPageId } from "../settings/settings-page-registry";
+import { useSettingsText } from "../settings/settings-language";
 import * as account from "./account-style";
 import { AccountAvatar } from "./account-avatar";
 import { accountMessage, isAccountCancellation } from "./account-errors";
@@ -238,6 +239,7 @@ function AccountDetailsPage({
   onOpenDesktopDownload?: () => void;
   onReplayOnboarding?: () => void;
 }) {
+  const text = useSettingsText();
   const mobile =
     mobileOverride ?? (platform === "android" || platform === "ios" || platform === "harmony");
   // 鸿蒙手机画重新设计的「我的」；它的 2-in-1 保留桌面页，其他触屏宿主保留各自原来的页面。
@@ -993,7 +995,7 @@ function AccountDetailsPage({
         </GroupList>
       )}
       {!mobile && (onOpenLocalDesigns || (user && (openPublishedSkins || onOpenCommunity))) && (
-        <GroupList title="我的内容">
+        <GroupList title={text("我的内容", "My content")}>
           {onOpenLocalDesigns && (
             <Row title="我的设计" description="保存在本机的键盘皮肤，不会因登录账号而上传。">
               <ActionButton
@@ -1010,7 +1012,7 @@ function AccountDetailsPage({
           {user && onOpenCommunity && (
             <>
               <AccountMeRow
-                title="我发布的词库"
+                title={text("我发布的词库", "Published dictionaries")}
                 disabled={busy}
                 onClick={() => onOpenCommunity("published-dictionary")}
               />
@@ -1022,7 +1024,7 @@ function AccountDetailsPage({
                 />
               )}
               <AccountMeRow
-                title="收藏的词库"
+                title={text("收藏的词库", "Saved dictionaries")}
                 disabled={busy}
                 onClick={() => onOpenCommunity("saved-dictionary")}
               />
@@ -1115,7 +1117,7 @@ function AccountDetailsPage({
             </GroupList>
           )}
           {(onOpenLocalDesigns || (user && (openPublishedSkins || onOpenCommunity))) && (
-            <GroupList title="我的内容">
+            <GroupList title={text("我的内容", "My content")}>
               {onOpenLocalDesigns && (
                 <AccountMeRow title="我的设计" disabled={busy} onClick={onOpenLocalDesigns} />
               )}
@@ -1125,7 +1127,7 @@ function AccountDetailsPage({
               {user && onOpenCommunity && (
                 <>
                   <AccountMeRow
-                    title="我发布的词库"
+                    title={text("我发布的词库", "Published dictionaries")}
                     disabled={busy}
                     onClick={() => onOpenCommunity("published-dictionary")}
                   />
@@ -1137,7 +1139,7 @@ function AccountDetailsPage({
                     />
                   )}
                   <AccountMeRow
-                    title="收藏的词库"
+                    title={text("收藏的词库", "Saved dictionaries")}
                     disabled={busy}
                     onClick={() => onOpenCommunity("saved-dictionary")}
                   />

@@ -1,6 +1,7 @@
 import type { SettingsPageId } from "./settings-page-registry";
 import { communityTabCategories, type CommunityGalleryView } from "./use-community-gallery-subview";
 import { useSettingsTabs } from "./use-settings-tabs";
+import { useSettingsText } from "./settings-language";
 
 export interface CommunityGalleryNavigationOptions {
   mobile: boolean;
@@ -20,12 +21,15 @@ export function useCommunityGalleryNavigation({
   selectPage,
   openSubview,
 }: CommunityGalleryNavigationOptions) {
+  const text = useSettingsText();
   const tabChoices = communityTabCategories.filter((tab) =>
     tab.id === "skin" ? hasSkins : hasResources,
   );
   const communityTabs = useSettingsTabs(
-    tabChoices.length > 0 ? tabChoices : communityTabCategories,
-    "社区分类",
+    (tabChoices.length > 0 ? tabChoices : communityTabCategories).map(
+      ({ id, title, englishTitle }) => ({ id, title: text(title, englishTitle) }),
+    ),
+    text("社区分类", "Community categories"),
     mobile && tabChoices.length > 1,
   );
   const communityTabShown = mobile && hasCommunityPage;
