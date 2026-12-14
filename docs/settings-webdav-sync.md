@@ -1,6 +1,6 @@
 # 设置与主题的 WebDAV 同步
 
-对应 #10787。当前实现覆盖共享 Rust 文档边界、加密事件、独立设备批准、WebDAV 日志读写、持久化调度和宿主 C/JSON 入口。鸿蒙、iOS 和 macOS 原生设置提供连接配置、设备管理与手动同步。iOS 设置应用在前台自动同步。共享后台线程接入 macOS IMK、Linux IBus/Fcitx5 和 Windows 正式 Server；Windows 和 Linux 仍缺原生连接配置页，Android 和鸿蒙的自动触发待接入。完整范围见[设计](../.agents/notes/proposed/feature/2026-11-04-webdav-settings-theme-sync.md)，已实现的选择见[核心笔记](../.agents/notes/implemented/feature/2026-11-04-webdav-settings-sync-boundary.md)。
+对应 #10787。当前实现覆盖共享 Rust 文档边界、加密事件、独立设备批准、WebDAV 日志读写、持久化调度和宿主 C/JSON 入口。鸿蒙、iOS 和 macOS 原生设置提供连接配置、设备管理与手动同步。鸿蒙和 iOS 设置应用在前台自动同步。共享后台线程接入 macOS IMK、Linux IBus/Fcitx5 和 Windows 正式 Server；Windows 和 Linux 仍缺原生连接配置页，Android 的自动触发待接入。完整范围见[设计](../.agents/notes/proposed/feature/2026-11-04-webdav-settings-theme-sync.md)，已实现的选择见[核心笔记](../.agents/notes/implemented/feature/2026-11-04-webdav-settings-sync-boundary.md)。
 
 ## 数据边界
 
@@ -77,10 +77,10 @@ C 入口 `msime_client_settings_sync` 接受最多 64 KiB 的 UTF-8 JSON，返�
 
 Windows 的 `SettingsSyncWorker` 只在正式 Server 完成准备、进入消息循环前启动，从已准备的 HostOptions 取偏好目录，不另传凭据。预览实例不启动；正常退出与异常展开都发送停止信号，每次最多等待两秒，未结束的轮次仍由 Rust 持有，不阻塞输入线程或插件卸载。
 
-鸿蒙只在设置应用中发起联网请求。配置和状态可离线读取，「登记此设备」授权本机生成身份，「立即同步」使用 `scheduled{trigger: manual}`。下载生效后设置应用会把普通偏好重新发布到输入法沙箱。连接和应用密码留在设置应用的私有偏好中。
+鸿蒙设置应用进入前台时以 `opened` 调用；连接已配置且本机已登记时每五秒检查偏好修订，发现变化后以 `local_change` 调用，定时拉取使用 Rust 返回的 `next_check_ms`。自动调用须先取得隐私同意，并和面板的手动操作共用 NAPI 请求队列。离开前台或撤回同意时停止排新轮次；已应用的下载会刷新设置页并把普通偏好重新发布到输入法沙箱。「登记此设备」授权本机生成身份，连接和应用密码留在设置应用的私有偏好中。
 
 iOS 在「我的 → 同步 → WebDAV 设置同步」配置连接、登记和批准设备。第一次打开应用及返回前台以 `opened` 调用；已登记时每五秒读一次偏好修订，写入后报告 `local_change`，定时拉取沿用 Rust 的 `next_check_ms`。前台退出后停止排新任务，已经发出的同步通过短时后台执行完成。下载应用后用现有 App Group 写回键盘设置镜像。
 
 macOS 在「更多设置 → 设置同步」配置连接、登记和批准设备。设置窗口只处理明确请求的联网动作，手动同步下载设置后会刷新当前窗口。使用水杉输入法时，IMK 的 Rust 线程负责自动同步。
 
-中断后的显式冲突选择、连接探测、其他原生设置页的连接编辑与批准界面、Android 与 HarmonyOS 的自动同步接线及主题库迁移仍待完成。
+中断后的显式冲突选择、连接探测、其他原生设置页的连接编辑与批准界面、Android 的自动同步接线及主题库迁移仍待完成。
