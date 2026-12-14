@@ -1,6 +1,8 @@
 import { TouchShuangpinPanel } from './TouchShuangpinPanel';
 import { CustomShuangpinPanel } from './CustomShuangpinPanel';
 import { DictionaryCollectionsPanel } from './DictionaryCollectionsPanel';
+import { WebDavSettingsSyncPanel } from './WebDavSettingsSyncPanel';
+import { WebDavCall, WebDavScheduledSync, WebDavSettingsSync } from './WebDavSettingsSync';
 import { KeyboardLetterWidthsPanel } from './KeyboardLetterWidthsPanel';
 import { NineKeyFlickPanel } from './NineKeyFlickPanel';
 import { StatisticsAuthentication } from '../keyboard/settings/StatisticsAuthentication';
@@ -673,6 +675,7 @@ struct Settings {
   // 隐私政策的授权弹窗。`privacyGranted` 是当前版本是否已同意，从「隐私」页重新打开时弹窗据此多显示一句撤回的说明。
   @State privacyGranted: boolean = false;
   @State private showDictionaryGroups: boolean = false;
+  @State private showWebDavSettingsSync: boolean = false;
   @State private showKeyboardLetterWidths: boolean = false;
   @State private keyboardLetterWidthsRefresh: number = 0;
   @State private showShuangpin: boolean = false;
@@ -757,6 +760,7 @@ struct Settings {
       this.bridge.publishShared();
     };
     EntryAbility.onOpenPage = (link: SettingsLinkRequest): void => {
+      this.showWebDavSettingsSync = false;
       if (this.showShuangpin) this.closeShuangpin();
       if (this.showNineKeyFlick) this.closeNineKeyFlick();
       this.bridge.openPage(link);
@@ -805,6 +809,10 @@ struct Settings {
 
   /** 系统返回先退出原生面板，再走已有页面历史；无处可退时交给系统。 */
   onBackPress(): boolean {
+    if (this.showWebDavSettingsSync) {
+      this.showWebDavSettingsSync = false;
+      return true;
+    }
     if (this.showKeyboardLetterWidths) {
       this.closeKeyboardLetterWidths();
       return true;
@@ -989,6 +997,7 @@ struct Settings {
         Button('双拼方案').onClick((): void => { this.showShuangpin = true; })
         Button('自定义双拼').onClick((): void => { this.showCustomShuangpin = true; })
         Button('九键四向滑动').onClick((): void => { this.showNineKeyFlick = true; })
+        Button('设置同步').onClick((): void => { this.showWebDavSettingsSync = true; })
         if (this.privacyGranted) {
           Button('词库分组').onClick((): void => { this.showDictionaryGroups = true; })
         }
@@ -1044,7 +1053,8 @@ struct Settings {
     }
     .width('100%')
     .height('100%')
-    .visibility(this.showDictionaryGroups || this.showKeyboardLetterWidths || this.showNineKeyFlick || this.showShuangpin || this.showCustomShuangpin ? Visibility.None : Visibility.Visible)
+    .visibility(this.showWebDavSettingsSync || this.showDictionaryGroups || this.showKeyboardLetterWidths ||
+      this.showNineKeyFlick || this.showShuangpin || this.showCustomShuangpin ? Visibility.None : Visibility.Visible)
     if (this.showShuangpin) {
       TouchShuangpinPanel({
         bridge: {
@@ -1092,6 +1102,13 @@ struct Settings {
         request: (action: string): Promise<string> => this.bridge.dictionaryCollections(action),
         changed: (): void => this.bridge.publishShared(),
         back: (): void => { this.showDictionaryGroups = false; }
+      })
+    }
+    if (this.showWebDavSettingsSync) {
+      WebDavSettingsSyncPanel({
+        request: (call: WebDavCall): Promise<string> => this.bridge.webDavSettingsSync(call),
+        networkAllowed: this.privacyGranted,
+        back: (): void => { this.showWebDavSettingsSync = false; }
       })
     }
     }.width('100%').height('100%')
@@ -1344,7 +1361,7 @@ class SettingsBridge {
   loadPreferences(): string {
     const reply: string = client.loadPreferences(this.stateDirectory);
     this.rememberRevision(reply);
-    return PreferencesErrorCode.rewrite(reply);
+    return PreferencesErrorCode.rewrite(WebDavSettingsSync.pagePreferences(reply));
   }
 
   /**
@@ -1387,8 +1404,9 @@ class SettingsBridge {
     if (this.webview === undefined) {
       return;
     }
+    const webReply: string = WebDavSettingsSync.pagePreferences(reply);
     this.webview.runJavaScript(
-      `globalThis.msimeHarmonyPreferencesChanged && globalThis.msimeHarmonyPreferencesChanged(${JSON.stringify(reply)})`)
+      `globalThis.msimeHarmonyPreferencesChanged && globalThis.msimeHarmonyPreferencesChanged(${JSON.stringify(webReply)})`)
       .catch((error: Object): void => {
         KeyboardLog.error(`preference change not delivered: ${describeError(error)}`);
       });
@@ -2488,16 +2506,42 @@ class SettingsBridge {
     } catch (error) {
       KeyboardLog.error(`preference repair reply unreadable: ${describeError(error)}`);
     }
-    return PreferencesErrorCode.rewrite(reply);
+    return PreferencesErrorCode.rewrite(WebDavSettingsSync.pagePreferences(reply));
   }
 
   savePreferences(expectedRevision: number, document: string): string {
     this.schedulePublish();
-    const reply: string = client.savePreferences(this.stateDirectory, expectedRevision, document);
+    const current: string = client.loadPreferences(this.stateDirectory);
+    let safeDocument: string;
+    try {
+      safeDocument = WebDavSettingsSync.withLocalConnection(document, current);
+    } catch {
+      return WebDavSettingsSync.read<Object>(current).ok
+        ? JSON.stringify({ ok: false, error: 'invalid preferences snapshot' })
+        : PreferencesErrorCode.rewrite(WebDavSettingsSync.pagePreferences(current));
+    }
+    const reply: string = client.savePreferences(this.stateDirectory, expectedRevision, safeDocument);
     this.rememberRevision(reply);
     // 同步发布权威状态；关闭再开启不能被普通镜像的防抖合并掉。
     HarmonyTelemetry.preferencesChanged(this.stateDirectory);
-    return PreferencesErrorCode.rewrite(reply);
+    return PreferencesErrorCode.rewrite(WebDavSettingsSync.pagePreferences(reply));
+  }
+
+  /** 原生页面持有连接和设备操作，网页桥接不注册这个入口。 */
+  async webDavSettingsSync(call: WebDavCall): Promise<string> {
+    const operation: string = call.action.operation;
+    if (WebDavSettingsSync.needsNetwork(operation) && !HarmonyPrivacyConsent.networkAllowed()) {
+      return JSON.stringify({ ok: false, error: 'privacy_consent_required' });
+    }
+    const reply: string = await client.settingsWebDavSync(WebDavSettingsSync.request(this.stateDirectory, call));
+    const result = WebDavSettingsSync.read<WebDavScheduledSync>(reply);
+    if (result.ok && operation === 'configure') {
+      this.refreshPreferencesIfChanged();
+    } else if (result.ok && operation === 'scheduled' && result.value?.report?.Ok?.downloaded === true) {
+      this.schedulePublish();
+      this.refreshPreferencesIfChanged();
+    }
+    return reply;
   }
 
   /**
