@@ -31,6 +31,9 @@ int main() {
   for_each_candidate_han_run(std::u16string_view{u"A\u5b57\U00020000\U000e0100\U0001f600B\u6587"},
                             [&](size_t start, size_t length) { han_runs.emplace_back(start, length); });
   assert((han_runs == std::vector<std::pair<size_t, size_t>>{{1, 5}, {9, 1}}));
+  assert(!candidate_text_has_han(std::u16string_view{}));
+  assert(!candidate_text_has_han(std::u16string_view{u"1 / 5 input \U0001f600"}));
+  assert(candidate_text_has_han(std::u16string_view{u"input \U00020000"}));
   // 四档字重换成 DirectWrite 的数值；预编辑至少半粗，候选选粗体时一起变粗。
   for (const auto &[id, weight, preedit] :
        {std::tuple{"regular", 400u, 600u}, std::tuple{"medium", 500u, 600u},

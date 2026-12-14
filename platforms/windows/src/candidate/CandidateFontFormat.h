@@ -35,7 +35,7 @@ inline void draw_candidate_text(
     IDWriteFactory *factory, ID2D1RenderTarget *target, const wchar_t *text, UINT32 length,
     IDWriteTextFormat *format, const D2D1_RECT_F &box, ID2D1Brush *brush,
     const wchar_t *han_family, D2D1_DRAW_TEXT_OPTIONS options = D2D1_DRAW_TEXT_OPTIONS_NONE) {
-  if (han_family) {
+  if (han_family && candidate_text_has_han(std::wstring_view{text, length})) {
     Microsoft::WRL::ComPtr<IDWriteTextLayout> layout;
     if (SUCCEEDED(create_candidate_text_layout(
             factory, text, length, format, box.right - box.left, box.bottom - box.top,
