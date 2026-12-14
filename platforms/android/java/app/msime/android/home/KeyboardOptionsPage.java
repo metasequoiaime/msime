@@ -437,14 +437,22 @@ public class KeyboardOptionsPage extends ReloadingDetailPage {
             () -> pickClipboardDetailActionAlignment(detailActionAlignment))
             .help("剪贴板详情底部的「插入」和「返回」按键靠左或靠右排列");
         // 删除剪贴板记录（单条或多选）后可撤销的秒数（#10073、#10080），只影响之后的删除；键盘每次删除时读这一项。
+        boolean undo = settings.bool(AndroidLocalSettings.CLIPBOARD_UNDO_ENABLED);
+        clipboard.toggle("删除后可撤销", null, undo,
+            checked -> KeyboardSheets.saveLocal(this, AndroidLocalSettings.CLIPBOARD_UNDO_ENABLED, checked,
+                this::reload, this::reload)).help("关闭后，删除单条或多条记录立即生效，无法恢复");
         int undoSeconds = settings.integer(AndroidLocalSettings.CLIPBOARD_UNDO_SECONDS);
-        clipboard.nav("撤销时长", null,
-            ClipboardUndoPolicy.settingLabel(undoSeconds), () -> pickClipboardUndoSeconds(undoSeconds)).help("删除记录后，剪贴板面板右下角的「撤销」按钮保留几秒");
+        clipboard.nav("撤销时长", null, ClipboardUndoPolicy.settingLabel(undoSeconds),
+            undo ? () -> pickClipboardUndoSeconds(undoSeconds) : null).help("删除记录后，剪贴板面板右下角的「撤销」按钮保留几秒");
         boolean deleteAuthentication = settings.bool(AndroidLocalSettings.CLIPBOARD_DELETE_AUTHENTICATION);
         GroupCard.Row[] deleteAuthenticationRow = new GroupCard.Row[1];
         deleteAuthenticationRow[0] = clipboard.toggle("剪贴板删除数据验证", null,
             deleteAuthentication,
             checked -> requestClipboardDeleteAuthentication(deleteAuthenticationRow[0], deleteAuthentication, checked)).help("单条或多选删除前要求指纹、图案或密码等系统认证；访客剪贴板始终要求认证，撤销删除不再认证");
+        clipboard.toggle("在键盘显示剪贴板分类", null,
+            settings.bool(AndroidLocalSettings.CLIPBOARD_CATEGORIES_VISIBLE),
+            checked -> saveLocalSetting(AndroidLocalSettings.CLIPBOARD_CATEGORIES_VISIBLE, checked))
+            .help("隐藏分类入口和记录上的分类名，已有分类仍可在设置中管理");
         clipboard.nav("剪贴板分类", null, "管理",
             () -> SettingsNavigator.open(requireContext(), PageId.CLIPBOARD_CATEGORIES, null)).help("自定义分类名称，在键盘中手动移动记录");
         int historyLimit = ClipboardHistoryPolicy.limit(preferences);

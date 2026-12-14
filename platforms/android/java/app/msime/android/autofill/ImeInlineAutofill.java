@@ -24,7 +24,8 @@ final class ImeInlineAutofill {
     private final MSIMEInputService s;
     private final InlineAutofillGeneration generation = new InlineAutofillGeneration();
     private final List<InlineContentView> views = new ArrayList<>();
-    private HorizontalScrollView row;
+    private LinearLayout row;
+    private android.widget.Button paste;
     private LinearLayout content;
 
     ImeInlineAutofill(MSIMEInputService service) { s = service; }
@@ -85,14 +86,27 @@ final class ImeInlineAutofill {
 
     void buildRow(LinearLayout region) {
         if (content != null) content.removeAllViews();
-        row = new HorizontalScrollView(s);
-        row.setHorizontalScrollBarEnabled(false);
+        row = LayoutPolicy.row(s);
+        HorizontalScrollView suggestions = new HorizontalScrollView(s);
+        suggestions.setHorizontalScrollBarEnabled(false);
         row.setContentDescription("自动填充");
         row.setPadding(s.pixels(4), s.pixels(2), s.pixels(4), s.pixels(2));
         content = new LinearLayout(s);
         content.setGravity(Gravity.CENTER_VERTICAL);
-        row.addView(content, new ViewGroup.LayoutParams(
+        suggestions.addView(content, new ViewGroup.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        row.addView(suggestions, LayoutPolicy.weightedMatchParentParams(1));
+        // 系统填充建议会替换整条工具栏。密码框只提供由编辑器执行的粘贴动作，输入法不取剪贴板内容。
+        paste = s.button(row, "粘贴", () -> {
+            if (!visible() || !EditorPolicy.password(s.editorInputType)) return;
+            if (!InputConnectionGuard.performContextMenuAction(s.connection, android.R.id.paste))
+                s.notice("当前输入框未接受粘贴");
+        });
+        paste.setContentDescription("粘贴当前剪贴板");
+        KeyboardTypographyPolicy.setKeyTextSize(paste, 13);
+        LayoutPolicy.setSymmetricPaddingDp(paste, s, 6, 0);
+        paste.setLayoutParams(new LinearLayout.LayoutParams(s.pixels(56), ViewGroup.LayoutParams.MATCH_PARENT));
+        paste.setVisibility(View.GONE);
         region.addView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             s.pixels(KeyboardGeometry.DESIGN_TOOLBAR_ROW_HEIGHT_DP)));
         row.setVisibility(View.GONE);
@@ -119,6 +133,7 @@ final class ImeInlineAutofill {
 
     boolean update(boolean allowed) {
         boolean visible = allowed && content != null && content.getChildCount() != 0;
+        if (paste != null) ViewPolicy.setVisible(paste, visible && EditorPolicy.password(s.editorInputType));
         if (row != null) row.setVisibility(visible ? View.VISIBLE : View.GONE);
         return visible;
     }
