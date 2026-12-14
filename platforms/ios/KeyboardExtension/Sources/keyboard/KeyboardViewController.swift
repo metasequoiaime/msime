@@ -12135,7 +12135,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
           let input = textDocumentProxy as? UITextInput,
           input.supportsAdaptiveImageGlyph == true,
           let range = input.selectedTextRange,
-          let insert = input.insert else { return false }
+          let insert = input.insert(_:replacementRange:) else { return false }
     let glyph = NSAdaptiveImageGlyph(imageContent: png)
     insert(glyph, range)
     return true
