@@ -150,6 +150,8 @@ impl From<DictRow> for FuzzyRow {
 struct CachedDecode {
     /// 解码时个人模型的版本；模型一变，条目作废。
     personal_version: u64,
+    /// 本次解码是否展开了模糊跨度；命中解码缓存时据此决定是否标记模糊整句。
+    fuzzy_expanded: bool,
     decoded: DecodedSentences,
 }
 
@@ -1518,20 +1520,25 @@ impl QuanpinDictionary {
             .sentence_decode_cache
             .get_ref(&decode_key)
             .filter(|cached| cached.personal_version == personal_version);
-        let typo = if let Some(cached) = cached {
-            merge_decoded_borrowed(
-                result,
-                segments,
-                typed,
-                &options,
-                &mut self.rerankers,
-                &self.rescoring_context,
-                &cached.decoded,
+        let (typo, fuzzy_expanded) = if let Some(cached) = cached {
+            (
+                merge_decoded_borrowed(
+                    result,
+                    segments,
+                    typed,
+                    &options,
+                    &mut self.rerankers,
+                    &self.rescoring_context,
+                    &cached.decoded,
+                ),
+                cached.fuzzy_expanded,
             )
         } else {
             let span_count = lattice_span_count(segments.len(), options.max_phrase_syllables);
             let fuzzy = self.sentence_fuzzy;
+            // 只在整句全为完整音节时展开模糊跨度，与双拼一致；含未完成前缀时走字面词格，避免把字面补全句误标为模糊。
             let expand = fuzzy.rules != 0
+                && has_only_complete_pinyin_segments(segments)
                 && segments
                     .iter()
                     .any(|part| fuzzy_variant_count(part, fuzzy) > 1)
@@ -1568,7 +1575,7 @@ impl QuanpinDictionary {
                     cached_lattice_span(database, lattice_spans, span, span_limit)
                 };
                 let mut lookup = |span: &[String]| {
-                    if expand && has_only_complete_pinyin_segments(span) {
+                    if expand {
                         crate::lattice::fuzzy::lookup(&mut exact, span, span_limit, fuzzy)
                     } else {
                         exact(span)
@@ -1593,24 +1600,28 @@ impl QuanpinDictionary {
                     decode_key,
                     CachedDecode {
                         personal_version,
+                        fuzzy_expanded: expand,
                         decoded: decoded.clone(),
                     },
                 );
             }
-            decoded.and_then(|decoded| {
-                merge_decoded(
-                    result,
-                    segments,
-                    typed,
-                    &options,
-                    &mut self.rerankers,
-                    &self.rescoring_context,
-                    decoded,
-                )
-            })
+            (
+                decoded.and_then(|decoded| {
+                    merge_decoded(
+                        result,
+                        segments,
+                        typed,
+                        &options,
+                        &mut self.rerankers,
+                        &self.rescoring_context,
+                        decoded,
+                    )
+                }),
+                expand,
+            )
         };
 
-        if self.sentence_fuzzy.rules != 0 {
+        if fuzzy_expanded {
             for row in result.iter_mut().filter(|row| row.sentence_association) {
                 row.fuzzy =
                     !crate::lattice::fuzzy::follows_typed_reading(&row.canonical_pinyin, segments);

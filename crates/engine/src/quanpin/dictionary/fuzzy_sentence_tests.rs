@@ -26,6 +26,22 @@ fn fuzzy_phrase_in_a_longer_sentence_survives_cold_queries_and_rule_changes() {
             assert_eq!(row.canonical_pinyin, "xing'qi'si");
         }
     }
+    // 清空系列缓存，验证命中整句解码缓存时仍保留模糊标记。
+    dictionary.series_cache.clear();
+    let cached_rows = dictionary.query(
+        "xinqisi",
+        "xin'qi'si",
+        0,
+        FuzzyPinyinOptions {
+            rules: fuzzy_rule::IN_ING,
+        },
+    );
+    let cached_sentence = cached_rows
+        .iter()
+        .find(|row| row.word == "星期四")
+        .expect("命中整句解码缓存时，模糊整句仍须出现");
+    assert!(cached_sentence.fuzzy);
+    assert_eq!(cached_sentence.canonical_pinyin, "xing'qi'si");
 }
 
 #[test]
@@ -90,4 +106,38 @@ fn literal_sentence_keeps_lead_over_lower_scoring_fuzzy_sentence() {
         .find(|row| row.word == "形势界")
         .expect("较低权重的模糊整句仍应保留在候选中");
     assert!(fuzzy_sentence.fuzzy);
+}
+
+#[test]
+fn incomplete_segment_literal_sentences_are_not_marked_fuzzy() {
+    let fixture = Fixture::new();
+    fixture
+        .insert("ni", "你", 10_000)
+        .insert("hao'ma", "好吗", 10_000)
+        .insert("xin", "新", 10_000)
+        .insert("xing", "星", 10_000)
+        .insert("qi'si", "奇思", 10_000);
+    let mut dictionary = QuanpinDictionary::new(&fixture.paths);
+    let options = FuzzyPinyinOptions {
+        rules: fuzzy_rule::IN_ING,
+    };
+
+    for (raw, segmentation, expected_word, expected_canonical) in [
+        ("nihm", "ni'h'm", "你好吗", "ni'hao'ma"),
+        ("xinqs", "xin'q's", "新奇思", "xin'qi'si"),
+    ] {
+        for _ in 0..2 {
+            let rows = dictionary.query(raw, segmentation, 0, options);
+            let sentence = rows
+                .iter()
+                .find(|row| row.word == expected_word)
+                .expect("不完整音节的字面整句须命中");
+            assert!(sentence.sentence_association);
+            assert!(!sentence.fuzzy, "{expected_word} 是字面整句，不应标为模糊");
+            assert_eq!(sentence.canonical_pinyin, expected_canonical);
+            assert!(!rows.iter().any(|row| row.word == "星奇思"));
+            // 清空系列缓存，验证命中整句解码缓存时同样不会误标 `fuzzy`。
+            dictionary.series_cache.clear();
+        }
+    }
 }
