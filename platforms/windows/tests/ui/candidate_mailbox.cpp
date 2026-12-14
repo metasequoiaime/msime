@@ -543,7 +543,8 @@ void candidate_mailbox_tests() {
       nlohmann::json candidates = nlohmann::json::array();
       for (size_t index = 0; index < 2; ++index)
         candidates.push_back({{"id", {{"session", 1}, {"generation", generation}, {"index", index}}},
-                              {"text", index == 0 ? "first" : "second"},
+                              {"text", index == 0 ? "国家" : "second"},
+                              {"source", index == 0 ? candidate_source_cloud_suggestion : candidate_source_database},
                               {"highlighted", index == 0}});
       return nlohmann::json{{"session", 1},     {"generation", generation},
                             {"focused", true},  {"editing_text", "ni"},
@@ -569,8 +570,9 @@ void candidate_mailbox_tests() {
       nlohmann::json candidates = nlohmann::json::array();
       for (size_t index = 0; index < count; ++index)
         candidates.push_back({{"id", {{"session", 1}, {"generation", generation}, {"index", index}}},
-                              {"text", "w" + std::to_string(index)},
-                              {"source", index == 3 ? 12 : 0}});
+                              {"text", index == 0 ? "国家" : "w" + std::to_string(index)},
+                              {"source", index == 3 ? candidate_source_ai_pending :
+                                         index == 0 ? candidate_source_cloud_suggestion : candidate_source_database}});
       return nlohmann::json{{"session", 1}, {"generation", generation}, {"candidates", candidates}};
     };
     require(deliver(50));
@@ -606,8 +608,14 @@ void candidate_mailbox_tests() {
     require(deliver(51, true));
     require(!expansions.snapshot(expansion_gate)->expanded && expansions.expansion_due(lease));
     expansions.expanded(lease, 1, 51, expanded_candidates_from_snapshot(snapshot(51, 4), 1, 51));
-    require(expansions.snapshot(expansion_gate)->expanded != nullptr &&
-            !expansions.expansion_due(lease));
+    const auto traditional = expansions.snapshot(expansion_gate);
+    require(traditional->expanded && !expansions.expansion_due(lease));
+    const auto &projected_first = traditional->candidates.front();
+    const auto &expanded_first = traditional->expanded->front();
+    require(projected_first.text == "國家" && projected_first.selection.text == "国家" &&
+            projected_first.selection.source == candidate_source_cloud_suggestion);
+    require(expanded_first.text == "國家" && expanded_first.original_text == "国家" &&
+            expanded_first.source == candidate_source_cloud_suggestion);
     require(deliver(51, false));
     require(!expansions.snapshot(expansion_gate)->expanded && expansions.expansion_due(lease));
     expansions.expanded(lease, 1, 51, expanded_candidates_from_snapshot(snapshot(51, 4), 1, 51));

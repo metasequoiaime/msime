@@ -661,8 +661,8 @@ void ReplyComposer::confirm_delivery(uint64_t client, uint64_t epoch,
 }
 std::optional<PendingReply> ReplyComposer::select_candidate(ServerSession &session,
     uint64_t expected_session, uint64_t generation, size_t index,
-    uint64_t translation_page, bool continuation_supported,
-    const std::optional<std::string> &expanded_text) {
+    uint64_t translation_page, const CandidateSelection &selection,
+    bool continuation_supported) {
   if (pending_ || !session.input_enabled()) return std::nullopt;
   traditional_output_ = traditional_projection(session);
   const auto view = session.view();
@@ -676,14 +676,13 @@ std::optional<PendingReply> ReplyComposer::select_candidate(ServerSession &sessi
   // A pick made here would leave the TIP's own host session behind (scheme::KeyboardOnlyCandidateList).
   if (scheme::KeyboardOnlyCandidateList(view_scheme(view)))
     return std::nullopt;
-  if (expanded_text && translation_page_active_)
-    return std::nullopt;
-  // 鼠标点选上屏的是候选本身，预选的释义列随之作废：选中后送达的 view 不带列号，候选窗不再画下划线，留着它会让下一个空格、数字上屏用户看不到的那一列。
-  armed_gloss_column_ = 0;
   const auto raw_before = view.at("editing_text").get<std::string>();
   if (translation_page_active_) {
-    if (index >= translation_page_items_.size())
+    if (selection.expanded || index >= translation_page_items_.size() ||
+        selection.text != translation_page_items_[index] ||
+        selection.source != shown.at("candidates").at(index).value("source", uint8_t{}))
       return std::nullopt;
+    armed_gloss_column_ = 0;
     const auto text = simplified_to_traditional(translation_page_items_[index],
                                                 traditional_output_);
     session.cancel_after_host_commit(epoch_);
@@ -703,30 +702,11 @@ std::optional<PendingReply> ReplyComposer::select_candidate(ServerSession &sessi
     pending_ = std::move(next);
     return pending_;
   }
-  bool found = false;
-  std::string selected_candidate;
-  uint8_t selected_source = 0;
-  // 网格里的候选在完整列表里找；这一代的尾部在展开时已经放出来了，所以这里取到的仍是同一代。
-  const auto all = expanded_text ? session.all_candidates(epoch_) : nlohmann::json();
-  const auto &listed = expanded_text ? all : view;
-  if (expanded_text && listed.at("generation") != generation)
+  auto transition = session.select_checked(epoch_, generation, index, selection);
+  if (transition.is_null())
     return std::nullopt;
-  for (const auto &candidate : listed.at("candidates")) {
-    const auto &id = candidate.at("id");
-    if (id.at("session") == expected_session &&
-        id.at("generation") == generation && id.at("index") == index) {
-      found = true;
-      selected_candidate = candidate.at("text").get<std::string>();
-      selected_source = candidate.value("source", uint8_t{});
-    }
-  }
-  if (!found || (expanded_text && candidate_output(selected_candidate,
-                                                  traditional_output_, selected_source) !=
-                                      *expanded_text))
-    return std::nullopt;
-  auto transition = expanded_text
-                        ? session.select_any(epoch_, generation, index, selected_source)
-                        : session.select(epoch_, generation, index);
+  // 选中候选本身之后清掉预选释义列，失配的点击保留正在显示的列。
+  armed_gloss_column_ = 0;
   const auto &commit = transition.at("commit");
   const auto delta =
       commit.is_null() ? std::string{} : commit.get<std::string>();
@@ -744,7 +724,7 @@ std::optional<PendingReply> ReplyComposer::select_candidate(ServerSession &sessi
     if (continuation_supported && next.source.transition.value("handled", false)) {
       const auto transaction = static_cast<uint16_t>(generation) == 0 ? uint16_t{1} : static_cast<uint16_t>(generation);
       next.ui_selection = ui_continued_selection(candidate_continuation_request(
-          view, selected_candidate, next.source.transition.at("view")), transaction);
+          view, selection, next.source.transition.at("view")), transaction);
     } else {
       next.ui_selection = ui_rejected_selection();
     }

@@ -83,7 +83,8 @@ void scenario(bool initial, bool change, Action action = Action::Backspace) {
       require(selected && !selected->committed_text, "Server keyboard selection keeps prefix");
       composer.confirm_delivery(42, 1, request);
     } else {
-      const auto selected = composer.select_candidate(server, before.at("session"), before.at("generation"), index, 0, true);
+      const auto selected = composer.select_candidate(server, before.at("session"), before.at("generation"), index, 0,
+                                                      candidate_selection(before.at("candidates").at(slot)), true);
       require(selected && !selected->committed_text && selected->ui_selection, "Server holds partial mouse selection");
       // 按实际 worker 帧重新组装，让 TIP 通过继续协议选择自己的候选。
       FanyImeCandidateContinuationPipe::Assembler assembler;
@@ -169,9 +170,13 @@ void scenario(bool initial, bool change, Action action = Action::Backspace) {
   if (action == Action::Finish) {
     auto view = server.view();
     size_t index = 0;
-    bool found = false;
-    for (const auto &candidate : view.at("candidates")) if (candidate.at("text") == "是") { index = candidate.at("id").at("index"); found = true; break; }
-    require(found, "final candidate exists");
+    std::optional<CandidateSelection> selection;
+    for (const auto &candidate : view.at("candidates")) if (candidate.at("text") == "是") {
+      index = candidate.at("id").at("index");
+      selection = candidate_selection(candidate);
+      break;
+    }
+    require(selection.has_value(), "final candidate exists");
     require(tip.view(&raw, &error), "TIP final selection view");
     const auto tipView = json::parse(raw).at("value");
     bool selectedTip = false;
@@ -181,7 +186,7 @@ void scenario(bool initial, bool change, Action action = Action::Backspace) {
       selectedTip = true; break;
     }
     require(selectedTip, "TIP final candidate exists");
-    const auto selected = composer.select_candidate(server, view.at("session"), view.at("generation"), index, 0, true);
+    const auto selected = composer.select_candidate(server, view.at("session"), view.at("generation"), index, 0, *selection, true);
     require(selected && selected->committed_text == std::optional<std::string>("我是"), "final mouse selection includes prefix exactly once");
     composer.confirm_ui_delivery(42, 1, server.view().at("generation")); same(); return;
   }

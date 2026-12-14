@@ -321,6 +321,12 @@ int main(int argc, char **argv) {
       std::cout << "Windows Server boundary: session workers passed\n";
       return 0;
     }
+    if (argc == 2 && std::filesystem::path(argv[1]) == "--candidate-selection") {
+      ui_selection_tests(options.dump(), false);
+      candidate_mailbox_tests();
+      std::cout << "Windows Server boundary: candidate selection passed\n";
+      return 0;
+    }
     if (argc == 2) {
       const auto resources = std::filesystem::path(argv[1]);
       require(resources.is_absolute(), "Expected absolute resource directory");

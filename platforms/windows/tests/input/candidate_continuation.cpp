@@ -126,10 +126,10 @@ int main() {
       if (candidate.at("text") != target) continue;
       const auto &id = candidate.at("id");
       require(!composer.select_candidate(server, id.at("session").get<uint64_t>() + 1,
-                  id.at("generation"), id.at("index"), 0, true), "foreign session rejected");
+                  id.at("generation"), id.at("index"), 0, candidate_selection(candidate), true), "foreign session rejected");
       require(!composer.select_candidate(server, id.at("session"),
-                  id.at("generation").get<uint64_t>() + 1, id.at("index"), 0, true), "stale generation rejected");
-      const auto selected = composer.select_candidate(server, id.at("session"), id.at("generation"), id.at("index"), 0, true);
+                  id.at("generation").get<uint64_t>() + 1, id.at("index"), 0, candidate_selection(candidate), true), "stale generation rejected");
+      const auto selected = composer.select_candidate(server, id.at("session"), id.at("generation"), id.at("index"), 0, candidate_selection(candidate), true);
       require(selected && selected->ui_selection && !selected->ui_selection->before_trigger,
               "successful continuation is not an id-zero rejection");
       require(!selected->ui_selection->worker_prefix.empty(), "state payload spans frames");
@@ -138,7 +138,7 @@ int main() {
       require(msime::tsf::ContinueHostCandidate(tip, payload), "TIP applies own candidate selection");
       require(!msime::tsf::ContinueHostCandidate(tip, payload), "duplicate request cannot select again");
       same_state();
-      require(!composer.select_candidate(server, id.at("session"), id.at("generation"), id.at("index"), 0, true),
+      require(!composer.select_candidate(server, id.at("session"), id.at("generation"), id.at("index"), 0, candidate_selection(candidate), true),
               "pending delivery blocks another selection");
       composer.confirm_ui_delivery(42, 1, server.view().at("generation"));
       return;
@@ -159,7 +159,7 @@ int main() {
   server.cancel_composition(1); require(tip.command(MSIME_CANCEL, &raw, &error), "reset TIP again"); composer.cancel();
   type("ht");
   const auto view = server.view(); const auto id = view.at("candidates").at(0).at("id");
-  const auto legacy = composer.select_candidate(server, id.at("session"), id.at("generation"), id.at("index"), 0);
+  const auto legacy = composer.select_candidate(server, id.at("session"), id.at("generation"), id.at("index"), 0, candidate_selection(view.at("candidates").at(0)));
   require(legacy && legacy->ui_selection && legacy->ui_selection->before_trigger &&
           legacy->ui_selection->worker_prefix.empty(), "legacy peer keeps existing wire path");
   std::puts("candidate continuation: passed");

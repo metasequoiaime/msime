@@ -182,7 +182,7 @@ void session_worker_tests(const std::string &options) {
             !controller.candidate_view()->visible);
     const auto hidden_candidate = second->candidates.at(0);
     require(controller.request_selection(second->lease, hidden_candidate.session,
-        hidden_candidate.generation, hidden_candidate.index, second->translation_page) == SelectionRequestResult::Rejected);
+        hidden_candidate.generation, hidden_candidate.index, second->translation_page, hidden_candidate.selection) == SelectionRequestResult::Rejected);
     packet.event_type = FanyImePipeEventType::MoveCandidateWnd;
     packet.point[0] = -250;
     packet.point[1] = 380;
@@ -233,7 +233,7 @@ void session_worker_tests(const std::string &options) {
     }
     if (write_failure) {
       transport.write_failure = write_failure;
-      require(controller.request_selection(shown->lease, candidate.session, candidate.generation, candidate.index, shown->translation_page) == SelectionRequestResult::Failed);
+      require(controller.request_selection(shown->lease, candidate.session, candidate.generation, candidate.index, shown->translation_page, candidate.selection) == SelectionRequestResult::Failed);
       require(observed == 7 && !transport.current(ticket) && !controller.candidate_view());
       controller.stop();
       require(controller.failure() != ControllerFailure::None);
@@ -241,18 +241,18 @@ void session_worker_tests(const std::string &options) {
     }
     require(controller.request_selection(
                 shown->lease, candidate.session, candidate.generation + 1,
-                candidate.index, shown->translation_page) == SelectionRequestResult::Rejected);
+                candidate.index, shown->translation_page, candidate.selection) == SelectionRequestResult::Rejected);
     auto selection = std::async(std::launch::async, [&] {
       return controller.request_selection(shown->lease, candidate.session,
                                           candidate.generation,
                                           candidate.index,
-                                          shown->translation_page);
+                                          shown->translation_page, candidate.selection);
     });
     require(entered.wait_for(std::chrono::seconds(10)) ==
             std::future_status::ready);
     const auto busy = controller.request_selection(
         shown->lease, candidate.session, candidate.generation, candidate.index,
-        shown->translation_page);
+        shown->translation_page, candidate.selection);
     auto reading = std::async(std::launch::async,
                               [&] { return controller.candidate_view(); });
     const bool read_ready = reading.wait_for(std::chrono::seconds(1)) ==
@@ -332,7 +332,7 @@ void session_worker_tests(const std::string &options) {
             host_drawn->candidates.empty() && host_drawn->x == 240);
     require(controller.request_selection(before->lease, candidate.session,
                 candidate.generation, candidate.index,
-                before->translation_page) ==
+                before->translation_page, candidate.selection) ==
             SelectionRequestResult::Rejected);
     packet.modifiers_down = 0;
     transport.push(packet);
@@ -370,7 +370,7 @@ void session_worker_tests(const std::string &options) {
               disabled->candidates.empty());
       require(controller.request_selection(before->lease, candidate.session,
                   candidate.generation, candidate.index,
-                  before->translation_page) ==
+                  before->translation_page, candidate.selection) ==
               SelectionRequestResult::Rejected);
     } else {
       require(!disabled_mode->chinese.has_value());
@@ -549,7 +549,7 @@ void session_worker_tests(const std::string &options) {
     const auto written = transport.writes().size();
     require(controller.request_selection(listed->lease, aimed.session,
                                          aimed.generation, aimed.index,
-                                         listed->translation_page) ==
+                                         listed->translation_page, aimed.selection) ==
             SelectionRequestResult::Rejected);
     require(controller.request_candidate_action(
                 listed->lease, aimed.session, aimed.generation, aimed.index,
@@ -565,7 +565,7 @@ void session_worker_tests(const std::string &options) {
     const auto sense = page->candidates.at(1);
     require(controller.request_selection(page->lease, sense.session,
                                          sense.generation, sense.index,
-                                         page->translation_page) ==
+                                         page->translation_page, sense.selection) ==
             SelectionRequestResult::Sent);
     size_t commits = 0;
     const auto writes = transport.writes();

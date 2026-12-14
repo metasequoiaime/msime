@@ -9,11 +9,11 @@ std::optional<PendingReply>
 InputState::select_candidate(const FocusLease &lease, uint64_t expected_session,
                              uint64_t generation, size_t index,
                              uint64_t translation_page,
-                             const std::optional<std::string> &expanded_text) {
+                             const CandidateSelection &selection) {
   check_thread();
   auto *owner = session(lease.transport);
   return owner ? owner->select_candidate(lease, expected_session, generation,
-                                         index, translation_page, expanded_text)
+                                         index, translation_page, selection)
                : std::nullopt;
 }
 std::optional<CandidateExpansionFetch>

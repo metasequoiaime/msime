@@ -220,7 +220,7 @@ SelectionRequestResult
 SessionController::request_selection(const FocusLease &lease, uint64_t session,
                                      uint64_t generation, size_t index,
                                      uint64_t translation_page,
-                                     const std::optional<std::string> &expanded_text) {
+                                     const CandidateSelection &selection) {
   if (input_.on_worker_thread() || active_controller == this)
     throw std::logic_error("Selection cannot reenter controller callbacks");
   std::unique_lock transaction(*transactions_, std::try_to_lock);
@@ -254,26 +254,26 @@ SessionController::request_selection(const FocusLease &lease, uint64_t session,
         painted->translation_page != translation_page ||
         painted->render_serial < shown->render_serial)
       return SelectionRequestResult::Rejected;
-    bool found = false;
-    for (const auto &candidate : painted->candidates)
-      if (candidate.index == index && candidate.session == session &&
-          candidate.generation == generation)
-        found = true;
-    // 网格里的候选不在当前页上，到这一帧挂着的完整候选列表里找（只有同一代时才挂着）。
-    if (expanded_text) {
-      found = translation_page == 0 && painted->expanded &&
+    // 展开网格只在同一代挂载完整候选列表。按原文和来源比对，避免繁体投影相同的候选混淆。
+    const bool found = selection.expanded
+        ? translation_page == 0 && painted->expanded &&
               std::any_of(painted->expanded->begin(), painted->expanded->end(),
                           [&](const ExpandedCandidate &item) {
-                            return item.index == index && item.text == *expanded_text;
-                          });
-    }
+                            return item.index == index && item.original_text == selection.text &&
+                                   item.source == selection.source;
+                          })
+        : std::any_of(painted->candidates.begin(), painted->candidates.end(),
+                      [&](const PresentationCandidate &item) {
+                        return item.index == index && item.session == session && item.generation == generation &&
+                               item.selection.text == selection.text && item.selection.source == selection.source;
+                      });
     if (!found)
       return SelectionRequestResult::Rejected;
     std::optional<PendingReply> pending;
     auto prepared = input_.submit([&](InputState &state) {
       if (!stopping_ && transport_.current(lease.transport))
         pending = state.select_candidate(lease, session, generation, index,
-                                         translation_page, expanded_text);
+                                         translation_page, selection);
     }, InputTaskPriority::Foreground);
     if (!prepared || prepared->get() != InputTaskStatus::Completed)
       return fail();

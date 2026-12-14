@@ -67,11 +67,11 @@ public:
   // Only queue this after successful I/O or verified local-only completion.
   // A false return means the receipt is obsolete; never replay the key.
   bool confirm(const FocusLease &lease, uint64_t request);
-  // expanded_text 有值时是卷轴展开网格里点的候选：index 是完整候选列表里的下标，expanded_text 是网格上画的文字，见 ReplyComposer::select_candidate。
+  // 选词携带画出那一行的原文和来源，展开网格使用完整列表的下标。
   std::optional<PendingReply> select_candidate(const FocusLease &lease,
       uint64_t session, uint64_t generation, size_t index,
       uint64_t translation_page,
-      const std::optional<std::string> &expanded_text = std::nullopt);
+      const CandidateSelection &selection);
   // 卷轴展开：为眼下这一页取完整候选列表。有等待送达确认的回复、释义页开着、没有候选或候选只能用键盘选时不取，返回空。
   std::optional<CandidateExpansionFetch> expanded_candidates(const FocusLease &lease);
   std::optional<nlohmann::json>

@@ -17,15 +17,24 @@
 
 namespace msime::windows {
 namespace {
-nlohmann::json response(char *raw) {
+nlohmann::json response(char *raw, bool checked_selection = false) {
   auto owned = msime::host_api::own_string(raw);
   if (!raw)
     throw std::runtime_error("Missing shared host response");
   auto document = nlohmann::json::parse(raw);
   // Do not propagate input/path-bearing raw library diagnostics to production
   // logs.
-  if (!document.at("ok").get<bool>())
+  if (!document.at("ok").get<bool>()) {
+    if (checked_selection) {
+      const auto error = document.value("error", std::string{});
+      if (error == "candidate belongs to an expired view or another session" ||
+          error == "candidate text does not match the current view" ||
+          error == "candidate source does not match the current view" ||
+          error == "candidate is a placeholder")
+        return nullptr;
+    }
     throw std::runtime_error("Shared host operation failed");
+  }
   return document.at("value");
 }
 
@@ -385,21 +394,22 @@ nlohmann::json ServerSession::select(uint64_t epoch, uint64_t generation,
       }
     }
   }
-  return select_with(generation, index, completes_composition, false);
+  return select_with(generation, index, completes_composition, nullptr);
 }
-nlohmann::json ServerSession::select_any(uint64_t epoch, uint64_t generation, size_t index,
-                                         uint8_t source) {
+nlohmann::json ServerSession::select_checked(uint64_t epoch, uint64_t generation,
+                                              size_t index, const CandidateSelection &selection) {
   check_active(epoch);
   if (!input_enabled_)
     throw std::logic_error("Candidate selection while input disabled");
-  return select_with(generation, index, candidate_finishes_composition(source), true);
+  return select_with(generation, index, candidate_finishes_composition(selection.source), &selection);
 }
 nlohmann::json ServerSession::all_candidates(uint64_t epoch) {
   check_active(epoch);
   return response(msime_client_all_candidates(session_));
 }
 nlohmann::json ServerSession::select_with(uint64_t generation, size_t index,
-                                          bool completes_composition, bool any) {
+                                          bool completes_composition,
+                                          const CandidateSelection *selection) {
   // 上屏后联想的行来源是 Generated（8），按来源会被当成「整段上屏、随后丢掉剩下的读音」；可联想没有读音，选中之后引擎已经接着出了下一代联想，再发 MSIME_CANCEL 会把它清掉，TIP 那边的宿主会话却还留着同一代，两边就对不上了。
   if (completes_composition && idle_prediction_view(view()))
     completes_composition = false;
@@ -409,10 +419,17 @@ nlohmann::json ServerSession::select_with(uint64_t generation, size_t index,
     std::optional<PiecesReachDocument> whole;
     if (completes_composition)
       whole.emplace(session_, commit_observe_only_);
-    result = response(any ? msime_client_select_any_candidate(session_, generation, index)
-                          : msime_client_select(session_, generation, index));
+    if (selection) {
+      const auto select = selection->expanded ? msime_client_select_any_candidate_checked
+                                              : msime_client_select_checked;
+      result = response(select(session_, generation, index,
+                        reinterpret_cast<const uint8_t *>(selection->text.data()),
+                        selection->text.size(), selection->source), true);
+    } else {
+      result = response(msime_client_select(session_, generation, index));
+    }
   }
-  if (completes_composition && !result.at("commit").is_null()) {
+  if (completes_composition && !result.is_null() && !result.at("commit").is_null()) {
     const auto cleared = response(msime_client_command(session_, MSIME_CANCEL));
     result["view"] = cleared.at("view");
   }

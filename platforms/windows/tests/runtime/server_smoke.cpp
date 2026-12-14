@@ -667,7 +667,7 @@ int main() {
     CandidateClickWorker clicks([&](const CandidateClick &click) {
       selected = server.request_selection(click.lease, click.session,
                                           click.generation, click.index,
-                                          click.translation_page);
+                                          click.translation_page, click.selection);
     });
     struct ClickShutdown {
       WindowsServer &server;

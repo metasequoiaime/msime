@@ -1,4 +1,5 @@
 #pragma once
+#include "CandidateSelection.h"
 #include "CandidateAction.h"
 #include "NavigationPolicy.h"
 #include "TypingEffectPolicy.h"
@@ -83,8 +84,9 @@ public:
                                            uint64_t epoch,
                                            const NavigationBindings &bindings);
   nlohmann::json select(uint64_t epoch, uint64_t generation, size_t index);
-  // 卷轴展开网格里的候选：index 是 all_candidates 那份完整列表里的下标，不在当前页上，走 msime_client_select_any_candidate；source 是那一项的来源，云候选这类整段上屏的处理和 select 相同。
-  nlohmann::json select_any(uint64_t epoch, uint64_t generation, size_t index, uint8_t source);
+  // 核对画出的原文和来源。展开网格只接受当前代已经发布的完整列表下标。
+  nlohmann::json select_checked(uint64_t epoch, uint64_t generation, size_t index,
+                                const CandidateSelection &selection);
   // msime_client_all_candidates：这一代的全部候选，下标是全局的。会让引擎放出扣着的尾部，这时代次前进，调用方要重新读 view 并发布。
   nlohmann::json all_candidates(uint64_t epoch);
   nlohmann::json candidate_action(uint64_t epoch, uint64_t generation,
@@ -149,7 +151,7 @@ private:
   void check_active(uint64_t epoch) const;
   // select 与 select_any 共用的选词：completes_composition 的候选整段上屏，再丢掉剩下的读音。
   nlohmann::json select_with(uint64_t generation, size_t index, bool completes_composition,
-                             bool any);
+                             const CandidateSelection *selection);
   // 取消结果让组字仍然打开时（韩文、注音的列表关闭，越南文、藏文的原文重新显示，全拼、双拼退出整句改字），再发一次同一个取消命令（MSIME_CANCEL 或 MSIME_CANCEL_AFTER_HOST_COMMIT）丢弃它，真正结束组字的那次派发仍按这个命令归类；其他结果不变。
   nlohmann::json cancel_again(nlohmann::json result, uint32_t command);
   // 移动高亮的命令之后调用：高亮落在候选窗不画的占位席位上时，按 `common/CandidateSources.h` 的 leave_hidden_seat 让过去，`result` 的 view 换成让过之后的。`before` 是这次命令之前的视图。

@@ -312,7 +312,7 @@ std::optional<PendingReply>
 FocusedSession::select_candidate(const FocusLease &lease, uint64_t session,
                                  uint64_t generation, size_t index,
                                  uint64_t translation_page,
-                                 const std::optional<std::string> &expanded_text) {
+                                 const CandidateSelection &selection) {
   check_thread();
   if (!prepared(lease))
     return std::nullopt;
@@ -321,9 +321,8 @@ FocusedSession::select_candidate(const FocusLease &lease, uint64_t session,
     // 指针点选开启新的一轮：先报 MSIME_KEY_POINTER，不出声、不画。
     (void)session_.key(MSIME_KEY_POINTER);
     result = composer_->select_candidate(session_, session, generation, index,
-                                         translation_page,
-        (lease.transport.capabilities & FanyImeProtocol::CandidateContinuation) != 0,
-        expanded_text);
+                                         translation_page, selection,
+        (lease.transport.capabilities & FanyImeProtocol::CandidateContinuation) != 0);
     publish_commit_feedback(result);
     attach_online_query(lease, result);
   });
