@@ -25,6 +25,7 @@ struct Search<'a, 'db> {
     digits: &'a str,
     budget: usize,
     queries: usize,
+    sentence_paths: Vec<(String, Vec<&'a str>)>,
     rows: Vec<WordItem>,
 }
 
@@ -51,9 +52,13 @@ impl GridDirect {
             digits,
             budget: 512,
             queries: QUERY_PATH_LIMIT,
+            sentence_paths: Vec::new(),
             rows: Vec::new(),
         };
         search.visit(0, &mut String::new(), &mut Vec::new());
+        if search.rows.is_empty() {
+            search.try_sentences();
+        }
         if search.rows.is_empty() {
             return search.rows;
         }
@@ -69,6 +74,23 @@ impl GridDirect {
 }
 
 impl<'a> Search<'a, '_> {
+    fn try_sentences(&mut self) {
+        for (reading, codes) in &self.sentence_paths {
+            let syllables: Vec<_> = reading.split('\'').map(str::to_owned).collect();
+            self.rows.extend(self.dictionary.constrained_grid_sentences(
+                &syllables,
+                reading,
+                |start, word| {
+                    codes
+                        .get(start..start + word.chars().count())
+                        .is_some_and(|span| {
+                            matches_codes(word, span, self.keyboard, &self.direct.table)
+                        })
+                },
+            ));
+        }
+    }
+
     // 每个音节两键，后面可有一个辅助键。四键单字还允许两码，句中第二码只在明确开启大写结束且横滑确定时解释。
     fn visit(&mut self, offset: usize, reading: &mut String, codes: &mut Vec<&'a str>) {
         if self.budget == 0 || self.queries == 0 {
@@ -94,6 +116,13 @@ impl<'a> Search<'a, '_> {
                         && matches_codes(&row.word, codes, self.keyboard, &self.direct.table)
                 },
             );
+            if self.rows.is_empty()
+                && rows.is_empty()
+                && codes.len() >= 2
+                && self.sentence_paths.len() < 4
+            {
+                self.sentence_paths.push((reading.clone(), codes.clone()));
+            }
             self.rows.extend(rows);
             return;
         }

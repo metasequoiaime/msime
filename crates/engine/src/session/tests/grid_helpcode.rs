@@ -691,6 +691,39 @@ fn grid_direct_helpcode_matches_the_character_inside_a_phrase() {
 }
 
 #[test]
+fn grid_direct_helpcode_builds_a_sentence_without_the_phrase_in_the_dictionary() {
+    let fixture = Fixture::new(
+        "CREATE TABLE tbl_1_n(key TEXT,jp TEXT,value TEXT,weight INTEGER);
+         INSERT INTO tbl_1_n VALUES('ni','n','你',1000),('ni','n','拟',1);
+         CREATE TABLE tbl_1_h(key TEXT,jp TEXT,value TEXT,weight INTEGER);
+         INSERT INTO tbl_1_h VALUES('hao','h','好',100);",
+    );
+    for grid in layouts().into_iter().filter(|grid| shuangpin(*grid)) {
+        for word_lattice in [false, true] {
+            let mut session = session_with(&fixture, grid, |options| {
+                options.shuangpin_helpcode_modes.direct_helpcode = true;
+                options.grid_helpcode = false;
+                options.sentence_association.word_lattice = word_lattice;
+            });
+            type_reading(&mut session, grid, "ni");
+            assert!(session.grid_key(b'c').handled);
+            type_reading(&mut session, grid, "hao");
+            let snapshot = session.snapshot();
+            let sentence = snapshot.candidates.iter().position(|row| {
+                row.word == "拟好"
+                    && row.pinyin.len() == snapshot.editing_text.len()
+                    && row.sentence_association
+            });
+            assert_eq!(sentence.is_some(), word_lattice, "{grid:?}");
+            if let Some(index) = sentence {
+                assert_eq!(session.select(index).commit.as_deref(), Some("拟好"));
+                assert!(session.snapshot().editing_text.is_empty());
+            }
+        }
+    }
+}
+
+#[test]
 fn grid_direct_helpcode_is_opt_in_and_keeps_manual_helpcode_separate() {
     let fixture = Fixture::new(SQL);
     for grid in layouts().into_iter().filter(|grid| shuangpin(*grid)) {
