@@ -13,10 +13,12 @@ interface PreferenceReply {
   value?: PreferenceSnapshot;
 }
 
+export type LetterWidthSettingsError = "" | "read" | "save";
+
 export interface LetterWidthSettingsState {
   mode: FourteenKeyLetterWidthMode;
   ready: boolean;
-  error: string;
+  error: LetterWidthSettingsError;
 }
 
 /** 原生控件每次保存都从共享快照改一个字段，用修订号保护并发修改。 */
@@ -53,7 +55,7 @@ export class LetterWidthSettings {
         error: "",
       };
     } catch {
-      return { mode: "equal", ready: false, error: "读取设置失败，请重试" };
+      return { mode: "equal", ready: false, error: "read" };
     }
   }
 
@@ -71,7 +73,7 @@ export class LetterWidthSettings {
       };
     } catch {
       const current: LetterWidthSettingsState = this.read();
-      current.error = "保存失败或设置已变化，请重试";
+      current.error = "save";
       return current;
     }
   }
