@@ -771,7 +771,7 @@ export function CloudDictionaryFilesPanel({ client }: { client: CloudDictionaryP
         </p>
         <section className={cloud.dictionarySection} aria-label="导入云词库">
           <h2>导入云词库</h2>
-          <label className="secondary">
+          <label className={cloud.dictionarySectionControl}>
             选择文件
             <input
               className={cloud.dictionaryInput}
@@ -790,13 +790,18 @@ export function CloudDictionaryFilesPanel({ client }: { client: CloudDictionaryP
             <div className={cloud.dictionaryFilePreview}>
               <strong>{file.name}</strong>
               <small>{file.bytes} 字节</small>
-              <pre>{file.text.slice(0, 2000)}</pre>
-              <button type="button" onClick={importFile} disabled={busy}>
+              <pre className={cloud.dictionaryFileExcerpt}>{file.text.slice(0, 2000)}</pre>
+              <button
+                className={cloud.dictionarySectionControl}
+                type="button"
+                onClick={importFile}
+                disabled={busy}
+              >
                 确认上传到云端
               </button>
               <button
                 type="button"
-                className="secondary"
+                className={cloud.dictionarySectionControl}
                 onClick={() => setFile(null)}
                 disabled={busy}
               >
@@ -808,7 +813,12 @@ export function CloudDictionaryFilesPanel({ client }: { client: CloudDictionaryP
         <section className={cloud.dictionarySection} aria-label="导出云词库">
           <h2>导出云词库</h2>
           <p className={cloud.dictionaryNote}>文件会下载到当前设备，不会修改云端词条。</p>
-          <button type="button" onClick={exportDictionary} disabled={busy || format === "hans"}>
+          <button
+            className={cloud.dictionarySectionControl}
+            type="button"
+            onClick={exportDictionary}
+            disabled={busy || format === "hans"}
+          >
             导出当前类型
           </button>
         </section>
@@ -819,7 +829,7 @@ export function CloudDictionaryFilesPanel({ client }: { client: CloudDictionaryP
               包含四类词库和排序记录；恢复只写云端，不会自动改动本机词库。
             </p>
             <button
-              className={cloud.dictionaryButton}
+              className={cloud.dictionarySectionControl}
               type="button"
               onClick={() => void exportSnapshot()}
               disabled={busy || snapshotBusy}
@@ -829,14 +839,14 @@ export function CloudDictionaryFilesPanel({ client }: { client: CloudDictionaryP
             {client.chooseSnapshotRestore ? (
               <button
                 type="button"
-                className="secondary"
+                className={cloud.dictionarySectionControl}
                 disabled={busy || snapshotBusy}
                 onClick={() => void chooseNativeRestoreSnapshot()}
               >
                 选择快照恢复到云端
               </button>
             ) : (
-              <label className="secondary">
+              <label className={cloud.dictionarySectionControl}>
                 选择快照恢复到云端
                 <input
                   className={cloud.dictionaryInput}
@@ -860,7 +870,7 @@ export function CloudDictionaryFilesPanel({ client }: { client: CloudDictionaryP
                   {restorePreview.snapshot.records} 条记录 · {restorePreview.snapshot.bytes} 字节
                 </small>
                 <button
-                  className={cloud.dictionaryButton}
+                  className={cloud.dictionarySectionControl}
                   type="button"
                   onClick={() => void restoreSnapshot()}
                   disabled={busy || snapshotBusy}
@@ -869,7 +879,7 @@ export function CloudDictionaryFilesPanel({ client }: { client: CloudDictionaryP
                 </button>
                 <button
                   type="button"
-                  className="secondary"
+                  className={cloud.dictionarySectionControl}
                   onClick={() => void abandonRestoreSnapshot()}
                   disabled={busy || snapshotBusy}
                 >

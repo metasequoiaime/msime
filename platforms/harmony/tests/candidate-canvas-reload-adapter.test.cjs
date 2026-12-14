@@ -9,6 +9,7 @@ const read = p => fs.readFileSync(path.join(root, p), 'utf8');
 const policy = read('candidate/CandidateCanvasPolicy.ts').replace(/export /g, '');
 const identity = read('candidate/CandidateSkinPackageIdentity.ts').replace(/export /g, '');
 const toolbarPolicy = read('ToolbarImagePolicy.ts').replace(/^import .*$/gm, '').replace(/export /g, '');
+const appearanceObserver = read('skin/SystemAppearanceObserver.ets').replace(/^import .*$/gm, '').replace(/export /g, '');
 const source = read('KeyboardSession.ets');
 function method(name) {
   const found = source.match(new RegExp(`^  (?:private )?${name}\\([^]*?^  }`, 'm'));
@@ -23,8 +24,9 @@ const toolbarStart = source.indexOf('    this.toolbarImage = this.readToolbarIma
 const toolbarEnd = source.indexOf('    this.toolbarSkin = ', toolbarStart);
 assert.ok(toolbarStart > applyEnd && toolbarEnd > toolbarStart, '找不到工具栏图片加载段');
 const apply = source.slice(applyStart, applyEnd) + source.slice(toolbarStart, toolbarEnd) +
+  '    this.appearance = { dark: keyboardDark, candidateDark };\n' +
   '    this.testSnapshot = { skinImage, backgroundImage, candidateCanvas, toolbarImage: this.toolbarImage };\n  }';
-const program = `${policy}\n${identity}\n${toolbarPolicy}\nclass KeyboardSession {\n${method('readCandidateCanvas')}\n${method('readToolbarImage')}\n${method('reloadReplacedSkinPackages')}\n${apply}\n}`;
+const program = `${policy}\n${identity}\n${toolbarPolicy}\n${appearanceObserver}\nclass KeyboardSession {\n${method('readCandidateCanvas')}\n${method('readToolbarImage')}\n${method('reloadReplacedSkinPackages')}\n${method('updateSystemAppearance')}\n${apply}\n}`;
 const files = new Map();
 const prefix = '/synthetic/skins/sample/';
 function change(name, bytes, revision) {
@@ -57,7 +59,8 @@ const context = {client, CandidateSkinCatalogPolicy:catalog,
   KeyboardFormFactor:{isDesktop:() => desktop}, GlobalTheme:{candidateColors:() => ({})},
   CustomKeyboardSkin:{from:() => null}, NO_CANDIDATE_SKIN_IMAGE:{image:null},
   KeyboardLog:{info(){}}, JSON, Number, Buffer};
-const Session = vm.runInNewContext(`${stripTypeScriptTypes(program)}; KeyboardSession`, context);
+const { Session, Observer } = vm.runInNewContext(
+  `${stripTypeScriptTypes(program)}; ({ Session: KeyboardSession, Observer: SystemAppearanceObserver })`, context);
 Session.statSkinFile = file => files.get(file) ?? null;
 const session = new Session();
 const prefs = {global_theme:'custom',custom_theme:{candidate_skin:'sample'},candidate_theme:'light',theme:'light'};
@@ -128,4 +131,38 @@ desktop=false; session.applyAppearance(prefs);
 assert.equal(session.skinImagePaths.length,0, '触屏模式不检查工具栏图片');
 assert.equal(session.testSnapshot.toolbarImage,null);
 desktop=true;
-console.log('候选贴图资源：同名更新、缺失恢复、加载竞态、工具栏图片和主题切换通过');
+prefs.theme='follow'; prefs.candidate_theme='follow';
+session.systemDark=false;
+session.themeDarkFor=(mode, appMode) => mode === 'dark' ||
+  (mode === 'follow' && (appMode === 'dark' || (appMode === 'follow' && session.systemDark)));
+session.applyAppearance(prefs);
+let redraws = 0;
+let colorChanged;
+let unsubscribed = 0;
+session.onViewPreferencesReloaded = () => redraws++;
+const appearance = new Observer();
+appearance.start({ getMediaQuery: () => ({ matchMediaSync(expression) {
+  assert.equal(expression, '(dark-mode: true)');
+  return { matches: false, on(event, callback) { assert.equal(event, 'change'); colorChanged = callback; },
+    off(event) { assert.equal(event, 'change'); unsubscribed++; } };
+} }) }, dark => session.updateSystemAppearance(dark));
+colorChanged({ matches: true });
+assert.equal(text(image('dark.png') ?? ''), 'dark changed', '候选窗应使用系统切换后的深色贴图');
+assert.equal(redraws, 1);
+colorChanged({ matches: true });
+assert.equal(redraws, 1, '同一次明暗值不重复绘制');
+colorChanged({ matches: false });
+assert.equal(text(image('light.png') ?? ''), 'toolbar race');
+assert.equal(redraws, 2);
+prefs.theme = 'light'; prefs.candidate_theme = 'dark';
+session.applyAppearance(prefs);
+colorChanged({ matches: true });
+assert.equal(session.appearance.dark, false);
+assert.equal(session.appearance.candidateDark, true);
+assert.equal(redraws, 2, '保留手动固定的明暗');
+assert.equal(session.handle, 7);
+appearance.stop();
+colorChanged({ matches: false });
+assert.equal(unsubscribed, 1);
+assert.equal(session.systemDark, true, '已经解绑的视图不再处理明暗回调');
+console.log('候选贴图资源：同名更新、缺失恢复、加载竞态、工具栏图片和实时主题切换通过');

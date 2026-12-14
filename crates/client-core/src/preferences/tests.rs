@@ -2405,6 +2405,49 @@ fn candidate_translation_scope_defaults_to_highlighted_for_new_and_legacy_docume
 }
 
 #[test]
+fn candidate_correction_display_defaults_to_full_and_round_trips() {
+    use crate::preferences::CandidateCorrectionDisplay;
+    let defaults = Preferences::default();
+    assert_eq!(
+        defaults.candidate_correction_display,
+        CandidateCorrectionDisplay::Full
+    );
+    let written = serde_json::to_value(&defaults).unwrap();
+    assert!(!written
+        .as_object()
+        .unwrap()
+        .contains_key("candidate_correction_display"));
+    let mut legacy = written.clone();
+    legacy["candidate_correction_display"] = serde_json::json!("hidden");
+    let parsed = serde_json::from_value::<Preferences>(legacy).unwrap();
+    assert_eq!(
+        parsed.candidate_correction_display,
+        CandidateCorrectionDisplay::Hidden
+    );
+    for (raw, expected) in [
+        ("full", CandidateCorrectionDisplay::Full),
+        ("marker", CandidateCorrectionDisplay::Marker),
+        ("hidden", CandidateCorrectionDisplay::Hidden),
+        ("future", CandidateCorrectionDisplay::Full),
+    ] {
+        let mut document = written.clone();
+        document["candidate_correction_display"] = serde_json::json!(raw);
+        let parsed = serde_json::from_value::<Preferences>(document).unwrap();
+        assert_eq!(parsed.candidate_correction_display, expected, "{raw}");
+    }
+    let marker = Preferences {
+        candidate_correction_display: CandidateCorrectionDisplay::Marker,
+        ..defaults
+    };
+    let round_tripped =
+        serde_json::from_str::<Preferences>(&serde_json::to_string(&marker).unwrap()).unwrap();
+    assert_eq!(
+        round_tripped.candidate_correction_display,
+        CandidateCorrectionDisplay::Marker
+    );
+}
+
+#[test]
 fn candidate_badge_defaults_follow_windows_factory_config() {
     let defaults = Preferences::default();
     assert!(defaults.candidate_fixed_badge);
@@ -5163,6 +5206,7 @@ fn navigation_accepts_windows_candidate_arrow_alias() {
     let parsed: NavigationPreferences = serde_json::from_value(value).unwrap();
     assert!(!parsed.arrows);
     assert!(parsed.mouse_wheel);
+    assert!(!parsed.tab_moves_candidate);
     // 旧文档没有这个键时按出厂值读作开（Windows `candidate_horizontal_arrow_navigation` 出厂关，差异已记录）。
     assert!(parsed.left_right);
 }
@@ -5206,6 +5250,7 @@ fn navigation_defaults_and_independent_flags_roundtrip() {
             comma_period: false,
             brackets: true,
             tab: false,
+            tab_moves_candidate: true,
             page_up_down: false,
             mouse_wheel: false,
             arrows: false,
@@ -7608,6 +7653,69 @@ fn caps_lock_ascii_punctuation_defaults_off_and_survives_a_save() {
         .unwrap();
     assert!(saved.preferences.caps_lock_ascii_punctuation);
     assert_eq!(store.load().unwrap(), saved);
+}
+
+// 选中文字后按成对标点键包住选区（iOS 表达页的「引号包裹选中文字」「括号包裹选中文字」）默认开：新文档和缺键的旧文档都按开读入，关掉时写进文档并读回来。两个键各自独立。
+#[test]
+fn selection_wrap_switches_default_on_and_survive_a_save() {
+    type Read = fn(&Preferences) -> bool;
+    type TurnOff = fn(&mut Preferences);
+    let switches: [(&str, Read, TurnOff); 2] = [
+        (
+            "quote_wrap_selection",
+            |preferences| preferences.quote_wrap_selection,
+            |preferences| preferences.quote_wrap_selection = false,
+        ),
+        (
+            "bracket_wrap_selection",
+            |preferences| preferences.bracket_wrap_selection,
+            |preferences| preferences.bracket_wrap_selection = false,
+        ),
+    ];
+    for (key, read, turn_off) in switches {
+        let dir = tempfile::tempdir().unwrap();
+        let store = PreferencesStore::new(dir.path());
+        assert!(read(&Preferences::default()), "{key} 默认开");
+        // 默认值不写进文档：没有这个键的旧版本照样能读，读回来仍是开。
+        assert!(
+            serde_json::to_value(Preferences::default())
+                .unwrap()
+                .get(key)
+                .is_none(),
+            "{key} 等于默认值时不写进文档"
+        );
+
+        let mut legacy = serde_json::to_value(PreferencesSnapshot::default()).unwrap();
+        legacy["preferences"].as_object_mut().unwrap().remove(key);
+        fs::write(store.path(), serde_json::to_vec(&legacy).unwrap()).unwrap();
+        assert!(
+            read(&store.load().unwrap().preferences),
+            "缺键按开读：{key}"
+        );
+
+        let mut preferences = Preferences::default();
+        turn_off(&mut preferences);
+        let saved = store.save(0, preferences).unwrap();
+        assert!(!read(&saved.preferences), "关掉之后写的是 false：{key}");
+        assert_eq!(store.load().unwrap(), saved);
+        assert!(
+            !read(&store.load().unwrap().preferences),
+            "关掉之后文档里写的是 false，不是缺键：{key}"
+        );
+    }
+
+    // 两个键互不影响：只关掉引号那一项，括号那一项仍是开。
+    let saved = PreferencesStore::new(tempfile::tempdir().unwrap().path())
+        .save(
+            0,
+            Preferences {
+                quote_wrap_selection: false,
+                ..Preferences::default()
+            },
+        )
+        .unwrap();
+    assert!(!saved.preferences.quote_wrap_selection);
+    assert!(saved.preferences.bracket_wrap_selection);
 }
 
 // 智能标点在所有平台上默认开：新文档、缺键的文档都按开读入，数字后的 `.` 直接出英文。空格转换不跟着开，它改写的是用户已经看着落下去的字符，又没有反悔手势。文档里明写的值照样保留。

@@ -162,6 +162,7 @@ fn resumed_decodes_match_fresh_decodes_bit_for_bit() {
                         syllables,
                         cache: &mut cache,
                         personal_version: 1,
+                        fuzzy_expanded: false,
                     };
                     let resumed = decode_graph_resuming(&graph, &options, &mut resume);
                     assert_same_paths(
@@ -199,9 +200,32 @@ fn a_saved_beam_is_reused_only_under_the_same_scoring() {
             syllables: &first,
             cache: &mut cache,
             personal_version: 1,
+            fuzzy_expanded: false,
         },
     );
     assert_eq!(cache.resumed, 0);
+
+    let opens_sentence = LatticeOptions {
+        opens_sentence: true,
+        ..options.clone()
+    };
+    let graph = build_graph(&second, &mut lookup(&table), &opens_sentence);
+    let resumed = decode_graph_resuming(
+        &graph,
+        &opens_sentence,
+        &mut BeamResume {
+            syllables: &second,
+            cache: &mut cache,
+            personal_version: 1,
+            fuzzy_expanded: false,
+        },
+    );
+    assert_eq!(cache.resumed, 0, "句首评分开关不同也接上了");
+    assert_same_paths(
+        &resumed,
+        &decode_graph(&graph, &opens_sentence, None),
+        "sentence start",
+    );
 
     let reweighted = LatticeOptions {
         bigram_weight: 3.0,
@@ -215,6 +239,7 @@ fn a_saved_beam_is_reused_only_under_the_same_scoring() {
             syllables: &second,
             cache: &mut cache,
             personal_version: 1,
+            fuzzy_expanded: false,
         },
     );
     assert_eq!(cache.resumed, 0, "二元权重不同也接上了");
@@ -232,6 +257,7 @@ fn a_saved_beam_is_reused_only_under_the_same_scoring() {
             syllables: &second,
             cache: &mut cache,
             personal_version: 2,
+            fuzzy_expanded: false,
         },
     );
     assert_eq!(cache.resumed, 0, "个人模型版本不同也接上了");
@@ -245,6 +271,7 @@ fn a_saved_beam_is_reused_only_under_the_same_scoring() {
             syllables: &third,
             cache: &mut cache,
             personal_version: 2,
+            fuzzy_expanded: false,
         },
     );
     assert_eq!(cache.resumed, 1, "同样打分、共用前缀的图应当接上");
@@ -276,6 +303,7 @@ fn a_saved_beam_whose_edges_do_not_fit_is_not_reused() {
             syllables: &first,
             cache: &mut cache,
             personal_version: 0,
+            fuzzy_expanded: false,
         },
     );
     let graph = build_graph(&second, &mut lookup(&after), &options);
@@ -286,6 +314,7 @@ fn a_saved_beam_whose_edges_do_not_fit_is_not_reused() {
             syllables: &second,
             cache: &mut cache,
             personal_version: 0,
+            fuzzy_expanded: false,
         },
     );
     assert_eq!(cache.resumed, 0, "下标越界的存档也接上了");

@@ -43,6 +43,11 @@ public:
     }
     note(L"每页候选项数量", 24);
     control(appearance_page_size, WC_COMBOBOXW, L"每页候选项数量", WS_TABSTOP | CBS_DROPDOWNLIST | WS_VSCROLL, 180);
+    for (const auto& field : enum_fields) {
+      if (field.id != appearance_correction_display) continue;
+      note(field.title, 24);
+      add_options(control(field.id, WC_COMBOBOXW, field.title, WS_TABSTOP | CBS_DROPDOWNLIST | WS_VSCROLL, 180), field);
+    }
     // 共享偏好 `show_candidate_page_number`：候选窗首行的「1 / 3」和 ‹ › 一起隐藏，缺值读成开（#10709）。
     control(appearance_page_number, L"BUTTON", L"显示页码和翻页按钮", WS_TABSTOP | BS_AUTOCHECKBOX);
     note(L"关闭后仍可用键盘翻页；鼠标滚轮翻页默认关闭，需要时在「输入 › 选词与翻页」的翻页方式中打开。");
@@ -75,7 +80,7 @@ public:
     note(L"预编辑", 28);
     control(appearance_preedit_area, L"BUTTON", L"显示候选窗预编辑区", WS_TABSTOP | BS_AUTOCHECKBOX);
     for (const auto& field : enum_fields) {
-      if (field.id == appearance_layout) continue;
+      if (field.id == appearance_layout || field.id == appearance_correction_display) continue;
       note(field.title, 24);
       add_options(control(field.id, WC_COMBOBOXW, field.title, WS_TABSTOP | CBS_DROPDOWNLIST | WS_VSCROLL, 180), field);
     }
@@ -107,6 +112,8 @@ public:
 
   static bool valid(const Json& preferences) {
     for (const auto& field : enum_fields) {
+      // 新增的纠错标注偏好对旧文档可缺省，按完整标注显示。
+      if (!preferences.contains(field.key) && std::string_view(field.key) == "candidate_correction_display") continue;
       if (!preferences.contains(field.key) || !preferences.at(field.key).is_string()) return false;
       bool known = false;
       for (size_t index = 0; index < field.count; ++index) known = known || preferences.at(field.key) == field.values[index];
@@ -143,9 +150,11 @@ public:
   void refresh(const Json& preferences) {
     refreshing_ = true;
     preferences_ = preferences;
-    for (const auto& field : enum_fields)
+    for (const auto& field : enum_fields) {
+      const auto current = preferences.value(field.key, field.key == std::string("candidate_correction_display") ? "full" : "");
       for (size_t index = 0; index < field.count; ++index)
-        if (preferences.at(field.key) == field.values[index]) SendMessageW(get(field.id), CB_SETCURSEL, index, 0);
+        if (current == field.values[index]) SendMessageW(get(field.id), CB_SETCURSEL, index, 0);
+    }
     numbers(appearance_page_size, 3, 9, 1, preferences.at("candidate_page_size").get<int>(), false);
     for (const auto& field : number_fields)
       numbers(field.id, field.low, field.high, field.step, preferences.value(field.key, -1), field.optional);
@@ -288,8 +297,9 @@ public:
 
 private:
   struct EnumField { int id; const char* key; const wchar_t* title; size_t count; std::array<const char*, 3> values; std::array<const wchar_t*, 3> titles; };
-  static constexpr std::array<EnumField, 3> enum_fields{{
+  static constexpr std::array<EnumField, 4> enum_fields{{
       {appearance_layout, "candidate_layout", L"候选项排列方式", 2, {"horizontal", "vertical"}, {L"横向", L"纵向"}},
+      {appearance_correction_display, "candidate_correction_display", L"纠错标注", 3, {"full", "marker", "hidden"}, {L"完整标注", L"仅显示星号", L"关闭"}},
       {appearance_preedit, "candidate_preedit_style", L"候选窗口预编辑", 2, {"pinyin", "empty"}, {L"拼音分词", L"不显示"}},
       {appearance_inline, "tsf_preedit_style", L"行内预编辑", 3, {"raw", "pinyin", "empty"}, {L"原始按键", L"拼音分词", L"不显示"}},
   }};
