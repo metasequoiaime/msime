@@ -1602,6 +1602,13 @@ struct SettingsWindow::State {
     return control;
   }
 
+  bool offers_traditional_variant() const {
+    if (!snapshot) return false;
+    const auto& preferences = snapshot->preferences();
+    return preferences.value("traditional_chinese_output", false) &&
+           !msime::windows::character_set::is_cantonese(preferences.value("scheme", std::string("quanpin")));
+  }
+
   void output_controls() {
     const auto item = [this](const wchar_t* type, const wchar_t* text, DWORD style,
                             int id, int top, int height) {
@@ -1613,13 +1620,25 @@ struct SettingsWindow::State {
         traditional_output, 76, 160);
     for (const auto* title : {L"简体", L"繁体"})
       SendMessageW(output, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(title));
-    item(L"STATIC", L"", SS_LEFT, output_description, 120, 62);
+    constexpr int variant_height = 78;
+    const auto variant_start = items.size();
+    item(L"STATIC", L"繁体变体", SS_LEFT, -1, 120, 24);
+    row_help(traditional_variant_help, L"繁体变体",
+        L"台湾正体只转换字形，台湾用词也转换词汇。切换简体时保留选择。");
+    const auto variant = item(WC_COMBOBOXW, L"繁体变体", WS_TABSTOP | CBS_DROPDOWNLIST | WS_VSCROLL,
+        traditional_variant, 154, 160);
+    for (const auto* title : {L"标准繁体", L"台湾正体", L"台湾用词"})
+      SendMessageW(variant, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(title));
+    for (size_t index = variant_start; index < items.size(); ++index)
+      items[index].shown = [this] { return offers_traditional_variant(); };
+    items[variant_start].block = variant_height;
+    item(L"STATIC", L"", SS_LEFT, output_description, 120 + variant_height, 62);
     item(L"BUTTON", L"中英文之间加空格", WS_TABSTOP | BS_AUTOCHECKBOX | BS_NOTIFY,
-        chinese_english_spacing, 202, 28);
-    item(L"STATIC", L"一次上屏的文字里，汉字与英文字母、数字相邻处自动加一个空格，如「用Rust写」上屏为「用 Rust 写」。两次上屏之间不加；网址、日期等快捷模式和全角输入不受影响，译文和释义上屏、常用语、剪贴板和语音结果也不加。", SS_LEFT, -1, 240, 96);
-    item(L"BUTTON", L"全角输入", WS_TABSTOP | BS_AUTOCHECKBOX | BS_NOTIFY, fullwidth_output, 356, 28);
-    item(L"STATIC", L"将英文字符和空格提交为全角形式，会话开始时生效；工具栏、键盘的更多工具或快捷键可临时切换。", SS_LEFT, -1, 394, 62);
-    output_height = 474;
+        chinese_english_spacing, 202 + variant_height, 28);
+    item(L"STATIC", L"一次上屏的文字里，汉字与英文字母、数字相邻处自动加一个空格，如「用Rust写」上屏为「用 Rust 写」。两次上屏之间不加；网址、日期等快捷模式和全角输入不受影响，译文和释义上屏、常用语、剪贴板和语音结果也不加。", SS_LEFT, -1, 240 + variant_height, 96);
+    item(L"BUTTON", L"全角输入", WS_TABSTOP | BS_AUTOCHECKBOX | BS_NOTIFY, fullwidth_output, 356 + variant_height, 28);
+    item(L"STATIC", L"将英文字符和空格提交为全角形式，会话开始时生效；工具栏、键盘的更多工具或快捷键可临时切换。", SS_LEFT, -1, 394 + variant_height, 62);
+    output_height = 474 + variant_height;
   }
 
   void punctuation_controls() {
@@ -1806,6 +1825,7 @@ struct SettingsWindow::State {
     for (const auto& field : navigation_checks) EnableWindow(GetDlgItem(body, field.id), enabled);
     for (int id : {traditional_output, chinese_english_spacing, fullwidth_output,
                    punctuation_mode, quote_style, bracket_style}) EnableWindow(GetDlgItem(body, id), enabled);
+    EnableWindow(GetDlgItem(body, traditional_variant), enabled && offers_traditional_variant());
     const bool smart = snapshot && snapshot->preferences().value("smart_punctuation", false);
     for (const auto& field : punctuation_checks)
       EnableWindow(GetDlgItem(body, field.id), enabled &&
@@ -2160,9 +2180,12 @@ struct SettingsWindow::State {
     const bool traditional = cantonese
                                  ? !preferences.value("cantonese_simplified_output", false)
                                  : preferences.value("traditional_chinese_output", false);
+    const auto variant = preferences.value("traditional_chinese_variant", std::string("s2t"));
+    const int variant_choice = variant == "s2tw" ? 1 : variant == "s2twp" ? 2 : 0;
     SendMessageW(GetDlgItem(body, traditional_output), CB_SETCURSEL, traditional ? 1 : 0, 0);
+    SendMessageW(GetDlgItem(body, traditional_variant), CB_SETCURSEL, variant_choice, 0);
     const auto description = input::chinese_output_description(traditional,
-        wide_id(scheme));
+        wide_id(scheme), wide_id(variant));
     SetWindowTextW(GetDlgItem(body, output_description), description.c_str());
     SendMessageW(GetDlgItem(body, chinese_english_spacing), BM_SETCHECK,
         preferences.value("chinese_english_spacing", false) ? BST_CHECKED : BST_UNCHECKED, 0);
@@ -3133,6 +3156,11 @@ struct SettingsWindow::State {
         job.changes.push_back({{"cantonese_simplified_output"}, selected == 0});
       else
         job.changes.push_back({{"traditional_chinese_output"}, selected == 1});
+    } else if (id == traditional_variant && HIWORD(command) == CBN_SELCHANGE) {
+      const auto selected = SendMessageW(GetDlgItem(body, id), CB_GETCURSEL, 0, 0);
+      if (selected < 0 || selected > 2) return;
+      job.changes.push_back({{"traditional_chinese_variant"},
+                             selected == 1 ? "s2tw" : selected == 2 ? "s2twp" : "s2t"});
     } else if (id == mixed_first_page_count && HIWORD(command) == CBN_SELCHANGE) {
       const auto selected = SendMessageW(GetDlgItem(body, id), CB_GETCURSEL, 0, 0);
       if (selected < 0 || selected > 2) return;
