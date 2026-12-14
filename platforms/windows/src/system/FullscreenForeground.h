@@ -1,12 +1,17 @@
 #pragma once
 #include <cstdint>
-#include <initializer_list>
 #include <optional>
 #include <windows.h>
 // WIN32_LEAN_AND_MEAN 会把 shellapi.h 挡在 windows.h 外面，SHQueryUserNotificationState 在这里声明。
 #include <shellapi.h>
 
 namespace msime::windows {
+inline bool is_shell_desktop_window(HWND window, const wchar_t *window_class) {
+  return window && (window == GetShellWindow() || window == GetDesktopWindow() ||
+                    !lstrcmpiW(window_class, L"Progman") ||
+                    !lstrcmpiW(window_class, L"WorkerW"));
+}
+
 // Is the foreground window a full-screen application?
 //
 // The toolbar sits topmost, so without this it floats over full-screen video
@@ -17,14 +22,10 @@ inline bool foreground_is_fullscreen(HWND foreground) {
   if (!foreground || !IsWindowVisible(foreground))
     return false;
   // The desktop and the shell tray are always "full screen" and must not count.
-  if (foreground == GetShellWindow() || foreground == GetDesktopWindow())
-    return false;
   wchar_t klass[64]{};
-  if (GetClassNameW(foreground, klass, 64)) {
-    for (const wchar_t *shell : {L"Progman", L"WorkerW", L"Shell_TrayWnd"})
-      if (!lstrcmpiW(klass, shell))
-        return false;
-  }
+  GetClassNameW(foreground, klass, 64);
+  if (is_shell_desktop_window(foreground, klass) || !lstrcmpiW(klass, L"Shell_TrayWnd"))
+    return false;
   RECT window{};
   if (!GetWindowRect(foreground, &window))
     return false;
