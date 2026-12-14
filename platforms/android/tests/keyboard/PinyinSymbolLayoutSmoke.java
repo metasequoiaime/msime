@@ -16,6 +16,7 @@ public final class PinyinSymbolLayoutSmoke {
                 "九键不变");
         }
         check(!PinyinSymbolLayout.active(true, false, standard, InputSchemeTraits.WUBI, "none"), "五笔不变");
+        check(!PinyinSymbolLayout.active(true, false, standard, InputSchemeTraits.CANTONESE, "none"), "粤拼不变");
         String letters = "qwertyuiopasdfghjklzxcvbnm";
         String chinese = "1234567890~！@#%“”*？（）-_：；/";
         String ascii = "1234567890~!@#%\"\"*?()-_:;/";
@@ -37,6 +38,11 @@ public final class PinyinSymbolLayoutSmoke {
         ChineseSymbolFaces.Marks preserved = ChineseSymbolFaces.Marks.of("corner", "solid", true, false, "\"!");
         check("\"".equals(PinyinSymbolLayout.input("J", true, preserved))
             && "!".equals(PinyinSymbolLayout.face("S", true, preserved)), "指定保留英文的符号不转换");
+        check("“".equals(PinyinSymbolLayout.input("h", true, null))
+            && "”".equals(PinyinSymbolLayout.input("j", true, null))
+            && "“".equals(PinyinSymbolLayout.face("h", true, null))
+            && "！".equals(PinyinSymbolLayout.face("s", true, null))
+            && "\"".equals(PinyinSymbolLayout.input("h", false, null)), "marks 为 null 时回落到默认标点样式");
         check(PinyinSymbolLayout.face(";", true, marks) == null, "微软双拼分号没有角标");
     }
 

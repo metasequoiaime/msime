@@ -26,8 +26,9 @@ public final class PinyinSymbolLayout {
         String symbol = SYMBOLS.getOrDefault(TextPolicy.lowercase(letter), original);
         boolean opening = "“".equals(symbol);
         if (!opening && !"”".equals(symbol)) return symbol;
-        if (!chinese || marks.preservesEnglish("\"")) return "\"";
-        if (marks.cornerQuotes()) return opening ? "『" : "』";
+        ChineseSymbolFaces.Marks resolvedMarks = marks == null ? ChineseSymbolFaces.Marks.DEFAULT : marks;
+        if (!chinese || resolvedMarks.preservesEnglish("\"")) return "\"";
+        if (resolvedMarks.cornerQuotes()) return opening ? "『" : "』";
         return symbol;
     }
 
@@ -38,8 +39,9 @@ public final class PinyinSymbolLayout {
     }
 
     public static String face(String letter, boolean chinese, ChineseSymbolFaces.Marks marks) {
-        String symbol = input(letter, chinese, marks);
+        ChineseSymbolFaces.Marks resolvedMarks = marks == null ? ChineseSymbolFaces.Marks.DEFAULT : marks;
+        String symbol = input(letter, chinese, resolvedMarks);
         return symbol == null || !chinese || literal(symbol) || !LetterHintTable.routesThroughEngine(symbol)
-            ? symbol : ChineseSymbolFaces.face(symbol, true, marks);
+            ? symbol : ChineseSymbolFaces.face(symbol, true, resolvedMarks);
     }
 }
