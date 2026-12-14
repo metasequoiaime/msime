@@ -34,7 +34,10 @@ inline nlohmann::json panel_character(uint64_t session, const nlohmann::json &cu
   if (!shift && !grouped && numpad_digit_commits_raw(current, keycode, letter)) {
     // 小键盘数字结束普通拼写，保留用户键入的字母和半角数字。
     auto result = panel_response(msime_client_command(session, MSIME_COMMIT_RAW_WITHOUT_LEARNING));
-    result["commit"] = result.at("commit").get<std::string>() + static_cast<char>(letter);
+    const auto prefix = result.at("commit").is_string()
+                            ? result.at("commit").get<std::string>()
+                            : std::string{};
+    result["commit"] = prefix + static_cast<char>(letter);
     result["handled"] = true;
     return result;
   }

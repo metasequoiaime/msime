@@ -2432,6 +2432,9 @@ BOOL CCompositionProcessorEngine::IsVirtualKeyNeed( //
     }
 
     if ((fComposing || candidateMode != CANDIDATE_NONE || composition.phraseActive) &&
+        composition.ordinaryComposition &&
+        !Global::DedicatedEnglish.active(GetTickCount64()) &&
+        (GetAsyncKeyState(VK_SHIFT) & 0x8000) == 0 &&
         msime::windows::scheme::NumpadCommitsRaw(Global::InputModeScheme.load(std::memory_order_relaxed)) &&
         msime::windows::is_numpad_digit_character(uCode, pwch ? *pwch : 0))
     {

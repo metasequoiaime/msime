@@ -204,6 +204,23 @@ bool IsBareModifierKey(UINT code)
     }
 }
 
+bool DeferredShadowAllowsNumpadRawCommit(const DeferredShadowState &shadow, int scheme)
+{
+    const bool commandMode =
+        !shadow.rawInput.empty() && shadow.rawInput.front() == L'/' &&
+        Global::CommandModeEnabled.load(std::memory_order_relaxed);
+    const bool mentionMode =
+        !shadow.rawInput.empty() && shadow.rawInput.front() == L'@' &&
+        Global::MentionModeEnabled.load(std::memory_order_relaxed);
+    return (shadow.inputLength > 0 || shadow.phraseActive) &&
+           msime::windows::scheme::NumpadCommitsRaw(scheme) &&
+           !shadow.unicodeMode && !shadow.urlMode && !commandMode && !mentionMode &&
+           !Global::DedicatedEnglish.active(GetTickCount64()) &&
+           !Global::IsExpressionModeComposition(
+               shadow.rawInput.c_str(), shadow.rawInput.size(),
+               Global::ExpressionModeEnabled.load(std::memory_order_relaxed));
+}
+
 void ApplyDeferredKeyState(DeferredShadowState &shadow, const _KEYSTROKE_STATE &keyState, WCHAR wch = 0,
                            UINT code = 0)
 {
@@ -224,6 +241,14 @@ void ApplyDeferredKeyState(DeferredShadowState &shadow, const _KEYSTROKE_STATE &
         // 藏文的空格和 `/` 不进入原文：组字时引擎把整串音节连同音节点或垂符上屏，空闲的 `/` 直接输出垂符，之后都没有组字。
         if (Global::InputModeScheme.load(std::memory_order_relaxed) == msime::windows::scheme::Tibetan &&
             (wch == L' ' || wch == L'/'))
+        {
+            clearComposition();
+            break;
+        }
+        // 普通中文组字里的小键盘数字会立即原样上屏并结束当前组字，后续排队键应看到空闲状态。
+        if (msime::windows::is_numpad_digit_character(code, wch) &&
+            DeferredShadowAllowsNumpadRawCommit(
+                shadow, Global::InputModeScheme.load(std::memory_order_relaxed)))
         {
             clearComposition();
             break;
@@ -2340,12 +2365,22 @@ bool CMetasequoiaIME::_ClassifyDeferredKeyDown(_In_ ITfContext *pContext, WPARAM
             break;
         }
 
-        const auto digit = shadow.unicodeMode
+        if (capturedModifiers == 0 && !_HasGroupedPanelComposition() &&
+            DeferredShadowAllowsNumpadRawCommit(shadow, scheme) &&
+            msime::windows::is_numpad_digit_character(*classifiedCode, *classifiedWch))
+        {
+            // 候选组字时小键盘数字输入数字，主键盘数字仍选候选。
+            return setKeyState(CATEGORY_COMPOSING, FUNCTION_INPUT);
+        }
+        const bool allowNumpadDigit =
+            shadow.unicodeMode ||
+            msime::windows::is_numpad_digit_character(*classifiedCode, *classifiedWch);
+        const auto digit = allowNumpadDigit
                                ? msime::windows::normalize_numpad_digit_key(*classifiedCode)
                                : *classifiedCode;
         if (digit >= L'1' && digit <= L'9')
         {
-            // U-mode: bare digits compose hex; Shift+1..9 selects candidates.
+            // U 模式：裸数字输入十六进制，Shift+1..9 选候选。
             if (shadow.unicodeMode)
             {
                 const bool shift_only = (capturedModifiers & 0b00000111u) == 0b00000001u;
@@ -2360,12 +2395,6 @@ bool CMetasequoiaIME::_ClassifyDeferredKeyDown(_In_ ITfContext *pContext, WPARAM
             // 普通模式仅裸数字选词；Shift 产生的符号交给下方标点路径，与 Server 的判定一致。
             if (capturedModifiers == 0)
                 return setKeyState(CATEGORY_CANDIDATE, FUNCTION_SELECT_BY_NUMBER);
-        }
-        if (capturedModifiers == 0 && msime::windows::scheme::NumpadCommitsRaw(scheme) &&
-            msime::windows::is_numpad_digit_character(*classifiedCode, *classifiedWch))
-        {
-            // 候选组字时小键盘数字输入数字，主键盘数字仍选候选。
-            return setKeyState(CATEGORY_COMPOSING, FUNCTION_INPUT);
         }
         if (digit == L'0' && shadow.unicodeMode)
         {

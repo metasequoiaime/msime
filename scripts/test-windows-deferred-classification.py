@@ -85,7 +85,7 @@ std::atomic<bool> SecondThirdCandidateEnabled{false}, MicrosoftShuangpinEnabled{
 std::atomic<unsigned> WubiCandidateKeys{0};
 enum class PunctuationLock { AlwaysEnglish, Normal };
 std::atomic<PunctuationLock> PunctuationLockMode{PunctuationLock::Normal};
-struct { bool active(ULONGLONG) const { return false; } } DedicatedEnglish;
+struct { bool value = false; bool active(ULONGLONG) const { return value; } } DedicatedEnglish;
 std::set<WCHAR> CommitWithHighlightedCandPunc;
 bool IsUiLessMode() { return false; }
 std::atomic_bool TsfDiagnosticLogEnabled{false};
@@ -785,6 +785,80 @@ int main() {
         f.ime._DrainOneDeferredKeyDown();
         check(f.ime.dispatched.size() == 1 && f.context.refs == 1,
               "owner-query suspension resumes once after reset");
+    }
+    // 普通中文组字在屏障后收到小键盘数字：先走 FUNCTION_INPUT 原样上屏并清空投影，后续小键盘数字与空格不再当成组字。
+    {
+        Fixture f(FUNCTION_INPUT);
+        f.ime._deferredKeyDowns.front().context->Release();
+        f.ime._deferredKeyDowns.pop_front();
+        f.ime._deferredKeyProjectionValid = false;
+        f.ime._deferredKeyClassificationPending = false;
+        f.engine.current = {L"sj", 2, false, false};
+        check(f.capture(0x65u, L'5'), "numpad 5 during ordinary Chinese composition is captured as input");
+        check(f.ime._deferredKeyDowns.size() == 1 &&
+              f.ime._deferredKeyDowns.back().keyState.Function == FUNCTION_INPUT,
+              "numpad 5 enters FUNCTION_INPUT");
+        check(f.ime._deferredProjectedInputLength == 0 && f.ime._deferredProjectedRawInput.empty() &&
+              !f.ime._deferredProjectedPhraseActive,
+              "numpad 5 raw commit clears deferred composition projection");
+        check(!f.capture(0x68u, L'8'),
+              "following numpad 8 after raw commit is handed to the application instead of composing");
+        check(!f.capture(VK_SPACE, L' '),
+              "following Space after numpad raw commit is not captured as composition conversion");
+    }
+    // NumLock 关闭时虚拟键不产出数字字符，不进入小键盘数字提交也不选词。
+    {
+        Fixture f(FUNCTION_INPUT);
+        f.ime._deferredKeyDowns.front().context->Release();
+        f.ime._deferredKeyDowns.pop_front();
+        f.ime._deferredKeyProjectionValid = false;
+        f.ime._deferredKeyClassificationPending = false;
+        f.engine.current = {L"sj", 2, false, false};
+        check(!f.capture(0x68u, L'\0'),
+              "numpad key without ASCII digit character (NumLock off) is not eaten");
+    }
+    // 专用英文、命令模式和日语方案里，小键盘数字保留选词边界，与 Server 一致。
+    {
+        Fixture f(FUNCTION_INPUT);
+        f.ime._deferredKeyDowns.front().context->Release();
+        f.ime._deferredKeyDowns.pop_front();
+        f.ime._deferredKeyProjectionValid = false;
+        f.ime._deferredKeyClassificationPending = false;
+        f.engine.current = {L"ab", 2, false, false};
+        Global::DedicatedEnglish.value = true;
+        check(f.capture(0x61u, L'1') &&
+              f.ime._deferredKeyDowns.back().keyState.Function == FUNCTION_SELECT_BY_NUMBER,
+              "dedicated English keeps numpad 1 selecting candidates");
+        Global::DedicatedEnglish.value = false;
+    }
+    {
+        Fixture f(FUNCTION_INPUT);
+        f.ime._deferredKeyDowns.front().context->Release();
+        f.ime._deferredKeyDowns.pop_front();
+        f.ime._deferredKeyProjectionValid = false;
+        f.ime._deferredKeyClassificationPending = false;
+        Global::CommandModeEnabled = true;
+        f.engine.current = {L"/d", 2, false, false};
+        check(f.capture(0x61u, L'1') &&
+              f.ime._deferredKeyDowns.back().keyState.Function == FUNCTION_SELECT_BY_NUMBER,
+              "command mode keeps numpad 1 selecting candidates");
+        Global::CommandModeEnabled = false;
+    }
+    // Unicode 模式中小键盘数字继续拼写十六进制并保持组字，Shift+小键盘数字仍选词。
+    {
+        Fixture f(FUNCTION_INPUT);
+        f.ime._deferredKeyDowns.front().context->Release();
+        f.ime._deferredKeyDowns.pop_front();
+        f.ime._deferredKeyProjectionValid = false;
+        f.ime._deferredKeyClassificationPending = false;
+        f.engine.current = {L"U4e2", 4, true, false};
+        check(f.capture(0x65u, L'5') &&
+              f.ime._deferredKeyDowns.back().keyState.Function == FUNCTION_INPUT &&
+              f.ime._deferredProjectedRawInput == L"U4e25",
+              "Unicode mode keeps composing numpad hex digits without clearing projection");
+        check(f.capture(0x61u, L'1', 0b00000001u) &&
+              f.ime._deferredKeyDowns.back().keyState.Function == FUNCTION_SELECT_BY_NUMBER,
+              "Unicode mode Shift+numpad selects candidates");
     }
     std::printf("deferred selection classification: %d checks, %d failures\n", checks, failures);
     return failures ? 1 : 0;
