@@ -10,7 +10,7 @@ pub const CORRECTION_PATH_LIMIT: usize = 32;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CutMode {
-    /// `cut_pinyin_greedy(p, false)`; used only to re-cut literally when autocorrect is suppressed.
+    /// 抑制纠错时按原字母切分，优先把整段读成完整音节。
     Greedy,
     /// Every correction path, falling back to the greedy cut.
     Correction,
@@ -329,6 +329,12 @@ pub fn cut_pinyin_by_mode(pinyin: &str, mode: CutMode) -> Vec<Vec<String>> {
         let corrected = cut_pinyin_with_corrections(pinyin);
         if !corrected.is_empty() {
             return corrected;
+        }
+    } else {
+        // 保留完整字面读法，避免拒绝 `gong'gan` 后把 `gongan` 切成不完整的 `gon'gan`。
+        let complete = cut_pinyin_greedy(pinyin, true);
+        if !complete.is_empty() {
+            return vec![complete];
         }
     }
     let greedy = cut_pinyin_greedy(pinyin, false);
@@ -687,6 +693,21 @@ mod tests {
                 "g".to_owned()
             ]]
         );
+    }
+
+    #[test]
+    fn literal_cut_prefers_complete_syllables_and_keeps_manual_boundaries() {
+        for (raw, expected) in [
+            ("gongan", "gong'an"),
+            ("sahng", "sa'h'n'g"),
+            ("gon'gan", "gon'gan"),
+            ("fan'gan", "fan'gan"),
+            ("fangan", "fan'gan"),
+        ] {
+            let cuts = cut_pinyin_by_mode(raw, CutMode::Greedy);
+            assert_eq!(cuts.len(), 1);
+            assert_eq!(join_segments(&cuts[0]), expected, "{raw}");
+        }
     }
 
     #[test]

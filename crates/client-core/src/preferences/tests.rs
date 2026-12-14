@@ -7610,6 +7610,69 @@ fn caps_lock_ascii_punctuation_defaults_off_and_survives_a_save() {
     assert_eq!(store.load().unwrap(), saved);
 }
 
+// 选中文字后按成对标点键包住选区（iOS 表达页的「引号包裹选中文字」「括号包裹选中文字」）默认开：新文档和缺键的旧文档都按开读入，关掉时写进文档并读回来。两个键各自独立。
+#[test]
+fn selection_wrap_switches_default_on_and_survive_a_save() {
+    type Read = fn(&Preferences) -> bool;
+    type TurnOff = fn(&mut Preferences);
+    let switches: [(&str, Read, TurnOff); 2] = [
+        (
+            "quote_wrap_selection",
+            |preferences| preferences.quote_wrap_selection,
+            |preferences| preferences.quote_wrap_selection = false,
+        ),
+        (
+            "bracket_wrap_selection",
+            |preferences| preferences.bracket_wrap_selection,
+            |preferences| preferences.bracket_wrap_selection = false,
+        ),
+    ];
+    for (key, read, turn_off) in switches {
+        let dir = tempfile::tempdir().unwrap();
+        let store = PreferencesStore::new(dir.path());
+        assert!(read(&Preferences::default()), "{key} 默认开");
+        // 默认值不写进文档：没有这个键的旧版本照样能读，读回来仍是开。
+        assert!(
+            serde_json::to_value(Preferences::default())
+                .unwrap()
+                .get(key)
+                .is_none(),
+            "{key} 等于默认值时不写进文档"
+        );
+
+        let mut legacy = serde_json::to_value(PreferencesSnapshot::default()).unwrap();
+        legacy["preferences"].as_object_mut().unwrap().remove(key);
+        fs::write(store.path(), serde_json::to_vec(&legacy).unwrap()).unwrap();
+        assert!(
+            read(&store.load().unwrap().preferences),
+            "缺键按开读：{key}"
+        );
+
+        let mut preferences = Preferences::default();
+        turn_off(&mut preferences);
+        let saved = store.save(0, preferences).unwrap();
+        assert!(!read(&saved.preferences), "关掉之后写的是 false：{key}");
+        assert_eq!(store.load().unwrap(), saved);
+        assert!(
+            !read(&store.load().unwrap().preferences),
+            "关掉之后文档里写的是 false，不是缺键：{key}"
+        );
+    }
+
+    // 两个键互不影响：只关掉引号那一项，括号那一项仍是开。
+    let saved = PreferencesStore::new(tempfile::tempdir().unwrap().path())
+        .save(
+            0,
+            Preferences {
+                quote_wrap_selection: false,
+                ..Preferences::default()
+            },
+        )
+        .unwrap();
+    assert!(!saved.preferences.quote_wrap_selection);
+    assert!(saved.preferences.bracket_wrap_selection);
+}
+
 // 智能标点在所有平台上默认开：新文档、缺键的文档都按开读入，数字后的 `.` 直接出英文。空格转换不跟着开，它改写的是用户已经看着落下去的字符，又没有反悔手势。文档里明写的值照样保留。
 #[test]
 fn smart_punctuation_defaults_on_everywhere() {
