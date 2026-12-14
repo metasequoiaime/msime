@@ -79,7 +79,7 @@ fn hot_series_skips_the_unused_segment_list() {
                     before.segmentation_cache.clear();
                     after.segmentation_cache.clear();
                 }
-                let (_, segment_cost) = count(|| before.resolve_segments(raw, segmentation));
+                let (_, segment_cost) = count(|| before.resolve_segments(raw, segmentation, types));
                 if empty_segments_cache {
                     before.segmentation_cache.clear();
                 }
@@ -323,7 +323,7 @@ fn deferred_segment_memo_keeps_total_cost_lower_when_the_series_later_misses() {
             let warm_segments = if word_lattice {
                 0
             } else {
-                count(|| before.resolve_segments(raw, "")).1
+                count(|| before.resolve_segments(raw, "", types)).1
             };
             assert!(after.segmentation_cache.get_ref_by(raw).is_none());
             before.series_cache.clear();
@@ -375,7 +375,7 @@ impl QuanpinDictionary {
                 self.personal_scored_keys.clear();
             }
         }
-        let segments = self.resolve_segments(raw, segmentation);
+        let segments = self.resolve_segments(raw, segmentation, types);
         let association = self.sentence_association.clone();
         let has_rerankers = !self.rerankers.is_empty();
         let context = &self.rescoring_context;

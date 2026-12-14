@@ -233,7 +233,11 @@ struct PagingKeys {
   std::wstring_view chord;
 };
 
-// 按键速查「向前 / 向后翻页」一行列出的几组键，顺序与输入页的翻页方式相同。Windows 上 Tab 和 PageUp / PageDown 两组固定开启（`HostCapabilities.tab_page_paging_switches` 为假），速查按实际生效的样子列出它们，不看文档里存的值（共享页 effectiveNavigation）。
+inline constexpr wchar_t tab_moves_candidate_title[] = L"Tab 移动候选";
+inline constexpr wchar_t tab_moves_candidate_help[] =
+    L"在候选窗口中，Tab 移到后一项，Shift+Tab 移到前一项。中文组字时按空格上屏高亮项。Page Up / Page Down 继续翻页，Alt / Ctrl + 数字可直接选择释义。";
+
+// 速查按当前键位列出翻页方式，Windows 不读取 tab 和 page_up_down 的存储值。
 inline constexpr std::array<PagingKeys, 5> paging_keys{{
     {L"minus_equal", L"- / ="},
     {L"comma_period", L", / ."},
@@ -242,9 +246,11 @@ inline constexpr std::array<PagingKeys, 5> paging_keys{{
     {L"page_up_down", L"Page Up / Page Down"},
 }};
 
-// 这组翻页键在速查里算不算开着：Tab 和 PageUp / PageDown 总是开，其余看偏好。
-inline bool paging_keys_on(PagingKeys const &keys, bool stored) {
-  return keys.id == L"tab" || keys.id == L"page_up_down" || stored;
+inline bool paging_keys_on(PagingKeys const &keys, bool stored,
+                           bool tab_moves_candidate) {
+  if (keys.id == L"tab")
+    return !tab_moves_candidate;
+  return keys.id == L"page_up_down" || stored;
 }
 
 // 「双拼预编辑」的三档，顺序和文字与共享页 `preedit-style-options.ts` 的 shuangpin 一组相同。共享偏好里是两个布尔：`shuangpin_preedit_uses_raw`（假为拼音分词）和只在它为真时才读的 `shuangpin_preedit_separated`（双拼分隔，缺省为假），换算与共享页 `preedit-preferences.ts` 的 shuangpinPreeditStyle / shuangpinPreeditPatch 相同。

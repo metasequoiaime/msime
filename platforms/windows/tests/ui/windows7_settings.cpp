@@ -568,10 +568,11 @@ int main() {
   select_page(3);
   select_tab(L"选词与翻页");
   const HWND word = GetDlgItem(body, word_character_keys);
+  const HWND second_third = GetDlgItem(body, second_third_candidate);
   const HWND brackets = GetDlgItem(body, navigation_brackets);
   const HWND backspace = GetDlgItem(body, backspace_reverts);
   const HWND escape_keeps = GetDlgItem(body, escape_keeps_selected_word);
-  assert(word && brackets && backspace && escape_keeps);
+  assert(word && second_third && brackets && backspace && escape_keeps);
   assert((GetWindowLongPtrW(word, GWL_STYLE) & WS_VISIBLE) != 0);
   assert(store.load().snapshot->revision() == saved.snapshot->revision());
   auto selection_seed = store.save(*saved.snapshot, {{{"word_character", "enabled"}, false},
@@ -603,6 +604,16 @@ int main() {
   saved = store.load();
   assert(saved.snapshot->preferences().at("word_character").at("keys") == "minus_equal");
   assert(saved.snapshot->preferences().at("word_character").at("enabled") == true);
+  assert(SendMessageW(second_third, BM_GETCHECK, 0, 0) == BST_UNCHECKED);
+  SendMessageW(second_third, BM_CLICK, 0, 0);
+  pump_until([&] { return IsWindowEnabled(second_third) != FALSE; });
+  saved = store.load();
+  assert(saved.snapshot->preferences().at("second_third_candidate").at("enabled") == true);
+  assert(saved.snapshot->preferences().at("second_third_candidate").value("keys", "semicolon_quote") == "semicolon_quote");
+  SendMessageW(second_third, BM_CLICK, 0, 0);
+  pump_until([&] { return IsWindowEnabled(second_third) != FALSE; });
+  saved = store.load();
+  assert(saved.snapshot->preferences().value("second_third_candidate", Json::object()).value("enabled", false) == false);
   const bool previous_backspace = saved.snapshot->preferences().value("backspace_reverts_selection", true);
   SendMessageW(backspace, BM_CLICK, 0, 0);
   pump_until([&] { return IsWindowEnabled(backspace) != FALSE; });
@@ -614,6 +625,8 @@ int main() {
   const auto before_escape_help = store.load().snapshot->revision();
   // 气泡只能在可见窗口上显示；原有控件测试此前无需显示宿主。
   ShowWindow(host, SW_SHOWNOACTIVATE);
+  check_help(body, second_third_candidate_help, second_third,
+      L"开启后，组字时按 ; 选第二个候选、按 ' 选第三个候选；组字中的 ' 不再作为音节分隔符。");
   check_help(body, escape_keeps_selected_word_help, escape_keeps,
       L"造词时按 Esc 只清除还没选的拼音、保留已选的词，再按一次 Esc 整体取消。");
   assert(store.load().snapshot->revision() == before_escape_help);
@@ -643,6 +656,14 @@ int main() {
   SendMessageW(mouse, BM_CLICK, 0, 0);
   pump_until([&] { return IsWindowEnabled(mouse) != FALSE; });
   assert(!store.load().snapshot->preferences().at("navigation").contains("mouse_wheel"));
+  const HWND move_candidate = GetDlgItem(body, navigation_tab_moves_candidate);
+  assert(move_candidate && SendMessageW(move_candidate, BM_GETCHECK, 0, 0) == BST_UNCHECKED);
+  SendMessageW(move_candidate, BM_CLICK, 0, 0);
+  pump_until([&] { return IsWindowEnabled(move_candidate) != FALSE; });
+  assert(store.load().snapshot->preferences().at("navigation").at("tab_moves_candidate") == true);
+  SendMessageW(move_candidate, BM_CLICK, 0, 0);
+  pump_until([&] { return IsWindowEnabled(move_candidate) != FALSE; });
+  assert(!store.load().snapshot->preferences().at("navigation").contains("tab_moves_candidate"));
   select_word(L"关闭");
   saved = store.load();
   assert(saved.snapshot->preferences().at("word_character").at("keys") == "minus_equal");

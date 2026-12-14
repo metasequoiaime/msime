@@ -293,7 +293,8 @@ class CMetasequoiaIME : public ITfTextInputProcessorEx,
     HRESULT _HandleSmartPunctuationRevert(TfEditCookie ec, _In_ ITfContext *pContext, UINT code, WCHAR wch);
 
     // key event handlers for composition object.
-    HRESULT _HandleCompositionInput(TfEditCookie ec, _In_ ITfContext *pContext, WCHAR wch, uint64_t requestId, bool groupedPanelKey = false);
+    HRESULT _HandleCompositionInput(TfEditCookie ec, _In_ ITfContext *pContext, WCHAR wch,
+                                    uint64_t requestId, bool groupedPanelKey, UINT keycode);
     HRESULT _HandleCompositionFinalize(TfEditCookie ec, _In_ ITfContext *pContext, BOOL fCandidateList);
     HRESULT _HandleCompositionConvert(TfEditCookie ec, _In_ ITfContext *pContext, BOOL isWildcardSearch);
     HRESULT _HandleCompositionBackspace(TfEditCookie ec, _In_ ITfContext *pContext, uint64_t requestId);
@@ -930,6 +931,7 @@ class CMetasequoiaIME : public ITfTextInputProcessorEx,
     bool _deferredProjectedUrlMode;
     bool _deferredProjectedPhraseActive;
     bool _deferredProjectedKoreanHanjaListOpen;
+    bool _deferredProjectedOrdinaryComposition;
     uint64_t _deferredKeyFocusGeneration;
     bool _deferredKeyDrainPosted;
     bool _serverUnavailableFallbackActive;

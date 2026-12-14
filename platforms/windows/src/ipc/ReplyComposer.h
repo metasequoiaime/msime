@@ -127,7 +127,8 @@ public:
   // Engine untouched and means this key needs another native route.
   std::optional<PendingReply> basic_key(ServerSession &session,
       const FanyImeNamedpipeData &packet, uint64_t epoch, TsfPreeditStyle style,
-      std::optional<std::string> local_text = std::nullopt);
+      std::optional<std::string> local_text = std::nullopt,
+      bool move_candidate_with_tab = false);
   // Ctrl+Enter commits the highlighted candidate's already-resolved
   // translation when one is present. The Engine selection still advances
   // normally; only the host projection uses the gloss text.
@@ -136,7 +137,7 @@ public:
       uint64_t epoch);
   std::optional<PendingReply> translation_page_key(
       ServerSession &session, const FanyImeNamedpipeData &packet,
-      uint64_t epoch);
+      uint64_t epoch, bool move_candidate_with_tab = false);
   // 释义列快捷键（GlossColumnPolicy.h）：Alt/Ctrl+数字上屏对应候选的第 1/2 列释义，Tab/Shift+Tab 预选高亮候选的释义列，预选之后数字和空格上屏那一列。armed 是这次按键之前预选的列。不是这些键、或者那一列没有释义时返回空，按键照常处理。
   std::optional<PendingReply> gloss_column_key(
       ServerSession &session, const FanyImeNamedpipeData &packet,

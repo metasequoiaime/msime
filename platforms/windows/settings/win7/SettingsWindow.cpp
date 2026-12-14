@@ -128,7 +128,8 @@ constexpr std::array<std::pair<int, const char*>, 5> check_fields{{
     {traditional_toggle, "toggle_character_set_ctrl_shift_f"},
     {fullwidth_toggle, "toggle_fullwidth_option_shift_h"}}};
 struct NavigationCheck { int id; const char* field; const wchar_t* label; };
-constexpr std::array<NavigationCheck, 6> navigation_checks{{
+constexpr std::array<NavigationCheck, 7> navigation_checks{{
+    {navigation_tab_moves_candidate, "tab_moves_candidate", input::tab_moves_candidate_title},
     {navigation_minus_equal, "minus_equal", L"- / ="},
     {navigation_comma_period, "comma_period", L", / ."},
     {navigation_brackets, "brackets", L"[ / ]"},
@@ -1567,19 +1568,29 @@ struct SettingsWindow::State {
     item(L"STATIC", L"按所选键组的左键上屏高亮候选的首个汉字，右键上屏末个汉字；已用于翻页的键组不能选。", SS_LEFT, -1, 74, 48);
     item(WC_COMBOBOXW, L"以词定字", WS_TABSTOP | CBS_DROPDOWNLIST | WS_VSCROLL,
         word_character_keys, 130, 180);
+    item(L"BUTTON", L"二三候选", WS_TABSTOP | BS_AUTOCHECKBOX | BS_NOTIFY,
+        second_third_candidate, 180, 28);
+    row_help(second_third_candidate_help, L"二三候选",
+        L"开启后，组字时按 ; 选第二个候选、按 ' 选第三个候选；组字中的 ' 不再作为音节分隔符。");
     item(L"BUTTON", L"退格键回退已选候选词", WS_TABSTOP | BS_AUTOCHECKBOX | BS_NOTIFY,
-        backspace_reverts, 180, 28);
-    item(L"STATIC", L"关闭后，退格只删除剩余拼写，保留已选文字；拼写删空时上屏已选文字。", SS_LEFT, -1, 216, 48);
+        backspace_reverts, 222, 28);
+    item(L"STATIC", L"关闭后，退格只删除剩余拼写，保留已选文字；拼写删空时上屏已选文字。", SS_LEFT, -1, 258, 48);
     item(L"BUTTON", L"Esc 保留已选词", WS_TABSTOP | BS_AUTOCHECKBOX | BS_NOTIFY,
-        escape_keeps_selected_word, 282, 28);
+        escape_keeps_selected_word, 324, 28);
     row_help(escape_keeps_selected_word_help, L"Esc 保留已选词",
         L"造词时按 Esc 只清除还没选的拼音、保留已选的词，再按一次 Esc 整体取消。");
-    item(L"STATIC", L"翻页方式", SS_LEFT, -1, 330, 24);
-    item(L"STATIC", L"Shift+Tab / Tab 和 PageUp / PageDown 在候选窗口显示时始终翻页。把以词定字占用的键组改为翻页，会在同一次保存中关闭以词定字。", SS_LEFT, -1, 366, 64);
-    int top = 442;
+    int top = 372;
     for (const auto& field : navigation_checks) {
       item(L"BUTTON", field.label, WS_TABSTOP | BS_AUTOCHECKBOX | BS_NOTIFY, field.id, top, 28);
       top += 40;
+      if (field.id == navigation_tab_moves_candidate) {
+        row_help(navigation_tab_moves_candidate_help, input::tab_moves_candidate_title,
+                 input::tab_moves_candidate_help);
+        item(L"STATIC", L"翻页方式", SS_LEFT, -1, top + 8, 24);
+        row_help(selection_paging_help, L"翻页方式",
+                 L"Page Up / Page Down 始终翻页。将以词定字的键组用于翻页时，会同时关闭以词定字。");
+        top += 40;
+      }
     }
     selection_height = top + 16;
   }
@@ -1809,7 +1820,7 @@ struct SettingsWindow::State {
     EnableWindow(GetDlgItem(body, toolbar_theme), enabled);
     for (int id : {diagnostic_server, diagnostic_tsf, diagnostic_command_line_candidates, export_settings, import_settings})
       EnableWindow(GetDlgItem(body, id), enabled);
-    for (int id : {word_character_keys, backspace_reverts, escape_keeps_selected_word})
+    for (int id : {word_character_keys, second_third_candidate, backspace_reverts, escape_keeps_selected_word})
       EnableWindow(GetDlgItem(body, id), enabled);
     for (const auto& field : navigation_checks) EnableWindow(GetDlgItem(body, field.id), enabled);
     for (int id : {traditional_output, chinese_english_spacing, fullwidth_output,
@@ -2086,7 +2097,8 @@ struct SettingsWindow::State {
     if (navigation == preferences.end() || !navigation->is_object()) return false;
     for (const auto& field : navigation_checks) {
       const auto value = navigation->find(field.field);
-      if (value == navigation->end() && std::string_view(field.field) == "mouse_wheel") continue;
+      if (value == navigation->end() &&
+          (field.id == navigation_mouse_wheel || field.id == navigation_tab_moves_candidate)) continue;
       if (value == navigation->end() || !value->is_boolean()) return false;
     }
     const auto word = preferences.find("word_character");
@@ -2097,6 +2109,14 @@ struct SettingsWindow::State {
     const auto backspace = preferences.find("backspace_reverts_selection");
     if (backspace != preferences.end() && !backspace->is_boolean()) return false;
     if (preferences.contains("escape_keeps_selected_word") && !preferences.at("escape_keeps_selected_word").is_boolean()) return false;
+    const auto second_third = preferences.find("second_third_candidate");
+    if (second_third != preferences.end()) {
+      if (!second_third->is_object() || !second_third->contains("enabled") ||
+          !second_third->at("enabled").is_boolean()) return false;
+      if (second_third->contains("keys") &&
+          (!second_third->at("keys").is_string() || second_third->at("keys") != "semicolon_quote"))
+        return false;
+    }
     for (const auto* name : {"traditional_chinese_output", "chinese_punctuation"})
       if (!preferences.contains(name) || !preferences.at(name).is_boolean()) return false;
     for (const auto& field : punctuation_checks)
@@ -2214,6 +2234,11 @@ struct SettingsWindow::State {
     SendMessageW(choices, CB_SETCURSEL, selected, 0);
     SendMessageW(GetDlgItem(body, backspace_reverts), BM_SETCHECK,
         preferences.value("backspace_reverts_selection", true) ? BST_CHECKED : BST_UNCHECKED, 0);
+    const auto second_third = preferences.find("second_third_candidate");
+    const bool second_third_enabled = second_third != preferences.end() && second_third->is_object() &&
+        second_third->value("enabled", false);
+    SendMessageW(GetDlgItem(body, second_third_candidate), BM_SETCHECK,
+        second_third_enabled ? BST_CHECKED : BST_UNCHECKED, 0);
     SendMessageW(GetDlgItem(body, escape_keeps_selected_word), BM_SETCHECK,
         preferences.value("escape_keeps_selected_word", false) ? BST_CHECKED : BST_UNCHECKED, 0);
     for (const auto& field : navigation_checks)
@@ -2263,14 +2288,16 @@ struct SettingsWindow::State {
       const auto value = parent->find(field);
       return value != parent->end() && value->is_boolean() && value->get<bool>();
     };
+    const bool tab_moves_candidate = enabled("navigation", "tab_moves_candidate");
     std::wstring text = L"选择候选\tSpace 或 1–9\r\n\r\n向前 / 向后翻页\r\n";
     for (const auto& keys : input::paging_keys) {
       std::string key;
       for (const wchar_t letter : keys.id) key.push_back(static_cast<char>(letter));
-      if (input::paging_keys_on(keys, enabled("navigation", key)))
+      if (input::paging_keys_on(keys, enabled("navigation", key), tab_moves_candidate))
         text += L"    " + std::wstring(keys.chord) + L"\r\n";
     }
     if (enabled("navigation", "mouse_wheel")) text += L"\r\n候选窗口翻页\t鼠标滚轮\r\n";
+    if (tab_moves_candidate) text += L"\r\n移动候选项\tShift+Tab / Tab\r\n";
     if (enabled("navigation", "arrows")) text += L"\r\n移动候选项\t↑ / ↓\r\n";
     if (enabled("navigation", "left_right")) text += L"\r\n移动候选项（输入串两端）\t← / →\r\n";
     if (enabled("word_character", "enabled")) {
@@ -3213,6 +3240,9 @@ struct SettingsWindow::State {
       }
       if (id == backspace_reverts)
         job.changes.push_back({{"backspace_reverts_selection"},
+            SendMessageW(GetDlgItem(body, id), BM_GETCHECK, 0, 0) == BST_CHECKED});
+      if (id == second_third_candidate)
+        job.changes.push_back({{"second_third_candidate", "enabled"},
             SendMessageW(GetDlgItem(body, id), BM_GETCHECK, 0, 0) == BST_CHECKED});
       if (id == escape_keeps_selected_word)
         job.changes.push_back({{"escape_keeps_selected_word"},
