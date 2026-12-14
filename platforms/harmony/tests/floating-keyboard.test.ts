@@ -2,7 +2,7 @@
  * 鸿蒙浮动键盘（#10225）：面板大小、位置钳在屏幕里、转屏后同一个千分比仍落在屏幕里，开关与位置存在设备本地的反馈文件里、不进共享结构。几何规则逐条对照 Android 的 `FloatingKeyboardPolicy` 与 `FloatingKeyboardPolicySmoke`。
  */
 import { FloatingKeyboardPolicy } from "../entry/src/main/ets/keyboard/FloatingKeyboardPolicy";
-import { KeyboardFeedback } from "../entry/src/main/ets/keyboard/KeyboardFeedback";
+import { HapticStrength, KeyboardFeedback } from "../entry/src/main/ets/keyboard/KeyboardFeedback";
 import { KeyboardFeedbackBridge } from "../entry/src/main/ets/keyboard/KeyboardFeedbackBridge";
 import {
   FunctionPanelItem,
@@ -274,6 +274,43 @@ group("「浮动键盘」磁贴与 Android 同名，是开关，排在鸿蒙额�
       (item: FunctionPanelItem) => item.id === FunctionPanelPolicy.FLOATING,
     ),
     "AI 总闸关着时也在",
+  );
+});
+
+group("settings feedback updates preserve the keyboard’s local privacy and geometry", () => {
+  const local = {
+    ...KeyboardFeedback.DEFAULTS,
+    incognito: true,
+    floating: true,
+    floatingX: 250,
+    floatingY: 750,
+    haptics: false,
+  };
+  const settingsDocument = JSON.stringify({
+    ...KeyboardFeedback.DEFAULTS,
+    incognito: false,
+    floating: false,
+    haptics: true,
+    strength: HapticStrength.HEAVY,
+  });
+  const updated = KeyboardFeedbackBridge.fromSettingsDocument(settingsDocument, local);
+  check(
+    updated?.haptics === true && updated.strength === HapticStrength.HEAVY,
+    "feedback is updated",
+  );
+  check(updated?.incognito === true, "a settings snapshot cannot switch off private input");
+  check(
+    updated?.floating === true && updated.floatingX === 250 && updated.floatingY === 750,
+    "keyboard-only position and floating mode are preserved",
+  );
+  const partial = KeyboardFeedbackBridge.fromSettingsDocument('{"haptics":true}', local);
+  check(
+    partial?.haptics === true && partial.strength === local.strength,
+    "an older publisher can omit fields without resetting them",
+  );
+  check(
+    KeyboardFeedbackBridge.fromSettingsDocument("broken", local) === null,
+    "an invalid publication must not reset the stored feedback",
   );
 });
 
