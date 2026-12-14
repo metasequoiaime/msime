@@ -62,6 +62,8 @@ RUST_ONLY: dict[str, set[str]] = {
         "candidate_font_weight",
         # 粤拼输出简体（#10435）只由 iOS、Android、HarmonyOS 键盘在粤拼方案下的简繁按钮切换，桌面没有对应入口，React 设置页不显示。
         "cantonese_simplified_output",
+        # 完整粤拼读音（#12340）由 Linux IBus 和 Fcitx5 原生输入菜单控制。
+        "cantonese_reading",
         # 注音输出简体（#11128）只由 HarmonyOS 键盘在注音方案下的简繁按钮切换，React 设置页不显示。
         "zhuyin_simplified_output",
         # 14/18 键字母键宽度（#11051）先只在 Android 原生「按键布局」页提供；packages/ui 只修缺陷、不加新设置，iOS 与鸿蒙随各自的原生设置页接入。
@@ -76,6 +78,10 @@ RUST_ONLY: dict[str, set[str]] = {
         "quote_wrap_selection",
         "bracket_wrap_selection",
 
+    },
+    "NavigationPreferences": {
+        # Windows 原生「输入 › 选词与翻页」提供 Tab 移动候选（#12089），共享 React 页保留原来的设置入口。
+        "tab_moves_candidate",
     },
     "KeybindingPreferences": {
         # 单按 Shift 进入大写英文（#11846）只由 macOS 宿主读取；控件在 macOS 输入菜单「更多设置…」打开的原生设置窗口（shared/settings-ui 的「按键」组）里。packages/ui 迁移期只修缺陷、不加新设置，冻结的 AppKit 回退窗口也不加控件。

@@ -3,6 +3,7 @@
 #include "../../../shared/contracts/windows_ipc.h"
 #include "../../compat/WindowsDpi.h"
 #include "../../../common/HostApiString.h"
+#include "../../../common/ChineseTextConversion.h"
 #include "AuxListener.h"
 #include "VoiceTheme.h"
 #include "CandidateAppearance.h"
@@ -1522,6 +1523,10 @@ int wmain(int argc, wchar_t **argv) {
           next.polish_prompt_custom_3 = input.value("polish_prompt_custom_3", std::string{});
           const auto next_scheme = running_scheme(preferences, language_dictionaries);
           next.traditional_output = displayed_character_set_output(preferences, next_scheme);
+          const auto variant = preferences.value("traditional_chinese_variant", nlohmann::json("s2t"));
+          next.traditional_variant = variant.is_string()
+              ? msime::host_api::traditional_variant_code(variant.get<std::string>())
+              : 0;
           std::lock_guard lock(*voice_config_mutex);
           *voice_config = std::move(next);
         };
@@ -1788,6 +1793,8 @@ int wmain(int argc, wchar_t **argv) {
         static_cast<unsigned>(config.candidate_font_size),
         static_cast<unsigned>(config.candidate_preedit_font_size),
         candidate_regular_font_weight};
+    if (const auto fonts = candidate_font_settings(prepared.at("value").at("preferences")))
+      candidate_settings.fonts.han_family = fonts->han_family;
     candidate_settings.layout = CandidateLayoutSettings::decode(candidate_layout->load(std::memory_order_acquire));
     candidate_settings.mouse_wheel = candidate_mouse_wheel->load(std::memory_order_acquire);
     DesktopCandidates candidates({
@@ -2835,10 +2842,9 @@ int wmain(int argc, wchar_t **argv) {
         }
       }
       const bool fullscreen = presentation != ForegroundPresentation::Windowed;
-      // The DLL's activation edges, not the mode view: a temporary focus
-      // suspension (Win+. for instance) empties the view without deactivating
-      // anything, and gating on the view made the toolbar blink away each time.
-      const bool ime_now_active = ime_active.load(std::memory_order_acquire);
+      // 临时失焦（如 Win+.）时模式快照会读空，但会话仍在。只有真正停用或断开后才收起工具栏和菜单。
+      const bool ime_now_active =
+          ime_active.load(std::memory_order_acquire) && server.mode_active();
       const bool show_toolbar = ShouldShowFloatingToolbar(
           toolbar_visible, fullscreen, ime_now_active);
       // 工具栏的弹出菜单开着时用户正在用它，不算空闲。

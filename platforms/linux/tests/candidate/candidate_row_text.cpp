@@ -6,6 +6,7 @@
 int main() {
   namespace host = msime::linux_host;
   // 注释包上半角括号紧贴候选字，与 macOS 的 MSIMEParenthesizedAnnotation 相同；首尾空白去掉，空串不画。
+  assert("你好" + host::candidate_annotation_text("nei hou") == "你好(nei hou)");
   assert(host::candidate_annotation_text("wqvb") == "(wqvb)");
   assert(host::candidate_annotation_text("  广东 广州 \n") == "(广东 广州)");
   assert(host::candidate_annotation_text("").empty() && host::candidate_annotation_text(" \t").empty());

@@ -119,6 +119,8 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
   private let expandCandidatesButton = UIButton()
   /// 上屏后联想时展开箭头左边的关闭键 ×（#10078 在 Android 定下的三种样式之一），显示与否看 `NextWordPredictionButtons`；点它送取消，不往文档写任何字符。
   private let closePredictionButton = UIButton()
+  /// 上滑清空正文后临时出现的撤销入口；只在这次清空的记录仍可恢复时显示。
+  let temporaryUndoButton = UIButton()
   /// 候选词块与展开箭头之间那条 1×22 的细线。
   private let expandDivider = UIView()
   private let candidateStrip = CandidateStripRow()
@@ -201,11 +203,13 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
   /// 隐私模式，在键盘出现时和点它的磁贴时读取，按键时不读 App Group。
   private var incognito = false
   /// 当前输入框下各类记录是否允许（`KeyboardPrivacyGate`）：隐私模式或凭据输入框里统计、剪贴板历史、云剪贴板和诊断日志一律不记。
-  private var privacyGate: KeyboardPrivacyGate {
+  var privacyGate: KeyboardPrivacyGate {
     KeyboardPrivacyGate(incognito: incognito, credentialField: isCredentialField)
   }
   /// 「长按空格语音输入」（`KeyboardLayoutPreference.spaceVoice`）的开关，每次键盘出现时读一次。
   private var spaceVoiceEnabled = true
+  /// 「空格确认」（`SpaceConfirmPreference.isEnabled`）的开关，每次键盘出现时读一次。
+  private var spaceConfirmEnabled = true
   /// 「滑动输入符号」（`KeyboardLayoutPreference.swipeSymbols`）的开关，每次键盘出现时读一次，再交给每个字母键。
   private var swipeSymbolsEnabled = true
   private var swipeSymbolsDirection: KeyboardLayoutPreference.SwipeDirection = .up
@@ -447,7 +451,8 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
   /// 空格弧形上滑的两层五格扇形菜单；手势在 `KeyboardViewController+SpaceArcFan.swift`，几何与绘制在 `SpaceArcFanMenu.swift`。
   let spaceArcFan = SpaceArcFanMenuController()
   /// 键盘自己记下的最近一次批量删除，供滑动撤销整段写回。单个 ⌫ 点按不记，交给宿主撤销栈。
-  private var lastUndoDeletion: KeyboardUndoDeletion?
+  var lastUndoDeletion: KeyboardUndoDeletion?
+  var temporaryUndoVisible = false
   /// 最近一次快照的组码和光标，横滑删组码时从这里取原码。
   private(set) var lastEditingText = ""
   private(set) var lastEditingCaret = 0
@@ -475,6 +480,8 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
   var pairedPunctuation = PairedPunctuationStack()
   /// Japanese conversion keeps the selected candidate in the strip until Return commits it.
   private var japaneseConversionIndex: Int?
+  /// 「空格确认」关闭时，按空格在候选条上高亮选中的候选下标；组字变化或确认后清零。
+  private var spaceSelectedCandidateIndex: Int?
   private(set) var isChineseMode = true
   /// 经功能菜单「手写」进入手写前的方案和中英状态，再点一次这个图块回到它们（#9703）；经其他途径换方案时清掉，那时离开手写按 `InputSchemePreference.handwritingReturn` 取第一个不是手写的方案。
   private var schemeBeforeHandwriting: ChineseInputScheme?
@@ -1430,11 +1437,19 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     exportKeyGeometry()
   }
 
-  /// 读取本机手势开关；字母键和根手势使用缓存，按键时不再读 App Group。
+  /// 读取本机手势与输入开关；字母键和根手势使用缓存，按键时不再读 App Group。
   private func readGesturePreferences() {
     let spaceVoice = KeyboardLayoutPreference.spaceVoice
     let spaceVoiceChanged = spaceVoice != spaceVoiceEnabled
     spaceVoiceEnabled = spaceVoice
+    let spaceConfirm = SpaceConfirmPreference.isEnabled
+    let spaceConfirmChanged = spaceConfirm != spaceConfirmEnabled
+    spaceConfirmEnabled = spaceConfirm
+    if spaceConfirmChanged {
+      candidateButtonStyleRevision &+= 1
+      if spaceConfirmEnabled { spaceSelectedCandidateIndex = nil }
+      if stripShowsCandidates { renderCandidateStrip() }
+    }
     let swipeSymbols = KeyboardLayoutPreference.swipeSymbols
     let swipeSymbolsChanged = swipeSymbols != swipeSymbolsEnabled
     swipeSymbolsEnabled = swipeSymbols
@@ -1463,7 +1478,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
       space.configuration?.contentInsets = .zero
       space.titleLabel?.adjustsFontSizeToFitWidth = true
       space.titleLabel?.minimumScaleFactor = Self.narrowFunctionLabelScale
-      space.accessibilityHint = Self.spaceAccessibilityHint(voice: spaceVoiceEnabled)
+      space.accessibilityHint = Self.spaceAccessibilityHint(voice: spaceVoiceEnabled, spaceConfirm: spaceConfirmEnabled)
       space.accessibilityCustomActions = spaceAccessibilityActions()
     }
     // 空格键上的麦克风跟着长按空格语音走：从设置 App 改完切回键盘时立刻换键面（#10143）。键盘还没建好时（`viewDidLoad` 里第一次读）由建完后的那次 `updateSpaceKeyTitle` 画。
@@ -1475,9 +1490,10 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     }
   }
 
-  /// 空格键的 VoiceOver 提示：语音关闭时，长按空格改为移动光标。
-  private static func spaceAccessibilityHint(voice: Bool) -> String {
-    voice ? "轻点输入空格或选词，左右滑动移动光标，按住说话，松开上屏" : "轻点输入空格或选词，左右滑动或长按移动光标"
+  /// 空格键的 VoiceOver 提示：语音关闭时，长按空格改为移动光标；空格确认关闭时，轻点空格改为高亮候选词。
+  private static func spaceAccessibilityHint(voice: Bool, spaceConfirm: Bool = true) -> String {
+    let tap = spaceConfirm ? "轻点输入空格或选词" : "轻点输入空格或高亮候选词"
+    return voice ? "\(tap)，左右滑动移动光标，按住说话，松开上屏" : "\(tap)，左右滑动或长按移动光标"
   }
 
   override func selectionWillChange(_ textInput: UITextInput?) {
@@ -1550,6 +1566,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     // 换了输入框，释义卡片对应的候选已经不属于眼前这个输入框。
     if glossCard != nil, document != glossCardDocument { closeGlossCard() }
     synchronizeInputContext()
+    invalidateTemporaryUndoIfContextChanged()
     // 宿主可能把焦点换到了凭据输入框，诊断日志跟着当前输入框开关；只在闸门的判断变了时重新配置，不必每次按键都去读偏好。
     if privacyGate.allows(.diagnosticLog) == diagnosticLogSuppressed { configureDiagnosticLog() }
     updateReturnKey()
@@ -1569,6 +1586,8 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     super.viewWillDisappear(animated)
     // 删除记录只在本次键盘显示期间有效：收起时不带着被删文本跨输入框/跨唤起存活。
     lastUndoDeletion = nil
+    temporaryUndoVisible = false
+    temporaryUndoButton.isHidden = true
     cloudClipboardAutoReceive.stop()
     clipboardHistoryCapture.stop()
     readAloudSpeaker.stop()
@@ -3092,13 +3111,14 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     closePredictionButton.addAction(
       UIAction { [weak self] _ in self?.dismissPrediction() },
       for: .primaryActionTriggered)
+    configureTemporaryUndoButton()
 
     preeditButton.translatesAutoresizingMaskIntoConstraints = false
     compositionRow.addSubview(preeditButton)
     let spellingStripEdges = installReadingSpellingStrip(in: compositionRow)
 
     let content = UIStackView(arrangedSubviews: [
-      candidateScrollView, diagnosticLabel,
+      candidateScrollView, temporaryUndoButton, diagnosticLabel,
       candidateEmptySpacer, expandDivider, closePredictionButton, expandCandidatesButton, exitLocalModeButton, hanjaButton,
     ])
     content.axis = .horizontal
@@ -4890,10 +4910,13 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     UIAccessibility.post(notification: .announcement, argument: "已输入 \(text)")
   }
 
-  /// 候选条上当前高亮的那一个；没有高亮标记（例如英文联想被换成邮箱后缀）时取第一个。
+  /// 候选条上当前高亮的那一个；优先沿用空格聚焦的候选，否则取引擎高亮标记，再否则取第一个。
   private func highlightedCandidateIndex() -> Int? {
-    guard !visibleCandidates.isEmpty else { return nil }
-    return visibleCandidateHighlighted.firstIndex(of: true) ?? 0
+    let pageCount = visibleEmailSuffixes.isEmpty ? min(visibleCandidates.count, candidatePageSize) : visibleCandidates.count
+    return SpaceConfirmPolicy.targetCandidateIndex(
+      candidateCount: pageCount,
+      highlightedFlags: visibleCandidateHighlighted,
+      focusedIndex: spaceSelectedCandidateIndex)
   }
 
   /// 一个候选用在上屏译文里的文字。与 `glossCardContent` 同一条取值：第一目标语言、第一条义项。
@@ -5051,8 +5074,10 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     // 隐私模式或凭据框下不保留被删文本；与统计、剪贴板历史一样走统一的隐私门闩。
     guard !text.isEmpty, !privacyGate.suppressed else {
       lastUndoDeletion = nil
+      hideTemporaryUndoIfNeeded()
       return
     }
+    hideTemporaryUndoIfNeeded()
     let after = suffixAfterDelete ?? (textDocumentProxy.documentContextAfterInput ?? "")
     lastUndoDeletion = KeyboardUndoDeletion(
       text: text,
@@ -5077,6 +5102,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     guard deletion.stillMatches(before: before, after: after,
                                 document: KeyboardHostContext.documentIdentifier(for: textDocumentProxy)) else {
       lastUndoDeletion = nil
+      temporaryUndoVisible = false
       return false
     }
     session.flushPendingCharacters()
@@ -5085,13 +5111,14 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     // 先清记录再写回：insertSwipeText 会顺手作废旧记录，避免它自己把刚写回的内容登记成新删除。
     let restored = deletion.text
     lastUndoDeletion = nil
+    temporaryUndoVisible = false
     insertSwipeText(restored, countsAsTyping: false)
     return true
   }
 
   /// 撤销、重做交给宿主的 undoManager；键盘扩展自己拿不到系统的编辑菜单，宿主不提供时只能提示。
   /// 撤销先试键盘自己的批量删除记录（上滑清空、横滑删除、剪切），撤不到再走宿主。
-  private func performHistoryAction(redoing: Bool) {
+  func performHistoryAction(redoing: Bool) {
     let name = redoing ? "重做" : "撤销"
     if !redoing, restoreOwnDeletionIfPossible() { return }
     guard !hasComposition else {
@@ -5724,7 +5751,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
       self?.handleSpace()
     }
     (space as? KeyboardKeyButton)?.pressSoundClass = .space
-    space.accessibilityHint = Self.spaceAccessibilityHint(voice: spaceVoiceEnabled)
+    space.accessibilityHint = Self.spaceAccessibilityHint(voice: spaceVoiceEnabled, spaceConfirm: spaceConfirmEnabled)
     space.accessibilityCustomActions = spaceAccessibilityActions()
     let pan = UIPanGestureRecognizer(target: self, action: #selector(handleSpacePan(_:)))
     pan.name = "spaceCursorPan"
@@ -7111,7 +7138,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     renderCandidateStrip()
   }
 
-  private static func fontTransformer(
+  static func fontTransformer(
     _ style: UIFont.TextStyle, scale: CGFloat, families: [String] = [], weight: UIFont.Weight = .regular
   ) -> UIConfigurationTextAttributesTransformer {
     UIConfigurationTextAttributesTransformer { attributes in
@@ -7875,6 +7902,14 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
       panelDeleteSwipe.maximumNumberOfTouches = 1
       panelDeleteSwipe.cancelsTouchesInView = true
       panelDeleteSwipe.delegate = self
+      let panelSelectedIndex: Int
+      if let focused = spaceSelectedCandidateIndex ?? highlightedCandidateIndex(),
+         visibleCandidateEngineIndices.indices.contains(focused),
+         let mapped = snapshot.entries.firstIndex(where: { Int($0.index) == visibleCandidateEngineIndices[focused] }) {
+        panelSelectedIndex = mapped
+      } else {
+        panelSelectedIndex = snapshot.entries.firstIndex(where: \.highlighted) ?? 0
+      }
       let panel = KeyboardCandidatePanelView(
         candidates: candidatePanelTexts(snapshot), preedit: snapshot.preedit,
         annotations: candidatePanelAnnotations(snapshot),
@@ -7883,6 +7918,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         confidentCorrections: candidatePanelConfidentCorrections(snapshot),
         corrections: candidatePanelCorrections(snapshot),
         candidateScale: candidateFontScale, preeditScale: preeditFontScale, candidateFamilies: candidateFontFamilies,
+        selectedIndex: panelSelectedIndex,
         showsHeader: false, palette: candidatePalette, canvas: candidateCanvasSkin,
         display: { $0 },
         onLongPress: { [weak self] index in self?.showPanelGlossCard(at: index) },
@@ -9562,10 +9598,41 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     return steps
   }
 
+  /// 「空格确认」关闭且存在可确认候选时，仅高亮目标候选并保持当前组字与候选状态，不向文档写入文本。
+  private func highlightCandidateForSpace() -> Bool {
+    let hasHandwritingCandidates = !handwriting.isHidden && handwriting.hasInk && !handwritingResults.isEmpty
+    let hasActiveCandidates = (hasComposition || visibleCandidatesArePrediction || hasHandwritingCandidates)
+      && !visibleCandidates.isEmpty && visibleEmailSuffixes.isEmpty && nineKeyQuickSymbols.isEmpty
+    let pageCount = min(visibleCandidates.count, candidatePageSize)
+    guard case .highlightCandidate(let index) = SpaceConfirmPolicy.action(
+      spaceConfirmEnabled: spaceConfirmEnabled,
+      hasActiveCandidates: hasActiveCandidates,
+      candidateCount: pageCount,
+      highlightedFlags: visibleCandidateHighlighted,
+      focusedIndex: spaceSelectedCandidateIndex)
+    else { return false }
+    spaceSelectedCandidateIndex = index
+    renderCandidateStrip()
+    if candidateStrip.buttons.indices.contains(index) {
+      candidateScrollView.layoutIfNeeded()
+      let chipFrame = candidateStrip.buttons[index].convert(candidateStrip.buttons[index].bounds, to: candidateScrollView)
+      candidateScrollView.scrollRectToVisible(chipFrame, animated: false)
+    }
+    return true
+  }
+
   private func handleSpace() {
     session.flushPendingCharacters()
     flushDeferredInputSnapshot()
-    if !handwriting.isHidden && handwriting.hasInk { _ = handwriting.commitFirst(); return }
+    if !handwriting.isHidden && handwriting.hasInk {
+      if spaceConfirmEnabled {
+        _ = handwriting.commitFirst()
+      } else {
+        playInputClick(.space)
+        _ = highlightCandidateForSpace()
+      }
+      return
+    }
     playInputClick(.space)
     // A space right after a committed Chinese mark rewrites it as ASCII and is swallowed: the
     // user is correcting the mark they just typed, not typing a mark and then a space. Checked
@@ -9611,6 +9678,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
       if !snapshot.isHandled { insertDirectText(" ") }
       return
     }
+    if highlightCandidateForSpace() { return }
     let snapshot = commitVisibleCandidate()
     // An unhandled Space can still carry a commit: the Korean syllable it ended. That goes in first and the space after it.
     render(snapshot)
@@ -9627,7 +9695,16 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     session.flushPendingCharacters()
     flushDeferredInputSnapshot()
     defer { finishTemporaryEnglish() }
-    if !handwriting.isHidden && handwriting.hasInk { _ = handwriting.commitFirst(); return }
+    if !handwriting.isHidden && handwriting.hasInk {
+      let index = spaceSelectedCandidateIndex
+      spaceSelectedCandidateIndex = nil
+      if let index, handwritingResults.indices.contains(index) {
+        if handwriting.use(at: index) { handwritingResults = [] }
+      } else {
+        _ = handwriting.commitFirst()
+      }
+      return
+    }
     playInputClick(.enter)
     if inputScheme.isJapanese && hasComposition {
       let index = japaneseConversionIndex
@@ -9636,6 +9713,17 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         session.selectCandidate(at: UInt(visibleCandidateEngineIndices[$0])) : nil }
         ?? session.commitReading())
       return
+    }
+    if let index = spaceSelectedCandidateIndex {
+      spaceSelectedCandidateIndex = nil
+      if visibleCandidateEngineIndices.indices.contains(index) {
+        if visibleCandidateIdentities.indices.contains(index), let identity = visibleCandidateIdentities[index] {
+          render(session.selectCandidate(generation: identity.generation, globalIndex: identity.index))
+        } else {
+          render(session.selectCandidate(at: UInt(visibleCandidateEngineIndices[index])))
+        }
+        return
+      }
     }
     let snapshot = endComposition(at: .returnKey)
     // 未处理的回车仍可能带着上屏内容：它结束的韩语音节或越南语单词。先写入上屏内容，再换行。从打开的列表里选的汉字、注音转换结果和藏文音节以已处理返回，不换行。
@@ -9688,6 +9776,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     // 任何新的正文写入都让「最近一次删除」作废：再撤销时不该把旧文字插到新内容中间。
     // 删除本身走 deleteBackward，不经过这里，所以删除的新记录不会被这一步清掉。
     lastUndoDeletion = nil
+    hideTemporaryUndoIfNeeded()
     let cursor = cursorSuffix.flatMap { suffix -> Int? in
       guard !suffix.isEmpty, text.utf16.suffix(suffix.utf16.count).elementsEqual(suffix.utf16) else { return nil }
       return text.utf16.count - suffix.utf16.count
@@ -9886,6 +9975,9 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
   }
 
   func deleteOwnBackward() {
+    // 新的删除会替换上一条批量删除记录，临时按钮不能带着旧上下文继续显示。
+    lastUndoDeletion = nil
+    hideTemporaryUndoIfNeeded()
     showInlineComposition("")
     textDocumentProxy.deleteBackward()
     noteOwnEdit()
@@ -9956,6 +10048,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     if hasComposition && morePicker != nil { closeKeyboardPicker() }
     strokeKeys?.setComposing(hasComposition)
     if !hasComposition || snapshot.commitText != nil { japaneseConversionIndex = nil }
+    if (!hasComposition && !snapshot.isPrediction) || snapshot.commitText != nil { spaceSelectedCandidateIndex = nil }
     if inputScheme.isJapanese {
       updateSpaceKeyTitle()
       updateReturnKey()
@@ -10076,6 +10169,11 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     visibleEmailSuffixes = emailSuffixes
     let showsEmailSuffixes = !emailSuffixes.isEmpty
     let candidates = showsEmailSuffixes ? emailSuffixes : candidates
+    if showsEmailSuffixes || visiblePreedit != preedit || visibleCandidates != candidates {
+      spaceSelectedCandidateIndex = nil
+    } else if let selected = spaceSelectedCandidateIndex, selected >= min(candidates.count, candidatePageSize) {
+      spaceSelectedCandidateIndex = nil
+    }
     if visibleCandidates != candidates {
       candidateGlossRequestedGeneration = nil
     }
@@ -10119,8 +10217,8 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     let words: [ExternalCandidateSkin.Canvas.Word] = hasOverlay && visibleDiagnostic == nil ? page.enumerated().map { index, text in
       let source = visibleCandidateSources.indices.contains(index) ? visibleCandidateSources[index] : -1
       let badge = source == CandidateMarker.cloudSource ? "☁️" : source == CandidateMarker.aiSource ? "🤖" : ""
-      let highlighted = japaneseConversionIndex.map { $0 == index }
-        ?? (visibleCandidateHighlighted.indices.contains(index) && visibleCandidateHighlighted[index])
+      let highlighted = (japaneseConversionIndex ?? spaceSelectedCandidateIndex).map { $0 == index }
+        ?? (spaceConfirmEnabled && visibleCandidateHighlighted.indices.contains(index) && visibleCandidateHighlighted[index])
       return ExternalCandidateSkin.Canvas.Word(text: chineseOutput(text, source: source), badge: badge, highlighted: highlighted)
     } : []
     let hosts: [CandidateCanvasHostView?] = [compositionContainer, candidatePanel]
@@ -10130,10 +10228,11 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     }
   }
 
-  private func renderCandidateStrip() {
+  func renderCandidateStrip() {
     exitLocalModeButton.isHidden = !isInLocalMode
     updateHanjaButton()
-    let showsCandidates = isInLocalMode || !visiblePreedit.isEmpty || !visibleCandidates.isEmpty || visibleDiagnostic != nil
+    let showsTemporaryUndo = shouldShowTemporaryUndo
+    let showsCandidates = isInLocalMode || !visiblePreedit.isEmpty || !visibleCandidates.isEmpty || visibleDiagnostic != nil || showsTemporaryUndo
     stripShowsCandidates = showsCandidates
     compositionContainer?.backgroundColor = currentStripBackground(KeyboardTheme.current)
     // 工具栏内容可以隐藏，但 iOS 键盘扩展不能在组字开始和结束时改变顶栏高度；否则 UIKit 会重排键盘，表现为键盘抖动，严重时还会重新选择输入法。
@@ -10141,6 +10240,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     compositionContainer?.canvasVisible = showsCandidates && candidateCanvasActive
     readingRow.isHidden = !showsCandidates
     candidateContent?.isHidden = !showsCandidates
+    temporaryUndoButton.isHidden = !showsTemporaryUndo
     // 系统样式的面板盖着这一行时把内容清空：面板不铺底色，透出的就是这一行原来的底色，展开前后背景一致。
     setCompositionRowContentHidden(panelCoversCompositionRow && candidatePanel != nil)
     updatePreeditButton()
@@ -10197,10 +10297,11 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
       let candidateSource = visibleCandidateSources.indices.contains(offset) ? visibleCandidateSources[offset] : -1
       let confidentCorrection = visibleCandidateConfidentCorrections.indices.contains(offset)
         && visibleCandidateConfidentCorrections[offset]
+      let highlightedBySpace = japaneseConversionIndex == offset || spaceSelectedCandidateIndex == offset
       let inputs = CandidateButtonInputs(
         candidate: page[offset], hint: hint, hintSpoken: hintSpoken, reading: reading, glosses: glosses,
         pronunciation: pronunciation,
-        markers: markers, number: offset + 1, converting: japaneseConversionIndex == offset,
+        markers: markers, number: offset + 1, converting: highlightedBySpace,
         aiPlaceholder: aiPlaceholder, source: candidateSource, corrected: corrected,
         confidentCorrection: confidentCorrection,
         styleRevision: candidateButtonStyleRevision)
@@ -10208,7 +10309,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
       updateCandidateButton(
         chip, candidate: page[offset], hint: hint, hintSpoken: hintSpoken, reading: reading,
         glosses: glosses, pronunciation: pronunciation, markers: markers, number: offset + 1,
-        converting: japaneseConversionIndex == offset,
+        converting: highlightedBySpace,
         aiPlaceholder: aiPlaceholder, source: candidateSource, corrected: corrected,
         confidentCorrection: confidentCorrection)
       candidateButtonInputs[offset] = inputs
@@ -10746,6 +10847,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
 
   private func selectCandidate(at index: Int) {
     guard visibleCandidates.indices.contains(index) else { return }
+    spaceSelectedCandidateIndex = nil
     if visibleEmailSuffixes.indices.contains(index) {
       useEmailSuffix(at: index)
       return
@@ -10813,14 +10915,16 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     let markedDisplay = CandidateCorrectionPolicy.markedWord(display, corrected: corrected)
     guard var configuration = button.configuration else { return }
     let skin = KeyboardTheme.current
-    let annotationColor = (number == 1 || converting ? candidatePalette?.selectedTranslation : nil) ?? candidatePalette?.secondary ?? skin.secondary
+    // 关闭「空格确认」时，首个候选不再默认高亮，只有按空格选中（`converting`）时才高亮当前候选。
+    let primaryHighlighted = number == 1 && spaceConfirmEnabled
+    let annotationColor = (primaryHighlighted || converting ? candidatePalette?.selectedTranslation : nil) ?? candidatePalette?.secondary ?? skin.secondary
     if let palette = candidatePalette, !palette.usesKeyboardStyle {
       // canvas 首选用选中色，其余透明；既有桌面配色保留「首选高亮」取色器的 hover 语义。
-      configuration.background.customView = number == 1 && palette.showSelectedBar
+      configuration.background.customView = (primaryHighlighted || converting) && palette.showSelectedBar
         ? CandidateSelectionBarView(color: palette.selectedBar ?? palette.accent, layout: palette.layout,
                                     fontSize: Self.candidateChipFontSize * candidateFontScale) : nil
       configuration.background.backgroundColor = converting ? palette.selected.withAlphaComponent(0.35)
-        : number == 1 ? (candidateCanvasSkin?.panelLoaded != true ? palette.hover : palette.selected)
+        : primaryHighlighted ? (candidateCanvasSkin?.panelLoaded != true ? palette.hover : palette.selected)
         : candidateCanvasSkin?.panelLoaded != true ? palette.surface : .clear
       configuration.background.cornerRadius = candidatePalette?.layout?.itemRadius ?? candidateCanvasSkin?.itemCornerRadius ?? 9
       configuration.background.strokeWidth = palette.layout?.borderWidth ?? 1
@@ -10828,10 +10932,10 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
       configuration.baseForegroundColor = palette.text
       button.layer.shadowOpacity = 0
     } else {
-      // 设计稿的候选条：首个词块（空格会上屏的那个）放在按键颜色的底块上，其余直接放在键盘上；日语转换时标出当前所在的词块。
+      // 设计稿的候选条：首个词块（空格会上屏的那个）放在按键颜色的底块上，其余直接放在键盘上；日语转换或关闭空格确认后按空格时标出当前所在的词块。
       configuration.background.customView = nil
       configuration.background.backgroundColor = converting ? skin.accent.withAlphaComponent(0.22)
-        : number == 1 ? skin.keyBackground : .clear
+        : primaryHighlighted ? skin.keyBackground : .clear
       configuration.background.cornerRadius = Self.candidateChipRadius
       configuration.background.strokeWidth = 0
       button.layer.shadowOpacity = 0
@@ -10841,21 +10945,21 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     // 英文音标在释义下面单独一行（与 macOS、Android 相同）；还没到或查不到时留一个占位，行数不变。
     let lines = (reading.map { [$0.isEmpty ? Self.pendingGlossPlaceholder : $0] } ?? []) + glosses
       + (pronunciation.map { [$0.isEmpty ? Self.pendingGlossPlaceholder : $0] } ?? [])
-    // 键盘自己的配色下，首选（空格会上屏的那个）就是选中项：用皮肤的 `candidateAccent`、600 字重，其余候选用按键文字色、400 字重（dc.html `mobCands`）。浅色跟随系统时 `candidateAccent` 是加深到 WCAG AA 的强调色，其余皮肤就是强调色。桌面调色板改用选中底色标出首选。
-    let selected = (candidatePalette?.usesKeyboardStyle ?? true) && number == 1
+    // 键盘自己的配色下，首选（开启空格确认时）或当前空格高亮选中的词块用皮肤的 `candidateAccent`、600 字重，其余候选用按键文字色、400 字重（dc.html `mobCands`）。浅色跟随系统时 `candidateAccent` 是加深到 WCAG AA 的强调色，其余皮肤就是强调色。桌面调色板改用选中底色标出首选。
+    let selected = (candidatePalette?.usesKeyboardStyle ?? true) && (primaryHighlighted || converting)
     let weight: UIFont.Weight = selected ? .semibold : .regular
     // A pinned word takes the accent colour, as it does in the Windows candidate window; chips are reused, so every other word is set back.
     let pinned = markers.contains(where: \.pinned)
     // 坐了首选的双拼纠错（`confident_correction`）同样用强调色画字；键盘自己的配色里首选本来就用 `candidateAccent` 画字，所以它的纠错注释（纠错前的拼写）和释义行也改用这个颜色，不画次要色，和没坐首选的纠错区分开。桌面调色板下首个词块画在选中底色上，调色板给了那里的颜色就照用（字用选中文字色，注释用选中翻译色、其次选中文字色），都没给才用强调色：微信外观的选中底色就是强调色，强调色的字会看不见。展开网格是同一条规则（`KeyboardCandidatePanelView.makeChip`）。
-    // 首个词块用皮肤的 `candidateAccent`（浅色季节配色加深到 AA），其余位置的固定词仍用强调色。
-    let accent = candidatePalette?.accent ?? (number == 1 ? skin.candidateAccent : skin.accent)
-    let onSelectedFill = candidatePalette != nil && number == 1
+    // 首个词块（开启空格确认时）或当前空格高亮的词块用皮肤的 `candidateAccent`（浅色季节配色加深到 AA），其余位置的固定词仍用强调色。
+    let accent = candidatePalette?.accent ?? ((primaryHighlighted || converting) ? skin.candidateAccent : skin.accent)
+    let onSelectedFill = candidatePalette != nil && (primaryHighlighted || converting)
     let captionColor = confidentCorrection
       ? (onSelectedFill ? candidatePalette?.selectedTranslation ?? candidatePalette?.selectedText : nil) ?? accent : annotationColor
     configuration.baseForegroundColor = pinned || selected
       ? (selected ? candidatePalette?.selectedText : nil) ?? accent
       : confidentCorrection ? (onSelectedFill ? candidatePalette?.selectedText : nil) ?? accent
-      : (number == 1 ? candidatePalette?.selectedText : nil) ?? candidatePalette?.text ?? skin.keyForeground
+      : (primaryHighlighted ? candidatePalette?.selectedText : nil) ?? candidatePalette?.text ?? skin.keyForeground
     // 在线占位行画成次要色，和真候选区分开（#6888）。
     if aiPlaceholder { configuration.baseForegroundColor = annotationColor }
     // The 훈음 is drawn whole, like an inline hint was, so the chip widens to it rather than cutting it to the gloss column; the glosses under it fit that width.
@@ -10930,6 +11034,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     if confidentCorrection { button.accessibilityLabel? += KeyboardCandidateAnnotation.confidentCorrectionSpoken }
     // A Hanja's long press offers nothing (candidateMenuElements(at:)), so its glosses are read but not offered for insertion.
     button.accessibilityHint = spoken.isEmpty || reading != nil ? nil : "轻点输入，长按查看释义"
+    button.accessibilityTraits = converting ? [.button, .selected] : .button
     if aiPlaceholder {
       button.accessibilityLabel = CandidateMarker.pendingSpoken(candidate, markers: markers)
       button.accessibilityHint = nil
@@ -12396,6 +12501,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     preeditButton.configuration?.baseForegroundColor = candidatePalette?.preeditText ?? candidatePalette?.secondary ?? skin.secondary
     expandCandidatesButton.configuration?.baseForegroundColor = candidatePalette?.text ?? skin.keyForeground
     closePredictionButton.configuration?.baseForegroundColor = candidatePalette?.text ?? skin.keyForeground
+    temporaryUndoButton.configuration?.baseForegroundColor = candidatePalette?.accent ?? skin.accent
     renderCandidateStrip()
   }
 
@@ -12457,7 +12563,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     keySounds.want(wantedKeySoundPack)
   }
 
-  @objc private func prepareKeyFeedback() {
+  @objc func prepareKeyFeedback() {
     lastKeyTouchTime = ProcessInfo.processInfo.systemUptime
     if hapticsEnabled { keyFeedback.prepare() }
   }

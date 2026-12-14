@@ -59,8 +59,10 @@ public:
       // 仅放行共享格式明确省略的叶字段及其类型；未知路径和缺少中间对象仍不能补造。
       const bool optional_boolean = change.value.is_boolean() &&
           (change.path == std::vector<std::string>{"navigation", "mouse_wheel"} ||
+           change.path == std::vector<std::string>{"navigation", "tab_moves_candidate"} ||
            change.path == std::vector<std::string>{"backspace_reverts_selection"} ||
            change.path == std::vector<std::string>{"escape_keeps_selected_word"} ||
+           change.path == std::vector<std::string>{"second_third_candidate", "enabled"} ||
            change.path == std::vector<std::string>{"enter_learns_english_word"} ||
            change.path == std::vector<std::string>{"chinese_english_spacing"} ||
            change.path == std::vector<std::string>{"caret_edit_suffix"} ||
@@ -81,9 +83,14 @@ public:
            change.path == std::vector<std::string>{"shuangpin_helpcode", "strict_filter"} ||
            change.path == std::vector<std::string>{"quanpin_helpcode", "demote_first"} ||
            change.path == std::vector<std::string>{"shuangpin_helpcode", "demote_first"});
+      // `second_third_candidate` 整组在关闭时由共享序列化省略，首次打开时允许同时补出对象和叶字段。
+      const bool optional_nested_boolean = change.value.is_boolean() &&
+          change.path == std::vector<std::string>{"second_third_candidate", "enabled"};
       const bool optional_style = change.value.is_string() &&
           (change.path == std::vector<std::string>{"quote_style"} ||
            change.path == std::vector<std::string>{"bracket_style"} ||
+           // 共享格式省略默认的 `s2t`，首次选择台湾变体时要能写入该叶字段。
+           change.path == std::vector<std::string>{"traditional_chinese_variant"} ||
            change.path == std::vector<std::string>{"last_chinese_scheme"} ||
            // 纠错标注缺省 `full` 时共享序列化不写这一项，第一次改为仅星号或关闭时要能补上叶字段。
            change.path == std::vector<std::string>{"candidate_correction_display"} ||
@@ -119,7 +126,8 @@ public:
         if (!parent->is_object()) return {Outcome::invalid_change, std::nullopt};
         auto child = parent->find(segment);
         if (child == parent->end()) {
-          if (!optional_plugin && ((!optional_boolean && !optional_style && !optional_font && !optional_radius && !optional_count && !optional_language && !optional_object) || index + 1 != change.path.size()))
+          if (!optional_plugin && ((!optional_boolean && !optional_nested_boolean && !optional_style && !optional_font && !optional_radius && !optional_count && !optional_language && !optional_object) ||
+                                  (index + 1 != change.path.size() && !optional_nested_boolean)))
             return {Outcome::invalid_change, std::nullopt};
           child = parent->emplace(segment, index + 1 == change.path.size() ? change.value : Json::object()).first;
         }

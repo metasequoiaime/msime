@@ -20,6 +20,7 @@ public final class BackendAccountSessionDeviceSmoke extends Instrumentation {
     private static final String ACCESS = "a".repeat(64);
     private static final String REFRESH = "b".repeat(64);
     private static final String NEXT_ACCESS = "c".repeat(64);
+    private String accountPage;
 
     /** 代替 Rust 的会话：一个账号编号和它当前的令牌。刚被拒绝的令牌换成 NEXT_ACCESS，记下换了几次。 */
     private static final class FakeSessions implements BackendAccount.Sessions {
@@ -550,6 +551,7 @@ public final class BackendAccountSessionDeviceSmoke extends Instrumentation {
     }
 
     @Override public void onCreate(Bundle arguments) {
+        accountPage = arguments == null ? null : arguments.getString("account-page");
         super.onCreate(arguments);
         start();
     }
@@ -558,6 +560,13 @@ public final class BackendAccountSessionDeviceSmoke extends Instrumentation {
         Bundle result = new Bundle();
         String stage = "same login retry";
         try {
+            if (accountPage != null) {
+                stage = "account page";
+                AccountPageDeviceChecks.run(this, accountPage);
+                result.putString("stream", "MSIME_DEVICE_SMOKE_PASSED: account page " + accountPage + "\n");
+                finish(Activity.RESULT_OK, result);
+                return;
+            }
             retriesAccountRequestsAfter401();
             stage = "old login";
             oldRequestDoesNotRetryAfterNewLogin();
