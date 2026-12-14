@@ -304,7 +304,7 @@ Apple 的 `AppIconSettingsView` 和 Android 的同名入口在共享页面上是
 
 这边两条都不成立，而且是同一个原因：`allCandidates()` 从原生拿到完整候选记录（`source`、`fixed_position`、`annotation`、`translation` 都在），却只保留了 `text`。于是展开面板列着一串词，旁边的候选条却给每个词写着释义；长按也无从谈起，因为没有可读的东西。现在它返回 `ExpandedCandidate`——文字加释义加「这条释义是不是译文」。
 
-**展开面板只给释义，不给词条管理。** 这不是照抄来源的取舍，是这边的下标空间决定的：管理操作走的是候选条那一页的位置，而展开面板经 `selectAnyCandidate` 用的是整份列表里的位置，两者是不同的原生入口。在这里放管理项，就是拿一份列表的编号去索引另一份。来源的展开面板同样只答应释义菜单，两边因此落在同一处。
+**展开面板只给释义。** 词条管理使用候选条当前页的位置，展开面板经 `selectAnyCandidateChecked` 提交完整列表里的位置、代次、原始词面和来源。候选条点选经 `selectChecked` 校验当前页的候选。引擎拒绝旧行时，宿主重新读出候选并保留组字。
 
 `ExpandedCandidate` 刻意比 `CandidateEntry` 窄，只有面板用得上的三个字段：把 `fixedPosition` 和 `source` 一起带过来，正是在邀请上面那种串号。
 

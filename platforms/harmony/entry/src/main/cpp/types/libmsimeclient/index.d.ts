@@ -327,6 +327,9 @@ export const typingEffect: (handle: number, event: number) => number;
 export const typingEffectSettings: (handle: number) => string;
 
 export const select: (handle: number, generation: number, index: number) => string;
+export const selectChecked: (
+  handle: number, generation: number, index: number, text: string, source: number,
+) => string;
 export const selectEdge: (
   handle: number,
   generation: number,
@@ -334,6 +337,9 @@ export const selectEdge: (
   edge: number,
 ) => string;
 export const selectAnyCandidate: (handle: number, generation: number, index: number) => string;
+export const selectAnyCandidateChecked: (
+  handle: number, generation: number, index: number, text: string, source: number,
+) => string;
 export const pinCandidate: (handle: number, generation: number, index: number) => string;
 export const fixCandidatePosition: (
   handle: number,

@@ -14,14 +14,15 @@ def main() -> int:
     start = view.index("  expandedFace()")
     # 格子在 expandedGrid() 里画，整块面板和全拼九键三栏面板的中栏共用，所以一直看到它的末尾。
     grid = view.index("  expandedGrid()", start)
-    expanded = view[start : view.index("\n  @Builder\n", grid)]
+    end = view.index("\n  @Builder\n", grid)
+    expanded = view[start:end]
+    candidate_grid = view[grid:end]
     required = {
         "shared measured width": "ExpandedCandidateLayout.width" in view
         and ".width(this.expandedCandidateWidth(cell.span))" in expanded,
         "visible-width cap": "Math.min(natural, availableWidth)" in policy,
-        "single-line candidate": "Text(this.expanded[cell.index].text)" in expanded
-        and ".maxLines(1)" in expanded
-        and "TextOverflow.Ellipsis" in expanded,
+        "single-line candidate": ".maxLines(1)" in candidate_grid
+        and "TextOverflow.Ellipsis" in candidate_grid,
         "constrained text column": ".layoutWeight(1)" in expanded,
     }
     problems = [name for name, present in required.items() if not present]

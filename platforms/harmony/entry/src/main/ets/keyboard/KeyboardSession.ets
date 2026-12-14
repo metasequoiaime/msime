@@ -114,7 +114,7 @@ import { CorrectionMarkPolicy } from './candidate/CorrectionMarkPolicy';
 import {
   CandidateGlossLayoutPolicy, CandidateGlossProviderState
 } from './candidate/CandidateGlossLayoutPolicy';
-import { CandidateIdentity, CandidatePresentationPolicy } from './candidate/CandidatePresentationPolicy';
+import { CandidateIdentity, CandidatePresentationPolicy, CandidateSelection } from './candidate/CandidatePresentationPolicy';
 import {
   CandidateSkinCatalogPolicy, CandidateSkinPackage, CandidateSkinDecoration, CandidateSkinBackground,
   CandidateSkinAlign, CandidateSkinFit, CandidateSkinAnimation
@@ -204,12 +204,8 @@ import { EngineViewNumericFields, EngineViewValuePolicy } from './input/EngineVi
 
 // Shapes of the JSON the shared C ABI answers with. Only the fields this minimal surface reads are
 // declared; the responses carry considerably more.
-interface Candidate {
-  id: CandidateIdentity;
-  text: string;
+interface Candidate extends CandidateSelection {
   highlighted: boolean;
-  /** Which part of the Engine produced it; the gloss lookup treats sources differently. */
-  source: number;
   /** Zero when unpinned, otherwise the fixed candidate slot (1..5). */
   fixed_position: number;
   /** The Engine input code that produced this candidate, used for scheme-specific hints. */
@@ -227,6 +223,8 @@ interface Candidate {
 /** A candidate as the view draws it: the text, and whatever is printed beside it. */
 export interface CandidateEntry {
   readonly text: string;
+  /** 引擎候选的原始点选字段。宿主自己的译文页不经引擎点选。 */
+  readonly selection: CandidateSelection | null;
   readonly hint: string;
   readonly annotation: string;
   /** The annotation slot is a translation rather than an Engine annotation; they are styled
@@ -511,15 +509,9 @@ interface PluginSymbolGroupsResponse {
   error: string;
 }
 
-/**
- * One row of the expanded panel: the word and whatever is written under it.
- *
- * Deliberately narrower than CandidateEntry. The panel draws a text and a gloss and selects through
- * selectAnyCandidate, which takes a position in this list; the fixed slot and the source belong to
- * the page the management operations act on, and carrying them here would invite indexing one list
- * with the other's number.
- */
+/** 展开面板的一行，包含画面文字、注释和整份候选列表的点选身份。 */
 export interface ExpandedCandidate {
+  readonly id: CandidateIdentity;
   readonly text: string;
   readonly annotation: string;
   readonly annotationIsTranslation: boolean;
@@ -527,7 +519,7 @@ export interface ExpandedCandidate {
   readonly hunEum: string;
   /** 同 CandidateEntry.confidentCorrection。 */
   readonly confidentCorrection: boolean;
-  /** 释义卡片拿去查译文的 Engine 原文和来源（显示的 `text` 可能已转成繁体）。只用于查译文，不是管理操作的序号。 */
+  /** 原始词面和来源供点选及查译文使用。 */
   readonly subject: TranslationCandidate;
 }
 
@@ -5561,12 +5553,28 @@ export class KeyboardSession implements HardwareKeyTarget {
       this.insertWithSource(translation, 'translation');
       return;
     }
-    if (this.handle === 0) {
+    const candidate: Candidate | undefined = this.currentCandidates[this.engineCandidateIndex(index)];
+    if (candidate !== undefined) this.selectDrawnCandidate(candidate, false);
+  }
+
+  /** 点按使用 ArkUI 候选行带来的快照。译文页仍由会话提交当前座位上的同一条译文。 */
+  chooseDrawnCandidate(candidate: CandidateEntry, index: number): void {
+    if (this.translationPage !== null) {
+      if (candidate.selection === null && this.translationPage[index] === candidate.text) this.choose(index);
       return;
     }
-    const id: CandidateIdentity | null = this.pageCandidateIdentity(index);
-    if (id === null) return;
-    this.apply(client.select(this.handle, id.generation, id.index));
+    if (candidate.selection !== null) this.selectDrawnCandidate(candidate.selection, false);
+  }
+
+  private selectDrawnCandidate(candidate: CandidateSelection, expanded: boolean): boolean {
+    if (this.handle === 0) return false;
+    const id: CandidateIdentity | null = CandidatePresentationPolicy.identityFor(candidate, this.handle);
+    if (id === null) return false;
+    const handled: boolean = this.apply(expanded
+      ? client.selectAnyCandidateChecked(this.handle, id.generation, id.index, candidate.text, candidate.source)
+      : client.selectChecked(this.handle, id.generation, id.index, candidate.text, candidate.source));
+    if (!handled) this.applyView(client.view(this.handle));
+    return handled;
   }
 
   /** Commit the first or last Han scalar of the highlighted candidate. */
@@ -5803,7 +5811,6 @@ export class KeyboardSession implements HardwareKeyTarget {
   /** 候选条隐藏内部占位行后，显示序号对应的 Engine 索引。 */
   private visibleCandidateIndices: number[] = [];
   /** 展开面板隐藏内部占位行后，显示序号对应的引擎候选身份。 */
-  private expandedCandidateIdentities: CandidateIdentity[] = [];
   private translationPage: string[] | null = null;
   private translationHighlight: number = 0;
   private lastView: EngineView | undefined = undefined;
@@ -5866,6 +5873,7 @@ export class KeyboardSession implements HardwareKeyTarget {
       }
       entries.push({
         text: this.asTraditional(candidate.text, candidate.source),
+        selection: { id: candidate.id, text: candidate.text, source: candidate.source },
         highlighted: candidate.highlighted,
         badge: CandidatePresentationPolicy.badge(candidate.source),
         fixedPosition: candidate.fixed_position,
@@ -5951,6 +5959,7 @@ export class KeyboardSession implements HardwareKeyTarget {
       }
       entries.push({
         text: this.asTraditional(candidate.text, candidate.source), highlighted: candidate.highlighted,
+        selection: { id: candidate.id, text: candidate.text, source: candidate.source },
         badge: CandidatePresentationPolicy.badge(candidate.source),
         fixedPosition: candidate.fixed_position, source: candidate.source,
         translation: TranslationPolicy.sourceGetsNoGloss(candidate.source)
@@ -6078,7 +6087,7 @@ export class KeyboardSession implements HardwareKeyTarget {
     if (translations === null || this.onChanged === undefined) return;
     const view: EngineView | undefined = this.lastView;
     const entries: CandidateEntry[] = translations.map((text: string, index: number): CandidateEntry => ({
-      text: text, hint: '', annotation: '', annotationIsTranslation: false, hunEum: '',
+      text: text, selection: null, hint: '', annotation: '', annotationIsTranslation: false, hunEum: '',
       highlighted: index === this.translationHighlight, badge: '',
       fixedPosition: 0, source: 0, translation: null, confidentCorrection: false, pronunciation: ''
     }));
@@ -8927,24 +8936,8 @@ export class KeyboardSession implements HardwareKeyTarget {
     client.releaseGlossCaches();
   }
 
-  /**
-   * Every candidate for what is being spelled, not just the page on screen.
-   *
-   * Paging was the only way past the ninth candidate, which put the tail of a long answer dozens of
-   * taps away. Showing the whole list at once is the arrangement the iOS keyboard settled on for the
-   * same reason.
-   */
-  /**
-   * Every candidate the composition has, not just the page the strip shows.
-   *
-   * Returns the entries rather than their text. The native record has carried the annotation and
-   * the translation all along and this threw both away, so the expanded panel could draw a list of
-   * words with no glosses under them while the strip beside it had them — and the gloss the long
-   * press offers had nothing to read. Only the fields the panel uses are filled: the management
-   * operations index the page rather than this list, so the source does not offer them here either.
-   */
+  /** 展开整份候选，保留每一行的注释、译文及原始点选字段。 */
   allCandidates(): ExpandedCandidate[] {
-    this.expandedCandidateIdentities = [];
     if (this.handle === 0) {
       return [];
     }
@@ -8971,11 +8964,10 @@ export class KeyboardSession implements HardwareKeyTarget {
         if (!CandidatePresentationPolicy.isVisible(candidate.source)) {
           continue;
         }
-        const id: CandidateIdentity | null = CandidatePresentationPolicy.identityAt(
-          response.value.candidates, [index], 0, this.handle);
+        const id: CandidateIdentity | null = CandidatePresentationPolicy.identityFor(candidate, this.handle);
         if (id === null || id.generation !== response.value.generation) continue;
-        this.expandedCandidateIdentities.push(id);
         entries.push({
+          id: id,
           text: this.asTraditional(candidate.text, candidate.source),
           annotation: CandidateGlossPolicy.annotation(
             CandidateGlossPolicy.slotAnnotation(hanja, candidate.annotation),
@@ -9115,14 +9107,12 @@ export class KeyboardSession implements HardwareKeyTarget {
     return true;
   }
 
-  /** Select by position in the full list rather than in the page. 返回引擎是否接受了这次选择，展开面板据此决定留不留（`CandidatePanelSelectionPolicy`）。 */
-  chooseAny(index: number): boolean {
-    if (this.handle === 0) {
-      return false;
-    }
-    const id: CandidateIdentity | undefined = this.expandedCandidateIdentities[index];
-    if (id === undefined || id.session !== this.handle) return false;
-    return this.apply(client.selectAnyCandidate(this.handle, id.generation, id.index));
+  /** 使用展开时的完整列表身份。返回引擎是否接受，供面板决定是否留在屏幕上。 */
+  chooseAny(candidate: ExpandedCandidate): boolean {
+    if (this.translationPage !== null) return false;
+    return this.selectDrawnCandidate({
+      id: candidate.id, text: candidate.subject.text, source: candidate.subject.source
+    }, true);
   }
 
   /** Commit to one reading of the digits typed so far. */
