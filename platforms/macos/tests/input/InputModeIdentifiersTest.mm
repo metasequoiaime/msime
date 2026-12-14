@@ -97,6 +97,7 @@ int main() {
                     [MSIMEEffectiveInputScheme(@"cantonese", @"klingon", @{}) isEqualToString:@"quanpin"],
                 "The test process, which is full, did not offer every scheme or fall back to quanpin.");
         require([MSIMEInputModeID(MSIMEInputModeFor(NO, @"quanpin")) isEqualToString:@"app.msime.inputmethod.MetasequoiaIME.Hans"] &&
+                    [MSIMEInputModeID(MSIMEInputMode::TraditionalPinyin) isEqualToString:@"app.msime.inputmethod.MetasequoiaIME.Hant"] &&
                     [MSIMEInputModeID(MSIMEInputModeFor(YES, @"quanpin")) isEqualToString:@"app.msime.inputmethod.MetasequoiaIME.Roman"] &&
                     [MSIMEInputModeID(MSIMEInputModeFor(NO, @"japanese")) isEqualToString:@"app.msime.inputmethod.MetasequoiaIME.Japanese"] &&
                     [MSIMEInputModeID(MSIMEInputModeFor(NO, @"korean")) isEqualToString:@"app.msime.inputmethod.MetasequoiaIME.Korean"],
@@ -143,22 +144,44 @@ int main() {
                 "A bundle without the mode's icon left the status item without a fallback.");
         require(MSIMEInputModeFor(NO, @"quanpin") == MSIMEInputMode::Chinese && MSIMEInputModeFor(NO, nil) == MSIMEInputMode::Chinese,
                 "Quanpin or an unset scheme did not show 中.");
+        {
+            MSIMESystemInputModeState state;
+            state.current = MSIMETraditionalPinyinInputModeID;
+            require(MSIMEInputModeForSystemState(NO, @"quanpin", state) == MSIMEInputMode::TraditionalPinyin &&
+                        MSIMEInputModeForSystemState(YES, @"quanpin", state) == MSIMEInputMode::English &&
+                        MSIMEInputModeForSystemState(NO, @"shuangpin", state) == MSIMEInputMode::Shuangpin,
+                    "当前处于繁体全拼入口时应仅对中文全拼保留 Hant。");
+            MSIMERecordQuanpinInputModePreference(state, MSIMETraditionalPinyinInputModeID);
+            state.current = MSIMEEnglishInputModeID;
+            require(MSIMEInputModeForSystemState(NO, @"quanpin", state) == MSIMEInputMode::TraditionalPinyin,
+                    "从繁体全拼临时切英文后再回中文全拼时，不应退回简体全拼。");
+            MSIMEResetSystemInputModeState(state);
+            require(state.traditionalPinyin &&
+                        MSIMEInputModeForSystemState(NO, @"quanpin", state) == MSIMEInputMode::TraditionalPinyin,
+                    "离开输入法再切回时应保留繁体全拼偏向。");
+            MSIMERecordQuanpinInputModePreference(state, MSIMEChineseInputModeID);
+            state.current = MSIMEChineseInputModeID;
+            require(!state.traditionalPinyin &&
+                        MSIMEInputModeForSystemState(NO, @"quanpin", state) == MSIMEInputMode::Chinese,
+                    "显式切回简体全拼入口后应清除繁体全拼偏向。");
+        }
         require(MSIMEInputModeFor(YES, @"japanese") == MSIMEInputMode::English && MSIMEInputModeFor(YES, @"korean") == MSIMEInputMode::English &&
                     MSIMEInputModeFor(YES, @"wubi") == MSIMEInputMode::English,
                 "English mode over another scheme did not show 英.");
-        for (NSString *identifier in @[MSIMEChineseInputModeID, MSIMEShuangpinInputModeID, MSIMEWubiInputModeID, MSIMEEnglishInputModeID,
+        for (NSString *identifier in @[MSIMEChineseInputModeID, MSIMETraditionalPinyinInputModeID, MSIMEShuangpinInputModeID, MSIMEWubiInputModeID, MSIMEEnglishInputModeID,
                                        MSIMEJapaneseInputModeID, MSIMEKoreanInputModeID])
             require([MSIMEInputModeID(MSIMEInputModeForID(identifier)) isEqualToString:identifier],
                     "A mode identifier does not map back to the mode it names.");
         require(MSIMEInputModeForID(@"com.apple.keylayout.ABC") == MSIMEInputMode::Chinese,
                 "An unknown identifier did not read as the Chinese mode.");
-        require([MSIMESchemeForInputMode(MSIMEInputMode::Shuangpin) isEqualToString:@"shuangpin"] &&
+        require([MSIMESchemeForInputMode(MSIMEInputMode::TraditionalPinyin) isEqualToString:@"quanpin"] &&
+                    [MSIMESchemeForInputMode(MSIMEInputMode::Shuangpin) isEqualToString:@"shuangpin"] &&
                     [MSIMESchemeForInputMode(MSIMEInputMode::Wubi) isEqualToString:@"wubi"] &&
                     [MSIMESchemeForInputMode(MSIMEInputMode::Japanese) isEqualToString:@"japanese"] &&
                     [MSIMESchemeForInputMode(MSIMEInputMode::Korean) isEqualToString:@"korean"] &&
                     MSIMESchemeForInputMode(MSIMEInputMode::Chinese) == nil && MSIMESchemeForInputMode(MSIMEInputMode::English) == nil,
                 "A mode selects the wrong scheme.");
-        require(MSIMEIsInputModeID(MSIMEChineseInputModeID) && MSIMEIsInputModeID(MSIMEEnglishInputModeID) &&
+        require(MSIMEIsInputModeID(MSIMEChineseInputModeID) && MSIMEIsInputModeID(MSIMETraditionalPinyinInputModeID) && MSIMEIsInputModeID(MSIMEEnglishInputModeID) &&
                     MSIMEIsInputModeID(MSIMEJapaneseInputModeID) && MSIMEIsInputModeID(MSIMEKoreanInputModeID) &&
                     MSIMEIsInputModeID(MSIMEShuangpinInputModeID) && MSIMEIsInputModeID(MSIMEWubiInputModeID) &&
                     !MSIMEIsInputModeID(@"com.apple.keylayout.ABC") && !MSIMEIsInputModeID(@"app.msime.inputmethod.MetasequoiaIME") &&
@@ -577,7 +600,9 @@ int main() {
         require([MSIMEInputSchemeNames() isEqualToArray:@[@"quanpin", @"shuangpin", @"wubi", @"japanese", @"korean", @"cantonese", @"zhuyin", @"vietnamese", @"tibetan", @"stroke"]],
                 "The scheme names are not in the Engine's wire order.");
         // 菜单名和「添加」对话框里的语言与 InfoPlist.strings、Info.plist.in 和共享设置页的表一致。
-        require([MSIMEInputModeMenuName(MSIMETibetanInputModeID) isEqualToString:@"水杉藏语"] &&
+        require([MSIMEInputModeMenuName(MSIMETraditionalPinyinInputModeID) isEqualToString:@"水杉繁体全拼"] &&
+                    [MSIMEInputModeAddDialogLanguage(MSIMETraditionalPinyinInputModeID) isEqualToString:@"繁体中文"] &&
+                    [MSIMEInputModeMenuName(MSIMETibetanInputModeID) isEqualToString:@"水杉藏语"] &&
                     [MSIMEInputModeAddDialogLanguage(MSIMETibetanInputModeID) isEqualToString:@"藏语"],
                 "The Tibetan mode is named or grouped differently from the plist and the settings page.");
         // 笔画在输入菜单里叫「水杉笔画」，在系统设置「添加」对话框的「简体中文」下。

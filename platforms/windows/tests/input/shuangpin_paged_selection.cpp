@@ -281,31 +281,40 @@ void ignored_past_configured_page() {
   } cleanup{root};
   Sessions s(make_options(root));
   s.type("nihc");
-  for (const auto key : {static_cast<unsigned>('9'), 0x69u}) {
-    const auto before = s.tip_view();
-    require(before.candidates.size() <= 5, "the host page has no ninth candidate");
-    const auto slot = candidate_selection_slot(static_cast<unsigned>(key), '9');
-    require(slot == std::optional<std::size_t>(8), "both digit rows request slot nine");
-    const auto local = tip_candidate_selection_index(static_cast<unsigned>(key), '9', true, 5);
-    require(!local, "the configured local page has no ninth slot");
-    const auto reply = s.key(static_cast<unsigned>(key), L'9');
-    require(reply.encoded && reply.encoded->packet.msg_type == FanyImeReplyType::NavigationIgnored,
-            "the server acknowledges a no-op without committing text");
-    bool consumed = false;
-    const int result = msime::tsf::DispatchCandidateNumber(-1, true, true, 1,
-        [](int) { throw std::runtime_error("An absent slot was selected"); return false; },
-        [] { throw std::runtime_error("An absent slot was converted"); return 1; }, [&] {
-          consumed = true;
-          return msime::tsf::CompleteServerCandidateSelection(reply.encoded->packet.msg_type, 0,
-              [] { throw std::runtime_error("An acknowledged no-op edited composition"); return 1; });
-        });
-    require(consumed && result == 0, "the key completes without dirtying the session or replaying");
-    require(s.tip_view().editing_text == before.editing_text &&
-            s.tip_view().phrase_prefix == before.phrase_prefix && !reply.committed_text,
-            "an ignored ninth candidate keeps the composition and commits nothing");
-    s.same();
-    s.type("ni");
-  }
+  const auto before = s.tip_view();
+  require(before.candidates.size() <= 5, "the host page has no ninth candidate");
+  const auto slot = candidate_selection_slot('9', '9');
+  require(slot == std::optional<std::size_t>(8), "the main-row digit requests slot nine");
+  const auto local = tip_candidate_selection_index('9', '9', true, 5);
+  require(!local, "the configured local page has no ninth slot");
+  const auto reply = s.key('9', L'9');
+  require(reply.encoded && reply.encoded->packet.msg_type == FanyImeReplyType::NavigationIgnored,
+          "the server acknowledges a no-op without committing text");
+  bool consumed = false;
+  bool edited = false;
+  const int result = msime::tsf::DispatchCandidateNumber(-1, true, true, 1,
+      [&](int) { edited = true; return false; },
+      [&] { edited = true; return 1; }, [&] {
+        consumed = true;
+        return msime::tsf::CompleteServerCandidateSelection(reply.encoded->packet.msg_type, 0,
+            [&] { edited = true; return 1; });
+      });
+  require(consumed && !edited && result == 0, "the key completes without dirtying the session or replaying");
+  require(s.tip_view().editing_text == before.editing_text &&
+          s.tip_view().phrase_prefix == before.phrase_prefix && !reply.committed_text,
+          "an ignored ninth candidate keeps the composition and commits nothing");
+  s.same();
+
+  phase = "numpad digit with a five-item page";
+  const auto digit = s.key(0x69u, L'9');
+  require(digit.committed_text == std::optional<std::string>("nihc9") &&
+          digit.encoded && digit.encoded->packet.msg_type == FanyImeReplyType::NavigationIgnored,
+          "Server consumes the raw spelling and does not send a second document insertion");
+  require(s.tip.panel_character('9', false, false, &s.raw, &s.error, 0x69u) &&
+          json::parse(s.raw).at("value").at("commit") == "nihc9",
+          "TIP commits the raw spelling and numpad digit exactly once");
+  s.same();
+  s.type("ni");
 }
 
 // 数字键的回复没在软等待里到（#10826：CPU 吃紧时 Server 回包超过 100ms）。按键已经送到 Server，它照样选中并上屏了这个词；TIP 读到的是 SoftReplyMiss，必须按「读不到回复」退回本地这一页上按键位置的那一项（_HandleCandidateWorker），两边各上屏一次同一个词。以前软等待的结果帧是 Normal、文字为空，被当成 Server 的决定：宿主会话找不到空文字，选词返回 S_FALSE，延迟队列把整段读音连同数字键重放一遍，CPU 一直吃紧就一遍遍重来，最多八次后丢掉。

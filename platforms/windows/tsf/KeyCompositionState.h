@@ -14,6 +14,8 @@ struct KeyCompositionState {
     // 引擎的 preedit 和光标在它里面的位置（UTF-16），见 EngineView::preedit_caret；视图里没有这一项时 preeditCaret 为空。放在最后，前面几项的按位初始化不受影响。
     std::wstring preedit;
     std::optional<std::size_t> preeditCaret;
+    // 普通组字（无局部模式、专用英文、上屏后联想和九宫格/18 键面板），与 Server 的 numpad_digit_commits_raw 保持同一边界。
+    bool ordinaryComposition = true;
 };
 
 // 已读出的宿主视图同时用于文字和光标，绘制时无需再次查询会话。
@@ -30,6 +32,8 @@ KeyCompositionState KeyCompositionStateFromView(const EngineView &view, ToWide t
                                         state.preedit.size());
     state.unicodeMode = view.local_mode == "unicode";
     state.urlMode = view.local_mode == "url";
+    state.ordinaryComposition =
+        view.local_mode == "none" && !view.dedicated_english && !view.prediction && view.key_grid == "none";
     return state;
 }
 

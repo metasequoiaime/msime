@@ -1,4 +1,5 @@
 #include "../../common/CharacterWidthText.h"
+#include "../../common/PanelCharacter.h"
 #include "ReplyComposer.h"
 #include "CandidateContinuation.h"
 #include "CandidateSources.h"
@@ -465,6 +466,8 @@ std::optional<PendingReply> ReplyComposer::basic_key(
     return std::nullopt;
   const auto key = normalize_digit_key(packet.keycode);
   const auto modifiers = PipeMetadata::key_modifiers(packet.modifiers_down);
+  if (modifiers == 0 && numpad_digit_commits_raw(view, packet.keycode, packet.wch))
+    return dispatch(session, packet, epoch, ReplyPath::HostCharacter, uiless);
   const bool digit = key >= '1' && key <= '9';
   if (japanese_space_applies(view_scheme(view), key, modifiers, uiless,
                              !view.at("editing_text").get_ref<const std::string &>().empty()))
@@ -857,7 +860,7 @@ std::optional<PendingReply> ReplyComposer::gloss_column_key(
   if (packet.event_type != FanyImePipeEventType::KeyEvent ||
       (packet.modifiers_down & PipeMetadata::CandidateActive) == 0)
     return std::nullopt;
-  const auto key = normalize_digit_key(packet.keycode);
+  const auto key = packet.keycode;
   const auto modifiers = PipeMetadata::key_modifiers(packet.modifiers_down);
   const bool digit = key >= '1' && key <= '9';
   const bool tab = key == 0x09 && (modifiers == 0 || modifiers == gloss_modifier_shift);
@@ -1109,7 +1112,7 @@ std::optional<PendingReply> ReplyComposer::translation_page_key(
   }
   if (PipeMetadata::key_modifiers(packet.modifiers_down) != 0)
     return std::nullopt;
-  const auto key = normalize_digit_key(packet.keycode);
+  const auto key = packet.keycode;
   const bool navigation = packet.keycode == 0x21 || packet.keycode == 0x22 ||
                           packet.keycode == 0x23 || packet.keycode == 0x24 ||
                           packet.keycode == 0x26 || packet.keycode == 0x28;
