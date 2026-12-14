@@ -111,6 +111,74 @@ extension KeyboardViewController {
     if !isChineseMode { refreshEnglishSuggestions() }
   }
 
+  /// 上滑清空成功后在候选栏显示的临时「撤销」入口：主体留在本扩展，不堆积到 `KeyboardViewController.swift`。
+  func configureTemporaryUndoButton() {
+    var configuration = UIButton.Configuration.tinted()
+    configuration.title = "撤销"
+    configuration.contentInsets = NSDirectionalEdgeInsets(top: 5, leading: 10, bottom: 5, trailing: 10)
+    configuration.background.cornerRadius = 9
+    configuration.baseForegroundColor = KeyboardTheme.current.accent
+    configuration.titleTextAttributesTransformer = Self.fontTransformer(.body, scale: 1)
+    temporaryUndoButton.configuration = configuration
+    temporaryUndoButton.accessibilityIdentifier = "temporaryUndoButton"
+    temporaryUndoButton.accessibilityLabel = "撤销删除"
+    temporaryUndoButton.isHidden = true
+    temporaryUndoButton.widthAnchor.constraint(equalToConstant: 56).isActive = true
+    temporaryUndoButton.setContentCompressionResistancePriority(.required, for: .horizontal)
+    temporaryUndoButton.addTarget(self, action: #selector(prepareKeyFeedback), for: .touchDown)
+    temporaryUndoButton.addAction(
+      UIAction { [weak self] _ in self?.performTemporaryUndo() },
+      for: .primaryActionTriggered)
+  }
+
+  /// iOS 工具栏目前不展示固定撤销项（`TouchToolbarPreference.undo` 仅为 Android 工具栏同步保留），
+  /// 因此只要这次上滑清空留下了有效记录且未组字、未处于隐私门闩，就显示临时入口。
+  var shouldShowTemporaryUndo: Bool {
+    temporaryUndoVisible && lastUndoDeletion?.isValid == true && !hasComposition && !privacyGate.suppressed
+  }
+
+  /// 上滑清空成功后显示候选栏里的临时撤销按钮；记录无效时不制造一个点了没有作用的入口。
+  func showTemporaryUndoIfPossible() {
+    temporaryUndoVisible = lastUndoDeletion?.isValid == true && !hasComposition && !privacyGate.suppressed
+    renderCandidateStrip()
+  }
+
+  /// 临时撤销入口正在显示时立即隐藏并刷新候选栏；未显示时跳过重绘。
+  func hideTemporaryUndoIfNeeded() {
+    guard temporaryUndoVisible else { return }
+    temporaryUndoVisible = false
+    renderCandidateStrip()
+  }
+
+  /// 宿主切换输入框、切入隐私框或外部改写正文后，旧的清空记录不再匹配，立即作废并隐藏按钮。
+  func invalidateTemporaryUndoIfContextChanged() {
+    guard temporaryUndoVisible else { return }
+    if privacyGate.suppressed {
+      lastUndoDeletion = nil
+      hideTemporaryUndoIfNeeded()
+      return
+    }
+    guard let deletion = lastUndoDeletion, deletion.isValid else {
+      hideTemporaryUndoIfNeeded()
+      return
+    }
+    let before = textDocumentProxy.documentContextBeforeInput ?? ""
+    let after = textDocumentProxy.documentContextAfterInput ?? ""
+    let document = KeyboardHostContext.documentIdentifier(for: textDocumentProxy)
+    if !deletion.stillMatches(before: before, after: after, document: document) {
+      lastUndoDeletion = nil
+      hideTemporaryUndoIfNeeded()
+    }
+  }
+
+  func performTemporaryUndo() {
+    guard temporaryUndoVisible else { return }
+    playInputClick()
+    temporaryUndoVisible = false
+    performHistoryAction(redoing: false)
+    renderCandidateStrip()
+  }
+
   /// 逐字删掉光标前的全部文字；轮次和每轮字数由 `BackspaceClear` 限制，编辑器不配合时也会停下。
   /// 删之前记下整段正文供滑动撤销整段写回；删完再记删除后的前后文，恢复时据此判断用户有没有再编辑过。
   /// 只有「读到的整段正好等于删掉的字数」才记：编辑器不配合中途停下、或宿主的 context 被截断时，
