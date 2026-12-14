@@ -128,7 +128,8 @@ constexpr std::array<std::pair<int, const char*>, 5> check_fields{{
     {traditional_toggle, "toggle_character_set_ctrl_shift_f"},
     {fullwidth_toggle, "toggle_fullwidth_option_shift_h"}}};
 struct NavigationCheck { int id; const char* field; const wchar_t* label; };
-constexpr std::array<NavigationCheck, 6> navigation_checks{{
+constexpr std::array<NavigationCheck, 7> navigation_checks{{
+    {navigation_tab_moves_candidate, "tab_moves_candidate", input::tab_moves_candidate_title},
     {navigation_minus_equal, "minus_equal", L"- / ="},
     {navigation_comma_period, "comma_period", L", / ."},
     {navigation_brackets, "brackets", L"[ / ]"},
@@ -1578,12 +1579,18 @@ struct SettingsWindow::State {
         escape_keeps_selected_word, 324, 28);
     row_help(escape_keeps_selected_word_help, L"Esc 保留已选词",
         L"造词时按 Esc 只清除还没选的拼音、保留已选的词，再按一次 Esc 整体取消。");
-    item(L"STATIC", L"翻页方式", SS_LEFT, -1, 372, 24);
-    item(L"STATIC", L"Shift+Tab / Tab 和 PageUp / PageDown 在候选窗口显示时始终翻页。把以词定字占用的键组改为翻页，会在同一次保存中关闭以词定字。", SS_LEFT, -1, 408, 64);
-    int top = 484;
+    int top = 372;
     for (const auto& field : navigation_checks) {
       item(L"BUTTON", field.label, WS_TABSTOP | BS_AUTOCHECKBOX | BS_NOTIFY, field.id, top, 28);
       top += 40;
+      if (field.id == navigation_tab_moves_candidate) {
+        row_help(navigation_tab_moves_candidate_help, input::tab_moves_candidate_title,
+                 input::tab_moves_candidate_help);
+        item(L"STATIC", L"翻页方式", SS_LEFT, -1, top + 8, 24);
+        row_help(selection_paging_help, L"翻页方式",
+                 L"Page Up / Page Down 始终翻页。将以词定字的键组用于翻页时，会同时关闭以词定字。");
+        top += 40;
+      }
     }
     selection_height = top + 16;
   }
@@ -1593,6 +1600,13 @@ struct SettingsWindow::State {
     const auto control = row(type, text, style, id, top, height);
     items.back().surface = target;
     return control;
+  }
+
+  bool offers_traditional_variant() const {
+    if (!snapshot) return false;
+    const auto& preferences = snapshot->preferences();
+    return preferences.value("traditional_chinese_output", false) &&
+           !msime::windows::character_set::is_cantonese(preferences.value("scheme", std::string("quanpin")));
   }
 
   void output_controls() {
@@ -1606,13 +1620,25 @@ struct SettingsWindow::State {
         traditional_output, 76, 160);
     for (const auto* title : {L"简体", L"繁体"})
       SendMessageW(output, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(title));
-    item(L"STATIC", L"", SS_LEFT, output_description, 120, 62);
+    constexpr int variant_height = 78;
+    const auto variant_start = items.size();
+    item(L"STATIC", L"繁体变体", SS_LEFT, -1, 120, 24);
+    row_help(traditional_variant_help, L"繁体变体",
+        L"台湾正体只转换字形，台湾用词也转换词汇。切换简体时保留选择。");
+    const auto variant = item(WC_COMBOBOXW, L"繁体变体", WS_TABSTOP | CBS_DROPDOWNLIST | WS_VSCROLL,
+        traditional_variant, 154, 160);
+    for (const auto* title : {L"标准繁体", L"台湾正体", L"台湾用词"})
+      SendMessageW(variant, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(title));
+    for (size_t index = variant_start; index < items.size(); ++index)
+      items[index].shown = [this] { return offers_traditional_variant(); };
+    items[variant_start].block = variant_height;
+    item(L"STATIC", L"", SS_LEFT, output_description, 120 + variant_height, 62);
     item(L"BUTTON", L"中英文之间加空格", WS_TABSTOP | BS_AUTOCHECKBOX | BS_NOTIFY,
-        chinese_english_spacing, 202, 28);
-    item(L"STATIC", L"一次上屏的文字里，汉字与英文字母、数字相邻处自动加一个空格，如「用Rust写」上屏为「用 Rust 写」。两次上屏之间不加；网址、日期等快捷模式和全角输入不受影响，译文和释义上屏、常用语、剪贴板和语音结果也不加。", SS_LEFT, -1, 240, 96);
-    item(L"BUTTON", L"全角输入", WS_TABSTOP | BS_AUTOCHECKBOX | BS_NOTIFY, fullwidth_output, 356, 28);
-    item(L"STATIC", L"将英文字符和空格提交为全角形式，会话开始时生效；工具栏、键盘的更多工具或快捷键可临时切换。", SS_LEFT, -1, 394, 62);
-    output_height = 474;
+        chinese_english_spacing, 202 + variant_height, 28);
+    item(L"STATIC", L"一次上屏的文字里，汉字与英文字母、数字相邻处自动加一个空格，如「用Rust写」上屏为「用 Rust 写」。两次上屏之间不加；网址、日期等快捷模式和全角输入不受影响，译文和释义上屏、常用语、剪贴板和语音结果也不加。", SS_LEFT, -1, 240 + variant_height, 96);
+    item(L"BUTTON", L"全角输入", WS_TABSTOP | BS_AUTOCHECKBOX | BS_NOTIFY, fullwidth_output, 356 + variant_height, 28);
+    item(L"STATIC", L"将英文字符和空格提交为全角形式，会话开始时生效；工具栏、键盘的更多工具或快捷键可临时切换。", SS_LEFT, -1, 394 + variant_height, 62);
+    output_height = 474 + variant_height;
   }
 
   void punctuation_controls() {
@@ -1799,6 +1825,7 @@ struct SettingsWindow::State {
     for (const auto& field : navigation_checks) EnableWindow(GetDlgItem(body, field.id), enabled);
     for (int id : {traditional_output, chinese_english_spacing, fullwidth_output,
                    punctuation_mode, quote_style, bracket_style}) EnableWindow(GetDlgItem(body, id), enabled);
+    EnableWindow(GetDlgItem(body, traditional_variant), enabled && offers_traditional_variant());
     const bool smart = snapshot && snapshot->preferences().value("smart_punctuation", false);
     for (const auto& field : punctuation_checks)
       EnableWindow(GetDlgItem(body, field.id), enabled &&
@@ -2070,7 +2097,8 @@ struct SettingsWindow::State {
     if (navigation == preferences.end() || !navigation->is_object()) return false;
     for (const auto& field : navigation_checks) {
       const auto value = navigation->find(field.field);
-      if (value == navigation->end() && std::string_view(field.field) == "mouse_wheel") continue;
+      if (value == navigation->end() &&
+          (field.id == navigation_mouse_wheel || field.id == navigation_tab_moves_candidate)) continue;
       if (value == navigation->end() || !value->is_boolean()) return false;
     }
     const auto word = preferences.find("word_character");
@@ -2152,9 +2180,12 @@ struct SettingsWindow::State {
     const bool traditional = cantonese
                                  ? !preferences.value("cantonese_simplified_output", false)
                                  : preferences.value("traditional_chinese_output", false);
+    const auto variant = preferences.value("traditional_chinese_variant", std::string("s2t"));
+    const int variant_choice = variant == "s2tw" ? 1 : variant == "s2twp" ? 2 : 0;
     SendMessageW(GetDlgItem(body, traditional_output), CB_SETCURSEL, traditional ? 1 : 0, 0);
+    SendMessageW(GetDlgItem(body, traditional_variant), CB_SETCURSEL, variant_choice, 0);
     const auto description = input::chinese_output_description(traditional,
-        wide_id(scheme));
+        wide_id(scheme), wide_id(variant));
     SetWindowTextW(GetDlgItem(body, output_description), description.c_str());
     SendMessageW(GetDlgItem(body, chinese_english_spacing), BM_SETCHECK,
         preferences.value("chinese_english_spacing", false) ? BST_CHECKED : BST_UNCHECKED, 0);
@@ -2257,14 +2288,16 @@ struct SettingsWindow::State {
       const auto value = parent->find(field);
       return value != parent->end() && value->is_boolean() && value->get<bool>();
     };
+    const bool tab_moves_candidate = enabled("navigation", "tab_moves_candidate");
     std::wstring text = L"选择候选\tSpace 或 1–9\r\n\r\n向前 / 向后翻页\r\n";
     for (const auto& keys : input::paging_keys) {
       std::string key;
       for (const wchar_t letter : keys.id) key.push_back(static_cast<char>(letter));
-      if (input::paging_keys_on(keys, enabled("navigation", key)))
+      if (input::paging_keys_on(keys, enabled("navigation", key), tab_moves_candidate))
         text += L"    " + std::wstring(keys.chord) + L"\r\n";
     }
     if (enabled("navigation", "mouse_wheel")) text += L"\r\n候选窗口翻页\t鼠标滚轮\r\n";
+    if (tab_moves_candidate) text += L"\r\n移动候选项\tShift+Tab / Tab\r\n";
     if (enabled("navigation", "arrows")) text += L"\r\n移动候选项\t↑ / ↓\r\n";
     if (enabled("navigation", "left_right")) text += L"\r\n移动候选项（输入串两端）\t← / →\r\n";
     if (enabled("word_character", "enabled")) {
@@ -3123,6 +3156,11 @@ struct SettingsWindow::State {
         job.changes.push_back({{"cantonese_simplified_output"}, selected == 0});
       else
         job.changes.push_back({{"traditional_chinese_output"}, selected == 1});
+    } else if (id == traditional_variant && HIWORD(command) == CBN_SELCHANGE) {
+      const auto selected = SendMessageW(GetDlgItem(body, id), CB_GETCURSEL, 0, 0);
+      if (selected < 0 || selected > 2) return;
+      job.changes.push_back({{"traditional_chinese_variant"},
+                             selected == 1 ? "s2tw" : selected == 2 ? "s2twp" : "s2t"});
     } else if (id == mixed_first_page_count && HIWORD(command) == CBN_SELCHANGE) {
       const auto selected = SendMessageW(GetDlgItem(body, id), CB_GETCURSEL, 0, 0);
       if (selected < 0 || selected > 2) return;

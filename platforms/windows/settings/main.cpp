@@ -14683,7 +14683,10 @@ private:
              L"造词时按 Esc 只清除还没选的拼音、保留已选的词，再按一次 Esc 整体取消。",
              L"escape_keeps_selected_word", false);
 
-    // Tab 和 PageUp/PageDown 两组固定开启，不再列出（NavigationPolicy.h 的 preference_navigation，HostCapabilities.tab_page_paging_switches）：关掉只会让它们在组字时被吃掉，并不交还应用。
+    bool_row(word, 0xE765, ism::tab_moves_candidate_title,
+             ism::tab_moves_candidate_help, L"navigation.tab_moves_candidate", false);
+
+    // PageUp/PageDown 始终翻页，Tab 的动作由上面的开关选择。
     const std::array<std::pair<const wchar_t *, const wchar_t *>, 6> paging_keys{{
         {L"minus_equal", L"- / ="},
         {L"comma_period", L", / ."},
@@ -14710,8 +14713,7 @@ private:
              }, word_group);
            }});
     }
-    add_row(word, 0xE8AB, L"翻页方式",
-            L"Shift+Tab / Tab 和 PageUp / PageDown 在候选窗口显示时始终翻页", nullptr,
+    add_row(word, 0xE8AB, L"翻页方式", L"", nullptr,
             checks_panel(std::move(paging_checks), 190));
   }
 
@@ -15405,15 +15407,16 @@ private:
 
     if (in_tab(tab, L"output")) {
       auto output = add_group(page, L"输出");
-      // 「中文输出」与共享页 TraditionalChineseOutputSection 一样是简体 / 繁体两段；粤拼的存储值是简体开关，其他方案仍是繁体开关。
+      // 「中文输出」主行保持简体 / 繁体两段；选繁体时再显示共享偏好里的变体行。
       const auto scheme = document_.String(L"scheme", MSIME_EDITION_DEFAULT_SCHEME_W);
       const bool cantonese = scheme == L"cantonese";
       const bool traditional = cantonese
                                    ? !document_.Boolean(L"cantonese_simplified_output", false)
                                    : document_.Boolean(L"traditional_chinese_output", false);
+      const auto stored_variant = document_.String(L"traditional_chinese_variant", L"s2t");
+      const auto variant = stored_variant == L"s2tw" || stored_variant == L"s2twp" ? stored_variant : L"s2t";
       add_row(output, 0xE8C1, L"中文输出",
-              ism::chinese_output_description(
-                  traditional, scheme),
+              ism::chinese_output_description(traditional, scheme, variant),
               segmented_control(L"中文输出", {{L"simplified", L"简体"}, {L"s2t", L"繁体"}},
                                 traditional ? L"s2t" : L"simplified",
                                 [this, cantonese](std::wstring const &value) {
@@ -15424,6 +15427,19 @@ private:
                                       doc.SetBoolean(L"traditional_chinese_output", value == L"s2t");
                                   }, true);
                                 }));
+      if (traditional && !cantonese) {
+        add_row(output, 0xE8C1, L"繁体变体",
+                L"选择标准繁体、台湾正体或台湾惯用词；切换简体时保留此选择",
+                segmented_control(L"繁体变体",
+                                  {{L"s2t", L"标准繁体"}, {L"s2tw", L"台湾正体"},
+                                   {L"s2twp", L"台湾用词"}},
+                                  variant,
+                                  [this](std::wstring const &value) {
+                                    change([&](PreferencesDocument &doc) {
+                                      doc.SetString(L"traditional_chinese_variant", value);
+                                    }, true);
+                                  }));
+      }
       bool_row(output, 0xE8D2, L"中英文之间加空格",
                L"一次上屏的文字里，汉字与英文字母、数字相邻处自动加一个空格，如「用Rust写」上屏为「用 Rust 写」。两次上屏之间不加；网址、日期等快捷模式和全角输入不受影响，译文和释义上屏、常用语、剪贴板和语音结果也不加",
                L"chinese_english_spacing", false);
@@ -16514,15 +16530,16 @@ private:
             toggle_hotkey_recorder({L"add_selected_word", L"选中文字造词", L"add-selected-word-recorder", false}));
   }
 
-  // 「按键速查」组（共享页 CandidateShortcutReference 加 PanelShortcutRow）：候选窗口显示时各键做什么，只读。翻页的几组按现在生效的列出（Tab 和 PageUp / PageDown 固定算开），只有一组时和其他行一样放在行尾，多组时排到标题下方；鼠标滚轮、上下键、左右键和以词定字只在开着时列出。Windows 没有「数字键选词」开关，数字键总能选词。
+  // 按当前设置列出候选窗口中的键位。翻页有多组键时，键帽放在标题下方。
   void build_shortcut_reference(StackPanel const &page) {
     auto group = add_group(page, L"按键速查");
     add_row(group, 0xE765, L"选择候选", L"", key_cap(L"Space 或 1–9"));
+    const bool tab_moves_candidate = document_.Boolean(L"navigation.tab_moves_candidate", false);
     std::vector<std::wstring> paging;
     for (auto const &keys : ism::paging_keys) {
       const bool stored = document_.Boolean(L"navigation." + std::wstring(keys.id),
                                             keys.id != L"brackets");
-      if (ism::paging_keys_on(keys, stored))
+      if (ism::paging_keys_on(keys, stored, tab_moves_candidate))
         paging.emplace_back(keys.chord);
     }
     if (paging.size() == 1) {
@@ -16540,6 +16557,8 @@ private:
     }
     if (document_.Boolean(L"navigation.mouse_wheel", false))
       add_row(group, 0xE765, L"候选窗口翻页", L"", key_cap(L"鼠标滚轮"));
+    if (tab_moves_candidate)
+      add_row(group, 0xE765, L"移动候选项", L"", key_cap(L"Shift+Tab / Tab"));
     if (document_.Boolean(L"navigation.arrows", true))
       add_row(group, 0xE765, L"移动候选项", L"", key_cap(L"↑ / ↓"));
     // 打开左右键移动候选时，左右键先编辑输入串，光标到了这一端才移高亮。
@@ -27696,7 +27715,7 @@ private:
     std::vector<std::pair<std::wstring, std::wstring>> rows;
   };
 
-  // 帮助视图的内容，照 macOS「帮助」子页（`help-settings-page.tsx` 的 `macosHelpCards`）的三张卡片和问法写 Windows 自己的：按键用 Windows 的（Win+Space、Ctrl+Shift+Space、Alt+Shift+H），设置的位置写本窗口的页名，系统路径是 Windows 设置的「语言和区域」。「候选词释义」一张对应 GlossColumnPolicy.h 的释义列快捷键：macOS 的 Option / Control 加数字在 Windows 上是 Alt / Ctrl 加数字，Tab / Shift+Tab 在高亮候选有释义时换列、没有释义时照常翻页。默认方案取本版本的 `MSIME_EDITION_DEFAULT_SCHEME_W`（五笔、日语、越南语、藏文各版不是全拼）。翻页的默认键组取共享偏好的默认值（`NavigationPreferences::default`）。
+  // 帮助视图的内容，照 macOS「帮助」子页（`help-settings-page.tsx` 的 `macosHelpCards`）的三张卡片和问法写 Windows 自己的：按键用 Windows 的（Win+Space、Ctrl+Shift+Space、Alt+Shift+H），设置的位置写本窗口的页名，系统路径是 Windows 设置的「语言和区域」。「候选词释义」一张对应 GlossColumnPolicy.h 的释义列快捷键：macOS 的 Option / Control 加数字在 Windows 上是 Alt / Ctrl 加数字，默认情况下，Tab / Shift+Tab 在高亮候选有释义时换列、没有释义时翻页。默认方案取本版本的 `MSIME_EDITION_DEFAULT_SCHEME_W`（五笔、日语、越南语、藏文各版不是全拼）。翻页的默认键组取共享偏好的默认值（`NavigationPreferences::default`）。
   static std::vector<HelpCard> const &help_cards() {
     static const std::vector<HelpCard> cards{
         {L"开始输入",
@@ -27705,14 +27724,14 @@ private:
                                  MSIME_EDITION_DEFAULT_SCHEME_W)) +
                              L"输入法。"},
           {L"Shift", L"在中文和英文之间切换。切换时光标附近会短暂显示「中」或「英」，可以在「输入 › 中英文」里关掉。"},
-          {L"数字键 1–9", L"选中候选窗口里对应位置的词，空格上屏第一个。"},
-          {L"翻页", L"默认是减号和等号（- / =）以及逗号和句号（, / .），PageUp / PageDown 在候选窗口显示时也能翻页，Tab / Shift+Tab 在高亮的候选没有释义时也能翻页。在「输入 › 选词与翻页」的翻页方式里可以换成方括号（[ / ]）。"},
+          {L"数字键 1–9", L"选中候选窗口里对应位置的词，空格上屏高亮项。"},
+          {L"翻页", L"默认是减号和等号（- / =）以及逗号和句号（, / .），PageUp / PageDown 在候选窗口显示时也能翻页，默认情况下，高亮的候选没有释义时，Tab / Shift+Tab 也能翻页。在「输入 › 选词与翻页」的翻页方式里可以换成方括号（[ / ]）。"},
           {L"Ctrl+Shift+Space", L"切换全角与半角。中文模式下也可以按 Alt+Shift+H，在「快捷键」页可以关掉它。"}}},
         {L"候选词释义",
          {{L"离线优先", L"常见词直接用本机的离线词库，不联网、没有延迟。选了在线服务后，生僻字和多字词的释义可能要等半秒左右才出现。"},
           {L"在线释义", L"默认不联网。只有在「标点与翻译」页的「翻译服务」标签里选了腾讯云、小牛翻译、自定义服务或「水杉账号」后，才会把当前页的中文候选词发给所选服务；选「水杉账号」会发到 api.msime.app，没有登录时用本机的匿名账号。"},
           {L"两种语言", L"可以同时显示两种语言的释义，在标点与翻译页「候选词翻译」的「更多选项」里选第二种语言。"},
-          {L"Tab", L"在候选词和它的释义之间切换要上屏的那一列，Shift+Tab 反向。切到哪一列，那一列就会加下划线，数字键和空格上屏的都是它。高亮的候选没有释义时，Tab 照常翻页。"},
+          {L"Tab", L"在候选词和它的释义之间切换要上屏的那一列，Shift+Tab 反向。切到哪一列，那一列就会加下划线，数字键和空格上屏的都是它。开启「Tab 移动候选」后，Tab 和 Shift+Tab 移动候选高亮。"},
           {L"Alt / Ctrl + 数字", L"不切换，直接上屏那一格的释义：Alt 是目标语言，Ctrl 是第二种语言。"}}},
         {L"遇到问题",
          {{L"输入法列表里没有", L"到 Windows「设置 › 时间和语言 › 语言和区域」，在这门语言的「语言选项」里添加水杉输入法；没添加时本窗口顶上也会提示「去添加」。刚安装或刚更新过时，可能需要切到别的输入法再切回来。"},
