@@ -303,13 +303,13 @@ public final class TypingPage extends ReloadingDetailPage {
                 languages.nav("九键双拼方案与自定义", null, NineKeyShuangpinKeypad.profileTitle(table),
                     () -> SettingsNavigator.open(context, PageId.NINE_KEY_SHUANGPIN, null));
             }
-            if (language == Language.SHUANGPIN && ShuangpinLayoutEntryPolicy.available(shown)) {
+            if (language == Language.SHUANGPIN && ShuangpinLayoutEntryPolicy.available(applied)) {
                 String layout = InputViewValuePolicy.textOr(preferences, "touch_shuangpin_layout", "twenty_six_key");
                 Bundle keyboardArgs = new Bundle();
                 keyboardArgs.putString(HostDeepLink.ARG_ROW, "中文键盘");
                 languages.nav("双拼键盘布局", null, ShuangpinLayoutEntryPolicy.label(layout),
                     () -> SettingsNavigator.open(context, PageId.KEYBOARD_OPTIONS, keyboardArgs))
-                    .help("选择普通双拼方案后，在这里选择 26、14 或 18 键");
+                    .help("选择普通双拼方案后，前往「键盘 → 中文键盘」选择 26、14 或 18 键");
             }
             if (language == Language.JAPANESE && offered.contains(KeyboardScheme.JAPANESE_NINE_KEY)) {
                 InputFeatureToggle toggle = InputFeatureToggle.JAPANESE_TOGGLE_INPUT;
