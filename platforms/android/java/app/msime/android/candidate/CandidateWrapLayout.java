@@ -1,6 +1,7 @@
 package app.msime.android;
 
 import android.content.Context;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 
@@ -11,12 +12,58 @@ public final class CandidateWrapLayout extends ViewGroup {
     /** 上一次测量算出的各子视图左上角，onLayout 照此摆放；GONE 的子视图不占位置。 */
     private int[] lefts = new int[0];
     private int[] tops = new int[0];
+    private float touchOffsetX;
+    private float touchOffsetY;
 
     public CandidateWrapLayout(Context context, int spacing, int minimumColumn) {
         super(context);
         if (spacing < 0 || minimumColumn <= 0) throw new IllegalArgumentException("Invalid candidate spacing");
         this.spacing = spacing;
         this.minimumColumn = minimumColumn;
+    }
+
+    @Override public boolean dispatchTouchEvent(MotionEvent event) {
+        int action = event.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN) findTouchOffset(event.getX(), event.getY());
+        if (event.getPointerCount() > 1) touchOffsetX = touchOffsetY = 0;
+        if (touchOffsetX == 0 && touchOffsetY == 0) return super.dispatchTouchEvent(event);
+        MotionEvent shifted = MotionEvent.obtain(event);
+        try {
+            shifted.offsetLocation(touchOffsetX, touchOffsetY);
+            return super.dispatchTouchEvent(shifted);
+        } finally {
+            shifted.recycle();
+            if (action == MotionEvent.ACTION_CANCEL || action == MotionEvent.ACTION_UP) {
+                touchOffsetX = touchOffsetY = 0;
+            }
+        }
+    }
+
+    /** 每格接住离边缘半个间隙内的触点。沿用原按钮分发，让滚动父层仍能取消手势。 */
+    private void findTouchOffset(float x, float y) {
+        touchOffsetX = touchOffsetY = 0;
+        if (x < getPaddingLeft() || x >= getWidth() - getPaddingRight()
+                || y < getPaddingTop() || y >= getHeight() - getPaddingBottom()) return;
+        float halfGap = spacing / 2f;
+        float nearest = Float.POSITIVE_INFINITY;
+        for (int index = 0; index < getChildCount(); index++) {
+            View child = getChildAt(index);
+            if (!(child instanceof ContactCandidateButton) || !child.isClickable() || !child.isEnabled()
+                    || child.getVisibility() != VISIBLE || child.getWidth() <= 0 || child.getHeight() <= 0) continue;
+            float dx = distance(x, child.getLeft(), child.getRight());
+            float dy = distance(y, child.getTop(), child.getBottom());
+            if (dx > halfGap || dy > halfGap) continue;
+            float squared = dx * dx + dy * dy;
+            if (squared > nearest) continue;
+            nearest = squared;
+            touchOffsetX = CandidateHitArea.edgeOffset(x, child.getLeft(), child.getRight());
+            touchOffsetY = CandidateHitArea.edgeOffset(y, child.getTop(), child.getBottom());
+            if (touchOffsetX == 0 && touchOffsetY == 0) return;
+        }
+    }
+
+    private static float distance(float point, int start, int end) {
+        return Math.max(0f, Math.max(start - point, point - end));
     }
 
     @Override protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
