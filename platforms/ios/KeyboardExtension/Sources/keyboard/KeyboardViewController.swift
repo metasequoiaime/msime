@@ -444,6 +444,8 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
   var backspaceSwipe: BackspaceSwipeDeletion?
   /// 按住 ⌫ 上滑清空的进度（`BackspaceClearSwipe`）；没有在上滑时为 nil。手势在 `KeyboardViewController+BackspaceSwipe.swift`。
   var backspaceClear: BackspaceClearSwipe?
+  /// 空格弧形上滑的两层五格扇形菜单；手势在 `KeyboardViewController+SpaceArcFan.swift`，几何与绘制在 `SpaceArcFanMenu.swift`。
+  let spaceArcFan = SpaceArcFanMenuController()
   /// 键盘自己记下的最近一次批量删除，供滑动撤销整段写回。单个 ⌫ 点按不记，交给宿主撤销栈。
   private var lastUndoDeletion: KeyboardUndoDeletion?
   /// 最近一次快照的组码和光标，横滑删组码时从这里取原码。
@@ -1599,6 +1601,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     personalDictionaryTimer = nil
     idleMaintenance.cancel()
     closeKeyboardPicker()
+    spaceArcFan.finish()
     // 键盘收起时还开着键盘调整就按确认保存：调到满意直接收起是最自然的结束方式，与 Android 收起即保存一致。
     closeKeyboardAdjust()
     endKeyboardCursorSwipe()
@@ -4666,6 +4669,13 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
       refreshEnglishSuggestions()
       return
     }
+    // 123 层和 #+= 层上的中文引号、括号键是字面插入的，选中文字时同样包住选区；
+    // ASCII 键（如字母角标 " (、#+= 层 [ {）只在中文标点生效、不在本地模式、非韩/越/藏方案且未设保留英文时按中文/日文映射包住。
+    let allowAscii = SelectionWrapPolicy.allowsAsciiKey(
+      text, localMode: isInLocalMode, asciiPunctuationScheme: inputScheme.writesAsciiPunctuation,
+      chinesePunctuation: symbolLayerEngineWritesChinesePunctuation,
+      japanese: inputScheme.isJapanese, preserveEnglish: currentPreserveEnglishPunctuation)
+    if wrapSelectionInPair(text, japanese: inputScheme.isJapanese, allowAsciiKeys: allowAscii) { return }
     render(session.finishComposition())
     insertDirectText(text)
   }
@@ -4734,8 +4744,17 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
   private func installBottomKeySwipe(_ button: UIButton, as key: BottomKeySwipeKey) {
     guard let button = button as? KeyboardKeyButton else { return }
     button.cornerHintRequiresVerticalDominance = true
-    button.swipeActions = { [weak self] direction in
-      self?.bottomKeySwipeAction(for: key, direction: direction)
+    if key == .space {
+      // 空格上滑让给扇形菜单（原来上滑的「候选译文」是菜单里的一格）；下滑仍按设置走。
+      // 「手势」里关掉扇形菜单后，上滑回到这张表里的配置（出厂是上屏候选译文）。
+      button.swipeActions = { [weak self] direction in
+        guard direction == .down || !SpaceArcFanPreference.isEnabled else { return nil }
+        return self?.bottomKeySwipeAction(for: key, direction: direction)
+      }
+    } else {
+      button.swipeActions = { [weak self] direction in
+        self?.bottomKeySwipeAction(for: key, direction: direction)
+      }
     }
     button.onSwipeAction = { [weak self] action, direction in
       self?.performBottomSwipeAction(action, key: key, direction: direction)
@@ -4758,8 +4777,9 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
   }
 
   /// 与具体按键无关的滑动动作：粘贴、复制、切键盘、切模式、打开面板，以及上屏候选译文。
-  /// 都先结束组字再动正文。
-  private func performSwipeAction(_ action: LetterSwipeAction) {
+  /// 都先结束组字再动正文。扇形菜单的十格也走这里（`KeyboardViewController+SpaceArcFan.swift`），
+  /// 所以两处可选的动作和落地行为永远只有这一份。
+  func performSwipeAction(_ action: LetterSwipeAction) {
     switch action {
     case .none, .symbol, .text:
       return
@@ -4830,6 +4850,17 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
       toggleReplyKeyboard()
     case .voiceInput:
       startVoiceFromSpace(held: false)
+    // 工具栏那几个按钮的动作：滑动一下等于点它们，省去先抬手再点。
+    case .functionPanel:
+      showMorePicker()
+    case .appSettings:
+      openApp(KeyboardAppLauncher.homeURL)
+    case .skin:
+      showSkinPicker()
+    case .schemePicker:
+      showSchemePicker()
+    case .dismissKeyboard:
+      dismissOrReturnToKeys()
     }
   }
 
@@ -5709,9 +5740,10 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     hold.cancelsTouchesInView = true
     hold.delegate = self
     space.addGestureRecognizer(hold)
-    // 上滑、下滑（`BottomKeySwipePreference`）：默认上滑上屏候选译文，下滑不接。
-    // 空格自己的拖动只在横向占优时开始（`gestureRecognizerShouldBegin`），所以竖直滑动仍归按键判定。
+    // 上滑改为弹出扇形菜单（`KeyboardViewController+SpaceArcFan.swift`），原来上滑的候选译文挪进菜单第一格；
+    // 下滑仍走 `BottomKeySwipePreference`。空格自己的拖动只在横向占优时开始，向上弧滑由扇形 pan 接管。
     installBottomKeySwipe(space, as: .space)
+    installSpaceArcFan(on: space)
     return space
   }
 
@@ -6107,6 +6139,12 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
          let punctuation = Self.lockedEnglishPunctuationInput(
            for: symbol, enumerationCommaBackslash: currentEnumerationCommaBackslash,
            enumerationCommaSlash: currentEnumerationCommaSlash) {
+        // 锁定的中文标点同样包住选区：这时标点键出的是中文标点，与中文模式下的那一下没有区别；保留英文的键仍按原路写出 ASCII。
+        if !currentPreserveEnglishPunctuation.contains(punctuation),
+           wrapSelectionInPair(punctuation) {
+          refreshEnglishSuggestions()
+          return
+        }
         let preceding = KeyboardPunctuationContext.precedingScalar(textDocumentProxy.documentContextBeforeInput)
         let snapshot = session.handlePunctuationWithContext(punctuation, preceding: preceding)
         if snapshot.isHandled {
@@ -6122,13 +6160,15 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
 
     // Zhuyin spells with the digit row and with , . / ; -, so the symbol panel cannot hand its keys to the Engine: they would type ㄅ or ㄝ or pick a list row. The panel commits the conversion and types the mark itself, as the key draws it: the Chinese face for an ASCII mark that has one while Chinese punctuation is on, the ASCII mark otherwise.
     if typesZhuyin {
-      render(session.finishComposition())
-      insertDirectText(Self.zhuyinSymbolText(
+      let text = Self.zhuyinSymbolText(
         symbol, chinesePunctuation: zhuyinWritesChinesePunctuation,
         cornerQuotes: currentCornerQuotes, hollowBrackets: currentHollowBrackets,
         enumerationCommaBackslash: currentEnumerationCommaBackslash,
         enumerationCommaSlash: currentEnumerationCommaSlash,
-        preserveEnglish: currentPreserveEnglishPunctuation))
+        preserveEnglish: currentPreserveEnglishPunctuation)
+      if wrapSelectionInPair(text, allowAsciiKeys: false) { return }
+      render(session.finishComposition())
+      insertDirectText(text)
       return
     }
 
@@ -6200,6 +6240,12 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
       insertDirectText(symbol)
       return
     }
+    // 选中文字后按成对标点键：用这一对把选中的文字包住。只在当前路由真的写出中文/日文标点时包住（不在本地模式、非韩/越/藏 ASCII 方案、中文标点开启，且中文模式下该键未设为保留英文）。
+    if SelectionWrapPolicy.allowsAsciiKey(
+         punctuation, localMode: isInLocalMode, asciiPunctuationScheme: inputScheme.writesAsciiPunctuation,
+         chinesePunctuation: symbolLayerEngineWritesChinesePunctuation,
+         japanese: inputScheme.isJapanese, preserveEnglish: currentPreserveEnglishPunctuation),
+       wrapSelectionInPair(punctuation, japanese: inputScheme.isJapanese) { return }
     let editor = smartPunctuationEditor
     // Pressing the same mark again right after it landed as ASCII means the user wanted the
     // Chinese one after all. The shared layer decides; it declines unless the document still
@@ -6257,6 +6303,30 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     textDocumentProxy.adjustTextPosition(byCharacterOffset: -1)
     noteOwnEdit()
     pairedPunctuation.push(closing: completion.closing, editor: editor)
+  }
+
+  /// 选中文字后输入成对标点：用这一对把选中的文字包住，返回 true 表示已经上屏、调用方不要再写这个标点。
+  ///
+  /// 整段 `前半个 + 选区 + 后半个` 一次写进文档：编辑器把这次插入当作替换选区，光标落在后半个之后，撤销也只需一步。
+  /// 组字中不做——按标点键是结束组字，这时读到的选区不可靠；选区为空时也不做，那是普通的一个标点。
+  /// 不经过 Engine：引擎一次只写一个标点，也不认识「包住选区」这件事；前后两半都写完了，引号交替相当于原地两次、
+  /// 书名号嵌套也回到原处，不需要替引擎补一次，下一个键仍按原来那一下该出的字出。
+  /// 引号与括号各由一个开关管（`SelectionWrapPolicy`），关着的那一类在这里就以 false 返回、按原来的路上屏。
+  /// 不是 private：键盘行为测试直接驱动它。
+  @discardableResult
+  func wrapSelectionInPair(_ input: String, japanese: Bool = false, allowAsciiKeys: Bool = true) -> Bool {
+    guard !hasComposition,
+          let selection = textDocumentProxy.selectedText, !selection.isEmpty,
+          let wrapped = SelectionWrapPolicy.wrapped(selection, input: input,
+                                                    cornerQuotes: currentCornerQuotes,
+                                                    hollowBrackets: currentHollowBrackets,
+                                                    japanese: japanese,
+                                                    allowAsciiKeys: allowAsciiKeys,
+                                                    preferences: session.sharedPreferences)
+    else { return false }
+    clearSmartPunctuationArming()
+    insertOwnText(wrapped, countsAsTyping: false)
+    return true
   }
 
   /// Milliseconds on the host's own clock, for the two-second repeat window.
@@ -9338,6 +9408,9 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     if gestureRecognizer.name == "spaceVoiceHold" {
       return (spaceVoiceArmed || (!spaceVoiceEnabled && (handwriting.isHidden || !handwriting.hasInk))) && !cursorMovement.isActive
     }
+    if gestureRecognizer.name == Self.spaceArcFanPanName, let pan = gestureRecognizer as? UIPanGestureRecognizer {
+      return spaceArcFanClaims(pan.velocity(in: view))
+    }
     if gestureRecognizer.name == "layoutToggleSymbolsHold" { return !showsSymbols }
     if gestureRecognizer.name == "backspaceSwipe", let pan = gestureRecognizer as? UIPanGestureRecognizer {
       let velocity = pan.velocity(in: view)
@@ -9355,7 +9428,8 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     if gestureRecognizer.name == "nineKeyDigitHold" { return !showsSymbols }
     guard gestureRecognizer.name == "spaceCursorPan", let pan = gestureRecognizer as? UIPanGestureRecognizer else { return true }
     let velocity = pan.velocity(in: view)
-    return !cursorMovement.isActive && abs(velocity.x) > abs(velocity.y)
+    // 向上带弧度的滑动让给扇形菜单，纯横滑仍然是移光标。
+    return !cursorMovement.isActive && abs(velocity.x) > abs(velocity.y) && !spaceArcFanClaims(velocity)
   }
 
   /// 候选栏的下滑展开与候选列表的横向滚动是同一次手势里的两件事：往左右拖照常滚，往下拖过阈值就展开。两者并行识别，滚动不被那个手势拦住。
@@ -11966,11 +12040,14 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
       $0.isEmpty ? nil : KeyboardSymbolPanelView.Catalog.engine(resources: $0, plugins: plugins)
     }
     let panel = KeyboardSymbolPanelView(catalog: catalog, recents: KeyboardSymbolRecents.stored, onInsert: { [weak self] symbol in
-      self?.countKeyPress(TypingKeyID.character(symbol))
-      self?.playInputClick()
-      self?.insertOwnText(symbol, source: .local)
+      guard let self else { return }
+      self.countKeyPress(TypingKeyID.character(symbol))
+      self.playInputClick()
+      // 面板上的中文引号、括号是字面插入的；选中文字时用这一对把选中的文字包住，仍然记进最近使用、照常回到字母键盘。
+      // 只认字面中文前标点（allowAsciiKeys: false），免得在「英文」分页或英文模式下点 ASCII 引号/括号被包成中文标点。
+      if !self.wrapSelectionInPair(symbol, allowAsciiKeys: false) { self.insertOwnText(symbol, source: .local) }
       KeyboardSymbolRecents.record(symbol)
-      self?.returnToLettersAfterSymbol(face: symbol)
+      self.returnToLettersAfterSymbol(face: symbol)
     }, onDelete: { [weak self] in
       self?.countKeyPress(TypingKeyID.backspace)
       self?.deleteOwnBackward()
@@ -12356,6 +12433,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
   /// iPad 旋转时 size class 不变，trait 观察器不会被叫到；转完再核对一次分离式键盘（viewDidLayoutSubviews 通常已经处理过）。
   override func viewWillTransition(to size: CGSize, with coordinator: UIViewControllerTransitionCoordinator) {
     super.viewWillTransition(to: size, with: coordinator)
+    spaceArcFan.finish()
     coordinator.animate(alongsideTransition: nil) { [weak self] _ in
       guard let self else { return }
       updateSplitKeyboardIfNeeded()

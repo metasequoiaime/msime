@@ -982,8 +982,14 @@ int main(int argc, char **argv) {
               require(state.quiesce_dictionaries() == 0,
                       "New connection reacquired a dictionary session");
               state.publish_preferences(latest_snapshot);
+              // 即使没有收到恢复请求，到期仍给原连接重建会话。
+              state.resume_expired_dictionary_maintenance(
+                  std::chrono::steady_clock::now() + std::chrono::seconds(30));
+              require(!state.quiesced(), "Dictionary maintenance did not expire");
+              require(state.quiesce_dictionaries() == 2,
+                      "Maintenance expiry did not rebuild the sessions");
               require(state.resume_dictionaries() == 2,
-                      "Maintenance did not rebuild the session");
+                      "Explicit resume did not rebuild the sessions");
               require(state.resume_dictionaries() == 0,
                       "Repeated resume rebuilt existing sessions");
             });

@@ -20,6 +20,7 @@ export interface SystemInfoSource {
     | "desktop_session"
     | "input_method_framework"
     | "device_model"
+    | "os_name"
   > & { edition?: { display_name?: string } };
   /** 当前输入方案的显示名，例如「全拼」。 */
   scheme?: string;
@@ -43,7 +44,8 @@ export function systemInfoEntries({
   const notes = [host?.edition?.display_name, releaseDate && `${releaseDate} 发布`].filter(
     (note): note is string => !!note,
   );
-  const os = host ? platformOsName(host.platform) : undefined;
+  // 宿主自报的系统显示名优先（OpenHarmony 系设备报 OpenHarmony），否则按平台名（鸿蒙即 HarmonyOS）。
+  const os = host ? (host.os_name ?? platformOsName(host.platform)) : undefined;
   const fields: [string, string | undefined][] = [
     [
       "应用版本",

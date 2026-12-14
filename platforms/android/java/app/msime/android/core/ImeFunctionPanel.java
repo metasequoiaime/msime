@@ -256,8 +256,7 @@ final class ImeFunctionPanel {
                     s.imePanels.showClipboardHistory();
                     s.render();
                 }, null),
-                FunctionPanelView.State.NONE, CloudClipboardPanelPolicy.panelAvailable(
-                    s.clipboardHistoryEnabled, s.imePanels.cloudClipboardAllowed()));
+                FunctionPanelView.State.NONE, s.imePanels.clipboardEntryAvailable());
             case TEXT_EDIT -> add(entries, states, enabled,
                 icon(item, KeyboardIconPaths.Icon.TEXT_EDIT, () -> {
                     s.closeMoreTools();
