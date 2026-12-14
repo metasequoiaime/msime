@@ -5,6 +5,7 @@ mod bilingual_glide_quality;
 mod fuzzy_heaviest;
 mod helpcode_demotion;
 mod invalid_pinyin;
+mod quick_phrase_positions;
 mod sentence_excluded;
 mod shuangpin_mixed_initials;
 

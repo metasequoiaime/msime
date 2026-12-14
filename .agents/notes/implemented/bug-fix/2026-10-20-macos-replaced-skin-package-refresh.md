@@ -51,6 +51,8 @@ Status: implemented
 - 发布端给 `skins` 的文件身份加上 inode，并优先取纳秒修改时间。缺少纳秒字段时仍以 inode 识别原子替换。该目录由设置应用单向发布，导入方复制出的新 inode 不会回发。清单指明有目录但共享副本暂时读不到时先保留本机皮肤，待下次导入。清单标明删除时正常清除本机镜像。
 - 除扩展启动和获得焦点外，2in1 在现有的 500 毫秒清单轮询中同时检查 `skins` 指纹。组字或本地输入模式先等空闲。没有新清单时不遍历目录，导入完成后再检查选中皮肤的身份。
 
+鸿蒙设置页的「导入皮肤」在原生选择器打开时还没有安装文件。设置桥在选择器和安装完成后回报本地目录是否变化，只有实际安装的结果才触发强制扫描。若前台切换已经触发扫描，则把导入结果合并为一次随后进行的强制扫描。清单字段一样也更新预览图片代次，取消或已处理的失败保留当前卡片。共享沙箱不可用时仍可看新导入的设置页预览，原生提示继续明确键盘尚未同步。
+
 - `applyAppearance` 开头取两个槽位（`custom_theme.candidate_skin` 与 `candidate_skin_dark`）选中的包目录和 `skin.toml` 的身份；读任何图片之前，再一次性取这次要画的图的身份：装饰图、背景图、canvas 包在当前明暗下的面板与挂件（`CandidateCanvasPolicy.resourcePaths`，加载和检查共用这一份清单，暂时缺失的路径也记），以及工具栏包 `[toolbar_image]` 的各张状态图（`ToolbarImagePolicy.paths`，路径取自同一份包目录清单）。只在 2in1 上取，触屏键盘不画它们。读取之后不再重取，读的过程中图片被改写时，记下的仍是读之前的身份，下一次检查会发现。路径规则和拼身份的逻辑在 `keyboard/candidate/CandidateSkinPackageIdentity.ts`，键盘侧用 `fs.statSync` 取 `ino`、`mtimeNs`（没有时用秒级 `mtime`）和 `size`；鸿蒙的 `fs.Stat` 没有设备号。
 - `KeyboardSession.reloadReplacedSkinPackages()` 重新取这两份身份，变了就用当前的 `preparedPreferences` 再跑一次 `applyAppearance` 并 `refreshToolbar()`，返回 true 时通知视图重画。该检查在 `attach` 及电脑键盘正在显示时成功导入皮肤后运行，不重建引擎会话。修订号变了的情况由 `restartIdleSession` 里的 `start` 重新应用并记下新身份，这一步随后比较相同，不会重复读包。
 
@@ -76,6 +78,7 @@ Status: implemented
 - `platforms/harmony/tests/candidate-skin-package-identity.test.ts`（`platforms/harmony/tests/run.sh` 里随其他测试一起跑）：在临时目录里按安装的暂存加 rename 替换包、按镜像的方式换掉整棵 `skins`、原地改写装饰图、原地改写 `skin.toml`、删掉再装回，每次身份都要变，什么都没变时不变；两个槽位同一款只 stat 一次，不像包名的 id 不拼路径；并检查 `KeyboardSession.ets` 在读包之前记身份、`attach` 在修订号检查之后调用 `reloadReplacedSkinPackages`。`platforms/harmony/tests/candidate-canvas-reload-adapter.test.cjs` 用合成文件和模拟的资源接口执行会话里实际的 `applyAppearance` 资源加载段（含末尾的工具栏图片读取）、`readCandidateCanvas`、`readToolbarImage` 和 `reloadReplacedSkinPackages`：canvas 面板与挂件的同名更新、缺失与恢复、浅深色切换、触屏模式和清除选中皮肤；读取期间改写面板图或工具栏状态图（包带 `[toolbar_image]` 时），下一次检查都要返回 true 并读到新内容。这些都没有在 ArkUI 设备上做视觉验收。改过 `.ets` 后本机 `hvigorw assembleHap` 通过（ArkTS 编译无新告警）。没有在鸿蒙设备或模拟器上跑过：本机没有连着的 `hdc` 目标，键盘重画新装饰这一步只由接线检查和编译覆盖。
 - `apps/desktop/tests/community/use-community-candidate-skin-gallery.test.tsx`：同一发布 id 换了 `updated_at` 后重新读取预览，给出新图，再取同一 revision 时复用。
 - `live-skin-mirror-adapter.test.cjs` 在合成目录上执行真实镜像和会话方法，覆盖同秒同大小改写、同时间戳改名替换、组字后刷新、临时读不到目录后重试、清单删除与单次重画。此次变更仍需签名 HAP 和鸿蒙电脑的原生候选窗、工具栏及皮肤来源验收。
+- 设置桥的导入适配器测试在文件复制完成前暂停工作线程，核对页面结果只在目录安装和清理完成后返回；取消、失败与仅本地安装各自回报实际结果。共享设置回归覆盖同名导入撞上前台扫描以及取消后的图片代次。
 
 ## Existing notes audit
 
