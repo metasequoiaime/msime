@@ -27,4 +27,7 @@ Android 在标准 26 键中文微软双拼下隐藏独立的 `;` 键，保留第
 - `ANDROID_SDK_ROOT="$HOME/Library/Android/sdk" bash platforms/android/check-host.sh` 通过，运行 395 个 Android JVM 冒烟，编译 215 个设备套件源和应用类，并通过 Android Java/API、清单和资源检查。
 - `MicrosoftShuangpinKeyPolicySmoke` 覆盖微软双拼 Shift 分号状态、空闲状态、其他方案、自定义分号和本地模式。
 - `KeyFaceSpecsSmoke`、`KeyHeatmapLayoutSmoke` 覆盖分号键面状态、功能键组内容域和统计身份。
-- 尚未在 API 28/35 模拟器或真实设备上运行安装包和键盘输入验收。PR 验证段保留这一缺口，设备 job 通过后才能合并。
+- API 28 和 35 模拟器均安装改前与改后的完整 APK，通过系统触摸分发在合成编辑器中输入 `b;`，并分别保留空闲和组字画面。两套 APK 的原生库逐字节相同。
+- `MicrosoftShuangpinDeviceSmoke` 在两台模拟器上按默认偏好验证空闲 Shift 切换英文大写、中英文第二排两端键位一致、同一位置在组字中输入 `ing`、删空后恢复 Shift。验证提示开关时才单独开启双拼提示。
+- 旧设备断言依赖微软双拼在第二排始终有独立分号。新版同时检查微软双拼的字母几何没有独立分号、组字后从 Shift 位置输入 `b;`，以及搜狗双拼仍导出并使用独立分号。API 35 上，改前 APK 在新增的微软几何断言处失败，改后 APK 通过完整套件。首次运行曾在小鹤双拼 `F`/`G` 缝隙用例失败，原断言和前置条件保留，独立重跑通过。
+- 真机实际键盘输入尚待验收。
