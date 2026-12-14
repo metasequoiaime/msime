@@ -676,6 +676,7 @@ void CMetasequoiaIME::_UninitBareShiftKeyboardHook()
     }
 
     _bareShiftDownMask = 0;
+    _bareShiftOverlapped = false;
     _bareShiftArmed = false;
     _bareShiftFocusGeneration = 0;
     _bareShiftExpireTick = 0;
@@ -1628,6 +1629,7 @@ STDAPI CMetasequoiaIME::OnSetFocus(BOOL fForeground)
     _ctrlHotkeyArmed = false;
     _bareShiftArmed = false;
     _bareShiftDownMask = 0;
+    _bareShiftOverlapped = false;
     _backspaceHoldArmed = false;
 
     return S_OK;

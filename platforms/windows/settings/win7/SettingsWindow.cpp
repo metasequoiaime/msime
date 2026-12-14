@@ -1794,7 +1794,7 @@ struct SettingsWindow::State {
     EnableWindow(GetDlgItem(body, toolbar_theme), enabled);
     for (int id : {diagnostic_server, diagnostic_tsf, diagnostic_command_line_candidates, export_settings, import_settings})
       EnableWindow(GetDlgItem(body, id), enabled);
-    for (int id : {word_character_keys, backspace_reverts, escape_keeps_selected_word})
+    for (int id : {word_character_keys, backspace_reverts, escape_keeps_selected_word, shift_candidate_selection})
       EnableWindow(GetDlgItem(body, id), enabled);
     for (const auto& field : navigation_checks) EnableWindow(GetDlgItem(body, field.id), enabled);
     for (int id : {traditional_output, chinese_english_spacing, fullwidth_output,
@@ -2050,6 +2050,8 @@ struct SettingsWindow::State {
     };
     for (const auto* name : switch_fields) if (!has(name)) return false;
     for (const auto& field : check_fields) if (!has(field.second)) return false;
+    if (keys->contains("shift_tap_select_candidates") && !keys->at("shift_tap_select_candidates").is_boolean())
+      return false;
     const auto toolbar = preferences.find("floating_toolbar");
     if (toolbar == preferences.end() || !toolbar->is_object()) return false;
     for (const auto& field : toolbar_checks) {
