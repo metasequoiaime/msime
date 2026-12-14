@@ -56,10 +56,17 @@ final class BackendWindowBridge: NSObject {
     }
   }
   @objc func showEmoji(withOptions options: NSDictionary, selectionAttempt selection: @escaping (String) -> Bool) {
+    showEmoji(options: options, page: .home, selection: selection)
+  }
+  @objc func showLocalClipboard(withOptions options: NSDictionary, selectionAttempt selection: @escaping (String) -> Bool) {
+    showEmoji(options: options, page: .clipboard, selection: selection)
+  }
+  private func showEmoji(options: NSDictionary, page: MacEmojiMainPage, selection: @escaping (String) -> Bool) {
     weak var presented: NSWindowController?
     // Each presentation binds a new target; never reuse an older selection closure.
     presented = show("emoji", accountID: UUID().uuidString, title: "表情与符号", size: NSSize(width: 420, height: 560)) {
-      MacEmojiView(resources: options["resources"] as? String ?? "", preferencesDirectory: options["preferences_directory"] as? String ?? "", onSelect: { text in
+      MacEmojiView(resources: options["resources"] as? String ?? "", preferencesDirectory: options["preferences_directory"] as? String ?? "",
+        initialPage: page, onSelect: { text in
         let accepted = selection(text)
         if accepted { presented?.close() }
         return accepted

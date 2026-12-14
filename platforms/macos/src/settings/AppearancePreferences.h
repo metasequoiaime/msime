@@ -172,6 +172,8 @@ extern BOOL (*MSIMEInputModeEnabledProbe)(NSString *identifier);
 @property(nonatomic, readonly) msime::mac::ToggleChord addSelectedWordToggleChord;
 /// 打开云剪贴板面板的快捷键（共享偏好 `keybindings.open_cloud_clipboard`，#11677）；缺省不绑定。
 @property(nonatomic, readonly) msime::mac::ToggleChord cloudClipboardToggleChord;
+/// 打开本地剪贴板历史的快捷键（共享偏好 `keybindings.open_local_clipboard`，#11390）。
+@property(nonatomic, readonly) msime::mac::ToggleChord localClipboardToggleChord;
 @property(nonatomic) BOOL traditionalOutput;
 /// OpenCC 繁体变体编号：0 `s2t`、1 `s2tw`、2 `s2twp`，来自共享偏好 `traditional_chinese_variant`。缺省 0。菜单、工具栏和 Ctrl+Shift+F 只翻转 `traditionalOutput`，不改这一项。
 @property(nonatomic, readonly) uint32_t traditionalChineseVariant;
