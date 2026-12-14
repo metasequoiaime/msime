@@ -541,6 +541,9 @@ bool IsOtherKeyboardKeyDown(std::uint32_t staleModifierMask)
         const auto modifier = ModifierHotkeyBit(code);
         if (modifier != 0 && (staleModifierMask & modifier) != 0)
             continue;
+        // 耳机连接后曾观察到媒体键按下状态残留。单按 Shift 时忽略这些键。
+        if (msime::windows::is_media_virtual_key(code))
+            continue;
         if (!IsShiftVk(code) && (GetAsyncKeyState(code) & 0x8000) != 0)
         {
             return true;
