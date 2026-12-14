@@ -114,8 +114,10 @@ test("leads with the current scheme's entry when it is missing", async () => {
     "输入法菜单里还没有当前方案的「水杉粤语」，请到「系统设置 › 键盘 › 文字输入 › 输入法」的「粤语」下添加。",
   );
   expect(text).not.toContain("重新登录");
-  // 简体中文下的几个入口排在同一行，不再各写一遍语言。
-  expect((await missingGroups())[0]).toEqual(["繁体中文", ["水杉繁体全拼", "水杉注音"]]);
+  // 同语言下的多个入口排在同一行，不再各写一遍语言。
+  const groups = await missingGroups();
+  expect(groups[0]).toEqual(["繁体中文", ["水杉繁体全拼", "水杉注音"]]);
+  expect(groups[1]).toEqual(["简体中文", ["水杉双拼", "水杉五笔", "水杉笔画", "水杉英文"]]);
 });
 
 test("leads with the Stroke entry when Stroke is the current scheme", async () => {
@@ -379,7 +381,7 @@ test("更换客户端后先隐藏上一份入口列表，等待当前客户端�
   const view = render(
     <MacosInputModeEntriesSection
       {...props}
-    client={client([prefix + "Hans", prefix + "Hant", prefix + "Roman"])}
+      client={client([prefix + "Hans", prefix + "Hant", prefix + "Roman"])}
     />,
   );
   expect(await screen.findByText("输入法菜单里已经有水杉输入法的全部入口。")).toBeTruthy();

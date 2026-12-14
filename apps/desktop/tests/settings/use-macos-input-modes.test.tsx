@@ -45,6 +45,9 @@ test("纯模型按宿主方案筛选缺失入口，按语言首次出现的顺�
   expect(
     missingMacosInputModeEntries([prefix + "NotHans"], ["quanpin"]).map((entry) => entry.mode),
   ).toEqual(["Hans", "Hant", "Roman"]);
+  expect(
+    missingMacosInputModeEntries([prefix + "Hans"], ["wubi"]).map((entry) => entry.mode),
+  ).toEqual(["Wubi", "Roman"]);
 });
 
 test("公共状态独立读取列表、定位当前缺失方案并在焦点恢复时刷新", async () => {
@@ -53,8 +56,16 @@ test("公共状态独立读取列表、定位当前缺失方案并在焦点恢�
     useMacosInputModes({ ...options, client: current, onError: vi.fn() }),
   );
   await waitFor(() => expect(hook.result.current.current?.mode).toBe("Cantonese"));
-  expect(hook.result.current.missing.map((entry) => entry.mode)).toEqual(["Hant", "Cantonese", "Roman"]);
-  expect(hook.result.current.groups.map((group) => group.language)).toEqual(["繁体中文", "粤语", "简体中文"]);
+  expect(hook.result.current.missing.map((entry) => entry.mode)).toEqual([
+    "Hant",
+    "Cantonese",
+    "Roman",
+  ]);
+  expect(hook.result.current.groups.map((group) => group.language)).toEqual([
+    "繁体中文",
+    "粤语",
+    "简体中文",
+  ]);
   act(() => window.dispatchEvent(new Event("focus")));
   await waitFor(() => expect(current.enabled).toHaveBeenCalledTimes(2));
 });

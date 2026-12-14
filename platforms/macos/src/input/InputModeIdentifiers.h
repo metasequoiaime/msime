@@ -6,7 +6,7 @@
 
 #include "../core/EditionIdentity.h"
 
-// Info.plist.in 声明的十二个输入模式。每个模式的图标是铺满图块的一个大字：中、繁、双、五、粤、注、日、한、越、ཀ、笔或英；选中的那条在输入菜单里打勾，并在输入源列表里列出名称。模式标识符是本版本输入法的 bundle id 加上模式后缀：full 是 `app.msime.inputmethod.MetasequoiaIME.Hans` 这些，info-plist-names 对照 plist 检查它们；其他版本只声明自己的方案对应的模式和「英」，见 scripts/edition_bundle.py。进程里 bundle id 不会变，所以每个后缀只拼一次。
+// Info.plist.in 声明的十二个输入模式。每个模式的图标是铺满图块的一个大字：中、繁复用中、双、五、粤、注、日、한、越、ཀ、笔或英；选中的那条在输入菜单里打勾，并在输入源列表里列出名称。模式标识符是本版本输入法的 bundle id 加上模式后缀：full 是 `app.msime.inputmethod.MetasequoiaIME.Hans` 这些，info-plist-names 对照 plist 检查它们；其他版本只声明自己的方案对应的模式和「英」，见 scripts/edition_bundle.py。进程里 bundle id 不会变，所以每个后缀只拼一次。
 static inline NSString *MSIMEInputModeIdentifier(NSString *suffix) {
     static NSDictionary<NSString *, NSString *> *identifiers;
     static dispatch_once_t once;
@@ -118,13 +118,6 @@ static inline MSIMEInputMode MSIMEInputModeFor(BOOL english, NSString *scheme) {
     if ([scheme isEqualToString:@"tibetan"]) return MSIMEInputMode::Tibetan;
     if ([scheme isEqualToString:@"stroke"]) return MSIMEInputMode::Stroke;
     return MSIMEInputMode::Chinese;
-}
-
-// 全拼同时有简体和繁体两个系统入口；系统当前已经报告繁体入口时，保留这个入口，不把它回声成 Hans。
-static inline MSIMEInputMode MSIMEInputModeForCurrentSystem(BOOL english, NSString *scheme, NSString *current) {
-    if (!english && [scheme isEqualToString:@"quanpin"] && [current isEqualToString:MSIMETraditionalPinyinInputModeID])
-        return MSIMEInputMode::TraditionalPinyin;
-    return MSIMEInputModeFor(english, scheme);
 }
 
 static inline NSString *MSIMEInputModeID(MSIMEInputMode mode) {
@@ -282,6 +275,7 @@ static inline NSString *MSIMESchemeForInputMode(MSIMEInputMode mode) {
 // `left` 是上一次离开水杉时 `current` 记着的入口，也就是系统自己把用户送回水杉时会落在的那一个；进程启动后还没离开过时是 nil。离开时 `current` 已经是空的（连着离开两次、中间没有报告也没有校准）就保留上一次的值。
 //
 // `switchInLateUntil` 是切进后第一次按键之后、切进报告仍可能迟到的那段时间（systemUptime 秒）。第一次按键清掉 `switchedIn`，但切进时的报告不一定先于按键送到：切进后立刻打字（进程刚被拉起时尤其如此），报告的 中 会排在头几个键后面。以前这份迟到的报告被当成用户越过 双 选了 中，把设置里的双拼改成全拼并保存，正在打的双拼按全拼切分（#11391）。这段时间里到达的报告仍按切进处理（MSIMESystemInputModeSwitchedIn），设置里保存的方案为准；过了这段时间，报告才是用户在输入菜单里做的选择。
+// `traditionalPinyin` 记录全拼当前偏向「水杉繁体全拼」（Hant）还是「水杉全拼」（Hans）：按 Shift 临时切英文（Roman）、离开再切回或系统恢复输入源后仍能回到繁体全拼，直到用户明确选择简体全拼入口。
 struct MSIMESystemInputModeState {
     NSString *current = nil;
     bool selecting = false;
@@ -289,7 +283,23 @@ struct MSIMESystemInputModeState {
     double restoringUntil = 0;
     NSString *left = nil;
     double switchInLateUntil = 0;
+    bool traditionalPinyin = false;
 };
+
+// 只在用户或激活校准确认切换到简体或繁体全拼入口时更新偏向；切英文或其他方案时不改动。
+static inline void MSIMERecordQuanpinInputModePreference(MSIMESystemInputModeState &state, NSString *identifier) {
+    if ([identifier isEqualToString:MSIMETraditionalPinyinInputModeID]) state.traditionalPinyin = true;
+    else if ([identifier isEqualToString:MSIMEChineseInputModeID]) state.traditionalPinyin = false;
+}
+
+// 全拼同时有简体和繁体两个系统入口；当前或最近明确处在繁体全拼入口时保留它，不回声成 Hans。
+static inline MSIMEInputMode MSIMEInputModeForSystemState(BOOL english, NSString *scheme,
+                                                          const MSIMESystemInputModeState &state) {
+    if (!english && [scheme isEqualToString:@"quanpin"] &&
+        ([state.current isEqualToString:MSIMETraditionalPinyinInputModeID] || state.traditionalPinyin))
+        return MSIMEInputMode::TraditionalPinyin;
+    return MSIMEInputModeFor(english, scheme);
+}
 
 // 切进后第一次按键之后多久内到达的报告仍按切进处理。要盖住进程刚被拉起时报告的延迟，又要短于用户打了字、发现不对、再去输入菜单选别的入口所需的时间。
 static constexpr double MSIMESwitchInLateReportSeconds = 2;
@@ -339,13 +349,15 @@ inline MSIMESystemInputModeState &MSIMESharedSystemInputModeState() {
     return state;
 }
 
-// 离开水杉时清空记录，系统恢复输入源的那段时间保留：锁屏本身就会切走（见 restoringUntil）。离开时显示的入口记进 `left`。
+// 离开水杉时清空记录，系统恢复输入源的那段时间与繁体全拼偏向保留：锁屏本身就会切走（见 restoringUntil）。离开时显示的入口记进 `left`。
 static inline void MSIMEResetSystemInputModeState(MSIMESystemInputModeState &state) {
     const double restoringUntil = state.restoringUntil;
+    const bool traditionalPinyin = state.traditionalPinyin;
     NSString *left = state.current ?: state.left;
     state = MSIMESystemInputModeState{};
     state.restoringUntil = restoringUntil;
     state.left = left;
+    state.traditionalPinyin = traditionalPinyin;
 }
 
 // 切进水杉后报告的入口是不是系统把用户送回来的那一个：还没在水杉里按过键或选过（`switchedIn`），并且报告的就是离开时的入口，或者不知道离开时是哪个（进程刚启动）。这样的报告不是用户在入口之间挑的。离开时在「水杉双拼」、回来时却报告「水杉全拼」，是用户在输入菜单或切换条上选了它：以前这也按送回处理，方案留在双拼、菜单栏被选回「双」，从别的输入源怎么选「水杉全拼」都会弹回双拼。

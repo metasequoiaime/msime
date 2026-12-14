@@ -84,7 +84,9 @@ export function missingMacosInputModeEntries(
 ): readonly MacosInputModeEntry[] {
   return macosInputModeEntriesFor(edition).filter(
     (entry) =>
-      (entry.scheme === null || inputSchemes.includes(entry.scheme)) &&
+      (entry.mode === "Hant"
+        ? inputSchemes.includes("quanpin")
+        : entry.scheme === null || inputSchemes.includes(entry.scheme)) &&
       !enabled.some((identifier) => identifier.endsWith(`.${entry.mode}`)),
   );
 }

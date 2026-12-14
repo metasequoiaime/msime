@@ -144,10 +144,27 @@ int main() {
                 "A bundle without the mode's icon left the status item without a fallback.");
         require(MSIMEInputModeFor(NO, @"quanpin") == MSIMEInputMode::Chinese && MSIMEInputModeFor(NO, nil) == MSIMEInputMode::Chinese,
                 "Quanpin or an unset scheme did not show 中.");
-        require(MSIMEInputModeForCurrentSystem(NO, @"quanpin", MSIMETraditionalPinyinInputModeID) == MSIMEInputMode::TraditionalPinyin &&
-                    MSIMEInputModeForCurrentSystem(NO, @"quanpin", MSIMEChineseInputModeID) == MSIMEInputMode::Chinese &&
-                    MSIMEInputModeForCurrentSystem(YES, @"quanpin", MSIMETraditionalPinyinInputModeID) == MSIMEInputMode::English,
-                "The selected Traditional Pinyin mode was not retained only for Chinese quanpin input.");
+        {
+            MSIMESystemInputModeState state;
+            state.current = MSIMETraditionalPinyinInputModeID;
+            require(MSIMEInputModeForSystemState(NO, @"quanpin", state) == MSIMEInputMode::TraditionalPinyin &&
+                        MSIMEInputModeForSystemState(YES, @"quanpin", state) == MSIMEInputMode::English &&
+                        MSIMEInputModeForSystemState(NO, @"shuangpin", state) == MSIMEInputMode::Shuangpin,
+                    "当前处于繁体全拼入口时应仅对中文全拼保留 Hant。");
+            MSIMERecordQuanpinInputModePreference(state, MSIMETraditionalPinyinInputModeID);
+            state.current = MSIMEEnglishInputModeID;
+            require(MSIMEInputModeForSystemState(NO, @"quanpin", state) == MSIMEInputMode::TraditionalPinyin,
+                    "从繁体全拼临时切英文后再回中文全拼时，不应退回简体全拼。");
+            MSIMEResetSystemInputModeState(state);
+            require(state.traditionalPinyin &&
+                        MSIMEInputModeForSystemState(NO, @"quanpin", state) == MSIMEInputMode::TraditionalPinyin,
+                    "离开输入法再切回时应保留繁体全拼偏向。");
+            MSIMERecordQuanpinInputModePreference(state, MSIMEChineseInputModeID);
+            state.current = MSIMEChineseInputModeID;
+            require(!state.traditionalPinyin &&
+                        MSIMEInputModeForSystemState(NO, @"quanpin", state) == MSIMEInputMode::Chinese,
+                    "显式切回简体全拼入口后应清除繁体全拼偏向。");
+        }
         require(MSIMEInputModeFor(YES, @"japanese") == MSIMEInputMode::English && MSIMEInputModeFor(YES, @"korean") == MSIMEInputMode::English &&
                     MSIMEInputModeFor(YES, @"wubi") == MSIMEInputMode::English,
                 "English mode over another scheme did not show 英.");
