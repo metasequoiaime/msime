@@ -7,6 +7,7 @@
 #include "msime_client.h"
 #include "system/CapsLockRelease.h"
 #include <algorithm>
+#include <cerrno>
 #include <cstdlib>
 #include <fcntl.h>
 #include <filesystem>
@@ -18,6 +19,7 @@
 #include <nlohmann/json.hpp>
 #include <poll.h>
 #include <stdexcept>
+#include <system_error>
 #include <cstring>
 #include <sys/file.h>
 #include <sys/socket.h>
@@ -33,6 +35,31 @@ void require(bool condition, const char *message) {
   if (!condition)
     throw std::runtime_error(message);
 }
+
+int lock_test_preferences(const std::filesystem::path &root, const char *purpose) {
+  const int fd = open((root / "preferences.lock").c_str(),
+                      O_CREAT | O_RDWR | O_CLOEXEC, 0600);
+  if (fd < 0) {
+    const int error = errno;
+    throw std::system_error(error, std::generic_category(),
+                            std::string("Cannot open preferences lock for ") + purpose);
+  }
+
+  // 宿主的后台读取也会短暂持锁。等待它释放后，夹具仍须持有独占锁才开始操作。
+  const auto deadline = g_get_monotonic_time() + 2000000;
+  while (flock(fd, LOCK_EX | LOCK_NB) != 0) {
+    const int error = errno;
+    if ((error != EWOULDBLOCK && error != EINTR) ||
+        g_get_monotonic_time() >= deadline) {
+      close(fd);
+      throw std::system_error(error, std::generic_category(),
+                              std::string("Cannot acquire preferences lock for ") + purpose);
+    }
+    g_usleep(1000);
+  }
+  return fd;
+}
+
 struct ForwardedKey {
   guint keyval = 0;
   guint keycode = 0;
@@ -1532,10 +1559,7 @@ int main(int argc, char **argv) {
       require(wait_until(settled), "the store did not settle before the blocked save");
       // 用偏好锁固定保存中状态，验证勾选和文件仍一致时也不能把禁用菜单当作完成。
       const auto blocked_revision = stored_revision();
-      const int pending_scheme_lock =
-          open((root / "preferences.lock").c_str(), O_CREAT | O_RDWR, 0600);
-      require(pending_scheme_lock >= 0 && flock(pending_scheme_lock, LOCK_EX | LOCK_NB) == 0,
-              "Cannot lock pending Japanese scheme preference");
+      const int pending_scheme_lock = lock_test_preferences(root, "pending Japanese scheme");
       const bool first_taken = chord();
       const bool pending_observed = wait_until([&] { return !seen.scheme_sensitive; });
       const bool pending_settled = settled();
@@ -4705,11 +4729,8 @@ int main(int argc, char **argv) {
             "Quanpin scheme was not restored");
     auto committed = seen.committed;
     phrase();
-    int pending_punctuation_lock =
-        open((root / "preferences.lock").c_str(), O_CREAT | O_RDWR, 0600);
-    require(pending_punctuation_lock >= 0 &&
-                flock(pending_punctuation_lock, LOCK_EX | LOCK_NB) == 0,
-            "Cannot lock pending punctuation preference");
+    const int pending_punctuation_lock =
+        lock_test_preferences(root, "pending punctuation");
     invoke("PropertyActivate",
            g_variant_new("(su)", "ChinesePunctuation", PROP_STATE_UNCHECKED));
     require(seen.punctuation_enabled && seen.preedit_visible &&
@@ -4817,11 +4838,7 @@ int main(int argc, char **argv) {
             "Private text focus did not recover");
     invoke("FocusOut");
     invoke("FocusIn");
-    int pending_width_lock =
-        open((root / "preferences.lock").c_str(), O_CREAT | O_RDWR, 0600);
-    require(pending_width_lock >= 0 &&
-                flock(pending_width_lock, LOCK_EX | LOCK_NB) == 0,
-            "Cannot lock pending character-width preference");
+    const int pending_width_lock = lock_test_preferences(root, "pending character width");
     invoke("PropertyActivate", g_variant_new("(su)", "CharacterWidth", 1));
     require(!key('1') && seen.committed == committed + "你好",
             "Pending fullwidth save changed idle character handling");
@@ -4930,10 +4947,7 @@ int main(int argc, char **argv) {
     require(seen.candidates.size() == 3,
             "Conflicting revision replaced settings after focus recovery");
     invoke("Reset");
-    int lock =
-        open((root / "preferences.lock").c_str(), O_CREAT | O_RDWR, 0600);
-    require(lock >= 0 && flock(lock, LOCK_EX | LOCK_NB) == 0,
-            "Cannot lock synthetic preferences");
+    const int lock = lock_test_preferences(root, "synthetic writer");
     save(first_external_revision + 1, 4);
     settle();
     phrase();
