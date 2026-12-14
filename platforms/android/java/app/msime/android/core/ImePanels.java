@@ -2113,9 +2113,29 @@ final class ImePanels {
         } else if (items == null) {
             notes.add(clipboardNote("历史记录或分类无法读取，请稍后重试"));
         } else {
-            if (items.isEmpty()) notes.add(clipboardNote(clipboardCategory == null
-                ? "复制的文字会自动出现在这里，点按即可插入\n只保存在本机"
-                : "此分类还没有记录，长按记录后可移动分类"));
+            if (items.isEmpty()) {
+                // 无痕输入、密码框和「不记录输入内容」的输入框都读得到剪贴板，只是故意不记；
+                // 「全部」视图为空时说清是哪一个，别让用户对着一片空以为复制没生效；自定义空分类仍保留分类提示。
+                ClipboardHistoryPolicy.Silence silence = clipboardCategory == null
+                    ? s.imePrivacyGate.clipboardSilence() : ClipboardHistoryPolicy.Silence.NONE;
+                if (silence != ClipboardHistoryPolicy.Silence.NONE) {
+                    notes.add(clipboardNote(ClipboardHistoryPolicy.silenceMessage(silence)));
+                    // 三种里只有无痕输入是键盘上的开关，就在面板里给一个关掉的入口。
+                    if (silence == ClipboardHistoryPolicy.Silence.INCOGNITO) {
+                        KeyboardPressButton disable = phraseButton(KeyboardKeyRole.RETURN, "关闭无痕输入",
+                            "关闭无痕输入", s::disableIncognito);
+                        ViewPolicy.setEnabled(disable, !s.panelPreferenceSaving);
+                        LayoutPolicy.setHorizontalPaddingDp(disable, s, 24);
+                        LinearLayout.LayoutParams params = LayoutPolicy.wrapParams();
+                        params.gravity = Gravity.CENTER_HORIZONTAL;
+                        s.clipboardPanel.addView(disable, params);
+                    }
+                } else {
+                    notes.add(clipboardNote(clipboardCategory == null
+                        ? "复制的文字会自动出现在这里，点按即可插入\n只保存在本机"
+                        : "此分类还没有记录，长按记录后可移动分类"));
+                }
+            }
             long now = System.currentTimeMillis();
             int columns = s.clipboardColumns;
             float reveal = ClipboardSwipePolicy.revealWidth(DimensionPolicy.density(s),

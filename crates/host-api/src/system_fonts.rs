@@ -3,6 +3,8 @@
 mod aliases_macos;
 #[cfg(windows)]
 mod aliases_windows;
+#[cfg(any(target_os = "macos", test))]
+mod chinese_names;
 
 use msime_client_core::is_bounded_text;
 
@@ -312,3 +314,22 @@ mod macos {
         }
     }
 }
+
+/// 设置下拉框的显示信息与写回偏好的字体族名分离，C 接口仍只返回原名。
+#[cfg(target_os = "macos")]
+#[derive(serde::Serialize)]
+pub struct FontChoice {
+    family: String,
+    label: String,
+    chinese: bool,
+}
+
+#[cfg(target_os = "macos")]
+pub fn choices() -> Result<Vec<FontChoice>, &'static str> {
+    Ok(list()?.into_iter().map(aliases_macos::choice).collect())
+}
+
+#[cfg(not(target_os = "macos"))]
+pub type FontChoice = String;
+#[cfg(not(target_os = "macos"))]
+pub use list as choices;
