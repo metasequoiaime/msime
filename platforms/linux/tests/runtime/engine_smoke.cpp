@@ -317,16 +317,18 @@ void signal(GDBusConnection *, const gchar *, const gchar *, const gchar *,
       if (!seen.forbidden_gloss.empty() &&
           seen.candidates.back().find(seen.forbidden_gloss) != std::string::npos)
         seen.forbidden_gloss_seen = true;
-      seen.labels.emplace_back(
-          ibus_text_get_text(ibus_lookup_table_get_label(table, i)));
+      // GNOME 多页候选表会在当前页前后放空占位行（GnomeLookupPage），序号标签仍按单页行数提供。
+      if (auto *label = ibus_lookup_table_get_label(table, i))
+        seen.labels.emplace_back(ibus_text_get_text(label));
     }
     if (ibus_lookup_table_get_number_of_candidates(table) != 0) {
       auto text = ibus_lookup_table_get_candidate(table, 0);
-      auto attributes = ibus_text_get_attributes(text);
-      if (auto attribute = ibus_attr_list_get(attributes, 0))
-        seen.first_candidate_color = ibus_attribute_get_value(attribute);
-      if (auto attribute = ibus_attr_list_get(attributes, 1))
-        seen.first_candidate_background = ibus_attribute_get_value(attribute);
+      if (auto attributes = ibus_text_get_attributes(text)) {
+        if (auto attribute = ibus_attr_list_get(attributes, 0))
+          seen.first_candidate_color = ibus_attribute_get_value(attribute);
+        if (auto attribute = ibus_attr_list_get(attributes, 1))
+          seen.first_candidate_background = ibus_attribute_get_value(attribute);
+      }
       if (ibus_lookup_table_get_number_of_candidates(table) > 1) {
         if (auto second = ibus_text_get_attributes(ibus_lookup_table_get_candidate(table, 1))) {
           if (auto attribute = ibus_attr_list_get(second, 0))
@@ -334,14 +336,15 @@ void signal(GDBusConnection *, const gchar *, const gchar *, const gchar *,
           if (auto attribute = ibus_attr_list_get(second, 1))
             seen.second_candidate_background = ibus_attribute_get_value(attribute);
         }
-        if (auto label_attributes = ibus_text_get_attributes(ibus_lookup_table_get_label(table, 1)))
-          if (auto attribute = ibus_attr_list_get(label_attributes, 0))
-            seen.second_candidate_number_color = ibus_attribute_get_value(attribute);
+        if (auto *second_label = ibus_lookup_table_get_label(table, 1))
+          if (auto label_attributes = ibus_text_get_attributes(second_label))
+            if (auto attribute = ibus_attr_list_get(label_attributes, 0))
+              seen.second_candidate_number_color = ibus_attribute_get_value(attribute);
       }
-      auto label = ibus_lookup_table_get_label(table, 0);
-      if (auto label_attributes = ibus_text_get_attributes(label))
-        if (auto attribute = ibus_attr_list_get(label_attributes, 0))
-          seen.first_candidate_number_color = ibus_attribute_get_value(attribute);
+      if (auto *label = ibus_lookup_table_get_label(table, 0))
+        if (auto label_attributes = ibus_text_get_attributes(label))
+          if (auto attribute = ibus_attr_list_get(label_attributes, 0))
+            seen.first_candidate_number_color = ibus_attribute_get_value(attribute);
     }
     gboolean visible;
     g_variant_get_child(parameters, 1, "b", &visible);
