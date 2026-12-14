@@ -117,6 +117,8 @@ public final class AndroidLocalSettings {
     public static final String NINE_KEY_SWIPE = "platform.android.nine_key_swipe";
     /** 旧版的「九键滑动距离」（dp，{@link NineKeySwipePolicy#MIN_THRESHOLD_DP}..{@link NineKeySwipePolicy#MAX_THRESHOLD_DP}，默认 {@link NineKeySwipePolicy#DEFAULT_THRESHOLD_DP}），只在本机。现在由三端共用的共享偏好 `touch_nine_key_flick_threshold`（{@link NineKeyFlickPolicy#PREFERENCE}）接替，这个键只由 {@link KeyLayoutStyleMigration} 读一次、迁完即删；留着声明是为了读出升级前写下的值。 */
     public static final String NINE_KEY_SWIPE_DISTANCE = "platform.android.nine_key_swipe_distance";
+    /** 拼音九键空闲时滑动输入字母，关闭后越过阈值也按原键点按。 */
+    public static final String NINE_KEY_FLICK_LETTERS = "platform.android.nine_key_flick_letters";
     /** 拼音九键组字时 1 键的动作：`separate` 分词（默认），`rewrite` 重输；只在本机，不随账号同步。 */
     public static final String NINE_KEY_COMPOSITION_ACTION = "platform.android.nine_key_composition_action";
     /** 旧版的九键左侧符号（字母键面那张表，用空格分开），只在本机。现在由共享偏好 `touch_nine_key_sidebar_symbols`（{@link NineKeySidebarPolicy#LETTER_PREFERENCE}）接替，这个键只由 {@link KeyLayoutStyleMigration} 读一次、迁完即删；留着声明是为了读出升级前写下的值（不认识的键在读取时会被丢掉）。同步的 `platform.android.nine_key_symbols` 与它同名，但走共享偏好，不经这个文件。 */
@@ -314,6 +316,7 @@ public final class AndroidLocalSettings {
             SwipeHintPolicy.DOWN);
         integer(NINE_KEY_SWIPE_DISTANCE, NineKeySwipePolicy.DEFAULT_THRESHOLD_DP, false,
             NineKeySwipePolicy.MIN_THRESHOLD_DP, NineKeySwipePolicy.MAX_THRESHOLD_DP, NineKeySwipePolicy.THRESHOLD_STEP_DP);
+        bool(NINE_KEY_FLICK_LETTERS, true, false);
         choice(NINE_KEY_COMPOSITION_ACTION, NineKeyCompositionActionPolicy.SEPARATE, false,
             NineKeyCompositionActionPolicy.SEPARATE, NineKeyCompositionActionPolicy.REWRITE);
         text(NINE_KEY_SYMBOLS, NineKeySidebarPolicy.format(NineKeySidebarPolicy.DEFAULT_LETTER_SYMBOLS), false,

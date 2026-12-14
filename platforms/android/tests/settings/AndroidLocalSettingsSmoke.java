@@ -149,6 +149,10 @@ public final class AndroidLocalSettingsSmoke {
         check("before".equals(settings.choice(AndroidLocalSettings.QUICK_DELETE_SCOPE)), "quick delete keeps the cursor-before default");
         check(NineKeyCompositionActionPolicy.SEPARATE.equals(
             settings.choice(AndroidLocalSettings.NINE_KEY_COMPOSITION_ACTION)), "nine-key composition action defaults to separate");
+        check(settings.bool(AndroidLocalSettings.NINE_KEY_FLICK_LETTERS)
+            && !settings.synced().containsKey(AndroidLocalSettings.NINE_KEY_FLICK_LETTERS)
+            && !settings.withEdits(Map.of(AndroidLocalSettings.NINE_KEY_FLICK_LETTERS, false))
+                .bool(AndroidLocalSettings.NINE_KEY_FLICK_LETTERS), "九键字母滑动默认开启，本机可以独立关闭");
         check(!AndroidLocalSettings.spec(AndroidLocalSettings.NINE_KEY_COMPOSITION_ACTION).synced,
             "nine-key composition action stays local");
         check(AndroidLocalSettings.spec(AndroidLocalSettings.NINE_KEY_COMPOSITION_ACTION)

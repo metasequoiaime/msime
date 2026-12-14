@@ -336,13 +336,19 @@ public class KeyboardOptionsPage extends ReloadingDetailPage {
             gestures.toggle("九键精确拼写", null, preferences.optBoolean("touch_nine_key_precise"),
                 enabled -> savePreference("touch_nine_key_precise", enabled))
                 .help("全拼九键左列只显示已输入的拼写和首键字母；点字母锁定一键，精确读法排在尾段补全之前。");
+            boolean flickLetters = settings.bool(AndroidLocalSettings.NINE_KEY_FLICK_LETTERS);
+            gestures.toggle("九键滑动输入字母", null, flickLetters,
+                checked -> KeyboardSheets.saveLocal(this, AndroidLocalSettings.NINE_KEY_FLICK_LETTERS,
+                    checked, this::reload, this::reload))
+                .help("空闲时上滑、左滑、右滑输入字母。关闭后滑动按点按处理，长按仍可选数字或字母");
             // 与键盘同一套读法（NineKeyFlickPolicy.threshold），设置页显示的就是键盘实际用的阈值。
             int threshold = NineKeyFlickPolicy.threshold(preferences.opt(NineKeyFlickPolicy.PREFERENCE));
             gestures.slider("九键 flick 阈值", null,
                 NineKeyFlickPolicy.MIN_THRESHOLD_DP, NineKeyFlickPolicy.MAX_THRESHOLD_DP,
                 NineKeyFlickPolicy.THRESHOLD_STEP_DP, threshold,
                 value -> value + " dp", value -> savePreference(NineKeyFlickPolicy.PREFERENCE, value))
-                .help("手指移动超过这个距离才输入上、左或右方向对应的字母；数字请长按输入");
+                .help("手指移动超过这个距离才输入上、左或右方向对应的字母；数字请长按输入")
+                .setEnabled(flickLetters);
             String compositionAction = settings.choice(AndroidLocalSettings.NINE_KEY_COMPOSITION_ACTION);
             GroupCard.Row[] compositionActionRow = new GroupCard.Row[1];
             compositionActionRow[0] = gestures.nav("九键组字按钮", null,
