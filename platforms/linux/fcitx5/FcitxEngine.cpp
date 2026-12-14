@@ -3647,9 +3647,9 @@ public:
     voice_phase_seen_ = false;
     voice_level_seen_ = false;
     voice_transcript_.clear();
+    dismissVoiceFailure();
     voice_phase_.clear();
     voice_level_ = 0;
-    voice_failure_visible_ = false;
     wave_overlay_failed_ = false;
     wave_overlay_dismissed_ = false;
     wave_overlay_.reset();

@@ -211,6 +211,76 @@ while not Path({str(cue_release)!r}).exists():
                 self.assertNotEqual(reply.get("phase"), "recording")
             self.assertEqual(reply, {"generation": 5, "text": "水杉输入法", "type": "final", "ok": True})
 
+    def send_control(self, kind, generation):
+        with self.connect() as client:
+            request = {"version": 1, "kind": kind, "query": {"generation": generation}}
+            client.sendall(json.dumps(request).encode() + b"\n")
+
+    def test_short_stop_while_start_cue_blocks_keeps_audio_and_restores_mute(self):
+        state_file = self.root / "pactl-state.json"
+        cue_active = self.root / "cue.active"
+        state_file.write_text(json.dumps({"music_muted": False, "cue_muted": False}), encoding="utf-8")
+        pactl = self.bin / "pactl"
+        pactl.write_text(f"""#!{sys.executable}
+import json
+from pathlib import Path
+import sys
+
+state_path = Path({str(state_file)!r})
+cue_active = Path({str(cue_active)!r})
+state = json.loads(state_path.read_text(encoding="utf-8"))
+args = sys.argv[1:]
+if args[:3] == ["--format=json", "list", "sink-inputs"]:
+    streams = [{{"index": 7, "mute": state["music_muted"],
+                 "properties": {{"object.serial": 107, "application.name": "music"}}}}]
+    if cue_active.exists():
+        streams.append({{"index": 99, "mute": state["cue_muted"],
+                         "properties": {{"object.serial": 199, "application.name": "paplay"}}}})
+    print(json.dumps(streams))
+elif len(args) == 3 and args[0] == "set-sink-input-mute":
+    idx = int(args[1])
+    muted = args[2] == "1"
+    if idx == 7:
+        state["music_muted"] = muted
+    elif idx == 99:
+        state["cue_muted"] = muted
+    state_path.write_text(json.dumps(state), encoding="utf-8")
+""")
+        pactl.chmod(0o755)
+        player = self.bin / "paplay"
+        player.write_text(f"""#!{sys.executable}
+from pathlib import Path
+import sys
+import time
+
+sys.stdin.buffer.read()
+Path({str(cue_active)!r}).touch()
+time.sleep(10)
+""")
+        player.chmod(0o755)
+        self.start(self.fake)
+        client, replies = self.voice(
+            6, self.options(sound_enabled=True, end_sound=False, mute_system_audio=True))
+        with client, replies:
+            self.assertEqual(self.read(replies), {"generation": 6, "type": "status", "phase": "recording", "ok": True})
+            self.wait_for_file(cue_active)
+            # 等待至少 0.3 秒 PCM 到达本地识别器，同时让提示音保持阻塞。
+            deadline = time.monotonic() + 2
+            while sum(r.get("bytes", 0) for r in self.requests()) < 9600 and time.monotonic() < deadline:
+                time.sleep(0.02)
+            self.assertGreaterEqual(sum(r.get("bytes", 0) for r in self.requests()), 9600)
+            stopped_at = time.monotonic()
+            self.send_control("voice_stop", 6)
+            while True:
+                reply = self.read(replies)
+                if reply["type"] == "final":
+                    break
+            self.assertLess(time.monotonic() - stopped_at, 1.5, "短录音停止被阻塞的开始提示音拖住")
+            self.assertEqual(reply, {"generation": 6, "text": "水杉输入法", "type": "final", "ok": True})
+        final_state = json.loads(state_file.read_text(encoding="utf-8"))
+        self.assertFalse(final_state["cue_muted"], "开始提示音不得被静音")
+        self.assertFalse(final_state["music_muted"], "短录音结束后必须恢复系统音频")
+
     def test_an_unusable_model_path_fails_the_request(self):
         self.start(self.fake)
         for path in ("relative/model", str(self.root / "absent"), str(self.bin / "parec")):
