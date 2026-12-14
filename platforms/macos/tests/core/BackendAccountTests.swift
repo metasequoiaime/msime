@@ -721,6 +721,58 @@ private final class CloudPreferences: @unchecked Sendable {
     try require(action["operation"] as? String == "rank" && action["text"] as? String == "shi" && action["kind"] as? String == "pinyin"
                 && action["scheme"] as? String == "shuangpin" && action["profile"] as? String == "xiaohe" && action["limit"] as? Int == 100)
   }
+  @MainActor static func rustLearningSyncModel() async throws {
+    let login = ["user_id": "synthetic-user", "session_id": "00000000-0000-4000-8000-000000000001"]
+    let release = DispatchSemaphore(value: 0)
+    let options = ["preferences_directory": "/synthetic-learning-state"]
+    FakeRust.answer { call in
+      let off = ["enabled": false, "upload_paused": false]
+      let on = ["enabled": true, "upload_paused": false]
+      if call.operation == "learning_binding" { return FakeRust.ok(["login": login]) }
+      guard call.action["login"] as? [String: String] == login else { return FakeRust.failure("account_cancelled") }
+      switch call.operation {
+      case "learning_schedule_status": return FakeRust.ok(off)
+      case "learning_set_sync_enabled": return FakeRust.ok(call.action["enabled"] as? Bool == true ? on : off)
+      case "learning_operation":
+        if (call.action["request"] as? [String: String])?["op"] == "disable" { return FakeRust.failure("account_network") }
+        return FakeRust.ok(["status": "ready", "code": "1234 5678 9012 3456", "devices": []])
+      case "learning_sync_scheduled":
+        if call.action["automatic"] as? Bool == false { _ = release.wait(timeout: .now() + 5) }
+        return FakeRust.ok(["status": on, "round": ["downloads": [], "pending": []]])
+      case "learning_cancel_scheduled": return FakeRust.ok(on)
+      default: return FakeRust.failure("account_invalid")
+      }
+    }
+    func waitFor(_ condition: () -> Bool) async throws {
+      let deadline = Date().addingTimeInterval(5)
+      while !condition() && Date() < deadline { try await Task.sleep(nanoseconds: 5_000_000) }
+      try require(condition())
+    }
+    let model = MacLearningSyncModel(userID: "synthetic-user", account: FakeRust.account,
+                                     hostOptions: { options }, deviceName: "合成 Mac")
+    let observation = Task { await model.observe() }
+    defer { observation.cancel(); release.signal() }
+    try await waitFor { model.schedule?.enabled == false && !model.busy }
+    try require(FakeRust.calls("learning_operation").isEmpty && FakeRust.calls("learning_sync_scheduled").isEmpty)
+    model.changeEnabled(true)
+    try await waitFor { model.schedule?.enabled == true && !model.busy }
+    try require(FakeRust.calls("learning_sync_scheduled").first?.action["automatic"] as? Bool == true)
+    model.changeEnabled(false)
+    try await waitFor { model.needsRemoval && !model.busy }
+    try require(model.schedule?.enabled == false && model.devices == nil)
+    let operations = FakeRust.calls.compactMap(\.operation)
+    try require(Array(operations.suffix(2)) == ["learning_set_sync_enabled", "learning_operation"])
+    model.changeEnabled(true)
+    try await waitFor { model.schedule?.enabled == true && !model.busy }
+    model.syncNow()
+    try await waitFor { FakeRust.calls("learning_sync_scheduled").last?.action["automatic"] as? Bool == false }
+    model.close()
+    try await waitFor { !FakeRust.calls("learning_cancel_scheduled").isEmpty }
+    release.signal()
+    try await waitFor { !model.busy }
+    try require(FakeRust.calls("learning_cancel_scheduled").last?.action["options"] as? [String: String] == options)
+  }
+
   @MainActor static func main() async throws {
     // 云词库和快照窗口的中转目录在 $TMPDIR 下按进程号建，测试结束时删掉。
     defer { if let transfer = try? MacCloudTransferDirectory.url() { try? FileManager.default.removeItem(at: transfer) } }
@@ -733,6 +785,7 @@ private final class CloudPreferences: @unchecked Sendable {
     try await rustDictionaryModel()
     try await rustSnapshotModel()
     try await rustSettingsModel()
+    try await rustLearningSyncModel()
     try await rustCandidateGloss()
     try await rustSharedCloudPages()
     print("PASS: native account model through Rust, local account card, settings sync and cloud clipboard")
