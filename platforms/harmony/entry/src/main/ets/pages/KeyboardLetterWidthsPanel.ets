@@ -1,4 +1,4 @@
-import { LetterWidthSettings, LetterWidthSettingsState } from '../keyboard/settings/LetterWidthSettings';
+import { LetterWidthSettings, LetterWidthSettingsError, LetterWidthSettingsState } from '../keyboard/settings/LetterWidthSettings';
 import { FourteenKeyLetterWidthMode } from '../keyboard/input/FourteenKeyLetterWidths';
 
 @Component
@@ -9,7 +9,7 @@ export struct KeyboardLetterWidthsPanel {
   @Prop @Watch('reload') refresh: number = 0;
   @State private mode: FourteenKeyLetterWidthMode = 'equal';
   @State private ready: boolean = false;
-  @State private error: string = '';
+  @State private error: LetterWidthSettingsError = '';
 
   aboutToAppear(): void { this.reload(); }
 
@@ -32,30 +32,30 @@ export struct KeyboardLetterWidthsPanel {
   build() {
     Column({ space: 24 }) {
       Row({ space: 16 }) {
-        Button('返回').onClick((): void => this.back())
-        Text('键盘布局').fontSize(22).fontWeight(FontWeight.Bold).layoutWeight(1)
+        Button($r('app.string.settings_back')).onClick((): void => this.back())
+        Text($r('app.string.settings_keyboard_layout')).fontSize(22).fontWeight(FontWeight.Bold).layoutWeight(1)
       }.width('100%')
       Row({ space: 8 }) {
-        Text('14/18 键字母宽度').fontSize(16)
+        Text($r('app.string.settings_letter_widths')).fontSize(16)
         Button('?').type(ButtonType.Circle).width(28).height(28)
-          .accessibilityText('字母宽度说明')
+          .accessibilityText($r('app.string.settings_letter_widths_accessibility_help'))
           .onClick((): void => {
-            this.getUIContext().showAlertDialog({ title: '字母宽度',
-              message: '宽窄布局中，双字母键比单字母键更宽。适用于全拼和双拼的 14 键、18 键。',
-              confirm: { value: '好', action: (): void => {} } });
+            this.getUIContext().showAlertDialog({ title: $r('app.string.settings_letter_widths_title'),
+              message: $r('app.string.settings_letter_widths_help'),
+              confirm: { value: $r('app.string.settings_ok'), action: (): void => {} } });
           })
         Blank()
-        Select([{ value: '等宽' }, { value: '宽窄' }])
+        Select([{ value: $r('app.string.settings_letter_widths_equal') }, { value: $r('app.string.settings_letter_widths_mixed') }])
           .selected(this.mode === 'varied' ? 1 : 0)
-          .value(this.mode === 'varied' ? '宽窄' : '等宽')
+          .value(this.mode === 'varied' ? $r('app.string.settings_letter_widths_mixed') : $r('app.string.settings_letter_widths_equal'))
           .enabled(this.ready)
-          .accessibilityText('14/18 键字母宽度')
+          .accessibilityText($r('app.string.settings_letter_widths'))
           .onSelect((index: number): void => this.select(index))
       }.width('100%')
       if (this.error.length > 0) {
         Row({ space: 12 }) {
-          Text(this.error).fontColor($r('sys.color.ohos_id_color_text_secondary')).layoutWeight(1)
-          Button('重试').onClick((): void => this.reload())
+          Text(this.error === 'read' ? $r('app.string.settings_read_failed') : $r('app.string.settings_save_or_conflict')).fontColor($r('sys.color.ohos_id_color_text_secondary')).layoutWeight(1)
+          Button($r('app.string.settings_retry')).onClick((): void => this.reload())
         }.width('100%')
       }
       Blank()

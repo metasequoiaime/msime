@@ -1,7 +1,8 @@
 import { isComposingKeyEvent } from "../core/ime-key-event";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { validFontFamily } from "./candidate-font-family";
+import { familyName, fontLabel, type FontChoice } from "./font-catalog";
+import { quoteFontFamily, validFontFamily } from "./candidate-font-family";
 export function FontFamilyInput({
   label,
   value,
@@ -15,7 +16,7 @@ export function FontFamilyInput({
   label: string;
   value: string;
   onChange: (value: string) => void;
-  fonts: readonly string[];
+  fonts: readonly FontChoice[];
   enabled: boolean;
   ready: boolean;
   request: () => void;
@@ -29,10 +30,14 @@ export function FontFamilyInput({
     [position, setPosition] = useState({ left: 0, top: 0, width: 240, maxHeight: 240 });
   const root = useRef<HTMLDivElement>(null),
     menu = useRef<HTMLDivElement>(null);
+  const current = fonts.find((font) => familyName(font) === value);
+  const query = value.toLocaleLowerCase();
   const matches = fonts.filter(
     (font) =>
-      !excluded.includes(font) &&
-      (!search || font.toLocaleLowerCase().includes(value.toLocaleLowerCase())),
+      !excluded.includes(familyName(font)) &&
+      (!search ||
+        familyName(font).toLocaleLowerCase().includes(query) ||
+        fontLabel(font).toLocaleLowerCase().includes(query)),
   );
   const options = matches.slice(0, 100);
   const selected = active >= 0 && active < options.length ? active : -1;
@@ -106,7 +111,7 @@ export function FontFamilyInput({
         aria-invalid={!validFontFamily(value)}
         autoComplete="off"
         spellCheck={false}
-        value={value}
+        value={current && !search ? fontLabel(current) : value}
         onFocus={show}
         onClick={show}
         onBlur={() => {
@@ -139,7 +144,7 @@ export function FontFamilyInput({
             );
           } else if (open && event.key === "Enter" && selected >= 0) {
             event.preventDefault();
-            choose(options[selected]);
+            choose(familyName(options[selected]));
           }
         }}
       />
@@ -166,15 +171,21 @@ export function FontFamilyInput({
             <div id={id} role="listbox" aria-label={`${label}可用字体`}>
               {options.map((font, index) => (
                 <div
-                  key={font}
+                  key={familyName(font)}
                   id={`${id}-${index}`}
                   role="option"
                   aria-selected={index === selected}
-                  data-current={font === value || undefined}
+                  data-current={familyName(font) === value || undefined}
+                  title={fontLabel(font) !== familyName(font) ? familyName(font) : undefined}
+                  style={
+                    typeof font === "string"
+                      ? undefined
+                      : { fontFamily: quoteFontFamily(font.family) }
+                  }
                   onPointerDown={(event) => event.preventDefault()}
-                  onClick={() => choose(font)}
+                  onClick={() => choose(familyName(font))}
                 >
-                  {font}
+                  {fontLabel(font)}
                 </div>
               ))}
             </div>
