@@ -48,7 +48,11 @@ if [[ -n "${MSIME_ANDROID_CAMERA_IMAGE:-}" ]]; then
   }
   camera_options=(-camera-back "imagefile:$MSIME_ANDROID_CAMERA_IMAGE")
 fi
+# API 37 的默认 userdata 只有约 800 MiB，完整 APK 的首次安装也可能因空间不足被拒。
+partition_options=()
+if [[ "$api" == 37 ]]; then partition_options=(-partition-size 4096); fi
 echo "Starting $name at $serial" >&2
 exec env ANDROID_HOME="$android_sdk" ANDROID_AVD_HOME="$avd_home" \
   "$android_sdk/emulator/emulator" -avd "$name" -port "$port" \
-  -no-window -no-audio -no-snapshot -no-metrics -gpu swiftshader -memory 2560 ${camera_options[@]+"${camera_options[@]}"}
+  -no-window -no-audio -no-snapshot -no-metrics -gpu swiftshader -memory 2560 \
+  ${partition_options[@]+"${partition_options[@]}"} ${camera_options[@]+"${camera_options[@]}"}
