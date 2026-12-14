@@ -10,7 +10,7 @@ Issue #12068 反馈 Windows 横排候选把纠错星号和原始拼写附在每�
 
 共享偏好新增 `candidate_correction_display`，取值为 `full`、`marker`、`hidden`。缺字段按 `full` 读取，默认值保持现有 Windows 外观。该字段进入设置同步，便于同一账号的 Windows 设置保持一致。现代 WinUI 与 Win7 设置均提供同一选择。
 
-本次只接线 Windows 候选窗。`full` 同时显示星号和纠错原始拼写，`marker` 只显示星号，`hidden` 两者都隐藏。候选的选择身份、上屏文字和非纠错辅助码不变。候选窗仅在注释与当前原始输入完全相同时把它视作纠错原始拼写，避免把辅助码误删；过滤统一在 `CandidateWindow::read_presentation()` 中经 `apply_correction_display` 执行，使定位测量与绘制始终读取同一份过滤后的帧。
+本次只接线 Windows 候选窗。`full` 同时显示星号和纠错原始拼写，`marker` 只显示星号，`hidden` 两者都隐藏。候选的选择身份、上屏文字和非纠错辅助码不变。候选窗仅在注释与当前原始输入完全相同，或与按引擎 `fold_reading` 规则（去隔音符 `'` 且 ASCII 大写转小写）折叠后的输入一致时把它视作纠错原始拼写，避免把辅助码误删；过滤统一在 `CandidateWindow::read_presentation()` 中经 `apply_correction_display` 执行，使定位测量与绘制始终读取同一份过滤后的帧。
 
 ## 后果与边界
 

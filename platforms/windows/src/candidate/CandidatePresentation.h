@@ -437,15 +437,29 @@ inline size_t candidate_view_preedit_caret(const nlohmann::json &view, std::stri
   }
   return bytes;
 }
+// 与引擎 `quanpin::series::fold_reading` 一致：去掉 ASCII 隔音符 `'` 并将 ASCII 大写转为小写。
+inline std::string fold_correction_reading(std::string_view text) {
+  std::string folded;
+  folded.reserve(text.size());
+  for (const char ch : text) {
+    if (ch == '\'')
+      continue;
+    folded.push_back(ch >= 'A' && ch <= 'Z' ? static_cast<char>(ch - 'A' + 'a') : ch);
+  }
+  return folded;
+}
 inline std::string corrected_annotation_prefix(const PresentationCandidate &candidate,
                                                const nlohmann::json &view) {
-  // view 没有单独暴露 corrected_from。只有注释与原始编辑文本完全相同时才视为原始拼写，避免在紧凑模式下误删辅助码。
+  // view 没有单独暴露 corrected_from。引擎写入 corrected_from 时会经 fold_reading 去掉隔音符 `'` 并将 ASCII 大写转小写；按同一规则与原始编辑文本或 preedit 对齐才视为纠错原始拼写，避免误删辅助码。
   if (!candidate.corrected || candidate.annotation.empty())
     return {};
-  for (const char *key : {"editing_text", "preedit"})
-    if (view.contains(key) && view.at(key).is_string() &&
-        view.at(key).get_ref<const std::string &>() == candidate.annotation)
+  for (const char *key : {"editing_text", "preedit"}) {
+    if (!view.contains(key) || !view.at(key).is_string())
+      continue;
+    const auto &raw = view.at(key).get_ref<const std::string &>();
+    if (raw == candidate.annotation || fold_correction_reading(raw) == candidate.annotation)
       return candidate.annotation;
+  }
   return {};
 }
 

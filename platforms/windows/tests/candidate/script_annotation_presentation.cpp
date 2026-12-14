@@ -78,7 +78,7 @@ int main() {
     apply_correction_display(hidden_filtered, CandidateCorrectionDisplay::Hidden);
     require(candidate_primary_text(hidden_filtered.candidates[0]) == "你好");
     require(candidate_annotation_run(hidden_filtered.candidates[0]).empty());
-    require(candidate_accessible_display(hidden_filtered.candidates[0]) == "你好");
+    require(candidate_accessible_display(hidden_filtered.candidates[0]) == "你好，插件注释：问候");
     require(candidate_tooltip_text(hidden_filtered.candidates[0]) == "你好\n问候");
     corrected_view["candidates"][0]["annotation"] = "sitoncode";
     const auto helpcode_like = candidate_presentation_from_view(lease, corrected_view, 0, 0, "");
@@ -92,6 +92,46 @@ int main() {
     apply_correction_display(helpcode_hidden, CandidateCorrectionDisplay::Hidden);
     require(!helpcode_hidden.candidates[0].corrected &&
             candidate_annotation_run(helpcode_hidden.candidates[0]) == "(sitoncode)");
+    // 引擎写入 corrected_from 时会用 fold_reading 去掉隔音符 `'` 并把 ASCII 大写转小写；带隔音符和大写字母的原始输入在三档下都必须正确识别纠错注释，同时仍不误删辅助码（含大写辅助码）。
+    for (const char *raw_input : {"si'ton", "Siton", "Si'Ton"}) {
+      auto folded_view = pinyin_view();
+      folded_view["preedit"] = raw_input;
+      folded_view["editing_text"] = raw_input;
+      folded_view["candidates"][0]["corrected"] = true;
+      folded_view["candidates"][0]["annotation"] = "siton";
+      const auto folded = candidate_presentation_from_view(lease, folded_view, 0, 0, "");
+      require(folded.candidates[0].correction_annotation == "siton" &&
+              folded.candidates[0].annotation == "siton");
+      auto folded_full = folded;
+      apply_correction_display(folded_full, CandidateCorrectionDisplay::Full);
+      require(candidate_primary_text(folded_full.candidates[0]) == "你好*");
+      require(candidate_annotation_run(folded_full.candidates[0]) == "(siton)");
+      auto folded_marker = folded;
+      apply_correction_display(folded_marker, CandidateCorrectionDisplay::Marker);
+      require(candidate_primary_text(folded_marker.candidates[0]) == "你好*");
+      require(candidate_annotation_run(folded_marker.candidates[0]).empty());
+      auto folded_hidden = folded;
+      apply_correction_display(folded_hidden, CandidateCorrectionDisplay::Hidden);
+      require(candidate_primary_text(folded_hidden.candidates[0]) == "你好");
+      require(candidate_annotation_run(folded_hidden.candidates[0]).empty());
+      // 同样的原始输入下，辅助码（包括与折叠文本仅大小写不同的大写辅助码）仍原样保留。
+      for (const char *helpcode : {"sitoncode", "SITON"}) {
+        folded_view["candidates"][0]["annotation"] = helpcode;
+        const auto folded_help = candidate_presentation_from_view(lease, folded_view, 0, 0, "");
+        require(folded_help.candidates[0].annotation == helpcode &&
+                folded_help.candidates[0].correction_annotation.empty());
+        auto folded_help_marker = folded_help;
+        apply_correction_display(folded_help_marker, CandidateCorrectionDisplay::Marker);
+        require(folded_help_marker.candidates[0].corrected &&
+                candidate_annotation_run(folded_help_marker.candidates[0]) ==
+                    std::string("(") + helpcode + ")");
+        auto folded_help_hidden = folded_help;
+        apply_correction_display(folded_help_hidden, CandidateCorrectionDisplay::Hidden);
+        require(!folded_help_hidden.candidates[0].corrected &&
+                candidate_annotation_run(folded_help_hidden.candidates[0]) ==
+                    std::string("(") + helpcode + ")");
+      }
+    }
     require(candidate_annotation_run(projected.candidates[1]).empty());
     require(candidate_annotation_run(projected.candidates[2]) == "(hao)");
     // 插件注释单独占释义那一段的最后一行；没有释义时它就是唯一的一行，斜体从开头画起。悬停提示里也有它，和 macOS 的 toolTip 一样。
