@@ -4,24 +4,35 @@ Status: implemented
 
 ## Problem
 
-#12067 报告全拼的邻键和乱序纠错都关闭后，输入 `siton`、`xiton` 仍会得到带 `corrected` 标记的候选。查询管线在没有显式切分时仍用 `CutMode::Correction` 的别名表生成主切分，`on` 被读成 `ong`，这条路径绕过了纠错掩码。
+#12067 报告全拼的邻键和乱序纠错开关全部关闭后，输入 `siton`、`xiton` 仍会产出带 `corrected` 标记的「斯通（`si'tong`）」「系统（`xi'tong`）」，同时 `sahng`、`sahnghao`、`zhonguo` 等含静态别名的输入也仍会触发主切分纠错改写。根因是全拼请求构建（`QuanpinScheme`）、辅助码基础段切分（`QuanpinEngine`）、混合大小写字面边界（`Session::literal_raw_boundaries`）以及词典自动切分（`QuanpinDictionary::resolve_segments`）均固定使用 `CutMode::Correction`，其中的静态别名表（如 `on → ong`、`ahng → hang`、`agn → ang`）绕过了 `autocorrect_types == 0`。
 
 ## Decision
 
-自动切分现在按本次请求的纠错掩码选择路径。掩码为零时使用字面贪心切分，不读取纠错别名，也不把这条字面切分写入纠错别名缓存。掩码非零时继续使用原有纠错切分和缓存。显式切分仍按调用方提供的音节处理。
+全拼纠错掩码 `autocorrect_types == 0` 时，整条主切分链路直接改用 `CutMode::Greedy` 字面切分，不再经过 `CutMode::Correction` 的纠错别名表：
 
-这次只修复全部纠错开关关闭后的隐式别名路径，不拆分漏打、多打、邻键、乱序和末尾补全的独立设置。此前[合法全拼输入的纠错别名层不变](2026-11-30-quanpin-defer-corrections-of-legal-input.md)记录了保留别名的边界，本决定只覆盖纠错掩码为零的查询入口，并与已确认的 #12067 修复方向一致。
+1. **会话与请求构建**：为 `QuanpinScheme` 提供 `build_request_into_with_mode` / `build_request_from_raw_into_with_mode`，`ImeEngine` 在 `autocorrect_types == 0` 时直接以 `CutMode::Greedy` 构建全拼请求（含常规输入、光标前缀查询、五笔混输拼音回退与 `z` 引导拼音反查），只切分一次，不额外重切；`Session::literal_raw_boundaries` 同步遵循 `autocorrect_types == 0`。
+2. **辅助码基础段**：`QuanpinEngine::query_rows` 在 `types == 0` 时改用 `CutMode::Greedy` 切分辅助码前的基础拼音。
+3. **词典自动切分与缓存隔离**：`QuanpinDictionary` 的 `segmentation_cache` 改为按模式隔离的 `CachedSegments { literal, correction }`（借用键原位更新 via `FifoCache::get_mut_by`），`types == 0` 与 `types != 0` 各自读写独立槽位，同时供 `query` 与 `query_filtered_rows` 复用，不互相污染缓存，也不增加命中或未命中分配；模糊音分支传入 `autocorrect_types`，不再在开启模糊音时绕过纠错关闭。
+4. **Golden 基准校准**：
+   - `bridge_correction_matrix_mask_0` 与 `typo_suppression_mask_off`（均显式 `autocorrect_types: 0`）：`sahnghao`/`sahng` 的主切分、分段边界、本地候选与 `online_query` 统一回到字面切分 `sa'h'n'g'hao` / `sa'h'n'g`，不再发送纠错后的读音。
+   - `qp_umlaut_v_syllables`：`jv` 停用纠错别名表中的 `jv → ju` 后主切分为 `jv`（与同用例中的 `qv`/`xv`/`yv` 一致），词典仍经 `normalize_umlaut_aliases` 查出「居」并保持云端 `to_google_spelling` 输出 `ju`。
+   - `qp_missing_final_g`：原场景未写 `options`（golden 运行器默认 `autocorrect_types: 0`），因本次关闭纠错时明确停用 `on → ong` 别名，该场景显式设置 `autocorrect_types: 3` 继续覆盖开启纠错时的缺尾 `g` 补全行为，同时由会话回归测试覆盖出厂默认开启与全部关闭两种状态。
+
+本次只修复全部纠错开关关闭后的主切分别名漏网问题；按类型正交拆分纠错开关及多端设置页改动已拆至 #12346 单独推进。此前[合法全拼输入的纠错别名层不变](2026-11-30-quanpin-defer-corrections-of-legal-input.md)仍适用于纠错开启路径。
 
 ## Alternatives considered
 
-- **保留别名，只清除 `corrected_from` 标记**：实现更小，但关闭纠错后仍会查询纠错读音并展示改正候选，不能满足开关的行为语义。
-- **把纠错类型拆成独立偏好并改造所有宿主设置页**：能覆盖 issue 中的长期提案，但会扩大到偏好契约和六个平台设置页，本次只处理已确认的全关后仍触发问题。
-- **修改别名表本身**：会改变纠错开启时的既有切分和兼容行为，不能只作用于关闭开关的请求，因此不采用。
+- **保留 `CutMode::Correction` 主切分，只在 `QuanpinDictionary::query` 末尾后置过滤带 `corrected_from` 的候选**：看似改动集中，但存在多处根本缺陷——真实会话传入非空 `segmentation` 且 `reads_as_full_pinyin_while_typing("siton")` 为真时会跳过过滤、`raw_segmentation` 与云端/AI `online_query` 仍发出纠错读音、开启模糊音时无法与纠错关闭解耦，且未真正查询字面切分候选。因此放弃。
+- **在本次 PR 一并按纠错类型正交拆分主切分别名与偏好契约**：能覆盖 #12346 的长期需求，但会扩大到偏好契约与六个平台设置页，超出 #12067 已确认的 Bug 修复范围，因此留给 #12346 独立实现。
+- **直接删除 `correction_aliases()` 里的规则**：会破坏纠错开启时的既有补全与纠错行为，因此不采用。
 
 ## Consequences
 
-关闭全部纠错时，`siton` 和 `xiton` 不再通过 `on` 到 `ong` 的别名查到纠错候选，也不会被标记为纠错。纠错打开时原有别名行为保持不变。关闭纠错的自动切分不使用共享的纠错切分缓存，换取不同纠错掩码之间不会复用错误主切分的确定性。
+- 关闭全部纠错开关后（无论是否开启模糊音），输入 `siton`/`xiton` 按字面切分为 `si'ton`/`xi'ton`，线上查询发送 `si'ton`/`xi'ton`，仅作为正常字面前缀匹配产出不带 `corrected_from` 的候选；输入 `sahng`/`sahnghao`/`zhonguo` 不再命中 `ahng → hang` / `on → ong` 纠错别名，也不产出任何带纠错标记的候选。
+- 开启纠错开关时的主切分、别名补全与缓存行为保持不变。
+- `autocorrect_types == 0` 路径跳过 `cut_pinyin_with_corrections` 动态规划，全拼会话相关分配预算测试减少 2–9 次堆分配。
 
 ## Verification
 
-新增全拼词典回归测试，使用合成词库确认纠错打开时 `siton` 得到带标记的 `斯通`，随后关闭全部开关时该候选消失且结果没有纠错标记。已运行 `cargo fmt --all`。由于本机磁盘空间不足，未运行 Cargo 构建或测试，需由 CI 验证编译和完整测试。
+- 在 Mac Studio（`rbuild`）上运行 `cargo test -p msime-engine --lib` 与 `cargo test -p msime-engine --test golden`（覆盖新增 `QuanpinDictionary` 单测与 `Session` 端到端回归测试、全部词典分配对照测试及 300 条脚本 golden / 真实语句 golden）。
+- 运行 `cargo fmt --all -- --check`、`git diff --check` 与 `pnpm run verify-notes`。

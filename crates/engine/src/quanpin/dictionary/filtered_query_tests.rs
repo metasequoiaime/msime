@@ -9,7 +9,7 @@ fn old_filtered(
     fuzzy: FuzzyPinyinOptions,
     mut keep: impl FnMut(&str, &str, &str, bool) -> bool,
 ) -> Vec<WordItem> {
-    let mut rows = dictionary.query_with_autocorrect_filter(raw, segmentation, 0, fuzzy, false);
+    let mut rows = dictionary.query(raw, segmentation, 0, fuzzy);
     rows.retain(|row| keep(&row.word, &row.pinyin, &row.canonical_pinyin, row.fuzzy));
     rows
 }
@@ -447,7 +447,7 @@ impl QuanpinDictionary {
                 types,
                 || {
                     let segments = segments.get_or_insert_with(|| {
-                        resolve_cached_segments(segmentation_cache, raw, segmentation)
+                        resolve_cached_segments(segmentation_cache, raw, segmentation, types)
                     });
                     resolve_series_query(raw, segments, types)
                 },
@@ -477,7 +477,7 @@ impl QuanpinDictionary {
         self.drop_personal_scored_results();
         if self.series_cache.contains(&slot) {
             if self.database.database_changed() {
-                segments.get_or_insert_with(|| self.resolve_segments(raw, segmentation));
+                segments.get_or_insert_with(|| self.resolve_segments(raw, segmentation, types));
                 self.reset_cache();
             }
             if let Some(cached) = self.series_cache.get_ref(&slot) {
@@ -489,7 +489,7 @@ impl QuanpinDictionary {
             }
         }
 
-        let segments = segments.unwrap_or_else(|| self.resolve_segments(raw, segmentation));
+        let segments = segments.unwrap_or_else(|| self.resolve_segments(raw, segmentation, types));
 
         let resolution = resolution.unwrap_or_else(|| {
             self.resolution_cache
