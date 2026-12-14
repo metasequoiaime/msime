@@ -8,6 +8,8 @@ Status: proposed
 
 动手前已检索现有决策。语法模型的本地快照与按需下载规则见 [语法模型本地快照](../../implemented/feature/2026-10-26-grammar-model-local-snapshot.md)，万象权重与 CC BY 4.0 署名见 [万象权重署名](../../implemented/process/2026-10-29-rime-wanxiang-weights-attribution.md)。这些决定只覆盖整句模型、随包词库中的权重和许可证，不授权把新的移动编码或词库直接编入客户端。
 
+上游 [`v18.4.0` 的万象双拼代数](https://github.com/amzxyz/rime-wanxiang/blob/f1c0cb29a449b3187902c7e2e09e2b60a9a03744/wanxiang_algebra.yaml) 会按声调改变同一韵母的键位。现有 26 键自定义双拼每个韵母只保存一枚键，无法表示该代数。与之独立的[万象辅助码](../../implemented/feature/2026-10-12-mobile-helpcode-table-import.md)已可通过三端的单表入口手动导入。
+
 ## Proposal
 
 把“万象拼音输入方案”拆成独立契约，先确认含义和资源，再按共享引擎、移动宿主和设置入口分阶段实现。第一阶段只固化以下边界，不新增用户可选入口：

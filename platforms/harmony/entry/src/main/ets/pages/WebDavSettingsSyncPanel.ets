@@ -14,7 +14,7 @@ export struct WebDavSettingsSyncPanel {
   @State private url: string = '';
   @State private username: string = '';
   @State private password: string = '';
-  @State private message: string = '';
+  @State private message: ResourceStr = '';
   @State private busy: boolean = false;
   private active: boolean = false;
 
@@ -31,7 +31,7 @@ export struct WebDavSettingsSyncPanel {
   private async execute<T>(call: WebDavCall): Promise<T> {
     const reply = WebDavSettingsSync.read<T>(await this.request(call));
     if (!reply.ok || reply.value === undefined) {
-      throw new Error(WebDavSettingsSync.error(reply.error));
+      throw new Error(reply.error ?? 'settings_sync_protocol');
     }
     return reply.value;
   }
@@ -43,9 +43,23 @@ export struct WebDavSettingsSyncPanel {
     try {
       await action();
     } catch (error) {
-      if (this.active) this.message = error instanceof Error ? error.message : WebDavSettingsSync.error(undefined);
+      if (this.active) this.message = this.operationError(error instanceof Error ? error.message : undefined);
     } finally {
       if (this.active) this.busy = false;
+    }
+  }
+
+  private operationError(code: string | undefined): Resource {
+    switch (code) {
+      case 'conflict': return $r('app.string.settings_webdav_error_revision');
+      case 'invalid_settings_sync': return $r('app.string.settings_webdav_error_connection');
+      case 'settings_sync_not_configured': return $r('app.string.settings_webdav_error_not_configured');
+      case 'clipboard_identity_missing': return $r('app.string.settings_webdav_error_not_enrolled');
+      case 'clipboard_device_pending': return $r('app.string.settings_webdav_error_not_approved');
+      case 'settings_sync_recovery_conflict': return $r('app.string.settings_webdav_error_recovery_conflict');
+      case 'settings_sync_log_full': return $r('app.string.settings_webdav_error_log_full');
+      case 'privacy_consent_required': return $r('app.string.settings_webdav_consent_required');
+      default: return $r('app.string.settings_webdav_error_generic');
     }
   }
 
@@ -78,15 +92,18 @@ export struct WebDavSettingsSyncPanel {
     if (!this.active) return;
     this.applyConfiguration(saved);
     await this.readDevice();
-    if (this.active) this.message = saved.configured ? '已保存连接' : '已停止同步';
+    if (this.active) {
+      this.message = saved.configured ? $r('app.string.settings_webdav_connection_saved')
+        : $r('app.string.settings_webdav_stopped');
+    }
   }
 
   private stop(): void {
     this.getUIContext().showAlertDialog({
-      title: '停止设置同步？',
-      message: '本机连接将被清除。网盘中已经同步的设置会保留。',
-      primaryButton: { value: '取消', action: (): void => {} },
-      secondaryButton: { value: '停止同步', action: (): void => {
+      title: $r('app.string.settings_webdav_stop_title'),
+      message: $r('app.string.settings_webdav_stop_message'),
+      primaryButton: { value: $r('app.string.settings_cancel'), action: (): void => {} },
+      secondaryButton: { value: $r('app.string.settings_webdav_stop'), action: (): void => {
         this.perform((): Promise<void> => this.save({ url: '', username: '', password: '' }));
       } }
     });
@@ -101,10 +118,10 @@ export struct WebDavSettingsSyncPanel {
 
   private approve(item: WebDavDevice): void {
     this.getUIContext().showAlertDialog({
-      title: '批准此设备？',
-      message: `请核对另一台设备显示的核对码 ${item.code}。`,
-      primaryButton: { value: '取消', action: (): void => {} },
-      secondaryButton: { value: '批准', action: (): void => {
+      title: $r('app.string.settings_webdav_approve_title'),
+      message: $r('app.string.settings_webdav_approve_message', item.code),
+      primaryButton: { value: $r('app.string.settings_cancel'), action: (): void => {} },
+      secondaryButton: { value: $r('app.string.settings_webdav_approve'), action: (): void => {
         this.perform((): Promise<void> => this.listDevices({ operation: 'approve', device_id: item.device_id }));
       } }
     });
@@ -115,27 +132,36 @@ export struct WebDavSettingsSyncPanel {
     if (!this.active) return;
     const report = result.report?.Ok;
     if (result.report?.Err !== undefined) {
-      this.message = WebDavSettingsSync.error(result.report.Err);
+      this.message = this.operationError(result.report.Err);
     } else if (report !== undefined && report.conflicts.length > 0) {
-      this.message = '本机和网盘修改了同一设置，已保留两份设置';
+      this.message = $r('app.string.settings_webdav_conflict');
     } else {
-      this.message = result.network ? '设置已同步' : '本轮未联网，请稍后重试';
+      this.message = result.network ? $r('app.string.settings_webdav_synced') : $r('app.string.settings_webdav_offline');
     }
+  }
+
+  private deviceLabel(item: WebDavDevice): Resource {
+    if (item.current) return $r('app.string.settings_webdav_device_current', item.code);
+    if (item.approved) return $r('app.string.settings_webdav_device_approved', item.code);
+    return $r('app.string.settings_webdav_device_pending', item.code);
   }
 
   @Builder
   connectionForm() {
     Column({ space: 10 }) {
-      Text('WebDAV 连接').fontSize(18).fontWeight(FontWeight.Medium).width('100%')
-      TextInput({ text: this.url, placeholder: '服务器地址' }).accessibilityText('服务器地址')
+      Text($r('app.string.settings_webdav_connection')).fontSize(18).fontWeight(FontWeight.Medium).width('100%')
+      TextInput({ text: this.url, placeholder: $r('app.string.settings_webdav_server') })
+        .accessibilityText($r('app.string.settings_webdav_server'))
         .enabled(!this.busy).onChange((text: string): void => { this.url = text; })
-      TextInput({ text: this.username, placeholder: '账号' }).accessibilityText('账号')
+      TextInput({ text: this.username, placeholder: $r('app.string.settings_webdav_username') })
+        .accessibilityText($r('app.string.settings_webdav_username'))
         .enabled(!this.busy).onChange((text: string): void => { this.username = text; })
-      TextInput({ text: this.password, placeholder: this.saved?.password_saved === true ? '已保存应用密码' : '应用密码' })
-        .accessibilityText('应用密码').type(InputType.Password).enabled(!this.busy)
+      TextInput({ text: this.password, placeholder: this.saved?.password_saved === true
+        ? $r('app.string.settings_webdav_password_saved') : $r('app.string.settings_webdav_password') })
+        .accessibilityText($r('app.string.settings_webdav_password')).type(InputType.Password).enabled(!this.busy)
         .onChange((text: string): void => { this.password = text; })
       Flex({ wrap: FlexWrap.Wrap, direction: FlexDirection.Row }) {
-        Button('保存连接').enabled(this.saved !== null && !this.busy &&
+        Button($r('app.string.settings_webdav_save')).enabled(this.saved !== null && !this.busy &&
           this.url.trim().length > 0 && this.username.trim().length > 0)
           .margin({ right: 8, bottom: 6 })
           .onClick((): void => {
@@ -143,10 +169,10 @@ export struct WebDavSettingsSyncPanel {
               url: this.url.trim(), username: this.username.trim(), password: this.password
             }));
           })
-        Button('重新载入').enabled(!this.busy).margin({ right: 8, bottom: 6 })
+        Button($r('app.string.settings_webdav_reload')).enabled(!this.busy).margin({ right: 8, bottom: 6 })
           .onClick((): void => { this.perform((): Promise<void> => this.reload()); })
         if (this.saved?.configured === true) {
-          Button('停止同步').enabled(!this.busy).margin({ bottom: 6 })
+          Button($r('app.string.settings_webdav_stop')).enabled(!this.busy).margin({ bottom: 6 })
             .onClick((): void => this.stop())
         }
       }.width('100%')
@@ -156,38 +182,39 @@ export struct WebDavSettingsSyncPanel {
   @Builder
   deviceControls() {
     Column({ space: 10 }) {
-      Text('同步设备').fontSize(18).fontWeight(FontWeight.Medium).width('100%')
+      Text($r('app.string.settings_webdav_devices')).fontSize(18).fontWeight(FontWeight.Medium).width('100%')
       if (this.device?.code) {
-        Text(`本机核对码 ${this.device?.code}`).width('100%')
+        Text($r('app.string.settings_webdav_verification_code', this.device?.code ?? '')).width('100%')
       }
       if (!this.networkAllowed) {
-        Text('同意隐私政策后可联网同步').width('100%')
+        Text($r('app.string.settings_webdav_consent_required')).width('100%')
       } else {
         Flex({ wrap: FlexWrap.Wrap, direction: FlexDirection.Row }) {
           if (this.device !== null && this.device.device_id === null) {
-            Button('登记此设备').enabled(!this.busy).margin({ right: 8, bottom: 6 })
+            Button($r('app.string.settings_webdav_enroll')).enabled(!this.busy).margin({ right: 8, bottom: 6 })
               .onClick((): void => { this.perform((): Promise<void> => this.listDevices({ operation: 'devices' }, true)); })
           } else {
-            Button('刷新设备').enabled(!this.busy).margin({ right: 8, bottom: 6 })
+            Button($r('app.string.settings_webdav_refresh_devices')).enabled(!this.busy).margin({ right: 8, bottom: 6 })
               .onClick((): void => { this.perform((): Promise<void> => this.listDevices({ operation: 'devices' })); })
           }
           if (this.device?.approved === true) {
-            Button('立即同步').enabled(!this.busy).margin({ bottom: 6 })
+            Button($r('app.string.settings_webdav_sync_now')).enabled(!this.busy).margin({ bottom: 6 })
               .onClick((): void => { this.perform((): Promise<void> => this.sync()); })
           } else if (this.device?.device_id) {
-            Text('等待设备批准').margin({ top: 8 })
+            Text($r('app.string.settings_webdav_waiting_approval')).margin({ top: 8 })
           }
         }.width('100%')
         ForEach(this.devices, (item: WebDavDevice) => {
           Row({ space: 8 }) {
             Column({ space: 3 }) {
-              Text(item.name || '设备').width('100%').maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
-              Text(`${item.current ? '本机' : item.approved ? '已批准' : '待批准'} · ${item.code}`)
+              Text(item.name ? item.name : $r('app.string.settings_webdav_device'))
+                .width('100%').maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+              Text(this.deviceLabel(item))
                 .width('100%').fontColor($r('sys.color.font_secondary'))
             }.layoutWeight(1)
             if (this.device?.approved === true && !item.approved && !item.current) {
-              Button('批准').enabled(!this.busy).onClick((): void => this.approve(item))
-              Button('拒绝').enabled(!this.busy).onClick((): void => {
+              Button($r('app.string.settings_webdav_approve')).enabled(!this.busy).onClick((): void => this.approve(item))
+              Button($r('app.string.settings_webdav_reject')).enabled(!this.busy).onClick((): void => {
                 this.perform((): Promise<void> => this.listDevices({ operation: 'reject', device_id: item.device_id }));
               })
             }
@@ -200,14 +227,14 @@ export struct WebDavSettingsSyncPanel {
   build() {
     Column({ space: 12 }) {
       Row({ space: 12 }) {
-        Button('返回').onClick((): void => this.back())
-        Text('设置同步').fontSize(20).fontWeight(FontWeight.Medium).layoutWeight(1)
+        Button($r('app.string.settings_back')).onClick((): void => this.back())
+        Text($r('app.string.settings_webdav_sync')).fontSize(20).fontWeight(FontWeight.Medium).layoutWeight(1)
       }.width('100%').padding({ left: 16, right: 16, top: 12 })
       Scroll() {
         Column({ space: 18 }) {
           this.connectionForm()
-          if (this.busy || this.message.length > 0) {
-            Text(this.busy ? '正在处理…' : this.message).width('100%')
+          if (this.busy || this.message !== '') {
+            Text(this.busy ? $r('app.string.settings_webdav_busy') : this.message).width('100%')
           }
           if (this.saved?.configured === true) this.deviceControls()
         }.width('100%').constraintSize({ maxWidth: 720 }).padding(16)

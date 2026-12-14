@@ -3,6 +3,7 @@
 #include "../../../shared/contracts/windows_ipc.h"
 #include "../../compat/WindowsDpi.h"
 #include "../../../common/HostApiString.h"
+#include "../../../common/ChineseTextConversion.h"
 #include "AuxListener.h"
 #include "VoiceTheme.h"
 #include "CandidateAppearance.h"
@@ -835,6 +836,9 @@ msime::windows::TsfLocalConfig tsf_local_config(
       if (key.is_string() && key.get_ref<const std::string &>().size() == 1)
         preserved.push_back(key.get_ref<const std::string &>()[0]);
   config.preserve_english = msime::windows::preserved_english_mask(preserved);
+  // 大写锁定时使用英文标点（#11789）：缺键保持默认关。
+  config.caps_lock_ascii_punctuation =
+      preferences.value("caps_lock_ascii_punctuation", false);
   return config;
 }
 
@@ -1299,7 +1303,8 @@ int wmain(int argc, wchar_t **argv) {
             config.candidate_show_preedit_area, true,
             stored_candidate_layout.show_app_logo,
             stored_candidate_layout.reserved_gloss_lines,
-            stored_candidate_layout.show_page_number}
+            stored_candidate_layout.show_page_number,
+            stored_candidate_layout.correction_display}
             .encode());
     auto candidate_cloud_badge = std::make_shared<std::atomic<bool>>(
         prepared.at("value").at("preferences").value("candidate_cloud_badge", true));
@@ -1344,6 +1349,7 @@ int wmain(int argc, wchar_t **argv) {
                       FanyImeProtocol::UiLessCandidates |
                       FanyImeProtocol::HostOnlineCandidates |
                       FanyImeProtocol::GroupedPanelKeys |
+                      FanyImeProtocol::ShiftCandidateSelection |
                       FanyImeProtocol::OrderedPreferences |
                       FanyImeProtocol::GameHostCandidate |
                       FanyImeProtocol::FieldTraits |
@@ -1355,6 +1361,7 @@ int wmain(int argc, wchar_t **argv) {
                       FanyImeProtocol::UiLessCandidates |
                       FanyImeProtocol::HostOnlineCandidates |
                       FanyImeProtocol::GroupedPanelKeys |
+                      FanyImeProtocol::ShiftCandidateSelection |
                       FanyImeProtocol::OrderedPreferences |
                       FanyImeProtocol::GameHostCandidate |
                       FanyImeProtocol::FieldTraits | FanyImeProtocol::QuickPhraseCursor |
@@ -1521,6 +1528,10 @@ int wmain(int argc, wchar_t **argv) {
           next.polish_prompt_custom_3 = input.value("polish_prompt_custom_3", std::string{});
           const auto next_scheme = running_scheme(preferences, language_dictionaries);
           next.traditional_output = displayed_character_set_output(preferences, next_scheme);
+          const auto variant = preferences.value("traditional_chinese_variant", nlohmann::json("s2t"));
+          next.traditional_variant = variant.is_string()
+              ? msime::host_api::traditional_variant_code(variant.get<std::string>())
+              : 0;
           std::lock_guard lock(*voice_config_mutex);
           *voice_config = std::move(next);
         };
@@ -1643,7 +1654,7 @@ int wmain(int argc, wchar_t **argv) {
         [statistics_directory = config.state_root.u8string()](const std::string &text, uint64_t milliseconds) {
           record_typing_statistics_async(
               statistics_directory, text, TypingSource::Voice,
-              foreground_is_fullscreen(GetForegroundWindow()));
+              foreground_mutes_typing_audio(GetForegroundWindow()));
           record_voice_duration_async(statistics_directory, milliseconds);
         });
     voice_session = voice.get();
@@ -1787,6 +1798,8 @@ int wmain(int argc, wchar_t **argv) {
         static_cast<unsigned>(config.candidate_font_size),
         static_cast<unsigned>(config.candidate_preedit_font_size),
         candidate_regular_font_weight};
+    if (const auto fonts = candidate_font_settings(prepared.at("value").at("preferences")))
+      candidate_settings.fonts.han_family = fonts->han_family;
     candidate_settings.layout = CandidateLayoutSettings::decode(candidate_layout->load(std::memory_order_acquire));
     candidate_settings.mouse_wheel = candidate_mouse_wheel->load(std::memory_order_acquire);
     DesktopCandidates candidates({
@@ -2364,7 +2377,7 @@ int wmain(int argc, wchar_t **argv) {
           record_typing_statistics_async(
               statistics_directory, text,
               batch.english ? TypingSource::English : TypingSource::Unknown,
-              foreground_is_fullscreen(GetForegroundWindow()));
+              foreground_mutes_typing_audio(GetForegroundWindow()));
           return true;
         },
         // Per-key press counts for the key heatmap. The DLL counts them because only it sees the scan code, and it buffers nothing until a probe is answered here, so refusing while statistics are off is what keeps every host process from counting at all. The ids are ASCII by the time the parser accepted them; which ones are canonical is the shared store's rule.
@@ -2490,6 +2503,7 @@ int wmain(int argc, wchar_t **argv) {
     bool quns_cost_logged = false;
     msime::windows::TsfConfigDeliveryTracker tsf_config_delivery;
     uint64_t caps_lock_applied_revision = 0;
+    uint64_t caps_lock_session_applied_revision = 0;
     // 后台更新检查只在受管理的 Server 里做：预览实例是开发和测试用的，不该替用户联网，也不该弹通知。线程五分钟后第一次调用共享层，之后每小时一次（UpdateNotifier.h）；有新版本时弹一个临时的通知区域气泡，点它和托盘的「关于」一样打开设置窗口的「关于」页。记录放在本用户的目录（UpdateRecordDirectory.h）而不是状态根：安装后的状态根整台机器共用，几个用户共用一份「提醒过哪个构建」会让后登录的用户收不到通知。拿不到这个目录或建不出窗口时只记一条诊断，不影响输入。
     startup_stage = "update_notifier";
     std::optional<UpdateNotifier> update_notifier;
@@ -2825,6 +2839,12 @@ int wmain(int argc, wchar_t **argv) {
         toolbar.set_language_state(language);
       }
       const auto current_caps_lock_revision = caps_lock_revision.snapshot();
+      if (current_caps_lock_revision != caps_lock_session_applied_revision) {
+        const bool enabled = caps_lock.load(std::memory_order_acquire);
+        if (server.set_caps_lock(enabled) &&
+            caps_lock_revision.is_current(current_caps_lock_revision))
+          caps_lock_session_applied_revision = current_caps_lock_revision;
+      }
       if (current_caps_lock_revision != caps_lock_applied_revision) {
         if (const auto view = server.mode_view()) {
           const bool enabled = caps_lock.load(std::memory_order_acquire);
@@ -2834,10 +2854,9 @@ int wmain(int argc, wchar_t **argv) {
         }
       }
       const bool fullscreen = presentation != ForegroundPresentation::Windowed;
-      // The DLL's activation edges, not the mode view: a temporary focus
-      // suspension (Win+. for instance) empties the view without deactivating
-      // anything, and gating on the view made the toolbar blink away each time.
-      const bool ime_now_active = ime_active.load(std::memory_order_acquire);
+      // 临时失焦（如 Win+.）时模式快照会读空，但会话仍在。只有真正停用或断开后才收起工具栏和菜单。
+      const bool ime_now_active =
+          ime_active.load(std::memory_order_acquire) && server.mode_active();
       const bool show_toolbar = ShouldShowFloatingToolbar(
           toolbar_visible, fullscreen, ime_now_active);
       // 工具栏的弹出菜单开着时用户正在用它，不算空闲。

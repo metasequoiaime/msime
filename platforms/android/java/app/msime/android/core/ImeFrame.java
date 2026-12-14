@@ -17,7 +17,7 @@ import android.widget.LinearLayout;
 /**
  * 包住键区的容器：键行与底行经这里放进键盘的竖向布局，导航栏颜色在这里跟随键盘底色。
  *
- * <p>单手模式（`touch_one_handed` 为 `left` / `right`）时，键行与底行收窄到总宽的 85% 推向那一侧（大屏上「侧栏 + 键区」缩到手机大小贴到屏幕那一侧，见 {@link KeyboardFormFactorPolicy#oneHandedBlockWidthDp}），另一侧是 {@link OneHandGutterView}：‹ 换到另一侧、⤢ 退出单手模式，两者都只写偏好（经 SVC 的 toggleOneHanded）。工具栏与候选条不在这里，保持全宽。`off` 时侧栏不显示，键区占满全宽，与原来相同。
+ * <p>单手模式（`touch_one_handed` 为 `left` / `right`）时，键行与底行收窄到总宽的 85% 推向那一侧（大屏上「侧栏 + 键区」缩到手机大小贴到屏幕那一侧，见 {@link KeyboardFormFactorPolicy#oneHandedBlockWidthDp}），另一侧是 {@link OneHandGutterView}：‹ 换到另一侧、⤢ 退出单手模式，两者都只写偏好（经 SVC 的 toggleOneHanded）。工具栏、候选条和候选面板跟随键列的实测宽度与位置。`off` 时侧栏不显示，键区占满全宽，与原来相同。
  *
  * <p>大屏单手时空出来的那一侧可以放侧边数字键盘（#10203，{@link ImeSidePad}）：贴在屏幕边上，和侧栏之间是一块不接触摸的空白。它和侧栏、键区在同一行里，外接键盘收起整行、半透明候选画布盖住整行时一起收起或隐藏。
  */
@@ -124,6 +124,44 @@ final class ImeFrame {
         if (row.getVisibility() != visibility) row.setVisibility(visibility);
     }
 
+    /** 顶部一行只扣键区外的空白。候选面板和键盘列同级，还要扣掉键盘列里的系统栏内边距。 */
+    record CandidateInsets(int left, int right, int panelLeft, int panelRight) {
+        static final CandidateInsets FULL = new CandidateInsets(0, 0, 0, 0);
+
+        static CandidateInsets fromKeys(boolean active, boolean keysAtEnd, boolean rtl,
+                int rowWidth, int keyWidth, int paddingLeft, int paddingRight) {
+            if (!active || keyWidth <= 0 || rowWidth <= 0) return FULL;
+            int space = Math.max(0, rowWidth - keyWidth);
+            int left = keysAtEnd != rtl ? space : 0;
+            int right = space - left;
+            return new CandidateInsets(left, right, left + paddingLeft, right + paddingRight);
+        }
+    }
+
+    /** 在外框量过键盘列、还没量覆盖层时调用。只在宽度或位置变化时重测键盘列，避免从测量里再发起布局。 */
+    boolean alignCandidates(View base) {
+        if (base != keyboard || row == null || row.getParent() != keyboard) return false;
+        CandidateInsets insets = CandidateInsets.fromKeys(
+            !keysCollapsed && gutter.getParent() == row && row.getMeasuredHeight() > 0,
+            row.indexOfChild(column) > 0, row.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL,
+            row.getMeasuredWidth(), column.getMeasuredWidth(), keyboard.getPaddingLeft(), keyboard.getPaddingRight());
+        setHorizontalMargins(s.expandedCandidateCanvas, insets.panelLeft(), insets.panelRight());
+        setHorizontalMargins(s.imeNineKeyPanel.root(), insets.panelLeft(), insets.panelRight());
+        setHorizontalMargins(s.imeCompositionEditor.root(), insets.panelLeft(), insets.panelRight());
+        s.imeCandidatePanelCue.alignHorizontal(insets.panelLeft(), insets.panelRight());
+        if (!setHorizontalMargins(s.candidateCanvasRegion, insets.left(), insets.right())) return false;
+        keyboard.forceLayout();
+        return true;
+    }
+
+    private static boolean setHorizontalMargins(View view, int left, int right) {
+        if (view == null || !(view.getLayoutParams() instanceof ViewGroup.MarginLayoutParams params)
+                || (params.leftMargin == left && params.rightMargin == right)) return false;
+        params.leftMargin = left;
+        params.rightMargin = right;
+        return true;
+    }
+
     /** 按默认布局参数放入键区。 */
     void wrap(ViewGroup keyArea) {
         column().addView(keyArea, LayoutPolicy.matchWidthWrapParams());
@@ -134,6 +172,14 @@ final class ImeFrame {
     void wrap(ViewGroup keyArea, ViewGroup.LayoutParams params) {
         column().addView(keyArea, params);
         applyOneHanded();
+    }
+
+    /** 分离的九键沿用手动单手模式的数字面板，但不带换边、退出按钮，不写单手偏好。 */
+    NineKeySplitPolicy.Columns splitNineKey() {
+        Configuration config = s.getResources().getConfiguration();
+        return NineKeySplitPolicy.columns(s.splitKeyboardEnabled, config.smallestScreenWidthDp, config.screenWidthDp,
+            config.orientation == Configuration.ORIENTATION_LANDSCAPE, s.splitKeyboardPortrait, s.splitKeyboardThresholdDp,
+            s.imeLetterRows.drawnTouchLayout(), s.keyboardLayer, s.floatingDrawn(), oneHanded(s.oneHandedMode));
     }
 
     /** 按当前 `touch_one_handed` 摆放侧栏与键区，大屏上再按 `touch_one_handed_side_panel` 和此刻的键面摆上或摘下侧边数字键盘；与上次相同时只刷新颜色。渲染与换肤时调用，切 123、切中英、换方案都经过渲染。分离式键盘画着的时候单手模式不生效（存着的值不变，回到不分离时自动恢复），见 {@link SplitKeyboardPolicy#effectiveOneHanded}。 */
@@ -152,18 +198,28 @@ final class ImeFrame {
         // 侧边数字键盘只在九键一族的字母层画；键面按键行建出来时的布局算，不按还没重建的会话快照。
         boolean padShown = padDp > 0 && OneHandSidePadPolicy.shown(s.oneHandedSidePanel, mode, padDp,
             s.imeLetterRows.drawnTouchLayout(), s.keyboardLayer, s.imeLetterRows.numberPadDrawn());
-        String applied = mode + ":" + blockDp + ":" + (padShown ? padDp : 0);
+        NineKeySplitPolicy.Columns split = splitNineKey();
+        String layout = split == null ? mode : "nine-split";
+        String applied = layout + ":" + blockDp + ":" + (padShown ? padDp : 0) + ":" + split;
         if (applied.equals(appliedMode)) return;
-        boolean surfaceChanged = !appliedMode.startsWith(mode + ":");
+        boolean surfaceChanged = !appliedMode.startsWith(layout + ":");
         appliedMode = applied;
-        // 大屏上单手模式开关会改变键盘表面铺不铺满窗口（KeyboardFormFactorPolicy.surfaceWidthDp），表面要跟着重排。
+        // 大屏上单手模式、九键分离会改变键盘表面铺不铺满窗口（KeyboardFormFactorPolicy.surfaceWidthDp），表面要跟着重排。
         if (surfaceChanged) s.imeStyler.applyKeyboardSurfaceGeometry();
         if (gutter.getParent() != null) row.removeView(gutter);
         sidePad.detachFrom(row);
         if (!oneHanded(mode)) {
             ViewPolicy.hide(gutter);
             row.setGravity(Gravity.NO_GRAVITY);
-            column.setLayoutParams(LayoutPolicy.weightedWrapParams(1));
+            if (split == null) {
+                column.setLayoutParams(LayoutPolicy.weightedWrapParams(1));
+            } else {
+                column.setLayoutParams(LayoutPolicy.weightedWrapParams(split.keys()));
+                int start = row.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL ? 1 : 0;
+                row.addView(sidePad.spacer(), start, LayoutPolicy.weightedMatchParentParams(split.gap()));
+                row.addView(sidePad.pad(), start * 2, LayoutPolicy.weightedMatchParentParams(split.digits()));
+                s.imeStyler.applySkinToView(sidePad.pad());
+            }
             row.requestLayout();
             return;
         }

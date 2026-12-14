@@ -1,4 +1,5 @@
 #include "DictionaryCollectionsWindow.h"
+#include "DictionaryCollectionsLayout.h"
 #include "../../common/DictionaryCollectionsModel.h"
 #include <commdlg.h>
 #include <wincrypt.h>
@@ -10,7 +11,7 @@
 namespace msime::settings {
 namespace {
 using Json = nlohmann::json;
-enum Control { Entries = 101, Name, Kind, Format, Target, Create, Rename, Import, Enable, Disable, Remove, Refresh, Status };
+enum Control { Entries = 101, Name, Kind, Format, Target, Create, Rename, Import, Enable, Disable, Remove, Refresh, Status, Empty };
 std::wstring wide(const std::string &text) {
   const int count = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, text.data(), static_cast<int>(text.size()), nullptr, 0);
   std::wstring value(static_cast<size_t>(count), L'\0');
@@ -59,7 +60,7 @@ struct Window {
   void add(const wchar_t *type, const wchar_t *title, DWORD style, int id, int x, int y, int width, int height) {
     const auto px = [&](int value) { return MulDiv(value, dpi, 96); };
     auto child = CreateWindowExW(0, type, title, WS_CHILD | WS_VISIBLE | style,
-        px(x), px(y), px(width), px(height), hwnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)), GetModuleHandleW(nullptr), nullptr);
+        px(x), px(y), px(x + width) - px(x), px(y + height) - px(y), hwnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)), GetModuleHandleW(nullptr), nullptr);
     SendMessageW(child, WM_SETFONT, reinterpret_cast<WPARAM>(font), TRUE);
   }
   void create(HWND window) {
@@ -69,26 +70,36 @@ struct Window {
     RECT rect{0, 0, MulDiv(740, dpi, 96), MulDiv(530, dpi, 96)};
     AdjustWindowRectEx(&rect, static_cast<DWORD>(GetWindowLongPtrW(hwnd, GWL_STYLE)), FALSE, 0);
     SetWindowPos(hwnd, nullptr, 0, 0, rect.right - rect.left, rect.bottom - rect.top, SWP_NOMOVE | SWP_NOZORDER);
-    add(L"LISTBOX", L"词库分组", WS_BORDER | WS_VSCROLL | WS_TABSTOP | LBS_EXTENDEDSEL | LBS_NOINTEGRALHEIGHT, Entries, 20, 20, 700, 270);
-    add(L"STATIC", L"分组名称", 0, -1, 20, 306, 85, 26);
-    add(L"EDIT", L"", WS_BORDER | WS_TABSTOP | ES_AUTOHSCROLL, Name, 110, 302, 610, 28);
+    using namespace collections_layout;
+    add(L"LISTBOX", L"词库分组", WS_BORDER | WS_VSCROLL | WS_TABSTOP | LBS_EXTENDEDSEL | LBS_NOINTEGRALHEIGHT | LBS_NOTIFY, Entries, inset, 20, content, 250);
+    add(L"STATIC", L"暂无词库分组", WS_BORDER | SS_CENTER | SS_CENTERIMAGE, Empty, inset, 20, content, 250);
+    add(L"STATIC", L"分组名称", SS_CENTERIMAGE, -1, inset, 284, 85, 28);
+    add(L"EDIT", L"", WS_BORDER | WS_TABSTOP | ES_AUTOHSCROLL, Name, 110, 284, 610, 28);
     SendMessageW(control(Name), EM_SETLIMITTEXT, 1024, 0);
-    add(L"STATIC", L"词库类型", 0, -1, 20, 346, 85, 26);
-    add(L"COMBOBOX", L"词库类型", WS_TABSTOP | CBS_DROPDOWNLIST | WS_VSCROLL, Kind, 110, 342, 180, 250);
-    add(L"COMBOBOX", L"文件格式", WS_TABSTOP | CBS_DROPDOWNLIST | WS_VSCROLL, Format, 310, 342, 180, 220);
-    add(L"COMBOBOX", L"导入目标", WS_TABSTOP | CBS_DROPDOWNLIST | WS_VSCROLL, Target, 510, 342, 210, 350);
+    add(L"STATIC", L"词库类型", SS_CENTERIMAGE, -1, inset, 324, 200, 24);
+    add(L"COMBOBOX", L"词库类型", WS_TABSTOP | CBS_DROPDOWNLIST | WS_VSCROLL, Kind, inset, 350, 200, 250);
+    add(L"STATIC", L"文件格式", SS_CENTERIMAGE, -1, 240, 324, 200, 24);
+    add(L"COMBOBOX", L"文件格式", WS_TABSTOP | CBS_DROPDOWNLIST | WS_VSCROLL, Format, 240, 350, 200, 220);
+    add(L"STATIC", L"导入目标", SS_CENTERIMAGE, -1, 460, 324, 260, 24);
+    add(L"COMBOBOX", L"导入目标", WS_TABSTOP | CBS_DROPDOWNLIST | WS_VSCROLL, Target, 460, 350, 260, 350);
     for (const auto *title : {L"拼音", L"86 五笔", L"98 五笔", L"新世纪五笔", L"英文", L"快捷短语", L"粤语"})
       SendMessageW(control(Kind), CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(title));
     for (const auto *title : {L"词在前（TSV）", L"编码在前（TSV）", L"Rime", L"汉字词表", L"搜狗细胞词库"})
       SendMessageW(control(Format), CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(title));
     SendMessageW(control(Kind), CB_SETCURSEL, 0, 0); SendMessageW(control(Format), CB_SETCURSEL, 0, 0);
-    int x = 20;
+    int index = 0;
     for (auto item : {std::pair{Create, L"新建"}, {Rename, L"改名"}, {Import, L"导入…"}, {Enable, L"启用"},
         {Disable, L"停用"}, {Remove, L"删除…"}, {Refresh, L"刷新"}}) {
-      add(L"BUTTON", item.second, WS_TABSTOP | BS_PUSHBUTTON, item.first, x, 394, 92, 32); x += 101;
+      add(L"BUTTON", item.second, WS_TABSTOP | BS_PUSHBUTTON, item.first, button_left(index++), 394, button_width, 32);
     }
     add(L"STATIC", L"正在读取…", 0, Status, 20, 450, 700, 62);
     SetTimer(hwnd, 1, 100, nullptr); update(true);
+  }
+  void update_actions() {
+    const auto count = static_cast<int>(SendMessageW(control(Entries), LB_GETSELCOUNT, 0, 0));
+    const auto actions = collections_layout::available(model.busy(), count);
+    EnableWindow(control(Rename), actions.rename);
+    for (auto id : {Enable, Disable, Remove}) EnableWindow(control(id), actions.modify);
   }
   void update(bool rebuild) {
     if (rebuild) {
@@ -112,6 +123,10 @@ struct Window {
       SendMessageW(control(Target), CB_SETCURSEL, 0, 0);
     }
     for (int id = Entries; id < Status; ++id) EnableWindow(control(id), !model.busy());
+    const bool empty = rows.empty() && !model.busy() && model.error.empty();
+    ShowWindow(control(Entries), empty ? SW_HIDE : SW_SHOW);
+    ShowWindow(control(Empty), empty ? SW_SHOW : SW_HIDE);
+    update_actions();
     std::string message = model.busy() ? "正在处理…" : msime::dictionary_collections::Model::message(model.error);
     if (!model.busy() && model.error.empty() && model.report.is_object()) {
       message = "导入 " + std::to_string(model.report.value("imported", 0)) + " 条，跳过重复 " +
@@ -152,6 +167,7 @@ struct Window {
   }
   void command(int id, int notification) {
     if (model.busy()) return;
+    if (id == Entries && notification == LBN_SELCHANGE) { update_actions(); return; }
     if (id == Kind && notification == CBN_SELCHANGE) { update(true); return; }
     if (notification != BN_CLICKED) return;
     if (id == Refresh) { perform({{"operation", "load"}}); return; }
@@ -175,7 +191,7 @@ INT_PTR CALLBACK procedure(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam
     }
     if (!state) return FALSE;
     if (message == WM_TIMER) {
-      const bool changed = state->model.poll(); state->update(changed);
+      if (state->model.poll()) state->update(true);
       if (state->closing && !state->model.busy()) EndDialog(hwnd, 0);
       return TRUE;
     }

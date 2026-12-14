@@ -38,6 +38,7 @@ import { KeyboardSession } from '../keyboard/KeyboardSession';
 import { StagedResources } from '../keyboard/StagedResources';
 import { KeyboardScheme } from '../keyboard/KeyboardScheme';
 import { HarmonyAccountCloudBridge } from '../account/HarmonyAccountCloudBridge';
+import { HarmonyHuaweiSignIn } from '../account/HarmonyHuaweiSignIn';
 import { AccountSessionAdoption } from '../account/AccountSessionAdoption';
 import { utf8Length, utf8WriteComplete } from '../keyboard/Utf8';
 import { TextPolicy } from '../keyboard/TextPolicy';
@@ -1034,8 +1035,8 @@ struct Settings {
                   'dictionaryManifest', 'dictionary', 'nineKeyShuangpinLayout', 'accountName', 'cloudDictionaryDownload',
                   'typingStatistics', 'openExternalUrl', 'copyText',
                   'openSystemKeyboardSettings', 'listVoiceCaptureDevices', 'listFontFamilies',
-                  'keyboardFeedback', 'onboardingStatus',
-                  'showInputMethodPicker', 'importSkinFolder', 'startRequest', 'plugins',
+                  'keyboardFeedback', 'onboardingStatus', 'huaweiAccountAvailable',
+                  'showInputMethodPicker', 'startRequest', 'plugins',
                   'resourcePacks', 'resourcePackCancel',
                   'setupStatus', 'refreshSetupStatus', 'oobeStatus', 'retryOobeResources', 'appTheme', 'setSystemBars', 'splashSeen', 'markSplashSeen',
                   'onboardingStarted', 'onboardingFinished', 'pendingPage', 'launchPainted', 'privacyConsent'],
@@ -1146,6 +1147,7 @@ class SettingsBridge {
   // What the page was last handed, so an activation can tell a changed document from an unchanged
   // one. -1 until the page has loaded once, which never compares equal to a real revision.
   private observedRevision: number = -1;
+  private preferenceDeliveryGeneration: number = 0;
   private onboardingRequired: boolean = false;
   private onboardingReady: boolean = false;
   // 页面告知欢迎流程结束后置位，之后的设置状态读取不再压住通知卡片。
@@ -1375,12 +1377,16 @@ class SettingsBridge {
     try {
       const parsed: RevisionReply = JSON.parse(reply) as RevisionReply;
       if (parsed.ok === true && parsed.value !== undefined && parsed.value !== null) {
-        this.observedRevision =
-          PreferenceRevisionPolicy.observe(this.observedRevision, parsed.value.revision);
+        this.observePreferenceRevision(parsed.value.revision);
       }
     } catch (error) {
       KeyboardLog.error(`preference revision unreadable: ${describeError(error)}`);
     }
+  }
+
+  private observePreferenceRevision(revision: number): void {
+    this.observedRevision = PreferenceRevisionPolicy.observe(this.observedRevision, revision);
+    this.preferenceDeliveryGeneration++;
   }
 
   /** 回前台时按修订号通知已有页面；退出原生面板时强制交回快照，原生读写已记过修订号。 */
@@ -1400,15 +1406,20 @@ class SettingsBridge {
     if (!force && !PreferenceRevisionPolicy.changed(this.observedRevision, current)) {
       return;
     }
-    this.observedRevision = current;
-    // The page parks a listener under this name; calling it with the reply the page would have got
-    // from loadPreferences keeps the two paths identical.
-    if (this.webview === undefined) {
+    const webview = this.webview;
+    if (webview === undefined) {
       return;
     }
+    // 页面可能还没有监听器，或 WebView 调用可能失败。等回执后再记修订号，下次激活仍能重试。
+    const generation: number = ++this.preferenceDeliveryGeneration;
     const webReply: string = WebDavSettingsSync.pagePreferences(reply);
-    this.webview.runJavaScript(
-      `globalThis.msimeHarmonyPreferencesChanged && globalThis.msimeHarmonyPreferencesChanged(${JSON.stringify(webReply)})`)
+    webview.runJavaScript(
+      `globalThis.msimeHarmonyPreferencesChanged?.(${JSON.stringify(webReply)}) === true`)
+      .then((result: string): void => {
+        if (result === 'true' && generation === this.preferenceDeliveryGeneration && this.webview === webview) {
+          this.observePreferenceRevision(current);
+        }
+      })
       .catch((error: Object): void => {
         KeyboardLog.error(`preference change not delivered: ${describeError(error)}`);
       });
@@ -1426,21 +1437,24 @@ class SettingsBridge {
    * stylesheet inside one and refuses anything else, so importing a single file would import
    * something the catalog would then decline to list.
    */
-  /** 同步桥接立即返回，选择器和导入完成后向用户反馈结果。 */
-  importSkinFolder(): string {
-    this.runSkinImport().then((raw: string): void => {
+  /** 目录安装完成后提示用户并通知设置页刷新，取消或失败由原生选择器和提示处理。 */
+  private async importSkinFolder(): Promise<string> {
+    let imported: boolean = false;
+    try {
+      const raw: string = await this.runSkinImport();
       const reply: TextReply = JSON.parse(raw) as TextReply;
+      imported = reply.ok && typeof reply.value === 'string' && reply.value.length > 0;
       const feedback: SkinImportFeedback = SkinImportPolicy.feedback(
         reply.ok, reply.value, reply.error, this.sharedMirror !== null);
       if (feedback.publish) this.schedulePublish();
       if (feedback.message.length > 0) {
         this.uiContext?.getPromptAction().showToast({ message: feedback.message, duration: 4000 });
       }
-    }).catch((error: Object): void => {
+    } catch (error) {
       KeyboardLog.error(`skin import failed: ${describeError(error)}`);
       this.uiContext?.getPromptAction().showToast({ message: '导入皮肤失败', duration: 4000 });
-    });
-    return JSON.stringify({ ok: true, value: '', error: '' } as TextReply);
+    }
+    return JSON.stringify({ ok: true, value: imported });
   }
 
   private async runSkinImport(): Promise<string> {
@@ -1674,6 +1688,8 @@ class SettingsBridge {
         KeyboardLog.error(`plugin import failed: ${describeError(error)}`);
         deliver(JSON.stringify({ ok: false, error: 'storage' }));
       });
+    } else if (kind === 'skin_import') {
+      this.importSkinFolder().then(deliver).catch(failed);
     } else if (kind === 'candidate_skin_editor') {
       this.candidateSkinEditor(payload).then(deliver).catch((error: Object): void => {
         KeyboardLog.error(`candidate skin editor request failed: ${describeError(error)}`);
@@ -2502,8 +2518,7 @@ class SettingsBridge {
     try {
       const parsed: RepairReply = JSON.parse(reply) as RepairReply;
       if (parsed.ok === true && parsed.value !== undefined) {
-        this.observedRevision = PreferenceRevisionPolicy.observe(this.observedRevision,
-          parsed.value.snapshot.revision);
+        this.observePreferenceRevision(parsed.value.snapshot.revision);
       }
     } catch (error) {
       KeyboardLog.error(`preference repair reply unreadable: ${describeError(error)}`);
@@ -2633,6 +2648,12 @@ class SettingsBridge {
       value['harmony_shared_sandbox'] = this.sharedSandboxAvailable;
       if (release !== null) {
         value['os_version'] = release;
+      }
+      // 设备真实形态与系统显示名：「关于」页页首按真实形态写（2in1 还是 KaihongOS 的 PC 级设备），
+      // 非华为设备（没有 HMS / Account Kit）把系统名显示成 OpenHarmony，不再印 HarmonyOS。
+      value['device_type'] = deviceInfo.deviceType;
+      if (!HarmonyHuaweiSignIn.available()) {
+        value['os_name'] = 'OpenHarmony';
       }
       // Cantonese, Zhuyin and Stroke are offered only with their dictionary installed, as the desktop app's `drop_uninstalled_language_schemes` does; the keyboard leaves such a scheme out of its picker by the same rule.
       const schemes: Object | undefined = value['input_schemes'];
@@ -3833,6 +3854,11 @@ class SettingsBridge {
     return JSON.stringify({
       ok: true, value: this.onboardingRequired && !this.onboardingDone, ready: this.onboardingReady, error: ''
     } as OnboardingReply);
+  }
+
+  /** 设备有没有华为账号服务（Account Kit）。没有时（KaihongOS 等非华为设备）共享设置页不画「华为账号登录」入口。 */
+  huaweiAccountAvailable(): boolean {
+    return HarmonyHuaweiSignIn.available();
   }
 
   /**

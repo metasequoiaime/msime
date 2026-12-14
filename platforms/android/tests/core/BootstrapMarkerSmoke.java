@@ -177,6 +177,38 @@ public final class BootstrapMarkerSmoke {
             Files.deleteIfExists(copyOutside.resolve("sentinel.txt"));
             Files.deleteIfExists(copyOutside);
         }
+        Path assetRoot = Files.createTempDirectory("bootstrap-assets");
+        Path assetLinkRoot = Files.createTempDirectory("bootstrap-assets-link");
+        Path outsideAsset = Files.createTempFile("bootstrap-assets-outside", ".txt");
+        try {
+            String[] assets = {"helpcode.txt", "wubi86_helpcode.txt", "NOTICE.md"};
+            for (String asset : assets) Files.writeString(assetRoot.resolve(asset), "synthetic");
+            check(Bootstrap.completeAssetSet(assetRoot.toFile(), assets));
+            check(!Bootstrap.completeAssetSet(assetRoot.toFile(), new String[] {"../outside"}));
+            Path linkedDestination = assetLinkRoot.resolve("helpcodes");
+            Files.createSymbolicLink(linkedDestination, assetRoot);
+            check(!Bootstrap.completeAssetSet(linkedDestination.toFile(), assets));
+            Files.delete(assetRoot.resolve("wubi86_helpcode.txt"));
+            check(!Bootstrap.completeAssetSet(assetRoot.toFile(), assets));
+            Files.createSymbolicLink(assetRoot.resolve("wubi86_helpcode.txt"), outsideAsset);
+            check(!Bootstrap.completeAssetSet(assetRoot.toFile(), assets));
+            Files.delete(assetRoot.resolve("wubi86_helpcode.txt"));
+            Files.createLink(assetRoot.resolve("wubi86_helpcode.txt"), outsideAsset);
+            check(!Bootstrap.completeAssetSet(assetRoot.toFile(), assets));
+            Files.delete(assetRoot.resolve("wubi86_helpcode.txt"));
+            Files.createDirectory(assetRoot.resolve("wubi86_helpcode.txt"));
+            check(!Bootstrap.completeAssetSet(assetRoot.toFile(), assets));
+        } finally {
+            for (Path dir : new Path[] {assetRoot, assetLinkRoot}) {
+                try (Stream<Path> paths = Files.walk(dir)) {
+                    paths.sorted(Comparator.reverseOrder()).forEach(path -> {
+                        try { Files.deleteIfExists(path); }
+                        catch (Exception error) { throw new IllegalStateException(error); }
+                    });
+                }
+            }
+            Files.deleteIfExists(outsideAsset);
+        }
         System.out.println("Android bootstrap marker bounds passed");
     }
 }

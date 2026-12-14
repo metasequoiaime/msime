@@ -38,7 +38,7 @@ impl QuanpinDictionary {
                 types,
                 || {
                     let segments = segments.get_or_insert_with(|| {
-                        resolve_cached_segments(segmentation_cache, raw, segmentation)
+                        resolve_cached_segments(segmentation_cache, raw, segmentation, types)
                     });
                     resolve_series_query(raw, segments, types)
                 },
@@ -68,7 +68,7 @@ impl QuanpinDictionary {
         self.drop_personal_scored_results();
         if self.series_cache.contains(&slot) {
             if self.database.database_changed() {
-                segments.get_or_insert_with(|| self.resolve_segments(raw, segmentation));
+                segments.get_or_insert_with(|| self.resolve_segments(raw, segmentation, types));
                 self.reset_cache();
             }
             if let Some(cached) = self.series_cache.get(&slot) {
@@ -76,7 +76,7 @@ impl QuanpinDictionary {
             }
         }
 
-        let segments = segments.unwrap_or_else(|| self.resolve_segments(raw, segmentation));
+        let segments = segments.unwrap_or_else(|| self.resolve_segments(raw, segmentation, types));
 
         let resolution = resolution.unwrap_or_else(|| {
             self.resolution_cache
@@ -273,7 +273,7 @@ fn exact_saving(
     if raw.is_empty() {
         return 0;
     }
-    let segments = dictionary.resolve_segments(raw, segmentation);
+    let segments = dictionary.resolve_segments(raw, segmentation, types);
     let resolution = &dictionary
         .resolution_cache
         .get_ref(&resolution_cache_hash(types, raw, segmentation))

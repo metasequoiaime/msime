@@ -1534,6 +1534,8 @@ group("an empty Doubao address or resource ID takes the defaults the settings pa
 
 group("keeps desktop-only chrome off touch devices", () => {
   check(KeyboardFormFactorPolicy.isDesktop("2in1"), "a 2-in-1 gets the desktop candidate window");
+  check(KeyboardFormFactorPolicy.isDesktop("pc"), "KaihongOS PC 设备也走桌面候选窗");
+  check(KeyboardFormFactorPolicy.isDesktop("PC"), "deviceType 大小写不敏感");
   check(!KeyboardFormFactorPolicy.isDesktop("phone"), "a phone keeps the touch keyboard");
   check(!KeyboardFormFactorPolicy.isDesktop("tablet"), "a tablet keeps the touch keyboard");
   check(!KeyboardFormFactorPolicy.isDesktop("default"), "an unknown form factor fails closed");
