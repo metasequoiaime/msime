@@ -4126,14 +4126,22 @@ public:
     commitText(replacement);
     return true;
   }
-  void select(uint64_t session, uint64_t generation, size_t index) {
+  void select(uint64_t session, uint64_t generation, size_t index, const std::string &text, uint8_t source) {
     if (translation_candidates_active_) {
-      if (session_ == session && msime::linux_host::strict_json_value(view_, "generation", uint64_t{}) == generation)
-        commitTranslationCandidate(index);
+      if (session_ != session || msime::linux_host::strict_json_value(view_, "generation", uint64_t{}) != generation)
+        return;
+      for (const auto &row : view_.at("candidates")) {
+        if (msime::linux_host::strict_json_required_integer<size_t>(row.at("id").at("index")) == index &&
+            row.at("text") == text && row.at("source") == source) {
+          commitTranslationCandidate(index);
+          return;
+        }
+      }
       return;
     }
     if (!ensure() || session_ != session || msime::linux_host::strict_json_value(view_, "generation", uint64_t{}) != generation) return;
-    apply(msime_client_select(session_, generation, index));
+    apply(msime_client_select_checked(
+        session_, generation, index, reinterpret_cast<const uint8_t *>(text.data()), text.size(), source));
   }
   bool translationCandidatesActive() const { return translation_candidates_active_; }
   void translationPage(uint32_t command) {
@@ -4886,7 +4894,7 @@ private:
         session_(msime::linux_host::strict_json_required_integer<uint64_t>(candidate.at("id").at("session"))),
         generation_(msime::linux_host::strict_json_required_integer<uint64_t>(candidate.at("id").at("generation"))),
         index_(msime::linux_host::strict_json_required_integer<size_t>(candidate.at("id").at("index"))),
-        source_(msime::linux_host::strict_json_value(candidate, "source", uint64_t{})),
+        source_(msime::linux_host::strict_json_required_integer<uint64_t>(candidate.at("source"))),
         text_(candidate.at("text").get<std::string>()),
         fixed_position_(msime::linux_host::strict_json_value(candidate, "fixed_position", uint8_t{})),
         display_(std::move(display)) {}
@@ -4895,7 +4903,8 @@ public:
     try {
       auto *state = ic->propertyFor(factory_);
       state->pointerTurn();
-      state->select(session_, generation_, index_);
+      if (source_ <= UINT8_MAX)
+        state->select(session_, generation_, index_, text_, static_cast<uint8_t>(source_));
     } catch (...) {}
   }
   uint64_t session() const { return session_; }

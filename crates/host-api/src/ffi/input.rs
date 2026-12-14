@@ -760,6 +760,54 @@ pub extern "C" fn msime_client_select(handle: u64, generation: u64, index: usize
     )
 }
 
+/// 核对当前页的代次、全局下标、原始显示文字和来源，然后走普通点选路径。
+///
+/// # Safety
+/// `text` 指向 `length` 个可读的 UTF-8 字节，只在本次调用期间读取。
+#[no_mangle]
+pub unsafe extern "C" fn msime_client_select_checked(
+    handle: u64,
+    generation: u64,
+    index: usize,
+    text: *const u8,
+    length: usize,
+    source: u8,
+) -> *mut c_char {
+    response(|| {
+        with_session(handle, |session| {
+            let view = session.runtime.view();
+            let candidate = view
+                .candidates
+                .iter()
+                .find(|row| row.id.generation == generation && row.id.index == index)
+                .ok_or("candidate belongs to an expired view or another session")?;
+            // 用当前行的长度限制读取，才需要比较宿主的缓冲，错误答复也不回显文字。
+            let text_matches = length == candidate.text.len()
+                && unsafe {
+                    super::with_bounded_bytes(
+                        text,
+                        length,
+                        candidate.text.len(),
+                        "invalid candidate text buffer",
+                        |text| Ok(candidate.text.as_bytes() == text),
+                    )
+                }?;
+            if !text_matches {
+                return Err("candidate text does not match the current view".into());
+            }
+            if candidate.source != source {
+                return Err("candidate source does not match the current view".into());
+            }
+            if msime_engine::CandidateSource::from_u8(source)
+                .is_some_and(msime_engine::CandidateSource::is_placeholder_seat)
+            {
+                return Err("candidate is a placeholder".into());
+            }
+            session.dispatch_action(Action::Select(candidate.id), None)
+        })
+    })
+}
+
 /// Select any candidate returned by `msime_client_all_candidates` for the exact
 /// session generation. Regular `msime_client_select` remains page-bounded.
 #[no_mangle]

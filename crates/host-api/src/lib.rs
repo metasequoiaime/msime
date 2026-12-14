@@ -4317,7 +4317,16 @@ fn dispatch_value(
     action: Action,
     host: Option<lifecycle::InputClass>,
 ) -> Result<Value, String> {
-    with_session(handle, |session| {
+    with_session(handle, |session| session.dispatch_action(action, host))
+}
+
+impl HostSession {
+    fn dispatch_action(
+        &mut self,
+        action: Action,
+        host: Option<lifecycle::InputClass>,
+    ) -> Result<Value, String> {
+        let session = self;
         // 大写锁定改道先于其余处理，后面看到的都是改道后的动作。
         let action = session.caps_lock_punctuation(action);
         let action = session.runtime.candidate_shortcut(action);
@@ -4385,7 +4394,7 @@ fn dispatch_value(
             fields.insert("feedback".into(), json!({ "typing_effect": effect }));
         }
         Ok(value)
-    })
+    }
 }
 
 /// Android 宿主在隐私模式和不学习的输入框里、鸿蒙和 iOS 宿主在隐私模式里经 `msime_client_set_private_session` 标出隐私会话；这时选词位置和上屏效率都不计。其他宿主不变。
