@@ -5638,7 +5638,7 @@ fn default_shuangpin_helpcode() -> HelpcodePreferences {
 }
 
 /// Persisted recognition provider identifiers. Hosts expose only the providers they implement: `system` is the platform speech adapter, not a cloud profile, and `local` is an installed on-device sherpa-onnx model directory named by `asr_model_path`, which needs a host built with the recognizer behind it.
-pub const ASR_PROVIDERS: [&str; 12] = [
+pub const ASR_PROVIDERS: [&str; 13] = [
     "doubao",
     "siliconflow",
     "openai",
@@ -5646,6 +5646,7 @@ pub const ASR_PROVIDERS: [&str; 12] = [
     "everyapi",
     "mistral",
     "bailian",
+    "gemini",
     "zhipu",
     "minimax",
     "custom",

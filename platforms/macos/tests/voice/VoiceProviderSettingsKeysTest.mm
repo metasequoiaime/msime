@@ -228,12 +228,13 @@ static void TestEveryRuntimeProviderIsEditable()
 {
     NSArray *providers = MSIMEVoiceASRProviderIDs();
     NSArray *expected = @[ @"doubao", @"openai", @"siliconflow", @"groq", @"everyapi", @"mistral",
-                           @"bailian", @"zhipu", @"minimax", @"custom", @"system", @"local" ];
+                           @"bailian", @"gemini", @"zhipu", @"minimax", @"custom", @"system", @"local" ];
     assert([providers isEqual:expected]);
     assert(MSIMEVoiceASRProviderTitles().count == providers.count);
     NSDictionary *defaults = @{
         @"everyapi" : @[ @"https://api.everyapi.ai/v1/audio/transcriptions", @"volc.seedasr.sauc.duration" ],
         @"mistral" : @[ @"https://api.mistral.ai/v1/audio/transcriptions", @"voxtral-mini-latest" ],
+        @"gemini" : @[ @"https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", @"gemini-4-hydrogen" ],
         @"bailian" : @[ @"https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions", @"qwen3-asr-flash" ]
     };
     for (NSString *provider in defaults) {

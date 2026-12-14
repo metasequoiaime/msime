@@ -17,7 +17,7 @@ final class KeyboardVoicePublisherTests: XCTestCase {
       let published = KeyboardVoicePublisher.keyboardConfiguration(configuration(provider), settings: VoicePolishSettings())
       switch provider {
       case .local, .system, .doubao: XCTAssertNil(published, "\(provider)")
-      case .everyAPI, .openAI, .siliconFlow, .groq, .mistral, .bailian, .custom: XCTAssertNotNil(published, "\(provider)")
+      case .everyAPI, .openAI, .siliconFlow, .groq, .mistral, .bailian, .gemini, .custom: XCTAssertNotNil(published, "\(provider)")
       }
     }
   }
@@ -47,6 +47,11 @@ final class KeyboardVoicePublisherTests: XCTestCase {
     // 硅基流动不收 language 字段，百炼走 chat_audio。
     XCTAssertNil(KeyboardVoicePublisher.keyboardConfiguration(configuration(.siliconFlow), settings: settings)?.language)
     XCTAssertEqual(KeyboardVoicePublisher.keyboardConfiguration(configuration(.bailian), settings: settings)?.chatAudio, true)
+    XCTAssertNil(KeyboardVoicePublisher.keyboardConfiguration(configuration(.bailian), settings: settings)?.rawWav)
+    let gemini = try XCTUnwrap(KeyboardVoicePublisher.keyboardConfiguration(configuration(.gemini), settings: settings))
+    XCTAssertTrue(gemini.chatAudio)
+    XCTAssertEqual(gemini.rawWav, true)
+    XCTAssertNil(gemini.language)
 
     // 提示音并上总开关：总开关关着时两声都不响。
     settings.soundEnabled = false

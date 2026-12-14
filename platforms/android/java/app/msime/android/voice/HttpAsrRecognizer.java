@@ -104,8 +104,10 @@ public final class HttpAsrRecognizer {
         byte[] wav = WavAudio.wrap(pcm, pcm.length, WavAudio.SAMPLE_RATE);
         if (wav == null) throw new Refused(Failure.EMPTY);
         String boundary = HttpAsrPolicy.boundary(requestId);
-        boolean chat = HttpAsrPolicy.CHAT_AUDIO.equals(requestFormat);
-        byte[] body = chat
+        boolean chat = HttpAsrPolicy.chat(requestFormat);
+        byte[] body = HttpAsrPolicy.CHAT_AUDIO_WAV.equals(requestFormat)
+            ? HttpAsrPolicy.chatAudioWavBody(model, wav)
+            : chat
             ? HttpAsrPolicy.chatAudioBody(model, wav)
             : HttpAsrPolicy.multipartBody(boundary, model, language, wav);
         if (body.length > HttpAsrPolicy.MAX_AUDIO_BYTES) throw new Refused(Failure.EMPTY);
