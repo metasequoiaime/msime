@@ -1,3 +1,4 @@
+import { useSettingsText } from "../settings/settings-language";
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import type { ImeSetupClient } from "../core/host-contracts";
 import { useImeSetupState } from "./setup-status-card";
@@ -57,6 +58,7 @@ export function KeyboardSwitchGuideHost({ setup }: { setup?: ImeSetupClient }) {
 }
 
 function KeyboardSwitchGuide({ setup }: { setup?: ImeSetupClient }) {
+  const text = useSettingsText();
   const state = useImeSetupState(setup);
   const done = state?.current === true;
   const input = useRef<HTMLInputElement>(null);
@@ -77,34 +79,44 @@ function KeyboardSwitchGuide({ setup }: { setup?: ImeSetupClient }) {
   return (
     <>
       <div className={backdrop} aria-hidden="true" onClick={closeKeyboardSwitchGuide} />
-      <section className={card} role="dialog" aria-modal="true" aria-label="把水杉设为默认输入法">
-        <h2 className="m-0 text-[18px] font-semibold">把水杉设为默认输入法</h2>
+      <section
+        className={card}
+        role="dialog"
+        aria-modal="true"
+        aria-label={text("把水杉设为默认输入法", "Set Metasequoia IME as default")}
+      >
+        <h2 className="m-0 text-[18px] font-semibold">
+          {text("把水杉设为默认输入法", "Set Metasequoia IME as default")}
+        </h2>
         {done ? (
           <p
             className="m-0 flex items-center gap-2 text-[15px] text-[var(--p-accent-text,var(--accent-color))]"
             role="status"
           >
             <CheckGlyph size={18} strokeWidth={2.4} />
-            已设为默认
+            {text("已设为默认", "Set as default")}
           </p>
         ) : (
           <>
             <p className="m-0 text-[15px] leading-[1.6] text-[var(--p-sub)]">
-              长按键盘左下角的
+              {text("长按键盘左下角的", "Press and hold ")}
               <GlobeGlyph />
-              ，在弹出的菜单里选「水杉输入法」。
+              {text(
+                "，在弹出的菜单里选「水杉输入法」。",
+                " at the bottom left of the keyboard, then choose Metasequoia IME.",
+              )}
             </p>
             <input
               ref={input}
               className={field}
-              aria-label="弹出键盘"
-              placeholder="点这里弹出键盘"
+              aria-label={text("弹出键盘", "Show keyboard")}
+              placeholder={text("点这里弹出键盘", "Tap to show keyboard")}
               autoComplete="off"
             />
           </>
         )}
         <button type="button" className={closeButton} onClick={closeKeyboardSwitchGuide}>
-          {done ? "完成" : "关闭"}
+          {done ? text("完成", "Done") : text("关闭", "Close")}
         </button>
       </section>
     </>
@@ -113,6 +125,7 @@ function KeyboardSwitchGuide({ setup }: { setup?: ImeSetupClient }) {
 
 /** 系统画在键盘左下角的地球图标，画成同样的样子用户才对得上。 */
 function GlobeGlyph() {
+  const text = useSettingsText();
   return (
     <svg
       className="mx-1 inline-block size-[18px] align-[-3px] text-[var(--p-text)]"
@@ -121,7 +134,7 @@ function GlobeGlyph() {
       stroke="currentColor"
       strokeWidth="1.6"
       role="img"
-      aria-label="地球图标"
+      aria-label={text("地球图标", "Globe key")}
     >
       <circle cx="12" cy="12" r="9" />
       <path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9M12 3c-2.5 2.6-3.8 5.6-3.8 9s1.3 6.4 3.8 9" />
