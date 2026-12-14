@@ -265,6 +265,24 @@ POSTINSTALL_STUB = """#!/bin/bash
 name="${0##*/}"
 { printf '%s' "$name"; for argument in "$@"; do printf ' [%s]' "$argument"; done; echo; } >> "$STUB_LOG"
 case "$name" in
+  launchctl)
+    case "${!#}" in
+      --register-input-source)
+        if [ "$STUB_REGISTRY" = registration-fails-once ] && [ ! -e "$STUB_LOG.retried" ]; then
+          touch "$STUB_LOG.retried"
+          exit 1
+        fi ;;
+      --input-source-registered)
+        case "$STUB_REGISTRY" in
+          missing) exit 3 ;;
+          missing-once) if [ ! -e "$STUB_LOG.missing" ]; then touch "$STUB_LOG.missing"; exit 3; fi ;;
+          unknown) exit 1 ;;
+        esac ;;
+      DARWIN_USER_CACHE_DIR) echo "$STUB_HOME/cache/" ;;
+      -delete)
+        [ "$7" = /usr/bin/find ] && [ "$8" = "$STUB_HOME/cache/com.apple.Keyboard-Settings.extension" ] || exit 1
+        /usr/bin/find "${@:8}" ;;
+    esac ;;
   stat) echo "$STUB_CONSOLE_USER" ;;
   id) echo "$STUB_UID" ;;
   dscl) echo "NFSHomeDirectory: $STUB_HOME" ;;
@@ -388,7 +406,7 @@ def run_postinstall_cases(edition: str, ids: dict, script: str, bash: str) -> No
     """把 postinstall 里以 root 改系统的命令换成记账的桩、把 /Library 下的路径换到临时目录，按场景真跑一遍：ditto、chmod、find、mv、plutil 都是真的。"""
     def run(name: str, *, system_build: str = "", system_revision: str = "", system_broken: bool = False, source_build: str = "60001000000200",
             source_revision: str = "", source_broken: bool = False, source: str = "bundle", user_copy: bool = False, updater: bool = True,
-            console: str = "synthetic", command_line: bool = False, volume: str = "/", location: bool = True) -> tuple:
+            console: str = "synthetic", registry: str = "listed", command_line: bool = False, volume: str = "/", location: bool = True) -> tuple:
         directory = Path(tempfile.mkdtemp(prefix="msime-postinstall-case-"))
         try:
             stubs = directory / "bin"
@@ -434,6 +452,11 @@ def run_postinstall_cases(edition: str, ids: dict, script: str, bash: str) -> No
             log = directory / "stub.log"
             log.write_text("", encoding="utf-8")
             environment = {"PATH": "/usr/bin:/bin", "STUB_LOG": str(log), "STUB_CONSOLE_USER": console, "STUB_UID": "501", "STUB_HOME": str(home)}
+            environment["STUB_REGISTRY"] = registry
+            cache = home / "cache/com.apple.Keyboard-Settings.extension"
+            cache.mkdir(parents=True)
+            stale = cache / "com.apple.IntlDataCache.le.kbdx"
+            stale.write_text("synthetic", encoding="utf-8")
             if command_line:
                 environment["COMMAND_LINE_INSTALL"] = "1"
             arguments = [str(directory / "postinstall")] + (["synthetic.pkg", str(applications), volume] if location else [])
@@ -442,6 +465,7 @@ def run_postinstall_cases(edition: str, ids: dict, script: str, bash: str) -> No
             state = {
                 "marker": (target / "Contents/Resources/marker").read_text(encoding="utf-8") if (target / "Contents/Resources/marker").is_file() else None,
                 "entries": sorted(entry.name for entry in system.iterdir()) if system.is_dir() else [],
+                "stale": stale.exists(),
                 "calls": log.read_text(encoding="utf-8").splitlines(),
                 "updater": (library / "PrivilegedHelperTools/app.msime.system-updater").is_file(),
                 "target": target,
@@ -493,6 +517,23 @@ def run_postinstall_cases(edition: str, ids: dict, script: str, bash: str) -> No
     check(all(call.startswith("launchctl [asuser] [501] [/usr/bin/sudo] [-u] [synthetic] [-H]") for call in side), f"{where('fresh', state)}: a user step does not run as the console user")
     check(any("[/usr/bin/pkill] [-x] [System Settings]" in call for call in side), f"{where('fresh', state)}: the input source lists are not refreshed")
 
+    # 同一进程报告登记成功时，新的进程仍可能看不到输入源。登记失败和新进程查不到都要重试。
+    for scenario in ("registration-fails-once", "missing-once"):
+        state = run(scenario, registry=scenario)
+        side = user_side(state)
+        attempts = [i for i, call in enumerate(side) if "[--register-input-source]" in call]
+        probes = [i for i, call in enumerate(side) if "[--input-source-registered]" in call]
+        clears = [i for i, call in enumerate(side) if "[/usr/bin/find]" in call]
+        check(len(attempts) == 2 and probes and clears and attempts[-1] < probes[-1] < clears[0]
+              and not state["stale"] and "registered the input source" in state["stdout"], where(scenario, state))
+    state = run("missing", registry="missing")
+    check(sum("[--register-input-source]" in call for call in user_side(state)) == 3
+          and "not registered" in state["stdout"] and state["marker"] == "new"
+          and "[/usr/bin/open]" in user_side(state)[-1], where("missing", state))
+    state = run("unknown", registry="unknown")
+    check(sum("[--register-input-source]" in call for call in user_side(state)) == 1
+          and "registered the input source" not in state["stdout"], where("unknown", state))
+
     # 升级系统目录里的旧版本：换成新的，旧的和暂存都不留。
     state = run("upgrade", system_build="60001000000100")
     check(state["marker"] == "new" and state["entries"] == [ime] and state["updater"], where("upgrade", state))
@@ -500,6 +541,12 @@ def run_postinstall_cases(edition: str, ids: dict, script: str, bash: str) -> No
     state = run("same build", system_build="60001000000200")
     check(state["marker"] == "old" and "left as it is" in state["stdout"] and state["updater"], where("same build", state))
     check(any("--register-input-source" in call for call in user_side(state)) and not any("pkill" in call for call in user_side(state)), where("same build", state))
+    # 同一构建已就位但未进入当前登录会话的注册表，补登记后要让「添加」窗口重读缓存，不停输入法。
+    state = run("same build missing", system_build="60001000000200", registry="missing-once")
+    side = user_side(state)
+    check(state["marker"] == "old" and not state["stale"]
+          and any("[/usr/bin/pkill] [-x] [System Settings]" in call for call in side)
+          and not any("[/usr/bin/pkill] [-u]" in call for call in side), where("same build missing", state))
     # 构建号相同而随附的修订不同：换。
     state = run("same build, new revision", system_build="60001000000200", system_revision="aaaa", source_revision="bbbb")
     check(state["marker"] == "new", where("same build, new revision", state))
