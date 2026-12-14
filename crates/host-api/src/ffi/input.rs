@@ -931,6 +931,7 @@ fn glide_action(bytes: &[u8]) -> Result<Action, String> {
     #[serde(deny_unknown_fields)]
     struct GlideRequest {
         keys: Vec<[f32; 2]>,
+        semicolon: Option<[f32; 2]>,
         key_width: f32,
         key_height: f32,
         points: Vec<Vec<f32>>,
@@ -973,6 +974,16 @@ fn glide_action(bytes: &[u8]) -> Result<Action, String> {
             _ => Err("invalid glide stroke".to_owned()),
         })
         .collect::<Result<Vec<_>, _>>()?;
+    if let Some([x, y]) = request.semicolon {
+        if request.bilingual || !x.is_finite() || !y.is_finite() {
+            return Err("invalid Cantonese glide keyboard".into());
+        }
+        return Ok(Action::CantoneseGlide {
+            keyboard: Box::new(keyboard),
+            semicolon: (x, y),
+            points,
+        });
+    }
     Ok(Action::Glide {
         keyboard: Box::new(keyboard),
         points,

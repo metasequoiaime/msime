@@ -1,4 +1,5 @@
 import app.msime.android.GlideTypingPolicy;
+import app.msime.android.InputSchemeTraits;
 
 public final class GlideTypingPolicySmoke {
     public static void main(String[] args) {
@@ -9,6 +10,11 @@ public final class GlideTypingPolicySmoke {
         check(!GlideTypingPolicy.armed(true, true, 0, true, "none", 26), "dedicated English does not glide");
         check(!GlideTypingPolicy.armed(true, true, 0, false, "emoji", 26), "a local mode does not glide");
         check(!GlideTypingPolicy.armed(true, true, 0, false, "none", 25), "a missing letter key does not glide");
+        int cantonese = InputSchemeTraits.CANTONESE;
+        check(GlideTypingPolicy.armed(true, true, cantonese, false, "none", 26, true), "Cantonese double pinyin glides");
+        check(!GlideTypingPolicy.armed(true, true, cantonese, false, "none", 26, false), "ordinary Jyutping or a missing semicolon does not glide");
+        check(!GlideTypingPolicy.armed(true, false, cantonese, false, "none", 26, true), "the Cantonese symbol layer does not glide");
+        check(!GlideTypingPolicy.armed(false, true, cantonese, false, "none", 26, true), "Cantonese uses the existing opt-in");
 
         check(!GlideTypingPolicy.starts('q', 'q', 0, 80, 100), "staying on the key is a tap");
         check(!GlideTypingPolicy.starts('q', (char) 0, 0, 80, 100), "the gap between keys is not another key");
@@ -28,6 +34,10 @@ public final class GlideTypingPolicySmoke {
         check(request.contains("\"key_width\":80.0,\"key_height\":120.0"), request);
         check(request.endsWith("\"points\":[[10.0,5.0,0],[20.5,6.0,8],[30.0,7.0,16]]}"), request);
         check(occurrences(request, "],[") == 25 + 2, "26 keys and 3 points: " + request);
+        check(!request.contains("semicolon"), request);
+        String cantoneseRequest = GlideTypingPolicy.request(centers, 80, 120, xs, ys, times, 3,
+            new float[] {800, 180});
+        check(cantoneseRequest.contains("\"semicolon\":[800.0,180.0]"), cantoneseRequest);
 
         int count = 5000;
         float[] longX = new float[count];

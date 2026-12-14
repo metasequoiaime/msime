@@ -109,7 +109,10 @@ impl InputClass {
             return class;
         }
         match action {
-            Action::Character { .. } | Action::GridKey(_) | Action::Glide { .. } => Self::Character,
+            Action::Character { .. }
+            | Action::GridKey(_)
+            | Action::Glide { .. }
+            | Action::CantoneseGlide { .. } => Self::Character,
             Action::Punctuation(_) | Action::PunctuationAscii(_) => Self::Punctuation,
             Action::Select(_)
             | Action::SelectAnyCandidate(_)

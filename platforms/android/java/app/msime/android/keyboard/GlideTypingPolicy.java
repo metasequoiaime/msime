@@ -1,7 +1,7 @@
 package app.msime.android;
 
 /**
- * 滑行输入：一笔滑过若干字母键，抬手时把键位和轨迹交给引擎（`msime_client_glide`），由引擎解出最可能的全拼字母并像打字一样写进组字。这里是宿主这一侧不依赖 Android 视图的判定：什么时候可以滑行、一次按下什么时候变成滑行、请求怎么写。
+ * 滑行输入：一笔滑过若干键，抬手时把键位和轨迹交给引擎（`msime_client_glide`），由引擎解出组码并写进组字。这里负责宿主侧的手势判定与请求格式。
  */
 public final class GlideTypingPolicy {
     /** 手指离按下点的横向距离要达到这么多个键宽、并且停在另一个字母键上，才算滑行。只看横向，是为了让在同一个键上纵向滑动的「滑动输入符号」照常工作。 */
@@ -15,14 +15,21 @@ public final class GlideTypingPolicy {
     private GlideTypingPolicy() { }
 
     /**
-     * 这一次按下能不能开始滑行：设置打开、显示的是标准 26 键的字母层、方案是全拼（View.scheme 为 0）、不在专用英文和本地模式里，并且 26 个字母键都在。
+     * 这一次按下能不能开始全拼滑行。
      *
      * @param standardLetters 字母层的 26 键（不是韩文、注音键面，也不是九键、手写、笔画或符号层）
      * @param letterKeys 当前画出来的字母键个数
      */
     public static boolean armed(boolean enabled, boolean standardLetters, int scheme,
             boolean dedicatedEnglish, String localMode, int letterKeys) {
-        return enabled && standardLetters && scheme == 0 && !dedicatedEnglish
+        return armed(enabled, standardLetters, scheme, dedicatedEnglish, localMode, letterKeys, false);
+    }
+
+    /** 粤语双拼的宿主先确认选中了该方案，并量到分号键。 */
+    public static boolean armed(boolean enabled, boolean standardLetters, int scheme,
+            boolean dedicatedEnglish, String localMode, int letterKeys, boolean cantoneseShuangpin) {
+        boolean supportedScheme = scheme == 0 || (scheme == InputSchemeTraits.CANTONESE && cantoneseShuangpin);
+        return enabled && standardLetters && supportedScheme && !dedicatedEnglish
             && "none".equals(localMode) && letterKeys == LETTERS;
     }
 
@@ -46,7 +53,14 @@ public final class GlideTypingPolicy {
      */
     public static String request(float[] centers, float keyWidth, float keyHeight, float[] xs,
             float[] ys, long[] times, int count) {
+        return request(centers, keyWidth, keyHeight, xs, ys, times, count, null);
+    }
+
+    public static String request(float[] centers, float keyWidth, float keyHeight, float[] xs,
+            float[] ys, long[] times, int count, float[] semicolon) {
         if (centers.length != LETTERS * 2) throw new IllegalArgumentException("26 letter key centres expected");
+        if (semicolon != null && semicolon.length != 2)
+            throw new IllegalArgumentException("Semicolon centre requires x and y");
         if (count < 2 || count > xs.length || count > ys.length || count > times.length)
             throw new IllegalArgumentException("A glide stroke needs at least two points");
         StringBuilder json = new StringBuilder(64 + LETTERS * 24
@@ -57,7 +71,12 @@ public final class GlideTypingPolicy {
             json.append('[').append(number(centers[letter * 2])).append(',')
                 .append(number(centers[letter * 2 + 1])).append(']');
         }
-        json.append("],\"key_width\":").append(number(keyWidth))
+        json.append(']');
+        if (semicolon != null) {
+            json.append(",\"semicolon\":[").append(number(semicolon[0])).append(',')
+                .append(number(semicolon[1])).append(']');
+        }
+        json.append(",\"key_width\":").append(number(keyWidth))
             .append(",\"key_height\":").append(number(keyHeight)).append(",\"points\":[");
         int[] picked = sample(count, MAX_POINTS);
         for (int index = 0; index < picked.length; index++) {

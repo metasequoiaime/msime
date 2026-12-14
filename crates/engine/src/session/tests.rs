@@ -2,6 +2,7 @@
 
 mod bilingual_glide;
 mod bilingual_glide_quality;
+mod cantonese_glide;
 mod fuzzy_heaviest;
 mod helpcode_demotion;
 mod invalid_pinyin;

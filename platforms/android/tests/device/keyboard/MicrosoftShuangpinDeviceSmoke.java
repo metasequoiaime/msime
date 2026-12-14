@@ -11,18 +11,25 @@ import org.json.JSONObject;
 /** Device acceptance for the Microsoft double-pinyin ing key and Engine routing. `-e shuangpin-touch true` 改跑 26 键双拼按下点的验收（{@link ShuangpinTouchDeviceChecks}），复用这个入口。 */
 public final class MicrosoftShuangpinDeviceSmoke extends DeviceSmoke {
     private boolean shuangpinTouch;
+    private boolean cantoneseGlide;
 
     @Override public void onCreate(android.os.Bundle arguments) {
         shuangpinTouch = arguments != null && "true".equals(arguments.getString("shuangpin-touch"));
+        cantoneseGlide = arguments != null && "true".equals(arguments.getString("cantonese-glide"));
         super.onCreate(arguments);
     }
 
     @Override protected String successDescription() {
+        if (cantoneseGlide) return "粤语双拼滑行：字母、分号韵母与取消触摸";
         if (shuangpinTouch) return "26 键双拼按下点：边角与键距命中、纠错整句随落点保留、微软 ; 键与几何导出";
         return "Microsoft double-pinyin ing key visibility and Engine routing";
     }
 
     @Override protected void runChecks() throws Exception {
+        if (cantoneseGlide) {
+            CantoneseGlideDeviceChecks.run(this);
+            return;
+        }
         if (shuangpinTouch) {
             ShuangpinTouchDeviceChecks.run(this);
             return;

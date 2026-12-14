@@ -26,6 +26,7 @@ final class ImeGlideTyping implements KeyboardKeyArea.GlideTracker {
     private boolean gliding;
     /** 从构成滑行到这一次触摸结束（最后一根手指抬起或取消），事件都不再交给键。 */
     private boolean owned;
+    private boolean cantoneseShuangpin;
     private int pointerId;
     private char downLetter;
     private float downX;
@@ -89,14 +90,15 @@ final class ImeGlideTyping implements KeyboardKeyArea.GlideTracker {
             && s.displayedTouchLayout(s.view) == KeyboardLayout.STANDARD_TOUCH_LAYOUT;
         if (!standardLetters) return;
         int measured = keys.measure(area, s.shuangpinKeyButtons, s.shuangpinKeyInputs);
+        cantoneseShuangpin = s.selectedScheme == KeyboardScheme.CANTONESE_SHUANGPIN && keys.hasSemicolon;
         String localMode = JsonPolicy.strictStringOrEmpty(s.view.opt("local_mode"));
         if (localMode.isEmpty()) localMode = "none";
         if (!GlideTypingPolicy.armed(true, true, InputViewValuePolicy.scheme(s.view, -1),
-                s.dedicatedEnglish, localMode, measured)) return;
+                s.dedicatedEnglish, localMode, measured, cantoneseShuangpin)) return;
         float x = event.getX(0);
         float y = event.getY(0);
         char letter = letterAt(x, y);
-        if (letter == 0) return;
+        if (letter == 0 || letter == ';') return;
         tracking = true;
         pointerId = event.getPointerId(0);
         downLetter = letter;
@@ -105,7 +107,7 @@ final class ImeGlideTyping implements KeyboardKeyArea.GlideTracker {
         add(x, y, event.getEventTime());
     }
 
-    /** (x, y) 所在的字母键，不在任何字母键上（键距、功能键）时为 0。 */
+    /** 找到当前位置的滑行键，键间空隙与功能键返回 0。 */
     private char letterAt(float x, float y) {
         for (int letter = 0; letter < LETTERS; letter++) {
             int slot = letter * 4;
@@ -113,6 +115,8 @@ final class ImeGlideTyping implements KeyboardKeyArea.GlideTracker {
             if (x >= rects[slot] && x < rects[slot + 2] && y >= rects[slot + 1] && y < rects[slot + 3])
                 return (char) ('a' + letter);
         }
+        if (cantoneseShuangpin && x >= keys.semicolon[0] && x < keys.semicolon[2]
+                && y >= keys.semicolon[1] && y < keys.semicolon[3]) return ';';
         return 0;
     }
 
@@ -192,13 +196,18 @@ final class ImeGlideTyping implements KeyboardKeyArea.GlideTracker {
             centers[letter * 2] = (keys.letters[slot] + keys.letters[slot + 2]) / 2;
             centers[letter * 2 + 1] = (keys.letters[slot + 1] + keys.letters[slot + 3]) / 2;
         }
-        s.glide(GlideTypingPolicy.request(centers, keys.keyWidth, keys.keyHeight, xs, ys, times, count));
+        float[] semicolon = cantoneseShuangpin ? new float[] {
+            (keys.semicolon[0] + keys.semicolon[2]) / 2,
+            (keys.semicolon[1] + keys.semicolon[3]) / 2,
+        } : null;
+        s.glide(GlideTypingPolicy.request(centers, keys.keyWidth, keys.keyHeight, xs, ys, times, count, semicolon));
     }
 
     private void reset() {
         tracking = false;
         gliding = false;
         owned = false;
+        cantoneseShuangpin = false;
         count = 0;
         if (trail != null) trail.clear();
     }

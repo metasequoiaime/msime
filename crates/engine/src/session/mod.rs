@@ -237,6 +237,22 @@ impl Session {
         self.input.glide(keyboard, points)
     }
 
+    /// 滑过粤语双拼字母键与分号键的一笔，按码表写入组字。
+    pub fn cantonese_glide(
+        &mut self,
+        keyboard: &GlideKeyboard,
+        semicolon: (f32, f32),
+        points: &[GlidePoint],
+    ) -> KeyResult {
+        if self.key_grid.is_some() {
+            return KeyResult::unhandled();
+        }
+        self.candidates_may_change();
+        self.prediction.clear();
+        self.input.pending_touch = None;
+        self.input.cantonese_glide(keyboard, semicolon, points)
+    }
+
     /// 一笔同时提供全拼与英文的完整候选；只在全拼字母层使用，不改变会话模式。
     pub fn bilingual_glide(
         &mut self,

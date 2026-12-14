@@ -6,7 +6,8 @@ mod ranking;
 
 use super::input::InputSession;
 use crate::pinyin::glide::{
-    decode_glide, rank_by_dictionary, GlideKeyboard, GlideMatcher, GlidePoint,
+    decode_cantonese_glide, decode_glide, rank_by_dictionary, GlideKeyboard, GlideMatcher,
+    GlidePoint,
 };
 use crate::types::{CandidateSource, KeyResult, LocalInputMode, SchemeType, WordItem};
 
@@ -158,7 +159,30 @@ impl InputSession {
         self.insert_glide_letters(&best.letters)
     }
 
-    /// 把 `letters`（小写、非空）写到光标处。新组字的第一个字母按打字的方式输入，所以它的开始和打字时一样；滑进已有组字时，凡是挨着其他字母的一侧都加 `'` 隔开，两次滑行不会被读成一个音节（先 `xi` 再 `an` 仍是 `xi'an`）。
+    pub(super) fn cantonese_glide(
+        &mut self,
+        keyboard: &GlideKeyboard,
+        semicolon: (f32, f32),
+        points: &[GlidePoint],
+    ) -> KeyResult {
+        if self.dedicated_english
+            || self.local_mode != LocalInputMode::None
+            || self.scheme() != SchemeType::Cantonese
+        {
+            return KeyResult::unhandled();
+        }
+        let Some(codes) = self.engine.cantonese_glide_codes() else {
+            return KeyResult::unhandled();
+        };
+        let hypotheses = decode_cantonese_glide(keyboard, semicolon, points, 1, codes);
+        let Some(best) = hypotheses.first() else {
+            return KeyResult::unhandled();
+        };
+        self.leave_conversion();
+        self.insert_glide_letters(&best.letters)
+    }
+
+    /// 把首键为小写字母的组码写到光标处。新组字的第一个字母按打字的方式输入。滑进已有组字时，挨着其他字母的一侧加 `'`，两次滑行各自成段（先 `xi` 再 `an` 仍是 `xi'an`）。
     fn insert_glide_letters(&mut self, letters: &str) -> KeyResult {
         let Some((&first, rest)) = letters.as_bytes().split_first() else {
             return KeyResult::unhandled();

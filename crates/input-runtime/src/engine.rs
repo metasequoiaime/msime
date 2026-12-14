@@ -243,6 +243,16 @@ pub trait InputEngine {
             diagnostic: String::new(),
         })
     }
+
+    /// 可选的粤语双拼滑行，包含分号键位。
+    fn cantonese_glide(
+        &mut self,
+        _keyboard: &GlideKeyboard,
+        _semicolon: (f32, f32),
+        _points: &[GlidePoint],
+    ) -> Result<EngineResult, RuntimeError> {
+        Ok(EngineResult::default())
+    }
     fn snapshot(&self) -> Result<EngineSnapshot, RuntimeError>;
     /// 后续按键能继续当前五笔混输拼音时保留组字；没有混输的引擎沿用顶字。
     fn wubi_pinyin_continues(&self, _value: u8, _shift: bool) -> bool {
@@ -522,6 +532,16 @@ impl InputEngine for Session {
         points: &[GlidePoint],
     ) -> Result<EngineResult, RuntimeError> {
         Session::glide(self, keyboard, points).map_err(|e| RuntimeError::Engine(e.to_string()))
+    }
+
+    fn cantonese_glide(
+        &mut self,
+        keyboard: &GlideKeyboard,
+        semicolon: (f32, f32),
+        points: &[GlidePoint],
+    ) -> Result<EngineResult, RuntimeError> {
+        Session::cantonese_glide(self, keyboard, semicolon, points)
+            .map_err(|e| RuntimeError::Engine(e.to_string()))
     }
 
     fn bilingual_glide(

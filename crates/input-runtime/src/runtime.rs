@@ -60,6 +60,12 @@ pub enum Action {
         points: Vec<GlidePoint>,
         bilingual: bool,
     },
+    /// 粤语双拼滑行比字母滑行多一个分号键。
+    CantoneseGlide {
+        keyboard: Box<GlideKeyboard>,
+        semicolon: (f32, f32),
+        points: Vec<GlidePoint>,
+    },
     SelectHighlighted,
     Finish,
     /// 焦点即将离开，宿主替用户结束组字（命令 20）。同 [`Action::Finish`]，只有一处不同：高亮行是插件指令行（来源 14）时原样上屏预编辑串（`/uuid`），因为这一次用户没在看候选窗。按键结束（`Finish`、标点）照旧上屏高亮行，和 `/rq` 一致。
@@ -4434,6 +4440,11 @@ impl<E: InputEngine> Runtime<E> {
                     self.engine.glide(keyboard, points)
                 }
             }
+            Action::CantoneseGlide {
+                ref keyboard,
+                semicolon,
+                ref points,
+            } => self.engine.cantonese_glide(keyboard, semicolon, points),
             // A scheme that spells with Space lists it among its spelling symbols (Zhuyin's first tone, or opening its list with no syllable pending), and then the Space command is that key rather than a pick of the highlighted row.
             Action::SelectHighlighted
                 if self.cached.spelling_symbols.as_bytes().contains(&b' ') =>

@@ -161,6 +161,10 @@ impl CantoneseScheme {
         self.shuangpin
     }
 
+    pub(crate) fn glide_codes(&self) -> impl Iterator<Item = [u8; 2]> + '_ {
+        self.inventory.syllables().filter_map(shuangpin::encode)
+    }
+
     /// 当前组字是否应把 `;` 交给粤拼双拼作为第二键。
     pub fn accepts_semicolon(&self) -> bool {
         if self.shuangpin {
