@@ -527,6 +527,7 @@ CMetasequoiaIME::CMetasequoiaIME()
     _deferredProjectedUrlMode = false;
     _deferredProjectedPhraseActive = false;
     _deferredProjectedKoreanHanjaListOpen = false;
+    _deferredProjectedOrdinaryComposition = true;
     _deferredKeyFocusGeneration = 1;
     _deferredKeyDrainPosted = false;
     _serverUnavailableFallbackActive = false;
@@ -1595,6 +1596,7 @@ STDAPI CMetasequoiaIME::ActivateEx(ITfThreadMgr *pThreadMgr, TfClientId tfClient
     // Match Weasel's activation-time recovery: switching to this TIP is an
     // explicit user request, so revive a missing Server immediately. Merely
     // focusing another text box still uses reconnect-only behavior.
+    _ipcReconnectTimerArmed = false;
     _WakeServerIfNeeded();
     _focusResetPending = false;
     _activationRequired = false;
@@ -2783,7 +2785,7 @@ LRESULT CALLBACK CMetasequoiaIME_WindowProc(HWND hWnd, UINT message, WPARAM wPar
         break;
     }
     case WM_BareShiftRelease:
-        pIME->_HandleHookedBareShiftRelease(static_cast<UINT>(wParam));
+        pIME->_HandleHookedBareShiftRelease(static_cast<UINT>(wParam), LOWORD(lParam), HIWORD(lParam));
         return 0;
 
     case WM_CheckGlobalCompartment: {
@@ -2858,7 +2860,12 @@ LRESULT CALLBACK CMetasequoiaIME_WindowProc(HWND hWnd, UINT message, WPARAM wPar
     case WM_ConnectNamedpipe: {
         if (Global::g_connected)
         {
-            PostMessage(hWnd, WM_IpcReconnect, 0, 0);
+            // 新焦点不等上一个窗口的退避。投递失败时保留原定时器兜底。
+            if (PostMessage(hWnd, WM_IpcReconnect, 0, 0))
+            {
+                KillTimer(hWnd, TIMER_CONNECT_ALL_NAMEDPIPE);
+                pIME->_ipcReconnectTimerArmed = false;
+            }
         }
         break;
     }
@@ -2872,6 +2879,7 @@ LRESULT CALLBACK CMetasequoiaIME_WindowProc(HWND hWnd, UINT message, WPARAM wPar
         }
         KillTimer(hWnd, TIMER_CONNECT_ALL_NAMEDPIPE);
         KillTimer(hWnd, TIMER_CONNECT_TO_TSF_NAMEDPIPE);
+        pIME->_ipcReconnectTimerArmed = false;
         FlushNamedpipeFocusSessionReset();
         pIME->_ipcReconnectDelayMs = CONNECT_NAMEDPIPE_RETRY_INTERVAL_MS;
         pIME->_ipcConsecutiveFailures = 0;
@@ -2903,10 +2911,11 @@ LRESULT CALLBACK CMetasequoiaIME_WindowProc(HWND hWnd, UINT message, WPARAM wPar
         pIME->_ArmDeferredRecoveryForTransport(pIME->_pContext);
         MarkNamedpipeSessionDirtyForOwner(pIME);
         CloseNamedpipe();
-        if (Global::g_connected)
+        if (Global::g_connected && !pIME->_ipcReconnectTimerArmed)
         {
             pIME->_ipcReconnectDelayMs = CONNECT_NAMEDPIPE_RETRY_INTERVAL_MS;
-            SetTimer(hWnd, TIMER_CONNECT_ALL_NAMEDPIPE, pIME->_ipcReconnectDelayMs, nullptr);
+            pIME->_ipcReconnectTimerArmed =
+                SetTimer(hWnd, TIMER_CONNECT_ALL_NAMEDPIPE, pIME->_ipcReconnectDelayMs, nullptr) != 0;
         }
         break;
     }
@@ -2926,10 +2935,9 @@ LRESULT CALLBACK CMetasequoiaIME_WindowProc(HWND hWnd, UINT message, WPARAM wPar
         break;
     }
     case WM_IpcReconnect: {
-        // Main and reply-pipe failures invalidate only their own TLS handle.
-        // Preserve a healthy worker read and let ConnectToAllNamedpipe reopen
-        // just the missing channel(s).
-        if (Global::g_connected)
+        // 回执超时会触发本地重置，重置完成又投递本消息。已经排了重试就等定时器，
+        // 否则每条消息都在宿主线程上等满一次回执预算，下一条又绕过退避。
+        if (Global::g_connected && !pIME->_ipcReconnectTimerArmed)
         {
             const bool resetPending = pIME->_localSessionResetPending.load(std::memory_order_acquire);
             // 重连要重发 ClientActivated：先记下此刻的字段属性，让它排在激活前面，Server 激活会话时用的是这一次的属性。
@@ -2946,7 +2954,8 @@ LRESULT CALLBACK CMetasequoiaIME_WindowProc(HWND hWnd, UINT message, WPARAM wPar
                 break;
             }
             pIME->_ipcReconnectDelayMs = CONNECT_NAMEDPIPE_RETRY_INTERVAL_MS;
-            SetTimer(hWnd, TIMER_CONNECT_ALL_NAMEDPIPE, pIME->_ipcReconnectDelayMs, nullptr);
+            pIME->_ipcReconnectTimerArmed =
+                SetTimer(hWnd, TIMER_CONNECT_ALL_NAMEDPIPE, pIME->_ipcReconnectDelayMs, nullptr) != 0;
         }
         break;
     }
@@ -3021,6 +3030,7 @@ LRESULT CALLBACK CMetasequoiaIME_WindowProc(HWND hWnd, UINT message, WPARAM wPar
         }
         if (wParam == TIMER_CONNECT_ALL_NAMEDPIPE)
         {
+            pIME->_ipcReconnectTimerArmed = false;
             // 如果用户已经切换走了，就不用继续重试
             if (!Global::g_connected)
             {
@@ -3037,7 +3047,8 @@ LRESULT CALLBACK CMetasequoiaIME_WindowProc(HWND hWnd, UINT message, WPARAM wPar
                 {
                     pIME->_ipcReconnectDelayMs =
                         min(pIME->_ipcReconnectDelayMs * 2, CONNECT_NAMEDPIPE_MAX_RETRY_INTERVAL_MS);
-                    SetTimer(hWnd, TIMER_CONNECT_ALL_NAMEDPIPE, pIME->_ipcReconnectDelayMs, nullptr);
+                    pIME->_ipcReconnectTimerArmed =
+                        SetTimer(hWnd, TIMER_CONNECT_ALL_NAMEDPIPE, pIME->_ipcReconnectDelayMs, nullptr) != 0;
                     break;
                 }
             }
@@ -3049,6 +3060,7 @@ LRESULT CALLBACK CMetasequoiaIME_WindowProc(HWND hWnd, UINT message, WPARAM wPar
                 KillTimer(hWnd, TIMER_CONNECT_ALL_NAMEDPIPE);
                 pIME->_ipcReconnectDelayMs = CONNECT_NAMEDPIPE_RETRY_INTERVAL_MS;
                 pIME->_ipcConsecutiveFailures = 0;
+                pIME->_TryLeaveServerUnavailableFallback();
                 SendCurrentImeStatusSnapshot(pIME);
                 pIME->_ScheduleDeferredKeyDownDrain();
                 break;
@@ -3056,7 +3068,8 @@ LRESULT CALLBACK CMetasequoiaIME_WindowProc(HWND hWnd, UINT message, WPARAM wPar
             // Keep retrying while this TSF thread owns UI focus. The server
             // can be restarted independently of the host application.
             pIME->_ipcReconnectDelayMs = min(pIME->_ipcReconnectDelayMs * 2, CONNECT_NAMEDPIPE_MAX_RETRY_INTERVAL_MS);
-            SetTimer(hWnd, TIMER_CONNECT_ALL_NAMEDPIPE, pIME->_ipcReconnectDelayMs, nullptr);
+            pIME->_ipcReconnectTimerArmed =
+                SetTimer(hWnd, TIMER_CONNECT_ALL_NAMEDPIPE, pIME->_ipcReconnectDelayMs, nullptr) != 0;
             break;
         }
 

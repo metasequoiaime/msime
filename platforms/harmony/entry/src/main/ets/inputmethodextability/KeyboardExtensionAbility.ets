@@ -1121,7 +1121,8 @@ export default class KeyboardExtensionAbility extends InputMethodExtensionAbilit
       if (this.tornDown) return;
       if (mirror !== null) {
         KeyboardSession.shared.useSharedSandbox(mirror, fullMode);
-        SharedStateSync.keyboardSync(mirror, state, fullMode());
+        SharedStateSync.keyboardSync(mirror, state, fullMode(),
+          (document: string): boolean => KeyboardSession.importSettingsFeedback(state, document));
       }
       // 隐私政策的授权由设置应用经共享沙箱镜像过来，上面那次导入之后读。没有授权时下面的匿名注册和使用统计都等着，键盘里的云端功能也不发请求；之后每次获得焦点导入镜像时再读一次（`KeyboardSession.attach`）。
       HarmonyPrivacyConsent.load(state);

@@ -131,6 +131,7 @@ pub(super) const SHARED_FIELDS: &[&str] = &[
     "cloud_candidates",
     "candidate_translations",
     "candidate_translation_scope",
+    "candidate_correction_display",
     "candidate_english_gloss",
     "candidate_pronunciation",
     "candidate_translation_show_pos",

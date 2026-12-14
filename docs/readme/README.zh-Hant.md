@@ -179,7 +179,7 @@ macOS 原生 IMK bundle 的建置、隔離狀態目錄與安裝見 [macOS 宿主
 
 Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
 
-Windows 正式版目前由 [msime-windows](https://github.com/metasequoiaime/msime-windows) 建置、簽章和發布，簽章適用那邊的 [Code signing policy](https://github.com/metasequoiaime/msime-windows/blob/develop/docs/code-signing-policy.md)。本儲存庫的 Windows 安裝套件由 `release-windows.yml` 建置，SignPath 簽章尚未啟用（要等 SignPath Foundation 把本儲存庫加進同一個專案），啟用前發布的是未簽章的安裝套件；啟用後的簽章範圍、角色和流程見本儲存庫的 [Code signing policy](../code-signing-policy.md)。其餘平台依各自平台的機制簽章，不經過 SignPath。隱私說明見 [PRIVACY.md](../../PRIVACY.md)。
+官方[下載頁](https://msime.app/download/)的 Windows 10/11「正式版」來自 [msime-windows](https://github.com/metasequoiaime/msime-windows)。「新版預覽」來自本儲存庫的 Rust 用戶端。兩者可同時安裝，各自使用獨立的設定與資料目錄。正式版適用發布儲存庫的[簽章政策](https://github.com/metasequoiaime/msime-windows/blob/develop/docs/code-signing-policy.md)。本儲存庫的新版預覽由 `release-windows.yml` 建置，[Windows 0.7.0](https://github.com/metasequoiaime/msime/releases/tag/windows-v0.7.0) 的安裝套件透過 SimplySign 使用 Certum 憑證簽章。簽章流程見本儲存庫的[簽章政策](../code-signing-policy.md)。隱私說明見[隱私政策](../../PRIVACY.md)。
 
 ## 授權條款
 

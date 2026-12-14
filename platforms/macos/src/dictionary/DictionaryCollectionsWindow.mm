@@ -15,6 +15,7 @@ const std::array<const char *, 7> kinds{{"pinyin", "wubi", "wubi98", "wubixsj", 
 const std::array<const char *, 5> formats{{"standard", "windows", "rime", "hans", "scel"}};
 }
 @interface MSIMEDictionaryCollectionsWindow () <NSTableViewDataSource, NSTableViewDelegate>
++ (instancetype)showWithOptions:(NSDictionary *)options standalone:(BOOL)standalone;
 @end
 @implementation MSIMEDictionaryCollectionsWindow {
     std::unique_ptr<msime::dictionary_collections::Model> _model;
@@ -27,18 +28,29 @@ const std::array<const char *, 5> formats{{"standard", "windows", "rime", "hans"
     MSIMEDictionaryCollectionWordsSheet *_wordsSheet;
     std::string _wordsGroup;
     NSUInteger _wordsPage;
+    BOOL _standalone;
+    dispatch_block_t _pendingWorkCompletion;
 }
 + (void)showWithOptions:(NSDictionary *)options {
+    [self showWithOptions:options standalone:NO];
+}
++ (instancetype)showFromSettingsWithOptions:(NSDictionary *)options {
+    return [self showWithOptions:options standalone:YES];
+}
++ (instancetype)showWithOptions:(NSDictionary *)options standalone:(BOOL)standalone {
+    if (!options) return nil;
     NSData *data = [NSJSONSerialization dataWithJSONObject:options options:0 error:nil];
-    if (!data) return;
+    if (!data) return nil;
     static MSIMEDictionaryCollectionsWindow *controller;
     if (!controller) controller = [[self alloc] initWithWindow:nil];
     if (controller->_wordsSheet || (controller->_model && controller->_model->busy())) {
         [controller showWindow:nil];
-        return;
+        MSIMEPresentWindow(controller.window);
+        return controller;
     }
     try { controller->_model = std::make_unique<msime::dictionary_collections::Model>(Json::parse(std::string(static_cast<const char *>(data.bytes), data.length))); }
-    catch (...) { return; }
+    catch (...) { return nil; }
+    controller->_standalone = standalone;
     if (!controller.window) [controller loadWindow];
     [controller showWindow:nil]; MSIMEPresentWindow(controller.window);
     [controller update:YES];
@@ -48,15 +60,35 @@ const std::array<const char *, 5> formats{{"standard", "windows", "rime", "hans"
             MSIMEDictionaryCollectionsWindow *strong = weak;
             if (!strong || !strong->_model) return;
             try {
-                if (strong->_model->busy())
-                    [NSNotificationCenter.defaultCenter postNotificationName:MSIMEEditionNotificationName(@"MSIMEDictionaryMaintenanceWillBeginNotification") object:nil];
+                if (strong->_model->busy()) {
+                    NSString *name = MSIMEEditionNotificationName(@"MSIMEDictionaryMaintenanceWillBeginNotification");
+                    if (strong->_standalone) {
+                        [NSDistributedNotificationCenter.defaultCenter postNotificationName:name object:nil
+                            userInfo:nil deliverImmediately:YES];
+                    } else {
+                        [NSNotificationCenter.defaultCenter postNotificationName:name object:nil];
+                    }
+                }
                 if (strong->_model->poll()) {
                     [strong update:YES];
                     [strong updateWordsSheet];
                 }
             } catch (...) { strong->_status.stringValue = @"操作失败，请重试"; }
+            if (!strong->_model->busy() && strong->_pendingWorkCompletion) {
+                dispatch_block_t completion = strong->_pendingWorkCompletion;
+                strong->_pendingWorkCompletion = nil;
+                completion();
+            }
         }];
     }
+    return controller;
+}
+- (BOOL)finishPendingWork:(dispatch_block_t)completion {
+    if (!_model || !_model->busy()) return NO;
+    _pendingWorkCompletion = [completion copy];
+    // NSTerminateLater 等待回复期间只运行模态事件循环。
+    [NSRunLoop.mainRunLoop addTimer:_timer forMode:NSModalPanelRunLoopMode];
+    return YES;
 }
 - (void)loadWindow {
     self.window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 730, 550)

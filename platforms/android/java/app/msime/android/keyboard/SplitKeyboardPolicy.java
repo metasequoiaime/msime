@@ -3,7 +3,7 @@ package app.msime.android;
 /**
  * 大屏的分离式键盘：什么时候分、哪些布局分、每一行从哪里断开、中间空出多宽，以及它与单手模式的互斥。纯计算，不依赖 Android，便于在 JVM 上测试。
  *
- * <p>分离需要本地设置 `platform.android.split_keyboard` 打开、当前窗口是大屏（{@link KeyboardFormFactorPolicy#expanded}，按 `smallestScreenWidthDp` 判断，手机横屏不算），并且横屏或 `touch_keyboard_split_portrait` 打开；正在画的布局也必须属于 26 键一族（{@link #splitsLayout}）。九键、日文假名网格、手写、大千注音、笔画和注音 9 键这类网格布局不分离，键盘照常画成大屏的 720 dp 居中外框。
+ * <p>分离需要本地设置 `platform.android.split_keyboard` 打开、当前窗口是大屏（{@link KeyboardFormFactorPolicy#expanded}，按 `smallestScreenWidthDp` 判断，手机横屏不算），并且横屏或 `touch_keyboard_split_portrait` 打开；正在画的布局也必须属于 26 键一族（{@link #splitsLayout}）。网格布局不拆行。中文九键按 {@link NineKeySplitPolicy} 在左侧增加独立数字区，其他网格仍画成大屏的 720 dp 居中外框。
  *
  * <p>手机横屏另有一个分支（#10440）：本地设置 `platform.android.split_keyboard_phone_landscape` 打开（默认关、不随账号同步，免得手机继承平板上的开启状态）、横屏、`smallestScreenWidthDp` 低于分离启用宽度，并且按键盘实际可用宽度算出的分离后第一排字母键不窄于 {@link #PHONE_MIN_LETTER_KEY_WIDTH_DP}（{@link #phoneActive}）。可用宽度由调用方给出键盘列扣掉左右系统栏内边距之后的宽度，分屏、侧边导航栏和刘海留白都算在里面，不按屏幕宽度猜（iPhone 上按屏幕宽度判断在真机上从不生效，见 #10342）。手机分离不走大屏的 720 dp 居中外框：{@link KeyboardFormFactorPolicy#surfaceWidthDp} 在分离时总是铺满。
  *
@@ -22,7 +22,9 @@ public final class SplitKeyboardPolicy {
     public static final int THRESHOLD_STEP_DP = 20;
     /** 中间空隙百分比的有界设置，默认保持原来的 25%。 */
     public static final int MIN_GAP_PERCENT = 10;
-    public static final int MAX_GAP_PERCENT = 40;
+    public static final int MAX_GAP_PERCENT = 60;
+    /** 旧范围内的选择不随窗口收缩而改变。 */
+    private static final int ORIGINAL_MAX_GAP_PERCENT = 40;
     public static final int DEFAULT_GAP_PERCENT = 25;
     public static final int GAP_PERCENT_STEP = 5;
     /** 两侧原始键区的合计上限；重复 G/V 仍从中缝借一个键宽。 */
@@ -142,6 +144,12 @@ public final class SplitKeyboardPolicy {
      */
     public static float gapFraction(int availableWidthDp, int gapPercent, boolean explicit) {
         float chosen = BoundsPolicy.bounded(gapPercent, MIN_GAP_PERCENT, MAX_GAP_PERCENT) / 100f;
+        if (gapPercent > ORIGINAL_MAX_GAP_PERCENT) {
+            // 新增的宽缝沿用手机分离的 36 dp 键帽下限。第一排十个键，按最大键距预留宽度。
+            float keyArea = 10f * (PHONE_MIN_LETTER_KEY_WIDTH_DP + KeyboardSpacingPolicy.MAX_KEY_SPACING_TENTHS / 10f);
+            float limit = availableWidthDp > 0 ? 1f - keyArea / availableWidthDp : 0f;
+            chosen = Math.min(chosen, Math.max(ORIGINAL_MAX_GAP_PERCENT / 100f, limit));
+        }
         if (explicit) return chosen;
         return Math.max(chosen, availableWidthDp <= 0 ? 0f
             : 1f - (float) MAX_KEY_AREA_WIDTH_DP / availableWidthDp);

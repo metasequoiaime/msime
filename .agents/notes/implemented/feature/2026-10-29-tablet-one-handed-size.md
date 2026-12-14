@@ -22,7 +22,7 @@ iOS 的单手模式只在 iPhone 上提供（`KeyboardOneHandLayout.effective`�
 - 「侧栏 + 键区」这一块按键区 360dp/vp 算（Android `ONE_HANDED_KEYS_MAX_WIDTH_DP`、鸿蒙 `OneHandedPolicy.KEYS_MAX_WIDTH_VP`），侧栏仍占这一块的 15%。Android 是 424dp（64 + 360），鸿蒙多一道 6vp 的侧栏间距，是 431vp。窗口窄到放不下时整行都给它。
 - 这一块贴到键盘所在的那一侧，另一侧空着，露出键盘底色。
 - Android 的键盘表面在大屏单手时铺满窗口（`surfaceWidthDp` 新增 `oneHanded` 参数），和分离式键盘一样，这一块才能贴到屏幕边。单手模式切换时 `applyOneHanded` 顺带重排表面。
-- 工具栏、候选条和替换按键的面板保持全宽，沿用两端原来「只有按键变窄」的规则。
+- 两端原来都让工具栏、候选条和替换按键的面板保持全宽。Android 的候选区域后来随按键列换边，见[Android 单手模式移动候选栏](2026-12-13-android-one-handed-candidate-bar.md)，鸿蒙保持原规则。
 - 手机上的行为完全不变：`oneHandedBlockWidthDp` / `blockWidthVp` 返回 0，走原来的按比例切分。
 
 ## Alternatives considered

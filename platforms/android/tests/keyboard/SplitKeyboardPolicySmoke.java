@@ -52,12 +52,12 @@ public final class SplitKeyboardPolicySmoke {
         check(!SplitKeyboardPolicy.active(true, 479, true, false, 480), "below threshold stays whole");
         check(SplitKeyboardPolicy.active(true, 1000, true, false, 1200), "threshold clamps to maximum");
         check(SplitKeyboardPolicy.gapFraction(0, 10) == 0.10f, "minimum configured gap");
-        check(SplitKeyboardPolicy.gapFraction(0, 50) == 0.40f, "maximum configured gap");
+        check(SplitKeyboardPolicy.gapFraction(0, 50) == 0.40f, "未知宽度下先沿用原上限");
         close(SplitKeyboardPolicy.gapWeight(10f, 0f, 0, 10), 10f / 9f, "configured ten percent gap");
         check(SplitKeyboardPolicy.gapFraction(1200, 10, false) >= 0.399f, "untouched wide screen keeps key area usable");
     }
 
-    /** #11812：设置页设过的空隙在任何窗口宽度上都按用户选的画；没设过时宽窗口沿用 720 dp 键区上限。 */
+    /** #11812：原范围的显式空隙按用户选的画；没设过时宽窗口沿用 720 dp 键区上限。 */
     private static void explicitGapOnWideScreens() {
         for (int width : new int[] {960, 1200, 1600, 2400}) {
             for (int percent : new int[] {10, 25, 40}) {
@@ -69,6 +69,16 @@ public final class SplitKeyboardPolicySmoke {
             close(SplitKeyboardPolicy.gapFraction(width, 25, false),
                 Math.max(.25f, 1f - 720f / width), "untouched window keeps the key area usable at " + width + " dp");
         }
+        for (int percent : new int[] {45, 50, 55, 60}) {
+            float chosen = percent / 100f;
+            close(SplitKeyboardPolicy.gapFraction(1200, percent, true), chosen, "宽屏新档位");
+            close(SplitKeyboardPolicy.gapFraction(600, percent, true), .40f, "窄屏沿用旧上限");
+            float gap = SplitKeyboardPolicy.gapWeight(10f, 0f, 1200, percent, true);
+            close(gap / (10f + gap), chosen, "按键行宽度换算新档位");
+        }
+        close(SplitKeyboardPolicy.gapFraction(800, 60, true), .475f, "800 dp 窗口保留 420 dp 键区");
+        close(SplitKeyboardPolicy.gapFraction(1050, 60, true), .60f, "60% 空隙的最小窗口");
+        close(SplitKeyboardPolicy.gapFraction(1400, 90, true), .60f, "越界值按 60% 封顶");
         close(SplitKeyboardPolicy.gapFraction(-1, 10, true), .10f, "explicit gap with unknown width");
     }
 

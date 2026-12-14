@@ -99,6 +99,7 @@
 #import "../core/CustomTranslationBatch.h"
 #import "../cloud/TranslationCache.h"
 #include "../core/WubiCodeHintPolicy.h"
+#include "../core/WubiTraditionalForm.h"
 #include "../core/PairedPunctuation.h"
 #include "../core/PairedPunctuation.h"
 #include "../core/TypingStatistics.h"
@@ -5740,7 +5741,7 @@ static NSUInteger MSIMEAdaptiveHighlightIndex(NSArray<NSDictionary *> *entries, 
     if (![_session isKindOfClass:MSIMEClientSession.class]) return NO;
     return MSIMEEnableInputMode(identifier, TISCreateInputSourceList, TISEnableInputSource) == noErr;
 }
-// 让输入菜单里选中的模式（中、双、五、粤、注、英、日、한、越、藏或笔）与中英文状态和实际运行的方案保持一致。系统报告过的切换已经记为当前显示的模式，所以这里不会把它回声回去。
+// 让输入菜单里选中的模式（中、繁复用中、双、五、粤、注、英、日、한、越、藏或笔）与中英文状态和实际运行的方案保持一致。系统报告过的切换已经记为当前显示的模式，所以这里不会把它回声回去。
 //
 // 所有方案切换都会走到这里——不论来自输入菜单、两个设置窗口、Tauri 设置页还是用户选中的模式——所以按需模式也在这里打开：实际运行的方案从上次同步的方案（lastSyncedInputScheme，跨启动保留）变成粤拼、注音、越南文、藏文或笔画时，先启用对应模式再选中它。这里看的是实际生效的方案，所以词库装好之前就选了的方案，在词库到位时才算选中。方案和上次同步的一样时不启用任何模式，用户从输入菜单移除的模式不会在每次启动时被加回来。第一次同步（还没有 lastSyncedInputScheme）落在这五个方案上同样启用：这个持久记录是后来才加的，加上它之前就在用粤拼的人，否则要先切走再切回来才能看到「粤」。模式没能打开时不记录这次切换，下一次同步再试。macOS 27 不允许进程启用键盘输入模式，`TISEnableInputSource` 在那里返回 noErr 而状态不变，所以这里在那个版本上打不开任何模式，只是照常记录；用户要在系统设置里自己添加，设置页的「菜单栏入口」会说明去哪里加。
 - (void)syncSystemInputModeForClient:(id)client {
@@ -5752,7 +5753,8 @@ static NSUInteger MSIMEAdaptiveHighlightIndex(NSArray<NSDictionary *> *entries, 
         NSString *optIn = MSIMEOptInInputModeToEnable(synced, scheme, YES);
         if (!optIn || [self enableOptInInputMode:optIn]) _appearance.lastSyncedInputScheme = scheme;
     }
-    NSString *mode = MSIMEInputModeID(MSIMEInputModeFor(_appearance.englishMode, scheme));
+    MSIMESystemInputModeState &state = MSIMESharedSystemInputModeState();
+    NSString *mode = MSIMEInputModeID(MSIMEInputModeForSystemState(_appearance.englishMode, scheme, state));
     const BOOL selected = MSIMESelectSystemInputMode(MSIMESharedSystemInputModeState(), mode, client, [self inputModeAvailability]);
     // 控制器自己请求系统换入口的每一次都记下，和 input_mode_report 对着看，才分得清一份报告是这次请求的回执还是用户选的。
     if (selected) msime_macos_diagnostic_writef("input_mode_select mode=%s", MSIMESharedSystemInputModeState().current.pathExtension.UTF8String ?: "");
@@ -5788,6 +5790,7 @@ static NSUInteger MSIMEAdaptiveHighlightIndex(NSArray<NSDictionary *> *entries, 
             !MSIMESystemInputModeRestoring(state, NSProcessInfo.processInfo.systemUptime);
         if (!MSIMERecordRestoredSystemInputMode(state, selected)) return;
         if (unreported) {
+            MSIMERecordQuanpinInputModePreference(state, selected);
             NSString *target = [controller schemeForSelectedInputMode:selected switchedIn:state.switchedIn];
             msime_macos_diagnostic_writef("input_mode_activation mode=%s scheme=%s target=%s switched_in=%d left=%s", selected.pathExtension.UTF8String ?: "",
                                           controller->_appearance.inputScheme.UTF8String ?: "", target.UTF8String ?: "-", state.switchedIn ? 1 : 0,
@@ -5801,7 +5804,7 @@ static NSUInteger MSIMEAdaptiveHighlightIndex(NSArray<NSDictionary *> *entries, 
 // 控制器此刻的输入模式：英文模式是「英」，其余按实际运行的方案（MSIMEEffectiveInputScheme）。
 - (NSString *)currentInputModeID {
     NSString *scheme = MSIMEEffectiveInputScheme(_appearance.inputScheme, _appearance.lastChineseScheme, [self inputSchemeHostOptions]);
-    return MSIMEInputModeID(MSIMEInputModeFor(_appearance.englishMode, scheme));
+    return MSIMEInputModeID(MSIMEInputModeForSystemState(_appearance.englishMode, scheme, MSIMESharedSystemInputModeState()));
 }
 // 把菜单栏状态项摆成 `mode`，nil 表示隐藏。只有输入法进程（Info.plist 声明了 IMK 连接名）真的往菜单栏放东西；测试进程不碰菜单栏，测试经 inputModeStatusItemPresenter 换上替身。
 - (void)presentInputModeStatusItem:(NSString *)mode {
@@ -5851,6 +5854,7 @@ static NSUInteger MSIMEAdaptiveHighlightIndex(NSArray<NSDictionary *> *entries, 
         return;
     }
     MSIMEFinishSystemInputModeSwitchIn(state);
+    MSIMERecordQuanpinInputModePreference(state, value);
     [self ensureAppearance];
     [self applySharedInputPreferencesBeforeFirstUse];
     // The report can arrive before activateServer: or handleEvent: has named the client, and the mode is remembered per application.
@@ -5861,7 +5865,7 @@ static NSUInteger MSIMEAdaptiveHighlightIndex(NSArray<NSDictionary *> *entries, 
     const MSIMEInputMode mode = MSIMEInputModeForID(value);
     NSString *scheme = _appearance.inputScheme;
     const BOOL reportConfirmsEnglishToChineseSwitch = englishToChineseModeSwitchPending &&
-        switchInHandled && mode == MSIMEInputMode::Chinese;
+        switchInHandled && (mode == MSIMEInputMode::Chinese || mode == MSIMEInputMode::TraditionalPinyin);
     _englishToChineseModeSwitchPending = NO;
     NSString *target = reportConfirmsEnglishToChineseSwitch ? nil : [self schemeForSelectedInputMode:value switchedIn:switchedIn];
     // 诊断日志记下每一次被采纳的报告和它把方案改成了什么：模式名和方案名都不是输入内容。方案莫名其妙被改掉时（开盖后变成注音），这一行能说明是谁报告了哪个模式。
@@ -9356,7 +9360,8 @@ static BOOL MSIMEClaimPreferenceRecovery(NSString *directory) {
     if (_appearance.traditionalOutput && !MSIMEStrictBoolean(transition[@"word_character_converted"]) &&
         MSIMEScriptConversionApplies(transition[@"commit_context"]) && [transition[@"commit"] isKindOfClass:NSString.class]) {
         NSMutableDictionary *converted = [transition mutableCopy];
-        converted[@"commit"] = MSIMEChineseOutputString(transition[@"commit"], YES, _appearance.traditionalChineseVariant);
+        const BOOL keepForm = MSIMEKeepWubiCommit(previousView, transition[@"commit_context"], transition[@"commit"]);
+        converted[@"commit"] = MSIMEChineseOutputString(transition[@"commit"], !keepForm, _appearance.traditionalChineseVariant);
         if ([cursorSuffix isKindOfClass:NSString.class])
             converted[@"commit_cursor_suffix"] = MSIMEChineseOutputString(cursorSuffix, YES, _appearance.traditionalChineseVariant);
         displayTransition = converted;
@@ -9709,7 +9714,8 @@ static BOOL MSIMEClaimPreferenceRecovery(NSString *directory) {
     NSUInteger index = 0;
     for (NSDictionary *candidate in candidates) {
         NSString *hint = MSIMEWubiCodeHint(candidate, _view, _wubiCodeHintEnabled);
-        NSString *text = CandidateTextRun(candidate, traditional, traditionalVariant, _aiBadgeString, _fixedBadgeString);
+        const BOOL convertRow = traditional && !MSIMEKeepWubiForm(_view, candidate);
+        NSString *text = CandidateTextRun(candidate, convertRow, traditionalVariant, _aiBadgeString, _fixedBadgeString);
         NSString *annotation = CandidateAnnotationRun(candidate, traditional, traditionalVariant, hint);
         NSString *reading = @"";
         if (hanjaReadings) {
@@ -9724,7 +9730,7 @@ static BOOL MSIMEClaimPreferenceRecovery(NSString *directory) {
         NSString *gloss = MSIMECandidateGlossRun(reading, translation);
         // The tooltip and the accessibility label keep the reading apart from the Hanja rather than running the two together.
         NSString *display = hanjaReadings ? (reading.length ? [NSString stringWithFormat:@"%@ %@", text, reading] : text)
-                                          : CandidateDisplayWithWubiHint(candidate, traditional, traditionalVariant, hint, _aiBadgeString, _fixedBadgeString);
+                                          : CandidateDisplayWithWubiHint(candidate, convertRow, traditionalVariant, hint, _aiBadgeString, _fixedBadgeString);
         [texts addObject:text];
         [annotations addObject:annotation];
         [displays addObject:display];
@@ -10295,7 +10301,8 @@ static const char *MSIMEMotionPresetName(msime::mac::SkinAnimationPreset preset)
                 NSString *badge = skin.decorationCandidate->stripBadge ? @"" : CandidateSourceBadge(candidate, _aiBadgeString);
                 word = MSIMEChineseOutputString([text stringByAppendingString:badge],
                     _appearance.traditionalOutput && MSIMEScriptConversionApplies(_view) &&
-                    ![candidate[@"source"] isEqual:@13] && ![candidate[@"source"] isEqual:@18],
+                    ![candidate[@"source"] isEqual:@13] && ![candidate[@"source"] isEqual:@18] &&
+                    !MSIMEKeepWubiForm(_view, candidate),
                     _appearance.traditionalChineseVariant);
             }
         }

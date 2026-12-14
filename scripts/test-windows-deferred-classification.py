@@ -28,8 +28,11 @@ HARNESS = r'''
 #include "WubiCandidateSelectionPolicy.h"
 #include "LocalModeKeyPolicy.h"
 #include "AltGrKeyPolicy.h"
+#include "CandidateSources.h"
+#include "ShiftCandidatePolicy.h"
 #include "SmartPunctuationDeferralPolicy.h"
 #include "HostKoreanKey.h"
+#include "InputKeyPolicy.h"
 using std::min;
 using UINT = unsigned;
 using WCHAR = wchar_t;
@@ -55,6 +58,8 @@ constexpr int S_OK = 0;
 void PostOwnerMessageWithSyncFallback(void *, UINT) {}
 bool EnsureNamedpipeFocusSessionActivated() { return true; }
 bool SupportsGroupedPanelKeys() { return true; }
+bool shiftCandidateSelectionSupported = true;
+bool SupportsShiftCandidateSelection() { return shiftCandidateSelectionSupported; }
 struct CMetasequoiaIME;
 void MarkNamedpipeSessionDirtyForOwner(CMetasequoiaIME *) {}
 template<typename... Args> void DebugTsfKeyLatency(Args...) {}
@@ -84,10 +89,16 @@ std::atomic<bool> SecondThirdCandidateEnabled{false}, MicrosoftShuangpinEnabled{
 std::atomic<unsigned> WubiCandidateKeys{0};
 enum class PunctuationLock { AlwaysEnglish, Normal };
 std::atomic<PunctuationLock> PunctuationLockMode{PunctuationLock::Normal};
-struct { bool active(ULONGLONG) const { return false; } } DedicatedEnglish;
+struct { bool value = false; bool active(ULONGLONG) const { return value; } } DedicatedEnglish;
 std::set<WCHAR> CommitWithHighlightedCandPunc;
 bool IsUiLessMode() { return false; }
+constexpr GUID MetasequoiaIMEGuidImeModePreserveKey = 1;
 std::atomic_bool TsfDiagnosticLogEnabled{false};
+}
+namespace FanyUtils {
+struct SwitchLanguageHotkeys { bool shift = true, ctrl = true, shift_select_candidates = false; };
+SwitchLanguageHotkeys hotkeys;
+SwitchLanguageHotkeys ReadConfiguredSwitchLanguageHotkeys() { return hotkeys; }
 }
 // 生产代码里的诊断日志在测试里关闭，记录进空实现即可。
 void QueueTsfDiagnosticLog(const std::wstring &) {}
@@ -117,15 +128,40 @@ struct ITfThreadMgr {
 };
 
 namespace msime::tsf {
-struct KeyCompositionState { std::wstring rawInput; std::size_t caret = 0; bool unicodeMode = false, urlMode = false, phraseActive = false; };
+struct KeyCompositionState {
+    std::wstring rawInput;
+    std::size_t caret = 0;
+    bool unicodeMode = false, urlMode = false, phraseActive = false, ordinaryComposition = true;
+};
+struct FakeHostEngineAdapter {
+    bool isValid = false;
+    bool valid() const { return isValid; }
+    bool view(std::string *out, std::string *) const { *out = "ok"; return true; }
+};
+std::vector<unsigned> fakeParsedCandidateSources;
+bool EngineSessionAdapter::parse_result(const std::string &, EngineResult *out, std::string *) {
+    out->view.candidates.clear();
+    for (unsigned source : fakeParsedCandidateSources) {
+        EngineCandidate candidate{};
+        candidate.source = source;
+        out->view.candidates.push_back(candidate);
+    }
+    return true;
 }
+}
+struct CandidatePresenter {
+    std::size_t count = 0;
+    std::size_t _GetCount() const { return count; }
+};
 struct Engine {
     msime::tsf::KeyCompositionState current;
+    msime::tsf::FakeHostEngineAdapter host;
     bool imeOpen = true, punctuationOpen = false, fullwidth = false;
     std::function<void()> onRead;
     BOOL GetIMEMode(void *, int) const { if (onRead) onRead(); return imeOpen; }
     BOOL GetPunctuationMode(void *, int) const { return punctuationOpen; }
     BOOL GetDoubleSingleByteMode(void *, int) const { return fullwidth; }
+    msime::tsf::FakeHostEngineAdapter *GetHostEngineAdapter() { return host.isValid ? &host : nullptr; }
     auto GetKeyCompositionState() const { return current; }
     std::size_t GetVirtualKeyLength() const { return 0; }
     enum class PreservedKeyAction { None, ToggleImeMode };
@@ -155,7 +191,8 @@ struct CMetasequoiaIME {
     std::wstring _deferredProjectedRawInput;
     std::size_t _deferredProjectedInputLength = 0, _deferredProjectedCaret = 0;
     bool _deferredProjectedCandidateActive = false, _deferredProjectedUnicodeMode = false,
-         _deferredProjectedPhraseActive = false, _deferredProjectedUrlMode = false, _deferredProjectedKoreanHanjaListOpen = false;
+         _deferredProjectedPhraseActive = false, _deferredProjectedUrlMode = false,
+         _deferredProjectedKoreanHanjaListOpen = false, _deferredProjectedOrdinaryComposition = true;
     std::uint64_t _deferredKeyFocusGeneration = 7;
     // 生产队列类型
     std::deque<DeferredKeyDown> _deferredKeyDowns, _deferredAppliedPrefix;
@@ -164,8 +201,13 @@ struct CMetasequoiaIME {
     bool _RefreshDeferredRecoveryPrefix(ITfContext *) { return true; }
     bool _IsComposing() const { return !_pCompositionProcessorEngine->current.rawInput.empty() || _pCompositionProcessorEngine->current.phraseActive; }
     bool _IsKoreanHanjaListOpen() const { return false; }
-    bool disabled = false;
+    bool disabled = false, secure = false;
+    std::size_t predictionRows = 0;
+    CandidatePresenter *_pCandidateListUIPresenter = nullptr;
     BOOL _IsKeyboardDisabled() const { return disabled; }
+    BOOL _IsSecureMode() const { return secure; }
+    std::size_t _PredictionRows() const { return predictionRows; }
+    bool _IsPredictionVisible() const { return predictionRows != 0; }
     WCHAR ConvertVKey(UINT vk) const { return vk >= 'A' && vk <= 'Z' ? WCHAR(vk + 32) : WCHAR(vk); }
     bool _DeferredKeyQueueHasCapacity() const { return _deferredKeyDowns.size() < 64; }
     void _ScheduleDeferredKeyDownDrain() {}
@@ -183,6 +225,7 @@ struct CMetasequoiaIME {
     std::atomic<bool> _localSessionResetPending{false};
     void *_msgWndHandle = nullptr;
     std::vector<KEYSTROKE_FUNCTION> dispatched;
+    std::vector<GUID> preservedDispatched;
     std::wstring applicationText;
     UINT applicationKey = 0;
     int completions = 0, retries = 0;
@@ -193,6 +236,7 @@ struct CMetasequoiaIME {
     // 生产派发类型
     bool _ResolveDeferredKeyClassification(uint64_t);
     void _DrainOneDeferredKeyDown();
+    bool _ResolveDeferredShiftTap(uint64_t);
     // 生产焦点声明
     bool _IsDeferredKeyReplayCurrent(uint64_t token, uint64_t generation, ITfContext *context) const {
         return _hasDeferredKeyInFlight && token == _deferredKeyReplayToken && generation == _deferredKeyFocusGeneration && context == _deferredKeyInFlight.context;
@@ -240,7 +284,9 @@ struct CMetasequoiaIME {
         observedGrouped = state->groupedPanelKey;
         return dispatchRetry ? KeyDownDispatchResult::Retry : KeyDownDispatchResult::Complete;
     }
-    void _DispatchPreservedKey(ITfContext *, GUID, BOOL *, uint64_t, bool, uint64_t) {}
+    void _DispatchPreservedKey(ITfContext *, GUID guid, BOOL *, uint64_t, bool, uint64_t) {
+        preservedDispatched.push_back(guid);
+    }
     // 生产分类声明
 };
 '''
@@ -785,6 +831,228 @@ int main() {
         check(f.ime.dispatched.size() == 1 && f.context.refs == 1,
               "owner-query suspension resumes once after reset");
     }
+    // 单按左右 Shift 选词与语言切换决议（真实生产 _ResolveDeferredShiftTap）：
+    // 键盘停用（非编辑/空上下文）或安全模式只能禁止选词，仍须保留单按 Shift 切换中英文。
+    for (bool testDisabled : {true, false}) {
+        for (bool shiftToggle : {true, false}) {
+            Fixture f;
+            f.ime._ClearDeferredKeyDowns();
+            FanyUtils::hotkeys = {shiftToggle, true, true};
+            shiftCandidateSelectionSupported = true;
+            f.ime.disabled = testDisabled;
+            f.ime.secure = !testDisabled;
+            f.ime._candidateMode = CANDIDATE_INCREMENTAL;
+            f.ime.predictionRows = 3;
+            CMetasequoiaIME::DeferredKeyDown tap{};
+            tap.kind = CMetasequoiaIME::DeferredKeyDown::Kind::ShiftTap;
+            tap.context = &f.context;
+            tap.wParam = FanyImeProtocol::ShiftSelectSecondCandidate;
+            tap.focusGeneration = f.ime._deferredKeyFocusGeneration;
+            tap.foregroundWindow = foregroundWindow;
+            f.context.AddRef();
+            f.ime._deferredKeyDowns.push_back(tap);
+            f.ime._DrainOneDeferredKeyDown();
+            if (shiftToggle) {
+                check(f.ime.preservedDispatched.size() == 1 &&
+                          f.ime.preservedDispatched[0] == Global::MetasequoiaIMEGuidImeModePreserveKey &&
+                          f.ime.dispatched.empty(),
+                      "disabled/secure context falls back to language toggle instead of dropping bare Shift or selecting");
+            } else {
+                check(f.ime.preservedDispatched.empty() && f.ime.dispatched.empty() && f.ime.completions == 1,
+                      "disabled/secure context ignores bare Shift when language toggle is off");
+            }
+        }
+    }
+    // 正常可编辑且非安全模式：有足够可见候选时选词，无候选时回落切换中英文，失焦时丢弃。
+    {
+        Fixture f;
+        f.ime._ClearDeferredKeyDowns();
+        FanyUtils::hotkeys = {true, true, true};
+        shiftCandidateSelectionSupported = true;
+        f.ime._candidateMode = CANDIDATE_INCREMENTAL;
+        f.engine.host.isValid = true;
+        msime::tsf::fakeParsedCandidateSources = {0u, 0u, 0u};
+        CMetasequoiaIME::DeferredKeyDown tap{};
+        tap.kind = CMetasequoiaIME::DeferredKeyDown::Kind::ShiftTap;
+        tap.context = &f.context;
+        tap.wParam = FanyImeProtocol::ShiftSelectThirdCandidate;
+        tap.focusGeneration = f.ime._deferredKeyFocusGeneration;
+        tap.foregroundWindow = foregroundWindow;
+        f.context.AddRef();
+        f.ime._deferredKeyDowns.push_back(tap);
+        f.ime._DrainOneDeferredKeyDown();
+        check(f.ime.dispatched.size() == 1 && f.ime.dispatched[0] == FUNCTION_SELECT_BY_NUMBER &&
+                  f.ime.preservedDispatched.empty(),
+              "editable non-secure context selects candidate when enough visible rows exist");
+    }
+    {
+        Fixture f;
+        f.ime._ClearDeferredKeyDowns();
+        FanyUtils::hotkeys = {true, true, true};
+        shiftCandidateSelectionSupported = true;
+        f.thread.focused = false;
+        CMetasequoiaIME::DeferredKeyDown tap{};
+        tap.kind = CMetasequoiaIME::DeferredKeyDown::Kind::ShiftTap;
+        tap.context = &f.context;
+        tap.wParam = FanyImeProtocol::ShiftSelectSecondCandidate;
+        tap.focusGeneration = f.ime._deferredKeyFocusGeneration;
+        tap.foregroundWindow = foregroundWindow;
+        f.context.AddRef();
+        f.ime._deferredKeyDowns.push_back(tap);
+        f.ime._DrainOneDeferredKeyDown();
+        check(f.ime.dispatched.empty() && f.ime.preservedDispatched.empty() && f.ime.completions == 1,
+              "lost focus drops queued bare Shift without toggling or selecting");
+    }
+    // 普通中文组字在屏障后收到小键盘数字：先走 FUNCTION_INPUT 原样上屏并清空投影，后续小键盘数字与空格不再当成组字。
+    {
+        Fixture f(FUNCTION_INPUT);
+        f.ime._deferredKeyDowns.front().context->Release();
+        f.ime._deferredKeyDowns.pop_front();
+        f.ime._deferredKeyProjectionValid = false;
+        f.ime._deferredKeyClassificationPending = false;
+        f.engine.current = {L"sj", 2, false, false};
+        check(f.capture(0x65u, L'5'), "numpad 5 during ordinary Chinese composition is captured as input");
+        check(f.ime._deferredKeyDowns.size() == 1 &&
+              f.ime._deferredKeyDowns.back().keyState.Function == FUNCTION_INPUT,
+              "numpad 5 enters FUNCTION_INPUT");
+        check(f.ime._deferredProjectedInputLength == 0 && f.ime._deferredProjectedRawInput.empty() &&
+              !f.ime._deferredProjectedPhraseActive,
+              "numpad 5 raw commit clears deferred composition projection");
+        check(!f.capture(0x68u, L'8'),
+              "following numpad 8 after raw commit is handed to the application instead of composing");
+        check(!f.capture(VK_SPACE, L' '),
+              "following Space after numpad raw commit is not captured as composition conversion");
+    }
+    // NumLock 关闭时虚拟键不产出数字字符，不进入小键盘数字提交也不选词。
+    {
+        Fixture f(FUNCTION_INPUT);
+        f.ime._deferredKeyDowns.front().context->Release();
+        f.ime._deferredKeyDowns.pop_front();
+        f.ime._deferredKeyProjectionValid = false;
+        f.ime._deferredKeyClassificationPending = false;
+        f.engine.current = {L"sj", 2, false, false};
+        check(!f.capture(0x68u, L'\0'),
+              "numpad key without ASCII digit character (NumLock off) is not eaten");
+    }
+    // 专用英文、命令模式和日语方案里，小键盘数字保留选词边界，与 Server 一致。
+    {
+        Fixture f(FUNCTION_INPUT);
+        f.ime._deferredKeyDowns.front().context->Release();
+        f.ime._deferredKeyDowns.pop_front();
+        f.ime._deferredKeyProjectionValid = false;
+        f.ime._deferredKeyClassificationPending = false;
+        f.engine.current = {L"ab", 2, false, false};
+        Global::DedicatedEnglish.value = true;
+        check(f.capture(0x61u, L'1') &&
+              f.ime._deferredKeyDowns.back().keyState.Function == FUNCTION_SELECT_BY_NUMBER,
+              "dedicated English keeps numpad 1 selecting candidates");
+        Global::DedicatedEnglish.value = false;
+    }
+    {
+        Fixture f(FUNCTION_INPUT);
+        f.ime._deferredKeyDowns.front().context->Release();
+        f.ime._deferredKeyDowns.pop_front();
+        f.ime._deferredKeyProjectionValid = false;
+        f.ime._deferredKeyClassificationPending = false;
+        Global::CommandModeEnabled = true;
+        f.engine.current = {L"/d", 2, false, false};
+        check(f.capture(0x61u, L'1') &&
+              f.ime._deferredKeyDowns.back().keyState.Function == FUNCTION_SELECT_BY_NUMBER,
+              "command mode keeps numpad 1 selecting candidates");
+        Global::CommandModeEnabled = false;
+    }
+    // Unicode 模式中小键盘数字继续拼写十六进制并保持组字，Shift+小键盘数字仍选词；非数字合成小键盘键不改写字符也不被吞掉。
+    {
+        Fixture f(FUNCTION_INPUT);
+        f.ime._deferredKeyDowns.front().context->Release();
+        f.ime._deferredKeyDowns.pop_front();
+        f.ime._deferredKeyProjectionValid = false;
+        f.ime._deferredKeyClassificationPending = false;
+        f.engine.current = {L"U4e2", 4, true, false, false, false};
+        check(f.capture(0x65u, L'5') &&
+              f.ime._deferredKeyDowns.back().keyState.Function == FUNCTION_INPUT &&
+              f.ime._deferredProjectedRawInput == L"U4e25",
+              "Unicode mode keeps composing numpad hex digits without clearing projection");
+        check(f.capture(0x61u, L'1', 0b00000001u) &&
+              f.ime._deferredKeyDowns.back().keyState.Function == FUNCTION_SELECT_BY_NUMBER,
+              "Unicode mode Shift+numpad selects candidates");
+        WCHAR outWch = L'X';
+        UINT outCode = 0;
+        _KEYSTROKE_STATE outState{};
+        WCHAR nul = L'\0';
+        UINT noMods = 0;
+        check(!f.ime._ClassifyDeferredKeyDown(&f.context, 0x65u, 0, &nul, &noMods, &outWch, &outCode, &outState) &&
+              outWch == L'\0' && outState.Function == FUNCTION_NONE,
+              "Unicode mode does not eat or rewrite non-digit synthetic numpad key");
+    }
+    // 拆字、符号、临时日语、超级简拼等非普通局部模式（ordinaryComposition=false）在投影和回放重分类两条路径下都保留小键盘选词，不走原文提交。
+    for (const std::wstring &sample : {std::wstring(L"Chuo"), std::wstring(L"Sjt"),
+                                       std::wstring(L"Rka"), std::wstring(L"ni/")}) {
+        for (bool useProjection : {true, false}) {
+            Fixture f(FUNCTION_INPUT);
+            f.ime._deferredKeyDowns.front().context->Release();
+            f.ime._deferredKeyDowns.pop_front();
+            f.ime._deferredKeyProjectionValid = false;
+            f.ime._deferredKeyClassificationPending = false;
+            f.engine.current = {sample, sample.size(), false, false, false, false};
+            if (useProjection) {
+                f.ime._EnsureDeferredKeyProjection();
+                check(!f.ime._deferredProjectedOrdinaryComposition,
+                      "deferred projection preserves non-ordinary local mode");
+            }
+            check(f.capture(0x61u, L'1') &&
+                  f.ime._deferredKeyDowns.back().keyState.Function == FUNCTION_SELECT_BY_NUMBER,
+                  "non-ordinary local mode keeps numpad 1 selecting candidates");
+            check(!f.capture(0x68u, L'\0'),
+                  "non-ordinary local mode does not eat non-digit numpad key");
+        }
+    }
+    // 空闲态下在延迟队列里敲下可能进入局部模式的大写前缀（如 C/S/R），后续小键盘数字延后到宿主执行后按真实 ordinaryComposition 分类。
+    for (bool localModeEntered : {true, false}) {
+        Fixture f(FUNCTION_INPUT);
+        f.ime._deferredKeyDowns.front().context->Release();
+        f.ime._deferredKeyDowns.pop_front();
+        f.ime._deferredKeyProjectionValid = false;
+        f.ime._deferredKeyClassificationPending = false;
+        f.engine.current = {};
+        check(f.capture('C', L'C', 1) && f.ime._deferredKeyClassificationPending &&
+              !f.ime._deferredProjectedOrdinaryComposition,
+              "uppercase local-mode prefix defers following classification");
+        check(f.capture(0x61u, L'1') && f.ime._deferredKeyDowns.back().needsClassification,
+              "numpad digit behind uncertain local-mode prefix waits for live host state");
+        f.ime._deferredKeyDowns.front().context->Release();
+        f.ime._deferredKeyDowns.pop_front();
+        f.engine.current = {L"C", 1, false, false, false, !localModeEntered};
+        f.ime._DrainOneDeferredKeyDown();
+        check(f.ime.dispatched.size() == 1 &&
+              f.ime.dispatched[0] == (localModeEntered ? FUNCTION_SELECT_BY_NUMBER : FUNCTION_INPUT),
+              "reclassified numpad digit matches live host ordinaryComposition");
+    }
+    // 双拼组字中的 `/` 可能进入 super_jianpin_slash：其后的小键盘数字须等待宿主状态，不再按空组字放过或误提交。
+    {
+        Fixture f(FUNCTION_INPUT);
+        f.ime._deferredKeyDowns.front().context->Release();
+        f.ime._deferredKeyDowns.pop_front();
+        Global::InputModeScheme = msime::windows::scheme::Shuangpin;
+        Global::CommitWithHighlightedCandPunc = {L'/'};
+        f.ime._deferredKeyProjectionValid = false;
+        f.ime._deferredKeyClassificationPending = false;
+        f.engine.current = {L"ni", 2, false, false, false, true};
+        check(f.capture(0xBFu, L'/') &&
+              f.ime._deferredKeyDowns.back().keyState.Function == FUNCTION_PUNCTUATION &&
+              f.ime._deferredKeyClassificationPending,
+              "Shuangpin composing slash arms classification barrier for super_jianpin_slash");
+        check(f.capture(0x61u, L'1') && f.ime._deferredKeyDowns.back().needsClassification,
+              "numpad 1 behind Shuangpin slash waits for host mode");
+        f.ime._deferredKeyDowns.front().context->Release();
+        f.ime._deferredKeyDowns.pop_front();
+        f.engine.current = {L"ni/", 3, false, false, false, false};
+        f.ime._DrainOneDeferredKeyDown();
+        check(f.ime.dispatched.size() == 1 && f.ime.dispatched[0] == FUNCTION_SELECT_BY_NUMBER,
+              "numpad 1 after Shuangpin slash entering super_jianpin selects candidate");
+        Global::CommitWithHighlightedCandPunc.clear();
+        Global::InputModeScheme = msime::windows::scheme::Quanpin;
+    }
     std::printf("deferred selection classification: %d checks, %d failures\n", checks, failures);
     return failures ? 1 : 0;
 }
@@ -833,12 +1101,15 @@ def main() -> int:
     body += between(sink, "bool CMetasequoiaIME::_ClassifyDeferredKeyDown(", "//+---------------------------------------------------------------------------")
     body += between(sink, "bool CMetasequoiaIME::_QueueDeferredKeyDown(", "bool CMetasequoiaIME::_QueueDeferredPreservedKey(")
     body += between(sink, "bool CMetasequoiaIME::_ResolveDeferredKeyClassification(", "//+---------------------------------------------------------------------------")
+    shift_tap = (ROOT / "platforms/windows/tsf/Key/ShiftCandidateTap.cpp").read_text()
+    body += shift_tap[shift_tap.index("bool CMetasequoiaIME::_ResolveDeferredShiftTap("):]
     with tempfile.TemporaryDirectory(prefix="msime-deferred-classification-") as directory:
         unit = pathlib.Path(directory) / "classification.cpp"
         binary = pathlib.Path(directory) / "classification"
         unit.write_text(harness + body + TESTS)
         subprocess.run([compiler, "-std=c++17", "-Wall", "-Wextra", "-Werror", "-DMSIME_EDITION_FULL",
                         "-I" + str(ROOT / "platforms/windows/common"),
+                        "-I" + str(ROOT / "platforms/windows/src/input"),
                         "-I" + str(ROOT / "crates/host-api/include"),
                         "-I" + str(ROOT / "platforms/windows/tsf/Global"),
                         "-I" + str(ROOT / "platforms/windows/tsf"), str(unit), "-o", str(binary)], check=True)
