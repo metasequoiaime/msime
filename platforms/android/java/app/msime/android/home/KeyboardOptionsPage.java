@@ -309,7 +309,7 @@ public class KeyboardOptionsPage extends ReloadingDetailPage {
         // 只管画不画，不跟着「滑动输入符号」置灰：关掉滑动后长按仍输入角标，键面上的角标仍有用（#10587）。
         gestures.toggle("显示字母键角标", null, settings.bool(AndroidLocalSettings.LETTER_CORNER_HINTS),
             checked -> saveLocalSetting(AndroidLocalSettings.LETTER_CORNER_HINTS, checked)).help("26 键和 14/18 键字母键右上角显示长按或滑动输入的符号；关闭后只是不显示，长按和滑动照样输入");
-        // 九键字母 flick 只在拼音九键可用；方向和阈值三端共用，数字改由长按输入。旧的数字滑动字段继续保留以兼容旧文档，但不再作为设置入口。
+        // 九键字母 flick 只在拼音九键可用；阈值三端共用，数字由长按输入。
         boolean quanpinNineKey = KeyboardScheme.QUANPIN_NINE_KEY.offeredBy(edition);
         if (quanpinNineKey) {
             gestures.toggle("九键精确拼写", null, preferences.optBoolean("touch_nine_key_precise"),
@@ -321,7 +321,15 @@ public class KeyboardOptionsPage extends ReloadingDetailPage {
                 NineKeyFlickPolicy.MIN_THRESHOLD_DP, NineKeyFlickPolicy.MAX_THRESHOLD_DP,
                 NineKeyFlickPolicy.THRESHOLD_STEP_DP, threshold,
                 value -> value + " dp", value -> savePreference(NineKeyFlickPolicy.PREFERENCE, value))
-                .help("手指移动超过这个距离才输入上、左或右方向对应的字母；数字请长按输入");
+                .help("手指移动超过这个距离才按所选方向输入字母；数字请长按输入");
+            gestures.toggle("九键滑动拼音", null,
+                preferences.optBoolean(NineKeyFlickPolicy.PINYIN_PREFERENCE),
+                enabled -> savePreference(NineKeyFlickPolicy.PINYIN_PREFERENCE, enabled))
+                .help("在中文九键滑出的字母加入当前拼音。关闭时，空闲滑动直接输入字母，组字中滑动按点按处理。");
+            NineKeyFlickPolicy.Layout flickLayout = NineKeyFlickPolicy.Layout.from(
+                preferences.optString(NineKeyFlickPolicy.LAYOUT_PREFERENCE));
+            gestures.nav("九键滑动方向", null, flickLayout.label(), () -> pickNineKeyFlickLayout(flickLayout))
+                .help("默认按上、左、右取字母。iOS 风格按左、上、右、下取字母；Gboard 风格在四字母键把下、右交换。");
             String compositionAction = settings.choice(AndroidLocalSettings.NINE_KEY_COMPOSITION_ACTION);
             GroupCard.Row[] compositionActionRow = new GroupCard.Row[1];
             compositionActionRow[0] = gestures.nav("九键组字按钮", null,
@@ -628,6 +636,15 @@ public class KeyboardOptionsPage extends ReloadingDetailPage {
 
     private static String spellingPositionLabel(String value) {
         return CandidatePreeditStylePolicy.keepsSpellingOnKeyboard(value) ? "候选栏" : "输入框";
+    }
+
+    private void pickNineKeyFlickLayout(NineKeyFlickPolicy.Layout current) {
+        OptionSheet sheet = new OptionSheet(requireContext(), "九键滑动方向", null);
+        for (NineKeyFlickPolicy.Layout layout : NineKeyFlickPolicy.Layout.values()) {
+            sheet.option(layout.label(), layout == current,
+                () -> savePreference(NineKeyFlickPolicy.LAYOUT_PREFERENCE, layout.value()));
+        }
+        sheet.show();
     }
 
     private void pickSpellingPosition(String current) {

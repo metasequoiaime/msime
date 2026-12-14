@@ -1049,6 +1049,43 @@ fn nine_key_flick_threshold_defaults_round_trip_and_validates() {
 }
 
 #[test]
+fn android_nine_key_flick_settings_are_opt_in_and_round_trip() {
+    let defaults = Preferences::default();
+    let stored = serde_json::to_value(&defaults).unwrap();
+    assert!(!defaults.android_nine_key_flick_pinyin);
+    assert_eq!(
+        defaults.android_nine_key_flick_layout,
+        AndroidNineKeyFlickLayout::Standard
+    );
+    assert!(stored.get("android_nine_key_flick_pinyin").is_none());
+    assert!(stored.get("android_nine_key_flick_layout").is_none());
+
+    for (layout, wire) in [
+        (AndroidNineKeyFlickLayout::Ios, "ios"),
+        (AndroidNineKeyFlickLayout::Gboard, "gboard"),
+    ] {
+        let mut document = stored.clone();
+        document["android_nine_key_flick_pinyin"] = true.into();
+        document["android_nine_key_flick_layout"] = wire.into();
+        let preferences: Preferences = serde_json::from_value(document).unwrap();
+        assert!(preferences.android_nine_key_flick_pinyin);
+        assert_eq!(preferences.android_nine_key_flick_layout, layout);
+        assert_eq!(
+            serde_json::to_value(&preferences).unwrap()["android_nine_key_flick_layout"],
+            wire
+        );
+    }
+
+    let mut unknown = stored;
+    unknown["android_nine_key_flick_layout"] = "unknown".into();
+    let preferences: Preferences = serde_json::from_value(unknown).unwrap();
+    assert_eq!(
+        preferences.android_nine_key_flick_layout,
+        AndroidNineKeyFlickLayout::Standard
+    );
+}
+
+#[test]
 fn fourteen_key_letter_widths_default_to_equal_and_are_not_written() {
     let defaults = Preferences::default();
     assert_eq!(

@@ -11,7 +11,30 @@ public final class NineKeyFlickPolicySmoke {
         check(NineKeyFlickPolicy.letter(0, 0, 0, -25, "a", 24) == NineKeyFlickPolicy.Letter.FIRST, "单字母键仍支持上滑");
         check(NineKeyFlickPolicy.letter(0, 0, -25, 0, "a", 24) == NineKeyFlickPolicy.Letter.NONE, "缺少第二字母无动作");
         check("c".equals(NineKeyFlickPolicy.character("abc", NineKeyFlickPolicy.Letter.THIRD)), "字符映射");
+        check(NineKeyFlickPolicy.Layout.from("") == NineKeyFlickPolicy.Layout.STANDARD, "缺少方向设置沿用默认");
+        check(NineKeyFlickPolicy.Layout.from("unknown") == NineKeyFlickPolicy.Layout.STANDARD, "未知方向设置沿用默认");
+        for (NineKeyFlickPolicy.Layout layout : NineKeyFlickPolicy.Layout.values()) {
+            check(NineKeyFlickPolicy.Layout.from(layout.value()) == layout, "读回所选映射");
+        }
+        checkLayout(NineKeyFlickPolicy.Layout.STANDARD, "pqrs", "qpr ");
+        checkLayout(NineKeyFlickPolicy.Layout.IOS, "pqrs", "pqrs");
+        checkLayout(NineKeyFlickPolicy.Layout.IOS, "wxyz", "wxyz");
+        checkLayout(NineKeyFlickPolicy.Layout.GBOARD, "pqrs", "pqsr");
+        checkLayout(NineKeyFlickPolicy.Layout.GBOARD, "wxyz", "wxzy");
+        checkLayout(NineKeyFlickPolicy.Layout.GBOARD, "abc", "abc ");
+        checkLayout(NineKeyFlickPolicy.Layout.IOS, "abc", "abc ");
         System.out.println("NineKeyFlickPolicySmoke ok");
+    }
+
+    private static void checkLayout(NineKeyFlickPolicy.Layout layout, String letters, String expected) {
+        float[][] directions = {{-25, 0}, {0, -25}, {25, 0}, {0, 25}};
+        for (int index = 0; index < directions.length; index++) {
+            float[] direction = directions[index];
+            NineKeyFlickPolicy.Letter letter = NineKeyFlickPolicy.letter(
+                0, 0, direction[0], direction[1], letters, 24, layout);
+            check(String.valueOf(expected.charAt(index)).trim().equals(NineKeyFlickPolicy.character(letters, letter)),
+                layout + " 在 " + letters + " 上的方向序号 " + index);
+        }
     }
 
     private static void check(boolean condition, String message) {
