@@ -46,6 +46,12 @@ export function HarmonyPhoneDictionary() {
   } = useSettingsForm();
   const collections = client.dictionaryCollections;
   const dictionary = client.dictionary;
+  const exportDictionary = dictionary?.export
+    ? (kind: "pinyin" | "cantonese") =>
+        exportPersonalPinyinDictionary(dictionary, client.saveExport, kind, (chinese, translated) =>
+          currentText.current(chinese, translated),
+        )
+    : undefined;
   // 粤语词库只给粤语方案用：宿主或本版本没有粤语方案时不列出，与方案选择的过滤一致。
   const cantoneseOffered =
     !client.host ||
@@ -90,11 +96,7 @@ export function HarmonyPhoneDictionary() {
       <BuiltinDictionaryDetail
         dictionary={dictionary}
         count={builtinCount}
-        onExport={
-          dictionary.export
-            ? () => exportPersonalPinyinDictionary(dictionary, client.saveExport)
-            : undefined
-        }
+        onExport={exportDictionary ? () => exportDictionary("pinyin") : undefined}
       />
     );
   }
@@ -104,11 +106,7 @@ export function HarmonyPhoneDictionary() {
         kind="cantonese"
         dictionary={dictionary}
         count={cantoneseCount}
-        onExport={
-          dictionary.export
-            ? () => exportPersonalPinyinDictionary(dictionary, client.saveExport, "cantonese")
-            : undefined
-        }
+        onExport={exportDictionary ? () => exportDictionary("cantonese") : undefined}
       />
     );
   }

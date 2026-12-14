@@ -310,6 +310,42 @@ test.each(["成功", "失败"])("图库打开期间忽略旧刷新和计数的%s
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
+test.each([
+  ["pinyin", "Pinyin", "Shui Shan", "shui'shan"],
+  ["cantonese", "Cantonese", "NEI HOU", "nei hou"],
+] as const)("英语内置词库按原编码查询并导出 %s", async (kind, label, query, code) => {
+  const { dictionary, saveExport, changeLanguage } = setup({ language: "en" });
+  dictionary.list.mockResolvedValue({ entries: [], has_more: false });
+  fireEvent.click(await screen.findByText(`${label} dictionary`));
+  expect(screen.getByRole("switch", { name: "Enable this dictionary" })).toHaveProperty(
+    "disabled",
+    true,
+  );
+  const search = screen.getByRole("searchbox", { name: "Search entries" });
+  fireEvent.change(search, { target: { value: query } });
+  await waitFor(() => expect(dictionary.list).toHaveBeenLastCalledWith(0, 100, kind, code));
+  expect(await screen.findByText("No matching entries.")).toBeTruthy();
+  changeLanguage("zh-CN");
+  expect(screen.getByRole("searchbox", { name: "搜索词条" })).toHaveProperty("value", query);
+  changeLanguage("en");
+  expect(screen.getByRole("searchbox", { name: "Search entries" })).toHaveProperty("value", query);
+
+  const exportButton = screen.getByRole("button", { name: /Export dictionary/ });
+  fireEvent.click(exportButton);
+  expect(await screen.findByText(`No personal ${label} entries to export.`)).toBeTruthy();
+  expect(saveExport).not.toHaveBeenCalled();
+
+  const entry = `合成词\t${code}\t2\n`;
+  dictionary.export.mockResolvedValue({ text: entry, has_more: false });
+  fireEvent.click(exportButton);
+  expect(await screen.findByText("Exported 1 entry.")).toBeTruthy();
+  expect(dictionary.export).toHaveBeenLastCalledWith(kind, "standard", 0, 1000);
+  expect(saveExport).toHaveBeenCalledExactlyOnceWith(
+    `Metasequoia IME - Personal ${label} dictionary.txt`,
+    `\ufeff${entry}`,
+  );
+});
+
 test.each(["成功", "失败"])(
   "词库客户端更换后旧修改的%s不覆盖新列表，也不解除新操作忙碌",
   async (outcome) => {
