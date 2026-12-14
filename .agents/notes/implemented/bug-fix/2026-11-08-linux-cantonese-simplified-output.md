@@ -10,11 +10,15 @@ Status: implemented
 
 ## Decision
 
+#12340 在 IBus 与 Fcitx5 原生菜单的「候选与词频」组增设「显示粤拼读音」。共享偏好 `cantonese_reading` 缺省关闭，关闭时省略字段。宿主创建会话和更新偏好时把选择交给引擎。每个粤拼候选的词典键已经展开末尾未输完的音节，也保留粤语双拼的完整音节。将它放入候选注释，沿用两个前端的括号显示和选词流程。词典没有声调，按词典原样展示，不猜声调。简体转换只改字形，注释跟着对应的候选走。
+
 Linux 的字符集按钮按当前生效方案选择偏好：粤拼使用 `cantonese_simplified_output`，其他可做简繁转换的方案继续使用 `traditional_chinese_output`。粤拼下按钮显示「简体输出」，勾选表示 Engine 会把粤拼候选和上屏文本转换为简体；普通话方案仍显示「繁体输出」。IBus 菜单、IBus 工具栏、Fcitx5 状态动作、Fcitx5 工具栏和 Ctrl+Shift+F 共用同一套方案判定。
 
 判定和偏好键集中在 `CharacterSetTogglePolicy.h`，避免两个 Linux 宿主各自复制粤拼分支。保存仍沿用现有 IBus 菜单偏好保存和 Fcitx5 顶层布尔偏好保存路径，Engine 继续负责候选转换和去重。
 
 ## Alternatives considered
+
+- 直接在宿主复用 `code` 最省改动，但它是实际按键。只输入开头时同一串按键能对应不同读音，粤语双拼也会显示成双拼缩写。
 
 - **让粤拼继续复用 `traditional_chinese_output`**：接线最少，但会把全局简繁偏好和粤拼专用转换混在一起，无法保持既有独立偏好和默认行为。
 - **在 Linux 宿主内另写繁转简**：可以绕开宿主偏好更新，但会让候选显示、上屏和 Engine 的去重再次分叉，也会重复已有转换逻辑。
