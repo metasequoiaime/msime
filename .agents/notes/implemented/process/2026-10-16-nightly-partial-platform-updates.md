@@ -12,6 +12,10 @@ nightly `38806414451` 的 Windows 与 Linux 成功，但 Android 设备验收、
 
 新文件名带本轮 run id 与 attempt，不覆盖旧文件。先上传并核对文件，再更新 Release 正文与版本化校验清单，最后清理已被替代的附件。平台状态与文件哈希存入正文的结构化标记，供下轮读取（每个平台条目另有可选的包内版本号 `version` 和运行标识 `run`，供应用内检查更新的每日构建通道读取，见 [更新通道与后台检查下沉到共享 Rust](../architecture/2026-10-25-update-channels-core.md)）；旧 nightly 从现有正文的源提交与附件摘要迁移，不重下大包。全程不删除 Release，不用 `--clobber` 替换安装文件。失败平台仍让原构建 job 保持失败。
 
+HarmonyOS nightly 用户在两个进程各自的沙箱里运行未经正式签名的 HAP 时，设置页可以保存「长空格」或「表情键」，键盘仍会沿用自己的布局。#12111 的 [nightly 原始产物](https://github.com/metasequoiaime/msime/actions/runs/47184063510) 保留了模块中声明的数据组，但没有携带签名块。鸿蒙要求签名 Profile 同时授权同一个数据组，见[共享沙箱](../architecture/2026-10-09-harmony-ime-shared-sandbox.md)和[华为输入法安全文档](https://developer.huawei.com/consumer/cn/doc/HarmonyOS-Guides/ime-kit-security/)。
+
+官方 `main` 的每日构建复用发布签名步骤，由既有工具验证有效期、包名和数据组授权。签名失败时保留上一轮的包。滚动发布区分有授权的 HAP 与可能保留的历史 unsigned HAP。fork 仍可生成 unsigned HAP，官方其他分支可通过 Release workflow 的只构建模式取 unsigned artifact。每日构建不创建版本 tag，不上传 AppGallery。
+
 ## Historical note audit
 
 - [六平台共用发布链](../../implemented/process/2026-10-14-six-platform-nightly-builds.md)：部分取代。保留共用构建链，取代六平台全成功才发布的策略。
@@ -24,6 +28,8 @@ nightly `38806414451` 的 Windows 与 Linux 成功，但 Android 设备验收、
 - **六个平台独立的滚动 Release**：发布互不争用，也不用等待最慢平台。但会改变已有统一下载入口和附件布局；本次保留单入口，通过平台结果与文件集合隔离失败。仍需等待本轮构建结束才能更新汇总，这是本方案明确保留的限制。
 - **只放宽成功条件，删除旧 Release 后发布成功平台**：代码最少，但失败平台会丢掉最后可用包，上传中断也会让全部平台短暂不可下载，所以不采用。
 - **对同名附件直接 `--clobber`**：保留原有名字，但 GitHub 会先删除旧附件再上传，失败时旧包丢失；增加运行标识以允许新旧并存，正文提交成功后才清理。
+
+- **在设置页提示共享目录不可用。** 可以解释本机预览与键盘不一致，仍无法让报告者在 nightly 试用其布局。先修官方每日构建的授权，并在下载页标明旧包的限制。
 
 ## Verification
 
