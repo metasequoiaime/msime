@@ -187,6 +187,11 @@ impl Session {
 }
 
 impl Session {
+    /// 选中联想词后是否停止续词，见 [`crate::Session::set_prediction_once`]。
+    pub fn set_prediction_once(&mut self, once: bool) {
+        self.inner.set_prediction_once(once);
+    }
+
     /// 隐私输入立即关闭联想，不等待会话按偏好重建。
     pub fn set_prediction_allowed(&mut self, allowed: bool) {
         self.inner.set_prediction_allowed(allowed);

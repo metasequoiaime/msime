@@ -430,6 +430,11 @@ fn session_preferences_differ(requested: &Preferences, applied: &Preferences) ->
     requested != *applied
 }
 
+/// Android 的本机交互偏好。其他宿主即使导入这份文档也保留连续联想。
+fn prediction_once(platform: HostPlatform, preferences: &Preferences) -> bool {
+    platform == HostPlatform::Android && preferences.next_word_prediction_once
+}
+
 /// 上屏后联想只在接好了显示和按键的宿主上交给 Engine（`HostPlatform::shows_next_word_prediction`）：别的宿主收到联想会把它当成组字，数字、空格或回车可能把用户没选的词上屏。偏好随同步到达这些宿主时一律按关。
 fn next_word_prediction_applies(preferences: &Preferences) -> bool {
     ffi::host::compiled_platform().shows_next_word_prediction() && preferences.next_word_prediction
@@ -1019,6 +1024,10 @@ impl HostSession {
         // 先构建并校验，失败时原会话仍然可用。
         let mut engine = Session::new(&options).map_err(|e| e.to_string())?;
         engine.set_prediction_allowed(!self.statistics_private);
+        engine.set_prediction_once(prediction_once(
+            ffi::host::compiled_platform(),
+            &preferences,
+        ));
         // 云候选席位不是 EngineOptions；新引擎默认关闭，每次重建都要恢复当前偏好。
         engine.set_cloud_candidates_enabled(preferences.cloud_candidates);
         engine.set_english_online_candidates_enabled(preferences.english_online_candidates);
@@ -1482,6 +1491,11 @@ impl HostSession {
             requested_preferences.traditional_chinese_output,
             requested_preferences.traditional_chinese_variant,
         );
+        // 显示联想期间会话重建会推迟，次数开关要在选择下一条之前就生效。
+        self.runtime.set_prediction_once(prediction_once(
+            ffi::host::compiled_platform(),
+            &requested_preferences,
+        ));
         self.set_ai_provider_cache(&requested_preferences);
         self.runtime
             .set_english_online_candidates_enabled(requested_preferences.english_online_candidates)

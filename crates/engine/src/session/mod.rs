@@ -517,7 +517,11 @@ impl Session {
                 return KeyResult::unhandled();
             };
             let diagnostic = self.input.record_personal_context(Some(&row), false, false);
-            self.show_prediction(&word, &pinyin, &row.word, &row.word);
+            if self.prediction.once {
+                self.prediction.clear();
+            } else {
+                self.show_prediction(&word, &pinyin, &row.word, &row.word);
+            }
             return KeyResult::committed(row.word.to_string()).with_diagnostic(diagnostic);
         }
         let selected = self
@@ -754,6 +758,11 @@ impl Session {
         self.prediction.clear();
         self.input.pending_touch = None;
         self.input.reset_commit_context();
+    }
+
+    /// 只控制选中联想行后是否继续续词，保留当前候选及个人词序的记录。
+    pub fn set_prediction_once(&mut self, once: bool) {
+        self.prediction.once = once;
     }
 
     /// 宿主的即时隐私门禁；关闭时清掉建议，用户偏好仍保留。
