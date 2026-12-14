@@ -1721,6 +1721,8 @@
   & button {
     width: 28px;
     height: 28px;
+    margin: 0;
+    padding: 0;
     border: 0;
     border-radius: 5px;
     background: transparent;

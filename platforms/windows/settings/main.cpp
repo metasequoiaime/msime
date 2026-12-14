@@ -10999,7 +10999,7 @@ private:
   template <typename Item> StackPanel community_detail_frame(StackPanel const &page) {
     auto &gallery = gallery_for<Item>();
     auto back = button_control(L"← 社区", [this] { gallery_close<Item>(); }, !gallery.action_busy)
-                    .as<Button>();
+                    .template as<Button>();
     A11y::SetName(back, L"返回社区");
     back.HorizontalAlignment(HorizontalAlignment::Left);
     page.Children().Append(back);
@@ -11083,7 +11083,7 @@ private:
     StackPanel actions;
     actions.Orientation(Orientation::Horizontal);
     actions.Spacing(8);
-    auto yes = button_control(confirm_label, std::move(confirm), !busy).as<Button>();
+    auto yes = button_control(confirm_label, std::move(confirm), !busy).template as<Button>();
     yes.Foreground(brush(danger_color()));
     actions.Children().Append(yes);
     actions.Children().Append(button_control(L"取消", std::move(cancel), !busy));
@@ -11118,7 +11118,7 @@ private:
         auto button = button_control(std::to_wstring(value) + L" 星",
                                      [this, value] { gallery_rate<Item>(value); },
                                      !gallery.action_busy)
-                          .as<Button>();
+                          .template as<Button>();
         A11y::SetName(button, hstring(L"评 " + std::to_wstring(value) + L" 星"));
         stars.Children().Append(button);
       }
@@ -11130,7 +11130,7 @@ private:
       auto button = button_control(unpublish_label, [this] {
         gallery_for<Item>().confirm_unpublish = true;
         redraw_gallery<Item>();
-      }, !gallery.action_busy).as<Button>();
+      }, !gallery.action_busy).template as<Button>();
       button.Foreground(brush(danger_color()));
       body.Children().Append(button);
     }
@@ -11151,7 +11151,7 @@ private:
       auto button = button_control(L"举报", [this] {
         gallery_for<Item>().report_open = true;
         redraw_gallery<Item>();
-      }, !gallery.action_busy).as<Button>();
+      }, !gallery.action_busy).template as<Button>();
       button.Foreground(brush(danger_color()));
       body.Children().Append(button);
       return;
@@ -11190,7 +11190,7 @@ private:
     actions.Spacing(8);
     auto submit = button_control(L"提交举报", [this] { gallery_report<Item>(); },
                                  !gallery.action_busy && !gallery.report_reason.empty())
-                      .as<Button>();
+                      .template as<Button>();
     submit.Foreground(brush(danger_color()));
     actions.Children().Append(submit);
     actions.Children().Append(button_control(L"取消", [this] {
@@ -14676,6 +14676,9 @@ private:
     bool_row(word, 0xE8AB, L"退格键回退已选候选词",
              L"关闭后，退格只删除剩余拼写，保留已选文字；拼写删空时上屏已选文字。",
              L"backspace_reverts_selection", true);
+    bool_row(word, 0xE8C1, L"二三候选",
+             L"开启后，组字时按 ; 选第二个候选、按 ' 选第三个候选；组字中的 ' 不再作为音节分隔符。",
+             L"second_third_candidate.enabled", false, true);
     bool_row(word, 0xE8AB, L"Esc 保留已选词",
              L"造词时按 Esc 只清除还没选的拼音、保留已选的词，再按一次 Esc 整体取消。",
              L"escape_keeps_selected_word", false);

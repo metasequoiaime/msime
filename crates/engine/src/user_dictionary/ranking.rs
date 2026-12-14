@@ -635,6 +635,18 @@ fn prefix_group_segments(entry_key: &str) -> Option<Vec<String>> {
 
 /// J:929-1101；`ordered` 可混有临时英文模式的生成行，`kind` 不参与英文排序。
 pub fn adjust_english_candidate_ranking(request: &RankingRequest<'_>) -> Result<()> {
+    adjust_english_candidate_ranking_impl(request, false)
+}
+
+/// 短完整英文在英文组内已排第一时，仍可在调频达到阈值后记下用户选择。
+pub(crate) fn learn_short_mixed_english_ranking(request: &RankingRequest<'_>) -> Result<()> {
+    adjust_english_candidate_ranking_impl(request, true)
+}
+
+fn adjust_english_candidate_ranking_impl(
+    request: &RankingRequest<'_>,
+    learn_first_english: bool,
+) -> Result<()> {
     check_request(request)?;
     if !request.force_top && request.mode == FrequencyAdjustmentMode::Disabled {
         return Ok(());
@@ -652,13 +664,13 @@ pub fn adjust_english_candidate_ranking(request: &RankingRequest<'_>) -> Result<
     let rank = english_rows()
         .position(|item| item.pinyin == request.entry_key && item.word == request.value)
         .ok_or_else(|| EngineError::failed(MISSING_ROW))?;
-    if rank == 0 {
+    if rank == 0 && !learn_first_english {
         reset_selection(&transaction, request)?;
         transaction.commit()?;
         return Ok(());
     }
     let step = usize::try_from(request.linear_step.max(1)).unwrap_or(1);
-    let target = if request.force_top {
+    let target = if rank == 0 || request.force_top {
         0
     } else {
         match request.mode {
@@ -680,7 +692,9 @@ pub fn adjust_english_candidate_ranking(request: &RankingRequest<'_>) -> Result<
         .nth(rank)
         .expect("English candidate rank came from the same list")
         .weight;
-    let new_weight = if target == 0 {
+    let new_weight = if rank == 0 {
+        selected_weight
+    } else if target == 0 {
         maximum.max(selected_weight).saturating_add(1000)
     } else {
         english_rows()

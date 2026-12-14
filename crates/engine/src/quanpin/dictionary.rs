@@ -109,6 +109,13 @@ struct CachedResolution {
     resolution: SeriesResolution,
 }
 
+/// 自动切分按纠错开关隔离缓存：掩码为零保存字面切分，非零保存纠错别名切分，避免同一输入在两种开关间互相污染。
+#[derive(Clone, Default)]
+struct CachedSegments {
+    literal: Option<Vec<String>>,
+    correction: Option<Vec<String>>,
+}
+
 #[derive(Clone)]
 struct CachedFuzzyCandidates {
     rules: u32,
@@ -234,7 +241,7 @@ pub struct QuanpinDictionary {
     cache: FifoCache<String, PathPage>,
     /// Whole answers per series key, including online rows.
     series_cache: FifoCache<String, Vec<WordItem>>,
-    segmentation_cache: FifoCache<String, Vec<String>>,
+    segmentation_cache: FifoCache<String, CachedSegments>,
     /// Survives `reset_cache`: a resolution depends only on the input and the static correction tables, never on dictionary rows.
     resolution_cache: FifoCache<u64, CachedResolution>,
     /// Fuzzy rows are dictionary-dependent, but their composite key is indexed by hash so a cache hit does not allocate a formatted string.
@@ -368,7 +375,7 @@ impl QuanpinDictionary {
         if fuzzy.rules != 0 && !raw.is_empty() {
             // Fuzzy rows are merged here, not in `query_exact`, so the ordinary cache slots stay free of preference-specific rows. The split is of the request's own segmentation, not the normalised one, so a typed `lue` expands under `lue` (quanpin.md §6).
             let normalized_segments = if segmentation.is_empty() {
-                self.resolve_segments(raw, segmentation)
+                self.resolve_segments(raw, segmentation, autocorrect_types)
             } else {
                 Vec::new()
             };
@@ -1008,7 +1015,7 @@ impl QuanpinDictionary {
                 types,
                 || {
                     let segments = segments.get_or_insert_with(|| {
-                        resolve_cached_segments(segmentation_cache, raw, segmentation)
+                        resolve_cached_segments(segmentation_cache, raw, segmentation, types)
                     });
                     resolve_series_query(raw, segments, types)
                 },
@@ -1042,7 +1049,7 @@ impl QuanpinDictionary {
         if self.series_cache.contains(&slot) {
             if self.database.database_changed() {
                 // 清空切分备忘前取得重建需要的音节，保留原先的缓存复用与分配成本。
-                segments.get_or_insert_with(|| self.resolve_segments(raw, segmentation));
+                segments.get_or_insert_with(|| self.resolve_segments(raw, segmentation, types));
                 self.reset_cache();
             }
             if let Some(cached) = self.series_cache.get_ref(&slot) {
@@ -1050,7 +1057,7 @@ impl QuanpinDictionary {
             }
         }
 
-        let segments = segments.unwrap_or_else(|| self.resolve_segments(raw, segmentation));
+        let segments = segments.unwrap_or_else(|| self.resolve_segments(raw, segmentation, types));
 
         // 候选槽失效不会改解析备忘；复用已核对的索引，避免重复哈希和完整键校验。
         let resolution = resolution.unwrap_or_else(|| {
@@ -1764,9 +1771,9 @@ impl QuanpinDictionary {
         matched_items(rows, key)
     }
 
-    /// 显式和自动切分共用一次别名规范化，进入查询管线的音节保持标准拼写（QD:767-775）。
-    fn resolve_segments(&mut self, raw: &str, segmentation: &str) -> Vec<String> {
-        resolve_cached_segments(&mut self.segmentation_cache, raw, segmentation)
+    /// 显式和自动切分共用一次别名规范化，进入查询管线的音节保持标准拼写（QD:767-775）；自动切分按纠错掩码隔离字面与纠错别名缓存。
+    fn resolve_segments(&mut self, raw: &str, segmentation: &str, types: u32) -> Vec<String> {
+        resolve_cached_segments(&mut self.segmentation_cache, raw, segmentation, types)
     }
 
     /// 拥有型解析入口只保留作旧查询的测试对照；产品按已核对的索引延迟取得副本。
@@ -1804,7 +1811,8 @@ impl QuanpinDictionary {
             segmentation,
             types,
             || {
-                let segments = resolve_cached_segments(segmentation_cache, raw, segmentation);
+                let segments =
+                    resolve_cached_segments(segmentation_cache, raw, segmentation, types);
                 resolve_series_query(raw, &segments, types)
             },
             project,
@@ -2047,10 +2055,7 @@ fn ensure_cached_lattice_span(
     if let Some(cached) = cache.get_ref(&hash) {
         if lattice_span_cache_key_matches(cached, span_limit, span) {
             // 预热批次可能命中上一轮缓存；把命中项移到队尾，避免后续冷跨度插入时把本轮早先命中的项驱逐，导致借用查询找不到刚预热的行。
-            let cached = cache
-                .remove(&hash)
-                .expect("lattice span cache hit disappeared");
-            cache.insert(hash, cached);
+            cache.promote(&hash);
             return;
         }
     }
@@ -2355,18 +2360,40 @@ fn path_cache_key<'a>(raw: &'a str, segmentation: &'a str) -> &'a str {
     }
 }
 
+fn auto_cut_mode(autocorrect_types: u32) -> CutMode {
+    if autocorrect_types == 0 {
+        CutMode::Greedy
+    } else {
+        CutMode::Correction
+    }
+}
+
 /// 自动切分的冷副本先写入备忘，别名规范化只修改返回值，保留原有缓存容量与内容。
 fn resolve_cached_segments(
-    cache: &mut FifoCache<String, Vec<String>>,
+    cache: &mut FifoCache<String, CachedSegments>,
     raw: &str,
     segmentation: &str,
+    types: u32,
 ) -> Vec<String> {
+    let mode = auto_cut_mode(types);
     let mut segments = if segmentation.is_empty() {
-        if let Some(cached) = lookup_cached_segments(cache, raw) {
+        if let Some(cached) = lookup_cached_segments(cache, raw, mode) {
             cached
         } else {
-            let segments = first_correction_cut(raw).unwrap_or_default();
-            cache.insert(raw.to_owned(), segments.clone());
+            let segments = first_cut_by_mode(raw, mode).unwrap_or_default();
+            if let Some(entry) = cache.get_mut_by(raw) {
+                match mode {
+                    CutMode::Greedy => entry.literal = Some(segments.clone()),
+                    CutMode::Correction => entry.correction = Some(segments.clone()),
+                }
+            } else {
+                let mut entry = CachedSegments::default();
+                match mode {
+                    CutMode::Greedy => entry.literal = Some(segments.clone()),
+                    CutMode::Correction => entry.correction = Some(segments.clone()),
+                }
+                cache.insert(raw.to_owned(), entry);
+            }
             segments
         }
     } else {
@@ -2377,10 +2404,15 @@ fn resolve_cached_segments(
 }
 
 fn lookup_cached_segments(
-    cache: &FifoCache<String, Vec<String>>,
+    cache: &FifoCache<String, CachedSegments>,
     key: &str,
+    mode: CutMode,
 ) -> Option<Vec<String>> {
-    cache.get_ref_by(key).cloned()
+    let entry = cache.get_ref_by(key)?;
+    match mode {
+        CutMode::Greedy => entry.literal.clone(),
+        CutMode::Correction => entry.correction.clone(),
+    }
 }
 
 fn resolution_cache_hash(types: u32, raw: &str, segmentation: &str) -> u64 {
@@ -2531,10 +2563,8 @@ fn defer_corrected_rows(result: &mut [WordItem], first_page_rows: usize) {
     result[seat..].rotate_right(moved);
 }
 
-fn first_correction_cut(pinyin: &str) -> Option<Vec<String>> {
-    cut_pinyin_by_mode(pinyin, CutMode::Correction)
-        .into_iter()
-        .next()
+fn first_cut_by_mode(pinyin: &str, mode: CutMode) -> Option<Vec<String>> {
+    cut_pinyin_by_mode(pinyin, mode).into_iter().next()
 }
 
 #[cfg(test)]

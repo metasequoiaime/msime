@@ -124,6 +124,23 @@ int main() {
         check(ReadLocalCommitObservation<Host>(nullptr, L"legacy", toWide) == L"legacy",
               "missing host keeps the legacy Enter observation");
     }
+    // 普通组字标志只在 local_mode 为 none 且未处于专用英文、联想或面板组码时为真。
+    {
+        auto host = hostView("sj", 2, "none");
+        check(ReadKeyCompositionState(&host, {}, toWide).ordinaryComposition,
+              "ordinary Chinese composition allows numpad raw commit");
+        for (const auto &mode : {std::string("command"), std::string("mention"), std::string("temporary_japanese")}) {
+            auto local = hostView("a", 1, mode);
+            check(!ReadKeyCompositionState(&local, {}, toWide).ordinaryComposition,
+                  "non-none local mode does not count as ordinary composition");
+        }
+        Host dedicated{true, true, R"({"ok":true,"value":{"view":{"editing_text":"ab","local_mode":"none","dedicated_english":true}}})"};
+        check(!ReadKeyCompositionState(&dedicated, {}, toWide).ordinaryComposition,
+              "dedicated English does not count as ordinary composition");
+        Host grid{true, true, R"({"ok":true,"value":{"view":{"editing_text":"ab","local_mode":"none","key_grid":"eighteen_key"}}})"};
+        check(!ReadKeyCompositionState(&grid, {}, toWide).ordinaryComposition,
+              "eighteen-key grid does not count as ordinary composition");
+    }
     std::printf("key composition state: %d failures\n", failures);
     return failures ? 1 : 0;
 }

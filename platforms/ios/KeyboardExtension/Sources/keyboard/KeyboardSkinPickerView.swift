@@ -2,7 +2,7 @@ import UIKit
 
 /// 键盘里的主题选择面板（皮肤）：先列目录里的全局主题（与 App 和桌面端列出的 id 相同），再列已保存的键盘设计（应用到自定义主题上），排成横向分页、带页码圆点的键盘缩略图网格。
 ///
-/// 手机每页 4 × 2 个格子，iPad 键盘每页 6 × 2。在键盘里它以 `showsHeader: false` 在工具栏下方打开：没有标题，没有「完成」按钮，背景透明，透出键盘自己的背景，与设计稿的面板一致。带标题栏时保留全屏覆盖的形式，不透明背景上有标题和「完成」。
+/// 手机每页四列，iPad 键盘每页六列。视口放得下时排两行，否则排一行。在键盘里它以 `showsHeader: false` 在工具栏下方打开，背景透出键盘本身的皮肤。
 final class KeyboardSkinPickerView: UIView {
   /// 设计稿里的面板：分页上方留 6pt（另加分页自己的 2pt，供格子画选中环），圆点下方留 4pt。
   private static let topMargin: CGFloat = 6
@@ -23,7 +23,7 @@ final class KeyboardSkinPickerView: UIView {
        onSelect: @escaping (String) -> Void, onSelectDesign: @escaping (CustomKeyboardSkin) -> Void, onClose: @escaping () -> Void) {
     grid = KeyboardPagedGridView(
       columns: formFactor == .tablet ? 6 : 4, rows: 2, rowHeight: Self.rowHeight,
-      rowGap: Self.rowGap, columnGap: Self.columnGap, sidePadding: Self.sidePadding)
+      rowGap: Self.rowGap, columnGap: Self.columnGap, sidePadding: Self.sidePadding, fitsSkinRows: true)
     super.init(frame: .zero)
     accessibilityIdentifier = "keyboardSkinPicker"
     accessibilityLabel = "皮肤"
@@ -50,7 +50,7 @@ final class KeyboardSkinPickerView: UIView {
     grid.setTiles(tiles, preservingPage: false)
     // 打开时停在选中皮肤所在的那一页，让它的选中环在视野里。
     if let index = tiles.firstIndex(where: \.isSelected) {
-      grid.scrollToPage(index / grid.tilesPerPage, animated: false)
+      grid.revealTileOnLayout(at: index)
     }
 
     let header = UILabel()
@@ -102,7 +102,7 @@ final class KeyboardSkinTileView: UIButton {
   private static let ringRoom: CGFloat = 2
   private static let labelGap: CGFloat = 6
   private static let labelFontSize: CGFloat = 12
-  /// 设计稿 MiniKb 的比例（390 × 292）；格子比这更高时，多出的空间留在名称下方，不拉伸缩略图。
+  /// 设计稿 MiniKb 的比例（390 × 292）；宽格仍把整张预览等比放入标签上方。
   private static let maximumHeightToWidth: CGFloat = 292 / 390
   private static let pressedScale: CGFloat = 0.96
 
@@ -167,7 +167,8 @@ final class KeyboardSkinTileView: UIButton {
     let width = bounds.width
     let available = bounds.height - Self.ringRoom - Self.labelGap - labelHeight
     let height = max(0, min(available, width * Self.maximumHeightToWidth))
-    preview.frame = CGRect(x: 0, y: Self.ringRoom, width: width, height: height)
+    let previewWidth = height / Self.maximumHeightToWidth
+    preview.frame = CGRect(x: (width - previewWidth) / 2, y: Self.ringRoom, width: previewWidth, height: height)
     nameLabel.frame = CGRect(x: 0, y: preview.frame.maxY + Self.labelGap, width: width, height: labelHeight)
     // 选中环完全在缩略图外侧，与设计稿用 box-shadow 画的环一样，所以永远不会盖住预览。
     let stroke: CGFloat = isSelected ? 2 : 1
@@ -275,10 +276,14 @@ final class KeyboardSkinMiniature: UIView {
     defer { context.restoreGState() }
     context.scaleBy(x: scale, y: scale)
     let canvas = CGRect(x: 0, y: 0, width: Self.canvasWidth, height: max(Self.canvasHeight, bounds.height / scale))
-    let backdrop = KeyboardSkinBackgroundView(frame: canvas)
-    backdrop.skin = skin
-    backdrop.overrideUserInterfaceStyle = traitCollection.userInterfaceStyle
-    backdrop.drawArtwork()
+    // 取缩放后的实际像素，保留设计画布的裁剪位置。每格画完就释放临时照片。
+    autoreleasepool {
+      let pixels = context.convertToDeviceSpace(canvas).standardized.size
+      let backdrop = KeyboardSkinBackgroundView(frame: canvas, previewPixels: pixels)
+      backdrop.skin = skin
+      backdrop.overrideUserInterfaceStyle = traitCollection.userInterfaceStyle
+      backdrop.drawArtwork()
+    }
 
     let width = Self.canvasWidth - 2 * Self.sidePadding
     drawToolbar(in: CGRect(x: Self.sidePadding, y: 0, width: width, height: Self.toolbarHeight))

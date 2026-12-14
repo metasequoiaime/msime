@@ -242,15 +242,32 @@ enum SkinPhotoData {
     return nil
   }
 
-  // Synced or downloaded photos skip `thumbnail`; never decode them at full size in the extension.
-  static func image(from data: Data, maxPixelSize: Int = 1536) -> UIImage? {
-    guard let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
-          let cg = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+  // 同步或下载的照片不会经过导入缩图。键盘仍限制长边，选择器只解码铺满缩略图需要的像素。
+  static func image(from data: Data, maxPixelSize: Int = 1536, filling pixels: CGSize? = nil) -> UIImage? {
+    guard maxPixelSize > 0,
+          let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary)
+    else { return nil }
+    let limit = pixels.map { fillLimit(source, pixels: $0, maximum: maxPixelSize) } ?? maxPixelSize
+    guard let cg = CGImageSourceCreateThumbnailAtIndex(source, 0, [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceThumbnailMaxPixelSize: maxPixelSize,
+            kCGImageSourceThumbnailMaxPixelSize: limit,
             kCGImageSourceShouldCacheImmediately: true
           ] as CFDictionary) else { return nil }
     return UIImage(cgImage: cg)
+  }
+
+  // 壁纸按比例铺满后裁剪。竖图或全景图的短边也要铺满画布，不能只取格子的长边。
+  private static func fillLimit(_ source: CGImageSource, pixels: CGSize, maximum: Int) -> Int {
+    guard pixels.width > 0, pixels.height > 0,
+          let info = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+          let width = info[kCGImagePropertyPixelWidth] as? NSNumber,
+          let height = info[kCGImagePropertyPixelHeight] as? NSNumber else { return maximum }
+    var w = CGFloat(width.doubleValue), h = CGFloat(height.doubleValue)
+    if (5...8).contains((info[kCGImagePropertyOrientation] as? NSNumber)?.intValue ?? 1) { swap(&w, &h) }
+    guard w > 0, h > 0 else { return maximum }
+    let longest = (max(pixels.width / w, pixels.height / h) * max(w, h)).rounded(.up)
+    guard longest > 0, longest < CGFloat(maximum) else { return maximum }
+    return Int(longest)
   }
 }
