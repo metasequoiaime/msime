@@ -43,6 +43,7 @@
 #include "ModeAuthority.h"
 #include "AppInputModeRules.h"
 #include "InputModeHudWindow.h"
+#include "InputModeHudTarget.h"
 #include "InputStateHudFeedback.h"
 #include "TypingEffectOverlay.h"
 #include "TypingFeedbackPreference.h"
@@ -1786,6 +1787,8 @@ int wmain(int argc, wchar_t **argv) {
         static_cast<unsigned>(config.candidate_font_size),
         static_cast<unsigned>(config.candidate_preedit_font_size),
         candidate_regular_font_weight};
+    if (const auto fonts = candidate_font_settings(prepared.at("value").at("preferences")))
+      candidate_settings.fonts.han_family = fonts->han_family;
     candidate_settings.layout = CandidateLayoutSettings::decode(candidate_layout->load(std::memory_order_acquire));
     candidate_settings.mouse_wheel = candidate_mouse_wheel->load(std::memory_order_acquire);
     DesktopCandidates candidates({
@@ -1995,8 +1998,8 @@ int wmain(int argc, wchar_t **argv) {
       return std::optional<bool>(
           traditional_output->load(std::memory_order_acquire));
     });
-    const ShellLaunchContext shell_context{
-        config.state_root, config.state_root / L"runtime-options.json"};
+    const ShellLaunchContext shell_context =
+        server_shell_context(config.state_root, config_path, production);
     const auto launch_shell = [&](const ShellSurfaceRequest &request) {
       const auto executable =
           shell_executable(shell_directory, configured_shell, request, panel_host);
@@ -2754,7 +2757,8 @@ int wmain(int argc, wchar_t **argv) {
         if (view || !server.mode_active())
           feedback = hud_feedback.take(view ? std::optional<FocusLease>(view->lease) : std::nullopt,
                                        reinterpret_cast<uintptr_t>(foreground));
-        if (!feedback && decision.user_changed && view && view->chinese) {
+        const bool language_switch = !feedback && decision.user_changed && view && view->chinese;
+        if (language_switch) {
           std::lock_guard lock(*tray_preferences_mutex);
           feedback = input_language_hud(*view->chinese, tray_preferences->scheme);
         }
@@ -2775,7 +2779,9 @@ int wmain(int argc, wchar_t **argv) {
               caret = HudRect{shown->caret_anchor_x, shown->caret_anchor_y - line,
                               shown->caret_anchor_x + 1, shown->caret_anchor_y};
             }
-          mode_hud->show(std::move(*feedback), caret, foreground);
+          if (!language_switch || input_language_hud_target(
+                  foreground, caret && input_mode_hud_usable_caret(*caret)))
+            mode_hud->show(std::move(*feedback), caret, foreground);
         }
         if (mode_hud && mode_hud->failed() && !mode_hud_failure_reported) {
           mode_hud_failure_reported = true;
@@ -2830,10 +2836,9 @@ int wmain(int argc, wchar_t **argv) {
         }
       }
       const bool fullscreen = presentation != ForegroundPresentation::Windowed;
-      // The DLL's activation edges, not the mode view: a temporary focus
-      // suspension (Win+. for instance) empties the view without deactivating
-      // anything, and gating on the view made the toolbar blink away each time.
-      const bool ime_now_active = ime_active.load(std::memory_order_acquire);
+      // 临时失焦（如 Win+.）时模式快照会读空，但会话仍在。只有真正停用或断开后才收起工具栏和菜单。
+      const bool ime_now_active =
+          ime_active.load(std::memory_order_acquire) && server.mode_active();
       const bool show_toolbar = ShouldShowFloatingToolbar(
           toolbar_visible, fullscreen, ime_now_active);
       // 工具栏的弹出菜单开着时用户正在用它，不算空闲。
