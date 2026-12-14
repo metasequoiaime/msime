@@ -178,6 +178,8 @@ public class KeyboardOptionsPage extends ReloadingDetailPage {
             null, () -> new TextEditOrderSheet(this, preferences, this::reload).show()).help("调整文本编辑面板两侧的七个功能键，方向键与换行位置固定");
         layout.nav("符号分类顺序", null,
             null, () -> new SymbolCategoryOrderSheet(this, settings, this::reload).show()).help("调整符号面板底部分类的排列顺序");
+        layout.toggle("符号面板返回栏插图", null, settings.bool(AndroidLocalSettings.SYMBOL_RETURN_MASCOTS),
+            checked -> saveLocalSetting(AndroidLocalSettings.SYMBOL_RETURN_MASCOTS, checked)).help("在「返回上一界面」两侧显示水杉娘");
         // 只有双拼方案和粤语双拼的 26 键画键位提示；本版本两者都没有时不列这一行。粤语双拼与粤拼共用引擎方案和词典，有粤拼就有粤语双拼。缺省为关，与键盘和 client-core 一致。
         if (KeyboardScheme.XIAOHE.offeredBy(edition) || KeyboardScheme.CANTONESE.offeredBy(edition)) {
             layout.toggle("双拼键位提示", null,
@@ -349,8 +351,8 @@ public class KeyboardOptionsPage extends ReloadingDetailPage {
         int candidateScale = CandidateScalePolicy.percent(
             NumberPolicy.strictInt(preferences, "candidate_scale_percent", CandidateScalePolicy.DEFAULT_PERCENT));
         bar.addView(toolbarPreview(requireContext(), preferences, settings, state.skin(),
-            TouchKeyStyle.Row.LONG_SPACE.wire.equals(JsonPolicy.strictString(
-                preferences.opt(TouchKeyStyle.TWENTY_SIX_KEY_PREFERENCE))), candidateScale));
+            settings.bool(AndroidLocalSettings.TOOLBAR_SYMBOL) && TouchKeyStyle.Row.LONG_SPACE.wire.equals(
+                JsonPolicy.strictString(preferences.opt(TouchKeyStyle.TWENTY_SIX_KEY_PREFERENCE))), candidateScale));
         bar.nav("显示方式", null, hidden ? "隐藏" : "输入时显示", () -> pickToolbarMode(hidden));
         // 共享偏好 `candidate_font_size` 和 `candidate_preedit_font_size`，与 iOS「候选栏」页的「候选字号」「编码字号」、桌面「候选窗口」页的字号是同一对字段。键盘一直按这两个值画候选和读音行（ReadingRowPolicy），之前只是设置页没有入口（#11002）。范围取键盘实际接受的 12–32，滑块显示的就是键盘画出来的字号；再乘上下面的「候选栏大小」。
         bar.slider("候选字号", null, CandidateAppearance.MIN_FONT_SIZE, CandidateAppearance.MAX_FONT_SIZE, 1,
@@ -381,6 +383,9 @@ public class KeyboardOptionsPage extends ReloadingDetailPage {
         String pinned = settings.choice(AndroidLocalSettings.TOOLBAR_PINNED);
         bar.nav("右侧常驻按钮", null, ToolbarPinnedPolicy.label(pinned),
             hidden ? null : () -> pickToolbarPinned(pinned)).help("选择键盘顶部右侧一直保留的工具；最近复制出现时也保留在最右侧");
+        // 长空格样式下，即使隐藏普通工具按钮也可单独保留「符」。
+        bar.toggle("符号键", null, settings.bool(AndroidLocalSettings.TOOLBAR_SYMBOL),
+            checked -> saveToolbar(AndroidLocalSettings.TOOLBAR_SYMBOL, checked)).help("中文 26 键长空格布局下在工具栏显示「符」；关闭后仍可长按 123 打开符号面板");
         for (ToolbarOrderPolicy.Item button : toolbarOrder(settings)) {
             String member = button.preferenceKey;
             String description = button == ToolbarOrderPolicy.Item.UNDO || button == ToolbarOrderPolicy.Item.REDO
@@ -502,9 +507,9 @@ public class KeyboardOptionsPage extends ReloadingDetailPage {
         return toolbar.optBoolean(member, !member.equals("undo") && !member.equals("redo"));
     }
 
-    /** 工具栏预览：用当前皮肤的底色和图标色，按开关列出会出现的按钮；隐藏时说明只剩候选条。26 键选了长空格样式时符号入口在工具栏上，预览也画出来。跟随候选栏时预览高度和字号随「候选栏大小」变化，与键盘一样不高于 44 dp 的按钮高。 */
+    /** 工具栏预览：用当前皮肤的底色和图标色，按开关列出会出现的按钮；隐藏时说明只剩候选条。26 键选了长空格样式且开启符号入口时，预览也画出来。跟随候选栏时预览高度和字号随「候选栏大小」变化，与键盘一样不高于 44 dp 的按钮高。 */
     private static View toolbarPreview(Context context, JSONObject preferences, AndroidLocalSettings.Snapshot settings,
-                                       KeyboardSkin skin, boolean longSpace, int candidateScale) {
+                                       KeyboardSkin skin, boolean showSymbol, int candidateScale) {
         LinearLayout strip = LayoutPolicy.row(context);
         ViewPolicy.setCenteredVertically(strip);
         int pad = DimensionPolicy.pixels(context, 12);
@@ -528,16 +533,16 @@ public class KeyboardOptionsPage extends ReloadingDetailPage {
         for (ToolbarOrderPolicy.Item button : ToolbarOrderPolicy.DEFAULT_ORDER)
             anyButton |= toolbarButton(preferences, settings, button.preferenceKey);
         boolean hidden = settings.bool(AndroidLocalSettings.TOOLBAR_HIDDEN);
-        if (hidden && !longSpace) {
+        if (hidden && !showSymbol) {
             TextView note = ViewPolicy.styledLabel(context, "工具栏已隐藏，只显示候选条", 13, 400, icon);
             plate.addView(note);
-        } else if (!anyButton && !longSpace) {
+        } else if (!anyButton && !showSymbol) {
             // 键盘在工具按钮全关时不画这一行（MSIMEInputService.toolbarRowHidden），预览跟着说明。
             TextView note = ViewPolicy.styledLabel(context, "没有打开的工具按钮，工具栏不显示，只显示候选条", 13, 400, icon);
             plate.addView(note);
         } else {
             addChip(context, plate, "水杉", ColorPolicy.parse(skin.accentText(), ThemeColorPolicy.accent(context)), chipPercent);
-            if (longSpace) addChip(context, plate, "符", icon, chipPercent);
+            if (showSymbol) addChip(context, plate, "符", icon, chipPercent);
             if (!hidden) for (ToolbarOrderPolicy.Item button : toolbarOrder(settings))
                 if (button != pinned && toolbarButton(preferences, settings, button.preferenceKey)) addChip(context, plate, button == ToolbarOrderPolicy.Item.RANDOM_DIGITS ? "随" : button.label, icon, chipPercent);
             if (!hidden) addChip(context, plate, "右侧：" + pinned.label, icon, chipPercent);
