@@ -188,7 +188,7 @@ Apple 润色的是**选区**：用户选中一段话，点润色，面板给出�
 
 空格键按它将要做的事来念：组合中它选定高亮候选，看不见候选栏的用户没有别的途径知道这个键换了含义。候选念成「候选词 N：X」，还没打完的拼音接在后面念成「还需输入 …」——这是"现在就能上屏的候选"和"还得继续打的候选"之间的区别；释义后缀走已移植的 gloss 策略，它已经决定了那是念「提示」还是念「英文释义」，那个区分不该在调用点重新推一遍。
 
-反馈页附带的系统版本由本宿主填入。`os_version` 不属于 `HostCapabilities::for_platform` —— 它不是平台假设而是关于这台机器的事实，所以每个宿主自己读了再加上去；此前只有 macOS 这么做。缺它的时候页面写的是「平台：harmony」并附上 WebView 的 User-Agent，那标识的是浏览器内核，不是复现问题所需要的系统。现在从 `deviceInfo.osFullName` 取：`OpenHarmony-6.0.1.112` 去掉产品名后是 `6.0.1.112`，页面在它前面自己会写平台名，于是读作「HarmonyOS 6.0.1.112」。取不到合规的版本号就不填——这条字符串进的是用户提交的报告，要么照系统说的写，要么什么都不写。
+反馈页附带的系统版本由本宿主填入。`os_version` 不属于 `HostCapabilities::for_platform` —— 它不是平台假设而是关于这台机器的事实，所以每个宿主自己读了再加上去；此前只有 macOS 这么做。缺它的时候页面写的是「平台：harmony」并附上 WebView 的 User-Agent，那标识的是浏览器内核，不是复现问题所需要的系统。设置应用优先取 `deviceInfo.displayVersion` 中与「软件更新」对应的四段软件版本号，不附带机型与渠道标记。读不到合规的产品版本时退回 `deviceInfo.osFullName`，取形如 `OpenHarmony-6.0.1.112` 的版本部分。两处都读不到时省略版本，反馈包体结构与账号设备身份保持原样。
 
 候选翻译复用共享 `translation_query` 与 `apply_translations` 代际契约。Harmony 原生边界负责把 Tencent TMT、NiuTrans 和自定义 provider（DeepLX 兼容服务或 DeepL 官方 API）的签名/请求描述器及响应解析暴露给 ArkTS，设置页「测试」按钮也用同一个自定义翻译描述器，网络传输仍由 Harmony HTTPS 栈完成；本地英文词典释义先在 Engine 侧解析，在线结果只补齐缺失项。手机和平板的触屏键盘只显示一种候选翻译（与 iOS、Android 相同，第二种语言会让候选栏太高）：共享查询照偏好在 `target_languages`、`offline_gloss_languages` 和 `english_gloss` 里带上第二种语言 `translation_secondary_language`，键盘在发请求前用 `TranslationPolicy.keepPrimaryOnly` 只留主目标语言 `target_language`，预留的释义行也只按主语言算。2in1 的候选窗与桌面相同，仍显示第二种语言，设置页也只在 2in1 上给出这一项。多语言释义合并为有界的 ` / ` 展示文本，按 provider、目标语言和词条缓存，过期或 generation 不匹配的结果不会污染当前候选页。英文目标的成功释义通过共享 ABI 写入用户词库覆盖层，凭据只存在于当前请求内，不写日志。
 
