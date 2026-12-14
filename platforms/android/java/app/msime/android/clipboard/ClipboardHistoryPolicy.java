@@ -126,4 +126,30 @@ public final class ClipboardHistoryPolicy {
             case FULL -> limit + " 条历史均已固定，请先取消固定或删除一条";
         };
     }
+
+    /**
+     * 剪贴板历史此刻收不到新内容的原因。
+     *
+     * <p>这三种情况都读得到系统剪贴板，只是故意不记：面板原来把它们画成一片空，看上去和「复制了却没反应」一样，用户找不到是哪一个开关在拦。按用户能动手的先后命名：键盘上的无痕输入在最前，其次是这个输入框自己的属性。
+     */
+    public enum Silence { NONE, INCOGNITO, PRIVATE_EDITOR, NO_LEARNING }
+
+    /** 当前键盘与输入框状态下剪贴板历史为什么收不到新内容；只看会让 {@code ImePrivacyGate} 拒绝记录的那三种情况。 */
+    public static Silence silence(boolean incognito, int inputType, int imeOptions) {
+        if (incognito) return Silence.INCOGNITO;
+        if (EditorPolicy.password(inputType)) return Silence.PRIVATE_EDITOR;
+        if (!EditorPolicy.allowLearning(imeOptions)) return Silence.NO_LEARNING;
+        return Silence.NONE;
+    }
+
+    /** 没有内容的剪贴板面板上要说的话：说清是哪一个原因，以及用户关掉它之后会怎样。{@link Silence#NONE} 没有话说。 */
+    public static String silenceMessage(Silence silence) {
+        if (silence == null) throw new IllegalArgumentException("No clipboard silence to explain");
+        return switch (silence) {
+            case NONE -> throw new IllegalArgumentException("No clipboard silence to explain");
+            case INCOGNITO -> "无痕输入开着，复制的内容不会记进剪贴板历史\n关掉无痕输入后才会记录";
+            case PRIVATE_EDITOR -> "密码输入框里不保存剪贴板历史\n换到普通输入框复制就会记下来";
+            case NO_LEARNING -> "这个输入框要求不记录输入内容，不保存剪贴板历史\n换到别的输入框复制就会记下来";
+        };
+    }
 }
