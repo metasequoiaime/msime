@@ -241,6 +241,10 @@ final class ImeLetterRows {
      * @param dimmed 已滑回取消，松手不输入
      */
     void showSwipePreview(Button key, String label, boolean dimmed) {
+        if (label == null) {
+            hideKeyPreview(key);
+            return;
+        }
         if (keyPreviewOwner == key && keyPreview != null) keyPreview.setLabel(label);
         else showKeyPreview(key, label);
         if (keyPreviewOwner == key && keyPreview != null) keyPreview.setDimmed(dimmed);
@@ -383,9 +387,9 @@ final class ImeLetterRows {
     }
 
     /** 26 键角标此刻的键面：中文标点状态在手势触发时读。 */
-    private String letterHintFace(String input) {
+    String letterHintFace(String input) {
         return LetterHintTable.face(input, s.dedicatedEnglish, s.japaneseKeyfaces(),
-            s.sendsChinesePunctuation(), s.punctuationMarks());
+            s.sendsChinesePunctuation(), s.punctuationMarks(), s.englishSwipeSymbols);
     }
 
     /** 第二行的缩进只在 9 键行出现；微软双拼分号或日语长音键占第十格时收起。 */
@@ -1024,8 +1028,7 @@ final class ImeLetterRows {
                 s.shuangpinKeyInputs.add(input);
                 // 键面随中文标点切换，之后由 render() 里的 updateLetterCornerHints 就地更新。「显示字母键角标」关掉时不画；手势按 input 查 LetterHintTable，不读键面，长按和滑动不受影响（#10587）。
                 hintButton.setCornerHint(standardLetters && touchPreference(AndroidLocalSettings.LETTER_CORNER_HINTS)
-                    ? LetterHintTable.face(input, s.dedicatedEnglish, s.japaneseKeyfaces(),
-                        s.sendsChinesePunctuation(), s.punctuationMarks()) : null);
+                    ? letterHintFace(input) : null);
                 KeyboardTypographyPolicy.setKeyTextSize(hintButton, 22);
                 bindLetterGestures(hintButton, standardLetters ? input : null);
             } else {

@@ -296,6 +296,9 @@ public class KeyboardOptionsPage extends ReloadingDetailPage {
         gestures.toggle("滑动输入符号", null, swipeSymbols,
             checked -> KeyboardSheets.saveLocal(this, AndroidLocalSettings.SWIPE_DOWN_SYMBOLS, checked,
                 this::reload, this::reload)).help("沿设定方向滑动输入角标，中文时反方向打开字母与符号选项；关闭后仍可长按");
+        gestures.nav("自定义英文键盘滑动符号", null, null,
+            () -> new EnglishSwipeSymbolsSheet(this, preferences, this::reload).show())
+            .help("英文 26 键的角标、滑动输入和长按候选共用这张表，留空时滑动不输入");
         String swipeDirection = settings.choice(AndroidLocalSettings.SWIPE_SYMBOLS_DIRECTION);
         GroupCard.Row[] directionRow = new GroupCard.Row[1];
         directionRow[0] = gestures.nav("滑动方向", null,

@@ -2213,6 +2213,10 @@ pub struct Preferences {
     /// 仅 Android 使用，其他宿主原样保留。
     #[serde(default)]
     pub android_text_trackpad: TextTrackpadPreferences,
+    /// Android 英文 26 键角标。小写字母键缺省沿用原符号，空串表示滑动不输出。
+    #[cfg_attr(feature = "preferences-schema", schemars(!skip_serializing_if))]
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub touch_english_swipe_symbols: BTreeMap<String, String>,
     /// 中文触屏键盘的快捷符号，单个字素、去重，最多十二项；宿主只负责显示与提交。
     #[serde(default = "default_touch_quick_symbols")]
     pub touch_quick_punctuation_symbols: Vec<String>,
@@ -5061,6 +5065,7 @@ impl Default for Preferences {
             touch_nine_key_swipe_digits: TouchNineKeySwipeDigits::default(),
             touch_nine_key_flick_threshold: TOUCH_NINE_KEY_FLICK_THRESHOLD_DEFAULT,
             touch_nine_key_precise: false,
+            touch_english_swipe_symbols: BTreeMap::new(),
             touch_quick_punctuation_symbols: default_touch_quick_symbols(),
             touch_return_to_letters_symbols: default_return_to_letters_symbols(),
             touch_toolbar: TouchToolbarPreferences::default(),
@@ -6103,6 +6108,18 @@ impl Preferences {
         {
             return Err(PreferencesError::InvalidNineKeyFlickThreshold);
         }
+        if !self.touch_english_swipe_symbols.iter().all(|(key, value)| {
+            // ⮕ 是字母 O 长按菜单里的切换拼音动作，不能作为文本选项。
+            key.len() == 1
+                && key.as_bytes()[0].is_ascii_lowercase()
+                && (value.is_empty()
+                    || (value.chars().count() == 1
+                        && !value
+                            .chars()
+                            .any(|c| c.is_control() || c.is_whitespace() || c == '⮕')))
+        }) {
+            return Err(PreferencesError::InvalidEnglishSwipeSymbols);
+        }
         if self.touch_quick_punctuation_symbols
             != normalize_touch_quick_symbols(&self.touch_quick_punctuation_symbols)
         {
@@ -6344,6 +6361,8 @@ pub enum PreferencesError {
     InvalidNineKeyFlickThreshold,
     #[error("触控板水平步长须为 4–48 dp，垂直步长须为 8–96 dp")]
     InvalidTextTrackpad,
+    #[error("英文滑动符号的键须为小写英文字母，值可留空或填写一个非空白、非控制且非 ⮕ 的字符")]
+    InvalidEnglishSwipeSymbols,
     #[error("快捷符号必须是去重的单字素列表，最多十二项且不含空白或控制字符")]
     InvalidTouchQuickSymbols,
     #[error("返回主键盘的符号必须是去重的单字素列表，最多十二项且不含空白或控制字符")]
