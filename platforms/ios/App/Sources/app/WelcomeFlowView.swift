@@ -18,8 +18,6 @@ struct WelcomeFlowView: View {
   @State private var signedIn = false
   @State private var showsLogin = false
 
-  private static let pageCount = 4
-
   private struct Step {
     let symbol: String
     let kicker: String
@@ -68,7 +66,7 @@ struct WelcomeFlowView: View {
 
   private var topBar: some View {
     HStack {
-      Text("\(page + 1) / \(Self.pageCount)").font(.system(size: 13).monospacedDigit()).foregroundStyle(MetasequoiaTheme.sub)
+      Text("\(page + 1) / \(steps.count)").font(.system(size: 13).monospacedDigit()).foregroundStyle(MetasequoiaTheme.sub)
         .accessibilityIdentifier("onboardingProgress")
       Spacer()
       Button("跳过") { finish() }.font(.system(size: 15)).foregroundStyle(MetasequoiaTheme.accent)
@@ -225,16 +223,20 @@ struct WelcomeFlowView: View {
   private func footer(bottomPadding: CGFloat) -> some View {
     VStack(spacing: 14) {
       HStack(spacing: 6) {
-        ForEach(0..<Self.pageCount, id: \.self) { index in
+        ForEach(0..<steps.count, id: \.self) { index in
           RoundedRectangle(cornerRadius: 3)
             .fill(index == page ? MetasequoiaTheme.accent : MetasequoiaTheme.hair)
             .frame(width: index == page ? 20 : 6, height: 6)
         }
       }
       .accessibilityElement(children: .ignore)
-      .accessibilityLabel("第 \(page + 1) 步，共 \(Self.pageCount) 步")
-      if page < Self.pageCount - 1 {
-        primaryButton("下一步", identifier: "nextOnboardingButton") { page += 1 }
+      .accessibilityLabel("第 \(page + 1) 步，共 \(steps.count) 步")
+      if page < steps.count - 1 {
+        // 连点或滑动翻页后，上一页的按钮仍可能收到回调。只推进创建按钮时显示的那一页。
+        primaryButton("下一步", identifier: "nextOnboardingButton") { [shownPage = page] in
+          guard page == shownPage else { return }
+          page = shownPage + 1
+        }
       } else if signedIn {
         primaryButton("开始使用", identifier: "finishOnboardingButton") { finish() }
       } else {
@@ -300,11 +302,12 @@ struct WelcomeFlowView: View {
   }
 
   private var swipe: some Gesture {
-    DragGesture(minimumDistance: 20).onEnded { value in
+    DragGesture(minimumDistance: 20).onEnded { [shownPage = page] value in
+      guard page == shownPage else { return }
       let dx = value.translation.width
       // 只有足够长且明显水平的滑动才算翻页，这样滚动较高的步骤时不会误翻页。
       guard abs(dx) >= 50, abs(dx) >= 1.5 * abs(value.translation.height) else { return }
-      if dx < 0, page < Self.pageCount - 1 { page += 1 }
+      if dx < 0, page < steps.count - 1 { page += 1 }
       else if dx > 0, page > 0 { page -= 1 }
     }
   }
