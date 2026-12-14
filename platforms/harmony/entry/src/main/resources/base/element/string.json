@@ -53,6 +53,10 @@
       "value": "九键四向滑动"
     },
     {
+      "name": "settings_webdav_sync",
+      "value": "设置同步"
+    },
+    {
       "name": "settings_dictionary_groups",
       "value": "词库分组"
     },

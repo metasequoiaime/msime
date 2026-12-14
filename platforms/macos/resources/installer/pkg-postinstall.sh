@@ -4,7 +4,7 @@
 # 安装包自己把输入法装好，只要 Installer 的那一次管理员授权（.agents/notes/implemented/bug-fix/2026-11-28-macos-pkg-installs-input-method.md）：
 # 1. 以 root 把设置应用内嵌的输入法原子地装进 /Library/Input Methods：先 ditto 到同一目录里的隐藏暂存目录，改属主和权限、codesign 校验、核对 bundle id，再把旧的改名挪开、新的改名进来、删掉旧的，任何一步失败都不留半份 bundle。已装的一份构建号相同（修订也相同）或更新、而且校验通过时不动它，与设置应用的启动检查一样从不降级。登录用户的 ~/Library/Input Methods 里已经有一份时也不动系统目录：那份优先，由设置应用更新。
 # 2. 系统目录里有可用的输入法时，以 root 装上更新助手和它的 launchd 任务，路径、权限和载入方式与设置应用的 SYSTEM_INSTALL_SCRIPT（apps/desktop/src-tauri/src/platform/macos/macos_input_source.rs）相同，scripts/test-macos-package-resources.py 核对两边一致。
-# 3. 只在图形安装、有正常登录用户时，以那个用户的身份登记输入源（lsregister -f、--register-input-source），刚换过 bundle 时停掉他正在运行的旧输入法进程、刷新系统设置的输入源缓存，最后打开设置应用：它在首次启动时准备用户的词库和配置，没有这一步输入法建不起会话。输入法装好时设置应用不显示首次安装窗口；装不上时那个窗口就是兜底。
+# 3. 只在图形安装、有正常登录用户时，以那个用户的身份登记输入源（lsregister -f、--register-input-source），刚换过 bundle 时停掉他正在运行的旧输入法进程，换过 bundle 或补登记时刷新系统设置的输入源缓存，最后打开设置应用：它在首次启动时准备用户的词库和配置，没有这一步输入法建不起会话。输入法装好时设置应用不显示首次安装窗口；装不上时那个窗口就是兜底。
 # 命令行、Homebrew 和 MDM 安装（installer 设了 COMMAND_LINE_INSTALL）只做前两步。任何情况都以 0 退出：输入法装不上不该让已经装好的设置应用被报成安装失败，原因写进 /var/log/install.log。
 set -u
 
@@ -227,19 +227,43 @@ if [ -z "$user" ]; then
   exit 0
 fi
 
+# 登记进程自己能看到的输入源，新的进程可能暂时还查不到。用随包的只读探针查询相同的标识符，
+# 退出码 3 表示缺失，其他错误不能当作缺失。随包版本认识这个参数，不会把探针当成启动请求。
+probe_input_source() {
+  as_user "$source/Contents/MacOS/$ime_executable" --input-source-registered >/dev/null 2>&1
+}
+
 if [ -n "$system_ready" ]; then
+  # 命令行装过或上次登记失败时，文件已是最新，当前会话仍可能没有输入源。
+  refresh_lists="$installed_now"
+  if [ -z "$installed_now" ]; then
+    probe_input_source
+    if [ "$?" = 3 ]; then refresh_lists=1; fi
+  fi
+
   # 顺序与设置应用相同：先登记再停旧进程，反过来系统会在 LaunchServices 记录还指着旧副本时重新拉起输入法。
-  if [ -x "$lsregister" ]; then
-    as_user "$lsregister" -f "$target" >/dev/null 2>&1
-  fi
-  if as_user "$target/Contents/MacOS/$ime_executable" --register-input-source >/dev/null 2>&1; then
-    log "registered the input source for $user"
-  else
-    log "the input source is not registered for $user yet; on a Mac where it was never installed it appears after the next login"
-  fi
+  for attempt in 1 2 3; do
+    if [ "$attempt" -gt 1 ]; then /bin/sleep 1; fi
+    if [ -x "$lsregister" ]; then
+      as_user "$lsregister" -f "$target" >/dev/null 2>&1
+    fi
+    if as_user "$target/Contents/MacOS/$ime_executable" --register-input-source >/dev/null 2>&1; then
+      probe_input_source
+      case "$?" in
+        0) log "registered the input source for $user"; break ;;
+        3) refresh_lists=1 ;;
+        *) log "cannot verify the input source registration for $user"; break ;;
+      esac
+    fi
+    if [ "$attempt" = 3 ]; then
+      log "the input source is not registered for $user yet; on a Mac where it was never installed it appears after the next login"
+    fi
+  done
   if [ -n "$installed_now" ]; then
     pattern="$(printf '%s' "$target/Contents/MacOS/$ime_executable" | /usr/bin/sed 's/[][\.^$*+?(){}|]/\\&/g')"
     as_user /usr/bin/pkill -u "$uid" -f "$pattern" >/dev/null 2>&1
+  fi
+  if [ -n "$refresh_lists" ]; then
     # 系统设置「添加」对话框和 Control-空格 的切换器在各自的进程里缓存输入源列表，与设置应用的 refresh_system_input_source_lists 一样清掉，更新新增的模式不用重新登录就能添加。
     as_user /usr/bin/pkill -x 'System Settings' >/dev/null 2>&1
     as_user /usr/bin/pkill -f '/System/Library/ExtensionKit/Extensions/KeyboardSettings\.appex/Contents/MacOS/KeyboardSettings' >/dev/null 2>&1

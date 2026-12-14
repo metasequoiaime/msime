@@ -53,6 +53,10 @@
       "value": "9-Key Swipe"
     },
     {
+      "name": "settings_webdav_sync",
+      "value": "Settings Sync"
+    },
+    {
       "name": "settings_dictionary_groups",
       "value": "Dictionary Groups"
     },

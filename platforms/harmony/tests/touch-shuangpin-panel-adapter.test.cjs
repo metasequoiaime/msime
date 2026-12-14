@@ -98,6 +98,7 @@ assert.equal(host.onBackPress(), true); assert.equal(webBack, 1);
 const revisionPolicy = require(path.join(compiled, 'keyboard/input/PreferenceRevisionPolicy.js'));
 const delivered = [];
 const { Bridge } = evaluate(`export class Bridge { ${method('refreshPreferencesIfChanged')} }`, {}, {
+  WebDavSettingsSync: require('../../../target/harmony-tests/entry/src/main/ets/pages/WebDavSettingsSync.js').WebDavSettingsSync,
   client: { loadPreferences: () => JSON.stringify({ok:true,value:{revision}}) },
   PreferenceRevisionPolicy: revisionPolicy.PreferenceRevisionPolicy
 });
