@@ -48,6 +48,45 @@ int main() {
     queue.stop();
   }
   {
+    using Clock = std::chrono::steady_clock;
+    using namespace std::chrono_literals;
+    InputQueue queue(gate, 1, 1, "{}");
+    auto maintenance = queue.submit([](InputState &state) {
+      const auto now = Clock::now();
+      require(!state.try_quiesce_dictionaries(now));
+      require(!state.quiesced());
+      require(state.try_quiesce_dictionaries(now + 10s));
+      require(state.quiesced());
+      require(state.resume_dictionaries() == 0);
+      require(!state.quiesced());
+      state.quiesce_dictionaries(now);
+      state.quiesce_dictionaries(now + 20s);
+      state.resume_expired_dictionary_maintenance(now + 30s);
+      require(state.quiesced());
+      require(!state.try_quiesce_dictionaries(now));
+      state.resume_expired_dictionary_maintenance(now + 50s);
+      require(!state.quiesced());
+    });
+    require(maintenance && maintenance->get() == InputTaskStatus::Completed);
+    // 恢复请求没能进入队列，也不会丢失输入线程持有的到期时间。
+    Release release;
+    std::promise<void> entered;
+    auto active = queue.submit([&](InputState &state) {
+      state.quiesce_dictionaries(Clock::now() - 30s);
+      entered.set_value();
+      release.future.wait();
+    });
+    require(active.has_value());
+    entered.get_future().wait();
+    auto following = queue.submit([](InputState &state) { require(!state.quiesced()); });
+    require(following.has_value());
+    require(!queue.submit([](InputState &state) { state.resume_dictionaries(); }));
+    release.release();
+    require(active->get() == InputTaskStatus::Completed);
+    require(following->get() == InputTaskStatus::Completed);
+    queue.stop();
+  }
+  {
     InputQueue queue(gate, 1, 2, "{}");
     std::vector<int> order;
     const auto owner = std::this_thread::get_id();

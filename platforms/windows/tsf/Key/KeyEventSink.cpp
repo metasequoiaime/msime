@@ -541,6 +541,9 @@ bool IsOtherKeyboardKeyDown(std::uint32_t staleModifierMask)
         const auto modifier = ModifierHotkeyBit(code);
         if (modifier != 0 && (staleModifierMask & modifier) != 0)
             continue;
+        // 耳机连接后曾观察到媒体键按下状态残留。单按 Shift 时忽略这些键。
+        if (msime::windows::is_media_virtual_key(code))
+            continue;
         if (!IsShiftVk(code) && (GetAsyncKeyState(code) & 0x8000) != 0)
         {
             return true;
@@ -3967,27 +3970,19 @@ STDAPI CMetasequoiaIME::OnTestKeyUp(ITfContext *pContext, WPARAM wParam, LPARAM 
         return S_OK;
     }
 
-    if (_HasDeferredKeyBarrier())
+    // 把单按 Ctrl 排在先前按键之后，再判断是否有未完成的按键（#12282）。
+    // 松开仍交给应用；匹配后已清除布防，两个入口连续调用也只切换一次。
+    GUID hotkeyGuid = {};
+    if (_MatchModifierReleaseHotkey(wParam, &hotkeyGuid))
     {
-        // A matching deferred key-down may or may not have fit in the bounded
-        // queue. Letting all key-ups through is harmless and guarantees the
-        // application never observes a down without its release.
+        BOOL hotkeyQueued = FALSE;
+        (void)_QueueInputHotkey(pContext, hotkeyGuid, &hotkeyQueued);
         *pIsEaten = FALSE;
         return S_OK;
     }
 
-    GUID hotkeyGuid = {};
-    if (_MatchModifierReleaseHotkey(wParam, &hotkeyGuid))
+    if (_HasDeferredKeyBarrier())
     {
-        // A bare Ctrl release that toggles the input mode; Shift returned
-        // above. Same rule as the Shift branch: the toggle does not need to
-        // own the keystroke, and a host that keys off the release loses its
-        // own shortcut when it is eaten (double-Ctrl is Run Anything in
-        // JetBrains IDEs). Report the key as not eaten -- which also means
-        // OnKeyUp will not be called, so queue the toggle here instead of
-        // peeking.
-        BOOL hotkeyQueued = FALSE;
-        (void)_QueueInputHotkey(pContext, hotkeyGuid, &hotkeyQueued);
         *pIsEaten = FALSE;
         return S_OK;
     }
@@ -4055,21 +4050,17 @@ STDAPI CMetasequoiaIME::OnKeyUp(ITfContext *pContext, WPARAM wParam, LPARAM lPar
         return S_OK;
     }
 
-    if (_HasDeferredKeyBarrier())
+    GUID hotkeyGuid = {};
+    if (_MatchModifierReleaseHotkey(wParam, &hotkeyGuid))
     {
+        BOOL hotkeyQueued = FALSE;
+        (void)_QueueInputHotkey(pContext, hotkeyGuid, &hotkeyQueued);
         *pIsEaten = FALSE;
         return S_OK;
     }
 
-    GUID hotkeyGuid = {};
-    if (_MatchModifierReleaseHotkey(wParam, &hotkeyGuid))
+    if (_HasDeferredKeyBarrier())
     {
-        // Ctrl again; OnTestKeyUp normally ran the toggle and disarmed
-        // already, so this only fires for hosts that call KeyUp without
-        // TestKeyUp. Same rule as there: run the toggle, hand the release
-        // back to the host.
-        BOOL hotkeyQueued = FALSE;
-        (void)_QueueInputHotkey(pContext, hotkeyGuid, &hotkeyQueued);
         *pIsEaten = FALSE;
         return S_OK;
     }
