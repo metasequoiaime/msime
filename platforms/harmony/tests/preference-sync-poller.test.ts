@@ -37,7 +37,7 @@ function manifest(fingerprint: string): MirrorManifest {
 
 console.log("Harmony preference sync poller");
 
-group("preference tokens ignore revision-only manifest changes", () => {
+group("live settings token observes preferences, feedback, and desktop skins", () => {
   const initial = manifest("same");
   const initialToken = SharedStateSyncPolicy.liveSettingsToken(initial, true);
   check(
@@ -50,6 +50,37 @@ group("preference tokens ignore revision-only manifest changes", () => {
       true,
     ) === initialToken,
     "the changed timestamp alone does not trigger a session rebuild",
+  );
+  const withFeedback: MirrorManifest = {
+    ...initial,
+    entries: [...initial.entries, { name: "key-feedback", fingerprint: "old", changedMs: 1 }],
+  };
+  const feedbackToken = SharedStateSyncPolicy.liveSettingsToken(withFeedback, false);
+  check(
+    feedbackToken !== SharedStateSyncPolicy.liveSettingsToken(initial, false),
+    "the token observes the first feedback publication",
+  );
+  check(
+    feedbackToken !==
+      SharedStateSyncPolicy.liveSettingsToken(
+        {
+          ...withFeedback,
+          entries: [...initial.entries, { name: "key-feedback", fingerprint: "new", changedMs: 2 }],
+        },
+        false,
+      ),
+    "a fresh vibration setting wakes the keyboard even when the preferences fingerprint is unchanged",
+  );
+  check(
+    feedbackToken ===
+      SharedStateSyncPolicy.liveSettingsToken(
+        {
+          ...withFeedback,
+          entries: withFeedback.entries.map((entry) => ({ ...entry, changedMs: 2 })),
+        },
+        false,
+      ),
+    "updated timestamps with unchanged content do not trigger an import",
   );
   const skinUpdate: MirrorManifest = {
     ...initial,
@@ -67,6 +98,13 @@ group("preference tokens ignore revision-only manifest changes", () => {
   check(
     SharedStateSyncPolicy.liveSettingsToken(null, true) === "",
     "an absent manifest has an empty token",
+  );
+  check(
+    SharedStateSyncPolicy.liveEntry("preferences", false) &&
+      SharedStateSyncPolicy.liveEntry("key-feedback", false) &&
+      !SharedStateSyncPolicy.liveEntry("skins", false) &&
+      SharedStateSyncPolicy.liveEntry("skins", true),
+    "liveEntry covers preferences, key-feedback, and desktop skins",
   );
 });
 

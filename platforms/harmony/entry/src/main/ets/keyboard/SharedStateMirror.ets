@@ -34,8 +34,8 @@ export const DATA_GROUP_ID: string = 'group.1516753898738609107';
 /** 导入时由调用方处理的条目：偏好要经 `savePreferences` 写入，不能直接覆盖文件。返回是否已经处理好；返回假时这一条下次再试。 */
 export interface MirrorImportHandlers {
   preferences: (documentText: string) => boolean;
-  /** 导入前看一眼某个普通文件的新内容（为空表示对方删除了它），决定照常复制、自己处理还是下次再试。 */
-  beforeFile: (name: string, text: string | null) => ImportDecision;
+  /** 根据文件的内容和清单中的删除标记决定复制、自行处理或稍后重试。内容为空也可能是读取失败。 */
+  beforeFile: (name: string, text: string | null, absent: boolean) => ImportDecision;
 }
 
 export class SharedStateMirror {
@@ -183,7 +183,7 @@ export class SharedStateMirror {
       return text !== null && handlers.preferences(text);
     }
     if (entry.kind === 'file') {
-      const decision: ImportDecision = handlers.beforeFile(entry.name, absent ? null : SharedStateMirror.readText(source));
+      const decision: ImportDecision = handlers.beforeFile(entry.name, absent ? null : SharedStateMirror.readText(source), absent);
       if (decision === 'retry') return false;
       if (decision === 'handled') return true;
     }

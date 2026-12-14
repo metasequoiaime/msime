@@ -54,7 +54,7 @@ export class SharedStateSync {
     const keyboard: MirrorManifest | null = mirror.manifest('keyboard');
     const handlers: MirrorImportHandlers = {
       preferences: (text: string): boolean => SharedStateSync.importPreferences(stateDirectory, text, true),
-      beforeFile: (name: string, text: string | null): ImportDecision => {
+      beforeFile: (name: string, text: string | null, _absent: boolean): ImportDecision => {
         // 键盘的统计文件带着它当时用的开关和保留期，只有它已经照设置应用当前的开关记录时才能采用；采用时与设置应用自己记的皮肤和徽章合并，不整体覆盖。
         if (name === 'typing-statistics') {
           if (text === null || !SharedStateMirrorPolicy.statisticsInStep(keyboard, switchFingerprint)) {
@@ -107,10 +107,14 @@ export class SharedStateSync {
   /**
    * 键盘一侧：先导入设置应用发布的改动，再发布键盘当前的改动（附上它已导入到设置应用的哪一版）。先导入能避免键盘进程里上次会话的旧偏好以较新的镜像时间覆盖设置应用刚保存的值；双方都改过时仍由导入前的双方清单按变化时间决定哪边保留。键盘获得焦点、在已有偏好修订号比较之前调用，导入的偏好由随后的比较发现并重建会话。
    */
-  static keyboardSync(mirror: SharedStateMirror, stateDirectory: string, fullMode: boolean): string[] {
+  static keyboardSync(mirror: SharedStateMirror, stateDirectory: string, fullMode: boolean,
+    importFeedback: (document: string) => boolean): string[] {
     const handlers: MirrorImportHandlers = {
       preferences: (text: string): boolean => SharedStateSync.importPreferences(stateDirectory, text),
-      beforeFile: (name: string, text: string | null): ImportDecision => {
+      beforeFile: (name: string, text: string | null, absent: boolean): ImportDecision => {
+        if (name === 'key-feedback') {
+          return absent || (text !== null && importFeedback(text)) ? 'handled' : 'retry';
+        }
         if (name === 'statistics-switch') {
           return SharedStateSync.applyStatisticsSwitch(stateDirectory, text) ? 'copy' : 'retry';
         }
