@@ -96,6 +96,18 @@ if [[ "$is_windows_host" -eq 1 ]]; then
   [[ -f "$compiler_cmd" ]] || { echo "Missing $compiler_cmd" >&2; exit 1; }
   [[ -f "$compiler_cmd_pp" ]] || { echo "Missing $compiler_cmd_pp" >&2; exit 1; }
 fi
+# 脚本自身在 bash 里编译/链接 C++（miniaudio、client_napi）时也不能直接调用 NDK 自带的 `${target}-clang++` 包装脚本：
+# 那个 sh 脚本内部是 `exec $SOURCE/clang++ ...`，没给自身路径加引号，NDK 装在含空格的目录（如 `C:/Program Files/...`）下会因拆词失败。
+# Windows 上改为直接调用 clang++.exe 并显式带上 --target/--sysroot/-D__MUSL__（与生成的 .cmd 包装同参数）；其他平台沿用原包装脚本。
+if [[ "$is_windows_host" -eq 1 ]]; then
+  cxx_cmd=("$ndk/llvm/bin/clang++.exe" "--target=$runtime_triple" "--sysroot=$ndk/sysroot" -D__MUSL__)
+  if [[ -n "$extra_clang_flags" ]]; then
+    # shellcheck disable=SC2206
+    cxx_cmd+=($extra_clang_flags)
+  fi
+else
+  cxx_cmd=("${compiler}++")
+fi
 # 用子 shell 内的 export 而不是 `env VAR=... cargo`：部分 Windows 沙箱环境下 `env` 形态会让 cargo 静默退出（exit 0、无产物），
 # export 形态行为正常，双引号同时保证含空格的 NDK/仓库路径不被拆词。
 (
@@ -132,10 +144,10 @@ if [[ "$abi" == arm64-v8a ]]; then
 fi
 # miniaudio decodes and pitches the key-sound samples (native/key_sound_render.cpp). It is the single header the Windows host already pins, and like there its implementation is third-party code compiled at the toolchain's default warning level, outside the -Werror set below.
 miniaudio="platforms/windows/third_party/miniaudio"
-"${compiler}++" -std=c++17 -fPIC -O2 -c platforms/harmony/native/miniaudio.cpp -I"$miniaudio" \
+"${cxx_cmd[@]}" -std=c++17 -fPIC -O2 -c platforms/harmony/native/miniaudio.cpp -I"$miniaudio" \
   -o "$output/miniaudio.o"
 # The ArkTS side reaches the C ABI through this module. --no-undefined keeps a missing binding a link error here rather than a failed import on the device.
-"${compiler}++" -std=c++17 -g -Wl,--build-id=sha1 -shared -fPIC -Wall -Wextra -Werror \
+"${cxx_cmd[@]}" -std=c++17 -g -Wl,--build-id=sha1 -shared -fPIC -Wall -Wextra -Werror \
   -Wl,--no-undefined -Wl,-soname,libmsimeclient.so \
   platforms/harmony/native/client_napi.cpp platforms/harmony/native/key_sound_render.cpp \
   platforms/harmony/native/skin_folder_copy.cpp \
