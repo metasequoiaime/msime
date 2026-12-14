@@ -17,6 +17,7 @@ import type {
 import { makeDefaultAction, useImeSetupState, useOobeState } from "../keyboard/setup-status-card";
 import { KeyboardSwitchGuideHost } from "../keyboard/keyboard-switch-guide";
 import { useSettingsPlatform } from "../theme/settings-platform";
+import { useSettingsText } from "../settings/settings-language";
 import { useHarmonyWelcomeSystemBars } from "../settings/use-settings-theme";
 import { subscribeToWindowEvent } from "../core/window-focus";
 import { useMobilePopState } from "../settings/use-mobile-pop-state";
@@ -121,17 +122,25 @@ function HarmonySplash({
   onDone: () => void;
   durationMs?: number;
 }) {
+  const text = useSettingsText();
   useTimeout(onDone, durationMs);
   return (
-    <button type="button" className={onboarding.hSplash} aria-label="跳过开屏" onClick={onDone}>
+    <button
+      type="button"
+      className={onboarding.hSplash}
+      aria-label={text("跳过开屏", "Skip intro")}
+      onClick={onDone}
+    >
       <span className={onboarding.hSplashGlow} aria-hidden="true" />
       <svg className={onboarding.hSplashLogo} viewBox={msimeViewBox} aria-hidden="true">
         <path className={onboarding.hSplashFrame} d={msimeFramePath} />
         <path className={onboarding.hSplashStroke} d={msimeStrokePath} />
       </svg>
       <span className={onboarding.hSplashCaption} aria-hidden="true">
-        <span className={onboarding.splashName}>水杉输入法</span>
-        <span className={onboarding.hSplashTagline}>METASEQUOIA IME</span>
+        <span className={onboarding.splashName}>{text("水杉输入法", "Metasequoia IME")}</span>
+        {text("METASEQUOIA IME", "") && (
+          <span className={onboarding.hSplashTagline}>METASEQUOIA IME</span>
+        )}
       </span>
       <span className={onboarding.hSplashTrack} aria-hidden="true">
         <span className={onboarding.hSplashFill} />
@@ -152,6 +161,7 @@ export function HarmonyLaunchSplash({
   chrome?: HostChromeClient;
   dark: boolean;
 }) {
+  const text = useSettingsText();
   useHarmonyWelcomeSystemBars(chrome, appTheme, dark, true);
   const style = {
     ...appThemeStyle(appTheme, dark, "harmony"),
@@ -162,7 +172,7 @@ export function HarmonyLaunchSplash({
   return (
     <main
       className={onboarding.hSplashShell}
-      aria-label="启动动画"
+      aria-label={text("启动动画", "Starting Metasequoia IME")}
       data-onboarding-shell=""
       data-mobile=""
       data-platform="harmony"
@@ -228,35 +238,43 @@ function harmonySchemeCards(
   edition: EditionInfo | undefined,
   inputSchemes: readonly InputScheme[] | undefined,
   wubiProfile: Preferences["wubi_profile"],
+  text: ReturnType<typeof useSettingsText>,
 ): HarmonySchemeCard[] {
   const all: HarmonySchemeCard[] = [
     {
       scheme: "quanpin",
       input: "quanpin",
-      name: "全拼",
-      label: "全拼 26 键",
-      detail: "最常用，完整拼音",
+      name: text("全拼", "Full Pinyin"),
+      label: text("全拼 26 键", "Full Pinyin (26 keys)"),
+      detail: text("最常用，完整拼音", "Type complete Pinyin syllables"),
     },
     {
       scheme: "nine_key",
       input: "quanpin",
-      name: "9 键",
-      label: "全拼 9 键",
-      detail: "单手更顺手",
+      name: text("9 键", "9-key Pinyin"),
+      label: text("全拼 9 键", "Full Pinyin (9 keys)"),
+      detail: text("单手更顺手", "Easier to type one-handed"),
     },
     {
       scheme: "xiaohe",
       input: "shuangpin",
-      name: "双拼",
-      label: "双拼",
-      detail: "每字两键 · 默认小鹤",
+      name: text("双拼", "Double Pinyin"),
+      label: text("双拼", "Double Pinyin"),
+      detail: text("每字两键 · 默认小鹤", "Two keys per syllable · Xiaohe layout"),
     },
     {
       scheme: "wubi",
       input: "wubi",
-      name: "五笔",
-      label: "五笔",
-      detail: wubiCardDetails[knownWubiProfile(wubiProfile)],
+      name: text("五笔", "Wubi"),
+      label: text("五笔", "Wubi"),
+      detail: text(
+        wubiCardDetails[knownWubiProfile(wubiProfile)],
+        {
+          wubi86: "Shape-based input · Wubi 86",
+          wubi98: "Shape-based input · Wubi 98",
+          wubixsj: "Shape-based input · New Century Wubi",
+        }[knownWubiProfile(wubiProfile)],
+      ),
     },
   ];
   return all.filter(
@@ -370,6 +388,7 @@ export function WelcomeFlowPage({
   /** HarmonyOS 手机：宿主的系统栏，先按启动页着色，再按各步骤的页面着色。 */
   chrome?: HostChromeClient;
 }) {
+  const text = useSettingsText();
   const editionScheme = onboardingEditionScheme(edition);
   // 实际经过的步骤：`page` 仍是步骤的编号（对应 `stepTitles`），进度按经过的步骤计。
   const steps: readonly number[] = editionScheme ? [0, 2, 3] : [0, 1, 2, 3];
@@ -408,7 +427,7 @@ export function WelcomeFlowPage({
     reportedSetupState ??
     (oobeState ? { enabled: oobeState.systemEnabled, current: oobeState.systemCurrent } : null);
   const schemeCards = harmony
-    ? harmonySchemeCards(desktop, edition, inputSchemes, wubiProfile)
+    ? harmonySchemeCards(desktop, edition, inputSchemes, wubiProfile, text)
     : [];
   // HarmonyOS 上没有全拼卡片时，预选的键盘是提供的第一张卡片。
   const chosenScheme =
@@ -462,7 +481,7 @@ export function WelcomeFlowPage({
         await operation();
         if (isCurrent() && next !== undefined) goTo(next);
       },
-      { formatError: () => "操作失败，请稍后重试。" },
+      { formatError: () => text("操作失败，请稍后重试。", "Something went wrong. Try again.") },
     );
   };
 
@@ -504,12 +523,18 @@ export function WelcomeFlowPage({
     else goTo(steps[step + 1] ?? 3);
   };
   // The last step's action is signing in (dc.html `STEPS[3].cta`); leaving without it is the 稍后再说 next to it.
-  const nextLabel = busy ? "正在准备…" : page === 3 ? (signedIn ? "开始使用" : "登录") : "下一步";
+  const nextLabel = busy
+    ? text("正在准备…", "Preparing…")
+    : page === 3
+      ? signedIn
+        ? text("开始使用", "Get started")
+        : text("登录", "Sign in")
+      : text("下一步", "Next");
 
   const dark = documentDark();
   useHarmonyWelcomeSystemBars(harmonyPhone ? chrome : undefined, appTheme ?? null, dark, splashing);
   const shell = {
-    "aria-label": "首次设置",
+    "aria-label": text("首次设置", "First-time setup"),
     "data-onboarding-shell": "",
     "data-mobile": desktop ? undefined : "",
     "data-platform": platform,
@@ -533,15 +558,17 @@ export function WelcomeFlowPage({
           <div className={onboarding.hChecks(desktop)}>
             {[
               {
-                label: desktop ? "已在「系统 → 输入法」中启用" : "已在系统中启用",
+                label: desktop
+                  ? text("已在「系统 → 输入法」中启用", "Enabled under System › Input Method")
+                  : text("已在系统中启用", "Enabled in system settings"),
                 done: setupState?.enabled ?? null,
-                actionLabel: "去开启",
+                actionLabel: text("去开启", "Enable"),
                 action: actions.openSystemKeyboardSettings,
               },
               {
-                label: "设为默认输入法",
+                label: text("设为默认输入法", "Set as default input method"),
                 done: setupState?.current ?? null,
-                actionLabel: "设为默认",
+                actionLabel: text("设为默认", "Set as default"),
                 action: makeDefaultAction(actions, setupState),
               },
             ].map(({ label, done, actionLabel, action }, index) => (
@@ -552,7 +579,11 @@ export function WelcomeFlowPage({
                 <span className={onboarding.hCheckLabel}>
                   {label}
                   <span className="sr-only">
-                    {done === true ? "，已完成" : done === false ? "，未完成" : "，正在检查"}
+                    {done === true
+                      ? text("，已完成", ", complete")
+                      : done === false
+                        ? text("，未完成", ", incomplete")
+                        : text("，正在检查", ", checking")}
                   </span>
                 </span>
                 {/* 修复某项检查的操作，只在该项未完成时显示：完成后无需操作，宿主尚未回报时也无从提供。 */}
@@ -570,14 +601,23 @@ export function WelcomeFlowPage({
         ) : (
           <>
             <div className={onboarding.hSetupCard(desktop)}>
-              <SetupStep number={1} title="打开键盘设置">
-                前往 HarmonyOS 的系统输入法设置。
+              <SetupStep number={1} title={text("打开键盘设置", "Open keyboard settings")}>
+                {text(
+                  "前往 HarmonyOS 的系统输入法设置。",
+                  "Open the HarmonyOS input method settings.",
+                )}
               </SetupStep>
-              <SetupStep number={2} title="启用水杉输入法">
-                在可用输入法列表中打开水杉输入法。
+              <SetupStep number={2} title={text("启用水杉输入法", "Enable Metasequoia IME")}>
+                {text(
+                  "在可用输入法列表中打开水杉输入法。",
+                  "Turn on Metasequoia IME in the list of available input methods.",
+                )}
               </SetupStep>
-              <SetupStep number={3} title="切换并开始输入" last>
-                在输入框中选择水杉输入法即可开始使用。
+              <SetupStep number={3} title={text("切换并开始输入", "Switch and start typing")} last>
+                {text(
+                  "在输入框中选择水杉输入法即可开始使用。",
+                  "Choose Metasequoia IME when typing in a text field.",
+                )}
               </SetupStep>
             </div>
             <div className={onboarding.hSystemActions}>
@@ -585,22 +625,29 @@ export function WelcomeFlowPage({
                 action={() => void run(withResources(actions.openSystemKeyboardSettings))}
                 className="primary"
                 disabled={busy}
-                label="打开系统设置"
+                label={text("打开系统设置", "Open system settings")}
               />
               <ActionButton
                 action={() => void run(withResources(actions.showInputMethodPicker))}
                 className="secondary"
                 disabled={busy}
-                label="选择输入法"
+                label={text("选择输入法", "Choose input method")}
               />
             </div>
             <p className={onboarding.hNote}>
-              系统设置页面由 HarmonyOS 管理，水杉不会自动启用或切换输入法。
+              {text(
+                "系统设置页面由 HarmonyOS 管理，水杉不会自动启用或切换输入法。",
+                "Enable or change your input method from the HarmonyOS system settings.",
+              )}
             </p>
           </>
         )
       ) : page === 1 ? (
-        <div className={onboarding.hSchemes} role="radiogroup" aria-label="首次输入方案">
+        <div
+          className={onboarding.hSchemes}
+          role="radiogroup"
+          aria-label={text("首次输入方案", "Initial input scheme")}
+        >
           {schemeCards.map((card) => {
             const selected = card.scheme === chosenScheme;
             return (
@@ -649,18 +696,22 @@ export function WelcomeFlowPage({
             ))}
           </div>
           <div className={onboarding.hGlossRow(desktop)}>
-            <span>显示英文释义</span>
-            <Switch aria-label="显示英文释义" checked={shownGloss} onChange={setGloss} />
+            <span>{text("显示英文释义", "Show English definitions")}</span>
+            <Switch
+              aria-label={text("显示英文释义", "Show English definitions")}
+              checked={shownGloss}
+              onChange={setGloss}
+            />
           </div>
         </>
       ) : (
         <ul className={onboarding.hPerks}>
-          {harmonyPerks.map(([icon, label]) => (
+          {harmonyPerks.map(([icon, label], index) => (
             <li className={onboarding.hPerk(desktop)} key={label}>
               <span className={onboarding.hPerkTile} aria-hidden="true">
                 <FluentIcon name={icon} size={18} />
               </span>
-              {label}
+              {text(label, ["Dictionaries", "Skins & themes", "Cloud clipboard"][index])}
             </li>
           ))}
         </ul>
@@ -668,25 +719,55 @@ export function WelcomeFlowPage({
     const lead =
       page === 0
         ? desktop
-          ? "在 设置 → 系统 → 输入法 里启用水杉，并设为默认输入法。"
-          : "在系统设置里启用水杉，并设为默认输入法，之后在任何应用里都能直接用。"
+          ? text(
+              "在 设置 → 系统 → 输入法 里启用水杉，并设为默认输入法。",
+              "Enable Metasequoia IME under Settings › System › Input Method and set it as the default.",
+            )
+          : text(
+              "在系统设置里启用水杉，并设为默认输入法，之后在任何应用里都能直接用。",
+              "Enable Metasequoia IME in system settings and choose it as the default to use it in any app.",
+            )
         : page === 1
-          ? harmonySchemeLead(schemeCards)
+          ? text(
+              harmonySchemeLead(schemeCards),
+              "Your input schemes share dictionaries and custom words.",
+            )
           : page === 2
             ? // 设计说释义会回退到联网查询；实际只来自随键盘打包的词库。
-              "打开后，每个候选词下面会多一行小字的英文释义，来自随键盘打包的离线词库，不联网。"
+              text(
+                "打开后，每个候选词下面会多一行小字的英文释义，来自随键盘打包的离线词库，不联网。",
+                "Show an English definition below each candidate using the keyboard’s bundled offline dictionary.",
+              )
             : // 设计还列了自造词；没有宿主上传用户自己的词。
-              "登录后词库、皮肤和云剪贴板会在手机、平板和电脑之间同步。";
+              text(
+                "登录后词库、皮肤和云剪贴板会在手机、平板和电脑之间同步。",
+                "Sign in to sync dictionaries, skins and your cloud clipboard across phones, tablets and computers.",
+              );
     const body = (
       <div className={onboarding.hBody(desktop)}>
         <span className={onboarding.hIconTile(desktop)} aria-hidden="true">
           <FluentIcon name={harmonyStepIcons[page]} size={36} />
         </span>
         <span className={onboarding.hKicker}>
-          {page === 3 ? "最后一步" : `${harmonyOrdinals[step]} · ${harmonyKickerTails[page]}`}
+          {page === 3
+            ? text("最后一步", "Final step")
+            : text(
+                `${harmonyOrdinals[step]} · ${harmonyKickerTails[page]}`,
+                `Step ${step + 1} · ${["About 30 seconds", "Change any time", "Keyboard feature"][page]}`,
+              )}
         </span>
         <h1 className={onboarding.hTitle(desktop)}>
-          {page === 0 && desktop ? "设为系统输入法" : harmonyStepTitles[page]}
+          {page === 0 && desktop
+            ? text("设为系统输入法", "Set the system input method")
+            : text(
+                harmonyStepTitles[page],
+                [
+                  "Enable Metasequoia IME",
+                  "Choose an input scheme",
+                  "See definitions below candidates",
+                  "Sync across your devices",
+                ][page],
+              )}
         </h1>
         <p className={onboarding.hLead}>{lead}</p>
         <div className={onboarding.hContent}>{stepContent}</div>
@@ -702,7 +783,7 @@ export function WelcomeFlowPage({
         action={() => finish(false)}
         className={desktop ? onboarding.hDeskLink : onboarding.hLater}
         disabled={busy}
-        label="稍后再说"
+        label={text("稍后再说", "Maybe later")}
       />
     );
 
@@ -712,7 +793,12 @@ export function WelcomeFlowPage({
           {/* 变暗的背景，点一下与跳过一样关闭流程（dc.html `onbModal`）。仅供指针操作：同样的操作在面板内有对应按钮。 */}
           <div className={onboarding.sheetScrim} aria-hidden="true" onClick={skipFlow} />
           <div className={onboarding.hSheet}>
-            <p className={onboarding.hDeskCounter}>{`第 ${step + 1} 步，共 ${steps.length} 步`}</p>
+            <p className={onboarding.hDeskCounter}>
+              {text(
+                `第 ${step + 1} 步，共 ${steps.length} 步`,
+                `Step ${step + 1} of ${steps.length}`,
+              )}
+            </p>
             {body}
             {errorLine}
             {/* 桌面版底栏（dc.html `onbDeskBar`）：每一步左侧都是跳过，右侧是上一步和主操作。 */}
@@ -722,7 +808,7 @@ export function WelcomeFlowPage({
                   action={skipFlow}
                   className={onboarding.hDeskLink}
                   disabled={busy}
-                  label="跳过"
+                  label={text("跳过", "Skip")}
                 />
               ) : (
                 later
@@ -733,7 +819,7 @@ export function WelcomeFlowPage({
                   action={goBack}
                   className={onboarding.hDeskBack(dark)}
                   disabled={busy}
-                  label="上一步"
+                  label={text("上一步", "Back")}
                 />
               )}
               <ActionButton
@@ -780,7 +866,7 @@ export function WelcomeFlowPage({
               action={skipFlow}
               className={onboarding.hSkip}
               disabled={busy}
-              label="跳过"
+              label={text("跳过", "Skip")}
             />
           )}
         </div>
@@ -790,7 +876,10 @@ export function WelcomeFlowPage({
           <div
             className={onboarding.hDots}
             role="img"
-            aria-label={`第 ${step + 1} 步，共 ${steps.length} 步`}
+            aria-label={text(
+              `第 ${step + 1} 步，共 ${steps.length} 步`,
+              `Step ${step + 1} of ${steps.length}`,
+            )}
           >
             {steps.map((index) => (
               <i key={index} className={onboarding.hDot(index === page)} />

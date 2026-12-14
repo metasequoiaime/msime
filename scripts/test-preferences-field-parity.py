@@ -72,6 +72,9 @@ RUST_ONLY: dict[str, set[str]] = {
         "update_auto_download",
         # 按键保留英文（#11890）：规则在 client-core 与 View，六个宿主都读；控件在 Windows、iOS、Android 的原生标点设置，以及 macOS 输入菜单「更多设置…」打开的原生设置窗口（shared/settings-ui）里。packages/ui 迁移期只修缺陷、不加新设置，冻结的 AppKit 回退窗口也不加控件，Linux、HarmonyOS 的入口随各自原生设置迁移接入，期间经偏好文档设置。
         "preserve_english_punctuation",
+        # 引号、括号包裹选中文字只由 iOS 键盘读取（选区要宿主自己读、自己写回去，引擎不参与）；两个开关在 iOS 原生「表达 › 标点」组里，其他宿主保留共享字段但不使用。packages/ui 迁移期只修缺陷、不加新设置。
+        "quote_wrap_selection",
+        "bracket_wrap_selection",
 
     },
     "KeybindingPreferences": {
