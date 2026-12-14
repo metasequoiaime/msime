@@ -369,6 +369,29 @@ class ProbeChatBodyTest(unittest.TestCase):
                 self.assertNotIn("max_completion_tokens", body)
                 self.assertNotIn("reasoning_effort", body)
 
+    def test_ai_candidate_request_adapts_gpt6_model_parameters(self):
+        config = {"provider": "openai", "endpoint": "https://fixture.invalid/chat",
+                  "model": "gpt-6-luna", "token": "fixture-private-token"}
+        query = {
+            "ai_eligible": True,
+            "pinyin_segments": ["ni", "hao"],
+            "ai_context": "",
+            "ai_assistant": {"enabled": True, "provider": "openai",
+                              "endpoint": config["endpoint"], "model": config["model"],
+                              "prompt_custom_1": "first", "candidate_limit": 3},
+        }
+        message = {"message": {"segmented_pinyin": ["ni", "hao"], "candidate_limit": 3}}
+        parsed = ["你好"]
+        with mock.patch.object(online, "load_ai_config", return_value=config), \
+                mock.patch.object(online, "ai_candidate_protocol", side_effect=[message, parsed]), \
+                mock.patch.object(online, "fetch", return_value={"choices": [{"message": {
+                    "content": '{"candidates":[{"text":"你好"}]}'}}]}) as fetch:
+            self.assertEqual(online.ai(query, config), [{"text": "你好", "source": 1}])
+        body = fetch.call_args.args[2]
+        self.assertNotIn("max_tokens", body)
+        self.assertEqual(body["max_completion_tokens"], 512)
+        self.assertEqual(body["reasoning_effort"], "none")
+
     def test_ai_credential_test_sends_the_adapted_body(self):
         gpt6 = {"provider": "openai", "endpoint": "https://fixture.invalid/chat",
                 "model": "gpt-6-luna", "token": "fixture-private-token"}
