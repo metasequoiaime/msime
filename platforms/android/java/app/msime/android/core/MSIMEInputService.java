@@ -12831,12 +12831,15 @@ public final class MSIMEInputService extends InputMethodService {
             String editingText = view == null ? "" : InputViewValuePolicy.editingText(view);
             boolean offersLocalModes = idle && supportsLocalTools();
             String localModeKey = view == null ? "none" : InputViewValuePolicy.textOr(view, "local_mode", "none");
-                    String reading = InputViewValuePolicy.textOr(view, "display_reading",
+            int viewScheme = InputViewValuePolicy.scheme(view, -1);
+            String reading = InputViewValuePolicy.textOr(view, "display_reading",
                 InputViewValuePolicy.textOr(view, "reading", ""));
+            boolean drawnKeyGrid = view != null && drawsKeyGrid(displayedTouchLayout(view));
+            // 隔着显示分隔时光标画在哪一侧，看这次组字是不是在组码网格里打的（九键、14 键、18 键的退格先删切分），不看按键是不是数字，也不看 key_grid：网格开着时硬件键盘的字母照样走 26 键，退格删的是分隔前的字母。五笔 14 键网格组字不能编辑也看它。
+            boolean caretKeyGrid = InputViewValuePolicy.booleanValue(view, "grid_composing", false);
             // 九键的 editing_text 只是按下的数字。读音行显示引擎给的首选读法拼音（94'26 显示 xi'an）；全拼九键上首行是英文词时是这个词的字母（4663 显示 good），多按或按错一键切不成音节时切不开的那一键显示成键上的一个字母（6442677 显示 ni'hao's's），都不出数字。引擎没给读音（九键双拼的首行给不出读音、英文专用模式）时退回 preedit（带拆分分界和选过的拼音，如 ni'426）。14 键同样显示 `nine_key_reading`，引擎在首行是英文词时也给出读音，不让组码字母（bugao）出现在读音行上。
             String nineKeyPreedit = "";
-            if (view != null && "none".equals(localModeKey)
-                    && drawsKeyGrid(displayedTouchLayout(view))) {
+            if (drawnKeyGrid && "none".equals(localModeKey)) {
                 nineKeyPreedit = InputViewValuePolicy.textOr(view, "nine_key_reading", "");
                 if (nineKeyPreedit.isEmpty()) nineKeyPreedit = InputViewValuePolicy.textOr(view, "preedit", "");
                 // 网格辅助码只画在读音行上，不进输入框的组字区。
@@ -12844,6 +12847,12 @@ public final class MSIMEInputService extends InputMethodService {
             }
             String spelling = !nineKeyPreedit.isEmpty() ? nineKeyPreedit
                 : reading.isEmpty() ? editingText : reading;
+            // 普通全拼在两处使用同一段分词，切换显示位置时保留引擎插入的隔音符。
+            if (viewScheme == InputSchemeTraits.QUANPIN && !dedicatedEnglish && "none".equals(localModeKey)
+                    && !drawnKeyGrid && !caretKeyGrid) {
+                String segmented = InputViewValuePolicy.textOr(view, "preedit", "");
+                if (!segmented.isEmpty()) spelling = segmented;
+            }
             String localModeTitle = "none".equals(localModeKey) ? spelling : editingText;
             // 本地模式自己的名字说明正在哪个模式里，不是拼写，所以照常画；模式在触发键之后拼写的内容和其他拼写一样，写进输入框后就不画。
             boolean localModeName = false;
@@ -12859,17 +12868,15 @@ public final class MSIMEInputService extends InputMethodService {
             boolean spellingInEditor = view != null && connection != null && !editorCompositionSuppressed
                 && !composingText(view, editingText, true).isEmpty();
             localModeTitle = CandidatePreeditStylePolicy.composedText(CandidatePreeditStylePolicy.style(
-                spellingPosition, InputViewValuePolicy.scheme(view, -1), spellingInEditor),
+                spellingPosition, viewScheme, spellingInEditor),
                 localModeTitle, localModeName);
             boolean idleTitle = idle && editingText.isEmpty();
             // 新设计去掉了空闲时的品牌药丸：空闲时读音行整行隐藏，品牌标在工具栏最左。
             brandPillVisible = false;
             String phrasePrefix = chineseOutput(InputViewValuePolicy.textOr(view, "phrase_prefix", ""), view);
-            // 隔着显示分隔时光标画在哪一侧，看这次组字是不是在组码网格里打的（九键、14 键、18 键的退格先删切分），不看按键是不是数字，也不看 key_grid：网格开着时硬件键盘的字母照样走 26 键，退格删的是分隔前的字母。五笔 14 键网格组字不能编辑也看它。
-            boolean caretKeyGrid = InputViewValuePolicy.booleanValue(view, "grid_composing", false);
             // 组字光标（#5613）：点读音行把光标移到点中的字母前；光标被移离末尾时画进读音行（「不显示」也画，下一个键就作用在那里）。读音对不上按键时退回画原始按键。
             boolean caretEditable = !idleTitle && view != null && CompositionCaretPolicy.editable(
-                InputViewValuePolicy.scheme(view, -1), localModeKey, dedicatedEnglish, editingText, caretKeyGrid);
+                viewScheme, localModeKey, dedicatedEnglish, editingText, caretKeyGrid);
             int caret = caretEditable
                 ? InputViewValuePolicy.integer(view, "caret_position", editingText.length())
                 : editingText.length();
