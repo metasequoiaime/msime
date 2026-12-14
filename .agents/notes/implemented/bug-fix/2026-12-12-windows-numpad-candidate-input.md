@@ -8,7 +8,9 @@ Windows 候选组字时，小键盘 `VK_NUMPAD1` 到 `VK_NUMPAD9` 与主键盘�
 
 ## Decision
 
-候选组字中的小键盘数字保留为普通字符输入，主键盘 `1` 到 `9` 继续按候选序号选词。Server 的数字选词分支识别物理虚拟键，跳过小键盘数字；候选仍在显示时先原样结束当前拼写，再把数字接到提交文本后，避免 Engine 把未处理的数字再次回退成候选选择。TSF 的候选键分类和 `CandidateActive` 标记同步采用相同边界，确保本地分类、IPC 元数据和 Server 不会把同一颗小键盘数字分到不同路径。候选组字以外的算术键、分页键、Unicode 和本地模式沿用原有规则。
+普通中文组字中的小键盘数字保留为半角数字，主键盘 `1` 到 `9` 继续按候选序号选词。TIP 在编辑会话里把物理虚拟键传给宿主适配器，两条宿主路径共用 `panel_character` 的原文提交。它调用 `MSIME_COMMIT_RAW_WITHOUT_LEARNING` 结束拼写，再接上数字。此时 TIP 写入文档，Server 的 `ReplyPath::HostCharacter` 只更新视图和统计。候选组字以外的算术键、分页键、Unicode、韩文汉字及其他局部模式沿用原有规则。
+
+Windows 成对会话验收发现初版在 Server 用的 `MSIME_FINISH_COMPOSITION` 会提交高亮候选，在 TIP 则因为物理键码没有传到宿主适配器，仍会选中小键盘数字对应的候选。因此必须同时保留键的来源和原文提交语义。
 
 ## Alternatives considered
 
@@ -19,7 +21,8 @@ Windows 候选组字时，小键盘 `VK_NUMPAD1` 到 `VK_NUMPAD9` 与主键盘�
 
 - 候选组字中按小键盘数字会输入 ASCII 数字，主键盘数字仍选择对应候选。
 - 小键盘数字不再携带候选激活标记，释义列和候选页快捷键不会误接管它。
-- 真实 Windows 宿主和设备验收尚未在本机运行，需由 PR 的 Windows job 或报告者环境复验。
+- 双拼分页行为测试覆盖同一组字里主键盘 9 无候选时的回执，以及小键盘 9 在两个真实宿主会话里上屏原文加数字。
+- 交互编辑器里的物理 NumLock 切换仍需验收。
 
 ## Verification
 

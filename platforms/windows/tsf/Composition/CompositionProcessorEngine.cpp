@@ -2301,18 +2301,6 @@ BOOL CCompositionProcessorEngine::IsVirtualKeyNeed( //
         fComposing = FALSE;
     }
 
-    // 候选组字时小键盘数字保留给普通数字输入，主键盘数字仍由候选键表负责选词。
-    if (candidateMode != CANDIDATE_NONE &&
-        msime::windows::is_numpad_digit_character(uCode, pwch ? *pwch : 0))
-    {
-        if (pKeyState)
-        {
-            pKeyState->Category = CATEGORY_COMPOSING;
-            pKeyState->Function = FUNCTION_INPUT;
-        }
-        return TRUE;
-    }
-
     // 按字符送入共享会话，选择与标点回退由同一份候选视图决定，不预先把键改成数字。
     if (pwch && msime::windows::wubi_candidate_character(
             Global::WubiCandidateKeys.load(std::memory_order_relaxed),
@@ -2348,13 +2336,14 @@ BOOL CCompositionProcessorEngine::IsVirtualKeyNeed( //
     }
 
     // U 模式：裸数字输入十六进制，Shift+1..9 选候选。
-    if (composition.unicodeMode && uCode >= L'0' && uCode <= L'9')
+    const auto digit = msime::windows::normalize_numpad_digit_key(uCode);
+    if (composition.unicodeMode && digit >= L'0' && digit <= L'9')
     {
         const bool shift_down = (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
         const bool ctrl_down = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
         const bool alt_down = (GetAsyncKeyState(VK_MENU) & 0x8000) != 0;
         const bool shift_only = shift_down && !ctrl_down && !alt_down;
-        if (shift_only && uCode >= L'1' && uCode <= L'9')
+        if (shift_only && digit >= L'1' && digit <= L'9')
         {
             if (pKeyState)
             {
@@ -2368,6 +2357,8 @@ BOOL CCompositionProcessorEngine::IsVirtualKeyNeed( //
             pKeyState->Category = CATEGORY_COMPOSING;
             pKeyState->Function = FUNCTION_INPUT;
         }
+        if (pwch && msime::windows::is_numpad_digit_key(uCode))
+            *pwch = static_cast<WCHAR>(digit);
         return TRUE;
     }
     if (composition.unicodeMode && composition.rawInput.size() == 1 && uCode == VK_OEM_PLUS && pwch &&
@@ -2431,6 +2422,18 @@ BOOL CCompositionProcessorEngine::IsVirtualKeyNeed( //
     }
     else if (Global::OpensUrlMode(composition.rawInput.c_str(), composition.rawInput.size(), composition.caret,
                                   pwch ? *pwch : 0, detectsUrls, Global::DedicatedEnglish.active(GetTickCount64())))
+    {
+        if (pKeyState)
+        {
+            pKeyState->Category = CATEGORY_COMPOSING;
+            pKeyState->Function = FUNCTION_INPUT;
+        }
+        return TRUE;
+    }
+
+    if ((fComposing || candidateMode != CANDIDATE_NONE || composition.phraseActive) &&
+        msime::windows::scheme::NumpadCommitsRaw(Global::InputModeScheme.load(std::memory_order_relaxed)) &&
+        msime::windows::is_numpad_digit_character(uCode, pwch ? *pwch : 0))
     {
         if (pKeyState)
         {

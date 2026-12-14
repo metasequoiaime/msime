@@ -2340,7 +2340,10 @@ bool CMetasequoiaIME::_ClassifyDeferredKeyDown(_In_ ITfContext *pContext, WPARAM
             break;
         }
 
-        if (*classifiedCode >= L'1' && *classifiedCode <= L'9')
+        const auto digit = shadow.unicodeMode
+                               ? msime::windows::normalize_numpad_digit_key(*classifiedCode)
+                               : *classifiedCode;
+        if (digit >= L'1' && digit <= L'9')
         {
             // U-mode: bare digits compose hex; Shift+1..9 selects candidates.
             if (shadow.unicodeMode)
@@ -2350,20 +2353,24 @@ bool CMetasequoiaIME::_ClassifyDeferredKeyDown(_In_ ITfContext *pContext, WPARAM
                 {
                     return setKeyState(CATEGORY_CANDIDATE, FUNCTION_SELECT_BY_NUMBER);
                 }
+                if (msime::windows::is_numpad_digit_key(*classifiedCode))
+                    *classifiedWch = static_cast<WCHAR>(digit);
                 return setKeyState(CATEGORY_COMPOSING, FUNCTION_INPUT);
             }
             // 普通模式仅裸数字选词；Shift 产生的符号交给下方标点路径，与 Server 的判定一致。
             if (capturedModifiers == 0)
                 return setKeyState(CATEGORY_CANDIDATE, FUNCTION_SELECT_BY_NUMBER);
         }
-        if (shadow.inputLength > 0 && capturedModifiers == 0 &&
+        if (capturedModifiers == 0 && msime::windows::scheme::NumpadCommitsRaw(scheme) &&
             msime::windows::is_numpad_digit_character(*classifiedCode, *classifiedWch))
         {
             // 候选组字时小键盘数字输入数字，主键盘数字仍选候选。
             return setKeyState(CATEGORY_COMPOSING, FUNCTION_INPUT);
         }
-        if (*classifiedCode == L'0' && shadow.unicodeMode)
+        if (digit == L'0' && shadow.unicodeMode)
         {
+            if (msime::windows::is_numpad_digit_key(*classifiedCode))
+                *classifiedWch = L'0';
             return setKeyState(CATEGORY_COMPOSING, FUNCTION_INPUT);
         }
         if (Global::CommitWithHighlightedCandPunc.count(*classifiedWch) > 0 ||
@@ -3790,6 +3797,7 @@ CMetasequoiaIME::KeyDownDispatchResult CMetasequoiaIME::_DispatchKeyDown(
         PerfTimer sendKeyEventTimer;
         // 必须在 IPC 和可能重入的 COM 之前注册；worker 可能比本地编辑会话先到。
         if (deferredReplayToken != 0 && KeystrokeState.Function == FUNCTION_INPUT &&
+            !msime::windows::is_numpad_digit_character(code, wch) &&
             Global::InputModeScheme.load(std::memory_order_relaxed) == msime::windows::scheme::Wubi &&
             _pCompositionProcessorEngine->GetHostEngineAdapter() &&
             _pCompositionProcessorEngine->GetHostEngineAdapter()->valid())
