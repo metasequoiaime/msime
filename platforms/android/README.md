@@ -59,6 +59,10 @@ Java 宿主按 `java/app/msime/android/<feature>/` 分为 `account`、`candidate
 - 手机横屏（#10440）：普通手机的「布局」里只显示一个「手机横屏分离式键盘」开关（本地设置 `platform.android.split_keyboard_phone_landscape`，布尔，默认关，只留本机，不在 `ANDROID_LOCAL_SETTINGS` 里，免得手机随账号继承平板上的主开关），大屏那组分离设置不显示。它只在横屏、`smallestScreenWidthDp` 低于分离启用宽度时生效，并且按键盘实际可用宽度判断：键盘列扣掉左右系统栏内边距后的宽度乘以 1 − 中缝比例、除以十个键、再减去按键间距，就是分开后第一排字母键的可见宽度，不到 36 dp（与 iPhone 的门槛相同，#10342）时仍画完整键盘（`SplitKeyboardPolicy.phoneActive`）。分屏、侧边导航栏和刘海留白都算在这个宽度里，不按屏幕宽度猜。刚旋转、键盘列还没按新配置布局时先按 `screenWidthDp` 估，布局完宽度变了而键行还是按旧判断建的，就在下一帧重画一次（`MSIMEInputService.onKeyboardContentLayout`）。手机分离不套大屏的 720 dp 居中外框（键盘本来就铺满），中缝比例沿用本机的「分离中间空隙」（手机上不显示，默认 25%）；断行、重复 G/V、拆空格、死区和与单手模式互斥都与大屏相同。
 - `KeyboardHeightDeviceSmoke` 的 `-e portrait-split true` 专项通过真实键盘节点测量中缝，覆盖大屏竖屏热更新与组字保留、原生设置保存、数字符号页、窄外屏恢复和横屏兼容；测试结束恢复窗口尺寸、密度、旋转与偏好。模拟窗口变化不等于折叠屏真机验收。
 
+### 单手模式下的候选栏
+
+单手模式生效时，读音行、候选栏、工具栏、拼写编辑和展开候选面板都跟随按键列换边、收窄，不占侧栏和侧边数字键盘的位置。退出单手、使用分离或浮动键盘、实体键盘收起按键时恢复原宽。
+
 ### 大屏单手侧边数字键盘
 
 大屏（`smallestScreenWidthDp` ≥ 600）上单手模式把「侧栏 + 键区」缩到 424 dp 贴到一侧（#10204，`KeyboardFormFactorPolicy.oneHandedBlockWidthDp`），空出来的那一侧可以放一块数字键盘（#10203）：键盘设置「布局」里大屏才列出的「大屏单手时侧边显示数字键盘」，写共享偏好 `touch_one_handed_side_panel`（`off` 默认 / `number_pad`，随账号同步，同步键 `platform.android.one_handed_side_panel`；不认识的取值按 `off` 读，给以后的文本编辑面板留位置）。见 `.agents/notes/implemented/feature/2026-10-29-tablet-one-hand-side-number-pad.md`。
