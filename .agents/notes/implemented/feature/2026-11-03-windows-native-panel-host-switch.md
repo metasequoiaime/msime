@@ -28,6 +28,12 @@ Status: implemented
 
 `windows-shell-surfaces`、`windows7-shell-surfaces` 覆盖开关解析、6 个托盘面板路由与 4 个设置类请求在两种状态下的程序名、原生宿主是否认这个路由、开关打开时不退回共享应用；Win7 配置两种状态都是 `-win7` 程序。`windows-settings-navigation` 对设置窗口的 6 个面板入口（含语音）做同样的核对。键盘面板测试在两个变体里分别断言 `surface_executable_name`。`build_client.ps1`、`package-files.ps1`、`signpath-payload.ps1`、`lifecycle.ps1` 和 `install-smoke.ps1` 跟上新的构建步骤、暂存要求、签名清单、安装文件和 `shell_executable_names` 的分支形状。CI 的 `windows-settings` 作业在原有 Win7 变体之后，用同一套依赖再编一次现代变体、核对程序名并跑面板 CTest。
 
+### 面板进程沿用 Server 读过的宿主配置（#12308）
+
+生产 Server 从状态定位目录读取 `runtime-options.json`，再按其中的 `preferences_directory` 选择偏好目录。两个目录可以不同。原来启动子进程时拿偏好目录拼 `MSIME_CLIENT_HOST_OPTIONS`，当那里没有配置文件时，共享面板启动阶段读取失败，直接退出。打开表情和云剪贴板都走这条路径。
+
+现在 `MSIME_CLIENT_STATE_DIR` 继续指向偏好目录，`MSIME_CLIENT_HOST_OPTIONS` 用 Server 刚读过并交给宿主库发布词库代次的路径。预览启动的参数是另一种文档，仍从预览状态目录找宿主配置。`windows-shell-surfaces` 和 `windows7-shell-surfaces` 验证两个目录分开时两条面板路由的环境变量以及预览分支。报告者的目录布局尚未确认。
+
 ## Alternatives considered
 
 - **`runtime-options.json` 加字段。** 它是 Server 准备好、设置窗口和面板都会读的宿主文档，加一个布尔字段看起来最「正规」，也能被 `MSIME_CLIENT_HOST_OPTIONS` 带到子进程。不选：这份文件由准备流程生成、按硬链接发布，用户改它要找到 LocalAppData 下的状态目录、手写 JSON，还要防止下次准备或升级覆盖；它也是共享契约，加字段要过 Rust 侧的 schema。一个只在迁移期给维护者测试机用的开关不值得进持久化格式。

@@ -136,7 +136,8 @@ export type ResourcePacks = {
   importErrors?: Partial<Record<ResourcePackId, string>>;
   /** 资源包列出、还没装好、也没有在下载时开始下载。列表还没读到时先记下，读到后再按同样的条件下载。 */
   ensure(id: ResourcePackId): void;
-  install(id: ResourcePackId): void;
+  /** 安装完成且仍绑定到当前宿主时通知调用方。 */
+  install(id: ResourcePackId, onInstalled?: () => void): void;
   importPack?(id: ResourcePackId): void;
   cancel(id: ResourcePackId): void;
   /** 删除已安装的资源包并刷新状态；没有宿主下载服务时不可用。 */
@@ -227,7 +228,7 @@ export function useResourcePacks(
     );
   }, [client, clientGeneration, refresh]);
 
-  const install = (id: ResourcePackId) => {
+  const install = (id: ResourcePackId, onInstalled?: () => void) => {
     const expected = client;
     const generation = clientGeneration.current;
     const key = runningKey(generation, id);
@@ -242,6 +243,7 @@ export function useResourcePacks(
     void (async () => {
       try {
         await expected.install(id);
+        if (current(expected, generation)) onInstalled?.();
       } catch (error) {
         // busy：启动时的自动补齐已经在下载这个包，进度事件会接着显示，不算失败。
         if (current(expected, generation) && errorCode(error) !== "busy")

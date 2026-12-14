@@ -37,6 +37,16 @@ test("distinguishes HarmonyOS desktop and touch copy", () => {
   );
 });
 
+test("非华为 OpenHarmony 设备的帮助与联网说明改用 OpenHarmony 且不提系统语音识别", () => {
+  const copy = platformCopy(
+    context({ harmony: true, mobile: false, host: { os_name: "OpenHarmony" } }),
+  );
+  expect(copy.helpIntro).toContain("OpenHarmony 平台的中文输入法");
+  expect(copy.helpIntro).not.toContain("HarmonyOS");
+  expect(copy.networkDescription).not.toContain("系统语音识别");
+  expect(copy.networkDescription).toContain("豆包语音识别仅在用户配置并启用时联网");
+});
+
 test("uses Windows copy as the desktop fallback", () => {
   const copy = platformCopy(context());
 
