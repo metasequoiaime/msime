@@ -2,6 +2,10 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { DictionaryUpdates } from "../../../../packages/ui/src/settings/dictionary-updates";
+import {
+  SettingsLanguageContext,
+  type SettingsLanguage,
+} from "../../../../packages/ui/src/settings/settings-language";
 import type { DictionaryUpdateStatus } from "../../../../packages/ui/src/dictionary/dictionary-contracts";
 
 const ready: DictionaryUpdateStatus = {
@@ -45,6 +49,76 @@ test("下载期间禁止重复检查，失败保留旧词库提示", async () =>
     />,
   );
   expect(await screen.findByText("更新失败，继续使用原词库")).toBeTruthy();
+});
+
+test("英语更新卡保留下载进度、请求时序和回退目标版本", async () => {
+  vi.useFakeTimers();
+  const current = { ...ready, phase: "current", pending_restart: false };
+  const previous = { ...ready, version: "dict-v2.0.29", can_rollback: false };
+  const request = vi
+    .fn()
+    .mockResolvedValueOnce(current)
+    .mockResolvedValueOnce({ ...current, phase: "checking" })
+    .mockResolvedValueOnce({
+      ...current,
+      phase: "downloading",
+      downloaded_bytes: 1572864,
+      total_bytes: 3145729,
+    })
+    .mockResolvedValueOnce({ ...current, phase: "failed", error: "dictionary_update_integrity" })
+    .mockResolvedValueOnce(previous)
+    .mockResolvedValueOnce({ ...previous, enabled: false })
+    .mockRejectedValueOnce(new Error("synthetic offline"));
+  const view = (language: SettingsLanguage) => (
+    <SettingsLanguageContext.Provider value={language}>
+      <DictionaryUpdates request={request} />
+    </SettingsLanguageContext.Provider>
+  );
+  const { rerender } = render(view("en"));
+  expect(screen.getByRole("region", { name: "Dictionary updates" })).toBeTruthy();
+  expect(screen.getByText("Loading…")).toBeTruthy();
+  await act(async () => {});
+  expect(screen.getByText("The dictionary is up to date.")).toBeTruthy();
+
+  fireEvent.click(screen.getByRole("button", { name: "Check for updates" }));
+  await act(async () => {});
+  expect(screen.getByText("Checking for dictionary updates…")).toBeTruthy();
+  await act(async () => vi.advanceTimersByTime(2000));
+  expect(screen.getByText("Downloading 1 / 4 MiB")).toBeTruthy();
+  for (const name of ["Updating…", "Restore"]) {
+    expect(screen.getByRole("button", { name })).toHaveProperty("disabled", true);
+  }
+  rerender(view("zh-CN"));
+  expect(screen.getByText("正在下载 1 / 4 MiB")).toBeTruthy();
+  rerender(view("en"));
+  expect(screen.getByText("Downloading 1 / 4 MiB")).toBeTruthy();
+  expect(request).toHaveBeenCalledTimes(3);
+
+  await act(async () => vi.advanceTimersByTime(2000));
+  expect(
+    screen.getByText("The update failed. The previous dictionary is still in use."),
+  ).toBeTruthy();
+  expect(screen.getByText(current.version)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Restore" }));
+  await act(async () => {});
+  expect(screen.getByText(previous.version)).toBeTruthy();
+  expect(screen.getByText(/Restart the input method or reopen the keyboard/)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Restore" })).toBeNull();
+  fireEvent.click(screen.getByRole("switch", { name: "Automatically update dictionary" }));
+  await act(async () => {});
+  expect(screen.getByRole("switch")).toHaveProperty("checked", false);
+  await act(async () => vi.advanceTimersByTime(2000));
+  expect(screen.getByText("Dictionary updates are unavailable. Try again later.")).toBeTruthy();
+  expect(screen.getByText(previous.version)).toBeTruthy();
+  expect(request.mock.calls).toEqual([
+    ["status", undefined],
+    ["check", undefined],
+    ["status", undefined],
+    ["status", undefined],
+    ["rollback", undefined],
+    ["configure", false],
+    ["status", undefined],
+  ]);
 });
 
 test("卸载停止轮询，迟到请求不会重新启动定时器", async () => {
