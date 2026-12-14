@@ -3344,7 +3344,7 @@ public final class MSIMEInputService extends InputMethodService {
         toolbarFloating = localSettings.bool(AndroidLocalSettings.TOOLBAR_FLOATING);
         toolbarTextEdit = localSettings.bool(AndroidLocalSettings.TOOLBAR_TEXT_EDIT);
         toolbarDismiss = localSettings.bool(AndroidLocalSettings.TOOLBAR_DISMISS);
-        floatingKeyboard = localSettings.bool(AndroidLocalSettings.FLOATING_KEYBOARD);
+        floatingKeyboard = AppFloatingKeyboard.enabled(localSettings, currentEditorPackage);
         floatingKeyboardAutoLandscape = localSettings.bool(AndroidLocalSettings.FLOATING_KEYBOARD_AUTO_LANDSCAPE);
         caretCandidates = localSettings.bool(AndroidLocalSettings.HARDWARE_CARET_CANDIDATES);
         // 拖动进行中不让重读覆盖手指下的位置；松手后的保存会把它写回文件。
@@ -12172,7 +12172,17 @@ public final class MSIMEInputService extends InputMethodService {
     }
 
     private void setFloatingKeyboard(boolean enabled) {
-        saveLocalPanelSetting("浮动键盘", AndroidLocalSettings.FLOATING_KEYBOARD, enabled);
+        if (localSettings.bool(AndroidLocalSettings.FLOATING_KEYBOARD_PER_APP)) {
+            if (floatingKeyboardAutoLandscape) {
+                notice("请先关闭横屏自动浮动键盘");
+                return;
+            }
+            String records = AppFloatingKeyboard.remember(localSettings, currentEditorPackage, enabled);
+            if (records == null) notice("无法识别当前应用");
+            else saveLocalPanelSetting("浮动键盘", AndroidLocalSettings.FLOATING_KEYBOARD_APPS, records);
+        } else {
+            saveLocalPanelSetting("浮动键盘", AndroidLocalSettings.FLOATING_KEYBOARD, enabled);
+        }
     }
 
     /** 浮动键盘此刻是否生效（{@link FloatingKeyboardPolicy#active}）：横屏自动浮动时随方向切换，外接键盘的候选条模式里停在底部。 */
