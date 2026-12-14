@@ -139,6 +139,96 @@ final class BackspaceSwipeGestureTests: XCTestCase {
     XCTAssertFalse(controller.enginePrediction)
   }
 
+  /// 上滑清空后在候选栏显示固定宽度的临时「撤销」按钮，点击后整段写回并立即隐藏。
+  func testClearingDocumentShowsTemporaryUndoButtonAndTappingRestoresText() throws {
+    let previousIncognito = KeyboardPrivacyPreference.incognito
+    defer { KeyboardPrivacyPreference.incognito = previousIncognito }
+    KeyboardPrivacyPreference.incognito = false
+
+    let document = Document(text: "你好世界")
+    try attach(document)
+    let controller = makeController()
+    defer { controller.viewDidDisappear(false) }
+
+    let undoButton = try XCTUnwrap(findView(id: "temporaryUndoButton", in: controller.view) as? UIButton)
+    XCTAssertTrue(undoButton.isHidden)
+
+    controller.clearBackspace()
+    controller.view.layoutIfNeeded()
+    XCTAssertEqual(document.text, "")
+    XCTAssertFalse(undoButton.isHidden)
+    XCTAssertEqual(undoButton.bounds.width, 56, accuracy: 0.5, "候选栏应保留空位占位视图，不把固定宽度按钮拉伸成整行")
+
+    undoButton.sendActions(for: .primaryActionTriggered)
+    XCTAssertEqual(document.text, "你好世界")
+    XCTAssertTrue(undoButton.isHidden)
+  }
+
+  /// 再次删除、切换输入框或收起键盘后，临时「撤销」按钮必须立即隐藏，不带着过期上下文残留。
+  func testTemporaryUndoHidesOnDeleteDocumentChangeAndDisappear() throws {
+    let previousIncognito = KeyboardPrivacyPreference.incognito
+    defer { KeyboardPrivacyPreference.incognito = previousIncognito }
+    KeyboardPrivacyPreference.incognito = false
+
+    let document = Document(text: "第一段")
+    try attach(document)
+    let controller = makeController()
+    defer { controller.viewDidDisappear(false) }
+
+    let undoButton = try XCTUnwrap(findView(id: "temporaryUndoButton", in: controller.view) as? UIButton)
+
+    controller.clearBackspace()
+    XCTAssertFalse(undoButton.isHidden)
+    controller.deleteOwnBackward()
+    XCTAssertTrue(undoButton.isHidden, "后续删除后应立即刷新候选栏隐藏临时按钮")
+
+    document.text = "第二段"
+    controller.clearBackspace()
+    XCTAssertFalse(undoButton.isHidden)
+    document.documentIdentifier = UUID()
+    controller.textDidChange(nil)
+    XCTAssertTrue(undoButton.isHidden, "切换输入框后应立即作废并隐藏临时按钮")
+    XCTAssertNil(controller.lastUndoDeletion)
+
+    document.text = "第三段"
+    controller.clearBackspace()
+    XCTAssertFalse(undoButton.isHidden)
+    controller.viewWillDisappear(false)
+    XCTAssertTrue(undoButton.isHidden, "键盘收起时应立即隐藏临时按钮")
+    XCTAssertNil(controller.lastUndoDeletion)
+  }
+
+  /// Android 工具栏同步来的 `touch_toolbar.undo` 在 iOS 并不渲染固定按钮，不应因此误藏 iOS 的临时撤销入口。
+  func testTemporaryUndoIgnoresAndroidOnlyPinnedUndoFlag() throws {
+    let previousIncognito = KeyboardPrivacyPreference.incognito
+    let previousToolbar = MetasequoiaInputSessionBridge.loadSharedPreferences()?["touch_toolbar"]
+    defer {
+      KeyboardPrivacyPreference.incognito = previousIncognito
+      _ = MetasequoiaInputSessionBridge.updateSharedPreferences { $0["touch_toolbar"] = previousToolbar }
+    }
+    KeyboardPrivacyPreference.incognito = false
+    var toolbar = TouchToolbarPreference()
+    toolbar.undo = true
+    XCTAssertTrue(TouchToolbarPreference.save(toolbar))
+
+    let document = Document(text: "同步设置测试")
+    try attach(document)
+    let controller = makeController()
+    defer { controller.viewDidDisappear(false) }
+
+    let undoButton = try XCTUnwrap(findView(id: "temporaryUndoButton", in: controller.view) as? UIButton)
+    controller.clearBackspace()
+    XCTAssertFalse(undoButton.isHidden)
+  }
+
+  private func findView(id: String, in root: UIView) -> UIView? {
+    if root.accessibilityIdentifier == id { return root }
+    for child in root.subviews {
+      if let found = findView(id: id, in: child) { return found }
+    }
+    return nil
+  }
+
   /// 把键盘的 `textDocumentProxy` 换成 `document`，用例结束时恢复 UIKit 的实现（与 FourteenKeyKeyboardTests 相同的注入方式）。
   private func attach(_ document: Document) throws {
     let selector = #selector(getter: UIInputViewController.textDocumentProxy)

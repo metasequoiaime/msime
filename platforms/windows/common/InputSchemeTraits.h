@@ -75,6 +75,11 @@ constexpr bool IsChinese(int scheme)
            scheme == Stroke;
 }
 
+constexpr bool NumpadCommitsRaw(int scheme)
+{
+    return IsChinese(scheme) && !OpensCandidateList(scheme);
+}
+
 // `script_conversion_applies`: commits are Simplified and the Traditional output switch converts them. Cantonese, Zhuyin and Stroke write their characters as stored, so converting them again would be wrong; the view's own `script_conversion` also turns off in the Unicode and temporary Japanese modes.
 constexpr bool ScriptConversionApplies(int scheme) { return scheme == Quanpin || scheme == Shuangpin || scheme == Wubi; }
 

@@ -6,6 +6,8 @@ public final class VoiceFailurePolicySmoke {
         // 沿用 #9939 的提示文字，豆包流式与整句上传一致。
         check("语音服务未响应，请检查网络与密钥".equals(VoiceFailurePolicy.message(HttpAsrRecognizer.Failure.NETWORK)),
             "网络失败提示");
+        check("语音上传中断，请重试或缩短录音".equals(
+            VoiceFailurePolicy.message(HttpAsrRecognizer.Failure.UPLOAD_INTERRUPTED)), "写入中断提示");
         check("语音服务请求超时，请稍后重试".equals(VoiceFailurePolicy.message(HttpAsrRecognizer.Failure.TIMEOUT)),
             "本机超时提示");
         check("语音服务请求超时，请稍后重试".equals(
@@ -90,7 +92,8 @@ public final class VoiceFailurePolicySmoke {
         // 没有文字时，断网、超时、服务结束会话、服务故障、拒绝请求和空回复的提示各不相同（#9886 的验收）。
         java.util.Set<String> distinct = new java.util.HashSet<>();
         for (HttpAsrRecognizer.Failure failure : new HttpAsrRecognizer.Failure[] {
-                HttpAsrRecognizer.Failure.NETWORK, HttpAsrRecognizer.Failure.TIMEOUT,
+                HttpAsrRecognizer.Failure.NETWORK, HttpAsrRecognizer.Failure.UPLOAD_INTERRUPTED,
+                HttpAsrRecognizer.Failure.TIMEOUT,
                 HttpAsrRecognizer.Failure.ENDED, HttpAsrRecognizer.Failure.BUSY,
                 HttpAsrRecognizer.Failure.SERVICE, HttpAsrRecognizer.Failure.EMPTY}) {
             check(distinct.add(VoiceFailurePolicy.message(failure)), "提示重复：" + failure);

@@ -738,6 +738,10 @@ void FocusedSession::set_field_traits(uint32_t traits) {
   tip_field_traits_ = traits & FanyImeFieldTraits::Reported;
   refresh_field_traits();
 }
+void FocusedSession::set_caps_lock(bool enabled) {
+  check_thread();
+  session_.set_caps_lock(enabled);
+}
 void FocusedSession::publish_typing_effect(uint32_t packed) {
   publish_typing_effect_settings();
   TypingEffectSignal::instance().publish(packed);

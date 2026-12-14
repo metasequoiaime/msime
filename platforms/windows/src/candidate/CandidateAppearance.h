@@ -50,8 +50,7 @@ inline nlohmann::json candidate_appearance(const std::filesystem::path &state,
     if (size >= 8 && size <= 48)
       appearance[name] = static_cast<int>(size);
   }
-  // Windows upstream uses the English face first for all candidate text, then
-  // supplementary faces for missing glyphs, independent of input mode.
+  // 启动预览配置的 candidate_font 是英文字体；主字体从候选字体偏好单独读取。
   const auto family = text("candidate_english_font", "Segoe UI");
   if (printable(family, 128))
     appearance["candidate_font"] = family;

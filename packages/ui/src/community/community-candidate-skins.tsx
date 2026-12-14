@@ -47,7 +47,7 @@ export function CommunityCandidateSkinsPage({
   client: CandidateSkinCommunityClient;
   /** The installed packages: the publish choices, and how an install learns it would replace one. */
   localSkins?: () => Promise<SkinCatalog>;
-  openSkinDirectory?: () => Promise<void>;
+  openSkinDirectory?: () => Promise<void | boolean>;
   readSkinImage?: SkinImageReader;
   /** 回到主题页的本地皮肤标签启用已安装的皮肤，社区页面位于设置表单之外，不直接写偏好。 */
   onOpenSkinPage?: () => void;

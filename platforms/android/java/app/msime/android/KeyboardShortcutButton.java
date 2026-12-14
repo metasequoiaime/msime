@@ -149,6 +149,14 @@ public final class KeyboardShortcutButton extends KeyboardPressButton {
                 glyph.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
                 canvas.drawText(icon == KeyboardShortcutIconPolicy.Icon.SYMBOL ? "符" : "随", 50f, 75f, glyph);
             }
+            case EDIT_ACTION -> {
+                // 四项用和文本编辑面板相同的双字键名，短边缩放后仍留出两侧间距。
+                glyph.setColor(color);
+                glyph.setAlpha(ColorPolicy.enabledAlpha(isEnabled(), 255, 96));
+                glyph.setTextAlign(Paint.Align.CENTER);
+                glyph.setTextSize(55f);
+                canvas.drawText(getText(), 0, getText().length(), 50f, 50f - (glyph.ascent() + glyph.descent()) / 2, glyph);
+            }
             case UNDO, REDO -> {
                 if (icon == KeyboardShortcutIconPolicy.Icon.REDO) {
                     canvas.translate(100f, 0f);
@@ -189,7 +197,7 @@ public final class KeyboardShortcutButton extends KeyboardPressButton {
             case FLOATING -> KeyboardIconPaths.Icon.TOOLBAR_FLOATING;
             // 和功能面板「文本编辑」磁贴同一个图标，用户在两处认得出是同一个面板。
             case TEXT_EDIT -> KeyboardIconPaths.Icon.TEXT_EDIT;
-            case DISMISS, SETTINGS, REPLY, VOICE, GLOBE, BOOKMARK, UNDO, REDO, SYMBOL, RANDOM_DIGITS ->
+            case DISMISS, SETTINGS, REPLY, VOICE, GLOBE, BOOKMARK, UNDO, REDO, SYMBOL, RANDOM_DIGITS, EDIT_ACTION ->
                 KeyboardIconPaths.Icon.TOOLBAR_DISMISS;
         };
         float iconDp = icon == KeyboardShortcutIconPolicy.Icon.DISMISS

@@ -91,6 +91,8 @@ public final class AndroidLocalSettings {
     public static final String SWAP_LANGUAGE_NUMBER_KEYS = "platform.android.swap_language_number_keys";
     /** 英文是否按编辑器标记自动大写，默认关闭，只在本机保存；手动 Shift 不受影响。 */
     public static final String AUTO_CAPITALIZATION = "platform.android.auto_capitalization";
+    /** 中文 26 键字母键帽大小写（{@link LetterKeyFacePolicy}）：`upper` 大写、`lower` 小写、`shift` 跟随 Shift，默认大写，只在本机保存；不改变实际输入。 */
+    public static final String CHINESE_KEY_CASE = "platform.android.chinese_key_case";
     /** 剪贴板面板一行排几条（{@link ClipboardLayoutPolicy}）：`one` 单列、`two` 双列，默认单列。同步字段表里没有这个键，只在本机。 */
     public static final String CLIPBOARD_COLUMNS = "platform.android.clipboard_columns";
     /** 剪贴板详情底部「插入」「返回」操作行的水平对齐，默认左对齐，只在本机。 */
@@ -146,6 +148,10 @@ public final class AndroidLocalSettings {
     public static final String TOOLBAR_RANDOM_DIGITS = "platform.android.toolbar_random_digits";
     /** 工具栏上的「文本编辑」按钮（#6351），点按开关文本编辑面板，默认不显示；同步字段表里没有这个键，先只在本机。 */
     public static final String TOOLBAR_TEXT_EDIT = "platform.android.toolbar_text_edit";
+    public static final String TOOLBAR_SELECT_ALL = "platform.android.toolbar_select_all";
+    public static final String TOOLBAR_CUT = "platform.android.toolbar_cut";
+    public static final String TOOLBAR_COPY = "platform.android.toolbar_copy";
+    public static final String TOOLBAR_PASTE = "platform.android.toolbar_paste";
     /** 工具栏排序里的「收起键盘」按钮，默认关闭；默认右侧常驻位仍保留它。 */
     public static final String TOOLBAR_DISMISS = "platform.android.toolbar_dismiss";
     /** 手势导航下垫在键区下面的底栏（{@link KeyboardBottomBarPolicy}），默认开。是否出现还取决于导航栏的高度，换一台设备时意义不同，同步字段表里也没有这个键，只在本机。 */
@@ -275,6 +281,8 @@ public final class AndroidLocalSettings {
         bool(LANGUAGE_KEY_CYCLE, false, false);
         bool(SWAP_LANGUAGE_NUMBER_KEYS, false, false);
         bool(AUTO_CAPITALIZATION, false, false);
+        choice(CHINESE_KEY_CASE, LetterKeyFacePolicy.UPPER, false,
+            LetterKeyFacePolicy.UPPER, LetterKeyFacePolicy.LOWER, LetterKeyFacePolicy.FOLLOW_SHIFT);
         choice(CLIPBOARD_COLUMNS, ClipboardLayoutPolicy.ONE_COLUMN, false,
             ClipboardLayoutPolicy.ONE_COLUMN, ClipboardLayoutPolicy.TWO_COLUMNS);
         choice(CLIPBOARD_DETAIL_ACTION_ALIGNMENT, ClipboardDetailActionPolicy.LEFT, false,
@@ -309,6 +317,10 @@ public final class AndroidLocalSettings {
         bool(HARDWARE_CARET_CANDIDATES, false, false);
         bool(TOOLBAR_FLOATING, false, false);
         bool(TOOLBAR_TEXT_EDIT, false, false);
+        bool(TOOLBAR_SELECT_ALL, false, false);
+        bool(TOOLBAR_CUT, false, false);
+        bool(TOOLBAR_COPY, false, false);
+        bool(TOOLBAR_PASTE, false, false);
         bool(TOOLBAR_RANDOM_DIGITS, false, false);
         text(TOOLBAR_ORDER, ToolbarOrderPolicy.format(ToolbarOrderPolicy.DEFAULT_ORDER), false,
             ToolbarOrderPolicy::normalize);

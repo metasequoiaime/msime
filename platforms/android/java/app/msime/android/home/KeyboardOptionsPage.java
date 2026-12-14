@@ -1,6 +1,7 @@
 package app.msime.android.home;
 
 import app.msime.android.ClipboardExport;
+import app.msime.android.LetterKeyFacePolicy;
 import app.msime.android.ClipboardHistoryPolicy;
 import app.msime.android.CandidatePageLabelPolicy;
 import app.msime.android.CandidateScalePolicy;
@@ -156,6 +157,9 @@ public class KeyboardOptionsPage extends ReloadingDetailPage {
         if (TouchKeyStyle.Groups.offeredBy(edition).any())
             layout.nav("按键布局", null, null,
                 () -> SettingsNavigator.open(requireContext(), PageId.KEY_LAYOUT_STYLES, null)).help("各类键盘的底行样式、键位和顶部数字行");
+        String keyCase = settings.choice(AndroidLocalSettings.CHINESE_KEY_CASE);
+        layout.nav("键帽大小写", null, keyCaseLabel(keyCase),
+            () -> pickKeyCase(keyCase)).help("仅改变中文 26 键的字母外观，不改变实际输入");
         String spellingPosition = CandidatePreeditStylePolicy.normalize(
             InputViewValuePolicy.textOr(preferences, "touch_spelling_position", null));
         layout.nav("拼音显示位置", null,
@@ -207,7 +211,7 @@ public class KeyboardOptionsPage extends ReloadingDetailPage {
         if (showLargeScreenOptions) {
             layout.toggle("分离式键盘", null,
                 settings.bool(AndroidLocalSettings.SPLIT_KEYBOARD),
-                checked -> saveLocalSetting(AndroidLocalSettings.SPLIT_KEYBOARD, checked)).help("默认仅在大屏横屏时生效：26 键和韩文键盘分成左右两半，方便双手握持时用拇指输入；右半边也有 G 和 V");
+                checked -> saveLocalSetting(AndroidLocalSettings.SPLIT_KEYBOARD, checked)).help("默认仅在大屏横屏时生效。26 键和韩文键盘分成两半，右侧也有 G 和 V；中文九键左侧显示数字键盘，右侧保留完整九键");
             layout.toggle("竖屏也分离", null,
                 preferences.optBoolean(SplitKeyboardPolicy.PORTRAIT_PREFERENCE, false),
                 checked -> savePreference(SplitKeyboardPolicy.PORTRAIT_PREFERENCE, checked)).help("平板或折叠屏内屏竖放时也分离；回到窄外屏后自动使用完整键盘")
@@ -220,6 +224,7 @@ public class KeyboardOptionsPage extends ReloadingDetailPage {
             layout.slider("分离中间空隙", SplitKeyboardPolicy.MIN_GAP_PERCENT, SplitKeyboardPolicy.MAX_GAP_PERCENT,
                 SplitKeyboardPolicy.GAP_PERCENT_STEP, settings.integer(AndroidLocalSettings.SPLIT_KEYBOARD_GAP),
                 value -> value + "%", value -> saveLocalSetting(AndroidLocalSettings.SPLIT_KEYBOARD_GAP, value))
+                .help("超过 40% 时，窄窗口会自动缩小空隙，避免按键过窄；窗口变宽后恢复所选比例")
                 .setEnabled(splitEnabled);
             // #10203：大屏单手模式空出来的一侧放数字键盘。写共享偏好（随账号同步），三端标题和说明逐字相同；不认识的取值（以后的文本编辑面板）按关显示。
             boolean sidePad = OneHandSidePadPolicy.parse(JsonPolicy.strictString(
@@ -624,6 +629,25 @@ public class KeyboardOptionsPage extends ReloadingDetailPage {
             case "eighteen_key" -> "18 键";
             default -> "26 键";
         };
+    }
+
+    private static String keyCaseLabel(String value) {
+        return switch (value) {
+            case LetterKeyFacePolicy.LOWER -> "小写";
+            case LetterKeyFacePolicy.FOLLOW_SHIFT -> "跟随 Shift";
+            default -> "大写";
+        };
+    }
+
+    private void pickKeyCase(String selected) {
+        OptionSheet sheet = new OptionSheet(requireContext(), "键帽大小写", null);
+        for (String value : new String[] {LetterKeyFacePolicy.UPPER, LetterKeyFacePolicy.LOWER,
+                LetterKeyFacePolicy.FOLLOW_SHIFT}) {
+            sheet.option(keyCaseLabel(value), value.equals(selected),
+                () -> KeyboardSheets.saveLocal(this, AndroidLocalSettings.CHINESE_KEY_CASE, value,
+                    this::reload, this::reload));
+        }
+        sheet.show();
     }
 
     private static String spellingPositionLabel(String value) {
