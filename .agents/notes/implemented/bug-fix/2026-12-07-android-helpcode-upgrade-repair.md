@@ -8,7 +8,7 @@ Android `Bootstrap.installHelpcodes` 只按 APK `lastUpdateTime` 和 `.package` 
 
 ## Decision
 
-复用 `.package` 快速路径前，读取 APK `assets/helpcodes` 的直接子项，并要求每项在目标目录中都是 `NOFOLLOW_LINKS` 下的普通单链接文件。缺失、目录、符号链接、硬链接或非法资源名都会放弃快速路径，沿用现有逐文件原子解包。完整资源集合、缺文件和符号链接分别由 `BootstrapMarkerSmoke` 覆盖。
+复用 `.package` 快速路径前，先确认目标 `helpcodes` 目录本身是 `NOFOLLOW_LINKS` 下的真实目录，再读取 APK `assets/helpcodes` 的直接子项，并要求每项在目标目录中都是 `NOFOLLOW_LINKS` 下的普通单链接文件。缺失、目录、符号链接、硬链接、符号链接目标目录或非法资源名都会放弃快速路径，沿用现有逐文件原子解包（若存在同名真实目录则先移除，避免原子改名因 `EISDIR` 中断；符号链接仍由 `copyAsset` 原子替换且不跟随）。完整资源集合、目标目录符号链接、缺文件、符号链接、硬链接、同名目录与非法文件名分别由 `BootstrapMarkerSmoke` 覆盖。
 
 ## Alternatives considered
 

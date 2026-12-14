@@ -161,8 +161,11 @@ public final class Bootstrap {
             ensureSafeDirectory(destination.toPath());
             for (String name : names == null ? new String[0] : names) {
                 requireAssetName(name);
+                java.nio.file.Path target = new File(destination, name).toPath();
+                // 同名真实目录会阻塞原子改名（EISDIR），先删掉空或残留目录；符号链接不进此分支，由 copyAsset 原子替换且不跟随。
+                if (Files.isDirectory(target, LinkOption.NOFOLLOW_LINKS)) deleteTree(target.toFile());
                 try (InputStream input = context.getAssets().open("helpcodes/" + name)) {
-                    copyAsset(input, new File(destination, name).toPath());
+                    copyAsset(input, target);
                 }
             }
             writeAtomically(marker.toPath(), stamp.getBytes(StandardCharsets.UTF_8));
@@ -172,9 +175,11 @@ public final class Bootstrap {
         }
     }
 
-    /** 版本标记可复用的前提是 APK 中的每个辅助码资源仍是安全的普通文件。 */
+    /** 版本标记可复用的前提是目标目录本身是真实目录，且 APK 中的每个辅助码资源仍是安全的普通单链接文件。 */
     static boolean completeAssetSet(File destination, String[] names) {
-        if (destination == null || names == null || names.length == 0) return false;
+        if (destination == null
+                || !Files.isDirectory(destination.toPath(), LinkOption.NOFOLLOW_LINKS)
+                || names == null || names.length == 0) return false;
         for (String name : names) {
             try {
                 requireAssetName(name);
