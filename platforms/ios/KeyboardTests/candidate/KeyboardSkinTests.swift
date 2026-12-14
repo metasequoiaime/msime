@@ -1,5 +1,7 @@
 import XCTest
 import UIKit
+import ImageIO
+import UniformTypeIdentifiers
 
 final class KeyboardSkinTests: XCTestCase {
   // Claims every scheme so an assignment to InputSchemePreference.scheme is not downgraded to
@@ -690,6 +692,33 @@ final class KeyboardSkinTests: XCTestCase {
   }
 
   @MainActor
+  func testSkinPreviewDecodesOnlyEnoughPixelsToFillItsCanvas() throws {
+    let format = UIGraphicsImageRendererFormat()
+    format.scale = 1
+    let size = CGSize(width: 2048, height: 1024)
+    let image = UIGraphicsImageRenderer(size: size, format: format).image {
+      UIColor.blue.setFill()
+      $0.fill(CGRect(origin: .zero, size: size))
+    }
+    let original = try XCTUnwrap(image.cgImage)
+    let target = CGSize(width: 240, height: 180)
+    for orientation in [1, 6] {
+      let data = NSMutableData()
+      let destination = try XCTUnwrap(CGImageDestinationCreateWithData(
+        data, UTType.jpeg.identifier as CFString, 1, nil))
+      CGImageDestinationAddImage(destination, original, [kCGImagePropertyOrientation: orientation] as CFDictionary)
+      XCTAssertTrue(CGImageDestinationFinalize(destination))
+      let preview = try XCTUnwrap(SkinPhotoData.image(from: data as Data, filling: target)?.cgImage)
+      XCTAssertEqual(preview.width, orientation == 1 ? 360 : 240)
+      XCTAssertEqual(preview.height, orientation == 1 ? 180 : 480)
+      let full = try XCTUnwrap(SkinPhotoData.image(from: data as Data)?.cgImage)
+      XCTAssertEqual(max(full.width, full.height), 1536)
+      let large = try XCTUnwrap(SkinPhotoData.image(from: data as Data, filling: size)?.cgImage)
+      XCTAssertEqual(max(large.width, large.height), 1536)
+    }
+  }
+
+  @MainActor
   func testPhotoImportBoundsAndSavedKeyboardSelection() throws {
     let library = CustomSkinLibrary.designs
     defer { CustomSkinLibrary.save(library) }
@@ -730,6 +759,37 @@ final class KeyboardSkinTests: XCTestCase {
     try Data(repeating: 0x5A, count: SkinPhotoData.maximumSourceBytes + 1).write(to: file)
 
     XCTAssertNil(SkinPhotoData.sourceData(at: file))
+  }
+
+  func testShortSkinPickerShowsWholePreviewsAndOpensAtTheSelectedCard() throws {
+    let ids = GlobalThemeCatalog.ids(offeredIn: false)
+    let selected = GlobalThemeCatalog.customId
+    let selectedIndex = try XCTUnwrap(ids.firstIndex(of: selected))
+    XCTAssertGreaterThanOrEqual(selectedIndex, 4)
+    let picker = KeyboardSkinPickerView(selected: selected, document: [:], dark: false, showsHeader: false,
+                                        onSelect: { _ in }, onSelectDesign: { _ in }, onClose: {})
+    func descendants(_ view: UIView) -> [UIView] { [view] + view.subviews.flatMap { descendants($0) } }
+    let grid = try XCTUnwrap(descendants(picker).compactMap { $0 as? KeyboardPagedGridView }.first)
+    let card = try XCTUnwrap(grid.tiles.first { $0.accessibilityIdentifier == "skinCard-\(selected)" })
+    let preview = try XCTUnwrap(card.subviews.compactMap { $0 as? KeyboardSkinMiniature }.first)
+    let label = try XCTUnwrap(card.subviews.compactMap { $0 as? UILabel }.first)
+
+    picker.frame = CGRect(x: 0, y: 0, width: 694, height: 168)
+    picker.layoutIfNeeded()
+    XCTAssertEqual(grid.tilesPerPage, 4)
+    XCTAssertEqual(picker.currentPage, selectedIndex / 4)
+    XCTAssertTrue(picker.bounds.contains(card.convert(card.bounds, to: picker)))
+    XCTAssertEqual(card.bounds.height, KeyboardSkinPickerView.rowHeight, accuracy: 0.5)
+    XCTAssertGreaterThan(preview.bounds.height, 0)
+    XCTAssertEqual(preview.bounds.height, preview.bounds.width * 292 / 390, accuracy: 0.5)
+    XCTAssertTrue(card.bounds.contains(label.frame))
+
+    grid.scrollToPage(0, animated: false)
+    XCTAssertFalse(picker.bounds.intersects(card.convert(card.bounds, to: picker)))
+    picker.frame.size.height = 224
+    picker.layoutIfNeeded()
+    XCTAssertEqual(grid.tilesPerPage, 8)
+    XCTAssertTrue(picker.bounds.contains(card.convert(card.bounds, to: picker)))
   }
 
   private func luminance(_ color: UIColor, style: UIUserInterfaceStyle) -> Double {
