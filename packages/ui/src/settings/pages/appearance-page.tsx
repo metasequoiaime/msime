@@ -1,3 +1,4 @@
+import { useSettingsText } from "../settings-language";
 import { useLayoutEffect, useState } from "react";
 import { candidateTabs } from "../candidate-tabs";
 import { useSettingsTabs } from "../use-settings-tabs";
@@ -34,6 +35,7 @@ import { createSettingsDraftActions } from "../settings-draft-actions";
 
 /** 候选窗口按功能分区，共用预览；手机保留直列和折叠区。 */
 export function AppearanceSettingsPage() {
+  const text = useSettingsText();
   // 用户点了「自定义…」但字体还停在某个预设上时，靠它把字体框亮出来；选回预设就收起。
   const [customFont, setCustomFont] = useState(false);
   const {
@@ -61,7 +63,22 @@ export function AppearanceSettingsPage() {
     mobileKeyboardFeedback,
     saveMobileKeyboardFeedback,
   } = useSettingsForm();
-  const tabs = useSettingsTabs(candidateTabs, "候选窗口设置", !mobilePlatform);
+  const tabs = useSettingsTabs(
+    candidateTabs.map((tab) => ({
+      ...tab,
+      title: text(
+        tab.title,
+        {
+          layout: "Layout",
+          font: "Fonts & Size",
+          style: "Window Style",
+          preedit: "Composition Preview",
+        }[tab.id],
+      ),
+    })),
+    text("候选窗口设置", "Candidate Window Settings"),
+    !mobilePlatform,
+  );
   useLayoutEffect(() => {
     if (page === "appearance" && !mobilePlatform && settingsContentRef.current) {
       settingsContentRef.current.scrollTop = 0;
@@ -75,7 +92,9 @@ export function AppearanceSettingsPage() {
   const showPageNumber = host?.candidate_page_number === true;
   const showAppLogo = host?.app_logo === true;
   const showExpandCandidates = host?.expand_candidates === true;
-  const surfaceName = mobilePlatform ? "候选栏" : "候选窗口";
+  const surfaceName = mobilePlatform
+    ? text("候选栏", "Candidate Bar")
+    : text("候选窗口", "Candidate Window");
   const shuangpinPreeditHere = Boolean(client.touchKeyboardSchemes) && showShuangpinPreedit;
   if (harmonyPlatform && mobilePlatform) {
     return (
@@ -323,7 +342,11 @@ export function AppearanceSettingsPage() {
     </>
   );
   return (
-    <SettingsPageFieldset disabled={busy} hidden={page !== "appearance"} ariaLabel="候选窗口">
+    <SettingsPageFieldset
+      disabled={busy}
+      hidden={page !== "appearance"}
+      ariaLabel={text("候选窗口", "Candidate Window")}
+    >
       {/* 桌面页首的插画引导已经说明本页管什么、皮肤在哪里改，这里不再重复一段。 */}
       {tabs.tabList}
       {/* Linux 上由桌面环境接管候选面板时，限制说明紧跟在预览下面。 */}
@@ -348,7 +371,7 @@ export function AppearanceSettingsPage() {
         )}
       </GroupList>
       {mobilePlatform ? (
-        <GroupList title="布局与字体">
+        <GroupList title={text("布局与字体", "Layout & Fonts")}>
           {layoutControls}
           {fontControls}
           <MoreOptions>
@@ -364,23 +387,26 @@ export function AppearanceSettingsPage() {
         <>
           {tabs.panel(
             "layout",
-            <GroupList title="布局">
+            <GroupList title={text("布局", "Layout")}>
               {layoutControls}
               {extraLayoutControls}
             </GroupList>,
           )}
           {tabs.panel(
             "font",
-            <GroupList title="字体与大小">
+            <GroupList title={text("字体与大小", "Fonts & Size")}>
               {fontControls}
               {englishFontControls}
               {scaleControl}
             </GroupList>,
           )}
-          {tabs.panel("style", <GroupList title="窗口样式">{windowStyleControls}</GroupList>)}
+          {tabs.panel(
+            "style",
+            <GroupList title={text("窗口样式", "Window Style")}>{windowStyleControls}</GroupList>,
+          )}
           {tabs.panel(
             "preedit",
-            <GroupList title="预编辑">
+            <GroupList title={text("预编辑", "Composition Preview")}>
               {preeditFontControls}
               {preeditControls}
             </GroupList>,
@@ -395,6 +421,7 @@ export function AppearanceSettingsPage() {
  * HarmonyOS 手机的「候选栏」页，按设计布局：没有预览（键盘本身就是预览），没有通往主题页的链接；「候选栏」组以「候选字号」滑块开头，手机和平板的键盘按 `candidate_scale_percent` 缩放候选栏时紧跟着「候选栏大小」。外接键盘的翻页键不在这里，在「外接键盘快捷键」页：它们只对接了实体键盘的人有用，放在候选栏页像是把电脑的设置搬上了手机。字体、预设、预编辑字号和预编辑这几行仍可在「更多选项」里找到。不提供每页候选数这一行：手机候选栏按宽度翻页，从不读取 `candidate_page_size`。
  */
 function HarmonyPhoneCandidateGroups() {
+  const text = useSettingsText();
   const {
     client,
     host,
@@ -427,7 +454,7 @@ function HarmonyPhoneCandidateGroups() {
           <CandidatePanelLimitSection limit={host.candidate_panel_limit} />
         </GroupList>
       )}
-      <GroupList title="候选栏">
+      <GroupList title={text("候选栏", "Candidate Bar")}>
         {showCandidateFontControls ? (
           <CandidateFontSizeSliderRow
             preferences={draft}
@@ -471,7 +498,7 @@ function HarmonyPhoneCandidateGroups() {
         )}
         {/* #10740 维护者特许（迁移期 packages/ui 不加新设置的例外）。手机和平板的触屏候选条照旧画键盘皮肤的颜色，自定义主题的其余取色器不作用于它，只有这一项照画（`GlobalTheme.touchSelectedText`），所以主题页在这里不给取色器，这一行放在候选栏页，与 Android 键盘页那一行对应。选了颜色会切到自定义主题（`updateCandidateColor`）。 */}
         <CandidateColorRow
-          title="候选选中文字色"
+          title={text("候选选中文字色", "Selected candidate text color")}
           slot="selected_text"
           value={
             // 只有选着自定义主题时这一项才作用（共享 `resolve_theme` 在其余主题下不给 `touch_selected_text`），否则按跟随主题显示，存着的值留在文档里。
@@ -481,8 +508,11 @@ function HarmonyPhoneCandidateGroups() {
           }
           fallback={keyboardPreviewTheme === "dark" ? "#8ab4f8" : "#1a73e8"}
           onChange={onCandidateColorChange}
-          resetLabel="候选选中文字色跟随主题"
-          description="首选候选文字的颜色，选了颜色会切到自定义主题；跟随主题时候选栏照旧用键盘皮肤的颜色"
+          resetLabel={text("候选选中文字色跟随主题", "Use theme’s selected text color")}
+          description={text(
+            "首选候选文字的颜色，选了颜色会切到自定义主题；跟随主题时候选栏照旧用键盘皮肤的颜色",
+            "Choose a color for the selected candidate. Setting a color switches to the custom theme. Follow the theme to use the keyboard skin’s color.",
+          )}
         />
         <MoreOptions>
           {showCandidateFontControls && (

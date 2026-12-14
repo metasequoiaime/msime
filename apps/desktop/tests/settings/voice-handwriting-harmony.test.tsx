@@ -3,7 +3,12 @@ import { testHost } from "../support/host";
 import { saveSettingsNow, settingsFormReady } from "../support/settings-form";
 import { afterEach, expect, test, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { SettingsPage, type MobileKeyboardFeedback, type Snapshot } from "@msime/ui";
+import {
+  SettingsPage,
+  type MobileKeyboardFeedback,
+  type SettingsLanguage,
+  type Snapshot,
+} from "@msime/ui";
 import { doubaoServiceStatus } from "../../../../packages/ui/src/settings/voice-settings-content";
 
 afterEach(() => {
@@ -45,6 +50,7 @@ function renderSettings({
   devices = false,
   voiceHotkeys,
   aiGeneration,
+  language,
 }: {
   page: string;
   preferences?: Record<string, unknown>;
@@ -56,6 +62,7 @@ function renderSettings({
   devices?: boolean;
   /** 宿主报的 `ai_generation`；缺省按鸿蒙现在的值（关），语音页没有 AI 润色。 */
   aiGeneration?: boolean;
+  language?: SettingsLanguage;
 }) {
   const save = vi.fn().mockImplementation(async (_revision: number, next: unknown) => ({
     ...snapshot(),
@@ -66,6 +73,7 @@ function renderSettings({
   render(
     <SettingsPage
       initialPage={page}
+      language={language}
       client={{
         load: vi.fn().mockResolvedValue(snapshot(preferences)),
         save,
@@ -789,4 +797,27 @@ test("the 2-in-1 keyboard page offers no Wubi 14-key layout", async () => {
   const page = screen.getByRole("group", { name: "键盘与手写" });
   expect(within(page).queryByText("五笔键盘")).toBeNull();
   expect(within(page).queryByText("QW")).toBeNull();
+});
+
+test("鸿蒙英文语音菜单保存识别语种值", async () => {
+  const { save } = renderSettings({
+    page: "voice",
+    language: "en",
+    preferences: { voice_input: { enabled: true, language: "zh-cn", asr_provider: "doubao" } },
+  });
+  await settingsFormReady();
+  expect(screen.getByRole("heading", { name: "Voice Input" })).toBeTruthy();
+  const sheet = openSheet("Recognition language");
+  expect(within(sheet).getByRole("button", { name: "Mandarin" }).getAttribute("aria-current")).toBe(
+    "true",
+  );
+  fireEvent.click(within(sheet).getByRole("button", { name: "Cantonese" }));
+  await waitFor(() =>
+    expect(save).toHaveBeenCalledWith(
+      3,
+      expect.objectContaining({
+        voice_input: expect.objectContaining({ language: "yue", asr_provider: "doubao" }),
+      }),
+    ),
+  );
 });

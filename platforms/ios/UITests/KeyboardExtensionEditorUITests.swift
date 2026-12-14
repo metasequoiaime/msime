@@ -48,6 +48,58 @@ final class KeyboardExtensionEditorUITests: XCTestCase {
     XCTAssertEqual(deleteKey.frame.minY - toolbarButton.frame.minY, originalGap, accuracy: 1)
   }
 
+  /// 在独立编辑器里回放横屏皮肤翻页，保留系统加载的键盘扩展界面。
+  func testLandscapeSkinPickerShowsOneRowAndReopensOnSelection() throws {
+    let app = XCUIApplication()
+    app.launch()
+    app.terminate()
+    addKeyboardInSettingsIfNeeded()
+    let editor = XCUIApplication(bundleIdentifier: "app.msime.ios.keyboard-test-host")
+    editor.launchArguments = ["--system-keyboard-editor"]
+    addTeardownBlock { @MainActor in
+      XCUIDevice.shared.orientation = .portrait
+      editor.terminate()
+    }
+    XCUIDevice.shared.orientation = .landscapeLeft
+    editor.launch()
+    let field = editor.textFields["systemKeyboardEditor"]
+    XCTAssertTrue(field.waitForExistence(timeout: 15))
+    _ = try activeSystemKeyboard(in: editor, field: field)
+    XCTAssertGreaterThan(editor.frame.width, editor.frame.height)
+    let shortcut = editor.buttons["skinShortcut"]
+    XCTAssertTrue(shortcut.waitForExistence(timeout: 5))
+    shortcut.tap()
+    let panel = editor.descendants(matching: .any)["keyboardSkinPicker"].firstMatch
+    XCTAssertTrue(panel.waitForExistence(timeout: 5))
+    let first = editor.buttons["skinCard-system"]
+    let custom = editor.buttons["skinCard-custom"]
+    keepScreenshot("横屏皮肤选择器-第一页", in: editor)
+    XCTAssertTrue(first.isHittable)
+    XCTAssertFalse(custom.isHittable, "第五张皮肤属于下一页")
+
+    let right = panel.coordinate(withNormalizedOffset: CGVector(dx: 0.88, dy: 0.28))
+    let left = panel.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.28))
+    func waitUntilHittable(_ card: XCUIElement) {
+      let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: card)
+      XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: 5), .completed)
+    }
+    right.press(forDuration: 0.05, thenDragTo: left)
+    waitUntilHittable(custom)
+    left.press(forDuration: 0.05, thenDragTo: right)
+    waitUntilHittable(first)
+    right.press(forDuration: 0.05, thenDragTo: left)
+    waitUntilHittable(custom)
+    custom.tap()
+    XCTAssertTrue(panel.waitForNonExistence(timeout: 5))
+
+    shortcut.tap()
+    waitUntilHittable(custom)
+    keepScreenshot("横屏皮肤选择器-再次打开", in: editor)
+    left.press(forDuration: 0.05, thenDragTo: right)
+    waitUntilHittable(first)
+    first.tap()
+  }
+
   /// 在系统扩展与独立编辑器之间核对粤语逐段选词，不能只检查引擎返回的提交字段。
   func testCantoneseShuangpinPartialSelectionKeepsCommittedPrefixInSystemEditor() throws {
     let app = XCUIApplication()
