@@ -17,6 +17,7 @@ export function settingsPlatformPresentation({
   ios,
   mobile,
   windows,
+  host,
   clientHostedPlatform,
 }: SettingsPlatformPresentationOptions) {
   const { releasesPageUrl, licenseUrl, issuesUrl, privacyUrl } = platformResourceUrls({
@@ -30,6 +31,6 @@ export function settingsPlatformPresentation({
     licenseUrl,
     issuesUrl,
     privacyUrl,
-    ...platformCopy({ android, linux, macos, harmony, ios, mobile }),
+    ...platformCopy({ android, linux, macos, harmony, ios, mobile, host }),
   } as const;
 }

@@ -1,3 +1,4 @@
+import { useSettingsText } from "../settings/settings-language";
 import { ScreenKeyboardPreview } from "./screen-keyboard-preview";
 import { globalThemeTitle, keyboardThemeId, themeEntry } from "../theme/global-theme";
 import { useCandidatePreviewTheme } from "../candidate/candidate-preview-theme";
@@ -126,6 +127,7 @@ function TouchHomePage({
   onOpenChat?: () => void;
   rootPages?: readonly RootPage[];
 }) {
+  const text = useSettingsText();
   const { query, setQuery, groups, needle, matches, searchKeyDown } = useHomeSearch(
     preferences,
     rootPages,
@@ -134,14 +136,14 @@ function TouchHomePage({
     openHomeKeyboard(actions?.openKeyboard, onOpenChat ?? (() => onOpenPage("try-keyboard")));
 
   return (
-    <section className="flex flex-col gap-5" aria-label="首页">
+    <section className="flex flex-col gap-5" aria-label={text("首页", "Home")}>
       <label className={searchPill}>
         <SearchGlyph size={16} className="shrink-0" />
         <input
           type="search"
           className={searchField}
-          placeholder="搜索"
-          aria-label="搜索设置"
+          placeholder={text("搜索", "Search")}
+          aria-label={text("搜索设置", "Search settings")}
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           onKeyDown={searchKeyDown}
@@ -156,7 +158,7 @@ function TouchHomePage({
           </NavGroup>
         ) : (
           <p className="m-0 px-1 text-[14px] [color:var(--p-sub)]" role="status">
-            没有匹配的设置
+            {text("没有匹配的设置", "No matching settings")}
           </p>
         )
       ) : (

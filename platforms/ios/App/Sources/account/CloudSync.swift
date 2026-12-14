@@ -25,8 +25,10 @@ final class CloudSync: ObservableObject {
   private let state: CloudSyncState
   private let rust: @Sendable () throws -> BackendRustAccount
   private var running = false
-  /// 用户在另一轮还在跑时做出的选择，那一轮结束后马上执行，不丢掉。
-  private var pendingChoice: String?
+  /// 前台检查可以合并，用户主动开启同步或确认首次选择则要在当前轮结束后马上执行。
+  private var pending: (trigger: String, choice: String?)?
+  /// 开关写入和退出登录成功后，旧的异步查询不能再覆盖新状态。
+  private var revision = UUID()
 
   init(state: CloudSyncState = .shared,
        rust: @escaping @Sendable () throws -> BackendRustAccount = { try BackendRustAccount.current() }) {
@@ -45,19 +47,31 @@ final class CloudSync: ObservableObject {
 
   /// 与当前登录对齐后重新读状态。换了账号或已经退出时，Rust 在这一步关掉开关、清空进度。读不出会话时不对齐。
   func refresh() async {
-    guard let status = try? await call(["operation": "status"]) else { return }
+    let revision = revision
+    guard let status = try? await call(["operation": "status"]), revision == self.revision else { return }
     if let decoded = try? CloudSyncStatus(status) { self.status = decoded }
   }
 
   /// 打开或关闭同步。打开时 Rust 把全部分类标成待上传，没有登录的账号时是 `cloud_sync_signed_out`；打开以后马上比对一次。
   func setEnabled(_ enabled: Bool) async throws {
-    status = try CloudSyncStatus(try await call(["operation": "set_enabled", "enabled": enabled]))
+    let updated = try CloudSyncStatus(try await call(["operation": "set_enabled", "enabled": enabled]))
+    applySwitchChange(updated)
     if enabled { runNow() }
   }
 
   /// 退出登录、注销或清除失效登录之前调用：Rust 清空进度、代次加一，进行中的那一轮因此提交不了。要在本机会话清掉之前调，否则请求带的会话来源已经看不到这个账号。
   func signOut() async {
-    if let value = try? await call(["operation": "sign_out"]), let decoded = try? CloudSyncStatus(value) { status = decoded }
+    if let value = try? await call(["operation": "sign_out"]), let decoded = try? CloudSyncStatus(value) {
+      applySwitchChange(decoded)
+    }
+  }
+
+  private func applySwitchChange(_ updated: CloudSyncStatus) {
+    revision = UUID()
+    pending = nil
+    asksFirstRun = false
+    cloudCleared = false
+    status = updated
   }
 
   /// 发一个带会话来源的 action。`preferences_directory` 是共享偏好和常用语所在的目录。
@@ -72,20 +86,20 @@ final class CloudSync: ObservableObject {
 
   private func request(trigger: String, choice: String?) {
     guard !running else {
-      if let choice { pendingChoice = choice }
+      if choice != nil || trigger == "enable" { pending = (trigger, choice) }
       return
     }
     running = true
+    let revision = revision
     Task {
-      let outcome = await perform(trigger: trigger, choice: choice)
+      let outcome = revision == self.revision ? await perform(trigger: trigger, choice: choice) : .finished
       running = false
-      if let next = pendingChoice {
-        // 用户已经选过了，不再弹出选择。
-        pendingChoice = nil
-        request(trigger: "choice", choice: next)
+      if let next = pending {
+        pending = nil
+        request(trigger: next.trigger, choice: next.choice)
         return
       }
-      if case .needsChoice(let cleared) = outcome {
+      if revision == self.revision, case .needsChoice(let cleared) = outcome {
         cloudCleared = cleared
         asksFirstRun = true
       }
@@ -96,6 +110,7 @@ final class CloudSync: ObservableObject {
 
   /// 跑一轮：`run` 回答 `pending_commit` 时先把键盘设置写进 App Group，再提交；提交失败时把 App Group 恢复成旧值，这一轮作废，下一轮按三方合并重来。
   func perform(trigger: String, choice: String?) async -> Outcome {
+    let revision = revision
     do {
       var action: [String: Any] = [
         "operation": "run", "trigger": trigger,
@@ -105,7 +120,8 @@ final class CloudSync: ObservableObject {
                         "settings_locked": (try? KeyboardSkinTrialStore())?.hasPendingTrial == true],
       ]
       if let choice { action["choice"] = choice }
-      guard let result = try await call(action) as? [String: Any], let outcome = result["outcome"] as? String else {
+      guard let result = try await call(action) as? [String: Any], revision == self.revision,
+            let outcome = result["outcome"] as? String else {
         return .finished
       }
       if let status = try? CloudSyncStatus(result["status"]) { self.status = status }
@@ -118,7 +134,7 @@ final class CloudSync: ObservableObject {
       }
     } catch {
       // 失败静默，下次回到前台再试；状态行照 Rust 记下的读一次。
-      await refreshPeek()
+      if revision == self.revision { await refreshPeek() }
     }
     return .finished
   }
@@ -132,7 +148,9 @@ final class CloudSync: ObservableObject {
       results["saved_native"] = written.saved
     }
     do {
-      status = try CloudSyncStatus(try await call(["operation": "commit", "run_id": runID, "host_results": results]))
+      let revision = revision
+      let updated = try CloudSyncStatus(try await call(["operation": "commit", "run_id": runID, "host_results": results]))
+      if revision == self.revision { status = updated }
       IOSCloudSettings.mirrorDocument()
     } catch {
       // 共享偏好在这一轮读本机以后被别处改过（conflict）或写不进去（storage）：这一轮作废，App Group 回到旧值。

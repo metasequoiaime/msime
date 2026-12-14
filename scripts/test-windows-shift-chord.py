@@ -92,16 +92,17 @@ void reset(CMetasequoiaIME &ime) {
   extra_info = 0;
   FanyUtils::hotkeys = {};
 }
-void press(CMetasequoiaIME &ime) {
+void press(CMetasequoiaIME &ime, UINT shift = VK_SHIFT) {
   physical[VK_SHIFT] = true;
-  if (ime._bareShiftHook) hook(VK_SHIFT, false);
-  ime._TrackModifierHotkeyArming(VK_SHIFT, edge(false), false);
+  const bool right = shift == VK_RSHIFT;
+  if (ime._bareShiftHook) hook(shift, false, right);
+  ime._TrackModifierHotkeyArming(shift, edge(false, right), false);
 }
-bool release(CMetasequoiaIME &ime) {
+bool release(CMetasequoiaIME &ime, UINT shift = VK_SHIFT) {
   physical[VK_SHIFT] = false;
-  if (ime._bareShiftHook) hook(VK_SHIFT, true);
+  if (ime._bareShiftHook) hook(shift, true, shift == VK_RSHIFT);
   GUID action = 0;
-  return ime._MatchModifierReleaseHotkey(VK_SHIFT, &action);
+  return ime._MatchModifierReleaseHotkey(shift, &action);
 }
 int main() {
   CMetasequoiaIME ime;
@@ -109,6 +110,17 @@ int main() {
   reset(ime); press(ime);
   require(release(ime) && posted == 1, "a bare Shift must keep both TSF and hook routes available");
   require(!ime._MatchModifierReleaseHotkey(VK_SHIFT, &action), "a duplicate TSF release must not toggle twice");
+
+  for (UINT shift : {VK_LSHIFT, VK_RSHIFT}) {
+    // 模拟媒体控制键的按下状态早已残留，Shift 的两条路径都没有收到其按下事件。
+    reset(ime); physical[0xB3] = true; press(ime, shift);
+    require(release(ime, shift) && posted == 1,
+            "a held VK_MEDIA_PLAY_PAUSE must not block either Shift route");
+
+    reset(ime); physical[0xB3] = true; physical['T'] = true; press(ime, shift);
+    require(!release(ime, shift) && posted == 0,
+            "a held letter still blocks both routes when the media key is stuck");
+  }
 
   for (UINT key : {UINT('T'), UINT('9'), UINT('0')}) {
     reset(ime); press(ime);
@@ -185,7 +197,7 @@ int main() {
   physical[VK_CONTROL] = false;
   require(ime._MatchModifierReleaseHotkey(VK_CONTROL, &action) && action == 3,
           "the existing Ctrl toggle must keep working");
-  std::cout << "Shift chords: cancellation, duplicate notifications, physical release and TSF-only taps passed\n";
+  std::cout << "Shift chords: cancellation, duplicate notifications, physical release, held media key and TSF-only taps passed\n";
 }
 '''
 

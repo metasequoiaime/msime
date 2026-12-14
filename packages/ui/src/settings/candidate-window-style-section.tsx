@@ -1,3 +1,4 @@
+import { useSettingsText } from "./settings-language";
 import { useMacOSLiquidGlass } from "../core/use-macos-liquid-glass";
 import type { HostPlatform } from "../core/host-capabilities";
 import type { ReactNode } from "react";
@@ -107,12 +108,22 @@ export function CandidateScaleRow({
   touch,
   onChange,
 }: CandidateScaleRowProps) {
+  const text = useSettingsText();
   const scale = candidateScalePercent(preferences.candidate_scale_percent);
   const touchStrip = touch === true || platform === "android" || platform === "ios";
   return (
     <SliderRow
-      title={touchStrip ? "候选栏大小" : "整体大小"}
-      description={touchStrip ? "候选字和工具栏一起缩放，按键大小不变" : "字号与窗口尺寸一起缩放"}
+      title={
+        touchStrip ? text("候选栏大小", "Candidate bar size") : text("整体大小", "Overall size")
+      }
+      description={
+        touchStrip
+          ? text(
+              "候选字和工具栏一起缩放，按键大小不变",
+              "Scale candidate text and the toolbar while keeping the keys the same size.",
+            )
+          : text("字号与窗口尺寸一起缩放", "Scale the text and candidate window together.")
+      }
       {...(touchStrip ? touchCandidateScaleSlider : candidateScaleSlider)}
       value={scale}
       valueText={`${scale}%`}

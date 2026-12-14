@@ -20,6 +20,12 @@ macOS 的悬浮工具栏有切换输入方案、手写、语音三个可选按�
 
 WinUI 设置窗口的「工具栏组件」加入切换输入方案、手写识别板（不提供手写的版本不显示）和语音输入；`HostCapabilities::for_platform(Windows)` 的三个能力位翻成 true，手写仍由 `narrow_to_edition` 按版本收窄。
 
+### 系统切换到其他输入法后收起工具栏（#12363）
+
+主通道的 `ClientSuspended` 只表示暂时失焦，例如打开 Win+.，要保留原来的工具栏。`ClientDeactivated` 才表示水杉的语言配置已经停用。先前两者都会让焦点快照读空，但模式信箱一直等到管道断开才清空。若宿主暂时保留管道，工具栏会继续显示上一个窗口的模式。
+
+现在按 `FocusRouter` 已确认的终止事件和完整租约清除模式。主通道写失败时，只有输入队列确认过的 Aux 停用请求能清除相同客户端和令牌的模式，迟到的旧请求不影响新窗口。工具栏、弹出菜单和空闲计时都用这个活动状态。此处不读写系统默认输入法，也不根据当前语言猜测用户是否选择了水杉。
+
 ## Alternatives considered
 
 - **把 `items` 扩成十项** — 一个数组装下全部按钮最整齐，开关也只有一处要读。但 `items` 同时是 PreviewConfig `floating_toolbar_items` 的落盘契约，PreviewConfig 要求正好六个键，扩项要同时改启动配置格式和所有预览配置；新按钮只从共享偏好读就够了。
@@ -41,5 +47,7 @@ WinUI 设置窗口的「工具栏组件」加入切换输入方案、手写识�
   - 工具栏的尺寸、字形、拖动区域和缺省的表情按钮后来按 macOS 改过，藏文按钮改画「ཀ」（任务栏语言栏图标仍是「藏」），见[工具栏、提示与托盘对齐 macOS](2026-10-20-windows-toolbar-hud-tray-mac-geometry.md)。
 
 ## Verification
+
+`tests/runtime/session_workers.cpp` 用仍连接的客户端依次重放激活、临时失焦、切走输入法、重新激活和新旧 Aux 请求，检查模式信箱是否仍有活动会话。真实 Windows 的每窗口输入法切换及默认输入法选择仍需系统环境复验。
 
 `platforms/windows/tests/ui/` 下的 `floating_toolbar_reload.cpp`（按钮组、默认值、版本收窄）、`floating_toolbar_visibility.cpp`（空闲计时，含 Server 收到按键时唤醒）、`toolbar_icons.cpp`（新按钮字形、双/五徽标）、`toolbar_tooltips.cpp`、`toolbar_menus.cpp`（方案菜单与托盘一致、实用菜单的行与可用性、菜单位置）、`floating_toolbar_position.cpp`、`toolbar_layout.cpp`（握把尺寸）、`toolbar_coordinates.cpp`（卡片命中）；`crates/client-core/src/host_surface/tests.rs` 断言 Windows 的三个能力位并随版本收窄手写。真机行为（Win+. 面板出现在当前输入框、tooltip 在不抢焦点的窗口上显示、菜单收起手感）要在 Windows 上确认。

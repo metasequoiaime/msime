@@ -319,6 +319,12 @@ private:
   std::wstring font_family_;
   // The user's resolved, alias-mapped face; font_family_ is this unless a skin font is active.
   std::wstring configured_font_family_;
+  std::wstring configured_han_font_family_;
+  const wchar_t *han_font_family() const {
+    return skin_font_family_.empty() && !configured_han_font_family_.empty() &&
+                   configured_han_font_family_ != font_family_
+               ? configured_han_font_family_.c_str() : nullptr;
+  }
   // The installed, alias-mapped skin font_family; empty when the active skin names none.
   std::wstring skin_font_family_;
   // The user's configured fallback faces; fallback_families_ is derived from these and the skin font.

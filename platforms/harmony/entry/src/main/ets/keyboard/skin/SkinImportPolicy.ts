@@ -25,16 +25,19 @@ export interface SkinImportFeedback {
 }
 
 export class SkinImportPolicy {
-  /** 取消不通知；成功后提示手动强制刷新，避免同名图片保留缓存。 */
+  /** 取消不显示提示，成功提示区分设置页已导入与键盘能否同步。 */
   static feedback(
-    ok: boolean, value: string | undefined, error: string | undefined, sharingAvailable: boolean
+    ok: boolean,
+    value: string | undefined,
+    error: string | undefined,
+    sharingAvailable: boolean,
   ): SkinImportFeedback {
     if (!ok) return { publish: false, message: error || "导入皮肤失败" };
     if (!value) return { publish: false, message: "" };
     if (!sharingAvailable) {
-      return { publish: false, message: "皮肤已导入设置页，请点击刷新皮肤；当前无法同步到输入法" };
+      return { publish: false, message: "皮肤已导入设置页，当前无法同步到输入法" };
     }
-    return { publish: true, message: "皮肤已导入，请点击刷新皮肤后选择" };
+    return { publish: true, message: "皮肤已导入" };
   }
 
   /** 原生库区分皮肤校验失败和存储失败，避免把存储问题说成格式错误。 */

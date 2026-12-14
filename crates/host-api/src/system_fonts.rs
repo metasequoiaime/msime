@@ -193,19 +193,6 @@ mod linux_catalog {
     }
 }
 
-#[cfg(test)]
-mod catalog_tests {
-    use super::parse_catalog;
-
-    #[test]
-    fn parses_bounded_utf8_families_in_sorted_order() {
-        let names = parse_catalog("Zulu,别名\nAlpha\nAlpha\nBad\tName\n".as_bytes(), 3).unwrap();
-        assert_eq!(names, ["Alpha", "Zulu", "别名"]);
-        assert!(parse_catalog(b"A\nB\n", 1).is_err());
-        assert!(parse_catalog(&[0xff], 3).is_err());
-    }
-}
-
 #[cfg(target_os = "macos")]
 pub fn list() -> Result<Vec<String>, &'static str> {
     macos::list()
@@ -333,3 +320,16 @@ pub fn choices() -> Result<Vec<FontChoice>, &'static str> {
 pub type FontChoice = String;
 #[cfg(not(target_os = "macos"))]
 pub use list as choices;
+
+#[cfg(test)]
+mod catalog_tests {
+    use super::parse_catalog;
+
+    #[test]
+    fn parses_bounded_utf8_families_in_sorted_order() {
+        let names = parse_catalog("Zulu,别名\nAlpha\nAlpha\nBad\tName\n".as_bytes(), 3).unwrap();
+        assert_eq!(names, ["Alpha", "Zulu", "别名"]);
+        assert!(parse_catalog(b"A\nB\n", 1).is_err());
+        assert!(parse_catalog(&[0xff], 3).is_err());
+    }
+}

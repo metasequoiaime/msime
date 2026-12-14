@@ -497,7 +497,7 @@ export type SkinCatalogState = {
  */
 export function useSkinCatalog(
   scan: (() => Promise<SkinCatalog>) | undefined,
-  openDirectory: (() => Promise<void>) | undefined,
+  openDirectory: (() => Promise<void | boolean>) | undefined,
   importsSkin: boolean,
   active = true,
 ): SkinCatalogState {
@@ -507,8 +507,8 @@ export function useSkinCatalog(
   const [failed, setFailed] = useState(false);
   const generation = useAsyncGeneration(scan);
   const pending = useRef(false);
-  // 扫描进行中又收到目录改动的通知：进行中的那次可能读不到新皮肤，结束后再补扫一次。
-  const queued = useRef(false);
+  // 正在扫描时合并目录改动通知。若本地导入已成功，补扫时还要重新读取清单可能没有变化的图片。
+  const queued = useRef<"scan" | "refresh" | null>(null);
   // 最近一次落地的清单，自动重扫据此判断结果有没有变化。
   const latest = useRef<SkinCatalog | null>(null);
   const [opening, setOpening] = useState(false);
@@ -530,9 +530,11 @@ export function useSkinCatalog(
     setOpening(true);
     setOpenFailed(false);
     try {
-      await openDirectory();
-      // List what the import brought in rather than make the user refresh for something they just did. iOS answers once the copy is in place; HarmonyOS answers as the picker opens, so there the list catches up on the user's own refresh. A host that opens a folder has only started the user's own copy.
-      if (importsSkin && current === openGeneration.current) void refresh();
+      const imported = await openDirectory();
+      if (importsSkin && imported !== false && current === openGeneration.current) {
+        if (pending.current) queued.current = "refresh";
+        else void refresh();
+      }
     } catch {
       if (current === openGeneration.current) setOpenFailed(true);
     } finally {
@@ -544,7 +546,7 @@ export function useSkinCatalog(
   }
   useEffect(() => {
     pending.current = false;
-    queued.current = false;
+    queued.current = null;
     latest.current = null;
     setCatalog(null);
     setBusy(false);
@@ -553,7 +555,7 @@ export function useSkinCatalog(
     void run(true);
     return () => {
       pending.current = false;
-      queued.current = false;
+      queued.current = null;
     };
   }, [scan]);
   /**
@@ -562,7 +564,7 @@ export function useSkinCatalog(
   async function run(manual: boolean) {
     if (!scan || pending.current) return;
     pending.current = true;
-    queued.current = false;
+    queued.current = null;
     const current = ++generation.current;
     setBusy(true);
     setFailed(false);
@@ -581,7 +583,7 @@ export function useSkinCatalog(
     } finally {
       if (current === generation.current) {
         pending.current = false;
-        if (queued.current) void run(false);
+        if (queued.current) void run(queued.current === "refresh");
         else setBusy(false);
       }
     }
@@ -594,7 +596,7 @@ export function useSkinCatalog(
   useEffect(
     () =>
       subscribeSkinCatalogChanges(() => {
-        if (pending.current) queued.current = true;
+        if (pending.current) queued.current ??= "scan";
         else void rescan.current(false);
       }),
     [],
