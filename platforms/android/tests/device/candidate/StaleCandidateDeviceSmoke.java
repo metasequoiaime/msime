@@ -122,6 +122,31 @@ public final class StaleCandidateDeviceSmoke extends Instrumentation {
                 staleStrip.performClick();
                 check(field(type, "session").getLong(service) == session, "stale strip stopped session");
                 check(field(type, "view").get(service) == current, "stale strip changed view");
+                stage = "current generation rejects a different word or source";
+                JSONObject visibleRow = current.getJSONArray("candidates").getJSONObject(0);
+                JSONObject wrongText = new JSONObject(visibleRow.toString()).put("text", "合成失配词面");
+                int source = visibleRow.getInt("source");
+                JSONObject wrongSource = new JSONObject(visibleRow.toString()).put("source", source == 0 ? 1 : 0);
+                field(type, "candidatePanelOpen").setBoolean(service, true);
+                ((Button) expanded.invoke(candidates, wrongText)).performClick();
+                ((Button) expanded.invoke(candidates, wrongSource)).performClick();
+                check(field(type, "candidatePanelOpen").getBoolean(service), "rejected selection closed panel");
+                check(field(type, "session").getLong(service) == session, "rejected selection stopped session");
+                check(field(type, "view").get(service) == current, "rejected selection changed view");
+                check(writes[0] == 0 && writes[1] == 0, "rejected selection wrote editor");
+                field(type, "candidatePanelOpen").setBoolean(service, false);
+                stage = "transition rejects a string handled flag";
+                Method apply = type.getDeclaredMethod("apply", String.class);
+                apply.setAccessible(true);
+                JSONObject transition = new JSONObject().put("view", current).put("handled", "true");
+                try {
+                    apply.invoke(service, new JSONObject().put("ok", true).put("value", transition).toString());
+                    throw new AssertionError("string handled flag accepted");
+                } catch (InvocationTargetException expected) {
+                    check(expected.getCause() instanceof org.json.JSONException parse
+                        && "Invalid boolean: handled".equals(parse.getMessage()), "wrong protocol field rejected");
+                }
+                check(writes[0] == 0 && writes[1] == 0, "malformed transition wrote editor");
                 // 长按候选打开的释义卡片（#10915）取代了原来带着候选快照上屏译文的长按菜单：卡片属于打开它时的组字，组字一变就关，关掉以后它的按钮再也点不到，不会把旧组字的译文写进编辑器。
                 stage = "stale gloss card closes";
                 Object card = field(type, "imeGlossCard").get(service);
@@ -191,7 +216,7 @@ public final class StaleCandidateDeviceSmoke extends Instrumentation {
         result.putString("stream", failure[0] == null
             ? sourceMarks ? "MSIME_DEVICE_SMOKE_PASSED: correction marks, cloud and AI source marks, spoken source, preferences, line height and strip sample\n"
             : nextWord ? "MSIME_DEVICE_SMOKE_PASSED: post-commit prediction tap, space and digit selection, letter long-press and corner character, editor echo, external cursor and privacy\n"
-                : "MSIME_DEVICE_SMOKE_PASSED: stale menu, expanded button and spelling preserve session without editor writes; fresh candidate commits\n"
+                : "MSIME_DEVICE_SMOKE_PASSED: stale and mismatched candidates preserve session without editor writes; fresh candidate commits\n"
             : "MSIME_DEVICE_SMOKE_FAILED: " + stage + " (" + failure[0].getClass().getSimpleName() + ")\n");
         finish(failure[0] == null ? Activity.RESULT_OK : Activity.RESULT_CANCELED, result);
     }
