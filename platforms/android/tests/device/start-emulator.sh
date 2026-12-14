@@ -31,14 +31,23 @@ fi
 avd_home="$repo_root/target/android/avd-home"
 mkdir -p "$avd_home"
 if [[ ! -f "$avd_home/$name.ini" ]]; then
+  avdmanager="$android_sdk/cmdline-tools/latest/bin/avdmanager"
+  if [[ "$api" == 37 ]]; then
+    avdmanager="$android_sdk/cmdline-tools/22.0/bin/avdmanager"
+    [[ -x "$avdmanager" ]] || { echo "API 37 requires Android command-line tools 22.0" >&2; exit 1; }
+  fi
   # avdmanager canonicalizes toolsdir; a Homebrew symlink otherwise selects the
   # Homebrew prefix instead of the SDK containing the downloaded image.
   tools_marker="$android_sdk/cmdline-tools/msime-avd-test"
   mkdir -p "$tools_marker"
   printf 'no\n' | ANDROID_AVD_HOME="$avd_home" \
     AVDMANAGER_OPTS="-Dcom.android.sdkmanager.toolsdir=\"$tools_marker\"" \
-    "$android_sdk/cmdline-tools/latest/bin/avdmanager" create avd --name "$name" \
+    "$avdmanager" create avd --name "$name" \
       --package "$image" --path "$avd_home/$name.avd" --device pixel_6
+fi
+if [[ "$api" == 37 ]] && ! grep -Fxq "target=android-$image_api" "$avd_home/$name.ini"; then
+  echo "API 37 requires target=android-$image_api in $name.ini; recreate the dedicated AVD with command-line tools 22.0" >&2
+  exit 1
 fi
 # OCR 验收可显式指定合成相机图片；默认设备和其他会话的相机配置不变。
 camera_options=()
