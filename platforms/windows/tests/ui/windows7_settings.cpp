@@ -1594,6 +1594,15 @@ int main() {
   select_value(appearance_layout, 0);
   assert(store.load().snapshot->preferences().at("candidate_layout") == "horizontal");
   assert(selected_number(appearance_scale) == 173);
+  // 纠错标注默认缺键按「完整标注」显示；首次切到仅星号或关闭必须允许写入，切回完整标注后恢复缺键。
+  assert(!store.load().snapshot->preferences().contains("candidate_correction_display"));
+  assert(SendMessageW(GetDlgItem(body, appearance_correction_display), CB_GETCURSEL, 0, 0) == 0);
+  select_value(appearance_correction_display, 1);
+  assert(store.load().snapshot->preferences().at("candidate_correction_display") == "marker");
+  select_value(appearance_correction_display, 2);
+  assert(store.load().snapshot->preferences().at("candidate_correction_display") == "hidden");
+  select_value(appearance_correction_display, 0);
+  assert(!store.load().snapshot->preferences().contains("candidate_correction_display"));
   select_value(appearance_radius, 0);
   assert(!store.load().snapshot->preferences().contains("candidate_corner_radius"));
   select_value(appearance_radius, 9);
