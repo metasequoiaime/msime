@@ -44,6 +44,7 @@ public final class AndroidLocalSettingsSmoke {
         bottomHeightSlider();
         keyboardAdjustEdits();
         capitalizationSetting();
+        chineseKeyCaseSetting();
         diagnosticDirectorySetting();
         syncedKeysMatchClientCore();
         System.out.println("AndroidLocalSettingsSmoke ok");
@@ -171,6 +172,17 @@ public final class AndroidLocalSettingsSmoke {
         threw = false;
         try { settings.bool("touch_incognito"); } catch (IllegalArgumentException expected) { threw = true; }
         check(threw, "the retired shared key is not a local setting");
+    }
+
+    private static void chineseKeyCaseSetting() {
+        String key = AndroidLocalSettings.CHINESE_KEY_CASE;
+        check("upper".equals(AndroidLocalSettings.defaults().choice(key)), "default uppercase");
+        check(!AndroidLocalSettings.spec(key).synced, "key case stays local");
+        for (String value : List.of("upper", "lower", "shift", "unknown")) {
+            AndroidLocalSettings.Snapshot snapshot = new AndroidLocalSettings.Snapshot(
+                AndroidLocalSettings.accepted(Map.of(key, value)));
+            check(("unknown".equals(value) ? "upper" : value).equals(snapshot.choice(key)), "case option");
+        }
     }
 
     private static void capitalizationSetting() {

@@ -197,7 +197,7 @@ export class SharedStateSync {
   }
 
   /** 用对方发布的偏好替换这一侧的偏好：经 `savePreferences`，带上本地的修订号，不直接覆盖文件。内容已经相同时不写。 */
-  static importPreferences(stateDirectory: string, documentText: string, preserveReporting: boolean = false): boolean {
+  static importPreferences(stateDirectory: string, documentText: string, preserveSettingsAppFields: boolean = false): boolean {
     try {
       const incoming: Record<string, Object> = JSON.parse(documentText) as Record<string, Object>;
       const preferences: Object | undefined = incoming['preferences'];
@@ -208,7 +208,8 @@ export class SharedStateSync {
         JSON.parse(client.loadPreferences(stateDirectory)) as Record<string, Object>;
       if (reply['ok'] !== true) return false;
       const local: Record<string, Object> = reply['value'] as Record<string, Object>;
-      const snapshot: string | null = SharedStateMirrorPolicy.preferencesImport(documentText, JSON.stringify(local), preserveReporting);
+      const snapshot: string | null = SharedStateMirrorPolicy.preferencesImport(
+        documentText, JSON.stringify(local), preserveSettingsAppFields);
       if (snapshot === null) return false;
       if (SharedStateMirrorPolicy.preferencesFingerprint(JSON.stringify(local))
         === SharedStateMirrorPolicy.preferencesFingerprint(snapshot)) return true;

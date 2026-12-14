@@ -107,6 +107,56 @@ group("directory fingerprints follow names, sizes and times but not listing orde
   );
 });
 
+group("WebDAV settings credentials stay in the native settings sandbox", () => {
+  const localConnection = {
+    url: "https://settings.example.test/dav",
+    username: "synthetic-settings",
+  };
+  const document = {
+    format_version: 1,
+    revision: 4,
+    preferences: {
+      scheme: "quanpin",
+      usage_reporting: false,
+      settings_sync_webdav: localConnection,
+    },
+  };
+  const encoded = JSON.stringify(document);
+  const published = SharedStateMirrorPolicy.preferencesPublication(encoded);
+  check(
+    published !== null && !published.includes("settings_sync_webdav"),
+    "the mirror omits the connection",
+  );
+  check(
+    published !== null &&
+      SharedStateMirrorPolicy.preferencesFingerprint(encoded) ===
+        SharedStateMirrorPolicy.preferencesFingerprint(published),
+    "a connection-only change does not trigger shared preference imports",
+  );
+  const keyboard = JSON.stringify({
+    ...document,
+    preferences: {
+      scheme: "shuangpin",
+      usage_reporting: true,
+      settings_sync_webdav: { url: "ignored" },
+    },
+  });
+  const received = SharedStateMirrorPolicy.preferencesImport(keyboard, encoded, true);
+  check(received !== null, "the new keyboard scheme is accepted");
+  const settings = JSON.parse(received ?? "{}").preferences;
+  check(settings.scheme === "shuangpin", "portable preferences still move between sandboxes");
+  check(
+    settings.settings_sync_webdav?.url === localConnection.url,
+    "local host connection survives the import",
+  );
+  check(settings.usage_reporting === false, "the existing privacy rule still applies");
+  const keyboardView = SharedStateMirrorPolicy.preferencesImport(encoded, keyboard, false);
+  check(
+    keyboardView !== null && !keyboardView.includes("settings_sync_webdav"),
+    "the keyboard never imports the native settings connection",
+  );
+});
+
 group("publishing copies only what changed and keeps the time of each change", () => {
   const first = SharedStateMirrorPolicy.plan(
     null,
