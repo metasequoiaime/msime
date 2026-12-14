@@ -47,9 +47,9 @@ public final class CloudClipboardPanelPolicy {
         return allowLearning && !EditorPolicy.password(inputType);
     }
 
-    /** The panel opens when either half has something to show in this field. */
-    public static boolean panelAvailable(boolean localEnabled, boolean cloudAllowed) {
-        return localEnabled || cloudAllowed;
+    /** 密码框可请求编辑器执行一次粘贴，无须开启本机历史或云端。 */
+    public static boolean panelAvailable(boolean localEnabled, boolean cloudAllowed, boolean passwordPaste) {
+        return localEnabled || cloudAllowed || passwordPaste;
     }
 
     /**
