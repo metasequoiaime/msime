@@ -157,6 +157,8 @@ impl From<DictRow> for FuzzyRow {
 struct CachedDecode {
     /// 解码时个人模型的版本；模型一变，条目作废。
     personal_version: u64,
+    /// 本次解码是否展开了模糊跨度；命中解码缓存时据此决定是否标记模糊整句。
+    fuzzy_expanded: bool,
     decoded: DecodedSentences,
 }
 
@@ -278,6 +280,7 @@ pub struct QuanpinDictionary {
     /// octagram `.gram` 语法模型；路径由 `set_sentence_association` 给定、经
     /// `GramDb::shared` 进程内共享，缺失或非法时为 `None` 退回无搭配打分。
     collocation_db: Option<Arc<crate::lattice::octagram::GramDb>>,
+    sentence_fuzzy: FuzzyPinyinOptions,
     sentence_alternatives: bool,
     /// 每条切分至少解出几条整句读法，0 为默认的 [`SENTENCE_PATHS`]；宿主挂了逐键打分器时由 runtime 经 `QueryRequest::sentence_pool` 给出。
     sentence_pool: usize,
@@ -344,6 +347,7 @@ impl QuanpinDictionary {
             beam_model_owner: None,
             beam_model_segments: Vec::new(),
             collocation_db: None,
+            sentence_fuzzy: FuzzyPinyinOptions::default(),
             sentence_alternatives: false,
             sentence_pool: 0,
             sentence_association: SentenceAssociationOptions::default(),
@@ -366,6 +370,7 @@ impl QuanpinDictionary {
         autocorrect_types: u32,
         fuzzy: FuzzyPinyinOptions,
     ) -> Vec<WordItem> {
+        self.set_sentence_fuzzy(fuzzy);
         let mut result = self.query_exact(raw, segmentation, autocorrect_types);
         if fuzzy.rules != 0 && !raw.is_empty() {
             // Fuzzy rows are merged here, not in `query_exact`, so the ordinary cache slots stay free of preference-specific rows. The split is of the request's own segmentation, not the normalised one, so a typed `lue` expands under `lue` (quanpin.md §6).
@@ -417,6 +422,7 @@ impl QuanpinDictionary {
             rows.retain(|row| keep(row, false));
             return rows;
         }
+        self.set_sentence_fuzzy(fuzzy);
         let mut result =
             self.query_exact_projected(raw, segmentation, 0, ColdRows::Borrow, |rows, cached| {
                 match rows {
@@ -799,6 +805,15 @@ impl QuanpinDictionary {
             return Err(EngineError::invalid(ENTRY_REJECTED));
         }
         self.insert_new_word(&join_segments(&segments), word)
+    }
+
+    fn set_sentence_fuzzy(&mut self, fuzzy: FuzzyPinyinOptions) {
+        if self.sentence_fuzzy != fuzzy {
+            self.sentence_fuzzy = fuzzy;
+            self.series_cache.clear();
+            self.sentence_decode_cache.clear();
+            self.beam_prefixes.clear();
+        }
     }
 
     /// A change clears the row and series caches.
@@ -1512,19 +1527,31 @@ impl QuanpinDictionary {
             .sentence_decode_cache
             .get_ref(&decode_key)
             .filter(|cached| cached.personal_version == personal_version);
-        let typo = if let Some(cached) = cached {
-            merge_decoded_borrowed(
-                result,
-                segments,
-                typed,
-                &options,
-                &mut self.rerankers,
-                &self.rescoring_context,
-                &cached.decoded,
+        let (typo, fuzzy_expanded) = if let Some(cached) = cached {
+            (
+                merge_decoded_borrowed(
+                    result,
+                    segments,
+                    typed,
+                    &options,
+                    &mut self.rerankers,
+                    &self.rescoring_context,
+                    &cached.decoded,
+                ),
+                cached.fuzzy_expanded,
             )
         } else {
             let span_count = lattice_span_count(segments.len(), options.max_phrase_syllables);
-            let decoded = if span_count <= LATTICE_SPAN_CACHE_CAPACITY {
+            let fuzzy = self.sentence_fuzzy;
+            // 只在整句全为完整音节时展开模糊跨度，与双拼一致；含未完成前缀时走字面词格，避免把字面补全句误标为模糊。
+            let expand = fuzzy.rules != 0
+                && has_only_complete_pinyin_segments(segments)
+                && segments
+                    .iter()
+                    .any(|part| fuzzy_variant_count(part, fuzzy) > 1)
+                // 已有覆盖全输入的模糊整词时走字面词格，保留既有的精确词先于替补整句顺序。
+                && !crate::lattice::fuzzy::has_whole_word(database, segments, fuzzy);
+            let decoded = if !expand && span_count <= LATTICE_SPAN_CACHE_CAPACITY {
                 warm_lattice_span_cache(
                     database,
                     &mut self.lattice_span_cache,
@@ -1551,20 +1578,28 @@ impl QuanpinDictionary {
                 )
             } else {
                 let lattice_spans = &mut self.lattice_span_cache;
-                let mut lookup = |span: &[String]| {
+                let mut exact = |span: &[String]| {
                     cached_lattice_span(database, lattice_spans, span, span_limit)
                 };
-                let mut resume = BeamResume {
+                let mut lookup = |span: &[String]| {
+                    if expand {
+                        crate::lattice::fuzzy::lookup(&mut exact, span, span_limit, fuzzy)
+                    } else {
+                        exact(span)
+                    }
+                };
+                // 展开模糊跨度时图边顺序与字面图不同，不与字面图共用前缀束缓存，避免跨查询复用错位边下标。
+                let mut resume = (!expand).then_some(BeamResume {
                     syllables: segments,
                     cache: &mut self.beam_prefixes,
                     personal_version,
-                };
+                });
                 decode_lattice(
                     segments,
                     &mut lookup,
                     &options,
                     typo_source,
-                    Some(&mut resume),
+                    resume.as_mut(),
                 )
             };
             if let Some(decoded) = &decoded {
@@ -1572,22 +1607,33 @@ impl QuanpinDictionary {
                     decode_key,
                     CachedDecode {
                         personal_version,
+                        fuzzy_expanded: expand,
                         decoded: decoded.clone(),
                     },
                 );
             }
-            decoded.and_then(|decoded| {
-                merge_decoded(
-                    result,
-                    segments,
-                    typed,
-                    &options,
-                    &mut self.rerankers,
-                    &self.rescoring_context,
-                    decoded,
-                )
-            })
+            (
+                decoded.and_then(|decoded| {
+                    merge_decoded(
+                        result,
+                        segments,
+                        typed,
+                        &options,
+                        &mut self.rerankers,
+                        &self.rescoring_context,
+                        decoded,
+                    )
+                }),
+                expand,
+            )
         };
+
+        if fuzzy_expanded {
+            for row in result.iter_mut().filter(|row| row.sentence_association) {
+                row.fuzzy =
+                    !crate::lattice::fuzzy::follows_typed_reading(&row.canonical_pinyin, segments);
+            }
+        }
 
         // A sentence that reads one or more syllables as a typo of another. It leads only when it beats the literal sentence by the lead margin per typo, sits right behind the first sentence row when it beats it by the second-seat margin, and otherwise follows the whole-sentence rows, so a weaker correction is offered without displacing what was typed.
         let Some(typo) = typo else {
@@ -2499,8 +2545,8 @@ fn yield_stand_in_sentence_to_fuzzy_rows(result: &mut [WordItem]) {
     if typed_reading_answers {
         return;
     }
-    // 稳定排序：模糊行整体挪到前面，各自内部的先后不变。
-    result[..bucket].sort_by_key(|item| !item.fuzzy);
+    // 稳定排序：只把覆盖全输入的模糊词库行挪到替补整句前面，不把低分模糊整句提到高分字面整句前面。
+    result[..bucket].sort_by_key(|item| !(item.fuzzy && item.source.is_dictionary()));
 }
 
 /// 带纠错标记的行整组从第二页开头接上（字面行不够一页时接在全部字面行后面），两组内部先后不变。只在输入是合法全拼、纠错读法被延后时调用（#11772）：首页和首选归字面读法，打错了的用户翻一页仍看得到改正。
@@ -2606,3 +2652,7 @@ mod online_cache_update_tests;
 #[cfg(test)]
 #[path = "dictionary/online_beam_context_tests.rs"]
 mod online_beam_context_tests;
+
+#[cfg(test)]
+#[path = "dictionary/fuzzy_sentence_tests.rs"]
+mod fuzzy_sentence_tests;
