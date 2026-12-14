@@ -38,6 +38,7 @@ import { KeyboardSession } from '../keyboard/KeyboardSession';
 import { StagedResources } from '../keyboard/StagedResources';
 import { KeyboardScheme } from '../keyboard/KeyboardScheme';
 import { HarmonyAccountCloudBridge } from '../account/HarmonyAccountCloudBridge';
+import { HarmonyHuaweiSignIn } from '../account/HarmonyHuaweiSignIn';
 import { AccountSessionAdoption } from '../account/AccountSessionAdoption';
 import { utf8Length, utf8WriteComplete } from '../keyboard/Utf8';
 import { TextPolicy } from '../keyboard/TextPolicy';
@@ -673,6 +674,7 @@ struct Settings {
   });
   // 隐私政策的授权弹窗。`privacyGranted` 是当前版本是否已同意，从「隐私」页重新打开时弹窗据此多显示一句撤回的说明。
   @State privacyGranted: boolean = false;
+  @State privacyEnglish: boolean = false;
   @State private showDictionaryGroups: boolean = false;
   @State private showWebDavSettingsSync: boolean = false;
   @State private showKeyboardLetterWidths: boolean = false;
@@ -691,6 +693,7 @@ struct Settings {
   private privacyDialog: CustomDialogController = new CustomDialogController({
     builder: PrivacyConsentDialog({
       granted: $privacyGranted,
+      english: $privacyEnglish,
       onDecide: (granted: boolean): void => this.decidePrivacy(granted),
       onOpenDocument: (url: string): void => this.bridge.openExternalUrl(url)
     }),
@@ -780,6 +783,7 @@ struct Settings {
   private openPrivacyDialog(required: boolean): void {
     this.privacyRequired = required;
     this.privacyGranted = HarmonyPrivacyConsent.networkAllowed();
+    this.privacyEnglish = PrivacyConsentPolicy.usesEnglish(this.bridge.settingsLanguage());
     this.privacyDialog.open();
   }
 
@@ -992,13 +996,13 @@ struct Settings {
     Column() {
       if (!this.launchCover && !this.privacyRequired) {
       Flex({ direction: FlexDirection.Row, wrap: FlexWrap.Wrap, justifyContent: FlexAlign.End }) {
-        Button('键盘布局').onClick((): void => { this.showKeyboardLetterWidths = true; })
-        Button('双拼方案').onClick((): void => { this.showShuangpin = true; })
-        Button('自定义双拼').onClick((): void => { this.showCustomShuangpin = true; })
-        Button('九键四向滑动').onClick((): void => { this.showNineKeyFlick = true; })
-        Button('设置同步').onClick((): void => { this.showWebDavSettingsSync = true; })
+        Button($r('app.string.settings_keyboard_layout')).onClick((): void => { this.showKeyboardLetterWidths = true; })
+        Button($r('app.string.settings_shuangpin_layout')).onClick((): void => { this.showShuangpin = true; })
+        Button($r('app.string.settings_custom_shuangpin')).onClick((): void => { this.showCustomShuangpin = true; })
+        Button($r('app.string.settings_nine_key_swipes')).onClick((): void => { this.showNineKeyFlick = true; })
+        Button($r('app.string.settings_webdav_sync')).onClick((): void => { this.showWebDavSettingsSync = true; })
         if (this.privacyGranted) {
-          Button('词库分组').onClick((): void => { this.showDictionaryGroups = true; })
+          Button($r('app.string.settings_dictionary_groups')).onClick((): void => { this.showDictionaryGroups = true; })
         }
       }.width('100%').padding({ left: 16, right: 16, top: 8, bottom: 8 })
       }
@@ -1026,12 +1030,12 @@ struct Settings {
           .onControllerAttached(() => {
             try {
               this.controller.registerJavaScriptProxy(this.bridge, BRIDGE_NAME,
-                ['loadPreferences', 'savePreferences', 'hostCapabilities', 'appVersion', 'appReleaseDate',
+                ['loadPreferences', 'savePreferences', 'hostCapabilities', 'settingsLanguage', 'appVersion', 'appReleaseDate',
                   'scanSkinCatalog', 'readSkinImage', 'readSkinFont', 'readSkinToolbarCss',
                   'dictionaryManifest', 'dictionary', 'nineKeyShuangpinLayout', 'accountName', 'cloudDictionaryDownload',
                   'typingStatistics', 'openExternalUrl', 'copyText',
                   'openSystemKeyboardSettings', 'listVoiceCaptureDevices', 'listFontFamilies',
-                  'keyboardFeedback', 'onboardingStatus',
+                  'keyboardFeedback', 'onboardingStatus', 'huaweiAccountAvailable',
                   'showInputMethodPicker', 'importSkinFolder', 'startRequest', 'plugins',
                   'resourcePacks', 'resourcePackCancel',
                   'setupStatus', 'refreshSetupStatus', 'oobeStatus', 'retryOobeResources', 'appTheme', 'setSystemBars', 'splashSeen', 'markSplashSeen',
@@ -2573,6 +2577,11 @@ class SettingsBridge {
     }
   }
 
+  /** 随应用配置读取语言，不修改键盘方案或系统设置。 */
+  settingsLanguage(): string {
+    return this.context?.config.language ?? '';
+  }
+
   hostCapabilities(): string {
     const document: string = client.hostCapabilities(PLATFORM);
     const release: string | null =
@@ -2625,6 +2634,12 @@ class SettingsBridge {
       value['harmony_shared_sandbox'] = this.sharedSandboxAvailable;
       if (release !== null) {
         value['os_version'] = release;
+      }
+      // 设备真实形态与系统显示名：「关于」页页首按真实形态写（2in1 还是 KaihongOS 的 PC 级设备），
+      // 非华为设备（没有 HMS / Account Kit）把系统名显示成 OpenHarmony，不再印 HarmonyOS。
+      value['device_type'] = deviceInfo.deviceType;
+      if (!HarmonyHuaweiSignIn.available()) {
+        value['os_name'] = 'OpenHarmony';
       }
       // Cantonese, Zhuyin and Stroke are offered only with their dictionary installed, as the desktop app's `drop_uninstalled_language_schemes` does; the keyboard leaves such a scheme out of its picker by the same rule.
       const schemes: Object | undefined = value['input_schemes'];
@@ -3825,6 +3840,11 @@ class SettingsBridge {
     return JSON.stringify({
       ok: true, value: this.onboardingRequired && !this.onboardingDone, ready: this.onboardingReady, error: ''
     } as OnboardingReply);
+  }
+
+  /** 设备有没有华为账号服务（Account Kit）。没有时（KaihongOS 等非华为设备）共享设置页不画「华为账号登录」入口。 */
+  huaweiAccountAvailable(): boolean {
+    return HarmonyHuaweiSignIn.available();
   }
 
   /**
