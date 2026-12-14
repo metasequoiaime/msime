@@ -6,6 +6,7 @@
 #include <fstream>
 #include <string>
 #include <vector>
+#include <utility>
 
 int main() {
   using namespace msime::windows;
@@ -38,6 +39,15 @@ int main() {
   assert(!pages_decoded.show_page_number && pages_decoded.show_app_logo &&
          pages_decoded.reserved_gloss_lines == 1);
   assert(!candidate_layout_settings({{"show_candidate_page_number", "no"}}));
+  // 纠错标注三档仅改变 Windows 候选窗的绘制，缺字段按完整标注。原子发布必须保留每一档。
+  assert(defaults->correction_display == CandidateCorrectionDisplay::Full);
+  for (const auto &[value, expected] : {std::pair<const char *, CandidateCorrectionDisplay>{"full", CandidateCorrectionDisplay::Full},
+                                         {"marker", CandidateCorrectionDisplay::Marker},
+                                         {"hidden", CandidateCorrectionDisplay::Hidden}}) {
+    const auto settings = candidate_layout_settings({{"candidate_correction_display", value}});
+    assert(settings && settings->correction_display == expected);
+    assert(CandidateLayoutSettings::decode(settings->encode()).correction_display == expected);
+  }
   // 释义预留行数：翻译和离线英文释义都关时为 0；打开任一个时按有释义来源的目标语言算，第二种语言为空或与第一种相同时只算一行。
   assert(defaults->reserved_gloss_lines == 0);
   assert(candidate_reserved_gloss_lines({{"candidate_english_gloss", true},

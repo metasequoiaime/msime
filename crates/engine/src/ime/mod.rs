@@ -837,9 +837,12 @@ impl ImeSession {
     /// The request a scratch scheme of the current type builds for `raw`, with the session's switches applied. The current scheme was activated before it became current, so building its scratch twin cannot fail, except for Zhuyin, whose `msime-zhuyin.db` connection belongs to the live editor: an invalid request stands for both, and Zhuyin keeps its caret at the end, so it never decodes a caret prefix.
     fn build_raw_request(&self, raw: &str, raw_with_cases: &str, request: &mut QueryRequest) {
         match self.current_scheme_type() {
-            SchemeType::Quanpin => {
-                QuanpinScheme::build_request_from_raw_into(raw, raw_with_cases, request)
-            }
+            SchemeType::Quanpin => QuanpinScheme::build_request_from_raw_into_with_mode(
+                raw,
+                raw_with_cases,
+                self.quanpin_cut_mode(),
+                request,
+            ),
             SchemeType::Shuangpin => ShuangpinScheme::build_request_from_raw_into(
                 self.profile,
                 raw,
@@ -1093,7 +1096,12 @@ impl ImeSession {
     /// ime_session.cpp:299-369.
     fn refresh_candidates(&mut self) {
         let mut request = std::mem::take(&mut self.state.request);
-        self.scheme.build_request_into(&mut request);
+        match &self.scheme {
+            Scheme::Quanpin(quanpin) => {
+                quanpin.build_request_into_with_mode(&mut request, self.quanpin_cut_mode())
+            }
+            scheme => scheme.build_request_into(&mut request),
+        }
         self.apply_request_options(&mut request);
         self.apply_autocorrect_suppression(&mut request);
         apply_shuangpin_helpcode_segmentation(&mut request, self.profile);
@@ -1205,9 +1213,25 @@ impl ImeSession {
         self.state.wubi_codes = codes;
     }
 
+    /// 关闭全部全拼纠错时直接用字面切分，不触发 `CutMode::Correction` 别名表。
+    fn quanpin_cut_mode(&self) -> crate::pinyin::segment::CutMode {
+        if self.autocorrect_types == 0 {
+            crate::pinyin::segment::CutMode::Greedy
+        } else {
+            crate::pinyin::segment::CutMode::Correction
+        }
+    }
+
     /// The scheme's request with the session's switches, autocorrect suppression and the shuangpin double-helpcode segmentation applied.
     fn prepare_request(&self, scheme: &Scheme) -> QueryRequest {
-        let mut request = scheme.build_request();
+        let mut request = match scheme {
+            Scheme::Quanpin(quanpin) => {
+                let mut request = QueryRequest::default();
+                quanpin.build_request_into_with_mode(&mut request, self.quanpin_cut_mode());
+                request
+            }
+            other => other.build_request(),
+        };
         self.apply_request_options(&mut request);
         self.apply_autocorrect_suppression(&mut request);
         apply_shuangpin_helpcode_segmentation(&mut request, self.profile);
@@ -1248,7 +1272,7 @@ impl ImeSession {
         request.touch_tuning = self.touch_tuning;
     }
 
-    /// An input the user committed raw while a correction was offered is answered as typed: both autocorrect switches off and a literal re-cut, because the correction aliases apply whatever the mask says (ime_session.cpp:285-297). Only consulted while some autocorrect type is on.
+    /// 纠错开启时若当前输入曾被用户原样上屏拒绝，关闭两项开关并改回字面切分（ime_session.cpp:285-297）。`autocorrect_types == 0` 时请求构建阶段已直接按 `CutMode::Greedy` 切分，无需重复切分。
     fn apply_autocorrect_suppression(&self, request: &mut QueryRequest) {
         if request.scheme == SchemeType::Shuangpin {
             self.apply_shuangpin_autocorrect_suppression(request);
@@ -1327,7 +1351,8 @@ impl ImeSession {
         self.mixed_pinyin_scheme
             .set_raw_input(&request.raw_input, &request.raw_input_with_cases);
         let mut mixed = std::mem::take(&mut self.mixed_pinyin_request);
-        self.mixed_pinyin_scheme.build_request_into(&mut mixed);
+        self.mixed_pinyin_scheme
+            .build_request_into_with_mode(&mut mixed, self.quanpin_cut_mode());
         self.apply_request_options(&mut mixed);
         self.apply_autocorrect_suppression(&mut mixed);
         if !mixed.valid {
@@ -1365,7 +1390,8 @@ impl ImeSession {
     fn query_pinyin_lookup(&mut self, raw: &str, raw_with_cases: &str) -> Vec<WordItem> {
         self.mixed_pinyin_scheme.set_raw_input(raw, raw_with_cases);
         let mut request = std::mem::take(&mut self.mixed_pinyin_request);
-        self.mixed_pinyin_scheme.build_request_into(&mut request);
+        self.mixed_pinyin_scheme
+            .build_request_into_with_mode(&mut request, self.quanpin_cut_mode());
         self.apply_request_options(&mut request);
         self.apply_autocorrect_suppression(&mut request);
         let mut rows = if request.valid {

@@ -27,7 +27,8 @@ pub const MAX_TEXT_UTF16: usize = 199;
 pub const MAX_CANDIDATE_POSITION: u8 = 100;
 const MAX_POSITIONED_TABLE_BYTES: u64 = 256 * 1024;
 /// 所有启用的短语表合起来交给 Engine 的行数上限，即 Engine 的 `local::quick_phrase::TABLE_LIMIT`。
-pub const MAX_ENABLED_PHRASES: usize = 8192;
+pub const MAX_ENABLED_PHRASES: usize =
+    msime_client_core::preferences::PluginPreferences::MAX_PHRASE_TABLES * MAX_PHRASES;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct PhraseRow {

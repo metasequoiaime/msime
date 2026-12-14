@@ -27,8 +27,8 @@
     "scheme": "quanpin",
     "local_mode": "none",
     "preedit": "jv",
-    "raw_segmentation": "ju",
-    "normalized_segmentation": "ju",
+    "raw_segmentation": "jv",
+    "normalized_segmentation": "jv",
     "editing_text": "jv",
     "caret": 2,
     "dedicated_english": false,
@@ -56,7 +56,7 @@
      "query_text": "ju",
      "cache_key": "jv",
      "pinyin_segments": [
-      "ju"
+      "jv"
      ],
      "cloud_eligible": true,
      "ai_eligible": true

@@ -1,16 +1,32 @@
 #!/usr/bin/env bash
 set -euo pipefail
 repo_root=$(cd "$(dirname "$0")/../.." && pwd)
+is_windows_host=0
+# Windows (Git Bash/MSYS) 下 cargo、clang、llvm-readobj 都是原生程序，不认 /c/... 的 POSIX 路径；
+# 统一转成 C:/... 混合风格，bash 内建命令同样接受这一风格。
+case "$(uname -s)" in
+  MINGW*|MSYS*|CYGWIN*)
+    is_windows_host=1
+    if command -v cygpath >/dev/null; then
+      repo_root=$(cygpath -m "$repo_root")
+    fi
+    ;;
+esac
+repo_root=${repo_root%/}
 cd "$repo_root"
 abi=${1:-arm64-v8a}
 case "$abi" in
-  arm64-v8a) rust_target=aarch64-unknown-linux-ohos; runtime_triple=aarch64-linux-ohos ;;
-  armeabi-v7a) rust_target=armv7-unknown-linux-ohos; runtime_triple=arm-linux-ohos ;;
-  x86_64) rust_target=x86_64-unknown-linux-ohos; runtime_triple=x86_64-linux-ohos ;;
+  arm64-v8a) rust_target=aarch64-unknown-linux-ohos; runtime_triple=aarch64-linux-ohos; extra_clang_flags="" ;;
+  armeabi-v7a) rust_target=armv7-unknown-linux-ohos; runtime_triple=arm-linux-ohos; extra_clang_flags="-march=armv7-a -mfloat-abi=softfp -mtune=generic-armv7-a -mthumb" ;;
+  x86_64) rust_target=x86_64-unknown-linux-ohos; runtime_triple=x86_64-linux-ohos; extra_clang_flags="" ;;
   *) echo "Supported OpenHarmony ABIs: arm64-v8a, armeabi-v7a, x86_64" >&2; exit 1 ;;
 esac
 # DevEco Studio ships the NDK inside the app bundle. A standalone command-line SDK works too, as long as it points at the directory holding sysroot and build/cmake/ohos.toolchain.cmake.
 ndk=${MSIME_OHOS_NDK:-/Applications/DevEco-Studio.app/Contents/sdk/default/openharmony/native}
+if [[ "$is_windows_host" -eq 1 ]] && command -v cygpath >/dev/null; then
+  ndk=$(cygpath -m "$ndk")
+fi
+ndk=${ndk%/}
 if [[ ! -f "$ndk/build/cmake/ohos.toolchain.cmake" ]]; then
   echo "OpenHarmony NDK not found. Install DevEco Studio or set MSIME_OHOS_NDK to a native SDK containing build/cmake/ohos.toolchain.cmake" >&2
   exit 1
@@ -21,12 +37,15 @@ if [[ ! -x "$compiler" ]]; then
   echo "Missing $compiler; this NDK does not provide a wrapper for $rust_target" >&2
   exit 1
 fi
+if [[ ! -x "${compiler}++" ]]; then
+  echo "Missing ${compiler}++; this NDK does not provide a C++ wrapper for $rust_target" >&2
+  exit 1
+fi
 # 发布与原生构建复用此入口；已选 ABI 的符号回归缺工具时直接失败。
 MSIME_OHOS_NDK="$ndk" python3 scripts/test-harmony-crash-symbols.py --require-tools --target "$rust_target"
 cargo_linker="CARGO_TARGET_$(printf '%s' "$rust_target" | tr '[:lower:]-' '[:upper:]_')_LINKER"
 underscored=${rust_target//-/_}
 # 整句联想「增强」的逐键重排跑在 ONNX Runtime 上（host-api 的 `onnx-rerank` 特性，见 .agents/notes/implemented/architecture/2026-11-01-onnx-rerank-backend.md）：精简构建的静态库（tools/onnxruntime-minimal 的 ohos-arm64）按 resources/onnxruntime-minimal.lock.json 下载核对，链进 libmsime_host_api.so。只有 arm64：32 位不在锁里，x86_64（模拟器）的库编不出来（见 tools/onnxruntime-minimal/build.sh），这两个 ABI 照旧不开这个特性，退回随包的句子模型。ort-sys 不认识 ohos 目标，默认去链 libstdc++，鸿蒙没有它；ORT_CXX_STDLIB 换成 NDK 的 libc++_shared.so，也就是下面随 HAP 带的那一份。
-ort_env=()
 cargo_features=()
 if [[ "$abi" == arm64-v8a ]]; then
   ort_location=$(python3 scripts/fetch_onnxruntime.py --target "$rust_target")
@@ -36,16 +55,76 @@ if [[ "$abi" == arm64-v8a ]]; then
   if [ -d "$repo_root/target/ohos-cargo/$rust_target" ] && [ "$(cat "$ort_stamp" 2>/dev/null)" != "$ort_library_sha" ]; then
     CARGO_TARGET_DIR="$repo_root/target/ohos-cargo" cargo clean -p ort-sys --target "$rust_target" --release
   fi
-  ort_env=(ORT_LIB_LOCATION="$ort_location" ORT_CXX_STDLIB=c++_shared)
   cargo_features=(--features onnx-rerank)
 fi
-env "CC_${underscored}=$compiler" "CXX_${underscored}=${compiler}++" \
-  "AR_${underscored}=$ndk/llvm/bin/llvm-ar" "$cargo_linker=$compiler" \
-  CARGO_TARGET_DIR="$repo_root/target/ohos-cargo" \
-  CARGO_PROFILE_RELEASE_DEBUG=line-tables-only CARGO_PROFILE_RELEASE_STRIP=none \
-  ${ort_env[@]+"${ort_env[@]}"} \
+# Windows 下 cargo/构建脚本（cc crate、rustc 的 linker）无法 spawn 无扩展名的 POSIX 包装脚本；
+# 若 NDK 里已有同目标的 .cmd 垫片则直接复用，否则在 target/ohos-wrappers/ 自动生成指向 clang.exe / clang++.exe 的 .cmd 包装，
+# 无需手工改动 NDK 安装目录；bash 内部的编译/链接调用仍走原包装脚本。
+compiler_cmd="$compiler"
+compiler_cmd_pp="${compiler}++"
+ar_cmd="$ndk/llvm/bin/llvm-ar"
+if [[ -f "${ar_cmd}.exe" ]]; then
+  ar_cmd="${ar_cmd}.exe"
+fi
+if [[ "$is_windows_host" -eq 1 ]]; then
+  ndk_cmd_c="$ndk/llvm/bin/${rust_target}-clang.cmd"
+  ndk_cmd_cxx="$ndk/llvm/bin/${rust_target}-clang++.cmd"
+  if [[ -f "$ndk_cmd_c" && -f "$ndk_cmd_cxx" ]]; then
+    compiler_cmd="$ndk_cmd_c"
+    compiler_cmd_pp="$ndk_cmd_cxx"
+  else
+    clang_exe="$ndk/llvm/bin/clang.exe"
+    clangxx_exe="$ndk/llvm/bin/clang++.exe"
+    if [[ ! -f "$clang_exe" || ! -f "$clangxx_exe" ]]; then
+      echo "Missing $clang_exe or $clangxx_exe; cannot generate Windows .cmd wrappers for $rust_target" >&2
+      exit 1
+    fi
+    wrapper_dir="$repo_root/target/ohos-wrappers"
+    mkdir -p "$wrapper_dir"
+    ndk_win="$ndk"
+    if command -v cygpath >/dev/null; then
+      ndk_win=$(cygpath -w "$ndk")
+    fi
+    ndk_win=${ndk_win%\\}
+    compiler_cmd="$wrapper_dir/${rust_target}-clang.cmd"
+    compiler_cmd_pp="$wrapper_dir/${rust_target}-clang++.cmd"
+    printf '@echo off\r\n"%s\\llvm\\bin\\clang.exe" --target=%s "--sysroot=%s\\sysroot" -D__MUSL__%s %%*\r\n' \
+      "$ndk_win" "$runtime_triple" "$ndk_win" "${extra_clang_flags:+ $extra_clang_flags}" > "$compiler_cmd"
+    printf '@echo off\r\n"%s\\llvm\\bin\\clang++.exe" --target=%s "--sysroot=%s\\sysroot" -D__MUSL__%s %%*\r\n' \
+      "$ndk_win" "$runtime_triple" "$ndk_win" "${extra_clang_flags:+ $extra_clang_flags}" > "$compiler_cmd_pp"
+  fi
+  [[ -f "$compiler_cmd" ]] || { echo "Missing $compiler_cmd" >&2; exit 1; }
+  [[ -f "$compiler_cmd_pp" ]] || { echo "Missing $compiler_cmd_pp" >&2; exit 1; }
+fi
+# 脚本自身在 bash 里编译/链接 C++（miniaudio、client_napi）时也不能直接调用 NDK 自带的 `${target}-clang++` 包装脚本：
+# 那个 sh 脚本内部是 `exec $SOURCE/clang++ ...`，没给自身路径加引号，NDK 装在含空格的目录（如 `C:/Program Files/...`）下会因拆词失败。
+# Windows 上改为直接调用 clang++.exe 并显式带上 --target/--sysroot/-D__MUSL__（与生成的 .cmd 包装同参数）；其他平台沿用原包装脚本。
+if [[ "$is_windows_host" -eq 1 ]]; then
+  cxx_cmd=("$ndk/llvm/bin/clang++.exe" "--target=$runtime_triple" "--sysroot=$ndk/sysroot" -D__MUSL__)
+  if [[ -n "$extra_clang_flags" ]]; then
+    # shellcheck disable=SC2206
+    cxx_cmd+=($extra_clang_flags)
+  fi
+else
+  cxx_cmd=("${compiler}++")
+fi
+# 用子 shell 内的 export 而不是 `env VAR=... cargo`：部分 Windows 沙箱环境下 `env` 形态会让 cargo 静默退出（exit 0、无产物），
+# export 形态行为正常，双引号同时保证含空格的 NDK/仓库路径不被拆词。
+(
+  export "CC_${underscored}=$compiler_cmd"
+  export "CXX_${underscored}=$compiler_cmd_pp"
+  export "AR_${underscored}=$ar_cmd"
+  export "$cargo_linker=$compiler_cmd"
+  export CARGO_TARGET_DIR="$repo_root/target/ohos-cargo"
+  export CARGO_PROFILE_RELEASE_DEBUG=line-tables-only
+  export CARGO_PROFILE_RELEASE_STRIP=none
+  if [[ "$abi" == arm64-v8a ]]; then
+    export ORT_LIB_LOCATION="$ort_location"
+    export ORT_CXX_STDLIB=c++_shared
+  fi
   cargo rustc -p msime-host-api ${cargo_features[@]+"${cargo_features[@]}"} --target "$rust_target" --release --locked -- \
     -C link-arg=-Wl,--build-id=sha1
+)
 if [[ "$abi" == arm64-v8a ]]; then
   mkdir -p "$repo_root/target/ohos-cargo"
   printf '%s\n' "$ort_library_sha" > "$ort_stamp"
@@ -65,10 +144,10 @@ if [[ "$abi" == arm64-v8a ]]; then
 fi
 # miniaudio decodes and pitches the key-sound samples (native/key_sound_render.cpp). It is the single header the Windows host already pins, and like there its implementation is third-party code compiled at the toolchain's default warning level, outside the -Werror set below.
 miniaudio="platforms/windows/third_party/miniaudio"
-"${compiler}++" -std=c++17 -fPIC -O2 -c platforms/harmony/native/miniaudio.cpp -I"$miniaudio" \
+"${cxx_cmd[@]}" -std=c++17 -fPIC -O2 -c platforms/harmony/native/miniaudio.cpp -I"$miniaudio" \
   -o "$output/miniaudio.o"
 # The ArkTS side reaches the C ABI through this module. --no-undefined keeps a missing binding a link error here rather than a failed import on the device.
-"${compiler}++" -std=c++17 -g -Wl,--build-id=sha1 -shared -fPIC -Wall -Wextra -Werror \
+"${cxx_cmd[@]}" -std=c++17 -g -Wl,--build-id=sha1 -shared -fPIC -Wall -Wextra -Werror \
   -Wl,--no-undefined -Wl,-soname,libmsimeclient.so \
   platforms/harmony/native/client_napi.cpp platforms/harmony/native/key_sound_render.cpp \
   platforms/harmony/native/skin_folder_copy.cpp \

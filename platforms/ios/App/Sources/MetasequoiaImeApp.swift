@@ -77,6 +77,7 @@ struct MetasequoiaImeApp: App {
       #endif
     }
     .onChange(of: scenePhase) { _, phase in
+      SettingsWebDAVCenter.shared.setForeground(phase == .active)
       // 词库同步只在 App 在前台时按 Rust 给的间隔定时，进了后台就停。
       if phase == .background { DictionarySyncCenter.shared.onBackground() }
       guard phase == .active else { return }

@@ -26,7 +26,7 @@ export interface CommunityPageProps {
   candidateSkins?: CandidateSkinCommunityClient;
   /** The installed external skins, which the candidate gallery publishes from and checks before replacing one. */
   localSkins?: () => Promise<SkinCatalog>;
-  openSkinDirectory?: () => Promise<void>;
+  openSkinDirectory?: () => Promise<void | boolean>;
   /** Reads an installed package's images, so publishing can draw a preview for a package without one. */
   readSkinImage?: SkinImageReader;
   /** 回到主题页的本地皮肤标签，启用已安装的候选窗口皮肤。 */

@@ -1434,6 +1434,7 @@ final class ImeLetterRows {
 
     /** 分词键：拼音组字时送 `'`，在已打的组码末尾定一个音节分界；空闲时和五笔组字中打开符号面板（面板先按高亮行结束组字）。 */
     private void fourteenKeySeparator() {
+        if (ImeGridHelpcodeEntry.tryTap(s)) return;
         if (separatesSyllables()) s.character('\'', false);
         else s.imePanels.showSymbolPanel();
     }
@@ -1461,7 +1462,8 @@ final class ImeLetterRows {
         if (fourteenSeparatorKey == null) return;
         s.imeKeyFaces.show(fourteenSeparatorKey, KeyFaceSpecs.FOURTEEN_SEPARATOR);
         String description = "按键 " + GridHelpcodePolicy.separatorDescription(
-            FourteenKeyLayout.separatorDescription(separatesSyllables()), ImeGridHelpcodeEntry.available(s));
+            FourteenKeyLayout.separatorDescription(separatesSyllables()),
+            ImeGridHelpcodeEntry.available(s), gridLettersEighteen);
         if (!description.equals(String.valueOf(fourteenSeparatorKey.getContentDescription())))
             fourteenSeparatorKey.setContentDescription(description);
     }
