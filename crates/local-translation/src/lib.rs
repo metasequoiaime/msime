@@ -13,6 +13,12 @@ mod prompt;
 mod runtime;
 #[cfg(feature = "runtime")]
 pub use runtime::Translator;
+#[cfg(all(
+    feature = "windows-vulkan",
+    target_os = "windows",
+    target_arch = "x86_64"
+))]
+mod windows_vulkan;
 
 pub use msime_client_core::local_translation::{language_name, LANGUAGES};
 

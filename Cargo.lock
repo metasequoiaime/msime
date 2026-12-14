@@ -3452,8 +3452,10 @@ name = "msime-local-translation"
 version = "0.1.0"
 dependencies = [
  "llama-cpp-2",
+ "llama-cpp-sys-2",
  "msime-client-core",
  "thiserror 2.0.21",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
