@@ -1,5 +1,8 @@
 //! 14／18 键双拼的逐音节直接辅助码。保留原组码和普通候选，只为带辅码的完整解释补查候选。
 
+use std::cmp::Reverse;
+use std::collections::HashMap;
+
 use super::{KeyGrid, NineKeySession, SpellingTable, QUERY_PATH_LIMIT};
 use crate::helpcode::SharedKeymap;
 use crate::quanpin::dictionary::RowCacheBatch;
@@ -25,6 +28,7 @@ struct Search<'a, 'db> {
     digits: &'a str,
     budget: usize,
     queries: usize,
+    sentences: bool,
     sentence_paths: Vec<(String, Vec<&'a str>)>,
     rows: Vec<WordItem>,
 }
@@ -44,6 +48,7 @@ impl GridDirect {
         if digits.len() < 3 {
             return Vec::new();
         }
+        let sentences = dictionary.grid_sentence_enabled();
         let mut search = Search {
             dictionary,
             direct: self,
@@ -52,6 +57,7 @@ impl GridDirect {
             digits,
             budget: 512,
             queries: QUERY_PATH_LIMIT,
+            sentences,
             sentence_paths: Vec::new(),
             rows: Vec::new(),
         };
@@ -75,8 +81,42 @@ impl GridDirect {
 
 impl<'a> Search<'a, '_> {
     fn try_sentences(&mut self) {
-        for (reading, codes) in &self.sentence_paths {
-            let syllables: Vec<_> = reading.split('\'').map(str::to_owned).collect();
+        // 同一组码常有多条完整读音。先按各音节是否有符合辅码的字排整句切分，
+        // 避免把整句预算先用在查得早却一个词边都拼不出的读音上。
+        let mut weights = HashMap::new();
+        let mut paths: Vec<_> = self
+            .sentence_paths
+            .iter()
+            .map(|(reading, codes)| {
+                let syllables: Vec<_> = reading.split('\'').map(str::to_owned).collect();
+                let mut hits = 0;
+                let mut score = 0i64;
+                for (syllable, &code) in syllables.iter().zip(codes) {
+                    if let Some(weight) =
+                        *weights.entry((syllable.clone(), code)).or_insert_with(|| {
+                            self.dictionary
+                                .conversion_rows(std::slice::from_ref(syllable), i32::MAX as usize)
+                                .iter()
+                                .find(|row| {
+                                    matches_codes(
+                                        &row.value,
+                                        &[code],
+                                        self.keyboard,
+                                        &self.direct.table,
+                                    )
+                                })
+                                .map(|row| row.weight)
+                        })
+                    {
+                        hits += 1;
+                        score = score.saturating_add(weight);
+                    }
+                }
+                (Reverse((hits, score)), reading, codes, syllables)
+            })
+            .collect();
+        paths.sort_by_key(|(score, ..)| *score);
+        for (_, reading, codes, syllables) in paths.into_iter().take(4) {
             self.rows.extend(self.dictionary.constrained_grid_sentences(
                 &syllables,
                 reading,
@@ -116,11 +156,7 @@ impl<'a> Search<'a, '_> {
                         && matches_codes(&row.word, codes, self.keyboard, &self.direct.table)
                 },
             );
-            if self.rows.is_empty()
-                && rows.is_empty()
-                && codes.len() >= 2
-                && self.sentence_paths.len() < 4
-            {
+            if self.sentences && self.rows.is_empty() && rows.is_empty() && codes.len() >= 2 {
                 self.sentence_paths.push((reading.clone(), codes.clone()));
             }
             self.rows.extend(rows);

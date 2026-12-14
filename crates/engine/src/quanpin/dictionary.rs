@@ -761,6 +761,10 @@ impl QuanpinDictionary {
         cached_lattice_span(&self.database, &mut self.lattice_span_cache, span, limit)
     }
 
+    pub(crate) fn grid_sentence_enabled(&self) -> bool {
+        self.sentence_association.word_lattice
+    }
+
     /// 组码已限定音节和其中的辅助码时，先筛词边再解码，避免同音高频词提前挤掉匹配字。
     pub(crate) fn constrained_grid_sentences(
         &mut self,
@@ -768,9 +772,6 @@ impl QuanpinDictionary {
         reading: &str,
         accepts: impl Fn(usize, &str) -> bool,
     ) -> Vec<WordItem> {
-        if !self.sentence_association.word_lattice {
-            return Vec::new();
-        }
         self.validate_row_caches();
         let personal = self.personal.model();
         let mut options = self.sentence_tables.options(self.sentence_alternatives);
