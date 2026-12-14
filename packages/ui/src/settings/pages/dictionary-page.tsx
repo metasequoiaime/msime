@@ -40,6 +40,7 @@ import { cloudDictionaryTab, dictionaryTabs } from "../dictionary-tabs";
 import { CloudDictionaryTab } from "../cloud-dictionary-tab";
 import { ResourceDictionaryLookup } from "../resource-dictionary-lookup";
 import { DictionarySyncSection } from "../dictionary-sync-section";
+import { useSettingsText } from "../settings-language";
 
 export { dictionaryKindKeyHint } from "../../dictionary/dictionary-messages";
 
@@ -53,6 +54,7 @@ function fileFormat(fileName: string, chosen: DictionaryPageFormat): DictionaryP
 
 /** 词库查询、个人词库管理与云词库共用顶部标签。 */
 export function DictionarySettingsPage() {
+  const text = useSettingsText();
   const {
     client,
     busy,
@@ -150,10 +152,12 @@ export function DictionarySettingsPage() {
     client.cloudDictionary && !mobilePlatform
       ? ([...dictionaryTabs, cloudDictionaryTab] as const)
       : dictionaryTabs;
-  const shownTabs = tabs.filter((tab) => tab.id !== "lookup" || Boolean(client.dictionary));
+  const shownTabs = tabs
+    .filter((tab) => tab.id !== "lookup" || Boolean(client.dictionary))
+    .map(({ id, title, englishTitle }) => ({ id, title: text(title, englishTitle) }));
   const { tabList, panel, selected } = useSettingsTabs(
     shownTabs,
-    "词库设置分类",
+    text("词库设置分类", "Dictionary settings categories"),
     // 没有本地词库的桌面宿主只剩「管理词库」一项，没有可切换的东西，像手机一样不画标签栏、直接展示。不在列表里的两个面板这时内容为空（「查找词库」要本地词库，「云端词库」有了才会进列表），不会多出东西。
     !mobilePlatform && shownTabs.length > 1,
     dictionaryTab,
@@ -170,7 +174,11 @@ export function DictionarySettingsPage() {
   // HarmonyOS 手机按 Android 的词库页布局：按词库列出，点进去编辑，而不是这张按种类查词条的桌面表单。它在打开时读词库和社区列表，所以只在本页可见时挂载。
   if (harmonyPlatform && mobilePlatform) {
     return (
-      <SettingsPageFieldset disabled={busy} hidden={page !== "dictionary"} ariaLabel="词库">
+      <SettingsPageFieldset
+        disabled={busy}
+        hidden={page !== "dictionary"}
+        ariaLabel={text("词库", "Dictionaries")}
+      >
         {page === "dictionary" && (
           <>
             {client.dictionary?.updates && (
@@ -185,11 +193,19 @@ export function DictionarySettingsPage() {
     );
   }
   return (
-    <SettingsPageFieldset disabled={busy} hidden={page !== "dictionary"} ariaLabel="词库">
+    <SettingsPageFieldset
+      disabled={busy}
+      hidden={page !== "dictionary"}
+      ariaLabel={text("词库", "Dictionaries")}
+    >
       <div className={settings.dictionaryNav}>
         <div className={settings.dictionaryNavCopy}>
-          <span className={settings.dictionaryNavEyebrow}>词库工具</span>
-          <span className={settings.dictionaryNavDescription}>管理本机词条与云端词库</span>
+          <span className={settings.dictionaryNavEyebrow}>
+            {text("词库工具", "Dictionary tools")}
+          </span>
+          <span className={settings.dictionaryNavDescription}>
+            {text("管理本机词条与云端词库", "Manage local entries and cloud dictionaries")}
+          </span>
         </div>
         {tabList}
       </div>

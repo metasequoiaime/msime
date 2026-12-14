@@ -1,4 +1,5 @@
 import type { Preferences } from "../core/preferences-model";
+import type { SettingsText } from "./settings-language";
 import type {
   CloudClipboardRelayPreferences,
   CloudClipboardWebDavPreferences,
@@ -29,12 +30,26 @@ const WEBDAV_WORDS: EndpointWords = {
 };
 
 /** 地址的问题，没有问题时为空。规则与 `crates/client-core/src/preferences.rs` 的 `valid_relay_url` 相同：https（http 只放行本机回环地址）、有主机名、可以带路径前缀，不带查询串、片段和用户信息。只看 `new URL` 的结果不够：末尾单独的 `?`、`#` 在这里解析成空串，Rust 那边却算作带了查询串或片段，保存会失败，所以按原文再查一遍。中继和 WebDAV 网盘用同一条规则，只是提示的说法不同。 */
-function endpointIssue(url: string, words: EndpointWords): string {
-  const full = `请填写以 https:// 开头的完整${words.name}。`;
-  if (!url) return `请填写${words.name}。`;
-  if (new TextEncoder().encode(url).length > MAX_URL_BYTES) return `${words.name}过长。`;
+function endpointIssue(
+  url: string,
+  words: EndpointWords,
+  text: SettingsText = (chinese) => chinese,
+): string {
+  const full = text(
+    `请填写以 https:// 开头的完整${words.name}。`,
+    "Enter the full server URL beginning with https://.",
+  );
+  if (!url) return text(`请填写${words.name}。`, "Enter the server URL.");
+  if (new TextEncoder().encode(url).length > MAX_URL_BYTES) {
+    return text(`${words.name}过长。`, "The server URL is too long.");
+  }
   // eslint-disable-next-line no-control-regex
-  if (/[\u0000-\u001f\u007f]/.test(url)) return `${words.name}不能包含控制字符。`;
+  if (/[\u0000-\u001f\u007f]/.test(url)) {
+    return text(
+      `${words.name}不能包含控制字符。`,
+      "The server URL cannot contain control characters.",
+    );
+  }
   let parsed: URL;
   try {
     parsed = new URL(url);
@@ -46,14 +61,25 @@ function endpointIssue(url: string, words: EndpointWords): string {
     return full;
   }
   if (parsed.username || parsed.password) {
-    return `${words.name}不能包含用户名或密码，${words.credentials}请填在下面。`;
+    return text(
+      `${words.name}不能包含用户名或密码，${words.credentials}请填在下面。`,
+      "Enter your username and app password in the fields below.",
+    );
   }
-  if (url.includes("?") || url.includes("#")) return `${words.name}不能带查询串或片段。`;
+  if (url.includes("?") || url.includes("#")) {
+    return text(
+      `${words.name}不能带查询串或片段。`,
+      "The server URL cannot include a query or fragment.",
+    );
+  }
   if (parsed.protocol === "https:") return "";
   if (parsed.protocol === "http:") {
     return LOOPBACK_HOSTS.includes(parsed.hostname)
       ? ""
-      : `${words.server}必须使用 HTTPS；HTTP 只支持本机回环地址（127.0.0.1、localhost）。`;
+      : text(
+          `${words.server}必须使用 HTTPS；HTTP 只支持本机回环地址（127.0.0.1、localhost）。`,
+          "The server must use HTTPS. HTTP is only supported for loopback addresses such as localhost.",
+        );
   }
   return full;
 }
@@ -64,31 +90,46 @@ export function cloudClipboardRelayUrlIssue(url: string): string {
 }
 
 /** WebDAV 服务器地址（用户选的文件夹）的问题，没有问题时为空。规则与中继地址相同。 */
-export function cloudClipboardWebDavUrlIssue(url: string): string {
-  return endpointIssue(url, WEBDAV_WORDS);
+export function cloudClipboardWebDavUrlIssue(url: string, text?: SettingsText): string {
+  return endpointIssue(url, WEBDAV_WORDS, text);
 }
 
 // eslint-disable-next-line no-control-regex
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
 
 /** WebDAV 账号的问题，没有问题时为空：1 到 256 字节，不含控制字符，也不含冒号（HTTP Basic 鉴权用冒号分隔账号和密码）。与 Rust 的 `valid_webdav_username` 相同。 */
-export function cloudClipboardWebDavUsernameIssue(username: string): string {
-  if (!username) return "请填写网盘账号。";
+export function cloudClipboardWebDavUsernameIssue(
+  username: string,
+  text: SettingsText = (chinese) => chinese,
+): string {
+  if (!username) return text("请填写网盘账号。", "Enter your WebDAV username.");
   if (new TextEncoder().encode(username).length > MAX_WEBDAV_CREDENTIAL_BYTES) {
-    return "网盘账号过长。";
+    return text("网盘账号过长。", "The WebDAV username is too long.");
   }
-  if (CONTROL.test(username)) return "网盘账号不能包含控制字符。";
-  if (username.includes(":")) return "网盘账号不能包含冒号。";
+  if (CONTROL.test(username))
+    return text(
+      "网盘账号不能包含控制字符。",
+      "The WebDAV username cannot contain control characters.",
+    );
+  if (username.includes(":"))
+    return text("网盘账号不能包含冒号。", "The WebDAV username cannot contain a colon.");
   return "";
 }
 
 /** WebDAV 应用密码的问题，没有问题时为空：1 到 256 字节，不含控制字符。与 Rust 的 `valid_webdav_password` 相同。 */
-export function cloudClipboardWebDavPasswordIssue(password: string): string {
-  if (!password) return "请填写应用密码。";
+export function cloudClipboardWebDavPasswordIssue(
+  password: string,
+  text: SettingsText = (chinese) => chinese,
+): string {
+  if (!password) return text("请填写应用密码。", "Enter your app password.");
   if (new TextEncoder().encode(password).length > MAX_WEBDAV_CREDENTIAL_BYTES) {
-    return "应用密码过长。";
+    return text("应用密码过长。", "The app password is too long.");
   }
-  if (CONTROL.test(password)) return "应用密码不能包含控制字符。";
+  if (CONTROL.test(password))
+    return text(
+      "应用密码不能包含控制字符。",
+      "The app password cannot contain control characters.",
+    );
   return "";
 }
 
