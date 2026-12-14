@@ -982,6 +982,8 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${MSIME_ACCOUNT_
 file(READ "${MSIME_ACCOUNT_ERROR_CASES}" msime_account_error_cases_hex HEX)
 string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," msime_account_error_cases_bytes "${msime_account_error_cases_hex}")
 file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/generated/account_errors_cases.inc" "${msime_account_error_cases_bytes}\n")
+add_executable(windows-dictionary-collections-layout tests/ui/dictionary_collections_layout.cpp)
+add_test(NAME windows-dictionary-collections-layout COMMAND windows-dictionary-collections-layout)
 add_executable(windows-account-page-model tests/ui/account_page_model.cpp)
 target_include_directories(windows-account-page-model PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
 target_link_libraries(windows-account-page-model PRIVATE nlohmann_json::nlohmann_json)
