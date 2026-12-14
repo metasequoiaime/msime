@@ -29,6 +29,7 @@
 #include "../HostPrediction.h"
 #include "../../common/PipeMetadata.h"
 #include "../../common/SecondThirdCandidatePolicy.h"
+#include "../../common/ShiftCandidatePolicy.h"
 #include "../../common/WubiCandidateSelectionPolicy.h"
 #include "../../common/VimMode.h"
 #include "../../common/TrilingualCycle.h"
@@ -701,6 +702,7 @@ LRESULT CALLBACK CMetasequoiaIME::_BareShiftKeyboardHookProc(int code, WPARAM wP
                 {
                     if (owner->_bareShiftDownMask == 0)
                     {
+                        owner->_bareShiftOverlapped = false;
                         owner->_staleModifierMaskAfterFocusLoss &=
                             ~msime::windows::kModifierHotkeyShift;
                         owner->_bareShiftArmed = !IsOtherKeyboardKeyDown(
@@ -714,6 +716,8 @@ LRESULT CALLBACK CMetasequoiaIME::_BareShiftKeyboardHookProc(int code, WPARAM wP
                         owner->_bareShiftExpireTick =
                             GetTickCount64() + static_cast<ULONGLONG>(kModifierHotkeyToggleLimit.count());
                     }
+                    if ((owner->_bareShiftDownMask & ~shiftBit) != 0)
+                        owner->_bareShiftOverlapped = true;
                     owner->_bareShiftDownMask |= shiftBit;
                 }
             }
@@ -727,7 +731,8 @@ LRESULT CALLBACK CMetasequoiaIME::_BareShiftKeyboardHookProc(int code, WPARAM wP
                     owner->_bareShiftArmed = false;
                     if (shouldPost && owner->_msgWndHandle != nullptr)
                     {
-                        PostMessage(owner->_msgWndHandle, WM_BareShiftRelease, owner->_bareShiftSequence, 0);
+                        PostMessage(owner->_msgWndHandle, WM_BareShiftRelease, owner->_bareShiftSequence,
+                                    owner->_bareShiftOverlapped ? 0 : MAKELPARAM(virtualKey, scanCode));
                     }
                 }
             }
@@ -751,12 +756,12 @@ void CMetasequoiaIME::_MarkBareShiftHandled()
     }
 }
 
-void CMetasequoiaIME::_HandleHookedBareShiftRelease(UINT sequence)
+void CMetasequoiaIME::_HandleHookedBareShiftRelease(UINT sequence, UINT virtualKey, UINT scanCode)
 {
     if (_bareShiftHook == nullptr || sequence == 0 || sequence != _bareShiftSequence ||
         sequence == _bareShiftHandledSequence || _bareShiftFocusGeneration != _deferredKeyFocusGeneration ||
         !Global::g_connected || _pThreadMgr == nullptr || _pCompositionProcessorEngine == nullptr ||
-        (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0 || !FanyUtils::ReadConfiguredSwitchLanguageHotkeys().shift)
+        (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0)
     {
         return;
     }
@@ -780,8 +785,7 @@ void CMetasequoiaIME::_HandleHookedBareShiftRelease(UINT sequence)
         return;
     }
 
-    BOOL eaten = FALSE;
-    const bool queued = _QueueInputHotkey(context, Global::MetasequoiaIMEGuidImeModePreserveKey, &eaten);
+    const bool queued = _QueueBareShiftTap(context, virtualKey, scanCode, virtualKey != 0);
     DebugTsfIssue47(L"bare-shift-hook-release", FANY_IME_NO_REQUEST_ID, VK_SHIFT, L'\0', 0, 0, queued ? 1 : 0,
                     _IsComposing(),
                     _pCompositionProcessorEngine ? _pCompositionProcessorEngine->GetVirtualKeyLength() : 0, S_OK);
@@ -994,7 +998,8 @@ bool CMetasequoiaIME::_MatchModifierReleaseHotkey(WPARAM wParam, _Out_ GUID *hot
     // 布防记录证明这次单按过；不依赖宿主可能陈旧的 GetKeyState。
     if (IsShiftVk(code) && _shiftHotkeyArmed)
     {
-        const bool fire = now < _modifierHotkeyExpire && FanyUtils::ReadConfiguredSwitchLanguageHotkeys().shift;
+        const auto hotkeys = FanyUtils::ReadConfiguredSwitchLanguageHotkeys();
+        const bool fire = now < _modifierHotkeyExpire && (hotkeys.shift || hotkeys.shift_select_candidates);
         _shiftHotkeyArmed = false;
         _ctrlHotkeyArmed = false;
         if (fire)
@@ -3283,6 +3288,8 @@ void CMetasequoiaIME::_DrainOneDeferredKeyDown()
         MarkNamedpipeSessionDirtyForOwner(this);
         return;
     }
+    if (key.kind == DeferredKeyDown::Kind::ShiftTap && !_ResolveDeferredShiftTap(replayToken))
+        return;
     if (!_ResolveDeferredKeyClassification(replayToken)) return;
     BOOL eaten = FALSE;
     if (key.kind == DeferredKeyDown::Kind::ApplicationKey)
@@ -3338,6 +3345,12 @@ void CMetasequoiaIME::_DrainOneDeferredKeyDown()
     }
     if (_serverUnavailableFallbackActive)
     {
+        if (msime::windows::shift_candidate_request_slot(static_cast<UINT>(key.wParam)))
+        {
+            // 已决定选词的重试不能改成上屏原文。
+            _CompleteDeferredKeyReplay(replayToken);
+            return;
+        }
         _KEYSTROKE_STATE offlineState = key.keyState;
         if (offlineState.Function == FUNCTION_TOGGLE_CHARACTER_SET || offlineState.Function == FUNCTION_TOGGLE_JAPANESE)
         {
@@ -3702,6 +3715,8 @@ CMetasequoiaIME::KeyDownDispatchResult CMetasequoiaIME::_DispatchKeyDown(
             return KeyDownDispatchResult::Complete;
         }
 
+        if (msime::windows::shift_candidate_request_slot(code) && !SupportsShiftCandidateSelection())
+            return KeyDownDispatchResult::Complete;
         if (KeystrokeState.Function == FUNCTION_TOGGLE_CHARACTER_SET && !SupportsCharacterSetShortcut())
         {
             // The transport may have been replaced by an older Server after
@@ -3932,14 +3947,12 @@ STDAPI CMetasequoiaIME::OnTestKeyUp(ITfContext *pContext, WPARAM wParam, LPARAM 
 
     if (IsShiftVk(LOWORD(wParam)))
     {
-        // TSF does not call OnKeyUp after a FALSE test result. Claim and
-        // queue the bare-Shift toggle here while leaving its release visible.
-        // Hosts that never route the release here (Word, mintty) fall back to
-        // the bare-Shift keyboard hook, which _MarkBareShiftHandled() disarms.
+        // 返回 FALSE 后 TSF 不再调用 OnKeyUp。在这里排入单按动作，
+        // 松开事件仍交给应用。没有交来松开的宿主由钩子补上。
         GUID hotkeyGuid = {};
-        BOOL queued = FALSE;
-        const bool toggled =
-            _MatchModifierReleaseHotkey(wParam, &hotkeyGuid) && _QueueInputHotkey(pContext, hotkeyGuid, &queued);
+        const bool toggled = _MatchModifierReleaseHotkey(wParam, &hotkeyGuid) &&
+            _QueueBareShiftTap(pContext, LOWORD(wParam), (static_cast<UINT>(lParam) >> 16) & 0xff,
+                               !_bareShiftOverlapped);
         if (toggled)
         {
             _MarkBareShiftHandled();
@@ -4026,9 +4039,9 @@ STDAPI CMetasequoiaIME::OnKeyUp(ITfContext *pContext, WPARAM wParam, LPARAM lPar
     {
         // Defend against hosts that offer KeyUp without a preceding test.
         GUID hotkeyGuid = {};
-        BOOL queued = FALSE;
-        const bool toggled =
-            _MatchModifierReleaseHotkey(wParam, &hotkeyGuid) && _QueueInputHotkey(pContext, hotkeyGuid, &queued);
+        const bool toggled = _MatchModifierReleaseHotkey(wParam, &hotkeyGuid) &&
+            _QueueBareShiftTap(pContext, LOWORD(wParam), (static_cast<UINT>(lParam) >> 16) & 0xff,
+                               !_bareShiftOverlapped);
         if (toggled)
         {
             _MarkBareShiftHandled();

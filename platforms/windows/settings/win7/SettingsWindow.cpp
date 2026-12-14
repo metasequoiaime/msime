@@ -47,6 +47,7 @@
 #include "StatisticsForm.h"
 #include "ToolbarPreview.h"
 #include "../InputSettingsModel.h"
+#include "../ShiftCandidateSettingsModel.h"
 #include "../PunctuationSettings.h"
 #include "../FloatingToolbarSizeModel.h"
 #include "../SettingsStateDirectory.h"
@@ -1581,7 +1582,10 @@ struct SettingsWindow::State {
       item(L"BUTTON", field.label, WS_TABSTOP | BS_AUTOCHECKBOX | BS_NOTIFY, field.id, top, 28);
       top += 40;
     }
-    selection_height = top + 16;
+    item(L"BUTTON", shift_candidate::title, WS_TABSTOP | BS_AUTOCHECKBOX | BS_NOTIFY,
+         shift_candidate_selection, top, 28);
+    row_help(shift_candidate_help, shift_candidate::title, shift_candidate::help);
+    selection_height = top + 56;
   }
 
   HWND surface_row(Surface target, const wchar_t* type, const wchar_t* text, DWORD style,
@@ -2191,6 +2195,9 @@ struct SettingsWindow::State {
     SendMessageW(choices, CB_SETCURSEL, selected, 0);
     SendMessageW(GetDlgItem(body, backspace_reverts), BM_SETCHECK,
         preferences.value("backspace_reverts_selection", true) ? BST_CHECKED : BST_UNCHECKED, 0);
+    SendMessageW(GetDlgItem(body, shift_candidate_selection), BM_SETCHECK,
+        preferences.value("keybindings", Json::object()).value("shift_tap_select_candidates", false)
+            ? BST_CHECKED : BST_UNCHECKED, 0);
     SendMessageW(GetDlgItem(body, escape_keeps_selected_word), BM_SETCHECK,
         preferences.value("escape_keeps_selected_word", false) ? BST_CHECKED : BST_UNCHECKED, 0);
     for (const auto& field : navigation_checks)
@@ -3185,6 +3192,9 @@ struct SettingsWindow::State {
       }
       if (id == backspace_reverts)
         job.changes.push_back({{"backspace_reverts_selection"},
+            SendMessageW(GetDlgItem(body, id), BM_GETCHECK, 0, 0) == BST_CHECKED});
+      if (id == shift_candidate_selection)
+        job.changes.push_back({{"keybindings", "shift_tap_select_candidates"},
             SendMessageW(GetDlgItem(body, id), BM_GETCHECK, 0, 0) == BST_CHECKED});
       if (id == escape_keeps_selected_word)
         job.changes.push_back({{"escape_keeps_selected_word"},

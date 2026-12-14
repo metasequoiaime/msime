@@ -84,6 +84,7 @@
 #include "PunctuationSettings.h"
 #include "QuickPhraseClearModel.h"
 #include "QuickPhraseSettingsModel.h"
+#include "ShiftCandidateSettingsModel.h"
 #include "SentencePackModel.h"
 #include "SchemeResourcePackCatalog.h"
 #include "SettingsDocumentFile.h"
@@ -14673,6 +14674,9 @@ private:
                                 }, true);
                               }));
 
+    bool_row(word, 0xE8C1, msime::settings::shift_candidate::title,
+             msime::settings::shift_candidate::help,
+             msime::settings::shift_candidate::field, false);
     bool_row(word, 0xE8AB, L"退格键回退已选候选词",
              L"关闭后，退格只删除剩余拼写，保留已选文字；拼写删空时上屏已选文字。",
              L"backspace_reverts_selection", true);

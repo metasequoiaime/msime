@@ -122,6 +122,11 @@ int main()
                     FanyImeProtocol::GroupedPanelKeys | FanyImeProtocol::OrderedPreferences |
                     FanyImeProtocol::QuickPhraseCursor | FanyImeProtocol::TrilingualCycle)) == 0);
     static_assert(FanyImePipeEventType::OpenCloudClipboard == 18);
+    const auto shiftSelection = FanyImeProtocol::Capabilities | FanyImeProtocol::ShiftCandidateSelection;
+    const auto shiftHello = FanyImeProtocol::Hello(7, 24, shiftSelection);
+    CHECK(FanyImeProtocol::Negotiate(shiftHello, shiftSelection).capabilities == shiftSelection);
+    CHECK((FanyImeProtocol::Negotiate(shiftHello).capabilities & FanyImeProtocol::ShiftCandidateSelection) == 0);
+    CHECK((FanyImeProtocol::Negotiate(hello, shiftSelection).capabilities & FanyImeProtocol::ShiftCandidateSelection) == 0);
     // JapaneseToggleShortcut 同样是可选能力，不和已有的能力位重叠。
     static_assert((FanyImeProtocol::Capabilities & FanyImeProtocol::JapaneseToggleShortcut) == 0);
     static_assert((FanyImeProtocol::RequiredCapabilities & FanyImeProtocol::JapaneseToggleShortcut) == 0);

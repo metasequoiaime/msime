@@ -1236,6 +1236,25 @@ std::optional<PendingReply> ReplyComposer::configured_key(
                     (packet.modifiers_down & FanyImePipeFlags::UiLess) != 0);
   }
   const auto panel_view = session.view();
+  if (const auto slot = shift_candidate_request_slot(packet.keycode)) {
+    // 固定选当前页的候选本身。释义预选或数字拼写规则不能截走这个请求。
+    armed_gloss_column_ = 0;
+    translation_page_active_ = false;
+    translation_page_items_.clear();
+    translation_page_view_ = {};
+    nlohmann::json transition{{"handled", true}, {"commit", nullptr},
+                              {"diagnostic", nullptr}, {"view", panel_view}};
+    if (session.input_enabled()) {
+      if (const auto *picked = visible_page_candidate(panel_view.at("candidates"), *slot)) {
+        const auto &id = picked->at("id");
+        transition = session.select(epoch, id.at("generation").get<uint64_t>(),
+                                    id.at("index").get<size_t>());
+      }
+    }
+    return stage({client_, epoch_, packet.request_id, true, std::move(transition)},
+                 ReplyPath::Selection,
+                 (packet.modifiers_down & FanyImePipeFlags::UiLess) != 0);
+  }
   const auto text = static_cast<uint32_t>(packet.wch);
   if (panel_view.value("key_grid", std::string{"none"}) == "eighteen_key" &&
       !panel_view.at("editing_text").get_ref<const std::string &>().empty() &&

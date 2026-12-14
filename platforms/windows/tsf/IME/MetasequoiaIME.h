@@ -527,7 +527,8 @@ class CMetasequoiaIME : public ITfTextInputProcessorEx,
             KeyDown,
             PreservedKey,
             ApplicationText,
-            ApplicationKey
+            ApplicationKey,
+            ShiftTap
         };
 
         Kind kind = Kind::KeyDown;
@@ -633,7 +634,10 @@ class CMetasequoiaIME : public ITfTextInputProcessorEx,
     // stale GetKeyState are handled in the sink through the arming latch.
     void _InitBareShiftKeyboardHook();
     void _UninitBareShiftKeyboardHook();
-    void _HandleHookedBareShiftRelease(UINT sequence);
+    void _HandleHookedBareShiftRelease(UINT sequence, UINT virtualKey, UINT scanCode);
+    bool _QueueBareShiftTap(_In_ ITfContext *pContext, UINT virtualKey, UINT scanCode,
+                            bool singleSide);
+    bool _ResolveDeferredShiftTap(uint64_t replayToken);
     void _MarkBareShiftHandled();
     static LRESULT CALLBACK _BareShiftKeyboardHookProc(int code, WPARAM wParam, LPARAM lParam);
     static thread_local CMetasequoiaIME *_bareShiftHookOwner;
@@ -950,6 +954,7 @@ class CMetasequoiaIME : public ITfTextInputProcessorEx,
 
     HHOOK _bareShiftHook;
     BYTE _bareShiftDownMask;
+    bool _bareShiftOverlapped = false;
     bool _bareShiftArmed;
     UINT _bareShiftSequence;
     UINT _bareShiftHandledSequence;
