@@ -1230,6 +1230,32 @@ final class OnboardingUITests: XCTestCase {
   }
 
   @MainActor
+  func testWelcomeLoginSheetReturnsToLastStep() throws {
+    continueAfterFailure = false
+    let app = XCUIApplication()
+    app.launchArguments = ["--reset-onboarding-for-ui-tests"]
+    app.launch()
+    skipSplash(in: app)
+    let next = app.buttons["nextOnboardingButton"]
+    XCTAssertTrue(next.waitForExistence(timeout: 5))
+    for step in 1...3 {
+      XCTAssertTrue(wait(app.staticTexts["onboardingProgress"], until: "label == '\(step) / 4'"))
+      next.tap()
+    }
+    let login = app.buttons["onboardingSignInButton"]
+    let finish = app.buttons["finishOnboardingButton"]
+    XCTAssertTrue(finish.waitForExistence(timeout: 5))
+    if !login.exists && finish.label == "开始使用" { throw XCTSkip("模拟器已有登录会话") }
+    XCTAssertTrue(login.waitForExistence(timeout: 5))
+    login.tap()
+    let close = app.buttons["accountLoginClose"]
+    XCTAssertTrue(close.waitForExistence(timeout: 5))
+    close.tap()
+    XCTAssertTrue(login.waitForExistence(timeout: 5))
+    XCTAssertEqual(app.staticTexts["onboardingProgress"].label, "4 / 4")
+  }
+
+  @MainActor
   func testReplayedWelcomeStartRespondsOutsideText() {
     let app = XCUIApplication()
     app.launchArguments = ["-hasCompletedOnboarding", "YES"]

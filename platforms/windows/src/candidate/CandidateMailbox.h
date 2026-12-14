@@ -305,18 +305,27 @@ public:
       // already superseded by a later key. Normal commits and focus changes
       // must disappear immediately, preserving the typing snap.
       if ((packet.modifiers_down & internal_late_event) != 0) {
-        if (!pending_hide_)
-          pending_hide_ = std::chrono::steady_clock::now() + hide_grace;
+        const bool retain_view =
+            (packet.modifiers_down & internal_retained_late_hide) != 0;
+        if (!retain_view && suppressed_) {
+          // 候选已收起时，组字取消可以立即清空，避免紧随其后的 Show 恢复旧内容。
+          pending_hide_.reset();
+          clear_view_locked();
+          break;
+        }
+        if (!pending_hide_) {
+          pending_hide_ = PendingHide{std::chrono::steady_clock::now() + hide_grace,
+                                      retain_view};
+        } else {
+          pending_hide_->retain_view = pending_hide_->retain_view && retain_view;
+        }
       } else {
         pending_hide_.reset();
         suppressed_ = true;
         // 上屏、取消之后跟来的这个隐藏只是确认组字已经结束，保留投递时记下的原因。
         if (latest_->visible)
           latest_->composition_ended = english_mode;
-        latest_->visible = false;
-        latest_->preedit.clear();
-        latest_->candidates.clear();
-        clear_expansion_locked();
+        clear_view_locked();
       }
       break;
     case FanyImePipeEventType::ShowCandidateWnd:
@@ -426,24 +435,37 @@ public:
 private:
   static constexpr auto hide_grace = std::chrono::milliseconds(24);
 
-  void apply_pending_hide_locked() {
-    if (!pending_hide_ || std::chrono::steady_clock::now() < *pending_hide_)
-      return;
-    pending_hide_.reset();
-    if (!latest_)
-      return;
-    suppressed_ = true;
+  struct PendingHide {
+    std::chrono::steady_clock::time_point deadline;
+    bool retain_view;
+  };
+
+  void clear_view_locked() {
     latest_->visible = false;
     latest_->preedit.clear();
     latest_->candidates.clear();
     clear_expansion_locked();
   }
 
+  void apply_pending_hide_locked() {
+    if (!pending_hide_ || std::chrono::steady_clock::now() < pending_hide_->deadline)
+      return;
+    const bool retain_view = pending_hide_->retain_view;
+    pending_hide_.reset();
+    if (!latest_)
+      return;
+    suppressed_ = true;
+    if (retain_view)
+      clear_expansion_locked();
+    else
+      clear_view_locked();
+  }
+
   std::mutex mutex_;
   std::shared_ptr<std::atomic<bool>> show_cloud_badge_;
   bool stopped_ = false;
   bool suppressed_ = false;
-  std::optional<std::chrono::steady_clock::time_point> pending_hide_;
+  std::optional<PendingHide> pending_hide_;
   std::optional<CandidatePresentation> latest_;
   // 最近一次翻译算出的读音，按候选文字存，见 translations()。
   CandidateReadings readings_;
