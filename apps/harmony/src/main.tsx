@@ -1,9 +1,11 @@
+import { useHarmonySettingsLanguage } from "./settings-language";
 import { HarmonyLaunch } from "./launch";
 import { pendingSettingsLink, settingsLink, type SettingsLink } from "./settings-link";
 import { StrictMode } from "react";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
+  SettingsLanguageContext,
   SettingsPage,
   SettingsStartupPage,
   WelcomeFlowPage,
@@ -136,6 +138,7 @@ interface NativeBridge {
   savePreferences(expectedRevision: number, document: string): string;
   /** The capability record for this host, as client-core writes it. */
   hostCapabilities(): string;
+  settingsLanguage(): string;
   scanSkinCatalog(): string;
   readSkinImage(id: string, relative: string): string;
   readSkinFont(id: string, relative: string): string;
@@ -2079,6 +2082,7 @@ function HarmonySettings({
   // the flow replaces the page rather than sitting somewhere inside it. Skipping is allowed: a
   // keyboard the user has decided to set up later is not a reason to withhold its settings.
   const [bootstrapRequired, setBootstrapRequired] = useState(onboarding);
+  const language = useHarmonySettingsLanguage(native);
   // 流程绘制所用的外观：首次启动用系统外观，重放时用用户自己的选择。
   const [flowTheme, setFlowTheme] = useState<FlowTheme>(SYSTEM_THEME);
   // 设置打开时所在的页面：键盘链接到的页面，或流程最后「登录」之后的「我的」，登录入口就在那里。
@@ -2149,14 +2153,16 @@ function HarmonySettings({
   const dark = useDocumentDark();
   const appTheme = useResolvedAppTheme(client.appTheme, dark);
   const withLaunch = (content: ReactNode) => (
-    <HarmonyLaunch
-      mobile={client.host?.mobile_settings !== false}
-      appTheme={appTheme}
-      chrome={client.chrome}
-      dark={dark}
-    >
-      {content}
-    </HarmonyLaunch>
+    <SettingsLanguageContext.Provider value={language}>
+      <HarmonyLaunch
+        mobile={client.host?.mobile_settings !== false}
+        appTheme={appTheme}
+        chrome={client.chrome}
+        dark={dark}
+      >
+        {content}
+      </HarmonyLaunch>
+    </SettingsLanguageContext.Provider>
   );
   if (bootstrapRequired) {
     // 流程中选的方案正是那一步的意义所在；丢掉它会让用户的键盘仍是他们刚刚放弃的布局。写入方式与移动端宿主相同，这样在它们之间同步的配置含义一致。「跳过」也保留它：提前离开引导不等于放弃已在其中做出的选择。
@@ -2195,6 +2201,7 @@ function HarmonySettings({
       <div className="contents" inert={cloudClipboardOpen || cloudDictionaryOpen}>
         <SettingsPage
           client={client}
+          language={language}
           initialPage={initialLink?.page}
           initialTarget={initialLink?.target}
           route={route}

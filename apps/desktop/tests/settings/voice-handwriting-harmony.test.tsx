@@ -3,7 +3,12 @@ import { testHost } from "../support/host";
 import { saveSettingsNow, settingsFormReady } from "../support/settings-form";
 import { afterEach, expect, test, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { SettingsPage, type MobileKeyboardFeedback, type Snapshot } from "@msime/ui";
+import {
+  SettingsPage,
+  type MobileKeyboardFeedback,
+  type SettingsLanguage,
+  type Snapshot,
+} from "@msime/ui";
 import { doubaoServiceStatus } from "../../../../packages/ui/src/settings/voice-settings-content";
 
 afterEach(() => {
@@ -46,6 +51,7 @@ function renderSettings({
   voiceHotkeys,
   aiGeneration,
   osName,
+  language,
 }: {
   page: string;
   preferences?: Record<string, unknown>;
@@ -59,6 +65,7 @@ function renderSettings({
   aiGeneration?: boolean;
   /** 宿主自报的系统显示名（非华为设备报 `OpenHarmony`）。 */
   osName?: string;
+  language?: SettingsLanguage;
 }) {
   const save = vi.fn().mockImplementation(async (_revision: number, next: unknown) => ({
     ...snapshot(),
@@ -69,6 +76,7 @@ function renderSettings({
   render(
     <SettingsPage
       initialPage={page}
+      language={language}
       client={{
         load: vi.fn().mockResolvedValue(snapshot(preferences)),
         save,
@@ -809,4 +817,27 @@ test("非华为 OpenHarmony 设备不提供系统语音识别，已有 system �
     name: "系统识别（当前平台不可用）",
   }) as HTMLOptionElement;
   expect(fallback.disabled).toBe(true);
+});
+
+test("鸿蒙英文语音菜单保存识别语种值", async () => {
+  const { save } = renderSettings({
+    page: "voice",
+    language: "en",
+    preferences: { voice_input: { enabled: true, language: "zh-cn", asr_provider: "doubao" } },
+  });
+  await settingsFormReady();
+  expect(screen.getByRole("heading", { name: "Voice Input" })).toBeTruthy();
+  const sheet = openSheet("Recognition language");
+  expect(within(sheet).getByRole("button", { name: "Mandarin" }).getAttribute("aria-current")).toBe(
+    "true",
+  );
+  fireEvent.click(within(sheet).getByRole("button", { name: "Cantonese" }));
+  await waitFor(() =>
+    expect(save).toHaveBeenCalledWith(
+      3,
+      expect.objectContaining({
+        voice_input: expect.objectContaining({ language: "yue", asr_provider: "doubao" }),
+      }),
+    ),
+  );
 });
