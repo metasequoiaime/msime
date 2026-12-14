@@ -1601,6 +1601,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     personalDictionaryTimer = nil
     idleMaintenance.cancel()
     closeKeyboardPicker()
+    spaceArcFan.finish()
     // 键盘收起时还开着键盘调整就按确认保存：调到满意直接收起是最自然的结束方式，与 Android 收起即保存一致。
     closeKeyboardAdjust()
     endKeyboardCursorSwipe()
@@ -12384,6 +12385,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
   /// iPad 旋转时 size class 不变，trait 观察器不会被叫到；转完再核对一次分离式键盘（viewDidLayoutSubviews 通常已经处理过）。
   override func viewWillTransition(to size: CGSize, with coordinator: UIViewControllerTransitionCoordinator) {
     super.viewWillTransition(to: size, with: coordinator)
+    spaceArcFan.finish()
     coordinator.animate(alongsideTransition: nil) { [weak self] _ in
       guard let self else { return }
       updateSplitKeyboardIfNeeded()

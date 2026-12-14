@@ -199,12 +199,11 @@ final class SpaceArcFanMenuView: UIView {
   private var highlighted: SpaceArcFanCell?
 
   func configure(side: SpaceArcFanSide, geometry: SpaceArcFanGeometry) {
-    let alpha = CGFloat(SpaceArcFanPreference.backgroundAlpha)
-    let changed = side != self.side || geometry != self.geometry || alpha != self.backgroundAlpha
     self.side = side
     self.geometry = geometry
-    self.backgroundAlpha = alpha
-    if changed { setNeedsDisplay() }
+    self.backgroundAlpha = CGFloat(SpaceArcFanPreference.backgroundAlpha)
+    // 每次弹出都重绘：即使方向、几何和不透明度未变，十格动作或键盘皮肤/明暗也可能已更新。
+    setNeedsDisplay()
   }
 
   func highlight(_ cell: SpaceArcFanCell?) {

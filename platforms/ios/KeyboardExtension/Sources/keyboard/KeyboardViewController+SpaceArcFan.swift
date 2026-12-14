@@ -9,7 +9,10 @@ extension KeyboardViewController {
   /// 扇形 pan 与横滑 pan 同时挂在空格上，这里和 `gestureRecognizerShouldBegin` 的 spaceCursorPan 分支用同一个判据。
   /// 「键盘设置 → 手势」里关掉这个菜单时一律不接管：空格上滑回到 `BottomKeySwipePreference` 的设置。
   func spaceArcFanClaims(_ velocity: CGPoint) -> Bool {
-    SpaceArcFanPreference.isEnabled
+    let w = view.bounds.width
+    let h = view.bounds.height
+    return SpaceArcFanPreference.isEnabled
+      && w > 0 && h > 2 * SpaceArcFanGeometry.ringWidth && w >= h
       && velocity.x.isFinite && velocity.y.isFinite
       && velocity.y < -120 && abs(velocity.y) > abs(velocity.x) * 0.35
   }

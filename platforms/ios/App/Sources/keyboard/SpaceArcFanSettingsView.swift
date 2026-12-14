@@ -30,7 +30,7 @@ struct SpaceArcFanSettingsView: View {
           }
         }
 
-        DesignGroup(title: "外观", footer: "按住空格沿弧线上滑，松手落在哪一格就执行哪一格。向右滑在右边展开，向左滑在左边展开；菜单弹出时键盘压一层 15% 的黑色。") {
+        DesignGroup(title: "外观", info: "按住空格沿弧线上滑，松手落在哪一格就执行哪一格。向右滑在右边展开，向左滑在左边展开；菜单弹出时键盘压一层 15% 的黑色。") {
           DesignSliderRow(title: "背景不透明度",
                           info: "扇形格子底色的深浅；选中那一格保持原样",
                           value: Binding(get: { Double(backgroundPercent) },

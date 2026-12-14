@@ -253,7 +253,8 @@ class SpaceArcFanContract(unittest.TestCase):
     def test_redraw_clears_old_menu_and_overlay(self):
         # clear 色配普通填充不会擦像素，必须走 .clear 混合模式，否则左右两盘和高亮会叠在一起。
         self.assertIn("UIRectFillUsingBlendMode(rect, .clear)", MENU)
-        self.assertIn("if changed { setNeedsDisplay() }", MENU)
+        # 每次 configure 都无条件重绘，避免修改十格动作或切换皮肤后同侧弹出显示旧内容。
+        self.assertIn("setNeedsDisplay()", MENU)
         self.assertIn("menuView.configure(side: side, geometry: geometry)", MENU)
 
     def test_dim_overlay_is_separate_opaque_free_view(self):
@@ -276,15 +277,22 @@ class SpaceArcFanContract(unittest.TestCase):
         self.assertIn("static let backgroundPercentRange = 30...100", PREF)
         self.assertIn("static var backgroundAlpha: Double { Double(backgroundPercent) / 100 }", PREF)
         self.assertIn("CGFloat(SpaceArcFanPreference.backgroundAlpha)", MENU)
-        self.assertIn("alpha != self.backgroundAlpha", MENU)
+        self.assertIn("self.backgroundAlpha = CGFloat(SpaceArcFanPreference.backgroundAlpha)", MENU)
         self.assertIn("skin.keyBackground.withAlphaComponent(backgroundAlpha)", MENU)
         self.assertIn("skin.actionBackground.withAlphaComponent(backgroundAlpha)", MENU)
 
     def test_settings_page_and_preference_are_wired(self):
         self.assertIn('static let actionsKey = "keyboard.spaceArcFan.actions"', PREF)
         self.assertIn('static let enabledKey = "keyboard.spaceArcFan.enabled"', PREF)
+        self.assertIn("static let defaultEnabled = false", PREF)
         self.assertIn("static var keys: [String] { [enabledKey, actionsKey, backgroundAlphaKey] }", PREF)
         self.assertIn("ids.allSatisfy", PREF)
+        # 解释性说明收进组标题旁的「?」（info），不常驻在卡片下方 footer。
+        self.assertIn('DesignGroup(title: "外观", info:', SETTINGS)
+        self.assertNotIn('DesignGroup(title: "外观", footer:', SETTINGS)
+        # 「重置所有设置」一并清掉扇形菜单的本机偏好键。
+        developer = (ROOT / "platforms/ios/App/Sources/settings/DeveloperOptionsView.swift").read_text(encoding="utf-8")
+        self.assertIn("(SpaceArcFanPreference.defaults, SpaceArcFanPreference.keys)", developer)
         # SwiftUI View 是 struct：计算属性带 setter 时在里面写回会报 'self' is immutable，
         # 因此 actions 只读，Binding.set 直接写 @AppStorage 的 storedActions。
         self.assertIn("storedActions = next.joined(separator: \",\")", SETTINGS)
@@ -439,6 +447,8 @@ class SpaceArcFanContract(unittest.TestCase):
         self.assertIn("if let cell { performSwipeAction(cell.action) }", HANDLER)
         self.assertIn("case .cancelled, .failed:", HANDLER)
         self.assertIn("menuView.highlight(nil)", MENU)
+        # 键盘收起与横竖屏切换时收起扇形菜单，避免遮罩滞留。
+        self.assertEqual(CONTROLLER.count("spaceArcFan.finish()"), 2)
         # 圆心只是镜像参考点：不发送回车、不切数字页。
         self.assertNotIn("handleReturn()", HANDLER)
         self.assertNotIn("showKeyboardLayer", HANDLER)

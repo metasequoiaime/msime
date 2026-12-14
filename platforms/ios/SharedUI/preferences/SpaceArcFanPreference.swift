@@ -12,8 +12,8 @@ enum SpaceArcFanPreference {
   static let backgroundAlphaKey = "keyboard.spaceArcFan.backgroundAlpha"
   static var keys: [String] { [enabledKey, actionsKey, backgroundAlphaKey] }
 
-  /// 出厂开着：这是空格上滑的主路径，不想用它时在「键盘设置 → 手势」里关掉。
-  static let defaultEnabled = true
+  /// 出厂关闭：保留既有「空格上滑」手感（出厂为上屏候选译文，或用户自配的底行上滑动作）；需要时在「键盘设置 → 手势」里开启。
+  static let defaultEnabled = false
 
   /// 默认十格（内圈五格在前）：内圈 剪切/复制/粘贴/全选/功能面板，外圈 候选译文/常用语/剪贴板/表情/切换中英文。
   /// id 是 `LetterSwipeAction` 的 rawValue，所以「候选译文」写 `commitTranslation`（与上下滑动同一个动作）。
