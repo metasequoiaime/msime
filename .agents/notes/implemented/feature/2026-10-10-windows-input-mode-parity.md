@@ -33,6 +33,8 @@ Server 换客户端时用 `process_image_base_name`（`src/system/ProcessImageNa
 
 摆放规则和 macOS 的 `MSIMEInputModeHUDFrame` 相同：光标下方放得下就放下方，放不下放上方，夹在工作区里。能力位 `input_mode_hud` 加上 Windows。WinUI 设置的「输入 › 中英文」组和共享设置页都有这个开关。
 
+[#12278](https://github.com/metasequoiaime/msime/issues/12278) 的桌面与文件夹场景经过 Windows 原生前台窗口用例核对。桌面和资源管理器文件列表没有输入位置时，单按 Shift 仍切换模式，Server 跳过这次中英文徽标。Shell 窗口中有当前光标、自身线程的系统光标或聚焦的原生 `Edit` 时，保留切换反馈，覆盖重命名和地址输入。判定放在 `InputModeHudTarget.h`，使用现有的前台窗口及 Shell 桌面识别。
+
 **Alt+Shift+H 在 Windows 上同样切换全半角。** `_MatchChordInputHotkey` 在中文模式下、`toggle_fullwidth_option_shift_h` 开着、不带 Ctrl（AltGr 也报成 Ctrl+Alt）和 Win 时，把 Alt+Shift+H 当作全半角热键（`tsf/Global/FullwidthChordPolicy.h`），英文模式下原样交给应用，和 macOS 一样。Ctrl+Shift+Space 不受这个开关影响，macOS 也是这样。能力位 `fullwidth_chord` 加上 Windows，共享快捷键页按平台显示「Alt+Shift+H 切换全半角」。WinUI 快捷键页加同一个开关，「恢复默认快捷键」本来就整体恢复 `keybindings`，也会把它恢复。
 
 **全半角是宿主运行时状态，TIP 和 Server 的共享会话必须同步。** #11509 的工具栏已显示全角，但 `InputState::synchronize_input_mode` 把全半角事件只当显示通知，TIP 也没有调用既有宽度接口；因此共享层的 ASCII 全角转换读到的始终是半角。Server 将单独切换的 `keycode` 和激活／焦点恢复快照的 `modifiers_down` 都经带焦点租约的 `FocusedSession::set_character_width` 传给 Host API，已有回复尚未交付时禁止改动。TIP 的 compartment 回调同步自己的会话，`create_host_session` 也从当前 compartment 恢复宽度，覆盖词库维护后的重建。`_PrefetchPunctuationCommitText` 对旧表里的 ASCII 标点复用共享映射按当前宽度输出；非 ASCII 标点与成对补全保持原有路径。Enter 提交前仍严格核对原文观测，提交后的核对允许末尾原文的全角形式，旧宿主已选候选前缀保持原文字与宽度，统计记录最终输出。会话上屏宽度仍由共享转换处理，保留日文读音、网址、插件文字和非 ASCII 标点的既有语义；例如中文反引号的间隔号 `·` 不伪造另一种全角字符。不修改出厂默认值。
@@ -48,6 +50,12 @@ Server 换客户端时用 `process_image_base_name`（`src/system/ProcessImageNa
 选应用动作复用 `useAsyncActionRunner` 的同步锁，防止同一批点击重复打开对话框。动作所有者只有选择器和平台，规则表及 `onChange` 的变化不取消选择；对话框完成时从最新渲染引用读取当前规则和回调，重新校验重复与条数上限，再合并所选应用，避免覆盖期间新增、改模式或移除的规则。选择器或平台更换、卸载后，旧成功、失败与收尾都不更新当前状态。
 
 **MCP 也能读写这两项。** `crates/mcp-server/src/preferences.rs` 的 `get_preferences` 显示 `app_input_mode_rules`（模式沿用 `default_ime_mode` 的 `chinese`/`english`）和 `shuangpin_keymap_hint`（从没设置过时为 null，macOS 这时仍读本机旧设置）；`update_preferences` 可以整张替换规则表（`{}` 清空）、开关键位提示。规则表的合法性由存储层的同一条校验判定，不合法时整次更新被拒、原表不变，不在 MCP 里另写一份规则。
+
+### 单按 Ctrl 与待处理按键（#12282）
+
+设置 Ctrl 切换中英文时，前一个按键、焦点确认或偏好更新还没完成，两个 TSF 松开入口都会在检查切换键前返回。宿主看到了松开，切换请求却没有进队列。现在把单按 Ctrl 的匹配移到这次提前返回之前，像 Shift 一样排在先前按键之后。韩文右 Ctrl 转汉字仍优先，松开仍交给应用，重复通知只匹配一次。
+
+`scripts/test-windows-deferred-ctrl-release.py` 执行两个实际入口及松开匹配方法。旧代码已有一键排队时漏掉切换。回归覆盖左右 Ctrl、重复通知、组合键取消、韩文优先、超时和关闭快捷键。
 
 ## Alternatives considered
 

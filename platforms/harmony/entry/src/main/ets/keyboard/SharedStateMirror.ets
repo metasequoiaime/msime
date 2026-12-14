@@ -34,8 +34,8 @@ export const DATA_GROUP_ID: string = 'group.1516753898738609107';
 /** 导入时由调用方处理的条目：偏好要经 `savePreferences` 写入，不能直接覆盖文件。返回是否已经处理好；返回假时这一条下次再试。 */
 export interface MirrorImportHandlers {
   preferences: (documentText: string) => boolean;
-  /** 导入前看一眼某个普通文件的新内容（为空表示对方删除了它），决定照常复制、自己处理还是下次再试。 */
-  beforeFile: (name: string, text: string | null) => ImportDecision;
+  /** 根据文件的内容和清单中的删除标记决定复制、自行处理或稍后重试。内容为空也可能是读取失败。 */
+  beforeFile: (name: string, text: string | null, absent: boolean) => ImportDecision;
 }
 
 export class SharedStateMirror {
@@ -93,8 +93,22 @@ export class SharedStateMirror {
       for (const name of plan.changed) {
         const entry: MirrorEntry | undefined = entries.find((item: MirrorEntry): boolean => item.name === name);
         if (entry === undefined) continue;
-        SharedStateMirror.copy(entry.kind === 'directory', this.localPath(entry),
-          this.publishedPath(publisher, entry));
+        const source: string = this.localPath(entry);
+        const destination: string = this.publishedPath(publisher, entry);
+        if (entry.kind === 'preferences') {
+          const published: ManifestEntry | undefined = plan.manifest.entries.find(
+            (item: ManifestEntry): boolean => item.name === name);
+          if (published?.fingerprint === ABSENT_FINGERPRINT) {
+            SharedStateMirror.remove(destination);
+            continue;
+          }
+          const raw: string | null = SharedStateMirror.readText(source);
+          const document: string | null = raw === null ? null : SharedStateMirrorPolicy.preferencesPublication(raw);
+          if (document === null) throw new Error('preferences publication unavailable');
+          SharedStateMirror.writeText(destination, document);
+          continue;
+        }
+        SharedStateMirror.copy(entry.kind === 'directory', source, destination);
       }
       SharedStateMirror.writeText(`${this.publisherRoot(publisher)}/${MANIFEST_FILE}`,
         JSON.stringify(plan.manifest));
@@ -183,7 +197,7 @@ export class SharedStateMirror {
       return text !== null && handlers.preferences(text);
     }
     if (entry.kind === 'file') {
-      const decision: ImportDecision = handlers.beforeFile(entry.name, absent ? null : SharedStateMirror.readText(source));
+      const decision: ImportDecision = handlers.beforeFile(entry.name, absent ? null : SharedStateMirror.readText(source), absent);
       if (decision === 'retry') return false;
       if (decision === 'handled') return true;
     }
@@ -192,7 +206,7 @@ export class SharedStateMirror {
       SharedStateMirror.remove(destination);
       return true;
     }
-    SharedStateMirror.copy(entry.kind === 'directory', source, destination);
+    SharedStateMirror.copy(entry.kind === 'directory', source, destination, entry.name === 'skins');
     return true;
   }
 
@@ -220,7 +234,7 @@ export class SharedStateMirror {
       if (entry.kind === 'directory') {
         if (!stat.isDirectory()) return ABSENT_FINGERPRINT;
         const files: ListedFile[] = [];
-        SharedStateMirror.listFiles(path, '', files);
+        SharedStateMirror.listFiles(path, '', files, entry.name === 'skins');
         return SharedStateMirrorPolicy.directoryFingerprint(files);
       }
       if (!stat.isFile()) return ABSENT_FINGERPRINT;
@@ -241,7 +255,7 @@ export class SharedStateMirror {
   }
 
   /** `root` 下的每个普通文件。锁文件和暂存文件不算内容，跳过，否则对方一读一加锁指纹就变。 */
-  private static listFiles(root: string, relative: string, into: ListedFile[]): void {
+  private static listFiles(root: string, relative: string, into: ListedFile[], skin: boolean): void {
     try {
       const directory: string = relative.length === 0 ? root : `${root}/${relative}`;
       for (const name of fs.listFileSync(directory)) {
@@ -250,9 +264,11 @@ export class SharedStateMirror {
         const stat: fs.Stat = fs.lstatSync(`${root}/${path}`);
         if (stat.isSymbolicLink()) continue;
         if (stat.isDirectory()) {
-          SharedStateMirror.listFiles(root, path, into);
+          SharedStateMirror.listFiles(root, path, into, skin);
         } else if (stat.isFile()) {
-          into.push({ path: path, size: stat.size, mtime: stat.mtime });
+          // 皮肤可能在同一秒以相同大小覆盖，改名换入也可能保留时间戳。
+          const stamp: string = skin ? `${stat.ino}:${stat.mtimeNs ?? stat.mtime}` : `${stat.mtime}`;
+          into.push({ path: path, size: stat.size, stamp: stamp });
         }
       }
     } catch (error) {
@@ -266,7 +282,7 @@ export class SharedStateMirror {
       || name.includes('.previous') || name.startsWith('.import-') || name.startsWith('incoming-');
   }
 
-  private static copy(directory: boolean, source: string, destination: string): void {
+  private static copy(directory: boolean, source: string, destination: string, required: boolean = false): void {
     try {
       let stat: fs.Stat | null = null;
       try {
@@ -275,6 +291,7 @@ export class SharedStateMirror {
         stat = null;
       }
       if (stat === null || stat.isSymbolicLink() || (directory ? !stat.isDirectory() : !stat.isFile())) {
+        if (required) throw new Error('published skin directory is unavailable');
         SharedStateMirror.remove(destination);
         return;
       }

@@ -37,4 +37,29 @@ int main() {
   actual.Reset();
   assert(SUCCEEDED(typed->GetFontFallback(&actual)));
   assert(!actual);
+
+  // 两个 UTF-16 码元的扩展汉字必须整字设字体，英文与表情保留原格式。
+  const std::wstring mixed = L"A\u5b57\U00020000\U0001f600" L"B";
+  constexpr wchar_t english[] = L"Microsoft YaHei";
+  constexpr wchar_t han[] = L"SimSun";
+  assert(SUCCEEDED(factory->CreateTextFormat(
+      english, nullptr, DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_STYLE_NORMAL,
+      DWRITE_FONT_STRETCH_NORMAL, 18.0f, L"en-us", format.ReleaseAndGetAddressOf())));
+  assert(SUCCEEDED(msime::windows::create_candidate_text_layout(
+      factory.Get(), mixed.c_str(), static_cast<UINT32>(mixed.size()), format.Get(),
+      500, 100, han, layout.ReleaseAndGetAddressOf())));
+  const auto family = [&](UINT32 offset) {
+    UINT32 length = 0;
+    assert(SUCCEEDED(layout->GetFontFamilyNameLength(offset, &length)));
+    std::wstring value(length + 1, L'\0');
+    assert(SUCCEEDED(layout->GetFontFamilyName(offset, value.data(), length + 1)));
+    value.resize(length);
+    return value;
+  };
+  assert(family(0) == english && family(1) == han && family(2) == han && family(3) == han);
+  assert(family(4) == english && family(5) == english && family(6) == english);
+  assert(SUCCEEDED(msime::windows::create_candidate_text_layout(
+      factory.Get(), mixed.c_str(), static_cast<UINT32>(mixed.size()), format.Get(),
+      500, 100, nullptr, layout.ReleaseAndGetAddressOf())));
+  assert(family(1) == english && family(3) == english);
 }

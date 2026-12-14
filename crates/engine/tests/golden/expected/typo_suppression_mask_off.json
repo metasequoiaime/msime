@@ -27,36 +27,40 @@
     "scheme": "quanpin",
     "local_mode": "none",
     "preedit": "sahng",
-    "raw_segmentation": "shang",
-    "normalized_segmentation": "shang",
+    "raw_segmentation": "sa'h'n'g",
+    "normalized_segmentation": "sa'h'n'g",
     "editing_text": "sahng",
     "caret": 5,
     "dedicated_english": false,
     "shuangpin_profile": "xiaohe",
     "segment_boundaries": [
      0,
+     2,
+     3,
+     4,
      5
     ],
     "candidate_count": 1,
     "candidates": [
      {
-      "word": "上",
-      "pinyin": "shang",
-      "canonical_pinyin": "shang",
+      "word": "桑",
+      "pinyin": "sa",
+      "canonical_pinyin": "sang",
       "source": 0,
       "scheme": "quanpin",
-      "weight": 1000,
-      "corrected_from": "sahng",
-      "annotation": "sahng",
-      "answers_key": true
+      "weight": 900,
+      "answers_key": false
      }
     ],
     "online_query": {
      "scheme": "quanpin",
-     "query_text": "shang",
+     "query_text": "sa'h'n'g",
      "cache_key": "sahng",
      "pinyin_segments": [
-      "shang"
+      "sa",
+      "h",
+      "n",
+      "g"
      ],
      "cloud_eligible": true,
      "ai_eligible": true

@@ -68,6 +68,8 @@ NOT_APPLICABLE = {
     "touch_japanese_toggle_input": "仅 Android 原生日语九键支持连点循环；macOS 使用物理键盘罗马字输入，共享设置页不提供此开关",
     "touch_quick_punctuation_symbols": "仅 iOS 原生触屏键盘提供自定义快捷符号；macOS 屏幕键盘不读取此列表，共享设置页不提供此项",
     "touch_return_to_letters_symbols": "仅 iOS 原生触屏键盘在「符」「#+=」页上读它（输入这些符号后回到字母键盘）；macOS 屏幕键盘没有这些符号页，共享设置页不提供此项",
+    "quote_wrap_selection": "仅 iOS 原生触屏键盘实现：UITextDocumentProxy.selectedText 读选区、insertText 一次写回「前引号 + 选区 + 后引号」；macOS 用 IMK 与系统编辑器，选中文字时按引号键不包住选区，此开关只在 iOS 表达页显示",
+    "bracket_wrap_selection": "仅 iOS 原生触屏键盘实现，与 quote_wrap_selection 同一条路：选中文字后按括号键用一对括号包住；macOS 用 IMK 与系统编辑器，没有这条触屏路径，此开关只在 iOS 表达页显示",
     "touch_number_keypad_order": "the touch keyboard's nine-key digit layer",
     "touch_text_edit_button_order": "仅 Android 原生文本编辑面板读取侧边动作的排序；macOS 不提供此面板，共享设置页也不显示排序入口",
     "touch_twenty_six_key_number_layout": "the touch keyboard's 26-key digit layer",
@@ -100,6 +102,7 @@ NOT_APPLICABLE = {
     # 下面几条是嵌套子字段。父结构整体不适用时门禁不下降，所以这里列出的是父结构仍在 macOS 被读、但这一项本身不读的字段。
     "keybindings.switch_language_ctrl_space": "Ctrl+Space 换语言只在 Linux 提供：共享设置页按 `linux` 决定是否写这个字段（`packages/ui/src/settings/input-mode-shortcuts-model.ts` 的 `languageSwitchPatch`），macOS 走 Ctrl+Alt+Space 与 Caps Lock，不读这一项",
     "keybindings.toggle_japanese_ctrl_shift_j": "由 `HostCapabilities::japanese_toggle_shortcut` 门控，macOS 为 false（`crates/client-core/src/host_surface.rs`：macOS 把「日」声明成系统输入模式，用 Ctrl+空格和地球键轮换，不需要这个组合键），设置页不显示这一项",
+    "navigation.tab_moves_candidate": "仅 Windows 原生设置提供 Tab 移动候选开关，macOS 继续走自身的候选翻页、展开和辅助码处理",
     "wubi_candidate_selection.second_key": "由共享运行时经 `WubiCandidateSelectionPreferences::slot` 消费（`crates/input-runtime/src/runtime.rs` 的 `set_wubi_candidate_selection` / `candidate_for_slot`）；宿主不直接拼字段名，所以按名匹配看不见它",
     "wubi_candidate_selection.third_key": "同上：与 `second_key` 一起交给 `slot()` 决定第二、第三候选的取词键",
     "plugins.plugin_order": "仅设置页保存的插件卡片展示顺序；macOS 共享设置页自己读取并写回该字段，输入法宿主不需要用它决定插件加载或运行顺序",

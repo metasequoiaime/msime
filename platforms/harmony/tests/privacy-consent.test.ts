@@ -46,6 +46,25 @@ function roundTrip(record: ConsentRecord): ConsentRecord | null {
 
 console.log("PrivacyConsentPolicy");
 
+group("English consent explains both choices and opens the same documents", () => {
+  for (const locale of ["en", "en-Latn-GB", " EN-us "]) {
+    check(PrivacyConsentPolicy.usesEnglish(locale), `${locale} selects English`);
+  }
+  for (const locale of ["", "english", "en-", "zh-Hans", "ja"]) {
+    check(!PrivacyConsentPolicy.usesEnglish(locale), `${locale} keeps the default copy`);
+  }
+  const english = PrivacyConsentPolicy.copy(true);
+  check(english.agree === "Agree" && english.refuse === "Decline", "each choice is translated");
+  check(english.refusalNote.includes("Me › Privacy"), "refusal explains how to agree later");
+  check(english.grantedNote.includes("withdraw consent"), "review explains how to withdraw");
+  check(PrivacyConsentPolicy.copy(false) === PrivacyConsentPolicy.COPY, "Chinese copy is reused");
+  check(
+    PrivacyConsentPolicy.documents(true).map(({ url }) => url).join() ===
+      PrivacyConsentPolicy.documents(false).map(({ url }) => url).join(),
+    "both translations link to the same documents in the same order",
+  );
+});
+
 group("a first launch prompts and keeps the network closed", () => {
   check(PrivacyConsentPolicy.shouldPrompt(null, V), "no record means the dialog is shown");
   check(!PrivacyConsentPolicy.networkAllowed(null, V), "no record means no network");

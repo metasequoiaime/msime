@@ -66,6 +66,7 @@ import android.widget.TextView;
 import android.widget.HorizontalScrollView;
 import android.widget.Toast;
 import app.msime.android.candidate.EnglishSuggestionModel;
+import app.msime.android.candidate.EnglishSuggestionGlossPolicy;
 import app.msime.android.CandidateTranslationPolicy;
 import app.msime.android.keyboard.EnglishSuggestionPolicy;
 import app.msime.android.policy.CompositionStopPolicy;
@@ -324,6 +325,8 @@ public final class MSIMEInputService extends InputMethodService {
     private long candidateOfflineGlossSession;
     private long candidateOfflineGlossGeneration = -1;
     private java.util.List<String> englishSuggestions = java.util.List.of();
+    /** 英文建议对应的本地中文释义；只在用户打开「离线释义」时填充。 */
+    private java.util.Map<String, String> englishSuggestionGlosses = java.util.Map.of();
     private String englishSuggestionPrefix = "";
     /** 第二行是否为纠错；等待查询时只显示原文，点它仍按拒绝纠错处理。 */
     private boolean englishSuggestionCorrected;
@@ -3472,6 +3475,8 @@ public final class MSIMEInputService extends InputMethodService {
             && preferences.optBoolean("candidate_english_gloss", true);
         if (candidateEnglishGloss != next) invalidateCandidateGlosses();
         candidateEnglishGloss = next;
+        if (next && directEnglishActive() && !englishSuggestions.isEmpty())
+            englishSuggestionGlosses = lookUpEnglishSuggestionGlosses(englishSuggestions);
         boolean pronunciation = preferences != null
             && preferences.optBoolean("candidate_pronunciation", false);
         if (candidatePronunciationEnabled != pronunciation) invalidateCandidatePronunciations();
@@ -3599,6 +3604,7 @@ public final class MSIMEInputService extends InputMethodService {
 
     private void invalidateCandidateGlosses() {
         candidateGlossLookup.clear();
+        englishSuggestionGlosses = java.util.Map.of();
         candidateGlossEpoch = candidateGlossEpoch == Long.MAX_VALUE ? 0 : candidateGlossEpoch + 1;
         candidateGlossRequestedSession = 0;
         candidateGlossRequestedGeneration = -1;
@@ -4092,6 +4098,8 @@ public final class MSIMEInputService extends InputMethodService {
         if (candidateEnglishGloss != nextCandidateGloss || candidateTranslationScope != nextTranslationScope)
             invalidateCandidateGlosses();
         candidateEnglishGloss = nextCandidateGloss;
+        if (nextCandidateGloss && directEnglishActive() && !englishSuggestions.isEmpty())
+            englishSuggestionGlosses = lookUpEnglishSuggestionGlosses(englishSuggestions);
         if (candidatePronunciationEnabled != nextCandidatePronunciation) invalidateCandidatePronunciations();
         candidatePronunciationEnabled = nextCandidatePronunciation;
         if (englishSuggestionsEnabled != nextEnglishSuggestions) clearEnglishSuggestions();
@@ -4328,6 +4336,7 @@ public final class MSIMEInputService extends InputMethodService {
         englishSuggestionRequestedPrefix = "";
         englishSuggestionPrefix = "";
         englishSuggestions = java.util.List.of();
+        englishSuggestionGlosses = java.util.Map.of();
         englishSuggestionCorrected = false;
     }
 
@@ -4460,12 +4469,19 @@ public final class MSIMEInputService extends InputMethodService {
                     || !prefix.equals(englishWordBeforeCursor())
                     || !prefix.equals(result.prefix())) return;
             englishSuggestions = result.items();
+            englishSuggestionGlosses = lookUpEnglishSuggestionGlosses(result.items());
             englishSuggestionCorrected = result.corrected();
             englishSuggestionPrefix = prefix;
             render();
         } finally {
             editorReads.close();
         }
+    }
+
+    private java.util.Map<String, String> lookUpEnglishSuggestionGlosses(java.util.List<String> suggestions) {
+        long generation = view == null ? 0L : CandidateGlossPolicy.strictOr(view.opt("generation"), 0L);
+        return EnglishSuggestionGlossPolicy.lookUp(candidateGlossLookup, generation, suggestions,
+            candidateEnglishGloss, candidateGlossResources, !learningSuppressed());
     }
 
     private void useEnglishSuggestion(int slot, Button button) {
@@ -4523,8 +4539,9 @@ public final class MSIMEInputService extends InputMethodService {
             ViewPolicy.show(button);
             String reading = candidatePronunciationVisible()
                 ? candidatePronunciations.getOrDefault(CandidatePronunciationPolicy.key("en", text), "") : "";
-            String annotation = CandidatePronunciationPolicy.suggestionAnnotation(
-                candidatePronunciationVisible(), reading);
+            String gloss = candidateEnglishGloss ? englishSuggestionGlosses.getOrDefault(text, "") : "";
+            String annotation = EnglishSuggestionGlossPolicy.annotation(gloss,
+                CandidatePronunciationPolicy.suggestionAnnotation(candidatePronunciationVisible(), reading));
             button.setText(candidateLabel("", text, annotation, false));
             int labelLines = candidateLabelLines(annotation);
             ViewPolicy.setFixedLines(button, labelLines);
@@ -4533,8 +4550,7 @@ public final class MSIMEInputService extends InputMethodService {
             if (candidatePronunciationVisible())
                 button.setEllipsize(android.text.TextUtils.TruncateAt.END);
             KeyboardTypographyPolicy.setKeyTextSize(button, candidateFontSize);
-            button.setContentDescription("英文建议 " + (slot + 1) + "：" + text
-                + (reading.isEmpty() ? "" : "，音标：" + reading));
+            button.setContentDescription(EnglishSuggestionGlossPolicy.accessibilityDescription(slot, text, gloss, reading));
             imeStyler.styleButton(button, false);
             ViewPolicy.setTypeface(button, imeStyler.candidateTypeface());
             activeCandidates.addView(button, new LinearLayout.LayoutParams(
@@ -9095,32 +9111,47 @@ public final class MSIMEInputService extends InputMethodService {
      */
     void captureClipboard(ClipboardCapturePolicy.Trigger trigger, boolean announce) {
         if (!imePrivacyGate.allows(ImePrivacyGate.Record.CLIPBOARD_HISTORY)) {
+            // 只记原因，不记内容：无痕输入开着时这条路径每天都会跑到。
+            ImeLog.i("clipboard capture skipped: " + imePrivacyGate.clipboardSilence());
             if (announce) notice("隐私模式或当前输入框下不保存剪贴板");
             return;
         }
-        if (!imePrivacyGate.capturesClipboard()) return;
+        if (!imePrivacyGate.capturesClipboard()) {
+            ImeLog.i("clipboard capture skipped: history off or store unavailable");
+            return;
+        }
         try {
             PrimaryClip clip = readPrimaryClip();
             if (clip == null) {
+                ImeLog.i("clipboard capture skipped: no capturable text in the clipboard");
                 if (announce) notice(ClipboardHistoryPolicy.message(
                     ClipboardHistoryPolicy.Rejection.EMPTY, clipboardHistory.limit()));
                 return;
             }
-            if (clip.sensitive()) return;
+            if (clip.sensitive()) {
+                ImeLog.i("clipboard capture skipped: clipboard marked sensitive");
+                return;
+            }
             String identity = clip.identity();
-            if (!ClipboardCapturePolicy.captures(trigger, identity, handledClipIdentity())) return;
+            if (!ClipboardCapturePolicy.captures(trigger, identity, handledClipIdentity())) {
+                ImeLog.i("clipboard capture skipped: already handled");
+                return;
+            }
             // The shared store refuses rather than throws, and says which refusal it is. Deciding
             // that here as well is what made this host disagree with the store it writes into.
             String reason = clipboardHistory.add(clip.text());
             // 存储有了答复才记为已处理：收下了，或者明确拒收（拒收的内容同样不该在每次打开面板时再试一遍）。存储写不进去时 add 会抛异常，那一条不记，下次打开面板补读时还会再试，否则它就永远进不了历史。
             rememberHandledClip(identity);
             if (reason != null) {
+                ImeLog.w("clipboard capture refused: " + reason);
                 if (announce) notice(ClipboardHistoryPolicy.message(
                     ClipboardHistoryPolicy.rejectionFor(reason), clipboardHistory.limit()));
                 return;
             }
             if (imePanels.clipboardPanelOpen()) imePanels.renderClipboardHistory();
         } catch (IllegalArgumentException | IllegalStateException | SecurityException error) {
+            // 存储写不进去或系统拒绝读取时只有类型可记，异常信息可能带着内容。
+            ImeLog.w("clipboard capture failed: " + error.getClass().getSimpleName());
             if (announce) notice("无法保存当前剪贴板");
         }
     }
@@ -11290,7 +11321,7 @@ public final class MSIMEInputService extends InputMethodService {
         nineKeySpellingScroll.setContentDescription("九键拼音选择");
         nineKeySpellingScroll.addView(nineKeySpellings);
         ViewPolicy.hide(nineKeySpellingScroll);
-        candidates = LayoutPolicy.row(this);
+        candidates = new CandidateTouchRow(this);
         // 这一行拿到的是候选行的整高（HorizontalScrollView 不带参数 addView 时按 MATCH_PARENT 量高），候选按钮只有一行字高；不设纵向居中时 LinearLayout 按顶端摆，候选词和首选 chip 都贴在候选条上半截（#10749）。九键拼音行同样居中（ImeLayoutRows）。
         ViewPolicy.setCenteredVertically(candidates);
         horizontalCandidateScroll = new HorizontalScrollView(this);
@@ -12121,6 +12152,11 @@ public final class MSIMEInputService extends InputMethodService {
         saveLocalPanelSetting("无痕输入", AndroidLocalSettings.INCOGNITO, !incognitoEnabled);
     }
 
+    /** 剪贴板面板上的「关闭无痕输入」：明确写入 false，保存完成后由 {@link #finishLocalPanelSetting} 重画开着的剪贴板面板。 */
+    void disableIncognito() {
+        saveLocalPanelSetting("无痕输入", AndroidLocalSettings.INCOGNITO, false);
+    }
+
     /** 功能面板「浮动键盘」与工具栏的浮动键盘按钮：切换浮动 / 停靠。 */
     void toggleFloatingKeyboard() {
         setFloatingKeyboard(!floatingKeyboard);
@@ -12546,6 +12582,7 @@ public final class MSIMEInputService extends InputMethodService {
         panelPreferenceSaving = true;
         final long operation = ++localSettingSaveGeneration;
         imeFunctionPanel.renderMoreTools();
+        if (imePanels.clipboardPanelOpen()) imePanels.renderClipboardHistory();
         Runnable save = () -> {
             AndroidLocalSettings.Snapshot saved;
             try {
@@ -12570,6 +12607,7 @@ public final class MSIMEInputService extends InputMethodService {
             preferencesNotice = " · " + label + "保存失败，保留原设置";
             notice(label + "未能保存");
             render();
+            if (imePanels.clipboardPanelOpen()) imePanels.renderClipboardHistory();
             return;
         }
         boolean wasIncognito = incognitoEnabled;
@@ -12582,6 +12620,7 @@ public final class MSIMEInputService extends InputMethodService {
             privacySessionRestartPending = true;
         }
         render();
+        if (imePanels.clipboardPanelOpen()) imePanels.renderClipboardHistory();
     }
 
     /**
@@ -12717,6 +12756,7 @@ public final class MSIMEInputService extends InputMethodService {
             imeLetterRows.rebuildKeyRows();
         // 数字页没重建时，临时模式等的进出也会改变随机数字的资格，键面跟着换。
         imeLayoutRows.syncNumberDigitFaces();
+        imeLetterRows.syncChineseKeyCase();
         updateSymbolKeyFaces();
         updateLetterCornerHints();
         updateShuangpinKeyHints();
@@ -13003,8 +13043,7 @@ public final class MSIMEInputService extends InputMethodService {
         }
         if (clipboardShortcutButton != null) {
             ViewPolicy.setVisible(clipboardShortcutButton, toolbarItemVisible(toolbarClipboard, ToolbarOrderPolicy.Item.CLIPBOARD));
-            ViewPolicy.setEnabled(clipboardShortcutButton, CloudClipboardPanelPolicy.panelAvailable(
-                clipboardHistoryEnabled, imePanels.cloudClipboardAllowed()));
+            ViewPolicy.setEnabled(clipboardShortcutButton, imePanels.clipboardEntryAvailable());
             ViewPolicy.setSelected(clipboardShortcutButton, imePanels.clipboardPanelOpen());
         }
         if (dismissShortcutButton != null) {
