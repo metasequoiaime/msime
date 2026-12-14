@@ -35,6 +35,26 @@
     {
       "name": "entry_ability_label",
       "value": "水杉输入法"
+    },
+    {
+      "name": "settings_keyboard_layout",
+      "value": "键盘布局"
+    },
+    {
+      "name": "settings_shuangpin_layout",
+      "value": "双拼方案"
+    },
+    {
+      "name": "settings_custom_shuangpin",
+      "value": "自定义双拼"
+    },
+    {
+      "name": "settings_nine_key_swipes",
+      "value": "九键四向滑动"
+    },
+    {
+      "name": "settings_dictionary_groups",
+      "value": "词库分组"
     }
   ]
 }

@@ -1,0 +1,60 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "Metasequoia IME"
+    },
+    {
+      "name": "keyboard_ability_desc",
+      "value": "Metasequoia IME keyboard"
+    },
+    {
+      "name": "keyboard_ability_label",
+      "value": "Metasequoia IME"
+    },
+    {
+      "name": "internet_permission_reason",
+      "value": "Accounts and cloud clipboard connect to Metasequoia services."
+    },
+    {
+      "name": "clipboard_permission_reason",
+      "value": "Read the clipboard to keep clipboard history."
+    },
+    {
+      "name": "vibrate_permission_reason",
+      "value": "Vibrate when keys are pressed."
+    },
+    {
+      "name": "microphone_permission_reason",
+      "value": "Use the microphone for voice input."
+    },
+    {
+      "name": "entry_ability_desc",
+      "value": "Settings for Metasequoia IME"
+    },
+    {
+      "name": "entry_ability_label",
+      "value": "Metasequoia IME"
+    },
+    {
+      "name": "settings_keyboard_layout",
+      "value": "Keyboard Layout"
+    },
+    {
+      "name": "settings_shuangpin_layout",
+      "value": "Double Pinyin"
+    },
+    {
+      "name": "settings_custom_shuangpin",
+      "value": "Custom Double Pinyin"
+    },
+    {
+      "name": "settings_nine_key_swipes",
+      "value": "9-Key Swipe"
+    },
+    {
+      "name": "settings_dictionary_groups",
+      "value": "Dictionary Groups"
+    }
+  ]
+}

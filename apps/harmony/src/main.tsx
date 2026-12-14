@@ -1,3 +1,4 @@
+import { useHarmonySettingsLanguage } from "./settings-language";
 import { HarmonyLaunch } from "./launch";
 import { pendingSettingsLink, settingsLink, type SettingsLink } from "./settings-link";
 import { StrictMode } from "react";
@@ -136,6 +137,7 @@ interface NativeBridge {
   savePreferences(expectedRevision: number, document: string): string;
   /** The capability record for this host, as client-core writes it. */
   hostCapabilities(): string;
+  settingsLanguage(): string;
   scanSkinCatalog(): string;
   readSkinImage(id: string, relative: string): string;
   readSkinFont(id: string, relative: string): string;
@@ -2071,6 +2073,7 @@ function HarmonySettings({
   // the flow replaces the page rather than sitting somewhere inside it. Skipping is allowed: a
   // keyboard the user has decided to set up later is not a reason to withhold its settings.
   const [bootstrapRequired, setBootstrapRequired] = useState(onboarding);
+  const language = useHarmonySettingsLanguage(native);
   // 流程绘制所用的外观：首次启动用系统外观，重放时用用户自己的选择。
   const [flowTheme, setFlowTheme] = useState<FlowTheme>(SYSTEM_THEME);
   // 设置打开时所在的页面：键盘链接到的页面，或流程最后「登录」之后的「我的」，登录入口就在那里。
@@ -2187,6 +2190,7 @@ function HarmonySettings({
       <div className="contents" inert={cloudClipboardOpen || cloudDictionaryOpen}>
         <SettingsPage
           client={client}
+          language={language}
           initialPage={initialLink?.page}
           initialTarget={initialLink?.target}
           route={route}

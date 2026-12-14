@@ -984,12 +984,12 @@ struct Settings {
     Column() {
       if (!this.launchCover && !this.privacyRequired) {
       Flex({ direction: FlexDirection.Row, wrap: FlexWrap.Wrap, justifyContent: FlexAlign.End }) {
-        Button('键盘布局').onClick((): void => { this.showKeyboardLetterWidths = true; })
-        Button('双拼方案').onClick((): void => { this.showShuangpin = true; })
-        Button('自定义双拼').onClick((): void => { this.showCustomShuangpin = true; })
-        Button('九键四向滑动').onClick((): void => { this.showNineKeyFlick = true; })
+        Button($r('app.string.settings_keyboard_layout')).onClick((): void => { this.showKeyboardLetterWidths = true; })
+        Button($r('app.string.settings_shuangpin_layout')).onClick((): void => { this.showShuangpin = true; })
+        Button($r('app.string.settings_custom_shuangpin')).onClick((): void => { this.showCustomShuangpin = true; })
+        Button($r('app.string.settings_nine_key_swipes')).onClick((): void => { this.showNineKeyFlick = true; })
         if (this.privacyGranted) {
-          Button('词库分组').onClick((): void => { this.showDictionaryGroups = true; })
+          Button($r('app.string.settings_dictionary_groups')).onClick((): void => { this.showDictionaryGroups = true; })
         }
       }.width('100%').padding({ left: 16, right: 16, top: 8, bottom: 8 })
       }
@@ -1017,7 +1017,7 @@ struct Settings {
           .onControllerAttached(() => {
             try {
               this.controller.registerJavaScriptProxy(this.bridge, BRIDGE_NAME,
-                ['loadPreferences', 'savePreferences', 'hostCapabilities', 'appVersion', 'appReleaseDate',
+                ['loadPreferences', 'savePreferences', 'hostCapabilities', 'settingsLanguage', 'appVersion', 'appReleaseDate',
                   'scanSkinCatalog', 'readSkinImage', 'readSkinFont', 'readSkinToolbarCss',
                   'dictionaryManifest', 'dictionary', 'nineKeyShuangpinLayout', 'accountName', 'cloudDictionaryDownload',
                   'typingStatistics', 'openExternalUrl', 'copyText',
@@ -2527,6 +2527,11 @@ class SettingsBridge {
       KeyboardLog.error(`foldable state unavailable: ${describeError(error)}`);
       return false;
     }
+  }
+
+  /** 随应用配置读取语言，不修改键盘方案或系统设置。 */
+  settingsLanguage(): string {
+    return this.context?.config.language ?? '';
   }
 
   hostCapabilities(): string {

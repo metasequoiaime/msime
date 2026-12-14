@@ -2071,6 +2071,7 @@ export {
 } from "./settings/ai-endpoint-policy";
 
 export type { SettingsPageModel } from "./settings/use-settings-page-model";
+export { settingsLanguage, type SettingsLanguage } from "./settings/settings-language";
 
 export { SettingsPage } from "./settings/settings-page";
 export { SettingsSidebar, type SettingsSidebarProps } from "./settings/settings-sidebar";

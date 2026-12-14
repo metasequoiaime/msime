@@ -1,3 +1,4 @@
+import type { SettingsLanguage } from "./settings-language";
 import type { InputScheme } from "../core/input-scheme";
 import type { Preferences } from "../core/preferences-model";
 import { isChineseScheme } from "./input-scheme-options";
@@ -85,43 +86,90 @@ export function wubiProfileTitle(profile: Preferences["wubi_profile"]): string {
   return wubiProfileTitles[knownWubiProfile(profile)];
 }
 
-function touchKeyboardSchemeOptionTitle(scheme: TouchKeyboardScheme): string {
+function touchKeyboardSchemeOptionTitle(
+  scheme: TouchKeyboardScheme,
+  language: SettingsLanguage = "zh-CN",
+): string {
+  if (language === "en")
+    return englishTouchSchemeTitles[scheme] ?? englishTouchSchemeTitles.quanpin;
   return touchKeyboardSchemeOptions.find(([value]) => value === scheme)?.[1] ?? "全拼 26 键";
 }
 
-export function touchKeyboardSchemeTitle(preferences: Preferences): string {
+const englishTouchSchemeTitles: Record<TouchKeyboardScheme, string> = {
+  quanpin: "Full Pinyin (26 keys)",
+  nine_key: "Full Pinyin (9 keys)",
+  nine_key_shuangpin: "Double Pinyin (9 keys)",
+  xiaohe: "Xiaohe Double Pinyin",
+  ziranma: "Ziranma Double Pinyin",
+  microsoft: "Microsoft Double Pinyin",
+  shoudao: "Shoudao Double Pinyin",
+  smart_abc: "Smart ABC Double Pinyin",
+  sogou: "Sogou Double Pinyin",
+  jiajia: "Jiajia Double Pinyin",
+  ziguang: "Ziguang Double Pinyin",
+  guobiao: "Guobiao Double Pinyin",
+  wubi: "Wubi 86",
+  japanese_nine_key: "Japanese (9 keys)",
+  japanese: "Japanese (26 keys)",
+  handwriting: "Handwriting",
+  korean: "Korean (26 keys)",
+  cantonese: "Jyutping (26 keys)",
+  zhuyin: "Daqian Zhuyin",
+  vietnamese: "Vietnamese (26 keys)",
+  tibetan: "Tibetan (26 keys)",
+  stroke: "Strokes",
+  zhuyin_nine_key: "Zhuyin (9 keys)",
+  fourteen_key: "Full Pinyin (14 keys)",
+  eighteen_key: "Full Pinyin (18 keys)",
+  cantonese_shuangpin: "Cantonese Double Pinyin",
+};
+
+export function touchKeyboardSchemeTitle(
+  preferences: Preferences,
+  language: SettingsLanguage = "zh-CN",
+): string {
+  const title = (scheme: TouchKeyboardScheme) => touchKeyboardSchemeOptionTitle(scheme, language);
+  const wubi = () =>
+    language === "en"
+      ? { wubi86: "Wubi 86", wubi98: "Wubi 98", wubixsj: "New Century Wubi" }[
+          knownWubiProfile(preferences.wubi_profile)
+        ]
+      : wubiProfileTitle(preferences.wubi_profile);
   const selected = preferences.touch_keyboard_schemes?.selected;
-  if (selected === "wubi") return wubiProfileTitle(preferences.wubi_profile);
-  if (selected) return touchKeyboardSchemeOptionTitle(selected);
+  if (selected === "wubi") return wubi();
+  if (selected) return title(selected);
   // 韩语、粤拼、注音、越南语、藏文和笔画各只有一个键盘，不管文档里记的是哪种布局。
-  if (preferences.scheme === "korean") return touchKeyboardSchemeOptionTitle("korean");
-  if (preferences.scheme === "cantonese") return touchKeyboardSchemeOptionTitle("cantonese");
-  if (preferences.scheme === "zhuyin") return touchKeyboardSchemeOptionTitle("zhuyin");
-  if (preferences.scheme === "vietnamese") return touchKeyboardSchemeOptionTitle("vietnamese");
-  if (preferences.scheme === "tibetan") return touchKeyboardSchemeOptionTitle("tibetan");
-  if (preferences.scheme === "stroke") return touchKeyboardSchemeOptionTitle("stroke");
-  if (preferences.touch_keyboard_layout === "handwriting")
-    return touchKeyboardSchemeOptionTitle("handwriting");
+  if (preferences.scheme === "korean") return title("korean");
+  if (preferences.scheme === "cantonese") return title("cantonese");
+  if (preferences.scheme === "zhuyin") return title("zhuyin");
+  if (preferences.scheme === "vietnamese") return title("vietnamese");
+  if (preferences.scheme === "tibetan") return title("tibetan");
+  if (preferences.scheme === "stroke") return title("stroke");
+  if (preferences.touch_keyboard_layout === "handwriting") return title("handwriting");
   // 14 键和 18 键只配全拼；别的方案记着这些布局时按各自的键盘命名。
   if (preferences.touch_keyboard_layout === "fourteen_key" && preferences.scheme === "quanpin")
-    return touchKeyboardSchemeOptionTitle("fourteen_key");
+    return title("fourteen_key");
   if (preferences.touch_keyboard_layout === "eighteen_key" && preferences.scheme === "quanpin")
-    return touchKeyboardSchemeOptionTitle("eighteen_key");
+    return title("eighteen_key");
   if (preferences.touch_keyboard_layout === "nine_key")
-    return touchKeyboardSchemeOptionTitle(
-      preferences.scheme === "japanese" ? "japanese_nine_key" : "nine_key",
-    );
+    return title(preferences.scheme === "japanese" ? "japanese_nine_key" : "nine_key");
   if (preferences.touch_keyboard_layout === "nine_key_shuangpin")
-    return touchKeyboardSchemeOptionTitle("nine_key_shuangpin");
-  if (preferences.scheme === "japanese") return touchKeyboardSchemeOptionTitle("japanese");
-  if (preferences.scheme === "wubi") return wubiProfileTitle(preferences.wubi_profile);
+    return title("nine_key_shuangpin");
+  if (preferences.scheme === "japanese") return title("japanese");
+  if (preferences.scheme === "wubi") return wubi();
+  if (preferences.scheme === "shuangpin" && language === "en") {
+    const profile = preferences.shuangpin_profile;
+    return profile === "custom"
+      ? "Custom Double Pinyin"
+      : (englishTouchSchemeTitles[profile as TouchKeyboardScheme] ?? "Double Pinyin");
+  }
   if (preferences.scheme === "shuangpin")
     return preferences.shuangpin_profile === "custom"
       ? "自定义双拼"
       : preferences.shuangpin_profile === "smart_abc"
         ? "智能 ABC 双拼"
         : `${preferences.shuangpin_profile} 双拼`;
-  return "全拼 26 键";
+  return title("quanpin");
 }
 
 export const touchKeyboardSchemeOptions: [TouchKeyboardScheme, string][] = [
