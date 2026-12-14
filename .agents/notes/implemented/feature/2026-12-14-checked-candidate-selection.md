@@ -10,7 +10,7 @@ Status: implemented
 
 `msime_client_select_checked` 在同一次会话借用中取得当前页，按代次和全局下标找到行，再核对原始文字与来源。云和 AI 占位行不能上屏。校验失败时返回固定的错误信息，不包含候选文字，不派发选词，也不改变会话。成功时和普通点选共用同一派发函数，继续走已有的学习、统计和上屏路径。
 
-Fcitx5 与 IBus 的普通候选点选用新入口，传入从 View 保存的文字和来源。宿主转换后的繁简字、辅助码、译文或其他注释不参与比对。IBus 拒绝失配的点选时保留组字。两端的释义列仍由宿主管理，Fcitx5 只接受当页相同座位、文字与来源的释义。
+Fcitx5 与 IBus 的普通候选点选用新入口，传入从 View 保存的文字和来源。宿主转换后的繁简字、辅助码、译文或其他注释不参与比对。IBus 拒绝失配的点选时保留组字。两端的释义列仍由宿主管理，Fcitx5 只接受当页相同座位、文字与来源的释义。Fcitx5 展开网格和卷轴调用 `msime_client_select_any_candidate_checked`，允许当前代已发布的跨页候选，校验期间不放出暂扣的候选。
 
 ## Alternatives considered
 
@@ -19,7 +19,7 @@ Fcitx5 与 IBus 的普通候选点选用新入口，传入从 View 保存的文�
 
 ## Consequences
 
-旧入口继续兼容，其他宿主可以逐步接入。本次只验证当前页。六端点选迁移、跨代找回、在线行的可见位置和停顿重解中的空格规则继续由[候选身份与晚到结果规则](../../proposed/feature/2026-11-27-candidate-identity-late-results.md)跟踪。
+旧入口继续兼容，其他宿主可以逐步接入。六端点选迁移、跨代找回、在线行的可见位置和停顿重解中的空格规则继续由[候选身份与晚到结果规则](../../proposed/feature/2026-11-27-candidate-identity-late-results.md)跟踪。
 
 ## Testing
 

@@ -4230,7 +4230,7 @@ public:
   // 横排候选窗可以展开成这一代的全部候选，样式跟着原生画布的画法走：
   // - 网格（chrome，macOS 的「展开候选」，#7307）：`expand_candidates` 打开、不止一页时，↓ 或 Tab（或点首行的展开键）把全部候选排成多行，一行是每页候选数，一次最多看见 kExpandedGridVisibleRows 行（或皮肤的 expand_rows 加 1），高亮所在的行始终可见。网格开着时它接管键盘：←/→ 在行内移动，↑/↓ 换行并保持列，翻页键和 Tab 一次滚过可见的几行，空格和回车选高亮的那一个，数字键选高亮那一行里的第几个，Esc 或第一行再按 ↑ 收起网格而组字保留；它不认的键先收起网格，再照常处理。组字变了就收起。
   // - 卷轴（canvas 皮肤包的 expandPanel，Windows 的卷轴）：横排右侧固定的展开／收起键，首行仍是当前页，下面排完整列表里当前页之后的候选，画布自己按像素滚动（滚轮、拖滑块、点轨道）。不接管键盘，继续输入时留着并按新的一代重载，滚动随换代、翻页回到顶部。
-  // 两种样式共用：完整候选经 expandedEntries 复制一次（all_candidates 可能推进代次，复制后重读当前页），选择用 msime_client_select_any_candidate 带着复制时的全局身份与一代（selectExpanded），组字没变或卷轴继续输入时候选换了一代就按新的一代重载；失焦、上屏、关掉面板、换皮肤、换竖排、进释义页或打开候选列表时收起。只有 X11 上的原生画布画得出来，classicui 主题、Wayland 和 IBus 不提供。
+  // 两种样式共用：完整候选经 expandedEntries 复制一次（all_candidates 可能推进代次，复制后重读当前页），点选时核对复制的座位、代次、文字和来源（selectExpanded）。组字没变或卷轴继续输入时候选换了一代就重载；失焦、上屏、关掉面板、换皮肤、换竖排、进释义页或打开候选列表时收起。只有 X11 上的原生画布画得出来，classicui 主题、Wayland 和 IBus 不提供。
   enum class ExpandStyle { none, grid, scroll };
   ExpandStyle expandStyle() const;
   std::vector<Json> expanded_;
@@ -9122,16 +9122,21 @@ bool FcitxState::expandedStillApplies() {
 // 选完整候选里的第 index 个（两种样式共用），按复制时的全局身份选，不翻页、不按文字找替代。复制时的一代已经不是当前这一代时什么也不选：网格收起，卷轴重画（重画时按新的一代重载）。网格选完就收起；卷轴留着，上屏后没了候选时随下一次重画收起。`pointer` 是鼠标点选，先开一轮。
 void FcitxState::selectExpanded(size_t index, bool pointer) {
   if (expanded_.empty() || index >= expanded_.size()) return;
-  const auto id = expanded_[index].at("id");
+  const auto &entry = expanded_[index];
+  const auto id = entry.at("id");
   const auto generation = msime::linux_host::strict_json_value(id, "generation", uint64_t{});
   const auto global = msime::linux_host::strict_json_value(id, "index", size_t{});
+  const auto source = msime::linux_host::strict_json_required_integer<uint64_t>(entry.at("source"));
+  const auto drawn = entry.at("text").get<std::string>();
   const bool current = ic_.hasFocus() && session_ == expanded_session_ && generation == expanded_generation_ &&
       msime::linux_host::strict_json_value(view_, "generation", uint64_t{}) == generation && !restricted();
   if (expanded_style_ == ExpandStyle::grid) discardExpanded();
-  if (!current) { render(); return; }
+  if (!current || source > UINT8_MAX) { render(); return; }
   if (pointer) pointerTurn();
   try {
-    apply(msime_client_select_any_candidate(session_, generation, global));
+    apply(msime_client_select_any_candidate_checked(
+        session_, generation, global, reinterpret_cast<const uint8_t *>(drawn.data()),
+        drawn.size(), static_cast<uint8_t>(source)));
   } catch (const std::exception &) {
     render();
   }

@@ -1077,6 +1077,9 @@ char *msime_client_select_checked(uint64_t session, uint64_t generation, size_t 
 /* Select any entry copied by msime_client_all_candidates for this exact
  * generation. Normal select remains restricted to the current View page. */
 char *msime_client_select_any_candidate(uint64_t session, uint64_t generation, size_t index);
+/* 同 select_checked 校验，但接受当前代已发布的任意座位，不限当前页。 */
+char *msime_client_select_any_candidate_checked(uint64_t session, uint64_t generation, size_t index,
+                                                const uint8_t *text, size_t length, uint8_t source);
 char *msime_client_pin_candidate(uint64_t session, uint64_t generation, size_t index);
 char *msime_client_remove_candidate(uint64_t session, uint64_t generation, size_t index);
 /* Fix a dictionary candidate to slot 1..5 for the current input context. */

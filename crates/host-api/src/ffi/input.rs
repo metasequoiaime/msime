@@ -773,13 +773,39 @@ pub unsafe extern "C" fn msime_client_select_checked(
     length: usize,
     source: u8,
 ) -> *mut c_char {
+    unsafe { select_checked(handle, generation, index, text, length, source, true) }
+}
+
+/// 核对从展开候选或候选区间复制的行，本次调用不放出暂扣的候选。
+///
+/// # Safety
+/// `text` 指向 `length` 个可读的 UTF-8 字节，只在本次调用期间读取。
+#[no_mangle]
+pub unsafe extern "C" fn msime_client_select_any_candidate_checked(
+    handle: u64,
+    generation: u64,
+    index: usize,
+    text: *const u8,
+    length: usize,
+    source: u8,
+) -> *mut c_char {
+    unsafe { select_checked(handle, generation, index, text, length, source, false) }
+}
+
+unsafe fn select_checked(
+    handle: u64,
+    generation: u64,
+    index: usize,
+    text: *const u8,
+    length: usize,
+    source: u8,
+    current_page_only: bool,
+) -> *mut c_char {
     response(|| {
         with_session(handle, |session| {
-            let view = session.runtime.view();
-            let candidate = view
-                .candidates
-                .iter()
-                .find(|row| row.id.generation == generation && row.id.index == index)
+            let candidate = session
+                .runtime
+                .published_candidate(generation, index, current_page_only)
                 .ok_or("candidate belongs to an expired view or another session")?;
             // 用当前行的长度限制读取，才需要比较宿主的缓冲，错误答复也不回显文字。
             let text_matches = length == candidate.text.len()
@@ -803,7 +829,12 @@ pub unsafe extern "C" fn msime_client_select_checked(
             {
                 return Err("candidate is a placeholder".into());
             }
-            session.dispatch_action(Action::Select(candidate.id), None)
+            let selection = if current_page_only {
+                Action::Select(candidate.id)
+            } else {
+                Action::SelectAnyCandidate(candidate.id)
+            };
+            session.dispatch_action(selection, None)
         })
     })
 }

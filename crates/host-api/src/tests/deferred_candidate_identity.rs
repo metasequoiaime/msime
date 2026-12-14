@@ -92,6 +92,61 @@ fn checked_candidate_does_not_select_an_online_placeholder() {
     assert_eq!(read(msime_client_destroy(handle))["ok"], true);
 }
 
+#[test]
+fn checked_candidate_from_expanded_list_keeps_current_page_rules_separate() {
+    let directory = tempfile::tempdir().unwrap();
+    let handle = test_host(directory.path());
+    read(msime_client_focus(handle, true));
+    read(msime_client_character(handle, b'T', true));
+    let view = type_letters(handle, b"rq");
+    let page_count = view["candidates"].as_array().unwrap().len();
+    let all = read(msime_client_all_candidates(handle));
+    let row = &all["value"]["candidates"][page_count];
+    let generation = row["id"]["generation"].as_u64().unwrap();
+    let index = row["id"]["index"].as_u64().unwrap() as usize;
+    let text = row["text"].as_str().unwrap();
+    let source = row["source"].as_u64().unwrap() as u8;
+    let select = |generation, source| {
+        read(unsafe {
+            msime_client_select_any_candidate_checked(
+                handle,
+                generation,
+                index,
+                text.as_ptr(),
+                text.len(),
+                source,
+            )
+        })
+    };
+    let before = read(msime_client_view(handle));
+    assert_eq!(
+        read(unsafe {
+            msime_client_select_checked(
+                handle,
+                generation,
+                index,
+                text.as_ptr(),
+                text.len(),
+                source,
+            )
+        })["ok"],
+        false
+    );
+    assert_eq!(select(generation - 1, source)["ok"], false);
+    assert_eq!(
+        select(generation, source ^ 1)["error"],
+        "candidate source does not match the current view"
+    );
+    assert_eq!(read(msime_client_view(handle)), before);
+    let selected = select(generation, source);
+    assert_eq!(selected["ok"], true, "{selected}");
+    assert_eq!(selected["value"]["handled"], true);
+    assert!(selected["value"]["commit"]
+        .as_str()
+        .is_some_and(|value| !value.is_empty()));
+    assert_eq!(read(msime_client_destroy(handle))["ok"], true);
+}
+
 struct UnchangedScorer;
 
 impl msime_input_runtime::CandidateScorer for UnchangedScorer {
