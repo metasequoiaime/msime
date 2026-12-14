@@ -37,21 +37,32 @@ function manifest(fingerprint: string): MirrorManifest {
 
 console.log("Harmony preference sync poller");
 
-group("preference tokens ignore revision-only manifest changes", () => {
+group("live settings token observes feedback even when preferences are unchanged", () => {
+  const initial = manifest("same");
+  const withFeedback: MirrorManifest = {
+    ...initial,
+    entries: [...initial.entries, { name: "key-feedback", fingerprint: "old", changedMs: 1 }],
+  };
+  const token = SharedStateSyncPolicy.liveSettingsToken(withFeedback);
   check(
-    SharedStateSyncPolicy.preferencesToken(manifest("same")) === "same",
-    "the preferences fingerprint is the poll token",
+    token !== SharedStateSyncPolicy.liveSettingsToken(initial),
+    "the token observes the first feedback publication",
   );
   check(
-    SharedStateSyncPolicy.preferencesToken({
-      ...manifest("same"),
-      entries: [{ name: "preferences", fingerprint: "same", changedMs: 2 }],
-    }) === "same",
-    "the changed timestamp alone does not trigger a session rebuild",
+    token !==
+      SharedStateSyncPolicy.liveSettingsToken({
+        ...withFeedback,
+        entries: [...initial.entries, { name: "key-feedback", fingerprint: "new", changedMs: 2 }],
+      }),
+    "a fresh vibration setting wakes the keyboard even when the preferences fingerprint is unchanged",
   );
   check(
-    SharedStateSyncPolicy.preferencesToken(null) === "",
-    "an absent manifest has an empty token",
+    token ===
+      SharedStateSyncPolicy.liveSettingsToken({
+        ...withFeedback,
+        entries: withFeedback.entries.map((entry) => ({ ...entry, changedMs: 2 })),
+      }),
+    "updated timestamps with unchanged content do not trigger an import",
   );
 });
 

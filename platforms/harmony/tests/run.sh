@@ -955,6 +955,7 @@ rm -rf "$toolbar_out"
   "$repo_root/platforms/harmony/entry/src/main/ets/inputmethodextability/ToolbarMoveQueue.ts"
 MSIME_HARMONY_TOOLBAR_OUT="$toolbar_out" node "$here/toolbar-drag.test.cjs"
 node "$here/idle-dictionary-lifecycle.test.cjs"
+node "$here/live-key-feedback-adapter.test.cjs"
 node "$here/dictionary-learning-reset-adapter.test.cjs"
 # 上面已编译所有 tests/*.test.ts；逐个运行它们的输出。遍历源文件而不是输出目录，可以避免已删除测试遗留的旧 .js 被运行。
 for source in "$here"/*.test.ts; do

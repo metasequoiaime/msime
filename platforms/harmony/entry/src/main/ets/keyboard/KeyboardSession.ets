@@ -75,6 +75,7 @@ import { KeyboardGeometry } from './KeyboardGeometry';
 import { FullWidthInputPolicy } from './input/FullWidthInputPolicy';
 import { ChineseHelpcodePolicy } from './input/ChineseHelpcodePolicy';
 import { ChineseOutputPolicy } from './input/ChineseOutputPolicy';
+import { KeyboardFeedbackBridge } from './KeyboardFeedbackBridge';
 import { KeyboardFeedback, FeedbackSettings, HapticPlan, HapticStrength } from './KeyboardFeedback';
 import { HardwareKeyRouter, HardwareNavigationPreferences, HardwareSpelling } from './HardwareKeyRouter';
 import vibrator from '@ohos.vibrator';
@@ -1451,8 +1452,7 @@ export class KeyboardSession implements HardwareKeyTarget {
   private snapshotOptions: Object | undefined = undefined;
   private snapshotQueueTimer: number = -1;
   /** 设置页与键盘是两个进程，键盘显示时用轻量清单轮询发现设置端的偏好发布。 */
-  private settingsPreferencesToken: string = '';
-  private sharedPreferencesImported: boolean = false;
+  private liveSettingsToken: string = '';
   private readonly preferenceSyncPoller: PreferenceSyncPoller = new PreferenceSyncPoller(
     (): boolean => this.handle !== 0 && this.inputClient !== undefined && this.idleDictionaryVisible
       && this.sharedMirror !== null,
@@ -1719,6 +1719,8 @@ export class KeyboardSession implements HardwareKeyTarget {
   onPreferencesReloaded: (() => void) | undefined = undefined;
   /** The view's half of a preference reload: skins, geometry and the scheme face. */
   onViewPreferencesReloaded: (() => void) | undefined = undefined;
+  /** 按键反馈已更新，视图可以刷新自己的副本。 */
+  onViewFeedbackReloaded: ((feedback: FeedbackSettings) => void) | undefined = undefined;
   /**
    * Whether a composition is open, for the host that owns the panel.
    *
@@ -4214,17 +4216,18 @@ export class KeyboardSession implements HardwareKeyTarget {
     this.sharedFullMode = fullMode;
   }
 
-  private syncSharedState(): void {
+  private syncSharedState(): string[] {
     if (this.sharedMirror === null || this.stateDirectory.length === 0) {
-      return;
+      return [];
     }
     SharedDictionaryResources.removePrivateCopies(this.sharedMirror, this.stateDirectory);
     const fullMode: boolean = this.sharedFullMode();
-    const imported: string[] = SharedStateSync.keyboardSync(this.sharedMirror, this.stateDirectory, fullMode);
-    this.sharedPreferencesImported = imported.includes('preferences');
-    if (!SharedStateSync.keyboardPreferencesPending(this.sharedMirror, fullMode)) {
-      this.settingsPreferencesToken = SharedStateSyncPolicy.preferencesToken(
-        this.sharedMirror.manifest('settings'));
+    const settingsToken: string = SharedStateSyncPolicy.liveSettingsToken(this.sharedMirror.manifest('settings'));
+    const imported: string[] = SharedStateSync.keyboardSync(this.sharedMirror, this.stateDirectory, fullMode,
+      (document: string): boolean => KeyboardSession.importSettingsFeedback(this.stateDirectory, document));
+    if (!SharedStateSync.keyboardLiveSettingsPending(this.sharedMirror, fullMode)) {
+      // 只记下导入前看到的指纹，导入结束后恰好发布的新版留给下次轮询。
+      this.liveSettingsToken = settingsToken;
     }
     // 设置应用发布的会话由 Rust 在锁里决定要不要采用；这里排一次让本地状态尽早跟上，云剪贴板这类认证请求自己经 `beforeRequest` 再排一次。基础访问模式下键盘不交换会话。
     if (fullMode) {
@@ -4246,17 +4249,20 @@ export class KeyboardSession implements HardwareKeyTarget {
       this.personalDictionarySettled = false;
       this.schedulePersonalDictionaryDrain();
     }
+    return imported;
   }
 
-  /** 设置应用发布后，在不打断组字的前提下把偏好交给下一次空闲会话。 */
+  /** 设置应用发布后，空闲时刷新已显示键盘的偏好与按键反馈。 */
   private pollSharedPreferences(): void {
     if (this.composing() || this.localMode !== 'none' || this.sharedMirror === null) return;
-    const current: string = SharedStateSyncPolicy.preferencesToken(this.sharedMirror.manifest('settings'));
-    if (current === this.settingsPreferencesToken) return;
-    this.syncSharedState();
-    if (this.sharedPreferencesImported) {
-      this.reloadChangedPreferences();
+    const current: string = SharedStateSyncPolicy.liveSettingsToken(this.sharedMirror.manifest('settings'));
+    if (current === this.liveSettingsToken) return;
+    const imported: string[] = this.syncSharedState();
+    if (imported.includes('key-feedback')) {
+      this.refreshFeedback();
+      this.onViewFeedbackReloaded?.(this.feedbackCurrent);
     }
+    if (imported.includes('preferences')) this.reloadChangedPreferences();
   }
 
   detach(): void {
@@ -7005,6 +7011,22 @@ export class KeyboardSession implements HardwareKeyTarget {
       return KeyboardSession.writePrivateText(path, KeyboardFeedback.serialize(settings));
     } catch (error) {
       KeyboardLog.error(`key feedback not saved: ${describeError(error)}`);
+      return false;
+    }
+  }
+
+  static importSettingsFeedback(stateRoot: string, document: string): boolean {
+    try {
+      const path: string = KeyboardSession.feedbackFileIn(stateRoot);
+      const exists: boolean = fs.accessSync(path);
+      const local: FeedbackSettings | null = KeyboardFeedback.fromRead(exists,
+        exists ? KeyboardSession.readPrivateText(path, KeyboardFeedback.MAX_BYTES) : null);
+      if (local === null) return false;
+      const next: FeedbackSettings | null = KeyboardFeedbackBridge.fromSettingsDocument(document, local);
+      return next !== null && (KeyboardFeedback.serialize(next) === KeyboardFeedback.serialize(local)
+        || KeyboardSession.saveFeedbackIn(stateRoot, next));
+    } catch (error) {
+      KeyboardLog.error(`key feedback not imported: ${describeError(error)}`);
       return false;
     }
   }
