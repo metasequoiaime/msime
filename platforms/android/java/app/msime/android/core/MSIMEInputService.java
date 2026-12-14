@@ -66,6 +66,7 @@ import android.widget.TextView;
 import android.widget.HorizontalScrollView;
 import android.widget.Toast;
 import app.msime.android.candidate.EnglishSuggestionModel;
+import app.msime.android.candidate.EnglishSuggestionGlossPolicy;
 import app.msime.android.CandidateTranslationPolicy;
 import app.msime.android.keyboard.EnglishSuggestionPolicy;
 import app.msime.android.policy.CompositionStopPolicy;
@@ -324,6 +325,8 @@ public final class MSIMEInputService extends InputMethodService {
     private long candidateOfflineGlossSession;
     private long candidateOfflineGlossGeneration = -1;
     private java.util.List<String> englishSuggestions = java.util.List.of();
+    /** 英文建议对应的本地中文释义；只在用户打开「离线释义」时填充。 */
+    private java.util.Map<String, String> englishSuggestionGlosses = java.util.Map.of();
     private String englishSuggestionPrefix = "";
     /** 第二行是否为纠错；等待查询时只显示原文，点它仍按拒绝纠错处理。 */
     private boolean englishSuggestionCorrected;
@@ -3472,6 +3475,8 @@ public final class MSIMEInputService extends InputMethodService {
             && preferences.optBoolean("candidate_english_gloss", true);
         if (candidateEnglishGloss != next) invalidateCandidateGlosses();
         candidateEnglishGloss = next;
+        if (next && directEnglishActive() && !englishSuggestions.isEmpty())
+            englishSuggestionGlosses = lookUpEnglishSuggestionGlosses(englishSuggestions);
         boolean pronunciation = preferences != null
             && preferences.optBoolean("candidate_pronunciation", false);
         if (candidatePronunciationEnabled != pronunciation) invalidateCandidatePronunciations();
@@ -3599,6 +3604,7 @@ public final class MSIMEInputService extends InputMethodService {
 
     private void invalidateCandidateGlosses() {
         candidateGlossLookup.clear();
+        englishSuggestionGlosses = java.util.Map.of();
         candidateGlossEpoch = candidateGlossEpoch == Long.MAX_VALUE ? 0 : candidateGlossEpoch + 1;
         candidateGlossRequestedSession = 0;
         candidateGlossRequestedGeneration = -1;
@@ -4092,6 +4098,8 @@ public final class MSIMEInputService extends InputMethodService {
         if (candidateEnglishGloss != nextCandidateGloss || candidateTranslationScope != nextTranslationScope)
             invalidateCandidateGlosses();
         candidateEnglishGloss = nextCandidateGloss;
+        if (nextCandidateGloss && directEnglishActive() && !englishSuggestions.isEmpty())
+            englishSuggestionGlosses = lookUpEnglishSuggestionGlosses(englishSuggestions);
         if (candidatePronunciationEnabled != nextCandidatePronunciation) invalidateCandidatePronunciations();
         candidatePronunciationEnabled = nextCandidatePronunciation;
         if (englishSuggestionsEnabled != nextEnglishSuggestions) clearEnglishSuggestions();
@@ -4328,6 +4336,7 @@ public final class MSIMEInputService extends InputMethodService {
         englishSuggestionRequestedPrefix = "";
         englishSuggestionPrefix = "";
         englishSuggestions = java.util.List.of();
+        englishSuggestionGlosses = java.util.Map.of();
         englishSuggestionCorrected = false;
     }
 
@@ -4460,12 +4469,19 @@ public final class MSIMEInputService extends InputMethodService {
                     || !prefix.equals(englishWordBeforeCursor())
                     || !prefix.equals(result.prefix())) return;
             englishSuggestions = result.items();
+            englishSuggestionGlosses = lookUpEnglishSuggestionGlosses(result.items());
             englishSuggestionCorrected = result.corrected();
             englishSuggestionPrefix = prefix;
             render();
         } finally {
             editorReads.close();
         }
+    }
+
+    private java.util.Map<String, String> lookUpEnglishSuggestionGlosses(java.util.List<String> suggestions) {
+        long generation = view == null ? 0L : CandidateGlossPolicy.strictOr(view.opt("generation"), 0L);
+        return EnglishSuggestionGlossPolicy.lookUp(candidateGlossLookup, generation, suggestions,
+            candidateEnglishGloss, candidateGlossResources, !learningSuppressed());
     }
 
     private void useEnglishSuggestion(int slot, Button button) {
@@ -4523,8 +4539,9 @@ public final class MSIMEInputService extends InputMethodService {
             ViewPolicy.show(button);
             String reading = candidatePronunciationVisible()
                 ? candidatePronunciations.getOrDefault(CandidatePronunciationPolicy.key("en", text), "") : "";
-            String annotation = CandidatePronunciationPolicy.suggestionAnnotation(
-                candidatePronunciationVisible(), reading);
+            String gloss = candidateEnglishGloss ? englishSuggestionGlosses.getOrDefault(text, "") : "";
+            String annotation = EnglishSuggestionGlossPolicy.annotation(gloss,
+                CandidatePronunciationPolicy.suggestionAnnotation(candidatePronunciationVisible(), reading));
             button.setText(candidateLabel("", text, annotation, false));
             int labelLines = candidateLabelLines(annotation);
             ViewPolicy.setFixedLines(button, labelLines);
@@ -4533,8 +4550,7 @@ public final class MSIMEInputService extends InputMethodService {
             if (candidatePronunciationVisible())
                 button.setEllipsize(android.text.TextUtils.TruncateAt.END);
             KeyboardTypographyPolicy.setKeyTextSize(button, candidateFontSize);
-            button.setContentDescription("英文建议 " + (slot + 1) + "：" + text
-                + (reading.isEmpty() ? "" : "，音标：" + reading));
+            button.setContentDescription(EnglishSuggestionGlossPolicy.accessibilityDescription(slot, text, gloss, reading));
             imeStyler.styleButton(button, false);
             ViewPolicy.setTypeface(button, imeStyler.candidateTypeface());
             activeCandidates.addView(button, new LinearLayout.LayoutParams(
@@ -12740,6 +12756,7 @@ public final class MSIMEInputService extends InputMethodService {
             imeLetterRows.rebuildKeyRows();
         // 数字页没重建时，临时模式等的进出也会改变随机数字的资格，键面跟着换。
         imeLayoutRows.syncNumberDigitFaces();
+        imeLetterRows.syncChineseKeyCase();
         updateSymbolKeyFaces();
         updateLetterCornerHints();
         updateShuangpinKeyHints();

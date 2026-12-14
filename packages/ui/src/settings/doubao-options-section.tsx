@@ -1,3 +1,4 @@
+import { useSettingsText } from "./settings-language";
 import { SettingsGroupNote } from "./settings-group-note";
 import { TextInputRow } from "./text-input-row";
 import { SwitchRow } from "./switch-row";
@@ -29,34 +30,47 @@ export function DoubaoOptionsRows({
   onBoostingTableIdChange,
   punctuation = true,
 }: DoubaoOptionsSectionProps) {
+  const text = useSettingsText();
+  const numberFormatting = text("数字格式化", "Format numbers");
+  const punctuationPrediction = text("标点预测", "Predict punctuation");
+  const semanticSmoothing = text("语义顺滑", "Improve fluency");
+  const hotwordTable = text("热词表 ID", "Hotword table ID");
   return (
     <>
       <SettingsGroupNote>
-        {linux ? "以下豆包识别选项由语音服务应用" : "以下豆包识别选项随识别请求发送给豆包"}
+        {linux
+          ? text(
+              "以下豆包识别选项由语音服务应用",
+              "The voice service applies these Doubao options.",
+            )
+          : text(
+              "以下豆包识别选项随识别请求发送给豆包",
+              "These options are sent to Doubao with each recognition request.",
+            )}
       </SettingsGroupNote>
       <SwitchRow
-        title="数字格式化"
-        aria-label="数字格式化"
+        title={numberFormatting}
+        aria-label={numberFormatting}
         checked={enableItn}
         onChange={onEnableItnChange}
       />
       {punctuation && (
         <SwitchRow
-          title="标点预测"
-          aria-label="标点预测"
+          title={punctuationPrediction}
+          aria-label={punctuationPrediction}
           checked={enablePunc}
           onChange={onEnablePuncChange}
         />
       )}
       <SwitchRow
-        title="语义顺滑"
-        aria-label="语义顺滑"
+        title={semanticSmoothing}
+        aria-label={semanticSmoothing}
         checked={enableDdc}
         onChange={onEnableDdcChange}
       />
       <TextInputRow
-        title="热词表 ID"
-        label="热词表 ID"
+        title={hotwordTable}
+        label={hotwordTable}
         value={boostingTableId}
         onChange={onBoostingTableIdChange}
       />
