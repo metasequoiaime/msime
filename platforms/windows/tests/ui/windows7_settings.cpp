@@ -623,6 +623,8 @@ int main() {
   const auto before_escape_help = store.load().snapshot->revision();
   // 气泡只能在可见窗口上显示；原有控件测试此前无需显示宿主。
   ShowWindow(host, SW_SHOWNOACTIVATE);
+  check_help(body, second_third_candidate_help, second_third,
+      L"开启后，组字时按 ; 选第二个候选、按 ' 选第三个候选；组字中的 ' 不再作为音节分隔符。");
   check_help(body, escape_keeps_selected_word_help, escape_keeps,
       L"造词时按 Esc 只清除还没选的拼音、保留已选的词，再按一次 Esc 整体取消。");
   assert(store.load().snapshot->revision() == before_escape_help);
