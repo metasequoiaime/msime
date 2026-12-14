@@ -13,6 +13,7 @@
 #include "VoiceWindow.h"
 #include "PanelRoutes.h"
 #include "../../compat/WindowsDpi.h"
+#include "../../common/CloudClipboardPanelLaunch.h"
 #include "../../common/SurfaceRouteArgument.h"
 
 namespace {
@@ -70,7 +71,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
     if (!window.create(instance)) return 1;
     return window.run(show);
   }
-  if (route == "cloud-clipboard") {
+  if (route == msime::windows::cloud_clipboard_panel_route) {
     msime::windows::win7::CloudClipboardWindow window;
     if (!window.create(instance)) return 1;
     return window.run(show);

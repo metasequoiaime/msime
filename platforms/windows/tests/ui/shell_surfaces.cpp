@@ -67,12 +67,12 @@ int main() {
     require(dictionary && dictionary->panel.empty() &&
             dictionary->page == "dictionary");
     require(shell_route_argument(*dictionary) == L"settings:dictionary");
-    // 「云剪贴板…」按共享应用的 cloud-clipboard 路由打开面板，环境块和命令行都接受这个路由。
+    // 「云剪贴板…」默认走原生宿主，环境块和命令行继续传同一个路由。
     const auto cloud = shell_surface_request(TrayMenuCommand::OpenCloudClipboard);
     require(cloud && cloud->panel == "cloud-clipboard" && cloud->page.empty());
     require(shell_surface_route(*cloud) == "cloud-clipboard");
     require(shell_route_argument(*cloud) == L"cloud-clipboard");
-    require(shell_executable_names(*cloud, PanelHost::Shared) == std::vector<std::wstring>{panels_file});
+    require(shell_executable_names(*cloud, PanelHost::Shared) == std::vector<std::wstring>{native_panels_file});
     require(entries(shell_environment_block(L"\0", *cloud))[0] ==
             L"MSIME_CLIENT_ROUTE=cloud-clipboard");
     // 「云词库…」按 cloud-dictionary 路由打开共享应用的云词库面板，与 macOS 输入菜单的同名一行相同。
@@ -102,8 +102,10 @@ int main() {
           TrayMenuCommand::OpenCloudDictionary, TrayMenuCommand::OpenVocabulary}) {
       const auto request = shell_surface_request(command);
       require(request && !request->panel.empty() && request->page.empty());
+      const auto automatic_file =
+          command == TrayMenuCommand::OpenCloudClipboard ? native_panels_file : panels_file;
       require(shell_executable_names(*request, PanelHost::Shared) ==
-              std::vector<std::wstring>{panels_file});
+              std::vector<std::wstring>{automatic_file});
       require(shell_executable_names(*request, PanelHost::Native) ==
               std::vector<std::wstring>{native_panels_file});
       require(msime::windows::win7::panel_route(shell_surface_route(*request)));
@@ -180,6 +182,18 @@ int main() {
     require(!contains(configured_entries,
                       L"MSIME_CLIENT_HOST_OPTIONS=C:\\stale\\runtime-options.json"));
 
+    auto cloud_from_settings = *cloud;
+    cloud_from_settings.cloud_clipboard_copy_only = true;
+    constexpr wchar_t inherited_copy_mode[] =
+        L"msime_client_cloud_clipboard_copy_only=old\0";
+    const auto cloud_settings_entries = entries(
+        shell_environment_block(inherited_copy_mode, cloud_from_settings, &context));
+    require(contains(cloud_settings_entries, L"MSIME_CLIENT_CLOUD_CLIPBOARD_COPY_ONLY=1"));
+    require(contains(cloud_settings_entries, L"MSIME_CLIENT_STATE_DIR=C:\\Users\\ime\\state"));
+    require(!contains(cloud_settings_entries, L"msime_client_cloud_clipboard_copy_only=old"));
+    require(entries(shell_environment_block(inherited_copy_mode, *cloud)) ==
+            std::vector<std::wstring>{L"MSIME_CLIENT_ROUTE=cloud-clipboard"});
+
     // Nothing but a short lowercase identifier may reach the child.
     for (const char *invalid : {"emoji panel", "Emoji", "emoji=1", "../etc"}) {
       bool rejected = false;
@@ -222,7 +236,10 @@ int main() {
     const auto emoji = *shell_surface_request(TrayMenuCommand::OpenEmojiPanel);
     require(shell_executable(root, {}, emoji, PanelHost::Native).has_value() ==
             (std::wstring_view(native_panels_file) == panels_file));
+    require(shell_executable(root, {}, *cloud, PanelHost::Shared).has_value() ==
+            (std::wstring_view(native_panels_file) == panels_file));
     std::ofstream(root / native_panels_file) << "fixture";
+    require(shell_executable(root, {}, *cloud, PanelHost::Shared) == root / native_panels_file);
     require(shell_executable(root, {}, emoji, PanelHost::Native) == root / native_panels_file);
     require(shell_executable(root, {}, emoji, PanelHost::Shared) == root / panels_file);
     require(shell_executable(root, configured_shell.wstring(), *settings, PanelHost::Native) ==

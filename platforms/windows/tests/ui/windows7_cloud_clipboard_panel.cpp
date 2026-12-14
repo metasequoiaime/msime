@@ -1,4 +1,5 @@
 #include "../../panels/win7/CloudClipboardWindow.h"
+#include "../../common/CloudClipboardPanelLaunch.h"
 #include "../../settings/CloudClipboardRoute.h"
 #include "../../settings/win7/PreferencesStore.h"
 #include "../../settings/win7/ControlText.h"
@@ -70,6 +71,15 @@ int main() {
   assert(window.create(GetModuleHandleW(nullptr))); const auto host = window.handle(), body = GetDlgItem(host, cloud_clipboard_panel_body);
   const auto control = [&](int id) { const auto value = GetDlgItem(id == cloud_clipboard_panel_insert || id == cloud_clipboard_panel_notice ? host : body, id); assert(value); return value; };
   const auto wait = [&] { pump([&] { return IsWindowEnabled(control(cloud_clipboard_refresh)) != FALSE; }); }; wait();
+#if defined(MSIME_PANELS_MODERN_WINDOWS) && MSIME_PANELS_MODERN_WINDOWS
+  RECT list_bounds{}, copy_bounds{}, body_bounds{};
+  assert(GetWindowRect(control(cloud_clipboard_items), &list_bounds));
+  assert(GetWindowRect(control(cloud_clipboard_copy), &copy_bounds));
+  assert(GetClientRect(body, &body_bounds));
+  MapWindowPoints(body, nullptr, reinterpret_cast<POINT*>(&body_bounds), 2);
+  assert(list_bounds.top >= body_bounds.top && list_bounds.bottom <= copy_bounds.top &&
+         copy_bounds.bottom <= body_bounds.bottom);
+#endif
   const auto click = [&](int id) { SendMessageW(control(id), BM_CLICK, 0, 0); wait(); };
   const auto select = [&] { SendMessageW(control(cloud_clipboard_items), LB_SETCURSEL, 0, 0); SendMessageW(body, WM_COMMAND, MAKEWPARAM(cloud_clipboard_items, LBN_SELCHANGE), reinterpret_cast<LPARAM>(control(cloud_clipboard_items))); };
   assert(migrations == 1 && accounts == 2 && relays == 0);
@@ -140,5 +150,31 @@ int main() {
   assert(confirms == webdav_confirms + 1 && probes == 6 && !preferences().contains("cloud_clipboard_webdav") && !preferences().contains("cloud_clipboard_relay"));
   assert(read(cloud_clipboard_source) == message(L"当前来源：水杉账号"));
   DestroyWindow(host);
+  // 设置页打开的面板可以复制条目，按钮和消息处理均拒绝向编辑器输入。
+  const auto mode = msime::windows::cloud_clipboard_copy_only_variable;
+  assert(SetEnvironmentVariableW(mode, L"1"));
+  CloudClipboardWindow copy_only(
+      [&](std::wstring_view) { ++inserts; return true; },
+      [&](HWND, std::wstring_view text) { ++copies; received = text; return true; },
+      services, [&](const std::string&) { return success(Json::object()); });
+  assert(copy_only.create(GetModuleHandleW(nullptr)));
+  assert(SetEnvironmentVariableW(mode, nullptr));
+  const auto copy_only_host = copy_only.handle();
+  const auto copy_only_body = GetDlgItem(copy_only_host, cloud_clipboard_panel_body);
+  const auto copy_button = GetDlgItem(copy_only_body, cloud_clipboard_copy);
+  const auto list = GetDlgItem(copy_only_body, cloud_clipboard_items);
+  pump([&] { return IsWindowEnabled(GetDlgItem(copy_only_body, cloud_clipboard_refresh)) != FALSE; });
+  assert(SendMessageW(list, LB_SETCURSEL, 0, 0) == 0);
+  SendMessageW(copy_only_body, WM_COMMAND, MAKEWPARAM(cloud_clipboard_items, LBN_SELCHANGE),
+               reinterpret_cast<LPARAM>(list));
+  assert(IsWindowEnabled(copy_button));
+  assert(!IsWindowEnabled(GetDlgItem(copy_only_host, cloud_clipboard_panel_insert)));
+  SendMessageW(copy_only_host, WM_COMMAND, MAKEWPARAM(cloud_clipboard_panel_insert, BN_CLICKED), 0);
+  assert(IsWindowEnabled(copy_button));
+  const auto previous_copies = copies;
+  SendMessageW(copy_button, BM_CLICK, 0, 0);
+  pump([&] { return IsWindowEnabled(GetDlgItem(copy_only_body, cloud_clipboard_refresh)) != FALSE; });
+  assert(inserts == 2 && copies == previous_copies + 1 && received == control_text::wide(record));
+  DestroyWindow(copy_only_host);
   std::puts("Windows 7 cloud clipboard panel: shared source checks, literal copy/insert, confirmations, relay failure isolation, changed-source refusal, invalid-state protection and WebDAV probe-gated saving passed");
 }

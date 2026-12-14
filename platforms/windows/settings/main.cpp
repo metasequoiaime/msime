@@ -6114,7 +6114,8 @@ private:
     auto weak = get_weak();
     auto queue = DispatcherQueue();
     const msime::windows::ShellSurfaceRequest request{
-        std::string(target.panel), std::string(target.page)};
+        std::string(target.panel), std::string(target.page),
+        target.panel == nav::shell_links::cloud_clipboard.panel};
     const auto panel_host = msime::windows::configured_panel_host();
     const auto directory = shell_executable().parent_path();
     const auto file = msime::windows::shell_executable_names(request, panel_host).front();

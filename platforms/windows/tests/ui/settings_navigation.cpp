@@ -98,16 +98,18 @@ int main() {
       require(launchable(target));
       require(target.page.empty() && !target.panel.empty());
     }
-    // 这些面板在开关缺省时由共享应用 MSIME.exe 打开，MSIME_WINDOWS_PANEL_HOST=native 时由原生面板宿主 msime-client-panels.exe 打开（main.cpp 的 open_shell 按 shell_executable_names 找程序）；原生宿主必须认每一个路由。
+    // 云剪贴板默认走原生宿主。其余面板仍可用环境变量切到原生宿主。
     for (const auto &target : shell_links::all) {
       const auto request = request_for(target);
+      const auto automatic_file = target.panel == shell_links::cloud_clipboard.panel
+                                      ? L"msime-client-panels.exe" : L"MSIME.exe";
       require(msime::windows::shell_executable_names(request, msime::windows::PanelHost::Shared) ==
-              std::vector<std::wstring>{L"MSIME.exe"});
+              std::vector<std::wstring>{automatic_file});
       require(msime::windows::shell_executable_names(request, msime::windows::PanelHost::Native) ==
               std::vector<std::wstring>{L"msime-client-panels.exe"});
       require(msime::windows::win7::panel_route(target.panel));
     }
-    // 剪贴板页在本窗口里原生绘制，只有云剪贴板面板仍由共享应用打开。
+    // 剪贴板页留在本窗口，云剪贴板按钮打开独立面板。
     require(msime::windows::shell_route_argument(
                 request_for(shell_links::cloud_clipboard)) == L"cloud-clipboard");
     require(msime::windows::shell_route_argument(

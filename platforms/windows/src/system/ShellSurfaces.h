@@ -1,4 +1,5 @@
 #pragma once
+#include "../../common/CloudClipboardPanelLaunch.h"
 #include "TrayMenuLayout.h"
 #include <cwctype>
 #include <filesystem>
@@ -15,6 +16,8 @@ struct ShellSurfaceRequest {
   std::string panel;
   // Settings category. Empty keeps the settings default section.
   std::string page;
+  // 从设置打开云剪贴板时，允许管理和复制记录，不向设置窗口输入。
+  bool cloud_clipboard_copy_only = false;
 };
 // Paths are supplied by the Server that owns the prepared host document. The
 // settings shell must use the same store; its default Tauri app-data directory
@@ -49,9 +52,9 @@ shell_surface_request(TrayMenuCommand command) {
     return ShellSurfaceRequest{{}, "help"};
   case TrayMenuCommand::OpenFeedback:
     return ShellSurfaceRequest{{}, "feedback"};
-  // 共享应用按 cloud-clipboard 路由打开面板，打开前记下前台的编辑器（panel_input.rs 的 remember_opening_panel_target），所以条目能直接输入回原来的编辑器。托盘卡片不抢焦点，点这一行时前台仍是那个编辑器。
+  // 云剪贴板打开时记录前台编辑器，选中条目后可以输入回去。托盘卡片保持编辑器的焦点。
   case TrayMenuCommand::OpenCloudClipboard:
-    return ShellSurfaceRequest{"cloud-clipboard", {}};
+    return ShellSurfaceRequest{cloud_clipboard_panel_route, {}};
   // 「云词库…」打开共享应用的云词库面板，路由与 macOS 的 MSIMEOpenDesktopCloudDictionary 相同（client-core 的 SurfaceRoute::CloudDictionary）。
   case TrayMenuCommand::OpenCloudDictionary:
     return ShellSurfaceRequest{"cloud-dictionary", {}};
@@ -99,9 +102,9 @@ inline std::string shell_surface_route(const ShellSurfaceRequest &request) {
   return request.panel;
 }
 
-// 现代 Windows 包里承载面板的进程。Shared 是 Tauri/WebView2 的 MSIME.exe，Native 是由 panels/win7 同一份源码编出的 msime-client-panels.exe；全部界面改为原生的迁移期间两者都随包安装，缺省仍是 Shared。
+// 现代 Windows 包同时携带共享与原生宿主。Shared 按路由采用当前的默认宿主，Native 将所有面板交给原生宿主。
 enum class PanelHost { Shared, Native };
-// 选择面板宿主的环境变量。Server 启动时读一次，设置窗口每次打开面板时读；值是 native（不分大小写）才选原生宿主，没设、为空或任何别的值都按 Shared，拼错不会让面板消失。
+// Server 启动时读一次，设置窗口每次打开面板时读。值为 native（不分大小写）时启用全部原生面板。
 inline constexpr wchar_t panel_host_variable[] = L"MSIME_WINDOWS_PANEL_HOST";
 inline PanelHost panel_host_from_setting(std::wstring_view value) {
   static constexpr std::wstring_view native = L"native";
@@ -117,7 +120,7 @@ inline PanelHost panel_host_from_setting(std::wstring_view value) {
   return PanelHost::Native;
 }
 
-// 同仓 Win7 包使用系统原生窗口；普通包继续使用 WinUI 设置，面板按 panel_host 选共享面板或原生面板宿主。产品类型由构建明确选定，面板宿主由调用方读到的开关选定，都不能按目录残留文件猜测。Win7 包只有原生面板，忽略 panel_host。
+// 现代包按路由与开关选择宿主，Win7 包始终使用自己的原生宿主。
 inline std::vector<std::wstring>
 shell_executable_names(const ShellSurfaceRequest &request, PanelHost panel_host) {
 #if defined(MSIME_WINDOWS7_CLIENT) && MSIME_WINDOWS7_CLIENT
@@ -128,7 +131,7 @@ shell_executable_names(const ShellSurfaceRequest &request, PanelHost panel_host)
 #else
   if (request.panel.empty())
     return {L"msime-client-settings.exe"};
-  if (panel_host == PanelHost::Native)
+  if (panel_host == PanelHost::Native || request.panel == cloud_clipboard_panel_route)
     return {L"msime-client-panels.exe"};
   return {L"MSIME.exe"};
 #endif
@@ -161,7 +164,8 @@ inline std::wstring shell_environment_block(const wchar_t *existing,
   static constexpr std::wstring_view state_name = L"MSIME_CLIENT_STATE_DIR=";
   static constexpr std::wstring_view options_name = L"MSIME_CLIENT_HOST_OPTIONS=";
   static constexpr std::wstring_view route_name = L"MSIME_CLIENT_ROUTE=";
-  auto owned = [](std::wstring_view entry) {
+  const std::wstring copy_only_name = std::wstring(cloud_clipboard_copy_only_variable) + L"=";
+  auto owned = [&copy_only_name](std::wstring_view entry) {
     auto starts_with = [entry](std::wstring_view name) {
       if (entry.size() < name.size())
         return false;
@@ -171,7 +175,7 @@ inline std::wstring shell_environment_block(const wchar_t *existing,
       return true;
     };
     return starts_with(state_name) || starts_with(options_name) ||
-           starts_with(route_name);
+           starts_with(route_name) || starts_with(copy_only_name);
   };
   std::wstring block;
   for (const wchar_t *entry = existing; entry && *entry;) {
@@ -204,6 +208,11 @@ inline std::wstring shell_environment_block(const wchar_t *existing,
   block.append(route_name);
   block.append(route.begin(), route.end());
   block.push_back(L'\0');
+  if (request.panel == cloud_clipboard_panel_route && request.cloud_clipboard_copy_only) {
+    block.append(copy_only_name);
+    block.push_back(L'1');
+    block.push_back(L'\0');
+  }
   if (context) {
     if (!context->state_root.is_absolute() || !context->host_options.is_absolute())
       throw std::invalid_argument("Invalid shell launch context");

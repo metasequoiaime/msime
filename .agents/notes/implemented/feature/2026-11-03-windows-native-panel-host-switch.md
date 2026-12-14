@@ -2,6 +2,8 @@
 
 Status: implemented
 
+[云剪贴板的原生默认入口](../architecture/2026-12-14-windows-native-cloud-clipboard.md)接续本篇的逐面板迁移，云剪贴板的当前宿主选择见该篇。
+
 ## Problem
 
 [全部界面改为原生](../../proposed/architecture/2026-11-03-all-native-ui.md)定下 Win10/11 的面板改用 `panels/win7` 那套原生宿主，与 Win7 共用一份实现。在那之前，现代包里表情、手写、屏幕键盘、语音、云剪贴板、云词库和背单词 7 个面板路由只能拉起 Tauri/WebView2 的 `MSIME.exe`：原生宿主只在 `MSIME_WINDOWS7_CLIENT` 的 Win7 产品构建里编成 `msime-client-panels-win7.exe`，现代构建既不编它也不打包它，`ShellSurfaces.h` 的 `shell_executable_names` 在现代分支对面板只返回 `MSIME.exe`。要逐个面板换成原生、在真机上对比两种宿主，先得让现代包里同时有这两个程序，并且能在不重编的情况下切换，而缺省行为一点不变。

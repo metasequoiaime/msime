@@ -1318,12 +1318,13 @@ int wmain(int argc, wchar_t **argv) {
     WindowsServerOptions options;
     options.pipes.names = production ? production_pipe_names()
                                      : config.pipe_names();
-    // Server 自己管悬浮工具栏，其余各行都在另一个进程里打开界面：设置窗口或面板宿主不在本 Server 旁边时，这些行显示但不可用，不接受一次什么都不做的点击。面板宿主由 MSIME_WINDOWS_PANEL_HOST 选定，启动时读一次，可用性判断和实际启动用同一个选择。放在宣告管道能力之前：打开云剪贴板的快捷键只在有面板宿主时宣告。
+    // 启动时检查设置和各面板的宿主。云剪贴板按自己的路由检查，管道协议只在该宿主可用时宣告快捷键。
     const auto shell_directory = executable_directory();
     const auto configured_shell = configured_shell_command();
     const auto panel_host = configured_panel_host();
     const auto settings_request = shell_surface_request(TrayMenuCommand::OpenSettings);
     const auto preview_request = shell_surface_request(TrayMenuCommand::OpenEmojiPanel);
+    const auto cloud_clipboard_request = shell_surface_request(TrayMenuCommand::OpenCloudClipboard);
     const auto settings_shell = settings_request
                                     ? shell_executable(shell_directory, configured_shell,
                                                        *settings_request, panel_host)
@@ -1332,10 +1333,12 @@ int wmain(int argc, wchar_t **argv) {
                                    ? shell_executable(shell_directory, {}, *preview_request,
                                                       panel_host)
                                    : std::nullopt;
+    const bool cloud_clipboard_available = cloud_clipboard_request &&
+        shell_executable(shell_directory, {}, *cloud_clipboard_request, panel_host).has_value();
     // GameHostCandidate 在开发版和预览版里也宣告，否则它们永远走不到游戏会话的兜底定位和独占抑制。FieldTraits 同理：没有它，密码框里的音乐和提权窗口的属性在开发版里无从验证。
-    // 没有面板宿主（preview_shell）时托盘里没有云剪贴板这一行，快捷键也不宣告：TIP 没协商到就把组合键交给应用，不会吃掉它却什么都不做。
+    // 未协商到云剪贴板能力时，TIP 将组合键交给应用。
     const uint32_t cloud_clipboard_shortcut =
-        preview_shell ? FanyImeProtocol::CloudClipboardShortcut : 0u;
+        cloud_clipboard_available ? FanyImeProtocol::CloudClipboardShortcut : 0u;
     options.pipes.capabilities =
         production ? (FanyImeProtocol::Capabilities |
                       FanyImeProtocol::CharacterSetShortcut |
@@ -2040,7 +2043,7 @@ int wmain(int argc, wchar_t **argv) {
     menu_capabilities.keyboard_panel = true;
     menu_capabilities.voice_input = true;
     menu_capabilities.settings = settings_shell.has_value();
-    menu_capabilities.cloud_clipboard = preview_shell.has_value();
+    menu_capabilities.cloud_clipboard = cloud_clipboard_available;
     menu_capabilities.cloud_dictionary = preview_shell.has_value();
     menu_capabilities.vocabulary_panel = preview_shell.has_value();
     menu_capabilities.cantonese = language_dictionaries.cantonese;
@@ -2570,7 +2573,7 @@ int wmain(int argc, wchar_t **argv) {
       }
       if (stopping.load())
         break;
-      // 没有共享面板（preview_shell）时托盘里也没有云剪贴板这一行，快捷键同样什么都不做。
+      // 快捷键与托盘使用同一个云剪贴板入口。
       if (cloud_clipboard_requested->exchange(false, std::memory_order_acq_rel) &&
           menu_capabilities.cloud_clipboard)
         (void)tray_command(TrayMenuCommand::OpenCloudClipboard);
