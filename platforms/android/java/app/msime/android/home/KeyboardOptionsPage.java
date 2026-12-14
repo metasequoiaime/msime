@@ -207,7 +207,7 @@ public class KeyboardOptionsPage extends ReloadingDetailPage {
         if (showLargeScreenOptions) {
             layout.toggle("分离式键盘", null,
                 settings.bool(AndroidLocalSettings.SPLIT_KEYBOARD),
-                checked -> saveLocalSetting(AndroidLocalSettings.SPLIT_KEYBOARD, checked)).help("默认仅在大屏横屏时生效：26 键和韩文键盘分成左右两半，方便双手握持时用拇指输入；右半边也有 G 和 V");
+                checked -> saveLocalSetting(AndroidLocalSettings.SPLIT_KEYBOARD, checked)).help("默认仅在大屏横屏时生效。26 键和韩文键盘分成两半，右侧也有 G 和 V；中文九键左侧显示数字键盘，右侧保留完整九键");
             layout.toggle("竖屏也分离", null,
                 preferences.optBoolean(SplitKeyboardPolicy.PORTRAIT_PREFERENCE, false),
                 checked -> savePreference(SplitKeyboardPolicy.PORTRAIT_PREFERENCE, checked)).help("平板或折叠屏内屏竖放时也分离；回到窄外屏后自动使用完整键盘")

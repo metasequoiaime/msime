@@ -3,7 +3,7 @@ package app.msime.android;
 /**
  * 大屏的分离式键盘：什么时候分、哪些布局分、每一行从哪里断开、中间空出多宽，以及它与单手模式的互斥。纯计算，不依赖 Android，便于在 JVM 上测试。
  *
- * <p>分离需要本地设置 `platform.android.split_keyboard` 打开、当前窗口是大屏（{@link KeyboardFormFactorPolicy#expanded}，按 `smallestScreenWidthDp` 判断，手机横屏不算），并且横屏或 `touch_keyboard_split_portrait` 打开；正在画的布局也必须属于 26 键一族（{@link #splitsLayout}）。九键、日文假名网格、手写、大千注音、笔画和注音 9 键这类网格布局不分离，键盘照常画成大屏的 720 dp 居中外框。
+ * <p>分离需要本地设置 `platform.android.split_keyboard` 打开、当前窗口是大屏（{@link KeyboardFormFactorPolicy#expanded}，按 `smallestScreenWidthDp` 判断，手机横屏不算），并且横屏或 `touch_keyboard_split_portrait` 打开；正在画的布局也必须属于 26 键一族（{@link #splitsLayout}）。网格布局不拆行。中文九键按 {@link NineKeySplitPolicy} 在左侧增加独立数字区，其他网格仍画成大屏的 720 dp 居中外框。
  *
  * <p>手机横屏另有一个分支（#10440）：本地设置 `platform.android.split_keyboard_phone_landscape` 打开（默认关、不随账号同步，免得手机继承平板上的开启状态）、横屏、`smallestScreenWidthDp` 低于分离启用宽度，并且按键盘实际可用宽度算出的分离后第一排字母键不窄于 {@link #PHONE_MIN_LETTER_KEY_WIDTH_DP}（{@link #phoneActive}）。可用宽度由调用方给出键盘列扣掉左右系统栏内边距之后的宽度，分屏、侧边导航栏和刘海留白都算在里面，不按屏幕宽度猜（iPhone 上按屏幕宽度判断在真机上从不生效，见 #10342）。手机分离不走大屏的 720 dp 居中外框：{@link KeyboardFormFactorPolicy#surfaceWidthDp} 在分离时总是铺满。
  *

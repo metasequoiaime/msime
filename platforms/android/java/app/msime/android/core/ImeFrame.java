@@ -136,6 +136,14 @@ final class ImeFrame {
         applyOneHanded();
     }
 
+    /** 分离的九键沿用手动单手模式的数字面板，但不带换边、退出按钮，不写单手偏好。 */
+    NineKeySplitPolicy.Columns splitNineKey() {
+        Configuration config = s.getResources().getConfiguration();
+        return NineKeySplitPolicy.columns(s.splitKeyboardEnabled, config.smallestScreenWidthDp, config.screenWidthDp,
+            config.orientation == Configuration.ORIENTATION_LANDSCAPE, s.splitKeyboardPortrait, s.splitKeyboardThresholdDp,
+            s.imeLetterRows.drawnTouchLayout(), s.keyboardLayer, s.floatingDrawn(), oneHanded(s.oneHandedMode));
+    }
+
     /** 按当前 `touch_one_handed` 摆放侧栏与键区，大屏上再按 `touch_one_handed_side_panel` 和此刻的键面摆上或摘下侧边数字键盘；与上次相同时只刷新颜色。渲染与换肤时调用，切 123、切中英、换方案都经过渲染。分离式键盘画着的时候单手模式不生效（存着的值不变，回到不分离时自动恢复），见 {@link SplitKeyboardPolicy#effectiveOneHanded}。 */
     void applyOneHanded() {
         if (row == null || gutter == null || column == null) return;
@@ -152,18 +160,28 @@ final class ImeFrame {
         // 侧边数字键盘只在九键一族的字母层画；键面按键行建出来时的布局算，不按还没重建的会话快照。
         boolean padShown = padDp > 0 && OneHandSidePadPolicy.shown(s.oneHandedSidePanel, mode, padDp,
             s.imeLetterRows.drawnTouchLayout(), s.keyboardLayer, s.imeLetterRows.numberPadDrawn());
-        String applied = mode + ":" + blockDp + ":" + (padShown ? padDp : 0);
+        NineKeySplitPolicy.Columns split = splitNineKey();
+        String layout = split == null ? mode : "nine-split";
+        String applied = layout + ":" + blockDp + ":" + (padShown ? padDp : 0) + ":" + split;
         if (applied.equals(appliedMode)) return;
-        boolean surfaceChanged = !appliedMode.startsWith(mode + ":");
+        boolean surfaceChanged = !appliedMode.startsWith(layout + ":");
         appliedMode = applied;
-        // 大屏上单手模式开关会改变键盘表面铺不铺满窗口（KeyboardFormFactorPolicy.surfaceWidthDp），表面要跟着重排。
+        // 大屏上单手模式、九键分离会改变键盘表面铺不铺满窗口（KeyboardFormFactorPolicy.surfaceWidthDp），表面要跟着重排。
         if (surfaceChanged) s.imeStyler.applyKeyboardSurfaceGeometry();
         if (gutter.getParent() != null) row.removeView(gutter);
         sidePad.detachFrom(row);
         if (!oneHanded(mode)) {
             ViewPolicy.hide(gutter);
             row.setGravity(Gravity.NO_GRAVITY);
-            column.setLayoutParams(LayoutPolicy.weightedWrapParams(1));
+            if (split == null) {
+                column.setLayoutParams(LayoutPolicy.weightedWrapParams(1));
+            } else {
+                column.setLayoutParams(LayoutPolicy.weightedWrapParams(split.keys()));
+                int start = row.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL ? 1 : 0;
+                row.addView(sidePad.spacer(), start, LayoutPolicy.weightedMatchParentParams(split.gap()));
+                row.addView(sidePad.pad(), start * 2, LayoutPolicy.weightedMatchParentParams(split.digits()));
+                s.imeStyler.applySkinToView(sidePad.pad());
+            }
             row.requestLayout();
             return;
         }
