@@ -109,6 +109,8 @@ final class ImeLetterRows {
     private int builtLetterLayout = -1;
     /** 分离式键盘建行时第二行有没有算上微软双拼的 `;` 键（{@link #microsoftTenKeys}）；它决定两半的切分位置和内侧 G 是否重复，变了只能重建，不能就地换大小写。 */
     private boolean builtMicrosoftTenKeys;
+    /** 最近一次建键或就地改键面时使用的中文 26 键键帽大小写偏好；设置变化后由 {@link #syncChineseKeyCase} 就地刷新。 */
+    private String builtChineseKeyCase;
     /** 通用分支建的韩文键帽和它们的 QWERTY 字母，Shift 换的是双辅音键面，就地改它们（{@link #refreshLetterCase}）。 */
     private final java.util.List<Button> koreanKeyButtons = new java.util.ArrayList<>();
     private final java.util.List<String> koreanKeyInputs = new java.util.ArrayList<>();
@@ -748,6 +750,13 @@ final class ImeLetterRows {
         if (!relabelLetterCase()) rebuildKeyRows();
     }
 
+    /** 设置页修改中文 26 键键帽大小写后，未重建键行时就地刷新字母键面。 */
+    void syncChineseKeyCase() {
+        if (builtLetterLayout < 0 || s.keyboardLayer != KeyboardLayout.Layer.LETTERS) return;
+        String current = s.localSettings.choice(AndroidLocalSettings.CHINESE_KEY_CASE);
+        if (!current.equals(builtChineseKeyCase)) refreshLetterCase();
+    }
+
     private boolean relabelLetterCase() {
         if (s.keyRows == null || builtLetterLayout < 0
                 || s.keyboardLayer != KeyboardLayout.Layer.LETTERS
@@ -776,6 +785,7 @@ final class ImeLetterRows {
             key.setText(KoreanKeyboardLayout.face(input, shifted));
             key.setContentDescription(KoreanKeyboardLayout.accessibilityLabel(input, shifted));
         }
+        builtChineseKeyCase = keyCase;
         return true;
     }
 
@@ -841,6 +851,7 @@ final class ImeLetterRows {
         builtLayerLongSpace = null;
         builtLayerSymbolFirst = null;
         builtLetterLayout = -1;
+        builtChineseKeyCase = null;
         builtJapaneseRomaji = japaneseRomaji();
         koreanKeyButtons.clear();
         koreanKeyInputs.clear();
@@ -1122,6 +1133,7 @@ final class ImeLetterRows {
         if (s.keyboardLayer == KeyboardLayout.Layer.LETTERS) {
             builtLetterLayout = s.displayedTouchLayout(s.view);
             builtMicrosoftTenKeys = microsoftTenKeys();
+            builtChineseKeyCase = keyCase;
         }
         s.imeStyler.applyKeyboardGeometry();
         s.imeTouchPoints.registerAfterLayout();
