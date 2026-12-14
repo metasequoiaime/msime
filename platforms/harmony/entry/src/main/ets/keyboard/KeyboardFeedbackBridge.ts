@@ -102,6 +102,20 @@ export class KeyboardFeedbackBridge {
     };
   }
 
+  /** 设置应用只负责页面可编辑的按键选项；键盘自己保存的隐私模式和位置仍以键盘本地文件为准。 */
+  static fromSettingsDocument(document: string, local: FeedbackSettings): FeedbackSettings | null {
+    if (document.length > KeyboardFeedback.MAX_BYTES) return null;
+    try {
+      const stored: FeedbackSettings = JSON.parse(document) as FeedbackSettings;
+      if (stored === null || typeof stored !== "object" || Array.isArray(stored)) return null;
+      const shared = KeyboardFeedbackBridge.toShared(stored);
+      shared.hapticStrength ??= local.strength;
+      return KeyboardFeedbackBridge.fromShared(shared, local);
+    } catch {
+      return null;
+    }
+  }
+
   /** 页面上的档位名换成键盘的档位；「跟随系统」两边都叫 `system`，认不出的值按中档。 */
   static strength(value: string): HapticStrength {
     if (value === KeyboardFeedbackBridge.STRONG || value === HapticStrength.HEAVY) {
