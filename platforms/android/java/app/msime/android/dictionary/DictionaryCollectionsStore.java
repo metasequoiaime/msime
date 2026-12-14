@@ -116,13 +116,20 @@ public final class DictionaryCollectionsStore {
     /** 读取命名词库的一页词条；只读，不触发词库同步。 */
     public static Result<CollectionWordPage> collectionWords(Context context, String id, int page) {
         if (id == null || id.isEmpty() || page < 0) return Result.failed(failureMessage("collections_not_found"));
+        String options = hostOptions(context);
+        if (options.isEmpty()) return Result.failed(failureMessage("unavailable"));
+        final String response;
         try {
-            JSONObject value = collectionValue(context, action("list_words").put("id", id).put("page", page));
-            CollectionWordPage pageValue = parseCollectionWordPageResponse(value);
-            return pageValue == null ? Result.failed(failureMessage("")) : Result.of(pageValue);
+            response = NativeClient.dictionaryCollections(new JSONObject()
+                .put("options", new JSONObject(options))
+                .put("action", action("list_words").put("id", id).put("page", page)).toString());
         } catch (JSONException | RuntimeException | LinkageError error) {
             return Result.failed(failureMessage(""));
         }
+        JSONObject value = value(response);
+        if (value == null) return Result.failed(failureMessage(errorOf(response)));
+        CollectionWordPage pageValue = parseCollectionWordPageResponse(value);
+        return pageValue == null ? Result.failed(failureMessage("")) : Result.of(pageValue);
     }
 
     /**
@@ -810,18 +817,6 @@ public final class DictionaryCollectionsStore {
                 DictionaryImportSynchronization.notice(outcome)));
         }
         return Result.of(view);
-    }
-
-    private static JSONObject collectionValue(Context context, JSONObject action) {
-        String options = hostOptions(context);
-        if (options.isEmpty()) return null;
-        try {
-            String response = NativeClient.dictionaryCollections(new JSONObject()
-                .put("options", new JSONObject(options)).put("action", action).toString());
-            return value(response);
-        } catch (JSONException | RuntimeException | LinkageError error) {
-            return null;
-        }
     }
 
     private static JSONObject dictionary(Context context, JSONObject action) throws JSONException {

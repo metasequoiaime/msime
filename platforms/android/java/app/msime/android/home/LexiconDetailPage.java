@@ -198,13 +198,13 @@ public final class LexiconDetailPage extends ReloadingDetailPage {
                 String notice = collection.pending() > 0
                     ? total + "，其中 " + collection.pending() + " 条正在写入键盘。每次用完键盘、收起后会自动接着写，不需要手动操作。"
                     : total + "。新加的词在下次打开键盘时生效。";
+                if (!current.failure().isEmpty()) notice = current.failure();
+                else if (shown.isEmpty()) notice = "还没有词条。";
+                card.note(notice);
                 for (DictionaryCollectionsStore.Word word : shown) {
                     card.value(word.value(), DictionaryCollectionsStore.displayCode(word.key()),
                         String.format(Locale.ROOT, "%d", word.weight()));
                 }
-                if (!current.failure().isEmpty()) notice = current.failure();
-                else if (shown.isEmpty()) notice = "还没有词条。";
-                card.note(notice);
                 if (current.pageCount() > 1) {
                     int page = current.page();
                     int pageCount = current.pageCount();
