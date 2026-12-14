@@ -2996,6 +2996,7 @@ static void TestKeypadDecimal(MSIMEAppearancePreferences *appearance) {
 static void ForgetSystemInputMode() {
     MSIMEResetSystemInputModeState(MSIMESharedSystemInputModeState());
     MSIMESharedSystemInputModeState().left = nil;
+    MSIMESharedSystemInputModeState().traditionalPinyin = false;
 }
 
 @interface ModeSelectingClient : ShortcutClient
@@ -3434,6 +3435,35 @@ static void TestOnlyListedShuangpinKeepsSavedScheme() {
     client = freshProcess(@[MSIMEChineseInputModeID, MSIMEShuangpinInputModeID]);
     [controller systemDidReportInputMode:MSIMEShuangpinInputModeID client:client];
     assert([appearance.inputScheme isEqual:@"shuangpin"]);
+
+    // 「水杉繁体全拼」（Hant）与其他入口并存时：选中 Hant 切到全拼；按 Shift 切英文再切回中文仍回到 Hant，不弹回 Hans；唤醒恢复期间系统误报 Hans 仍选回 Hant；用户明确选回 Hans 后才切回简体全拼。
+    client = freshProcess(@[MSIMEChineseInputModeID, MSIMETraditionalPinyinInputModeID, MSIMEShuangpinInputModeID, MSIMEEnglishInputModeID]);
+    appearance.inputScheme = @"shuangpin";
+    [controller systemDidReportInputMode:MSIMETraditionalPinyinInputModeID client:client];
+    assert([appearance.inputScheme isEqual:@"quanpin"] && !appearance.englishMode);
+    assert([MSIMESharedSystemInputModeState().current isEqualToString:MSIMETraditionalPinyinInputModeID]);
+    assert(MSIMESharedSystemInputModeState().traditionalPinyin);
+    const NSUInteger beforeHantEnglish = client.selectedModes.count;
+    [controller setEnglishInputMode:YES];
+    assert([client.selectedModes.lastObject isEqual:MSIMEEnglishInputModeID] && client.selectedModes.count == beforeHantEnglish + 1);
+    [controller setEnglishInputMode:NO];
+    assert(!appearance.englishMode && [appearance.inputScheme isEqual:@"quanpin"]);
+    assert([client.selectedModes.lastObject isEqual:MSIMETraditionalPinyinInputModeID] && client.selectedModes.count == beforeHantEnglish + 2);
+    assert([MSIMESharedSystemInputModeState().current isEqualToString:MSIMETraditionalPinyinInputModeID]);
+    MSIMEBeginSystemInputModeRestore(MSIMESharedSystemInputModeState(), NSProcessInfo.processInfo.systemUptime);
+    [controller systemDidReportInputMode:MSIMEChineseInputModeID client:client];
+    assert([client.selectedModes.lastObject isEqual:MSIMETraditionalPinyinInputModeID] && MSIMESharedSystemInputModeState().traditionalPinyin);
+    [controller systemDidReportInputMode:MSIMEChineseInputModeID client:client];
+    assert(!MSIMESharedSystemInputModeState().traditionalPinyin && [MSIMESharedSystemInputModeState().current isEqualToString:MSIMEChineseInputModeID]);
+    [controller setEnglishInputMode:YES];
+    [controller setEnglishInputMode:NO];
+    assert([client.selectedModes.lastObject isEqual:MSIMEChineseInputModeID]);
+
+    // 列表里只加了「水杉繁体全拼」一个中文入口、设置里选了双拼：切进时系统落在唯一入口上，不覆盖用户保存的双拼方案（#11911）。
+    client = freshProcess(@[MSIMETraditionalPinyinInputModeID, MSIMEEnglishInputModeID]);
+    appearance.inputScheme = @"shuangpin";
+    [controller systemDidReportInputMode:MSIMETraditionalPinyinInputModeID client:client];
+    assert([appearance.inputScheme isEqual:@"shuangpin"] && !appearance.englishMode);
 
     MSIMEFocusedController = nil;
     ListedInputModes = nil;
@@ -18407,6 +18437,38 @@ int main(int argc, char **argv) {
             [controller apply:transition];
             assert([client.committed isEqual:convert ? @"漢語" : @"汉语"]);
             assert([transition[@"commit"] isEqual:@"汉语"]);
+        }
+        // 五笔按字形区分「于」和「於」。新视图已经切到拼音，仍按选字时的视图判断。
+        for (NSString *code in @[@"gf", @"gfk", @"yu"]) {
+            NSString *expected = [code isEqual:@"yu"] ? @"於" : @"于";
+            NSDictionary *context = @{@"scheme": @2, @"local_mode": @"none", @"script_conversion": @YES};
+            NSMutableDictionary *view = [scriptView mutableCopy];
+            [view addEntriesFromDictionary:context];
+            view[@"editing_text"] = code;
+            view[@"preedit"] = code;
+            view[@"candidates"] = @[@{@"text": @"于", @"code": code, @"source": @0, @"highlighted": @YES, @"id": word[@"id"]}];
+            [controller setValue:view forKey:@"view"];
+            [controller renderCandidates];
+            assert([PageButton(layoutPanel.contentView, 0).toolTip isEqual:expected]);
+            [controller apply:@{@"handled": @YES, @"commit": @"于，", @"commit_context": context,
+                                @"view": @{@"scheme": @0, @"editing_text": @"", @"candidates": @[]}}];
+            assert([client.committed isEqual:[expected stringByAppendingString:@"，"]]);
+        }
+        // 五笔按字形区分「余」和「餘」。新视图已经切到拼音，仍按选字时的视图判断。
+        for (NSString *code in @[@"wtu", @"wgs", @"wgsu", @"yu"]) {
+            NSString *expected = [code isEqual:@"yu"] ? @"餘" : @"余";
+            NSDictionary *context = @{@"scheme": @2, @"local_mode": @"none", @"script_conversion": @YES};
+            NSMutableDictionary *view = [scriptView mutableCopy];
+            [view addEntriesFromDictionary:context];
+            view[@"editing_text"] = code;
+            view[@"preedit"] = code;
+            view[@"candidates"] = @[@{@"text": @"余", @"code": code, @"source": @0, @"highlighted": @YES, @"id": word[@"id"]}];
+            [controller setValue:view forKey:@"view"];
+            [controller renderCandidates];
+            assert([PageButton(layoutPanel.contentView, 0).toolTip isEqual:expected]);
+            [controller apply:@{@"handled": @YES, @"commit": @"余，", @"commit_context": context,
+                                @"view": @{@"scheme": @0, @"editing_text": @"", @"candidates": @[]}}];
+            assert([client.committed isEqual:[expected stringByAppendingString:@"，"]]);
         }
         NSMutableDictionary *japaneseView = [scriptView mutableCopy];
         japaneseView[@"local_mode"] = @"temporary_japanese";
