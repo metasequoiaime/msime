@@ -10,7 +10,7 @@ pub const CORRECTION_PATH_LIMIT: usize = 32;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CutMode {
-    /// `cut_pinyin_greedy(p, false)`; used only to re-cut literally when autocorrect is suppressed.
+    /// 抑制纠错时按原字母切分，优先把整段读成完整音节。
     Greedy,
     /// Every correction path, falling back to the greedy cut.
     Correction,
@@ -330,13 +330,51 @@ pub fn cut_pinyin_by_mode(pinyin: &str, mode: CutMode) -> Vec<Vec<String>> {
         if !corrected.is_empty() {
             return corrected;
         }
+    } else {
+        // 保留完整字面读法，避免拒绝 `gong'gan` 后把 `gongan` 切成不完整的 `gon'gan`。
+        let complete = cut_pinyin_greedy(pinyin, true);
+        if !complete.is_empty() {
+            return vec![complete];
+        }
     }
     let greedy = cut_pinyin_greedy(pinyin, false);
+    if mode == CutMode::Correction {
+        if let Some(literal) = cut_with_only_unfinished_tail(pinyin, &greedy) {
+            return vec![literal];
+        }
+    }
     if greedy.is_empty() {
         Vec::new()
     } else {
         vec![greedy]
     }
+}
+
+/// 末尾还在输入时，优先把残缺限制在末音节。保留完整路径、手动边界和确实包含简拼的回退路径。
+fn cut_with_only_unfinished_tail(pinyin: &str, greedy: &[String]) -> Option<Vec<String>> {
+    let (last, head) = greedy.split_last()?;
+    if intact_piece(last.as_bytes()).is_some()
+        || head
+            .iter()
+            .all(|piece| intact_piece(piece.as_bytes()).is_some())
+        || !pinyin.bytes().all(|byte| byte.is_ascii_lowercase())
+    {
+        return None;
+    }
+    // 从短尾找起，保留尽可能长的完整字面前缀。
+    let max_tail = pinyin.len().saturating_sub(1).min(MAX_SYLLABLE_LENGTH - 1);
+    for tail_length in 1..=max_tail {
+        let (prefix, tail) = pinyin.split_at(pinyin.len() - tail_length);
+        if !is_prefix_piece(tail.as_bytes()) || intact_piece(tail.as_bytes()).is_some() {
+            continue;
+        }
+        let mut segments = cut_one_piece_min_segments(prefix, true);
+        if !segments.is_empty() {
+            segments.push(tail.to_owned());
+            return Some(segments);
+        }
+    }
+    None
 }
 
 /// Split on `'`, keeping empty parts; empty input gives no segments (QQ:978-986).
@@ -402,6 +440,21 @@ mod tests {
             .iter()
             .map(|path| join_segments(path))
             .collect()
+    }
+
+    #[test]
+    fn unfinished_last_syllable_keeps_the_complete_prefix_cut() {
+        for (before, next, prefix, tail) in [
+            ("tiananyue", "tiananyueh", "tian'an'yue", "h"),
+            ("qingtianan", "qingtiananp", "qing'tian'an", "p"),
+            ("qingtianan", "qingtianansh", "qing'tian'an", "sh"),
+        ] {
+            assert_eq!(correction_paths(before)[0], prefix);
+            assert_eq!(correction_paths(next)[0], format!("{prefix}'{tail}"));
+        }
+        assert_eq!(correction_paths("tian'an'yueh")[0], "tian'an'yue'h");
+        assert_eq!(correction_paths("fangan")[0], "fan'gan");
+        assert_eq!(correction_paths("shx")[0], "sh'x");
     }
 
     #[test]
@@ -640,6 +693,21 @@ mod tests {
                 "g".to_owned()
             ]]
         );
+    }
+
+    #[test]
+    fn literal_cut_prefers_complete_syllables_and_keeps_manual_boundaries() {
+        for (raw, expected) in [
+            ("gongan", "gong'an"),
+            ("sahng", "sa'h'n'g"),
+            ("gon'gan", "gon'gan"),
+            ("fan'gan", "fan'gan"),
+            ("fangan", "fan'gan"),
+        ] {
+            let cuts = cut_pinyin_by_mode(raw, CutMode::Greedy);
+            assert_eq!(cuts.len(), 1);
+            assert_eq!(join_segments(&cuts[0]), expected, "{raw}");
+        }
     }
 
     #[test]

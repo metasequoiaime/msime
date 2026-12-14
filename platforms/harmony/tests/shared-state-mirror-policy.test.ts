@@ -88,22 +88,72 @@ group("preferences fingerprints ignore the revision and key order", () => {
 
 group("directory fingerprints follow names, sizes and times but not listing order", () => {
   const one = SharedStateMirrorPolicy.directoryFingerprint([
-    { path: "a/skin.toml", size: 10, mtime: 1 },
-    { path: "b.png", size: 20, mtime: 2 },
+    { path: "a/skin.toml", size: 10, stamp: "1" },
+    { path: "b.png", size: 20, stamp: "2" },
   ]);
   const same = SharedStateMirrorPolicy.directoryFingerprint([
-    { path: "b.png", size: 20, mtime: 2 },
-    { path: "a/skin.toml", size: 10, mtime: 1 },
+    { path: "b.png", size: 20, stamp: "2" },
+    { path: "a/skin.toml", size: 10, stamp: "1" },
   ]);
   const grown = SharedStateMirrorPolicy.directoryFingerprint([
-    { path: "a/skin.toml", size: 11, mtime: 1 },
-    { path: "b.png", size: 20, mtime: 2 },
+    { path: "a/skin.toml", size: 11, stamp: "1" },
+    { path: "b.png", size: 20, stamp: "2" },
   ]);
   check(one === same, "listing order does not matter");
   check(one !== grown, "a resized file changes the fingerprint");
   check(
     SharedStateMirrorPolicy.directoryFingerprint([]) !== ABSENT_FINGERPRINT,
     "an empty directory is not the same as a missing one",
+  );
+});
+
+group("WebDAV settings credentials stay in the native settings sandbox", () => {
+  const localConnection = {
+    url: "https://settings.example.test/dav",
+    username: "synthetic-settings",
+  };
+  const document = {
+    format_version: 1,
+    revision: 4,
+    preferences: {
+      scheme: "quanpin",
+      usage_reporting: false,
+      settings_sync_webdav: localConnection,
+    },
+  };
+  const encoded = JSON.stringify(document);
+  const published = SharedStateMirrorPolicy.preferencesPublication(encoded);
+  check(
+    published !== null && !published.includes("settings_sync_webdav"),
+    "the mirror omits the connection",
+  );
+  check(
+    published !== null &&
+      SharedStateMirrorPolicy.preferencesFingerprint(encoded) ===
+        SharedStateMirrorPolicy.preferencesFingerprint(published),
+    "a connection-only change does not trigger shared preference imports",
+  );
+  const keyboard = JSON.stringify({
+    ...document,
+    preferences: {
+      scheme: "shuangpin",
+      usage_reporting: true,
+      settings_sync_webdav: { url: "ignored" },
+    },
+  });
+  const received = SharedStateMirrorPolicy.preferencesImport(keyboard, encoded, true);
+  check(received !== null, "the new keyboard scheme is accepted");
+  const settings = JSON.parse(received ?? "{}").preferences;
+  check(settings.scheme === "shuangpin", "portable preferences still move between sandboxes");
+  check(
+    settings.settings_sync_webdav?.url === localConnection.url,
+    "local host connection survives the import",
+  );
+  check(settings.usage_reporting === false, "the existing privacy rule still applies");
+  const keyboardView = SharedStateMirrorPolicy.preferencesImport(encoded, keyboard, false);
+  check(
+    keyboardView !== null && !keyboardView.includes("settings_sync_webdav"),
+    "the keyboard never imports the native settings connection",
   );
 });
 
