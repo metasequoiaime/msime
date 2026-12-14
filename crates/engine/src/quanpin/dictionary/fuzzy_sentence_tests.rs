@@ -73,6 +73,8 @@ fn literal_sentence_keeps_lead_over_lower_scoring_fuzzy_sentence() {
         .insert("xing'shi", "形势", 100)
         .insert("jie", "界", 10_000);
     let mut dictionary = QuanpinDictionary::new(&fixture.paths);
+    // 开启多条整句备选，使高分字面整句与低分模糊整句同时输出，覆盖替补整句让位逻辑。
+    dictionary.set_sentence_alternatives(true);
     let rows = dictionary.query(
         "xinshijie",
         "xin'shi'jie",
