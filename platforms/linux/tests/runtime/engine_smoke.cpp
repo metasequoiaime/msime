@@ -2289,7 +2289,9 @@ int main(int argc, char **argv) {
                   .c_str());
       seen.committed.clear();
       IBUS_ENGINE_GET_CLASS(engine)->set_surrounding_text(engine, stale_after_commit, 3, 3);
-      require(key(':'), "Punctuation key after stale post-commit surrounding was not consumed");
+      // 真实键盘输入冒号携带 Shift 修饰位，不能在进入智能标点前清掉临时上屏快照。
+      require(key(':', IBUS_SHIFT_MASK),
+              "Shifted punctuation key after stale post-commit surrounding was not consumed");
       g_object_unref(stale_after_commit);
       require(seen.committed == "：",
               ("Stale ASCII surrounding changed Chinese punctuation after a Chinese commit: committed=[" +
