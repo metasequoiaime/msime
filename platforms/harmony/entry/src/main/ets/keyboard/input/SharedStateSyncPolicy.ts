@@ -10,8 +10,18 @@ export class SharedStateSyncPolicy {
     return fullMode ? ["import", "drain", "publish"] : ["import"];
   }
 
-  /** 偏好指纹不包含修订号，相同内容的保存无需让键盘重建会话。 */
-  static preferencesToken(manifest: MirrorManifest | null): string {
-    return manifest?.entries.find((entry) => entry.name === "preferences")?.fingerprint ?? "";
+  static liveEntry(name: string, desktop: boolean): boolean {
+    return name === "preferences" || (desktop && name === "skins");
+  }
+
+  /** 当前偏好和皮肤包内容的指纹，皮肤包在选项没有变化时也可能被替换。 */
+  static liveSettingsToken(manifest: MirrorManifest | null, desktop: boolean): string {
+    if (manifest === null) return "";
+    const preferences =
+      manifest.entries.find((entry) => entry.name === "preferences")?.fingerprint ?? "";
+    const skins = desktop
+      ? (manifest.entries.find((entry) => entry.name === "skins")?.fingerprint ?? "")
+      : "";
+    return `${preferences}:${skins}`;
   }
 }

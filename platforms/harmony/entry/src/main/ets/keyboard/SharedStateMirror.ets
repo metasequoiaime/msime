@@ -192,7 +192,7 @@ export class SharedStateMirror {
       SharedStateMirror.remove(destination);
       return true;
     }
-    SharedStateMirror.copy(entry.kind === 'directory', source, destination);
+    SharedStateMirror.copy(entry.kind === 'directory', source, destination, entry.name === 'skins');
     return true;
   }
 
@@ -220,7 +220,7 @@ export class SharedStateMirror {
       if (entry.kind === 'directory') {
         if (!stat.isDirectory()) return ABSENT_FINGERPRINT;
         const files: ListedFile[] = [];
-        SharedStateMirror.listFiles(path, '', files);
+        SharedStateMirror.listFiles(path, '', files, entry.name === 'skins');
         return SharedStateMirrorPolicy.directoryFingerprint(files);
       }
       if (!stat.isFile()) return ABSENT_FINGERPRINT;
@@ -241,7 +241,7 @@ export class SharedStateMirror {
   }
 
   /** `root` 下的每个普通文件。锁文件和暂存文件不算内容，跳过，否则对方一读一加锁指纹就变。 */
-  private static listFiles(root: string, relative: string, into: ListedFile[]): void {
+  private static listFiles(root: string, relative: string, into: ListedFile[], skin: boolean): void {
     try {
       const directory: string = relative.length === 0 ? root : `${root}/${relative}`;
       for (const name of fs.listFileSync(directory)) {
@@ -250,9 +250,11 @@ export class SharedStateMirror {
         const stat: fs.Stat = fs.lstatSync(`${root}/${path}`);
         if (stat.isSymbolicLink()) continue;
         if (stat.isDirectory()) {
-          SharedStateMirror.listFiles(root, path, into);
+          SharedStateMirror.listFiles(root, path, into, skin);
         } else if (stat.isFile()) {
-          into.push({ path: path, size: stat.size, mtime: stat.mtime });
+          // 皮肤可能在同一秒以相同大小覆盖，改名换入也可能保留时间戳。
+          const stamp: string = skin ? `${stat.ino}:${stat.mtimeNs ?? stat.mtime}` : `${stat.mtime}`;
+          into.push({ path: path, size: stat.size, stamp: stamp });
         }
       }
     } catch (error) {
@@ -266,7 +268,7 @@ export class SharedStateMirror {
       || name.includes('.previous') || name.startsWith('.import-') || name.startsWith('incoming-');
   }
 
-  private static copy(directory: boolean, source: string, destination: string): void {
+  private static copy(directory: boolean, source: string, destination: string, required: boolean = false): void {
     try {
       let stat: fs.Stat | null = null;
       try {
@@ -275,6 +277,7 @@ export class SharedStateMirror {
         stat = null;
       }
       if (stat === null || stat.isSymbolicLink() || (directory ? !stat.isDirectory() : !stat.isFile())) {
+        if (required) throw new Error('published skin directory is unavailable');
         SharedStateMirror.remove(destination);
         return;
       }
