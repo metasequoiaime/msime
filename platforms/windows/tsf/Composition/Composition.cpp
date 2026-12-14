@@ -973,10 +973,9 @@ void CMetasequoiaIME::_UpdateSmartPunctuationShadow(UINT code, WCHAR wch, bool i
         break;
     }
 
-    if (CCompositionProcessorEngine::IsSmartAsciiPunctuationKey(wch))
+    if (isEaten && CCompositionProcessorEngine::IsSmartAsciiPunctuationKey(wch))
     {
-        // _ResolveSmartPunctuation needs the current shadow to decide the form,
-        // and records whatever it commits once that decision is made.
+        // 只有认领的标点还要用当前前文决议。转交应用的标点不会走决议，不能保留它前面的字母或数字。
         return;
     }
 

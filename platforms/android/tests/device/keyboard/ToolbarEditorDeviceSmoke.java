@@ -7,13 +7,16 @@ import android.os.Bundle;
 /** 通过真实长按和菜单进入原生工具栏编辑页，已有键盘设置页不能吞掉跳转。 */
 public final class ToolbarEditorDeviceSmoke extends DeviceSmoke {
     private boolean historyOnly;
+    private boolean editActionsOnly;
 
     @Override public void onCreate(Bundle arguments) {
         historyOnly = arguments != null && "true".equals(arguments.getString("history-only"));
+        editActionsOnly = arguments != null && "true".equals(arguments.getString("edit-actions-only"));
         super.onCreate(arguments);
     }
 
     @Override protected String successDescription() {
+        if (editActionsOnly) return "编辑动作显隐、排序、剪切、复制、粘贴与密码框限制";
         if (historyOnly) return "native undo/redo switches, persistence, editor history, field isolation and password guard";
         return Build.VERSION.SDK_INT < 30
             ? "physical brand and skin long presses open toolbar editor; native order sheet cancellation; native undo/redo switches, persistence, editor history, field isolation and password guard"
@@ -21,6 +24,10 @@ public final class ToolbarEditorDeviceSmoke extends DeviceSmoke {
     }
 
     @Override protected void runChecks() throws Exception {
+        if (editActionsOnly) {
+            new ToolbarHistoryDeviceChecks(this).runEditActions();
+            return;
+        }
         if (historyOnly) {
             new ToolbarHistoryDeviceChecks(this).run();
             return;
@@ -57,6 +64,7 @@ public final class ToolbarEditorDeviceSmoke extends DeviceSmoke {
             awaitToolbarEditor();
         }
         new ToolbarHistoryDeviceChecks(this).run();
+        new ToolbarHistoryDeviceChecks(this).runEditActions();
     }
 
     private void openKeyboard() throws Exception {

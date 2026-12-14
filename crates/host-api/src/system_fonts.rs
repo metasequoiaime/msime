@@ -3,6 +3,8 @@
 mod aliases_macos;
 #[cfg(windows)]
 mod aliases_windows;
+#[cfg(any(target_os = "macos", test))]
+mod chinese_names;
 
 use msime_client_core::is_bounded_text;
 
@@ -191,19 +193,6 @@ mod linux_catalog {
     }
 }
 
-#[cfg(test)]
-mod catalog_tests {
-    use super::parse_catalog;
-
-    #[test]
-    fn parses_bounded_utf8_families_in_sorted_order() {
-        let names = parse_catalog("Zulu,别名\nAlpha\nAlpha\nBad\tName\n".as_bytes(), 3).unwrap();
-        assert_eq!(names, ["Alpha", "Zulu", "别名"]);
-        assert!(parse_catalog(b"A\nB\n", 1).is_err());
-        assert!(parse_catalog(&[0xff], 3).is_err());
-    }
-}
-
 #[cfg(target_os = "macos")]
 pub fn list() -> Result<Vec<String>, &'static str> {
     macos::list()
@@ -310,5 +299,37 @@ mod macos {
                 .all(|name| !name.is_empty() && name.len() <= MAX_BYTES));
             assert!(names.windows(2).all(|pair| pair[0] < pair[1]));
         }
+    }
+}
+
+/// 设置下拉框的显示信息与写回偏好的字体族名分离，C 接口仍只返回原名。
+#[cfg(target_os = "macos")]
+#[derive(serde::Serialize)]
+pub struct FontChoice {
+    family: String,
+    label: String,
+    chinese: bool,
+}
+
+#[cfg(target_os = "macos")]
+pub fn choices() -> Result<Vec<FontChoice>, &'static str> {
+    Ok(list()?.into_iter().map(aliases_macos::choice).collect())
+}
+
+#[cfg(not(target_os = "macos"))]
+pub type FontChoice = String;
+#[cfg(not(target_os = "macos"))]
+pub use list as choices;
+
+#[cfg(test)]
+mod catalog_tests {
+    use super::parse_catalog;
+
+    #[test]
+    fn parses_bounded_utf8_families_in_sorted_order() {
+        let names = parse_catalog("Zulu,别名\nAlpha\nAlpha\nBad\tName\n".as_bytes(), 3).unwrap();
+        assert_eq!(names, ["Alpha", "Zulu", "别名"]);
+        assert!(parse_catalog(b"A\nB\n", 1).is_err());
+        assert!(parse_catalog(&[0xff], 3).is_err());
     }
 }

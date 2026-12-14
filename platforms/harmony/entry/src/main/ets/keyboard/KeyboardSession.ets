@@ -75,6 +75,7 @@ import { KeyboardGeometry } from './KeyboardGeometry';
 import { FullWidthInputPolicy } from './input/FullWidthInputPolicy';
 import { ChineseHelpcodePolicy } from './input/ChineseHelpcodePolicy';
 import { ChineseOutputPolicy } from './input/ChineseOutputPolicy';
+import { KeyboardFeedbackBridge } from './KeyboardFeedbackBridge';
 import { KeyboardFeedback, FeedbackSettings, HapticPlan, HapticStrength } from './KeyboardFeedback';
 import { HardwareKeyRouter, HardwareNavigationPreferences, HardwareSpelling } from './HardwareKeyRouter';
 import vibrator from '@ohos.vibrator';
@@ -110,7 +111,9 @@ import { CandidateAnnotationPreferencePolicy } from './candidate/CandidateAnnota
 import { CandidateManagementAction } from './candidate/CandidateManagementAction';
 import { NextWordPredictionPolicy, PredictionButtons } from './candidate/NextWordPredictionPolicy';
 import { CandidateGlossPolicy, CandidatePronunciationPolicy } from './candidate/CandidateGlossPolicy';
-import { CorrectionMarkPolicy } from './candidate/CorrectionMarkPolicy';
+import {
+  CandidateCorrectionDisplayPolicy, CandidateCorrectionPresentation
+} from './candidate/CandidateCorrectionDisplayPolicy';
 import {
   CandidateGlossLayoutPolicy, CandidateGlossProviderState
 } from './candidate/CandidateGlossLayoutPolicy';
@@ -216,6 +219,8 @@ interface Candidate {
   code: string;
   /** An Engine-derived display suffix, never part of what gets committed. */
   annotation: string;
+  /** 引擎修正了该候选的原始拼写。 */
+  corrected?: boolean;
   /** Optional translation attached by the shared Engine for this generation. */
   translation?: string | null;
   /** 「仅当前高亮」生效、这一页会请求释义时，高亮那一行为真；为假时 JSON 里没有这个键。2in1 候选窗据此在同一页里保持宽度，见 `CandidateWidthPolicy.steadyWidthVp`。 */
@@ -243,6 +248,7 @@ export interface CandidateEntry {
   readonly translation: string | null;
   /** 引擎把这一行作为有把握的纠错放在首选（`confident_correction`），视图据此画强调色下划线、读屏加「，已纠正」。 */
   readonly confidentCorrection: boolean;
+  readonly correctionMarker?: boolean;
   /** 「显示读音」打开时这一行的读音（英文 `/…/` 音标，日文和韩文罗马字，法、西、俄、德语的 IPA），画在释义下面单独一行；没有读音或开关关着时为 ""。只用于显示，从不上屏。 */
   readonly pronunciation: string;
 }
@@ -527,12 +533,14 @@ export interface ExpandedCandidate {
   readonly hunEum: string;
   /** 同 CandidateEntry.confidentCorrection。 */
   readonly confidentCorrection: boolean;
+  readonly correctionMarker?: boolean;
   /** 释义卡片拿去查译文的 Engine 原文和来源（显示的 `text` 可能已转成繁体）。只用于查译文，不是管理操作的序号。 */
   readonly subject: TranslationCandidate;
 }
 
 interface CandidateSnapshot {
   generation: number;
+  preedit?: string;
   candidates: Candidate[];
 }
 
@@ -990,6 +998,7 @@ interface PreparedPreferences {
   next_word_prediction_buttons?: string;
   navigation: PreparedNavigationPreferences;
   candidate_layout: string;
+  candidate_correction_display?: string;
   candidate_preedit_style: string;
   /** Inline spelling in the document; the 2in1 draws it as editor preview text. */
   tsf_preedit_style?: string;
@@ -1450,9 +1459,8 @@ export class KeyboardSession implements HardwareKeyTarget {
   private userWordsPublishMs: number = 0;
   private snapshotOptions: Object | undefined = undefined;
   private snapshotQueueTimer: number = -1;
-  /** 设置页与键盘是两个进程，键盘显示时用轻量清单轮询发现设置端的偏好发布。 */
-  private settingsPreferencesToken: string = '';
-  private sharedPreferencesImported: boolean = false;
+  /** 设置页与键盘是两个进程，键盘显示时用清单发现设置端发布的偏好、按键反馈和皮肤包。 */
+  private liveSettingsToken: string = '';
   private readonly preferenceSyncPoller: PreferenceSyncPoller = new PreferenceSyncPoller(
     (): boolean => this.handle !== 0 && this.inputClient !== undefined && this.idleDictionaryVisible
       && this.sharedMirror !== null,
@@ -1719,6 +1727,8 @@ export class KeyboardSession implements HardwareKeyTarget {
   onPreferencesReloaded: (() => void) | undefined = undefined;
   /** The view's half of a preference reload: skins, geometry and the scheme face. */
   onViewPreferencesReloaded: (() => void) | undefined = undefined;
+  /** 按键反馈已更新，视图可以刷新自己的副本。 */
+  onViewFeedbackReloaded: ((feedback: FeedbackSettings) => void) | undefined = undefined;
   /**
    * Whether a composition is open, for the host that owns the panel.
    *
@@ -4139,7 +4149,7 @@ export class KeyboardSession implements HardwareKeyTarget {
     if (this.stateDirectory.length > 0) HarmonyPrivacyConsent.load(this.stateDirectory);
     this.reloadChangedPreferences();
     this.preferenceSyncPoller.start();
-    // 镜像导入的 `skins` 可能换掉了正在用的包而偏好修订号没动，上面那步不会重新应用外观。会话建好之后键盘只在这里导入皮肤目录（扩展 `onCreate` 的那次在 `start` 之前，`start` 本来就读新包），所以也只在这里查。视图的 reload 钩子按新外观重画。
+    // 镜像导入的 `skins` 可能换掉正在用的包而偏好修订号没动。焦点恢复时也检查本机包，视图按新外观重画。
     if (this.reloadReplacedSkinPackages() && this.onViewPreferencesReloaded !== undefined) {
       this.onViewPreferencesReloaded();
     }
@@ -4214,17 +4224,19 @@ export class KeyboardSession implements HardwareKeyTarget {
     this.sharedFullMode = fullMode;
   }
 
-  private syncSharedState(): void {
+  private syncSharedState(): string[] {
     if (this.sharedMirror === null || this.stateDirectory.length === 0) {
-      return;
+      return [];
     }
     SharedDictionaryResources.removePrivateCopies(this.sharedMirror, this.stateDirectory);
     const fullMode: boolean = this.sharedFullMode();
-    const imported: string[] = SharedStateSync.keyboardSync(this.sharedMirror, this.stateDirectory, fullMode);
-    this.sharedPreferencesImported = imported.includes('preferences');
-    if (!SharedStateSync.keyboardPreferencesPending(this.sharedMirror, fullMode)) {
-      this.settingsPreferencesToken = SharedStateSyncPolicy.preferencesToken(
-        this.sharedMirror.manifest('settings'));
+    const desktop: boolean = KeyboardFormFactor.isDesktop();
+    const settingsToken: string = SharedStateSyncPolicy.liveSettingsToken(this.sharedMirror.manifest('settings'), desktop);
+    const imported: string[] = SharedStateSync.keyboardSync(this.sharedMirror, this.stateDirectory, fullMode,
+      (document: string): boolean => KeyboardSession.importSettingsFeedback(this.stateDirectory, document));
+    if (!SharedStateSync.keyboardLiveSettingsPending(this.sharedMirror, fullMode, desktop)) {
+      // 只记下导入前看到的指纹，导入结束后恰好发布的新版留给下次轮询。
+      this.liveSettingsToken = settingsToken;
     }
     // 设置应用发布的会话由 Rust 在锁里决定要不要采用；这里排一次让本地状态尽早跟上，云剪贴板这类认证请求自己经 `beforeRequest` 再排一次。基础访问模式下键盘不交换会话。
     if (fullMode) {
@@ -4246,16 +4258,25 @@ export class KeyboardSession implements HardwareKeyTarget {
       this.personalDictionarySettled = false;
       this.schedulePersonalDictionaryDrain();
     }
+    return imported;
   }
 
-  /** 设置应用发布后，在不打断组字的前提下把偏好交给下一次空闲会话。 */
+  /** 设置应用发布后，空闲时刷新已显示键盘的偏好、按键反馈和选中的皮肤。 */
   private pollSharedPreferences(): void {
     if (this.composing() || this.localMode !== 'none' || this.sharedMirror === null) return;
-    const current: string = SharedStateSyncPolicy.preferencesToken(this.sharedMirror.manifest('settings'));
-    if (current === this.settingsPreferencesToken) return;
-    this.syncSharedState();
-    if (this.sharedPreferencesImported) {
+    const desktop: boolean = KeyboardFormFactor.isDesktop();
+    const current: string = SharedStateSyncPolicy.liveSettingsToken(this.sharedMirror.manifest('settings'), desktop);
+    if (current === this.liveSettingsToken) return;
+    const imported: string[] = this.syncSharedState();
+    if (imported.includes('key-feedback')) {
+      this.refreshFeedback();
+      this.onViewFeedbackReloaded?.(this.feedbackCurrent);
+    }
+    if (imported.includes('preferences')) {
       this.reloadChangedPreferences();
+    }
+    if (desktop && imported.includes('skins') && this.reloadReplacedSkinPackages()) {
+      this.onViewPreferencesReloaded?.();
     }
   }
 
@@ -5864,10 +5885,12 @@ export class KeyboardSession implements HardwareKeyTarget {
       if (!CandidatePresentationPolicy.isVisible(candidate.source)) {
         continue;
       }
+      const correction: CandidateCorrectionPresentation = this.candidateCorrection(candidate,
+        view.editing_text, view.preedit);
       entries.push({
         text: this.asTraditional(candidate.text, candidate.source),
         highlighted: candidate.highlighted,
-        badge: CandidatePresentationPolicy.badge(candidate.source),
+        badge: CandidatePresentationPolicy.badge(candidate.source) + (correction.marker ? ' *' : ''),
         fixedPosition: candidate.fixed_position,
         source: candidate.source,
         translation: TranslationPolicy.sourceGetsNoGloss(candidate.source)
@@ -5879,15 +5902,16 @@ export class KeyboardSession implements HardwareKeyTarget {
           this.wubiCodeHint, view.scheme,
           view.local_mode, view.answered_by_pinyin_fallback),
         annotation: CandidateGlossPolicy.annotation(
-          CandidateGlossPolicy.slotAnnotation(hanja, candidate.annotation),
+          CandidateGlossPolicy.slotAnnotation(hanja, correction.annotation),
           TranslationPolicy.sourceGetsNoGloss(candidate.source) ? null : candidate.translation ?? null,
           this.candidateGlossEnabled),
         annotationIsTranslation: CandidateGlossPolicy.annotationIsTranslation(
-          CandidateGlossPolicy.slotAnnotation(hanja, candidate.annotation),
+          CandidateGlossPolicy.slotAnnotation(hanja, correction.annotation),
           TranslationPolicy.sourceGetsNoGloss(candidate.source) ? null : candidate.translation ?? null,
           this.candidateGlossEnabled),
         hunEum: CandidateGlossPolicy.hunEum(hanja, candidate.annotation),
-        confidentCorrection: CorrectionMarkPolicy.confident(candidate.confident_correction),
+        confidentCorrection: correction.confident,
+        correctionMarker: correction.marker,
         pronunciation: this.candidatePronunciation(candidate)
       });
     }
@@ -5939,6 +5963,12 @@ export class KeyboardSession implements HardwareKeyTarget {
     this.refreshCaretSuggestions();
   }
 
+  private candidateCorrection(candidate: Candidate, editing: string,
+    preedit: string): CandidateCorrectionPresentation {
+    return CandidateCorrectionDisplayPolicy.project(this.preparedPreferences?.candidate_correction_display,
+      candidate, editing, preedit);
+  }
+
   private publishCurrentCandidates(): void {
     const view: EngineView | undefined = this.lastView;
     if (view === undefined || this.onChanged === undefined) return;
@@ -5949,9 +5979,11 @@ export class KeyboardSession implements HardwareKeyTarget {
       if (!CandidatePresentationPolicy.isVisible(candidate.source)) {
         continue;
       }
+      const correction: CandidateCorrectionPresentation = this.candidateCorrection(candidate,
+        view.editing_text, view.preedit);
       entries.push({
         text: this.asTraditional(candidate.text, candidate.source), highlighted: candidate.highlighted,
-        badge: CandidatePresentationPolicy.badge(candidate.source),
+        badge: CandidatePresentationPolicy.badge(candidate.source) + (correction.marker ? ' *' : ''),
         fixedPosition: candidate.fixed_position, source: candidate.source,
         translation: TranslationPolicy.sourceGetsNoGloss(candidate.source)
           ? null : candidate.translation ?? null,
@@ -5960,15 +5992,16 @@ export class KeyboardSession implements HardwareKeyTarget {
           this.wubiCodeHint, view.scheme,
           view.local_mode, view.answered_by_pinyin_fallback),
         annotation: CandidateGlossPolicy.annotation(
-          CandidateGlossPolicy.slotAnnotation(hanja, candidate.annotation),
+          CandidateGlossPolicy.slotAnnotation(hanja, correction.annotation),
           TranslationPolicy.sourceGetsNoGloss(candidate.source) ? null : candidate.translation ?? null,
           this.candidateGlossEnabled),
         annotationIsTranslation: CandidateGlossPolicy.annotationIsTranslation(
-          CandidateGlossPolicy.slotAnnotation(hanja, candidate.annotation),
+          CandidateGlossPolicy.slotAnnotation(hanja, correction.annotation),
           TranslationPolicy.sourceGetsNoGloss(candidate.source) ? null : candidate.translation ?? null,
           this.candidateGlossEnabled),
         hunEum: CandidateGlossPolicy.hunEum(hanja, candidate.annotation),
-        confidentCorrection: CorrectionMarkPolicy.confident(candidate.confident_correction),
+        confidentCorrection: correction.confident,
+        correctionMarker: correction.marker,
         pronunciation: this.candidatePronunciation(candidate)
       });
     }
@@ -7009,6 +7042,22 @@ export class KeyboardSession implements HardwareKeyTarget {
     }
   }
 
+  static importSettingsFeedback(stateRoot: string, document: string): boolean {
+    try {
+      const path: string = KeyboardSession.feedbackFileIn(stateRoot);
+      const exists: boolean = fs.accessSync(path);
+      const local: FeedbackSettings | null = KeyboardFeedback.fromRead(exists,
+        exists ? KeyboardSession.readPrivateText(path, KeyboardFeedback.MAX_BYTES) : null);
+      if (local === null) return false;
+      const next: FeedbackSettings | null = KeyboardFeedbackBridge.fromSettingsDocument(document, local);
+      return next !== null && (KeyboardFeedback.serialize(next) === KeyboardFeedback.serialize(local)
+        || KeyboardSession.saveFeedbackIn(stateRoot, next));
+    } catch (error) {
+      KeyboardLog.error(`key feedback not imported: ${describeError(error)}`);
+      return false;
+    }
+  }
+
   /** 会话持有的设备本地设置（含手写延迟和笔迹），不读磁盘：即上次编辑框获得焦点或启动时读到的值，或此后保存的值。 */
   feedbackSettings(): FeedbackSettings {
     return this.feedbackCurrent;
@@ -7992,7 +8041,7 @@ export class KeyboardSession implements HardwareKeyTarget {
     return typeof value === 'string' ? value as string : null;
   }
 
-  changePreferences(changes: Map<string, Object>): boolean {
+  changePreferences(changes: Map<string, Object>, pickerSelection?: SchemeDefinition): boolean {
     if (this.handle === 0) {
       return false;
     }
@@ -8009,6 +8058,11 @@ export class KeyboardSession implements HardwareKeyTarget {
       changes.forEach((value: Object, key: string): void => {
         snapshot.preferences[key] = value;
       });
+      if (pickerSelection !== undefined) {
+        const schemes: PreparedTouchKeyboardSchemes | undefined =
+          snapshot.preferences['touch_keyboard_schemes'] as PreparedTouchKeyboardSchemes | undefined;
+        snapshot.preferences['touch_keyboard_schemes'] = KeyboardScheme.pickerSelection(schemes?.enabled, pickerSelection);
+      }
       const nextClipboardHistory: boolean = ClipboardHistoryPreferencePolicy.enabled(
         snapshot.preferences['clipboard_history']);
       snapshot.revision = expected + 1;
@@ -8975,18 +9029,21 @@ export class KeyboardSession implements HardwareKeyTarget {
           response.value.candidates, [index], 0, this.handle);
         if (id === null || id.generation !== response.value.generation) continue;
         this.expandedCandidateIdentities.push(id);
+        const correction: CandidateCorrectionPresentation = this.candidateCorrection(candidate,
+          this.lastView?.editing_text ?? '', response.value.preedit ?? '');
         entries.push({
           text: this.asTraditional(candidate.text, candidate.source),
           annotation: CandidateGlossPolicy.annotation(
-            CandidateGlossPolicy.slotAnnotation(hanja, candidate.annotation),
+            CandidateGlossPolicy.slotAnnotation(hanja, correction.annotation),
             TranslationPolicy.sourceGetsNoGloss(candidate.source) ? null : candidate.translation ?? null,
             this.candidateGlossEnabled),
           annotationIsTranslation: CandidateGlossPolicy.annotationIsTranslation(
-            CandidateGlossPolicy.slotAnnotation(hanja, candidate.annotation),
+            CandidateGlossPolicy.slotAnnotation(hanja, correction.annotation),
             TranslationPolicy.sourceGetsNoGloss(candidate.source) ? null : candidate.translation ?? null,
             this.candidateGlossEnabled),
           hunEum: CandidateGlossPolicy.hunEum(hanja, candidate.annotation),
-          confidentCorrection: CorrectionMarkPolicy.confident(candidate.confident_correction),
+          confidentCorrection: correction.confident,
+          correctionMarker: correction.marker,
           subject: { text: candidate.text, source: candidate.source }
         });
       }

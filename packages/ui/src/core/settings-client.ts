@@ -124,7 +124,8 @@ export interface SettingsClient {
   readSkinImage?: SkinImageReader;
   readSkinFont?: SkinFontReader;
   readSkinToolbarCss?: (id: string, relative?: string) => Promise<string | null>;
-  openSkinDirectory?: () => Promise<void>;
+  /** 导入型宿主在导入完成后返回是否改变本地目录。打开文件管理器的宿主不返回结果。 */
+  openSkinDirectory?: () => Promise<void | boolean>;
   /** 在文件管理器中显示输入法诊断日志，便于复现后发送。宿主自行确定位置；没有可用文件管理器时不提供，页面也不显示按钮。 */
   openDiagnosticLogDirectory?: () => Promise<void>;
   /** 将导出文档写入用户下载目录并返回绝对路径；重名时可能带有「 (2)」后缀。使用保存选择器的宿主（HarmonyOS）在用户关闭选择器时返回 null，也可以拒绝并原样显示 Error 消息。webview 会丢弃下载链接的宿主（macOS WKWebView）提供此方法，否则页面退回下载链接。 */

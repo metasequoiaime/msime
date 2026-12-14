@@ -1,3 +1,4 @@
+import { useSettingsText } from "./settings-language";
 import {
   grammarModelPack,
   keyboardRerankLevel,
@@ -8,7 +9,11 @@ import {
   type SentenceAssociationLevel,
   type SentenceAssociationPreferences,
 } from "./sentence-association-preferences";
-import { formatModelBytes } from "../voice/local-model-helpers";
+import {
+  formatModelBytes,
+  localModelProgressPercent,
+  localModelStageLabel,
+} from "../voice/local-model-helpers";
 import {
   ResourcePackRow,
   resourcePackStatus,
@@ -124,14 +129,24 @@ function GrammarModelRow({
 }) {
   const [checking, setChecking] = useState(false);
   const [updatePack, setUpdatePack] = useState<ResourcePackId>();
+  const [updatedPack, setUpdatedPack] = useState<ResourcePackId>();
   const [checkError, setCheckError] = useState<string>();
   const model = value?.grammar_model ?? "none";
   const pack = model === "none" ? undefined : (grammarModelPack[model] as ResourcePackId);
   const status = pack ? resourcePackStatus({ statuses: resourcePacks?.statuses }, pack) : undefined;
+  const progress = pack ? resourcePacks?.progress[pack] : undefined;
+  const progressLabel = progress
+    ? `${localModelStageLabel(progress.stage)}${progress.total > 0 ? ` ${localModelProgressPercent(progress)}%` : ""}`
+    : undefined;
+  const transferLabel =
+    progress?.stage === "download" && progress.total > 0
+      ? ` · ${progress.downloaded > 0 ? formatModelBytes(progress.downloaded) : "0 B"} / ${formatModelBytes(progress.total)}`
+      : "";
   const checkUpdates = async () => {
-    if (!resourcePacks?.checkGrammarUpdates || checking) return;
+    if (!resourcePacks?.checkGrammarUpdates || checking || progress) return;
     setChecking(true);
     setCheckError(undefined);
+    setUpdatedPack(undefined);
     try {
       const updates = await resourcePacks.checkGrammarUpdates();
       setUpdatePack(pack && updates.some((update) => update.pack === pack) ? pack : undefined);
@@ -162,24 +177,39 @@ function GrammarModelRow({
           title="模型更新"
           description="不会自动联网；点击后才检查官方模型目录。"
           detail={
-            checkError ?? (updatePack === pack ? "发现可选更新；当前模型仍可离线使用。" : undefined)
+            checkError ??
+            (updatedPack === pack ? (
+              <span role="status">模型已更新。</span>
+            ) : updatePack === pack ? (
+              "发现可选更新；当前模型仍可离线使用。"
+            ) : undefined)
           }
           action={checkUpdates}
           label={checking ? "检查中…" : "检查更新"}
+          disabled={checking || Boolean(progress)}
           ariaLabel={"检查" + resourcePackTitles[pack] + "更新"}
         />
       )}
-      {pack && updatePack === pack && status?.state === "installed" && resourcePacks && (
-        <ActionRow
-          title="下载模型更新"
-          description="下载并完整校验后替换当前模型；下载失败保留旧模型。"
-          detail={resourcePacks.errors[pack]}
-          action={() => resourcePacks.install(pack)}
-          label={resourcePacks.progress[pack] ? "下载中…" : "下载更新"}
-          disabled={Boolean(resourcePacks.progress[pack])}
-          ariaLabel={"下载" + resourcePackTitles[pack] + "更新"}
-        />
-      )}
+      {pack &&
+        (updatePack === pack || progress) &&
+        status?.state === "installed" &&
+        resourcePacks && (
+          <ActionRow
+            title="下载模型更新"
+            description="下载并完整校验后替换当前模型；下载失败保留旧模型。"
+            detail={progressLabel ? progressLabel + transferLabel : resourcePacks.errors[pack]}
+            action={() =>
+              resourcePacks.install(pack, () => {
+                setUpdatePack((pending) => (pending === pack ? undefined : pending));
+                setUpdatedPack(pack);
+              })
+            }
+            label="下载更新"
+            disabled={Boolean(progress)}
+            ariaBusy={Boolean(progress)}
+            ariaLabel={"下载" + resourcePackTitles[pack] + "更新"}
+          />
+        )}
       {pack && status?.state === "installed" && resourcePacks && (
         <ActionRow
           title={resourcePackTitles[pack]}
@@ -202,28 +232,32 @@ function KeyboardRerankRow({
   value: SentenceAssociationPreferences | undefined;
   onChange: (value: SentenceAssociationPreferences) => void;
 }) {
+  const text = useSettingsText();
   return (
     <SelectRow
-      title="整句联想"
-      description="更准确，但更耗电"
+      title={text("整句联想", "Sentence suggestions")}
+      description={text(
+        "更准确，但更耗电",
+        "Enhanced mode is more accurate and uses more battery.",
+      )}
       value={String(keyboardRerankLevel(value))}
       onChange={(event) => onChange({ ...value, neural_keyboard: event.target.value === "2" })}
     >
       {sentenceAssociationLevelLabels
         .filter(([option]) => option > 0)
-        .map(([option, label]) => (
+        .map(([option, label, english]) => (
           <option key={option} value={String(option)}>
-            {label}
+            {text(label, english)}
           </option>
         ))}
     </SelectRow>
   );
 }
 
-const sentenceAssociationLevelLabels: readonly [SentenceAssociationLevel, string][] = [
-  [0, "关闭"],
-  [1, "标准"],
-  [2, "增强"],
+const sentenceAssociationLevelLabels: readonly [SentenceAssociationLevel, string, string][] = [
+  [0, "关闭", "Off"],
+  [1, "标准", "Standard"],
+  [2, "增强", "Enhanced"],
 ];
 
 export interface SentenceAssociationLevelRowProps {
@@ -239,12 +273,16 @@ export function SentenceAssociationLevelRow({
   neuralKeyboard = true,
   onChange,
 }: SentenceAssociationLevelRowProps) {
+  const text = useSettingsText();
   // 没有键盘模型的版本没有「增强」可显示；`host-api` 在那里保持 `neural_keyboard` 关闭，所以存储的「增强」显示为它实际运行的「标准」。
   const level = Math.min(sentenceAssociationLevel(value), neuralKeyboard ? 2 : 1);
   return (
     <SelectRow
-      title="整句联想"
-      description="更准确，但更耗电"
+      title={text("整句联想", "Sentence suggestions")}
+      description={text(
+        "更准确，但更耗电",
+        "Enhanced mode is more accurate and uses more battery.",
+      )}
       value={String(level)}
       onChange={(event) =>
         onChange(
@@ -257,9 +295,9 @@ export function SentenceAssociationLevelRow({
     >
       {sentenceAssociationLevelLabels
         .filter(([option]) => neuralKeyboard || option < 2)
-        .map(([option, label]) => (
+        .map(([option, label, english]) => (
           <option key={option} value={String(option)}>
-            {label}
+            {text(label, english)}
           </option>
         ))}
     </SelectRow>
