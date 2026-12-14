@@ -211,7 +211,7 @@ public class KeyboardOptionsPage extends ReloadingDetailPage {
         if (showLargeScreenOptions) {
             layout.toggle("分离式键盘", null,
                 settings.bool(AndroidLocalSettings.SPLIT_KEYBOARD),
-                checked -> saveLocalSetting(AndroidLocalSettings.SPLIT_KEYBOARD, checked)).help("默认仅在大屏横屏时生效：26 键和韩文键盘分成左右两半，方便双手握持时用拇指输入；右半边也有 G 和 V");
+                checked -> saveLocalSetting(AndroidLocalSettings.SPLIT_KEYBOARD, checked)).help("默认仅在大屏横屏时生效。26 键和韩文键盘分成两半，右侧也有 G 和 V；数字页左侧保留符号栏、右侧放数字键；中文九键左侧显示数字键盘，右侧保留完整九键");
             layout.toggle("竖屏也分离", null,
                 preferences.optBoolean(SplitKeyboardPolicy.PORTRAIT_PREFERENCE, false),
                 checked -> savePreference(SplitKeyboardPolicy.PORTRAIT_PREFERENCE, checked)).help("平板或折叠屏内屏竖放时也分离；回到窄外屏后自动使用完整键盘")
@@ -224,6 +224,7 @@ public class KeyboardOptionsPage extends ReloadingDetailPage {
             layout.slider("分离中间空隙", SplitKeyboardPolicy.MIN_GAP_PERCENT, SplitKeyboardPolicy.MAX_GAP_PERCENT,
                 SplitKeyboardPolicy.GAP_PERCENT_STEP, settings.integer(AndroidLocalSettings.SPLIT_KEYBOARD_GAP),
                 value -> value + "%", value -> saveLocalSetting(AndroidLocalSettings.SPLIT_KEYBOARD_GAP, value))
+                .help("超过 40% 时，窄窗口会自动缩小空隙，避免按键过窄；窗口变宽后恢复所选比例")
                 .setEnabled(splitEnabled);
             // #10203：大屏单手模式空出来的一侧放数字键盘。写共享偏好（随账号同步），三端标题和说明逐字相同；不认识的取值（以后的文本编辑面板）按关显示。
             boolean sidePad = OneHandSidePadPolicy.parse(JsonPolicy.strictString(
@@ -235,7 +236,7 @@ public class KeyboardOptionsPage extends ReloadingDetailPage {
             // #10440：手机用独立的本机开关，不随账号同步，免得继承平板上的分离主开关。
             layout.toggle("手机横屏分离式键盘", null,
                 settings.bool(AndroidLocalSettings.SPLIT_KEYBOARD_PHONE_LANDSCAPE),
-                checked -> saveLocalSetting(AndroidLocalSettings.SPLIT_KEYBOARD_PHONE_LANDSCAPE, checked)).help("开启后仅在横屏时生效：26 键和韩文键盘分成左右两半，方便双手握持时用拇指输入；按键盘实际可用宽度判断，分开后按键太窄时（例如分屏）仍用完整键盘");
+                checked -> saveLocalSetting(AndroidLocalSettings.SPLIT_KEYBOARD_PHONE_LANDSCAPE, checked)).help("开启后仅在横屏时生效：26 键和韩文键盘分成左右两半，数字页左侧保留符号栏、右侧放数字键，方便双手握持时用拇指输入；按键盘实际可用宽度判断，分开后按键太窄时（例如分屏）仍用完整键盘");
         }
         boolean perApp = settings.bool(AndroidLocalSettings.FLOATING_KEYBOARD_PER_APP);
         GroupCard.Row[] bottomHeight = new GroupCard.Row[1];

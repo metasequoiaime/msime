@@ -1,3 +1,4 @@
+import { useSettingsText } from "./settings-language";
 import { SecretSettingRow } from "./secret-setting-row";
 
 export interface VoiceCredentialFieldsSectionProps {
@@ -18,12 +19,16 @@ export function VoiceCredentialFieldsSection({
   onAppKeyChange,
   onTokenChange,
 }: VoiceCredentialFieldsSectionProps) {
+  const text = useSettingsText();
   return (
     <>
       {showAppKey && (
         <SecretSettingRow
           title="Doubao App Key"
-          description="旧版控制台鉴权使用"
+          description={text(
+            "旧版控制台鉴权使用",
+            "Used for authentication with the legacy console.",
+          )}
           label="Doubao App Key"
           value={appKey}
           onChange={onAppKeyChange}
@@ -31,7 +36,7 @@ export function VoiceCredentialFieldsSection({
       )}
       <SecretSettingRow
         title={tokenLabel}
-        description="仅保存在本机设置中"
+        description={text("仅保存在本机设置中", "Stored only in settings on this device.")}
         label={tokenLabel}
         value={token}
         onChange={onTokenChange}

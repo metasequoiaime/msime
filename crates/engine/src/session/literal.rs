@@ -80,7 +80,17 @@ impl InputSession {
                     crate::shuangpin::query::segment_raw_boundaries(span, self.profile)
                 } else {
                     let mut request = QueryRequest::default();
-                    QuanpinScheme::build_request_from_raw_into(span, span, &mut request);
+                    let cut_mode = if self.autocorrect_types == 0 {
+                        crate::pinyin::segment::CutMode::Greedy
+                    } else {
+                        crate::pinyin::segment::CutMode::Correction
+                    };
+                    QuanpinScheme::build_request_from_raw_into_with_mode(
+                        span,
+                        span,
+                        cut_mode,
+                        &mut request,
+                    );
                     quanpin_raw_boundaries(span, &request.raw_segmentation)
                 };
                 boundaries.extend(units.into_iter().map(|offset| start + offset));

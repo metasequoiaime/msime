@@ -74,7 +74,7 @@ fn series_misses_borrow_the_owned_primary_segmentation() {
             assert_eq!(actual.capacity(), expected.capacity());
             assert!(!after.pinyin_segmentation.is_empty());
             assert_state(&before, &after);
-            let segments = after.resolve_segments(raw, segmentation);
+            let segments = after.resolve_segments(raw, segmentation, types);
             let resolution = after.resolution(raw, segmentation, &segments, types);
             if raw == "gau" {
                 assert!(resolution.corrected_input);
@@ -121,7 +121,8 @@ fn series_hits_skip_resolution_and_segment_copies_and_empty_input_keeps_owned_re
         let copies = if raw.is_empty() {
             0
         } else {
-            let (segments, segment_copies) = count(|| before.resolve_segments(raw, segmentation));
+            let (segments, segment_copies) =
+                count(|| before.resolve_segments(raw, segmentation, types));
             let (_, copies) = count(|| before.resolution(raw, segmentation, &segments, types));
             copies + segment_copies
         };
@@ -164,7 +165,7 @@ impl QuanpinDictionary {
                 self.personal_scored_keys.clear();
             }
         }
-        let segments = self.resolve_segments(raw, segmentation);
+        let segments = self.resolve_segments(raw, segmentation, types);
         let resolution = self.resolution(raw, segmentation, &segments, types);
         self.pinyin_segmentation = resolution.segmentation.clone();
         self.alternative_segmentations = resolution
