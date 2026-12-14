@@ -4478,21 +4478,10 @@ public final class MSIMEInputService extends InputMethodService {
         }
     }
 
-    /** 独立英文模式的建议本身不经过 Engine 候选渲染，单独查询同一份英文→中文释义表。 */
-    private java.util.Map<String, String> lookUpEnglishSuggestionGlosses(
-            java.util.List<String> suggestions) {
-        if (!candidateEnglishGloss || suggestions.isEmpty() || candidateGlossResources.isEmpty() || view == null)
-            return java.util.Map.of();
-        long generation = CandidateGlossPolicy.strictOr(view.opt("generation"), -1);
-        if (generation < 0) return java.util.Map.of();
-        candidateGlossLookup.setRemembering(!learningSuppressed());
-        try {
-            CandidateGlossLookup.Found found = candidateGlossLookup.lookUp(
-                generation, EnglishSuggestionGlossPolicy.rows(suggestions), java.util.List.of(), true);
-            return found.english() == null ? java.util.Map.of() : found.english();
-        } catch (Exception | LinkageError error) {
-            return java.util.Map.of();
-        }
+    private java.util.Map<String, String> lookUpEnglishSuggestionGlosses(java.util.List<String> suggestions) {
+        long generation = view == null ? 0L : CandidateGlossPolicy.strictOr(view.opt("generation"), 0L);
+        return EnglishSuggestionGlossPolicy.lookUp(candidateGlossLookup, generation, suggestions,
+            candidateEnglishGloss, candidateGlossResources, !learningSuppressed());
     }
 
     private void useEnglishSuggestion(int slot, Button button) {
@@ -4550,7 +4539,9 @@ public final class MSIMEInputService extends InputMethodService {
             ViewPolicy.show(button);
             String reading = candidatePronunciationVisible()
                 ? candidatePronunciations.getOrDefault(CandidatePronunciationPolicy.key("en", text), "") : "";
-            String annotation = englishSuggestionAnnotation(text, reading);
+            String gloss = candidateEnglishGloss ? englishSuggestionGlosses.getOrDefault(text, "") : "";
+            String annotation = EnglishSuggestionGlossPolicy.annotation(gloss,
+                CandidatePronunciationPolicy.suggestionAnnotation(candidatePronunciationVisible(), reading));
             button.setText(candidateLabel("", text, annotation, false));
             int labelLines = candidateLabelLines(annotation);
             ViewPolicy.setFixedLines(button, labelLines);
@@ -4559,10 +4550,7 @@ public final class MSIMEInputService extends InputMethodService {
             if (candidatePronunciationVisible())
                 button.setEllipsize(android.text.TextUtils.TruncateAt.END);
             KeyboardTypographyPolicy.setKeyTextSize(button, candidateFontSize);
-            button.setContentDescription("英文建议 " + (slot + 1) + "：" + text
-                + (englishSuggestionGlosses.containsKey(text)
-                    ? "，释义：" + englishSuggestionGlosses.get(text) : "")
-                + (reading.isEmpty() ? "" : "，音标：" + reading));
+            button.setContentDescription(EnglishSuggestionGlossPolicy.accessibilityDescription(slot, text, gloss, reading));
             imeStyler.styleButton(button, false);
             ViewPolicy.setTypeface(button, imeStyler.candidateTypeface());
             activeCandidates.addView(button, new LinearLayout.LayoutParams(
@@ -4572,13 +4560,6 @@ public final class MSIMEInputService extends InputMethodService {
         }
         for (int slot = englishSuggestions.size(); slot < englishSuggestionButtons.size(); slot++)
             ViewPolicy.hide(englishSuggestionButtons.get(slot));
-    }
-
-    private String englishSuggestionAnnotation(String text, String reading) {
-        String pronunciation = CandidatePronunciationPolicy.suggestionAnnotation(
-            candidatePronunciationVisible(), reading);
-        String gloss = candidateEnglishGloss ? englishSuggestionGlosses.getOrDefault(text, "") : "";
-        return EnglishSuggestionGlossPolicy.annotation(gloss, pronunciation);
     }
 
     /** 完整候选会放出暂扣尾部并可能重排座位，读取后必须同步同一代视图。 */
