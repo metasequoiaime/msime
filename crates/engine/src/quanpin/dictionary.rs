@@ -1678,6 +1678,7 @@ impl QuanpinDictionary {
                     syllables: segments,
                     cache: &mut self.beam_prefixes,
                     personal_version,
+                    fuzzy_expanded: false,
                 };
                 decode_lattice_borrowed(
                     segments,
@@ -1698,18 +1699,18 @@ impl QuanpinDictionary {
                         exact(span)
                     }
                 };
-                // 展开模糊跨度时图边顺序与字面图不同，不与字面图共用前缀束缓存，避免跨查询复用错位边下标。
-                let mut resume = (!expand).then_some(BeamResume {
+                let mut resume = BeamResume {
                     syllables: segments,
                     cache: &mut self.beam_prefixes,
                     personal_version,
-                });
+                    fuzzy_expanded: expand,
+                };
                 decode_lattice(
                     segments,
                     &mut lookup,
                     &options,
                     typo_source,
-                    resume.as_mut(),
+                    Some(&mut resume),
                 )
             };
             if let Some(decoded) = &decoded {

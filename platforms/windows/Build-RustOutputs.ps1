@@ -10,6 +10,8 @@ param(
     [Parameter(Mandatory)][string]$OutputDirectory,
     [string]$RepoRoot = (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)),
     [string]$TargetVersion = '',
+    # 只有 x64 完整版需要 Vulkan。单独暂存带 GPU 后端的宿主，其他版本复用普通宿主。
+    [string]$VulkanSdk = '',
     # 本机安装（installer/Invoke-LocalInstall.ps1）用：release 打开增量编译、codegen-units 调到 256、调试信息只留行号表，改一个工作区 crate 后只重编改到的部分。经 CARGO_PROFILE_RELEASE_* 环境变量生效，产物仍在 release 目录，Tauri 和下面的收集步骤不用改；不进发布构建。
     [switch]$LocalDevelopment
 )
@@ -22,6 +24,7 @@ if ($TargetVersion -ne '' -and
     throw 'TargetVersion must have three numeric components between 0 and 65535 without leading zeros'
 }
 if (-not [IO.Path]::IsPathRooted($OutputDirectory)) { throw 'OutputDirectory must be an absolute path' }
+if ($VulkanSdk -and $Architecture -ne 'x64') { throw 'Vulkan SDK 仅用于 Windows x64 完整版' }
 
 function Invoke-RustBuild {
     param([string]$Command, [string[]]$Arguments)
@@ -40,6 +43,11 @@ function Get-SinglePdb {
 $RepoRoot = (Resolve-Path -LiteralPath $RepoRoot).Path
 $triple = switch ($Architecture) { 'x64' { 'x86_64-pc-windows-msvc' } 'x86' { 'i686-pc-windows-msvc' } 'arm64' { 'aarch64-pc-windows-msvc' } }
 $output = Join-Path $OutputDirectory $Architecture
+$vulkanOutput = Join-Path $output 'vulkan'
+$vulkanComplete = Join-Path $vulkanOutput 'complete'
+if ($Architecture -eq 'x64' -and (Test-Path -LiteralPath $vulkanComplete -PathType Leaf)) {
+    Remove-Item -LiteralPath $vulkanComplete -Force
+}
 $previousTarget = $env:CARGO_TARGET_DIR
 $previousDebug = $env:CARGO_PROFILE_RELEASE_DEBUG
 $previousX64Flags = $env:CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS
@@ -103,6 +111,12 @@ try {
     # Take the host and its PDB now: the MCP and desktop builds below share this target directory and can rebuild host-api, rewriting the PDB under the same name. The copy keeps the file name the DLL records; Collect-Symbols.ps1 packs it.
     $hostFiles = @('msime_host_api.dll', 'msime_host_api.pdb', 'msime_host_api.dll.lib')
     Invoke-RustBuild cmake (@('-E', 'copy_if_different') + @($hostFiles | ForEach-Object { Join-Path $release $_ }) + @($output))
+    if ($VulkanSdk) {
+        # GPU 构建单独进入 MSVC 开发环境，避免影响后面的 MCP、面板和 TSF 宿主构建。
+        $powerShell = (Get-Process -Id $PID).Path
+        Invoke-RustBuild $powerShell @('-NoProfile', '-File', (Join-Path $PSScriptRoot 'vulkan/Build-Runtime.ps1'),
+            '-VulkanSdk', $VulkanSdk, '-ReleaseDirectory', $release, '-OutputDirectory', $vulkanOutput)
+    }
     if ($Architecture -ne 'x86') {
         # msime-mcp --version 和 MCP 握手报告的版本（crates/mcp-server/build.rs）；没给 TargetVersion 时它读 platforms/windows/version.txt。
         if ($TargetVersion -ne '') { $env:MSIME_VERSION = $TargetVersion }

@@ -82,6 +82,33 @@ fn fuzzy_sentence_does_not_reuse_literal_beam_prefix_after_whole_word_query() {
 }
 
 #[test]
+fn fuzzy_sentences_reuse_their_own_beam_prefix() {
+    let fixture = Fixture::new();
+    fixture
+        .insert("xin", "新", 100)
+        .insert("xing", "星", 10_000)
+        .insert("qi", "奇", 100)
+        .insert("xin'qi", "新奇", 100)
+        .insert("xing'qi", "星期", 10_000)
+        .insert("si", "四", 10_000)
+        .insert("wu", "五", 10_000);
+    let options = FuzzyPinyinOptions {
+        rules: fuzzy_rule::IN_ING,
+    };
+
+    let mut warmed = QuanpinDictionary::new(&fixture.paths);
+    let first = warmed.query("xin'qi'si", "xin'qi'si", 0, options);
+    assert!(first.iter().any(|row| row.word == "星期四" && row.fuzzy));
+    let reused_before = warmed.beam_prefixes.resumed;
+    let second = warmed.query("xin'qi'wu", "xin'qi'wu", 0, options);
+    assert!(second.iter().any(|row| row.word == "星期五" && row.fuzzy));
+    assert!(warmed.beam_prefixes.resumed > reused_before);
+
+    let mut fresh = QuanpinDictionary::new(&fixture.paths);
+    assert_eq!(second, fresh.query("xin'qi'wu", "xin'qi'wu", 0, options));
+}
+
+#[test]
 fn literal_sentence_keeps_lead_over_lower_scoring_fuzzy_sentence() {
     let fixture = Fixture::new();
     fixture
