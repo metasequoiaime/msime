@@ -752,7 +752,7 @@ hvigorw assembleHap --no-daemon
 
 Profile 必须允许包名 `app.msime.hmos`、共享沙箱 `group.1516753898738609107` 和受限权限 `ohos.permission.READ_PASTEBOARD`。缺共享沙箱授权时，在 AGC 手动重新生成发布 Profile，不能本地编辑 P7B。构建前会核对这些授权、有效期与证书及密钥的对应关系；不满足就停止，不会发布未签名包。
 
-签名脚本还检查版本、原生库及必需资源，调用华为工具验证签名与代码完整性，并核对签名前后内容。GitHub release 只放 `msime-harmony-X.Y.Z.hap` 和 `SHA256SUMS`；供应用市场上传的 `msime-harmony-X.Y.Z.app` 位于 workflow artifact `appgallery-msime-harmony-X.Y.Z`。仅构建的 nightly 不读取正式密钥，产物仍标为 unsigned。
+签名脚本还检查版本、原生库及必需资源，调用华为工具验证签名与代码完整性，并核对签名前后内容。GitHub release 只放 `msime-harmony-X.Y.Z.hap` 和 `SHA256SUMS`；供应用市场上传的 `msime-harmony-X.Y.Z.app` 位于 workflow artifact `appgallery-msime-harmony-X.Y.Z`。官方 `main` 的 nightly 复用同一份发布签名和共享沙箱授权，只更新滚动 nightly 下载，不创建正式版本或上传 AppGallery。fork 的 nightly 和普通的只构建作业可以继续产出 unsigned HAP，未取得共享沙箱授权时，设置应用保存的布局和输入方案无法同步到键盘。
 
 应用市场类型的签名材料用于市场分发。生成 APP 包、创建 GitHub release 与通过华为市场审核各是独立步骤；创建 GitHub release 不代表应用已在市场上架。
 
