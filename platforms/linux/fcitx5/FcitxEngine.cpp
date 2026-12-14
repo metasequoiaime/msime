@@ -4894,7 +4894,8 @@ private:
         session_(msime::linux_host::strict_json_required_integer<uint64_t>(candidate.at("id").at("session"))),
         generation_(msime::linux_host::strict_json_required_integer<uint64_t>(candidate.at("id").at("generation"))),
         index_(msime::linux_host::strict_json_required_integer<size_t>(candidate.at("id").at("index"))),
-        source_(msime::linux_host::strict_json_required_integer<uint64_t>(candidate.at("source"))),
+        source_(msime::linux_host::strict_json_integer_optional<uint8_t>(
+            candidate.value("source", Json{}))),
         text_(candidate.at("text").get<std::string>()),
         fixed_position_(msime::linux_host::strict_json_value(candidate, "fixed_position", uint8_t{})),
         display_(std::move(display)) {}
@@ -4903,21 +4904,21 @@ public:
     try {
       auto *state = ic->propertyFor(factory_);
       state->pointerTurn();
-      if (source_ <= UINT8_MAX)
-        state->select(session_, generation_, index_, text_, static_cast<uint8_t>(source_));
+      if (source_)
+        state->select(session_, generation_, index_, text_, *source_);
     } catch (...) {}
   }
   uint64_t session() const { return session_; }
   uint64_t generation() const { return generation_; }
   size_t index() const { return index_; }
-  uint64_t source() const { return source_; }
+  uint64_t source() const { return source_.value_or(0); }
   const std::string &text() const { return text_; }
   uint8_t fixedPosition() const { return fixed_position_; }
 private:
   fcitx::FactoryFor<FcitxState> *factory_;
   uint64_t session_, generation_;
   size_t index_;
-  uint64_t source_;
+  std::optional<uint8_t> source_;
   std::string text_;
   uint8_t fixed_position_;
   FcitxCandidateDisplay display_;

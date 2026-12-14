@@ -4231,7 +4231,7 @@ int main(int argc, char **argv) {
     require(ic.committed == oldCommit, "stale page must not commit");
     require(key(FcitxKey_Page_Up), "return to first page");
     const auto originalRow = state->view_.at("candidates").at(0);
-    for (const auto &change : {Json{{"text", "合成错词"}}, Json{{"source", 18}}}) {
+    for (const auto &change : {Json{{"text", "合成错词"}}, Json{{"source", 18}}, Json{{"source", nullptr}}}) {
       auto mismatchedRow = originalRow;
       mismatchedRow.update(change);
       FcitxCandidate mismatched(&engine.factory_, mismatchedRow, false, false, {});
