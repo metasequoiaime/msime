@@ -101,6 +101,8 @@ public final class AndroidLocalSettings {
     public static final String CLIPBOARD_SUGGESTION = "platform.android.clipboard_suggestion";
     /** 剪贴板删除记录（单条或多选）后可撤销的秒数（{@link ClipboardUndoPolicy}，#10073、#10080），5 到 9 秒，默认 5 秒。同步字段表里没有这个键，只在本机。 */
     public static final String CLIPBOARD_UNDO_SECONDS = "platform.android.clipboard_undo_seconds";
+    public static final String CLIPBOARD_UNDO_ENABLED = "platform.android.clipboard_undo_enabled";
+    public static final String CLIPBOARD_CATEGORIES_VISIBLE = "platform.android.clipboard_categories_visible";
     /** 单条或多选删除剪贴板记录前是否要求系统认证（#10408）；访客模式下始终要求认证。只在本机，默认关。 */
     public static final String CLIPBOARD_DELETE_AUTHENTICATION = "platform.android.clipboard_delete_authentication";
     /** 「复制后自动显示快捷键」（#10079）：最近复制那一行在预览右边多一个分词或分类快捷键，默认开，好让用户知道有这个功能；最近复制不显示时它也不显示。只在本机。 */
@@ -127,6 +129,8 @@ public final class AndroidLocalSettings {
     public static final String KEYBOARD_HEIGHT_ADJUSTMENT_LARGE = "platform.android.keyboard_height_adjustment_large";
     /** 浮动键盘（{@link FloatingKeyboardPolicy}），默认关。位置与屏幕尺寸相关，开关与位置都只在本机，不随账号同步。 */
     public static final String FLOATING_KEYBOARD = "platform.android.floating_keyboard";
+    public static final String FLOATING_KEYBOARD_PER_APP = "platform.android.floating_keyboard_per_app";
+    public static final String FLOATING_KEYBOARD_APPS = "platform.android.floating_keyboard_apps";
     /** 横屏时自动浮动、竖屏时停靠（#11346），默认关；打开后忽略手动浮动开关，只在本机保存。 */
     public static final String FLOATING_KEYBOARD_AUTO_LANDSCAPE = "platform.android.floating_keyboard_auto_landscape";
     /** 浮动键盘在可移动范围里的水平 / 竖直位置，千分比（0 最左 / 最上，1000 最右 / 最下）。 */
@@ -288,6 +292,8 @@ public final class AndroidLocalSettings {
         choice(CLIPBOARD_DETAIL_ACTION_ALIGNMENT, ClipboardDetailActionPolicy.LEFT, false,
             ClipboardDetailActionPolicy.LEFT, ClipboardDetailActionPolicy.RIGHT);
         bool(CLIPBOARD_SUGGESTION, true, false);
+        bool(CLIPBOARD_UNDO_ENABLED, true, false);
+        bool(CLIPBOARD_CATEGORIES_VISIBLE, true, false);
         integer(CLIPBOARD_UNDO_SECONDS, ClipboardUndoPolicy.DEFAULT_SECONDS, false,
             ClipboardUndoPolicy.MIN_SECONDS, ClipboardUndoPolicy.MAX_SECONDS, 1);
         bool(CLIPBOARD_DELETE_AUTHENTICATION, false, false);
@@ -309,6 +315,8 @@ public final class AndroidLocalSettings {
         integer(KEYBOARD_HEIGHT_ADJUSTMENT, 0, false, HEIGHT_ADJUSTMENT_MIN, HEIGHT_ADJUSTMENT_MAX, 1);
         integer(KEYBOARD_HEIGHT_ADJUSTMENT_LARGE, 0, false, HEIGHT_ADJUSTMENT_MIN, HEIGHT_ADJUSTMENT_MAX, 1);
         bool(FLOATING_KEYBOARD, false, false);
+        bool(FLOATING_KEYBOARD_PER_APP, false, false);
+        text(FLOATING_KEYBOARD_APPS, "", false, AppFloatingKeyboard::normalize);
         bool(FLOATING_KEYBOARD_AUTO_LANDSCAPE, false, false);
         integer(FLOATING_KEYBOARD_X, FloatingKeyboardPolicy.DEFAULT_X_FRACTION, false, 0,
             FloatingKeyboardPolicy.MAX_FRACTION, 1);
