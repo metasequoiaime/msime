@@ -46,6 +46,7 @@ bool EngineSessionAdapter::create(const std::string &options, std::string *error
   try {
     auto value = json::parse(result).at("value");
     session_ = value.is_object() ? value.at("session").get<uint64_t>() : value.get<uint64_t>();
+    caps_lock_ = false;
     return session_ != 0;
   } catch (...) { if (error) *error = "Engine response has no valid session"; return false; }
 }
@@ -56,6 +57,7 @@ void EngineSessionAdapter::destroy() noexcept {
     auto response = msime::host_api::own_string(msime_client_destroy(session_));
     session_ = 0;
   }
+  caps_lock_ = false;
 }
 bool EngineSessionAdapter::character(uint8_t value, bool shift, std::string *out, std::string *error) {
   if (!session_) { if (error) *error = "Engine session is not created"; return false; }
@@ -110,6 +112,16 @@ bool EngineSessionAdapter::focus(bool value, std::string *out, std::string *erro
 bool EngineSessionAdapter::chinese_punctuation(bool value, std::string *out, std::string *error) {
   if (!session_) { if (error) *error = "Engine session is not created"; return false; }
   return response(msime_client_set_chinese_punctuation(session_, value), out, error);
+}
+bool EngineSessionAdapter::caps_lock(bool value, std::string *out, std::string *error) {
+  if (!session_) { if (error) *error = "Engine session is not created"; return false; }
+  if (value == caps_lock_) {
+    if (out) *out = json{{"ok", true}, {"value", value}}.dump();
+    return true;
+  }
+  if (!response(msime_client_set_caps_lock(session_, value), out, error)) return false;
+  caps_lock_ = value;
+  return true;
 }
 bool EngineSessionAdapter::character_width(bool value, std::string *out, std::string *error) {
   if (!session_) { if (error) *error = "Engine session is not created"; return false; }

@@ -122,6 +122,8 @@ public:
   uint32_t key(uint32_t key);
   // 交给核心的字段属性（server_field_traits 的值），和上次报的一样时不调 FFI。activate 和 set_input_enabled 在获得焦点之前另外原样再报一次（confirm_field_traits_before_focus），调用方要先用它报好此刻的属性。属性决定声音、特效和背景音乐：SECURE 什么都不出、音乐关掉，FULLSCREEN 声音静音、特效照画。
   void set_field_traits(uint32_t traits);
+  // 向共享会话报告大写锁定状态（msime_client_set_caps_lock），偏好 caps_lock_ascii_punctuation 打开时据此改道空闲标点。值未变化时不重复调 FFI。
+  void set_caps_lock(bool enabled);
   uint32_t field_traits() const {
     check_thread();
     return field_traits_;
@@ -168,6 +170,7 @@ private:
   nlohmann::json preferences_ = nlohmann::json::object();
   bool lifecycle_active_ = false;
   uint32_t field_traits_ = 0;
+  bool caps_lock_ = false;
   bool commit_observe_only_ = false;
   TypingEffectSettings typing_effect_settings_{};
   TypingEffectPalette typing_effect_palette_{};

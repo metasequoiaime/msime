@@ -19,10 +19,13 @@ HARNESS = r'''
 #include <optional>
 #include <string>
 #include <unordered_set>
+#define MSIME_EDITION_FULL 1
 #include "PairedPunctuationHostPolicy.h"
+#include "PunctuationModePolicy.h"
 #include "CandidatePunctuationKeyPolicy.h"
 #include "CharacterWidthText.h"
 #include "HostPunctuationResult.h"
+#include "InputSchemeTraits.h"
 
 #define _In_
 using WCHAR = wchar_t;
@@ -58,6 +61,14 @@ std::atomic<bool> SmartPunctuationEnabled{true};
 std::atomic<bool> SmartPunctuationDirectDigitEnabled{true};
 std::atomic<bool> SmartPunctuationDirectLetterEnabled{true};
 std::atomic<bool> PairedPunctuationEnabled{false};
+std::atomic<bool> CapsLockAsciiPunctuationEnabled{false};
+std::atomic<bool> CapsLockEnabled{false};
+std::atomic<int> PunctuationLockMode{PunctuationLock::Follow};
+std::atomic<int> InputModeScheme{msime::windows::scheme::Quanpin};
+struct DedicatedEnglishStub {
+    bool on = false;
+    bool active(unsigned long long) const { return on; }
+} DedicatedEnglish;
 std::wstring current_process_name = L"qq.exe";
 const std::unordered_set<WCHAR> CommitWithHighlightedCandPunc = {L',', L'.', L';'};
 WCHAR FullWidthCharTable[0x5f];
@@ -145,6 +156,8 @@ public:
         case L'.': return L"。";
         case L':': return L"：";
         case L';': return L"；";
+        case L'_': return L"——";
+        case L'"': return L"“";
         case L'!': return L"!";
         default: return nullptr;
         }
@@ -390,6 +403,50 @@ int main() {
         Global::fullwidth = false;
         check(ime._PrefetchPunctuationCommitText(0, L'!') == L"!", "半角：预取 ASCII 标点保持");
         Global::SmartPunctuationEnabled.store(smartPunctuation);
+    }
+
+    // 大写锁定时使用英文标点（#11789）：空闲态经预取和直接处理都输出 ASCII（全角下输出全角），
+    // 不受中文标点表和成对补全影响；开关关、大写锁定关、固定中文标点或组字中保持原行为。
+    {
+        CMetasequoiaIME ime;
+        Global::CapsLockAsciiPunctuationEnabled.store(true);
+        Global::CapsLockEnabled.store(true);
+        Global::PunctuationLockMode.store(Global::PunctuationLock::Follow);
+        Global::InputModeScheme.store(msime::windows::scheme::Quanpin);
+        Global::fullwidth = false;
+        check(ime._PrefetchPunctuationCommitText(0, L'_') == L"_", "大写锁定开启：预取下划线为 ASCII");
+        check(ime._PrefetchPunctuationCommitText(VK_OEM_PERIOD, L'.') == L".", "大写锁定开启：预取句点为 ASCII");
+        check(ime._HandleCompositionPunctuation(0, nullptr, 0, L'_', FANY_IME_NO_REQUEST_ID, L"") == S_OK,
+              "大写锁定开启：直接处理下划线成功");
+        check(ime.document == L"_", "大写锁定开启：直接处理下划线输出 ASCII 而非破折号");
+        ime.document.clear();
+        check(ime._HandleCompositionPunctuation(0, nullptr, VK_OEM_COMMA, L',', FANY_IME_NO_REQUEST_ID, L"") == S_OK,
+              "大写锁定开启：直接处理逗号成功");
+        check(ime.document == L",", "大写锁定开启：直接处理逗号输出 ASCII 而非中文逗号");
+        // 全角模式下按全角展开。
+        Global::fullwidth = true;
+        check(ime._PrefetchPunctuationCommitText(0, L'_') == L"＿", "大写锁定+全角：预取下划线转全角");
+        ime.document.clear();
+        check(ime._HandleCompositionPunctuation(0, nullptr, VK_OEM_PERIOD, L'.', FANY_IME_NO_REQUEST_ID, L"") == S_OK,
+              "大写锁定+全角：直接处理句点成功");
+        check(ime.document == L"．", "大写锁定+全角：直接处理句点输出全角点");
+        Global::fullwidth = false;
+        // 固定中文标点时，大写锁定仍输出中文标点。
+        Global::PunctuationLockMode.store(Global::PunctuationLock::AlwaysChinese);
+        ime.document.clear();
+        check(ime._PrefetchPunctuationCommitText(0, L'_') == L"——", "固定中文标点：大写锁定下仍输出中文破折号");
+        check(ime._HandleCompositionPunctuation(0, nullptr, 0, L'_', FANY_IME_NO_REQUEST_ID, L"") == S_OK,
+              "固定中文标点：直接处理下划线成功");
+        check(ime.document == L"——", "固定中文标点：直接处理仍输出中文破折号");
+        Global::PunctuationLockMode.store(Global::PunctuationLock::Follow);
+        // 开关关闭时保持默认行为（中文标点）。
+        Global::CapsLockAsciiPunctuationEnabled.store(false);
+        ime.document.clear();
+        check(ime._PrefetchPunctuationCommitText(0, L'_') == L"——", "开关关闭：大写锁定下保持中文破折号");
+        check(ime._HandleCompositionPunctuation(0, nullptr, 0, L'_', FANY_IME_NO_REQUEST_ID, L"") == S_OK,
+              "开关关闭：直接处理下划线成功");
+        check(ime.document == L"——", "开关关闭：直接处理保持中文破折号");
+        Global::CapsLockEnabled.store(false);
     }
 
     std::printf("smart punctuation revert expiry: %d checks, %d failures\n", checks, failures);

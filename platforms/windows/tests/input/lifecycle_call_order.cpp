@@ -315,6 +315,10 @@ char *msime_client_update_preferences(uint64_t, const uint8_t *, size_t) {
   return answer({{"handled", true}, {"commit", nullptr}, {"diagnostic", nullptr}, {"view", view()}});
 }
 char *msime_client_set_chinese_punctuation(uint64_t, bool) { return answer(nullptr); }
+char *msime_client_set_caps_lock(uint64_t, bool enabled) {
+  record("set_caps_lock", enabled);
+  return answer(enabled);
+}
 char *msime_client_set_character_width(uint64_t, bool) { return answer(nullptr); }
 char *msime_client_set_multilingual_output(uint64_t, bool) { return answer(nullptr); }
 char *msime_client_set_english_mode(uint64_t, bool) { return answer(view()); }
@@ -545,8 +549,34 @@ int main() {
       REQUIRE(state.resume_dictionaries() == 1);
       EXPECT_TRACE({"create:0", "set_lifecycle:" + std::to_string(lifecycle_flags()),
                     "set_field_traits:" + std::to_string(MSIME_TRAIT_SECURE | MSIME_TRAIT_KNOWN)});
+      // 大写锁定状态去重同步到现有会话，也会在新连接和词库维护重建时自动恢复。
+      REQUIRE(state.set_caps_lock(true));
+      EXPECT_TRACE({"set_caps_lock:1"});
+      REQUIRE(state.set_caps_lock(true));
+      EXPECT_TRACE({});
+      const PipeTicket second{client + 1, {4, 5, 6}};
+      REQUIRE(state.connected(second).accepted);
+      EXPECT_TRACE({"create:0", "set_lifecycle:" + std::to_string(lifecycle_flags()),
+                    "set_caps_lock:1"});
+      REQUIRE(state.quiesce_dictionaries() == 2);
+      EXPECT_TRACE({"destroy:0", "destroy:0"});
+      REQUIRE(state.resume_dictionaries() == 2);
+      // 两个客户端重建后都会拿到大写锁定状态（unordered_map 遍历顺序不固定，按调用计数核对）。
+      {
+        size_t creates = 0, lifecycles = 0, traits_calls = 0, caps_calls = 0;
+        for (const auto &call : calls) {
+          if (call.name == "create") ++creates;
+          else if (call.name == "set_lifecycle") ++lifecycles;
+          else if (call.name == "set_field_traits") ++traits_calls;
+          else if (call.name == "set_caps_lock" && call.value == 1) ++caps_calls;
+        }
+        REQUIRE(creates == 2 && lifecycles == 2 && traits_calls == 1 && caps_calls == 2);
+        calls.clear();
+      }
+      REQUIRE(state.set_caps_lock(false));
+      EXPECT_TRACE({"set_caps_lock:0", "set_caps_lock:0"});
     }
-    EXPECT_TRACE({"destroy:0"});
+    EXPECT_TRACE({"destroy:0", "destroy:0"});
     // 后台模型尚未完成时，真实 FocusedSession 仍可接收和确认新按键；旧评分只归还模型，不能发布到新组字或新焦点。
     {
       FocusGate gate;

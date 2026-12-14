@@ -686,6 +686,13 @@ void ServerSession::set_field_traits(uint32_t traits) {
   (void)msime_client_set_field_traits(session_, traits);
   field_traits_ = traits;
 }
+void ServerSession::set_caps_lock(bool enabled) {
+  check_thread();
+  if (enabled == caps_lock_)
+    return;
+  (void)response(msime_client_set_caps_lock(session_, enabled));
+  caps_lock_ = enabled;
+}
 void ServerSession::confirm_field_traits_before_focus() {
   // 脚本运行时只在获得焦点之后字段属性经过确认时才把 focus_in 交给脚本：确认是获得焦点之前的一次 set_field_traits（值相同也算），或者获得焦点之后的第一个键。只靠后者的话，Windows 激活之后要等第一个键，focus_in 几乎永远到不了脚本；靠前者又不能去重，属性没变时就不会有这次调用。所以每次 msime_client_focus(true) 之前都原样再报一次。核心只在属性变了时发 traits_changed，多报一次不改变别的。
   (void)msime_client_set_field_traits(session_, field_traits_);

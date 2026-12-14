@@ -221,7 +221,9 @@ bool CCompositionProcessorEngine::InitializeHostSession(const std::string &optio
     if (_pOwnerThreadMgr)
         CCompartment(_pOwnerThreadMgr, _tfClientId, Global::MetasequoiaIMEGuidCompartmentDoubleSingleByte)
             ._GetCompartmentBOOL(fullwidth);
-    return msime::tsf::create_host_session(*_hostEngineAdapter, options, preferenceSnapshot, error, fullwidth != FALSE);
+    return msime::tsf::create_host_session(*_hostEngineAdapter, options, preferenceSnapshot, error,
+                                           fullwidth != FALSE,
+                                           Global::CapsLockEnabled.load(std::memory_order_relaxed));
 }
 
 bool CCompositionProcessorEngine::RefreshHostSessionForDictionaryMaintenance(bool composing)

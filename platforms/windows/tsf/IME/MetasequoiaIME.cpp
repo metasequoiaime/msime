@@ -2147,6 +2147,7 @@ void CMetasequoiaIME::IpcWorkerThread(CMetasequoiaIME *pIME)
              buf.msg_type == Global::DataToTsfWorkerThreadMsgType::MicrosoftShuangpinChanged ||
              buf.msg_type == Global::DataToTsfWorkerThreadMsgType::SecondThirdCandidateChanged ||
              buf.msg_type == Global::DataToTsfWorkerThreadMsgType::CapsLockChanged ||
+             buf.msg_type == Global::DataToTsfWorkerThreadMsgType::CapsLockAsciiPunctuationChanged ||
              buf.msg_type == Global::DataToTsfWorkerThreadMsgType::TsfDiagnosticLogChanged ||
              buf.msg_type == Global::DataToTsfWorkerThreadMsgType::DedicatedEnglishChanged))
         {
@@ -2255,6 +2256,7 @@ void CMetasequoiaIME::IpcWorkerThread(CMetasequoiaIME *pIME)
                 buf.msg_type == Global::DataToTsfWorkerThreadMsgType::SecondThirdCandidateChanged ||
                 buf.msg_type == Global::DataToTsfWorkerThreadMsgType::InputModeChanged ||
                 buf.msg_type == Global::DataToTsfWorkerThreadMsgType::CapsLockChanged ||
+                buf.msg_type == Global::DataToTsfWorkerThreadMsgType::CapsLockAsciiPunctuationChanged ||
                 buf.msg_type == Global::DataToTsfWorkerThreadMsgType::TsfDiagnosticLogChanged ||
                 buf.msg_type == Global::DataToTsfWorkerThreadMsgType::DedicatedEnglishChanged ||
                 buf.msg_type == Global::DataToTsfWorkerThreadMsgType::PunctuationLockChanged ||
@@ -2379,6 +2381,10 @@ void CMetasequoiaIME::IpcWorkerThread(CMetasequoiaIME *pIME)
             msime::windows::parse_preserved_english(buf.data, std::size(buf.data), preserved);
             Global::PreservedEnglishPunctuation.store(preserved, std::memory_order_relaxed);
         }
+        else if (buf.msg_type == Global::DataToTsfWorkerThreadMsgType::CapsLockAsciiPunctuationChanged)
+        {
+            Global::CapsLockAsciiPunctuationEnabled.store(buf.data[0] == L'1', std::memory_order_relaxed);
+        }
         else if (buf.msg_type == Global::DataToTsfWorkerThreadMsgType::LocalModeTriggersChanged)
         {
             const auto triggers = Global::ParseLocalModeTriggers(buf.data, std::size(buf.data));
@@ -2478,6 +2484,11 @@ void CMetasequoiaIME::_RefreshLanguageBarThemeIcons()
     CCompositionProcessorEngine *pEngine = GetCompositionProcessorEngine();
     if (pEngine)
     {
+        if (auto *host = pEngine->GetHostEngineAdapter(); host && host->valid())
+        {
+            std::string ignored, error;
+            (void)host->caps_lock(Global::CapsLockEnabled.load(std::memory_order_relaxed), &ignored, &error);
+        }
         pEngine->RefreshLanguageBarIcons();
     }
 }
