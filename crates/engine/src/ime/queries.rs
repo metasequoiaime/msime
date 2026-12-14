@@ -183,14 +183,18 @@ impl CandidateQueries {
         let mut ordinary = Vec::new();
         let mut positions = Vec::new();
         let mut moved = Vec::new();
+        let mut visible_index = 0;
         let mut slots: Vec<_> = candidates
             .drain(..)
             .enumerate()
             .map(|(index, row)| {
+                // 云或 AI 的占位保留原座位，不占用用户看到的名次。
+                let visible_position = visible_index;
+                visible_index += usize::from(!row.source.is_placeholder_seat());
                 if reserved(&row) {
                     return Some(row);
                 }
-                positions.push(index);
+                positions.push((index, visible_position));
                 if let Some(position) = positioned(&row) {
                     moved.push((position - 1, row));
                 } else {
@@ -203,13 +207,13 @@ impl CandidateQueries {
         let mut next = 0;
         for (position, row) in moved {
             let index = positions
-                .partition_point(|&index| index < position)
+                .partition_point(|&(_, visible)| visible < position)
                 .max(next)
                 .min(ordinary.len());
             ordinary.insert(index, row);
             next = index + 1;
         }
-        for (index, row) in positions.into_iter().zip(ordinary) {
+        for ((index, _), row) in positions.into_iter().zip(ordinary) {
             slots[index] = Some(row);
         }
         candidates.extend(slots.into_iter().flatten());

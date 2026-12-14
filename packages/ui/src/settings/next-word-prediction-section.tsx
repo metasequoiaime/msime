@@ -1,3 +1,4 @@
+import { useSettingsText } from "./settings-language";
 import type { NextWordPredictionButtons } from "../core/preferences-model";
 import { SelectRow } from "./select-row";
 import { SwitchRow } from "./switch-row";
@@ -23,19 +24,26 @@ export function NextWordPredictionSection({
   showButtons,
   onChange,
 }: NextWordPredictionSectionProps) {
+  const text = useSettingsText();
   const enabled = value ?? false;
   return (
     <>
       <SwitchRow
-        title="上屏后联想"
-        description="选词上屏后推荐后续文字，点选、按数字键或空格上屏，继续输入其他内容时消失；使用现有词库，开启学习时也参考个人词序，隐私输入不显示"
+        title={text("上屏后联想", "Next-word suggestions")}
+        description={text(
+          "选词上屏后推荐后续文字，点选、按数字键或空格上屏，继续输入其他内容时消失；使用现有词库，开启学习时也参考个人词序，隐私输入不显示",
+          "Suggest what to type next after you choose a candidate. Tap a suggestion or press a number key or Space to insert it. Suggestions use your dictionaries and learned word order when learning is on. They are hidden during private input.",
+        )}
         checked={enabled}
         onChange={(next_word_prediction) => onChange({ next_word_prediction })}
       />
       {showButtons && (
         <SelectRow
-          title="联想栏按键"
-          description={BUTTONS_DESCRIPTION}
+          title={text("联想栏按键", "Suggestion bar buttons")}
+          description={text(
+            BUTTONS_DESCRIPTION,
+            "The × button dismisses suggestions without inserting text. The ∨ button expands the list. With Dismiss only selected, swipe across the bar to browse suggestions.",
+          )}
           value={buttons ?? "expand_only"}
           disabled={!enabled}
           onChange={(event) =>
@@ -44,9 +52,11 @@ export function NextWordPredictionSection({
             })
           }
         >
-          <option value="expand_only">只有展开 ∨</option>
-          <option value="close_and_expand">关闭 × 和展开 ∨</option>
-          <option value="close_only">只有关闭 ×</option>
+          <option value="expand_only">{text("只有展开 ∨", "Expand only ∨")}</option>
+          <option value="close_and_expand">
+            {text("关闭 × 和展开 ∨", "Dismiss × and expand ∨")}
+          </option>
+          <option value="close_only">{text("只有关闭 ×", "Dismiss only ×")}</option>
         </SelectRow>
       )}
     </>

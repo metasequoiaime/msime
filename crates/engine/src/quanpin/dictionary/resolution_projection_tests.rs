@@ -17,7 +17,7 @@ impl QuanpinDictionary {
         if raw.is_empty() || words.is_empty() {
             return false;
         }
-        let segments = self.resolve_segments(raw, segmentation);
+        let segments = self.resolve_segments(raw, segmentation, autocorrect_types);
         let resolution =
             self.legacy_slot_resolution(raw, segmentation, &segments, autocorrect_types);
         let key = self.series_slot(&resolution.cache_key);
@@ -67,7 +67,7 @@ impl QuanpinDictionary {
         }
         *candidates = merged;
         self.cache.insert(code.to_string(), expanded.into());
-        let segments = self.resolve_segments(raw, segmentation);
+        let segments = self.resolve_segments(raw, segmentation, autocorrect_types);
         let resolution =
             self.legacy_slot_resolution(raw, segmentation, &segments, autocorrect_types);
         let key = self.series_slot(&series_cache_key(
@@ -138,7 +138,8 @@ fn clone_cost(
     segmentation: &str,
     types: u32,
 ) -> (SeriesResolution, usize, usize) {
-    let (segments, segment_copies) = count(|| dictionary.resolve_segments(raw, segmentation));
+    let (segments, segment_copies) =
+        count(|| dictionary.resolve_segments(raw, segmentation, types));
     let (resolution, copies) =
         count(|| dictionary.legacy_slot_resolution(raw, segmentation, &segments, types));
     (resolution, copies, segment_copies)
@@ -339,14 +340,14 @@ fn initial_expansion_projects_the_unmarked_slot_and_keeps_cold_cost() {
                 let mut actual = query(&mut after, "n", "n", 0);
                 let _ = before.database.query_initial("n", UNLIMITED_ROWS);
                 let _ = after.database.query_initial("n", UNLIMITED_ROWS);
-                let segments = before.resolve_segments(raw, segmentation);
-                let _ = after.resolve_segments(raw, segmentation);
+                let segments = before.resolve_segments(raw, segmentation, types);
+                let _ = after.resolve_segments(raw, segmentation, types);
                 let resolution = before.legacy_slot_resolution(raw, segmentation, &segments, types);
                 if raw == "gau" {
                     assert!(resolution.corrected_input);
                     assert!(resolution.cache_key.starts_with("C:"));
                 }
-                let segments = after.resolve_segments(raw, segmentation);
+                let segments = after.resolve_segments(raw, segmentation, types);
                 let _ = after.legacy_slot_resolution(raw, segmentation, &segments, types);
                 if empty_segments_cache {
                     before.segmentation_cache.clear();

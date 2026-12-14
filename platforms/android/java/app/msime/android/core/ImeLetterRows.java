@@ -796,11 +796,19 @@ final class ImeLetterRows {
         return drawnTouchLayout < 0 ? s.displayedTouchLayout(s.view) : drawnTouchLayout;
     }
 
+    private LanguageCyclePosition builtCyclePosition = LanguageCyclePosition.ORIGINAL;
+
+    LanguageCyclePosition cyclePosition() {
+        return LanguageCyclePosition.of(s.localSettings.bool(AndroidLocalSettings.LANGUAGE_KEY_CYCLE),
+            s.localSettings.bool(AndroidLocalSettings.SWAP_LANGUAGE_NUMBER_KEYS), s.languageKeyLeft);
+    }
+
     private boolean builtLanguageNumberSwap;
     private boolean builtNumberPad;
 
     boolean languageNumberSwapStale() {
-        return builtLanguageNumberSwap != s.localSettings.bool(AndroidLocalSettings.SWAP_LANGUAGE_NUMBER_KEYS);
+        return builtLanguageNumberSwap != s.localSettings.bool(AndroidLocalSettings.SWAP_LANGUAGE_NUMBER_KEYS)
+            || builtCyclePosition != cyclePosition();
     }
 
     /** 最近一次 {@link #rebuildKeyRows} 建在哪个容器上；onCreateInputView 换了新容器后旧的记录不能再拿来判断键行是否可留。 */
@@ -845,6 +853,7 @@ final class ImeLetterRows {
         if (s.imeVoiceEntry != null && s.imeVoiceEntry.coversActionRow()) s.imeVoiceEntry.cancel();
         builtKeyRows = s.keyRows;
         drawnTouchLayout = s.displayedTouchLayout(s.view);
+        builtCyclePosition = cyclePosition();
         builtLanguageNumberSwap = s.localSettings.bool(AndroidLocalSettings.SWAP_LANGUAGE_NUMBER_KEYS);
         builtLayerPunctuation = null;
         builtLayerToolbarEmoji = null;
@@ -1419,6 +1428,7 @@ final class ImeLetterRows {
 
     /** 分词键：拼音组字时送 `'`，在已打的组码末尾定一个音节分界；空闲时和五笔组字中打开符号面板（面板先按高亮行结束组字）。 */
     private void fourteenKeySeparator() {
+        if (ImeGridHelpcodeEntry.tryTap(s)) return;
         if (separatesSyllables()) s.character('\'', false);
         else s.imePanels.showSymbolPanel();
     }
@@ -1446,7 +1456,8 @@ final class ImeLetterRows {
         if (fourteenSeparatorKey == null) return;
         s.imeKeyFaces.show(fourteenSeparatorKey, KeyFaceSpecs.FOURTEEN_SEPARATOR);
         String description = "按键 " + GridHelpcodePolicy.separatorDescription(
-            FourteenKeyLayout.separatorDescription(separatesSyllables()), ImeGridHelpcodeEntry.available(s));
+            FourteenKeyLayout.separatorDescription(separatesSyllables()),
+            ImeGridHelpcodeEntry.available(s), gridLettersEighteen);
         if (!description.equals(String.valueOf(fourteenSeparatorKey.getContentDescription())))
             fourteenSeparatorKey.setContentDescription(description);
     }

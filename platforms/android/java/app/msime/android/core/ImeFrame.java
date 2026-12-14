@@ -17,7 +17,7 @@ import android.widget.LinearLayout;
 /**
  * 包住键区的容器：键行与底行经这里放进键盘的竖向布局，导航栏颜色在这里跟随键盘底色。
  *
- * <p>单手模式（`touch_one_handed` 为 `left` / `right`）时，键行与底行收窄到总宽的 85% 推向那一侧（大屏上「侧栏 + 键区」缩到手机大小贴到屏幕那一侧，见 {@link KeyboardFormFactorPolicy#oneHandedBlockWidthDp}），另一侧是 {@link OneHandGutterView}：‹ 换到另一侧、⤢ 退出单手模式，两者都只写偏好（经 SVC 的 toggleOneHanded）。工具栏与候选条不在这里，保持全宽。`off` 时侧栏不显示，键区占满全宽，与原来相同。
+ * <p>单手模式（`touch_one_handed` 为 `left` / `right`）时，键行与底行收窄到总宽的 85% 推向那一侧（大屏上「侧栏 + 键区」缩到手机大小贴到屏幕那一侧，见 {@link KeyboardFormFactorPolicy#oneHandedBlockWidthDp}），另一侧是 {@link OneHandGutterView}：‹ 换到另一侧、⤢ 退出单手模式，两者都只写偏好（经 SVC 的 toggleOneHanded）。工具栏、候选条和候选面板跟随键列的实测宽度与位置。`off` 时侧栏不显示，键区占满全宽，与原来相同。
  *
  * <p>大屏单手时空出来的那一侧可以放侧边数字键盘（#10203，{@link ImeSidePad}）：贴在屏幕边上，和侧栏之间是一块不接触摸的空白。它和侧栏、键区在同一行里，外接键盘收起整行、半透明候选画布盖住整行时一起收起或隐藏。
  */
@@ -122,6 +122,44 @@ final class ImeFrame {
         if (row == null) return;
         int visibility = keysCollapsed ? View.GONE : keysCovered ? View.INVISIBLE : View.VISIBLE;
         if (row.getVisibility() != visibility) row.setVisibility(visibility);
+    }
+
+    /** 顶部一行只扣键区外的空白。候选面板和键盘列同级，还要扣掉键盘列里的系统栏内边距。 */
+    record CandidateInsets(int left, int right, int panelLeft, int panelRight) {
+        static final CandidateInsets FULL = new CandidateInsets(0, 0, 0, 0);
+
+        static CandidateInsets fromKeys(boolean active, boolean keysAtEnd, boolean rtl,
+                int rowWidth, int keyWidth, int paddingLeft, int paddingRight) {
+            if (!active || keyWidth <= 0 || rowWidth <= 0) return FULL;
+            int space = Math.max(0, rowWidth - keyWidth);
+            int left = keysAtEnd != rtl ? space : 0;
+            int right = space - left;
+            return new CandidateInsets(left, right, left + paddingLeft, right + paddingRight);
+        }
+    }
+
+    /** 在外框量过键盘列、还没量覆盖层时调用。只在宽度或位置变化时重测键盘列，避免从测量里再发起布局。 */
+    boolean alignCandidates(View base) {
+        if (base != keyboard || row == null || row.getParent() != keyboard) return false;
+        CandidateInsets insets = CandidateInsets.fromKeys(
+            !keysCollapsed && gutter.getParent() == row && row.getMeasuredHeight() > 0,
+            row.indexOfChild(column) > 0, row.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL,
+            row.getMeasuredWidth(), column.getMeasuredWidth(), keyboard.getPaddingLeft(), keyboard.getPaddingRight());
+        setHorizontalMargins(s.expandedCandidateCanvas, insets.panelLeft(), insets.panelRight());
+        setHorizontalMargins(s.imeNineKeyPanel.root(), insets.panelLeft(), insets.panelRight());
+        setHorizontalMargins(s.imeCompositionEditor.root(), insets.panelLeft(), insets.panelRight());
+        s.imeCandidatePanelCue.alignHorizontal(insets.panelLeft(), insets.panelRight());
+        if (!setHorizontalMargins(s.candidateCanvasRegion, insets.left(), insets.right())) return false;
+        keyboard.forceLayout();
+        return true;
+    }
+
+    private static boolean setHorizontalMargins(View view, int left, int right) {
+        if (view == null || !(view.getLayoutParams() instanceof ViewGroup.MarginLayoutParams params)
+                || (params.leftMargin == left && params.rightMargin == right)) return false;
+        params.leftMargin = left;
+        params.rightMargin = right;
+        return true;
     }
 
     /** 按默认布局参数放入键区。 */

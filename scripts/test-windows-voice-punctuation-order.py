@@ -18,7 +18,7 @@ empty_check = finish.index("final_text.empty()) {", punctuation)
 no_speech = finish.index(
     "if (final_text.empty() && !review && session_.load() == session &&", punctuation
 )
-traditional = finish.index("simplified_to_traditional(final_text, true)")
+traditional = finish.index("simplified_to_traditional(final_text, true, config_provider_().traditional_variant)")
 deliver = finish.index("deliver_voice_result(review, final_text,")
 
 assert polish < punctuation, "语音标点要在润色之后处理"

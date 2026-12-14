@@ -1,12 +1,14 @@
 import { isComposingKeyEvent } from "../core/ime-key-event";
-import { useState, type KeyboardEvent } from "react";
+import { useContext, useState, type KeyboardEvent } from "react";
+import { SettingsLanguageContext } from "../settings/settings-language";
 import type { Preferences } from "../core/preferences-model";
 import { rootSettingsGroups, type RootPage } from "./root-settings-model";
 
 /** 每个首页独立持有查询，分组和筛选值随宿主页面与偏好更新。 */
 export function useHomeSearch(preferences: Preferences, rootPages?: readonly RootPage[]) {
   const [query, setQuery] = useState("");
-  const groups = rootPages ? rootSettingsGroups(rootPages, preferences) : [];
+  const language = useContext(SettingsLanguageContext);
+  const groups = rootPages ? rootSettingsGroups(rootPages, preferences, language) : [];
   const needle = query.trim().toLowerCase();
   const matches = needle
     ? groups

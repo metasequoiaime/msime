@@ -72,7 +72,8 @@ void candidate_mailbox_tests() {
   };
   // ended：上屏或取消之后的那一键，Engine 的 view 里组字已经结束（editing_text 为空）。
   auto publish = [&](const FocusLease &lease, uint64_t generation,
-                     bool uiless = false, uint32_t metadata = 0, bool ended = false) {
+                     bool uiless = false, uint32_t metadata = 0, bool ended = false,
+                     nlohmann::json candidates = nlohmann::json::array()) {
     FanyImeNamedpipeData packet{};
     packet.client_id = lease.transport.client;
     packet.request_id = generation;
@@ -88,7 +89,7 @@ void candidate_mailbox_tests() {
                                  {"focused", true},
                                  {"editing_text", ended ? "" : "U4"},
                                  {"preedit", ended ? "" : "U4"},
-                                 {"candidates", nlohmann::json::array()}}}};
+                                 {"candidates", std::move(candidates)}}}};
     return gate.with_active(lease,
                             [&] { mailbox.delivered(lease, reply, packet); });
   };
@@ -218,6 +219,41 @@ void candidate_mailbox_tests() {
   require(visual_event(first, FanyImePipeEventType::ShowCandidateWnd));
   require(!mailbox.snapshot(gate)->visible &&
           mailbox.snapshot(gate)->generation == 1);
+  // 输入线程保留组字时，延迟隐藏到期仍先收起候选。同一租约重新请求显示时，
+  // 应继续显示这一代的组字，不能等下一次按键重新发布。
+  const auto retained_candidates = nlohmann::json::array(
+      {{{"id", {{"session", 1}, {"generation", 1}, {"index", 0}}},
+        {"text", "中"},
+        {"highlighted", true}}});
+  require(publish(first, 1, false, 0, false, retained_candidates));
+  require(visual_event(first, FanyImePipeEventType::HideCandidateWnd,
+                       internal_retained_late_hide, 0, true));
+  const auto hidden_retained = settled_hide();
+  require(hidden_retained && !hidden_retained->visible &&
+          hidden_retained->preedit.empty() && hidden_retained->candidates.empty());
+  require(visual_event(first, FanyImePipeEventType::ShowCandidateWnd,
+                       FanyImePipeFlags::UiLess));
+  require(!mailbox.snapshot(gate)->visible);
+  require(visual_event(first, FanyImePipeEventType::ShowCandidateWnd));
+  const auto restored = mailbox.snapshot(gate);
+  if (!restored || !restored->visible || restored->preedit != "U4" ||
+      restored->candidates.size() != 1 || restored->candidates[0].text != "中")
+    throw std::runtime_error("Candidate show discarded the retained composition");
+  // 宽限期间另一次隐藏取消组字时，后续 Show 不能重新显示旧候选。
+  require(visual_event(first, FanyImePipeEventType::HideCandidateWnd,
+                       internal_retained_late_hide, 0, true));
+  require(visual_event(first, FanyImePipeEventType::HideCandidateWnd, 0, 0, true));
+  require(!settled_hide()->visible);
+  require(visual_event(first, FanyImePipeEventType::ShowCandidateWnd));
+  require(!mailbox.snapshot(gate)->visible);
+  require(publish(first, 1, false, 0, false, retained_candidates));
+  require(visual_event(first, FanyImePipeEventType::HideCandidateWnd,
+                       internal_retained_late_hide, 0, true));
+  require(!settled_hide()->visible);
+  // 候选已经收起后才取消组字，紧接着的 Show 也不能恢复旧候选。
+  require(visual_event(first, FanyImePipeEventType::HideCandidateWnd, 0, 0, true));
+  require(visual_event(first, FanyImePipeEventType::ShowCandidateWnd));
+  require(!mailbox.snapshot(gate)->visible);
   require(visual_event(first, FanyImePipeEventType::HideCandidateWnd));
   require(publish(first, 2));
   require(mailbox.snapshot(gate)->visible); // A new confirmed key refreshes UI.

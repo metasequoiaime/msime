@@ -473,7 +473,10 @@ final class ImeStyler {
         if (s.keyboardSurface != null) applySkinBackground(s.keyboardSurface);
         CandidateCanvasAssets canvas = s.candidateAppearance.canvas();
         boolean canvasActive = canvas != null && ViewPolicy.isVisible(s.candidateViewport);
-        s.imeFrame.setKeysCovered(canvas != null && ViewPolicy.isVisible(s.expandedCandidateScroll));
+        // 单手展开面板只盖键列，侧栏和侧边数字键盘也要暂停接收触摸。
+        boolean singleHandPanel = (ViewPolicy.isVisible(s.expandedCandidateScroll)
+            || ViewPolicy.isVisible(s.imeNineKeyPanel.root())) && ImeFrame.oneHanded(ImeFrame.effectiveOneHanded(s));
+        s.imeFrame.setKeysCovered(singleHandPanel || (canvas != null && ViewPolicy.isVisible(s.expandedCandidateScroll)));
         int candidateSurface = s.candidateAppearance.surface();
         Typeface decorationFont = canvas != null && canvas.banner != null && canvas.banner.candidate() != null
             ? candidateTypeface() : Typeface.DEFAULT;
