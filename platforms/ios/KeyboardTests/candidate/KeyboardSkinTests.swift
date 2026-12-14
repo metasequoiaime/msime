@@ -732,6 +732,37 @@ final class KeyboardSkinTests: XCTestCase {
     XCTAssertNil(SkinPhotoData.sourceData(at: file))
   }
 
+  func testShortSkinPickerShowsWholePreviewsAndOpensAtTheSelectedCard() throws {
+    let ids = GlobalThemeCatalog.ids(offeredIn: false)
+    let selected = GlobalThemeCatalog.customId
+    let selectedIndex = try XCTUnwrap(ids.firstIndex(of: selected))
+    XCTAssertGreaterThanOrEqual(selectedIndex, 4)
+    let picker = KeyboardSkinPickerView(selected: selected, document: [:], dark: false, showsHeader: false,
+                                        onSelect: { _ in }, onSelectDesign: { _ in }, onClose: {})
+    func descendants(_ view: UIView) -> [UIView] { [view] + view.subviews.flatMap { descendants($0) } }
+    let grid = try XCTUnwrap(descendants(picker).compactMap { $0 as? KeyboardPagedGridView }.first)
+    let card = try XCTUnwrap(grid.tiles.first { $0.accessibilityIdentifier == "skinCard-\(selected)" })
+    let preview = try XCTUnwrap(card.subviews.compactMap { $0 as? KeyboardSkinMiniature }.first)
+    let label = try XCTUnwrap(card.subviews.compactMap { $0 as? UILabel }.first)
+
+    picker.frame = CGRect(x: 0, y: 0, width: 694, height: 168)
+    picker.layoutIfNeeded()
+    XCTAssertEqual(grid.tilesPerPage, 4)
+    XCTAssertEqual(picker.currentPage, selectedIndex / 4)
+    XCTAssertTrue(picker.bounds.contains(card.convert(card.bounds, to: picker)))
+    XCTAssertEqual(card.bounds.height, KeyboardSkinPickerView.rowHeight, accuracy: 0.5)
+    XCTAssertGreaterThan(preview.bounds.height, 0)
+    XCTAssertEqual(preview.bounds.height, preview.bounds.width * 292 / 390, accuracy: 0.5)
+    XCTAssertTrue(card.bounds.contains(label.frame))
+
+    grid.scrollToPage(0, animated: false)
+    XCTAssertFalse(picker.bounds.intersects(card.convert(card.bounds, to: picker)))
+    picker.frame.size.height = 224
+    picker.layoutIfNeeded()
+    XCTAssertEqual(grid.tilesPerPage, 8)
+    XCTAssertTrue(picker.bounds.contains(card.convert(card.bounds, to: picker)))
+  }
+
   private func luminance(_ color: UIColor, style: UIUserInterfaceStyle) -> Double {
     let resolved = color.resolvedColor(with: UITraitCollection(userInterfaceStyle: style))
     var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
