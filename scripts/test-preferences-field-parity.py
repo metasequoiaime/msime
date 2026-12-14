@@ -74,6 +74,10 @@ RUST_ONLY: dict[str, set[str]] = {
         "preserve_english_punctuation",
 
     },
+    "NavigationPreferences": {
+        # Windows 原生「输入 › 选词与翻页」提供 Tab 移动候选（#12089），共享 React 页保留原来的设置入口。
+        "tab_moves_candidate",
+    },
     "KeybindingPreferences": {
         # 单按 Shift 进入大写英文（#11846）只由 macOS 宿主读取；控件在 macOS 输入菜单「更多设置…」打开的原生设置窗口（shared/settings-ui 的「按键」组）里。packages/ui 迁移期只修缺陷、不加新设置，冻结的 AppKit 回退窗口也不加控件。
         "shift_tap_uppercase_english",

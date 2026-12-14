@@ -373,7 +373,8 @@ const PendingReply &ReplyComposer::dispatch(
 }
 std::optional<PendingReply> ReplyComposer::basic_key(
     ServerSession &session, const FanyImeNamedpipeData &packet, uint64_t epoch,
-    TsfPreeditStyle style, std::optional<std::string> local_text) {
+    TsfPreeditStyle style, std::optional<std::string> local_text,
+    bool move_candidate_with_tab) {
   if (pending_ || packet.client_id != client_ || epoch != epoch_)
     throw std::logic_error("Pending or expired Windows reply route");
   traditional_output_ = traditional_projection(session);
@@ -385,7 +386,7 @@ std::optional<PendingReply> ReplyComposer::basic_key(
   if (auto restored = restore_segment(session, packet, epoch))
     return restored;
   if (translation_page_active_) {
-    if (auto translation = translation_page_key(session, packet, epoch))
+    if (auto translation = translation_page_key(session, packet, epoch, move_candidate_with_tab))
       return translation;
   }
   // Ahead of the reset route, which would treat Escape as discarding the syllable when with the list open it only closes the list.
@@ -421,8 +422,10 @@ std::optional<PendingReply> ReplyComposer::basic_key(
   if (auto korean = korean_syllable_end(session, packet, epoch))
     return korean;
   // 释义列的快捷键要排在通用修饰键规则前面：那条规则把其他 Ctrl、Alt 组合交还给应用。
-  if (auto gloss = gloss_column_key(session, packet, epoch, armed_gloss))
-    return gloss;
+  if (!move_candidate_with_tab) {
+    if (auto gloss = gloss_column_key(session, packet, epoch, armed_gloss))
+      return gloss;
+  }
   // Control+Enter is a candidate-only translation action. It must be checked
   // before the generic modifier fallback, which intentionally forwards other
   // Control combinations to the host application.
@@ -1091,13 +1094,14 @@ std::optional<PendingReply> ReplyComposer::korean_syllable_end(
 
 std::optional<PendingReply> ReplyComposer::translation_page_key(
     ServerSession &session, const FanyImeNamedpipeData &packet,
-    uint64_t epoch) {
+    uint64_t epoch, bool move_candidate_with_tab) {
   if (!translation_page_active_)
     return std::nullopt;
   if (packet.event_type != FanyImePipeEventType::KeyEvent)
     return std::nullopt;
   // 普通组字的增量候选里 TIP 只给释义页认的键（空格、数字、翻页和上下方向键）带 CandidateActive（tsf/Global/CandidateActiveKeyPolicy.h），所以不带这一位的键（字母、退格、回车）都不是翻看释义页的键。释义页就此关闭，和通配转换里每个键都带这一位时一样，免得它活到下一次组字，让那时的空格、数字上屏旧义项。
-  if ((packet.modifiers_down & PipeMetadata::CandidateActive) == 0) {
+  if (move_candidate_with_tab ||
+      (packet.modifiers_down & PipeMetadata::CandidateActive) == 0) {
     translation_page_active_ = false;
     translation_page_items_.clear();
     translation_page_view_ = {};
@@ -1257,7 +1261,8 @@ std::optional<PendingReply> ReplyComposer::configured_key(
       return selected;
     }
   if (auto basic =
-          basic_key(session, packet, epoch, style, std::move(local_text)))
+          basic_key(session, packet, epoch, style, std::move(local_text),
+                    tab_moves_candidate(packet, bindings)))
     return basic;
   // basic_key checked pending/route/style and left unsupported keys untouched.
   const auto current = session.view();

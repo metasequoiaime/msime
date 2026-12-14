@@ -128,7 +128,8 @@ constexpr std::array<std::pair<int, const char*>, 5> check_fields{{
     {traditional_toggle, "toggle_character_set_ctrl_shift_f"},
     {fullwidth_toggle, "toggle_fullwidth_option_shift_h"}}};
 struct NavigationCheck { int id; const char* field; const wchar_t* label; };
-constexpr std::array<NavigationCheck, 6> navigation_checks{{
+constexpr std::array<NavigationCheck, 7> navigation_checks{{
+    {navigation_tab_moves_candidate, "tab_moves_candidate", input::tab_moves_candidate_title},
     {navigation_minus_equal, "minus_equal", L"- / ="},
     {navigation_comma_period, "comma_period", L", / ."},
     {navigation_brackets, "brackets", L"[ / ]"},
@@ -1574,12 +1575,18 @@ struct SettingsWindow::State {
         escape_keeps_selected_word, 282, 28);
     row_help(escape_keeps_selected_word_help, L"Esc 保留已选词",
         L"造词时按 Esc 只清除还没选的拼音、保留已选的词，再按一次 Esc 整体取消。");
-    item(L"STATIC", L"翻页方式", SS_LEFT, -1, 330, 24);
-    item(L"STATIC", L"Shift+Tab / Tab 和 PageUp / PageDown 在候选窗口显示时始终翻页。把以词定字占用的键组改为翻页，会在同一次保存中关闭以词定字。", SS_LEFT, -1, 366, 64);
-    int top = 442;
+    int top = 330;
     for (const auto& field : navigation_checks) {
       item(L"BUTTON", field.label, WS_TABSTOP | BS_AUTOCHECKBOX | BS_NOTIFY, field.id, top, 28);
       top += 40;
+      if (field.id == navigation_tab_moves_candidate) {
+        row_help(navigation_tab_moves_candidate_help, input::tab_moves_candidate_title,
+                 input::tab_moves_candidate_help);
+        item(L"STATIC", L"翻页方式", SS_LEFT, -1, top + 8, 24);
+        row_help(selection_paging_help, L"翻页方式",
+                 L"Page Up / Page Down 始终翻页。将以词定字的键组用于翻页时，会同时关闭以词定字。");
+        top += 40;
+      }
     }
     selection_height = top + 16;
   }
@@ -2066,7 +2073,8 @@ struct SettingsWindow::State {
     if (navigation == preferences.end() || !navigation->is_object()) return false;
     for (const auto& field : navigation_checks) {
       const auto value = navigation->find(field.field);
-      if (value == navigation->end() && std::string_view(field.field) == "mouse_wheel") continue;
+      if (value == navigation->end() &&
+          (field.id == navigation_mouse_wheel || field.id == navigation_tab_moves_candidate)) continue;
       if (value == navigation->end() || !value->is_boolean()) return false;
     }
     const auto word = preferences.find("word_character");
@@ -2240,14 +2248,16 @@ struct SettingsWindow::State {
       const auto value = parent->find(field);
       return value != parent->end() && value->is_boolean() && value->get<bool>();
     };
+    const bool tab_moves_candidate = enabled("navigation", "tab_moves_candidate");
     std::wstring text = L"选择候选\tSpace 或 1–9\r\n\r\n向前 / 向后翻页\r\n";
     for (const auto& keys : input::paging_keys) {
       std::string key;
       for (const wchar_t letter : keys.id) key.push_back(static_cast<char>(letter));
-      if (input::paging_keys_on(keys, enabled("navigation", key)))
+      if (input::paging_keys_on(keys, enabled("navigation", key), tab_moves_candidate))
         text += L"    " + std::wstring(keys.chord) + L"\r\n";
     }
     if (enabled("navigation", "mouse_wheel")) text += L"\r\n候选窗口翻页\t鼠标滚轮\r\n";
+    if (tab_moves_candidate) text += L"\r\n移动候选项\tShift+Tab / Tab\r\n";
     if (enabled("navigation", "arrows")) text += L"\r\n移动候选项\t↑ / ↓\r\n";
     if (enabled("navigation", "left_right")) text += L"\r\n移动候选项（输入串两端）\t← / →\r\n";
     if (enabled("word_character", "enabled")) {

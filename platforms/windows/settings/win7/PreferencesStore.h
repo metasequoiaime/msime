@@ -59,6 +59,7 @@ public:
       // 仅放行共享格式明确省略的叶字段及其类型；未知路径和缺少中间对象仍不能补造。
       const bool optional_boolean = change.value.is_boolean() &&
           (change.path == std::vector<std::string>{"navigation", "mouse_wheel"} ||
+           change.path == std::vector<std::string>{"navigation", "tab_moves_candidate"} ||
            change.path == std::vector<std::string>{"backspace_reverts_selection"} ||
            change.path == std::vector<std::string>{"escape_keeps_selected_word"} ||
            change.path == std::vector<std::string>{"enter_learns_english_word"} ||
