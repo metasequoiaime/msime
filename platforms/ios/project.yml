@@ -439,6 +439,8 @@ targets:
       - path: App/Sources/app/ViewRequestTask.swift
       - path: App/Sources/app/DesignKit.swift
       - path: App/Sources/settings/IOSCloudSettings.swift
+      - path: App/Sources/settings/IOSSettingsWebDAV.swift
+      - path: App/Sources/settings/SettingsWebDAVCenter.swift
       - path: App/Sources/keyboard/KeyboardChatHistoryPolicy.swift
       # 经 Rust 的账号与云端请求（#8201 迁移计划 4c），各自的测试在 KeyboardTests 里对着替身函数表跑。
       - path: App/Sources/keyboard/KeyboardChatModel.swift
