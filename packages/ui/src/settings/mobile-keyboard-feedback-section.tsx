@@ -1,3 +1,4 @@
+import { useSettingsText } from "./settings-language";
 import { SettingsRowStack } from "./settings-row-stack";
 import { GroupList, Row, Select } from "../core/platform-controls";
 import { EnglishSuggestionsSection } from "./english-suggestions-section";
@@ -66,14 +67,20 @@ export function MobileKeyboardFeedbackSection({
   onChange,
   onPreview,
 }: MobileKeyboardFeedbackSectionProps) {
+  const text = useSettingsText();
   const state = mobileKeyboardFeedbackControlState(value);
   return (
-    <GroupList title="按键反馈">
-      <SettingsRowStack role="group" aria-label="按键反馈">
+    <GroupList title={text("按键反馈", "Key Feedback")}>
+      <SettingsRowStack role="group" aria-label={text("按键反馈", "Key Feedback")}>
         <SwitchRow
-          title="按键音"
+          title={text("按键音", "Key sounds")}
           description={
-            ios ? "需要为键盘开启“允许完全访问”；跟随静音模式和媒体音量" : "按键音跟随媒体音量"
+            ios
+              ? text(
+                  "需要为键盘开启“允许完全访问”；跟随静音模式和媒体音量",
+                  "Requires Allow Full Access for the keyboard. Follows Silent Mode and media volume.",
+                )
+              : text("按键音跟随媒体音量", "Key sounds follow media volume.")
           }
           disabled={busy}
           checked={value.soundEnabled}
@@ -84,8 +91,11 @@ export function MobileKeyboardFeedbackSection({
         )}
         {state.hapticsVisible && (
           <SwitchRow
-            title="按键振动"
-            description="振动效果取决于设备与系统支持"
+            title={text("按键振动", "Key vibration")}
+            description={text(
+              "振动效果取决于设备与系统支持",
+              "Vibration depends on device and system support.",
+            )}
             disabled={busy}
             checked={value.hapticsEnabled}
             onChange={(checked) => onChange({ ...value, hapticsEnabled: checked })}
@@ -93,16 +103,25 @@ export function MobileKeyboardFeedbackSection({
         )}
         {value.keyPopup !== undefined && (
           <SwitchRow
-            title="按键弹出预览"
-            description="按下时在键上方显示放大的字符"
+            title={text("按键弹出预览", "Key previews")}
+            description={text(
+              "按下时在键上方显示放大的字符",
+              "Show a larger character above a key when pressed.",
+            )}
             disabled={busy}
             checked={value.keyPopup}
             onChange={(checked) => onChange({ ...value, keyPopup: checked })}
           />
         )}
         {state.hapticStrengthVisible && (
-          <Row title="振动强度">
-            {canPreview && <ActionButton action={onPreview} disabled={busy} label="试一下振动" />}
+          <Row title={text("振动强度", "Vibration strength")}>
+            {canPreview && (
+              <ActionButton
+                action={onPreview}
+                disabled={busy}
+                label={text("试一下振动", "Preview vibration")}
+              />
+            )}
             <Select
               disabled={busy}
               value={value.hapticStrength}
@@ -113,10 +132,10 @@ export function MobileKeyboardFeedbackSection({
                 })
               }
             >
-              <option value="light">轻</option>
-              <option value="medium">中</option>
-              <option value="strong">强</option>
-              <option value="system">跟随系统</option>
+              <option value="light">{text("轻", "Light")}</option>
+              <option value="medium">{text("中", "Medium")}</option>
+              <option value="strong">{text("强", "Strong")}</option>
+              <option value="system">{text("跟随系统", "Follow system")}</option>
             </Select>
           </Row>
         )}
@@ -136,16 +155,21 @@ function KeySoundPackRow({
   choice: MobileKeySoundPackChoice;
   disabled: boolean;
 }) {
+  const text = useSettingsText();
   const listed = choice.packs.some((pack) => pack.id === choice.selected);
   return (
     <SelectRow
-      title="音效"
-      aria-label="音效"
+      title={text("音效", "Sound pack")}
+      aria-label={text("音效", "Sound pack")}
       disabled={disabled}
       value={choice.selected}
       onChange={(event) => choice.onSelect(event.target.value)}
     >
-      {!listed && <option value={choice.selected}>{`${choice.selected}（未找到）`}</option>}
+      {!listed && (
+        <option
+          value={choice.selected}
+        >{`${choice.selected}${text("（未找到）", " (not found)")}`}</option>
+      )}
       {choice.packs.map((pack) => (
         <option key={pack.id} value={pack.id}>
           {pack.name}

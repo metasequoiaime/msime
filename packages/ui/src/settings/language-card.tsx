@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useContext, useState } from "react";
 import type { Preferences } from "../core/preferences-model";
 import { ActionSheet, type SheetOption } from "../core/action-sheet";
 import { ChevronGlyph } from "../core/chevron-glyph";
@@ -8,10 +8,12 @@ import {
   offeredLanguageSchemes,
   shownLanguageScheme,
   touchKeyboardLanguages,
+  touchKeyboardSchemeOptionTitle,
   type TouchKeyboardLanguage,
   type TouchKeyboardLanguageId,
   type TouchKeyboardScheme,
 } from "./touch-keyboard-scheme-helpers";
+import { SettingsLanguageContext, useSettingsText } from "./settings-language";
 import { knownWubiProfile, wubiProfiles, type WubiProfile } from "./wubi-preferences";
 
 const shuangpinSchemes = [
@@ -37,6 +39,26 @@ const shuangpinNames: Record<ShuangpinScheme, string> = {
   jiajia: "加加",
   ziguang: "紫光",
   guobiao: "国标",
+};
+
+const englishLanguages: Record<TouchKeyboardLanguageId, string> = {
+  mandarin_quanpin: "Full Pinyin",
+  mandarin_shuangpin: "Double Pinyin",
+  mandarin_wubi: "Wubi",
+  mandarin_zhuyin: "Zhuyin",
+  mandarin_stroke: "Strokes",
+  mandarin_handwriting: "Handwriting",
+  cantonese: "Jyutping",
+  japanese: "Japanese",
+  korean: "Korean",
+  vietnamese: "Vietnamese",
+  tibetan: "Tibetan",
+};
+
+const englishWubiNames: Record<WubiProfile, string> = {
+  wubi86: "Wubi 86",
+  wubi98: "Wubi 98",
+  wubixsj: "New Century Wubi",
 };
 
 function isShuangpin(scheme: TouchKeyboardScheme): scheme is ShuangpinScheme {
@@ -140,6 +162,14 @@ export function LanguageCard({
   onToggle,
   onWubiProfileChange,
 }: LanguageCardProps) {
+  const locale = useContext(SettingsLanguageContext);
+  const text = useSettingsText();
+  const languageTitle = (language: TouchKeyboardLanguage) =>
+    text(language.title, englishLanguages[language.id]);
+  const wubiTitle = (profile: Preferences["wubi_profile"]) =>
+    text(wubiName(profile), englishWubiNames[knownWubiProfile(profile)]);
+  const englishSchemeTitle = (scheme: TouchKeyboardScheme) =>
+    scheme === "wubi" ? wubiTitle(wubiProfile) : touchKeyboardSchemeOptionTitle(scheme, "en");
   const [adding, setAdding] = useState(false);
   const [sheet, setSheet] = useState<TouchKeyboardLanguageId | null>(null);
   const offered = touchKeyboardLanguages
@@ -164,7 +194,7 @@ export function LanguageCard({
     const options: SheetOption[] = [];
     const plain = (scheme: TouchKeyboardScheme): SheetOption => ({
       value: scheme,
-      label: schemeName(scheme, wubiProfile),
+      label: locale === "en" ? englishSchemeTitle(scheme) : schemeName(scheme, wubiProfile),
       selected: selectedIn(scheme),
     });
     // 每行的方案直接列在这一层：双拼列小鹤、自然码等，五笔列 86、98 和新世纪。再套一层子菜单，「双拼」行、方案面板、双拼面板就成了三层。
@@ -175,7 +205,7 @@ export function LanguageCard({
       options.push(
         ...wubiProfiles.map((option) => ({
           value: `${WUBI_PREFIX}${option}`,
-          label: wubiName(option),
+          label: wubiTitle(option),
           selected: wubi && option === profile,
         })),
       );
@@ -184,7 +214,7 @@ export function LanguageCard({
     }
     options.push({
       value: REMOVE,
-      label: `移除${language.title}`,
+      label: text(`移除${language.title}`, `Remove ${languageTitle(language)}`),
       destructive: true,
       disabled: languageRemovalFallback(language, enabled, available) === null,
     });
@@ -212,7 +242,11 @@ export function LanguageCard({
 
   return (
     // 与它替代的方案列表一样命名为「输入方案」：它就是同一个控件，只是按语言来画。
-    <div role="group" aria-label="输入方案" className="flex min-w-0 flex-col">
+    <div
+      role="group"
+      aria-label={text("输入方案", "Input schemes")}
+      className="flex min-w-0 flex-col"
+    >
       {listed.map(({ language, shown }, index) => (
         <button
           key={language.id}
@@ -225,8 +259,12 @@ export function LanguageCard({
           <span className={badge} aria-hidden="true">
             {language.badge}
           </span>
-          <span className={name}>{language.title}</span>
-          {shown && <span className={value}>{rowValue(shown, wubiProfile)}</span>}
+          <span className={name}>{languageTitle(language)}</span>
+          {shown && (
+            <span className={value}>
+              {locale === "en" ? englishSchemeTitle(shown) : rowValue(shown, wubiProfile)}
+            </span>
+          )}
           <ChevronGlyph size={14} className="flex-none [color:var(--p-sub)]" />
         </button>
       ))}
@@ -236,7 +274,7 @@ export function LanguageCard({
             key={language.id}
             type="button"
             className={`${row} ${actionRule}`}
-            aria-label={`添加${language.title}`}
+            aria-label={text(`添加${language.title}`, `Add ${languageTitle(language)}`)}
             onClick={() => {
               onToggle(schemes[0], true);
               // 添加最后一个可添加的方案后就无事可做，开关也随之消失；之后再移除时会重新从「添加方案」开始。
@@ -246,9 +284,9 @@ export function LanguageCard({
             <span className={outlinedBadge} aria-hidden="true">
               {language.badge}
             </span>
-            <span className={`${name} [color:var(--p-sub)]`}>{language.title}</span>
+            <span className={`${name} [color:var(--p-sub)]`}>{languageTitle(language)}</span>
             <span className="shrink-0 text-[15px] [color:var(--p-accent-text)]" aria-hidden="true">
-              添加
+              {text("添加", "Add")}
             </span>
           </button>
         ))}
@@ -265,13 +303,19 @@ export function LanguageCard({
           >
             <PlusGlyph variant="row" size={20} strokeWidth={2.2} />
           </span>
-          <span className="[font-size:var(--p-row-fs)]">{adding ? "完成" : "添加方案"}</span>
+          <span className="[font-size:var(--p-row-fs)]">
+            {adding ? text("完成", "Done") : text("添加方案", "Add scheme")}
+          </span>
         </button>
       )}
       <ActionSheet
         open={open !== undefined}
-        title={open?.language.title ?? ""}
-        subtitle={open && open.schemes.length > 1 ? "选择输入方案" : undefined}
+        title={open ? languageTitle(open.language) : ""}
+        subtitle={
+          open && open.schemes.length > 1
+            ? text("选择输入方案", "Choose an input scheme")
+            : undefined
+        }
         options={open ? sheetOptions(open.language, open.schemes) : []}
         onSelect={(choice) => {
           if (open) choose(open.language, choice);
