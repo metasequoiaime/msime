@@ -17,6 +17,7 @@ import { Badge, PlusGlyph } from "./dictionary-detail-parts";
 import type { DictionaryClient } from "./dictionary-contracts";
 import { useBuiltinDictionaryEntries } from "./use-builtin-dictionary-entries";
 import { SettingsSubViewHeader } from "../settings/settings-subview-header";
+import { useSettingsText } from "../settings/settings-language";
 
 /** 删除这类危险操作：一行红字，没有图标和箭头。 */
 function DangerRow({
@@ -60,17 +61,22 @@ export function CollectionDetail({
   onAddWord: (word: string, code: string) => Promise<DictionaryCollectionsView | undefined>;
   onDelete: () => Promise<void>;
 }) {
+  const text = useSettingsText();
   const [adding, setAdding] = useState(false);
   const { confirm, confirmation } = useConfirm();
+  const entries = formatZhNumber(collection.entry_count);
+  const pendingCount = formatZhNumber(collection.pending);
   const pending =
-    collection.pending > 0 ? `，还有 ${formatZhNumber(collection.pending)} 条等键盘同步` : "";
+    collection.pending > 0
+      ? text(`，还有 ${pendingCount} 条等键盘同步`, ` · Pending keyboard sync: ${pendingCount}`)
+      : "";
   return (
     <>
       <SettingsSubViewHeader title={collection.name} />
       <GroupList>
         <SwitchRow
-          title="启用此词库"
-          detail={`${formatZhNumber(collection.entry_count)} 条${pending}`}
+          title={text("启用此词库", "Enable this dictionary")}
+          detail={`${text(`${entries} 条`, `Entries: ${entries}`)}${pending}`}
           checked={collection.enabled}
           disabled={busy}
           onChange={onEnabled}
@@ -84,20 +90,24 @@ export function CollectionDetail({
               <PlusGlyph />
             </Badge>
           }
-          title="添加词条"
+          title={text("添加词条", "Add entry")}
           disabled={busy}
           onClick={() => setAdding(true)}
         />
       </GroupList>
       <GroupList>
         <DangerRow
-          title="删除此词库"
+          title={text("删除此词库", "Delete this dictionary")}
           disabled={busy}
           onClick={async () => {
             const confirmed = await confirm({
-              title: `删除「${collection.name}」？`,
-              message: "这个词库带来的词会从候选里去掉，你自己加过的词会留下。",
-              confirmLabel: "删除",
+              title: text(`删除「${collection.name}」？`, `Delete “${collection.name}”?`),
+              message: text(
+                "这个词库带来的词会从候选里去掉，你自己加过的词会留下。",
+                "This removes the dictionary’s entries from suggestions. Entries you added separately will stay.",
+              ),
+              confirmLabel: text("删除", "Delete"),
+              cancelLabel: text("取消", "Cancel"),
               danger: true,
             });
             if (confirmed) await onDelete();

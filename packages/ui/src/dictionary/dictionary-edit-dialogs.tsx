@@ -1,6 +1,7 @@
 import { useId, useState, type ReactNode } from "react";
 import { isComposingKeyEvent } from "../core/ime-key-event";
 import { LabeledInputField } from "../core/labeled-input-field";
+import { useSettingsText } from "../settings/settings-language";
 import * as dialog from "../community/community-style";
 import {
   normalizeCantoneseCode,
@@ -14,6 +15,7 @@ import {
 function FormDialog({
   title,
   submitLabel,
+  cancelLabel = "取消",
   error,
   onClose,
   onSubmit,
@@ -21,6 +23,7 @@ function FormDialog({
 }: {
   title: string;
   submitLabel: string;
+  cancelLabel?: string;
   error: string;
   onClose: () => void;
   onSubmit: () => Promise<void>;
@@ -71,7 +74,7 @@ function FormDialog({
         )}
         <div className={dialog.dialogActions}>
           <button type="button" className="secondary" disabled={submitting} onClick={onClose}>
-            取消
+            {cancelLabel}
           </button>
           <button
             type="button"
@@ -160,35 +163,44 @@ export function DictionaryWordDialog({
   /** 粤语词库：编码填粤拼，音节用空格分隔。 */
   cantonese?: boolean;
 }) {
+  const text = useSettingsText();
   const [word, setWord] = useState("");
   const [pinyin, setPinyin] = useState("");
-  const [error, setError] = useState("");
+  const [error, setError] = useState<"" | "word" | "code">("");
+  const codeError = cantonese
+    ? text(
+        "粤拼只能是字母，每个字一个音节，音节之间用空格分开。",
+        "Use letters for Jyutping, with one syllable per character. Separate syllables with spaces.",
+      )
+    : text(
+        "拼音只能是字母，音节之间可以用空格或 ' 分开。",
+        "Use letters for Pinyin. Separate syllables with spaces or apostrophes.",
+      );
   return (
     <FormDialog
-      title="添加词条"
-      submitLabel="添加"
-      error={error}
+      title={text("添加词条", "Add entry")}
+      submitLabel={text("添加", "Add")}
+      cancelLabel={text("取消", "Cancel")}
+      error={
+        error === "word" ? text("请填写词语。", "Enter a word.") : error === "code" ? codeError : ""
+      }
       onClose={onClose}
       onSubmit={async () => {
         const value = word.trim();
         const code = cantonese ? normalizeCantoneseCode(pinyin) : normalizePinyinCode(pinyin);
         if (!value) {
-          setError("请填写词语。");
+          setError("word");
           return;
         }
         if (cantonese ? !validCantoneseCode(code) : !validPinyinCode(code)) {
-          setError(
-            cantonese
-              ? "粤拼只能是字母，每个字一个音节，音节之间用空格分开。"
-              : "拼音只能是字母，音节之间可以用空格或 ' 分开。",
-          );
+          setError("code");
           return;
         }
         await onSubmit(value, code);
       }}
     >
       <DialogField
-        label="词语"
+        label={text("词语", "Word")}
         value={word}
         onChange={(value) => {
           setWord(value);
@@ -196,9 +208,13 @@ export function DictionaryWordDialog({
         }}
       />
       <DialogField
-        label={cantonese ? "粤拼" : "拼音"}
+        label={cantonese ? text("粤拼", "Jyutping") : text("拼音", "Pinyin")}
         value={pinyin}
-        placeholder={cantonese ? "比如 nei hou" : "比如 shui shan"}
+        placeholder={
+          cantonese
+            ? text("比如 nei hou", "e.g. nei hou")
+            : text("比如 shui shan", "e.g. shui shan")
+        }
         onChange={(value) => {
           setPinyin(value);
           setError("");

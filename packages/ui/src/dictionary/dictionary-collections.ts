@@ -1,5 +1,6 @@
 import type { CommunityResource } from "../community/community-resource-model";
 import { formatZhNumber } from "../core/format-number";
+import type { SettingsText } from "../settings/settings-language";
 
 /**
  * 命名词库（`msime_client_dictionary_collections`）在界面上的形状，与 client-services `dictionary/collections.rs` 的 `DictionaryCollectionsView` 一致。
@@ -88,11 +89,7 @@ export function validPinyinCode(code: string): boolean {
 
 /** 把用户输入的拼音收成编码：去掉首尾空白、转小写，空格和中文撇号都当作音节分隔。 */
 export function normalizePinyinCode(input: string): string {
-  return input
-    .trim()
-    .toLowerCase()
-    .replace(/[‘’]/g, "'")
-    .replace(/\s+/g, "'");
+  return input.trim().toLowerCase().replace(/[‘’]/g, "'").replace(/\s+/g, "'");
 }
 
 /** 新加的粤语词的权重。粤语词库的权重按语料词频算，多字词大多在几万以下：手动加的词默认排在同一编码的多数发布词前面，单字的高频读音仍在它前面。 */
@@ -190,48 +187,80 @@ export function collectionImportMessage(
   return message;
 }
 
-/** client-services 的错误码换成可直接展示的话；不认识的码按通用失败处理。与 Android 的 `failureMessage` 相同。 */
-export function collectionFailureMessage(error: unknown): string {
+/** 将 client-services 的错误码用于显示。简体中文文案沿用 Android 的 `failureMessage`。 */
+export function collectionFailureMessage(
+  error: unknown,
+  text: SettingsText = (chinese) => chinese,
+): string {
   const code =
     typeof error === "object" && error !== null && "code" in error
       ? String((error as { code: unknown }).code)
       : "";
   switch (code) {
     case "collections_name_invalid":
-      return "词库名需要 1–32 个字，首尾不能有空格。";
+      return text(
+        "词库名需要 1–32 个字，首尾不能有空格。",
+        "Use 1–32 characters without spaces at the start or end.",
+      );
     case "collections_limit":
-      return "词库数量已达上限。";
+      return text("词库数量已达上限。", "The dictionary limit has been reached.");
     case "collections_not_found":
-      return "这个词库已经不在了，列表已刷新。";
+      return text(
+        "这个词库已经不在了，列表已刷新。",
+        "This dictionary is no longer available. The list has been refreshed.",
+      );
     case "builtin_locked":
-      return "内置词库始终启用，不能停用或改名。";
+      return text(
+        "内置词库始终启用，不能停用或改名。",
+        "Built-in dictionaries stay enabled and keep their original names.",
+      );
     case "unsupported_format":
-      return "暂不支持这种文件格式。";
+      return text("暂不支持这种文件格式。", "This file format is unsupported.");
     case "import_empty":
-      return "文件是空的。";
+      return text("文件是空的。", "The file is empty.");
     case "collections_too_large":
-      return "文件太大，词库存不下。";
+      return text("文件太大，词库存不下。", "The file is too large for the dictionary.");
     case "import_control_characters":
-      return "文件里有无法识别的字符，请确认是文本格式。";
+      return text(
+        "文件里有无法识别的字符，请确认是文本格式。",
+        "The file contains unreadable characters. Check that it is a text file.",
+      );
     case "import_no_usable_rows":
-      return "没有读到可用的词条，请检查文件格式。";
+      return text(
+        "没有读到可用的词条，请检查文件格式。",
+        "No usable entries were found. Check the file format.",
+      );
     case "import_malformed":
-      return "文件不完整或已损坏，请重新下载。";
+      return text(
+        "文件不完整或已损坏，请重新下载。",
+        "The file is incomplete or damaged. Download it again.",
+      );
     case "collections_corrupt":
-      return "词库文件已损坏，为避免丢失没有改动它。";
+      return text(
+        "词库文件已损坏，为避免丢失没有改动它。",
+        "The dictionary file is damaged. The original file was preserved.",
+      );
     case "personal_dictionary_busy":
-      return "键盘正在整理词库，请稍后再试。";
+      return text(
+        "键盘正在整理词库，请稍后再试。",
+        "The keyboard is updating the dictionary. Try again in a moment.",
+      );
     default:
-      return "词库操作失败，请稍后重试。";
+      return text("词库操作失败，请稍后重试。", "The dictionary operation failed. Try again.");
   }
 }
 
 /** 已安装列表里一个词库的副标题：「1,234 条」，社区来的加「 · 社区」，搜狗细胞词库导入的加「 · 搜狗细胞词库 · 仅本机」（它的词不能发布到社区），还有没送出的增删时加「 · n 条待同步」。 */
-export function collectionSubtitle(collection: DictionaryCollection): string {
-  const parts = [`${formatZhNumber(collection.entry_count)} 条`];
-  if (collection.source.type === "community") parts.push("社区");
+export function collectionSubtitle(
+  collection: DictionaryCollection,
+  text: SettingsText = (chinese) => chinese,
+): string {
+  const count = formatZhNumber(collection.entry_count);
+  const pending = formatZhNumber(collection.pending);
+  const parts = [text(`${count} 条`, `Entries: ${count}`)];
+  if (collection.source.type === "community") parts.push(text("社区", "Community"));
   if (collection.source.type === "import" && binaryCollectionFormat(collection.source.format))
-    parts.push("搜狗细胞词库 · 仅本机");
-  if (collection.pending > 0) parts.push(`${formatZhNumber(collection.pending)} 条待同步`);
+    parts.push(text("搜狗细胞词库 · 仅本机", "Sogou .scel · On this device"));
+  if (collection.pending > 0) parts.push(text(`${pending} 条待同步`, `Pending sync: ${pending}`));
   return parts.join(" · ");
 }

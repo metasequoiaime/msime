@@ -6,6 +6,10 @@ import type { CommunityResource, DictionaryClient } from "@msime/ui";
 import { ToastProvider } from "../../../../packages/ui/src/core/toast";
 import { DictionarySettingsPage } from "../../../../packages/ui/src/settings/pages/dictionary-page";
 import {
+  SettingsLanguageContext,
+  type SettingsLanguage,
+} from "../../../../packages/ui/src/settings/settings-language";
+import {
   SettingsFormContext,
   type SettingsFormModel,
 } from "../../../../packages/ui/src/settings/settings-form-context";
@@ -59,7 +63,13 @@ function resource(id: string, name: string): CommunityResource {
   } as unknown as CommunityResource;
 }
 
-function setup({ harmonyPhone = true, scel = false, importBytes = false, strict = false } = {}) {
+function setup({
+  harmonyPhone = true,
+  scel = false,
+  importBytes = false,
+  strict = false,
+  language = "zh-CN" as SettingsLanguage,
+} = {}) {
   const accepted = scel ? [...formats, "scel"] : formats;
   let current = viewOf([work, slang], accepted);
   const respond = (next: DictionaryCollection[]) => {
@@ -158,12 +168,15 @@ function setup({ harmonyPhone = true, scel = false, importBytes = false, strict 
     dictionaryKind: "quick_phrase",
     dictionaryFormat: "standard",
   } as unknown as SettingsFormModel;
+  let currentLanguage = language;
   const tree = (value: SettingsFormModel) => (
-    <SettingsFormContext.Provider value={value}>
-      <ToastProvider>
-        <DictionarySettingsPage />
-      </ToastProvider>
-    </SettingsFormContext.Provider>
+    <SettingsLanguageContext.Provider value={currentLanguage}>
+      <SettingsFormContext.Provider value={value}>
+        <ToastProvider>
+          <DictionarySettingsPage />
+        </ToastProvider>
+      </SettingsFormContext.Provider>
+    </SettingsLanguageContext.Provider>
   );
   const wrapped = (value: SettingsFormModel) =>
     strict ? <StrictMode>{tree(value)}</StrictMode> : tree(value);
@@ -175,6 +188,10 @@ function setup({ harmonyPhone = true, scel = false, importBytes = false, strict 
     view.rerender(wrapped({ ...model, client: { ...model.client, dictionary } }));
   const changeCollections = (dictionaryCollections: DictionaryCollectionsClient) =>
     view.rerender(wrapped({ ...model, client: { ...model.client, dictionaryCollections } }));
+  const changeLanguage = (next: SettingsLanguage) => {
+    currentLanguage = next;
+    view.rerender(wrapped(model));
+  };
   return {
     collections,
     dictionary,
@@ -186,6 +203,7 @@ function setup({ harmonyPhone = true, scel = false, importBytes = false, strict 
     showGallery,
     changeDictionary,
     changeCollections,
+    changeLanguage,
   };
 }
 
@@ -456,6 +474,58 @@ test("新建词库 checks the name, creates the dictionary and opens it", async 
   fireEvent.click(within(dialog).getByRole("button", { name: "创建" }));
   await waitFor(() => expect(collections.create).toHaveBeenCalledWith("游戏"));
   expect(await screen.findByRole("heading", { name: "游戏" })).toBeTruthy();
+});
+
+test("英语命名词库详情保留表单、原编码和操作语义", async () => {
+  const { collections, changeLanguage } = setup({ language: "en" });
+  const installed = await screen.findByRole("region", { name: "Installed dictionaries" });
+  expect(within(installed).getByText("Entries: 3 · Pending sync: 2")).toBeTruthy();
+  fireEvent.click(within(installed).getByText("工作"));
+  const enabled = await screen.findByRole("switch", { name: "Enable this dictionary" });
+  fireEvent.click(enabled);
+  await waitFor(() => expect(collections.setEnabled).toHaveBeenCalledWith("work", true));
+  expect(await screen.findByText("Enabled")).toBeTruthy();
+
+  fireEvent.click(screen.getByRole("button", { name: "Add entry" }));
+  const dialog = screen.getByRole("dialog", { name: "Add entry" });
+  fireEvent.change(within(dialog).getByRole("textbox", { name: "Word" }), {
+    target: { value: "示例词" },
+  });
+  fireEvent.change(within(dialog).getByRole("textbox", { name: "Pinyin" }), {
+    target: { value: "1" },
+  });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Add" }));
+  expect((await within(dialog).findByRole("alert")).textContent).toMatch(/Use letters for Pinyin/);
+  changeLanguage("zh-CN");
+  expect(within(dialog).getByRole("alert").textContent).toMatch(/拼音只能是字母/);
+  expect(within(dialog).getByRole("textbox", { name: "词语" })).toHaveProperty("value", "示例词");
+  changeLanguage("en");
+  fireEvent.change(within(dialog).getByRole("textbox", { name: "Pinyin" }), {
+    target: { value: "shi li ci" },
+  });
+  vi.mocked(collections.addWords).mockRejectedValueOnce({ code: "personal_dictionary_busy" });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Add" }));
+  await screen.findByText("The keyboard is updating the dictionary. Try again in a moment.");
+  await waitFor(() =>
+    expect(within(dialog).getByRole("button", { name: "Add" })).toHaveProperty("disabled", false),
+  );
+  fireEvent.click(within(dialog).getByRole("button", { name: "Add" }));
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Add entry" })).toBeNull());
+  expect(collections.addWords).toHaveBeenCalledTimes(2);
+  expect(collections.addWords).toHaveBeenLastCalledWith("work", [
+    { kind: "pinyin", key: "shi'li'ci", value: "示例词", weight: 10 },
+  ]);
+  expect(await screen.findByText("Entry added")).toBeTruthy();
+
+  const deletion = screen.getByRole("button", { name: "Delete this dictionary" });
+  fireEvent.click(deletion);
+  let confirm = screen.getByRole("alertdialog", { name: "Delete “工作”?" });
+  fireEvent.click(within(confirm).getByRole("button", { name: "Cancel" }));
+  expect(collections.delete).not.toHaveBeenCalled();
+  fireEvent.click(deletion);
+  confirm = screen.getByRole("alertdialog", { name: "Delete “工作”?" });
+  fireEvent.click(within(confirm).getByRole("button", { name: "Delete" }));
+  await waitFor(() => expect(collections.delete).toHaveBeenCalledExactlyOnceWith("work"));
 });
 
 test.each(
