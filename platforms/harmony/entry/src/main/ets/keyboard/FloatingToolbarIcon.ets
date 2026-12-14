@@ -12,23 +12,26 @@ export struct FloatingToolbarIcon {
   @Require @Prop fontSize: number;
   @Require @Prop fontFamily: string;
 
+  private iconPath(): string | null {
+    return FloatingToolbarIconPolicy.path(this.button);
+  }
+
   build() {
-    const path: string | null = FloatingToolbarIconPolicy.path(this.button);
-    if (path !== null) {
+    if (this.iconPath() !== null) {
       KeyboardLineIcon({
-        d: path,
+        d: this.iconPath() ?? '',
         iconSize: this.fontSize,
         stroke: FloatingToolbarIconPolicy.stroke(this.button),
         color: this.color,
         viewWidth: KeyboardIconPaths.VIEW_BOX,
         viewHeight: KeyboardIconPaths.VIEW_BOX
-      });
+      })
     } else {
       Text(this.face)
         .fontSize(this.fontSize)
         .fontColor(this.color)
         .fontFamily(this.fontFamily)
-        .textAlign(TextAlign.Center);
+        .textAlign(TextAlign.Center)
     }
   }
 }

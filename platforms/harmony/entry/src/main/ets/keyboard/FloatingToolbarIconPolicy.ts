@@ -17,6 +17,6 @@ export class FloatingToolbarIconPolicy {
   }
 
   static stroke(button: ToolbarButton): number {
-    return this.path(button) === null ? 0 : KeyboardIconPaths.PANEL_STROKE;
+    return FloatingToolbarIconPolicy.path(button) === null ? 0 : KeyboardIconPaths.PANEL_STROKE;
   }
 }
