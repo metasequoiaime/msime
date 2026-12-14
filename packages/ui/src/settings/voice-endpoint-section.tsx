@@ -1,3 +1,4 @@
+import { useSettingsText } from "./settings-language";
 import { EndpointSettingRow } from "./endpoint-setting-row";
 
 export interface VoiceEndpointSectionProps {
@@ -7,11 +8,16 @@ export interface VoiceEndpointSectionProps {
 
 /** Endpoint override for a remote voice recognition provider. */
 export function VoiceEndpointSection({ value, onChange }: VoiceEndpointSectionProps) {
+  const text = useSettingsText();
+  const label = text("识别接口地址", "Recognition endpoint URL");
   return (
     <EndpointSettingRow
-      title="识别接口地址"
-      description="留空使用当前服务的默认地址"
-      inputLabel="识别接口地址"
+      title={label}
+      description={text(
+        "留空使用当前服务的默认地址",
+        "Leave blank to use the current provider’s default endpoint.",
+      )}
+      inputLabel={label}
       value={value}
       onChange={onChange}
     />
