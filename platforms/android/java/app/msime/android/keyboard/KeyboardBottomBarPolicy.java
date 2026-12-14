@@ -94,4 +94,15 @@ public final class KeyboardBottomBarPolicy {
         return inset
             + BoundsPolicy.nonNegative(gestureBottom - navigation);
     }
+
+    /**
+     * 工具栏这一行隐藏时，打开的面板是否需要把工具栏临时显示出来以提供「返回键盘」入口。
+     * 底栏画着时，剪贴板面板以及启用底栏常用语后的常用语面板都可以直接再点底栏按钮关闭，不需要拉出工具栏。
+     */
+    public static boolean toolbarExitNeeded(boolean anyToolbarPanelOpen, boolean bottomBarShown,
+            boolean clipboardOpen, boolean phraseOpen, boolean phraseShortcut) {
+        if (!anyToolbarPanelOpen) return false;
+        if (!bottomBarShown) return true;
+        return !(clipboardOpen || (phraseOpen && phraseShortcut));
+    }
 }

@@ -3292,10 +3292,11 @@ public final class MSIMEInputService extends InputMethodService {
         return enabled || imeToolbar != null && imeToolbar.isPinned(item);
     }
 
-    /** 工具栏这一行藏着时，打开的面板要不要把它临时显示出来：多数面板（表情等）的返回键就是工具栏上的收起键。剪贴板面板开着、底栏也画着时不用，底栏的剪贴板键再点一次就关上面板。 */
+    /** 工具栏这一行藏着时，打开的面板要不要把它临时显示出来：多数面板（表情等）的返回键就是工具栏上的收起键。底栏画着时，剪贴板以及启用了底栏常用语时的常用语面板可直接再点底栏按钮关闭，不用拉出工具栏。 */
     private boolean toolbarExitNeeded() {
-        if (!anyToolbarPanelOpen()) return false;
-        return !(ViewPolicy.isVisible(clipboardSurface) && imeBottomBar.shown());
+        return KeyboardBottomBarPolicy.toolbarExitNeeded(anyToolbarPanelOpen(), imeBottomBar.shown(),
+            ViewPolicy.isVisible(clipboardSurface), ViewPolicy.isVisible(phraseScroll),
+            localSettings.bool(AndroidLocalSettings.BOTTOM_BAR_PHRASE));
     }
 
     /** `touch_toolbar` 的按钮开关，以及功能面板直接切换的模糊音、单手、隐私三项；缺键时按 Android 的默认值读。 */
