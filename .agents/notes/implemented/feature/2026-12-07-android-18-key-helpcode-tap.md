@@ -8,9 +8,9 @@ Android 十八键已有网格辅助码入口，但用户必须在分词键上滑
 
 ## Decision
 
-Android 宿主在视图报告 `grid_helpcode_available`、当前组码至少已有两个字符且尚未放下辅助码分隔符时，把十八键分词键的单击交给 `GridHelpcodePolicy.tapBeginsHelpcode`，调用已有的 `NativeClient.gridHelpcode(... BEGIN ...)`。引擎的 `Begin` 已经检查方案、辅助码开关、码表、光标和组字状态，因此宿主不复制这些条件。只有一码、空闲或已经进入辅助码时，单击继续走原来的分词或符号动作。上滑路径继续调用同一个 `Begin`。
+Android 宿主在视图报告 `grid_helpcode_available`、当前组码不含分词符至少已有两码且尚未放下辅助码分隔符时，在分词键的既有点击回调 `ImeLetterRows.fourteenKeySeparator` 中先调用 `ImeGridHelpcodeEntry.tryTap`，经 `GridHelpcodePolicy.tapBeginsHelpcode` 判定后调用已有的 `NativeClient.gridHelpcode(... BEGIN ...)`。把单击入口放在按钮点击回调而非触摸监听的 `ACTION_UP` 里，可以复用按钮的按压态释放、滑出取消、计键反馈与无障碍点击；引擎拒绝时也能自然回退到原分词／符号动作。上滑路径继续由 `ImeGridHelpcodeEntry.bind` 处理。引擎的 `Begin` 已经检查方案、辅助码开关、码表、光标和组字状态，因此宿主不复制这些条件。
 
-无障碍说明在辅助码可用时同时说明“输入两码后点按或上滑”，避免用户只能从角标推断入口。
+无障碍说明按十四／十八键区分：十八键在辅助码可用时说明“输入两码后点按或上滑输入辅助码”，十四键保持“上滑输入辅助码”。
 
 ## Alternatives considered
 

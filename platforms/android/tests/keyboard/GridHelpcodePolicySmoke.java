@@ -22,6 +22,7 @@ public final class GridHelpcodePolicySmoke {
         check(GridHelpcodePolicy.tapBeginsHelpcode(true, true, "ni", ""), "十八键输入两码后点按进入辅助码");
         check(!GridHelpcodePolicy.tapBeginsHelpcode(false, true, "ni", ""), "十四键点按仍是分词");
         check(!GridHelpcodePolicy.tapBeginsHelpcode(true, true, "n", ""), "只有一码时点按仍是分词");
+        check(!GridHelpcodePolicy.tapBeginsHelpcode(true, true, "n'", ""), "一码加分词符不算两码");
         check(!GridHelpcodePolicy.tapBeginsHelpcode(true, false, "ni", ""), "辅助码不可用时点按仍是分词");
         check(!GridHelpcodePolicy.tapBeginsHelpcode(true, true, "ni", "|A"), "已经进入辅助码时不重复进入");
 
@@ -38,8 +39,10 @@ public final class GridHelpcodePolicySmoke {
 
         check(GridHelpcodePolicy.cornerHint(true).equals("辅") && GridHelpcodePolicy.cornerHint(false).isEmpty(),
             "只有能用时画角标");
-        check(GridHelpcodePolicy.separatorDescription("分词", true).equals("分词；输入两码后点按或上滑输入辅助码")
-            && GridHelpcodePolicy.separatorDescription("分词", false).equals("分词"), "读屏说明上滑");
+        check(GridHelpcodePolicy.separatorDescription("分词", true, true).equals("分词；输入两码后点按或上滑输入辅助码")
+            && GridHelpcodePolicy.separatorDescription("分词", true, false).equals("分词；上滑输入辅助码")
+            && GridHelpcodePolicy.separatorDescription("分词", true).equals("分词；上滑输入辅助码")
+            && GridHelpcodePolicy.separatorDescription("分词", false, true).equals("分词"), "读屏区分十四键与十八键");
         check(GridHelpcodePolicy.choiceDescription("aE").equals("选择辅助码 aE"), "整串解释不读成拼音");
         check(GridHelpcodePolicy.reading("ni'hao", "|[AS]").equals("ni'hao|[AS]")
             && GridHelpcodePolicy.reading("ni'hao", "").equals("ni'hao")
