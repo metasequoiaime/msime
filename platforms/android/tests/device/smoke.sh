@@ -219,6 +219,30 @@ check_script() {
 }
 # ---- 前置条件：这里失败，后面的检查都跑不起来 ----
 device_alive || stop "Test AVD has not booted"
+# API 37 镜像报告实体键盘，系统关闭「使用实体键盘时显示虚拟键盘」时，
+# 产品按约定只显示工具栏。剪贴板专项需要触屏字母键，在装包及绑定输入法前临时打开键区。
+if (( api_level == 37 )) && [[ "$clipboard_large_history" == true && "$crash_only" == false ]]; then
+  soft_keyboard_setting=show_ime_with_hard_keyboard
+  previous_soft_keyboard=$("$adb" -s "$serial" shell settings get secure "$soft_keyboard_setting" | tr -d '\r') \
+    || stop "reading the touch keyboard setting failed"
+  restore_soft_keyboard() {
+    if [[ "$previous_soft_keyboard" == null ]]; then
+      "$adb" -s "$serial" shell settings delete secure "$soft_keyboard_setting" >/dev/null
+    else
+      "$adb" -s "$serial" shell settings put secure "$soft_keyboard_setting" "$previous_soft_keyboard" >/dev/null
+    fi
+  }
+  case "$previous_soft_keyboard" in
+    1) ;;
+    null|0)
+      trap 'restore_soft_keyboard || echo "Could not restore the touch keyboard setting" >&2' EXIT
+      "$adb" -s "$serial" shell settings put secure "$soft_keyboard_setting" 1 \
+        || stop "showing the touch keyboard failed"
+      ;;
+    *) stop "unexpected touch keyboard setting" ;;
+  esac
+  echo "API 37 touch keyboard enabled for clipboard acceptance (previous setting: $previous_soft_keyboard)"
+fi
 if [[ "$crash_only" == true ]]; then
   MSIME_ANDROID_CRASH_REPORTING=1 bash platforms/android/tests/device/build-editor.sh || stop "building the crash reporting test APK failed"
 elif [[ "$oobe" == true ]]; then

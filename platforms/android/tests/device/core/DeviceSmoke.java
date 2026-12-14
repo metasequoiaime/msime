@@ -245,10 +245,10 @@ public class DeviceSmoke extends Instrumentation {
             await(field("msime-test-plain").and(AccessibilityNodeInfo::isFocused));
             // 安卓 11（API 30）以下到此为止：在 API 28 模拟器上，「更多」面板在屏幕上正常打开、点按也生效，但 UiAutomation 的无障碍树里拿不到面板和它的任何磁贴，后面的繁体输出流程没法在那里驱动。打开应用、准备词库、拼音上屏和删除这条主路径仍在 API 28 上检查。
             if (Build.VERSION.SDK_INT < 30) return;
-            // 繁体输出 is a setting rather than a toolbar key, the way Apple has it: it moved out
-            // of the shortcut bar and into 更多, so this drives it there.
+            // 「繁体输出」在「更多」面板中。按品牌按钮的无障碍描述识别入口，避免节点重建时按文字匹配到旧控件。
+            Predicate<AccessibilityNodeInfo> more = described("更多").and(AccessibilityNodeInfo::isClickable);
             stage = "simplified output baseline: more key";
-            tap(key("更多"));
+            tap(more);
             stage = "simplified output baseline: tool panel";
             await(toolPanel());
             stage = "simplified output baseline: traditional tool";
@@ -271,7 +271,7 @@ public class DeviceSmoke extends Instrumentation {
             stage = "traditional commit result";
             await(field("msime-test-plain").and(node -> equalsText("你輸入法", node.getText())));
             stage = "restore simplified output";
-            tap(key("更多"));
+            tap(more);
             await(toolPanel());
             tap(tool("繁体输出"));
             await(toolWithState("繁体输出", "已关闭"));
