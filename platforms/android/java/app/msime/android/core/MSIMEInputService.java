@@ -11467,7 +11467,8 @@ public final class MSIMEInputService extends InputMethodService {
         skinButton.setContentDescription("切换键盘皮肤");
         localInputShortcutButton = shortcutButton(controls, "本地输入",
             KeyboardShortcutIconPolicy.Icon.LOCAL_INPUT, () -> {
-                boolean open = localInputToolsOpen;
+                if (!supportsLocalTools()) return;
+                boolean open = ViewPolicy.isVisible(moreToolsScroll) && localInputToolsOpen;
                 closeToolbarPanels();
                 if (!open) {
                     imePanels.showFeedbackMenu();
@@ -13144,7 +13145,8 @@ public final class MSIMEInputService extends InputMethodService {
             ViewPolicy.setVisible(localInputShortcutButton,
                 toolbarItemVisible(toolbarLocalInput, ToolbarOrderPolicy.Item.LOCAL_INPUT));
             ViewPolicy.setEnabled(localInputShortcutButton, supportsLocalTools());
-            ViewPolicy.setSelected(localInputShortcutButton, localInputToolsOpen);
+            ViewPolicy.setSelected(localInputShortcutButton,
+                ViewPolicy.isVisible(moreToolsScroll) && localInputToolsOpen);
         }
         if (textEditShortcutButton != null) {
             ViewPolicy.setVisible(textEditShortcutButton,

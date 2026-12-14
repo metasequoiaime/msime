@@ -52,8 +52,8 @@ public final class KeyboardShortcutIconPolicy {
     /** 这个图标是否按设计的 Material 实心图标（24 dp）绘制；为假的沿用旧的描边画法。 */
     public static boolean materialGlyph(Icon icon) {
         return switch (icon) {
-            case EMOJI, PHRASE, CLIPBOARD, SKIN, SCHEME, FLOATING, TEXT_EDIT, DISMISS -> true;
-            case SETTINGS, REPLY, VOICE, GLOBE, BOOKMARK, LOCAL_INPUT, UNDO, REDO, SYMBOL, RANDOM_DIGITS -> false;
+            case EMOJI, PHRASE, CLIPBOARD, SKIN, SCHEME, FLOATING, TEXT_EDIT, LOCAL_INPUT, DISMISS -> true;
+            case SETTINGS, REPLY, VOICE, GLOBE, BOOKMARK, UNDO, REDO, SYMBOL, RANDOM_DIGITS -> false;
         };
     }
 }

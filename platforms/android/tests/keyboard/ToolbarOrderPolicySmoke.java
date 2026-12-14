@@ -21,6 +21,7 @@ public final class ToolbarOrderPolicySmoke {
         check(defaults.get(defaults.size() - 2) == ToolbarOrderPolicy.Item.LOCAL_INPUT, "本地输入入口补在工具栏末尾");
         check(defaults.get(defaults.size() - 1) == ToolbarOrderPolicy.Item.DISMISS, "收起键盘补在工具栏末尾");
         check(!AndroidLocalSettings.defaults().bool(AndroidLocalSettings.TOOLBAR_RANDOM_DIGITS), "随机数字入口默认关闭");
+        check(!AndroidLocalSettings.defaults().bool(AndroidLocalSettings.TOOLBAR_LOCAL_INPUT), "本地输入入口默认关闭");
         check(ToolbarOrderPolicy.Item.VOICE.id.equals("voice") && ToolbarOrderPolicy.Item.VOICE.label.equals("语音")
             && ToolbarOrderPolicy.Item.VOICE.preferenceKey.equals("touch_voice_shortcut"), "voice identity and switch");
         String legacy = "redo,undo,text_edit,floating,scheme,skin,clipboard,phrase,emoji";
