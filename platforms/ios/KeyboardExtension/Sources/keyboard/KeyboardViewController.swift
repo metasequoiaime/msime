@@ -4682,6 +4682,13 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
       refreshEnglishSuggestions()
       return
     }
+    // 123 层和 #+= 层上的中文引号、括号键是字面插入的，选中文字时同样包住选区；
+    // ASCII 键（如字母角标 " (、#+= 层 [ {）只在中文标点生效、不在本地模式、非韩/越/藏方案且未设保留英文时按中文/日文映射包住。
+    let allowAscii = SelectionWrapPolicy.allowsAsciiKey(
+      text, localMode: isInLocalMode, asciiPunctuationScheme: inputScheme.writesAsciiPunctuation,
+      chinesePunctuation: symbolLayerEngineWritesChinesePunctuation,
+      japanese: inputScheme.isJapanese, preserveEnglish: currentPreserveEnglishPunctuation)
+    if wrapSelectionInPair(text, japanese: inputScheme.isJapanese, allowAsciiKeys: allowAscii) { return }
     render(session.finishComposition())
     insertDirectText(text)
   }
@@ -6148,6 +6155,12 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
          let punctuation = Self.lockedEnglishPunctuationInput(
            for: symbol, enumerationCommaBackslash: currentEnumerationCommaBackslash,
            enumerationCommaSlash: currentEnumerationCommaSlash) {
+        // 锁定的中文标点同样包住选区：这时标点键出的是中文标点，与中文模式下的那一下没有区别；保留英文的键仍按原路写出 ASCII。
+        if !currentPreserveEnglishPunctuation.contains(punctuation),
+           wrapSelectionInPair(punctuation) {
+          refreshEnglishSuggestions()
+          return
+        }
         let preceding = KeyboardPunctuationContext.precedingScalar(textDocumentProxy.documentContextBeforeInput)
         let snapshot = session.handlePunctuationWithContext(punctuation, preceding: preceding)
         if snapshot.isHandled {
@@ -6163,13 +6176,15 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
 
     // Zhuyin spells with the digit row and with , . / ; -, so the symbol panel cannot hand its keys to the Engine: they would type ㄅ or ㄝ or pick a list row. The panel commits the conversion and types the mark itself, as the key draws it: the Chinese face for an ASCII mark that has one while Chinese punctuation is on, the ASCII mark otherwise.
     if typesZhuyin {
-      render(session.finishComposition())
-      insertDirectText(Self.zhuyinSymbolText(
+      let text = Self.zhuyinSymbolText(
         symbol, chinesePunctuation: zhuyinWritesChinesePunctuation,
         cornerQuotes: currentCornerQuotes, hollowBrackets: currentHollowBrackets,
         enumerationCommaBackslash: currentEnumerationCommaBackslash,
         enumerationCommaSlash: currentEnumerationCommaSlash,
-        preserveEnglish: currentPreserveEnglishPunctuation))
+        preserveEnglish: currentPreserveEnglishPunctuation)
+      if wrapSelectionInPair(text, allowAsciiKeys: false) { return }
+      render(session.finishComposition())
+      insertDirectText(text)
       return
     }
 
@@ -6241,6 +6256,12 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
       insertDirectText(symbol)
       return
     }
+    // 选中文字后按成对标点键：用这一对把选中的文字包住。只在当前路由真的写出中文/日文标点时包住（不在本地模式、非韩/越/藏 ASCII 方案、中文标点开启，且中文模式下该键未设为保留英文）。
+    if SelectionWrapPolicy.allowsAsciiKey(
+         punctuation, localMode: isInLocalMode, asciiPunctuationScheme: inputScheme.writesAsciiPunctuation,
+         chinesePunctuation: symbolLayerEngineWritesChinesePunctuation,
+         japanese: inputScheme.isJapanese, preserveEnglish: currentPreserveEnglishPunctuation),
+       wrapSelectionInPair(punctuation, japanese: inputScheme.isJapanese) { return }
     let editor = smartPunctuationEditor
     // Pressing the same mark again right after it landed as ASCII means the user wanted the
     // Chinese one after all. The shared layer decides; it declines unless the document still
@@ -6298,6 +6319,30 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     textDocumentProxy.adjustTextPosition(byCharacterOffset: -1)
     noteOwnEdit()
     pairedPunctuation.push(closing: completion.closing, editor: editor)
+  }
+
+  /// 选中文字后输入成对标点：用这一对把选中的文字包住，返回 true 表示已经上屏、调用方不要再写这个标点。
+  ///
+  /// 整段 `前半个 + 选区 + 后半个` 一次写进文档：编辑器把这次插入当作替换选区，光标落在后半个之后，撤销也只需一步。
+  /// 组字中不做——按标点键是结束组字，这时读到的选区不可靠；选区为空时也不做，那是普通的一个标点。
+  /// 不经过 Engine：引擎一次只写一个标点，也不认识「包住选区」这件事；前后两半都写完了，引号交替相当于原地两次、
+  /// 书名号嵌套也回到原处，不需要替引擎补一次，下一个键仍按原来那一下该出的字出。
+  /// 引号与括号各由一个开关管（`SelectionWrapPolicy`），关着的那一类在这里就以 false 返回、按原来的路上屏。
+  /// 不是 private：键盘行为测试直接驱动它。
+  @discardableResult
+  func wrapSelectionInPair(_ input: String, japanese: Bool = false, allowAsciiKeys: Bool = true) -> Bool {
+    guard !hasComposition,
+          let selection = textDocumentProxy.selectedText, !selection.isEmpty,
+          let wrapped = SelectionWrapPolicy.wrapped(selection, input: input,
+                                                    cornerQuotes: currentCornerQuotes,
+                                                    hollowBrackets: currentHollowBrackets,
+                                                    japanese: japanese,
+                                                    allowAsciiKeys: allowAsciiKeys,
+                                                    preferences: session.sharedPreferences)
+    else { return false }
+    clearSmartPunctuationArming()
+    insertOwnText(wrapped, countsAsTyping: false)
+    return true
   }
 
   /// Milliseconds on the host's own clock, for the two-second repeat window.
@@ -12083,11 +12128,14 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
       $0.isEmpty ? nil : KeyboardSymbolPanelView.Catalog.engine(resources: $0, plugins: plugins)
     }
     let panel = KeyboardSymbolPanelView(catalog: catalog, recents: KeyboardSymbolRecents.stored, onInsert: { [weak self] symbol in
-      self?.countKeyPress(TypingKeyID.character(symbol))
-      self?.playInputClick()
-      self?.insertOwnText(symbol, source: .local)
+      guard let self else { return }
+      self.countKeyPress(TypingKeyID.character(symbol))
+      self.playInputClick()
+      // 面板上的中文引号、括号是字面插入的；选中文字时用这一对把选中的文字包住，仍然记进最近使用、照常回到字母键盘。
+      // 只认字面中文前标点（allowAsciiKeys: false），免得在「英文」分页或英文模式下点 ASCII 引号/括号被包成中文标点。
+      if !self.wrapSelectionInPair(symbol, allowAsciiKeys: false) { self.insertOwnText(symbol, source: .local) }
       KeyboardSymbolRecents.record(symbol)
-      self?.returnToLettersAfterSymbol(face: symbol)
+      self.returnToLettersAfterSymbol(face: symbol)
     }, onDelete: { [weak self] in
       self?.countKeyPress(TypingKeyID.backspace)
       self?.deleteOwnBackward()
