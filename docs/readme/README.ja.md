@@ -179,7 +179,7 @@ macOS ネイティブの IMK bundle のビルド、隔離された状態ディ�
 
 Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
 
-Windows の正式版は現在 [msime-windows](https://github.com/metasequoiaime/msime-windows) でビルド、署名、リリースされており、署名にはそちらの [Code signing policy](https://github.com/metasequoiaime/msime-windows/blob/develop/docs/code-signing-policy.md) が適用されます。本リポジトリの Windows インストーラーは `release-windows.yml` でビルドされますが、SignPath による署名はまだ有効になっていません（SignPath Foundation が本リポジトリを同じプロジェクトに追加するのを待っている状態です）。有効になるまでは未署名のインストーラーを公開します。有効化後の署名の範囲、役割、手順は本リポジトリの [Code signing policy](../code-signing-policy.md) を参照してください。その他のプラットフォームはそれぞれのプラットフォームの仕組みで署名し、SignPath は経由しません。プライバシーに関する説明は [PRIVACY.md](../../PRIVACY.md) を参照してください。
+公式の[ダウンロードページ](https://msime.app/download/)には、[msime-windows](https://github.com/metasequoiaime/msime-windows) の Windows 10/11 正式版と、このリポジトリで開発している Rust プレビュー版が掲載されています。両方を同じ PC にインストールでき、設定とデータの保存先はそれぞれ独立しています。正式版には [msime-windows の署名ポリシー](https://github.com/metasequoiaime/msime-windows/blob/develop/docs/code-signing-policy.md) が適用されます。プレビュー版は `release-windows.yml` でビルドされます。[Windows 0.7.0](https://github.com/metasequoiaime/msime/releases/tag/windows-v0.7.0) のインストーラーは、SimplySign を使って Certum の証明書で署名されています。このリポジトリの[署名ポリシー](../code-signing-policy.md)と[プライバシーポリシー](../../PRIVACY.md)も参照してください。
 
 ## ライセンス
 

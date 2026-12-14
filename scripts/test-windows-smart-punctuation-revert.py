@@ -19,10 +19,14 @@ HARNESS = r'''
 #include <optional>
 #include <string>
 #include <unordered_set>
+#define MSIME_EDITION_FULL 1
 #include "PairedPunctuationHostPolicy.h"
+#include "PunctuationModePolicy.h"
 #include "CandidatePunctuationKeyPolicy.h"
 #include "CharacterWidthText.h"
 #include "HostPunctuationResult.h"
+#include "InputSchemeTraits.h"
+#include "SmartPunctuationForwardedKey.h"
 
 #define _In_
 using WCHAR = wchar_t;
@@ -39,6 +43,13 @@ constexpr HRESULT S_OK = 0, E_FAIL = -2, E_INVALIDARG = -3;
 constexpr int CP_UTF8 = 0, MB_ERR_INVALID_CHARS = 0, ERROR_BROKEN_PIPE = 109, TF_DEFAULT_SELECTION = 0;
 constexpr int TF_ANCHOR_START = 0, TF_ANCHOR_END = 1;
 constexpr UINT VK_DECIMAL = 0x6E, VK_OEM_PERIOD = 0xBE, VK_OEM_1 = 0xBA, VK_OEM_COMMA = 0xBC;
+enum : UINT {
+    VK_SHIFT = 0x10, VK_CONTROL, VK_MENU, VK_CAPITAL = 0x14, VK_LSHIFT = 0xa0, VK_RSHIFT, VK_LCONTROL,
+    VK_RCONTROL, VK_LMENU, VK_RMENU, VK_BACK = 8, VK_TAB, VK_RETURN = 13, VK_ESCAPE = 27,
+    VK_PRIOR = 33, VK_NEXT, VK_END, VK_HOME, VK_LEFT, VK_UP, VK_RIGHT, VK_DOWN, VK_INSERT = 45,
+    VK_DELETE, VK_LWIN = 91, VK_RWIN,
+};
+int GetAsyncKeyState(UINT) { return 0; }
 constexpr uint64_t FANY_IME_NO_REQUEST_ID = 0;
 bool SUCCEEDED(HRESULT hr) { return hr >= 0; }
 bool FAILED(HRESULT hr) { return hr < 0; }
@@ -52,12 +63,21 @@ WCHAR GetPairedPunctuationClosing(const std::wstring &) { return 0; }
 struct PerfTimer { double ElapsedMs() const { return 0; } };
 
 namespace Global {
+WCHAR LayoutCharacterOfForwardedKey(UINT code) { return code == L'A' ? L'a' : 0; }
 bool fullwidth = false;
 constexpr int MetasequoiaIMEGuidCompartmentDoubleSingleByte = 0;
 std::atomic<bool> SmartPunctuationEnabled{true};
 std::atomic<bool> SmartPunctuationDirectDigitEnabled{true};
 std::atomic<bool> SmartPunctuationDirectLetterEnabled{true};
 std::atomic<bool> PairedPunctuationEnabled{false};
+std::atomic<bool> CapsLockAsciiPunctuationEnabled{false};
+std::atomic<bool> CapsLockEnabled{false};
+std::atomic<int> PunctuationLockMode{PunctuationLock::Follow};
+std::atomic<int> InputModeScheme{msime::windows::scheme::Quanpin};
+struct DedicatedEnglishStub {
+    bool on = false;
+    bool active(unsigned long long) const { return on; }
+} DedicatedEnglish;
 std::wstring current_process_name = L"qq.exe";
 const std::unordered_set<WCHAR> CommitWithHighlightedCandPunc = {L',', L'.', L';'};
 WCHAR FullWidthCharTable[0x5f];
@@ -145,6 +165,8 @@ public:
         case L'.': return L"。";
         case L':': return L"：";
         case L';': return L"；";
+        case L'_': return L"——";
+        case L'"': return L"“";
         case L'!': return L"!";
         default: return nullptr;
         }
@@ -246,6 +268,7 @@ public:
     void _ClearSmartPunctuationSpace();
     void _ClearSmartPunctuationRevert();
     void _InvalidateSmartPunctuationShadow();
+    void _UpdateSmartPunctuationShadow(UINT code, WCHAR wch, bool isEaten);
     void _NoteSmartPunctuationDocumentText(WCHAR wch);
 };
 
@@ -296,6 +319,34 @@ void expectSameAsNormal(const std::wstring &document, bool readable, bool shadow
 
 int main() {
     for (int i = 0; i < 0x5f; ++i) Global::FullWidthCharTable[i] = static_cast<WCHAR>(i == 0 ? 0x3000 : 0xFF00 + i);
+
+    // #12292：带屏障时英文直通也可能给出字符。字母后已经插入标点，切中文再按冒号应读到最新前文。
+    for (bool readable : {false, true}) {
+        for (WCHAR forwarded : {L',', L'.', L':'}) {
+            CMetasequoiaIME ime;
+            ime.readable = readable;
+            ime._UpdateSmartPunctuationShadow(L'A', 0, false);
+            ime.document = L"a";
+            const UINT code = forwarded == L',' ? VK_OEM_COMMA : forwarded == L'.' ? VK_OEM_PERIOD : VK_OEM_1;
+            ime._UpdateSmartPunctuationShadow(code, forwarded, false);
+            ime.document += forwarded;
+            ime._UpdateSmartPunctuationShadow(VK_SHIFT, 0, false);
+            ime._UpdateSmartPunctuationShadow(VK_OEM_1, L':', true);
+            normalPunctuation(ime, VK_OEM_1, L':');
+            check(ime.document == std::wstring(L"a") + forwarded + L"：", "转发标点后不能沿用更早的字母前文");
+        }
+    }
+    for (bool direct : {false, true}) {
+        CMetasequoiaIME ime;
+        Global::SmartPunctuationDirectLetterEnabled = direct;
+        ime._UpdateSmartPunctuationShadow(L'A', 0, false);
+        ime.document = L"a";
+        ime._UpdateSmartPunctuationShadow(VK_SHIFT, 0, false);
+        ime._UpdateSmartPunctuationShadow(VK_OEM_1, L':', true);
+        normalPunctuation(ime, VK_OEM_1, L':');
+        check(ime.document == (direct ? L"a:" : L"a："), "紧跟字母时按字母直出开关决议");
+    }
+    Global::SmartPunctuationDirectLetterEnabled = true;
 
     // 1. 问题本身：「1.」之后再按 `.`，前文是 `.` 不是数字，正常决议出「。」。修复前这里写进的是 `.`，得到「1..」。
     {
@@ -392,6 +443,50 @@ int main() {
         Global::SmartPunctuationEnabled.store(smartPunctuation);
     }
 
+    // 大写锁定时使用英文标点（#11789）：空闲态经预取和直接处理都输出 ASCII（全角下输出全角），
+    // 不受中文标点表和成对补全影响；开关关、大写锁定关、固定中文标点或组字中保持原行为。
+    {
+        CMetasequoiaIME ime;
+        Global::CapsLockAsciiPunctuationEnabled.store(true);
+        Global::CapsLockEnabled.store(true);
+        Global::PunctuationLockMode.store(Global::PunctuationLock::Follow);
+        Global::InputModeScheme.store(msime::windows::scheme::Quanpin);
+        Global::fullwidth = false;
+        check(ime._PrefetchPunctuationCommitText(0, L'_') == L"_", "大写锁定开启：预取下划线为 ASCII");
+        check(ime._PrefetchPunctuationCommitText(VK_OEM_PERIOD, L'.') == L".", "大写锁定开启：预取句点为 ASCII");
+        check(ime._HandleCompositionPunctuation(0, nullptr, 0, L'_', FANY_IME_NO_REQUEST_ID, L"") == S_OK,
+              "大写锁定开启：直接处理下划线成功");
+        check(ime.document == L"_", "大写锁定开启：直接处理下划线输出 ASCII 而非破折号");
+        ime.document.clear();
+        check(ime._HandleCompositionPunctuation(0, nullptr, VK_OEM_COMMA, L',', FANY_IME_NO_REQUEST_ID, L"") == S_OK,
+              "大写锁定开启：直接处理逗号成功");
+        check(ime.document == L",", "大写锁定开启：直接处理逗号输出 ASCII 而非中文逗号");
+        // 全角模式下按全角展开。
+        Global::fullwidth = true;
+        check(ime._PrefetchPunctuationCommitText(0, L'_') == L"＿", "大写锁定+全角：预取下划线转全角");
+        ime.document.clear();
+        check(ime._HandleCompositionPunctuation(0, nullptr, VK_OEM_PERIOD, L'.', FANY_IME_NO_REQUEST_ID, L"") == S_OK,
+              "大写锁定+全角：直接处理句点成功");
+        check(ime.document == L"．", "大写锁定+全角：直接处理句点输出全角点");
+        Global::fullwidth = false;
+        // 固定中文标点时，大写锁定仍输出中文标点。
+        Global::PunctuationLockMode.store(Global::PunctuationLock::AlwaysChinese);
+        ime.document.clear();
+        check(ime._PrefetchPunctuationCommitText(0, L'_') == L"——", "固定中文标点：大写锁定下仍输出中文破折号");
+        check(ime._HandleCompositionPunctuation(0, nullptr, 0, L'_', FANY_IME_NO_REQUEST_ID, L"") == S_OK,
+              "固定中文标点：直接处理下划线成功");
+        check(ime.document == L"——", "固定中文标点：直接处理仍输出中文破折号");
+        Global::PunctuationLockMode.store(Global::PunctuationLock::Follow);
+        // 开关关闭时保持默认行为（中文标点）。
+        Global::CapsLockAsciiPunctuationEnabled.store(false);
+        ime.document.clear();
+        check(ime._PrefetchPunctuationCommitText(0, L'_') == L"——", "开关关闭：大写锁定下保持中文破折号");
+        check(ime._HandleCompositionPunctuation(0, nullptr, 0, L'_', FANY_IME_NO_REQUEST_ID, L"") == S_OK,
+              "开关关闭：直接处理下划线成功");
+        check(ime.document == L"——", "开关关闭：直接处理保持中文破折号");
+        Global::CapsLockEnabled.store(false);
+    }
+
     std::printf("smart punctuation revert expiry: %d checks, %d failures\n", checks, failures);
     return failures ? 1 : 0;
 }
@@ -420,8 +515,6 @@ def harness_source() -> str:
                    '\nWCHAR CMetasequoiaIME::_GetPairedPunctuationClosingFor(')
     body += method(composition, 'void CMetasequoiaIME::_ResetSmartPunctuationHistory()', '\n}\n') + '\n}\n'
     body += method(composition, 'void CMetasequoiaIME::_InvalidateSmartPunctuationShadow()',
-                   '\nvoid CMetasequoiaIME::_UpdateSmartPunctuationShadow(')
-    body += method(composition, 'void CMetasequoiaIME::_NoteSmartPunctuationDocumentText(',
                    '\nvoid CMetasequoiaIME::_NoteKeyForSmartPunctuation(')
     body += method(composition, 'std::wstring CMetasequoiaIME::_ResolveSmartPunctuation(', separator)
     body += method(engine, 'BOOL CCompositionProcessorEngine::IsSmartAsciiPunctuationKey(',

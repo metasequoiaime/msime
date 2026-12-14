@@ -61,3 +61,56 @@ fn xiaohe_helpcode_demotes_the_previous_first_only_when_enabled() {
         }
     }
 }
+
+#[test]
+fn mid_sentence_helpcode_can_demote_a_lone_whole_phrase() {
+    let fixture = Fixture::new(
+        "CREATE TABLE tbl_1_n(key TEXT,jp TEXT,value TEXT,weight INTEGER);
+         INSERT INTO tbl_1_n VALUES('ni','n','你',200),('ni','n','拟',10000);
+         CREATE TABLE tbl_1_h(key TEXT,jp TEXT,value TEXT,weight INTEGER);
+         INSERT INTO tbl_1_h VALUES('he','h','合',1000),('he','h','何',500),('he','h','和',2000);
+         CREATE TABLE tbl_2_n(key TEXT,jp TEXT,value TEXT,weight INTEGER);
+         INSERT INTO tbl_2_n VALUES('ni''he','nh','你合',100000);",
+    );
+    std::fs::write(
+        fixture.path().join("helpcodes/helpcode.txt"),
+        "合=rk\n何=rk\n和=hk\n",
+    )
+    .unwrap();
+
+    for (demote, lattice, expected) in [
+        (false, true, "你合"),
+        (true, false, "你合"),
+        (true, true, "你何"),
+    ] {
+        let mut session = fixture.session_with(|options| {
+            options.scheme = SchemeType::Shuangpin;
+            options.shuangpin_profile = ShuangpinProfileKind::Xiaohe;
+            options.shuangpin_helpcode_modes.mid_sentence = true;
+            options.shuangpin_helpcode_modes.mid_sentence_uppercase = true;
+            options.helpcode_demote_first = demote;
+            options.sentence_association.word_lattice = lattice;
+        });
+        type_text(&mut session, "nihe");
+        assert_eq!(words(&session)[0], "你合");
+
+        for _ in 0..2 {
+            assert!(session.character(b'R', true).handled);
+            assert!(session.character(b'K', true).handled);
+            let rows = words(&session);
+            assert_eq!(
+                rows[0], expected,
+                "demote={demote}, lattice={lattice}, rows={rows:?}"
+            );
+            assert!(rows.iter().any(|word| word == "你合"));
+            assert!(!rows.iter().any(|word| word == "你和"));
+            session.command(Command::Backspace);
+            session.command(Command::Backspace);
+            assert_eq!(words(&session)[0], "你合");
+        }
+
+        assert!(session.character(b'R', true).handled);
+        assert!(session.character(b'K', true).handled);
+        assert_eq!(session.select(0).commit.as_deref(), Some(expected));
+    }
+}
