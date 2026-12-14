@@ -263,9 +263,17 @@ public class KeyboardOptionsPage extends ReloadingDetailPage {
                 settings.bool(AndroidLocalSettings.HARDWARE_CARET_CANDIDATES),
                 checked -> saveLocalSetting(AndroidLocalSettings.HARDWARE_CARET_CANDIDATES, checked)).help("接实体键盘打字时，候选栏显示在输入光标旁，靠近屏幕底部时显示在光标上方；不打字时不显示工具栏。应用不提供光标位置时仍停在屏幕底部");
         }
-        layout.toggle("键盘底栏", null,
-            settings.bool(AndroidLocalSettings.BOTTOM_BAR),
-            checked -> saveLocalSetting(AndroidLocalSettings.BOTTOM_BAR, checked)).help("仅在全面屏手势导航下生效：键盘下方加一条栏，左边切换输入法、右边剪贴板，中间左右滑动移动光标，同时把按键抬离屏幕底边");
+        boolean bottomBar = settings.bool(AndroidLocalSettings.BOTTOM_BAR);
+        GroupCard.Row[] phraseRow = new GroupCard.Row[1];
+        layout.toggle("键盘底栏", null, bottomBar, checked -> {
+            saveLocalSetting(AndroidLocalSettings.BOTTOM_BAR, checked);
+            phraseRow[0].setEnabled(checked);
+        }).help("默认在系统没有输入法按钮的手势导航下显示。左侧切换输入法，右侧打开剪贴板，中间左右滑动移动光标");
+        phraseRow[0] = layout.toggle("底栏常用语和剪贴板", null,
+            settings.bool(AndroidLocalSettings.BOTTOM_BAR_PHRASE),
+            checked -> saveLocalSetting(AndroidLocalSettings.BOTTOM_BAR_PHRASE, checked))
+            .help("左下角点按打开常用语，长按切换输入法。右下角打开剪贴板。有系统输入法按钮或使用三键导航时也显示，手机横屏、浮动和收起键区时隐藏");
+        phraseRow[0].setEnabled(bottomBar);
         // #10447：只有一个「目标总距离」滑块，底栏画着时它的 40 dp 计在里面；沿用 bottom_padding 和 bottom_padding_height 两个旧字段，拖到 0 只关开关、保留原高度。
         // 浮动键盘时运行时不垫高（extraPaddingDp），滑块置灰；手机横屏和外接键盘收起键区是键盘当时的状态，设置页判断不了，写进说明。
         bottomHeight[0] = layout.slider("键盘底部高度", null,
@@ -468,7 +476,7 @@ public class KeyboardOptionsPage extends ReloadingDetailPage {
             () -> SettingsNavigator.open(requireContext(), PageId.CLIPBOARD_CATEGORIES, null)).help("自定义分类名称，在键盘中手动移动记录");
         int historyLimit = ClipboardHistoryPolicy.limit(preferences);
         clipboard.nav("历史记录上限", null,
-            historyLimit + " 条", () -> pickClipboardLimit(historyLimit)).help("达到上限后，最旧的未固定记录会被新记录替换");
+            historyLimit + " 条", () -> pickClipboardLimit(historyLimit)).help("可选 50 至 1000 条，满时替换最旧的未固定记录。单条超过 10000 个字符（按字素簇计）或 100000 个 UTF-8 字节时不保存");
 
     }
 

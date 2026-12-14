@@ -255,6 +255,7 @@ public final class AndroidLocalSettingsSmoke {
         check(!fresh.bool(AndroidLocalSettings.HARDWARE_CARET_CANDIDATES), "caret candidates off by default");
         // 键盘底栏：默认开，只在本机。
         check(fresh.bool(AndroidLocalSettings.BOTTOM_BAR), "bottom bar on by default");
+        check(!fresh.bool(AndroidLocalSettings.BOTTOM_BAR_PHRASE), "底栏默认仍为切换输入法");
         // 底部留白（#6392）：默认关，老用户的键盘高度不变；只在本机。
         check(!fresh.bool(AndroidLocalSettings.BOTTOM_PADDING), "bottom padding off by default");
         check(fresh.integer(AndroidLocalSettings.BOTTOM_PADDING_HEIGHT) == 40,
@@ -306,7 +307,8 @@ public final class AndroidLocalSettingsSmoke {
                 AndroidLocalSettings.FLOATING_KEYBOARD_AUTO_LANDSCAPE,
                 AndroidLocalSettings.FLOATING_KEYBOARD_X, AndroidLocalSettings.FLOATING_KEYBOARD_Y,
                 AndroidLocalSettings.HARDWARE_CARET_CANDIDATES, AndroidLocalSettings.SPLIT_KEYBOARD_PHONE_LANDSCAPE,
-                AndroidLocalSettings.TOOLBAR_FLOATING, AndroidLocalSettings.TOOLBAR_TEXT_EDIT, AndroidLocalSettings.BOTTOM_BAR, AndroidLocalSettings.BOTTOM_PADDING,
+                AndroidLocalSettings.TOOLBAR_FLOATING, AndroidLocalSettings.TOOLBAR_TEXT_EDIT, AndroidLocalSettings.BOTTOM_BAR,
+                AndroidLocalSettings.BOTTOM_BAR_PHRASE, AndroidLocalSettings.BOTTOM_PADDING,
                 AndroidLocalSettings.BOTTOM_PADDING_HEIGHT, AndroidLocalSettings.KEYBOARD_WIDTH_PERCENT,
                 AndroidLocalSettings.KEYBOARD_POSITION_X, AndroidLocalSettings.DEVELOPER_DEBUG_OVERLAY,
                 AndroidLocalSettings.DEVELOPER_LOGGING_ENABLED,

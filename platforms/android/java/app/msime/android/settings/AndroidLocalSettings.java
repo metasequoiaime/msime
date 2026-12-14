@@ -160,6 +160,8 @@ public final class AndroidLocalSettings {
     public static final String TOOLBAR_DISMISS = "platform.android.toolbar_dismiss";
     /** 手势导航下垫在键区下面的底栏（{@link KeyboardBottomBarPolicy}），默认开。是否出现还取决于导航栏的高度，换一台设备时意义不同，同步字段表里也没有这个键，只在本机。 */
     public static final String BOTTOM_BAR = "platform.android.bottom_bar";
+    /** 左下角点按常用语、长按切换输入法，右下角仍为剪贴板。只保存在本机。 */
+    public static final String BOTTOM_BAR_PHRASE = "platform.android.bottom_bar_phrase";
     /** 键区下面垫一段不可点的空白（{@link KeyboardBottomBarPolicy#paddingShown}），把回车等底行键抬离屏幕底边（#6392），默认关。和键盘底栏一样与设备的导航方式有关，同步字段表里也没有这个键，只在本机。 */
     public static final String BOTTOM_PADDING = "platform.android.bottom_padding";
     /** 底部留白目标高度（dp），独立于按键高度，只在本机保存。 */
@@ -339,6 +341,7 @@ public final class AndroidLocalSettings {
         text(SYMBOL_CATEGORY_ORDER, SymbolCategoryOrderPolicy.format(SymbolCategoryOrderPolicy.DEFAULT_ORDER), false,
             SymbolCategoryOrderPolicy::normalize);
         bool(BOTTOM_BAR, true, false);
+        bool(BOTTOM_BAR_PHRASE, false, false);
         bool(BOTTOM_PADDING, false, false);
         integer(BOTTOM_PADDING_HEIGHT, KeyboardBottomBarPolicy.DEFAULT_PADDING_DP, false,
             KeyboardBottomBarPolicy.MIN_PADDING_DP, KeyboardBottomBarPolicy.MAX_PADDING_DP, 1);
