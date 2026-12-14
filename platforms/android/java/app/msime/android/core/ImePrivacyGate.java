@@ -96,7 +96,16 @@ final class ImePrivacyGate {
     /** 当前是否把系统剪贴板存进剪贴板历史。 */
     boolean capturesClipboard() {
         return capturesClipboard(s.clipboardHistoryEnabled, s.clipboardHistory != null)
-            && allows(Record.CLIPBOARD_HISTORY);
+            && clipboardSilence() == ClipboardHistoryPolicy.Silence.NONE;
+    }
+
+    /**
+     * 剪贴板历史此刻为什么收不到新内容；{@link #capturesClipboard()} 与面板上那句说明用同一个判断，两处不会给出不同答案。
+     *
+     * <p>「是否记录」原来只回一个布尔值，于是面板在无痕输入开着时照样写「复制的文字会自动出现在这里」，用户看到的是一个永远空着的列表。
+     */
+    ClipboardHistoryPolicy.Silence clipboardSilence() {
+        return ClipboardHistoryPolicy.silence(s.incognitoEnabled, s.editorInputType, imeOptions());
     }
 
     /** 是否允许把条目推到云剪贴板（云剪贴板自身的可用性由调用方另行判断）。 */

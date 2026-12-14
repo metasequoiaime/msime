@@ -212,10 +212,25 @@ if [ "$1" -ge 2 ]; then
 else
   sh %{_libexecdir}/msime-client/postinst configure || :
 fi
+# RPM 以暂存目录安装，CMake 的 install(SCRIPT) 不会刷新目标系统的缓存。GNOME Shell
+# 按名字解析桌面图标，安装完成后刷新 hicolor 缓存；工具不可用时不阻断事务。
+if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+  gtk-update-icon-cache -f -t %{_datadir}/icons/hicolor >/dev/null 2>&1 || :
+elif command -v gtk4-update-icon-cache >/dev/null 2>&1; then
+  gtk4-update-icon-cache -f -t %{_datadir}/icons/hicolor >/dev/null 2>&1 || :
+fi
 
 %preun
 if [ "$1" = 0 ]; then
   sh %{_libexecdir}/msime-client/prerm remove || :
+fi
+
+%postun
+# 删除图标后同样刷新缓存，避免 GNOME 保留已经不存在的路径。
+if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+  gtk-update-icon-cache -f -t %{_datadir}/icons/hicolor >/dev/null 2>&1 || :
+elif command -v gtk4-update-icon-cache >/dev/null 2>&1; then
+  gtk4-update-icon-cache -f -t %{_datadir}/icons/hicolor >/dev/null 2>&1 || :
 fi
 
 # 以 Obsoletes 替换发布页的 msime-linux 时，rpm 先装本包、跑完上面的 %%post，再按卸载移除 msime-linux：它的 %%preun 对每个已登录用户停用 MSIME 的用户单元并运行 msime-linux-setup --unregister（程序这时由本包提供），输入法从 IBus 与 Fcitx5 的列表里消失。移除完成后（$2 是 msime-linux 剩下的实例数）替每个用户以临时单元运行 msime-linux-setup --register，把单元和列表恢复；没配置过的用户它什么也不做。与 %%preun 一样不能让事务失败。

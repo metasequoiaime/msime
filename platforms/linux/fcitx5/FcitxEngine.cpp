@@ -46,6 +46,7 @@
 #include "../src/candidates/CandidateRowText.h"
 #include "../src/candidates/CandidateSources.h"
 #include "../src/candidates/CandidatePalette.h"
+#include "../src/candidates/EmptyCandidatePreedit.h"
 #include "../src/candidates/CandidateColors.h"
 #include "../src/candidates/CandidateFcitxTheme.h"
 #include "../src/candidates/FcitxThemeLogo.h"
@@ -3406,11 +3407,11 @@ public:
   }
   void updateVoiceOverlay() {
     wave_overlay_.status = voice_phase_;
-    wave_overlay_.listening = voice_loading_ && !wave_overlay_.processing();
+    wave_overlay_.listening = voice_loading_ && !voice_phase_.empty() && !wave_overlay_.processing();
     wave_overlay_.locked = voice_space_locked_ && wave_overlay_.listening;
     wave_overlay_.set_transcript(voice_transcript_);
     wave_overlay_.set_input_level(static_cast<float>(voice_level_) / 10.0f);
-    if (wave_overlay_dismissed_) {
+    if (wave_overlay_dismissed_ || voice_phase_.empty()) {
       hideVoiceOverlay();
       return;
     }
@@ -3513,7 +3514,7 @@ public:
           const char *phaseLabel[] = {msime::linux_host::kVoiceStatusRecording,
                                       msime::linux_host::kVoiceStatusRecognizing,
                                       msime::linux_host::kVoiceStatusProcessing};
-          if (phaseSeen) {
+          if (phaseSeen && (phase != 0 || !wave_overlay_.processing())) {
             voice_phase_ = phaseLabel[std::min<size_t>(phase, 2)];
             if (phase >= 2)
               wave_overlay_.compact_status =
@@ -3521,6 +3522,8 @@ public:
             else if (phase == 1)
               wave_overlay_.compact_status =
                   msime::linux_host::WaveOverlayModel::CompactStatus::Recognizing;
+          } else if (voice_phase_.empty() && (levelSeen || !partial.empty())) {
+            voice_phase_ = msime::linux_host::kVoiceStatusRecording;
           }
           if (levelSeen) voice_level_ = level;
           if (!partial.empty()) voice_transcript_ = std::move(partial);
@@ -3645,13 +3648,12 @@ public:
     voice_phase_seen_ = false;
     voice_level_seen_ = false;
     voice_transcript_.clear();
-    voice_phase_ = msime::linux_host::kVoiceStatusRecording;
+    dismissVoiceFailure();
+    voice_phase_.clear();
     voice_level_ = 0;
-    voice_failure_visible_ = false;
     wave_overlay_failed_ = false;
     wave_overlay_dismissed_ = false;
     wave_overlay_.reset();
-    wave_overlay_.listening = true;
     wave_overlay_.show_transcript = true;
     updateVoiceOverlay();
     const auto mailbox = voice_mailbox_;
@@ -8970,6 +8972,13 @@ void FcitxState::render() {
     // Look up the registered factory via the owning engine for stable candidate callbacks.
     if (engine_) ic_.inputPanel().setCandidateList(std::make_unique<FcitxPage>(*this, &engine_->factory_));
     ic_.inputPanel().setAuxDown(fcitx::Text(candidateAux()));
+  } else if (!editing.empty() && ic_.inputPanel().preedit().empty() && !restricted() &&
+             !ic_.capabilityFlags().test(fcitx::CapabilityFlag::Sensitive) &&
+             !emoji_search_mode_ && !voice_loading_ && voice_preedit_.empty() &&
+             !msime::linux_host::conversion_preedit(view_).active) {
+    // 客户端行内预编辑不占面板。全拼的空页仍在辅助行显示拼写，已有面板预编辑时不重复。
+    const auto spelling = msime::linux_host::empty_candidate_preedit(view_, preferences_);
+    if (!spelling.empty()) ic_.inputPanel().setAuxDown(fcitx::Text(spelling));
   }
   if (emoji_search_mode_)
     ic_.inputPanel().setAuxUp(fcitx::Text("Emoji 搜索：" + emoji_search_));
