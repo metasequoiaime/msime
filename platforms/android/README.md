@@ -59,6 +59,10 @@ Java 宿主按 `java/app/msime/android/<feature>/` 分为 `account`、`candidate
 - 手机横屏（#10440）：普通手机的「布局」里只显示一个「手机横屏分离式键盘」开关（本地设置 `platform.android.split_keyboard_phone_landscape`，布尔，默认关，只留本机，不在 `ANDROID_LOCAL_SETTINGS` 里，免得手机随账号继承平板上的主开关），大屏那组分离设置不显示。它只在横屏、`smallestScreenWidthDp` 低于分离启用宽度时生效，并且按键盘实际可用宽度判断：键盘列扣掉左右系统栏内边距后的宽度乘以 1 − 中缝比例、除以十个键、再减去按键间距，就是分开后第一排字母键的可见宽度，不到 36 dp（与 iPhone 的门槛相同，#10342）时仍画完整键盘（`SplitKeyboardPolicy.phoneActive`）。分屏、侧边导航栏和刘海留白都算在这个宽度里，不按屏幕宽度猜。刚旋转、键盘列还没按新配置布局时先按 `screenWidthDp` 估，布局完宽度变了而键行还是按旧判断建的，就在下一帧重画一次（`MSIMEInputService.onKeyboardContentLayout`）。手机分离不套大屏的 720 dp 居中外框（键盘本来就铺满），中缝比例沿用本机的「分离中间空隙」（手机上不显示，默认 25%）；断行、重复 G/V、拆空格、死区和与单手模式互斥都与大屏相同。
 - `KeyboardHeightDeviceSmoke` 的 `-e portrait-split true` 专项通过真实键盘节点测量中缝，覆盖大屏竖屏热更新与组字保留、原生设置保存、数字符号页、窄外屏恢复和横屏兼容；测试结束恢复窗口尺寸、密度、旋转与偏好。模拟窗口变化不等于折叠屏真机验收。
 
+### 单手模式下的候选栏
+
+单手模式生效时，读音行、候选栏、工具栏、拼写编辑和展开候选面板都跟随按键列换边、收窄，不占侧栏和侧边数字键盘的位置。退出单手、使用分离或浮动键盘、实体键盘收起按键时恢复原宽。
+
 ### 大屏单手侧边数字键盘
 
 大屏（`smallestScreenWidthDp` ≥ 600）上单手模式把「侧栏 + 键区」缩到 424 dp 贴到一侧（#10204，`KeyboardFormFactorPolicy.oneHandedBlockWidthDp`），空出来的那一侧可以放一块数字键盘（#10203）：键盘设置「布局」里大屏才列出的「大屏单手时侧边显示数字键盘」，写共享偏好 `touch_one_handed_side_panel`（`off` 默认 / `number_pad`，随账号同步，同步键 `platform.android.one_handed_side_panel`；不认识的取值按 `off` 读，给以后的文本编辑面板留位置）。见 `.agents/notes/implemented/feature/2026-10-29-tablet-one-hand-side-number-pad.md`。
@@ -157,6 +161,8 @@ Java 宿主按 `java/app/msime/android/<feature>/` 分为 `account`、`candidate
 按键区（`KeyboardKeyArea`：26 键各行、九键的标点列和网格、底部功能行、大屏侧边数字键盘）里的键在手指按下时就出声、振动，抬手上屏时不再给第二次（#10757）：按键区在把按下交给键之前回调 `ImeKeyFeedback.pressed`，这次按键在按下分发里或抬手时的 `playFeedback` 只计数、播按键动画；长按选项、连删、上滑清空待命这些按住期间的确认照常反馈，上滑清空松手执行和松手才补判出的长按语音经 `ImeKeyFeedback.confirm` 照常反馈。规则在无 Android 依赖的 `KeyPressFeedbackPolicy`，`KeyPressFeedbackPolicySmoke` 覆盖；按键区在什么时候把哪个键交给回调（直接命中、空隙、回车让给中/英、多指、不可用的键、`ACTION_CANCEL` 和滑行接管）由设备套件的 `KeyPressAreaDeviceChecks`（`OptionSheetDeviceSmoke -e key-feedback press-area`）覆盖；决定见[移动键盘按下即给按键反馈](../../.agents/notes/implemented/feature/2026-11-03-mobile-key-feedback-on-press.md)。候选栏、工具栏和面板不在按键区里，仍在点击时反馈。
 
 空闲工具栏的排法与 iOS、鸿蒙相同：品牌键固定在行首，其余可见工具和收起键聚到行尾，工具是 40 dp 的格子、相邻两格间隔 8 dp，图标间距不随可见工具的数量和工具栏尺寸变化（`ToolbarClusterPolicy`，`ToolbarClusterPolicySmoke` 覆盖）。品牌键、长空格样式的「符」和收起键在滚动区之外，保持 44 dp 的点击区；中间的工具放不下时横向滚动，起始位置露出算式结果和用户排在最前面的工具。真实布局由设备套件的 `ToolbarEdgesDeviceSmoke` 在 240、320、600 dp 宽下核对；决定见[Android 与鸿蒙空闲工具栏图标聚拢到右侧](../../.agents/notes/implemented/bug-fix/2026-11-12-touch-toolbar-cluster.md)。
+
+「键盘工具栏」里可以分别打开全选、剪切、复制和粘贴，调整顺序，或选一项放在右侧常驻。四项默认隐藏，开关仅在本机保存。点按后直接对当前输入框执行文本编辑面板的同名动作，密码框禁用剪切和复制。
 
 功能面板第 3 页的「文本编辑」打开文本编辑面板；设置「键盘工具栏」里打开「文本编辑」（本地设置 `platform.android.toolbar_text_edit`，默认关，只在本机，#6351）后，工具栏上也有一个按钮直接开关它（#5625，`ImeTextEditPanel`，键与动作在无 Android 依赖的 `TextEditPanelModel`）：和常用语、剪贴板面板一样盖在键区上、顶边对齐工具栏下沿，收起键此时是「返回键盘」。4 × 4 的布局照 Gboard 的编辑面板：左边 ← 和 → 各占三行，中间一列 ↑、选择、↓，下面一行 移到开头、移到结尾、删除，右边一列 全选、复制、剪切、粘贴。打开前先由 Engine 完成组字，之后所有动作直接作用于编辑器：方向键发 DPAD 按键事件，「选择」开着时先按下左 Shift 再发带 Shift 的方向键（EditText 只认文字缓冲里记着的 Shift，WebView 看事件的 meta），延伸选区；开头和结尾是 Ctrl+Home / Ctrl+End，到整篇文档的两端；全选、复制、剪切、粘贴走 `InputConnection.performContextMenuAction`，编辑器不支持粘贴时退回到直接上屏剪贴板里的文字，复制和剪切不退回（那要宿主自己读选中的文字，会绕过密码框禁止复制的规则）；删除发退格键事件，有选区时删选区，按住连发、上滑同样有快速删除。方向键和删除按住连发，节奏与删除键相同。剪切、粘贴和删除之后「选择」自动关闭。`TextEditPanelModelSmoke` 验证 4 × 4 网格的覆盖、按键码、修饰键与菜单动作。
 
