@@ -30,9 +30,10 @@ use crate::paths::RuntimePaths;
 use crate::shuangpin::ShuangpinProfile;
 use crate::types::{
     CandidateSource, CommandTableEntry, EnglishInputOptions, LocalInputMode, MentionEntry,
-    MixedExpressiveOptions, PluginCommand, QuickPhraseEntry, SchemeType, WordItem,
+    MixedExpressiveOptions, PersonalDictionaryKind, PluginCommand, QuickPhraseEntry, SchemeType,
+    WordItem,
 };
-use crate::user_dictionary::journal::has_english_upsert;
+use crate::user_dictionary::journal::{has_english_upsert, has_matching_user_weight};
 
 pub const MIXED_ENGLISH_LIMIT: usize = 5;
 pub const MODE_ENGLISH_LIMIT: usize = 1_000;
@@ -462,7 +463,8 @@ impl CandidateQueries {
         candidates
     }
 
-    /// 英文、emoji、颜文字、符号和日文混输行混入拼音列表，规则见 `insert_mixed_rows_with_japanese`。英文第一行默认进 candidate_queries.cpp:101-195 的优先位置（首选之后）；只有达到 `minimum_prefix`、`english_may_lead` 为真、输入拆不成完整音节（全拼 `is_complete_pinyin_input`，双拼 `is_complete_input`），且去重后剩下的第一行英文正好就是整段输入时，它才占首位。这条规则从不比较英文和拼音的权重，两边不在一个尺度上（#1040、#1063）。`japanese` 是调用方已经判定要混入的那一行日文（见 `InputSession::mixed_japanese_row`），这里只决定它的位置。符号行（打拼音出符号）另要 `symbols_allowed`：调用方在光标前缀解码和辅助码激活时传假，这两种情况下整段输入不是用户打的名称。`first_page_rows` 是宿主的每页候选数，英文组在首页最多占到这一行（`EnglishInputOptions::first_page_count`）。`mixed_enabled` 是候选混输总开关（`SessionOptions::mixed_candidates`），为假时各分成员不查，列表原样返回。不是全拼、双拼，在本地模式或专用英文里，或者什么都没开时原样返回。
+    /// 英文、emoji、颜文字、符号和日文混输行混入拼音列表，规则见 `insert_mixed_rows_with_japanese`。英文第一行默认进 candidate_queries.cpp:101-195 的优先位置（首选之后）。`english_may_lead` 为真、输入拆不成完整音节，且去重后首个英文完全匹配整串时，达到 `minimum_prefix` 或已有个人权重的两到四字母词可以领先。英文和拼音的权重各用自己的尺度（#1040、#1063）。
+    /// `japanese` 是调用方判定要混入的一行日文。符号行另要 `symbols_allowed`，光标前缀解码和辅助码激活时传假。`first_page_rows` 是宿主每页的候选数，英文组最多占其中 `EnglishInputOptions::first_page_count` 行。关掉 `mixed_enabled`、离开全拼与双拼、或进入本地模式与专用英文时，原样返回候选。
     #[allow(clippy::too_many_arguments)]
     pub fn mixed(
         &mut self,
@@ -539,9 +541,6 @@ impl CandidateQueries {
             english_rows = seated;
             tail
         };
-        let offensive_first = english_rows
-            .first()
-            .is_some_and(|row| is_offensive_english(&row.word));
         let shuangpin = self.profile;
         let long_enough = prefix.len() >= MIXED_EXPRESSIVE_MINIMUM_INPUT;
         let (emoji_rows, kaomoji_rows) =
@@ -566,12 +565,23 @@ impl CandidateQueries {
         } else {
             Vec::new()
         };
+        // 短完整词已有个人权重时也允许领先。每次查询只核对取出的同一条显示形式。
         let english_lead = (english_may_lead
-            && prefix.len() >= english.minimum_prefix
-            && !english_rows.is_empty()
-            && !offensive_first
-            && !whole_syllables)
-            .then_some(prefix);
+            && !whole_syllables
+            && english_rows.first().is_some_and(|row| {
+                !is_offensive_english(&row.word)
+                    && (prefix.len() >= english.minimum_prefix
+                        || (!candidates.is_empty()
+                            && (2..=4).contains(&prefix.len())
+                            && has_matching_user_weight(
+                                &self.paths.user(assets::USER_JOURNAL),
+                                PersonalDictionaryKind::English,
+                                &row.pinyin,
+                                &row.word,
+                                row.weight,
+                            )))
+            }))
+        .then_some(prefix);
         let mut candidates = insert_mixed_rows_with_japanese(
             candidates,
             english_rows,

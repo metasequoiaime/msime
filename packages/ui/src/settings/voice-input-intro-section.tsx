@@ -1,3 +1,4 @@
+import type { useSettingsText } from "./settings-language";
 import { SettingsGroupNote } from "./settings-group-note";
 import * as settings from "./settings-style";
 import { OpenPanelRow } from "./open-panel-row";
@@ -38,14 +39,28 @@ export const harmonyVoiceIntro =
   "豆包配置有效时，键盘直接采集 16 kHz 麦克风音频并进行实时识别；选择系统识别时由 HarmonyOS CoreSpeechKit 处理。识别结果会回到键盘，确认后才插入当前输入框。";
 
 /** 鸿蒙手机在「识别服务」组下作为脚注显示的介绍，而不是单独成组；选择方式与 {@link VoiceInputIntroSection} 选它的组相同。 */
-export function harmonyPhoneVoiceFooter({
-  localVoice,
-  systemVoice,
-}: Pick<VoiceInputIntroSectionProps, "localVoice" | "localVoiceModelsAvailable" | "systemVoice">) {
+export function harmonyPhoneVoiceFooter(
+  {
+    localVoice,
+    systemVoice,
+  }: Pick<VoiceInputIntroSectionProps, "localVoice" | "localVoiceModelsAvailable" | "systemVoice">,
+  text: ReturnType<typeof useSettingsText> = (chinese) => chinese,
+) {
   // 手机上只说用户需要知道的一句：用的是什么、要不要配置、去哪配置。采样率、CoreSpeechKit、热词这些实现细节留给 2in1 和桌面的说明。
-  if (localVoice) return "在手机上识别，音频不离开手机。先在「服务配置」里下载一个模型。";
-  if (systemVoice) return "使用系统自带的语音识别，不用配置，只识别普通话。";
-  return "使用云端语音识别，先在「服务配置」里填好 API Key。说完后文字先出现在键盘上，确认后才输入。";
+  if (localVoice)
+    return text(
+      "在手机上识别，音频不离开手机。先在「服务配置」里下载一个模型。",
+      "Audio stays on your device. Download a model under Service settings.",
+    );
+  if (systemVoice)
+    return text(
+      "使用系统自带的语音识别，不用配置，只识别普通话。",
+      "The built-in recognizer supports Mandarin and needs no setup.",
+    );
+  return text(
+    "使用云端语音识别，先在「服务配置」里填好 API Key。说完后文字先出现在键盘上，确认后才输入。",
+    "Add an API key under Service settings to use cloud recognition. Review the result on the keyboard before inserting it.",
+  );
 }
 
 /** Platform-specific voice entry guidance: the first group of the 语音输入 page. */

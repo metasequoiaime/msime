@@ -23,7 +23,7 @@ export struct CustomShuangpinPanel {
   @State private active: boolean = false;
   @State private hints: boolean = false;
   @State private problem: string = '';
-  @State private message: string = '';
+  @State private message: ResourceStr = '';
   @State private templateIndex: number = 0;
   private profiles: string[] = ['xiaohe', 'ziranma', 'microsoft', 'shoudao', 'sogou', 'jiajia', 'ziguang', 'smart_abc', 'guobiao'];
 
@@ -53,9 +53,9 @@ export struct CustomShuangpinPanel {
   private askBack(): void {
     if (this.busy) return;
     if (this.model === undefined || !this.model.dirty) { this.back(); return; }
-    this.getUIContext().showAlertDialog({ title: '放弃未保存的修改？', message: '',
-      primaryButton: { value: '继续编辑', action: (): void => {} },
-      secondaryButton: { value: '放弃', action: (): void => this.back() }
+    this.getUIContext().showAlertDialog({ title: $r('app.string.settings_discard_edits'), message: '',
+      primaryButton: { value: $r('app.string.settings_keep_editing'), action: (): void => {} },
+      secondaryButton: { value: $r('app.string.settings_discard'), action: (): void => this.back() }
     });
   }
 
@@ -65,18 +65,18 @@ export struct CustomShuangpinPanel {
       this.model?.template(this.profiles[index]); this.update();
     };
     if (this.model?.dirty !== true) { apply(); return; }
-    this.getUIContext().showAlertDialog({ title: '用模板替换当前草稿？', message: '',
-      primaryButton: { value: '取消', action: (): void => {} },
-      secondaryButton: { value: '替换', action: apply }
+    this.getUIContext().showAlertDialog({ title: $r('app.string.settings_replace_draft_with_template'), message: '',
+      primaryButton: { value: $r('app.string.settings_cancel'), action: (): void => {} },
+      secondaryButton: { value: $r('app.string.settings_replace'), action: apply }
     });
   }
 
   private requestImport(): void {
     if (this.busy) return;
     if (this.model?.dirty !== true) { this.importFile(); return; }
-    this.getUIContext().showAlertDialog({ title: '导入并替换当前草稿？', message: '',
-      primaryButton: { value: '取消', action: (): void => {} },
-      secondaryButton: { value: '继续', action: (): void => { this.importFile(); } }
+    this.getUIContext().showAlertDialog({ title: $r('app.string.settings_replace_draft_with_import'), message: '',
+      primaryButton: { value: $r('app.string.settings_cancel'), action: (): void => {} },
+      secondaryButton: { value: $r('app.string.settings_continue'), action: (): void => { this.importFile(); } }
     });
   }
 
@@ -88,7 +88,7 @@ export struct CustomShuangpinPanel {
       const text: string | undefined = await ShuangpinFiles.read(context);
       if (text !== undefined) this.model.importText(text);
       this.update();
-    } catch (error) { this.message = (error as Error).message || '读取文件失败，请重新选择'; }
+    } catch (error) { this.message = (error as Error).message || $r('app.string.settings_file_read_failed'); }
     finally { this.busy = false; }
   }
 
@@ -100,37 +100,37 @@ export struct CustomShuangpinPanel {
     this.busy = true;
     try {
       const context = this.getUIContext().getHostContext() as common.UIAbilityContext;
-      if (await ShuangpinFiles.write(context, text)) this.message = '已导出';
-    } catch (error) { this.message = (error as Error).message || '写入文件失败，请重试'; }
+      if (await ShuangpinFiles.write(context, text)) this.message = $r('app.string.settings_file_exported');
+    } catch (error) { this.message = (error as Error).message || $r('app.string.settings_file_write_failed'); }
     finally { this.busy = false; }
   }
 
   private remove(): void {
-    this.getUIContext().showAlertDialog({ title: '删除自定义双拼方案？',
-      message: '删除已保存的自定义表和当前草稿；正在使用时回退小鹤。内置方案、九键双拼表和个人词库会保留。',
-      primaryButton: { value: '取消', action: (): void => {} },
-      secondaryButton: { value: '删除', action: (): void => { this.model?.remove(); this.update(); } }
+    this.getUIContext().showAlertDialog({ title: $r('app.string.settings_remove_custom_shuangpin'),
+      message: $r('app.string.settings_remove_custom_shuangpin_body'),
+      primaryButton: { value: $r('app.string.settings_cancel'), action: (): void => {} },
+      secondaryButton: { value: $r('app.string.settings_delete'), action: (): void => { this.model?.remove(); this.update(); } }
     });
   }
 
   @Builder
-  help(title: string, message: string) {
-    Button('?').type(ButtonType.Circle).width(28).height(28).accessibilityText(`${title}的说明`)
+  help(title: Resource, message: Resource) {
+    Button('?').type(ButtonType.Circle).width(28).height(28).accessibilityText(message)
       .onClick((): void => {
         this.getUIContext().showAlertDialog({ title: title, message: message,
-          confirm: { value: '好', action: (): void => {} } });
+          confirm: { value: $r('app.string.settings_ok'), action: (): void => {} } });
       })
   }
 
   @Builder
-  part(part: string, title: string) {
+  part(part: string, title: Resource) {
     Column({ space: 8 }) {
       Text(title).fontSize(18).fontWeight(FontWeight.Medium).width('100%')
       ForEach(this.fields.filter((field: ShuangpinField): boolean => field.part === part), (field: ShuangpinField) => {
         Row({ space: 12 }) {
           Text(field.unit).fontSize(16).width(60)
           TextInput({ text: field.key }).maxLength(8).enabled(this.ready && !this.busy)
-            .accessibilityText(`${title} ${field.unit} 的按键`)
+            .accessibilityText($r('app.string.settings_shuangpin_key_for', field.unit))
             .onChange((value: string): void => { this.model?.edit(field, value); this.update(); })
         }.width('100%')
       }, (field: ShuangpinField): string => `${field.part}/${field.unit}`)
@@ -140,44 +140,44 @@ export struct CustomShuangpinPanel {
   build() {
     Column({ space: 16 }) {
       Row({ space: 12 }) {
-        Button('返回').enabled(!this.busy).onClick((): void => this.askBack())
-        Text('自定义双拼').fontSize(22).fontWeight(FontWeight.Bold).layoutWeight(1)
-        this.help('自定义双拼', '导入不超过 16 KB 的 JSON 码表，或选择内置模板后修改。保存并使用会切换到普通双拼入口；未保存的草稿不影响键盘。')
+        Button($r('app.string.settings_back')).enabled(!this.busy).onClick((): void => this.askBack())
+        Text($r('app.string.settings_custom_shuangpin')).fontSize(22).fontWeight(FontWeight.Bold).layoutWeight(1)
+        this.help($r('app.string.settings_custom_shuangpin'), $r('app.string.settings_edit_shuangpin_help'))
       }.width('100%')
       Scroll() {
         Column({ space: 20 }) {
-          if (this.dirty) { Text('尚未保存').fontColor($r('sys.color.font_secondary')).width('100%') }
-          else if (this.active) { Text('正在使用自定义方案').fontColor($r('sys.color.font_secondary')).width('100%') }
+          if (this.dirty) { Text($r('app.string.settings_unsaved')).fontColor($r('sys.color.font_secondary')).width('100%') }
+          else if (this.active) { Text($r('app.string.settings_using_custom_shuangpin')).fontColor($r('sys.color.font_secondary')).width('100%') }
           Row({ space: 8 }) {
-            Text('键位提示').fontSize(16).layoutWeight(1)
-            this.help('键位提示', '在 26 键双拼字母键底部显示对应的声母或韵母。')
+            Text($r('app.string.settings_key_hints')).fontSize(16).layoutWeight(1)
+            this.help($r('app.string.settings_key_hints'), $r('app.string.settings_shuangpin_key_hints_help'))
             Toggle({ type: ToggleType.Switch, isOn: this.hints }).enabled(this.ready && !this.busy)
               .onChange((value: boolean): void => { this.model?.setHints(value); this.update(); })
           }.width('100%')
-          Select([{ value: '小鹤模板' }, { value: '自然码模板' }, { value: '微软模板' }, { value: '首道模板' },
-            { value: '搜狗模板' }, { value: '加加模板' }, { value: '紫光模板' }, { value: '智能 ABC 模板' }, { value: '国标模板' }])
+          Select([{ value: $r('app.string.settings_shuangpin_template_xiaohe') }, { value: $r('app.string.settings_shuangpin_template_ziranma') }, { value: $r('app.string.settings_shuangpin_template_microsoft') }, { value: $r('app.string.settings_shuangpin_template_shoudao') },
+            { value: $r('app.string.settings_shuangpin_template_sogou') }, { value: $r('app.string.settings_shuangpin_template_jiajia') }, { value: $r('app.string.settings_shuangpin_template_ziguang') }, { value: $r('app.string.settings_shuangpin_template_smart_abc') }, { value: $r('app.string.settings_shuangpin_template_guobiao') }])
             .selected(this.templateIndex).enabled(this.ready && !this.busy)
             .onSelect((index: number): void => this.chooseTemplate(index))
           Row({ space: 12 }) {
-            Button('导入…').onClick((): void => this.requestImport())
-            Button('导出…').enabled(this.problem.length === 0).onClick((): void => { this.exportFile(); })
-            Button('删除').enabled(this.saved).onClick((): void => this.remove())
+            Button($r('app.string.settings_import')).onClick((): void => this.requestImport())
+            Button($r('app.string.settings_export')).enabled(this.problem.length === 0).onClick((): void => { this.exportFile(); })
+            Button($r('app.string.settings_delete')).enabled(this.saved).onClick((): void => this.remove())
           }.enabled(this.ready && !this.busy).width('100%')
           if (this.problem.length > 0) { Text(this.problem).fontColor($r('sys.color.font_secondary')).width('100%') }
-          if (this.message.length > 0) { Text(this.message).fontColor($r('sys.color.font_secondary')).width('100%') }
-          if (!this.ready) { Button('重试').onClick((): void => this.reload()) }
-          this.part('initials', '声母')
-          this.part('finals', '韵母')
-          this.part('zero_initials', '零声母音节')
+          if (this.message !== '') { Text(this.message).fontColor($r('sys.color.font_secondary')).width('100%') }
+          if (!this.ready) { Button($r('app.string.settings_retry')).onClick((): void => this.reload()) }
+          this.part('initials', $r('app.string.settings_shuangpin_initials'))
+          this.part('finals', $r('app.string.settings_shuangpin_finals'))
+          this.part('zero_initials', $r('app.string.settings_shuangpin_zero_initials'))
           if (this.keys.length > 0) {
-            Text('按键提示').fontSize(18).fontWeight(FontWeight.Medium).width('100%')
+            Text($r('app.string.settings_shuangpin_key_preview')).fontSize(18).fontWeight(FontWeight.Medium).width('100%')
             ForEach(this.keys.filter((key: ShuangpinKey): boolean => key.hint.length > 0), (key: ShuangpinKey) => {
               Text(`${key.key.toUpperCase()}  ${key.hint}`).fontSize(14).width('100%')
             }, (key: ShuangpinKey): string => key.key)
           }
         }.width('100%')
       }.layoutWeight(1)
-      Button('保存并使用').enabled(this.ready && !this.busy && this.problem.length === 0)
+      Button($r('app.string.settings_shuangpin_save_and_use')).enabled(this.ready && !this.busy && this.problem.length === 0)
         .onClick((): void => { this.model?.use(); this.update(); })
     }.padding(20).width('100%').height('100%').backgroundColor($r('app.color.start_window_background'))
   }
