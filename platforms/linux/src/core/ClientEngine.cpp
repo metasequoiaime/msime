@@ -3487,7 +3487,7 @@ void publish_mode(IBusEngine *engine, bool registration) {
   const auto global_theme = msime::linux_host::current_theme_choice(
       theme_preferences, themes, msime::linux_host::candidate_dark_theme(theme_preferences, system_dark));
   auto property = input_mode_property(engine);
-  const auto voice_label = s.voice_active
+  const auto voice_label = s.voice_active && !s.voice_phase.empty()
       ? (s.voice_space_locked && !s.voice_stopping
              ? std::string("录音已锁定") : s.voice_phase)
       : std::string(msime::linux_host::menu_label::kVoice);
@@ -4488,9 +4488,9 @@ void render(IBusEngine *engine, const Json &view) {
     s.rendered_view = nullptr;
     publish_candidate_properties(engine);
     s.wave_overlay.status = s.voice_phase;
-    s.wave_overlay.locked = s.voice_space_locked && !s.voice_stopping;
-    s.wave_overlay.listening = !s.voice_stopping;
-    if (s.wave_overlay_dismissed)
+    s.wave_overlay.listening = !s.voice_phase.empty() && !s.voice_stopping;
+    s.wave_overlay.locked = s.voice_space_locked && s.wave_overlay.listening;
+    if (s.wave_overlay_dismissed || s.voice_phase.empty())
       hide_wave_overlay(engine);
     else
       present_wave_overlay(engine);
@@ -5104,10 +5104,9 @@ void voice_start_impl(IBusEngine *engine) {
   const auto focus_epoch = s.focus_epoch;
   s.voice_active = true;
   sync_music(engine);
-  s.voice_phase = msime::linux_host::kVoiceStatusRecording;
+  s.voice_phase.clear();
   s.voice_level.reset();
   s.wave_overlay.reset();
-  s.wave_overlay.listening = true;
   s.wave_overlay_dismissed = false;
   s.voice_stopping = false;
   s.voice_generation = generation;
@@ -5169,11 +5168,16 @@ void voice_start_impl(IBusEngine *engine) {
                                       result->focus_epoch))
               return G_SOURCE_REMOVE;
             if (s.voice_level != result->level) {
+              const bool capture_ready = s.voice_phase.empty();
+              if (capture_ready)
+                s.voice_phase = msime::linux_host::kVoiceStatusRecording;
               s.voice_level = result->level;
               s.wave_overlay.set_input_level(result->level / 10.0f);
-              // 画出来的波形在下一帧取用音量；只有文本回退的音量条需要重画。
-              if (!s.wave_overlay_surface || !s.wave_overlay_surface->animates())
+              // 浮层出现后的音量由动画帧读取，辅助文本需要重画。
+              if (capture_ready || !s.wave_overlay_surface || !s.wave_overlay_surface->animates())
                 render(result->engine, s.view);
+              if (capture_ready)
+                publish_mode(result->engine);
             }
             return G_SOURCE_REMOVE;
           }, result, nullptr);
@@ -5220,6 +5224,9 @@ void voice_start_impl(IBusEngine *engine) {
                                         result->focus_epoch))
                 return G_SOURCE_REMOVE;
               auto text = msime_voice_bound_result(std::move(result->text));
+              const bool capture_ready = s.voice_phase.empty() && !text.empty();
+              if (capture_ready)
+                s.voice_phase = msime::linux_host::kVoiceStatusRecording;
               if (result->inline_preedit) {
                 s.voice_preedit = std::move(text);
                 s.voice_transcript.clear();
@@ -5230,6 +5237,8 @@ void voice_start_impl(IBusEngine *engine) {
                 s.voice_preedit.clear();
               }
               render(result->engine, s.view);
+              if (capture_ready)
+                publish_mode(result->engine);
               return G_SOURCE_REMOVE;
             },
             result, nullptr);
