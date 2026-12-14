@@ -32,6 +32,7 @@ fn options(root: &Path) -> EngineOptions {
         shuangpin_preedit_separated: false,
         force_cantonese_shuangpin: false,
         cantonese_output_conversion: None,
+        cantonese_reading: false,
         single_character_only: false,
         caret_edit_suffix: false,
         learning: false,
@@ -1906,6 +1907,52 @@ fn schemes_without_an_openable_list_never_report_one_open() {
         assert!(!session.command(Command::ConvertHanja).unwrap().handled);
         assert!(!session.snapshot().unwrap().candidate_list_open);
     }
+}
+
+#[test]
+fn cantonese_reading_completes_each_candidate_without_changing_input_or_commit() {
+    use crate::language_dictionary::{FORMAT_VERSION, METADATA_FORMAT_VERSION, SCHEMA};
+    let dir = tempfile::tempdir().unwrap();
+    let mut value = options(dir.path());
+    value.scheme = 5;
+    let path = dir.path().join("msime-cantonese.db");
+    let connection = Connection::open(&path).unwrap();
+    connection.execute_batch(SCHEMA).unwrap();
+    connection
+        .execute(
+            "INSERT INTO metadata VALUES (?1, ?2)",
+            (METADATA_FORMAT_VERSION, FORMAT_VERSION.to_string()),
+        )
+        .unwrap();
+    connection
+        .execute_batch(
+            "INSERT INTO syllables VALUES ('nei'),('hou'),('hoi');
+             INSERT INTO entries VALUES ('nei hou','你好',900),('nei hoi','你開',300),('nei','你',500);",
+        )
+        .unwrap();
+    drop(connection);
+    value.cantonese_dictionary = path.to_str().unwrap().to_owned();
+    let mut plain = Session::new(&value).unwrap();
+    type_text(&mut plain, b"neih");
+    let original = plain.snapshot().unwrap();
+    assert!(original.candidate_annotations.iter().all(String::is_empty));
+    drop(plain);
+    value.cantonese_reading = true;
+    let mut session = Session::new(&value).unwrap();
+    type_text(&mut session, b"neih");
+    let shown = session.snapshot().unwrap();
+    assert_eq!(shown.candidates, original.candidates);
+    assert_eq!(shown.candidate_codes, original.candidate_codes);
+    let seat = |word: &str| {
+        shown
+            .candidates
+            .iter()
+            .position(|text| text == word)
+            .unwrap()
+    };
+    assert_eq!(shown.candidate_annotations[seat("你好")], "nei hou");
+    assert_eq!(shown.candidate_annotations[seat("你開")], "nei hoi");
+    assert_eq!(session.select(seat("你好")).unwrap().commit, "你好");
 }
 
 #[test]

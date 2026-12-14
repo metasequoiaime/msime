@@ -78,6 +78,7 @@ enum FakeRust {
     table.preferences_patch = { FakeRust.handle("preferences_patch", $0, $1) }
     table.settings_controls = { FakeRust.handle("settings_controls", $0, $1) }
     table.check_toggle_hotkey = { FakeRust.handle("check_toggle_hotkey", $0, $1) }
+    table.settings_sync = { FakeRust.handle("settings_sync", $0, $1) }
     return table
   }
 

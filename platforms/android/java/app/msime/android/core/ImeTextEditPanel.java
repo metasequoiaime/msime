@@ -478,6 +478,15 @@ final class ImeTextEditPanel {
             select.setStateDescription(selecting ? "已开启，方向键延伸选区" : "已关闭");
     }
 
+    /** 工具栏复用面板的菜单动作，不打开面板。组字结束时焦点可能已经换到另一个输入框。 */
+    void performShortcut(ToolbarOrderPolicy.Item item) {
+        InputConnection target = s.connection;
+        if (!item.editEnabled(target != null, EditorPolicy.password(s.editorInputType))) return;
+        if (s.session != 0 && s.hasEngineComposition()) s.command(2);
+        if (target != s.connection || !item.editEnabled(true, EditorPolicy.password(s.editorInputType))) return;
+        perform(item.editAction);
+    }
+
     private void perform(TextEditPanelModel.Action action) {
         InputConnection target = s.connection;
         if (target == null) return;

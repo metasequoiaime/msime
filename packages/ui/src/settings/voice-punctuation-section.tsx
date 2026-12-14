@@ -1,3 +1,4 @@
+import { useSettingsText } from "./settings-language";
 import { SelectRow } from "./select-row";
 import type { VoiceInputPreferences } from "./voice-input-preferences";
 
@@ -17,17 +18,29 @@ export interface VoicePunctuationSectionProps {
 
 /** 识别结果上屏前的标点处理，所有识别服务和语音润色结果共用。 */
 export function VoicePunctuationSection({ value, onChange }: VoicePunctuationSectionProps) {
+  const text = useSettingsText();
   return (
     <SelectRow
-      title="语音标点"
-      description="对所有识别服务和 AI 润色后的结果生效，下一次识别起作用"
-      aria-label="语音标点"
+      title={text("语音标点", "Speech punctuation")}
+      description={text(
+        "对所有识别服务和 AI 润色后的结果生效，下一次识别起作用",
+        "Applies after recognition and optional AI editing, starting with your next recording.",
+      )}
+      aria-label={text("语音标点", "Speech punctuation")}
       value={value}
       onChange={(event) => onChange(event.target.value as VoicePunctuationMode)}
     >
       {voicePunctuationOptions.map(({ value: option, label }) => (
         <option key={option} value={option}>
-          {label}
+          {text(
+            label,
+            {
+              auto: "Add automatically",
+              omit_trailing: "Remove trailing punctuation",
+              omit_all: "Remove all punctuation",
+              space: "Replace punctuation with spaces",
+            }[option],
+          )}
         </option>
       ))}
     </SelectRow>
