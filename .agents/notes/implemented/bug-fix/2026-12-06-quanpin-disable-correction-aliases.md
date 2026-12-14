@@ -18,7 +18,7 @@ Status: implemented
    - `qp_umlaut_v_syllables`：`jv` 停用纠错别名表中的 `jv → ju` 后主切分为 `jv`（与同用例中的 `qv`/`xv`/`yv` 一致），词典仍经 `normalize_umlaut_aliases` 查出「居」并保持云端 `to_google_spelling` 输出 `ju`。
    - `qp_missing_final_g`：原场景未写 `options`（golden 运行器默认 `autocorrect_types: 0`），因本次关闭纠错时明确停用 `on → ong` 别名，该场景显式设置 `autocorrect_types: 3` 继续覆盖开启纠错时的缺尾 `g` 补全行为，同时由会话回归测试覆盖出厂默认开启与全部关闭两种状态。
 
-本次只修复全部纠错开关关闭后的主切分别名漏网问题；按类型正交拆分纠错开关及多端设置页改动已拆至 #12346 单独推进。此前[合法全拼输入的纠错别名层不变](2026-11-30-quanpin-defer-corrections-of-legal-input.md)仍适用于纠错开启路径。
+本次只修复全部纠错开关关闭后的主切分别名漏网问题；按类型正交拆分纠错开关及多端设置页改动已拆至 #12346 单独推进。`CutMode::Greedy` 同步保留[未完成尾音前的完整字面前缀](2026-12-14-quanpin-complete-prefix-before-unfinished-tail.md)与[拒绝纠错后的完整字面切分](2026-12-14-quanpin-literal-cut-after-refusal.md)，确保关闭纠错后既不走纠错别名，也不退化合法全拼前缀。此前[合法全拼输入的纠错别名层不变](2026-11-30-quanpin-defer-corrections-of-legal-input.md)仍适用于纠错开启路径。
 
 ## Alternatives considered
 
