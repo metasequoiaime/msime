@@ -103,8 +103,9 @@ configure_file(cmake/rpm-icon-cache.sh.in
 file(READ "${CMAKE_CURRENT_BINARY_DIR}/rpm/icon-cache.sh" MSIME_RPM_ICON_CACHE)
 file(READ "${CMAKE_CURRENT_BINARY_DIR}/debian/postinst" MSIME_DEB_POSTINST)
 file(READ "${CMAKE_CURRENT_BINARY_DIR}/debian/prerm" MSIME_DEB_PRERM)
+# Debian 维护脚本通过 exit 结束，先刷新已安装的图标再执行复用的脚本。
 file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/rpm/post"
-     "if [ \"$1\" -ge 2 ]; then set -- configure upgrade; else set -- configure; fi\n${MSIME_DEB_POSTINST}${MSIME_RPM_ICON_CACHE}")
+     "${MSIME_RPM_ICON_CACHE}if [ \"$1\" -ge 2 ]; then set -- configure upgrade; else set -- configure; fi\n${MSIME_DEB_POSTINST}")
 file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/rpm/preun"
      "if [ \"$1\" = 0 ]; then set -- remove; else set -- upgrade; fi\n${MSIME_DEB_PRERM}")
 file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/rpm/postun" "${MSIME_RPM_ICON_CACHE}")
