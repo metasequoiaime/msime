@@ -93,8 +93,22 @@ export class SharedStateMirror {
       for (const name of plan.changed) {
         const entry: MirrorEntry | undefined = entries.find((item: MirrorEntry): boolean => item.name === name);
         if (entry === undefined) continue;
-        SharedStateMirror.copy(entry.kind === 'directory', this.localPath(entry),
-          this.publishedPath(publisher, entry));
+        const source: string = this.localPath(entry);
+        const destination: string = this.publishedPath(publisher, entry);
+        if (entry.kind === 'preferences') {
+          const published: ManifestEntry | undefined = plan.manifest.entries.find(
+            (item: ManifestEntry): boolean => item.name === name);
+          if (published?.fingerprint === ABSENT_FINGERPRINT) {
+            SharedStateMirror.remove(destination);
+            continue;
+          }
+          const raw: string | null = SharedStateMirror.readText(source);
+          const document: string | null = raw === null ? null : SharedStateMirrorPolicy.preferencesPublication(raw);
+          if (document === null) throw new Error('preferences publication unavailable');
+          SharedStateMirror.writeText(destination, document);
+          continue;
+        }
+        SharedStateMirror.copy(entry.kind === 'directory', source, destination);
       }
       SharedStateMirror.writeText(`${this.publisherRoot(publisher)}/${MANIFEST_FILE}`,
         JSON.stringify(plan.manifest));
