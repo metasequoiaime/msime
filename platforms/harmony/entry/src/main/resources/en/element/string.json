@@ -179,6 +179,306 @@
     {
       "name": "settings_shuangpin_guobiao",
       "value": "Guobiao Double Pinyin"
+    },
+    {
+      "name": "settings_cancel",
+      "value": "Cancel"
+    },
+    {
+      "name": "settings_delete",
+      "value": "Delete"
+    },
+    {
+      "name": "settings_import",
+      "value": "Import…"
+    },
+    {
+      "name": "settings_export",
+      "value": "Export…"
+    },
+    {
+      "name": "settings_file_read_failed",
+      "value": "Couldn’t read the file. Choose it again."
+    },
+    {
+      "name": "settings_file_write_failed",
+      "value": "Couldn’t write the file. Try again."
+    },
+    {
+      "name": "settings_file_exported",
+      "value": "Exported"
+    },
+    {
+      "name": "settings_discard_edits",
+      "value": "Discard unsaved changes?"
+    },
+    {
+      "name": "settings_keep_editing",
+      "value": "Keep editing"
+    },
+    {
+      "name": "settings_discard",
+      "value": "Discard"
+    },
+    {
+      "name": "settings_replace_draft_with_template",
+      "value": "Replace this draft with the template?"
+    },
+    {
+      "name": "settings_replace",
+      "value": "Replace"
+    },
+    {
+      "name": "settings_replace_draft_with_import",
+      "value": "Import and replace this draft?"
+    },
+    {
+      "name": "settings_continue",
+      "value": "Continue"
+    },
+    {
+      "name": "settings_remove_custom_shuangpin",
+      "value": "Delete the custom Double Pinyin layout?"
+    },
+    {
+      "name": "settings_remove_custom_shuangpin_body",
+      "value": "Delete the saved custom layout and draft. If you use this layout now, the keyboard switches to Xiaohe. Built-in layouts, the 9-key Double Pinyin layout and your personal dictionary stay available."
+    },
+    {
+      "name": "settings_edit_shuangpin_help",
+      "value": "Import a JSON layout of up to 16 KB or edit a built-in template. Save and use to switch to Double Pinyin. Unsaved changes do not affect the keyboard."
+    },
+    {
+      "name": "settings_unsaved",
+      "value": "Unsaved"
+    },
+    {
+      "name": "settings_using_custom_shuangpin",
+      "value": "Using a custom layout"
+    },
+    {
+      "name": "settings_key_hints",
+      "value": "Key hints"
+    },
+    {
+      "name": "settings_shuangpin_key_hints_help",
+      "value": "Show the corresponding initials and finals at the bottom of the letter keys on the 26-key Double Pinyin keyboard."
+    },
+    {
+      "name": "settings_shuangpin_initials",
+      "value": "Initials"
+    },
+    {
+      "name": "settings_shuangpin_finals",
+      "value": "Finals"
+    },
+    {
+      "name": "settings_shuangpin_zero_initials",
+      "value": "Syllables without initials"
+    },
+    {
+      "name": "settings_shuangpin_key_for",
+      "value": "Key for %1$s"
+    },
+    {
+      "name": "settings_shuangpin_key_preview",
+      "value": "Key preview"
+    },
+    {
+      "name": "settings_shuangpin_save_and_use",
+      "value": "Save and use"
+    },
+    {
+      "name": "settings_dictionary_busy",
+      "value": "Processing…"
+    },
+    {
+      "name": "settings_dictionary_source_conflict",
+      "value": "Create a new group to import this source."
+    },
+    {
+      "name": "settings_dictionary_name_invalid",
+      "value": "The group name must contain 1–32 characters."
+    },
+    {
+      "name": "settings_dictionary_corrupt",
+      "value": "The group data is damaged. The original file is unchanged."
+    },
+    {
+      "name": "settings_dictionary_failed",
+      "value": "The dictionary operation failed. Try again."
+    },
+    {
+      "name": "settings_dictionary_import_counts",
+      "value": "Imported: %1$d · Duplicates skipped: %2$d · Failed: %3$d"
+    },
+    {
+      "name": "settings_dictionary_import_full",
+      "value": "Imported: %1$d · Duplicates skipped: %2$d · Failed: %3$d. The group is full."
+    },
+    {
+      "name": "settings_dictionary_new_group",
+      "value": "New group"
+    },
+    {
+      "name": "settings_file_size_invalid",
+      "value": "The file is empty or exceeds the size limit."
+    },
+    {
+      "name": "settings_file_changed",
+      "value": "The file changed while it was being read. Try again."
+    },
+    {
+      "name": "settings_dictionary_select_first",
+      "value": "Select a dictionary first."
+    },
+    {
+      "name": "settings_dictionary_remove_selected",
+      "value": "Delete selected dictionaries?"
+    },
+    {
+      "name": "settings_dictionary_remove_body",
+      "value": "Delete the groups and their entries. Your other enabled groups and existing personal entries stay available."
+    },
+    {
+      "name": "settings_dictionary_choose",
+      "value": "Select %1$s"
+    },
+    {
+      "name": "settings_dictionary_status_enabled",
+      "value": "Entries: %1$d · Enabled"
+    },
+    {
+      "name": "settings_dictionary_status_disabled",
+      "value": "Entries: %1$d · Disabled"
+    },
+    {
+      "name": "settings_dictionary_pending",
+      "value": " · Pending: %1$d"
+    },
+    {
+      "name": "settings_dictionary_user",
+      "value": "Custom dictionaries"
+    },
+    {
+      "name": "settings_dictionary_imported",
+      "value": "Imported dictionaries"
+    },
+    {
+      "name": "settings_dictionary_community",
+      "value": "Community dictionaries"
+    },
+    {
+      "name": "settings_dictionary_empty",
+      "value": "No dictionary groups yet"
+    },
+    {
+      "name": "settings_dictionary_group_name",
+      "value": "Group name (defaults to file name on import)"
+    },
+    {
+      "name": "settings_dictionary_pinyin",
+      "value": "Pinyin"
+    },
+    {
+      "name": "settings_dictionary_wubi86",
+      "value": "Wubi 86"
+    },
+    {
+      "name": "settings_dictionary_wubi98",
+      "value": "Wubi 98"
+    },
+    {
+      "name": "settings_dictionary_wubixsj",
+      "value": "New Century Wubi"
+    },
+    {
+      "name": "settings_dictionary_english",
+      "value": "English"
+    },
+    {
+      "name": "settings_dictionary_phrases",
+      "value": "Quick phrases"
+    },
+    {
+      "name": "settings_dictionary_cantonese",
+      "value": "Cantonese"
+    },
+    {
+      "name": "settings_dictionary_term_first",
+      "value": "Term first (TSV)"
+    },
+    {
+      "name": "settings_dictionary_code_first",
+      "value": "Code first (TSV)"
+    },
+    {
+      "name": "settings_dictionary_han",
+      "value": "Chinese word list"
+    },
+    {
+      "name": "settings_dictionary_scel",
+      "value": "Sogou .scel dictionary"
+    },
+    {
+      "name": "settings_dictionary_create",
+      "value": "Create"
+    },
+    {
+      "name": "settings_dictionary_rename",
+      "value": "Rename"
+    },
+    {
+      "name": "settings_dictionary_rename_one",
+      "value": "Select one dictionary to rename."
+    },
+    {
+      "name": "settings_dictionary_enable_selected",
+      "value": "Enable selected"
+    },
+    {
+      "name": "settings_dictionary_disable_selected",
+      "value": "Disable selected"
+    },
+    {
+      "name": "settings_dictionary_delete_selected",
+      "value": "Delete selected"
+    },
+    {
+      "name": "settings_shuangpin_template_xiaohe",
+      "value": "Xiaohe template"
+    },
+    {
+      "name": "settings_shuangpin_template_ziranma",
+      "value": "Ziranma template"
+    },
+    {
+      "name": "settings_shuangpin_template_microsoft",
+      "value": "Microsoft template"
+    },
+    {
+      "name": "settings_shuangpin_template_shoudao",
+      "value": "Shoudao template"
+    },
+    {
+      "name": "settings_shuangpin_template_sogou",
+      "value": "Sogou template"
+    },
+    {
+      "name": "settings_shuangpin_template_jiajia",
+      "value": "Jiajia template"
+    },
+    {
+      "name": "settings_shuangpin_template_ziguang",
+      "value": "Ziguang template"
+    },
+    {
+      "name": "settings_shuangpin_template_smart_abc",
+      "value": "Smart ABC template"
+    },
+    {
+      "name": "settings_shuangpin_template_guobiao",
+      "value": "Guobiao template"
     }
   ]
 }
