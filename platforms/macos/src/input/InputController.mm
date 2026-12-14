@@ -99,6 +99,7 @@
 #import "../core/CustomTranslationBatch.h"
 #import "../cloud/TranslationCache.h"
 #include "../core/WubiCodeHintPolicy.h"
+#include "../core/WubiTraditionalForm.h"
 #include "../core/PairedPunctuation.h"
 #include "../core/PairedPunctuation.h"
 #include "../core/TypingStatistics.h"
@@ -9359,7 +9360,8 @@ static BOOL MSIMEClaimPreferenceRecovery(NSString *directory) {
     if (_appearance.traditionalOutput && !MSIMEStrictBoolean(transition[@"word_character_converted"]) &&
         MSIMEScriptConversionApplies(transition[@"commit_context"]) && [transition[@"commit"] isKindOfClass:NSString.class]) {
         NSMutableDictionary *converted = [transition mutableCopy];
-        converted[@"commit"] = MSIMEChineseOutputString(transition[@"commit"], YES, _appearance.traditionalChineseVariant);
+        const BOOL keepForm = MSIMEKeepWubiCommit(previousView, transition[@"commit_context"], transition[@"commit"]);
+        converted[@"commit"] = MSIMEChineseOutputString(transition[@"commit"], !keepForm, _appearance.traditionalChineseVariant);
         if ([cursorSuffix isKindOfClass:NSString.class])
             converted[@"commit_cursor_suffix"] = MSIMEChineseOutputString(cursorSuffix, YES, _appearance.traditionalChineseVariant);
         displayTransition = converted;
@@ -9712,7 +9714,8 @@ static BOOL MSIMEClaimPreferenceRecovery(NSString *directory) {
     NSUInteger index = 0;
     for (NSDictionary *candidate in candidates) {
         NSString *hint = MSIMEWubiCodeHint(candidate, _view, _wubiCodeHintEnabled);
-        NSString *text = CandidateTextRun(candidate, traditional, traditionalVariant, _aiBadgeString, _fixedBadgeString);
+        const BOOL convertRow = traditional && !MSIMEKeepWubiForm(_view, candidate);
+        NSString *text = CandidateTextRun(candidate, convertRow, traditionalVariant, _aiBadgeString, _fixedBadgeString);
         NSString *annotation = CandidateAnnotationRun(candidate, traditional, traditionalVariant, hint);
         NSString *reading = @"";
         if (hanjaReadings) {
@@ -9727,7 +9730,7 @@ static BOOL MSIMEClaimPreferenceRecovery(NSString *directory) {
         NSString *gloss = MSIMECandidateGlossRun(reading, translation);
         // The tooltip and the accessibility label keep the reading apart from the Hanja rather than running the two together.
         NSString *display = hanjaReadings ? (reading.length ? [NSString stringWithFormat:@"%@ %@", text, reading] : text)
-                                          : CandidateDisplayWithWubiHint(candidate, traditional, traditionalVariant, hint, _aiBadgeString, _fixedBadgeString);
+                                          : CandidateDisplayWithWubiHint(candidate, convertRow, traditionalVariant, hint, _aiBadgeString, _fixedBadgeString);
         [texts addObject:text];
         [annotations addObject:annotation];
         [displays addObject:display];
@@ -10298,7 +10301,8 @@ static const char *MSIMEMotionPresetName(msime::mac::SkinAnimationPreset preset)
                 NSString *badge = skin.decorationCandidate->stripBadge ? @"" : CandidateSourceBadge(candidate, _aiBadgeString);
                 word = MSIMEChineseOutputString([text stringByAppendingString:badge],
                     _appearance.traditionalOutput && MSIMEScriptConversionApplies(_view) &&
-                    ![candidate[@"source"] isEqual:@13] && ![candidate[@"source"] isEqual:@18],
+                    ![candidate[@"source"] isEqual:@13] && ![candidate[@"source"] isEqual:@18] &&
+                    !MSIMEKeepWubiForm(_view, candidate),
                     _appearance.traditionalChineseVariant);
             }
         }
