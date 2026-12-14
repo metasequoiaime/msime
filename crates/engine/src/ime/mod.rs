@@ -273,6 +273,11 @@ impl ImeSession {
         &self.state.request
     }
 
+    /// 双拼辅助码的有效设置。网格组字不生成普通双拼查询，直接读取会话设置。
+    pub(crate) fn shuangpin_helpcode_modes(&self) -> crate::types::ShuangpinHelpcodeModes {
+        self.shuangpin_helpcode_modes
+    }
+
     pub fn preedit(&self) -> &str {
         &self.state.preedit
     }

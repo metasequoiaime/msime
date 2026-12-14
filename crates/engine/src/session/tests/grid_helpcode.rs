@@ -658,3 +658,65 @@ fn nine_key_and_switched_off_sessions_refuse_every_operation() {
         assert_eq!(composition(&before), composition(&session.snapshot()));
     }
 }
+
+#[test]
+fn grid_direct_helpcode_matches_the_character_inside_a_phrase() {
+    let fixture = Fixture::new(SQL);
+    for grid in layouts().into_iter().filter(|grid| shuangpin(*grid)) {
+        for (first, second, wanted) in [(b'c', None, "拟好"), (b'c', Some(b'D'), "拟好")] {
+            let mut session = session_with(&fixture, grid, |options| {
+                options.shuangpin_helpcode_modes.direct_helpcode = true;
+                options.shuangpin_helpcode_modes.direct_helpcode_uppercase = second.is_some();
+                options.grid_helpcode = false;
+            });
+            type_reading(&mut session, grid, "ni");
+            assert!(session.grid_key(first).handled);
+            if let Some(second) = second {
+                assert!(session.grid_key(second).handled);
+            }
+            type_reading(&mut session, grid, "hao");
+            assert!(
+                whole_words(&session).iter().any(|word| word == wanted),
+                "{grid:?} {wanted}"
+            );
+            assert!(session.snapshot().grid_helpcode_display.is_empty());
+            let index = words(&session)
+                .iter()
+                .position(|word| word == wanted)
+                .unwrap();
+            assert_eq!(session.select(index).commit.as_deref(), Some(wanted));
+            assert!(session.snapshot().editing_text.is_empty());
+        }
+    }
+}
+
+#[test]
+fn grid_direct_helpcode_is_opt_in_and_keeps_manual_helpcode_separate() {
+    let fixture = Fixture::new(SQL);
+    for grid in layouts().into_iter().filter(|grid| shuangpin(*grid)) {
+        for (direct, enabled) in [(false, true), (true, false), (true, true)] {
+            let mut session = session_with(&fixture, grid, |options| {
+                options.shuangpin_helpcode_modes.direct_helpcode = direct;
+                options.helpcode = enabled;
+            });
+            type_reading(&mut session, grid, "ni");
+            assert!(session.grid_key(b'c').handled);
+            type_reading(&mut session, grid, "hao");
+            let found = whole_words(&session).iter().any(|word| word == "拟好");
+            assert_eq!(found, direct && enabled, "{grid:?}");
+            if direct && enabled {
+                apply(&mut session, Op::Begin);
+                apply(&mut session, Op::Exact(b'a'));
+                apply(&mut session, Op::Exact(b'e'));
+                assert!(!whole_words(&session).iter().any(|word| word == "拟好"));
+                apply(&mut session, Op::Clear);
+                assert!(whole_words(&session).iter().any(|word| word == "拟好"));
+                for _ in 0..3 {
+                    assert!(session.command(Command::Backspace).handled);
+                }
+                type_reading(&mut session, grid, "hao");
+                assert_eq!(whole_words(&session)[0], "你好");
+            }
+        }
+    }
+}

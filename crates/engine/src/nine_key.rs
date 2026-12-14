@@ -2,6 +2,7 @@
 //!
 //! The digits stay the composition: a chosen spelling only rewrites its span of digits and is remembered in `locked`, and every candidate's `pinyin` is the run of digits it consumes, so selection advances the same way whichever reading produced the row.
 
+mod grid_direct;
 mod grid_exact;
 mod grid_helpcode;
 mod lenient_reading;
@@ -412,6 +413,7 @@ pub struct NineKeySession {
     completions_discounted: bool,
     /// 十四／十八键组码后的网格辅助码（`grid_helpcode`）；`None` 是没有放下分隔符。
     helpcode: Option<GridHelpcode>,
+    direct: Option<grid_direct::GridDirect>,
     digits: String,
     locked: Vec<String>,
     /// 用户用 `'` 切开音节的数字位置，升序，都在已锁定的部分之后。和锁定的拼写不同，切分只定下一个音节在哪里结束，两边数字的各种读法都还保留：`94'26` 可以是 xi'an，也可以是 yi'an，但不会是 xian。
@@ -538,6 +540,7 @@ impl NineKeySession {
             remember_recent: true,
             completions_discounted: false,
             helpcode: None,
+            direct: None,
             digits: String::new(),
             locked: Vec::new(),
             splits: Vec::new(),
@@ -1815,6 +1818,24 @@ impl NineKeySession {
                 if precise {
                     candidates.push(candidate);
                 } else {
+                    push_ranked(
+                        &mut candidates,
+                        &mut leading,
+                        candidate,
+                        prefer_exact,
+                        initials_lead,
+                        grid,
+                    );
+                }
+            }
+        }
+        if let Some(direct) = self
+            .direct
+            .as_ref()
+            .filter(|_| self.locked.is_empty() && initial.is_none() && splits.is_empty())
+        {
+            for candidate in direct.candidates(&mut dictionary, grid, remaining) {
+                if !self.single_character_only || !is_han_phrase(&candidate.word) {
                     push_ranked(
                         &mut candidates,
                         &mut leading,

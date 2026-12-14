@@ -329,6 +329,21 @@ impl Session {
         {
             return KeyResult::unhandled();
         }
+        if !self.nine_key.active() {
+            let modes = self.input.engine.shuangpin_helpcode_modes();
+            let direct = matches!(
+                grid,
+                KeyGrid::FourteenKeyShuangpin(_) | KeyGrid::EighteenKeyShuangpin(_)
+            ) && modes.direct_helpcode
+                && self.input.helpcode_enabled();
+            self.nine_key.set_grid_direct(
+                self.input
+                    .helpcode_keymap
+                    .clone()
+                    .filter(|table| direct && !table.is_empty()),
+                modes.direct_helpcode_uppercase,
+            );
+        }
         let result = self.nine_key.character(code);
         self.after_nine_key(result)
     }
