@@ -2134,9 +2134,9 @@ mod tests {
         for (name, predicate) in off {
             assert!(!predicate(scheme), "{name}");
         }
-        // 除上面两处外，每个谓词都与粤拼相同。
+        // 除 `accepts_apostrophe`、`draws_reading`、`nine_key` 外，每个谓词都与粤拼相同。
         for (name, predicate) in on.into_iter().chain(off) {
-            if name == "accepts_apostrophe" || name == "draws_reading" {
+            if name == "accepts_apostrophe" || name == "draws_reading" || name == "nine_key" {
                 assert_ne!(
                     predicate(scheme),
                     predicate(SchemeType::Cantonese),
