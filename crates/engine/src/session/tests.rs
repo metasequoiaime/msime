@@ -3461,6 +3461,50 @@ fn complete_shuangpin_and_ambiguous_direct_helpcodes_both_commit_the_whole_input
 }
 
 #[test]
+fn xiaohe_standalone_four_keys_keep_the_plain_first_word_and_commit_the_shape_match() {
+    let fixture = Fixture::new(
+        "CREATE TABLE tbl_1_q(key TEXT,jp TEXT,value TEXT,weight INTEGER);\
+         INSERT INTO tbl_1_q VALUES('qu','q','区',900),('qu','q','去',100);\
+         CREATE TABLE tbl_2_q(key TEXT,jp TEXT,value TEXT,weight INTEGER);\
+         INSERT INTO tbl_2_q VALUES('qu''tong','qt','去痛',900),('qu''tong','qt','趋同',800);",
+    );
+    let codes = Arc::new(
+        crate::helpcode::HelpcodeKeymap::from_table_bytes(include_bytes!(
+            "../../../../resources/helpcodes/xiaohe_helpcode.txt"
+        ))
+        .unwrap(),
+    );
+    for enabled in [false, true] {
+        let mut session = fixture.session_with(|options| {
+            options.scheme = SchemeType::Shuangpin;
+            options.shuangpin_profile = ShuangpinProfileKind::Xiaohe;
+            options.helpcode = true;
+            options.helpcode_table = Some(codes.clone());
+            options.shuangpin_helpcode_modes.direct_helpcode = enabled;
+            options.shuangpin_helpcode_modes.direct_helpcode_uppercase = false;
+            options.shuangpin_helpcode_modes.direct_helpcode_slash = false;
+        });
+        type_text(&mut session, "quts");
+        let candidates = words(&session);
+        assert_eq!(
+            &candidates[..2],
+            &["去痛", if enabled { "去" } else { "趋同" }]
+        );
+        if enabled {
+            assert_eq!(session.select(1).commit.as_deref(), Some("去"));
+            assert!(session.snapshot().editing_text.is_empty());
+            type_text(&mut session, "quts");
+            let alternate = index_of(&session, "趋同");
+            assert_eq!(session.select(alternate).commit.as_deref(), Some("趋同"));
+            assert!(session.snapshot().editing_text.is_empty());
+            type_text(&mut session, "quts");
+        }
+        assert_eq!(session.select(0).commit.as_deref(), Some("去痛"));
+        assert!(session.snapshot().editing_text.is_empty());
+    }
+}
+
+#[test]
 fn ziranma_shouyou_complete_phrases_keep_the_plain_reading_and_commit_once() {
     let fixture = Fixture::new(
         "CREATE TABLE tbl_3_s(key TEXT,jp TEXT,value TEXT,weight INTEGER);\
