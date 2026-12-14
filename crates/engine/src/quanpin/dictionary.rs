@@ -1535,10 +1535,7 @@ impl QuanpinDictionary {
                 && segments
                     .iter()
                     .any(|part| fuzzy_variant_count(part, fuzzy) > 1)
-                // A complete fuzzy dictionary word already occupies the
-                // whole-input slot. Keep the stand-in sentence path on the
-                // literal lattice so the existing exact-before-sentence
-                // ordering remains intact.
+                // 已有覆盖全输入的模糊整词时走字面词格，保留既有的精确词先于替补整句顺序。
                 && !crate::lattice::fuzzy::has_whole_word(database, segments, fuzzy);
             let decoded = if !expand && span_count <= LATTICE_SPAN_CACHE_CAPACITY {
                 warm_lattice_span_cache(
@@ -1577,17 +1574,18 @@ impl QuanpinDictionary {
                         exact(span)
                     }
                 };
-                let mut resume = BeamResume {
+                // 展开模糊跨度时图边顺序与字面图不同，不与字面图共用前缀束缓存，避免跨查询复用错位边下标。
+                let mut resume = (!expand).then_some(BeamResume {
                     syllables: segments,
                     cache: &mut self.beam_prefixes,
                     personal_version,
-                };
+                });
                 decode_lattice(
                     segments,
                     &mut lookup,
                     &options,
                     typo_source,
-                    Some(&mut resume),
+                    resume.as_mut(),
                 )
             };
             if let Some(decoded) = &decoded {
@@ -2504,8 +2502,8 @@ fn yield_stand_in_sentence_to_fuzzy_rows(result: &mut [WordItem]) {
     if typed_reading_answers {
         return;
     }
-    // 稳定排序：模糊行整体挪到前面，各自内部的先后不变。
-    result[..bucket].sort_by_key(|item| !item.fuzzy);
+    // 稳定排序：只把覆盖全输入的模糊词库行挪到替补整句前面，不把低分模糊整句提到高分字面整句前面。
+    result[..bucket].sort_by_key(|item| !(item.fuzzy && item.source.is_dictionary()));
 }
 
 /// 带纠错标记的行整组从第二页开头接上（字面行不够一页时接在全部字面行后面），两组内部先后不变。只在输入是合法全拼、纠错读法被延后时调用（#11772）：首页和首选归字面读法，打错了的用户翻一页仍看得到改正。
