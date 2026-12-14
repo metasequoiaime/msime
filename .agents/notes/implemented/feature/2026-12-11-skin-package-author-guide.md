@@ -8,7 +8,7 @@ Issue #12315 同时询问 Android 正式版时间表、`skin.toml` 第三方规�
 
 ## Decision
 
-新增 `docs/skin-packages.md`，只记录当前代码已经实现的候选窗口 `skin.toml` 包结构、schema v1/v2 的主要边界、桌面文件夹导入、桌面社区发布限制、MCP 复用路径，以及 Android 候选窗口皮肤和触屏键盘皮肤的区别。文档明确指出 Android 0.9.0 没有 `skin.toml` 候选窗口皮肤的导入或发布入口，也不为 Android 正式版时间表、第三方审核 SLA 或未来开放渠道作承诺。
+新增 `docs/skin-packages.md`，只记录当前代码已经实现的候选窗口 `skin.toml` 包结构、schema v1/v2 的主要边界、桌面皮肤目录放置与沙箱宿主（iOS / HarmonyOS 2in1）文件夹导入、桌面社区发布限制、MCP 复用路径，以及 Android 候选窗口皮肤和触屏键盘皮肤的区别。文档明确指出 Android 0.9.0 没有 `skin.toml` 候选窗口皮肤的导入或发布入口，也不为 Android 正式版时间表、第三方审核 SLA 或未来开放渠道作承诺。
 
 ## Alternatives considered
 
