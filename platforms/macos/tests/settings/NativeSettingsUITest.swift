@@ -498,7 +498,7 @@ private final class FakeDocument: @unchecked Sendable {
     check(ShortcutChord.display("") == nil, "an empty chord shows nothing")
   }
 
-  static func testPages() {
+  @MainActor static func testPages() {
     func controls(keys: Bool = true, punctuation: Bool, backtick: Bool = false, updates: Bool = false) -> SettingsControls {
       SettingsControls.decode(try! JSONSerialization.data(withJSONObject: [
         "revision": 1,
@@ -529,6 +529,21 @@ private final class FakeDocument: @unchecked Sendable {
     check(NativeSettingsPage.available(in: controls(keys: false, punctuation: false, updates: true)) == [.updates], "the updates group stands on its own row")
     check(NativeSettingsPage.resolve("updates", in: controls(punctuation: true, updates: true)) == .updates, "the updates page opens by name")
     check(NativeSettingsPage.resolve("updates", in: controls(keys: false, punctuation: true)) == .punctuation, "an updates page Rust does not offer falls back to the first group")
+    let available = controls(punctuation: true, updates: true)
+    let withoutCollections = NativeSettingsNavigation(requested: "dictionary")
+    withoutCollections.settle(with: available)
+    check(withoutCollections.selection == .keys, "没有本地分组操作的宿主回退到第一个分组")
+    var opens = 0
+    let withCollections = NativeSettingsNavigation(requested: "dictionary", openDictionaryCollections: {
+      opens += 1
+      return true
+    })
+    check(withCollections.availablePages(in: available) == [.keys, .punctuation, .dictionary, .updates], "词库出现在标点和更新之间")
+    let noPreferences = controls(keys: false, punctuation: false)
+    withCollections.settle(with: noPreferences)
+    check(withCollections.selection == .dictionary, "能打开只包含管理操作的词库页")
+    check(opens == 0, "切换词库页时不打开词库分组窗口")
+    check(withCollections.openDictionaryCollections?() == true && opens == 1, "打开操作调用宿主一次")
   }
 
   static func testPatchShape() {

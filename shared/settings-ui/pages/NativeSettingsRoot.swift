@@ -1,10 +1,11 @@
 import SwiftUI
 
-/// 原生设置窗口的分组，侧栏按声明顺序列出。每组列出它包含的偏好键：一组里没有 Rust 说要出现（`offered`）的行时，侧栏里不列这一组。
+/// 原生设置窗口的分组，侧栏按声明顺序列出。偏好行由 Rust 的 `offered` 决定，词库页由宿主提供的打开操作决定。
 enum NativeSettingsPage: String, CaseIterable, Identifiable, Hashable {
   case input
   case keys
   case punctuation
+  case dictionary
   case updates
 
   var id: String { rawValue }
@@ -14,6 +15,7 @@ enum NativeSettingsPage: String, CaseIterable, Identifiable, Hashable {
     case .input: return "输入"
     case .keys: return "按键"
     case .punctuation: return "标点"
+    case .dictionary: return "词库"
     case .updates: return "更新"
     }
   }
@@ -23,6 +25,7 @@ enum NativeSettingsPage: String, CaseIterable, Identifiable, Hashable {
     case .input: return "character.cursor.ibeam"
     case .keys: return "keyboard"
     case .punctuation: return "quote.opening"
+    case .dictionary: return "books.vertical"
     case .updates: return "arrow.down.circle"
     }
   }
@@ -33,18 +36,21 @@ enum NativeSettingsPage: String, CaseIterable, Identifiable, Hashable {
     case .keys:
       return [SettingsKey.shiftTapUppercaseEnglish, SettingsKey.symbolPanelLeftOptionHold, SettingsKey.addSelectedWord, SettingsKey.openCloudClipboard]
     case .punctuation: return [SettingsKey.preserveEnglishPunctuation]
+    case .dictionary: return []
     case .updates: return [SettingsKey.updateAutoDownload]
     }
   }
 
   /// 本机这份偏好下要列出的分组，按固定顺序。
-  static func available(in controls: SettingsControls) -> [NativeSettingsPage] {
-    allCases.filter { page in page.keys.contains(where: controls.offers) }
+  static func available(in controls: SettingsControls, includesDictionary: Bool = false) -> [NativeSettingsPage] {
+    allCases.filter { page in
+      page == .dictionary ? includesDictionary : page.keys.contains(where: controls.offers)
+    }
   }
 
   /// `--native-settings=<page>` 里的页名；不认识的页名和空名打开第一个可用的分组。
-  static func resolve(_ identifier: String?, in controls: SettingsControls) -> NativeSettingsPage? {
-    let pages = available(in: controls)
+  static func resolve(_ identifier: String?, in controls: SettingsControls, includesDictionary: Bool = false) -> NativeSettingsPage? {
+    let pages = available(in: controls, includesDictionary: includesDictionary)
     if let identifier, let page = NativeSettingsPage(rawValue: identifier), pages.contains(page) { return page }
     return pages.first
   }
@@ -57,9 +63,16 @@ final class NativeSettingsNavigation: ObservableObject {
   private var requested: String?
   private var hasRequest: Bool
 
-  init(requested: String?) {
+  let openDictionaryCollections: (@MainActor () -> Bool)?
+
+  init(requested: String?, openDictionaryCollections: (@MainActor () -> Bool)? = nil) {
+    self.openDictionaryCollections = openDictionaryCollections
     self.requested = requested
     hasRequest = true
+  }
+
+  func availablePages(in controls: SettingsControls) -> [NativeSettingsPage] {
+    NativeSettingsPage.available(in: controls, includesDictionary: openDictionaryCollections != nil)
   }
 
   /// 打开 `page` 那一组；规则还没读出来时等 `settle(with:)`。
@@ -72,9 +85,9 @@ final class NativeSettingsNavigation: ObservableObject {
   /// 规则读出来或变了以后调用：有待打开的页名就落到它上面，否则当前分组不再可用时换到第一个。
   func settle(with controls: SettingsControls?) {
     guard let controls else { return }
-    let pages = NativeSettingsPage.available(in: controls)
+    let pages = availablePages(in: controls)
     if hasRequest {
-      selection = NativeSettingsPage.resolve(requested, in: controls)
+      selection = NativeSettingsPage.resolve(requested, in: controls, includesDictionary: openDictionaryCollections != nil)
       requested = nil
       hasRequest = false
     } else if let current = selection, pages.contains(current) {
@@ -103,7 +116,7 @@ struct NativeSettingsRoot: View {
   }
 
   private var pages: [NativeSettingsPage] {
-    store.controls.map(NativeSettingsPage.available(in:)) ?? []
+    store.controls.map(navigation.availablePages(in:)) ?? []
   }
 
   @ViewBuilder private var detail: some View {
@@ -112,6 +125,8 @@ struct NativeSettingsRoot: View {
       case .input: InputPage(store: store, controls: controls)
       case .keys: KeysPage(store: store, controls: controls)
       case .punctuation: PunctuationPage(store: store, controls: controls)
+      case .dictionary:
+        if let open = navigation.openDictionaryCollections { DictionaryPage(openCollections: open) }
       case .updates: UpdatesPage(store: store, controls: controls)
       }
     } else if let failure = store.loadFailure {

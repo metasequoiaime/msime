@@ -282,6 +282,12 @@ struct AccountSettingsView: View {
       .opacity(signedIn ? 1 : 0.38)
       .accessibilityIdentifier("accountManualSync")
       MeDivider()
+      NavigationLink { SettingsWebDAVView() } label: {
+        MeRow(symbol: "externaldrive.connected.to.line.below", title: "WebDAV 设置同步")
+      }
+      .buttonStyle(PressFillButtonStyle())
+      .accessibilityIdentifier("accountSettingsWebDAV")
+      MeDivider()
       // 与 Android「我的」→「同步」里的同名一行相同：输入 QQ 群里机器人给的绑定码，之后在群里用 /stats 看打字数据。
       NavigationLink { QQLinksView() } label: {
         MeRow(symbol: "person.2.circle.fill", title: "绑定 QQ 群助手",

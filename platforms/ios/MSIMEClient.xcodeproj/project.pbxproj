@@ -9,9 +9,12 @@
 /* Begin PBXBuildFile section */
 		099479FFB3E14DCB359C6673 /* TypingKeyLanguageDocumentTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5DE7D45FD9B7124BF1106E0 /* TypingKeyLanguageDocumentTests.swift */; };
 		22E3717636AA51F3A8F97D8A /* StatisticsKeyLanguagePicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = D228FF746ACFB530420833C1 /* StatisticsKeyLanguagePicker.swift */; };
+		24A3357233A8669D20AE9BCA /* IOSSettingsWebDAV.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00CBE0C92C0CF11A65F61756 /* IOSSettingsWebDAV.swift */; };
+		3D5C3170C94212E1E5003CD7 /* SettingsWebDAVView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD5958821702E82B0C7CF027 /* SettingsWebDAVView.swift */; };
 		50758D3A913F97FAD047866C /* TypingKeyLanguages.swift in Sources */ = {isa = PBXBuildFile; fileRef = E29475F20237C310EDC135B4 /* TypingKeyLanguages.swift */; };
 		5C6841630657A2CD4DBEC343 /* TypingKeyLanguages.swift in Sources */ = {isa = PBXBuildFile; fileRef = E29475F20237C310EDC135B4 /* TypingKeyLanguages.swift */; };
 		61106C56445AD7D3035FC8AD /* TypingKeyLanguages.swift in Sources */ = {isa = PBXBuildFile; fileRef = E29475F20237C310EDC135B4 /* TypingKeyLanguages.swift */; };
+		9ABFCF48BAEFD12058EC9B08 /* SettingsWebDAVCenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = F406BB82EF5457B3DA55EF51 /* SettingsWebDAVCenter.swift */; };
 		BBA116FCE628B9179DB6E51D /* TypingKeyLanguages.swift in Sources */ = {isa = PBXBuildFile; fileRef = E29475F20237C310EDC135B4 /* TypingKeyLanguages.swift */; };
 		BEDAB50EFE0F702E215C9F19 /* KeyboardHoldOptionsLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06D05658162ADB3452DE610E /* KeyboardHoldOptionsLayout.swift */; };
 		A00007C9E7A17886336A1416 /* KeyboardHoldOptionsLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06D05658162ADB3452DE610E /* KeyboardHoldOptionsLayout.swift */; };
@@ -954,6 +957,7 @@
 		BFD417BB1989C1BBF616297A /* VoicePolishPrompt.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 74D6B4A4DE5179C661538C9C /* VoicePolishPrompt.cpp */; };
 		C02096B80C178CBCCC15C8AD /* MetasequoiaInputSessionBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 64BB65376FD7113B8AD828FB /* MetasequoiaInputSessionBridge.swift */; };
 		C09E5057BBBC7ED8F72018E8 /* SharedNumber.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90BC92FC1B37877C543213DF /* SharedNumber.swift */; };
+		C0C4BCEF2816C68AEEE1A025 /* SettingsWebDAVTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D5A61A970F245B682111F69 /* SettingsWebDAVTests.swift */; };
 		C10B11EA8E764F13484AA7E6 /* AIEndpointPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFC2ABA346D43E3C2EC9A54C /* AIEndpointPolicy.swift */; };
 		C11D177662FD36CB4C4FD54A /* DictionarySnapshotBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71569BF521D3B35B511632A3 /* DictionarySnapshotBridge.swift */; };
 		C16CF622A14ECA63CEAB9B96 /* LocalSpeechModelDownload.swift in Sources */ = {isa = PBXBuildFile; fileRef = C584C3E8913D196B160E0079 /* LocalSpeechModelDownload.swift */; };
@@ -964,6 +968,7 @@
 		C2CB553744B01ABD94DD5CB4 /* KeyboardFormFactorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3C0EC95BE1054CE00B48BE7 /* KeyboardFormFactorTests.swift */; };
 		C2F73957B17C27CCD33AB971 /* MetasequoiaInputSessionBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 64BB65376FD7113B8AD828FB /* MetasequoiaInputSessionBridge.swift */; };
 		C3143AE844561F42F63CF246 /* TypingKeyPressBatch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08EB95A85D7D7EDDC70BB24C /* TypingKeyPressBatch.swift */; };
+		C34F309487FFF66A5FE40CFD /* SettingsWebDAVUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47FDD529486073E6900D3D43 /* SettingsWebDAVUITests.swift */; };
 		C34FDA68A261691647464421 /* CloudDictionaryEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = E26B440A7E12F7B2571844AD /* CloudDictionaryEditor.swift */; };
 		C436EBDA45153BE4BFDDFEDD /* HandwritingPreference.swift in Sources */ = {isa = PBXBuildFile; fileRef = E02CDCCB6B85652DB09992D7 /* HandwritingPreference.swift */; };
 		C4434161ADA1E2775930E031 /* KeyboardVoicePanelView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C85BAC20261DD7AC0622794B /* KeyboardVoicePanelView.swift */; };
@@ -1037,6 +1042,7 @@
 		D37685BD149F3C46A55FDC88 /* Security.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 095C484ED3DA6A52CA13FE71 /* Security.framework */; };
 		D39DB6F3DD7D3A23DD5A5854 /* CloudSnapshotStagingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D57EB76800825345657C463C /* CloudSnapshotStagingTests.swift */; };
 		D3AB08E805DD1EF4ACABCEFA /* CommunityUnseenItemsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8689978BDC5F40537C38D95 /* CommunityUnseenItemsTests.swift */; };
+		D3BD4A0F0736DAE4601E0C0F /* IOSSettingsWebDAV.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00CBE0C92C0CF11A65F61756 /* IOSSettingsWebDAV.swift */; };
 		D3F7CCA5FC6EB1A6FCA6095B /* BackendPreferencesClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76C6B7C24EC7317B2B471A2E /* BackendPreferencesClient.swift */; };
 		D40C673625F2A5D8FD323E8C /* KeyboardSkinCollection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89FAEEA3C7B2D7B657583FAA /* KeyboardSkinCollection.swift */; };
 		D41566CB00BACD61D32455C0 /* CandidateTranslationStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44FA49473CBC55923C7B4378 /* CandidateTranslationStore.swift */; };
@@ -1235,6 +1241,7 @@
 		FE205DB8ABBC590BC6A7BAC1 /* SherpaOnnxC.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 2CEE9A90474563EC951F0E24 /* SherpaOnnxC.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		FE3A722C8796C274D59EDD54 /* CommunityValidation.swift in Sources */ = {isa = PBXBuildFile; fileRef = F80CA053F64086B87190448F /* CommunityValidation.swift */; };
 		FE628E7FBCD9635D07D3F1E3 /* KeyboardViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33592DBFB8317D57E3C2CA80 /* KeyboardViewController.swift */; };
+		FE77B9168083EEDB0A19D142 /* SettingsWebDAVCenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = F406BB82EF5457B3DA55EF51 /* SettingsWebDAVCenter.swift */; };
 		FE7A5AFD23A82304993ABEB4 /* DictionaryCollectionsBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = D89433357BD64AD00113C660 /* DictionaryCollectionsBridge.swift */; };
 		FEB62961B9E490D1F8FD3D3A /* KeyboardServiceFallback.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7513F9E654F6379AEB99C79 /* KeyboardServiceFallback.swift */; };
 		FECAF0A541368CD5DE59DC99 /* KeyboardSoundPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4275057523E1B9976C1BA282 /* KeyboardSoundPlayer.swift */; };
@@ -1329,6 +1336,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		00CBE0C92C0CF11A65F61756 /* IOSSettingsWebDAV.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSSettingsWebDAV.swift; sourceTree = "<group>"; };
 		06D05658162ADB3452DE610E /* KeyboardHoldOptionsLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardHoldOptionsLayout.swift; sourceTree = "<group>"; };
 		00E85789EA19D3907FAA0C8A /* PersonalDictionaryStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersonalDictionaryStoreTests.swift; sourceTree = "<group>"; };
 		011C4FBDC81E473AA36023F6 /* AsynchronousLetterInputTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AsynchronousLetterInputTests.swift; sourceTree = "<group>"; };
@@ -1506,6 +1514,7 @@
 		45B65369702DF08F20727C45 /* AboutUpdateRequestStateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboutUpdateRequestStateTests.swift; sourceTree = "<group>"; };
 		460A90066E261D34294ABDB8 /* DesignKit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignKit.swift; sourceTree = "<group>"; };
 		46E0F7D8416F48D7F155DA29 /* BackspacePressState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackspacePressState.swift; sourceTree = "<group>"; };
+		47FDD529486073E6900D3D43 /* SettingsWebDAVUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsWebDAVUITests.swift; sourceTree = "<group>"; };
 		488B833986CE8AAD950359C9 /* SkinCommunityAccountTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SkinCommunityAccountTests.swift; sourceTree = "<group>"; };
 		488D8F45870DB2FAFDE45A9E /* LoginConsentPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginConsentPolicy.swift; sourceTree = "<group>"; };
 		48A3043BEB523A667119A0CF /* KeyboardKeyLayoutSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardKeyLayoutSettingsView.swift; sourceTree = "<group>"; };
@@ -1522,6 +1531,7 @@
 		4D269E12065A116211377894 /* PluginsUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PluginsUITests.swift; sourceTree = "<group>"; };
 		4D80D54CEEFD4C3DB52AF32A /* CloudDictionaryFilesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudDictionaryFilesView.swift; sourceTree = "<group>"; };
 		4E98D3FBDDCA31BF49882659 /* FakeRustTable.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FakeRustTable.swift; sourceTree = "<group>"; };
+		7D5A61A970F245B682111F69 /* SettingsWebDAVTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsWebDAVTests.swift; sourceTree = "<group>"; };
 		9776B18C73C12963EBD7C59F /* LICENSE */ = {isa = PBXFileReference; path = LICENSE; sourceTree = "<group>"; };
 		4EEF14442D510EC1782EB7C3 /* CandidateGlossPreference.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CandidateGlossPreference.swift; sourceTree = "<group>"; };
 		4EF3E802B422331FBA487D3A /* NineKeySidebarEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NineKeySidebarEditorView.swift; sourceTree = "<group>"; };
@@ -1919,6 +1929,7 @@
 		F21D593F5C1B1CFF5F5472C3 /* CommunityBlockedAuthorsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommunityBlockedAuthorsView.swift; sourceTree = "<group>"; };
 		F3223CD85934FCF0DF98B2D0 /* ClipboardHistoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardHistoryTests.swift; sourceTree = "<group>"; };
 		F3A4C31464531A1674DE5675 /* librime-octagram-BSD-3-Clause.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "librime-octagram-BSD-3-Clause.txt"; sourceTree = "<group>"; };
+		F406BB82EF5457B3DA55EF51 /* SettingsWebDAVCenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsWebDAVCenter.swift; sourceTree = "<group>"; };
 		F4F0B158DC06CDC79157E149 /* sound-packs */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "sound-packs"; path = "../../target/ios/sound-packs"; sourceTree = SOURCE_ROOT; };
 		F5267A642A062ED2B0D892A6 /* KeySoundPackPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeySoundPackPolicy.swift; sourceTree = "<group>"; };
 		F63EAB6A92E9F05D12FA4811 /* rime-wubi86-jidian-Apache-2.0.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "rime-wubi86-jidian-Apache-2.0.txt"; sourceTree = "<group>"; };
@@ -1935,6 +1946,7 @@
 		FC587235772F54E138C05322 /* GeneratedKeyboardSkin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GeneratedKeyboardSkin.swift; sourceTree = "<group>"; };
 		FCE9FBFE99AFD2EB99867C49 /* ZhuyinKeyLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZhuyinKeyLayout.swift; sourceTree = "<group>"; };
 		FCFFA6968C2114DD29D1B4C1 /* OnboardingChoices.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingChoices.swift; sourceTree = "<group>"; };
+		FD5958821702E82B0C7CF027 /* SettingsWebDAVView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsWebDAVView.swift; sourceTree = "<group>"; };
 		FD9FA2AA31325228FFBDEEEE /* CloudClipboardDriver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudClipboardDriver.swift; sourceTree = "<group>"; };
 		FE6226DE71CF70E28A4EC61D /* InputLanguageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InputLanguageTests.swift; sourceTree = "<group>"; };
 		FF3ED60154586A3CB9CCD107 /* KeyboardSkinBackgroundView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardSkinBackgroundView.swift; sourceTree = "<group>"; };
@@ -2336,6 +2348,7 @@
 				927C918D7BFAD1A07BA6622E /* SchemeDocumentSettingsTests.swift */,
 				191AB35B3CA2D670F7300C33 /* SentenceAssociationSettingsTests.swift */,
 				1291108B8D7A20F0CE599791 /* SettingsSearchAnchorTests.swift */,
+				7D5A61A970F245B682111F69 /* SettingsWebDAVTests.swift */,
 				ABDA10E9E20C074236EA1C68 /* SmartPunctuationTests.swift */,
 				62AC812E27AECC036534706F /* TouchToolbarPreferenceTests.swift */,
 				B5DE7D45FD9B7124BF1106E0 /* TypingKeyLanguageDocumentTests.swift */,
@@ -2422,6 +2435,7 @@
 				A648FB41B90E98C5CE44CA23 /* HelpcodeSettingsView.swift */,
 				3D764D60307540C5C0D0BB5C /* InputLanguage.swift */,
 				7987ED59A86BCCC48CAE3C16 /* IOSCloudSettings.swift */,
+				00CBE0C92C0CF11A65F61756 /* IOSSettingsWebDAV.swift */,
 				4D125B353EBC926D95C46617 /* LocalModeSettingsView.swift */,
 				72D81D6CD9EC76C593AD3287 /* LocalSpeechModelsView.swift */,
 				59102BFB6C7363601BC22E9E /* NineKeyShuangpinSettingsView.swift */,
@@ -2433,6 +2447,8 @@
 				71264FE18C922E544DE7E509 /* SettingsSaveFailure.swift */,
 				6302B1D0D455AE9CDAE0A746 /* SettingsScenePhaseReload.swift */,
 				6E848582BF93CA319552C7A8 /* SettingsSyncView.swift */,
+				F406BB82EF5457B3DA55EF51 /* SettingsWebDAVCenter.swift */,
+				FD5958821702E82B0C7CF027 /* SettingsWebDAVView.swift */,
 				1FECD77FD58C6D535217A3B2 /* SharedPreferenceBinding.swift */,
 				22113C1BAE3ADDD7BD466849 /* ShuangpinCustomSettingsView.swift */,
 				C2B1EE2B74FA847FA78E98B1 /* SkinAppearanceSettingsView.swift */,
@@ -3082,6 +3098,7 @@
 				80953FD77F048684F3CA2F91 /* NineKeyFlickSystemUITests.swift */,
 				84E0EA58776B85E03854D05F /* OnboardingUITests.swift */,
 				4D269E12065A116211377894 /* PluginsUITests.swift */,
+				47FDD529486073E6900D3D43 /* SettingsWebDAVUITests.swift */,
 			);
 			path = UITests;
 			sourceTree = "<group>";
@@ -3628,6 +3645,7 @@
 				647088BD5CFBC7404B5A5845 /* NineKeyFlickSystemUITests.swift in Sources */,
 				7F0BC1EC35ED9E3F7B3042B1 /* OnboardingUITests.swift in Sources */,
 				9257842FF7B0E46AA3C29326 /* PluginsUITests.swift in Sources */,
+				C34F309487FFF66A5FE40CFD /* SettingsWebDAVUITests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -3809,6 +3827,7 @@
 				0B2C4AC261B9DB29A5CD0519 /* IOSResourcePackTests.swift in Sources */,
 				52F479E64A93D99AE4B5C739 /* IOSResourcePacks.swift in Sources */,
 				6257694B916A7909C9A59283 /* IOSRustAccount.swift in Sources */,
+				24A3357233A8669D20AE9BCA /* IOSSettingsWebDAV.swift in Sources */,
 				E84C87D05719F5BA554925BC /* IOSSharedPaths.swift in Sources */,
 				ACD754032EEF040993AE9A0C /* IdleMaintenancePoll.swift in Sources */,
 				C6F8712ADCE440700CA5F6BE /* IdleMaintenancePollTests.swift in Sources */,
@@ -3971,6 +3990,8 @@
 				053F6BE17BB7D5FDFF3C7A33 /* SettingsScenePhaseReload.swift in Sources */,
 				5B897944862158F2AF122A28 /* SettingsSearchAnchor.swift in Sources */,
 				3FE686B820637AC55FF201B7 /* SettingsSearchAnchorTests.swift in Sources */,
+				FE77B9168083EEDB0A19D142 /* SettingsWebDAVCenter.swift in Sources */,
+				C0C4BCEF2816C68AEEE1A025 /* SettingsWebDAVTests.swift in Sources */,
 				9083CF22972F148E879F20F5 /* SharedNumber.swift in Sources */,
 				860E4B67446CCF79E5EDE19F /* SharedNumberTests.swift in Sources */,
 				4283DDC0A54E1F5C8F26F884 /* SharedPreferenceBinding.swift in Sources */,
@@ -4710,6 +4731,7 @@
 				3C122AE0A408A6B74ACE65E0 /* IOSResourcePackStore.swift in Sources */,
 				D6B7F126F1138A54C102266D /* IOSResourcePacks.swift in Sources */,
 				536A5975F8E397C04234791C /* IOSRustAccount.swift in Sources */,
+				D3BD4A0F0736DAE4601E0C0F /* IOSSettingsWebDAV.swift in Sources */,
 				9504DD18E9D108775FED3193 /* IOSSharedPaths.swift in Sources */,
 				034DD8860B75788AA27A3C18 /* ImeModeMemoryPreference.swift in Sources */,
 				B5F59564A0FB4F0D99604646 /* InlinePreeditPreference.swift in Sources */,
@@ -4791,6 +4813,8 @@
 				460D599617C4455A3D293C9C /* SettingsScenePhaseReload.swift in Sources */,
 				83FACBB8DCEEBE58387E4AFC /* SettingsSearchAnchor.swift in Sources */,
 				699557FB707612D2085E3A30 /* SettingsSyncView.swift in Sources */,
+				9ABFCF48BAEFD12058EC9B08 /* SettingsWebDAVCenter.swift in Sources */,
+				3D5C3170C94212E1E5003CD7 /* SettingsWebDAVView.swift in Sources */,
 				2F4A629CA2AB65BE1507E206 /* SharedNumber.swift in Sources */,
 				E3E039CE4FA6BAD6A85483EF /* SharedPreferenceBinding.swift in Sources */,
 				29FC007FD8595F7C36B3A395 /* ShuangpinCustomLayout.swift in Sources */,

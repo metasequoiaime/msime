@@ -59,6 +59,7 @@ public:
       // 仅放行共享格式明确省略的叶字段及其类型；未知路径和缺少中间对象仍不能补造。
       const bool optional_boolean = change.value.is_boolean() &&
           (change.path == std::vector<std::string>{"navigation", "mouse_wheel"} ||
+           change.path == std::vector<std::string>{"navigation", "tab_moves_candidate"} ||
            change.path == std::vector<std::string>{"backspace_reverts_selection"} ||
            change.path == std::vector<std::string>{"escape_keeps_selected_word"} ||
            change.path == std::vector<std::string>{"second_third_candidate", "enabled"} ||
@@ -88,7 +89,11 @@ public:
       const bool optional_style = change.value.is_string() &&
           (change.path == std::vector<std::string>{"quote_style"} ||
            change.path == std::vector<std::string>{"bracket_style"} ||
+           // 共享格式省略默认的 `s2t`，首次选择台湾变体时要能写入该叶字段。
+           change.path == std::vector<std::string>{"traditional_chinese_variant"} ||
            change.path == std::vector<std::string>{"last_chinese_scheme"} ||
+           // 纠错标注缺省 `full` 时共享序列化不写这一项，第一次改为仅星号或关闭时要能补上叶字段。
+           change.path == std::vector<std::string>{"candidate_correction_display"} ||
            // 五笔自造词位置缺省 `bottom` 时共享序列化不写这一项，第一次选「置顶」要能补上叶字段。
            change.path == std::vector<std::string>{"wubi_phrase_placement"} ||
            // 语音标点是 auto 时共享序列化不写这一项，第一次改成别的取值要能补上叶字段。
