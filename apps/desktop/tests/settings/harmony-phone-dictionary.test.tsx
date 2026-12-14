@@ -6,6 +6,7 @@ import type { CommunityResource, DictionaryClient } from "@msime/ui";
 import { ToastProvider } from "../../../../packages/ui/src/core/toast";
 import { DictionarySettingsPage } from "../../../../packages/ui/src/settings/pages/dictionary-page";
 import {
+  englishSettingsPageTitle,
   SettingsLanguageContext,
   type SettingsLanguage,
 } from "../../../../packages/ui/src/settings/settings-language";
@@ -65,6 +66,8 @@ function resource(id: string, name: string): CommunityResource {
 
 function setup({
   harmonyPhone = true,
+  harmonyDesktop = false,
+  contribution = false,
   scel = false,
   importBytes = false,
   strict = false,
@@ -137,29 +140,45 @@ function setup({
     detail: vi.fn(async (id: string) => resource(id, id === "r-game" ? "游戏术语" : "网络流行语")),
   };
   const saveExport = vi.fn().mockResolvedValue("/synthetic/export.txt");
+  const openCloudDictionary = vi.fn();
+  const openExternalUrl = vi.fn();
+  const openPanel = vi.fn();
   const setDraft = vi.fn();
   const selectPage = vi.fn();
   const openCommunityGallery = vi.fn();
+  let currentLanguage = language;
   const model = {
     client: {
       dictionary,
       saveExport,
       dictionaryCollections: collections,
       communityResources,
-      openCloudDictionary: vi.fn(),
+      openCloudDictionary,
+      openExternalUrl: contribution ? openExternalUrl : undefined,
     },
     draft: { learning: true },
     setDraft,
     busy: false,
     page: "dictionary",
-    harmonyPlatform: harmonyPhone,
+    harmonyPlatform: harmonyPhone || harmonyDesktop,
     mobilePlatform: harmonyPhone,
-    openPanel: vi.fn(),
-    pageEntry: (id: string) => (id === "vocabulary" ? { id, title: "背单词" } : undefined),
+    openPanel,
+    openExternalUrl,
+    pageEntry: (id: string) =>
+      id === "vocabulary"
+        ? {
+            id,
+            title:
+              currentLanguage === "en"
+                ? englishSettingsPageTitle(id, harmonyPhone, false)
+                : "背单词",
+          }
+        : undefined,
     selectPage,
     communityGallery: null,
     openCommunityGallery,
     phrases: [],
+    clearPhraseFeedback: vi.fn(),
     phrasePage: { offset: 0, hasMore: false, status: "" },
     dictionaryFailures: [],
     loadPhrases: vi.fn(),
@@ -168,7 +187,6 @@ function setup({
     dictionaryKind: "quick_phrase",
     dictionaryFormat: "standard",
   } as unknown as SettingsFormModel;
-  let currentLanguage = language;
   const tree = (value: SettingsFormModel) => (
     <SettingsLanguageContext.Provider value={currentLanguage}>
       <SettingsFormContext.Provider value={value}>
@@ -199,6 +217,9 @@ function setup({
     saveExport,
     setDraft,
     selectPage,
+    openCloudDictionary,
+    openExternalUrl,
+    openPanel,
     openCommunityGallery,
     showGallery,
     changeDictionary,
@@ -899,6 +920,58 @@ test("学习 writes the preference and 更多 opens 背单词 and 云词库", as
   fireEvent.click(screen.getByText("背单词"));
   expect(selectPage).toHaveBeenCalledWith("vocabulary");
   expect(screen.getByText("云词库")).toBeTruthy();
+});
+
+test("英语手机词库的学习开关保持原字段，更多和投稿使用原入口", async () => {
+  const { setDraft, selectPage, openPanel, openCloudDictionary, openExternalUrl, changeLanguage } =
+    setup({ language: "en", contribution: true });
+  const learning = within(group("Learning"));
+  const toggle = learning.getByRole("switch", { name: "Learn new words" });
+  expect(toggle).toHaveProperty("checked", true);
+  expect(
+    learning.getByRole("button", {
+      name: /Prioritize words you select\. Learning stays on this device\./,
+    }),
+  ).toBeTruthy();
+  fireEvent.click(toggle);
+  const original = { learning: true, custom_phrases: [] };
+  expect(setDraft).toHaveBeenCalledOnce();
+  expect(setDraft.mock.lastCall?.[0](original)).toEqual({ ...original, learning: false });
+  changeLanguage("zh-CN");
+  expect(within(group("学习")).getByRole("switch", { name: "记忆新词" })).toBe(toggle);
+  expect(setDraft).toHaveBeenCalledOnce();
+  changeLanguage("en");
+  const more = within(group("More"));
+  const vocabulary = more.getByRole("button", { name: "Vocabulary Practice" });
+  expect(vocabulary.getAttribute("aria-describedby")).toBeTruthy();
+  expect(more.getByText("Review English words you have typed")).toBeTruthy();
+  fireEvent.click(vocabulary);
+  expect(selectPage).toHaveBeenCalledWith("vocabulary");
+  fireEvent.click(more.getByRole("button", { name: "Cloud dictionary" }));
+  expect(openPanel).toHaveBeenCalledWith(openCloudDictionary);
+  fireEvent.click(
+    within(group("Improve the public dictionary")).getByRole("button", {
+      name: "Open submission form",
+    }),
+  );
+  expect(openExternalUrl).toHaveBeenCalledWith("https://msime.app/words/");
+});
+
+test("英语鸿蒙二合一词库保留管理标签里的云词库和词汇练习入口", () => {
+  const { selectPage, openPanel, openCloudDictionary } = setup({
+    harmonyPhone: false,
+    harmonyDesktop: true,
+    language: "en",
+  });
+  fireEvent.click(screen.getByRole("tab", { name: "Manage dictionaries" }));
+  const more = within(group("More"));
+  expect(more.getByText("Review English words you have typed")).toBeTruthy();
+  fireEvent.click(more.getByRole("button", { name: /Vocabulary Practice/ }));
+  expect(selectPage).toHaveBeenCalledWith("vocabulary");
+  fireEvent.click(
+    within(group("Cloud dictionary")).getByRole("button", { name: "Open cloud dictionary" }),
+  );
+  expect(openPanel).toHaveBeenCalledWith(openCloudDictionary);
 });
 
 test("other hosts keep the desktop dictionary form", () => {

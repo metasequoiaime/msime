@@ -100,12 +100,15 @@ export function DictionarySettingsPage() {
   } = useSettingsForm();
   const [resourceKind, setResourceKind] = useState<ResourceDictionaryKind | null>(null);
   const contribution = client.openExternalUrl && (
-    <GroupList title="完善公共词库">
+    <GroupList title={text("完善公共词库", "Improve the public dictionary")}>
       <ActionRow
-        title="提交缺失词条"
-        description="前往官网填写词语和读音，审核通过后随词库更新提供给所有人。个人学习的词不会自动公开。"
+        title={text("提交缺失词条", "Submit a missing entry")}
+        description={text(
+          "前往官网填写词语和读音，审核通过后随词库更新提供给所有人。个人学习的词不会自动公开。",
+          "Submit a word and its pronunciation on the website. Approved entries appear in public dictionary updates. Learned words are never published automatically.",
+        )}
         action={() => void openExternalUrl("https://msime.app/words/")}
-        label="前往投稿"
+        label={text("前往投稿", "Open submission form")}
       />
     </GroupList>
   );
@@ -439,12 +442,15 @@ export function DictionarySettingsPage() {
           {client.openCloudDictionary &&
             client.host?.platform !== "macos" &&
             (!client.cloudDictionary || mobilePlatform) && (
-              <GroupList title="云词库">
+              <GroupList title={text("云词库", "Cloud dictionary")}>
                 <OpenPanelRow
-                  title="云词库"
-                  description="管理同步到账号的词条和备份"
+                  title={text("云词库", "Cloud dictionary")}
+                  description={text(
+                    "管理同步到账号的词条和备份",
+                    "Manage entries and backups synced to your account",
+                  )}
                   action={() => openPanel(client.openCloudDictionary)}
-                  label="打开云词库"
+                  label={text("打开云词库", "Open cloud dictionary")}
                 />
               </GroupList>
             )}
@@ -464,8 +470,16 @@ export function DictionarySettingsPage() {
           {client.dictionary?.updates && <DictionaryUpdates request={client.dictionary.updates} />}
           {client.dictionaryManifest && <DictionaryManifestCard read={client.dictionaryManifest} />}
           <SubPageEntries
-            title="更多"
-            pages={[{ id: "vocabulary", description: "用输入过的英文单词复习词汇" }]}
+            title={text("更多", "More")}
+            pages={[
+              {
+                id: "vocabulary",
+                description: text(
+                  "用输入过的英文单词复习词汇",
+                  "Review English words you have typed",
+                ),
+              },
+            ]}
           />
           {/* 宿主提供 `resetLearnedData` 就显示（宿主只在真正能清除的桌面平台上提供）；它是危险操作，放在页末。 */}
           {client.resetLearnedData && (

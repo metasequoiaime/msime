@@ -254,10 +254,13 @@ export function HarmonyPhoneDictionary() {
         />
       )}
       {draft && (
-        <GroupList title="学习">
+        <GroupList title={text("学习", "Learning")}>
           <SwitchRow
-            title="记忆新词"
-            description="把你选过的词排到前面；只在本机学习"
+            title={text("记忆新词", "Learn new words")}
+            description={text(
+              "把你选过的词排到前面；只在本机学习",
+              "Prioritize words you select. Learning stays on this device.",
+            )}
             checked={learning}
             onChange={(next) =>
               setDraft((current) => (current ? { ...current, learning: next } : current))
@@ -266,20 +269,26 @@ export function HarmonyPhoneDictionary() {
         </GroupList>
       )}
       {(vocabulary || client.openCloudDictionary) && (
-        <GroupList title="更多">
+        <GroupList title={text("更多", "More")}>
           {vocabulary && (
             <NavRow
               variant="me"
               title={vocabulary.title}
-              description="用输入过的英文单词复习词汇"
+              description={text(
+                "用输入过的英文单词复习词汇",
+                "Review English words you have typed",
+              )}
               onClick={() => selectPage("vocabulary")}
             />
           )}
           {client.openCloudDictionary && (
             <NavRow
               variant="me"
-              title="云词库"
-              description="管理同步到账号的词条和备份"
+              title={text("云词库", "Cloud dictionary")}
+              description={text(
+                "管理同步到账号的词条和备份",
+                "Manage entries and backups synced to your account",
+              )}
               onClick={() => openPanel(client.openCloudDictionary)}
             />
           )}
