@@ -63,18 +63,35 @@ int main() {
     const auto corrected = candidate_presentation_from_view(lease, corrected_view, 0, 0, "");
     require(corrected.candidates[0].correction_annotation == "siton" &&
             corrected.candidates[0].annotation == "siton");
+    // 生产过滤函数：full 保持不变，marker 仅清掉纠错原始拼写，hidden 同时清掉星号；非纠错辅助码在三档下都保留。
+    auto full_filtered = corrected;
+    apply_correction_display(full_filtered, CandidateCorrectionDisplay::Full);
+    require(candidate_primary_text(full_filtered.candidates[0]) == "你好*");
+    require(candidate_annotation_run(full_filtered.candidates[0]) == "(siton)");
+    auto marker_filtered = corrected;
+    apply_correction_display(marker_filtered, CandidateCorrectionDisplay::Marker);
+    require(candidate_primary_text(marker_filtered.candidates[0]) == "你好*");
+    require(candidate_annotation_run(marker_filtered.candidates[0]).empty());
+    require(candidate_accessible_display(marker_filtered.candidates[0]).find("你好*") == 0);
+    require(candidate_accessible_display(marker_filtered.candidates[0]).find("siton") == std::string::npos);
+    auto hidden_filtered = corrected;
+    apply_correction_display(hidden_filtered, CandidateCorrectionDisplay::Hidden);
+    require(candidate_primary_text(hidden_filtered.candidates[0]) == "你好");
+    require(candidate_annotation_run(hidden_filtered.candidates[0]).empty());
+    require(candidate_accessible_display(hidden_filtered.candidates[0]) == "你好");
+    require(candidate_tooltip_text(hidden_filtered.candidates[0]) == "你好\n问候");
     corrected_view["candidates"][0]["annotation"] = "sitoncode";
     const auto helpcode_like = candidate_presentation_from_view(lease, corrected_view, 0, 0, "");
-    require(helpcode_like.candidates[0].annotation == "sitoncode");
-    auto marker = corrected.candidates[0];
-    marker.annotation.clear();
-    require(candidate_primary_text(marker) == "你好*");
-    require(candidate_annotation_run(marker).empty());
-    auto hidden = marker;
-    hidden.corrected = false;
-    require(candidate_primary_text(hidden) == "你好");
-    require(candidate_accessible_display(marker).find("你好*") == 0);
-    require(candidate_accessible_display(hidden) == "你好");
+    require(helpcode_like.candidates[0].annotation == "sitoncode" &&
+            helpcode_like.candidates[0].correction_annotation.empty());
+    auto helpcode_marker = helpcode_like;
+    apply_correction_display(helpcode_marker, CandidateCorrectionDisplay::Marker);
+    require(helpcode_marker.candidates[0].corrected &&
+            candidate_annotation_run(helpcode_marker.candidates[0]) == "(sitoncode)");
+    auto helpcode_hidden = helpcode_like;
+    apply_correction_display(helpcode_hidden, CandidateCorrectionDisplay::Hidden);
+    require(!helpcode_hidden.candidates[0].corrected &&
+            candidate_annotation_run(helpcode_hidden.candidates[0]) == "(sitoncode)");
     require(candidate_annotation_run(projected.candidates[1]).empty());
     require(candidate_annotation_run(projected.candidates[2]) == "(hao)");
     // 插件注释单独占释义那一段的最后一行；没有释义时它就是唯一的一行，斜体从开头画起。悬停提示里也有它，和 macOS 的 toolTip 一样。

@@ -1,4 +1,5 @@
 #pragma once
+#include "CandidateCorrectionDisplay.h"
 #include <nlohmann/json.hpp>
 #include <algorithm>
 #include <filesystem>
@@ -8,8 +9,6 @@
 #include <vector>
 
 namespace msime::windows {
-enum class CandidateCorrectionDisplay : unsigned { Full = 0, Marker = 1, Hidden = 2 };
-
 struct CandidateLayoutSettings {
   bool horizontal = false;
   // `candidate_preedit_style` 决定文字，区域开关单独决定首行是否存在。

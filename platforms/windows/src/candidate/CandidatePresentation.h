@@ -1,5 +1,6 @@
 #pragma once
 #include "CandidateActionAvailability.h"
+#include "CandidateCorrectionDisplay.h"
 #include "CandidateExpandPanel.h"
 #include "CandidateGlossReadings.h"
 #include "ChineseTextConversion.h"

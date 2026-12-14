@@ -735,7 +735,10 @@ std::optional<CandidatePresentation> CandidateWindow::read_presentation() const 
   // 非阻塞读取争用不代表组字结束。只沿用仍属当前焦点的可见帧，真实快照（包括明确隐藏）始终优先。
   if (!value && !finishing_animation_ && shown_ && shown_->visible &&
       lease_current_ && lease_current_(shown_->lease))
-    return shown_;
+    value = shown_;
+  // 定位与绘制共用过滤后的帧，避免测量尺寸和实际绘制的纠错标注不一致导致截断或漏滤。
+  if (value)
+    apply_correction_display(*value, correction_display_);
   return value;
 }
 
@@ -912,17 +915,6 @@ void CandidateWindow::keep_on_top() {
 }
 void CandidateWindow::reposition() {
   auto value = read_presentation();
-  if (value && value->visible && correction_display_ != CandidateCorrectionDisplay::Full) {
-    for (auto &candidate : value->candidates) {
-      if (!candidate.corrected)
-        continue;
-      if (!candidate.correction_annotation.empty() &&
-          candidate.annotation == candidate.correction_annotation)
-        candidate.annotation.clear();
-      if (correction_display_ == CandidateCorrectionDisplay::Hidden)
-        candidate.corrected = false;
-    }
-  }
   if (!value || !value->visible) {
     hide_for(value);
     return;
