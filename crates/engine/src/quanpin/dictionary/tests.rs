@@ -757,6 +757,26 @@ fn typing_full_pinyin_fixture() -> Fixture {
 }
 
 #[test]
+fn unfinished_full_pinyin_keeps_candidates_for_the_complete_prefix() {
+    let fixture = Fixture::new();
+    fixture
+        .insert("tian", "天", 10_000)
+        .insert("tian'an", "天安", 1_000)
+        .insert("tian'an'yue", "天安月", 100)
+        .insert("tiao'nan'yue'hai", "跳南月海", 10_000);
+    let mut dictionary = QuanpinDictionary::new(&fixture.paths);
+    for mask in [NONE, WITH_DELETION] {
+        let before = query(&mut dictionary, "tiananyue", "", mask);
+        assert_eq!(dictionary.pinyin_segmentation, "tian'an'yue");
+        assert!(before[0].word.starts_with("天安"));
+
+        let after = query(&mut dictionary, "tiananyueh", "", mask);
+        assert_eq!(dictionary.pinyin_segmentation, "tian'an'yue'h");
+        assert!(after[0].word.starts_with("天安"), "{:?}", words(&after));
+    }
+}
+
+#[test]
 fn corrections_of_full_pinyin_being_typed_stay_off_the_first_page() {
     let fixture = typing_full_pinyin_fixture();
     let mut dictionary = QuanpinDictionary::new(&fixture.paths);

@@ -2227,6 +2227,62 @@ fn short_exact_mixed_english_keeps_chinese_first_and_commits_without_a_mode_swit
     }
 }
 
+#[test]
+fn selecting_short_mixed_english_can_make_it_the_first_candidate() {
+    let fixture = Fixture::new(&format!(
+        "{HELLO_FIXTURE}\nCREATE TABLE tbl_2_o(key TEXT,jp TEXT,value TEXT,weight INTEGER);\n\
+         INSERT INTO tbl_2_o VALUES('ou''kan','ok','偶看',100);"
+    ))
+    .with_english("INSERT INTO english_words VALUES('ok','OK',1000),('he','HE',842847219);");
+    let configure = |options: &mut SessionOptions| {
+        options.english.mixed_candidates = true;
+        options.english.minimum_prefix = 5;
+        options.helpcode = false;
+        options.frequency.mode = FrequencyAdjustmentMode::Promote;
+        options.frequency.trigger_count = 2;
+        options.learning = true;
+    };
+    let mut without_learning = fixture.session_with(|options| {
+        configure(options);
+        options.learning = false;
+    });
+    for _ in 0..3 {
+        type_text(&mut without_learning, "ok");
+        assert_eq!(&words(&without_learning)[..2], ["偶看", "OK"]);
+        assert_eq!(
+            select_word(&mut without_learning, "OK").commit.as_deref(),
+            Some("OK")
+        );
+    }
+    drop(without_learning);
+
+    let mut session = fixture.session_with(configure);
+    for _ in 0..2 {
+        type_text(&mut session, "ok");
+        assert_eq!(&words(&session)[..2], ["偶看", "OK"]);
+        let selected = select_word(&mut session, "OK");
+        assert_eq!(selected.commit.as_deref(), Some("OK"));
+        assert_eq!(selected.diagnostic, None);
+    }
+    drop(session);
+
+    let mut session = fixture.session_with(configure);
+    type_text(&mut session, "ok");
+    assert_eq!(&words(&session)[..2], ["OK", "偶看"]);
+    assert_eq!(
+        session.command(Command::CommitCandidate).commit.as_deref(),
+        Some("OK")
+    );
+    for _ in 0..3 {
+        type_text(&mut session, "he");
+        assert_eq!(&words(&session)[..2], ["和", "HE"]);
+        assert_eq!(
+            select_word(&mut session, "HE").commit.as_deref(),
+            Some("HE")
+        );
+    }
+}
+
 /// 拼音拆不开、英文完全匹配整段输入时英文占首位，空格上屏英文；结束组字的标点也整段上屏这个英文词。能切成完整音节的 `he` 照旧是中文首选。
 #[test]
 fn an_exact_english_word_leads_input_pinyin_cannot_spell() {
