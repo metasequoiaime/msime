@@ -672,6 +672,43 @@ test("a community dictionary is added as its own dictionary, from its latest det
   await waitFor(() => expect(add.textContent).toBe("已添加"));
 });
 
+test("英语发现词库区显示安装状态，并保留服务端详情和图库路由", async () => {
+  const { collections, communityResources, openCommunityGallery } = setup({ language: "en" });
+  const discover = group("Discover dictionaries");
+  const alreadyAdded = await within(discover).findByRole("button", { name: "Added 网络流行语" });
+  expect(alreadyAdded).toHaveProperty("disabled", true);
+  expect(within(discover).getAllByText("@小莫 · 1 entry")).toHaveLength(2);
+  const getAddButton = () => within(discover).getByRole("button", { name: "Add 游戏术语" });
+  communityResources.detail.mockRejectedValueOnce({ code: "collections_limit" });
+  fireEvent.click(getAddButton());
+  expect(await screen.findByText("The dictionary limit has been reached.")).toBeTruthy();
+  expect(collections.installCommunity).not.toHaveBeenCalled();
+
+  const detail = deferred<CommunityResource>();
+  communityResources.detail.mockReturnValueOnce(detail.promise);
+  fireEvent.click(await within(discover).findByRole("button", { name: "Add 游戏术语" }));
+  expect(within(discover).getByRole("button", { name: "Adding… 游戏术语" })).toHaveProperty(
+    "disabled",
+    true,
+  );
+  const fresh = { ...resource("r-game", "新游戏术语"), revision: 4 };
+  await act(async () => detail.resolve(fresh));
+  expect(collections.installCommunity).toHaveBeenCalledExactlyOnceWith(fresh);
+  expect(within(discover).getByRole("button", { name: "Added 游戏术语" })).toHaveProperty(
+    "disabled",
+    true,
+  );
+  expect(
+    await screen.findByText("Added “新游戏术语”. Manage it under Installed dictionaries."),
+  ).toBeTruthy();
+  fireEvent.click(within(discover).getByRole("button", { name: "Browse more dictionaries" }));
+  expect(openCommunityGallery).toHaveBeenCalledWith({
+    category: "dictionary",
+    scope: "",
+    initialMine: false,
+  });
+});
+
 test.each(["成功", "失败"])(
   "社区词库详情等待期间更换客户端，旧详情%s不继续安装",
   async (outcome) => {

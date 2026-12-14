@@ -5,6 +5,7 @@ import type {
 } from "../community/community-resource-model";
 import { communityResourceSubtitle } from "../community/community-resource-model";
 import { GroupList, NavRow } from "../core/platform-controls";
+import { useSettingsText } from "../settings/settings-language";
 import { useAsyncGeneration } from "../settings/use-async-generation";
 import * as settings from "../settings/settings-style";
 import type { DictionaryCollectionsView } from "./dictionary-collections";
@@ -27,49 +28,61 @@ export function DiscoverDictionaries({
   onInstall: (resource: CommunityResource) => Promise<DictionaryCollectionsView | undefined>;
   onBrowseMore: () => void;
 }) {
-  const [items, setItems] = useState<CommunityResource[] | null>(null);
-  const [failure, setFailure] = useState("");
+  const text = useSettingsText();
+  const [list, setList] = useState<CommunityResource[] | "failed" | null>(null);
   const [adding, setAdding] = useState<string | null>(null);
   const discoveryGeneration = useAsyncGeneration(community);
   useEffect(() => {
     const current = discoveryGeneration.current;
+    setList(null);
     community
       .list("dictionary", "", "", 0)
       .then(
         (page) =>
-          discoveryGeneration.current === current && setItems(page.items.slice(0, DISCOVER_LIMIT)),
+          discoveryGeneration.current === current && setList(page.items.slice(0, DISCOVER_LIMIT)),
       )
-      .catch(
-        () =>
-          discoveryGeneration.current === current && setFailure("社区词库暂时读不到，请稍后再试。"),
-      );
+      .catch(() => discoveryGeneration.current === current && setList("failed"));
   }, [community]);
+  const items = Array.isArray(list) ? list : [];
+  const failure = list === "failed";
   const installed = (id: string) =>
     view?.collections.some(
       (item) => item.source.type === "community" && item.source.resource_id === id,
     ) ?? false;
   return (
-    <GroupList title="发现词库">
-      {items === null || items.length === 0 ? (
+    <GroupList title={text("发现词库", "Discover dictionaries")}>
+      {items.length === 0 ? (
         <p className={settings.groupNote} role={failure ? "alert" : undefined}>
-          {failure || (items === null ? "正在读取社区词库…" : "社区里还没有词库。")}
+          {failure
+            ? text(
+                "社区词库暂时读不到，请稍后再试。",
+                "Could not load community dictionaries. Try again later.",
+              )
+            : list === null
+              ? text("正在读取社区词库…", "Loading community dictionaries…")
+              : text("社区里还没有词库。", "No community dictionaries yet.")}
         </p>
       ) : (
         items.map((item) => {
           const done = installed(item.id);
           const pending = adding === item.id;
+          const label = done
+            ? text("已添加", "Added")
+            : pending
+              ? text("添加中", "Adding…")
+              : text("添加", "Add");
           return (
             <NavRow
               key={item.id}
               variant="me"
-              icon={<Badge>{Array.from(item.name)[0] ?? "词"}</Badge>}
+              icon={<Badge>{Array.from(item.name)[0] ?? text("词", "D")}</Badge>}
               title={item.name}
-              description={communityResourceSubtitle(item)}
+              description={communityResourceSubtitle(item, text)}
               trailing={
                 <button
                   type="button"
                   className="secondary"
-                  aria-label={`添加词库 ${item.name}`}
+                  aria-label={text(`添加词库 ${item.name}`, `${label} ${item.name}`)}
                   disabled={done || pending || busy}
                   onClick={async () => {
                     setAdding(item.id);
@@ -80,14 +93,18 @@ export function DiscoverDictionaries({
                     }
                   }}
                 >
-                  {done ? "已添加" : pending ? "添加中" : "添加"}
+                  {label}
                 </button>
               }
             />
           );
         })
       )}
-      <NavRow variant="me" title="浏览更多词库" onClick={onBrowseMore} />
+      <NavRow
+        variant="me"
+        title={text("浏览更多词库", "Browse more dictionaries")}
+        onClick={onBrowseMore}
+      />
     </GroupList>
   );
 }

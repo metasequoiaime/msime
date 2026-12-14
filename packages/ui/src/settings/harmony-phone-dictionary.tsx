@@ -241,7 +241,11 @@ export function HarmonyPhoneDictionary() {
                 if (!isCurrent()) return undefined;
                 return collections.installCommunity(resource);
               },
-              () => `已添加「${resource.name}」，可以在已安装里停用或删除`,
+              () =>
+                currentText.current(
+                  `已添加「${resource.name}」，可以在已安装里停用或删除`,
+                  `Added “${resource.name}”. Manage it under Installed dictionaries.`,
+                ),
             );
           }}
           onBrowseMore={() =>
