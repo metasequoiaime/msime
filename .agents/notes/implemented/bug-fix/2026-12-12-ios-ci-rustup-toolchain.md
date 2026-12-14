@@ -1,20 +1,20 @@
-# Agent Note: iOS CI 显式安装 Rust 工具链
+# Agent Note: iOS CI 使用任务独立的 Rust 工具链
 
 Status: implemented
 
 ## Problem
 
-#12321 的 iOS CI 两个 job 都在 `Package iOS dictionary` 中直接调用 `cargo`，并在后续调用 `rustup target add`，但 workflow 没有显式安装 `rust-toolchain.toml` 指定的工具链。2026-12-11 的 Depot runner 保留了一个只有部分组件的 `1.97.1-aarch64-apple-darwin` 状态：主 job 在自动补装 clippy 时遇到 `bin/cargo-clippy` 冲突，另一个 job 直接报 `cargo` 未安装，两个 job 都在构建前失败。
+#12321 的两个 arm64 任务在打包词库时分别遇到 `cargo` 未安装和组件冲突。#12357 的[设置与皮肤任务](https://github.com/metasequoiaime/msime/actions/runs/49083285813/job/150983005724)再次在相同的主线提交上失败。日志显示 `rustup` 在恢复未完成的安装时尝试移除旧组件，随后因已有 `bin/cargo-clippy` 回滚。对同一个残缺目录重试仍可能遇到同一文件。Intel 手写任务也需要用宿主的 `cargo` 打包词库。
 
 ## Decision
 
-两个 iOS job 在第一次 Swift 测试和 Rust 资源打包前调用仓库已有的 `scripts/rustup-install.sh aarch64-apple-ios-sim`。该入口读取仓库固定的 toolchain，带有限网络重试，并在同一成功路径安装模拟器 target；后面的 host library 步骤继续复用相同 target。这样 runner 的缓存状态不会决定 `cargo` 是否存在，两个 job 的 Rust 环境保持一致。
+三个 iOS 任务在首次使用 Rust 前执行 `platforms/ios/scripts/ci-rustup.sh`，在各自的 `RUNNER_TEMP` 中创建唯一的空目录作为 `RUSTUP_HOME`。安装沿用[现有重试入口](../process/2026-11-02-ci-rustup-install-retry.md)，从仓库根读取固定工具链。两个 arm64 任务同时安装 `aarch64-apple-ios-sim`，Intel 任务只安装宿主工具链。全部成功后才将同一目录写入 `GITHUB_ENV`，供后面的词库打包和宿主库编译复用。两份安装脚本的改动都触发 iOS 构建。
 
 ## Alternatives considered
 
-- 继续依赖 runner 预装工具链。失败运行证明预装状态可能只有 `rustc` 或残缺组件，不能作为 CI 契约。
-- 在 workflow 中分别写 `rustup toolchain install` 和 `rustup target add`。这会复制重试和 pinned-toolchain 读取逻辑，且两个 job 容易再次漂移；仓库已有入口能同时处理两者。
+- 复用预装目录可以减少下载量，但安装器的网络重试不能解除已有文件冲突。
+- 先卸载再重装可以回收损坏的文件，但会改动镜像工具链，且残缺组件的文件清单未必完整。
 
 ## Consequences
 
-iOS CI 在资源示例、词库暂存和 host library 构建前都具备 `cargo` 与 `aarch64-apple-ios-sim`。首次运行会增加一次工具链检查/下载时间，但 transient rustup 网络失败由统一入口重试；后续 target 安装步骤仍可复用缓存。TestFlight 测试中模拟的 `/nonexistent/notes.md` 报错是预期的失败路径断言，不是本次红灯根因。
+每个任务都要下载固定工具链，任务结束由运行器清理临时目录。原有 Cargo 缓存和 sccache 设置保持不变。合成测试使用带空格的路径和残留的 `cargo-clippy`，分别执行带目标和不带目标的安装，验证目录互不复用、目标安装和后续环境使用相同目录、预装目录保持原状。PR 只实际运行 arm64 主任务，设置与皮肤、手写两项仍需在主线定时运行中验收。
