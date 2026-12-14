@@ -103,6 +103,7 @@ test("鸿蒙二合一的侧栏提供英语入口，其他宿主沿用原页面�
 
 test("鸿蒙标点选择面板与帮助跟随语言，并保存同一个引号样式字段", async () => {
   const client = clientFor("harmony", true);
+  client.host = testHost({ platform: "harmony", mobile_settings: true, english_suggestions: true });
   vi.mocked(client.save).mockImplementation(async (revision, preferences) => ({
     format_version: 1,
     revision: revision + 1,
@@ -120,6 +121,11 @@ test("鸿蒙标点选择面板与帮助跟随语言，并保存同一个引号�
   }
   render(<Host />);
   await settingsFormReady();
+  expect(
+    within(screen.getByRole("region", { name: "智能" })).getAllByRole("switch", {
+      name: "英文联想",
+    }),
+  ).toHaveLength(1);
   const initialLoads = vi.mocked(client.load).mock.calls.length;
   const expand = screen
     .getAllByText("更多选项", { selector: "summary span" })
@@ -133,6 +139,11 @@ test("鸿蒙标点选择面板与帮助跟随语言，并保存同一个引号�
   native.settingsLanguage.mockReturnValue("en-US");
   act(() => window.dispatchEvent(new Event("focus")));
   expect(details.open).toBe(true);
+  expect(
+    within(screen.getByRole("region", { name: "Suggestions" })).getAllByRole("switch", {
+      name: "English suggestions",
+    }),
+  ).toHaveLength(1);
   expect(within(details).getByRole("button", { name: /Help for Smart punctuation:/ })).toBeTruthy();
   fireEvent.click(within(details).getByRole("button", { name: /^Quotation marks/ }));
   const dialog = screen.getByRole("dialog", { name: "Quotation marks" });
