@@ -11,10 +11,12 @@ interface PreferenceReply {
   value?: PreferenceSnapshot;
 }
 
+export type FlickThresholdSettingsError = "" | "read" | "save" | "distance";
+
 export interface FlickThresholdSettingsState {
   threshold: number;
   ready: boolean;
-  error: string;
+  error: FlickThresholdSettingsError;
 }
 
 /** 原生滑块读写共享偏好；每次保存只修改最新快照中的一个字段。 */
@@ -60,7 +62,7 @@ export class FlickThresholdSettings {
       return {
         threshold: NineKeyFlickPolicy.DEFAULT_THRESHOLD_VP,
         ready: false,
-        error: "读取设置失败，请重试",
+        error: "read",
       };
     }
   }
@@ -68,7 +70,7 @@ export class FlickThresholdSettings {
   write(threshold: number): FlickThresholdSettingsState {
     if (!Number.isFinite(threshold) || NineKeyFlickPolicy.threshold(threshold) !== threshold) {
       const current: FlickThresholdSettingsState = this.read();
-      current.error = "滑动距离须为 14–64 之间的偶数";
+      current.error = "distance";
       return current;
     }
     try {
@@ -77,7 +79,7 @@ export class FlickThresholdSettings {
       return this.state(this.snapshot(this.save(snapshot.revision, JSON.stringify(snapshot))));
     } catch {
       const current: FlickThresholdSettingsState = this.read();
-      current.error = "保存失败或设置已变化，请重试";
+      current.error = "save";
       return current;
     }
   }

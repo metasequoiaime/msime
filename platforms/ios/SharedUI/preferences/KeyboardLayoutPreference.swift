@@ -650,6 +650,16 @@ enum LetterSwipeAction: String, CaseIterable, Codable, Hashable {
   case aiAssist
   case reply
   case voiceInput
+  /// 打开功能面板（工具栏品牌键点一下出来的那个「更多工具」网格）。
+  case functionPanel
+  /// 打开水杉 App 的首页：只把用户送回应用，不指名任何设置页。
+  case appSettings
+  /// 切换皮肤：与工具栏的皮肤键同一个面板。
+  case skin
+  /// 选择输入方案：与工具栏的方案键同一个面板。
+  case schemePicker
+  /// 收起键盘；有面板盖住键区时先回到键盘（与工具栏的收起键一致）。
+  case dismissKeyboard
 
   /// 设置页和预览气泡上的名字；`symbol` 带上这个键的角标，`nil` 时只写「角标符号」。
   func title(symbol: String? = nil) -> String {
@@ -684,6 +694,11 @@ enum LetterSwipeAction: String, CaseIterable, Codable, Hashable {
     case .aiAssist: "AI 润色"
     case .reply: "高情商回复"
     case .voiceInput: "语音输入"
+    case .functionPanel: "功能面板"
+    case .appSettings: "App 设置"
+    case .skin: "切换皮肤"
+    case .schemePicker: "选择输入方案"
+    case .dismissKeyboard: "收起键盘"
     }
   }
 
@@ -720,6 +735,11 @@ enum LetterSwipeAction: String, CaseIterable, Codable, Hashable {
     case .aiAssist: "润色"
     case .reply: "回复"
     case .voiceInput: "语音"
+    case .functionPanel: "功能"
+    case .appSettings: "App"
+    case .skin: "皮肤"
+    case .schemePicker: "方案"
+    case .dismissKeyboard: "收起"
     }
   }
 

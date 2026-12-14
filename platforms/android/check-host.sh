@@ -1144,8 +1144,9 @@ if ! rg -q 'ClipboardCapturePolicy\.captures' \
   exit 1
 fi
 # 存储有了答复才把这一条记为已处理：写入抛异常时先记下，之后打开面板的补读就永远跳过它，它再也进不了历史。
-capture_body=$(rg -A 30 'void captureClipboard\(' \
-  "$repo_root/platforms/android/java/app/msime/android/core/MSIMEInputService.java" || true)
+# 取整个函数体比较先后，不按固定行数截断：这是顺序检查，不是距离检查。这个函数里的诊断会越加越多（每个失败分支各一条 ImeLog），按行数窗口截断时，往后每加一句日志都会让这里误报。
+capture_body=$(awk '/void captureClipboard\(/ { inside = 1 } inside { print } inside && /^    }$/ { exit }' \
+  "$repo_root/platforms/android/java/app/msime/android/core/MSIMEInputService.java")
 capture_add_line=$(printf '%s\n' "$capture_body" | rg -n 'clipboardHistory\.add\(' | head -n 1 | cut -d: -f1 || true)
 capture_remember_line=$(printf '%s\n' "$capture_body" | rg -n 'rememberHandledClip\(identity\)' | head -n 1 | cut -d: -f1 || true)
 if [[ -z "$capture_add_line" || -z "$capture_remember_line" \
@@ -1567,10 +1568,9 @@ if ! rg -q 'imeLetterRows\.numberPadStale\(\) \|\| imeLayoutRows\.tallReturnStal
   echo "Android tall-return wiring is missing: render must rebuild on tallReturnStale, the sidebar must read the tall table, and the settings page must label 右侧大回车 and preview the whole nine-key frame" >&2
   exit 1
 fi
-# 皮肤页的整键盘预览（KeyboardPreview：AI 皮肤页、皮肤列表、社区皮肤卡片和详情）按用户的偏好画（KeyLayoutStylesPolicy.Preview，由 KeyboardPreviewLayoutSmoke 覆盖），不能再写死一套键面：以前它的 NINE_KEY_ROWS / FULL_ROWS 把底行写成 `123 | ， | 空格 | 。 | 中 | ↵`，不认用户选的样式。这里钉住预览从 Preview 取行、偏好由 KeyboardPreview.layout 读。
+# 皮肤页的整键盘预览（KeyboardPreview：AI 皮肤页、皮肤列表、社区皮肤卡片和详情）按用户的偏好画（KeyLayoutStylesPolicy.Preview，由 KeyboardPreviewLayoutSmoke 覆盖），不能再写死一套键面：以前它的 NINE_KEY_ROWS / FULL_ROWS 把底行写成 `123 | ， | 空格 | 。 | 中 | ↵`，不认用户选的样式。这里钉住偏好由 KeyboardPreview.layout 读、不写死键表；预览按 Preview 的行排出键盘由 KeyboardMiniatureLayoutSmoke 覆盖。
 keyboard_preview="$repo_root/platforms/android/java/app/msime/android/home/KeyboardPreview.java"
-if ! rg -qF 'this.rows = layout.rows();' "$keyboard_preview" \
-  || ! rg -qF 'return KeyLayoutStylesPolicy.preview(TouchKeyStyle.Groups.offeredBy(edition),' "$keyboard_preview" \
+if ! rg -qF 'return KeyLayoutStylesPolicy.preview(TouchKeyStyle.Groups.offeredBy(edition),' "$keyboard_preview" \
   || rg -q 'NINE_KEY_ROWS|FULL_ROWS|String\[\]\[\]' "$keyboard_preview"; then
   echo "Android skin previews must draw the user's own rows from KeyLayoutStylesPolicy.Preview, not a fixed table" >&2
   exit 1
@@ -1992,6 +1992,8 @@ javac --release 17 -Xlint:all -Werror -cp "$android_jar" -d "$output_dir" \
   "$repo_root/platforms/android/java/app/msime/android/home/HelpcodeChoicePolicy.java" \
   "$repo_root/platforms/android/java/app/msime/android/home/HelpcodeModesPolicy.java" \
   "$repo_root/platforms/android/java/app/msime/android/home/KeyLayoutStylesPolicy.java" \
+  "$repo_root/platforms/android/java/app/msime/android/home/KeyboardMiniatureLayout.java" \
+  "$repo_root/platforms/android/java/app/msime/android/home/KeyboardMiniatureFaces.java" \
   "$repo_root/platforms/android/java/app/msime/android/home/PreserveEnglishPunctuation.java" \
   "$repo_root/platforms/android/java/app/msime/android/home/ReorderPolicy.java" \
   "$repo_root/platforms/android/java/app/msime/android/home/RerankModelRowPolicy.java" \

@@ -74,12 +74,12 @@ check(bridge.saves === 1, "拒绝目录外的方案");
 bridge.failure = "conflict";
 model.select("sogou");
 check(
-  model.profile === "xiaohe" && bridge.saves === 2 && model.message.includes("重新选择"),
+  model.profile === "xiaohe" && bridge.saves === 2 && model.message === "conflict",
   "冲突只回读，不重试覆盖",
 );
 bridge.failure = "storage";
 model.select("sogou");
-check(model.profile === "xiaohe" && model.message.includes("保存失败"), "存储失败不乐观改为新方案");
+check(model.profile === "xiaohe" && model.message === "save", "存储失败不乐观改为新方案");
 bridge.loadFailure = true;
 model.load();
 model.select("sogou");

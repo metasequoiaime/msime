@@ -99,17 +99,21 @@ assert.equal(host.onBackPress(), true);
 assert.equal(webBack, 1, "没有原生面板时仍返回网页历史");
 
 const delivered = [];
+const { WebDavSettingsSync } = require('../../../target/harmony-tests/entry/src/main/ets/pages/WebDavSettingsSync.js');
 const { Bridge } = evaluate(`export class Bridge { ${method("refreshPreferencesIfChanged")} }`, {}, {
   client: { loadPreferences: () => JSON.stringify({ ok: true, value: current }) },
   PreferenceRevisionPolicy: revision.PreferenceRevisionPolicy,
+  WebDavSettingsSync,
 });
 const bridge = new Bridge();
 bridge.observedRevision = current.revision;
 bridge.webview = { runJavaScript(script) { delivered.push(script); return Promise.resolve(); } };
 bridge.refreshPreferencesIfChanged();
 assert.equal(delivered.length, 0, "普通前台刷新仍按修订号去重");
+current.preferences.settings_sync_webdav = { password: 'synthetic-password' };
 bridge.refreshPreferencesIfChanged(true);
 assert.equal(delivered.length, 1, "原生面板关闭后把当前快照交还已有共享页");
 assert.ok(delivered[0].includes("msimeHarmonyPreferencesChanged"));
 assert.ok(delivered[0].includes("touch_nine_key_flick_threshold"));
+assert.ok(!delivered[0].includes("settings_sync_webdav"));
 console.log("鸿蒙 flick 原生适配器：拖动、点按、失败、刷新、系统返回及共享页回读通过");
