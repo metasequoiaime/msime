@@ -11083,7 +11083,7 @@ private:
     StackPanel actions;
     actions.Orientation(Orientation::Horizontal);
     actions.Spacing(8);
-    auto yes = button_control(confirm_label, std::move(confirm), !busy).as<Button>();
+    auto yes = button_control(confirm_label, std::move(confirm), !busy).template as<Button>();
     yes.Foreground(brush(danger_color()));
     actions.Children().Append(yes);
     actions.Children().Append(button_control(L"取消", std::move(cancel), !busy));
