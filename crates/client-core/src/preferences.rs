@@ -2179,6 +2179,10 @@ pub struct Preferences {
     #[cfg_attr(feature = "preferences-schema", schemars(!skip_serializing_if))]
     #[serde(default, skip_serializing_if = "is_false")]
     pub touch_number_row: bool,
+    /// Android 拼音 26 键的另一套字母标点布局，缺省仍用原表，底行另按原有选择。
+    #[cfg_attr(feature = "preferences-schema", schemars(!skip_serializing_if))]
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub touch_pinyin_alternate_hints: bool,
     /// 手机触屏 26 键字母层底行把 符 排到 123 左边（符 | 123 |（🌐）| …），原来是 123 |（🌐）| 符 | …；只作用于底行里有 符 的样式（标准、逗号句号在空格两侧），长空格和表情键样式没有 符、不受影响，英文和其他语言的 26 键底行同样以 123 | 符 打头，一并互换。从这块键面借来的数字九宫格跟着把返回键排在 符 后面。默认关且不写进文档。桌面宿主原样保留、不使用。
     #[cfg_attr(feature = "preferences-schema", schemars(!skip_serializing_if))]
     #[serde(default, skip_serializing_if = "is_false")]
@@ -5054,6 +5058,7 @@ impl Default for Preferences {
             touch_nine_key_sidebar_symbols: Vec::new(),
             touch_nine_key_digit_sidebar_symbols: Vec::new(),
             touch_number_row: false,
+            touch_pinyin_alternate_hints: false,
             touch_twenty_six_symbol_first: false,
             touch_number_pad_space: TouchNumberPadSpace::default(),
             touch_one_handed_side_panel: TouchOneHandedSidePanel::default(),

@@ -369,6 +369,7 @@ public final class MSIMEInputService extends InputMethodService {
     TouchKeyStyle.Styles touchKeyStyles = TouchKeyStyle.Styles.DEFAULT;
     /** 14/18 键三排字母键的宽度分法（#11051），来自共享偏好 `touch_fourteen_key_letter_widths`，缺省等宽。 */
     FourteenKeyLetterWidths.Mode fourteenKeyLetterWidths = FourteenKeyLetterWidths.Mode.EQUAL;
+    boolean alternatePinyinHints;
     /** 26 键底行 符 排在 123 左边，来自共享偏好 `touch_twenty_six_symbol_first`，缺省为关。 */
     boolean twentySixSymbolFirst;
     /** 九宫格数字键盘里空格的位置，来自共享偏好 `touch_number_pad_space`，缺省是 Android 原来的右列。 */
@@ -3174,6 +3175,7 @@ public final class MSIMEInputService extends InputMethodService {
         // 用户关掉「顶部数字行」时连同自动数字行一起收起（#10878）。
         automaticNumberRow.manualChanged(numberRowEnabled, nextNumberRow);
         numberRowEnabled = nextNumberRow;
+        alternatePinyinHints = preferences.optBoolean(PinyinSymbolLayout.PREFERENCE, false);
         twentySixSymbolFirst = symbolFirstFrom(preferences);
         numberPadSpace = numberPadSpaceFrom(preferences);
         nineKeySidebarSymbols = sidebarSymbolsFrom(preferences, NineKeySidebarPolicy.LETTER_PREFERENCE);
@@ -3785,6 +3787,7 @@ public final class MSIMEInputService extends InputMethodService {
             + touchVoiceShortcutEnabled + ":" + voiceInputEnabled + ":" + voiceLanguage + ":"
             + shuangpinKeyHintsEnabled + ":" + quanpinShiftEnabled + ":" + splitKeyboardPortrait + ":" + japaneseToggleInputEnabled
             + ":" + spellingEditorEnabled + ":" + oneHandedSidePanel.wire + ":" + fourteenKeyLetterWidths.wire()
+            + ":" + alternatePinyinHints
             + ":" + touchKeyStyles + ":" + numberRowEnabled + ":" + twentySixSymbolFirst + ":" + numberPadSpace.resolved() + ":" + languageKeyLeft
             + ":" + NineKeySidebarPolicy.format(nineKeySidebarSymbols) + ":" + NineKeySidebarPolicy.format(nineKeyDigitSidebarSymbols);
     }
@@ -4060,6 +4063,7 @@ public final class MSIMEInputService extends InputMethodService {
         // 用户关掉「顶部数字行」时连同自动数字行一起收起（#10878）。
         automaticNumberRow.manualChanged(numberRowEnabled, nextNumberRow);
         numberRowEnabled = nextNumberRow;
+        alternatePinyinHints = preferences.optBoolean(PinyinSymbolLayout.PREFERENCE, false);
         // 「符」与「123」互换和数字键盘空格位置同样进了 touchGeometryKey：底行签名带着它们，数字层右列由 render 里的 numberPadSpaceStale 重建。
         twentySixSymbolFirst = nextSymbolFirst;
         numberPadSpace = nextNumberPadSpace;
@@ -6334,13 +6338,12 @@ public final class MSIMEInputService extends InputMethodService {
 
     /** 26 键字母右上角的提示键面跟中文标点走（#7069）：设置页改「中文标点」、切换中英文、会话起来后 view 到达，这几种情形都不重建字母层，j k l v b 的键面在这里就地换成中文或 ASCII。工具面板和 Ctrl + . 走 toggleChinesePunctuation()，那里本来就重建键行，建键时已按当时状态取键面。键面相同时 setCornerHint 直接返回。「显示字母键角标」（本地设置变了就 render()，走到这里）关掉时清空键面，开回来时画回（#10587）。 */
     private void updateLetterCornerHints() {
-        boolean chinese = sendsChinesePunctuation();
         boolean shown = localSettings.bool(AndroidLocalSettings.LETTER_CORNER_HINTS);
         for (int index = 0; index < shuangpinKeyButtons.size(); index++) {
             String input = shuangpinKeyInputs.get(index);
             if (";".equals(input)) continue;
             shuangpinKeyButtons.get(index).setCornerHint(shown
-                ? LetterHintTable.face(input, dedicatedEnglish, japaneseKeyfaces(), chinese, punctuationMarks()) : null);
+                ? imeLetterRows.letterHintFace(input) : null);
         }
         // 角标换完之后再对一遍键组：关掉角标时组里的键已经不画角标，内容域才能把它们去掉。
         imeKeyFaces.refresh();

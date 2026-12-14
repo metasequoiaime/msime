@@ -23,6 +23,10 @@ public final class LetterKeyFaceDomains {
             faces.add(lower);
             faces.add(lower.toUpperCase(Locale.ROOT));
             if (!layout.corners()) continue;
+            if (layout.alternatePinyinHints()) {
+                hints.add(PinyinSymbolLayout.face(lower, true, layout.marks()));
+                hints.add(PinyinSymbolLayout.face(lower, false, layout.marks()));
+            }
             for (boolean english : new boolean[] {false, true})
                 for (boolean japanese : new boolean[] {false, true})
                     for (boolean chinese : new boolean[] {false, true})

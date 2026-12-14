@@ -14,6 +14,7 @@ import app.msime.android.KeyboardActionRow;
 import app.msime.android.KeyboardIconKey;
 import app.msime.android.KeyboardMiniature;
 import app.msime.android.KeyboardScheme;
+import app.msime.android.PinyinSymbolLayout;
 import app.msime.android.LetterHintTable;
 import app.msime.android.ShuangpinKeyHintPolicy;
 import app.msime.android.SuperscriptShortcutPolicy;
@@ -76,8 +77,10 @@ public final class KeyboardMiniatureFaces {
                 else if (role != KeyFaceRole.RETURN && role != KeyFaceRole.TALL_RETURN) slots = NO_HINTS;
             } else if (role == KeyFaceRole.LETTERS) {
                 String input = key.face().toLowerCase(Locale.ROOT);
-                face = KeyFace.text(key.face()).withCorner(s.corners()
-                    ? LetterHintTable.face(input, false, false, s.chinesePunctuation(), s.marks()) : "");
+                String hint = s.layout().alternatePinyinHints()
+                    ? PinyinSymbolLayout.face(input, s.chinesePunctuation(), s.marks())
+                    : LetterHintTable.face(input, false, false, s.chinesePunctuation(), s.marks());
+                face = KeyFace.text(key.face()).withCorner(s.corners() ? hint : "");
                 bottom = ShuangpinKeyHintPolicy.hint(s.shuangpinHints(), input, false, s.engineScheme(), "none",
                     s.shuangpinHintsShown());
             } else if (role == KeyFaceRole.FOURTEEN_LETTERS || role == KeyFaceRole.EIGHTEEN_LETTERS) {

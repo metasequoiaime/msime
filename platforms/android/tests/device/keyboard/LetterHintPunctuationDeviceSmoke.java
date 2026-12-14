@@ -164,6 +164,22 @@ public final class LetterHintPunctuationDeviceSmoke extends DeviceSmoke {
                 runLetterHoldChecks();
                 return;
             }
+            if (arguments != null && "true".equals(arguments.getString("alternate-pinyin"))) {
+                swipeBase.put("touch_pinyin_alternate_hints", true).put("quote_style", "curly");
+                configureSwipe(true, "up", true, false);
+                swipeUp("s");
+                swipeUp("h");
+                swipeUp("j");
+                swipeUp("v");
+                expect("！“”_");
+                gestureOption("n", true, "up", "；", false);
+                expect("！“”_；");
+                tap(described("切换到英文输入"));
+                await(described("切换到所选输入方案"));
+                swipeUp("s");
+                expect("！“”_；#");
+                return;
+            }
             if (!swipeOptions) {
                 // 删除方向字段，真实验证未配置时默认上滑，不用显式写 up 替代默认行为。
                 configureSwipe(true, null, true, false);
