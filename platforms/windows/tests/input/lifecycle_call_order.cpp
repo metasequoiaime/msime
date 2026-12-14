@@ -52,6 +52,7 @@ bool mask_fullscreen = false;
 bool settled_ready = false;
 uint64_t settled_generation = 0;
 unsigned settled_starts = 0;
+std::function<void()> on_create;
 unsigned settled_polls = 0;
 bool settled_accept = true;
 
@@ -167,6 +168,8 @@ extern "C" {
 uint32_t msime_client_abi_version(void) { return 3; }
 char *msime_client_create(const uint8_t *options, size_t length) {
   record("create");
+  if (on_create)
+    on_create();
   const auto document = nlohmann::json::parse(options, options + length);
   REQUIRE(document.value("phrase_preedit", false));
   REQUIRE(document.value("quick_phrase_candidates", false));
@@ -577,6 +580,30 @@ int main() {
       EXPECT_TRACE({"set_caps_lock:0", "set_caps_lock:0"});
     }
     EXPECT_TRACE({"destroy:0", "destroy:0"});
+    // 队列无人提交任务时也会重建会话。通过假宿主通知观察后台重建本身，
+    // 不再提交一个探测任务，以免测试误走有任务的恢复路径。
+    {
+      FocusGate gate;
+      const PipeTicket ticket{client, {1, 2, 3}};
+      std::promise<void> rebuilt;
+      auto completion = rebuilt.get_future();
+      InputQueue queue(gate, 1, 1, R"({"preferences":{}})");
+      auto maintenance = queue.submit([&](InputState &state) {
+        REQUIRE(state.connected(ticket).accepted);
+        REQUIRE(!state.try_quiesce_dictionaries(std::chrono::steady_clock::now()));
+        REQUIRE(!state.quiesced());
+        REQUIRE(state.quiesce_dictionaries(std::chrono::steady_clock::now() -
+                                          std::chrono::milliseconds(29990)) == 1);
+        on_create = [&] { rebuilt.set_value(); };
+      });
+      REQUIRE(maintenance && maintenance->get() == InputTaskStatus::Completed);
+      REQUIRE(completion.wait_for(std::chrono::seconds(3)) == std::future_status::ready);
+      queue.stop();
+      on_create = {};
+      EXPECT_TRACE({"create:0", "set_lifecycle:" + std::to_string(lifecycle_flags()),
+                    "destroy:0", "create:0",
+                    "set_lifecycle:" + std::to_string(lifecycle_flags()), "destroy:0"});
+    }
     // 后台模型尚未完成时，真实 FocusedSession 仍可接收和确认新按键；旧评分只归还模型，不能发布到新组字或新焦点。
     {
       FocusGate gate;

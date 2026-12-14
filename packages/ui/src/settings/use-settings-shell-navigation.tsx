@@ -17,6 +17,7 @@ import {
 import type { SettingsPageGroup, SettingsPageItem } from "./settings-page-projections";
 import { mobileTabForPage } from "./settings-navigation-helpers";
 import { pages, type SettingsPageId } from "./settings-page-registry";
+import { useSettingsText } from "./settings-language";
 import { SettingsNavigationSearch } from "./settings-navigation-search";
 
 export interface UseSettingsShellNavigationOptions {
@@ -45,6 +46,7 @@ export function useSettingsShellNavigation({
   setNavQuery,
   selectPage,
 }: UseSettingsShellNavigationOptions) {
+  const text = useSettingsText();
   const parentPage =
     navigationPage !== page ? availablePages.find((item) => item.id === navigationPage) : undefined;
 
@@ -150,7 +152,7 @@ export function useSettingsShellNavigation({
       document.getElementById(`${listId}-${selected}`)?.scrollIntoView?.({ block: "nearest" });
   }, [listId, selected, navNeedle]);
   const navSearchResults = navNeedle ? (
-    <div id={listId} role="listbox" aria-label="设置搜索结果">
+    <div id={listId} role="listbox" aria-label={text("设置搜索结果", "Settings search results")}>
       {results.map((result, index) => (
         <button
           type="button"
@@ -170,7 +172,7 @@ export function useSettingsShellNavigation({
       ))}
       {results.length === 0 && (
         <p role="status" className="px-3 py-2 text-sm opacity-60">
-          没有匹配的设置
+          {text("没有匹配的设置", "No matching settings")}
         </p>
       )}
     </div>

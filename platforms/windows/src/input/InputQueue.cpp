@@ -113,9 +113,11 @@ FocusedSession *InputState::session(const PipeTicket &ticket) {
              ? found->second.session.get()
              : nullptr;
 }
-size_t InputState::quiesce_dictionaries() {
+size_t InputState::quiesce_dictionaries(
+    std::chrono::steady_clock::time_point now) {
   check_thread();
-  quiesced_ = true;
+  // 导入大词库时允许续期；维护者退出或管道丢失时最多暂停 30 秒。
+  dictionary_maintenance_deadline_ = now + std::chrono::seconds(30);
   size_t released = 0;
   for (auto &[id, client] : clients_) {
     (void)id;
@@ -131,9 +133,19 @@ size_t InputState::quiesce_dictionaries() {
   gate_.invalidate_all();
   return released;
 }
+bool InputState::try_quiesce_dictionaries(
+    std::chrono::steady_clock::time_point reply_deadline) {
+  check_thread();
+  const auto now = std::chrono::steady_clock::now();
+  // 请求仍在队列里时管道已放弃等待，不再暂停后续输入。
+  if (now >= reply_deadline)
+    return false;
+  quiesce_dictionaries(now);
+  return true;
+}
 size_t InputState::resume_dictionaries() {
   check_thread();
-  quiesced_ = false;
+  dictionary_maintenance_deadline_.reset();
   size_t rebuilt = 0;
   for (auto &[id, client] : clients_) {
     if (client.session)
@@ -154,6 +166,12 @@ size_t InputState::resume_dictionaries() {
   }
   return rebuilt;
 }
+void InputState::resume_expired_dictionary_maintenance(
+    std::chrono::steady_clock::time_point now) {
+  check_thread();
+  if (dictionary_maintenance_deadline_ && now >= *dictionary_maintenance_deadline_)
+    resume_dictionaries();
+}
 bool InputState::deactivate_terminal(uint64_t client, uint64_t token) {
   check_thread();
   if (!client || !token)
@@ -171,7 +189,7 @@ bool InputState::deactivate_terminal(uint64_t client, uint64_t token) {
 }
 bool InputState::passthrough_key(uint64_t client, uint64_t token, uint32_t key_class) {
   check_thread();
-  if (!client || !token || quiesced_)
+  if (!client || !token || quiesced())
     return false;
   const auto found = clients_.find(client);
   if (found == clients_.end() || !found->second.session)
@@ -225,7 +243,7 @@ FocusRoute InputState::connected(const PipeTicket &ticket) {
   else {
     try {
       // 维护期间只登记连接，不能创建会话重新拿住共享词库锁；恢复时统一重建。
-      auto created = quiesced_
+      auto created = quiesced()
                          ? nullptr
                          : std::make_unique<FocusedSession>(
                                gate_, ticket.client, options_);
@@ -596,14 +614,23 @@ void InputQueue::run(FocusGate &gate, size_t clients, std::string options) {
       std::deque<Job> cancelled;
       {
         std::unique_lock lock(mutex_);
-        ready_.wait(lock, [&] { return stopping_ || !jobs_.empty(); });
+        const auto ready = [&] { return stopping_ || !jobs_.empty(); };
+        if (const auto deadline = state.dictionary_maintenance_deadline_)
+          ready_.wait_until(lock, *deadline, ready);
+        else
+          ready_.wait(lock, ready);
         if (stopping_) {
           cancelled.swap(jobs_);
           stats_.cancelled += cancelled.size();
-        } else {
+        } else if (!jobs_.empty()) {
           job = std::move(jobs_.front());
           jobs_.pop_front();
           stats_.active = true;
+        } else {
+          // 空闲期间到期也要恢复，不依赖另一个线程成功提交任务。
+          lock.unlock();
+          state.resume_expired_dictionary_maintenance();
+          continue;
         }
       }
       if (!job.task) {
@@ -617,6 +644,8 @@ void InputQueue::run(FocusGate &gate, size_t clients, std::string options) {
       // 用户按键在等结果：只给前台任务把工作线程临时提到 Above normal，离开作用域
       // 恢复进入时的值。维护、偏好发布和富化回填保持进程的 Normal。
       try {
+        if (state.dictionary_maintenance_deadline_)
+          state.resume_expired_dictionary_maintenance();
         ScopedThreadPriorityBoost foreground_boost(
             THREAD_PRIORITY_ABOVE_NORMAL,
             job.priority == InputTaskPriority::Foreground);

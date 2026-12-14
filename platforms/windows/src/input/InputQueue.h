@@ -44,11 +44,15 @@ public:
   // so leaving it alive while they are swapped underneath would have it
   // reading a tree that no longer exists. Transport registrations are kept,
   // so the clients stay connected and get a session back on resume.
-  size_t quiesce_dictionaries();
+  size_t quiesce_dictionaries(
+      std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now());
+  bool try_quiesce_dictionaries(std::chrono::steady_clock::time_point reply_deadline);
   size_t resume_dictionaries();
+  void resume_expired_dictionary_maintenance(
+      std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now());
   bool quiesced() const {
     check_thread();
-    return quiesced_;
+    return dictionary_maintenance_deadline_.has_value();
   }
   FocusRoute failed(const FocusLease &lease);
   std::optional<PendingReply>
@@ -193,7 +197,8 @@ private:
   // keybindings.trilingual_cycle，缺省关。
   bool trilingual_cycle_enabled_ = false;
   std::optional<PreferenceSnapshot> preferences_;
-  bool quiesced_ = false;
+  // 暂停、续期和恢复由同一输入线程处理，管道超时不影响已执行的维护。
+  std::optional<std::chrono::steady_clock::time_point> dictionary_maintenance_deadline_;
   bool caps_lock_ = false;
   std::unordered_map<uint64_t, Client> clients_;
 };
