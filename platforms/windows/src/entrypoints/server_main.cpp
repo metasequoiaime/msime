@@ -1654,7 +1654,7 @@ int wmain(int argc, wchar_t **argv) {
         [statistics_directory = config.state_root.u8string()](const std::string &text, uint64_t milliseconds) {
           record_typing_statistics_async(
               statistics_directory, text, TypingSource::Voice,
-              foreground_is_fullscreen(GetForegroundWindow()));
+              foreground_mutes_typing_audio(GetForegroundWindow()));
           record_voice_duration_async(statistics_directory, milliseconds);
         });
     voice_session = voice.get();
@@ -2377,7 +2377,7 @@ int wmain(int argc, wchar_t **argv) {
           record_typing_statistics_async(
               statistics_directory, text,
               batch.english ? TypingSource::English : TypingSource::Unknown,
-              foreground_is_fullscreen(GetForegroundWindow()));
+              foreground_mutes_typing_audio(GetForegroundWindow()));
           return true;
         },
         // Per-key press counts for the key heatmap. The DLL counts them because only it sees the scan code, and it buffers nothing until a probe is answered here, so refusing while statistics are off is what keeps every host process from counting at all. The ids are ASCII by the time the parser accepted them; which ones are canonical is the shared store's rule.

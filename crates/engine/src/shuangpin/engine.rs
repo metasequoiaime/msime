@@ -40,9 +40,8 @@ struct DirectSpelling {
     end: usize,
 }
 
-/// 万象式直接的逐音节切分（`direct_helpcode`）：`slash` 开着时 `uiab/`、`uia/` 用 `/`
-/// 结束一段辅码，`uppercase` 开着时 `uiaB` 第二位辅码大写结束一段（`spelling_graph.h`
-/// 的 `Aux2Slash`/`Aux2Upper`）。
+/// 万象式直接的逐音节切分（`direct_helpcode`）：独立的四个小写键可查单字；
+/// `slash` 开着时用 `/` 结束一段辅码，`uppercase` 开着时用大写第二位辅码结束一段。
 fn direct_helpcode_paths(
     typed: &str,
     profile: &ShuangpinProfile,
@@ -143,8 +142,10 @@ fn direct_helpcode_paths(
             let first = typed.as_bytes()[position + 2] as char;
             let second = typed.as_bytes()[position + 3] as char;
             if first.is_ascii_lowercase() {
-                // `uiaB`：第二位辅码大写结束这一段（`uppercase_marker`）。
-                if uppercase && second.is_ascii_uppercase() {
+                let standalone = position == 0
+                    && typed.len() == 4
+                    && typed.bytes().all(|byte| byte.is_ascii_lowercase());
+                if standalone || (uppercase && second.is_ascii_uppercase()) {
                     visit_at(
                         DirectSpelling {
                             code,
@@ -673,8 +674,8 @@ impl ShuangpinEngine {
                     .generate_series(&remove_manual_delimiters(raw), &segmentation, raw);
             self.append_fuzzy(exact, &segmentation, request.fuzzy_pinyin, "", keymap)
         };
-        if let Some(direct) = ambiguous_direct {
-            // 辅助码可以与普通两键音节重叠；完整读法（含模糊音和整句）先于歧义约束。
+        if let Some(mut direct) = ambiguous_direct {
+            // 辅助码可以与普通两键音节重叠，两种解码的候选都保留。
             let complete = |candidate: &WordItem| {
                 candidate.corrected_from.is_empty()
                     && candidate
@@ -691,6 +692,16 @@ impl ShuangpinEngine {
                 .count();
             if whole_count == 0 {
                 return direct;
+            }
+            if raw.len() == 4 {
+                // 独立四键保留普通首选，把能消耗四键的形码单字排在前两席。
+                keep_typo_sentence_off_first_seat(&mut candidates, raw.len());
+                let preferred = direct.remove(0);
+                let seat = usize::from(candidates[0].word != preferred.word);
+                candidates.retain(|candidate| candidate.word != preferred.word);
+                candidates.insert(seat, preferred);
+                append_fuzzy_rows(&mut candidates, direct);
+                return candidates;
             }
             candidates.sort_by_key(|candidate| !complete(candidate));
             let prefixes = candidates.split_off(whole_count);
