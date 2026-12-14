@@ -82,6 +82,7 @@ final class FourteenKeyShuangpinDeviceChecks {
             else groups("E R", "Z X");
             GridSwipeTouch.swipeVertically(t, "字母 M", -36);
             groups("G H", "C V");
+            t.stage = layoutTitle + " 选择带辅码提示的完整候选";
             t.tap(candidate("你好"));
             t.await(t.field("msime-test-plain").and(node -> DeviceSmoke.equalsText("你好", node.getText())));
         } finally {
@@ -342,8 +343,7 @@ final class FourteenKeyShuangpinDeviceChecks {
             int delimiter = description.indexOf('：');
             if (!description.startsWith("候选 ") || delimiter < 0) return false;
             String value = description.substring(delimiter + 1);
-            String head = value.contains("；") ? value.substring(0, value.indexOf('；')) : value;
-            return head.equals(text);
+            return value.equals(text) || value.startsWith(text + "，") || value.startsWith(text + "；");
         };
     }
 
