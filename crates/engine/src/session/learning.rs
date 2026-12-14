@@ -12,7 +12,8 @@ use super::composition::{
 use super::input::InputSession;
 use crate::assets;
 use crate::diagnostics;
-use crate::ime::queries::counts_toward_quick_phrase_slot;
+use crate::ime::queries::{counts_toward_quick_phrase_slot, spells_whole_syllables};
+use crate::lattice::offensive::is_offensive_english;
 use crate::lattice::personal::PersonalTransition;
 use crate::local::jianpin::jianpin_ranking_context;
 use crate::pinyin::autocorrect::autocorrect_suppression_key;
@@ -29,7 +30,8 @@ use crate::user_dictionary::journal::is_user_deleted;
 use crate::user_dictionary::picks::{clear_pick_transition, record_pick_transition};
 use crate::user_dictionary::ranking::{
     adjust_candidate_ranking, adjust_english_candidate_ranking, learn_quick_phrase_bypass,
-    learn_quick_phrase_selection, promote_default_above_prefix_group, RankingRequest,
+    learn_quick_phrase_selection, learn_short_mixed_english_ranking,
+    promote_default_above_prefix_group, RankingRequest,
 };
 use crate::user_dictionary::typo_profile::{
     is_storable_autocorrect_suppression, is_storable_shuangpin_suppression, ShuangpinTypoOutcome,
@@ -187,12 +189,26 @@ impl InputSession {
     fn learn_ranked_candidate(&mut self, index: usize) -> Option<String> {
         let selected_source = self.ranking_list().get(index)?.source;
         let temporary_english = self.local_mode == LocalInputMode::TemporaryEnglish;
-        if (self.dedicated_english || temporary_english)
-            && selected_source == CandidateSource::EnglishDictionary
+        if selected_source == CandidateSource::EnglishDictionary
             && self.frequency.mode != FrequencyAdjustmentMode::Disabled
             && index != 0
         {
-            return self.adjust_candidate_frequency(index, self.frequency, false);
+            if self.dedicated_english || temporary_english {
+                return self.adjust_english_frequency(index, self.frequency, false, false);
+            }
+            let selected = &self.ranking_list()[index];
+            let code = &self.engine.request().raw_input;
+            if self.local_mode == LocalInputMode::None
+                && !self.prefix_active
+                && !self.has_active_helpcode()
+                && (2..=4).contains(&code.len())
+                && code.len() < self.english_options.minimum_prefix
+                && code.as_str() == selected.pinyin.as_str()
+                && !is_offensive_english(&selected.word)
+                && !spells_whole_syllables(code, self.scheme(), self.shuangpin_profile())
+            {
+                return self.adjust_english_frequency(index, self.frequency, false, true);
+            }
         }
         // Generated/Fallback and injected online sentences are not dictionary rows, so frequency adjustment has nowhere to persist them. Store the selected sentence as a user phrase instead. This applies even at index zero and is independent of the frequency-adjustment mode.
         if selected_source.is_sentence_learning() {
@@ -242,31 +258,7 @@ impl InputSession {
         let selected = ordered.get(index)?;
         let user_db = self.journal_path();
         if selected.source == CandidateSource::EnglishDictionary {
-            let context = if self.dedicated_english {
-                self.dedicated_english_preedit.clone()
-            } else if self.local_mode == LocalInputMode::TemporaryEnglish {
-                self.local_preedit.get(1..).unwrap_or_default().to_owned()
-            } else {
-                self.engine.request().raw_input.clone()
-            };
-            let context_key = english_context_key(&context);
-            let english_db = self.paths.dictionary(assets::ENGLISH_DICTIONARY);
-            let adjusted = adjust_english_candidate_ranking(&RankingRequest {
-                main_db: &english_db,
-                user_db,
-                context_key: &context_key,
-                ordered,
-                entry_key: &selected.pinyin,
-                value: &selected.word,
-                mode: options.mode,
-                linear_step: options.linear_step,
-                trigger_count: options.trigger_count,
-                force_top,
-                kind: PersonalDictionaryKind::English,
-            });
-            return adjusted
-                .err()
-                .map(|_| diagnostics::ENGLISH_FREQUENCY_NOT_PERSISTED.to_owned());
+            return self.adjust_english_frequency(index, options, force_top, false);
         }
 
         let super_jianpin = self.local_mode == LocalInputMode::SuperJianpin;
@@ -333,6 +325,47 @@ impl InputSession {
             }
             Err(_) => Some(diagnostics::FREQUENCY_NOT_PERSISTED.to_owned()),
         }
+    }
+
+    fn adjust_english_frequency(
+        &self,
+        index: usize,
+        options: FrequencyAdjustmentOptions,
+        force_top: bool,
+        mixed_short_word: bool,
+    ) -> Option<String> {
+        let ordered = self.ranking_list();
+        let selected = ordered.get(index)?;
+        let context = if self.dedicated_english {
+            self.dedicated_english_preedit.as_str()
+        } else if self.local_mode == LocalInputMode::TemporaryEnglish {
+            self.local_preedit.get(1..).unwrap_or_default()
+        } else {
+            self.engine.request().raw_input.as_str()
+        };
+        let context_key = english_context_key(context);
+        let english_db = self.paths.dictionary(assets::ENGLISH_DICTIONARY);
+        let request = RankingRequest {
+            main_db: &english_db,
+            user_db: self.journal_path(),
+            context_key: &context_key,
+            ordered,
+            entry_key: &selected.pinyin,
+            value: &selected.word,
+            mode: options.mode,
+            linear_step: options.linear_step,
+            trigger_count: options.trigger_count,
+            force_top,
+            kind: PersonalDictionaryKind::English,
+        };
+        let adjusted = if mixed_short_word {
+            learn_short_mixed_english_ranking(&request)
+        } else {
+            adjust_english_candidate_ranking(&request)
+        };
+        adjusted
+            .err()
+            .map(|_| diagnostics::ENGLISH_FREQUENCY_NOT_PERSISTED.to_owned())
     }
 
     /// #11955：默认上屏也记一次使用，抬到它在更短编码里的位置。选中词已经在自己完整编码的首位，座位算术没有目标可挪；这次处理的是末段只按了首字母的那一组（`ci'ku` → `ci'k`）。只认拼音与双拼的普通组字：单音节（首字母表）、五笔、粤语、临时英文和个人上下文模式都不参与。
