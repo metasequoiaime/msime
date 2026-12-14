@@ -2,11 +2,14 @@ package app.msime.android;
 
 import android.graphics.Paint;
 import android.graphics.Typeface;
+import android.text.TextPaint;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * 面板高度的唯一写入处：顶栏各行、键区各排和键盘列的底部留白都在这里按 {@link PanelGeometry} 算出的值写进视图。
@@ -22,6 +25,7 @@ final class ImePanelLayout {
     private int readingDesign = -1;
     private int readingHeaderPadding = -1;
     private int readingHeight;
+    private final TextPaint readingPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
 
     ImePanelLayout(MSIMEInputService s) {
         this.s = s;
@@ -32,9 +36,11 @@ final class ImePanelLayout {
      *
      * @param reservedRows 候选行要为释义和提示多留的行数（{@link CandidateTranslationPolicy#reservedRows}）
      * @param readingRowReserved 读音行要预留（{@link SpellingEditorPolicy#reserveHeader}）
+     * @param entryReadingRow 英文键盘：进入它的那副中文键盘从空闲起留读音行，顶栏照它留出这一截
      * @param inlineAutofill 自动填充那一行；API 30 以下为 null
      */
-    void applyTopBand(int reservedRows, boolean readingRowReserved, ImeInlineAutofill inlineAutofill) {
+    void applyTopBand(int reservedRows, boolean readingRowReserved, boolean entryReadingRow,
+                      ImeInlineAutofill inlineAutofill) {
         if (s.candidateLine == null) return;
         boolean customSize = s.localSettings != null && s.localSettings.has(AndroidLocalSettings.TOOLBAR_SIZE_PERCENT);
         int sizePercent = customSize ? s.localSettings.integer(AndroidLocalSettings.TOOLBAR_SIZE_PERCENT) : 100;
@@ -47,7 +53,9 @@ final class ImePanelLayout {
             // 同一状态下「候选栏大小」为 100% 时的设计行高：读音行可见时只取候选行，按钮和图标不因标题出现而改变比例。
             s.pixels(CandidateStripHeightPolicy.designHeightDp(reservedRows)),
             customSize ? s.pixels(ToolbarSizePolicy.heightDp(sizePercent)) : 0,
-            idleRowVisible, ViewPolicy.isVisible(s.candidateLine)));
+            idleRowVisible, ViewPolicy.isVisible(s.candidateLine)),
+            PanelGeometry.BandFloor.of(s.candidateScalePercent, DimensionPolicy.density(s),
+                entryReadingRow ? readingRowPx(true) : 0));
         ViewPolicy.setFixedHeight(s.candidateLine, band.candidateLine());
         if (s.candidateHeader != null) ViewPolicy.setFixedHeight(s.candidateHeader, band.readingRow());
         if (s.shortcutToolbar != null) ViewPolicy.setFixedHeight(s.shortcutToolbar, band.idleRow());
@@ -59,7 +67,7 @@ final class ImePanelLayout {
     }
 
     /**
-     * 读音行至少是设计的 14 dp，读音字号放不下时按读音文字的实际高度加上和候选行之间的间距加高（{@link ReadingRowPolicy}）。「清除」等按钮的字号和字体留白可能比读音大，也一起量；收起时仍预留同一行高，避免输入时键盘跳动。
+     * 读音行至少是设计的 14 dp，读音字号放不下时按读音文字的实际高度加上和候选行之间的间距加高（{@link ReadingRowPolicy}）。读音行里按钮（「×」「漢」等）的字号和字体留白可能比读音大，也一起量；收起时仍预留同一行高，避免输入时键盘跳动。量法在 {@link ReadingRowSizing}，设置页的键盘缩略图照同一组标签量。
      */
     private int readingRowPx(boolean reserved) {
         if (!reserved) return 0;
@@ -74,14 +82,16 @@ final class ImePanelLayout {
         readingSizes = new float[labels];
         readingFaces = new Typeface[labels];
         readingPaddings = new int[labels];
-        int height = 0;
+        List<ReadingRowSizing.Label> measured = new ArrayList<>(labels);
         for (int index = 0; index < labels; index++) {
             TextView label = readingLabel(index, preedit, header);
             readingSizes[index] = label == null ? -1 : label.getTextSize();
             readingFaces[index] = label == null ? null : label.getTypeface();
             readingPaddings[index] = label == null ? 0 : padding(label);
-            if (label != null) height = Math.max(height, readingLabelHeight(label, design, headerPadding));
+            if (label != null) measured.add(new ReadingRowSizing.Label(label.getTextSize(), label.getTypeface(),
+                label.getIncludeFontPadding(), label.getCompoundPaddingTop() + label.getCompoundPaddingBottom()));
         }
+        int height = ReadingRowSizing.heightPx(design, measured, headerPadding, readingPaint);
         readingDesign = design;
         readingHeaderPadding = headerPadding;
         readingHeight = height;
@@ -117,14 +127,6 @@ final class ImePanelLayout {
         return label.getIncludeFontPadding() ? -1 - padding : padding;
     }
 
-    private static int readingLabelHeight(TextView label, int design, int headerPadding) {
-        Paint.FontMetricsInt metrics = label.getPaint().getFontMetricsInt();
-        int top = label.getIncludeFontPadding() ? metrics.top : metrics.ascent;
-        int bottom = label.getIncludeFontPadding() ? metrics.bottom : metrics.descent;
-        return ReadingRowPolicy.heightPx(design, top, bottom,
-            label.getCompoundPaddingTop() + label.getCompoundPaddingBottom() + headerPadding);
-    }
-
     /** 键区：按 tag 上的 {@link KeyboardHeightRole} 给整棵树里的每一行、每一块定高。整棵树用同一个当前窗口里实际要画的高度调整。 */
     void applyKeyRows(View node) {
         applyKeyRows(node, KeyboardHeightPolicy.windowHeightAdjustment(
@@ -147,7 +149,7 @@ final class ImePanelLayout {
     }
 
     /**
-     * 面板上方的透明高度：写成面板的上外边距，按内容包裹高度的根视图和窗口随之加高（{@link PanelGeometry#headroomPx}）。整个停靠期间不变，只在窗口铺满（API 28、浮动、编辑预览、「键盘调整」）时为 0。
+     * 面板上方的透明高度：写成面板的上外边距，按内容包裹高度的根视图和窗口随之加高（{@link PanelGeometry#headroomPx}）。这里写的是上限，只在窗口铺满（API 28、浮动、编辑预览、「键盘调整」）时为 0；窗口放不下面板加上限时，面板外框量自己时把它缩到剩下的高度（{@link PanelGeometry#fittedHeadroomPx}）。
      *
      * @param params 面板这次要套上的布局参数
      */

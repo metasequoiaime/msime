@@ -1,8 +1,12 @@
+import app.msime.android.ChineseSymbolFaces;
+import app.msime.android.KeyFaceLayout;
+import app.msime.android.KeyFaceSpecs;
 import app.msime.android.KeyHeatmapLayout;
 import app.msime.android.KeyHeatmapLayout.Key;
 import app.msime.android.KeyPressIds;
 import app.msime.android.KeyboardActionRow;
 import app.msime.android.KeyboardLayout;
+import app.msime.android.NineKeyCompositionActionPolicy;
 import app.msime.android.NineKeyLayout;
 import app.msime.android.NineKeySidebarPolicy;
 import app.msime.android.TouchKeyStyle;
@@ -29,6 +33,7 @@ public final class KeyHeatmapLayoutSmoke {
         shared();
         styles();
         tallReturn();
+        specFaces();
         sources();
         System.out.println("Android key heatmap layout matches the touch keyboard");
     }
@@ -295,28 +300,67 @@ public final class KeyHeatmapLayoutSmoke {
         }
     }
 
+    /**
+     * 热力图画的字和键盘画的是同一份：⇧ 组字时换上的「分词」、符键和中/英键建键时的字取自它们的键面规格（{@link KeyFaceSpecs}），右列的「重输」是固定写的那一个；「其他键」列表给这几个 id 起的名字也是这些字。
+     */
+    private static void specFaces() {
+        KeyFaceLayout soft = layout(KeyboardLayout.STANDARD_TOUCH_LAYOUT, NineKeyCompositionActionPolicy.SEPARATE);
+        KeyFaceLayout nine = layout(KeyboardLayout.QUANPIN_NINE_KEY_LAYOUT, NineKeyCompositionActionPolicy.REWRITE);
+        check(KeyFaceSpecs.SHIFT.states(soft).contains(KeyFaceSpecs.Shift.SEPARATOR)
+            && KeyFaceSpecs.SHIFT.face(KeyFaceSpecs.Shift.SEPARATOR).mainText().equals(KeyHeatmapLayout.SOFT.get(2).get(0).face()),
+            "the heatmap's 分词 is the face ⇧ takes while composing");
+        String symbol = KeyFaceSpecs.SYMBOL_PANEL.states(soft).get(0);
+        String language = KeyFaceSpecs.LANGUAGE.states(soft).get(0);
+        for (List<List<Key>> layout : List.of(KeyHeatmapLayout.SOFT, KeyHeatmapLayout.NINE,
+                KeyHeatmapLayout.nine(TouchKeyStyle.Row.TALL_RETURN))) {
+            check(face(layout, "SoftSymbol").equals(symbol) && face(layout, "SoftLanguage").equals(language),
+                "the heatmap's 符 and 中 are the faces their keys are created with");
+        }
+        check(KeyFaceSpecs.SYMBOL_PANEL.states(nine).get(0).equals(symbol) && KeyFaceSpecs.LANGUAGE.states(nine).get(0).equals(language),
+            "nine-key creates 符 and 中 with the same faces");
+        check(KeyFaceSpecs.NINE_ONE.states(nine).contains(NineKeyCompositionActionPolicy.REWRITE_FACE)
+            && faces(KeyHeatmapLayout.NINE.get(1)).contains(NineKeyCompositionActionPolicy.REWRITE_FACE),
+            "the heatmap's 重输 is the face the nine-key rewrite keys draw");
+        List<String> languages = KeyFaceSpecs.LANGUAGE.states(soft);
+        check(KeyPressIds.label("SoftSymbol").equals(symbol)
+            && KeyPressIds.label("SoftLayer").equals(KeyboardActionRow.layerTitle(KeyboardLayout.STANDARD_TOUCH_LAYOUT, false))
+            && KeyPressIds.label("SoftLanguage").equals(languages.get(0) + "/" + languages.get(1)),
+            "the other-keys list names 符, 123 and 中/英 with the keys' own faces");
+    }
+
+    private static KeyFaceLayout layout(int touchLayout, String nineKeyAction) {
+        return new KeyFaceLayout(touchLayout, false, nineKeyAction, true, ChineseSymbolFaces.Marks.DEFAULT, false, List.of(),
+            List.of(), false);
+    }
+
+    /** 这套布局里记 {@code id} 的那个键的键面。 */
+    private static String face(List<List<Key>> layout, String id) {
+        for (List<Key> row : layout) for (Key key : row) if (key.ids().contains(id)) return key.face();
+        throw new AssertionError("no heatmap key records " + id);
+    }
+
     private static void sources() throws Exception {
         String service = read("core/MSIMEInputService.java");
         String letterRows = read("core/ImeLetterRows.java");
         String layoutRows = read("core/ImeLayoutRows.java");
         String bottomRow = read("core/ImeBottomRow.java");
-        check(service.contains("keyId(button(controls, \"符\", () -> imeLayoutRows.symbolPanelKey()), \"SoftSymbol\")")
+        check(service.contains("symbolPanelButton = keyId(button(controls, imeKeyFaces.text(KeyFaceSpecs.SYMBOL_PANEL), "
+                + "() -> imeLayoutRows.symbolPanelKey()),\n            \"SoftSymbol\");")
             && service.contains("keyId(layerButton, \"SoftLayer\")")
-            && service.contains("languageButton = keyId(button(controls, \"中\", this::toggleInputLanguage), \"SoftLanguage\")"),
-            "the keyboard still records 符, 123 and 中 under the ids the heatmap draws");
+            && service.contains("languageButton = keyId(button(controls, imeKeyFaces.text(KeyFaceSpecs.LANGUAGE), "
+                + "this::toggleInputLanguage), \"SoftLanguage\")"),
+            "the keyboard creates 符 and 中 from their specs and records 符, 123 and 中 under the ids the heatmap draws");
         check(bottomRow.contains("new SpaceKeyFace(s), \"Space\")") && bottomRow.contains("KeyboardIconKey.Kind.RETURN), \"Enter\")"),
             "the keyboard still records space and return under the ids the heatmap draws");
         check(bottomRow.contains("emojiButton = s.keyId(icon, \"SoftEmoji\")"),
             "the emoji style's 😀 records SoftEmoji, the id the heatmap draws for it");
         check(service.contains("imeKeyFaces.show(shiftButton, KeyFaceSpecs.SHIFT);")
-            && read("keyboard/KeyFaceSpecs.java").contains("SEPARATOR_FACE = FourteenKeyLayout.separatorFace(true);")
-            && read("keyboard/FourteenKeyLayout.java").contains("return composing ? \"分词\" : \"符\";")
             && letterRows.contains("String id = separator ? \"Quote\" : \"ShiftLeft\";"),
             "the 全拼 case key is still 分词 recording Quote, ⇧ recording ShiftLeft otherwise");
         check(layoutRows.contains("weightedMatchParentParams(NineKeyLayout.SIDE_COLUMN_WEIGHT)")
             && layoutRows.contains("else container.addView(grid, LayoutPolicy.weightedMatchParentParams(NineKeyLayout.GRID_WEIGHT));")
             && layoutRows.contains(": KeyPressIds.forNineKeyDigit(key.digit()));")
-            && layoutRows.contains("Button rewrite = s.keyboardKey(\"重输\""),
+            && layoutRows.contains("Button rewrite = s.keyboardKey(NineKeyCompositionActionPolicy.REWRITE_FACE, \"重新输入拼音\""),
             "the nine-key frame still uses the heatmap's column weights, Nine ids and the uncounted 重输");
         check(layoutRows.contains("s.imeBottomRow.placeKey(cell, KeyboardActionRow.DesignSlot.SYMBOL_PANEL, s.symbolPanelButton,")
             && layoutRows.contains("s.imeBottomRow.placeKey(cell, KeyboardActionRow.DesignSlot.RETURN, s.enterButton,")

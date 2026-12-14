@@ -42,7 +42,7 @@ public final class CommunitySkinSheet {
      * @param onBlock 点「屏蔽作者」、面板关上之后调用；自己的作品为 null，不显示这个按钮
      * @param onChangeCategory 作者选了另一个分类时调用；不是作者（或不是皮肤）时为 null，详情里只显示分类、不给修改入口
      */
-    public static void show(Context context, CommunityCatalog.Item item, KeyLayoutStylesPolicy.Preview layout,
+    public static void show(Context context, CommunityCatalog.Item item, KeyboardPreview.Keyboard layout,
             String actionLabel, Runnable onAction, Runnable onReport, Runnable onBlock,
             Consumer<CommunityRequest.Category> onChangeCategory) {
         KeyboardSkin skin = CommunityAdapter.preview(item);
@@ -51,7 +51,7 @@ public final class CommunitySkinSheet {
         if (skin != null) {
             KeyboardPreview preview = new KeyboardPreview(context);
             // 用当前的布局画：用九键的人要看的是九键，底行也是自己选的样式，不是一张跟自己键盘对不上的图。角标说的是画的哪种布局，不是皮肤名——名字就在上面那行标题里。
-            preview.setKeyboard(skin, layout, layout.caption());
+            preview.setKeyboard(skin, layout);
             LinearLayout.LayoutParams params = LayoutPolicy.matchWidthHeightDp(context, 196);
             params.topMargin = DimensionPolicy.pixels(context, 4);
             // add() fixes every row at WRAP_CONTENT, and this view measures to nothing under it.

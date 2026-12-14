@@ -10,10 +10,11 @@ import android.view.accessibility.AccessibilityNodeInfo;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.function.Predicate;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-/** 从系统输入法入口回放真实触摸，验证字母、无动作方向、取消、长按数字和共享阈值。 */
+/** 从系统输入法入口回放真实触摸，验证字母、无动作方向、取消、长按数字、组字中退回点按和共享阈值。 */
 final class NineKeyFlickDeviceChecks {
     private final DeviceSmoke t;
     private String expected = "";
@@ -63,6 +64,22 @@ final class NineKeyFlickDeviceChecks {
             hold("ABC");
             t.tap(t.key("2"));
             expected += "2";
+            expect();
+            // #11915：组字中上滑或下滑都与点按同键得到同一读音，不把已打的数字原样上屏。
+            t.stage = "composing flick falls back to a tap";
+            t.tap(t.key("MNO"));
+            t.tap(t.key("GHI"));
+            String typed = reading(null);
+            t.tap(t.key("ABC"));
+            String tapped = reading(typed);
+            for (float dy : new float[] {-36, 25}) {
+                t.tap(t.key("⌫"));
+                t.await(spelling(typed));
+                gesture("ABC", 0, dy, false);
+                t.await(spelling(tapped));
+            }
+            for (int key = 0; key < 3; key++) t.tap(t.key("⌫"));
+            GridSwipeTouch.awaitGone(t, t.described("编辑拼写"));
             expect();
             t.stage = "minimum shared threshold changes the next touch";
             t.putSharedPreference("touch_nine_key_flick_threshold", 14);
@@ -136,6 +153,16 @@ final class NineKeyFlickDeviceChecks {
         try {
             if (!t.getUiAutomation().injectInputEvent(event, true)) throw new AssertionError("合成触摸注入失败");
         } finally { event.recycle(); }
+    }
+
+    /** 等读音栏出现一个不同于 `previous` 的读音并返回它。 */
+    private String reading(String previous) {
+        return String.valueOf(t.await(t.described("编辑拼写").and(node -> node.getText() != null
+            && (previous == null || !DeviceSmoke.equalsText(previous, node.getText())))).getText());
+    }
+
+    private Predicate<AccessibilityNodeInfo> spelling(String text) {
+        return t.described("编辑拼写").and(node -> DeviceSmoke.equalsText(text, node.getText()));
     }
 
     private void expect() {

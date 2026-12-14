@@ -75,7 +75,7 @@ public final class NineKeyFaceDomainsSmoke {
         KeyFaceDomain marks = NineKeyFaceDomains.zhuyinMarks();
         for (String face : List.of("，", "。", ",", "."))
             check(marks.contains(KeyFaceSlot.MAIN, face), "注音九键的逗号句号缺 " + face);
-        check(marks.contains(KeyFaceSlot.MAIN, "ㄅ"), "注音九键的逗号句号缺基线参照");
+        check(marks.texts().get(KeyFaceSlot.MAIN).size() == 4, "注音九键的逗号句号只列它画的字，不放参照注音符号");
 
         for (boolean symbols : new boolean[] {false, true}) {
             KeyFaceDomain kana = NineKeyFaceDomains.japaneseKana(symbols);

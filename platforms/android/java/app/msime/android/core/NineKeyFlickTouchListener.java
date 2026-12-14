@@ -3,7 +3,7 @@ package app.msime.android;
 import android.view.MotionEvent;
 import android.view.View;
 
-/** 九键 flick 先接管超过阈值的触摸，再按方向决定字母；长按弹窗保留原有拖选。 */
+/** 九键 flick 先接管超过阈值的触摸，再按方向决定字母；组字中超过阈值按点按这一键处理（#11915）；长按弹窗保留原有拖选。 */
 final class NineKeyFlickTouchListener implements View.OnTouchListener {
     private final MSIMEInputService service;
     private final ImeLayoutRows rows;
@@ -12,6 +12,7 @@ final class NineKeyFlickTouchListener implements View.OnTouchListener {
     private float downX;
     private float downY;
     private boolean consumed;
+    private boolean tap;
     private NineKeyFlickPolicy.Letter letter = NineKeyFlickPolicy.Letter.NONE;
 
     NineKeyFlickTouchListener(MSIMEInputService service, ImeLayoutRows rows,
@@ -30,6 +31,7 @@ final class NineKeyFlickTouchListener implements View.OnTouchListener {
                 downX = DimensionPolicy.fromPixels(service, event.getX());
                 downY = DimensionPolicy.fromPixels(service, event.getY());
                 consumed = false;
+                tap = false;
                 letter = NineKeyFlickPolicy.Letter.NONE;
                 return false;
             }
@@ -45,9 +47,12 @@ final class NineKeyFlickTouchListener implements View.OnTouchListener {
                 if (Math.max(Math.abs(x - downX), Math.abs(y - downY)) <= service.nineKeyFlickThreshold)
                     return false;
                 consumed = true;
-                letter = NineKeyFlickPolicy.letter(downX, downY, x, y, letters, service.nineKeyFlickThreshold);
+                // 组字中 flick 的字母要先把已打的数字原样上屏（commitNineKeyHoldOption），手指滑过阈值就退回点按。
+                tap = service.hasEngineComposition();
+                letter = tap ? NineKeyFlickPolicy.Letter.NONE
+                    : NineKeyFlickPolicy.letter(downX, downY, x, y, letters, service.nineKeyFlickThreshold);
                 cancelButton(event);
-                button.setPressed(letter != NineKeyFlickPolicy.Letter.NONE);
+                button.setPressed(tap || letter != NineKeyFlickPolicy.Letter.NONE);
                 String character = NineKeyFlickPolicy.character(letters, letter);
                 if (!character.isEmpty()) service.imeLetterRows.updateKeyPreviewLabel(button, character);
                 return true;
@@ -60,6 +65,11 @@ final class NineKeyFlickTouchListener implements View.OnTouchListener {
                 if (!consumed) return false;
                 consumed = false;
                 button.setPressed(false);
+                if (tap) {
+                    tap = false;
+                    button.performClick();
+                    return true;
+                }
                 String character = NineKeyFlickPolicy.character(letters, letter);
                 letter = NineKeyFlickPolicy.Letter.NONE;
                 if (!character.isEmpty()) {
@@ -72,6 +82,7 @@ final class NineKeyFlickTouchListener implements View.OnTouchListener {
             case MotionEvent.ACTION_CANCEL -> {
                 rows.cancelLetterOptions(button);
                 consumed = false;
+                tap = false;
                 letter = NineKeyFlickPolicy.Letter.NONE;
                 button.setPressed(false);
                 return false;

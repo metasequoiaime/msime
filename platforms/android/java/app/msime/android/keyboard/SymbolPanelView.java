@@ -548,9 +548,10 @@ public final class SymbolPanelView extends LinearLayout {
             if (SymbolPanelModel.singleLineCell(category, symbol)) ViewPolicy.setSingleLineEllipsized(button);
             KeyboardTypographyPolicy.normalizeKeyCap(button);
             ViewPolicy.clearPadding(button);
-            // 全角标点按实际墨迹居中，逗号和引号不再分别贴着格子的下沿、上沿；半角 ASCII 按字体基线排，
-            // 下划线和减号才不会都停在格子中间（`SymbolPanelModel.centersGlyphInk`）。
-            if (SymbolPanelModel.centersGlyphInk(symbol)) CenteredGlyphSpan.apply(button, symbol, 1f);
+            // 全角标点按字形表放（KeyGlyphs，与键面相同）：按实际墨迹居中，「，」「。」「、」放大、往下挪，不再贴着格子的下沿；
+            // 半角 ASCII 和弯引号按字体基线排，下划线和减号才不会都停在格子中间。
+            KeyGlyphs.Placement placement = KeyGlyphs.place(symbol);
+            if (placement.ink()) CenteredGlyphSpan.apply(button, symbol, placement);
             int span = SymbolPanelModel.cellColumnSpan(category, symbol, button.getPaint().measureText(symbol),
                 columnWidth, DimensionPolicy.pixels(getContext(), 12));
             // 放不下的长条目换到下一行；成对符号的前半个落在行尾时也换行，两半排在同一行。

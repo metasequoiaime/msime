@@ -999,7 +999,7 @@ final class ImeLetterRows {
                 keyButton.setContentDescription(ZhuyinKeyboardLayout.accessibilityLabel(key));
                 if (keyButton instanceof KeyboardPressButton press)
                     press.setKeyboardRole(KeyboardKeyRole.KEY);
-                // 字号由大千的键组定；声调键按自己的墨迹居中、放大画（KeyFaceTemplates.DACHEN_TONES）。
+                // 字号由大千的键组定；声调键按自己的墨迹居中、放大画（字形表 KeyGlyphs）。
                 s.imeKeyFaces.attach(keyButton, KeyFaceRole.DACHEN);
             } else if (zhuyinSymbols && ZhuyinKeyboardLayout.claimsSymbol(key)) {
                 // Dachen reads these digits and marks as bopomofo and tone keys, so the symbol page writes what its key shows instead of handing the key to the Engine. Zhuyin nine-key shares the same Engine scheme, so its #+= page does the same.
@@ -1213,9 +1213,8 @@ final class ImeLetterRows {
         keyButton.setLetterSpacing(FourteenKeyLayout.faceLetterSpacing(face));
         keyButton.setContentDescription(FourteenKeyLayout.accessibilityLabel(key, fourteenShuangpin()));
         if ("l".equals(key.letters())) fourteenLKey = keyButton;
-        // 14 键和 18 键同一个基准字号：先定 22 sp，再交给 KeyHintButton 按键宽收（setGridFace），角标开关前后都一样。18 键原来只开了自适应字号、没设字号，角标一来就把工厂的 14 sp 记成基准，字母比 14 键小一圈。
+        // 画出来的字号由键组定（KeyFaceTemplates.GRID_LETTERS）；TextView 的字号只在父视图按内容量键宽时用到，与字母组的设计字号相同。
         KeyboardTypographyPolicy.setKeyTextSize(keyButton, 22);
-        keyButton.setGridFace(true);
         s.imeKeyFaces.attach(keyButton, eighteen ? KeyFaceRole.EIGHTEEN_LETTERS : KeyFaceRole.FOURTEEN_LETTERS);
         keyButton.setKeyboardRole(KeyboardKeyRole.KEY);
         gridLetterButtons.add(keyButton);
@@ -1439,13 +1438,13 @@ final class ImeLetterRows {
     }
 
     /**
-     * 数字行（#6022）：共享偏好 `touch_number_row` 打开时画在 26 键、14 键和 18 键字母上方的 1–0（{@link KeyboardLayout#NUMBER_ROW}）。高度和分摊键盘高度调整的方式都与第一行字母相同，所以键盘整体高出一行。数字键和字母一样经 {@link MSIMEInputService#type} 交给 Engine：没有组字时 Engine 不收、由宿主上屏这个数字；组字中当前页有对应候选的 1–9 由 runtime 选词，Engine 不收的 `0` 和没有候选时的 1–9 先按首选结束组合再上屏（{@link DeclinedKeyPolicy}）。分离式键盘时同样从中间分开。
+     * 数字行（#6022）：共享偏好 `touch_number_row` 打开时画在 26 键、14 键和 18 键字母上方的 1–0（{@link KeyboardLayout#NUMBER_ROW}）。按第一行字母分摊键盘高度调整，键高再按字母行的比例缩小（{@link KeyboardHeightRole#numberRow}），键盘整体高出这一行。数字键和字母一样经 {@link MSIMEInputService#type} 交给 Engine：没有组字时 Engine 不收、由宿主上屏这个数字；组字中当前页有对应候选的 1–9 由 runtime 选词，Engine 不收的 `0` 和没有候选时的 1–9 先按首选结束组合再上屏（{@link DeclinedKeyPolicy}）。分离式键盘时同样从中间分开。
      *
      * @param letterRows 字母行数，数字行按其中第一行的份额分摊高度调整
      */
     private void addNumberRow(int letterRows) {
         LinearLayout row = LayoutPolicy.keyRow(s);
-        row.setTag(new KeyboardHeightRole(KeyboardGeometry.KEY_ROW_HEIGHT_DP, letterRows, 0, true));
+        row.setTag(KeyboardHeightRole.numberRow(letterRows));
         s.keyRows.addView(row, LayoutPolicy.matchWidthWrapParams());
         for (String digit : KeyboardLayout.NUMBER_ROW) {
             char input = digit.charAt(0);
@@ -1463,7 +1462,7 @@ final class ImeLetterRows {
     private void addSymbolExtraRow() {
         builtLayerPunctuation = s.sendsChinesePunctuation();
         LinearLayout row = LayoutPolicy.keyRow(s);
-        row.setTag(new KeyboardHeightRole(KeyboardGeometry.KEY_ROW_HEIGHT_DP, 3, 0, true));
+        row.setTag(KeyboardHeightRole.numberRow(3));
         s.keyRows.addView(row, LayoutPolicy.matchWidthWrapParams());
         // 数字九宫格那一页的括号随九宫格的标点写法：日文没有中文标点开关，也写全角括号。
         boolean numberPad = numberPadDrawn();

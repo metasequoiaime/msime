@@ -327,9 +327,7 @@ public final class MSIMEInputService extends InputMethodService {
     private String englishSuggestionPrefix = "";
     /** 第二行是否为纠错；等待查询时只显示原文，点它仍按拒绝纠错处理。 */
     private boolean englishSuggestionCorrected;
-    private String clearableEnglishWord = "";
-    private int clearableEnglishCursor = -1;
-    private InputConnection clearableEnglishConnection;
+    private String typedEnglishWord = "";
     /** 英文直输一次按键或一次选区回报里，光标位置和光标前后文每样只跨进程读一次，见 EditorReadCache。 */
     private final EditorReadCache editorReads = new EditorReadCache();
     /** 大于 0 时 render() 只记下要画，最外层的 endRenderBatch 再画一次，见 beginRenderBatch。 */
@@ -351,6 +349,8 @@ public final class MSIMEInputService extends InputMethodService {
     boolean candidateCloudBadge = true;
     String candidateAiBadgeStyle = CandidateSourceMark.ROBOT;
     private boolean spellingHeaderReserved = true;
+    /** 英文键盘：进入它的那副中文键盘从空闲起留读音行（14/18 键，或拼音显示在键盘上），英文键盘的顶栏照它留出这一截（{@link PanelGeometry#topBand}）。 */
+    private boolean englishEntryReadingRow;
     CandidateAppearance.Palette candidateAppearance =
         CandidateAppearance.fromSkin(KeyboardSkin.system(false));
     int touchKeySpacingTenths = KeyboardSpacingPolicy.DEFAULT_KEY_SPACING_TENTHS;
@@ -4336,8 +4336,8 @@ public final class MSIMEInputService extends InputMethodService {
         return EnglishSuggestionPolicy.currentWord(editorTextBeforeCursor());
     }
 
-    /** 只清除完整的当前英文词，不跨选区、词中光标或被截断的前文。 */
-    private String clearableEnglishWord() {
+    /** 英文直输时光标前完整的当前词，不跨选区、词中光标或被截断的前文；整行是否空闲（render 的 idle）看它，它是无建议框里用户开始打字的唯一信号（#10479）。 */
+    private String typedEnglishWord() {
         if (!directEnglishActive() || EditorPolicy.password(editorInputType)
                 || !EditorPolicy.useEngine(editorInputType) || quickDeleteCursor(connection) < 0) return "";
         String word = englishWordBeforeCursor();
@@ -4390,31 +4390,16 @@ public final class MSIMEInputService extends InputMethodService {
         command(3);
     }
 
-    /** 复用本地模式的取消入口；英文直输必须核对编辑器，再删当前词。 */
-    void clearCurrentInput() {
-        if (!directEnglishActive()) {
-            command(3);
-            return;
-        }
-        String word = clearableEnglishWord;
-        if (word.isEmpty() || connection != clearableEnglishConnection
-                || clearableEnglishCursor != quickDeleteCursor(connection)
-                || !word.equals(clearableEnglishWord())) {
-            render();
-            return;
-        }
-        clearEnglishSuggestions();
-        deleteBeforeCursor(word.length());
-        render();
+    /** 读音行的「×」：取消组字，退出本地模式。 */
+    void exitLocalMode() {
+        command(3);
     }
 
-    private void refreshEnglishClearButton() {
+    /** 英文当前词变了就重画：整行空闲与否跟着它变（{@link #typedEnglishWord()}）。 */
+    private void refreshTypedEnglishWord() {
         editorReads.open();
         try {
-            String word = clearableEnglishWord();
-            if (!clearableEnglishWord.equals(word) || (!word.isEmpty()
-                    && (clearableEnglishCursor != quickDeleteCursor(connection)
-                        || clearableEnglishConnection != connection))) render();
+            if (!typedEnglishWord.equals(typedEnglishWord())) render();
         } finally {
             editorReads.close();
         }
@@ -5268,7 +5253,7 @@ public final class MSIMEInputService extends InputMethodService {
             candidateHintRows.rows(this, candidatePronunciations, (wubiCodeHint ? 1 : 0)
                 | (candidateEnglishGloss || candidateTranslationsEnabled ? 2 : 0)
                 | (candidatePronunciationVisible() ? 4 : 0) | (koreanHanjaRows() ? 8 : 0)));
-        imePanelLayout.applyTopBand(reserved, spellingHeaderReserved, inlineAutofill);
+        imePanelLayout.applyTopBand(reserved, spellingHeaderReserved, englishEntryReadingRow, inlineAutofill);
     }
 
     void fail(Throwable error) {
@@ -5696,11 +5681,11 @@ public final class MSIMEInputService extends InputMethodService {
         if (englishNineKeyActive() && session != 0) command(2);
         commitText(fullWidthOutput(String.valueOf((char) value)));
         if (directEnglishActive()) {
-            // 上屏之后不再写编辑器：候选条、清除键和它们要求的那次重画共用一次读取，只画一次。
+            // 上屏之后不再写编辑器：候选条、当前词和它们要求的那次重画共用一次读取，只画一次。
             beginEditorEvent();
             try {
                 refreshEnglishSuggestions();
-                refreshEnglishClearButton();
+                refreshTypedEnglishWord();
             } finally {
                 endEditorEvent();
             }
@@ -6320,10 +6305,11 @@ public final class MSIMEInputService extends InputMethodService {
         ViewPolicy.setVisible(quickPunctuationButton, visible);
         if (!visible) return;
         String face = entries.get(0).face();
-        // 按墨迹居中放大画（全角「，」原样居中时只剩键底一个小点）：放进底行的逗号键组后由组画（KeyFaceTemplates.BOTTOM_COMMA），组外照旧套 span。
-        if (quickPunctuationButton instanceof KeyboardPressButton press && press.faceGroup() != null)
+        // 放进底行的逗号键组后由组画；组外（底行排布之前的第一次渲染）按字形表套 span，放法与组里相同（KeyGlyphs）。
+        KeyGlyphs.Placement placement = KeyGlyphs.place(face);
+        if (quickPunctuationButton instanceof KeyboardPressButton press && press.faceGroup() != null || !placement.ink())
             quickPunctuationButton.setText(face);
-        else CenteredGlyphSpan.apply(quickPunctuationButton, face, 1.3f);
+        else CenteredGlyphSpan.apply(quickPunctuationButton, face, placement);
         boolean question = handwritingMarksShown();
         if (quickPunctuationButton instanceof KeyHintButton hintButton) {
             int layout = imeLetterRows.drawnTouchLayout();
@@ -6384,42 +6370,10 @@ public final class MSIMEInputService extends InputMethodService {
         boolean shifted = letterCase.usesUppercase();
         JSONObject sharedPreferences = preferencesSnapshot == null
             ? null : preferencesSnapshot.optJSONObject("preferences");
-        String hintRequest = profile;
-        if ("custom".equals(profile) && sharedPreferences != null) {
-            try {
-                JSONObject request = new JSONObject().put("profile", profile);
-                JSONObject table = sharedPreferences.optJSONObject("shuangpin_custom_profile");
-                if (table != null) request.put("table", table);
-                hintRequest = request.toString();
-            } catch (JSONException ignored) {
-                hintRequest = profile;
-            }
-        }
+        String hintRequest = ShuangpinKeyHintTables.request(profile, sharedPreferences);
         if (!hintRequest.equals(shuangpinHintsRequest)) {
             shuangpinHintsRequest = hintRequest;
-            shuangpinHints = java.util.Map.of();
-            if (!profile.isEmpty()) {
-                try {
-                    if ("custom".equals(profile)) {
-                        JSONObject response = new JSONObject(NativeClient.shuangpinCustomLayout(hintRequest));
-                        JSONObject value = response.optBoolean("ok", false) ? response.optJSONObject("value") : null;
-                        if (value != null) {
-                            java.util.Map<String, String> hints = new java.util.LinkedHashMap<>();
-                            JSONArray keys = value.optJSONArray("keys");
-                            if (keys != null) for (int index = 0; index < keys.length(); index++) {
-                                JSONObject key = keys.optJSONObject(index);
-                                if (key != null) hints.put(key.optString("key", ""), key.optString("hint", ""));
-                            }
-                            shuangpinHints = java.util.Map.copyOf(hints);
-                        }
-                    } else {
-                        shuangpinHints = ShuangpinKeyHintPolicy.decode(
-                            NativeClient.shuangpinKeyHints(profile));
-                    }
-                } catch (JSONException | RuntimeException | LinkageError ignored) {
-                    // Native/profile failures hide hints rather than guessing another keymap.
-                }
-            }
+            shuangpinHints = ShuangpinKeyHintTables.load(profile, hintRequest);
         }
         // 提示表换了：先按新表换掉字母组的内容域（KeyFaceLayout#shuangpinHints），再画上新提示。
         imeKeyFaces.refresh();
@@ -6533,7 +6487,7 @@ public final class MSIMEInputService extends InputMethodService {
             updateAutomaticCapitalization(shouldRender);
             if (directEnglishActive()) {
                 refreshEnglishSuggestions();
-                refreshEnglishClearButton();
+                refreshTypedEnglishWord();
             } else {
                 clearEnglishSuggestions();
                 if (shouldRender) render();
@@ -6624,7 +6578,7 @@ public final class MSIMEInputService extends InputMethodService {
     }
 
     /** `keys` 数组读成键面；格式不对的项跳过。 */
-    static java.util.List<NineKeyShuangpinKeypad.Face> nineKeyShuangpinFaces(JSONArray keys) {
+    public static java.util.List<NineKeyShuangpinKeypad.Face> nineKeyShuangpinFaces(JSONArray keys) {
         if (keys == null) return java.util.List.of();
         java.util.List<NineKeyShuangpinKeypad.Face> faces = new java.util.ArrayList<>(keys.length());
         for (int index = 0; index < keys.length(); index++) {
@@ -7118,7 +7072,7 @@ public final class MSIMEInputService extends InputMethodService {
             boolean letterCaseChanged = updateAutomaticCapitalization(false);
             if (directEnglishActive()) {
                 refreshEnglishSuggestions();
-                refreshEnglishClearButton();
+                refreshTypedEnglishWord();
             }
             if (english && (!renderedEcho || letterCaseChanged || englishSuggestions != shownSuggestions
                     || !englishSuggestionPrefix.equals(shownSuggestionPrefix))) render();
@@ -9141,32 +9095,47 @@ public final class MSIMEInputService extends InputMethodService {
      */
     void captureClipboard(ClipboardCapturePolicy.Trigger trigger, boolean announce) {
         if (!imePrivacyGate.allows(ImePrivacyGate.Record.CLIPBOARD_HISTORY)) {
+            // 只记原因，不记内容：无痕输入开着时这条路径每天都会跑到。
+            ImeLog.i("clipboard capture skipped: " + imePrivacyGate.clipboardSilence());
             if (announce) notice("隐私模式或当前输入框下不保存剪贴板");
             return;
         }
-        if (!imePrivacyGate.capturesClipboard()) return;
+        if (!imePrivacyGate.capturesClipboard()) {
+            ImeLog.i("clipboard capture skipped: history off or store unavailable");
+            return;
+        }
         try {
             PrimaryClip clip = readPrimaryClip();
             if (clip == null) {
+                ImeLog.i("clipboard capture skipped: no capturable text in the clipboard");
                 if (announce) notice(ClipboardHistoryPolicy.message(
                     ClipboardHistoryPolicy.Rejection.EMPTY, clipboardHistory.limit()));
                 return;
             }
-            if (clip.sensitive()) return;
+            if (clip.sensitive()) {
+                ImeLog.i("clipboard capture skipped: clipboard marked sensitive");
+                return;
+            }
             String identity = clip.identity();
-            if (!ClipboardCapturePolicy.captures(trigger, identity, handledClipIdentity())) return;
+            if (!ClipboardCapturePolicy.captures(trigger, identity, handledClipIdentity())) {
+                ImeLog.i("clipboard capture skipped: already handled");
+                return;
+            }
             // The shared store refuses rather than throws, and says which refusal it is. Deciding
             // that here as well is what made this host disagree with the store it writes into.
             String reason = clipboardHistory.add(clip.text());
             // 存储有了答复才记为已处理：收下了，或者明确拒收（拒收的内容同样不该在每次打开面板时再试一遍）。存储写不进去时 add 会抛异常，那一条不记，下次打开面板补读时还会再试，否则它就永远进不了历史。
             rememberHandledClip(identity);
             if (reason != null) {
+                ImeLog.w("clipboard capture refused: " + reason);
                 if (announce) notice(ClipboardHistoryPolicy.message(
                     ClipboardHistoryPolicy.rejectionFor(reason), clipboardHistory.limit()));
                 return;
             }
             if (imePanels.clipboardPanelOpen()) imePanels.renderClipboardHistory();
         } catch (IllegalArgumentException | IllegalStateException | SecurityException error) {
+            // 存储写不进去或系统拒绝读取时只有类型可记，异常信息可能带着内容。
+            ImeLog.w("clipboard capture failed: " + error.getClass().getSimpleName());
             if (announce) notice("无法保存当前剪贴板");
         }
     }
@@ -11164,12 +11133,8 @@ public final class MSIMEInputService extends InputMethodService {
                 paint.setStyle(Paint.Style.FILL);
                 paint.setColor(selected ? onAccentColor : foregroundColor);
                 paint.setFakeBoldText(selected);
-                ViewPolicy.setTextSize(paint, index == 0 ? centerSize : directionSize);
-                Paint.FontMetrics metrics = paint.getFontMetrics();
-                // 字身中线对准格子中线。
-                float baseline = y + cellHeight / 2 - (metrics.ascent + metrics.descent) / 2;
-                float textWidth = paint.measureText(label);
-                canvas.drawText(label, x + (cellWidth - textWidth) / 2, baseline, paint);
+                // 按字形表放在格子中间（GlyphLabel）：全角标点按墨迹居中，假名按字身居中。
+                GlyphLabel.draw(canvas, paint, label, x + cellWidth / 2, y + cellHeight / 2, index == 0 ? centerSize : directionSize);
                 paint.setFakeBoldText(false);
             }
         }
@@ -11191,8 +11156,9 @@ public final class MSIMEInputService extends InputMethodService {
         }
 
         @Override protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            MSIMEInputService service = getContext() instanceof MSIMEInputService owner ? owner : null;
             // 「键盘调整」收窄的宽度和水平位置落成外框的左右内边距：工具栏或候选行、按键区、面板和底栏一起收窄，两侧空出来的是外框自己的皮肤底，不透出应用，点上去也落不到按键。大屏上外框本身是 720 dp 的居中块，在它里面再收窄。
-            if (getContext() instanceof MSIMEInputService service) {
+            if (service != null) {
                 int[] insets = service.keyboardHorizontalInsets(MeasureSpec.getSize(widthMeasureSpec));
                 if (getPaddingLeft() != insets[0] || getPaddingRight() != insets[1])
                     setPadding(insets[0], getPaddingTop(), insets[1], getPaddingBottom());
@@ -11202,8 +11168,18 @@ public final class MSIMEInputService extends InputMethodService {
                 super.onMeasure(widthMeasureSpec, heightMeasureSpec);
                 return;
             }
-            measureChildWithMargins(base, widthMeasureSpec, 0, heightMeasureSpec, 0);
+            // 停靠在 29+ 时面板上方的透明高度是外框自己的上外边距（ImePanelLayout.applyHeadroom），父视图量外框前已经从可用高度里扣掉了它。先把扣掉的加回来量键区，再按剩下的空间定外边距：窗口放不下面板加整段透明高度时（手机横屏、手势导航）让透明高度缩，不压键区。父视图在量完这个子视图之后才读外边距，所以这里改了当次就算数。
+            int headroomCap = service == null ? 0
+                : PanelGeometry.headroomPx(service.headroomWindow(), DimensionPolicy.density(service));
+            FrameLayout.LayoutParams own = getLayoutParams() instanceof FrameLayout.LayoutParams params ? params : null;
+            int heightMode = MeasureSpec.getMode(heightMeasureSpec);
+            boolean fitHeadroom = headroomCap > 0 && own != null && heightMode == MeasureSpec.AT_MOST;
+            int available = fitHeadroom ? MeasureSpec.getSize(heightMeasureSpec) + own.topMargin : 0;
+            measureChildWithMargins(base, widthMeasureSpec, 0, fitHeadroom
+                ? MeasureSpec.makeMeasureSpec(available, MeasureSpec.AT_MOST) : heightMeasureSpec, 0);
             int height = base.getMeasuredHeight() + getPaddingTop() + getPaddingBottom();
+            if (fitHeadroom) own.topMargin = PanelGeometry.fittedHeadroomPx(headroomCap, available, height);
+            else if (headroomCap > 0 && own != null && heightMode == MeasureSpec.UNSPECIFIED) own.topMargin = headroomCap;
             int inset = base.getPaddingBottom();
             for (int index = 1; index < getChildCount(); index++) {
                 View child = getChildAt(index);
@@ -11414,8 +11390,8 @@ public final class MSIMEInputService extends InputMethodService {
         });
         shiftButton.setContentDescription("切换到英文大写");
         keyId(shiftButton, "ShiftLeft");
-        // 键面在第一次渲染时换成「中」「英」或轮换到的语言；先画「中」，不把「中/英」带进键组的内容域（键组会按它缩小）。
-        languageButton = keyId(button(controls, "中", this::toggleInputLanguage), "SoftLanguage");
+        // 建键时写规格此刻的字，渲染时由 imeKeyFaces.show 换成「中」「英」或轮换到的语言。
+        languageButton = keyId(button(controls, imeKeyFaces.text(KeyFaceSpecs.LANGUAGE), this::toggleInputLanguage), "SoftLanguage");
         languageButton.setContentDescription("切换中英文");
         // 没有会话、也没有会话在建时（密码框、数字框、启动失败）这个键仍可用（长按要能打开输入法选择框），但点按切不了中英：不给按键反馈、也不记一次按键，免得点上去有声有振动却什么也没发生。会话还在建时点按照常生效（#10086），见 ToolbarReadinessPolicy.languageTap。
         languageButton.setOnClickListener(ignored -> {
@@ -11461,7 +11437,8 @@ public final class MSIMEInputService extends InputMethodService {
         keyId(layerButton, "SoftLayer");
         bindSymbolPanelHold(layerButton);
         // 九键双拼组字时这个键是「分词」（ImeLayoutRows#symbolPanelKey），键面在 render 时换。
-        symbolPanelButton = keyId(button(controls, "符", () -> imeLayoutRows.symbolPanelKey()), "SoftSymbol");
+        symbolPanelButton = keyId(button(controls, imeKeyFaces.text(KeyFaceSpecs.SYMBOL_PANEL), () -> imeLayoutRows.symbolPanelKey()),
+            "SoftSymbol");
         symbolPanelButton.setContentDescription("打开符号面板");
         quickPunctuationButton = keyId(addRowButton(controls, new KeyHintButton(this), ",",
             this::insertQuickPunctuation, true), "Comma");
@@ -12159,6 +12136,11 @@ public final class MSIMEInputService extends InputMethodService {
         saveLocalPanelSetting("无痕输入", AndroidLocalSettings.INCOGNITO, !incognitoEnabled);
     }
 
+    /** 剪贴板面板上的「关闭无痕输入」：明确写入 false，保存完成后由 {@link #finishLocalPanelSetting} 重画开着的剪贴板面板。 */
+    void disableIncognito() {
+        saveLocalPanelSetting("无痕输入", AndroidLocalSettings.INCOGNITO, false);
+    }
+
     /** 功能面板「浮动键盘」与工具栏的浮动键盘按钮：切换浮动 / 停靠。 */
     void toggleFloatingKeyboard() {
         setFloatingKeyboard(!floatingKeyboard);
@@ -12584,6 +12566,7 @@ public final class MSIMEInputService extends InputMethodService {
         panelPreferenceSaving = true;
         final long operation = ++localSettingSaveGeneration;
         imeFunctionPanel.renderMoreTools();
+        if (imePanels.clipboardPanelOpen()) imePanels.renderClipboardHistory();
         Runnable save = () -> {
             AndroidLocalSettings.Snapshot saved;
             try {
@@ -12608,6 +12591,7 @@ public final class MSIMEInputService extends InputMethodService {
             preferencesNotice = " · " + label + "保存失败，保留原设置";
             notice(label + "未能保存");
             render();
+            if (imePanels.clipboardPanelOpen()) imePanels.renderClipboardHistory();
             return;
         }
         boolean wasIncognito = incognitoEnabled;
@@ -12620,6 +12604,7 @@ public final class MSIMEInputService extends InputMethodService {
             privacySessionRestartPending = true;
         }
         render();
+        if (imePanels.clipboardPanelOpen()) imePanels.renderClipboardHistory();
     }
 
     /**
@@ -12803,20 +12788,18 @@ public final class MSIMEInputService extends InputMethodService {
         JSONArray visibleCandidates = view == null ? null : view.optJSONArray("candidates");
         editorReads.open();
         try {
-            clearableEnglishWord = clearableEnglishWord();
-            clearableEnglishCursor = clearableEnglishWord.isEmpty() ? -1 : quickDeleteCursor(connection);
+            typedEnglishWord = typedEnglishWord();
         } finally {
             editorReads.close();
         }
-        clearableEnglishConnection = clearableEnglishWord.isEmpty() ? null : connection;
-        boolean hasEnglishWord = !clearableEnglishWord.isEmpty();
+        boolean hasEnglishWord = !typedEnglishWord.isEmpty();
         boolean hasEnglishSuggestions = englishSuggestionsActive() && !englishSuggestions.isEmpty();
         boolean handwriting = handwritingActive();
         boolean hasHandwritingResults = handwriting && !handwritingResults.isEmpty()
             && handwritingCandidateToken != null;
         boolean hasEmailSuffixes = imeEmailSuffixes.active();
         boolean hasNineKeyPunctuation = imeNineKeyQuickPunctuation.active();
-        // 候选栏是否没有东西可显示：英文直输的当前词只在读音行给「清除」，候选行没有内容，此时照常换回工具栏（#10479）。
+        // 候选栏是否没有东西可显示：英文直输的当前词本身不进候选行，没有建议时照常换回工具栏（#10479）。
         boolean candidateIdle = view == null || (InputViewValuePolicy.editingText(view).isEmpty()
             && "none".equals(InputViewValuePolicy.textOr(view, "local_mode", "none"))
             && (visibleCandidates == null || visibleCandidates.length() == 0)
@@ -12824,7 +12807,7 @@ public final class MSIMEInputService extends InputMethodService {
             && !hasEmailSuffixes
             && !hasNineKeyPunctuation
             && !hasHandwritingResults);
-        // 整行空闲：另要求没有可清除的英文当前词，读音行和读音标题按它决定，「清除」留在工具栏上方的读音行里。
+        // 整行空闲：另要求没有英文当前词，收起「最近复制」、自动填充建议和读音标题按它决定。
         boolean idle = candidateIdle && !hasEnglishWord;
         if (preedit != null) {
             // 读音的字号由 ImeStyler.applySkin 在 render 末尾统一设置，这里不再另设一份。
@@ -12905,10 +12888,8 @@ public final class MSIMEInputService extends InputMethodService {
         if (exitLocalModeButton != null) {
             boolean localModeActive = view != null
                 && !"none".equals(InputViewValuePolicy.textOr(view, "local_mode", "none"));
-            ViewPolicy.setVisible(exitLocalModeButton, localModeActive || hasEnglishWord);
-            ViewPolicy.setEnabled(exitLocalModeButton, hasEnglishWord || (localModeActive && session != 0));
-            exitLocalModeButton.setText(hasEnglishWord ? "清除" : "×");
-            exitLocalModeButton.setContentDescription(hasEnglishWord ? "清除当前英文单词" : "退出本地模式");
+            ViewPolicy.setVisible(exitLocalModeButton, localModeActive);
+            ViewPolicy.setEnabled(exitLocalModeButton, localModeActive && session != 0);
             // render 末尾的 applySkin() 遍历统一设置这个按钮的样式。
         }
         if (hanjaButton != null) {
@@ -12942,12 +12923,18 @@ public final class MSIMEInputService extends InputMethodService {
         }
         if (candidateHeader != null) {
             boolean modeLabel = !message.isEmpty();
-            spellingHeaderReserved = SpellingEditorPolicy.reserveHeader(spellingEditorEnabled,
+            // 英文键盘的单词写在输入框里，读音行只留给常驻的模式标签（SpellingEditorPolicy.reserveEnglishHeader）。
+            spellingHeaderReserved = dedicatedEnglish ? SpellingEditorPolicy.reserveEnglishHeader(message)
+                : SpellingEditorPolicy.reserveHeader(spellingEditorEnabled, toolbarScheme(),
+                    CandidatePreeditStylePolicy.keepsSpellingOnKeyboard(spellingPosition)
+                        || SpellingEditorPolicy.keyboardReadingRow(displayedTouchLayout(view)), idle,
+                    preedit == null ? "" : preedit.getText(),
+                    status == null || idle && !modeLabel ? "" : status.getText(),
+                    ViewPolicy.isVisible(exitLocalModeButton) || ViewPolicy.isVisible(hanjaButton));
+            // 中文键面只在中文时记进 touchLayoutHint，英文时它就是进入英文键盘的那副键盘。
+            englishEntryReadingRow = dedicatedEnglish && SpellingEditorPolicy.reserveHeader(spellingEditorEnabled,
                 toolbarScheme(), CandidatePreeditStylePolicy.keepsSpellingOnKeyboard(spellingPosition)
-                    || SpellingEditorPolicy.keyboardReadingRow(displayedTouchLayout(view)), idle,
-                preedit == null ? "" : preedit.getText(),
-                status == null || idle && !modeLabel ? "" : status.getText(),
-                ViewPolicy.isVisible(exitLocalModeButton) || ViewPolicy.isVisible(hanjaButton));
+                    || SpellingEditorPolicy.keyboardReadingRow(touchLayoutHint()), true, "", "", false);
             // 空闲时这一行只给常驻的模式标签（直接输入、准备中）：简繁切换、设置保存、同步重试、Shift 这类一闪而过的提示若也占这一行，每次出现和消失都把整副键盘顶上去又落回来。临时提示只在失败时以 Toast 说出来。
             ViewPolicy.setVisible(candidateHeader, !hasDiagnostic && spellingHeaderReserved && (!idle || modeLabel));
             if (idle && !modeLabel) announceIdleNotice(preferencesNotice);
@@ -13032,8 +13019,7 @@ public final class MSIMEInputService extends InputMethodService {
         }
         if (clipboardShortcutButton != null) {
             ViewPolicy.setVisible(clipboardShortcutButton, toolbarItemVisible(toolbarClipboard, ToolbarOrderPolicy.Item.CLIPBOARD));
-            ViewPolicy.setEnabled(clipboardShortcutButton, CloudClipboardPanelPolicy.panelAvailable(
-                clipboardHistoryEnabled, imePanels.cloudClipboardAllowed()));
+            ViewPolicy.setEnabled(clipboardShortcutButton, imePanels.clipboardEntryAvailable());
             ViewPolicy.setSelected(clipboardShortcutButton, imePanels.clipboardPanelOpen());
         }
         if (dismissShortcutButton != null) {
