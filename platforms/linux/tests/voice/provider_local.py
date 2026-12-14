@@ -8,6 +8,7 @@ Usage: provider_local.py <built msime-voice-local>
 import json
 import os
 from pathlib import Path
+import select
 import shutil
 import signal
 import socket
@@ -34,11 +35,12 @@ class LocalProvider(unittest.TestCase):
         self.root = Path(self.directory.name)
         self.root.chmod(0o700)
         self.socket = self.root / "voice.sock"
+        self.cue_started = self.root / "cue.started"
         self.bin = self.root / "bin"
         self.bin.mkdir()
-        recorder = self.bin / "parec"
-        recorder.write_text(FAKE_RECORDER)
-        recorder.chmod(0o755)
+        self.recorder = self.bin / "parec"
+        self.recorder.write_text(FAKE_RECORDER)
+        self.recorder.chmod(0o755)
         self.log = self.root / "helper.log"
         self.recorder_started = self.root / "recorder.started"
         self.fake = self.root / "msime-voice-local"
@@ -93,7 +95,7 @@ class LocalProvider(unittest.TestCase):
         client = self.connect()
         request = {"version": 1, "kind": "voice",
                    "query": {"language": "zh-cn", "generation": generation, "stream": True,
-                             "events": ["status"], "options": dict(options, sound_enabled=False)}}
+                             "events": ["status"], "options": {"sound_enabled": False, **options}}}
         client.sendall(json.dumps(request).encode() + b"\n")
         return client, client.makefile("rb")
 
@@ -114,10 +116,6 @@ class LocalProvider(unittest.TestCase):
         client, lines = self.voice(1, self.options())
         with client, lines:
             self.assertEqual(self.read(lines), {"generation": 1, "type": "status", "phase": "recording", "ok": True})
-            deadline = time.monotonic() + 1
-            while not self.recorder_started.exists() and time.monotonic() < deadline:
-                time.sleep(0.01)
-            self.assertTrue(self.recorder_started.exists(), "recording process did not start")
             replies = []
             while True:
                 reply = self.read(lines)
@@ -147,6 +145,71 @@ class LocalProvider(unittest.TestCase):
             self.assertEqual(reply["text"], "水杉输入法")
         self.assertEqual(len({request["pid"] for request in self.requests()}), 1)
         self.assertIsNone(self.process.poll(), "voice service stays up")
+
+    def wait_for_file(self, path):
+        deadline = time.monotonic() + 5
+        while not path.exists() and time.monotonic() < deadline:
+            time.sleep(0.01)
+        self.assertTrue(path.exists(), path.name)
+
+    def test_recording_and_start_cue_wait_for_a_complete_pcm_sample(self):
+        first_byte = self.root / "first-byte"
+        first_byte_written = self.root / "first-byte-written"
+        second_byte = self.root / "second-byte"
+        cue_release = self.root / "cue-release"
+        self.recorder.write_text(f"""#!{sys.executable}
+import os
+from pathlib import Path
+import time
+
+def wait(path):
+    while not Path(path).exists():
+        time.sleep(0.01)
+
+Path({str(self.recorder_started)!r}).touch()
+wait({str(first_byte)!r})
+os.write(1, bytes(1))
+Path({str(first_byte_written)!r}).touch()
+wait({str(second_byte)!r})
+os.execl({shutil.which("cat")!r}, "cat", "/dev/zero")
+""")
+        player = self.bin / "paplay"
+        player.write_text(f"""#!{sys.executable}
+from pathlib import Path
+import sys
+import time
+
+sys.stdin.buffer.read()
+Path({str(self.cue_started)!r}).touch()
+while not Path({str(cue_release)!r}).exists():
+    time.sleep(0.01)
+""")
+        player.chmod(0o755)
+        self.start(self.fake)
+        client, replies = self.voice(5, self.options(sound_enabled=True, end_sound=False))
+        with client, replies:
+            self.wait_for_file(self.recorder_started)
+            self.assertFalse(select.select([client], [], [], 0.15)[0], "进程刚启动就发送了录音状态")
+            self.assertFalse(self.cue_started.exists(), "首个样本前播放了提示音")
+            first_byte.touch()
+            self.wait_for_file(first_byte_written)
+            self.assertFalse(select.select([client], [], [], 0.15)[0], "半个样本触发了录音状态")
+            self.assertFalse(self.cue_started.exists(), "半个样本触发了提示音")
+            second_byte.touch()
+            self.assertEqual(self.read(replies), {"generation": 5, "type": "status", "phase": "recording", "ok": True})
+            self.wait_for_file(self.cue_started)
+            # 播放器故意不退出，识别器仍必须收到已经读取的 PCM。
+            deadline = time.monotonic() + 1
+            while '"op": "audio"' not in self.log.read_text() and time.monotonic() < deadline:
+                time.sleep(0.01)
+            self.assertIn('"op": "audio"', self.log.read_text())
+            cue_release.touch()
+            while True:
+                reply = self.read(replies)
+                if reply["type"] == "final":
+                    break
+                self.assertNotEqual(reply.get("phase"), "recording")
+            self.assertEqual(reply, {"generation": 5, "text": "水杉输入法", "type": "final", "ok": True})
 
     def test_an_unusable_model_path_fails_the_request(self):
         self.start(self.fake)

@@ -51,6 +51,7 @@ struct Observation {
   // Attributes carried by the last UpdatePreeditText, as the client receives them over D-Bus.
   std::vector<PreeditAttribute> preedit_attributes;
   std::string auxiliary;
+  std::string voice_label;
   gboolean auxiliary_visible = FALSE;
   // UpdateAuxiliaryText 显示出这一行的次数，测试据此区分一次提示和两次，不必等到超时。
   int auxiliary_shows = 0;
@@ -213,6 +214,8 @@ void signal(GDBusConnection *, const gchar *, const gchar *, const gchar *,
     if (seen.first_candidate_clear_name.empty() &&
         (key == "CandidateClear" || key.rfind("CandidateClear/", 0) == 0))
       seen.first_candidate_clear_name = key;
+    if (key == "VoiceInput")
+      seen.voice_label = ibus_text_get_text(ibus_property_get_label(property));
     if (key == "InputMode") {
       seen.input_enabled =
           ibus_property_get_state(property) == PROP_STATE_CHECKED;
@@ -3580,6 +3583,11 @@ int main(int argc, char **argv) {
     invoke("PropertyActivate", g_variant_new("(su)", "VoiceInput", PROP_STATE_CHECKED));
     require(wait_voice([&] { return voice_provider.started.load() == base_voice_starts + 1; }),
             "Synthetic voice capture did not start");
+    require(seen.voice_label != "正在录音…" && seen.auxiliary.rfind("正在录音…", 0) != 0,
+            "IBus 在采集就绪前显示录音状态");
+    voice_provider.release_recording = true;
+    require(wait_voice([&] { return seen.voice_label == "正在录音…"; }),
+            "IBus 在采集就绪后未显示录音状态");
     require(seen.first_candidate_fix_name.empty() &&
                 seen.first_candidate_clear_name.empty(),
             "Voice overlay retained stale candidate actions");
