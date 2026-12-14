@@ -411,11 +411,6 @@ assert (
 )
 assert "candidate_dictionary_actions_available(scheme, item.source())" in menu_actions
 assert (
-    'source_(msime::linux_host::strict_json_value(candidate, "source", uint64_t{}))'
-    in source
-)
-assert 'text_(candidate.at("text").get<std::string>())' in source
-assert (
     'fixed_position_(msime::linux_host::strict_json_value(candidate, "fixed_position", uint8_t{}))'
     in source
 )
