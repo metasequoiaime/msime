@@ -4,7 +4,7 @@ import UIKit
 ///
 /// 图块按行填满每一页，每页 `columns × rows` 个；行高为 `rowHeight`，行间隔 `rowGap`，等宽的列之间隔 `columnGap`，每页左右各留 `sidePadding`。页面贴着滚动区顶部，显示圆点时圆点在其下方 8pt、位于视图底部，与设计稿的 flex 纵向布局一致。
 ///
-/// 选择面板（功能面板、输入方式）用 `init(columns:pickerRows:rowHeight:columnGap:sidePadding:)` 建网格：行数、行高和行间隔不固定，每次布局按滚动区的真实高度由 `pickerLayout` 重新决定，网格永远不超出滚动区；皮肤面板等其余网格保持初始化时的固定行数和行高。
+/// 功能和输入方式面板按滚动区高度缩放磁贴。皮肤面板在放不下两行完整磁贴时改排一行，仍使用同一套分页与滚动。
 ///
 /// 页面和滚动内容手动布局而不用 Auto Layout，这样设置内容尺寸的同一轮里就能重新套用页偏移：替换图块后仍停在用户原来那一页，而不是被 UIScrollView 把偏移夹回第一页。
 final class KeyboardPagedGridView: UIView, UIScrollViewDelegate {
@@ -19,6 +19,9 @@ final class KeyboardPagedGridView: UIView, UIScrollViewDelegate {
   private let fullRowHeight: CGFloat
   /// 选择面板的首选行数（`pickerRows`）；nil 表示行数、行高和行间隔固定不变。
   private var preferredPickerRows: Int?
+  private let fitsSkinRows: Bool
+  /// 皮肤面板打开时要定位的条目。先量出实际行数，再按该条目算页码。
+  private var pendingTileIndex: Int?
   /// 每一行的高度约束，缩放变化而行数不变时就地改它们的常量，不必重新分页。
   private var rowHeightConstraints: [NSLayoutConstraint] = []
   private let columnGap: CGFloat
@@ -37,7 +40,8 @@ final class KeyboardPagedGridView: UIView, UIScrollViewDelegate {
   /// 带动画的 `scrollToPage` 期间置位，免得中途的一次布局把偏移弹回去。
   private var isScrollAnimating = false
 
-  init(columns: Int, rows: Int = 2, rowHeight: CGFloat, rowGap: CGFloat, columnGap: CGFloat, sidePadding: CGFloat, showsDots: Bool = true) {
+  init(columns: Int, rows: Int = 2, rowHeight: CGFloat, rowGap: CGFloat, columnGap: CGFloat, sidePadding: CGFloat,
+       showsDots: Bool = true, fitsSkinRows: Bool = false) {
     self.columns = max(1, columns)
     self.rows = max(1, rows)
     self.rowHeight = rowHeight
@@ -46,6 +50,7 @@ final class KeyboardPagedGridView: UIView, UIScrollViewDelegate {
     self.columnGap = columnGap
     self.sidePadding = sidePadding
     self.showsDots = showsDots
+    self.fitsSkinRows = fitsSkinRows
     super.init(frame: .zero)
     scrollView.delegate = self
     scrollView.isPagingEnabled = true
@@ -132,7 +137,13 @@ final class KeyboardPagedGridView: UIView, UIScrollViewDelegate {
   /// 把 `tiles` 按顺序逐页排好。已显示的视图只移动、不重建。传 `preservingPage` 时停在当前页（页数变少时停在最后一页），否则回到第一页。
   func setTiles(_ tiles: [UIView], preservingPage: Bool) {
     self.tiles = tiles
+    pendingTileIndex = nil
     rebuildPages(showing: preservingPage ? currentPage : 0)
+  }
+
+  func revealTileOnLayout(at index: Int) {
+    pendingTileIndex = index
+    setNeedsLayout()
   }
 
   /// 按当前的行数、行高和行间隔重新分页，停在 `page`（页数变少时停在最后一页），页码圆点跟着换数量。
@@ -196,11 +207,21 @@ final class KeyboardPagedGridView: UIView, UIScrollViewDelegate {
     let width = bounds.width
     let dotsBlock = showsDots ? Self.dotsGap + KeyboardPagerDotsView.dotSide : 0
     let scrollHeight = max(0, bounds.height - dotsBlock)
+    isApplyingLayout = true
     // 选择面板按滚动区的真实高度排布，格子各行永远放得进滚动区，不会上下拖动，也不会被不均匀地压扁。
     if let preferred = preferredPickerRows, scrollHeight > 0 {
       applyPickerLayout(Self.pickerLayout(preferredRows: preferred, height: scrollHeight, rowHeight: fullRowHeight))
+    } else if fitsSkinRows, scrollHeight > 0 {
+      let rows = scrollHeight >= 2 * fullRowHeight + rowGap ? 2 : 1
+      let height = min(fullRowHeight, scrollHeight)
+      applyPickerLayout(PickerLayout(rows: rows, scale: height / fullRowHeight, rowHeight: height, rowGap: rowGap))
     }
-    isApplyingLayout = true
+    if let index = pendingTileIndex, width > 0, scrollHeight > 0 {
+      pendingTileIndex = nil
+      let page = min(max(index / tilesPerPage, 0), pageCount - 1)
+      dots.setActive(page, animated: false)
+      setPage(page)
+    }
     scrollView.frame = CGRect(x: 0, y: 0, width: width, height: scrollHeight)
     if showsDots {
       dots.frame = CGRect(x: 0, y: scrollHeight + Self.dotsGap, width: width, height: KeyboardPagerDotsView.dotSide)
