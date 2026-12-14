@@ -154,6 +154,40 @@ export class PrivacyConsentPolicy {
     refuse: "不同意",
   };
 
+  private static readonly ENGLISH_COPY: ConsentCopy = {
+    title: "Welcome to Metasequoia IME",
+    intro: "Before getting started, please read and agree to the User Agreement and Privacy Policy. Here is how we handle your information:",
+    points: [
+      "Typing happens on your device. Your input, personal dictionary and learning history stay on your device and are not uploaded.",
+      "Online features are enabled once you agree. They include account sign-in, cloud sync, community, cloud clipboard, app and dictionary updates, anonymous usage statistics and crash reports, and any cloud suggestions, online translation or cloud voice services you turn on.",
+      "Anonymous usage statistics do not include what you type. You can turn them off any time under Me › Privacy.",
+    ],
+    linkPrefix: "Read the ",
+    refusalNote:
+      "If you choose Decline, you can still type on your device and online features stay off. You can review and agree later under Me › Privacy.",
+    grantedNote: "You have agreed to the current version. Choose Decline to withdraw consent and turn off online features.",
+    agree: "Agree",
+    refuse: "Decline",
+  };
+
+  private static readonly ENGLISH_DOCUMENTS: ConsentDocument[] = [
+    { title: "User Agreement", url: USER_AGREEMENT_URL },
+    { title: "Privacy Policy", url: PRIVACY_POLICY_URL },
+  ];
+
+  /** 与共享设置页使用相同的英语标签与回退规则。 */
+  static usesEnglish(language: string): boolean {
+    return /^en(?:-[a-z0-9]{2,8})*$/i.test(language.trim());
+  }
+
+  static copy(english: boolean): ConsentCopy {
+    return english ? PrivacyConsentPolicy.ENGLISH_COPY : PrivacyConsentPolicy.COPY;
+  }
+
+  static documents(english: boolean): ConsentDocument[] {
+    return english ? PrivacyConsentPolicy.ENGLISH_DOCUMENTS : PrivacyConsentPolicy.DOCUMENTS;
+  }
+
   /** 键盘里云端语音因没有授权而不能启动时显示的话。 */
   static readonly KEYBOARD_REFUSED: string =
     "未同意隐私政策，云端服务不可用。请在水杉输入法应用的「隐私」中查看并同意";

@@ -1,3 +1,4 @@
+import { useSettingsText } from "./settings-language";
 import { SwitchRow } from "./switch-row";
 
 export interface CandidateFollowCursorSectionProps {
@@ -10,10 +11,14 @@ export function CandidateFollowCursorSection({
   value,
   onChange,
 }: CandidateFollowCursorSectionProps) {
+  const text = useSettingsText();
   return (
     <SwitchRow
-      title="跟随光标"
-      description="关闭后保持首次出现的位置，直到候选窗口消失。"
+      title={text("跟随光标", "Follow cursor")}
+      description={text(
+        "关闭后保持首次出现的位置，直到候选窗口消失。",
+        "When off, the candidate window stays where it first opens until it closes.",
+      )}
       checked={value ?? true}
       onChange={onChange}
     />
