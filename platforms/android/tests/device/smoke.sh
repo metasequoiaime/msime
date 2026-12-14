@@ -544,6 +544,7 @@ if [[ "$core" == true ]]; then
   finish "Dedicated Android AVD: install, resource setup, core typing and clipboard save lifecycle acceptance passed"
 fi
 # MSIME_DEVICE_SMOKE_SKIP：空格分隔的套件名。这些套件已知失败、正在修（原因写在调用方，见 .github/workflows/android-device.yml），跳过时明确打印出来，不算通过。
+check "底栏常用语与剪贴板验收失败" MSIME_DEVICE_SMOKE_PASSED run_instrumentation app.msime.android.test/app.msime.android.test.ToolbarScrollDeviceSmoke -e phrase-corners true
 skipped_suites=()
 for entry in \
     "CandidatePanelDeviceSmoke|Candidate panel acceptance failed" \
