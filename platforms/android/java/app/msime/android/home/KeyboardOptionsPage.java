@@ -1,6 +1,7 @@
 package app.msime.android.home;
 
 import app.msime.android.ClipboardExport;
+import app.msime.android.LetterKeyFacePolicy;
 import app.msime.android.ClipboardHistoryPolicy;
 import app.msime.android.CandidatePageLabelPolicy;
 import app.msime.android.CandidateScalePolicy;
@@ -156,6 +157,9 @@ public class KeyboardOptionsPage extends ReloadingDetailPage {
         if (TouchKeyStyle.Groups.offeredBy(edition).any())
             layout.nav("按键布局", null, null,
                 () -> SettingsNavigator.open(requireContext(), PageId.KEY_LAYOUT_STYLES, null)).help("各类键盘的底行样式、键位和顶部数字行");
+        String keyCase = settings.choice(AndroidLocalSettings.CHINESE_KEY_CASE);
+        layout.nav("键帽大小写", null, keyCaseLabel(keyCase),
+            () -> pickKeyCase(keyCase)).help("仅改变中文 26 键的字母外观，不改变实际输入");
         String spellingPosition = CandidatePreeditStylePolicy.normalize(
             InputViewValuePolicy.textOr(preferences, "touch_spelling_position", null));
         layout.nav("拼音显示位置", null,
@@ -630,6 +634,25 @@ public class KeyboardOptionsPage extends ReloadingDetailPage {
             case "eighteen_key" -> "18 键";
             default -> "26 键";
         };
+    }
+
+    private static String keyCaseLabel(String value) {
+        return switch (value) {
+            case LetterKeyFacePolicy.LOWER -> "小写";
+            case LetterKeyFacePolicy.FOLLOW_SHIFT -> "跟随 Shift";
+            default -> "大写";
+        };
+    }
+
+    private void pickKeyCase(String selected) {
+        OptionSheet sheet = new OptionSheet(requireContext(), "键帽大小写", null);
+        for (String value : new String[] {LetterKeyFacePolicy.UPPER, LetterKeyFacePolicy.LOWER,
+                LetterKeyFacePolicy.FOLLOW_SHIFT}) {
+            sheet.option(keyCaseLabel(value), value.equals(selected),
+                () -> KeyboardSheets.saveLocal(this, AndroidLocalSettings.CHINESE_KEY_CASE, value,
+                    this::reload, this::reload));
+        }
+        sheet.show();
     }
 
     private static String spellingPositionLabel(String value) {

@@ -1,3 +1,4 @@
+import { useSettingsText } from "./settings-language";
 import {
   candidateFontSize,
   candidateFontSizes,
@@ -25,11 +26,12 @@ export function CandidateSizingSection({
   showTranslationFont = false,
   onChange,
 }: CandidateSizingSectionProps) {
+  const text = useSettingsText();
   return (
     <>
       {showFontControls && (
         <SelectRow
-          title={"字号"}
+          title={text("字号", "Font size")}
           value={candidateFontSize(preferences.candidate_font_size)}
           onChange={(event) => onChange({ candidate_font_size: Number(event.target.value) })}
         >
@@ -42,7 +44,7 @@ export function CandidateSizingSection({
       )}
       {showPreeditFont && (
         <SelectRow
-          title={"预编辑字号"}
+          title={text("预编辑字号", "Composition preview font size")}
           value={candidatePreeditFontSize(preferences.candidate_preedit_font_size)}
           onChange={(event) =>
             onChange({ candidate_preedit_font_size: Number(event.target.value) })
@@ -57,7 +59,7 @@ export function CandidateSizingSection({
       )}
       {showTranslationFont && (
         <SelectRow
-          title="译文字号"
+          title={text("译文字号", "Translation font size")}
           value={preferences.candidate_translation_font_size ?? ""}
           onChange={(event) =>
             onChange({
@@ -66,7 +68,7 @@ export function CandidateSizingSection({
             })
           }
         >
-          <option value="">默认（12 点）</option>
+          <option value="">{text("默认（12 点）", "Default (12 pt)")}</option>
           {candidateFontSizes.map((size) => (
             <option key={size} value={size}>
               {size}
@@ -91,13 +93,14 @@ export function CandidateFontSizeSliderRow({
   preferences,
   onChange,
 }: CandidateFontSizeSliderRowProps) {
+  const text = useSettingsText();
   const size = Math.min(
     Math.max(candidateFontSize(preferences.candidate_font_size), candidateFontSizeSlider.min),
     candidateFontSizeSlider.max,
   );
   return (
     <SliderRow
-      title="候选字号"
+      title={text("候选字号", "Candidate font size")}
       {...candidateFontSizeSlider}
       value={size}
       valueText={`${size}px`}
