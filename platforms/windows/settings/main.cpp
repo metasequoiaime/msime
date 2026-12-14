@@ -7546,6 +7546,7 @@ private:
       record(L"编辑资料", L"社区昵称");
       record(L"设置同步", std::wstring(am::sync_description));
       record(L"绑定 QQ 群助手", std::wstring(am::qq_link_note));
+      record(L"合并用户词库", L"同步自造词和快捷短语");
       record(L"云剪贴板", L"");
       record(L"退出登录", L"");
       record(L"退出所有设备", L"");
@@ -8032,9 +8033,12 @@ private:
       rename_account();
   }
 
-  // 「云端」：云剪贴板是输入工具的面板，仍由共享应用打开（本窗口只剩这几处会拉起共享应用，另外是「词库」页的云词库和屏幕键盘、语音输入和手写的面板）。云词库与共享页一样只在「词库」页给入口。
+  fire_and_forget merge_user_dictionary();
+
   void build_account_cloud(StackPanel const &page) {
     auto group = add_group(page, L"云端");
+    auto merge = link_row(group, L"合并用户词库", L"", false, [this] { merge_user_dictionary(); });
+    merge.IsEnabled(!account_busy_);
     // 共享页的 MeRow：整行是按钮，行尾「›」。
     auto row = link_row(group, L"云剪贴板", L"", false,
                         [this] { open_shell(nav::shell_links::cloud_clipboard); });
@@ -28972,6 +28976,8 @@ private:
   bool refresh_after_pointer_ = false;
   Microsoft::UI::Dispatching::DispatcherQueueTimer pointer_timer_{nullptr};
 };
+
+#include "AccountDictionaryMerge.inl"
 
 // Without a XAML compiler the application supplies the metadata provider itself; the WinUI controls' own provider answers for every type this window uses.
 struct App : ApplicationT<App, Markup::IXamlMetadataProvider> {

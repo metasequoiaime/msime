@@ -43,6 +43,13 @@ std::wstring widen(const std::string &text) {
 } // namespace
 
 int main() {
+  check(dictionary_result(2, 1, 0, false) == L"本机新增 2 条，云端新增 1 条。", "dictionary merge counts");
+  check(dictionary_result(0, 128, 1, true) ==
+            L"本机新增 0 条，云端新增 128 条，跳过 1 条不支持的词条。再次合并可继续处理剩余词条。",
+        "dictionary partial merge");
+  check(error_message(L"dictionary_account_changed") == L"登录账号已更换，请重新打开账号页。",
+        "dictionary account changed");
+
   // 登录目标沿用现有的去空白方式；昵称规则的测试随实现迁到共享 Rust。
   check(trim_login_target(L"  demo@example.test\t") == L"demo@example.test", "ascii trim");
   check(trim_login_target(L"\u3000\u00a0demo@example.test\ufeff\u2028") == L"demo@example.test",
