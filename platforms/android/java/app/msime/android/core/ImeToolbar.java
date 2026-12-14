@@ -33,6 +33,8 @@ final class ImeToolbar {
 
     private final MSIMEInputService s;
     private Button[] shortcutButtons;
+    private final java.util.EnumMap<ToolbarOrderPolicy.Item, Button> editButtons =
+        new java.util.EnumMap<>(ToolbarOrderPolicy.Item.class);
     private java.util.List<ToolbarOrderPolicy.Item> appliedOrder;
     private ToolbarOrderPolicy.Item pinnedItem = ToolbarPinnedPolicy.DEFAULT;
     private LinearLayout recentClipPinnedSlot;
@@ -64,15 +66,15 @@ final class ImeToolbar {
         this.s = s;
     }
 
-    /** 空闲工具栏：品牌、表情、常用语、剪贴板、皮肤、输入方式、浮动键盘、文本编辑、撤销、重做、语音、随机数字、收起；品牌键固定在行首，可配置的右侧常驻按钮（默认收起，{@link ToolbarPinnedPolicy}）固定在行尾，其余可见工具按固定格宽、固定间距聚到常驻按钮左边（{@link ToolbarClusterPolicy}，与 iOS 相同），图标间距不随可见工具的数量变化；放不下时中间的工具横向滚动，起始位置露出用户排在最前面的工具；哪些显示由 render 按 `touch_toolbar` 与本地设置决定。数字键面上有算式结果时，品牌键右边多一个结果胶囊（{@link ImeCalculator}）。 */
+    /** 空闲工具栏：品牌、表情、常用语、剪贴板、皮肤、输入方式、浮动键盘、文本编辑、撤销、重做、语音、随机数字、收起及编辑动作；品牌键固定在行首，可配置的右侧常驻按钮（默认收起，{@link ToolbarPinnedPolicy}）固定在行尾，其余可见工具按固定格宽、固定间距聚到常驻按钮左边（{@link ToolbarClusterPolicy}，与 iOS 相同），图标间距不随可见工具的数量变化；放不下时中间的工具横向滚动，起始位置露出用户排在最前面的工具；哪些显示由 render 按 `touch_toolbar` 与本地设置决定。数字键面上有算式结果时，品牌键右边多一个结果胶囊（{@link ImeCalculator}）。 */
     void installShortcutBar(Button dismissButton) {
         appliedOrder = null;
         s.shortcutBar.removeAllViews();
         s.dismissShortcutButton = dismissButton;
-        shortcutButtons = new Button[] {s.emojiShortcutButton, s.phraseShortcutButton,
-            s.clipboardShortcutButton, s.skinButton, s.schemeButton, s.floatingShortcutButton,
-            s.textEditShortcutButton, s.undoShortcutButton, s.redoShortcutButton, s.voiceShortcutButton,
-            s.randomDigitsShortcutButton, dismissButton};
+        shortcutButtons = new Button[ToolbarOrderPolicy.DEFAULT_ORDER.size()];
+        int slot = 0;
+        for (ToolbarOrderPolicy.Item item : ToolbarOrderPolicy.DEFAULT_ORDER)
+            shortcutButtons[slot++] = buttonFor(item);
         for (Button button : shortcutButtons) bindEditor(button);
         s.imeTextEditPanel.bindShortcut(s.textEditShortcutButton);
         for (Button button : new Button[] {s.moreButton, s.symbolShortcutButton}) {
@@ -299,6 +301,7 @@ final class ImeToolbar {
             case VOICE -> s.voiceShortcutButton;
             case RANDOM_DIGITS -> s.randomDigitsShortcutButton;
             case DISMISS -> s.dismissShortcutButton;
+            case SELECT_ALL, CUT, COPY, PASTE -> editButtons.get(item);
         };
     }
 
@@ -404,6 +407,14 @@ final class ImeToolbar {
             KeyboardShortcutIconPolicy.Icon.TEXT_EDIT,
             panelToggle(() -> s.textEditPanel, s.imeTextEditPanel::show));
         s.textEditShortcutButton.setContentDescription("文本编辑");
+        editButtons.clear();
+        for (ToolbarOrderPolicy.Item item : ToolbarOrderPolicy.DEFAULT_ORDER) {
+            if (item.editAction == null) continue;
+            Button edit = s.shortcutButton(s.shortcutBar, item.label, KeyboardShortcutIconPolicy.Icon.EDIT_ACTION,
+                () -> s.imeTextEditPanel.performShortcut(item));
+            edit.setContentDescription(item.label);
+            editButtons.put(item, edit);
+        }
         s.undoShortcutButton = s.shortcutButton(s.shortcutBar, "撤销",
             KeyboardShortcutIconPolicy.Icon.UNDO, () -> performHistory(false));
         s.undoShortcutButton.setContentDescription("撤销");
@@ -450,6 +461,20 @@ final class ImeToolbar {
             s.pixels(32), LinearLayout.LayoutParams.MATCH_PARENT));
         candidateRegion.addView(candidateHeader, LayoutPolicy.matchWidthHeightPx(
             s.pixels(READING_ROW_DP)));
+    }
+
+    boolean hasEditShortcuts() {
+        for (ToolbarOrderPolicy.Item item : editButtons.keySet())
+            if (s.localSettings.bool(item.preferenceKey)) return true;
+        return false;
+    }
+
+    void updateEditShortcuts() {
+        for (var entry : editButtons.entrySet()) {
+            ToolbarOrderPolicy.Item item = entry.getKey();
+            ViewPolicy.setVisible(entry.getValue(), s.toolbarItemVisible(s.localSettings.bool(item.preferenceKey), item));
+            ViewPolicy.setEnabled(entry.getValue(), item.editEnabled(s.connection != null, EditorPolicy.password(s.editorInputType)));
+        }
     }
 
     /** 撤销、重做能不能点：没有输入框或在密码框里时不能；其余情况编辑器的历史不可读，一律当作可点。工具栏和文本编辑面板的标题行共用。 */
