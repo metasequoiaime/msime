@@ -1786,6 +1786,8 @@ int wmain(int argc, wchar_t **argv) {
         static_cast<unsigned>(config.candidate_font_size),
         static_cast<unsigned>(config.candidate_preedit_font_size),
         candidate_regular_font_weight};
+    if (const auto fonts = candidate_font_settings(prepared.at("value").at("preferences")))
+      candidate_settings.fonts.han_family = fonts->han_family;
     candidate_settings.layout = CandidateLayoutSettings::decode(candidate_layout->load(std::memory_order_acquire));
     candidate_settings.mouse_wheel = candidate_mouse_wheel->load(std::memory_order_acquire);
     DesktopCandidates candidates({

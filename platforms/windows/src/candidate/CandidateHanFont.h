@@ -1,0 +1,33 @@
+#pragma once
+
+#include "../input/CandidateTextPolicy.h"
+#include <string_view>
+
+namespace msime::windows {
+// DirectWrite 的字体范围以 UTF-16 码元计。扩展汉字和它的异体字选择符用同一字体。
+template <typename CodeUnit, typename Apply>
+void for_each_candidate_han_run(std::basic_string_view<CodeUnit> text, Apply apply) {
+  const auto no_run = text.npos;
+  size_t start = no_run;
+  for (size_t offset = 0; offset < text.size();) {
+    const auto position = offset;
+    auto scalar = static_cast<char32_t>(text[offset++]);
+    if (scalar >= 0xD800 && scalar <= 0xDBFF && offset < text.size()) {
+      const auto trailing = static_cast<char32_t>(text[offset]);
+      if (trailing >= 0xDC00 && trailing <= 0xDFFF) {
+        scalar = 0x10000 + ((scalar - 0xD800) << 10) + (trailing - 0xDC00);
+        ++offset;
+      }
+    }
+    const bool variation = (scalar >= 0xFE00 && scalar <= 0xFE0F) ||
+                           (scalar >= 0xE0100 && scalar <= 0xE01EF);
+    if (is_han_code_point(scalar)) {
+      if (start == no_run) start = position;
+    } else if (start != no_run && !variation) {
+      apply(start, position - start);
+      start = no_run;
+    }
+  }
+  if (start != no_run) apply(start, text.size() - start);
+}
+}
