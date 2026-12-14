@@ -3390,6 +3390,14 @@ IBusProperty *gnome_settings_property(IBusEngine *engine) {
       ibus_text_new_from_static_string("打开" MSIME_EDITION_DISPLAY_NAME "设置"),
       s.focused && !s.blocked, TRUE, PROP_STATE_UNCHECKED, nullptr);
 }
+IBusProperty *cantonese_reading_property(const State &s, bool active, bool visible) {
+  return ibus_property_new(
+      "CantoneseReading", PROP_TYPE_TOGGLE,
+      ibus_text_new_from_static_string("显示粤拼读音"), "",
+      ibus_text_new_from_static_string("在粤拼候选后显示完整粤拼"),
+      s.focused && !s.blocked && s.input_enabled && active && !menu_save_pending,
+      visible, s.cantonese_reading ? PROP_STATE_CHECKED : PROP_STATE_UNCHECKED, nullptr);
+}
 void publish_mode(IBusEngine *engine, bool registration) {
   auto &s = state(engine);
   // 模式、开关或偏好变了的地方都会走到这里；悬浮工具栏跟着刷新（只有属主的状态会画出来）。
@@ -3400,15 +3408,21 @@ void publish_mode(IBusEngine *engine, bool registration) {
   if (candidate_panel_is_gnome_shell()) {
     auto *mode = input_mode_property(engine);
     auto *settings = gnome_settings_property(engine);
+    const bool cantonese = effective_scheme(s) == "cantonese";
+    // 先注册属性键，切入或退出粤拼时只更新该属性的可见性。
+    auto *reading = msime::linux_host::edition_offers_scheme("cantonese")
+        ? cantonese_reading_property(s, cantonese, cantonese) : nullptr;
     if (registration) {
       auto *properties = ibus_prop_list_new();
       ibus_prop_list_append(properties, mode);
       ibus_prop_list_append(properties, settings);
+      if (reading) ibus_prop_list_append(properties, reading);
       ibus_prop_list_append(properties, vocabulary_due_property(engine));
       ibus_engine_register_properties(engine, properties);
     } else {
       ibus_engine_update_property(engine, mode);
       ibus_engine_update_property(engine, settings);
+      if (reading) ibus_engine_update_property(engine, reading);
       ibus_engine_update_property(engine, vocabulary_due_property(engine));
     }
     return;
@@ -3941,14 +3955,8 @@ void publish_mode(IBusEngine *engine, bool registration) {
           !menu_save_pending,
       msime::linux_host::edition_offers_scheme("shuangpin"), s.shuangpin_preedit_uses_raw ? PROP_STATE_CHECKED : PROP_STATE_UNCHECKED,
       nullptr);
-  auto cantonese_reading_property = ibus_property_new(
-      "CantoneseReading", PROP_TYPE_TOGGLE,
-      ibus_text_new_from_static_string("显示粤拼读音"), "",
-      ibus_text_new_from_static_string("在粤拼候选后显示完整粤拼"),
-      s.focused && !s.blocked && s.input_enabled && active_scheme == "cantonese" &&
-          !menu_save_pending,
-      msime::linux_host::edition_offers_scheme("cantonese"),
-      s.cantonese_reading ? PROP_STATE_CHECKED : PROP_STATE_UNCHECKED, nullptr);
+  auto reading_property = cantonese_reading_property(
+      s, active_scheme == "cantonese", msime::linux_host::edition_offers_scheme("cantonese"));
   auto wubi_code_hint_property = ibus_property_new(
       "WubiCodeHint", PROP_TYPE_TOGGLE,
       ibus_text_new_from_static_string("五笔剩余编码"), "",
@@ -4110,7 +4118,7 @@ void publish_mode(IBusEngine *engine, bool registration) {
     ibus_prop_list_append(properties, menu_group(
         "Group/Candidate", "候选与词频", "候选窗口、编码显示与词频学习",
         {layout_property, page_size_property, theme_property, preedit_property, shuangpin_preedit_property,
-         cantonese_reading_property, wubi_code_hint_property, wubi_auto_commit_unique_property,
+         reading_property, wubi_code_hint_property, wubi_auto_commit_unique_property,
          menu_separator("Group/Candidate/Separator"), learning_property,
          frequency_property, frequency_trigger_property, frequency_step_property}));
     ibus_prop_list_append(properties, desktop_tools_property(engine));
@@ -4156,7 +4164,7 @@ void publish_mode(IBusEngine *engine, bool registration) {
     ibus_engine_update_property(engine, theme_property);
     ibus_engine_update_property(engine, preedit_property);
     ibus_engine_update_property(engine, shuangpin_preedit_property);
-    ibus_engine_update_property(engine, cantonese_reading_property);
+    ibus_engine_update_property(engine, reading_property);
     ibus_engine_update_property(engine, wubi_code_hint_property);
     ibus_engine_update_property(engine, wubi_auto_commit_unique_property);
     ibus_engine_update_property(engine, learning_property);
@@ -5935,6 +5943,7 @@ void property_activate(IBusEngine *engine, const gchar *name, guint value) {
        std::string(name) != "VoiceInput" &&
        std::string(name) != "CloudCandidates" &&
        std::string(name) != "CandidateTranslations" &&
+       property_name != "CantoneseReading" &&
        property_name.rfind("TranslationLanguage/", 0) != 0 &&
        std::string(name) != "Punctuation" &&
        std::string(name) != "SmartPunctuation" &&
@@ -6309,7 +6318,7 @@ void property_activate(IBusEngine *engine, const gchar *name, guint value) {
     }
     if (property_name == "WubiCodeHint" || property_name == "CantoneseReading") {
       const bool cantonese = property_name == "CantoneseReading";
-      if (effective_scheme(s) != (cantonese ? "cantonese" : "wubi") || menu_save_pending)
+      if (!s.input_enabled || effective_scheme(s) != (cantonese ? "cantonese" : "wubi") || menu_save_pending)
         return;
       const bool enabled = value == PROP_STATE_CHECKED;
       if (enabled == (cantonese ? s.cantonese_reading : s.wubi_code_hint))

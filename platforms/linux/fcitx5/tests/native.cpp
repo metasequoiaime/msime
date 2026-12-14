@@ -632,6 +632,23 @@ void pronunciationRow() {
           "没有读音时释义照旧");
 }
 
+// 粤拼词条的完整读音在候选字后，译文仍占独立的释义行。
+void cantoneseReadingRow() {
+  Json candidate{{"text", "你好"}, {"translation", "synthetic gloss"},
+                 {"id", Json{{"session", 1}, {"generation", 1}, {"index", 0}}}};
+  const auto check = [&](const std::string &word) {
+    const FcitxCandidate row(nullptr, candidate, false, true, std::string());
+    const auto &shown = static_cast<const fcitx::CandidateWord &>(row).text();
+    require(shown.toString() == word + "\nsynthetic gloss" &&
+                row.display().word == word && row.display().translation == "synthetic gloss" &&
+                row.text() == "你好",
+            "Fcitx5 的候选正文、粤拼注释和释义分别渲染，选词只提交正文");
+  };
+  check("你好");
+  candidate["annotation"] = "nei hou";
+  check("你好(nei hou)");
+}
+
 void emojiGroupResultFencing() {
   const Json current = Json{{"_generation", 7}, {"_category", "symbols"}};
   require(emojiGroupsResultCurrent(current, 7, "symbols"),
@@ -1492,6 +1509,7 @@ int main(int argc, char **argv) {
       translationPreferenceChangesIncludeAccount();
       reservedTranslationRow();
       pronunciationRow();
+      cantoneseReadingRow();
       const auto sentence = FcitxState::sentenceTranslationQuery(
           Json{{"generation", 17}, {"candidates", Json::array()},
                {"gloss_query", Json{{"generation", 17}, {"provider", "none"}, {"candidates", Json::array()}}}},
