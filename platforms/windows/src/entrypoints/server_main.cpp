@@ -43,6 +43,7 @@
 #include "ModeAuthority.h"
 #include "AppInputModeRules.h"
 #include "InputModeHudWindow.h"
+#include "InputModeHudTarget.h"
 #include "InputStateHudFeedback.h"
 #include "TypingEffectOverlay.h"
 #include "TypingFeedbackPreference.h"
@@ -1995,8 +1996,8 @@ int wmain(int argc, wchar_t **argv) {
       return std::optional<bool>(
           traditional_output->load(std::memory_order_acquire));
     });
-    const ShellLaunchContext shell_context{
-        config.state_root, config.state_root / L"runtime-options.json"};
+    const ShellLaunchContext shell_context =
+        server_shell_context(config.state_root, config_path, production);
     const auto launch_shell = [&](const ShellSurfaceRequest &request) {
       const auto executable =
           shell_executable(shell_directory, configured_shell, request, panel_host);
@@ -2754,7 +2755,8 @@ int wmain(int argc, wchar_t **argv) {
         if (view || !server.mode_active())
           feedback = hud_feedback.take(view ? std::optional<FocusLease>(view->lease) : std::nullopt,
                                        reinterpret_cast<uintptr_t>(foreground));
-        if (!feedback && decision.user_changed && view && view->chinese) {
+        const bool language_switch = !feedback && decision.user_changed && view && view->chinese;
+        if (language_switch) {
           std::lock_guard lock(*tray_preferences_mutex);
           feedback = input_language_hud(*view->chinese, tray_preferences->scheme);
         }
@@ -2775,7 +2777,9 @@ int wmain(int argc, wchar_t **argv) {
               caret = HudRect{shown->caret_anchor_x, shown->caret_anchor_y - line,
                               shown->caret_anchor_x + 1, shown->caret_anchor_y};
             }
-          mode_hud->show(std::move(*feedback), caret, foreground);
+          if (!language_switch || input_language_hud_target(
+                  foreground, caret && input_mode_hud_usable_caret(*caret)))
+            mode_hud->show(std::move(*feedback), caret, foreground);
         }
         if (mode_hud && mode_hud->failed() && !mode_hud_failure_reported) {
           mode_hud_failure_reported = true;

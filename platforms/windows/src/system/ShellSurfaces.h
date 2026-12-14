@@ -23,6 +23,13 @@ struct ShellLaunchContext {
   std::filesystem::path state_root;
   std::filesystem::path host_options;
 };
+// 正式启动时把 Server 实际读取并发布的宿主配置传下去。偏好目录可以另设，那里不一定有这份配置。
+// 预览的 config_path 指向预览参数，不能当作 HostOptions。
+inline ShellLaunchContext server_shell_context(
+    const std::filesystem::path &state_root,
+    const std::filesystem::path &config_path, bool production) {
+  return {state_root, production ? config_path : state_root / L"runtime-options.json"};
+}
 // The floating toolbar, the input modes and the stored switches belong to this process, so they are the rows the shell never hears about. 主题 and 词库… open their pages of the settings app by the ids it already routes.
 inline std::optional<ShellSurfaceRequest>
 shell_surface_request(TrayMenuCommand command) {
