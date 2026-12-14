@@ -702,7 +702,7 @@ std::optional<PendingReply> ReplyComposer::select_candidate(ServerSession &sessi
     next.source = {client_, epoch_, 0, true, std::move(transition)};
     next.next_prefix.clear();
     next.traditional_output = traditional_output_;
-  next.traditional_variant = traditional_variant_;
+    next.traditional_variant = traditional_variant_;
     next.ui_selection = ui_complete_selection(prefix_ + text);
     next.committed_text = prefix_ + text;
     if (!next.ui_selection)
@@ -925,7 +925,7 @@ std::optional<PendingReply> ReplyComposer::gloss_column_key(
     next.next_prefix.clear();
     next.committed_text = prefix_ + output;
     next.traditional_output = traditional_output_;
-  next.traditional_variant = traditional_variant_;
+    next.traditional_variant = traditional_variant_;
     session_ = expected_session;
     pending_ = std::move(next);
     return pending_;
