@@ -14,9 +14,16 @@ final class NativeSettingsWindowController: NSWindowController, NSWindowDelegate
 
   init(host: NativeSettingsHost, page: String?, call: @escaping NativeSettingsCall,
        openDictionaryCollections: @escaping @MainActor () -> Bool) {
-    store = PreferenceDocumentStore(host: host, call: call)
-    navigation = NativeSettingsNavigation(requested: page, openDictionaryCollections: openDictionaryCollections)
-    let hosting = NSHostingController(rootView: NativeSettingsRoot(store: store, navigation: navigation))
+    let store = PreferenceDocumentStore(host: host, call: call)
+    self.store = store
+    let webDAV = BackendRustClient.shared.map { client in
+      NativeSettingsWebDAV(directory: host.stateRoot, call: { try await client.nativeSettingsWebDAVCall($0) })
+    }
+    navigation = NativeSettingsNavigation(
+      requested: page, openDictionaryCollections: openDictionaryCollections, offersWebDAV: webDAV != nil
+    )
+    let webDAVPage = webDAV.map { AnyView(NativeSettingsWebDAVPage(service: $0, preferences: store)) }
+    let hosting = NSHostingController(rootView: NativeSettingsRoot(store: store, navigation: navigation, webDAVPage: webDAVPage))
     let window = NSWindow(contentViewController: hosting)
     window.identifier = Self.windowIdentifier
     window.title = "更多设置"
