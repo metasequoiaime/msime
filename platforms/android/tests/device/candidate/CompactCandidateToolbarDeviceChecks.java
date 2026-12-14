@@ -2,6 +2,7 @@ package app.msime.android.test;
 
 import android.graphics.Bitmap;
 import android.graphics.Rect;
+import android.os.Bundle;
 import android.os.SystemClock;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.accessibility.AccessibilityWindowInfo;
@@ -20,6 +21,7 @@ final class CompactCandidateToolbarDeviceChecks {
 
     void run(String mode) throws Exception {
         boolean before = "before".equals(mode);
+        boolean spelling = "spelling".equals(mode);
         File root = t.getTargetContext().getFilesDir().getCanonicalFile();
         JSONObject options = read(new File(root, "runtime-options.json"));
         File preferences = t.sharedPreferencesFile();
@@ -35,11 +37,13 @@ final class CompactCandidateToolbarDeviceChecks {
             .put("cloud_candidates", false).put("learning", false).put("candidate_pronunciation", false)
             .put("candidate_translations", false).put("translation_target_language", "en");
         try {
-            if (!before) settings(local);
+            if (!before && !spelling) settings(local);
             if ("settings".equals(mode)) return;
-            int[] percents = before ? new int[] {90} : new int[] {50, 70, 90, 100, 150, 0};
+            if (spelling) base.put("touch_spelling_editor", true);
+            boolean singleConfiguration = before || spelling;
+            int[] percents = singleConfiguration ? new int[] {90} : new int[] {50, 70, 90, 100, 150, 0};
             for (int percent : percents) {
-                for (int variant = 0; variant < (before ? 1 : 3); variant++) {
+                for (int variant = 0; variant < (singleConfiguration ? 1 : 3); variant++) {
                     boolean gloss = variant == 1;
                     int font = variant == 2 ? 32 : 18;
                     t.stage = "compact toolbar " + percent + "% gloss=" + gloss + " font=" + font;
@@ -57,13 +61,14 @@ final class CompactCandidateToolbarDeviceChecks {
                     t.awaitAny(t.describedPrefix("输入方案：").and(AccessibilityNodeInfo::isEnabled));
                     t.awaitStableBounds(t.key("中").and(AccessibilityNodeInfo::isEnabled));
                     Rect idle = stableWindow(null);
-                    if (!gloss && font == 18 && (percent == 90 || percent == 50))
+                    if (!spelling && !gloss && font == 18 && (percent == 90 || percent == 50))
                         screenshot((before ? "before" : "after") + "-idle-" + percent);
                     t.stage = "compact composing " + percent + "% gloss=" + gloss + " font=" + font;
                     for (String letter : new String[] {"n", "i", "h", "a", "o"}) t.tap(t.key(letter));
                     t.await(t.describedPrefix("候选 1：你好"));
                     stableWindow(idle);
-                    if (!gloss && font == 18 && (percent == 90 || percent == 50))
+                    if (spelling) checkSegmentedSpelling();
+                    else if (!gloss && font == 18 && (percent == 90 || percent == 50))
                         screenshot((before ? "before" : "after") + "-composing-" + percent);
                     t.stage = "compact commit " + percent + "% gloss=" + gloss + " font=" + font;
                     t.tap(t.describedPrefix("候选 1：你好"));
@@ -71,6 +76,12 @@ final class CompactCandidateToolbarDeviceChecks {
                     stableWindow(idle);
                     t.tap(t.key("⌫"));
                     stableWindow(idle);
+                    if (spelling) {
+                        t.stage = "全拼候选栏保留长串的多个音节边界";
+                        for (char letter : "zhongguoren".toCharArray()) t.tap(t.key(String.valueOf(letter)));
+                        t.await(t.described("编辑拼写").and(node ->
+                            DeviceSmoke.equalsText("zhong'guo'ren", node.getText())));
+                    }
                 }
             }
         } finally {
@@ -79,6 +90,29 @@ final class CompactCandidateToolbarDeviceChecks {
             restore(local, originalLocal);
             t.restartIme();
         }
+    }
+
+    private void checkSegmentedSpelling() throws Exception {
+        t.stage = "全拼候选栏显示音节分隔";
+        String reading = "ni'hao";
+        var entry = t.described("编辑拼写").and(node -> DeviceSmoke.equalsText(reading, node.getText()));
+        t.await(entry);
+        t.await(t.field("msime-test-plain").and(node -> node.isShowingHintText()
+            || node.getText() == null || node.getText().length() == 0));
+        screenshot("spelling-candidate-bar");
+        t.tap(entry);
+        t.stage = "全拼光标落在自动隔音符之前";
+        var magnified = t.described("放大拼写").and(node -> DeviceSmoke.equalsText(reading, node.getText()));
+        AccessibilityNodeInfo input = t.await(magnified.and(node -> node.getTextSelectionStart() == reading.length()));
+        Bundle selection = new Bundle();
+        selection.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, 3);
+        selection.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, 3);
+        if (!input.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, selection))
+            throw new AssertionError("无法把合成光标移到第二个音节前");
+        t.await(magnified.and(node -> node.getTextSelectionStart() == 2));
+        screenshot("spelling-candidate-caret");
+        t.tap(t.described("完成拼写编辑"));
+        t.await(entry);
     }
 
     private void settings(File local) throws Exception {
