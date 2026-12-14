@@ -121,8 +121,9 @@ std::vector<std::string> trace() {
       result.push_back("set_field_traits:" + std::to_string(masked));
       continue;
     }
-    for (const char *kept : {"create", "set_lifecycle", "key", "set_active", "focus", "character", "command", "select",
-                             "select_edge", "destroy", "key_sound", "commit_sound", "music_set_active", "typing_effect"})
+    for (const char *kept : {"create", "set_lifecycle", "set_caps_lock", "key", "set_active", "focus", "character",
+                             "command", "select", "select_edge", "destroy", "key_sound", "commit_sound",
+                             "music_set_active", "typing_effect"})
       if (call.name == kept)
         result.push_back(call.name + ":" + std::to_string(call.value));
   }
