@@ -16,17 +16,20 @@ public final class ToolbarOrderPolicySmoke {
             ToolbarOrderPolicy.Item.UNDO, ToolbarOrderPolicy.Item.REDO, ToolbarOrderPolicy.Item.VOICE,
             ToolbarOrderPolicy.Item.RANDOM_DIGITS, ToolbarOrderPolicy.Item.DISMISS,
             ToolbarOrderPolicy.Item.SELECT_ALL, ToolbarOrderPolicy.Item.CUT,
-            ToolbarOrderPolicy.Item.COPY, ToolbarOrderPolicy.Item.PASTE)),
+            ToolbarOrderPolicy.Item.COPY, ToolbarOrderPolicy.Item.PASTE,
+            ToolbarOrderPolicy.Item.LOCAL_INPUT)),
             "missing items append in default order");
         // 新增按钮按引入顺序补在末尾，已有工具保持原顺序和开关归属。
         check(defaults.get(10) == ToolbarOrderPolicy.Item.RANDOM_DIGITS, "随机数字原位置不变");
         check(defaults.get(11) == ToolbarOrderPolicy.Item.DISMISS, "收起键盘原位置不变");
+        check(defaults.get(defaults.size() - 1) == ToolbarOrderPolicy.Item.LOCAL_INPUT, "本地输入入口补在工具栏末尾");
         check(!AndroidLocalSettings.defaults().bool(AndroidLocalSettings.TOOLBAR_RANDOM_DIGITS), "随机数字入口默认关闭");
+        check(!AndroidLocalSettings.defaults().bool(AndroidLocalSettings.TOOLBAR_LOCAL_INPUT), "本地输入入口默认关闭");
         check(ToolbarOrderPolicy.Item.VOICE.id.equals("voice") && ToolbarOrderPolicy.Item.VOICE.label.equals("语音")
             && ToolbarOrderPolicy.Item.VOICE.preferenceKey.equals("touch_voice_shortcut"), "voice identity and switch");
         String legacy = "redo,undo,text_edit,floating,scheme,skin,clipboard,phrase,emoji";
         List<ToolbarOrderPolicy.Item> upgraded = ToolbarOrderPolicy.ordered(legacy);
-        String additions = ",voice,random_digits,dismiss,select_all,cut,copy,paste";
+        String additions = ",voice,random_digits,dismiss,select_all,cut,copy,paste,local_input";
         check(ToolbarOrderPolicy.format(upgraded).equals(legacy + additions), "a stored order from before voice keeps its order and gains newer buttons");
         check(ToolbarOrderPolicy.normalize(legacy).equals(legacy + additions), "normalizing a pre-voice order appends newer buttons");
         check(ToolbarOrderPolicy.ordered("voice,emoji,voice").get(0) == ToolbarOrderPolicy.Item.VOICE
