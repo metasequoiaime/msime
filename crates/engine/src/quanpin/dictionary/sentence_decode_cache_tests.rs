@@ -114,5 +114,5 @@ fn cached_duplicate_sentences_do_not_copy_discarded_paths() {
         );
     });
     assert_eq!(words(&candidates), before);
-    assert_eq!(allocations, 2, "全部路径重复时只应分配解码缓存键");
+    assert_eq!(allocations, 0, "全部路径重复且命中解码缓存时不应产生堆分配");
 }
