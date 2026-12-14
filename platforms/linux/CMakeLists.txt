@@ -366,9 +366,10 @@ if(BUILD_TESTING)
   add_executable(ibus-engine-smoke tests/runtime/engine_smoke.cpp)
   target_compile_options(ibus-engine-smoke PRIVATE -Wall -Wextra -Werror)
   target_link_libraries(ibus-engine-smoke PRIVATE msime-ibus-host Threads::Threads)
-  # 注音和笔画用例把测试词库安装到独立目录，锁定资源中没有这些词库。
+  # 粤拼、注音和笔画用例把测试词库安装到独立目录，锁定资源中没有这些词库。
   target_compile_definitions(ibus-engine-smoke PRIVATE
     MSIME_HELPCODE_FIXTURE_RESOURCES="${CMAKE_CURRENT_SOURCE_DIR}/../../resources"
+    MSIME_CANTONESE_DICTIONARY_FIXTURE="${CMAKE_CURRENT_SOURCE_DIR}/tests/runtime/cantonese_dictionary.py"
     MSIME_ZHUYIN_DICTIONARY_FIXTURE="${CMAKE_CURRENT_SOURCE_DIR}/tests/runtime/zhuyin_dictionary.py"
     MSIME_STROKE_DICTIONARY_FIXTURE="${CMAKE_CURRENT_SOURCE_DIR}/tests/runtime/stroke_dictionary.py")
   if(MSIME_ENGINE_RESOURCES)
@@ -397,6 +398,11 @@ if(BUILD_TESTING)
     add_test(NAME ibus-translation-scope
       COMMAND ibus-engine-smoke "${MSIME_ENGINE_RESOURCES}" --translation-scope)
     set_tests_properties(ibus-translation-scope PROPERTIES TIMEOUT 60)
+    foreach(scenario cantonese-reading gnome-cantonese-reading)
+      add_test(NAME ibus-${scenario}
+        COMMAND ibus-engine-smoke "${MSIME_ENGINE_RESOURCES}" --${scenario})
+      set_tests_properties(ibus-${scenario} PROPERTIES TIMEOUT 60)
+    endforeach()
     add_test(NAME ibus-caps-lock-tap
       COMMAND ibus-engine-smoke "${MSIME_ENGINE_RESOURCES}" --caps-lock)
     set_tests_properties(ibus-caps-lock-tap PROPERTIES TIMEOUT 60)
@@ -518,6 +524,10 @@ if(BUILD_TESTING)
   target_compile_options(linux-candidate-local-mode-labels-test PRIVATE -Wall -Wextra -Werror)
   target_include_directories(linux-candidate-local-mode-labels-test PRIVATE src)
   add_test(NAME linux-candidate-local-mode-labels COMMAND linux-candidate-local-mode-labels-test)
+  add_executable(linux-gnome-lookup-page-test tests/candidate/gnome_lookup_page.cpp)
+  target_compile_options(linux-gnome-lookup-page-test PRIVATE -Wall -Wextra -Werror -UNDEBUG)
+  target_include_directories(linux-gnome-lookup-page-test PRIVATE src)
+  add_test(NAME linux-gnome-lookup-page COMMAND linux-gnome-lookup-page-test)
   add_executable(linux-candidate-panel-status-test tests/candidate/candidate_panel_status.cpp)
   target_compile_options(linux-candidate-panel-status-test PRIVATE -Wall -Wextra -Werror)
   target_include_directories(linux-candidate-panel-status-test PRIVATE src)

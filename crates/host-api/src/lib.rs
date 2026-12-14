@@ -920,6 +920,7 @@ impl HostSession {
         options.shuangpin_preedit_separated = preferences.shuangpin_preedit_separated;
         options.force_cantonese_shuangpin = force_cantonese_shuangpin(scheme, &preferences);
         options.cantonese_output_conversion = cantonese_output_conversion(&preferences);
+        options.cantonese_reading = preferences.cantonese_reading;
         options.single_character_only = preferences.single_character_only;
         options.caret_edit_suffix = caret_edit_suffix_applies(&preferences);
         options.learning = preferences.learning && !self.read_only_state;
@@ -2668,6 +2669,7 @@ impl HostOptions {
             shuangpin_preedit_separated: self.preferences.shuangpin_preedit_separated,
             force_cantonese_shuangpin: force_cantonese_shuangpin(scheme, &self.preferences),
             cantonese_output_conversion: cantonese_output_conversion(&self.preferences),
+            cantonese_reading: self.preferences.cantonese_reading,
             single_character_only: self.preferences.single_character_only,
             caret_edit_suffix: caret_edit_suffix_applies(&self.preferences),
             learning: self.preferences.learning,
