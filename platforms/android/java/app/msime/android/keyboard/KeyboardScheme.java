@@ -319,7 +319,7 @@ public enum KeyboardScheme {
         KeyboardScheme selected = fromPreferenceId(selectedPreferenceId);
         if (selected != null && available.contains(selected)) return selected;
         if (selectedPreferenceId == null && applied != null && available.contains(applied)) return applied;
-        // 列表首位是手写且仍有本版本的输入方案可用时（例如注音版中手写排在大千注音之前），回退到本版本默认方案而非手写，与 client-core 的 TouchKeyboardSchemePreferences::for_edition 一致。
+        // 列表首位是手写且仍有本版本的输入方案可用时（例如偏好列表里手写排在默认输入方案之前），回退到本版本默认方案而非手写，与 client-core 的 TouchKeyboardSchemePreferences::for_edition 一致。
         if (available.get(0) == HANDWRITING) {
             KeyboardScheme fallback = fallback(edition);
             if (available.contains(fallback)) return fallback;

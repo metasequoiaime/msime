@@ -36,7 +36,7 @@ public final class AppEdition {
     public static AppEdition of(String id, String inputSchemes, String defaultScheme,
             boolean temporaryJapanese) {
         return of(id, inputSchemes, defaultScheme, temporaryJapanese,
-            !"japanese".equals(id) && !"vietnamese".equals(id) && !"tibetan".equals(id));
+            !"zhuyin".equals(id) && !"japanese".equals(id) && !"vietnamese".equals(id) && !"tibetan".equals(id));
     }
 
     /** 从版本表读取完整的 Android 能力声明。 */
