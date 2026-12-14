@@ -3288,7 +3288,8 @@ public final class MSIMEInputService extends InputMethodService {
         return toolbarHidden || !(toolbarEmoji || toolbarPhrase || toolbarClipboard || toolbarSkin
             || toolbarScheme || toolbarFloating || toolbarTextEdit || toolbarUndo || toolbarRedo
             || imeLayoutRows.randomDigitsKeepsToolbarRow() || touchVoiceShortcutEnabled || toolbarDismiss
-            || imeToolbar != null && imeToolbar.pinnedItem() != ToolbarOrderPolicy.Item.DISMISS);
+            || imeToolbar != null && (imeToolbar.hasEditShortcuts()
+                || imeToolbar.pinnedItem() != ToolbarOrderPolicy.Item.DISMISS));
     }
 
     boolean toolbarItemVisible(boolean enabled, ToolbarOrderPolicy.Item item) {
@@ -3343,7 +3344,7 @@ public final class MSIMEInputService extends InputMethodService {
         toolbarFloating = localSettings.bool(AndroidLocalSettings.TOOLBAR_FLOATING);
         toolbarTextEdit = localSettings.bool(AndroidLocalSettings.TOOLBAR_TEXT_EDIT);
         toolbarDismiss = localSettings.bool(AndroidLocalSettings.TOOLBAR_DISMISS);
-        floatingKeyboard = localSettings.bool(AndroidLocalSettings.FLOATING_KEYBOARD);
+        floatingKeyboard = AppFloatingKeyboard.enabled(localSettings, currentEditorPackage);
         floatingKeyboardAutoLandscape = localSettings.bool(AndroidLocalSettings.FLOATING_KEYBOARD_AUTO_LANDSCAPE);
         caretCandidates = localSettings.bool(AndroidLocalSettings.HARDWARE_CARET_CANDIDATES);
         // 拖动进行中不让重读覆盖手指下的位置；松手后的保存会把它写回文件。
@@ -5909,10 +5910,10 @@ public final class MSIMEInputService extends InputMethodService {
     /** 空隙比例是不是用户显式设过，见 {@link #splitKeyboardGapExplicit}。 */
     boolean splitKeyboardGapExplicit() { return splitKeyboardGapExplicit; }
 
-    /** 分离主开关开启、大屏，且方向符合偏好时，26 键一族或韩文键盘分离（{@link SplitKeyboardPolicy#drawn}）；手机横屏另由本机开关和分离后的键宽决定（{@link SplitKeyboardPolicy#phoneDrawn}，#10440）。每次按当前窗口配置重算。 */
+    /** 分离主开关开启、大屏，且方向符合偏好时，26 键一族或韩文键盘分离（数字九宫格跟随其数字层）；手机横屏另由本机开关和分离后的键宽决定（{@link SplitKeyboardPolicy#phoneDrawn}，#10440）。每次按当前窗口配置重算。 */
     boolean splitKeyboardDrawn() {
         // 浮动键盘是一块窄面板，不分成两半。
-        if (floatingDrawn() || imeLetterRows.numberPadDrawn()) return false;
+        if (floatingDrawn()) return false;
         Configuration configuration = getResources().getConfiguration();
         boolean landscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE;
         int touchLayout = displayedTouchLayout(view);
@@ -11862,16 +11863,21 @@ public final class MSIMEInputService extends InputMethodService {
         return KeyboardAdjustPolicy.keysCollapsed(hardwareKeyboardMode, keyboardAdjustActive, hardwareKeysCollapsed());
     }
 
+    /** 26 键/韩文拆行分离或中文九键两侧分离此刻是否生效：用于停靠宽度调整，避免把两侧键区向中间挤压。 */
+    private boolean anySplitKeyboardDrawn() {
+        return splitKeyboardDrawn() || (imeFrame != null && imeFrame.splitNineKey() != null);
+    }
+
     /** 此刻哪几项生效（{@link KeyboardAdjustPolicy.Availability}）：调整期间实体键盘的候选条模式会临时展开键区，所以按候选条模式本身判断「收起键区」，与关上遮罩后的状态一致。 */
     private KeyboardAdjustPolicy.Availability keyboardAdjustAvailability() {
         return KeyboardAdjustPolicy.Availability.of(overlayDrawn(), keyboardAdjustKeysCollapsed(),
-            imeBottomBar.phoneLandscape(), ImeFrame.oneHanded(ImeFrame.effectiveOneHanded(this)), splitKeyboardDrawn());
+            imeBottomBar.phoneLandscape(), ImeFrame.oneHanded(ImeFrame.effectiveOneHanded(this)), anySplitKeyboardDrawn());
     }
 
     /** 宽度与水平位置此刻是否作用在停靠键盘上：条件同底部抬高（{@link KeyboardBottomBarPolicy#extraPaddingDp}），另外单手模式和分离式键盘时不生效。 */
     private boolean keyboardWidthApplies() {
         return !overlayDrawn() && !keyboardAdjustKeysCollapsed() && !imeBottomBar.phoneLandscape()
-            && !ImeFrame.oneHanded(ImeFrame.effectiveOneHanded(this)) && !splitKeyboardDrawn();
+            && !ImeFrame.oneHanded(ImeFrame.effectiveOneHanded(this)) && !anySplitKeyboardDrawn();
     }
 
     /** 键盘外框在可用宽度 {@code availablePx} 里两侧各空出多少像素：调整期间按预览，否则按本地设置；宽度不生效时两侧都是 0。由外框测量时调用。 */
@@ -12166,7 +12172,17 @@ public final class MSIMEInputService extends InputMethodService {
     }
 
     private void setFloatingKeyboard(boolean enabled) {
-        saveLocalPanelSetting("浮动键盘", AndroidLocalSettings.FLOATING_KEYBOARD, enabled);
+        if (localSettings.bool(AndroidLocalSettings.FLOATING_KEYBOARD_PER_APP)) {
+            if (floatingKeyboardAutoLandscape) {
+                notice("请先关闭横屏自动浮动键盘");
+                return;
+            }
+            String records = AppFloatingKeyboard.remember(localSettings, currentEditorPackage, enabled);
+            if (records == null) notice("无法识别当前应用");
+            else saveLocalPanelSetting("浮动键盘", AndroidLocalSettings.FLOATING_KEYBOARD_APPS, records);
+        } else {
+            saveLocalPanelSetting("浮动键盘", AndroidLocalSettings.FLOATING_KEYBOARD, enabled);
+        }
     }
 
     /** 浮动键盘此刻是否生效（{@link FloatingKeyboardPolicy#active}）：横屏自动浮动时随方向切换，外接键盘的候选条模式里停在底部。 */
@@ -13165,6 +13181,7 @@ public final class MSIMEInputService extends InputMethodService {
             if (Build.VERSION.SDK_INT >= 30)
                 floatingShortcutButton.setStateDescription(floating ? "已开启" : "已关闭");
         }
+        imeToolbar.updateEditShortcuts();
         if (undoShortcutButton != null) {
             ViewPolicy.setVisible(undoShortcutButton, toolbarItemVisible(toolbarUndo, ToolbarOrderPolicy.Item.UNDO));
             ViewPolicy.setEnabled(undoShortcutButton, imeToolbar.canDispatchHistory());

@@ -84,6 +84,7 @@
 #include "PunctuationSettings.h"
 #include "QuickPhraseClearModel.h"
 #include "QuickPhraseSettingsModel.h"
+#include "ShiftCandidateSettingsModel.h"
 #include "SentencePackModel.h"
 #include "SchemeResourcePackCatalog.h"
 #include "SettingsDocumentFile.h"
@@ -7546,6 +7547,7 @@ private:
       record(L"编辑资料", L"社区昵称");
       record(L"设置同步", std::wstring(am::sync_description));
       record(L"绑定 QQ 群助手", std::wstring(am::qq_link_note));
+      record(L"合并用户词库", L"同步自造词和快捷短语");
       record(L"云剪贴板", L"");
       record(L"退出登录", L"");
       record(L"退出所有设备", L"");
@@ -8032,9 +8034,12 @@ private:
       rename_account();
   }
 
-  // 「云端」：云剪贴板是输入工具的面板，仍由共享应用打开（本窗口只剩这几处会拉起共享应用，另外是「词库」页的云词库和屏幕键盘、语音输入和手写的面板）。云词库与共享页一样只在「词库」页给入口。
+  fire_and_forget merge_user_dictionary();
+
   void build_account_cloud(StackPanel const &page) {
     auto group = add_group(page, L"云端");
+    auto merge = link_row(group, L"合并用户词库", L"", false, [this] { merge_user_dictionary(); });
+    merge.IsEnabled(!account_busy_);
     // 共享页的 MeRow：整行是按钮，行尾「›」。
     auto row = link_row(group, L"云剪贴板", L"", false,
                         [this] { open_shell(nav::shell_links::cloud_clipboard); });
@@ -14679,6 +14684,9 @@ private:
                                 }, true);
                               }));
 
+    bool_row(word, 0xE8C1, msime::settings::shift_candidate::title,
+             msime::settings::shift_candidate::help,
+             msime::settings::shift_candidate::field, false);
     bool_row(word, 0xE8AB, L"退格键回退已选候选词",
              L"关闭后，退格只删除剩余拼写，保留已选文字；拼写删空时上屏已选文字。",
              L"backspace_reverts_selection", true);
@@ -15765,16 +15773,20 @@ private:
     bool_row(punctuation, 0xE943, L"成对标点自动补全",
              L"输入左侧符号时自动补全右侧符号，并将光标置于中间",
              L"paired_punctuation", false);
-    // 「更多选项」：方头括号样式、智能标点总开关和它的四个细分开关。细分开关只在智能标点打开时才起作用，所以总开关关着时变灰，值不动。搜索落在其中任何一行时展开。Windows 没有「大写锁定时使用英文标点」一行（HostCapabilities 的 caps_lock_punctuation 只在 macOS 为真）。
+    // 「更多选项」：方头括号样式、智能标点总开关和它的四个细分开关，以及大写锁定时使用英文标点。细分开关只在智能标点打开时才起作用，所以总开关关着时变灰，值不动。搜索落在其中任何一行时展开。
     auto rows = add_fold(
         punctuation, L"更多选项",
-        punctuation_more_open_ || focus_row_ == L"方头括号样式" || focus_row_ == L"保留英文的标点" ||
+        punctuation_more_open_ || focus_row_ == L"方头括号样式" || focus_row_ == L"大写锁定时使用英文标点" ||
+            focus_row_ == L"保留英文的标点" ||
             focus_row_ == L"智能标点" ||
             focus_row_ == L"重复标点转中文" || focus_row_ == L"中文标点后按空格转换" ||
             focus_row_ == L"数字后直出" || focus_row_ == L"字母后直出",
         [this](bool expanded) { punctuation_more_open_ = expanded; });
     select_row(rows, 0xE8C1, L"方头括号样式", L"中文标点下 [ ] 键输出的括号",
                L"bracket_style", {{L"solid", L"实心 【 】"}, {L"hollow", L"空心 〖 〗"}}, L"solid");
+    bool_row(rows, 0xE8EE, L"大写锁定时使用英文标点",
+             L"大写锁定打开时，中文模式下没有组字的标点按英文标点输出",
+             L"caps_lock_ascii_punctuation", false);
     // 保留英文的标点（#11890）：21 个键各一个复选框，规则在 PunctuationSettings.h，与 iOS、Android 相同。
     {
       const auto stored = document_.Strings(ps::preserve_english_key);
@@ -29000,6 +29012,8 @@ private:
   bool refresh_after_pointer_ = false;
   Microsoft::UI::Dispatching::DispatcherQueueTimer pointer_timer_{nullptr};
 };
+
+#include "AccountDictionaryMerge.inl"
 
 // Without a XAML compiler the application supplies the metadata provider itself; the WinUI controls' own provider answers for every type this window uses.
 struct App : ApplicationT<App, Markup::IXamlMetadataProvider> {

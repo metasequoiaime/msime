@@ -127,6 +127,8 @@ public final class AndroidLocalSettings {
     public static final String KEYBOARD_HEIGHT_ADJUSTMENT_LARGE = "platform.android.keyboard_height_adjustment_large";
     /** 浮动键盘（{@link FloatingKeyboardPolicy}），默认关。位置与屏幕尺寸相关，开关与位置都只在本机，不随账号同步。 */
     public static final String FLOATING_KEYBOARD = "platform.android.floating_keyboard";
+    public static final String FLOATING_KEYBOARD_PER_APP = "platform.android.floating_keyboard_per_app";
+    public static final String FLOATING_KEYBOARD_APPS = "platform.android.floating_keyboard_apps";
     /** 横屏时自动浮动、竖屏时停靠（#11346），默认关；打开后忽略手动浮动开关，只在本机保存。 */
     public static final String FLOATING_KEYBOARD_AUTO_LANDSCAPE = "platform.android.floating_keyboard_auto_landscape";
     /** 浮动键盘在可移动范围里的水平 / 竖直位置，千分比（0 最左 / 最上，1000 最右 / 最下）。 */
@@ -148,6 +150,10 @@ public final class AndroidLocalSettings {
     public static final String TOOLBAR_RANDOM_DIGITS = "platform.android.toolbar_random_digits";
     /** 工具栏上的「文本编辑」按钮（#6351），点按开关文本编辑面板，默认不显示；同步字段表里没有这个键，先只在本机。 */
     public static final String TOOLBAR_TEXT_EDIT = "platform.android.toolbar_text_edit";
+    public static final String TOOLBAR_SELECT_ALL = "platform.android.toolbar_select_all";
+    public static final String TOOLBAR_CUT = "platform.android.toolbar_cut";
+    public static final String TOOLBAR_COPY = "platform.android.toolbar_copy";
+    public static final String TOOLBAR_PASTE = "platform.android.toolbar_paste";
     /** 工具栏排序里的「收起键盘」按钮，默认关闭；默认右侧常驻位仍保留它。 */
     public static final String TOOLBAR_DISMISS = "platform.android.toolbar_dismiss";
     /** 手势导航下垫在键区下面的底栏（{@link KeyboardBottomBarPolicy}），默认开。是否出现还取决于导航栏的高度，换一台设备时意义不同，同步字段表里也没有这个键，只在本机。 */
@@ -305,6 +311,8 @@ public final class AndroidLocalSettings {
         integer(KEYBOARD_HEIGHT_ADJUSTMENT, 0, false, HEIGHT_ADJUSTMENT_MIN, HEIGHT_ADJUSTMENT_MAX, 1);
         integer(KEYBOARD_HEIGHT_ADJUSTMENT_LARGE, 0, false, HEIGHT_ADJUSTMENT_MIN, HEIGHT_ADJUSTMENT_MAX, 1);
         bool(FLOATING_KEYBOARD, false, false);
+        bool(FLOATING_KEYBOARD_PER_APP, false, false);
+        text(FLOATING_KEYBOARD_APPS, "", false, AppFloatingKeyboard::normalize);
         bool(FLOATING_KEYBOARD_AUTO_LANDSCAPE, false, false);
         integer(FLOATING_KEYBOARD_X, FloatingKeyboardPolicy.DEFAULT_X_FRACTION, false, 0,
             FloatingKeyboardPolicy.MAX_FRACTION, 1);
@@ -313,6 +321,10 @@ public final class AndroidLocalSettings {
         bool(HARDWARE_CARET_CANDIDATES, false, false);
         bool(TOOLBAR_FLOATING, false, false);
         bool(TOOLBAR_TEXT_EDIT, false, false);
+        bool(TOOLBAR_SELECT_ALL, false, false);
+        bool(TOOLBAR_CUT, false, false);
+        bool(TOOLBAR_COPY, false, false);
+        bool(TOOLBAR_PASTE, false, false);
         bool(TOOLBAR_RANDOM_DIGITS, false, false);
         text(TOOLBAR_ORDER, ToolbarOrderPolicy.format(ToolbarOrderPolicy.DEFAULT_ORDER), false,
             ToolbarOrderPolicy::normalize);

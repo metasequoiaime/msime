@@ -41,6 +41,7 @@ bool physical[256] = {};
 int posted = 0;
 ULONG_PTR extra_info = 0;
 UINT LOWORD(WPARAM value) { return value & 0xffff; }
+LPARAM MAKELPARAM(UINT low, UINT high) { return low | (high << 16); }
 short GetAsyncKeyState(UINT key) { return physical[key] ? static_cast<short>(0x8000) : 0; }
 ULONG_PTR GetMessageExtraInfo() { return extra_info; }
 bool IsSelfGeneratedSendInputExtraInfo(ULONG_PTR info) { return info == 5; }
@@ -52,7 +53,7 @@ constexpr GUID MetasequoiaIMEGuidImeModePreserveKey = 1,
   MetasequoiaIMEGuidImeModePreserveKey03 = 3;
 }
 namespace FanyUtils {
-struct Hotkeys { bool shift = true, ctrl = true; } hotkeys;
+struct Hotkeys { bool shift = true, ctrl = true, shift_select_candidates = false; } hotkeys;
 Hotkeys ReadConfiguredSwitchLanguageHotkeys() { return hotkeys; }
 }
 struct CMetasequoiaIME {
@@ -60,6 +61,7 @@ struct CMetasequoiaIME {
   HHOOK _bareShiftHook = reinterpret_cast<HHOOK>(1);
   BYTE _bareShiftDownMask = 0;
   bool _bareShiftArmed = false, _shiftHotkeyArmed = false, _ctrlHotkeyArmed = false;
+  bool _bareShiftOverlapped = false;
   std::uint32_t _staleModifierMaskAfterFocusLoss = 0;
   UINT _bareShiftSequence = 0, _bareShiftFocusGeneration = 0, _deferredKeyFocusGeneration = 1;
   ULONGLONG _bareShiftExpireTick = 0;
@@ -189,6 +191,9 @@ int main() {
   require(!ime._MatchModifierReleaseHotkey(VK_SHIFT, &action), "a long hold must not toggle");
   reset(ime); press(ime); FanyUtils::hotkeys.shift = false;
   require(!release(ime), "the Shift preference must still be respected");
+  reset(ime); press(ime); FanyUtils::hotkeys.shift = false;
+  FanyUtils::hotkeys.shift_select_candidates = true;
+  require(release(ime), "selection is independent of the language-toggle switch");
   reset(ime); press(ime);
   require(!ime._MatchModifierReleaseHotkey(VK_SHIFT, nullptr), "a null output must be rejected");
 
