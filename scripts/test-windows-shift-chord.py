@@ -147,6 +147,27 @@ int main() {
   physical[static_cast<unsigned>('T')] = false;
   require(!release(ime), "the TSF-only route must reject a key already held before Shift");
 
+  // 宿主延迟处理 TSF 消息，两条消息出队时实体 Shift 已经松开。
+  for (UINT shift : {VK_SHIFT, VK_LSHIFT, VK_RSHIFT}) {
+    reset(ime); ime._bareShiftHook = nullptr;
+    ime._TrackModifierHotkeyArming(shift, edge(false, shift == VK_RSHIFT), false);
+    require(ime._MatchModifierReleaseHotkey(shift, &action),
+            "#12098: a queued bare Shift must survive physical release before dispatch");
+    require(!ime._MatchModifierReleaseHotkey(shift, &action), "delayed release only toggles once");
+
+    reset(ime); ime._bareShiftHook = nullptr;
+    ime._TrackModifierHotkeyArming(shift, edge(false, shift == VK_RSHIFT), false);
+    ime._TrackModifierHotkeyArming('A', edge(false), false);
+    require(!ime._MatchModifierReleaseHotkey(shift, &action), "queued Shift+A remains a chord");
+
+    for (UINT held : {VK_CONTROL, VK_MENU, VK_LWIN, UINT('A')}) {
+      reset(ime); ime._bareShiftHook = nullptr; physical[held] = true;
+      ime._TrackModifierHotkeyArming(shift, edge(false, shift == VK_RSHIFT), false);
+      physical[held] = false;
+      require(!ime._MatchModifierReleaseHotkey(shift, &action), "held key still blocks queued Shift");
+    }
+  }
+
   reset(ime); ime._bareShiftHook = nullptr; press(ime);
   require(release(ime) && posted == 0, "a bare tap must work when no hook is installed");
 

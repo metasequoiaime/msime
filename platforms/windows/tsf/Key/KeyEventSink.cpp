@@ -839,10 +839,9 @@ void CMetasequoiaIME::_TrackModifierHotkeyArming(WPARAM wParam, LPARAM lParam, b
     }
 
     const auto now = std::chrono::steady_clock::now();
-    // 钩子已经取消的这一轮不能被重复通知重新布防；先按着别的普通键也属于组合键。
-    if (isShift &&
-        IsOnlyModifierPhysicallyDown(VK_SHIFT, _staleModifierMaskAfterFocusLoss) &&
-        !IsOtherKeyboardKeyDown(_staleModifierMaskAfterFocusLoss) &&
+    // 首次按下消息已经证明按过 Shift，出队时实体键可能早已松开（#12098）。
+    // 仍排除已按住的普通键和其他修饰键，也不能重新布防钩子已取消的组合键。
+    if (isShift && !IsOtherKeyboardKeyDown(_staleModifierMaskAfterFocusLoss) &&
         (_bareShiftHook == nullptr || _bareShiftDownMask == 0 || _bareShiftArmed))
     {
         _shiftHotkeyArmed = true;

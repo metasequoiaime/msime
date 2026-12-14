@@ -18,7 +18,14 @@ Status: implemented
 
 只让钩子切换，能消除双路状态，但现有 TSF 松开路径还承担正常宿主的即时交付和去重；删除它会扩大修改范围，并改变既有回调顺序。
 
+### 宿主延迟交付 Shift 按下（#12098）
+
+TSF 收到不带重复位的 Shift 按下时，实体键可能已经松开。原先用 `GetAsyncKeyState` 同时证明此刻 Shift 仍按着，会让只走 TSF 的整次短按失效。现在以按下消息本身证明按过 Shift，继续用 `IsOtherKeyboardKeyDown` 排除普通键、Ctrl、Alt 和 Win，保留失焦残留掩码和钩子取消判定。松开时仍检查实体 Shift 是否已全部释放，超时和开关不变。
+
 ## Verification
+
+`scripts/test-windows-shift-chord.py` 补测 TSF 延迟交付时的通用、左、右 Shift。旧代码在第一次延迟短按上失败，修复后每次只切一次；中途收到字母或起手已有其他键按下时都不切换。
+
 
 `scripts/test-windows-shift-chord.py` 提取并执行生产钩子、布防和松开匹配方法。未修改源码失败于钩子已经观察组合键、TSF 松开仍触发切换；修复后覆盖普通组合键未交给 TSF、重复 Shift 通知、实体仍按住时的松开回调、先按普通键再按 Shift、无钩子回退、钩子尚未观察按下的 TSF 入口、左右 Shift 重叠、单按一次切换、超时和开关关闭；普通字母和数字验证为组合键；主键盘斜杠（`Shift+?`）另以 #9862 的准确复现序列单独验证，Ctrl 原有切换也通过。
 
