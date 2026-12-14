@@ -1,17 +1,48 @@
 import { useEffect, useMemo, useState } from "react";
 import { validFontFamily } from "./candidate-font-family";
 import { useAsyncGeneration } from "../settings/use-async-generation";
-export type FontCatalogReader = () => Promise<string[]>;
-export function normalizeFontCatalog(value: unknown): string[] {
-  if (!Array.isArray(value) || value.length > 16384 || !value.every(validFontFamily))
+export type FontChoice = string | { family: string; label: string; chinese: boolean };
+export type FontCatalogReader = () => Promise<FontChoice[]>;
+export function familyName(font: FontChoice) {
+  return typeof font === "string" ? font : font.family;
+}
+export function fontLabel(font: FontChoice) {
+  return typeof font === "string" ? font : font.label;
+}
+function isFontChoice(value: unknown): value is FontChoice {
+  return (
+    validFontFamily(value) ||
+    (!!value &&
+      typeof value === "object" &&
+      "family" in value &&
+      validFontFamily(value.family) &&
+      "label" in value &&
+      validFontFamily(value.label) &&
+      "chinese" in value &&
+      typeof value.chinese === "boolean")
+  );
+}
+export function normalizeFontCatalog(value: unknown): FontChoice[] {
+  if (!Array.isArray(value) || value.length > 16384 || !value.every(isFontChoice))
     throw new Error("invalid font catalog");
-  return [...new Set(value)].sort((a, b) => a.localeCompare(b));
+  // 本地化名称可能重名，去重与保存都只用原族名。旧宿主的字符串列表保留原排序。
+  const unique = new Map(value.map((item) => [familyName(item), item]));
+  const chinese = (font: FontChoice) => Number(typeof font !== "string" && font.chinese);
+  const collator = new Intl.Collator("zh-Hans");
+  return [...unique.values()].sort((a, b) => {
+    if (typeof a === "string" && typeof b === "string") return a.localeCompare(b);
+    return (
+      chinese(b) - chinese(a) ||
+      collator.compare(fontLabel(a), fontLabel(b)) ||
+      familyName(a).localeCompare(familyName(b))
+    );
+  });
 }
 export function useFontCatalog(read?: FontCatalogReader) {
   const [requested, setRequested] = useState(false),
     [revision, setRevision] = useState(0);
   const key = useMemo(() => ({}), [read, revision]);
-  const [result, setResult] = useState<{ key: object; fonts: string[]; failed?: boolean }>();
+  const [result, setResult] = useState<{ key: object; fonts: FontChoice[]; failed?: boolean }>();
   const generation = useAsyncGeneration(read, revision, requested);
   useEffect(() => {
     const requestGeneration = generation.current;

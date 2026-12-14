@@ -1450,9 +1450,8 @@ export class KeyboardSession implements HardwareKeyTarget {
   private userWordsPublishMs: number = 0;
   private snapshotOptions: Object | undefined = undefined;
   private snapshotQueueTimer: number = -1;
-  /** 设置页与键盘是两个进程，键盘显示时用轻量清单轮询发现设置端的偏好发布。 */
-  private settingsPreferencesToken: string = '';
-  private sharedPreferencesImported: boolean = false;
+  /** 设置页与键盘是两个进程，键盘显示时用清单发现设置端发布的偏好和皮肤包。 */
+  private liveSettingsToken: string = '';
   private readonly preferenceSyncPoller: PreferenceSyncPoller = new PreferenceSyncPoller(
     (): boolean => this.handle !== 0 && this.inputClient !== undefined && this.idleDictionaryVisible
       && this.sharedMirror !== null,
@@ -4139,7 +4138,7 @@ export class KeyboardSession implements HardwareKeyTarget {
     if (this.stateDirectory.length > 0) HarmonyPrivacyConsent.load(this.stateDirectory);
     this.reloadChangedPreferences();
     this.preferenceSyncPoller.start();
-    // 镜像导入的 `skins` 可能换掉了正在用的包而偏好修订号没动，上面那步不会重新应用外观。会话建好之后键盘只在这里导入皮肤目录（扩展 `onCreate` 的那次在 `start` 之前，`start` 本来就读新包），所以也只在这里查。视图的 reload 钩子按新外观重画。
+    // 镜像导入的 `skins` 可能换掉正在用的包而偏好修订号没动。焦点恢复时也检查本机包，视图按新外观重画。
     if (this.reloadReplacedSkinPackages() && this.onViewPreferencesReloaded !== undefined) {
       this.onViewPreferencesReloaded();
     }
@@ -4214,17 +4213,18 @@ export class KeyboardSession implements HardwareKeyTarget {
     this.sharedFullMode = fullMode;
   }
 
-  private syncSharedState(): void {
+  private syncSharedState(): string[] {
     if (this.sharedMirror === null || this.stateDirectory.length === 0) {
-      return;
+      return [];
     }
     SharedDictionaryResources.removePrivateCopies(this.sharedMirror, this.stateDirectory);
     const fullMode: boolean = this.sharedFullMode();
+    const desktop: boolean = KeyboardFormFactor.isDesktop();
+    const settingsToken: string = SharedStateSyncPolicy.liveSettingsToken(this.sharedMirror.manifest('settings'), desktop);
     const imported: string[] = SharedStateSync.keyboardSync(this.sharedMirror, this.stateDirectory, fullMode);
-    this.sharedPreferencesImported = imported.includes('preferences');
-    if (!SharedStateSync.keyboardPreferencesPending(this.sharedMirror, fullMode)) {
-      this.settingsPreferencesToken = SharedStateSyncPolicy.preferencesToken(
-        this.sharedMirror.manifest('settings'));
+    if (!SharedStateSync.keyboardLiveSettingsPending(this.sharedMirror, fullMode, desktop)) {
+      // 只记下导入前看到的指纹，导入结束后恰好发布的新版留给下次轮询。
+      this.liveSettingsToken = settingsToken;
     }
     // 设置应用发布的会话由 Rust 在锁里决定要不要采用；这里排一次让本地状态尽早跟上，云剪贴板这类认证请求自己经 `beforeRequest` 再排一次。基础访问模式下键盘不交换会话。
     if (fullMode) {
@@ -4246,16 +4246,21 @@ export class KeyboardSession implements HardwareKeyTarget {
       this.personalDictionarySettled = false;
       this.schedulePersonalDictionaryDrain();
     }
+    return imported;
   }
 
-  /** 设置应用发布后，在不打断组字的前提下把偏好交给下一次空闲会话。 */
+  /** 设置应用发布后，空闲时刷新已显示键盘的偏好和选中的皮肤。 */
   private pollSharedPreferences(): void {
     if (this.composing() || this.localMode !== 'none' || this.sharedMirror === null) return;
-    const current: string = SharedStateSyncPolicy.preferencesToken(this.sharedMirror.manifest('settings'));
-    if (current === this.settingsPreferencesToken) return;
-    this.syncSharedState();
-    if (this.sharedPreferencesImported) {
+    const desktop: boolean = KeyboardFormFactor.isDesktop();
+    const current: string = SharedStateSyncPolicy.liveSettingsToken(this.sharedMirror.manifest('settings'), desktop);
+    if (current === this.liveSettingsToken) return;
+    const imported: string[] = this.syncSharedState();
+    if (imported.includes('preferences')) {
       this.reloadChangedPreferences();
+    }
+    if (desktop && imported.includes('skins') && this.reloadReplacedSkinPackages()) {
+      this.onViewPreferencesReloaded?.();
     }
   }
 

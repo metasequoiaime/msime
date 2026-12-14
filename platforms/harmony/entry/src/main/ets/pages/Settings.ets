@@ -2531,7 +2531,8 @@ class SettingsBridge {
 
   hostCapabilities(): string {
     const document: string = client.hostCapabilities(PLATFORM);
-    const release: string | null = OsVersionPolicy.release(deviceInfo.osFullName);
+    const release: string | null =
+      OsVersionPolicy.settingsVersion(deviceInfo.displayVersion, deviceInfo.osFullName);
     try {
       const reply: Record<string, Object> = JSON.parse(document) as Record<string, Object>;
       if (reply['ok'] !== true) {
