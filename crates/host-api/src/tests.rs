@@ -12,6 +12,7 @@ mod desktop_helpcode_import;
 mod local_translation;
 mod mobile_clipboard_retention;
 mod model_reload_dedup;
+mod quick_phrase_capacity;
 
 #[test]
 fn telemetry_test_origin_rejects_before_storage_or_network() {
@@ -341,6 +342,7 @@ fn local_mode_resource_gates_preserve_unrelated_modes() {
         shuangpin_preedit_separated: false,
         force_cantonese_shuangpin: false,
         cantonese_output_conversion: None,
+        cantonese_reading: false,
         single_character_only: false,
         caret_edit_suffix: false,
         learning: false,
@@ -2479,6 +2481,22 @@ fn wubi_profile_reaches_engine_options() {
         assert_eq!(session.options.wubi_profile, 2);
         assert_eq!(session.applied.wubi_profile, WubiProfile::WubiXsj);
     });
+    read(msime_client_destroy(handle));
+}
+
+#[test]
+fn cantonese_reading_round_trips_and_reaches_new_and_updated_sessions() {
+    assert!(!Preferences::default().cantonese_reading);
+    let mut preferences = Preferences {
+        cantonese_reading: true,
+        ..chinese_preferences()
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let handle = test_host_preferences(dir.path(), preferences.clone());
+    SESSIONS.with(|sessions| assert!(sessions.borrow()[&handle].options.cantonese_reading));
+    preferences.cantonese_reading = false;
+    update(handle, 1, &preferences);
+    SESSIONS.with(|sessions| assert!(!sessions.borrow()[&handle].options.cantonese_reading));
     read(msime_client_destroy(handle));
 }
 

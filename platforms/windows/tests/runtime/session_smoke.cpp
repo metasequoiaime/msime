@@ -484,6 +484,12 @@ int main(int argc, char **argv) {
                   focused.view().at("editing_text").get<std::string>().empty(),
               "A late hide after ordinary input preserved the composition");
       packet.request_id = 6;
+      // 上一步已取消组字。先用同一个键重新开始，再测试方向键布防。
+      require(focused.key(first.pending, packet, ReplyPath::Composition) &&
+                  focused.confirm(first.pending, packet.request_id) &&
+                  !focused.view().at("editing_text").get<std::string>().empty(),
+              "Candidate hide fixture could not start another composition");
+      packet.request_id = 7;
       packet.keycode = 0x26;
       packet.wch = 0;
       packet.modifiers_down = 0;
@@ -982,8 +988,14 @@ int main(int argc, char **argv) {
               require(state.quiesce_dictionaries() == 0,
                       "New connection reacquired a dictionary session");
               state.publish_preferences(latest_snapshot);
+              // 即使没有收到恢复请求，到期仍给原连接重建会话。
+              state.resume_expired_dictionary_maintenance(
+                  std::chrono::steady_clock::now() + std::chrono::seconds(30));
+              require(!state.quiesced(), "Dictionary maintenance did not expire");
+              require(state.quiesce_dictionaries() == 2,
+                      "Maintenance expiry did not rebuild the sessions");
               require(state.resume_dictionaries() == 2,
-                      "Maintenance did not rebuild the session");
+                      "Explicit resume did not rebuild the sessions");
               require(state.resume_dictionaries() == 0,
                       "Repeated resume rebuilt existing sessions");
             });

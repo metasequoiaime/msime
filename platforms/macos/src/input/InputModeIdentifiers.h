@@ -6,20 +6,21 @@
 
 #include "../core/EditionIdentity.h"
 
-// Info.plist.in 声明的十一个输入模式。每个模式的图标是铺满图块的一个大字：中、双、五、粤、注、日、한、越、ཀ、笔或英；选中的那条在输入菜单里打勾，并在输入源列表里列出名称。模式标识符是本版本输入法的 bundle id 加上模式后缀：full 是 `app.msime.inputmethod.MetasequoiaIME.Hans` 这些，info-plist-names 对照 plist 检查它们；其他版本只声明自己的方案对应的模式和「英」，见 scripts/edition_bundle.py。进程里 bundle id 不会变，所以每个后缀只拼一次。
+// Info.plist.in 声明的十二个输入模式。每个模式的图标是铺满图块的一个大字：中、繁复用中、双、五、粤、注、日、한、越、ཀ、笔或英；选中的那条在输入菜单里打勾，并在输入源列表里列出名称。模式标识符是本版本输入法的 bundle id 加上模式后缀：full 是 `app.msime.inputmethod.MetasequoiaIME.Hans` 这些，info-plist-names 对照 plist 检查它们；其他版本只声明自己的方案对应的模式和「英」，见 scripts/edition_bundle.py。进程里 bundle id 不会变，所以每个后缀只拼一次。
 static inline NSString *MSIMEInputModeIdentifier(NSString *suffix) {
     static NSDictionary<NSString *, NSString *> *identifiers;
     static dispatch_once_t once;
     dispatch_once(&once, ^{
         NSString *bundle = MSIMEInputMethodBundleIdentifier();
         NSMutableDictionary<NSString *, NSString *> *all = [NSMutableDictionary dictionary];
-        for (NSString *mode in @[ @"Hans", @"Shuangpin", @"Wubi", @"Roman", @"Japanese", @"Korean", @"Cantonese", @"Zhuyin", @"Vietnamese", @"Tibetan", @"Stroke" ])
+        for (NSString *mode in @[ @"Hans", @"Hant", @"Shuangpin", @"Wubi", @"Roman", @"Japanese", @"Korean", @"Cantonese", @"Zhuyin", @"Vietnamese", @"Tibetan", @"Stroke" ])
             all[mode] = [NSString stringWithFormat:@"%@.%@", bundle, mode];
         identifiers = all;
     });
     return identifiers[suffix];
 }
 #define MSIMEChineseInputModeID MSIMEInputModeIdentifier(@"Hans")
+#define MSIMETraditionalPinyinInputModeID MSIMEInputModeIdentifier(@"Hant")
 #define MSIMEShuangpinInputModeID MSIMEInputModeIdentifier(@"Shuangpin")
 #define MSIMEWubiInputModeID MSIMEInputModeIdentifier(@"Wubi")
 #define MSIMEEnglishInputModeID MSIMEInputModeIdentifier(@"Roman")
@@ -102,7 +103,7 @@ static inline NSString *MSIMEEffectiveInputScheme(NSString *scheme, NSString *la
 }
 
 // The mode the menu bar shows. English is the controller passing keys through; the others follow the scheme behind it.
-enum class MSIMEInputMode { Chinese, Shuangpin, Wubi, English, Japanese, Korean, Cantonese, Zhuyin, Vietnamese, Tibetan, Stroke };
+enum class MSIMEInputMode { Chinese, TraditionalPinyin, Shuangpin, Wubi, English, Japanese, Korean, Cantonese, Zhuyin, Vietnamese, Tibetan, Stroke };
 
 // English mode wins over the scheme: 英 is shown whenever the controller passes keys through, whatever scheme is behind it. Otherwise each scheme with a mode of its own shows that mode, and quanpin shows 中. A mode the system does not offer falls back to 中 in MSIMESelectSystemInputMode.
 static inline MSIMEInputMode MSIMEInputModeFor(BOOL english, NSString *scheme) {
@@ -121,6 +122,7 @@ static inline MSIMEInputMode MSIMEInputModeFor(BOOL english, NSString *scheme) {
 
 static inline NSString *MSIMEInputModeID(MSIMEInputMode mode) {
     switch (mode) {
+    case MSIMEInputMode::TraditionalPinyin: return MSIMETraditionalPinyinInputModeID;
     case MSIMEInputMode::Shuangpin: return MSIMEShuangpinInputModeID;
     case MSIMEInputMode::Wubi: return MSIMEWubiInputModeID;
     case MSIMEInputMode::English: return MSIMEEnglishInputModeID;
@@ -136,7 +138,7 @@ static inline NSString *MSIMEInputModeID(MSIMEInputMode mode) {
     return MSIMEChineseInputModeID;
 }
 
-// 本版本的 bundle 是否声明了这个模式。full 声明全部十一个；其他版本只声明 scripts/edition_bundle.py 的 mode_plan 给出的那几个，例如五笔版把五笔的名字和图标放在 .Hans 上，不声明 .Wubi。
+// 本版本的 bundle 是否声明了这个模式。full 声明全部十二个；其他版本只声明 scripts/edition_bundle.py 的 mode_plan 给出的那几个，例如五笔版把五笔的名字和图标放在 .Hans 上，不声明 .Wubi。
 static inline BOOL MSIMEInputModeDeclaredIn(NSDictionary *info, NSString *identifier) {
     if (MSIMEEditionIsFullIn(info)) return YES;
     id component = info[@"ComponentInputModeDict"];
@@ -163,10 +165,10 @@ static inline NSString *MSIMEInputModeMenuIconFileIn(NSDictionary *info, NSStrin
     return [file isKindOfClass:NSString.class] && [file length] ? file : @"MSIMEClientInputMethodMenuIcon.tiff";
 }
 
-// 菜单栏状态项（InputModeStatusItem.mm）为这个模式画的大字图标：中、双、五、粤、注、日、한、越、ཀ、笔、英各一张，由 scripts/render_menu_icon.swift 生成。系统输入法菜单里所有模式都显示水杉标志，分不出模式，状态项按模式标识的后缀直接取对应的字，不看 plist；单方案版本（五笔版只声明 .Hans）里控制器报的仍是方案自己的模式（.Wubi），照样画「五」。不认识的标识返回 nil。
+// 菜单栏状态项（InputModeStatusItem.mm）为这个模式画的大字图标：中、繁复用中、双、五、粤、注、日、한、越、ཀ、笔、英各一张，由 scripts/render_menu_icon.swift 生成。系统输入法菜单里所有模式都显示水杉标志，分不出模式，状态项按模式标识的后缀直接取对应的字，不看 plist；单方案版本（五笔版只声明 .Hans）里控制器报的仍是方案自己的模式（.Wubi），照样画「五」。不认识的标识返回 nil。
 static inline NSString *MSIMEInputModeGlyphFile(NSString *identifier) {
     NSDictionary<NSString *, NSString *> *names = @{
-        @"Hans": @"Chinese", @"Shuangpin": @"Shuangpin", @"Wubi": @"Wubi", @"Cantonese": @"Cantonese",
+        @"Hans": @"Chinese", @"Hant": @"Chinese", @"Shuangpin": @"Shuangpin", @"Wubi": @"Wubi", @"Cantonese": @"Cantonese",
         @"Zhuyin": @"Zhuyin", @"Japanese": @"Japanese", @"Korean": @"Korean", @"Vietnamese": @"Vietnamese",
         @"Tibetan": @"Tibetan", @"Stroke": @"Stroke", @"Roman": @"English",
     };
@@ -183,7 +185,7 @@ static inline NSString *MSIMEInputModeMenuName(NSString *identifier) {
         return [name isKindOfClass:NSString.class] ? name : nil;
     }
     NSDictionary<NSString *, NSString *> *names = @{
-        MSIMEChineseInputModeID: @"水杉全拼", MSIMEShuangpinInputModeID: @"水杉双拼",
+        MSIMEChineseInputModeID: @"水杉全拼", MSIMETraditionalPinyinInputModeID: @"水杉繁体全拼", MSIMEShuangpinInputModeID: @"水杉双拼",
         MSIMEWubiInputModeID: @"水杉五笔", MSIMECantoneseInputModeID: @"水杉粤语",
         MSIMEZhuyinInputModeID: @"水杉注音", MSIMEJapaneseInputModeID: @"水杉日语",
         MSIMEKoreanInputModeID: @"水杉韩语", MSIMEVietnameseInputModeID: @"水杉越南语",
@@ -207,6 +209,7 @@ static inline NSString *MSIMEInputModeAddDialogLanguageIn(NSDictionary *info, NS
         if (name) return name;
     }
     if ([identifier isEqualToString:MSIMECantoneseInputModeID]) return @"粤语";
+    if ([identifier isEqualToString:MSIMETraditionalPinyinInputModeID]) return @"繁体中文";
     if ([identifier isEqualToString:MSIMEZhuyinInputModeID]) return @"繁体中文";
     if ([identifier isEqualToString:MSIMEJapaneseInputModeID]) return @"日语";
     if ([identifier isEqualToString:MSIMEKoreanInputModeID]) return @"韩语";
@@ -218,7 +221,7 @@ static inline NSString *MSIMEInputModeAddDialogLanguage(NSString *identifier) { 
 
 static inline BOOL MSIMEIsInputModeID(id value) {
     return [value isKindOfClass:NSString.class] &&
-           ([value isEqualToString:MSIMEChineseInputModeID] || [value isEqualToString:MSIMEShuangpinInputModeID] ||
+           ([value isEqualToString:MSIMEChineseInputModeID] || [value isEqualToString:MSIMETraditionalPinyinInputModeID] || [value isEqualToString:MSIMEShuangpinInputModeID] ||
             [value isEqualToString:MSIMEWubiInputModeID] || [value isEqualToString:MSIMEEnglishInputModeID] ||
             [value isEqualToString:MSIMEJapaneseInputModeID] || [value isEqualToString:MSIMEKoreanInputModeID] ||
             [value isEqualToString:MSIMECantoneseInputModeID] || [value isEqualToString:MSIMEZhuyinInputModeID] ||
@@ -228,6 +231,7 @@ static inline BOOL MSIMEIsInputModeID(id value) {
 
 // The mode an identifier names. Anything that is not one of this bundle's modes reads as Chinese; callers check MSIMEIsInputModeID first when that matters.
 static inline MSIMEInputMode MSIMEInputModeForID(NSString *identifier) {
+    if ([identifier isEqualToString:MSIMETraditionalPinyinInputModeID]) return MSIMEInputMode::TraditionalPinyin;
     if ([identifier isEqualToString:MSIMEShuangpinInputModeID]) return MSIMEInputMode::Shuangpin;
     if ([identifier isEqualToString:MSIMEWubiInputModeID]) return MSIMEInputMode::Wubi;
     if ([identifier isEqualToString:MSIMEEnglishInputModeID]) return MSIMEInputMode::English;
@@ -244,6 +248,7 @@ static inline MSIMEInputMode MSIMEInputModeForID(NSString *identifier) {
 // The scheme a mode selects, or nil for English, which leaves the scheme alone. 中 has no scheme of its own: it goes back to the Chinese scheme the user left, which only the preferences know - see MSIMESchemeForReportedInputMode.
 static inline NSString *MSIMESchemeForInputMode(MSIMEInputMode mode) {
     switch (mode) {
+    case MSIMEInputMode::TraditionalPinyin: return @"quanpin";
     case MSIMEInputMode::Shuangpin: return @"shuangpin";
     case MSIMEInputMode::Wubi: return @"wubi";
     case MSIMEInputMode::Japanese: return @"japanese";
@@ -270,6 +275,7 @@ static inline NSString *MSIMESchemeForInputMode(MSIMEInputMode mode) {
 // `left` 是上一次离开水杉时 `current` 记着的入口，也就是系统自己把用户送回水杉时会落在的那一个；进程启动后还没离开过时是 nil。离开时 `current` 已经是空的（连着离开两次、中间没有报告也没有校准）就保留上一次的值。
 //
 // `switchInLateUntil` 是切进后第一次按键之后、切进报告仍可能迟到的那段时间（systemUptime 秒）。第一次按键清掉 `switchedIn`，但切进时的报告不一定先于按键送到：切进后立刻打字（进程刚被拉起时尤其如此），报告的 中 会排在头几个键后面。以前这份迟到的报告被当成用户越过 双 选了 中，把设置里的双拼改成全拼并保存，正在打的双拼按全拼切分（#11391）。这段时间里到达的报告仍按切进处理（MSIMESystemInputModeSwitchedIn），设置里保存的方案为准；过了这段时间，报告才是用户在输入菜单里做的选择。
+// `traditionalPinyin` 记录全拼当前偏向「水杉繁体全拼」（Hant）还是「水杉全拼」（Hans）：按 Shift 临时切英文（Roman）、离开再切回或系统恢复输入源后仍能回到繁体全拼，直到用户明确选择简体全拼入口。
 struct MSIMESystemInputModeState {
     NSString *current = nil;
     bool selecting = false;
@@ -277,7 +283,23 @@ struct MSIMESystemInputModeState {
     double restoringUntil = 0;
     NSString *left = nil;
     double switchInLateUntil = 0;
+    bool traditionalPinyin = false;
 };
+
+// 只在用户或激活校准确认切换到简体或繁体全拼入口时更新偏向；切英文或其他方案时不改动。
+static inline void MSIMERecordQuanpinInputModePreference(MSIMESystemInputModeState &state, NSString *identifier) {
+    if ([identifier isEqualToString:MSIMETraditionalPinyinInputModeID]) state.traditionalPinyin = true;
+    else if ([identifier isEqualToString:MSIMEChineseInputModeID]) state.traditionalPinyin = false;
+}
+
+// 全拼同时有简体和繁体两个系统入口；当前或最近明确处在繁体全拼入口时保留它，不回声成 Hans。
+static inline MSIMEInputMode MSIMEInputModeForSystemState(BOOL english, NSString *scheme,
+                                                          const MSIMESystemInputModeState &state) {
+    if (!english && [scheme isEqualToString:@"quanpin"] &&
+        ([state.current isEqualToString:MSIMETraditionalPinyinInputModeID] || state.traditionalPinyin))
+        return MSIMEInputMode::TraditionalPinyin;
+    return MSIMEInputModeFor(english, scheme);
+}
 
 // 切进后第一次按键之后多久内到达的报告仍按切进处理。要盖住进程刚被拉起时报告的延迟，又要短于用户打了字、发现不对、再去输入菜单选别的入口所需的时间。
 static constexpr double MSIMESwitchInLateReportSeconds = 2;
@@ -327,13 +349,15 @@ inline MSIMESystemInputModeState &MSIMESharedSystemInputModeState() {
     return state;
 }
 
-// 离开水杉时清空记录，系统恢复输入源的那段时间保留：锁屏本身就会切走（见 restoringUntil）。离开时显示的入口记进 `left`。
+// 离开水杉时清空记录，系统恢复输入源的那段时间与繁体全拼偏向保留：锁屏本身就会切走（见 restoringUntil）。离开时显示的入口记进 `left`。
 static inline void MSIMEResetSystemInputModeState(MSIMESystemInputModeState &state) {
     const double restoringUntil = state.restoringUntil;
+    const bool traditionalPinyin = state.traditionalPinyin;
     NSString *left = state.current ?: state.left;
     state = MSIMESystemInputModeState{};
     state.restoringUntil = restoringUntil;
     state.left = left;
+    state.traditionalPinyin = traditionalPinyin;
 }
 
 // 切进水杉后报告的入口是不是系统把用户送回来的那一个：还没在水杉里按过键或选过（`switchedIn`），并且报告的就是离开时的入口，或者不知道离开时是哪个（进程刚启动）。这样的报告不是用户在入口之间挑的。离开时在「水杉双拼」、回来时却报告「水杉全拼」，是用户在输入菜单或切换条上选了它：以前这也按送回处理，方案留在双拼、菜单栏被选回「双」，从别的输入源怎么选「水杉全拼」都会弹回双拼。
@@ -369,11 +393,11 @@ static inline BOOL MSIMESchemeIsLanguageScheme(NSString *scheme) {
     return [@[@"japanese", @"korean", @"vietnamese", @"tibetan"] containsObject:scheme];
 }
 
-// 本 bundle 的中文入口（中、双、五、粤、注、笔）里系统列表中唯一可选的那一个；一个都没有、或者不止一个时返回 nil。日、한、越、藏 是换语言的入口，「英」不打中文，都不算。
+// 本 bundle 的中文入口（中、繁、双、五、粤、注、笔）里系统列表中唯一可选的那一个；一个都没有、或者不止一个时返回 nil。日、한、越、藏 是换语言的入口，「英」不打中文，都不算。
 static inline NSString *MSIMEOnlyAvailableChineseInputMode(MSIMEInputModeAvailability available) {
     if (!available) return nil;
     NSString *only = nil;
-    for (NSString *mode in @[ MSIMEChineseInputModeID, MSIMEShuangpinInputModeID, MSIMEWubiInputModeID, MSIMECantoneseInputModeID,
+    for (NSString *mode in @[ MSIMEChineseInputModeID, MSIMETraditionalPinyinInputModeID, MSIMEShuangpinInputModeID, MSIMEWubiInputModeID, MSIMECantoneseInputModeID,
                               MSIMEZhuyinInputModeID, MSIMEStrokeInputModeID ]) {
         if (!available(mode)) continue;
         if (only) return nil;

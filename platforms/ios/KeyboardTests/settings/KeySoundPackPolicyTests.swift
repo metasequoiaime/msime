@@ -167,6 +167,38 @@ final class KeySoundPackPolicyTests: XCTestCase {
     XCTAssertNil(player.loaded)
   }
 
+  func testPlayerRecoversFailedVoicesAndReloadsAnUnusablePack() throws {
+    let calls = Counter()
+    let root: URL = state
+    let player = KeyboardSoundPlayer { pack in
+      calls.increment()
+      return MetasequoiaInputSessionBridge.keySoundPack(pack, stateRoot: root)
+    }
+    want(player, "default")
+    let file = try XCTUnwrap(player.loaded?.standard)
+    var attempts = 0
+    XCTAssertTrue(player.play(file, gain: 0.5) { _ in
+      attempts += 1
+      return attempts == 2
+    })
+    XCTAssertEqual(attempts, 2)
+    want(player, "default")
+    XCTAssertEqual(calls.value, 1, "其他播放器可用时不重载")
+
+    attempts = 0
+    XCTAssertFalse(player.play(file, gain: 0.5) { _ in
+      attempts += 1
+      return false
+    })
+    XCTAssertEqual(attempts, KeyboardSoundPlayer.voicesPerSample)
+    XCTAssertEqual(calls.value, 1, "按键时不读盘")
+    want(player, "default")
+    XCTAssertEqual(calls.value, 2, "下一次请求相同音效包仍要重建失效的播放器")
+    XCTAssertTrue(player.play(file, gain: 0.5) { _ in true })
+    want(player, "default")
+    XCTAssertEqual(calls.value, 2)
+  }
+
   private func want(_ player: KeyboardSoundPlayer, _ pack: String?) {
     let done = expectation(description: "load \(pack ?? "nothing")")
     player.want(pack) { done.fulfill() }

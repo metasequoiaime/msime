@@ -179,7 +179,7 @@ macOS 네이티브 IMK bundle의 빌드, 격리 상태 디렉터리, 설치는 [
 
 Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
 
-Windows 정식판은 현재 [msime-windows](https://github.com/metasequoiaime/msime-windows)에서 빌드, 서명, 배포하며, 서명에는 그쪽의 [Code signing policy](https://github.com/metasequoiaime/msime-windows/blob/develop/docs/code-signing-policy.md)가 적용됩니다. 이 저장소의 Windows 설치 패키지는 `release-windows.yml`이 빌드하며, SignPath 서명은 아직 활성화되지 않았습니다(SignPath Foundation이 이 저장소를 같은 프로젝트에 추가할 때까지 기다려야 합니다). 활성화 전에는 서명되지 않은 설치 패키지가 배포되며, 활성화 후의 서명 범위, 역할, 절차는 이 저장소의 [Code signing policy](../code-signing-policy.md)를 참고하십시오. 나머지 플랫폼은 각 플랫폼의 메커니즘으로 서명하며 SignPath를 거치지 않습니다. 개인정보 관련 설명은 [PRIVACY.md](../../PRIVACY.md)를 참고하십시오.
+공식 [다운로드 페이지](https://msime.app/download/)에는 [msime-windows](https://github.com/metasequoiaime/msime-windows)의 Windows 10/11 정식판과 이 저장소의 Rust 미리 보기가 있습니다. 두 버전은 같은 컴퓨터에 설치할 수 있으며 설정과 데이터 디렉터리를 각각 사용합니다. 정식판에는 [msime-windows 서명 정책](https://github.com/metasequoiaime/msime-windows/blob/develop/docs/code-signing-policy.md)이 적용됩니다. 이 저장소의 미리 보기는 `release-windows.yml`로 빌드합니다. [Windows 0.7.0](https://github.com/metasequoiaime/msime/releases/tag/windows-v0.7.0) 설치 프로그램은 SimplySign을 통해 Certum 인증서로 서명했습니다. 이 저장소의 [코드 서명 정책](../code-signing-policy.md)과 [개인정보 처리방침](../../PRIVACY.md)도 참고하세요.
 
 ## 라이선스
 
