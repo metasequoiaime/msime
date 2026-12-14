@@ -146,11 +146,11 @@ export class SharedStateSync {
   }
 
   /** 键盘轮询时检查前台需生效的条目，失败的导入留到下一次重试。 */
-  static keyboardLiveSettingsPending(mirror: SharedStateMirror, fullMode: boolean): boolean {
+  static keyboardLiveSettingsPending(mirror: SharedStateMirror, fullMode: boolean, desktop: boolean): boolean {
     const pending: ManifestEntry[] = SharedStateMirrorPolicy.pending(
       mirror.manifest('settings'), mirror.importRecord('settings'), mirror.manifest('keyboard'),
       SETTINGS_ENTRIES, fullMode);
-    return pending.some((entry: ManifestEntry): boolean => SharedStateSyncPolicy.liveEntry(entry.name));
+    return pending.some((entry: ManifestEntry): boolean => SharedStateSyncPolicy.liveEntry(entry.name, desktop));
   }
 
   /** 键盘一侧：完整体验模式下发布。基础访问模式下键盘对共享目录只读，调用方不调用它。 */

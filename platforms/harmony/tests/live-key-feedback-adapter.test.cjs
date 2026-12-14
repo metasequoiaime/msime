@@ -43,6 +43,7 @@ let userWordsMark = 'old-words';
 const KeyboardSession = vm.runInNewContext(`${stripTypeScriptTypes(program)}; KeyboardSession`, {
   SharedStateMirrorPolicy, SETTINGS_ENTRIES, SharedStateSyncPolicy,
   KeyboardFeedback, KeyboardFeedbackBridge,
+  KeyboardFormFactor: { isDesktop: () => false },
   KeyboardLog: { info() {}, error(message) { assert.fail(message); } },
   SharedDictionaryResources: { removePrivateCopies() {} },
   UserWordsMirrorPolicy,
@@ -100,7 +101,7 @@ keyboard.sharedMirror = mirror;
 keyboard.sharedFullMode = () => false;
 keyboard.stateDirectory = '/synthetic/keyboard';
 keyboard.localMode = 'none';
-keyboard.liveSettingsToken = SharedStateSyncPolicy.liveSettingsToken(initial);
+keyboard.liveSettingsToken = SharedStateSyncPolicy.liveSettingsToken(initial, false);
 keyboard.composing = () => false;
 keyboard.userWordsDue = false;
 keyboard.userWordsMergedMark = userWordsMark;
@@ -128,14 +129,14 @@ keyboard.composing = () => false;
 document = null;
 keyboard.pollSharedPreferences();
 assert.equal(writes, 0, '暂时读不到共享文件时等待下次轮询');
-assert.equal(keyboard.liveSettingsToken, SharedStateSyncPolicy.liveSettingsToken(initial));
+assert.equal(keyboard.liveSettingsToken, SharedStateSyncPolicy.liveSettingsToken(initial, false));
 
 document = desired;
 writeSucceeds = false;
 keyboard.pollSharedPreferences();
 assert.equal(writes, 1);
 assert.equal(feedbackApplied, 0, '未保存的镜像不应生效');
-assert.equal(keyboard.liveSettingsToken, SharedStateSyncPolicy.liveSettingsToken(initial));
+assert.equal(keyboard.liveSettingsToken, SharedStateSyncPolicy.liveSettingsToken(initial, false));
 
 writeSucceeds = true;
 keyboard.pollSharedPreferences();
@@ -159,7 +160,7 @@ keyboard.pollSharedPreferences();
 assert.equal(writes, 2);
 assert.equal(privateFeedback.incognito, true);
 assert.equal(viewFeedback.haptics, true);
-assert.equal(keyboard.liveSettingsToken, SharedStateSyncPolicy.liveSettingsToken(manifest));
+assert.equal(keyboard.liveSettingsToken, SharedStateSyncPolicy.liveSettingsToken(manifest, false));
 
 assert.equal(dictionaryDrains, 0, '旧的词条发布无需重排任务');
 userWordsMark = 'new-words';
