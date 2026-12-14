@@ -118,7 +118,11 @@ struct ITfThreadMgr {
 };
 
 namespace msime::tsf {
-struct KeyCompositionState { std::wstring rawInput; std::size_t caret = 0; bool unicodeMode = false, urlMode = false, phraseActive = false; };
+struct KeyCompositionState {
+    std::wstring rawInput;
+    std::size_t caret = 0;
+    bool unicodeMode = false, urlMode = false, phraseActive = false, ordinaryComposition = true;
+};
 }
 struct Engine {
     msime::tsf::KeyCompositionState current;
@@ -156,7 +160,8 @@ struct CMetasequoiaIME {
     std::wstring _deferredProjectedRawInput;
     std::size_t _deferredProjectedInputLength = 0, _deferredProjectedCaret = 0;
     bool _deferredProjectedCandidateActive = false, _deferredProjectedUnicodeMode = false,
-         _deferredProjectedPhraseActive = false, _deferredProjectedUrlMode = false, _deferredProjectedKoreanHanjaListOpen = false;
+         _deferredProjectedPhraseActive = false, _deferredProjectedUrlMode = false,
+         _deferredProjectedKoreanHanjaListOpen = false, _deferredProjectedOrdinaryComposition = true;
     std::uint64_t _deferredKeyFocusGeneration = 7;
     // 生产队列类型
     std::deque<DeferredKeyDown> _deferredKeyDowns, _deferredAppliedPrefix;
@@ -844,14 +849,14 @@ int main() {
               "command mode keeps numpad 1 selecting candidates");
         Global::CommandModeEnabled = false;
     }
-    // Unicode 模式中小键盘数字继续拼写十六进制并保持组字，Shift+小键盘数字仍选词。
+    // Unicode 模式中小键盘数字继续拼写十六进制并保持组字，Shift+小键盘数字仍选词；非数字合成小键盘键不改写字符也不被吞掉。
     {
         Fixture f(FUNCTION_INPUT);
         f.ime._deferredKeyDowns.front().context->Release();
         f.ime._deferredKeyDowns.pop_front();
         f.ime._deferredKeyProjectionValid = false;
         f.ime._deferredKeyClassificationPending = false;
-        f.engine.current = {L"U4e2", 4, true, false};
+        f.engine.current = {L"U4e2", 4, true, false, false, false};
         check(f.capture(0x65u, L'5') &&
               f.ime._deferredKeyDowns.back().keyState.Function == FUNCTION_INPUT &&
               f.ime._deferredProjectedRawInput == L"U4e25",
@@ -859,6 +864,82 @@ int main() {
         check(f.capture(0x61u, L'1', 0b00000001u) &&
               f.ime._deferredKeyDowns.back().keyState.Function == FUNCTION_SELECT_BY_NUMBER,
               "Unicode mode Shift+numpad selects candidates");
+        WCHAR outWch = L'X';
+        UINT outCode = 0;
+        _KEYSTROKE_STATE outState{};
+        WCHAR nul = L'\0';
+        UINT noMods = 0;
+        check(!f.ime._ClassifyDeferredKeyDown(&f.context, 0x65u, 0, &nul, &noMods, &outWch, &outCode, &outState) &&
+              outWch == L'\0' && outState.Function == FUNCTION_NONE,
+              "Unicode mode does not eat or rewrite non-digit synthetic numpad key");
+    }
+    // 拆字、符号、临时日语、超级简拼等非普通局部模式（ordinaryComposition=false）在投影和回放重分类两条路径下都保留小键盘选词，不走原文提交。
+    for (const std::wstring &sample : {std::wstring(L"Chuo"), std::wstring(L"Sjt"),
+                                       std::wstring(L"Rka"), std::wstring(L"ni/")}) {
+        for (bool useProjection : {true, false}) {
+            Fixture f(FUNCTION_INPUT);
+            f.ime._deferredKeyDowns.front().context->Release();
+            f.ime._deferredKeyDowns.pop_front();
+            f.ime._deferredKeyProjectionValid = false;
+            f.ime._deferredKeyClassificationPending = false;
+            f.engine.current = {sample, sample.size(), false, false, false, false};
+            if (useProjection) {
+                f.ime._EnsureDeferredKeyProjection();
+                check(!f.ime._deferredProjectedOrdinaryComposition,
+                      "deferred projection preserves non-ordinary local mode");
+            }
+            check(f.capture(0x61u, L'1') &&
+                  f.ime._deferredKeyDowns.back().keyState.Function == FUNCTION_SELECT_BY_NUMBER,
+                  "non-ordinary local mode keeps numpad 1 selecting candidates");
+            check(!f.capture(0x68u, L'\0'),
+                  "non-ordinary local mode does not eat non-digit numpad key");
+        }
+    }
+    // 空闲态下在延迟队列里敲下可能进入局部模式的大写前缀（如 C/S/R），后续小键盘数字延后到宿主执行后按真实 ordinaryComposition 分类。
+    for (bool localModeEntered : {true, false}) {
+        Fixture f(FUNCTION_INPUT);
+        f.ime._deferredKeyDowns.front().context->Release();
+        f.ime._deferredKeyDowns.pop_front();
+        f.ime._deferredKeyProjectionValid = false;
+        f.ime._deferredKeyClassificationPending = false;
+        f.engine.current = {};
+        check(f.capture('C', L'C', 1) && f.ime._deferredKeyClassificationPending &&
+              !f.ime._deferredProjectedOrdinaryComposition,
+              "uppercase local-mode prefix defers following classification");
+        check(f.capture(0x61u, L'1') && f.ime._deferredKeyDowns.back().needsClassification,
+              "numpad digit behind uncertain local-mode prefix waits for live host state");
+        f.ime._deferredKeyDowns.front().context->Release();
+        f.ime._deferredKeyDowns.pop_front();
+        f.engine.current = {L"C", 1, false, false, false, !localModeEntered};
+        f.ime._DrainOneDeferredKeyDown();
+        check(f.ime.dispatched.size() == 1 &&
+              f.ime.dispatched[0] == (localModeEntered ? FUNCTION_SELECT_BY_NUMBER : FUNCTION_INPUT),
+              "reclassified numpad digit matches live host ordinaryComposition");
+    }
+    // 双拼组字中的 `/` 可能进入 super_jianpin_slash：其后的小键盘数字须等待宿主状态，不再按空组字放过或误提交。
+    {
+        Fixture f(FUNCTION_INPUT);
+        f.ime._deferredKeyDowns.front().context->Release();
+        f.ime._deferredKeyDowns.pop_front();
+        Global::InputModeScheme = msime::windows::scheme::Shuangpin;
+        Global::CommitWithHighlightedCandPunc = {L'/'};
+        f.ime._deferredKeyProjectionValid = false;
+        f.ime._deferredKeyClassificationPending = false;
+        f.engine.current = {L"ni", 2, false, false, false, true};
+        check(f.capture(0xBFu, L'/') &&
+              f.ime._deferredKeyDowns.back().keyState.Function == FUNCTION_PUNCTUATION &&
+              f.ime._deferredKeyClassificationPending,
+              "Shuangpin composing slash arms classification barrier for super_jianpin_slash");
+        check(f.capture(0x61u, L'1') && f.ime._deferredKeyDowns.back().needsClassification,
+              "numpad 1 behind Shuangpin slash waits for host mode");
+        f.ime._deferredKeyDowns.front().context->Release();
+        f.ime._deferredKeyDowns.pop_front();
+        f.engine.current = {L"ni/", 3, false, false, false, false};
+        f.ime._DrainOneDeferredKeyDown();
+        check(f.ime.dispatched.size() == 1 && f.ime.dispatched[0] == FUNCTION_SELECT_BY_NUMBER,
+              "numpad 1 after Shuangpin slash entering super_jianpin selects candidate");
+        Global::CommitWithHighlightedCandPunc.clear();
+        Global::InputModeScheme = msime::windows::scheme::Quanpin;
     }
     std::printf("deferred selection classification: %d checks, %d failures\n", checks, failures);
     return failures ? 1 : 0;

@@ -929,6 +929,7 @@ class CMetasequoiaIME : public ITfTextInputProcessorEx,
     bool _deferredProjectedUrlMode;
     bool _deferredProjectedPhraseActive;
     bool _deferredProjectedKoreanHanjaListOpen;
+    bool _deferredProjectedOrdinaryComposition;
     uint64_t _deferredKeyFocusGeneration;
     bool _deferredKeyDrainPosted;
     bool _serverUnavailableFallbackActive;
