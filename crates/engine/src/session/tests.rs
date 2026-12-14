@@ -11356,6 +11356,62 @@ fn cantonese_without_its_dictionary_is_unavailable() {
 }
 
 #[test]
+fn cantonese_nine_key_decodes_and_preserves_the_unselected_suffix() {
+    let fixture = Fixture::new(QUANPIN_FIXTURE);
+    let cantonese = cantonese_dictionary(fixture.path());
+    Connection::open(&cantonese).unwrap().execute_batch(
+        "INSERT INTO syllables VALUES ('ng'),('mei'),('me');\
+         INSERT INTO entries VALUES ('ng','唔',500),('mei','美',600),('me','咩',500),('mei hou','美好',300);",
+    ).unwrap();
+    let mut session = fixture.session_with(|options| {
+        options.scheme = SchemeType::Cantonese;
+        options.cantonese_dictionary = cantonese.clone();
+    });
+    assert!(!session.character(b'6', false).handled);
+    session.set_key_grid(Some(KeyGrid::NineKey));
+    type_text(&mut session, "64");
+    assert!(words(&session).contains(&"唔".to_owned()));
+    session.command(Command::Cancel);
+    type_text(&mut session, "63446");
+    let completion = session
+        .snapshot()
+        .candidates
+        .into_iter()
+        .find(|item| item.word == "你好")
+        .unwrap();
+    assert_eq!(completion.canonical_pinyin, "nei hou");
+    assert_eq!(completion.pinyin, "63446");
+    type_text(&mut session, "8");
+    let view = session.snapshot();
+    assert!(session.grid_composing());
+    assert_eq!(view.editing_text, "634468");
+    assert_eq!(view.nine_key_reading, "nei'hou");
+    assert!(words(&session).contains(&"美好".to_owned()));
+    assert_eq!(
+        select_word(&mut session, "你").commit.as_deref(),
+        Some("你")
+    );
+    assert_eq!(session.snapshot().editing_text, "468");
+    assert_eq!(
+        select_word(&mut session, "好").commit.as_deref(),
+        Some("好")
+    );
+    type_text(&mut session, "634'468");
+    assert_eq!(
+        select_word(&mut session, "你好").commit.as_deref(),
+        Some("你好")
+    );
+    type_text(&mut session, "neihou");
+    assert!(!session.grid_composing());
+    assert_eq!(
+        select_word(&mut session, "你好").commit.as_deref(),
+        Some("你好")
+    );
+    session.set_key_grid(None);
+    assert!(!session.character(b'6', false).handled);
+}
+
+#[test]
 fn cantonese_double_pinyin_uses_the_existing_dictionary_and_spelling_symbols() {
     let fixture = Fixture::new(QUANPIN_FIXTURE);
     let cantonese = cantonese_dictionary(fixture.path());

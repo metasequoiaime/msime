@@ -26045,3 +26045,47 @@ fn local_reporting_consent_alone_does_not_schedule_an_engine_rebuild() {
     requested.learning = !requested.learning;
     assert!(session_preferences_differ(&requested, &without));
 }
+
+#[test]
+fn cantonese_nine_key_requires_android_and_an_enabled_touch_scheme() {
+    let mut preferences = Preferences {
+        scheme: InputScheme::Cantonese,
+        touch_keyboard_layout: TouchKeyboardLayout::NineKey,
+        ..chinese_preferences()
+    };
+    let scheme = Some(SchemeType::Cantonese);
+    assert_eq!(
+        layout_key_grid_for(HostPlatform::Android, scheme, &preferences),
+        None
+    );
+    preferences
+        .touch_keyboard_schemes
+        .enabled
+        .insert(TouchKeyboardScheme::CantoneseNineKey);
+    for selection in [None, Some(TouchKeyboardScheme::CantoneseNineKey)] {
+        preferences.touch_keyboard_schemes.selected = selection;
+        assert_eq!(
+            layout_key_grid_for(HostPlatform::Android, scheme, &preferences),
+            Some(KeyGrid::NineKey)
+        );
+        for platform in [
+            HostPlatform::Ios,
+            HostPlatform::Harmony,
+            HostPlatform::Macos,
+            HostPlatform::Windows,
+            HostPlatform::Linux,
+        ] {
+            assert_eq!(layout_key_grid_for(platform, scheme, &preferences), None);
+        }
+    }
+    for selection in [
+        TouchKeyboardScheme::Cantonese,
+        TouchKeyboardScheme::CantoneseShuangpin,
+    ] {
+        preferences.touch_keyboard_schemes.selected = Some(selection);
+        assert_eq!(
+            layout_key_grid_for(HostPlatform::Android, scheme, &preferences),
+            None
+        );
+    }
+}
