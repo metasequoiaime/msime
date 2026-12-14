@@ -1,5 +1,7 @@
 import XCTest
 import UIKit
+import ImageIO
+import UniformTypeIdentifiers
 
 final class KeyboardSkinTests: XCTestCase {
   // Claims every scheme so an assignment to InputSchemePreference.scheme is not downgraded to
@@ -687,6 +689,33 @@ final class KeyboardSkinTests: XCTestCase {
     design.photo = nil
     design.photoShade = nil
     XCTAssertEqual(gradient.pngData(), render(design).pngData())
+  }
+
+  @MainActor
+  func testSkinPreviewDecodesOnlyEnoughPixelsToFillItsCanvas() throws {
+    let format = UIGraphicsImageRendererFormat()
+    format.scale = 1
+    let size = CGSize(width: 2048, height: 1024)
+    let image = UIGraphicsImageRenderer(size: size, format: format).image {
+      UIColor.blue.setFill()
+      $0.fill(CGRect(origin: .zero, size: size))
+    }
+    let original = try XCTUnwrap(image.cgImage)
+    let target = CGSize(width: 240, height: 180)
+    for orientation in [1, 6] {
+      let data = NSMutableData()
+      let destination = try XCTUnwrap(CGImageDestinationCreateWithData(
+        data, UTType.jpeg.identifier as CFString, 1, nil))
+      CGImageDestinationAddImage(destination, original, [kCGImagePropertyOrientation: orientation] as CFDictionary)
+      XCTAssertTrue(CGImageDestinationFinalize(destination))
+      let preview = try XCTUnwrap(SkinPhotoData.image(from: data as Data, filling: target)?.cgImage)
+      XCTAssertEqual(preview.width, orientation == 1 ? 360 : 240)
+      XCTAssertEqual(preview.height, orientation == 1 ? 180 : 480)
+      let full = try XCTUnwrap(SkinPhotoData.image(from: data as Data)?.cgImage)
+      XCTAssertEqual(max(full.width, full.height), 1536)
+      let large = try XCTUnwrap(SkinPhotoData.image(from: data as Data, filling: size)?.cgImage)
+      XCTAssertEqual(max(large.width, large.height), 1536)
+    }
   }
 
   @MainActor
