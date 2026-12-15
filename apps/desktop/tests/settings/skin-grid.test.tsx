@@ -684,3 +684,96 @@ test("saved designs follow 我的皮肤, the one in use is checked, and tapping 
     cleanup();
   }
 });
+
+test("英语鸿蒙手机皮肤网格翻译内置主题并保留本地设计名和保存字段", async () => {
+  let snapshot: Snapshot = {
+    ...initial,
+    preferences: { ...initial.preferences, theme: "light", global_theme: "system" },
+  };
+  const save = vi.fn(async (_revision: number, preferences: Snapshot["preferences"]) => {
+    snapshot = { ...snapshot, revision: snapshot.revision + 1, preferences };
+    return snapshot;
+  });
+  const savedDesign = { ...design, background: 0x1b2340 };
+  const library = {
+    load: vi
+      .fn()
+      .mockResolvedValue([{ id: "synthetic-skin", name: "合成皮肤", design: savedDesign }]),
+    mutate: vi.fn(),
+  };
+  const client = {
+    ...skinClients(),
+    load: async () => snapshot,
+    save,
+    host: testHost({ platform: "harmony" }),
+    communitySkins: communitySkins(),
+    customSkinLibrary: library,
+  };
+  const tree = (language: "zh-CN" | "en") => (
+    <SettingsPage initialPage="skin" language={language} client={client} />
+  );
+  const view = render(tree("en"));
+  await settingsFormReady();
+  const tablist = screen.getByRole("tablist", { name: "Skin categories" });
+  expect(
+    within(tablist)
+      .getAllByRole("tab")
+      .map((tab) => tab.textContent),
+  ).toEqual(["Built-in", "My Skins", "Community"]);
+  const builtin = screen.getByRole("tabpanel", { name: "Built-in" });
+  expect(within(builtin).getByRole("button", { name: "System" }).getAttribute("aria-pressed")).toBe(
+    "true",
+  );
+  fireEvent.click(within(builtin).getByRole("button", { name: "Paper" }));
+  saveSettingsNow();
+  await waitFor(() =>
+    expect(save).toHaveBeenCalledWith(3, expect.objectContaining({ global_theme: "paper" })),
+  );
+
+  fireEvent.click(within(tablist).getByRole("tab", { name: "My Skins" }));
+  const mine = screen.getByRole("tabpanel", { name: "My Skins" });
+  expect(within(mine).getByRole("button", { name: "My Skin" })).toBeTruthy();
+  const named = await within(mine).findByRole("button", { name: "合成皮肤" });
+  view.rerender(tree("zh-CN"));
+  expect(skinTab("我的").getAttribute("aria-selected")).toBe("true");
+  expect(screen.getByRole("button", { name: "合成皮肤" })).toBe(named);
+  view.rerender(tree("en"));
+  expect(within(tablist).getByRole("tab", { name: "My Skins" }).getAttribute("aria-selected")).toBe(
+    "true",
+  );
+  fireEvent.click(named);
+  saveSettingsNow();
+  await waitFor(() =>
+    expect(save).toHaveBeenLastCalledWith(
+      4,
+      expect.objectContaining({
+        global_theme: "custom",
+        custom_theme: expect.objectContaining({ keyboard: expect.objectContaining(savedDesign) }),
+      }),
+    ),
+  );
+  expect(library.mutate).not.toHaveBeenCalled();
+});
+
+test("英语鸿蒙手机我的皮肤空库提供社区提示", async () => {
+  render(
+    <SettingsPage
+      initialPage="skin"
+      language="en"
+      client={{
+        load: async () => initial,
+        save: vi.fn(),
+        host: testHost({ platform: "harmony" }),
+        ...skinClients(),
+        communitySkins: communitySkins(),
+      }}
+    />,
+  );
+  await settingsFormReady();
+  fireEvent.click(screen.getByRole("tab", { name: "My Skins" }));
+  expect(
+    within(screen.getByRole("tabpanel", { name: "My Skins" })).getByText(
+      "No saved skins yet. Browse Community to find skins to save.",
+    ),
+  ).toBeTruthy();
+});

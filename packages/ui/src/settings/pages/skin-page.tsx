@@ -26,6 +26,7 @@ import { CandidateColorsSection } from "../candidate-colors-section";
 import { CandidateThemeRow, ThemeSettingsSection } from "../theme-settings-section";
 import { ScreenKeyboardSkinsSection } from "../screen-keyboard-skins-section";
 import { useSettingsForm } from "../settings-form-context";
+import { useSettingsText } from "../settings-language";
 import { CandidatePanelLimitSection } from "../candidate-panel-limit-section";
 import { SkinPlatformNotice } from "../skin-platform-notice";
 import { ThemeCarousel } from "../theme-carousel";
@@ -57,6 +58,7 @@ export function SkinSettingsPage({
     panel: (tab: DesktopSkinTab, children: ReactNode) => ReactNode;
   };
 }) {
+  const text = useSettingsText();
   const {
     client,
     linuxPlatform,
@@ -131,7 +133,7 @@ export function SkinSettingsPage({
   // 鸿蒙手机画设计里的缩略图网格；其他宿主保留轮播。
   const phoneGrid = harmonyPlatform && mobilePlatform;
   // 触屏外壳把这页的标题叫作「皮肤」，所以页面也这样称呼自己。
-  const pageName = mobilePlatform ? mobilePageTitle("skin", "主题") : "主题";
+  const pageName = mobilePlatform ? text(mobilePageTitle("skin", "主题"), "Skins") : "主题";
   // 从网格的 AI 图块打开的「AI 皮肤抽卡」是 WebView 返回栈上单独的一个视图，所以系统返回手势能关掉它。
   // 不提供 AI 生成类功能的宿主（HarmonyOS，`showAiGeneration`）不给 AI 皮肤：网格上没有 AI 图块，编辑器里也没有 AI 生成入口。
   const aiSkins = showAiGeneration ? client.aiSkins : undefined;
@@ -411,7 +413,10 @@ export function SkinSettingsPage({
                 {/* 皮肤库里还没有设计时说明去哪里获取，与 Android 皮肤页「我的」的空状态一致。 */}
                 {savedDesigns.length === 0 && (
                   <SettingsExternalMeta>
-                    还没有保存的皮肤。可到社区获取喜欢的皮肤。
+                    {text(
+                      "还没有保存的皮肤。可到社区获取喜欢的皮肤。",
+                      "No saved skins yet. Browse Community to find skins to save.",
+                    )}
                   </SettingsExternalMeta>
                 )}
               </>,
