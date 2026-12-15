@@ -1,6 +1,108 @@
 use super::*;
 use crate::WubiProfileKind;
 
+const MIXED_DICTIONARY: &str = "\
+CREATE TABLE wubi86(key TEXT,value TEXT,weight INTEGER);
+INSERT INTO wubi86 VALUES ('aa','式',100),('ii','小',100);
+CREATE TABLE tbl_1_d(key TEXT,jp TEXT,value TEXT,weight INTEGER);
+INSERT INTO tbl_1_d VALUES ('da','d','大',100);";
+
+#[test]
+fn mixed_wubi_prediction_learns_transitions_across_candidate_sources() {
+    for (learning, personal, is_private) in [
+        (true, true, false),
+        (false, true, false),
+        (true, false, false),
+        (true, true, true),
+    ] {
+        let fixture = Fixture::new(MIXED_DICTIONARY);
+        let mut session = fixture.session_with(|options| {
+            options.scheme = SchemeType::Wubi;
+            options.wubi.mixed_pinyin = true;
+            options.next_word_prediction = true;
+            options.learning = learning;
+            options.personal_context = personal;
+        });
+        let store = crate::user_dictionary::ngram_store::PersonalNgramStore::for_journal(
+            &fixture.journal(),
+        );
+        pick(&mut session, false, "aa", "式");
+        assert!(!session.snapshot().prediction);
+        if is_private {
+            session.set_prediction_allowed(false);
+        }
+        type_text(&mut session, "da");
+        let index = index_of(&session, "大");
+        assert_eq!(
+            session.snapshot().candidates[index].scheme,
+            SchemeType::Quanpin
+        );
+        assert_eq!(session.select(index).commit.as_deref(), Some("大"));
+        if is_private {
+            session.set_prediction_allowed(true);
+        }
+        pick(&mut session, false, "aa", "式");
+
+        let learns = learning && personal && !is_private;
+        assert_eq!(session.snapshot().prediction, learns);
+        let after_mixed = store.next_words("大", 8);
+        if learns {
+            assert_eq!(words(&session), ["大"]);
+            assert_eq!(after_mixed[0].0, "式");
+            assert_eq!(session.select(0).commit.as_deref(), Some("大"));
+        } else {
+            assert!(store.next_words("式", 8).is_empty());
+            assert!(after_mixed.is_empty());
+        }
+    }
+}
+
+#[test]
+fn wubi_reverse_lookup_does_not_record_prediction_transitions() {
+    let fixture = Fixture::new(MIXED_DICTIONARY);
+    let mut session = fixture.session_with(|options| {
+        options.scheme = SchemeType::Wubi;
+        options.wubi.mixed_pinyin = false;
+        options.wubi.z_wildcard = false;
+        options.next_word_prediction = true;
+    });
+    pick(&mut session, false, "aa", "式");
+    type_text(&mut session, "zda");
+    assert!(session.input.engine.wubi_pinyin_lookup_active());
+    assert_eq!(
+        select_word(&mut session, "大").commit.as_deref(),
+        Some("大")
+    );
+    pick(&mut session, false, "aa", "式");
+    assert!(!session.snapshot().prediction);
+    let store =
+        crate::user_dictionary::ngram_store::PersonalNgramStore::for_journal(&fixture.journal());
+    assert!(store.next_words("式", 8).is_empty());
+    assert!(store.next_words("大", 8).is_empty());
+}
+
+#[test]
+fn a_mixed_pinyin_pick_closes_and_counts_the_open_wubi_phrase() {
+    let fixture = Fixture::new(MIXED_DICTIONARY);
+    let mut session = fixture.session_with(|options| {
+        options.scheme = SchemeType::Wubi;
+        options.wubi.mixed_pinyin = true;
+        options.next_word_prediction = true;
+    });
+    pick(&mut session, false, "aa", "式");
+    pick(&mut session, false, "ii", "小");
+    assert_eq!(session.input.chain.last_pick.as_ref().unwrap().word, "式小");
+    pick(&mut session, false, "da", "大");
+    assert!(session.input.chain.last_pick.is_none());
+    assert_eq!(
+        count(
+            &fixture.journal(),
+            "SELECT count FROM pick_transitions WHERE previous_key='wubi-run' AND key='式小'"
+        ),
+        1
+    );
+}
+
 const DICTIONARY: &str = "CREATE TABLE wubi86(key TEXT,value TEXT,weight INTEGER);\
 INSERT INTO wubi86 VALUES('aa','式',100),('dd','大',100);";
 

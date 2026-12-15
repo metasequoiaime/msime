@@ -870,17 +870,25 @@ impl InputSession {
             self.chain.reset();
             return None;
         };
-        // 五笔原生词库词也记相邻词，整句模型的适用范围由原来的门控决定。
+        // 五笔与混输的全拼词条共享相邻词序，整句模型仍由原来的门控决定。
+        let native_wubi = Self::is_wubi_native_candidate(selected);
         let learns_wubi_sequence = self.non_pinyin_prediction_learning
             && self.is_wubi()
-            && Self::is_wubi_native_candidate(selected)
             && selected.source.is_dictionary()
             && is_all_han(&selected.word)
-            && self.personal_prediction_applies();
+            && self.personal_prediction_applies()
+            && (native_wubi
+                || (self.engine.wubi_input_options().mixed_pinyin
+                    && selected.scheme == SchemeType::Quanpin
+                    && !selected.canonical_pinyin.is_empty()));
         if !(self.personal_context_applies() || learns_wubi_sequence) || learned_sentence_word {
             self.close_open_wubi_run();
             self.chain.reset();
             return None;
+        }
+        if learns_wubi_sequence && !native_wubi {
+            // 拼音选词让五笔造词段收尾，但上屏的词还能和上一词相接。
+            self.close_open_wubi_run();
         }
         let dictionary = selected.source.is_dictionary();
         // 借用现有词文本：词库行直接借用词面，整句只收集各段的借用。
