@@ -5868,9 +5868,10 @@ fn cantonese_zhuyin_and_vietnamese_touch_schemes_are_appended_and_opt_in() {
             TouchKeyboardScheme::Jiajia,
             TouchKeyboardScheme::Ziguang,
             TouchKeyboardScheme::Guobiao,
+            TouchKeyboardScheme::CantoneseNineKey,
         ]
     );
-    assert_eq!(TouchKeyboardScheme::ALL.len(), 26);
+    assert_eq!(TouchKeyboardScheme::ALL.len(), 27);
     // 全拼 14 键和九键双拼也不在以前的默认列表里，没存列表的旧文档不会凭空多出它们。
     for scheme in [
         TouchKeyboardScheme::FourteenKey,
@@ -5880,6 +5881,7 @@ fn cantonese_zhuyin_and_vietnamese_touch_schemes_are_appended_and_opt_in() {
     }
     for (scheme, id) in [
         (TouchKeyboardScheme::Cantonese, "cantonese"),
+        (TouchKeyboardScheme::CantoneseNineKey, "cantonese_nine_key"),
         (
             TouchKeyboardScheme::CantoneseShuangpin,
             "cantonese_shuangpin",

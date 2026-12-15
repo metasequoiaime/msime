@@ -43,7 +43,10 @@ final class LanguageCycleGeometryDeviceChecks {
 
     LanguageCycleGeometryDeviceChecks(DeviceSmoke test) { this.test = test; }
 
-    void run(String mode, boolean screenshots, String side) throws Exception {
+    void run(String mode, boolean screenshots, String side, String layer) throws Exception {
+        boolean handwriting = "handwriting".equals(layer);
+        boolean borrowed = "borrowed-number".equals(layer);
+        boolean numeric = borrowed || "number".equals(layer);
         boolean[] swaps = switch (side == null ? "both" : side) {
             case "left" -> new boolean[] {true};
             case "right" -> new boolean[] {false};
@@ -99,23 +102,30 @@ final class LanguageCycleGeometryDeviceChecks {
                         .put("platform.android.split_keyboard", profile.split)
                         .put("platform.android.split_keyboard_phone_landscape", profile.phoneSplit);
                     test.publish(local, bytes(new JSONObject().put("version", 1).put("settings", settings)));
+                    String chinese = handwriting ? "handwriting" : borrowed ? "quanpin" : "nine_key";
                     JSONObject values = new JSONObject(options.getJSONObject("preferences").toString())
                         .put("scheme", "quanpin").put("last_chinese_scheme", "quanpin")
-                        .put("touch_keyboard_layout", "nine_key").put("default_ime_mode", "chinese")
+                        .put("touch_keyboard_layout", borrowed ? "twenty_six_key" : chinese)
+                        .put("default_ime_mode", "chinese")
                         .put("ime_mode_scope", "global").put("touch_keyboard_split_portrait", true)
                         .put("touch_language_key_side", "right")
                         .put("touch_nine_key_style", "tall_return").put("touch_twenty_six_symbol_first", true)
                         .put("cloud_candidates", false).put("learning", false)
                         .put("touch_keyboard_schemes", new JSONObject()
-                            .put("enabled", new JSONArray().put("nine_key").put("japanese_nine_key"))
-                            .put("selected", "nine_key"));
+                            .put("enabled", new JSONArray().put(chinese).put("japanese_nine_key"))
+                            .put("selected", chinese));
                     test.publish(preferences, bytes(new JSONObject().put("format_version", 1)
                         .put("revision", ++revision).put("preferences", values)));
                     modes.edit().clear().commit();
                     test.restartIme();
                     test.shellDiscard("am start -W -f 0x10008000 -n app.msime.android.test/.EditorActivity");
                     test.tap(test.field(PLAIN));
-                    measure(profile, swapped, screenshots);
+                    if (handwriting) test.await(test.key("重写"));
+                    if (numeric) {
+                        test.tap(test.key("123"));
+                        test.await(test.described("返回原键盘"));
+                    }
+                    measure(profile, swapped, screenshots, layer);
                 }
             }
         } finally {
@@ -135,20 +145,28 @@ final class LanguageCycleGeometryDeviceChecks {
         }
     }
 
-    private void measure(Profile profile, boolean swapped, boolean screenshots) throws Exception {
-        String name = profile.name + (swapped ? "-leftkey" : "-rightkey");
+    private void measure(Profile profile, boolean swapped, boolean screenshots, String layer) throws Exception {
+        String name = (layer == null ? "" : layer + "-") + profile.name
+            + (swapped ? "-leftkey" : "-rightkey");
         Rect anchor = null;
         List<Rect> keys = new ArrayList<>();
-        for (Step step : STEPS) {
+        Step[] steps = "handwriting".equals(layer) ? new Step[] {STEPS[0], STEPS[1],
+            new Step("あ", "切换到手写", "重写")}
+            : "borrowed-number".equals(layer) ? new Step[] {STEPS[0], STEPS[1],
+                new Step("あ", "切换到全拼 26 键", "q")} : STEPS;
+        for (Step step : steps) {
             test.stage = name + " " + step.face + " → " + step.action;
-            if (profile.split && !step.face.equals("英"))
+            boolean firstNumber = layer != null && layer.endsWith("number") && step == steps[0];
+            if (profile.split && !step.face.equals("英") && !firstNumber && !"handwriting".equals(layer))
                 test.await(node -> DeviceSmoke.equalsText("侧边数字键盘", node.getContentDescription()));
             if (profile.phoneSplit && step.face.equals("英")) verifyPhoneSplit(name);
             Rect current = new Rect();
             test.awaitStableBounds(language(step)).getBoundsInScreen(current);
             keys.add(current);
             Rect numbers = new Rect();
-            test.await(test.key("123")).getBoundsInScreen(numbers);
+            Predicate<AccessibilityNodeInfo> numberKey = firstNumber
+                ? test.described("返回原键盘") : test.key("123");
+            test.await(numberKey).getBoundsInScreen(numbers);
             if (swapped ? current.centerX() >= numbers.centerX() : current.centerX() <= numbers.centerX())
                 throw new AssertionError("语言键和数字键顺序错误 " + current + " / " + numbers);
             if (screenshots)
@@ -159,14 +177,14 @@ final class LanguageCycleGeometryDeviceChecks {
             test.shellDiscard("input tap " + anchor.centerX() + " " + anchor.centerY());
             test.await(test.key(step.landedKey));
         }
-        test.awaitStableBounds(language(STEPS[0]));
+        test.awaitStableBounds(language(steps[0]));
+        Bundle status = new Bundle();
+        status.putString("cycle", name + " " + keys);
+        test.sendStatus(2, status);
         for (Rect current : keys) for (Rect original : keys) {
             if (!current.contains(original.centerX(), original.centerY()))
                 throw new AssertionError("任意一站起按时要命中每一站 " + keys);
         }
-        Bundle status = new Bundle();
-        status.putString("cycle", name + " " + keys);
-        test.sendStatus(2, status);
     }
 
     private void verifyPhoneSplit(String name) throws Exception {

@@ -37,6 +37,12 @@ const presets: { id: string; endpoint: string; model: string; format: string }[]
     format: "multipart",
   },
   {
+    id: "gemini",
+    endpoint: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+    model: "gemini-4-hydrogen",
+    format: "chat_audio_wav",
+  },
+  {
     id: "bailian",
     endpoint: "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions",
     model: "qwen3-asr-flash",
@@ -49,6 +55,16 @@ function check(matched: boolean, message: string): void {
   console.error(`FAIL ${message}`);
   failures++;
 }
+const geminiFormat = HttpAsrConfigurationPolicy.requestFormat("gemini");
+const parts = JSON.parse(HttpAsrConfigurationPolicy.chatAudioBody("fixture", "UklGRg==", geminiFormat))
+  .messages[0].content;
+check(
+  HttpAsrConfigurationPolicy.chat(geminiFormat) &&
+    parts[0].text.includes("转写") &&
+    parts[1].input_audio.format === "wav" &&
+    parts[1].input_audio.data === "UklGRg==",
+  "Gemini 发送转写指令和纯 Base64 WAV",
+);
 for (const preset of presets) {
   const defaults = HttpAsrConfigurationPolicy.defaults(preset.id);
   check(

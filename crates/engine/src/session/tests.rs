@@ -426,6 +426,40 @@ fn next_word_prediction_is_opt_in_and_has_no_composing_text() {
     assert!(on.snapshot().candidates.iter().any(|row| row.word == "菜"));
 }
 
+#[test]
+fn next_word_prediction_once_stops_after_a_pick_and_restarts_on_normal_commit() {
+    let fixture = prediction_fixture();
+    let mut session = fixture.session_with(|options| {
+        options.next_word_prediction = true;
+        options.learning = false;
+    });
+    session.set_prediction_once(true);
+    for _ in 0..2 {
+        type_text(&mut session, "chi");
+        assert_eq!(
+            select_word(&mut session, "吃").commit.as_deref(),
+            Some("吃")
+        );
+        assert!(session.snapshot().prediction);
+        assert_eq!(
+            select_word(&mut session, "饭").commit.as_deref(),
+            Some("饭")
+        );
+        let snapshot = session.snapshot();
+        assert!(!snapshot.prediction && snapshot.candidates.is_empty());
+    }
+
+    type_text(&mut session, "chi");
+    select_word(&mut session, "吃");
+    session.set_prediction_once(false);
+    select_word(&mut session, "饭");
+    assert!(session
+        .snapshot()
+        .candidates
+        .iter()
+        .any(|row| row.word == "菜"));
+}
+
 /// 联想按上屏的词查以它开头的长词，给的是后半截：上屏 巨 不联想出 巨乳 的 乳。
 #[test]
 fn next_word_prediction_skips_offensive_words() {
@@ -11433,6 +11467,62 @@ fn cantonese_without_its_dictionary_is_unavailable() {
     session.switch_scheme(SchemeType::Cantonese).unwrap();
     assert_eq!(session.snapshot().scheme, SchemeType::Cantonese);
     assert!(session.snapshot().preedit.is_empty());
+}
+
+#[test]
+fn cantonese_nine_key_decodes_and_preserves_the_unselected_suffix() {
+    let fixture = Fixture::new(QUANPIN_FIXTURE);
+    let cantonese = cantonese_dictionary(fixture.path());
+    Connection::open(&cantonese).unwrap().execute_batch(
+        "INSERT INTO syllables VALUES ('ng'),('mei'),('me');\
+         INSERT INTO entries VALUES ('ng','唔',500),('mei','美',600),('me','咩',500),('mei hou','美好',300);",
+    ).unwrap();
+    let mut session = fixture.session_with(|options| {
+        options.scheme = SchemeType::Cantonese;
+        options.cantonese_dictionary = cantonese.clone();
+    });
+    assert!(!session.character(b'6', false).handled);
+    session.set_key_grid(Some(KeyGrid::NineKey));
+    type_text(&mut session, "64");
+    assert!(words(&session).contains(&"唔".to_owned()));
+    session.command(Command::Cancel);
+    type_text(&mut session, "63446");
+    let completion = session
+        .snapshot()
+        .candidates
+        .into_iter()
+        .find(|item| item.word == "你好")
+        .unwrap();
+    assert_eq!(completion.canonical_pinyin, "nei hou");
+    assert_eq!(completion.pinyin, "63446");
+    type_text(&mut session, "8");
+    let view = session.snapshot();
+    assert!(session.grid_composing());
+    assert_eq!(view.editing_text, "634468");
+    assert_eq!(view.nine_key_reading, "nei'hou");
+    assert!(words(&session).contains(&"美好".to_owned()));
+    assert_eq!(
+        select_word(&mut session, "你").commit.as_deref(),
+        Some("你")
+    );
+    assert_eq!(session.snapshot().editing_text, "468");
+    assert_eq!(
+        select_word(&mut session, "好").commit.as_deref(),
+        Some("好")
+    );
+    type_text(&mut session, "634'468");
+    assert_eq!(
+        select_word(&mut session, "你好").commit.as_deref(),
+        Some("你好")
+    );
+    type_text(&mut session, "neihou");
+    assert!(!session.grid_composing());
+    assert_eq!(
+        select_word(&mut session, "你好").commit.as_deref(),
+        Some("你好")
+    );
+    session.set_key_grid(None);
+    assert!(!session.character(b'6', false).handled);
 }
 
 #[test]

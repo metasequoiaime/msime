@@ -157,6 +157,8 @@ pub struct Runtime<E: InputEngine = Session> {
     pub(crate) escape_keeps_selected_word: bool,
     /// 左右方向键在光标已经停在输入串端点、编辑器动不了它时改成移动候选高亮（偏好 `navigation.left_right`）。和 `backspace_reverts_selection` 一样是宿主状态：判断在 runtime 里做，宿主只照常发光标命令。
     pub(crate) left_right_navigation: bool,
+    /// 空闲联想期间是否用空格选择高亮候选。
+    prediction_space_selects: bool,
     /// 候选窗是竖排：左右键与候选的排列方向垂直，只编辑输入串，`left_right_navigation` 不接管。由 host-api 按偏好 `candidate_layout` 设，只有桌面宿主会是竖排，触屏的候选栏总是横排。
     pub(crate) vertical_candidates: bool,
     /// 中文状态下首页最多展示几个英文候选（`mixed_input.first_page_count`，1–3）：在线座位整理时英文组在头段的留位数，第一行总能留位。
@@ -533,6 +535,11 @@ pub fn score_settled_rerank(mut request: SettledRerankRequest) -> SettledRerankS
 }
 
 impl Runtime<Session> {
+    /// 当前联想仍可选，选择后按新偏好决定是否继续续词。
+    pub fn set_prediction_once(&mut self, once: bool) {
+        self.engine.set_prediction_once(once);
+    }
+
     /// 打开或关闭云候选固定席位；宿主偏好变化时立即刷新当前组字。
     pub fn set_cloud_candidates_enabled(&mut self, enabled: bool) -> Result<(), RuntimeError> {
         if self.engine.cloud_candidates_enabled() == enabled {
@@ -967,6 +974,11 @@ impl<E: InputEngine> Runtime<E> {
         self.escape_keeps_selected_word = enabled;
     }
 
+    /// 只改变联想时空格的路由，正在组字时仍可用空格选词。
+    pub fn set_prediction_space_selects(&mut self, enabled: bool) {
+        self.prediction_space_selects = enabled;
+    }
+
     /// 左右键的候选回退（`navigation.left_right`）：只影响左右键这一次怎么解释，不动组字状态，也不重建 Engine。
     pub fn set_left_right_navigation(&mut self, enabled: bool) {
         self.left_right_navigation = enabled;
@@ -1298,6 +1310,7 @@ impl<E: InputEngine> Runtime<E> {
             backspace_reverts_selection: true,
             escape_keeps_selected_word: false,
             left_right_navigation: false,
+            prediction_space_selects: true,
             english_first_page_count: 1,
             vertical_candidates: false,
             phrase_prefix: String::new(),
@@ -1801,7 +1814,7 @@ impl<E: InputEngine> Runtime<E> {
         self.engine.pending_suffix()
     }
 
-    /// 换触屏的组码网格。九键要求全拼或注音，14 键要求全拼或五笔，十八键和九键双拼要求全拼，双拼 14 键和 18 键要求双拼；方案不符报 `InvalidNineKeyScheme`，组字中切换报 `CompositionActive`。
+    /// 换触屏的组码网格。九键要求全拼、注音或粤拼，14 键要求全拼或五笔，十八键和九键双拼要求全拼，双拼 14 键和 18 键要求双拼；方案不符报 `InvalidNineKeyScheme`，组字中切换报 `CompositionActive`。
     pub fn set_key_grid(&mut self, grid: Option<KeyGrid>) -> Result<(), RuntimeError> {
         let scheme = scheme_type(self.cached.scheme);
         let supported = match grid {
@@ -3991,28 +4004,35 @@ impl<E: InputEngine> Runtime<E> {
         {
             return Ok(self.transition(empty_result(true)));
         }
-        // 空闲联想没有可编辑的组字；导航键清掉建议后交还编辑器，不能沿用普通候选的高亮导航。
-        if self.cached.prediction
+        // Android 空格通常走选中高亮命令，也可能走字符入口。关闭选词时与导航键一样，
+        // 先让联想候选失效，再交回宿主按普通空格处理（含全角转换）。
+        let pass_space = !self.prediction_space_selects
             && matches!(
                 &action,
-                Action::NextCandidate
-                    | Action::PreviousCandidate
-                    | Action::NextPage
-                    | Action::PreviousPage
-                    | Action::FirstCandidate
-                    | Action::FirstCandidateOrHome
-                    | Action::LastCandidate
-                    | Action::Command(
-                        Command::MoveLeft
-                            | Command::MoveRight
-                            | Command::MoveHome
-                            | Command::MoveEnd
-                            | Command::ConversionLeft
-                            | Command::ConversionRight
-                    )
-                    | Action::SegmentMoveLeft
-                    | Action::SegmentMoveRight
-            )
+                Action::SelectHighlighted | Action::Character { value: b' ', .. }
+            );
+        if self.cached.prediction
+            && (pass_space
+                || matches!(
+                    &action,
+                    Action::NextCandidate
+                        | Action::PreviousCandidate
+                        | Action::NextPage
+                        | Action::PreviousPage
+                        | Action::FirstCandidate
+                        | Action::FirstCandidateOrHome
+                        | Action::LastCandidate
+                        | Action::Command(
+                            Command::MoveLeft
+                                | Command::MoveRight
+                                | Command::MoveHome
+                                | Command::MoveEnd
+                                | Command::ConversionLeft
+                                | Command::ConversionRight
+                        )
+                        | Action::SegmentMoveLeft
+                        | Action::SegmentMoveRight
+                ))
         {
             self.advance()?;
             self.engine.command(Command::Cancel)?;
