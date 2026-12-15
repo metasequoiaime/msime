@@ -105,14 +105,8 @@ int main() {
           TrayMenuCommand::OpenCloudDictionary, TrayMenuCommand::OpenVocabulary}) {
       const auto request = shell_surface_request(command);
       require(request && !request->panel.empty() && request->page.empty());
-      const bool native_by_default = command == TrayMenuCommand::OpenCloudClipboard ||
-                                     command == TrayMenuCommand::OpenCloudDictionary ||
-                                     command == TrayMenuCommand::OpenVocabulary ||
-                                     command == TrayMenuCommand::OpenHandwritingPanel ||
-                                     command == TrayMenuCommand::OpenKeyboardPanel;
-      const auto automatic_file = native_by_default ? native_panels_file : panels_file;
       require(shell_executable_names(*request, PanelHost::Shared) ==
-              std::vector<std::wstring>{automatic_file});
+              std::vector<std::wstring>{native_panels_file});
       require(shell_executable_names(*request, PanelHost::Native) ==
               std::vector<std::wstring>{native_panels_file});
       require(msime::windows::win7::panel_route(shell_surface_route(*request)));
@@ -239,23 +233,22 @@ int main() {
     require(shell_executable(
                 root, {}, *shell_surface_request(TrayMenuCommand::OpenSettings),
                 PanelHost::Shared) == root / settings_file);
-    require(shell_executable(
-                root, {}, *shell_surface_request(TrayMenuCommand::OpenEmojiPanel),
-                PanelHost::Shared) == root / panels_file);
+    const auto emoji = *shell_surface_request(TrayMenuCommand::OpenEmojiPanel);
+    const ShellSurfaceRequest clipboard{"clipboard", {}};
+    const bool legacy_names_match = std::wstring_view(native_panels_file) == panels_file;
+    require(shell_executable(root, {}, emoji, PanelHost::Shared).has_value() == legacy_names_match);
+    require(shell_executable(root, {}, clipboard, PanelHost::Shared).has_value() == legacy_names_match);
     const auto configured_shell = root / "configured-settings.exe";
     std::ofstream(configured_shell) << "fixture";
     require(shell_executable(root, configured_shell.wstring(), *settings,
                              PanelHost::Shared) == configured_shell);
-    require(shell_executable(root, configured_shell.wstring(),
-                             *shell_surface_request(TrayMenuCommand::OpenEmojiPanel),
-                             PanelHost::Shared) == root / panels_file);
+    require(shell_executable(root, configured_shell.wstring(), emoji,
+                             PanelHost::Shared).has_value() == legacy_names_match);
     const auto configured = root / "elsewhere.exe";
     require(!shell_executable(root, configured.wstring(), *settings, PanelHost::Shared));
     require(!shell_executable(root, settings_file, *settings, PanelHost::Shared));
     // 开关打开时只找原生面板宿主，不悄悄退回共享应用：它不在时 Server 把依赖它的面板行显示为不可用。设置窗口的查找与开关无关。Win7 包两种状态是同一个文件。
-    const auto emoji = *shell_surface_request(TrayMenuCommand::OpenEmojiPanel);
-    require(shell_executable(root, {}, emoji, PanelHost::Native).has_value() ==
-            (std::wstring_view(native_panels_file) == panels_file));
+    require(shell_executable(root, {}, emoji, PanelHost::Native).has_value() == legacy_names_match);
     require(shell_executable(root, {}, *cloud, PanelHost::Shared).has_value() ==
             (std::wstring_view(native_panels_file) == panels_file));
     require(shell_executable(root, {}, *cloud_dictionary, PanelHost::Shared).has_value() ==
@@ -280,11 +273,13 @@ int main() {
       require(shell_executable(root, {}, voice, PanelHost::Shared) == root / native_panels_file);
       require(shell_executable(root, {}, keyboard, PanelHost::Shared) == root / native_panels_file);
       require(shell_executable(root, {}, *cloud_dictionary, PanelHost::Shared) == root / native_panels_file);
-      require(!shell_executable(root, {}, emoji, PanelHost::Shared));
+      require(shell_executable(root, {}, emoji, PanelHost::Shared) == root / native_panels_file);
+      require(shell_executable(root, {}, clipboard, PanelHost::Shared) == root / native_panels_file);
       std::ofstream(root / panels_file) << "fixture";
     }
     require(shell_executable(root, {}, emoji, PanelHost::Native) == root / native_panels_file);
-    require(shell_executable(root, {}, emoji, PanelHost::Shared) == root / panels_file);
+    require(shell_executable(root, {}, emoji, PanelHost::Shared) == root / native_panels_file);
+    require(shell_executable(root, {}, clipboard, PanelHost::Shared) == root / native_panels_file);
     require(shell_executable(root, configured_shell.wstring(), *settings, PanelHost::Native) ==
             configured_shell);
 

@@ -1371,6 +1371,8 @@ pub mod windows_grouped_key;
 #[cfg(windows)]
 pub mod windows_handwriting;
 #[cfg(windows)]
+pub mod windows_panel_paste;
+#[cfg(windows)]
 pub mod windows_voice;
 
 #[cfg(test)]
@@ -1406,6 +1408,8 @@ pub use voice::*;
 pub use windows_grouped_key::*;
 #[cfg(windows)]
 pub use windows_handwriting::*;
+#[cfg(windows)]
+pub use windows_panel_paste::*;
 #[cfg(windows)]
 pub use windows_voice::*;
 

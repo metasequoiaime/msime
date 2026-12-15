@@ -60,9 +60,13 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
 #endif
   }
   if (route == "emoji") {
+#if defined(MSIME_PANELS_MODERN_WINDOWS) && MSIME_PANELS_MODERN_WINDOWS
+    return msime::windows::win7::EmojiWindow::run_modern(instance, show);
+#else
     msime::windows::win7::EmojiWindow window;
     if (!window.create(instance)) return 1;
     return window.run(show);
+#endif
   }
   if (route == "cloud-dictionary") {
     msime::windows::win7::CloudDictionaryWindow window;
@@ -95,7 +99,12 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
     return window.run(show);
   }
   if (route == "clipboard") {
-    msime::windows::win7::ClipboardWindow window;
+    using Window = msime::windows::win7::ClipboardWindow;
+#if defined(MSIME_PANELS_MODERN_WINDOWS) && MSIME_PANELS_MODERN_WINDOWS
+    Window window({}, {}, {}, Window::Surface::Modern);
+#else
+    Window window;
+#endif
     if (!window.create(instance)) return 1;
     return window.run(show);
   }

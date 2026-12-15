@@ -2029,7 +2029,7 @@ int wmain(int argc, wchar_t **argv) {
     // Server 启动（包括 TSF 按需拉起）不重复打扰用户。
     if (prepared_now && settings_request)
       (void)launch_shell(*settings_request);
-    // 表情和屏幕键盘先找共享应用；它不在或起不来时打开系统自带的表情面板（Win+.）和屏幕键盘（osk.exe），与 macOS 退回系统字符面板和原生屏幕键盘一致，所以这两处入口总是可用。
+    // 表情和屏幕键盘先打开原生面板宿主。宿主文件缺失或进程创建失败时，打开系统表情面板（Win+.）或屏幕键盘（osk.exe）。
     const auto open_emoji = [&] {
       const auto request = shell_surface_request(TrayMenuCommand::OpenEmojiPanel);
       return (request && launch_shell(*request)) || open_system_emoji_panel();
