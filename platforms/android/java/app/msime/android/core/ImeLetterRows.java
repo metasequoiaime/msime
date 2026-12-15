@@ -820,6 +820,7 @@ final class ImeLetterRows {
     }
 
     private LanguageCyclePosition builtCyclePosition = LanguageCyclePosition.ORIGINAL;
+    private boolean builtCycleLanguageInSidePad;
 
     LanguageCyclePosition cyclePosition() {
         return LanguageCyclePosition.of(s.localSettings.bool(AndroidLocalSettings.LANGUAGE_KEY_CYCLE),
@@ -831,7 +832,8 @@ final class ImeLetterRows {
 
     boolean languageNumberSwapStale() {
         return builtLanguageNumberSwap != s.localSettings.bool(AndroidLocalSettings.SWAP_LANGUAGE_NUMBER_KEYS)
-            || builtCyclePosition != cyclePosition();
+            || builtCyclePosition != cyclePosition()
+            || builtCycleLanguageInSidePad != s.imeFrame.splitCycleLanguageInSidePad();
     }
 
     /** 最近一次 {@link #rebuildKeyRows} 建在哪个容器上；onCreateInputView 换了新容器后旧的记录不能再拿来判断键行是否可留。 */
@@ -877,6 +879,7 @@ final class ImeLetterRows {
         builtKeyRows = s.keyRows;
         drawnTouchLayout = s.displayedTouchLayout(s.view);
         builtCyclePosition = cyclePosition();
+        builtCycleLanguageInSidePad = s.imeFrame.splitCycleLanguageInSidePad();
         builtLanguageNumberSwap = s.localSettings.bool(AndroidLocalSettings.SWAP_LANGUAGE_NUMBER_KEYS);
         builtLayerPunctuation = null;
         builtLayerToolbarEmoji = null;
