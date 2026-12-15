@@ -865,13 +865,19 @@ impl InputSession {
         learned_sentence_word: bool,
         composition_left: bool,
     ) -> Option<String> {
-        // 五笔不参与整句模型上下文，个人联想使用 `personal_prediction_applies` 单独判断。
         let Some(selected) = selected else {
             self.close_open_wubi_run();
             self.chain.reset();
             return None;
         };
-        if !self.personal_context_applies() || learned_sentence_word {
+        // 五笔原生词库词也记相邻词，整句模型的适用范围由原来的门控决定。
+        let learns_wubi_sequence = self.wubi_prediction_learning
+            && self.is_wubi()
+            && Self::is_wubi_native_candidate(selected)
+            && selected.source.is_dictionary()
+            && is_all_han(&selected.word)
+            && self.personal_prediction_applies();
+        if !(self.personal_context_applies() || learns_wubi_sequence) || learned_sentence_word {
             self.close_open_wubi_run();
             self.chain.reset();
             return None;
@@ -926,11 +932,7 @@ impl InputSession {
 
     /// 学习、个人上下文、引擎视图和全拼或双拼均适用时，才参与整句模型上下文。
     pub(super) fn personal_context_applies(&self) -> bool {
-        self.learning_enabled
-            && self.personal_context_enabled
-            && self.local_mode == LocalInputMode::None
-            && !self.dedicated_english
-            && self.scheme().reranks_with_sentence_model()
+        self.personal_prediction_applies() && self.scheme().reranks_with_sentence_model()
     }
 }
 

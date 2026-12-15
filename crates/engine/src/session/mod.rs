@@ -760,6 +760,13 @@ impl Session {
     pub fn set_prediction_allowed(&mut self, allowed: bool) {
         self.candidates_may_change();
         self.prediction.set_allowed(allowed);
+        let learn_wubi = self.prediction.enabled && allowed;
+        if self.input.wubi_prediction_learning != learn_wubi {
+            self.input.wubi_prediction_learning = learn_wubi;
+            if self.input.is_wubi() {
+                self.input.chain.reset_words();
+            }
+        }
     }
 
     /// 宿主挂了候选打分器时打开：上屏后联想的词库续写多取到 32 条，由 [`Self::order_prediction`] 按模型排过之后仍只给 8 条。关着（默认）时联想与不打分的宿主逐行相同。只影响之后的联想，不改正在显示的行。

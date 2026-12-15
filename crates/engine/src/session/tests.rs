@@ -13527,9 +13527,15 @@ fn url_scheme_colon_in_quanpin_and_shuangpin() {
             type_text(&mut session, prefix);
             assert!(session.punctuation(key).handled);
             assert_eq!(session.snapshot().local_mode, LocalInputMode::Url);
-            assert_eq!(session.snapshot().preedit, format!("{prefix}{}", key as char));
+            assert_eq!(
+                session.snapshot().preedit,
+                format!("{prefix}{}", key as char)
+            );
             type_url(&mut session, "example.com");
-            assert_eq!(session.snapshot().preedit, format!("{prefix}{}example.com", key as char));
+            assert_eq!(
+                session.snapshot().preedit,
+                format!("{prefix}{}example.com", key as char)
+            );
             session.command(Command::Cancel);
         }
 

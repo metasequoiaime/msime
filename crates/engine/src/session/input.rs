@@ -93,6 +93,8 @@ pub(super) struct InputSession {
     /// 回车上屏英文拼写时是否学进英文词库（`SessionOptions::learn_english_on_enter`）。
     pub learn_english_on_enter: bool,
     pub personal_context_enabled: bool,
+    /// 五笔词序记录跟随已开启的联想和宿主隐私状态。
+    pub(super) wubi_prediction_learning: bool,
     pub punctuation: PunctuationPolicy,
     pub frequency: FrequencyAdjustmentOptions,
     pub local_mode_options: LocalModeOptions,
@@ -229,6 +231,7 @@ impl InputSession {
             learning_enabled: true,
             learn_english_on_enter: options.learn_english_on_enter,
             personal_context_enabled: true,
+            wubi_prediction_learning: options.next_word_prediction,
             punctuation: PunctuationPolicy::default(),
             frequency: FrequencyAdjustmentOptions::default(),
             local_mode_options: LocalModeOptions::default(),
@@ -501,12 +504,7 @@ impl InputSession {
             return KeyResult::unhandled();
         }
         // A long pause before a new composition usually means the user moved to another field or application, which a host that never calls reset_context() does not report.
-        if !self.has_composition()
-            && self.chain.previous.is_some()
-            && self.chain.paused(self.steady_now())
-        {
-            self.chain.reset();
-        }
+        self.reset_paused_commit_context();
 
         let key = if value == b'\'' {
             SchemeKey::Apostrophe
@@ -553,12 +551,7 @@ impl InputSession {
         {
             return KeyResult::unhandled();
         }
-        if !self.has_composition()
-            && self.chain.previous.is_some()
-            && self.chain.paused(self.steady_now())
-        {
-            self.chain.reset();
-        }
+        self.reset_paused_commit_context();
         if !self.engine.handle_wubi_grid_key(representative) {
             return KeyResult::unhandled();
         }
@@ -566,6 +559,21 @@ impl InputSession {
         self.update_mixed_candidates();
         self.invalidate_online_requests();
         KeyResult::handled()
+    }
+
+    fn reset_paused_commit_context(&mut self) {
+        if self.has_composition()
+            || self.chain.previous.is_none()
+            || !self.chain.paused(self.steady_now())
+        {
+            return;
+        }
+        if self.is_wubi() {
+            // 相邻词上下文的停顿窗较短，五笔造词仍由自己的累积窗收尾。
+            self.chain.reset_words();
+        } else {
+            self.chain.reset();
+        }
     }
 
     /// 当前组字是五笔 14 键打的组码。
