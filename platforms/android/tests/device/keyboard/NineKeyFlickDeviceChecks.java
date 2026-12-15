@@ -108,6 +108,7 @@ final class NineKeyFlickDeviceChecks {
                 : new JSONObject(new String(originalLocal, StandardCharsets.UTF_8));
             document.getJSONObject("settings").put("platform.android.nine_key_flick_letters", false);
             t.publish(local, document.toString().getBytes(StandardCharsets.UTF_8));
+            t.putSharedPreference("touch_nine_key_flick_threshold", 24);
             t.restartIme();
             editor();
             expected = "";
