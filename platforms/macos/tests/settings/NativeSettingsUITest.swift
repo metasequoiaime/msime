@@ -71,6 +71,7 @@ private final class FakeDocument: @unchecked Sendable {
           ["key": "quanpin_helpcode.component_filter_backtick", "offered": backtickOffered, "enabled": backtickOffered],
           ["key": "keybindings.shift_tap_uppercase_english", "offered": true,
            "enabled": (preferences["keybindings"] as? [String: Any])?["switch_language_shift"] as? Bool ?? true],
+          ["key": "keybindings.shift_tap_select_candidates", "offered": true, "enabled": true],
           ["key": "keybindings.symbol_panel_left_option_hold", "offered": true, "enabled": true],
           ["key": "preserve_english_punctuation", "offered": offered, "enabled": offered],
           ["key": "update_auto_download", "offered": offered, "enabled": offered],
@@ -129,6 +130,7 @@ private final class FakeDocument: @unchecked Sendable {
     try await testRejectedWriteShowsStoredValue()
     try await testExternalChangesAndQueuedWrites()
     try await testShiftTapUppercaseEnglish()
+    try await testShiftTapSelectCandidates()
     try await testLeftOptionHold()
     try await testComponentFilterBacktick()
     try await testUpdateAutoDownload()
@@ -273,6 +275,23 @@ private final class FakeDocument: @unchecked Sendable {
     check(settings.controls?.control(key)?.enabled == true, "turning Shift switching back on enables the row again")
   }
 
+  @MainActor static func testShiftTapSelectCandidates() async throws {
+    let document = FakeDocument()
+    document.externalPatch(["keybindings": ["switch_language_shift": false]])
+    let settings = store(document)
+    await settings.reload()
+    let key = SettingsKey.shiftTapSelectCandidates
+    check(settings.controls?.control(key)?.enabled == true, "candidate selection can be enabled with Shift switching off")
+    check(settings.value(key) == nil, "older preferences leave candidate selection off")
+    document.clearCalls()
+    let saved = await settings.write(key, true).value
+    check(saved, "turning it on was saved")
+    let patch = document.calls.first { $0.entry == .preferencesPatch }?.request["patch"] as? [String: Any]
+    check(NSDictionary(dictionary: patch ?? [:]).isEqual(to: ["keybindings": ["shift_tap_select_candidates": true]]), "the patch carries only this key")
+    check(settings.value(SettingsKey.shiftTapUppercaseEnglish) as? Bool == false, "uppercase remains off")
+    check(settings.value("keybindings.switch_language_shift") as? Bool == false, "Shift mode switching remains off")
+  }
+
   /// #11859：出厂关，文档里没有这个键时按关显示；改动只写 `keybindings` 里这一个键，别的切换键和大写英文开关保留；关掉单按 Shift 切换不影响这一行；关掉时写的是 `false` 而不是删键。
   @MainActor static func testLeftOptionHold() async throws {
     let document = FakeDocument()
@@ -280,7 +299,7 @@ private final class FakeDocument: @unchecked Sendable {
     await settings.reload()
     let key = SettingsKey.symbolPanelLeftOptionHold
     check(key == "keybindings.symbol_panel_left_option_hold", "the key matches controls.rs")
-    check(NativeSettingsPage.keys.keys == [SettingsKey.shiftTapUppercaseEnglish, key, SettingsKey.addSelectedWord,
+    check(NativeSettingsPage.keys.keys == [SettingsKey.shiftTapUppercaseEnglish, SettingsKey.shiftTapSelectCandidates, key, SettingsKey.addSelectedWord,
                                          SettingsKey.openLocalClipboard, SettingsKey.openCloudClipboard],
           "the rows belong to the keys group, Shift first, the hotkeys last")
     guard let row = settings.controls?.control(key) else { return check(false, "Rust lists the row") }
@@ -526,6 +545,7 @@ private final class FakeDocument: @unchecked Sendable {
         "controls": [
           ["key": "quanpin_helpcode.component_filter_backtick", "offered": backtick, "enabled": backtick],
           ["key": "keybindings.shift_tap_uppercase_english", "offered": keys, "enabled": false],
+          ["key": "keybindings.shift_tap_select_candidates", "offered": keys, "enabled": keys],
           ["key": "keybindings.symbol_panel_left_option_hold", "offered": keys, "enabled": false],
           ["key": "preserve_english_punctuation", "offered": punctuation, "enabled": punctuation],
           ["key": "update_auto_download", "offered": updates, "enabled": true],
