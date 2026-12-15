@@ -160,6 +160,10 @@ enum AccountAction {
     },
     Delete,
     Forget,
+    MergeUserDictionary {
+        user_id: String,
+        options: Value,
+    },
     PreferencesSchema,
     PreferencesLoad,
     PreferencesUpload {
@@ -497,6 +501,9 @@ fn run(session: &Session, action: AccountAction) -> Result<Value, Failure> {
 fn run_other(session: &Session, action: AccountAction) -> Result<Value, String> {
     let code = |error: AccountError| error.code().to_owned();
     match action {
+        AccountAction::MergeUserDictionary { user_id, options } => {
+            crate::cloud_sync::manual::merge(session, &user_id, options)
+        }
         AccountAction::PreferencesApply {
             preferences_directory,
             user_id,
@@ -595,8 +602,9 @@ fn run_account(session: &Session, action: AccountAction) -> Result<Value, Accoun
         AccountAction::Logout { all } => session.logout(all).map(|()| Value::Null),
         AccountAction::Delete => session.delete_account().map(|()| Value::Null),
         AccountAction::Forget => session.forget().map(|()| Value::Null),
-        // 要写本机偏好、错误码不全是账号错误码的两项由 run_other 处理，绑定登录方式的几步和读取资料、云端设置由 run 处理，要看会话来源的 ensure_anonymous 由导出函数处理，都不会到这里。
-        AccountAction::PreferencesUpload { .. }
+        // 要写本机词库或偏好、错误码不全是账号错误码的操作由 run_other 处理，绑定登录方式的几步和读取资料、云端设置由 run 处理，要看会话来源的 ensure_anonymous 由导出函数处理，都不会到这里。
+        AccountAction::MergeUserDictionary { .. }
+        | AccountAction::PreferencesUpload { .. }
         | AccountAction::PreferencesApply { .. }
         | AccountAction::Profile
         | AccountAction::PreferencesSchema
@@ -803,9 +811,28 @@ pub unsafe extern "C" fn msime_client_account(request: *const u8, length: usize)
                         .map_err(code);
                 }
                 let session = session_with_agent(directory, legacy, agent).map_err(code)?;
+                #[cfg(windows)]
+                let clear_dictionary_sync = |owner: Option<&str>| {
+                    crate::cloud_sync::windows::clear_on_account_exit(directory, owner);
+                };
                 match request.action {
+                    #[cfg(windows)]
+                    Action::Account(AccountAction::Logout { all }) => session
+                        .logout_with_cleanup(all, clear_dictionary_sync)
+                        .map(|()| Value::Null)
+                        .map_err(code),
+                    #[cfg(windows)]
+                    Action::Account(AccountAction::Forget) => session
+                        .forget_with_cleanup(clear_dictionary_sync)
+                        .map(|()| Value::Null)
+                        .map_err(code),
                     // 注销成功以后尽力删掉本机匿名账号的语音样本（#8201 的决定 12 后续 2），结果在 voice_samples 里，不影响注销本身。
                     Action::Account(AccountAction::Delete) => {
+                        #[cfg(windows)]
+                        session
+                            .delete_account_with_cleanup(clear_dictionary_sync)
+                            .map_err(code)?;
+                        #[cfg(not(windows))]
                         run(&session, AccountAction::Delete)?;
                         Ok(crate::account_ops::account_deleted(
                             || anonymous_session_with_agent(directory, agent),
@@ -1552,6 +1579,13 @@ mod tests {
         assert_eq!(
             action(&directory, json!({ "operation": "avatar" })),
             json!({ "ok": true, "value": null })
+        );
+        assert_eq!(
+            action(
+                &directory,
+                json!({"operation": "merge_user_dictionary", "user_id": "synthetic", "options": {}})
+            ),
+            json!({ "ok": false, "error": "account_unauthorized" })
         );
         // 没有会话时取不到令牌，失败在发请求之前。
         for operation in ["profile", "remove_avatar", "delete"] {

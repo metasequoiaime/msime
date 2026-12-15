@@ -1,3 +1,4 @@
+import { useSettingsText } from "./settings-language";
 import { ActionButton } from "./action-button";
 import type { ProviderPreset } from "../core/provider-preset";
 
@@ -17,13 +18,14 @@ export function ProviderPresetSection({
   openExternalUrl,
   className = "section provider-preset-section",
 }: ProviderPresetSectionProps) {
+  const text = useSettingsText();
   const documentation = preset?.documentation;
   if (!documentation || !openExternalUrl) return null;
   return (
     <div className={className}>
       <ActionButton
         action={() => openExternalUrl(documentation)}
-        label={`${label}接入说明与 API Key`}
+        label={text(`${label}接入说明与 API Key`, `${label} setup and API key`)}
       />
     </div>
   );

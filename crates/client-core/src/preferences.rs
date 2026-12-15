@@ -161,6 +161,45 @@ impl CandidateTranslationScope {
     }
 }
 
+/// Windows 候选窗如何显示引擎纠错候选的星号与原始拼写注释。默认保留现有的完整标注，其他宿主暂时保留该偏好，待各自候选窗接线。
+#[cfg_attr(feature = "preferences-schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum CandidateCorrectionDisplay {
+    /// 候选文字后的纠错星号和括号中的原始拼写都显示。
+    #[default]
+    Full,
+    /// 只显示候选文字后的轻量星号。
+    Marker,
+    /// 不显示纠错星号和原始拼写注释。
+    Hidden,
+}
+
+impl CandidateCorrectionDisplay {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Full => "full",
+            Self::Marker => "marker",
+            Self::Hidden => "hidden",
+        }
+    }
+
+    fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
+impl<'de> Deserialize<'de> for CandidateCorrectionDisplay {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let value = String::deserialize(deserializer)?;
+        Ok(match value.as_str() {
+            "marker" => Self::Marker,
+            "hidden" => Self::Hidden,
+            _ => Self::Full,
+        })
+    }
+}
+
 impl<'de> Deserialize<'de> for CandidateTranslationScope {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         // 不认识的字符串按默认的「仅当前高亮」；不是字符串照样报错，和其他字段的类型错误一致。
@@ -2381,6 +2420,10 @@ pub struct Preferences {
     #[cfg_attr(feature = "preferences-schema", schemars(!skip_serializing_if))]
     #[serde(default, skip_serializing_if = "is_false")]
     pub cantonese_simplified_output: bool,
+    /// 粤拼候选后附上该词条的完整粤拼，默认关闭。只影响显示，不改变上屏和学习。
+    #[cfg_attr(feature = "preferences-schema", schemars(!skip_serializing_if))]
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub cantonese_reading: bool,
     /// 鸿蒙注音输出简体：注音词库是繁体，鸿蒙宿主在显示与上屏边界做繁转简。与 `traditional_chinese_output` 互不影响，注音下的简繁按钮切换的是它；默认关，即注音照旧输出繁体。其他宿主保留这个字段但不使用。
     #[serde(default, skip_serializing_if = "is_false")]
     pub zhuyin_simplified_output: bool,
@@ -2425,6 +2468,14 @@ pub struct Preferences {
     pub smart_punctuation_migrated: bool,
     #[serde(default = "enabled_by_default")]
     pub paired_punctuation: bool,
+    /// 选中文字后按引号键时，用一对引号把选中的文字包住，而不是让这一个引号顶掉选区（iOS 表达页的「引号包裹选中文字」）。行为在宿主：引擎只按一次按键写一个引号，选区要宿主自己读、自己写回去，所以其他宿主保留这个字段但不使用。默认开，等于默认值时不写进文档，没有这个键的旧版本照样能读。
+    #[cfg_attr(feature = "preferences-schema", schemars(!skip_serializing_if))]
+    #[serde(default = "enabled_by_default", skip_serializing_if = "is_true")]
+    pub quote_wrap_selection: bool,
+    /// 与 `quote_wrap_selection` 同一条路，管括号：左圆括号键出 `（）`，左方括号键出 `【】` 或 `〖〗`（`bracket_style`），以及键面上的前括号。书名号不在此列，`《》` 的嵌套层数由引擎维护。默认开，等于默认值时不写进文档。
+    #[cfg_attr(feature = "preferences-schema", schemars(!skip_serializing_if))]
+    #[serde(default = "enabled_by_default", skip_serializing_if = "is_true")]
+    pub bracket_wrap_selection: bool,
     #[serde(default)]
     pub punctuation_lock: PunctuationLock,
     /// 大写锁定打开时，中文模式下没有组字时的标点按英文标点输出，和切到英文模式时一样（`punctuation_lock` 为 `chinese` 时仍是中文标点）。只有向会话报告大写锁定状态的宿主（`HostCapabilities::caps_lock_punctuation`）会用到它。默认关，打开前的行为不变。
@@ -2554,6 +2605,12 @@ pub struct Preferences {
     /// 候选词翻译的范围，见 [`CandidateTranslationScope`]。新装和缺字段的旧文档都是「仅当前高亮」。
     #[serde(default)]
     pub candidate_translation_scope: CandidateTranslationScope,
+    /// Windows 候选窗纠错候选的标记显示方式。缺字段按完整标注读取，保证旧文档的候选外观不变。
+    #[serde(
+        default,
+        skip_serializing_if = "CandidateCorrectionDisplay::is_default"
+    )]
+    pub candidate_correction_display: CandidateCorrectionDisplay,
     /// Show bounded offline English glosses from the packaged Engine dictionary.
     #[serde(default)]
     pub candidate_english_gloss: bool,
@@ -4065,6 +4122,10 @@ pub struct NavigationPreferences {
     pub comma_period: bool,
     pub brackets: bool,
     pub tab: bool,
+    /// Windows 普通候选页用 Tab 和 Shift+Tab 移动高亮，默认关闭。
+    #[cfg_attr(feature = "preferences-schema", schemars(!skip_serializing_if))]
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub tab_moves_candidate: bool,
     pub page_up_down: bool,
     #[cfg_attr(feature = "preferences-schema", schemars(!skip_serializing_if))]
     #[serde(default, skip_serializing_if = "is_false")]
@@ -4085,6 +4146,7 @@ impl Default for NavigationPreferences {
             comma_period: true,
             brackets: false,
             tab: true,
+            tab_moves_candidate: false,
             page_up_down: true,
             mouse_wheel: false,
             arrows: true,
@@ -4104,6 +4166,9 @@ pub struct KeybindingPreferences {
     /// macOS 单按 Shift 从中文切到英文后，本次英文状态里的字母直接输出大写，再次切换或从其它入口改变中英文时恢复普通英文。默认关闭，缺字段的旧文档读成关闭；只有 macOS 宿主读它，界面随 macOS 原生设置迁移接入。
     #[serde(default)]
     pub shift_tap_uppercase_english: bool,
+    /// Windows 候选出现时，单按左 Shift 选第二项，右 Shift 选第三项。关闭时沿用单按切换。
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub shift_tap_select_candidates: bool,
     /// macOS 按住左 Option 约 400 毫秒（期间没有别的键或修饰键）打开表情与符号面板；右 Option 不受影响，短按和组合键照常交给应用，安全输入期间不生效。默认关闭，缺字段的旧文档读成关闭；只有 macOS 宿主读它，界面随 macOS 原生设置迁移接入。
     #[serde(default)]
     pub symbol_panel_left_option_hold: bool,
@@ -4165,6 +4230,10 @@ pub struct KeybindingPreferences {
     #[cfg_attr(feature = "preferences-schema", schemars(!skip_serializing_if))]
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub open_cloud_clipboard: String,
+    /// 打开 macOS 本地剪贴板历史的快捷键（#11390），缺省不绑定。
+    #[cfg_attr(feature = "preferences-schema", schemars(!skip_serializing_if))]
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub open_local_clipboard: String,
 }
 
 /// 三个切换热键的出厂值，沿用旧版 Windows v0.11.1 `engine/contracts/input_state_shortcuts.h` 的 `defaultBinding`。
@@ -4202,6 +4271,11 @@ impl KeybindingPreferences {
     pub fn cloud_clipboard_chord(&self) -> Option<crate::key_chord::KeyChord> {
         toggle_chord(&self.open_cloud_clipboard)
     }
+
+    /// 打开本地剪贴板历史的快捷键；空串或非法写法为 `None`。
+    pub fn local_clipboard_chord(&self) -> Option<crate::key_chord::KeyChord> {
+        toggle_chord(&self.open_local_clipboard)
+    }
 }
 
 /// 「不绑定」在文档里存成空串而不是缺键：缺键读回出厂值，空串才留在「不绑定」。
@@ -4238,6 +4312,9 @@ pub enum ToggleHotkeySlot {
     /// `keybindings.open_cloud_clipboard`。
     #[serde(rename = "open_cloud_clipboard")]
     CloudClipboard,
+    /// `keybindings.open_local_clipboard`。
+    #[serde(rename = "open_local_clipboard")]
+    LocalClipboard,
 }
 
 /// 一个组合键已被谁占用：另一个切换热键，或某个开关随附的快捷键 / macOS 维护键。
@@ -4250,6 +4327,7 @@ pub enum ToggleChordOwner {
     QuickPhrase,
     AddSelectedWord,
     CloudClipboard,
+    LocalClipboard,
     /// `keybindings.switch_language_shift` 打开时 macOS 同时启用 `Shift+Space`。
     SwitchLanguageShift,
     /// `keybindings.switch_language_ctrl_space` 打开时的 `Ctrl+Space`。
@@ -4285,6 +4363,7 @@ impl ToggleChordOwner {
             Self::QuickPhrase => "enter_quick_phrase",
             Self::AddSelectedWord => "add_selected_word",
             Self::CloudClipboard => "open_cloud_clipboard",
+            Self::LocalClipboard => "open_local_clipboard",
             Self::SwitchLanguageShift => "switch_language_shift",
             Self::SwitchLanguageCtrlSpace => "switch_language_ctrl_space",
             Self::SwitchLanguageCtrlAltSpace => "switch_language_ctrl_alt_space",
@@ -4316,7 +4395,7 @@ pub enum ToggleHotkeyRejection {
 
 impl KeybindingPreferences {
     /// 切换热键的槽位与当前 chord：空串或非法写法为 `None`（不绑定）。
-    fn toggle_chords(&self) -> [(ToggleHotkeySlot, Option<crate::key_chord::KeyChord>); 7] {
+    fn toggle_chords(&self) -> [(ToggleHotkeySlot, Option<crate::key_chord::KeyChord>); 8] {
         [
             (
                 ToggleHotkeySlot::EnglishCandidates,
@@ -4336,6 +4415,10 @@ impl KeybindingPreferences {
             (
                 ToggleHotkeySlot::CloudClipboard,
                 self.cloud_clipboard_chord(),
+            ),
+            (
+                ToggleHotkeySlot::LocalClipboard,
+                self.local_clipboard_chord(),
             ),
         ]
     }
@@ -4488,6 +4571,7 @@ impl KeybindingPreferences {
             ToggleHotkeySlot::QuickPhrase
                 | ToggleHotkeySlot::AddSelectedWord
                 | ToggleHotkeySlot::CloudClipboard
+                | ToggleHotkeySlot::LocalClipboard
         ) && !(chord.modifiers.ctrl || chord.modifiers.alt || chord.modifiers.meta)
         {
             return Err(ToggleHotkeyRejection::Invalid(
@@ -4508,6 +4592,7 @@ impl KeybindingPreferences {
                         ToggleHotkeySlot::QuickPhrase => ToggleChordOwner::QuickPhrase,
                         ToggleHotkeySlot::AddSelectedWord => ToggleChordOwner::AddSelectedWord,
                         ToggleHotkeySlot::CloudClipboard => ToggleChordOwner::CloudClipboard,
+                        ToggleHotkeySlot::LocalClipboard => ToggleChordOwner::LocalClipboard,
                     },
                     chord,
                 });
@@ -4531,6 +4616,7 @@ impl KeybindingPreferences {
             &mut self.enter_quick_phrase,
             &mut self.add_selected_word,
             &mut self.open_cloud_clipboard,
+            &mut self.open_local_clipboard,
         ] {
             if let Ok(chord) = text.trim().parse::<crate::key_chord::KeyChord>() {
                 *text = chord.to_string();
@@ -4545,6 +4631,7 @@ impl Default for KeybindingPreferences {
             switch_language_shift: true,
             switch_language_shift_requires_editable: false,
             shift_tap_uppercase_english: false,
+            shift_tap_select_candidates: false,
             symbol_panel_left_option_hold: false,
             switch_language_ctrl: false,
             switch_language_ctrl_space: true,
@@ -4561,6 +4648,7 @@ impl Default for KeybindingPreferences {
             enter_quick_phrase: String::new(),
             add_selected_word: String::new(),
             open_cloud_clipboard: String::new(),
+            open_local_clipboard: String::new(),
         }
     }
 }
@@ -5111,6 +5199,7 @@ impl Default for Preferences {
             traditional_chinese_output: false,
             traditional_chinese_variant: TraditionalVariant::default(),
             cantonese_simplified_output: false,
+            cantonese_reading: false,
             zhuyin_simplified_output: false,
             chinese_english_spacing: false,
             cross_commit_spacing: false,
@@ -5123,6 +5212,8 @@ impl Default for Preferences {
             smart_punctuation_direct_letter: smart_punctuation_default(),
             smart_punctuation_migrated: true,
             paired_punctuation: true,
+            quote_wrap_selection: true,
+            bracket_wrap_selection: true,
             punctuation_lock: PunctuationLock::Follow,
             caps_lock_ascii_punctuation: false,
             quote_style: QuoteStyle::Curly,
@@ -5155,6 +5246,7 @@ impl Default for Preferences {
             network: crate::network::NetworkPreferences::default(),
             candidate_translations: false,
             candidate_translation_scope: CandidateTranslationScope::Highlighted,
+            candidate_correction_display: CandidateCorrectionDisplay::default(),
             candidate_english_gloss: false,
             candidate_pronunciation: false,
             // 候选释义与角标的显示默认值对齐 Windows v0.11.1 的出厂配置。
@@ -6223,7 +6315,7 @@ impl Preferences {
         if self.word_character.enabled && paging {
             return Err(PreferencesError::ConflictingKeyBindings);
         }
-        // 切换热键两两不同，且不占已被其他开关认走的组合键。保留表随各开关开合：开关关掉时组合键已经还给应用，绑给它不冲突。占用表的完整说明见 `KeybindingPreferences::occupied_toggle_chords`，设置页的录键试写走同一个表。录键另外拒绝的 `recording_reserved_chords` 只约束这一版才有的 `add_selected_word` 和 `open_cloud_clipboard`：它们没有旧文档，Linux 上又只能手改文件，读文档就是它们唯一的关口；已发布的字段不加，免得存过这类绑定的旧文档整份读不出来。
+        // 文档读入时对新增的造词和剪贴板入口应用录键保留表。其他已发布的切换字段继续接受历史上可保存的组合键。
         let keybindings = &self.keybindings;
         keybindings
             .check_stored_toggle_hotkey(
@@ -6237,30 +6329,29 @@ impl Preferences {
                     PreferencesError::ConflictingToggleHotkeys
                 }
             })?;
-        keybindings
-            .check_toggle_hotkey(
+        for (slot, chord) in [
+            (
                 ToggleHotkeySlot::AddSelectedWord,
                 &keybindings.add_selected_word,
-                self.voice_input.hotkey_ctrl_f9,
-            )
-            .map_err(|rejection| match rejection {
-                ToggleHotkeyRejection::Invalid(_) => PreferencesError::InvalidToggleHotkey,
-                ToggleHotkeyRejection::Conflict { .. } => {
-                    PreferencesError::ConflictingToggleHotkeys
-                }
-            })?;
-        keybindings
-            .check_toggle_hotkey(
+            ),
+            (
                 ToggleHotkeySlot::CloudClipboard,
                 &keybindings.open_cloud_clipboard,
-                self.voice_input.hotkey_ctrl_f9,
-            )
-            .map_err(|rejection| match rejection {
-                ToggleHotkeyRejection::Invalid(_) => PreferencesError::InvalidToggleHotkey,
-                ToggleHotkeyRejection::Conflict { .. } => {
-                    PreferencesError::ConflictingToggleHotkeys
-                }
-            })?;
+            ),
+            (
+                ToggleHotkeySlot::LocalClipboard,
+                &keybindings.open_local_clipboard,
+            ),
+        ] {
+            keybindings
+                .check_toggle_hotkey(slot, chord, self.voice_input.hotkey_ctrl_f9)
+                .map_err(|rejection| match rejection {
+                    ToggleHotkeyRejection::Invalid(_) => PreferencesError::InvalidToggleHotkey,
+                    ToggleHotkeyRejection::Conflict { .. } => {
+                        PreferencesError::ConflictingToggleHotkeys
+                    }
+                })?;
+        }
         let occupied: Vec<crate::key_chord::KeyChord> = keybindings
             .occupied_toggle_chords(self.voice_input.hotkey_ctrl_f9)
             .into_iter()
@@ -6275,6 +6366,7 @@ impl Preferences {
             &keybindings.enter_quick_phrase,
             &keybindings.add_selected_word,
             &keybindings.open_cloud_clipboard,
+            &keybindings.open_local_clipboard,
         ] {
             if text.trim().is_empty() {
                 continue;

@@ -1,6 +1,7 @@
 #import <Foundation/Foundation.h>
 
 #include "../../src/settings/RuntimeOptionsRefresh.h"
+#include "../../src/backend/account/LearningSyncRuntimeOptions.h"
 
 #include <stdexcept>
 
@@ -42,6 +43,33 @@ NSDictionary *StaleLayout(NSString *root)
         @"online_provider_socket" : @"/synthetic/provider.sock",
     };
 }
+
+void CheckLearningSyncOptions(NSString *root, NSString *path, NSString *linkedPath)
+{
+    NSMutableDictionary *published = [StaleLayout(root) mutableCopy];
+    NSString *state = published[@"preferences_directory"];
+    NSFileManager *files = NSFileManager.defaultManager;
+    Require([files createDirectoryAtPath:state withIntermediateDirectories:YES attributes:nil error:nil],
+            "无法准备合成偏好目录。");
+    NSDictionary *initial = [MSIMEClientSession loadPreferencesInDirectory:state error:nil];
+    Require(initial != nil, "无法加载初始偏好。");
+    NSMutableDictionary *preferences = [initial[@"preferences"] mutableCopy];
+    preferences[@"learning"] = @NO;
+    NSMutableDictionary *snapshot = [initial mutableCopy];
+    snapshot[@"preferences"] = preferences;
+    Require([MSIMEClientSession savePreferencesInDirectory:state expectedRevision:[initial[@"revision"] unsignedLongLongValue]
+        snapshot:snapshot error:nil] != nil, "无法关闭合成学习偏好。");
+
+    published[@"preferences"] = @{@"learning": @YES};
+    published[@"dictionaries"] = [state stringByAppendingPathComponent:@"user/dictionaries/current-generation"];
+    Write(path, published);
+    NSData *options = MSIMELearningSyncRuntimeOptions(path);
+    Require(options != nil, "没有活动输入会话时应能读取已发布配置。");
+    NSDictionary *document = [NSJSONSerialization JSONObjectWithData:options options:0 error:nil];
+    Require([document[@"dictionaries"] isEqual:published[@"dictionaries"]], "应使用本轮读取的词库代次。");
+    Require([document[@"preferences"][@"learning"] isEqual:@NO], "已关闭的本机学习不能读成配置里的旧值。");
+    Require(MSIMELearningSyncRuntimeOptions(linkedPath) == nil, "学习同步拒绝符号链接的配置文件。");
+}
 } // namespace
 
 int main()
@@ -73,6 +101,8 @@ int main()
                 "A symlinked options file was not left alone.");
         Require([[NSData dataWithContentsOfFile:stale] isEqualToData:staleBytes],
                 "Refreshing through a symlink modified its target.");
+
+        CheckLearningSyncOptions(root, stale, link);
         NSDictionary *linkAttributes = [files attributesOfItemAtPath:link error:nil];
         Require([linkAttributes[NSFileType] isEqual:NSFileTypeSymbolicLink], "The symlink was replaced by a file.");
 

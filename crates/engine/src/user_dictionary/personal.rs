@@ -253,8 +253,13 @@ pub fn edit_personal_dictionary_with(
     let transaction = connection
         .transaction_with_behavior(TransactionBehavior::Immediate)
         .map_err(|_| failed(EDIT_NOT_BEGUN))?;
-    let applied =
-        apply_normalized_edit(&transaction, old.as_ref(), new.as_ref(), request_id, false)?;
+    let applied = apply_normalized_edit(
+        &transaction,
+        old.as_ref(),
+        new.as_ref(),
+        request_id,
+        DictionaryInsertPolicy::Replace,
+    )?;
     transaction
         .commit()
         .map_err(|_| failed(EDIT_NOT_COMMITTED))?;
@@ -275,11 +280,18 @@ pub struct PersonalDictionaryEdit<'a> {
     pub previous: Option<&'a PersonalDictionaryEntry>,
     pub replacement: Option<&'a PersonalDictionaryEntry>,
     pub request_id: &'a str,
-    /// 集合新增不能覆盖用户原有词；先核对本请求的回执，再判断既有行。
-    pub preserve_existing: bool,
+    pub insert_policy: DictionaryInsertPolicy,
 }
 
-/// 批量编辑对一项的处理结果，既有用户词归集合管理层记录保护。
+/// 只有无旧行的新增才使用此策略。先核对本请求的回执，再判断既有行。
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum DictionaryInsertPolicy {
+    Replace,
+    KeepPersonal,
+    KeepPersonalAndBundled,
+}
+
+/// 批量编辑项已写入，或按新增策略保留了既有词条。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PersonalDictionaryApplied {
     Written,
@@ -350,7 +362,13 @@ pub fn clear_quick_phrases_with(paths: &RuntimePaths, main_dictionary: bool) -> 
 
     let mut forgotten = Vec::new();
     for entry in &entries {
-        let applied = apply_normalized_edit(&transaction, Some(entry), None, "", false)?;
+        let applied = apply_normalized_edit(
+            &transaction,
+            Some(entry),
+            None,
+            "",
+            DictionaryInsertPolicy::Replace,
+        )?;
         if let Some(removed) = applied.forgotten {
             forgotten.extend(removed);
         }
@@ -406,7 +424,7 @@ fn edit_personal_dictionary_batch_with_limit(
             old.as_ref(),
             new.as_ref(),
             edit.request_id,
-            edit.preserve_existing,
+            edit.insert_policy,
         );
         // RAISE(ROLLBACK) 或存储故障可能已经撤销外层事务，不能再开启保存点并误报前面的项成功。
         if savepoint.is_autocommit() {
@@ -478,7 +496,7 @@ fn apply_normalized_edit(
     old: Option<&PersonalDictionaryEntry>,
     new: Option<&PersonalDictionaryEntry>,
     request_id: &str,
-    preserve_existing: bool,
+    insert_policy: DictionaryInsertPolicy,
 ) -> Result<AppliedEdit> {
     let payload = if request_id.is_empty() {
         String::new()
@@ -503,13 +521,16 @@ fn apply_normalized_edit(
         }
         payload
     };
-    if preserve_existing && old.is_none() {
+    if insert_policy != DictionaryInsertPolicy::Replace && old.is_none() {
         if let Some(new) = new {
             let present = transaction.query_row(
                 "SELECT 1 FROM personal_journal.user_dictionary_operations WHERE dictionary=?1 AND key=?2 AND value=?3 AND operation='upsert' AND user_inserted=1",
                 params![new.kind.journal_name(), new.key, new.value], |_| Ok(()),
             ).optional().map_err(|_| failed(DICTIONARY_NOT_READ))?;
-            if present.is_some() || bundled_entry_present(transaction, new)? {
+            if present.is_some()
+                || (insert_policy == DictionaryInsertPolicy::KeepPersonalAndBundled
+                    && bundled_entry_present(transaction, new)?)
+            {
                 if !request_id.is_empty() {
                     let receipt_payload = format!("{ALREADY_PRESENT_RECEIPT_PREFIX}{payload}");
                     save_receipt(transaction, request_id, &receipt_payload)?;
@@ -1064,7 +1085,7 @@ mod tests {
             previous: None,
             replacement: Some(&imported),
             request_id: "collections-preserved-retry",
-            preserve_existing: true,
+            insert_policy: DictionaryInsertPolicy::KeepPersonalAndBundled,
         }];
         let first = edit_personal_dictionary_batch_with(&paths, true, &batch).unwrap();
         assert_eq!(
@@ -1172,7 +1193,7 @@ mod tests {
                     previous: None,
                     replacement: Some(replacement),
                     request_id: "collections-preserved-payload",
-                    preserve_existing: true,
+                    insert_policy: DictionaryInsertPolicy::KeepPersonalAndBundled,
                 }],
             )
             .unwrap()
@@ -1208,7 +1229,7 @@ mod tests {
                 previous: None,
                 replacement: Some(&imported),
                 request_id: "collections-preserved-failure",
-                preserve_existing: true,
+                insert_policy: DictionaryInsertPolicy::KeepPersonalAndBundled,
             }],
         )
         .unwrap()

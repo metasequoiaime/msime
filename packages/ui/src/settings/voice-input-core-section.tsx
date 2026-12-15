@@ -10,6 +10,8 @@ import {
   mobileVoiceLanguageValue,
 } from "../voice/voice-language-options";
 import { VoiceProviderRow } from "./voice-provider-row";
+import { useOptionalSettingsForm } from "./settings-form-context";
+import { harmonyIsHuawei, harmonyOsName } from "./label-helpers";
 import { SelectRow } from "./select-row";
 import { SwitchRow } from "./switch-row";
 import { TextInputRow } from "./text-input-row";
@@ -59,6 +61,11 @@ export function VoiceInputServiceRows({
   onEnabledChange,
   onProviderChange,
 }: VoiceInputServiceRowsProps) {
+  // 系统识别器（鸿蒙上即 CoreSpeechKit）只有带 HMS 的华为设备才有；非华为的 OpenHarmony 设备（KaihongOS 等）
+  // 不画这个选项，写死的「HarmonyOS」也换成设备自报的系统名。
+  const host = useOptionalSettingsForm()?.host;
+  const osName = harmonyOsName(host);
+  const huaweiDevice = harmonyIsHuawei(host);
   const text = useSettingsText();
   return (
     <>
@@ -94,15 +101,16 @@ export function VoiceInputServiceRows({
               {text("本地模型（当前平台不可用）", "On-device model (unavailable on this platform)")}
             </option>
           )}
-          {harmony && (
+          {harmony && huaweiDevice && (
             <option value="system">
-              {text("HarmonyOS 系统识别", "HarmonyOS speech recognition")}
+              {text(`${osName} 系统识别`, `${osName} speech recognition`)}
             </option>
           )}
           {android && (
             <option value="system">{text("Android 系统识别", "Android speech recognition")}</option>
           )}
-          {!nativeVoicePlatform && provider === "system" && (
+          {/* 非华为的鸿蒙设备没有系统识别器：选中它时留一行禁用的当前值，下拉里不再出现可选的系统识别。 */}
+          {(!nativeVoicePlatform || (harmony && !huaweiDevice)) && provider === "system" && (
             <option value="system" disabled>
               {text(
                 "系统识别（当前平台不可用）",
@@ -113,7 +121,7 @@ export function VoiceInputServiceRows({
           {harmonyUnsupportedAsr && (
             <option value={provider} disabled>
               {provider}
-              {text("（当前 HarmonyOS 版本不可用）", " (unavailable on this HarmonyOS version)")}
+              {text(`（当前 ${osName} 版本不可用）`, ` (unavailable on this ${osName} version)`)}
             </option>
           )}
         </VoiceProviderRow>

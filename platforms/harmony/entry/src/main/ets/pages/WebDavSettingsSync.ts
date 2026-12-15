@@ -148,27 +148,4 @@ export class WebDavSettingsSync {
     }
     return JSON.stringify(document);
   }
-
-  static error(code: string | undefined): string {
-    switch (code) {
-      case "conflict":
-        return "设置已变化，请重新载入后再保存";
-      case "invalid_settings_sync":
-        return "请检查 WebDAV 地址、账号和应用密码";
-      case "settings_sync_not_configured":
-        return "请先保存 WebDAV 连接";
-      case "clipboard_identity_missing":
-        return "请先登记此设备";
-      case "clipboard_device_pending":
-        return "请在已批准的设备上核对并批准此设备";
-      case "settings_sync_recovery_conflict":
-        return "本机和网盘均有未完成的设置变更，请保留两份设置";
-      case "settings_sync_log_full":
-        return "网盘的设置同步日志已满";
-      case "privacy_consent_required":
-        return "同意隐私政策后才能联网同步";
-      default:
-        return "设置同步操作失败，请检查连接后重试";
-    }
-  }
 }
