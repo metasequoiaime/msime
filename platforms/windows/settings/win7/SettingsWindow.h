@@ -52,6 +52,7 @@ enum ControlId {
   fuzzy_rule_first = 940, frequency_mode = 960, frequency_trigger, frequency_step,
   helpcode_demote_first = 970,
   helpcode_first = 980,
+  quanpin_autocorrect_first = 9950, quanpin_autocorrect_help_first = 9954,
   scheme_language = 1000, scheme_chinese, scheme_description, scheme_shuangpin_profile,
   scheme_shuangpin_hint, scheme_shuangpin_preedit, scheme_wubi_profile, scheme_wubi_mixed,
   scheme_wubi_hint, scheme_wubi_wildcard, scheme_wubi_top, scheme_wubi_unique, scheme_wubi_selection, scheme_wubi_second,

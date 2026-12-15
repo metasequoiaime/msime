@@ -424,3 +424,59 @@ fn controls_reject_malformed_requests() {
         assert!(!error(call(msime_client_settings_controls, &request)).is_empty());
     }
 }
+
+#[test]
+fn quanpin_autocorrect_preview_keeps_inherited_and_explicit_values() {
+    let legacy = json!({
+        "autocorrect_neighbor": false,
+        "autocorrect_transposition": false,
+    });
+    let preview = ok(call(
+        msime_client_quanpin_autocorrect,
+        &json!({"quanpin": legacy}),
+    ));
+    assert_eq!(
+        preview["effective"],
+        json!({
+            "autocorrect_neighbor": false, "autocorrect_transposition": false,
+            "autocorrect_missing": false, "autocorrect_extra": false,
+        })
+    );
+    assert_eq!(preview["patch"], json!({}));
+    let edited = ok(call(
+        msime_client_quanpin_autocorrect,
+        &json!({"quanpin": legacy, "edit": {"key": "autocorrect_neighbor", "enabled": true}}),
+    ));
+    assert_eq!(
+        edited["patch"],
+        json!({
+            "autocorrect_neighbor": true, "autocorrect_missing": false, "autocorrect_extra": false,
+        })
+    );
+
+    let mixed = json!({
+        "autocorrect_neighbor": false,
+        "autocorrect_transposition": true,
+        "autocorrect_missing": false,
+    });
+    let edited = ok(call(
+        msime_client_quanpin_autocorrect,
+        &json!({"quanpin": mixed, "edit": {"key": "autocorrect_transposition", "enabled": false}}),
+    ));
+    assert_eq!(edited["effective"]["autocorrect_missing"], false);
+    assert_eq!(edited["effective"]["autocorrect_extra"], true);
+    assert_eq!(
+        edited["patch"],
+        json!({"autocorrect_transposition": false, "autocorrect_extra": true})
+    );
+    let edited = ok(call(
+        msime_client_quanpin_autocorrect,
+        &json!({"quanpin": mixed, "edit": {"key": "autocorrect_missing", "enabled": true}}),
+    ));
+    assert_eq!(edited["patch"], json!({"autocorrect_missing": true}));
+    assert!(!error(call(
+        msime_client_quanpin_autocorrect,
+        &json!({"quanpin": mixed, "edit": {"key": "autocorrect_unknown", "enabled": true}}),
+    ))
+    .is_empty());
+}

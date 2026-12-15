@@ -72,28 +72,8 @@ fn quanpin_autocorrect_patch(
         .filter(|object| object.len() == 1)
         .ok_or(PreferencesError::InvalidPatch)?;
     let (key, value) = fields.iter().next().ok_or(PreferencesError::InvalidPatch)?;
-    if !value.is_boolean() {
-        return Err(PreferencesError::InvalidPatch);
-    }
-    let mut fields = fields.clone();
-    match key.as_str() {
-        "autocorrect_neighbor" | "autocorrect_transposition" => {
-            if current.autocorrect_missing.is_none() {
-                fields.insert(
-                    "autocorrect_missing".into(),
-                    json!(current.autocorrect_missing_enabled()),
-                );
-            }
-            if current.autocorrect_extra.is_none() {
-                fields.insert(
-                    "autocorrect_extra".into(),
-                    json!(current.autocorrect_extra_enabled()),
-                );
-            }
-        }
-        "autocorrect_missing" | "autocorrect_extra" => {}
-        _ => return Err(PreferencesError::InvalidPatch),
-    }
+    let enabled = value.as_bool().ok_or(PreferencesError::InvalidPatch)?;
+    let fields = super::quanpin_autocorrect::update(current, key, enabled)?;
     Ok(json!({"quanpin": fields}))
 }
 

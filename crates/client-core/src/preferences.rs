@@ -19,6 +19,7 @@ mod clipboard_retention;
 pub mod controls;
 mod document;
 mod patch;
+pub mod quanpin_autocorrect;
 mod reporting_authority;
 #[cfg(feature = "preferences-schema")]
 pub mod schema;
