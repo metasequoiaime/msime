@@ -1068,7 +1068,7 @@ impl HostSession {
             || preferences.nine_key_shuangpin_custom_profile
                 != self.applied.nine_key_shuangpin_custom_profile;
         let scheme = SchemeType::from_u8(options.scheme);
-        // 全拼、注音支持九键，双拼还支持派生的 14 键，五笔支持 14 键；具体组合由 `Runtime::set_key_grid` 校验。
+        // 全拼、注音和粤拼支持九键，双拼还支持派生的 14 键，五笔支持 14 键；具体组合由 `Runtime::set_key_grid` 校验。
         let grid_scheme = scheme.is_some_and(|value| {
             value.nine_key() || matches!(value, SchemeType::Shuangpin | SchemeType::Wubi)
         });
@@ -4612,6 +4612,17 @@ fn layout_key_grid_for(
         }
         (TouchKeyboardLayout::NineKeyShuangpin, Some(SchemeType::Quanpin)) => {
             Some(nine_key_shuangpin_grid(preferences).0)
+        }
+        (TouchKeyboardLayout::NineKey, Some(SchemeType::Cantonese))
+            if platform == HostPlatform::Android =>
+        {
+            let schemes = &preferences.touch_keyboard_schemes;
+            let enabled = schemes.selected == Some(TouchKeyboardScheme::CantoneseNineKey)
+                || (schemes.selected.is_none()
+                    && schemes
+                        .enabled
+                        .contains(&TouchKeyboardScheme::CantoneseNineKey));
+            enabled.then_some(KeyGrid::NineKey)
         }
         (TouchKeyboardLayout::NineKey, Some(SchemeType::Zhuyin)) => {
             let schemes = &preferences.touch_keyboard_schemes;

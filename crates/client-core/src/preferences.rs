@@ -1237,11 +1237,13 @@ pub enum TouchKeyboardScheme {
     Jiajia,
     Ziguang,
     Guobiao,
+    /// Android 粤拼九键，与 26 键共用粤拼词库。
+    CantoneseNineKey,
 }
 
 impl TouchKeyboardScheme {
     /// Every touch scheme in picker order. Schemes are appended, never reordered.
-    pub const ALL: [Self; 26] = [
+    pub const ALL: [Self; 27] = [
         Self::Quanpin,
         Self::NineKey,
         Self::Xiaohe,
@@ -1268,6 +1270,7 @@ impl TouchKeyboardScheme {
         Self::Jiajia,
         Self::Ziguang,
         Self::Guobiao,
+        Self::CantoneseNineKey,
     ];
 
     /// 新装时键盘显示的方案：只有中文方案（拼音、双拼、五笔和手写）。日文（9 键和 26 键）、韩文、粤拼、注音（大千和 9 键）、越南文、藏文和笔画都由用户自己在「添加语言」里打开：日文词典和语言词库在 Android 上按需下载，默认不启用它们，新装用户就不会看到一个还没有词典的键盘。全拼 14 键也不默认启用：它是全拼的另一种键面，由用户在全拼的布局选择或「添加语言」里打开。

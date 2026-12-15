@@ -316,9 +316,9 @@ impl Edition {
                 InputScheme::Japanese
             }
             TouchKeyboardScheme::Korean => InputScheme::Korean,
-            TouchKeyboardScheme::Cantonese | TouchKeyboardScheme::CantoneseShuangpin => {
-                InputScheme::Cantonese
-            }
+            TouchKeyboardScheme::Cantonese
+            | TouchKeyboardScheme::CantoneseShuangpin
+            | TouchKeyboardScheme::CantoneseNineKey => InputScheme::Cantonese,
             TouchKeyboardScheme::Zhuyin | TouchKeyboardScheme::ZhuyinNineKey => InputScheme::Zhuyin,
             TouchKeyboardScheme::Vietnamese => InputScheme::Vietnamese,
             TouchKeyboardScheme::Tibetan => InputScheme::Tibetan,

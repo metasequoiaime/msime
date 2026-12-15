@@ -39,7 +39,8 @@ public enum KeyboardScheme {
     SOGOU("sogou", "shuangpin", "sogou", "twenty_six_key", "搜狗双拼", "搜", "双"),
     JIAJIA("jiajia", "shuangpin", "jiajia", "twenty_six_key", "加加双拼", "加", "双"),
     ZIGUANG("ziguang", "shuangpin", "ziguang", "twenty_six_key", "紫光双拼", "紫", "双"),
-    GUOBIAO("guobiao", "shuangpin", "guobiao", "twenty_six_key", "国标双拼", "国", "双");
+    GUOBIAO("guobiao", "shuangpin", "guobiao", "twenty_six_key", "国标双拼", "国", "双"),
+    CANTONESE_NINE_KEY("cantonese_nine_key", "cantonese", null, "nine_key", "粤拼 9 键", "粤", "9");
 
     /** Complete preference values needed for one compare-and-swap update. */
     public record PreferenceMapping(
@@ -139,7 +140,7 @@ public enum KeyboardScheme {
     }
 
     /**
-     * 偏好里没有 `touch_keyboard_schemes.enabled` 时不启用的方案：粤拼（含粤语双拼）、注音（大千和 9 键）、越南语、藏文、笔画、全拼 14 键、九键双拼、全拼 18 键和新增的五种双拼。与共享的 `TouchKeyboardScheme::LEGACY_DEFAULT_ENABLED` 有意保持一致。
+     * 偏好里没有 `touch_keyboard_schemes.enabled` 时不启用的方案：粤拼（含九键与粤语双拼）、注音（大千和 9 键）、越南语、藏文、笔画、全拼 14 键、九键双拼、全拼 18 键和新增的五种双拼。与共享的 `TouchKeyboardScheme::LEGACY_DEFAULT_ENABLED` 有意保持一致。
      *
      * <p>没有列表的文档只可能出自默认值改成只有中文之前的版本，那时日语和韩语默认启用，所以这里不含它们，升级的用户键盘不变。新装的默认值（只有中文方案，日语、韩语由用户在「添加语言」里打开）由 client-core 决定并显式写进文档（`TouchKeyboardScheme::DEFAULT_ENABLED`），这里读到的总是那份列表。
      */
@@ -147,7 +148,7 @@ public enum KeyboardScheme {
         return this == CANTONESE || this == ZHUYIN || this == ZHUYIN_NINE_KEY || this == VIETNAMESE
             || this == TIBETAN || this == STROKE || this == QUANPIN_FOURTEEN_KEY
             || this == NINE_KEY_SHUANGPIN || this == QUANPIN_EIGHTEEN_KEY || this == CANTONESE_SHUANGPIN
-            || this == SMART_ABC || this == SOGOU || this == JIAJIA || this == ZIGUANG || this == GUOBIAO;
+            || this == CANTONESE_NINE_KEY || this == SMART_ABC || this == SOGOU || this == JIAJIA || this == ZIGUANG || this == GUOBIAO;
     }
 
     /** 日文词典资源包的 id，与 client-providers `ResourcePack::Japanese` 一致。 */
@@ -202,7 +203,7 @@ public enum KeyboardScheme {
 
     /** The file this scheme reads from the HostOptions `language_dictionaries` directory, or null for a scheme that needs only the shared resources. */
     public String languageDictionary() {
-        if (this == CANTONESE || this == CANTONESE_SHUANGPIN) return "msime-cantonese.db";
+        if (this == CANTONESE || this == CANTONESE_SHUANGPIN || this == CANTONESE_NINE_KEY) return "msime-cantonese.db";
         if (this == ZHUYIN || this == ZHUYIN_NINE_KEY) return "msime-zhuyin.db";
         if (this == STROKE) return "msime-stroke.db";
         return null;
@@ -349,6 +350,7 @@ public enum KeyboardScheme {
         if ("quanpin".equals(scheme) && "eighteen_key".equals(touchLayout)) return QUANPIN_EIGHTEEN_KEY;
         if ("quanpin".equals(scheme) && "nine_key_shuangpin".equals(touchLayout)) return NINE_KEY_SHUANGPIN;
         if ("japanese".equals(scheme) && "nine_key".equals(touchLayout)) return JAPANESE_NINE_KEY;
+        if ("cantonese".equals(scheme) && "nine_key".equals(touchLayout)) return CANTONESE_NINE_KEY;
         if ("zhuyin".equals(scheme) && "nine_key".equals(touchLayout)) return ZHUYIN_NINE_KEY;
         if ("shuangpin".equals(scheme)) {
             for (KeyboardScheme candidate : values()) {

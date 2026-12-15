@@ -186,7 +186,8 @@ impl Session {
             _ => false,
         };
         if grid_digit
-            && self.input.scheme() == SchemeType::Quanpin
+            && (self.input.scheme() == SchemeType::Quanpin
+                || (self.input.is_cantonese() && self.input.dedicated_english))
             && self.input.local_mode == LocalInputMode::None
             && self.input.preedit().is_empty()
         {
@@ -266,9 +267,11 @@ impl Session {
         self.key_grid
     }
 
-    /// 字母网格正在组字：九宫格会话（九键、14 键、18 键）在组字，快照、命令和上屏都来自它；或者五笔 14 键在组字，组码不是确定的字母。两种情况下的原样上屏都不是用户逐个打出的字母。
+    /// 九宫格会话、五笔 14 键或粤拼九键正在用组码输入。原始组码可包含数字或代表多个字母。
     pub fn grid_composing(&self) -> bool {
-        self.nine_key.active() || self.input.wubi_grid_composing()
+        self.nine_key.active()
+            || self.input.wubi_grid_composing()
+            || self.input.engine.cantonese_grid_composing()
     }
 
     /// `set_key_grid` 的九键开关：开是九键，关是不用网格。
@@ -291,6 +294,7 @@ impl Session {
         self.nine_key
             .set_english_only(nine_key && self.input.dedicated_english);
         self.input.set_zhuyin_nine_key(nine_key);
+        self.input.set_cantonese_nine_key(nine_key);
     }
 
     /// 字母网格的一键：小写字母由 `KeyGrid::code_of` 归成整组，十四键和十八键的全拼与双拼另收大写 ASCII 标记精确字母（五笔十四键不收）。标记保留在组码里，不复用硬件键盘的 `character`。全拼和双拼分别使用自己的分组表，五笔在 14 键下按组展开码表（`wubi::grid`）；本地模式、专用英文或已有 26 键组字时不处理，状态不变。
@@ -1056,8 +1060,19 @@ impl Session {
             caret_position: input.caret_position(),
             helpcode_trigger,
             nine_key_spellings: input.zhuyin_spellings(),
-            // 五笔 14 键的读音行显示首选的编码（就是预编辑），宿主 14 键的读音行照常读这一项。
-            nine_key_reading: if input.wubi_grid_composing() {
+            // 五笔 14 键显示首选编码，粤拼九键显示首选读音及尚未覆盖的组码。
+            nine_key_reading: if input.engine.cantonese_grid_composing() {
+                let raw = input.preedit();
+                candidates.first().map_or_else(
+                    || raw.clone(),
+                    |candidate| {
+                        let mut reading = candidate.canonical_pinyin.replace(' ', "'");
+                        let suffix = &raw[candidate.pinyin.len().min(raw.len())..];
+                        reading.push_str(suffix);
+                        reading
+                    },
+                )
+            } else if input.wubi_grid_composing() {
                 input.preedit()
             } else {
                 String::new()
