@@ -130,6 +130,7 @@ NOT_APPLICABLE = {
     "custom_theme.keyboard.photo_shade": "触屏键盘的自定义设计；macOS 的 AppearancePreferences 仅透传 keyboard，屏幕键盘不消费此设计",
     "custom_theme.keyboard.photo_position": "触屏键盘的自定义设计；macOS 的 AppearancePreferences 仅透传 keyboard，屏幕键盘不消费此设计",
     "custom_theme.keyboard.ios_native_background": "触屏键盘的自定义设计；macOS 的 AppearancePreferences 仅透传 keyboard，屏幕键盘不消费此设计",
+    "custom_theme.keyboard.ios_layout": "原生皮肤的键距、排距和边距由 iOS 键盘读取；macOS 仅透传 keyboard",
 }
 
 

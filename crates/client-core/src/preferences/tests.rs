@@ -4722,6 +4722,7 @@ fn custom_theme_round_trips_every_part() {
         keyboard: Some(TouchKeyboardSkinDesign {
             background: 0x123456,
             ios_native_background: Some(true),
+            ios_layout: None,
             photo: Some("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=".into()),
             ..TouchKeyboardSkinDesign::default()
         }),
@@ -4834,6 +4835,7 @@ fn custom_theme_keyboard_matches_apple_fields_and_bounds() {
         photo_shade: Some(0.8),
         photo_position: Some(1.0),
         ios_native_background: None,
+        ios_layout: None,
     };
     let preferences = Preferences {
         global_theme: crate::theme::GlobalTheme::Custom,

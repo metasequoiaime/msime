@@ -25,9 +25,11 @@ pub mod schema;
 pub use reporting_authority::{ReportingAuthority, ReportingAuthorization};
 mod reporting_consent;
 mod settings_webdav;
+mod skin_layout;
 mod traditional_variant_read;
 pub use reporting_consent::UsageReportingConsent;
 pub use settings_webdav::SettingsSyncWebDavPreferences;
+pub use skin_layout::TouchKeyboardSkinLayout;
 
 /// The largest preference document accepted by the shared host boundary. This
 /// covers a validated custom skin photo while preventing a damaged local file
@@ -884,6 +886,8 @@ pub struct TouchKeyboardSkinDesign {
     /// iOS 自定义皮肤将背景交给系统键盘底板时保留这项。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ios_native_background: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ios_layout: Option<TouchKeyboardSkinLayout>,
 }
 
 impl Default for TouchKeyboardSkinDesign {
@@ -910,6 +914,7 @@ impl Default for TouchKeyboardSkinDesign {
             photo_shade: None,
             photo_position: None,
             ios_native_background: None,
+            ios_layout: None,
         }
     }
 }
@@ -957,6 +962,10 @@ impl TouchKeyboardSkinDesign {
             || !valid_optional_number(self.pattern_opacity, 0.0, 0.5)
             || !valid_optional_number(self.photo_shade, 0.0, 0.8)
             || !valid_optional_number(self.photo_position, 0.0, 1.0)
+            || self
+                .ios_layout
+                .as_ref()
+                .is_some_and(|layout| !layout.validate())
         {
             return false;
         }
@@ -1005,6 +1014,9 @@ impl TouchKeyboardSkinDesign {
             .photo_position
             .map(|value| normalized_number(value, 0.0, 1.0, 0.5));
         self.ios_native_background = self.ios_native_background.filter(|enabled| *enabled);
+        self.ios_layout = self
+            .ios_layout
+            .and_then(TouchKeyboardSkinLayout::normalized);
         if self.photo.is_some() && !self.validate() {
             self.photo = None;
         }
