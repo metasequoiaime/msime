@@ -1269,6 +1269,49 @@ test("settings sync requires confirmation and preserves a remote conflict error"
   expect(await screen.findByText("云端设置已被其他设备更新，请刷新后重新确认。")).not.toBeNull();
 });
 
+test("鸿蒙二合一设置同步切换语言时保留确认、云端快照和原请求", async () => {
+  const next = { revision: 8, settings: { "input.schema": "shuangpin" } };
+  const settingsSync = {
+    schema: vi.fn().mockResolvedValue({
+      fields: { "input.schema": { type: "string" } },
+      maximumBytes: 65536,
+      updateMode: "merge",
+      revisionRequired: true,
+    }),
+    load: vi.fn().mockResolvedValue({ revision: 7, settings: { "input.schema": "quanpin" } }),
+    upload: vi.fn().mockResolvedValue(next),
+    apply: vi.fn().mockResolvedValue(undefined),
+  };
+  const client = account({ status: vi.fn().mockResolvedValue({ user }), settingsSync });
+  const view = (language: "en" | "zh-CN") => (
+    <SettingsLanguageContext.Provider value={language}>
+      <AccountPage client={client} platform="harmony" mobile={false} />
+    </SettingsLanguageContext.Provider>
+  );
+  const { rerender } = render(view("en"));
+  await screen.findByText("Cloud revision: 7");
+  fireEvent.click(screen.getByRole("button", { name: "Upload this device’s settings" }));
+  expect(settingsSync.upload).not.toHaveBeenCalled();
+
+  rerender(view("zh-CN"));
+  const upload = within(screen.getByRole("alertdialog", { name: "确认上传本机设置" }));
+  fireEvent.click(upload.getByRole("button", { name: "确认上传" }));
+  await screen.findByText("本机设置已上传。");
+  expect(settingsSync.upload).toHaveBeenCalledExactlyOnceWith();
+
+  rerender(view("en"));
+  expect(screen.getByText("This device’s settings were uploaded.")).toBeTruthy();
+  expect(screen.getByText("Cloud revision: 8")).toBeTruthy();
+  expect(settingsSync.load).toHaveBeenCalledOnce();
+  fireEvent.click(screen.getByRole("button", { name: "Download and apply cloud settings" }));
+  const apply = within(
+    screen.getByRole("alertdialog", { name: "Confirm applying cloud settings" }),
+  );
+  fireEvent.click(apply.getByRole("button", { name: "Confirm and apply" }));
+  await screen.findByText("Cloud settings applied. Reopen the keyboard to apply all changes.");
+  expect(settingsSync.apply).toHaveBeenCalledExactlyOnceWith(user.id, next);
+});
+
 test("settings sync shows the host's own message after applying cloud settings", async () => {
   const apply = vi.fn().mockResolvedValue(undefined);
   const client = account({
