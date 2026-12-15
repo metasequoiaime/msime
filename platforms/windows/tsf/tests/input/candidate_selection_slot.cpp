@@ -16,6 +16,24 @@ void require(bool condition, const char *message) {
 } // namespace
 
 int main() {
+  using msime::windows::ShiftTapAction;
+  using msime::windows::shift_candidate_slot;
+  using msime::windows::shift_tap_action;
+  require(shift_candidate_slot(0x10, 0x2a) == 1 && shift_candidate_slot(0xa0, 0) == 1 &&
+              shift_candidate_slot(0x10, 0x36) == 2 && shift_candidate_slot(0xa1, 0) == 2,
+          "A left or right Shift tap selected the wrong position");
+  require(!shift_candidate_slot(0x10, 0) && !shift_candidate_slot(0x11, 0x36),
+          "An unknown or non-Shift key got a candidate position");
+  require(shift_tap_action(false, true, 3, 1) == ShiftTapAction::ToggleLanguage &&
+              shift_tap_action(true, false, 3, 2) == ShiftTapAction::SelectCandidate &&
+              shift_tap_action(true, true, 1, 1) == ShiftTapAction::Ignore &&
+              shift_tap_action(true, true, 2, 2) == ShiftTapAction::Ignore &&
+              shift_tap_action(true, true, 0, 2) == ShiftTapAction::ToggleLanguage &&
+              shift_tap_action(true, false, 0, 2) == ShiftTapAction::Ignore,
+          "A Shift tap did not follow the candidate page and language toggle state");
+  require(candidate_selection_slot(FanyImeProtocol::ShiftSelectSecondCandidate, 0) == 1 &&
+              candidate_selection_slot(FanyImeProtocol::ShiftSelectThirdCandidate, 0) == 2,
+          "The TIP candidate receiver did not decode the reserved selection requests");
   // 第九个槽位不存在时仍读取回复，并将明确的无动作回执算作成功。
   unsigned reads = 0, edits = 0;
   const auto dispatch = [&](int slot, bool engine_page, bool reply_expected, bool selectable, unsigned reply) {
@@ -41,6 +59,33 @@ int main() {
     require(msime::tsf::CompleteServerCandidateSelection(reply, 0, [&] { called = true; return 1; }) == 1 && called,
             "A text or unavailable reply was mistaken for an acknowledged no-op");
   }
+  // 无宿主会话路径（_HandleCandidateFinalize）收到 NavigationIgnored 时必须保留组字，
+  // 既不能落入兜底上屏原文，也不能把非空格的选词键误记为日语空格转换。
+  using msime::tsf::CandidateFinalizeNoOp;
+  using msime::tsf::ClassifyCandidateFinalizeNoOp;
+  require(ClassifyCandidateFinalizeNoOp(FanyImeReplyType::NavigationIgnored, false, false) ==
+              CandidateFinalizeNoOp::KeepComposition &&
+          ClassifyCandidateFinalizeNoOp(FanyImeReplyType::NavigationIgnored, false, true) ==
+              CandidateFinalizeNoOp::KeepComposition &&
+          ClassifyCandidateFinalizeNoOp(FanyImeReplyType::NavigationIgnored, true, false) ==
+              CandidateFinalizeNoOp::KeepComposition &&
+          ClassifyCandidateFinalizeNoOp(FanyImeReplyType::NavigationIgnored, true, true) ==
+              CandidateFinalizeNoOp::StartJapaneseConversion &&
+          ClassifyCandidateFinalizeNoOp(FanyImeReplyType::MoveSelectionNext, true, true) ==
+              CandidateFinalizeNoOp::StartJapaneseConversion &&
+          ClassifyCandidateFinalizeNoOp(FanyImeReplyType::MoveSelectionNext, false, true) ==
+              CandidateFinalizeNoOp::None &&
+          ClassifyCandidateFinalizeNoOp(FanyImeReplyType::OutofRange, false, false) ==
+              CandidateFinalizeNoOp::KeepComposition &&
+          ClassifyCandidateFinalizeNoOp(FanyImeReplyType::OutofRange, true, true) ==
+              CandidateFinalizeNoOp::KeepComposition &&
+          ClassifyCandidateFinalizeNoOp(FanyImeReplyType::Normal, false, false) ==
+              CandidateFinalizeNoOp::None &&
+          ClassifyCandidateFinalizeNoOp(FanyImeReplyType::NeedToCreateWord, true, false) ==
+              CandidateFinalizeNoOp::None &&
+          ClassifyCandidateFinalizeNoOp(FanyImeReplyType::CommitExactText, false, false) ==
+              CandidateFinalizeNoOp::None,
+          "Finalize no-op classification failed to preserve composition or misclassified Japanese space conversion");
   require(candidate_selection_slot(0xBA, ';') == std::optional<std::size_t>(1) &&
               candidate_selection_slot(0xDE, '\'') == std::optional<std::size_t>(2) &&
               candidate_selection_slot('1', '1') == std::optional<std::size_t>(0) &&

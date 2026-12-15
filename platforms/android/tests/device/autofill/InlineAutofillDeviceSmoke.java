@@ -51,6 +51,9 @@ public final class InlineAutofillDeviceSmoke extends DeviceSmoke {
                 awaitCondition(() -> SyntheticAutofillService.inlineRequests > 0);
                 stage = "inline remote view in keyboard row";
                 awaitInline();
+                for (AccessibilityWindowInfo window : automation.getWindows())
+                    if (find(window.getRoot(), described("粘贴当前剪贴板")) != null)
+                        throw new AssertionError("Unexpected password paste action on username field");
                 stage = "keyboard hide and show";
                 automation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK);
                 SystemClock.sleep(500);
@@ -65,6 +68,12 @@ public final class InlineAutofillDeviceSmoke extends DeviceSmoke {
                 tap(field("autofill-password"));
                 runOnMainSync(() -> editor.getSystemService(AutofillManager.class).requestAutofill(editor.password));
                 awaitInline();
+                AccessibilityNodeInfo paste = await(described("粘贴当前剪贴板"));
+                Rect action = new Rect(), suggestion = new Rect();
+                paste.getBoundsInScreen(action);
+                await(node -> equalsText(SyntheticAutofillService.LABEL, node.getText())).getBoundsInScreen(suggestion);
+                if (!paste.isEnabled() || !paste.isClickable() || action.isEmpty() || Rect.intersects(action, suggestion))
+                    throw new AssertionError("Password paste action missing or overlapping autofill");
             }
             stage = "system multi-field fill";
             tap(node -> equalsText(SyntheticAutofillService.LABEL, node.getText()));
