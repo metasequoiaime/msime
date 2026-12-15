@@ -98,11 +98,12 @@ int main() {
       require(launchable(target));
       require(target.page.empty() && !target.panel.empty());
     }
-    // 云剪贴板默认走原生宿主。其余面板仍可用环境变量切到原生宿主。
+    // 云剪贴板和云词库默认走原生宿主。其余面板可用环境变量切换。
     for (const auto &target : shell_links::all) {
       const auto request = request_for(target);
-      const auto automatic_file = target.panel == shell_links::cloud_clipboard.panel
-                                      ? L"msime-client-panels.exe" : L"MSIME.exe";
+      const bool native_by_default = target.panel == shell_links::cloud_clipboard.panel ||
+                                     target.panel == shell_links::cloud_dictionary.panel;
+      const auto automatic_file = native_by_default ? L"msime-client-panels.exe" : L"MSIME.exe";
       require(msime::windows::shell_executable_names(request, msime::windows::PanelHost::Shared) ==
               std::vector<std::wstring>{automatic_file});
       require(msime::windows::shell_executable_names(request, msime::windows::PanelHost::Native) ==

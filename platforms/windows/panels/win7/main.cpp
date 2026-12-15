@@ -58,7 +58,10 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
   }
   if (route == "cloud-dictionary") {
     msime::windows::win7::CloudDictionaryWindow window;
-    if (!window.create(instance)) return 1;
+    using Open = msime::windows::win7::CloudDictionaryWindow::OpenResult;
+    const auto opened = window.create(instance);
+    if (opened == Open::Reused) return 0;
+    if (opened == Open::Failed) return 1;
     return window.run(show);
   }
   if (route == "dictionary-sync") {

@@ -75,12 +75,13 @@ int main() {
     require(shell_executable_names(*cloud, PanelHost::Shared) == std::vector<std::wstring>{native_panels_file});
     require(entries(shell_environment_block(L"\0", *cloud))[0] ==
             L"MSIME_CLIENT_ROUTE=cloud-clipboard");
-    // 「云词库…」按 cloud-dictionary 路由打开共享应用的云词库面板，与 macOS 输入菜单的同名一行相同。
+    // 「云词库…」按同一条路由打开原生面板。
     const auto cloud_dictionary = shell_surface_request(TrayMenuCommand::OpenCloudDictionary);
     require(cloud_dictionary && cloud_dictionary->panel == "cloud-dictionary" &&
             cloud_dictionary->page.empty());
     require(shell_route_argument(*cloud_dictionary) == L"cloud-dictionary");
-    require(shell_executable_names(*cloud_dictionary, PanelHost::Shared) == std::vector<std::wstring>{panels_file});
+    require(shell_executable_names(*cloud_dictionary, PanelHost::Shared) ==
+            std::vector<std::wstring>{native_panels_file});
     require(entries(shell_environment_block(L"\0", *cloud_dictionary))[0] ==
             L"MSIME_CLIENT_ROUTE=cloud-dictionary");
     // 「背单词（今日待复习 N）…」按 vocabulary 路由打开共享应用的背单词面板，与 macOS 输入菜单的同一行相同。
@@ -102,8 +103,9 @@ int main() {
           TrayMenuCommand::OpenCloudDictionary, TrayMenuCommand::OpenVocabulary}) {
       const auto request = shell_surface_request(command);
       require(request && !request->panel.empty() && request->page.empty());
-      const auto automatic_file =
-          command == TrayMenuCommand::OpenCloudClipboard ? native_panels_file : panels_file;
+      const bool native_by_default = command == TrayMenuCommand::OpenCloudClipboard ||
+                                     command == TrayMenuCommand::OpenCloudDictionary;
+      const auto automatic_file = native_by_default ? native_panels_file : panels_file;
       require(shell_executable_names(*request, PanelHost::Shared) ==
               std::vector<std::wstring>{automatic_file});
       require(shell_executable_names(*request, PanelHost::Native) ==
@@ -251,8 +253,17 @@ int main() {
             (std::wstring_view(native_panels_file) == panels_file));
     require(shell_executable(root, {}, *cloud, PanelHost::Shared).has_value() ==
             (std::wstring_view(native_panels_file) == panels_file));
+    require(shell_executable(root, {}, *cloud_dictionary, PanelHost::Shared).has_value() ==
+            (std::wstring_view(native_panels_file) == panels_file));
     std::ofstream(root / native_panels_file) << "fixture";
     require(shell_executable(root, {}, *cloud, PanelHost::Shared) == root / native_panels_file);
+    require(shell_executable(root, {}, *cloud_dictionary, PanelHost::Shared) == root / native_panels_file);
+    if (std::wstring_view(native_panels_file) != panels_file) {
+      std::filesystem::remove(root / panels_file);
+      require(shell_executable(root, {}, *cloud_dictionary, PanelHost::Shared) == root / native_panels_file);
+      require(!shell_executable(root, {}, emoji, PanelHost::Shared));
+      std::ofstream(root / panels_file) << "fixture";
+    }
     require(shell_executable(root, {}, emoji, PanelHost::Native) == root / native_panels_file);
     require(shell_executable(root, {}, emoji, PanelHost::Shared) == root / panels_file);
     require(shell_executable(root, configured_shell.wstring(), *settings, PanelHost::Native) ==

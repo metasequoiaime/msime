@@ -2,7 +2,7 @@
 
 Status: implemented
 
-[云剪贴板的原生默认入口](../architecture/2026-12-14-windows-native-cloud-clipboard.md)接续本篇的逐面板迁移，云剪贴板的当前宿主选择见该篇。
+[云剪贴板](../architecture/2026-12-14-windows-native-cloud-clipboard.md)和[云词库](../architecture/2026-12-15-windows-native-cloud-dictionary.md)沿用本篇的原生宿主打包方案，分别设置默认入口。
 
 ## Problem
 

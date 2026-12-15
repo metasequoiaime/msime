@@ -1332,6 +1332,7 @@ int wmain(int argc, wchar_t **argv) {
     const auto settings_request = shell_surface_request(TrayMenuCommand::OpenSettings);
     const auto preview_request = shell_surface_request(TrayMenuCommand::OpenEmojiPanel);
     const auto cloud_clipboard_request = shell_surface_request(TrayMenuCommand::OpenCloudClipboard);
+    const auto cloud_dictionary_request = shell_surface_request(TrayMenuCommand::OpenCloudDictionary);
     const auto settings_shell = settings_request
                                     ? shell_executable(shell_directory, configured_shell,
                                                        *settings_request, panel_host)
@@ -2062,7 +2063,8 @@ int wmain(int argc, wchar_t **argv) {
     menu_capabilities.voice_input = true;
     menu_capabilities.settings = settings_shell.has_value();
     menu_capabilities.cloud_clipboard = cloud_clipboard_available;
-    menu_capabilities.cloud_dictionary = preview_shell.has_value();
+    menu_capabilities.cloud_dictionary = cloud_dictionary_request &&
+        shell_executable(shell_directory, {}, *cloud_dictionary_request, panel_host).has_value();
     menu_capabilities.vocabulary_panel = preview_shell.has_value();
     menu_capabilities.cantonese = language_dictionaries.cantonese;
     menu_capabilities.zhuyin = language_dictionaries.zhuyin;

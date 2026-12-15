@@ -62,7 +62,7 @@ shell_surface_request(TrayMenuCommand command) {
   // 云剪贴板打开时记录前台编辑器，选中条目后可以输入回去。托盘卡片保持编辑器的焦点。
   case TrayMenuCommand::OpenCloudClipboard:
     return ShellSurfaceRequest{cloud_clipboard_panel_route, {}};
-  // 「云词库…」打开共享应用的云词库面板，路由与 macOS 的 MSIMEOpenDesktopCloudDictionary 相同（client-core 的 SurfaceRoute::CloudDictionary）。
+  // 云词库按同一条路由打开 Windows 的原生面板。
   case TrayMenuCommand::OpenCloudDictionary:
     return ShellSurfaceRequest{"cloud-dictionary", {}};
   // 「背单词（今日待复习 N）…」打开共享应用的背单词面板，路由与 macOS 输入菜单的同一行相同（client-core 的 SurfaceRoute::Vocabulary）；Windows 7 的面板宿主认同一个路由。
@@ -138,7 +138,8 @@ shell_executable_names(const ShellSurfaceRequest &request, PanelHost panel_host)
 #else
   if (request.panel.empty())
     return {L"msime-client-settings.exe"};
-  if (panel_host == PanelHost::Native || request.panel == cloud_clipboard_panel_route)
+  if (panel_host == PanelHost::Native || request.panel == cloud_clipboard_panel_route ||
+      request.panel == "cloud-dictionary")
     return {L"msime-client-panels.exe"};
   return {L"MSIME.exe"};
 #endif
