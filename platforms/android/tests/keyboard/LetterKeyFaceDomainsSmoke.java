@@ -33,7 +33,7 @@ public final class LetterKeyFaceDomainsSmoke {
         check(!letters.has(KeyFaceSlot.BOTTOM), "没有双拼提示表时不应为底部提示留位置");
         check(!LetterKeyFaceDomains.letters(layout(false, marks, List.of())).has(KeyFaceSlot.TOP_RIGHT), "关着角标时不应为角标留位置");
         KeyFaceDomain custom = LetterKeyFaceDomains.letters(new KeyFaceLayout(
-            KeyboardLayout.STANDARD_TOUCH_LAYOUT, true, NineKeyCompositionActionPolicy.SEPARATE, true,
+            KeyboardLayout.STANDARD_TOUCH_LAYOUT, true, NineKeyCompositionActionPolicy.SEPARATE, false, true,
             marks, false, List.of(), List.of(), false, java.util.Map.of("x", "💡", "c", "")));
         check(custom.contains(KeyFaceSlot.TOP_RIGHT, "💡") && custom.contains(KeyFaceSlot.TOP_RIGHT, "、"),
             "自定义英文符号与中文角标共用内容域");

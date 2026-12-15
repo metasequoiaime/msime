@@ -1,8 +1,10 @@
 package app.msime.android.home;
 
+import app.msime.android.AppEdition;
 import app.msime.android.ChineseSymbolFaces;
 import app.msime.android.FourteenKeyLayout;
 import app.msime.android.GridLetterHintTable;
+import app.msime.android.InputSchemeTraits;
 import app.msime.android.KeyFace;
 import app.msime.android.KeyFaceLayout;
 import app.msime.android.KeyFaceLive;
@@ -14,6 +16,7 @@ import app.msime.android.KeyboardActionRow;
 import app.msime.android.KeyboardIconKey;
 import app.msime.android.KeyboardMiniature;
 import app.msime.android.KeyboardScheme;
+import app.msime.android.PinyinSymbolLayout;
 import app.msime.android.LetterHintTable;
 import app.msime.android.ShuangpinKeyHintPolicy;
 import app.msime.android.SuperscriptShortcutPolicy;
@@ -32,6 +35,47 @@ public final class KeyboardMiniatureFaces {
 
     private static final Set<KeyFaceSlot> NO_HINTS = Set.of();
     private static final Set<KeyFaceSlot> CORNER = Set.of(KeyFaceSlot.TOP_RIGHT);
+
+    /**
+     * 缩略图的方案解析：把选中的触屏方案换算为真实引擎方案号（供 {@link PinyinSymbolLayout#active}、14 键双拼与空闲状态使用）、双拼提示表名，以及传给 {@link ShuangpinKeyHintPolicy#hint} 的提示方案号（粤语双拼复用双拼底部提示，但不改变真实引擎方案）。
+     */
+    public record SchemeProfile(int engineScheme, String shuangpinProfile, int shuangpinHintScheme) {
+        public static SchemeProfile resolve(KeyboardScheme selected, AppEdition edition, String storedProfile) {
+            int engine = KeyboardMiniatureFaces.engineScheme(selected, edition);
+            String profile = KeyboardMiniatureFaces.shuangpinProfile(selected, storedProfile);
+            return new SchemeProfile(engine, profile, ShuangpinKeyHintPolicy.hintScheme(engine, profile));
+        }
+
+        public boolean alternatePinyinHints(boolean enabled, int touchLayout) {
+            return PinyinSymbolLayout.active(enabled, false, touchLayout, engineScheme, "none");
+        }
+    }
+
+    /** 引擎方案号（{@link InputSchemeTraits}）：设置页没有引擎视图，按选中的触屏方案在本版本里落到的引擎方案换算。 */
+    private static int engineScheme(KeyboardScheme selected, AppEdition edition) {
+        if (selected == null) return InputSchemeTraits.QUANPIN;
+        return switch (selected.engineScheme(edition)) {
+            case "shuangpin" -> InputSchemeTraits.SHUANGPIN;
+            case "wubi" -> InputSchemeTraits.WUBI;
+            case "japanese" -> InputSchemeTraits.JAPANESE;
+            case "korean" -> InputSchemeTraits.KOREAN;
+            case "cantonese" -> InputSchemeTraits.CANTONESE;
+            case "zhuyin" -> InputSchemeTraits.ZHUYIN;
+            case "vietnamese" -> InputSchemeTraits.VIETNAMESE;
+            case "tibetan" -> InputSchemeTraits.TIBETAN;
+            case "stroke" -> InputSchemeTraits.STROKE;
+            default -> InputSchemeTraits.QUANPIN;
+        };
+    }
+
+    /** 双拼提示取哪张表：双拼方案按偏好里的方案名（含自定义），粤语双拼是 {@code cantonese}，其余没有。 */
+    private static String shuangpinProfile(KeyboardScheme selected, String stored) {
+        if (selected == null) return "";
+        if (selected.preferenceId().equals(ShuangpinKeyHintPolicy.CANTONESE_SHUANGPIN_SCHEME))
+            return ShuangpinKeyHintPolicy.CANTONESE_PROFILE;
+        if (selected.shuangpinProfile() == null) return "";
+        return stored == null || stored.isEmpty() ? selected.shuangpinProfile() : stored;
+    }
 
     /**
      * 键面要的几项设置，与键盘此刻读的相同。
@@ -76,8 +120,10 @@ public final class KeyboardMiniatureFaces {
                 else if (role != KeyFaceRole.RETURN && role != KeyFaceRole.TALL_RETURN) slots = NO_HINTS;
             } else if (role == KeyFaceRole.LETTERS) {
                 String input = key.face().toLowerCase(Locale.ROOT);
-                face = KeyFace.text(key.face()).withCorner(s.corners()
-                    ? LetterHintTable.face(input, false, false, s.chinesePunctuation(), s.marks()) : "");
+                String hint = s.layout().alternatePinyinHints()
+                    ? PinyinSymbolLayout.face(input, s.chinesePunctuation(), s.marks())
+                    : LetterHintTable.face(input, false, false, s.chinesePunctuation(), s.marks());
+                face = KeyFace.text(key.face()).withCorner(s.corners() ? hint : "");
                 bottom = ShuangpinKeyHintPolicy.hint(s.shuangpinHints(), input, false, s.engineScheme(), "none",
                     s.shuangpinHintsShown());
             } else if (role == KeyFaceRole.FOURTEEN_LETTERS || role == KeyFaceRole.EIGHTEEN_LETTERS) {

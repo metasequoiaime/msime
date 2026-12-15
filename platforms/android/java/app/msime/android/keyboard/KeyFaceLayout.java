@@ -13,24 +13,24 @@ import java.util.Map;
  * @param touchLayout 显示的触屏布局（{@link KeyboardLayout} 的常量）
  * @param quanpinShift 「全拼 Shift 键切大小写」开着：26 键全拼的 ⇧ 不换成「分词」
  * @param nineKeyAction 九键组字时 1 键的动作（{@link NineKeyCompositionActionPolicy}）
+ * @param alternatePinyinHints 拼音 26 键使用备用标点布局
  * @param corners 「显示字母键角标」开着
  * @param marks 引号样式
  * @param languageCycles 「中英键轮换其他语言」开着
  * @param schemes 可选的方案（{@code visibleSchemes}）：轮换时语言键画其中其他语言的字（{@link KeyboardScheme#glyph}）
  * @param shuangpinHints 当前双拼方案每个字母键的提示（空表示没有）
- * @param englishSwipeSymbols 英文 26 键自定义角标
  * @param nineKeyShuangpin 拼音九键画的是九键双拼（底行的「符」组字时换成「分词」）
+ * @param englishSwipeSymbols 英文 26 键自定义角标
  */
-public record KeyFaceLayout(int touchLayout, boolean quanpinShift, String nineKeyAction, boolean corners,
+public record KeyFaceLayout(int touchLayout, boolean quanpinShift, String nineKeyAction, boolean alternatePinyinHints, boolean corners,
         ChineseSymbolFaces.Marks marks, boolean languageCycles, List<KeyboardScheme> schemes,
         List<String> shuangpinHints, boolean nineKeyShuangpin, Map<String, String> englishSwipeSymbols) {
     public KeyFaceLayout(int touchLayout, boolean quanpinShift, String nineKeyAction, boolean corners,
             ChineseSymbolFaces.Marks marks, boolean languageCycles, List<KeyboardScheme> schemes,
             List<String> shuangpinHints, boolean nineKeyShuangpin) {
-        this(touchLayout, quanpinShift, nineKeyAction, corners, marks, languageCycles, schemes,
+        this(touchLayout, quanpinShift, nineKeyAction, false, corners, marks, languageCycles, schemes,
             shuangpinHints, nineKeyShuangpin, Map.of());
     }
-
     public KeyFaceLayout {
         englishSwipeSymbols = MapPolicy.copyOrEmpty(englishSwipeSymbols);
         nineKeyAction = NineKeyCompositionActionPolicy.normalize(nineKeyAction);

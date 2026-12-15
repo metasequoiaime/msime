@@ -374,6 +374,7 @@ public final class MSIMEInputService extends InputMethodService {
     TouchKeyStyle.Styles touchKeyStyles = TouchKeyStyle.Styles.DEFAULT;
     /** 14/18 键三排字母键的宽度分法（#11051），来自共享偏好 `touch_fourteen_key_letter_widths`，缺省等宽。 */
     FourteenKeyLetterWidths.Mode fourteenKeyLetterWidths = FourteenKeyLetterWidths.Mode.EQUAL;
+    boolean alternatePinyinHints;
     /** 26 键底行 符 排在 123 左边，来自共享偏好 `touch_twenty_six_symbol_first`，缺省为关。 */
     boolean twentySixSymbolFirst;
     /** 九宫格数字键盘里空格的位置，来自共享偏好 `touch_number_pad_space`，缺省是 Android 原来的右列。 */
@@ -3191,6 +3192,7 @@ public final class MSIMEInputService extends InputMethodService {
         // 用户关掉「顶部数字行」时连同自动数字行一起收起（#10878）。
         automaticNumberRow.manualChanged(numberRowEnabled, nextNumberRow);
         numberRowEnabled = nextNumberRow;
+        alternatePinyinHints = preferences.optBoolean(PinyinSymbolLayout.PREFERENCE, false);
         twentySixSymbolFirst = symbolFirstFrom(preferences);
         numberPadSpace = numberPadSpaceFrom(preferences);
         englishSwipeSymbols = EnglishSwipeSymbols.read(preferences);
@@ -3811,6 +3813,7 @@ public final class MSIMEInputService extends InputMethodService {
             + touchVoiceShortcutEnabled + ":" + voiceInputEnabled + ":" + voiceLanguage + ":"
             + shuangpinKeyHintsEnabled + ":" + quanpinShiftEnabled + ":" + splitKeyboardPortrait + ":" + japaneseToggleInputEnabled
             + ":" + spellingEditorEnabled + ":" + oneHandedSidePanel.wire + ":" + fourteenKeyLetterWidths.wire()
+            + ":" + alternatePinyinHints
             + ":" + touchKeyStyles + ":" + numberRowEnabled + ":" + twentySixSymbolFirst + ":" + numberPadSpace.resolved() + ":" + languageKeyLeft
             + ":" + NineKeySidebarPolicy.format(nineKeySidebarSymbols) + ":" + NineKeySidebarPolicy.format(nineKeyDigitSidebarSymbols);
     }
@@ -4088,6 +4091,7 @@ public final class MSIMEInputService extends InputMethodService {
         // 用户关掉「顶部数字行」时连同自动数字行一起收起（#10878）。
         automaticNumberRow.manualChanged(numberRowEnabled, nextNumberRow);
         numberRowEnabled = nextNumberRow;
+        alternatePinyinHints = preferences.optBoolean(PinyinSymbolLayout.PREFERENCE, false);
         // 「符」与「123」互换和数字键盘空格位置同样进了 touchGeometryKey：底行签名带着它们，数字层右列由 render 里的 numberPadSpaceStale 重建。
         twentySixSymbolFirst = nextSymbolFirst;
         numberPadSpace = nextNumberPadSpace;

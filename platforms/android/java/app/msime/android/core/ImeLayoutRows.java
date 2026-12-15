@@ -1243,8 +1243,7 @@ final class ImeLayoutRows {
     void showLetterOptions(Button anchor, String input) {
         String lower = input.toLowerCase(java.util.Locale.ROOT);
         String upper = input.toUpperCase(java.util.Locale.ROOT);
-        String hint = LetterHintTable.face(input, s.dedicatedEnglish, s.japaneseKeyfaces(),
-            s.sendsChinesePunctuation(), s.punctuationMarks());
+        String hint = s.imeLetterRows.letterHintFace(input);
         java.util.List<String> choices = new java.util.ArrayList<>();
         choices.add(lower);
         if (!upper.equals(lower)) choices.add(upper);
@@ -1346,6 +1345,14 @@ final class ImeLayoutRows {
 
     /** 直接滑出角标与选项中的符号共用 Engine 标点路由，保留组字转换、引号和成对补全。 */
     void commitLetterHint(String input) {
+        if (s.imeLetterRows.alternatePinyinHints()) {
+            String symbol = PinyinSymbolLayout.input(input, s.sendsChinesePunctuation(), s.punctuationMarks());
+            if (PinyinSymbolLayout.literal(symbol)) {
+                dismissNineKeyHoldOptions();
+                commitNineKeyLiteral(symbol);
+            } else commitHint(symbol);
+            return;
+        }
         commitHint(LetterHintTable.hint(input, s.dedicatedEnglish, s.englishSwipeSymbols));
     }
 

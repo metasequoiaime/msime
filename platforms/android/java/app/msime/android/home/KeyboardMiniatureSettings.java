@@ -27,6 +27,7 @@ import app.msime.android.KeyboardTypographyPolicy;
 import app.msime.android.MSIMEInputService;
 import app.msime.android.NativeClient;
 import app.msime.android.NineKeyShuangpinKeypad;
+import app.msime.android.PinyinSymbolLayout;
 import app.msime.android.NumberPolicy;
 import app.msime.android.QuanpinSeparatorPolicy;
 import app.msime.android.ReadingRowSizing;
@@ -53,8 +54,9 @@ public record KeyboardMiniatureSettings(int keySpacingTenths, int rowSpacingTent
         int glossRows, int candidateScalePercent, int candidateFontSp, int preeditFontSize, String candidateFont, int toolbarPercent,
         boolean spellingOnCandidateBar, boolean chinesePunctuation, ChineseSymbolFaces.Marks marks, boolean quanpinShift,
         String nineKeyAction, boolean corners, boolean languageCycle, List<KeyboardScheme> visibleSchemes,
-        KeyboardScheme selected, int engineScheme, Map<String, String> shuangpinHints, boolean shuangpinHintsShown,
-        List<NineKeyShuangpinKeypad.Face> nineKeyShuangpinFaces, String spaceLabel, boolean spaceMic) {
+        KeyboardScheme selected, int engineScheme, int shuangpinHintScheme, Map<String, String> shuangpinHints,
+        boolean shuangpinHintsShown, List<NineKeyShuangpinKeypad.Face> nineKeyShuangpinFaces, String spaceLabel,
+        boolean spaceMic, boolean alternatePinyinHints) {
 
     /** 读设置。{@code preferences} 为 null 时按出厂设置。 */
     public static KeyboardMiniatureSettings read(Context context, JSONObject preferences) {
@@ -96,9 +98,9 @@ public record KeyboardMiniatureSettings(int keySpacingTenths, int rowSpacingTent
             touch == null || touch.isNull("selected") ? null : touch.optString("selected", null), installed, edition);
         String storedProfile = prefs.optString("shuangpin_profile", "");
         List<KeyboardScheme> visible = KeyboardScheme.pickerSchemes(installed, selected, storedProfile);
-        int engine = engineScheme(selected, edition);
-        String profile = shuangpinProfile(selected, storedProfile);
-        int hintScheme = ShuangpinKeyHintPolicy.hintScheme(engine, profile);
+        KeyboardMiniatureFaces.SchemeProfile scheme = KeyboardMiniatureFaces.SchemeProfile.resolve(selected, edition, storedProfile);
+        int engine = scheme.engineScheme();
+        String profile = scheme.shuangpinProfile();
         Map<String, String> hints = profile.isEmpty() ? Map.of()
             : ShuangpinKeyHintTables.load(profile, ShuangpinKeyHintTables.request(profile, prefs));
         boolean chinese = ChineseSymbolFaces.shouldUseChineseFaces(false, engine, "none", prefs.optBoolean("chinese_punctuation", true));
@@ -108,38 +110,12 @@ public record KeyboardMiniatureSettings(int keySpacingTenths, int rowSpacingTent
             adjustment, lift, gloss, scale, fontSp, preeditSize, font, toolbar, candidateBar, chinese, marks(prefs),
             prefs.optBoolean(QuanpinSeparatorPolicy.PREFERENCE_KEY, true),
             local.choice(AndroidLocalSettings.NINE_KEY_COMPOSITION_ACTION), local.bool(AndroidLocalSettings.LETTER_CORNER_HINTS),
-            local.bool(AndroidLocalSettings.LANGUAGE_KEY_CYCLE), visible, selected, hintScheme, hints,
+            local.bool(AndroidLocalSettings.LANGUAGE_KEY_CYCLE), visible, selected, engine, scheme.shuangpinHintScheme(), hints,
             prefs.optBoolean(ShuangpinKeyHintPolicy.PREFERENCE_KEY, false),
             selected == KeyboardScheme.NINE_KEY_SHUANGPIN ? nineKeyShuangpinFaces(prefs) : List.of(),
             SpaceKeyFace.schemeLabel(selected, KeyboardScheme.normalizedWubiProfile(prefs.optString("wubi_profile", "wubi86")),
                 false, profile),
-            local.bool(AndroidLocalSettings.SPACE_VOICE));
-    }
-
-    /** 引擎方案号（{@link InputSchemeTraits}）：设置页没有引擎视图，按选中的触屏方案在本版本里落到的引擎方案换算。 */
-    private static int engineScheme(KeyboardScheme selected, AppEdition edition) {
-        if (selected == null) return InputSchemeTraits.QUANPIN;
-        return switch (selected.engineScheme(edition)) {
-            case "shuangpin" -> InputSchemeTraits.SHUANGPIN;
-            case "wubi" -> InputSchemeTraits.WUBI;
-            case "japanese" -> InputSchemeTraits.JAPANESE;
-            case "korean" -> InputSchemeTraits.KOREAN;
-            case "cantonese" -> InputSchemeTraits.CANTONESE;
-            case "zhuyin" -> InputSchemeTraits.ZHUYIN;
-            case "vietnamese" -> InputSchemeTraits.VIETNAMESE;
-            case "tibetan" -> InputSchemeTraits.TIBETAN;
-            case "stroke" -> InputSchemeTraits.STROKE;
-            default -> InputSchemeTraits.QUANPIN;
-        };
-    }
-
-    /** 双拼提示取哪张表：双拼方案按偏好里的方案名（含自定义），粤语双拼是 {@code cantonese}，其余没有。 */
-    private static String shuangpinProfile(KeyboardScheme selected, String stored) {
-        if (selected == null) return "";
-        if (selected.preferenceId().equals(ShuangpinKeyHintPolicy.CANTONESE_SHUANGPIN_SCHEME))
-            return ShuangpinKeyHintPolicy.CANTONESE_PROFILE;
-        if (selected.shuangpinProfile() == null) return "";
-        return stored.isEmpty() ? selected.shuangpinProfile() : stored;
+            local.bool(AndroidLocalSettings.SPACE_VOICE), prefs.optBoolean(PinyinSymbolLayout.PREFERENCE, false));
     }
 
     /** 引号、括号和顿号的样式，按引擎读的同几项偏好（`crates/client-core/src/punctuation.rs`）。 */
@@ -202,11 +178,14 @@ public record KeyboardMiniatureSettings(int keySpacingTenths, int rowSpacingTent
         boolean tallReturn = kind == KeyLayoutStylesPolicy.Kind.NINE && style == TouchKeyStyle.Row.TALL_RETURN;
         KeyboardMiniatureLayout.Plan plan = KeyboardMiniatureLayout.plan(kind, tallReturn, eighteen, rows, frame.metrics());
         boolean nineKeyShuangpin = selected == KeyboardScheme.NINE_KEY_SHUANGPIN && kind == KeyLayoutStylesPolicy.Kind.NINE;
-        KeyFaceLayout layout = new KeyFaceLayout(frame.touchLayout(), quanpinShift, nineKeyAction, corners, marks, languageCycle,
-            visibleSchemes, KeyFaceLayout.shuangpinHints(shuangpinHintsShown ? shuangpinHints : null), nineKeyShuangpin);
+        KeyFaceLayout layout = new KeyFaceLayout(frame.touchLayout(), quanpinShift, nineKeyAction,
+            PinyinSymbolLayout.active(alternatePinyinHints, false, frame.touchLayout(), engineScheme, "none"),
+            corners, marks, languageCycle,
+            visibleSchemes, KeyFaceLayout.shuangpinHints(shuangpinHintsShown ? shuangpinHints : null), nineKeyShuangpin,
+            Map.of());
         KeyboardMiniatureFaces.Settings faces = new KeyboardMiniatureFaces.Settings(layout,
             KeyboardMiniatureFaces.idle(selected, engineScheme), style, corners, chinesePunctuation, marks, shuangpinHints,
-            shuangpinHintsShown, engineScheme, engineScheme == InputSchemeTraits.SHUANGPIN && kind == KeyLayoutStylesPolicy.Kind.FOURTEEN);
+            shuangpinHintsShown, shuangpinHintScheme, engineScheme == InputSchemeTraits.SHUANGPIN && kind == KeyLayoutStylesPolicy.Kind.FOURTEEN);
         // 与键盘一样按这个进程的语言列表量字、画字（键盘读的是输入法的资源配置，同一个应用）。
         KeyFaceGroups.Inputs inputs = new KeyFaceGroups.Inputs(frame.density(), frame.fontScale(), skin.monospaced(),
             KeyOutline.forSkin(skin, frame.density()), context.getResources().getConfiguration().getLocales().toLanguageTags(),

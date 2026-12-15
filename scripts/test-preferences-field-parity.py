@@ -59,6 +59,7 @@ RUST_ONLY: dict[str, set[str]] = {
         # 组字时保留 Shift 只由 Android 与 iOS 的原生键盘设置页提供，其他宿主没有触屏全拼 26 键，React 设置页不显示。
         "touch_quanpin_shift",
         # 全拼九键精确拼写只在 Android 与 iOS 的原生键盘设置页提供。
+        "touch_pinyin_alternate_hints",
         "touch_nine_key_precise",
         "touch_space_double_tap_period",  # iOS 与鸿蒙原生触屏键盘设置。
         # 18 键反向滑动选项只由 Android 原生键盘设置页提供。

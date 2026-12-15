@@ -394,8 +394,17 @@ final class ImeLetterRows {
         }
     }
 
+    boolean alternatePinyinHints() {
+        if (!s.alternatePinyinHints) return false;
+        int scheme = s.view == null ? -1 : InputViewValuePolicy.scheme(s.view, -1);
+        String mode = s.view == null ? "none" : InputViewValuePolicy.textOr(s.view, "local_mode", "none");
+        return PinyinSymbolLayout.active(true, s.dedicatedEnglish, s.displayedTouchLayout(s.view), scheme, mode);
+    }
+
     /** 26 键角标此刻的键面：中文标点状态在手势触发时读。 */
     String letterHintFace(String input) {
+        if (alternatePinyinHints())
+            return PinyinSymbolLayout.face(input, s.sendsChinesePunctuation(), s.punctuationMarks());
         return LetterHintTable.face(input, s.dedicatedEnglish, s.japaneseKeyfaces(),
             s.sendsChinesePunctuation(), s.punctuationMarks(), s.englishSwipeSymbols);
     }
