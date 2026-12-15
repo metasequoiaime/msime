@@ -94,7 +94,7 @@ extern BOOL (*MSIMEInputModeEnabledProbe)(NSString *identifier);
 /// 共享偏好中的译文字号，缺省为 12 点；设置入口由共享设置页提供。
 @property(nonatomic, readonly) NSUInteger translationFontSize;
 @property(nonatomic) BOOL showsCandidatePreedit;
-/// The candidate window's own style: `candidate_scale_percent` (50-200, 100 by default), which multiplies the candidate fonts and every length of the window; `candidate_opacity_percent` (50-100, 100 by default), which fades only the card surface, its border and a package background; `candidate_corner_radius` (0-32 points), nil to keep the theme's or the package's card radius; and `candidate_padding` (0-16 points between the card's edge and its candidates), nil to keep the theme's or the package's `pad`. A value outside its range is refused and leaves the setting as it was.
+/// 候选窗口自己的样式：`candidate_scale_percent`（50–200，缺省 100）缩放候选字体和窗口的所有长度；`candidate_opacity_percent`（50–100，缺省 100）只淡化卡片底色、边框和皮肤背景，100% 时卡片底色为不透明；`candidate_corner_radius`（0–32 点）为 nil 时跟随主题或皮肤卡片圆角；`candidate_padding`（0–16 点）为 nil 时跟随主题或皮肤的 `pad`。超出范围的值会被拒绝并保留原设置。
 @property(nonatomic) NSInteger candidateScalePercent;
 @property(nonatomic) NSInteger candidateOpacityPercent;
 @property(nonatomic, copy) NSNumber *candidateCornerRadius;

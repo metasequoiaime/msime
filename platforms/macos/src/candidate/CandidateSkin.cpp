@@ -182,7 +182,8 @@ ResolvedSkin StyledCandidateSkin(ResolvedSkin skin, const CandidateWindowStyle &
         tokens.radius = static_cast<float>(std::clamp(*style.cornerRadius, 0.0, 32.0));
     if (style.padding) tokens.pad = static_cast<float>(std::clamp(*style.padding, 0.0, 16.0));
     const float opacity = static_cast<float>(std::clamp(style.opacity, 0.0, 1.0));
-    tokens.surface.a *= opacity;
+    // 100% 表示卡片底色完全不透明，更低档位才按解析后的底色 alpha 淡化。
+    tokens.surface.a = opacity >= 1.0f ? 1.0f : tokens.surface.a * opacity;
     tokens.border.a *= opacity;
     skin.backgroundOpacity *= opacity;
     const double scale = style.scale > 0.0 ? style.scale : 1.0;
