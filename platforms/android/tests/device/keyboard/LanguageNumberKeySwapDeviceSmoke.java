@@ -12,12 +12,24 @@ import org.json.JSONObject;
 /** 真实输入法键位交换：中文、英文、数字层及外语九键都使用同一个本机设置。 */
 public final class LanguageNumberKeySwapDeviceSmoke extends DeviceSmoke {
     private static final String SETTING = "platform.android.swap_language_number_keys";
+    private String cycleGeometry;
+    private boolean cycleScreenshots;
+
+    @Override public void onCreate(android.os.Bundle arguments) {
+        cycleGeometry = arguments == null ? null : arguments.getString("cycle-geometry");
+        cycleScreenshots = arguments != null && "true".equals(arguments.getString("cycle-screenshots"));
+        super.onCreate(arguments);
+    }
 
     @Override protected String successDescription() {
         return "language/number key positions, English and foreign layouts, restore and persistence";
     }
 
     @Override protected void runChecks() throws Exception {
+        if (cycleGeometry != null) {
+            new LanguageCycleGeometryDeviceChecks(this).run(cycleGeometry, cycleScreenshots);
+            return;
+        }
         File root = getTargetContext().getFilesDir();
         JSONObject options = new JSONObject(new String(Files.readAllBytes(new File(root, "runtime-options.json").toPath()), StandardCharsets.UTF_8));
         File directory = new File(options.getString("preferences_directory")).getCanonicalFile();
@@ -155,6 +167,8 @@ public final class LanguageNumberKeySwapDeviceSmoke extends DeviceSmoke {
             if (originalLocal == null) Files.deleteIfExists(local.toPath()); else publish(local, originalLocal);
             restartIme();
         }
+        if (android.os.Build.VERSION.SDK_INT >= 35)
+            new LanguageCycleGeometryDeviceChecks(this).run("split", false);
     }
 
     // API 28 没有 clearCache；布局重建后刷新每个节点，避免沿用已拆掉的键面和子树。
