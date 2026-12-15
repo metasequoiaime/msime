@@ -671,13 +671,14 @@ final class ImeBottomRow {
         TouchKeyStyle.NumberPadSpace numberPadSpace = s.numberPadSpace;
         // 中/英在空格左边同样是位置习惯，密码框和数字字段里照用户的选择，不退回。
         boolean languageLeft = s.languageKeyLeft;
-        LanguageCyclePosition cycle = numberPad || layout == KeyboardLayout.HANDWRITING_LAYOUT
-            ? LanguageCyclePosition.ORIGINAL : s.imeLetterRows.cyclePosition();
+        LanguageCyclePosition cycle = s.imeLetterRows.cyclePosition();
+        boolean borrowedNumber = numberPad && layout == KeyboardLayout.STANDARD_TOUCH_LAYOUT;
         boolean phoneSplit = split && s.getResources().getConfiguration().smallestScreenWidthDp
             < s.splitKeyboardThresholdDp;
         NineKeySplitPolicy.Columns cycleColumns = split && cycle != LanguageCyclePosition.ORIGINAL
-            ? s.imeFrame.cycleSplitColumns() : null;
-        if (cycleColumns != null || (phoneSplit && cycle != LanguageCyclePosition.ORIGINAL))
+                && (!numberPad || borrowedNumber)
+            ? s.imeFrame.cycleSplitColumns(numberPad ? KeyboardLayout.Layer.LETTERS : s.keyboardLayer) : null;
+        if (!numberPad && (cycleColumns != null || (phoneSplit && cycle != LanguageCyclePosition.ORIGINAL)))
             s.updateQuickPunctuation();
         String signature = layout + ":" + numberPad + ":" + globe + ":" + ownBottom + ":" + split + ":" + swapLanguageNumber
             + ":" + english + ":" + style + ":" + symbolFirst + ":" + numberPadSpace.resolved() + ":" + languageLeft
@@ -688,13 +689,17 @@ final class ImeBottomRow {
         java.util.List<KeyboardActionRow.DesignEntry> entries = ownBottom ? java.util.List.of()
             : numberPad ? KeyboardActionRow.numberPadEntries(layout, globe, swapLanguageNumber, style, symbolFirst, numberPadSpace, languageLeft)
             : KeyboardActionRow.designEntries(layout, globe, swapLanguageNumber, false, english, style, symbolFirst, numberPadSpace, languageLeft);
-        if (split) {
+        if (numberPad) {
+            if (borrowedNumber && !split) entries = cycle.alignBorrowedNumberPad(entries);
+            if (cycleColumns != null) entries = cycle.arrangeBorrowedSplitNumberPad(entries);
+        } else if (split) {
             float gap = SplitKeyboardPolicy.gapFraction(s.imeLetterRows.splitWidthDp(), s.splitKeyboardGapPercent(),
                 s.splitKeyboardGapExplicit());
             entries = cycle.alignSplit(entries, cycleColumns, phoneSplit, gap,
                 !ViewPolicy.isGone(s.quickPunctuationButton));
         } else {
-            entries = cycle.align(entries);
+            entries = layout == KeyboardLayout.HANDWRITING_LAYOUT
+                ? cycle.alignHandwriting(entries) : cycle.align(entries);
         }
         if (shuangpinZero && !entries.isEmpty()) entries = numberPad ? KeyboardActionRow.withShuangpinZeroShare(entries)
             : KeyboardActionRow.withShuangpinZero(entries, false);
@@ -728,8 +733,11 @@ final class ImeBottomRow {
         // the loop above just told every slot it was visible.
         if (!ownBottom) s.updateQuickPunctuation();
         if (split) {
-            if (numberPad) s.imeLetterRows.splitNumberPadActionRow(s.actionRow, placed);
-            else s.imeLetterRows.splitSpaceRow(s.actionRow);
+            if (numberPad) {
+                LanguageCyclePosition numberCycle = borrowedNumber && (phoneSplit || cycleColumns != null)
+                    ? cycle : LanguageCyclePosition.ORIGINAL;
+                s.imeLetterRows.splitNumberPadActionRow(s.actionRow, placed, numberCycle, cycleColumns, symbolFirst);
+            } else s.imeLetterRows.splitSpaceRow(s.actionRow);
         }
         s.imeFrame.updateSplitCycleLanguage();
         s.imeStyler.applyKeyboardGeometry();
