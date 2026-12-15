@@ -38,6 +38,14 @@ public final class GridKeyGesturePolicySmoke {
         g.move(1, 2, 100, 100);
         check(g.mode() == Mode.CANCELLED, "取消状态下多指也取消");
 
+        g = gesture(null, UP, true);
+        check(!g.move(1, 1, 100, 120, true) && g.forcesTap(), "组字中的反向滑动仍是点按");
+        check(g.move(1, 1, 100, 80, true) && g.mode() == Mode.SYMBOL,
+            "引擎接受辅码结束符时允许键角斜杠");
+        check(g.move(1, 1, 100, 100, false) && g.mode() == Mode.DISARMED, "斜杠滑回取消");
+        g = gesture(null, null, true);
+        check(!g.move(1, 1, 100, 65, true) && g.forcesTap(), "关闭滑动符号后组字仍按点按");
+
         // 反方向打开选项；下滑设置时方向对调。
         g = gesture(null, UP, false);
         check(g.move(1, 1, 100, 120) && g.mode() == Mode.OPTIONS, "反向下滑打开选项");

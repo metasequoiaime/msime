@@ -371,7 +371,7 @@ public class KeyboardOptionsPage extends ReloadingDetailPage {
             quickDeleteScopeLabel(quickDeleteScope), () -> pickQuickDeleteScope(quickDeleteScope, quickDeleteRow[0])).help("上滑退格松手时删除的范围；普通退格和左滑连续删除不受影响");
         gestures.toggle("滑行输入", null,
             settings.bool(AndroidLocalSettings.GLIDE_TYPING),
-            checked -> saveLocalSetting(AndroidLocalSettings.GLIDE_TYPING, checked)).help("在 26 键上连续滑过拼音的字母，抬手出词；在键上稍作停留可确认经过的键");
+            checked -> saveLocalSetting(AndroidLocalSettings.GLIDE_TYPING, checked)).help("在全拼、普通话双拼或粤语双拼的 26 键上连续滑过按键，抬手出候选。在键上稍作停留可确认经过的键。");
         gestures.toggle("空格键滑动移动光标", null, settings.bool(AndroidLocalSettings.SPACE_CURSOR),
             checked -> saveLocalSetting(AndroidLocalSettings.SPACE_CURSOR, checked));
         gestures.toggle("长按空格语音输入", null, settings.bool(AndroidLocalSettings.SPACE_VOICE),
@@ -621,6 +621,7 @@ public class KeyboardOptionsPage extends ReloadingDetailPage {
             case QUANPIN, QUANPIN_FOURTEEN_KEY, QUANPIN_EIGHTEEN_KEY, QUANPIN_NINE_KEY -> new KeyboardScheme[] {KeyboardScheme.QUANPIN,
                 KeyboardScheme.QUANPIN_EIGHTEEN_KEY, KeyboardScheme.QUANPIN_FOURTEEN_KEY, KeyboardScheme.QUANPIN_NINE_KEY};
             case ZHUYIN, ZHUYIN_NINE_KEY -> new KeyboardScheme[] {KeyboardScheme.ZHUYIN, KeyboardScheme.ZHUYIN_NINE_KEY};
+            case CANTONESE, CANTONESE_NINE_KEY -> new KeyboardScheme[] {KeyboardScheme.CANTONESE, KeyboardScheme.CANTONESE_NINE_KEY};
             case JAPANESE, JAPANESE_NINE_KEY -> new KeyboardScheme[] {KeyboardScheme.JAPANESE, KeyboardScheme.JAPANESE_NINE_KEY};
             default -> null;
         };

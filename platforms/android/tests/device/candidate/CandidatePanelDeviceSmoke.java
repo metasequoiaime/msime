@@ -1,6 +1,9 @@
 package app.msime.android.test;
 
 import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.Rect;
 import android.os.Bundle;
 import android.os.SystemClock;
@@ -8,6 +11,7 @@ import android.view.ContextThemeWrapper;
 import android.view.InputDevice;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.accessibility.AccessibilityWindowInfo;
 import java.io.File;
@@ -37,13 +41,16 @@ public final class CandidatePanelDeviceSmoke extends DeviceSmoke {
     @Override protected void runChecks() throws Exception {
         if (continuousStrip) { checkContinuousStrip(); return; }
         if (stripPartialSelection) { checkStripPartialSelection(); return; }
-        stage = "pressed release cancellation and repeated key guard";
+        stage = "候选分隔线绘制、按压取消和连按";
         Throwable[] failure = {null};
         runOnMainSync(() -> {
-            try { checkReleaseLifecycle(); }
+            try {
+                checkRowDividers();
+                checkReleaseLifecycle();
+            }
             catch (Throwable error) { failure[0] = error; }
         });
-        if (failure[0] != null) throw new AssertionError("松开状态回调不符合约定：" + failure[0], failure[0]);
+        if (failure[0] != null) throw new AssertionError("候选控件检查失败：" + failure[0], failure[0]);
         JSONObject options = new JSONObject(new String(Files.readAllBytes(new File(
             getTargetContext().getFilesDir(), "runtime-options.json").toPath()), StandardCharsets.UTF_8));
         File preferences = new File(options.getString("preferences_directory"), "preferences.json");
@@ -119,6 +126,50 @@ public final class CandidatePanelDeviceSmoke extends DeviceSmoke {
             if (!editor.commit()) throw new AssertionError("输入模式恢复失败");
             restartIme();
         }
+    }
+
+    /** 直接绘制产品网格，验证分隔线只出现在实际有下一行的行间隙。 */
+    private void checkRowDividers() throws ReflectiveOperationException {
+        Context context = getTargetContext();
+        Class<?> type = context.getClassLoader().loadClass("app.msime.android.CandidateWrapLayout");
+        ViewGroup grid = (ViewGroup) type.getConstructor(Context.class, int.class, int.class)
+            .newInstance(context, 10, 100);
+        var setColor = type.getDeclaredMethod("setRowDividerColor", int.class);
+        setColor.setAccessible(true);
+        View[] cells = new View[4];
+        for (int index = 0; index < cells.length; index++) {
+            cells[index] = new View(context) {
+                @Override protected void onMeasure(int widthSpec, int heightSpec) {
+                    setMeasuredDimension(resolveSize(20, widthSpec), resolveSize(20, heightSpec));
+                }
+            };
+            grid.addView(cells[index], new ViewGroup.LayoutParams(20, 20));
+        }
+        Bitmap bitmap = Bitmap.createBitmap(210, 90, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bitmap);
+        int width = View.MeasureSpec.makeMeasureSpec(210, View.MeasureSpec.EXACTLY);
+        int height = View.MeasureSpec.makeMeasureSpec(90, View.MeasureSpec.EXACTLY);
+        for (int color : new int[] {Color.BLACK, Color.WHITE}) {
+            setColor.invoke(grid, color);
+            grid.measure(width, height);
+            grid.layout(0, 0, 210, 90);
+            bitmap.eraseColor(Color.TRANSPARENT);
+            grid.draw(canvas);
+            int gapCenter = (cells[0].getBottom() + cells[2].getTop()) / 2;
+            if (bitmap.getPixel(50, gapCenter) != color || bitmap.getPixel(160, gapCenter) != color
+                    || bitmap.getPixel(50, cells[0].getBottom() - 1) != Color.TRANSPARENT
+                    || bitmap.getPixel(50, cells[2].getBottom() + 5) != Color.TRANSPARENT)
+                throw new AssertionError("候选分隔线应跟随配色只画在两行之间");
+        }
+        cells[2].setVisibility(View.GONE);
+        cells[3].setVisibility(View.GONE);
+        grid.measure(width, height);
+        grid.layout(0, 0, 210, 90);
+        bitmap.eraseColor(Color.TRANSPARENT);
+        grid.draw(canvas);
+        if (bitmap.getPixel(50, cells[0].getBottom() + 5) != Color.TRANSPARENT)
+            throw new AssertionError("单行候选不应画分隔线");
+        bitmap.recycle();
     }
 
     /** 不展开面板，用真实左右滑动越过原分页边界并到达完整列表末项。 */

@@ -83,6 +83,12 @@ final class ImeLetterRows {
         rebuildKeyRows();
         s.render();
     }
+
+    void returnToLetters() {
+        s.keyboardLayer = KeyboardLayout.Layer.LETTERS;
+        rebuildKeyRows();
+        s.render();
+    }
     /** 标准 26 键第二行的半键缩进；微软双拼第十个键出现时收起。点在缩进里算这一排最外侧的键（A、L），不是死区。 */
     private KeyboardSpacer secondRowLeadingIndent;
     private KeyboardSpacer secondRowTrailingIndent;
@@ -515,7 +521,8 @@ final class ImeLetterRows {
     /**
      * 分离式数字九宫格的底行：按 {@link SplitKeyboardPolicy#numberPadActionRowSplit} 缩放左右两段各键份额并在 0 / 空格前插入中缝，使左段、中缝与右段和上方数字九宫格前三行垂直对齐，且 0 始终留在右侧 1–9 下方。
      */
-    void splitNumberPadActionRow(LinearLayout row, java.util.List<KeyboardActionRow.DesignEntry> entries) {
+    void splitNumberPadActionRow(LinearLayout row, java.util.List<KeyboardActionRow.DesignEntry> entries,
+            LanguageCyclePosition cycle, NineKeySplitPolicy.Columns cycleColumns, boolean symbolFirst) {
         if (entries == null || entries.isEmpty() || row.getChildCount() != entries.size()) {
             splitRow(row);
             return;
@@ -523,6 +530,7 @@ final class ImeLetterRows {
         SplitKeyboardPolicy.NumberPadActionRowSplit plan = SplitKeyboardPolicy.numberPadActionRowSplit(
             entries, splitWidthDp(), s.splitKeyboardGapPercent(), s.splitKeyboardGapExplicit());
         float[] weights = plan.keyWeights();
+        cycle.alignBorrowedSplitNumberPad(entries, weights, plan.gapWeight(), cycleColumns, symbolFirst);
         for (int index = 0; index < weights.length; index++) {
             row.getChildAt(index).setLayoutParams(LayoutPolicy.weightedMatchParentParams(weights[index]));
         }
@@ -814,6 +822,7 @@ final class ImeLetterRows {
     }
 
     private LanguageCyclePosition builtCyclePosition = LanguageCyclePosition.ORIGINAL;
+    private boolean builtCycleLanguageInSidePad;
 
     LanguageCyclePosition cyclePosition() {
         return LanguageCyclePosition.of(s.localSettings.bool(AndroidLocalSettings.LANGUAGE_KEY_CYCLE),
@@ -825,7 +834,8 @@ final class ImeLetterRows {
 
     boolean languageNumberSwapStale() {
         return builtLanguageNumberSwap != s.localSettings.bool(AndroidLocalSettings.SWAP_LANGUAGE_NUMBER_KEYS)
-            || builtCyclePosition != cyclePosition();
+            || builtCyclePosition != cyclePosition()
+            || builtCycleLanguageInSidePad != s.imeFrame.splitCycleLanguageInSidePad();
     }
 
     /** 最近一次 {@link #rebuildKeyRows} 建在哪个容器上；onCreateInputView 换了新容器后旧的记录不能再拿来判断键行是否可留。 */
@@ -871,6 +881,7 @@ final class ImeLetterRows {
         builtKeyRows = s.keyRows;
         drawnTouchLayout = s.displayedTouchLayout(s.view);
         builtCyclePosition = cyclePosition();
+        builtCycleLanguageInSidePad = s.imeFrame.splitCycleLanguageInSidePad();
         builtLanguageNumberSwap = s.localSettings.bool(AndroidLocalSettings.SWAP_LANGUAGE_NUMBER_KEYS);
         builtLayerPunctuation = null;
         builtLayerToolbarEmoji = null;
@@ -1330,7 +1341,8 @@ final class ImeLetterRows {
                     }
                     GridKeyGesturePolicy.Mode before = current.mode();
                     if (current.move(event.getPointerId(0), event.getPointerCount(),
-                            DimensionPolicy.fromPixels(s, event.getX()), DimensionPolicy.fromPixels(s, event.getY())))
+                            DimensionPolicy.fromPixels(s, event.getX()), DimensionPolicy.fromPixels(s, event.getY()),
+                            allowGridSlash(hint)))
                         gridGestureChanged(key, gridKey, eighteen, current, before, face[0], event);
                     return current.consumed();
                 }
@@ -1361,6 +1373,15 @@ final class ImeLetterRows {
                         }
                         case SYMBOL -> {
                             cancelKeyTouch(key, event);
+                            if ("/".equals(hint) && s.hasEngineComposition()) {
+                                if (allowGridSlash(hint) && s.character('/', false)) {
+                                    s.imeKeyFeedback.playFeedback(key);
+                                    s.countKey(key);
+                                } else {
+                                    key.performClick();
+                                }
+                                return true;
+                            }
                             s.imeKeyFeedback.playFeedback(key);
                             s.countKey(key);
                             s.imeLayoutRows.commitGridLetterHint(hint);
@@ -1400,6 +1421,11 @@ final class ImeLetterRows {
                 default -> { return current.consumed(); }
             }
         });
+    }
+
+    private boolean allowGridSlash(String hint) {
+        return "/".equals(hint) && s.hasEngineComposition()
+            && InputViewValuePolicy.textOr(s.view, "spelling_symbols", "").indexOf('/') >= 0;
     }
 
     /** 一次移动改变了手势：接管时取消按钮自己的点按和长按，并让键面和气泡跟上。 */
@@ -1601,12 +1627,7 @@ final class ImeLetterRows {
                 s.keyId(key, "SoftLayer");
             }
             case LETTERS -> {
-                key = s.keyboardKey(text, layerKey.description(), () -> {
-                    moreSymbols = false;
-                    s.keyboardLayer = KeyboardLayout.Layer.LETTERS;
-                    rebuildKeyRows();
-                    s.render();
-                });
+                key = s.keyboardKey(text, layerKey.description(), this::returnToLetters);
                 s.keyId(key, "SoftLayer");
             }
             case EMOJI -> {

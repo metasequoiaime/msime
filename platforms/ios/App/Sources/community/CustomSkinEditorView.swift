@@ -147,8 +147,50 @@ struct CustomSkinEditorView: View {
     }
   }
 
-  private var backgroundGallery: some View {
+  private var keyboardSpacingSection: some View {
     Section {
+      keyboardSpacingSlider("键距", field: \.keySpacing, fallback: KeyboardLayoutPreference.keySpacing,
+                            range: KeyboardSkinLayout.keySpacingRange, id: "skinKeySpacing")
+      keyboardSpacingSlider("行距", field: \.rowSpacing, fallback: KeyboardLayoutPreference.rowSpacing,
+                            range: KeyboardSkinLayout.rowSpacingRange, id: "skinRowSpacing")
+      keyboardSpacingSlider("左右边距", field: \.horizontalPadding, fallback: 7,
+                            range: KeyboardSkinLayout.horizontalPaddingRange, id: "skinHorizontalPadding")
+      keyboardSpacingSlider("上下边距", field: \.verticalPadding, fallback: 7,
+                            range: KeyboardSkinLayout.verticalPaddingRange, id: "skinVerticalPadding")
+      if design.iosLayout != nil {
+        Button("恢复全局间距") { update(\.iosLayout, nil) }
+          .accessibilityIdentifier("resetSkinSpacing")
+      }
+    } header: {
+      DesignSectionHeader(title: "键盘间距", info: "改过的间距随这套皮肤保存。其余项目使用全局键盘设置。")
+    }
+  }
+
+  private func keyboardSpacingSlider(
+    _ title: String, field: WritableKeyPath<KeyboardSkinLayout, Double?>,
+    fallback: Double, range: ClosedRange<Double>, id: String
+  ) -> some View {
+    let setting = Binding(get: { design.iosLayout?[keyPath: field] ?? fallback }, set: { value in
+      var layout = design.iosLayout ?? KeyboardSkinLayout()
+      layout[keyPath: field] = value
+      update(\.iosLayout, layout)
+    })
+    return VStack(alignment: .leading) {
+      HStack {
+        Text(title)
+        Spacer()
+        Text(setting.wrappedValue, format: .number.precision(.fractionLength(0...1)))
+          .foregroundStyle(.secondary)
+      }
+      Slider(value: setting, in: range, step: 1, onEditingChanged: trackSlider)
+        .accessibilityLabel(title)
+        .accessibilityIdentifier(id)
+    }
+  }
+
+  private var backgroundGallery: some View {
+    let nativeBackground = design.iosNativeBackground == true
+    return Section {
       Button { showAI = true } label: {
         Label("AI 皮肤抽卡", systemImage: "sparkles").font(.headline)
           .frame(maxWidth: .infinity).padding(.vertical, 10)
@@ -161,13 +203,22 @@ struct CustomSkinEditorView: View {
         Button { showPhotos = true } label: {
           Label("相册", systemImage: "photo.badge.plus").frame(maxWidth: .infinity).frame(height: 44)
         }.accessibilityIdentifier("skinEditorAlbum")
+        Button { update(\.iosNativeBackground, nativeBackground ? nil : true) } label: {
+          Label("原生底板", systemImage: nativeBackground ? "checkmark.circle.fill" : "rectangle.on.rectangle")
+            .frame(maxWidth: .infinity).frame(height: 44)
+        }.accessibilityIdentifier("skinEditorNativeBackground")
+          .accessibilityAddTraits(nativeBackground ? .isSelected : [])
       }.buttonStyle(.bordered).tint(MetasequoiaTheme.accent)
       LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
         ForEach(Array(backgroundPresets.enumerated()), id: \.offset) { index, preset in
-          let active = design.photo == nil && design.background == preset.0 && design.gradientEnd == preset.1
+          let active = !nativeBackground && design.photo == nil && design.background == preset.0 && design.gradientEnd == preset.1
           Button {
-            var next = design; next.photo = nil; next.background = preset.0; next.gradientEnd = preset.1
+            var next = design
+            next.photo = nil
+            next.background = preset.0
+            next.gradientEnd = preset.1
             next.gradientHorizontal = false
+            next.iosNativeBackground = nil
             apply(next)
           } label: {
             RoundedRectangle(cornerRadius: 10)
@@ -236,7 +287,7 @@ struct CustomSkinEditorView: View {
       }
       Section { Button("重置我的皮肤", role: .destructive) { confirmReset = true } }
     }
-    if section == "背景" {
+    if section == "背景", design.iosNativeBackground != true {
       Section("背景底色") {
         ColorPicker("背景起始色", selection: color(\.background), supportsOpacity: false)
         Toggle("渐变背景", isOn: Binding(get: { design.gradientEnd != nil }, set: { update(\.gradientEnd, $0 ? design.background : nil) }))
@@ -287,6 +338,7 @@ Section("文字与提示") {
 }
 }
 if section == "按键" {
+keyboardSpacingSection
 Section("按键配色") {
   ColorPicker("键帽颜色", selection: color(\.keyBackground), supportsOpacity: false)
   ColorPicker("功能键颜色", selection: color(\.actionBackground), supportsOpacity: false)
@@ -405,8 +457,12 @@ if section == "我的" {
     .sheet(isPresented: $showPhotos) {
       SkinPhotoPicker { data in
         showPhotos = false
-        if let data { update(\.photo, data) }
-        else { message = "无法读取这张照片，请换一张再试。" }
+        if let data {
+          var next = design
+          next.photo = data
+          next.iosNativeBackground = nil
+          apply(next)
+        } else { message = "无法读取这张照片，请换一张再试。" }
       }
     }
     .sheet(isPresented: $showSave) {
