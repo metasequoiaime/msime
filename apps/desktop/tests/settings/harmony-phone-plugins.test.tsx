@@ -276,6 +276,18 @@ test("English plugin details keep metadata and the original sound and removal ac
   await waitFor(() => expect(remove).toHaveBeenCalledExactlyOnceWith("sound", "user-keys"));
 });
 
+test("English two-in-one sound settings save the original sound mode and music pack", async () => {
+  const { save } = renderSettings({ language: "en", mobile: false });
+  await settingsFormReady();
+  fireEvent.click(await screen.findByRole("button", { name: "Sound & effects" }));
+  fireEvent.click(screen.getByRole("switch", { name: "Key sound" }));
+  fireEvent.click(screen.getByRole("radio", { name: "Typing melody" }));
+  fireEvent.click(screen.getByRole("switch", { name: "Background music" }));
+  const next = await savedPreferences(save);
+  expect(next.plugins.key_sound).toMatchObject({ enabled: true, mode: "melody" });
+  expect(next.plugins.music).toMatchObject({ enabled: true, pack: "lofi" });
+});
+
 test("the 2-in-1 keeps the desktop plugin page with every kind and folder import", async () => {
   renderSettings({ mobile: false });
   await settingsFormReady();
