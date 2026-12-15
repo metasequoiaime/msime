@@ -1885,6 +1885,7 @@ public final class MSIMEInputService extends InputMethodService {
     }
 
     @Override public void onStartInput(EditorInfo info, boolean restarting) {
+        imeVoiceEntry.inputChanged();
         // restart 保留组字也属于新的焦点边界，旧照片和识别回调不能跨过去。
         if (imeOcr != null) imeOcr.close();
         editorDelete.abandon();
@@ -2364,6 +2365,7 @@ public final class MSIMEInputService extends InputMethodService {
             return;
         }
         if (!finishingInput) finishInputViewPresentation();
+        else imeVoiceEntry.inputChanged();
         super.onFinishInputView(finishingInput);
     }
 
@@ -7079,6 +7081,7 @@ public final class MSIMEInputService extends InputMethodService {
         }
         // 迟到的回报可能只是输入法自己上一次写入的回声（例如上屏之后用户已经按下了下一个键），那不是光标移动，不能把新开始的组字取消掉；对不上任何预期的才按原来的规则处理。
         boolean ownEcho = selectionEcho.acknowledge(newStart, newEnd, composingStart, composingEnd);
+        if (!ownEcho && selectionChanged) imeVoiceEntry.editorSelectionMoved();
         if (!ownEcho && selectionChanged && session != 0 && view != null && view.optBoolean("prediction", false)) {
             try {
                 // 新位置也切断个人词序与重排上下文，不能把随后选中的词记成旧位置的后续词。
@@ -8349,6 +8352,8 @@ public final class MSIMEInputService extends InputMethodService {
             && InputViewValuePolicy.editingText(view).isEmpty()
             && InputViewValuePolicy.textOr(view, "local_mode", "none").equals("none");
     }
+
+    void voicePreviewTextChanged() { editorReads.invalidate(); }
 
     boolean aiPolishReady() { return voiceInsertionReady(); }
 
