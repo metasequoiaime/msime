@@ -11,6 +11,12 @@ const englishSkinTabTitles: Record<SkinGridTab, string> = {
   community: "Community",
 };
 
+const englishDesktopSkinTabTitles: Record<DesktopSkinTab, string> = {
+  mine: "Local Skins",
+  create: "Create Skin",
+  community: "Community Skins",
+};
+
 export interface UseSettingsCommunityViewsOptions {
   page: SettingsPageId;
   mobile: boolean;
@@ -40,12 +46,14 @@ export function useSettingsCommunityViews({
 }: UseSettingsCommunityViewsOptions) {
   const text = useSettingsText();
   const desktopTabs = useSettingsTabs(
-    desktopSkinTabs.filter(
-      (tab) =>
-        (tab.id !== "community" || hasCommunityCandidateSkins) &&
-        (tab.id !== "create" || hasCandidateSkinEditor),
-    ),
-    "皮肤来源",
+    desktopSkinTabs
+      .filter(
+        (tab) =>
+          (tab.id !== "community" || hasCommunityCandidateSkins) &&
+          (tab.id !== "create" || hasCandidateSkinEditor),
+      )
+      .map((tab) => ({ ...tab, title: text(tab.title, englishDesktopSkinTabTitles[tab.id]) })),
+    text("皮肤来源", "Skin sources"),
     !mobile,
     skinView,
     onSkinViewChange,

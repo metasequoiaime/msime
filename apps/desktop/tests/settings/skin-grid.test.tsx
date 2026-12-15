@@ -777,3 +777,138 @@ test("英语鸿蒙手机我的皮肤空库提供社区提示", async () => {
     ),
   ).toBeTruthy();
 });
+
+test("英语鸿蒙二合一皮肤页以原偏好字段保存明暗和本地皮肤", async () => {
+  let snapshot: Snapshot = {
+    ...initial,
+    preferences: {
+      ...initial.preferences,
+      theme: "system",
+      global_theme: "system",
+      custom_theme: { keyboard: design },
+    },
+  };
+  const save = vi.fn(async (_revision: number, preferences: Snapshot["preferences"]) => {
+    snapshot = { ...snapshot, revision: snapshot.revision + 1, preferences };
+    return snapshot;
+  });
+  const local = { ...sample, name: "合成皮肤包", author: "合成作者" };
+  const client = {
+    ...skinClients(),
+    host: testHost({ platform: "harmony", mobile_settings: false, skin_directory_import: true }),
+    load: async () => snapshot,
+    save,
+    scanSkinCatalog: vi
+      .fn()
+      .mockResolvedValue({ directory: "/skins", packages: [local], issues: [] }),
+  };
+  const tree = (language: "zh-CN" | "en") => (
+    <SettingsPage initialPage="skin" language={language} client={client} />
+  );
+  const view = render(tree("en"));
+  await settingsFormReady();
+  const sources = screen.getByRole("tablist", { name: "Skin sources" });
+  expect(
+    within(sources).getByRole("tab", { name: "Local Skins" }).getAttribute("aria-selected"),
+  ).toBe("true");
+  const mode = screen.getByRole("radiogroup", { name: "Color mode" });
+  expect(within(mode).getByRole("radio", { name: "Follow system" })).toHaveProperty(
+    "checked",
+    true,
+  );
+  fireEvent.click(within(mode).getByRole("radio", { name: "Dark" }));
+  const candidate = screen.getByRole("combobox", { name: "Candidate window theme" });
+  expect(
+    within(candidate)
+      .getAllByRole("option")
+      .map((option) => option.textContent),
+  ).toEqual(["Follow color mode", "Dark", "Light"]);
+  fireEvent.change(candidate, { target: { value: "light" } });
+  saveSettingsNow();
+  await waitFor(() =>
+    expect(save).toHaveBeenLastCalledWith(
+      3,
+      expect.objectContaining({ theme: "dark", candidate_theme: "light" }),
+    ),
+  );
+
+  const gallery = screen.getByRole("region", { name: "Theme gallery" });
+  const system = within(gallery).getByRole("article", { name: "System" });
+  const saveCount = save.mock.calls.length;
+  fireEvent.click(within(system).getByRole("button", { name: "Preview dark" }));
+  expect(within(system).getByRole("button", { name: "Preview light" })).toBeTruthy();
+  expect(
+    system.querySelector("[data-global-theme=system]")?.getAttribute("data-preview-theme"),
+  ).toBe("dark");
+  expect(save).toHaveBeenCalledTimes(saveCount);
+
+  const localCard = await within(gallery).findByRole("article", { name: local.name });
+  expect(within(localCard).getByText(local.author, { exact: false })).toBeTruthy();
+  fireEvent.click(within(gallery).getByRole("button", { name: `View ${local.name}` }));
+  const localSwitch = within(localCard).getByRole("switch", { name: local.name });
+  fireEvent.click(localSwitch);
+  saveSettingsNow();
+  await waitFor(() =>
+    expect(save).toHaveBeenLastCalledWith(
+      4,
+      expect.objectContaining({
+        theme: "dark",
+        candidate_theme: "light",
+        global_theme: "custom",
+        custom_theme: expect.objectContaining({
+          base: "paper",
+          candidate_skin: local.id,
+          keyboard: expect.objectContaining(design),
+        }),
+      }),
+    ),
+  );
+  expect(screen.getByText(`Light mode: “${local.name}” · Dark mode: no skin.`)).toBeTruthy();
+  expect(screen.getByRole("switch", { name: "On-screen keyboard skin: My Skin" })).toBeTruthy();
+  expect(screen.getByText("Custom colors")).toBeTruthy();
+  const savedCount = save.mock.calls.length;
+  view.rerender(tree("zh-CN"));
+  expect(screen.getByRole("region", { name: "主题列表" })).toBe(gallery);
+  expect(screen.getByRole("switch", { name: local.name })).toBe(localSwitch);
+  expect(localSwitch.getAttribute("aria-checked")).toBe("true");
+  expect(
+    within(gallery)
+      .getByRole("button", { name: `查看${local.name}` })
+      .getAttribute("aria-current"),
+  ).toBe("true");
+  expect(screen.getByRole("combobox", { name: "候选窗口主题" })).toHaveProperty("value", "light");
+  expect(save).toHaveBeenCalledTimes(savedCount);
+});
+
+test("英语鸿蒙二合一皮肤导入错误在切换语言后保留并可重试", async () => {
+  const openSkinDirectory = vi
+    .fn()
+    .mockRejectedValueOnce(new Error("synthetic"))
+    .mockResolvedValue(true);
+  const scanSkinCatalog = vi
+    .fn()
+    .mockResolvedValue({ directory: "/skins", packages: [], issues: [] });
+  const client = {
+    host: testHost({ platform: "harmony", mobile_settings: false, skin_directory_import: true }),
+    load: async () => initial,
+    save: vi.fn(),
+    openSkinDirectory,
+    scanSkinCatalog,
+  };
+  const tree = (language: "zh-CN" | "en") => (
+    <SettingsPage initialPage="skin" language={language} client={client} />
+  );
+  const view = render(tree("en"));
+  await screen.findByText("No external skins found.");
+  expect(screen.queryByText("/skins")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Import skin" }));
+  await screen.findByText("Could not import the skin. Try again.");
+  expect(scanSkinCatalog).toHaveBeenCalledTimes(1);
+  view.rerender(tree("zh-CN"));
+  expect(screen.getByText("导入皮肤失败，请重试。")).toBeTruthy();
+  expect(openSkinDirectory).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole("button", { name: "导入皮肤" }));
+  await waitFor(() => expect(scanSkinCatalog).toHaveBeenCalledTimes(2));
+  expect(openSkinDirectory).toHaveBeenLastCalledWith();
+  expect(client.save).not.toHaveBeenCalled();
+});

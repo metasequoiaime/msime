@@ -23,6 +23,8 @@ const introductions: Partial<Record<SettingsPageId, SettingsMascotIntro>> = {
   skin: {
     scene: "welcome",
     description: "选择皮肤与配色；候选窗口的布局、字体和显示方式在「候选窗口」中设置。",
+    englishDescription:
+      "Choose skins and colors. Layout, fonts, and display options are under Candidate Window.",
   },
   appearance: {
     scene: "welcome",
