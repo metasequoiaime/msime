@@ -26,9 +26,6 @@ import { useSettingsText } from "../settings-language";
 import { useSettingsTabs } from "../use-settings-tabs";
 import { formatAppVersion } from "../use-app-release-date";
 
-/** 当前运行的版本已是最新时 `useUpdateCheck` 报告的内容。 */
-const latestStatus = "已是最新版本";
-
 const englishAboutTabs: Record<AboutTab, string> = {
   version: "Version & Updates",
   feedback: "Help & Feedback",
@@ -72,6 +69,7 @@ export function AboutSettingsPage() {
     confirmUninstall,
     page,
     updateStatus,
+    updateIsCurrentVersion,
     updateBusy,
     updateCheckSupported,
     availableUpdate,
@@ -110,30 +108,47 @@ export function AboutSettingsPage() {
       : desktopDownloadUrl;
   const updateResult = availableUpdate && (
     <div className={doc.updateResult}>
-      <p>水杉 IME {describeUpdateVersion(availableUpdate)} 已发布。</p>
+      <p>
+        {text(
+          `水杉 IME ${describeUpdateVersion(availableUpdate)} 已发布。`,
+          `Metasequoia IME ${describeUpdateVersion(availableUpdate, text)} has been released.`,
+        )}
+      </p>
       {updateInstallerDetailsStale && (
         <p>
-          这是之前在后台检查时找到的版本，发布页上的安装包可能已经更新。请点「检查更新」获取当前的安装包和校验值。
+          {text(
+            "这是之前在后台检查时找到的版本，发布页上的安装包可能已经更新。请点「检查更新」获取当前的安装包和校验值。",
+            "An earlier background check found this release. Check for updates again to get the current installer and checksum.",
+          )}
         </p>
       )}
       {installerTrust?.warning && <p className={doc.updateWarning}>{installerTrust.warning}</p>}
       {installerTrust?.verify && (
         <>
           <p>
-            下载后请核对 SHA256：<code>{installerTrust.verify.sha256}</code>
+            {text("下载后请核对 SHA256：", "Verify SHA-256 after downloading: ")}
+            <code>{installerTrust.verify.sha256}</code>
           </p>
           <p>
-            核对命令：<code>{installerTrust.verify.command}</code>
+            {text("核对命令：", "Verification command: ")}
+            <code>{installerTrust.verify.command}</code>
           </p>
         </>
       )}
       {/* 国内连 GitHub 发布页常常只有几十 KB/s，镜像是同一个文件，上面的 SHA256 照样适用。 */}
       {mirrorUrl && (
-        <ActionButton action={() => void openExternalUrl(mirrorUrl)} label="国内镜像下载" />
+        <ActionButton
+          action={() => void openExternalUrl(mirrorUrl)}
+          label={text("国内镜像下载", "Download from China mirror")}
+        />
       )}
       <ActionButton
         action={() => void openExternalUrl(releasePageUrl)}
-        label={releasePageUrl === desktopDownloadUrl ? "前往下载" : "前往发布页"}
+        label={
+          releasePageUrl === desktopDownloadUrl
+            ? text("前往下载", "Open downloads")
+            : text("前往发布页", "Open release")
+        }
       />
     </div>
   );
@@ -153,7 +168,7 @@ export function AboutSettingsPage() {
     setAboutTab,
   );
   // 最新版本并入鸿蒙的检查按钮，其余检查结果仍单独显示。
-  const latest = !updateBusy && updateStatus === latestStatus;
+  const latest = !updateBusy && updateIsCurrentVersion;
   return (
     <SettingsPageFieldset
       disabled={busy}
@@ -179,11 +194,11 @@ export function AboutSettingsPage() {
             )}
           </GroupList>
           {(!harmony || updateResult || !mobilePlatform) && (
-            <GroupList title="版本与更新">
+            <GroupList title={text("版本与更新", "Version and updates")}>
               {!harmony && (
                 <div className={`${doc.linkRow} ${doc.versionRow}`}>
                   <div>
-                    <div className={doc.linkTitle}>当前版本</div>
+                    <div className={doc.linkTitle}>{text("当前版本", "Current version")}</div>
                     <div className={doc.version}>
                       {formatAppVersion(currentAppVersion, appReleaseDate)}
                     </div>
@@ -199,25 +214,35 @@ export function AboutSettingsPage() {
                       action={onCheckForUpdate}
                       className={`secondary ${doc.updateButton}`}
                       disabled={updateBusy}
-                      label={updateBusy ? "正在检查…" : "检查更新"}
+                      label={
+                        updateBusy
+                          ? text("正在检查…", "Checking…")
+                          : text("检查更新", "Check for updates")
+                      }
                     />
                   )}
                 </div>
               )}
               {showUpdateChannel && (
                 <SelectRow
-                  title="更新通道"
+                  title={text("更新通道", "Update channel")}
                   description={
                     linuxPlatform
-                      ? "测试版先于正式版推送，每日构建每天从开发分支自动生成、可能不稳定。测试版和每日构建不经包管理器分发，需要从发布页下载安装。"
-                      : "测试版先于正式版推送，每日构建每天从开发分支自动生成、可能不稳定。"
+                      ? text(
+                          "测试版先于正式版推送，每日构建每天从开发分支自动生成、可能不稳定。测试版和每日构建不经包管理器分发，需要从发布页下载安装。",
+                          "Betas come before stable releases. Nightly builds follow the development branch and may be unstable. Download betas and nightlies from the releases page.",
+                        )
+                      : text(
+                          "测试版先于正式版推送，每日构建每天从开发分支自动生成、可能不稳定。",
+                          "Betas come before stable releases. Nightly builds follow the development branch and may be unstable.",
+                        )
                   }
                   value={updateChannelOf(draft.update_channel)}
                   onChange={(event) => onUpdateChannelChange(updateChannelOf(event.target.value))}
                 >
-                  <option value="stable">稳定版</option>
-                  <option value="beta">测试版</option>
-                  <option value="nightly">每日构建</option>
+                  <option value="stable">{text("稳定版", "Stable")}</option>
+                  <option value="beta">{text("测试版", "Beta")}</option>
+                  <option value="nightly">{text("每日构建", "Nightly")}</option>
                 </SelectRow>
               )}
               {updateResult}
