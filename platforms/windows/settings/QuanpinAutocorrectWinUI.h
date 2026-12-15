@@ -3,6 +3,7 @@
 #include "QuanpinAutocorrectModel.h"
 #include <optional>
 #include <winrt/Windows.Data.Json.h>
+#include <winrt/Windows.Foundation.Collections.h>
 
 namespace msime::settings::quanpin_autocorrect {
 
@@ -36,7 +37,7 @@ inline std::optional<bool> effective_value(JsonObject const& values, const char*
   const auto name = winrt::to_hstring(key);
   if (!values || !values.HasKey(name)) return std::nullopt;
   auto value = values.Lookup(name);
-  return value.ValueType() == JsonValueType::Boolean ? std::optional(value.GetBoolean()) : std::nullopt;
+  return value.ValueType() == JsonValueType::Boolean ? std::optional<bool>(value.GetBoolean()) : std::nullopt;
 }
 
 } // namespace msime::settings::quanpin_autocorrect
