@@ -79,6 +79,10 @@ RUST_ONLY: dict[str, set[str]] = {
         "bracket_wrap_selection",
 
     },
+    "TouchKeyboardSkinDesign": {
+        # 原生键盘底板只在 iOS 自定义皮肤背景页提供。其他宿主继续使用设计中的颜色和图片。
+        "iosNativeBackground",
+    },
     "NavigationPreferences": {
         # Windows 原生「输入 › 选词与翻页」提供 Tab 移动候选（#12089），共享 React 页保留原来的设置入口。
         "tab_moves_candidate",
@@ -94,6 +98,7 @@ RUST_ONLY: dict[str, set[str]] = {
         "add_selected_word",
         # 打开云剪贴板的快捷键（#11677）：录键在 Windows 原生设置「剪贴板」页和 macOS 原生设置窗口（shared/settings-ui）的「按键」组里；packages/ui 迁移期只修缺陷、不加新设置，Linux 的录键随 Linux 原生设置迁移接入，期间经偏好文档设置。
         "open_cloud_clipboard",
+        "open_local_clipboard",
     },
     "LocalModePreferences": {
         # 组字后按 / 转超级简拼（#10860）只在 Windows 与 iOS 的原生设置页提供开关；packages/ui 只修缺陷、不加新设置，macOS、Linux、HarmonyOS 按默认开，等原生设置迁移时补上。

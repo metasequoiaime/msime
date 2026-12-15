@@ -533,7 +533,7 @@ final class ImeBottomRow {
         return emojiButton;
     }
 
-    /** 底行句号键：中文标点模式画「。」，否则「.」；发出的都是 `.`，由 Engine 按标点模式转换。手写底行上长按输入叹号（{@link KeyboardActionRow#usesHandwritingMarks}），其他底行长按不做事。 */
+    /** 句号点按交给引擎。手写底行长按输入叹号，中文 26 键长按打开标点选项。 */
     private Button periodButton() {
         if (periodButton == null) {
             KeyHintButton period = new KeyHintButton(s);
@@ -543,10 +543,14 @@ final class ImeBottomRow {
             s.imeStyler.styleButton(period, false);
             s.bindCountedAction(period, () -> s.type('.'));
             period.setOnLongClickListener(ignored -> {
-                if (!s.handwritingMarksShown()) return false;
-                s.imeKeyFeedback.playFeedback(period);
-                s.countKey(period);
-                s.type('!');
+                if (s.handwritingMarksShown()) {
+                    s.imeKeyFeedback.playFeedback(period);
+                    s.countKey(period);
+                    s.type('!');
+                    return true;
+                }
+                if (!showsChinesePeriodOptions()) return false;
+                s.imeLayoutRows.showChinesePeriodOptions(period);
                 return true;
             });
             periodButton = s.keyId(period, "Period");
@@ -606,13 +610,20 @@ final class ImeBottomRow {
         if (periodButton == null) return;
         String periodFace = s.symbolFace(".");
         boolean exclamation = s.handwritingMarksShown();
+        boolean options = showsChinesePeriodOptions();
         // 句号沿用字体里的大小和基线位置，避免放大居中后看起来像圆圈。
         periodButton.setText(periodFace);
-        periodButton.setCornerHint(exclamation
-            ? s.symbolFace("!") : "");
-        periodButton.setContentDescription("按键 " + periodFace + (exclamation ? "；长按输入叹号" : ""));
+        periodButton.setCornerHint(exclamation ? s.symbolFace("!") : options ? "⋯" : "");
+        periodButton.setContentDescription("按键 " + periodFace + (exclamation ? "；长按输入叹号"
+            : options ? "；长按选择标点" : ""));
         // type('.') 没有会话时也会直接上屏字面句点（密码框等），与旁边的逗号键一致。
         ViewPolicy.setEnabled(periodButton, s.connection != null);
+    }
+
+    private boolean showsChinesePeriodOptions() {
+        return s.keyboardLayer == KeyboardLayout.Layer.LETTERS
+            && s.imeLetterRows.drawnTouchLayout() == KeyboardLayout.STANDARD_TOUCH_LAYOUT
+            && s.sendsChinesePunctuation();
     }
 
     /** 按当前键面重挂常驻按键，保留空格手势与删除连按的状态和监听器。 */
