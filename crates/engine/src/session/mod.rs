@@ -53,6 +53,7 @@ use crate::types::FirstPageRows;
 pub use clock::{Clock, LocalClock};
 use input::InputSession;
 pub use options::{HelpcodeTrigger, SessionOptions, SessionSnapshot};
+use prediction::Reading;
 
 pub struct Session {
     // 输入会话包含多套提供者和候选状态；嵌套构造时只移动堆指针，保留编辑器的小栈。
@@ -392,7 +393,7 @@ impl Session {
         }
     }
 
-    /// 命令交给九宫格或组字，没有回车学词的策略。`CommitRawWithoutLearning` 不会到这里。
+    /// 命令交给九宫格或组字。注音也在这里接收保留不学习标记的确认命令。
     fn dispatch_command(&mut self, command: Command) -> KeyResult {
         self.candidates_may_change();
         self.input.pending_touch = None;
@@ -406,10 +407,11 @@ impl Session {
         }
         let confirms_zhuyin = self.input.zhuyin_rules_apply()
             && matches!(command, Command::CommitRaw | Command::CommitCandidate);
-        let selected =
-            (self.prediction.enabled && command == Command::CommitCandidate && !confirms_zhuyin)
-                .then(|| self.snapshot().candidates.first().cloned())
-                .flatten();
+        let zhuyin_key = (self.prediction.enabled && confirms_zhuyin)
+            .then(|| self.input.engine.zhuyin_converted_key());
+        let selected = (command == Command::CommitCandidate && !confirms_zhuyin)
+            .then(|| self.prediction_candidate(0))
+            .flatten();
         if self.nine_key.active() {
             // 九宫格没有整句改字，改字的光标键就是它的光标键。
             let command = match command {
@@ -423,9 +425,17 @@ impl Session {
             return result;
         }
         let result = self.input.handle_command(command);
-        if confirms_zhuyin {
+        if let Some(key) = zhuyin_key {
             if let Some(word) = result.commit.as_deref() {
-                self.show_prediction(word, "", word, word);
+                let reading = if key.is_empty() {
+                    Reading::None
+                } else {
+                    Reading::Language {
+                        key: key.into(),
+                        word: word.into(),
+                    }
+                };
+                self.show_prediction(word, &reading, word, word);
             }
         } else {
             self.predict_after_commit(selected, &result);
@@ -525,18 +535,14 @@ impl Session {
         self.candidates_may_change();
         self.input.pending_touch = None;
         if !self.prediction.rows.is_empty() {
-            let Some((row, word, pinyin)) = self.prediction.selected(index) else {
+            let Some((row, word, reading)) = self.prediction.selected(index) else {
                 return KeyResult::unhandled();
             };
             let diagnostic = self.input.record_personal_context(Some(&row), false, false);
-            self.show_prediction(&word, &pinyin, &row.word, &row.word);
+            self.show_prediction(&word, &reading, &row.word, &row.word);
             return KeyResult::committed(row.word.to_string()).with_diagnostic(diagnostic);
         }
-        let selected = self
-            .prediction
-            .enabled
-            .then(|| self.snapshot().candidates.get(index).cloned())
-            .flatten();
+        let selected = self.prediction_candidate(index);
         if self.nine_key.active() {
             let result = self.nine_key.select(index);
             let result = self.after_nine_key(result);
@@ -1247,7 +1253,34 @@ impl Session {
         result
     }
 
-    fn predict_after_commit(&mut self, selected: Option<WordItem>, result: &KeyResult) {
+    fn prediction_candidate(&self, index: usize) -> Option<(WordItem, Reading)> {
+        if !self.prediction.enabled {
+            return None;
+        }
+        let selected = self.snapshot().candidates.into_iter().nth(index)?;
+        let reading = match self.input.scheme() {
+            SchemeType::Quanpin | SchemeType::Shuangpin | SchemeType::Wubi => {
+                if selected.canonical_pinyin.is_empty() {
+                    Reading::None
+                } else {
+                    Reading::Pinyin(selected.canonical_pinyin.clone())
+                }
+            }
+            SchemeType::Cantonese if cantonese_learning::is_cantonese_row(&selected) => {
+                // 选词后提供器会换成剩余组字的候选，须先取得转换前的词面。
+                let key = selected.canonical_pinyin.clone();
+                let word = self
+                    .input
+                    .engine
+                    .cantonese_dictionary_word(&key, &selected.word);
+                Reading::Language { key, word }
+            }
+            _ => return None,
+        };
+        Some((selected, reading))
+    }
+
+    fn predict_after_commit(&mut self, selected: Option<(WordItem, Reading)>, result: &KeyResult) {
         if !self.prediction.enabled
             || self.nine_key.active()
             || self.input.has_composition()
@@ -1256,7 +1289,9 @@ impl Session {
         {
             return;
         }
-        let Some(selected) = selected else { return };
+        let Some((selected, reading)) = selected else {
+            return;
+        };
         if result.commit.as_deref() != Some(selected.word.as_str()) {
             return;
         }
@@ -1264,25 +1299,50 @@ impl Session {
             .sentence_words
             .last()
             .map_or(selected.word.as_str(), String::as_str);
-        let pinyin = match self.input.scheme() {
-            SchemeType::Quanpin | SchemeType::Shuangpin | SchemeType::Wubi => {
-                selected.canonical_pinyin.as_str()
-            }
-            SchemeType::Cantonese if cantonese_learning::is_cantonese_row(&selected) => "",
-            _ => return,
-        };
-        self.show_prediction(&selected.word, pinyin, &selected.word, previous);
+        self.show_prediction(&selected.word, &reading, &selected.word, previous);
     }
 
-    fn show_prediction(&mut self, word: &str, pinyin: &str, committed: &str, previous: &str) {
+    fn show_prediction(&mut self, word: &str, reading: &Reading, committed: &str, previous: &str) {
         let personal = self
             .input
             .personal_prediction_applies()
             .then_some(self.input.personal_context.as_ref());
-        self.prediction
-            .show(word, pinyin, committed, previous, personal, |limit| {
-                self.input.engine.wubi_next_words(word, limit)
-            });
+        self.prediction.show(
+            word,
+            reading,
+            committed,
+            previous,
+            personal,
+            |limit| match reading {
+                Reading::Language {
+                    key,
+                    word: original,
+                } => self
+                    .input
+                    .engine
+                    .language_next_words(word, key, original, limit)
+                    .into_iter()
+                    .map(|(suffix, row)| {
+                        (
+                            suffix,
+                            row.weight,
+                            Reading::Language {
+                                key: row.key.into(),
+                                word: row.value.into(),
+                            },
+                        )
+                    })
+                    .collect(),
+                Reading::None => self
+                    .input
+                    .engine
+                    .wubi_next_words(word, limit)
+                    .into_iter()
+                    .map(|(suffix, weight)| (suffix, weight, Reading::None))
+                    .collect(),
+                Reading::Pinyin(_) => Vec::new(),
+            },
+        );
     }
 }
 

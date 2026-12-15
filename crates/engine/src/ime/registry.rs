@@ -178,6 +178,34 @@ impl ProviderRegistry {
         self.cantonese_originals.word(key, text)
     }
 
+    pub(super) fn cantonese_next_words(
+        &self,
+        display_word: &str,
+        key: &str,
+        dictionary_word: &str,
+        limit: usize,
+    ) -> Vec<(String, crate::dictionary::DictRow)> {
+        self.cantonese
+            .as_ref()
+            .and_then(|dictionary| {
+                dictionary
+                    .dictionary()
+                    .next_words(key, dictionary_word, limit)
+                    .ok()
+            })
+            .unwrap_or_default()
+            .into_iter()
+            .filter_map(|row| {
+                let converted = self
+                    .cantonese_output
+                    .map(|conversion| conversion.apply(&row.value));
+                let text = converted.as_deref().unwrap_or(&row.value);
+                let suffix = text.strip_prefix(display_word)?.to_owned();
+                Some((suffix, row))
+            })
+            .collect()
+    }
+
     /// The syllable inventory of the open `msime-cantonese.db`; `None` until Cantonese has been activated.
     pub fn cantonese_inventory(&self) -> Option<Arc<Inventory>> {
         self.cantonese.as_ref().map(CantoneseDictionary::inventory)

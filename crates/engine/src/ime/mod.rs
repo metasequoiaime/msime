@@ -317,6 +317,31 @@ impl ImeSession {
         self.registry.cantonese_dictionary_word(key, text)
     }
 
+    pub(crate) fn language_next_words(
+        &self,
+        display_word: &str,
+        key: &str,
+        dictionary_word: &str,
+        limit: usize,
+    ) -> Vec<(String, crate::dictionary::DictRow)> {
+        if self.current_scheme_type() == SchemeType::Cantonese {
+            return self
+                .registry
+                .cantonese_next_words(display_word, key, dictionary_word, limit);
+        }
+        self.scheme
+            .as_zhuyin()
+            .map_or_else(Vec::new, |zhuyin| {
+                zhuyin.next_words(key, dictionary_word, limit)
+            })
+            .into_iter()
+            .filter_map(|row| {
+                let suffix = row.value.strip_prefix(display_word)?.to_owned();
+                Some((suffix, row))
+            })
+            .collect()
+    }
+
     /// 会话允许运行的方案。
     pub fn enabled_schemes(&self) -> SchemeSet {
         self.registry.enabled()
@@ -623,6 +648,12 @@ impl ImeSession {
             .as_zhuyin_mut()
             .map(ZhuyinScheme::take_committed)
             .unwrap_or_default()
+    }
+
+    pub(crate) fn zhuyin_converted_key(&self) -> String {
+        self.scheme
+            .as_zhuyin()
+            .map_or_else(String::new, ZhuyinScheme::converted_key)
     }
 
     /// Ends the Zhuyin composition and returns its converted text; the pending syllable is dropped. Empty for every other scheme.
