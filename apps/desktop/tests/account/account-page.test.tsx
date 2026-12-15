@@ -20,6 +20,7 @@ import {
   type SettingsSyncClient,
   type Snapshot,
 } from "@msime/ui";
+import { SettingsLanguageContext } from "../../../../packages/ui/src/settings/settings-language";
 
 afterEach(() => {
   cleanup();
@@ -154,6 +155,54 @@ test("profile rename, logout-all confirmation and account deletion use explicit 
   fireEvent.click(screen.getByRole("button", { name: "退出所有设备" }));
   fireEvent.click(screen.getByRole("button", { name: "确认退出所有设备" }));
   await waitFor(() => expect(client.logout).toHaveBeenCalledWith(true));
+});
+
+test("鸿蒙二合一资料随应用语言显示并保留昵称草稿与会话操作", async () => {
+  const renamed = { ...user, displayName: "Example Forest", preferredName: "Example Forest" };
+  const client = account({
+    status: vi.fn().mockResolvedValue({ user }),
+    namePresentation: async (name) => accountNameResult(name.trim()),
+    rename: vi.fn().mockResolvedValue({ ...profile, user: renamed }),
+  });
+  const view = (language: "en" | "zh-CN") => (
+    <SettingsLanguageContext.Provider value={language}>
+      <AccountPage client={client} platform="harmony" mobile={false} />
+    </SettingsLanguageContext.Provider>
+  );
+  const { rerender } = render(view("en"));
+  fireEvent.click(await screen.findByRole("button", { name: "Edit profile" }));
+  const dialog = within(screen.getByRole("dialog", { name: "Edit profile" }));
+  expect(dialog.getByText("Community nickname", { exact: true })).toBeTruthy();
+  expect(dialog.getByText("Account ID", { exact: true })).toBeTruthy();
+  expect(dialog.getByText("Sign-in methods", { exact: true })).toBeTruthy();
+  expect(dialog.getByText("Email", { exact: true })).toBeTruthy();
+  const name = dialog.getByRole("textbox", { name: "Edit community nickname" });
+  fireEvent.change(name, { target: { value: "  Example Forest  " } });
+
+  rerender(view("zh-CN"));
+  expect(screen.getByRole("textbox", { name: "编辑社区昵称" })).toHaveProperty(
+    "value",
+    "  Example Forest  ",
+  );
+  rerender(view("en"));
+  const save = dialog.getByRole("button", { name: "Save changes" });
+  await waitFor(() => expect(save).toHaveProperty("disabled", false));
+  fireEvent.click(save);
+  await screen.findByText("Nickname updated.");
+  expect(client.rename).toHaveBeenCalledExactlyOnceWith("Example Forest");
+
+  fireEvent.click(screen.getByRole("button", { name: "Delete account" }));
+  const deletion = within(screen.getByRole("alertdialog", { name: "Confirm account deletion" }));
+  fireEvent.click(deletion.getByRole("button", { name: "Cancel" }));
+  expect(client.deleteAccount).not.toHaveBeenCalled();
+
+  fireEvent.click(screen.getByRole("button", { name: "Sign out of all devices" }));
+  const logout = within(
+    screen.getByRole("alertdialog", { name: "Confirm sign-out on all devices" }),
+  );
+  fireEvent.click(logout.getByRole("button", { name: "Confirm sign-out on all devices" }));
+  await screen.findByText("Signed out of all devices.");
+  expect(client.logout).toHaveBeenCalledExactlyOnceWith(true);
 });
 
 test("a late profile mutation is ignored after the profile page unmounts", async () => {

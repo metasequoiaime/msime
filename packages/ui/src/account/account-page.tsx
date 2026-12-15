@@ -293,12 +293,23 @@ function AccountDetailsPage({
     onSignedOut: (all) => {
       clearSession();
       setConfirmation(null);
-      setNotice(all ? "已退出所有设备。" : "已退出登录。");
+      setNotice(
+        all
+          ? currentText.current("已退出所有设备。", "Signed out of all devices.")
+          : currentText.current("已退出登录。", "Signed out."),
+      );
     },
     onDeleted: (voiceSamplesKept) => {
       clearSession();
       setConfirmation(null);
-      setNotice(voiceSamplesKept ? ACCOUNT_DELETED_VOICE_SAMPLES_KEPT : "账号已注销。");
+      setNotice(
+        voiceSamplesKept
+          ? currentText.current(
+              ACCOUNT_DELETED_VOICE_SAMPLES_KEPT,
+              "Your account was deleted. Anonymous voice samples for this device could not be removed.",
+            )
+          : currentText.current("账号已注销。", "Account deleted."),
+      );
     },
   });
   const applyProviders = (value: AccountProviders) => {
@@ -359,7 +370,7 @@ function AccountDetailsPage({
     perform,
     onRenamed: (updated) => {
       applyProfile(updated);
-      setNotice("昵称已更新。");
+      setNotice(currentText.current("昵称已更新。", "Nickname updated."));
     },
   });
 
@@ -461,7 +472,7 @@ function AccountDetailsPage({
       }
       if (!updated || !mounted.current || generation !== clientGeneration.current) return;
       applyAvatar(updated);
-      setNotice("头像已更新。");
+      setNotice(currentText.current("头像已更新。", "Profile photo updated."));
     });
 
   const removeAvatar = () =>
@@ -471,7 +482,7 @@ function AccountDetailsPage({
       const updated = await client.removeAvatar();
       if (!mounted.current || generation !== clientGeneration.current) return;
       applyAvatar(updated);
-      setNotice("已移除头像。");
+      setNotice(currentText.current("已移除头像。", "Profile photo removed."));
     });
 
   const copyAccountId = () => {
@@ -480,6 +491,7 @@ function AccountDetailsPage({
       isMounted: () => mounted.current,
       onCopied: showCopiedAccountId,
       setError,
+      text: (chinese, english) => currentText.current(chinese, english),
     });
   };
 
@@ -960,12 +972,12 @@ function AccountDetailsPage({
             aria-label={text("编辑个人资料", "Edit profile")}
           >
             <div className={account.modalHeading}>
-              <h2 className={account.heading}>编辑资料</h2>
+              <h2 className={account.heading}>{text("编辑资料", "Edit profile")}</h2>
               <ActionButton
                 action={() => setEditingProfile(false)}
                 className="secondary"
                 disabled={busy}
-                label="关闭"
+                label={text("关闭", "Close")}
               />
             </div>
             <div className={account.profilePreview}>
@@ -974,8 +986,8 @@ function AccountDetailsPage({
                   type="button"
                   className={account.avatarButton}
                   disabled={busy}
-                  aria-label="更换头像"
-                  title="更换头像"
+                  aria-label={text("更换头像", "Change profile photo")}
+                  title={text("更换头像", "Change profile photo")}
                   onClick={chooseAvatar}
                 >
                   <AccountAvatar user={user} load={client.avatar} size="small" />
@@ -983,18 +995,23 @@ function AccountDetailsPage({
               ) : (
                 <AccountAvatar user={user} load={client.avatar} size="small" />
               )}
-              <strong>{normalizedName || "你的昵称"}</strong>
+              <strong>{normalizedName || text("你的昵称", "Your nickname")}</strong>
               {user.avatarUploaded && client.removeAvatar && (
                 <ActionButton
                   action={removeAvatar}
                   className={account.link}
                   disabled={busy}
-                  label="移除头像"
+                  label={text("移除头像", "Remove profile photo")}
                 />
               )}
             </div>
             {client.chooseAvatar && (
-              <p className={account.muted}>点头像可更换，支持 1 MiB 以内的 PNG 或 JPEG。</p>
+              <p className={account.muted}>
+                {text(
+                  "点头像可更换，支持 1 MiB 以内的 PNG 或 JPEG。",
+                  "Select your profile photo to change it. Choose a PNG or JPEG up to 1 MiB.",
+                )}
+              </p>
             )}
             <AccountNicknameEditor
               {...editorState}
@@ -1020,13 +1037,13 @@ function AccountDetailsPage({
                 }}
                 className={account.primary}
                 disabled={busy || !validName || normalizedName === user.displayName}
-                label="保存修改"
+                label={text("保存修改", "Save changes")}
               />
               <ActionButton
                 action={() => setEditingProfile(false)}
                 className="secondary"
                 disabled={busy}
-                label="取消"
+                label={text("取消", "Cancel")}
               />
             </div>
           </section>
@@ -1038,8 +1055,12 @@ function AccountDetailsPage({
       {user && !mobile && client.qqLinks && <QqLinkCard client={client.qqLinks} userId={user.id} />}
       {/* 桌面的云词库入口只在「词库」页：那里不登录也看得到，这里不再放第二个。macOS 不在设置里打开云剪贴板（要输入法提供输入会话），这一组在 macOS 上因此整组不出现。 */}
       {user && !mobile && onOpenCloudClipboard && (
-        <GroupList title="云端">
-          <AccountMeRow title="云剪贴板" disabled={busy} onClick={onOpenCloudClipboard} />
+        <GroupList title={text("云端", "Cloud")}>
+          <AccountMeRow
+            title={text("云剪贴板", "Cloud Clipboard")}
+            disabled={busy}
+            onClick={onOpenCloudClipboard}
+          />
         </GroupList>
       )}
       {!mobile && (onOpenLocalDesigns || (user && (openPublishedSkins || onOpenCommunity))) && (
@@ -1098,32 +1119,47 @@ function AccountDetailsPage({
         </GroupList>
       )}
       {user && !mobile && (
-        <GroupList title="账号">
+        <GroupList title={text("账号", "Account")}>
           <Row
-            title="这台设备"
-            description="退出后，设置同步、云词库、云剪贴板和发布作品都需要重新登录才能使用。"
+            title={text("这台设备", "This device")}
+            description={text(
+              "退出后，设置同步、云词库、云剪贴板和发布作品都需要重新登录才能使用。",
+              "Sign in again to sync settings, access cloud dictionaries and the cloud clipboard, or publish your work.",
+            )}
           >
             <ActionButton
               action={() => signOut(false)}
               className={account.rowButton}
               disabled={busy}
-              label="退出登录"
+              label={text("退出登录", "Sign out")}
             />
           </Row>
-          <Row title="所有设备" description="所有已登录的设备都需要重新登录。">
+          <Row
+            title={text("所有设备", "All devices")}
+            description={text(
+              "所有已登录的设备都需要重新登录。",
+              "You will need to sign in again on all devices.",
+            )}
+          >
             <ActionButton
               action={() => setConfirmation("logout-all")}
               className={account.rowButton}
               disabled={busy}
-              label="退出所有设备"
+              label={text("退出所有设备", "Sign out of all devices")}
             />
           </Row>
-          <Row title="注销账号" description="删除账号及已发布的作品、评分等云端数据，无法撤销。">
+          <Row
+            title={text("注销账号", "Delete account")}
+            description={text(
+              "删除账号及已发布的作品、评分等云端数据，无法撤销。",
+              "Permanently deletes your account, published work, ratings, and other cloud data.",
+            )}
+          >
             <ActionButton
               action={() => setConfirmation("delete")}
               className={account.rowDanger}
               disabled={busy}
-              label="注销账号"
+              label={text("注销账号", "Delete account")}
             />
           </Row>
           {confirmation && (
