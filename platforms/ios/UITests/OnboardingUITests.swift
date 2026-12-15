@@ -1835,6 +1835,43 @@ final class OnboardingUITests: XCTestCase {
   }
 
   @MainActor
+  func testCustomSkinCanUseSystemBackdrop() {
+    let app = XCUIApplication()
+    app.launchArguments = ["-hasCompletedOnboarding", "YES"]
+    func openEditor() {
+      let settingsLink = app.buttons["skinSettingsLink"]
+      XCTAssertTrue(settingsLink.waitForExistence(timeout: 10))
+      settingsLink.tap()
+      app.buttons["skinTab-1"].tap()
+      tapRevealed("customSkinEditorLink", in: app)
+    }
+    app.launch()
+    openEditor()
+    let swatch = app.buttons["skinBackgroundPreset_5"]
+    XCTAssertTrue(swatch.waitForExistence(timeout: 5))
+    swatch.tap()
+    let native = app.buttons["skinEditorNativeBackground"]
+    XCTAssertTrue(native.isHittable)
+    XCTAssertTrue(swatch.isSelected)
+    native.tap()
+    XCTAssertTrue(native.isSelected)
+    XCTAssertFalse(swatch.isSelected)
+    XCTAssertTrue(app.otherElements["fullKeyboardSkinPreview"].exists)
+    let screenshot = XCTAttachment(screenshot: app.screenshot())
+    screenshot.name = "12305-after"
+    screenshot.lifetime = .keepAlways
+    add(screenshot)
+    app.buttons["applyCustomSkin"].tap()
+    app.terminate()
+    app.launch()
+    openEditor()
+    XCTAssertTrue(native.isSelected)
+    native.tap()
+    XCTAssertFalse(native.isSelected)
+    XCTAssertTrue(swatch.isSelected)
+  }
+
+  @MainActor
   func testSkinEditorKeepsFullPreviewBelowMaterialGrid() {
     let app = XCUIApplication()
     app.launchArguments = ["-hasCompletedOnboarding", "YES"]

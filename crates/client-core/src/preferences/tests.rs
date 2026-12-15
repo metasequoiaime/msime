@@ -4721,6 +4721,7 @@ fn custom_theme_round_trips_every_part() {
         },
         keyboard: Some(TouchKeyboardSkinDesign {
             background: 0x123456,
+            ios_native_background: Some(true),
             photo: Some("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=".into()),
             ..TouchKeyboardSkinDesign::default()
         }),
@@ -4742,6 +4743,15 @@ fn custom_theme_round_trips_every_part() {
     assert_eq!(value["candidate_skin"], "sakura.v2");
     assert_eq!(value["candidate_colors"]["border"], "#707070");
     assert_eq!(value["keyboard"]["background"], 0x123456);
+    assert_eq!(value["keyboard"]["iosNativeBackground"], true);
+    let mut legacy_design = value["keyboard"].clone();
+    legacy_design
+        .as_object_mut()
+        .unwrap()
+        .remove("iosNativeBackground");
+    let legacy: TouchKeyboardSkinDesign = serde_json::from_value(legacy_design.clone()).unwrap();
+    assert_eq!(legacy.ios_native_background, None);
+    assert_eq!(serde_json::to_value(legacy).unwrap(), legacy_design);
     assert_eq!(
         serde_json::from_value::<CustomTheme>(value).unwrap(),
         custom_theme
@@ -4823,6 +4833,7 @@ fn custom_theme_keyboard_matches_apple_fields_and_bounds() {
         photo: Some("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=".into()),
         photo_shade: Some(0.8),
         photo_position: Some(1.0),
+        ios_native_background: None,
     };
     let preferences = Preferences {
         global_theme: crate::theme::GlobalTheme::Custom,

@@ -882,6 +882,9 @@ pub struct TouchKeyboardSkinDesign {
     pub photo: Option<String>,
     pub photo_shade: Option<f64>,
     pub photo_position: Option<f64>,
+    /// iOS 自定义皮肤将背景交给系统键盘底板时保留这项。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ios_native_background: Option<bool>,
 }
 
 impl Default for TouchKeyboardSkinDesign {
@@ -907,6 +910,7 @@ impl Default for TouchKeyboardSkinDesign {
             photo: None,
             photo_shade: None,
             photo_position: None,
+            ios_native_background: None,
         }
     }
 }
@@ -1001,6 +1005,7 @@ impl TouchKeyboardSkinDesign {
         self.photo_position = self
             .photo_position
             .map(|value| normalized_number(value, 0.0, 1.0, 0.5));
+        self.ios_native_background = self.ios_native_background.filter(|enabled| *enabled);
         if self.photo.is_some() && !self.validate() {
             self.photo = None;
         }

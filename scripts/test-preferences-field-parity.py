@@ -79,6 +79,10 @@ RUST_ONLY: dict[str, set[str]] = {
         "bracket_wrap_selection",
 
     },
+    "TouchKeyboardSkinDesign": {
+        # 原生键盘底板只在 iOS 自定义皮肤背景页提供。其他宿主继续使用设计中的颜色和图片。
+        "iosNativeBackground",
+    },
     "QuanpinPreferences": {
         # #12346 的独立纠错字段已由共享运行时读取，控件随各平台原生设置接入，冻结的 React 页不新增入口。
         "autocorrect_missing",
