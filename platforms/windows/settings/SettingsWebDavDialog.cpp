@@ -65,8 +65,8 @@ StackPanel heading(std::wstring_view title, std::wstring_view help, std::wstring
   text.FontWeight(Windows::UI::Text::FontWeight{600});
   text.VerticalAlignment(VerticalAlignment::Center);
   auto info = button(L"?", id);
-  ToolTipService::SetToolTip(info, box_value(hstring(help)));
-  AutomationProperties::SetHelpText(info, hstring(help));
+  ToolTipService::SetToolTip(info, box_value(hstring(std::wstring(help))));
+  AutomationProperties::SetHelpText(info, hstring(std::wstring(help)));
   AutomationProperties::SetName(info, hstring(std::wstring(title) + L"说明"));
   Flyout flyout;
   auto note = label(help);
@@ -277,7 +277,7 @@ private:
       } catch (...) {
         self->busy_ = false;
         if (self->active_) {
-          self->notice_.Text(hstring(webdav::error_message("invalid_response")));
+          self->notice_.Text(hstring(std::wstring(webdav::error_message("invalid_response"))));
           self->notice_.Visibility(Visibility::Visible);
         }
       }
@@ -312,7 +312,7 @@ private:
     if (result.devices)
       devices_ = *result.devices;
     busy_ = false;
-    notice_.Text(result.error.empty() ? hstring(result.notice) : hstring(webdav::error_message(result.error)));
+    notice_.Text(result.error.empty() ? hstring(result.notice) : hstring(std::wstring(webdav::error_message(result.error))));
     update_controls();
   }
 
