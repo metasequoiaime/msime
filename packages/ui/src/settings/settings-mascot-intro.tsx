@@ -22,7 +22,11 @@ const introductions: Partial<Record<SettingsPageId, SettingsMascotIntro>> = {
     englishDescription: "Manage dictionaries, personal entries, and quick phrases.",
   },
   shortcuts: { scene: "input", description: "查看按键速查，设置常用快捷键。" },
-  expression: { scene: "input", description: "设置标点、候选释义与翻译服务。" },
+  expression: {
+    scene: "input",
+    description: "设置标点、候选释义与翻译服务。",
+    englishDescription: "Configure punctuation, candidate definitions, and translation services.",
+  },
   handwriting: { scene: "notes", description: "设置手写识别与输入方式。" },
   skin: {
     scene: "welcome",

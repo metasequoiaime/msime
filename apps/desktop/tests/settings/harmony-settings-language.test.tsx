@@ -272,6 +272,96 @@ test("英语鸿蒙手机外接键盘翻页组件保留原按键与固定选项",
   ).toBeTruthy();
 });
 
+test("鸿蒙手机译文语言切换保留已保存语种、原枚举和读音开关", async () => {
+  const client = { ...clientFor("harmony", true), candidatePronunciation: true };
+  vi.mocked(client.load).mockResolvedValue({
+    ...initial,
+    preferences: { ...initial.preferences, translation_target_language: "ru" },
+  });
+  vi.mocked(client.save).mockImplementation(async (revision, preferences) => ({
+    ...initial,
+    revision: revision + 1,
+    preferences,
+  }));
+  const view = (language: "en" | "zh-CN") => (
+    <SettingsPage client={client} initialPage="input" language={language} />
+  );
+  const { rerender } = render(view("en"));
+  const translation = within(await screen.findByRole("region", { name: "Translation" }));
+  fireEvent.click(translation.getByRole("button", { name: /^Translation target language/ }));
+  const picker = screen.getByRole("dialog", { name: "Translation target language" });
+  expect(within(picker).getByRole("button", { name: "Russian (saved)" })).toBeTruthy();
+  rerender(view("zh-CN"));
+  expect(screen.getByRole("dialog", { name: "翻译目标语言" })).toBe(picker);
+  expect(within(picker).getByRole("button", { name: "俄语（已保存）" })).toBeTruthy();
+  expect(client.save).not.toHaveBeenCalled();
+
+  rerender(view("en"));
+  fireEvent.click(within(picker).getByRole("button", { name: "Japanese" }));
+  await waitFor(() =>
+    expect(vi.mocked(client.save).mock.lastCall?.[1]).toMatchObject({
+      translation_target_language: "ja",
+    }),
+  );
+  fireEvent.click(translation.getByRole("button", { name: /^Translation target language/ }));
+  const updated = within(screen.getByRole("dialog", { name: "Translation target language" }));
+  expect(updated.queryByRole("button", { name: "Russian (saved)" })).toBeNull();
+  fireEvent.click(updated.getByRole("button", { name: "Cancel" }));
+  fireEvent.click(translation.getByRole("button", { name: /^Translation scope/ }));
+  const scope = within(screen.getByRole("dialog", { name: "Translation scope" }));
+  fireEvent.click(scope.getByRole("button", { name: "All candidates" }));
+  fireEvent.click(translation.getByRole("switch", { name: "Translate candidates" }));
+  fireEvent.click(translation.getByRole("switch", { name: "Show pronunciation" }));
+  await waitFor(() =>
+    expect(vi.mocked(client.save).mock.lastCall?.[1]).toMatchObject({
+      translation_target_language: "ja",
+      candidate_translation_scope: "all",
+      candidate_translations: false,
+      candidate_pronunciation: true,
+    }),
+  );
+});
+
+test("鸿蒙二合一的候选译文语言保留桌面目录及第二语言字段", async () => {
+  const client = { ...clientFor("harmony", false), candidateEnglishGloss: true };
+  client.host = testHost({
+    platform: "harmony",
+    mobile_settings: false,
+    panel_windows: true,
+    english_suggestions: true,
+  });
+  vi.mocked(client.save).mockImplementation(async (revision, preferences) => ({
+    ...initial,
+    revision: revision + 1,
+    preferences,
+  }));
+  render(<SettingsPage client={client} initialPage="expression" language="en" />);
+  await settingsFormReady();
+  expect(
+    screen.getByText("Configure punctuation, candidate definitions, and translation services."),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole("tab", { name: "Candidate definitions" }));
+  const gloss = within(screen.getByRole("tabpanel", { name: "Candidate definitions" }));
+  const language = within(gloss.getByRole("region", { name: "Languages and definitions" }));
+  expect(language.getByRole("switch", { name: "English suggestions" })).toBeTruthy();
+  const target = gloss.getByRole("combobox", { name: "Candidate translation target language" });
+  expect(within(target).getByRole("option", { name: "Russian" })).toHaveProperty("value", "ru");
+  const details = gloss.getByText("More options", { selector: "summary span" }).closest("details");
+  if (!details) throw new Error("找不到第二种语言所在的更多选项");
+  details.open = true;
+  const secondary = gloss.getByRole("combobox", { name: "Candidate translation second language" });
+  expect(within(secondary).getByRole("option", { name: "No second language" })).toHaveProperty(
+    "value",
+    "",
+  );
+  fireEvent.change(secondary, { target: { value: "ko" } });
+  await waitFor(() =>
+    expect(vi.mocked(client.save).mock.lastCall?.[1]).toMatchObject({
+      translation_secondary_language: "ko",
+    }),
+  );
+});
+
 test("鸿蒙标点选择面板与帮助跟随语言，并保存同一个引号样式字段", async () => {
   const client = clientFor("harmony", true);
   client.host = testHost({ platform: "harmony", mobile_settings: true, english_suggestions: true });
