@@ -88,6 +88,8 @@ RUST_ONLY: dict[str, set[str]] = {
         "tab_moves_candidate",
     },
     "KeybindingPreferences": {
+        # 左右 Shift 选词仅由 Windows 原生设置与输入宿主提供。
+        "shift_tap_select_candidates",
         # 单按 Shift 进入大写英文（#11846）只由 macOS 宿主读取；控件在 macOS 输入菜单「更多设置…」打开的原生设置窗口（shared/settings-ui 的「按键」组）里。packages/ui 迁移期只修缺陷、不加新设置，冻结的 AppKit 回退窗口也不加控件。
         "shift_tap_uppercase_english",
         # 长按左 Option 打开水杉表情面板（#11859）同样只由 macOS 宿主读取，控件在同一个原生设置窗口的「按键」组里。
@@ -96,6 +98,7 @@ RUST_ONLY: dict[str, set[str]] = {
         "add_selected_word",
         # 打开云剪贴板的快捷键（#11677）：录键在 Windows 原生设置「剪贴板」页和 macOS 原生设置窗口（shared/settings-ui）的「按键」组里；packages/ui 迁移期只修缺陷、不加新设置，Linux 的录键随 Linux 原生设置迁移接入，期间经偏好文档设置。
         "open_cloud_clipboard",
+        "open_local_clipboard",
     },
     "LocalModePreferences": {
         # 组字后按 / 转超级简拼（#10860）只在 Windows 与 iOS 的原生设置页提供开关；packages/ui 只修缺陷、不加新设置，macOS、Linux、HarmonyOS 按默认开，等原生设置迁移时补上。

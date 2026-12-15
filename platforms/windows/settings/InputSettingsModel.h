@@ -108,11 +108,18 @@ inline std::wstring_view wubi_candidate_keys_description(bool valid) {
                : L"请输入两个不同的单个英文标点。";
 }
 
-// 「中文输出」一行的说明，随选项和方案变。Windows 不认繁体变体（`HostCapabilities.traditional_chinese_variants` 目前 Linux 与 macOS 为真），只有简体和标准繁体两项。
-inline std::wstring chinese_output_description(bool traditional, std::wstring_view scheme) {
-  std::wstring description = traditional
-                                 ? L"将提交的简体中文转换为繁体中文（OpenCC 标准繁体）"
-                                 : L"按简体中文提交";
+// 「中文输出」一行的说明，随选项、繁体变体和方案变。缺键或未知变体按标准繁体。
+inline std::wstring chinese_output_description(bool traditional, std::wstring_view scheme,
+                                                std::wstring_view variant = L"s2t") {
+  std::wstring description;
+  if (!traditional)
+    description = L"按简体中文提交";
+  else if (variant == L"s2tw")
+    description = L"将提交的简体中文转换为台湾正体字形（OpenCC s2tw）";
+  else if (variant == L"s2twp")
+    description = L"转换为台湾正体字形，并换用台湾惯用词（OpenCC s2twp）";
+  else
+    description = L"将提交的简体中文转换为繁体中文（OpenCC 标准繁体）";
   if (scheme == L"cantonese")
     description += traditional ? L"。粤拼词库原字为繁体" : L"。粤拼由引擎转换为简体";
   else if (scheme == L"zhuyin")

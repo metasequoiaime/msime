@@ -17,6 +17,7 @@ let package = Package(
         "account/BackendAccountClient.swift",
         "account/BackendRustClient.swift",
         "account/BackendRustAccount.swift",
+        "account/BackendRustLearningSync.swift",
         "account/BackendRustSessionStore.swift",
         "account/BackendAccountSession.swift",
         "account/BackendAnonymousAccount.swift",

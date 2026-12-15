@@ -34,11 +34,11 @@ final class GridKeyMetricsDeviceChecks {
 
     private GridKeyMetricsDeviceChecks(DeviceSmoke test) { t = test; }
 
-    static void run(DeviceSmoke test) throws Exception {
-        new GridKeyMetricsDeviceChecks(test).run();
+    static void run(DeviceSmoke test, boolean oneHandCandidates) throws Exception {
+        new GridKeyMetricsDeviceChecks(test).run(oneHandCandidates);
     }
 
-    private void run() throws Exception {
+    private void run(boolean oneHandCandidates) throws Exception {
         File root = t.getTargetContext().getFilesDir().getCanonicalFile();
         JSONObject options = json(new File(root, "runtime-options.json"));
         File directory = new File(options.getString("preferences_directory")).getCanonicalFile();
@@ -54,6 +54,10 @@ final class GridKeyMetricsDeviceChecks {
             .put("touch_keyboard_schemes", new JSONObject().put("enabled", new JSONArray().put("quanpin"))
                 .put("selected", "quanpin"));
         try {
+            if (oneHandCandidates) {
+                oneHandCandidates(root);
+                return;
+            }
             readingRows();
 
             t.stage = "grid metrics correction mark";
@@ -260,6 +264,68 @@ final class GridKeyMetricsDeviceChecks {
             SystemClock.sleep(200);
         }
         throw new AssertionError("清不掉组字");
+    }
+
+    private void oneHandCandidates(File root) throws Exception {
+        File local = new File(root, "bootstrap/state/android-settings.json");
+        byte[] original = local.exists() ? Files.readAllBytes(local.toPath()) : null;
+        JSONObject document = original == null ? new JSONObject().put("version", 1)
+            .put("settings", new JSONObject()) : json(local);
+        try {
+            for (boolean nine : new boolean[] {false, true}) {
+                String scheme = nine ? "nine_key" : "quanpin";
+                configured.put("touch_keyboard_layout", nine ? "nine_key" : "twenty_six_key")
+                    .put("touch_keyboard_schemes", new JSONObject().put("enabled", new JSONArray().put(scheme))
+                        .put("selected", scheme));
+                save();
+                document.getJSONObject("settings").put("platform.android.one_handed", "left")
+                    .put("platform.android.floating_keyboard", false).put("platform.android.split_keyboard", false)
+                    .put("platform.android.clipboard_suggestion", false);
+                t.publish(local, document.toString().getBytes(StandardCharsets.UTF_8));
+                t.restartIme();
+                editor();
+                chinese();
+                Rect previous = null;
+                for (String hand : new String[] {"left", "right", "off"}) {
+                    t.stage = "one hand candidates " + scheme + " " + hand;
+                    if (hand.equals("right")) t.tap(t.described("单手键盘换到另一侧"));
+                    if (hand.equals("off")) t.tap(t.described("退出单手模式"));
+                    t.dropStaleNodes();
+                    Rect keys = bounds(t.described("键盘功能行"));
+                    if (hand.equals("right")) check(keys.left > previous.left, "换边后按键没有右移");
+                    if (hand.equals("off")) check(keys.width() > previous.width(), "退出单手后按键没有变宽");
+                    previous = keys;
+                    Rect tools = bounds(t.described("键盘快捷栏"));
+                    typeLetters("ni");
+                    Rect chip = bounds(t.describedPrefix("候选 1："));
+                    Rect expand = bounds(t.described("展开候选"));
+                    t.shellDiscard("screencap -p /data/local/tmp/msime-12078-" + scheme + "-" + hand + ".png");
+                    sameEdges(keys, tools, "工具栏");
+                    check(chip.left >= keys.left && chip.right <= expand.left && expand.right == keys.right,
+                        "候选和展开按钮没有对齐按键：" + keys + " / " + chip + " / " + expand);
+                    Rect window = GridSpellingEditorChecks.settledImeBounds(t);
+                    t.shellDiscard("input tap " + expand.centerX() + " " + expand.centerY());
+                    GridSpellingEditorChecks.assertImeWindowStable(t, window, 600);
+                    Rect panel = bounds(t.described(nine ? "九键候选面板" : "候选面板"));
+                    sameEdges(keys, panel, "展开面板");
+                    t.tap(t.described("收起候选面板"));
+                    GridSpellingEditorChecks.assertImeWindowStable(t, window, 600);
+                    chip = bounds(t.describedPrefix("候选 1："));
+                    t.shellDiscard("input tap " + chip.centerX() + " " + chip.centerY());
+                    t.await(t.field("msime-test-plain").and(node -> !empty(node)
+                        && node.getText().toString().codePoints().anyMatch(cp -> cp >= 0x4e00 && cp <= 0x9fff)));
+                    clear();
+                }
+            }
+        } finally {
+            if (original == null) Files.deleteIfExists(local.toPath());
+            else t.publish(local, original);
+            t.restartIme();
+        }
+    }
+
+    private static void sameEdges(Rect keys, Rect actual, String name) {
+        check(keys.left == actual.left && keys.right == actual.right, name + "与键区未对齐：" + actual + " / " + keys);
     }
 
     private void chinese() throws Exception {

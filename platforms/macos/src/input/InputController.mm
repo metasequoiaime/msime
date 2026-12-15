@@ -5529,6 +5529,10 @@ static NSUInteger MSIMEAdaptiveHighlightIndex(NSArray<NSDictionary *> *entries, 
         });
         return YES;
     };
+    if ([route isEqualToString:@"local-clipboard"]) {
+        [shared performSelector:@selector(showLocalClipboardWithOptions:selectionAttempt:) withObject:options withObject:selection];
+        return YES;
+    }
     MSIMEDesktopInputSession *inputSession = [[MSIMEDesktopInputSession alloc]
         initWithTargetPID:application.processIdentifier launchTime:application.launchDate.timeIntervalSince1970
         clipboard:[route isEqualToString:@"cloud-clipboard"] || [route isEqualToString:@"emoji"]
@@ -5594,6 +5598,7 @@ static NSUInteger MSIMEAdaptiveHighlightIndex(NSArray<NSDictionary *> *entries, 
 #include "InputControllerQuickPhrase.inc"
 #include "InputControllerAddSelectedWord.inc"
 #include "InputControllerCloudClipboardHotkey.inc"
+#include "InputControllerLocalClipboardHotkey.inc"
 
 - (BOOL)synchronizeManagedEnglishMode {
     if ([self quickPhraseModeActive]) return YES;
@@ -8493,6 +8498,7 @@ static BOOL MSIMEClaimPreferenceRecovery(NSString *directory) {
     if ([self handleQuickPhraseHotkey:event]) return YES;
     if ([self handleAddSelectedWordHotkey:event client:sender]) return YES;
     if ([self handleCloudClipboardHotkey:event]) return YES;
+    if ([self handleLocalClipboardHotkey:event]) return YES;
     const NSEventModifierFlags competing = NSEventModifierFlagCommand | NSEventModifierFlagControl | NSEventModifierFlagOption;
     if (_doubaoVoiceRequest) [self cancelDoubaoVoiceInput];
     if (_liveVoiceToken) [self cancelLiveVoiceInput];

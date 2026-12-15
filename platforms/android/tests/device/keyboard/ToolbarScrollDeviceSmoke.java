@@ -14,13 +14,25 @@ import org.json.JSONObject;
 
 /** 在真实编辑器中横划溢出的工具栏，确认没有误输入且两端仍可操作。 */
 public final class ToolbarScrollDeviceSmoke extends DeviceSmoke {
+    private boolean phraseCorners;
+
+    @Override public void onCreate(Bundle arguments) {
+        phraseCorners = arguments != null && "true".equals(arguments.getString("phrase-corners"));
+        super.onCreate(arguments);
+    }
+
     @Override protected String successDescription() {
+        if (phraseCorners) return "底栏左右两角打开常用语与剪贴板";
         return Build.VERSION.SDK_INT < 30
             ? "real toolbar swipe, fixed edges, calculator and dismiss; panel accessibility unavailable below API30"
             : "real toolbar swipe, fixed edges, calculator, last tool, more, return and dismiss";
     }
 
     @Override protected void runChecks() throws Exception {
+        if (phraseCorners) {
+            new BottomBarPhraseDeviceChecks(this).run();
+            return;
+        }
         File root = getTargetContext().getFilesDir().getCanonicalFile();
         JSONObject options = read(new File(root, "runtime-options.json"));
         File preferences = new File(options.getString("preferences_directory"), "preferences.json").getCanonicalFile();

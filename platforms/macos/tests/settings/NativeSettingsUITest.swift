@@ -76,6 +76,7 @@ private final class FakeDocument: @unchecked Sendable {
           ["key": "update_auto_download", "offered": offered, "enabled": offered],
           ["key": "keybindings.add_selected_word", "offered": true, "enabled": true],
           ["key": "keybindings.open_cloud_clipboard", "offered": true, "enabled": true],
+          ["key": "keybindings.open_local_clipboard", "offered": true, "enabled": true],
         ],
         "preserve_english_keys": preservable.map { ["key": $0.ascii, "ascii": $0.ascii, "chinese": $0.chinese] },
       ]
@@ -87,7 +88,7 @@ private final class FakeDocument: @unchecked Sendable {
 
   /// 照 `KeybindingPreferences::check_toggle_hotkey` 回答选中文字造词槽位：空串是不绑定，必须带 Ctrl、Alt 或 Meta，出厂的 `Ctrl+Period` 归标点切换占着。
   private static func checkHotkey(_ request: [String: Any]) -> [String: Any] {
-    guard ["add_selected_word", "open_cloud_clipboard"].contains(request["field"] as? String ?? ""), let chord = request["chord"] as? String else { return ["ok": false, "kind": "invalid"] }
+    guard ["add_selected_word", "open_cloud_clipboard", "open_local_clipboard"].contains(request["field"] as? String ?? ""), let chord = request["chord"] as? String else { return ["ok": false, "kind": "invalid"] }
     if chord.isEmpty { return ["ok": true, "chord": ""] }
     let parts = chord.split(separator: "+").map(String.init)
     guard parts.count > 1, !Set(parts.dropLast()).isDisjoint(with: ["Ctrl", "Alt", "Meta"]) else { return ["ok": false, "kind": "invalid"] }
@@ -134,6 +135,7 @@ private final class FakeDocument: @unchecked Sendable {
     try await testAddSelectedWordHotkey()
     testHotkeyChordNames()
     try await testCloudClipboardShortcut()
+    try await testLocalClipboardShortcut()
     testShortcutChord()
     testPages()
     testPatchShape()
@@ -141,6 +143,7 @@ private final class FakeDocument: @unchecked Sendable {
     testSingleInstance()
     testRustTable()
     await NativeSettingsWubiPlacementTest.run()
+    try await NativeSettingsWebDAVTest.run()
     print("NativeSettingsUITest passed")
   }
 
@@ -277,7 +280,8 @@ private final class FakeDocument: @unchecked Sendable {
     await settings.reload()
     let key = SettingsKey.symbolPanelLeftOptionHold
     check(key == "keybindings.symbol_panel_left_option_hold", "the key matches controls.rs")
-    check(NativeSettingsPage.keys.keys == [SettingsKey.shiftTapUppercaseEnglish, key, SettingsKey.addSelectedWord, SettingsKey.openCloudClipboard],
+    check(NativeSettingsPage.keys.keys == [SettingsKey.shiftTapUppercaseEnglish, key, SettingsKey.addSelectedWord,
+                                         SettingsKey.openLocalClipboard, SettingsKey.openCloudClipboard],
           "the rows belong to the keys group, Shift first, the hotkeys last")
     guard let row = settings.controls?.control(key) else { return check(false, "Rust lists the row") }
     check(row.offered && row.enabled, "the row is offered and enabled")
@@ -480,6 +484,23 @@ private final class FakeDocument: @unchecked Sendable {
     check((document.current.preferences["keybindings"] as? [String: Any])?["switch_language_shift"] as? Bool == true, "other keys stay")
   }
 
+  @MainActor static func testLocalClipboardShortcut() async throws {
+    let document = FakeDocument()
+    let settings = store(document)
+    await settings.reload()
+    let key = SettingsKey.openLocalClipboard
+    check(settings.controls?.offers(key) == true && settings.value(key) == nil, "本地剪贴板快捷键缺省不绑定")
+    let accepted = await settings.checkToggleHotkey(field: "open_local_clipboard", chord: "Ctrl+Alt+KeyB")
+    check(accepted == .accepted("Ctrl+Alt+KeyB"), "可以录入本地剪贴板快捷键")
+    _ = await settings.write(SettingsKey.openCloudClipboard, "Ctrl+Alt+KeyV").value
+    _ = await settings.write(key, "Ctrl+Alt+KeyB").value
+    _ = await settings.write(key, nil).value
+    let after = document.current.preferences["keybindings"] as? [String: Any]
+    check(after?["open_local_clipboard"] == nil && after?["open_cloud_clipboard"] as? String == "Ctrl+Alt+KeyV",
+          "清除本地快捷键时保留云剪贴板快捷键")
+    check(ShortcutChord.ownerName("open_local_clipboard") == "打开本地剪贴板", "冲突提示能指出本地剪贴板快捷键")
+  }
+
   static func testShortcutChord() {
     check(ShortcutChord.keyName(keyCode: 9, character: "v") == "KeyV", "a letter follows the layout character")
     // Dvorak：V 位上打出的是句号。
@@ -544,6 +565,13 @@ private final class FakeDocument: @unchecked Sendable {
     check(withCollections.selection == .dictionary, "能打开只包含管理操作的词库页")
     check(opens == 0, "切换词库页时不打开词库分组窗口")
     check(withCollections.openDictionaryCollections?() == true && opens == 1, "打开操作调用宿主一次")
+    check(NativeSettingsPage.resolve("webdav", in: controls(punctuation: true)) == .keys, "未提供同步入口的宿主沿用原有分组")
+    check(NativeSettingsPage.resolve("webdav", in: controls(keys: false, punctuation: false), offersWebDAV: true) == .webDAV, "未提供其他设置时仍能打开同步页")
+    let withBoth = NativeSettingsNavigation(requested: "webdav", openDictionaryCollections: { true }, offersWebDAV: true)
+    withBoth.settle(with: available)
+    check(withBoth.selection == .webDAV &&
+          withBoth.availablePages(in: available) == [.keys, .punctuation, .dictionary, .updates, .webDAV],
+          "同一宿主提供词库和同步时，直接打开同步页并显示两个入口")
   }
 
   static func testPatchShape() {

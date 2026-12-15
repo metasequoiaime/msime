@@ -153,6 +153,7 @@ SwitchLanguageHotkeys ReadConfiguredSwitchLanguageHotkeys()
         if (keybindings.is_object())
         {
             result.shift = keybindings.value("switch_language_shift", true);
+            result.shift_select_candidates = keybindings.value("shift_tap_select_candidates", false);
             result.ctrl = keybindings.value("switch_language_ctrl", false);
             result.ctrl_alt_space = keybindings.value("switch_language_ctrl_alt_space", true);
             result.character_set_ctrl_shift_f = keybindings.value("toggle_character_set_ctrl_shift_f", true);
