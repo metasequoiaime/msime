@@ -58,10 +58,14 @@ function Assert-SettingsWebDav($window) {
     if ((Find-ById $dialog 'settings-webdav-sync').Current.IsEnabled) { throw 'Unregistered device is allowed to sync' }
     Save-Window $window 'light-settings-webdav-configured.png'
     Set-WebDavField $dialog 'settings-webdav-url' 'http://127.0.0.1:9/another-drive'
+    $deadline = [DateTime]::UtcNow.AddSeconds(10)
+    while (((Find-ById $dialog 'settings-webdav-save').Current.IsEnabled) -and [DateTime]::UtcNow -lt $deadline) { Start-Sleep -Milliseconds 150 }
     if ((Find-ById $dialog 'settings-webdav-save').Current.IsEnabled) { throw 'Changing WebDAV server can reuse saved credentials' }
     Invoke-WebDavElement (Wait-WebDavElement $dialog 'settings-webdav-stop' -Enabled)
     if (-not (Get-WebDavConfig)) { throw 'Opening stop confirmation cleared the drive' }
     Invoke-WebDavElement (Wait-WebDavElement $dialog 'settings-webdav-confirm' -Enabled)
+    $deadline = [DateTime]::UtcNow.AddSeconds(10)
+    while (((Find-ById $dialog 'settings-webdav-stop') -or (Get-WebDavConfig)) -and [DateTime]::UtcNow -lt $deadline) { Start-Sleep -Milliseconds 150 }
     Wait-WebDavElement $dialog 'settings-webdav-url' -Enabled | Out-Null
     if (Get-WebDavConfig) { throw 'Confirming stop did not clear the WebDAV connection' }
     Close-WebDavDialog $dialog
