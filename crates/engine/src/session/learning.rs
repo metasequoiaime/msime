@@ -871,7 +871,7 @@ impl InputSession {
             return None;
         };
         // 五笔原生词库词也记相邻词，整句模型的适用范围由原来的门控决定。
-        let learns_wubi_sequence = self.wubi_prediction_learning
+        let learns_wubi_sequence = self.non_pinyin_prediction_learning
             && self.is_wubi()
             && Self::is_wubi_native_candidate(selected)
             && selected.source.is_dictionary()
@@ -897,6 +897,31 @@ impl InputSession {
             self.chain.reset();
             return None;
         };
+        self.record_personal_words(words, dictionary, composition_left)
+    }
+
+    /// 记录粤拼选词或注音确认转换时真正上屏的纯汉字。
+    pub(super) fn record_prediction_word(
+        &mut self,
+        word: &str,
+        composition_left: bool,
+    ) -> Option<String> {
+        if !self.non_pinyin_prediction_learning
+            || !self.personal_prediction_applies()
+            || !is_all_han(word)
+        {
+            self.chain.reset();
+            return None;
+        }
+        self.record_personal_words(&[word], true, composition_left)
+    }
+
+    fn record_personal_words(
+        &mut self,
+        words: &[&str],
+        dictionary: bool,
+        composition_left: bool,
+    ) -> Option<String> {
         let now = self.steady_now();
         let continues = self.chain.same_composition && self.chain.previous.is_some();
         let mut transitions = Vec::with_capacity(words.len());

@@ -294,7 +294,13 @@ impl InputSession {
             } else {
                 self.reset_composition();
             }
-            self.chain.reset();
+            if cantonese_row {
+                if let Some(context_diagnostic) = self.record_prediction_word(&text, composing) {
+                    diagnostic.get_or_insert(context_diagnostic);
+                }
+            } else {
+                self.chain.reset();
+            }
             return committed(Some(text.to_string()), diagnostic);
         }
         if self.korean_rules_apply() || self.vietnamese_rules_apply() || self.tibetan_rules_apply()

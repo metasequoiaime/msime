@@ -381,6 +381,9 @@ impl Session {
             return KeyResult::handled();
         }
         match command {
+            Command::CommitRawWithoutLearning if self.input.zhuyin_rules_apply() => {
+                self.dispatch_command(command)
+            }
             Command::CommitRawWithoutLearning => self.commit_raw_without_learning(),
             Command::CommitRaw if self.learn_typed_spellings_on_enter => {
                 self.commit_raw_learning_typed_spellings()
@@ -401,9 +404,12 @@ impl Session {
                 self.input.handle_command(command)
             };
         }
-        let selected = (self.prediction.enabled && command == Command::CommitCandidate)
-            .then(|| self.snapshot().candidates.first().cloned())
-            .flatten();
+        let confirms_zhuyin = self.input.zhuyin_rules_apply()
+            && matches!(command, Command::CommitRaw | Command::CommitCandidate);
+        let selected =
+            (self.prediction.enabled && command == Command::CommitCandidate && !confirms_zhuyin)
+                .then(|| self.snapshot().candidates.first().cloned())
+                .flatten();
         if self.nine_key.active() {
             // 九宫格没有整句改字，改字的光标键就是它的光标键。
             let command = match command {
@@ -417,7 +423,13 @@ impl Session {
             return result;
         }
         let result = self.input.handle_command(command);
-        self.predict_after_commit(selected, &result);
+        if confirms_zhuyin {
+            if let Some(word) = result.commit.as_deref() {
+                self.show_prediction(word, "", word, word);
+            }
+        } else {
+            self.predict_after_commit(selected, &result);
+        }
         result
     }
 
@@ -760,10 +772,13 @@ impl Session {
     pub fn set_prediction_allowed(&mut self, allowed: bool) {
         self.candidates_may_change();
         self.prediction.set_allowed(allowed);
-        let learn_wubi = self.prediction.enabled && allowed;
-        if self.input.wubi_prediction_learning != learn_wubi {
-            self.input.wubi_prediction_learning = learn_wubi;
-            if self.input.is_wubi() {
+        let learn_sequence = self.prediction.enabled && allowed;
+        if self.input.non_pinyin_prediction_learning != learn_sequence {
+            self.input.non_pinyin_prediction_learning = learn_sequence;
+            if matches!(
+                self.input.scheme(),
+                SchemeType::Wubi | SchemeType::Cantonese | SchemeType::Zhuyin
+            ) {
                 self.input.chain.reset_words();
             }
         }
@@ -1238,10 +1253,6 @@ impl Session {
             || self.input.has_composition()
             || self.input.dedicated_english
             || self.input.local_mode != LocalInputMode::None
-            || !matches!(
-                self.input.scheme(),
-                SchemeType::Quanpin | SchemeType::Shuangpin | SchemeType::Wubi
-            )
         {
             return;
         }
@@ -1253,12 +1264,14 @@ impl Session {
             .sentence_words
             .last()
             .map_or(selected.word.as_str(), String::as_str);
-        self.show_prediction(
-            &selected.word,
-            &selected.canonical_pinyin,
-            &selected.word,
-            previous,
-        );
+        let pinyin = match self.input.scheme() {
+            SchemeType::Quanpin | SchemeType::Shuangpin | SchemeType::Wubi => {
+                selected.canonical_pinyin.as_str()
+            }
+            SchemeType::Cantonese if cantonese_learning::is_cantonese_row(&selected) => "",
+            _ => return,
+        };
+        self.show_prediction(&selected.word, pinyin, &selected.word, previous);
     }
 
     fn show_prediction(&mut self, word: &str, pinyin: &str, committed: &str, previous: &str) {

@@ -93,8 +93,8 @@ pub(super) struct InputSession {
     /// 回车上屏英文拼写时是否学进英文词库（`SessionOptions::learn_english_on_enter`）。
     pub learn_english_on_enter: bool,
     pub personal_context_enabled: bool,
-    /// 五笔词序记录跟随已开启的联想和宿主隐私状态。
-    pub(super) wubi_prediction_learning: bool,
+    /// 非拼音方案的词序记录跟随已开启的联想和宿主隐私状态。
+    pub(super) non_pinyin_prediction_learning: bool,
     pub punctuation: PunctuationPolicy,
     pub frequency: FrequencyAdjustmentOptions,
     pub local_mode_options: LocalModeOptions,
@@ -231,7 +231,7 @@ impl InputSession {
             learning_enabled: true,
             learn_english_on_enter: options.learn_english_on_enter,
             personal_context_enabled: true,
-            wubi_prediction_learning: options.next_word_prediction,
+            non_pinyin_prediction_learning: options.next_word_prediction,
             punctuation: PunctuationPolicy::default(),
             frequency: FrequencyAdjustmentOptions::default(),
             local_mode_options: LocalModeOptions::default(),
@@ -982,7 +982,7 @@ impl InputSession {
             Command::ConvertHanja => ZhuyinKey::OpenList,
             Command::Cancel => ZhuyinKey::Escape,
             Command::Backspace => ZhuyinKey::Backspace,
-            // `CommitRawWithoutLearning` 到不了组字（`Session::command` 已经换掉），与 `CommitRaw` 同列只为穷尽。
+            // 注音的原样上屏命令保留不学习的标记，确认转换时用它断开词序。
             Command::CommitRaw | Command::CommitRawWithoutLearning => ZhuyinKey::Enter,
             Command::CommitCandidate if self.engine.zhuyin_list_open() => {
                 return Some(self.select_candidate(0));
@@ -1013,8 +1013,13 @@ impl InputSession {
         if key != ZhuyinKey::Enter || committed.is_empty() {
             return Some(KeyResult::handled());
         }
-        self.chain.reset();
-        Some(KeyResult::committed(committed))
+        let diagnostic = if command == Command::CommitRawWithoutLearning {
+            self.chain.reset();
+            None
+        } else {
+            self.record_prediction_word(&committed, false)
+        };
+        Some(KeyResult::committed(committed).with_diagnostic(diagnostic))
     }
 
     /// input_session.cpp:294-406.
