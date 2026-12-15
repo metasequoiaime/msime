@@ -1,5 +1,5 @@
 use super::*;
-use msime_engine::ordering::LATTICE_SOURCE;
+use msime_engine::ordering::{StaticEvidence, LATTICE_SOURCE};
 use msime_engine::CandidateSource;
 
 struct SentenceEngine(Fixture);
@@ -158,4 +158,97 @@ fn compact_sentence_readings_keep_explicit_boundaries_and_settled_comparisons() 
             "{raw}, settled={settled}"
         );
     }
+}
+
+#[test]
+fn compact_sentence_readings_offer_longer_words_after_the_first_page() {
+    let reading = "bai'hao'miao'ji";
+    let alternative = "bai'hao'mi'ao'ji";
+    let dictionary = CandidateSource::Database as u8;
+    let rows = [
+        ("摆好妙计", reading, LATTICE_SOURCE, 2, 58_000),
+        ("百号妙计", reading, LATTICE_SOURCE, 2, 57_000),
+        ("摆好妙极", reading, LATTICE_SOURCE, 2, 56_000),
+        ("摆好", "bai'hao", dictionary, 0, 0),
+        ("白毫米澳籍", alternative, LATTICE_SOURCE, 2, 55_000),
+        ("百号", "bai'hao", dictionary, 0, 0),
+        ("白海", "bai'hai", dictionary, 0, 0),
+        ("白", "bai", dictionary, 0, 0),
+        ("败号米澳籍", alternative, LATTICE_SOURCE, 2, 54_000),
+        ("白号米澳级", alternative, LATTICE_SOURCE, 2, 53_000),
+        ("摆号米澳级", alternative, LATTICE_SOURCE, 2, 52_000),
+        ("百号妙极", reading, LATTICE_SOURCE, 2, 51_000),
+        ("白毫秒级", reading, LATTICE_SOURCE, 3, 48_000),
+        ("百毫秒级", reading, LATTICE_SOURCE, 3, 47_000),
+        ("包毫秒级", "bao'hao'miao'ji", LATTICE_SOURCE, 3, 55_000),
+    ];
+    let run = |with_lexical_evidence, fixed_after_first_page| {
+        let mut positions = vec![0; rows.len()];
+        if fixed_after_first_page {
+            positions[6] = 5;
+        }
+        let mut runtime = Runtime::new(
+            SentenceEngine(Fixture {
+                local_mode: "none".into(),
+                words: rows.iter().map(|(text, ..)| (*text).into()).collect(),
+                codes: rows.iter().map(|(_, code, ..)| (*code).into()).collect(),
+                sources: rows.iter().map(|(_, _, source, ..)| *source).collect(),
+                positions,
+                static_evidence: rows
+                    .iter()
+                    .map(|(text, _, _, longest, score)| {
+                        Some(StaticEvidence {
+                            log_prob_milli_nats: *score,
+                            characters: text.chars().count(),
+                            longest_word_characters: if with_lexical_evidence {
+                                *longest
+                            } else {
+                                0
+                            },
+                        })
+                    })
+                    .collect(),
+                ..Fixture::default()
+            }),
+            6,
+        )
+        .unwrap();
+        runtime.set_settled_rerank_enabled(false);
+        runtime.enable_compact_sentence_readings();
+        runtime.focus(true).unwrap();
+        for value in b"baihaomiaoji".iter().copied() {
+            runtime
+                .dispatch(Action::Character {
+                    value,
+                    shift: false,
+                })
+                .unwrap();
+        }
+        let snapshot = runtime.all_candidates();
+        (runtime, snapshot)
+    };
+    let (_, original) = run(false, false);
+    let (mut runtime, changed) = run(true, false);
+    let original_text: Vec<_> = original.candidates.iter().map(|row| &row.text).collect();
+    let changed_text: Vec<_> = changed.candidates.iter().map(|row| &row.text).collect();
+    assert_eq!(original_text[..6], changed_text[..6]);
+    assert_eq!(changed_text[6], "白毫秒级");
+    assert_eq!(changed_text[7], "百毫秒级");
+    assert_eq!(original_text.len(), changed_text.len());
+    assert!(original_text.iter().all(|text| changed_text.contains(text)));
+    let moved = &changed.candidates[7];
+    let second_page = runtime.candidate_range(6, 6);
+    assert_eq!(second_page.candidates[1].id, moved.id);
+    let result = runtime
+        .dispatch(Action::SelectAnyCandidate(moved.id))
+        .unwrap();
+    assert_eq!(result.commit.as_deref(), Some("百毫秒级"));
+
+    let (_, original) = run(false, true);
+    let (_, changed) = run(true, true);
+    assert!(original
+        .candidates
+        .iter()
+        .map(|row| &row.text)
+        .eq(changed.candidates.iter().map(|row| &row.text)));
 }
