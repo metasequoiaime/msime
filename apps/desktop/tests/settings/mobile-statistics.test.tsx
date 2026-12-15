@@ -224,6 +224,38 @@ test("missing figures read as a dash rather than zero", async () => {
   expect(screen.queryByRole("heading", { name: "选词位置" })).toBeNull();
 });
 
+test("English badges use the host's progress and keep unknown badge names", async () => {
+  const data = summary();
+  data.achievements.push(badge("future_badge", "新", "新徽章", "宿主说明", "fun", 1, 4, null));
+  const value = client({ summary: vi.fn().mockResolvedValue(data) });
+  const page = (language: SettingsLanguage) => (
+    <SettingsLanguageContext.Provider value={language}>
+      <ToastProvider>
+        <TypingStatisticsPage client={value} mobile look="harmony" />
+      </ToastProvider>
+    </SettingsLanguageContext.Provider>
+  );
+  const view = render(page("en"));
+  fireEvent.click(await screen.findByRole("tab", { name: "Badges" }));
+  expect(screen.getByRole("region", { name: "1 of 4 badges unlocked" })).toBeTruthy();
+  const earned = screen.getByRole("button", {
+    name: "First 10,000, Unlocked, Type 10,000 characters in total",
+  });
+  expect(within(earned).getByText("10K")).toBeTruthy();
+  const working = screen.getByRole("button", {
+    name: "One Million, Locked, 517,000 more characters",
+  });
+  expect(within(working).getByText("48%")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "新徽章, Locked, 宿主说明" })).toBeTruthy();
+  fireEvent.click(earned);
+  await screen.findByText("Unlocked First 10,000 · Type 10,000 characters in total");
+
+  view.rerender(page("zh-CN"));
+  expect(screen.getByRole("tab", { name: "成就" }).getAttribute("aria-selected")).toBe("true");
+  expect(screen.getByRole("button", { name: "著作等身，未解锁，还差 51.7 万字" })).toBeTruthy();
+  expect(value.summary).toHaveBeenCalledOnce();
+});
+
 test.each(["harmony", "hm2"] as const)(
   "%s rewords the same statistics without reloading them",
   async (look) => {
