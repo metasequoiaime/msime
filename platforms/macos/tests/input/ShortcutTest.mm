@@ -10,6 +10,7 @@
 #import <ServiceManagement/ServiceManagement.h>
 #import "../settings/TestPreferenceSuite.h"
 #import "../settings/PreferenceViewLookup.h"
+#import "CandidateCorrectionDisplayTest.h"
 
 // 既有候选文字回归使用出厂徽标；包装只属于本测试，不让其他引入控制器的测试产生未使用函数。
 static NSString *CandidateDisplay(NSDictionary *candidate, BOOL traditional) {
@@ -16474,6 +16475,10 @@ int main(int argc, char **argv) {
             TestExpandedCandidateGridGeneration();
             TestExpandedCandidatePartialSelection();
             TestAdaptiveCandidatePaginationKeepsCurrentPage();
+            return 0;
+        }
+        if (argc == 2 && std::string(argv[1]) == "--correction-display") {
+            TestCandidateCorrectionDisplay();
             return 0;
         }
         if (argc == 2 && std::string(argv[1]) == "--session-recovery") {
