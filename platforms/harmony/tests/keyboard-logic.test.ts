@@ -9460,11 +9460,12 @@ function glideCentre(keys: (GlideKeyRect | null)[], letter: string): GlidePoint 
   return { x: key.left + key.width / 2, y: key.top + key.height / 2, t: 0 };
 }
 
-group("glide typing is armed only on the quanpin letters of the 26-key face", () => {
+group("26 键滑行限于全拼与粤语双拼", () => {
   const armed: GlideArming = {
     enabled: true,
     lettersLayer: true,
     engineScheme: GlideTypingPolicy.QUANPIN_SCHEME,
+    cantoneseShuangpin: false,
     english: false,
     localMode: "none",
     composes: true,
@@ -9475,7 +9476,13 @@ group("glide typing is armed only on the quanpin letters of the 26-key face", ()
     !GlideTypingPolicy.armed({ ...armed, lettersLayer: false }),
     "not over nine-key, handwriting, stroke, Korean or Zhuyin keys, the symbol layer or a surface",
   );
-  check(!GlideTypingPolicy.armed({ ...armed, engineScheme: 1 }), "not in any scheme but quanpin");
+  check(!GlideTypingPolicy.armed({ ...armed, engineScheme: 1 }), "普通话双拼尚未接入");
+  const cantonese: GlideArming = { ...armed, engineScheme: 5, cantoneseShuangpin: true };
+  check(GlideTypingPolicy.armed(cantonese), "粤语双拼使用原滑行开关");
+  check(!GlideTypingPolicy.armed({ ...cantonese, cantoneseShuangpin: false }), "普通粤拼没有滑行");
+  check(!GlideTypingPolicy.armed({ ...cantonese, engineScheme: 0 }), "粤语词库未就绪且会话仍是全拼");
+  check(!GlideTypingPolicy.armed({ ...cantonese, lettersLayer: false }), "粤语双拼只在字母面滑行");
+  check(!GlideTypingPolicy.armed({ ...cantonese, enabled: false }), "粤语双拼也遵守总开关");
   check(!GlideTypingPolicy.armed({ ...armed, english: true }), "not in dedicated English");
   check(
     !GlideTypingPolicy.armed({ ...armed, localMode: "v" }),
@@ -9541,6 +9548,28 @@ group("a touch becomes a glide over another letter, far enough sideways", () => 
     "a touch that did not go down on a letter never glides",
   );
   check(!GlideTypingPolicy.starts(nIndex, -1, n.x, n.x + 60, width), "nor does one over no letter");
+});
+
+group("粤语双拼滑行可以滑入分号，起笔仍须在字母键上", () => {
+  const keys = glideKeyboard();
+  const semicolon: GlideKeyRect = { left: 333, top: 148, width: 30, height: 40 };
+  const m = glideCentre(keys, "m");
+  const end: GlidePoint = { x: 348, y: 168, t: 90 };
+  check(GlideTypingPolicy.keyAt(keys, end.x, end.y, 2, 4) === -1, "全拼不命中分号");
+  const final = GlideTypingPolicy.keyAt(keys, end.x, end.y, 2, 4, semicolon);
+  check(final === 26, "粤语双拼命中分号");
+  check(GlideTypingPolicy.starts(GlideTypingPolicy.letterIndex("m"), final, m.x, end.x, 30),
+    "m 可以滑到分号");
+  check(!GlideTypingPolicy.starts(final, GlideTypingPolicy.letterIndex("m"), end.x, m.x, 30),
+    "分号不能作为起笔键");
+  const body = GlideTypingPolicy.request(keys, [m, end], semicolon);
+  const request = JSON.parse(body as string) as { keys: number[][]; semicolon: number[]; points: number[][] };
+  check(request.keys.length === 26, "分号不占字母槽");
+  check(request.semicolon.join(",") === "338,68", "分号中心沿用字母几何的坐标原点");
+  check(request.points[1].slice(0, 2).join(",") === request.semicolon.join(","),
+    "分号处采到的轨迹点与韵母中心对齐");
+  check(GlideTypingPolicy.request(keys, [m, end], { ...semicolon, width: 0 }) === null,
+    "分号几何无效时不发请求");
 });
 
 group("the bottom row's wider keys do not set the glide key size", () => {
