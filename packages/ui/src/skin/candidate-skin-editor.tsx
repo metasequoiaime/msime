@@ -27,7 +27,7 @@ import {
   decorationMotions,
   deriveSkinId,
   draftColorKeys,
-  draftColorTitles,
+  draftColorTitle,
   draftFromSkin,
   draftFromTheme,
   draftProblems,
@@ -84,6 +84,7 @@ function ImageRow({
   onPick: (file: File) => void;
   onRemove: () => void;
 }) {
+  const text = useSettingsText();
   const input = useRef<HTMLInputElement>(null);
   return (
     <Row
@@ -95,7 +96,7 @@ function ImageRow({
             <span className={`block ${settings.skinEditorImageName}`}>
               {image.fileName} · {image.width}×{image.height} · {Math.ceil(image.byteLength / 1024)}{" "}
               KB
-              {image.animated ? " · 动图" : ""}
+              {image.animated ? text(" · 动图", " · Animated") : ""}
             </span>
           )}
         </>
@@ -106,15 +107,18 @@ function ImageRow({
           <ActionButton
             action={onRemove}
             disabled={disabled}
-            label="移除"
-            ariaLabel={`移除${label}`}
+            label={text("移除", "Remove")}
+            ariaLabel={text(`移除${label}`, `Remove ${label}`)}
           />
         )}
         <ActionButton
           action={() => input.current?.click()}
           disabled={disabled}
-          label={image ? "更换图片" : "选择图片"}
-          ariaLabel={`${image ? "更换" : "选择"}${label}`}
+          label={image ? text("更换图片", "Replace image") : text("选择图片", "Choose image")}
+          ariaLabel={text(
+            `${image ? "更换" : "选择"}${label}`,
+            `${image ? "Replace" : "Choose"} ${label}`,
+          )}
         />
         <input
           ref={input}
@@ -213,7 +217,7 @@ export function CandidateSkinEditor({
   const [editingMode, setEditingMode] = useState<DraftMode>("light");
   const [orientation, setOrientation] = useState<DraftLayout>("horizontal");
   const [imageErrors, setImageErrors] = useState<
-    Partial<Record<"background" | "decoration", string>>
+    Partial<Record<"background" | "decoration", { error: unknown }>>
   >({});
   const [ownId, setOwnId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -336,7 +340,7 @@ export function CandidateSkinEditor({
   };
 
   const pickImage = (slot: "background" | "decoration", file: File) => {
-    setImageErrors((current) => ({ ...current, [slot]: "" }));
+    setImageErrors((current) => ({ ...current, [slot]: undefined }));
     void readDraftImage(file).then(
       (image) =>
         update((current) =>
@@ -366,12 +370,7 @@ export function CandidateSkinEditor({
                     },
               },
         ),
-      (error: unknown) =>
-        setImageErrors((current) => ({
-          ...current,
-          [slot]:
-            error instanceof DraftImageError ? error.message : "无法读取这张图片，请换一张再试。",
-        })),
+      (error: unknown) => setImageErrors((current) => ({ ...current, [slot]: { error } })),
     );
   };
 
@@ -419,13 +418,24 @@ export function CandidateSkinEditor({
   };
 
   const palette = draft.palettes[shownMode];
-  const contrast = paletteContrast(palette, shownMode);
+  const contrast = paletteContrast(palette, shownMode, text);
   const lowContrast = contrast.filter((reading) => !reading.ok);
   const problemFor = (field: string) =>
     showProblems ? problems.find((problem) => problem.field === field)?.message : undefined;
   const decoration = draft.decoration;
   const background = draft.background;
-  const schema2Note = "打开后皮肤写成第 2 版清单，较早版本的输入法读不了它。";
+  const schema2Note = text(
+    "打开后皮肤写成第 2 版清单，较早版本的输入法读不了它。",
+    " This uses version 2 of the skin manifest, which older versions of the IME cannot read.",
+  );
+  const paletteModeTitle = shownMode === "dark" ? text("深色", "Dark") : text("浅色", "Light");
+  const imageErrorMessage = (slot: "background" | "decoration") => {
+    const failure = imageErrors[slot];
+    if (!failure) return null;
+    return failure.error instanceof DraftImageError
+      ? failure.error.localizedMessage(text)
+      : text("无法读取这张图片，请换一张再试。", "Could not read this image. Try a different one.");
+  };
 
   return (
     <div className="flex flex-col gap-6">
@@ -714,13 +724,20 @@ export function CandidateSkinEditor({
       </GroupList>
 
       {modes.length > 0 && (
-        <GroupList title="配色">
+        <GroupList title={text("配色", "Colors")}>
           {modes.length > 1 && (
-            <Row title="正在编辑" description="浅色和深色模式各有一套配色。">
+            <Row
+              title={text("正在编辑", "Editing mode")}
+              description={text(
+                "浅色和深色模式各有一套配色。",
+                "Light and dark modes have independent colors.",
+              )}
+            >
               <Segmented
+                aria-label={text("正在编辑", "Editing mode")}
                 options={[
-                  { value: "light", label: "浅色" },
-                  { value: "dark", label: "深色" },
+                  { value: "light", label: text("浅色", "Light") },
+                  { value: "dark", label: text("深色", "Dark") },
                 ]}
                 value={shownMode}
                 onChange={setEditingMode}
@@ -730,13 +747,20 @@ export function CandidateSkinEditor({
           {draftColorKeys.map((key: DraftColorKey) => (
             <HexColorRow
               key={`${shownMode}-${key}`}
-              title={`${draftColorTitles[key]}（${shownMode === "dark" ? "深色" : "浅色"}）`}
+              title={`${draftColorTitle(key, text)}${text(`（${paletteModeTitle}）`, ` (${paletteModeTitle})`)}`}
               value={palette[key]}
               onChange={(value) => patchPalette(shownMode, { [key]: value })}
             />
           ))}
-          <Row title="选中竖条" description="选中的候选前画一条强调色竖条。">
+          <Row
+            title={text("选中竖条", "Selection bar")}
+            description={text(
+              "选中的候选前画一条强调色竖条。",
+              "Show an accent bar next to the selected candidate.",
+            )}
+          >
             <Switch
+              aria-label={text("选中竖条", "Selection bar")}
               checked={palette.showSelectedBar}
               onChange={(showSelectedBar) => patchPalette(shownMode, { showSelectedBar })}
             />
@@ -746,18 +770,27 @@ export function CandidateSkinEditor({
               className={`m-0 mb-2 text-[13px] ${lowContrast.length ? "text-danger" : "[color:var(--p-sub)]"}`}
             >
               {lowContrast.length
-                ? `有 ${lowContrast.length} 组文字对比度低于 4.5:1，可能看不清。`
-                : "文字对比度都不低于 4.5:1。"}
+                ? text(
+                    `有 ${lowContrast.length} 组文字对比度低于 4.5:1，可能看不清。`,
+                    `${lowContrast.length} text color ${lowContrast.length === 1 ? "pair is" : "pairs are"} below 4.5:1 and may be hard to read.`,
+                  )
+                : text(
+                    "文字对比度都不低于 4.5:1。",
+                    "All text contrast ratios are at least 4.5:1.",
+                  )}
             </p>
             <dl
               className={settings.skinEditorContrast}
-              aria-label={`${shownMode === "dark" ? "深色" : "浅色"}配色的文字对比度`}
+              aria-label={text(
+                `${paletteModeTitle}配色的文字对比度`,
+                `${paletteModeTitle} palette text contrast`,
+              )}
             >
               {contrast.map((reading) => (
                 <div key={reading.label} className="contents">
                   <dt>{reading.label}</dt>
                   <dd className={settings.skinEditorContrastValue(reading.ok)}>
-                    {reading.ratio.toFixed(1)}:1{reading.ok ? "" : " 偏低"}
+                    {reading.ratio.toFixed(1)}:1{reading.ok ? "" : text(" 偏低", " Low")}
                   </dd>
                 </div>
               ))}
@@ -766,52 +799,65 @@ export function CandidateSkinEditor({
         </GroupList>
       )}
 
-      <GroupList title="窗口">
+      <GroupList title={text("窗口", "Window")}>
         <Row
-          title="自定义圆角"
-          description="关闭时用输入法自己的圆角。「候选窗口」页设了圆角时以那里为准。"
+          title={text("自定义圆角", "Custom corner radius")}
+          description={text(
+            "关闭时用输入法自己的圆角。「候选窗口」页设了圆角时以那里为准。",
+            "Uses the IME corner radius when off. A radius set in Candidate Window takes precedence.",
+          )}
         >
           <Switch
+            aria-label={text("自定义圆角", "Custom corner radius")}
             checked={draft.cornerRadius !== null}
             onChange={(on) => patch({ cornerRadius: on ? 8 : null })}
           />
         </Row>
         <SliderRow
-          title="圆角"
+          title={text("圆角", "Corner radius")}
+          aria-label={text("圆角", "Corner radius")}
           hidden={draft.cornerRadius === null}
           min={0}
           max={32}
           value={draft.cornerRadius ?? 8}
           displayValue={`${draft.cornerRadius ?? 8} px`}
-          valueText={`${draft.cornerRadius ?? 8} 像素`}
+          valueText={text(`${draft.cornerRadius ?? 8} 像素`, `${draft.cornerRadius ?? 8} pixels`)}
           onChange={(cornerRadius) => patch({ cornerRadius })}
         />
         <SliderRow
-          title="最小宽度"
-          description="候选少时窗口也不会比它窄；0 表示随内容。"
+          title={text("最小宽度", "Minimum width")}
+          aria-label={text("最小宽度", "Minimum width")}
+          description={text(
+            "候选少时窗口也不会比它窄；0 表示随内容。",
+            "Set a minimum width even when there are few candidates. Zero fits the content.",
+          )}
           min={0}
           max={600}
           step={10}
           value={Math.min(draft.minWidth, 600)}
           displayValue={`${draft.minWidth} px`}
-          valueText={`${draft.minWidth} 像素`}
+          valueText={text(`${draft.minWidth} 像素`, `${draft.minWidth} pixels`)}
           onChange={(minWidth) => patch({ minWidth })}
         />
       </GroupList>
 
-      <GroupList title="背景图">
+      <GroupList title={text("背景图", "Background image")}>
         <ImageRow
-          title="图片"
-          label="背景图"
-          description="画在窗口底色之上、候选之下，按窗口圆角裁剪，浅色和深色模式共用。PNG、JPEG、GIF 或 WebP，不超过 1 MB。上面的文字对比度不计背景图，换图后请看预览确认文字清楚。"
+          title={text("图片", "Image")}
+          label={text("背景图", "background image")}
+          description={text(
+            "画在窗口底色之上、候选之下，按窗口圆角裁剪，浅色和深色模式共用。PNG、JPEG、GIF 或 WebP，不超过 1 MB。上面的文字对比度不计背景图，换图后请看预览确认文字清楚。",
+            "The image goes behind candidates, follows the window corners, and is shared by both modes. Use PNG, JPEG, GIF, or WebP up to 1 MB. Check text legibility in the preview after changing the image.",
+          )}
           image={background?.image ?? null}
           disabled={saving}
           onPick={(file) => pickImage("background", file)}
           onRemove={() => patch({ background: null })}
         />
-        {imageErrors.background && <ErrorAlert>{imageErrors.background}</ErrorAlert>}
+        {imageErrors.background && <ErrorAlert>{imageErrorMessage("background")}</ErrorAlert>}
         <SelectRow
-          title="填充方式"
+          title={text("填充方式", "Image fit")}
+          aria-label={text("填充方式", "Image fit")}
           hidden={!background}
           value={background?.fit ?? "cover"}
           onChange={(event) =>
@@ -819,12 +865,13 @@ export function CandidateSkinEditor({
             patch({ background: { ...background, fit: event.target.value as BackgroundFit } })
           }
         >
-          <option value="cover">铺满（裁掉多余部分）</option>
-          <option value="contain">完整显示</option>
-          <option value="stretch">拉伸</option>
+          <option value="cover">{text("铺满（裁掉多余部分）", "Cover (crop to fit)")}</option>
+          <option value="contain">{text("完整显示", "Contain")}</option>
+          <option value="stretch">{text("拉伸", "Stretch")}</option>
         </SelectRow>
         <SliderRow
-          title="不透明度"
+          title={text("不透明度", "Opacity")}
+          aria-label={text("不透明度", "Opacity")}
           hidden={!background}
           min={0}
           max={100}
@@ -836,20 +883,27 @@ export function CandidateSkinEditor({
         />
       </GroupList>
 
-      <GroupList title="装饰图">
+      <GroupList title={text("装饰图", "Decoration image")}>
         <ImageRow
-          title="图片"
-          label="装饰图"
-          description="候选窗上方的一张小图，例如吉祥物，底部压在窗口上沿。可以是 APNG 动图。"
+          title={text("图片", "Image")}
+          label={text("装饰图", "decoration image")}
+          description={text(
+            "候选窗上方的一张小图，例如吉祥物，底部压在窗口上沿。可以是 APNG 动图。",
+            "A small image above the candidate window, with its base overlapping the top edge. Animated PNGs are supported.",
+          )}
           image={decoration?.image ?? null}
           disabled={saving}
           onPick={(file) => pickImage("decoration", file)}
           onRemove={() => patch({ decoration: null })}
         />
-        {imageErrors.decoration && <ErrorAlert>{imageErrors.decoration}</ErrorAlert>}
+        {imageErrors.decoration && <ErrorAlert>{imageErrorMessage("decoration")}</ErrorAlert>}
         <SliderRow
-          title="顶部留白"
-          description="窗口上方给装饰图留的高度。"
+          title={text("顶部留白", "Top inset")}
+          aria-label={text("顶部留白", "Top inset")}
+          description={text(
+            "窗口上方给装饰图留的高度。",
+            "The height reserved above the window for the decoration.",
+          )}
           hidden={!decoration}
           min={1}
           max={200}
@@ -858,7 +912,8 @@ export function CandidateSkinEditor({
           onChange={(topInset) => decoration && patch({ decoration: { ...decoration, topInset } })}
         />
         <SliderRow
-          title="装饰图宽度"
+          title={text("装饰图宽度", "Decoration width")}
+          aria-label={text("装饰图宽度", "Decoration width")}
           hidden={!decoration}
           min={1}
           max={400}
@@ -867,7 +922,8 @@ export function CandidateSkinEditor({
           onChange={(width) => decoration && patch({ decoration: { ...decoration, width } })}
         />
         <SelectRow
-          title="对齐"
+          title={text("对齐", "Alignment")}
+          aria-label={text("对齐", "Alignment")}
           hidden={!decoration}
           value={decoration?.align ?? "right"}
           onChange={(event) =>
@@ -875,13 +931,19 @@ export function CandidateSkinEditor({
             patch({ decoration: { ...decoration, align: event.target.value as DecorationAlign } })
           }
         >
-          <option value="left">靠左</option>
-          <option value="center">居中</option>
-          <option value="right">靠右</option>
+          <option value="left">{text("靠左", "Left")}</option>
+          <option value="center">{text("居中", "Center")}</option>
+          <option value="right">{text("靠右", "Right")}</option>
         </SelectRow>
         <SelectRow
-          title="待机动效"
-          description={`候选窗在屏幕上时装饰图的轻微动作。${schema2Note}`}
+          title={text("待机动效", "Idle motion")}
+          aria-label={text("待机动效", "Idle motion")}
+          description={
+            text(
+              "候选窗在屏幕上时装饰图的轻微动作。",
+              "Animate the decoration while the candidate window is visible.",
+            ) + schema2Note
+          }
           hidden={!decoration}
           value={decoration?.motion ?? "none"}
           onChange={(event) =>
@@ -893,27 +955,37 @@ export function CandidateSkinEditor({
         >
           {decorationMotions.map((option) => (
             <option key={option.value} value={option.value}>
-              {option.label}
+              {text(option.label, option.englishLabel)}
             </option>
           ))}
         </SelectRow>
         <SliderRow
-          title="动效周期"
+          title={text("动效周期", "Motion period")}
+          aria-label={text("动效周期", "Motion period")}
           hidden={!decoration || decoration.motion === "none"}
           min={1200}
           max={8000}
           step={100}
           value={decoration?.motionPeriodMs ?? 3000}
-          displayValue={`${((decoration?.motionPeriodMs ?? 3000) / 1000).toFixed(1)} 秒`}
+          displayValue={`${((decoration?.motionPeriodMs ?? 3000) / 1000).toFixed(1)} ${text("秒", "s")}`}
           onChange={(motionPeriodMs) =>
             decoration && patch({ decoration: { ...decoration, motionPeriodMs } })
           }
         />
       </GroupList>
 
-      <GroupList title="候选窗动效">
-        <Row title="启用动效" description={`候选窗出现、消失和选中时的动画。${schema2Note}`}>
+      <GroupList title={text("候选窗动效", "Candidate window animation")}>
+        <Row
+          title={text("启用动效", "Enable animation")}
+          description={
+            text(
+              "候选窗出现、消失和选中时的动画。",
+              "Animate the candidate window when it opens, closes, or changes selection.",
+            ) + schema2Note
+          }
+        >
           <Switch
+            aria-label={text("启用动效", "Enable animation")}
             checked={draft.animation.enabled}
             onChange={(enabled) =>
               patch({
@@ -926,14 +998,15 @@ export function CandidateSkinEditor({
         </Row>
         {(
           [
-            ["enter", "出现"],
-            ["exit", "消失"],
-            ["selection", "选中"],
+            ["enter", text("出现", "Enter")],
+            ["exit", text("消失", "Exit")],
+            ["selection", text("选中", "Selection")],
           ] as const
         ).map(([key, title]) => (
           <SelectRow
             key={key}
             title={title}
+            aria-label={title}
             hidden={!draft.animation.enabled}
             value={draft.animation[key]}
             onChange={(event) =>
@@ -947,29 +1020,34 @@ export function CandidateSkinEditor({
           >
             {animationPresets.map((option) => (
               <option key={option.value} value={option.value}>
-                {option.label}
+                {text(option.label, option.englishLabel)}
               </option>
             ))}
           </SelectRow>
         ))}
         <SliderRow
-          title="时长"
+          title={text("时长", "Duration")}
+          aria-label={text("时长", "Duration")}
           hidden={!draft.animation.enabled}
           min={40}
           max={600}
           step={10}
           value={draft.animation.durationMs}
-          displayValue={`${draft.animation.durationMs} 毫秒`}
+          displayValue={`${draft.animation.durationMs} ${text("毫秒", "ms")}`}
           onChange={(durationMs) => patch({ animation: { ...draft.animation, durationMs } })}
         />
         <SliderRow
-          title="逐行间隔"
-          description="出现时每行候选比上一行晚多久。"
+          title={text("逐行间隔", "Row delay")}
+          aria-label={text("逐行间隔", "Row delay")}
+          description={text(
+            "出现时每行候选比上一行晚多久。",
+            "The delay between candidate rows as the window appears.",
+          )}
           hidden={!draft.animation.enabled}
           min={0}
           max={80}
           value={draft.animation.staggerMs}
-          displayValue={`${draft.animation.staggerMs} 毫秒`}
+          displayValue={`${draft.animation.staggerMs} ${text("毫秒", "ms")}`}
           onChange={(staggerMs) => patch({ animation: { ...draft.animation, staggerMs } })}
         />
       </GroupList>

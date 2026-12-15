@@ -103,6 +103,21 @@ export const draftColorTitles: Record<DraftColorKey, string> = {
   border: "边框",
 };
 
+const englishDraftColorTitles: Record<DraftColorKey, string> = {
+  surface: "Window background",
+  text: "Candidate text",
+  number: "Candidate numbers",
+  translation: "Definition text",
+  accent: "Accent",
+  selected: "Selection background",
+  hover: "Hover background",
+  border: "Border",
+};
+
+export function draftColorTitle(key: DraftColorKey, text: SettingsText): string {
+  return text(draftColorTitles[key], englishDraftColorTitles[key]);
+}
+
 /** 一种明暗的配色。颜色一律是 `#RRGGBB` 或 `#RRGGBBAA`（大写）。 */
 export type DraftPalette = Record<DraftColorKey, string> & { showSelectedBar: boolean };
 
@@ -188,21 +203,29 @@ export const limits = {
   packagePixels: 8_000_000,
 } as const;
 
-export const animationPresets: readonly { value: AnimationPreset; label: string }[] = [
-  { value: "none", label: "无" },
-  { value: "fade", label: "淡入淡出" },
-  { value: "fade_scale", label: "淡入并缩放" },
-  { value: "slide_up", label: "上滑" },
-  { value: "spring", label: "弹性" },
-  { value: "glow", label: "闪光" },
+export const animationPresets: readonly {
+  value: AnimationPreset;
+  label: string;
+  englishLabel: string;
+}[] = [
+  { value: "none", label: "无", englishLabel: "None" },
+  { value: "fade", label: "淡入淡出", englishLabel: "Fade" },
+  { value: "fade_scale", label: "淡入并缩放", englishLabel: "Fade and scale" },
+  { value: "slide_up", label: "上滑", englishLabel: "Slide up" },
+  { value: "spring", label: "弹性", englishLabel: "Spring" },
+  { value: "glow", label: "闪光", englishLabel: "Glow" },
 ];
 
-export const decorationMotions: readonly { value: DecorationMotion; label: string }[] = [
-  { value: "none", label: "不动" },
-  { value: "float", label: "上下浮动" },
-  { value: "sway", label: "左右摇摆" },
-  { value: "breathe", label: "呼吸" },
-  { value: "bounce", label: "轻跳" },
+export const decorationMotions: readonly {
+  value: DecorationMotion;
+  label: string;
+  englishLabel: string;
+}[] = [
+  { value: "none", label: "不动", englishLabel: "None" },
+  { value: "float", label: "上下浮动", englishLabel: "Float" },
+  { value: "sway", label: "左右摇摆", englishLabel: "Sway" },
+  { value: "breathe", label: "呼吸", englishLabel: "Breathe" },
+  { value: "bounce", label: "轻跳", englishLabel: "Bounce" },
 ];
 
 /** 与 `SkinAnimation::lively()` 相同，打开动效时的起点。 */
@@ -773,20 +796,21 @@ export const minimumContrast = 4.5;
 export type ContrastReading = { label: string; ratio: number; ok: boolean };
 
 /** 一种明暗下三种文字分别放在窗口底色和选中背景上的对比度。半透明的窗口底色按浅色模式叠在白色、深色模式叠在近黑色上量。 */
-export function paletteContrast(palette: DraftPalette, mode: DraftMode): ContrastReading[] {
+export function paletteContrast(
+  palette: DraftPalette,
+  mode: DraftMode,
+  text: SettingsText = (chinese) => chinese,
+): ContrastReading[] {
   const canvas = mode === "light" ? "#FFFFFF" : "#1F1F1F";
   const surface = over(rgba(palette.surface), rgba(canvas));
   const surfaceHex = hex(surface);
   const selectedHex = hex(over(rgba(palette.selected), surface));
   const readings: ContrastReading[] = [];
-  for (const [key, title] of [
-    ["text", "候选文字"],
-    ["number", "候选编号"],
-    ["translation", "释义文字"],
-  ] as const) {
+  for (const key of ["text", "number", "translation"] as const) {
+    const title = draftColorTitle(key, text);
     for (const [background, place] of [
-      [surfaceHex, "窗口底色"],
-      [selectedHex, "选中背景"],
+      [surfaceHex, draftColorTitle("surface", text)],
+      [selectedHex, draftColorTitle("selected", text)],
     ] as const) {
       const ratio = contrastRatio(palette[key], background);
       readings.push({

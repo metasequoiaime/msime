@@ -11,7 +11,11 @@ import {
   type Snapshot,
 } from "@msime/ui";
 import { CandidateSkinEditor } from "../../../../packages/ui/src/skin/candidate-skin-editor";
-import type { CandidateSkinEditorClient } from "../../../../packages/ui/src/skin/candidate-skin-draft";
+import {
+  blankDraft,
+  type CandidateSkinEditorClient,
+  type DraftImage,
+} from "../../../../packages/ui/src/skin/candidate-skin-draft";
 import type { ExternalSkin } from "../../../../packages/ui/src/skin/external-skins";
 
 afterEach(() => {
@@ -421,4 +425,110 @@ test("英语候选皮肤制作器保留原清单、草稿和宿主拒绝原因",
   expect(onUse).toHaveBeenCalledExactlyOnceWith("synthetic-slate", "paper");
   fireEvent.click(screen.getByRole("button", { name: "Show in Local Skins" }));
   expect(onShowLocal).toHaveBeenCalledOnce();
+});
+
+test("英语候选皮肤高级设置沿用原配色、图片和动效清单", async () => {
+  const client = editorClient();
+  const background: DraftImage = {
+    fileName: "synthetic-background.png",
+    contentType: "image/png",
+    data: "iVBORw0KGgo=",
+    byteLength: 8,
+    width: 8,
+    height: 8,
+    animated: false,
+  };
+  const draft = {
+    ...blankDraft(),
+    id: "synthetic-motion",
+    name: "Synthetic Motion",
+    background: { image: background, fit: "cover" as const, opacity: 1 },
+    decoration: {
+      image: { ...background, fileName: "synthetic-decoration.png" },
+      topInset: 24,
+      width: 96,
+      align: "right" as const,
+      motion: "none" as const,
+      motionPeriodMs: 3000,
+    },
+  };
+  const renderPreview = vi.fn(async () => [0x89, 0x50, 0x4e, 0x47]);
+  const onUse = vi.fn();
+  const onShowLocal = vi.fn();
+  const tree = (language: "en" | "zh-CN") => (
+    <SettingsLanguageContext.Provider value={language}>
+      <CandidateSkinEditor
+        client={client}
+        catalog={catalog}
+        initialDraft={draft}
+        onUse={onUse}
+        inUse={() => false}
+        onShowLocal={onShowLocal}
+        renderPreview={renderPreview}
+      />
+    </SettingsLanguageContext.Provider>
+  );
+  const view = render(tree("en"));
+  const mode = screen.getByRole("radiogroup", { name: "Editing mode" });
+  fireEvent.click(within(mode).getByRole("radio", { name: "Dark" }));
+  const hex = screen.getByRole("textbox", { name: "Candidate text (Dark) hex value" });
+  fireEvent.change(hex, { target: { value: "#4F4F4FAA" } });
+  expect(screen.getByText("Candidate text / Window background")).toBeTruthy();
+  const customRadius = screen.getByRole("switch", { name: "Custom corner radius" });
+  expect(customRadius).toHaveProperty("checked", true);
+  fireEvent.click(customRadius);
+  expect(screen.queryByRole("slider", { name: "Corner radius" })).toBeNull();
+  fireEvent.click(customRadius);
+  fireEvent.change(screen.getByRole("slider", { name: "Corner radius" }), {
+    target: { value: "12" },
+  });
+  fireEvent.change(screen.getByRole("combobox", { name: "Image fit" }), {
+    target: { value: "contain" },
+  });
+  fireEvent.change(screen.getByRole("combobox", { name: "Alignment" }), {
+    target: { value: "left" },
+  });
+  fireEvent.change(screen.getByRole("combobox", { name: "Idle motion" }), {
+    target: { value: "sway" },
+  });
+  fireEvent.click(screen.getByRole("switch", { name: "Enable animation" }));
+  fireEvent.change(screen.getByRole("combobox", { name: "Enter" }), {
+    target: { value: "slide_up" },
+  });
+
+  const picker = screen.getByRole("button", { name: "Replace background image" });
+  const input = picker.parentElement?.querySelector('input[type="file"]');
+  expect(input).not.toBeNull();
+  fireEvent.change(input!, {
+    target: {
+      files: [{ name: "synthetic.txt", arrayBuffer: async () => new Uint8Array([0, 1, 2]).buffer }],
+    },
+  });
+  await screen.findByText("Choose a PNG, JPEG, GIF, or WebP image.");
+  view.rerender(tree("zh-CN"));
+  expect(screen.getByText("只支持 PNG、JPEG、GIF 和 WebP 图片。")).toBeTruthy();
+  expect(screen.getByRole("textbox", { name: "候选文字（深色）色值" })).toBe(hex);
+  expect(hex).toHaveProperty("value", "#4F4F4FAA");
+  view.rerender(tree("en"));
+  fireEvent.click(screen.getByRole("button", { name: "Save skin" }));
+  await screen.findByText("Saved “Synthetic Motion” in Local Skins.");
+  const [request, replace] = client.create.mock.calls[0];
+  expect(replace).toBe(false);
+  expect(request.packageId).toBe("synthetic-motion");
+  expect(request.files).toEqual({
+    "preview.png": "iVBORw==",
+    "background.png": background.data,
+    "decoration.png": background.data,
+  });
+  for (const line of [
+    "schema_version = 2",
+    "corner_radius_dip = 12",
+    'text = "#4F4F4FAA"',
+    'fit = "contain"',
+    'align = "left"',
+    'motion = "sway"',
+    'enter = "slide_up"',
+  ]) {
+    expect(request.manifest).toContain(line);
+  }
 });

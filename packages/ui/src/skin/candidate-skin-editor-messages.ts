@@ -91,7 +91,7 @@ export function candidateSkinSaveMessage(
   error: unknown,
   text: SettingsText = (chinese) => chinese,
 ): string {
-  if (error instanceof DraftImageError) return error.message;
+  if (error instanceof DraftImageError) return error.localizedMessage(text);
   const detail =
     typeof error === "object" && error !== null && "detail" in error
       ? (error as { detail: unknown }).detail
