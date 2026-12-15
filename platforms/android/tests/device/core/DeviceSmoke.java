@@ -231,12 +231,12 @@ public class DeviceSmoke extends Instrumentation {
             stage = "limited composition typing";
             for (String key : new String[] {"n", "i", "h", "a", "o"}) tap(key(key));
             await(field("msime-test-limited").and(node -> equalsText(limitedPrefix, node.getText())));
-            await(imeText("nihao"));
+            await(imeText("ni'hao"));
             // 截短后继续输入；新建的 Sink 不能重新把已隐藏的组字写入编辑器。
             stage = "limited composition continues while hidden";
             for (String key : new String[] {"n", "i", "h", "a", "o"}) tap(key(key));
             await(field("msime-test-limited").and(node -> equalsText(limitedPrefix, node.getText())));
-            await(imeText("nihaonihao"));
+            await(imeText("ni'hao'ni'hao"));
             stage = "limited composition commit";
             tap(key("空格"));
             await(field("msime-test-limited").and(node -> equalsText(limitedPrefix + "你好你好", node.getText())));
@@ -298,7 +298,7 @@ public class DeviceSmoke extends Instrumentation {
             SystemClock.sleep(500);
             tap(field("msime-test-plain"));
             await(field("msime-test-plain").and(node -> equalsText("你輸入法你好", node.getText())));
-            if (findAnyVisibleImeNode(imeText("nihao")) != null)
+            if (findAnyVisibleImeNode(imeText("ni'hao").or(imeText("nihao"))) != null)
                 throw new AssertionError("Hidden keyboard retained composition");
     }
     protected Predicate<AccessibilityNodeInfo> field(String description) {
@@ -402,7 +402,7 @@ public class DeviceSmoke extends Instrumentation {
     }
     private Predicate<AccessibilityNodeInfo> imeText(String text) {
         return node -> equalsText("app.msime.android", node.getPackageName())
-            // 旧系统会缓存第一拍的读音节点；刷新后再断言当前组字，避免把 n 当成 nihao 的实际状态。
+            // 旧系统会缓存第一拍的读音节点；刷新后再断言当前组字，避免读到半截拼写。
             && (Build.VERSION.SDK_INT >= 34 || node.refresh())
             && equalsText(text, node.getText());
     }

@@ -3,6 +3,10 @@
 #[path = "alternative_readings.rs"]
 mod alternative_readings;
 
+#[cfg(test)]
+#[path = "sentence_evaluation.rs"]
+mod sentence_evaluation;
+
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
@@ -1048,7 +1052,7 @@ mod tests {
         ("gwong dung waa", "光", 1),
     ];
 
-    fn build(path: &Path) {
+    pub(super) fn build(path: &Path) {
         let connection = Connection::open(path).unwrap();
         connection.execute_batch(SCHEMA).unwrap();
         for (name, value) in [
@@ -2313,6 +2317,7 @@ mod tests {
             let mut first_shuangpin = 0;
             let mut first_plain = 0;
             let mut by_floor = [0; 6];
+            let mut coverage = sentence_evaluation::PoolCoverage::default();
             for (key, text, _) in set.iter() {
                 let mut buffer = CantoneseQueryBuffer::default();
                 let codes = key
@@ -2340,6 +2345,7 @@ mod tests {
                     );
                 }
                 let positions = scheme.sentence_positions(true);
+                coverage.record(dictionary, &positions, text).unwrap();
                 for (index, floor) in floors.iter().enumerate() {
                     let sentence =
                         compose_sentence(lexicon, &mut buffer, &positions, *floor).unwrap();
@@ -2362,6 +2368,7 @@ mod tests {
                 "{name}: {} 条，双拼首选还原 {first_shuangpin}，普通粤拼首选还原 {first_plain}；双拼整句按下限 {floors:?} 还原 {by_floor:?}",
                 set.len()
             );
+            coverage.report(name);
         }
 
         // 逐键打 16 个码：把几条常用词条的码接起来，每次按键都像会话那样整段重查。

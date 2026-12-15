@@ -1,3 +1,4 @@
+import { useSettingsText } from "../settings/settings-language";
 import {
   useEffect,
   useId,
@@ -37,6 +38,7 @@ export function InfoTip({
   className?: string;
   children: ReactNode;
 }) {
+  const text = useSettingsText();
   const ownId = useId();
   const textId = id ?? ownId;
   const anchor = useRef<HTMLSpanElement>(null);
@@ -116,7 +118,12 @@ export function InfoTip({
           // 设置搜索定位到一行时跳过它，聚焦行里真正的控件。
           data-info-tip=""
           className={style.infoTipButton}
-          aria-label={`${subject === undefined ? "" : `${textOf(subject)}的`}说明：${textOf(children)}`}
+          aria-label={text(
+            `${subject === undefined ? "" : `${textOf(subject)}的`}说明：${textOf(children)}`,
+            subject === undefined
+              ? `Help: ${textOf(children)}`
+              : `Help for ${textOf(subject)}: ${textOf(children)}`,
+          )}
           aria-expanded={pinned}
           {...hover}
           onFocus={(event) => setFocused(event.currentTarget.matches(":focus-visible"))}

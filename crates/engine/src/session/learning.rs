@@ -865,7 +865,7 @@ impl InputSession {
         learned_sentence_word: bool,
         composition_left: bool,
     ) -> Option<String> {
-        // Wubi never reaches here with a context: personal_context_applies() admits only quanpin and shuangpin.
+        // 五笔不参与整句模型上下文，个人联想使用 `personal_prediction_applies` 单独判断。
         let Some(selected) = selected else {
             self.close_open_wubi_run();
             self.chain.reset();
@@ -916,7 +916,15 @@ impl InputSession {
             .map(|_| diagnostics::PERSONAL_CONTEXT_NOT_PERSISTED.to_owned())
     }
 
-    /// learning, personal context, engine view, quanpin or shuangpin.
+    /// 上屏后联想读取个人相邻词时的开关和状态。五笔不参与整句模型重排，但仍可使用这份个人记录。
+    pub(super) fn personal_prediction_applies(&self) -> bool {
+        self.learning_enabled
+            && self.personal_context_enabled
+            && self.local_mode == LocalInputMode::None
+            && !self.dedicated_english
+    }
+
+    /// 学习、个人上下文、引擎视图和全拼或双拼均适用时，才参与整句模型上下文。
     pub(super) fn personal_context_applies(&self) -> bool {
         self.learning_enabled
             && self.personal_context_enabled
@@ -1698,6 +1706,45 @@ mod tests {
             quiet.journal_count("SELECT count(*) FROM pinyin_autocorrect_suppressions"),
             0
         );
+    }
+
+    #[test]
+    fn refusing_a_boundary_correction_keeps_the_literal_whole_word() {
+        let fixture = Fixture::new(&[("gong'gan", "公干", 300), ("gong'an", "公安", 200)], &[]);
+        let types = autocorrect_type::TRANSPOSITION | autocorrect_type::NEIGHBOR;
+        let mut session = fixture.session(|options| options.autocorrect_types = types);
+        type_text(&mut session, "gongan");
+        assert!(session
+            .snapshot()
+            .candidates
+            .iter()
+            .any(|row| { row.word == "公干" && row.corrected_from.as_str() == "gongan" }));
+        assert!(words(&session).iter().any(|word| word == "公安"));
+
+        let raw = session.command(crate::types::Command::CommitRaw);
+        assert_eq!(raw.commit.as_deref(), Some("gongan"));
+        assert_eq!(
+            fixture.journal_count(
+                "SELECT commits FROM pinyin_autocorrect_suppressions WHERE input='gongan'"
+            ),
+            1
+        );
+
+        type_text(&mut session, "gongan");
+        let snapshot = session.snapshot();
+        assert!(snapshot.candidates.iter().all(|row| row.word != "公干"));
+        let literal = snapshot
+            .candidates
+            .iter()
+            .find(|row| row.word == "公安")
+            .expect("拒绝改字后仍能选择字面整词");
+        assert_eq!(literal.canonical_pinyin, "gong'an");
+        assert!(literal.corrected_from.is_empty());
+        assert_eq!(
+            select_word(&mut session, "公安").commit.as_deref(),
+            Some("公安")
+        );
+        assert!(session.snapshot().editing_text.is_empty());
     }
 
     /// 904bd0976 / 8d046e269: mixed Wubi asks quanpin for the same letters, and that request honours the refusal too, so a correction the user turned down by committing raw does not come back through the Wubi pinyin fallback.

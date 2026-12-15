@@ -11,14 +11,14 @@ Status: implemented
 ### 进程与入口
 
 - 输入菜单在「<版本名>设置…」后面加「更多设置…」（`InputController.mm` 的 `showNativeSettings:`，`InputMenu.h` 的参照菜单同样加）。点下去由 `src/core/NativeSettingsLauncher.h` 的 `MSIMEOpenNativeSettings` 用 `openApplicationAtURL` 打开输入法 bundle 自己，`createsNewApplicationInstance = YES`，参数是 `--native-settings[=<page>]`。不让 LaunchServices 激活已在运行的实例：那正是正在打字的输入法进程。
-- `input_method_main.mm` 认出 `--native-settings` 时不装 `ProcessExitGuard`（只有 imklaunchagent 拉起的输入法进程的死亡会被系统计数），在后端 dylib 收下 Rust 函数表之后、IMKServer、脚本插件、词库同步和设置同步之前返回，用常规激活策略，窗口关上就退出。窗口由 `MSIMEBackendWindowBridge` 的 `showNativeSettingsWithPage:stateRoot:enabledInputModes:` 打开（`src/backend/settings/NativeSettingsWindow.swift`）。状态根取 `runtime-options.json` 的 `preferences_directory`，没有时进程以 1 退出。
+- `input_method_main.mm` 认出 `--native-settings` 时不装 `ProcessExitGuard`（只有 imklaunchagent 拉起的输入法进程的死亡会被系统计数），在后端 dylib 收下 Rust 函数表之后、IMKServer、脚本插件、词库同步和设置同步之前返回，用常规激活策略，最后一个窗口关闭且词库操作结束时退出。窗口由 `MSIMEBackendWindowBridge` 的 `showNativeSettingsWithPage:stateRoot:enabledInputModes:openDictionaryCollections:` 打开（`src/backend/settings/NativeSettingsWindow.swift`）。分组窗口的生命周期见[原生词库入口](./2026-12-14-macos-native-dictionary-groups-entry.md)。状态根取 `runtime-options.json` 的 `preferences_directory`，没有时进程以 1 退出。
 - 单实例：先到的进程对 `<状态根>/native-settings.lock` 加 `flock` 并持有到退出；后来的进程拿不到锁，就把页名经分布式通知（object 是状态根，`deliverImmediately`）交给持锁的进程后退出（`shared/settings-ui/app/SingleInstance.swift`）。锁由内核随进程释放，崩溃不会留下死锁；锁文件打不开时照样开窗口，只是不去重。
 - 已加进系统输入法列表的方案由 `MSIMENativeSettingsEnabledSchemes` 按每个方案在菜单栏里的入口（`MSIMEInputModeIDForSchemeIn`，与 AppKit 窗口「菜单栏入口」提示同一口径）经 `MSIMEInputSourceIsEnabled` 探测，进程启动时算一次，交给 Rust 算规则。
 
 ### 规则与读写都在 Rust
 
 - `shared/backend/rust/MSIMERustClient.h` 的函数表在末尾追加 `preferences_load`、`preferences_patch`、`settings_controls`，`msime_rust_client_linked` 填上 `msime_client_preferences_load_json`、`msime_client_preferences_patch`、`msime_client_settings_controls`。`MSIME_RUST_CLIENT_VERSION` 不变：表的大小校验用 `MemoryLayout<msime_rust_client>.stride`，dylib 和输入法总是一起发布，缺的入口照旧报 `rust_client_unavailable`。
-- Swift 不放可见性规则和标点键表：哪组出现、哪行能改、21 个键的顺序和中文字都来自 `settings_controls`。分组（`NativeSettingsPage`）只列自己包含的偏好键，没有 `offered` 的行就不列这一组；一组都没有时窗口只说这个版本没有可调整的设置。
+- Swift 不放可见性规则和标点键表：哪组出现、哪行能改、21 个键的顺序和中文字都来自 `settings_controls`。偏好分组（`NativeSettingsPage`）有 `offered` 的行才列出；「词库」分组跟随宿主提供的打开操作。一组都没有时窗口显示这个版本没有可以调整的设置。
 - 写入是字段级补丁（`PreferenceDocumentStore`）：改动先叠在控件上，补丁按顺序一个一个写，后一个用前一个写完的修订号；修订号不符时重读一次、用新修订号把同一个补丁重放一次，仍失败就重读、控件回到存着的值并显示「设置没有保存……」，语义与 iOS 的 `SharedPreferenceBinding` / `SettingsSaveFailure` 相同。
 - 外部改动只在窗口可见时检查：成为 key window 时查一次，窗口在屏幕上（`occlusionState` 含 `.visible`）时每秒查一次修订号；有补丁在排队时不查。修订号变了才换文档、重算规则。
 - 正在打字的输入法进程靠已有的每秒一次 `reloadPreferences` 接到改动，没有另开推送通道。输入法保存外观时只发布它自己拥有的键，`NativeKeysPreservedTest` 钉住这六个键不在它的覆盖里、嵌套的 `keybindings` 和 `quanpin_helpcode` 逐字段合并后保留设置窗口写下的值。
