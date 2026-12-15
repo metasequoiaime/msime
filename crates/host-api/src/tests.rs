@@ -1083,6 +1083,33 @@ fn traditional_to_simplified_conversion_boundary_returns_text_or_null() {
 }
 
 #[test]
+fn ui_chinese_conversion_boundary_selects_regional_terms() {
+    let bytes = "退出登录水杉账号".as_bytes();
+    for (variant, expected) in [
+        (0, "退出登录水杉账号"),
+        (1, "登出水杉帳號"),
+        (2, "登出水杉帳戶"),
+    ] {
+        // 安全性：切片在调用期间有效，非空结果由本库分配。
+        let result =
+            unsafe { msime_client_convert_ui_chinese(bytes.as_ptr(), bytes.len(), variant) };
+        assert!(!result.is_null());
+        assert_eq!(
+            unsafe { std::ffi::CStr::from_ptr(result) }.to_str(),
+            Ok(expected)
+        );
+        unsafe { msime_client_string_free(result) };
+    }
+    let invalid_utf8 = b"\xff";
+    // 安全性：两个切片都在调用期间有效。
+    assert!(unsafe { msime_client_convert_ui_chinese(bytes.as_ptr(), bytes.len(), 3) }.is_null());
+    assert!(unsafe {
+        msime_client_convert_ui_chinese(invalid_utf8.as_ptr(), invalid_utf8.len(), 1)
+    }
+    .is_null());
+}
+
+#[test]
 fn traditional_variant_conversion_boundary_selects_the_configuration() {
     let convert = |bytes: &[u8], variant: u32| {
         // SAFETY: the slice outlives the call.

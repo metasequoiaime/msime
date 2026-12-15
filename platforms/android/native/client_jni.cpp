@@ -638,6 +638,14 @@ JNIEXPORT jbyteArray JNICALL Java_app_msime_android_NativeClient_convertToTradit
     env->ReleaseByteArrayElements(text, bytes, JNI_ABORT);
     return response(env, result);
 }
+JNIEXPORT jbyteArray JNICALL Java_app_msime_android_NativeClient_convertUiChineseRaw(
+        JNIEnv *env, jclass, jbyteArray text, jint variant) {
+    if (variant < 0 || variant > 2) return nullptr;
+    return bounded_request(env, text, kTraditionalConversionLimit,
+        [variant](const uint8_t *bytes, size_t length) {
+            return msime_client_convert_ui_chinese(bytes, length, static_cast<uint32_t>(variant));
+        });
+}
 JNIEXPORT jbyteArray JNICALL Java_app_msime_android_NativeClient_resetCacheRaw(JNIEnv *env, jclass, jlong handle) {
     return response(env, msime_client_reset_cache(static_cast<uint64_t>(handle)));
 }
