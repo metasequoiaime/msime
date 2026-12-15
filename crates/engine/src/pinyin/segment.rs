@@ -1,9 +1,10 @@
-//! Segmentation (quanpin.md §3): the minimum-segment cut, the greedy cut over `'`-parts, and the correction-mode cut with its alias table, which the quanpin scheme always uses whatever the autocorrect mask says.
+//! 全拼切分（quanpin.md §3）：最少音节切分、按撇号分段的字面切分、以及可按纠错类型过滤的别名切分。
 
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
 use super::syllables::{intact_piece, intact_pinyin_list, is_prefix_piece, MAX_SYLLABLE_LENGTH};
+use crate::types::{autocorrect_type, request_autocorrect_mask};
 
 /// At most this many correction paths per part and in the cartesian product (QQ:39).
 pub const CORRECTION_PATH_LIMIT: usize = 32;
@@ -12,8 +13,31 @@ pub const CORRECTION_PATH_LIMIT: usize = 32;
 pub enum CutMode {
     /// 抑制纠错时按原字母切分，优先把整段读成完整音节。
     Greedy,
-    /// Every correction path, falling back to the greedy cut.
+    /// 保留全部别名读法，找不到路径时按字面切分。
     Correction,
+    /// 只允许指定类型的纠错别名。
+    CorrectionTypes(u32),
+}
+
+const ALIAS_TYPES: u32 =
+    autocorrect_type::TRANSPOSITION | autocorrect_type::DELETION | autocorrect_type::INSERTION;
+
+impl CutMode {
+    pub(crate) fn for_autocorrect_types(types: u32) -> Self {
+        match types & ALIAS_TYPES {
+            0 => Self::Greedy,
+            ALIAS_TYPES => Self::Correction,
+            types => Self::CorrectionTypes(types),
+        }
+    }
+
+    /// 会话沿用两个旧开关的兼容映射，与词典查询使用同一掩码。
+    pub(crate) fn for_legacy_autocorrect_types(types: u32) -> Self {
+        Self::for_autocorrect_types(request_autocorrect_mask(
+            types & autocorrect_type::TRANSPOSITION != 0,
+            types & autocorrect_type::NEIGHBOR != 0,
+        ))
+    }
 }
 
 /// 短拼音切分使用栈上的动态规划表；更长输入继续使用堆回退，避免扩大递归调用方的栈帧。
@@ -124,50 +148,70 @@ pub fn cut_pinyin_greedy(pinyin: &str, intact_only: bool) -> Vec<String> {
     merged
 }
 
-/// Typed spellings the correction cut reads as syllables, each with its readings in priority order (QQ:43-95).
-fn correction_aliases() -> &'static HashMap<String, Vec<&'static str>> {
-    static ALIASES: OnceLock<HashMap<String, Vec<&'static str>>> = OnceLock::new();
+#[derive(Clone, Copy)]
+struct CorrectionAlias {
+    reading: &'static str,
+    required_type: u32,
+}
+
+type CorrectionAliases = HashMap<String, Vec<CorrectionAlias>>;
+
+/// 按首选读法排序的别名。每条读法单独归类，因为相同输入可对应不同种类的改写（QQ:43-95）。
+fn correction_aliases() -> &'static CorrectionAliases {
+    use autocorrect_type::{DELETION, INSERTION, TRANSPOSITION};
+
+    static ALIASES: OnceLock<CorrectionAliases> = OnceLock::new();
     ALIASES.get_or_init(|| {
         fn add_alias(
-            aliases: &mut HashMap<String, Vec<&'static str>>,
+            aliases: &mut CorrectionAliases,
             typed: String,
-            canonical: &'static str,
+            reading: &'static str,
+            required_type: u32,
         ) {
             let readings = aliases.entry(typed).or_default();
-            if !readings.contains(&canonical) {
-                readings.push(canonical);
+            if !readings.iter().any(|alias| alias.reading == reading) {
+                readings.push(CorrectionAlias {
+                    reading,
+                    required_type,
+                });
             }
         }
         fn add_suffix_aliases(
-            aliases: &mut HashMap<String, Vec<&'static str>>,
+            aliases: &mut CorrectionAliases,
             canonical_suffix: &str,
             typed_suffix: &str,
+            required_type: u32,
         ) {
             for &syllable in intact_pinyin_list() {
                 if let Some(prefix) = syllable.strip_suffix(canonical_suffix) {
-                    add_alias(aliases, format!("{prefix}{typed_suffix}"), syllable);
+                    add_alias(
+                        aliases,
+                        format!("{prefix}{typed_suffix}"),
+                        syllable,
+                        required_type,
+                    );
                 }
             }
         }
-        // The insertion order sets each key's primary reading, so this sequence is the contract.
+        // 插入顺序决定主读法。额外的 h 只在它确实是多打时归入 INSERTION。
         let mut aliases = HashMap::new();
-        add_suffix_aliases(&mut aliases, "iang", "aing");
-        add_suffix_aliases(&mut aliases, "uang", "aung");
-        add_suffix_aliases(&mut aliases, "ian", "ain");
-        add_suffix_aliases(&mut aliases, "uan", "aun");
-        add_suffix_aliases(&mut aliases, "iao", "aio");
-        add_suffix_aliases(&mut aliases, "ing", "ihng");
-        add_suffix_aliases(&mut aliases, "ang", "agn");
-        add_suffix_aliases(&mut aliases, "eng", "egn");
-        add_alias(&mut aliases, "egn".to_owned(), "eng");
-        add_alias(&mut aliases, "jv".to_owned(), "ju");
-        // Missing final g before the next syllable: zhonguo -> zhong'guo.
-        add_suffix_aliases(&mut aliases, "ong", "on");
-        // A transposed h is the primary reading (ahng -> hang), the extra h the alternative (ahng -> ang); likewise cehng -> cheng, ceng.
-        add_suffix_aliases(&mut aliases, "hang", "ahng");
-        add_suffix_aliases(&mut aliases, "ang", "ahng");
-        add_suffix_aliases(&mut aliases, "heng", "ehng");
-        add_suffix_aliases(&mut aliases, "eng", "ehng");
+        add_suffix_aliases(&mut aliases, "iang", "aing", TRANSPOSITION);
+        add_suffix_aliases(&mut aliases, "uang", "aung", TRANSPOSITION);
+        add_suffix_aliases(&mut aliases, "ian", "ain", TRANSPOSITION);
+        add_suffix_aliases(&mut aliases, "uan", "aun", TRANSPOSITION);
+        add_suffix_aliases(&mut aliases, "iao", "aio", TRANSPOSITION);
+        add_suffix_aliases(&mut aliases, "ing", "ihng", INSERTION);
+        add_suffix_aliases(&mut aliases, "ang", "agn", TRANSPOSITION);
+        add_suffix_aliases(&mut aliases, "eng", "egn", TRANSPOSITION);
+        add_alias(&mut aliases, "egn".to_owned(), "eng", TRANSPOSITION);
+        // jv 是合法的输入写法，ju 是规范读音；它不属于误按修正。
+        add_alias(&mut aliases, "jv".to_owned(), "ju", 0);
+        // 漏掉尾 g，例如 zhonguo 可以从 zhon'guo 恢复成 zhong'guo。
+        add_suffix_aliases(&mut aliases, "ong", "on", DELETION);
+        add_suffix_aliases(&mut aliases, "hang", "ahng", TRANSPOSITION);
+        add_suffix_aliases(&mut aliases, "ang", "ahng", INSERTION);
+        add_suffix_aliases(&mut aliases, "heng", "ehng", TRANSPOSITION);
+        add_suffix_aliases(&mut aliases, "eng", "ehng", INSERTION);
         aliases
     })
 }
@@ -198,7 +242,7 @@ struct RankedSegment {
 }
 
 /// QQ:97-200. An empty part has one empty path.
-fn cut_one_piece_with_corrections(pinyin: &str) -> Vec<Vec<&'static str>> {
+fn cut_one_piece_with_corrections(pinyin: &str, types: u32) -> Vec<Vec<&'static str>> {
     let bytes = pinyin.as_bytes();
     let length = bytes.len();
     let aliases = correction_aliases();
@@ -215,15 +259,21 @@ fn cut_one_piece_with_corrections(pinyin: &str) -> Vec<Vec<&'static str>> {
             let Ok(typed) = std::str::from_utf8(&bytes[index..end]) else {
                 continue;
             };
-            // The alias lookup comes first, so the alias of `jv` shadows the literal syllable (QQ:125-136).
-            let literal;
-            let readings: &[&'static str] = if let Some(readings) = aliases.get(typed) {
-                readings
-            } else if let Some(syllable) = intact_piece(typed.as_bytes()) {
-                literal = [syllable];
-                &literal
+            // 先过滤别名，再决定它能否参与最少音节路径；没有可用别名时照常尝试字面音节。
+            let mut readings = aliases
+                .get(typed)
+                .into_iter()
+                .flatten()
+                .filter(|alias| alias.required_type == 0 || types & alias.required_type != 0)
+                .map(|alias| alias.reading)
+                .peekable();
+            let literal = if readings.peek().is_none() {
+                let Some(syllable) = intact_piece(typed.as_bytes()) else {
+                    continue;
+                };
+                Some(syllable)
             } else {
-                continue;
+                None
             };
             let Some(suffix_count) = paths[end].first().map(|path| path.segments.len()) else {
                 continue;
@@ -237,7 +287,7 @@ fn cut_one_piece_with_corrections(pinyin: &str) -> Vec<Vec<&'static str>> {
                 ranked.clear();
                 minimum = count;
             }
-            for (rank, &reading) in readings.iter().enumerate() {
+            for (rank, reading) in readings.chain(literal).enumerate() {
                 for suffix in &paths[end] {
                     // 首条完整后缀路径出现时才预留原有初始容量，不可达位置保持空缓冲。
                     if ranked.is_empty() {
@@ -290,15 +340,19 @@ fn cut_one_piece_with_corrections(pinyin: &str) -> Vec<Vec<&'static str>> {
 
 /// QQ:97-234: alias-aware cut of every `'`-part and their cartesian product, capped at `CORRECTION_PATH_LIMIT`. An empty part (trailing `'`) contributes nothing; a non-empty part without a path empties the result.
 pub fn cut_pinyin_with_corrections(pinyin: &str) -> Vec<Vec<String>> {
+    cut_pinyin_with_correction_types(pinyin, ALIAS_TYPES)
+}
+
+fn cut_pinyin_with_correction_types(pinyin: &str, types: u32) -> Vec<Vec<String>> {
     if !pinyin.contains('\'') {
-        return cut_one_piece_with_corrections(pinyin)
+        return cut_one_piece_with_corrections(pinyin, types)
             .into_iter()
             .map(|path| path.into_iter().map(str::to_owned).collect())
             .collect();
     }
     let mut merged: Vec<Vec<&'static str>> = vec![Vec::new()];
     for part in pinyin.split('\'') {
-        let part_paths = cut_one_piece_with_corrections(part);
+        let part_paths = cut_one_piece_with_corrections(part, types);
         if part_paths.is_empty() {
             return Vec::new();
         }
@@ -325,17 +379,21 @@ pub fn cut_pinyin_with_corrections(pinyin: &str) -> Vec<Vec<String>> {
 
 /// QQ:946-976.
 pub fn cut_pinyin_by_mode(pinyin: &str, mode: CutMode) -> Vec<Vec<String>> {
-    if mode == CutMode::Correction {
-        let corrected = cut_pinyin_with_corrections(pinyin);
-        if !corrected.is_empty() {
-            return corrected;
-        }
-    } else {
+    let preferred = match mode {
         // 保留完整字面读法，避免拒绝 `gong'gan` 后把 `gongan` 切成不完整的 `gon'gan`。
-        let complete = cut_pinyin_greedy(pinyin, true);
-        if !complete.is_empty() {
-            return vec![complete];
+        CutMode::Greedy => {
+            let complete = cut_pinyin_greedy(pinyin, true);
+            if complete.is_empty() {
+                Vec::new()
+            } else {
+                vec![complete]
+            }
         }
+        CutMode::Correction => cut_pinyin_with_corrections(pinyin),
+        CutMode::CorrectionTypes(types) => cut_pinyin_with_correction_types(pinyin, types),
+    };
+    if !preferred.is_empty() {
+        return preferred;
     }
     let greedy = cut_pinyin_greedy(pinyin, false);
     if let Some(literal) = cut_with_only_unfinished_tail(pinyin, &greedy) {
@@ -604,7 +662,10 @@ mod tests {
             let mut keys: Vec<_> = aliases
                 .iter()
                 .filter(|(_, readings)| readings.len() > 1)
-                .map(|(key, readings)| format!("{key}:{}", readings.join(",")))
+                .map(|(key, readings)| {
+                    let readings: Vec<_> = readings.iter().map(|alias| alias.reading).collect();
+                    format!("{key}:{}", readings.join(","))
+                })
                 .collect();
             keys.sort();
             keys
@@ -622,6 +683,40 @@ mod tests {
             ]
         );
         assert_eq!(max_correction_piece_length(), 7);
+    }
+
+    #[test]
+    fn correction_aliases_follow_each_reading_type() {
+        use autocorrect_type::{DELETION, INSERTION, NEIGHBOR, TRANSPOSITION};
+
+        let paths = |typed, types| {
+            cut_pinyin_by_mode(typed, CutMode::for_autocorrect_types(types))
+                .iter()
+                .map(|path| join_segments(path))
+                .collect::<Vec<_>>()
+        };
+        for (typed, reading, types) in [
+            ("agn", "ang", TRANSPOSITION),
+            ("ton", "tong", DELETION),
+            ("zhonguo", "zhong'guo", DELETION),
+            ("mihng", "ming", INSERTION),
+        ] {
+            let enabled = paths(typed, types);
+            let disabled = paths(typed, (ALIAS_TYPES | NEIGHBOR) & !types);
+            assert!(
+                enabled.iter().any(|path| path == reading),
+                "{typed}: {enabled:?}"
+            );
+            assert!(
+                !disabled.iter().any(|path| path == reading),
+                "{typed}: {disabled:?}"
+            );
+        }
+        assert_eq!(paths("ahng", TRANSPOSITION), ["hang"]);
+        assert_eq!(paths("ahng", INSERTION), ["ang"]);
+        assert_eq!(paths("ahng", TRANSPOSITION | INSERTION), ["hang", "ang"]);
+        assert_eq!(paths("jv", INSERTION), ["ju"]);
+        assert_eq!(paths("ni'hao", NEIGHBOR), ["ni'hao"]);
     }
 
     // test_pinyin.cpp:680-708.

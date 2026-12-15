@@ -10,11 +10,17 @@ Status: proposed
 
 拆成共享契约、引擎和宿主三层，保持现有两个字段的默认值为开启，不翻转已有用户的手感。
 
-1. 在 `shared/contracts/preferences/typing-fields.json` 与 `crates/engine-runtime/src/prefs/types.rs` 增加漏打和多打两个独立字段。建议字段名为 `autocorrect_missing` 与 `autocorrect_extra`，缺字段按开启迁移，兼容旧偏好；是否提供总开关留待产品评审，暂不通过缺字段改变现有行为。
+1. 在 `shared/contracts/preferences/typing-fields.json` 与 `crates/client-core/src/preferences.rs` 增加漏打和多打两个独立字段。建议字段名为 `autocorrect_missing` 与 `autocorrect_extra`，缺字段按开启迁移，兼容旧偏好；是否提供总开关留待产品评审，暂不通过缺字段改变现有行为。
 2. 将 `crates/engine/src/types.rs::request_autocorrect_mask` 改为接收四个布尔值，分别映射 `TRANSPOSITION`、`NEIGHBOR`、`DELETION`、`INSERTION`。删掉“任一前两项自动带上后两项”的隐式耦合。双拼目前只有前两类，仍由 `SHUANGPIN_TYPO_TYPES` 过滤，不能把全拼的漏打/多打字段误接到双拼。
 3. 为主切分别名建立类型归属表并让 `cut_pinyin_by_mode` 接受掩码。`agn→ang`、`ahng→hang` 等换位别名只在 `TRANSPOSITION` 位开启时加入，`on→ong` 等漏打别名只在 `DELETION` 位开启时加入，邻键和多打别名分别归入对应位。`jv→ju` 是规范化别名，不应当被当成纠错开关控制。未启用的别名必须回退到字面贪心切分，避免只取消标记而仍改变读音。
 4. 由 `QuanpinScheme`、`QuanpinEngine`、辅助码基础查询和个人词典重切分入口统一传递同一掩码。请求缓存键继续包含完整掩码，避免四类组合互相复用结果。`#12269` 的全零路径保留，并改由掩码为空的类型化切分覆盖。
 5. 设置页面和原生宿主在引擎接线完成后再逐平台补控件。共享契约先落地，平台默认值仍保持开启；每个平台的缺字段回退、保存和重启读回均需有测试。界面文字使用标题旁帮助，不新增常驻说明。
+
+## 已实现的引擎切片
+
+`request_autocorrect_mask_with_missing_extra` 提供四类独立的位映射，旧的两个偏好仍经兼容入口转换。主切分在建立最少音节路径前过滤每条别名读法。换位涵盖 `agn → ang` 和 `ahng → hang`，漏打涵盖 `on → ong`，多打涵盖 `ihng → ing` 和 `ahng → ang`。同一输入的两种 `ahng` 读法各用自己的开关，全开时保持原来的先后顺序。邻键替换沿用原有词典纠错表。权衡依据见[全拼关闭纠错时停用自动切分别名](../../implemented/bug-fix/2026-12-06-quanpin-disable-correction-aliases.md)。
+
+全拼会话请求、字面边界、辅助码前基础段与词典候选切分接收相同的别名类型。词典按只影响别名的掩码缓存，邻键位不另建槽位。全关路径保留字面切分，已有词典的 `jv` 规范化仍在。用户词典确认键和导入的规范读音使用既有切分规则，因为已有持久记录应在相同拼写下继续可达。旧偏好数据和界面在共享偏好及宿主后续切片接线前保持原格式。
 
 ## Alternatives considered
 

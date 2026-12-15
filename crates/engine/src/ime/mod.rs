@@ -1208,13 +1208,9 @@ impl ImeSession {
         self.state.wubi_codes = codes;
     }
 
-    /// 关闭全部全拼纠错时直接用字面切分，不触发 `CutMode::Correction` 别名表。
+    /// 全拼主切分与词典查询按相同的旧开关兼容掩码选择别名。
     fn quanpin_cut_mode(&self) -> crate::pinyin::segment::CutMode {
-        if self.autocorrect_types == 0 {
-            crate::pinyin::segment::CutMode::Greedy
-        } else {
-            crate::pinyin::segment::CutMode::Correction
-        }
+        crate::pinyin::segment::CutMode::for_legacy_autocorrect_types(self.autocorrect_types)
     }
 
     /// The scheme's request with the session's switches, autocorrect suppression and the shuangpin double-helpcode segmentation applied.

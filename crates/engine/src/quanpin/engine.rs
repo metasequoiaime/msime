@@ -106,13 +106,8 @@ impl QuanpinEngine {
         }
 
         let base = strip_active_helpcodes(&request.raw_input, &request.raw_input_with_cases);
-        // 有效辅助码跟在完整拼音后，基础段一定有切分；纠错关闭时改用字面切分，不启用纠错别名。
-        let base_cut_mode = if types == 0 {
-            CutMode::Greedy
-        } else {
-            CutMode::Correction
-        };
-        let base_segmentation = cut_pinyin_by_mode(&base, base_cut_mode)
+        // 基础拼音与其候选查询使用同一个纠错掩码。
+        let base_segmentation = cut_pinyin_by_mode(&base, CutMode::for_autocorrect_types(types))
             .first()
             .map(|segments| join_segments(segments))
             .unwrap_or_default();
