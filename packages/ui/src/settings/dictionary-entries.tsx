@@ -13,6 +13,7 @@ import { InfoTip } from "../core/info-tip";
 import { ActionButton } from "./action-button";
 import { QUICK_PHRASE_DICTIONARY_CURSOR_NOTE } from "./plugin-editor-model";
 import { SettingsEmptyMessage } from "./settings-empty-message";
+import { useSettingsText } from "./settings-language";
 
 export interface DictionaryPhraseForm {
   key: string;
@@ -52,15 +53,16 @@ export function DictionaryEntries({
   onEdit,
   onRemove,
 }: DictionaryEntriesProps) {
+  const text = useSettingsText();
   const keyHintId = useId();
-  const keyHint = dictionaryKindKeyHint(kind);
+  const keyHint = dictionaryKindKeyHint(kind, text);
   return (
     <>
       {form && (
         // 每一栏都是标题在上、输入框在下，栏高一致，按底边对齐后三个框和按钮才齐。
         <SettingsPhraseForm>
           <label className={settings.field}>
-            编码
+            {text("编码", "Code")}
             <input
               className={settings.fieldInput}
               value={form.key}
@@ -72,10 +74,13 @@ export function DictionaryEntries({
           <label className={settings.field}>
             {/* 光标标记怎么写是解释：在 label 里只能放悬停的「?」，文本框照旧以 label 命名。「?」和标题同一行，放在输入框前面，不在框下面另起一行。 */}
             <span className={settings.fieldTitleRow}>
-              {kind === "quick_phrase" ? "短语" : "词条"}
+              {kind === "quick_phrase" ? text("短语", "Phrase") : text("词条", "Entry")}
               {kind === "quick_phrase" && (
-                <InfoTip passive subject="短语">
-                  {QUICK_PHRASE_DICTIONARY_CURSOR_NOTE}
+                <InfoTip passive subject={text("短语", "Phrase")}>
+                  {text(
+                    QUICK_PHRASE_DICTIONARY_CURSOR_NOTE,
+                    'Use ${cursor} to place the caret after inserting the phrase. For example, title:"${cursor}" places it between the quotes. Only the first marker sets the position. Write $${cursor} to insert the marker literally, including in older phrases. In editors without caret positioning, the caret stays at the end.',
+                  )}
                 </InfoTip>
               )}
             </span>
@@ -87,7 +92,7 @@ export function DictionaryEntries({
             />
           </label>
           <label className={settings.field}>
-            权重
+            {text("权重", "Weight")}
             <input
               className={settings.fieldNumberInput}
               type="number"
@@ -101,9 +106,9 @@ export function DictionaryEntries({
               ariaBusy={busy}
               className="primary"
               disabled={busy}
-              label="保存"
+              label={text("保存", "Save")}
             />
-            <ActionButton action={onCancel} disabled={busy} label="取消" />
+            <ActionButton action={onCancel} disabled={busy} label={text("取消", "Cancel")} />
           </div>
           {/* 编码长度是输入约束，常驻显示；放在整行末尾独占一行，不塞进「编码」那一栏把它撑高。 */}
           {keyHint && (
@@ -150,35 +155,37 @@ export function DictionaryEntryList({
   onEdit?: (entry: DictionaryEntry) => void;
   onRemove?: (entry: DictionaryEntry) => void;
 }) {
+  const text = useSettingsText();
   const columns = resource ? settings.phraseResourceColumns : settings.phrasePersonalColumns;
   const reading = kind === "japanese" || kind === "korean_hanja";
+  const label =
+    (resource ? resourceDictionaryKinds : localDictionaryKinds).find(
+      ([value]) => value === kind,
+    )?.[1] ?? "词库";
 
   return entries.length === 0 ? (
     <SettingsEmptyMessage compact>
-      {emptyMessage || (
-        <>
-          输入关键词后查看
-          {(resource ? resourceDictionaryKinds : localDictionaryKinds).find(
-            ([value]) => value === kind,
-          )?.[1] ?? "词库"}
-          词条
-        </>
-      )}
+      {emptyMessage ||
+        text(`输入关键词后查看${label}词条`, "Enter a word or code to find entries.")}
     </SettingsEmptyMessage>
   ) : (
     <div className={settings.phraseTable}>
       <div className={`${settings.phraseListHeader} ${columns}`} aria-hidden="true">
-        <span>{reading ? "读音" : "编码"}</span>
-        <span>{kind === "quick_phrase" ? "短语" : "词条"}</span>
+        <span>{reading ? text("读音", "Reading") : text("编码", "Code")}</span>
+        <span>{kind === "quick_phrase" ? text("短语", "Phrase") : text("词条", "Entry")}</span>
         {!resource && (
           <>
-            <span className="text-right">权重</span>
-            <span>来源</span>
-            <span className="text-right">操作</span>
+            <span className="text-right">{text("权重", "Weight")}</span>
+            <span>{text("来源", "Source")}</span>
+            <span className="text-right">{text("操作", "Actions")}</span>
           </>
         )}
       </div>
-      <ul ref={listRef} className={settings.phraseList} aria-label="词库查询结果">
+      <ul
+        ref={listRef}
+        className={settings.phraseList}
+        aria-label={text("词库查询结果", "Dictionary results")}
+      >
         {entries.map((entry, index) => (
           <li
             key={`${entry.key}-${entry.value}-${index}`}
@@ -192,11 +199,11 @@ export function DictionaryEntryList({
             </span>
             {!resource && (
               <>
-                <small className="text-right text-muted" title="权重">
+                <small className="text-right text-muted" title={text("权重", "Weight")}>
                   {entry.weight}
                 </small>
                 <small className="text-xs text-muted">
-                  {entry.source === "bundled" ? "内置" : "个人"}
+                  {entry.source === "bundled" ? text("内置", "Built-in") : text("个人", "Personal")}
                 </small>
                 <span className={settings.phraseEntryActions}>
                   {(entry.source !== "bundled" ||
@@ -207,12 +214,16 @@ export function DictionaryEntryList({
                         <ActionButton
                           action={() => onEdit(entry as DictionaryEntry)}
                           disabled={busy}
-                          label={entry.source === "bundled" ? "调权重" : "编辑"}
+                          label={
+                            entry.source === "bundled"
+                              ? text("调权重", "Adjust weight")
+                              : text("编辑", "Edit")
+                          }
                         />
                         <ActionButton
                           action={() => onRemove(entry as DictionaryEntry)}
                           disabled={busy}
-                          label="删除"
+                          label={text("删除", "Delete")}
                         />
                       </>
                     )}

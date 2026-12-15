@@ -10,7 +10,7 @@ import {
   type DictionaryCollectionsView,
 } from "./dictionary-collections";
 import { MAX_SCEL_FILE_BYTES, readDictionaryFile, readScelFile } from "./dictionary-file";
-import { SCEL_PERSONAL_USE_NOTICE } from "./dictionary-messages";
+import { SCEL_PERSONAL_USE_NOTICE, SCEL_PERSONAL_USE_NOTICE_EN } from "./dictionary-messages";
 import { dictionaryFileSizeLabel } from "./dictionary-size";
 import type { SettingsText } from "../settings/settings-language";
 
@@ -65,10 +65,7 @@ export async function importDictionaryCollectionFile({
     if (!next || !isCurrent()) return "";
     return (
       collectionImportMessage(name, next.import, text) +
-      text(
-        `。${SCEL_PERSONAL_USE_NOTICE}`,
-        " The Sogou dictionary belongs to its original authors. Imported entries are for personal use on this device and cannot be published to the community.",
-      )
+      text(`。${SCEL_PERSONAL_USE_NOTICE}`, ` ${SCEL_PERSONAL_USE_NOTICE_EN}`)
     );
   }
   let entries: string;

@@ -1,3 +1,5 @@
+import type { SettingsText } from "../settings/settings-language";
+
 export interface DictionaryFormatOptionsProps {
   pinyin: boolean;
   rime?: boolean;
@@ -6,18 +8,25 @@ export interface DictionaryFormatOptionsProps {
 }
 
 /** 本地与云端词库导入共用的文件格式选项。写成返回 Fragment 的普通函数，鸿蒙手机的 `SelectRow` 才能从中读出面板选项。 */
-export function dictionaryFormatOptions({
-  pinyin,
-  rime = false,
-  scel = false,
-}: DictionaryFormatOptionsProps) {
+export function dictionaryFormatOptions(
+  { pinyin, rime = false, scel = false }: DictionaryFormatOptionsProps,
+  text: SettingsText = (chinese) => chinese,
+) {
   return (
     <>
-      <option value="standard">词在前（标准 TSV）</option>
-      <option value="windows">编码在前（Windows TSV）</option>
+      <option value="standard">{text("词在前（标准 TSV）", "Word first (standard TSV)")}</option>
+      <option value="windows">{text("编码在前（Windows TSV）", "Code first (Windows TSV)")}</option>
       {rime && <option value="rime">Rime userdb / dict.yaml</option>}
-      {pinyin && <option value="hans">汉字自动注音（仅导入）</option>}
-      {scel && <option value="scel">搜狗细胞词库 .scel（仅导入）</option>}
+      {pinyin && (
+        <option value="hans">
+          {text("汉字自动注音（仅导入）", "Chinese text with automatic Pinyin (import only)")}
+        </option>
+      )}
+      {scel && (
+        <option value="scel">
+          {text("搜狗细胞词库 .scel（仅导入）", "Sogou .scel dictionary (import only)")}
+        </option>
+      )}
     </>
   );
 }

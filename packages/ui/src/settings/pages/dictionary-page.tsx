@@ -5,6 +5,7 @@ import { SettingsManagerBlock } from "../settings-manager-block";
 import type { LocalDictionaryKind, DictionaryPageFormat } from "../../index";
 import {
   shownLocalDictionaryKinds,
+  englishLocalDictionaryKinds,
   resourceDictionaryFromOption,
   resourceDictionaryKinds,
   resourceDictionaryOption,
@@ -129,7 +130,10 @@ export function DictionarySettingsPage() {
     <>
       {dictionaryPendingCount > 0 && (
         <SettingsInputDescription role="status">
-          {dictionaryPendingCount} 项等待键盘同步。打开水杉键盘后会在空闲时逐条生效。
+          {text(
+            `${dictionaryPendingCount} 项等待键盘同步。打开水杉键盘后会在空闲时逐条生效。`,
+            `Pending keyboard sync: ${dictionaryPendingCount}. Open the Metasequoia keyboard to apply them when it is idle.`,
+          )}
         </SettingsInputDescription>
       )}
       {dictionarySnapshotError && <ErrorAlert>{dictionarySnapshotError}</ErrorAlert>}
@@ -218,13 +222,16 @@ export function DictionarySettingsPage() {
       {panel(
         "lookup",
         client.dictionary && (
-          <GroupList title="本地词库管理">
+          <GroupList title={text("本地词库管理", "Local dictionaries")}>
             <SettingsGroupNote>
-              默认显示所选词库的全部词条，输入文字或编码后实时筛选。个人词条可以编辑，基础词库只读。
+              {text(
+                "默认显示所选词库的全部词条，输入文字或编码后实时筛选。个人词条可以编辑，基础词库只读。",
+                "Enter a word or code to filter the selected dictionary. You can edit personal entries. Built-in dictionaries are read-only.",
+              )}
             </SettingsGroupNote>
             <SelectRow
-              title="词库"
-              aria-label="本地词库类型"
+              title={text("词库", "Dictionary")}
+              aria-label={text("本地词库类型", "Local dictionary type")}
               className={settings.dictionaryKindSelect}
               value={resourceKind ? resourceDictionaryOption(resourceKind) : dictionaryKind}
               onChange={(event) => {
@@ -250,7 +257,7 @@ export function DictionarySettingsPage() {
             >
               {shownLocalDictionaryKinds(harmonyPlatform).map(([kind, label]) => (
                 <option key={kind} value={kind}>
-                  {label}
+                  {text(label, englishLocalDictionaryKinds[kind])}
                 </option>
               ))}
               {client.dictionary.browse &&
@@ -269,12 +276,12 @@ export function DictionarySettingsPage() {
             ) : (
               <>
                 <TextInputRow
-                  title="词条或编码"
-                  label="词条或编码"
+                  title={text("词条或编码", "Word or code")}
+                  label={text("词条或编码", "Word or code")}
                   className={settings.fieldInput}
                   type="search"
                   value={phraseSearch}
-                  placeholder="例如：你好 或 nihao"
+                  placeholder={text("例如：你好 或 nihao", "For example, 你好 or nihao")}
                   onChange={setPhraseSearch}
                 />
                 <SettingsManagerBlock>
@@ -311,7 +318,7 @@ export function DictionarySettingsPage() {
                         })
                       }
                       disabled={phraseBusy}
-                      label="新增词条"
+                      label={text("新增词条", "Add entry")}
                     />
                     <DictionaryPagination
                       busy={phraseBusy}
@@ -343,15 +350,21 @@ export function DictionarySettingsPage() {
         "manage",
         <>
           {client.dictionary && (
-            <GroupList title="导入与导出">
+            <GroupList title={text("导入与导出", "Import and export")}>
               <SettingsGroupNote>
                 {client.dictionary.scelText
-                  ? "导入和导出个人新增词条；导入支持标准、Windows TSV、Rime、纯汉字自动注音，拼音词库还能导入搜狗细胞词库（.scel）。"
-                  : "导入和导出个人新增词条；导入支持标准、Windows TSV、Rime 和纯汉字自动注音。"}
+                  ? text(
+                      "导入和导出个人新增词条；导入支持标准、Windows TSV、Rime、纯汉字自动注音，拼音词库还能导入搜狗细胞词库（.scel）。",
+                      "Import and export personal entries. Imports support standard TSV, Windows TSV, Rime, and Chinese text with automatic Pinyin. Pinyin dictionaries also accept Sogou .scel files.",
+                    )
+                  : text(
+                      "导入和导出个人新增词条；导入支持标准、Windows TSV、Rime 和纯汉字自动注音。",
+                      "Import and export personal entries. Imports support standard TSV, Windows TSV, Rime, and Chinese text with automatic Pinyin.",
+                    )}
               </SettingsGroupNote>
               <SelectRow
-                title="个人词库"
-                aria-label="管理词库类型"
+                title={text("个人词库", "Personal dictionary")}
+                aria-label={text("管理词库类型", "Personal dictionary type")}
                 value={dictionaryKind}
                 disabled={phraseBusy}
                 onChange={(event) => {
@@ -366,29 +379,32 @@ export function DictionarySettingsPage() {
               >
                 {shownLocalDictionaryKinds(harmonyPlatform).map(([kind, label]) => (
                   <option key={kind} value={kind}>
-                    {label}
+                    {text(label, englishLocalDictionaryKinds[kind])}
                   </option>
                 ))}
               </SelectRow>
               <SelectRow
-                title="文件格式"
-                aria-label="本地词库文件格式"
+                title={text("文件格式", "File format")}
+                aria-label={text("本地词库文件格式", "Local dictionary file format")}
                 value={dictionaryFormat}
                 disabled={phraseBusy}
                 onChange={(event) =>
                   setDictionaryFormat(event.target.value as DictionaryPageFormat)
                 }
               >
-                {dictionaryFormatOptions({
-                  pinyin: dictionaryKind === "pinyin",
-                  rime: true,
-                  scel: dictionaryKind === "pinyin" && Boolean(client.dictionary.scelText),
-                })}
+                {dictionaryFormatOptions(
+                  {
+                    pinyin: dictionaryKind === "pinyin",
+                    rime: true,
+                    scel: dictionaryKind === "pinyin" && Boolean(client.dictionary.scelText),
+                  },
+                  text,
+                )}
               </SelectRow>
               <SettingsManagerBlock>
                 <SettingsManagerActions>
                   <label className="secondary">
-                    导入
+                    {text("导入", "Import")}
                     <input
                       hidden
                       type="file"
@@ -419,12 +435,12 @@ export function DictionarySettingsPage() {
                     disabled={
                       phraseBusy || dictionaryFormat === "hans" || dictionaryFormat === "scel"
                     }
-                    label="导出当前类型"
+                    label={text("导出当前类型", "Export selected dictionary")}
                   />
                   <ActionButton
                     action={() => void exportAllPhrases()}
                     disabled={phraseBusy}
-                    label="导出全部"
+                    label={text("导出全部", "Export all")}
                   />
                 </SettingsManagerActions>
               </SettingsManagerBlock>

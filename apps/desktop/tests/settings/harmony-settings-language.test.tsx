@@ -43,6 +43,67 @@ test("鸿蒙使用英语语言标签，无法识别时沿用简体中文", () =>
   }
 });
 
+test("英语二合一本地词库查询、翻页、编辑和删除沿用宿主字段", async () => {
+  const entry = { kind: "pinyin" as const, key: "he'cheng", value: "合成", weight: 10 };
+  let rows = [entry];
+  const list = vi.fn<NonNullable<SettingsClient["dictionary"]>["list"]>(
+    async (offset, _limit, kind) => ({
+      entries: kind === "pinyin" ? rows : [],
+      has_more: kind === "pinyin" && offset === 0 && rows.length > 0,
+    }),
+  );
+  const edit = vi.fn<NonNullable<SettingsClient["dictionary"]>["edit"]>(async (_old, next) => {
+    rows = next?.kind === "pinyin" ? [next as typeof entry] : [];
+  });
+  const client = { ...clientFor("harmony", false), dictionary: { list, edit } };
+  const tree = (language: "en" | "zh-CN") => (
+    <SettingsPage client={client} initialPage="dictionary" language={language} />
+  );
+  const rendered = render(tree("en"));
+  const kind = await screen.findByRole("combobox", { name: "Local dictionary type" });
+  fireEvent.change(kind, { target: { value: "pinyin" } });
+  fireEvent.change(screen.getByRole("searchbox", { name: "Word or code" }), {
+    target: { value: " he " },
+  });
+  await screen.findByText("Entry 1 · More results available");
+  expect(list).toHaveBeenLastCalledWith(0, 100, "pinyin", "he");
+  fireEvent.click(screen.getByRole("button", { name: "Next page" }));
+  await screen.findByText("Entry 101");
+  expect(list).toHaveBeenLastCalledWith(100, 100, "pinyin", "he");
+  const calls = list.mock.calls.length;
+  rendered.rerender(tree("zh-CN"));
+  expect(screen.getByText("第 101–101 条")).toBeTruthy();
+  expect(screen.getByRole("searchbox", { name: "词条或编码" })).toHaveProperty("value", " he ");
+  expect(list).toHaveBeenCalledTimes(calls);
+  rendered.rerender(tree("en"));
+  fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+  fireEvent.change(screen.getByRole("textbox", { name: "Code" }), { target: { value: "" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  await screen.findByText("Enter both a code and an entry.");
+  const updated = { ...entry, key: "he", weight: 40 };
+  fireEvent.change(screen.getByRole("textbox", { name: "Code" }), { target: { value: " he " } });
+  fireEvent.change(screen.getByRole("spinbutton", { name: "Weight" }), { target: { value: "40" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() =>
+    expect(edit).toHaveBeenCalledExactlyOnceWith(entry, updated, expect.stringMatching(/^ui-edit/)),
+  );
+  await waitFor(() => expect(screen.queryByRole("textbox", { name: "Code" })).toBeNull());
+  fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+  const confirmation = await screen.findByRole("alertdialog", { name: "Delete entry" });
+  expect(within(confirmation).getByText("Delete “合成” (he) permanently?")).toBeTruthy();
+  fireEvent.click(within(confirmation).getByRole("button", { name: "Cancel" }));
+  expect(edit).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+  fireEvent.click(
+    within(await screen.findByRole("alertdialog", { name: "Delete entry" })).getByRole("button", {
+      name: "Delete",
+    }),
+  );
+  await waitFor(() =>
+    expect(edit).toHaveBeenLastCalledWith(updated, null, expect.stringMatching(/^ui-remove/)),
+  );
+});
+
 test("手机返回设置应用时刷新首页、英文搜索与标签，不重载偏好", async () => {
   const client = clientFor("harmony", true);
   const native = { settingsLanguage: vi.fn().mockReturnValue("zh-CN") };
