@@ -15,6 +15,8 @@ enum KeyboardLayoutPreference {
   static let tabletFullKeysKey = "keyboard.tablet.fullKeys"
   static let tabletSplitKey = "keyboard.tablet.split"
   static let phoneLandscapeSplitKey = "keyboard.phone.landscapeSplit"
+  static let splitLetterDuplicatesKey = "keyboard.split.letterDuplicates"
+  static let splitLetterDuplicatesDocumentKey = "touch_keyboard_split_letter_duplicates"
   static let glideTypingKey = "keyboard.gesture.glide"
   static let bilingualGlideKey = "keyboard.gesture.bilingualGlide"
   static let cursorSwipeKey = "keyboard.gesture.cursorSwipe"
@@ -142,6 +144,7 @@ enum KeyboardLayoutPreference {
   /// 把共享文档里的几何、快捷符号与「返回主键盘符号」的清单镜像到 App Group。缺少几何项时保持原值，快捷符号缺省时采用共享默认；九键 flick 阈值缺键或不合规时是默认 24（client-core 保存时不写默认值，缺键就是 24）；键盘和设置页每次出现都按文档对齐。文档里的 `touch_voice_shortcut` 是 Android 的工具栏语音按钮，iOS 工具栏不放语音按钮，不镜像它。
   static func mirrorGeometry(_ preferences: [String: Any]?) {
     guard let preferences else { return }
+    splitLetterDuplicates = preferences[splitLetterDuplicatesDocumentKey] as? Bool ?? false
     defaults.set(normalizeQuickPunctuationSymbols(preferences["touch_quick_punctuation_symbols"] as? [String] ?? []),
                  forKey: quickPunctuationSymbolsKey)
     // 「输入后返回主键盘符号」按文档镜像；共享层空列表不写进文档，缺键与显式清空都当关闭，这里统一写成空数组。
@@ -227,7 +230,7 @@ enum KeyboardLayoutPreference {
   static func resetGeometry(stateRoot: URL? = nil) -> Bool {
     let written = MetasequoiaInputSessionBridge.updateSharedPreferences(stateRoot: stateRoot) { preferences in
       for key in ["touch_key_spacing_tenths", "touch_row_spacing_tenths", "touch_keyboard_height_adjustment",
-                  "touch_quick_punctuation_symbols", "touch_return_to_letters_symbols"] {
+                  "touch_quick_punctuation_symbols", "touch_return_to_letters_symbols", splitLetterDuplicatesDocumentKey] {
         preferences.removeValue(forKey: key)
       }
     }
@@ -238,6 +241,7 @@ enum KeyboardLayoutPreference {
     defaults.removeObject(forKey: returnToLettersSymbolsKey)
     defaults.removeObject(forKey: tabletSplitKey)
     defaults.removeObject(forKey: phoneLandscapeSplitKey)
+    defaults.removeObject(forKey: splitLetterDuplicatesKey)
     defaults.removeObject(forKey: hideLanguageKeyKey)
     return true
   }
@@ -255,6 +259,19 @@ enum KeyboardLayoutPreference {
   static var phoneLandscapeSplit: Bool {
     get { defaults.object(forKey: phoneLandscapeSplitKey) as? Bool ?? false }
     set { defaults.set(newValue, forKey: phoneLandscapeSplitKey) }
+  }
+  /// 键盘从 App Group 镜像读取「右侧重复 G 和 V」，布局时省去读取共享文档。
+  static var splitLetterDuplicates: Bool {
+    get { defaults.object(forKey: splitLetterDuplicatesKey) as? Bool ?? false }
+    set { defaults.set(newValue, forKey: splitLetterDuplicatesKey) }
+  }
+  @discardableResult
+  static func saveSplitLetterDuplicates(_ enabled: Bool, stateRoot: URL? = nil) -> Bool {
+    guard MetasequoiaInputSessionBridge.updateSharedPreferences(stateRoot: stateRoot, { document in
+      document[splitLetterDuplicatesDocumentKey] = enabled
+    }) else { return false }
+    splitLetterDuplicates = enabled
+    return true
   }
   /// 「滑行输入」：在全拼 26 键的字母键上连续滑动输入拼音（#5347），由 Engine 把一笔滑行解码成拼音字母。默认关；只存在本机 App Group，不进共享文档，也不随设置同步。
   static var glideTyping: Bool {

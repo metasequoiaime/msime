@@ -51,6 +51,7 @@ final class ImeVoiceEntry {
     enum Engine { LOCAL, STREAMING, UPLOAD, PLATFORM }
 
     private final MSIMEInputService s;
+    private final ImeVoicePreview editorPreview;
     private final ExecutorService worker = Executors.newSingleThreadExecutor(runnable -> {
         Thread thread = new Thread(runnable, "msime-keyboard-voice");
         thread.setDaemon(true);
@@ -101,6 +102,7 @@ final class ImeVoiceEntry {
 
     ImeVoiceEntry(MSIMEInputService s) {
         this.s = s;
+        editorPreview = new ImeVoicePreview(s);
     }
 
     /**
@@ -177,9 +179,10 @@ final class ImeVoiceEntry {
         final String language = rawLanguage == null ? "zh-CN" : rawLanguage;
         boolean contribute = s.localSettings.bool(AndroidLocalSettings.VOICE_CONTRIBUTE_AUDIO) && s.imePrivacyGate.contributesVoice()
             && !EditorPolicy.password(s.editorInputType);
-        // 记下开始聆听时的输入位置；结果出来时位置变了就不直接上屏。
-        s.captureVoiceTarget();
         show(keyArea);
+        // 聆听面板建立时先释放上一轮；之后记录本轮的编辑连接和位置。
+        s.captureVoiceTarget();
+        editorPreview.begin();
         uploadStopped = false;
         long session = ++generation;
         punctuationMode = configured.punctuationMode();
@@ -318,8 +321,9 @@ final class ImeVoiceEntry {
      * <p>只有本机模型这样结束：它的 VAD 会报「还在说话」（{@link #spoke}），停顿计时据此推迟。系统识别服务自己判断说完了没有，这里再按停顿掐断会切掉还没说完的话。豆包流式也不按停顿结束：它不报是否在说话，整句流式（{@code bigmodel_nostream}）说话期间要到音频超过 15 秒才回第一段结果，按出字后停顿计时，口述到 16 秒多就会在用户还在说时被掐断（#9886）；豆包由用户点「说完了」或松开空格结束，和以前一样。
      */
     private void heard(long session, String partial, boolean pauseEnds) {
-        if (session != generation || listening == null || partial == null || partial.isEmpty()) return;
+        if (session != generation || !recognizing || listening == null || partial == null || partial.isEmpty()) return;
         listening.setPartial(partial);
+        if (!locked) editorPreview.update(partial);
         if (!pauseEnds) return;
         armSilenceStop(session);
     }
@@ -444,6 +448,7 @@ final class ImeVoiceEntry {
         if (listening != null) listening.setReleaseToCancel(false);
         if (action == VoiceHoldPolicy.Action.CANCEL) cancel();
         else if (action == VoiceHoldPolicy.Action.LOCK) {
+            editorPreview.discard();
             locked = true;
             if (holdSpaceButton != null) {
                 holdSpaceButton.setText("已锁定");
@@ -638,6 +643,12 @@ final class ImeVoiceEntry {
         worker.shutdown();
     }
 
+    void editorSelectionMoved() { editorPreview.editorMoved(); }
+
+    void inputChanged() {
+        if (listening != null) cancel();
+    }
+
     /** 取消：丢掉这次录音，恢复键区。 */
     void cancel() {
         generation++;
@@ -807,6 +818,7 @@ final class ImeVoiceEntry {
         boolean noText = text == null || text.isEmpty();
         boolean punctuationOnly = noText && recognized != null && !recognized.isEmpty();
         emptyFailure = emptyFailure || punctuationOnly || (reportedFailure == null && noText);
+        if (noText) editorPreview.discard();
         String failure = reportedFailure == null && emptyFailure ? "没有识别到文字" : reportedFailure;
         if (text != null && !text.isEmpty()) recordDiagnostic(DiagnosticEventKind.VOICE_SUCCESS);
         else if (reportedFailure == null && !punctuationOnly) recordDiagnostic(DiagnosticEventKind.VOICE_EMPTY);
@@ -844,7 +856,10 @@ final class ImeVoiceEntry {
             return;
         }
         // 聆听可能长达一分钟（豆包流式可到五分钟）：这期间用户点到了别处、应用改写了输入框，或者开始了组字，结果就不能盲目插在现在的光标处。与识别窗口那条路一样，先存进语音结果，由用户在结果面板里显式插入。
-        if (!s.voiceInsertionReady() || !s.voiceTargetMatches()) {
+        ImeVoicePreview.Delivery previewDelivery = editorPreview.deliver(text);
+        boolean previewUnavailable = previewDelivery == ImeVoicePreview.Delivery.NONE;
+        if (previewDelivery == ImeVoicePreview.Delivery.POSITION_CHANGED
+                || (previewUnavailable && (!s.voiceInsertionReady() || !s.voiceTargetMatches()))) {
             boolean kept = s.stashVoiceResult(text);
             // 保留下来的文字可能不完整（到了上限或识别途中断开），这句说明不能丢；提示只显示最后一句，所以并成一句，语音结果面板随后打开。
             s.notice(!kept ? "输入位置已变化；结果已安全清除"
@@ -854,7 +869,8 @@ final class ImeVoiceEntry {
             if (kept) s.showVoiceResult();
             return;
         }
-        boolean committed = s.commitText(text, TypingSource.VOICE);
+        boolean committed = previewDelivery == ImeVoicePreview.Delivery.COMMITTED
+            || (previewUnavailable && s.commitText(text, TypingSource.VOICE));
         if (!committed) {
             s.notice("编辑器拒绝插入；结果已安全清除");
             dismiss();
@@ -1035,6 +1051,7 @@ final class ImeVoiceEntry {
     }
 
     private void dismiss() {
+        editorPreview.discard();
         if (silenceStop != null) s.main.removeCallbacks(silenceStop);
         silenceStop = null;
         View panel = listeningPanel;

@@ -20,6 +20,7 @@ struct KeyboardLayoutSettingsView: View {
   @State private var tabletSplit = KeyboardLayoutPreference.tabletSplit
   /// iPhone 的「分离式键盘」（#10224），App Group `keyboard.phone.landscapeSplit`。
   @State private var phoneSplit = KeyboardLayoutPreference.phoneLandscapeSplit
+  @State private var splitLetterDuplicates = KeyboardLayoutPreference.splitLetterDuplicates
   /// 「大屏单手时侧边显示数字键盘」（共享偏好 `touch_one_handed_side_panel`），取自共享文档。
   @State private var oneHandSidePad = TouchOneHandedSidePanelPreference.load() == .numberPad
   @State private var glideTyping = KeyboardLayoutPreference.glideTyping
@@ -340,6 +341,8 @@ struct KeyboardLayoutSettingsView: View {
                           KeyboardLayoutPreference.phoneLandscapeSplit = enabled
                         }))
           .accessibilityIdentifier("appPhoneSplitSwitch")
+        DesignDivider()
+        splitLettersRow(enabled: phoneSplit)
       }
       DesignDivider()
       sliderRow("键盘高度", value: $height, range: KeyboardLayoutPreference.heightAdjustmentRange, identifier: "appKeyboardHeightSlider",
@@ -629,10 +632,22 @@ struct KeyboardLayoutSettingsView: View {
       }))
       .accessibilityIdentifier("appTabletSplitSwitch")
       DesignDivider()
+      splitLettersRow(enabled: tabletSplit)
+      DesignDivider()
       DesignToggleRow(title: TouchOneHandedSidePanelPreference.title, info: TouchOneHandedSidePanelPreference.subtitle,
                       isOn: Binding(get: { oneHandSidePad }, set: { saveOneHandSidePad($0) }))
         .accessibilityIdentifier("appOneHandSidePadSwitch")
     }
+  }
+
+  private func splitLettersRow(enabled: Bool) -> some View {
+    DesignToggleRow(title: "右侧重复 G 和 V",
+                    info: "横屏分离时可以用右手按 G 和 V",
+                    enabled: enabled, isOn: Binding(get: { splitLetterDuplicates }, set: { value in
+                      saveFailed = !KeyboardLayoutPreference.saveSplitLetterDuplicates(value)
+                      splitLetterDuplicates = KeyboardLayoutPreference.splitLetterDuplicates
+                    }))
+      .accessibilityIdentifier("appSplitLetterDuplicatesSwitch")
   }
 
   /// 「分离式键盘」的标题，与 Android 和鸿蒙的设置页相同（`touch-split-keyboard-rows.tsx`）。
@@ -857,6 +872,7 @@ struct KeyboardLayoutSettingsView: View {
     tabletFullKeys = KeyboardLayoutPreference.tabletFullKeys
     tabletSplit = KeyboardLayoutPreference.tabletSplit
     phoneSplit = KeyboardLayoutPreference.phoneLandscapeSplit
+    splitLetterDuplicates = KeyboardLayoutPreference.splitLetterDuplicates
     glideTyping = KeyboardLayoutPreference.glideTyping
     bilingualGlide = KeyboardLayoutPreference.bilingualGlide
     cursorSwipe = KeyboardLayoutPreference.cursorSwipe
@@ -877,6 +893,7 @@ struct KeyboardLayoutSettingsView: View {
     oneHandSidePad = TouchOneHandedSidePanel(in: preferences) == .numberPad
     // 文档是权威：先抄进 App Group，再从 App Group 读回页面，两边才是同一个值。
     KeyboardLayoutPreference.mirrorGeometry(preferences)
+    splitLetterDuplicates = KeyboardLayoutPreference.splitLetterDuplicates
     quickSymbols = KeyboardLayoutPreference.quickPunctuationSymbols.joined()
     returnSymbols = KeyboardLayoutPreference.returnToLettersSymbols.joined()
     keySpacing = KeyboardLayoutPreference.keySpacing
