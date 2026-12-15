@@ -1,5 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useToast } from "../core/toast";
+import { useLatestRef } from "../core/use-latest-ref";
+import { useSettingsText } from "../settings/settings-language";
 import { pushMobileSettingsState } from "../settings/mobile-navigation";
 import { communityNeedsSignIn, communitySkinMessage } from "./community-helpers";
 import {
@@ -35,6 +37,7 @@ export function useCommunitySkinGallery({
   historyPage = "community",
   harmony = false,
 }: UseCommunitySkinGalleryOptions) {
+  const text = useLatestRef(useSettingsText());
   const categoryFilter = useCommunitySkinCategoryFilter();
   const categoryRequest = categoryFilter.request;
   const galleryClient = useMemo<CommunityGalleryClient<CommunitySkin>>(
@@ -49,10 +52,14 @@ export function useCommunitySkinGallery({
       ),
     [client, categoryRequest],
   );
+  const errorMessage = useCallback(
+    (failure: unknown) => communitySkinMessage(failure, text.current),
+    [text],
+  );
   const gallery = useCommunityGallery({
     client: galleryClient,
     initialMine,
-    errorMessage: communitySkinMessage,
+    errorMessage,
     needsSignIn: communityNeedsSignIn,
   });
   const {

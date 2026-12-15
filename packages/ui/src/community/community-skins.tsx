@@ -19,11 +19,12 @@ import { CommunityGalleryGrid } from "./community-gallery-grid";
 import { CommunityPageShell } from "./community-page-shell";
 import { ActionButton } from "../core/action-button";
 import { useToast } from "../core/toast";
+import { useSettingsText } from "../settings/settings-language";
 import type { Preferences } from "../core/preferences-model";
 import { CommunitySkinCategoryFilter } from "./community-skin-category";
 import {
   communitySkinCategories,
-  communitySkinCategoryLabels,
+  communitySkinCategoryLabel,
 } from "./community-skin-category-model";
 import { useCommunitySkinLibrary } from "./use-community-skin-library";
 import { useCommunitySkinGallery } from "./use-community-skin-gallery";
@@ -73,6 +74,7 @@ export function CommunitySkinsPage({
   /** 宿主提供社区投稿类功能（`HostCapabilities.community_contribution`）。为 false 时（HarmonyOS 在实名认证到位之前）没有「发布设计」，详情里也没有评分、改分类和举报；浏览、获取、试用和下架自己的作品照常。缺省为提供。 */
   contributions?: boolean;
 }) {
+  const text = useSettingsText();
   const {
     categoryFilter,
     items: skins,
@@ -176,21 +178,25 @@ export function CommunitySkinsPage({
       <div className={style.harmonyPage}>
         <CommunitySearchForm
           look="harmony"
-          label="搜索皮肤设计"
+          label={text("搜索皮肤设计", "Search keyboard skins")}
           value={search}
           onChange={setSearch}
           onSubmit={() => void requestList(search, false)}
         />
         {/* 设计去掉了桌面版的标题。分类标签在一行内滚动，范围切换和「发布」以纯文字留在这一行末尾，仍可点到。 */}
         <div className={style.harmonyChips}>
-          <div className="contents" role="group" aria-label="键盘皮肤分类">
+          <div
+            className="contents"
+            role="group"
+            aria-label={text("键盘皮肤分类", "Keyboard skin categories")}
+          >
             <button
               type="button"
               className={style.harmonyChip}
               aria-pressed={categoryFilter.category === null}
               onClick={() => void changeCategory(null)}
             >
-              全部
+              {text("全部", "All")}
             </button>
             {communitySkinCategories.map((item) => (
               <button
@@ -200,7 +206,7 @@ export function CommunitySkinsPage({
                 aria-pressed={categoryFilter.category === item}
                 onClick={() => void changeCategory(item)}
               >
-                {communitySkinCategoryLabels[item]}
+                {communitySkinCategoryLabel(item, text)}
               </button>
             ))}
           </div>
@@ -213,7 +219,7 @@ export function CommunitySkinsPage({
               changeMineOnly(!mineOnly);
             }}
           >
-            我的作品
+            {text("我的作品", "My posts")}
           </button>
           {publishable && (
             <button
@@ -221,7 +227,7 @@ export function CommunitySkinsPage({
               className={style.harmonyChipAction}
               onClick={() => setPublishOpen(true)}
             >
-              发布设计
+              {text("发布设计", "Publish skin")}
             </button>
           )}
         </div>
@@ -234,9 +240,12 @@ export function CommunitySkinsPage({
               <p className={style.harmonyNotice}>
                 {mineOnly
                   ? hasMore
-                    ? "当前页没有你的作品，请继续加载查看更多。"
-                    : "还没有已发布的皮肤。"
-                  : "暂时没有匹配的皮肤。"}
+                    ? text(
+                        "当前页没有你的作品，请继续加载查看更多。",
+                        "No posts of yours on this page. Load more to keep looking.",
+                      )
+                    : text("还没有已发布的皮肤。", "You have no published skins yet.")
+                  : text("暂时没有匹配的皮肤。", "No matching skins.")}
               </p>
             ) : undefined
           }
@@ -263,7 +272,7 @@ export function CommunitySkinsPage({
           look="harmony"
           hasMore={hasMore}
           busy={listBusy}
-          loadingText="正在读取社区皮肤…"
+          loadingText={text("正在读取社区皮肤…", "Loading community skins…")}
           onLoadMore={() => void requestList(activeSearch, true)}
         />
         {publishDialog}

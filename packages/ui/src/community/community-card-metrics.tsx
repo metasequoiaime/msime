@@ -1,6 +1,7 @@
 import { communityRating } from "./community-helpers";
 import * as style from "./community-style";
 import { formatZhNumber } from "../core/format-number";
+import { useSettingsText } from "../settings/settings-language";
 
 export interface CommunityCardMetricsProps {
   downloads: number;
@@ -17,8 +18,16 @@ export function CommunityCardMetrics({
   ratingAverage,
   look,
 }: CommunityCardMetricsProps) {
+  const text = useSettingsText();
   if (look === "harmony") {
-    return <span className={style.harmonySkinMeta}>{formatZhNumber(downloads)} 次使用</span>;
+    return (
+      <span className={style.harmonySkinMeta}>
+        {text(
+          `${formatZhNumber(downloads)} 次使用`,
+          `${downloads.toLocaleString("en")} ${downloads === 1 ? "use" : "uses"}`,
+        )}
+      </span>
+    );
   }
   return (
     <span className={style.cardMetrics}>

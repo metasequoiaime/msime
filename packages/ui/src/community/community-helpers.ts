@@ -124,26 +124,45 @@ export function resourceScopeTitle(
       : text("全部", "All");
 }
 
-export function communitySkinMessage(error: unknown): string {
-  const moderation = communityModerationMessage(error);
-  const status = communityStatusMessage(error, {
-    community_unauthorized: "登录已失效；仍可退出后匿名浏览。",
-    community_forbidden: "没有权限执行此操作；自己的作品不能评分或下架。",
-    community_invalid: "搜索内容无效，请修改后重试。",
-  });
+export function communitySkinMessage(error: unknown, text: SettingsText = chineseText): string {
+  const moderation = communityModerationMessage(error, text);
+  const status = communityStatusMessage(
+    error,
+    {
+      community_unauthorized: text(
+        "登录已失效；仍可退出后匿名浏览。",
+        "Your session expired. Sign out to browse as a guest.",
+      ),
+      community_forbidden: text(
+        "没有权限执行此操作；自己的作品不能评分或下架。",
+        "You do not have permission. You cannot rate or remove your own posts.",
+      ),
+      community_invalid: text("搜索内容无效，请修改后重试。", "Edit your search and try again."),
+    },
+    text,
+  );
   if (moderation) return moderation;
   if (status) return status;
   switch (errorCode(error)) {
     case "community_skin_library_full":
-      return "最多保存 12 套皮肤，请先删除不需要的设计。";
+      return text(
+        "最多保存 12 套皮肤，请先删除不需要的设计。",
+        "You can save up to 12 skins. Delete one to make room.",
+      );
     case "community_skin_invalid_name":
-      return "无法保存这款皮肤：名称无效。";
+      return text("无法保存这款皮肤：名称无效。", "Could not save this skin. Its name is invalid.");
     case "community_skin_duplicate_name":
-      return "无法保存这款皮肤：名称重复。";
+      return text("无法保存这款皮肤：名称重复。", "A skin with this name is already saved.");
     case "community_trial_format":
-      return "无法安全保存试用状态，请稍后重试。";
+      return text(
+        "无法安全保存试用状态，请稍后重试。",
+        "Could not save the skin trial safely. Try again later.",
+      );
   }
-  return "社区暂时不可用，请稍后重试。";
+  return text(
+    "社区暂时不可用，请稍后重试。",
+    "The community is temporarily unavailable. Try again later.",
+  );
 }
 
 export function communitySkinPublishMessage(error: unknown): string {
