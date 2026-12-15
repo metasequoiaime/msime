@@ -1,4 +1,6 @@
 import { TouchShuangpinPanel } from './TouchShuangpinPanel';
+import { QuanpinAutocorrectPanel } from './QuanpinAutocorrectPanel';
+import { AppEdition } from '../keyboard/AppEdition';
 import { CustomShuangpinPanel } from './CustomShuangpinPanel';
 import { DictionaryCollectionsPanel } from './DictionaryCollectionsPanel';
 import { WebDavSettingsSyncPanel } from './WebDavSettingsSyncPanel';
@@ -685,6 +687,7 @@ struct Settings {
   @State private customRefresh: number = 0;
   @State private customBackRequest: number = 0;
   @State private showNineKeyFlick: boolean = false;
+  @State private showQuanpinAutocorrect: boolean = false;
   @State private flickRefresh: number = 0;
   // 这一次弹窗是否必须做出选择：首次启动和隐私政策更新后的弹窗不能用返回手势关掉，从「隐私」页重新打开的可以。
   private privacyRequired: boolean = false;
@@ -764,6 +767,7 @@ struct Settings {
     EntryAbility.onOpenPage = (link: SettingsLinkRequest): void => {
       this.showWebDavSettingsSync = false;
       if (this.showShuangpin) this.closeShuangpin();
+      if (this.showQuanpinAutocorrect) this.closeQuanpinAutocorrect();
       if (this.showNineKeyFlick) this.closeNineKeyFlick();
       this.bridge.openPage(link);
     };
@@ -800,6 +804,11 @@ struct Settings {
     this.bridge.refreshPreferencesIfChanged(true);
   }
 
+  private closeQuanpinAutocorrect(): void {
+    this.showQuanpinAutocorrect = false;
+    this.bridge.refreshPreferencesIfChanged(true);
+  }
+
   private closeNineKeyFlick(): void {
     this.showNineKeyFlick = false;
     this.bridge.refreshPreferencesIfChanged(true);
@@ -812,6 +821,10 @@ struct Settings {
 
   /** 系统返回先退出原生面板，再走已有页面历史；无处可退时交给系统。 */
   onBackPress(): boolean {
+    if (this.showQuanpinAutocorrect) {
+      this.closeQuanpinAutocorrect();
+      return true;
+    }
     if (this.showWebDavSettingsSync) {
       this.showWebDavSettingsSync = false;
       return true;
@@ -998,6 +1011,10 @@ struct Settings {
       Flex({ direction: FlexDirection.Row, wrap: FlexWrap.Wrap, justifyContent: FlexAlign.End }) {
         Button($r('app.string.settings_keyboard_layout')).onClick((): void => { this.showKeyboardLetterWidths = true; })
         Button($r('app.string.settings_shuangpin_layout')).onClick((): void => { this.showShuangpin = true; })
+        if (AppEdition.current().offers('quanpin')) {
+          Button($r('app.string.settings_quanpin_autocorrect'))
+            .onClick((): void => { this.showQuanpinAutocorrect = true; })
+        }
         Button($r('app.string.settings_custom_shuangpin')).onClick((): void => { this.showCustomShuangpin = true; })
         Button($r('app.string.settings_nine_key_swipes')).onClick((): void => { this.showNineKeyFlick = true; })
         Button($r('app.string.settings_webdav_sync')).onClick((): void => { this.showWebDavSettingsSync = true; })
@@ -1057,7 +1074,19 @@ struct Settings {
     .width('100%')
     .height('100%')
     .visibility(this.showWebDavSettingsSync || this.showDictionaryGroups || this.showKeyboardLetterWidths ||
-      this.showNineKeyFlick || this.showShuangpin || this.showCustomShuangpin ? Visibility.None : Visibility.Visible)
+      this.showNineKeyFlick || this.showShuangpin || this.showCustomShuangpin || this.showQuanpinAutocorrect
+      ? Visibility.None : Visibility.Visible)
+    if (this.showQuanpinAutocorrect) {
+      QuanpinAutocorrectPanel({
+        bridge: {
+          loadPreferences: (): string => this.bridge.loadPreferences(),
+          savePreferences: (revision: number, document: string): string => this.bridge.savePreferences(revision, document),
+          plan: (request: string): string => client.quanpinAutocorrect(request)
+        },
+        foregroundRevision: this.nativeForegroundRevision,
+        back: (): void => this.closeQuanpinAutocorrect()
+      })
+    }
     if (this.showShuangpin) {
       TouchShuangpinPanel({
         bridge: {
