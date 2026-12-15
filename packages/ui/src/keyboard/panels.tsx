@@ -416,6 +416,8 @@ export function VoicePanel({
 }
 
 export function CloudClipboardPanel({ client }: { client: CloudClipboardPanelClient }) {
+  const text = useSettingsText();
+  const searchLabel = text("搜索云端历史", "Search cloud history");
   const {
     confirmation,
     setConfirmation,
@@ -447,14 +449,24 @@ export function CloudClipboardPanel({ client }: { client: CloudClipboardPanelCli
   } = useCloudClipboardPanel(client);
 
   return (
-    <main className={`native-panel ${cloud.clipboardPanel}`} aria-label="云剪贴板">
-      <CloudPanelHeader title="水杉云剪贴板" client={client} onClose={() => void client.close()} />
+    <main
+      className={`native-panel ${cloud.clipboardPanel}`}
+      aria-label={text("云剪贴板", "Cloud Clipboard")}
+    >
+      <CloudPanelHeader
+        title={text("水杉云剪贴板", "Metasequoia Cloud Clipboard")}
+        client={client}
+        onClose={() => void client.close()}
+      />
       <div className={cloud.clipboardBody}>
         <p className={cloud.clipboardNote}>
-          只上传你明确选择的文本，不自动读取本地剪贴板；内容在设备上加密后才上传，服务器只保存密文。
+          {text(
+            "只上传你明确选择的文本，不自动读取本地剪贴板；内容在设备上加密后才上传，服务器只保存密文。",
+            "Only text you choose is uploaded. The local clipboard isn’t read automatically. Your device encrypts the text before sending it, and the server stores only encrypted data.",
+          )}
         </p>
         <label className={cloud.clipboardToggle}>
-          <span>启用云剪贴板</span>
+          <span>{text("启用云剪贴板", "Enable Cloud Clipboard")}</span>
           <ControlledCheckbox
             checked={enabled}
             onChange={() => void toggle()}
@@ -482,7 +494,7 @@ export function CloudClipboardPanel({ client }: { client: CloudClipboardPanelCli
               className={cloud.clipboardButton}
               onClick={() => setConfirmation(null)}
             >
-              取消
+              {text("取消", "Cancel")}
             </button>
           </div>
         )}
@@ -503,15 +515,21 @@ export function CloudClipboardPanel({ client }: { client: CloudClipboardPanelCli
                 onApprove={(device) =>
                   void deviceAction(
                     { operation: "approve", device_id: device.device_id },
-                    `已允许「${device.name || "未命名设备"}」使用云剪贴板`,
-                    "允许设备失败",
+                    [
+                      `已允许「${device.name || "未命名设备"}」使用云剪贴板`,
+                      `Allowed ${device.name || "the unnamed device"} to use Cloud Clipboard.`,
+                    ],
+                    ["允许设备失败", "Could not approve the device."],
                   )
                 }
                 onReject={(device) =>
                   void deviceAction(
                     { operation: "reject", device_id: device.device_id },
-                    `已拒绝「${device.name || "未命名设备"}」`,
-                    "拒绝设备失败",
+                    [
+                      `已拒绝「${device.name || "未命名设备"}」`,
+                      `Denied ${device.name || "the unnamed device"}.`,
+                    ],
+                    ["拒绝设备失败", "Could not deny the device."],
                   )
                 }
                 onShow={() => void refresh()}
@@ -525,7 +543,9 @@ export function CloudClipboardPanel({ client }: { client: CloudClipboardPanelCli
                 disabled={busy}
                 onClick={() => void toggleDevices()}
               >
-                {showDevices ? "收起设备列表" : "管理设备"}
+                {showDevices
+                  ? text("收起设备列表", "Hide devices")
+                  : text("管理设备", "Manage devices")}
               </button>
             )}
             {ready && showDevices && devices && (
@@ -539,7 +559,7 @@ export function CloudClipboardPanel({ client }: { client: CloudClipboardPanelCli
             <div className={cloud.clipboardSearchRow}>
               <input
                 className={cloud.clipboardInput}
-                aria-label="搜索云端历史"
+                aria-label={searchLabel}
                 value={search}
                 onChange={(event) => {
                   setSearch(event.target.value);
@@ -547,7 +567,7 @@ export function CloudClipboardPanel({ client }: { client: CloudClipboardPanelCli
                 onKeyDown={(event) => {
                   if (event.key === "Enter") void refresh();
                 }}
-                placeholder="搜索云端历史"
+                placeholder={searchLabel}
               />
               <button
                 type="button"
@@ -555,7 +575,7 @@ export function CloudClipboardPanel({ client }: { client: CloudClipboardPanelCli
                 onClick={() => void refresh()}
                 disabled={busy}
               >
-                刷新
+                {text("刷新", "Refresh")}
               </button>
             </div>
             <CloudClipboardComposer
@@ -567,8 +587,10 @@ export function CloudClipboardPanel({ client }: { client: CloudClipboardPanelCli
             />
             {e2e && e2e.undecryptable > 0 && (
               <p className={cloud.clipboardNote} role="note">
-                有 {e2e.undecryptable}{" "}
-                条云端记录无法在本设备解密，已略去。它们可能是用另一把密钥写入的。
+                {text(
+                  `有 ${e2e.undecryptable} 条云端记录无法在本设备解密，已略去。它们可能是用另一把密钥写入的。`,
+                  `${e2e.undecryptable === 1 ? "One entry was" : `${e2e.undecryptable} entries were`} hidden because this device could not decrypt them. They may have been written with a different key.`,
+                )}
               </p>
             )}
             <CloudClipboardHistory

@@ -2216,7 +2216,13 @@ function HarmonySettings({
           role="dialog"
           aria-modal="true"
           aria-label={
-            cloudClipboardOpen ? "云剪贴板" : language === "en" ? "Cloud dictionary" : "云词库"
+            language === "en"
+              ? cloudClipboardOpen
+                ? "Cloud Clipboard"
+                : "Cloud dictionary"
+              : cloudClipboardOpen
+                ? "云剪贴板"
+                : "云词库"
           }
           className="fixed inset-0 z-[500] overflow-y-auto bg-chrome"
         >
