@@ -12,18 +12,36 @@ import org.json.JSONObject;
 /** 真实输入法键位交换：中文、英文、数字层及外语九键都使用同一个本机设置。 */
 public final class LanguageNumberKeySwapDeviceSmoke extends DeviceSmoke {
     private static final String SETTING = "platform.android.swap_language_number_keys";
+    private String cycleGeometry;
+    private boolean cycleScreenshots;
+
+    @Override public void onCreate(android.os.Bundle arguments) {
+        cycleGeometry = arguments == null ? null : arguments.getString("cycle-geometry");
+        cycleScreenshots = arguments != null && "true".equals(arguments.getString("cycle-screenshots"));
+        super.onCreate(arguments);
+    }
 
     @Override protected String successDescription() {
         return "language/number key positions, English and foreign layouts, restore and persistence";
     }
 
     @Override protected void runChecks() throws Exception {
+        if (cycleGeometry != null) {
+            new LanguageCycleGeometryDeviceChecks(this).run(cycleGeometry, cycleScreenshots);
+            return;
+        }
         File root = getTargetContext().getFilesDir();
         JSONObject options = new JSONObject(new String(Files.readAllBytes(new File(root, "runtime-options.json").toPath()), StandardCharsets.UTF_8));
         File directory = new File(options.getString("preferences_directory")).getCanonicalFile();
-        if (!directory.toPath().startsWith(root.getCanonicalFile().toPath())) throw new AssertionError("Preferences escaped test sandbox");
+        File resources = new File(options.getString("resources")).getCanonicalFile();
+        if (!directory.toPath().startsWith(root.getCanonicalFile().toPath())
+                || !resources.toPath().startsWith(root.getCanonicalFile().toPath()))
+            throw new AssertionError("Preferences or resources escaped test sandbox");
         File preferences = new File(directory, "preferences.json");
         File local = new File(new File(new File(root, "bootstrap"), "state"), "android-settings.json");
+        java.util.List<File> stagedResources = new java.util.ArrayList<>();
+        android.content.SharedPreferences modes = getTargetContext().getSharedPreferences("android-input-modes", 0);
+        java.util.Map<String, ?> originalModes = modes.getAll();
         byte[] original = preferences.exists() ? Files.readAllBytes(preferences.toPath()) : null;
         byte[] originalLocal = local.exists() ? Files.readAllBytes(local.toPath()) : null;
         long revision = original == null ? 0 : new JSONObject(new String(original, StandardCharsets.UTF_8)).getLong("revision");
@@ -94,12 +112,63 @@ public final class LanguageNumberKeySwapDeviceSmoke extends DeviceSmoke {
                     }
                 }
             }
+            // 专用 AVD 可能保留瘦包的资源目录；临时补齐当前完整 APK 随包的日文文件，确保日语 9 键进入可见轮换列表。
+            stage = "补齐随包日语词库资源";
+            for (String name : new String[] {"msime-japanese.dat", "msime-mozc_dictionary_oss_README.txt",
+                    "msime-mozc_LICENSE.txt"}) {
+                File target = new File(resources, name);
+                if (target.exists()) continue;
+                stagedResources.add(target);
+                try (var input = getTargetContext().getAssets().open("dictionary/" + name)) {
+                    Files.copy(input, target.toPath());
+                }
+            }
+            // 三种键盘共用同一个实际落点。覆盖报告里的右侧大回车、符在前、交换语言键，以及未交换的右侧位置。
+            String[][] cycleSteps = {{"中", "切换到英文输入", "q"}, {"英", "切换到日语 9 键", "あ"},
+                {"あ", "切换到全拼 9 键", "ABC"}};
+            for (boolean swapped : new boolean[] {false, true}) {
+                stage = "固定中英日轮换键 " + swapped;
+                JSONObject values = new JSONObject(options.getJSONObject("preferences").toString())
+                    .put("scheme", "quanpin").put("last_chinese_scheme", "quanpin")
+                    .put("touch_keyboard_layout", "nine_key")
+                    .put("ime_mode_scope", "global").put("default_ime_mode", "chinese")
+                    .put("touch_nine_key_style", "tall_return").put("touch_twenty_six_symbol_first", true)
+                    .put("touch_keyboard_schemes", new JSONObject().put("enabled",
+                        new JSONArray().put("nine_key").put("japanese_nine_key")).put("selected", "nine_key"));
+                publish(preferences, new JSONObject().put("format_version", 1).put("revision", ++revision)
+                    .put("preferences", values).toString().getBytes(StandardCharsets.UTF_8));
+                publish(local, new JSONObject().put("version", 1).put("settings", new JSONObject()
+                    .put(SETTING, swapped).put("platform.android.language_key_cycle", true))
+                    .toString().getBytes(StandardCharsets.UTF_8));
+                modes.edit().clear().commit();
+                restartIme();
+                openEditor();
+                await(key("ABC"));
+                Rect anchor = new Rect();
+                // 等实时偏好和可见方案列表就绪后再记首次落点，并逐站确认切换目标与相同坐标。
+                awaitStableBounds(cycleLanguageKey(cycleSteps[0][0], cycleSteps[0][1])).getBoundsInScreen(anchor);
+                for (String[] step : cycleSteps) {
+                    Rect current = new Rect();
+                    awaitStableBounds(cycleLanguageKey(step[0], step[1])).getBoundsInScreen(current);
+                    if (!current.contains(anchor.centerX(), anchor.centerY()))
+                        throw new AssertionError("轮换键离开首次落点 " + anchor + " → " + current);
+                    shellDiscard("input tap " + anchor.centerX() + " " + anchor.centerY());
+                    await(key(step[2]));
+                }
+            }
         } finally {
             shellDiscard("am start -W -n app.msime.android/app.msime.android.home.HomeActivity");
+            android.content.SharedPreferences.Editor editor = modes.edit().clear();
+            for (java.util.Map.Entry<String, ?> entry : originalModes.entrySet())
+                if (entry.getValue() instanceof String modeValue) editor.putString(entry.getKey(), modeValue);
+            editor.commit();
+            for (File staged : stagedResources) Files.deleteIfExists(staged.toPath());
             if (original == null) Files.deleteIfExists(preferences.toPath()); else publish(preferences, original);
             if (originalLocal == null) Files.deleteIfExists(local.toPath()); else publish(local, originalLocal);
             restartIme();
         }
+        if (android.os.Build.VERSION.SDK_INT >= 35)
+            new LanguageCycleGeometryDeviceChecks(this).run("split", false);
     }
 
     // API 28 没有 clearCache；布局重建后刷新每个节点，避免沿用已拆掉的键面和子树。
@@ -126,6 +195,13 @@ public final class LanguageNumberKeySwapDeviceSmoke extends DeviceSmoke {
             && node.getContentDescription() != null
             && (node.getContentDescription().toString().startsWith("切换到")
                 || node.getContentDescription().toString().startsWith("按键 切换到"));
+    }
+
+    /** 轮换键匹配指定当前字形和目标切换说明，避免与日语假名「あ」或方案切换中状态混淆。 */
+    private Predicate<AccessibilityNodeInfo> cycleLanguageKey(String face, String targetDescription) {
+        return node -> equalsText("app.msime.android", node.getPackageName()) && node.isClickable()
+            && equalsText(face, node.getText()) && node.getContentDescription() != null
+            && node.getContentDescription().toString().contains(targetDescription);
     }
 
     private void checkPositions(Predicate<AccessibilityNodeInfo> layerKey, boolean swapped) throws Exception {

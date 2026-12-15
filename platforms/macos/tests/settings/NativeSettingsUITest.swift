@@ -71,11 +71,13 @@ private final class FakeDocument: @unchecked Sendable {
           ["key": "quanpin_helpcode.component_filter_backtick", "offered": backtickOffered, "enabled": backtickOffered],
           ["key": "keybindings.shift_tap_uppercase_english", "offered": true,
            "enabled": (preferences["keybindings"] as? [String: Any])?["switch_language_shift"] as? Bool ?? true],
+          ["key": "keybindings.shift_tap_select_candidates", "offered": true, "enabled": true],
           ["key": "keybindings.symbol_panel_left_option_hold", "offered": true, "enabled": true],
           ["key": "preserve_english_punctuation", "offered": offered, "enabled": offered],
           ["key": "update_auto_download", "offered": offered, "enabled": offered],
           ["key": "keybindings.add_selected_word", "offered": true, "enabled": true],
           ["key": "keybindings.open_cloud_clipboard", "offered": true, "enabled": true],
+          ["key": "keybindings.open_local_clipboard", "offered": true, "enabled": true],
         ],
         "preserve_english_keys": preservable.map { ["key": $0.ascii, "ascii": $0.ascii, "chinese": $0.chinese] },
       ]
@@ -87,7 +89,7 @@ private final class FakeDocument: @unchecked Sendable {
 
   /// 照 `KeybindingPreferences::check_toggle_hotkey` 回答选中文字造词槽位：空串是不绑定，必须带 Ctrl、Alt 或 Meta，出厂的 `Ctrl+Period` 归标点切换占着。
   private static func checkHotkey(_ request: [String: Any]) -> [String: Any] {
-    guard ["add_selected_word", "open_cloud_clipboard"].contains(request["field"] as? String ?? ""), let chord = request["chord"] as? String else { return ["ok": false, "kind": "invalid"] }
+    guard ["add_selected_word", "open_cloud_clipboard", "open_local_clipboard"].contains(request["field"] as? String ?? ""), let chord = request["chord"] as? String else { return ["ok": false, "kind": "invalid"] }
     if chord.isEmpty { return ["ok": true, "chord": ""] }
     let parts = chord.split(separator: "+").map(String.init)
     guard parts.count > 1, !Set(parts.dropLast()).isDisjoint(with: ["Ctrl", "Alt", "Meta"]) else { return ["ok": false, "kind": "invalid"] }
@@ -128,12 +130,14 @@ private final class FakeDocument: @unchecked Sendable {
     try await testRejectedWriteShowsStoredValue()
     try await testExternalChangesAndQueuedWrites()
     try await testShiftTapUppercaseEnglish()
+    try await testShiftTapSelectCandidates()
     try await testLeftOptionHold()
     try await testComponentFilterBacktick()
     try await testUpdateAutoDownload()
     try await testAddSelectedWordHotkey()
     testHotkeyChordNames()
     try await testCloudClipboardShortcut()
+    try await testLocalClipboardShortcut()
     testShortcutChord()
     testPages()
     testPatchShape()
@@ -271,6 +275,23 @@ private final class FakeDocument: @unchecked Sendable {
     check(settings.controls?.control(key)?.enabled == true, "turning Shift switching back on enables the row again")
   }
 
+  @MainActor static func testShiftTapSelectCandidates() async throws {
+    let document = FakeDocument()
+    document.externalPatch(["keybindings": ["switch_language_shift": false]])
+    let settings = store(document)
+    await settings.reload()
+    let key = SettingsKey.shiftTapSelectCandidates
+    check(settings.controls?.control(key)?.enabled == true, "candidate selection can be enabled with Shift switching off")
+    check(settings.value(key) == nil, "older preferences leave candidate selection off")
+    document.clearCalls()
+    let saved = await settings.write(key, true).value
+    check(saved, "turning it on was saved")
+    let patch = document.calls.first { $0.entry == .preferencesPatch }?.request["patch"] as? [String: Any]
+    check(NSDictionary(dictionary: patch ?? [:]).isEqual(to: ["keybindings": ["shift_tap_select_candidates": true]]), "the patch carries only this key")
+    check(settings.value(SettingsKey.shiftTapUppercaseEnglish) as? Bool == false, "uppercase remains off")
+    check(settings.value("keybindings.switch_language_shift") as? Bool == false, "Shift mode switching remains off")
+  }
+
   /// #11859：出厂关，文档里没有这个键时按关显示；改动只写 `keybindings` 里这一个键，别的切换键和大写英文开关保留；关掉单按 Shift 切换不影响这一行；关掉时写的是 `false` 而不是删键。
   @MainActor static func testLeftOptionHold() async throws {
     let document = FakeDocument()
@@ -278,7 +299,8 @@ private final class FakeDocument: @unchecked Sendable {
     await settings.reload()
     let key = SettingsKey.symbolPanelLeftOptionHold
     check(key == "keybindings.symbol_panel_left_option_hold", "the key matches controls.rs")
-    check(NativeSettingsPage.keys.keys == [SettingsKey.shiftTapUppercaseEnglish, key, SettingsKey.addSelectedWord, SettingsKey.openCloudClipboard],
+    check(NativeSettingsPage.keys.keys == [SettingsKey.shiftTapUppercaseEnglish, SettingsKey.shiftTapSelectCandidates, key, SettingsKey.addSelectedWord,
+                                         SettingsKey.openLocalClipboard, SettingsKey.openCloudClipboard],
           "the rows belong to the keys group, Shift first, the hotkeys last")
     guard let row = settings.controls?.control(key) else { return check(false, "Rust lists the row") }
     check(row.offered && row.enabled, "the row is offered and enabled")
@@ -481,6 +503,23 @@ private final class FakeDocument: @unchecked Sendable {
     check((document.current.preferences["keybindings"] as? [String: Any])?["switch_language_shift"] as? Bool == true, "other keys stay")
   }
 
+  @MainActor static func testLocalClipboardShortcut() async throws {
+    let document = FakeDocument()
+    let settings = store(document)
+    await settings.reload()
+    let key = SettingsKey.openLocalClipboard
+    check(settings.controls?.offers(key) == true && settings.value(key) == nil, "本地剪贴板快捷键缺省不绑定")
+    let accepted = await settings.checkToggleHotkey(field: "open_local_clipboard", chord: "Ctrl+Alt+KeyB")
+    check(accepted == .accepted("Ctrl+Alt+KeyB"), "可以录入本地剪贴板快捷键")
+    _ = await settings.write(SettingsKey.openCloudClipboard, "Ctrl+Alt+KeyV").value
+    _ = await settings.write(key, "Ctrl+Alt+KeyB").value
+    _ = await settings.write(key, nil).value
+    let after = document.current.preferences["keybindings"] as? [String: Any]
+    check(after?["open_local_clipboard"] == nil && after?["open_cloud_clipboard"] as? String == "Ctrl+Alt+KeyV",
+          "清除本地快捷键时保留云剪贴板快捷键")
+    check(ShortcutChord.ownerName("open_local_clipboard") == "打开本地剪贴板", "冲突提示能指出本地剪贴板快捷键")
+  }
+
   static func testShortcutChord() {
     check(ShortcutChord.keyName(keyCode: 9, character: "v") == "KeyV", "a letter follows the layout character")
     // Dvorak：V 位上打出的是句号。
@@ -506,6 +545,7 @@ private final class FakeDocument: @unchecked Sendable {
         "controls": [
           ["key": "quanpin_helpcode.component_filter_backtick", "offered": backtick, "enabled": backtick],
           ["key": "keybindings.shift_tap_uppercase_english", "offered": keys, "enabled": false],
+          ["key": "keybindings.shift_tap_select_candidates", "offered": keys, "enabled": keys],
           ["key": "keybindings.symbol_panel_left_option_hold", "offered": keys, "enabled": false],
           ["key": "preserve_english_punctuation", "offered": punctuation, "enabled": punctuation],
           ["key": "update_auto_download", "offered": updates, "enabled": true],

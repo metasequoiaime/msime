@@ -29,7 +29,10 @@ public:
     void setMouseProbe(MouseProbe probe) { mouse_ = probe ? probe : &MSIMEModifierTap::sessionMouse; }
     // Shift 被其他字符打断后，同一轮按住期间的 Shift+空格应交回正常输入。
     bool shiftChordInterrupted() const { return shiftChordInterrupted_; }
+    // 一个按键完成的 Shift 轻点才有可用于选候选的明确侧别。
+    bool isolatedShiftTap() const { return isolatedShiftTap_; }
     bool observe(NSEvent *event, bool shiftEnabled, bool controlEnabled) {
+        isolatedShiftTap_ = false;
         const auto mask = NSEventModifierFlagShift | NSEventModifierFlagControl |
             NSEventModifierFlagOption | NSEventModifierFlagCommand | NSEventModifierFlagFunction;
         const auto flags = event.modifierFlags & mask;
@@ -68,31 +71,38 @@ public:
         const bool toggle = armed_ && sameModifier && flags == 0 &&
             previous == required && enabled && !anyKeyHeld() && std::isfinite(time) &&
             time >= pressedAt_ && time - pressedAt_ < 0.5 && mouseQuietSincePress();
+        isolatedShiftTap_ = toggle && shift && event.keyCode == armedKey_ && !shiftOverlapped_;
         // 上一轮 Shift 组合取消了 tap，但它的松开通知可能丢失；若两侧实际都已松开，
         // 当前这次按下应作为新一轮轻点重新布防，避免后续每次单按都继承旧状态。
         const unsigned short otherModifier = event.keyCode == 56 ? 60 : 56;
         if (!armed_ && shift && enabled && sameModifier && flags == required &&
             !held_(otherModifier) && !anyKeyHeld() && std::isfinite(time)) {
-            armed_ = true;
-            armedModifier_ = required;
-            pressedAt_ = time;
-            mouseAtPress_ = mouse_();
+            arm(required, event.keyCode, time);
         }
         // Both sides of the same modifier form one tap, timed from the first
         // press and completed only when the last side is released.
-        if (armed_ && sameModifier && flags == required && enabled) return false;
+        if (armed_ && sameModifier && flags == required && enabled) {
+            if (shift && event.keyCode != armedKey_) shiftOverlapped_ = true;
+            return false;
+        }
         armed_ = false;
         // No rearming while another modifier is held. Chords and interrupted
         // taps remain cancelled even after the competing modifier is released.
         if (enabled && previous == 0 && flags == required && !anyKeyHeld() && std::isfinite(time)) {
-            armed_ = true;
-            armedModifier_ = required;
-            pressedAt_ = time;
-            mouseAtPress_ = mouse_();
+            arm(required, event.keyCode, time);
         }
         return toggle;
     }
 private:
+    void arm(NSEventModifierFlags modifier, unsigned short key, double time) {
+        armed_ = true;
+        armedModifier_ = modifier;
+        armedKey_ = key;
+        pressedAt_ = time;
+        shiftOverlapped_ = false;
+        mouseAtPress_ = mouse_();
+    }
+
     /// Whether a key other than the modifier is being held right now.
     ///
     /// The set is fed by the key events this host receives, and a key-up can simply not arrive: the
@@ -126,7 +136,10 @@ private:
     std::set<unsigned short> keys_;
     NSEventModifierFlags modifiers_ = 0;
     NSEventModifierFlags armedModifier_ = 0;
+    unsigned short armedKey_ = 0;
     double pressedAt_ = 0;
     bool armed_ = false;
     bool shiftChordInterrupted_ = false;
+    bool shiftOverlapped_ = false;
+    bool isolatedShiftTap_ = false;
 };

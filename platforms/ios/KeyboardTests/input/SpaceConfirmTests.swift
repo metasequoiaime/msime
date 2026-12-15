@@ -302,6 +302,69 @@ final class SpaceConfirmTests: XCTestCase {
     XCTAssertFalse(controller.hasComposition)
   }
 
+  func testDoubleSpaceOptInDismissesPredictionAndReplacesOnlyTheTypedSpace() throws {
+    let keys = ["touch_space_double_tap_period", "next_word_prediction", "default_ime_mode"]
+    let prior = MetasequoiaInputSessionBridge.loadSharedPreferences()
+    defer {
+      XCTAssertTrue(MetasequoiaInputSessionBridge.updateSharedPreferences { preferences in
+        for key in keys { preferences[key] = prior?[key] }
+      })
+    }
+    XCTAssertTrue(MetasequoiaInputSessionBridge.updateSharedPreferences {
+      $0["touch_space_double_tap_period"] = true
+      $0["next_word_prediction"] = true
+      $0["default_ime_mode"] = "chinese"
+    })
+    let document = SpyDocument()
+    try attach(document)
+    let controller = makeController()
+    defer { controller.viewWillDisappear(false) }
+
+    try tapLetters("ni", in: controller)
+    XCTAssertTrue(controller.hasComposition)
+    try tapSpace(in: controller)
+    XCTAssertEqual(document.editor.text, "你")
+    XCTAssertTrue(controller.enginePrediction)
+    try tapSpace(in: controller)
+    XCTAssertEqual(document.editor.text, "你 ")
+    XCTAssertFalse(controller.enginePrediction)
+    try tapSpace(in: controller)
+    XCTAssertEqual(document.editor.text, "你。")
+
+    document.reset()
+    controller.applyInputContext(keyboardType: .asciiCapable, documentIdentifier: document.documentIdentifier)
+    document.editor.insertText("example")
+    try tapSpace(in: controller)
+    XCTAssertEqual(document.editor.text, "example ")
+    try tapSpace(in: controller)
+    XCTAssertEqual(document.editor.text, "example. ")
+  }
+
+  func testDoubleSpaceGestureDeclinesStaleAndUnconfirmedEdits() {
+    let document = SpyDocument()
+    document.editor.insertText("甲 ")
+    var gesture = DoubleSpacePeriodGesture()
+    gesture.arm(in: document, previousContext: "甲 ", at: 100)
+    XCTAssertNil(gesture.replacement(in: document, at: 200, english: false),
+                 "编辑器未写入新空格时不能回删原来的空格")
+
+    gesture.arm(in: document, previousContext: "甲", at: 100)
+    XCTAssertNil(gesture.replacement(in: document, at: 601, english: false))
+    XCTAssertNil(gesture.replacement(in: document, at: 100, english: false),
+                 "失败的第二次点击也会清除等待")
+
+    gesture.arm(in: document, previousContext: "甲", at: 100)
+    document.documentIdentifier = UUID()
+    XCTAssertNil(gesture.replacement(in: document, at: 200, english: false),
+                 "另一输入框的相同内容不能被替换")
+
+    gesture.arm(in: document, previousContext: "甲", at: 100)
+    document.reset()
+    document.editor.insertText("乙 ")
+    XCTAssertNil(gesture.replacement(in: document, at: 200, english: false),
+                 "光标前的空格相同，但前文已被编辑器替换")
+  }
+
   // MARK: - 辅助方法
 
   private func makeController() -> KeyboardViewController {

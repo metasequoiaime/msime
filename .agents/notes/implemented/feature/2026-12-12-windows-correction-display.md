@@ -14,7 +14,7 @@ Issue #12068 反馈 Windows 横排候选把纠错星号和原始拼写附在每�
 
 ## 后果与边界
 
-macOS、Linux、Android、iOS、HarmonyOS 和共享网页候选宿主尚未接入该字段。本 PR 使用 `Refs #12068`，待这些宿主分别实现并验证后再判断 issue 是否关闭。
+鸿蒙候选栏、二合一候选窗和展开面板也读取该字段，见 [HarmonyOS 纠错标记](2026-10-29-harmony-shuangpin-correction-mark.md)。鸿蒙原生设置入口、macOS、Linux、Android、iOS 和共享网页候选宿主仍由 #12068 跟踪。
 
 ## 验证
 

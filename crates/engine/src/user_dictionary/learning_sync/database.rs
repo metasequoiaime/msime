@@ -253,9 +253,10 @@ fn merge(
                 value,
                 ..
             } => {
-                let local = transaction.query_row(
+                let local = transaction.prepare_cached(
                     "SELECT dictionary,key,value,operation,weight,display,updated_at,user_inserted \
                      FROM personal_journal.user_dictionary_operations WHERE dictionary=?1 AND key=?2 AND value=?3",
+                )?.query_row(
                     params![dictionary,key,value], |row| {
                         if row.get::<_, i64>(7)? != 0 { Ok((None,true)) }
                         else { Ok((Some(operation(row)?),false)) }
@@ -300,10 +301,11 @@ fn merge(
                     result.skipped += 1;
                     continue;
                 }
-                transaction.execute(
+                transaction.prepare_cached(
                     "INSERT INTO personal_journal.user_dictionary_operations(dictionary,key,value,operation,weight,display,user_inserted,updated_at) \
                      VALUES(?1,?2,?3,?4,?5,?6,0,?7) ON CONFLICT(dictionary,key,value) DO UPDATE SET \
                      operation=excluded.operation,weight=excluded.weight,display=excluded.display,user_inserted=0,updated_at=excluded.updated_at",
+                )?.execute(
                     params![dictionary,key,value,if deleted {"delete"} else {"upsert"},weight,display,incoming.updated_at() as i64],
                 )?;
                 if deleted && kind == PersonalDictionaryKind::Pinyin {

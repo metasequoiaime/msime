@@ -12,6 +12,10 @@ Status: implemented
 
 ## Decision
 
+#12339 在「键盘 → 工具栏 → 剪贴板」提供「删除后可撤销」和「在键盘显示剪贴板分类」两个本机开关。缺值沿用原行为。关闭撤销不动已保存的时长，下一次单条或批量删除成功后清除旧的倒数与快照，不保留新快照；删除验证仍先于删除执行。分类关闭后列表不再筛选或显示分类名，菜单、长按操作和最近复制行的分类入口一起隐藏，设置里的管理入口和已存数据保留，仍可切回本机。
+
+顶栏计数只占文字宽度，把伸缩空白留到操作之后，「更多」继续固定在右侧。长按操作按每格宽度缩放文字。快速删除浮层缩小文字并用当前皮肤强调色调和底色，待命态与松手行为不变。密码框自动填充另见[系统填充行](2026-10-21-android-inline-autofill.md)。
+
 - **撤销不在顶行，浮在面板右下角。** `MSIMEInputService.clipboardUndoButton` 挂在 `clipboardSurface`（`FrameLayout`）上，`Gravity.BOTTOM | Gravity.END`，右、下边距 8dp，高 48dp（比 44dp 的「返回顶部」大一号），宽度随字，左右各 20dp 内边距，16sp。它由 `ImePanels.buildClipboardUndo` 用 `KeyboardKeyRole.RETURN` 的强调键帽造出来，和卡片、顶行的普通按钮区分开，换肤遍历按当前皮肤上色（收着时被跳过的子树由 `ImeStyler` 的 `restyleShown` 在显示前补一遍）。点按先收起「更多」菜单，再走原来的 `undoClipboardItems`。顶行里原来的「撤销」删掉，入口只有一个。
 - **倒数。** 按钮字样是「撤销（N 秒）」，读屏说明是「撤销刚才删除的剪贴板记录，还剩 N 秒」。删除时记下截止时刻 `clipboardUndoDeadline`（`SystemClock.uptimeMillis` 加设置的秒数），投递 `clipboardUndoTick`；每次走到它时，剩余秒数大于 0 就按 `ClipboardUndoPolicy.millisUntilNextTick` 投递下一次（正好落在显示的数字减一的那一刻，最后一次落在截止时刻），否则丢掉可撤销的记录。每次只调 `ImePanels.updateClipboardUndo` 刷新这个按钮，不重画整个面板。撤销、再次删除和服务 `onDestroy` 都先撤掉还没执行的那次回调；倒数每秒重排自己，销毁时不撤的话会一直跑到期限，去刷新已经脱离窗口的按钮。
 - **何时显示。** `updateClipboardUndo` 在剩余秒数大于 0、且面板画的是本机列表常态（`clipboardUndoAllowed`：不在云端分段、确认清空、多选、详情或分词里，剪贴板历史开着）时显示，条件和原来顶行里「撤销」出现的条件相同。`renderClipboardHistory` 一开头把它关掉并收起按钮，画到本机常态的顶行时再打开，所以所有提前返回的分支（详情、分词）都不会留着按钮。面板关着时倒数照走，期限内重新打开面板仍能撤销，和原来一样。
@@ -36,6 +40,8 @@ Status: implemented
 - `ToolbarEdgesDeviceSmoke` 里「更多」钉在滚动外的检查原来靠顶行里的「撤销」把 240dp 的顶行撑宽；现在从 240dp 往下每次收窄 20dp，直到顶行确实超宽再量，到 120dp 还不超宽就失败，免得这条检查静悄悄地测不到要测的情形。
 
 ## Verification
+
+#12339 增加默认值、保存与同步边界的 JVM 测试，在 ToolbarEdgesDeviceSmoke 中实际删除一条合成历史，检查关闭撤销后没有浮动按钮或删除备份，并验证关闭分类时清空筛选、重新开启后恢复入口。下列旧验收仅覆盖原有交互。
 
 `tests/clipboard/ClipboardUndoPolicySmoke.java`（JVM，`check-host.sh` 自动发现并运行）覆盖：设置默认 5 秒、只在本机、5 到 9 接受、越界和非整数拒绝；`seconds` 越界回到 5；7 秒期限的倒数从 7 开始、向上取整、到截止归零；从任意时刻起逐次按 `millisUntilNextTick` 推进，每次正好减一，七次后正好落在截止时刻；按钮、读屏、提示和设置页的文字。`SettingsSearchIndexSmoke` 核对「撤销时长」进了设置搜索。
 

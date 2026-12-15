@@ -48,7 +48,8 @@ final class NineKeyFlickTouchListener implements View.OnTouchListener {
                     return false;
                 consumed = true;
                 // 组字中 flick 的字母要先把已打的数字原样上屏（commitNineKeyHoldOption），手指滑过阈值就退回点按。
-                tap = service.hasEngineComposition();
+                tap = NineKeyFlickPolicy.asTap(service.hasEngineComposition(),
+                    service.localSettings.bool(AndroidLocalSettings.NINE_KEY_FLICK_LETTERS), letters);
                 letter = tap ? NineKeyFlickPolicy.Letter.NONE
                     : NineKeyFlickPolicy.letter(downX, downY, x, y, letters, service.nineKeyFlickThreshold);
                 cancelButton(event);

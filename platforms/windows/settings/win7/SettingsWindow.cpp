@@ -47,6 +47,7 @@
 #include "StatisticsForm.h"
 #include "ToolbarPreview.h"
 #include "../InputSettingsModel.h"
+#include "../ShiftCandidateSettingsModel.h"
 #include "../PunctuationSettings.h"
 #include "../FloatingToolbarSizeModel.h"
 #include "../SettingsStateDirectory.h"
@@ -137,8 +138,9 @@ constexpr std::array<NavigationCheck, 7> navigation_checks{{
     {navigation_arrows, "arrows", L"上 / 下（移动候选项）"},
     {navigation_left_right, "left_right", L"左 / 右（移动候选项）"},
 }};
-constexpr std::array<NavigationCheck, 6> punctuation_checks{{
+constexpr std::array<NavigationCheck, 7> punctuation_checks{{
     {paired_punctuation, "paired_punctuation", L"成对标点自动补全"},
+    {caps_lock_ascii_punctuation, "caps_lock_ascii_punctuation", L"大写锁定时使用英文标点"},
     {smart_punctuation, "smart_punctuation", L"智能标点"},
     {smart_repeat, "smart_punctuation_repeat", L"重复标点转中文"},
     {smart_space_convert, "smart_punctuation_space_convert", L"中文标点后按空格转换"},
@@ -1592,7 +1594,10 @@ struct SettingsWindow::State {
         top += 40;
       }
     }
-    selection_height = top + 16;
+    item(L"BUTTON", shift_candidate::title, WS_TABSTOP | BS_AUTOCHECKBOX | BS_NOTIFY,
+         shift_candidate_selection, top, 28);
+    row_help(shift_candidate_help, shift_candidate::title, shift_candidate::help);
+    selection_height = top + 56;
   }
 
   HWND surface_row(Surface target, const wchar_t* type, const wchar_t* text, DWORD style,
@@ -1665,8 +1670,9 @@ struct SettingsWindow::State {
         bracket_style, 460, 160);
     for (const auto* title : {L"实心 【 】", L"空心 〖 〗"})
       SendMessageW(brackets, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(title));
-    constexpr std::array<const wchar_t*, 6> descriptions{{
+    constexpr std::array<const wchar_t*, 7> descriptions{{
         L"输入左侧符号时自动补全右侧符号，并将光标置于中间。",
+        L"大写锁定打开时，中文模式下没有组字的标点按英文标点输出。",
         L"",
         L"智能标点输出英文标点后，2 秒内再次输入同一标点时替换为中文标点。",
         L"刚输入中文标点后按空格，转换为对应英文标点。",
@@ -1677,10 +1683,15 @@ struct SettingsWindow::State {
     for (size_t index = 0; index < punctuation_checks.size(); ++index) {
       const auto& field = punctuation_checks[index];
       item(L"BUTTON", field.label, WS_TABSTOP | BS_AUTOCHECKBOX | BS_NOTIFY, field.id, top, 28);
-      const int height = field.id == smart_punctuation ? 96 : 48;
-      item(L"STATIC", descriptions[index], SS_LEFT, field.id == smart_punctuation ? smart_description : -1,
-          top + 36, height);
-      top += height + 56;
+      if (field.id == caps_lock_ascii_punctuation) {
+        row_help(caps_lock_ascii_punctuation_help, field.label, descriptions[index]);
+        top += 44;
+      } else {
+        const int height = field.id == smart_punctuation ? 96 : 48;
+        item(L"STATIC", descriptions[index], SS_LEFT, field.id == smart_punctuation ? smart_description : -1,
+            top + 36, height);
+        top += height + 56;
+      }
     }
     punctuation_height = top + 16;
   }
@@ -1820,7 +1831,7 @@ struct SettingsWindow::State {
     EnableWindow(GetDlgItem(body, toolbar_theme), enabled);
     for (int id : {diagnostic_server, diagnostic_tsf, diagnostic_command_line_candidates, export_settings, import_settings})
       EnableWindow(GetDlgItem(body, id), enabled);
-    for (int id : {word_character_keys, second_third_candidate, backspace_reverts, escape_keeps_selected_word})
+    for (int id : {word_character_keys, second_third_candidate, backspace_reverts, escape_keeps_selected_word, shift_candidate_selection})
       EnableWindow(GetDlgItem(body, id), enabled);
     for (const auto& field : navigation_checks) EnableWindow(GetDlgItem(body, field.id), enabled);
     for (int id : {traditional_output, chinese_english_spacing, fullwidth_output,
@@ -1829,7 +1840,8 @@ struct SettingsWindow::State {
     const bool smart = snapshot && snapshot->preferences().value("smart_punctuation", false);
     for (const auto& field : punctuation_checks)
       EnableWindow(GetDlgItem(body, field.id), enabled &&
-          (field.id == paired_punctuation || field.id == smart_punctuation || smart));
+          (field.id == paired_punctuation || field.id == caps_lock_ascii_punctuation ||
+           field.id == smart_punctuation || smart));
     const bool mixed = snapshot && snapshot->preferences().at("mixed_input").value("enabled", true);
     for (const auto& field : candidate_checks)
       if (const auto control = GetDlgItem(body, field.id))
@@ -2077,6 +2089,8 @@ struct SettingsWindow::State {
     };
     for (const auto* name : switch_fields) if (!has(name)) return false;
     for (const auto& field : check_fields) if (!has(field.second)) return false;
+    if (keys->contains("shift_tap_select_candidates") && !keys->at("shift_tap_select_candidates").is_boolean())
+      return false;
     const auto toolbar = preferences.find("floating_toolbar");
     if (toolbar == preferences.end() || !toolbar->is_object()) return false;
     for (const auto& field : toolbar_checks) {
@@ -2119,8 +2133,13 @@ struct SettingsWindow::State {
     }
     for (const auto* name : {"traditional_chinese_output", "chinese_punctuation"})
       if (!preferences.contains(name) || !preferences.at(name).is_boolean()) return false;
-    for (const auto& field : punctuation_checks)
-      if (!preferences.contains(field.field) || !preferences.at(field.field).is_boolean()) return false;
+    for (const auto& field : punctuation_checks) {
+      if (!preferences.contains(field.field)) {
+        if (field.id == caps_lock_ascii_punctuation) continue;
+        return false;
+      }
+      if (!preferences.at(field.field).is_boolean()) return false;
+    }
     if (preferences.contains("chinese_english_spacing") && !preferences.at("chinese_english_spacing").is_boolean())
       return false;
     for (const auto* name : {"character_width", "punctuation_lock", "scheme"})
@@ -2204,7 +2223,7 @@ struct SettingsWindow::State {
     select(bracket_style, bracket_values, preferences.value("bracket_style", std::string("solid")));
     for (const auto& field : punctuation_checks)
       SendMessageW(GetDlgItem(body, field.id), BM_SETCHECK,
-          preferences.at(field.field).get<bool>() ? BST_CHECKED : BST_UNCHECKED, 0);
+          preferences.value(field.field, false) ? BST_CHECKED : BST_UNCHECKED, 0);
     const bool inert = ps::smart_punctuation_inert(preferences.at("smart_punctuation").get<bool>(),
         preferences.at("smart_punctuation_direct_digit").get<bool>(),
         preferences.at("smart_punctuation_direct_letter").get<bool>());
@@ -2239,6 +2258,9 @@ struct SettingsWindow::State {
         second_third->value("enabled", false);
     SendMessageW(GetDlgItem(body, second_third_candidate), BM_SETCHECK,
         second_third_enabled ? BST_CHECKED : BST_UNCHECKED, 0);
+    SendMessageW(GetDlgItem(body, shift_candidate_selection), BM_SETCHECK,
+        preferences.value("keybindings", Json::object()).value("shift_tap_select_candidates", false)
+            ? BST_CHECKED : BST_UNCHECKED, 0);
     SendMessageW(GetDlgItem(body, escape_keeps_selected_word), BM_SETCHECK,
         preferences.value("escape_keeps_selected_word", false) ? BST_CHECKED : BST_UNCHECKED, 0);
     for (const auto& field : navigation_checks)
@@ -3243,6 +3265,9 @@ struct SettingsWindow::State {
             SendMessageW(GetDlgItem(body, id), BM_GETCHECK, 0, 0) == BST_CHECKED});
       if (id == second_third_candidate)
         job.changes.push_back({{"second_third_candidate", "enabled"},
+            SendMessageW(GetDlgItem(body, id), BM_GETCHECK, 0, 0) == BST_CHECKED});
+      if (id == shift_candidate_selection)
+        job.changes.push_back({{"keybindings", "shift_tap_select_candidates"},
             SendMessageW(GetDlgItem(body, id), BM_GETCHECK, 0, 0) == BST_CHECKED});
       if (id == escape_keeps_selected_word)
         job.changes.push_back({{"escape_keeps_selected_word"},
