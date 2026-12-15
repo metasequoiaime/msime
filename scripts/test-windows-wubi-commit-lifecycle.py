@@ -109,7 +109,8 @@ struct CMetasequoiaIME {
       _deferredKeyProjectionValid=false,_deferredProjectedImeOpen=false,_deferredProjectedPunctuationOpen=false,
       _deferredProjectedDoubleSingleByteOpen=false,_deferredProjectedCandidateActive=false,
       _deferredProjectedUnicodeMode=false,_deferredProjectedUrlMode=false,_deferredProjectedPhraseActive=false,
-      _deferredProjectedKoreanHanjaListOpen=false,_shiftHotkeyArmed=false,_ctrlHotkeyArmed=false;
+      _deferredProjectedKoreanHanjaListOpen=false,_deferredProjectedOrdinaryComposition=true,
+      _shiftHotkeyArmed=false,_ctrlHotkeyArmed=false;
     size_t _deferredProjectedInputLength=0,_deferredProjectedCaret=0;
     std::wstring _deferredProjectedRawInput;
     Engine *_pCompositionProcessorEngine=nullptr;

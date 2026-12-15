@@ -118,7 +118,8 @@ final class ImeStickers {
     }
 
     void bindSymbolHeader(SymbolPanelView panel) {
-        panel.setHeaderMascots(symbolReturnLeft, symbolReturnRight);
+        boolean show = s.localSettings.bool(AndroidLocalSettings.SYMBOL_RETURN_MASCOTS);
+        panel.setHeaderMascots(show ? symbolReturnLeft : null, show ? symbolReturnRight : null);
     }
 
     boolean available() { return pack != null; }
