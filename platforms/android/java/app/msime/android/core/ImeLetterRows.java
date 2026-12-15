@@ -1335,7 +1335,8 @@ final class ImeLetterRows {
                     }
                     GridKeyGesturePolicy.Mode before = current.mode();
                     if (current.move(event.getPointerId(0), event.getPointerCount(),
-                            DimensionPolicy.fromPixels(s, event.getX()), DimensionPolicy.fromPixels(s, event.getY())))
+                            DimensionPolicy.fromPixels(s, event.getX()), DimensionPolicy.fromPixels(s, event.getY()),
+                            allowGridSlash(hint)))
                         gridGestureChanged(key, gridKey, eighteen, current, before, face[0], event);
                     return current.consumed();
                 }
@@ -1366,6 +1367,15 @@ final class ImeLetterRows {
                         }
                         case SYMBOL -> {
                             cancelKeyTouch(key, event);
+                            if ("/".equals(hint) && s.hasEngineComposition()) {
+                                if (allowGridSlash(hint) && s.character('/', false)) {
+                                    s.imeKeyFeedback.playFeedback(key);
+                                    s.countKey(key);
+                                } else {
+                                    key.performClick();
+                                }
+                                return true;
+                            }
                             s.imeKeyFeedback.playFeedback(key);
                             s.countKey(key);
                             s.imeLayoutRows.commitGridLetterHint(hint);
@@ -1405,6 +1415,11 @@ final class ImeLetterRows {
                 default -> { return current.consumed(); }
             }
         });
+    }
+
+    private boolean allowGridSlash(String hint) {
+        return "/".equals(hint) && s.hasEngineComposition()
+            && InputViewValuePolicy.textOr(s.view, "spelling_symbols", "").indexOf('/') >= 0;
     }
 
     /** 一次移动改变了手势：接管时取消按钮自己的点按和长按，并让键面和气泡跟上。 */

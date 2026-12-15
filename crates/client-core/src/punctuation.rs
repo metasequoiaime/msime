@@ -2,6 +2,16 @@
 
 use crate::preferences::{BracketStyle, Preferences, PunctuationLock, QuoteStyle};
 
+/// 宿主确认刚插入的半角空格仍在同一个插入点后，判断是否可以把它替换成句号。
+pub fn double_space_period(
+    elapsed_ms: u64,
+    preceding: char,
+    english: bool,
+) -> Option<&'static str> {
+    (elapsed_ms <= 500 && !preceding.is_whitespace() && !preceding.is_control())
+        .then_some(if english { ". " } else { "。" })
+}
+
 /// 解析后的引号样式：`corner_when_traditional` 已按繁体开关定成两者之一。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -402,6 +412,16 @@ pub fn decide_space_convert(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn double_space_period_requires_sentence_text_and_a_quick_second_tap() {
+        assert_eq!(double_space_period(500, '好', false), Some("。"));
+        assert_eq!(double_space_period(0, 'd', true), Some(". "));
+        assert_eq!(double_space_period(501, '好', false), None);
+        for preceding in [' ', '\t', '\n', '\u{a0}', '\u{3000}', '\0'] {
+            assert_eq!(double_space_period(100, preceding, false), None);
+        }
+    }
 
     fn context(character: u8, preceding: Option<char>) -> PunctuationContext {
         PunctuationContext {
