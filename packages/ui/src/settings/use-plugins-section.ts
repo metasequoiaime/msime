@@ -297,7 +297,7 @@ export function usePluginsSection({
     const generation = clientGeneration.current;
     const saved = await client!.saveAuthoredPack!(pack, replace);
     if (generation !== clientGeneration.current) return;
-    setNotice(`已保存${packKindLabel(saved)}「${saved.name}」。`);
+    setNotice(text(`已保存${packKindLabel(saved)}「${saved.name}」。`, `Saved “${saved.name}”.`));
     await refresh();
     if (generation !== clientGeneration.current) return;
     setJustSaved({ kind: saved.kind, id: saved.id });
