@@ -21,12 +21,20 @@ import { describeUpdateVersion, mirrorDownloadUrl, updateChannelOf } from "../up
 import { SelectRow } from "../select-row";
 import { SystemInfoSection } from "../system-info-section";
 import { harmonyOsName, schemeTitle } from "../label-helpers";
-import { aboutTabs } from "../about-tabs";
+import { aboutTabs, type AboutTab } from "../about-tabs";
+import { useSettingsText } from "../settings-language";
 import { useSettingsTabs } from "../use-settings-tabs";
 import { formatAppVersion } from "../use-app-release-date";
 
 /** 当前运行的版本已是最新时 `useUpdateCheck` 报告的内容。 */
 const latestStatus = "已是最新版本";
+
+const englishAboutTabs: Record<AboutTab, string> = {
+  version: "Version & Updates",
+  feedback: "Help & Feedback",
+  system: "System Information",
+  privacy: "Licenses & Privacy",
+};
 
 /**
  * 「关于」页页首的平台标签：系统名（宿主报的 `os_name`，缺省 HarmonyOS）后接桌面级真实形态
@@ -46,6 +54,7 @@ function aboutPlatformLabel(
 
 /** 桌面关于页按功能分成顶部标签，手机保留直列；鸿蒙沿用自己的品牌头部与法律信息布局。 */
 export function AboutSettingsPage() {
+  const text = useSettingsText();
   const {
     client,
     linuxPlatform,
@@ -135,8 +144,10 @@ export function AboutSettingsPage() {
   const blocks = useCommunityBlocks();
   const blockedAuthorsRow = blocks && !mobilePlatform;
   const { tabList, panel } = useSettingsTabs(
-    aboutTabs.filter((tab) => tab.id !== "system" || !harmony),
-    "关于设置分类",
+    aboutTabs
+      .filter((tab) => tab.id !== "system" || !harmony)
+      .map((tab) => ({ ...tab, title: text(tab.title, englishAboutTabs[tab.id]) })),
+    text("关于设置分类", "About sections"),
     !mobilePlatform,
     aboutTab,
     setAboutTab,
@@ -144,7 +155,11 @@ export function AboutSettingsPage() {
   // 最新版本并入鸿蒙的检查按钮，其余检查结果仍单独显示。
   const latest = !updateBusy && updateStatus === latestStatus;
   return (
-    <SettingsPageFieldset disabled={busy} hidden={page !== "about"} ariaLabel="关于">
+    <SettingsPageFieldset
+      disabled={busy}
+      hidden={page !== "about"}
+      ariaLabel={text("关于", "About")}
+    >
       {tabList}
       {panel(
         "version",
