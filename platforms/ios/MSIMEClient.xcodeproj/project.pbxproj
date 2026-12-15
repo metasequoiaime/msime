@@ -1259,6 +1259,9 @@
 		BCF22B20D160E144F91C7F6D /* BackspacePressState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46E0F7D8416F48D7F155DA29 /* BackspacePressState.swift */; };
 		CB29AAB13DFDF52BA721AE79 /* AICandidateProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = D51EB5CBD5EF6BA75C08DF20 /* AICandidateProtocol.swift */; };
 		DD0AB2AD00A1410B8D8AA569 /* AICandidateProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = D51EB5CBD5EF6BA75C08DF20 /* AICandidateProtocol.swift */; };
+		3092382C14D37E2AB6356697 /* DoubleSpacePeriodGesture.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0FDAFB2F21434E9AD0AE9E0 /* DoubleSpacePeriodGesture.swift */; };
+		4331D9A8BCE0D4E66B9357E0 /* DoubleSpacePeriodGesture.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0FDAFB2F21434E9AD0AE9E0 /* DoubleSpacePeriodGesture.swift */; };
+		4FD09656823F1257AD2BE374 /* DoubleSpacePeriodGesture.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0FDAFB2F21434E9AD0AE9E0 /* DoubleSpacePeriodGesture.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -1953,6 +1956,7 @@
 		46E0F7D8416F48D7F155DA29 /* BackspacePressState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackspacePressState.swift; sourceTree = "<group>"; };
 		D51EB5CBD5EF6BA75C08DF20 /* AICandidateProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AICandidateProtocol.swift; sourceTree = "<group>"; };
 		F80F2BF632A3754775E6C714 /* BackspacePressTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackspacePressTests.swift; sourceTree = "<group>"; };
+		D0FDAFB2F21434E9AD0AE9E0 /* DoubleSpacePeriodGesture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DoubleSpacePeriodGesture.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -2090,6 +2094,7 @@
 				9FE4C0D423F2A501E473C686 /* InlineCompositionPolicy.swift */,
 				03BDF370F68412D2706739B9 /* KeyboardPunctuationContext.swift */,
 				A0DE6E51394632D069890D0E /* LetterHintTable.swift */,
+				D0FDAFB2F21434E9AD0AE9E0 /* DoubleSpacePeriodGesture.swift */,
 				24CFC7B25A297D666AB0B4BC /* OwnEditEchoWindow.swift */,
 				430CEF9F25B7660AE6166101 /* PairedPunctuationPolicy.swift */,
 				574E6D9379A517BF9C5CEB82 /* SpaceCursorMovement.swift */,
@@ -3953,6 +3958,7 @@
 				BACA18587EF23935D18E8638 /* OnlineCandidateProvider.swift in Sources */,
 				B146B20EEBC76B528A20052E /* OnlineCandidateTests.swift in Sources */,
 				9692B7F90A2A531577DAF2CE /* OnlineTransport.swift in Sources */,
+				4331D9A8BCE0D4E66B9357E0 /* DoubleSpacePeriodGesture.swift in Sources */,
 				91B2070AD23612E8658EF9D7 /* OwnEditEchoWindow.swift in Sources */,
 				BF78A75C36DFFEA794FF53B6 /* OwnEditEchoWindowTests.swift in Sources */,
 				C54E0D63405A3CE89839E5A6 /* PairedPunctuationPolicy.swift in Sources */,
@@ -4215,6 +4221,7 @@
 				223C6B2A7A44A411755876A1 /* OnboardingChoices.swift in Sources */,
 				9C7921803D4AE13BC8E86D93 /* OnlineCandidateProvider.swift in Sources */,
 				D8079A2D119238E63B7B4C27 /* OnlineTransport.swift in Sources */,
+				3092382C14D37E2AB6356697 /* DoubleSpacePeriodGesture.swift in Sources */,
 				503E56126CCB1979D8DC4BEB /* OwnEditEchoWindow.swift in Sources */,
 				B964EBCB680F36174468E437 /* PairedPunctuationPolicy.swift in Sources */,
 				46E6483445970D2AE89C2350 /* PersonalDictionaryBridge.swift in Sources */,
@@ -4454,6 +4461,7 @@
 				E00A1FDEAE067803E5B39C70 /* OnboardingChoicesTests.swift in Sources */,
 				4F491FAE66EFFABB4B243CC5 /* OnlineCandidateProvider.swift in Sources */,
 				340B71D94EF5C6B12667F972 /* OnlineTransport.swift in Sources */,
+				4FD09656823F1257AD2BE374 /* DoubleSpacePeriodGesture.swift in Sources */,
 				8E3C6CCAF8C2A8BE5BB78156 /* OwnEditEchoWindow.swift in Sources */,
 				69B1330FC526C8FAD91ED638 /* PairedPunctuationPolicy.swift in Sources */,
 				1113D389E66074D971619D82 /* PersonalDictionaryBridge.swift in Sources */,
