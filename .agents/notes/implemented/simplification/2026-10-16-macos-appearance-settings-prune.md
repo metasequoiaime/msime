@@ -10,6 +10,10 @@ macOS 设置里「主题」和「候选窗口」两页的控件太多，而且�
 
 ## 后续决定
 
+#12365 报告 macOS「主字体」列表找不到中文名。设置宿主在原来按需读取的目录里分开返回系统族名、中文显示名和中文字形覆盖。Core Text 返回的字体族必须与请求相同，避免系统用替代字体误标。读取字体 name 表中的简体、繁体 Unicode 族名，优先排印族名，缺少中文名就保留原名。用「中文字」三个字都能直接成字作为优先展示的条件，不能据此推断整个汉字集都可用。只用系统本地化名实现更简单，但在非中文系统里通常拿到英文。
+
+主字体和英文字体的已有列表用对应字体预览名称，中英文都可检索。选中后仍按系统族名去重、写入和同步，不修改已有偏好，也不改 C 接口或其他宿主的字符串目录。沿用[桌面候选窗字重](../feature/2026-11-03-candidate-font-weight.md)的约定，不把字面全名当成族名。
+
 [候选窗口顶部功能标签](../feature/2026-10-18-candidate-window-top-tabs.md)取代下文共享桌面候选页的一列与「更多选项」排版决定，页面重新使用 `candidateTabs` 模型。下文保留当时的理由；宿主能力、配色、手机布局及 Windows 原生设置的决定不受这次排版调整影响。
 
 [Windows 设置候选窗口页改回 macOS 的四个标签](../feature/2026-10-20-windows-settings-candidate-tabs.md)取代下文「各平台跟进」里 Windows 原生设置「候选窗口页去掉四个标签，改成预览、『布局与字体』和一个『更多选项』」那一句，原生页面也重新分成四个标签；主题页、取色器折叠区、字体预设「自定义…」和字体目录并进字体框的决定仍以下文为准。
@@ -80,6 +84,8 @@ macOS 之后，Windows、Linux 和 HarmonyOS 照同样的理由跟进：固定�
 - 共享页的标签模型 `candidateTabs` 不再被页面使用；以后要删它，先确认包入口的外部使用者。
 
 ## Verification
+
+#12365 用合成 name 表验证简繁优先级、截断和非法字段，另用 macOS 的苹方及不存在的字体检查系统回退。界面测试覆盖原名和中文名检索、同名不同族、键盘和鼠标选择，深色设置页用相同的系统字体子集做改前改后对比。
 
 - `cargo test -p msime-client-core --lib host_surface` 和 `cargo test -p msime-host-api --lib host_capability_boundary` 钉住三个能力位在各宿主上的取值。
 - `apps/desktop/tests/settings/candidate-settings-layout.test.tsx` 钉住候选窗口页的一列布局、折叠区里的行和顺序、「自定义…」的出现与收起；`skin-custom-colors.test.tsx` 钉住「自定义配色」折叠区和 macOS 上少掉的两个取色器；`surface-themes.test.tsx` 钉住跟随的桌面宿主只剩候选窗口主题、显式不跟随的宿主照旧给出各界面的明暗；`font-catalog.test.tsx` 钉住字体框里的状态和刷新；`desktop-keyboard.test.tsx` 和 `settings-theme-preferences.test.ts` 钉住 Tauri 面板和设置窗口在 macOS 上跟随颜色模式；`macos-keyboard.test.tsx` 钉住宿主能力晚到时跟随的面板从不画存下的屏幕键盘明暗、显式不跟随的宿主在答复后照旧套用；`skin-custom-colors.test.tsx` 还钉住桌面宿主上存下的编号色和边框色不进预览、仍读这两个槽位的宿主照旧画；`floating-toolbar-page.test.tsx` 和屏幕键盘页测试钉住两条指向行在 macOS 上的说明。

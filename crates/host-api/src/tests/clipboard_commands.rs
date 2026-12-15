@@ -10,6 +10,11 @@
 
 use super::*;
 use crate::lifecycle::{TRAIT_ELEVATED, TRAIT_KNOWN, TRAIT_PRIVATE, TRAIT_SECURE};
+#[cfg(any(
+    target_os = "macos",
+    target_os = "windows",
+    all(target_os = "linux", not(target_env = "ohos"))
+))]
 use crate::scripts::TEST_SWITCH;
 use msime_client_core::clipboard::ClipboardHistoryStore;
 use msime_client_core::preferences::PreferencesSnapshot;
@@ -61,6 +66,11 @@ fn sources_of(view: &Value) -> Vec<u64> {
 /// 全角/繁体下保留完整原文、以及关闭脚本总开关仍正常提供候选。
 #[test]
 fn host_clipboard_commands_order_filter_and_preserve_original_text() {
+    #[cfg(any(
+        target_os = "macos",
+        target_os = "windows",
+        all(target_os = "linux", not(target_env = "ohos"))
+    ))]
     TEST_SWITCH.with(|switch| switch.set(Some(false)));
     let root = tempfile::tempdir().unwrap();
     let (pinned, long_mixed, multiline) = seed_history(&root.path().join("clipboard_history.json"));

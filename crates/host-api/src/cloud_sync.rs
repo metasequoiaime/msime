@@ -4,6 +4,8 @@
 //!
 //! 写成对 [`AccountApi`]、[`AccountSessionStorage`] 和 [`SyncLocal`] 泛型的函数，测试用假的后端和内存里的本机驱动。
 
+pub(crate) mod manual;
+
 use crate::dictionary_request_json;
 use crate::dictionary_snapshot::inspect_snapshot_json;
 use msime_client_core::cloud::snapshot_queue::{DictionarySnapshotQueue, SnapshotRequestStatus};

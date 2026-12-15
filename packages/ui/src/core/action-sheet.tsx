@@ -1,3 +1,4 @@
+import { useSettingsText } from "../settings/settings-language";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { CheckGlyph } from "./check-glyph";
 import { ChevronGlyph } from "./chevron-glyph";
@@ -54,6 +55,7 @@ export function ActionSheet({
   onSelect: (value: string) => void;
   onClose: () => void;
 }) {
+  const text = useSettingsText();
   // 目前已打开的子菜单选项，最外层在前；顶层时为空。
   const [trail, setTrail] = useState<SheetOption[]>([]);
   const dialog = useRef<HTMLDivElement>(null);
@@ -139,7 +141,7 @@ export function ActionSheet({
               <button
                 type="button"
                 className={back}
-                aria-label="返回上一级"
+                aria-label={text("返回上一级", "Back")}
                 onClick={() => setTrail((current) => current.slice(0, -1))}
               >
                 <ChevronGlyph variant="sheet-back" />
@@ -177,7 +179,7 @@ export function ActionSheet({
           </div>
         </div>
         <button type="button" className={cancel} onClick={onClose}>
-          取消
+          {text("取消", "Cancel")}
         </button>
       </div>
     </div>

@@ -3,7 +3,9 @@
 param(
     [Parameter(Mandatory)][string[]]$Path,
     # dumpbin.exe; found through vswhere when not given.
-    [string]$Dumpbin = ''
+    [string]$Dumpbin = '',
+    # 检查调用方要求按需加载的 DLL 是否意外进入了 PE 导入表。
+    [string[]]$AdditionalForbiddenImports = @()
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -27,11 +29,11 @@ foreach ($image in $images) {
     $output = @(& $Dumpbin /NOLOGO /DEPENDENTS $image.FullName)
     if ($LASTEXITCODE -ne 0) { throw "dumpbin failed on $($image.FullName) ($LASTEXITCODE)" }
     $imports = @($output | ForEach-Object { $_.Trim() } | Where-Object { $_ -match '^[^\s]+\.dll$' })
-    $bad = @($imports | Where-Object { $_ -match $forbidden })
+    $bad = @($imports | Where-Object { $_ -match $forbidden -or $_ -in $AdditionalForbiddenImports })
     if ($bad.Count -ne 0) { $offenders.Add("$($image.FullName): $($bad -join ', ')") }
 }
-Write-Output "Checked $($images.Count) PE images for Visual C++ runtime imports."
+Write-Output "Checked $($images.Count) PE images for forbidden imports."
 if ($offenders.Count -ne 0) {
     $offenders | ForEach-Object { Write-Output "  $_" }
-    throw "$($offenders.Count) image(s) import the Visual C++ runtime; link them with the static CRT"
+    throw "$($offenders.Count) image(s) import a forbidden dependency"
 }

@@ -4,7 +4,7 @@ import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import type { Snapshot } from "@msime/ui";
 import { testHost } from "../support/host";
-import { DesktopPanelTheme } from "../../src/input/desktop-panel-theme";
+import { DesktopCloudPanelTheme, DesktopPanelTheme } from "../../src/input/desktop-panel-theme";
 
 vi.mock("@tauri-apps/api/core", () => ({ isTauri: vi.fn(() => false), invoke: vi.fn() }));
 
@@ -130,4 +130,31 @@ test("system colour changes reach the child and release their listener", async (
   expect(currentTheme()).toBe("light");
   view.unmount();
   expect(media.removeEventListener).toHaveBeenCalledWith("change", change);
+});
+
+test("desktop cloud panels apply and update the system palette on the document", () => {
+  let change!: () => void;
+  const media = {
+    matches: true,
+    addEventListener: vi.fn((_event, listener) => (change = listener)),
+    removeEventListener: vi.fn(),
+  };
+  vi.stubGlobal("matchMedia", () => media);
+  const root = document.documentElement;
+  const view = render(
+    <DesktopCloudPanelTheme>
+      <input aria-label="云剪贴板搜索" />
+    </DesktopCloudPanelTheme>,
+  );
+  const input = screen.getByRole("textbox");
+  expect(root.dataset.theme).toBe("light");
+  act(() => {
+    media.matches = false;
+    change();
+  });
+  expect(root.dataset.theme).toBe("dark");
+  expect(screen.getByRole("textbox")).toBe(input);
+  view.unmount();
+  expect(media.removeEventListener).toHaveBeenCalledWith("change", change);
+  expect(root.hasAttribute("data-theme")).toBe(false);
 });

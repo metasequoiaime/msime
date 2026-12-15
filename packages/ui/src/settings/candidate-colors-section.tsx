@@ -1,3 +1,4 @@
+import { useSettingsText } from "./settings-language";
 import { SettingsGroupNote } from "./settings-group-note";
 import type { ReactNode } from "react";
 import { candidateTextColor } from "../candidate/candidate-text-color";
@@ -50,6 +51,7 @@ export function CandidateColorRow({
   /** The surface and border resets have never reported a pressed state, and a test of each pins that. */
   pressed?: boolean;
 }) {
+  const text = useSettingsText();
   const set = candidateTextColor(value);
   return (
     <Row title={title} description={description}>
@@ -67,7 +69,7 @@ export function CandidateColorRow({
           ariaLabel={resetLabel}
           ariaPressed={pressed ? !set : undefined}
           className={`candidate-color-reset${set ? "" : " is-active"}`}
-          label="跟随主题"
+          label={text("跟随主题", "Follow theme")}
         />
       </span>
     </Row>

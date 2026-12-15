@@ -30,6 +30,10 @@ Status: implemented
   - iOS（`KeyboardPrivacyGate`，开关存 App Group 的 `keyboard.privacy.incognito`）：与 Android 的 `ImePrivacyGate` 对齐，开启时关闭本次会话的学习，不记输入统计、按键次数、皮肤与语音时长，不存剪贴板历史，不读写云剪贴板，不写诊断日志；并经 `msime_client_set_private_session` 把会话标为私密（会话重建后由 `MetasequoiaInputSessionBridge` 重新应用），host-api 因此也不记选词位置。凭据输入框（密码、新密码、一次性验证码）同样不记上述统计、剪贴板与诊断日志，但不关学习、不标私密会话，与 Android 的密码框一致；iOS 没有 Android 那种不允许学习的输入框标记。
 - **鸿蒙设置页仍是共享的 `@msime/ui` 网页。** 视觉改动都挂在 `harmony:` / `hm2:` 变体和 `[data-platform="harmony"]` / `hm2` 的 token 上，Windows、macOS、Linux 的桌面布局不变；跨包的类型契约固定在 `packages/ui/src/core/host-contracts.ts`。移动端页面改名（表达、皮肤等）不加平台门槛，也作用于 Tauri 手机构建，那些不是产品。
 
+### iOS 引导进入登录页（#12061）
+
+第三步「下一步」的回调直接递增页码。进入第四步后再次收到同一次渲染的回调，页码就变成 4，下一次读取 `steps[page]` 越界。按钮和横滑现在只处理显示当前页时创建的回调，页数直接取步骤数组长度。旧回调重放能复现越界，尚无报告者的崩溃栈，不能据此判定设备上登录闪退的唯一原因。界面测试另走首次引导、打开登录、关闭后回到第四步的路径。
+
 ## 不做的部分
 
 **设计稿里的演示数据，不照抄：** 林杉 / lin.shan@icloud.com 等假账号与假数字、`metaseq.app`（真实域名是 `msime.app`）、剪贴板的「端到端加密」（服务端经 HTTPS 存明文）、只定义没画出来的日 / 周 / 月统计切换、无确认的「重置所有设置」、点状态卡就标为完成。
