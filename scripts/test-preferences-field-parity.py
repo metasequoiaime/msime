@@ -39,6 +39,8 @@ RUST_ONLY: dict[str, set[str]] = {
         "touch_quick_punctuation_symbols",
         # 「输入后返回主键盘」只在 iOS 原生键盘页提供编辑，其他宿主没有这组符号页，React 设置页不显示。
         "touch_return_to_letters_symbols",
+        # 分离式键盘右侧重复 G、V 只由 iOS 原生「键盘」设置提供，其他宿主保留该共享字段。
+        "touch_keyboard_split_letter_duplicates",
         # 日语九键连点切换只在 Android 原生输入设置页提供，其他宿主保留共享字段，React 设置页不显示。
         "touch_japanese_toggle_input",
         # 文本编辑触控板仅由 Android 原生设置页呈现，其他宿主保留文档字段，不在 React 页提供无效入口。
@@ -81,6 +83,10 @@ RUST_ONLY: dict[str, set[str]] = {
         "quote_wrap_selection",
         "bracket_wrap_selection",
 
+    },
+    "TouchKeyboardSkinDesign": {
+        # 原生键盘底板只在 iOS 自定义皮肤背景页提供。其他宿主继续使用设计中的颜色和图片。
+        "iosNativeBackground",
     },
     "NavigationPreferences": {
         # Windows 原生「输入 › 选词与翻页」提供 Tab 移动候选（#12089），共享 React 页保留原来的设置入口。

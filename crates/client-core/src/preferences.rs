@@ -902,6 +902,9 @@ pub struct TouchKeyboardSkinDesign {
     pub photo: Option<String>,
     pub photo_shade: Option<f64>,
     pub photo_position: Option<f64>,
+    /// iOS 自定义皮肤将背景交给系统键盘底板时保留这项。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ios_native_background: Option<bool>,
 }
 
 impl Default for TouchKeyboardSkinDesign {
@@ -927,6 +930,7 @@ impl Default for TouchKeyboardSkinDesign {
             photo: None,
             photo_shade: None,
             photo_position: None,
+            ios_native_background: None,
         }
     }
 }
@@ -1021,6 +1025,7 @@ impl TouchKeyboardSkinDesign {
         self.photo_position = self
             .photo_position
             .map(|value| normalized_number(value, 0.0, 1.0, 0.5));
+        self.ios_native_background = self.ios_native_background.filter(|enabled| *enabled);
         if self.photo.is_some() && !self.validate() {
             self.photo = None;
         }
@@ -2127,6 +2132,10 @@ pub struct Preferences {
     /// 大屏竖屏也使用分离键盘；还需宿主的分离主开关开启，默认关闭。Android 与鸿蒙读它，其他宿主原样保留。
     #[serde(default)]
     pub touch_keyboard_split_portrait: bool,
+    /// iOS 横屏分离键盘的右侧重复 G 和 V。默认关闭，只供 iOS 键面的本机设置读取。
+    #[cfg_attr(feature = "preferences-schema", schemars(!skip_serializing_if))]
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub touch_keyboard_split_letter_duplicates: bool,
     /// 鸿蒙大屏（平板、折叠屏内屏）横屏时把 26 键一族和韩文键盘分成左右两半，规则与 Android 的 `SplitKeyboardPolicy` 相同。Android 的主开关在它自己的本机设置 `platform.android.split_keyboard` 里，不读这个字段；iOS 用 App Group 里的开关。默认关且不写进文档，其他宿主原样保留。
     #[cfg_attr(feature = "preferences-schema", schemars(!skip_serializing_if))]
     #[serde(default, skip_serializing_if = "is_false")]
@@ -5145,6 +5154,7 @@ impl Default for Preferences {
             wubi_profile: WubiProfile::default(),
             touch_keyboard_layout: TouchKeyboardLayout::default(),
             touch_keyboard_split_portrait: false,
+            touch_keyboard_split_letter_duplicates: false,
             touch_keyboard_split: false,
             touch_keyboard_split_threshold: TOUCH_KEYBOARD_SPLIT_THRESHOLD_DEFAULT,
             touch_keyboard_split_gap: TOUCH_KEYBOARD_SPLIT_GAP_DEFAULT,

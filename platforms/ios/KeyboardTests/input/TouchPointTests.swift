@@ -64,7 +64,7 @@ final class TouchPointTests: XCTestCase {
     XCTAssertEqual(keys[0], [15.0 + 18, 68, 30, 40], "a 在最前，[cx, cy, w, h]")
     XCTAssertEqual(keys[25], [Double(Self.frame("z").midX), Double(Self.frame("z").midY), 30, 40], "z 在最后")
     XCTAssertTrue(plain["semicolon"] is NSNull)
-    XCTAssertEqual((plain["duplicates"] as? [Any])?.count, 0, "iOS 的分离键盘不重复字母键")
+    XCTAssertEqual((plain["duplicates"] as? [Any])?.count, 0, "没有显示重复字母时不注册额外坐标")
 
     let microsoft = try decode(try XCTUnwrap(
       TouchPointPolicy.request(id: 8, layout: .init(letters: Self.frames, semicolon: Self.semicolon))))

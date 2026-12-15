@@ -370,14 +370,16 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
   private var tabKey: UIButton?
   /// 横屏分离式键盘每一排中间的中缝（见 `KeyboardSplitLayout`）。不分离时隐藏，stack view 不给它宽度也不给它两侧的键距；分离时它是一块普通视图，落在上面的触摸由它接住后丢掉，不会被 `KeyAreaStackView` 当成键距交给旁边的键。
   private var splitGaps: [UIView] = []
+  private var splitLetterGaps: [KeyboardSplitLetterGap] = []
   private var splitGapWidths: [NSLayoutConstraint] = []
   /// 第三排字母的中缝只给一种键面用：iPad 键面这一排末尾有 ，。，九个字符键从 b 后面分（zxcvb | nm，。）；手机键面 ，。 隐藏，七个字母从 v 后面分（zxcv | bnm）。两段中缝都插好，按键面只显示其中一段。
   private var tabletOnlySplitGap: UIView?
-  private var phoneOnlySplitGap: UIView?
+  private var vSplitGap: UIView?
   /// 分离时右半最里面的第二个空格键，和 `spaceButton` 做同样的事。
   private weak var splitSpaceButton: UIButton?
   /// 上一次 `updateKeyboardLayout` 画的是不是分离式键盘；旋转或改设置后与 `wantsSplitKeyboard` 不同就重新布局。
   private var splitKeyboardShown = false
+  private var splitLettersShown = false
   /// 共用的每排十键符号行：大千注音的 #+= 页。大千的 123 与别的键面一样打开数字九宫格，从它左列的 #+= 进这一页，底行的切换键印 123、回到数字九宫格（`toggleLayout`）；其他键面的 #+= 是设计稿的符号层（`drawsSymbolLayer`）。按键经 `handleSymbol` 的注音分支原样写出，不当作注音键。
   private var symbolRowViews: [UIView] = []
   /// 设计稿 123 / #+= 层的三排按键（`SymbolLayerLayout`）；底行是为该层排好的功能行。
@@ -2236,7 +2238,11 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
           !letterRowViews.isEmpty, letterRowViews.allSatisfy({ !$0.isHidden }) else { return nil }
     let letters = glideLetterKeys.map { KeyAreaStackView.layoutFrame(of: $0, in: root) }
     let semicolon = microsoftFinalKey.flatMap { $0.isHidden ? nil : KeyAreaStackView.layoutFrame(of: $0, in: root) }
-    return TouchPointPolicy.Layout(letters: letters, semicolon: semicolon)
+    let duplicates: [TouchPointPolicy.Duplicate] = splitLetterGaps.compactMap { gap in
+      guard !gap.isHidden, !gap.key.isHidden else { return nil }
+      return .init(letter: gap.letter, frame: KeyAreaStackView.layoutFrame(of: gap.key, in: root))
+    }
+    return TouchPointPolicy.Layout(letters: letters, semicolon: semicolon, duplicates: duplicates)
   }
 
   /// 保证会话里注册着键区此刻的几何，返回它的代次。旋转、单手、分离、键距和行距调整、微软 `;` 显隐都会改变布局矩形，这时换一个代次重新注册；没变、会话里也还是这份几何时不发。拼不出几何或引擎拒绝时为 nil，这一键不带落点。
@@ -2309,23 +2315,38 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         width.isActive = true
       }
     }
-    insertSplitGap(into: row, after: characterKeys[KeyboardSplitLayout.leftKeyCount(characterKeys.count) - 1], root: root)
-    // 第三排字母：手机键面没有 ，。，按看得见的七个字母另插一段中缝（见 `tabletOnlySplitGap`）。
+    let cut = characterKeys[KeyboardSplitLayout.leftKeyCount(characterKeys.count) - 1]
+    insertSplitGap(into: row, after: cut, root: root, duplicateLetter: row === letterRowViews.dropFirst().first ? "g" : nil)
+    // 第三排也在 V 后放置中缝，供手机和启用了重复键的 iPad 使用。iPad 默认按含标点的九键算，见 `tabletOnlySplitGap`。
     if let comma = letterRowPunctuationKeys.first, characterKeys.contains(where: { $0 === comma }) {
       tabletOnlySplitGap = splitGaps.last
       let letters = characterKeys.filter { key in !letterRowPunctuationKeys.contains { $0 === key } }
-      insertSplitGap(into: row, after: letters[KeyboardSplitLayout.leftKeyCount(letters.count) - 1], root: root)
-      phoneOnlySplitGap = splitGaps.last
+      insertSplitGap(into: row, after: letters[KeyboardSplitLayout.leftKeyCount(letters.count) - 1],
+                     root: root, duplicateLetter: "v")
+      vSplitGap = splitGaps.last
     }
   }
 
-  private func insertSplitGap(into row: UIStackView, after key: UIView, root: UIStackView) {
+  private func insertSplitGap(into row: UIStackView, after key: UIView, root: UIStackView,
+                              duplicateLetter: String? = nil) {
     guard let index = row.arrangedSubviews.firstIndex(of: key) else { return }
-    let gap = UIView()
+    let gap: UIView
+    if let duplicateLetter {
+      let button = makeLetterKey(duplicateLetter)
+      button.accessibilityIdentifier = "splitDuplicate.\(duplicateLetter)"
+      let letterGap = KeyboardSplitLetterGap(letter: duplicateLetter, key: button)
+      splitLetterGaps.append(letterGap)
+      gap = letterGap
+    } else {
+      gap = UIView()
+    }
     gap.accessibilityIdentifier = "splitKeyboardGap"
     gap.isAccessibilityElement = false
     gap.isHidden = true
     row.insertArrangedSubview(gap, at: index + 1)
+    if let letterGap = gap as? KeyboardSplitLetterGap {
+      letterGap.key.widthAnchor.constraint(equalTo: key.widthAnchor).isActive = true
+    }
     // 中缝两侧各还有一个键距，宽度减去它们，两半最里面的键之间正好空出 `gapRatio`（见 `KeyboardSplitLayout.gapViewWidth`）。低于 required，隐藏时让 stack view 的零宽约束胜出。
     let width = gap.widthAnchor.constraint(
       equalTo: root.widthAnchor, multiplier: KeyboardSplitLayout.gapRatio,
@@ -3073,7 +3094,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     // Truncate the tail. The head of a spelling is what tells the typist where a long composition
     // went wrong, so dropping it is dropping the useful half.
     preeditConfiguration.titleLineBreakMode = .byTruncatingTail
-    preeditConfiguration.baseForegroundColor = KeyboardTheme.current.secondary
+    preeditConfiguration.baseForegroundColor = KeyboardTheme.current.panelSecondary
     preeditConfiguration.titleTextAttributesTransformer = Self.preeditTransformer(scale: preeditFontScale)
     preeditButton.configuration = preeditConfiguration
     preeditButton.setContentCompressionResistancePriority(.defaultHigh, for: .horizontal)
@@ -3426,7 +3447,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
       configuration.title = title
       configuration.image = symbol.flatMap { UIImage(systemName: $0) }
       configuration.preferredSymbolConfigurationForImage = .init(pointSize: 18, weight: .regular)
-      configuration.baseForegroundColor = skin.keyForeground
+      configuration.baseForegroundColor = skin.panelForeground
       configuration.contentInsets = .zero
       configuration.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
         var attributes = attributes
@@ -3870,7 +3891,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         attributes.font = .systemFont(ofSize: size)
         return attributes
       }
-      configuration.baseForegroundColor = KeyboardTheme.current.keyForeground
+      configuration.baseForegroundColor = KeyboardTheme.current.panelForeground
       configuration.background.backgroundColor = .clear
       configuration.background.customView = nil
       configuration.background.strokeWidth = 0
@@ -4187,6 +4208,49 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     }
   }
 
+  private func makeLetterKey(_ text: String) -> UIButton {
+    let button = makeTouchKey(title: text, accessibilityLabel: text.uppercased()) { [weak self] key in
+      self?.countKeyPress(TypingKeyID.character(text))
+      self?.handleCharacter(text, touchDown: key?.takeTouchDownLocation())
+    }
+    (button as? KeyboardKeyButton)?.showsPressPreview = true
+    // 下滑或长按会像符号层按键那样输入角标提示的符号，并记作这个字母键的一次按键，与 Android 的 commitNineKeyLiteral 路径一致。
+    (button as? KeyboardKeyButton)?.onCornerHint = { [weak self] hint in
+      self?.countKeyPress(TypingKeyID.character(text))
+      self?.insertSymbolLayerLiteral(hint)
+    }
+    // 上下滑各查一条配置（`LetterSwipePreference`）：默认沿「滑动方向」出角标，另一个方向不接；
+    // 用户改成粘贴、自定义文本等动作后走同一个判定，先过阈值的方向锁住这次触摸。长按仍输入角标。
+    (button as? KeyboardKeyButton)?.swipeActions = { [weak self] direction in
+      self?.letterSwipeAction(for: text, direction: direction)
+    }
+    (button as? KeyboardKeyButton)?.onSwipeAction = { [weak self] action, direction in
+      self?.performLetterSwipeAction(action, letter: text, direction: direction)
+    }
+    // 长按半秒弹出这个键能输入的字符（角标、大小写、音调、上下标），点一项上屏；组字中长按仍当点按，
+    // 免得选个字符把拼音组字结束掉。总开关关掉或这个键被设成空列表时，回到「长按直接输入角标」。
+    (button as? KeyboardKeyButton)?.holdOptions = { [weak self] in
+      self?.letterHoldOptions(for: text) ?? []
+    }
+    (button as? KeyboardKeyButton)?.holdSuppressed = { [weak self] in self?.hasComposition ?? false }
+    (button as? KeyboardKeyButton)?.onHoldOptions = { [weak self, weak button] _ in
+      guard let self, let button else { return }
+      self.showLetterHoldOptions(from: button, letter: text)
+    }
+    // 读屏没有「长按」这一下，给它一个自定义动作打开同一份选项。
+    button.accessibilityCustomActions = [
+      UIAccessibilityCustomAction(name: "显示长按选项") { [weak self, weak button] _ in
+        guard let self, let button, self.hasLetterHoldOptions(letter: text) else { return false }
+        self.showLetterHoldOptions(from: button, letter: text)
+        return true
+      },
+    ]
+    applyLetterFont(to: button)
+    letterButtons.append((button: button, lowercase: text, hint: attachHintLabel(to: button),
+                          corner: attachCornerHintLabel(to: button)))
+    return button
+  }
+
   private func makeLetterRow(_ letters: [Character], includesShift: Bool) -> UIStackView {
     let row = makeRow()
     if includesShift {
@@ -4199,47 +4263,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
       row.addArrangedSubview(button)
     }
     for letter in letters {
-      let text = String(letter)
-      let button = makeTouchKey(title: text, accessibilityLabel: text.uppercased()) { [weak self] key in
-        self?.countKeyPress(TypingKeyID.character(text))
-        self?.handleCharacter(text, touchDown: key?.takeTouchDownLocation())
-      }
-      (button as? KeyboardKeyButton)?.showsPressPreview = true
-      // 下滑或长按会像符号层按键那样输入角标提示的符号，并记作这个字母键的一次按键，与 Android 的 commitNineKeyLiteral 路径一致。
-      (button as? KeyboardKeyButton)?.onCornerHint = { [weak self] hint in
-        self?.countKeyPress(TypingKeyID.character(text))
-        self?.insertSymbolLayerLiteral(hint)
-      }
-      // 上下滑各查一条配置（`LetterSwipePreference`）：默认沿「滑动方向」出角标，另一个方向不接；
-      // 用户改成粘贴、自定义文本等动作后走同一个判定，先过阈值的方向锁住这次触摸。长按仍输入角标。
-      (button as? KeyboardKeyButton)?.swipeActions = { [weak self] direction in
-        self?.letterSwipeAction(for: text, direction: direction)
-      }
-      (button as? KeyboardKeyButton)?.onSwipeAction = { [weak self] action, direction in
-        self?.performLetterSwipeAction(action, letter: text, direction: direction)
-      }
-      // 长按半秒弹出这个键能输入的字符（角标、大小写、音调、上下标），点一项上屏；组字中长按仍当点按，
-      // 免得选个字符把拼音组字结束掉。总开关关掉或这个键被设成空列表时，回到「长按直接输入角标」。
-      (button as? KeyboardKeyButton)?.holdOptions = { [weak self] in
-        self?.letterHoldOptions(for: text) ?? []
-      }
-      (button as? KeyboardKeyButton)?.holdSuppressed = { [weak self] in self?.hasComposition ?? false }
-      (button as? KeyboardKeyButton)?.onHoldOptions = { [weak self, weak button] _ in
-        guard let self, let button else { return }
-        self.showLetterHoldOptions(from: button, letter: text)
-      }
-      // 读屏没有「长按」这一下，给它一个自定义动作打开同一份选项。
-      button.accessibilityCustomActions = [
-        UIAccessibilityCustomAction(name: "显示长按选项") { [weak self, weak button] _ in
-          guard let self, let button, self.hasLetterHoldOptions(letter: text) else { return false }
-          self.showLetterHoldOptions(from: button, letter: text)
-          return true
-        },
-      ]
-      applyLetterFont(to: button)
-      letterButtons.append((button: button, lowercase: text, hint: attachHintLabel(to: button),
-                            corner: attachCornerHintLabel(to: button)))
-      row.addArrangedSubview(button)
+      row.addArrangedSubview(makeLetterKey(String(letter)))
     }
     if includesShift {
       let delete = makeDeleteKey()
@@ -7828,11 +7852,11 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     renderCandidateStrip()
   }
 
-  /// 候选行的展开控件：一条 1×22 细线，后面是按键前景色的 40pt 箭头，候选网格打开时箭头翻转。
+  /// 候选行的展开控件含一条 1×22 分隔线和 40pt 箭头，候选网格打开时箭头翻转。
   private func configureExpandButton() {
     var configuration = UIButton.Configuration.plain()
     configuration.image = KeyboardIcon.candidateExpand.image(pointSize: Self.expandIconSide)
-    configuration.baseForegroundColor = KeyboardTheme.current.keyForeground
+    configuration.baseForegroundColor = KeyboardTheme.current.panelForeground
     configuration.contentInsets = .zero
     expandCandidatesButton.configuration = configuration
     expandCandidatesButton.accessibilityLabel = "展开全部候选"
@@ -8251,8 +8275,8 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
       let skin = KeyboardTheme.current
       bar.update(display: editorSpelling.display, editing: spelling.text, caret: spelling.caret,
                  keyGrid: editorSpelling.keyGrid, letterGroups: editorSpelling.letterGroups,
-                 foreground: candidatePalette?.text ?? skin.keyForeground,
-                 accent: candidatePalette?.accent ?? skin.accent)
+                 foreground: candidatePalette?.text ?? skin.panelForeground,
+                 accent: candidatePalette?.accent ?? skin.panelAccent)
     }
     guard bar.isHidden == spellingEditorOpen else { return }
     bar.isHidden = !spellingEditorOpen
@@ -8451,6 +8475,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     let keyFace: KeyboardFormFactor
     let fullKeys: Bool
     let split: Bool
+    let splitLetters: Bool
     /// 「按键布局」的样式与数字行，以及数字行此刻放不放得下（手机横屏不画）。
     let keyStyle: TouchKeyLayoutStyle
     let numberRowFits: Bool
@@ -8481,13 +8506,15 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
   }
 
   private var layoutInputs: KeyboardLayoutInputs {
-    KeyboardLayoutInputs(
+    let split = wantsSplitKeyboard
+    return KeyboardLayoutInputs(
       chinese: isChineseMode, scheme: inputScheme, letterGrid: typesLetterGrid ? letterGrid : nil, localMode: currentLocalMode,
       symbols: showsSymbols, moreSymbols: showsMoreSymbols,
       toolbarEmojiAvailable: toolbarEmojiAvailable, globe: needsInputModeSwitchKey,
       geometry: KeyboardLayoutPreference.geometry,
       formFactor: formFactor, keyFace: keyFaceFormFactor, fullKeys: KeyboardLayoutPreference.tabletFullKeys,
-      split: wantsSplitKeyboard, keyStyle: activeKeyLayoutStyle, numberRowFits: numberRowFits)
+      split: split, splitLetters: split && KeyboardLayoutPreference.splitLetterDuplicates,
+      keyStyle: activeKeyLayoutStyle, numberRowFits: numberRowFits)
   }
 
   private var toolbarEmojiAvailable: Bool {
@@ -8516,7 +8543,10 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
 
   /// 旋转、台前调度改窗口大小、停靠与浮动切换，或者键盘再次出现时读到新的开关值，都可能让分离与否变化；只有真的变了才重新布局。
   private func updateSplitKeyboardIfNeeded() {
-    guard actionRow != nil, wantsSplitKeyboard != splitKeyboardShown else { return }
+    guard actionRow != nil else { return }
+    let split = wantsSplitKeyboard
+    let letters = split && KeyboardLayoutPreference.splitLetterDuplicates
+    guard split != splitKeyboardShown || letters != splitLettersShown else { return }
     updateKeyboardLayout()
   }
 
@@ -8648,6 +8678,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     applyLetterGridWidths()
     // 分离与否先定下来：iPad 画横屏分离式键盘时单手让位，单手又决定下面各处按哪种键面画（`keyFaceFormFactor`）。是否分离只看方案、层和设备形态，不看键面。
     splitKeyboardShown = wantsSplitKeyboard
+    splitLettersShown = splitKeyboardShown && KeyboardLayoutPreference.splitLetterDuplicates
     applyLayoutPreferences()
     applyKeyboardMetrics()
     applyOneHanded()
@@ -8723,10 +8754,14 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     for key in letterRowPunctuationKeys where key.isHidden == rowPunctuation { key.isHidden = !rowPunctuation }
     // 横屏分离式键盘：每排的中缝和右半的第二个空格一起显示或隐藏。九键、笔画、假名、大千和手写不分（wantsSplitKeyboard），它们的符号页也跟着不分。
     let split = splitKeyboardShown
-    let tabletFace = keyFaceFormFactor == .tablet
+    let tabletGap = keyFaceFormFactor == .tablet && !splitLettersShown
     for gap in splitGaps {
-      let shown = split && !(gap === tabletOnlySplitGap && !tabletFace) && !(gap === phoneOnlySplitGap && tabletFace)
+      let shown = split && !(gap === tabletOnlySplitGap && !tabletGap) && !(gap === vSplitGap && tabletGap)
       if gap.isHidden == shown { gap.isHidden = !shown }
+    }
+    let duplicates = splitLettersShown && letterRowsShown
+    for gap in splitLetterGaps {
+      if gap.key.isHidden == duplicates { gap.key.isHidden = !duplicates }
     }
     if splitSpaceButton?.isHidden == split { splitSpaceButton?.isHidden = !split }
     // 数字页复用三列网格，原方案与 Engine 的组码布局不变。
@@ -10797,7 +10832,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
   private func makeCandidateButton(index: Int) -> KeyboardKeyButton {
     var configuration = UIButton.Configuration.plain()
     configuration.titleLineBreakMode = .byTruncatingTail
-    configuration.baseForegroundColor = KeyboardTheme.current.keyForeground
+    configuration.baseForegroundColor = KeyboardTheme.current.panelForeground
     configuration.contentInsets = Self.candidateChipInsets
     // 只有首个词块（空格会上屏的那个）带底色（`updateCandidateButton`）；其余直接放在键盘背景上。
     configuration.background.backgroundColor = .clear
@@ -10917,7 +10952,9 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     let skin = KeyboardTheme.current
     // 关闭「空格确认」时，首个候选不再默认高亮，只有按空格选中（`converting`）时才高亮当前候选。
     let primaryHighlighted = number == 1 && spaceConfirmEnabled
-    let annotationColor = (primaryHighlighted || converting ? candidatePalette?.selectedTranslation : nil) ?? candidatePalette?.secondary ?? skin.secondary
+    let textHasKeyFill = primaryHighlighted && !converting
+    let annotationColor = (primaryHighlighted || converting ? candidatePalette?.selectedTranslation : nil)
+      ?? candidatePalette?.secondary ?? (textHasKeyFill ? skin.secondary : skin.panelSecondary)
     if let palette = candidatePalette, !palette.usesKeyboardStyle {
       // canvas 首选用选中色，其余透明；既有桌面配色保留「首选高亮」取色器的 hover 语义。
       configuration.background.customView = (primaryHighlighted || converting) && palette.showSelectedBar
@@ -10952,14 +10989,16 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     let pinned = markers.contains(where: \.pinned)
     // 坐了首选的双拼纠错（`confident_correction`）同样用强调色画字；键盘自己的配色里首选本来就用 `candidateAccent` 画字，所以它的纠错注释（纠错前的拼写）和释义行也改用这个颜色，不画次要色，和没坐首选的纠错区分开。桌面调色板下首个词块画在选中底色上，调色板给了那里的颜色就照用（字用选中文字色，注释用选中翻译色、其次选中文字色），都没给才用强调色：微信外观的选中底色就是强调色，强调色的字会看不见。展开网格是同一条规则（`KeyboardCandidatePanelView.makeChip`）。
     // 首个词块（开启空格确认时）或当前空格高亮的词块用皮肤的 `candidateAccent`（浅色季节配色加深到 AA），其余位置的固定词仍用强调色。
-    let accent = candidatePalette?.accent ?? ((primaryHighlighted || converting) ? skin.candidateAccent : skin.accent)
+    let accentOnKey = (primaryHighlighted || converting) ? skin.candidateAccent : skin.accent
+    let accent = candidatePalette?.accent
+      ?? (skin.design?.iosNativeBackground == true && !textHasKeyFill ? skin.panelAccent : accentOnKey)
     let onSelectedFill = candidatePalette != nil && (primaryHighlighted || converting)
     let captionColor = confidentCorrection
       ? (onSelectedFill ? candidatePalette?.selectedTranslation ?? candidatePalette?.selectedText : nil) ?? accent : annotationColor
     configuration.baseForegroundColor = pinned || selected
       ? (selected ? candidatePalette?.selectedText : nil) ?? accent
       : confidentCorrection ? (onSelectedFill ? candidatePalette?.selectedText : nil) ?? accent
-      : (primaryHighlighted ? candidatePalette?.selectedText : nil) ?? candidatePalette?.text ?? skin.keyForeground
+      : (primaryHighlighted ? candidatePalette?.selectedText : nil) ?? candidatePalette?.text ?? skin.panelForeground
     // 在线占位行画成次要色，和真候选区分开（#6888）。
     if aiPlaceholder { configuration.baseForegroundColor = annotationColor }
     // The 훈음 is drawn whole, like an inline hint was, so the chip widens to it rather than cutting it to the gloss column; the glosses under it fit that width.
@@ -12340,9 +12379,9 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     updateSpellingStrip()
     updateSpaceKeyTitle()
     exitLocalModeButton.configuration?.baseForegroundColor = candidatePalette?.accent ?? skin.accent
-    preeditButton.configuration?.baseForegroundColor = candidatePalette?.preeditText ?? candidatePalette?.secondary ?? skin.secondary
-    expandCandidatesButton.configuration?.baseForegroundColor = candidatePalette?.text ?? skin.keyForeground
-    closePredictionButton.configuration?.baseForegroundColor = candidatePalette?.text ?? skin.keyForeground
+    preeditButton.configuration?.baseForegroundColor = candidatePalette?.preeditText ?? candidatePalette?.secondary ?? skin.panelSecondary
+    expandCandidatesButton.configuration?.baseForegroundColor = candidatePalette?.text ?? skin.panelForeground
+    closePredictionButton.configuration?.baseForegroundColor = candidatePalette?.text ?? skin.panelForeground
     expandDivider.backgroundColor = skin.hairline
     adjustOverlay?.apply(skin: skin)
     oneHandGutter.apply(skin: skin)
@@ -12498,9 +12537,9 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     candidatePanel?.applyAppearance(palette: candidatePalette, canvas: candidateCanvasSkin)
     candidatePanel?.canvasVisible = candidateCanvasActive
     exitLocalModeButton.configuration?.baseForegroundColor = candidatePalette?.accent ?? skin.accent
-    preeditButton.configuration?.baseForegroundColor = candidatePalette?.preeditText ?? candidatePalette?.secondary ?? skin.secondary
-    expandCandidatesButton.configuration?.baseForegroundColor = candidatePalette?.text ?? skin.keyForeground
-    closePredictionButton.configuration?.baseForegroundColor = candidatePalette?.text ?? skin.keyForeground
+    preeditButton.configuration?.baseForegroundColor = candidatePalette?.preeditText ?? candidatePalette?.secondary ?? skin.panelSecondary
+    expandCandidatesButton.configuration?.baseForegroundColor = candidatePalette?.text ?? skin.panelForeground
+    closePredictionButton.configuration?.baseForegroundColor = candidatePalette?.text ?? skin.panelForeground
     temporaryUndoButton.configuration?.baseForegroundColor = candidatePalette?.accent ?? skin.accent
     renderCandidateStrip()
   }

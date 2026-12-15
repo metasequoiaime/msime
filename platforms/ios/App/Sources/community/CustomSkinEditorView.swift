@@ -148,7 +148,8 @@ struct CustomSkinEditorView: View {
   }
 
   private var backgroundGallery: some View {
-    Section {
+    let nativeBackground = design.iosNativeBackground == true
+    return Section {
       Button { showAI = true } label: {
         Label("AI 皮肤抽卡", systemImage: "sparkles").font(.headline)
           .frame(maxWidth: .infinity).padding(.vertical, 10)
@@ -161,13 +162,22 @@ struct CustomSkinEditorView: View {
         Button { showPhotos = true } label: {
           Label("相册", systemImage: "photo.badge.plus").frame(maxWidth: .infinity).frame(height: 44)
         }.accessibilityIdentifier("skinEditorAlbum")
+        Button { update(\.iosNativeBackground, nativeBackground ? nil : true) } label: {
+          Label("原生底板", systemImage: nativeBackground ? "checkmark.circle.fill" : "rectangle.on.rectangle")
+            .frame(maxWidth: .infinity).frame(height: 44)
+        }.accessibilityIdentifier("skinEditorNativeBackground")
+          .accessibilityAddTraits(nativeBackground ? .isSelected : [])
       }.buttonStyle(.bordered).tint(MetasequoiaTheme.accent)
       LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
         ForEach(Array(backgroundPresets.enumerated()), id: \.offset) { index, preset in
-          let active = design.photo == nil && design.background == preset.0 && design.gradientEnd == preset.1
+          let active = !nativeBackground && design.photo == nil && design.background == preset.0 && design.gradientEnd == preset.1
           Button {
-            var next = design; next.photo = nil; next.background = preset.0; next.gradientEnd = preset.1
+            var next = design
+            next.photo = nil
+            next.background = preset.0
+            next.gradientEnd = preset.1
             next.gradientHorizontal = false
+            next.iosNativeBackground = nil
             apply(next)
           } label: {
             RoundedRectangle(cornerRadius: 10)
@@ -236,7 +246,7 @@ struct CustomSkinEditorView: View {
       }
       Section { Button("重置我的皮肤", role: .destructive) { confirmReset = true } }
     }
-    if section == "背景" {
+    if section == "背景", design.iosNativeBackground != true {
       Section("背景底色") {
         ColorPicker("背景起始色", selection: color(\.background), supportsOpacity: false)
         Toggle("渐变背景", isOn: Binding(get: { design.gradientEnd != nil }, set: { update(\.gradientEnd, $0 ? design.background : nil) }))
@@ -405,8 +415,12 @@ if section == "我的" {
     .sheet(isPresented: $showPhotos) {
       SkinPhotoPicker { data in
         showPhotos = false
-        if let data { update(\.photo, data) }
-        else { message = "无法读取这张照片，请换一张再试。" }
+        if let data {
+          var next = design
+          next.photo = data
+          next.iosNativeBackground = nil
+          apply(next)
+        } else { message = "无法读取这张照片，请换一张再试。" }
       }
     }
     .sheet(isPresented: $showSave) {

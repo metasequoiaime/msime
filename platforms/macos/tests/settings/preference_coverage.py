@@ -59,6 +59,7 @@ NOT_APPLICABLE = {
     "touch_row_spacing_tenths": "the touch keyboard; the macOS screen keyboard panel draws the default spacing whatever is stored, and the page offers no slider (`touch_keyboard_spacing` is false)",
     "touch_keyboard_height_adjustment": "the touch keyboard and the Windows panel window; the macOS screen keyboard window has a fixed height, and the page offers no slider (`touch_keyboard_height` is false)",
     "touch_keyboard_split_portrait": "仅 Android 与鸿蒙的大屏触屏键盘支持竖屏分离；macOS 屏幕键盘不采用分离布局，共享设置页只在鸿蒙平板和可折叠手机上给出此开关",
+    "touch_keyboard_split_letter_duplicates": "仅 iOS 原生触屏键盘在横屏分离布局下可选右侧重复 G 和 V；macOS 屏幕键盘不采用分离布局，共享设置页不提供此开关",
     "touch_keyboard_split": "仅鸿蒙大屏触屏键盘读它（Android 的主开关在本机设置里，iOS 在 App Group 里）；macOS 屏幕键盘不采用分离布局，共享设置页只在鸿蒙平板和可折叠手机上给出此开关",
     "touch_keyboard_split_threshold": "仅鸿蒙大屏触屏键盘的分离启用宽度；macOS 屏幕键盘不采用分离布局，共享设置页只在鸿蒙平板和可折叠手机上给出此滑块",
     "touch_keyboard_split_gap": "仅鸿蒙大屏触屏键盘的分离中间空隙；macOS 屏幕键盘不采用分离布局，共享设置页只在鸿蒙平板和可折叠手机上给出此滑块",
@@ -130,6 +131,7 @@ NOT_APPLICABLE = {
     "custom_theme.keyboard.custom_border_color": "触屏键盘的自定义设计；macOS 的 AppearancePreferences 仅透传 keyboard，屏幕键盘不消费此设计",
     "custom_theme.keyboard.photo_shade": "触屏键盘的自定义设计；macOS 的 AppearancePreferences 仅透传 keyboard，屏幕键盘不消费此设计",
     "custom_theme.keyboard.photo_position": "触屏键盘的自定义设计；macOS 的 AppearancePreferences 仅透传 keyboard，屏幕键盘不消费此设计",
+    "custom_theme.keyboard.ios_native_background": "触屏键盘的自定义设计；macOS 的 AppearancePreferences 仅透传 keyboard，屏幕键盘不消费此设计",
 }
 
 
