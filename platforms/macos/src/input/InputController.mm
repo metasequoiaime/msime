@@ -7917,7 +7917,8 @@ static BOOL MSIMEClaimPreferenceRecovery(NSString *directory) {
 
 // 先让原文落地再读上下文，避免同步查询中的下一键越过尚未上屏的文字。
 - (void)formatCrossCommitText:(NSString *)text context:(NSDictionary *)context
-                       client:(id<MSIMETextClient>)client isCurrent:(BOOL (^)(void))isCurrent {
+                       client:(id<MSIMETextClient>)client isCurrent:(BOOL (^)(void))isCurrent
+                  afterKey:(BOOL)afterKey {
     NSDictionary *config = _appearance.crossCommitSpacing;
     if (!text.length || text.length > 4096 || ![config[@"enabled"] isEqual:@YES] ||
         _appearance.runtimeFullWidthInput || ![context isKindOfClass:NSDictionary.class]) return;
@@ -7925,6 +7926,21 @@ static BOOL MSIMEClaimPreferenceRecovery(NSString *directory) {
         return isCurrent() && ![self secureEventInputActive] && !self->_appearance.runtimeFullWidthInput &&
             [config isEqual:self->_appearance.crossCommitSpacing];
     };
+    if (!canFormat()) return;
+    // Chromium 系客户端（Chrome、ChatGPT 桌面版等）把按键处理中不带范围的 insertText: 攒到按键结束才发，
+    // 带范围的替换却立即发出，同步替换会先于原文落地，"PR" 变成 " PRPR"。推到按键返回之后，期间有新键或新派发则由
+    // canFormat 放弃。随后还要按范围定位光标的上屏（commit_cursor_suffix）仍同步改写，定位依赖改写后的文档。
+    if (!afterKey) {
+        [self formatLandedCrossCommitText:text context:context client:client config:config canFormat:canFormat];
+        return;
+    }
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [self formatLandedCrossCommitText:text context:context client:client config:config canFormat:canFormat];
+    });
+}
+
+- (void)formatLandedCrossCommitText:(NSString *)text context:(NSDictionary *)context client:(id<MSIMETextClient>)client
+                             config:(NSDictionary *)config canFormat:(BOOL (^)(void))canFormat {
     if (!canFormat()) return;
     @try {
         NSString *application = [client respondsToSelector:@selector(bundleIdentifier)] ? [(id)client bundleIdentifier] : nil;
@@ -7961,7 +7977,7 @@ static BOOL MSIMEClaimPreferenceRecovery(NSString *directory) {
     };
     [client insertText:text replacementRange:NSMakeRange(NSNotFound, NSNotFound)];
     if (isCurrent())
-        [self formatCrossCommitText:text context:[self directEnglishSpacingContext] client:client isCurrent:isCurrent];
+        [self formatCrossCommitText:text context:[self directEnglishSpacingContext] client:client isCurrent:isCurrent afterKey:YES];
     // 格式化替换不重复计数，统计只记本次原始上屏。
     MSIMERecordTypingStatistics(_preferencesDirectory ?: [self runtimeOptions][@"preferences_directory"], text,
                                 msime::mac::TypingSource::English);
@@ -9413,7 +9429,8 @@ static BOOL MSIMEClaimPreferenceRecovery(NSString *directory) {
     MSIMEApplyTransitionWithCommitObserver(displayTransition, textClient, preeditStyle, pendingClosing,
         &_clientHasMarkedText, isCurrent, ^(NSString *text) {
             if (sourceOverride == msime::mac::TypingSource::Unknown)
-                [self formatCrossCommitText:text context:transition[@"commit_context"] client:textClient isCurrent:canEditCommittedText];
+                [self formatCrossCommitText:text context:transition[@"commit_context"] client:textClient isCurrent:canEditCommittedText
+                                     afterKey:!self->_applyPositionedCaret];
         }, canEditCommittedText);
     if (isCurrent() && openedClosing) {
         _clientHasMarkedText = YES;
