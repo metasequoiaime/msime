@@ -340,7 +340,7 @@ public class KeyboardOptionsPage extends ReloadingDetailPage {
             quickDeleteScopeLabel(quickDeleteScope), () -> pickQuickDeleteScope(quickDeleteScope, quickDeleteRow[0])).help("上滑退格松手时删除的范围；普通退格和左滑连续删除不受影响");
         gestures.toggle("滑行输入", null,
             settings.bool(AndroidLocalSettings.GLIDE_TYPING),
-            checked -> saveLocalSetting(AndroidLocalSettings.GLIDE_TYPING, checked)).help("在全拼或粤语双拼的 26 键上连续滑过按键，抬手出候选。在键上稍作停留可确认经过的键。");
+            checked -> saveLocalSetting(AndroidLocalSettings.GLIDE_TYPING, checked)).help("在全拼、普通话双拼或粤语双拼的 26 键上连续滑过按键，抬手出候选。在键上稍作停留可确认经过的键。");
         gestures.toggle("空格键滑动移动光标", null, settings.bool(AndroidLocalSettings.SPACE_CURSOR),
             checked -> saveLocalSetting(AndroidLocalSettings.SPACE_CURSOR, checked));
         gestures.toggle("长按空格语音输入", null, settings.bool(AndroidLocalSettings.SPACE_VOICE),

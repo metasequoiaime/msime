@@ -8,6 +8,7 @@ mod helpcode_demotion;
 mod invalid_pinyin;
 mod quick_phrase_positions;
 mod sentence_excluded;
+mod shuangpin_glide;
 mod shuangpin_mixed_initials;
 
 use std::path::{Path, PathBuf};

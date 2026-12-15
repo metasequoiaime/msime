@@ -6,9 +6,9 @@ mod ranking;
 
 use super::input::InputSession;
 use crate::pinyin::glide::{
-    decode_cantonese_glide, decode_glide, rank_by_dictionary, GlideKeyboard, GlideMatcher,
-    GlidePoint,
+    decode_glide, decode_two_key_glide, rank_by_dictionary, GlideKeyboard, GlideMatcher, GlidePoint,
 };
+use crate::shuangpin::utils::is_accepted_syllable_code;
 use crate::types::{CandidateSource, KeyResult, LocalInputMode, SchemeType, WordItem};
 
 /// 几何交给词典排序的候选串数；共线的键（`zhong` 与 `zong`）要求第二、第三名也留下。
@@ -142,10 +142,13 @@ impl InputSession {
 
     pub(super) fn glide(&mut self, keyboard: &GlideKeyboard, points: &[GlidePoint]) -> KeyResult {
         self.exit_date_time_menu();
-        if self.dedicated_english
-            || self.local_mode != LocalInputMode::None
-            || self.scheme() != SchemeType::Quanpin
-        {
+        if self.dedicated_english || self.local_mode != LocalInputMode::None {
+            return KeyResult::unhandled();
+        }
+        if self.scheme() == SchemeType::Shuangpin {
+            return self.shuangpin_glide(keyboard, None, points);
+        }
+        if self.scheme() != SchemeType::Quanpin {
             return KeyResult::unhandled();
         }
         // 一笔滑行写进组字，与键入字母一样先退出整句改字。
@@ -159,22 +162,58 @@ impl InputSession {
         self.insert_glide_letters(&best.letters)
     }
 
-    pub(super) fn cantonese_glide(
+    pub(super) fn glide_with_final_key(
         &mut self,
         keyboard: &GlideKeyboard,
         semicolon: (f32, f32),
         points: &[GlidePoint],
     ) -> KeyResult {
-        if self.dedicated_english
-            || self.local_mode != LocalInputMode::None
-            || self.scheme() != SchemeType::Cantonese
-        {
+        if self.dedicated_english || self.local_mode != LocalInputMode::None {
+            return KeyResult::unhandled();
+        }
+        if self.scheme() == SchemeType::Shuangpin {
+            if !self.shuangpin_profile().uses_semicolon_key() {
+                return KeyResult::unhandled();
+            }
+            self.exit_date_time_menu();
+            return self.shuangpin_glide(keyboard, Some(semicolon), points);
+        }
+        if self.scheme() != SchemeType::Cantonese {
             return KeyResult::unhandled();
         }
         let Some(codes) = self.engine.cantonese_glide_codes() else {
             return KeyResult::unhandled();
         };
-        let hypotheses = decode_cantonese_glide(keyboard, semicolon, points, 1, codes);
+        let hypotheses = decode_two_key_glide(keyboard, Some(semicolon), points, 1, codes);
+        let Some(best) = hypotheses.first() else {
+            return KeyResult::unhandled();
+        };
+        self.leave_conversion();
+        self.insert_glide_letters(&best.letters)
+    }
+
+    fn shuangpin_glide(
+        &mut self,
+        keyboard: &GlideKeyboard,
+        semicolon: Option<(f32, f32)>,
+        points: &[GlidePoint],
+    ) -> KeyResult {
+        let profile = self.shuangpin_profile();
+        let finals = if semicolon.is_some() {
+            &b"abcdefghijklmnopqrstuvwxyz;"[..]
+        } else {
+            &b"abcdefghijklmnopqrstuvwxyz"[..]
+        };
+        let codes = (b'a'..=b'z').flat_map(|initial| {
+            finals.iter().filter_map(move |&final_key| {
+                let code = [initial, final_key];
+                std::str::from_utf8(&code)
+                    .ok()
+                    .filter(|text| is_accepted_syllable_code(text, profile))
+                    .map(|_| code)
+            })
+        });
+        let hypotheses = decode_two_key_glide(keyboard, semicolon, points, 1, codes);
         let Some(best) = hypotheses.first() else {
             return KeyResult::unhandled();
         };

@@ -67,7 +67,7 @@ fn cantonese_glide_distinguishes_slow_motion_from_a_pause() {
         time_ms: Some(points.len() as u32 * 80),
     });
     let codes = [*b"yv", *b"io", *b"yy", *b"vj", *b"oo", *b"ii", *b"vo"];
-    let hypotheses = decode_cantonese_glide(&keyboard, semicolon, &points, 1, codes);
+    let hypotheses = decode_two_key_glide(&keyboard, Some(semicolon), &points, 1, codes);
     assert_eq!(hypotheses[0].letters, "yvio");
 }
 

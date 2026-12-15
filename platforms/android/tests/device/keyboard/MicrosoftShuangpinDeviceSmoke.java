@@ -20,7 +20,7 @@ public final class MicrosoftShuangpinDeviceSmoke extends DeviceSmoke {
     }
 
     @Override protected String successDescription() {
-        if (cantoneseGlide) return "粤语双拼滑行：字母、分号韵母与取消触摸";
+        if (cantoneseGlide) return "粤语双拼和微软双拼滑行：字母、分号韵母与取消触摸";
         if (shuangpinTouch) return "26 键双拼按下点：边角与键距命中、纠错整句随落点保留、微软 ; 键与几何导出";
         return "Microsoft double-pinyin ing key visibility and Engine routing";
     }

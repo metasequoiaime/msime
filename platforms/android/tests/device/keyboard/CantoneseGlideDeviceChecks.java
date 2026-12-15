@@ -12,9 +12,11 @@ import java.util.function.Predicate;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-/** 在带粤语词库的原生 APK 上，通过真实触摸回放粤语双拼滑行。 */
+/** 在带粤语词库的原生 APK 上，通过真实触摸回放粤语双拼和微软双拼滑行。 */
 final class CantoneseGlideDeviceChecks {
     private static final String EDITOR = "msime-test-plain";
+    private static final String CANTONESE_FINAL = "分号，粤语双拼 ing 和 ik";
+    private static final String MICROSOFT_FINAL = "分号，微软双拼 ing";
     private final DeviceSmoke test;
 
     private CantoneseGlideDeviceChecks(DeviceSmoke test) {
@@ -60,25 +62,39 @@ final class CantoneseGlideDeviceChecks {
             test.shellDiscard("am start -W -f 0x10008000 -n app.msime.android.test/app.msime.android.test.EditorActivity");
             test.tap(test.field(EDITOR));
             test.await(test.field(EDITOR).and(AccessibilityNodeInfo::isFocused));
-            test.await(test.described("分号，粤语双拼 ing 和 ik").and(AccessibilityNodeInfo::isVisibleToUser));
+            test.await(test.described(CANTONESE_FINAL).and(AccessibilityNodeInfo::isVisibleToUser));
 
             test.stage = "取消滑行后输入框保持空白";
-            swipe("cp", MotionEvent.ACTION_CANCEL);
+            swipe("cp", MotionEvent.ACTION_CANCEL, CANTONESE_FINAL);
             awaitText("");
             test.stage = "滑入 cp";
-            swipe("cp", MotionEvent.ACTION_UP);
+            swipe("cp", MotionEvent.ACTION_UP, CANTONESE_FINAL);
             awaitText("cp");
             clear(2);
             test.stage = "滑到分号键写入粤语韵母";
-            swipe("m;", MotionEvent.ACTION_UP);
+            swipe("m;", MotionEvent.ACTION_UP, CANTONESE_FINAL);
             awaitText("m;");
             clear(2);
             test.stage = "一笔滑入 yvio 并选择如果";
-            swipe("yvio", MotionEvent.ACTION_UP);
+            swipe("yvio", MotionEvent.ACTION_UP, CANTONESE_FINAL);
             awaitText("yvio");
             test.tap(test.imeTextContains("如果").and(AccessibilityNodeInfo::isClickable)
                 .and(node -> DeviceSmoke.equalsText("如果", node.getText())));
             awaitText("如果");
+
+            test.stage = "微软双拼滑到分号键生成 ming 组字";
+            configured.put("scheme", "shuangpin").put("shuangpin_profile", "microsoft")
+                .put("touch_keyboard_schemes", new JSONObject()
+                    .put("enabled", new JSONArray().put("microsoft")).put("selected", "microsoft"));
+            test.publish(preferences, new JSONObject().put("format_version", 1)
+                .put("revision", revision + 2).put("preferences", configured).toString()
+                .getBytes(StandardCharsets.UTF_8));
+            test.restartIme();
+            test.shellDiscard("am start -W -f 0x10008000 -n app.msime.android.test/app.msime.android.test.EditorActivity");
+            test.tap(test.field(EDITOR));
+            awaitText("");
+            swipe("m;", MotionEvent.ACTION_UP, MICROSOFT_FINAL);
+            awaitText("m;");
         } finally {
             if (originalLocal == null) Files.deleteIfExists(local.toPath());
             else test.publish(local, originalLocal);
@@ -88,9 +104,9 @@ final class CantoneseGlideDeviceChecks {
         }
     }
 
-    private void swipe(String keys, int finishAction) throws Exception {
+    private void swipe(String keys, int finishAction, String semicolonLabel) throws Exception {
         Rect[] route = new Rect[keys.length()];
-        for (int index = 0; index < keys.length(); index++) route[index] = bounds(keys.charAt(index));
+        for (int index = 0; index < keys.length(); index++) route[index] = bounds(keys.charAt(index), semicolonLabel);
         long down = SystemClock.uptimeMillis();
         Rect previous = route[0];
         inject(down, MotionEvent.ACTION_DOWN, previous.exactCenterX(), previous.exactCenterY());
@@ -108,9 +124,9 @@ final class CantoneseGlideDeviceChecks {
         inject(down, finishAction, previous.exactCenterX(), previous.exactCenterY());
     }
 
-    private Rect bounds(char key) throws Exception {
+    private Rect bounds(char key, String semicolonLabel) throws Exception {
         Predicate<AccessibilityNodeInfo> description = key == ';'
-            ? test.described("分号，粤语双拼 ing 和 ik") : test.key(String.valueOf(key));
+            ? test.described(semicolonLabel) : test.key(String.valueOf(key));
         Rect bounds = new Rect();
         test.await(description.and(AccessibilityNodeInfo::isVisibleToUser)).getBoundsInScreen(bounds);
         return bounds;

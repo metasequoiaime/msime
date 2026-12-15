@@ -60,8 +60,8 @@ pub enum Action {
         points: Vec<GlidePoint>,
         bilingual: bool,
     },
-    /// 粤语双拼滑行比字母滑行多一个分号键。
-    CantoneseGlide {
+    /// 有分号韵母键的双拼滑行。
+    GlideWithFinalKey {
         keyboard: Box<GlideKeyboard>,
         semicolon: (f32, f32),
         points: Vec<GlidePoint>,
@@ -4440,11 +4440,13 @@ impl<E: InputEngine> Runtime<E> {
                     self.engine.glide(keyboard, points)
                 }
             }
-            Action::CantoneseGlide {
+            Action::GlideWithFinalKey {
                 ref keyboard,
                 semicolon,
                 ref points,
-            } => self.engine.cantonese_glide(keyboard, semicolon, points),
+            } => self
+                .engine
+                .glide_with_final_key(keyboard, semicolon, points),
             // A scheme that spells with Space lists it among its spelling symbols (Zhuyin's first tone, or opening its list with no syllable pending), and then the Space command is that key rather than a pick of the highlighted row.
             Action::SelectHighlighted
                 if self.cached.spelling_symbols.as_bytes().contains(&b' ') =>

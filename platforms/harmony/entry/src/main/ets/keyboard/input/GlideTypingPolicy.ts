@@ -27,6 +27,8 @@ export interface GlideArming {
   lettersLayer: boolean;
   /** `View.scheme` as the Engine last reported it. */
   engineScheme: number;
+  /** 触屏方案是否选中普通话双拼。 */
+  shuangpin: boolean;
   /** 触屏方案是否选中粤语双拼。普通粤拼与它共用会话编号。 */
   cantoneseShuangpin: boolean;
   /** Dedicated English. */
@@ -49,8 +51,9 @@ interface GlideRequest {
 const LETTERS: string = "abcdefghijklmnopqrstuvwxyz";
 
 export class GlideTypingPolicy {
-  /** 引擎的全拼和粤拼方案编号，与 `View.scheme` 一致。 */
+  /** 引擎的全拼、双拼和粤拼方案编号，与 `View.scheme` 一致。 */
   static readonly QUANPIN_SCHEME: number = 0;
+  static readonly SHUANGPIN_SCHEME: number = 1;
   static readonly CANTONESE_SCHEME: number = 5;
   /** How far, in key widths, the finger must have travelled sideways from touch-down before a touch on another letter counts as a glide. Horizontal only, so a vertical swipe on one key keeps meaning whatever it means there. */
   static readonly START_DISTANCE_KEYS: number = 0.4;
@@ -62,9 +65,12 @@ export class GlideTypingPolicy {
   static readonly BUFFER_POINTS: number = 4096;
 
   static armed(arming: GlideArming): boolean {
+    const mandarinScheme: number = arming.shuangpin
+      ? GlideTypingPolicy.SHUANGPIN_SCHEME
+      : GlideTypingPolicy.QUANPIN_SCHEME;
     const expectedScheme: number = arming.cantoneseShuangpin
       ? GlideTypingPolicy.CANTONESE_SCHEME
-      : GlideTypingPolicy.QUANPIN_SCHEME;
+      : mandarinScheme;
     return (
       arming.enabled &&
       arming.lettersLayer &&
@@ -90,7 +96,7 @@ export class GlideTypingPolicy {
   }
 
   /**
-   * 命中区域包含按键周围的半个间距，重叠时取中心较近的键。粤语双拼的分号跟在 26 个字母之后，没有命中则返回 -1。
+   * 命中区域包含按键周围的半个间距，重叠时取中心较近的键。双拼的分号韵母键跟在 26 个字母之后，没有命中则返回 -1。
    */
   static keyAt(
     keys: (GlideKeyRect | null)[],
@@ -179,7 +185,7 @@ export class GlideTypingPolicy {
   }
 
   /**
-   * 为抬手后的轨迹构造 `msime_client_glide` 请求。坐标以字母键区左上角为原点，保留到 0.1 vp，时间按非递减的整数毫秒发送。粤语双拼的分号中心使用同一个原点。
+   * 为抬手后的轨迹构造 `msime_client_glide` 请求。坐标以字母键区左上角为原点，保留到 0.1 vp，时间按非递减的整数毫秒发送。分号韵母键的中心使用同一个原点。
    */
   static request(
     keys: (GlideKeyRect | null)[],

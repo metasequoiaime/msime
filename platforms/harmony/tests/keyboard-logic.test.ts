@@ -9460,11 +9460,12 @@ function glideCentre(keys: (GlideKeyRect | null)[], letter: string): GlidePoint 
   return { x: key.left + key.width / 2, y: key.top + key.height / 2, t: 0 };
 }
 
-group("26 键滑行限于全拼与粤语双拼", () => {
+group("26 键滑行在全拼和两种双拼中使用所选方案", () => {
   const armed: GlideArming = {
     enabled: true,
     lettersLayer: true,
     engineScheme: GlideTypingPolicy.QUANPIN_SCHEME,
+    shuangpin: false,
     cantoneseShuangpin: false,
     english: false,
     localMode: "none",
@@ -9476,7 +9477,10 @@ group("26 键滑行限于全拼与粤语双拼", () => {
     !GlideTypingPolicy.armed({ ...armed, lettersLayer: false }),
     "not over nine-key, handwriting, stroke, Korean or Zhuyin keys, the symbol layer or a surface",
   );
-  check(!GlideTypingPolicy.armed({ ...armed, engineScheme: 1 }), "普通话双拼尚未接入");
+  const mandarin: GlideArming = { ...armed, engineScheme: 1, shuangpin: true };
+  check(GlideTypingPolicy.armed(mandarin), "普通话双拼使用原滑行开关");
+  check(!GlideTypingPolicy.armed({ ...mandarin, lettersLayer: false }), "双拼字母网格不接管滑行");
+  check(!GlideTypingPolicy.armed({ ...mandarin, engineScheme: 0 }), "切换到双拼前不按全拼解码");
   const cantonese: GlideArming = { ...armed, engineScheme: 5, cantoneseShuangpin: true };
   check(GlideTypingPolicy.armed(cantonese), "粤语双拼使用原滑行开关");
   check(!GlideTypingPolicy.armed({ ...cantonese, cantoneseShuangpin: false }), "普通粤拼没有滑行");

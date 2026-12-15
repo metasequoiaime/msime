@@ -244,8 +244,8 @@ pub trait InputEngine {
         })
     }
 
-    /// 可选的粤语双拼滑行，包含分号键位。
-    fn cantonese_glide(
+    /// 可选的双拼滑行，包含分号韵母键。
+    fn glide_with_final_key(
         &mut self,
         _keyboard: &GlideKeyboard,
         _semicolon: (f32, f32),
@@ -534,13 +534,13 @@ impl InputEngine for Session {
         Session::glide(self, keyboard, points).map_err(|e| RuntimeError::Engine(e.to_string()))
     }
 
-    fn cantonese_glide(
+    fn glide_with_final_key(
         &mut self,
         keyboard: &GlideKeyboard,
         semicolon: (f32, f32),
         points: &[GlidePoint],
     ) -> Result<EngineResult, RuntimeError> {
-        Session::cantonese_glide(self, keyboard, semicolon, points)
+        Session::glide_with_final_key(self, keyboard, semicolon, points)
             .map_err(|e| RuntimeError::Engine(e.to_string()))
     }
 

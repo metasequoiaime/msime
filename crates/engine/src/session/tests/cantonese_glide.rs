@@ -49,7 +49,7 @@ fn cantonese_shuangpin_glide_uses_the_same_candidates_as_discrete_keys() {
 
         let mut glided = session(true);
         let points = stroke(&keyboard, semicolon, keys);
-        let result = glided.cantonese_glide(&keyboard, semicolon, &points);
+        let result = glided.glide_with_final_key(&keyboard, semicolon, &points);
         assert!(result.handled, "{keys}");
         assert_eq!(result.commit, None);
         assert_eq!(
@@ -65,7 +65,11 @@ fn cantonese_shuangpin_glide_uses_the_same_candidates_as_discrete_keys() {
         assert_eq!(glided.select(0).commit.as_deref(), Some(answer));
 
         let mut plain = session(false);
-        assert!(!plain.cantonese_glide(&keyboard, semicolon, &points).handled);
+        assert!(
+            !plain
+                .glide_with_final_key(&keyboard, semicolon, &points)
+                .handled
+        );
         assert!(plain.snapshot().preedit.is_empty());
     }
 
@@ -75,7 +79,7 @@ fn cantonese_shuangpin_glide_uses_the_same_candidates_as_discrete_keys() {
     for keys in ["cp", "yvio"] {
         assert!(
             glided
-                .cantonese_glide(&keyboard, semicolon, &stroke(&keyboard, semicolon, keys))
+                .glide_with_final_key(&keyboard, semicolon, &stroke(&keyboard, semicolon, keys))
                 .handled
         );
     }

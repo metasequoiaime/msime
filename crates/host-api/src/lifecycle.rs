@@ -112,7 +112,7 @@ impl InputClass {
             Action::Character { .. }
             | Action::GridKey(_)
             | Action::Glide { .. }
-            | Action::CantoneseGlide { .. } => Self::Character,
+            | Action::GlideWithFinalKey { .. } => Self::Character,
             Action::Punctuation(_) | Action::PunctuationAscii(_) => Self::Punctuation,
             Action::Select(_)
             | Action::SelectAnyCandidate(_)

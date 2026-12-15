@@ -6,7 +6,8 @@ public final class GlideTypingPolicySmoke {
         check(GlideTypingPolicy.armed(true, true, 0, false, "none", 26), "quanpin on the 26-key letters glides");
         check(!GlideTypingPolicy.armed(false, true, 0, false, "none", 26), "the setting is off by default and then nothing glides");
         check(!GlideTypingPolicy.armed(true, false, 0, false, "none", 26), "nine-key, handwriting and symbol layers do not glide");
-        check(!GlideTypingPolicy.armed(true, true, 1, false, "none", 26), "shuangpin letters are not quanpin");
+        check(GlideTypingPolicy.armed(true, true, 1, false, "none", 26), "ordinary Shuangpin on the 26-key letters glides");
+        check(!GlideTypingPolicy.armed(true, false, 1, false, "none", 26), "the Shuangpin letter grid does not glide");
         check(!GlideTypingPolicy.armed(true, true, 0, true, "none", 26), "dedicated English does not glide");
         check(!GlideTypingPolicy.armed(true, true, 0, false, "emoji", 26), "a local mode does not glide");
         check(!GlideTypingPolicy.armed(true, true, 0, false, "none", 25), "a missing letter key does not glide");

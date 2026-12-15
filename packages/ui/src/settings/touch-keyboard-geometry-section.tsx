@@ -398,10 +398,10 @@ export function TouchKeyboardGeometrySection({
               title={text("滑行输入", "Glide typing")}
               description={
                 phone
-                  ? text("适用于全拼和粤语双拼 26 键", "Available for 26-key Pinyin and Cantonese Shuangpin.")
+                  ? text("适用于全拼、普通话双拼和粤语双拼 26 键", "Available for 26-key Pinyin, Mandarin Shuangpin and Cantonese Shuangpin.")
                   : text(
-                      "在全拼或粤语双拼的 26 键字母面连续滑动输入，停留可确认经过的键。",
-                      "Glide across letter keys on the 26-key Pinyin or Cantonese Shuangpin layout. Pause to include a key along the path.",
+                      "在全拼、普通话双拼或粤语双拼的 26 键字母面连续滑动输入，停留可确认经过的键。",
+                      "Glide across the 26-key Pinyin, Mandarin Shuangpin or Cantonese Shuangpin layout. Pause to include a key along the path.",
                     )
               }
               disabled={tabletFullKeysBusy}

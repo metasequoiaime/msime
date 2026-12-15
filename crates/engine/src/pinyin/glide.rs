@@ -50,8 +50,8 @@ pub const MAX_GLIDE_LETTERS: usize = 30;
 /// 手指在离停下处 [`DWELL_RADIUS`] 以内停这么久算一次停留。
 const DWELL_MS: u32 = 120;
 const DWELL_RADIUS: f32 = 0.35;
-/// 粤语双拼每个音节只对应两个键。缓慢经过的键一旦被识别成停留，往往会额外补成一整个音节。
-const CANTONESE_DWELL_RADIUS: f32 = 0.1;
+/// 双拼每个音节只对应两个键。缓慢经过的键一旦被识别成停留，往往会额外补成一整个音节。
+const TWO_KEY_DWELL_RADIUS: f32 = 0.1;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct GlidePoint {
@@ -119,29 +119,37 @@ pub fn decode_glide(
     )
 }
 
-pub(crate) fn decode_cantonese_glide(
+pub(crate) fn decode_two_key_glide(
     keyboard: &GlideKeyboard,
-    semicolon: (f32, f32),
+    semicolon: Option<(f32, f32)>,
     points: &[GlidePoint],
     limit: usize,
     codes: impl IntoIterator<Item = [u8; 2]>,
 ) -> Vec<GlideHypothesis> {
-    if !semicolon.0.is_finite() || !semicolon.1.is_finite() {
+    let letters = keyboard.normalized_centers();
+    let trie = SyllableTrie::new(codes);
+    let Some((x, y)) = semicolon else {
+        return decode_with_keys(
+            keyboard,
+            letters,
+            points,
+            limit,
+            &trie,
+            TWO_KEY_DWELL_RADIUS,
+        );
+    };
+    if !x.is_finite() || !y.is_finite() {
         return Vec::new();
     }
-    let letters = keyboard.normalized_centers();
-    let semicolon = (
-        semicolon.0 / keyboard.key_width,
-        semicolon.1 / keyboard.key_height,
-    );
+    let semicolon = (x / keyboard.key_width, y / keyboard.key_height);
     let centers = std::array::from_fn(|slot| letters.get(slot).copied().unwrap_or(semicolon));
     decode_with_keys::<27>(
         keyboard,
         centers,
         points,
         limit,
-        &SyllableTrie::new(codes),
-        CANTONESE_DWELL_RADIUS,
+        &trie,
+        TWO_KEY_DWELL_RADIUS,
     )
 }
 

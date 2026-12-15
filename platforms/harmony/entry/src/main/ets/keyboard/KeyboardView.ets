@@ -908,6 +908,7 @@ struct KeyboardView {
   private glideFinger: number = -1;
   private glideDownKey: number = -1;
   private glideDownScheme: number = -1;
+  private glideDownProfile: string = '';
   private glideDownX: number = 0;
   /** When the watched finger went down, by Date.now(); every sample's time is measured from it. */
   private glideDownMillis: number = 0;
@@ -936,7 +937,7 @@ struct KeyboardView {
   private helpcodeSwipes: HelpcodeSwipeGesture = new HelpcodeSwipeGesture();
   /** 26 键字母键和 `;` 的按下点，等这一键的点击取走（#10018，`TouchPointPolicy`）。 */
   private pendingTouches: PendingTouches = new PendingTouches();
-  /** 字母行分号键的位置（窗口坐标），供按下点和粤语双拼滑行使用。 */
+  /** 字母行分号键的位置（窗口坐标），供按下点和双拼滑行使用。 */
   private semicolonKey: GlideKeyRect | null = null;
   /** 每个被跟踪手指的长按计时器。 */
   private hintHoldTimers: Map<number, number> = new Map<number, number>();
@@ -1716,6 +1717,7 @@ struct KeyboardView {
       enabled: this.feedback.glideTyping,
       lettersLayer: this.qwertyLettersShowing(),
       engineScheme: this.engineScheme,
+      shuangpin: this.scheme.engineScheme === 'shuangpin',
       cantoneseShuangpin: this.scheme.preferenceId === KeyboardScheme.CANTONESE_SHUANGPIN.preferenceId,
       english: this.english,
       localMode: this.localMode,
@@ -1748,7 +1750,7 @@ struct KeyboardView {
       width: Number(area.width),
       height: Number(area.height)
     };
-    // 分号不占 26 个字母槽，粤语双拼滑行时作为额外的韵母键。
+    // 分号不占 26 个字母槽，有分号的双拼键面把它作为额外的韵母键。
     if (index < 0) {
       this.semicolonKey = rect;
       return;
@@ -1756,14 +1758,19 @@ struct KeyboardView {
     this.glideKeys[index] = rect;
   }
 
-  /** 命中窗口坐标下的键，粤语双拼把分号作为额外的滑入目标。 */
+  /** 命中窗口坐标下的键，键面有分号韵母键时也可以滑入该键。 */
   private glideKeyAt(x: number, y: number): number {
     return GlideTypingPolicy.keyAt(this.glideKeys, x, y, this.keySpacing() / 2, this.rowSpacing() / 2,
       this.glideSemicolon());
   }
 
   private glideSemicolon(): GlideKeyRect | null {
-    return this.scheme.preferenceId === KeyboardScheme.CANTONESE_SHUANGPIN.preferenceId ? this.semicolonKey : null;
+    return this.hasSemicolonFinal() ? this.semicolonKey : null;
+  }
+
+  private hasSemicolonFinal(): boolean {
+    return KeyboardScheme.showsSemicolonFinal(this.scheme,
+      this.shuangpinProfile === 'custom' && KeyboardSession.shared.shuangpinCustomKeyHints().has(';'));
   }
 
   /** The touch that changed in this event with the given finger id, or null when this event is about another finger. */
@@ -2073,7 +2080,7 @@ struct KeyboardView {
     if (event.touches.length > 1 || !this.glideArmed()) {
       return;
     }
-    if (this.engineScheme === GlideTypingPolicy.CANTONESE_SCHEME && this.glideSemicolon() === null) {
+    if (this.hasSemicolonFinal() && this.semicolonKey === null) {
       return;
     }
     const key: number = this.glideKeyAt(touch.windowX, touch.windowY);
@@ -2083,6 +2090,7 @@ struct KeyboardView {
     this.glideFinger = touch.id;
     this.glideDownKey = key;
     this.glideDownScheme = this.engineScheme;
+    this.glideDownProfile = this.shuangpinProfile;
     this.glideDownX = touch.windowX;
     this.glideDownMillis = Date.now();
     this.addGlidePoint(touch.windowX, touch.windowY, 0);
@@ -2144,7 +2152,8 @@ struct KeyboardView {
     }
     this.addGlidePoint(touch.windowX, touch.windowY, Date.now() - this.glideDownMillis);
     // 换方案或离开字母面后，旧轨迹不能落到新的会话状态里。
-    const request: string | null = this.glideDownScheme === this.engineScheme && this.glideArmed()
+    const request: string | null = this.glideDownScheme === this.engineScheme
+      && this.glideDownProfile === this.shuangpinProfile && this.glideArmed()
       ? GlideTypingPolicy.request(this.glideKeys, this.glidePoints, this.glideSemicolon())
       : null;
     this.glideReset();
@@ -2169,6 +2178,7 @@ struct KeyboardView {
     this.glideFinger = -1;
     this.glideDownKey = -1;
     this.glideDownScheme = -1;
+    this.glideDownProfile = '';
     this.glidePoints = [];
     this.glideActive = false;
   }
@@ -4053,8 +4063,7 @@ struct KeyboardView {
     if (!this.touchDesign()) {
       return true;
     }
-    return !this.english && this.localMode === 'none' && KeyboardScheme.showsSemicolonFinal(this.scheme,
-      this.shuangpinProfile === 'custom' && KeyboardSession.shared.shuangpinCustomKeyHints().has(';'));
+    return !this.english && this.localMode === 'none' && this.hasSemicolonFinal();
   }
 
   /** 第二行字母是否两端各缩进半个键：即触屏键盘的九字母行。 */

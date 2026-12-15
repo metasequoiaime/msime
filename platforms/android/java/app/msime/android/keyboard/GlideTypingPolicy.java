@@ -15,7 +15,7 @@ public final class GlideTypingPolicy {
     private GlideTypingPolicy() { }
 
     /**
-     * 这一次按下能不能开始全拼滑行。
+     * 这一次按下能不能开始滑行。
      *
      * @param standardLetters 字母层的 26 键（不是韩文、注音键面，也不是九键、手写、笔画或符号层）
      * @param letterKeys 当前画出来的字母键个数
@@ -28,7 +28,8 @@ public final class GlideTypingPolicy {
     /** 粤语双拼的宿主先确认选中了该方案，并量到分号键。 */
     public static boolean armed(boolean enabled, boolean standardLetters, int scheme,
             boolean dedicatedEnglish, String localMode, int letterKeys, boolean cantoneseShuangpin) {
-        boolean supportedScheme = scheme == 0 || (scheme == InputSchemeTraits.CANTONESE && cantoneseShuangpin);
+        boolean supportedScheme = scheme == InputSchemeTraits.QUANPIN || scheme == InputSchemeTraits.SHUANGPIN
+            || (scheme == InputSchemeTraits.CANTONESE && cantoneseShuangpin);
         return enabled && standardLetters && supportedScheme && !dedicatedEnglish
             && "none".equals(localMode) && letterKeys == LETTERS;
     }

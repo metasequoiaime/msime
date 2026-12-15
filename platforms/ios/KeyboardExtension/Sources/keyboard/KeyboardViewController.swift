@@ -2076,6 +2076,11 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     glideTrail.autoresizingMask = [.flexibleWidth, .flexibleHeight]
     root.addSubview(glideTrail)
     glideGesture.isArmed = { [weak self] in self?.glideTypingArmed ?? false }
+    glideGesture.schemeIdentifier = { [weak self] in
+      guard let self else { return "" }
+      let profile = usesShuangpin ? ShuangpinCustomLayout.profile(in: session.sharedPreferences) : ""
+      return "\(inputScheme.rawValue):\(profile)"
+    }
     glideGesture.letterIndex = { [weak self, weak root] view in
       guard let self, let root else { return nil }
       var node: UIView? = view
@@ -2087,7 +2092,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     }
     glideGesture.keyFrames = { [weak self] in
       guard let self, let layout = currentKeyLayout else { return [] }
-      guard inputScheme == .cantoneseShuangpin else { return layout.letters }
+      guard showsSemicolonKey else { return layout.letters }
       guard let semicolon = layout.semicolon else { return [] }
       return layout.letters + [semicolon]
     }
@@ -2110,10 +2115,10 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     root.addGestureRecognizer(glideGesture)
   }
 
-  /// 此刻按下的字母键能否开始滑行：开关打开；显示的是全拼或粤语双拼 26 键的字母层，不是符号层、九键、手写、笔画、注音或韩文键帽；中文模式而不是英文；没有本地输入模式；Shift 也没有把下一个字母变成辅助码。
+  /// 全拼、普通话双拼和粤语双拼的 26 键字母层支持滑行。英文、本地模式、符号层、回复面板和输入辅助码时交给各自的按键手势。
   private var glideTypingArmed: Bool {
-    let usesCantonese = inputScheme == .cantoneseShuangpin && microsoftFinalKey?.isHidden == false
-    return glideTypingEnabled && isChineseMode && (inputScheme == .quanpin || usesCantonese)
+    let supported = inputScheme == .quanpin || usesShuangpin || inputScheme == .cantoneseShuangpin
+    return glideTypingEnabled && isChineseMode && supported && (!showsSemicolonKey || microsoftFinalKey?.isHidden == false)
       && !usesLetterGrid && !isInLocalMode && !showsSymbols && !replyKeyboardShown && !entersHelpcode
       && glideLetterKeys.count == GlideTyping.letters.count && letterRowViews.allSatisfy { !$0.isHidden }
   }
@@ -2214,11 +2219,12 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
 
   /// 抬手：把这一笔交给 Engine，回应像轻点字母键那样渲染。Engine 不处理（方案或模式不对、解不出音节）时丢掉这一笔，一个键也不输入。
   private func typeGlide(_ samples: [GlideTyping.Sample], frames: [CGRect]) {
+    let scheme = inputScheme
     synchronizeInputSchemePreference()
-    let usesCantonese = inputScheme == .cantoneseShuangpin
-    guard glideTypingArmed, frames.count == (usesCantonese ? GlideTyping.cantoneseKeyCount : GlideTyping.letters.count),
+    guard inputScheme == scheme, glideTypingArmed,
+          frames.count == (showsSemicolonKey ? GlideTyping.keyCountWithSemicolon : GlideTyping.letters.count),
           let request = GlideTyping.request(frames: frames, samples: samples,
-                                           bilingual: !usesCantonese && bilingualGlideEnabled) else { return }
+                                           bilingual: scheme == .quanpin && bilingualGlideEnabled) else { return }
     let snapshot = session.glide(request)
     guard snapshot.isHandled else { return }
     render(snapshot)

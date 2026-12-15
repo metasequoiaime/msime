@@ -759,15 +759,15 @@ impl Session {
         Ok(result_for(self.inner.glide(keyboard, points)))
     }
 
-    /// 见 [`crate::Session::cantonese_glide`]。
-    pub fn cantonese_glide(
+    /// 见 [`crate::Session::glide_with_final_key`]。
+    pub fn glide_with_final_key(
         &mut self,
         keyboard: &GlideKeyboard,
         semicolon: (f32, f32),
         points: &[GlidePoint],
     ) -> Result<EngineResult> {
         Ok(result_for(
-            self.inner.cantonese_glide(keyboard, semicolon, points),
+            self.inner.glide_with_final_key(keyboard, semicolon, points),
         ))
     }
 

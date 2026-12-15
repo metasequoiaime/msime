@@ -976,9 +976,9 @@ fn glide_action(bytes: &[u8]) -> Result<Action, String> {
         .collect::<Result<Vec<_>, _>>()?;
     if let Some([x, y]) = request.semicolon {
         if request.bilingual || !x.is_finite() || !y.is_finite() {
-            return Err("invalid Cantonese glide keyboard".into());
+            return Err("invalid glide final key".into());
         }
-        return Ok(Action::CantoneseGlide {
+        return Ok(Action::GlideWithFinalKey {
             keyboard: Box::new(keyboard),
             semicolon: (x, y),
             points,
