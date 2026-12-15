@@ -4722,6 +4722,7 @@ fn custom_theme_round_trips_every_part() {
         keyboard: Some(TouchKeyboardSkinDesign {
             background: 0x123456,
             ios_native_background: Some(true),
+            ios_layout: None,
             photo: Some("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=".into()),
             ..TouchKeyboardSkinDesign::default()
         }),
@@ -4834,6 +4835,7 @@ fn custom_theme_keyboard_matches_apple_fields_and_bounds() {
         photo_shade: Some(0.8),
         photo_position: Some(1.0),
         ios_native_background: None,
+        ios_layout: None,
     };
     let preferences = Preferences {
         global_theme: crate::theme::GlobalTheme::Custom,
@@ -9474,6 +9476,23 @@ fn android_portrait_split_defaults_and_validates_without_changing_legacy_documen
         document["touch_keyboard_split_portrait"] = invalid;
         assert!(serde_json::from_value::<Preferences>(document.clone()).is_err());
     }
+}
+
+#[test]
+fn ios_split_letter_duplicates_default_off_and_validate_as_a_boolean() {
+    let key = "touch_keyboard_split_letter_duplicates";
+    let mut document = serde_json::to_value(Preferences::default()).unwrap();
+    assert!(document.get(key).is_none());
+    let legacy: Preferences = serde_json::from_value(document.clone()).unwrap();
+    assert!(!legacy.touch_keyboard_split_letter_duplicates);
+
+    document[key] = true.into();
+    let enabled: Preferences = serde_json::from_value(document.clone()).unwrap();
+    assert!(enabled.touch_keyboard_split_letter_duplicates);
+    assert_eq!(serde_json::to_value(enabled).unwrap()[key], true);
+
+    document[key] = serde_json::json!("true");
+    assert!(serde_json::from_value::<Preferences>(document).is_err());
 }
 
 #[test]

@@ -366,6 +366,9 @@ char *msime_client_settings_dictionary(const uint8_t *request, size_t length);
  * replace the preceding mark with it and swallow the space. Maximum 4096 bytes. */
 char *msime_client_smart_punctuation_arm(uint64_t handle, const uint8_t *request, size_t length);
 char *msime_client_smart_punctuation_decide(uint64_t handle, const uint8_t *request, size_t length);
+/* 双击空格策略。只有当前插入点仍在宿主刚提交的半角空格之后才调用。
+ * preceding 是空格前的 Unicode 标量。返回 {replacement: "。" | ". " | null}。 */
+char *msime_client_double_space_period(uint64_t elapsed_ms, uint32_t preceding, bool english);
 /* Pure Engine validation/normalization for one Entry object. No paths or
  * session are required and no dictionary state is changed. */
 char *msime_client_dictionary_validate(const uint8_t *request, size_t length);

@@ -58,7 +58,7 @@ public final class StaleCandidateDeviceSmoke extends Instrumentation {
                 session = initial.getLong("session");
                 value(nativeType.getMethod("focus", long.class, boolean.class).invoke(null, session, true));
                 if (nextWord) {
-                    checkPrediction(type, nativeType, service, session);
+                    checkPrediction(type, nativeType, service, session, options.getJSONObject("preferences"));
                     return;
                 }
                 Method character = nativeType.getMethod("character", long.class, int.class, boolean.class);
@@ -220,6 +220,7 @@ public final class StaleCandidateDeviceSmoke extends Instrumentation {
         }
         options.put("dictionaries", directory.getAbsolutePath()).put("user_data", directory.getAbsolutePath());
         options.remove("preferences_directory");
+        options.getJSONObject("preferences").remove("next_word_prediction_space_selects");
         options.getJSONObject("preferences").put("next_word_prediction", true).put("learning", true)
             .put("traditional_chinese_output", false);
     }
@@ -240,7 +241,7 @@ public final class StaleCandidateDeviceSmoke extends Instrumentation {
         return suggestions;
     }
 
-    private void checkPrediction(Class<?> type, Class<?> nativeType, Object service, long session) throws Exception {
+    private void checkPrediction(Class<?> type, Class<?> nativeType, Object service, long session, JSONObject preferences) throws Exception {
         stage = "synthetic next word appears";
         JSONObject suggestions = prediction(nativeType, session);
         field(type, "session").setLong(service, session);
@@ -285,7 +286,7 @@ public final class StaleCandidateDeviceSmoke extends Instrumentation {
         ((Button) button.invoke(candidates, suggestions.getJSONArray("candidates").getJSONObject(0))).performClick();
         stage = "explicit next word calls editor once";
         check(writes[0] == 1, "点选联想没有上屏");
-        checkKeyPicks(type, nativeType, service, session);
+        checkKeyPicks(type, nativeType, service, session, preferences);
         stage = "private mode clears native and Java prediction";
         field(type, "view").set(service, prediction(nativeType, session));
         field(type, "incognitoEnabled").setBoolean(service, true);
@@ -340,7 +341,7 @@ public final class StaleCandidateDeviceSmoke extends Instrumentation {
     }
 
     /** 联想显示时，触屏空格键走产品的 space()，选首条且不再插入空格；数字键走 type()，选本页对应的一条，越过本页的数字照常输入并清掉联想。 */
-    private void checkKeyPicks(Class<?> type, Class<?> nativeType, Object service, long session) throws Exception {
+    private void checkKeyPicks(Class<?> type, Class<?> nativeType, Object service, long session, JSONObject preferences) throws Exception {
         java.util.List<String> commits = new java.util.ArrayList<>();
         InputConnection connection = (InputConnection) Proxy.newProxyInstance(
             InputConnection.class.getClassLoader(), new Class<?>[] {InputConnection.class},
@@ -361,6 +362,21 @@ public final class StaleCandidateDeviceSmoke extends Instrumentation {
         commits.clear();
         space.invoke(service);
         check(commits.size() == 1 && first.equals(commits.get(0)), "空格没有只上屏首条联想：" + commits);
+
+        stage = "关闭空格选词后只输入一个空格并清空联想";
+        JSONObject snapshot = new JSONObject().put("format_version", 1).put("revision", 1)
+            .put("preferences", preferences.put("next_word_prediction_space_selects", false));
+        Method update = nativeType.getMethod("updatePreferences", long.class, String.class);
+        value(update.invoke(null, session, snapshot.toString()));
+        field(type, "view").set(service, prediction(nativeType, session));
+        commits.clear();
+        space.invoke(service);
+        check(commits.size() == 1 && " ".equals(commits.get(0)), "关闭空格选词后未单独输入空格");
+        check(!((JSONObject) field(type, "view").get(service)).optBoolean("prediction", false), "输入空格后留下 Java 联想");
+        JSONObject current = value(nativeType.getMethod("view", long.class).invoke(null, session));
+        check(!current.optBoolean("prediction", false), "输入空格后留下原生联想");
+        preferences.remove("next_word_prediction_space_selects");
+        value(update.invoke(null, session, snapshot.put("revision", 2).toString()));
 
         stage = "digit picks the matching next word";
         suggestions = prediction(nativeType, session);

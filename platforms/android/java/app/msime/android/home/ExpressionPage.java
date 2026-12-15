@@ -158,14 +158,17 @@ public final class ExpressionPage extends ReloadingDetailPage {
             case KEPT_OUTDATED -> keptRerankModelRow(intelligence, true);
             case NONE -> {}
         }
-        intelligence.toggle("上屏后联想", null,
-            values.optBoolean("next_word_prediction", false),
-            checked -> savePreferences(edit -> edit.put("next_word_prediction", checked))).help("选词上屏后推荐后续文字，点选、按数字键或空格上屏，继续输入其他内容时消失；使用现有词库，开启学习时也参考个人词序，隐私输入不显示");
-        // 联想按键的样式只在开启上屏后联想后可选，关着时整行变灰。
+        boolean prediction = values.optBoolean("next_word_prediction", false);
+        intelligence.toggle("上屏后联想", null, prediction,
+            checked -> savePreferences(edit -> edit.put("next_word_prediction", checked))).help("选词上屏后推荐后续文字，点选或按数字键上屏，继续输入其他内容时消失；使用现有词库，开启学习时也参考个人词序，隐私输入不显示");
+        intelligence.toggle("空格选联想词", null,
+            values.optBoolean("next_word_prediction_space_selects", true),
+            checked -> savePreferences(edit -> edit.put("next_word_prediction_space_selects", checked)))
+            .help("关闭后按空格收起联想并输入空格，组字时仍可按空格选词").setEnabled(prediction);
         PredictionButtonsPolicy.Style buttons = PredictionButtonsPolicy.Style.parse(
             values.optString(PredictionButtonsPolicy.PREFERENCE_KEY, ""));
         intelligence.nav("联想栏按键", null, PREDICTION_BUTTON_LABELS[buttons.ordinal()],
-            values.optBoolean("next_word_prediction", false) ? () -> pickStyle("联想栏按键",
+            prediction ? () -> pickStyle("联想栏按键",
                 PREDICTION_BUTTONS_DESCRIPTION, PredictionButtonsPolicy.PREFERENCE_KEY, predictionButtonValues(),
                 PREDICTION_BUTTON_LABELS, buttons.ordinal()) : null).help(PREDICTION_BUTTONS_DESCRIPTION);
         intelligence.toggle("仅联想一次", null,

@@ -35,7 +35,11 @@ impl Transport for HttpTransport {
         }
         let client = builder.build().ok()?;
         let request = client.post(endpoint).bearer_auth(token);
-        let request = if format == crate::voice::provider::ASR_REQUEST_CHAT_AUDIO {
+        let request = if format == crate::voice::provider::ASR_REQUEST_CHAT_AUDIO_WAV {
+            request.json(&crate::voice::provider::chat_audio_wav_request_body(
+                model, &wav,
+            ))
+        } else if format == crate::voice::provider::ASR_REQUEST_CHAT_AUDIO {
             request.json(&crate::voice::provider::chat_audio_request_body(
                 model, &wav,
             ))
@@ -77,10 +81,14 @@ fn silent_wav() -> Vec<u8> {
 
 pub fn test(config: &Value, transport: &impl Transport) -> ProbeResult {
     let get = |key| config.get(key).and_then(Value::as_str).unwrap_or("").trim();
-    use crate::voice::provider::{ASR_REQUEST_CHAT_AUDIO, ASR_REQUEST_MULTIPART};
+    use crate::voice::provider::{
+        ASR_REQUEST_CHAT_AUDIO, ASR_REQUEST_CHAT_AUDIO_WAV, ASR_REQUEST_MULTIPART,
+    };
     // 只测整句上传的服务；流式、本地和系统识别不走这里。
     let format = match crate::voice::provider::asr_request_format(get("provider")) {
-        Some(format @ (ASR_REQUEST_MULTIPART | ASR_REQUEST_CHAT_AUDIO)) => format,
+        Some(
+            format @ (ASR_REQUEST_MULTIPART | ASR_REQUEST_CHAT_AUDIO | ASR_REQUEST_CHAT_AUDIO_WAV),
+        ) => format,
         _ => {
             return ProbeResult {
                 ok: false,
@@ -162,6 +170,7 @@ mod tests {
             "everyapi",
             "mistral",
             "bailian",
+            "gemini",
             "zhipu",
             "minimax",
             "custom",
@@ -201,7 +210,11 @@ mod tests {
         let transport = Format(Default::default());
         assert!(test(&config("bailian"), &transport).ok);
         assert!(test(&config("openai"), &transport).ok);
-        assert_eq!(*transport.0.borrow(), ["chat_audio", "multipart"]);
+        assert!(test(&config("gemini"), &transport).ok);
+        assert_eq!(
+            *transport.0.borrow(),
+            ["chat_audio", "multipart", "chat_audio_wav"]
+        );
     }
     #[test]
     fn asr_probe_rejects_invalid_config_without_upload() {

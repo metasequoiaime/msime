@@ -465,8 +465,15 @@ final class KeyboardFormFactorTests: XCTestCase {
   func testPhoneSplitSwitchDefaultsOffAndResetsWithTheAppPage() throws {
     let defaults = KeyboardLayoutPreference.defaults
     let stored = defaults.object(forKey: KeyboardLayoutPreference.phoneLandscapeSplitKey)
-    defer { defaults.set(stored, forKey: KeyboardLayoutPreference.phoneLandscapeSplitKey) }
+    let storedDuplicates = defaults.object(forKey: KeyboardLayoutPreference.splitLetterDuplicatesKey)
+    defer {
+      defaults.set(stored, forKey: KeyboardLayoutPreference.phoneLandscapeSplitKey)
+      defaults.set(storedDuplicates, forKey: KeyboardLayoutPreference.splitLetterDuplicatesKey)
+    }
     defaults.removeObject(forKey: KeyboardLayoutPreference.phoneLandscapeSplitKey)
+    defaults.removeObject(forKey: KeyboardLayoutPreference.splitLetterDuplicatesKey)
+    XCTAssertFalse(KeyboardLayoutPreference.splitLetterDuplicates)
+    KeyboardLayoutPreference.splitLetterDuplicates = true
     XCTAssertEqual(KeyboardLayoutPreference.phoneLandscapeSplitKey, "keyboard.phone.landscapeSplit")
     XCTAssertNotEqual(KeyboardLayoutPreference.phoneLandscapeSplitKey, KeyboardLayoutPreference.tabletSplitKey)
     XCTAssertFalse(KeyboardLayoutPreference.phoneLandscapeSplit, "off by default")
@@ -474,6 +481,7 @@ final class KeyboardFormFactorTests: XCTestCase {
     XCTAssertEqual(defaults.object(forKey: KeyboardLayoutPreference.phoneLandscapeSplitKey) as? Bool, true)
     KeyboardLayoutPreference.resetToDefaults()
     XCTAssertTrue(KeyboardLayoutPreference.phoneLandscapeSplit, "the keyboard's spacing panel does not show this switch")
+    XCTAssertTrue(KeyboardLayoutPreference.splitLetterDuplicates)
 
     let state = FileManager.default.temporaryDirectory
       .appendingPathComponent("msime-phone-split-\(UUID().uuidString)", isDirectory: true)
@@ -483,8 +491,14 @@ final class KeyboardFormFactorTests: XCTestCase {
                     KeyboardLayoutPreference.heightAdjustmentKey]
     let storedGeometry = geometry.map { defaults.object(forKey: $0) }
     defer { for (key, value) in zip(geometry, storedGeometry) { defaults.set(value, forKey: key) } }
+    XCTAssertTrue(KeyboardLayoutPreference.saveSplitLetterDuplicates(true, stateRoot: state))
+    let document = MetasequoiaInputSessionBridge.loadSharedPreferences(stateRoot: state)
+    XCTAssertEqual(document?[KeyboardLayoutPreference.splitLetterDuplicatesDocumentKey] as? Bool, true)
     XCTAssertTrue(KeyboardLayoutPreference.resetGeometry(stateRoot: state))
     XCTAssertFalse(KeyboardLayoutPreference.phoneLandscapeSplit)
+    XCTAssertFalse(KeyboardLayoutPreference.splitLetterDuplicates)
+    let reset = MetasequoiaInputSessionBridge.loadSharedPreferences(stateRoot: state)
+    XCTAssertNil(reset?[KeyboardLayoutPreference.splitLetterDuplicatesDocumentKey])
   }
 
   /// iPhone 横屏打开开关：三排字母和底行从中间分开，中缝是键区宽度的四分之一，第三排在 v 和 b 之间分（iPad 才有的 ，。 不算）；右半多一个同样宽的空格，键盘高度不变，字母键不窄于 50pt。开关关着时与原来一样是整块键盘。
@@ -779,10 +793,99 @@ final class KeyboardFormFactorTests: XCTestCase {
   }
 
   @MainActor
+  func testSplitDuplicatesUseTheRightEdgeOfTheGapAndFollowOrientation() throws {
+    let keyName = KeyboardLayoutPreference.splitLetterDuplicatesDocumentKey
+    let previous = MetasequoiaInputSessionBridge.loadSharedPreferences()?[keyName] as? Bool ?? false
+    defer { KeyboardLayoutPreference.saveSplitLetterDuplicates(previous) }
+    try withSplitPreferences(scheme: .shuangpin) {
+      KeyboardLayoutPreference.phoneLandscapeSplit = true
+      KeyboardLayoutPreference.tabletSplit = true
+      for idiom in [UIUserInterfaceIdiom.phone, .pad] {
+        XCTAssertTrue(KeyboardLayoutPreference.saveSplitLetterDuplicates(false))
+        let phone = idiom == .phone
+        let sizeClass: UIUserInterfaceSizeClass = phone ? .compact : .regular
+        let controller = splitTestController(idiom: idiom, horizontalSizeClass: sizeClass, width: phone ? 662 : nil)
+        controller.view.frame.size.height = KeyboardViewController.keyboardHeight(
+          phone ? .phone : .tablet, landscape: true, numberRow: !phone)
+        controller.viewWillAppear(false)
+        relayout(controller)
+        let originalG = try letter("g", in: controller)
+        let originalV = try letter("v", in: controller)
+        let g = try key("splitDuplicate.g", in: controller)
+        let v = try key("splitDuplicate.v", in: controller)
+        let beforeWidth = frame(originalG, in: controller).width
+        XCTAssertTrue(g.isHidden)
+        XCTAssertTrue(v.isHidden)
+        XCTAssertTrue(KeyboardLayoutPreference.saveSplitLetterDuplicates(true))
+        relayout(controller)
+
+        for (original, copy, next) in [(originalG, g, "h"), (originalV, v, "b")] {
+          let originalFrame = frame(original, in: controller)
+          let duplicateFrame = frame(copy, in: controller)
+          let nextFrame = try frame(letter(next, in: controller), in: controller)
+          XCTAssertFalse(copy.isHidden)
+          XCTAssertEqual(original.configuration?.title, copy.configuration?.title)
+          XCTAssertEqual(original.accessibilityLabel, copy.accessibilityLabel)
+          XCTAssertEqual(originalFrame.width, duplicateFrame.width, accuracy: 0.5)
+          XCTAssertGreaterThan(duplicateFrame.minX, originalFrame.maxX)
+          XCTAssertEqual(nextFrame.minX - duplicateFrame.maxX, CGFloat(KeyboardLayoutPreference.keySpacing), accuracy: 1)
+          XCTAssertTrue(controller.view.hitTest(CGPoint(x: duplicateFrame.midX, y: duplicateFrame.midY), with: nil) === copy)
+        }
+        XCTAssertEqual(frame(originalG, in: controller).width, beforeWidth, accuracy: 0.5)
+
+        let area = try XCTUnwrap(descendants(controller.view).first { $0 is KeyAreaStackView } as? KeyAreaStackView)
+        let data = try XCTUnwrap(controller.keyGeometryExport)
+        let geometry = try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let duplicates = try XCTUnwrap(geometry["duplicates"] as? [[Any]])
+        XCTAssertEqual(duplicates.compactMap { $0.first as? String }, ["g", "v"])
+        XCTAssertEqual((geometry["keys"] as? [[Double]])?.count, 26)
+        for (entry, copy) in zip(duplicates, [g, v]) {
+          let duplicateFrame = KeyAreaStackView.layoutFrame(of: copy, in: area)
+          let touchKey = try XCTUnwrap(copy as? KeyboardKeyButton)
+          let extent = try XCTUnwrap(entry[1] as? Double)
+          XCTAssertEqual(extent, Double(duplicateFrame.midX), accuracy: 0.1)
+          touchKey.touchDownLocation = CGPoint(x: duplicateFrame.midX, y: duplicateFrame.midY)
+          touchKey.sendActions(for: .primaryActionTriggered)
+        }
+        let preedit = try key("preeditButton", in: controller).accessibilityValue ?? ""
+        XCTAssertEqual(preedit.filter { $0.isASCII && $0.isLetter }, "gv")
+        XCTAssertEqual(controller.touchCharacterCount, 2)
+        XCTAssertEqual(controller.keyGeometryRegistration.id, 1)
+
+        controller.traitOverrides.verticalSizeClass = .regular
+        relayout(controller)
+        XCTAssertTrue(g.isHidden)
+        XCTAssertTrue(v.isHidden)
+        XCTAssertTrue(visibleGaps(in: controller).isEmpty)
+      }
+    }
+  }
+
+  @MainActor
+  func testSplitDuplicatesKeepTheSemicolonAndLeaveTheNumberLayerWhole() throws {
+    let keyName = KeyboardLayoutPreference.splitLetterDuplicatesDocumentKey
+    let previous = MetasequoiaInputSessionBridge.loadSharedPreferences()?[keyName] as? Bool ?? false
+    defer { KeyboardLayoutPreference.saveSplitLetterDuplicates(previous) }
+    try withSplitPreferences(scheme: .microsoft) {
+      KeyboardLayoutPreference.tabletSplit = true
+      XCTAssertTrue(KeyboardLayoutPreference.saveSplitLetterDuplicates(true))
+      let controller = splitTestController()
+      XCTAssertFalse(try key("microsoftFinalKey", in: controller).isHidden)
+      XCTAssertFalse(try key("splitDuplicate.g", in: controller).isHidden)
+      XCTAssertFalse(try key("splitDuplicate.v", in: controller).isHidden)
+      try key("layoutToggleButton", in: controller).sendActions(for: .primaryActionTriggered)
+      relayout(controller)
+      XCTAssertTrue(try key("splitDuplicate.v", in: controller).isHidden)
+      XCTAssertTrue(visibleGaps(in: controller).isEmpty)
+    }
+  }
+
+  @MainActor
   private func withSplitPreferences(scheme: ChineseInputScheme, _ body: () throws -> Void) throws {
     enableAllInputSchemes()
     let defaults = KeyboardLayoutPreference.defaults
     let keys = [KeyboardLayoutPreference.tabletSplitKey, KeyboardLayoutPreference.phoneLandscapeSplitKey,
+                KeyboardLayoutPreference.splitLetterDuplicatesKey,
                 KeyboardLayoutPreference.tabletFullKeysKey,
                 KeyboardLayoutPreference.keySpacingKey, KeyboardLayoutPreference.rowSpacingKey]
     let stored = keys.map { defaults.object(forKey: $0) }

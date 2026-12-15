@@ -25,9 +25,11 @@ pub mod schema;
 pub use reporting_authority::{ReportingAuthority, ReportingAuthorization};
 mod reporting_consent;
 mod settings_webdav;
+mod skin_layout;
 mod traditional_variant_read;
 pub use reporting_consent::UsageReportingConsent;
 pub use settings_webdav::SettingsSyncWebDavPreferences;
+pub use skin_layout::TouchKeyboardSkinLayout;
 
 /// The largest preference document accepted by the shared host boundary. This
 /// covers a validated custom skin photo while preventing a damaged local file
@@ -161,7 +163,7 @@ impl CandidateTranslationScope {
     }
 }
 
-/// Windows 候选窗如何显示引擎纠错候选的星号与原始拼写注释。默认保留现有的完整标注，其他宿主暂时保留该偏好，待各自候选窗接线。
+/// 候选窗如何显示引擎纠错候选的星号与原始拼写注释。默认保留完整标注。
 #[cfg_attr(feature = "preferences-schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Default)]
 #[serde(rename_all = "snake_case")]
@@ -884,6 +886,8 @@ pub struct TouchKeyboardSkinDesign {
     /// iOS 自定义皮肤将背景交给系统键盘底板时保留这项。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ios_native_background: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ios_layout: Option<TouchKeyboardSkinLayout>,
 }
 
 impl Default for TouchKeyboardSkinDesign {
@@ -910,6 +914,7 @@ impl Default for TouchKeyboardSkinDesign {
             photo_shade: None,
             photo_position: None,
             ios_native_background: None,
+            ios_layout: None,
         }
     }
 }
@@ -957,6 +962,10 @@ impl TouchKeyboardSkinDesign {
             || !valid_optional_number(self.pattern_opacity, 0.0, 0.5)
             || !valid_optional_number(self.photo_shade, 0.0, 0.8)
             || !valid_optional_number(self.photo_position, 0.0, 1.0)
+            || self
+                .ios_layout
+                .as_ref()
+                .is_some_and(|layout| !layout.validate())
         {
             return false;
         }
@@ -1005,6 +1014,9 @@ impl TouchKeyboardSkinDesign {
             .photo_position
             .map(|value| normalized_number(value, 0.0, 1.0, 0.5));
         self.ios_native_background = self.ios_native_background.filter(|enabled| *enabled);
+        self.ios_layout = self
+            .ios_layout
+            .and_then(TouchKeyboardSkinLayout::normalized);
         if self.photo.is_some() && !self.validate() {
             self.photo = None;
         }
@@ -1977,6 +1989,10 @@ pub struct Preferences {
     #[cfg_attr(feature = "preferences-schema", schemars(!skip_serializing_if))]
     #[serde(default, skip_serializing_if = "NextWordPredictionButtons::is_default")]
     pub next_word_prediction_buttons: NextWordPredictionButtons,
+    /// Android 上屏后按空格是否选中联想词。旧文档继续选中，只有关闭时写入。
+    #[cfg_attr(feature = "preferences-schema", schemars(!skip_serializing_if))]
+    #[serde(default = "enabled_by_default", skip_serializing_if = "is_true")]
+    pub next_word_prediction_space_selects: bool,
     #[serde(default)]
     pub custom_translation: CustomTranslationPreferences,
     /// 嵌入式模型离线翻译；显式开启后独立使用本地目标语言。
@@ -2115,6 +2131,10 @@ pub struct Preferences {
     /// 大屏竖屏也使用分离键盘；还需宿主的分离主开关开启，默认关闭。Android 与鸿蒙读它，其他宿主原样保留。
     #[serde(default)]
     pub touch_keyboard_split_portrait: bool,
+    /// iOS 横屏分离键盘的右侧重复 G 和 V。默认关闭，只供 iOS 键面的本机设置读取。
+    #[cfg_attr(feature = "preferences-schema", schemars(!skip_serializing_if))]
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub touch_keyboard_split_letter_duplicates: bool,
     /// 鸿蒙大屏（平板、折叠屏内屏）横屏时把 26 键一族和韩文键盘分成左右两半，规则与 Android 的 `SplitKeyboardPolicy` 相同。Android 的主开关在它自己的本机设置 `platform.android.split_keyboard` 里，不读这个字段；iOS 用 App Group 里的开关。默认关且不写进文档，其他宿主原样保留。
     #[cfg_attr(feature = "preferences-schema", schemars(!skip_serializing_if))]
     #[serde(default, skip_serializing_if = "is_false")]
@@ -2258,6 +2278,10 @@ pub struct Preferences {
     #[cfg_attr(feature = "preferences-schema", schemars(!skip_serializing_if))]
     #[serde(default, skip_serializing_if = "is_false")]
     pub touch_nine_key_precise: bool,
+    /// 触屏键盘在句末连续轻点两次空格时输入句号，默认关闭。
+    #[cfg_attr(feature = "preferences-schema", schemars(!skip_serializing_if))]
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub touch_space_double_tap_period: bool,
     /// 仅 Android 使用，其他宿主原样保留。
     #[serde(default)]
     pub android_text_trackpad: TextTrackpadPreferences,
@@ -4171,7 +4195,7 @@ pub struct KeybindingPreferences {
     /// macOS 单按 Shift 从中文切到英文后，本次英文状态里的字母直接输出大写，再次切换或从其它入口改变中英文时恢复普通英文。默认关闭，缺字段的旧文档读成关闭；只有 macOS 宿主读它，界面随 macOS 原生设置迁移接入。
     #[serde(default)]
     pub shift_tap_uppercase_english: bool,
-    /// Windows 候选出现时，单按左 Shift 选第二项，右 Shift 选第三项。关闭时沿用单按切换。
+    /// Windows 和 macOS 候选出现时，单按左 Shift 选第二项，右 Shift 选第三项。关闭时沿用单按切换。
     #[serde(default, skip_serializing_if = "is_false")]
     pub shift_tap_select_candidates: bool,
     /// macOS 按住左 Option 约 400 毫秒（期间没有别的键或修饰键）打开表情与符号面板；右 Option 不受影响，短按和组合键照常交给应用，安全输入期间不生效。默认关闭，缺字段的旧文档读成关闭；只有 macOS 宿主读它，界面随 macOS 原生设置迁移接入。
@@ -5076,6 +5100,7 @@ impl Default for Preferences {
             sentence_association: SentenceAssociationPreferences::default(),
             next_word_prediction_once: false,
             next_word_prediction: false,
+            next_word_prediction_space_selects: true,
             next_word_prediction_buttons: NextWordPredictionButtons::default(),
             custom_translation: CustomTranslationPreferences::default(),
             local_translation: crate::local_translation::LocalTranslationPreferences::default(),
@@ -5126,6 +5151,7 @@ impl Default for Preferences {
             wubi_profile: WubiProfile::default(),
             touch_keyboard_layout: TouchKeyboardLayout::default(),
             touch_keyboard_split_portrait: false,
+            touch_keyboard_split_letter_duplicates: false,
             touch_keyboard_split: false,
             touch_keyboard_split_threshold: TOUCH_KEYBOARD_SPLIT_THRESHOLD_DEFAULT,
             touch_keyboard_split_gap: TOUCH_KEYBOARD_SPLIT_GAP_DEFAULT,
@@ -5159,6 +5185,7 @@ impl Default for Preferences {
             touch_nine_key_swipe_digits: TouchNineKeySwipeDigits::default(),
             touch_nine_key_flick_threshold: TOUCH_NINE_KEY_FLICK_THRESHOLD_DEFAULT,
             touch_nine_key_precise: false,
+            touch_space_double_tap_period: false,
             touch_quick_punctuation_symbols: default_touch_quick_symbols(),
             touch_return_to_letters_symbols: default_return_to_letters_symbols(),
             touch_toolbar: TouchToolbarPreferences::default(),
@@ -5740,7 +5767,7 @@ fn default_shuangpin_helpcode() -> HelpcodePreferences {
 }
 
 /// Persisted recognition provider identifiers. Hosts expose only the providers they implement: `system` is the platform speech adapter, not a cloud profile, and `local` is an installed on-device sherpa-onnx model directory named by `asr_model_path`, which needs a host built with the recognizer behind it.
-pub const ASR_PROVIDERS: [&str; 12] = [
+pub const ASR_PROVIDERS: [&str; 13] = [
     "doubao",
     "siliconflow",
     "openai",
@@ -5748,6 +5775,7 @@ pub const ASR_PROVIDERS: [&str; 12] = [
     "everyapi",
     "mistral",
     "bailian",
+    "gemini",
     "zhipu",
     "minimax",
     "custom",
