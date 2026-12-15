@@ -1,4 +1,8 @@
 #include "core/ClientEngine.h"
+#ifdef MSIME_HAS_QUANPIN_AUTOCORRECT_SETTINGS
+#include "../core/QuanpinSettingsLauncherFixture.h"
+#include <nlohmann/json.hpp>
+#endif
 
 #include <iostream>
 #include <optional>
@@ -225,6 +229,35 @@ int main(int argc, char **argv) {
   if (argc != 2)
     return 2;
   const std::string scenario = argv[1];
+#ifdef MSIME_HAS_QUANPIN_AUTOCORRECT_SETTINGS
+  if (scenario == "quanpin-settings") {
+    try {
+      QuanpinSettingsLauncherFixture launcher;
+      Fixture fixture(false);
+      auto *engine = IBUS_ENGINE_GET_CLASS(fixture.engine);
+      auto configure = [](const std::string &directory) {
+        msime_ibus_configure(nlohmann::json{
+            {"preferences_directory", directory},
+            {"preferences", {{"clipboard_history", false}}}}.dump());
+      };
+      configure("relative");
+      engine->focus_in(fixture.engine);
+      const auto activate = [&] {
+        engine->property_activate(fixture.engine, "DesktopTools/QuanpinAutocorrect", PROP_STATE_UNCHECKED);
+      };
+      activate();
+      run_for(60);
+      require(launcher.read_arguments().empty(), "相对偏好目录不应启动 IBus 设置窗口");
+      configure((launcher.root / "偏好 目录").string());
+      activate();
+      require(launcher.reached_expected_directory(), "IBus 全拼纠错入口未传入宿主偏好目录");
+      return 0;
+    } catch (const std::exception &error) {
+      std::cerr << error.what() << '\n';
+      return 1;
+    }
+  }
+#endif
   const bool toolbar = scenario == "x11-toolbar";
   const bool x11 = scenario == "x11-badge" || scenario == "x11-badge-no-caret" || scenario == "x11-badge-point" || scenario == "focus-preferences-x11" || toolbar;
   if (scenario != "english" && scenario != "blocked" && scenario != "destroyed" &&

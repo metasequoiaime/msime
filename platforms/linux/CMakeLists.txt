@@ -1397,6 +1397,7 @@ file(RELATIVE_PATH MSIME_HOST_LIBRARY_RELATIVE_DIR
 include(cmake/LocalTranslation.cmake)
 include(cmake/QuickPhraseClear.cmake)
 include(cmake/DictionaryCollections.cmake)
+include(cmake/QuanpinAutocorrect.cmake)
 include(cmake/AddWord.cmake)
 set_target_properties(msime-linux-ibus msime-linux-dictionary msime-linux-cloud-dictionary msime-linux-cloud-clipboard msime-linux-cloud-clipboard-sync msime-linux-online msime-linux-translation msime-linux-handwriting
                       msime-linux-voice msime-linux-emoji msime-linux-clipboard msime-linux-clipboard-capture msime-linux-prepare PROPERTIES

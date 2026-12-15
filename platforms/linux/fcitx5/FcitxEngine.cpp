@@ -1,4 +1,5 @@
 #include "../src/settings/DictionaryCollectionsLauncher.h"
+#include "../src/settings/QuanpinAutocorrectLauncher.h"
 #include "../src/settings/LocalTranslationLauncher.h"
 #include "../src/settings/QuickPhraseClearLauncher.h"
 #include "../src/settings/AddWordLauncher.h"
@@ -6187,6 +6188,8 @@ public:
         msime::linux_host::launch_dictionary_collections(state->options_path_);
       else if (std::strcmp(panel_, "local-translation") == 0)
         msime::linux_host::launch_local_translation(state->options_path_);
+      else if (std::strcmp(panel_, msime::linux_host::kQuanpinAutocorrectPanel) == 0)
+        msime::linux_host::launch_quanpin_autocorrect(state->options_path_);
       else launchDesktopPanel(panel_);
     } catch (...) {}
   }
@@ -7750,6 +7753,9 @@ public:
 #ifdef MSIME_HAS_QUICK_PHRASE_CLEAR_SETTINGS
     desktop_tools_menu_.addAction(&quick_phrase_clear_action_);
 #endif
+#ifdef MSIME_HAS_QUANPIN_AUTOCORRECT_SETTINGS
+    desktop_tools_menu_.addAction(&quanpin_autocorrect_action_);
+#endif
     desktop_tools_menu_.addAction(&help_action_);
     desktop_tools_menu_.addAction(&feedback_action_);
     desktop_tools_menu_.addAction(&reload_service_action_);
@@ -7781,6 +7787,9 @@ public:
              {&local_translation_action_, MSIME_EDITION_FCITX5_ADDON "-local-translation"},
 #ifdef MSIME_HAS_DICTIONARY_COLLECTIONS
              {&dictionary_groups_action_, MSIME_EDITION_FCITX5_ADDON "-dictionary-groups"},
+#endif
+#ifdef MSIME_HAS_QUANPIN_AUTOCORRECT_SETTINGS
+             {&quanpin_autocorrect_action_, MSIME_EDITION_FCITX5_ADDON "-quanpin-autocorrect"},
 #endif
              {&settings_action_, MSIME_EDITION_FCITX5_ADDON "-settings"},
              {&about_action_, MSIME_EDITION_FCITX5_ADDON "-about"},
@@ -8661,6 +8670,10 @@ public:
   FcitxDesktopPanelAction dictionary_groups_action_{&factory_, "dictionary-groups", "词库分组…"};
 #endif
   FcitxDesktopPanelAction local_translation_action_{&factory_, "local-translation", "本地模型翻译…"};
+#ifdef MSIME_HAS_QUANPIN_AUTOCORRECT_SETTINGS
+  FcitxDesktopPanelAction quanpin_autocorrect_action_{&factory_, msime::linux_host::kQuanpinAutocorrectPanel,
+                                                   msime::linux_host::kQuanpinAutocorrectLabel};
+#endif
   FcitxDesktopPanelAction settings_action_{&factory_, "settings", msime::linux_host::menu_label::kSettings};
   FcitxToolbarAction toolbar_action_;
   fcitx::Menu toolbar_menu_;
