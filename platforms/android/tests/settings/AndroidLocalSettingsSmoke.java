@@ -149,6 +149,10 @@ public final class AndroidLocalSettingsSmoke {
         check("before".equals(settings.choice(AndroidLocalSettings.QUICK_DELETE_SCOPE)), "quick delete keeps the cursor-before default");
         check(NineKeyCompositionActionPolicy.SEPARATE.equals(
             settings.choice(AndroidLocalSettings.NINE_KEY_COMPOSITION_ACTION)), "nine-key composition action defaults to separate");
+        check(settings.bool(AndroidLocalSettings.NINE_KEY_FLICK_LETTERS)
+            && !settings.synced().containsKey(AndroidLocalSettings.NINE_KEY_FLICK_LETTERS)
+            && !settings.withEdits(Map.of(AndroidLocalSettings.NINE_KEY_FLICK_LETTERS, false))
+                .bool(AndroidLocalSettings.NINE_KEY_FLICK_LETTERS), "九键字母滑动默认开启，本机可以独立关闭");
         check(!AndroidLocalSettings.spec(AndroidLocalSettings.NINE_KEY_COMPOSITION_ACTION).synced,
             "nine-key composition action stays local");
         check(AndroidLocalSettings.spec(AndroidLocalSettings.NINE_KEY_COMPOSITION_ACTION)
@@ -262,8 +266,9 @@ public final class AndroidLocalSettingsSmoke {
         check(!fresh.bool(AndroidLocalSettings.FLOATING_KEYBOARD), "floating keyboard off by default");
         check(!fresh.bool(AndroidLocalSettings.FLOATING_KEYBOARD_AUTO_LANDSCAPE), "automatic landscape floating off by default");
         check(!fresh.bool(AndroidLocalSettings.TOOLBAR_FLOATING), "floating toolbar button hidden by default");
-        // 工具栏的文本编辑按钮（#6351）：默认不显示，只在本机。
+        // 工具栏的文本编辑按钮（#6351）和本地输入按钮（#12275）：默认不显示，只在本机。
         check(!fresh.bool(AndroidLocalSettings.TOOLBAR_TEXT_EDIT), "text edit toolbar button hidden by default");
+        check(!fresh.bool(AndroidLocalSettings.TOOLBAR_LOCAL_INPUT), "本地输入工具栏入口默认关闭");
         check(fresh.integer(AndroidLocalSettings.FLOATING_KEYBOARD_X) == 500
             && fresh.integer(AndroidLocalSettings.FLOATING_KEYBOARD_Y) == 1000, "floating position default");
         // 物理键盘时候选栏跟随光标（#6792）：默认关，只在本机。
@@ -322,7 +327,8 @@ public final class AndroidLocalSettingsSmoke {
                 AndroidLocalSettings.FLOATING_KEYBOARD_AUTO_LANDSCAPE,
                 AndroidLocalSettings.FLOATING_KEYBOARD_X, AndroidLocalSettings.FLOATING_KEYBOARD_Y,
                 AndroidLocalSettings.HARDWARE_CARET_CANDIDATES, AndroidLocalSettings.SPLIT_KEYBOARD_PHONE_LANDSCAPE,
-                AndroidLocalSettings.TOOLBAR_FLOATING, AndroidLocalSettings.TOOLBAR_TEXT_EDIT, AndroidLocalSettings.BOTTOM_BAR,
+                AndroidLocalSettings.TOOLBAR_FLOATING, AndroidLocalSettings.TOOLBAR_TEXT_EDIT,
+                AndroidLocalSettings.TOOLBAR_LOCAL_INPUT, AndroidLocalSettings.BOTTOM_BAR,
                 AndroidLocalSettings.BOTTOM_BAR_PHRASE, AndroidLocalSettings.BOTTOM_PADDING,
                 AndroidLocalSettings.BOTTOM_PADDING_HEIGHT, AndroidLocalSettings.KEYBOARD_WIDTH_PERCENT,
                 AndroidLocalSettings.KEYBOARD_POSITION_X, AndroidLocalSettings.DEVELOPER_DEBUG_OVERLAY,

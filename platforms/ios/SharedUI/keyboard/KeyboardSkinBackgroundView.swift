@@ -10,7 +10,7 @@ final class KeyboardSkinBackgroundView: UIView {
   var skin: KeyboardTheme = .system {
     didSet {
       backgroundColor = skin.background
-      let data = skin.design?.photo
+      let data = skin.drawsNativeBackground ? nil : skin.design?.photo
       if data != photoData {
         photoData = data
         // 换肤时先释放上一张壁纸的解码缓冲，再解码新图。
@@ -43,6 +43,7 @@ final class KeyboardSkinBackgroundView: UIView {
   }
 
   private var hasArtwork: Bool {
+    guard !skin.drawsNativeBackground else { return false }
     let design = skin.design
     return design?.gradientEnd != nil || photoImage != nil || (design?.pattern ?? skin.pattern) != 0
   }

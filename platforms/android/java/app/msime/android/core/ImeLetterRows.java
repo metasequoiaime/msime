@@ -83,6 +83,12 @@ final class ImeLetterRows {
         rebuildKeyRows();
         s.render();
     }
+
+    void returnToLetters() {
+        s.keyboardLayer = KeyboardLayout.Layer.LETTERS;
+        rebuildKeyRows();
+        s.render();
+    }
     /** 标准 26 键第二行的半键缩进；微软双拼第十个键出现时收起。点在缩进里算这一排最外侧的键（A、L），不是死区。 */
     private KeyboardSpacer secondRowLeadingIndent;
     private KeyboardSpacer secondRowTrailingIndent;
@@ -814,6 +820,7 @@ final class ImeLetterRows {
     }
 
     private LanguageCyclePosition builtCyclePosition = LanguageCyclePosition.ORIGINAL;
+    private boolean builtCycleLanguageInSidePad;
 
     LanguageCyclePosition cyclePosition() {
         return LanguageCyclePosition.of(s.localSettings.bool(AndroidLocalSettings.LANGUAGE_KEY_CYCLE),
@@ -825,7 +832,8 @@ final class ImeLetterRows {
 
     boolean languageNumberSwapStale() {
         return builtLanguageNumberSwap != s.localSettings.bool(AndroidLocalSettings.SWAP_LANGUAGE_NUMBER_KEYS)
-            || builtCyclePosition != cyclePosition();
+            || builtCyclePosition != cyclePosition()
+            || builtCycleLanguageInSidePad != s.imeFrame.splitCycleLanguageInSidePad();
     }
 
     /** 最近一次 {@link #rebuildKeyRows} 建在哪个容器上；onCreateInputView 换了新容器后旧的记录不能再拿来判断键行是否可留。 */
@@ -871,6 +879,7 @@ final class ImeLetterRows {
         builtKeyRows = s.keyRows;
         drawnTouchLayout = s.displayedTouchLayout(s.view);
         builtCyclePosition = cyclePosition();
+        builtCycleLanguageInSidePad = s.imeFrame.splitCycleLanguageInSidePad();
         builtLanguageNumberSwap = s.localSettings.bool(AndroidLocalSettings.SWAP_LANGUAGE_NUMBER_KEYS);
         builtLayerPunctuation = null;
         builtLayerToolbarEmoji = null;
@@ -1597,12 +1606,7 @@ final class ImeLetterRows {
                 s.keyId(key, "SoftLayer");
             }
             case LETTERS -> {
-                key = s.keyboardKey(text, layerKey.description(), () -> {
-                    moreSymbols = false;
-                    s.keyboardLayer = KeyboardLayout.Layer.LETTERS;
-                    rebuildKeyRows();
-                    s.render();
-                });
+                key = s.keyboardKey(text, layerKey.description(), this::returnToLetters);
                 s.keyId(key, "SoftLayer");
             }
             case EMOJI -> {
