@@ -83,6 +83,12 @@ final class ImeLetterRows {
         rebuildKeyRows();
         s.render();
     }
+
+    void returnToLetters() {
+        s.keyboardLayer = KeyboardLayout.Layer.LETTERS;
+        rebuildKeyRows();
+        s.render();
+    }
     /** 标准 26 键第二行的半键缩进；微软双拼第十个键出现时收起。点在缩进里算这一排最外侧的键（A、L），不是死区。 */
     private KeyboardSpacer secondRowLeadingIndent;
     private KeyboardSpacer secondRowTrailingIndent;
@@ -1597,12 +1603,7 @@ final class ImeLetterRows {
                 s.keyId(key, "SoftLayer");
             }
             case LETTERS -> {
-                key = s.keyboardKey(text, layerKey.description(), () -> {
-                    moreSymbols = false;
-                    s.keyboardLayer = KeyboardLayout.Layer.LETTERS;
-                    rebuildKeyRows();
-                    s.render();
-                });
+                key = s.keyboardKey(text, layerKey.description(), this::returnToLetters);
                 s.keyId(key, "SoftLayer");
             }
             case EMOJI -> {
