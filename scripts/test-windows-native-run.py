@@ -69,6 +69,7 @@ ARGUMENTS = {
 # 这些探针必须由专用系统验收提供真实产物，不能无参执行冒充单元测试。
 BUILD_DRIVEN = {
     "runtime/windows7_import_load.cpp": "需要同架构产品目录、导入清单和隔离的插件冷装载子进程",
+    "tsf/host_delay_load/driver.cpp": "由 CTest 提供场景、探针 DLL 与两份宿主 DLL 夹具",
 }
 
 # 部分测试依赖伴随翻译单元或共享宿主库，按 CMake 目标逐项补齐已确认可移植的依赖。

@@ -96,12 +96,15 @@ NOT_APPLICABLE = {
     "zhuyin_simplified_output": "仅 HarmonyOS 注音宿主复用简繁按钮转换候选与上屏文字；macOS 没有该注音简体输出入口",
     "next_word_prediction_buttons": "只有触屏键盘在上屏后联想的候选栏右端画关闭键与展开键；macOS 的联想画在普通候选窗里，Esc 关闭、点选上屏，没有这两个键可放，共享设置页桌面输入页的「上屏后联想」不列出这一行（`showButtons={false}`）",
     "game_compatibility": "Windows TSF only: whether the TIP skips ITfUIElementMgr for games that declare UI-less and draw nothing; macOS has no UI-less host contract",
+    "candidate_correction_display": "仅 Windows 候选窗消费纠错标注显示方式；本次按 issue #12068 只接入 Windows，macOS 候选窗保持现有完整标注且没有对应设置入口",
     "candidate_cloud_badge": "仅 Windows 原生候选窗消费云候选来源角标开关；macOS 候选窗在本 issue 范围内继续固定显示云来源徽标，macOS 设置页不提供这一项",
     "inline_preedit_fallback": "仅 Linux Fcitx5 在应用不支持行内预编辑时把编码代画到候选面板；macOS 的 IMK 客户端都接受标记文本，没有这种回退，共享设置页只在 Linux 显示此项",
     "show_candidate_preedit_area": "仅 Windows 候选窗使用的首行区域开关；macOS 候选窗的预编辑区域版式固定，不提供此设置入口，也不读取该字段",
     # 下面几条是嵌套子字段。父结构整体不适用时门禁不下降，所以这里列出的是父结构仍在 macOS 被读、但这一项本身不读的字段。
+    "keybindings.shift_tap_select_candidates": "仅 Windows TSF 用左右 Shift 单击选择第二、第三项，macOS 的单按 Shift 沿用中英文切换",
     "keybindings.switch_language_ctrl_space": "Ctrl+Space 换语言只在 Linux 提供：共享设置页按 `linux` 决定是否写这个字段（`packages/ui/src/settings/input-mode-shortcuts-model.ts` 的 `languageSwitchPatch`），macOS 走 Ctrl+Alt+Space 与 Caps Lock，不读这一项",
     "keybindings.toggle_japanese_ctrl_shift_j": "由 `HostCapabilities::japanese_toggle_shortcut` 门控，macOS 为 false（`crates/client-core/src/host_surface.rs`：macOS 把「日」声明成系统输入模式，用 Ctrl+空格和地球键轮换，不需要这个组合键），设置页不显示这一项",
+    "navigation.tab_moves_candidate": "仅 Windows 原生设置提供 Tab 移动候选开关，macOS 继续走自身的候选翻页、展开和辅助码处理",
     "wubi_candidate_selection.second_key": "由共享运行时经 `WubiCandidateSelectionPreferences::slot` 消费（`crates/input-runtime/src/runtime.rs` 的 `set_wubi_candidate_selection` / `candidate_for_slot`）；宿主不直接拼字段名，所以按名匹配看不见它",
     "wubi_candidate_selection.third_key": "同上：与 `second_key` 一起交给 `slot()` 决定第二、第三候选的取词键",
     "plugins.plugin_order": "仅设置页保存的插件卡片展示顺序；macOS 共享设置页自己读取并写回该字段，输入法宿主不需要用它决定插件加载或运行顺序",
@@ -125,6 +128,7 @@ NOT_APPLICABLE = {
     "custom_theme.keyboard.custom_border_color": "触屏键盘的自定义设计；macOS 的 AppearancePreferences 仅透传 keyboard，屏幕键盘不消费此设计",
     "custom_theme.keyboard.photo_shade": "触屏键盘的自定义设计；macOS 的 AppearancePreferences 仅透传 keyboard，屏幕键盘不消费此设计",
     "custom_theme.keyboard.photo_position": "触屏键盘的自定义设计；macOS 的 AppearancePreferences 仅透传 keyboard，屏幕键盘不消费此设计",
+    "custom_theme.keyboard.ios_native_background": "触屏键盘的自定义设计；macOS 的 AppearancePreferences 仅透传 keyboard，屏幕键盘不消费此设计",
 }
 
 

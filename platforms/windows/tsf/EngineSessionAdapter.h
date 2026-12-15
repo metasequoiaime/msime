@@ -86,6 +86,7 @@ public:
   bool punctuation(uint8_t, std::string *, std::string *);
   bool focus(bool, std::string *, std::string *);
   bool chinese_punctuation(bool, std::string *, std::string *);
+  bool caps_lock(bool, std::string *, std::string *);
   bool character_width(bool, std::string *, std::string *);
   bool english_mode(bool, std::string *, std::string *);
   bool dedicated_english(bool, std::string *, std::string *);
@@ -99,6 +100,7 @@ private:
   bool response(char *, std::string *, std::string *) const;
   mutable KeyTypingSource key_typing_source_;
   uint64_t session_ = 0;
+  bool caps_lock_ = false;
   std::unique_ptr<msime::windows::HostOnlineCandidateSync> online_;
 };
 }

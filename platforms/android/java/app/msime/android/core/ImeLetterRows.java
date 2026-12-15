@@ -83,6 +83,12 @@ final class ImeLetterRows {
         rebuildKeyRows();
         s.render();
     }
+
+    void returnToLetters() {
+        s.keyboardLayer = KeyboardLayout.Layer.LETTERS;
+        rebuildKeyRows();
+        s.render();
+    }
     /** 标准 26 键第二行的半键缩进；微软双拼第十个键出现时收起。点在缩进里算这一排最外侧的键（A、L），不是死区。 */
     private KeyboardSpacer secondRowLeadingIndent;
     private KeyboardSpacer secondRowTrailingIndent;
@@ -512,6 +518,23 @@ final class ImeLetterRows {
         row.addView(second, spaceIndex + 2, LayoutPolicy.weightedMatchParentParams(right));
     }
 
+    /**
+     * 分离式数字九宫格的底行：按 {@link SplitKeyboardPolicy#numberPadActionRowSplit} 缩放左右两段各键份额并在 0 / 空格前插入中缝，使左段、中缝与右段和上方数字九宫格前三行垂直对齐，且 0 始终留在右侧 1–9 下方。
+     */
+    void splitNumberPadActionRow(LinearLayout row, java.util.List<KeyboardActionRow.DesignEntry> entries) {
+        if (entries == null || entries.isEmpty() || row.getChildCount() != entries.size()) {
+            splitRow(row);
+            return;
+        }
+        SplitKeyboardPolicy.NumberPadActionRowSplit plan = SplitKeyboardPolicy.numberPadActionRowSplit(
+            entries, splitWidthDp(), s.splitKeyboardGapPercent(), s.splitKeyboardGapExplicit());
+        float[] weights = plan.keyWeights();
+        for (int index = 0; index < weights.length; index++) {
+            row.getChildAt(index).setLayoutParams(LayoutPolicy.weightedMatchParentParams(weights[index]));
+        }
+        row.addView(splitGap(), plan.cutIndex(), LayoutPolicy.weightedMatchParentParams(plan.gapWeight()));
+    }
+
     /** 26 键第二排两端的半键缩进：和 14/18 键「宽窄」第二排的占位格一样，建完这一排后指定所属的键（{@link KeyboardSpacer#setOwner}），点在里面不丢。 */
     private KeyboardSpacer indent() {
         return new KeyboardSpacer(s);
@@ -796,11 +819,19 @@ final class ImeLetterRows {
         return drawnTouchLayout < 0 ? s.displayedTouchLayout(s.view) : drawnTouchLayout;
     }
 
+    private LanguageCyclePosition builtCyclePosition = LanguageCyclePosition.ORIGINAL;
+
+    LanguageCyclePosition cyclePosition() {
+        return LanguageCyclePosition.of(s.localSettings.bool(AndroidLocalSettings.LANGUAGE_KEY_CYCLE),
+            s.localSettings.bool(AndroidLocalSettings.SWAP_LANGUAGE_NUMBER_KEYS), s.languageKeyLeft);
+    }
+
     private boolean builtLanguageNumberSwap;
     private boolean builtNumberPad;
 
     boolean languageNumberSwapStale() {
-        return builtLanguageNumberSwap != s.localSettings.bool(AndroidLocalSettings.SWAP_LANGUAGE_NUMBER_KEYS);
+        return builtLanguageNumberSwap != s.localSettings.bool(AndroidLocalSettings.SWAP_LANGUAGE_NUMBER_KEYS)
+            || builtCyclePosition != cyclePosition();
     }
 
     /** 最近一次 {@link #rebuildKeyRows} 建在哪个容器上；onCreateInputView 换了新容器后旧的记录不能再拿来判断键行是否可留。 */
@@ -845,6 +876,7 @@ final class ImeLetterRows {
         if (s.imeVoiceEntry != null && s.imeVoiceEntry.coversActionRow()) s.imeVoiceEntry.cancel();
         builtKeyRows = s.keyRows;
         drawnTouchLayout = s.displayedTouchLayout(s.view);
+        builtCyclePosition = cyclePosition();
         builtLanguageNumberSwap = s.localSettings.bool(AndroidLocalSettings.SWAP_LANGUAGE_NUMBER_KEYS);
         builtLayerPunctuation = null;
         builtLayerToolbarEmoji = null;
@@ -1419,6 +1451,7 @@ final class ImeLetterRows {
 
     /** 分词键：拼音组字时送 `'`，在已打的组码末尾定一个音节分界；空闲时和五笔组字中打开符号面板（面板先按高亮行结束组字）。 */
     private void fourteenKeySeparator() {
+        if (ImeGridHelpcodeEntry.tryTap(s)) return;
         if (separatesSyllables()) s.character('\'', false);
         else s.imePanels.showSymbolPanel();
     }
@@ -1446,7 +1479,8 @@ final class ImeLetterRows {
         if (fourteenSeparatorKey == null) return;
         s.imeKeyFaces.show(fourteenSeparatorKey, KeyFaceSpecs.FOURTEEN_SEPARATOR);
         String description = "按键 " + GridHelpcodePolicy.separatorDescription(
-            FourteenKeyLayout.separatorDescription(separatesSyllables()), ImeGridHelpcodeEntry.available(s));
+            FourteenKeyLayout.separatorDescription(separatesSyllables()),
+            ImeGridHelpcodeEntry.available(s), gridLettersEighteen);
         if (!description.equals(String.valueOf(fourteenSeparatorKey.getContentDescription())))
             fourteenSeparatorKey.setContentDescription(description);
     }
@@ -1569,12 +1603,7 @@ final class ImeLetterRows {
                 s.keyId(key, "SoftLayer");
             }
             case LETTERS -> {
-                key = s.keyboardKey(text, layerKey.description(), () -> {
-                    moreSymbols = false;
-                    s.keyboardLayer = KeyboardLayout.Layer.LETTERS;
-                    rebuildKeyRows();
-                    s.render();
-                });
+                key = s.keyboardKey(text, layerKey.description(), this::returnToLetters);
                 s.keyId(key, "SoftLayer");
             }
             case EMOJI -> {

@@ -87,6 +87,29 @@ public final class AndroidLocalSettingsSmoke {
             "press feedback stays on this device");
         check(settings.bool(AndroidLocalSettings.TOOLBAR_PHRASE), "toolbar phrase default");
         check(settings.bool(AndroidLocalSettings.TOOLBAR_SCHEME), "toolbar scheme default");
+        for (String control : new String[] {AndroidLocalSettings.CLIPBOARD_UNDO_ENABLED,
+                AndroidLocalSettings.CLIPBOARD_CATEGORIES_VISIBLE}) {
+            check(settings.bool(control), "clipboard control default");
+            AndroidLocalSettings.Snapshot hiddenControl = new AndroidLocalSettings.Snapshot(
+                AndroidLocalSettings.accepted(Map.of(control, false)));
+            check(!hiddenControl.bool(control) && !hiddenControl.synced().containsKey(control),
+                "clipboard control stays on device");
+        }
+        String symbolKey = AndroidLocalSettings.TOOLBAR_SYMBOL;
+        String mascots = AndroidLocalSettings.SYMBOL_RETURN_MASCOTS;
+        check(settings.bool(symbolKey) && settings.bool(mascots), "existing symbol defaults");
+        AndroidLocalSettings.Snapshot invalidSymbols = new AndroidLocalSettings.Snapshot(
+            AndroidLocalSettings.accepted(Map.of(symbolKey, "false", mascots, 0)));
+        check(invalidSymbols.bool(symbolKey) && invalidSymbols.bool(mascots), "invalid symbol values fall back");
+        for (boolean key : new boolean[] {true, false}) {
+            for (boolean art : new boolean[] {true, false}) {
+                AndroidLocalSettings.Snapshot choices = new AndroidLocalSettings.Snapshot(
+                    AndroidLocalSettings.accepted(Map.of(symbolKey, key, mascots, art)));
+                check(choices.bool(symbolKey) == key && choices.bool(mascots) == art, "independent symbol options");
+                check(!choices.synced().containsKey(symbolKey) && !choices.synced().containsKey(mascots),
+                    "symbol options stay local");
+            }
+        }
         check(!settings.bool(AndroidLocalSettings.TOOLBAR_HIDDEN), "toolbar hidden default");
         check(!settings.has(AndroidLocalSettings.TOOLBAR_SIZE_PERCENT), "toolbar size follows candidates by default");
         check(settings.integer(AndroidLocalSettings.TOOLBAR_SIZE_PERCENT) == 100, "toolbar size fallback");
@@ -126,6 +149,10 @@ public final class AndroidLocalSettingsSmoke {
         check("before".equals(settings.choice(AndroidLocalSettings.QUICK_DELETE_SCOPE)), "quick delete keeps the cursor-before default");
         check(NineKeyCompositionActionPolicy.SEPARATE.equals(
             settings.choice(AndroidLocalSettings.NINE_KEY_COMPOSITION_ACTION)), "nine-key composition action defaults to separate");
+        check(settings.bool(AndroidLocalSettings.NINE_KEY_FLICK_LETTERS)
+            && !settings.synced().containsKey(AndroidLocalSettings.NINE_KEY_FLICK_LETTERS)
+            && !settings.withEdits(Map.of(AndroidLocalSettings.NINE_KEY_FLICK_LETTERS, false))
+                .bool(AndroidLocalSettings.NINE_KEY_FLICK_LETTERS), "九键字母滑动默认开启，本机可以独立关闭");
         check(!AndroidLocalSettings.spec(AndroidLocalSettings.NINE_KEY_COMPOSITION_ACTION).synced,
             "nine-key composition action stays local");
         check(AndroidLocalSettings.spec(AndroidLocalSettings.NINE_KEY_COMPOSITION_ACTION)
@@ -239,14 +266,16 @@ public final class AndroidLocalSettingsSmoke {
         check(!fresh.bool(AndroidLocalSettings.FLOATING_KEYBOARD), "floating keyboard off by default");
         check(!fresh.bool(AndroidLocalSettings.FLOATING_KEYBOARD_AUTO_LANDSCAPE), "automatic landscape floating off by default");
         check(!fresh.bool(AndroidLocalSettings.TOOLBAR_FLOATING), "floating toolbar button hidden by default");
-        // 工具栏的文本编辑按钮（#6351）：默认不显示，只在本机。
+        // 工具栏的文本编辑按钮（#6351）和本地输入按钮（#12275）：默认不显示，只在本机。
         check(!fresh.bool(AndroidLocalSettings.TOOLBAR_TEXT_EDIT), "text edit toolbar button hidden by default");
+        check(!fresh.bool(AndroidLocalSettings.TOOLBAR_LOCAL_INPUT), "本地输入工具栏入口默认关闭");
         check(fresh.integer(AndroidLocalSettings.FLOATING_KEYBOARD_X) == 500
             && fresh.integer(AndroidLocalSettings.FLOATING_KEYBOARD_Y) == 1000, "floating position default");
         // 物理键盘时候选栏跟随光标（#6792）：默认关，只在本机。
         check(!fresh.bool(AndroidLocalSettings.HARDWARE_CARET_CANDIDATES), "caret candidates off by default");
         // 键盘底栏：默认开，只在本机。
         check(fresh.bool(AndroidLocalSettings.BOTTOM_BAR), "bottom bar on by default");
+        check(!fresh.bool(AndroidLocalSettings.BOTTOM_BAR_PHRASE), "底栏默认仍为切换输入法");
         // 底部留白（#6392）：默认关，老用户的键盘高度不变；只在本机。
         check(!fresh.bool(AndroidLocalSettings.BOTTOM_PADDING), "bottom padding off by default");
         check(fresh.integer(AndroidLocalSettings.BOTTOM_PADDING_HEIGHT) == 40,
@@ -298,7 +327,9 @@ public final class AndroidLocalSettingsSmoke {
                 AndroidLocalSettings.FLOATING_KEYBOARD_AUTO_LANDSCAPE,
                 AndroidLocalSettings.FLOATING_KEYBOARD_X, AndroidLocalSettings.FLOATING_KEYBOARD_Y,
                 AndroidLocalSettings.HARDWARE_CARET_CANDIDATES, AndroidLocalSettings.SPLIT_KEYBOARD_PHONE_LANDSCAPE,
-                AndroidLocalSettings.TOOLBAR_FLOATING, AndroidLocalSettings.TOOLBAR_TEXT_EDIT, AndroidLocalSettings.BOTTOM_BAR, AndroidLocalSettings.BOTTOM_PADDING,
+                AndroidLocalSettings.TOOLBAR_FLOATING, AndroidLocalSettings.TOOLBAR_TEXT_EDIT,
+                AndroidLocalSettings.TOOLBAR_LOCAL_INPUT, AndroidLocalSettings.BOTTOM_BAR,
+                AndroidLocalSettings.BOTTOM_BAR_PHRASE, AndroidLocalSettings.BOTTOM_PADDING,
                 AndroidLocalSettings.BOTTOM_PADDING_HEIGHT, AndroidLocalSettings.KEYBOARD_WIDTH_PERCENT,
                 AndroidLocalSettings.KEYBOARD_POSITION_X, AndroidLocalSettings.DEVELOPER_DEBUG_OVERLAY,
                 AndroidLocalSettings.DEVELOPER_LOGGING_ENABLED,

@@ -33,6 +33,7 @@ public final class NumberLayerEntryDeviceSmoke extends DeviceSmoke {
                 document.put("revision", ++revision);
                 document.getJSONObject("preferences").put("scheme", "quanpin")
                     .put("last_chinese_scheme", "quanpin").put("touch_keyboard_layout", "twenty_six_key")
+                    .put("chinese_punctuation", true).put("touch_twenty_six_key_style", "standard")
                     .put("touch_toolbar", new JSONObject().put("emoji", toolbarEmoji));
                 publish(preferences, bytes(document));
                 publish(local, bytes(new JSONObject().put("version", 1).put("settings", new JSONObject()
@@ -46,6 +47,7 @@ public final class NumberLayerEntryDeviceSmoke extends DeviceSmoke {
                 for (String letter : new String[] {"n", "i", "h", "a", "o"}) tap(key(letter));
                 tap(key("空格"));
                 await(field("msime-test-plain").and(node -> equalsText("你好", node.getText())));
+                if (variant == 0) checkChinesePeriodOptions();
                 stage = "Chinese number returns to letters " + variant;
                 tap(key("123"));
                 tap(described("返回原键盘").and(node -> equalsText("返回", node.getText())));
@@ -78,6 +80,16 @@ public final class NumberLayerEntryDeviceSmoke extends DeviceSmoke {
                     && node.getText().toString().contains("，")));
                 tap(described("返回键盘"));
                 await(back);
+                tap(panel);
+                await(described("符号面板"));
+                AccessibilityNodeInfo directReturn = await(described("返回主键盘"));
+                if (bounds(directReturn).left > backBounds.right)
+                    throw new AssertionError("符号面板的主键盘入口没有放在左下");
+                tap(described("返回主键盘"));
+                await(key("英"));
+                await(key("n"));
+                tap(key("123"));
+                await(back);
                 stage = "extended page keeps symbol entry " + variant;
                 tap(key("#+="));
                 await(symbol);
@@ -95,6 +107,22 @@ public final class NumberLayerEntryDeviceSmoke extends DeviceSmoke {
             if (originalLocal != null) publish(local, originalLocal);
             else Files.deleteIfExists(local.toPath());
             restartIme();
+        }
+    }
+
+    private void checkChinesePeriodOptions() throws Exception {
+        stage = "中文句号的点按和长按字面标点";
+        Predicate<AccessibilityNodeInfo> period = describedPrefix("按键 。；长按选择标点");
+        tap(period);
+        String expected = "你好。";
+        await(field("msime-test-plain").and(node -> equalsText("你好。", node.getText())));
+        for (String mark : new String[] {"：", "～", ".", "_"}) {
+            if (!await(period).performAction(AccessibilityNodeInfo.ACTION_LONG_CLICK))
+                throw new AssertionError("句号键没有打开标点选项");
+            tap(described("输入 " + mark));
+            expected += mark;
+            String committed = expected;
+            await(field("msime-test-plain").and(node -> equalsText(committed, node.getText())));
         }
     }
 

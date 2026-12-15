@@ -12,6 +12,8 @@ mod desktop_helpcode_import;
 mod local_translation;
 mod mobile_clipboard_retention;
 mod model_reload_dedup;
+mod quick_phrase_capacity;
+mod wanxiang_helpcode_import;
 
 #[test]
 fn telemetry_test_origin_rejects_before_storage_or_network() {

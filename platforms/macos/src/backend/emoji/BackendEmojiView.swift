@@ -10,7 +10,7 @@ struct MacEmojiView: View {
     MacEmojiPalette(light: (appearance.colorScheme ?? systemColorScheme) == .light)
   }
   @State private var search = ""
-  @State private var category = "home"
+  @State private var category: String
   @State private var pendingEmojiGroup: String?
   @State private var navigationRevision: UInt = 0
   private var scrollID: [String] { [search, category, parent, group, String(navigationRevision)] }
@@ -68,7 +68,16 @@ struct MacEmojiView: View {
   @State private var status = "正在加载…"
   @State private var selection = MacEmojiSelectionState()
   var onSelect: (String) -> Bool
-  var copyText: (String) -> Bool = { MacEmojiClipboard.copy($0) }
+  var copyText: (String) -> Bool
+
+  init(resources: String, preferencesDirectory: String, initialPage: MacEmojiMainPage = .home,
+       onSelect: @escaping (String) -> Bool, copyText: @escaping (String) -> Bool = { MacEmojiClipboard.copy($0) }) {
+    self.resources = resources
+    self.preferencesDirectory = preferencesDirectory
+    _category = State(initialValue: initialPage.rawValue)
+    self.onSelect = onSelect
+    self.copyText = copyText
+  }
 
   private func copyItem(_ item: MacEmojiCatalogItem) {
     if category == "symbols" {

@@ -1,3 +1,4 @@
+import { useSettingsText } from "./settings-language";
 import type { ReactNode } from "react";
 import { SelectRow } from "./select-row";
 import { TextInputRow } from "./text-input-row";
@@ -30,6 +31,7 @@ export function ModelPickerRows({
   model,
   onChange,
 }: ModelPickerRowsProps) {
+  const text = useSettingsText();
   const { known, custom, select, edit } = useModelPickerRows({ models, model, onChange });
   if (known.length === 0)
     return (
@@ -57,12 +59,12 @@ export function ModelPickerRows({
             {entry}
           </option>
         ))}
-        <option value={CUSTOM}>自定义…</option>
+        <option value={CUSTOM}>{text("自定义…", "Custom…")}</option>
       </SelectRow>
       {custom && (
         <TextInputRow
-          title="自定义模型"
-          label={`${label}（自定义）`}
+          title={text("自定义模型", "Custom model")}
+          label={text(`${label}（自定义）`, `${label} (custom)`)}
           value={model}
           onChange={(value) => {
             edit(value);
