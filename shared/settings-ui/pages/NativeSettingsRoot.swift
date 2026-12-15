@@ -35,9 +35,9 @@ enum NativeSettingsPage: String, CaseIterable, Identifiable, Hashable {
 
   var keys: [String] {
     switch self {
-    case .input: return [SettingsKey.componentFilterBacktick, SettingsKey.wubiPhrasePlacement]
+    case .input: return [SettingsKey.componentFilterBacktick, SettingsKey.candidateCorrectionDisplay, SettingsKey.wubiPhrasePlacement]
     case .keys:
-      return [SettingsKey.shiftTapUppercaseEnglish, SettingsKey.symbolPanelLeftOptionHold, SettingsKey.addSelectedWord, SettingsKey.openCloudClipboard]
+      return [SettingsKey.shiftTapUppercaseEnglish, SettingsKey.shiftTapSelectCandidates, SettingsKey.symbolPanelLeftOptionHold, SettingsKey.addSelectedWord, SettingsKey.openLocalClipboard, SettingsKey.openCloudClipboard]
     case .punctuation: return [SettingsKey.preserveEnglishPunctuation]
     case .dictionary: return []
     case .updates: return [SettingsKey.updateAutoDownload]

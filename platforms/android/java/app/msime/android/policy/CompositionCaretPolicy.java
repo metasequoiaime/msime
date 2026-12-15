@@ -26,14 +26,16 @@ public final class CompositionCaretPolicy {
     static final String EIGHTEEN_KEYPAD = "abxswffhijjlmbipqrsruvwxyz";
 
     /**
-     * 这次组字所在键盘把 {@code a..z} 归成组码的表，第 i 位是第 i 个字母所在键的组码；读音的字母按它对上按键（引擎 {@code KeyGrid::code_of}）。只有全拼的九键、14 键、18 键在网格里组字时有表；26 键（包括网格开着时硬件键盘打的字母，{@code grid_composing} 为假）为 null，只认同一个字母，{@code n} 不会对上 {@code b}。双拼网格（九键、14 键、18 键双拼）一个音节两键、按方案编码，读音的字母与按键不是一一对应，也为 null，读音对不上，照旧退回画原始按键。
+     * 这次组字所在键盘把 {@code a..z} 归成组码的表，第 i 位是第 i 个字母所在键的组码；读音的字母按它对上按键（引擎 {@code KeyGrid::code_of}）。只有全拼的九键、14 键、18 键以及粤拼九键在网格里组字时有表；26 键（包括网格开着时硬件键盘打的字母，{@code grid_composing} 为假）为 null，只认同一个字母，{@code n} 不会对上 {@code b}。双拼网格（九键、14 键、18 键双拼）一个音节两键、按方案编码，读音的字母与按键不是一一对应，也为 null，读音对不上，照旧退回画原始按键。
      *
      * @param scheme View 的 {@code scheme}
      * @param keyGrid View 的 {@code key_grid}（{@code none}、{@code nine_key}、{@code fourteen_key}、{@code eighteen_key}、{@code nine_key_shuangpin}）
      * @param gridComposing View 的 {@code grid_composing}
      */
     public static String keypad(int scheme, String keyGrid, boolean gridComposing) {
-        if (!gridComposing || scheme != InputSchemeTraits.QUANPIN || keyGrid == null) return null;
+        if (!gridComposing || keyGrid == null) return null;
+        if (scheme == InputSchemeTraits.CANTONESE && "nine_key".equals(keyGrid)) return NINE_KEYPAD;
+        if (scheme != InputSchemeTraits.QUANPIN) return null;
         return switch (keyGrid) {
             case "nine_key" -> NINE_KEYPAD;
             case "fourteen_key" -> FOURTEEN_KEYPAD;

@@ -178,7 +178,7 @@ final class KeyboardDirectDictation: KeyboardDictation {
     let token = try KeyboardVoiceService.token()
     if !token.isEmpty { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
     if configuration.chatAudio {
-      request.httpBody = try AppServicesBridge.chatAudioBody(wav, model: configuration.model)
+      request.httpBody = try AppServicesBridge.chatAudioBody(wav, model: configuration.model, rawWav: configuration.rawWav == true)
       request.setValue("application/json", forHTTPHeaderField: "Content-Type")
     } else {
       let multipart = try AppServicesBridge.transcriptionBody(wav, model: configuration.model, language: configuration.language)

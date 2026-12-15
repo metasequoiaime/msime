@@ -503,15 +503,22 @@ impl ShuangpinEngine {
         if self.dictionary.syllable_helpcodes.is_empty() {
             return;
         }
-        let mut sentences =
-            self.dictionary
-                .generate_constrained_sentences(segmentation, raw, |start, word| {
-                    self.dictionary
-                        .span_satisfies_syllable_helpcodes(start, word, keymap)
-                });
+        let original = self
+            .dictionary
+            .sole_full_helpcode_match(candidates, raw, keymap);
+        let mut sentences = self.dictionary.generate_constrained_sentences(
+            segmentation,
+            raw,
+            original,
+            |start, word| {
+                self.dictionary
+                    .span_satisfies_syllable_helpcodes(start, word, keymap)
+            },
+        );
         // 整句行与词库行同词时只留词库那一份（`merge_lattice_candidates` 的座位规则）。
         sentences.retain(|sentence| !candidates.iter().any(|item| item.word == sentence.word));
-        candidates.splice(0..0, sentences);
+        let start = usize::from(original.is_some());
+        candidates.splice(start..start, sentences);
         self.dictionary
             .filter_by_syllable_helpcodes(candidates, keymap);
     }
@@ -614,6 +621,7 @@ impl ShuangpinEngine {
                     let sentences = self.dictionary.generate_constrained_sentences(
                         &segmentation,
                         raw,
+                        None,
                         |start, word| {
                             let end = start + word.chars().count();
                             path.get(start..end)

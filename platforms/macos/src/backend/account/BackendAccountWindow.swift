@@ -246,6 +246,7 @@ private struct MacAccountView: View {
   @State private var dictionary = false
   @State private var snapshot = false
   @State private var resources = false
+  @State private var learning = false
   private var monogram: String { String((model.user?.preferredDisplayName ?? "").prefix(1)).uppercased() }
   var body: some View {
     ScrollView {
@@ -267,6 +268,9 @@ private struct MacAccountView: View {
     .padding(.horizontal, 24).frame(width: 560, height: 680).disabled(model.busy)
     .sheet(isPresented: $resources) {
       if let user = model.user { BackendCommunityResourcesView(accountID: user.id).frame(width: 650, height: 650) }
+    }
+    .sheet(isPresented: $learning) {
+      if let user = model.user { MacLearningSyncView(model: MacLearningSyncModel(userID: user.id)) }
     }
     .sheet(isPresented: $snapshot) {
       if let user = model.user { MacCloudSnapshotView(accountID: user.id) }
@@ -356,6 +360,10 @@ private struct MacAccountView: View {
       DisclosureRow(title: "云词库", subtitle: "自造词与调频记录") { dictionary = true }
       CardDivider()
       DisclosureRow(title: "云词库同步与备份", subtitle: "手动备份与按版本回滚") { snapshot = true }
+      if MacLearningSyncModel.available && !model.anonymous {
+        CardDivider()
+        DisclosureRow(title: "输入习惯同步", subtitle: "端到端加密") { learning = true }
+      }
     }
   }
 

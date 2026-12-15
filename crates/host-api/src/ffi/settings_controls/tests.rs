@@ -257,7 +257,7 @@ fn controls_read_the_edition_recorded_in_the_directory() {
     let directory = directory_of(&root);
     let full = controls_for(&directory, "macos", json!(["quanpin", "wubi"]));
     assert_eq!(full["revision"], json!(0));
-    assert_eq!(full["controls"].as_array().unwrap().len(), 8);
+    assert_eq!(full["controls"].as_array().unwrap().len(), 10);
     assert_eq!(full["preserve_english_keys"].as_array().unwrap().len(), 21);
     assert_eq!(
         row(&full, "quanpin_helpcode.component_filter_backtick")["offered"],
@@ -298,6 +298,9 @@ fn controls_follow_the_stored_preferences() {
     let shift = row(&view, "keybindings.shift_tap_uppercase_english");
     assert_eq!(shift["offered"], json!(true));
     assert_eq!(shift["enabled"], json!(false));
+    let select = row(&view, "keybindings.shift_tap_select_candidates");
+    assert_eq!(select["offered"], json!(true));
+    assert_eq!(select["enabled"], json!(true));
     assert_eq!(row(&view, "wubi_phrase_placement")["offered"], json!(false));
     let windows = controls_for(&directory, "windows", json!(["quanpin", "wubi"]));
     assert_eq!(
@@ -308,14 +311,13 @@ fn controls_follow_the_stored_preferences() {
         row(&windows, "update_auto_download")["offered"],
         json!(false)
     );
-    assert_eq!(
-        row(&view, "keybindings.open_cloud_clipboard")["offered"],
-        json!(true)
-    );
-    assert_eq!(
-        row(&windows, "keybindings.open_cloud_clipboard")["offered"],
-        json!(false)
-    );
+    for key in [
+        "keybindings.open_cloud_clipboard",
+        "keybindings.open_local_clipboard",
+    ] {
+        assert_eq!(row(&view, key)["offered"], json!(true));
+        assert_eq!(row(&windows, key)["offered"], json!(false));
+    }
 }
 
 #[test]

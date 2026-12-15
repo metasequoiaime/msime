@@ -230,6 +230,22 @@ final class GridLetterSymbolDeviceChecks {
         t.tap(t.key("⌫"));
         t.tap(t.key("⌫"));
         awaitGone(t.describedPrefix("候选 1："));
+
+        base.put("touch_eighteen_key_swipe_options", false);
+        configure(true, "down", true, "按键 W E");
+        t.stage = "eighteen opposite options disabled";
+        swipe("按键 F G", SWIPE_DP);
+        expect("%");
+        swipe("按键 B N", -SWIPE_DP);
+        t.await(t.describedPrefix("候选 1："));
+        assertNoOptions();
+        expect("%");
+        t.tap(t.key("⌫"));
+        awaitGone(t.describedPrefix("候选 1："));
+        hold("字母 Q");
+        t.await(t.described("输入 Q"));
+        t.tap(t.described("输入 ；"));
+        expect("%；");
     }
 
     /** 写入偏好和本机滑动设置，重启输入法，等引擎就绪后清空输入框。 */

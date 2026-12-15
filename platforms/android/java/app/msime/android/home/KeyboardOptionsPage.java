@@ -1,5 +1,6 @@
 package app.msime.android.home;
 
+import app.msime.android.PinyinSymbolLayout;
 import app.msime.android.ClipboardExport;
 import app.msime.android.LetterKeyFacePolicy;
 import app.msime.android.ClipboardHistoryPolicy;
@@ -42,6 +43,7 @@ import app.msime.android.ClipboardUndoPolicy;
 import app.msime.android.ClipboardAuthenticationActivity;
 import app.msime.android.ClipboardDeleteAuthenticationPolicy;
 import app.msime.android.ColorPolicy;
+import app.msime.android.GridKeyGesturePolicy;
 import app.msime.android.KeyboardFeedbackPreferences;
 import app.msime.android.KeyboardFeedbackStore;
 import app.msime.android.KeyboardScheme;
@@ -324,12 +326,23 @@ public class KeyboardOptionsPage extends ReloadingDetailPage {
         boolean swipeSymbols = settings.bool(AndroidLocalSettings.SWIPE_DOWN_SYMBOLS);
         gestures.toggle("滑动输入符号", null, swipeSymbols,
             checked -> KeyboardSheets.saveLocal(this, AndroidLocalSettings.SWIPE_DOWN_SYMBOLS, checked,
-                this::reload, this::reload)).help("沿设定方向滑动输入角标，中文时反方向打开字母与符号选项；关闭后仍可长按");
+                this::reload, this::reload)).help("沿设定方向滑动输入角标，中文时反方向默认打开字母与符号选项；关闭后仍可长按");
+        gestures.nav("自定义英文键盘滑动符号", null, null,
+            () -> new EnglishSwipeSymbolsSheet(this, preferences, this::reload).show())
+            .help("英文 26 键的角标、滑动输入和长按候选共用这张表，留空时滑动不输入");
         String swipeDirection = settings.choice(AndroidLocalSettings.SWIPE_SYMBOLS_DIRECTION);
         GroupCard.Row[] directionRow = new GroupCard.Row[1];
         directionRow[0] = gestures.nav("滑动方向", null,
-            swipeDirectionLabel(swipeDirection), () -> pickSwipeDirection(swipeDirection, directionRow[0])).help("该方向直接输入角标，中文时反方向打开选项；关闭滑动输入符号后两种滑动都不生效");
+            swipeDirectionLabel(swipeDirection), () -> pickSwipeDirection(swipeDirection, directionRow[0])).help("该方向直接输入角标，中文时反方向默认打开选项；关闭滑动输入符号后两种滑动都不生效");
         directionRow[0].setEnabled(swipeSymbols);
+        if (KeyboardScheme.QUANPIN_EIGHTEEN_KEY.offeredBy(edition)) {
+            String key = GridKeyGesturePolicy.EIGHTEEN_SWIPE_OPTIONS;
+            gestures.toggle("18 键反向滑动弹出选项", null,
+                GridKeyGesturePolicy.oppositeOptions(true, preferences.opt(key)),
+                checked -> savePreference(key, checked))
+                .help("向输入符号的反方向滑动时展开字母和符号。关闭后反向滑动按点按处理，仍可长按打开选项")
+                .setEnabled(swipeSymbols);
+        }
         gestures.slider("滑动距离", null, SwipeHintPolicy.MIN_THRESHOLD_DP, SwipeHintPolicy.MAX_THRESHOLD_DP,
             SwipeHintPolicy.THRESHOLD_STEP_DP, settings.integer(AndroidLocalSettings.SWIPE_SYMBOLS_DISTANCE),
             value -> value + " dp", value -> saveLocalSetting(AndroidLocalSettings.SWIPE_SYMBOLS_DISTANCE, value))
@@ -338,6 +351,12 @@ public class KeyboardOptionsPage extends ReloadingDetailPage {
         // 只管画不画，不跟着「滑动输入符号」置灰：关掉滑动后长按仍输入角标，键面上的角标仍有用（#10587）。
         gestures.toggle("显示字母键角标", null, settings.bool(AndroidLocalSettings.LETTER_CORNER_HINTS),
             checked -> saveLocalSetting(AndroidLocalSettings.LETTER_CORNER_HINTS, checked)).help("26 键和 14/18 键字母键右上角显示长按或滑动输入的符号；关闭后只是不显示，长按和滑动照样输入");
+        if (KeyboardScheme.QUANPIN.offeredBy(edition) || KeyboardScheme.XIAOHE.offeredBy(edition)) {
+            gestures.toggle("拼音 26 键备用标点布局", null,
+                preferences.optBoolean(PinyinSymbolLayout.PREFERENCE, false),
+                checked -> savePreference(PinyinSymbolLayout.PREFERENCE, checked))
+                .help("A、S、D 改为 ~、！、@，H、J 分别输入左右双引号，Z、X 输入括号。底行的逗号、句号及符号键顺序可在「按键布局」调整");
+        }
         // 九键字母 flick 只在拼音九键可用；方向和阈值三端共用，数字改由长按输入。旧的数字滑动字段继续保留以兼容旧文档，但不再作为设置入口。
         boolean quanpinNineKey = KeyboardScheme.QUANPIN_NINE_KEY.offeredBy(edition);
         if (quanpinNineKey) {
@@ -370,7 +389,7 @@ public class KeyboardOptionsPage extends ReloadingDetailPage {
             quickDeleteScopeLabel(quickDeleteScope), () -> pickQuickDeleteScope(quickDeleteScope, quickDeleteRow[0])).help("上滑退格松手时删除的范围；普通退格和左滑连续删除不受影响");
         gestures.toggle("滑行输入", null,
             settings.bool(AndroidLocalSettings.GLIDE_TYPING),
-            checked -> saveLocalSetting(AndroidLocalSettings.GLIDE_TYPING, checked)).help("在 26 键上连续滑过拼音的字母，抬手出词；在键上稍作停留可确认经过的键");
+            checked -> saveLocalSetting(AndroidLocalSettings.GLIDE_TYPING, checked)).help("在全拼、普通话双拼或粤语双拼的 26 键上连续滑过按键，抬手出候选。在键上稍作停留可确认经过的键。");
         gestures.toggle("空格键滑动移动光标", null, settings.bool(AndroidLocalSettings.SPACE_CURSOR),
             checked -> saveLocalSetting(AndroidLocalSettings.SPACE_CURSOR, checked));
         gestures.toggle("长按空格语音输入", null, settings.bool(AndroidLocalSettings.SPACE_VOICE),
@@ -620,6 +639,7 @@ public class KeyboardOptionsPage extends ReloadingDetailPage {
             case QUANPIN, QUANPIN_FOURTEEN_KEY, QUANPIN_EIGHTEEN_KEY, QUANPIN_NINE_KEY -> new KeyboardScheme[] {KeyboardScheme.QUANPIN,
                 KeyboardScheme.QUANPIN_EIGHTEEN_KEY, KeyboardScheme.QUANPIN_FOURTEEN_KEY, KeyboardScheme.QUANPIN_NINE_KEY};
             case ZHUYIN, ZHUYIN_NINE_KEY -> new KeyboardScheme[] {KeyboardScheme.ZHUYIN, KeyboardScheme.ZHUYIN_NINE_KEY};
+            case CANTONESE, CANTONESE_NINE_KEY -> new KeyboardScheme[] {KeyboardScheme.CANTONESE, KeyboardScheme.CANTONESE_NINE_KEY};
             case JAPANESE, JAPANESE_NINE_KEY -> new KeyboardScheme[] {KeyboardScheme.JAPANESE, KeyboardScheme.JAPANESE_NINE_KEY};
             default -> null;
         };

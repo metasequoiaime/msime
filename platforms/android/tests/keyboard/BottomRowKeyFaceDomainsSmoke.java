@@ -16,6 +16,7 @@ public final class BottomRowKeyFaceDomainsSmoke {
         check(period.contains(KeyFaceSlot.MAIN, "。") && period.contains(KeyFaceSlot.MAIN, ".")
             && !period.texts().get(KeyFaceSlot.MAIN).contains(BaselineAnchor.EM_REFERENCE), "句号键只列它画的字，不放参照汉字");
         check(period.contains(KeyFaceSlot.TOP_RIGHT, "！"), "句号键缺手写底行的叹号角标");
+        check(period.contains(KeyFaceSlot.TOP_RIGHT, "⋯"), "句号键缺长按标点选项的角标");
 
         KeyFaceDomain space = BottomRowKeyFaceDomains.space();
         check(space.contains(KeyFaceSlot.MAIN, BottomRowKeyFaceDomains.SPACE_LABEL_REFERENCE)
