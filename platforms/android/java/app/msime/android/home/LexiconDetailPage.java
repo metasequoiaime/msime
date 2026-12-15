@@ -1,5 +1,6 @@
 package app.msime.android.home;
 
+import app.msime.android.UiText;
 import app.msime.android.LayoutPolicy;
 
 import app.msime.android.DimensionPolicy;
@@ -150,7 +151,7 @@ public final class LexiconDetailPage extends ReloadingDetailPage {
         String collectionDescription = collection == null ? null
             : count + DictionaryCollectionsStore.pendingDescription(collection.pending());
         String always = cantonese() ? "粤语方案始终启用" : "内置词库始终启用";
-        GroupCard.Row toggle = header.toggle("启用此词库", builtin ? (count == null ? always : count + " · " + always) : collectionDescription,
+        GroupCard.Row toggle = header.toggle(UiText.label("启用此词库"), builtin ? (count == null ? always : count + " · " + always) : collectionDescription,
             builtin || collection.enabled(), this::setEnabled);
         if (builtin) toggle.setEnabled(false);
 
@@ -319,7 +320,7 @@ public final class LexiconDetailPage extends ReloadingDetailPage {
         hideKeyboard();
         new OptionSheet(requireContext(), word.value(), displayCode(word))
             .option("修改", false, () -> showEditDialog(word))
-            .destructive("删除", () -> MessageDialog.confirm(requireContext(), "删除词条？",
+            .destructive("删除", () -> MessageDialog.confirm(requireContext(), UiText.label("删除词条？"),
                 LexiconEntryPolicy.deleteMessage(word, displayCode(word)), "删除", () -> write(word, null)))
             .show();
     }

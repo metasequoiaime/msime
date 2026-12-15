@@ -47,18 +47,18 @@ final class ImeNineKeyPanel {
     /** 在创建键盘视图时建一次，和其他面板一样作为键盘表面的覆盖层，顶边由 alignOverlaysBelowTopRow 对齐到顶部一行下面。 */
     View build() {
         root = LayoutPolicy.row(s);
-        root.setContentDescription("九键候选面板");
+        ViewPolicy.setUiDescription(root, "九键候选面板");
         ViewPolicy.setSymmetricPadding(root, s.pixels(3), s.pixels(4));
 
         left = new FrameLayout(s);
         spellingColumn = LayoutPolicy.column(s);
         spellingScroll = new ScrollView(s);
         spellingScroll.setVerticalScrollBarEnabled(false);
-        spellingScroll.setContentDescription("九键拼音选择");
+        ViewPolicy.setUiDescription(spellingScroll, "九键拼音选择");
         spellingScroll.addView(spellingColumn, LayoutPolicy.scrollMatchWidthWrapParams());
         left.addView(spellingScroll, LayoutPolicy.frameMatchParentParams());
         strokeColumn = LayoutPolicy.column(s);
-        strokeColumn.setContentDescription("笔画筛选");
+        ViewPolicy.setUiDescription(strokeColumn, "笔画筛选");
         strokeReading = ViewPolicy.centeredText(s, "", 15);
         KeyboardTypographyPolicy.setKeyTextSize(strokeReading, 15);
         ViewPolicy.setSingleLine(strokeReading);

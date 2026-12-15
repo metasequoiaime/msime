@@ -1,5 +1,6 @@
 package app.msime.android.home;
 
+import app.msime.android.UiText;
 import android.widget.LinearLayout;
 import androidx.annotation.Nullable;
 import app.msime.android.CommunityCatalog;
@@ -72,13 +73,13 @@ public final class BlockedAuthorsPage extends ReloadingDetailPage {
     private void signedOut(LinearLayout column) {
         GroupCard card = GroupCard.add(column, null);
         card.note(CommunityRequest.BLOCK_SIGN_IN);
-        card.button("登录水杉账号", null, "登录", this::signIn);
+        card.button(UiText.label("登录水杉账号"), null, "登录", this::signIn);
     }
 
     private void failure(LinearLayout column, String message) {
         GroupCard card = GroupCard.add(column, null);
         card.note(message);
-        card.button("重新读取", null, "重试", this::reload);
+        card.button(UiText.label("重新读取"), null, "重试", this::reload);
     }
 
     private void render(LinearLayout column, List<CommunityRequest.BlockedAuthor> authors) {

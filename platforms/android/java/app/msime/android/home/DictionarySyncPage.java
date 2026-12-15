@@ -1,5 +1,6 @@
 package app.msime.android.home;
 
+import app.msime.android.UiText;
 import android.content.Context;
 import android.graphics.Typeface;
 import android.text.InputType;
@@ -199,18 +200,18 @@ public final class DictionarySyncPage extends ReloadingDetailPage {
     private void renderSettings(LinearLayout target, @Nullable Config current) {
         GroupCard card = GroupCard.add(sectionColumn(target, "设置"), "WebDAV 网盘").withDividers(Ui.ROW_PADDING_H);
         if (current == null) {
-            card.note("设置还没有读出来。");
+            card.note(UiText.label("设置还没有读出来。"));
             return;
         }
         if (!current.configured()) {
-            card.nav("设置 WebDAV 网盘", null, null, () -> editWebDav(current)).help("坚果云、Nextcloud 等都可以，不需要水杉账号");
+            card.nav(UiText.label("设置 WebDAV 网盘"), null, null, () -> editWebDav(current)).help(UiText.label("坚果云、Nextcloud 等都可以，不需要水杉账号"));
             card.help(DESCRIPTION + "\n" + NOTE);
             return;
         }
-        card.nav("服务器地址", null, shorten(current.url()), () -> editWebDav(current));
-        card.nav("账号", null, shorten(current.username()), () -> editWebDav(current));
-        card.nav("应用密码", null, current.passwordSaved() ? "已填写" : "未填写", () -> editWebDav(current));
-        card.button("停止词库同步", "清除本机保存的网盘设置", "停止", this::confirmStop);
+        card.nav(UiText.label("服务器地址"), null, shorten(current.url()), () -> editWebDav(current));
+        card.nav(UiText.label("账号"), null, shorten(current.username()), () -> editWebDav(current));
+        card.nav(UiText.label("应用密码"), null, current.passwordSaved() ? "已填写" : "未填写", () -> editWebDav(current));
+        card.button(UiText.label("停止词库同步"), UiText.label("清除本机保存的网盘设置"), "停止", this::confirmStop);
         card.footer("「我的词条」现在经 WebDAV 网盘 " + current.url() + " 同步。换了地址或账号后，本机要重新登记，并在其他设备上重新允许；换应用密码不用。");
         card.help(NOTE);
     }
@@ -219,35 +220,35 @@ public final class DictionarySyncPage extends ReloadingDetailPage {
     private void renderStatus(LinearLayout target, Loaded state) {
         GroupCard card = GroupCard.add(sectionColumn(target, "状态"), "同步").withDividers(Ui.ROW_PADDING_H);
         DictionaryWebDavSync.Status status = state.status();
-        card.value("状态", statusLine(state), null);
+        card.value(UiText.label("状态"), statusLine(state), null);
         if (status != null) {
-            card.value("共享的词", null, NumberPolicy.groupedCount(status.words()));
+            card.value(UiText.label("共享的词"), null, NumberPolicy.groupedCount(status.words()));
             String pending = DictionarySyncPolicy.pendingSummary(status.pendingUpload(), status.pendingApply());
-            if (!pending.isEmpty()) card.value("待同步", pending, null);
+            if (!pending.isEmpty()) card.value(UiText.label("待同步"), pending, null);
             String wait = DictionarySyncPolicy.budgetWaitMessage(status.budgetWaitUntil(), System.currentTimeMillis(),
                 ZoneId.systemDefault());
             if (wait != null) card.note(wait);
         }
-        card.button("立即同步", null, "同步", () -> act(
-            sync -> sync.run(DictionarySyncPolicy.TRIGGER_MANUAL, false, false), "已同步")).help("不等自动同步的间隔");
+        card.button(UiText.label("立即同步"), null, "同步", () -> act(
+            sync -> sync.run(DictionarySyncPolicy.TRIGGER_MANUAL, false, false), "已同步")).help(UiText.label("不等自动同步的间隔"));
         String error = state.error() != null ? state.error() : status == null ? null : status.lastError();
         if (DictionarySyncPolicy.CODE_ROLLBACK.equals(error)) {
-            card.button("重新信任网盘现状", "仅在确认网盘被你清理后恢复同步", "恢复", this::confirmTrustRemote);
+            card.button(UiText.label("重新信任网盘现状"), UiText.label("仅在确认网盘被你清理后恢复同步"), "恢复", this::confirmTrustRemote);
         }
         if (status != null && status.pendingApply() > 0) {
-            card.footer("键盘正在用词库时，网盘上的改动先不写进本机，收起键盘后会写进去。");
+            card.footer(UiText.label("键盘正在用词库时，网盘上的改动先不写进本机，收起键盘后会写进去。"));
         }
         if (status != null && status.clockSkew()) {
-            card.note("另一台设备的时间比这台快一天以上，请检查各设备的系统时间。同步照常进行。");
+            card.note(UiText.label("另一台设备的时间比这台快一天以上，请检查各设备的系统时间。同步照常进行。"));
         }
         String held = DictionarySyncPolicy.heldDeletionsMessage(status == null ? null : status.heldDeletions());
         if (held != null) {
             GroupCard deletions = GroupCard.add(sectionColumn(target, "状态"), "被挡下的删除").withDividers(Ui.ROW_PADDING_H);
             deletions.note(held);
-            deletions.button("同步删除", "在所有设备上删掉这些词", "删除", () -> MessageDialog.confirm(requireContext(),
+            deletions.button(UiText.label("同步删除"), UiText.label("在所有设备上删掉这些词"), "删除", () -> MessageDialog.confirm(requireContext(),
                 "同步删除这 " + status.heldDeletions() + " 个词？", "其他设备上的这些词也会被删除。",
                 "同步删除", () -> act(sync -> sync.run(DictionarySyncPolicy.TRIGGER_MANUAL, true, false), "已同步删除")));
-            deletions.button("从网盘恢复", "把这些词写回本机", "恢复", () -> act(
+            deletions.button(UiText.label("从网盘恢复"), UiText.label("把这些词写回本机"), "恢复", () -> act(
                 sync -> sync.run(DictionarySyncPolicy.TRIGGER_MANUAL, false, true), "已从网盘恢复"));
         }
     }
@@ -288,15 +289,15 @@ public final class DictionarySyncPage extends ReloadingDetailPage {
                 card.button(DeviceNamePolicy.display(device.name()), subtitle, "移除", () -> confirmRemove(device));
             }
         }
-        card.button("重置密钥", "换一把新密钥，所有设备重新允许", "重置", this::confirmReset);
-        card.button("以本机为准重新开始", "持有旧密钥的设备都不在了时用", "重新开始", this::confirmRestart);
-        if (status != null && !status.approved()) card.footer("本机还没拿到这个词库的密钥。");
+        card.button(UiText.label("重置密钥"), UiText.label("换一把新密钥，所有设备重新允许"), "重置", this::confirmReset);
+        card.button(UiText.label("以本机为准重新开始"), UiText.label("持有旧密钥的设备都不在了时用"), "重新开始", this::confirmRestart);
+        if (status != null && !status.approved()) card.footer(UiText.label("本机还没拿到这个词库的密钥。"));
     }
 
     /** 本机还没被允许：本机的核对码、去哪里允许，以及手边没有别的设备时的「重置密钥」。 */
     private void renderWaiting(LinearLayout target, Context context, CloudClipboardApi.Devices devices) {
         GroupCard card = GroupCard.add(sectionColumn(target, "设备"), "这台设备等待允许").withDividers(Ui.ROW_PADDING_H);
-        card.note("在另一台已经在用词库同步的设备上打开「我的 → 词库同步」，那里会列出这台设备。核对那里显示的核对码和下面这串一致后，点「允许」。词库同步与云剪贴板分开允许。");
+        card.note(UiText.label("在另一台已经在用词库同步的设备上打开「我的 → 词库同步」，那里会列出这台设备。核对那里显示的核对码和下面这串一致后，点「允许」。词库同步与云剪贴板分开允许。"));
         LinearLayout code = LayoutPolicy.column(context);
         ViewPolicy.setSymmetricPaddingDp(context, code, Ui.ROW_PADDING_H, 14);
         code.addView(ViewPolicy.styledLabel(context, "本机核对码", 13, 400, ThemeColorPolicy.subText(context)));
@@ -304,8 +305,8 @@ public final class DictionarySyncPage extends ReloadingDetailPage {
         digitsParams.topMargin = DimensionPolicy.pixels(context, 4);
         code.addView(codeLabel(context, devices.code(), 22), digitsParams);
         card.addView(code);
-        card.button("重置密钥", "手边没有别的设备时用", "重置", this::confirmReset);
-        card.help("允许之后，这台设备的词和网盘上的词会合在一起，不会删掉任何一边的词。");
+        card.button(UiText.label("重置密钥"), UiText.label("手边没有别的设备时用"), "重置", this::confirmReset);
+        card.help(UiText.label("允许之后，这台设备的词和网盘上的词会合在一起，不会删掉任何一边的词。"));
     }
 
     /** 等本机允许的其他设备：每台一行，名称、申请时间、核对码，行尾「拒绝」「允许」。 */
@@ -335,7 +336,7 @@ public final class DictionarySyncPage extends ReloadingDetailPage {
                 () -> confirmApprove(device)), LayoutPolicy.rowGapParams(context, 8));
             card.addView(row);
         }
-        card.footer("核对两台设备上的核对码一致再允许。不认识的设备点「拒绝」。");
+        card.footer(UiText.label("核对两台设备上的核对码一致再允许。不认识的设备点「拒绝」。"));
     }
 
     /** 核对码用等宽字显示，读屏逐位念。 */
@@ -365,20 +366,20 @@ public final class DictionarySyncPage extends ReloadingDetailPage {
     }
 
     private void confirmReset() {
-        MessageDialog.confirm(requireContext(), "重置词库同步的密钥？",
+        MessageDialog.confirm(requireContext(), UiText.label("重置词库同步的密钥？"),
             "重置会换一把新的密钥，只交给这台设备。" + KEY_CHANGE,
             "重置", () -> act(sync -> { sync.reset(); return null; }, "已重置"));
     }
 
     private void confirmRestart() {
-        MessageDialog.confirm(requireContext(), "以本机为准重新开始？",
-            "网盘上的词库会按这台设备上的「我的词条」重新建一份。只在持有旧密钥的设备都不在了时用；其他设备允许之后，它们的词会合并进来，不会被删掉。",
+        MessageDialog.confirm(requireContext(), UiText.label("以本机为准重新开始？"),
+            UiText.label("网盘上的词库会按这台设备上的「我的词条」重新建一份。只在持有旧密钥的设备都不在了时用；其他设备允许之后，它们的词会合并进来，不会被删掉。"),
             "重新开始", () -> act(sync -> { sync.restart(); return null; }, "已重新开始"));
     }
 
     private void confirmStop() {
-        MessageDialog.confirm(requireContext(), "停止词库同步？",
-            "会清除本机保存的网盘地址、账号和应用密码。网盘上的词库和这台设备上的词都不受影响，之后可以再设置。",
+        MessageDialog.confirm(requireContext(), UiText.label("停止词库同步？"),
+            UiText.label("会清除本机保存的网盘地址、账号和应用密码。网盘上的词库和这台设备上的词都不受影响，之后可以再设置。"),
             "停止", () -> {
                 generation++;
                 KeyboardSheets.save(this, preferences -> preferences.remove(DictionarySyncPolicy.PREFERENCE), () -> {
@@ -399,7 +400,7 @@ public final class DictionarySyncPage extends ReloadingDetailPage {
                 MsToast.show(requireContext(), "网盘设置没有读出来，请重新设置后再试");
                 return;
             }
-            MessageDialog.confirm(requireContext(), "重新信任网盘现状？",
+            MessageDialog.confirm(requireContext(), UiText.label("重新信任网盘现状？"),
                 "服务器：" + saved.url() + "\n账号：" + saved.username()
                     + "\n\n只有在确认网盘上的词库文件是你自己清理或恢复的情况下继续。会遗忘本机待发送的改动和防回退记录，未上传的删除可能让词重新出现；本机现有词条会保留。",
                 "重新信任", () -> trustRemote(owner, saved, application));

@@ -1,5 +1,6 @@
 package app.msime.android.home;
 
+import app.msime.android.UiText;
 import android.content.Context;
 import android.net.Uri;
 import android.os.Bundle;
@@ -125,7 +126,7 @@ public final class PluginsPage extends ReloadingDetailPage {
                 if (commands) {
                     group.help("打开 / 指令后，在键盘的「本地输入」里点「指令」，或在没有输入时按 / 键，再输入指令字母即可使用。启用的指令表按启用顺序排列，同一指令以靠前的表为准；最多启用 "
                         + PluginCatalogPolicy.MAX_TABLES + " 个。");
-                    if (shown.isEmpty() && gone.isEmpty()) group.note("还没有导入指令表。");
+                    if (shown.isEmpty() && gone.isEmpty()) group.note(UiText.label("还没有导入指令表。"));
                 }
                 if (shown.size() > 1) {
                     group.headerAction(HomeButtonPolicy.tonalButton(context, "调整顺序",
@@ -159,7 +160,7 @@ public final class PluginsPage extends ReloadingDetailPage {
             List<PluginStore.Issue> issues = new ArrayList<>();
             for (PluginStore.Issue issue : catalog.issues()) if (!"script".equals(issue.kind())) issues.add(issue);
             if (!issues.isEmpty()) {
-                GroupCard broken = GroupCard.add(column, "无法载入的插件");
+                GroupCard broken = GroupCard.add(column, UiText.label("无法载入的插件"));
                 for (PluginStore.Issue issue : issues) {
                     broken.note(PluginCatalogPolicy.kindLabel(issue.kind()) + " "
                         + (issue.folder().isEmpty() ? "目录" : issue.folder()) + " 无法载入：" + issue.reason());
@@ -169,12 +170,12 @@ public final class PluginsPage extends ReloadingDetailPage {
             if (unused != null) GroupCard.add(column, null).note(unused);
         }
 
-        GroupCard create = GroupCard.add(column, "制作插件");
-        create.button("自己制作", null, "新建插件",
+        GroupCard create = GroupCard.add(column, UiText.label("制作插件"));
+        create.button(UiText.label("自己制作"), null, "新建插件",
             () -> PluginEditorPage.create(context)).help(PluginEditorPolicy.CREATE_DESCRIPTION);
-        GroupCard importing = GroupCard.add(column, "导入插件");
-        GroupCard.Row row = importing.button("从文件导入", null,
-            "导入 .zip", this::pickArchive).help("只含音频、指令模板等数据，不含可执行内容，每个包须声明许可证");
+        GroupCard importing = GroupCard.add(column, UiText.label("导入插件"));
+        GroupCard.Row row = importing.button(UiText.label("从文件导入"), null,
+            "导入 .zip", this::pickArchive).help(UiText.label("只含音频、指令模板等数据，不含可执行内容，每个包须声明许可证"));
         if (row.button() != null) row.button().setEnabled(!this.importing);
         if (!notice.isEmpty()) importing.note(notice);
     }
@@ -225,24 +226,24 @@ public final class PluginsPage extends ReloadingDetailPage {
 
         GroupCard filters = GroupCard.add(column, null).withDividers(Ui.ROW_PADDING_H);
         // 这一组没有组标题，类型说明挂在「插件类型」这一行的「?」上。
-        filters.nav("插件类型", null, communityKind == null ? "全部" : PluginCatalogPolicy.kindLabel(communityKind),
+        filters.nav(UiText.label("插件类型"), null, communityKind == null ? "全部" : PluginCatalogPolicy.kindLabel(communityKind),
             this::pickCommunityKind)
-            .help("音效、指令表、短语表、辅助码表、单词本与符号集，安装后在「我的插件」中选用。只列这台设备上能用的类型。");
-        filters.nav("插件范围", null, communityMine ? "我的作品" : "全部插件", this::pickCommunityScope);
-        filters.button("发布我的插件", null, "发布",
-            () -> SettingsNavigator.open(context, PageId.PLUGIN_PUBLISH, null)).help("把自己导入或制作的插件分享到社区，要登录水杉账号");
+            .help(UiText.label("音效、指令表、短语表、辅助码表、单词本与符号集，安装后在「我的插件」中选用。只列这台设备上能用的类型。"));
+        filters.nav(UiText.label("插件范围"), null, communityMine ? "我的作品" : "全部插件", this::pickCommunityScope);
+        filters.button(UiText.label("发布我的插件"), null, "发布",
+            () -> SettingsNavigator.open(context, PageId.PLUGIN_PUBLISH, null)).help(UiText.label("把自己导入或制作的插件分享到社区，要登录水杉账号"));
 
         GroupCard list = GroupCard.add(column, null).withDividers(Ui.ROW_PADDING_H);
         if (!communityError.isEmpty()) {
             list.note(communityError);
-            if (communitySignIn) list.button("登录水杉账号", null, "登录", this::signIn);
+            if (communitySignIn) list.button(UiText.label("登录水杉账号"), null, "登录", this::signIn);
         }
         for (PluginStore.CommunityPlugin plugin : community) {
             list.nav(plugin.name(), communitySubtitle(plugin), communityMarker(plugin),
                 () -> CommunityPluginPage.open(context, plugin.id()), true);
         }
         if (communityLoading) {
-            list.note("正在读取插件…");
+            list.note(UiText.label("正在读取插件…"));
         } else if (communityLoaded && communityError.isEmpty() && community.isEmpty()) {
             list.note(communityHasMore
                 ? (communityQuery.isEmpty() && communityKind == null
@@ -252,7 +253,7 @@ public final class PluginsPage extends ReloadingDetailPage {
                 : !communityQuery.isEmpty() || communityKind != null ? "没有匹配的插件。"
                 : "社区里还没有插件，安装或制作插件后可以点「发布我的插件」分享出来。");
         }
-        if (communityHasMore && !communityLoading) list.button("更多插件", null, "加载更多", () -> loadCommunity(true));
+        if (communityHasMore && !communityLoading) list.button(UiText.label("更多插件"), null, "加载更多", () -> loadCommunity(true));
         if (list.card().getChildCount() == 0) ViewPolicy.hide(list.view());
     }
 

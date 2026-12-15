@@ -286,7 +286,7 @@ final class ImePanels {
         // 表情面板只用资源目录和输入连接，会话还在建时也能打开（#10086）；表情经 commitText 直接上屏，不经引擎。
         if (s.emojiPanel == null || !ToolbarReadinessPolicy.emojiEnabled(s.toolbarSession(),
                 s.connection != null, !s.emojiResources.isEmpty())) {
-            s.notice("表情目录尚未就绪");
+            s.noticeUi("表情目录尚未就绪");
             return;
         }
         s.command(2);
@@ -313,7 +313,7 @@ final class ImePanels {
     void showSymbolPanel() {
         // 面板经输入连接上屏、读随包目录，不需要引擎会话：密码框、终端这类不建会话的输入框也能打开（#10517）。
         if (!SymbolPanelEntryPolicy.opens(s.connection != null, s.symbolPanel != null)) {
-            s.notice("符号面板尚未就绪");
+            s.noticeUi("符号面板尚未就绪");
             return;
         }
         if (s.session != 0) {
@@ -538,7 +538,7 @@ final class ImePanels {
 
     private void showReplyTemplatesLoaded(java.util.List<CommunityReplyLibrary.Template> templates) {
         if (templates.isEmpty()) {
-            s.notice("请先在 App 社区收藏并添加回复模板");
+            s.noticeUi("请先在 App 社区收藏并添加回复模板");
             return;
         }
         PopupMenu popup = new PopupMenu(s, s.replyTemplateButton);
@@ -660,7 +660,7 @@ final class ImePanels {
         grid.setGrid(4, 2);
         // 行高容下按 390:292 的迷你键盘（约 86 dp 宽时 65 dp 高）、描边和下方的名字；行距、列距取设计的 6 / 10。
         grid.setSpacing(92, 6, 10, 4);
-        grid.setContentDescription("键盘皮肤选择器");
+        ViewPolicy.setUiDescription(grid, "键盘皮肤选择器");
         java.util.List<KeyboardSkinCard> cards = new java.util.ArrayList<>(choices.size());
         int selectedIndex = 0;
         for (int index = 0; index < choices.size(); index++) {
@@ -840,7 +840,7 @@ final class ImePanels {
         LinearLayout root = LayoutPolicy.column(s);
         LayoutPolicy.setSymmetricPaddingDp(root, s, 6, 5);
         ViewPolicy.setBackgroundColor(root, Color.parseColor(s.skin.background()));
-        root.setContentDescription("高情商回复键盘");
+        ViewPolicy.setUiDescription(root, "高情商回复键盘");
 
         s.replyHeader = LayoutPolicy.row(s);
         ViewPolicy.setCenteredVertically(s.replyHeader);
@@ -853,7 +853,7 @@ final class ImePanels {
         s.replyHeader.addView(new View(s), LayoutPolicy.weightedHeightPxParams(1, 1));
         s.replyTemplateButton = s.shortcutButton(s.replyHeader, "模板",
             KeyboardShortcutIconPolicy.Icon.BOOKMARK, this::showReplyTemplates);
-        s.replyTemplateButton.setContentDescription("回复模板");
+        ViewPolicy.setUiDescription(s.replyTemplateButton, "回复模板");
         s.replyTemplateButton.setLayoutParams(LayoutPolicy.linearParamsPx(
             s.pixels(44), LinearLayout.LayoutParams.MATCH_PARENT));
         root.addView(s.replyHeader, LayoutPolicy.matchWidthHeightPx(s.pixels(36)));
@@ -866,12 +866,12 @@ final class ImePanels {
             this::pasteReplySource), KeyboardKeyRole.PLAIN);
         ViewPolicy.setSingleLineEllipsized(s.replySourceButton);
         ViewPolicy.setStartCenteredTextSizeSp(s.replySourceButton, 15);
-        s.replySourceButton.setContentDescription("回复源文字");
+        ViewPolicy.setUiDescription(s.replySourceButton, "回复源文字");
         compactReplyControl(s.replySourceButton, 0);
         s.replySourceButton.setLayoutParams(LayoutPolicy.weightedMatchParentParams(1));
         s.replyPasteButton = MSIMEInputService.role(s.button(s.replySourceCard, "粘贴", this::pasteReplySource),
             KeyboardKeyRole.PLAIN);
-        s.replyPasteButton.setContentDescription("粘贴回复源文字");
+        ViewPolicy.setUiDescription(s.replyPasteButton, "粘贴回复源文字");
         ViewPolicy.setTextSizeSp(s.replyPasteButton, 13);
         compactReplyControl(s.replyPasteButton, s.pixels(10));
         LinearLayout.LayoutParams pasteParams = LayoutPolicy.wrapMatchParentParams();
@@ -884,7 +884,7 @@ final class ImePanels {
         s.replyScroll.setFillViewport(true);
         s.replyScroll.setVerticalScrollBarEnabled(false);
         s.replyMain = LayoutPolicy.column(s);
-        s.replyMain.setContentDescription("回复风格与候选");
+        ViewPolicy.setUiDescription(s.replyMain, "回复风格与候选");
         s.replyScroll.addView(s.replyMain);
         s.replyBody.addView(s.replyScroll, LayoutPolicy.weightedMatchParentParams(1));
         s.replyActions = LayoutPolicy.column(s);
@@ -905,7 +905,7 @@ final class ImePanels {
         s.replyStatus = aiText("", 11);
         ViewPolicy.setSingleLineEllipsized(s.replyStatus);
         ViewPolicy.clearFontPadding(s.replyStatus);
-        s.replyStatus.setContentDescription("高情商回复键盘状态");
+        ViewPolicy.setUiDescription(s.replyStatus, "高情商回复键盘状态");
         footer.addView(s.replyStatus, LayoutPolicy.weightedWrapParams(1));
         // 「选风格」只在已有回复时出现，点它回到风格九宫格。
         s.replyStyleResetButton = MSIMEInputService.role(s.button(footer, "选风格", () -> {
@@ -913,7 +913,7 @@ final class ImePanels {
             s.clearReplyRequestReferences();
             renderReplyKeyboard();
         }), KeyboardKeyRole.GLYPH);
-        s.replyStyleResetButton.setContentDescription("重新选择回复风格");
+        ViewPolicy.setUiDescription(s.replyStyleResetButton, "重新选择回复风格");
         ViewPolicy.setTextSizeSp(s.replyStyleResetButton, 12);
         compactReplyControl(s.replyStyleResetButton, s.pixels(6));
         s.replyStyleResetButton.setLayoutParams(LayoutPolicy.wrapMatchParentParams());
@@ -990,7 +990,7 @@ final class ImePanels {
                 Button candidate = MSIMEInputService.role(s.button(s.replyMain, reply, () -> useReply(reply)),
                     KeyboardKeyRole.KEY);
                 ViewPolicy.setStartCenteredTextSizeSp(candidate, 15);
-                candidate.setContentDescription("回复候选，点按插入");
+                ViewPolicy.setUiDescription(candidate, "回复候选，点按插入");
                 ViewPolicy.clearMinimumSize(candidate);
                 LayoutPolicy.setSymmetricPaddingDp(candidate, s, 10, 10);
                 candidate.setLayoutParams(LayoutPolicy.matchWidthWrapParams());
@@ -1111,12 +1111,12 @@ final class ImePanels {
 
     void showAiPolish() {
         if (s.aiPolishConfiguration == null) {
-            s.notice("请先在共享设置中启用并配置 AI 辅助");
+            s.noticeUi("请先在共享设置中启用并配置 AI 辅助");
             return;
         }
         String selected = s.selectedEditorText();
         if (!s.aiPolishReady() || !AiPolishConfiguration.acceptableText(selected)) {
-            s.notice("请先完成当前输入，再选择一万字以内的文字");
+            s.noticeUi("请先完成当前输入，再选择一万字以内的文字");
             return;
         }
         s.closeEmojiPicker();
@@ -1217,13 +1217,13 @@ final class ImePanels {
         TextView error = null;
         if (!s.aiError.isEmpty()) {
             error = aiText(s.aiError, 13);
-            error.setContentDescription("AI 润色状态");
+            ViewPolicy.setUiDescription(error, "AI 润色状态");
             s.aiPolishPanel.addView(error);
         }
         if (s.aiRequestConfiguration != null) {
             TextView destination = aiText("发送到 " + s.aiRequestConfiguration.destination() + " · "
                     + s.aiRequestConfiguration.model(), 12);
-            destination.setContentDescription("AI 请求目标和模型");
+            ViewPolicy.setUiDescription(destination, "AI 请求目标和模型");
             s.aiPolishPanel.addView(destination);
             secondary.add(destination);
         }
@@ -1284,7 +1284,7 @@ final class ImePanels {
         // 会话还在建：记下这一下，会话和偏好就绪后打开（#10086）。
         if (s.deferUntilSessionReady(ToolbarOrderPolicy.Item.SCHEME)) return;
         if (s.session == 0 || s.preferencesSnapshot == null || s.preferencesDirectory.isEmpty()) {
-            s.notice("输入方案尚未就绪");
+            s.noticeUi("输入方案尚未就绪");
             return;
         }
         s.closeEmojiPicker();
@@ -1311,7 +1311,7 @@ final class ImePanels {
         grid.setGrid(4, 3);
         grid.setSpacing(KeyboardSchemeCard.HEIGHT_DP, PagedTileGrid.PICKER_THREE_ROW_GAP_DP, 4, 4);
         grid.setPickerFit(KeyboardSchemeCard.HEIGHT_DP, s.pickerPhoneLandscape());
-        grid.setContentDescription("输入方案卡片区域");
+        ViewPolicy.setUiDescription(grid, "输入方案卡片区域");
         java.util.List<KeyboardSchemeCard> schemeCards = new java.util.ArrayList<>(cardCount);
         java.util.List<Boolean> cardSelection = new java.util.ArrayList<>(cardCount);
         int selectedIndex = 0;
@@ -1429,7 +1429,7 @@ final class ImePanels {
             return true;
         }
         if (!localHistoryContains(text)) {
-            s.notice("这条内容不在剪贴板历史里，不能移动分类");
+            s.noticeUi("这条内容不在剪贴板历史里，不能移动分类");
             return false;
         }
         clipboardCategoryMovingText = text;
@@ -1650,7 +1650,7 @@ final class ImePanels {
                 });
             });
         } catch (java.util.concurrent.RejectedExecutionException error) {
-            s.notice("未能发到云剪贴板，请稍后重试");
+            s.noticeUi("未能发到云剪贴板，请稍后重试");
         }
     }
 
@@ -1721,7 +1721,7 @@ final class ImePanels {
         Button button = phraseButton(KeyboardKeyRole.KEY, "↑", "返回剪贴板顶部", () -> {
             if (s.clipboardScroll != null) s.clipboardScroll.scrollTo(0, 0);
         });
-        button.setContentDescription("返回剪贴板顶部");
+        ViewPolicy.setUiDescription(button, "返回剪贴板顶部");
         return button;
     }
 
@@ -1862,7 +1862,7 @@ final class ImePanels {
             });
         } catch (java.util.concurrent.RejectedExecutionException error) {
             clipboardCategoryBusy = false;
-            s.notice("暂时无法移动分类");
+            s.noticeUi("暂时无法移动分类");
             renderClipboardHistory();
         }
     }
@@ -1954,7 +1954,7 @@ final class ImePanels {
                 renderClipboardHistory();
                 s.clipboardScroll.scrollTo(0, 0);
             });
-            local.setContentDescription(categories ? "选择本机剪贴板分类" : "剪贴板分类 本机");
+            ViewPolicy.setUiDescription(local, categories ? "选择本机剪贴板分类" : "剪贴板分类 本机");
             ViewPolicy.setSelected(local, !cloud);
             if (cloudAllowed) addClipboardTab(header, CloudClipboardPanelPolicy.TAB_CLOUD, CloudClipboardPanelPolicy.Tab.CLOUD);
         }
@@ -1980,7 +1980,7 @@ final class ImePanels {
             Button refresh = clipboardAction(header, "刷新", this::refreshCloudClipboard);
             ViewPolicy.setEnabled(refresh,
                 s.cloudClipboardStatus != CloudClipboardPanelPolicy.Status.LOADING);
-            refresh.setContentDescription("刷新云剪贴板");
+            ViewPolicy.setUiDescription(refresh, "刷新云剪贴板");
         } else if (confirmingClear) {
             // 确认画在面板顶行里，不弹对话框：对话框会让输入法进程崩掉或抢走编辑器焦点，键盘随之收起（#5605、#5653）。
             TextView question = ViewPolicy.textLabel(s, "确认清空全部记录（含固定项）？", 13);
@@ -2002,7 +2002,7 @@ final class ImePanels {
                 renderClipboardHistory();
                 s.clearClipboardHistory();
             }, KeyboardKeyRole.RETURN);
-            confirm.setContentDescription("确认清空剪贴板历史");
+            ViewPolicy.setUiDescription(confirm, "确认清空剪贴板历史");
         } else if (selecting) {
             TextView selected = ViewPolicy.centeredText(s,
                 clipboardSelectedTexts.size() + " 项已选择", 12);
@@ -2040,7 +2040,7 @@ final class ImePanels {
                         s.closeClipboardHistory();
                         s.render();
                     } else {
-                        s.notice("当前输入框未接受粘贴");
+                        s.noticeUi("当前输入框未接受粘贴");
                     }
                 }).setContentDescription("粘贴当前剪贴板");
             } else {
@@ -2050,7 +2050,7 @@ final class ImePanels {
                     if (items != null && !items.isEmpty()) {
                         // 搜索通过认证后会关掉面板、去应用里的搜索页，重开面板时菜单已经收起，这里不必另外收。
                         Button search = clipboardAction(header, "搜索", s::openClipboardSearch);
-                        search.setContentDescription("在水杉应用里搜索剪贴板历史");
+                        ViewPolicy.setUiDescription(search, "在水杉应用里搜索剪贴板历史");
                     }
                     clipboardAction(header, "多选", () -> {
                         resetClipboardCategoryPicker();
@@ -2076,7 +2076,7 @@ final class ImePanels {
                     // 菜单浮在列表上面、不随列表滚动，滚到哪里打开都看得见，列表停在原处（#10969）。
                     renderClipboardHistory();
                 });
-                more.setContentDescription("更多剪贴板操作");
+                ViewPolicy.setUiDescription(more, "更多剪贴板操作");
                 ViewPolicy.setVisible(more, categories || items != null && !items.isEmpty());
                 ViewPolicy.setSelected(more, clipboardMoreOpen);
                 if (Build.VERSION.SDK_INT >= 30) more.setStateDescription(clipboardMoreOpen ? "已展开" : "已收起");
@@ -2215,7 +2215,7 @@ final class ImePanels {
                     KeyboardIconKey detail = new KeyboardIconKey(s, KeyboardIconKey.Kind.INFO);
                     detail.setKeyboardRole(KeyboardKeyRole.GLYPH);
                     detail.setText("详情");
-                    detail.setContentDescription("查看这条剪贴板记录详情");
+                    ViewPolicy.setUiDescription(detail, "查看这条剪贴板记录详情");
                     ViewPolicy.clearMinimumSize(detail);
                     ViewPolicy.clearStateListAnimator(detail);
                     ViewPolicy.setPadding(detail, 0, 0, 0, 0);
@@ -2364,9 +2364,9 @@ final class ImePanels {
         actions.setGravity(s.clipboardDetailActionsRight ? Gravity.END : Gravity.START);
         Button insert = clipboardAction(actions, "插入", () -> s.insertClipboardText(item.text()),
             KeyboardKeyRole.RETURN);
-        insert.setContentDescription("插入这条剪贴板记录");
+        ViewPolicy.setUiDescription(insert, "插入这条剪贴板记录");
         Button edit = clipboardAction(actions, "编辑", () -> s.editClipboardItem(item));
-        edit.setContentDescription("编辑这条剪贴板记录");
+        ViewPolicy.setUiDescription(edit, "编辑这条剪贴板记录");
         // 底部「返回」和顶栏的那个回到同一级，读屏说明也要一致，否则从预览进入时读屏用户听不出它会重开预览。
         clipboardAction(actions, "返回", this::returnFromClipboardDetail)
             .setContentDescription(ClipboardDetailPolicy.backDescription(clipboardDetailOrigin));
@@ -2411,7 +2411,7 @@ final class ImePanels {
         clipboardItemAction(row, "分词", () -> startClipboardSegmentation(item.text()));
         Button share = clipboardItemAction(row, ClipboardSharePolicy.ACTION,
             () -> s.shareClipboardText(item.text()));
-        share.setContentDescription("分享这条剪贴板记录");
+        ViewPolicy.setUiDescription(share, "分享这条剪贴板记录");
         LinearLayout more = addClipboardItemActionRow();
         if (s.localSettings.bool(AndroidLocalSettings.CLIPBOARD_CATEGORIES_VISIBLE))
             clipboardItemAction(more, "移动分类", () -> {
@@ -2445,7 +2445,7 @@ final class ImePanels {
     private LinearLayout addClipboardItemActionRow() {
         LinearLayout row = LayoutPolicy.row(s);
         ViewPolicy.setCenteredVertically(row);
-        row.setContentDescription("剪贴板记录操作");
+        ViewPolicy.setUiDescription(row, "剪贴板记录操作");
         LinearLayout.LayoutParams params = LayoutPolicy.matchWidthHeightPx(s.pixels(38));
         params.topMargin = s.pixels(4);
         s.clipboardPanel.addView(row, params);
@@ -2535,7 +2535,7 @@ final class ImePanels {
         }
         ClipboardSegmentLayout words = new ClipboardSegmentLayout(s, s.pixels(6),
             clipboardSegmentSelectionListener());
-        words.setContentDescription("分词结果，点按或从词片滑动连续选择，空白处滑动滚动");
+        ViewPolicy.setUiDescription(words, "分词结果，点按或从词片滑动连续选择，空白处滑动滚动");
         for (int index = 0; index < clipboardSegments.size(); index++) {
             ClipboardSegmentation.Segment segment = clipboardSegments.get(index);
             if (segment.separator()) continue;
@@ -2543,7 +2543,7 @@ final class ImePanels {
         }
         content.addView(words, LayoutPolicy.matchWidthWrapParams());
         ScrollView wordScroll = new ScrollView(s);
-        wordScroll.setContentDescription("分词滚动区域");
+        ViewPolicy.setUiDescription(wordScroll, "分词滚动区域");
         wordScroll.addView(content, LayoutPolicy.scrollMatchWidthWrapParams());
         LinearLayout.LayoutParams scrollParams = LayoutPolicy.linearParamsPx(
             LinearLayout.LayoutParams.MATCH_PARENT, 1);
@@ -2577,7 +2577,7 @@ final class ImePanels {
             endClipboardSegmentation();
             s.insertClipboardText(text);
         });
-        clipboardSegmentConfirm.setContentDescription("插入选中的词");
+        ViewPolicy.setUiDescription(clipboardSegmentConfirm, "插入选中的词");
         LinearLayout.LayoutParams barParams = LayoutPolicy.matchWidthHeightPx(s.pixels(32));
         barParams.topMargin = s.pixels(6);
         s.clipboardPanel.addView(bar, barParams);
@@ -2792,7 +2792,7 @@ final class ImePanels {
         trash.setKeyboardRole(KeyboardKeyRole.ACCENT);
         // 节点 text 留给读屏，图标代替文字画出来。
         trash.setText("删除");
-        trash.setContentDescription("删除这条剪贴板记录");
+        ViewPolicy.setUiDescription(trash, "删除这条剪贴板记录");
         ViewPolicy.clearMinimumSize(trash);
         ViewPolicy.clearStateListAnimator(trash);
         // 不让删除按钮的文字高度把这一格撑得比卡片高：格高只由卡片决定。
@@ -3088,7 +3088,7 @@ final class ImePanels {
             Button card = clipboardCard(index, count, item.text(),
                 "云端 · " + RelativeTimePolicy.isoAgo(item.updatedAt(), now), false,
                 () -> insertCloudClipboardText(item.text()));
-            card.setContentDescription("点按插入云剪贴板记录，长按预览全文");
+            ViewPolicy.setUiDescription(card, "点按插入云剪贴板记录，长按预览全文");
             card.setOnLongClickListener(ignored -> {
                 s.imeKeyFeedback.playFeedback(card);
                 clipboardPreview.show(item.text());
@@ -3403,13 +3403,13 @@ final class ImePanels {
         s.emojiPanel = LayoutPolicy.column(s);
         LayoutPolicy.setSymmetricPaddingDp(s.emojiPanel, s, 6, 4);
         ViewPolicy.setBackgroundColor(s.emojiPanel, Color.parseColor(s.skin.background()));
-        s.emojiPanel.setContentDescription("表情面板");
+        ViewPolicy.setUiDescription(s.emojiPanel, "表情面板");
         ViewPolicy.setFocusable(s.emojiPanel, true);
         s.emojiGrid = LayoutPolicy.column(s);
         s.emojiGridScroll = new EmojiCategoryScroll();
         s.emojiGridScroll.setFillViewport(false);
         s.emojiGridScroll.setVerticalScrollBarEnabled(false);
-        s.emojiGridScroll.setContentDescription("表情网格；每行八个");
+        ViewPolicy.setUiDescription(s.emojiGridScroll, "表情网格；每行八个");
         s.emojiGridScroll.addView(s.emojiGrid, LayoutPolicy.scrollMatchWidthWrapParams());
         s.emojiGridScroll.setOnScrollChangeListener((view, scrollX, scrollY, oldX, oldY) -> {
             // 表情包一次就全部摆好，滚动时只按位置给格子上图、放图。
@@ -3426,7 +3426,7 @@ final class ImePanels {
         LinearLayout bar = LayoutPolicy.row(s);
         ViewPolicy.setCenteredVertically(bar);
         s.emojiTabs = LayoutPolicy.row(s);
-        s.emojiTabs.setContentDescription("表情分类");
+        ViewPolicy.setUiDescription(s.emojiTabs, "表情分类");
         LinearLayout.LayoutParams tabsParams = LayoutPolicy.weightedHeightPxParams(s.pixels(40), 1);
         LayoutPolicy.setHorizontalMargins(tabsParams, s.pixels(6));
         bar.addView(s.emojiTabs, tabsParams);
@@ -3434,7 +3434,7 @@ final class ImePanels {
             KeyboardKeyRole.ACCENT);
         ViewPolicy.setTextSizeSp(deleteEmoji, 18);
         compactReplyControl(deleteEmoji, 0);
-        deleteEmoji.setContentDescription("删除");
+        ViewPolicy.setUiDescription(deleteEmoji, "删除");
         deleteEmoji.setLayoutParams(LayoutPolicy.linearParams(s, 60, 40));
         s.emojiPanel.addView(bar, LayoutPolicy.matchWidthHeightPx(s.pixels(46)));
         ViewPolicy.hide(s.emojiPanel);

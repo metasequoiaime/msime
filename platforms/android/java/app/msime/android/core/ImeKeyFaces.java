@@ -139,6 +139,9 @@ final class ImeKeyFaces {
     void show(android.widget.Button key, KeyFaceSpec<?> spec) {
         if (key == null) return;
         KeyFace face = spec.face(layout(), live());
+        String title = UiText.translate(s, face.text());
+        String corner = UiText.translate(s, face.corner());
+        face = new KeyFace(title, face.icon(), corner);
         if (key instanceof KeyboardIconKey icon) {
             icon.setFace(face, spec.ownsIconKind());
             return;
@@ -149,7 +152,7 @@ final class ImeKeyFaces {
 
     /** 建键时的文字：{@code spec} 此刻的状态写的字（画图标时为空串）。 */
     String text(KeyFaceSpec<?> spec) {
-        return spec.face(layout(), live()).mainText();
+        return UiText.translate(s, spec.face(layout(), live()).mainText());
     }
 
     /** 建日语九键之前调用（在放进第一个功能键之前）：功能键放进 {@link KeyFaceRole#JAPANESE_FUNCTIONS}。 */
@@ -190,7 +193,20 @@ final class ImeKeyFaces {
 
     /** {@code role} 在这副键盘上的内容域。 */
     private KeyFaceDomain domain(KeyFaceRole role, KeyFaceGroups.Inputs inputs) {
-        return KeyFaceGroups.domain(role, inputs.layout(), sideSymbolsDomain, sideCornerDomain, s::nineKeyShuangpinFaces);
+        KeyFaceDomain original = KeyFaceGroups.domain(role, inputs.layout(), sideSymbolsDomain,
+            sideCornerDomain, s::nineKeyShuangpinFaces);
+        if (UiText.variant(s) == 0 || role == KeyFaceRole.SIDE_SYMBOLS || role == KeyFaceRole.SIDE_CORNER)
+            return original;
+        EnumMap<KeyFaceSlot, List<String>> localized = new EnumMap<>(KeyFaceSlot.class);
+        for (Map.Entry<KeyFaceSlot, List<String>> entry : original.texts().entrySet()) {
+            List<String> faces = new java.util.ArrayList<>(entry.getValue().size() * 2);
+            for (String raw : entry.getValue()) {
+                faces.add(raw);
+                faces.add(UiText.translate(s, raw));
+            }
+            localized.put(entry.getKey(), faces);
+        }
+        return new KeyFaceDomain(localized);
     }
 
     /** 每次渲染时调用：设置、皮肤字体、字体缩放或语言列表变了就换掉组的内容域；没变时只比较几项。 */

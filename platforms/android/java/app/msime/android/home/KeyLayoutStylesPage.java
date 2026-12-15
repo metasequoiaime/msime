@@ -1,5 +1,6 @@
 package app.msime.android.home;
 
+import app.msime.android.UiText;
 import android.content.Context;
 import android.view.View;
 import android.widget.Button;
@@ -143,7 +144,7 @@ public class KeyLayoutStylesPage extends ReloadingDetailPage {
         // 顶部数字行只画在 26 键、14 键和 18 键上，本版本两类键面都没有（例如只有九键和笔画）时不列这个开关；它和 iOS、鸿蒙一样放在没有标题的一组里。分段停在 9 键时照样显示，预览里 9 键不画数字行。
         if (!groups.numberRow()) return;
         GroupCard numbers = GroupCard.add(target, null);
-        numbers.toggle("顶部数字行", null, numberRow, checked -> {
+        numbers.toggle(UiText.label("顶部数字行"), null, numberRow, checked -> {
             numberRow = checked;
             refreshStyles();
             save(TouchKeyStyle.NUMBER_ROW_PREFERENCE, checked);

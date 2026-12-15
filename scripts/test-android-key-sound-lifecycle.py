@@ -107,6 +107,9 @@ class MSIMEInputService {
     String keyIdOf(View view) { return null; }
     boolean pressGivesFeedback(View view) { return true; }
 }
+final class ViewPolicy {
+    static CharSequence originalDescription(View view) { return view.getContentDescription(); }
+}
 final class KeyboardKeyArea {
     interface PressListener { Object pressed(View key); Object releasing(View key); void settled(Object token); }
 }

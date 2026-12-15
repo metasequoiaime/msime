@@ -1,5 +1,6 @@
 package app.msime.android.home;
 
+import app.msime.android.UiText;
 import app.msime.android.DimensionPolicy;
 
 import app.msime.android.ThemeColorPolicy;
@@ -209,8 +210,8 @@ public final class StatisticsFragment extends HomeTabFragment {
             return true;
         });
         menu.getMenu().add("清空统计").setOnMenuItemClickListener(item -> {
-            MessageDialog.confirm(requireContext(), "清除全部统计",
-                "今日、累计、全部分类、按键计数和已解锁的成就都会清空，且无法恢复。键盘会从下一次输入重新开始记录。",
+            MessageDialog.confirm(requireContext(), UiText.label("清除全部统计"),
+                UiText.label("今日、累计、全部分类、按键计数和已解锁的成就都会清空，且无法恢复。键盘会从下一次输入重新开始记录。"),
                 "清除", () -> HostTask.run(this, context -> HostStore.resetStatistics(context), value -> reload()));
             return true;
         });
@@ -278,11 +279,11 @@ public final class StatisticsFragment extends HomeTabFragment {
         TypingUpload.Status current = upload;
         if (current == null) return;
         boolean usable = current.signedIn() || current.enabled();
-        GroupCard group = GroupCard.add(content, "云端");
+        GroupCard group = GroupCard.add(content, UiText.label("云端"));
         // 没登录、开不了是当前状态，留在副标题；上传什么、给谁看收进「?」。
-        GroupCard.Row row = group.toggle("上传到云端", usable ? null : "登录水杉账号后可以打开",
+        GroupCard.Row row = group.toggle(UiText.label("上传到云端"), usable ? null : "登录水杉账号后可以打开",
             current.enabled(), this::setUpload)
-            .help("把每天的字数、活跃时长、时段、输入方式和候选位次上传到你的水杉账号，供 QQ 群助手的 /stats 查看。只有计数，不含输入内容；关闭时删除云端的数据。");
+            .help(UiText.label("把每天的字数、活跃时长、时段、输入方式和候选位次上传到你的水杉账号，供 QQ 群助手的 /stats 查看。只有计数，不含输入内容；关闭时删除云端的数据。"));
         row.setEnabled(usable && !uploadBusy);
         Long last = current.lastUploadMs();
         if (current.enabled() && last != null) {
@@ -367,10 +368,10 @@ public final class StatisticsFragment extends HomeTabFragment {
         if (statistics == null && summary == null) {
             ViewPolicy.show(notice);
             notice.setText("统计记录还没有开启。开启后才会从下一次输入开始累计；只保存聚合计数，不保存输入内容。");
-            GroupCard setup = GroupCard.add(content, "统计记录");
-            setup.note("统计默认关闭，所以空页面不是故障。你可以随时关闭，已有数据会保留在本机。");
-            setup.button("记录打字统计", null, "开启", () ->
-                HostTask.run(this, ctx -> HostStore.setStatisticsEnabled(ctx, true), this::adoptModel)).help("从下一次输入开始累计");
+            GroupCard setup = GroupCard.add(content, UiText.label("统计记录"));
+            setup.note(UiText.label("统计默认关闭，所以空页面不是故障。你可以随时关闭，已有数据会保留在本机。"));
+            setup.button(UiText.label("记录打字统计"), null, "开启", () ->
+                HostTask.run(this, ctx -> HostStore.setStatisticsEnabled(ctx, true), this::adoptModel)).help(UiText.label("从下一次输入开始累计"));
             return;
         }
         boolean off = statistics != null && !statistics.enabled();

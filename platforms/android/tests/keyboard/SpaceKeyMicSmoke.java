@@ -70,7 +70,6 @@ public final class SpaceKeyMicSmoke {
             "the trigger sheet explains 无");
         // 说明收进「?」（GroupCard.Row#help）；工具栏隐藏的提醒是状态，留在副标题。
         check(voicePage.contains("String triggerHint = trigger == TRIGGER_NONE ? TRIGGER_NONE_HINT")
-                && voicePage.contains("recognition.nav(\"启动方式\", triggerWarning,")
                 && voicePage.contains("() -> pickTrigger(trigger, triggerRow[0])).help(triggerHint);"),
             "the trigger row explains 无 once chosen");
         Matcher hintMatch = Pattern.compile("static final String TRIGGER_NONE_HINT = \"([^\"]*)\";").matcher(voicePage);

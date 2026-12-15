@@ -1,5 +1,6 @@
 package app.msime.android.home;
 
+import app.msime.android.UiText;
 import app.msime.android.LayoutPolicy;
 
 import app.msime.android.DimensionPolicy;
@@ -219,7 +220,7 @@ public final class AccountFragment extends HomeTabFragment {
         Context context = requireContext();
         Local state = local;
         Remote online = remote;
-        GroupCard group = GroupCard.add(groups, "我的内容").withDividers(56);
+        GroupCard group = GroupCard.add(groups, UiText.label("我的内容")).withDividers(56);
         row(group, R.drawable.ic_ms_palette, "我的皮肤", null, skinName(state == null ? null : state.preferences(),
                 AppMode.dark(requireContext())),
             () -> SettingsNavigator.open(context, PageId.SKINS, null));
@@ -273,7 +274,7 @@ public final class AccountFragment extends HomeTabFragment {
         boolean signedIn = state != null && state.signedIn();
         boolean real = signedIn && state.realAccount();
         String loginRequired = state != null && state.userId() != null && !signedIn ? "登录后可用" : null;
-        GroupCard group = GroupCard.add(groups, "同步").withDividers(56);
+        GroupCard group = GroupCard.add(groups, UiText.label("同步")).withDividers(56);
         // 「登录后可用」是这一行点不了的原因，留在副标题；功能说明收进「?」。
         LinearLayout sync = KeyboardSheets.help(row(group, R.drawable.ic_ms_sync, "云同步",
             real ? null : loginRequired, null, null), "云同步", "词库、自造词和设置在设备间同步");
@@ -336,14 +337,14 @@ public final class AccountFragment extends HomeTabFragment {
         Context context = requireContext();
         Local state = local;
         JSONObject preferences = state == null ? null : state.preferences();
-        GroupCard group = GroupCard.add(groups, "通用").withDividers(56);
+        GroupCard group = GroupCard.add(groups, UiText.label("通用")).withDividers(56);
         row(group, R.drawable.ic_ms_brush, "应用主题", null, AppThemeSheet.summary(context, preferences),
             preferences == null ? null : () -> AppThemeSheet.show(this, preferences, this::reload));
         row(group, R.drawable.ic_ms_shield_lock, "隐私", null, "本地优先",
             () -> SettingsNavigator.open(context, PageId.PRIVACY, null));
-        group.toggle("统计页身份验证", null,
+        group.toggle(UiText.label("统计页身份验证"), null,
             StatisticsAuthenticationPreference.enabled(context),
-            enabled -> StatisticsAuthenticationPreference.save(context, enabled)).help("开启后使用系统认证，5 分钟内再次进入不用重新验证；未配置锁屏凭据时直接进入");
+            enabled -> StatisticsAuthenticationPreference.save(context, enabled)).help(UiText.label("开启后使用系统认证，5 分钟内再次进入不用重新验证；未配置锁屏凭据时直接进入"));
         AppIconStyle icon = AppIcons.selected(context);
         group.addView(KeyboardSheets.iconNavRow(context, context.getDrawable(AppIcons.resource(context, icon)),
             "App 图标", null, icon.title(), this::showIcons));

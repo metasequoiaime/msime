@@ -1,5 +1,6 @@
 package app.msime.android.home;
 
+import app.msime.android.UiText;
 import android.content.Context;
 import android.view.Gravity;
 import android.widget.HorizontalScrollView;
@@ -23,8 +24,8 @@ final class StatisticsDailyDetailsView {
 
     static void add(LinearLayout parent, List<TypingStatisticsDailyDetails.Row> rows) {
         Context context = parent.getContext();
-        GroupCard group = GroupCard.add(parent, "按日明细").help(
-            "截至今天最近 30 个记录日。速度只统计汉字与字母；超过 10 秒的上屏间隔视为休息。未测量的时长和速度显示为 —。");
+        GroupCard group = GroupCard.add(parent, UiText.label("按日明细")).help(
+            UiText.label("截至今天最近 30 个记录日。速度只统计汉字与字母；超过 10 秒的上屏间隔视为休息。未测量的时长和速度显示为 —。"));
         if (rows == null || rows.isEmpty()) {
             group.note(rows == null ? "按日明细暂时读不到，请刷新统计" : "还没有记录");
             return;
