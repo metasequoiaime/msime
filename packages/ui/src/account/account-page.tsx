@@ -998,12 +998,18 @@ function AccountDetailsPage({
       {!mobile && (onOpenLocalDesigns || (user && (openPublishedSkins || onOpenCommunity))) && (
         <GroupList title={text("我的内容", "My content")}>
           {onOpenLocalDesigns && (
-            <Row title="我的设计" description="保存在本机的键盘皮肤，不会因登录账号而上传。">
+            <Row
+              title={text("我的设计", "My designs")}
+              description={text(
+                "保存在本机的键盘皮肤，不会因登录账号而上传。",
+                "Keyboard skins stay on this device when you sign in.",
+              )}
+            >
               <ActionButton
                 action={onOpenLocalDesigns}
                 className={account.rowButton}
                 disabled={busy}
-                label="打开设计器"
+                label={text("打开设计器", "Open editor")}
               />
             </Row>
           )}
@@ -1120,7 +1126,11 @@ function AccountDetailsPage({
           {(onOpenLocalDesigns || (user && (openPublishedSkins || onOpenCommunity))) && (
             <GroupList title={text("我的内容", "My content")}>
               {onOpenLocalDesigns && (
-                <AccountMeRow title="我的设计" disabled={busy} onClick={onOpenLocalDesigns} />
+                <AccountMeRow
+                  title={text("我的设计", "My designs")}
+                  disabled={busy}
+                  onClick={onOpenLocalDesigns}
+                />
               )}
               {user && openPublishedSkins && (
                 <AccountMeRow title="我发布的皮肤" disabled={busy} onClick={openPublishedSkins} />
