@@ -68,6 +68,7 @@ NOT_APPLICABLE = {
     "touch_voice_shortcut": "the touch keyboard",
     "android_text_trackpad": "仅 Android 原生文本编辑页提供触控板、长按打开、点击选区和放大镜；macOS 使用系统文本编辑与物理键盘，共享设置页不提供此项",
     "touch_japanese_toggle_input": "仅 Android 原生日语九键支持连点循环；macOS 使用物理键盘罗马字输入，共享设置页不提供此开关",
+    "touch_english_swipe_symbols": "仅 Android 英文 26 键的角标、滑动和长按使用此映射，macOS 不提供该手势",
     "touch_quick_punctuation_symbols": "仅 iOS 原生触屏键盘提供自定义快捷符号；macOS 屏幕键盘不读取此列表，共享设置页不提供此项",
     "touch_space_double_tap_period": "iOS 与鸿蒙原生键盘读取；macOS 的屏幕键盘没有双击空格输入句号的触屏手势",
     "touch_return_to_letters_symbols": "仅 iOS 原生触屏键盘在「符」「#+=」页上读它（输入这些符号后回到字母键盘）；macOS 屏幕键盘没有这些符号页，共享设置页不提供此项",

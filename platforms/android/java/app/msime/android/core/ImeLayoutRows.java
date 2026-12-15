@@ -1346,7 +1346,7 @@ final class ImeLayoutRows {
 
     /** 直接滑出角标与选项中的符号共用 Engine 标点路由，保留组字转换、引号和成对补全。 */
     void commitLetterHint(String input) {
-        commitHint(LetterHintTable.hint(input, s.dedicatedEnglish));
+        commitHint(LetterHintTable.hint(input, s.dedicatedEnglish, s.englishSwipeSymbols));
     }
 
     private void commitHint(String hint) {
@@ -1369,7 +1369,7 @@ final class ImeLayoutRows {
 
     /** 英文长按提供字符变体，O 另保留进入拼音键盘的动作。 */
     void showEnglishLetterOptions(Button anchor, String input) {
-        LinearLayout options = showChoiceOptions(anchor, EnglishLetterHoldPolicy.choices(input), choice -> {
+        LinearLayout options = showChoiceOptions(anchor, EnglishLetterHoldPolicy.choices(input, s.englishSwipeSymbols), choice -> {
             if (EnglishLetterHoldPolicy.PINYIN_KEYBOARD.equals(choice)) {
                 dismissNineKeyHoldOptions();
                 s.toggleInputLanguage();

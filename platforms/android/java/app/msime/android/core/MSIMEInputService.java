@@ -380,6 +380,7 @@ public final class MSIMEInputService extends InputMethodService {
     TouchKeyStyle.NumberPadSpace numberPadSpace = TouchKeyStyle.NumberPadSpace.PLATFORM_DEFAULT;
     /** 九键左侧符号栏字母键面那张表，来自共享偏好 `touch_nine_key_sidebar_symbols`；空表表示用出厂表（{@link NineKeySidebarPolicy}）。 */
     java.util.List<String> nineKeySidebarSymbols = java.util.List.of();
+    java.util.Map<String, String> englishSwipeSymbols = java.util.Map.of();
     /** 九宫格数字键盘左列那张表，来自共享偏好 `touch_nine_key_digit_sidebar_symbols`；空表表示用出厂表。 */
     java.util.List<String> nineKeyDigitSidebarSymbols = java.util.List.of();
     /** 拼音九键组字时 1 键的动作，来自 Android 本机设置，缺省保留「分词」。 */
@@ -3192,6 +3193,7 @@ public final class MSIMEInputService extends InputMethodService {
         numberRowEnabled = nextNumberRow;
         twentySixSymbolFirst = symbolFirstFrom(preferences);
         numberPadSpace = numberPadSpaceFrom(preferences);
+        englishSwipeSymbols = EnglishSwipeSymbols.read(preferences);
         nineKeySidebarSymbols = sidebarSymbolsFrom(preferences, NineKeySidebarPolicy.LETTER_PREFERENCE);
         nineKeyDigitSidebarSymbols = sidebarSymbolsFrom(preferences, NineKeySidebarPolicy.DIGIT_PREFERENCE);
         oneHandedSidePanel = oneHandedSidePanelFrom(preferences);
@@ -3830,6 +3832,7 @@ public final class MSIMEInputService extends InputMethodService {
         AndroidLocalSettings.Snapshot previousLocalSettings = localSettings;
         String previousAppearance = candidateAppearanceKey();
         String previousGeometry = touchGeometryKey();
+        java.util.Map<String, String> previousEnglishSwipeSymbols = englishSwipeSymbols;
         AiPolishConfiguration previousAi = aiPolishConfiguration;
         boolean previousClipboard = clipboardHistoryEnabled;
         boolean previousTraditional = traditionalChineseOutput;
@@ -3869,6 +3872,7 @@ public final class MSIMEInputService extends InputMethodService {
                 || !previousLocalSettings.equals(localSettings)
                 || !previousAppearance.equals(candidateAppearanceKey())
                 || !previousGeometry.equals(touchGeometryKey())
+                || !previousEnglishSwipeSymbols.equals(englishSwipeSymbols)
                 || (previousAi == null ? aiPolishConfiguration != null
                     : !previousAi.equals(aiPolishConfiguration))
                 || previousClipboard != clipboardHistoryEnabled
@@ -4089,6 +4093,7 @@ public final class MSIMEInputService extends InputMethodService {
         numberPadSpace = nextNumberPadSpace;
         // 两张左侧符号表也进了 touchGeometryKey：变了就 render()，render 里的 sidebarStale 按新表重建键行，不打断正在组的字。
         nineKeySidebarSymbols = nextSidebarSymbols;
+        englishSwipeSymbols = EnglishSwipeSymbols.read(preferences);
         nineKeyDigitSidebarSymbols = nextDigitSidebarSymbols;
         // 侧边面板同样进了 touchGeometryKey，变了就 render()，渲染里的 ImeFrame.applyOneHanded 按它摆上或摘下面板。
         oneHandedSidePanel = nextOneHandedSidePanel;
@@ -6403,13 +6408,12 @@ public final class MSIMEInputService extends InputMethodService {
 
     /** 26 键字母右上角的提示键面跟中文标点走（#7069）：设置页改「中文标点」、切换中英文、会话起来后 view 到达，这几种情形都不重建字母层，j k l v b 的键面在这里就地换成中文或 ASCII。工具面板和 Ctrl + . 走 toggleChinesePunctuation()，那里本来就重建键行，建键时已按当时状态取键面。键面相同时 setCornerHint 直接返回。「显示字母键角标」（本地设置变了就 render()，走到这里）关掉时清空键面，开回来时画回（#10587）。 */
     private void updateLetterCornerHints() {
-        boolean chinese = sendsChinesePunctuation();
         boolean shown = localSettings.bool(AndroidLocalSettings.LETTER_CORNER_HINTS);
         for (int index = 0; index < shuangpinKeyButtons.size(); index++) {
             String input = shuangpinKeyInputs.get(index);
             if (";".equals(input)) continue;
             shuangpinKeyButtons.get(index).setCornerHint(shown
-                ? LetterHintTable.face(input, dedicatedEnglish, japaneseKeyfaces(), chinese, punctuationMarks()) : null);
+                ? imeLetterRows.letterHintFace(input) : null);
         }
         // 角标换完之后再对一遍键组：关掉角标时组里的键已经不画角标，内容域才能把它们去掉。
         imeKeyFaces.refresh();

@@ -37,6 +37,8 @@ RUST_ONLY: dict[str, set[str]] = {
         "keyboard_reranker_migrated",
         # 快捷符号当前只有 iOS 原生设置页提供编辑，其他宿主保留共享字段，不在 React 设置页重复增加入口。
         "touch_quick_punctuation_symbols",
+        # 英文 26 键滑动符号只在 Android 原生键盘手势页编辑。
+        "touch_english_swipe_symbols",
         # 「输入后返回主键盘」只在 iOS 原生键盘页提供编辑，其他宿主没有这组符号页，React 设置页不显示。
         "touch_return_to_letters_symbols",
         # 分离式键盘右侧重复 G、V 只由 iOS 原生「键盘」设置提供，其他宿主保留该共享字段。
