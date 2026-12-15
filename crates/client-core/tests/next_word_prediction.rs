@@ -85,3 +85,24 @@ fn next_word_prediction_buttons_read_unknown_styles_as_default_but_reject_other_
     document["next_word_prediction_buttons"] = serde_json::Value::Bool(true);
     assert!(serde_json::from_value::<Preferences>(document).is_err());
 }
+
+#[test]
+fn next_word_prediction_space_selects_by_default_and_round_trips_opt_out() {
+    let mut document = serde_json::to_value(Preferences::default()).unwrap();
+    assert!(document.get("next_word_prediction_space_selects").is_none());
+    document["next_word_prediction"] = true.into();
+    let legacy: Preferences = serde_json::from_value(document.clone()).unwrap();
+    assert!(legacy.next_word_prediction_space_selects);
+
+    let directory = tempfile::tempdir().unwrap();
+    let store = PreferencesStore::new(directory.path());
+    let mut snapshot = store.load().unwrap();
+    snapshot.preferences.next_word_prediction_space_selects = false;
+    store.save(snapshot.revision, snapshot.preferences).unwrap();
+    let saved = store.load().unwrap().preferences;
+    assert!(!saved.next_word_prediction_space_selects);
+    assert!(!saved.next_word_prediction);
+
+    document["next_word_prediction_space_selects"] = "false".into();
+    assert!(serde_json::from_value::<Preferences>(document).is_err());
+}

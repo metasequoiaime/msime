@@ -1985,6 +1985,10 @@ pub struct Preferences {
     #[cfg_attr(feature = "preferences-schema", schemars(!skip_serializing_if))]
     #[serde(default, skip_serializing_if = "NextWordPredictionButtons::is_default")]
     pub next_word_prediction_buttons: NextWordPredictionButtons,
+    /// Android 上屏后按空格是否选中联想词。旧文档继续选中，只有关闭时写入。
+    #[cfg_attr(feature = "preferences-schema", schemars(!skip_serializing_if))]
+    #[serde(default = "enabled_by_default", skip_serializing_if = "is_true")]
+    pub next_word_prediction_space_selects: bool,
     #[serde(default)]
     pub custom_translation: CustomTranslationPreferences,
     /// 嵌入式模型离线翻译；显式开启后独立使用本地目标语言。
@@ -5091,6 +5095,7 @@ impl Default for Preferences {
             ai_assistant: AiAssistantPreferences::default(),
             sentence_association: SentenceAssociationPreferences::default(),
             next_word_prediction: false,
+            next_word_prediction_space_selects: true,
             next_word_prediction_buttons: NextWordPredictionButtons::default(),
             custom_translation: CustomTranslationPreferences::default(),
             local_translation: crate::local_translation::LocalTranslationPreferences::default(),

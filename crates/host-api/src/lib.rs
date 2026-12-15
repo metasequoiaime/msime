@@ -435,6 +435,11 @@ fn next_word_prediction_applies(preferences: &Preferences) -> bool {
     ffi::host::compiled_platform().shows_next_word_prediction() && preferences.next_word_prediction
 }
 
+/// 只有 Android 提供空格选联想词开关，其他宿主即使读到同一文档也保持原行为。
+fn prediction_space_selects(platform: HostPlatform, preferences: &Preferences) -> bool {
+    platform != HostPlatform::Android || preferences.next_word_prediction_space_selects
+}
+
 /// 粤拼候选的输出转换：用户在粤拼下选了简体（`cantonese_simplified_output`）时交给 Engine 繁转简，转换和去重都在 Engine 里做完，视图的 `script_conversion` 对粤拼仍为 false，宿主不再转换。
 fn cantonese_output_conversion(preferences: &Preferences) -> Option<TextConversion> {
     preferences
@@ -1504,6 +1509,11 @@ impl HostSession {
         // 左右键的候选回退（`navigation.left_right`）同样是宿主状态：改完立刻生效，左右键不必等 Engine 重建。
         self.runtime
             .set_left_right_navigation(requested_preferences.navigation.left_right);
+        self.runtime
+            .set_prediction_space_selects(prediction_space_selects(
+                ffi::host::compiled_platform(),
+                &requested_preferences,
+            ));
         self.runtime
             .set_vertical_candidates(host_vertical_candidates(
                 requested_preferences.candidate_layout,
